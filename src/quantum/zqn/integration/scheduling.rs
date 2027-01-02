@@ -7,11 +7,15 @@
 //!
 //! This module defines the boundary between:
 //!
-//!     quantum::ir::scheduling
+//! ```text
+//! quantum::ir::scheduling
+//! ```
 //!
 //! and:
 //!
-//!     quantum::zqn
+//! ```text
+//! quantum::zqn
+//! ```
 //!
 //! Its responsibility is to expose physical-noise consequences of scheduling
 //! decisions to the canonical Zamani scheduler.
@@ -81,7 +85,9 @@
 //!
 //! The dependency direction is intentionally one-way:
 //!
-//!     scheduling -> ZQN integration contract
+//! ```text
+//! scheduling -> ZQN integration contract
+//! ```
 //!
 //! while ZQN does not invoke a scheduler implementation.
 //!
@@ -112,28 +118,38 @@
 //!
 //! Quantum-resource identity MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file never defines a second qubit identifier.
 //!
 //! Semantic operation identity MUST use:
 //!
-//!     crate::quantum::ir::identity::OperationId
+//! ```text
+//! crate::quantum::ir::identity::OperationId
+//! ```
 //!
 //! ZQN object identity uses:
 //!
-//!     crate::quantum::zqn::core::ids::NoiseModelId
+//! ```text
+//! crate::quantum::zqn::core::ids::NoiseModelId
+//! ```
 //!
 //! # Why this integration exists
 //!
 //! A normal scheduler generally asks:
 //!
-//!     "Can operation B start at time T?"
+//! ```text
+//! "Can operation B start at time T?"
+//! ```
 //!
 //! Noise-aware scheduling additionally needs to ask:
 //!
-//!     "What physical-noise consequence does starting B at time T have?"
+//! ```text
+//! "What physical-noise consequence does starting B at time T have?"
+//! ```
 //!
 //! This distinction is fundamental.
 //!
@@ -184,10 +200,12 @@
 //!
 //! There is no:
 //!
-//!     MAX_QUBITS
-//!     MAX_OPERATIONS
-//!     MAX_RESOURCES
-//!     MAX_SCHEDULE_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_OPERATIONS
+//! MAX_RESOURCES
+//! MAX_SCHEDULE_DEPTH
+//! ```
 //!
 //! in this file.
 //!
@@ -196,7 +214,9 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial finite machine-size ceiling in the semantic contract.
+//! ```text
+//! no artificial finite machine-size ceiling in the semantic contract.
+//! ```
 //!
 //! Actual execution remains constrained by available memory, compute,
 //! storage, target capabilities and explicit resource policies.
@@ -233,11 +253,15 @@
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! ZQN answers:
 //!
-//!     WHAT NOISE DOES THAT TIMING PRODUCE?
+//! ```text
+//! WHAT NOISE DOES THAT TIMING PRODUCE?
+//! ```
 //!
 //! The scheduler remains free to optimize additional objectives such as:
 //!
@@ -303,7 +327,9 @@
 //! A scheduling resource is represented using the canonical IR scheduling
 //! resource type:
 //!
-//!     crate::quantum::ir::scheduling::schedule::ScheduleResource
+//! ```text
+//! crate::quantum::ir::scheduling::schedule::ScheduleResource
+//! ```
 //!
 //! This means logical and physical qubits retain their distinct semantic
 //! identity.
@@ -312,9 +338,11 @@
 //!
 //! Timing uses the canonical IR types:
 //!
-//!     Duration
-//!     TimePoint
-//!     TimeInterval
+//! ```text
+//! Duration
+//! TimePoint
+//! TimeInterval
+//! ```
 //!
 //! No second ZQN time representation is introduced.
 //!
@@ -353,9 +381,11 @@
 //!
 //! Full physical realization belongs to:
 //!
-//!     zqn::simulation
-//!     zqn::runtime integration
-//!     hardware adapters
+//! ```text
+//! zqn::simulation
+//! zqn::runtime integration
+//! hardware adapters
+//! ```
 //!
 //! # Important distinction: estimate versus guarantee
 //!
@@ -372,7 +402,9 @@
 //!
 //! A model may explicitly return:
 //!
-//!     Precision::Unknown
+//! ```text
+//! Precision::Unknown
+//! ```
 //!
 //! or a bounded fallback estimate.
 //!
@@ -522,10 +554,7 @@ use std::fmt;
 
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::ir::scheduling::schedule::{
-    ScheduleResource,
-    ScheduledOperation,
-};
+use crate::quantum::ir::scheduling::schedule::{ScheduleResource, ScheduledOperation};
 use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
 use crate::quantum::zqn::core::ids::NoiseModelId;
 
@@ -593,17 +622,11 @@ impl fmt::Display for SchedulingIntegrationError {
             }
 
             Self::InvalidProbability { field, value } => {
-                write!(
-                    formatter,
-                    "{field} must be within [0, 1], got {value}"
-                )
+                write!(formatter, "{field} must be within [0, 1], got {value}")
             }
 
             Self::NegativeCost { field, value } => {
-                write!(
-                    formatter,
-                    "{field} must be non-negative, got {value}"
-                )
+                write!(formatter, "{field} must be non-negative, got {value}")
             }
 
             Self::InvalidEstimate { reason } => {
@@ -611,15 +634,10 @@ impl fmt::Display for SchedulingIntegrationError {
             }
 
             Self::DuplicateResource { resource } => {
-                write!(
-                    formatter,
-                    "resource appears more than once: {resource:?}"
-                )
+                write!(formatter, "resource appears more than once: {resource:?}")
             }
 
-            Self::MissingNoiseModel => {
-                formatter.write_str("a noise model is required")
-            }
+            Self::MissingNoiseModel => formatter.write_str("a noise model is required"),
 
             Self::Unsupported { reason } => {
                 write!(formatter, "unsupported scheduling noise request: {reason}")
@@ -666,6 +684,10 @@ pub enum Precision {
 
 impl Precision {
     /// Creates an approximate precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn approximate(tolerance: f64) -> SchedulingResult<Self> {
         validate_non_negative_finite(tolerance, "tolerance")?;
 
@@ -673,6 +695,10 @@ impl Precision {
     }
 
     /// Creates a bounded precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` fails.
     pub fn bounded(error_bound: f64) -> SchedulingResult<Self> {
         validate_probability(error_bound, "error_bound")?;
 
@@ -680,6 +706,10 @@ impl Precision {
     }
 
     /// Creates a statistical precision descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` fails.
     pub fn statistical(confidence: f64) -> SchedulingResult<Self> {
         validate_probability(confidence, "confidence")?;
 
@@ -739,6 +769,10 @@ impl Default for NoiseObjective {
 
 impl NoiseObjective {
     /// Creates a noise objective from explicit weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn new(
         error_weight: f64,
         idle_weight: f64,
@@ -749,10 +783,7 @@ impl NoiseObjective {
         validate_non_negative_finite(error_weight, "error_weight")?;
         validate_non_negative_finite(idle_weight, "idle_weight")?;
         validate_non_negative_finite(crosstalk_weight, "crosstalk_weight")?;
-        validate_non_negative_finite(
-            calibration_weight,
-            "calibration_weight",
-        )?;
+        validate_non_negative_finite(calibration_weight, "calibration_weight")?;
         validate_non_negative_finite(temporal_weight, "temporal_weight")?;
 
         Ok(Self {
@@ -795,6 +826,10 @@ pub struct SchedulingNoiseEstimate {
 
 impl SchedulingNoiseEstimate {
     /// Creates a validated noise estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_probability` or `validate_precision` fails.
     pub fn new(
         error_probability: f64,
         idle_error_probability: f64,
@@ -803,30 +838,15 @@ impl SchedulingNoiseEstimate {
         temporal_error_probability: f64,
         precision: Precision,
     ) -> SchedulingResult<Self> {
-        validate_probability(
-            error_probability,
-            "error_probability",
-        )?;
+        validate_probability(error_probability, "error_probability")?;
 
-        validate_probability(
-            idle_error_probability,
-            "idle_error_probability",
-        )?;
+        validate_probability(idle_error_probability, "idle_error_probability")?;
 
-        validate_probability(
-            crosstalk_error_probability,
-            "crosstalk_error_probability",
-        )?;
+        validate_probability(crosstalk_error_probability, "crosstalk_error_probability")?;
 
-        validate_probability(
-            calibration_uncertainty,
-            "calibration_uncertainty",
-        )?;
+        validate_probability(calibration_uncertainty, "calibration_uncertainty")?;
 
-        validate_probability(
-            temporal_error_probability,
-            "temporal_error_probability",
-        )?;
+        validate_probability(temporal_error_probability, "temporal_error_probability")?;
 
         validate_precision(precision)?;
 
@@ -859,18 +879,20 @@ impl SchedulingNoiseEstimate {
     ///
     /// This is a scheduling objective contribution, not a claim that the
     /// underlying physical probabilities are statistically independent.
-    pub fn objective_contribution(
-        self,
-        objective: NoiseObjective,
-    ) -> SchedulingResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    pub fn objective_contribution(self, objective: NoiseObjective) -> SchedulingResult<f64> {
         let value = self.error_probability * objective.error_weight
             + self.idle_error_probability * objective.idle_weight
-            + self.crosstalk_error_probability
-                * objective.crosstalk_weight
-            + self.calibration_uncertainty
-                * objective.calibration_weight
-            + self.temporal_error_probability
-                * objective.temporal_weight;
+            + self.crosstalk_error_probability * objective.crosstalk_weight
+            + self.calibration_uncertainty * objective.calibration_weight
+            + self.temporal_error_probability * objective.temporal_weight;
 
         validate_non_negative_finite(value, "objective contribution")?;
 
@@ -913,6 +935,10 @@ impl SchedulingNoiseContext {
     /// Resources are copied into deterministic order.
     ///
     /// Duplicate resource references are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         operation_id: OperationId,
         interval: TimeInterval,
@@ -933,23 +959,22 @@ impl SchedulingNoiseContext {
     ///
     /// This does not mutate the canonical schedule. It only enriches the query
     /// context presented to ZQN.
+    #[must_use]
     pub fn with_occupied_operations(
         mut self,
         operations: impl IntoIterator<Item = ScheduledOperation>,
     ) -> Self {
         self.occupied_operations = operations.into_iter().collect();
 
-        self.occupied_operations.sort_by(compare_scheduled_operations);
+        self.occupied_operations
+            .sort_by(compare_scheduled_operations);
 
         self
     }
 
     /// Associates a ZQN noise model.
     #[must_use]
-    pub fn with_noise_model(
-        mut self,
-        noise_model: NoiseModelId,
-    ) -> Self {
+    pub const fn with_noise_model(mut self, noise_model: NoiseModelId) -> Self {
         self.noise_model = Some(noise_model);
 
         self
@@ -981,7 +1006,7 @@ impl SchedulingNoiseContext {
 
     /// Returns the proposed duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 
@@ -1013,7 +1038,7 @@ impl SchedulingNoiseContext {
     ///
     /// This is a collection cardinality, not a semantic machine-size limit.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 }
@@ -1055,6 +1080,10 @@ pub trait SchedulingNoiseModel: Send + Sync {
     fn model_id(&self) -> NoiseModelId;
 
     /// Estimates the noise consequences of a proposed schedule placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn estimate(
         &self,
         context: &SchedulingNoiseContext,
@@ -1117,32 +1146,33 @@ impl Default for ScheduleNoiseSummary {
 
 impl ScheduleNoiseSummary {
     /// Incorporates one validated estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] in these cases: A requested model cannot provide the requested scheduling information; or when `objective_contribution` or `validate_non_negative_finite` fails.
     pub fn record(
         &mut self,
         estimate: SchedulingNoiseEstimate,
         objective: NoiseObjective,
     ) -> SchedulingResult<()> {
-        self.operations_evaluated =
-            self.operations_evaluated.checked_add(1).ok_or(
-                SchedulingIntegrationError::Unsupported {
-                    reason: "operation count overflow",
-                },
-            )?;
+        self.operations_evaluated = self.operations_evaluated.checked_add(1).ok_or(
+            SchedulingIntegrationError::Unsupported {
+                reason: "operation count overflow",
+            },
+        )?;
 
         if estimate.precision.is_quantified() {
-            self.quantified_operations =
-                self.quantified_operations.checked_add(1).ok_or(
-                    SchedulingIntegrationError::Unsupported {
-                        reason: "quantified-operation count overflow",
-                    },
-                )?;
+            self.quantified_operations = self.quantified_operations.checked_add(1).ok_or(
+                SchedulingIntegrationError::Unsupported {
+                    reason: "quantified-operation count overflow",
+                },
+            )?;
         } else {
-            self.unknown_operations =
-                self.unknown_operations.checked_add(1).ok_or(
-                    SchedulingIntegrationError::Unsupported {
-                        reason: "unknown-operation count overflow",
-                    },
-                )?;
+            self.unknown_operations = self.unknown_operations.checked_add(1).ok_or(
+                SchedulingIntegrationError::Unsupported {
+                    reason: "unknown-operation count overflow",
+                },
+            )?;
         }
 
         self.operation_error += estimate.error_probability;
@@ -1153,35 +1183,20 @@ impl ScheduleNoiseSummary {
 
         self.objective_score += estimate.objective_contribution(objective)?;
 
-        validate_non_negative_finite(
-            self.operation_error,
-            "aggregate operation error",
-        )?;
+        validate_non_negative_finite(self.operation_error, "aggregate operation error")?;
 
-        validate_non_negative_finite(
-            self.idle_error,
-            "aggregate idle error",
-        )?;
+        validate_non_negative_finite(self.idle_error, "aggregate idle error")?;
 
-        validate_non_negative_finite(
-            self.crosstalk_error,
-            "aggregate crosstalk error",
-        )?;
+        validate_non_negative_finite(self.crosstalk_error, "aggregate crosstalk error")?;
 
         validate_non_negative_finite(
             self.calibration_uncertainty,
             "aggregate calibration uncertainty",
         )?;
 
-        validate_non_negative_finite(
-            self.temporal_error,
-            "aggregate temporal error",
-        )?;
+        validate_non_negative_finite(self.temporal_error, "aggregate temporal error")?;
 
-        validate_non_negative_finite(
-            self.objective_score,
-            "aggregate objective score",
-        )?;
+        validate_non_negative_finite(self.objective_score, "aggregate objective score")?;
 
         Ok(())
     }
@@ -1215,10 +1230,7 @@ where
 {
     /// Creates an evaluator.
     #[must_use]
-    pub const fn new(
-        model: &'a M,
-        objective: NoiseObjective,
-    ) -> Self {
+    pub const fn new(model: &'a M, objective: NoiseObjective) -> Self {
         Self { model, objective }
     }
 
@@ -1229,6 +1241,10 @@ where
     }
 
     /// Evaluates one proposed scheduling decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] in these cases: A noise model identity was missing where one was required.
     pub fn evaluate(
         &self,
         context: &SchedulingNoiseContext,
@@ -1248,10 +1264,11 @@ where
     /// simple deterministic execution contract. Callers that parallelize must
     /// preserve semantic operation identities and deterministic result
     /// association.
-    pub fn evaluate_many<I>(
-        &self,
-        contexts: I,
-    ) -> SchedulingResult<Vec<SchedulingNoiseEstimate>>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `evaluate` fails.
+    pub fn evaluate_many<I>(&self, contexts: I) -> SchedulingResult<Vec<SchedulingNoiseEstimate>>
     where
         I: IntoIterator<Item = SchedulingNoiseContext>,
     {
@@ -1265,10 +1282,11 @@ where
     }
 
     /// Evaluates a collection and returns an aggregate summary.
-    pub fn summarize<I>(
-        &self,
-        contexts: I,
-    ) -> SchedulingResult<ScheduleNoiseSummary>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `evaluate` or `record` fails.
+    pub fn summarize<I>(&self, contexts: I) -> SchedulingResult<ScheduleNoiseSummary>
     where
         I: IntoIterator<Item = SchedulingNoiseContext>,
     {
@@ -1303,10 +1321,7 @@ pub struct IdleNoiseQuery {
 impl IdleNoiseQuery {
     /// Creates an idle-noise query.
     #[must_use]
-    pub const fn new(
-        resource: ScheduleResource,
-        interval: TimeInterval,
-    ) -> Self {
+    pub const fn new(resource: ScheduleResource, interval: TimeInterval) -> Self {
         Self { resource, interval }
     }
 
@@ -1324,7 +1339,7 @@ impl IdleNoiseQuery {
 
     /// Returns the idle duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 }
@@ -1336,10 +1351,11 @@ impl IdleNoiseQuery {
 /// estimates.
 pub trait IdleNoiseModel: SchedulingNoiseModel {
     /// Estimates noise generated by keeping one resource idle.
-    fn estimate_idle(
-        &self,
-        query: &IdleNoiseQuery,
-    ) -> SchedulingResult<f64>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn estimate_idle(&self, query: &IdleNoiseQuery) -> SchedulingResult<f64>;
 }
 
 // =============================================================================
@@ -1360,6 +1376,10 @@ pub struct CrosstalkQuery {
 
 impl CrosstalkQuery {
     /// Creates a crosstalk query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         interval: TimeInterval,
         resources: impl IntoIterator<Item = ScheduleResource>,
@@ -1394,10 +1414,11 @@ impl CrosstalkQuery {
 /// Optional crosstalk-specific interface.
 pub trait CrosstalkNoiseModel: SchedulingNoiseModel {
     /// Estimates crosstalk contribution for simultaneous activity.
-    fn estimate_crosstalk(
-        &self,
-        query: &CrosstalkQuery,
-    ) -> SchedulingResult<f64>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn estimate_crosstalk(&self, query: &CrosstalkQuery) -> SchedulingResult<f64>;
 }
 
 // =============================================================================
@@ -1419,6 +1440,10 @@ pub struct TemporalNoiseQuery {
 
 impl TemporalNoiseQuery {
     /// Creates a temporal-noise query.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `canonical_resources` fails.
     pub fn new(
         operation_id: OperationId,
         interval: TimeInterval,
@@ -1453,10 +1478,11 @@ impl TemporalNoiseQuery {
 /// Optional temporal-noise interface.
 pub trait TemporalNoiseModel: SchedulingNoiseModel {
     /// Estimates time-dependent noise.
-    fn estimate_temporal(
-        &self,
-        query: &TemporalNoiseQuery,
-    ) -> SchedulingResult<f64>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn estimate_temporal(&self, query: &TemporalNoiseQuery) -> SchedulingResult<f64>;
 }
 
 // =============================================================================
@@ -1490,6 +1516,10 @@ impl CalibrationState {
 /// Optional calibration-aware scheduling interface.
 pub trait CalibrationAwareSchedulingModel: SchedulingNoiseModel {
     /// Returns the calibration state for a proposed scheduling placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn calibration_state(
         &self,
         context: &SchedulingNoiseContext,
@@ -1521,6 +1551,10 @@ pub struct NoiseScoredCandidate {
 
 impl NoiseScoredCandidate {
     /// Creates a validated scored candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_non_negative_finite` fails.
     pub fn new(
         operation_id: OperationId,
         start: TimePoint,
@@ -1553,10 +1587,7 @@ impl Ord for NoiseScoredCandidate {
 }
 
 impl PartialOrd for NoiseScoredCandidate {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1565,51 +1596,31 @@ impl PartialOrd for NoiseScoredCandidate {
 // Utility validation
 // =============================================================================
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> SchedulingResult<()> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> SchedulingResult<()> {
     if !value.is_finite() {
-        return Err(SchedulingIntegrationError::NonFiniteValue {
-            field,
-            value,
-        });
+        return Err(SchedulingIntegrationError::NonFiniteValue { field, value });
     }
 
     if value < 0.0 {
-        return Err(SchedulingIntegrationError::NegativeCost {
-            field,
-            value,
-        });
+        return Err(SchedulingIntegrationError::NegativeCost { field, value });
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    value: f64,
-    field: &'static str,
-) -> SchedulingResult<()> {
+fn validate_probability(value: f64, field: &'static str) -> SchedulingResult<()> {
     if !value.is_finite() {
-        return Err(SchedulingIntegrationError::NonFiniteValue {
-            field,
-            value,
-        });
+        return Err(SchedulingIntegrationError::NonFiniteValue { field, value });
     }
 
     if !(0.0..=1.0).contains(&value) {
-        return Err(SchedulingIntegrationError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(SchedulingIntegrationError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_precision(
-    precision: Precision,
-) -> SchedulingResult<()> {
+fn validate_precision(precision: Precision) -> SchedulingResult<()> {
     match precision {
         Precision::Exact | Precision::Unknown => Ok(()),
 
@@ -1617,13 +1628,9 @@ fn validate_precision(
             validate_non_negative_finite(tolerance, "tolerance")
         }
 
-        Precision::Bounded { error_bound } => {
-            validate_probability(error_bound, "error_bound")
-        }
+        Precision::Bounded { error_bound } => validate_probability(error_bound, "error_bound"),
 
-        Precision::Statistical { confidence } => {
-            validate_probability(confidence, "confidence")
-        }
+        Precision::Statistical { confidence } => validate_probability(confidence, "confidence"),
     }
 }
 
@@ -1634,19 +1641,14 @@ fn canonical_resources(
 
     for resource in resources {
         if !set.insert(resource) {
-            return Err(
-                SchedulingIntegrationError::DuplicateResource { resource },
-            );
+            return Err(SchedulingIntegrationError::DuplicateResource { resource });
         }
     }
 
     Ok(set.into_iter().collect())
 }
 
-fn compare_scheduled_operations(
-    left: &ScheduledOperation,
-    right: &ScheduledOperation,
-) -> Ordering {
+fn compare_scheduled_operations(left: &ScheduledOperation, right: &ScheduledOperation) -> Ordering {
     left.start()
         .cmp(&right.start())
         .then_with(|| left.end().cmp(&right.end()))
@@ -1654,12 +1656,8 @@ fn compare_scheduled_operations(
         .then_with(|| compare_resources(left.resources(), right.resources()))
 }
 
-fn compare_resources(
-    left: &[ScheduleResource],
-    right: &[ScheduleResource],
-) -> Ordering {
-    left.iter()
-        .cmp(right.iter())
+fn compare_resources(left: &[ScheduleResource], right: &[ScheduleResource]) -> Ordering {
+    left.iter().cmp(right.iter())
 }
 
 // =============================================================================
@@ -1668,17 +1666,13 @@ fn compare_resources(
 
 /// Returns the canonical logical-qubit resource representation.
 #[must_use]
-pub const fn logical_qubit_resource(
-    qubit: QubitId,
-) -> ScheduleResource {
+pub const fn logical_qubit_resource(qubit: QubitId) -> ScheduleResource {
     ScheduleResource::LogicalQubit(qubit)
 }
 
 /// Returns the canonical physical-qubit resource representation.
 #[must_use]
-pub const fn physical_qubit_resource(
-    qubit: PhysicalQubitId,
-) -> ScheduleResource {
+pub const fn physical_qubit_resource(qubit: PhysicalQubitId) -> ScheduleResource {
     ScheduleResource::PhysicalQubit(qubit)
 }
 
@@ -1687,6 +1681,10 @@ pub const fn physical_qubit_resource(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1704,101 +1702,60 @@ mod tests {
             &self,
             _context: &SchedulingNoiseContext,
         ) -> SchedulingResult<SchedulingNoiseEstimate> {
-            SchedulingNoiseEstimate::new(
-                0.1,
-                0.2,
-                0.05,
-                0.01,
-                0.02,
-                Precision::Exact,
-            )
+            SchedulingNoiseEstimate::new(0.1, 0.2, 0.05, 0.01, 0.02, Precision::Exact)
         }
     }
 
     #[test]
     fn rejects_non_finite_probability() {
-        let result = SchedulingNoiseEstimate::new(
-            f64::NAN,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            Precision::Exact,
-        );
+        let result = SchedulingNoiseEstimate::new(f64::NAN, 0.0, 0.0, 0.0, 0.0, Precision::Exact);
 
         assert!(matches!(
             result,
-            Err(
-                SchedulingIntegrationError::NonFiniteValue {
-                    field: "error_probability",
-                    ..
-                }
-            )
+            Err(SchedulingIntegrationError::NonFiniteValue {
+                field: "error_probability",
+                ..
+            })
         ));
     }
 
     #[test]
     fn rejects_infinite_probability() {
-        let result = SchedulingNoiseEstimate::new(
-            f64::INFINITY,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            Precision::Exact,
-        );
+        let result =
+            SchedulingNoiseEstimate::new(f64::INFINITY, 0.0, 0.0, 0.0, 0.0, Precision::Exact);
 
         assert!(matches!(
             result,
-            Err(
-                SchedulingIntegrationError::NonFiniteValue {
-                    field: "error_probability",
-                    ..
-                }
-            )
+            Err(SchedulingIntegrationError::NonFiniteValue {
+                field: "error_probability",
+                ..
+            })
         ));
     }
 
     #[test]
     fn rejects_probability_above_one() {
-        let result = SchedulingNoiseEstimate::new(
-            1.1,
-            0.0,
-            0.0,
-            0.0,
-            0.0,
-            Precision::Exact,
-        );
+        let result = SchedulingNoiseEstimate::new(1.1, 0.0, 0.0, 0.0, 0.0, Precision::Exact);
 
         assert!(matches!(
             result,
-            Err(
-                SchedulingIntegrationError::InvalidProbability {
-                    field: "error_probability",
-                    ..
-                }
-            )
+            Err(SchedulingIntegrationError::InvalidProbability {
+                field: "error_probability",
+                ..
+            })
         ));
     }
 
     #[test]
     fn rejects_negative_weight() {
-        let result = NoiseObjective::new(
-            -1.0,
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-        );
+        let result = NoiseObjective::new(-1.0, 1.0, 1.0, 1.0, 1.0);
 
         assert!(matches!(
             result,
-            Err(
-                SchedulingIntegrationError::NegativeCost {
-                    field: "error_weight",
-                    ..
-                }
-            )
+            Err(SchedulingIntegrationError::NegativeCost {
+                field: "error_weight",
+                ..
+            })
         ));
     }
 
@@ -1827,8 +1784,7 @@ mod tests {
 
     #[test]
     fn duplicate_resources_are_rejected() {
-        let resource =
-            logical_qubit_resource(QubitId::new(0));
+        let resource = logical_qubit_resource(QubitId::new(0));
 
         let result = SchedulingNoiseContext::new(
             OperationId::new(1),
@@ -1838,21 +1794,15 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                SchedulingIntegrationError::DuplicateResource {
-                    ..
-                }
-            )
+            Err(SchedulingIntegrationError::DuplicateResource { .. })
         ));
     }
 
     #[test]
     fn resources_are_canonicalized() {
-        let first =
-            logical_qubit_resource(QubitId::new(0));
+        let first = logical_qubit_resource(QubitId::new(0));
 
-        let second =
-            physical_qubit_resource(PhysicalQubitId::new(0));
+        let second = physical_qubit_resource(PhysicalQubitId::new(0));
 
         let context = SchedulingNoiseContext::new(
             OperationId::new(1),
@@ -1875,18 +1825,11 @@ mod tests {
 
         let model = TestNoiseModel { id: model_id };
 
-        let context = SchedulingNoiseContext::new(
-            OperationId::new(1),
-            TimeInterval::at(TimePoint::ZERO),
-            [],
-        )
-        .unwrap();
+        let context =
+            SchedulingNoiseContext::new(OperationId::new(1), TimeInterval::at(TimePoint::ZERO), [])
+                .unwrap();
 
-        let evaluator =
-            SchedulingNoiseEvaluator::new(
-                &model,
-                NoiseObjective::default(),
-            );
+        let evaluator = SchedulingNoiseEvaluator::new(&model, NoiseObjective::default());
 
         let result = evaluator.evaluate(&context);
 
@@ -1902,19 +1845,12 @@ mod tests {
 
         let model = TestNoiseModel { id: model_id };
 
-        let context = SchedulingNoiseContext::new(
-            OperationId::new(1),
-            TimeInterval::at(TimePoint::ZERO),
-            [],
-        )
-        .unwrap()
-        .with_noise_model(model_id);
+        let context =
+            SchedulingNoiseContext::new(OperationId::new(1), TimeInterval::at(TimePoint::ZERO), [])
+                .unwrap()
+                .with_noise_model(model_id);
 
-        let evaluator =
-            SchedulingNoiseEvaluator::new(
-                &model,
-                NoiseObjective::default(),
-            );
+        let evaluator = SchedulingNoiseEvaluator::new(&model, NoiseObjective::default());
 
         let estimate = evaluator.evaluate(&context).unwrap();
 
@@ -1924,31 +1860,20 @@ mod tests {
     #[test]
     fn objective_is_deterministic() {
         let estimate =
-            SchedulingNoiseEstimate::new(
-                0.1,
-                0.2,
-                0.3,
-                0.1,
-                0.05,
-                Precision::Exact,
-            )
-            .unwrap();
+            SchedulingNoiseEstimate::new(0.1, 0.2, 0.3, 0.1, 0.05, Precision::Exact).unwrap();
 
         let objective = NoiseObjective::default();
 
-        let first =
-            estimate.objective_contribution(objective).unwrap();
+        let first = estimate.objective_contribution(objective).unwrap();
 
-        let second =
-            estimate.objective_contribution(objective).unwrap();
+        let second = estimate.objective_contribution(objective).unwrap();
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn summary_counts_unknown_estimates() {
-        let mut summary =
-            ScheduleNoiseSummary::default();
+        let mut summary = ScheduleNoiseSummary::default();
 
         summary
             .record(
@@ -1964,28 +1889,19 @@ mod tests {
 
     #[test]
     fn summary_counts_quantified_estimates() {
-        let mut summary =
-            ScheduleNoiseSummary::default();
+        let mut summary = ScheduleNoiseSummary::default();
 
-        let estimate =
-            SchedulingNoiseEstimate::new(
-                0.01,
-                0.01,
-                0.01,
-                0.01,
-                0.01,
-                Precision::Bounded {
-                    error_bound: 0.01,
-                },
-            )
-            .unwrap();
+        let estimate = SchedulingNoiseEstimate::new(
+            0.01,
+            0.01,
+            0.01,
+            0.01,
+            0.01,
+            Precision::Bounded { error_bound: 0.01 },
+        )
+        .unwrap();
 
-        summary
-            .record(
-                estimate,
-                NoiseObjective::default(),
-            )
-            .unwrap();
+        summary.record(estimate, NoiseObjective::default()).unwrap();
 
         assert_eq!(summary.operations_evaluated, 1);
         assert_eq!(summary.quantified_operations, 1);
@@ -1994,19 +1910,16 @@ mod tests {
 
     #[test]
     fn logical_and_physical_resources_remain_distinct() {
-        let logical =
-            logical_qubit_resource(QubitId::new(7));
+        let logical = logical_qubit_resource(QubitId::new(7));
 
-        let physical =
-            physical_qubit_resource(PhysicalQubitId::new(7));
+        let physical = physical_qubit_resource(PhysicalQubitId::new(7));
 
         assert_ne!(logical, physical);
     }
 
     #[test]
     fn scored_candidates_have_deterministic_ordering() {
-        let estimate =
-            SchedulingNoiseEstimate::unknown();
+        let estimate = SchedulingNoiseEstimate::unknown();
 
         let a = NoiseScoredCandidate::new(
             OperationId::new(1),
@@ -2031,14 +1944,11 @@ mod tests {
 
     #[test]
     fn idle_query_preserves_resource_identity() {
-        let resource =
-            logical_qubit_resource(QubitId::new(3));
+        let resource = logical_qubit_resource(QubitId::new(3));
 
-        let interval =
-            TimeInterval::at(TimePoint::ZERO);
+        let interval = TimeInterval::at(TimePoint::ZERO);
 
-        let query =
-            IdleNoiseQuery::new(resource, interval);
+        let query = IdleNoiseQuery::new(resource, interval);
 
         assert_eq!(query.resource(), resource);
         assert_eq!(query.interval(), interval);
@@ -2046,20 +1956,14 @@ mod tests {
 
     #[test]
     fn crosstalk_query_has_arbitrary_resource_cardinality() {
-        let resources = (0_u64..128)
+        let resources = (0_usize..128)
             .map(QubitId::new)
             .map(logical_qubit_resource)
             .collect::<Vec<_>>();
 
-        let query = CrosstalkQuery::new(
-            TimeInterval::at(TimePoint::ZERO),
-            resources.clone(),
-        )
-        .unwrap();
+        let query =
+            CrosstalkQuery::new(TimeInterval::at(TimePoint::ZERO), resources.clone()).unwrap();
 
-        assert_eq!(
-            query.resources().len(),
-            resources.len()
-        );
+        assert_eq!(query.resources().len(), resources.len());
     }
 }

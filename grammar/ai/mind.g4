@@ -821,7 +821,7 @@ mindBinding
       mindBindingTypeClause?
       ASSIGN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 mindBindingAnnotation
@@ -856,7 +856,7 @@ mindInvocation
       LPAREN
       argumentList?
       RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 mindInvocationAnnotation
@@ -948,7 +948,7 @@ mindNamedMember
       identifier
       mindOptionalType?
       mindOptionalInitializer?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindMemberAnnotation
@@ -985,7 +985,7 @@ mindBindingMember
       identifier
       ASSIGN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 mindBindingMemberAnnotation
@@ -1015,7 +1015,7 @@ mindInvocationMember
       LPAREN
       argumentList?
       RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 mindInvocationMemberAnnotation
@@ -1040,7 +1040,7 @@ mindAssignmentMember
       mindAssignmentAnnotation
       ASSIGN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 mindAssignmentAnnotation
@@ -1099,7 +1099,7 @@ mindRegionMemberAnnotation
 mindResourceContract
     : REQUIRES
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1120,7 +1120,7 @@ mindResourceContract
 mindCapabilityContract
     : CAPABILITY
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1137,7 +1137,7 @@ mindCapabilityContract
 mindConstraintContract
     : CONSTRAINT
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1152,7 +1152,7 @@ mindConstraintContract
 mindPreferenceContract
     : PREFER
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1169,7 +1169,7 @@ mindPreferenceContract
 mindHintContract
     : HINT
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1195,7 +1195,7 @@ mindState
     : AT
       mindStateAnnotation
       mindStatePayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindStateAnnotation
@@ -1223,7 +1223,7 @@ mindKnowledge
     : AT
       mindKnowledgeAnnotation
       mindKnowledgePayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindKnowledgeAnnotation
@@ -1247,7 +1247,7 @@ mindBelief
     : AT
       mindBeliefAnnotation
       mindBeliefPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindBeliefAnnotation
@@ -1274,7 +1274,7 @@ mindMemoryReference
     : AT
       mindMemoryAnnotation
       mindMemoryPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindMemoryAnnotation
@@ -1298,7 +1298,7 @@ mindObservation
     : AT
       mindObservationAnnotation
       mindObservationPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindObservationAnnotation
@@ -1322,7 +1322,7 @@ mindGoal
     : AT
       mindGoalAnnotation
       mindGoalPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindGoalAnnotation
@@ -1351,7 +1351,7 @@ mindReasoning
     : AT
       mindReasoningAnnotation
       mindReasoningPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindReasoningAnnotation
@@ -1378,7 +1378,7 @@ mindInference
     : AT
       mindInferenceAnnotation
       mindInferencePayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindInferenceAnnotation
@@ -1408,7 +1408,7 @@ mindPlanning
     : AT
       mindPlanningAnnotation
       mindPlanningPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindPlanningAnnotation
@@ -1432,7 +1432,7 @@ mindDecision
     : AT
       mindDecisionAnnotation
       mindDecisionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindDecisionAnnotation
@@ -1462,7 +1462,7 @@ mindLearning
     : AT
       mindLearningAnnotation
       mindLearningPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindLearningAnnotation
@@ -1486,7 +1486,7 @@ mindReflection
     : AT
       mindReflectionAnnotation
       mindReflectionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindReflectionAnnotation
@@ -1510,7 +1510,7 @@ mindContext
     : AT
       mindContextAnnotation
       mindContextPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindContextAnnotation
@@ -1534,7 +1534,7 @@ mindAttention
     : AT
       mindAttentionAnnotation
       mindAttentionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindAttentionAnnotation
@@ -1553,7 +1553,7 @@ mindPerception
     : AT
       mindPerceptionAnnotation
       mindPerceptionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindPerceptionAnnotation
@@ -1577,7 +1577,7 @@ mindHypothesis
     : AT
       mindHypothesisAnnotation
       mindHypothesisPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindHypothesisAnnotation
@@ -1596,7 +1596,7 @@ mindEvidence
     : AT
       mindEvidenceAnnotation
       mindEvidencePayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindEvidenceAnnotation
@@ -1615,7 +1615,7 @@ mindExplanation
     : AT
       mindExplanationAnnotation
       mindExplanationPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindExplanationAnnotation
@@ -1642,7 +1642,7 @@ mindQuestion
     : AT
       mindQuestionAnnotation
       mindQuestionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindQuestionAnnotation
@@ -1661,7 +1661,7 @@ mindAnswer
     : AT
       mindAnswerAnnotation
       mindAnswerPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindAnswerAnnotation
@@ -1690,7 +1690,7 @@ mindProvenance
     : AT
       mindProvenanceAnnotation
       mindProvenancePayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindProvenanceAnnotation
@@ -1721,7 +1721,7 @@ mindTemporal
     : AT
       mindTemporalAnnotation
       mindTemporalPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindTemporalAnnotation
@@ -1782,7 +1782,7 @@ mindExtension
     : AT
       mindExtensionAnnotation
       mindExtensionPayload?
-      SEMI?
+      SEMICOLON?
     ;
 
 mindExtensionAnnotation

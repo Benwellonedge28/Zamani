@@ -50,7 +50,7 @@
 //! - Boundary and failure-path regression tests.
 //! - Regression coverage for portable domain-neutral payloads.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - The production serializer or fingerprint algorithm.
 //! - The ZUIR schema, IR builder, or IR verifier.
@@ -121,10 +121,7 @@ use serde_json::{Map, Number, Value};
 
 use crate::zuir::fingerprint::fingerprint;
 use crate::zuir::serialization::canonical::{
-    canonical_json_bytes,
-    canonical_json_string,
-    write_canonical_json,
-    CanonicalError,
+    canonical_json_bytes, canonical_json_string, write_canonical_json, CanonicalError,
     CanonicalOptions,
 };
 
@@ -148,16 +145,15 @@ fn next_u64(state: &mut u64) -> u64 {
 /// Generate a string containing ordinary, Unicode, and control characters.
 fn generated_string(state: &mut u64) -> String {
     const ALPHABET: &[char] = &[
-        'a', 'Z', '0', '_', ':', '.', '-', '/', '\\', '"', '\'',
-        '\n', '\r', '\t', '\0', ' ', 'λ', '量', '子', 'Ж', 'م',
-        '🙂', '\u{007F}', '\u{0085}', '\u{2028}', '\u{2029}',
+        'a', 'Z', '0', '_', ':', '.', '-', '/', '\\', '"', '\'', '\n', '\r', '\t', '\0', ' ', 'λ',
+        '量', '子', 'Ж', 'م', '🙂', '\u{007F}', '\u{0085}', '\u{2028}', '\u{2029}',
     ];
 
-    let length = (next_u64(state) % 48) as usize;
+    let length = usize::try_from(next_u64(state) % 48).unwrap_or_default();
     let mut output = String::new();
 
     for _ in 0..length {
-        let index = (next_u64(state) % ALPHABET.len() as u64) as usize;
+        let index = usize::try_from(next_u64(state) % ALPHABET.len() as u64).unwrap_or_default();
         output.push(ALPHABET[index]);
     }
 
@@ -203,7 +199,7 @@ fn generated_value(state: &mut u64, depth: usize) -> Value {
         _ => {
             // A portable JSON integer, deliberately independent of the
             // host's pointer width or any hardware register width.
-            let number = (next_u64(state) % 1_000_000_000) as i64;
+            let number = i64::try_from(next_u64(state) % 1_000_000_000).unwrap_or_default();
             Value::Number(Number::from(number))
         }
     }
@@ -216,7 +212,7 @@ fn generated_scalar(state: &mut u64) -> Value {
         1 => Value::Bool(next_u64(state) & 1 == 0),
         2 => Value::String(generated_string(state)),
         3 => {
-            let value = (next_u64(state) % 1_000_000_000) as i64;
+            let value = i64::try_from(next_u64(state) % 1_000_000_000).unwrap_or_default();
             Value::Number(Number::from(value))
         }
         _ => Value::Number(Number::from(next_u64(state))),
@@ -230,9 +226,7 @@ fn generated_cases() -> Vec<Value> {
     // Each case gets an independent, reproducible generator state.
     // This count controls test duration only; it is not a language limit.
     for case_index in 1_u64..=128 {
-        let mut state = case_index
-            .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-            .max(1);
+        let mut state = case_index.wrapping_mul(0x9E37_79B9_7F4A_7C15).max(1);
 
         cases.push(generated_value(&mut state, 0));
     }
@@ -256,14 +250,8 @@ fn render(value: &Value) -> Result<Vec<u8>, CanonicalError> {
 fn domain_payload(domain: &str, operation: &str, parameters: Value) -> Value {
     let mut object = Map::new();
 
-    object.insert(
-        "domain".to_owned(),
-        Value::String(domain.to_owned()),
-    );
-    object.insert(
-        "operation".to_owned(),
-        Value::String(operation.to_owned()),
-    );
+    object.insert("domain".to_owned(), Value::String(domain.to_owned()));
+    object.insert("operation".to_owned(), Value::String(operation.to_owned()));
     object.insert("parameters".to_owned(), parameters);
 
     Value::Object(object)
@@ -348,8 +336,8 @@ fn generated_values_serialize_deterministically() {
 #[test]
 fn generated_values_round_trip_through_json() {
     for (index, value) in generated_cases().iter().enumerate() {
-        let bytes = render(value)
-            .unwrap_or_else(|error| panic!("case {index}: render failed: {error}"));
+        let bytes =
+            render(value).unwrap_or_else(|error| panic!("case {index}: render failed: {error}"));
 
         let decoded: Value = serde_json::from_slice(&bytes)
             .unwrap_or_else(|error| panic!("case {index}: JSON parse failed: {error}"));
@@ -364,16 +352,16 @@ fn generated_values_round_trip_through_json() {
 #[test]
 fn generated_canonical_values_have_repeatable_fingerprints() {
     for (index, value) in generated_cases().iter().enumerate() {
-        let bytes = render(value)
-            .unwrap_or_else(|error| panic!("case {index}: render failed: {error}"));
+        let bytes =
+            render(value).unwrap_or_else(|error| panic!("case {index}: render failed: {error}"));
 
         let canonical_text = std::str::from_utf8(&bytes)
             .unwrap_or_else(|error| panic!("case {index}: invalid UTF-8: {error}"));
 
-        let first = fingerprint("zuir.fuzz.canonical-json.v1", &canonical_text)
+        let first = fingerprint("zuir.fuzz.canonical-json.v1", canonical_text)
             .unwrap_or_else(|error| panic!("case {index}: fingerprint failed: {error}"));
 
-        let second = fingerprint("zuir.fuzz.canonical-json.v1", &canonical_text)
+        let second = fingerprint("zuir.fuzz.canonical-json.v1", canonical_text)
             .unwrap_or_else(|error| panic!("case {index}: fingerprint failed: {error}"));
 
         assert_eq!(
@@ -414,8 +402,7 @@ fn generated_strings_preserve_unicode_and_control_characters() {
 #[test]
 fn generated_domain_fixtures_remain_round_trip_safe() {
     for (index, value) in domain_fixtures().iter().enumerate() {
-        let bytes = render(value)
-            .unwrap_or_else(|error| panic!("domain fixture {index}: {error}"));
+        let bytes = render(value).unwrap_or_else(|error| panic!("domain fixture {index}: {error}"));
 
         let decoded: Value = serde_json::from_slice(&bytes)
             .unwrap_or_else(|error| panic!("domain fixture {index}: {error}"));
@@ -443,11 +430,9 @@ fn object_key_order_does_not_depend_on_insertion_history() {
     second.insert("zeta".to_owned(), Value::from(3));
     second.insert("alpha".to_owned(), Value::from(1));
 
-    let first_bytes = render(&Value::Object(first))
-        .expect("first object should serialize");
+    let first_bytes = render(&Value::Object(first)).expect("first object should serialize");
 
-    let second_bytes = render(&Value::Object(second))
-        .expect("second object should serialize");
+    let second_bytes = render(&Value::Object(second)).expect("second object should serialize");
 
     assert_eq!(first_bytes, second_bytes);
 }
@@ -483,14 +468,12 @@ fn distinct_generated_payloads_remain_distinguishable_in_the_test_corpus() {
 
     assert_ne!(first_bytes, second_bytes);
 
-    let first_text =
-        std::str::from_utf8(&first_bytes).expect("canonical JSON is UTF-8");
-    let second_text =
-        std::str::from_utf8(&second_bytes).expect("canonical JSON is UTF-8");
+    let first_text = std::str::from_utf8(&first_bytes).expect("canonical JSON is UTF-8");
+    let second_text = std::str::from_utf8(&second_bytes).expect("canonical JSON is UTF-8");
 
-    let first_fingerprint = fingerprint("zuir.fuzz.payload.v1", &first_text)
-        .expect("first fingerprint should succeed");
-    let second_fingerprint = fingerprint("zuir.fuzz.payload.v1", &second_text)
+    let first_fingerprint =
+        fingerprint("zuir.fuzz.payload.v1", first_text).expect("first fingerprint should succeed");
+    let second_fingerprint = fingerprint("zuir.fuzz.payload.v1", second_text)
         .expect("second fingerprint should succeed");
 
     assert_ne!(first_fingerprint, second_fingerprint);
@@ -585,9 +568,7 @@ fn malformed_json_inputs_return_errors_without_panicking() {
     ];
 
     for (index, input) in corpus.iter().enumerate() {
-        let result = std::panic::catch_unwind(|| {
-            serde_json::from_slice::<Value>(input)
-        });
+        let result = std::panic::catch_unwind(|| serde_json::from_slice::<Value>(input));
 
         assert!(
             result.is_ok(),
@@ -642,11 +623,7 @@ fn canonical_writer_propagates_destination_failures() {
 
     let mut writer = FailingWriter::new(1);
 
-    let result = write_canonical_json(
-        &value,
-        &mut writer,
-        CanonicalOptions::default(),
-    );
+    let result = write_canonical_json(&value, &mut writer, CanonicalOptions::default());
 
     assert!(
         matches!(result, Err(CanonicalError::Io(_))),

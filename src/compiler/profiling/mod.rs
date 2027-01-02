@@ -315,45 +315,27 @@ mod tests {
     /// All profiling child modules must remain publicly accessible.
     #[test]
     fn child_modules_are_available() {
-        let _events = core::any::type_name::<
-            events::CompilerProfileEvent,
-        >();
+        let _events = core::any::type_name::<events::CompilerProfileEvent>();
 
-        let _measurements = core::any::type_name::<
-            measurements::Measurement,
-        >();
+        let _measurements = core::any::type_name::<measurements::Measurement>();
 
-        let _aggregation = core::any::type_name::<
-            aggregation::ProfileAggregator,
-        >();
+        let _aggregation = core::any::type_name::<aggregation::ProfileAggregator>();
     }
 
     /// Child modules retain independently versioned APIs.
     #[test]
     fn child_api_versions_are_available() {
-        assert_ne!(
-            events::COMPILER_PROFILE_EVENTS_API_VERSION,
-            0
-        );
+        assert_ne!(events::COMPILER_PROFILE_EVENTS_API_VERSION, 0);
 
-        assert_ne!(
-            measurements::COMPILER_PROFILE_MEASUREMENTS_API_VERSION,
-            0
-        );
+        assert_ne!(measurements::COMPILER_PROFILE_MEASUREMENTS_API_VERSION, 0);
 
-        assert_ne!(
-            aggregation::COMPILER_PROFILE_AGGREGATION_API_VERSION,
-            0
-        );
+        assert_ne!(aggregation::COMPILER_PROFILE_AGGREGATION_API_VERSION, 0);
     }
 
     /// The composition root exposes its own version.
     #[test]
     fn composition_api_version_is_available() {
-        assert_eq!(
-            COMPILER_PROFILING_API_VERSION,
-            1
-        );
+        assert_eq!(COMPILER_PROFILING_API_VERSION, 1);
     }
 
     /// Measurement types remain accessible through their own

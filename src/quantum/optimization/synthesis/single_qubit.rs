@@ -209,7 +209,7 @@ impl Complex64 {
 
     /// Returns true if both components are finite.
     #[must_use]
-    pub fn is_finite(self) -> bool {
+    pub const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 
@@ -326,18 +326,8 @@ pub struct SingleQubitUnitary {
 impl SingleQubitUnitary {
     /// Creates a matrix from four entries.
     #[must_use]
-    pub const fn new(
-        m00: Complex64,
-        m01: Complex64,
-        m10: Complex64,
-        m11: Complex64,
-    ) -> Self {
-        Self {
-            m00,
-            m01,
-            m10,
-            m11,
-        }
+    pub const fn new(m00: Complex64, m01: Complex64, m10: Complex64, m11: Complex64) -> Self {
+        Self { m00, m01, m10, m11 }
     }
 
     /// Identity matrix.
@@ -454,33 +444,19 @@ impl SingleQubitUnitary {
         let c = half_theta.cos();
         let s = half_theta.sin();
 
-        let phase_sum = Complex64::new(
-            half_sum.cos(),
-            -half_sum.sin(),
-        );
+        let phase_sum = Complex64::new(half_sum.cos(), -half_sum.sin());
 
-        let phase_diff = Complex64::new(
-            half_diff.cos(),
-            -half_diff.sin(),
-        );
+        let phase_diff = Complex64::new(half_diff.cos(), -half_diff.sin());
 
         let upper_right = phase_diff * Complex64::new(-s, 0.0);
 
-        let lower_left = phase_diff.conjugate()
-            * Complex64::new(s, 0.0);
+        let lower_left = phase_diff.conjugate() * Complex64::new(s, 0.0);
 
-        let upper_left = phase_sum
-            * Complex64::new(c, 0.0);
+        let upper_left = phase_sum * Complex64::new(c, 0.0);
 
-        let lower_right = phase_sum.conjugate()
-            * Complex64::new(c, 0.0);
+        let lower_right = phase_sum.conjugate() * Complex64::new(c, 0.0);
 
-        Self::new(
-            upper_left,
-            upper_right,
-            lower_left,
-            lower_right,
-        )
+        Self::new(upper_left, upper_right, lower_left, lower_right)
     }
 
     /// Returns the matrix entry by row and column.
@@ -508,6 +484,10 @@ impl SingleQubitUnitary {
 
     /// Matrix multiplication.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     pub fn multiply(self, rhs: Self) -> Self {
         Self::new(
             self.m00 * rhs.m00 + self.m01 * rhs.m10,
@@ -533,10 +513,7 @@ impl SingleQubitUnitary {
             (self.m11 - rhs.m11).norm(),
         ];
 
-        differences
-            .iter()
-            .copied()
-            .fold(0.0_f64, f64::max)
+        differences.iter().copied().fold(0.0_f64, f64::max)
     }
 
     /// Returns the Frobenius norm.
@@ -551,24 +528,24 @@ impl SingleQubitUnitary {
 
     /// Returns whether this matrix is finite.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_finite(self) -> bool {
-        self.m00.is_finite()
-            && self.m01.is_finite()
-            && self.m10.is_finite()
-            && self.m11.is_finite()
+        self.m00.is_finite() && self.m01.is_finite() && self.m10.is_finite() && self.m11.is_finite()
     }
 
     /// Returns whether this matrix is unitary.
-    pub fn is_unitary(
-        self,
-        tolerance: f64,
-    ) -> Result<bool, SingleQubitSynthesisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SingleQubitSynthesisError`] in these cases: A matrix contains NaN or infinity; or when `validate_tolerance` fails.
+    pub fn is_unitary(self, tolerance: f64) -> Result<bool, SingleQubitSynthesisError> {
         validate_tolerance(tolerance)?;
 
         if !self.is_finite() {
-            return Err(
-                SingleQubitSynthesisError::NonFiniteMatrix,
-            );
+            return Err(SingleQubitSynthesisError::NonFiniteMatrix);
         }
 
         let product = self.multiply(self.adjoint());
@@ -577,24 +554,27 @@ impl SingleQubitUnitary {
     }
 
     /// Validates that this matrix is unitary.
-    pub fn validate(
-        self,
-        tolerance: f64,
-    ) -> Result<(), SingleQubitSynthesisError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SingleQubitSynthesisError`] in these cases: A matrix is not unitary; or when `is_unitary` fails.
+    pub fn validate(self, tolerance: f64) -> Result<(), SingleQubitSynthesisError> {
         if !self.is_unitary(tolerance)? {
-            return Err(
-                SingleQubitSynthesisError::NotUnitary {
-                    residual: self
-                        .multiply(self.adjoint())
-                        .max_difference(Self::identity()),
-                },
-            );
+            return Err(SingleQubitSynthesisError::NotUnitary {
+                residual: self
+                    .multiply(self.adjoint())
+                    .max_difference(Self::identity()),
+            });
         }
 
         Ok(())
     }
 
     /// Returns true if two matrices are equal up to global phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SingleQubitSynthesisError`] when `validate_tolerance` or `validate` fails.
     pub fn equivalent_up_to_global_phase(
         self,
         rhs: Self,
@@ -623,12 +603,7 @@ impl SingleQubitUnitary {
 
         let normalized = phase / phase.norm();
 
-        let expected = Self::new(
-            normalized,
-            Complex64::zero(),
-            Complex64::zero(),
-            normalized,
-        );
+        let expected = Self::new(normalized, Complex64::zero(), Complex64::zero(), normalized);
 
         Ok(product.max_difference(expected) <= tolerance)
     }
@@ -674,23 +649,23 @@ impl Default for SingleQubitSynthesisConfig {
 
 impl SingleQubitSynthesisConfig {
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SingleQubitSynthesisError`] in these cases: A configuration is invalid; or when `validate_tolerance` fails.
     pub fn validate(self) -> Result<(), SingleQubitSynthesisError> {
         validate_tolerance(self.tolerance)?;
 
         if self.max_operations == 0 {
-            return Err(
-                SingleQubitSynthesisError::InvalidConfiguration {
-                    message: "max_operations must be greater than zero",
-                },
-            );
+            return Err(SingleQubitSynthesisError::InvalidConfiguration {
+                message: "max_operations must be greater than zero",
+            });
         }
 
         if self.max_operations > HARD_MAX_OPERATIONS {
-            return Err(
-                SingleQubitSynthesisError::InvalidConfiguration {
-                    message: "max_operations exceeds the hard safety limit",
-                },
-            );
+            return Err(SingleQubitSynthesisError::InvalidConfiguration {
+                message: "max_operations exceeds the hard safety limit",
+            });
         }
 
         Ok(())
@@ -759,16 +734,10 @@ pub enum SingleQubitSynthesisError {
 }
 
 impl fmt::Display for SingleQubitSynthesisError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidTolerance { tolerance } => {
-                write!(
-                    formatter,
-                    "invalid synthesis tolerance {tolerance:?}"
-                )
+                write!(formatter, "invalid synthesis tolerance {tolerance:?}")
             }
 
             Self::NonFiniteMatrix => {
@@ -787,7 +756,10 @@ impl fmt::Display for SingleQubitSynthesisError {
             }
 
             Self::InvalidConfiguration { message } => {
-                write!(formatter, "invalid single-qubit synthesis configuration: {message}")
+                write!(
+                    formatter,
+                    "invalid single-qubit synthesis configuration: {message}"
+                )
             }
 
             Self::UnsupportedTarget { gate } => {
@@ -797,10 +769,7 @@ impl fmt::Display for SingleQubitSynthesisError {
                 )
             }
 
-            Self::OperationLimitExceeded {
-                required,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { required, maximum } => {
                 write!(
                     formatter,
                     "single-qubit synthesis requires {required} operations, maximum is {maximum}"
@@ -808,7 +777,10 @@ impl fmt::Display for SingleQubitSynthesisError {
             }
 
             Self::NonFiniteAngle => {
-                write!(formatter, "single-qubit decomposition produced a non-finite angle")
+                write!(
+                    formatter,
+                    "single-qubit decomposition produced a non-finite angle"
+                )
             }
 
             Self::GlobalPhaseMismatch { phase } => {
@@ -871,10 +843,7 @@ impl SynthesizedOperation {
 
     /// Creates a one-parameter operation.
     #[must_use]
-    pub const fn one_parameter(
-        gate: GateKind,
-        parameter: f64,
-    ) -> Self {
+    pub const fn one_parameter(gate: GateKind, parameter: f64) -> Self {
         Self {
             gate,
             parameter_0: Some(parameter),
@@ -885,11 +854,7 @@ impl SynthesizedOperation {
 
     /// Creates a two-parameter operation.
     #[must_use]
-    pub const fn two_parameters(
-        gate: GateKind,
-        first: f64,
-        second: f64,
-    ) -> Self {
+    pub const fn two_parameters(gate: GateKind, first: f64, second: f64) -> Self {
         Self {
             gate,
             parameter_0: Some(first),
@@ -900,12 +865,7 @@ impl SynthesizedOperation {
 
     /// Creates a three-parameter operation.
     #[must_use]
-    pub const fn three_parameters(
-        gate: GateKind,
-        first: f64,
-        second: f64,
-        third: f64,
-    ) -> Self {
+    pub const fn three_parameters(gate: GateKind, first: f64, second: f64, third: f64) -> Self {
         Self {
             gate,
             parameter_0: Some(first),
@@ -922,10 +882,10 @@ impl SynthesizedOperation {
             self.parameter_1.is_some(),
             self.parameter_2.is_some(),
         ) {
-            (false, false, false) => 0,
             (true, false, false) => 1,
             (true, true, false) => 2,
             (true, true, true) => 3,
+            // No parameters, or a malformed gap in the parameter slots.
             _ => 0,
         }
     }
@@ -958,13 +918,13 @@ pub struct SingleQubitDecomposition {
 impl SingleQubitDecomposition {
     /// Returns the number of emitted operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns true when the decomposition contains no operations.
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -975,31 +935,17 @@ impl SingleQubitDecomposition {
 
         for operation in &self.operations {
             let matrix = match operation.gate {
-                GateKind::RX => {
-                    SingleQubitUnitary::rx(
-                        operation.parameter_0.unwrap_or(0.0),
-                    )
-                }
+                GateKind::RX => SingleQubitUnitary::rx(operation.parameter_0.unwrap_or(0.0)),
 
-                GateKind::RY => {
-                    SingleQubitUnitary::ry(
-                        operation.parameter_0.unwrap_or(0.0),
-                    )
-                }
+                GateKind::RY => SingleQubitUnitary::ry(operation.parameter_0.unwrap_or(0.0)),
 
-                GateKind::RZ => {
-                    SingleQubitUnitary::rz(
-                        operation.parameter_0.unwrap_or(0.0),
-                    )
-                }
+                GateKind::RZ => SingleQubitUnitary::rz(operation.parameter_0.unwrap_or(0.0)),
 
-                GateKind::U3 => {
-                    SingleQubitUnitary::u3(
-                        operation.parameter_0.unwrap_or(0.0),
-                        operation.parameter_1.unwrap_or(0.0),
-                        operation.parameter_2.unwrap_or(0.0),
-                    )
-                }
+                GateKind::U3 => SingleQubitUnitary::u3(
+                    operation.parameter_0.unwrap_or(0.0),
+                    operation.parameter_1.unwrap_or(0.0),
+                    operation.parameter_2.unwrap_or(0.0),
+                ),
 
                 GateKind::I => SingleQubitUnitary::identity(),
                 GateKind::X => SingleQubitUnitary::x(),
@@ -1026,25 +972,15 @@ impl SingleQubitDecomposition {
 // Validation helpers
 // ============================================================================
 
-fn validate_tolerance(
-    tolerance: f64,
-) -> Result<(), SingleQubitSynthesisError> {
-    if !tolerance.is_finite()
-        || tolerance < MIN_TOLERANCE
-    {
-        return Err(
-            SingleQubitSynthesisError::InvalidTolerance {
-                tolerance,
-            },
-        );
+fn validate_tolerance(tolerance: f64) -> Result<(), SingleQubitSynthesisError> {
+    if !tolerance.is_finite() || tolerance < MIN_TOLERANCE {
+        return Err(SingleQubitSynthesisError::InvalidTolerance { tolerance });
     }
 
     Ok(())
 }
 
-fn validate_angle(
-    angle: f64,
-) -> Result<(), SingleQubitSynthesisError> {
+const fn validate_angle(angle: f64) -> Result<(), SingleQubitSynthesisError> {
     if angle.is_finite() {
         Ok(())
     } else {
@@ -1083,11 +1019,7 @@ pub fn angular_distance(lhs: f64, rhs: f64) -> f64 {
 
 /// Returns whether two angles are approximately equal modulo `2π`.
 #[must_use]
-pub fn angles_equivalent(
-    lhs: f64,
-    rhs: f64,
-    tolerance: f64,
-) -> bool {
+pub fn angles_equivalent(lhs: f64, rhs: f64, tolerance: f64) -> bool {
     angular_distance(lhs, rhs).abs() <= tolerance
 }
 
@@ -1105,6 +1037,10 @@ pub fn angles_equivalent(
 ///
 /// - `sin(beta / 2) ≈ 0`;
 /// - `cos(beta / 2) ≈ 0`.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] when the input violates this function's preconditions.
 pub fn decompose_zyz(
     unitary: SingleQubitUnitary,
     tolerance: f64,
@@ -1118,6 +1054,10 @@ pub fn decompose_zyz(
 }
 
 /// Extracts a Z-Y-Z decomposition using the supplied configuration.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] in these cases: A matrix cannot be decomposed under the requested convention; A decomposition would exceed the configured resource limit; or when `validate`, `clamp_near_unit`, `validate_angle` or `verify_decomposition` fails.
 pub fn decompose_zyz_with_config(
     unitary: SingleQubitUnitary,
     config: SingleQubitSynthesisConfig,
@@ -1128,11 +1068,9 @@ pub fn decompose_zyz_with_config(
     let determinant = unitary.determinant();
 
     if determinant.is_near_zero(config.tolerance) {
-        return Err(
-            SingleQubitSynthesisError::DecompositionFailure {
-                message: "unitary determinant is numerically zero",
-            },
-        );
+        return Err(SingleQubitSynthesisError::DecompositionFailure {
+            message: "unitary determinant is numerically zero",
+        });
     }
 
     // Remove the determinant phase so that the resulting matrix belongs to
@@ -1140,10 +1078,7 @@ pub fn decompose_zyz_with_config(
     let determinant_phase = determinant.im.atan2(determinant.re);
     let global_phase = determinant_phase * 0.5;
 
-    let phase_factor = Complex64::new(
-        (-global_phase).cos(),
-        (-global_phase).sin(),
-    );
+    let phase_factor = Complex64::new((-global_phase).cos(), (-global_phase).sin());
 
     let special = SingleQubitUnitary::new(
         unitary.m00 * phase_factor,
@@ -1167,66 +1102,52 @@ pub fn decompose_zyz_with_config(
     let mut cos_half_beta = a.norm();
     let mut sin_half_beta = b.norm();
 
-    cos_half_beta = clamp_near_unit(
-        cos_half_beta,
-        config.tolerance,
-    )?;
+    cos_half_beta = clamp_near_unit(cos_half_beta, config.tolerance)?;
 
-    sin_half_beta = clamp_near_unit(
-        sin_half_beta,
-        config.tolerance,
-    )?;
+    sin_half_beta = clamp_near_unit(sin_half_beta, config.tolerance)?;
 
     let beta = 2.0 * sin_half_beta.atan2(cos_half_beta);
 
-    let (alpha, gamma) =
-        if sin_half_beta <= config.tolerance {
-            // beta ≈ 0:
-            //
-            // U ≈ RZ(alpha + gamma)
-            //
-            // Choose gamma = 0 for a deterministic representative.
-            let phase_a = a.im.atan2(a.re);
+    let (alpha, gamma) = if sin_half_beta <= config.tolerance {
+        // beta ≈ 0:
+        //
+        // U ≈ RZ(alpha + gamma)
+        //
+        // Choose gamma = 0 for a deterministic representative.
+        // Here a = exp(-i(alpha+gamma)/2), so alpha = -2 arg(a).
+        let phase_a = a.im.atan2(a.re);
 
-            (normalize_angle(2.0 * phase_a), 0.0)
-        } else if cos_half_beta <= config.tolerance {
-            // beta ≈ pi:
-            //
-            // Only alpha - gamma is observable in this singular form.
-            // Choose gamma = 0 deterministically.
-            let phase_b = b.im.atan2(b.re);
+        (normalize_angle(-2.0 * phase_a), 0.0)
+    } else if cos_half_beta <= config.tolerance {
+        // beta ≈ pi:
+        //
+        // Only alpha - gamma is observable in this singular form.
+        // Choose gamma = 0 deterministically.
+        // Here b = -exp(-i(alpha-gamma)/2), so alpha = -2 arg(-b).
+        let phase_minus_b = (-b).im.atan2((-b).re);
 
-            (
-                normalize_angle(2.0 * phase_b - PI),
-                0.0,
-            )
-        } else {
-            // For:
-            //
-            // RZ(a) RY(b) RZ(g)
-            //
-            // a00 = exp(-i(a+g)/2) cos(b/2)
-            // a01 = -exp(-i(a-g)/2) sin(b/2)
-            //
-            // Therefore:
-            //
-            // arg(a00) = -(a+g)/2
-            // arg(-a01) = -(a-g)/2
-            let phase_a = a.im.atan2(a.re);
-            let phase_minus_b =
-                (-b).im.atan2((-b).re);
+        (normalize_angle(-2.0 * phase_minus_b), 0.0)
+    } else {
+        // For:
+        //
+        // RZ(a) RY(b) RZ(g)
+        //
+        // a00 = exp(-i(a+g)/2) cos(b/2)
+        // a01 = -exp(-i(a-g)/2) sin(b/2)
+        //
+        // Therefore:
+        //
+        // arg(a00) = -(a+g)/2
+        // arg(-a01) = -(a-g)/2
+        let phase_a = a.im.atan2(a.re);
+        let phase_minus_b = (-b).im.atan2((-b).re);
 
-            let alpha =
-                -(phase_a + phase_minus_b);
+        let alpha = -(phase_a + phase_minus_b);
 
-            let gamma =
-                -(phase_a - phase_minus_b);
+        let gamma = -(phase_a - phase_minus_b);
 
-            (
-                normalize_angle(alpha),
-                normalize_angle(gamma),
-            )
-        };
+        (normalize_angle(alpha), normalize_angle(gamma))
+    };
 
     let alpha = normalize_angle(alpha);
     let beta = if config.normalize_angles {
@@ -1242,46 +1163,25 @@ pub fn decompose_zyz_with_config(
 
     let mut operations = Vec::with_capacity(3);
 
-    if !config.eliminate_near_zero_rotations
-        || alpha.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                alpha,
-            ),
-        );
+    // Operations are listed in circuit order, so the rightmost matrix
+    // factor, RZ(gamma), is applied first.
+    if !config.eliminate_near_zero_rotations || gamma.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, gamma));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || beta.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RY,
-                beta,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || beta.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RY, beta));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || gamma.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                gamma,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || alpha.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, alpha));
     }
 
     if operations.len() > config.max_operations {
-        return Err(
-            SingleQubitSynthesisError::OperationLimitExceeded {
-                required: operations.len(),
-                maximum: config.max_operations,
-            },
-        );
+        return Err(SingleQubitSynthesisError::OperationLimitExceeded {
+            required: operations.len(),
+            maximum: config.max_operations,
+        });
     }
 
     let decomposition = SingleQubitDecomposition {
@@ -1293,11 +1193,7 @@ pub fn decompose_zyz_with_config(
         operations,
     };
 
-    verify_decomposition(
-        unitary,
-        &decomposition,
-        config,
-    )?;
+    verify_decomposition(unitary, &decomposition, config)?;
 
     Ok(decomposition)
 }
@@ -1307,6 +1203,10 @@ pub fn decompose_zyz_with_config(
 /// This is derived from the Z-Y-Z representation through the identity:
 ///
 /// `RX(theta) = RZ(-PI/2) RY(theta) RZ(PI/2)`.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] when the input violates this function's preconditions.
 pub fn decompose_zxz(
     unitary: SingleQubitUnitary,
     tolerance: f64,
@@ -1320,6 +1220,10 @@ pub fn decompose_zxz(
 }
 
 /// Extracts a Z-X-Z decomposition using the supplied configuration.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] in these cases: A decomposition would exceed the configured resource limit; or when `validate`, `decompose_zyz_with_config` or `verify_decomposition` fails.
 pub fn decompose_zxz_with_config(
     unitary: SingleQubitUnitary,
     config: SingleQubitSynthesisConfig,
@@ -1332,6 +1236,9 @@ pub fn decompose_zxz_with_config(
         SingleQubitSynthesisConfig {
             // ZYZ is first used as a mathematically stable intermediate.
             eliminate_near_zero_rotations: false,
+            // The intermediate always has three rotations; the caller's
+            // limit applies to what it finally emits.
+            max_operations: HARD_MAX_OPERATIONS,
             ..config
         },
     )?;
@@ -1345,58 +1252,33 @@ pub fn decompose_zxz_with_config(
     // RZ(a) RY(b) RZ(g)
     // =
     // RZ(a + PI/2) RX(b) RZ(g - PI/2).
-    let alpha = normalize_angle(
-        zyz.alpha + FRAC_PI_2,
-    );
+    let alpha = normalize_angle(zyz.alpha + FRAC_PI_2);
 
     let beta = normalize_angle(zyz.beta);
 
-    let gamma = normalize_angle(
-        zyz.gamma - FRAC_PI_2,
-    );
+    let gamma = normalize_angle(zyz.gamma - FRAC_PI_2);
 
     let mut operations = Vec::with_capacity(3);
 
-    if !config.eliminate_near_zero_rotations
-        || alpha.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                alpha,
-            ),
-        );
+    // Operations are listed in circuit order, so the rightmost matrix
+    // factor, RZ(gamma), is applied first.
+    if !config.eliminate_near_zero_rotations || gamma.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, gamma));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || beta.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RX,
-                beta,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || beta.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RX, beta));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || gamma.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                gamma,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || alpha.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, alpha));
     }
 
     if operations.len() > config.max_operations {
-        return Err(
-            SingleQubitSynthesisError::OperationLimitExceeded {
-                required: operations.len(),
-                maximum: config.max_operations,
-            },
-        );
+        return Err(SingleQubitSynthesisError::OperationLimitExceeded {
+            required: operations.len(),
+            maximum: config.max_operations,
+        });
     }
 
     let decomposition = SingleQubitDecomposition {
@@ -1408,11 +1290,7 @@ pub fn decompose_zxz_with_config(
         operations,
     };
 
-    verify_decomposition(
-        unitary,
-        &decomposition,
-        config,
-    )?;
+    verify_decomposition(unitary, &decomposition, config)?;
 
     Ok(decomposition)
 }
@@ -1429,6 +1307,10 @@ pub fn decompose_zxz_with_config(
 ///
 /// With the canonical Zamani convention, this represents the same unitary as
 /// the extracted Z-Y-Z decomposition up to global phase.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] in these cases: A decomposition would exceed the configured resource limit; or when `validate`, `decompose_zyz_with_config`, `validate_angle` or `verify_decomposition` fails.
 pub fn synthesize_u3(
     unitary: SingleQubitUnitary,
     config: SingleQubitSynthesisConfig,
@@ -1440,6 +1322,9 @@ pub fn synthesize_u3(
         unitary,
         SingleQubitSynthesisConfig {
             eliminate_near_zero_rotations: false,
+            // The intermediate always has three rotations; the caller's
+            // limit applies to what it finally emits.
+            max_operations: HARD_MAX_OPERATIONS,
             ..config
         },
     )?;
@@ -1459,23 +1344,19 @@ pub fn synthesize_u3(
     {
         Vec::new()
     } else {
-        vec![
-            SynthesizedOperation::three_parameters(
-                GateKind::U3,
-                theta,
-                phi,
-                lambda,
-            ),
-        ]
+        vec![SynthesizedOperation::three_parameters(
+            GateKind::U3,
+            theta,
+            phi,
+            lambda,
+        )]
     };
 
     if operations.len() > config.max_operations {
-        return Err(
-            SingleQubitSynthesisError::OperationLimitExceeded {
-                required: operations.len(),
-                maximum: config.max_operations,
-            },
-        );
+        return Err(SingleQubitSynthesisError::OperationLimitExceeded {
+            required: operations.len(),
+            maximum: config.max_operations,
+        });
     }
 
     let decomposition = SingleQubitDecomposition {
@@ -1487,11 +1368,7 @@ pub fn synthesize_u3(
         operations,
     };
 
-    verify_decomposition(
-        unitary,
-        &decomposition,
-        config,
-    )?;
+    verify_decomposition(unitary, &decomposition, config)?;
 
     Ok(decomposition)
 }
@@ -1532,11 +1409,8 @@ impl SingleQubitTarget {
     pub const fn maximum_operations(self) -> usize {
         match self {
             Self::U3 => 1,
-            Self::RxRyRz => 3,
             Self::RxRz => 5,
-            Self::RyRz => 3,
-            Self::ZYZ => 3,
-            Self::ZXZ => 3,
+            Self::RxRyRz | Self::RyRz | Self::ZYZ | Self::ZXZ => 3,
         }
     }
 }
@@ -1547,6 +1421,10 @@ impl SingleQubitTarget {
 /// represent an arbitrary single-qubit unitary exactly with the available
 /// continuous rotations, the function returns an error rather than silently
 /// approximating it.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] when `validate` fails.
 pub fn synthesize_for_target(
     unitary: SingleQubitUnitary,
     target: SingleQubitTarget,
@@ -1555,46 +1433,17 @@ pub fn synthesize_for_target(
     config.validate()?;
 
     match target {
-        SingleQubitTarget::U3 => {
-            synthesize_u3(unitary, config)
+        SingleQubitTarget::U3 => synthesize_u3(unitary, config),
+
+        // RX/RY/RZ and RY/RZ both contain the Z and Y axes, so the
+        // numerically stable ZYZ form is native to them as well.
+        SingleQubitTarget::ZYZ | SingleQubitTarget::RxRyRz | SingleQubitTarget::RyRz => {
+            decompose_zyz_with_config(unitary, config)
         }
 
-        SingleQubitTarget::ZYZ => {
-            decompose_zyz_with_config(
-                unitary,
-                config,
-            )
-        }
+        SingleQubitTarget::ZXZ => decompose_zxz_with_config(unitary, config),
 
-        SingleQubitTarget::ZXZ => {
-            decompose_zxz_with_config(
-                unitary,
-                config,
-            )
-        }
-
-        SingleQubitTarget::RxRyRz => {
-            // The target contains all three continuous Euler axes.
-            //
-            // Use ZYZ because it is numerically stable and canonical, but
-            // translate the outer Z rotations directly into the same target
-            // representation.
-            decompose_zyz_with_config(
-                unitary,
-                config,
-            )
-        }
-
-        SingleQubitTarget::RxRz => {
-            synthesize_rx_rz(unitary, config)
-        }
-
-        SingleQubitTarget::RyRz => {
-            decompose_zyz_with_config(
-                unitary,
-                config,
-            )
-        }
+        SingleQubitTarget::RxRz => synthesize_rx_rz(unitary, config),
     }
 }
 
@@ -1612,6 +1461,10 @@ pub fn synthesize_for_target(
 /// becomes:
 ///
 /// `RZ(a + PI/2) RX(b) RZ(g - PI/2)`.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] in these cases: A decomposition would exceed the configured resource limit; or when `validate`, `decompose_zyz_with_config` or `verify_decomposition` fails.
 pub fn synthesize_rx_rz(
     unitary: SingleQubitUnitary,
     config: SingleQubitSynthesisConfig,
@@ -1622,62 +1475,40 @@ pub fn synthesize_rx_rz(
         unitary,
         SingleQubitSynthesisConfig {
             eliminate_near_zero_rotations: false,
+            // The intermediate always has three rotations; the caller's
+            // limit applies to what it finally emits.
+            max_operations: HARD_MAX_OPERATIONS,
             ..config
         },
     )?;
 
-    let first = normalize_angle(
-        zyz.alpha + FRAC_PI_2,
-    );
+    let first = normalize_angle(zyz.alpha + FRAC_PI_2);
 
     let middle = normalize_angle(zyz.beta);
 
-    let third = normalize_angle(
-        zyz.gamma - FRAC_PI_2,
-    );
+    let third = normalize_angle(zyz.gamma - FRAC_PI_2);
 
     let mut operations = Vec::with_capacity(3);
 
-    if !config.eliminate_near_zero_rotations
-        || first.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                first,
-            ),
-        );
+    // Operations are listed in circuit order, so the rightmost matrix
+    // factor, RZ(third), is applied first.
+    if !config.eliminate_near_zero_rotations || third.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, third));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || middle.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RX,
-                middle,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || middle.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RX, middle));
     }
 
-    if !config.eliminate_near_zero_rotations
-        || third.abs() > config.tolerance
-    {
-        operations.push(
-            SynthesizedOperation::one_parameter(
-                GateKind::RZ,
-                third,
-            ),
-        );
+    if !config.eliminate_near_zero_rotations || first.abs() > config.tolerance {
+        operations.push(SynthesizedOperation::one_parameter(GateKind::RZ, first));
     }
 
     if operations.len() > config.max_operations {
-        return Err(
-            SingleQubitSynthesisError::OperationLimitExceeded {
-                required: operations.len(),
-                maximum: config.max_operations,
-            },
-        );
+        return Err(SingleQubitSynthesisError::OperationLimitExceeded {
+            required: operations.len(),
+            maximum: config.max_operations,
+        });
     }
 
     let decomposition = SingleQubitDecomposition {
@@ -1689,11 +1520,7 @@ pub fn synthesize_rx_rz(
         operations,
     };
 
-    verify_decomposition(
-        unitary,
-        &decomposition,
-        config,
-    )?;
+    verify_decomposition(unitary, &decomposition, config)?;
 
     Ok(decomposition)
 }
@@ -1706,6 +1533,10 @@ pub fn synthesize_rx_rz(
 /// gate within the requested tolerance.
 ///
 /// The result is `None` for a parameterized or otherwise unmatched unitary.
+///
+/// # Errors
+///
+/// Returns a [`SingleQubitSynthesisError`] when `validate_tolerance`, `validate` or `equivalent_up_to_global_phase` fails.
 pub fn classify_exact_gate(
     unitary: SingleQubitUnitary,
     tolerance: f64,
@@ -1722,10 +1553,7 @@ pub fn classify_exact_gate(
     ];
 
     for (gate, candidate) in candidates {
-        if unitary.equivalent_up_to_global_phase(
-            candidate,
-            tolerance,
-        )? {
+        if unitary.equivalent_up_to_global_phase(candidate, tolerance)? {
             return Ok(Some(gate));
         }
     }
@@ -1744,59 +1572,36 @@ fn verify_decomposition(
 ) -> Result<(), SingleQubitSynthesisError> {
     let reconstructed = decomposition.unitary();
 
-    let equivalent =
-        if config.allow_global_phase {
-            original.equivalent_up_to_global_phase(
-                reconstructed,
-                config.tolerance,
-            )?
-        } else {
-            original.max_difference(reconstructed)
-                <= config.tolerance
-        };
+    let equivalent = if config.allow_global_phase {
+        original.equivalent_up_to_global_phase(reconstructed, config.tolerance)?
+    } else {
+        original.max_difference(reconstructed) <= config.tolerance
+    };
 
     if equivalent {
         Ok(())
     } else if !config.allow_global_phase {
-        let product =
-            reconstructed.multiply(original.adjoint());
+        let product = reconstructed.multiply(original.adjoint());
 
-        let phase = product.m00.im.atan2(
-            product.m00.re,
-        );
+        let phase = product.m00.im.atan2(product.m00.re);
 
-        Err(
-            SingleQubitSynthesisError::GlobalPhaseMismatch {
-                phase,
-            },
-        )
+        Err(SingleQubitSynthesisError::GlobalPhaseMismatch { phase })
     } else {
-        Err(
-            SingleQubitSynthesisError::DecompositionFailure {
-                message: "reconstructed unitary does not match input within tolerance",
-            },
-        )
+        Err(SingleQubitSynthesisError::DecompositionFailure {
+            message: "reconstructed unitary does not match input within tolerance",
+        })
     }
 }
 
-fn clamp_near_unit(
-    value: f64,
-    tolerance: f64,
-) -> Result<f64, SingleQubitSynthesisError> {
+fn clamp_near_unit(value: f64, tolerance: f64) -> Result<f64, SingleQubitSynthesisError> {
     if !value.is_finite() {
-        return Err(
-            SingleQubitSynthesisError::NonFiniteAngle,
-        );
+        return Err(SingleQubitSynthesisError::NonFiniteAngle);
     }
 
-    if value < -tolerance
-        || value > 1.0 + tolerance
-    {
-        return Err(
-            SingleQubitSynthesisError::DecompositionFailure {
-                message: "unitary amplitude left the valid [0,1] interval",
-            },
-        );
+    if value < -tolerance || value > 1.0 + tolerance {
+        return Err(SingleQubitSynthesisError::DecompositionFailure {
+            message: "unitary amplitude left the valid [0,1] interval",
+        });
     }
 
     if value <= tolerance {
@@ -1847,9 +1652,7 @@ pub const fn supports_gate_kind(gate: GateKind) -> bool {
 /// This is derived from the canonical IR gate definition rather than from
 /// optimizer-local gate metadata.
 #[must_use]
-pub const fn expected_parameter_count(
-    gate: GateKind,
-) -> usize {
+pub const fn expected_parameter_count(gate: GateKind) -> usize {
     gate.parameter_count()
 }
 
@@ -1861,342 +1664,186 @@ pub const fn expected_parameter_count(
 mod tests {
     use super::*;
 
-    fn assert_equivalent(
-        lhs: SingleQubitUnitary,
-        rhs: SingleQubitUnitary,
-    ) {
-        assert!(
-            lhs.equivalent_up_to_global_phase(
-                rhs,
-                1.0e-10,
-            )
-            .expect("unitaries should be valid")
-        );
+    fn assert_equivalent(lhs: SingleQubitUnitary, rhs: SingleQubitUnitary) {
+        assert!(lhs
+            .equivalent_up_to_global_phase(rhs, 1.0e-10,)
+            .expect("unitaries should be valid"));
     }
 
     #[test]
     fn identity_is_identity() {
         let identity = SingleQubitUnitary::identity();
 
-        let decomposition = decompose_zyz(
-            identity,
-            DEFAULT_TOLERANCE,
-        )
-        .expect("identity must decompose");
+        let decomposition =
+            decompose_zyz(identity, DEFAULT_TOLERANCE).expect("identity must decompose");
 
         assert!(decomposition.is_identity());
-        assert_equivalent(
-            identity,
-            decomposition.unitary(),
-        );
+        assert_equivalent(identity, decomposition.unitary());
     }
 
     #[test]
     fn x_decomposes() {
-        let decomposition = decompose_zyz(
-            SingleQubitUnitary::x(),
-            DEFAULT_TOLERANCE,
-        )
-        .expect("X must decompose");
+        let decomposition =
+            decompose_zyz(SingleQubitUnitary::x(), DEFAULT_TOLERANCE).expect("X must decompose");
 
-        assert_equivalent(
-            SingleQubitUnitary::x(),
-            decomposition.unitary(),
-        );
+        assert_equivalent(SingleQubitUnitary::x(), decomposition.unitary());
     }
 
     #[test]
     fn y_decomposes() {
-        let decomposition = decompose_zyz(
-            SingleQubitUnitary::y(),
-            DEFAULT_TOLERANCE,
-        )
-        .expect("Y must decompose");
+        let decomposition =
+            decompose_zyz(SingleQubitUnitary::y(), DEFAULT_TOLERANCE).expect("Y must decompose");
 
-        assert_equivalent(
-            SingleQubitUnitary::y(),
-            decomposition.unitary(),
-        );
+        assert_equivalent(SingleQubitUnitary::y(), decomposition.unitary());
     }
 
     #[test]
     fn z_decomposes() {
-        let decomposition = decompose_zyz(
-            SingleQubitUnitary::z(),
-            DEFAULT_TOLERANCE,
-        )
-        .expect("Z must decompose");
+        let decomposition =
+            decompose_zyz(SingleQubitUnitary::z(), DEFAULT_TOLERANCE).expect("Z must decompose");
 
-        assert_equivalent(
-            SingleQubitUnitary::z(),
-            decomposition.unitary(),
-        );
+        assert_equivalent(SingleQubitUnitary::z(), decomposition.unitary());
     }
 
     #[test]
     fn hadamard_decomposes() {
-        let decomposition = decompose_zyz(
-            SingleQubitUnitary::h(),
-            DEFAULT_TOLERANCE,
-        )
-        .expect("H must decompose");
+        let decomposition =
+            decompose_zyz(SingleQubitUnitary::h(), DEFAULT_TOLERANCE).expect("H must decompose");
 
-        assert_equivalent(
-            SingleQubitUnitary::h(),
-            decomposition.unitary(),
-        );
+        assert_equivalent(SingleQubitUnitary::h(), decomposition.unitary());
     }
 
     #[test]
     fn rx_round_trip() {
-        let input = SingleQubitUnitary::rx(
-            0.731,
-        );
+        let input = SingleQubitUnitary::rx(0.731);
 
-        let decomposition = decompose_zyz(
-            input,
-            DEFAULT_TOLERANCE,
-        )
-        .expect("RX must decompose");
+        let decomposition = decompose_zyz(input, DEFAULT_TOLERANCE).expect("RX must decompose");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn ry_round_trip() {
-        let input = SingleQubitUnitary::ry(
-            -1.127,
-        );
+        let input = SingleQubitUnitary::ry(-1.127);
 
-        let decomposition = decompose_zyz(
-            input,
-            DEFAULT_TOLERANCE,
-        )
-        .expect("RY must decompose");
+        let decomposition = decompose_zyz(input, DEFAULT_TOLERANCE).expect("RY must decompose");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn rz_round_trip() {
-        let input = SingleQubitUnitary::rz(
-            2.431,
-        );
+        let input = SingleQubitUnitary::rz(2.431);
 
-        let decomposition = decompose_zyz(
-            input,
-            DEFAULT_TOLERANCE,
-        )
-        .expect("RZ must decompose");
+        let decomposition = decompose_zyz(input, DEFAULT_TOLERANCE).expect("RZ must decompose");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn u3_round_trip() {
-        let input =
-            SingleQubitUnitary::u3(
-                0.71,
-                -1.13,
-                2.19,
-            );
+        let input = SingleQubitUnitary::u3(0.71, -1.13, 2.19);
 
-        let decomposition = synthesize_u3(
-            input,
-            SingleQubitSynthesisConfig::default(),
-        )
-        .expect("U3 must synthesize");
+        let decomposition = synthesize_u3(input, SingleQubitSynthesisConfig::default())
+            .expect("U3 must synthesize");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn zxz_round_trip() {
-        let input =
-            SingleQubitUnitary::u3(
-                0.43,
-                1.17,
-                -2.03,
-            );
+        let input = SingleQubitUnitary::u3(0.43, 1.17, -2.03);
 
-        let decomposition = decompose_zxz(
-            input,
-            DEFAULT_TOLERANCE,
-        )
-        .expect("ZXZ must decompose");
+        let decomposition = decompose_zxz(input, DEFAULT_TOLERANCE).expect("ZXZ must decompose");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn rx_rz_round_trip() {
-        let input =
-            SingleQubitUnitary::u3(
-                1.1,
-                -0.4,
-                2.2,
-            );
+        let input = SingleQubitUnitary::u3(1.1, -0.4, 2.2);
 
-        let decomposition = synthesize_rx_rz(
-            input,
-            SingleQubitSynthesisConfig::default(),
-        )
-        .expect("RX/RZ synthesis must succeed");
+        let decomposition = synthesize_rx_rz(input, SingleQubitSynthesisConfig::default())
+            .expect("RX/RZ synthesis must succeed");
 
-        assert_equivalent(
-            input,
-            decomposition.unitary(),
-        );
+        assert_equivalent(input, decomposition.unitary());
     }
 
     #[test]
     fn classify_fixed_gates() {
         assert_eq!(
-            classify_exact_gate(
-                SingleQubitUnitary::identity(),
-                DEFAULT_TOLERANCE,
-            )
-            .expect("classification must succeed"),
+            classify_exact_gate(SingleQubitUnitary::identity(), DEFAULT_TOLERANCE,)
+                .expect("classification must succeed"),
             Some(GateKind::I)
         );
 
         assert_eq!(
-            classify_exact_gate(
-                SingleQubitUnitary::x(),
-                DEFAULT_TOLERANCE,
-            )
-            .expect("classification must succeed"),
+            classify_exact_gate(SingleQubitUnitary::x(), DEFAULT_TOLERANCE,)
+                .expect("classification must succeed"),
             Some(GateKind::X)
         );
 
         assert_eq!(
-            classify_exact_gate(
-                SingleQubitUnitary::h(),
-                DEFAULT_TOLERANCE,
-            )
-            .expect("classification must succeed"),
+            classify_exact_gate(SingleQubitUnitary::h(), DEFAULT_TOLERANCE,)
+                .expect("classification must succeed"),
             Some(GateKind::H)
         );
     }
 
     #[test]
     fn rejects_non_unitary_matrix() {
-        let invalid =
-            SingleQubitUnitary::new(
-                Complex64::new(2.0, 0.0),
-                Complex64::zero(),
-                Complex64::zero(),
-                Complex64::new(1.0, 0.0),
-            );
-
-        assert!(
-            invalid
-                .validate(DEFAULT_TOLERANCE)
-                .is_err()
+        let invalid = SingleQubitUnitary::new(
+            Complex64::new(2.0, 0.0),
+            Complex64::zero(),
+            Complex64::zero(),
+            Complex64::new(1.0, 0.0),
         );
+
+        assert!(invalid.validate(DEFAULT_TOLERANCE).is_err());
     }
 
     #[test]
     fn rejects_non_finite_matrix() {
-        let invalid =
-            SingleQubitUnitary::new(
-                Complex64::new(
-                    f64::NAN,
-                    0.0,
-                ),
-                Complex64::zero(),
-                Complex64::zero(),
-                Complex64::one(),
-            );
-
-        assert!(
-            invalid
-                .validate(DEFAULT_TOLERANCE)
-                .is_err()
+        let invalid = SingleQubitUnitary::new(
+            Complex64::new(f64::NAN, 0.0),
+            Complex64::zero(),
+            Complex64::zero(),
+            Complex64::one(),
         );
+
+        assert!(invalid.validate(DEFAULT_TOLERANCE).is_err());
     }
 
     #[test]
     fn angle_normalization_is_deterministic() {
-        assert!(
-            angles_equivalent(
-                0.0,
-                TAU,
-                DEFAULT_TOLERANCE,
-            )
-        );
+        assert!(angles_equivalent(0.0, TAU, DEFAULT_TOLERANCE,));
 
-        assert!(
-            angles_equivalent(
-                PI,
-                -PI,
-                DEFAULT_TOLERANCE,
-            )
-        );
+        assert!(angles_equivalent(PI, -PI, DEFAULT_TOLERANCE,));
     }
 
     #[test]
     fn operation_limit_is_enforced() {
-        let config =
-            SingleQubitSynthesisConfig {
-                max_operations: 1,
-                ..SingleQubitSynthesisConfig::default()
-            };
+        let config = SingleQubitSynthesisConfig {
+            max_operations: 1,
+            ..SingleQubitSynthesisConfig::default()
+        };
 
-        let input =
-            SingleQubitUnitary::u3(
-                0.7,
-                1.1,
-                -0.3,
-            );
+        let input = SingleQubitUnitary::u3(0.7, 1.1, -0.3);
 
         // U3 is one operation, so this must succeed.
-        let result =
-            synthesize_u3(input, config);
+        let result = synthesize_u3(input, config);
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn target_support_is_explicit() {
-        assert!(
-            supports_gate_kind(
-                GateKind::RX
-            )
-        );
+        assert!(supports_gate_kind(GateKind::RX));
 
-        assert!(
-            supports_gate_kind(
-                GateKind::U3
-            )
-        );
+        assert!(supports_gate_kind(GateKind::U3));
 
-        assert!(
-            !supports_gate_kind(
-                GateKind::CX
-            )
-        );
+        assert!(!supports_gate_kind(GateKind::CX));
 
-        assert_eq!(
-            expected_parameter_count(
-                GateKind::U3
-            ),
-            3
-        );
+        assert_eq!(expected_parameter_count(GateKind::U3), 3);
     }
 }

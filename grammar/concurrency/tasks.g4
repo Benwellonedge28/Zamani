@@ -1426,7 +1426,7 @@ taskParallelExpression
  * The actual spawn syntax remains owned by AsyncExpressions.
  */
 taskSpawnStatement
-    : taskSpawnExpression SEMI?
+    : taskSpawnExpression SEMICOLON?
     ;
 
 
@@ -1438,7 +1438,7 @@ taskSpawnStatement
  * Statement-level adapter.
  */
 taskAwaitStatement
-    : taskAwaitExpression SEMI?
+    : taskAwaitExpression SEMICOLON?
     ;
 
 
@@ -1450,7 +1450,7 @@ taskAwaitStatement
  * Statement-level adapter.
  */
 taskParallelStatement
-    : taskParallelExpression SEMI?
+    : taskParallelExpression SEMICOLON?
     ;
 
 

@@ -51,13 +51,11 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use crate::frontend::ast::node::source::source_id::SourceId;
-use crate::frontend::ast::node::source::span::{SourceOffset, Span};
+use crate::frontend::ast::node::source::span::{SourceId, SourceOffset, Span};
 
 use crate::frontend::semantic::diagnostics::{
-    deduplicate_diagnostics, sort_diagnostics, Diagnostic, DiagnosticCategory,
-    DiagnosticCode, DiagnosticPhase, DiagnosticSeverity, DiagnosticValue,
-    FixIt, FixItEdit, RecoveryClassification,
+    deduplicate_diagnostics, sort_diagnostics, Diagnostic, DiagnosticCategory, DiagnosticCode,
+    DiagnosticPhase, DiagnosticSeverity, DiagnosticValue, FixIt, FixItEdit, RecoveryClassification,
 };
 
 // -----------------------------------------------------------------------------
@@ -174,19 +172,14 @@ fn unknown_nonempty_diagnostic_codes_remain_representable() {
 
 #[test]
 fn error_severity_does_not_implicitly_determine_recovery() {
-    let recoverable = type_error(1, 2, 5)
-        .with_recovery(RecoveryClassification::Recoverable);
+    let recoverable = type_error(1, 2, 5).with_recovery(RecoveryClassification::Recoverable);
 
-    let unrecoverable = type_error(1, 2, 5)
-        .with_recovery(RecoveryClassification::Unrecoverable);
+    let unrecoverable = type_error(1, 2, 5).with_recovery(RecoveryClassification::Unrecoverable);
 
     assert!(recoverable.is_error());
     assert!(unrecoverable.is_error());
 
-    assert_eq!(
-        recoverable.recovery(),
-        RecoveryClassification::Recoverable
-    );
+    assert_eq!(recoverable.recovery(), RecoveryClassification::Recoverable);
     assert_eq!(
         unrecoverable.recovery(),
         RecoveryClassification::Unrecoverable
@@ -200,7 +193,7 @@ fn missing_source_span_is_supported_for_session_level_diagnostics() {
     let item = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "configured analysis budget exhausted",
         None,
@@ -237,7 +230,7 @@ fn zero_width_spans_are_valid_for_eof_and_insertions() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "required construct is missing",
         Some(eof),
@@ -285,7 +278,8 @@ fn unicode_source_locations_are_byte_based() {
     assert_eq!(lambda_span.start_raw(), 1);
     assert_eq!(lambda_span.end_raw(), 3);
     assert_eq!(
-        &source[lambda_span.start_raw() as usize..lambda_span.end_raw() as usize],
+        &source[usize::try_from(lambda_span.start_raw()).unwrap()
+            ..usize::try_from(lambda_span.end_raw()).unwrap()],
         "λ"
     );
 }
@@ -323,10 +317,7 @@ fn diagnostics_preserve_primary_and_secondary_source_locations() {
     assert_eq!(item.primary_span(), Some(use_site));
     assert_eq!(item.labels().len(), 1);
     assert_eq!(item.labels()[0].span(), declaration);
-    assert_eq!(
-        item.labels()[0].message(),
-        "previous declaration is here"
-    );
+    assert_eq!(item.labels()[0].message(), "previous declaration is here");
 }
 
 #[test]
@@ -347,7 +338,9 @@ fn secondary_labels_can_refer_to_another_source_file() {
     assert_eq!(item.primary_span(), Some(use_site));
     assert_eq!(item.labels()[0].span(), declaration);
     assert_ne!(
-        item.primary_span().expect("primary location exists").source(),
+        item.primary_span()
+            .expect("primary location exists")
+            .source(),
         item.labels()[0].span().source()
     );
 }
@@ -360,14 +353,8 @@ fn notes_and_help_are_structured_fields() {
         .with_help("provide a value of the expected type");
 
     assert_eq!(item.notes().len(), 2);
-    assert_eq!(
-        item.notes()[0],
-        "the expression has a different type"
-    );
-    assert_eq!(
-        item.help(),
-        Some("provide a value of the expected type")
-    );
+    assert_eq!(item.notes()[0], "the expression has a different type");
+    assert_eq!(item.help(), Some("provide a value of the expected type"));
 }
 
 #[test]
@@ -384,7 +371,7 @@ fn fix_its_preserve_edits_without_mutating_source() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "closing delimiter is missing",
         Some(span(1, 12, 12)),
@@ -394,10 +381,7 @@ fn fix_its_preserve_edits_without_mutating_source() {
     assert_eq!(original_source, expected_source);
     assert_eq!(item.fixes().len(), 1);
     assert!(item.fixes()[0].is_safe());
-    assert_eq!(
-        item.fixes()[0].title(),
-        "insert a closing delimiter"
-    );
+    assert_eq!(item.fixes()[0].title(), "insert a closing delimiter");
     assert_eq!(item.fixes()[0].edits().len(), 1);
     assert_eq!(item.fixes()[0].edits()[0].replacement(), ")");
     assert_eq!(item.fixes()[0].edits()[0].span(), span(1, 12, 12));
@@ -444,9 +428,7 @@ fn metadata_is_typed_and_preserves_large_unsigned_values() {
 
     assert_eq!(
         item.metadata_value("resource_kind"),
-        Some(&DiagnosticValue::Text(
-            "compute.units".to_owned()
-        ))
+        Some(&DiagnosticValue::Text("compute.units".to_owned()))
     );
 }
 
@@ -457,11 +439,7 @@ fn metadata_objects_have_deterministic_key_order() {
         .with_metadata("alpha", "first")
         .with_metadata("middle", "between");
 
-    let keys: Vec<&str> = item
-        .metadata()
-        .keys()
-        .map(String::as_str)
-        .collect();
+    let keys: Vec<&str> = item.metadata().keys().map(String::as_str).collect();
 
     assert_eq!(keys, vec!["alpha", "middle", "zeta"]);
 }
@@ -545,7 +523,7 @@ fn source_less_diagnostics_sort_before_source_located_diagnostics() {
     let source_less = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "analysis budget exhausted",
         None,
@@ -635,10 +613,7 @@ fn duplicate_reports_are_removed_without_collapsing_distinct_causes() {
     deduplicate_diagnostics(&mut items);
 
     assert_eq!(items.len(), 2);
-    assert_ne!(
-        items[0].primary_span(),
-        items[1].primary_span()
-    );
+    assert_ne!(items[0].primary_span(), items[1].primary_span());
 }
 
 #[test]
@@ -758,7 +733,7 @@ fn resource_requirements_are_not_compiler_budget_failures() {
     let budget = diagnostic(
         "ZM-SEM-ANALYSIS-002",
         DiagnosticPhase::SemanticFinalization,
-        DiagnosticCategory::Analysis,
+        DiagnosticCategory::OperationalLimit,
         DiagnosticSeverity::Error,
         "the configured analysis budget was exhausted",
         None,
@@ -804,7 +779,7 @@ fn recoverable_diagnostics_retain_source_and_recovery_information() {
     let item = diagnostic(
         "ZM-SEM-STRUCTURE-001",
         DiagnosticPhase::AstValidation,
-        DiagnosticCategory::Structural,
+        DiagnosticCategory::Syntax,
         DiagnosticSeverity::Error,
         "required expression is missing",
         Some(location),
@@ -815,7 +790,10 @@ fn recoverable_diagnostics_retain_source_and_recovery_information() {
 
     assert_eq!(item.primary_span(), Some(location));
     assert_eq!(item.recovery(), RecoveryClassification::Recoverable);
-    assert_eq!(item.metadata_value("recovered"), Some(&DiagnosticValue::Boolean(true)));
+    assert_eq!(
+        item.metadata_value("recovered"),
+        Some(&DiagnosticValue::Boolean(true))
+    );
 }
 
 #[test]
@@ -856,7 +834,7 @@ fn diagnostic_phases_and_categories_are_explicit_for_core_semantic_failures() {
         Case {
             code: "ZM-SEM-STRUCTURE-001",
             phase: DiagnosticPhase::AstValidation,
-            category: DiagnosticCategory::Structural,
+            category: DiagnosticCategory::Syntax,
         },
         Case {
             code: "ZM-SEM-NAME-001",
@@ -896,7 +874,7 @@ fn diagnostic_phases_and_categories_are_explicit_for_core_semantic_failures() {
         Case {
             code: "ZM-SEM-ANALYSIS-002",
             phase: DiagnosticPhase::SemanticFinalization,
-            category: DiagnosticCategory::Analysis,
+            category: DiagnosticCategory::OperationalLimit,
         },
     ];
 
@@ -929,8 +907,7 @@ fn a_large_diagnostic_batch_sorts_deterministically() {
     let mut items = Vec::with_capacity(count);
 
     for index in (0..count).rev() {
-        let offset = u64::try_from(index)
-            .expect("the test index fits in the canonical offset");
+        let offset = u64::try_from(index).expect("the test index fits in the canonical offset");
 
         items.push(diagnostic(
             "ZM-SEM-NAME-001",
@@ -972,8 +949,7 @@ fn a_large_diagnostic_batch_deduplicates_exact_duplicates() {
     let mut items = Vec::with_capacity(unique_count * 2);
 
     for index in 0..unique_count {
-        let offset = u64::try_from(index)
-            .expect("the test index fits in the canonical offset");
+        let offset = u64::try_from(index).expect("the test index fits in the canonical offset");
 
         let item = diagnostic(
             "ZM-SEM-NAME-001",
@@ -999,8 +975,7 @@ fn no_diagnostic_is_lost_when_its_location_differs() {
     let mut items = Vec::with_capacity(count);
 
     for index in 0..count {
-        let offset = u64::try_from(index)
-            .expect("the test index fits in the canonical offset");
+        let offset = u64::try_from(index).expect("the test index fits in the canonical offset");
 
         items.push(diagnostic(
             "ZM-SEM-NAME-001",

@@ -818,7 +818,7 @@ impl AlgorithmKind {
     /// Unknown identifiers return `None` rather than being silently mapped to a
     /// different algorithm.
     #[must_use]
-    pub const fn from_id(identifier: &str) -> Option<Self> {
+    pub fn from_id(identifier: &str) -> Option<Self> {
         match identifier {
             ADAPTIVE_ALGORITHM_ID => Some(Self::Adaptive),
             ALAP_ALGORITHM_ID => Some(Self::Alap),
@@ -986,7 +986,7 @@ impl Algorithm for cp::CriticalPathAlgorithm {
     }
 }
 
-impl Algorithm for list::ListScheduler {
+impl Algorithm for list::ListAlgorithm {
     fn kind(&self) -> AlgorithmKind {
         AlgorithmKind::List
     }

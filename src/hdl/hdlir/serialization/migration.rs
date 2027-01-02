@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -127,10 +126,7 @@ use crate::hdl::hdlir::version::HdlirVersion;
 /// required extension cannot be migrated correctly.
 ///
 /// This callback does not itself establish semantic equivalence.
-pub type MigrationTransform = dyn Fn(
-        &ArtifactFormat,
-        &[u8],
-    ) -> Result<Vec<u8>, MigrationTransformError>
+pub type MigrationTransform = dyn Fn(&ArtifactFormat, &[u8]) -> Result<Vec<u8>, MigrationTransformError>
     + Send
     + Sync
     + 'static;
@@ -202,10 +198,7 @@ impl MigrationStep {
         transform: F,
     ) -> Result<Self, MigrationError>
     where
-        F: Fn(
-                &ArtifactFormat,
-                &[u8],
-            ) -> Result<Vec<u8>, MigrationTransformError>
+        F: Fn(&ArtifactFormat, &[u8]) -> Result<Vec<u8>, MigrationTransformError>
             + Send
             + Sync
             + 'static,
@@ -280,11 +273,7 @@ impl MigrationRegistry {
 
     /// Return whether an exact migration edge is registered.
     #[must_use]
-    pub fn contains_step(
-        &self,
-        from: HdlirVersion,
-        to: HdlirVersion,
-    ) -> bool {
+    pub fn contains_step(&self, from: HdlirVersion, to: HdlirVersion) -> bool {
         self.steps.contains_key(&(from, to))
     }
 
@@ -313,10 +302,8 @@ impl MigrationRegistry {
         }
 
         let mut queue = VecDeque::new();
-        let mut predecessor: BTreeMap<
-            HdlirVersion,
-            (HdlirVersion, (HdlirVersion, HdlirVersion)),
-        > = BTreeMap::new();
+        let mut predecessor: BTreeMap<HdlirVersion, (HdlirVersion, (HdlirVersion, HdlirVersion))> =
+            BTreeMap::new();
 
         predecessor.insert(from, (from, (from, from)));
         queue.push_back(from);
@@ -400,9 +387,7 @@ impl MigrationRegistry {
         target: HdlirVersion,
         options: &MigrationOptions,
     ) -> Result<MigratedArtifact, MigrationError> {
-        format
-            .validate()
-            .map_err(MigrationError::InvalidFormat)?;
+        format.validate().map_err(MigrationError::InvalidFormat)?;
 
         let source = format.format_version();
         let path = self.migration_path(source, target)?;
@@ -437,12 +422,14 @@ impl MigrationRegistry {
                 });
             }
 
-            let next_payload = (step.transform)(&current_format, &current_payload)
-                .map_err(|source| MigrationError::TransformFailed {
-                    from: step.from,
-                    to: step.to,
-                    step_index: index,
-                    source,
+            let next_payload =
+                (step.transform)(&current_format, &current_payload).map_err(|source| {
+                    MigrationError::TransformFailed {
+                        from: step.from,
+                        to: step.to,
+                        step_index: index,
+                        source,
+                    }
                 })?;
 
             enforce_payload_budget(&next_payload, options)?;
@@ -516,10 +503,7 @@ impl MigrationOptions {
     /// budgets because this outer check cannot prevent a callback from
     /// allocating an oversized intermediate result.
     #[must_use]
-    pub const fn with_max_output_payload_bytes(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_output_payload_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_output_payload_bytes = limit;
         self
     }
@@ -555,7 +539,7 @@ pub struct MigratedArtifact {
 impl MigratedArtifact {
     /// Return the migrated artifact metadata.
     #[must_use]
-    pub fn format(&self) -> &ArtifactFormat {
+    pub const fn format(&self) -> &ArtifactFormat {
         &self.format
     }
 
@@ -744,7 +728,7 @@ impl std::error::Error for MigrationError {
     }
 }
 
-fn enforce_payload_budget(
+const fn enforce_payload_budget(
     payload: &[u8],
     options: &MigrationOptions,
 ) -> Result<(), MigrationError> {
@@ -773,9 +757,7 @@ mod tests {
     fn rejects_identity_migration_step() {
         let current = version(1, 0, 0);
 
-        let result = MigrationStep::new(current, current, |_, payload| {
-            Ok(payload.to_vec())
-        });
+        let result = MigrationStep::new(current, current, |_, payload| Ok(payload.to_vec()));
 
         assert!(matches!(
             result,
@@ -797,8 +779,7 @@ mod tests {
             .expect("first registration");
 
         let duplicate =
-            MigrationStep::new(from, to, |_, payload| Ok(payload.to_vec()))
-                .expect("valid edge");
+            MigrationStep::new(from, to, |_, payload| Ok(payload.to_vec())).expect("valid edge");
 
         assert!(matches!(
             registry.register(duplicate),
@@ -842,12 +823,7 @@ mod tests {
             .expect("valid fingerprint");
 
         let result = registry
-            .migrate(
-                &format,
-                b"design",
-                v3,
-                &MigrationOptions::new(),
-            )
+            .migrate(&format, b"design", v3, &MigrationOptions::new())
             .expect("migration should succeed");
 
         assert_eq!(result.source_version(), v1);
@@ -878,18 +854,14 @@ mod tests {
         let mut registry = MigrationRegistry::new();
         registry
             .register(
-                MigrationStep::new(from, middle, |_, payload| {
-                    Ok(payload.to_vec())
-                })
-                .expect("valid edge"),
+                MigrationStep::new(from, middle, |_, payload| Ok(payload.to_vec()))
+                    .expect("valid edge"),
             )
             .expect("register first edge");
         registry
             .register(
-                MigrationStep::new(middle, to, |_, payload| {
-                    Ok(payload.to_vec())
-                })
-                .expect("valid edge"),
+                MigrationStep::new(middle, to, |_, payload| Ok(payload.to_vec()))
+                    .expect("valid edge"),
             )
             .expect("register second edge");
 
@@ -920,10 +892,7 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(
-                MigrationStep::new(from, to, |_, _| Ok(vec![1, 2, 3]))
-                    .expect("valid edge"),
-            )
+            .register(MigrationStep::new(from, to, |_, _| Ok(vec![1, 2, 3])).expect("valid edge"))
             .expect("register edge");
 
         let mut format = ArtifactFormat::new();
@@ -966,12 +935,7 @@ mod tests {
         format.set_format_version(from);
 
         assert!(matches!(
-            registry.migrate(
-                &format,
-                b"payload",
-                to,
-                &MigrationOptions::new()
-            ),
+            registry.migrate(&format, b"payload", to, &MigrationOptions::new()),
             Err(MigrationError::TransformFailed { .. })
         ));
     }

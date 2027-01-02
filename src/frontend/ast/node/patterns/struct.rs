@@ -504,7 +504,7 @@ impl StructPatternField {
     /// 2. nested pattern.
     #[must_use]
     #[inline]
-    pub fn child_node_ids(&self) -> [NodeId; 2] {
+    pub const fn child_node_ids(&self) -> [NodeId; 2] {
         [self.field_name, self.pattern]
     }
 
@@ -512,7 +512,7 @@ impl StructPatternField {
     #[must_use]
     #[inline]
     pub const fn has_distinct_children(&self) -> bool {
-        self.field_name != self.pattern
+        self.field_name.get() != self.pattern.get()
     }
 }
 
@@ -636,11 +636,7 @@ impl StructPattern {
     /// The node is not rewritten. Structural validation reports a wrong node
     /// classification rather than silently repairing it.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        type_path: NodeId,
-        fields: Vec<StructPatternField>,
-    ) -> Self {
+    pub const fn from_node(node: Node, type_path: NodeId, fields: Vec<StructPatternField>) -> Self {
         Self {
             node,
             type_path,
@@ -655,19 +651,14 @@ impl StructPattern {
     ///
     /// This constructor performs structural construction only.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
         type_path: NodeId,
         fields: Vec<StructPatternField>,
     ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Pattern),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Pattern), span, metadata);
 
         Self::from_node(node, type_path, fields)
     }
@@ -680,13 +671,7 @@ impl StructPattern {
         type_path: NodeId,
         fields: Vec<StructPatternField>,
     ) -> Self {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            type_path,
-            fields,
-        )
+        Self::new(id, span, NodeMetadata::default(), type_path, fields)
     }
 
     /// Returns the common AST node.
@@ -698,41 +683,41 @@ impl StructPattern {
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns this node's stable AST identity.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns this node's source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the node's source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the node classification.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -785,21 +770,21 @@ impl StructPattern {
     ///
     /// Structural validation should be run after mutations.
     #[inline]
-    pub fn fields_mut(&mut self) -> &mut Vec<StructPatternField> {
+    pub const fn fields_mut(&mut self) -> &mut Vec<StructPatternField> {
         &mut self.fields
     }
 
     /// Returns the number of fields.
     #[must_use]
     #[inline]
-    pub fn field_count(&self) -> usize {
+    pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the pattern has no explicitly listed fields.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
 
@@ -811,11 +796,7 @@ impl StructPattern {
     }
 
     /// Appends a field from its two child identities.
-    pub fn push_field_ids(
-        &mut self,
-        field_name: NodeId,
-        pattern: NodeId,
-    ) {
+    pub fn push_field_ids(&mut self, field_name: NodeId, pattern: NodeId) {
         self.fields
             .push(StructPatternField::new(field_name, pattern));
     }
@@ -829,7 +810,7 @@ impl StructPattern {
     /// Replaces the entire field list.
     ///
     /// Returns the previous list.
-    pub fn replace_fields(
+    pub const fn replace_fields(
         &mut self,
         fields: Vec<StructPatternField>,
     ) -> Vec<StructPatternField> {
@@ -870,12 +851,8 @@ impl StructPattern {
     /// [`Self::for_each_child`] to avoid materializing the complete child list.
     #[must_use]
     pub fn child_node_ids(&self) -> Vec<NodeId> {
-        let mut children = Vec::with_capacity(
-            self.fields
-                .len()
-                .saturating_mul(2)
-                .saturating_add(1),
-        );
+        let mut children =
+            Vec::with_capacity(self.fields.len().saturating_mul(2).saturating_add(1));
 
         children.push(self.type_path);
 
@@ -926,6 +903,10 @@ impl StructPattern {
     /// 4. every nested pattern child is not this node;
     /// 5. field name and nested pattern do not alias;
     /// 6. no direct child is reused by another structural position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructPatternError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> StructPatternResult<()> {
         let expected = Self::expected_kind();
 
@@ -941,12 +922,7 @@ impl StructPattern {
             return Err(StructPatternError::SelfReferentialTypePath);
         }
 
-        let mut seen = Vec::with_capacity(
-            self.fields
-                .len()
-                .saturating_mul(2)
-                .saturating_add(1),
-        );
+        let mut seen = Vec::with_capacity(self.fields.len().saturating_mul(2).saturating_add(1));
 
         seen.push(self.type_path);
 
@@ -955,21 +931,15 @@ impl StructPattern {
             let field_pattern = field.pattern();
 
             if field_name == own_id {
-                return Err(StructPatternError::SelfReferentialFieldName {
-                    field_index,
-                });
+                return Err(StructPatternError::SelfReferentialFieldName { field_index });
             }
 
             if field_pattern == own_id {
-                return Err(StructPatternError::SelfReferentialFieldPattern {
-                    field_index,
-                });
+                return Err(StructPatternError::SelfReferentialFieldPattern { field_index });
             }
 
             if field_name == field_pattern {
-                return Err(StructPatternError::FieldNamePatternAlias {
-                    field_index,
-                });
+                return Err(StructPatternError::FieldNamePatternAlias { field_index });
             }
 
             if seen.contains(&field_name) {
@@ -979,9 +949,7 @@ impl StructPattern {
             seen.push(field_name);
 
             if seen.contains(&field_pattern) {
-                return Err(StructPatternError::DuplicateChild {
-                    id: field_pattern,
-                });
+                return Err(StructPatternError::DuplicateChild { id: field_pattern });
             }
 
             seen.push(field_pattern);
@@ -1006,9 +974,9 @@ impl StructPattern {
             return true;
         }
 
-        self.fields.iter().any(|field| {
-            field.field_name() == id || field.pattern() == id
-        })
+        self.fields
+            .iter()
+            .any(|field| field.field_name() == id || field.pattern() == id)
     }
 
     /// Finds the zero-based field position containing a child node.
@@ -1018,9 +986,9 @@ impl StructPattern {
     /// The search is deterministic and preserves source order.
     #[must_use]
     pub fn field_index_for_child(&self, id: NodeId) -> Option<usize> {
-        self.fields.iter().position(|field| {
-            field.field_name() == id || field.pattern() == id
-        })
+        self.fields
+            .iter()
+            .position(|field| field.field_name() == id || field.pattern() == id)
     }
 
     /// Returns the field at `index`.
@@ -1036,10 +1004,7 @@ impl StructPattern {
     ///
     /// Uses checked indexing rather than panicking.
     #[inline]
-    pub fn field_mut(
-        &mut self,
-        index: usize,
-    ) -> Option<&mut StructPatternField> {
+    pub fn field_mut(&mut self, index: usize) -> Option<&mut StructPatternField> {
         self.fields.get_mut(index)
     }
 
@@ -1049,10 +1014,7 @@ impl StructPattern {
     ///
     /// Removing a field changes source structure and should therefore be
     /// followed by structural validation by the transformation framework.
-    pub fn remove_field(
-        &mut self,
-        index: usize,
-    ) -> Option<StructPatternField> {
+    pub fn remove_field(&mut self, index: usize) -> Option<StructPatternField> {
         if index < self.fields.len() {
             Some(self.fields.remove(index))
         } else {
@@ -1061,19 +1023,14 @@ impl StructPattern {
     }
 
     /// Returns an iterator over fields in source order.
-    #[must_use]
     #[inline]
-    pub fn iter_fields(
-        &self,
-    ) -> std::slice::Iter<'_, StructPatternField> {
+    pub fn iter_fields(&self) -> std::slice::Iter<'_, StructPatternField> {
         self.fields.iter()
     }
 
     /// Returns a mutable iterator over fields in source order.
     #[inline]
-    pub fn iter_fields_mut(
-        &mut self,
-    ) -> std::slice::IterMut<'_, StructPatternField> {
+    pub fn iter_fields_mut(&mut self) -> std::slice::IterMut<'_, StructPatternField> {
         self.fields.iter_mut()
     }
 }
@@ -1106,8 +1063,7 @@ impl fmt::Display for StructPatternField {
         write!(
             formatter,
             "field(name={:?}, pattern={:?})",
-            self.field_name,
-            self.pattern
+            self.field_name, self.pattern
         )
     }
 }
@@ -1145,10 +1101,7 @@ mod tests {
     fn constructor_uses_pattern_kind() {
         let pattern = valid_pattern();
 
-        assert_eq!(
-            pattern.kind(),
-            &NodeKind::Core(CoreNodeKind::Pattern)
-        );
+        assert_eq!(pattern.kind(), &NodeKind::Core(CoreNodeKind::Pattern));
     }
 
     #[test]
@@ -1167,10 +1120,7 @@ mod tests {
             pattern.field(0).expect("first field").field_name(),
             node_id(3)
         );
-        assert_eq!(
-            pattern.field(0).expect("first field").pattern(),
-            node_id(4)
-        );
+        assert_eq!(pattern.field(0).expect("first field").pattern(), node_id(4));
         assert_eq!(
             pattern.field(1).expect("second field").field_name(),
             node_id(5)
@@ -1187,13 +1137,7 @@ mod tests {
 
         assert_eq!(
             pattern.child_node_ids(),
-            vec![
-                node_id(2),
-                node_id(3),
-                node_id(4),
-                node_id(5),
-                node_id(6),
-            ]
+            vec![node_id(2), node_id(3), node_id(4), node_id(5), node_id(6),]
         );
     }
 
@@ -1202,21 +1146,12 @@ mod tests {
         let pattern = valid_pattern();
 
         assert_eq!(pattern.child_count(), Some(5));
-        assert_eq!(
-            pattern.child_count(),
-            Some(pattern.child_node_ids().len())
-        );
+        assert_eq!(pattern.child_count(), Some(pattern.child_node_ids().len()));
     }
 
     #[test]
     fn empty_field_list_is_valid() {
-        let pattern = StructPattern::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(2),
-            Vec::new(),
-        );
+        let pattern = StructPattern::new(node_id(1), span(), metadata(), node_id(2), Vec::new());
 
         assert!(pattern.is_empty());
         assert!(pattern.validate_structure().is_ok());
@@ -1229,13 +1164,7 @@ mod tests {
 
     #[test]
     fn self_referential_type_path_is_rejected() {
-        let pattern = StructPattern::new(
-            node_id(1),
-            span(),
-            metadata(),
-            node_id(1),
-            Vec::new(),
-        );
+        let pattern = StructPattern::new(node_id(1), span(), metadata(), node_id(1), Vec::new());
 
         assert_eq!(
             pattern.validate_structure(),
@@ -1250,17 +1179,12 @@ mod tests {
             span(),
             metadata(),
             node_id(2),
-            vec![StructPatternField::new(
-                node_id(1),
-                node_id(3),
-            )],
+            vec![StructPatternField::new(node_id(1), node_id(3))],
         );
 
         assert_eq!(
             pattern.validate_structure(),
-            Err(StructPatternError::SelfReferentialFieldName {
-                field_index: 0,
-            })
+            Err(StructPatternError::SelfReferentialFieldName { field_index: 0 })
         );
     }
 
@@ -1271,17 +1195,12 @@ mod tests {
             span(),
             metadata(),
             node_id(2),
-            vec![StructPatternField::new(
-                node_id(3),
-                node_id(1),
-            )],
+            vec![StructPatternField::new(node_id(3), node_id(1))],
         );
 
         assert_eq!(
             pattern.validate_structure(),
-            Err(StructPatternError::SelfReferentialFieldPattern {
-                field_index: 0,
-            })
+            Err(StructPatternError::SelfReferentialFieldPattern { field_index: 0 })
         );
     }
 
@@ -1292,17 +1211,12 @@ mod tests {
             span(),
             metadata(),
             node_id(2),
-            vec![StructPatternField::new(
-                node_id(3),
-                node_id(3),
-            )],
+            vec![StructPatternField::new(node_id(3), node_id(3))],
         );
 
         assert_eq!(
             pattern.validate_structure(),
-            Err(StructPatternError::FieldNamePatternAlias {
-                field_index: 0,
-            })
+            Err(StructPatternError::FieldNamePatternAlias { field_index: 0 })
         );
     }
 
@@ -1321,9 +1235,7 @@ mod tests {
 
         assert_eq!(
             pattern.validate_structure(),
-            Err(StructPatternError::DuplicateChild {
-                id: node_id(4),
-            })
+            Err(StructPatternError::DuplicateChild { id: node_id(4) })
         );
     }
 
@@ -1346,8 +1258,8 @@ mod tests {
         assert!(pattern.field(0).is_some());
         assert!(pattern.field(1).is_some());
         assert!(pattern.field(2).is_none());
-        assert!(pattern.field_index_for_child(node_id(4)) == Some(0));
-        assert!(pattern.field_index_for_child(node_id(6)) == Some(1));
+        assert_eq!(pattern.field_index_for_child(node_id(4)), Some(0));
+        assert_eq!(pattern.field_index_for_child(node_id(6)), Some(1));
         assert!(pattern.field_index_for_child(node_id(99)).is_none());
     }
 
@@ -1373,10 +1285,7 @@ mod tests {
     fn field_child_order_is_name_then_pattern() {
         let field = StructPatternField::new(node_id(10), node_id(11));
 
-        assert_eq!(
-            field.child_node_ids(),
-            [node_id(10), node_id(11)]
-        );
+        assert_eq!(field.child_node_ids(), [node_id(10), node_id(11)]);
     }
 
     #[test]
@@ -1403,10 +1312,7 @@ mod tests {
     #[test]
     fn schema_contract_is_stable() {
         assert_eq!(StructPattern::schema_version(), 1);
-        assert_eq!(
-            StructPattern::kind_name(),
-            "zamani:struct-pattern"
-        );
+        assert_eq!(StructPattern::kind_name(), "zamani:struct-pattern");
     }
 
     #[test]

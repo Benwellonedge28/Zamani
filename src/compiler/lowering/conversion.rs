@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -199,10 +198,7 @@ use crate::compiler::ir::adapters::AdapterDescriptor;
 use crate::compiler::ir::input::VerifiedIrInput;
 
 use crate::compiler::ir::lowering::{
-    lower_verified_with,
-    IrLoweringError,
-    IrLoweringOutcome,
-    IrLoweringResult,
+    lower_verified_with, IrLoweringError, IrLoweringOutcome, IrLoweringResult,
 };
 
 use crate::zuir::lowering::api::LoweringBackend;

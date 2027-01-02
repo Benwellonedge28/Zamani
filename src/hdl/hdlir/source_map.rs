@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -415,9 +414,7 @@ impl<K: Ord> SourceMap<K> {
     }
 
     /// Iterate over source documents in deterministic ID order.
-    pub fn sources(
-        &self,
-    ) -> impl Iterator<Item = (SourceId, &SourceDocument)> + '_ {
+    pub fn sources(&self) -> impl Iterator<Item = (SourceId, &SourceDocument)> + '_ {
         self.sources
             .iter()
             .map(|(source_id, document)| (*source_id, document))
@@ -433,11 +430,7 @@ impl<K: Ord> SourceMap<K> {
     ///
     /// Returns an error if any referenced source is unregistered or any span
     /// exceeds a known source length.
-    pub fn add_origin(
-        &mut self,
-        entity: K,
-        origin: SourceOrigin,
-    ) -> SourceMapResult<bool> {
+    pub fn add_origin(&mut self, entity: K, origin: SourceOrigin) -> SourceMapResult<bool> {
         self.validate_origin(&origin)?;
 
         let origins = self.origins.entry(entity).or_default();
@@ -463,11 +456,7 @@ impl<K: Ord> SourceMap<K> {
     ///
     /// Returns an error if any proposed origin references an unregistered
     /// source or extends beyond a known source length.
-    pub fn replace_origins<I>(
-        &mut self,
-        entity: K,
-        origins: I,
-    ) -> SourceMapResult<()>
+    pub fn replace_origins<I>(&mut self, entity: K, origins: I) -> SourceMapResult<()>
     where
         I: IntoIterator<Item = SourceOrigin>,
     {
@@ -523,9 +512,7 @@ impl<K: Ord> SourceMap<K> {
     }
 
     /// Iterate over entity associations in deterministic key order.
-    pub fn entity_origins(
-        &self,
-    ) -> impl Iterator<Item = (&K, &[SourceOrigin])> + '_ {
+    pub fn entity_origins(&self) -> impl Iterator<Item = (&K, &[SourceOrigin])> + '_ {
         self.origins
             .iter()
             .map(|(entity, origins)| (entity, origins.as_slice()))
@@ -594,12 +581,8 @@ mod tests {
     }
 
     fn document(length: Option<u64>) -> SourceDocument {
-        SourceDocument::new(
-            "memory://hdlir/test.zm",
-            SourceDocumentKind::User,
-            length,
-        )
-        .expect("test document must be valid")
+        SourceDocument::new("memory://hdlir/test.zm", SourceDocumentKind::User, length)
+            .expect("test document must be valid")
     }
 
     fn registered_map() -> SourceMap<u64> {
@@ -676,10 +659,7 @@ mod tests {
         let mut map = registered_map();
 
         let error = map
-            .add_origin(
-                1,
-                SourceOrigin::direct(span(source_id(1), 0, 65)),
-            )
+            .add_origin(1, SourceOrigin::direct(span(source_id(1), 0, 65)))
             .expect_err("out-of-bounds span must be rejected");
 
         assert_eq!(
@@ -700,11 +680,8 @@ mod tests {
         map.register_source(source_id(1), document(None))
             .expect("source registration must succeed");
 
-        map.add_origin(
-            1,
-            SourceOrigin::direct(span(source_id(1), 0, u64::MAX)),
-        )
-        .expect("unknown source length does not imply a false upper bound");
+        map.add_origin(1, SourceOrigin::direct(span(source_id(1), 0, u64::MAX)))
+            .expect("unknown source length does not imply a false upper bound");
 
         assert!(map.validate().is_ok());
     }
@@ -732,7 +709,7 @@ mod tests {
         let later = SourceOrigin::direct(span(source_id(1), 8, 9));
 
         assert!(map
-            .add_origin(entity, later.clone())
+            .add_origin(entity, later)
             .expect("valid origin must be added"));
 
         assert!(map
@@ -740,7 +717,7 @@ mod tests {
             .expect("valid origin must be added"));
 
         assert!(!map
-            .add_origin(entity, earlier.clone())
+            .add_origin(entity, earlier)
             .expect("duplicate origin is not an error"));
 
         let origins = map.origins(&entity).expect("entity must have origins");
@@ -771,11 +748,8 @@ mod tests {
         let mut map = registered_map();
         let entity = 4_u64;
 
-        map.add_origin(
-            entity,
-            SourceOrigin::direct(span(source_id(1), 1, 2)),
-        )
-        .expect("origin must be accepted");
+        map.add_origin(entity, SourceOrigin::direct(span(source_id(1), 1, 2)))
+            .expect("origin must be accepted");
 
         map.replace_origins(entity, Vec::new())
             .expect("empty replacement must succeed");
@@ -828,11 +802,8 @@ mod tests {
         )
         .expect("source-free origin is valid");
 
-        map.add_origin(
-            entity,
-            SourceOrigin::direct(expected),
-        )
-        .expect("direct origin is valid");
+        map.add_origin(entity, SourceOrigin::direct(expected))
+            .expect("direct origin is valid");
 
         assert_eq!(map.primary_span(&entity), Some(expected));
     }
@@ -849,22 +820,15 @@ mod tests {
             .expect("origin must be accepted");
         }
 
-        let keys: Vec<u64> = map
-            .entity_origins()
-            .map(|(entity, _)| *entity)
-            .collect();
+        let keys: Vec<u64> = map.entity_origins().map(|(entity, _)| *entity).collect();
 
         assert_eq!(keys, vec![10, 20, 30]);
     }
 
     #[test]
     fn rejects_empty_source_identifiers() {
-        let error = SourceDocument::new(
-            "  ",
-            SourceDocumentKind::User,
-            None,
-        )
-        .expect_err("blank source identifier must be rejected");
+        let error = SourceDocument::new("  ", SourceDocumentKind::User, None)
+            .expect_err("blank source identifier must be rejected");
 
         assert_eq!(error, SourceMapError::EmptySourceUri);
     }

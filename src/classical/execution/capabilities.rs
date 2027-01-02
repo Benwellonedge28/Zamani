@@ -120,18 +120,12 @@ use core::fmt;
 use std::error::Error;
 
 use crate::frontend::semantic::capabilities::{
-    evaluate_compatibility,
-    CapabilityCompatibilityError,
-    CapabilityCompatibilityReport,
-    CapabilityCompatibilityStatus,
-    CapabilityEvidenceSet,
-    CapabilityRequirements,
-    EvidenceSubject,
+    evaluate_compatibility, CapabilityCompatibilityError, CapabilityCompatibilityReport,
+    CapabilityCompatibilityStatus, CapabilityEvidenceSet, CapabilityRequirements, EvidenceSubject,
 };
 
 /// Result type for classical execution capability assessments.
-pub type ExecutionCapabilityResult<T> =
-    Result<T, ExecutionCapabilityError>;
+pub type ExecutionCapabilityResult<T> = Result<T, ExecutionCapabilityError>;
 
 /// Aggregate outcome of assessing capability requirements.
 ///
@@ -181,10 +175,7 @@ impl ExecutionCapabilityStatus {
     /// Return whether more evidence or conflict resolution is needed.
     #[must_use]
     pub const fn is_unresolved(self) -> bool {
-        matches!(
-            self,
-            Self::Unresolved | Self::ConflictingEvidence
-        )
+        matches!(self, Self::Unresolved | Self::ConflictingEvidence)
     }
 }
 
@@ -216,7 +207,10 @@ impl fmt::Display for ExecutionCapabilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Compatibility(error) => {
-                write!(formatter, "capability compatibility evaluation failed: {error}")
+                write!(
+                    formatter,
+                    "capability compatibility evaluation failed: {error}"
+                )
             }
         }
     }
@@ -257,10 +251,7 @@ impl ExecutionCapabilities {
     /// during assessment. This constructor does not imply that the
     /// evidence is trusted or that the scope is executable.
     #[must_use]
-    pub const fn new(
-        subject: EvidenceSubject,
-        evidence: CapabilityEvidenceSet,
-    ) -> Self {
+    pub const fn new(subject: EvidenceSubject, evidence: CapabilityEvidenceSet) -> Self {
         Self { subject, evidence }
     }
 
@@ -290,11 +281,7 @@ impl ExecutionCapabilities {
         &self,
         requirements: &CapabilityRequirements,
     ) -> ExecutionCapabilityResult<ExecutionCapabilityAssessment> {
-        let report = evaluate_compatibility(
-            requirements,
-            &self.subject,
-            &self.evidence,
-        )?;
+        let report = evaluate_compatibility(requirements, &self.subject, &self.evidence)?;
 
         Ok(ExecutionCapabilityAssessment { report })
     }
@@ -319,13 +306,13 @@ impl ExecutionCapabilityAssessment {
 
     /// Return the number of capability requirements assessed.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.report.len()
     }
 
     /// Return whether the report contains no requirements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.report.is_empty()
     }
 
@@ -337,7 +324,7 @@ impl ExecutionCapabilityAssessment {
     /// `Satisfied`.
     #[must_use]
     pub fn status(&self) -> ExecutionCapabilityStatus {
-        aggregate_status(self.report.iter().map(|record| record.status()))
+        aggregate_status(self.report.iter().map(crate::frontend::semantic::capabilities::compatibility::CapabilityCompatibilityRecord::status))
     }
 
     /// Return whether all assessed requirements are established as satisfied.
@@ -351,9 +338,9 @@ impl ExecutionCapabilityAssessment {
     /// Return whether at least one requirement is known to be incompatible.
     #[must_use]
     pub fn has_incompatibilities(&self) -> bool {
-        self.report.iter().any(|record| {
-            record.status() == CapabilityCompatibilityStatus::Incompatible
-        })
+        self.report
+            .iter()
+            .any(|record| record.status() == CapabilityCompatibilityStatus::Incompatible)
     }
 
     /// Return whether any requirement remains unresolved or has conflicting
@@ -417,18 +404,13 @@ fn aggregate_status(
 mod tests {
     use super::*;
 
-    fn aggregate(
-        statuses: &[CapabilityCompatibilityStatus],
-    ) -> ExecutionCapabilityStatus {
+    fn aggregate(statuses: &[CapabilityCompatibilityStatus]) -> ExecutionCapabilityStatus {
         aggregate_status(statuses.iter().copied())
     }
 
     #[test]
     fn empty_requirements_are_not_reported_as_satisfied() {
-        assert_eq!(
-            aggregate(&[]),
-            ExecutionCapabilityStatus::NoRequirements
-        );
+        assert_eq!(aggregate(&[]), ExecutionCapabilityStatus::NoRequirements);
         assert!(!ExecutionCapabilityStatus::NoRequirements.is_satisfied());
     }
 
@@ -511,12 +493,8 @@ mod tests {
 
     #[test]
     fn unresolved_predicate_includes_conflicting_evidence() {
-        assert!(
-            ExecutionCapabilityStatus::ConflictingEvidence.is_unresolved()
-        );
+        assert!(ExecutionCapabilityStatus::ConflictingEvidence.is_unresolved());
         assert!(ExecutionCapabilityStatus::Unresolved.is_unresolved());
-        assert!(
-            !ExecutionCapabilityStatus::Satisfied.is_unresolved()
-        );
+        assert!(!ExecutionCapabilityStatus::Satisfied.is_unresolved());
     }
 }

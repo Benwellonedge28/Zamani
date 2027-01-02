@@ -200,17 +200,7 @@ pub type AgentDefinitionResult<T> = Result<T, AgentDefinitionError>;
 ///
 /// Canonical source-language name resolution remains owned by the
 /// frontend semantic subsystem.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AgentName(String);
 
@@ -230,15 +220,11 @@ impl AgentName {
         }
 
         if value.trim() != value {
-            return Err(AgentDefinitionError::InvalidAgentName(
-                value,
-            ));
+            return Err(AgentDefinitionError::InvalidAgentName(value));
         }
 
         if value.chars().any(char::is_control) {
-            return Err(AgentDefinitionError::InvalidAgentName(
-                value,
-            ));
+            return Err(AgentDefinitionError::InvalidAgentName(value));
         }
 
         Ok(Self(value))
@@ -271,17 +257,7 @@ impl fmt::Display for AgentName {
 ///
 /// Namespace resolution and collision checking against the complete
 /// Zamani program remain the responsibility of semantic analysis.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct QualifiedAgentName {
     namespace: Vec<String>,
     name: AgentName,
@@ -289,27 +265,19 @@ pub struct QualifiedAgentName {
 
 impl QualifiedAgentName {
     /// Construct a qualified agent name.
-    pub fn new(
-        namespace: Vec<String>,
-        name: AgentName,
-    ) -> AgentDefinitionResult<Self> {
+    pub fn new(namespace: Vec<String>, name: AgentName) -> AgentDefinitionResult<Self> {
         for component in &namespace {
             if component.is_empty()
                 || component.trim() != component
                 || component.chars().any(char::is_control)
             {
-                return Err(
-                    AgentDefinitionError::InvalidNamespaceComponent(
-                        component.clone(),
-                    ),
-                );
+                return Err(AgentDefinitionError::InvalidNamespaceComponent(
+                    component.clone(),
+                ));
             }
         }
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the namespace components.
@@ -359,47 +327,25 @@ impl QualifiedAgentName {
 /// - `data_analysis`
 ///
 /// The set of responsibility names is open-world.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AgentResponsibility(String);
 
 impl AgentResponsibility {
     /// Construct a responsibility identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentDefinitionResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentDefinitionResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(
-                AgentDefinitionError::EmptyResponsibility,
-            );
+            return Err(AgentDefinitionError::EmptyResponsibility);
         }
 
         if value.trim() != value {
-            return Err(
-                AgentDefinitionError::InvalidResponsibility(
-                    value,
-                ),
-            );
+            return Err(AgentDefinitionError::InvalidResponsibility(value));
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                AgentDefinitionError::InvalidResponsibility(
-                    value,
-                ),
-            );
+            return Err(AgentDefinitionError::InvalidResponsibility(value));
         }
 
         Ok(Self(value))
@@ -416,18 +362,7 @@ impl AgentResponsibility {
 // ============================================================================
 
 /// Direction of an agent interface port.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AgentPortDirection {
     /// Information accepted by the agent.
@@ -446,14 +381,7 @@ pub enum AgentPortDirection {
 ///
 /// The frontend semantic subsystem resolves and validates the
 /// reference.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentInterfacePort {
     name: String,
 
@@ -477,15 +405,9 @@ impl AgentInterfacePort {
 
         let type_reference = type_reference.into();
 
-        validate_non_empty_identifier(
-            &name,
-            AgentDefinitionError::InvalidInterfacePortName,
-        )?;
+        validate_non_empty_identifier(&name, AgentDefinitionError::InvalidInterfacePortName)?;
 
-        validate_non_empty_identifier(
-            &type_reference,
-            AgentDefinitionError::InvalidTypeReference,
-        )?;
+        validate_non_empty_identifier(&type_reference, AgentDefinitionError::InvalidTypeReference)?;
 
         Ok(Self {
             name,
@@ -504,10 +426,7 @@ impl AgentInterfacePort {
     }
 
     /// Attach descriptive metadata.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
 
         self
@@ -549,15 +468,7 @@ impl AgentInterfacePort {
 /// meaningful for source mapping and diagnostics.
 ///
 /// Interface compatibility is checked by semantic analysis.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentInterface {
     ports: Vec<AgentInterfacePort>,
 }
@@ -569,12 +480,8 @@ impl AgentInterface {
     }
 
     /// Construct an interface from ports.
-    pub fn from_ports(
-        ports: Vec<AgentInterfacePort>,
-    ) -> AgentDefinitionResult<Self> {
-        let interface = Self {
-            ports,
-        };
+    pub fn from_ports(ports: Vec<AgentInterfacePort>) -> AgentDefinitionResult<Self> {
+        let interface = Self { ports };
 
         interface.validate()?;
 
@@ -585,18 +492,9 @@ impl AgentInterface {
     ///
     /// Duplicate names are rejected across both input and output
     /// directions to preserve a single unambiguous port namespace.
-    pub fn add_port(
-        &mut self,
-        port: AgentInterfacePort,
-    ) -> AgentDefinitionResult<()> {
-        if self.ports.iter().any(
-            |existing| existing.name == port.name,
-        ) {
-            return Err(
-                AgentDefinitionError::DuplicateInterfacePort(
-                    port.name,
-                ),
-            );
+    pub fn add_port(&mut self, port: AgentInterfacePort) -> AgentDefinitionResult<()> {
+        if self.ports.iter().any(|existing| existing.name == port.name) {
+            return Err(AgentDefinitionError::DuplicateInterfacePort(port.name));
         }
 
         self.ports.push(port);
@@ -610,21 +508,17 @@ impl AgentInterface {
     }
 
     /// Return input ports.
-    pub fn inputs(
-        &self,
-    ) -> impl Iterator<Item = &AgentInterfacePort> {
-        self.ports.iter().filter(
-            |port| port.direction == AgentPortDirection::Input,
-        )
+    pub fn inputs(&self) -> impl Iterator<Item = &AgentInterfacePort> {
+        self.ports
+            .iter()
+            .filter(|port| port.direction == AgentPortDirection::Input)
     }
 
     /// Return output ports.
-    pub fn outputs(
-        &self,
-    ) -> impl Iterator<Item = &AgentInterfacePort> {
-        self.ports.iter().filter(
-            |port| port.direction == AgentPortDirection::Output,
-        )
+    pub fn outputs(&self) -> impl Iterator<Item = &AgentInterfacePort> {
+        self.ports
+            .iter()
+            .filter(|port| port.direction == AgentPortDirection::Output)
     }
 
     /// Validate interface structure.
@@ -643,11 +537,9 @@ impl AgentInterface {
             )?;
 
             if !names.insert(port.name.as_str()) {
-                return Err(
-                    AgentDefinitionError::DuplicateInterfacePort(
-                        port.name.clone(),
-                    ),
-                );
+                return Err(AgentDefinitionError::DuplicateInterfacePort(
+                    port.name.clone(),
+                ));
             }
         }
 
@@ -664,31 +556,16 @@ impl AgentInterface {
 /// This does not represent the actual state of a running agent.
 ///
 /// Runtime lifecycle state belongs to the execution infrastructure.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AgentLifecycleState(String);
 
 impl AgentLifecycleState {
     /// Construct a lifecycle state name.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentDefinitionResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentDefinitionResult<Self> {
         let value = value.into();
 
-        validate_non_empty_identifier(
-            &value,
-            AgentDefinitionError::InvalidLifecycleState,
-        )?;
+        validate_non_empty_identifier(&value, AgentDefinitionError::InvalidLifecycleState)?;
 
         Ok(Self(value))
     }
@@ -708,14 +585,7 @@ impl AgentLifecycleState {
 /// This describes a permitted state transition.
 ///
 /// It does not execute the transition.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentLifecycleTransition {
     from: AgentLifecycleState,
 
@@ -726,16 +596,11 @@ pub struct AgentLifecycleTransition {
 
 impl AgentLifecycleTransition {
     /// Construct a lifecycle transition.
-    pub fn new(
-        from: AgentLifecycleState,
-        to: AgentLifecycleState,
-    ) -> AgentDefinitionResult<Self> {
+    pub fn new(from: AgentLifecycleState, to: AgentLifecycleState) -> AgentDefinitionResult<Self> {
         if from == to {
-            return Err(
-                AgentDefinitionError::SelfTransition(
-                    from.as_str().to_owned(),
-                ),
-            );
+            return Err(AgentDefinitionError::SelfTransition(
+                from.as_str().to_owned(),
+            ));
         }
 
         Ok(Self {
@@ -749,10 +614,7 @@ impl AgentLifecycleTransition {
     ///
     /// The condition is resolved by semantic analysis and evaluated
     /// by the appropriate execution infrastructure.
-    pub fn with_condition(
-        mut self,
-        condition: impl Into<String>,
-    ) -> AgentDefinitionResult<Self> {
+    pub fn with_condition(mut self, condition: impl Into<String>) -> AgentDefinitionResult<Self> {
         let condition = condition.into();
 
         validate_non_empty_identifier(
@@ -790,15 +652,7 @@ impl AgentLifecycleTransition {
 /// The lifecycle is a graph of states and permitted transitions.
 ///
 /// It is not a runtime state machine implementation.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentLifecycle {
     states: BTreeSet<AgentLifecycleState>,
 
@@ -814,38 +668,26 @@ impl AgentLifecycle {
     }
 
     /// Add a lifecycle state.
-    pub fn add_state(
-        &mut self,
-        state: AgentLifecycleState,
-    ) -> AgentDefinitionResult<()> {
+    pub fn add_state(&mut self, state: AgentLifecycleState) -> AgentDefinitionResult<()> {
         if !self.states.insert(state.clone()) {
-            return Err(
-                AgentDefinitionError::DuplicateLifecycleState(
-                    state.as_str().to_owned(),
-                ),
-            );
+            return Err(AgentDefinitionError::DuplicateLifecycleState(
+                state.as_str().to_owned(),
+            ));
         }
 
         Ok(())
     }
 
     /// Set the initial lifecycle state.
-    pub fn set_initial_state(
-        &mut self,
-        state: AgentLifecycleState,
-    ) -> AgentDefinitionResult<()> {
+    pub fn set_initial_state(&mut self, state: AgentLifecycleState) -> AgentDefinitionResult<()> {
         if !self.states.contains(&state) {
-            return Err(
-                AgentDefinitionError::UnknownLifecycleState(
-                    state.as_str().to_owned(),
-                ),
-            );
+            return Err(AgentDefinitionError::UnknownLifecycleState(
+                state.as_str().to_owned(),
+            ));
         }
 
         if self.initial_state.is_some() {
-            return Err(
-                AgentDefinitionError::InitialStateAlreadySet,
-            );
+            return Err(AgentDefinitionError::InitialStateAlreadySet);
         }
 
         self.initial_state = Some(state);
@@ -859,31 +701,23 @@ impl AgentLifecycle {
         transition: AgentLifecycleTransition,
     ) -> AgentDefinitionResult<()> {
         if !self.states.contains(&transition.from) {
-            return Err(
-                AgentDefinitionError::UnknownLifecycleState(
-                    transition.from.as_str().to_owned(),
-                ),
-            );
+            return Err(AgentDefinitionError::UnknownLifecycleState(
+                transition.from.as_str().to_owned(),
+            ));
         }
 
         if !self.states.contains(&transition.to) {
-            return Err(
-                AgentDefinitionError::UnknownLifecycleState(
-                    transition.to.as_str().to_owned(),
-                ),
-            );
+            return Err(AgentDefinitionError::UnknownLifecycleState(
+                transition.to.as_str().to_owned(),
+            ));
         }
 
-        if self.transitions.iter().any(
-            |existing| {
-                existing.from == transition.from
-                    && existing.to == transition.to
-                    && existing.condition == transition.condition
-            },
-        ) {
-            return Err(
-                AgentDefinitionError::DuplicateLifecycleTransition,
-            );
+        if self.transitions.iter().any(|existing| {
+            existing.from == transition.from
+                && existing.to == transition.to
+                && existing.condition == transition.condition
+        }) {
+            return Err(AgentDefinitionError::DuplicateLifecycleTransition);
         }
 
         self.transitions.push(transition);
@@ -892,23 +726,17 @@ impl AgentLifecycle {
     }
 
     /// Return lifecycle states.
-    pub fn states(
-        &self,
-    ) -> &BTreeSet<AgentLifecycleState> {
+    pub fn states(&self) -> &BTreeSet<AgentLifecycleState> {
         &self.states
     }
 
     /// Return the initial state.
-    pub fn initial_state(
-        &self,
-    ) -> Option<&AgentLifecycleState> {
+    pub fn initial_state(&self) -> Option<&AgentLifecycleState> {
         self.initial_state.as_ref()
     }
 
     /// Return lifecycle transitions.
-    pub fn transitions(
-        &self,
-    ) -> &[AgentLifecycleTransition] {
+    pub fn transitions(&self) -> &[AgentLifecycleTransition] {
         &self.transitions
     }
 
@@ -916,29 +744,23 @@ impl AgentLifecycle {
     pub fn validate(&self) -> AgentDefinitionResult<()> {
         if let Some(initial_state) = &self.initial_state {
             if !self.states.contains(initial_state) {
-                return Err(
-                    AgentDefinitionError::UnknownLifecycleState(
-                        initial_state.as_str().to_owned(),
-                    ),
-                );
+                return Err(AgentDefinitionError::UnknownLifecycleState(
+                    initial_state.as_str().to_owned(),
+                ));
             }
         }
 
         for transition in &self.transitions {
             if !self.states.contains(&transition.from) {
-                return Err(
-                    AgentDefinitionError::UnknownLifecycleState(
-                        transition.from.as_str().to_owned(),
-                    ),
-                );
+                return Err(AgentDefinitionError::UnknownLifecycleState(
+                    transition.from.as_str().to_owned(),
+                ));
             }
 
             if !self.states.contains(&transition.to) {
-                return Err(
-                    AgentDefinitionError::UnknownLifecycleState(
-                        transition.to.as_str().to_owned(),
-                    ),
-                );
+                return Err(AgentDefinitionError::UnknownLifecycleState(
+                    transition.to.as_str().to_owned(),
+                ));
             }
         }
 
@@ -955,14 +777,7 @@ impl AgentLifecycle {
 /// This type represents the structural identity of an agent.
 ///
 /// It is not an executing agent instance.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentDefinition {
     id: AiAgentId,
 
@@ -979,10 +794,7 @@ pub struct AgentDefinition {
 
 impl AgentDefinition {
     /// Construct a new agent definition.
-    pub fn new(
-        id: AiAgentId,
-        name: QualifiedAgentName,
-    ) -> Self {
+    pub fn new(id: AiAgentId, name: QualifiedAgentName) -> Self {
         Self {
             id,
             name,
@@ -1004,9 +816,7 @@ impl AgentDefinition {
     }
 
     /// Return the agent responsibilities.
-    pub fn responsibilities(
-        &self,
-    ) -> &BTreeSet<AgentResponsibility> {
+    pub fn responsibilities(&self) -> &BTreeSet<AgentResponsibility> {
         &self.responsibilities
     }
 
@@ -1026,18 +836,12 @@ impl AgentDefinition {
     }
 
     /// Add a responsibility.
-    pub fn add_responsibility(
-        &mut self,
-        responsibility: AgentResponsibility,
-    ) {
+    pub fn add_responsibility(&mut self, responsibility: AgentResponsibility) {
         self.responsibilities.insert(responsibility);
     }
 
     /// Replace the agent interface.
-    pub fn set_interface(
-        &mut self,
-        interface: AgentInterface,
-    ) -> AgentDefinitionResult<()> {
+    pub fn set_interface(&mut self, interface: AgentInterface) -> AgentDefinitionResult<()> {
         interface.validate()?;
 
         self.interface = interface;
@@ -1046,10 +850,7 @@ impl AgentDefinition {
     }
 
     /// Replace the declarative lifecycle.
-    pub fn set_lifecycle(
-        &mut self,
-        lifecycle: AgentLifecycle,
-    ) -> AgentDefinitionResult<()> {
+    pub fn set_lifecycle(&mut self, lifecycle: AgentLifecycle) -> AgentDefinitionResult<()> {
         lifecycle.validate()?;
 
         self.lifecycle = lifecycle;
@@ -1065,10 +866,7 @@ impl AgentDefinition {
     ) -> AgentDefinitionResult<Option<String>> {
         let key = key.into();
 
-        validate_non_empty_identifier(
-            &key,
-            AgentDefinitionError::InvalidMetadataKey,
-        )?;
+        validate_non_empty_identifier(&key, AgentDefinitionError::InvalidMetadataKey)?;
 
         Ok(self.metadata.insert(key, value.into()))
     }
@@ -1087,10 +885,7 @@ impl AgentDefinition {
         }
 
         for key in self.metadata.keys() {
-            validate_non_empty_identifier(
-                key,
-                AgentDefinitionError::InvalidMetadataKey,
-            )?;
+            validate_non_empty_identifier(key, AgentDefinitionError::InvalidMetadataKey)?;
         }
 
         Ok(())
@@ -1105,10 +900,7 @@ fn validate_non_empty_identifier(
     value: &str,
     error: impl FnOnce(String) -> AgentDefinitionError,
 ) -> AgentDefinitionResult<()> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(error(value.to_owned()));
     }
 
@@ -1124,14 +916,7 @@ fn validate_non_empty_identifier(
 /// These errors describe invalid declarative agent structures.
 ///
 /// They do not replace the canonical frontend diagnostic system.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum AgentDefinitionError {
     /// An agent name is empty.
@@ -1184,112 +969,62 @@ pub enum AgentDefinitionError {
 }
 
 impl fmt::Display for AgentDefinitionError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyAgentName => {
-                f.write_str("agent name must not be empty")
-            }
+            Self::EmptyAgentName => f.write_str("agent name must not be empty"),
 
             Self::InvalidAgentName(name) => {
                 write!(f, "invalid agent name: {name}")
             }
 
             Self::InvalidNamespaceComponent(component) => {
-                write!(
-                    f,
-                    "invalid namespace component: {component}"
-                )
+                write!(f, "invalid namespace component: {component}")
             }
 
-            Self::EmptyResponsibility => {
-                f.write_str(
-                    "agent responsibility must not be empty",
-                )
-            }
+            Self::EmptyResponsibility => f.write_str("agent responsibility must not be empty"),
 
             Self::InvalidResponsibility(value) => {
-                write!(
-                    f,
-                    "invalid agent responsibility: {value}"
-                )
+                write!(f, "invalid agent responsibility: {value}")
             }
 
             Self::InvalidInterfacePortName(name) => {
-                write!(
-                    f,
-                    "invalid interface port name: {name}"
-                )
+                write!(f, "invalid interface port name: {name}")
             }
 
             Self::DuplicateInterfacePort(name) => {
-                write!(
-                    f,
-                    "duplicate interface port: {name}"
-                )
+                write!(f, "duplicate interface port: {name}")
             }
 
             Self::InvalidTypeReference(reference) => {
-                write!(
-                    f,
-                    "invalid interface type reference: {reference}"
-                )
+                write!(f, "invalid interface type reference: {reference}")
             }
 
             Self::InvalidLifecycleState(state) => {
-                write!(
-                    f,
-                    "invalid lifecycle state: {state}"
-                )
+                write!(f, "invalid lifecycle state: {state}")
             }
 
             Self::DuplicateLifecycleState(state) => {
-                write!(
-                    f,
-                    "duplicate lifecycle state: {state}"
-                )
+                write!(f, "duplicate lifecycle state: {state}")
             }
 
             Self::UnknownLifecycleState(state) => {
-                write!(
-                    f,
-                    "unknown lifecycle state: {state}"
-                )
+                write!(f, "unknown lifecycle state: {state}")
             }
 
-            Self::InitialStateAlreadySet => {
-                f.write_str(
-                    "initial lifecycle state is already set",
-                )
-            }
+            Self::InitialStateAlreadySet => f.write_str("initial lifecycle state is already set"),
 
             Self::SelfTransition(state) => {
-                write!(
-                    f,
-                    "lifecycle self-transition is invalid: {state}"
-                )
+                write!(f, "lifecycle self-transition is invalid: {state}")
             }
 
-            Self::DuplicateLifecycleTransition => {
-                f.write_str(
-                    "duplicate lifecycle transition",
-                )
-            }
+            Self::DuplicateLifecycleTransition => f.write_str("duplicate lifecycle transition"),
 
             Self::InvalidTransitionCondition(condition) => {
-                write!(
-                    f,
-                    "invalid lifecycle condition: {condition}"
-                )
+                write!(f, "invalid lifecycle condition: {condition}")
             }
 
             Self::InvalidMetadataKey(key) => {
-                write!(
-                    f,
-                    "invalid metadata key: {key}"
-                )
+                write!(f, "invalid metadata key: {key}")
             }
         }
     }
@@ -1308,34 +1043,24 @@ mod tests {
     use crate::ai::ids::AiAgentId;
 
     fn agent_id(value: u128) -> AiAgentId {
-        AiAgentId::new(value)
-            .expect("test agent ID must be valid")
+        AiAgentId::new(value).expect("test agent ID must be valid")
     }
 
-    fn agent_name(
-        value: &str,
-    ) -> QualifiedAgentName {
+    fn agent_name(value: &str) -> QualifiedAgentName {
         QualifiedAgentName::new(
             Vec::new(),
-            AgentName::new(value)
-                .expect("test agent name must be valid"),
+            AgentName::new(value).expect("test agent name must be valid"),
         )
         .expect("test qualified name must be valid")
     }
 
     #[test]
     fn creates_agent_definition() {
-        let definition = AgentDefinition::new(
-            agent_id(1),
-            agent_name("Researcher"),
-        );
+        let definition = AgentDefinition::new(agent_id(1), agent_name("Researcher"));
 
         assert_eq!(definition.id().get(), 1);
 
-        assert_eq!(
-            definition.name().display_name(),
-            "Researcher"
-        );
+        assert_eq!(definition.name().display_name(), "Researcher");
     }
 
     #[test]
@@ -1350,150 +1075,91 @@ mod tests {
     fn rejects_whitespace_agent_name() {
         assert!(matches!(
             AgentName::new(" Researcher "),
-            Err(
-                AgentDefinitionError::InvalidAgentName(_)
-            )
+            Err(AgentDefinitionError::InvalidAgentName(_))
         ));
     }
 
     #[test]
     fn supports_qualified_agent_names() {
         let name = QualifiedAgentName::new(
-            vec![
-                "research".to_owned(),
-                "planning".to_owned(),
-            ],
-            AgentName::new("Planner")
-                .expect("valid agent name"),
+            vec!["research".to_owned(), "planning".to_owned()],
+            AgentName::new("Planner").expect("valid agent name"),
         )
         .expect("valid qualified name");
 
-        assert_eq!(
-            name.display_name(),
-            "research::planning::Planner"
-        );
+        assert_eq!(name.display_name(), "research::planning::Planner");
     }
 
     #[test]
     fn responsibilities_are_extensible() {
-        let mut definition = AgentDefinition::new(
-            agent_id(1),
-            agent_name("Researcher"),
+        let mut definition = AgentDefinition::new(agent_id(1), agent_name("Researcher"));
+
+        definition.add_responsibility(
+            AgentResponsibility::new("research").expect("valid responsibility"),
         );
 
         definition.add_responsibility(
-            AgentResponsibility::new("research")
-                .expect("valid responsibility"),
+            AgentResponsibility::new("future_custom_reasoning").expect("valid responsibility"),
         );
 
-        definition.add_responsibility(
-            AgentResponsibility::new("future_custom_reasoning")
-                .expect("valid responsibility"),
-        );
-
-        assert_eq!(
-            definition.responsibilities().len(),
-            2
-        );
+        assert_eq!(definition.responsibilities().len(), 2);
     }
 
     #[test]
     fn duplicate_responsibilities_are_idempotent() {
-        let mut definition = AgentDefinition::new(
-            agent_id(1),
-            agent_name("Researcher"),
-        );
+        let mut definition = AgentDefinition::new(agent_id(1), agent_name("Researcher"));
 
-        let responsibility =
-            AgentResponsibility::new("research")
-                .expect("valid responsibility");
+        let responsibility = AgentResponsibility::new("research").expect("valid responsibility");
 
-        definition.add_responsibility(
-            responsibility.clone(),
-        );
+        definition.add_responsibility(responsibility.clone());
 
-        definition.add_responsibility(
-            responsibility,
-        );
+        definition.add_responsibility(responsibility);
 
-        assert_eq!(
-            definition.responsibilities().len(),
-            1
-        );
+        assert_eq!(definition.responsibilities().len(), 1);
     }
 
     #[test]
     fn interface_ports_are_validated() {
-        let input = AgentInterfacePort::new(
-            "query",
-            "String",
-            AgentPortDirection::Input,
-        )
-        .expect("valid input");
+        let input = AgentInterfacePort::new("query", "String", AgentPortDirection::Input)
+            .expect("valid input");
 
-        let output = AgentInterfacePort::new(
-            "answer",
-            "String",
-            AgentPortDirection::Output,
-        )
-        .expect("valid output");
+        let output = AgentInterfacePort::new("answer", "String", AgentPortDirection::Output)
+            .expect("valid output");
 
-        let interface = AgentInterface::from_ports(
-            vec![input, output],
-        )
-        .expect("valid interface");
+        let interface = AgentInterface::from_ports(vec![input, output]).expect("valid interface");
 
-        assert_eq!(
-            interface.inputs().count(),
-            1
-        );
+        assert_eq!(interface.inputs().count(), 1);
 
-        assert_eq!(
-            interface.outputs().count(),
-            1
-        );
+        assert_eq!(interface.outputs().count(), 1);
     }
 
     #[test]
     fn duplicate_interface_ports_are_rejected() {
         let mut interface = AgentInterface::new();
 
-        interface.add_port(
-            AgentInterfacePort::new(
-                "value",
-                "Integer",
-                AgentPortDirection::Input,
+        interface
+            .add_port(
+                AgentInterfacePort::new("value", "Integer", AgentPortDirection::Input)
+                    .expect("valid port"),
             )
-            .expect("valid port"),
-        )
-        .expect("first port");
+            .expect("first port");
 
         let result = interface.add_port(
-            AgentInterfacePort::new(
-                "value",
-                "Integer",
-                AgentPortDirection::Output,
-            )
-            .expect("valid port"),
+            AgentInterfacePort::new("value", "Integer", AgentPortDirection::Output)
+                .expect("valid port"),
         );
 
         assert!(matches!(
             result,
-            Err(
-                AgentDefinitionError::DuplicateInterfacePort(_)
-            )
+            Err(AgentDefinitionError::DuplicateInterfacePort(_))
         ));
     }
 
     #[test]
     fn optional_interface_ports_are_supported() {
-        let port = AgentInterfacePort::new(
-            "context",
-            "Context",
-            AgentPortDirection::Input,
-        )
-        .expect("valid port")
-        .optional();
+        let port = AgentInterfacePort::new("context", "Context", AgentPortDirection::Input)
+            .expect("valid port")
+            .optional();
 
         assert!(port.is_optional());
     }
@@ -1502,49 +1168,36 @@ mod tests {
     fn lifecycle_states_are_validated() {
         let mut lifecycle = AgentLifecycle::new();
 
-        let idle = AgentLifecycleState::new("idle")
-            .expect("valid state");
+        let idle = AgentLifecycleState::new("idle").expect("valid state");
 
-        let active = AgentLifecycleState::new("active")
-            .expect("valid state");
+        let active = AgentLifecycleState::new("active").expect("valid state");
 
-        lifecycle.add_state(idle.clone())
-            .expect("add idle");
+        lifecycle.add_state(idle.clone()).expect("add idle");
 
-        lifecycle.add_state(active.clone())
-            .expect("add active");
+        lifecycle.add_state(active.clone()).expect("add active");
 
-        lifecycle.set_initial_state(idle.clone())
+        lifecycle
+            .set_initial_state(idle.clone())
             .expect("set initial state");
 
-        lifecycle.add_transition(
-            AgentLifecycleTransition::new(
-                idle,
-                active,
-            )
-            .expect("valid transition"),
-        )
-        .expect("add transition");
+        lifecycle
+            .add_transition(AgentLifecycleTransition::new(idle, active).expect("valid transition"))
+            .expect("add transition");
 
-        lifecycle.validate()
-            .expect("valid lifecycle");
+        lifecycle.validate().expect("valid lifecycle");
     }
 
     #[test]
     fn duplicate_lifecycle_states_are_rejected() {
         let mut lifecycle = AgentLifecycle::new();
 
-        let state = AgentLifecycleState::new("idle")
-            .expect("valid state");
+        let state = AgentLifecycleState::new("idle").expect("valid state");
 
-        lifecycle.add_state(state.clone())
-            .expect("first state");
+        lifecycle.add_state(state.clone()).expect("first state");
 
         assert!(matches!(
             lifecycle.add_state(state),
-            Err(
-                AgentDefinitionError::DuplicateLifecycleState(_)
-            )
+            Err(AgentDefinitionError::DuplicateLifecycleState(_))
         ));
     }
 
@@ -1552,126 +1205,70 @@ mod tests {
     fn unknown_lifecycle_state_is_rejected() {
         let mut lifecycle = AgentLifecycle::new();
 
-        let unknown = AgentLifecycleState::new("unknown")
-            .expect("valid state");
+        let unknown = AgentLifecycleState::new("unknown").expect("valid state");
 
         assert!(matches!(
             lifecycle.set_initial_state(unknown),
-            Err(
-                AgentDefinitionError::UnknownLifecycleState(_)
-            )
+            Err(AgentDefinitionError::UnknownLifecycleState(_))
         ));
     }
 
     #[test]
     fn self_transitions_are_rejected() {
-        let state = AgentLifecycleState::new("idle")
-            .expect("valid state");
+        let state = AgentLifecycleState::new("idle").expect("valid state");
 
         assert!(matches!(
-            AgentLifecycleTransition::new(
-                state.clone(),
-                state,
-            ),
-            Err(
-                AgentDefinitionError::SelfTransition(_)
-            )
+            AgentLifecycleTransition::new(state.clone(), state,),
+            Err(AgentDefinitionError::SelfTransition(_))
         ));
     }
 
     #[test]
     fn complete_definition_validates() {
-        let mut definition = AgentDefinition::new(
-            agent_id(42),
-            agent_name("Researcher"),
-        );
+        let mut definition = AgentDefinition::new(agent_id(42), agent_name("Researcher"));
 
         definition.add_responsibility(
-            AgentResponsibility::new("research")
-                .expect("valid responsibility"),
+            AgentResponsibility::new("research").expect("valid responsibility"),
         );
 
-        let interface = AgentInterface::from_ports(
-            vec![
-                AgentInterfacePort::new(
-                    "query",
-                    "String",
-                    AgentPortDirection::Input,
-                )
+        let interface = AgentInterface::from_ports(vec![
+            AgentInterfacePort::new("query", "String", AgentPortDirection::Input)
                 .expect("valid input"),
-
-                AgentInterfacePort::new(
-                    "answer",
-                    "String",
-                    AgentPortDirection::Output,
-                )
+            AgentInterfacePort::new("answer", "String", AgentPortDirection::Output)
                 .expect("valid output"),
-            ],
-        )
+        ])
         .expect("valid interface");
 
-        definition.set_interface(interface)
-            .expect("set interface");
+        definition.set_interface(interface).expect("set interface");
 
-        definition.validate()
-            .expect("valid definition");
+        definition.validate().expect("valid definition");
     }
 
     #[test]
     fn serialization_round_trip_preserves_definition() {
-        let mut definition = AgentDefinition::new(
-            agent_id(42),
-            agent_name("Researcher"),
-        );
+        let mut definition = AgentDefinition::new(agent_id(42), agent_name("Researcher"));
 
         definition.add_responsibility(
-            AgentResponsibility::new("research")
-                .expect("valid responsibility"),
+            AgentResponsibility::new("research").expect("valid responsibility"),
         );
 
-        let encoded = serde_json::to_string(
-            &definition,
-        )
-        .expect("serialize");
+        let encoded = serde_json::to_string(&definition).expect("serialize");
 
-        let decoded: AgentDefinition =
-            serde_json::from_str(&encoded)
-                .expect("deserialize");
+        let decoded: AgentDefinition = serde_json::from_str(&encoded).expect("deserialize");
 
-        assert_eq!(
-            decoded,
-            definition
-        );
+        assert_eq!(decoded, definition);
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let mut definition = AgentDefinition::new(
-            agent_id(1),
-            agent_name("Researcher"),
-        );
+        let mut definition = AgentDefinition::new(agent_id(1), agent_name("Researcher"));
 
-        definition.insert_metadata(
-            "z",
-            "last",
-        )
-        .expect("metadata");
+        definition.insert_metadata("z", "last").expect("metadata");
 
-        definition.insert_metadata(
-            "a",
-            "first",
-        )
-        .expect("metadata");
+        definition.insert_metadata("a", "first").expect("metadata");
 
-        let keys: Vec<_> = definition
-            .metadata()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<_> = definition.metadata().keys().map(String::as_str).collect();
 
-        assert_eq!(
-            keys,
-            vec!["a", "z"]
-        );
+        assert_eq!(keys, vec!["a", "z"]);
     }
 }

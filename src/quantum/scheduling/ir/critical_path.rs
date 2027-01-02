@@ -1,7 +1,7 @@
 //! Zamani Quantum Scheduling — Critical Path Analysis
 //!
 //! Path:
-//!     src/quantum/scheduling/ir/critical_path.rs
+//!     `src/quantum/scheduling/ir/critical_path.rs`
 //!
 //! # Purpose
 //!
@@ -346,13 +346,17 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::graph::{DependencyGraph, DependencyGraphError};
 use super::super::errors::{SchedulingError, SchedulingResult};
 use super::super::types::{Duration, OperationRef, TimePoint};
+use super::graph::{DependencyGraph, DependencyGraphError};
 
 // =============================================================================
 // Public result types
@@ -511,7 +515,7 @@ impl CriticalPathResult {
     /// This can contain more operations than the selected representative path
     /// because a DAG may have multiple critical paths.
     #[must_use]
-    pub fn critical_operations(&self) -> &BTreeSet<OperationRef> {
+    pub const fn critical_operations(&self) -> &BTreeSet<OperationRef> {
         &self.critical_operations
     }
 
@@ -529,77 +533,51 @@ impl CriticalPathResult {
 
     /// Returns the complete per-operation analysis map.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<OperationRef, CriticalPathEntry> {
+    pub const fn entries(&self) -> &BTreeMap<OperationRef, CriticalPathEntry> {
         &self.entries
     }
 
     /// Returns the analysis entry for one operation.
     #[must_use]
-    pub fn entry(
-        &self,
-        operation: OperationRef,
-    ) -> Option<CriticalPathEntry> {
+    pub fn entry(&self, operation: OperationRef) -> Option<CriticalPathEntry> {
         self.entries.get(&operation).copied()
     }
 
     /// Returns the earliest start time for an operation.
     #[must_use]
-    pub fn earliest_start(
-        &self,
-        operation: OperationRef,
-    ) -> Option<TimePoint> {
-        self.entry(operation)
-            .map(CriticalPathEntry::earliest_start)
+    pub fn earliest_start(&self, operation: OperationRef) -> Option<TimePoint> {
+        self.entry(operation).map(CriticalPathEntry::earliest_start)
     }
 
     /// Returns the earliest finish time for an operation.
     #[must_use]
-    pub fn earliest_finish(
-        &self,
-        operation: OperationRef,
-    ) -> Option<TimePoint> {
+    pub fn earliest_finish(&self, operation: OperationRef) -> Option<TimePoint> {
         self.entry(operation)
             .map(CriticalPathEntry::earliest_finish)
     }
 
     /// Returns the latest start time for an operation.
     #[must_use]
-    pub fn latest_start(
-        &self,
-        operation: OperationRef,
-    ) -> Option<TimePoint> {
-        self.entry(operation)
-            .map(CriticalPathEntry::latest_start)
+    pub fn latest_start(&self, operation: OperationRef) -> Option<TimePoint> {
+        self.entry(operation).map(CriticalPathEntry::latest_start)
     }
 
     /// Returns the latest finish time for an operation.
     #[must_use]
-    pub fn latest_finish(
-        &self,
-        operation: OperationRef,
-    ) -> Option<TimePoint> {
-        self.entry(operation)
-            .map(CriticalPathEntry::latest_finish)
+    pub fn latest_finish(&self, operation: OperationRef) -> Option<TimePoint> {
+        self.entry(operation).map(CriticalPathEntry::latest_finish)
     }
 
     /// Returns the operation slack.
     #[must_use]
-    pub fn slack(
-        &self,
-        operation: OperationRef,
-    ) -> Option<Duration> {
-        self.entry(operation)
-            .map(CriticalPathEntry::slack)
+    pub fn slack(&self, operation: OperationRef) -> Option<Duration> {
+        self.entry(operation).map(CriticalPathEntry::slack)
     }
 
     /// Returns the operation duration used in the analysis.
     #[must_use]
-    pub fn duration(
-        &self,
-        operation: OperationRef,
-    ) -> Option<Duration> {
-        self.entry(operation)
-            .map(CriticalPathEntry::duration)
+    pub fn duration(&self, operation: OperationRef) -> Option<Duration> {
+        self.entry(operation).map(CriticalPathEntry::duration)
     }
 
     /// Returns the selected critical predecessor of an operation.
@@ -607,77 +585,52 @@ impl CriticalPathResult {
     /// `Some(None)` means the operation is a source of the selected dependency
     /// path. `None` means the operation was not analyzed.
     #[must_use]
-    pub fn critical_predecessor(
-        &self,
-        operation: OperationRef,
-    ) -> Option<Option<OperationRef>> {
-        self.critical_predecessors
-            .get(&operation)
-            .copied()
+    pub fn critical_predecessor(&self, operation: OperationRef) -> Option<Option<OperationRef>> {
+        self.critical_predecessors.get(&operation).copied()
     }
 
     /// Returns all earliest-start values.
     #[must_use]
-    pub fn earliest_starts(
-        &self,
-    ) -> BTreeMap<OperationRef, TimePoint> {
+    pub fn earliest_starts(&self) -> BTreeMap<OperationRef, TimePoint> {
         self.entries
             .iter()
-            .map(|(operation, entry)| {
-                (*operation, entry.earliest_start())
-            })
+            .map(|(operation, entry)| (*operation, entry.earliest_start()))
             .collect()
     }
 
     /// Returns all earliest-finish values.
     #[must_use]
-    pub fn earliest_finishes(
-        &self,
-    ) -> BTreeMap<OperationRef, TimePoint> {
+    pub fn earliest_finishes(&self) -> BTreeMap<OperationRef, TimePoint> {
         self.entries
             .iter()
-            .map(|(operation, entry)| {
-                (*operation, entry.earliest_finish())
-            })
+            .map(|(operation, entry)| (*operation, entry.earliest_finish()))
             .collect()
     }
 
     /// Returns all latest-start values.
     #[must_use]
-    pub fn latest_starts(
-        &self,
-    ) -> BTreeMap<OperationRef, TimePoint> {
+    pub fn latest_starts(&self) -> BTreeMap<OperationRef, TimePoint> {
         self.entries
             .iter()
-            .map(|(operation, entry)| {
-                (*operation, entry.latest_start())
-            })
+            .map(|(operation, entry)| (*operation, entry.latest_start()))
             .collect()
     }
 
     /// Returns all latest-finish values.
     #[must_use]
-    pub fn latest_finishes(
-        &self,
-    ) -> BTreeMap<OperationRef, TimePoint> {
+    pub fn latest_finishes(&self) -> BTreeMap<OperationRef, TimePoint> {
         self.entries
             .iter()
-            .map(|(operation, entry)| {
-                (*operation, entry.latest_finish())
-            })
+            .map(|(operation, entry)| (*operation, entry.latest_finish()))
             .collect()
     }
 
     /// Returns all slack values.
     #[must_use]
-    pub fn slacks(
-        &self,
-    ) -> BTreeMap<OperationRef, Duration> {
+    pub fn slacks(&self) -> BTreeMap<OperationRef, Duration> {
         self.entries
             .iter()
-            .map(|(operation, entry)| {
-                (*operation, entry.slack())
-            })
+            .map(|(operation, entry)| (*operation, entry.slack()))
             .collect()
     }
 }
@@ -724,6 +677,18 @@ impl CriticalPathAnalyzer {
     ///
     /// The analysis itself is O(V + E) over graph traversal operations and O(V)
     /// additional memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `validate_duration_map`, `topological_order`, `predecessors` or `successors` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn analyze(
         &self,
         graph: &DependencyGraph,
@@ -731,9 +696,7 @@ impl CriticalPathAnalyzer {
     ) -> SchedulingResult<CriticalPathResult> {
         self.validate_duration_map(graph, durations)?;
 
-        let topological_order = graph
-            .topological_order()
-            .map_err(map_graph_error)?;
+        let topological_order = graph.topological_order().map_err(map_graph_error)?;
 
         if topological_order.is_empty() {
             return Ok(CriticalPathResult {
@@ -747,13 +710,10 @@ impl CriticalPathAnalyzer {
             });
         }
 
-        let mut earliest_start =
-            BTreeMap::<OperationRef, TimePoint>::new();
-        let mut earliest_finish =
-            BTreeMap::<OperationRef, TimePoint>::new();
+        let mut earliest_start = BTreeMap::<OperationRef, TimePoint>::new();
+        let mut earliest_finish = BTreeMap::<OperationRef, TimePoint>::new();
 
-        let mut critical_predecessors =
-            BTreeMap::<OperationRef, Option<OperationRef>>::new();
+        let mut critical_predecessors = BTreeMap::<OperationRef, Option<OperationRef>>::new();
 
         // ---------------------------------------------------------------------
         // Forward pass
@@ -767,25 +727,20 @@ impl CriticalPathAnalyzer {
         //
 
         for &operation in &topological_order {
-            let duration = durations
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::MissingDuration {
+            let duration = durations.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::MissingDuration {
                     operation: operation.id(),
-                })?;
+                }
+            })?;
 
-            let predecessors = graph
-                .predecessors(operation)
-                .map_err(map_graph_error)?;
+            let predecessors = graph.predecessors(operation).map_err(map_graph_error)?;
 
             let mut best_start = TimePoint::ZERO;
             let mut best_predecessor = None;
 
             for predecessor in predecessors {
-                let predecessor_finish = earliest_finish
-                    .get(&predecessor)
-                    .copied()
-                    .ok_or_else(|| {
+                let predecessor_finish =
+                    earliest_finish.get(&predecessor).copied().ok_or_else(|| {
                         SchedulingError::InvalidDependencyGraph {
                             dependency: None,
                             predecessor: Some(predecessor.id()),
@@ -800,10 +755,8 @@ impl CriticalPathAnalyzer {
                 let replace = match best_predecessor {
                     None => true,
                     Some(current) => {
-                        let current_finish = earliest_finish
-                            .get(&current)
-                            .copied()
-                            .ok_or_else(|| {
+                        let current_finish =
+                            earliest_finish.get(&current).copied().ok_or_else(|| {
                                 SchedulingError::InvalidDependencyGraph {
                                     dependency: None,
                                     predecessor: Some(current.id()),
@@ -817,8 +770,7 @@ impl CriticalPathAnalyzer {
                             })?;
 
                         predecessor_finish > current_finish
-                            || (predecessor_finish == current_finish
-                                && predecessor < current)
+                            || (predecessor_finish == current_finish && predecessor < current)
                     }
                 };
 
@@ -828,18 +780,16 @@ impl CriticalPathAnalyzer {
                 }
             }
 
-            let finish = best_start
-                .checked_add(duration)
-                .ok_or_else(|| {
-                    SchedulingError::InvalidDuration {
-                        operation: Some(operation.id()),
-                        duration: Some(duration),
-                        reason: String::from(
-                            "critical-path forward accumulation \
+            let finish = best_start.checked_add(duration).ok_or_else(|| {
+                SchedulingError::InvalidDuration {
+                    operation: Some(operation.id()),
+                    duration: Some(duration),
+                    reason: String::from(
+                        "critical-path forward accumulation \
                              overflowed the scheduler time representation",
-                        ),
-                    }
-                })?;
+                    ),
+                }
+            })?;
 
             earliest_start.insert(operation, best_start);
             earliest_finish.insert(operation, finish);
@@ -854,49 +804,33 @@ impl CriticalPathAnalyzer {
         let mut critical_path_duration = Duration::ZERO;
 
         for &operation in &topological_order {
-            let finish = earliest_finish
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| {
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: None,
-                        predecessor: None,
-                        successor: Some(operation.id()),
-                        reason: String::from(
-                            "operation has no computed earliest finish",
-                        ),
-                    }
-                })?;
+            let finish = earliest_finish.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
+                    dependency: None,
+                    predecessor: None,
+                    successor: Some(operation.id()),
+                    reason: String::from("operation has no computed earliest finish"),
+                }
+            })?;
 
-            let candidate_duration =
-                finish.checked_duration_until(TimePoint::ZERO);
-
-            // `checked_duration_until` computes end - self, so using ZERO as
-            // the first operand would be incorrect. The direct coordinate is
-            // therefore used here through the abstract time representation.
-            let candidate_duration =
-                Duration::new(finish.value());
+            // The analysis clock starts at zero, so a finish coordinate is
+            // also the length of the path that ends there.
+            let candidate_duration = Duration::new(finish.value());
 
             let replace = match selected_sink {
                 None => true,
                 Some(current) => {
-                    let current_finish = earliest_finish
-                        .get(&current)
-                        .copied()
-                        .ok_or_else(|| {
+                    let current_finish =
+                        earliest_finish.get(&current).copied().ok_or_else(|| {
                             SchedulingError::InvalidDependencyGraph {
                                 dependency: None,
                                 predecessor: None,
                                 successor: Some(current.id()),
-                                reason: String::from(
-                                    "selected sink has no earliest finish",
-                                ),
+                                reason: String::from("selected sink has no earliest finish"),
                             }
                         })?;
 
-                    finish > current_finish
-                        || (finish == current_finish
-                            && operation < current)
+                    finish > current_finish || (finish == current_finish && operation < current)
                 }
             };
 
@@ -906,38 +840,29 @@ impl CriticalPathAnalyzer {
             }
         }
 
-        let sink = selected_sink.ok_or_else(|| {
-            SchedulingError::InvalidDependencyGraph {
-                dependency: None,
-                predecessor: None,
-                successor: None,
-                reason: String::from(
-                    "non-empty graph produced no terminal operation",
-                ),
-            }
+        let sink = selected_sink.ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            dependency: None,
+            predecessor: None,
+            successor: None,
+            reason: String::from("non-empty graph produced no terminal operation"),
         })?;
 
         // ---------------------------------------------------------------------
         // Backward pass
         // ---------------------------------------------------------------------
 
-        let mut latest_start =
-            BTreeMap::<OperationRef, TimePoint>::new();
+        let mut latest_start = BTreeMap::<OperationRef, TimePoint>::new();
 
-        let mut latest_finish =
-            BTreeMap::<OperationRef, TimePoint>::new();
+        let mut latest_finish = BTreeMap::<OperationRef, TimePoint>::new();
 
         for &operation in topological_order.iter().rev() {
-            let duration = durations
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::MissingDuration {
+            let duration = durations.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::MissingDuration {
                     operation: operation.id(),
-                })?;
+                }
+            })?;
 
-            let successors = graph
-                .successors(operation)
-                .map_err(map_graph_error)?;
+            let successors = graph.successors(operation).map_err(map_graph_error)?;
 
             let finish = if successors.is_empty() {
                 TimePoint::new(critical_path_duration.value())
@@ -945,10 +870,8 @@ impl CriticalPathAnalyzer {
                 let mut best = None;
 
                 for successor in successors {
-                    let successor_start = latest_start
-                        .get(&successor)
-                        .copied()
-                        .ok_or_else(|| {
+                    let successor_start =
+                        latest_start.get(&successor).copied().ok_or_else(|| {
                             SchedulingError::InvalidDependencyGraph {
                                 dependency: None,
                                 predecessor: Some(operation.id()),
@@ -962,53 +885,46 @@ impl CriticalPathAnalyzer {
 
                     best = match best {
                         None => Some(successor_start),
-                        Some(current) => {
-                            Some(current.min(successor_start))
-                        }
+                        Some(current) => Some(current.min(successor_start)),
                     };
                 }
 
-                best.ok_or_else(|| {
-                    SchedulingError::InvalidDependencyGraph {
-                        dependency: None,
-                        predecessor: Some(operation.id()),
-                        successor: None,
-                        reason: String::from(
-                            "operation reported successors but no \
+                best.ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+                    dependency: None,
+                    predecessor: Some(operation.id()),
+                    successor: None,
+                    reason: String::from(
+                        "operation reported successors but no \
                              successor timing was available",
-                        ),
-                    })?
+                    ),
+                })?
             };
 
-            let start = finish
-                .checked_sub(duration)
-                .ok_or_else(|| {
-                    SchedulingError::InvalidDuration {
+            let start =
+                finish
+                    .checked_sub(duration)
+                    .ok_or_else(|| SchedulingError::InvalidDuration {
                         operation: Some(operation.id()),
                         duration: Some(duration),
                         reason: String::from(
                             "critical-path backward accumulation \
                              underflowed the scheduler time representation",
                         ),
-                    }
-                })?;
+                    })?;
 
             latest_finish.insert(operation, finish);
             latest_start.insert(operation, start);
         }
 
         // Ensure the selected sink actually defines the reported makespan.
-        let sink_finish = earliest_finish
-            .get(&sink)
-            .copied()
-            .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+        let sink_finish = earliest_finish.get(&sink).copied().ok_or_else(|| {
+            SchedulingError::InvalidDependencyGraph {
                 dependency: None,
                 predecessor: None,
                 successor: Some(sink.id()),
-                reason: String::from(
-                    "selected critical sink has no earliest finish",
-                ),
-            })?;
+                reason: String::from("selected critical sink has no earliest finish"),
+            }
+        })?;
 
         if sink_finish.value() != critical_path_duration.value() {
             return Err(SchedulingError::InvalidDependencyGraph {
@@ -1030,64 +946,50 @@ impl CriticalPathAnalyzer {
         let mut critical_operations = BTreeSet::new();
 
         for &operation in &topological_order {
-            let duration = durations
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::MissingDuration {
+            let duration = durations.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::MissingDuration {
                     operation: operation.id(),
-                })?;
+                }
+            })?;
 
-            let earliest = earliest_start
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            let earliest = earliest_start.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
                     dependency: None,
                     predecessor: None,
                     successor: Some(operation.id()),
-                    reason: String::from(
-                        "operation has no earliest-start value",
-                    ),
-                })?;
+                    reason: String::from("operation has no earliest-start value"),
+                }
+            })?;
 
-            let earliest_end = earliest_finish
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            let earliest_end = earliest_finish.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
                     dependency: None,
                     predecessor: None,
                     successor: Some(operation.id()),
-                    reason: String::from(
-                        "operation has no earliest-finish value",
-                    ),
-                })?;
+                    reason: String::from("operation has no earliest-finish value"),
+                }
+            })?;
 
-            let latest = latest_start
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            let latest = latest_start.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
                     dependency: None,
                     predecessor: None,
                     successor: Some(operation.id()),
-                    reason: String::from(
-                        "operation has no latest-start value",
-                    ),
-                })?;
+                    reason: String::from("operation has no latest-start value"),
+                }
+            })?;
 
-            let latest_end = latest_finish
-                .get(&operation)
-                .copied()
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            let latest_end = latest_finish.get(&operation).copied().ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
                     dependency: None,
                     predecessor: None,
                     successor: Some(operation.id()),
-                    reason: String::from(
-                        "operation has no latest-finish value",
-                    ),
-                })?;
+                    reason: String::from("operation has no latest-finish value"),
+                }
+            })?;
 
-            let slack = earliest
-                .checked_duration_until(latest)
-                .ok_or_else(|| SchedulingError::InvalidDependencyGraph {
+            let slack = earliest.checked_duration_until(latest).ok_or_else(|| {
+                SchedulingError::InvalidDependencyGraph {
                     dependency: None,
                     predecessor: None,
                     successor: Some(operation.id()),
@@ -1095,16 +997,11 @@ impl CriticalPathAnalyzer {
                         "latest start precedes earliest start; \
                          critical-path state is inconsistent",
                     ),
-                })?;
+                }
+            })?;
 
-            let entry = CriticalPathEntry::new(
-                earliest,
-                earliest_end,
-                latest,
-                latest_end,
-                slack,
-                duration,
-            );
+            let entry =
+                CriticalPathEntry::new(earliest, earliest_end, latest, latest_end, slack, duration);
 
             if entry.is_critical() {
                 critical_operations.insert(operation);
@@ -1117,8 +1014,7 @@ impl CriticalPathAnalyzer {
         // Deterministic path reconstruction
         // ---------------------------------------------------------------------
 
-        let critical_path =
-            reconstruct_path(sink, &critical_predecessors)?;
+        let critical_path = reconstruct_path(sink, &critical_predecessors)?;
 
         Ok(CriticalPathResult {
             operation_count: graph.operation_count(),
@@ -1138,6 +1034,10 @@ impl CriticalPathAnalyzer {
     /// ```text
     /// CriticalPathAnalyzer::new().analyze(graph, durations)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the analysis input is invalid.
     pub fn analyze_graph(
         graph: &DependencyGraph,
         durations: &BTreeMap<OperationRef, Duration>,
@@ -1151,8 +1051,16 @@ impl CriticalPathAnalyzer {
     /// Exact matching is deliberate. Extra entries are rejected instead of
     /// silently ignored because they normally indicate a compiler adapter bug,
     /// stale scheduling state, or operation identity mismatch.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     fn validate_duration_map(
-        &self,
+        self,
         graph: &DependencyGraph,
         durations: &BTreeMap<OperationRef, Duration>,
     ) -> SchedulingResult<()> {
@@ -1171,9 +1079,7 @@ impl CriticalPathAnalyzer {
                 return Err(SchedulingError::InvalidDuration {
                     operation: Some(operation.id()),
                     duration: Some(duration),
-                    reason: String::from(
-                        "duration exceeds the scheduler's representable range",
-                    ),
+                    reason: String::from("duration exceeds the scheduler's representable range"),
                 });
             }
         }
@@ -1208,22 +1114,18 @@ impl CriticalPathAnalyzer {
 /// model.
 fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
     match error {
-        DependencyGraphError::CycleDetected { cycle } => {
-            SchedulingError::CycleDetected {
-                operation: cycle.first().copied().map(OperationRef::id),
-                dependency: None,
-                cycle_size: u128::try_from(cycle.len()).ok(),
-            }
-        }
+        DependencyGraphError::CycleDetected { cycle } => SchedulingError::CycleDetected {
+            operation: cycle.first().copied().map(OperationRef::id),
+            dependency: None,
+            cycle_size: u128::try_from(cycle.len()).ok(),
+        },
 
         DependencyGraphError::DuplicateOperation { operation } => {
             SchedulingError::InvalidOperation {
                 operation: Some(operation.id()),
                 qubit: None,
                 physical_qubit: None,
-                reason: String::from(
-                    "dependency graph contains a duplicate operation",
-                ),
+                reason: String::from("dependency graph contains a duplicate operation"),
             }
         }
 
@@ -1234,9 +1136,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
             dependency,
             predecessor: None,
             successor: Some(operation.id()),
-            reason: String::from(
-                "dependency graph references an unknown operation",
-            ),
+            reason: String::from("dependency graph references an unknown operation"),
         },
 
         DependencyGraphError::DuplicateDependency { dependency } => {
@@ -1244,9 +1144,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
                 dependency: Some(dependency),
                 predecessor: None,
                 successor: None,
-                reason: String::from(
-                    "dependency graph contains a duplicate dependency",
-                ),
+                reason: String::from("dependency graph contains a duplicate dependency"),
             }
         }
 
@@ -1255,9 +1153,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
                 dependency: None,
                 predecessor: Some(operation.id()),
                 successor: Some(operation.id()),
-                reason: String::from(
-                    "dependency graph contains a self-dependency",
-                ),
+                reason: String::from("dependency graph contains a self-dependency"),
             }
         }
 
@@ -1275,9 +1171,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
                 operation: Some(operation.id()),
                 qubit: None,
                 physical_qubit: None,
-                reason: String::from(
-                    "dependency graph operation lookup failed",
-                ),
+                reason: String::from("dependency graph operation lookup failed"),
             }
         }
 
@@ -1286,9 +1180,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
                 dependency: Some(dependency),
                 predecessor: None,
                 successor: None,
-                reason: String::from(
-                    "dependency graph dependency lookup failed",
-                ),
+                reason: String::from("dependency graph dependency lookup failed"),
             }
         }
     }
@@ -1303,10 +1195,7 @@ fn map_graph_error(error: DependencyGraphError) -> SchedulingError {
 /// proportional to graph depth.
 fn reconstruct_path(
     sink: OperationRef,
-    predecessors: &BTreeMap<
-        OperationRef,
-        Option<OperationRef>,
-    >,
+    predecessors: &BTreeMap<OperationRef, Option<OperationRef>>,
 ) -> SchedulingResult<Vec<OperationRef>> {
     let mut reverse_path = Vec::new();
     let mut current = Some(sink);
@@ -1314,10 +1203,7 @@ fn reconstruct_path(
     while let Some(operation) = current {
         reverse_path.push(operation);
 
-        current = predecessors
-            .get(&operation)
-            .copied()
-            .flatten();
+        current = predecessors.get(&operation).copied().flatten();
 
         // A valid predecessor chain in a DAG cannot revisit an operation.
         // Detecting a repeated operation here protects against a corrupted
@@ -1333,9 +1219,7 @@ fn reconstruct_path(
                 dependency: None,
                 predecessor: Some(operation.id()),
                 successor: None,
-                reason: String::from(
-                    "critical-path predecessor chain contains a cycle",
-                ),
+                reason: String::from("critical-path predecessor chain contains a cycle"),
             });
         }
     }
@@ -1361,31 +1245,21 @@ mod tests {
         Duration::new(value)
     }
 
-    fn dependency(
-        from: u64,
-        to: u64,
-        id: u64,
-    ) -> super::super::super::types::DependencyRef {
+    fn dependency(from: u64, to: u64, id: u64) -> super::super::super::types::DependencyRef {
         super::super::super::types::DependencyRef::new(
+            super::super::super::types::DependencyId::new(id),
             operation(from),
             operation(to),
             super::super::super::types::DependencyKind::Explicit,
         )
         .expect("test dependency must be valid")
-        .with_id(
-            super::super::super::types::DependencyId::new(id),
-        )
     }
 
     fn chain_graph() -> DependencyGraph {
         let mut graph = DependencyGraph::new();
 
         graph
-            .add_operations([
-                operation(1),
-                operation(2),
-                operation(3),
-            ])
+            .add_operations([operation(1), operation(2), operation(3)])
             .expect("operations should be accepted");
 
         graph
@@ -1409,10 +1283,7 @@ mod tests {
             .expect("empty graph should be valid");
 
         assert_eq!(result.operation_count(), 0);
-        assert_eq!(
-            result.critical_path_duration(),
-            Duration::ZERO
-        );
+        assert_eq!(result.critical_path_duration(), Duration::ZERO);
         assert!(result.critical_path().is_empty());
         assert!(result.critical_operations().is_empty());
     }
@@ -1431,24 +1302,14 @@ mod tests {
             .analyze(&graph, &durations)
             .expect("chain should analyze");
 
-        assert_eq!(
-            result.critical_path_duration(),
-            duration(60)
-        );
+        assert_eq!(result.critical_path_duration(), duration(60));
 
         assert_eq!(
             result.critical_path(),
-            &[
-                operation(1),
-                operation(2),
-                operation(3)
-            ]
+            &[operation(1), operation(2), operation(3)]
         );
 
-        assert_eq!(
-            result.earliest_start(operation(1)),
-            Some(TimePoint::new(0))
-        );
+        assert_eq!(result.earliest_start(operation(1)), Some(TimePoint::new(0)));
 
         assert_eq!(
             result.earliest_start(operation(2)),
@@ -1460,35 +1321,19 @@ mod tests {
             Some(TimePoint::new(30))
         );
 
-        assert_eq!(
-            result.latest_finish(operation(3)),
-            Some(TimePoint::new(60))
-        );
+        assert_eq!(result.latest_finish(operation(3)), Some(TimePoint::new(60)));
 
-        assert_eq!(
-            result.slack(operation(1)),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(result.slack(operation(1)), Some(Duration::ZERO));
 
-        assert_eq!(
-            result.slack(operation(2)),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(result.slack(operation(2)), Some(Duration::ZERO));
 
-        assert_eq!(
-            result.slack(operation(3)),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(result.slack(operation(3)), Some(Duration::ZERO));
     }
 
     #[test]
     fn independent_operations_select_largest_path() {
-        let graph = DependencyGraph::from_operations([
-            operation(1),
-            operation(2),
-            operation(3),
-        ])
-        .expect("operations should be accepted");
+        let graph = DependencyGraph::from_operations([operation(1), operation(2), operation(3)])
+            .expect("operations should be accepted");
 
         let durations = BTreeMap::from([
             (operation(1), duration(10)),
@@ -1500,15 +1345,9 @@ mod tests {
             .analyze(&graph, &durations)
             .expect("graph should analyze");
 
-        assert_eq!(
-            result.critical_path_duration(),
-            duration(50)
-        );
+        assert_eq!(result.critical_path_duration(), duration(50));
 
-        assert_eq!(
-            result.critical_path(),
-            &[operation(2)]
-        );
+        assert_eq!(result.critical_path(), &[operation(2)]);
 
         assert!(result.is_critical(operation(2)));
         assert!(!result.is_critical(operation(1)));
@@ -1520,11 +1359,7 @@ mod tests {
         let mut graph = DependencyGraph::new();
 
         graph
-            .add_operations([
-                operation(1),
-                operation(2),
-                operation(3),
-            ])
+            .add_operations([operation(1), operation(2), operation(3)])
             .expect("operations should be accepted");
 
         graph
@@ -1545,13 +1380,7 @@ mod tests {
             .analyze(&graph, &durations)
             .expect("graph should analyze");
 
-        assert_eq!(
-            result.critical_path(),
-            &[
-                operation(1),
-                operation(3)
-            ]
-        );
+        assert_eq!(result.critical_path(), &[operation(1), operation(3)]);
 
         assert_eq!(
             result.critical_predecessor(operation(3)),
@@ -1564,11 +1393,7 @@ mod tests {
         let mut graph = DependencyGraph::new();
 
         graph
-            .add_operations([
-                operation(1),
-                operation(2),
-                operation(3),
-            ])
+            .add_operations([operation(1), operation(2), operation(3)])
             .expect("operations should be accepted");
 
         graph
@@ -1589,37 +1414,22 @@ mod tests {
             .analyze(&graph, &durations)
             .expect("graph should analyze");
 
-        assert_eq!(
-            result.critical_path_duration(),
-            duration(10)
-        );
+        assert_eq!(result.critical_path_duration(), duration(10));
 
         assert_eq!(
             result.critical_path(),
-            &[
-                operation(1),
-                operation(2),
-                operation(3)
-            ]
+            &[operation(1), operation(2), operation(3)]
         );
 
-        assert_eq!(
-            result.slack(operation(1)),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(result.slack(operation(1)), Some(Duration::ZERO));
 
-        assert_eq!(
-            result.slack(operation(2)),
-            Some(Duration::ZERO)
-        );
+        assert_eq!(result.slack(operation(2)), Some(Duration::ZERO));
     }
 
     #[test]
     fn missing_duration_is_rejected() {
-        let graph = DependencyGraph::from_operations([
-            operation(1),
-        ])
-        .expect("operation should be accepted");
+        let graph =
+            DependencyGraph::from_operations([operation(1)]).expect("operation should be accepted");
 
         let durations = BTreeMap::new();
 
@@ -1627,32 +1437,22 @@ mod tests {
             .analyze(&graph, &durations)
             .expect_err("missing duration must fail");
 
-        assert!(matches!(
-            error,
-            SchedulingError::MissingDuration { .. }
-        ));
+        assert!(matches!(error, SchedulingError::MissingDuration { .. }));
     }
 
     #[test]
     fn extra_duration_entry_is_rejected() {
-        let graph = DependencyGraph::from_operations([
-            operation(1),
-        ])
-        .expect("operation should be accepted");
+        let graph =
+            DependencyGraph::from_operations([operation(1)]).expect("operation should be accepted");
 
-        let durations = BTreeMap::from([
-            (operation(1), duration(10)),
-            (operation(2), duration(20)),
-        ]);
+        let durations =
+            BTreeMap::from([(operation(1), duration(10)), (operation(2), duration(20))]);
 
         let error = CriticalPathAnalyzer::new()
             .analyze(&graph, &durations)
             .expect_err("extra duration must fail");
 
-        assert!(matches!(
-            error,
-            SchedulingError::InvalidOperation { .. }
-        ));
+        assert!(matches!(error, SchedulingError::InvalidOperation { .. }));
     }
 
     #[test]
@@ -1660,12 +1460,7 @@ mod tests {
         let mut graph = DependencyGraph::new();
 
         graph
-            .add_operations([
-                operation(1),
-                operation(2),
-                operation(3),
-                operation(4),
-            ])
+            .add_operations([operation(1), operation(2), operation(3), operation(4)])
             .expect("operations should be accepted");
 
         graph
@@ -1687,10 +1482,7 @@ mod tests {
             .analyze(&graph, &durations)
             .expect("graph should analyze");
 
-        assert_eq!(
-            result.critical_path_duration(),
-            duration(20)
-        );
+        assert_eq!(result.critical_path_duration(), duration(20));
 
         assert!(result.is_critical(operation(1)));
         assert!(result.is_critical(operation(2)));
@@ -1698,12 +1490,6 @@ mod tests {
         assert!(result.is_critical(operation(4)));
 
         // Deterministic representative path.
-        assert_eq!(
-            result.critical_path(),
-            &[
-                operation(1),
-                operation(3)
-            ]
-        );
+        assert_eq!(result.critical_path(), &[operation(1), operation(3)]);
     }
 }

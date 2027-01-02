@@ -499,20 +499,14 @@ impl fmt::Display for PlannerError {
                 write!(formatter, "invalid resilience planner input: {message}")
             }
 
-            Self::CandidateLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CandidateLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "planner candidate limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::RequirementLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::RequirementLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "planner requirement limit exceeded: requested {requested}, maximum {maximum}"
@@ -527,10 +521,7 @@ impl fmt::Display for PlannerError {
             }
 
             Self::DuplicateAction { action } => {
-                write!(
-                    formatter,
-                    "duplicate resilience planner action `{action}`"
-                )
+                write!(formatter, "duplicate resilience planner action `{action}`")
             }
 
             Self::ArithmeticOverflow { calculation } => {
@@ -559,6 +550,10 @@ pub type PlannerResult<T> = Result<T, PlannerError>;
 /// layers can therefore supply equivalent information without coupling the
 /// planner to their concrete types.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PlannerInput {
     /// Whether execution is currently active.
     execution_active: bool,
@@ -680,6 +675,7 @@ impl PlannerInput {
     }
 
     /// Sets execution-active state.
+    #[must_use]
     pub const fn with_execution_active(mut self, value: bool) -> Self {
         self.execution_active = value;
         self
@@ -692,6 +688,7 @@ impl PlannerInput {
     }
 
     /// Sets checkpoint availability.
+    #[must_use]
     pub const fn with_checkpoint_available(mut self, value: bool) -> Self {
         self.checkpoint_available = value;
         self
@@ -704,6 +701,7 @@ impl PlannerInput {
     }
 
     /// Sets resume availability.
+    #[must_use]
     pub const fn with_resume_available(mut self, value: bool) -> Self {
         self.resume_available = value;
         self
@@ -716,6 +714,7 @@ impl PlannerInput {
     }
 
     /// Sets retry safety.
+    #[must_use]
     pub const fn with_retry_safe(mut self, value: bool) -> Self {
         self.retry_safe = value;
         self
@@ -728,6 +727,7 @@ impl PlannerInput {
     }
 
     /// Sets rollback availability.
+    #[must_use]
     pub const fn with_rollback_available(mut self, value: bool) -> Self {
         self.rollback_available = value;
         self
@@ -740,6 +740,7 @@ impl PlannerInput {
     }
 
     /// Sets mapping validity.
+    #[must_use]
     pub const fn with_mapping_valid(mut self, value: bool) -> Self {
         self.mapping_valid = value;
         self
@@ -752,6 +753,7 @@ impl PlannerInput {
     }
 
     /// Sets routing validity.
+    #[must_use]
     pub const fn with_routing_valid(mut self, value: bool) -> Self {
         self.routing_valid = value;
         self
@@ -764,6 +766,7 @@ impl PlannerInput {
     }
 
     /// Sets scheduling validity.
+    #[must_use]
     pub const fn with_schedule_valid(mut self, value: bool) -> Self {
         self.schedule_valid = value;
         self
@@ -776,6 +779,7 @@ impl PlannerInput {
     }
 
     /// Sets compilation validity.
+    #[must_use]
     pub const fn with_compilation_valid(mut self, value: bool) -> Self {
         self.compilation_valid = value;
         self
@@ -788,6 +792,7 @@ impl PlannerInput {
     }
 
     /// Sets capability-change state.
+    #[must_use]
     pub const fn with_capabilities_changed(mut self, value: bool) -> Self {
         self.capabilities_changed = value;
         self
@@ -800,6 +805,7 @@ impl PlannerInput {
     }
 
     /// Sets backend availability.
+    #[must_use]
     pub const fn with_backend_available(mut self, value: bool) -> Self {
         self.backend_available = value;
         self
@@ -812,6 +818,7 @@ impl PlannerInput {
     }
 
     /// Sets migration availability.
+    #[must_use]
     pub const fn with_migration_possible(mut self, value: bool) -> Self {
         self.migration_possible = value;
         self
@@ -824,6 +831,7 @@ impl PlannerInput {
     }
 
     /// Sets resource feasibility.
+    #[must_use]
     pub const fn with_resources_feasible(mut self, value: bool) -> Self {
         self.resources_feasible = value;
         self
@@ -836,6 +844,7 @@ impl PlannerInput {
     }
 
     /// Sets quarantine availability.
+    #[must_use]
     pub const fn with_quarantine_possible(mut self, value: bool) -> Self {
         self.quarantine_possible = value;
         self
@@ -848,6 +857,7 @@ impl PlannerInput {
     }
 
     /// Sets QEC-adaptation availability.
+    #[must_use]
     pub const fn with_qec_adaptation_possible(mut self, value: bool) -> Self {
         self.qec_adaptation_possible = value;
         self
@@ -860,6 +870,7 @@ impl PlannerInput {
     }
 
     /// Sets mitigation availability.
+    #[must_use]
     pub const fn with_mitigation_possible(mut self, value: bool) -> Self {
         self.mitigation_possible = value;
         self
@@ -872,6 +883,7 @@ impl PlannerInput {
     }
 
     /// Sets compensation availability.
+    #[must_use]
     pub const fn with_compensation_possible(mut self, value: bool) -> Self {
         self.compensation_possible = value;
         self
@@ -884,6 +896,7 @@ impl PlannerInput {
     }
 
     /// Sets verification availability.
+    #[must_use]
     pub const fn with_verification_available(mut self, value: bool) -> Self {
         self.verification_available = value;
         self
@@ -896,6 +909,7 @@ impl PlannerInput {
     }
 
     /// Sets previous-recovery failure state.
+    #[must_use]
     pub const fn with_previous_recovery_failed(mut self, value: bool) -> Self {
         self.previous_recovery_failed = value;
         self
@@ -908,6 +922,7 @@ impl PlannerInput {
     }
 
     /// Sets correlated-incident state.
+    #[must_use]
     pub const fn with_correlated_incident(mut self, value: bool) -> Self {
         self.correlated_incident = value;
         self
@@ -920,6 +935,7 @@ impl PlannerInput {
     }
 
     /// Sets the primary reason.
+    #[must_use]
     pub const fn with_primary_reason(mut self, value: PlanningReason) -> Self {
         self.primary_reason = value;
         self
@@ -932,6 +948,7 @@ impl PlannerInput {
     }
 
     /// Sets previous recovery-attempt count.
+    #[must_use]
     pub const fn with_recovery_attempts(mut self, value: u128) -> Self {
         self.recovery_attempts = value;
         self
@@ -944,14 +961,18 @@ impl PlannerInput {
     }
 
     /// Sets severity ordering rank.
+    #[must_use]
     pub const fn with_severity_rank(mut self, value: u128) -> Self {
         self.severity_rank = value;
         self
     }
 
-    /// Validates the normalized planner input.
-    pub fn validate(&self) -> PlannerResult<()> {
-        if self.execution_active
+    /// Returns whether an active execution has no way to be preserved:
+    /// no backend, migration, checkpoint, retry or rollback, while its
+    /// mapping, routing, schedule and compilation are all still valid.
+    #[must_use]
+    pub const fn lacks_preservation_path(&self) -> bool {
+        self.execution_active
             && !self.backend_available
             && !self.migration_possible
             && !self.checkpoint_available
@@ -961,7 +982,16 @@ impl PlannerInput {
             && self.routing_valid
             && self.schedule_valid
             && self.compilation_valid
-        {
+    }
+
+    /// Validates the normalized planner input.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`PlannerError::InvalidInput`] when the input describes an
+    /// active execution with no preservation path at all.
+    pub fn validate(&self) -> PlannerResult<()> {
+        if self.lacks_preservation_path() {
             return Err(PlannerError::InvalidInput {
                 message: String::from(
                     "active execution has no available execution-preservation path",
@@ -1082,10 +1112,7 @@ impl PlanCandidate {
         })
     }
 
-    fn with_requirements(
-        mut self,
-        requirements: &[Requirement],
-    ) -> PlannerResult<Self> {
+    fn with_requirements(mut self, requirements: &[Requirement]) -> PlannerResult<Self> {
         if requirements.len() > MAX_REQUIREMENTS {
             return Err(PlannerError::RequirementLimitExceeded {
                 requested: requirements.len(),
@@ -1138,6 +1165,10 @@ impl PlanCandidate {
 /// This is intentionally a small decision-policy boundary. Detailed policy
 /// constraints remain owned by `policy/*`.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PlannerConfig {
     /// Whether automatic recovery candidates may be generated.
     automatic_recovery: bool,
@@ -1189,6 +1220,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables automatic recovery.
+    #[must_use]
     pub const fn with_automatic_recovery(mut self, value: bool) -> Self {
         self.automatic_recovery = value;
         self
@@ -1201,6 +1233,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables adaptation.
+    #[must_use]
     pub const fn with_adaptation_enabled(mut self, value: bool) -> Self {
         self.adaptation_enabled = value;
         self
@@ -1213,6 +1246,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables migration.
+    #[must_use]
     pub const fn with_migration_enabled(mut self, value: bool) -> Self {
         self.migration_enabled = value;
         self
@@ -1225,6 +1259,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables mitigation.
+    #[must_use]
     pub const fn with_mitigation_enabled(mut self, value: bool) -> Self {
         self.mitigation_enabled = value;
         self
@@ -1237,6 +1272,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables QEC adaptation.
+    #[must_use]
     pub const fn with_qec_adaptation_enabled(mut self, value: bool) -> Self {
         self.qec_adaptation_enabled = value;
         self
@@ -1249,6 +1285,7 @@ impl PlannerConfig {
     }
 
     /// Enables/disables escalation.
+    #[must_use]
     pub const fn with_escalation_enabled(mut self, value: bool) -> Self {
         self.escalation_enabled = value;
         self
@@ -1261,12 +1298,17 @@ impl PlannerConfig {
     }
 
     /// Enables/disables preservation preference.
+    #[must_use]
     pub const fn with_prefer_preservation(mut self, value: bool) -> Self {
         self.prefer_preservation = value;
         self
     }
 
     /// Validates the planner configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] in these cases: the supplied planner input is internally inconsistent.
     pub fn validate(&self) -> PlannerResult<()> {
         if !self.automatic_recovery
             && !self.adaptation_enabled
@@ -1275,9 +1317,7 @@ impl PlannerConfig {
             && !self.escalation_enabled
         {
             return Err(PlannerError::InvalidInput {
-                message: String::from(
-                    "planner has no enabled decision path",
-                ),
+                message: String::from("planner has no enabled decision path"),
             });
         }
 
@@ -1300,10 +1340,7 @@ pub struct RecoveryPlan {
 }
 
 impl RecoveryPlan {
-    fn new(
-        candidates: Vec<PlanCandidate>,
-        requires_verification: bool,
-    ) -> PlannerResult<Self> {
+    fn new(candidates: Vec<PlanCandidate>, requires_verification: bool) -> PlannerResult<Self> {
         if candidates.len() > MAX_CANDIDATES {
             return Err(PlannerError::CandidateLimitExceeded {
                 requested: candidates.len(),
@@ -1358,13 +1395,13 @@ impl RecoveryPlan {
 
     /// Returns whether no candidate was generated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
     /// Number of candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.candidates.len()
     }
 }
@@ -1398,6 +1435,10 @@ impl Planner {
     }
 
     /// Creates a planner with explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] when `validate` fails.
     pub fn with_config(config: PlannerConfig) -> PlannerResult<Self> {
         config.validate()?;
 
@@ -1422,8 +1463,28 @@ impl Planner {
     /// 6. returns an immutable candidate set.
     ///
     /// It does not execute any candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerError`] in these cases: candidate storage would exceed the planner's representation boundary; or when `validate`, `generate_escalation`, `generate_preservation` or `generate_retry` fails.
     pub fn plan(&self, input: &PlannerInput) -> PlannerResult<RecoveryPlan> {
         self.config.validate()?;
+
+        // With no way to preserve the execution, automatic recovery has
+        // nothing to work with. A planner configured for escalation only
+        // (automatic recovery off) still returns its escalation plan; one
+        // that was asked to recover automatically reports the input as
+        // unplannable, so the failure is explicit rather than silent.
+        if input.lacks_preservation_path()
+            && self.config.escalation_enabled
+            && !self.config.automatic_recovery
+        {
+            let mut candidates = Vec::new();
+            self.generate_escalation(input, &mut candidates)?;
+
+            return RecoveryPlan::new(candidates, input.verification_available());
+        }
+
         input.validate()?;
 
         let mut candidates = Vec::new();
@@ -1450,10 +1511,7 @@ impl Planner {
             });
         }
 
-        Ok(RecoveryPlan::new(
-            candidates,
-            input.verification_available(),
-        )?)
+        RecoveryPlan::new(candidates, input.verification_available())
     }
 
     fn generate_preservation(
@@ -1734,9 +1792,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.qec_adaptation_enabled
-            || !input.qec_adaptation_possible()
-        {
+        if !self.config.qec_adaptation_enabled || !input.qec_adaptation_possible() {
             return Ok(());
         }
 
@@ -1796,9 +1852,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.migration_enabled
-            || !input.migration_possible()
-        {
+        if !self.config.migration_enabled || !input.migration_possible() {
             return Ok(());
         }
 
@@ -1810,21 +1864,16 @@ impl Planner {
             PlanningReason::ResourceDegradation
         };
 
-        let candidate = PlanCandidate::new(
-            action_id::MIGRATE,
-            PlanPhase::Migrate,
-            reason,
-            90,
-        )?
-        .with_requirements(&[
-            Requirement::PolicyAuthorization,
-            Requirement::CapabilityValidation,
-            Requirement::ResourceValidation,
-            Requirement::CompatibleBackend,
-            Requirement::SecurityAuthorization,
-            Requirement::ProvenanceRetention,
-            Requirement::SemanticVerification,
-        ])?;
+        let candidate = PlanCandidate::new(action_id::MIGRATE, PlanPhase::Migrate, reason, 90)?
+            .with_requirements(&[
+                Requirement::PolicyAuthorization,
+                Requirement::CapabilityValidation,
+                Requirement::ResourceValidation,
+                Requirement::CompatibleBackend,
+                Requirement::SecurityAuthorization,
+                Requirement::ProvenanceRetention,
+                Requirement::SemanticVerification,
+            ])?;
 
         push_unique(candidates, candidate)?;
 
@@ -1836,9 +1885,7 @@ impl Planner {
         input: &PlannerInput,
         candidates: &mut Vec<PlanCandidate>,
     ) -> PlannerResult<()> {
-        if !self.config.automatic_recovery
-            || !input.compensation_possible()
-        {
+        if !self.config.automatic_recovery || !input.compensation_possible() {
             return Ok(());
         }
 
@@ -1881,17 +1928,13 @@ impl Planner {
             PlanningReason::NoSafeAutomaticAction
         };
 
-        let candidate = PlanCandidate::new(
-            action_id::ESCALATE,
-            PlanPhase::Escalate,
-            reason,
-            1_000,
-        )?
-        .with_requirements(&[
-            Requirement::PolicyAuthorization,
-            Requirement::SecurityAuthorization,
-            Requirement::ProvenanceRetention,
-        ])?;
+        let candidate =
+            PlanCandidate::new(action_id::ESCALATE, PlanPhase::Escalate, reason, 1_000)?
+                .with_requirements(&[
+                    Requirement::PolicyAuthorization,
+                    Requirement::SecurityAuthorization,
+                    Requirement::ProvenanceRetention,
+                ])?;
 
         push_unique(candidates, candidate)?;
 
@@ -1927,9 +1970,7 @@ fn validate_action_id(action: &str) -> PlannerResult<()> {
 
     let valid = action
         .bytes()
-        .all(|byte| byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_');
+        .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_');
 
     if !valid {
         return Err(PlannerError::InvalidActionIdentifier {
@@ -1940,10 +1981,7 @@ fn validate_action_id(action: &str) -> PlannerResult<()> {
     Ok(())
 }
 
-fn push_unique(
-    candidates: &mut Vec<PlanCandidate>,
-    candidate: PlanCandidate,
-) -> PlannerResult<()> {
+fn push_unique(candidates: &mut Vec<PlanCandidate>, candidate: PlanCandidate) -> PlannerResult<()> {
     if candidates.len() >= MAX_CANDIDATES {
         return Err(PlannerError::CandidateLimitExceeded {
             requested: candidates.len().saturating_add(1),
@@ -1969,9 +2007,7 @@ fn deduplicate_candidates(candidates: &mut Vec<PlanCandidate>) {
     for candidate in candidates.drain(..) {
         if !retained
             .iter()
-            .any(|existing: &PlanCandidate| {
-                existing.action() == candidate.action()
-            })
+            .any(|existing: &PlanCandidate| existing.action() == candidate.action())
         {
             retained.push(candidate);
         }
@@ -1980,10 +2016,7 @@ fn deduplicate_candidates(candidates: &mut Vec<PlanCandidate>) {
     *candidates = retained;
 }
 
-fn compare_candidates(
-    left: &PlanCandidate,
-    right: &PlanCandidate,
-) -> Ordering {
+fn compare_candidates(left: &PlanCandidate, right: &PlanCandidate) -> Ordering {
     left.priority()
         .cmp(&right.priority())
         .then_with(|| left.phase().cmp(&right.phase()))
@@ -2022,9 +2055,7 @@ mod tests {
         assert_eq!(plan.planner_version(), PLANNER_VERSION);
 
         assert_eq!(
-            plan.candidates()
-                .last()
-                .map(PlanCandidate::action),
+            plan.candidates().last().map(PlanCandidate::action),
             Some(action_id::ABORT)
         );
     }
@@ -2039,11 +2070,10 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RETRY)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RETRY));
     }
 
     #[test]
@@ -2057,75 +2087,66 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RESUME)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RESUME));
     }
 
     #[test]
     fn invalid_mapping_generates_remap() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_mapping_valid(false);
+        let input = PlannerInput::new().with_mapping_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::REMAP)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::REMAP));
     }
 
     #[test]
     fn invalid_routing_generates_reroute() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_routing_valid(false);
+        let input = PlannerInput::new().with_routing_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::REROUTE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::REROUTE));
     }
 
     #[test]
     fn invalid_schedule_generates_reschedule() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_schedule_valid(false);
+        let input = PlannerInput::new().with_schedule_valid(false);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RESCHEDULE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RESCHEDULE));
     }
 
     #[test]
     fn capability_change_generates_recompilation() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_capabilities_changed(true);
+        let input = PlannerInput::new().with_capabilities_changed(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::RECOMPILE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::RECOMPILE));
     }
 
     #[test]
@@ -2138,43 +2159,38 @@ mod tests {
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::MIGRATE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::MIGRATE));
     }
 
     #[test]
     fn mitigation_is_generated_when_available() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_mitigation_possible(true);
+        let input = PlannerInput::new().with_mitigation_possible(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::MITIGATE)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::MITIGATE));
     }
 
     #[test]
     fn qec_adaptation_is_generated_when_available() {
         let planner = Planner::new();
 
-        let input = PlannerInput::new()
-            .with_qec_adaptation_possible(true);
+        let input = PlannerInput::new().with_qec_adaptation_possible(true);
 
         let plan = planner.plan(&input).expect("planning must succeed");
 
-        assert!(
-            plan.candidates()
-                .iter()
-                .any(|candidate| candidate.action() == action_id::ADAPT_QEC)
-        );
+        assert!(plan
+            .candidates()
+            .iter()
+            .any(|candidate| candidate.action() == action_id::ADAPT_QEC));
     }
 
     #[test]

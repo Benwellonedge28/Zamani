@@ -44,7 +44,7 @@
 //! - Operation and value-flow integrity tests.
 //! - Determinism, extensibility, and grammar-authority tests.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - A replacement AST, type system, or AI intermediate representation.
 //! - Parsing or AST construction.
@@ -75,9 +75,8 @@
 use std::cell::Cell;
 
 use crate::frontend::semantic::domains::ai::{
-    AiId, AiOperation, AiOperationKind, AiOrigin, AiProgram, AiSemanticContext,
-    AiSeverity, AiValue, AiValueFlow, AiValueKind, CheckStatus, ContextCheck,
-    DimensionExpr, QualifiedName, TensorShape,
+    AiId, AiOperation, AiOperationKind, AiOrigin, AiProgram, AiSemanticContext, AiSeverity,
+    AiValue, AiValueFlow, AiValueKind, ContextCheck, DimensionExpr, QualifiedName, TensorShape,
 };
 
 // These paths are relative to src/frontend/semantic/tests/.
@@ -88,11 +87,9 @@ const AI_GRAMMAR: &str = include_str!("../../../../grammar/ai/ai.g4");
 const TENSOR_GRAMMAR: &str = include_str!("../../../../grammar/ai/tensors.g4");
 const DATASET_GRAMMAR: &str = include_str!("../../../../grammar/ai/datasets.g4");
 const LEARNING_GRAMMAR: &str = include_str!("../../../../grammar/ai/learning.g4");
-const ADAPTATION_GRAMMAR: &str =
-    include_str!("../../../../grammar/ai/adaptation.g4");
+const ADAPTATION_GRAMMAR: &str = include_str!("../../../../grammar/ai/adaptation.g4");
 const DATA_GRAMMAR: &str = include_str!("../../../../grammar/data/data.g4");
-const POCO_REAF_SPEC: &str =
-    include_str!("../../../../grammar/specification/poco-reaf.md");
+const POCO_REAF_SPEC: &str = include_str!("../../../../grammar/specification/poco-reaf.md");
 const SCALABILITY_SPEC: &str =
     include_str!("../../../../grammar/specification/scalability-model.md");
 
@@ -144,11 +141,7 @@ fn operation(
     }
 }
 
-fn tensor_operation(
-    operation_id: &str,
-    inputs: &[&str],
-    outputs: &[&str],
-) -> AiOperation {
+fn tensor_operation(operation_id: &str, inputs: &[&str], outputs: &[&str]) -> AiOperation {
     operation(
         operation_id,
         AiOperationKind::TensorOperation,
@@ -165,18 +158,6 @@ fn flow(producer: &str, consumer: &str, value: &str) -> AiValueFlow {
         expected_type_identity: Some("core.tensor".to_owned()),
         origin: AiOrigin::default(),
     }
-}
-
-fn has_code(program: &AiProgram, context: &TestContext, code: &str) -> bool {
-    program
-        .validate(context)
-        .issues
-        .iter()
-        .any(|issue| issue.code == code)
-}
-
-fn has_report_code(report: &crate::frontend::semantic::domains::ai::AiValidationReport, code: &str) -> bool {
-    report.issues.iter().any(|issue| issue.code == code)
 }
 
 fn has_error_code(
@@ -314,12 +295,9 @@ impl AiSemanticContext for TestContext {
         _: &AiOperation,
         _: &AiOperation,
     ) -> ContextCheck {
-        self.flow_calls
-            .set(self.flow_calls.get().saturating_add(1));
-        self.flow.check(
-            "test.ai.flow",
-            "The test context rejected the value flow.",
-        )
+        self.flow_calls.set(self.flow_calls.get().saturating_add(1));
+        self.flow
+            .check("test.ai.flow", "The test context rejected the value flow.")
     }
 
     fn validate_obligations(&self, _: &AiOperation) -> ContextCheck {
@@ -357,10 +335,13 @@ fn valid_program_delegates_operations_types_dimensions_flows_and_obligations() {
                     DimensionExpr::Symbol(id("batch")),
                 ])),
             ),
-            tensor_value("output", Some(TensorShape::new(vec![
-                DimensionExpr::Symbol(id("batch")),
-                DimensionExpr::Constant(4),
-            ]))),
+            tensor_value(
+                "output",
+                Some(TensorShape::new(vec![
+                    DimensionExpr::Symbol(id("batch")),
+                    DimensionExpr::Constant(4),
+                ])),
+            ),
         ],
         operations: vec![
             tensor_operation("produce", &["input"], &["output"]),
@@ -398,12 +379,13 @@ fn unresolved_type_or_dimension_cannot_produce_certified_success() {
     let program = AiProgram {
         values: vec![tensor_value(
             "x",
-            Some(TensorShape::new(vec![DimensionExpr::Symbol(id("unknown_dim"))])),
+            Some(TensorShape::new(vec![DimensionExpr::Symbol(id(
+                "unknown_dim",
+            ))])),
         )],
         ..AiProgram::default()
     };
-    let report =
-        program.validate(&TestContext::with_dimension_response(Response::Incomplete));
+    let report = program.validate(&TestContext::with_dimension_response(Response::Incomplete));
 
     assert!(!report.complete);
     assert!(!report.is_valid());
@@ -417,8 +399,7 @@ fn invalid_operation_is_reported_by_shared_operation_registry() {
         operations: vec![tensor_operation("op", &[], &[])],
         ..AiProgram::default()
     };
-    let report =
-        program.validate(&TestContext::with_operation_response(Response::Invalid));
+    let report = program.validate(&TestContext::with_operation_response(Response::Invalid));
 
     assert!(has_error_code(&report, "test.ai.operation"));
     assert!(!report.is_valid());
@@ -430,8 +411,7 @@ fn unresolved_operation_obligations_make_analysis_incomplete() {
         operations: vec![tensor_operation("op", &[], &[])],
         ..AiProgram::default()
     };
-    let report =
-        program.validate(&TestContext::with_obligation_response(Response::Incomplete));
+    let report = program.validate(&TestContext::with_obligation_response(Response::Incomplete));
 
     assert!(!report.complete);
     assert!(!report.is_valid());
@@ -570,7 +550,10 @@ fn qualified_operation_names_are_open_world_and_namespace_qualified() {
 #[test]
 fn duplicate_value_identity_is_reported() {
     let program = AiProgram {
-        values: vec![tensor_value("duplicate", None), tensor_value("duplicate", None)],
+        values: vec![
+            tensor_value("duplicate", None),
+            tensor_value("duplicate", None),
+        ],
         ..AiProgram::default()
     };
     let report = program.validate(&TestContext::default());
@@ -614,7 +597,11 @@ fn repeated_input_and_output_ids_are_reported() {
 #[test]
 fn undeclared_operation_inputs_and_outputs_are_reported() {
     let program = AiProgram {
-        operations: vec![tensor_operation("op", &["missing_input"], &["missing_output"])],
+        operations: vec![tensor_operation(
+            "op",
+            &["missing_input"],
+            &["missing_output"],
+        )],
         ..AiProgram::default()
     };
     let report = program.validate(&TestContext::default());
@@ -627,7 +614,11 @@ fn undeclared_operation_inputs_and_outputs_are_reported() {
 #[test]
 fn unknown_flow_value_and_operation_endpoints_are_reported() {
     let program = AiProgram {
-        flows: vec![flow("missing_producer", "missing_consumer", "missing_value")],
+        flows: vec![flow(
+            "missing_producer",
+            "missing_consumer",
+            "missing_value",
+        )],
         ..AiProgram::default()
     };
     let report = program.validate(&TestContext::default());
@@ -711,9 +702,7 @@ fn one_value_cannot_have_distinct_producers() {
 
 #[test]
 fn custom_ai_operation_kind_is_supported_without_a_new_core_variant() {
-    let custom = AiOperationKind::Custom(
-        qualified("vendor_independent.ai", "future_operation"),
-    );
+    let custom = AiOperationKind::Custom(qualified("vendor_independent.ai", "future_operation"));
     let program = AiProgram {
         operations: vec![operation("custom", custom, &[], &[])],
         ..AiProgram::default()
@@ -726,7 +715,12 @@ fn custom_ai_operation_kind_is_supported_without_a_new_core_variant() {
 #[test]
 fn learning_and_inference_remain_distinct_operation_kinds() {
     let learning = operation("learning", AiOperationKind::Training, &["data"], &["model"]);
-    let inference = operation("inference", AiOperationKind::Inference, &["model"], &["prediction"]);
+    let inference = operation(
+        "inference",
+        AiOperationKind::Inference,
+        &["model"],
+        &["prediction"],
+    );
 
     assert_ne!(learning.kind, inference.kind);
     assert_eq!(learning.kind, AiOperationKind::Training);
@@ -770,12 +764,18 @@ fn adaptation_obligations_are_checked_through_shared_context() {
 #[test]
 fn equivalent_invalid_inputs_produce_identically_ordered_issues() {
     let first = AiProgram {
-        values: vec![tensor_value("duplicate", None), tensor_value("duplicate", None)],
+        values: vec![
+            tensor_value("duplicate", None),
+            tensor_value("duplicate", None),
+        ],
         operations: vec![tensor_operation("op", &["missing"], &[])],
         ..AiProgram::default()
     };
     let second = AiProgram {
-        values: vec![tensor_value("duplicate", None), tensor_value("duplicate", None)],
+        values: vec![
+            tensor_value("duplicate", None),
+            tensor_value("duplicate", None),
+        ],
         operations: vec![tensor_operation("op", &["missing"], &[])],
         ..AiProgram::default()
     };
@@ -784,7 +784,10 @@ fn equivalent_invalid_inputs_produce_identically_ordered_issues() {
     let second_report = second.validate(&TestContext::default());
 
     assert_eq!(first_report, second_report);
-    assert!(first_report.issues.windows(2).all(|pair| pair[0] <= pair[1]));
+    assert!(first_report
+        .issues
+        .windows(2)
+        .all(|pair| pair[0] <= pair[1]));
 }
 
 #[test]

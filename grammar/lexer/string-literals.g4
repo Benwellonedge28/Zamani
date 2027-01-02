@@ -873,10 +873,9 @@
 
 lexer grammar ZamaniStringLiterals;
 
-STRING
-    : STRING_CHARACTER*
-      STRING_TERMINATOR
-    ;
+/* An earlier STRING rule here (STRING_CHARACTER* STRING_TERMINATOR) had no
+   opening quote. Being defined first, it won over the rule below and lexed
+   `let s = "` as a string, splitting every string literal in two. */
 
 /*
  * The separate opening delimiter makes the complete token structure explicit.

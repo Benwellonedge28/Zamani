@@ -241,6 +241,7 @@
 
 use crate::quantum::ir::qubit::QubitId;
 use std::fmt;
+use std::fmt::Write as _;
 
 // =============================================================================
 // Result and errors
@@ -390,10 +391,7 @@ impl fmt::Display for ThermalError {
             }
 
             Self::InvalidDephasingRate => {
-                write!(
-                    f,
-                    "thermal dephasing rate must be finite and non-negative"
-                )
+                write!(f, "thermal dephasing rate must be finite and non-negative")
             }
 
             Self::DetailedBalanceViolation {
@@ -412,7 +410,10 @@ impl fmt::Display for ThermalError {
             }
 
             Self::InvalidDuration => {
-                write!(f, "thermal interaction duration must be finite and non-negative")
+                write!(
+                    f,
+                    "thermal interaction duration must be finite and non-negative"
+                )
             }
 
             Self::UnsupportedRealization => {
@@ -449,6 +450,10 @@ pub struct ThermalScalar(f64);
 
 impl ThermalScalar {
     /// Creates a non-negative finite thermal scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a transition rate is invalid.
     pub fn new(value: f64) -> ThermalResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(ThermalError::InvalidRate);
@@ -492,6 +497,10 @@ pub enum ThermalParameter {
 
 impl ThermalParameter {
     /// Creates a temperature parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: temperature is invalid.
     pub fn temperature(value: f64) -> ThermalResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(ThermalError::InvalidTemperature);
@@ -501,6 +510,10 @@ impl ThermalParameter {
     }
 
     /// Creates an inverse-temperature parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: inverse temperature is invalid.
     pub fn inverse_temperature(value: f64) -> ThermalResult<Self> {
         if !value.is_finite() || value < 0.0 {
             return Err(ThermalError::InvalidInverseTemperature);
@@ -565,6 +578,10 @@ pub struct EnergySpectrum {
 
 impl EnergySpectrum {
     /// Creates an energy spectrum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: no energy levels were supplied; an energy value is not finite; energy levels are not ordered monotonically.
     pub fn new(levels: Vec<f64>) -> ThermalResult<Self> {
         if levels.is_empty() {
             return Err(ThermalError::EmptyEnergySpectrum);
@@ -585,13 +602,13 @@ impl EnergySpectrum {
 
     /// Returns the number of energy levels.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.levels.len()
     }
 
     /// Returns whether the spectrum contains no levels.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.levels.is_empty()
     }
 
@@ -608,22 +625,30 @@ impl EnergySpectrum {
     }
 
     /// Returns the energy difference `E_to - E_from`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a transition references an invalid energy level.
     pub fn difference(&self, from: usize, to: usize) -> ThermalResult<f64> {
-        let from_energy = self.levels.get(from).copied().ok_or(
-            ThermalError::InvalidTransitionLevel {
-                from,
-                to,
-                levels: self.levels.len(),
-            },
-        )?;
+        let from_energy =
+            self.levels
+                .get(from)
+                .copied()
+                .ok_or(ThermalError::InvalidTransitionLevel {
+                    from,
+                    to,
+                    levels: self.levels.len(),
+                })?;
 
-        let to_energy = self.levels.get(to).copied().ok_or(
-            ThermalError::InvalidTransitionLevel {
-                from,
-                to,
-                levels: self.levels.len(),
-            },
-        )?;
+        let to_energy =
+            self.levels
+                .get(to)
+                .copied()
+                .ok_or(ThermalError::InvalidTransitionLevel {
+                    from,
+                    to,
+                    levels: self.levels.len(),
+                })?;
 
         Ok(to_energy - from_energy)
     }
@@ -658,6 +683,10 @@ pub struct ThermalTransition {
 
 impl ThermalTransition {
     /// Creates a thermal transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a transition is self-referential; a transition rate is invalid.
     pub fn new(
         from: usize,
         to: usize,
@@ -733,6 +762,10 @@ pub struct ThermalDephasing {
 
 impl ThermalDephasing {
     /// Creates a pure-dephasing term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a dephasing rate is invalid.
     pub fn new(first: usize, second: usize, rate: f64) -> ThermalResult<Self> {
         if first == second {
             return Err(ThermalError::InvalidDephasingRate);
@@ -789,6 +822,14 @@ pub struct ThermalEquilibrium {
 
 impl ThermalEquilibrium {
     /// Computes normalized Gibbs populations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: inverse temperature is invalid; a thermal population could not be normalized safely.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_spectrum(
         spectrum: &EnergySpectrum,
         parameter: ThermalParameter,
@@ -854,6 +895,14 @@ impl ThermalEquilibrium {
         })
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn zero_temperature(spectrum: &EnergySpectrum) -> ThermalResult<Self> {
         let ground = spectrum.ground_energy();
 
@@ -894,6 +943,10 @@ impl ThermalEquilibrium {
     }
 
     /// Validates normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a thermal population could not be normalized safely.
     pub fn validate(&self) -> ThermalResult<()> {
         let mut total = 0.0;
 
@@ -1014,6 +1067,10 @@ impl ThermalChannel {
     ///
     /// Validation is performed immediately so an instance cannot be created
     /// with obviously invalid structural parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: no subsystem was supplied; a subsystem dimension is invalid; duration is invalid; or when `validate_unique_subsystems` or `validate` fails.
     pub fn new(
         support: Vec<ThermalSubsystem>,
         dimensions: Vec<usize>,
@@ -1066,6 +1123,10 @@ impl ThermalChannel {
     /// The energy spectrum must contain exactly the physical energy levels
     /// relevant to the selected qubit model. No universal `0/1` energy values
     /// are assumed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] when the input violates this function's preconditions.
     pub fn for_qubit(
         qubit: QubitId,
         spectrum: EnergySpectrum,
@@ -1092,6 +1153,10 @@ impl ThermalChannel {
     ///
     /// The distinction is explicit: the model remains thermal-labelled, but
     /// validation will not falsely claim equilibrium detailed balance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] when `validate_structure` fails.
     pub fn phenomenological(
         support: Vec<ThermalSubsystem>,
         dimensions: Vec<usize>,
@@ -1166,6 +1231,10 @@ impl ThermalChannel {
     }
 
     /// Enables ideal thermal detailed-balance validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] when the input violates this function's preconditions.
     pub fn require_detailed_balance(&mut self) -> ThermalResult<()> {
         self.enforce_detailed_balance = true;
         self.validate()
@@ -1174,19 +1243,24 @@ impl ThermalChannel {
     /// Disables ideal detailed-balance validation for a phenomenological model.
     ///
     /// This does not disable structural or numerical validation.
-    pub fn allow_phenomenological_rates(&mut self) {
+    pub const fn allow_phenomenological_rates(&mut self) {
         self.enforce_detailed_balance = false;
     }
 
     /// Computes the thermal equilibrium populations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] when the input violates this function's preconditions.
     pub fn equilibrium(&self) -> ThermalResult<ThermalEquilibrium> {
-        ThermalEquilibrium::from_spectrum(
-            &self.spectrum,
-            self.thermal_parameter,
-        )
+        ThermalEquilibrium::from_spectrum(&self.spectrum, self.thermal_parameter)
     }
 
     /// Validates the complete semantic model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] when `validate_structure`, `validate_detailed_balance`, `equilibrium` or `validate` fails.
     pub fn validate(&self) -> ThermalResult<()> {
         self.validate_structure()?;
 
@@ -1223,9 +1297,7 @@ impl ThermalChannel {
         }
 
         for transition in &self.transitions {
-            if transition.from >= self.spectrum.len()
-                || transition.to >= self.spectrum.len()
-            {
+            if transition.from >= self.spectrum.len() || transition.to >= self.spectrum.len() {
                 return Err(ThermalError::InvalidTransitionLevel {
                     from: transition.from,
                     to: transition.to,
@@ -1274,25 +1346,29 @@ impl ThermalChannel {
     /// This formulation is used rather than directly computing an exponential
     /// rate ratio, because it remains meaningful in zero-temperature and
     /// degenerate-energy limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a transition references an invalid energy level; a transition rate is invalid; a transition rate is inconsistent with detailed balance; or when `equilibrium` or `population` fails.
     pub fn validate_detailed_balance(&self) -> ThermalResult<()> {
         let equilibrium = self.equilibrium()?;
 
         for transition in &self.transitions {
-            let p_from = equilibrium
-                .population(transition.from)
-                .ok_or(ThermalError::InvalidTransitionLevel {
+            let p_from = equilibrium.population(transition.from).ok_or(
+                ThermalError::InvalidTransitionLevel {
                     from: transition.from,
                     to: transition.to,
                     levels: self.spectrum.len(),
-                })?;
+                },
+            )?;
 
-            let p_to = equilibrium
-                .population(transition.to)
-                .ok_or(ThermalError::InvalidTransitionLevel {
+            let p_to = equilibrium.population(transition.to).ok_or(
+                ThermalError::InvalidTransitionLevel {
                     from: transition.from,
                     to: transition.to,
                     levels: self.spectrum.len(),
-                })?;
+                },
+            )?;
 
             let forward_flux = p_from * transition.forward_rate;
             let reverse_flux = p_to * transition.reverse_rate;
@@ -1301,10 +1377,7 @@ impl ThermalChannel {
                 return Err(ThermalError::InvalidRate);
             }
 
-            let scale = forward_flux
-                .abs()
-                .max(reverse_flux.abs())
-                .max(1.0e-15);
+            let scale = forward_flux.abs().max(reverse_flux.abs()).max(1.0e-15);
 
             let relative_error = (forward_flux - reverse_flux).abs() / scale;
 
@@ -1368,11 +1441,7 @@ impl ThermalChannel {
     pub fn max_transition_rate(&self) -> f64 {
         self.transitions
             .iter()
-            .map(|transition| {
-                transition
-                    .forward_rate
-                    .max(transition.reverse_rate)
-            })
+            .map(|transition| transition.forward_rate.max(transition.reverse_rate))
             .fold(0.0, f64::max)
     }
 
@@ -1389,6 +1458,10 @@ impl ThermalChannel {
     ///
     /// This is a dimensionless diagnostic useful to downstream numerical
     /// realizations. It is not itself a probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a transition rate is invalid.
     pub fn relaxation_exponent(&self) -> ThermalResult<f64> {
         let value = self.max_transition_rate() * self.duration;
 
@@ -1402,6 +1475,10 @@ impl ThermalChannel {
     /// Returns the dephasing exponent `max_rate * duration`.
     ///
     /// This is a dimensionless diagnostic, not a probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ThermalError`] in these cases: a dephasing rate is invalid.
     pub fn dephasing_exponent(&self) -> ThermalResult<f64> {
         let value = self.max_dephasing_rate() * self.duration;
 
@@ -1441,8 +1518,7 @@ impl ThermalChannel {
     #[must_use]
     pub fn is_identity_process(&self) -> bool {
         self.duration == 0.0
-            || (self.max_transition_rate() == 0.0
-                && self.max_dephasing_rate() == 0.0)
+            || (self.max_transition_rate() == 0.0 && self.max_dephasing_rate() == 0.0)
     }
 
     /// Returns a deterministic semantic description.
@@ -1465,12 +1541,12 @@ impl ThermalChannel {
             match subsystem {
                 ThermalSubsystem::Qubit(qubit) => {
                     output.push_str("q:");
-                    output.push_str(&format!("{qubit:?}"));
+                    let _ = write!(output, "{qubit:?}");
                 }
 
                 ThermalSubsystem::Opaque(identifier) => {
                     output.push_str("o:");
-                    output.push_str(&format!("{identifier:032x}"));
+                    let _ = write!(output, "{identifier:032x}");
                 }
             }
         }
@@ -1494,7 +1570,7 @@ impl ThermalChannel {
                 output.push(',');
             }
 
-            output.push_str(&format!("{energy:.17e}"));
+            let _ = write!(output, "{energy:.17e}");
         }
 
         output.push('|');
@@ -1502,12 +1578,12 @@ impl ThermalChannel {
         match self.thermal_parameter {
             ThermalParameter::Temperature(value) => {
                 output.push_str("temperature=");
-                output.push_str(&format!("{value:.17e}"));
+                let _ = write!(output, "{value:.17e}");
             }
 
             ThermalParameter::InverseTemperature(value) => {
                 output.push_str("inverse_temperature=");
-                output.push_str(&format!("{value:.17e}"));
+                let _ = write!(output, "{value:.17e}");
             }
         }
 
@@ -1519,13 +1595,11 @@ impl ThermalChannel {
                 output.push(';');
             }
 
-            output.push_str(&format!(
+            let _ = write!(
+                output,
                 "{}>{}:{:.17e}:{:.17e}",
-                transition.from,
-                transition.to,
-                transition.forward_rate,
-                transition.reverse_rate
-            ));
+                transition.from, transition.to, transition.forward_rate, transition.reverse_rate
+            );
         }
 
         output.push('|');
@@ -1536,18 +1610,17 @@ impl ThermalChannel {
                 output.push(';');
             }
 
-            output.push_str(&format!(
+            let _ = write!(
+                output,
                 "{}>{}:{:.17e}",
-                dephasing.first,
-                dephasing.second,
-                dephasing.rate
-            ));
+                dephasing.first, dephasing.second, dephasing.rate
+            );
         }
 
         output.push('|');
 
         output.push_str("duration=");
-        output.push_str(&format!("{:.17e}", self.duration));
+        let _ = write!(output, "{:.17e}", self.duration);
 
         output.push('|');
 
@@ -1584,10 +1657,7 @@ impl ThermalChannel {
         let bytes = self.canonical_representation();
 
         let first = fnv64(bytes.as_bytes(), 0xcbf2_9ce4_8422_2325);
-        let second = fnv64(
-            bytes.as_bytes(),
-            0x8422_2325_cbf2_9ce4,
-        );
+        let second = fnv64(bytes.as_bytes(), 0x8422_2325_cbf2_9ce4);
 
         (u128::from(first) << 64) | u128::from(second)
     }
@@ -1597,9 +1667,7 @@ impl ThermalChannel {
 // Support validation
 // =============================================================================
 
-fn validate_unique_subsystems(
-    support: &[ThermalSubsystem],
-) -> ThermalResult<()> {
+fn validate_unique_subsystems(support: &[ThermalSubsystem]) -> ThermalResult<()> {
     for (index, subsystem) in support.iter().enumerate() {
         for other in support.iter().skip(index + 1) {
             if subsystem == other {
@@ -1623,20 +1691,14 @@ mod tests {
     fn rejects_empty_spectrum() {
         let result = EnergySpectrum::new(Vec::new());
 
-        assert_eq!(
-            result,
-            Err(ThermalError::EmptyEnergySpectrum)
-        );
+        assert_eq!(result, Err(ThermalError::EmptyEnergySpectrum));
     }
 
     #[test]
     fn rejects_non_finite_energy() {
         let result = EnergySpectrum::new(vec![0.0, f64::NAN]);
 
-        assert_eq!(
-            result,
-            Err(ThermalError::NonFiniteEnergy { index: 1 })
-        );
+        assert_eq!(result, Err(ThermalError::NonFiniteEnergy { index: 1 }));
     }
 
     #[test]
@@ -1651,8 +1713,7 @@ mod tests {
 
     #[test]
     fn infinite_temperature_is_uniform() {
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 1.0, 5.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 1.0, 5.0]).unwrap();
 
         let equilibrium = ThermalEquilibrium::from_spectrum(
             &spectrum,
@@ -1668,8 +1729,7 @@ mod tests {
 
     #[test]
     fn zero_temperature_selects_ground_subspace() {
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 0.0, 2.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 0.0, 2.0]).unwrap();
 
         let equilibrium = ThermalEquilibrium::from_spectrum(
             &spectrum,
@@ -1677,16 +1737,12 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            equilibrium.populations(),
-            &[0.5, 0.5, 0.0]
-        );
+        assert_eq!(equilibrium.populations(), &[0.5, 0.5, 0.0]);
     }
 
     #[test]
     fn finite_temperature_normalizes() {
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
 
         let equilibrium = ThermalEquilibrium::from_spectrum(
             &spectrum,
@@ -1702,42 +1758,30 @@ mod tests {
 
     #[test]
     fn thermal_transition_rejects_self_transition() {
-        let result =
-            ThermalTransition::new(0, 0, 1.0, 1.0);
+        let result = ThermalTransition::new(0, 0, 1.0, 1.0);
 
-        assert_eq!(
-            result,
-            Err(ThermalError::SelfTransition { level: 0 })
-        );
+        assert_eq!(result, Err(ThermalError::SelfTransition { level: 0 }));
     }
 
     #[test]
     fn thermal_transition_rejects_negative_rate() {
-        let result =
-            ThermalTransition::new(0, 1, -1.0, 1.0);
+        let result = ThermalTransition::new(0, 1, -1.0, 1.0);
 
         assert_eq!(result, Err(ThermalError::InvalidRate));
     }
 
     #[test]
     fn dephasing_rejects_negative_rate() {
-        let result =
-            ThermalDephasing::new(0, 1, -1.0);
+        let result = ThermalDephasing::new(0, 1, -1.0);
 
-        assert_eq!(
-            result,
-            Err(ThermalError::InvalidDephasingRate)
-        );
+        assert_eq!(result, Err(ThermalError::InvalidDephasingRate));
     }
 
     #[test]
     fn deterministic_representation_is_stable() {
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
 
-        let transition =
-            ThermalTransition::new(0, 1, 0.5, 1.3591409142295225)
-                .unwrap();
+        let transition = ThermalTransition::new(0, 1, 0.5, 1.359_140_914_229_522_5).unwrap();
 
         let channel = ThermalChannel::phenomenological(
             vec![ThermalSubsystem::Opaque(7)],
@@ -1763,8 +1807,7 @@ mod tests {
 
     #[test]
     fn zero_duration_is_identity_process() {
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
 
         let channel = ThermalChannel::phenomenological(
             vec![ThermalSubsystem::Opaque(1)],
@@ -1794,13 +1837,9 @@ mod tests {
 
     #[test]
     fn thermal_channel_rejects_duplicate_support() {
-        let support = vec![
-            ThermalSubsystem::Opaque(1),
-            ThermalSubsystem::Opaque(1),
-        ];
+        let support = vec![ThermalSubsystem::Opaque(1), ThermalSubsystem::Opaque(1)];
 
-        let spectrum =
-            EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
+        let spectrum = EnergySpectrum::new(vec![0.0, 1.0]).unwrap();
 
         let result = ThermalChannel::phenomenological(
             support,
@@ -1812,9 +1851,6 @@ mod tests {
             1.0,
         );
 
-        assert_eq!(
-            result,
-            Err(ThermalError::DuplicateSubsystem)
-        );
+        assert_eq!(result, Err(ThermalError::DuplicateSubsystem));
     }
 }

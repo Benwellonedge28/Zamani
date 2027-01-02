@@ -605,12 +605,12 @@ options {
  * canonical shared grammar components.
  */
 unionDeclaration
-    : declarationModifiers*
+    : declarationModifiers
       attribute*
-      K_UNION
+      UNION
       identifier
       genericParameterList?
-      EQUAL
+      ASSIGN
       unionVariantList
       SEMICOLON
     ;

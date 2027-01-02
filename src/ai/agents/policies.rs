@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -199,10 +198,7 @@ pub type AgentPolicyResult<T> = Result<T, AgentPolicyError>;
 // VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> AgentPolicyResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> AgentPolicyResult<()> {
     if value.is_empty()
         || value.trim() != value
         || value.chars().any(char::is_control)
@@ -217,14 +213,8 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_reference(
-    field: &'static str,
-    value: &str,
-) -> AgentPolicyResult<()> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+fn validate_reference(field: &'static str, value: &str) -> AgentPolicyResult<()> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(AgentPolicyError::InvalidReference {
             field,
             value: value.to_owned(),
@@ -234,16 +224,12 @@ fn validate_reference(
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> AgentPolicyResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> AgentPolicyResult<()> {
     for (key, value) in metadata {
         validate_identifier("metadata key", key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AgentPolicyError::InvalidMetadataValue {
-                key: key.clone(),
-            });
+            return Err(AgentPolicyError::InvalidMetadataValue { key: key.clone() });
         }
     }
 
@@ -260,17 +246,7 @@ fn validate_metadata(
 /// declaration, expression, directives and semantics.
 ///
 /// This type does not implement policy evaluation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AgentPolicyReference {
     namespace: String,
     name: String,
@@ -282,20 +258,14 @@ impl AgentPolicyReference {
     /// Namespace and name are logical identifiers.
     ///
     /// They are not physical resource or hardware identifiers.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> AgentPolicyResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> AgentPolicyResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
         validate_identifier("policy namespace", &namespace)?;
         validate_identifier("policy name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the policy namespace.
@@ -318,29 +288,15 @@ impl AgentPolicyReference {
 
     /// Validate the reference.
     pub fn validate(&self) -> AgentPolicyResult<()> {
-        validate_identifier(
-            "policy namespace",
-            &self.namespace,
-        )?;
+        validate_identifier("policy namespace", &self.namespace)?;
 
-        validate_identifier(
-            "policy name",
-            &self.name,
-        )
+        validate_identifier("policy name", &self.name)
     }
 }
 
 impl fmt::Display for AgentPolicyReference {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -354,31 +310,16 @@ impl fmt::Display for AgentPolicyReference {
 /// the binding is stored.
 ///
 /// It does not replace universal ZUIR identifiers.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AgentPolicyBindingId(String);
 
 impl AgentPolicyBindingId {
     /// Construct a policy binding identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentPolicyResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentPolicyResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            "policy binding identity",
-            &value,
-        )?;
+        validate_identifier("policy binding identity", &value)?;
 
         Ok(Self(value))
     }
@@ -391,10 +332,7 @@ impl AgentPolicyBindingId {
 }
 
 impl fmt::Display for AgentPolicyBindingId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -420,17 +358,7 @@ impl fmt::Display for AgentPolicyBindingId {
 /// These examples are not a closed enumeration.
 ///
 /// The canonical semantic subsystem resolves the reference.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct AgentPolicyTargetReference {
     namespace: String,
     name: String,
@@ -438,27 +366,15 @@ pub struct AgentPolicyTargetReference {
 
 impl AgentPolicyTargetReference {
     /// Construct a logical target reference.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> AgentPolicyResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> AgentPolicyResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_identifier(
-            "policy target namespace",
-            &namespace,
-        )?;
+        validate_identifier("policy target namespace", &namespace)?;
 
-        validate_identifier(
-            "policy target name",
-            &name,
-        )?;
+        validate_identifier("policy target name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the target namespace.
@@ -475,15 +391,9 @@ impl AgentPolicyTargetReference {
 
     /// Validate the target reference.
     pub fn validate(&self) -> AgentPolicyResult<()> {
-        validate_identifier(
-            "policy target namespace",
-            &self.namespace,
-        )?;
+        validate_identifier("policy target namespace", &self.namespace)?;
 
-        validate_identifier(
-            "policy target name",
-            &self.name,
-        )
+        validate_identifier("policy target name", &self.name)
     }
 }
 
@@ -497,17 +407,7 @@ impl AgentPolicyTargetReference {
 ///
 /// This type expresses scope only. It does not determine whether
 /// the subject is authorized to perform an operation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum AgentPolicySubject {
     /// Apply to one specific agent.
     Agent(AiAgentId),
@@ -542,31 +442,16 @@ impl AgentPolicySubject {
 /// Expressions may originate from the canonical frontend AST.
 ///
 /// This module does not parse, evaluate or reinterpret expressions.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AgentPolicyExpressionReference(String);
 
 impl AgentPolicyExpressionReference {
     /// Construct an opaque expression reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentPolicyResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentPolicyResult<Self> {
         let value = value.into();
 
-        validate_reference(
-            "policy expression reference",
-            &value,
-        )?;
+        validate_reference("policy expression reference", &value)?;
 
         Ok(Self(value))
     }
@@ -588,14 +473,7 @@ impl AgentPolicyExpressionReference {
 ///
 /// Expression evaluation and type checking belong to the frontend
 /// semantic and universal policy subsystems.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPolicyArgument {
     name: String,
     value: AgentPolicyExpressionReference,
@@ -609,15 +487,9 @@ impl AgentPolicyArgument {
     ) -> AgentPolicyResult<Self> {
         let name = name.into();
 
-        validate_identifier(
-            "policy argument name",
-            &name,
-        )?;
+        validate_identifier("policy argument name", &name)?;
 
-        Ok(Self {
-            name,
-            value,
-        })
+        Ok(Self { name, value })
     }
 
     /// Return the argument name.
@@ -628,9 +500,7 @@ impl AgentPolicyArgument {
 
     /// Return the expression reference.
     #[must_use]
-    pub fn value(
-        &self,
-    ) -> &AgentPolicyExpressionReference {
+    pub fn value(&self) -> &AgentPolicyExpressionReference {
         &self.value
     }
 }
@@ -646,14 +516,7 @@ impl AgentPolicyArgument {
 ///
 /// It does not define policy precedence, evaluation, inheritance,
 /// authorization or execution.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPolicyBinding {
     id: AgentPolicyBindingId,
 
@@ -691,10 +554,7 @@ impl AgentPolicyBinding {
     /// Attach an opaque canonical condition reference.
     ///
     /// The frontend semantic subsystem resolves its meaning.
-    pub fn with_condition(
-        mut self,
-        condition: AgentPolicyExpressionReference,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: AgentPolicyExpressionReference) -> Self {
         self.condition = Some(condition);
         self
     }
@@ -702,27 +562,16 @@ impl AgentPolicyBinding {
     /// Add a policy argument.
     ///
     /// Duplicate argument names are rejected.
-    pub fn add_argument(
-        &mut self,
-        argument: AgentPolicyArgument,
-    ) -> AgentPolicyResult<()> {
-        validate_identifier(
-            "policy argument name",
-            argument.name(),
-        )?;
+    pub fn add_argument(&mut self, argument: AgentPolicyArgument) -> AgentPolicyResult<()> {
+        validate_identifier("policy argument name", argument.name())?;
 
         if self.arguments.contains_key(argument.name()) {
-            return Err(
-                AgentPolicyError::DuplicateArgument {
-                    name: argument.name().to_owned(),
-                },
-            );
+            return Err(AgentPolicyError::DuplicateArgument {
+                name: argument.name().to_owned(),
+            });
         }
 
-        self.arguments.insert(
-            argument.name().to_owned(),
-            argument,
-        );
+        self.arguments.insert(argument.name().to_owned(), argument);
 
         Ok(())
     }
@@ -741,19 +590,11 @@ impl AgentPolicyBinding {
         validate_identifier("metadata key", &key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(
-                AgentPolicyError::InvalidMetadataValue {
-                    key,
-                },
-            );
+            return Err(AgentPolicyError::InvalidMetadataValue { key });
         }
 
         if self.metadata.contains_key(&key) {
-            return Err(
-                AgentPolicyError::DuplicateMetadata {
-                    key,
-                },
-            );
+            return Err(AgentPolicyError::DuplicateMetadata { key });
         }
 
         self.metadata.insert(key, value);
@@ -781,17 +622,13 @@ impl AgentPolicyBinding {
 
     /// Return the optional condition.
     #[must_use]
-    pub fn condition(
-        &self,
-    ) -> Option<&AgentPolicyExpressionReference> {
+    pub fn condition(&self) -> Option<&AgentPolicyExpressionReference> {
         self.condition.as_ref()
     }
 
     /// Return all argument bindings.
     #[must_use]
-    pub fn arguments(
-        &self,
-    ) -> &BTreeMap<String, AgentPolicyArgument> {
+    pub fn arguments(&self) -> &BTreeMap<String, AgentPolicyArgument> {
         &self.arguments
     }
 
@@ -809,39 +646,25 @@ impl AgentPolicyBinding {
         self.policy.validate()?;
         self.subject.validate()?;
 
-        validate_identifier(
-            "policy binding identity",
-            self.id.as_str(),
-        )?;
+        validate_identifier("policy binding identity", self.id.as_str())?;
 
         for (key, argument) in &self.arguments {
-            validate_identifier(
-                "policy argument name",
-                key,
-            )?;
+            validate_identifier("policy argument name", key)?;
 
             if key != argument.name() {
-                return Err(
-                    AgentPolicyError::ArgumentKeyMismatch {
-                        key: key.clone(),
-                        argument: argument.name().to_owned(),
-                    },
-                );
+                return Err(AgentPolicyError::ArgumentKeyMismatch {
+                    key: key.clone(),
+                    argument: argument.name().to_owned(),
+                });
             }
 
-            validate_reference(
-                "policy argument expression",
-                argument.value().as_str(),
-            )?;
+            validate_reference("policy argument expression", argument.value().as_str())?;
         }
 
         validate_metadata(&self.metadata)?;
 
         if let Some(condition) = &self.condition {
-            validate_reference(
-                "policy condition",
-                condition.as_str(),
-            )?;
+            validate_reference("policy condition", condition.as_str())?;
         }
 
         Ok(())
@@ -861,20 +684,9 @@ impl AgentPolicyBinding {
 /// It does not resolve conflicts or determine which policy takes
 /// precedence. Those operations belong to the canonical policy
 /// subsystem.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPolicySet {
-    bindings: BTreeMap<
-        AgentPolicyBindingId,
-        AgentPolicyBinding,
-    >,
+    bindings: BTreeMap<AgentPolicyBindingId, AgentPolicyBinding>,
 }
 
 impl AgentPolicySet {
@@ -900,20 +712,13 @@ impl AgentPolicySet {
     /// Attach a policy binding.
     ///
     /// An existing binding identity cannot be silently replaced.
-    pub fn attach(
-        &mut self,
-        binding: AgentPolicyBinding,
-    ) -> AgentPolicyResult<()> {
+    pub fn attach(&mut self, binding: AgentPolicyBinding) -> AgentPolicyResult<()> {
         binding.validate()?;
 
         let id = binding.id().clone();
 
         if self.bindings.contains_key(&id) {
-            return Err(
-                AgentPolicyError::DuplicateBinding {
-                    id: id.to_string(),
-                },
-            );
+            return Err(AgentPolicyError::DuplicateBinding { id: id.to_string() });
         }
 
         self.bindings.insert(id, binding);
@@ -924,27 +729,19 @@ impl AgentPolicySet {
     /// Remove a binding by identity.
     ///
     /// Returns the removed binding when present.
-    pub fn detach(
-        &mut self,
-        id: &AgentPolicyBindingId,
-    ) -> Option<AgentPolicyBinding> {
+    pub fn detach(&mut self, id: &AgentPolicyBindingId) -> Option<AgentPolicyBinding> {
         self.bindings.remove(id)
     }
 
     /// Find a binding by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &AgentPolicyBindingId,
-    ) -> Option<&AgentPolicyBinding> {
+    pub fn get(&self, id: &AgentPolicyBindingId) -> Option<&AgentPolicyBinding> {
         self.bindings.get(id)
     }
 
     /// Return all bindings in deterministic identity order.
     #[must_use]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &AgentPolicyBinding> {
+    pub fn iter(&self) -> impl Iterator<Item = &AgentPolicyBinding> {
         self.bindings.values()
     }
 
@@ -966,12 +763,10 @@ impl AgentPolicySet {
             binding.validate()?;
 
             if key != binding.id() {
-                return Err(
-                    AgentPolicyError::BindingKeyMismatch {
-                        key: key.to_string(),
-                        binding: binding.id().to_string(),
-                    },
-                );
+                return Err(AgentPolicyError::BindingKeyMismatch {
+                    key: key.to_string(),
+                    binding: binding.id().to_string(),
+                });
             }
         }
 
@@ -984,12 +779,7 @@ impl AgentPolicySet {
 // ============================================================================
 
 /// Errors produced by agent policy declarations and validation.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AgentPolicyError {
     /// An identifier is invalid.
     InvalidIdentifier {
@@ -1053,51 +843,30 @@ pub enum AgentPolicyError {
 }
 
 impl fmt::Display for AgentPolicyError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field}: {value:?}"
-                )
+                write!(formatter, "invalid {field}: {value:?}")
             }
 
             Self::InvalidReference { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field} reference: {value:?}"
-                )
+                write!(formatter, "invalid {field} reference: {value:?}")
             }
 
             Self::DuplicateBinding { id } => {
-                write!(
-                    formatter,
-                    "duplicate agent policy binding: {id}"
-                )
+                write!(formatter, "duplicate agent policy binding: {id}")
             }
 
             Self::DuplicateArgument { name } => {
-                write!(
-                    formatter,
-                    "duplicate agent policy argument: {name}"
-                )
+                write!(formatter, "duplicate agent policy argument: {name}")
             }
 
             Self::DuplicateMetadata { key } => {
-                write!(
-                    formatter,
-                    "duplicate agent policy metadata key: {key}"
-                )
+                write!(formatter, "duplicate agent policy metadata key: {key}")
             }
 
             Self::InvalidMetadataValue { key } => {
-                write!(
-                    formatter,
-                    "invalid value for agent policy metadata: {key}"
-                )
+                write!(formatter, "invalid value for agent policy metadata: {key}")
             }
 
             Self::ArgumentKeyMismatch { key, argument } => {
@@ -1128,19 +897,12 @@ mod tests {
     use super::*;
 
     fn policy() -> AgentPolicyReference {
-        AgentPolicyReference::new(
-            "zamani.agent",
-            "execution",
-        )
-        .expect("valid policy reference")
+        AgentPolicyReference::new("zamani.agent", "execution").expect("valid policy reference")
     }
 
-    fn binding(
-        id: &str,
-    ) -> AgentPolicyBinding {
+    fn binding(id: &str) -> AgentPolicyBinding {
         AgentPolicyBinding::new(
-            AgentPolicyBindingId::new(id)
-                .expect("valid binding identity"),
+            AgentPolicyBindingId::new(id).expect("valid binding identity"),
             policy(),
             AgentPolicySubject::AllAgents,
         )
@@ -1149,71 +911,35 @@ mod tests {
 
     #[test]
     fn policy_reference_is_validated() {
-        assert!(
-            AgentPolicyReference::new(
-                "zamani.agent",
-                "execution",
-            )
-            .is_ok()
-        );
+        assert!(AgentPolicyReference::new("zamani.agent", "execution",).is_ok());
 
-        assert!(
-            AgentPolicyReference::new(
-                "",
-                "execution",
-            )
-            .is_err()
-        );
+        assert!(AgentPolicyReference::new("", "execution",).is_err());
 
-        assert!(
-            AgentPolicyReference::new(
-                "zamani.agent",
-                "",
-            )
-            .is_err()
-        );
+        assert!(AgentPolicyReference::new("zamani.agent", "",).is_err());
     }
 
     #[test]
     fn policy_reference_is_qualified() {
         let reference = policy();
 
-        assert_eq!(
-            reference.qualified_name(),
-            "zamani.agent::execution"
-        );
+        assert_eq!(reference.qualified_name(), "zamani.agent::execution");
     }
 
     #[test]
     fn binding_identity_is_validated() {
-        assert!(
-            AgentPolicyBindingId::new("execution_binding")
-                .is_ok()
-        );
+        assert!(AgentPolicyBindingId::new("execution_binding").is_ok());
 
-        assert!(
-            AgentPolicyBindingId::new("")
-                .is_err()
-        );
+        assert!(AgentPolicyBindingId::new("").is_err());
     }
 
     #[test]
     fn target_reference_is_open_world() {
-        let target = AgentPolicyTargetReference::new(
-            "future.agent.domain",
-            "custom_operation",
-        )
-        .expect("valid target");
+        let target = AgentPolicyTargetReference::new("future.agent.domain", "custom_operation")
+            .expect("valid target");
 
-        assert_eq!(
-            target.namespace(),
-            "future.agent.domain"
-        );
+        assert_eq!(target.namespace(), "future.agent.domain");
 
-        assert_eq!(
-            target.name(),
-            "custom_operation"
-        );
+        assert_eq!(target.name(), "custom_operation");
     }
 
     #[test]
@@ -1226,11 +952,7 @@ mod tests {
     #[test]
     fn target_scope_is_validated() {
         let subject = AgentPolicySubject::Target(
-            AgentPolicyTargetReference::new(
-                "agent",
-                "tool",
-            )
-            .expect("valid target"),
+            AgentPolicyTargetReference::new("agent", "tool").expect("valid target"),
         );
 
         assert!(subject.validate().is_ok());
@@ -1240,34 +962,21 @@ mod tests {
     fn policy_binding_is_constructed() {
         let value = binding("binding_one");
 
-        assert_eq!(
-            value.id().as_str(),
-            "binding_one"
-        );
+        assert_eq!(value.id().as_str(), "binding_one");
 
-        assert_eq!(
-            value.policy().name(),
-            "execution"
-        );
+        assert_eq!(value.policy().name(), "execution");
 
         assert!(value.validate().is_ok());
     }
 
     #[test]
     fn policy_condition_is_preserved() {
-        let condition =
-            AgentPolicyExpressionReference::new(
-                "semantic.expression.condition",
-            )
+        let condition = AgentPolicyExpressionReference::new("semantic.expression.condition")
             .expect("valid expression");
 
-        let value = binding("binding_condition")
-            .with_condition(condition.clone());
+        let value = binding("binding_condition").with_condition(condition.clone());
 
-        assert_eq!(
-            value.condition(),
-            Some(&condition)
-        );
+        assert_eq!(value.condition(), Some(&condition));
     }
 
     #[test]
@@ -1276,19 +985,13 @@ mod tests {
 
         let first = AgentPolicyArgument::new(
             "context",
-            AgentPolicyExpressionReference::new(
-                "expression.context",
-            )
-            .expect("valid expression"),
+            AgentPolicyExpressionReference::new("expression.context").expect("valid expression"),
         )
         .expect("valid argument");
 
         let second = AgentPolicyArgument::new(
             "context",
-            AgentPolicyExpressionReference::new(
-                "expression.other",
-            )
-            .expect("valid expression"),
+            AgentPolicyExpressionReference::new("expression.other").expect("valid expression"),
         )
         .expect("valid argument");
 
@@ -1304,9 +1007,7 @@ mod tests {
     fn duplicate_metadata_is_rejected() {
         let mut value = binding("binding_metadata");
 
-        assert!(
-            value.add_metadata("owner", "agent").is_ok()
-        );
+        assert!(value.add_metadata("owner", "agent").is_ok());
 
         assert!(matches!(
             value.add_metadata("owner", "another"),
@@ -1318,9 +1019,7 @@ mod tests {
     fn duplicate_bindings_are_rejected() {
         let mut policies = AgentPolicySet::new();
 
-        assert!(
-            policies.attach(binding("first")).is_ok()
-        );
+        assert!(policies.attach(binding("first")).is_ok());
 
         assert!(matches!(
             policies.attach(binding("first")),
@@ -1332,13 +1031,9 @@ mod tests {
     fn distinct_bindings_can_reference_the_same_policy() {
         let mut policies = AgentPolicySet::new();
 
-        assert!(
-            policies.attach(binding("first")).is_ok()
-        );
+        assert!(policies.attach(binding("first")).is_ok());
 
-        assert!(
-            policies.attach(binding("second")).is_ok()
-        );
+        assert!(policies.attach(binding("second")).is_ok());
 
         assert_eq!(policies.len(), 2);
     }
@@ -1351,15 +1046,9 @@ mod tests {
         policies.attach(binding("alpha")).unwrap();
         policies.attach(binding("middle")).unwrap();
 
-        let identities: Vec<_> = policies
-            .iter()
-            .map(|value| value.id().as_str())
-            .collect();
+        let identities: Vec<_> = policies.iter().map(|value| value.id().as_str()).collect();
 
-        assert_eq!(
-            identities,
-            vec!["alpha", "middle", "zeta"]
-        );
+        assert_eq!(identities, vec!["alpha", "middle", "zeta"]);
     }
 
     #[test]
@@ -1389,12 +1078,9 @@ mod tests {
 
     #[test]
     fn policy_collection_validates_all_bindings() {
-        let policies = AgentPolicySet::from_bindings([
-            binding("one"),
-            binding("two"),
-            binding("three"),
-        ])
-        .expect("valid policy collection");
+        let policies =
+            AgentPolicySet::from_bindings([binding("one"), binding("two"), binding("three")])
+                .expect("valid policy collection");
 
         assert_eq!(policies.len(), 3);
         assert!(policies.validate().is_ok());
@@ -1402,22 +1088,15 @@ mod tests {
 
     #[test]
     fn expression_references_reject_empty_values() {
-        assert!(
-            AgentPolicyExpressionReference::new("")
-                .is_err()
-        );
+        assert!(AgentPolicyExpressionReference::new("").is_err());
     }
 
     #[test]
     fn metadata_rejects_control_characters() {
         let mut value = binding("metadata_validation");
 
-        assert!(
-            value.add_metadata(
-                "description",
-                "invalid\nvalue",
-            )
-            .is_err()
-        );
+        assert!(value
+            .add_metadata("description", "invalid\nvalue",)
+            .is_err());
     }
 }

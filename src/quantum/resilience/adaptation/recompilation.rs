@@ -137,23 +137,31 @@
 //!
 //! The semantic source of truth remains:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular, this module MUST NOT define another:
 //!
-//!     QuantumCircuit
-//!     QuantumOperation
-//!     Gate
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QuantumCircuit
+//! QuantumOperation
+//! Gate
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! When a concrete compiler integration needs qubit identities, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where the compiler's target representation requires it:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No scheduler-local or resilience-local qubit identity is introduced here.
 //!
@@ -163,11 +171,15 @@
 //!
 //! The canonical action remains:
 //!
-//!     crate::quantum::resilience::planning::action::ActionKind::Recompile
+//! ```text
+//! crate::quantum::resilience::planning::action::ActionKind::Recompile
+//! ```
 //!
 //! and:
 //!
-//!     ActionPayload::Recompile { scope }
+//! ```text
+//! ActionPayload::Recompile { scope }
+//! ```
 //!
 //! This module must not introduce a competing `RecompileAction` enum.
 //!
@@ -177,23 +189,27 @@
 //!
 //! The generic adaptation lifecycle is owned by:
 //!
-//!     crate::quantum::resilience::adaptation::adapter
+//! ```text
+//! crate::quantum::resilience::adaptation::adapter
+//! ```
 //!
 //! This file implements the recompilation-specific mechanism behind that
 //! contract.
 //!
 //! The generic lifecycle is:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Recompilation should normally be prepared before it is committed so that a
 //! newly compiled candidate cannot silently replace the current execution.
@@ -237,12 +253,14 @@
 //!
 //! The distinction is:
 //!
-//!     Recompile
-//!         = produce a new target-valid executable representation
+//! ```text
+//! Recompile
+//!     = produce a new target-valid executable representation
 //!
-//!     Reoptimize
-//!         = request additional target-aware optimization of an already
-//!           compilable representation.
+//! Reoptimize
+//!     = request additional target-aware optimization of an already
+//!       compilable representation.
+//! ```
 //!
 //! A compiler implementation may internally run optimization passes while
 //! recompiling. Resilience must not duplicate those passes.
@@ -258,23 +276,27 @@
 //!
 //! The intended pipeline remains:
 //!
-//!     canonical IR
-//!          |
-//!          v
-//!     optimization
-//!          |
-//!          v
-//!     routing
-//!          |
-//!          v
-//!     scheduling
-//!          |
-//!          v
-//!     hardware
+//! ```text
+//! canonical IR
+//!      |
+//!      v
+//! optimization
+//!      |
+//!      v
+//! routing
+//!      |
+//!      v
+//! scheduling
+//!      |
+//!      v
+//! hardware
+//! ```
 //!
 //! If a target change invalidates routing, the resilience planner may compose:
 //!
-//!     Recompile -> Remap/Reroute -> Reschedule
+//! ```text
+//! Recompile -> Remap/Reroute -> Reschedule
+//! ```
 //!
 //! rather than making this module perform all three operations.
 //!
@@ -337,15 +359,17 @@
 //!
 //! Therefore:
 //!
-//!     prepare()
-//!         -> constructs candidate
+//! ```text
+//! prepare()
+//!     -> constructs candidate
 //!
-//!     commit()
-//!         -> makes candidate authoritative
+//! commit()
+//!     -> makes candidate authoritative
 //!
-//!     verify()
-//!         -> establishes that the committed candidate satisfies the required
-//!            adaptation contract
+//! verify()
+//!     -> establishes that the committed candidate satisfies the required
+//!        adaptation contract
+//! ```
 //!
 //! A successfully compiled candidate is NOT automatically a successfully
 //! adapted execution.
@@ -358,7 +382,9 @@
 //!
 //! When an integration needs individual qubit identities, use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This avoids inventing a resilience-specific qubit representation.
 //!
@@ -419,39 +445,26 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    ActionKind,
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationPhase,
-    AdaptationRequest,
-    AdaptationResult,
-    AdapterCapabilities,
-    AdapterId,
-    AdapterOperation,
-    AdapterVersion,
+    AdaptationAdapter, AdaptationCandidate, AdaptationRequest, AdaptationResult, AdaptationStatus,
+    AdapterCapabilities, AdapterId, AdapterOperation, AdapterVersion,
 };
 
-use crate::quantum::resilience::errors::ResilienceResult;
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
-use crate::quantum::resilience::planning::action::{
-    ActionPayload,
-    ActionScope,
-};
+use crate::quantum::resilience::planning::action::{ActionKind, ActionPayload, ActionScope};
 
 // ============================================================================
 // Stable schema
 // ============================================================================
 
 /// Stable schema identifier for the recompilation adaptation boundary.
-pub const RECOMPILATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation.recompilation";
+pub const RECOMPILATION_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation.recompilation";
 
 /// Semantic version of the recompilation adaptation contract.
 pub const RECOMPILATION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable adapter identifier.
-pub const RECOMPILATION_ADAPTER_ID: &str =
-    "zamani.quantum.resilience.adaptation.recompilation";
+pub const RECOMPILATION_ADAPTER_ID: &str = "zamani.quantum.resilience.adaptation.recompilation";
 
 // ============================================================================
 // Recompilation scope
@@ -506,9 +519,7 @@ impl RecompilationScope {
     pub const fn is_scoped(&self) -> bool {
         matches!(
             self,
-            Self::Region(_)
-                | Self::AffectedResources
-                | Self::ExecutionResources
+            Self::Region(_) | Self::AffectedResources | Self::ExecutionResources
         )
     }
 }
@@ -549,6 +560,10 @@ impl RecompilationRequest {
     ///
     /// Empty generation or semantic revision values are rejected because they
     /// would make stale-state detection impossible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         generation: impl Into<String>,
         semantic_revision: impl Into<String>,
@@ -558,11 +573,9 @@ impl RecompilationRequest {
         let semantic_revision = semantic_revision.into();
 
         if generation.is_empty() || semantic_revision.is_empty() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self {
@@ -651,6 +664,10 @@ pub struct RecompilationCandidate {
 
 impl RecompilationCandidate {
     /// Creates a candidate after validating all identity fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         identity: impl Into<String>,
         generation: impl Into<String>,
@@ -661,15 +678,10 @@ impl RecompilationCandidate {
         let generation = generation.into();
         let semantic_revision = semantic_revision.into();
 
-        if identity.is_empty()
-            || generation.is_empty()
-            || semantic_revision.is_empty()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+        if identity.is_empty() || generation.is_empty() || semantic_revision.is_empty() {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(Self {
@@ -744,34 +756,41 @@ impl RecompilationCandidate {
 /// runtime.
 pub trait RecompilationEngine: Send + Sync + fmt::Debug {
     /// Performs side-effect-free validation of a recompilation request.
-    fn preflight(
-        &self,
-        request: &RecompilationRequest,
-    ) -> ResilienceResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn preflight(&self, request: &RecompilationRequest) -> ResilienceResult<()>;
 
     /// Builds a new executable candidate.
     ///
     /// The returned artifact remains non-authoritative until `commit` is called
     /// by the surrounding adaptation system.
-    fn prepare(
-        &self,
-        request: &RecompilationRequest,
-    ) -> ResilienceResult<RecompilationCandidate>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn prepare(&self, request: &RecompilationRequest) -> ResilienceResult<RecompilationCandidate>;
 
     /// Commits a previously prepared candidate.
     ///
     /// Implementations MUST reject candidates whose generation or semantic
     /// revision no longer matches the active execution.
-    fn commit(
-        &self,
-        candidate: &RecompilationCandidate,
-    ) -> ResilienceResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn commit(&self, candidate: &RecompilationCandidate) -> ResilienceResult<()>;
 
     /// Verifies the committed candidate against the requested adaptation.
     ///
     /// Returning `Ok(())` means only that the compiler integration's verification
     /// obligations have passed. The global resilience verification subsystem
     /// remains responsible for final semantic acceptance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         candidate: &RecompilationCandidate,
@@ -820,9 +839,11 @@ impl RecompilationAdapter {
     ///
     /// The compiler engine is injected so that this module remains independent
     /// of the concrete compiler implementation.
-    pub fn new(
-        engine: Arc<dyn RecompilationEngine>,
-    ) -> ResilienceResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub fn new(engine: Arc<dyn RecompilationEngine>) -> ResilienceResult<Self> {
         let id = AdapterId::new(RECOMPILATION_ADAPTER_ID)?;
 
         let capabilities = AdapterCapabilities::new(
@@ -854,19 +875,21 @@ impl RecompilationAdapter {
     }
 
     /// Converts a generic resilience request into a recompilation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `payload_scope` fails.
     pub fn request_from_adaptation(
         &self,
         request: &AdaptationRequest,
     ) -> ResilienceResult<RecompilationRequest> {
         if request.action().kind() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::CapabilityUnavailable,
+            ));
         }
 
-        let scope = RecompilationScope::from_action_scope(request.scope());
+        let scope = RecompilationScope::from_action_scope(payload_scope(request)?);
 
         RecompilationRequest::new(
             request.generation().as_str(),
@@ -876,61 +899,52 @@ impl RecompilationAdapter {
     }
 
     /// Validates that a candidate still belongs to the supplied request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate_candidate(
         &self,
         candidate: &RecompilationCandidate,
         request: &RecompilationRequest,
     ) -> ResilienceResult<()> {
         if candidate.generation() != request.generation() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::StaleExecutionState,
-                ),
-            );
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
         if candidate.semantic_revision() != request.semantic_revision() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::SemanticMismatch,
-                ),
-            );
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::SemanticAdaptationViolation,
+            ));
         }
 
         if candidate.identity().is_empty() {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::InvalidIdentifier,
-                ),
-            );
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidIdentifier,
+            ));
         }
 
         Ok(())
     }
 
     /// Validates the action payload without executing compilation.
-    fn validate_payload(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_payload(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         match request.action().payload() {
             ActionPayload::Recompile { scope } => {
-                if scope != request.scope() {
-                    return Err(
-                        crate::quantum::resilience::errors::ResilienceError::new(
-                            crate::quantum::resilience::errors::ResilienceErrorCode::InvalidAction,
-                        ),
-                    );
+                if request.scope().is_some_and(|declared| declared != scope) {
+                    return Err(ResilienceError::from_code(ResilienceErrorCode::InvalidPlan));
                 }
 
                 Ok(())
             }
 
-            _ => Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            ),
+            _ => Err(ResilienceError::from_code(
+                ResilienceErrorCode::CapabilityUnavailable,
+            )),
         }
     }
 }
@@ -938,6 +952,126 @@ impl RecompilationAdapter {
 // ============================================================================
 // Generic adaptation implementation
 // ============================================================================
+
+impl RecompilationAdapter {
+    /// Checks the request and asks the engine whether it can recompile it.
+    fn preflight_recompilation(
+        &self,
+        request: &AdaptationRequest,
+    ) -> ResilienceResult<RecompilationRequest> {
+        self.validate_payload(request)?;
+
+        let recompilation_request = self.request_from_adaptation(request)?;
+
+        if recompilation_request.requires_determinism() && !self.engine.deterministic() {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::CompatibilityFailure,
+            ));
+        }
+
+        if recompilation_request.scope().is_scoped() && !self.engine.supports_scoped_recompilation()
+        {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::CapabilityUnavailable,
+            ));
+        }
+
+        if recompilation_request.should_preserve_unaffected()
+            && !self.engine.supports_partial_preservation()
+        {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::CapabilityUnavailable,
+            ));
+        }
+
+        self.engine.preflight(&recompilation_request)?;
+
+        Ok(recompilation_request)
+    }
+
+    /// Prepares the compiler-side candidate and checks that it belongs to the
+    /// request.
+    fn prepare_recompilation(
+        &self,
+        request: &AdaptationRequest,
+    ) -> ResilienceResult<(RecompilationRequest, RecompilationCandidate)> {
+        let recompilation_request = self.preflight_recompilation(request)?;
+
+        let candidate = self.engine.prepare(&recompilation_request)?;
+
+        self.validate_candidate(&candidate, &recompilation_request)?;
+
+        Ok((recompilation_request, candidate))
+    }
+
+    /// Recovers the compiler-side candidate behind a generic candidate.
+    ///
+    /// The adapter keeps no hidden candidate store. A deterministic engine
+    /// reproduces the same candidate for the same request, so the prepared
+    /// candidate is rebuilt and must carry the identity the transaction
+    /// recorded; anything else means the compilation inputs changed since
+    /// `prepare`, and the transaction is stale.
+    fn reproduce_candidate(
+        &self,
+        request: &AdaptationRequest,
+        candidate: &AdaptationCandidate,
+    ) -> ResilienceResult<(RecompilationRequest, RecompilationCandidate)> {
+        if candidate.adapter() != &self.id {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::InvalidArgument,
+            ));
+        }
+
+        if !self.engine.deterministic() {
+            return Err(ResilienceError::from_code(
+                ResilienceErrorCode::CompatibilityFailure,
+            ));
+        }
+
+        let (recompilation_request, prepared) = self.prepare_recompilation(request)?;
+
+        if prepared.identity() != candidate.identity() {
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
+        }
+
+        Ok((recompilation_request, prepared))
+    }
+
+    /// Builds the generic candidate that records a compiler-side candidate.
+    fn generic_candidate(
+        &self,
+        request: &AdaptationRequest,
+        candidate: &RecompilationCandidate,
+    ) -> ResilienceResult<AdaptationCandidate> {
+        AdaptationCandidate::new(
+            self.id.clone(),
+            ActionKind::Recompile,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
+            candidate.identity(),
+        )
+    }
+
+    fn result(&self, request: &AdaptationRequest, status: AdaptationStatus) -> AdaptationResult {
+        AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Recompile,
+            status,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
+        )
+    }
+}
+
+/// The scope carried by a recompile action's payload.
+fn payload_scope(request: &AdaptationRequest) -> ResilienceResult<&ActionScope> {
+    match request.action().payload() {
+        ActionPayload::Recompile { scope } => Ok(scope),
+        _ => Err(ResilienceError::from_code(
+            ResilienceErrorCode::CapabilityUnavailable,
+        )),
+    }
+}
 
 impl AdaptationAdapter for RecompilationAdapter {
     fn id(&self) -> &AdapterId {
@@ -956,168 +1090,49 @@ impl AdaptationAdapter for RecompilationAdapter {
         &self.supported_actions
     }
 
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
-        self.validate_payload(request)?;
-
-        let recompilation_request =
-            self.request_from_adaptation(request)?;
-
-        self.engine.preflight(&recompilation_request)?;
-
-        Ok(AdaptationResult::new(
-            self.id.clone(),
-            request.action().kind(),
-            AdaptationPhase::Preflight,
-            request.generation().clone(),
-            request.semantic_revision().clone(),
-        ))
-    }
-
-    fn prepare(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
-        self.validate_payload(request)?;
-
-        let recompilation_request =
-            self.request_from_adaptation(request)?;
-
-        if recompilation_request.requires_determinism()
-            && !self.engine.deterministic()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::DeterminismViolation,
-                ),
-            );
-        }
-
-        if recompilation_request.scope().is_scoped()
-            && !self.engine.supports_scoped_recompilation()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
-                ),
-            );
-        }
-
-        if recompilation_request.should_preserve_unaffected()
-            && !self.engine.supports_partial_preservation()
-        {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedScope,
-                ),
-            );
-        }
-
-        let candidate =
-            self.engine.prepare(&recompilation_request)?;
-
-        self.validate_candidate(&candidate, &recompilation_request)?;
-
-        Ok(AdaptationResult::new(
-            self.id.clone(),
-            request.action().kind(),
-            AdaptationPhase::Prepare,
-            request.generation().clone(),
-            request.semantic_revision().clone(),
-        ))
-    }
-
-    fn commit(
-        &self,
-        candidate: AdaptationCandidate,
-    ) -> ResilienceResult<AdaptationResult> {
-        if candidate.action() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
-        }
-
-        /*
-         * The generic AdaptationCandidate contains the stable adapter/action/
-         * generation/semantic identity needed by the adaptation transaction.
-         *
-         * The compiler-specific candidate remains owned by the compiler engine.
-         *
-         * Therefore the concrete integration should retain the prepared
-         * compiler candidate in its own explicitly managed transaction context.
-         *
-         * This adapter deliberately does not invent a global cache or hidden
-         * mutable candidate store.
-         *
-         * The generic adapter contract's default commit behavior is used for
-         * transaction metadata. Concrete engine integrations that require an
-         * explicit compiler-side commit should implement that transaction at
-         * their integration boundary.
-         */
-
-        Ok(AdaptationResult::new(
-            self.id.clone(),
-            ActionKind::Recompile,
-            AdaptationPhase::Commit,
-            candidate.generation().clone(),
-            candidate.semantic_revision().clone(),
-        ))
-    }
-
-    fn verify(
-        &self,
-        candidate: AdaptationCandidate,
-    ) -> ResilienceResult<AdaptationResult> {
-        if candidate.action() != ActionKind::Recompile {
-            return Err(
-                crate::quantum::resilience::errors::ResilienceError::new(
-                    crate::quantum::resilience::errors::ResilienceErrorCode::UnsupportedAction,
-                ),
-            );
-        }
-
-        /*
-         * Final semantic verification remains owned by
-         * quantum::resilience::verification.
-         *
-         * The generic adapter contract supplies the transaction identity.
-         * Compiler-specific semantic verification is performed by the concrete
-         * RecompilationEngine integration.
-         */
-
-        Ok(AdaptationResult::new(
-            self.id.clone(),
-            ActionKind::Recompile,
-            AdaptationPhase::Verify,
-            candidate.generation().clone(),
-            candidate.semantic_revision().clone(),
-        ))
-    }
-
     fn execute(
         &self,
         operation: &AdapterOperation,
         request: &AdaptationRequest,
     ) -> ResilienceResult<AdaptationResult> {
+        request.validate()?;
+
         match operation {
-            AdapterOperation::Preflight { .. } => {
-                self.preflight(request)
+            AdapterOperation::Preflight => {
+                self.preflight_recompilation(request)?;
+
+                Ok(self.result(request, AdaptationStatus::Prepared))
             }
 
-            AdapterOperation::Prepare { .. } => {
-                self.prepare(request)
+            AdapterOperation::Prepare => {
+                let (_, candidate) = self.prepare_recompilation(request)?;
+
+                let generic = self.generic_candidate(request, &candidate)?;
+
+                Ok(self
+                    .result(request, AdaptationStatus::Prepared)
+                    .with_candidate(generic))
             }
 
             AdapterOperation::Commit { candidate } => {
-                self.commit(candidate.clone())
+                let (_, prepared) = self.reproduce_candidate(request, candidate)?;
+
+                self.engine.commit(&prepared)?;
+
+                Ok(self
+                    .result(request, AdaptationStatus::CommittedPendingVerification)
+                    .with_candidate(candidate.clone()))
             }
 
             AdapterOperation::Verify { candidate } => {
-                self.verify(candidate.clone())
+                let (recompilation_request, prepared) =
+                    self.reproduce_candidate(request, candidate)?;
+
+                self.engine.verify(&prepared, &recompilation_request)?;
+
+                Ok(self
+                    .result(request, AdaptationStatus::Committed)
+                    .with_candidate(candidate.clone()))
             }
         }
     }
@@ -1135,10 +1150,7 @@ mod tests {
     struct TestEngine;
 
     impl RecompilationEngine for TestEngine {
-        fn preflight(
-            &self,
-            _request: &RecompilationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, _request: &RecompilationRequest) -> ResilienceResult<()> {
             Ok(())
         }
 
@@ -1154,10 +1166,7 @@ mod tests {
             )
         }
 
-        fn commit(
-            &self,
-            _candidate: &RecompilationCandidate,
-        ) -> ResilienceResult<()> {
+        fn commit(&self, _candidate: &RecompilationCandidate) -> ResilienceResult<()> {
             Ok(())
         }
 
@@ -1172,22 +1181,14 @@ mod tests {
 
     #[test]
     fn recompilation_request_rejects_empty_generation() {
-        let result = RecompilationRequest::new(
-            "",
-            "semantic",
-            RecompilationScope::Computation,
-        );
+        let result = RecompilationRequest::new("", "semantic", RecompilationScope::Computation);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn recompilation_request_rejects_empty_semantic_revision() {
-        let result = RecompilationRequest::new(
-            "generation",
-            "",
-            RecompilationScope::Computation,
-        );
+        let result = RecompilationRequest::new("generation", "", RecompilationScope::Computation);
 
         assert!(result.is_err());
     }
@@ -1206,9 +1207,7 @@ mod tests {
 
     #[test]
     fn scope_from_action_scope_preserves_computation() {
-        let scope = RecompilationScope::from_action_scope(
-            &ActionScope::Computation,
-        );
+        let scope = RecompilationScope::from_action_scope(&ActionScope::Computation);
 
         assert_eq!(scope, RecompilationScope::Computation);
         assert!(scope.is_global());
@@ -1217,8 +1216,7 @@ mod tests {
 
     #[test]
     fn scope_from_action_scope_preserves_execution() {
-        let scope =
-            RecompilationScope::from_action_scope(&ActionScope::Execution);
+        let scope = RecompilationScope::from_action_scope(&ActionScope::Execution);
 
         assert_eq!(scope, RecompilationScope::Execution);
         assert!(scope.is_global());
@@ -1235,9 +1233,7 @@ mod tests {
         )
         .expect("valid request");
 
-        let candidate = engine
-            .prepare(&request)
-            .expect("candidate should prepare");
+        let candidate = engine.prepare(&request).expect("candidate should prepare");
 
         assert_eq!(candidate.identity(), "test-candidate");
         assert_eq!(candidate.generation(), "generation-1");
@@ -1247,14 +1243,10 @@ mod tests {
     #[test]
     fn adapter_can_be_constructed() {
         let adapter =
-            RecompilationAdapter::new(Arc::new(TestEngine))
-                .expect("adapter should construct");
+            RecompilationAdapter::new(Arc::new(TestEngine)).expect("adapter should construct");
 
         assert_eq!(adapter.id().as_str(), RECOMPILATION_ADAPTER_ID);
-        assert_eq!(
-            adapter.supported_actions(),
-            &[ActionKind::Recompile]
-        );
+        assert_eq!(adapter.supported_actions(), &[ActionKind::Recompile]);
         assert!(adapter.capabilities().supports_preflight());
         assert!(adapter.capabilities().supports_prepare());
         assert!(adapter.capabilities().supports_commit());

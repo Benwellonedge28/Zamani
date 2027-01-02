@@ -331,8 +331,7 @@ mod tests {
     /// Confirms that ZUR and classical memory use the same allocator API.
     #[test]
     fn zur_uses_the_canonical_classical_allocation_implementation() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let allocation = allocator
             .allocate(AllocationRequest::host(64))
@@ -362,8 +361,7 @@ mod tests {
     /// Confirms that explicit budgets remain enforced through ZUR.
     #[test]
     fn zur_preserves_explicit_allocation_budgets() {
-        let limits =
-            AllocationLimits::unbounded().with_max_live_bytes(32);
+        let limits = AllocationLimits::unbounded().with_max_live_bytes(32);
 
         let allocator = MemoryAllocator::host(limits);
 
@@ -386,8 +384,7 @@ mod tests {
     /// canonical owner rather than a second ZUR accounting system.
     #[test]
     fn allocation_release_updates_shared_accounting() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let allocation = allocator
             .allocate(AllocationRequest::host(128))

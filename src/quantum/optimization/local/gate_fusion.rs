@@ -7,7 +7,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                      │
 //!                                      ▼
 //!                         optimization::local::gate_fusion
@@ -249,7 +249,7 @@
 //!
 //! ## `quantum::ir::circuit`
 //!
-//! Uses the canonical `QuantumCircuit` access and validated mutation APIs.
+//! Uses the canonical `GateCircuit` access and validated mutation APIs.
 //!
 //! ## `optimization::pass`
 //!
@@ -320,24 +320,13 @@ use std::f64::consts::PI;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationResult,
-};
+use super::super::errors::{OptimizationError, OptimizationResult, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -412,6 +401,15 @@ impl Complex {
     }
 
     #[must_use]
+    #[cfg(test)]
+    fn conjugate(self) -> Self {
+        Self::new(self.re, -self.im)
+    }
+
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn norm_squared(self) -> f64 {
         self.re * self.re + self.im * self.im
     }
@@ -427,15 +425,7 @@ impl Complex {
     }
 
     #[must_use]
-    fn conjugate(self) -> Self {
-        Self {
-            re: self.re,
-            im: -self.im,
-        }
-    }
-
-    #[must_use]
-    fn is_finite(self) -> bool {
+    const fn is_finite(self) -> bool {
         self.re.is_finite() && self.im.is_finite()
     }
 
@@ -477,6 +467,10 @@ impl std::ops::Sub for Complex {
 impl std::ops::Mul for Complex {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self::Output {
         Self {
             re: self.re * rhs.re - self.im * rhs.im,
@@ -531,21 +525,15 @@ impl Matrix2 {
     };
 
     #[must_use]
-    const fn new(
-        m00: Complex,
-        m01: Complex,
-        m10: Complex,
-        m11: Complex,
-    ) -> Self {
-        Self {
-            m00,
-            m01,
-            m10,
-            m11,
-        }
+    const fn new(m00: Complex, m01: Complex, m10: Complex, m11: Complex) -> Self {
+        Self { m00, m01, m10, m11 }
     }
 
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     fn multiply(self, rhs: Self) -> Self {
         Self {
             m00: self.m00 * rhs.m00 + self.m01 * rhs.m10,
@@ -564,26 +552,13 @@ impl Matrix2 {
     }
 
     #[must_use]
-    fn is_finite(self) -> bool {
-        self.m00.is_finite()
-            && self.m01.is_finite()
-            && self.m10.is_finite()
-            && self.m11.is_finite()
+    const fn is_finite(self) -> bool {
+        self.m00.is_finite() && self.m01.is_finite() && self.m10.is_finite() && self.m11.is_finite()
     }
 
     #[must_use]
     fn determinant(self) -> Complex {
         self.m00 * self.m11 - self.m01 * self.m10
-    }
-
-    #[must_use]
-    fn scaled(self, scalar: Complex) -> Self {
-        Self {
-            m00: self.m00 * scalar,
-            m01: self.m01 * scalar,
-            m10: self.m10 * scalar,
-            m11: self.m11 * scalar,
-        }
     }
 }
 
@@ -666,26 +641,11 @@ fn gate_matrix(gate: &Gate) -> Option<Matrix2> {
     let matrix = match gate.kind() {
         GateKind::I => Matrix2::IDENTITY,
 
-        GateKind::X => Matrix2::new(
-            Complex::ZERO,
-            Complex::ONE,
-            Complex::ONE,
-            Complex::ZERO,
-        ),
+        GateKind::X => Matrix2::new(Complex::ZERO, Complex::ONE, Complex::ONE, Complex::ZERO),
 
-        GateKind::Y => Matrix2::new(
-            Complex::ZERO,
-            -Complex::I,
-            Complex::I,
-            Complex::ZERO,
-        ),
+        GateKind::Y => Matrix2::new(Complex::ZERO, -Complex::I, Complex::I, Complex::ZERO),
 
-        GateKind::Z => Matrix2::new(
-            Complex::ONE,
-            Complex::ZERO,
-            Complex::ZERO,
-            -Complex::ONE,
-        ),
+        GateKind::Z => Matrix2::new(Complex::ONE, Complex::ZERO, Complex::ZERO, -Complex::ONE),
 
         GateKind::H => {
             let s = 1.0 / 2.0_f64.sqrt();
@@ -698,40 +658,20 @@ fn gate_matrix(gate: &Gate) -> Option<Matrix2> {
             )
         }
 
-        GateKind::S => Matrix2::new(
-            Complex::ONE,
-            Complex::ZERO,
-            Complex::ZERO,
-            Complex::I,
-        ),
+        GateKind::S => Matrix2::new(Complex::ONE, Complex::ZERO, Complex::ZERO, Complex::I),
 
-        GateKind::Sdg => Matrix2::new(
-            Complex::ONE,
-            Complex::ZERO,
-            Complex::ZERO,
-            -Complex::I,
-        ),
+        GateKind::Sdg => Matrix2::new(Complex::ONE, Complex::ZERO, Complex::ZERO, -Complex::I),
 
         GateKind::T => {
             let phase = Complex::from_polar(1.0, PI / 4.0);
 
-            Matrix2::new(
-                Complex::ONE,
-                Complex::ZERO,
-                Complex::ZERO,
-                phase,
-            )
+            Matrix2::new(Complex::ONE, Complex::ZERO, Complex::ZERO, phase)
         }
 
         GateKind::Tdg => {
             let phase = Complex::from_polar(1.0, -PI / 4.0);
 
-            Matrix2::new(
-                Complex::ONE,
-                Complex::ZERO,
-                Complex::ZERO,
-                phase,
-            )
+            Matrix2::new(Complex::ONE, Complex::ZERO, Complex::ZERO, phase)
         }
 
         GateKind::V => {
@@ -846,11 +786,7 @@ fn phase(theta: f64) -> Matrix2 {
 }
 
 #[must_use]
-fn u3_matrix(
-    theta: f64,
-    phi: f64,
-    lambda: f64,
-) -> Matrix2 {
+fn u3_matrix(theta: f64, phi: f64, lambda: f64) -> Matrix2 {
     let half = theta / 2.0;
 
     let c = half.cos();
@@ -876,9 +812,7 @@ fn u3_matrix(
 ///
 /// The function is deliberately conservative. It reconstructs the candidate
 /// matrix and verifies it before returning it.
-fn decompose_to_u3(
-    matrix: Matrix2,
-) -> Option<(f64, f64, f64)> {
+fn decompose_to_u3(matrix: Matrix2) -> Option<(f64, f64, f64)> {
     if !matrix.is_finite() {
         return None;
     }
@@ -940,8 +874,7 @@ fn decompose_to_u3(
         let phi_alt = normalize_angle(c.arg() + PI);
         let lambda_alt = b.arg();
 
-        let candidate_alt =
-            u3_matrix(theta_alt, phi_alt, lambda_alt);
+        let candidate_alt = u3_matrix(theta_alt, phi_alt, lambda_alt);
 
         if candidate_alt.approximately_equal(matrix) {
             return Some((
@@ -964,15 +897,10 @@ fn decompose_to_u3(
         if a.approximately_equal(Complex::ONE) {
             let lambda = d.arg();
 
-            let candidate =
-                u3_matrix(0.0, 0.0, lambda);
+            let candidate = u3_matrix(0.0, 0.0, lambda);
 
             if candidate.approximately_equal(matrix) {
-                return Some((
-                    0.0,
-                    0.0,
-                    normalize_angle(lambda),
-                ));
+                return Some((0.0, 0.0, normalize_angle(lambda)));
             }
         }
 
@@ -980,8 +908,7 @@ fn decompose_to_u3(
         if a.approximately_equal(Complex::new(-1.0, 0.0))
             && d.approximately_equal(Complex::new(-1.0, 0.0))
         {
-            let candidate =
-                u3_matrix(2.0 * PI, 0.0, 0.0);
+            let candidate = u3_matrix(2.0 * PI, 0.0, 0.0);
 
             if candidate.approximately_equal(matrix) {
                 return Some((2.0 * PI, 0.0, 0.0));
@@ -1004,15 +931,10 @@ fn decompose_to_u3(
         let phi = c.arg();
         let lambda = normalize_angle(b.arg() - PI);
 
-        let candidate =
-            u3_matrix(theta, phi, lambda);
+        let candidate = u3_matrix(theta, phi, lambda);
 
         if candidate.approximately_equal(matrix) {
-            return Some((
-                theta,
-                normalize_angle(phi),
-                normalize_angle(lambda),
-            ));
+            return Some((theta, normalize_angle(phi), normalize_angle(lambda)));
         }
     }
 
@@ -1024,17 +946,12 @@ fn decompose_to_u3(
 // =============================================================================
 
 /// Builds the canonical fused `U3` gate.
-fn build_fused_gate(
-    first: &Gate,
-    second: &Gate,
-    matrix: Matrix2,
-) -> Option<Gate> {
+fn build_fused_gate(first: &Gate, second: &Gate, matrix: Matrix2) -> Option<Gate> {
     if first.qubits() != second.qubits() {
         return None;
     }
 
-    let (theta, phi, lambda) =
-        decompose_to_u3(matrix)?;
+    let (theta, phi, lambda) = decompose_to_u3(matrix)?;
 
     let qubits = first.qubits().to_vec();
 
@@ -1044,14 +961,7 @@ fn build_fused_gate(
         Parameter::Constant(lambda),
     ];
 
-    let fused = Gate::new(
-        GateKind::U3,
-        qubits,
-        parameters,
-        None,
-        None,
-    )
-    .ok()?;
+    let fused = Gate::new(GateKind::U3, qubits, parameters, None, None).ok()?;
 
     // Final semantic guard.
     //
@@ -1074,13 +984,8 @@ fn build_fused_gate(
 ///
 /// The second operation is multiplied on the left because quantum operations
 /// execute from left to right in circuit order.
-fn fuse_pair(
-    first: &Gate,
-    second: &Gate,
-) -> Option<Gate> {
-    if !is_supported_single_qubit_gate(first)
-        || !is_supported_single_qubit_gate(second)
-    {
+fn fuse_pair(first: &Gate, second: &Gate) -> Option<Gate> {
+    if !is_supported_single_qubit_gate(first) || !is_supported_single_qubit_gate(second) {
         return None;
     }
 
@@ -1091,8 +996,7 @@ fn fuse_pair(
     let first_matrix = gate_matrix(first)?;
     let second_matrix = gate_matrix(second)?;
 
-    let combined =
-        second_matrix.multiply(first_matrix);
+    let combined = second_matrix.multiply(first_matrix);
 
     build_fused_gate(first, second, combined)
 }
@@ -1157,6 +1061,14 @@ pub struct GateFusion {
 
 impl GateFusion {
     /// Constructs the production gate-fusion pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `build_metadata` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn new() -> Result<Self, OptimizationError> {
         let metadata = build_metadata()?;
 
@@ -1184,47 +1096,49 @@ impl GateFusion {
     /// Direct invocation helper.
     ///
     /// This uses the same implementation as the `OptimizationPass` contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn optimize(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run_impl(circuit, context)
     }
 
     /// Executes one deterministic fusion phase.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
-        circuit
-            .validate()
-            .map_err(|error| {
-                transformation_error(
-                    "input circuit validation failed",
-                    error.to_string(),
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            transformation_error("input circuit validation failed", error.to_string())
+        })?;
 
-        let operations_before =
-            checked_u64(circuit.len())?;
+        let operations_before = checked_u64(circuit.len())?;
 
         if circuit.len() < 2 {
-            return Ok(
-                PassOutcome::unchanged(
-                    operations_before,
-                    operations_before,
-                )
+            return Ok(PassOutcome::unchanged(operations_before, operations_before)
                 .with_iterations(1)
-                .with_message(
-                    "gate fusion requires at least two operations",
-                ),
-            );
+                .with_message("gate fusion requires at least two operations"));
         }
 
-        let mut statistics =
-            GateFusionStatistics::default();
+        let mut statistics = GateFusionStatistics::default();
 
         // A single forward scan is used.
         //
@@ -1240,82 +1154,54 @@ impl GateFusion {
         let mut index = 0usize;
 
         while index + 1 < circuit.len() {
-            if index % RESOURCE_CHECK_INTERVAL == 0 {
-                context
-                    .check_limits()
-                    .map_err(|error| {
-                        transformation_error(
-                            "optimizer resource check failed",
-                            error.to_string(),
-                        )
-                    })?;
+            if index.is_multiple_of(RESOURCE_CHECK_INTERVAL) {
+                context.check_limits().map_err(|error| {
+                    transformation_error("optimizer resource check failed", error.to_string())
+                })?;
             }
 
-            statistics.operations_inspected =
-                statistics
-                    .operations_inspected
-                    .saturating_add(2);
+            statistics.operations_inspected = statistics.operations_inspected.saturating_add(2);
 
-            statistics.candidate_pairs =
-                statistics
-                    .candidate_pairs
-                    .saturating_add(1);
+            statistics.candidate_pairs = statistics.candidate_pairs.saturating_add(1);
 
-            let first = circuit
-                .get(index)
-                .ok_or_else(|| {
-                    transformation_error(
-                        "operation lookup failed",
-                        format!(
-                            "operation index {index} disappeared \
+            let first = circuit.get(index).ok_or_else(|| {
+                transformation_error(
+                    "operation lookup failed",
+                    format!(
+                        "operation index {index} disappeared \
                              during fusion",
-                        ),
-                    )
-                })?;
+                    ),
+                )
+            })?;
 
-            let second = circuit
-                .get(index + 1)
-                .ok_or_else(|| {
-                    transformation_error(
-                        "operation lookup failed",
-                        format!(
-                            "operation index {} disappeared \
+            let second = circuit.get(index + 1).ok_or_else(|| {
+                transformation_error(
+                    "operation lookup failed",
+                    format!(
+                        "operation index {} disappeared \
                              during fusion",
-                            index + 1,
-                        ),
-                    )
-                })?;
+                        index + 1,
+                    ),
+                )
+            })?;
 
-            if !is_supported_single_qubit_gate(first)
-                || !is_supported_single_qubit_gate(second)
-            {
+            if !is_supported_single_qubit_gate(first) || !is_supported_single_qubit_gate(second) {
                 index += 1;
                 continue;
             }
 
-            statistics.supported_pairs =
-                statistics
-                    .supported_pairs
-                    .saturating_add(1);
+            statistics.supported_pairs = statistics.supported_pairs.saturating_add(1);
 
-            if constant_parameters(first).is_none()
-                || constant_parameters(second).is_none()
-            {
-                statistics.symbolic_rejections =
-                    statistics
-                        .symbolic_rejections
-                        .saturating_add(1);
+            if constant_parameters(first).is_none() || constant_parameters(second).is_none() {
+                statistics.symbolic_rejections = statistics.symbolic_rejections.saturating_add(1);
 
                 index += 1;
                 continue;
             }
 
-            let Some(fused) = fuse_pair(first, second)
-            else {
+            let Some(fused) = fuse_pair(first, second) else {
                 statistics.representation_rejections =
-                    statistics
-                        .representation_rejections
-                        .saturating_add(1);
+                    statistics.representation_rejections.saturating_add(1);
 
                 index += 1;
                 continue;
@@ -1324,41 +1210,24 @@ impl GateFusion {
             // The canonical circuit API validates the replacement. If the
             // replacement cannot be committed, the optimizer returns an error
             // instead of leaving an invalid transformation behind.
-            circuit
-                .replace(index, fused)
-                .map_err(|error| {
-                    transformation_error(
-                        "failed to replace fused gate",
-                        error.to_string(),
-                    )
-                })?;
+            circuit.replace(index, fused).map_err(|error| {
+                transformation_error("failed to replace fused gate", error.to_string())
+            })?;
 
             // Remove the now-redundant second operation.
             //
             // It is deliberately removed only after replacement succeeds.
             // If removal fails, the pass reports failure rather than silently
             // continuing with an inconsistent circuit.
-            circuit
-                .remove(index + 1)
-                .map_err(|error| {
-                    transformation_error(
-                        "failed to remove fused operation",
-                        error.to_string(),
-                    )
-                })?;
+            circuit.remove(index + 1).map_err(|error| {
+                transformation_error("failed to remove fused operation", error.to_string())
+            })?;
 
-            statistics.fusions =
-                statistics.fusions.saturating_add(1);
+            statistics.fusions = statistics.fusions.saturating_add(1);
 
-            statistics.operations_removed =
-                statistics
-                    .operations_removed
-                    .saturating_add(1);
+            statistics.operations_removed = statistics.operations_removed.saturating_add(1);
 
-            statistics.operations_replaced =
-                statistics
-                    .operations_replaced
-                    .saturating_add(1);
+            statistics.operations_replaced = statistics.operations_replaced.saturating_add(1);
 
             // Do not increment `index`.
             //
@@ -1366,53 +1235,29 @@ impl GateFusion {
             // operation.
         }
 
-        circuit
-            .validate()
-            .map_err(|error| {
-                transformation_error(
-                    "optimized circuit validation failed",
-                    error.to_string(),
-                )
-            })?;
+        circuit.validate().map_err(|error| {
+            transformation_error("optimized circuit validation failed", error.to_string())
+        })?;
 
-        let operations_after =
-            checked_u64(circuit.len())?;
+        let operations_after = checked_u64(circuit.len())?;
 
         if !statistics.changed() {
-            return Ok(
-                PassOutcome::unchanged(
-                    operations_before,
-                    operations_after,
-                )
+            return Ok(PassOutcome::unchanged(operations_before, operations_after)
                 .with_iterations(1)
                 .with_message(
                     "no exactly representable single-qubit fusion \
                      opportunities were found",
-                ),
-            );
+                ));
         }
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_iterations(1)
-            .with_change(
-                PassChange::OperationsReplaced(
-                    statistics.operations_replaced,
-                ),
-            )
-            .with_change(
-                PassChange::OperationsRemoved(
-                    statistics.operations_removed,
-                ),
-            )
+            .with_operations_replaced(statistics.operations_replaced)
+            .with_operations_removed(statistics.operations_removed)
             .with_message(
                 "fused exactly representable constant single-qubit \
                  unitary sequences",
-            ),
-        )
+            ))
     }
 }
 
@@ -1427,7 +1272,7 @@ impl OptimizationPass for GateFusion {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> OptimizationResult<PassOutcome> {
         self.run_impl(circuit, context)
@@ -1438,50 +1283,56 @@ impl OptimizationPass for GateFusion {
 // Metadata
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn build_metadata() -> Result<PassMetadata, OptimizationError> {
-    PassMetadata::builder()
-        .id(PASS_ID)
-        .name(PASS_NAME)
-        .version(ALGORITHM_VERSION)
-        .kind(PassKind::LocalRewrite)
-        .scope(PassScope::LocalWindow)
-        .complexity(PassComplexity::Linear)
-        .determinism(PassDeterminism::Deterministic)
-        .execution_policy(PassExecutionPolicy::Serial)
-        .capability(PassCapability::SemanticPreservation)
-        .capability(PassCapability::OperationFusion)
-        .capability(PassCapability::OperationReplacement)
-        .capability(PassCapability::ParameterTransformation)
-        .build()
-        .map_err(|error| {
-            transformation_error(
-                "invalid gate-fusion metadata",
-                error.to_string(),
-            )
-        })
+    let identifier = PassIdentifier::from_static(PASS_ID).map_err(|error| {
+        transformation_error("invalid gate-fusion identifier", error.to_string())
+    })?;
+
+    let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+        .map_err(|error| transformation_error("invalid gate-fusion metadata", error.to_string()))?
+        .with_description(format!(
+            "fuses exactly representable constant single-qubit unitary sequences \
+             (algorithm version {ALGORITHM_VERSION})"
+        ))
+        .map_err(|error| transformation_error("invalid gate-fusion metadata", error.to_string()))?
+        .with_scope(PassScope::LocalWindow)
+        .with_complexity(PassComplexity::Linear)
+        .with_determinism(PassDeterminism::Deterministic)
+        .with_semantic_preservation(true)
+        .with_fixed_point_safe(true)
+        .with_capability(PassCapability::FusesOperations)
+        .with_capability(PassCapability::ReplacesOperations)
+        .with_capability(PassCapability::RemovesOperations)
+        .with_capability(PassCapability::ChangesParameters);
+
+    Ok(metadata)
 }
 
 // =============================================================================
 // Error helpers
 // =============================================================================
 
-fn transformation_error(
-    message: &'static str,
-    detail: String,
-) -> OptimizationError {
-    OptimizationError::pass_failure(
-        PASS_ID,
-        format!("{message}: {detail}"),
-    )
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn transformation_error(message: &'static str, detail: String) -> OptimizationError {
+    OptimizationError::pass_failure(PASS_ID, format!("{message}: {detail}"))
 }
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn checked_u64(value: usize) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         transformation_error(
             "integer conversion overflow",
-            format!(
-                "cannot represent operation count {value} as u64",
-            ),
+            format!("cannot represent operation count {value} as u64"),
         )
     })
 }
@@ -1525,17 +1376,10 @@ mod tests {
         Parameter::Constant(value)
     }
 
-    fn gate(
-        kind: GateKind,
-        qubit: usize,
-        parameters: Vec<Parameter>,
-    ) -> Gate {
+    fn gate(kind: GateKind, qubit: usize, parameters: Vec<Parameter>) -> Gate {
         Gate::new(
             kind,
-            vec![
-                crate::quantum::ir::qubits::QubitId::new(qubit)
-                    .expect("test qubit should be valid"),
-            ],
+            vec![crate::quantum::ir::qubit::QubitId::new(qubit)],
             parameters,
             None,
             None,
@@ -1547,189 +1391,115 @@ mod tests {
     fn identity_matrix_is_stable() {
         let matrix = Matrix2::IDENTITY;
 
-        assert!(
-            matrix.approximately_equal(Matrix2::IDENTITY)
-        );
+        assert!(matrix.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn x_matrix_is_correct() {
-        let x = gate_matrix(&gate(GateKind::X, 0, vec![]))
-            .expect("X must have a matrix");
+        let x = gate_matrix(&gate(GateKind::X, 0, vec![])).expect("X must have a matrix");
 
-        assert!(
-            x.approximately_equal(
-                Matrix2::new(
-                    Complex::ZERO,
-                    Complex::ONE,
-                    Complex::ONE,
-                    Complex::ZERO,
-                )
-            )
-        );
+        assert!(x.approximately_equal(Matrix2::new(
+            Complex::ZERO,
+            Complex::ONE,
+            Complex::ONE,
+            Complex::ZERO,
+        )));
     }
 
     #[test]
     fn hadamard_matrix_is_unitary() {
-        let h = gate_matrix(
-            &gate(GateKind::H, 0, vec![]),
-        )
-        .expect("H must have a matrix");
+        let h = gate_matrix(&gate(GateKind::H, 0, vec![])).expect("H must have a matrix");
 
         let product = h.multiply(h);
 
-        assert!(
-            product.approximately_equal(Matrix2::IDENTITY)
-        );
+        assert!(product.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn rx_matrix_is_unitary() {
-        let rx = gate_matrix(
-            &gate(
-                GateKind::RX,
-                0,
-                vec![constant_parameter(0.37)],
-            ),
-        )
-        .expect("RX must have a matrix");
+        let rx = gate_matrix(&gate(GateKind::RX, 0, vec![constant_parameter(0.37)]))
+            .expect("RX must have a matrix");
 
-        let dagger_product = conjugate_transpose(rx)
-            .multiply(rx);
+        let dagger_product = conjugate_transpose(rx).multiply(rx);
 
-        assert!(
-            dagger_product.approximately_equal(
-                Matrix2::IDENTITY
-            )
-        );
+        assert!(dagger_product.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn identity_fuses_to_u3_identity() {
-        let identity =
-            gate(GateKind::I, 0, vec![]);
+        let identity = gate(GateKind::I, 0, vec![]);
 
-        let fused =
-            build_fused_gate(
-                &identity,
-                &identity,
-                Matrix2::IDENTITY,
-            )
+        let fused = build_fused_gate(&identity, &identity, Matrix2::IDENTITY)
             .expect("identity should be representable");
 
         assert_eq!(fused.kind(), GateKind::U3);
 
-        let reconstructed =
-            gate_matrix(&fused)
-                .expect("fused gate should have a matrix");
+        let reconstructed = gate_matrix(&fused).expect("fused gate should have a matrix");
 
-        assert!(
-            reconstructed
-                .approximately_equal(Matrix2::IDENTITY)
-        );
+        assert!(reconstructed.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn x_x_fuses_to_identity() {
-        let x =
-            gate(GateKind::X, 0, vec![]);
+        let x = gate(GateKind::X, 0, vec![]);
 
-        let fused =
-            fuse_pair(&x, &x)
-                .expect("X followed by X should fuse");
+        let fused = fuse_pair(&x, &x).expect("X followed by X should fuse");
 
-        let matrix =
-            gate_matrix(&fused)
-                .expect("fused matrix should exist");
+        let matrix = gate_matrix(&fused).expect("fused matrix should exist");
 
-        assert!(
-            matrix
-                .approximately_equal(Matrix2::IDENTITY)
-        );
+        assert!(matrix.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn h_h_fuses_to_identity() {
-        let h =
-            gate(GateKind::H, 0, vec![]);
+        let h = gate(GateKind::H, 0, vec![]);
 
-        let fused =
-            fuse_pair(&h, &h)
-                .expect("H followed by H should fuse");
+        let fused = fuse_pair(&h, &h).expect("H followed by H should fuse");
 
-        let matrix =
-            gate_matrix(&fused)
-                .expect("fused matrix should exist");
+        let matrix = gate_matrix(&fused).expect("fused matrix should exist");
 
-        assert!(
-            matrix
-                .approximately_equal(Matrix2::IDENTITY)
-        );
+        assert!(matrix.approximately_equal(Matrix2::IDENTITY));
     }
 
     #[test]
     fn rotation_is_not_symbolically_fused() {
-        let first =
-            gate(
-                GateKind::RX,
-                0,
-                vec![Parameter::Symbol(
-                    "theta".to_string(),
-                )],
-            );
-
-        let second =
-            gate(
-                GateKind::RX,
-                0,
-                vec![constant_parameter(0.5)],
-            );
-
-        assert!(
-            fuse_pair(&first, &second).is_none()
+        let first = gate(
+            GateKind::RX,
+            0,
+            vec![Parameter::Symbol("theta".to_string())],
         );
+
+        let second = gate(GateKind::RX, 0, vec![constant_parameter(0.5)]);
+
+        assert!(fuse_pair(&first, &second).is_none());
     }
 
     #[test]
     fn different_qubits_are_not_fused() {
-        let first =
-            gate(GateKind::H, 0, vec![]);
+        let first = gate(GateKind::H, 0, vec![]);
 
-        let second =
-            gate(GateKind::H, 1, vec![]);
+        let second = gate(GateKind::H, 1, vec![]);
 
-        assert!(
-            fuse_pair(&first, &second).is_none()
-        );
+        assert!(fuse_pair(&first, &second).is_none());
     }
 
     #[test]
     fn two_qubit_gates_are_not_fused() {
-        let first =
-            Gate::new(
-                GateKind::CX,
-                vec![
-                    crate::quantum::ir::qubits::QubitId::new(
-                        0,
-                    )
-                    .expect("test qubit"),
-                    crate::quantum::ir::qubits::QubitId::new(
-                        1,
-                    )
-                    .expect("test qubit"),
-                ],
-                vec![],
-                None,
-                None,
-            )
-            .expect("test CX");
+        let first = Gate::new(
+            GateKind::CX,
+            vec![
+                crate::quantum::ir::qubit::QubitId::new(0),
+                crate::quantum::ir::qubit::QubitId::new(1),
+            ],
+            vec![],
+            None,
+            None,
+        )
+        .expect("test CX");
 
-        let second =
-            first.clone();
+        let second = first.clone();
 
-        assert!(
-            fuse_pair(&first, &second).is_none()
-        );
+        assert!(fuse_pair(&first, &second).is_none());
     }
 
     #[test]
@@ -1738,122 +1508,78 @@ mod tests {
         //
         // This test verifies the classification boundary rather than creating
         // a full measurement payload.
-        assert!(
-            !matches!(
-                GateKind::Measure,
-                GateKind::I
-                    | GateKind::X
-                    | GateKind::Y
-                    | GateKind::Z
-                    | GateKind::H
-                    | GateKind::S
-                    | GateKind::Sdg
-                    | GateKind::T
-                    | GateKind::Tdg
-                    | GateKind::V
-                    | GateKind::Vdg
-                    | GateKind::RX
-                    | GateKind::RY
-                    | GateKind::RZ
-                    | GateKind::Phase
-                    | GateKind::U1
-                    | GateKind::U2
-                    | GateKind::U3
-            )
-        );
+        assert!(!matches!(
+            GateKind::Measure,
+            GateKind::I
+                | GateKind::X
+                | GateKind::Y
+                | GateKind::Z
+                | GateKind::H
+                | GateKind::S
+                | GateKind::Sdg
+                | GateKind::T
+                | GateKind::Tdg
+                | GateKind::V
+                | GateKind::Vdg
+                | GateKind::RX
+                | GateKind::RY
+                | GateKind::RZ
+                | GateKind::Phase
+                | GateKind::U1
+                | GateKind::U2
+                | GateKind::U3
+        ));
     }
 
     #[test]
     fn u3_round_trip_is_exact() {
-        let original =
-            gate(
-                GateKind::U3,
-                0,
-                vec![
-                    constant_parameter(0.73),
-                    constant_parameter(-0.41),
-                    constant_parameter(1.17),
-                ],
-            );
-
-        let matrix =
-            gate_matrix(&original)
-                .expect("U3 must have a matrix");
-
-        let parameters =
-            decompose_to_u3(matrix)
-                .expect("U3 should be representable");
-
-        let reconstructed =
-            u3_matrix(
-                parameters.0,
-                parameters.1,
-                parameters.2,
-            );
-
-        assert!(
-            reconstructed
-                .approximately_equal(matrix)
+        let original = gate(
+            GateKind::U3,
+            0,
+            vec![
+                constant_parameter(0.73),
+                constant_parameter(-0.41),
+                constant_parameter(1.17),
+            ],
         );
+
+        let matrix = gate_matrix(&original).expect("U3 must have a matrix");
+
+        let parameters = decompose_to_u3(matrix).expect("U3 should be representable");
+
+        let reconstructed = u3_matrix(parameters.0, parameters.1, parameters.2);
+
+        assert!(reconstructed.approximately_equal(matrix));
     }
 
     #[test]
     fn h_x_h_is_fusable() {
-        let h =
-            gate(GateKind::H, 0, vec![]);
+        let h = gate(GateKind::H, 0, vec![]);
 
-        let x =
-            gate(GateKind::X, 0, vec![]);
+        let x = gate(GateKind::X, 0, vec![]);
 
-        let first =
-            gate_matrix(&h)
-                .expect("H matrix");
+        let first = gate_matrix(&h).expect("H matrix");
 
-        let second =
-            gate_matrix(&x)
-                .expect("X matrix");
+        let second = gate_matrix(&x).expect("X matrix");
 
-        let third =
-            gate_matrix(&h)
-                .expect("H matrix");
+        let third = gate_matrix(&h).expect("H matrix");
 
-        let combined =
-            third
-                .multiply(
-                    second.multiply(first),
-                );
+        let combined = third.multiply(second.multiply(first));
 
-        let fused =
-            build_fused_gate(
-                &h,
-                &x,
-                second.multiply(first),
-            );
+        let fused = build_fused_gate(&h, &x, second.multiply(first));
 
         // The pair H;X is independently representable in the supported
         // canonical U3 family. The final H is tested through the mathematical
         // product to ensure multiplication ordering is correct.
-        let expected =
-            third.multiply(
-                second.multiply(first),
-            );
+        let expected = third.multiply(second.multiply(first));
 
         if let Some(gate) = fused {
-            let fused_matrix =
-                gate_matrix(&gate)
-                    .expect("fused matrix");
+            let fused_matrix = gate_matrix(&gate).expect("fused matrix");
 
-            assert!(
-                fused_matrix
-                    .approximately_equal(
-                        second.multiply(first),
-                    )
-            );
+            assert!(fused_matrix.approximately_equal(second.multiply(first),));
         }
 
-        assert!(
-            combined.approximately_equal(expected)
-        );
+        assert!(combined.approximately_equal(expected));
     }
 
     // -------------------------------------------------------------------------

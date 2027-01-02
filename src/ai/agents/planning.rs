@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -204,21 +203,14 @@ use crate::ai::ids::AiAgentId;
 // ============================================================================
 
 /// Result type for agent planning operations.
-pub type AgentPlanningResult<T> =
-    Result<T, AgentPlanningError>;
+pub type AgentPlanningResult<T> = Result<T, AgentPlanningError>;
 
 // ============================================================================
 // VALIDATION
 // ============================================================================
 
-fn validate_reference(
-    value: &str,
-    field: &'static str,
-) -> AgentPlanningResult<()> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
+fn validate_reference(value: &str, field: &'static str) -> AgentPlanningResult<()> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
         return Err(AgentPlanningError::InvalidReference {
             field,
             value: value.to_owned(),
@@ -239,25 +231,13 @@ fn validate_reference(
 ///
 /// The canonical frontend remains responsible for resolving
 /// source-language identifiers.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PlanningName(String);
 
 impl PlanningName {
     /// Construct a validated planning name.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentPlanningResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentPlanningResult<Self> {
         let value = value.into();
 
         validate_reference(&value, "planning name")?;
@@ -273,10 +253,7 @@ impl PlanningName {
 }
 
 impl fmt::Display for PlanningName {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -290,37 +267,25 @@ impl fmt::Display for PlanningName {
 /// References can identify:
 ///
 /// - actions;
-//! - expressions;
-//! - models;
-//! - capabilities;
-//! - policies;
-//! - agents;
-//! - resources;
-//! - requirements;
-//! - evidence;
-//! - provenance;
-//! - other computational domains.
+/// - expressions;
+/// - models;
+/// - capabilities;
+/// - policies;
+/// - agents;
+/// - resources;
+/// - requirements;
+/// - evidence;
+/// - provenance;
+/// - other computational domains.
 ///
 /// This type does not resolve or execute the referenced entity.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PlanningReference(String);
 
 impl PlanningReference {
     /// Construct an opaque planning reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentPlanningResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentPlanningResult<Self> {
         let value = value.into();
 
         validate_reference(&value, "planning reference")?;
@@ -336,10 +301,7 @@ impl PlanningReference {
 }
 
 impl fmt::Display for PlanningReference {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -354,25 +316,13 @@ impl fmt::Display for PlanningReference {
 ///
 /// It is not a replacement for the canonical ZUIR OperationId
 /// or any globally authoritative identity.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PlanningStepId(String);
 
 impl PlanningStepId {
     /// Construct a planning step identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentPlanningResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentPlanningResult<Self> {
         let value = value.into();
 
         validate_reference(&value, "planning step identity")?;
@@ -388,10 +338,7 @@ impl PlanningStepId {
 }
 
 impl fmt::Display for PlanningStepId {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -405,14 +352,7 @@ impl fmt::Display for PlanningStepId {
 /// A goal describes a desired semantic condition.
 ///
 /// Its actual meaning is resolved by semantic analysis.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningGoal {
     name: PlanningName,
     target: PlanningReference,
@@ -422,10 +362,7 @@ pub struct PlanningGoal {
 
 impl PlanningGoal {
     /// Construct a planning goal.
-    pub fn new(
-        name: PlanningName,
-        target: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, target: PlanningReference) -> Self {
         Self {
             name,
             target,
@@ -436,20 +373,14 @@ impl PlanningGoal {
 
     /// Associate an opaque goal condition.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: PlanningReference,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: PlanningReference) -> Self {
         self.condition = Some(condition);
         self
     }
 
     /// Associate descriptive metadata.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -489,14 +420,7 @@ impl PlanningGoal {
 /// utility functions or other open-world computational objectives.
 ///
 /// Their mathematical interpretation belongs to semantic analysis.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningObjective {
     name: PlanningName,
     expression: Option<PlanningReference>,
@@ -515,20 +439,14 @@ impl PlanningObjective {
 
     /// Associate an objective expression.
     #[must_use]
-    pub fn with_expression(
-        mut self,
-        expression: PlanningReference,
-    ) -> Self {
+    pub fn with_expression(mut self, expression: PlanningReference) -> Self {
         self.expression = Some(expression);
         self
     }
 
     /// Associate a canonical semantic type reference.
     #[must_use]
-    pub fn with_type(
-        mut self,
-        type_reference: PlanningReference,
-    ) -> Self {
+    pub fn with_type(mut self, type_reference: PlanningReference) -> Self {
         self.type_reference = Some(type_reference);
         self
     }
@@ -561,14 +479,7 @@ impl PlanningObjective {
 /// An action represents a possible computational operation.
 ///
 /// This type does not invoke an agent, tool, model or external service.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningAction {
     name: PlanningName,
     operation: PlanningReference,
@@ -579,10 +490,7 @@ pub struct PlanningAction {
 
 impl PlanningAction {
     /// Construct an action.
-    pub fn new(
-        name: PlanningName,
-        operation: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, operation: PlanningReference) -> Self {
         Self {
             name,
             operation,
@@ -594,30 +502,21 @@ impl PlanningAction {
 
     /// Add an opaque argument reference.
     #[must_use]
-    pub fn with_argument(
-        mut self,
-        argument: PlanningReference,
-    ) -> Self {
+    pub fn with_argument(mut self, argument: PlanningReference) -> Self {
         self.arguments.push(argument);
         self
     }
 
     /// Associate a canonical type reference.
     #[must_use]
-    pub fn with_type(
-        mut self,
-        type_reference: PlanningReference,
-    ) -> Self {
+    pub fn with_type(mut self, type_reference: PlanningReference) -> Self {
         self.type_reference = Some(type_reference);
         self
     }
 
     /// Associate an opaque action body reference.
     #[must_use]
-    pub fn with_body(
-        mut self,
-        body: PlanningReference,
-    ) -> Self {
+    pub fn with_body(mut self, body: PlanningReference) -> Self {
         self.body = Some(body);
         self
     }
@@ -658,18 +557,7 @@ impl PlanningAction {
 // ============================================================================
 
 /// The semantic role of a planning condition.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanningConditionKind {
     /// A condition that must hold before an action or plan applies.
@@ -683,14 +571,7 @@ pub enum PlanningConditionKind {
 ///
 /// The referenced expression is interpreted by the canonical
 /// semantic system.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningCondition {
     kind: PlanningConditionKind,
     expression: PlanningReference,
@@ -699,10 +580,7 @@ pub struct PlanningCondition {
 
 impl PlanningCondition {
     /// Construct a planning condition.
-    pub fn new(
-        kind: PlanningConditionKind,
-        expression: PlanningReference,
-    ) -> Self {
+    pub fn new(kind: PlanningConditionKind, expression: PlanningReference) -> Self {
         Self {
             kind,
             expression,
@@ -712,10 +590,7 @@ impl PlanningCondition {
 
     /// Associate the action or planning subject.
     #[must_use]
-    pub fn with_subject(
-        mut self,
-        subject: PlanningReference,
-    ) -> Self {
+    pub fn with_subject(mut self, subject: PlanningReference) -> Self {
         self.subject = Some(subject);
         self
     }
@@ -749,14 +624,7 @@ impl PlanningCondition {
 /// subsequent realization.
 ///
 /// It is not a runtime task or scheduled job.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningStep {
     id: PlanningStepId,
     operation: PlanningReference,
@@ -767,10 +635,7 @@ pub struct PlanningStep {
 
 impl PlanningStep {
     /// Construct a planning step.
-    pub fn new(
-        id: PlanningStepId,
-        operation: PlanningReference,
-    ) -> Self {
+    pub fn new(id: PlanningStepId, operation: PlanningReference) -> Self {
         Self {
             id,
             operation,
@@ -782,30 +647,21 @@ impl PlanningStep {
 
     /// Add an argument reference.
     #[must_use]
-    pub fn with_argument(
-        mut self,
-        argument: PlanningReference,
-    ) -> Self {
+    pub fn with_argument(mut self, argument: PlanningReference) -> Self {
         self.arguments.push(argument);
         self
     }
 
     /// Associate a type reference.
     #[must_use]
-    pub fn with_type(
-        mut self,
-        type_reference: PlanningReference,
-    ) -> Self {
+    pub fn with_type(mut self, type_reference: PlanningReference) -> Self {
         self.type_reference = Some(type_reference);
         self
     }
 
     /// Associate descriptive metadata.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -848,17 +704,7 @@ impl PlanningStep {
 /// The logical relationship represented by a step dependency.
 ///
 /// These relationships do not define physical scheduling.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PlanningDependencyKind {
     /// The dependent step requires the prerequisite step.
@@ -886,17 +732,7 @@ pub enum PlanningDependencyKind {
 ///
 /// The prerequisite must precede the dependent in a valid
 /// topological ordering.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct PlanningDependency {
     prerequisite: PlanningStepId,
     dependent: PlanningStepId,
@@ -912,11 +748,7 @@ impl PlanningDependency {
         kind: PlanningDependencyKind,
     ) -> AgentPlanningResult<Self> {
         if prerequisite == dependent {
-            return Err(
-                AgentPlanningError::SelfDependency(
-                    prerequisite.to_string(),
-                ),
-            );
+            return Err(AgentPlanningError::SelfDependency(prerequisite.to_string()));
         }
 
         Ok(Self {
@@ -929,10 +761,7 @@ impl PlanningDependency {
 
     /// Associate an optional dependency condition.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: PlanningReference,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: PlanningReference) -> Self {
         self.condition = Some(condition);
         self
     }
@@ -970,14 +799,7 @@ impl PlanningDependency {
 ///
 /// The planner or downstream optimizer decides whether an alternative
 /// is appropriate.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningAlternative {
     name: PlanningName,
     expression: PlanningReference,
@@ -986,10 +808,7 @@ pub struct PlanningAlternative {
 
 impl PlanningAlternative {
     /// Construct an alternative.
-    pub fn new(
-        name: PlanningName,
-        expression: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, expression: PlanningReference) -> Self {
         Self {
             name,
             expression,
@@ -999,10 +818,7 @@ impl PlanningAlternative {
 
     /// Associate an applicability condition.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: PlanningReference,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: PlanningReference) -> Self {
         self.condition = Some(condition);
         self
     }
@@ -1034,14 +850,7 @@ impl PlanningAlternative {
 ///
 /// Constraint interpretation and enforcement belong to the
 /// canonical semantic and policy systems.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningConstraint {
     name: PlanningName,
     expression: PlanningReference,
@@ -1049,10 +858,7 @@ pub struct PlanningConstraint {
 
 impl PlanningConstraint {
     /// Construct a planning constraint.
-    pub fn new(
-        name: PlanningName,
-        expression: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, expression: PlanningReference) -> Self {
         Self { name, expression }
     }
 
@@ -1077,14 +883,7 @@ impl PlanningConstraint {
 ///
 /// The referenced requirement is resolved through the canonical
 /// semantic resource and requirement systems.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningRequirement {
     name: PlanningName,
     reference: PlanningReference,
@@ -1092,10 +891,7 @@ pub struct PlanningRequirement {
 
 impl PlanningRequirement {
     /// Construct a planning requirement.
-    pub fn new(
-        name: PlanningName,
-        reference: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, reference: PlanningReference) -> Self {
         Self { name, reference }
     }
 
@@ -1119,14 +915,7 @@ impl PlanningRequirement {
 /// A declarative capability reference.
 ///
 /// This does not prove capability availability.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningCapability {
     name: PlanningName,
     reference: PlanningReference,
@@ -1134,10 +923,7 @@ pub struct PlanningCapability {
 
 impl PlanningCapability {
     /// Construct a capability reference.
-    pub fn new(
-        name: PlanningName,
-        reference: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, reference: PlanningReference) -> Self {
         Self { name, reference }
     }
 
@@ -1161,14 +947,7 @@ impl PlanningCapability {
 /// A declarative policy reference.
 ///
 /// Actual policy interpretation and enforcement remain external.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningPolicy {
     name: PlanningName,
     reference: PlanningReference,
@@ -1176,10 +955,7 @@ pub struct PlanningPolicy {
 
 impl PlanningPolicy {
     /// Construct a policy reference.
-    pub fn new(
-        name: PlanningName,
-        reference: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, reference: PlanningReference) -> Self {
         Self { name, reference }
     }
 
@@ -1204,14 +980,7 @@ impl PlanningPolicy {
 ///
 /// Evidence verification and trust assessment belong to the
 /// canonical evidence and provenance systems.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningEvidence {
     name: PlanningName,
     reference: PlanningReference,
@@ -1219,10 +988,7 @@ pub struct PlanningEvidence {
 
 impl PlanningEvidence {
     /// Construct an evidence reference.
-    pub fn new(
-        name: PlanningName,
-        reference: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, reference: PlanningReference) -> Self {
         Self { name, reference }
     }
 
@@ -1244,14 +1010,7 @@ impl PlanningEvidence {
 // ============================================================================
 
 /// A declarative provenance reference.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningProvenance {
     name: PlanningName,
     reference: PlanningReference,
@@ -1259,10 +1018,7 @@ pub struct PlanningProvenance {
 
 impl PlanningProvenance {
     /// Construct a provenance reference.
-    pub fn new(
-        name: PlanningName,
-        reference: PlanningReference,
-    ) -> Self {
+    pub fn new(name: PlanningName, reference: PlanningReference) -> Self {
         Self { name, reference }
     }
 
@@ -1288,14 +1044,7 @@ impl PlanningProvenance {
 /// Adaptation describes intended semantic change.
 ///
 /// It does not mutate an executing plan or runtime state.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PlanningAdaptation {
     target: PlanningReference,
     expression: PlanningReference,
@@ -1303,14 +1052,8 @@ pub struct PlanningAdaptation {
 
 impl PlanningAdaptation {
     /// Construct an adaptation request.
-    pub fn new(
-        target: PlanningReference,
-        expression: PlanningReference,
-    ) -> Self {
-        Self {
-            target,
-            expression,
-        }
+    pub fn new(target: PlanningReference, expression: PlanningReference) -> Self {
+        Self { target, expression }
     }
 
     /// Return the adaptation target.
@@ -1338,14 +1081,7 @@ impl PlanningAdaptation {
 ///
 /// It does not contain runtime step statuses, physical placement,
 /// scheduler decisions or execution results.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AgentPlan {
     name: PlanningName,
 
@@ -1408,10 +1144,7 @@ impl AgentPlan {
 
     /// Associate the agent owning this planning description.
     #[must_use]
-    pub fn for_agent(
-        mut self,
-        agent: AiAgentId,
-    ) -> Self {
+    pub fn for_agent(mut self, agent: AiAgentId) -> Self {
         self.agent = Some(agent);
         self
     }
@@ -1519,52 +1252,33 @@ impl AgentPlan {
     }
 
     /// Add a goal.
-    pub fn add_goal(
-        &mut self,
-        goal: PlanningGoal,
-    ) {
+    pub fn add_goal(&mut self, goal: PlanningGoal) {
         self.goals.push(goal);
     }
 
     /// Add an objective.
-    pub fn add_objective(
-        &mut self,
-        objective: PlanningObjective,
-    ) {
+    pub fn add_objective(&mut self, objective: PlanningObjective) {
         self.objectives.push(objective);
     }
 
     /// Add an action.
-    pub fn add_action(
-        &mut self,
-        action: PlanningAction,
-    ) {
+    pub fn add_action(&mut self, action: PlanningAction) {
         self.actions.push(action);
     }
 
     /// Add a condition.
-    pub fn add_condition(
-        &mut self,
-        condition: PlanningCondition,
-    ) {
+    pub fn add_condition(&mut self, condition: PlanningCondition) {
         self.conditions.push(condition);
     }
 
     /// Add a planning step.
     ///
     /// Duplicate identities are rejected.
-    pub fn add_step(
-        &mut self,
-        step: PlanningStep,
-    ) -> AgentPlanningResult<()> {
+    pub fn add_step(&mut self, step: PlanningStep) -> AgentPlanningResult<()> {
         let id = step.id.clone();
 
         if self.steps.contains_key(&id) {
-            return Err(
-                AgentPlanningError::DuplicateStep(
-                    id.to_string(),
-                ),
-            );
+            return Err(AgentPlanningError::DuplicateStep(id.to_string()));
         }
 
         self.steps.insert(id, step);
@@ -1578,30 +1292,21 @@ impl AgentPlan {
     ///
     /// This makes the operation atomic and prevents dangling
     /// dependencies from entering the plan through this API.
-    pub fn add_dependency(
-        &mut self,
-        dependency: PlanningDependency,
-    ) -> AgentPlanningResult<()> {
+    pub fn add_dependency(&mut self, dependency: PlanningDependency) -> AgentPlanningResult<()> {
         if !self.steps.contains_key(&dependency.prerequisite) {
-            return Err(
-                AgentPlanningError::UnknownStep(
-                    dependency.prerequisite.to_string(),
-                ),
-            );
+            return Err(AgentPlanningError::UnknownStep(
+                dependency.prerequisite.to_string(),
+            ));
         }
 
         if !self.steps.contains_key(&dependency.dependent) {
-            return Err(
-                AgentPlanningError::UnknownStep(
-                    dependency.dependent.to_string(),
-                ),
-            );
+            return Err(AgentPlanningError::UnknownStep(
+                dependency.dependent.to_string(),
+            ));
         }
 
         if self.dependencies.contains(&dependency) {
-            return Err(
-                AgentPlanningError::DuplicateDependency,
-            );
+            return Err(AgentPlanningError::DuplicateDependency);
         }
 
         self.dependencies.insert(dependency);
@@ -1610,66 +1315,42 @@ impl AgentPlan {
     }
 
     /// Add an alternative.
-    pub fn add_alternative(
-        &mut self,
-        alternative: PlanningAlternative,
-    ) {
+    pub fn add_alternative(&mut self, alternative: PlanningAlternative) {
         self.alternatives.push(alternative);
     }
 
     /// Add a constraint.
-    pub fn add_constraint(
-        &mut self,
-        constraint: PlanningConstraint,
-    ) {
+    pub fn add_constraint(&mut self, constraint: PlanningConstraint) {
         self.constraints.push(constraint);
     }
 
     /// Add a requirement.
-    pub fn add_requirement(
-        &mut self,
-        requirement: PlanningRequirement,
-    ) {
+    pub fn add_requirement(&mut self, requirement: PlanningRequirement) {
         self.requirements.push(requirement);
     }
 
     /// Add a capability reference.
-    pub fn add_capability(
-        &mut self,
-        capability: PlanningCapability,
-    ) {
+    pub fn add_capability(&mut self, capability: PlanningCapability) {
         self.capabilities.push(capability);
     }
 
     /// Add a policy reference.
-    pub fn add_policy(
-        &mut self,
-        policy: PlanningPolicy,
-    ) {
+    pub fn add_policy(&mut self, policy: PlanningPolicy) {
         self.policies.push(policy);
     }
 
     /// Add an evidence reference.
-    pub fn add_evidence(
-        &mut self,
-        evidence: PlanningEvidence,
-    ) {
+    pub fn add_evidence(&mut self, evidence: PlanningEvidence) {
         self.evidence.push(evidence);
     }
 
     /// Add a provenance reference.
-    pub fn add_provenance(
-        &mut self,
-        provenance: PlanningProvenance,
-    ) {
+    pub fn add_provenance(&mut self, provenance: PlanningProvenance) {
         self.provenance.push(provenance);
     }
 
     /// Add an adaptation declaration.
-    pub fn add_adaptation(
-        &mut self,
-        adaptation: PlanningAdaptation,
-    ) {
+    pub fn add_adaptation(&mut self, adaptation: PlanningAdaptation) {
         self.adaptations.push(adaptation);
     }
 
@@ -1715,54 +1396,36 @@ impl AgentPlan {
     ///
     /// It does not validate the semantics of opaque references.
     pub fn validate(&self) -> AgentPlanningResult<()> {
-        validate_unique_names(
-            self.goals.iter().map(|item| &item.name),
-            "goal",
-        )?;
+        validate_unique_names(self.goals.iter().map(|item| &item.name), "goal")?;
 
-        validate_unique_names(
-            self.objectives.iter().map(|item| &item.name),
-            "objective",
-        )?;
+        validate_unique_names(self.objectives.iter().map(|item| &item.name), "objective")?;
 
-        validate_unique_names(
-            self.actions.iter().map(|item| &item.name),
-            "action",
-        )?;
+        validate_unique_names(self.actions.iter().map(|item| &item.name), "action")?;
 
         validate_unique_names(
             self.alternatives.iter().map(|item| &item.name),
             "alternative",
         )?;
 
-        validate_unique_names(
-            self.constraints.iter().map(|item| &item.name),
-            "constraint",
-        )?;
+        validate_unique_names(self.constraints.iter().map(|item| &item.name), "constraint")?;
 
         for dependency in &self.dependencies {
             if dependency.prerequisite == dependency.dependent {
-                return Err(
-                    AgentPlanningError::SelfDependency(
-                        dependency.prerequisite.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::SelfDependency(
+                    dependency.prerequisite.to_string(),
+                ));
             }
 
             if !self.steps.contains_key(&dependency.prerequisite) {
-                return Err(
-                    AgentPlanningError::UnknownStep(
-                        dependency.prerequisite.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::UnknownStep(
+                    dependency.prerequisite.to_string(),
+                ));
             }
 
             if !self.steps.contains_key(&dependency.dependent) {
-                return Err(
-                    AgentPlanningError::UnknownStep(
-                        dependency.dependent.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::UnknownStep(
+                    dependency.dependent.to_string(),
+                ));
             }
         }
 
@@ -1779,20 +1442,12 @@ impl AgentPlan {
     /// is used to provide deterministic output.
     ///
     /// This is dependency analysis, not physical scheduling.
-    pub fn topological_order(
-        &self,
-    ) -> AgentPlanningResult<Vec<PlanningStepId>> {
+    pub fn topological_order(&self) -> AgentPlanningResult<Vec<PlanningStepId>> {
         let mut indegree: BTreeMap<PlanningStepId, usize> =
-            self.steps
-                .keys()
-                .cloned()
-                .map(|id| (id, 0))
-                .collect();
+            self.steps.keys().cloned().map(|id| (id, 0)).collect();
 
-        let mut outgoing: BTreeMap<
-            PlanningStepId,
-            BTreeSet<PlanningStepId>,
-        > = self.steps
+        let mut outgoing: BTreeMap<PlanningStepId, BTreeSet<PlanningStepId>> = self
+            .steps
             .keys()
             .cloned()
             .map(|id| (id, BTreeSet::new()))
@@ -1800,37 +1455,25 @@ impl AgentPlan {
 
         for dependency in &self.dependencies {
             if !self.steps.contains_key(&dependency.prerequisite) {
-                return Err(
-                    AgentPlanningError::UnknownStep(
-                        dependency.prerequisite.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::UnknownStep(
+                    dependency.prerequisite.to_string(),
+                ));
             }
 
             if !self.steps.contains_key(&dependency.dependent) {
-                return Err(
-                    AgentPlanningError::UnknownStep(
-                        dependency.dependent.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::UnknownStep(
+                    dependency.dependent.to_string(),
+                ));
             }
 
-            let neighbors = outgoing
-                .get_mut(&dependency.prerequisite)
-                .ok_or_else(|| {
-                    AgentPlanningError::UnknownStep(
-                        dependency.prerequisite.to_string(),
-                    )
-                })?;
+            let neighbors = outgoing.get_mut(&dependency.prerequisite).ok_or_else(|| {
+                AgentPlanningError::UnknownStep(dependency.prerequisite.to_string())
+            })?;
 
             if neighbors.insert(dependency.dependent.clone()) {
-                let count = indegree
-                    .get_mut(&dependency.dependent)
-                    .ok_or_else(|| {
-                        AgentPlanningError::UnknownStep(
-                            dependency.dependent.to_string(),
-                        )
-                    })?;
+                let count = indegree.get_mut(&dependency.dependent).ok_or_else(|| {
+                    AgentPlanningError::UnknownStep(dependency.dependent.to_string())
+                })?;
 
                 *count += 1;
             }
@@ -1851,20 +1494,12 @@ impl AgentPlan {
 
             let neighbors = outgoing
                 .get(&current)
-                .ok_or_else(|| {
-                    AgentPlanningError::UnknownStep(
-                        current.to_string(),
-                    )
-                })?;
+                .ok_or_else(|| AgentPlanningError::UnknownStep(current.to_string()))?;
 
             for neighbor in neighbors {
                 let degree = indegree
                     .get_mut(neighbor)
-                    .ok_or_else(|| {
-                        AgentPlanningError::UnknownStep(
-                            neighbor.to_string(),
-                        )
-                    })?;
+                    .ok_or_else(|| AgentPlanningError::UnknownStep(neighbor.to_string()))?;
 
                 *degree -= 1;
 
@@ -1881,11 +1516,7 @@ impl AgentPlan {
                 .map(|(id, _)| id.to_string())
                 .collect();
 
-            return Err(
-                AgentPlanningError::DependencyCycle {
-                    blocked,
-                },
-            );
+            return Err(AgentPlanningError::DependencyCycle { blocked });
         }
 
         Ok(result)
@@ -1905,11 +1536,7 @@ impl AgentPlan {
 
         for id in completed {
             if !self.steps.contains_key(id) {
-                return Err(
-                    AgentPlanningError::UnknownStep(
-                        id.to_string(),
-                    ),
-                );
+                return Err(AgentPlanningError::UnknownStep(id.to_string()));
             }
         }
 
@@ -1920,12 +1547,11 @@ impl AgentPlan {
                 continue;
             }
 
-            let satisfied = self.dependencies
+            let satisfied = self
+                .dependencies
                 .iter()
                 .filter(|dependency| dependency.dependent == *id)
-                .all(|dependency| {
-                    completed.contains(&dependency.prerequisite)
-                });
+                .all(|dependency| completed.contains(&dependency.prerequisite));
 
             if satisfied {
                 ready.push(step);
@@ -1948,12 +1574,10 @@ fn validate_unique_names<'a>(
 
     for name in names {
         if !seen.insert(name) {
-            return Err(
-                AgentPlanningError::DuplicateDeclaration {
-                    category,
-                    name: name.to_string(),
-                },
-            );
+            return Err(AgentPlanningError::DuplicateDeclaration {
+                category,
+                name: name.to_string(),
+            });
         }
     }
 
@@ -1965,14 +1589,7 @@ fn validate_unique_names<'a>(
 // ============================================================================
 
 /// Structured errors produced by agent planning.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AgentPlanningError {
     /// A reference has invalid representation.
     InvalidReference {
@@ -2012,49 +1629,29 @@ pub enum AgentPlanningError {
 }
 
 impl fmt::Display for AgentPlanningError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidReference { field, value } => {
-                write!(
-                    f,
-                    "invalid {field}: {value:?}"
-                )
+                write!(f, "invalid {field}: {value:?}")
             }
 
             Self::DuplicateDeclaration { category, name } => {
-                write!(
-                    f,
-                    "duplicate {category} declaration: {name}"
-                )
+                write!(f, "duplicate {category} declaration: {name}")
             }
 
             Self::DuplicateStep(id) => {
-                write!(
-                    f,
-                    "duplicate planning step: {id}"
-                )
+                write!(f, "duplicate planning step: {id}")
             }
 
             Self::UnknownStep(id) => {
-                write!(
-                    f,
-                    "unknown planning step: {id}"
-                )
+                write!(f, "unknown planning step: {id}")
             }
 
             Self::SelfDependency(id) => {
-                write!(
-                    f,
-                    "planning step cannot depend on itself: {id}"
-                )
+                write!(f, "planning step cannot depend on itself: {id}")
             }
 
-            Self::DuplicateDependency => {
-                f.write_str("duplicate planning dependency")
-            }
+            Self::DuplicateDependency => f.write_str("duplicate planning dependency"),
 
             Self::DependencyCycle { blocked } => {
                 write!(
@@ -2091,10 +1688,7 @@ mod tests {
         )
     }
 
-    fn dependency(
-        from: &str,
-        to: &str,
-    ) -> PlanningDependency {
+    fn dependency(from: &str, to: &str) -> PlanningDependency {
         PlanningDependency::new(
             PlanningStepId::new(from).expect("valid source"),
             PlanningStepId::new(to).expect("valid target"),
@@ -2113,14 +1707,9 @@ mod tests {
 
     #[test]
     fn planning_references_are_open_world() {
-        let reference = reference(
-            "future::quantum::agent::operation",
-        );
+        let reference = reference("future::quantum::agent::operation");
 
-        assert_eq!(
-            reference.as_str(),
-            "future::quantum::agent::operation"
-        );
+        assert_eq!(reference.as_str(), "future::quantum::agent::operation");
     }
 
     #[test]
@@ -2168,15 +1757,10 @@ mod tests {
 
     #[test]
     fn self_dependencies_are_rejected() {
-        let id = PlanningStepId::new("collect")
-            .expect("valid ID");
+        let id = PlanningStepId::new("collect").expect("valid ID");
 
         assert!(matches!(
-            PlanningDependency::new(
-                id.clone(),
-                id,
-                PlanningDependencyKind::Requires,
-            ),
+            PlanningDependency::new(id.clone(), id, PlanningDependencyKind::Requires,),
             Err(AgentPlanningError::SelfDependency(_))
         ));
     }
@@ -2211,8 +1795,7 @@ mod tests {
         plan.add_dependency(dependency("analyze", "report"))
             .expect("dependency");
 
-        let order = plan.topological_order()
-            .expect("valid ordering");
+        let order = plan.topological_order().expect("valid ordering");
 
         let positions: BTreeMap<_, _> = order
             .iter()
@@ -2220,13 +1803,9 @@ mod tests {
             .map(|(index, id)| (id.as_str(), index))
             .collect();
 
-        assert!(
-            positions["collect"] < positions["analyze"]
-        );
+        assert!(positions["collect"] < positions["analyze"]);
 
-        assert!(
-            positions["analyze"] < positions["report"]
-        );
+        assert!(positions["analyze"] < positions["report"]);
     }
 
     #[test]
@@ -2237,18 +1816,11 @@ mod tests {
         plan.add_step(step("alpha"));
         plan.add_step(step("middle"));
 
-        let order = plan.topological_order()
-            .expect("valid ordering");
+        let order = plan.topological_order().expect("valid ordering");
 
-        let names: Vec<_> = order
-            .iter()
-            .map(|id| id.as_str())
-            .collect();
+        let names: Vec<_> = order.iter().map(|id| id.as_str()).collect();
 
-        assert_eq!(
-            names,
-            vec!["alpha", "middle", "zeta"]
-        );
+        assert_eq!(names, vec!["alpha", "middle", "zeta"]);
     }
 
     #[test]
@@ -2290,18 +1862,14 @@ mod tests {
 
         let completed = BTreeSet::new();
 
-        let ready = plan.ready_steps(&completed)
-            .expect("ready steps");
+        let ready = plan.ready_steps(&completed).expect("ready steps");
 
         assert_eq!(ready.len(), 1);
         assert_eq!(ready[0].id().as_str(), "collect");
 
-        let completed = BTreeSet::from([
-            PlanningStepId::new("collect").expect("valid ID"),
-        ]);
+        let completed = BTreeSet::from([PlanningStepId::new("collect").expect("valid ID")]);
 
-        let ready = plan.ready_steps(&completed)
-            .expect("ready steps");
+        let ready = plan.ready_steps(&completed).expect("ready steps");
 
         assert_eq!(ready.len(), 1);
         assert_eq!(ready[0].id().as_str(), "analyze");
@@ -2313,24 +1881,19 @@ mod tests {
 
         plan.add_step(step("collect"));
 
-        let completed = BTreeSet::from([
-            PlanningStepId::new("collect").expect("valid ID"),
-        ]);
+        let completed = BTreeSet::from([PlanningStepId::new("collect").expect("valid ID")]);
 
-        assert!(
-            plan.ready_steps(&completed)
-                .expect("ready steps")
-                .is_empty()
-        );
+        assert!(plan
+            .ready_steps(&completed)
+            .expect("ready steps")
+            .is_empty());
     }
 
     #[test]
     fn unknown_completed_steps_are_rejected() {
         let plan = AgentPlan::new(name("research"));
 
-        let completed = BTreeSet::from([
-            PlanningStepId::new("unknown").expect("valid ID"),
-        ]);
+        let completed = BTreeSet::from([PlanningStepId::new("unknown").expect("valid ID")]);
 
         assert!(matches!(
             plan.ready_steps(&completed),
@@ -2342,10 +1905,7 @@ mod tests {
     fn duplicate_goal_names_are_rejected() {
         let mut plan = AgentPlan::new(name("research"));
 
-        plan.add_goal(PlanningGoal::new(
-            name("solve"),
-            reference("problem"),
-        ));
+        plan.add_goal(PlanningGoal::new(name("solve"), reference("problem")));
 
         plan.add_goal(PlanningGoal::new(
             name("solve"),
@@ -2365,16 +1925,11 @@ mod tests {
     fn planning_metadata_is_deterministic() {
         let mut plan = AgentPlan::new(name("research"));
 
-        plan.insert_metadata("zeta", "last")
-            .expect("metadata");
+        plan.insert_metadata("zeta", "last").expect("metadata");
 
-        plan.insert_metadata("alpha", "first")
-            .expect("metadata");
+        plan.insert_metadata("alpha", "first").expect("metadata");
 
-        let keys: Vec<_> = plan.metadata()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<_> = plan.metadata().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["alpha", "zeta"]);
     }
@@ -2394,11 +1949,9 @@ mod tests {
             reference("research_complete"),
         ));
 
-        let encoded = serde_json::to_string(&plan)
-            .expect("serialization");
+        let encoded = serde_json::to_string(&plan).expect("serialization");
 
-        let decoded: AgentPlan = serde_json::from_str(&encoded)
-            .expect("deserialization");
+        let decoded: AgentPlan = serde_json::from_str(&encoded).expect("deserialization");
 
         assert_eq!(decoded, plan);
         assert!(decoded.validate().is_ok());
@@ -2414,11 +1967,6 @@ mod tests {
         plan.add_dependency(dependency("input", "process"))
             .expect("dependency");
 
-        assert_eq!(
-            plan.topological_order()
-                .expect("ordering")
-                .len(),
-            2
-        );
+        assert_eq!(plan.topological_order().expect("ordering").len(), 2);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -184,18 +183,14 @@ pub enum FingerprintError {
 impl fmt::Display for FingerprintError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDomain => {
-                formatter.write_str("HDLIR fingerprint domain must not be empty")
-            }
+            Self::EmptyDomain => formatter.write_str("HDLIR fingerprint domain must not be empty"),
             Self::EmptyFieldTag => {
                 formatter.write_str("HDLIR fingerprint field tag must not be empty")
             }
-            Self::LengthNotRepresentable => formatter.write_str(
-                "HDLIR fingerprint byte length cannot be represented as u64",
-            ),
-            Self::TooManyFields => {
-                formatter.write_str("HDLIR fingerprint field count overflowed")
+            Self::LengthNotRepresentable => {
+                formatter.write_str("HDLIR fingerprint byte length cannot be represented as u64")
             }
+            Self::TooManyFields => formatter.write_str("HDLIR fingerprint field count overflowed"),
         }
     }
 }
@@ -236,8 +231,8 @@ impl FingerprintBuilder {
             return Err(FingerprintError::EmptyDomain);
         }
 
-        let domain_len = u64::try_from(domain.len())
-            .map_err(|_| FingerprintError::LengthNotRepresentable)?;
+        let domain_len =
+            u64::try_from(domain.len()).map_err(|_| FingerprintError::LengthNotRepresentable)?;
 
         let mut hasher = Sha256::new();
         hasher.update(PROTOCOL_PREFIX);
@@ -266,19 +261,15 @@ impl FingerprintBuilder {
     /// Returns an error if the tag is empty, either length cannot be encoded,
     /// or the field count would overflow. On error, the hasher remains
     /// unchanged.
-    pub fn write_field(
-        &mut self,
-        tag: &str,
-        value: &[u8],
-    ) -> Result<(), FingerprintError> {
+    pub fn write_field(&mut self, tag: &str, value: &[u8]) -> Result<(), FingerprintError> {
         if tag.is_empty() {
             return Err(FingerprintError::EmptyFieldTag);
         }
 
-        let tag_len = u64::try_from(tag.len())
-            .map_err(|_| FingerprintError::LengthNotRepresentable)?;
-        let value_len = u64::try_from(value.len())
-            .map_err(|_| FingerprintError::LengthNotRepresentable)?;
+        let tag_len =
+            u64::try_from(tag.len()).map_err(|_| FingerprintError::LengthNotRepresentable)?;
+        let value_len =
+            u64::try_from(value.len()).map_err(|_| FingerprintError::LengthNotRepresentable)?;
         let next_count = self
             .field_count
             .checked_add(1)
@@ -304,11 +295,7 @@ impl FingerprintBuilder {
     /// # Errors
     ///
     /// Returns the same errors as [`Self::write_field`].
-    pub fn write_str(
-        &mut self,
-        tag: &str,
-        value: &str,
-    ) -> Result<(), FingerprintError> {
+    pub fn write_str(&mut self, tag: &str, value: &str) -> Result<(), FingerprintError> {
         self.write_field(tag, value.as_bytes())
     }
 
@@ -317,11 +304,7 @@ impl FingerprintBuilder {
     /// # Errors
     ///
     /// Returns the same errors as [`Self::write_field`].
-    pub fn write_u64(
-        &mut self,
-        tag: &str,
-        value: u64,
-    ) -> Result<(), FingerprintError> {
+    pub fn write_u64(&mut self, tag: &str, value: u64) -> Result<(), FingerprintError> {
         self.write_field(tag, &value.to_be_bytes())
     }
 
@@ -331,11 +314,7 @@ impl FingerprintBuilder {
     /// # Errors
     ///
     /// Returns the same errors as [`Self::write_field`].
-    pub fn write_i64(
-        &mut self,
-        tag: &str,
-        value: i64,
-    ) -> Result<(), FingerprintError> {
+    pub fn write_i64(&mut self, tag: &str, value: i64) -> Result<(), FingerprintError> {
         self.write_field(tag, &value.to_be_bytes())
     }
 
@@ -344,11 +323,7 @@ impl FingerprintBuilder {
     /// # Errors
     ///
     /// Returns the same errors as [`Self::write_field`].
-    pub fn write_bool(
-        &mut self,
-        tag: &str,
-        value: bool,
-    ) -> Result<(), FingerprintError> {
+    pub fn write_bool(&mut self, tag: &str, value: bool) -> Result<(), FingerprintError> {
         self.write_field(tag, &[u8::from(value)])
     }
 
@@ -377,9 +352,7 @@ mod tests {
         let mut builder = FingerprintBuilder::new(domain).expect("valid test domain");
 
         for (tag, value) in fields {
-            builder
-                .write_field(tag, value)
-                .expect("valid test field");
+            builder.write_field(tag, value).expect("valid test field");
         }
 
         builder.finish()
@@ -415,38 +388,26 @@ mod tests {
 
     #[test]
     fn field_framing_prevents_concatenation_ambiguity() {
-        let first = fingerprint(
-            "test.domain",
-            &[("first", b"ab"), ("second", b"c")],
-        );
-        let second = fingerprint(
-            "test.domain",
-            &[("first", b"a"), ("second", b"bc")],
-        );
+        let first = fingerprint("test.domain", &[("first", b"ab"), ("second", b"c")]);
+        let second = fingerprint("test.domain", &[("first", b"a"), ("second", b"bc")]);
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn field_order_is_significant() {
-        let first = fingerprint(
-            "test.domain",
-            &[("alpha", b"1"), ("beta", b"2")],
-        );
-        let second = fingerprint(
-            "test.domain",
-            &[("beta", b"2"), ("alpha", b"1")],
-        );
+        let first = fingerprint("test.domain", &[("alpha", b"1"), ("beta", b"2")]);
+        let second = fingerprint("test.domain", &[("beta", b"2"), ("alpha", b"1")]);
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn empty_domain_is_rejected() {
-        assert_eq!(
+        assert!(matches!(
             FingerprintBuilder::new(""),
             Err(FingerprintError::EmptyDomain)
-        );
+        ));
     }
 
     #[test]
@@ -469,7 +430,9 @@ mod tests {
     #[test]
     fn integer_helpers_use_stable_encodings() {
         let mut first = FingerprintBuilder::new("test.numeric").expect("valid domain");
-        first.write_u64("count", 0x0102_0304_0506_0708).expect("valid field");
+        first
+            .write_u64("count", 0x0102_0304_0506_0708)
+            .expect("valid field");
         first.write_i64("offset", -1).expect("valid field");
         first.write_bool("enabled", true).expect("valid field");
 

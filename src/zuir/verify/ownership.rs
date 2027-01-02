@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -42,14 +41,13 @@
 //! operation-specific semantics. Unknown extension ownership events are
 //! reported rather than interpreted as core-language behavior.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
+use crate::zuir::ids::{BlockId, OperationId, RegionId};
 use crate::zuir::ir::{
-    CaptureMode, OwnershipCapabilities, OwnershipIndex, OwnershipKind,
-    OwnershipUse, OwnershipUseKind, RegionIsolation, ZuirBlock,
-    ZuirOperation, ZuirRegion,
+    CaptureMode, OwnershipCapabilities, OwnershipIndex, OwnershipKind, OwnershipUse,
+    OwnershipUseKind, RegionIsolation, ZuirBlock, ZuirOperation, ZuirRegion,
 };
 
 // =============================================================================
@@ -136,13 +134,13 @@ impl OwnershipVerificationReport {
 
     /// Whether this verifier found no issues.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -193,17 +191,14 @@ impl OwnershipVerificationReport {
 ///
 /// This function does not perform path-sensitive ownership-flow analysis.
 #[must_use]
-pub fn verify_ownership(
-    input: &OwnershipVerificationInput<'_>,
-) -> OwnershipVerificationReport {
+pub fn verify_ownership(input: &OwnershipVerificationInput<'_>) -> OwnershipVerificationReport {
     let mut report = OwnershipVerificationReport::default();
 
     let regions = index_regions(input.regions, &mut report);
     let blocks = index_blocks(input.blocks, &mut report);
     let operations = index_operations(input.operations, &mut report);
 
-    let operation_blocks =
-        index_operation_owners(input.blocks, &blocks, &mut report);
+    let operation_blocks = index_operation_owners(input.blocks, &blocks, &mut report);
 
     verify_index(input.ownership, &mut report);
     verify_contracts(input.ownership, &regions, &mut report);
@@ -291,10 +286,7 @@ fn index_operations<'a>(
         if index.insert(operation.id(), operation).is_some() {
             report.push(
                 "ZUIR-OWN-DUPLICATE-OPERATION",
-                format!(
-                    "operation {} is defined more than once",
-                    operation.id()
-                ),
+                format!("operation {} is defined more than once", operation.id()),
             );
         }
 
@@ -352,10 +344,7 @@ fn index_operation_owners(
 // Index and contract checks
 // =============================================================================
 
-fn verify_index(
-    ownership: &OwnershipIndex,
-    report: &mut OwnershipVerificationReport,
-) {
+fn verify_index(ownership: &OwnershipIndex, report: &mut OwnershipVerificationReport) {
     if let Err(error) = ownership.validate() {
         report.push(
             "ZUIR-OWN-INVALID-INDEX",
@@ -430,10 +419,7 @@ fn verify_region_captures(
             if region.isolation() == RegionIsolation::Isolated {
                 report.push(
                     "ZUIR-OWN-CAPTURE-IN-ISOLATED-REGION",
-                    format!(
-                        "isolated region {} captures value {value}",
-                        region.id()
-                    ),
+                    format!("isolated region {} captures value {value}", region.id()),
                 );
             }
 
@@ -451,19 +437,12 @@ fn verify_region_captures(
     }
 }
 
-fn capture_mode_is_allowed(
-    mode: CaptureMode,
-    capabilities: OwnershipCapabilities,
-) -> bool {
+const fn capture_mode_is_allowed(mode: CaptureMode, capabilities: OwnershipCapabilities) -> bool {
     match mode {
         CaptureMode::Read => {
-            capabilities.may_borrow_shared
-                || capabilities.may_copy
-                || capabilities.may_move
+            capabilities.may_borrow_shared || capabilities.may_copy || capabilities.may_move
         }
-        CaptureMode::Write => {
-            capabilities.may_borrow_exclusive || capabilities.may_move
-        }
+        CaptureMode::Write => capabilities.may_borrow_exclusive || capabilities.may_move,
         CaptureMode::Move => capabilities.may_move,
         CaptureMode::BorrowShared => capabilities.may_borrow_shared,
         CaptureMode::BorrowExclusive => capabilities.may_borrow_exclusive,
@@ -497,15 +476,12 @@ fn verify_recorded_uses(
             let Some(contract) = ownership.contract(usage.value) else {
                 report.push(
                     "ZUIR-OWN-USE-CONTRACT-MISSING",
-                    format!(
-                        "ownership event for value {} has no contract",
-                        usage.value
-                    ),
+                    format!("ownership event for value {} has no contract", usage.value),
                 );
                 continue;
             };
 
-            verify_event_capability(usage, contract.kind.clone(), contract.capabilities, report);
+            verify_event_capability(usage, &contract.kind, contract.capabilities, report);
 
             let Some(block) = blocks.get(&usage.block).copied() else {
                 report.push(
@@ -539,9 +515,7 @@ fn verify_recorded_uses(
                 );
             }
 
-            if operation_blocks.get(&usage.operation).copied()
-                != Some(usage.block)
-            {
+            if operation_blocks.get(&usage.operation).copied() != Some(usage.block) {
                 report.push(
                     "ZUIR-OWN-USE-BLOCK-MISMATCH",
                     format!(
@@ -554,32 +528,25 @@ fn verify_recorded_uses(
                 );
             }
 
-            verify_event_has_ir_evidence(
-                usage,
-                operation,
-                regions,
-                report,
-            );
+            verify_event_has_ir_evidence(usage, operation, regions, report);
         }
     }
 }
 
 fn verify_event_capability(
     usage: &OwnershipUse,
-    kind: OwnershipKind,
+    kind: &OwnershipKind,
     capabilities: OwnershipCapabilities,
     report: &mut OwnershipVerificationReport,
 ) {
     let permitted = match &usage.kind {
-        OwnershipUseKind::Read => {
-            capabilities.may_borrow_shared || capabilities.may_copy
-        }
+        OwnershipUseKind::Read => capabilities.may_borrow_shared || capabilities.may_copy,
         OwnershipUseKind::Write => capabilities.may_borrow_exclusive,
         OwnershipUseKind::Move => capabilities.may_move,
-        OwnershipUseKind::BorrowShared
-        | OwnershipUseKind::CaptureShared => capabilities.may_borrow_shared,
-        OwnershipUseKind::BorrowExclusive
-        | OwnershipUseKind::CaptureExclusive => {
+        OwnershipUseKind::BorrowShared | OwnershipUseKind::CaptureShared => {
+            capabilities.may_borrow_shared
+        }
+        OwnershipUseKind::BorrowExclusive | OwnershipUseKind::CaptureExclusive => {
             capabilities.may_borrow_exclusive
         }
         OwnershipUseKind::Drop => capabilities.may_drop,
@@ -615,12 +582,13 @@ fn verify_event_capability(
                 format!("linear value {} cannot be explicitly dropped", usage.value),
             );
         }
-        OwnershipKind::Borrowed { .. }
-            if matches!(usage.kind, OwnershipUseKind::Move) =>
-        {
+        OwnershipKind::Borrowed { .. } if matches!(usage.kind, OwnershipUseKind::Move) => {
             report.push(
                 "ZUIR-OWN-MOVE-BORROWED",
-                format!("borrowed value {} cannot be moved as an owned value", usage.value),
+                format!(
+                    "borrowed value {} cannot be moved as an owned value",
+                    usage.value
+                ),
             );
         }
         _ => {}

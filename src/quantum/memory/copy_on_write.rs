@@ -151,18 +151,9 @@ use std::sync::{Arc, RwLock};
 
 use super::errors::MemoryError;
 use super::state::{
-    ComplexAmplitude,
-    QuantumState,
-    StateCapabilities,
-    StateConsistency,
-    StateExecutionDomain,
-    StateLifecycle,
-    StateMetadata,
-    StateOperation,
-    StateOperationResult,
-    StateProbability,
-    StateResult,
-    StateStorageLocation,
+    ComplexAmplitude, QuantumState, StateCapabilities, StateConsistency, StateExecutionDomain,
+    StateLifecycle, StateMetadata, StateOperation, StateOperationResult, StateProbability,
+    StateResult, StateStorageLocation,
 };
 use super::types::{ByteCount, QubitCount, StateId};
 
@@ -230,6 +221,10 @@ impl CopyOnWriteState {
     /// Wraps an existing provider-neutral state.
     ///
     /// The state is validated before being exposed through the COW handle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_invariants` fails.
     pub fn new(state: Box<dyn QuantumState>) -> StateResult<Self> {
         state.validate_invariants()?;
 
@@ -242,16 +237,19 @@ impl CopyOnWriteState {
     ///
     /// This is an ownership diagnostic only. It is not the number of quantum
     /// states, QPUs, physical qubits, or backend replicas.
+    #[must_use]
     pub fn strong_handle_count(&self) -> usize {
         Arc::strong_count(&self.inner)
     }
 
     /// Returns whether this handle is the sole logical owner.
+    #[must_use]
     pub fn is_unique(&self) -> bool {
         Arc::strong_count(&self.inner) == 1
     }
 
     /// Returns whether this handle shares its state with another handle.
+    #[must_use]
     pub fn is_shared(&self) -> bool {
         !self.is_unique()
     }
@@ -260,10 +258,11 @@ impl CopyOnWriteState {
     ///
     /// The closure cannot mutate the provider and cannot retain the borrowed
     /// state beyond the call.
-    pub fn with_state<R>(
-        &self,
-        operation: impl FnOnce(&dyn QuantumState) -> R,
-    ) -> StateResult<R> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_lock` fails.
+    pub fn with_state<R>(&self, operation: impl FnOnce(&dyn QuantumState) -> R) -> StateResult<R> {
         let guard = self.read_lock()?;
         Ok(operation(guard.state.as_ref()))
     }
@@ -271,41 +270,73 @@ impl CopyOnWriteState {
     /// Returns a cloned metadata value.
     ///
     /// This clones metadata only. It never clones the quantum-state payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn metadata(&self) -> StateResult<StateMetadata> {
         self.with_state(|state| state.metadata().clone())
     }
 
     /// Returns the provider-neutral state identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn state_id(&self) -> StateResult<StateId> {
         self.with_state(|state| state.state_id())
     }
 
     /// Returns the number of logical qubits represented.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn qubit_count(&self) -> StateResult<QubitCount> {
         self.with_state(|state| state.qubit_count())
     }
 
     /// Returns the currently declared memory consumption.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn memory_bytes(&self) -> StateResult<ByteCount> {
         self.with_state(|state| state.memory_bytes())
     }
 
     /// Returns the representation name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn representation(&self) -> StateResult<String> {
         self.with_state(|state| state.representation().to_owned())
     }
 
     /// Returns the storage location.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn storage_location(&self) -> StateResult<StateStorageLocation> {
         self.with_state(|state| state.storage_location())
     }
 
     /// Returns the execution domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn execution_domain(&self) -> StateResult<StateExecutionDomain> {
         self.with_state(|state| state.execution_domain())
     }
 
     /// Returns the provider's capability set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn capabilities(&self) -> StateResult<StateCapabilities> {
         self.with_state(|state| state.capabilities())
     }
@@ -313,30 +344,46 @@ impl CopyOnWriteState {
     /// Returns whether the provider advertises provider-level state forking.
     ///
     /// This does not perform a fork.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn can_fork(&self) -> StateResult<bool> {
-        self.with_state(|state| {
-            state
-                .capabilities()
-                .contains(StateCapabilities::FORK)
-        })
+        self.with_state(|state| state.capabilities().contains(StateCapabilities::FORK))
     }
 
     /// Returns the current state lifecycle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn lifecycle(&self) -> StateResult<StateLifecycle> {
         self.with_state(|state| state.lifecycle())
     }
 
     /// Returns the current state consistency status.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn consistency(&self) -> StateResult<StateConsistency> {
         self.with_state(|state| state.consistency())
     }
 
     /// Returns whether the underlying state is ready for execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn is_ready(&self) -> StateResult<bool> {
         self.with_state(|state| state.is_ready())
     }
 
     /// Returns whether the underlying state is backend/QPU-native.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn is_backend_native(&self) -> StateResult<bool> {
         self.with_state(|state| state.is_backend_native())
     }
@@ -345,26 +392,29 @@ impl CopyOnWriteState {
     ///
     /// `Ok(None)` means the representation/provider does not expose amplitudes.
     /// It does not mean that the amplitude is zero.
-    pub fn amplitude(
-        &self,
-        basis_index: usize,
-    ) -> StateResult<Option<ComplexAmplitude>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `with_state` fails.
+    pub fn amplitude(&self, basis_index: usize) -> StateResult<Option<ComplexAmplitude>> {
         self.with_state(|state| state.amplitude(basis_index))?
     }
 
     /// Reads a computational-basis probability when supported.
-    pub fn probability(
-        &self,
-        basis_index: usize,
-    ) -> StateResult<Option<StateProbability>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `with_state` fails.
+    pub fn probability(&self, basis_index: usize) -> StateResult<Option<StateProbability>> {
         self.with_state(|state| state.probability(basis_index))?
     }
 
     /// Validates an operation without detaching or mutating the state.
-    pub fn validate_operation(
-        &self,
-        operation: &dyn StateOperation,
-    ) -> StateResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `with_state` fails.
+    pub fn validate_operation(&self, operation: &dyn StateOperation) -> StateResult<()> {
         self.with_state(|state| state.validate_operation(operation))?
     }
 
@@ -385,6 +435,14 @@ impl CopyOnWriteState {
     ///
     /// If the provider cannot fork, the original shared state remains
     /// untouched and the provider's error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_operation`, `ensure_private`, `write_lock` or `apply_operation` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn apply_operation(
         &mut self,
         operation: &dyn StateOperation,
@@ -413,6 +471,14 @@ impl CopyOnWriteState {
     ///
     /// If the closure succeeds, invariants are checked before the result is
     /// returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `ensure_private`, `write_lock` or `validate_invariants` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn with_mut<R>(
         &mut self,
         operation: impl FnOnce(&mut dyn QuantumState) -> StateResult<R>,
@@ -444,6 +510,10 @@ impl CopyOnWriteState {
     /// If it is already unique, this is a no-op.
     ///
     /// If it is shared, the underlying provider's `fork()` operation is used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn detach(&mut self) -> StateResult<()> {
         self.ensure_private()
     }
@@ -452,6 +522,7 @@ impl CopyOnWriteState {
     ///
     /// This is intentionally equivalent to `Clone`, and does not invoke
     /// `QuantumState::fork()`.
+    #[must_use]
     pub fn branch(&self) -> Self {
         self.clone()
     }
@@ -460,6 +531,10 @@ impl CopyOnWriteState {
     ///
     /// Unlike [`Self::branch`], this can allocate substantial resources and can
     /// fail for backend-native/QPU states.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `read_lock` or `fork` fails.
     pub fn fork_now(&self) -> StateResult<Self> {
         let guard = self.read_lock()?;
 
@@ -475,20 +550,23 @@ impl CopyOnWriteState {
     ///
     /// This does not compare quantum-state amplitudes or physical quantum
     /// states.
+    #[must_use]
     pub fn ptr_eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.inner, &other.inner)
     }
 
     /// Alias for [`Self::with_state`] intended for infrastructure/diagnostic
     /// code.
-    pub fn read<R>(
-        &self,
-        operation: impl FnOnce(&dyn QuantumState) -> R,
-    ) -> StateResult<R> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when reading fails.
+    pub fn read<R>(&self, operation: impl FnOnce(&dyn QuantumState) -> R) -> StateResult<R> {
         self.with_state(operation)
     }
 
     /// Returns the current logical handle count.
+    #[must_use]
     pub fn handle_count(&self) -> usize {
         self.strong_handle_count()
     }
@@ -516,34 +594,23 @@ impl CopyOnWriteState {
 
     /// Acquires a read lock and converts poisoning into the canonical memory
     /// error model.
-    fn read_lock(
-        &self,
-    ) -> StateResult<std::sync::RwLockReadGuard<'_, SharedState>> {
+    fn read_lock(&self) -> StateResult<std::sync::RwLockReadGuard<'_, SharedState>> {
         self.inner.read().map_err(|_| {
-            MemoryError::invariant_violation(
-                "quantum memory copy-on-write state lock was poisoned",
-            )
+            MemoryError::invariant_violation("quantum memory copy-on-write state lock was poisoned")
         })
     }
 
     /// Acquires a write lock and converts poisoning into the canonical memory
     /// error model.
-    fn write_lock(
-        &self,
-    ) -> StateResult<std::sync::RwLockWriteGuard<'_, SharedState>> {
+    fn write_lock(&self) -> StateResult<std::sync::RwLockWriteGuard<'_, SharedState>> {
         self.inner.write().map_err(|_| {
-            MemoryError::invariant_violation(
-                "quantum memory copy-on-write state lock was poisoned",
-            )
+            MemoryError::invariant_violation("quantum memory copy-on-write state lock was poisoned")
         })
     }
 }
 
 impl std::fmt::Debug for CopyOnWriteState {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let handle_count = self.strong_handle_count();
 
         match self.metadata() {
@@ -580,6 +647,7 @@ pub enum CopyOnWriteAction {
 
 impl CopyOnWriteAction {
     /// Determines the required mutation action without performing it.
+    #[must_use]
     pub fn for_handle(handle: &CopyOnWriteState) -> Self {
         if handle.is_unique() {
             Self::MutateInPlace
@@ -590,6 +658,7 @@ impl CopyOnWriteAction {
 }
 
 /// Returns the mutation action that would currently be required.
+#[must_use]
 pub fn planned_action(handle: &CopyOnWriteState) -> CopyOnWriteAction {
     CopyOnWriteAction::for_handle(handle)
 }

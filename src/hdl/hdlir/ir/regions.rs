@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -207,9 +206,7 @@ impl HdlirRegion {
             if !seen.contains(&entry_id) {
                 return Err(HdlirError::invalid_input(
                     "region.entry_block",
-                    format!(
-                        "entry block {entry_id} is not a member of region {id}"
-                    ),
+                    format!("entry block {entry_id} is not a member of region {id}"),
                 ));
             }
         }
@@ -250,7 +247,7 @@ impl HdlirRegion {
 
     /// Return the number of block references in this region.
     #[must_use]
-    pub fn block_count(&self) -> usize {
+    pub const fn block_count(&self) -> usize {
         self.blocks.len()
     }
 
@@ -259,7 +256,7 @@ impl HdlirRegion {
     /// An empty region is not inherently invalid. Its legality is determined
     /// by the owning operation's schema and the applicable dialect contract.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.blocks.is_empty()
     }
 
@@ -327,7 +324,9 @@ impl HdlirRegion {
     /// It is not the block's identity or a physical hardware position.
     #[must_use]
     pub fn position_of(&self, block_id: HdlirBlockId) -> Option<usize> {
-        self.blocks.iter().position(|candidate| *candidate == block_id)
+        self.blocks
+            .iter()
+            .position(|candidate| *candidate == block_id)
     }
 }
 
@@ -355,22 +354,15 @@ mod tests {
         )
         .expect("valid region");
 
-        assert_eq!(
-            region.blocks(),
-            &[block_id(8), block_id(3), block_id(5)]
-        );
+        assert_eq!(region.blocks(), &[block_id(8), block_id(3), block_id(5)]);
         assert_eq!(region.position_of(block_id(3)), Some(1));
         assert!(region.validate_structure().is_ok());
     }
 
     #[test]
     fn accepts_an_empty_region() {
-        let region = HdlirRegion::new(
-            region_id(1),
-            HdlirRegionKind::Structural,
-            Vec::new(),
-        )
-        .expect("empty region is structurally representable");
+        let region = HdlirRegion::new(region_id(1), HdlirRegionKind::Structural, Vec::new())
+            .expect("empty region is structurally representable");
 
         assert!(region.is_empty());
         assert_eq!(region.block_count(), 0);
@@ -434,9 +426,8 @@ mod tests {
             QualifiedName::parse("vendor.pipeline").expect("valid qualified name"),
         );
 
-        let region =
-            HdlirRegion::new(region_id(1), kind, vec![block_id(1)])
-                .expect("custom region kind is representable");
+        let region = HdlirRegion::new(region_id(1), kind, vec![block_id(1)])
+            .expect("custom region kind is representable");
 
         assert!(region.validate_structure().is_ok());
     }
@@ -458,12 +449,8 @@ mod tests {
 
     #[test]
     fn region_identity_is_preserved() {
-        let region = HdlirRegion::new(
-            region_id(42),
-            HdlirRegionKind::Process,
-            Vec::new(),
-        )
-        .expect("valid region");
+        let region = HdlirRegion::new(region_id(42), HdlirRegionKind::Process, Vec::new())
+            .expect("valid region");
 
         assert_eq!(region.id(), region_id(42));
     }

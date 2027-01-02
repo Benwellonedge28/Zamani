@@ -1234,11 +1234,11 @@ qualifiedName
  * No finite generic-parameter limit is encoded.
  */
 genericParameters
-    : LESS_THAN
+    : LESS
       genericParameter
       (COMMA genericParameter)*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 

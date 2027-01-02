@@ -43,10 +43,10 @@
 use std::str::FromStr;
 
 use crate::frontend::parser::compatibility::{
-    CompatibilityCode, CompatibilityPolicy, CompatibilityRegistry,
-    CompatibilityRegistryError, CompatibilitySeverity, DeprecationPolicy,
-    FeatureDisposition, FeatureId, FeatureIdError, FeatureRule, FeatureStatus,
-    FeatureUse, LanguageVersion, UnknownFeaturePolicy, VersionParseError,
+    CompatibilityCode, CompatibilityPolicy, CompatibilityRegistry, CompatibilityRegistryError,
+    CompatibilitySeverity, DeprecationPolicy, FeatureDisposition, FeatureId, FeatureIdError,
+    FeatureRule, FeatureStatus, FeatureUse, LanguageVersion, UnknownFeaturePolicy,
+    VersionParseError,
 };
 
 fn version(value: &str) -> LanguageVersion {
@@ -65,10 +65,7 @@ fn conservative(value: &str) -> CompatibilityPolicy {
     CompatibilityPolicy::conservative(version(value))
 }
 
-fn register(
-    registry: &mut CompatibilityRegistry,
-    rule: FeatureRule,
-) {
+fn register(registry: &mut CompatibilityRegistry, rule: FeatureRule) {
     registry
         .register(rule)
         .expect("test compatibility rule must be valid and unique");
@@ -242,15 +239,12 @@ fn duplicate_feature_registration_is_rejected_atomically() {
 
 #[test]
 fn feature_rules_preserve_their_declared_metadata() {
-    let rule = FeatureRule::new(
-        feature("vendor.operation"),
-        FeatureStatus::Experimental,
-    )
-    .introduced_in(version("1.2.0"))
-    .deprecated_in(version("1.8.0"))
-    .removed_in(version("2.0.0"))
-    .replacement("vendor.replacement")
-    .description("An example extension feature.");
+    let rule = FeatureRule::new(feature("vendor.operation"), FeatureStatus::Experimental)
+        .introduced_in(version("1.2.0"))
+        .deprecated_in(version("1.8.0"))
+        .removed_in(version("2.0.0"))
+        .replacement("vendor.replacement")
+        .description("An example extension feature.");
 
     assert_eq!(rule.id().as_str(), "vendor.operation");
     assert_eq!(rule.status(), FeatureStatus::Experimental);
@@ -287,7 +281,10 @@ fn introduction_version_is_inclusive() {
     );
 
     assert!(before.has_errors());
-    assert_eq!(before.issues()[0].code(), CompatibilityCode::FeatureNotIntroduced);
+    assert_eq!(
+        before.issues()[0].code(),
+        CompatibilityCode::FeatureNotIntroduced
+    );
     assert!(at.is_compatible());
     assert!(after.is_compatible());
 }
@@ -333,23 +330,19 @@ fn introduction_and_removal_boundaries_are_not_lexicographic() {
             .removed_in(version("2.0.0")),
     );
 
-    assert!(
-        registry
-            .check(
-                &FeatureUse::new(feature("core.version_boundary")),
-                &conservative("1.9.99"),
-            )
-            .has_errors()
-    );
+    assert!(registry
+        .check(
+            &FeatureUse::new(feature("core.version_boundary")),
+            &conservative("1.9.99"),
+        )
+        .has_errors());
 
-    assert!(
-        registry
-            .check(
-                &FeatureUse::new(feature("core.version_boundary")),
-                &conservative("1.10.0"),
-            )
-            .is_compatible()
-    );
+    assert!(registry
+        .check(
+            &FeatureUse::new(feature("core.version_boundary")),
+            &conservative("1.10.0"),
+        )
+        .is_compatible());
 }
 
 #[test]
@@ -364,10 +357,7 @@ fn unknown_features_are_rejected_by_conservative_policy() {
     assert!(report.has_errors());
     assert_eq!(report.error_count(), 1);
     assert_eq!(report.issues()[0].code(), CompatibilityCode::UnknownFeature);
-    assert_eq!(
-        report.issues()[0].severity(),
-        CompatibilitySeverity::Error
-    );
+    assert_eq!(report.issues()[0].severity(), CompatibilitySeverity::Error);
 }
 
 #[test]
@@ -377,18 +367,19 @@ fn unknown_feature_policy_can_warn_or_allow_explicitly() {
 
     let warning = registry.check(
         &use_site,
-        &conservative("1.0.0")
-            .with_unknown_feature_policy(UnknownFeaturePolicy::Warn),
+        &conservative("1.0.0").with_unknown_feature_policy(UnknownFeaturePolicy::Warn),
     );
 
     assert!(!warning.has_errors());
     assert_eq!(warning.warning_count(), 1);
-    assert_eq!(warning.issues()[0].code(), CompatibilityCode::UnknownFeature);
+    assert_eq!(
+        warning.issues()[0].code(),
+        CompatibilityCode::UnknownFeature
+    );
 
     let allowed = registry.check(
         &use_site,
-        &conservative("1.0.0")
-            .with_unknown_feature_policy(UnknownFeaturePolicy::Allow),
+        &conservative("1.0.0").with_unknown_feature_policy(UnknownFeaturePolicy::Allow),
     );
 
     assert!(allowed.is_compatible());
@@ -453,12 +444,10 @@ fn deprecation_policy_can_allow_warn_or_reject() {
         &conservative("1.0.0").with_deprecation_policy(DeprecationPolicy::Reject),
     );
     assert!(rejected.has_errors());
-    assert!(
-        rejected
-            .issues()
-            .iter()
-            .any(|issue| issue.code() == CompatibilityCode::DeprecatedSyntaxRejected)
-    );
+    assert!(rejected
+        .issues()
+        .iter()
+        .any(|issue| issue.code() == CompatibilityCode::DeprecatedSyntaxRejected));
 }
 
 #[test]
@@ -498,7 +487,7 @@ fn rejected_lifecycle_states_fail_under_conservative_policy() {
         FeatureStatus::Rejected,
     ] {
         let id = format!("test.lifecycle.{status:?}").to_lowercase();
-        register(&mut registry, FeatureRule::new(feature(id), status));
+        register(&mut registry, FeatureRule::new(feature(&id), status));
     }
 
     let uses = [
@@ -523,15 +512,10 @@ fn lifecycle_disposition_can_be_overridden_by_explicit_policy() {
         FeatureRule::new(feature("extension.preview"), FeatureStatus::Experimental),
     );
 
-    let policy = conservative("1.0.0").with_status_disposition(
-        FeatureStatus::Experimental,
-        FeatureDisposition::Allow,
-    );
+    let policy = conservative("1.0.0")
+        .with_status_disposition(FeatureStatus::Experimental, FeatureDisposition::Allow);
 
-    let report = registry.check(
-        &FeatureUse::new(feature("extension.preview")),
-        &policy,
-    );
+    let report = registry.check(&FeatureUse::new(feature("extension.preview")), &policy);
 
     assert!(report.is_compatible());
     assert!(report.issues().is_empty());
@@ -557,8 +541,8 @@ fn invalid_lifecycle_version_order_is_rejected() {
 fn empty_replacement_metadata_is_rejected() {
     let mut registry = CompatibilityRegistry::new();
 
-    let invalid = FeatureRule::new(feature("legacy.syntax"), FeatureStatus::Deprecated)
-        .replacement(" ");
+    let invalid =
+        FeatureRule::new(feature("legacy.syntax"), FeatureStatus::Deprecated).replacement(" ");
 
     assert!(matches!(
         registry.register(invalid),
@@ -574,7 +558,10 @@ fn source_ranges_are_half_open_and_preserved_exactly() {
 
     register(
         &mut registry,
-        FeatureRule::new(feature("extension.experimental"), FeatureStatus::Experimental),
+        FeatureRule::new(
+            feature("extension.experimental"),
+            FeatureStatus::Experimental,
+        ),
     );
 
     for range in [0..0, 0..1, 7..19, 1_000..1_001] {
@@ -594,7 +581,10 @@ fn missing_source_ranges_are_supported_for_non_source_checks() {
 
     register(
         &mut registry,
-        FeatureRule::new(feature("extension.experimental"), FeatureStatus::Experimental),
+        FeatureRule::new(
+            feature("extension.experimental"),
+            FeatureStatus::Experimental,
+        ),
     );
 
     let report = registry.check(
@@ -634,7 +624,7 @@ fn multiple_feature_findings_are_sorted_deterministically() {
         first
             .issues()
             .iter()
-            .map(|issue| issue.source_range())
+            .map(super::super::compatibility::CompatibilityIssue::source_range)
             .collect::<Vec<_>>(),
         vec![Some(2..8), Some(15..20), Some(40..45)]
     );
@@ -662,7 +652,7 @@ fn repeated_feature_uses_remain_separate_findings() {
         report
             .issues()
             .iter()
-            .map(|issue| issue.source_range())
+            .map(super::super::compatibility::CompatibilityIssue::source_range)
             .collect::<Vec<_>>(),
         vec![Some(1..4), Some(10..13), Some(20..23)]
     );
@@ -671,10 +661,7 @@ fn repeated_feature_uses_remain_separate_findings() {
 #[test]
 fn empty_feature_use_list_is_compatible() {
     let registry = CompatibilityRegistry::new();
-    let report = registry.check_all(
-        std::iter::empty::<&FeatureUse>(),
-        &conservative("1.0.0"),
-    );
+    let report = registry.check_all(std::iter::empty::<&FeatureUse>(), &conservative("1.0.0"));
 
     assert!(report.is_compatible());
     assert!(!report.has_errors());

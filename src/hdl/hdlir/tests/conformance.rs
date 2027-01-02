@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -97,6 +96,10 @@ use std::path::{Path, PathBuf};
 /// corresponding production implementation currently exists.
 #[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
+#[allow(
+    dead_code,
+    reason = "the stage vocabulary stays complete for conformance suites that add cases"
+)]
 pub enum ConformanceStage {
     /// Repository specifications and module ownership boundaries.
     RepositoryContract,
@@ -183,6 +186,10 @@ pub enum Observation {
 impl Observation {
     /// Return `true` only when the operation completed successfully.
     #[must_use]
+    #[allow(
+        dead_code,
+        reason = "part of the result vocabulary that suites use when they add cases"
+    )]
     pub const fn is_accepted(&self) -> bool {
         matches!(self, Self::Accepted)
     }
@@ -513,10 +520,7 @@ mod tests {
         }
     }
 
-    fn case(
-        id: &str,
-        expected: ExpectedOutcome,
-    ) -> ConformanceCase {
+    fn case(id: &str, expected: ExpectedOutcome) -> ConformanceCase {
         ConformanceCase::new(
             id,
             ConformanceStage::Verification,
@@ -602,11 +606,9 @@ mod tests {
             },
         };
 
-        let report = run_conformance_suite(
-            &adapter,
-            &[case("valid-design", ExpectedOutcome::Accept)],
-        )
-        .expect("suite definition must be valid");
+        let report =
+            run_conformance_suite(&adapter, &[case("valid-design", ExpectedOutcome::Accept)])
+                .expect("suite definition must be valid");
 
         assert_eq!(report.passed(), 0);
         assert_eq!(report.failed(), 1);
@@ -679,11 +681,9 @@ mod tests {
             },
         };
 
-        let report = run_conformance_suite(
-            &adapter,
-            &[case("adapter-health", ExpectedOutcome::Reject)],
-        )
-        .expect("suite definition must be valid");
+        let report =
+            run_conformance_suite(&adapter, &[case("adapter-health", ExpectedOutcome::Reject)])
+                .expect("suite definition must be valid");
 
         assert_eq!(report.failed(), 1);
         assert_eq!(report.operational_failures().count(), 1);
@@ -728,8 +728,7 @@ mod tests {
             case("third", ExpectedOutcome::Accept),
         ];
 
-        let report =
-            run_conformance_suite(&AcceptAll, &cases).expect("valid suite");
+        let report = run_conformance_suite(&AcceptAll, &cases).expect("valid suite");
 
         let ids: Vec<_> = report
             .results()
@@ -761,33 +760,25 @@ mod tests {
     fn outcome_matching_is_exact_by_category() {
         assert!(Observation::Accepted.matches(ExpectedOutcome::Accept));
 
-        assert!(
-            Observation::Rejected {
-                diagnostic_codes: Vec::new()
-            }
-            .matches(ExpectedOutcome::Reject)
-        );
+        assert!(Observation::Rejected {
+            diagnostic_codes: Vec::new()
+        }
+        .matches(ExpectedOutcome::Reject));
 
-        assert!(
-            Observation::Incomplete {
-                reason: "budget".to_owned()
-            }
-            .matches(ExpectedOutcome::Incomplete)
-        );
+        assert!(Observation::Incomplete {
+            reason: "budget".to_owned()
+        }
+        .matches(ExpectedOutcome::Incomplete));
 
-        assert!(
-            Observation::Unsupported {
-                feature: "extension".to_owned()
-            }
-            .matches(ExpectedOutcome::Unsupported)
-        );
+        assert!(Observation::Unsupported {
+            feature: "extension".to_owned()
+        }
+        .matches(ExpectedOutcome::Unsupported));
 
-        assert!(
-            !Observation::Failed {
-                reason: "infrastructure".to_owned()
-            }
-            .matches(ExpectedOutcome::Reject)
-        );
+        assert!(!Observation::Failed {
+            reason: "infrastructure".to_owned()
+        }
+        .matches(ExpectedOutcome::Reject));
     }
 
     // -------------------------------------------------------------------------
@@ -891,7 +882,8 @@ mod tests {
 
         assert!(
             manifest.lines().any(|line| {
-                line.trim().strip_prefix("rust-version")
+                line.trim()
+                    .strip_prefix("rust-version")
                     .is_some_and(|value| value.trim() == "= \"1.97\"" || value.trim() == "\"1.97\"")
             }),
             "Cargo.toml must declare the audited Rust baseline"

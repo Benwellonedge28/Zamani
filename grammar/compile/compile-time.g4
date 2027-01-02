@@ -339,7 +339,7 @@ compileTimeSelectionPattern
  */
 
 compileTimeRequirement
-    : COMPILE REQUIRE expression SEMI?
+    : COMPILE REQUIRE expression SEMICOLON?
     ;
 
 
@@ -359,7 +359,7 @@ compileTimeRequirement
  */
 
 compileTimeAssertion
-    : COMPILE ASSERT LPAREN expression RPAREN SEMI?
+    : COMPILE ASSERT LPAREN expression RPAREN SEMICOLON?
     ;
 
 
@@ -386,7 +386,7 @@ compileTimeAssertion
  */
 
 compileTimeSpecialization
-    : COMPILE SPECIALIZE LPAREN expression RPAREN SEMI?
+    : COMPILE SPECIALIZE LPAREN expression RPAREN SEMICOLON?
     ;
 
 
@@ -457,7 +457,7 @@ compileTimeConfigurationElse
 compileTimeOption
     : COMPILE OPTION identifier
       (ASSIGN expression)?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -472,7 +472,7 @@ compileTimeOption
  */
 
 compileTimeAttribute
-    : COMPILE ATTRIBUTE identifier
+    : COMPILE ATTRIBUTE_KW identifier
       (LPAREN argumentList? RPAREN)?
     ;
 
@@ -492,7 +492,7 @@ compileTimeAttribute
  */
 
 compileTimeInclude
-    : COMPILE INCLUDE STRING_LITERAL SEMI?
+    : COMPILE INCLUDE STRING SEMICOLON?
     ;
 
 

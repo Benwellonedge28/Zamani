@@ -123,7 +123,9 @@
 //!
 //! The only finite sets are mathematical Pauli operators:
 //!
-//!     I, X, Y, Z
+//! ```text
+//! I, X, Y, Z
+//! ```
 //!
 //! and the finite Pauli frame on the operands of one selected operation.
 //!
@@ -138,9 +140,11 @@
 //!
 //! A caller may supply a seed. Identical:
 //!
-//!     seed
-//!     configuration
-//!     operation sequence
+//! ```text
+//! seed
+//! configuration
+//! operation sequence
+//! ```
 //!
 //! produces identical plans.
 //!
@@ -158,16 +162,18 @@
 //!
 //! Currently supported:
 //!
-//!     I
-//!     X
-//!     Y
-//!     Z
-//!     H
-//!     S
-//!     Sdg
-//!     CX
-//!     CZ
-//!     SWAP
+//! ```text
+//! I
+//! X
+//! Y
+//! Z
+//! H
+//! S
+//! Sdg
+//! CX
+//! CZ
+//! SWAP
+//! ```
 //!
 //! The implementation deliberately does NOT pretend that an arbitrary
 //! non-Clifford GateKind can be Pauli-twirled using an incorrect correction.
@@ -197,10 +203,9 @@ use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::qubit::QubitId;
 
 use super::strategy::{
-    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy,
-    OverheadDimension, OverheadLevel, StrategyContext, StrategyDescriptor,
-    StrategyEvaluation, StrategyFamily, StrategyId, StrategyPhase,
-    StrategyRequirement, StrategyVersion,
+    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy, OverheadDimension,
+    OverheadLevel, StrategyContext, StrategyDescriptor, StrategyEvaluation, StrategyFamily,
+    StrategyId, StrategyPhase, StrategyRequirement, StrategyVersion,
 };
 
 // ============================================================================
@@ -211,12 +216,10 @@ use super::strategy::{
 pub const TWIRLING_STRATEGY_ID: &str = "randomized_twirling";
 
 /// Stable strategy semantic version.
-pub const TWIRLING_STRATEGY_VERSION: StrategyVersion =
-    StrategyVersion::new(1, 0, 0);
+pub const TWIRLING_STRATEGY_VERSION: StrategyVersion = StrategyVersion::new(1, 0, 0);
 
 /// Stable configuration schema identifier.
-pub const TWIRLING_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.twirling";
+pub const TWIRLING_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.twirling";
 
 /// Configuration schema version.
 pub const TWIRLING_SCHEMA_VERSION: u16 = 1;
@@ -313,20 +316,24 @@ impl fmt::Display for TwirlingError {
                 formatter.write_str("twirling requires at least one randomization")
             }
 
-            Self::InvalidSeed => {
-                formatter.write_str("invalid twirling seed")
-            }
+            Self::InvalidSeed => formatter.write_str("invalid twirling seed"),
 
             Self::EmptyOperation => {
                 formatter.write_str("twirling operation contains no logical qubits")
             }
 
             Self::UnsupportedGate { gate } => {
-                write!(formatter, "gate {gate:?} is not supported by exact Pauli twirling")
+                write!(
+                    formatter,
+                    "gate {gate:?} is not supported by exact Pauli twirling"
+                )
             }
 
             Self::NonUnitaryGate { gate } => {
-                write!(formatter, "gate {gate:?} is not unitary and cannot be twirled")
+                write!(
+                    formatter,
+                    "gate {gate:?} is not unitary and cannot be twirled"
+                )
             }
 
             Self::InvalidOperandCount {
@@ -350,15 +357,10 @@ impl fmt::Display for TwirlingError {
                 formatter.write_str("generated Pauli gate violates canonical IR invariants")
             }
 
-            Self::InvalidPlan => {
-                formatter.write_str("twirling plan is internally inconsistent")
-            }
+            Self::InvalidPlan => formatter.write_str("twirling plan is internally inconsistent"),
 
-            Self::SemanticMismatch => {
-                formatter.write_str(
-                    "twirling transformation does not preserve ideal logical semantics",
-                )
-            }
+            Self::SemanticMismatch => formatter
+                .write_str("twirling transformation does not preserve ideal logical semantics"),
 
             Self::ResourceConstraintViolation { requested } => write!(
                 formatter,
@@ -394,7 +396,7 @@ pub enum Pauli {
 }
 
 impl Pauli {
-    /// Returns the canonical GateKind corresponding to this Pauli.
+    /// Returns the canonical `GateKind` corresponding to this Pauli.
     #[must_use]
     pub const fn gate_kind(self) -> Option<GateKind> {
         match self {
@@ -473,6 +475,10 @@ impl PauliFrame {
     ///
     /// - non-empty qubit identity;
     /// - duplicate qubit identities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated frame contains a duplicate logical qubit.
     pub fn new<I>(entries: I) -> TwirlingResult<Self>
     where
         I: IntoIterator<Item = (QubitId, Pauli)>,
@@ -522,6 +528,10 @@ impl PauliFrame {
     /// Converts the frame into canonical Pauli gates.
     ///
     /// Identity elements intentionally produce no Gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated insertion could not be constructed using canonical IR; or when `simple` fails.
     pub fn to_gates(&self) -> TwirlingResult<Vec<Gate>> {
         let mut gates = Vec::new();
 
@@ -545,7 +555,7 @@ impl PauliFrame {
 /// Deterministic, non-cryptographic generator used only for reproducible
 /// twirling plan construction.
 ///
-/// SplitMix64 is used because it has:
+/// `SplitMix64` is used because it has:
 ///
 /// - no external dependency;
 /// - deterministic behavior;
@@ -568,16 +578,14 @@ impl TwirlingRng {
 
     /// Advances the generator.
     #[must_use]
-    pub fn next_u64(&mut self) -> u64 {
+    pub const fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
@@ -585,6 +593,14 @@ impl TwirlingRng {
     /// Generates an unbiased value in `[0, upper)`.
     ///
     /// Rejection sampling avoids modulo bias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A seed is invalid for the selected configuration.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn gen_below(&mut self, upper: u64) -> TwirlingResult<u64> {
         if upper == 0 {
             return Err(TwirlingError::InvalidSeed);
@@ -602,6 +618,10 @@ impl TwirlingRng {
     }
 
     /// Selects one of the four Pauli operators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when `gen_below` fails.
     pub fn random_pauli(&mut self) -> TwirlingResult<Pauli> {
         match self.gen_below(4)? {
             0 => Ok(Pauli::I),
@@ -656,21 +676,18 @@ impl Default for TwirlingConfig {
             seed: Some(0),
             record_randomness_provenance: true,
             scope: MitigationScope::Program,
-            enabled_gates: Arc::from([
-                GateKind::CX,
-                GateKind::CZ,
-                GateKind::SWAP,
-            ]),
+            enabled_gates: Arc::from([GateKind::CX, GateKind::CZ, GateKind::SWAP]),
         }
     }
 }
 
 impl TwirlingConfig {
     /// Creates a validated configuration.
-    pub fn new(
-        num_randomizations: usize,
-        seed: Option<u64>,
-    ) -> TwirlingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested.
+    pub fn new(num_randomizations: usize, seed: Option<u64>) -> TwirlingResult<Self> {
         if num_randomizations == 0 {
             return Err(TwirlingError::ZeroRandomizations);
         }
@@ -683,8 +700,9 @@ impl TwirlingConfig {
     }
 
     /// Adds a gate kind to the twirling set.
+    #[must_use]
     pub fn with_gate(mut self, gate: GateKind) -> Self {
-        if !self.enabled_gates.iter().any(|candidate| *candidate == gate) {
+        if !self.enabled_gates.contains(&gate) {
             let mut gates = self.enabled_gates.to_vec();
             gates.push(gate);
             self.enabled_gates = gates.into();
@@ -694,6 +712,7 @@ impl TwirlingConfig {
     }
 
     /// Replaces the twirling gate set.
+    #[must_use]
     pub fn with_gates<I>(mut self, gates: I) -> Self
     where
         I: IntoIterator<Item = GateKind>,
@@ -703,16 +722,15 @@ impl TwirlingConfig {
     }
 
     /// Replaces the logical mitigation scope.
+    #[must_use]
     pub fn with_scope(mut self, scope: MitigationScope) -> Self {
         self.scope = scope;
         self
     }
 
     /// Enables or disables provenance recording.
-    pub fn with_randomness_provenance(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_randomness_provenance(mut self, enabled: bool) -> Self {
         self.record_randomness_provenance = enabled;
         self
     }
@@ -740,6 +758,14 @@ impl TwirlingInsertion {
     }
 
     /// Converts the insertion to a canonical Gate when it is non-identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A generated insertion could not be constructed using canonical IR.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn to_gate(&self) -> TwirlingResult<Option<Gate>> {
         match self.pauli.gate_kind() {
             Some(kind) => Gate::simple(kind, vec![self.qubit])
@@ -773,11 +799,19 @@ pub struct TwirlingVariant {
 
 impl TwirlingVariant {
     /// Returns all canonical gates to insert before the selected operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the input violates this function's preconditions.
     pub fn before_gates(&self) -> TwirlingResult<Vec<Gate>> {
         self.before.to_gates()
     }
 
     /// Returns all canonical gates to insert after the selected operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the input violates this function's preconditions.
     pub fn after_gates(&self) -> TwirlingResult<Vec<Gate>> {
         self.after.to_gates()
     }
@@ -842,11 +876,19 @@ pub struct PauliTwirling {
 
 impl PauliTwirling {
     /// Constructs the default production strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when the arguments are invalid.
     pub fn new() -> TwirlingResult<Self> {
         Self::with_config(TwirlingConfig::default())
     }
 
     /// Constructs a strategy from validated configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested; the strategy identity could not be constructed.
     pub fn with_config(config: TwirlingConfig) -> TwirlingResult<Self> {
         if config.num_randomizations == 0 {
             return Err(TwirlingError::ZeroRandomizations);
@@ -872,22 +914,10 @@ impl PauliTwirling {
                 StrategyRequirement::ScopedExecution,
             ]),
             expected_overhead: Arc::from([
-                ExpectedOverhead::new(
-                    OverheadDimension::Executions,
-                    OverheadLevel::Medium,
-                ),
-                ExpectedOverhead::new(
-                    OverheadDimension::Variants,
-                    OverheadLevel::Medium,
-                ),
-                ExpectedOverhead::new(
-                    OverheadDimension::QuantumOperations,
-                    OverheadLevel::Low,
-                ),
-                ExpectedOverhead::new(
-                    OverheadDimension::ClassicalComputation,
-                    OverheadLevel::Low,
-                ),
+                ExpectedOverhead::new(OverheadDimension::Executions, OverheadLevel::Medium),
+                ExpectedOverhead::new(OverheadDimension::Variants, OverheadLevel::Medium),
+                ExpectedOverhead::new(OverheadDimension::QuantumOperations, OverheadLevel::Low),
+                ExpectedOverhead::new(OverheadDimension::ClassicalComputation, OverheadLevel::Low),
                 ExpectedOverhead::new(
                     OverheadDimension::StatisticalSampling,
                     OverheadLevel::Medium,
@@ -897,36 +927,34 @@ impl PauliTwirling {
             requires_explicit_authorization: false,
         };
 
-        Ok(Self {
-            descriptor,
-            config,
-        })
+        Ok(Self { descriptor, config })
     }
 
     /// Returns immutable configuration.
     #[must_use]
-    pub fn config(&self) -> &TwirlingConfig {
+    pub const fn config(&self) -> &TwirlingConfig {
         &self.config
     }
 
     /// Returns the stable descriptor.
     #[must_use]
-    pub fn descriptor_ref(&self) -> &StrategyDescriptor {
+    pub const fn descriptor_ref(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
     /// Returns whether a gate is explicitly enabled.
     #[must_use]
     pub fn supports_gate(&self, gate: GateKind) -> bool {
-        self.config
-            .enabled_gates
-            .iter()
-            .any(|candidate| *candidate == gate)
+        self.config.enabled_gates.contains(&gate)
     }
 
     /// Builds one logically equivalent twirling plan for a canonical gate.
     ///
     /// This method does not mutate the gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwirlingError`] when `validate_gate`, `random_frame` or `conjugate_frame` fails.
     pub fn plan_gate(&self, gate: &Gate) -> TwirlingResult<TwirlingPlan> {
         self.validate_gate(gate)?;
 
@@ -965,11 +993,11 @@ impl PauliTwirling {
     }
 
     /// Generates one frame for the selected gate.
-    fn random_frame(
-        &self,
-        gate: &Gate,
-        rng: &mut TwirlingRng,
-    ) -> TwirlingResult<PauliFrame> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn random_frame(&self, gate: &Gate, rng: &mut TwirlingRng) -> TwirlingResult<PauliFrame> {
         let mut entries = Vec::with_capacity(gate.qubits().len());
 
         for qubit in gate.qubits().iter().copied() {
@@ -986,15 +1014,11 @@ impl PauliTwirling {
         }
 
         if !gate.kind().is_unitary() {
-            return Err(TwirlingError::NonUnitaryGate {
-                gate: gate.kind(),
-            });
+            return Err(TwirlingError::NonUnitaryGate { gate: gate.kind() });
         }
 
         if !self.supports_gate(gate.kind()) {
-            return Err(TwirlingError::UnsupportedGate {
-                gate: gate.kind(),
-            });
+            return Err(TwirlingError::UnsupportedGate { gate: gate.kind() });
         }
 
         match gate.kind().operand_count() {
@@ -1055,9 +1079,7 @@ impl MitigationStrategy for PauliTwirling {
             );
         }
 
-        if self.config.record_randomness_provenance
-            && !context.randomness_provenance_available
-        {
+        if self.config.record_randomness_provenance && !context.randomness_provenance_available {
             return StrategyEvaluation::new(
                 descriptor,
                 Applicability::RequiresCapabilityValidation,
@@ -1073,11 +1095,7 @@ impl MitigationStrategy for PauliTwirling {
             );
         }
 
-        StrategyEvaluation::new(
-            descriptor,
-            Applicability::Applicable,
-            Vec::new(),
-        )
+        StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
     }
 }
 
@@ -1085,16 +1103,13 @@ impl MitigationStrategy for PauliTwirling {
 // Scope validation
 // ============================================================================
 
-fn validate_scope(
-    scope: &MitigationScope,
-    gate: &Gate,
-) -> TwirlingResult<()> {
+fn validate_scope(scope: &MitigationScope, gate: &Gate) -> TwirlingResult<()> {
     match scope {
         MitigationScope::Program | MitigationScope::Execution => Ok(()),
 
         MitigationScope::LogicalQubits(qubits) => {
-            for gate_qubit in gate.qubits().iter().copied() {
-                if !qubits.iter().any(|candidate| *candidate == gate_qubit) {
+            for gate_qubit in gate.qubits() {
+                if !qubits.contains(gate_qubit) {
                     return Err(TwirlingError::ScopeMismatch);
                 }
             }
@@ -1229,13 +1244,10 @@ const fn conjugate_sdg(pauli: Pauli) -> Pauli {
 /// Ignoring global phase:
 //
 //     Xc -> Xc Xt
-//!     Zc -> Zc
-//!     Xt -> Xt
-//!     Zt -> Zc Zt
-fn conjugate_cx(
-    qubits: &[QubitId],
-    before: &PauliFrame,
-) -> TwirlingResult<PauliFrame> {
+///     Zc -> Zc
+///     Xt -> Xt
+///     Zt -> Zc Zt
+fn conjugate_cx(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<PauliFrame> {
     if qubits.len() != 2 {
         return Err(TwirlingError::InvalidOperandCount {
             gate: GateKind::CX,
@@ -1265,18 +1277,9 @@ fn conjugate_cx(
     PauliFrame::new([
         (
             control,
-            Pauli::from_bits(
-                output_control_x,
-                output_control_z,
-            ),
+            Pauli::from_bits(output_control_x, output_control_z),
         ),
-        (
-            target,
-            Pauli::from_bits(
-                output_target_x,
-                output_target_z,
-            ),
-        ),
+        (target, Pauli::from_bits(output_target_x, output_target_z)),
     ])
 }
 
@@ -1289,13 +1292,10 @@ fn conjugate_cx(
 /// Ignoring global phase:
 //
 //     Xc -> Xc Zt
-//!     Zc -> Zc
-//!     Xt -> Zc Xt
-//!     Zt -> Zt
-fn conjugate_cz(
-    qubits: &[QubitId],
-    before: &PauliFrame,
-) -> TwirlingResult<PauliFrame> {
+///     Zc -> Zc
+///     Xt -> Zc Xt
+///     Zt -> Zt
+fn conjugate_cz(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<PauliFrame> {
     if qubits.len() != 2 {
         return Err(TwirlingError::InvalidOperandCount {
             gate: GateKind::CZ,
@@ -1323,20 +1323,8 @@ fn conjugate_cz(
     let output_second_z = second_z ^ first_x;
 
     PauliFrame::new([
-        (
-            first,
-            Pauli::from_bits(
-                output_first_x,
-                output_first_z,
-            ),
-        ),
-        (
-            second,
-            Pauli::from_bits(
-                output_second_x,
-                output_second_z,
-            ),
-        ),
+        (first, Pauli::from_bits(output_first_x, output_first_z)),
+        (second, Pauli::from_bits(output_second_x, output_second_z)),
     ])
 }
 
@@ -1346,17 +1334,16 @@ fn conjugate_cz(
 
 /// Conjugation under SWAP.
 ///
-///     X1 -> X2
-//!     Y1 -> Y2
-//!     Z1 -> Z2
-//!
-//!     X2 -> X1
-//!     Y2 -> Y1
-//!     Z2 -> Z1
-fn conjugate_swap(
-    qubits: &[QubitId],
-    before: &PauliFrame,
-) -> TwirlingResult<PauliFrame> {
+/// ```text
+/// X1 -> X2
+/// Y1 -> Y2
+/// Z1 -> Z2
+///
+/// X2 -> X1
+/// Y2 -> Y1
+/// Z2 -> Z1
+/// ```
+fn conjugate_swap(qubits: &[QubitId], before: &PauliFrame) -> TwirlingResult<PauliFrame> {
     if qubits.len() != 2 {
         return Err(TwirlingError::InvalidOperandCount {
             gate: GateKind::SWAP,
@@ -1371,10 +1358,7 @@ fn conjugate_swap(
     let first_pauli = before.get(first).unwrap_or(Pauli::I);
     let second_pauli = before.get(second).unwrap_or(Pauli::I);
 
-    PauliFrame::new([
-        (first, second_pauli),
-        (second, first_pauli),
-    ])
+    PauliFrame::new([(first, second_pauli), (second, first_pauli)])
 }
 
 // ============================================================================
@@ -1385,6 +1369,10 @@ fn conjugate_swap(
 ///
 /// This is intentionally public so `executor.rs` and verification can perform
 /// a pre-execution validation pass without duplicating the invariants.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] in these cases: A randomization count of zero was requested; A target operation has no canonical operands; A generated plan would contain an unsupported operation.
 pub fn validate_plan(plan: &TwirlingPlan) -> TwirlingResult<()> {
     if plan.variants.is_empty() {
         return Err(TwirlingError::ZeroRandomizations);
@@ -1418,16 +1406,20 @@ pub fn validate_plan(plan: &TwirlingPlan) -> TwirlingResult<()> {
 // ============================================================================
 
 /// Converts the before frame of a variant into canonical gates.
-pub fn before_gates(
-    variant: &TwirlingVariant,
-) -> TwirlingResult<Vec<Gate>> {
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when the input violates this function's preconditions.
+pub fn before_gates(variant: &TwirlingVariant) -> TwirlingResult<Vec<Gate>> {
     variant.before_gates()
 }
 
 /// Converts the after frame of a variant into canonical gates.
-pub fn after_gates(
-    variant: &TwirlingVariant,
-) -> TwirlingResult<Vec<Gate>> {
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when the input violates this function's preconditions.
+pub fn after_gates(variant: &TwirlingVariant) -> TwirlingResult<Vec<Gate>> {
     variant.after_gates()
 }
 
@@ -1436,11 +1428,15 @@ pub fn after_gates(
 /// The returned sequence is:
 //
 //     before Pauli gates
-//!     original gate
-//!     after Pauli gates
-//!
-//! This function does NOT insert the sequence into a circuit. The caller owns
-//! the containing `QuantumCircuit`.
+///     original gate
+///     after Pauli gates
+///
+/// This function does NOT insert the sequence into a circuit. The caller owns
+/// the containing `QuantumCircuit`.
+///
+/// # Errors
+///
+/// Returns a [`TwirlingError`] when `before_gates` or `after_gates` fails.
 pub fn materialize_variant(
     variant: &TwirlingVariant,
     original: &Gate,
@@ -1486,7 +1482,12 @@ pub const fn single_qubit_pauli_group_size() -> usize {
 ///
 /// This returns `4^qubits` only when that value is representable as `usize`.
 /// No machine-size limit is imposed by the twirling subsystem.
-pub fn pauli_frame_space_size(qubits: usize) -> Option<usize> {
+#[must_use]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub const fn pauli_frame_space_size(qubits: usize) -> Option<usize> {
     4usize.checked_pow(qubits as u32)
 }
 
@@ -1503,24 +1504,15 @@ mod tests {
     }
 
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
-        Gate::simple(
-            kind,
-            qubits.iter().copied().map(q).collect(),
-        )
-        .expect("test gate must be valid")
+        Gate::simple(kind, qubits.iter().copied().map(q).collect())
+            .expect("test gate must be valid")
     }
 
     #[test]
     fn pauli_identity_is_preserved() {
-        assert_eq!(
-            Pauli::I.gate_kind(),
-            None
-        );
+        assert_eq!(Pauli::I.gate_kind(), None);
 
-        assert_eq!(
-            Pauli::X.gate_kind(),
-            Some(GateKind::X)
-        );
+        assert_eq!(Pauli::X.gate_kind(), Some(GateKind::X));
     }
 
     #[test]
@@ -1529,10 +1521,7 @@ mod tests {
         let mut second = TwirlingRng::from_seed(42);
 
         for _ in 0..128 {
-            assert_eq!(
-                first.next_u64(),
-                second.next_u64()
-            );
+            assert_eq!(first.next_u64(), second.next_u64());
         }
     }
 
@@ -1541,184 +1530,91 @@ mod tests {
         let mut first = TwirlingRng::from_seed(1);
         let mut second = TwirlingRng::from_seed(2);
 
-        let first_values: Vec<u64> =
-            (0..8).map(|_| first.next_u64()).collect();
+        let first_values: Vec<u64> = (0..8).map(|_| first.next_u64()).collect();
 
-        let second_values: Vec<u64> =
-            (0..8).map(|_| second.next_u64()).collect();
+        let second_values: Vec<u64> = (0..8).map(|_| second.next_u64()).collect();
 
         assert_ne!(first_values, second_values);
     }
 
     #[test]
     fn frame_rejects_duplicate_qubits() {
-        let result = PauliFrame::new([
-            (q(0), Pauli::X),
-            (q(0), Pauli::Z),
-        ]);
+        let result = PauliFrame::new([(q(0), Pauli::X), (q(0), Pauli::Z)]);
 
-        assert!(matches!(
-            result,
-            Err(TwirlingError::DuplicateQubit { .. })
-        ));
+        assert!(matches!(result, Err(TwirlingError::DuplicateQubit { .. })));
     }
 
     #[test]
     fn cx_identity_frame_remains_identity() {
         let result = conjugate_cx(
             &[q(0), q(1)],
-            &PauliFrame::new([
-                (q(0), Pauli::I),
-                (q(1), Pauli::I),
-            ])
-            .expect("identity frame"),
+            &PauliFrame::new([(q(0), Pauli::I), (q(1), Pauli::I)]).expect("identity frame"),
         )
         .expect("CX conjugation");
 
-        assert_eq!(
-            result.get(q(0)),
-            Some(Pauli::I)
-        );
+        assert_eq!(result.get(q(0)), Some(Pauli::I));
 
-        assert_eq!(
-            result.get(q(1)),
-            Some(Pauli::I)
-        );
+        assert_eq!(result.get(q(1)), Some(Pauli::I));
     }
 
     #[test]
     fn cx_x_control_propagates_to_target() {
-        let before = PauliFrame::new([
-            (q(0), Pauli::X),
-            (q(1), Pauli::I),
-        ])
-        .expect("frame");
+        let before = PauliFrame::new([(q(0), Pauli::X), (q(1), Pauli::I)]).expect("frame");
 
-        let after =
-            conjugate_cx(
-                &[q(0), q(1)],
-                &before,
-            )
-            .expect("CX conjugation");
+        let after = conjugate_cx(&[q(0), q(1)], &before).expect("CX conjugation");
 
-        assert_eq!(
-            after.get(q(0)),
-            Some(Pauli::X)
-        );
+        assert_eq!(after.get(q(0)), Some(Pauli::X));
 
-        assert_eq!(
-            after.get(q(1)),
-            Some(Pauli::X)
-        );
+        assert_eq!(after.get(q(1)), Some(Pauli::X));
     }
 
     #[test]
     fn cx_z_target_propagates_to_control() {
-        let before = PauliFrame::new([
-            (q(0), Pauli::I),
-            (q(1), Pauli::Z),
-        ])
-        .expect("frame");
+        let before = PauliFrame::new([(q(0), Pauli::I), (q(1), Pauli::Z)]).expect("frame");
 
-        let after =
-            conjugate_cx(
-                &[q(0), q(1)],
-                &before,
-            )
-            .expect("CX conjugation");
+        let after = conjugate_cx(&[q(0), q(1)], &before).expect("CX conjugation");
 
-        assert_eq!(
-            after.get(q(0)),
-            Some(Pauli::Z)
-        );
+        assert_eq!(after.get(q(0)), Some(Pauli::Z));
 
-        assert_eq!(
-            after.get(q(1)),
-            Some(Pauli::Z)
-        );
+        assert_eq!(after.get(q(1)), Some(Pauli::Z));
     }
 
     #[test]
     fn cz_x_frames_propagate_between_qubits() {
-        let before = PauliFrame::new([
-            (q(0), Pauli::X),
-            (q(1), Pauli::I),
-        ])
-        .expect("frame");
+        let before = PauliFrame::new([(q(0), Pauli::X), (q(1), Pauli::I)]).expect("frame");
 
-        let after =
-            conjugate_cz(
-                &[q(0), q(1)],
-                &before,
-            )
-            .expect("CZ conjugation");
+        let after = conjugate_cz(&[q(0), q(1)], &before).expect("CZ conjugation");
 
-        assert_eq!(
-            after.get(q(0)),
-            Some(Pauli::X)
-        );
+        assert_eq!(after.get(q(0)), Some(Pauli::X));
 
-        assert_eq!(
-            after.get(q(1)),
-            Some(Pauli::Z)
-        );
+        assert_eq!(after.get(q(1)), Some(Pauli::Z));
     }
 
     #[test]
     fn swap_interchanges_frames() {
-        let before = PauliFrame::new([
-            (q(0), Pauli::X),
-            (q(1), Pauli::Z),
-        ])
-        .expect("frame");
+        let before = PauliFrame::new([(q(0), Pauli::X), (q(1), Pauli::Z)]).expect("frame");
 
-        let after =
-            conjugate_swap(
-                &[q(0), q(1)],
-                &before,
-            )
-            .expect("SWAP conjugation");
+        let after = conjugate_swap(&[q(0), q(1)], &before).expect("SWAP conjugation");
 
-        assert_eq!(
-            after.get(q(0)),
-            Some(Pauli::Z)
-        );
+        assert_eq!(after.get(q(0)), Some(Pauli::Z));
 
-        assert_eq!(
-            after.get(q(1)),
-            Some(Pauli::X)
-        );
+        assert_eq!(after.get(q(1)), Some(Pauli::X));
     }
 
     #[test]
     fn twirling_strategy_has_stable_identity() {
-        let strategy =
-            PauliTwirling::new()
-                .expect("default strategy");
+        let strategy = PauliTwirling::new().expect("default strategy");
 
-        assert_eq!(
-            strategy.descriptor().id.as_str(),
-            TWIRLING_STRATEGY_ID
-        );
+        assert_eq!(strategy.descriptor().id.as_str(), TWIRLING_STRATEGY_ID);
 
-        assert_eq!(
-            strategy.descriptor().version,
-            TWIRLING_STRATEGY_VERSION
-        );
+        assert_eq!(strategy.descriptor().version, TWIRLING_STRATEGY_VERSION);
     }
 
     #[test]
     fn twirling_rejects_measurement() {
-        let strategy =
-            PauliTwirling::new()
-                .expect("default strategy");
+        let strategy = PauliTwirling::new().expect("default strategy");
 
-        let measurement =
-            Gate::simple(
-                GateKind::Measure,
-                vec![q(0)],
-            )
-            .expect("measurement gate");
+        let measurement = Gate::measure_to(q(0), 0).expect("measurement gate");
 
         assert!(matches!(
             strategy.plan_gate(&measurement),
@@ -1730,140 +1626,86 @@ mod tests {
 
     #[test]
     fn twirling_rejects_unsupported_gate() {
-        let strategy =
-            PauliTwirling::new()
-                .expect("default strategy");
+        let strategy = PauliTwirling::new().expect("default strategy");
 
-        let gate =
-            gate(GateKind::RX, &[0]);
+        let gate = Gate::new(
+            GateKind::RX,
+            vec![q(0)],
+            vec![crate::quantum::ir::Parameter::constant(0.25).expect("finite angle")],
+            None,
+            None,
+        )
+        .expect("RX gate must be valid");
 
         assert!(matches!(
             strategy.plan_gate(&gate),
-            Err(TwirlingError::UnsupportedGate {
-                gate: GateKind::RX
-            })
+            Err(TwirlingError::UnsupportedGate { gate: GateKind::RX })
         ));
     }
 
     #[test]
     fn twirling_is_deterministic_with_seed() {
-        let config =
-            TwirlingConfig::new(8, Some(1234))
-                .expect("config");
+        let config = TwirlingConfig::new(8, Some(1234)).expect("config");
 
-        let first =
-            PauliTwirling::with_config(config.clone())
-                .expect("strategy");
+        let first = PauliTwirling::with_config(config.clone()).expect("strategy");
 
-        let second =
-            PauliTwirling::with_config(config)
-                .expect("strategy");
+        let second = PauliTwirling::with_config(config).expect("strategy");
 
-        let operation =
-            gate(GateKind::CX, &[7, 31]);
+        let operation = gate(GateKind::CX, &[7, 31]);
 
-        let first_plan =
-            first.plan_gate(&operation)
-                .expect("first plan");
+        let first_plan = first.plan_gate(&operation).expect("first plan");
 
-        let second_plan =
-            second.plan_gate(&operation)
-                .expect("second plan");
+        let second_plan = second.plan_gate(&operation).expect("second plan");
 
-        assert_eq!(
-            first_plan,
-            second_plan
-        );
+        assert_eq!(first_plan, second_plan);
     }
 
     #[test]
     fn generated_variant_contains_original_operation() {
-        let strategy =
-            PauliTwirling::with_config(
-                TwirlingConfig::new(4, Some(9))
-                    .expect("config"),
-            )
+        let strategy = PauliTwirling::with_config(TwirlingConfig::new(4, Some(9)).expect("config"))
             .expect("strategy");
 
-        let operation =
-            gate(GateKind::CX, &[0, 1]);
+        let operation = gate(GateKind::CX, &[0, 1]);
 
-        let plan =
-            strategy.plan_gate(&operation)
-                .expect("plan");
+        let plan = strategy.plan_gate(&operation).expect("plan");
 
-        validate_plan(&plan)
-            .expect("valid plan");
+        validate_plan(&plan).expect("valid plan");
 
         for variant in plan.variants.iter() {
-            let sequence =
-                materialize_variant(
-                    variant,
-                    &operation,
-                )
-                .expect("materialized");
+            let sequence = materialize_variant(variant, &operation).expect("materialized");
 
-            assert!(
-                sequence
-                    .iter()
-                    .any(|candidate|
-                        candidate.kind() == GateKind::CX
-                    )
-            );
+            assert!(sequence
+                .iter()
+                .any(|candidate| candidate.kind() == GateKind::CX));
         }
     }
 
     #[test]
     fn pauli_frame_space_is_scalable_until_integer_overflow() {
-        assert_eq!(
-            pauli_frame_space_size(0),
-            Some(1)
-        );
+        assert_eq!(pauli_frame_space_size(0), Some(1));
 
-        assert_eq!(
-            pauli_frame_space_size(1),
-            Some(4)
-        );
+        assert_eq!(pauli_frame_space_size(1), Some(4));
 
-        assert_eq!(
-            pauli_frame_space_size(2),
-            Some(16)
-        );
+        assert_eq!(pauli_frame_space_size(2), Some(16));
     }
 
     #[test]
     fn exact_twirling_support_is_explicit() {
-        assert!(
-            is_exactly_twirable(GateKind::CX)
-        );
+        assert!(is_exactly_twirable(GateKind::CX));
 
-        assert!(
-            is_exactly_twirable(GateKind::CZ)
-        );
+        assert!(is_exactly_twirable(GateKind::CZ));
 
-        assert!(
-            !is_exactly_twirable(GateKind::T)
-        );
+        assert!(!is_exactly_twirable(GateKind::T));
 
-        assert!(
-            !is_exactly_twirable(GateKind::RX)
-        );
+        assert!(!is_exactly_twirable(GateKind::RX));
     }
 
     #[test]
     fn logical_qubit_identity_is_canonical() {
-        let logical =
-            q(127);
+        let logical = q(127);
 
-        let frame =
-            PauliFrame::new([
-                (logical, Pauli::X),
-            ])
-            .expect("frame");
+        let frame = PauliFrame::new([(logical, Pauli::X)]).expect("frame");
 
-        assert_eq!(
-            frame.get(logical),
-            Some(Pauli::X)
-        );
+        assert_eq!(frame.get(logical), Some(Pauli::X));
     }
 }

@@ -335,6 +335,7 @@ impl Duration {
     /// Creates a duration from attoseconds.
     ///
     /// Returns `None` if the value exceeds the production safety bound.
+    #[must_use]
     pub const fn from_attoseconds(attoseconds: u128) -> Option<Self> {
         if attoseconds <= MAX_DURATION_ATTOSECONDS {
             Some(Self { attoseconds })
@@ -343,49 +344,64 @@ impl Duration {
         }
     }
 
-    /// Creates a duration from femtoseconds.
+    /// Multiplies `value` by `factor` attoseconds per unit.
+    const fn scaled(value: u64, factor: u128) -> Option<Self> {
+        match (value as u128).checked_mul(factor) {
+            Some(attoseconds) => Self::from_attoseconds(attoseconds),
+            None => None,
+        }
+    }
+
+    /// Creates a duration from femtoseconds (10^3 attoseconds each).
+    #[must_use]
     pub const fn from_femtoseconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds((value as u128).checked_mul(1_000_000_000_u128)?)
+        Self::scaled(value, 1_000)
     }
 
-    /// Creates a duration from picoseconds.
+    /// Creates a duration from picoseconds (10^6 attoseconds each).
+    #[must_use]
     pub const fn from_picoseconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds((value as u128).checked_mul(1_000_000_000_000_u128)?)
+        Self::scaled(value, 1_000_000)
     }
 
-    /// Creates a duration from nanoseconds.
+    /// Creates a duration from nanoseconds (10^9 attoseconds each).
+    #[must_use]
     pub const fn from_nanoseconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds((value as u128).checked_mul(1_000_000_000_000_000_u128)?)
+        Self::scaled(value, 1_000_000_000)
     }
 
-    /// Creates a duration from microseconds.
+    /// Creates a duration from microseconds (10^12 attoseconds each).
+    #[must_use]
     pub const fn from_microseconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds((value as u128).checked_mul(1_000_000_000_000_000_000_u128)? / 1_000_u128)
+        Self::scaled(value, 1_000_000_000_000)
     }
 
-    /// Creates a duration from milliseconds.
+    /// Creates a duration from milliseconds (10^15 attoseconds each).
+    #[must_use]
     pub const fn from_milliseconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds((value as u128).checked_mul(1_000_000_000_000_000_000_u128)? / 1_000_u128 / 1_000_u128)
+        Self::scaled(value, 1_000_000_000_000_000)
     }
 
-    /// Creates a duration from seconds.
+    /// Creates a duration from seconds (10^18 attoseconds each).
+    #[must_use]
     pub const fn from_seconds(value: u64) -> Option<Self> {
-        Self::from_attoseconds(
-            (value as u128).checked_mul(1_000_000_000_000_000_000_u128)?,
-        )
+        Self::scaled(value, 1_000_000_000_000_000_000)
     }
 
     /// Returns attoseconds.
+    #[must_use]
     pub const fn as_attoseconds(self) -> u128 {
         self.attoseconds
     }
 
     /// Returns whether this is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.attoseconds == 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match self.attoseconds.checked_add(other.attoseconds) {
             Some(value) => Self::from_attoseconds(value),
@@ -394,6 +410,7 @@ impl Duration {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, other: Self) -> Option<Self> {
         match self.attoseconds.checked_sub(other.attoseconds) {
             Some(value) => Self::from_attoseconds(value),
@@ -429,6 +446,7 @@ impl TimePoint {
     pub const ZERO: Self = Self { attoseconds: 0 };
 
     /// Creates a time point.
+    #[must_use]
     pub const fn from_attoseconds(attoseconds: u128) -> Option<Self> {
         if attoseconds <= MAX_DURATION_ATTOSECONDS {
             Some(Self { attoseconds })
@@ -438,11 +456,13 @@ impl TimePoint {
     }
 
     /// Returns attoseconds from schedule origin.
+    #[must_use]
     pub const fn as_attoseconds(self) -> u128 {
         self.attoseconds
     }
 
     /// Returns the time point reached after adding a duration.
+    #[must_use]
     pub const fn checked_add(self, duration: Duration) -> Option<Self> {
         match self.attoseconds.checked_add(duration.as_attoseconds()) {
             Some(value) => Self::from_attoseconds(value),
@@ -451,6 +471,7 @@ impl TimePoint {
     }
 
     /// Returns the elapsed duration between two ordered points.
+    #[must_use]
     pub const fn checked_duration_since(self, earlier: Self) -> Option<Duration> {
         match self.attoseconds.checked_sub(earlier.attoseconds) {
             Some(value) => Duration::from_attoseconds(value),
@@ -479,11 +500,13 @@ pub struct ResourceId(pub u32);
 
 impl ResourceId {
     /// Creates a resource identifier.
+    #[must_use]
     pub const fn new(id: u32) -> Self {
         Self(id)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
@@ -505,11 +528,13 @@ pub struct OperationId(pub u64);
 
 impl OperationId {
     /// Creates an operation identifier.
+    #[must_use]
     pub const fn new(id: u64) -> Self {
         Self(id)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -540,11 +565,13 @@ impl Priority {
     pub const MAX: Self = Self(u16::MAX);
 
     /// Creates a priority.
+    #[must_use]
     pub const fn new(value: u16) -> Self {
         Self(value)
     }
 
     /// Returns the numeric priority.
+    #[must_use]
     pub const fn get(self) -> u16 {
         self.0
     }
@@ -599,6 +626,7 @@ pub enum OperationClass {
 
 impl OperationClass {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Gate => "gate",
@@ -673,6 +701,10 @@ pub struct SchedulingOperation {
 
 impl SchedulingOperation {
     /// Creates an operation with conservative defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingError`] in these cases: operation has no physical resources; operation uses too many resources; duplicate resource inside one operation; or when `validate_operation_name` fails.
     pub fn new(
         id: OperationId,
         class: OperationClass,
@@ -720,30 +752,35 @@ impl SchedulingOperation {
     }
 
     /// Sets priority.
+    #[must_use]
     pub const fn with_priority(mut self, priority: Priority) -> Self {
         self.priority = priority;
         self
     }
 
     /// Sets earliest start.
+    #[must_use]
     pub const fn with_earliest_start(mut self, start: TimePoint) -> Self {
         self.earliest_start = Some(start);
         self
     }
 
     /// Sets latest start.
+    #[must_use]
     pub const fn with_latest_start(mut self, start: TimePoint) -> Self {
         self.latest_start = Some(start);
         self
     }
 
     /// Adds one dependency.
+    #[must_use]
     pub fn with_dependency(mut self, dependency: OperationId) -> Self {
         self.dependencies.push(dependency);
         self
     }
 
     /// Adds multiple dependencies.
+    #[must_use]
     pub fn with_dependencies<I>(mut self, dependencies: I) -> Self
     where
         I: IntoIterator<Item = OperationId>,
@@ -753,18 +790,21 @@ impl SchedulingOperation {
     }
 
     /// Changes resource occupancy semantics.
+    #[must_use]
     pub const fn non_exclusive(mut self) -> Self {
         self.exclusive = false;
         self
     }
 
     /// Assigns a crosstalk group.
+    #[must_use]
     pub const fn with_crosstalk_group(mut self, group: u32) -> Self {
         self.crosstalk_group = Some(group);
         self
     }
 
     /// Marks the operation latency-sensitive.
+    #[must_use]
     pub const fn latency_sensitive(mut self) -> Self {
         self.latency_sensitive = true;
         self
@@ -796,7 +836,8 @@ pub struct ResourceConstraint {
 
 impl ResourceConstraint {
     /// Creates a conservative exclusive resource constraint.
-    pub fn new(resource: ResourceId) -> Self {
+    #[must_use]
+    pub const fn new(resource: ResourceId) -> Self {
         Self {
             resource,
             exclusive: true,
@@ -807,24 +848,28 @@ impl ResourceConstraint {
     }
 
     /// Sets exclusivity.
+    #[must_use]
     pub const fn with_exclusive(mut self, exclusive: bool) -> Self {
         self.exclusive = exclusive;
         self
     }
 
     /// Sets guard time.
+    #[must_use]
     pub const fn with_guard_time(mut self, guard_time: Duration) -> Self {
         self.guard_time = guard_time;
         self
     }
 
     /// Sets start alignment.
+    #[must_use]
     pub const fn with_alignment(mut self, alignment: Duration) -> Self {
         self.start_alignment = Some(alignment);
         self
     }
 
     /// Sets concurrency limit.
+    #[must_use]
     pub const fn with_concurrency_limit(mut self, limit: u32) -> Self {
         self.concurrency_limit = Some(limit);
         self
@@ -853,7 +898,8 @@ pub struct CrosstalkGroup {
 
 impl CrosstalkGroup {
     /// Creates an empty exclusive group.
-    pub fn new(id: u32) -> Self {
+    #[must_use]
+    pub const fn new(id: u32) -> Self {
         Self {
             id,
             resources: BTreeSet::new(),
@@ -863,18 +909,21 @@ impl CrosstalkGroup {
     }
 
     /// Adds a resource.
+    #[must_use]
     pub fn add_resource(mut self, resource: ResourceId) -> Self {
         self.resources.insert(resource);
         self
     }
 
     /// Sets exclusivity.
+    #[must_use]
     pub const fn with_exclusive(mut self, exclusive: bool) -> Self {
         self.exclusive = exclusive;
         self
     }
 
     /// Sets guard time.
+    #[must_use]
     pub const fn with_guard_time(mut self, guard_time: Duration) -> Self {
         self.guard_time = guard_time;
         self
@@ -936,11 +985,16 @@ impl Default for SchedulingConstraints {
 
 impl SchedulingConstraints {
     /// Creates empty constraints.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds a resource constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingError`] in these cases: operation uses too many resources.
     pub fn with_resource(
         mut self,
         constraint: ResourceConstraint,
@@ -960,10 +1014,11 @@ impl SchedulingConstraints {
     }
 
     /// Adds a crosstalk group.
-    pub fn with_crosstalk_group(
-        mut self,
-        group: CrosstalkGroup,
-    ) -> Result<Self, SchedulingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingError`] in these cases: too many crosstalk groups.
+    pub fn with_crosstalk_group(mut self, group: CrosstalkGroup) -> Result<Self, SchedulingError> {
         if self.crosstalk_groups.len() >= MAX_CROSSTALK_GROUPS
             && !self.crosstalk_groups.contains_key(&group.id)
         {
@@ -975,45 +1030,49 @@ impl SchedulingConstraints {
     }
 
     /// Sets global alignment.
+    #[must_use]
     pub const fn with_global_alignment(mut self, alignment: Duration) -> Self {
         self.global_alignment = Some(alignment);
         self
     }
 
     /// Sets measurement-to-control latency.
-    pub const fn with_measurement_to_control_latency(
-        mut self,
-        latency: Duration,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_measurement_to_control_latency(mut self, latency: Duration) -> Self {
         self.measurement_to_control_latency = latency;
         self
     }
 
     /// Sets reset latency.
+    #[must_use]
     pub const fn with_reset_latency(mut self, latency: Duration) -> Self {
         self.reset_latency = latency;
         self
     }
 
     /// Sets measurement reuse latency.
+    #[must_use]
     pub const fn with_measurement_latency(mut self, latency: Duration) -> Self {
         self.measurement_latency = latency;
         self
     }
 
     /// Sets maximum makespan.
+    #[must_use]
     pub const fn with_maximum_makespan(mut self, duration: Duration) -> Self {
         self.maximum_makespan = Some(duration);
         self
     }
 
     /// Sets whether parallelism is permitted.
+    #[must_use]
     pub const fn with_parallelism(mut self, allowed: bool) -> Self {
         self.allow_parallelism = allowed;
         self
     }
 
     /// Sets whether resources must be declared.
+    #[must_use]
     pub const fn with_declared_resources(mut self, required: bool) -> Self {
         self.require_declared_resources = required;
         self
@@ -1025,7 +1084,7 @@ impl SchedulingConstraints {
 // =============================================================================
 
 /// Scheduling strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingPolicy {
     /// Earliest legal execution with deterministic tie-breaking.
     EarliestStart,
@@ -1037,13 +1096,8 @@ pub enum SchedulingPolicy {
     LatencyAware,
 
     /// Deterministic hybrid policy.
+    #[default]
     Hybrid,
-}
-
-impl Default for SchedulingPolicy {
-    fn default() -> Self {
-        Self::Hybrid
-    }
 }
 
 // =============================================================================
@@ -1082,23 +1136,27 @@ impl Default for SchedulerConfig {
 
 impl SchedulerConfig {
     /// Creates production defaults.
+    #[must_use]
     pub fn production() -> Self {
         Self::default()
     }
 
     /// Sets the policy.
+    #[must_use]
     pub const fn with_policy(mut self, policy: SchedulingPolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Enables/disables result validation.
+    #[must_use]
     pub const fn with_result_validation(mut self, enabled: bool) -> Self {
         self.validate_result = enabled;
         self
     }
 
     /// Sets maximum iterations.
+    #[must_use]
     pub const fn with_maximum_iterations(mut self, maximum: usize) -> Self {
         self.maximum_iterations = maximum;
         self
@@ -1130,7 +1188,8 @@ pub struct ScheduledOperation {
 
 impl ScheduledOperation {
     /// Returns execution duration.
-    pub fn duration(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn duration(&self) -> Option<Duration> {
         self.end.checked_duration_since(self.start)
     }
 }
@@ -1163,16 +1222,19 @@ pub struct Schedule {
 
 impl Schedule {
     /// Returns the number of scheduled operations.
-    pub fn operation_count(&self) -> usize {
+    #[must_use]
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether no operations were scheduled.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
     /// Finds a scheduled operation by ID.
+    #[must_use]
     pub fn get(&self, id: OperationId) -> Option<&ScheduledOperation> {
         self.operations
             .iter()
@@ -1180,10 +1242,8 @@ impl Schedule {
     }
 
     /// Returns operations occupying a resource.
-    pub fn operations_on_resource(
-        &self,
-        resource: ResourceId,
-    ) -> Vec<&ScheduledOperation> {
+    #[must_use]
+    pub fn operations_on_resource(&self, resource: ResourceId) -> Vec<&ScheduledOperation> {
         self.operations
             .iter()
             .filter(|operation| operation.resources.binary_search(&resource).is_ok())
@@ -1240,11 +1300,13 @@ pub enum SchedulingSeverity {
 
 impl SchedulingSeverity {
     /// Returns whether execution must be blocked.
+    #[must_use]
     pub const fn blocks_execution(self) -> bool {
         matches!(self, Self::Error | Self::Fatal)
     }
 
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -1282,6 +1344,7 @@ pub enum SchedulingCode {
 
 impl SchedulingCode {
     /// Stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::EmptyOperationName => "operation.name.empty",
@@ -1331,11 +1394,7 @@ pub struct SchedulingDiagnostic {
 }
 
 impl SchedulingDiagnostic {
-    fn new(
-        code: SchedulingCode,
-        severity: SchedulingSeverity,
-        message: impl Into<String>,
-    ) -> Self {
+    fn new(code: SchedulingCode, severity: SchedulingSeverity, message: impl Into<String>) -> Self {
         Self {
             code,
             severity,
@@ -1346,17 +1405,17 @@ impl SchedulingDiagnostic {
         }
     }
 
-    fn with_operation(mut self, operation: OperationId) -> Self {
+    const fn with_operation(mut self, operation: OperationId) -> Self {
         self.operation = Some(operation);
         self
     }
 
-    fn with_resource(mut self, resource: ResourceId) -> Self {
+    const fn with_resource(mut self, resource: ResourceId) -> Self {
         self.resource = Some(resource);
         self
     }
 
-    fn with_conflict(mut self, operation: OperationId) -> Self {
+    const fn with_conflict(mut self, operation: OperationId) -> Self {
         self.conflicting_operation = Some(operation);
         self
     }
@@ -1377,7 +1436,8 @@ pub struct SchedulingReport {
 
 impl SchedulingReport {
     /// Creates an empty report.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             schema_version: SCHEDULING_SCHEMA_VERSION,
             schema_id: SCHEDULING_SCHEMA_ID,
@@ -1391,6 +1451,7 @@ impl SchedulingReport {
     }
 
     /// Returns whether there are blocking diagnostics.
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.diagnostics
             .iter()
@@ -1398,11 +1459,13 @@ impl SchedulingReport {
     }
 
     /// Returns whether validation passed.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         !self.has_errors()
     }
 
     /// Returns warning count.
+    #[must_use]
     pub fn warning_count(&self) -> usize {
         self.diagnostics
             .iter()
@@ -1563,16 +1626,16 @@ impl fmt::Display for SchedulingError {
                 "operation {operation} uses {count} resources; maximum is {maximum}"
             ),
             Self::DuplicateOperationResource { operation } => {
-                write!(formatter, "operation {operation} contains duplicate resources")
+                write!(
+                    formatter,
+                    "operation {operation} contains duplicate resources"
+                )
             }
             Self::TooManyOperations { count, maximum } => write!(
                 formatter,
                 "workload contains {count} operations; maximum is {maximum}"
             ),
-            Self::TooManyResourcesInWorkload {
-                count,
-                maximum,
-            } => write!(
+            Self::TooManyResourcesInWorkload { count, maximum } => write!(
                 formatter,
                 "workload contains {count} resources; maximum is {maximum}"
             ),
@@ -1593,13 +1656,21 @@ impl fmt::Display for SchedulingError {
                 formatter,
                 "operation {operation} depends on unknown operation {dependency}"
             ),
-            Self::DependencyCycle => write!(formatter, "operation dependency graph contains a cycle"),
-            Self::UndeclaredResource { resource, operation } => write!(
+            Self::DependencyCycle => {
+                write!(formatter, "operation dependency graph contains a cycle")
+            }
+            Self::UndeclaredResource {
+                resource,
+                operation,
+            } => write!(
                 formatter,
                 "operation {operation} uses undeclared resource {resource}"
             ),
             Self::LatestStartExceeded { operation } => {
-                write!(formatter, "operation {operation} cannot satisfy latest-start constraint")
+                write!(
+                    formatter,
+                    "operation {operation} cannot satisfy latest-start constraint"
+                )
             }
             Self::MakespanExceeded { actual, maximum } => write!(
                 formatter,
@@ -1648,16 +1719,22 @@ pub struct HardwareScheduler {
 
 impl HardwareScheduler {
     /// Creates a production scheduler.
-    pub fn new(config: SchedulerConfig) -> Self {
+    #[must_use]
+    pub const fn new(config: SchedulerConfig) -> Self {
         Self { config }
     }
 
     /// Returns scheduler configuration.
-    pub fn config(&self) -> &SchedulerConfig {
+    #[must_use]
+    pub const fn config(&self) -> &SchedulerConfig {
         &self.config
     }
 
     /// Schedules a workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingError`] in these cases: too many operations; scheduler exceeded its bounded work budget; dependency cycle; arithmetic overflow; latest start cannot satisfy constraints; or when `validate_constraints`, `validate_operations`, `build_operation_map` or `build_dependency_map` fails.
     pub fn schedule(
         &self,
         operations: &[SchedulingOperation],
@@ -1702,11 +1779,7 @@ impl HardwareScheduler {
                 return Err(SchedulingError::IterationLimitExceeded);
             }
 
-            let ready = ready_operations(
-                &remaining,
-                &dependency_map,
-                &scheduled,
-            );
+            let ready = ready_operations(&remaining, &dependency_map, &scheduled);
 
             if ready.is_empty() {
                 return Err(SchedulingError::DependencyCycle);
@@ -1786,6 +1859,7 @@ impl HardwareScheduler {
     }
 
     /// Validates an already produced schedule.
+    #[must_use]
     pub fn validate(
         &self,
         schedule: &Schedule,
@@ -1796,6 +1870,7 @@ impl HardwareScheduler {
     }
 
     /// Computes deterministic schedule statistics.
+    #[must_use]
     pub fn statistics(
         &self,
         schedule: &Schedule,
@@ -1803,11 +1878,7 @@ impl HardwareScheduler {
     ) -> ScheduleStatistics {
         let earliest_by_operation: BTreeMap<OperationId, TimePoint> = operations
             .iter()
-            .filter_map(|operation| {
-                operation
-                    .earliest_start
-                    .map(|start| (operation.id, start))
-            })
+            .filter_map(|operation| operation.earliest_start.map(|start| (operation.id, start)))
             .collect();
 
         let mut delayed_operations = 0usize;
@@ -1820,7 +1891,7 @@ impl HardwareScheduler {
                 }
             }
 
-            if !operation.start == TimePoint::ZERO {
+            if operation.start != TimePoint::ZERO {
                 operations_with_idle_gap += 1;
             }
         }
@@ -1931,7 +2002,9 @@ fn validate_operations(
             }
 
             if !ids.contains(dependency)
-                && !operations.iter().any(|candidate| candidate.id == *dependency)
+                && !operations
+                    .iter()
+                    .any(|candidate| candidate.id == *dependency)
             {
                 return Err(SchedulingError::UnknownDependency {
                     operation: operation.id,
@@ -1964,9 +2037,7 @@ fn validate_operations(
     Ok(())
 }
 
-fn validate_constraints(
-    constraints: &SchedulingConstraints,
-) -> Result<(), SchedulingError> {
+fn validate_constraints(constraints: &SchedulingConstraints) -> Result<(), SchedulingError> {
     if let Some(alignment) = constraints.global_alignment {
         if alignment.is_zero() {
             return Err(SchedulingError::InvalidAlignment);
@@ -1994,9 +2065,9 @@ fn validate_constraints(
 // Dependency graph
 // =============================================================================
 
-fn build_operation_map<'a>(
-    operations: &'a [SchedulingOperation],
-) -> Result<BTreeMap<OperationId, &'a SchedulingOperation>, SchedulingError> {
+fn build_operation_map(
+    operations: &[SchedulingOperation],
+) -> Result<BTreeMap<OperationId, &SchedulingOperation>, SchedulingError> {
     let mut map = BTreeMap::new();
 
     for operation in operations {
@@ -2013,8 +2084,7 @@ fn build_operation_map<'a>(
 fn build_dependency_map(
     operations: &[SchedulingOperation],
 ) -> Result<BTreeMap<OperationId, Vec<OperationId>>, SchedulingError> {
-    let known: BTreeSet<OperationId> =
-        operations.iter().map(|operation| operation.id).collect();
+    let known: BTreeSet<OperationId> = operations.iter().map(|operation| operation.id).collect();
 
     let mut map = BTreeMap::new();
 
@@ -2048,10 +2118,10 @@ fn ready_operations(
         .iter()
         .copied()
         .filter(|id| {
-            dependencies
-                .get(id)
-                .map(|deps| deps.iter().all(|dependency| scheduled.contains_key(dependency)))
-                .unwrap_or(true)
+            dependencies.get(id).is_none_or(|deps| {
+                deps.iter()
+                    .all(|dependency| scheduled.contains_key(dependency))
+            })
         })
         .collect()
 }
@@ -2106,17 +2176,14 @@ fn criticality(
         return 1024;
     }
 
-    dependencies
-        .get(&operation)
-        .map(|deps| {
-            deps.iter()
-                .map(|dependency| {
-                    1usize.saturating_add(criticality(*dependency, dependencies, depth + 1))
-                })
-                .max()
-                .unwrap_or(0)
-        })
-        .unwrap_or(0)
+    dependencies.get(&operation).map_or(0, |deps| {
+        deps.iter()
+            .map(|dependency| {
+                1usize.saturating_add(criticality(*dependency, dependencies, depth + 1))
+            })
+            .max()
+            .unwrap_or(0)
+    })
 }
 
 // =============================================================================
@@ -2132,12 +2199,13 @@ fn calculate_earliest_start(
     let mut start = operation.earliest_start.unwrap_or(TimePoint::ZERO);
 
     for dependency in &operation.dependencies {
-        let dependency_operation = scheduled
-            .get(dependency)
-            .ok_or(SchedulingError::UnknownDependency {
-                operation: operation.id,
-                dependency: *dependency,
-            })?;
+        let dependency_operation =
+            scheduled
+                .get(dependency)
+                .ok_or(SchedulingError::UnknownDependency {
+                    operation: operation.id,
+                    dependency: *dependency,
+                })?;
 
         start = max_time(start, dependency_operation.end)?;
     }
@@ -2181,17 +2249,11 @@ fn calculate_earliest_start(
     }
 
     if operation.class == OperationClass::Measurement {
-        start = align_time(
-            start,
-            constraints.global_alignment,
-        )?;
+        start = align_time(start, constraints.global_alignment)?;
     }
 
     if operation.class == OperationClass::Reset {
-        start = align_time(
-            start,
-            constraints.global_alignment,
-        )?;
+        start = align_time(start, constraints.global_alignment)?;
     }
 
     if operation.class == OperationClass::ClassicalControl {
@@ -2229,14 +2291,15 @@ fn calculate_earliest_start(
     Ok(start)
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn max_time(left: TimePoint, right: TimePoint) -> Result<TimePoint, SchedulingError> {
     Ok(if left >= right { left } else { right })
 }
 
-fn align_time(
-    time: TimePoint,
-    alignment: Option<Duration>,
-) -> Result<TimePoint, SchedulingError> {
+fn align_time(time: TimePoint, alignment: Option<Duration>) -> Result<TimePoint, SchedulingError> {
     let Some(alignment) = alignment else {
         return Ok(time);
     };
@@ -2263,8 +2326,7 @@ fn align_time(
         .checked_add(increment)
         .ok_or(SchedulingError::ArithmeticOverflow)?;
 
-    TimePoint::from_attoseconds(aligned)
-        .ok_or(SchedulingError::ArithmeticOverflow)
+    TimePoint::from_attoseconds(aligned).ok_or(SchedulingError::ArithmeticOverflow)
 }
 
 // =============================================================================
@@ -2274,8 +2336,7 @@ fn align_time(
 fn build_schedule(
     scheduled: &BTreeMap<OperationId, ScheduledOperation>,
 ) -> Result<Schedule, SchedulingError> {
-    let mut operations: Vec<ScheduledOperation> =
-        scheduled.values().cloned().collect();
+    let mut operations: Vec<ScheduledOperation> = scheduled.values().cloned().collect();
 
     operations.sort_by(|left, right| {
         left.start
@@ -2345,6 +2406,11 @@ fn calculate_peak_parallelism(operations: &[ScheduledOperation]) -> usize {
 // =============================================================================
 
 /// Validates a schedule independently from the scheduler implementation.
+#[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn validate_schedule(
     schedule: &Schedule,
     operations: &[SchedulingOperation],
@@ -2352,8 +2418,10 @@ pub fn validate_schedule(
 ) -> SchedulingReport {
     let mut report = SchedulingReport::new();
 
-    let operation_map: BTreeMap<OperationId, &SchedulingOperation> =
-        operations.iter().map(|operation| (operation.id, operation)).collect();
+    let operation_map: BTreeMap<OperationId, &SchedulingOperation> = operations
+        .iter()
+        .map(|operation| (operation.id, operation))
+        .collect();
 
     let mut seen = BTreeSet::new();
 
@@ -2504,8 +2572,9 @@ pub fn validate_schedule(
                 let exclusive = constraints
                     .resources
                     .get(&resource)
-                    .map(|constraint| constraint.exclusive)
-                    .unwrap_or(constraints.require_declared_resources);
+                    .map_or(constraints.require_declared_resources, |constraint| {
+                        constraint.exclusive
+                    });
 
                 if exclusive {
                     report.push(
@@ -2568,15 +2637,19 @@ fn intervals_overlap(
 // =============================================================================
 
 /// Schedules a workload using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`SchedulingError`] when the input violates this function's preconditions.
 pub fn schedule(
     operations: &[SchedulingOperation],
     constraints: &SchedulingConstraints,
 ) -> Result<Schedule, SchedulingError> {
-    HardwareScheduler::new(SchedulerConfig::production())
-        .schedule(operations, constraints)
+    HardwareScheduler::new(SchedulerConfig::production()).schedule(operations, constraints)
 }
 
 /// Validates a schedule using the provider-neutral validation contract.
+#[must_use]
 pub fn validate(
     schedule: &Schedule,
     operations: &[SchedulingOperation],
@@ -2586,10 +2659,8 @@ pub fn validate(
 }
 
 /// Computes schedule statistics.
-pub fn statistics(
-    schedule: &Schedule,
-    operations: &[SchedulingOperation],
-) -> ScheduleStatistics {
+#[must_use]
+pub fn statistics(schedule: &Schedule, operations: &[SchedulingOperation]) -> ScheduleStatistics {
     HardwareScheduler::new(SchedulerConfig::production()).statistics(schedule, operations)
 }
 
@@ -2610,10 +2681,7 @@ pub trait SchedulingTimingProvider {
     fn global_alignment(&self) -> Option<Duration>;
 
     /// Returns resource-specific timing constraints.
-    fn resource_constraint(
-        &self,
-        resource: ResourceId,
-    ) -> Option<ResourceConstraint>;
+    fn resource_constraint(&self, resource: ResourceId) -> Option<ResourceConstraint>;
 
     /// Returns measurement-to-classical-control latency.
     fn measurement_to_control_latency(&self) -> Duration;
@@ -2626,6 +2694,10 @@ pub trait SchedulingTimingProvider {
 }
 
 /// Builds scheduler constraints from a timing provider.
+///
+/// # Errors
+///
+/// Returns a [`SchedulingError`] when `with_resource` fails.
 pub fn constraints_from_timing_provider<T>(
     provider: &T,
     resources: &[ResourceId],
@@ -2634,14 +2706,8 @@ where
     T: SchedulingTimingProvider,
 {
     let mut constraints = SchedulingConstraints::new()
-        .with_global_alignment(
-            provider
-                .global_alignment()
-                .unwrap_or(Duration::ZERO),
-        )
-        .with_measurement_to_control_latency(
-            provider.measurement_to_control_latency(),
-        )
+        .with_global_alignment(provider.global_alignment().unwrap_or(Duration::ZERO))
+        .with_measurement_to_control_latency(provider.measurement_to_control_latency())
         .with_reset_latency(provider.reset_latency())
         .with_measurement_latency(provider.measurement_latency());
 
@@ -2668,10 +2734,7 @@ pub trait SchedulingTopologyProvider {
     ///
     /// This is informational for scheduling. The actual routing decision
     /// remains outside this module.
-    fn supports_operation(
-        &self,
-        resources: &[ResourceId],
-    ) -> bool;
+    fn supports_operation(&self, resources: &[ResourceId]) -> bool;
 }
 
 /// Validates that all operations can use the supplied topology.
@@ -2682,8 +2745,7 @@ pub fn validate_against_topology<T>(
 where
     T: SchedulingTopologyProvider,
 {
-    let available: BTreeSet<ResourceId> =
-        topology.resources().into_iter().collect();
+    let available: BTreeSet<ResourceId> = topology.resources().into_iter().collect();
 
     let mut report = SchedulingReport::new();
 
@@ -2733,12 +2795,7 @@ mod tests {
         ResourceId::new(value)
     }
 
-    fn op(
-        id: u64,
-        name: &str,
-        resource_id: u32,
-        duration_ns: u64,
-    ) -> SchedulingOperation {
+    fn op(id: u64, name: &str, resource_id: u32, duration_ns: u64) -> SchedulingOperation {
         SchedulingOperation::new(
             OperationId::new(id),
             OperationClass::Gate,
@@ -2751,18 +2808,31 @@ mod tests {
 
     #[test]
     fn duration_units_are_exact() {
+        // 1 s = 10^18 as, so 1 ns = 10^9 as and 1 ps = 10^6 as.
         assert_eq!(
             Duration::from_nanoseconds(1)
                 .expect("valid")
                 .as_attoseconds(),
-            1_000_000_000_000_000
+            1_000_000_000
         );
 
         assert_eq!(
             Duration::from_picoseconds(1)
                 .expect("valid")
                 .as_attoseconds(),
-            1_000_000_000_000
+            1_000_000
+        );
+
+        assert_eq!(
+            Duration::from_seconds(1).expect("valid").as_attoseconds(),
+            1_000_000_000_000_000_000
+        );
+
+        assert_eq!(
+            Duration::from_milliseconds(1)
+                .expect("valid")
+                .as_attoseconds(),
+            1_000_000_000_000_000
         );
     }
 
@@ -2772,19 +2842,14 @@ mod tests {
         let right = ns(20);
 
         assert_eq!(
-            left.checked_add(right)
-                .expect("addition")
-                .as_attoseconds(),
+            left.checked_add(right).expect("addition").as_attoseconds(),
             ns(30).as_attoseconds()
         );
     }
 
     #[test]
     fn independent_operations_can_run_in_parallel() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 1, 20),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 1, 20)];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))
@@ -2801,10 +2866,7 @@ mod tests {
 
     #[test]
     fn same_resource_operations_are_serialized() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 0, 20),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 0, 20)];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))
@@ -2816,7 +2878,10 @@ mod tests {
         let second = result.get(OperationId::new(1)).expect("second");
 
         assert_eq!(first.start, TimePoint::ZERO);
-        assert_eq!(first.end, TimePoint::ZERO.checked_add(ns(10)).expect("time"));
+        assert_eq!(
+            first.end,
+            TimePoint::ZERO.checked_add(ns(10)).expect("time")
+        );
         assert_eq!(second.start, first.end);
         assert_eq!(result.makespan, ns(30));
     }
@@ -2825,8 +2890,7 @@ mod tests {
     fn dependency_is_respected() {
         let operations = vec![
             op(0, "h", 0, 10),
-            op(1, "x", 1, 20)
-                .with_dependency(OperationId::new(0)),
+            op(1, "x", 1, 20).with_dependency(OperationId::new(0)),
         ];
 
         let constraints = SchedulingConstraints::new()
@@ -2846,10 +2910,7 @@ mod tests {
 
     #[test]
     fn global_alignment_is_respected() {
-        let operations = vec![
-            op(0, "h", 0, 7),
-            op(1, "x", 0, 3),
-        ];
+        let operations = vec![op(0, "h", 0, 7), op(1, "x", 0, 3)];
 
         let constraints = SchedulingConstraints::new()
             .with_global_alignment(ns(5))
@@ -2865,16 +2926,10 @@ mod tests {
 
     #[test]
     fn resource_guard_time_is_respected() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 0, 10),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 0, 10)];
 
         let constraints = SchedulingConstraints::new()
-            .with_resource(
-                ResourceConstraint::new(resource(0))
-                    .with_guard_time(ns(5)),
-            )
+            .with_resource(ResourceConstraint::new(resource(0)).with_guard_time(ns(5)))
             .expect("resource");
 
         let result = schedule(&operations, &constraints).expect("schedule");
@@ -2889,8 +2944,7 @@ mod tests {
     fn latest_start_is_enforced() {
         let operations = vec![
             op(0, "h", 0, 10),
-            op(1, "x", 0, 10)
-                .with_latest_start(TimePoint::ZERO),
+            op(1, "x", 0, 10).with_latest_start(TimePoint::ZERO),
         ];
 
         let constraints = SchedulingConstraints::new()
@@ -2910,10 +2964,8 @@ mod tests {
     #[test]
     fn dependency_cycle_is_rejected() {
         let operations = vec![
-            op(0, "h", 0, 10)
-                .with_dependency(OperationId::new(1)),
-            op(1, "x", 0, 10)
-                .with_dependency(OperationId::new(0)),
+            op(0, "h", 0, 10).with_dependency(OperationId::new(1)),
+            op(1, "x", 0, 10).with_dependency(OperationId::new(0)),
         ];
 
         let constraints = SchedulingConstraints::new()
@@ -2922,18 +2974,12 @@ mod tests {
 
         let result = schedule(&operations, &constraints);
 
-        assert!(matches!(
-            result,
-            Err(SchedulingError::DependencyCycle)
-        ));
+        assert!(matches!(result, Err(SchedulingError::DependencyCycle)));
     }
 
     #[test]
     fn unknown_dependency_is_rejected() {
-        let operations = vec![
-            op(0, "h", 0, 10)
-                .with_dependency(OperationId::new(99)),
-        ];
+        let operations = vec![op(0, "h", 0, 10).with_dependency(OperationId::new(99))];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))
@@ -2953,10 +2999,8 @@ mod tests {
     #[test]
     fn crosstalk_group_is_enforced() {
         let operations = vec![
-            op(0, "cx0", 0, 10)
-                .with_crosstalk_group(1),
-            op(1, "cx1", 1, 10)
-                .with_crosstalk_group(1),
+            op(0, "cx0", 0, 10).with_crosstalk_group(1),
+            op(1, "cx1", 1, 10).with_crosstalk_group(1),
         ];
 
         let constraints = SchedulingConstraints::new()
@@ -2978,10 +3022,7 @@ mod tests {
 
     #[test]
     fn parallelism_can_be_disabled() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 1, 20),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 1, 20)];
 
         let constraints = SchedulingConstraints::new()
             .with_parallelism(false)
@@ -2998,10 +3039,7 @@ mod tests {
 
     #[test]
     fn schedule_validation_accepts_valid_schedule() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 0, 20),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 0, 20)];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))
@@ -3017,11 +3055,7 @@ mod tests {
 
     #[test]
     fn deterministic_schedule_is_reproducible() {
-        let operations = vec![
-            op(2, "x", 2, 10),
-            op(0, "h", 0, 10),
-            op(1, "x", 1, 10),
-        ];
+        let operations = vec![op(2, "x", 2, 10), op(0, "h", 0, 10), op(1, "x", 1, 10)];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))
@@ -3049,34 +3083,22 @@ mod tests {
 
     #[test]
     fn resource_alignment_is_respected() {
-        let operations = vec![
-            op(0, "h", 0, 7),
-            op(1, "x", 0, 3),
-        ];
+        let operations = vec![op(0, "h", 0, 7), op(1, "x", 0, 3)];
 
         let constraints = SchedulingConstraints::new()
-            .with_resource(
-                ResourceConstraint::new(resource(0))
-                    .with_alignment(ns(10)),
-            )
+            .with_resource(ResourceConstraint::new(resource(0)).with_alignment(ns(10)))
             .expect("resource");
 
         let result = schedule(&operations, &constraints).expect("schedule");
 
         let second = result.get(OperationId::new(1)).expect("second");
 
-        assert_eq!(
-            second.start.as_attoseconds() % ns(10).as_attoseconds(),
-            0
-        );
+        assert_eq!(second.start.as_attoseconds() % ns(10).as_attoseconds(), 0);
     }
 
     #[test]
     fn statistics_are_deterministic() {
-        let operations = vec![
-            op(0, "h", 0, 10),
-            op(1, "x", 1, 20),
-        ];
+        let operations = vec![op(0, "h", 0, 10), op(1, "x", 1, 20)];
 
         let constraints = SchedulingConstraints::new()
             .with_resource(ResourceConstraint::new(resource(0)))

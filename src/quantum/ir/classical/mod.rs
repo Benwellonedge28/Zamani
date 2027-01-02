@@ -622,23 +622,14 @@ pub mod value;
 //
 // There must never be another ClassicalBitId definition.
 
-pub use bit::{
-    ClassicalBitId,
-    ClassicalBitMembership,
-    ClassicalBitRef,
-};
+pub use bit::{ClassicalBitId, ClassicalBitMembership, ClassicalBitRef};
 
 // =============================================================================
 // Classical value exports
 // =============================================================================
 
 pub use value::{
-    BigInt,
-    BigUint,
-    ClassicalValue,
-    ClassicalValueError,
-    ClassicalValueKind,
-    FiniteFloat,
+    BigInt, BigUint, ClassicalValue, ClassicalValueError, ClassicalValueKind, FiniteFloat,
 };
 
 // =============================================================================
@@ -652,10 +643,7 @@ pub use value::{
 // The most fundamental structural types are also exposed here.
 
 pub use array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayIndex,
-    ClassicalArrayShape,
+    ClassicalArray, ClassicalArrayError, ClassicalArrayIndex, ClassicalArrayShape,
     ClassicalArraySlice,
 };
 
@@ -666,37 +654,21 @@ pub use array::{
 // The integer module owns integer-specific semantics. The parent exposes the
 // canonical integer types where they exist without redefining them.
 
-pub use integer::{
-    BigInt as IntegerBigInt,
-    BigUint as IntegerBigUint,
-};
+pub use integer::{BigInt as IntegerBigInt, BigUint as IntegerBigUint};
 
 // =============================================================================
 // Float exports
 // =============================================================================
 
-pub use float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+pub use float::{ClassicalFloat, ClassicalFloatError};
 
 // =============================================================================
 // Boolean exports
 // =============================================================================
 
-pub use boolean::{
-    ClassicalBoolean,
-    ClassicalBooleanError,
-};
-
 // =============================================================================
 // Angle exports
 // =============================================================================
-
-pub use angle::{
-    ClassicalAngle,
-    ClassicalAngleError,
-};
 
 // =============================================================================
 // Expression exports
@@ -705,28 +677,17 @@ pub use angle::{
 // Expressions are intentionally exported from their canonical child module.
 // The exact expression vocabulary belongs to expression.rs.
 
-pub use expression::{
-    ClassicalExpression,
-    ClassicalExpressionError,
-};
+pub use expression::ClassicalExpression;
 
 // =============================================================================
 // Predicate exports
 // =============================================================================
 
-pub use predicate::{
-    ClassicalPredicate,
-    ClassicalPredicateError,
-};
+pub use predicate::ClassicalPredicate;
 
 // =============================================================================
 // Assignment exports
 // =============================================================================
-
-pub use assignment::{
-    ClassicalAssignment,
-    ClassicalAssignmentError,
-};
 
 // =============================================================================
 // External-call exports
@@ -735,16 +696,8 @@ pub use assignment::{
 // External calls remain declarative. They never execute from the IR.
 
 pub use extern_call::{
-    ExternalAbi,
-    ExternalCall,
-    ExternalCallArgument,
-    ExternalCallError,
-    ExternalCallResult,
-    ExternalCallResultValue,
-    ExternalEffect,
-    ExternalLinkage,
-    ExternalNamespace,
-    ExternalSymbol,
+    ExternalAbi, ExternalCall, ExternalCallArgument, ExternalCallError, ExternalCallResult,
+    ExternalEffect, ExternalLinkage, ExternalNamespace, ExternalSymbol,
 };
 
 // =============================================================================

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -92,10 +91,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::planning::{
-    OptimizationCandidate,
-    OptimizationPlan,
-    OptimizationPlanStep,
-    PlanningDecision,
+    OptimizationCandidate, OptimizationPlan, OptimizationPlanStep, PlanningDecision,
     TransformationContract,
 };
 
@@ -278,40 +274,21 @@ impl OptimizationValidator {
     ) -> ValidationResult<CandidateValidation> {
         candidate
             .validate()
-            .map_err(|error| {
-                OptimizationValidationError::InvalidCandidate {
-                    pass_id: candidate.pass_id().to_owned(),
-                    reason: error.to_string(),
-                }
+            .map_err(|error| OptimizationValidationError::InvalidCandidate {
+                pass_id: candidate.pass_id().to_owned(),
+                reason: error.to_string(),
             })?;
 
         let descriptor = &candidate.descriptor;
         let contract = &candidate.contract;
 
-        validate_analysis_declarations(
-            candidate.pass_id(),
-            contract,
-            descriptor,
-        )?;
+        validate_analysis_declarations(candidate.pass_id(), contract, descriptor)?;
 
-        validate_determinism_declarations(
-            candidate.pass_id(),
-            contract,
-            descriptor,
-        )?;
+        validate_determinism_declarations(candidate.pass_id(), contract, descriptor)?;
 
-        validate_verification_declarations(
-            candidate.pass_id(),
-            contract,
-            descriptor,
-            policy,
-        )?;
+        validate_verification_declarations(candidate.pass_id(), contract, descriptor, policy)?;
 
-        validate_preservation_declarations(
-            candidate.pass_id(),
-            contract,
-            descriptor,
-        )?;
+        validate_preservation_declarations(candidate.pass_id(), contract, descriptor)?;
 
         Ok(CandidateValidation {
             pass_id: candidate.pass_id().to_owned(),
@@ -331,17 +308,12 @@ impl OptimizationValidator {
     ///
     /// It does not establish that the transformation is legal for a
     /// particular program.
-    pub fn validate_contract(
-        &self,
-        contract: &TransformationContract,
-    ) -> ValidationResult<()> {
-        contract
-            .validate()
-            .map_err(|error| {
-                OptimizationValidationError::InvalidTransformationContract {
-                    reason: error.to_string(),
-                }
-            })
+    pub fn validate_contract(&self, contract: &TransformationContract) -> ValidationResult<()> {
+        contract.validate().map_err(|error| {
+            OptimizationValidationError::InvalidTransformationContract {
+                reason: error.to_string(),
+            }
+        })
     }
 
     /// Validates a completed optimization plan.
@@ -364,24 +336,19 @@ impl OptimizationValidator {
         policy: OptimizationValidationPolicy,
     ) -> ValidationResult<PlanValidation> {
         if plan.api_version != super::planning::OPTIMIZATION_PLANNING_API_VERSION {
-            return Err(
-                OptimizationValidationError::UnsupportedPlanVersion {
-                    found: plan.api_version,
-                    supported: super::planning::OPTIMIZATION_PLANNING_API_VERSION,
-                },
-            );
+            return Err(OptimizationValidationError::UnsupportedPlanVersion {
+                found: plan.api_version,
+                supported: super::planning::OPTIMIZATION_PLANNING_API_VERSION,
+            });
         }
 
-        plan.validate().map_err(|error| {
-            OptimizationValidationError::InvalidPlan {
+        plan.validate()
+            .map_err(|error| OptimizationValidationError::InvalidPlan {
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if policy.require_reproducible_plan && !plan.reproducible {
-            return Err(
-                OptimizationValidationError::ReproducibilityRequired,
-            );
+            return Err(OptimizationValidationError::ReproducibilityRequired);
         }
 
         let mut positions = BTreeMap::<String, usize>::new();
@@ -392,11 +359,7 @@ impl OptimizationValidator {
             let pass_id = step.pass_id.as_str().to_owned();
 
             if positions.insert(pass_id.clone(), position).is_some() {
-                return Err(
-                    OptimizationValidationError::DuplicatePlanPass {
-                        pass_id,
-                    },
-                );
+                return Err(OptimizationValidationError::DuplicatePlanPass { pass_id });
             }
         }
 
@@ -406,33 +369,25 @@ impl OptimizationValidator {
             for dependency in &step.contract.dependencies {
                 dependency_edge_count = dependency_edge_count
                     .checked_add(1)
-                    .ok_or(
-                        OptimizationValidationError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(OptimizationValidationError::ArithmeticOverflow)?;
 
-                let dependency_position = positions
-                    .get(dependency)
-                    .copied()
-                    .ok_or_else(|| {
-                        OptimizationValidationError::MissingPlanDependency {
-                            pass_id: step.pass_id.as_str().to_owned(),
-                            dependency: dependency.clone(),
-                        }
-                    })?;
+                let dependency_position = positions.get(dependency).copied().ok_or_else(|| {
+                    OptimizationValidationError::MissingPlanDependency {
+                        pass_id: step.pass_id.as_str().to_owned(),
+                        dependency: dependency.clone(),
+                    }
+                })?;
 
                 if dependency_position >= position {
-                    return Err(
-                        OptimizationValidationError::DependencyOrderViolation {
-                            pass_id: step.pass_id.as_str().to_owned(),
-                            dependency: dependency.clone(),
-                        },
-                    );
+                    return Err(OptimizationValidationError::DependencyOrderViolation {
+                        pass_id: step.pass_id.as_str().to_owned(),
+                        dependency: dependency.clone(),
+                    });
                 }
             }
         }
 
-        let accepted_decision_count =
-            validate_decision_coverage(plan, &positions)?;
+        let accepted_decision_count = validate_decision_coverage(plan, &positions)?;
 
         validate_plan_reproducibility(plan)?;
 
@@ -452,10 +407,7 @@ impl OptimizationValidator {
         &self,
         plan: &OptimizationPlan,
     ) -> ValidationResult<PlanValidation> {
-        self.validate_plan(
-            plan,
-            OptimizationValidationPolicy::conservative(),
-        )
+        self.validate_plan(plan, OptimizationValidationPolicy::conservative())
     }
 
     /// Validates a candidate using the conservative production policy.
@@ -463,10 +415,7 @@ impl OptimizationValidator {
         &self,
         candidate: &OptimizationCandidate,
     ) -> ValidationResult<CandidateValidation> {
-        self.validate_candidate(
-            candidate,
-            OptimizationValidationPolicy::conservative(),
-        )
+        self.validate_candidate(candidate, OptimizationValidationPolicy::conservative())
     }
 }
 
@@ -494,12 +443,10 @@ fn validate_analysis_declarations(
         .collect();
 
     if contract_required != descriptor_required {
-        return Err(
-            OptimizationValidationError::AnalysisDeclarationMismatch {
-                pass_id: pass_id.to_owned(),
-                declaration: "required analyses".to_owned(),
-            },
-        );
+        return Err(OptimizationValidationError::AnalysisDeclarationMismatch {
+            pass_id: pass_id.to_owned(),
+            declaration: "required analyses".to_owned(),
+        });
     }
 
     let contract_invalidated: BTreeSet<&str> = contract
@@ -515,12 +462,10 @@ fn validate_analysis_declarations(
         .collect();
 
     if contract_invalidated != descriptor_invalidated {
-        return Err(
-            OptimizationValidationError::AnalysisDeclarationMismatch {
-                pass_id: pass_id.to_owned(),
-                declaration: "invalidated analyses".to_owned(),
-            },
-        );
+        return Err(OptimizationValidationError::AnalysisDeclarationMismatch {
+            pass_id: pass_id.to_owned(),
+            declaration: "invalidated analyses".to_owned(),
+        });
     }
 
     Ok(())
@@ -543,11 +488,9 @@ fn validate_determinism_declarations(
     }
 
     if contract.deterministic && contract.stochastic {
-        return Err(
-            OptimizationValidationError::ContradictoryDeterminism {
-                pass_id: pass_id.to_owned(),
-            },
-        );
+        return Err(OptimizationValidationError::ContradictoryDeterminism {
+            pass_id: pass_id.to_owned(),
+        });
     }
 
     Ok(())
@@ -579,8 +522,7 @@ fn validate_verification_declarations(
     }
 
     if policy.require_verified_input
-        && (!contract.requires_verified_input
-            || !descriptor.requires_verified_input)
+        && (!contract.requires_verified_input || !descriptor.requires_verified_input)
     {
         return Err(
             OptimizationValidationError::VerificationRequirementMissing {
@@ -591,8 +533,7 @@ fn validate_verification_declarations(
     }
 
     if policy.require_verified_output
-        && (!contract.requires_verified_output
-            || !descriptor.verifies_output)
+        && (!contract.requires_verified_output || !descriptor.verifies_output)
     {
         return Err(
             OptimizationValidationError::VerificationRequirementMissing {
@@ -611,9 +552,7 @@ fn validate_preservation_declarations(
     contract: &TransformationContract,
     descriptor: &crate::zuir::pass::contracts::PassDescriptor,
 ) -> ValidationResult<()> {
-    if descriptor.preserves_all_analyses
-        && !descriptor.invalidated_analyses.is_empty()
-    {
+    if descriptor.preserves_all_analyses && !descriptor.invalidated_analyses.is_empty() {
         return Err(
             OptimizationValidationError::ContradictoryAnalysisPreservation {
                 pass_id: pass_id.to_owned(),
@@ -621,9 +560,7 @@ fn validate_preservation_declarations(
         );
     }
 
-    if descriptor.preserves_all_analyses
-        && !contract.invalidated_analyses.is_empty()
-    {
+    if descriptor.preserves_all_analyses && !contract.invalidated_analyses.is_empty() {
         return Err(
             OptimizationValidationError::ContradictoryAnalysisPreservation {
                 pass_id: pass_id.to_owned(),
@@ -631,9 +568,7 @@ fn validate_preservation_declarations(
         );
     }
 
-    if contract.preservation.preserve_effects
-        && contract.effects.is_empty()
-    {
+    if contract.preservation.preserve_effects && contract.effects.is_empty() {
         return Err(
             OptimizationValidationError::IncompletePreservationDeclaration {
                 pass_id: pass_id.to_owned(),
@@ -655,21 +590,21 @@ fn validate_plan_step(
     position: usize,
     policy: OptimizationValidationPolicy,
 ) -> ValidationResult<()> {
-    step.contract.validate().map_err(|error| {
-        OptimizationValidationError::InvalidPlanStep {
+    step.contract
+        .validate()
+        .map_err(|error| OptimizationValidationError::InvalidPlanStep {
             pass_id: step.pass_id.as_str().to_owned(),
             position,
             reason: error.to_string(),
-        }
-    })?;
+        })?;
 
-    step.cost.validate().map_err(|error| {
-        OptimizationValidationError::InvalidPlanStep {
+    step.cost
+        .validate()
+        .map_err(|error| OptimizationValidationError::InvalidPlanStep {
             pass_id: step.pass_id.as_str().to_owned(),
             position,
             reason: error.to_string(),
-        }
-    })?;
+        })?;
 
     if policy.require_verified_input && !step.contract.requires_verified_input {
         return Err(
@@ -705,9 +640,7 @@ fn validate_decision_coverage(
             PlanningDecision::Accepted => {
                 accepted_count = accepted_count
                     .checked_add(1)
-                    .ok_or(
-                        OptimizationValidationError::ArithmeticOverflow,
-                    )?;
+                    .ok_or(OptimizationValidationError::ArithmeticOverflow)?;
 
                 if !positions.contains_key(pass_id) {
                     return Err(
@@ -720,11 +653,9 @@ fn validate_decision_coverage(
 
             _ => {
                 if positions.contains_key(pass_id) {
-                    return Err(
-                        OptimizationValidationError::RejectedDecisionInPlan {
-                            pass_id: pass_id.clone(),
-                        },
-                    );
+                    return Err(OptimizationValidationError::RejectedDecisionInPlan {
+                        pass_id: pass_id.clone(),
+                    });
                 }
             }
         }
@@ -732,11 +663,9 @@ fn validate_decision_coverage(
 
     for pass_id in positions.keys() {
         if !plan.decisions.contains_key(pass_id) {
-            return Err(
-                OptimizationValidationError::MissingPlanningDecision {
-                    pass_id: pass_id.clone(),
-                },
-            );
+            return Err(OptimizationValidationError::MissingPlanningDecision {
+                pass_id: pass_id.clone(),
+            });
         }
     }
 
@@ -749,17 +678,13 @@ fn validate_decision_coverage(
 /// steps are deterministic, for example when the caller did not request
 /// reproducible planning. It may never declare reproducibility when a
 /// contained transformation is nondeterministic or stochastic.
-fn validate_plan_reproducibility(
-    plan: &OptimizationPlan,
-) -> ValidationResult<()> {
+fn validate_plan_reproducibility(plan: &OptimizationPlan) -> ValidationResult<()> {
     if plan.reproducible {
         for step in &plan.steps {
             if !step.contract.deterministic || step.contract.stochastic {
-                return Err(
-                    OptimizationValidationError::FalseReproducibilityClaim {
-                        pass_id: step.pass_id.as_str().to_owned(),
-                    },
-                );
+                return Err(OptimizationValidationError::FalseReproducibilityClaim {
+                    pass_id: step.pass_id.as_str().to_owned(),
+                });
             }
         }
     }
@@ -931,10 +856,7 @@ impl fmt::Display for OptimizationValidationError {
             }
 
             Self::InvalidTransformationContract { reason } => {
-                write!(
-                    formatter,
-                    "invalid transformation contract: {reason}"
-                )
+                write!(formatter, "invalid transformation contract: {reason}")
             }
 
             Self::InvalidPlan { reason } => {
@@ -962,9 +884,7 @@ impl fmt::Display for OptimizationValidationError {
             }
 
             Self::ReproducibilityRequired => {
-                formatter.write_str(
-                    "optimization policy requires a reproducible plan",
-                )
+                formatter.write_str("optimization policy requires a reproducible plan")
             }
 
             Self::DeterminismDeclarationMismatch {
@@ -1096,9 +1016,7 @@ impl fmt::Display for OptimizationValidationError {
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "optimization validation counter overflowed",
-                )
+                formatter.write_str("optimization validation counter overflowed")
             }
         }
     }
@@ -1116,42 +1034,26 @@ mod tests {
 
     use std::collections::BTreeSet;
 
-    use crate::zuir::pass::contracts::{
-        PassDescriptor,
-        PassId,
-        PassVersion,
-    };
+    use crate::zuir::pass::contracts::{PassDescriptor, PassId, PassVersion};
 
     use super::super::planning::{
-        AnalysisId,
-        OptimizationObjective,
-        OptimizationPlanStep,
-        RepresentationId,
+        AnalysisId, OptimizationObjective, OptimizationPlanStep, RepresentationId,
         TransformationContract,
     };
 
-    fn candidate(
-        pass_name: &str,
-        deterministic: bool,
-    ) -> OptimizationCandidate {
-        let pass_id = PassId::new(pass_name)
-            .expect("valid pass identity");
+    fn candidate(pass_name: &str, deterministic: bool) -> OptimizationCandidate {
+        let pass_id = PassId::new(pass_name).expect("valid pass identity");
 
-        let mut descriptor = PassDescriptor::new(
-            pass_id,
-            PassVersion::new(1, 0, 0),
-            "Test optimization pass",
-        );
+        let mut descriptor =
+            PassDescriptor::new(pass_id, PassVersion::new(1, 0, 0), "Test optimization pass");
 
         descriptor.deterministic = deterministic;
         descriptor.requires_verified_input = true;
         descriptor.verifies_output = true;
 
         let mut contract = TransformationContract::new(
-            RepresentationId::new("zuir.core.v1")
-                .expect("valid input representation"),
-            RepresentationId::new("zuir.core.v1")
-                .expect("valid output representation"),
+            RepresentationId::new("zuir.core.v1").expect("valid input representation"),
+            RepresentationId::new("zuir.core.v1").expect("valid output representation"),
         );
 
         contract.deterministic = deterministic;
@@ -1168,8 +1070,7 @@ mod tests {
     ) -> OptimizationPlan {
         OptimizationPlan {
             api_version: super::super::planning::OPTIMIZATION_PLANNING_API_VERSION,
-            objective: OptimizationObjective::new("execution.latency")
-                .expect("valid objective"),
+            objective: OptimizationObjective::new("execution.latency").expect("valid objective"),
             steps,
             decisions,
             cost_model_id: None,
@@ -1184,10 +1085,7 @@ mod tests {
         let value = candidate("classical.constant_fold", true);
 
         let result = validator
-            .validate_candidate(
-                &value,
-                OptimizationValidationPolicy::default(),
-            )
+            .validate_candidate(&value, OptimizationValidationPolicy::default())
             .expect("candidate should be valid");
 
         assert_eq!(result.pass_id, "classical.constant_fold");
@@ -1199,23 +1097,16 @@ mod tests {
         let validator = OptimizationValidator::new();
         let mut value = candidate("classical.constant_fold", true);
 
-        value.contract.required_analyses.insert(
-            AnalysisId::new("classical.constant_values")
-                .expect("valid analysis"),
-        );
+        value
+            .contract
+            .required_analyses
+            .insert(AnalysisId::new("classical.constant_values").expect("valid analysis"));
 
-        let result = validator.validate_candidate(
-            &value,
-            OptimizationValidationPolicy::default(),
-        );
+        let result = validator.validate_candidate(&value, OptimizationValidationPolicy::default());
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::AnalysisDeclarationMismatch {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::AnalysisDeclarationMismatch { .. })
         ));
     }
 
@@ -1226,18 +1117,11 @@ mod tests {
 
         value.contract.deterministic = false;
 
-        let result = validator.validate_candidate(
-            &value,
-            OptimizationValidationPolicy::default(),
-        );
+        let result = validator.validate_candidate(&value, OptimizationValidationPolicy::default());
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::DeterminismDeclarationMismatch {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::DeterminismDeclarationMismatch { .. })
         ));
     }
 
@@ -1248,18 +1132,12 @@ mod tests {
 
         value.contract.requires_verified_output = false;
 
-        let result = validator.validate_candidate(
-            &value,
-            OptimizationValidationPolicy::conservative(),
-        );
+        let result =
+            validator.validate_candidate(&value, OptimizationValidationPolicy::conservative());
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::VerificationRequirementMissing {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::VerificationRequirementMissing { .. })
         ));
     }
 
@@ -1267,11 +1145,7 @@ mod tests {
     fn accepts_empty_plan_without_steps_or_decisions() {
         let validator = OptimizationValidator::new();
 
-        let plan = accepted_plan(
-            Vec::new(),
-            BTreeMap::new(),
-            true,
-        );
+        let plan = accepted_plan(Vec::new(), BTreeMap::new(), true);
 
         let result = validator
             .validate_production_plan(&plan)
@@ -1291,21 +1165,13 @@ mod tests {
             PlanningDecision::Accepted,
         );
 
-        let plan = accepted_plan(
-            Vec::new(),
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(Vec::new(), decisions, true);
 
         let result = validator.validate_production_plan(&plan);
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::AcceptedDecisionMissingFromPlan {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::AcceptedDecisionMissingFromPlan { .. })
         ));
     }
 
@@ -1329,21 +1195,13 @@ mod tests {
             PlanningDecision::UnverifiedInput,
         );
 
-        let plan = accepted_plan(
-            vec![step],
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(vec![step], decisions, true);
 
         let result = validator.validate_production_plan(&plan);
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::RejectedDecisionInPlan {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::RejectedDecisionInPlan { .. })
         ));
     }
 
@@ -1353,9 +1211,10 @@ mod tests {
 
         let mut dependent = candidate("classical.vectorize", true);
 
-        dependent.contract.dependencies.insert(
-            "classical.canonicalize".to_owned(),
-        );
+        dependent
+            .contract
+            .dependencies
+            .insert("classical.canonicalize".to_owned());
 
         let step = OptimizationPlanStep {
             pass_id: dependent.descriptor.id.clone(),
@@ -1366,26 +1225,15 @@ mod tests {
         };
 
         let mut decisions = BTreeMap::new();
-        decisions.insert(
-            "classical.vectorize".to_owned(),
-            PlanningDecision::Accepted,
-        );
+        decisions.insert("classical.vectorize".to_owned(), PlanningDecision::Accepted);
 
-        let plan = accepted_plan(
-            vec![step],
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(vec![step], decisions, true);
 
         let result = validator.validate_production_plan(&plan);
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::MissingPlanDependency {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::MissingPlanDependency { .. })
         ));
     }
 
@@ -1396,9 +1244,10 @@ mod tests {
         let mut dependent = candidate("classical.vectorize", true);
         let dependency = candidate("classical.canonicalize", true);
 
-        dependent.contract.dependencies.insert(
-            "classical.canonicalize".to_owned(),
-        );
+        dependent
+            .contract
+            .dependencies
+            .insert("classical.canonicalize".to_owned());
 
         let dependent_step = OptimizationPlanStep {
             pass_id: dependent.descriptor.id.clone(),
@@ -1417,30 +1266,19 @@ mod tests {
         };
 
         let mut decisions = BTreeMap::new();
-        decisions.insert(
-            "classical.vectorize".to_owned(),
-            PlanningDecision::Accepted,
-        );
+        decisions.insert("classical.vectorize".to_owned(), PlanningDecision::Accepted);
         decisions.insert(
             "classical.canonicalize".to_owned(),
             PlanningDecision::Accepted,
         );
 
-        let plan = accepted_plan(
-            vec![dependent_step, dependency_step],
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(vec![dependent_step, dependency_step], decisions, true);
 
         let result = validator.validate_production_plan(&plan);
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::DependencyOrderViolation {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::DependencyOrderViolation { .. })
         ));
     }
 
@@ -1451,9 +1289,10 @@ mod tests {
         let mut dependent = candidate("classical.vectorize", true);
         let dependency = candidate("classical.canonicalize", true);
 
-        dependent.contract.dependencies.insert(
-            "classical.canonicalize".to_owned(),
-        );
+        dependent
+            .contract
+            .dependencies
+            .insert("classical.canonicalize".to_owned());
 
         let dependency_step = OptimizationPlanStep {
             pass_id: dependency.descriptor.id.clone(),
@@ -1476,16 +1315,9 @@ mod tests {
             "classical.canonicalize".to_owned(),
             PlanningDecision::Accepted,
         );
-        decisions.insert(
-            "classical.vectorize".to_owned(),
-            PlanningDecision::Accepted,
-        );
+        decisions.insert("classical.vectorize".to_owned(), PlanningDecision::Accepted);
 
-        let plan = accepted_plan(
-            vec![dependency_step, dependent_step],
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(vec![dependency_step, dependent_step], decisions, true);
 
         let result = validator
             .validate_production_plan(&plan)
@@ -1515,28 +1347,14 @@ mod tests {
             PlanningDecision::Accepted,
         );
 
-        let plan = accepted_plan(
-            vec![step],
-            decisions,
-            true,
-        );
+        let plan = accepted_plan(vec![step], decisions, true);
 
-        let result = validator.validate_plan(
-            &plan,
-            OptimizationValidationPolicy::new(
-                false,
-                true,
-                true,
-            ),
-        );
+        let result =
+            validator.validate_plan(&plan, OptimizationValidationPolicy::new(false, true, true));
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::FalseReproducibilityClaim {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::FalseReproducibilityClaim { .. })
         ));
     }
 
@@ -1544,11 +1362,7 @@ mod tests {
     fn rejects_unsupported_plan_version() {
         let validator = OptimizationValidator::new();
 
-        let mut plan = accepted_plan(
-            Vec::new(),
-            BTreeMap::new(),
-            true,
-        );
+        let mut plan = accepted_plan(Vec::new(), BTreeMap::new(), true);
 
         plan.api_version = u16::MAX;
 
@@ -1556,11 +1370,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                OptimizationValidationError::UnsupportedPlanVersion {
-                    ..
-                }
-            )
+            Err(OptimizationValidationError::UnsupportedPlanVersion { .. })
         ));
     }
 }

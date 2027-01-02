@@ -133,21 +133,14 @@ use std::cmp::Ordering;
 use std::collections::BTreeSet;
 use std::fmt;
 
-use super::backend::{
-    BackendCapabilities,
-    BackendKind,
-    CircuitRequirements,
-    QuantumBackend,
-};
-use super::topology::HardwareTopology;
+use super::backend::{BackendKind, CircuitRequirements, QuantumBackend};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable semantic schema identifier.
-pub const COMPATIBILITY_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.compatibility";
+pub const COMPATIBILITY_SCHEMA_ID: &str = "zamani.quantum.hardware.compatibility";
 
 /// Semantic schema version.
 pub const COMPATIBILITY_SCHEMA_VERSION: u16 = 1;
@@ -180,24 +173,25 @@ pub enum CompatibilityStatus {
 
 impl CompatibilityStatus {
     /// Returns true when direct execution is permitted.
+    #[must_use]
     pub const fn is_direct(self) -> bool {
-        matches!(
-            self,
-            Self::Compatible | Self::CompatibleWithWarnings
-        )
+        matches!(self, Self::Compatible | Self::CompatibleWithWarnings)
     }
 
     /// Returns true when a transformation plan is required.
+    #[must_use]
     pub const fn is_transformable(self) -> bool {
         matches!(self, Self::RequiresTransformation)
     }
 
     /// Returns true when the workload cannot safely execute.
+    #[must_use]
     pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::Incompatible)
     }
 
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Compatible => "compatible",
@@ -235,6 +229,7 @@ pub enum DiagnosticSeverity {
 }
 
 impl DiagnosticSeverity {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -311,6 +306,7 @@ pub enum CompatibilityCode {
 }
 
 impl CompatibilityCode {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BackendUnavailable => "backend_unavailable",
@@ -323,52 +319,35 @@ impl CompatibilityCode {
             Self::ShotLimitExceeded => "shot_limit_exceeded",
             Self::MeasurementUnsupported => "measurement_unsupported",
             Self::ResetUnsupported => "reset_unsupported",
-            Self::MidCircuitMeasurementUnsupported =>
-                "mid_circuit_measurement_unsupported",
-            Self::ClassicalControlUnsupported =>
-                "classical_control_unsupported",
-            Self::DynamicCircuitUnsupported =>
-                "dynamic_circuit_unsupported",
+            Self::MidCircuitMeasurementUnsupported => "mid_circuit_measurement_unsupported",
+            Self::ClassicalControlUnsupported => "classical_control_unsupported",
+            Self::DynamicCircuitUnsupported => "dynamic_circuit_unsupported",
             Self::UnsupportedGate => "unsupported_gate",
-            Self::ParameterizedGateUnsupported =>
-                "parameterized_gate_unsupported",
-            Self::ArbitraryRotationUnsupported =>
-                "arbitrary_rotation_unsupported",
+            Self::ParameterizedGateUnsupported => "parameterized_gate_unsupported",
+            Self::ArbitraryRotationUnsupported => "arbitrary_rotation_unsupported",
             Self::UnsupportedConnection => "unsupported_connection",
             Self::InvalidLogicalQubit => "invalid_logical_qubit",
             Self::InvalidPhysicalQubit => "invalid_physical_qubit",
-            Self::PulseExecutionUnsupported =>
-                "pulse_execution_unsupported",
-            Self::AnalogExecutionUnsupported =>
-                "analog_execution_unsupported",
-            Self::AnnealingExecutionUnsupported =>
-                "annealing_execution_unsupported",
-            Self::LogicalExecutionUnsupported =>
-                "logical_execution_unsupported",
-            Self::StateVectorAccessUnsupported =>
-                "state_vector_access_unsupported",
-            Self::DensityMatrixAccessUnsupported =>
-                "density_matrix_access_unsupported",
-            Self::ExpectationValueUnsupported =>
-                "expectation_value_unsupported",
+            Self::PulseExecutionUnsupported => "pulse_execution_unsupported",
+            Self::AnalogExecutionUnsupported => "analog_execution_unsupported",
+            Self::AnnealingExecutionUnsupported => "annealing_execution_unsupported",
+            Self::LogicalExecutionUnsupported => "logical_execution_unsupported",
+            Self::StateVectorAccessUnsupported => "state_vector_access_unsupported",
+            Self::DensityMatrixAccessUnsupported => "density_matrix_access_unsupported",
+            Self::ExpectationValueUnsupported => "expectation_value_unsupported",
             Self::SeedUnsupported => "seed_unsupported",
             Self::CalibrationRequired => "calibration_required",
             Self::CalibrationUnavailable => "calibration_unavailable",
             Self::CalibrationStale => "calibration_stale",
             Self::CalibrationUnknown => "calibration_unknown",
-            Self::ExperimentalCapability =>
-                "experimental_capability",
-            Self::TransformationRequired =>
-                "transformation_required",
+            Self::ExperimentalCapability => "experimental_capability",
+            Self::TransformationRequired => "transformation_required",
             Self::RoutingRequired => "routing_required",
-            Self::GateDecompositionRequired =>
-                "gate_decomposition_required",
-            Self::ParameterBindingRequired =>
-                "parameter_binding_required",
+            Self::GateDecompositionRequired => "gate_decomposition_required",
+            Self::ParameterBindingRequired => "parameter_binding_required",
             Self::ShotsDefaulted => "shots_defaulted",
             Self::EmptyWorkload => "empty_workload",
-            Self::RequirementLimitExceeded =>
-                "requirement_limit_exceeded",
+            Self::RequirementLimitExceeded => "requirement_limit_exceeded",
             Self::InvalidRequirement => "invalid_requirement",
             Self::TopologyInvalid => "topology_invalid",
         }
@@ -405,6 +384,7 @@ pub enum TransformationRequirement {
 }
 
 impl TransformationRequirement {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateDecomposition => "gate_decomposition",
@@ -439,6 +419,7 @@ pub enum WorkloadKind {
 }
 
 impl WorkloadKind {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Circuit => "circuit",
@@ -471,6 +452,7 @@ pub enum ExecutionModel {
 }
 
 impl ExecutionModel {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -507,10 +489,8 @@ pub struct CalibrationFreshness {
 }
 
 impl CalibrationFreshness {
-    pub const fn fresh(
-        age_ns: u64,
-        maximum_age_ns: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn fresh(age_ns: u64, maximum_age_ns: u64) -> Self {
         Self {
             age_ns,
             maximum_age_ns,
@@ -518,10 +498,8 @@ impl CalibrationFreshness {
         }
     }
 
-    pub const fn stale(
-        age_ns: u64,
-        maximum_age_ns: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn stale(age_ns: u64, maximum_age_ns: u64) -> Self {
         Self {
             age_ns,
             maximum_age_ns,
@@ -529,6 +507,7 @@ impl CalibrationFreshness {
         }
     }
 
+    #[must_use]
     pub const fn is_fresh(self) -> bool {
         self.usable && self.age_ns <= self.maximum_age_ns
     }
@@ -552,6 +531,10 @@ pub trait CalibrationView {
 /// pulse, analog, annealing, logical, simulator, emulator, and distributed
 /// hardware models can be integrated without redesigning compatibility.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CompatibilityRequirements {
     pub workload_kind: WorkloadKind,
     pub execution_model: ExecutionModel,
@@ -626,9 +609,8 @@ impl Default for CompatibilityRequirements {
 impl CompatibilityRequirements {
     /// Converts the repository's current circuit requirement contract into the
     /// production compatibility contract.
-    pub fn from_circuit(
-        circuit: &CircuitRequirements,
-    ) -> Self {
+    #[must_use]
+    pub fn from_circuit(circuit: &CircuitRequirements) -> Self {
         Self {
             workload_kind: if circuit.requires_dynamic_circuits {
                 WorkloadKind::DynamicCircuit
@@ -651,19 +633,17 @@ impl CompatibilityRequirements {
 
             requires_measurement: circuit.requires_measurement,
             requires_reset: circuit.requires_reset,
-            requires_mid_circuit_measurement:
-                circuit.requires_mid_circuit_measurement,
-            requires_classical_control:
-                circuit.requires_classical_control,
-            requires_dynamic_circuits:
-                circuit.requires_dynamic_circuits,
+            requires_mid_circuit_measurement: circuit.requires_mid_circuit_measurement,
+            requires_classical_control: circuit.requires_classical_control,
+            requires_dynamic_circuits: circuit.requires_dynamic_circuits,
 
             ..Self::default()
         }
     }
 
     /// Whether the request contains no executable requirements.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.qubit_count == 0
             && self.operation_count == 0
             && self.instructions.is_empty()
@@ -676,38 +656,29 @@ impl CompatibilityRequirements {
     }
 
     /// Validate requirement-internal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         if self.max_diagnostics == 0 {
-            return Err(
-                CompatibilityError::InvalidRequirement(
-                    "max_diagnostics must be greater than zero"
-                        .to_owned(),
-                ),
-            );
+            return Err(CompatibilityError::InvalidRequirement(
+                "max_diagnostics must be greater than zero".to_owned(),
+            ));
         }
 
         for &(source, target) in &self.two_resource_edges {
             if source == target {
-                return Err(
-                    CompatibilityError::InvalidRequirement(
-                        format!(
-                            "self-interaction ({source}, {target}) is invalid"
-                        ),
-                    ),
-                );
+                return Err(CompatibilityError::InvalidRequirement(format!(
+                    "self-interaction ({source}, {target}) is invalid"
+                )));
             }
 
-            if source >= self.qubit_count
-                || target >= self.qubit_count
-            {
-                return Err(
-                    CompatibilityError::InvalidRequirement(
-                        format!(
-                            "interaction ({source}, {target}) references a resource outside 0..{}",
-                            self.qubit_count.saturating_sub(1)
-                        ),
-                    ),
-                );
+            if source >= self.qubit_count || target >= self.qubit_count {
+                return Err(CompatibilityError::InvalidRequirement(format!(
+                    "interaction ({source}, {target}) references a resource outside 0..{}",
+                    self.qubit_count.saturating_sub(1)
+                )));
             }
         }
 
@@ -747,18 +718,12 @@ impl CompatibilityDiagnostic {
         }
     }
 
-    fn with_remediation(
-        mut self,
-        remediation: impl Into<String>,
-    ) -> Self {
+    fn with_remediation(mut self, remediation: impl Into<String>) -> Self {
         self.remediation = Some(remediation.into());
         self
     }
 
-    fn with_transformation(
-        mut self,
-        transformation: TransformationRequirement,
-    ) -> Self {
+    const fn with_transformation(mut self, transformation: TransformationRequirement) -> Self {
         self.transformation = Some(transformation);
         self
     }
@@ -776,10 +741,7 @@ impl Ord for CompatibilityDiagnostic {
 }
 
 impl PartialOrd for CompatibilityDiagnostic {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -797,15 +759,9 @@ impl PartialOrd for CompatibilityDiagnostic {
 pub enum CompatibilityError {
     InvalidRequirement(String),
 
-    RequirementLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    RequirementLimitExceeded { requested: usize, maximum: usize },
 
-    DiagnosticLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    DiagnosticLimitExceeded { requested: usize, maximum: usize },
 
     Topology(String),
 }
@@ -814,16 +770,10 @@ impl fmt::Display for CompatibilityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRequirement(message) => {
-                write!(
-                    f,
-                    "invalid compatibility requirement: {message}"
-                )
+                write!(f, "invalid compatibility requirement: {message}")
             }
 
-            Self::RequirementLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::RequirementLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "compatibility request contains {requested} \
@@ -831,10 +781,7 @@ impl fmt::Display for CompatibilityError {
                 )
             }
 
-            Self::DiagnosticLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DiagnosticLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "compatibility analysis produced {requested} \
@@ -843,10 +790,7 @@ impl fmt::Display for CompatibilityError {
             }
 
             Self::Topology(message) => {
-                write!(
-                    f,
-                    "compatibility topology error: {message}"
-                )
+                write!(f, "compatibility topology error: {message}")
             }
         }
     }
@@ -865,16 +809,13 @@ pub struct TransformationPlan {
 }
 
 impl TransformationPlan {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             requirements: Vec::new(),
         }
     }
 
-    fn insert(
-        &mut self,
-        requirement: TransformationRequirement,
-    ) {
+    fn insert(&mut self, requirement: TransformationRequirement) {
         if !self.requirements.contains(&requirement) {
             self.requirements.push(requirement);
             self.requirements.sort_unstable();
@@ -882,20 +823,18 @@ impl TransformationPlan {
     }
 
     /// Required transformations in deterministic order.
-    pub fn requirements(
-        &self,
-    ) -> &[TransformationRequirement] {
+    #[must_use]
+    pub fn requirements(&self) -> &[TransformationRequirement] {
         &self.requirements
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
-    pub fn contains(
-        &self,
-        requirement: TransformationRequirement,
-    ) -> bool {
+    #[must_use]
+    pub fn contains(&self, requirement: TransformationRequirement) -> bool {
         self.requirements.contains(&requirement)
     }
 }
@@ -922,40 +861,44 @@ pub struct CompatibilityReport {
 }
 
 impl CompatibilityReport {
-    pub fn is_compatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_compatible(&self) -> bool {
         matches!(
             self.status,
-            CompatibilityStatus::Compatible
-                | CompatibilityStatus::CompatibleWithWarnings
+            CompatibilityStatus::Compatible | CompatibilityStatus::CompatibleWithWarnings
         )
     }
 
-    pub fn is_directly_executable(&self) -> bool {
+    #[must_use]
+    pub const fn is_directly_executable(&self) -> bool {
         self.status.is_direct()
     }
 
-    pub fn requires_transformation(&self) -> bool {
+    #[must_use]
+    pub const fn requires_transformation(&self) -> bool {
         self.status.is_transformable()
     }
 
-    pub fn is_incompatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_incompatible(&self) -> bool {
         self.status.is_incompatible()
     }
 
+    #[must_use]
     pub fn has_errors(&self) -> bool {
         self.diagnostics.iter().any(|diagnostic| {
             matches!(
                 diagnostic.severity,
-                DiagnosticSeverity::Error
-                    | DiagnosticSeverity::Fatal
+                DiagnosticSeverity::Error | DiagnosticSeverity::Fatal
             )
         })
     }
 
+    #[must_use]
     pub fn has_fatal_errors(&self) -> bool {
-        self.diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Fatal
-        })
+        self.diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Fatal)
     }
 
     pub fn diagnostics_by_code(
@@ -974,6 +917,10 @@ impl CompatibilityReport {
 
 /// Policy controlling compatibility analysis.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CompatibilityPolicy {
     pub reject_empty_workloads: bool,
     pub allow_routing: bool,
@@ -1017,6 +964,7 @@ pub struct CompatibilityAnalyzer {
 
 impl CompatibilityAnalyzer {
     /// Creates the production-safe default analyzer.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             policy: CompatibilityPolicy {
@@ -1032,32 +980,34 @@ impl CompatibilityAnalyzer {
         }
     }
 
-    pub const fn with_policy(
-        policy: CompatibilityPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_policy(policy: CompatibilityPolicy) -> Self {
         Self { policy }
     }
 
-    pub const fn policy(
-        self,
-    ) -> CompatibilityPolicy {
+    #[must_use]
+    pub const fn policy(self) -> CompatibilityPolicy {
         self.policy
     }
 
     /// Analyze a workload without calibration evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when the analysis input is invalid.
     pub fn analyze(
         &self,
         backend: &QuantumBackend,
         requirements: &CompatibilityRequirements,
     ) -> Result<CompatibilityReport, CompatibilityError> {
-        self.analyze_with_calibration::<NoCalibration>(
-            backend,
-            requirements,
-            None,
-        )
+        self.analyze_with_calibration::<NoCalibration>(backend, requirements, None)
     }
 
     /// Analyze a workload with optional calibration evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when `validate` or `check_connectivity` fails.
     pub fn analyze_with_calibration<C: CalibrationView>(
         &self,
         backend: &QuantumBackend,
@@ -1069,75 +1019,35 @@ impl CompatibilityAnalyzer {
         let requirement_count = requirements
             .instructions
             .len()
-            .saturating_add(
-                requirements.two_resource_edges.len(),
-            );
+            .saturating_add(requirements.two_resource_edges.len());
 
         if requirement_count > self.policy.max_requirements {
-            return Err(
-                CompatibilityError::RequirementLimitExceeded {
-                    requested: requirement_count,
-                    maximum: self.policy.max_requirements,
-                },
-            );
+            return Err(CompatibilityError::RequirementLimitExceeded {
+                requested: requirement_count,
+                maximum: self.policy.max_requirements,
+            });
         }
 
         let mut diagnostics = Vec::new();
         let mut plan = TransformationPlan::new();
 
-        self.check_backend_state(
-            backend,
-            &mut diagnostics,
-        );
+        self.check_backend_state(backend, &mut diagnostics);
 
-        self.check_execution_model(
-            backend,
-            requirements,
-            &mut diagnostics,
-        );
+        self.check_execution_model(backend, requirements, &mut diagnostics);
 
-        self.check_resource_limits(
-            backend,
-            requirements,
-            &mut diagnostics,
-        );
+        self.check_resource_limits(backend, requirements, &mut diagnostics);
 
-        self.check_features(
-            backend,
-            requirements,
-            &mut diagnostics,
-        );
+        self.check_features(backend, requirements, &mut diagnostics);
 
-        self.check_instructions(
-            backend,
-            requirements,
-            &mut diagnostics,
-            &mut plan,
-        );
+        self.check_instructions(backend, requirements, &mut diagnostics, &mut plan);
 
-        self.check_connectivity(
-            backend,
-            requirements,
-            &mut diagnostics,
-            &mut plan,
-        )?;
+        self.check_connectivity(backend, requirements, &mut diagnostics, &mut plan)?;
 
-        self.check_optional_capabilities(
-            backend,
-            requirements,
-            &mut diagnostics,
-        );
+        self.check_optional_capabilities(backend, requirements, &mut diagnostics);
 
-        self.check_calibration(
-            requirements,
-            calibration,
-            &mut diagnostics,
-        );
+        self.check_calibration(requirements, calibration, &mut diagnostics);
 
-        self.check_empty_workload(
-            requirements,
-            &mut diagnostics,
-        );
+        self.check_empty_workload(requirements, &mut diagnostics);
 
         diagnostics.sort_unstable();
 
@@ -1146,18 +1056,13 @@ impl CompatibilityAnalyzer {
             .min(self.policy.max_diagnostics);
 
         if diagnostics.len() > max_diagnostics {
-            return Err(
-                CompatibilityError::DiagnosticLimitExceeded {
-                    requested: diagnostics.len(),
-                    maximum: max_diagnostics,
-                },
-            );
+            return Err(CompatibilityError::DiagnosticLimitExceeded {
+                requested: diagnostics.len(),
+                maximum: max_diagnostics,
+            });
         }
 
-        let status = classify(
-            &diagnostics,
-            &plan,
-        );
+        let status = classify(&diagnostics, &plan);
 
         Ok(CompatibilityReport {
             schema_id: COMPATIBILITY_SCHEMA_ID,
@@ -1171,20 +1076,22 @@ impl CompatibilityAnalyzer {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_backend_state(
         &self,
         backend: &QuantumBackend,
         diagnostics: &mut Vec<CompatibilityDiagnostic>,
     ) {
         if backend.metadata.id.trim().is_empty() {
-            diagnostics.push(
-                CompatibilityDiagnostic::new(
-                    DiagnosticSeverity::Fatal,
-                    CompatibilityCode::BackendUnavailable,
-                    "backend.id",
-                    "backend has no stable identifier",
-                ),
-            );
+            diagnostics.push(CompatibilityDiagnostic::new(
+                DiagnosticSeverity::Fatal,
+                CompatibilityCode::BackendUnavailable,
+                "backend.id",
+                "backend has no stable identifier",
+            ));
         }
 
         if !backend.is_available() {
@@ -1207,6 +1114,10 @@ impl CompatibilityAnalyzer {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_execution_model(
         &self,
         backend: &QuantumBackend,
@@ -1214,19 +1125,13 @@ impl CompatibilityAnalyzer {
         diagnostics: &mut Vec<CompatibilityDiagnostic>,
     ) {
         let compatible = match requirements.execution_model {
-            ExecutionModel::Simulator => {
-                backend.kind() == BackendKind::Simulator
-            }
+            ExecutionModel::Simulator => backend.kind() == BackendKind::Simulator,
 
-            ExecutionModel::Emulator => {
-                backend.kind() == BackendKind::Emulator
-            }
+            ExecutionModel::Emulator => backend.kind() == BackendKind::Emulator,
 
             ExecutionModel::GateModel => true,
 
-            ExecutionModel::DynamicCircuit => {
-                backend.capabilities.dynamic_circuits
-            }
+            ExecutionModel::DynamicCircuit => backend.capabilities.dynamic_circuits,
 
             // These capabilities are intentionally not guessed from the
             // current backend contract.
@@ -1235,20 +1140,14 @@ impl CompatibilityAnalyzer {
             | ExecutionModel::Annealing
             | ExecutionModel::Logical => false,
 
-            ExecutionModel::Custom => {
-                backend.kind() == BackendKind::Custom
-            }
+            ExecutionModel::Custom => backend.kind() == BackendKind::Custom,
         };
 
         if compatible {
             return;
         }
 
-        let (
-            code,
-            subject,
-            message,
-        ) = match requirements.execution_model {
+        let (code, subject, message) = match requirements.execution_model {
             ExecutionModel::Pulse => (
                 CompatibilityCode::PulseExecutionUnsupported,
                 "execution_model",
@@ -1286,19 +1185,22 @@ impl CompatibilityAnalyzer {
         };
 
         diagnostics.push(
-            CompatibilityDiagnostic::new(
-                DiagnosticSeverity::Fatal,
-                code,
-                subject,
-                message,
-            )
-            .with_remediation(
-                "select a backend exposing the required execution \
+            CompatibilityDiagnostic::new(DiagnosticSeverity::Fatal, code, subject, message)
+                .with_remediation(
+                    "select a backend exposing the required execution \
                  model or lower the workload to a supported model",
-            ),
+                ),
         );
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_resource_limits(
         &self,
         backend: &QuantumBackend,
@@ -1313,16 +1215,11 @@ impl CompatibilityAnalyzer {
                     "qubit_count",
                     "workload requires zero quantum resources",
                 )
-                .with_remediation(
-                    "construct a non-empty quantum workload",
-                ),
+                .with_remediation("construct a non-empty quantum workload"),
             );
         }
 
-        if backend.limits.max_qubits != 0
-            && requirements.qubit_count
-                > backend.limits.max_qubits
-        {
+        if backend.limits.max_qubits != 0 && requirements.qubit_count > backend.limits.max_qubits {
             diagnostics.push(
                 CompatibilityDiagnostic::new(
                     DiagnosticSeverity::Fatal,
@@ -1331,18 +1228,14 @@ impl CompatibilityAnalyzer {
                     format!(
                         "workload requires {} qubits but backend \
                          limit is {}",
-                        requirements.qubit_count,
-                        backend.limits.max_qubits
+                        requirements.qubit_count, backend.limits.max_qubits
                     ),
                 )
-                .with_remediation(
-                    "select a backend with sufficient resources",
-                ),
+                .with_remediation("select a backend with sufficient resources"),
             );
         }
 
-        let topology_count =
-            backend.topology.qubit_count();
+        let topology_count = backend.topology.qubit_count();
 
         if requirements.qubit_count > topology_count {
             diagnostics.push(
@@ -1353,8 +1246,7 @@ impl CompatibilityAnalyzer {
                     format!(
                         "workload requires {} resources but topology \
                          exposes {}",
-                        requirements.qubit_count,
-                        topology_count
+                        requirements.qubit_count, topology_count
                     ),
                 )
                 .with_remediation(
@@ -1365,8 +1257,7 @@ impl CompatibilityAnalyzer {
         }
 
         if backend.limits.max_circuit_depth != 0
-            && requirements.circuit_depth
-                > backend.limits.max_circuit_depth
+            && requirements.circuit_depth > backend.limits.max_circuit_depth
         {
             diagnostics.push(
                 CompatibilityDiagnostic::new(
@@ -1375,8 +1266,7 @@ impl CompatibilityAnalyzer {
                     "circuit_depth",
                     format!(
                         "workload depth {} exceeds backend limit {}",
-                        requirements.circuit_depth,
-                        backend.limits.max_circuit_depth
+                        requirements.circuit_depth, backend.limits.max_circuit_depth
                     ),
                 )
                 .with_remediation(
@@ -1387,8 +1277,7 @@ impl CompatibilityAnalyzer {
         }
 
         if backend.limits.max_operations != 0
-            && requirements.operation_count
-                > backend.limits.max_operations
+            && requirements.operation_count > backend.limits.max_operations
         {
             diagnostics.push(
                 CompatibilityDiagnostic::new(
@@ -1398,8 +1287,7 @@ impl CompatibilityAnalyzer {
                     format!(
                         "workload contains {} operations but backend \
                          limit is {}",
-                        requirements.operation_count,
-                        backend.limits.max_operations
+                        requirements.operation_count, backend.limits.max_operations
                     ),
                 )
                 .with_remediation(
@@ -1422,9 +1310,7 @@ impl CompatibilityAnalyzer {
                      before submission",
                 ),
             );
-        } else if backend.limits.max_shots != 0
-            && requirements.shots > backend.limits.max_shots
-        {
+        } else if backend.limits.max_shots != 0 && requirements.shots > backend.limits.max_shots {
             diagnostics.push(
                 CompatibilityDiagnostic::new(
                     DiagnosticSeverity::Fatal,
@@ -1433,17 +1319,18 @@ impl CompatibilityAnalyzer {
                     format!(
                         "workload requests {} shots but backend \
                          limit is {}",
-                        requirements.shots,
-                        backend.limits.max_shots
+                        requirements.shots, backend.limits.max_shots
                     ),
                 )
-                .with_remediation(
-                    "reduce shots or select another backend",
-                ),
+                .with_remediation("reduce shots or select another backend"),
             );
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_features(
         &self,
         backend: &QuantumBackend,
@@ -1506,6 +1393,10 @@ impl CompatibilityAnalyzer {
         );
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_instructions(
         &self,
         backend: &QuantumBackend,
@@ -1516,18 +1407,15 @@ impl CompatibilityAnalyzer {
         let mut seen = BTreeSet::new();
 
         for instruction in &requirements.instructions {
-            let normalized =
-                normalize_instruction(instruction);
+            let normalized = normalize_instruction(instruction);
 
             if normalized.is_empty() {
-                diagnostics.push(
-                    CompatibilityDiagnostic::new(
-                        DiagnosticSeverity::Fatal,
-                        CompatibilityCode::InvalidRequirement,
-                        "instruction",
-                        "workload contains an empty instruction identifier",
-                    ),
-                );
+                diagnostics.push(CompatibilityDiagnostic::new(
+                    DiagnosticSeverity::Fatal,
+                    CompatibilityCode::InvalidRequirement,
+                    "instruction",
+                    "workload contains an empty instruction identifier",
+                ));
                 continue;
             }
 
@@ -1535,27 +1423,17 @@ impl CompatibilityAnalyzer {
                 continue;
             }
 
-            if backend
-                .capabilities
-                .supports_gate(&normalized)
-            {
+            if backend.capabilities.supports_gate(&normalized) {
                 continue;
             }
 
             if is_rotation_instruction(&normalized) {
-                if backend
-                    .capabilities
-                    .arbitrary_single_qubit_rotations
-                {
+                if backend.capabilities.arbitrary_single_qubit_rotations {
                     continue;
                 }
 
-                if self.policy.allow_gate_decomposition
-                    && requirements.allow_gate_decomposition
-                {
-                    plan.insert(
-                        TransformationRequirement::GateDecomposition,
-                    );
+                if self.policy.allow_gate_decomposition && requirements.allow_gate_decomposition {
+                    plan.insert(TransformationRequirement::GateDecomposition);
 
                     diagnostics.push(
                         CompatibilityDiagnostic::new(
@@ -1567,12 +1445,8 @@ impl CompatibilityAnalyzer {
                                  arbitrary single-qubit rotation support"
                             ),
                         )
-                        .with_remediation(
-                            "decompose the rotation into native gates",
-                        )
-                        .with_transformation(
-                            TransformationRequirement::GateDecomposition,
-                        ),
+                        .with_remediation("decompose the rotation into native gates")
+                        .with_transformation(TransformationRequirement::GateDecomposition),
                     );
                 } else {
                     diagnostics.push(
@@ -1600,12 +1474,8 @@ impl CompatibilityAnalyzer {
                     continue;
                 }
 
-                if self.policy.allow_parameter_binding
-                    && requirements.allow_parameter_binding
-                {
-                    plan.insert(
-                        TransformationRequirement::ParameterBinding,
-                    );
+                if self.policy.allow_parameter_binding && requirements.allow_parameter_binding {
+                    plan.insert(TransformationRequirement::ParameterBinding);
 
                     diagnostics.push(
                         CompatibilityDiagnostic::new(
@@ -1618,12 +1488,8 @@ impl CompatibilityAnalyzer {
                                  support unbound parameters"
                             ),
                         )
-                        .with_remediation(
-                            "bind all parameters before submission",
-                        )
-                        .with_transformation(
-                            TransformationRequirement::ParameterBinding,
-                        ),
+                        .with_remediation("bind all parameters before submission")
+                        .with_transformation(TransformationRequirement::ParameterBinding),
                     );
                 } else {
                     diagnostics.push(
@@ -1647,12 +1513,8 @@ impl CompatibilityAnalyzer {
                 continue;
             }
 
-            if self.policy.allow_gate_decomposition
-                && requirements.allow_gate_decomposition
-            {
-                plan.insert(
-                    TransformationRequirement::GateDecomposition,
-                );
+            if self.policy.allow_gate_decomposition && requirements.allow_gate_decomposition {
+                plan.insert(TransformationRequirement::GateDecomposition);
 
                 diagnostics.push(
                     CompatibilityDiagnostic::new(
@@ -1668,9 +1530,7 @@ impl CompatibilityAnalyzer {
                         "decompose the instruction into native \
                          instructions",
                     )
-                    .with_transformation(
-                        TransformationRequirement::GateDecomposition,
-                    ),
+                    .with_transformation(TransformationRequirement::GateDecomposition),
                 );
             } else {
                 diagnostics.push(
@@ -1696,12 +1556,14 @@ impl CompatibilityAnalyzer {
             && self.policy.allow_parameter_binding
             && requirements.allow_parameter_binding
         {
-            plan.insert(
-                TransformationRequirement::ParameterBinding,
-            );
+            plan.insert(TransformationRequirement::ParameterBinding);
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_connectivity(
         &self,
         backend: &QuantumBackend,
@@ -1714,38 +1576,28 @@ impl CompatibilityAnalyzer {
         }
 
         if backend.topology.qubit_count() == 0 {
-            diagnostics.push(
-                CompatibilityDiagnostic::new(
-                    DiagnosticSeverity::Fatal,
-                    CompatibilityCode::TopologyInvalid,
-                    "topology",
-                    "backend topology exposes no quantum resources",
-                ),
-            );
+            diagnostics.push(CompatibilityDiagnostic::new(
+                DiagnosticSeverity::Fatal,
+                CompatibilityCode::TopologyInvalid,
+                "topology",
+                "backend topology exposes no quantum resources",
+            ));
 
             return Ok(());
         }
 
-        for &(source, target) in
-            &requirements.two_resource_edges
-        {
-            if source >= requirements.qubit_count
-                || target >= requirements.qubit_count
-            {
-                diagnostics.push(
-                    CompatibilityDiagnostic::new(
-                        DiagnosticSeverity::Fatal,
-                        CompatibilityCode::InvalidLogicalQubit,
-                        format!("interaction:{source}->{target}"),
-                        format!(
-                            "interaction references a logical resource \
+        for &(source, target) in &requirements.two_resource_edges {
+            if source >= requirements.qubit_count || target >= requirements.qubit_count {
+                diagnostics.push(CompatibilityDiagnostic::new(
+                    DiagnosticSeverity::Fatal,
+                    CompatibilityCode::InvalidLogicalQubit,
+                    format!("interaction:{source}->{target}"),
+                    format!(
+                        "interaction references a logical resource \
                              outside workload range 0..{}",
-                            requirements
-                                .qubit_count
-                                .saturating_sub(1)
-                        ),
+                        requirements.qubit_count.saturating_sub(1)
                     ),
-                );
+                ));
 
                 continue;
             }
@@ -1753,11 +1605,7 @@ impl CompatibilityAnalyzer {
             let connected = backend
                 .topology
                 .is_connected(source, target)
-                .map_err(|error| {
-                    CompatibilityError::Topology(
-                        error.to_string()
-                    )
-                })?;
+                .map_err(|error| CompatibilityError::Topology(error.to_string()))?;
 
             if connected {
                 continue;
@@ -1765,20 +1613,11 @@ impl CompatibilityAnalyzer {
 
             let physically_adjacent = backend
                 .topology
-                .is_physically_adjacent(
-                    source,
-                    target,
-                )
-                .map_err(|error| {
-                    CompatibilityError::Topology(
-                        error.to_string()
-                    )
-                })?;
+                .is_physically_adjacent(source, target)
+                .map_err(|error| CompatibilityError::Topology(error.to_string()))?;
 
             if physically_adjacent {
-                plan.insert(
-                    TransformationRequirement::Routing,
-                );
+                plan.insert(TransformationRequirement::Routing);
 
                 diagnostics.push(
                     CompatibilityDiagnostic::new(
@@ -1795,26 +1634,17 @@ impl CompatibilityAnalyzer {
                         "use a direction-aware decomposition or route \
                          through supported couplings",
                     )
-                    .with_transformation(
-                        TransformationRequirement::Routing,
-                    ),
+                    .with_transformation(TransformationRequirement::Routing),
                 );
 
                 continue;
             }
 
-            let routable = backend
-                .topology
-                .shortest_path(source, target)
-                .is_ok();
+            let routable = backend.topology.shortest_path(source, target).is_ok();
 
             if routable {
-                if self.policy.allow_routing
-                    && requirements.allow_routing
-                {
-                    plan.insert(
-                        TransformationRequirement::Routing,
-                    );
+                if self.policy.allow_routing && requirements.allow_routing {
+                    plan.insert(TransformationRequirement::Routing);
 
                     diagnostics.push(
                         CompatibilityDiagnostic::new(
@@ -1826,12 +1656,8 @@ impl CompatibilityAnalyzer {
                                  directly connected; routing is required"
                             ),
                         )
-                        .with_remediation(
-                            "run hardware-aware routing before scheduling",
-                        )
-                        .with_transformation(
-                            TransformationRequirement::Routing,
-                        ),
+                        .with_remediation("run hardware-aware routing before scheduling")
+                        .with_transformation(TransformationRequirement::Routing),
                     );
                 } else {
                     diagnostics.push(
@@ -1872,6 +1698,10 @@ impl CompatibilityAnalyzer {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_optional_capabilities(
         &self,
         _backend: &QuantumBackend,
@@ -1923,9 +1753,7 @@ impl CompatibilityAnalyzer {
                     "the current backend capability contract does not \
                      expose expectation-value execution",
                 )
-                .with_remediation(
-                    "select a backend exposing observable execution",
-                ),
+                .with_remediation("select a backend exposing observable execution"),
             );
         }
 
@@ -1956,20 +1784,17 @@ impl CompatibilityAnalyzer {
             return;
         }
 
-        let freshness =
-            calibration.and_then(CalibrationView::freshness);
+        let freshness = calibration.and_then(CalibrationView::freshness);
 
         match freshness {
             Some(evidence) if evidence.is_fresh() => {
-                diagnostics.push(
-                    CompatibilityDiagnostic::new(
-                        DiagnosticSeverity::Info,
-                        CompatibilityCode::CalibrationRequired,
-                        "calibration",
-                        "required calibration evidence is fresh \
+                diagnostics.push(CompatibilityDiagnostic::new(
+                    DiagnosticSeverity::Info,
+                    CompatibilityCode::CalibrationRequired,
+                    "calibration",
+                    "required calibration evidence is fresh \
                          and usable",
-                    ),
-                );
+                ));
             }
 
             Some(evidence) => {
@@ -1981,8 +1806,7 @@ impl CompatibilityAnalyzer {
                         format!(
                             "required calibration is stale or unusable: \
                              age={} ns; maximum={} ns",
-                            evidence.age_ns,
-                            evidence.maximum_age_ns
+                            evidence.age_ns, evidence.maximum_age_ns
                         ),
                     )
                     .with_remediation(
@@ -2030,9 +1854,7 @@ impl CompatibilityAnalyzer {
         requirements: &CompatibilityRequirements,
         diagnostics: &mut Vec<CompatibilityDiagnostic>,
     ) {
-        if self.policy.reject_empty_workloads
-            && requirements.is_empty()
-        {
+        if self.policy.reject_empty_workloads && requirements.is_empty() {
             diagnostics.push(
                 CompatibilityDiagnostic::new(
                     DiagnosticSeverity::Fatal,
@@ -2041,9 +1863,7 @@ impl CompatibilityAnalyzer {
                     "workload contains no executable quantum \
                      requirements",
                 )
-                .with_remediation(
-                    "construct a valid quantum workload",
-                ),
+                .with_remediation("construct a valid quantum workload"),
             );
         }
     }
@@ -2072,62 +1892,56 @@ impl CalibrationView for NoCalibration {
 // =============================================================================
 
 /// Check the current repository `CircuitRequirements` contract.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when the check fails.
 pub fn check_circuit_compatibility(
     backend: &QuantumBackend,
     requirements: &CircuitRequirements,
 ) -> Result<CompatibilityReport, CompatibilityError> {
     CompatibilityAnalyzer::new().analyze(
         backend,
-        &CompatibilityRequirements::from_circuit(
-            requirements,
-        ),
+        &CompatibilityRequirements::from_circuit(requirements),
     )
 }
 
 /// Check generalized hardware compatibility.
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] when the check fails.
 pub fn check_compatibility(
     backend: &QuantumBackend,
     requirements: &CompatibilityRequirements,
 ) -> Result<CompatibilityReport, CompatibilityError> {
-    CompatibilityAnalyzer::new().analyze(
-        backend,
-        requirements,
-    )
+    CompatibilityAnalyzer::new().analyze(backend, requirements)
 }
 
 /// Map the current backend kind to its default execution model.
-pub const fn execution_model_for_backend_kind(
-    kind: BackendKind,
-) -> ExecutionModel {
+#[must_use]
+pub const fn execution_model_for_backend_kind(kind: BackendKind) -> ExecutionModel {
     match kind {
-        BackendKind::Simulator =>
-            ExecutionModel::Simulator,
+        BackendKind::Simulator => ExecutionModel::Simulator,
 
-        BackendKind::Emulator =>
-            ExecutionModel::Emulator,
+        BackendKind::Emulator => ExecutionModel::Emulator,
 
-        BackendKind::Qpu =>
-            ExecutionModel::GateModel,
+        BackendKind::Qpu => ExecutionModel::GateModel,
 
-        BackendKind::Custom =>
-            ExecutionModel::Custom,
+        BackendKind::Custom => ExecutionModel::Custom,
     }
 }
 
 /// Stable human-readable report summary.
-pub fn summarize(
-    report: &CompatibilityReport,
-) -> String {
+#[must_use]
+pub fn summarize(report: &CompatibilityReport) -> String {
     format!(
         "backend={} workload={} status={} diagnostics={} transformations={}",
         report.backend_id,
         report.workload_kind.as_str(),
         report.status,
         report.diagnostics.len(),
-        report
-            .transformation_plan
-            .requirements()
-            .len(),
+        report.transformation_plan.requirements().len(),
     )
 }
 
@@ -2139,23 +1953,25 @@ fn classify(
     diagnostics: &[CompatibilityDiagnostic],
     plan: &TransformationPlan,
 ) -> CompatibilityStatus {
-    if diagnostics.iter().any(|diagnostic| {
-        diagnostic.severity == DiagnosticSeverity::Fatal
-    }) {
+    if diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Fatal)
+    {
         return CompatibilityStatus::Incompatible;
     }
 
     if !plan.is_empty()
-        || diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == DiagnosticSeverity::Error
-        })
+        || diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Error)
     {
         return CompatibilityStatus::RequiresTransformation;
     }
 
-    if diagnostics.iter().any(|diagnostic| {
-        diagnostic.severity == DiagnosticSeverity::Warning
-    }) {
+    if diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.severity == DiagnosticSeverity::Warning)
+    {
         return CompatibilityStatus::CompatibleWithWarnings;
     }
 
@@ -2176,45 +1992,24 @@ fn check_feature(
     }
 
     diagnostics.push(
-        CompatibilityDiagnostic::new(
-            DiagnosticSeverity::Fatal,
-            code,
-            subject,
-            message,
-        )
-        .with_remediation(remediation),
+        CompatibilityDiagnostic::new(DiagnosticSeverity::Fatal, code, subject, message)
+            .with_remediation(remediation),
     );
 }
 
-fn normalize_instruction(
-    instruction: &str,
-) -> String {
-    instruction
-        .trim()
-        .to_ascii_lowercase()
+fn normalize_instruction(instruction: &str) -> String {
+    instruction.trim().to_ascii_lowercase()
 }
 
-fn is_rotation_instruction(
-    instruction: &str,
-) -> bool {
-    matches!(
-        instruction,
-        "rx"
-            | "ry"
-            | "rz"
-            | "u"
-            | "u1"
-            | "u2"
-            | "u3"
-    ) || instruction.starts_with("rx(")
+fn is_rotation_instruction(instruction: &str) -> bool {
+    matches!(instruction, "rx" | "ry" | "rz" | "u" | "u1" | "u2" | "u3")
+        || instruction.starts_with("rx(")
         || instruction.starts_with("ry(")
         || instruction.starts_with("rz(")
         || instruction.starts_with("u(")
 }
 
-fn looks_parameterized(
-    instruction: &str,
-) -> bool {
+fn looks_parameterized(instruction: &str) -> bool {
     instruction.contains('(')
         && instruction.ends_with(')')
         && instruction != "measure()"
@@ -2229,16 +2024,9 @@ fn looks_parameterized(
 mod tests {
     use super::*;
 
-    use crate::quantum::hardware::backend::{
-        BackendCapabilities,
-        BackendLimits,
-        BackendMetadata,
-    };
+    use crate::quantum::hardware::backend::{BackendCapabilities, BackendLimits, BackendMetadata};
 
-    use crate::quantum::hardware::topology::{
-        Coupling,
-        HardwareTopology,
-    };
+    use crate::quantum::hardware::topology::{Coupling, HardwareTopology};
 
     fn backend() -> QuantumBackend {
         let metadata = BackendMetadata::new(
@@ -2250,26 +2038,17 @@ mod tests {
         );
 
         let capabilities =
-            BackendCapabilities::new()
-                .with_gates([
-                    "x",
-                    "h",
-                    "cx",
-                    "measure",
-                    "reset",
-                ]);
+            BackendCapabilities::new().with_gates(["x", "h", "cx", "measure", "reset"]);
 
-        let limits =
-            BackendLimits::unlimited()
-                .with_max_qubits(4)
-                .with_max_shots(10_000);
+        let limits = BackendLimits::unlimited()
+            .with_max_qubits(4)
+            .with_max_shots(10_000);
 
         QuantumBackend::new(
             metadata,
             capabilities,
             limits,
-            HardwareTopology::linear(4)
-                .expect("valid topology"),
+            HardwareTopology::linear(4).expect("valid topology"),
         )
         .expect("valid backend")
     }
@@ -2281,427 +2060,244 @@ mod tests {
             circuit_depth: 3,
             operation_count: 4,
             shots: 100,
-            gates: vec![
-                "h".to_owned(),
-                "cx".to_owned(),
-            ],
+            gates: vec!["h".to_owned(), "cx".to_owned()],
             two_qubit_edges: vec![(0, 1)],
             requires_measurement: true,
             requires_reset: false,
             requires_mid_circuit_measurement: false,
             requires_classical_control: false,
             requires_dynamic_circuits: false,
+            ..CircuitRequirements::default()
         };
 
-        let requirements =
-            CompatibilityRequirements::from_circuit(
-                &circuit,
-            );
+        let requirements = CompatibilityRequirements::from_circuit(&circuit);
 
-        assert_eq!(
-            requirements.qubit_count,
-            2
-        );
-        assert_eq!(
-            requirements.circuit_depth,
-            3
-        );
-        assert_eq!(
-            requirements.operation_count,
-            4
-        );
-        assert_eq!(
-            requirements.shots,
-            100
-        );
-        assert_eq!(
-            requirements.instructions,
-            circuit.gates
-        );
-        assert_eq!(
-            requirements.two_resource_edges,
-            circuit.two_qubit_edges
-        );
+        assert_eq!(requirements.qubit_count, 2);
+        assert_eq!(requirements.circuit_depth, 3);
+        assert_eq!(requirements.operation_count, 4);
+        assert_eq!(requirements.shots, 100);
+        assert_eq!(requirements.instructions, circuit.gates);
+        assert_eq!(requirements.two_resource_edges, circuit.two_qubit_edges);
     }
 
     #[test]
     fn supported_circuit_is_compatible() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 2,
-                operation_count: 2,
-                shots: 100,
-                instructions: vec![
-                    "h".to_owned(),
-                    "cx".to_owned(),
-                ],
-                two_resource_edges:
-                    vec![(0, 1)],
-                requires_measurement: true,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 2,
+            operation_count: 2,
+            shots: 100,
+            instructions: vec!["h".to_owned(), "cx".to_owned()],
+            two_resource_edges: vec![(0, 1)],
+            requires_measurement: true,
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Compatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Compatible);
 
-        assert!(
-            report
-                .transformation_plan
-                .is_empty()
-        );
+        assert!(report.transformation_plan.is_empty());
 
         assert!(!report.has_errors());
     }
 
     #[test]
     fn unsupported_gate_can_require_decomposition() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 1,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["t".to_owned()],
-                allow_gate_decomposition:
-                    true,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 1,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["t".to_owned()],
+            allow_gate_decomposition: true,
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::RequiresTransformation
-        );
+        assert_eq!(report.status, CompatibilityStatus::RequiresTransformation);
 
-        assert!(
-            report
-                .transformation_plan
-                .contains(
-                    TransformationRequirement::GateDecomposition
-                )
-        );
+        assert!(report
+            .transformation_plan
+            .contains(TransformationRequirement::GateDecomposition));
     }
 
     #[test]
     fn unsupported_gate_is_incompatible_when_decomposition_disabled() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 1,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["t".to_owned()],
-                allow_gate_decomposition:
-                    false,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 1,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["t".to_owned()],
+            allow_gate_decomposition: false,
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Incompatible);
 
         assert!(report.has_fatal_errors());
     }
 
     #[test]
     fn disconnected_resources_require_routing() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 4,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["cx".to_owned()],
-                two_resource_edges:
-                    vec![(0, 3)],
-                allow_routing: true,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 4,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["cx".to_owned()],
+            two_resource_edges: vec![(0, 3)],
+            allow_routing: true,
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::RequiresTransformation
-        );
+        assert_eq!(report.status, CompatibilityStatus::RequiresTransformation);
 
-        assert!(
-            report
-                .transformation_plan
-                .contains(
-                    TransformationRequirement::Routing
-                )
-        );
+        assert!(report
+            .transformation_plan
+            .contains(TransformationRequirement::Routing));
     }
 
     #[test]
     fn reverse_direction_is_not_silently_accepted() {
-        let topology =
-            HardwareTopology::from_couplings(
-                2,
-                [Coupling::directed(0, 1)],
-            )
+        let topology = HardwareTopology::from_couplings(2, [Coupling::directed(0, 1)])
             .expect("valid topology");
 
-        let metadata =
-            BackendMetadata::new(
-                "local/directed",
-                "Directed backend",
-                "Zamani",
-                "1.0.0",
-                BackendKind::Qpu,
-            );
+        let metadata = BackendMetadata::new(
+            "local/directed",
+            "Directed backend",
+            "Zamani",
+            "1.0.0",
+            BackendKind::Qpu,
+        );
 
-        let capabilities =
-            BackendCapabilities::new()
-                .with_gate("cx");
+        let capabilities = BackendCapabilities::new().with_gate("cx");
 
         let backend =
-            QuantumBackend::new(
-                metadata,
-                capabilities,
-                BackendLimits::unlimited(),
-                topology,
-            )
-            .expect("valid backend");
+            QuantumBackend::new(metadata, capabilities, BackendLimits::unlimited(), topology)
+                .expect("valid backend");
 
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 2,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["cx".to_owned()],
-                two_resource_edges:
-                    vec![(1, 0)],
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 2,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["cx".to_owned()],
+            two_resource_edges: vec![(1, 0)],
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend,
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend, &requirements).expect("analysis must succeed");
 
         assert!(matches!(
             report.status,
-            CompatibilityStatus::RequiresTransformation
-                | CompatibilityStatus::Incompatible
+            CompatibilityStatus::RequiresTransformation | CompatibilityStatus::Incompatible
         ));
 
-        assert!(
-            report.diagnostics.iter().any(
-                |diagnostic| {
-                    diagnostic.code
-                        == CompatibilityCode::UnsupportedConnection
-                        || diagnostic.code
-                            == CompatibilityCode::RoutingRequired
-                }
-            )
-        );
+        assert!(report.diagnostics.iter().any(|diagnostic| {
+            diagnostic.code == CompatibilityCode::UnsupportedConnection
+                || diagnostic.code == CompatibilityCode::RoutingRequired
+        }));
     }
 
     #[test]
     fn stale_calibration_is_fatal() {
         struct TestCalibration;
 
-        impl CalibrationView
-            for TestCalibration
-        {
-            fn freshness(
-                &self,
-            ) -> Option<CalibrationFreshness> {
-                Some(
-                    CalibrationFreshness::stale(
-                        100,
-                        10,
-                    ),
-                )
+        impl CalibrationView for TestCalibration {
+            fn freshness(&self) -> Option<CalibrationFreshness> {
+                Some(CalibrationFreshness::stale(100, 10))
             }
         }
 
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 1,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["x".to_owned()],
-                requires_calibration:
-                    true,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 1,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["x".to_owned()],
+            requires_calibration: true,
+            ..CompatibilityRequirements::default()
+        };
 
-        let analyzer =
-            CompatibilityAnalyzer::new();
+        let analyzer = CompatibilityAnalyzer::new();
 
-        let calibration =
-            TestCalibration;
+        let calibration = TestCalibration;
 
         let report = analyzer
-            .analyze_with_calibration(
-                &backend(),
-                &requirements,
-                Some(&calibration),
-            )
+            .analyze_with_calibration(&backend(), &requirements, Some(&calibration))
             .expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Incompatible);
 
-        assert!(
-            report.diagnostics.iter().any(
-                |diagnostic| {
-                    diagnostic.code
-                        == CompatibilityCode::CalibrationStale
-                }
-            )
-        );
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == CompatibilityCode::CalibrationStale }));
     }
 
     #[test]
     fn missing_required_calibration_is_fatal() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 1,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["x".to_owned()],
-                requires_calibration:
-                    true,
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 1,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["x".to_owned()],
+            requires_calibration: true,
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        assert_eq!(
-            report.status,
-            CompatibilityStatus::Incompatible
-        );
+        assert_eq!(report.status, CompatibilityStatus::Incompatible);
 
-        assert!(
-            report.diagnostics.iter().any(
-                |diagnostic| {
-                    diagnostic.code
-                        == CompatibilityCode::CalibrationUnavailable
-                }
-            )
-        );
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == CompatibilityCode::CalibrationUnavailable }));
     }
 
     #[test]
     fn diagnostics_are_deterministically_sorted() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 8,
-                circuit_depth: 10,
-                operation_count: 100,
-                shots: 100_000,
-                instructions: vec![
-                    "unknown_b".to_owned(),
-                    "unknown_a".to_owned(),
-                ],
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 8,
+            circuit_depth: 10,
+            operation_count: 100,
+            shots: 100_000,
+            instructions: vec!["unknown_b".to_owned(), "unknown_a".to_owned()],
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        let mut sorted =
-            report.diagnostics.clone();
+        let mut sorted = report.diagnostics.clone();
 
         sorted.sort_unstable();
 
-        assert_eq!(
-            report.diagnostics,
-            sorted
-        );
+        assert_eq!(report.diagnostics, sorted);
     }
 
     #[test]
     fn status_strings_are_stable() {
-        assert_eq!(
-            CompatibilityStatus::Compatible.as_str(),
-            "compatible"
-        );
+        assert_eq!(CompatibilityStatus::Compatible.as_str(), "compatible");
 
-        assert_eq!(
-            DiagnosticSeverity::Fatal.as_str(),
-            "fatal"
-        );
+        assert_eq!(DiagnosticSeverity::Fatal.as_str(), "fatal");
 
         assert_eq!(
             CompatibilityCode::UnsupportedGate.as_str(),
@@ -2712,70 +2308,46 @@ mod tests {
     #[test]
     fn backend_kind_mapping_is_stable() {
         assert_eq!(
-            execution_model_for_backend_kind(
-                BackendKind::Simulator
-            ),
+            execution_model_for_backend_kind(BackendKind::Simulator),
             ExecutionModel::Simulator
         );
 
         assert_eq!(
-            execution_model_for_backend_kind(
-                BackendKind::Emulator
-            ),
+            execution_model_for_backend_kind(BackendKind::Emulator),
             ExecutionModel::Emulator
         );
 
         assert_eq!(
-            execution_model_for_backend_kind(
-                BackendKind::Qpu
-            ),
+            execution_model_for_backend_kind(BackendKind::Qpu),
             ExecutionModel::GateModel
         );
 
         assert_eq!(
-            execution_model_for_backend_kind(
-                BackendKind::Custom
-            ),
+            execution_model_for_backend_kind(BackendKind::Custom),
             ExecutionModel::Custom
         );
     }
 
     #[test]
     fn report_summary_is_stable() {
-        let requirements =
-            CompatibilityRequirements {
-                workload_kind:
-                    WorkloadKind::Circuit,
-                execution_model:
-                    ExecutionModel::GateModel,
-                qubit_count: 1,
-                operation_count: 1,
-                shots: 1,
-                instructions:
-                    vec!["x".to_owned()],
-                ..CompatibilityRequirements::default()
-            };
+        let requirements = CompatibilityRequirements {
+            workload_kind: WorkloadKind::Circuit,
+            execution_model: ExecutionModel::GateModel,
+            qubit_count: 1,
+            operation_count: 1,
+            shots: 1,
+            instructions: vec!["x".to_owned()],
+            ..CompatibilityRequirements::default()
+        };
 
-        let report =
-            check_compatibility(
-                &backend(),
-                &requirements,
-            )
-            .expect("analysis must succeed");
+        let report = check_compatibility(&backend(), &requirements).expect("analysis must succeed");
 
-        let summary =
-            summarize(&report);
+        let summary = summarize(&report);
 
-        assert!(
-            summary.contains("backend=local/test")
-        );
+        assert!(summary.contains("backend=local/test"));
 
-        assert!(
-            summary.contains("workload=circuit")
-        );
+        assert!(summary.contains("workload=circuit"));
 
-        assert!(
-            summary.contains("status=compatible")
-        );
+        assert!(summary.contains("status=compatible"));
     }
 }

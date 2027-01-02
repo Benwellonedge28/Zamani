@@ -127,7 +127,7 @@
 //!
 //! ```text
 //! quantum::ir::qubit::QubitId
-//! ```
+//! ```text
 //!
 //! This module deliberately imports:
 //!
@@ -238,11 +238,12 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::quantum::ir::circuit::{CircuitError, QuantumCircuit};
-use crate::quantum::ir::gate::{Gate, GateKind};
+use crate::quantum::ir::gate::GateKind;
 use crate::quantum::ir::limits::QuantumIrLimits;
+use crate::quantum::ir::operation::Operation;
 use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
@@ -296,7 +297,11 @@ pub struct CircuitStatistics {
 }
 
 impl CircuitStatistics {
-    fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    const fn new(
         qubits: usize,
         classical_bits: usize,
         operation_count: usize,
@@ -471,7 +476,7 @@ pub struct ArityCount {
 }
 
 impl ArityCount {
-    fn new(arity: usize, count: usize) -> Self {
+    const fn new(arity: usize, count: usize) -> Self {
         Self { arity, count }
     }
 
@@ -496,7 +501,7 @@ pub struct GateKindCount {
 }
 
 impl GateKindCount {
-    fn new(kind: GateKind, count: usize) -> Self {
+    const fn new(kind: GateKind, count: usize) -> Self {
         Self { kind, count }
     }
 
@@ -624,10 +629,12 @@ impl BasicCircuitStatistics {
 
 /// Performs complete deterministic circuit analysis using the circuit's
 /// configured resource policy.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] when the analysis input is invalid.
 #[must_use = "analysis results should not be silently discarded"]
-pub fn analyze(
-    circuit: &QuantumCircuit,
-) -> Result<CircuitStatistics, CircuitError> {
+pub fn analyze(circuit: &QuantumCircuit) -> Result<CircuitStatistics, CircuitError> {
     analyze_with_limits(circuit, circuit.limits())
 }
 
@@ -637,6 +644,10 @@ pub fn analyze(
 ///
 /// Analysis storage is proportional to actual referenced resources rather than
 /// the declared logical namespace.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] in these cases: A circuit-wide invariant failed; or when `prepare_analysis`, `validate_operation_namespace`, `increment_arity` or `checked_increment` fails.
 #[must_use = "analysis results should not be silently discarded"]
 pub fn analyze_with_limits(
     circuit: &QuantumCircuit,
@@ -663,53 +674,45 @@ pub fn analyze_with_limits(
     let mut gate_histogram = Vec::<GateKindCount>::new();
 
     for gate in circuit.operations() {
-        validate_gate_namespace(
-            gate,
-            circuit.num_qubits(),
-            circuit.num_classical_bits(),
-        )?;
+        validate_operation_namespace(gate, circuit.num_qubits(), circuit.num_classical_bits())?;
 
         let arity = gate.qubit_count();
 
-        increment_arity(&mut arity_histogram, arity)?;
+        if arity == 0 && gate.is_gate() {
+            return Err(CircuitError::InvalidCircuit {
+                message: "quantum gate contains zero logical operands",
+            });
+        }
+
+        if arity > 0 {
+            increment_arity(&mut arity_histogram, arity)?;
+        }
 
         match arity {
-            0 => {
-                return Err(CircuitError::InvalidCircuit {
-                    message: "quantum operation contains zero logical operands",
-                });
-            }
+            0 => {}
 
             1 => {
-                single_qubit_operations = checked_increment(
-                    single_qubit_operations,
-                    "single-qubit operation count",
-                )?;
+                single_qubit_operations =
+                    checked_increment(single_qubit_operations, "single-qubit operation count")?;
             }
 
             2 => {
-                two_qubit_operations = checked_increment(
-                    two_qubit_operations,
-                    "two-qubit operation count",
-                )?;
+                two_qubit_operations =
+                    checked_increment(two_qubit_operations, "two-qubit operation count")?;
             }
 
             _ => {
-                multi_qubit_operations = checked_increment(
-                    multi_qubit_operations,
-                    "multi-qubit operation count",
-                )?;
+                multi_qubit_operations =
+                    checked_increment(multi_qubit_operations, "multi-qubit operation count")?;
             }
         }
 
         if gate.is_measurement() {
-            measurement_count =
-                checked_increment(measurement_count, "measurement count")?;
+            measurement_count = checked_increment(measurement_count, "measurement count")?;
         }
 
         if gate.is_barrier() {
-            barrier_count =
-                checked_increment(barrier_count, "barrier count")?;
+            barrier_count = checked_increment(barrier_count, "barrier count")?;
         }
 
         if gate.is_reset() {
@@ -717,38 +720,32 @@ pub fn analyze_with_limits(
         }
 
         if gate.is_parameterized() {
-            parameterized_operations = checked_increment(
-                parameterized_operations,
-                "parameterized operation count",
-            )?;
+            parameterized_operations =
+                checked_increment(parameterized_operations, "parameterized operation count")?;
         }
 
         if gate.is_unitary() {
-            unitary_operations =
-                checked_increment(unitary_operations, "unitary operation count")?;
+            unitary_operations = checked_increment(unitary_operations, "unitary operation count")?;
         } else {
-            non_unitary_operations = checked_increment(
-                non_unitary_operations,
-                "non-unitary operation count",
-            )?;
+            non_unitary_operations =
+                checked_increment(non_unitary_operations, "non-unitary operation count")?;
         }
 
         record_qubit_usage(gate, &mut qubit_usage)?;
         record_classical_usage(gate, &mut classical_usage)?;
-        record_gate_kind(gate.kind(), &mut gate_histogram)?;
+        if let Some(kind) = gate.gate_kind() {
+            record_gate_kind(kind, &mut gate_histogram)?;
+        }
     }
 
     limits.check_measurements(measurement_count)?;
     limits.check_barriers(barrier_count)?;
 
-    let depth = logical_depth(circuit.operations())?;
+    let depth = logical_depth(circuit.operation_slice())?;
 
     limits.check_depth(depth)?;
 
-    let arity_histogram = materialize_arity_histogram(
-        &arity_histogram,
-        limits,
-    )?;
+    let arity_histogram = materialize_arity_histogram(&arity_histogram, limits)?;
 
     Ok(CircuitStatistics::new(
         circuit.num_qubits(),
@@ -779,14 +776,20 @@ pub fn analyze_with_limits(
 ///
 /// This avoids usage maps and histograms and is therefore the preferred API
 /// when only basic circuit metrics are required.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] when the input violates this function's preconditions.
 #[must_use = "analysis results should not be silently discarded"]
-pub fn basic_statistics(
-    circuit: &QuantumCircuit,
-) -> Result<BasicCircuitStatistics, CircuitError> {
+pub fn basic_statistics(circuit: &QuantumCircuit) -> Result<BasicCircuitStatistics, CircuitError> {
     basic_statistics_with_limits(circuit, circuit.limits())
 }
 
 /// Performs compact analysis with an explicit resource policy.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] in these cases: A circuit-wide invariant failed; or when `prepare_analysis`, `validate_operation_namespace`, `checked_increment` or `check_measurements` fails.
 #[must_use = "analysis results should not be silently discarded"]
 pub fn basic_statistics_with_limits(
     circuit: &QuantumCircuit,
@@ -802,26 +805,20 @@ pub fn basic_statistics_with_limits(
     let mut non_unitary_operations = 0usize;
 
     for gate in circuit.operations() {
-        validate_gate_namespace(
-            gate,
-            circuit.num_qubits(),
-            circuit.num_classical_bits(),
-        )?;
+        validate_operation_namespace(gate, circuit.num_qubits(), circuit.num_classical_bits())?;
 
-        if gate.qubit_count() == 0 {
+        if gate.qubit_count() == 0 && gate.is_gate() {
             return Err(CircuitError::InvalidCircuit {
-                message: "quantum operation contains zero logical operands",
+                message: "quantum gate contains zero logical operands",
             });
         }
 
         if gate.is_measurement() {
-            measurement_count =
-                checked_increment(measurement_count, "measurement count")?;
+            measurement_count = checked_increment(measurement_count, "measurement count")?;
         }
 
         if gate.is_barrier() {
-            barrier_count =
-                checked_increment(barrier_count, "barrier count")?;
+            barrier_count = checked_increment(barrier_count, "barrier count")?;
         }
 
         if gate.is_reset() {
@@ -829,27 +826,22 @@ pub fn basic_statistics_with_limits(
         }
 
         if gate.is_parameterized() {
-            parameterized_operations = checked_increment(
-                parameterized_operations,
-                "parameterized operation count",
-            )?;
+            parameterized_operations =
+                checked_increment(parameterized_operations, "parameterized operation count")?;
         }
 
         if gate.is_unitary() {
-            unitary_operations =
-                checked_increment(unitary_operations, "unitary operation count")?;
+            unitary_operations = checked_increment(unitary_operations, "unitary operation count")?;
         } else {
-            non_unitary_operations = checked_increment(
-                non_unitary_operations,
-                "non-unitary operation count",
-            )?;
+            non_unitary_operations =
+                checked_increment(non_unitary_operations, "non-unitary operation count")?;
         }
     }
 
     limits.check_measurements(measurement_count)?;
     limits.check_barriers(barrier_count)?;
 
-    let depth = logical_depth(circuit.operations())?;
+    let depth = logical_depth(circuit.operation_slice())?;
 
     limits.check_depth(depth)?;
 
@@ -874,15 +866,21 @@ pub fn basic_statistics_with_limits(
 /// Results are ordered by ascending [`QubitId`].
 ///
 /// No storage proportional to the declared qubit namespace is allocated.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] when the input violates this function's preconditions.
 #[must_use = "qubit analysis results should not be silently discarded"]
-pub fn qubit_usage(
-    circuit: &QuantumCircuit,
-) -> Result<Vec<QubitUsage>, CircuitError> {
+pub fn qubit_usage(circuit: &QuantumCircuit) -> Result<Vec<QubitUsage>, CircuitError> {
     qubit_usage_with_limits(circuit, circuit.limits())
 }
 
 /// Returns deterministic logical-qubit usage statistics under an explicit
 /// policy.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] in these cases: A circuit-wide invariant failed; or when `prepare_analysis`, `validate_operation_namespace`, `record_qubit_usage` or `try_reserve` fails.
 #[must_use = "qubit analysis results should not be silently discarded"]
 pub fn qubit_usage_with_limits(
     circuit: &QuantumCircuit,
@@ -893,11 +891,7 @@ pub fn qubit_usage_with_limits(
     let mut usage = BTreeMap::<QubitId, usize>::new();
 
     for gate in circuit.operations() {
-        validate_gate_namespace(
-            gate,
-            circuit.num_qubits(),
-            circuit.num_classical_bits(),
-        )?;
+        validate_operation_namespace(gate, circuit.num_qubits(), circuit.num_classical_bits())?;
 
         record_qubit_usage(gate, &mut usage)?;
     }
@@ -935,6 +929,10 @@ pub fn qubit_usage_with_limits(
 /// Returns deterministic classical destination usage.
 ///
 /// Results are ordered by ascending classical-bit index.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] when the input violates this function's preconditions.
 #[must_use = "classical usage analysis results should not be silently discarded"]
 pub fn classical_bit_usage(
     circuit: &QuantumCircuit,
@@ -943,6 +941,10 @@ pub fn classical_bit_usage(
 }
 
 /// Returns deterministic classical destination usage under an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`CircuitError`] in these cases: A circuit-wide invariant failed; or when `prepare_analysis`, `validate_operation_namespace`, `record_classical_usage` or `try_reserve` fails.
 #[must_use = "classical usage analysis results should not be silently discarded"]
 pub fn classical_bit_usage_with_limits(
     circuit: &QuantumCircuit,
@@ -953,11 +955,7 @@ pub fn classical_bit_usage_with_limits(
     let mut usage = BTreeMap::<usize, usize>::new();
 
     for gate in circuit.operations() {
-        validate_gate_namespace(
-            gate,
-            circuit.num_qubits(),
-            circuit.num_classical_bits(),
-        )?;
+        validate_operation_namespace(gate, circuit.num_qubits(), circuit.num_classical_bits())?;
 
         record_classical_usage(gate, &mut usage)?;
     }
@@ -1040,28 +1038,25 @@ fn prepare_analysis(
     let metadata_size = circuit.metadata().byte_size()?;
     limits.check_metadata_bytes(metadata_size)?;
 
-    let operation_work = circuit
-        .len()
-        .checked_mul(profile.work_multiplier())
-        .ok_or(CircuitError::ArithmeticOverflow {
+    let operation_work = circuit.len().checked_mul(profile.work_multiplier()).ok_or(
+        CircuitError::ArithmeticOverflow {
             calculation: "quantum circuit analysis operation work",
-        })?;
+        },
+    )?;
 
     let operand_work = circuit
         .operations()
-        .iter()
-        .try_fold(0usize, |total, gate| {
-            total.checked_add(gate.qubit_count())
-        })
+        .try_fold(0usize, |total, gate| total.checked_add(gate.qubit_count()))
         .ok_or(CircuitError::ArithmeticOverflow {
             calculation: "quantum circuit analysis operand work",
         })?;
 
-    let required_steps = operation_work
-        .checked_add(operand_work)
-        .ok_or(CircuitError::ArithmeticOverflow {
-            calculation: "quantum circuit analysis work",
-        })?;
+    let required_steps =
+        operation_work
+            .checked_add(operand_work)
+            .ok_or(CircuitError::ArithmeticOverflow {
+                calculation: "quantum circuit analysis work",
+            })?;
 
     if required_steps > limits.max_analysis_steps() {
         return Err(CircuitError::InvalidCircuit {
@@ -1082,21 +1077,18 @@ fn prepare_analysis(
 /// circuit mutation already performs local validation. Analysis may receive
 /// circuits reconstructed through deserialization, replay, migration, or
 /// future external interfaces.
-fn validate_gate_namespace(
-    gate: &Gate,
+fn validate_operation_namespace(
+    operation: &Operation,
     num_qubits: usize,
     num_classical_bits: usize,
 ) -> Result<(), CircuitError> {
-    for &qubit in gate.qubits() {
+    for qubit in operation.qubits() {
         if qubit.index() >= num_qubits {
-            return Err(CircuitError::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            });
+            return Err(CircuitError::QubitOutOfRange { qubit, num_qubits });
         }
     }
 
-    if let Some(bit) = gate.classical_target() {
+    for &bit in operation.classical_bits() {
         if bit >= num_classical_bits {
             return Err(CircuitError::ClassicalBitOutOfRange {
                 bit,
@@ -1109,20 +1101,15 @@ fn validate_gate_namespace(
 }
 
 // =============================================================================
-// Qubit accounting
-// =============================================================================
 
 fn record_qubit_usage(
-    gate: &Gate,
+    gate: &Operation,
     usage: &mut BTreeMap<QubitId, usize>,
 ) -> Result<(), CircuitError> {
-    for &qubit in gate.qubits() {
+    for qubit in gate.qubits() {
         let current = usage.get(&qubit).copied().unwrap_or(0);
 
-        let next = checked_increment(
-            current,
-            "per-qubit operation count",
-        )?;
+        let next = checked_increment(current, "per-qubit operation count")?;
 
         usage.insert(qubit, next);
     }
@@ -1135,16 +1122,13 @@ fn record_qubit_usage(
 // =============================================================================
 
 fn record_classical_usage(
-    gate: &Gate,
+    gate: &Operation,
     usage: &mut BTreeMap<usize, usize>,
 ) -> Result<(), CircuitError> {
     if let Some(bit) = gate.classical_target() {
         let current = usage.get(&bit).copied().unwrap_or(0);
 
-        let next = checked_increment(
-            current,
-            "per-classical-bit measurement count",
-        )?;
+        let next = checked_increment(current, "per-classical-bit measurement count")?;
 
         usage.insert(bit, next);
     }
@@ -1162,10 +1146,7 @@ fn increment_arity(
 ) -> Result<(), CircuitError> {
     let current = histogram.get(&arity).copied().unwrap_or(0);
 
-    let next = checked_increment(
-        current,
-        "operation arity histogram count",
-    )?;
+    let next = checked_increment(current, "operation arity histogram count")?;
 
     histogram.insert(arity, next);
 
@@ -1217,12 +1198,8 @@ fn record_gate_kind(
     kind: GateKind,
     histogram: &mut Vec<GateKindCount>,
 ) -> Result<(), CircuitError> {
-    if let Some(entry) = histogram
-        .iter_mut()
-        .find(|entry| entry.kind == kind)
-    {
-        entry.count =
-            checked_increment(entry.count, "gate histogram count")?;
+    if let Some(entry) = histogram.iter_mut().find(|entry| entry.kind == kind) {
+        entry.count = checked_increment(entry.count, "gate histogram count")?;
 
         return Ok(());
     }
@@ -1270,31 +1247,33 @@ fn record_gate_kind(
 /// No array is allocated using `num_qubits`.
 ///
 /// Only actually referenced `QubitId` values are stored.
-fn logical_depth(
-    operations: &[Gate],
-) -> Result<usize, CircuitError> {
+fn logical_depth(operations: &[Operation]) -> Result<usize, CircuitError> {
     let mut qubit_depth = BTreeMap::<QubitId, usize>::new();
     let mut maximum_depth = 0usize;
 
     for gate in operations {
-        if gate.qubit_count() == 0 {
-            return Err(CircuitError::InvalidCircuit {
-                message: "cannot compute logical depth for a zero-operand quantum operation",
-            });
+        let qubits = gate.qubits();
+
+        if qubits.is_empty() {
+            if gate.is_gate() {
+                return Err(CircuitError::InvalidCircuit {
+                    message: "cannot compute logical depth for a zero-operand quantum gate",
+                });
+            }
+            continue;
         }
 
         let mut start_depth = 0usize;
 
-        for &qubit in gate.qubits() {
-            if let Some(&depth) = qubit_depth.get(&qubit) {
+        for qubit in &qubits {
+            if let Some(&depth) = qubit_depth.get(qubit) {
                 start_depth = start_depth.max(depth);
             }
         }
 
-        let operation_depth =
-            checked_increment(start_depth, "logical circuit depth")?;
+        let operation_depth = checked_increment(start_depth, "logical circuit depth")?;
 
-        for &qubit in gate.qubits() {
+        for qubit in qubits {
             qubit_depth.insert(qubit, operation_depth);
         }
 
@@ -1308,15 +1287,10 @@ fn logical_depth(
 // Arithmetic
 // =============================================================================
 
-fn checked_increment(
-    value: usize,
-    calculation: &'static str,
-) -> Result<usize, CircuitError> {
+fn checked_increment(value: usize, calculation: &'static str) -> Result<usize, CircuitError> {
     value
         .checked_add(1)
-        .ok_or(CircuitError::ArithmeticOverflow {
-            calculation,
-        })
+        .ok_or(CircuitError::ArithmeticOverflow { calculation })
 }
 
 // =============================================================================
@@ -1328,20 +1302,15 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::gate::Gate;
+    use crate::quantum::ir::identity::OperationId;
     use crate::quantum::ir::qubit::QubitId;
 
-    fn simple_gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
-        let operands = qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect::<Vec<_>>();
+    fn simple_gate(kind: GateKind, qubits: &[usize]) -> Operation {
+        let operands = qubits.iter().copied().map(QubitId::new).collect::<Vec<_>>();
 
-        Gate::simple(kind, operands)
-            .expect("test gate must be locally valid")
+        let gate = Gate::simple(kind, operands).expect("test gate must be locally valid");
+
+        Operation::gate(OperationId::new(0), gate).expect("test operation must be valid")
     }
 
     // -------------------------------------------------------------------------
@@ -1350,11 +1319,10 @@ mod tests {
 
     #[test]
     fn empty_operation_list_has_zero_depth() {
-        let operations: Vec<Gate> = Vec::new();
+        let operations: Vec<Operation> = Vec::new();
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("empty depth analysis must succeed"),
+            logical_depth(&operations).expect("empty depth analysis must succeed"),
             0
         );
     }
@@ -1367,8 +1335,7 @@ mod tests {
         ];
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("depth analysis must succeed"),
+            logical_depth(&operations).expect("depth analysis must succeed"),
             1
         );
     }
@@ -1381,8 +1348,7 @@ mod tests {
         ];
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("depth analysis must succeed"),
+            logical_depth(&operations).expect("depth analysis must succeed"),
             2
         );
     }
@@ -1396,8 +1362,7 @@ mod tests {
         ];
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("depth analysis must succeed"),
+            logical_depth(&operations).expect("depth analysis must succeed"),
             2
         );
     }
@@ -1411,8 +1376,7 @@ mod tests {
         ];
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("depth analysis must succeed"),
+            logical_depth(&operations).expect("depth analysis must succeed"),
             2
         );
     }
@@ -1425,8 +1389,7 @@ mod tests {
         ];
 
         assert_eq!(
-            logical_depth(&operations)
-                .expect("sparse qubit depth must succeed"),
+            logical_depth(&operations).expect("sparse qubit depth must succeed"),
             2
         );
     }
@@ -1439,14 +1402,11 @@ mod tests {
     fn gate_histogram_preserves_first_seen_order() {
         let mut histogram = Vec::new();
 
-        record_gate_kind(GateKind::X, &mut histogram)
-            .expect("recording must succeed");
+        record_gate_kind(GateKind::X, &mut histogram).expect("recording must succeed");
 
-        record_gate_kind(GateKind::H, &mut histogram)
-            .expect("recording must succeed");
+        record_gate_kind(GateKind::H, &mut histogram).expect("recording must succeed");
 
-        record_gate_kind(GateKind::X, &mut histogram)
-            .expect("recording must succeed");
+        record_gate_kind(GateKind::X, &mut histogram).expect("recording must succeed");
 
         assert_eq!(histogram.len(), 2);
         assert_eq!(histogram[0].kind(), GateKind::X);
@@ -1459,20 +1419,14 @@ mod tests {
     fn arity_histogram_is_sorted() {
         let mut histogram = BTreeMap::new();
 
-        increment_arity(&mut histogram, 3)
-            .expect("recording must succeed");
+        increment_arity(&mut histogram, 3).expect("recording must succeed");
 
-        increment_arity(&mut histogram, 1)
-            .expect("recording must succeed");
+        increment_arity(&mut histogram, 1).expect("recording must succeed");
 
-        increment_arity(&mut histogram, 2)
-            .expect("recording must succeed");
+        increment_arity(&mut histogram, 2).expect("recording must succeed");
 
-        let result = materialize_arity_histogram(
-            &histogram,
-            &test_limits(),
-        )
-        .expect("materialization must succeed");
+        let result = materialize_arity_histogram(&histogram, &test_limits())
+            .expect("materialization must succeed");
 
         assert_eq!(
             result.iter().map(ArityCount::arity).collect::<Vec<_>>(),
@@ -1495,19 +1449,12 @@ mod tests {
         ];
 
         for gate in &gates {
-            record_qubit_usage(gate, &mut usage)
-                .expect("usage recording must succeed");
+            record_qubit_usage(gate, &mut usage).expect("usage recording must succeed");
         }
 
         let values = usage.into_iter().collect::<Vec<_>>();
 
-        assert_eq!(
-            values,
-            vec![
-                (QubitId::new(2), 2),
-                (QubitId::new(100), 2),
-            ]
-        );
+        assert_eq!(values, vec![(QubitId::new(2), 2), (QubitId::new(100), 2),]);
     }
 
     #[test]
@@ -1516,13 +1463,9 @@ mod tests {
 
         let gate = simple_gate(GateKind::X, &[usize::MAX]);
 
-        record_qubit_usage(&gate, &mut usage)
-            .expect("sparse usage recording must succeed");
+        record_qubit_usage(&gate, &mut usage).expect("sparse usage recording must succeed");
 
-        assert_eq!(
-            usage.get(&QubitId::new(usize::MAX)),
-            Some(&1)
-        );
+        assert_eq!(usage.get(&QubitId::new(usize::MAX)), Some(&1));
         assert_eq!(usage.len(), 1);
     }
 
@@ -1534,15 +1477,14 @@ mod tests {
     fn namespace_validation_accepts_valid_qubits() {
         let gate = simple_gate(GateKind::CX, &[0, 1]);
 
-        validate_gate_namespace(&gate, 2, 2)
-            .expect("valid namespace must be accepted");
+        validate_operation_namespace(&gate, 2, 2).expect("valid namespace must be accepted");
     }
 
     #[test]
     fn namespace_validation_rejects_invalid_qubit() {
         let gate = simple_gate(GateKind::X, &[2]);
 
-        let error = validate_gate_namespace(&gate, 2, 2)
+        let error = validate_operation_namespace(&gate, 2, 2)
             .expect_err("out-of-range qubit must be rejected");
 
         assert_eq!(
@@ -1561,16 +1503,14 @@ mod tests {
     #[test]
     fn checked_increment_succeeds_normally() {
         assert_eq!(
-            checked_increment(41, "test")
-                .expect("increment must succeed"),
+            checked_increment(41, "test").expect("increment must succeed"),
             42
         );
     }
 
     #[test]
     fn checked_increment_rejects_overflow() {
-        let error = checked_increment(usize::MAX, "test")
-            .expect_err("overflow must be rejected");
+        let error = checked_increment(usize::MAX, "test").expect_err("overflow must be rejected");
 
         assert_eq!(
             error,
@@ -1586,7 +1526,14 @@ mod tests {
 
     #[test]
     fn measurement_is_non_unitary() {
-        let gate = simple_gate(GateKind::Measure, &[0]);
+        let gate = Operation::measurement(
+            OperationId::new(0),
+            crate::quantum::ir::measurement::Measurement::new(
+                QubitId::new(0),
+                crate::quantum::ir::classical::ClassicalBitId::new(0),
+            ),
+        )
+        .expect("test measurement must be valid");
 
         assert!(gate.is_measurement());
         assert!(!gate.is_unitary());
@@ -1601,11 +1548,11 @@ mod tests {
     }
 
     #[test]
-    fn barrier_is_unitary_compatible_for_structural_statistics() {
+    fn barrier_is_not_counted_as_unitary() {
         let gate = simple_gate(GateKind::Barrier, &[0]);
 
         assert!(gate.is_barrier());
-        assert!(gate.is_unitary());
+        assert!(!gate.is_unitary());
     }
 
     // -------------------------------------------------------------------------

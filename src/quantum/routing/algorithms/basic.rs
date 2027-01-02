@@ -114,25 +114,23 @@
 // =============================================================================
 
 use std::cmp::Ordering;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::time::Instant;
 
-use crate::quantum::routing::candidates::SwapCandidate;
-use crate::quantum::routing::config::RoutingConfig;
-use crate::quantum::routing::cost::RoutingCost;
+use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig, VerificationLevel};
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::result::{
-    RoutingInput,
-    RoutingMetrics,
-    RoutingResult,
+    ReproducibilityMetadata, RoutingInput, RoutingMetrics, RoutingResult, VerificationSummary,
 };
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    LogicalQubitId,
-    PhysicalQubitId,
-    QuantumOperation,
-    RoutingOperation,
+    PhysicalQubitId, QuantumOperation, RouteDisposition, RoutingMove, RoutingOperation, RoutingSeed,
 };
+use crate::quantum::routing::verification::RoutingVerifier;
+
+/// Version of the basic routing implementation recorded in results.
+pub const BASIC_ALGORITHM_VERSION: &str = "1.0.0";
 
 // =============================================================================
 // Public algorithm
@@ -145,7 +143,7 @@ use crate::quantum::routing::types::{
 /// - it never speculates across multiple future gates;
 /// - it never mutates the caller's state;
 /// - it only performs topology-legal movement;
-/// - it uses the configured [`RoutingCost`] ordering;
+/// - it orders candidates by a fixed, documented lexicographic rule;
 /// - it has explicit iteration and resource limits.
 ///
 /// It is suitable as:
@@ -163,6 +161,7 @@ pub struct BasicRouter;
 
 impl BasicRouter {
     /// Creates a deterministic basic router.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -173,163 +172,183 @@ impl BasicRouter {
     /// and all routing operations are accumulated into a new result.
     ///
     /// No externally visible state is modified if routing fails.
-    pub fn route(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<RoutingResult, RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_input`, `validate_mapping`, `checked_increment` or `validate_operation` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
+        let started = Instant::now();
+
         validate_input(input)?;
 
         let mut mapping = input.initial_mapping.clone();
-        mapping.validate(input.topology)?;
+        validate_mapping(&mapping, input.topology)?;
 
         let initial_mapping = mapping.clone();
 
         let mut operations = Vec::with_capacity(input.operations.len());
-        let mut metrics = RoutingMetrics::new();
+        let mut metrics = RoutingMetrics::new(mapping.len(), input.topology.qubit_count());
 
         let max_iterations = effective_iteration_limit(input.config);
+        let mut total_iterations = 0usize;
 
-        for (operation_index, operation) in input.operations.iter().enumerate() {
-            metrics.original_operation_count =
-                checked_increment(
-                    metrics.original_operation_count,
-                    "original operation count",
+        for operation in input.operations {
+            metrics.original_operations =
+                checked_increment(metrics.original_operations, "original operation count")?;
+
+            validate_operation(operation, input.topology, &mapping)?;
+
+            if operation.is_zero_qubit() || operation.is_single_qubit() {
+                metrics.original_single_qubit_operations = checked_increment(
+                    metrics.original_single_qubit_operations,
+                    "single-qubit operation count",
                 )?;
 
-            validate_operation(
-                operation,
-                input.topology,
-                &mapping,
+                operations.push(routed_gate(operation, &mapping)?);
+                continue;
+            }
+
+            metrics.original_two_qubit_operations = checked_increment(
+                metrics.original_two_qubit_operations,
+                "two-qubit operation count",
             )?;
-
-            if operation.is_zero_qubit() {
-                operations.push(operation.clone().into_routing_operation()?);
-                continue;
-            }
-
-            if operation.is_single_qubit() {
-                operations.push(
-                    operation
-                        .clone()
-                        .into_routing_operation()?,
-                );
-                continue;
-            }
 
             let mut iterations = 0usize;
 
-            while !is_executable(
-                operation,
-                input.topology,
-                &mapping,
-            )? {
-                iterations = checked_increment(
-                    iterations,
-                    "basic-router iteration count",
-                )?;
+            while !is_executable(operation, input.topology, &mapping)? {
+                iterations = checked_increment(iterations, "basic-router iteration count")?;
 
                 if iterations > max_iterations {
-                    return Err(
-                        RoutingError::IterationLimit {
-                            operation_index,
-                            limit: max_iterations,
-                        },
-                    );
+                    return Err(RoutingError::iteration_limit_exceeded(max_iterations));
                 }
 
-                if let Some(max_swaps) = input.config.max_swaps {
+                if !input.config.allow_swap {
+                    return Err(RoutingError::unsupported_movement(
+                        "SWAP insertion is disabled by the routing configuration",
+                    ));
+                }
+
+                if let Some(max_swaps) = input.config.limits.max_swaps {
                     if metrics.inserted_swaps >= max_swaps {
-                        return Err(
-                            RoutingError::RoutingTimeout {
-                                operation_index,
-                                reason: "maximum SWAP limit reached"
-                                    .to_string(),
-                            },
-                        );
+                        return Err(RoutingError::swap_limit_exceeded(max_swaps));
                     }
                 }
 
-                let candidates = generate_candidates(
-                    operation,
-                    input.topology,
-                    &mapping,
-                )?;
+                let candidates = generate_candidates(operation, input.topology, &mapping)?;
 
-                let candidate = choose_candidate(
-                    &candidates,
-                    input,
-                    &mapping,
-                )?;
+                metrics.candidate_evaluations = metrics
+                    .candidate_evaluations
+                    .saturating_add(candidates.len());
 
-                apply_candidate(
-                    &candidate,
-                    input.topology,
-                    &mut mapping,
-                )?;
+                let candidate = choose_candidate(&candidates)?;
 
-                operations.push(
-                    RoutingOperation::Swap {
-                        a: candidate.a,
-                        b: candidate.b,
-                    },
-                );
+                apply_candidate(&candidate, input.topology, &mut mapping)?;
+
+                operations.push(RoutingOperation::Move(RoutingMove::Swap {
+                    a: candidate.a,
+                    b: candidate.b,
+                }));
 
                 metrics.inserted_swaps =
-                    checked_increment(
-                        metrics.inserted_swaps,
-                        "inserted SWAP count",
-                    )?;
+                    checked_increment(metrics.inserted_swaps, "inserted SWAP count")?;
 
-                metrics.routing_operation_count =
-                    checked_increment(
-                        metrics.routing_operation_count,
-                        "routing operation count",
-                    )?;
+                metrics.inserted_moves =
+                    checked_increment(metrics.inserted_moves, "routing operation count")?;
             }
 
-            operations.push(
-                operation
-                    .clone()
-                    .into_routing_operation()?,
-            );
+            total_iterations = total_iterations.saturating_add(iterations);
 
-            metrics.routed_gate_count =
-                checked_increment(
-                    metrics.routed_gate_count,
-                    "routed gate count",
-                )?;
+            operations.push(routed_gate(operation, &mapping)?);
+
+            metrics.routed_two_qubit_operations =
+                checked_increment(metrics.routed_two_qubit_operations, "routed gate count")?;
         }
 
-        mapping.validate(input.topology)?;
+        validate_mapping(&mapping, input.topology)?;
 
-        metrics.final_operation_count = operations.len();
+        metrics.final_operations = operations.len();
+        metrics.final_gate_operations = operations
+            .iter()
+            .filter(|operation| operation.is_gate())
+            .count();
+        metrics.physical_two_qubit_operations = metrics.routed_two_qubit_operations;
+        metrics.routing_iterations = total_iterations;
 
-        metrics.routing_overhead =
-            metrics
-                .final_operation_count
-                .checked_sub(
-                    metrics.original_operation_count,
+        metrics.routing_overhead_operations = metrics
+            .final_operations
+            .checked_sub(metrics.original_operations)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant(
+                    "final operation count is smaller than original operation count",
                 )
-                .ok_or(
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "final operation count is smaller than original operation count",
-                    },
-                )?;
+            })?;
 
-        metrics.algorithm = "basic".to_string();
+        metrics.routing_depth = metrics.inserted_swaps;
+        metrics.routing_two_qubit_depth = metrics.inserted_swaps;
+        metrics.final_depth = metrics.original_depth.saturating_add(metrics.routing_depth);
+        metrics.final_two_qubit_depth = metrics
+            .original_two_qubit_depth
+            .saturating_add(metrics.routing_two_qubit_depth);
+        metrics.total_duration = started.elapsed();
+        metrics.routing_duration = metrics.total_duration;
 
-        metrics.seed = input.config.seed;
+        let disposition = if metrics.inserted_swaps == 0 {
+            RouteDisposition::AlreadyExecutable
+        } else {
+            RouteDisposition::Routed
+        };
 
-        let result = RoutingResult::new(
+        let mut reproducibility = if input.config.deterministic {
+            ReproducibilityMetadata::deterministic()
+        } else {
+            ReproducibilityMetadata::nondeterministic()
+        };
+
+        if let Some(seed) = input.config.seed {
+            reproducibility = reproducibility.with_seed(RoutingSeed::new(seed));
+        }
+
+        reproducibility = reproducibility.with_algorithm_version(BASIC_ALGORITHM_VERSION);
+
+        let mut result = RoutingResult::new(
+            disposition,
+            RoutingAlgorithm::Basic,
+            input.config.layout.clone(),
+            input.config.objective.clone(),
+            input.config.mode,
+            initial_mapping.snapshot(),
+            mapping.snapshot(),
             operations,
-            initial_mapping,
-            mapping,
             metrics,
+            VerificationSummary::not_requested(),
+            reproducibility,
         );
 
         if input.config.verify_output {
-            result.verify(input)?;
+            let interactions: Vec<_> = input
+                .operations
+                .iter()
+                .map(QuantumOperation::interaction)
+                .collect();
+
+            let level = if input.config.verification.enabled() {
+                input.config.verification
+            } else {
+                VerificationLevel::Standard
+            };
+
+            let report = RoutingVerifier::new().verify_result(
+                &result,
+                input.topology,
+                &interactions,
+                level,
+            )?;
+
+            result.verification = report.summary();
         }
 
         Ok(result)
@@ -338,6 +357,10 @@ impl BasicRouter {
     /// Routes a circuit with an explicitly supplied initial mapping.
     ///
     /// This convenience method does not own or mutate the supplied mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route_with_mapping(
         &self,
         operations: &[QuantumOperation],
@@ -345,12 +368,7 @@ impl BasicRouter {
         mapping: &QubitMapping,
         config: &RoutingConfig,
     ) -> Result<RoutingResult, RoutingError> {
-        let input = RoutingInput::new(
-            operations,
-            topology,
-            mapping,
-            config,
-        )?;
+        let input = RoutingInput::new(operations, topology, mapping, config)?;
 
         self.route(&input)
     }
@@ -358,6 +376,7 @@ impl BasicRouter {
     /// Returns the name of this algorithm.
     ///
     /// This is used by the algorithm registry and reproducibility metadata.
+    #[must_use]
     pub const fn name(&self) -> &'static str {
         "basic"
     }
@@ -371,46 +390,34 @@ impl BasicRouter {
 ///
 /// This validation intentionally happens before any routing mutation so that
 /// invalid input cannot result in a partially constructed output.
-fn validate_input(
-    input: &RoutingInput<'_>,
-) -> Result<(), RoutingError> {
+fn validate_input(input: &RoutingInput<'_>) -> Result<(), RoutingError> {
+    if input.topology.qubit_count() == 0 {
+        return Err(RoutingError::empty_topology());
+    }
+
     input.topology.validate()?;
 
-    input.initial_mapping.validate(input.topology)?;
+    validate_mapping(input.initial_mapping, input.topology)?;
 
-    if input.topology.qubit_count() == 0 {
-        return Err(RoutingError::EmptyTopology);
-    }
-
-    if input.operations.len() > input.config.max_operations {
-        return Err(RoutingError::InvalidConfiguration {
-            message: format!(
-                "circuit contains {} operations but the configured routing limit is {}",
-                input.operations.len(),
-                input.config.max_operations
-            ),
-        });
-    }
-
-    if input.initial_mapping.len()
-        > input.topology.qubit_count()
-    {
-        return Err(RoutingError::InsufficientQubits {
-            required: input.initial_mapping.len(),
-            available: input.topology.qubit_count(),
-        });
+    if input.initial_mapping.len() > input.topology.qubit_count() {
+        return Err(RoutingError::insufficient_physical_qubits(
+            input.initial_mapping.len(),
+            input.topology.qubit_count(),
+        ));
     }
 
     for (index, operation) in input.operations.iter().enumerate() {
-        validate_operation(
-            operation,
-            input.topology,
-            input.initial_mapping,
-        )
-        .map_err(|error| {
-            error.with_operation_index(index)
-        })?;
+        validate_operation(operation, input.topology, input.initial_mapping)
+            .map_err(|error| error.with_operation_index(index))?;
     }
+
+    Ok(())
+}
+
+/// Validates the mapping invariants and that every mapped physical qubit
+/// exists in the topology.
+fn validate_mapping(mapping: &QubitMapping, topology: &Topology) -> Result<(), RoutingError> {
+    mapping.validate_with(|physical| topology.contains(physical))?;
 
     Ok(())
 }
@@ -425,16 +432,10 @@ fn validate_operation(
     topology: &Topology,
     mapping: &QubitMapping,
 ) -> Result<(), RoutingError> {
-    if operation.is_zero_qubit()
-        || operation.is_single_qubit()
-    {
+    if operation.is_zero_qubit() || operation.is_single_qubit() {
         for logical in operation.logical_operands() {
-            if !mapping.contains_logical(logical) {
-                return Err(
-                    RoutingError::InvalidLogicalQubit(
-                        *logical,
-                    ),
-                );
+            if !mapping.contains_logical(*logical) {
+                return Err(RoutingError::unknown_logical_qubit(logical.to_string()));
             }
         }
 
@@ -444,86 +445,42 @@ fn validate_operation(
     let arity = operation.arity();
 
     if arity != 2 {
-        return Err(
-            RoutingError::UnsupportedArity {
-                gate: operation.name().to_string(),
-                arity,
-                maximum: 2,
-            },
-        );
+        return Err(RoutingError::unsupported_arity(operation.name(), arity));
     }
 
     let operands = operation.logical_operands();
-
-    if operands.len() != 2 {
-        return Err(
-            RoutingError::InternalInvariantViolation {
-                message:
-                    "two-qubit operation reported an operand count different from two",
-            },
-        );
-    }
 
     let logical_a = operands[0];
     let logical_b = operands[1];
 
     if logical_a == logical_b {
-        return Err(
-            RoutingError::InvalidQuantumOperation {
-                operation: operation.name().to_string(),
-                reason:
-                    "a two-qubit operation cannot use the same logical qubit twice"
-                        .to_string(),
-            },
-        );
-    }
-
-    if !mapping.contains_logical(logical_a) {
-        return Err(
-            RoutingError::InvalidLogicalQubit(
-                *logical_a,
-            ),
-        );
-    }
-
-    if !mapping.contains_logical(logical_b) {
-        return Err(
-            RoutingError::InvalidLogicalQubit(
-                *logical_b,
-            ),
-        );
+        return Err(RoutingError::invalid_operation(
+            operation.name(),
+            "a two-qubit operation cannot use the same logical qubit twice",
+        ));
     }
 
     let physical_a = mapping
-        .physical_of(*logical_a)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                *logical_a,
-            ),
-        )?;
+        .physical_of(logical_a)
+        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical_a.to_string()))?;
 
     let physical_b = mapping
-        .physical_of(*logical_b)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                *logical_b,
-            ),
-        )?;
+        .physical_of(logical_b)
+        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical_b.to_string()))?;
 
     if !topology.contains(physical_a) {
-        return Err(
-            RoutingError::InvalidPhysicalQubit(
-                physical_a,
-            ),
-        );
+        return Err(RoutingError::unknown_physical_qubit(physical_a.index()));
     }
 
     if !topology.contains(physical_b) {
-        return Err(
-            RoutingError::InvalidPhysicalQubit(
-                physical_b,
-            ),
-        );
+        return Err(RoutingError::unknown_physical_qubit(physical_b.index()));
+    }
+
+    if movement_distance(topology, physical_a, physical_b).is_none() {
+        return Err(RoutingError::no_routing_path(
+            physical_a.index(),
+            physical_b.index(),
+        ));
     }
 
     Ok(())
@@ -548,61 +505,88 @@ fn is_executable(
     }
 
     if operation.arity() != 2 {
-        return Err(
-            RoutingError::UnsupportedArity {
-                gate: operation.name().to_string(),
-                arity: operation.arity(),
-                maximum: 2,
-            },
-        );
+        return Err(RoutingError::unsupported_arity(
+            operation.name(),
+            operation.arity(),
+        ));
     }
 
+    let (physical_a, physical_b) = physical_pair(operation, mapping)?;
+
+    Ok(topology.supports_gate(operation.name(), physical_a, physical_b))
+}
+
+/// Returns the current physical locations of a two-qubit operation.
+fn physical_pair(
+    operation: &QuantumOperation,
+    mapping: &QubitMapping,
+) -> Result<(PhysicalQubitId, PhysicalQubitId), RoutingError> {
     let operands = operation.logical_operands();
 
-    let logical_a = operands
-        .first()
-        .ok_or(
-            RoutingError::InternalInvariantViolation {
-                message:
-                    "two-qubit operation has no first operand",
-            },
-        )?;
+    let logical_a = *operands.first().ok_or_else(|| {
+        RoutingError::internal_invariant("two-qubit operation has no first operand")
+    })?;
 
-    let logical_b = operands
-        .get(1)
-        .ok_or(
-            RoutingError::InternalInvariantViolation {
-                message:
-                    "two-qubit operation has no second operand",
-            },
-        )?;
+    let logical_b = *operands.get(1).ok_or_else(|| {
+        RoutingError::internal_invariant("two-qubit operation has no second operand")
+    })?;
 
     let physical_a = mapping
-        .physical_of(**logical_a)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                **logical_a,
-            ),
-        )?;
+        .physical_of(logical_a)
+        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical_a.to_string()))?;
 
     let physical_b = mapping
-        .physical_of(**logical_b)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                **logical_b,
-            ),
-        )?;
+        .physical_of(logical_b)
+        .ok_or_else(|| RoutingError::unknown_logical_qubit(logical_b.to_string()))?;
 
-    Ok(topology.supports_gate(
-        operation.name(),
-        physical_a,
-        physical_b,
-    ))
+    Ok((physical_a, physical_b))
+}
+
+/// Builds the routed form of a logical gate under the current mapping.
+fn routed_gate(
+    operation: &QuantumOperation,
+    mapping: &QubitMapping,
+) -> Result<RoutingOperation, RoutingError> {
+    let mut operands = Vec::with_capacity(operation.arity());
+
+    for logical in operation.logical_operands() {
+        let physical = mapping
+            .physical_of(*logical)
+            .ok_or_else(|| RoutingError::unknown_logical_qubit(logical.to_string()))?;
+
+        operands.push(physical);
+    }
+
+    Ok(RoutingOperation::Gate {
+        gate: operation.gate().clone(),
+        operands,
+        logical_operands: operation.logical_operands().to_vec(),
+    })
 }
 
 // =============================================================================
 // Candidate generation
 // =============================================================================
+
+/// One SWAP the greedy router may insert, with its effect on the blocked
+/// interaction.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct GreedySwapCandidate {
+    /// Smaller physical endpoint.
+    a: PhysicalQubitId,
+
+    /// Larger physical endpoint.
+    b: PhysicalQubitId,
+
+    /// Movement distance between the operands before the SWAP.
+    distance_before: usize,
+
+    /// Movement distance between the operands after the SWAP.
+    distance_after: usize,
+
+    /// `distance_before - distance_after`, saturating at zero.
+    improvement: usize,
+}
 
 /// Generates all currently legal SWAP candidates relevant to the blocked
 /// two-qubit interaction.
@@ -614,80 +598,24 @@ fn generate_candidates(
     operation: &QuantumOperation,
     topology: &Topology,
     mapping: &QubitMapping,
-) -> Result<Vec<SwapCandidate>, RoutingError> {
+) -> Result<Vec<GreedySwapCandidate>, RoutingError> {
     if operation.arity() != 2 {
-        return Err(
-            RoutingError::UnsupportedArity {
-                gate: operation.name().to_string(),
-                arity: operation.arity(),
-                maximum: 2,
-            },
-        );
+        return Err(RoutingError::unsupported_arity(
+            operation.name(),
+            operation.arity(),
+        ));
     }
 
-    let operands = operation.logical_operands();
-
-    let logical_a = operands
-        .first()
-        .ok_or(
-            RoutingError::InternalInvariantViolation {
-                message:
-                    "blocked two-qubit operation has no first operand",
-            },
-        )?;
-
-    let logical_b = operands
-        .get(1)
-        .ok_or(
-            RoutingError::InternalInvariantViolation {
-                message:
-                    "blocked two-qubit operation has no second operand",
-            },
-        )?;
-
-    let physical_a = mapping
-        .physical_of(**logical_a)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                **logical_a,
-            ),
-        )?;
-
-    let physical_b = mapping
-        .physical_of(**logical_b)
-        .ok_or(
-            RoutingError::InvalidLogicalQubit(
-                **logical_b,
-            ),
-        )?;
+    let (physical_a, physical_b) = physical_pair(operation, mapping)?;
 
     let mut candidates = Vec::new();
-    let mut seen = HashSet::new();
+    let mut seen = BTreeSet::new();
 
-    add_incident_candidates(
-        physical_a,
-        physical_b,
-        topology,
-        mapping,
-        &mut candidates,
-        &mut seen,
-    )?;
-
-    add_incident_candidates(
-        physical_b,
-        physical_a,
-        topology,
-        mapping,
-        &mut candidates,
-        &mut seen,
-    )?;
+    add_incident_candidates(physical_a, physical_b, topology, &mut candidates, &mut seen)?;
+    add_incident_candidates(physical_b, physical_a, topology, &mut candidates, &mut seen)?;
 
     if candidates.is_empty() {
-        return Err(
-            RoutingError::NoCandidateSwap {
-                operation: operation.name().to_string(),
-            },
-        );
+        return Err(RoutingError::no_candidate());
     }
 
     candidates.sort_by(compare_candidates);
@@ -700,15 +628,13 @@ fn add_incident_candidates(
     operand: PhysicalQubitId,
     other_operand: PhysicalQubitId,
     topology: &Topology,
-    mapping: &QubitMapping,
-    output: &mut Vec<SwapCandidate>,
-    seen: &mut HashSet<(PhysicalQubitId, PhysicalQubitId)>,
+    output: &mut Vec<GreedySwapCandidate>,
+    seen: &mut BTreeSet<(PhysicalQubitId, PhysicalQubitId)>,
 ) -> Result<(), RoutingError> {
-    let mut neighbours = topology
-        .neighbors(operand)
-        .collect::<Vec<_>>();
+    let neighbours = topology.undirected_neighbors(operand);
 
-    neighbours.sort_unstable();
+    let distance_before = movement_distance(topology, operand, other_operand)
+        .ok_or_else(|| RoutingError::no_routing_path(operand.index(), other_operand.index()))?;
 
     for neighbour in neighbours {
         if neighbour == other_operand {
@@ -721,194 +647,123 @@ fn add_incident_candidates(
             continue;
         }
 
-        if !topology.supports_swap(
-            edge.0,
-            edge.1,
-        ) {
+        if !swap_allowed(topology, edge.0, edge.1) {
             continue;
         }
-
-        let occupied_by_operand =
-            mapping.logical_of(operand);
-
-        let occupied_by_neighbour =
-            mapping.logical_of(neighbour);
 
         // A physical location with no logical qubit is a valid routing target.
         // Therefore the candidate does not require both endpoints to be
         // occupied.
-        let distance_before = topology
-            .distance(
-                operand,
-                other_operand,
-            )
-            .ok_or(
-                RoutingError::NoRoutingPath {
-                    from: operand,
-                    to: other_operand,
-                },
-            )?;
+        //
+        // After the exchange, the routed operand occupies `neighbour` while
+        // the other operand stays where it is.
+        let distance_after =
+            movement_distance(topology, neighbour, other_operand).ok_or_else(|| {
+                RoutingError::no_routing_path(neighbour.index(), other_operand.index())
+            })?;
 
-        let distance_after = projected_distance_after_swap(
-            operand,
-            neighbour,
-            other_operand,
-            topology,
-        )?;
+        let improvement = distance_before.saturating_sub(distance_after);
 
-        let improvement =
-            distance_before.saturating_sub(distance_after);
-
-        output.push(
-            SwapCandidate::new(
-                edge.0,
-                edge.1,
-                occupied_by_operand,
-                occupied_by_neighbour,
-                distance_before,
-                distance_after,
-                improvement,
-            ),
-        );
+        output.push(GreedySwapCandidate {
+            a: edge.0,
+            b: edge.1,
+            distance_before,
+            distance_after,
+            improvement,
+        });
     }
 
     Ok(())
 }
 
-/// Computes the distance between the routing operands after a hypothetical
-/// exchange of the two physical locations.
+/// Shortest movement distance between two physical qubits.
 ///
-/// Only the operand occupying `operand` or `neighbour` needs to be considered.
-/// If the target interaction's second operand is neither endpoint, its
-/// physical position remains unchanged.
-fn projected_distance_after_swap(
-    operand: PhysicalQubitId,
-    neighbour: PhysicalQubitId,
-    other_operand: PhysicalQubitId,
+/// SWAP movement can use a coupling in either direction, so the search treats
+/// every available coupling as undirected and skips unavailable qubits.
+fn movement_distance(
     topology: &Topology,
-) -> Result<usize, RoutingError> {
-    let new_operand =
-        if other_operand == operand {
-            neighbour
-        } else if other_operand == neighbour {
-            operand
-        } else {
-            other_operand
-        };
+    from: PhysicalQubitId,
+    to: PhysicalQubitId,
+) -> Option<usize> {
+    if from == to {
+        return Some(0);
+    }
 
-    topology
-        .distance(new_operand, other_operand)
-        .ok_or(
-            RoutingError::NoRoutingPath {
-                from: new_operand,
-                to: other_operand,
-            },
-        )
+    let mut distances = BTreeMap::new();
+    let mut queue = VecDeque::new();
+
+    distances.insert(from, 0usize);
+    queue.push_back(from);
+
+    while let Some(current) = queue.pop_front() {
+        let distance = distances[&current];
+
+        for neighbour in topology.undirected_neighbors(current) {
+            if distances.contains_key(&neighbour) {
+                continue;
+            }
+
+            if !topology.is_available(neighbour) || !swap_allowed(topology, current, neighbour) {
+                continue;
+            }
+
+            let next = distance.checked_add(1)?;
+
+            if neighbour == to {
+                return Some(next);
+            }
+
+            distances.insert(neighbour, next);
+            queue.push_back(neighbour);
+        }
+    }
+
+    None
+}
+
+/// Returns whether a routing SWAP may use the coupling between `a` and `b`.
+///
+/// A SWAP is symmetric, so either direction of a directed coupling suffices,
+/// unless the target explicitly marks `swap` unsupported on that pair.
+fn swap_allowed(topology: &Topology, a: PhysicalQubitId, b: PhysicalQubitId) -> bool {
+    topology.supports_gate("swap", a, b) || topology.supports_gate("swap", b, a)
 }
 
 // =============================================================================
 // Candidate selection
 // =============================================================================
 
-/// Selects the minimum-cost candidate.
+/// Selects the best candidate.
 ///
 /// The baseline router uses a lexicographic objective:
 ///
 /// 1. maximize distance improvement;
 /// 2. minimize resulting distance;
-/// 3. minimize configured routing cost;
-/// 4. canonical physical endpoint order.
+/// 3. canonical physical endpoint order.
 ///
-/// The explicit endpoint tie-break guarantees deterministic behavior even when
-/// the cost model considers two candidates equal.
+/// Every candidate is exactly one SWAP, so the configured objective cannot
+/// distinguish them; the explicit endpoint tie-break guarantees deterministic
+/// behavior.
 fn choose_candidate(
-    candidates: &[SwapCandidate],
-    input: &RoutingInput<'_>,
-    mapping: &QubitMapping,
-) -> Result<SwapCandidate, RoutingError> {
-    let mut best: Option<(
-        SwapCandidate,
-        RoutingCost,
-    )> = None;
-
-    for candidate in candidates {
-        let cost =
-            input.config.cost_model.evaluate_swap(
-                candidate,
-                input.topology,
-                mapping,
-            )?;
-
-        match &best {
-            None => {
-                best = Some((
-                    candidate.clone(),
-                    cost,
-                ));
-            }
-
-            Some((
-                best_candidate,
-                best_cost,
-            )) => {
-                let ordering =
-                    compare_candidate_with_cost(
-                        candidate,
-                        &cost,
-                        best_candidate,
-                        best_cost,
-                    );
-
-                if ordering == Ordering::Less {
-                    best = Some((
-                        candidate.clone(),
-                        cost,
-                    ));
-                }
-            }
-        }
-    }
-
-    best.map(|(candidate, _)| candidate)
-        .ok_or(
-            RoutingError::NoCandidateSwap {
-                operation: "basic".to_string(),
-            },
-        )
+    candidates: &[GreedySwapCandidate],
+) -> Result<GreedySwapCandidate, RoutingError> {
+    candidates
+        .iter()
+        .min_by(|left, right| compare_candidates(left, right))
+        .cloned()
+        .ok_or_else(RoutingError::no_candidate)
 }
 
-/// Canonical candidate ordering before cost evaluation.
+/// Canonical candidate ordering.
 ///
 /// This is deliberately stable and independent of hash-map ordering.
-fn compare_candidates(
-    left: &SwapCandidate,
-    right: &SwapCandidate,
-) -> Ordering {
+fn compare_candidates(left: &GreedySwapCandidate, right: &GreedySwapCandidate) -> Ordering {
     right
         .improvement
         .cmp(&left.improvement)
-        .then_with(|| {
-            left.distance_after
-                .cmp(&right.distance_after)
-        })
-        .then_with(|| {
-            left.a.cmp(&right.a)
-        })
-        .then_with(|| {
-            left.b.cmp(&right.b)
-        })
-}
-
-/// Cost-aware candidate ordering.
-fn compare_candidate_with_cost(
-    left: &SwapCandidate,
-    left_cost: &RoutingCost,
-    right: &SwapCandidate,
-    right_cost: &RoutingCost,
-) -> Ordering {
-    left_cost
-        .cmp(right_cost)
-        .then_with(|| compare_candidates(left, right))
+        .then_with(|| left.distance_after.cmp(&right.distance_after))
+        .then_with(|| left.a.cmp(&right.a))
+        .then_with(|| left.b.cmp(&right.b))
 }
 
 // =============================================================================
@@ -921,72 +776,42 @@ fn compare_candidate_with_cost(
 /// than by manipulating its internal storage. That keeps mapping invariants
 /// centralized in `mapping.rs`.
 fn apply_candidate(
-    candidate: &SwapCandidate,
+    candidate: &GreedySwapCandidate,
     topology: &Topology,
     mapping: &mut QubitMapping,
 ) -> Result<(), RoutingError> {
     if candidate.a == candidate.b {
-        return Err(
-            RoutingError::InvalidQuantumOperation {
-                operation: "SWAP".to_string(),
-                reason:
-                    "a routing SWAP cannot use the same physical qubit twice"
-                        .to_string(),
-            },
-        );
+        return Err(RoutingError::invalid_operation(
+            "swap",
+            "a routing SWAP cannot use the same physical qubit twice",
+        ));
     }
 
     if !topology.contains(candidate.a) {
-        return Err(
-            RoutingError::InvalidPhysicalQubit(
-                candidate.a,
-            ),
-        );
+        return Err(RoutingError::unknown_physical_qubit(candidate.a.index()));
     }
 
     if !topology.contains(candidate.b) {
-        return Err(
-            RoutingError::InvalidPhysicalQubit(
-                candidate.b,
-            ),
-        );
+        return Err(RoutingError::unknown_physical_qubit(candidate.b.index()));
     }
 
-    if !topology.is_adjacent(
-        candidate.a,
-        candidate.b,
-    ) {
-        return Err(
-            RoutingError::InvalidQuantumOperation {
-                operation: "SWAP".to_string(),
-                reason: format!(
-                    "physical qubits {} and {} are not adjacent",
-                    candidate.a,
-                    candidate.b
-                ),
-            },
-        );
+    if !topology.has_connection(candidate.a, candidate.b) {
+        return Err(RoutingError::non_adjacent_movement(
+            candidate.a.index(),
+            candidate.b.index(),
+        ));
     }
 
-    if !topology.supports_swap(
-        candidate.a,
-        candidate.b,
-    ) {
-        return Err(
-            RoutingError::UnsupportedMove {
-                operation: "SWAP".to_string(),
-                a: candidate.a,
-                b: candidate.b,
-            },
-        );
+    if !swap_allowed(topology, candidate.a, candidate.b) {
+        return Err(RoutingError::unsupported_movement(format!(
+            "SWAP({}, {})",
+            candidate.a, candidate.b
+        )));
     }
 
-    mapping.swap_physical(
-        candidate.a,
-        candidate.b,
-    )?;
+    mapping.swap_physical(candidate.a, candidate.b)?;
 
-    mapping.validate(topology)?;
+    validate_mapping(mapping, topology)?;
 
     Ok(())
 }
@@ -999,13 +824,7 @@ fn apply_candidate(
 ///
 /// This prevents `(a,b)` and `(b,a)` from being considered different
 /// candidates when the physical SWAP is symmetric.
-fn canonical_edge(
-    a: PhysicalQubitId,
-    b: PhysicalQubitId,
-) -> (
-    PhysicalQubitId,
-    PhysicalQubitId,
-) {
+fn canonical_edge(a: PhysicalQubitId, b: PhysicalQubitId) -> (PhysicalQubitId, PhysicalQubitId) {
     if a <= b {
         (a, b)
     } else {
@@ -1013,25 +832,19 @@ fn canonical_edge(
     }
 }
 
-/// Returns the configured iteration limit, with an overflow-safe fallback.
-fn effective_iteration_limit(
-    config: &RoutingConfig,
-) -> usize {
-    config
-        .max_iterations
-        .max(1)
+/// Returns the configured per-operation iteration budget.
+///
+/// A budget of zero is honored literally: only operations that are already
+/// executable can be routed.
+const fn effective_iteration_limit(config: &RoutingConfig) -> usize {
+    config.limits.max_iterations
 }
 
 /// Overflow-safe increment used for metrics and counters.
-fn checked_increment(
-    value: usize,
-    counter: &'static str,
-) -> Result<usize, RoutingError> {
-    value.checked_add(1).ok_or(
-        RoutingError::InternalInvariantViolation {
-            message: counter,
-        },
-    )
+fn checked_increment(value: usize, counter: &'static str) -> Result<usize, RoutingError> {
+    value
+        .checked_add(1)
+        .ok_or_else(|| RoutingError::internal_invariant(counter))
 }
 
 // =============================================================================
@@ -1041,14 +854,15 @@ fn checked_increment(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::routing::errors::RoutingErrorKind;
+    use crate::quantum::routing::types::LogicalQubitId;
 
     // -------------------------------------------------------------------------
     // Test helper
     // -------------------------------------------------------------------------
 
     fn line_topology() -> Topology {
-        Topology::line(3)
-            .expect("three-qubit line topology must be valid")
+        Topology::line(3).expect("three-qubit line topology must be valid")
     }
 
     fn default_config() -> RoutingConfig {
@@ -1063,10 +877,7 @@ mod tests {
     fn constructor_is_const_and_has_stable_name() {
         let router = BasicRouter::new();
 
-        assert_eq!(
-            router.name(),
-            "basic"
-        );
+        assert_eq!(router.name(), "basic");
     }
 
     // -------------------------------------------------------------------------
@@ -1077,53 +888,36 @@ mod tests {
     fn adjacent_operation_requires_no_swap() {
         let topology = line_topology();
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [
-                    (
-                        LogicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ),
-                    (
-                        LogicalQubitId::new(1),
-                        PhysicalQubitId::new(1),
-                    ),
-                ],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [
+                (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+                (LogicalQubitId::new(1), PhysicalQubitId::new(1)),
+            ],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
         let operation =
-            QuantumOperation::two_qubit(
-                "cx",
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            )
-            .expect("operation must be valid");
+            QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
+                .expect("operation must be valid");
 
-        let input =
-            RoutingInput::new(
-                &[operation],
-                &topology,
-                &mapping,
-                &default_config(),
-            )
-            .expect("input must be valid");
+        let config = default_config();
 
-        let result =
-            BasicRouter::new()
-                .route(&input)
-                .expect("adjacent operation must route");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
-        assert_eq!(
-            result.metrics.inserted_swaps,
-            0
-        );
+        let result = BasicRouter::new()
+            .route(&input)
+            .expect("adjacent operation must route");
 
-        assert_eq!(
-            result.operations.len(),
-            1
-        );
+        assert_eq!(result.metrics.inserted_swaps, 0);
+
+        assert_eq!(result.operations.len(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1134,59 +928,43 @@ mod tests {
     fn non_adjacent_operation_inserts_swap() {
         let topology = line_topology();
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [
-                    (
-                        LogicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ),
-                    (
-                        LogicalQubitId::new(1),
-                        PhysicalQubitId::new(2),
-                    ),
-                ],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [
+                (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+                (LogicalQubitId::new(1), PhysicalQubitId::new(2)),
+            ],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
         let operation =
-            QuantumOperation::two_qubit(
-                "cx",
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            )
-            .expect("operation must be valid");
+            QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
+                .expect("operation must be valid");
 
-        let input =
-            RoutingInput::new(
-                &[operation],
-                &topology,
-                &mapping,
-                &default_config(),
-            )
-            .expect("input must be valid");
+        let config = default_config();
 
-        let result =
-            BasicRouter::new()
-                .route(&input)
-                .expect("operation must route");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
-        assert_eq!(
-            result.metrics.inserted_swaps,
-            1
-        );
+        let result = BasicRouter::new()
+            .route(&input)
+            .expect("operation must route");
 
-        assert!(
-            result.operations.len() >= 2
-        );
+        assert_eq!(result.metrics.inserted_swaps, 1);
 
-        assert!(
-            result
-                .final_mapping
-                .validate(&topology)
-                .is_ok()
-        );
+        assert!(result.operations.len() >= 2);
+
+        assert!(result
+            .layout
+            .final_mapping
+            .logical_to_physical()
+            .iter()
+            .all(|(_, physical)| topology.contains(*physical)));
     }
 
     // -------------------------------------------------------------------------
@@ -1195,68 +973,44 @@ mod tests {
 
     #[test]
     fn routing_is_deterministic() {
-        let topology = Topology::line(5)
-            .expect("topology must be valid");
+        let topology = Topology::line(5).expect("topology must be valid");
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [
-                    (
-                        LogicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ),
-                    (
-                        LogicalQubitId::new(1),
-                        PhysicalQubitId::new(4),
-                    ),
-                ],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [
+                (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+                (LogicalQubitId::new(1), PhysicalQubitId::new(4)),
+            ],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
         let operation =
-            QuantumOperation::two_qubit(
-                "cx",
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            )
-            .expect("operation must be valid");
+            QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
+                .expect("operation must be valid");
 
         let config = default_config();
 
-        let input =
-            RoutingInput::new(
-                &[operation],
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("input must be valid");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input must be valid");
 
-        let first =
-            BasicRouter::new()
-                .route(&input)
-                .expect("first route must succeed");
+        let first = BasicRouter::new()
+            .route(&input)
+            .expect("first route must succeed");
 
-        let second =
-            BasicRouter::new()
-                .route(&input)
-                .expect("second route must succeed");
+        let second = BasicRouter::new()
+            .route(&input)
+            .expect("second route must succeed");
 
-        assert_eq!(
-            first.operations,
-            second.operations
-        );
+        assert_eq!(first.operations, second.operations);
 
-        assert_eq!(
-            first.final_mapping,
-            second.final_mapping
-        );
+        assert_eq!(first.layout.final_mapping, second.layout.final_mapping);
 
-        assert_eq!(
-            first.metrics.inserted_swaps,
-            second.metrics.inserted_swaps
-        );
+        assert_eq!(first.metrics.inserted_swaps, second.metrics.inserted_swaps);
     }
 
     // -------------------------------------------------------------------------
@@ -1267,58 +1021,38 @@ mod tests {
     fn failed_routing_does_not_modify_input_mapping() {
         let topology = line_topology();
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [
-                    (
-                        LogicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ),
-                    (
-                        LogicalQubitId::new(1),
-                        PhysicalQubitId::new(2),
-                    ),
-                ],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [
+                (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+                (LogicalQubitId::new(1), PhysicalQubitId::new(2)),
+            ],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
-        let original_mapping =
-            mapping.clone();
+        let original_mapping = mapping.clone();
 
         let operation =
-            QuantumOperation::two_qubit(
-                "cx",
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            )
-            .expect("operation must be valid");
+            QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(1))
+                .expect("operation must be valid");
 
-        let mut config =
-            default_config();
+        let mut config = default_config();
 
-        config.max_iterations = 0;
+        config.limits.max_iterations = 0;
 
-        let input =
-            RoutingInput::new(
-                &[operation],
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("input construction must succeed");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input construction must succeed");
 
-        let result =
-            BasicRouter::new().route(&input);
+        let result = BasicRouter::new().route(&input);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
 
-        assert_eq!(
-            mapping,
-            original_mapping
-        );
+        assert_eq!(mapping, original_mapping);
     }
 
     // -------------------------------------------------------------------------
@@ -1329,26 +1063,16 @@ mod tests {
     fn same_qubit_two_operand_operation_is_rejected() {
         let topology = line_topology();
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [(
-                    LogicalQubitId::new(0),
-                    PhysicalQubitId::new(0),
-                )],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [(LogicalQubitId::new(0), PhysicalQubitId::new(0))],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
         let operation =
-            QuantumOperation::two_qubit(
-                "cx",
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(0),
-            );
+            QuantumOperation::two_qubit("cx", LogicalQubitId::new(0), LogicalQubitId::new(0));
 
-        assert!(
-            operation.is_err()
-        );
+        assert!(operation.is_err());
 
         let _ = mapping;
     }
@@ -1361,63 +1085,47 @@ mod tests {
     fn basic_router_rejects_unlowered_multi_qubit_operations() {
         let topology = line_topology();
 
-        let mapping =
-            QubitMapping::from_pairs(
-                [
-                    (
-                        LogicalQubitId::new(0),
-                        PhysicalQubitId::new(0),
-                    ),
-                    (
-                        LogicalQubitId::new(1),
-                        PhysicalQubitId::new(1),
-                    ),
-                    (
-                        LogicalQubitId::new(2),
-                        PhysicalQubitId::new(2),
-                    ),
-                ],
-                &topology,
-            )
-            .expect("mapping must be valid");
+        let mapping = QubitMapping::from_pairs(
+            [
+                (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+                (LogicalQubitId::new(1), PhysicalQubitId::new(1)),
+                (LogicalQubitId::new(2), PhysicalQubitId::new(2)),
+            ],
+            &topology,
+        )
+        .expect("mapping must be valid");
 
-        let operation =
-            QuantumOperation::multi_qubit(
-                "ccx",
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                    LogicalQubitId::new(2),
-                ],
-            )
-            .expect("operation construction must succeed");
+        let operation = QuantumOperation::multi_qubit(
+            "ccx",
+            vec![
+                LogicalQubitId::new(0),
+                LogicalQubitId::new(1),
+                LogicalQubitId::new(2),
+            ],
+        )
+        .expect("operation construction must succeed");
 
-        let config =
-            default_config();
+        let config = default_config();
 
-        let input =
-            RoutingInput::new(
-                &[operation],
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("input should be structurally valid");
+        let input = RoutingInput::new(
+            std::slice::from_ref(&operation),
+            &topology,
+            &mapping,
+            &config,
+        )
+        .expect("input should be structurally valid");
 
-        let error =
-            BasicRouter::new()
-                .route(&input)
-                .expect_err(
-                    "basic router must reject unlowered three-qubit operations",
-                );
+        let error = BasicRouter::new()
+            .route(&input)
+            .expect_err("basic router must reject unlowered three-qubit operations");
 
-        assert!(
-            matches!(
-                error,
-                RoutingError::UnsupportedArity { .. }
-                    | RoutingError::InvalidQuantumOperation { .. }
-            )
-        );
+        assert!(matches!(
+            error,
+            RoutingError {
+                kind: RoutingErrorKind::Operation(_),
+                ..
+            }
+        ));
     }
 
     // -------------------------------------------------------------------------
@@ -1426,15 +1134,10 @@ mod tests {
 
     #[test]
     fn canonical_edge_is_direction_independent() {
-        let a =
-            PhysicalQubitId::new(2);
+        let a = PhysicalQubitId::new(2);
 
-        let b =
-            PhysicalQubitId::new(5);
+        let b = PhysicalQubitId::new(5);
 
-        assert_eq!(
-            canonical_edge(a, b),
-            canonical_edge(b, a)
-        );
+        assert_eq!(canonical_edge(a, b), canonical_edge(b, a));
     }
 }

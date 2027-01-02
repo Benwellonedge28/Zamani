@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -159,18 +158,10 @@ use std::error::Error as StdError;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::reliability::faults::{
-    ExecutionEffect,
-    FailureModel,
-    FaultCategory,
-    FaultOrigin,
-    FaultRecord,
-    Severity,
+    ExecutionEffect, FailureModel, FaultCategory, FaultOrigin, FaultRecord, Severity,
 };
 
 // ============================================================================
@@ -209,11 +200,9 @@ const FAULT_ORIGIN: &str = "zamani.testing.fault_injection";
 pub fn validate_scenario_id(value: &str) -> ZurResult<()> {
     if value.is_empty() || value.trim() != value {
         return Err(
-            ZurError::invalid_input(
-                "fault-injection scenario identity is invalid",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_scenario_id"),
+            ZurError::invalid_input("fault-injection scenario identity is invalid")
+                .with_component(COMPONENT)
+                .with_operation("validate_scenario_id"),
         );
     }
 
@@ -226,15 +215,10 @@ pub fn validate_scenario_id(value: &str) -> ZurResult<()> {
         let byte = bytes[index];
 
         if byte == b':' {
-            if index + 1 >= bytes.len()
-                || bytes[index + 1] != b':'
-                || previous_separator
-            {
+            if index + 1 >= bytes.len() || bytes[index + 1] != b':' || previous_separator {
                 return Err(
-                    ZurError::invalid_input(
-                        "invalid fault-injection namespace separator",
-                    )
-                    .with_component(COMPONENT),
+                    ZurError::invalid_input("invalid fault-injection namespace separator")
+                        .with_component(COMPONENT),
                 );
             }
 
@@ -246,10 +230,8 @@ pub fn validate_scenario_id(value: &str) -> ZurResult<()> {
         if byte == b'.' {
             if previous_separator {
                 return Err(
-                    ZurError::invalid_input(
-                        "empty fault-injection namespace segment",
-                    )
-                    .with_component(COMPONENT),
+                    ZurError::invalid_input("empty fault-injection namespace segment")
+                        .with_component(COMPONENT),
                 );
             }
 
@@ -258,27 +240,19 @@ pub fn validate_scenario_id(value: &str) -> ZurResult<()> {
             continue;
         }
 
-        let valid = byte.is_ascii_alphanumeric()
-            || byte == b'_'
-            || byte == b'-';
+        let valid = byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-';
 
         if !valid {
             return Err(
-                ZurError::invalid_input(
-                    "unsupported character in scenario identity",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("unsupported character in scenario identity")
+                    .with_component(COMPONENT),
             );
         }
 
-        if previous_separator
-            && (byte == b'_' || byte == b'-')
-        {
+        if previous_separator && (byte == b'_' || byte == b'-') {
             return Err(
-                ZurError::invalid_input(
-                    "invalid scenario identity boundary",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("invalid scenario identity boundary")
+                    .with_component(COMPONENT),
             );
         }
 
@@ -288,10 +262,8 @@ pub fn validate_scenario_id(value: &str) -> ZurResult<()> {
 
     if previous_separator {
         return Err(
-            ZurError::invalid_input(
-                "scenario identity cannot end with a separator",
-            )
-            .with_component(COMPONENT),
+            ZurError::invalid_input("scenario identity cannot end with a separator")
+                .with_component(COMPONENT),
         );
     }
 
@@ -345,14 +317,10 @@ impl FaultInjectionStep {
 
         validate_scenario_id(&id)?;
 
-        if message.trim().is_empty()
-            || message.chars().any(char::is_control)
-        {
+        if message.trim().is_empty() || message.chars().any(char::is_control) {
             return Err(
-                ZurError::invalid_input(
-                    "fault-injection message is invalid",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("fault-injection message is invalid")
+                    .with_component(COMPONENT),
             );
         }
 
@@ -468,14 +436,10 @@ impl InjectionObservation {
     ) -> ZurResult<Self> {
         let detail = detail.into();
 
-        if detail.trim().is_empty()
-            || detail.chars().any(char::is_control)
-        {
+        if detail.trim().is_empty() || detail.chars().any(char::is_control) {
             return Err(
-                ZurError::invalid_input(
-                    "injection observation detail is invalid",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("injection observation detail is invalid")
+                    .with_component(COMPONENT),
             );
         }
 
@@ -598,20 +562,13 @@ impl VerificationObservation {
     /// # Errors
     ///
     /// Returns an error for empty or invalid descriptive details.
-    pub fn new(
-        disposition: VerificationDisposition,
-        detail: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(disposition: VerificationDisposition, detail: impl Into<String>) -> ZurResult<Self> {
         let detail = detail.into();
 
-        if detail.trim().is_empty()
-            || detail.chars().any(char::is_control)
-        {
+        if detail.trim().is_empty() || detail.chars().any(char::is_control) {
             return Err(
-                ZurError::invalid_input(
-                    "verification observation detail is invalid",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("verification observation detail is invalid")
+                    .with_component(COMPONENT),
             );
         }
 
@@ -731,9 +688,7 @@ impl FaultInjectionFinding {
             && self
                 .verification
                 .as_ref()
-                .is_some_and(|value| {
-                    value.disposition().is_verified()
-                })
+                .is_some_and(|value| value.disposition().is_verified())
     }
 }
 
@@ -783,9 +738,7 @@ impl FaultInjectionReport {
     pub fn verified_count(&self) -> usize {
         self.findings
             .iter()
-            .filter(|finding| {
-                finding.is_successful()
-            })
+            .filter(|finding| finding.is_successful())
             .count()
     }
 
@@ -795,11 +748,9 @@ impl FaultInjectionReport {
         self.findings
             .iter()
             .filter(|finding| {
-                finding.verification()
-                    .is_some_and(|verification| {
-                        verification.disposition()
-                            == VerificationDisposition::Failed
-                    })
+                finding.verification().is_some_and(|verification| {
+                    verification.disposition() == VerificationDisposition::Failed
+                })
             })
             .count()
     }
@@ -809,9 +760,7 @@ impl FaultInjectionReport {
     pub fn uncertain_injection_count(&self) -> usize {
         self.findings
             .iter()
-            .filter(|finding| {
-                finding.injection().disposition().is_uncertain()
-            })
+            .filter(|finding| finding.injection().disposition().is_uncertain())
             .count()
     }
 
@@ -821,21 +770,13 @@ impl FaultInjectionReport {
     /// An empty report is not considered successful.
     #[must_use]
     pub fn is_successful(&self) -> bool {
-        !self.findings.is_empty()
-            && self.findings.iter().all(|finding| {
-                finding.is_successful()
-            })
+        !self.findings.is_empty() && self.findings.iter().all(|finding| finding.is_successful())
     }
 
-    fn try_push(
-        &mut self,
-        finding: FaultInjectionFinding,
-    ) -> ZurResult<()> {
+    fn try_push(&mut self, finding: FaultInjectionFinding) -> ZurResult<()> {
         self.findings.try_reserve(1).map_err(|_| {
-            ZurError::resource_unavailable(
-                "unable to allocate fault-injection report storage",
-            )
-            .with_component(COMPONENT)
+            ZurError::resource_unavailable("unable to allocate fault-injection report storage")
+                .with_component(COMPONENT)
         })?;
 
         self.findings.push(finding);
@@ -866,10 +807,7 @@ pub enum FaultInjectionFailureStage {
 }
 
 impl fmt::Display for FaultInjectionFailureStage {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Cancellation => "cancellation",
             Self::Injection => "injection",
@@ -925,30 +863,23 @@ impl FaultInjectionRunError {
 }
 
 impl fmt::Display for FaultInjectionRunError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "fault-injection execution stopped during {}: {}",
-            self.stage,
-            self.cause,
+            self.stage, self.cause,
         )
     }
 }
 
 impl StdError for FaultInjectionRunError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn StdError + 'static)> {
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
         Some(&self.cause)
     }
 }
 
 /// Result of executing a fault-injection plan.
-pub type FaultInjectionRunResult =
-    Result<FaultInjectionReport, FaultInjectionRunError>;
+pub type FaultInjectionRunResult = Result<FaultInjectionReport, FaultInjectionRunError>;
 
 // ============================================================================
 // PLAN
@@ -973,9 +904,7 @@ impl FaultInjectionPlan {
     /// Creates an empty plan.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            steps: Vec::new(),
-        }
+        Self { steps: Vec::new() }
     }
 
     /// Adds a scenario to the plan.
@@ -988,15 +917,10 @@ impl FaultInjectionPlan {
     /// # Errors
     ///
     /// Returns an error when storage cannot be allocated.
-    pub fn try_add(
-        &mut self,
-        step: FaultInjectionStep,
-    ) -> ZurResult<()> {
+    pub fn try_add(&mut self, step: FaultInjectionStep) -> ZurResult<()> {
         self.steps.try_reserve(1).map_err(|_| {
-            ZurError::resource_unavailable(
-                "unable to allocate fault-injection plan storage",
-            )
-            .with_component(COMPONENT)
+            ZurError::resource_unavailable("unable to allocate fault-injection plan storage")
+                .with_component(COMPONENT)
         })?;
 
         self.steps.push(step);
@@ -1056,13 +980,9 @@ impl FaultInjectionPlan {
             return Ok(report);
         }
 
-        let origin = FaultOrigin::new(FAULT_ORIGIN)
-            .map_err(|_| {
-                ZurError::internal(
-                    "invalid internal fault-injection origin",
-                )
-                .with_component(COMPONENT)
-            });
+        let origin = FaultOrigin::new(FAULT_ORIGIN).map_err(|_| {
+            ZurError::internal("invalid internal fault-injection origin").with_component(COMPONENT)
+        });
 
         let origin = match origin {
             Ok(value) => value,
@@ -1084,10 +1004,8 @@ impl FaultInjectionPlan {
                 return Err(FaultInjectionRunError {
                     stage: FaultInjectionFailureStage::Cancellation,
                     report,
-                    cause: ZurError::cancelled(
-                        "fault-injection plan was cancelled",
-                    )
-                    .with_component(COMPONENT),
+                    cause: ZurError::cancelled("fault-injection plan was cancelled")
+                        .with_component(COMPONENT),
                 });
             }
 
@@ -1099,11 +1017,9 @@ impl FaultInjectionPlan {
                 return Err(FaultInjectionRunError {
                     stage: FaultInjectionFailureStage::Reporting,
                     report,
-                    cause: ZurError::resource_unavailable(
-                        format!(
-                            "unable to reserve report storage: {cause}"
-                        ),
-                    )
+                    cause: ZurError::resource_unavailable(format!(
+                        "unable to reserve report storage: {cause}"
+                    ))
                     .with_component(COMPONENT),
                 });
             }
@@ -1118,23 +1034,21 @@ impl FaultInjectionPlan {
                 Err(cause) => {
                     let diagnostic = cause.to_string();
 
-                    report.findings.push(
-                        FaultInjectionFinding {
-                            scenario_id: step.id.clone(),
+                    report.findings.push(FaultInjectionFinding {
+                        scenario_id: step.id.clone(),
 
-                            injection: InjectionObservation {
-                                disposition: InjectionDisposition::Failed,
-                                execution_effect: ExecutionEffect::Unknown,
-                                detail: "injection operation failed".to_owned(),
-                            },
-
-                            verification: None,
-
-                            fault: None,
-
-                            diagnostic: Some(diagnostic),
+                        injection: InjectionObservation {
+                            disposition: InjectionDisposition::Failed,
+                            execution_effect: ExecutionEffect::Unknown,
+                            detail: "injection operation failed".to_owned(),
                         },
-                    );
+
+                        verification: None,
+
+                        fault: None,
+
+                        diagnostic: Some(diagnostic),
+                    });
 
                     return Err(FaultInjectionRunError {
                         stage: FaultInjectionFailureStage::Injection,
@@ -1149,8 +1063,7 @@ impl FaultInjectionPlan {
             // ------------------------------------------------------------
 
             let fault = match observation.disposition() {
-                InjectionDisposition::Applied
-                | InjectionDisposition::OutcomeUnknown => {
+                InjectionDisposition::Applied | InjectionDisposition::OutcomeUnknown => {
                     match FaultRecord::new(
                         step.category(),
                         step.model().clone(),
@@ -1158,11 +1071,9 @@ impl FaultInjectionPlan {
                         step.severity(),
                         step.message(),
                     ) {
-                        Ok(record) => Some(
-                            record.with_execution_effect(
-                                observation.execution_effect(),
-                            ),
-                        ),
+                        Ok(record) => {
+                            Some(record.with_execution_effect(observation.execution_effect()))
+                        }
 
                         Err(cause) => {
                             return Err(FaultInjectionRunError {
@@ -1186,27 +1097,24 @@ impl FaultInjectionPlan {
             // subsequently fails.
             // ------------------------------------------------------------
 
-            report.findings.push(
-                FaultInjectionFinding {
-                    scenario_id: step.id.clone(),
+            report.findings.push(FaultInjectionFinding {
+                scenario_id: step.id.clone(),
 
-                    injection: observation.clone(),
+                injection: observation.clone(),
 
-                    verification: None,
+                verification: None,
 
-                    fault,
+                fault,
 
-                    diagnostic: None,
-                },
-            );
+                diagnostic: None,
+            });
 
             // ------------------------------------------------------------
             // VERIFICATION
             // ------------------------------------------------------------
 
             match observation.disposition() {
-                InjectionDisposition::Applied
-                | InjectionDisposition::OutcomeUnknown => {
+                InjectionDisposition::Applied | InjectionDisposition::OutcomeUnknown => {
                     if context.is_cancelled() {
                         return Err(FaultInjectionRunError {
                             stage: FaultInjectionFailureStage::Cancellation,
@@ -1218,26 +1126,16 @@ impl FaultInjectionPlan {
                         });
                     }
 
-                    match verifier.verify(
-                        context,
-                        step,
-                        &observation,
-                    ) {
+                    match verifier.verify(context, step, &observation) {
                         Ok(verification) => {
-                            if let Some(finding) =
-                                report.findings.last_mut()
-                            {
-                                finding.verification =
-                                    Some(verification);
+                            if let Some(finding) = report.findings.last_mut() {
+                                finding.verification = Some(verification);
                             }
                         }
 
                         Err(cause) => {
-                            if let Some(finding) =
-                                report.findings.last_mut()
-                            {
-                                finding.diagnostic =
-                                    Some(cause.to_string());
+                            if let Some(finding) = report.findings.last_mut() {
+                                finding.diagnostic = Some(cause.to_string());
                             }
 
                             return Err(FaultInjectionRunError {
@@ -1269,10 +1167,7 @@ impl FaultInjectionPlan {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn context() -> OperationContext {
         OperationContext::builder().build()
@@ -1281,8 +1176,7 @@ mod tests {
     fn step(id: &str) -> FaultInjectionStep {
         FaultInjectionStep::new(
             id,
-            FailureModel::new("provider_failure")
-                .expect("valid failure model"),
+            FailureModel::new("provider_failure").expect("valid failure model"),
             FaultCategory::Provider,
             Severity::Error,
             "Synthetic provider failure",
@@ -1336,20 +1230,11 @@ mod tests {
 
     #[test]
     fn accepts_namespaced_scenario_identifiers() {
-        assert!(
-            validate_scenario_id("zamani.runtime.memory_failure")
-                .is_ok()
-        );
+        assert!(validate_scenario_id("zamani.runtime.memory_failure").is_ok());
 
-        assert!(
-            validate_scenario_id("vendor::photonics.device_failure")
-                .is_ok()
-        );
+        assert!(validate_scenario_id("vendor::photonics.device_failure").is_ok());
 
-        assert!(
-            validate_scenario_id("future.domain.failure")
-                .is_ok()
-        );
+        assert!(validate_scenario_id("future.domain.failure").is_ok());
     }
 
     #[test]
@@ -1373,10 +1258,7 @@ mod tests {
 
     #[test]
     fn accepts_long_open_world_identifiers() {
-        let value = format!(
-            "future.{}.failure",
-            "domain".repeat(256),
-        );
+        let value = format!("future.{}.failure", "domain".repeat(256),);
 
         assert!(validate_scenario_id(&value).is_ok());
     }
@@ -1389,20 +1271,11 @@ mod tests {
     fn creates_valid_injection_step() {
         let scenario = step("provider.disconnect");
 
-        assert_eq!(
-            scenario.id(),
-            "provider.disconnect",
-        );
+        assert_eq!(scenario.id(), "provider.disconnect",);
 
-        assert_eq!(
-            scenario.model().as_str(),
-            "provider_failure",
-        );
+        assert_eq!(scenario.model().as_str(), "provider_failure",);
 
-        assert_eq!(
-            scenario.category(),
-            FaultCategory::Provider,
-        );
+        assert_eq!(scenario.category(), FaultCategory::Provider,);
     }
 
     #[test]
@@ -1431,26 +1304,19 @@ mod tests {
         )
         .unwrap();
 
-        assert!(
-            observation.disposition().is_uncertain()
-        );
+        assert!(observation.disposition().is_uncertain());
 
-        assert_eq!(
-            observation.execution_effect(),
-            ExecutionEffect::Unknown,
-        );
+        assert_eq!(observation.execution_effect(), ExecutionEffect::Unknown,);
     }
 
     #[test]
     fn rejects_invalid_injection_observation() {
-        assert!(
-            InjectionObservation::new(
-                InjectionDisposition::Applied,
-                ExecutionEffect::NotStarted,
-                "",
-            )
-            .is_err()
-        );
+        assert!(InjectionObservation::new(
+            InjectionDisposition::Applied,
+            ExecutionEffect::NotStarted,
+            "",
+        )
+        .is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1486,10 +1352,7 @@ mod tests {
 
         assert_eq!(plan.len(), 2);
 
-        assert_eq!(
-            plan.steps()[0].model(),
-            plan.steps()[1].model(),
-        );
+        assert_eq!(plan.steps()[0].model(), plan.steps()[1].model(),);
     }
 
     // ------------------------------------------------------------------------
@@ -1510,9 +1373,7 @@ mod tests {
             calls: AtomicUsize::new(0),
         };
 
-        let report = plan
-            .run(&context(), &target, &verifier)
-            .unwrap();
+        let report = plan.run(&context(), &target, &verifier).unwrap();
 
         assert_eq!(report.len(), 1);
 
@@ -1520,15 +1381,9 @@ mod tests {
 
         assert!(report.is_successful());
 
-        assert_eq!(
-            target.calls.load(Ordering::SeqCst),
-            1,
-        );
+        assert_eq!(target.calls.load(Ordering::SeqCst), 1,);
 
-        assert_eq!(
-            verifier.calls.load(Ordering::SeqCst),
-            1,
-        );
+        assert_eq!(verifier.calls.load(Ordering::SeqCst), 1,);
     }
 
     #[test]
@@ -1545,9 +1400,7 @@ mod tests {
             calls: AtomicUsize::new(0),
         };
 
-        let report = plan
-            .run(&context(), &target, &verifier)
-            .unwrap();
+        let report = plan.run(&context(), &target, &verifier).unwrap();
 
         let finding = &report.findings()[0];
 
@@ -1555,25 +1408,13 @@ mod tests {
             .fault()
             .expect("applied fault must have a canonical record");
 
-        assert_eq!(
-            fault.category(),
-            FaultCategory::Provider,
-        );
+        assert_eq!(fault.category(), FaultCategory::Provider,);
 
-        assert_eq!(
-            fault.model().as_str(),
-            "provider_failure",
-        );
+        assert_eq!(fault.model().as_str(), "provider_failure",);
 
-        assert_eq!(
-            fault.origin().as_str(),
-            FAULT_ORIGIN,
-        );
+        assert_eq!(fault.origin().as_str(), FAULT_ORIGIN,);
 
-        assert_eq!(
-            fault.execution_effect(),
-            ExecutionEffect::NotStarted,
-        );
+        assert_eq!(fault.execution_effect(), ExecutionEffect::NotStarted,);
     }
 
     #[test]
@@ -1597,12 +1438,7 @@ mod tests {
             _context: &OperationContext,
             _step: &FaultInjectionStep,
         ) -> ZurResult<InjectionObservation> {
-            Err(
-                ZurError::invalid_input(
-                    "injected target failure",
-                )
-                .with_component(COMPONENT),
-            )
+            Err(ZurError::invalid_input("injected target failure").with_component(COMPONENT))
         }
     }
 
@@ -1622,20 +1458,12 @@ mod tests {
 
         let failure = result.unwrap_err();
 
-        assert_eq!(
-            failure.stage(),
-            FaultInjectionFailureStage::Injection,
-        );
+        assert_eq!(failure.stage(), FaultInjectionFailureStage::Injection,);
+
+        assert_eq!(failure.report().len(), 1,);
 
         assert_eq!(
-            failure.report().len(),
-            1,
-        );
-
-        assert_eq!(
-            failure.report().findings()[0]
-                .injection()
-                .disposition(),
+            failure.report().findings()[0].injection().disposition(),
             InjectionDisposition::Failed,
         );
     }
@@ -1654,10 +1482,8 @@ mod tests {
             _injection: &InjectionObservation,
         ) -> ZurResult<VerificationObservation> {
             Err(
-                ZurError::invalid_input(
-                    "verification infrastructure failed",
-                )
-                .with_component(COMPONENT),
+                ZurError::invalid_input("verification infrastructure failed")
+                    .with_component(COMPONENT),
             )
         }
     }
@@ -1672,35 +1498,17 @@ mod tests {
             calls: AtomicUsize::new(0),
         };
 
-        let result = plan.run(
-            &context(),
-            &target,
-            &FailingVerifier,
-        );
+        let result = plan.run(&context(), &target, &FailingVerifier);
 
         let failure = result.unwrap_err();
 
-        assert_eq!(
-            failure.stage(),
-            FaultInjectionFailureStage::Verification,
-        );
+        assert_eq!(failure.stage(), FaultInjectionFailureStage::Verification,);
 
-        assert_eq!(
-            failure.report().len(),
-            1,
-        );
+        assert_eq!(failure.report().len(), 1,);
 
-        assert!(
-            failure.report().findings()[0]
-                .fault()
-                .is_some()
-        );
+        assert!(failure.report().findings()[0].fault().is_some());
 
-        assert!(
-            failure.report().findings()[0]
-                .verification()
-                .is_none()
-        );
+        assert!(failure.report().findings()[0].verification().is_none());
     }
 
     // ------------------------------------------------------------------------
@@ -1733,20 +1541,13 @@ mod tests {
             calls: AtomicUsize::new(0),
         };
 
-        let report = plan
-            .run(&context(), &UnavailableTarget, &verifier)
-            .unwrap();
+        let report = plan.run(&context(), &UnavailableTarget, &verifier).unwrap();
 
         assert!(!report.is_successful());
 
-        assert_eq!(
-            verifier.calls.load(Ordering::SeqCst),
-            0,
-        );
+        assert_eq!(verifier.calls.load(Ordering::SeqCst), 0,);
 
-        assert!(
-            report.findings()[0].verification().is_none()
-        );
+        assert!(report.findings()[0].verification().is_none());
     }
 
     // ------------------------------------------------------------------------
@@ -1758,10 +1559,8 @@ mod tests {
         let mut plan = FaultInjectionPlan::new();
 
         for index in 0..10_000 {
-            plan.try_add(step(
-                &format!("scenario.failure_{index}"),
-            ))
-            .unwrap();
+            plan.try_add(step(&format!("scenario.failure_{index}")))
+                .unwrap();
         }
 
         assert_eq!(plan.len(), 10_000);

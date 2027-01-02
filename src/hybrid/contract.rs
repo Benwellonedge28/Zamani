@@ -173,9 +173,7 @@ impl DomainInterfaceRef {
 ///
 /// This is a declaration of the boundary contract. The canonical semantic
 /// model remains responsible for the actual ownership and lifetime rules.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum OwnershipExpectation {
     /// The consumer may use a value only while its owner guarantees validity.
@@ -323,9 +321,7 @@ impl OutputGuarantee {
 /// Required guarantees must be understood and verified by the consumer or
 /// trusted contract registry. Advisory guarantees can inform implementation
 /// choices but must not alter program meaning.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum GuaranteeStrength {
     /// Required for a conforming implementation of this interface.
@@ -406,9 +402,7 @@ impl SemanticGuarantee {
 /// The exact execution and ordering semantics are resolved by the graph,
 /// control-flow, and synchronization layers. This enum does not impose a
 /// global DAG requirement or declare every dependency to be synchronous.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum DependencyKind {
     /// The dependent interface requires a result produced by another
@@ -593,10 +587,7 @@ impl DomainContract {
     /// It intentionally excludes allocator overhead and serialized-format
     /// framing; interchange encoders must separately enforce encoded-byte
     /// budgets against the actual output they produce.
-    pub fn validate_with_config(
-        &self,
-        config: &HybridConfig,
-    ) -> Result<(), HybridError> {
+    pub fn validate_with_config(&self, config: &HybridConfig) -> Result<(), HybridError> {
         self.validate()?;
 
         let metadata_bytes = self.estimated_metadata_bytes()?;
@@ -642,10 +633,7 @@ impl DomainContract {
     }
 }
 
-fn add_guarantee_bytes(
-    total: &mut u128,
-    guarantee: &SemanticGuarantee,
-) -> Result<(), HybridError> {
+fn add_guarantee_bytes(total: &mut u128, guarantee: &SemanticGuarantee) -> Result<(), HybridError> {
     add_bytes(total, guarantee.key.len())?;
 
     if let Some(description) = &guarantee.description {
@@ -668,9 +656,7 @@ fn add_bytes(total: &mut u128, bytes: usize) -> Result<(), HybridError> {
     Ok(())
 }
 
-fn validate_unique_inputs(
-    inputs: &[InputExpectation],
-) -> Result<(), HybridError> {
+fn validate_unique_inputs(inputs: &[InputExpectation]) -> Result<(), HybridError> {
     for (index, input) in inputs.iter().enumerate() {
         for other in inputs.iter().skip(index + 1) {
             if input.name == other.name {
@@ -685,9 +671,7 @@ fn validate_unique_inputs(
     Ok(())
 }
 
-fn validate_unique_outputs(
-    outputs: &[OutputGuarantee],
-) -> Result<(), HybridError> {
+fn validate_unique_outputs(outputs: &[OutputGuarantee]) -> Result<(), HybridError> {
     for (index, output) in outputs.iter().enumerate() {
         for other in outputs.iter().skip(index + 1) {
             if output.name == other.name {
@@ -702,9 +686,7 @@ fn validate_unique_outputs(
     Ok(())
 }
 
-fn validate_unique_guarantees(
-    guarantees: &[SemanticGuarantee],
-) -> Result<(), HybridError> {
+fn validate_unique_guarantees(guarantees: &[SemanticGuarantee]) -> Result<(), HybridError> {
     for guarantee in guarantees {
         guarantee.validate()?;
     }
@@ -723,10 +705,7 @@ fn validate_unique_guarantees(
     Ok(())
 }
 
-fn validate_identifier(
-    kind: &str,
-    value: &str,
-) -> Result<(), HybridError> {
+fn validate_identifier(kind: &str, value: &str) -> Result<(), HybridError> {
     if value.trim().is_empty() {
         return Err(invalid_contract(format!(
             "{kind} identifier must not be empty"
@@ -753,8 +732,7 @@ fn validate_text(kind: &str, value: &str) -> Result<(), HybridError> {
 }
 
 fn invalid_contract(message: impl Into<String>) -> HybridError {
-    HybridError::new(HybridErrorCode::InvalidContract, message)
-        .in_component("hybrid contract")
+    HybridError::new(HybridErrorCode::InvalidContract, message).in_component("hybrid contract")
 }
 
 #[cfg(test)]
@@ -763,12 +741,8 @@ mod tests {
     use crate::hybrid::config::OperationalBudgets;
 
     fn interface_ref() -> DomainInterfaceRef {
-        DomainInterfaceRef::new(
-            "quantum",
-            "execute",
-            DomainContractVersion::new(1, 0, 0),
-        )
-        .expect("test interface reference should be valid")
+        DomainInterfaceRef::new("quantum", "execute", DomainContractVersion::new(1, 0, 0))
+            .expect("test interface reference should be valid")
     }
 
     fn simple_contract() -> DomainContract {
@@ -822,12 +796,9 @@ mod tests {
 
     #[test]
     fn empty_identifiers_are_rejected() {
-        assert!(DomainInterfaceRef::new(
-            "quantum",
-            " ",
-            DomainContractVersion::new(1, 0, 0),
-        )
-        .is_err());
+        assert!(
+            DomainInterfaceRef::new("quantum", " ", DomainContractVersion::new(1, 0, 0),).is_err()
+        );
 
         assert!(InputExpectation::new(
             "",
@@ -908,19 +879,13 @@ mod tests {
 
     #[test]
     fn duplicate_guarantee_keys_are_rejected() {
-        let first = SemanticGuarantee::new(
-            "zamani.effects.pure",
-            GuaranteeStrength::Required,
-            None,
-        )
-        .expect("first guarantee should be valid");
+        let first =
+            SemanticGuarantee::new("zamani.effects.pure", GuaranteeStrength::Required, None)
+                .expect("first guarantee should be valid");
 
-        let second = SemanticGuarantee::new(
-            "zamani.effects.pure",
-            GuaranteeStrength::Advisory,
-            None,
-        )
-        .expect("second guarantee should be valid in isolation");
+        let second =
+            SemanticGuarantee::new("zamani.effects.pure", GuaranteeStrength::Advisory, None)
+                .expect("second guarantee should be valid in isolation");
 
         let result = DomainContract::new(
             interface_ref(),
@@ -955,19 +920,12 @@ mod tests {
 
     #[test]
     fn optional_and_required_dependencies_remain_distinct() {
-        let required = DependencyDeclaration::new(
-            interface_ref(),
-            DependencyKind::Completion,
-            true,
-        )
-        .expect("required dependency should be valid");
+        let required =
+            DependencyDeclaration::new(interface_ref(), DependencyKind::Completion, true)
+                .expect("required dependency should be valid");
 
-        let optional = DependencyDeclaration::new(
-            interface_ref(),
-            DependencyKind::Feedback,
-            false,
-        )
-        .expect("optional dependency should be valid");
+        let optional = DependencyDeclaration::new(interface_ref(), DependencyKind::Feedback, false)
+            .expect("optional dependency should be valid");
 
         assert!(required.is_required());
         assert!(!optional.is_required());

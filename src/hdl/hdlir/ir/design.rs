@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -252,10 +251,7 @@ impl<M: DesignModule> HdlirDesign<M> {
     /// # Errors
     ///
     /// Returns an error if `name` is empty or whitespace-only.
-    pub fn new(
-        id: HdlirDesignId,
-        name: impl Into<String>,
-    ) -> HdlirResult<Self> {
+    pub fn new(id: HdlirDesignId, name: impl Into<String>) -> HdlirResult<Self> {
         Ok(Self {
             id,
             name: DesignName::new(name)?,
@@ -272,7 +268,7 @@ impl<M: DesignModule> HdlirDesign<M> {
 
     /// Return the design's logical name.
     #[must_use]
-    pub fn name(&self) -> &DesignName {
+    pub const fn name(&self) -> &DesignName {
         &self.name
     }
 
@@ -326,9 +322,7 @@ impl<M: DesignModule> HdlirDesign<M> {
     /// match. No source-language name resolution is performed.
     #[must_use]
     pub fn module_by_name(&self, name: &str) -> Option<&M> {
-        self.modules
-            .values()
-            .find(|module| module.name() == name)
+        self.modules.values().find(|module| module.name() == name)
     }
 
     /// Register a module definition.
@@ -402,10 +396,7 @@ impl<M: DesignModule> HdlirDesign<M> {
     ///
     /// Returns a missing-entity error if the specified module is not
     /// registered in this design.
-    pub fn set_entry_module(
-        &mut self,
-        id: HdlirModuleId,
-    ) -> HdlirResult<()> {
+    pub fn set_entry_module(&mut self, id: HdlirModuleId) -> HdlirResult<()> {
         if !self.modules.contains_key(&id) {
             return Err(HdlirError::MissingEntity {
                 entity_kind: "entry module",
@@ -423,7 +414,7 @@ impl<M: DesignModule> HdlirDesign<M> {
     /// This is useful during construction or transformation. A complete
     /// design must designate an entry module before being handed to a stage
     /// whose contract requires one.
-    pub fn clear_entry_module(&mut self) {
+    pub const fn clear_entry_module(&mut self) {
         self.entry_module = None;
     }
 
@@ -576,10 +567,7 @@ mod tests {
 
         assert_eq!(design.module_count(), 1);
         assert_eq!(design.module(id).map(DesignModule::name), Some("top"));
-        assert_eq!(
-            design.module_by_name("top").map(DesignModule::id),
-            Some(id)
-        );
+        assert_eq!(design.module_by_name("top").map(DesignModule::id), Some(id));
         assert!(design.validate_structure().is_ok());
     }
 
@@ -591,12 +579,11 @@ mod tests {
             .insert_module(TestModule::new(1, "first"))
             .expect("first insertion succeeds");
 
-        assert!(design
-            .insert_module(TestModule::new(1, "second"))
-            .is_err());
+        assert!(design.insert_module(TestModule::new(1, "second")).is_err());
 
         assert_eq!(
-            design.module(HdlirModuleId::new(1).expect("non-zero ID"))
+            design
+                .module(HdlirModuleId::new(1).expect("non-zero ID"))
                 .map(DesignModule::name),
             Some("first")
         );
@@ -610,9 +597,7 @@ mod tests {
             .insert_module(TestModule::new(1, "worker"))
             .expect("first insertion succeeds");
 
-        assert!(design
-            .insert_module(TestModule::new(2, "worker"))
-            .is_err());
+        assert!(design.insert_module(TestModule::new(2, "worker")).is_err());
 
         assert_eq!(design.module_count(), 1);
     }
@@ -645,7 +630,9 @@ mod tests {
         design
             .insert_module(TestModule::new(1, "top"))
             .expect("insert succeeds");
-        design.set_entry_module(id).expect("entry selection succeeds");
+        design
+            .set_entry_module(id)
+            .expect("entry selection succeeds");
 
         assert!(design.remove_module(id).is_some());
         assert_eq!(design.entry_module_id(), None);
@@ -654,11 +641,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_names() {
-        assert!(HdlirDesign::<TestModule>::new(
-            HdlirDesignId::new(1).expect("non-zero ID"),
-            "   ",
-        )
-        .is_err());
+        assert!(
+            HdlirDesign::<TestModule>::new(HdlirDesignId::new(1).expect("non-zero ID"), "   ",)
+                .is_err()
+        );
 
         let mut design = design();
         assert!(design.insert_module(TestModule::new(1, " ")).is_err());
@@ -679,10 +665,7 @@ mod tests {
             .insert_module(TestModule::new(5, "five"))
             .expect("insert succeeds");
 
-        let ids: Vec<u128> = design
-            .modules()
-            .map(|(id, _)| id.get())
-            .collect();
+        let ids: Vec<u128> = design.modules().map(|(id, _)| id.get()).collect();
 
         assert_eq!(ids, vec![2, 5, 9]);
     }
@@ -693,10 +676,7 @@ mod tests {
 
         for id in 1_u128..=2_000 {
             design
-                .insert_module(TestModule::new(
-                    id,
-                    &format!("module_{id}"),
-                ))
+                .insert_module(TestModule::new(id, &format!("module_{id}")))
                 .expect("unique module insertion succeeds");
         }
 

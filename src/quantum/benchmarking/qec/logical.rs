@@ -212,7 +212,7 @@
 //!         ├── LogicalBenchmarkConfig
 //!         ├── LogicalTrial
 //!         ├── LogicalBenchmark
-//!         └── LogicalBenchmarkResult
+//!         └── LogicalBenchmarkReport
 //!                 │
 //!                 ▼
 //! benchmarking::core::result::BenchmarkResult
@@ -271,8 +271,7 @@ use crate::quantum::error_correction::logical::LogicalOutcome;
 // ============================================================================
 
 /// Stable benchmark identifier.
-pub const LOGICAL_ERROR_BENCHMARK_ID: &str =
-    "qec.logical_error_rate";
+pub const LOGICAL_ERROR_BENCHMARK_ID: &str = "qec.logical_error_rate";
 
 /// Semantic schema version for this benchmark result.
 pub const LOGICAL_ERROR_RESULT_SCHEMA_VERSION: u32 = 1;
@@ -283,8 +282,7 @@ pub const LOGICAL_ERROR_RESULT_SCHEMA_VERSION: u32 = 1;
 /// deviations:
 ///
 /// `Phi(2) - Phi(-2) ≈ 0.9544997361`.
-pub const DEFAULT_CONFIDENCE_LEVEL: f64 =
-    0.954_499_736_103_641_6;
+pub const DEFAULT_CONFIDENCE_LEVEL: f64 = 0.954_499_736_103_641_6;
 
 /// Minimum supported confidence level.
 ///
@@ -296,8 +294,7 @@ pub const MIN_CONFIDENCE_LEVEL: f64 = 0.5;
 ///
 /// This avoids numerical instability from confidence levels arbitrarily close
 /// to one.
-pub const MAX_CONFIDENCE_LEVEL: f64 =
-    0.999_999_999_999;
+pub const MAX_CONFIDENCE_LEVEL: f64 = 0.999_999_999_999;
 
 /// Probability lower bound.
 pub const MIN_PROBABILITY: f64 = 0.0;
@@ -306,14 +303,17 @@ pub const MIN_PROBABILITY: f64 = 0.0;
 pub const MAX_PROBABILITY: f64 = 1.0;
 
 /// Numerical tolerance used for values expected to lie in [0, 1].
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const UNIT_INTERVAL_EPSILON: f64 = 1.0e-15;
 
 /// Maximum finite `usize` capacity that this benchmark will accept by default.
 ///
 /// This is intentionally conservative. Large experiments should be streamed
 /// into an aggregator rather than materialized as one vector of trials.
-pub const DEFAULT_MAX_MATERIALIZED_TRIALS: usize =
-    10_000_000;
+pub const DEFAULT_MAX_MATERIALIZED_TRIALS: usize = 10_000_000;
 
 // ============================================================================
 // Errors
@@ -323,164 +323,113 @@ pub const DEFAULT_MAX_MATERIALIZED_TRIALS: usize =
 #[derive(Debug, Clone, PartialEq)]
 pub enum LogicalBenchmarkError {
     /// Code distance was zero.
-    InvalidCodeDistance {
-        distance: usize,
-    },
+    InvalidCodeDistance { distance: usize },
 
     /// A required trial count was zero.
     EmptyExperiment,
 
     /// Confidence level was invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// A probability was invalid.
-    InvalidProbability {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidProbability { field: &'static str, value: f64 },
 
     /// Physical error rate was invalid.
-    InvalidPhysicalErrorRate {
-        value: f64,
-    },
+    InvalidPhysicalErrorRate { value: f64 },
 
     /// An outcome was unknown and policy requires rejection.
-    UnknownOutcome {
-        trial_index: usize,
-    },
+    UnknownOutcome { trial_index: usize },
 
     /// A comparison requires non-empty measurements.
     EmptyComparison,
 
     /// A mathematical result became non-finite.
-    NonFiniteStatistic {
-        statistic: &'static str,
-    },
+    NonFiniteStatistic { statistic: &'static str },
 
     /// A division or statistical calculation cannot be performed.
     InvalidDenominator,
 
     /// Requested capacity exceeds the configured safety bound.
-    CapacityLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    CapacityLimitExceeded { requested: usize, maximum: usize },
 
     /// Distances were supplied in a non-increasing order.
-    NonMonotonicDistance {
-        previous: usize,
-        current: usize,
-    },
+    NonMonotonicDistance { previous: usize, current: usize },
 
     /// A result contains inconsistent counters.
     InconsistentCounts,
 }
 
 impl fmt::Display for LogicalBenchmarkError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCodeDistance { distance } => {
                 write!(
                     formatter,
-                    "logical benchmark code distance must be greater than zero, got {}",
-                    distance
+                    "logical benchmark code distance must be greater than zero, got {distance}"
                 )
             }
 
-            Self::EmptyExperiment => {
-                formatter.write_str(
-                    "logical benchmark contains no trials",
-                )
-            }
+            Self::EmptyExperiment => formatter.write_str("logical benchmark contains no trials"),
 
             Self::InvalidConfidenceLevel { value } => {
                 write!(
                     formatter,
-                    "confidence level must be in [{}, {}], got {}",
-                    MIN_CONFIDENCE_LEVEL,
-                    MAX_CONFIDENCE_LEVEL,
-                    value
+                    "confidence level must be in [{MIN_CONFIDENCE_LEVEL}, {MAX_CONFIDENCE_LEVEL}], got {value}"
                 )
             }
 
             Self::InvalidProbability { field, value } => {
                 write!(
                     formatter,
-                    "{} must be finite and in [0, 1], got {}",
-                    field,
-                    value
+                    "{field} must be finite and in [0, 1], got {value}"
                 )
             }
 
             Self::InvalidPhysicalErrorRate { value } => {
                 write!(
                     formatter,
-                    "physical error rate must be finite and in [0, 1], got {}",
-                    value
+                    "physical error rate must be finite and in [0, 1], got {value}"
                 )
             }
 
             Self::UnknownOutcome { trial_index } => {
                 write!(
                     formatter,
-                    "logical outcome at trial {} is unknown",
-                    trial_index
+                    "logical outcome at trial {trial_index} is unknown"
                 )
             }
 
             Self::EmptyComparison => {
-                formatter.write_str(
-                    "logical benchmark comparison requires measurements",
-                )
+                formatter.write_str("logical benchmark comparison requires measurements")
             }
 
             Self::NonFiniteStatistic { statistic } => {
                 write!(
                     formatter,
-                    "logical benchmark produced a non-finite {}",
-                    statistic
+                    "logical benchmark produced a non-finite {statistic}"
                 )
             }
 
             Self::InvalidDenominator => {
-                formatter.write_str(
-                    "logical benchmark has no classifiable denominator",
+                formatter.write_str("logical benchmark has no classifiable denominator")
+            }
+
+            Self::CapacityLimitExceeded { requested, maximum } => {
+                write!(
+                    formatter,
+                    "requested trial capacity {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::CapacityLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::NonMonotonicDistance { previous, current } => {
                 write!(
                     formatter,
-                    "requested trial capacity {} exceeds maximum {}",
-                    requested,
-                    maximum
-                )
-            }
-
-            Self::NonMonotonicDistance {
-                previous,
-                current,
-            } => {
-                write!(
-                    formatter,
-                    "code distances must be strictly increasing: {} followed by {}",
-                    previous,
-                    current
+                    "code distances must be strictly increasing: {previous} followed by {current}"
                 )
             }
 
             Self::InconsistentCounts => {
-                formatter.write_str(
-                    "logical benchmark counters are internally inconsistent",
-                )
+                formatter.write_str("logical benchmark counters are internally inconsistent")
             }
         }
     }
@@ -489,22 +438,14 @@ impl fmt::Display for LogicalBenchmarkError {
 impl std::error::Error for LogicalBenchmarkError {}
 
 /// Result alias for this module.
-pub type LogicalBenchmarkResult<T> =
-    Result<T, LogicalBenchmarkError>;
+pub type LogicalBenchmarkResult<T> = Result<T, LogicalBenchmarkError>;
 
 // ============================================================================
 // Unknown outcome policy
 // ============================================================================
 
 /// Policy for logical outcomes that could not be classified safely.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum UnknownOutcomePolicy {
     /// Exclude unknown outcomes from the statistical denominator.
     ///
@@ -600,95 +541,73 @@ pub struct LogicalBenchmarkConfig {
 
 impl LogicalBenchmarkConfig {
     /// Creates a production configuration.
-    #[must_use]
-    pub fn new(
-        code_distance: usize,
-    ) -> LogicalBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] when the arguments are invalid.
+    pub fn new(code_distance: usize) -> LogicalBenchmarkResult<Self> {
         Self {
             code_distance,
             confidence_level: DEFAULT_CONFIDENCE_LEVEL,
             unknown_outcome_policy: UnknownOutcomePolicy::Reject,
             physical_error_rate: None,
-            max_materialized_trials:
-                DEFAULT_MAX_MATERIALIZED_TRIALS,
+            max_materialized_trials: DEFAULT_MAX_MATERIALIZED_TRIALS,
         }
         .validate()
     }
 
     /// Sets the confidence level.
-    pub fn with_confidence_level(
-        mut self,
-        confidence_level: f64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_confidence_level(mut self, confidence_level: f64) -> Self {
         self.confidence_level = confidence_level;
         self
     }
 
     /// Sets unknown-outcome handling.
-    pub fn with_unknown_policy(
-        mut self,
-        policy: UnknownOutcomePolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_unknown_policy(mut self, policy: UnknownOutcomePolicy) -> Self {
         self.unknown_outcome_policy = policy;
         self
     }
 
     /// Associates a physical error rate with the experiment.
-    pub fn with_physical_error_rate(
-        mut self,
-        physical_error_rate: f64,
-    ) -> Self {
-        self.physical_error_rate =
-            Some(physical_error_rate);
+    #[must_use]
+    pub const fn with_physical_error_rate(mut self, physical_error_rate: f64) -> Self {
+        self.physical_error_rate = Some(physical_error_rate);
         self
     }
 
     /// Sets the maximum materialized trial count.
-    pub fn with_max_materialized_trials(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_max_materialized_trials(mut self, maximum: usize) -> Self {
         self.max_materialized_trials = maximum;
         self
     }
 
     /// Validates the configuration.
-    pub fn validate(
-        &self,
-    ) -> LogicalBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: code distance was zero; physical error rate was invalid; requested capacity exceeds the configured safety bound; or when `validate_confidence_level` or `validate_probability` fails.
+    pub fn validate(&self) -> LogicalBenchmarkResult<Self> {
         if self.code_distance == 0 {
-            return Err(
-                LogicalBenchmarkError::InvalidCodeDistance {
-                    distance: self.code_distance,
-                },
-            );
+            return Err(LogicalBenchmarkError::InvalidCodeDistance {
+                distance: self.code_distance,
+            });
         }
 
-        validate_confidence_level(
-            self.confidence_level,
-        )?;
+        validate_confidence_level(self.confidence_level)?;
 
-        if let Some(rate) =
-            self.physical_error_rate
-        {
-            validate_probability(
-                "physical_error_rate",
-                rate,
-            )
-            .map_err(|_| {
-                LogicalBenchmarkError::InvalidPhysicalErrorRate {
-                    value: rate,
-                }
-            })?;
+        if let Some(rate) = self.physical_error_rate {
+            validate_probability("physical_error_rate", rate)
+                .map_err(|_| LogicalBenchmarkError::InvalidPhysicalErrorRate { value: rate })?;
         }
 
         if self.max_materialized_trials == 0 {
-            return Err(
-                LogicalBenchmarkError::CapacityLimitExceeded {
-                    requested: 1,
-                    maximum: 0,
-                },
-            );
+            return Err(LogicalBenchmarkError::CapacityLimitExceeded {
+                requested: 1,
+                maximum: 0,
+            });
         }
 
         Ok(*self)
@@ -730,25 +649,19 @@ impl WilsonInterval {
 
     /// Returns the midpoint of the confidence interval.
     #[must_use]
-    pub fn midpoint(self) -> f64 {
-        (self.lower + self.upper) / 2.0
+    pub const fn midpoint(self) -> f64 {
+        f64::midpoint(self.lower, self.upper)
     }
 
     /// Returns whether the entire interval lies above a threshold.
     #[must_use]
-    pub fn lower_above(
-        self,
-        threshold: f64,
-    ) -> bool {
+    pub fn lower_above(self, threshold: f64) -> bool {
         self.lower > threshold
     }
 
     /// Returns whether the entire interval lies below a threshold.
     #[must_use]
-    pub fn upper_below(
-        self,
-        threshold: f64,
-    ) -> bool {
+    pub fn upper_below(self, threshold: f64) -> bool {
         self.upper < threshold
     }
 }
@@ -792,35 +705,23 @@ impl LogicalErrorCounts {
     /// Total observed trials.
     #[must_use]
     pub const fn total(self) -> u64 {
-        self.logical_x
-            + self.logical_y
-            + self.logical_z
-            + self.successes
-            + self.unknown
+        self.logical_x + self.logical_y + self.logical_z + self.successes + self.unknown
     }
 
     /// Number of classified trials.
     #[must_use]
     pub const fn classified(self) -> u64 {
-        self.logical_x
-            + self.logical_y
-            + self.logical_z
-            + self.successes
+        self.logical_x + self.logical_y + self.logical_z + self.successes
     }
 
     /// Number of logical failures.
     #[must_use]
     pub const fn logical_failures(self) -> u64 {
-        self.logical_x
-            + self.logical_y
-            + self.logical_z
+        self.logical_x + self.logical_y + self.logical_z
     }
 
     /// Adds one outcome.
-    pub fn record(
-        &mut self,
-        outcome: LogicalOutcome,
-    ) {
+    pub const fn record(&mut self, outcome: LogicalOutcome) {
         match outcome {
             LogicalOutcome::Identity => {
                 self.successes += 1;
@@ -845,29 +746,21 @@ impl LogicalErrorCounts {
     }
 
     /// Validates the internal accounting invariant.
-    pub fn validate(
-        &self,
-    ) -> LogicalBenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: A result contains inconsistent counters.
+    pub fn validate(&self) -> LogicalBenchmarkResult<()> {
         let expected = self
             .logical_x
             .checked_add(self.logical_y)
-            .and_then(|value| {
-                value.checked_add(self.logical_z)
-            })
-            .and_then(|value| {
-                value.checked_add(self.successes)
-            })
-            .and_then(|value| {
-                value.checked_add(self.unknown)
-            })
-            .ok_or(
-                LogicalBenchmarkError::InconsistentCounts,
-            )?;
+            .and_then(|value| value.checked_add(self.logical_z))
+            .and_then(|value| value.checked_add(self.successes))
+            .and_then(|value| value.checked_add(self.unknown))
+            .ok_or(LogicalBenchmarkError::InconsistentCounts)?;
 
         if expected != self.total() {
-            return Err(
-                LogicalBenchmarkError::InconsistentCounts,
-            );
+            return Err(LogicalBenchmarkError::InconsistentCounts);
         }
 
         Ok(())
@@ -880,7 +773,7 @@ impl LogicalErrorCounts {
 
 /// Complete logical-error benchmark result.
 #[derive(Debug, Clone, PartialEq)]
-pub struct LogicalBenchmarkResult {
+pub struct LogicalBenchmarkReport {
     /// Benchmark identifier.
     pub benchmark_id: &'static str,
 
@@ -947,7 +840,7 @@ pub struct LogicalBenchmarkResult {
     pub confidence_level: f64,
 }
 
-impl LogicalBenchmarkResult {
+impl LogicalBenchmarkReport {
     /// Returns true when the benchmark has no unknown outcomes.
     #[must_use]
     pub const fn is_complete(&self) -> bool {
@@ -957,13 +850,9 @@ impl LogicalBenchmarkResult {
     /// Returns true when logical error rate is strictly below physical error
     /// rate.
     #[must_use]
-    pub fn suppresses_physical_error(
-        &self,
-    ) -> Option<bool> {
+    pub fn suppresses_physical_error(&self) -> Option<bool> {
         self.physical_error_rate
-            .map(|physical| {
-                self.logical_error_rate < physical
-            })
+            .map(|physical| self.logical_error_rate < physical)
     }
 
     /// Returns true when the upper confidence bound is below the supplied
@@ -971,28 +860,20 @@ impl LogicalBenchmarkResult {
     ///
     /// This is a stronger statistical statement than comparing point
     /// estimates.
-    #[must_use]
-    pub fn statistically_below(
-        &self,
-        physical_error_rate: f64,
-    ) -> LogicalBenchmarkResult<bool> {
-        validate_probability(
-            "physical_error_rate",
-            physical_error_rate,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] when `validate_probability` fails.
+    pub fn statistically_below(&self, physical_error_rate: f64) -> LogicalBenchmarkResult<bool> {
+        validate_probability("physical_error_rate", physical_error_rate)?;
 
-        Ok(self
-            .logical_error_confidence_interval
-            .upper
-            < physical_error_rate)
+        Ok(self.logical_error_confidence_interval.upper < physical_error_rate)
     }
 
     /// Returns whether the result contains enough information for a finite
     /// logical-error estimate.
     #[must_use]
-    pub const fn has_valid_denominator(
-        &self,
-    ) -> bool {
+    pub const fn has_valid_denominator(&self) -> bool {
         self.analyzed_trials > 0
     }
 
@@ -1034,9 +915,11 @@ pub struct LogicalBenchmark {
 
 impl LogicalBenchmark {
     /// Creates an empty benchmark.
-    pub fn new(
-        config: LogicalBenchmarkConfig,
-    ) -> LogicalBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] when `validate` fails.
+    pub fn new(config: LogicalBenchmarkConfig) -> LogicalBenchmarkResult<Self> {
         config.validate()?;
 
         Ok(Self {
@@ -1050,6 +933,10 @@ impl LogicalBenchmark {
     ///
     /// The capacity is only a safety declaration for callers that intend to
     /// materialize observations before feeding them to the accumulator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: requested capacity exceeds the configured safety bound; or when `validate` fails.
     pub fn with_capacity(
         config: LogicalBenchmarkConfig,
         capacity: usize,
@@ -1057,12 +944,10 @@ impl LogicalBenchmark {
         config.validate()?;
 
         if capacity > config.max_materialized_trials {
-            return Err(
-                LogicalBenchmarkError::CapacityLimitExceeded {
-                    requested: capacity,
-                    maximum: config.max_materialized_trials,
-                },
-            );
+            return Err(LogicalBenchmarkError::CapacityLimitExceeded {
+                requested: capacity,
+                maximum: config.max_materialized_trials,
+            });
         }
 
         Ok(Self {
@@ -1074,33 +959,28 @@ impl LogicalBenchmark {
 
     /// Returns the immutable benchmark configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> LogicalBenchmarkConfig {
+    pub const fn config(&self) -> LogicalBenchmarkConfig {
         self.config
     }
 
     /// Returns current counters.
     #[must_use]
-    pub const fn counts(
-        &self,
-    ) -> LogicalErrorCounts {
+    pub const fn counts(&self) -> LogicalErrorCounts {
         self.counts
     }
 
     /// Returns the number of observations received.
     #[must_use]
-    pub const fn total_trials(
-        &self,
-    ) -> u64 {
+    pub const fn total_trials(&self) -> u64 {
         self.counts.total()
     }
 
     /// Records one logical outcome.
-    pub fn record(
-        &mut self,
-        outcome: LogicalOutcome,
-    ) -> LogicalBenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: an outcome was unknown and policy requires rejection; requested capacity exceeds the configured safety bound.
+    pub fn record(&mut self, outcome: LogicalOutcome) -> LogicalBenchmarkResult<()> {
         let trial_index = self.next_trial_index;
 
         if outcome.is_unknown()
@@ -1109,26 +989,17 @@ impl LogicalBenchmark {
                 UnknownOutcomePolicy::Reject
             )
         {
-            return Err(
-                LogicalBenchmarkError::UnknownOutcome {
-                    trial_index,
-                },
-            );
+            return Err(LogicalBenchmarkError::UnknownOutcome { trial_index });
         }
 
         self.counts.record(outcome);
 
-        self.next_trial_index = self
-            .next_trial_index
-            .checked_add(1)
-            .ok_or(
-                LogicalBenchmarkError::CapacityLimitExceeded {
-                    requested: usize::MAX,
-                    maximum: self
-                        .config
-                        .max_materialized_trials,
-                },
-            )?;
+        self.next_trial_index = self.next_trial_index.checked_add(1).ok_or(
+            LogicalBenchmarkError::CapacityLimitExceeded {
+                requested: usize::MAX,
+                maximum: self.config.max_materialized_trials,
+            },
+        )?;
 
         Ok(())
     }
@@ -1139,10 +1010,11 @@ impl LogicalBenchmark {
     /// contain earlier successfully accepted observations. Callers that need
     /// transactional behavior should validate their input before calling this
     /// method.
-    pub fn extend<I>(
-        &mut self,
-        outcomes: I,
-    ) -> LogicalBenchmarkResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] when `record` fails.
+    pub fn extend<I>(&mut self, outcomes: I) -> LogicalBenchmarkResult<()>
     where
         I: IntoIterator<Item = LogicalOutcome>,
     {
@@ -1154,149 +1026,105 @@ impl LogicalBenchmark {
     }
 
     /// Finalizes the benchmark into an immutable statistical result.
-    pub fn finalize(
-        &self,
-    ) -> LogicalBenchmarkResult<LogicalBenchmarkResult> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: A required trial count was zero; A result contains inconsistent counters; an outcome was unknown and policy requires rejection; A division or statistical calculation cannot be performed; A mathematical result became non-finite; or when `validate`, `validate_probability` or `wilson_interval` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn finalize(&self) -> LogicalBenchmarkResult<LogicalBenchmarkReport> {
         self.counts.validate()?;
 
         let total = self.counts.total();
 
         if total == 0 {
-            return Err(
-                LogicalBenchmarkError::EmptyExperiment,
-            );
+            return Err(LogicalBenchmarkError::EmptyExperiment);
         }
 
-        let (analyzed, failures) =
-            match self.config.unknown_outcome_policy {
-                UnknownOutcomePolicy::Exclude => (
-                    self.counts.classified(),
-                    self.counts.logical_failures(),
-                ),
+        let (analyzed, failures) = match self.config.unknown_outcome_policy {
+            UnknownOutcomePolicy::Exclude => {
+                (self.counts.classified(), self.counts.logical_failures())
+            }
 
-                UnknownOutcomePolicy::CountAsFailure => (
-                    total,
-                    self.counts
-                        .logical_failures()
-                        .checked_add(
-                            self.counts.unknown,
-                        )
-                        .ok_or(
-                            LogicalBenchmarkError::InconsistentCounts,
-                        )?,
-                ),
+            UnknownOutcomePolicy::CountAsFailure => (
+                total,
+                self.counts
+                    .logical_failures()
+                    .checked_add(self.counts.unknown)
+                    .ok_or(LogicalBenchmarkError::InconsistentCounts)?,
+            ),
 
-                UnknownOutcomePolicy::Reject => {
-                    if self.counts.unknown > 0 {
-                        return Err(
-                            LogicalBenchmarkError::UnknownOutcome {
-                                trial_index: self
-                                    .next_trial_index
-                                    .saturating_sub(1),
-                            },
-                        );
-                    }
-
-                    (
-                        self.counts.classified(),
-                        self.counts.logical_failures(),
-                    )
+            UnknownOutcomePolicy::Reject => {
+                if self.counts.unknown > 0 {
+                    return Err(LogicalBenchmarkError::UnknownOutcome {
+                        trial_index: self.next_trial_index.saturating_sub(1),
+                    });
                 }
-            };
+
+                (self.counts.classified(), self.counts.logical_failures())
+            }
+        };
 
         if analyzed == 0 {
-            return Err(
-                LogicalBenchmarkError::InvalidDenominator,
-            );
+            return Err(LogicalBenchmarkError::InvalidDenominator);
         }
 
         if failures > analyzed {
-            return Err(
-                LogicalBenchmarkError::InconsistentCounts,
-            );
+            return Err(LogicalBenchmarkError::InconsistentCounts);
         }
 
-        let logical_error_rate =
-            failures as f64 / analyzed as f64;
+        let logical_error_rate = failures as f64 / analyzed as f64;
 
-        let logical_success_rate =
-            1.0 - logical_error_rate;
+        let logical_success_rate = 1.0 - logical_error_rate;
 
-        validate_probability(
-            "logical_error_rate",
-            logical_error_rate,
-        )?;
+        validate_probability("logical_error_rate", logical_error_rate)?;
 
-        validate_probability(
-            "logical_success_rate",
-            logical_success_rate,
-        )?;
+        validate_probability("logical_success_rate", logical_success_rate)?;
 
-        let interval = wilson_interval(
-            failures,
-            analyzed,
-            self.config.confidence_level,
-        )?;
+        let interval = wilson_interval(failures, analyzed, self.config.confidence_level)?;
 
         let denominator = analyzed as f64;
 
-        let logical_x_error_rate =
-            self.counts.logical_x as f64
-                / denominator;
+        let logical_x_error_rate = self.counts.logical_x as f64 / denominator;
 
-        let logical_y_error_rate =
-            self.counts.logical_y as f64
-                / denominator;
+        let logical_y_error_rate = self.counts.logical_y as f64 / denominator;
 
-        let logical_z_error_rate =
-            self.counts.logical_z as f64
-                / denominator;
+        let logical_z_error_rate = self.counts.logical_z as f64 / denominator;
 
-        validate_probability(
-            "logical_x_error_rate",
-            logical_x_error_rate,
-        )?;
+        validate_probability("logical_x_error_rate", logical_x_error_rate)?;
 
-        validate_probability(
-            "logical_y_error_rate",
-            logical_y_error_rate,
-        )?;
+        validate_probability("logical_y_error_rate", logical_y_error_rate)?;
 
-        validate_probability(
-            "logical_z_error_rate",
-            logical_z_error_rate,
-        )?;
+        validate_probability("logical_z_error_rate", logical_z_error_rate)?;
 
-        let logical_to_physical_error_ratio =
-            match self.config.physical_error_rate {
-                Some(physical) if physical > 0.0 => {
-                    let ratio =
-                        logical_error_rate / physical;
+        let logical_to_physical_error_ratio = match self.config.physical_error_rate {
+            Some(physical) if physical > 0.0 => {
+                let ratio = logical_error_rate / physical;
 
-                    if !ratio.is_finite() {
-                        return Err(
-                            LogicalBenchmarkError::NonFiniteStatistic {
-                                statistic:
-                                    "logical-to-physical error ratio",
-                            },
-                        );
-                    }
-
-                    Some(ratio)
+                if !ratio.is_finite() {
+                    return Err(LogicalBenchmarkError::NonFiniteStatistic {
+                        statistic: "logical-to-physical error ratio",
+                    });
                 }
 
-                _ => None,
-            };
+                Some(ratio)
+            }
 
-        Ok(LogicalBenchmarkResult {
-            benchmark_id:
-                LOGICAL_ERROR_BENCHMARK_ID,
+            _ => None,
+        };
 
-            schema_version:
-                LOGICAL_ERROR_RESULT_SCHEMA_VERSION,
+        Ok(LogicalBenchmarkReport {
+            benchmark_id: LOGICAL_ERROR_BENCHMARK_ID,
 
-            code_distance:
-                self.config.code_distance,
+            schema_version: LOGICAL_ERROR_RESULT_SCHEMA_VERSION,
+
+            code_distance: self.config.code_distance,
 
             total_trials: total,
 
@@ -1306,24 +1134,19 @@ impl LogicalBenchmark {
 
             successes: self.counts.successes,
 
-            unknown_outcomes:
-                self.counts.unknown,
+            unknown_outcomes: self.counts.unknown,
 
-            logical_x_failures:
-                self.counts.logical_x,
+            logical_x_failures: self.counts.logical_x,
 
-            logical_y_failures:
-                self.counts.logical_y,
+            logical_y_failures: self.counts.logical_y,
 
-            logical_z_failures:
-                self.counts.logical_z,
+            logical_z_failures: self.counts.logical_z,
 
             logical_error_rate,
 
             logical_success_rate,
 
-            logical_error_confidence_interval:
-                interval,
+            logical_error_confidence_interval: interval,
 
             logical_x_error_rate,
 
@@ -1331,16 +1154,13 @@ impl LogicalBenchmark {
 
             logical_z_error_rate,
 
-            physical_error_rate:
-                self.config.physical_error_rate,
+            physical_error_rate: self.config.physical_error_rate,
 
             logical_to_physical_error_ratio,
 
-            unknown_outcome_policy:
-                self.config.unknown_outcome_policy,
+            unknown_outcome_policy: self.config.unknown_outcome_policy,
 
-            confidence_level:
-                self.config.confidence_level,
+            confidence_level: self.config.confidence_level,
         })
     }
 }
@@ -1351,15 +1171,18 @@ impl LogicalBenchmark {
 
 /// Analyze a batch of logical outcomes without requiring the caller to manage
 /// an accumulator explicitly.
+///
+/// # Errors
+///
+/// Returns a [`LogicalBenchmarkError`] when `extend` fails.
 pub fn analyze_logical_outcomes<I>(
     config: LogicalBenchmarkConfig,
     outcomes: I,
-) -> LogicalBenchmarkResult<LogicalBenchmarkResult>
+) -> LogicalBenchmarkResult<LogicalBenchmarkReport>
 where
     I: IntoIterator<Item = LogicalOutcome>,
 {
-    let mut benchmark =
-        LogicalBenchmark::new(config)?;
+    let mut benchmark = LogicalBenchmark::new(config)?;
 
     benchmark.extend(outcomes)?;
 
@@ -1367,15 +1190,18 @@ where
 }
 
 /// Analyze canonical `LogicalTrial` values.
+///
+/// # Errors
+///
+/// Returns a [`LogicalBenchmarkError`] when `record` fails.
 pub fn analyze_trials<I>(
     config: LogicalBenchmarkConfig,
     trials: I,
-) -> LogicalBenchmarkResult<LogicalBenchmarkResult>
+) -> LogicalBenchmarkResult<LogicalBenchmarkReport>
 where
     I: IntoIterator<Item = LogicalTrial>,
 {
-    let mut benchmark =
-        LogicalBenchmark::new(config)?;
+    let mut benchmark = LogicalBenchmark::new(config)?;
 
     for trial in trials {
         benchmark.record(trial.outcome)?;
@@ -1395,73 +1221,57 @@ where
 /// regression fixture.
 ///
 /// `successes / trials` is the estimated proportion.
+///
+/// # Errors
+///
+/// Returns a [`LogicalBenchmarkError`] in these cases: A division or statistical calculation cannot be performed; A result contains inconsistent counters; A mathematical result became non-finite; or when `validate_confidence_level` or `standard_normal_inverse_cdf` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(
     successes: u64,
     trials: u64,
     confidence_level: f64,
 ) -> LogicalBenchmarkResult<WilsonInterval> {
     if trials == 0 {
-        return Err(
-            LogicalBenchmarkError::InvalidDenominator,
-        );
+        return Err(LogicalBenchmarkError::InvalidDenominator);
     }
 
     if successes > trials {
-        return Err(
-            LogicalBenchmarkError::InconsistentCounts,
-        );
+        return Err(LogicalBenchmarkError::InconsistentCounts);
     }
 
-    validate_confidence_level(
-        confidence_level,
-    )?;
+    validate_confidence_level(confidence_level)?;
 
-    let estimate =
-        successes as f64 / trials as f64;
+    let estimate = successes as f64 / trials as f64;
 
-    let alpha =
-        1.0 - confidence_level;
+    let alpha = 1.0 - confidence_level;
 
-    let tail_probability =
-        1.0 - alpha / 2.0;
+    let tail_probability = 1.0 - alpha / 2.0;
 
-    let z =
-        standard_normal_inverse_cdf(tail_probability)?;
+    let z = standard_normal_inverse_cdf(tail_probability)?;
 
     let n = trials as f64;
     let z_squared = z * z;
 
-    let denominator =
-        1.0 + z_squared / n;
+    let denominator = 1.0 + z_squared / n;
 
-    let center =
-        (estimate + z_squared / (2.0 * n))
-            / denominator;
+    let center = (estimate + z_squared / (2.0 * n)) / denominator;
 
-    let spread_numerator =
-        (estimate * (1.0 - estimate) / n)
-            + z_squared / (4.0 * n * n);
+    let spread_numerator = (estimate * (1.0 - estimate) / n) + z_squared / (4.0 * n * n);
 
-    if spread_numerator < 0.0
-        || !spread_numerator.is_finite()
-    {
-        return Err(
-            LogicalBenchmarkError::NonFiniteStatistic {
-                statistic:
-                    "Wilson spread numerator",
-            },
-        );
+    if spread_numerator < 0.0 || !spread_numerator.is_finite() {
+        return Err(LogicalBenchmarkError::NonFiniteStatistic {
+            statistic: "Wilson spread numerator",
+        });
     }
 
-    let spread =
-        z * spread_numerator.sqrt()
-            / denominator;
+    let spread = z * spread_numerator.sqrt() / denominator;
 
-    let lower =
-        (center - spread).max(0.0);
+    let lower = (center - spread).max(0.0);
 
-    let upper =
-        (center + spread).min(1.0);
+    let upper = (center + spread).min(1.0);
 
     for (name, value) in [
         ("Wilson estimate", estimate),
@@ -1469,11 +1279,7 @@ pub fn wilson_interval(
         ("Wilson upper bound", upper),
     ] {
         if !value.is_finite() {
-            return Err(
-                LogicalBenchmarkError::NonFiniteStatistic {
-                    statistic: name,
-                },
-            );
+            return Err(LogicalBenchmarkError::NonFiniteStatistic { statistic: name });
         }
     }
 
@@ -1498,28 +1304,26 @@ pub struct LogicalDistancePoint {
     pub distance: usize,
 
     /// Logical-error benchmark result.
-    pub result: LogicalBenchmarkResult,
+    pub result: LogicalBenchmarkReport,
 }
 
 impl LogicalDistancePoint {
     /// Creates a distance point after validating that the result corresponds
     /// to the supplied distance.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: code distance was zero; A result contains inconsistent counters.
+    pub const fn new(
         distance: usize,
-        result: LogicalBenchmarkResult,
+        result: LogicalBenchmarkReport,
     ) -> LogicalBenchmarkResult<Self> {
         if distance == 0 {
-            return Err(
-                LogicalBenchmarkError::InvalidCodeDistance {
-                    distance,
-                },
-            );
+            return Err(LogicalBenchmarkError::InvalidCodeDistance { distance });
         }
 
         if result.code_distance != distance {
-            return Err(
-                LogicalBenchmarkError::InconsistentCounts,
-            );
+            return Err(LogicalBenchmarkError::InconsistentCounts);
         }
 
         Ok(Self { distance, result })
@@ -1540,25 +1344,20 @@ impl LogicalBenchmarkSweep {
     }
 
     /// Creates a sweep with preallocated capacity.
-    pub fn with_capacity(
-        capacity: usize,
-    ) -> LogicalBenchmarkResult<Self> {
-        if capacity
-            > DEFAULT_MAX_MATERIALIZED_TRIALS
-        {
-            return Err(
-                LogicalBenchmarkError::CapacityLimitExceeded {
-                    requested: capacity,
-                    maximum:
-                        DEFAULT_MAX_MATERIALIZED_TRIALS,
-                },
-            );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: requested capacity exceeds the configured safety bound.
+    pub fn with_capacity(capacity: usize) -> LogicalBenchmarkResult<Self> {
+        if capacity > DEFAULT_MAX_MATERIALIZED_TRIALS {
+            return Err(LogicalBenchmarkError::CapacityLimitExceeded {
+                requested: capacity,
+                maximum: DEFAULT_MAX_MATERIALIZED_TRIALS,
+            });
         }
 
         Ok(Self {
-            points: Vec::with_capacity(
-                capacity,
-            ),
+            points: Vec::with_capacity(capacity),
         })
     }
 
@@ -1566,22 +1365,17 @@ impl LogicalBenchmarkSweep {
     ///
     /// Distances must be strictly increasing. This deterministic ordering makes
     /// serialization, comparison and regression analysis stable.
-    pub fn push(
-        &mut self,
-        point: LogicalDistancePoint,
-    ) -> LogicalBenchmarkResult<()> {
-        if let Some(previous) =
-            self.points.last()
-        {
-            if point.distance
-                <= previous.distance
-            {
-                return Err(
-                    LogicalBenchmarkError::NonMonotonicDistance {
-                        previous: previous.distance,
-                        current: point.distance,
-                    },
-                );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: distances were supplied in a non-increasing order.
+    pub fn push(&mut self, point: LogicalDistancePoint) -> LogicalBenchmarkResult<()> {
+        if let Some(previous) = self.points.last() {
+            if point.distance <= previous.distance {
+                return Err(LogicalBenchmarkError::NonMonotonicDistance {
+                    previous: previous.distance,
+                    current: point.distance,
+                });
             }
         }
 
@@ -1592,37 +1386,31 @@ impl LogicalBenchmarkSweep {
 
     /// Returns all sweep points.
     #[must_use]
-    pub fn points(
-        &self,
-    ) -> &[LogicalDistancePoint] {
+    pub fn points(&self) -> &[LogicalDistancePoint] {
         &self.points
     }
 
     /// Returns the number of distances measured.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.points.len()
     }
 
     /// Returns whether the sweep is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.points.is_empty()
     }
 
     /// Returns the first measured point.
     #[must_use]
-    pub fn first(
-        &self,
-    ) -> Option<&LogicalDistancePoint> {
+    pub fn first(&self) -> Option<&LogicalDistancePoint> {
         self.points.first()
     }
 
     /// Returns the last measured point.
     #[must_use]
-    pub fn last(
-        &self,
-    ) -> Option<&LogicalDistancePoint> {
+    pub fn last(&self) -> Option<&LogicalDistancePoint> {
         self.points.last()
     }
 
@@ -1636,48 +1424,35 @@ impl LogicalBenchmarkSweep {
     ///
     /// A value greater than one indicates error suppression as distance
     /// increases.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: A comparison requires non-empty measurements; A division or statistical calculation cannot be performed; A mathematical result became non-finite.
     pub fn suppression_ratio(
         &self,
         lower_index: usize,
         higher_index: usize,
     ) -> LogicalBenchmarkResult<f64> {
-        let lower =
-            self.points
-                .get(lower_index)
-                .ok_or(
-                    LogicalBenchmarkError::EmptyComparison,
-                )?;
+        let lower = self
+            .points
+            .get(lower_index)
+            .ok_or(LogicalBenchmarkError::EmptyComparison)?;
 
-        let higher =
-            self.points
-                .get(higher_index)
-                .ok_or(
-                    LogicalBenchmarkError::EmptyComparison,
-                )?;
+        let higher = self
+            .points
+            .get(higher_index)
+            .ok_or(LogicalBenchmarkError::EmptyComparison)?;
 
-        if higher
-            .result
-            .logical_error_rate
-            <= 0.0
-        {
-            return Err(
-                LogicalBenchmarkError::InvalidDenominator,
-            );
+        if higher.result.logical_error_rate <= 0.0 {
+            return Err(LogicalBenchmarkError::InvalidDenominator);
         }
 
-        let ratio =
-            lower.result.logical_error_rate
-                / higher
-                    .result
-                    .logical_error_rate;
+        let ratio = lower.result.logical_error_rate / higher.result.logical_error_rate;
 
         if !ratio.is_finite() {
-            return Err(
-                LogicalBenchmarkError::NonFiniteStatistic {
-                    statistic:
-                        "logical suppression ratio",
-                },
-            );
+            return Err(LogicalBenchmarkError::NonFiniteStatistic {
+                statistic: "logical suppression ratio",
+            });
         }
 
         Ok(ratio)
@@ -1685,17 +1460,11 @@ impl LogicalBenchmarkSweep {
 
     /// Returns the point with the lowest observed logical-error rate.
     #[must_use]
-    pub fn best_observed(
-        &self,
-    ) -> Option<&LogicalDistancePoint> {
+    pub fn best_observed(&self) -> Option<&LogicalDistancePoint> {
         self.points.iter().min_by(|left, right| {
             left.result
                 .logical_error_rate
-                .total_cmp(
-                    &right
-                        .result
-                        .logical_error_rate,
-                )
+                .total_cmp(&right.result.logical_error_rate)
         })
     }
 }
@@ -1735,65 +1504,51 @@ pub struct LogicalBenchmarkComparison {
 
 impl LogicalBenchmarkComparison {
     /// Compares two benchmark results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalBenchmarkError`] in these cases: A division or statistical calculation cannot be performed; A mathematical result became non-finite.
     pub fn between(
-        first: &LogicalBenchmarkResult,
-        second: &LogicalBenchmarkResult,
+        first: &LogicalBenchmarkReport,
+        second: &LogicalBenchmarkReport,
     ) -> LogicalBenchmarkResult<Self> {
-        if first.analyzed_trials == 0
-            || second.analyzed_trials == 0
-        {
-            return Err(
-                LogicalBenchmarkError::InvalidDenominator,
-            );
+        if first.analyzed_trials == 0 || second.analyzed_trials == 0 {
+            return Err(LogicalBenchmarkError::InvalidDenominator);
         }
 
-        let first_rate =
-            first.logical_error_rate;
+        let first_rate = first.logical_error_rate;
 
-        let second_rate =
-            second.logical_error_rate;
+        let second_rate = second.logical_error_rate;
 
-        let absolute_difference =
-            first_rate - second_rate;
+        let absolute_difference = first_rate - second_rate;
 
-        let relative_difference =
-            if second_rate > 0.0 {
-                let value =
-                    absolute_difference
-                        / second_rate;
+        let relative_difference = if second_rate > 0.0 {
+            let value = absolute_difference / second_rate;
 
-                if !value.is_finite() {
-                    return Err(
-                        LogicalBenchmarkError::NonFiniteStatistic {
-                            statistic:
-                                "relative logical-error difference",
-                        },
-                    );
-                }
+            if !value.is_finite() {
+                return Err(LogicalBenchmarkError::NonFiniteStatistic {
+                    statistic: "relative logical-error difference",
+                });
+            }
 
-                Some(value)
-            } else {
-                None
-            };
+            Some(value)
+        } else {
+            None
+        };
 
-        let improvement_factor =
-            if second_rate > 0.0 {
-                let value =
-                    first_rate / second_rate;
+        let improvement_factor = if second_rate > 0.0 {
+            let value = first_rate / second_rate;
 
-                if !value.is_finite() {
-                    return Err(
-                        LogicalBenchmarkError::NonFiniteStatistic {
-                            statistic:
-                                "logical-error improvement factor",
-                        },
-                    );
-                }
+            if !value.is_finite() {
+                return Err(LogicalBenchmarkError::NonFiniteStatistic {
+                    statistic: "logical-error improvement factor",
+                });
+            }
 
-                Some(value)
-            } else {
-                None
-            };
+            Some(value)
+        } else {
+            None
+        };
 
         Ok(Self {
             first_error_rate: first_rate,
@@ -1809,39 +1564,21 @@ impl LogicalBenchmarkComparison {
 // Utility validation
 // ============================================================================
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> LogicalBenchmarkResult<()> {
-    if !value.is_finite()
-        || value < MIN_PROBABILITY
-        || value > MAX_PROBABILITY
-    {
-        return Err(
-            LogicalBenchmarkError::InvalidProbability {
-                field,
-                value,
-            },
-        );
+fn validate_probability(field: &'static str, value: f64) -> LogicalBenchmarkResult<()> {
+    if !value.is_finite() || !(MIN_PROBABILITY..=MAX_PROBABILITY).contains(&value) {
+        return Err(LogicalBenchmarkError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_confidence_level(
-    confidence_level: f64,
-) -> LogicalBenchmarkResult<()> {
+fn validate_confidence_level(confidence_level: f64) -> LogicalBenchmarkResult<()> {
     if !confidence_level.is_finite()
-        || confidence_level
-            < MIN_CONFIDENCE_LEVEL
-        || confidence_level
-            > MAX_CONFIDENCE_LEVEL
+        || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&confidence_level)
     {
-        return Err(
-            LogicalBenchmarkError::InvalidConfidenceLevel {
-                value: confidence_level,
-            },
-        );
+        return Err(LogicalBenchmarkError::InvalidConfidenceLevel {
+            value: confidence_level,
+        });
     }
 
     Ok(())
@@ -1859,131 +1596,74 @@ fn validate_confidence_level(
 ///
 /// Accuracy is sufficient for benchmark confidence intervals across the
 /// supported confidence range.
-fn standard_normal_inverse_cdf(
-    probability: f64,
-) -> LogicalBenchmarkResult<f64> {
-    if !probability.is_finite()
-        || probability <= 0.0
-        || probability >= 1.0
-    {
-        return Err(
-            LogicalBenchmarkError::InvalidProbability {
-                field:
-                    "normal quantile probability",
-                value: probability,
-            },
-        );
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+fn standard_normal_inverse_cdf(probability: f64) -> LogicalBenchmarkResult<f64> {
+    if !probability.is_finite() || probability <= 0.0 || probability >= 1.0 {
+        return Err(LogicalBenchmarkError::InvalidProbability {
+            field: "normal quantile probability",
+            value: probability,
+        });
     }
 
     // Coefficients for the Acklam approximation.
-    const A1: f64 =
-        -3.969683028665376e1;
-    const A2: f64 =
-        2.209460984245205e2;
-    const A3: f64 =
-        -2.759285104469687e2;
-    const A4: f64 =
-        1.383577518672690e2;
-    const A5: f64 =
-        -3.066479806614716e1;
-    const A6: f64 =
-        2.506628277459239e0;
+    const A1: f64 = -3.969_683_028_665_376e1;
+    const A2: f64 = 2.209_460_984_245_205e2;
+    const A3: f64 = -2.759_285_104_469_687e2;
+    const A4: f64 = 1.383_577_518_672_69e2;
+    const A5: f64 = -3.066_479_806_614_716e1;
+    const A6: f64 = 2.506_628_277_459_239;
 
-    const B1: f64 =
-        -5.447609879822406e1;
-    const B2: f64 =
-        1.615858368580409e2;
-    const B3: f64 =
-        -1.556989798598866e2;
-    const B4: f64 =
-        6.680131188771972e1;
-    const B5: f64 =
-        -1.328068155288572e1;
+    const B1: f64 = -5.447_609_879_822_406e1;
+    const B2: f64 = 1.615_858_368_580_409e2;
+    const B3: f64 = -1.556_989_798_598_866e2;
+    const B4: f64 = 6.680_131_188_771_972e1;
+    const B5: f64 = -1.328_068_155_288_572e1;
 
-    const C1: f64 =
-        -7.784894002430293e-3;
-    const C2: f64 =
-        -3.223964580411365e-1;
-    const C3: f64 =
-        -2.400758277161838e0;
-    const C4: f64 =
-        -2.549732539343734e0;
-    const C5: f64 =
-        4.374664141464968e0;
-    const C6: f64 =
-        2.938163982698783e0;
+    const C1: f64 = -7.784_894_002_430_293e-3;
+    const C2: f64 = -3.223_964_580_411_365e-1;
+    const C3: f64 = -2.400_758_277_161_838;
+    const C4: f64 = -2.549_732_539_343_734;
+    const C5: f64 = 4.374_664_141_464_968;
+    const C6: f64 = 2.938_163_982_698_783;
 
-    const D1: f64 =
-        7.784695709041462e-3;
-    const D2: f64 =
-        3.224671290700398e-1;
-    const D3: f64 =
-        2.445134137142996e0;
-    const D4: f64 =
-        3.754408661907416e0;
+    const D1: f64 = 7.784_695_709_041_462e-3;
+    const D2: f64 = 3.224_671_290_700_398e-1;
+    const D3: f64 = 2.445_134_137_142_996;
+    const D4: f64 = 3.754_408_661_907_416;
 
     const LOWER: f64 = 0.02425;
     const UPPER: f64 = 1.0 - LOWER;
 
     let result = if probability < LOWER {
-        let q =
-            (-2.0 * probability.ln()).sqrt();
+        let q = (-2.0 * probability.ln()).sqrt();
 
-        (((((C1 * q + C2) * q + C3) * q
-            + C4)
-            * q
-            + C5)
-            * q
-            + C6)
-            / ((((D1 * q + D2) * q + D3)
-                * q
-                + D4)
-                * q
-                + 1.0)
+        (((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
+            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
     } else if probability <= UPPER {
-        let q =
-            probability - 0.5;
+        let q = probability - 0.5;
 
         let r = q * q;
 
-        (((((A1 * r + A2) * r + A3) * r
-            + A4)
-            * r
-            + A5)
-            * r
-            + A6)
-            * q
-            / (((((B1 * r + B2) * r + B3) * r
-                + B4)
-                * r
-                + B5)
-                * r
-                + 1.0)
+        (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r + A6) * q
+            / (((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r + 1.0)
     } else {
-        let q =
-            (-2.0 * (1.0 - probability).ln())
-                .sqrt();
+        let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        -(((((C1 * q + C2) * q + C3) * q
-            + C4)
-            * q
-            + C5)
-            * q
-            + C6)
-            / ((((D1 * q + D2) * q + D3)
-                * q
-                + D4)
-                * q
-                + 1.0)
+        -(((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
+            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
     };
 
     if !result.is_finite() {
-        return Err(
-            LogicalBenchmarkError::NonFiniteStatistic {
-                statistic:
-                    "standard-normal inverse CDF",
-            },
-        );
+        return Err(LogicalBenchmarkError::NonFiniteStatistic {
+            statistic: "standard-normal inverse CDF",
+        });
     }
 
     Ok(result)
@@ -1994,6 +1674,10 @@ fn standard_normal_inverse_cdf(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2005,249 +1689,118 @@ mod tests {
     ) -> Vec<LogicalOutcome> {
         let mut values = Vec::new();
 
-        values.extend(
-            std::iter::repeat(
-                LogicalOutcome::Identity,
-            )
-            .take(success_count),
-        );
+        values.extend(std::iter::repeat_n(LogicalOutcome::Identity, success_count));
 
-        values.extend(
-            std::iter::repeat(
-                LogicalOutcome::LogicalX,
-            )
-            .take(x_count),
-        );
+        values.extend(std::iter::repeat_n(LogicalOutcome::LogicalX, x_count));
 
-        values.extend(
-            std::iter::repeat(
-                LogicalOutcome::LogicalY,
-            )
-            .take(y_count),
-        );
+        values.extend(std::iter::repeat_n(LogicalOutcome::LogicalY, y_count));
 
-        values.extend(
-            std::iter::repeat(
-                LogicalOutcome::LogicalZ,
-            )
-            .take(z_count),
-        );
+        values.extend(std::iter::repeat_n(LogicalOutcome::LogicalZ, z_count));
 
         values
     }
 
     #[test]
     fn default_configuration_is_valid() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect(
-                    "distance 3 must be valid",
-                );
+        let config = LogicalBenchmarkConfig::new(3).expect("distance 3 must be valid");
 
-        assert_eq!(
-            config.code_distance,
-            3
-        );
+        assert_eq!(config.code_distance, 3);
 
-        assert_eq!(
-            config.unknown_outcome_policy,
-            UnknownOutcomePolicy::Reject
-        );
+        assert_eq!(config.unknown_outcome_policy, UnknownOutcomePolicy::Reject);
     }
 
     #[test]
     fn zero_distance_is_rejected() {
-        assert!(
-            LogicalBenchmarkConfig::new(0)
-                .is_err()
-        );
+        assert!(LogicalBenchmarkConfig::new(0).is_err());
     }
 
     #[test]
     fn logical_error_rate_is_correct() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let outcomes =
-            outcome_sequence(90, 5, 3, 2);
+        let outcomes = outcome_sequence(90, 5, 3, 2);
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert_eq!(
-            result.total_trials,
-            100
-        );
+        assert_eq!(result.total_trials, 100);
 
-        assert_eq!(
-            result.logical_failures,
-            10
-        );
+        assert_eq!(result.logical_failures, 10);
 
-        assert_eq!(
-            result.analyzed_trials,
-            100
-        );
+        assert_eq!(result.analyzed_trials, 100);
 
-        assert!(
-            (result.logical_error_rate - 0.10)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_error_rate - 0.10).abs() < 1.0e-12);
 
-        assert!(
-            (result.logical_success_rate - 0.90)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_success_rate - 0.90).abs() < 1.0e-12);
     }
 
     #[test]
     fn logical_components_share_the_statistical_denominator() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let outcomes =
-            outcome_sequence(90, 5, 3, 2);
+        let outcomes = outcome_sequence(90, 5, 3, 2);
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert!(
-            (result.logical_x_error_rate - 0.05)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_x_error_rate - 0.05).abs() < 1.0e-12);
 
-        assert!(
-            (result.logical_y_error_rate - 0.03)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_y_error_rate - 0.03).abs() < 1.0e-12);
 
-        assert!(
-            (result.logical_z_error_rate - 0.02)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_z_error_rate - 0.02).abs() < 1.0e-12);
     }
 
     #[test]
     fn zero_logical_errors_have_zero_estimate() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let outcomes =
-            outcome_sequence(100, 0, 0, 0);
+        let outcomes = outcome_sequence(100, 0, 0, 0);
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert_eq!(
-            result.logical_error_rate,
-            0.0
-        );
+        assert_eq!(result.logical_error_rate, 0.0);
 
-        assert_eq!(
-            result.logical_error_confidence_interval
-                .lower,
-            0.0
-        );
+        assert_eq!(result.logical_error_confidence_interval.lower, 0.0);
 
-        assert!(
-            result
-                .logical_error_confidence_interval
-                .upper
-                > 0.0
-        );
+        assert!(result.logical_error_confidence_interval.upper > 0.0);
     }
 
     #[test]
     fn all_logical_errors_have_rate_one() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let outcomes =
-            outcome_sequence(0, 30, 20, 50);
+        let outcomes = outcome_sequence(0, 30, 20, 50);
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert_eq!(
-            result.logical_error_rate,
-            1.0
-        );
+        assert_eq!(result.logical_error_rate, 1.0);
 
-        assert_eq!(
-            result.logical_success_rate,
-            0.0
-        );
+        assert_eq!(result.logical_success_rate, 0.0);
 
-        assert_eq!(
-            result
-                .logical_error_confidence_interval
-                .upper,
-            1.0
-        );
+        assert_eq!(result.logical_error_confidence_interval.upper, 1.0);
     }
 
     #[test]
     fn unknown_outcomes_are_rejected_by_default() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let mut benchmark =
-            LogicalBenchmark::new(config)
-                .expect("valid benchmark");
+        let mut benchmark = LogicalBenchmark::new(config).expect("valid benchmark");
 
         benchmark
             .record(LogicalOutcome::Identity)
             .expect("identity accepted");
 
-        let result =
-            benchmark.record(
-                LogicalOutcome::Unknown,
-            );
+        let result = benchmark.record(LogicalOutcome::Unknown);
 
         assert!(matches!(
             result,
-            Err(
-                LogicalBenchmarkError::UnknownOutcome {
-                    trial_index: 1
-                }
-            )
+            Err(LogicalBenchmarkError::UnknownOutcome { trial_index: 1 })
         ));
     }
 
     #[test]
     fn unknown_outcomes_can_be_excluded_explicitly() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config")
-                .with_unknown_policy(
-                    UnknownOutcomePolicy::Exclude,
-                );
+        let config = LogicalBenchmarkConfig::new(3)
+            .expect("valid config")
+            .with_unknown_policy(UnknownOutcomePolicy::Exclude);
 
         let outcomes = vec![
             LogicalOutcome::Identity,
@@ -2256,44 +1809,22 @@ mod tests {
             LogicalOutcome::Unknown,
         ];
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert_eq!(
-            result.total_trials,
-            4
-        );
+        assert_eq!(result.total_trials, 4);
 
-        assert_eq!(
-            result.unknown_outcomes,
-            1
-        );
+        assert_eq!(result.unknown_outcomes, 1);
 
-        assert_eq!(
-            result.analyzed_trials,
-            3
-        );
+        assert_eq!(result.analyzed_trials, 3);
 
-        assert!(
-            (result.logical_error_rate
-                - 1.0 / 3.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_error_rate - 1.0 / 3.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn unknown_outcomes_can_be_counted_as_failures() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config")
-                .with_unknown_policy(
-                    UnknownOutcomePolicy::CountAsFailure,
-                );
+        let config = LogicalBenchmarkConfig::new(3)
+            .expect("valid config")
+            .with_unknown_policy(UnknownOutcomePolicy::CountAsFailure);
 
         let outcomes = vec![
             LogicalOutcome::Identity,
@@ -2302,485 +1833,231 @@ mod tests {
             LogicalOutcome::Unknown,
         ];
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                outcomes,
-            )
-            .expect("analysis must succeed");
+        let result = analyze_logical_outcomes(config, outcomes).expect("analysis must succeed");
 
-        assert_eq!(
-            result.analyzed_trials,
-            4
-        );
+        assert_eq!(result.analyzed_trials, 4);
 
-        assert_eq!(
-            result.logical_failures,
-            2
-        );
+        assert_eq!(result.logical_failures, 2);
 
-        assert!(
-            (result.logical_error_rate - 0.5)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.logical_error_rate - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn wilson_interval_contains_point_estimate() {
-        let interval =
-            wilson_interval(
-                10,
-                100,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .expect("valid interval");
+        let interval = wilson_interval(10, 100, DEFAULT_CONFIDENCE_LEVEL).expect("valid interval");
 
-        assert!(
-            interval.lower
-                <= interval.estimate
-        );
+        assert!(interval.lower <= interval.estimate);
 
-        assert!(
-            interval.estimate
-                <= interval.upper
-        );
+        assert!(interval.estimate <= interval.upper);
 
-        assert!(
-            interval.lower >= 0.0
-        );
+        assert!(interval.lower >= 0.0);
 
-        assert!(
-            interval.upper <= 1.0
-        );
+        assert!(interval.upper <= 1.0);
     }
 
     #[test]
     fn wilson_interval_is_symmetric_for_half_rate() {
-        let interval =
-            wilson_interval(
-                50,
-                100,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .expect("valid interval");
+        let interval = wilson_interval(50, 100, DEFAULT_CONFIDENCE_LEVEL).expect("valid interval");
 
-        let lower_distance =
-            interval.estimate
-                - interval.lower;
+        let lower_distance = interval.estimate - interval.lower;
 
-        let upper_distance =
-            interval.upper
-                - interval.estimate;
+        let upper_distance = interval.upper - interval.estimate;
 
-        assert!(
-            (lower_distance - upper_distance)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((lower_distance - upper_distance).abs() < 1.0e-12);
     }
 
     #[test]
     fn invalid_confidence_is_rejected() {
-        assert!(
-            wilson_interval(
-                10,
-                100,
-                1.0,
-            )
-            .is_err()
-        );
+        assert!(wilson_interval(10, 100, 1.0,).is_err());
 
-        assert!(
-            wilson_interval(
-                10,
-                100,
-                0.1,
-            )
-            .is_err()
-        );
+        assert!(wilson_interval(10, 100, 0.1,).is_err());
     }
 
     #[test]
     fn successes_cannot_exceed_trials() {
-        assert!(
-            wilson_interval(
-                101,
-                100,
-                DEFAULT_CONFIDENCE_LEVEL,
-            )
-            .is_err()
-        );
+        assert!(wilson_interval(101, 100, DEFAULT_CONFIDENCE_LEVEL,).is_err());
     }
 
     #[test]
     fn empty_experiment_is_rejected() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let result =
-            analyze_logical_outcomes(
-                config,
-                std::iter::empty(),
-            );
+        let result = analyze_logical_outcomes(config, std::iter::empty());
 
         assert!(matches!(
             result,
-            Err(
-                LogicalBenchmarkError::EmptyExperiment
-            )
+            Err(LogicalBenchmarkError::EmptyExperiment)
         ));
     }
 
     #[test]
     fn streaming_and_batch_analysis_match() {
-        let outcomes =
-            outcome_sequence(80, 8, 7, 5);
+        let outcomes = outcome_sequence(80, 8, 7, 5);
 
-        let config =
-            LogicalBenchmarkConfig::new(5)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(5).expect("valid config");
 
-        let batch =
-            analyze_logical_outcomes(
-                config,
-                outcomes.clone(),
-            )
-            .expect("batch must succeed");
+        let batch = analyze_logical_outcomes(config, outcomes.clone()).expect("batch must succeed");
 
-        let mut streaming =
-            LogicalBenchmark::new(config)
-                .expect("streaming must succeed");
+        let mut streaming = LogicalBenchmark::new(config).expect("streaming must succeed");
 
         for outcome in outcomes {
-            streaming
-                .record(outcome)
-                .expect("record must succeed");
+            streaming.record(outcome).expect("record must succeed");
         }
 
-        let streamed =
-            streaming
-                .finalize()
-                .expect("finalize must succeed");
+        let streamed = streaming.finalize().expect("finalize must succeed");
 
-        assert_eq!(
-            batch,
-            streamed
-        );
+        assert_eq!(batch, streamed);
     }
 
     #[test]
     fn distance_sweep_requires_increasing_distance() {
-        let config3 =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config3 = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let result3 =
-            analyze_logical_outcomes(
-                config3,
-                outcome_sequence(99, 1, 0, 0),
-            )
+        let result3 = analyze_logical_outcomes(config3, outcome_sequence(99, 1, 0, 0))
             .expect("analysis must succeed");
 
-        let point3 =
-            LogicalDistancePoint::new(
-                3,
-                result3,
-            )
-            .expect("point must be valid");
+        let point3 = LogicalDistancePoint::new(3, result3).expect("point must be valid");
 
-        let config5 =
-            LogicalBenchmarkConfig::new(5)
-                .expect("valid config");
+        let config5 = LogicalBenchmarkConfig::new(5).expect("valid config");
 
-        let result5 =
-            analyze_logical_outcomes(
-                config5,
-                outcome_sequence(100, 0, 0, 0),
-            )
+        let result5 = analyze_logical_outcomes(config5, outcome_sequence(100, 0, 0, 0))
             .expect("analysis must succeed");
 
-        let point5 =
-            LogicalDistancePoint::new(
-                5,
-                result5,
-            )
-            .expect("point must be valid");
+        let point5 = LogicalDistancePoint::new(5, result5).expect("point must be valid");
 
-        let mut sweep =
-            LogicalBenchmarkSweep::new();
+        let mut sweep = LogicalBenchmarkSweep::new();
 
-        sweep.push(point3)
-            .expect("first point accepted");
+        sweep.push(point3).expect("first point accepted");
 
-        sweep.push(point5)
-            .expect("higher distance accepted");
+        sweep.push(point5).expect("higher distance accepted");
 
-        assert_eq!(
-            sweep.len(),
-            2
-        );
+        assert_eq!(sweep.len(), 2);
     }
 
     #[test]
     fn distance_sweep_rejects_non_monotonic_distance() {
-        let config5 =
-            LogicalBenchmarkConfig::new(5)
-                .expect("valid config");
+        let config5 = LogicalBenchmarkConfig::new(5).expect("valid config");
 
-        let result5 =
-            analyze_logical_outcomes(
-                config5,
-                outcome_sequence(100, 0, 0, 0),
-            )
+        let result5 = analyze_logical_outcomes(config5, outcome_sequence(100, 0, 0, 0))
             .expect("analysis must succeed");
 
-        let point5 =
-            LogicalDistancePoint::new(
-                5,
-                result5,
-            )
-            .expect("point must be valid");
+        let point5 = LogicalDistancePoint::new(5, result5).expect("point must be valid");
 
-        let config3 =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config3 = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let result3 =
-            analyze_logical_outcomes(
-                config3,
-                outcome_sequence(100, 0, 0, 0),
-            )
+        let result3 = analyze_logical_outcomes(config3, outcome_sequence(100, 0, 0, 0))
             .expect("analysis must succeed");
 
-        let point3 =
-            LogicalDistancePoint::new(
-                3,
-                result3,
-            )
-            .expect("point must be valid");
+        let point3 = LogicalDistancePoint::new(3, result3).expect("point must be valid");
 
-        let mut sweep =
-            LogicalBenchmarkSweep::new();
+        let mut sweep = LogicalBenchmarkSweep::new();
 
-        sweep.push(point5)
-            .expect("first point accepted");
+        sweep.push(point5).expect("first point accepted");
 
-        let result =
-            sweep.push(point3);
+        let result = sweep.push(point3);
 
         assert!(matches!(
             result,
-            Err(
-                LogicalBenchmarkError::NonMonotonicDistance {
-                    previous: 5,
-                    current: 3
-                }
-            )
+            Err(LogicalBenchmarkError::NonMonotonicDistance {
+                previous: 5,
+                current: 3
+            })
         ));
     }
 
     #[test]
     fn suppression_ratio_detects_improvement() {
-        let config3 =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config3 = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let result3 =
-            analyze_logical_outcomes(
-                config3,
-                outcome_sequence(90, 10, 0, 0),
-            )
+        let result3 = analyze_logical_outcomes(config3, outcome_sequence(90, 10, 0, 0))
             .expect("analysis must succeed");
 
-        let point3 =
-            LogicalDistancePoint::new(
-                3,
-                result3,
-            )
-            .expect("point must be valid");
+        let point3 = LogicalDistancePoint::new(3, result3).expect("point must be valid");
 
-        let config5 =
-            LogicalBenchmarkConfig::new(5)
-                .expect("valid config");
+        let config5 = LogicalBenchmarkConfig::new(5).expect("valid config");
 
-        let result5 =
-            analyze_logical_outcomes(
-                config5,
-                outcome_sequence(99, 1, 0, 0),
-            )
+        let result5 = analyze_logical_outcomes(config5, outcome_sequence(99, 1, 0, 0))
             .expect("analysis must succeed");
 
-        let point5 =
-            LogicalDistancePoint::new(
-                5,
-                result5,
-            )
-            .expect("point must be valid");
+        let point5 = LogicalDistancePoint::new(5, result5).expect("point must be valid");
 
-        let mut sweep =
-            LogicalBenchmarkSweep::new();
+        let mut sweep = LogicalBenchmarkSweep::new();
 
-        sweep.push(point3)
-            .expect("first point");
+        sweep.push(point3).expect("first point");
 
-        sweep.push(point5)
-            .expect("second point");
+        sweep.push(point5).expect("second point");
 
-        let ratio =
-            sweep
-                .suppression_ratio(0, 1)
-                .expect("ratio must exist");
+        let ratio = sweep.suppression_ratio(0, 1).expect("ratio must exist");
 
-        assert!(
-            (ratio - 10.0).abs()
-                < 1.0e-12
-        );
+        assert!((ratio - 10.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn comparison_is_deterministic() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
-        let first =
-            analyze_logical_outcomes(
-                config,
-                outcome_sequence(90, 10, 0, 0),
-            )
+        let first = analyze_logical_outcomes(config, outcome_sequence(90, 10, 0, 0))
             .expect("first analysis");
 
-        let second =
-            analyze_logical_outcomes(
-                config,
-                outcome_sequence(95, 5, 0, 0),
-            )
+        let second = analyze_logical_outcomes(config, outcome_sequence(95, 5, 0, 0))
             .expect("second analysis");
 
-        let comparison =
-            LogicalBenchmarkComparison::between(
-                &first,
-                &second,
-            )
-            .expect("comparison");
+        let comparison = LogicalBenchmarkComparison::between(&first, &second).expect("comparison");
 
-        assert!(
-            comparison.absolute_difference
-                > 0.0
-        );
+        assert!(comparison.absolute_difference > 0.0);
 
-        assert_eq!(
-            comparison.improvement_factor,
-            Some(2.0)
-        );
+        assert_eq!(comparison.improvement_factor, Some(2.0));
     }
 
     #[test]
     fn physical_error_ratio_is_reported() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config")
-                .with_physical_error_rate(0.2);
+        let config = LogicalBenchmarkConfig::new(3)
+            .expect("valid config")
+            .with_physical_error_rate(0.2);
 
         let result =
-            analyze_logical_outcomes(
-                config,
-                outcome_sequence(90, 10, 0, 0),
-            )
-            .expect("analysis");
+            analyze_logical_outcomes(config, outcome_sequence(90, 10, 0, 0)).expect("analysis");
 
-        assert_eq!(
-            result.logical_to_physical_error_ratio,
-            Some(0.5)
-        );
+        assert_eq!(result.logical_to_physical_error_ratio, Some(0.5));
 
-        assert_eq!(
-            result.suppresses_physical_error(),
-            Some(true)
-        );
+        assert_eq!(result.suppresses_physical_error(), Some(true));
     }
 
     #[test]
     fn statistical_below_physical_error_uses_upper_bound() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
         let result =
-            analyze_logical_outcomes(
-                config,
-                outcome_sequence(1000, 0, 0, 0),
-            )
-            .expect("analysis");
+            analyze_logical_outcomes(config, outcome_sequence(1000, 0, 0, 0)).expect("analysis");
 
-        assert!(
-            result
-                .statistically_below(0.1)
-                .expect("comparison")
-        );
+        assert!(result.statistically_below(0.1).expect("comparison"));
     }
 
     #[test]
     fn normal_inverse_cdf_two_sigma_is_close_to_two() {
-        let value =
-            standard_normal_inverse_cdf(
-                0.977_249_868_051_820_8,
-            )
-            .expect("quantile");
+        let value = standard_normal_inverse_cdf(0.977_249_868_051_820_8).expect("quantile");
 
-        assert!(
-            (value - 2.0).abs()
-                < 1.0e-8
-        );
+        assert!((value - 2.0).abs() < 1.0e-8);
     }
 
     #[test]
     fn logical_trial_helpers_are_correct() {
-        assert!(
-            LogicalTrial::new(
-                LogicalOutcome::Identity,
-            )
-            .is_success()
-        );
+        assert!(LogicalTrial::new(LogicalOutcome::Identity,).is_success());
 
-        assert!(
-            LogicalTrial::new(
-                LogicalOutcome::LogicalX,
-            )
-            .is_logical_failure()
-        );
+        assert!(LogicalTrial::new(LogicalOutcome::LogicalX,).is_logical_failure());
 
-        assert!(
-            LogicalTrial::new(
-                LogicalOutcome::Unknown,
-            )
-            .is_unknown()
-        );
+        assert!(LogicalTrial::new(LogicalOutcome::Unknown,).is_unknown());
     }
 
     #[test]
     fn result_schema_identity_is_stable() {
-        let config =
-            LogicalBenchmarkConfig::new(3)
-                .expect("valid config");
+        let config = LogicalBenchmarkConfig::new(3).expect("valid config");
 
         let result =
-            analyze_logical_outcomes(
-                config,
-                outcome_sequence(100, 0, 0, 0),
-            )
-            .expect("analysis");
+            analyze_logical_outcomes(config, outcome_sequence(100, 0, 0, 0)).expect("analysis");
 
-        assert_eq!(
-            result.benchmark_id,
-            LOGICAL_ERROR_BENCHMARK_ID
-        );
+        assert_eq!(result.benchmark_id, LOGICAL_ERROR_BENCHMARK_ID);
 
-        assert_eq!(
-            result.schema_version,
-            LOGICAL_ERROR_RESULT_SCHEMA_VERSION
-        );
+        assert_eq!(result.schema_version, LOGICAL_ERROR_RESULT_SCHEMA_VERSION);
     }
 }

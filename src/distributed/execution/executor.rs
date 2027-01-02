@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -121,15 +120,8 @@ use std::marker::PhantomData;
 use std::sync::{Arc, RwLock};
 use std::time::{Duration, Instant};
 
-use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedResult,
-};
-use crate::distributed::ids::{
-    PlanId,
-    TaskId,
-};
+use crate::distributed::error::{DeliveryState, DistributedError, DistributedResult};
+use crate::distributed::ids::{PlanId, TaskId};
 
 // -----------------------------------------------------------------------------
 // API version
@@ -207,17 +199,14 @@ impl ExecutionControl {
 
     /// Creates execution control with an external cancellation signal.
     #[must_use]
-    pub fn with_cancellation(
-        mut self,
-        cancellation: Arc<dyn CancellationSignal>,
-    ) -> Self {
+    pub fn with_cancellation(mut self, cancellation: Arc<dyn CancellationSignal>) -> Self {
         self.cancellation = cancellation;
         self
     }
 
     /// Sets an absolute monotonic-clock deadline.
     #[must_use]
-    pub fn with_deadline(mut self, deadline: Instant) -> Self {
+    pub const fn with_deadline(mut self, deadline: Instant) -> Self {
         self.deadline = Some(deadline);
         self
     }
@@ -226,17 +215,14 @@ impl ExecutionControl {
     ///
     /// Returns an error if the duration cannot be represented by the
     /// underlying clock.
-    pub fn with_timeout(
-        self,
-        timeout: Duration,
-    ) -> DistributedResult<Self> {
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .ok_or_else(|| {
-                DistributedError::invalid_input(
-                    "execution timeout exceeds the supported clock range",
-                )
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the value is rejected.
+    pub fn with_timeout(self, timeout: Duration) -> DistributedResult<Self> {
+        let deadline = Instant::now().checked_add(timeout).ok_or_else(|| {
+            DistributedError::invalid_input("execution timeout exceeds the supported clock range")
+        })?;
 
         Ok(self.with_deadline(deadline))
     }
@@ -262,8 +248,7 @@ impl ExecutionControl {
         if self.is_cancelled() {
             return Err(DistributedError::Cancelled {
                 operation: None,
-                reason: "distributed execution cancellation requested"
-                    .to_owned(),
+                reason: "distributed execution cancellation requested".to_owned(),
             });
         }
 
@@ -331,6 +316,10 @@ pub trait ExecutablePlan: Send + Sync {
     ///
     /// Runtime-specific resource revalidation and reservation remain
     /// responsibilities of the appropriate runtime/resource provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when validation finds a violated invariant.
     fn validate_for_execution(&self) -> DistributedResult<()>;
 }
 
@@ -372,10 +361,7 @@ pub enum ProviderAssessment {
 impl ProviderAssessment {
     /// Constructs an eligible assessment.
     #[must_use]
-    pub fn eligible(
-        score: u128,
-        explanation: impl Into<String>,
-    ) -> Self {
+    pub fn eligible(score: u128, explanation: impl Into<String>) -> Self {
         Self::Eligible {
             score,
             explanation: explanation.into(),
@@ -454,10 +440,7 @@ where
     /// # Errors
     ///
     /// Returns a typed error when provider assessment itself fails.
-    fn assess(
-        &self,
-        work: &W,
-    ) -> DistributedResult<ProviderAssessment>;
+    fn assess(&self, work: &W) -> DistributedResult<ProviderAssessment>;
 
     /// Executes one already validated work item.
     ///
@@ -470,11 +453,7 @@ where
     ///
     /// Returns the original classified execution, transport, security,
     /// cancellation, resource or outcome-uncertainty error.
-    fn execute(
-        &self,
-        work: &W,
-        control: &ExecutionControl,
-    ) -> DistributedResult<O>;
+    fn execute(&self, work: &W, control: &ExecutionControl) -> DistributedResult<O>;
 }
 
 // -----------------------------------------------------------------------------
@@ -531,6 +510,12 @@ impl fmt::Display for ProviderRegistryError {
 
 impl std::error::Error for ProviderRegistryError {}
 
+/// A provider shared between the registry and running executions.
+pub type SharedProvider<W, O> = Arc<dyn ExecutionProvider<W, O>>;
+
+/// A registered provider together with the identifier it was registered under.
+pub type NamedProvider<W, O> = (String, SharedProvider<W, O>);
+
 /// Dynamically managed execution-provider registry.
 ///
 /// The registry has no global singleton.
@@ -543,9 +528,7 @@ pub struct ProviderRegistry<W, O>
 where
     W: Send + Sync + 'static,
 {
-    providers: RwLock<
-        BTreeMap<String, Arc<dyn ExecutionProvider<W, O>>>,
-    >,
+    providers: RwLock<BTreeMap<String, Arc<dyn ExecutionProvider<W, O>>>>,
 }
 
 impl<W, O> fmt::Debug for ProviderRegistry<W, O>
@@ -610,9 +593,7 @@ where
             .map_err(|_| ProviderRegistryError::SynchronizationFailure)?;
 
         if providers.contains_key(&provider_id) {
-            return Err(ProviderRegistryError::DuplicateProvider {
-                provider_id,
-            });
+            return Err(ProviderRegistryError::DuplicateProvider { provider_id });
         }
 
         providers.insert(provider_id, provider);
@@ -629,10 +610,7 @@ where
     pub fn replace(
         &self,
         provider: Arc<dyn ExecutionProvider<W, O>>,
-    ) -> Result<
-        Option<Arc<dyn ExecutionProvider<W, O>>>,
-        ProviderRegistryError,
-    > {
+    ) -> Result<Option<Arc<dyn ExecutionProvider<W, O>>>, ProviderRegistryError> {
         let provider_id = provider.provider_id().to_owned();
 
         validate_provider_id(&provider_id)?;
@@ -654,10 +632,7 @@ where
     pub fn remove(
         &self,
         provider_id: &str,
-    ) -> Result<
-        Option<Arc<dyn ExecutionProvider<W, O>>>,
-        ProviderRegistryError,
-    > {
+    ) -> Result<Option<Arc<dyn ExecutionProvider<W, O>>>, ProviderRegistryError> {
         validate_provider_id(provider_id)?;
 
         let mut providers = self
@@ -696,9 +671,7 @@ where
     /// # Errors
     ///
     /// Returns an error if synchronization fails.
-    pub fn provider_ids(
-        &self,
-    ) -> Result<Vec<String>, ProviderRegistryError> {
+    pub fn provider_ids(&self) -> Result<Vec<String>, ProviderRegistryError> {
         let providers = self
             .providers
             .read()
@@ -707,12 +680,7 @@ where
         Ok(providers.keys().cloned().collect())
     }
 
-    fn snapshot(
-        &self,
-    ) -> Result<
-        Vec<(String, Arc<dyn ExecutionProvider<W, O>>)>,
-        ProviderRegistryError,
-    > {
+    fn snapshot(&self) -> Result<Vec<NamedProvider<W, O>>, ProviderRegistryError> {
         let providers = self
             .providers
             .read()
@@ -720,19 +688,13 @@ where
 
         Ok(providers
             .iter()
-            .map(|(id, provider)| {
-                (id.clone(), Arc::clone(provider))
-            })
+            .map(|(id, provider)| (id.clone(), Arc::clone(provider)))
             .collect())
     }
 }
 
-fn validate_provider_id(
-    provider_id: &str,
-) -> Result<(), ProviderRegistryError> {
-    if provider_id.trim().is_empty()
-        || provider_id.chars().any(char::is_control)
-    {
+fn validate_provider_id(provider_id: &str) -> Result<(), ProviderRegistryError> {
+    if provider_id.trim().is_empty() || provider_id.chars().any(char::is_control) {
         return Err(ProviderRegistryError::InvalidIdentifier {
             provider_id: provider_id.to_owned(),
         });
@@ -745,156 +707,9 @@ fn validate_provider_id(
 // Execution results
 // -----------------------------------------------------------------------------
 
-/// Successful result for one logical task.
-pub struct TaskExecutionResult<O> {
-    task_id: TaskId,
-    provider_id: String,
-    output: O,
-    elapsed: Duration,
-}
-
-impl<O> TaskExecutionResult<O> {
-    /// Returns the logical task identifier.
-    #[must_use]
-    pub const fn task_id(&self) -> TaskId {
-        self.task_id
-    }
-
-    /// Returns the provider that executed the task.
-    #[must_use]
-    pub fn provider_id(&self) -> &str {
-        &self.provider_id
-    }
-
-    /// Returns the execution output.
-    #[must_use]
-    pub fn output(&self) -> &O {
-        &self.output
-    }
-
-    /// Consumes the result and returns its output.
-    #[must_use]
-    pub fn into_output(self) -> O {
-        self.output
-    }
-
-    /// Returns the measured local execution duration.
-    #[must_use]
-    pub const fn elapsed(&self) -> Duration {
-        self.elapsed
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for TaskExecutionResult<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("TaskExecutionResult")
-            .field("task_id", &self.task_id)
-            .field("provider_id", &self.provider_id)
-            .field("output", &self.output)
-            .field("elapsed", &self.elapsed)
-            .finish()
-    }
-}
-
-/// Successful execution report.
-///
-/// A report is produced only when all work items in the validated plan
-/// have completed successfully.
-pub struct ExecutionReport<O> {
-    plan_id: PlanId,
-    results: Vec<TaskExecutionResult<O>>,
-    started_at: Instant,
-    finished_at: Instant,
-}
-
-impl<O> ExecutionReport<O> {
-    /// Returns the executed plan identifier.
-    #[must_use]
-    pub const fn plan_id(&self) -> PlanId {
-        self.plan_id
-    }
-
-    /// Returns all successful task results in execution-plan order.
-    #[must_use]
-    pub fn results(&self) -> &[TaskExecutionResult<O>] {
-        &self.results
-    }
-
-    /// Returns the number of successfully executed tasks.
-    #[must_use]
-    pub fn completed_tasks(&self) -> usize {
-        self.results.len()
-    }
-
-    /// Returns whether the execution contained no tasks.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.results.is_empty()
-    }
-
-    /// Returns the overall local execution duration.
-    #[must_use]
-    pub fn elapsed(&self) -> Duration {
-        self.finished_at
-            .saturating_duration_since(self.started_at)
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for ExecutionReport<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ExecutionReport")
-            .field("plan_id", &self.plan_id)
-            .field("results", &self.results)
-            .field("elapsed", &self.elapsed())
-            .finish()
-    }
-}
-
-/// Failure of a distributed execution invocation.
-///
-/// Completed results are retained even when a later task fails or
-/// execution is cancelled.
-///
-/// No incomplete execution is represented as a successful report.
-pub struct ExecutionFailure<O> {
-    error: DistributedError,
-    partial_report: ExecutionReport<O>,
-}
-
-impl<O> ExecutionFailure<O> {
-    /// Returns the original classified execution error.
-    #[must_use]
-    pub fn error(&self) -> &DistributedError {
-        &self.error
-    }
-
-    /// Consumes the failure and returns its original error.
-    #[must_use]
-    pub fn into_error(self) -> DistributedError {
-        self.error
-    }
-
-    /// Returns successfully completed results preceding the failure.
-    #[must_use]
-    pub fn partial_report(&self) -> &ExecutionReport<O> {
-        &self.partial_report
-    }
-
-    /// Consumes the failure and returns both the error and partial results.
-    #[must_use]
-    pub fn into_parts(self) -> (DistributedError, ExecutionReport<O>) {
-        (self.error, self.partial_report)
-    }
-}
-
-impl<O: fmt::Debug> fmt::Debug for ExecutionFailure<O> {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ExecutionFailure")
-            .field("error", &self.error)
-            .field("partial_report", &self.partial_report)
-            .finish()
-    }
-}
+// The executor reports through the shared result types in `results.rs`, so
+// callers and executor implementations see one set of result types.
+pub use super::results::{ExecutionFailure, ExecutionReport, TaskExecutionResult};
 
 // -----------------------------------------------------------------------------
 // Executor
@@ -968,9 +783,7 @@ where
 
     /// Creates an executor using an existing shared provider registry.
     #[must_use]
-    pub fn with_registry(
-        providers: Arc<ProviderRegistry<W, O>>,
-    ) -> Self {
+    pub fn with_registry(providers: Arc<ProviderRegistry<W, O>>) -> Self {
         Self {
             providers,
             marker: PhantomData,
@@ -979,7 +792,7 @@ where
 
     /// Returns the shared provider registry.
     #[must_use]
-    pub fn registry(&self) -> &Arc<ProviderRegistry<W, O>> {
+    pub const fn registry(&self) -> &Arc<ProviderRegistry<W, O>> {
         &self.providers
     }
 
@@ -1010,6 +823,10 @@ where
     ///
     /// A successful report is returned only after every work item
     /// completes successfully.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     pub fn execute<P>(
         &self,
         plan: &P,
@@ -1024,15 +841,10 @@ where
         let mut results = Vec::new();
 
         let fail = |error, results, started_at| {
-            ExecutionFailure {
+            ExecutionFailure::new(
                 error,
-                partial_report: ExecutionReport {
-                    plan_id,
-                    results,
-                    started_at,
-                    finished_at: Instant::now(),
-                },
-            }
+                ExecutionReport::new(plan_id, results, started_at, Instant::now()),
+            )
         };
 
         if let Err(error) = control.check() {
@@ -1080,11 +892,7 @@ where
 
             let task_id = plan.task_id(work);
 
-            let mut selected: Option<(
-                u128,
-                String,
-                Arc<dyn ExecutionProvider<W, O>>,
-            )> = None;
+            let mut selected: Option<(u128, String, SharedProvider<W, O>)> = None;
 
             let mut assessment_errors = Vec::new();
 
@@ -1092,41 +900,28 @@ where
                 let assessment = match provider.assess(work) {
                     Ok(assessment) => assessment,
                     Err(error) => {
-                        assessment_errors.push(
-                            format!("{provider_id}: {error}"),
-                        );
+                        assessment_errors.push(format!("{provider_id}: {error}"));
                         continue;
                     }
                 };
 
-                if let ProviderAssessment::Eligible {
-                    score,
-                    ..
-                } = assessment
-                {
+                if let ProviderAssessment::Eligible { score, .. } = assessment {
                     let replace = match &selected {
                         None => true,
                         Some((best_score, best_id, _)) => {
-                            score < *best_score
-                                || (score == *best_score
-                                    && provider_id < best_id)
+                            score < *best_score || (score == *best_score && provider_id < best_id)
                         }
                     };
 
                     if replace {
-                        selected = Some((
-                            score,
-                            provider_id.clone(),
-                            Arc::clone(provider),
-                        ));
+                        selected = Some((score, provider_id.clone(), Arc::clone(provider)));
                     }
                 }
             }
 
             let Some((_, provider_id, provider)) = selected else {
                 let message = if assessment_errors.is_empty() {
-                    "no registered provider established execution eligibility"
-                        .to_owned()
+                    "no registered provider established execution eligibility".to_owned()
                 } else {
                     format!(
                         "no provider established eligibility; assessment failures: {}",
@@ -1240,21 +1035,14 @@ mod tests {
             &self.id
         }
 
-        fn assess(
-            &self,
-            _work: &TestWork,
-        ) -> DistributedResult<ProviderAssessment> {
+        fn assess(&self, _work: &TestWork) -> DistributedResult<ProviderAssessment> {
             Ok(ProviderAssessment::eligible(
                 self.score,
                 "test provider is eligible",
             ))
         }
 
-        fn execute(
-            &self,
-            work: &TestWork,
-            control: &ExecutionControl,
-        ) -> DistributedResult<u64> {
+        fn execute(&self, work: &TestWork, control: &ExecutionControl) -> DistributedResult<u64> {
             control.check()?;
             Ok(work.value)
         }
@@ -1322,10 +1110,7 @@ mod tests {
             .execute(&test_plan(), &ExecutionControl::new())
             .unwrap();
 
-        assert_eq!(
-            report.results()[0].provider_id(),
-            "provider-a"
-        );
+        assert_eq!(report.results()[0].provider_id(), "provider-a");
     }
 
     #[test]
@@ -1368,9 +1153,7 @@ mod tests {
         let mut plan = test_plan();
         plan.work.clear();
 
-        let report = executor
-            .execute(&plan, &ExecutionControl::new())
-            .unwrap();
+        let report = executor.execute(&plan, &ExecutionControl::new()).unwrap();
 
         assert!(report.is_empty());
         assert_eq!(report.completed_tasks(), 0);
@@ -1396,12 +1179,9 @@ mod tests {
             }))
             .unwrap();
 
-        let control = ExecutionControl::new()
-            .with_cancellation(Arc::new(Cancelled));
+        let control = ExecutionControl::new().with_cancellation(Arc::new(Cancelled));
 
-        let failure = executor
-            .execute(&test_plan(), &control)
-            .unwrap_err();
+        let failure = executor.execute(&test_plan(), &control).unwrap_err();
 
         assert_eq!(
             failure.error().kind(),
@@ -1421,12 +1201,9 @@ mod tests {
             }))
             .unwrap();
 
-        let control = ExecutionControl::new()
-            .with_deadline(Instant::now());
+        let control = ExecutionControl::new().with_deadline(Instant::now());
 
-        let failure = executor
-            .execute(&test_plan(), &control)
-            .unwrap_err();
+        let failure = executor.execute(&test_plan(), &control).unwrap_err();
 
         assert_eq!(
             failure.error().kind(),
@@ -1436,8 +1213,7 @@ mod tests {
 
     #[test]
     fn provider_registration_rejects_duplicates() {
-        let registry =
-            ProviderRegistry::<TestWork, u64>::new();
+        let registry = ProviderRegistry::<TestWork, u64>::new();
 
         registry
             .register(Arc::new(TestProvider {
@@ -1464,14 +1240,11 @@ mod tests {
         struct RejectingProvider;
 
         impl ExecutionProvider<TestWork, u64> for RejectingProvider {
-            fn provider_id(&self) -> &str {
+            fn provider_id(&self) -> &'static str {
                 "rejecting"
             }
 
-            fn assess(
-                &self,
-                _work: &TestWork,
-            ) -> DistributedResult<ProviderAssessment> {
+            fn assess(&self, _work: &TestWork) -> DistributedResult<ProviderAssessment> {
                 Ok(ProviderAssessment::ineligible(
                     "unsupported execution requirements",
                 ))

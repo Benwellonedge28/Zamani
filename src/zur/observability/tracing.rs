@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -115,30 +114,12 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use crate::distributed::observability::tracing::{
-    self as distributed_tracing,
-    AlwaysRecord,
-    CompletedSpan,
-    ExportFailure,
-    ExportResult,
-    PropagateOnly,
-    SamplingDecision,
-    SpanExporter,
-    SpanSampler,
-    SpanStart,
-    SpanStatus,
-    TraceAttributes,
-    TraceContext,
-    TraceError,
-    TraceErrorKind,
-    TraceValue,
-    Tracer,
+    self as distributed_tracing, AlwaysRecord, CompletedSpan, ExportFailure, ExportResult,
+    PropagateOnly, SamplingDecision, SpanExporter, SpanSampler, SpanStart, SpanStatus,
+    TraceAttributes, TraceContext, TraceError, TraceErrorKind, TraceValue, Tracer,
 };
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 use crate::zur::ids::RuntimeOperationId;
 
@@ -150,38 +131,25 @@ use crate::zur::ids::RuntimeOperationId;
 ///
 /// ZUR deliberately reuses the distributed tracing context rather than
 /// defining a competing trace-context representation.
-pub use crate::distributed::observability::tracing::{
-    TraceFlags,
-};
+pub use crate::distributed::observability::tracing::TraceFlags;
 
 /// Canonical completed distributed span.
-pub use crate::distributed::observability::tracing::{
-    CompletedSpan as DistributedCompletedSpan,
-};
+pub use crate::distributed::observability::tracing::CompletedSpan as DistributedCompletedSpan;
 
 /// Canonical distributed trace context.
-pub use crate::distributed::observability::tracing::{
-    TraceContext as DistributedTraceContext,
-};
+pub use crate::distributed::observability::tracing::TraceContext as DistributedTraceContext;
 
 /// Canonical distributed tracing attribute collection.
-pub use crate::distributed::observability::tracing::{
-    TraceAttributes as DistributedTraceAttributes,
-};
+pub use crate::distributed::observability::tracing::TraceAttributes as DistributedTraceAttributes;
 
 /// Canonical distributed tracing attribute value.
-pub use crate::distributed::observability::tracing::{
-    TraceValue as DistributedTraceValue,
-};
+pub use crate::distributed::observability::tracing::TraceValue as DistributedTraceValue;
 
 /// Canonical span status.
-pub use crate::distributed::observability::tracing::{
-    SpanStatus as DistributedSpanStatus,
-};
+pub use crate::distributed::observability::tracing::SpanStatus as DistributedSpanStatus;
 
 /// Stable attribute name containing the ZUR runtime operation identity.
-pub const RUNTIME_OPERATION_ATTRIBUTE: &str =
-    "zamani.runtime.operation.id";
+pub const RUNTIME_OPERATION_ATTRIBUTE: &str = "zamani.runtime.operation.id";
 
 /// ZUR tracing result type.
 pub type ZurTracingResult<T> = ZurResult<T>;
@@ -196,37 +164,26 @@ pub type ZurTracingResult<T> = ZurResult<T>;
 /// tracing error's stable, non-sensitive description.
 fn tracing_error(error: TraceError) -> ZurError {
     let kind = match error.kind() {
-        TraceErrorKind::InvalidContext
-        | TraceErrorKind::InvalidMetadata => ErrorKind::Validation,
+        TraceErrorKind::InvalidContext | TraceErrorKind::InvalidMetadata => ErrorKind::Validation,
 
-        TraceErrorKind::IdentityAllocation
-        | TraceErrorKind::ClockUnavailable => {
+        TraceErrorKind::IdentityAllocation | TraceErrorKind::ClockUnavailable => {
             ErrorKind::ResourceUnavailable
         }
 
-        TraceErrorKind::PropagationBudgetExceeded => {
-            ErrorKind::BudgetExhausted
-        }
+        TraceErrorKind::PropagationBudgetExceeded => ErrorKind::BudgetExhausted,
 
         TraceErrorKind::Serialization => ErrorKind::Serialization,
 
-        TraceErrorKind::ExporterRegistryUnavailable => {
-            ErrorKind::Concurrency
-        }
+        TraceErrorKind::ExporterRegistryUnavailable => ErrorKind::Concurrency,
 
-        TraceErrorKind::ExportFailure
-        | TraceErrorKind::SamplingFailure => ErrorKind::Provider,
+        TraceErrorKind::ExportFailure | TraceErrorKind::SamplingFailure => ErrorKind::Provider,
 
         TraceErrorKind::SpanAlreadyEnded => ErrorKind::Lifecycle,
     };
 
-    ZurError::with_code(
-        kind,
-        "zur.observability.tracing.failure",
-        error.to_string(),
-    )
-    .expect("the static ZUR tracing error code is valid")
-    .with_component("zur.observability.tracing")
+    ZurError::with_code(kind, "zur.observability.tracing.failure", error.to_string())
+        .expect("the static ZUR tracing error code is valid")
+        .with_component("zur.observability.tracing")
 }
 
 // ============================================================================
@@ -278,10 +235,7 @@ impl ZurTracer {
     ///
     /// Exporter implementations remain responsible for their own
     /// buffering, backpressure, persistence and shutdown behavior.
-    pub fn register_exporter(
-        &self,
-        exporter: Arc<dyn SpanExporter>,
-    ) -> ZurTracingResult<()> {
+    pub fn register_exporter(&self, exporter: Arc<dyn SpanExporter>) -> ZurTracingResult<()> {
         self.inner
             .register_exporter(exporter)
             .map_err(tracing_error)
@@ -289,9 +243,7 @@ impl ZurTracer {
 
     /// Return the number of registered exporters.
     pub fn exporter_count(&self) -> ZurTracingResult<usize> {
-        self.inner
-            .exporter_count()
-            .map_err(tracing_error)
+        self.inner.exporter_count().map_err(tracing_error)
     }
 
     /// Start a root span associated with a ZUR runtime operation.
@@ -303,10 +255,7 @@ impl ZurTracer {
         operation_id: RuntimeOperationId,
         name: impl Into<String>,
     ) -> ZurTracingResult<ZurSpan> {
-        let span = self
-            .inner
-            .start_root(name)
-            .map_err(tracing_error)?;
+        let span = self.inner.start_root(name).map_err(tracing_error)?;
 
         Ok(ZurSpan::new(span, operation_id))
     }
@@ -341,11 +290,7 @@ impl ZurTracer {
         name: impl Into<String>,
         parent: &ZurTraceContext,
     ) -> ZurTracingResult<ZurSpan> {
-        self.start_child(
-            parent.operation_id().clone(),
-            name,
-            parent,
-        )
+        self.start_child(parent.operation_id().clone(), name, parent)
     }
 }
 
@@ -375,9 +320,7 @@ impl ZurTraceContext {
         distributed: TraceContext,
         operation_id: RuntimeOperationId,
     ) -> ZurTracingResult<Self> {
-        distributed
-            .validate()
-            .map_err(tracing_error)?;
+        distributed.validate().map_err(tracing_error)?;
 
         Ok(Self {
             distributed,
@@ -416,10 +359,7 @@ pub struct ZurSpan {
 }
 
 impl ZurSpan {
-    fn new(
-        inner: SpanStart,
-        operation_id: RuntimeOperationId,
-    ) -> Self {
+    fn new(inner: SpanStart, operation_id: RuntimeOperationId) -> Self {
         Self {
             inner,
             operation_id,
@@ -470,12 +410,10 @@ impl ZurSpan {
         mut attributes: TraceAttributes,
     ) -> ZurTracingResult<Option<CompletedSpan>> {
         if attributes.contains_key(RUNTIME_OPERATION_ATTRIBUTE) {
-            return Err(
-                ZurError::invalid_input(
-                    "the runtime operation tracing attribute is reserved",
-                )
-                .with_component("zur.observability.tracing"),
-            );
+            return Err(ZurError::invalid_input(
+                "the runtime operation tracing attribute is reserved",
+            )
+            .with_component("zur.observability.tracing"));
         }
 
         distributed_tracing::insert_attribute(
@@ -485,18 +423,14 @@ impl ZurSpan {
         )
         .map_err(tracing_error)?;
 
-        self.inner
-            .end(status, attributes)
-            .map_err(tracing_error)
+        self.inner.end(status, attributes).map_err(tracing_error)
     }
 
     /// Complete the span with successful operation status.
     ///
     /// This describes the span's supplied status. It does not independently
     /// inspect or certify the runtime operation's actual result.
-    pub fn end_ok(
-        self,
-    ) -> ZurTracingResult<Option<CompletedSpan>> {
+    pub fn end_ok(self) -> ZurTracingResult<Option<CompletedSpan>> {
         self.end(SpanStatus::Ok, BTreeMap::new())
     }
 
@@ -505,9 +439,7 @@ impl ZurSpan {
     /// Arbitrary error text is deliberately not captured automatically.
     /// Use a stable, non-sensitive error code as an explicit attribute
     /// when the caller's privacy policy permits it.
-    pub fn end_error(
-        self,
-    ) -> ZurTracingResult<Option<CompletedSpan>> {
+    pub fn end_error(self) -> ZurTracingResult<Option<CompletedSpan>> {
         self.end(SpanStatus::Error, BTreeMap::new())
     }
 }
@@ -530,19 +462,12 @@ pub fn insert_attribute(
 
     if name == RUNTIME_OPERATION_ATTRIBUTE {
         return Err(
-            ZurError::invalid_input(
-                "the runtime operation tracing attribute is reserved",
-            )
-            .with_component("zur.observability.tracing"),
+            ZurError::invalid_input("the runtime operation tracing attribute is reserved")
+                .with_component("zur.observability.tracing"),
         );
     }
 
-    distributed_tracing::insert_attribute(
-        attributes,
-        name,
-        value,
-    )
-    .map_err(tracing_error)
+    distributed_tracing::insert_attribute(attributes, name, value).map_err(tracing_error)
 }
 
 // ============================================================================
@@ -569,10 +494,7 @@ mod tests {
     fn tracer() -> ZurTracer {
         let allocator = IdAllocator::with_namespace(0x5a_55).unwrap();
 
-        let distributed = Tracer::new(
-            allocator,
-            Arc::new(AlwaysRecord),
-        );
+        let distributed = Tracer::new(allocator, Arc::new(AlwaysRecord));
 
         ZurTracer::from_distributed(distributed)
     }
@@ -583,10 +505,7 @@ mod tests {
         let operation = operation_id(1);
 
         let span = tracer
-            .start_root(
-                operation.clone(),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation.clone(), "zamani.runtime.execution")
             .unwrap();
 
         assert_eq!(span.operation_id(), &operation);
@@ -597,9 +516,7 @@ mod tests {
         assert_eq!(completed.status(), SpanStatus::Ok);
 
         assert_eq!(
-            completed
-                .attributes()
-                .get(RUNTIME_OPERATION_ATTRIBUTE),
+            completed.attributes().get(RUNTIME_OPERATION_ATTRIBUTE),
             Some(&TraceValue::Text(operation.to_string())),
         );
     }
@@ -609,19 +526,13 @@ mod tests {
         let tracer = tracer();
 
         let parent = tracer
-            .start_root(
-                operation_id(1),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation_id(1), "zamani.runtime.execution")
             .unwrap();
 
         let parent_context = parent.context();
 
         let child = tracer
-            .start_child_in_operation(
-                "zamani.runtime.provider",
-                &parent_context,
-            )
+            .start_child_in_operation("zamani.runtime.provider", &parent_context)
             .unwrap();
 
         assert_eq!(
@@ -634,10 +545,7 @@ mod tests {
             Some(parent_context.distributed_context().span_id()),
         );
 
-        assert_eq!(
-            child.operation_id(),
-            parent_context.operation_id(),
-        );
+        assert_eq!(child.operation_id(), parent_context.operation_id(),);
     }
 
     #[test]
@@ -645,10 +553,7 @@ mod tests {
         let tracer = tracer();
 
         let parent = tracer
-            .start_root(
-                operation_id(1),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation_id(1), "zamani.runtime.execution")
             .unwrap();
 
         let parent_context = parent.context();
@@ -663,10 +568,7 @@ mod tests {
             .unwrap();
 
         assert_eq!(child.operation_id(), &child_operation);
-        assert_ne!(
-            child.operation_id(),
-            parent_context.operation_id(),
-        );
+        assert_ne!(child.operation_id(), parent_context.operation_id(),);
     }
 
     #[test]
@@ -674,10 +576,7 @@ mod tests {
         let tracer = tracer();
 
         let span = tracer
-            .start_root(
-                operation_id(1),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation_id(1), "zamani.runtime.execution")
             .unwrap();
 
         let mut attributes = TraceAttributes::new();
@@ -687,9 +586,7 @@ mod tests {
             TraceValue::Text("forged".to_owned()),
         );
 
-        let error = span
-            .end(SpanStatus::Ok, attributes)
-            .unwrap_err();
+        let error = span.end(SpanStatus::Ok, attributes).unwrap_err();
 
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
     }
@@ -699,10 +596,7 @@ mod tests {
         let tracer = tracer();
 
         let span = tracer
-            .start_root(
-                operation_id(1),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation_id(1), "zamani.runtime.execution")
             .unwrap();
 
         let mut attributes = TraceAttributes::new();
@@ -714,10 +608,7 @@ mod tests {
         )
         .unwrap();
 
-        let completed = span
-            .end(SpanStatus::Ok, attributes)
-            .unwrap()
-            .unwrap();
+        let completed = span.end(SpanStatus::Ok, attributes).unwrap().unwrap();
 
         assert_eq!(
             completed.attributes().get("zamani.runtime.service"),
@@ -744,10 +635,7 @@ mod tests {
         let tracer = tracer();
 
         let span = tracer
-            .start_root(
-                operation_id(1),
-                "zamani.runtime.execution",
-            )
+            .start_root(operation_id(1), "zamani.runtime.execution")
             .unwrap();
 
         let completed = span.end_error().unwrap().unwrap();

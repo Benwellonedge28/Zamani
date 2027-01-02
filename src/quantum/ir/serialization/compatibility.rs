@@ -92,6 +92,7 @@ pub struct CompatibilityVersion {
 
 impl CompatibilityVersion {
     /// Creates a compatibility version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -101,24 +102,26 @@ impl CompatibilityVersion {
     }
 
     /// Returns `true` when the version is exactly equal to another version.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns `true` when this version has the same major version as `other`.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether this version is newer than `other`.
-    pub const fn is_newer_than(self, other: Self) -> bool {
+    #[must_use]
+    pub fn is_newer_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Greater)
     }
 
     /// Returns whether this version is older than `other`.
-    pub const fn is_older_than(self, other: Self) -> bool {
+    #[must_use]
+    pub fn is_older_than(self, other: Self) -> bool {
         matches!(self.cmp(&other), Ordering::Less)
     }
 }
@@ -131,11 +134,7 @@ impl Default for CompatibilityVersion {
 
 impl fmt::Display for CompatibilityVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -165,10 +164,11 @@ impl fmt::Display for VersionKind {
 /// Unknown fields are important for forward compatibility. They must not be
 /// silently discarded when doing so could destroy information required by a
 /// newer producer.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownFieldPolicy {
     /// Preserve unknown fields exactly where the surrounding representation
     /// permits preservation.
+    #[default]
     Preserve,
 
     /// Reject an artifact containing unknown fields.
@@ -181,16 +181,11 @@ pub enum UnknownFieldPolicy {
     Discard,
 }
 
-impl Default for UnknownFieldPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for handling unknown extensions.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownExtensionPolicy {
     /// Preserve extensions without interpreting their semantics.
+    #[default]
     Preserve,
 
     /// Reject the artifact because the extension cannot be interpreted.
@@ -202,16 +197,11 @@ pub enum UnknownExtensionPolicy {
     Discard,
 }
 
-impl Default for UnknownExtensionPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for a compatibility operation that might lose semantic information.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum LossPolicy {
     /// Loss of information is forbidden.
+    #[default]
     Forbid,
 
     /// Loss is permitted only when the migration explicitly declares the
@@ -223,12 +213,6 @@ pub enum LossPolicy {
     /// This mode should normally only be exposed by tools explicitly intended
     /// for lossy export.
     Allow,
-}
-
-impl Default for LossPolicy {
-    fn default() -> Self {
-        Self::Forbid
-    }
 }
 
 /// Compatibility options.
@@ -285,16 +269,19 @@ pub enum CompatibilityClass {
 
 impl CompatibilityClass {
     /// Returns whether the class is directly readable without migration.
+    #[must_use]
     pub const fn is_readable_without_migration(self) -> bool {
         matches!(self, Self::Exact | Self::BackwardCompatible)
     }
 
     /// Returns whether the class requires migration.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::MigrationRequired)
     }
 
     /// Returns whether the class is incompatible.
+    #[must_use]
     pub const fn is_incompatible(self) -> bool {
         matches!(self, Self::Incompatible)
     }
@@ -398,6 +385,7 @@ pub struct CompatibilityDecision {
 
 impl CompatibilityDecision {
     /// Constructs a compatibility decision.
+    #[must_use]
     pub const fn new(
         class: CompatibilityClass,
         reason: CompatibilityReason,
@@ -415,16 +403,19 @@ impl CompatibilityDecision {
     }
 
     /// Returns whether the artifact can be decoded directly.
+    #[must_use]
     pub const fn is_directly_readable(self) -> bool {
         self.class.is_readable_without_migration()
     }
 
     /// Returns whether migration is required.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         self.class.requires_migration()
     }
 
     /// Returns whether decoding must be rejected.
+    #[must_use]
     pub const fn must_reject(self) -> bool {
         self.class.is_incompatible()
     }
@@ -479,6 +470,7 @@ pub struct MigrationRequirement {
 
 impl MigrationRequirement {
     /// Creates an upgrade requirement.
+    #[must_use]
     pub const fn upgrade(
         kind: VersionKind,
         from: CompatibilityVersion,
@@ -495,6 +487,7 @@ impl MigrationRequirement {
     }
 
     /// Creates a downgrade requirement.
+    #[must_use]
     pub const fn downgrade(
         kind: VersionKind,
         from: CompatibilityVersion,
@@ -535,18 +528,19 @@ pub struct CompatibilityAssessment {
 
 impl CompatibilityAssessment {
     /// Returns true when the assessment permits direct decoding.
+    #[must_use]
     pub const fn can_decode_directly(self) -> bool {
-        self.version.is_directly_readable()
-            && self.migration.is_none()
-            && self.lossless
+        self.version.is_directly_readable() && self.migration.is_none() && self.lossless
     }
 
     /// Returns true when an explicit migration step is required.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         self.migration.is_some()
     }
 
     /// Returns true when the assessment is safe under its declared policies.
+    #[must_use]
     pub const fn is_acceptable(self) -> bool {
         !self.version.must_reject()
     }
@@ -612,15 +606,13 @@ impl fmt::Display for CompatibilityError {
         match self {
             Self::IrMajorVersionMismatch { producer, consumer } => write!(
                 formatter,
-                "incompatible IR major versions: producer={}, consumer={}",
-                producer, consumer
+                "incompatible IR major versions: producer={producer}, consumer={consumer}"
             ),
 
             Self::SerializationMajorVersionMismatch { producer, consumer } => write!(
                 formatter,
                 "incompatible serialization format major versions: \
-                 producer={}, consumer={}",
-                producer, consumer
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::FutureMinorVersion {
@@ -629,9 +621,8 @@ impl fmt::Display for CompatibilityError {
                 consumer,
             } => write!(
                 formatter,
-                "future {} minor version is not safely readable: \
-                 producer={}, consumer={}",
-                kind, producer, consumer
+                "future {kind} minor version is not safely readable: \
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::FuturePatchVersion {
@@ -640,27 +631,22 @@ impl fmt::Display for CompatibilityError {
                 consumer,
             } => write!(
                 formatter,
-                "future {} patch version is not safely readable: \
-                 producer={}, consumer={}",
-                kind, producer, consumer
+                "future {kind} patch version is not safely readable: \
+                 producer={producer}, consumer={consumer}"
             ),
 
             Self::MigrationNotAllowed(requirement) => write!(
                 formatter,
                 "{} migration from {} to {} is required but migration \
                  is disabled",
-                requirement.direction,
-                requirement.from,
-                requirement.to
+                requirement.direction, requirement.from, requirement.to
             ),
 
             Self::LossNotAllowed(requirement) => write!(
                 formatter,
                 "{} migration from {} to {} may be lossy and loss is \
                  forbidden",
-                requirement.direction,
-                requirement.from,
-                requirement.to
+                requirement.direction, requirement.from, requirement.to
             ),
 
             Self::UnknownField => {
@@ -675,9 +661,7 @@ impl fmt::Display for CompatibilityError {
                 formatter.write_str("required serialized field is missing")
             }
 
-            Self::UnsupportedVersionKind => {
-                formatter.write_str("unsupported version kind")
-            }
+            Self::UnsupportedVersionKind => formatter.write_str("unsupported version kind"),
         }
     }
 }
@@ -704,6 +688,7 @@ pub struct CompatibilityRules {
 
 impl CompatibilityRules {
     /// Creates a compatibility rule set.
+    #[must_use]
     pub const fn new(
         kind: VersionKind,
         supported: CompatibilityVersion,
@@ -731,10 +716,8 @@ impl CompatibilityRules {
     /// This conservative behavior is intentional. A serializer must never
     /// infer that an unknown future schema is safe merely because its major
     /// number happens to match.
-    pub const fn check_version(
-        &self,
-        producer: CompatibilityVersion,
-    ) -> CompatibilityDecision {
+    #[must_use]
+    pub const fn check_version(&self, producer: CompatibilityVersion) -> CompatibilityDecision {
         if producer.is_exact(self.supported) {
             return CompatibilityDecision::new(
                 CompatibilityClass::Exact,
@@ -794,6 +777,7 @@ impl CompatibilityRules {
     ///
     /// This function is intentionally opt-in because patch versions can still
     /// introduce serialization behavior that a decoder does not understand.
+    #[must_use]
     pub const fn check_patch_compatible(
         &self,
         producer: CompatibilityVersion,
@@ -859,9 +843,11 @@ impl CompatibilityRules {
     }
 
     /// Checks whether an unknown field can be handled according to policy.
-    pub const fn check_unknown_field(
-        &self,
-    ) -> Result<bool, CompatibilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an unknown serialized field was encountered and preservation/rejection policy prevents safe processing.
+    pub const fn check_unknown_field(&self) -> Result<bool, CompatibilityError> {
         match self.options.unknown_fields {
             UnknownFieldPolicy::Preserve => Ok(true),
             UnknownFieldPolicy::Reject => Err(CompatibilityError::UnknownField),
@@ -870,9 +856,11 @@ impl CompatibilityRules {
     }
 
     /// Checks whether an unknown extension can be handled according to policy.
-    pub const fn check_unknown_extension(
-        &self,
-    ) -> Result<bool, CompatibilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an unknown extension was encountered and preservation/rejection policy prevents safe processing.
+    pub const fn check_unknown_extension(&self) -> Result<bool, CompatibilityError> {
         match self.options.unknown_extensions {
             UnknownExtensionPolicy::Preserve => Ok(true),
             UnknownExtensionPolicy::Reject => Err(CompatibilityError::UnknownExtension),
@@ -881,6 +869,10 @@ impl CompatibilityRules {
     }
 
     /// Checks whether a migration is permitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: an explicit migration is required but the caller disallowed it; the required migration could be lossy but the caller forbids loss.
     pub const fn check_migration(
         &self,
         requirement: MigrationRequirement,
@@ -906,24 +898,21 @@ impl CompatibilityRules {
 ///
 /// This is the preferred simple API when the caller has already established
 /// the authoritative producer and consumer versions.
-pub const fn check_version(
+#[must_use]
+pub fn check_version(
     kind: VersionKind,
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> CompatibilityDecision {
-    CompatibilityRules::new(
-        kind,
-        consumer,
-        CompatibilityOptions::default(),
-    )
-    .check_version(producer)
+    CompatibilityRules::new(kind, consumer, CompatibilityOptions::default()).check_version(producer)
 }
 
 /// Performs a conservative IR-version compatibility check.
 ///
 /// The caller should supply the authoritative version from
 /// `quantum::ir::identity`.
-pub const fn check_ir_version(
+#[must_use]
+pub fn check_ir_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> CompatibilityDecision {
@@ -931,21 +920,19 @@ pub const fn check_ir_version(
 }
 
 /// Performs a conservative serialization-format compatibility check.
-pub const fn check_serialization_version(
+#[must_use]
+pub fn check_serialization_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> CompatibilityDecision {
-    check_version(
-        VersionKind::SerializationFormat,
-        producer,
-        consumer,
-    )
+    check_version(VersionKind::SerializationFormat, producer, consumer)
 }
 
 /// Creates an upgrade migration requirement.
 ///
 /// The actual transformation belongs in the migration implementation, not
 /// in this compatibility module.
+#[must_use]
 pub const fn require_upgrade(
     kind: VersionKind,
     from: CompatibilityVersion,
@@ -959,6 +946,7 @@ pub const fn require_upgrade(
 ///
 /// Downgrades should normally be considered potentially lossy unless the
 /// migration contract explicitly proves otherwise.
+#[must_use]
 pub const fn require_downgrade(
     kind: VersionKind,
     from: CompatibilityVersion,
@@ -972,7 +960,11 @@ pub const fn require_downgrade(
 ///
 /// This function is useful at the serialization boundary because it combines
 /// version compatibility with unknown-field/extension policy.
-pub const fn assess(
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: the semantic IR major generation is incompatible; the serialization format major generation is incompatible; the producer uses a future minor representation; the producer uses a future patch representation that cannot be safely interpreted under the active compatibility contract; the compatibility contract was asked to compare an unsupported version kind; or when `check_migration` fails.
+pub fn assess(
     rules: &CompatibilityRules,
     producer: CompatibilityVersion,
     migration: Option<MigrationRequirement>,
@@ -994,21 +986,17 @@ pub const fn assess(
                 }
             },
 
-            CompatibilityReason::FutureMinorVersion => {
-                CompatibilityError::FutureMinorVersion {
-                    kind: rules.kind,
-                    producer,
-                    consumer: rules.supported,
-                }
-            }
+            CompatibilityReason::FutureMinorVersion => CompatibilityError::FutureMinorVersion {
+                kind: rules.kind,
+                producer,
+                consumer: rules.supported,
+            },
 
-            CompatibilityReason::FuturePatchVersion => {
-                CompatibilityError::FuturePatchVersion {
-                    kind: rules.kind,
-                    producer,
-                    consumer: rules.supported,
-                }
-            }
+            CompatibilityReason::FuturePatchVersion => CompatibilityError::FuturePatchVersion {
+                kind: rules.kind,
+                producer,
+                consumer: rules.supported,
+            },
 
             _ => CompatibilityError::UnsupportedVersionKind,
         });
@@ -1021,15 +1009,12 @@ pub const fn assess(
     let preserves_unknown_fields =
         matches!(rules.options.unknown_fields, UnknownFieldPolicy::Preserve);
 
-    let preserves_unknown_extensions =
-        matches!(
-            rules.options.unknown_extensions,
-            UnknownExtensionPolicy::Preserve
-        );
+    let preserves_unknown_extensions = matches!(
+        rules.options.unknown_extensions,
+        UnknownExtensionPolicy::Preserve
+    );
 
-    let lossless = !migration
-        .map(|requirement| requirement.potentially_lossy)
-        .unwrap_or(false);
+    let lossless = !migration.is_some_and(|requirement| requirement.potentially_lossy);
 
     Ok(CompatibilityAssessment {
         version: decision,
@@ -1043,16 +1028,17 @@ pub const fn assess(
 /// Returns whether a version relationship can be read without migration.
 ///
 /// This intentionally uses the conservative compatibility policy.
-pub const fn is_backward_compatible(
+#[must_use]
+pub fn is_backward_compatible(
     kind: VersionKind,
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
 ) -> bool {
-    check_version(kind, producer, consumer)
-        .is_directly_readable()
+    check_version(kind, producer, consumer).is_directly_readable()
 }
 
 /// Returns whether the versions are exactly identical.
+#[must_use]
 pub const fn is_exact_version(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -1061,6 +1047,7 @@ pub const fn is_exact_version(
 }
 
 /// Returns whether a version has a compatible major generation.
+#[must_use]
 pub const fn has_compatible_major(
     producer: CompatibilityVersion,
     consumer: CompatibilityVersion,
@@ -1072,28 +1059,20 @@ pub const fn has_compatible_major(
 mod tests {
     use super::*;
 
-    const V1_0_0: CompatibilityVersion =
-        CompatibilityVersion::new(1, 0, 0);
+    const V1_0_0: CompatibilityVersion = CompatibilityVersion::new(1, 0, 0);
 
-    const V1_0_1: CompatibilityVersion =
-        CompatibilityVersion::new(1, 0, 1);
+    const V1_0_1: CompatibilityVersion = CompatibilityVersion::new(1, 0, 1);
 
-    const V1_1_0: CompatibilityVersion =
-        CompatibilityVersion::new(1, 1, 0);
+    const V1_1_0: CompatibilityVersion = CompatibilityVersion::new(1, 1, 0);
 
-    const V2_0_0: CompatibilityVersion =
-        CompatibilityVersion::new(2, 0, 0);
+    const V2_0_0: CompatibilityVersion = CompatibilityVersion::new(2, 0, 0);
 
     #[test]
     fn exact_versions_are_exact() {
-        let decision =
-            check_ir_version(V1_0_0, V1_0_0);
+        let decision = check_ir_version(V1_0_0, V1_0_0);
 
         assert_eq!(decision.class, CompatibilityClass::Exact);
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::ExactVersion
-        );
+        assert_eq!(decision.reason, CompatibilityReason::ExactVersion);
         assert!(decision.is_directly_readable());
         assert!(!decision.requires_migration());
         assert!(!decision.must_reject());
@@ -1101,62 +1080,34 @@ mod tests {
 
     #[test]
     fn older_minor_version_is_backward_compatible() {
-        let decision =
-            check_ir_version(V1_0_0, V1_1_0);
+        let decision = check_ir_version(V1_0_0, V1_1_0);
 
-        assert_eq!(
-            decision.class,
-            CompatibilityClass::BackwardCompatible
-        );
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::OlderCompatibleVersion
-        );
+        assert_eq!(decision.class, CompatibilityClass::BackwardCompatible);
+        assert_eq!(decision.reason, CompatibilityReason::OlderCompatibleVersion);
     }
 
     #[test]
     fn different_major_versions_are_incompatible() {
-        let decision =
-            check_ir_version(V2_0_0, V1_0_0);
+        let decision = check_ir_version(V2_0_0, V1_0_0);
 
-        assert_eq!(
-            decision.class,
-            CompatibilityClass::Incompatible
-        );
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::MajorVersionMismatch
-        );
+        assert_eq!(decision.class, CompatibilityClass::Incompatible);
+        assert_eq!(decision.reason, CompatibilityReason::MajorVersionMismatch);
     }
 
     #[test]
     fn future_minor_versions_are_not_guessed_as_compatible() {
-        let decision =
-            check_ir_version(V1_1_0, V1_0_0);
+        let decision = check_ir_version(V1_1_0, V1_0_0);
 
-        assert_eq!(
-            decision.class,
-            CompatibilityClass::Incompatible
-        );
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::FutureMinorVersion
-        );
+        assert_eq!(decision.class, CompatibilityClass::Incompatible);
+        assert_eq!(decision.reason, CompatibilityReason::FutureMinorVersion);
     }
 
     #[test]
     fn future_patch_versions_are_conservative_by_default() {
-        let decision =
-            check_ir_version(V1_0_1, V1_0_0);
+        let decision = check_ir_version(V1_0_1, V1_0_0);
 
-        assert_eq!(
-            decision.class,
-            CompatibilityClass::Incompatible
-        );
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::FuturePatchVersion
-        );
+        assert_eq!(decision.class, CompatibilityClass::Incompatible);
+        assert_eq!(decision.reason, CompatibilityReason::FuturePatchVersion);
     }
 
     #[test]
@@ -1167,17 +1118,10 @@ mod tests {
             CompatibilityOptions::default(),
         );
 
-        let decision =
-            rules.check_patch_compatible(V1_0_1);
+        let decision = rules.check_patch_compatible(V1_0_1);
 
-        assert_eq!(
-            decision.class,
-            CompatibilityClass::BackwardCompatible
-        );
-        assert_eq!(
-            decision.reason,
-            CompatibilityReason::NewerCompatiblePatch
-        );
+        assert_eq!(decision.class, CompatibilityClass::BackwardCompatible);
+        assert_eq!(decision.reason, CompatibilityReason::NewerCompatiblePatch);
     }
 
     #[test]
@@ -1188,10 +1132,7 @@ mod tests {
             CompatibilityOptions::default(),
         );
 
-        assert_eq!(
-            rules.check_unknown_field(),
-            Ok(true)
-        );
+        assert_eq!(rules.check_unknown_field(), Ok(true));
     }
 
     #[test]
@@ -1201,11 +1142,7 @@ mod tests {
             ..CompatibilityOptions::default()
         };
 
-        let rules = CompatibilityRules::new(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            options,
-        );
+        let rules = CompatibilityRules::new(VersionKind::SerializationFormat, V1_0_0, options);
 
         assert_eq!(
             rules.check_unknown_field(),
@@ -1220,16 +1157,9 @@ mod tests {
             ..CompatibilityOptions::default()
         };
 
-        let rules = CompatibilityRules::new(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            options,
-        );
+        let rules = CompatibilityRules::new(VersionKind::SerializationFormat, V1_0_0, options);
 
-        assert_eq!(
-            rules.check_unknown_field(),
-            Ok(false)
-        );
+        assert_eq!(rules.check_unknown_field(), Ok(false));
     }
 
     #[test]
@@ -1240,10 +1170,7 @@ mod tests {
             CompatibilityOptions::default(),
         );
 
-        assert_eq!(
-            rules.check_unknown_extension(),
-            Ok(true)
-        );
+        assert_eq!(rules.check_unknown_extension(), Ok(true));
     }
 
     #[test]
@@ -1253,11 +1180,7 @@ mod tests {
             ..CompatibilityOptions::default()
         };
 
-        let rules = CompatibilityRules::new(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            options,
-        );
+        let rules = CompatibilityRules::new(VersionKind::SerializationFormat, V1_0_0, options);
 
         assert_eq!(
             rules.check_unknown_extension(),
@@ -1267,12 +1190,7 @@ mod tests {
 
     #[test]
     fn migration_can_be_required() {
-        let requirement = require_upgrade(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            V1_1_0,
-            false,
-        );
+        let requirement = require_upgrade(VersionKind::SerializationFormat, V1_0_0, V1_1_0, false);
 
         let assessment = assess(
             &CompatibilityRules::new(
@@ -1297,24 +1215,13 @@ mod tests {
             ..CompatibilityOptions::default()
         };
 
-        let rules = CompatibilityRules::new(
-            VersionKind::SerializationFormat,
-            V1_1_0,
-            options,
-        );
+        let rules = CompatibilityRules::new(VersionKind::SerializationFormat, V1_1_0, options);
 
-        let requirement = require_upgrade(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            V1_1_0,
-            false,
-        );
+        let requirement = require_upgrade(VersionKind::SerializationFormat, V1_0_0, V1_1_0, false);
 
         assert_eq!(
             rules.check_migration(requirement),
-            Err(CompatibilityError::MigrationNotAllowed(
-                requirement
-            ))
+            Err(CompatibilityError::MigrationNotAllowed(requirement))
         );
     }
 
@@ -1326,18 +1233,11 @@ mod tests {
             CompatibilityOptions::default(),
         );
 
-        let requirement = require_upgrade(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            V1_1_0,
-            true,
-        );
+        let requirement = require_upgrade(VersionKind::SerializationFormat, V1_0_0, V1_1_0, true);
 
         assert_eq!(
             rules.check_migration(requirement),
-            Err(CompatibilityError::LossNotAllowed(
-                requirement
-            ))
+            Err(CompatibilityError::LossNotAllowed(requirement))
         );
     }
 
@@ -1348,38 +1248,18 @@ mod tests {
             ..CompatibilityOptions::default()
         };
 
-        let rules = CompatibilityRules::new(
-            VersionKind::SerializationFormat,
-            V1_1_0,
-            options,
-        );
+        let rules = CompatibilityRules::new(VersionKind::SerializationFormat, V1_1_0, options);
 
-        let requirement = require_upgrade(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            V1_1_0,
-            true,
-        );
+        let requirement = require_upgrade(VersionKind::SerializationFormat, V1_0_0, V1_1_0, true);
 
-        assert_eq!(
-            rules.check_migration(requirement),
-            Ok(())
-        );
+        assert_eq!(rules.check_migration(requirement), Ok(()));
     }
 
     #[test]
     fn downgrade_is_directional() {
-        let requirement = require_downgrade(
-            VersionKind::SerializationFormat,
-            V1_1_0,
-            V1_0_0,
-            true,
-        );
+        let requirement = require_downgrade(VersionKind::SerializationFormat, V1_1_0, V1_0_0, true);
 
-        assert_eq!(
-            requirement.direction,
-            MigrationDirection::Downgrade
-        );
+        assert_eq!(requirement.direction, MigrationDirection::Downgrade);
         assert!(requirement.potentially_lossy);
     }
 
@@ -1393,43 +1273,23 @@ mod tests {
 
     #[test]
     fn semantic_and_wire_versions_are_distinct_kinds() {
-        let ir = check_version(
-            VersionKind::Ir,
-            V1_0_0,
-            V1_0_0,
-        );
+        let ir = check_version(VersionKind::Ir, V1_0_0, V1_0_0);
 
-        let wire = check_version(
-            VersionKind::SerializationFormat,
-            V1_0_0,
-            V1_0_0,
-        );
+        let wire = check_version(VersionKind::SerializationFormat, V1_0_0, V1_0_0);
 
         assert_eq!(ir.class, CompatibilityClass::Exact);
         assert_eq!(wire.class, CompatibilityClass::Exact);
         assert_eq!(ir.kind, VersionKind::Ir);
-        assert_eq!(
-            wire.kind,
-            VersionKind::SerializationFormat
-        );
+        assert_eq!(wire.kind, VersionKind::SerializationFormat);
     }
 
     #[test]
     fn default_options_are_non_lossy_and_forward_preserving() {
         let options = CompatibilityOptions::default();
 
-        assert_eq!(
-            options.unknown_fields,
-            UnknownFieldPolicy::Preserve
-        );
-        assert_eq!(
-            options.unknown_extensions,
-            UnknownExtensionPolicy::Preserve
-        );
-        assert_eq!(
-            options.loss_policy,
-            LossPolicy::Forbid
-        );
+        assert_eq!(options.unknown_fields, UnknownFieldPolicy::Preserve);
+        assert_eq!(options.unknown_extensions, UnknownExtensionPolicy::Preserve);
+        assert_eq!(options.loss_policy, LossPolicy::Forbid);
         assert!(options.allow_migration);
     }
 
@@ -1441,9 +1301,7 @@ mod tests {
             CompatibilityOptions::default(),
         );
 
-        let assessment =
-            assess(&rules, V1_0_0, None)
-                .expect("exact versions should be readable");
+        let assessment = assess(&rules, V1_0_0, None).expect("exact versions should be readable");
 
         assert!(assessment.can_decode_directly());
         assert!(!assessment.requires_migration());
@@ -1458,16 +1316,8 @@ mod tests {
         assert!(has_compatible_major(V1_0_0, V1_0_1));
         assert!(!has_compatible_major(V1_0_0, V2_0_0));
 
-        assert!(is_backward_compatible(
-            VersionKind::Ir,
-            V1_0_0,
-            V1_1_0
-        ));
+        assert!(is_backward_compatible(VersionKind::Ir, V1_0_0, V1_1_0));
 
-        assert!(!is_backward_compatible(
-            VersionKind::Ir,
-            V2_0_0,
-            V1_0_0
-        ));
+        assert!(!is_backward_compatible(VersionKind::Ir, V2_0_0, V1_0_0));
     }
 }

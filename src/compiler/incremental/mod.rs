@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -119,23 +118,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::backend::cache::{
-    BackendCache,
-    CacheConfig,
-    CacheKey,
-    InsertOutcome,
-};
+use crate::backend::cache::{BackendCache, CacheConfig, CacheKey, InsertOutcome};
 
 use crate::zuir::fingerprint::stable_hash::Fingerprint;
 
 use crate::zuir::incremental::{
-    DependencyError,
-    DependencyGraph,
-    DependencyKey,
-    DependencyKind,
-    InvalidationPlan,
-    InvalidationPlanner,
-    InvalidationError,
+    DependencyError, DependencyGraph, DependencyKey, DependencyKind, InvalidationError,
+    InvalidationPlan, InvalidationPlanner,
 };
 
 // -----------------------------------------------------------------------------
@@ -149,29 +138,19 @@ pub type IncrementalResult<T> = Result<T, IncrementalError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IncrementalError {
     /// An artifact identity is invalid.
-    InvalidArtifactIdentity {
-        identity: String,
-    },
+    InvalidArtifactIdentity { identity: String },
 
     /// The requested artifact is not registered.
-    UnknownArtifact {
-        identity: String,
-    },
+    UnknownArtifact { identity: String },
 
     /// An artifact has no recorded content fingerprint.
-    MissingFingerprint {
-        identity: String,
-    },
+    MissingFingerprint { identity: String },
 
     /// A dependency graph operation failed.
-    Dependency {
-        message: String,
-    },
+    Dependency { message: String },
 
     /// Invalidation planning failed.
-    Invalidation {
-        message: String,
-    },
+    Invalidation { message: String },
 
     /// An invalidation plan was generated against an older graph generation.
     StaleInvalidationPlan {
@@ -180,47 +159,30 @@ pub enum IncrementalError {
     },
 
     /// A required compilation identity was incomplete.
-    InvalidCompilationIdentity {
-        message: String,
-    },
+    InvalidCompilationIdentity { message: String },
 }
 
 impl fmt::Display for IncrementalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidArtifactIdentity { identity } => {
-                write!(
-                    f,
-                    "invalid incremental artifact identity: {identity}"
-                )
+                write!(f, "invalid incremental artifact identity: {identity}")
             }
 
             Self::UnknownArtifact { identity } => {
-                write!(
-                    f,
-                    "incremental artifact is not registered: {identity}"
-                )
+                write!(f, "incremental artifact is not registered: {identity}")
             }
 
             Self::MissingFingerprint { identity } => {
-                write!(
-                    f,
-                    "incremental artifact has no fingerprint: {identity}"
-                )
+                write!(f, "incremental artifact has no fingerprint: {identity}")
             }
 
             Self::Dependency { message } => {
-                write!(
-                    f,
-                    "incremental dependency error: {message}"
-                )
+                write!(f, "incremental dependency error: {message}")
             }
 
             Self::Invalidation { message } => {
-                write!(
-                    f,
-                    "incremental invalidation error: {message}"
-                )
+                write!(f, "incremental invalidation error: {message}")
             }
 
             Self::StaleInvalidationPlan {
@@ -236,10 +198,7 @@ impl fmt::Display for IncrementalError {
             }
 
             Self::InvalidCompilationIdentity { message } => {
-                write!(
-                    f,
-                    "invalid compilation identity: {message}"
-                )
+                write!(f, "invalid compilation identity: {message}")
             }
         }
     }
@@ -474,10 +433,7 @@ impl IncrementalCompiler {
     }
 
     /// Return an artifact's incremental state.
-    pub fn artifact(
-        &self,
-        identity: &DependencyKey,
-    ) -> IncrementalResult<ArtifactState> {
+    pub fn artifact(&self, identity: &DependencyKey) -> IncrementalResult<ArtifactState> {
         let state = self.lock_state();
 
         state
@@ -521,11 +477,9 @@ impl IncrementalCompiler {
     ) -> IncrementalResult<bool> {
         let mut state = self.lock_state();
 
-        let changed = state.graph.add_dependency(
-            dependent.clone(),
-            prerequisite.clone(),
-            kind,
-        )?;
+        let changed = state
+            .graph
+            .add_dependency(dependent.clone(), prerequisite.clone(), kind)?;
 
         if changed {
             ensure_artifact(&mut state, dependent);
@@ -549,11 +503,9 @@ impl IncrementalCompiler {
     ) -> IncrementalResult<bool> {
         let mut state = self.lock_state();
 
-        let removed = state.graph.remove_dependency(
-            dependent,
-            prerequisite,
-            kind,
-        )?;
+        let removed = state
+            .graph
+            .remove_dependency(dependent, prerequisite, kind)?;
 
         if removed {
             mark_dirty(&mut state, dependent);
@@ -597,16 +549,9 @@ impl IncrementalCompiler {
             return Ok(None);
         }
 
-        let plan = self.planner.plan(
-            &state.graph,
-            identity,
-        )?;
+        let plan = self.planner.plan(&state.graph, identity)?;
 
-        let result = apply_plan_locked(
-            &mut state,
-            &self.cache,
-            plan,
-        )?;
+        let result = apply_plan_locked(&mut state, &self.cache, plan)?;
 
         if let Some(artifact) = state.artifacts.get_mut(identity) {
             artifact.fingerprint = Some(fingerprint);
@@ -616,18 +561,16 @@ impl IncrementalCompiler {
     }
 
     /// Retrieve an artifact's current fingerprint.
-    pub fn fingerprint(
-        &self,
-        identity: &DependencyKey,
-    ) -> IncrementalResult<Fingerprint> {
+    pub fn fingerprint(&self, identity: &DependencyKey) -> IncrementalResult<Fingerprint> {
         let state = self.lock_state();
 
-        let artifact = state
-            .artifacts
-            .get(identity)
-            .ok_or_else(|| IncrementalError::UnknownArtifact {
-                identity: identity.as_str().to_owned(),
-            })?;
+        let artifact =
+            state
+                .artifacts
+                .get(identity)
+                .ok_or_else(|| IncrementalError::UnknownArtifact {
+                    identity: identity.as_str().to_owned(),
+                })?;
 
         artifact
             .fingerprint
@@ -649,29 +592,20 @@ impl IncrementalCompiler {
     ) -> IncrementalResult<InvalidationPlan> {
         let state = self.lock_state();
 
-        Ok(self.planner.plan(
-            &state.graph,
-            changed,
-        )?)
+        Ok(self.planner.plan(&state.graph, changed)?)
     }
 
     /// Create one invalidation plan for multiple changed artifacts.
     ///
     /// The authoritative ZUIR planner handles root deduplication,
     /// deterministic ordering, transitive traversal, and cycle safety.
-    pub fn plan_invalidation_many<I>(
-        &self,
-        changed: I,
-    ) -> IncrementalResult<InvalidationPlan>
+    pub fn plan_invalidation_many<I>(&self, changed: I) -> IncrementalResult<InvalidationPlan>
     where
         I: IntoIterator<Item = DependencyKey>,
     {
         let state = self.lock_state();
 
-        Ok(self.planner.plan_many(
-            &state.graph,
-            changed,
-        )?)
+        Ok(self.planner.plan_many(&state.graph, changed)?)
     }
 
     /// Apply a previously generated invalidation plan.
@@ -686,11 +620,7 @@ impl IncrementalCompiler {
     ) -> IncrementalResult<InvalidationResultInfo> {
         let mut state = self.lock_state();
 
-        apply_plan_locked(
-            &mut state,
-            &self.cache,
-            plan,
-        )
+        apply_plan_locked(&mut state, &self.cache, plan)
     }
 
     // -------------------------------------------------------------------------
@@ -704,10 +634,7 @@ impl IncrementalCompiler {
     /// The caller must still validate artifact format, target compatibility,
     /// and any applicable verification requirements before using the bytes.
     #[must_use]
-    pub fn get_cached(
-        &self,
-        identity: &DependencyKey,
-    ) -> Option<Arc<[u8]>> {
+    pub fn get_cached(&self, identity: &DependencyKey) -> Option<Arc<[u8]>> {
         let state = self.lock_state();
 
         if state.dirty.contains(identity) {
@@ -752,17 +679,15 @@ impl IncrementalCompiler {
         }
 
         // Cache only successful, already-verified artifacts.
-        let outcome = self.cache.insert(
-            cache_key,
-            artifact_bytes,
-        );
+        let outcome = self.cache.insert(cache_key, artifact_bytes);
 
-        let artifact = state
-            .artifacts
-            .get_mut(identity)
-            .ok_or_else(|| IncrementalError::UnknownArtifact {
-                identity: identity.as_str().to_owned(),
-            })?;
+        let artifact =
+            state
+                .artifacts
+                .get_mut(identity)
+                .ok_or_else(|| IncrementalError::UnknownArtifact {
+                    identity: identity.as_str().to_owned(),
+                })?;
 
         artifact.fingerprint = Some(fingerprint);
         artifact.status = ArtifactStatus::Clean;
@@ -771,10 +696,7 @@ impl IncrementalCompiler {
 
         match outcome {
             InsertOutcome::Inserted | InsertOutcome::Replaced => {
-                state.cache_keys.insert(
-                    identity.clone(),
-                    cache_key,
-                );
+                state.cache_keys.insert(identity.clone(), cache_key);
             }
 
             InsertOutcome::RejectedDisabled
@@ -826,10 +748,7 @@ impl IncrementalCompiler {
     // -------------------------------------------------------------------------
 
     /// Mark an artifact dirty.
-    pub fn mark_dirty(
-        &self,
-        identity: &DependencyKey,
-    ) -> IncrementalResult<()> {
+    pub fn mark_dirty(&self, identity: &DependencyKey) -> IncrementalResult<()> {
         let mut state = self.lock_state();
 
         if !state.graph.contains_node(identity) {
@@ -850,8 +769,7 @@ impl IncrementalCompiler {
     pub fn mark_all_dirty(&self) {
         let mut state = self.lock_state();
 
-        let identities: Vec<DependencyKey> =
-            state.artifacts.keys().cloned().collect();
+        let identities: Vec<DependencyKey> = state.artifacts.keys().cloned().collect();
 
         for identity in identities {
             mark_dirty(&mut state, &identity);
@@ -860,21 +778,14 @@ impl IncrementalCompiler {
 
     /// Return whether an artifact is dirty.
     #[must_use]
-    pub fn is_dirty(
-        &self,
-        identity: &DependencyKey,
-    ) -> bool {
+    pub fn is_dirty(&self, identity: &DependencyKey) -> bool {
         self.lock_state().dirty.contains(identity)
     }
 
     /// Return all dirty artifact identities in deterministic order.
     #[must_use]
     pub fn dirty_artifacts(&self) -> Vec<DependencyKey> {
-        self.lock_state()
-            .dirty
-            .iter()
-            .cloned()
-            .collect()
+        self.lock_state().dirty.iter().cloned().collect()
     }
 
     /// Number of dirty artifacts.
@@ -893,26 +804,16 @@ impl IncrementalCompiler {
     ///
     /// The graph removal itself is delegated to the canonical dependency
     /// graph implementation.
-    pub fn remove_artifact(
-        &self,
-        identity: &DependencyKey,
-    ) -> IncrementalResult<bool> {
+    pub fn remove_artifact(&self, identity: &DependencyKey) -> IncrementalResult<bool> {
         let mut state = self.lock_state();
 
         if !state.graph.contains_node(identity) {
             return Ok(false);
         }
 
-        let plan = self.planner.plan(
-            &state.graph,
-            identity,
-        )?;
+        let plan = self.planner.plan(&state.graph, identity)?;
 
-        apply_plan_locked(
-            &mut state,
-            &self.cache,
-            plan,
-        )?;
+        apply_plan_locked(&mut state, &self.cache, plan)?;
 
         if let Some(cache_key) = state.cache_keys.remove(identity) {
             self.cache.invalidate(&cache_key);
@@ -942,10 +843,7 @@ impl IncrementalCompiler {
 // Internal helpers
 // -----------------------------------------------------------------------------
 
-fn ensure_artifact(
-    state: &mut CoordinatorState,
-    identity: &DependencyKey,
-) {
+fn ensure_artifact(state: &mut CoordinatorState, identity: &DependencyKey) {
     state
         .artifacts
         .entry(identity.clone())
@@ -958,10 +856,7 @@ fn ensure_artifact(
     state.dirty.insert(identity.clone());
 }
 
-fn mark_dirty(
-    state: &mut CoordinatorState,
-    identity: &DependencyKey,
-) {
+fn mark_dirty(state: &mut CoordinatorState, identity: &DependencyKey) {
     ensure_artifact(state, identity);
 
     if let Some(artifact) = state.artifacts.get_mut(identity) {
@@ -984,16 +879,14 @@ fn apply_plan_locked(
         });
     }
 
-    let affected: Vec<DependencyKey> =
-        plan.invalidated().to_vec();
+    let affected: Vec<DependencyKey> = plan.invalidated().to_vec();
 
     let mut invalidated_cache_entries = 0usize;
 
     for identity in &affected {
         if let Some(cache_key) = state.cache_keys.remove(identity) {
             if cache.invalidate(&cache_key) {
-                invalidated_cache_entries =
-                    invalidated_cache_entries.saturating_add(1);
+                invalidated_cache_entries = invalidated_cache_entries.saturating_add(1);
             }
         }
 
@@ -1047,9 +940,7 @@ mod tests {
 
         assert!(compiler.is_dirty(&key));
 
-        let artifact = compiler
-            .artifact(&key)
-            .expect("artifact state");
+        let artifact = compiler.artifact(&key).expect("artifact state");
 
         assert_eq!(artifact.status(), ArtifactStatus::Dirty);
         assert_eq!(artifact.fingerprint(), None);
@@ -1083,24 +974,14 @@ mod tests {
             .register_artifact("semantic:main")
             .expect("semantic");
 
-        let ir = compiler
-            .register_artifact("ir:main")
-            .expect("IR");
+        let ir = compiler.register_artifact("ir:main").expect("IR");
 
         compiler
-            .add_dependency(
-                &semantic,
-                &source,
-                DependencyKind::Source,
-            )
+            .add_dependency(&semantic, &source, DependencyKind::Source)
             .expect("semantic dependency");
 
         compiler
-            .add_dependency(
-                &ir,
-                &semantic,
-                DependencyKind::Semantic,
-            )
+            .add_dependency(&ir, &semantic, DependencyKind::Semantic)
             .expect("IR dependency");
 
         let plan = compiler
@@ -1124,32 +1005,18 @@ mod tests {
             .register_artifact("semantic:main")
             .expect("semantic");
 
-        let ir = compiler
-            .register_artifact("ir:main")
-            .expect("IR");
+        let ir = compiler.register_artifact("ir:main").expect("IR");
 
         compiler
-            .add_dependency(
-                &semantic,
-                &source,
-                DependencyKind::Source,
-            )
+            .add_dependency(&semantic, &source, DependencyKind::Source)
             .expect("dependency");
 
         compiler
-            .add_dependency(
-                &ir,
-                &semantic,
-                DependencyKind::Semantic,
-            )
+            .add_dependency(&ir, &semantic, DependencyKind::Semantic)
             .expect("dependency");
 
         compiler
-            .apply_invalidation(
-                compiler
-                    .plan_invalidation(&source)
-                    .expect("plan"),
-            )
+            .apply_invalidation(compiler.plan_invalidation(&source).expect("plan"))
             .expect("apply");
 
         assert!(compiler.is_dirty(&source));
@@ -1209,11 +1076,7 @@ mod tests {
             .expect("second");
 
         let plan = compiler
-            .plan_invalidation_many(vec![
-                first.clone(),
-                second.clone(),
-                first.clone(),
-            ])
+            .plan_invalidation_many(vec![first.clone(), second.clone(), first.clone()])
             .expect("multi-root plan");
 
         assert!(plan.contains(&first));
@@ -1225,8 +1088,7 @@ mod tests {
     fn unknown_artifacts_are_not_silently_accepted() {
         let compiler = coordinator();
 
-        let unknown = DependencyKey::new("source:unknown.zm")
-            .expect("valid identity");
+        let unknown = DependencyKey::new("source:unknown.zm").expect("valid identity");
 
         assert!(compiler.plan_invalidation(&unknown).is_err());
     }
@@ -1246,11 +1108,8 @@ mod tests {
     fn removing_unknown_artifact_is_idempotent() {
         let compiler = coordinator();
 
-        let key = DependencyKey::new("source:missing.zm")
-            .expect("identity");
+        let key = DependencyKey::new("source:missing.zm").expect("identity");
 
-        assert!(!compiler
-            .remove_artifact(&key)
-            .expect("removal"));
+        assert!(!compiler.remove_artifact(&key).expect("removal"));
     }
 }

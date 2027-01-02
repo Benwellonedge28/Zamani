@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -197,17 +196,10 @@ use std::any::Any;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::jit::engine::{
-    CompiledJitArtifact,
-    JitCancellation,
-    JitCompilationRequest,
-    JitCompilerBridge,
-    JitCacheKey,
+    CompiledJitArtifact, JitCacheKey, JitCancellation, JitCompilationRequest, JitCompilerBridge,
 };
 
 // ============================================================================
@@ -226,40 +218,32 @@ const COMPONENT: &str = "zur.jit.compiler_bridge";
 ///
 /// No arbitrary identifier-length or namespace-depth ceiling
 /// is introduced.
-fn validate_identity(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identity(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(bridge_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(bridge_error(format!("{description} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(bridge_error(
-            format!("{description} contains surrounding whitespace"),
-        ));
+        return Err(bridge_error(format!(
+            "{description} contains surrounding whitespace"
+        )));
     }
 
     let mut segment_count = 0usize;
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(bridge_error(
-                format!("{description} contains an empty namespace segment"),
-            ));
+            return Err(bridge_error(format!(
+                "{description} contains an empty namespace segment"
+            )));
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
-            return Err(bridge_error(
-                format!("{description} contains an invalid character"),
-            ));
+            return Err(bridge_error(format!(
+                "{description} contains an invalid character"
+            )));
         }
 
         if segment.starts_with('-')
@@ -267,35 +251,28 @@ fn validate_identity(
             || segment.ends_with('-')
             || segment.ends_with('_')
         {
-            return Err(bridge_error(
-                format!("{description} contains an invalid segment boundary"),
-            ));
+            return Err(bridge_error(format!(
+                "{description} contains an invalid segment boundary"
+            )));
         }
 
         segment_count += 1;
     }
 
     if segment_count < 2 {
-        return Err(bridge_error(
-            format!("{description} must be namespaced"),
-        ));
+        return Err(bridge_error(format!("{description} must be namespaced")));
     }
 
     Ok(())
 }
 
 /// Construct a structured compiler bridge error.
-fn bridge_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::configuration(message)
-        .with_component(COMPONENT)
+fn bridge_error(message: impl Into<String>) -> ZurError {
+    ZurError::configuration(message).with_component(COMPONENT)
 }
 
 /// Construct a structured compiler compatibility error.
-fn compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn compatibility_error(message: impl Into<String>) -> ZurError {
     ZurError::compatibility(message)
         .with_component(COMPONENT)
         .with_operation("validate_compiler_output")
@@ -303,11 +280,9 @@ fn compatibility_error(
 
 /// Construct a cancellation error.
 fn cancellation_error() -> ZurError {
-    ZurError::cancelled(
-        "JIT compilation was cancelled",
-    )
-    .with_component(COMPONENT)
-    .with_operation("compile")
+    ZurError::cancelled("JIT compilation was cancelled")
+        .with_component(COMPONENT)
+        .with_operation("compile")
 }
 
 // ============================================================================
@@ -333,9 +308,7 @@ fn cancellation_error() -> ZurError {
 ///
 /// The payload is not automatically executable merely because
 /// it implements this trait.
-pub trait JitArtifactPayload:
-    Any + fmt::Debug + Send + Sync
-{
+pub trait JitArtifactPayload: Any + fmt::Debug + Send + Sync {
     /// Expose the concrete payload for safe typed inspection.
     fn as_any(&self) -> &dyn Any;
 }
@@ -374,20 +347,11 @@ pub struct CanonicalCompilerOutput {
 }
 
 impl fmt::Debug for CanonicalCompilerOutput {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("CanonicalCompilerOutput")
-            .field(
-                "provider_identity",
-                &self.provider_identity,
-            )
-            .field(
-                "format_identity",
-                &self.format_identity,
-            )
+            .field("provider_identity", &self.provider_identity)
+            .field("format_identity", &self.format_identity)
             .field("payload", &self.payload)
             .finish()
     }
@@ -408,15 +372,9 @@ impl CanonicalCompilerOutput {
         let provider_identity = provider_identity.into();
         let format_identity = format_identity.into();
 
-        validate_identity(
-            &provider_identity,
-            "backend provider identity",
-        )?;
+        validate_identity(&provider_identity, "backend provider identity")?;
 
-        validate_identity(
-            &format_identity,
-            "artifact format identity",
-        )?;
+        validate_identity(&format_identity, "artifact format identity")?;
 
         Ok(Self {
             provider_identity,
@@ -445,9 +403,7 @@ impl CanonicalCompilerOutput {
 
     /// Clone the shared payload handle.
     #[must_use]
-    pub fn clone_payload(
-        &self,
-    ) -> Arc<dyn JitArtifactPayload> {
+    pub fn clone_payload(&self) -> Arc<dyn JitArtifactPayload> {
         Arc::clone(&self.payload)
     }
 }
@@ -491,9 +447,7 @@ impl CanonicalCompilerOutput {
 /// The compiler's concrete API is intentionally not guessed:
 /// the existing repository does not yet expose one universal
 /// typed JIT compilation entry point for every IR domain.
-pub trait CanonicalJitCompilerPipeline:
-    Send + Sync
-{
+pub trait CanonicalJitCompilerPipeline: Send + Sync {
     /// Compile one validated compiler-owned unit.
     ///
     /// The returned output must originate from an actual
@@ -534,20 +488,14 @@ pub struct CompilerJitArtifact {
 }
 
 impl fmt::Debug for CompilerJitArtifact {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("CompilerJitArtifact")
             .field("cache_key", &self.cache_key)
             .field("domain_identity", &self.domain_identity)
             .field("provider_identity", &self.provider_identity)
             .field("format_identity", &self.format_identity)
-            .field(
-                "compiler_contract_version",
-                &self.compiler_contract_version,
-            )
+            .field("compiler_contract_version", &self.compiler_contract_version)
             .field("payload", &self.payload)
             .finish()
     }
@@ -565,21 +513,14 @@ impl CompilerJitArtifact {
         request: &JitCompilationRequest,
         output: CanonicalCompilerOutput,
     ) -> ZurResult<Self> {
-        validate_identity(
-            request.domain_identity(),
-            "computational domain identity",
-        )?;
+        validate_identity(request.domain_identity(), "computational domain identity")?;
 
-        let compiler_contract_version =
-            request.unit().compiler_contract_version();
+        let compiler_contract_version = request.unit().compiler_contract_version();
 
         if compiler_contract_version.is_empty()
-            || compiler_contract_version.trim()
-                != compiler_contract_version
+            || compiler_contract_version.trim() != compiler_contract_version
         {
-            return Err(compatibility_error(
-                "invalid compiler contract version",
-            ));
+            return Err(compatibility_error("invalid compiler contract version"));
         }
 
         Ok(Self {
@@ -591,8 +532,7 @@ impl CompilerJitArtifact {
 
             format_identity: output.format_identity,
 
-            compiler_contract_version:
-                compiler_contract_version.to_owned(),
+            compiler_contract_version: compiler_contract_version.to_owned(),
 
             payload: output.payload,
         })
@@ -676,10 +616,7 @@ pub struct CompilerBridge {
 }
 
 impl fmt::Debug for CompilerBridge {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("CompilerBridge")
             .finish_non_exhaustive()
@@ -690,17 +627,13 @@ impl CompilerBridge {
     /// Construct the bridge using an explicitly supplied
     /// canonical compiler pipeline.
     #[must_use]
-    pub fn new(
-        pipeline: Arc<dyn CanonicalJitCompilerPipeline>,
-    ) -> Self {
+    pub fn new(pipeline: Arc<dyn CanonicalJitCompilerPipeline>) -> Self {
         Self { pipeline }
     }
 
     /// Borrow the configured canonical compiler pipeline.
     #[must_use]
-    pub fn pipeline(
-        &self,
-    ) -> &Arc<dyn CanonicalJitCompilerPipeline> {
+    pub fn pipeline(&self) -> &Arc<dyn CanonicalJitCompilerPipeline> {
         &self.pipeline
     }
 }
@@ -721,19 +654,13 @@ impl JitCompilerBridge for CompilerBridge {
             return Err(cancellation_error());
         }
 
-        let output = self.pipeline.compile_unit(
-            request,
-            cancellation,
-        )?;
+        let output = self.pipeline.compile_unit(request, cancellation)?;
 
         if cancellation.is_cancelled() {
             return Err(cancellation_error());
         }
 
-        let artifact = CompilerJitArtifact::from_compilation(
-            request,
-            output,
-        )?;
+        let artifact = CompilerJitArtifact::from_compilation(request, output)?;
 
         if cancellation.is_cancelled() {
             return Err(cancellation_error());
@@ -752,16 +679,10 @@ mod tests {
     use super::*;
 
     use crate::zur::jit::engine::{
-        JitCompilationReason,
-        JitCompilationUnit,
-        JitCacheKey,
-        NeverCancelled,
+        JitCacheKey, JitCompilationReason, JitCompilationUnit, NeverCancelled,
     };
 
-    use std::sync::atomic::{
-        AtomicBool,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     #[derive(Debug)]
     struct TestCompilationUnit;
@@ -800,9 +721,7 @@ mod tests {
                 return Err(cancellation_error());
             }
 
-            if self.cancelled_during_compilation.load(
-                Ordering::Acquire,
-            ) {
+            if self.cancelled_during_compilation.load(Ordering::Acquire) {
                 return Err(cancellation_error());
             }
 
@@ -830,10 +749,7 @@ mod tests {
     fn request() -> JitCompilationRequest {
         JitCompilationRequest::new(
             Arc::new(TestCompilationUnit),
-            JitCacheKey::new(
-                "sha256:0123456789abcdef",
-            )
-            .expect("valid test cache key"),
+            JitCacheKey::new("sha256:0123456789abcdef").expect("valid test cache key"),
             JitCompilationReason::Baseline,
         )
         .expect("valid compilation request")
@@ -841,80 +757,39 @@ mod tests {
 
     fn pipeline() -> Arc<TestPipeline> {
         Arc::new(TestPipeline {
-            cancelled_during_compilation:
-                AtomicBool::new(false),
+            cancelled_during_compilation: AtomicBool::new(false),
         })
     }
 
     #[test]
     fn validates_namespaced_provider_identity() {
-        assert!(
-            validate_identity(
-                "zamani.native.backend",
-                "provider",
-            )
-            .is_ok()
-        );
+        assert!(validate_identity("zamani.native.backend", "provider",).is_ok());
 
-        assert!(
-            validate_identity(
-                "vendor.extension.backend",
-                "provider",
-            )
-            .is_ok()
-        );
+        assert!(validate_identity("vendor.extension.backend", "provider",).is_ok());
     }
 
     #[test]
     fn rejects_unqualified_provider_identity() {
-        assert!(
-            validate_identity(
-                "backend",
-                "provider",
-            )
-            .is_err()
-        );
+        assert!(validate_identity("backend", "provider",).is_err());
     }
 
     #[test]
     fn rejects_empty_provider_identity() {
-        assert!(
-            validate_identity(
-                "",
-                "provider",
-            )
-            .is_err()
-        );
+        assert!(validate_identity("", "provider",).is_err());
     }
 
     #[test]
     fn rejects_empty_artifact_format() {
-        let result = CanonicalCompilerOutput::new(
-            "zamani.test.backend",
-            "",
-            Arc::new(vec![1u8]),
-        );
+        let result = CanonicalCompilerOutput::new("zamani.test.backend", "", Arc::new(vec![1u8]));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn accepts_open_ended_domain_identifiers() {
-        assert!(
-            validate_identity(
-                "future.photonics",
-                "domain",
-            )
-            .is_ok()
-        );
+        assert!(validate_identity("future.photonics", "domain",).is_ok());
 
-        assert!(
-            validate_identity(
-                "vendor.neuromorphic.extension",
-                "domain",
-            )
-            .is_ok()
-        );
+        assert!(validate_identity("vendor.neuromorphic.extension", "domain",).is_ok());
     }
 
     #[test]
@@ -930,75 +805,44 @@ mod tests {
         )
         .expect("valid compiler output");
 
-        let artifact = CompilerJitArtifact::from_compilation(
-            &request,
-            output,
-        )
-        .expect("valid artifact");
+        let artifact =
+            CompilerJitArtifact::from_compilation(&request, output).expect("valid artifact");
 
-        assert_eq!(
-            artifact.cache_key(),
-            request.cache_key(),
-        );
+        assert_eq!(artifact.cache_key(), request.cache_key(),);
 
-        assert_eq!(
-            artifact.domain_identity(),
-            request.domain_identity(),
-        );
+        assert_eq!(artifact.domain_identity(), request.domain_identity(),);
 
-        assert_eq!(
-            artifact.provider_identity(),
-            "zamani.test.backend",
-        );
+        assert_eq!(artifact.provider_identity(), "zamani.test.backend",);
 
-        assert_eq!(
-            artifact.format_identity(),
-            "zamani.test.executable",
-        );
+        assert_eq!(artifact.format_identity(), "zamani.test.executable",);
 
-        assert_eq!(
-            artifact.compiler_contract_version(),
-            "1.0.0",
-        );
+        assert_eq!(artifact.compiler_contract_version(), "1.0.0",);
     }
 
     #[test]
     fn bridge_delegates_to_canonical_pipeline() {
         let pipeline = pipeline();
 
-        let bridge = CompilerBridge::new(
-            pipeline.clone(),
-        );
+        let bridge = CompilerBridge::new(pipeline.clone());
 
-        let result = bridge.compile(
-            &request(),
-            &NeverCancelled,
-        );
+        let result = bridge.compile(&request(), &NeverCancelled);
 
         assert!(result.is_ok());
 
         let artifact = result.expect("compilation succeeds");
 
-        assert_eq!(
-            artifact.provider_identity(),
-            "zamani.test.backend",
-        );
+        assert_eq!(artifact.provider_identity(), "zamani.test.backend",);
     }
 
     #[test]
     fn bridge_rejects_pre_cancelled_compilation() {
-        let bridge = CompilerBridge::new(
-            pipeline(),
-        );
+        let bridge = CompilerBridge::new(pipeline());
 
         let cancellation = TestCancellation {
             cancelled: AtomicBool::new(true),
         };
 
-        let result = bridge.compile(
-            &request(),
-            &cancellation,
-        );
+        let result = bridge.compile(&request(), &cancellation);
 
         assert!(result.is_err());
     }
@@ -1029,14 +873,9 @@ mod tests {
             }
         }
 
-        let bridge = CompilerBridge::new(
-            Arc::new(CancellingPipeline),
-        );
+        let bridge = CompilerBridge::new(Arc::new(CancellingPipeline));
 
-        let result = bridge.compile(
-            &request(),
-            &CancelAfterPipeline,
-        );
+        let result = bridge.compile(&request(), &CancelAfterPipeline);
 
         assert!(result.is_err());
     }
@@ -1060,10 +899,7 @@ mod tests {
             .downcast_ref::<TestCompilerPayload>()
             .expect("original payload type is preserved");
 
-        assert_eq!(
-            concrete.content,
-            vec![10, 20, 30],
-        );
+        assert_eq!(concrete.content, vec![10, 20, 30],);
     }
 
     #[test]
@@ -1076,23 +912,12 @@ mod tests {
                 _request: &JitCompilationRequest,
                 _cancellation: &dyn JitCancellation,
             ) -> ZurResult<CanonicalCompilerOutput> {
-                Err(
-                    ZurError::configuration(
-                        "canonical compiler failed",
-                    )
-                )
+                Err(ZurError::configuration("canonical compiler failed"))
             }
         }
 
-        let bridge = CompilerBridge::new(
-            Arc::new(FailingPipeline),
-        );
+        let bridge = CompilerBridge::new(Arc::new(FailingPipeline));
 
-        assert!(
-            bridge.compile(
-                &request(),
-                &NeverCancelled,
-            ).is_err()
-        );
+        assert!(bridge.compile(&request(), &NeverCancelled,).is_err());
     }
 }

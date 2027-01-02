@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,11 +124,7 @@ use std::sync::Arc;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // ============================================================================
 // IDENTIFICATION
@@ -160,59 +155,33 @@ pub const FLUSH_STDERR_OPERATION: &str = "io.console.flush_stderr";
 /// Converts an operating-system I/O error into a Zamani error.
 ///
 /// The original operating-system error is preserved as the causal source.
-fn convert_io_error(
-    error: io::Error,
-    operation: &'static str,
-) -> Error {
+fn convert_io_error(error: io::Error, operation: &'static str) -> Error {
     let kind = match error.kind() {
-        io::ErrorKind::PermissionDenied => {
-            ErrorKind::PermissionDenied
-        }
+        io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
 
-        io::ErrorKind::NotFound => {
-            ErrorKind::NotFound
-        }
+        io::ErrorKind::NotFound => ErrorKind::NotFound,
 
-        io::ErrorKind::AlreadyExists => {
-            ErrorKind::AlreadyExists
-        }
+        io::ErrorKind::AlreadyExists => ErrorKind::AlreadyExists,
 
-        io::ErrorKind::InvalidInput => {
-            ErrorKind::InvalidInput
-        }
+        io::ErrorKind::InvalidInput => ErrorKind::InvalidInput,
 
-        io::ErrorKind::InvalidData => {
-            ErrorKind::InvalidData
-        }
+        io::ErrorKind::InvalidData => ErrorKind::InvalidData,
 
-        io::ErrorKind::TimedOut => {
-            ErrorKind::TimedOut
-        }
+        io::ErrorKind::TimedOut => ErrorKind::TimedOut,
 
-        io::ErrorKind::WouldBlock => {
-            ErrorKind::ResourceUnavailable
-        }
+        io::ErrorKind::WouldBlock => ErrorKind::ResourceUnavailable,
 
-        io::ErrorKind::OutOfMemory => {
-            ErrorKind::ResourceUnavailable
-        }
+        io::ErrorKind::OutOfMemory => ErrorKind::ResourceUnavailable,
 
-        io::ErrorKind::Interrupted => {
-            ErrorKind::Io
-        }
+        io::ErrorKind::Interrupted => ErrorKind::Io,
 
-        _ => {
-            ErrorKind::Io
-        }
+        _ => ErrorKind::Io,
     };
 
-    Error::new(
-        kind,
-        error.to_string(),
-    )
-    .in_component(COMPONENT)
-    .during_operation(operation)
-    .with_source(error)
+    Error::new(kind, error.to_string())
+        .in_component(COMPONENT)
+        .during_operation(operation)
+        .with_source(error)
 }
 
 // ============================================================================
@@ -259,10 +228,7 @@ pub trait ConsoleBackend: Send + Sync {
     ///
     /// Returns a structured error when input fails or cancellation
     /// is requested.
-    fn read_line(
-        &self,
-        context: &OperationContext,
-    ) -> Result<Option<String>>;
+    fn read_line(&self, context: &OperationContext) -> Result<Option<String>>;
 
     /// Writes complete UTF-8 text to standard output.
     ///
@@ -276,11 +242,7 @@ pub trait ConsoleBackend: Send + Sync {
     ///
     /// Returns a structured error when output fails or cancellation
     /// is requested.
-    fn write_stdout(
-        &self,
-        text: &str,
-        context: &OperationContext,
-    ) -> Result<()>;
+    fn write_stdout(&self, text: &str, context: &OperationContext) -> Result<()>;
 
     /// Writes complete UTF-8 text to standard error.
     ///
@@ -291,11 +253,7 @@ pub trait ConsoleBackend: Send + Sync {
     ///
     /// Returns a structured error when output fails or cancellation
     /// is requested.
-    fn write_stderr(
-        &self,
-        text: &str,
-        context: &OperationContext,
-    ) -> Result<()>;
+    fn write_stderr(&self, text: &str, context: &OperationContext) -> Result<()>;
 
     /// Flushes standard output.
     ///
@@ -345,10 +303,7 @@ impl HostConsoleBackend {
 }
 
 impl ConsoleBackend for HostConsoleBackend {
-    fn read_line(
-        &self,
-        context: &OperationContext,
-    ) -> Result<Option<String>> {
+    fn read_line(&self, context: &OperationContext) -> Result<Option<String>> {
         context.check_cancelled()?;
 
         let stdin = io::stdin();
@@ -360,12 +315,7 @@ impl ConsoleBackend for HostConsoleBackend {
 
             locked_input
                 .read_line(&mut input)
-                .map_err(|error| {
-                    convert_io_error(
-                        error,
-                        READ_LINE_OPERATION,
-                    )
-                })?
+                .map_err(|error| convert_io_error(error, READ_LINE_OPERATION))?
         };
 
         if amount == 0 {
@@ -375,11 +325,7 @@ impl ConsoleBackend for HostConsoleBackend {
         Ok(Some(input))
     }
 
-    fn write_stdout(
-        &self,
-        text: &str,
-        context: &OperationContext,
-    ) -> Result<()> {
+    fn write_stdout(&self, text: &str, context: &OperationContext) -> Result<()> {
         context.check_cancelled()?;
 
         let stdout = io::stdout();
@@ -388,19 +334,10 @@ impl ConsoleBackend for HostConsoleBackend {
 
         locked_output
             .write_all(text.as_bytes())
-            .map_err(|error| {
-                convert_io_error(
-                    error,
-                    WRITE_STDOUT_OPERATION,
-                )
-            })
+            .map_err(|error| convert_io_error(error, WRITE_STDOUT_OPERATION))
     }
 
-    fn write_stderr(
-        &self,
-        text: &str,
-        context: &OperationContext,
-    ) -> Result<()> {
+    fn write_stderr(&self, text: &str, context: &OperationContext) -> Result<()> {
         context.check_cancelled()?;
 
         let stderr = io::stderr();
@@ -409,12 +346,7 @@ impl ConsoleBackend for HostConsoleBackend {
 
         locked_error
             .write_all(text.as_bytes())
-            .map_err(|error| {
-                convert_io_error(
-                    error,
-                    WRITE_STDERR_OPERATION,
-                )
-            })
+            .map_err(|error| convert_io_error(error, WRITE_STDERR_OPERATION))
     }
 
     fn flush_stdout(&self) -> Result<()> {
@@ -424,12 +356,7 @@ impl ConsoleBackend for HostConsoleBackend {
 
         locked_output
             .flush()
-            .map_err(|error| {
-                convert_io_error(
-                    error,
-                    FLUSH_STDOUT_OPERATION,
-                )
-            })
+            .map_err(|error| convert_io_error(error, FLUSH_STDOUT_OPERATION))
     }
 
     fn flush_stderr(&self) -> Result<()> {
@@ -439,12 +366,7 @@ impl ConsoleBackend for HostConsoleBackend {
 
         locked_error
             .flush()
-            .map_err(|error| {
-                convert_io_error(
-                    error,
-                    FLUSH_STDERR_OPERATION,
-                )
-            })
+            .map_err(|error| convert_io_error(error, FLUSH_STDERR_OPERATION))
     }
 }
 
@@ -503,18 +425,12 @@ impl Console {
     where
         B: ConsoleBackend + 'static,
     {
-        Self::with_backend_and_context(
-            backend,
-            OperationContext::builder().build(),
-        )
+        Self::with_backend_and_context(backend, OperationContext::builder().build())
     }
 
     /// Creates a console with an explicit provider and context.
     #[must_use]
-    pub fn with_backend_and_context<B>(
-        backend: B,
-        context: OperationContext,
-    ) -> Self
+    pub fn with_backend_and_context<B>(backend: B, context: OperationContext) -> Self
     where
         B: ConsoleBackend + 'static,
     {
@@ -533,10 +449,7 @@ impl Console {
         backend: Arc<dyn ConsoleBackend>,
         context: OperationContext,
     ) -> Self {
-        Self {
-            backend,
-            context,
-        }
+        Self { backend, context }
     }
 
     /// Returns the operation context.
@@ -584,9 +497,7 @@ impl Console {
     /// Other characters, including internal whitespace, are preserved.
     ///
     /// EOF is represented by `Ok(None)`.
-    pub fn read_line_without_terminator(
-        &self,
-    ) -> Result<Option<String>> {
+    pub fn read_line_without_terminator(&self) -> Result<Option<String>> {
         let Some(mut line) = self.read_line()? else {
             return Ok(None);
         };
@@ -610,16 +521,10 @@ impl Console {
     /// return an error.
     ///
     /// Writing does not implicitly flush the output.
-    pub fn write_stdout(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_stdout(&self, text: &str) -> Result<()> {
         self.context.check_cancelled()?;
 
-        self.backend.write_stdout(
-            text,
-            &self.context,
-        )
+        self.backend.write_stdout(text, &self.context)
     }
 
     /// Writes text followed by a newline to standard output.
@@ -630,10 +535,7 @@ impl Console {
     /// first write is not rolled back.
     ///
     /// The output is not implicitly flushed.
-    pub fn write_line(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_line(&self, text: &str) -> Result<()> {
         self.write_stdout(text)?;
 
         self.write_stdout("\n")
@@ -642,25 +544,16 @@ impl Console {
     /// Writes text to standard error.
     ///
     /// The output is not implicitly flushed.
-    pub fn write_stderr(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_stderr(&self, text: &str) -> Result<()> {
         self.context.check_cancelled()?;
 
-        self.backend.write_stderr(
-            text,
-            &self.context,
-        )
+        self.backend.write_stderr(text, &self.context)
     }
 
     /// Writes text followed by a newline to standard error.
     ///
     /// The output is not implicitly flushed.
-    pub fn write_error_line(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_error_line(&self, text: &str) -> Result<()> {
         self.write_stderr(text)?;
 
         self.write_stderr("\n")
@@ -681,20 +574,14 @@ impl Console {
     }
 
     /// Writes text and then flushes standard output.
-    pub fn write_stdout_and_flush(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_stdout_and_flush(&self, text: &str) -> Result<()> {
         self.write_stdout(text)?;
 
         self.flush_stdout()
     }
 
     /// Writes text and then flushes standard error.
-    pub fn write_stderr_and_flush(
-        &self,
-        text: &str,
-    ) -> Result<()> {
+    pub fn write_stderr_and_flush(&self, text: &str) -> Result<()> {
         self.write_stderr(text)?;
 
         self.flush_stderr()
@@ -709,41 +596,27 @@ impl Console {
     ///
     /// Call `write_stdout` with existing text when avoiding an
     /// additional formatting allocation is preferable.
-    pub fn write_stdout_fmt(
-        &self,
-        arguments: fmt::Arguments<'_>,
-    ) -> Result<()> {
+    pub fn write_stdout_fmt(&self, arguments: fmt::Arguments<'_>) -> Result<()> {
         let mut output = String::new();
 
-        fmt::write(&mut output, arguments)
-            .map_err(|error| {
-                Error::new(
-                    ErrorKind::Internal,
-                    error.to_string(),
-                )
+        fmt::write(&mut output, arguments).map_err(|error| {
+            Error::new(ErrorKind::Internal, error.to_string())
                 .in_component(COMPONENT)
                 .during_operation(WRITE_STDOUT_OPERATION)
-            })?;
+        })?;
 
         self.write_stdout(&output)
     }
 
     /// Writes formatted text to standard error.
-    pub fn write_stderr_fmt(
-        &self,
-        arguments: fmt::Arguments<'_>,
-    ) -> Result<()> {
+    pub fn write_stderr_fmt(&self, arguments: fmt::Arguments<'_>) -> Result<()> {
         let mut output = String::new();
 
-        fmt::write(&mut output, arguments)
-            .map_err(|error| {
-                Error::new(
-                    ErrorKind::Internal,
-                    error.to_string(),
-                )
+        fmt::write(&mut output, arguments).map_err(|error| {
+            Error::new(ErrorKind::Internal, error.to_string())
                 .in_component(COMPONENT)
                 .during_operation(WRITE_STDERR_OPERATION)
-            })?;
+        })?;
 
         self.write_stderr(&output)
     }
@@ -756,10 +629,7 @@ impl Default for Console {
 }
 
 impl fmt::Debug for Console {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Console")
             .field("context", &self.context)
@@ -849,58 +719,37 @@ mod tests {
     }
 
     impl MemoryConsoleBackend {
-        fn with_input(
-            lines: impl IntoIterator<Item = String>,
-        ) -> Self {
+        fn with_input(lines: impl IntoIterator<Item = String>) -> Self {
             Self {
-                input: Mutex::new(
-                    lines.into_iter().collect(),
-                ),
+                input: Mutex::new(lines.into_iter().collect()),
                 stdout: Mutex::new(String::new()),
                 stderr: Mutex::new(String::new()),
             }
         }
 
         fn stdout_contents(&self) -> String {
-            self.stdout
-                .lock()
-                .expect("stdout lock")
-                .clone()
+            self.stdout.lock().expect("stdout lock").clone()
         }
 
         fn stderr_contents(&self) -> String {
-            self.stderr
-                .lock()
-                .expect("stderr lock")
-                .clone()
+            self.stderr.lock().expect("stderr lock").clone()
         }
     }
 
     impl ConsoleBackend for MemoryConsoleBackend {
-        fn read_line(
-            &self,
-            context: &OperationContext,
-        ) -> Result<Option<String>> {
+        fn read_line(&self, context: &OperationContext) -> Result<Option<String>> {
             context.check_cancelled()?;
 
-            Ok(
-                self.input
-                    .lock()
-                    .map_err(|_| {
-                        Error::new(
-                            ErrorKind::Concurrency,
-                            "memory console input lock poisoned",
-                        )
-                    })?
-                    .pop_front(),
-            )
+            Ok(self
+                .input
+                .lock()
+                .map_err(|_| {
+                    Error::new(ErrorKind::Concurrency, "memory console input lock poisoned")
+                })?
+                .pop_front())
         }
 
-        fn write_stdout(
-            &self,
-            text: &str,
-            context: &OperationContext,
-        ) -> Result<()> {
+        fn write_stdout(&self, text: &str, context: &OperationContext) -> Result<()> {
             context.check_cancelled()?;
 
             self.stdout
@@ -916,11 +765,7 @@ mod tests {
             Ok(())
         }
 
-        fn write_stderr(
-            &self,
-            text: &str,
-            context: &OperationContext,
-        ) -> Result<()> {
+        fn write_stderr(&self, text: &str, context: &OperationContext) -> Result<()> {
             context.check_cancelled()?;
 
             self.stderr
@@ -954,65 +799,38 @@ mod tests {
 
     #[test]
     fn console_supports_injected_backend() {
-        let backend = Arc::new(
-            MemoryConsoleBackend::default(),
-        );
+        let backend = Arc::new(MemoryConsoleBackend::default());
 
-        let console = Console::with_shared_backend(
-            backend.clone(),
-            OperationContext::default(),
-        );
+        let console = Console::with_shared_backend(backend.clone(), OperationContext::default());
 
         console.write_stdout("Zamani").unwrap();
 
-        assert_eq!(
-            backend.stdout_contents(),
-            "Zamani",
-        );
+        assert_eq!(backend.stdout_contents(), "Zamani",);
     }
 
     #[test]
     fn console_reads_lines() {
-        let backend = MemoryConsoleBackend::with_input([
-            "first\n".to_owned(),
-            "second\n".to_owned(),
-        ]);
+        let backend =
+            MemoryConsoleBackend::with_input(["first\n".to_owned(), "second\n".to_owned()]);
 
         let console = Console::with_backend(backend);
 
-        assert_eq!(
-            console.read_line().unwrap(),
-            Some("first\n".to_owned()),
-        );
+        assert_eq!(console.read_line().unwrap(), Some("first\n".to_owned()),);
 
-        assert_eq!(
-            console.read_line().unwrap(),
-            Some("second\n".to_owned()),
-        );
+        assert_eq!(console.read_line().unwrap(), Some("second\n".to_owned()),);
 
-        assert_eq!(
-            console.read_line().unwrap(),
-            None,
-        );
+        assert_eq!(console.read_line().unwrap(), None,);
     }
 
     #[test]
     fn console_distinguishes_empty_line_from_eof() {
-        let backend = MemoryConsoleBackend::with_input([
-            "\n".to_owned(),
-        ]);
+        let backend = MemoryConsoleBackend::with_input(["\n".to_owned()]);
 
         let console = Console::with_backend(backend);
 
-        assert_eq!(
-            console.read_line().unwrap(),
-            Some("\n".to_owned()),
-        );
+        assert_eq!(console.read_line().unwrap(), Some("\n".to_owned()),);
 
-        assert_eq!(
-            console.read_line().unwrap(),
-            None,
-        );
+        assert_eq!(console.read_line().unwrap(), None,);
     }
 
     #[test]
@@ -1026,94 +844,60 @@ mod tests {
         let console = Console::with_backend(backend);
 
         assert_eq!(
-            console
-                .read_line_without_terminator()
-                .unwrap(),
+            console.read_line_without_terminator().unwrap(),
             Some("Zamani".to_owned()),
         );
 
         assert_eq!(
-            console
-                .read_line_without_terminator()
-                .unwrap(),
+            console.read_line_without_terminator().unwrap(),
             Some("Portable".to_owned()),
         );
 
         assert_eq!(
-            console
-                .read_line_without_terminator()
-                .unwrap(),
+            console.read_line_without_terminator().unwrap(),
             Some("Last".to_owned()),
         );
     }
 
     #[test]
     fn console_writes_output() {
-        let backend = Arc::new(
-            MemoryConsoleBackend::default(),
-        );
+        let backend = Arc::new(MemoryConsoleBackend::default());
 
-        let console = Console::with_shared_backend(
-            backend.clone(),
-            OperationContext::default(),
-        );
+        let console = Console::with_shared_backend(backend.clone(), OperationContext::default());
 
         console.write_stdout("Hello").unwrap();
         console.write_line(" Zamani").unwrap();
 
-        assert_eq!(
-            backend.stdout_contents(),
-            "Hello Zamani\n",
-        );
+        assert_eq!(backend.stdout_contents(), "Hello Zamani\n",);
     }
 
     #[test]
     fn console_writes_error_output() {
-        let backend = Arc::new(
-            MemoryConsoleBackend::default(),
-        );
+        let backend = Arc::new(MemoryConsoleBackend::default());
 
-        let console = Console::with_shared_backend(
-            backend.clone(),
-            OperationContext::default(),
-        );
+        let console = Console::with_shared_backend(backend.clone(), OperationContext::default());
 
         console.write_error_line("Failure").unwrap();
 
-        assert_eq!(
-            backend.stderr_contents(),
-            "Failure\n",
-        );
+        assert_eq!(backend.stderr_contents(), "Failure\n",);
     }
 
     #[test]
     fn console_supports_formatted_output() {
-        let backend = Arc::new(
-            MemoryConsoleBackend::default(),
-        );
+        let backend = Arc::new(MemoryConsoleBackend::default());
 
-        let console = Console::with_shared_backend(
-            backend.clone(),
-            OperationContext::default(),
-        );
+        let console = Console::with_shared_backend(backend.clone(), OperationContext::default());
 
         console
-            .write_stdout_fmt(
-                format_args!("Value: {}", 42),
-            )
+            .write_stdout_fmt(format_args!("Value: {}", 42))
             .unwrap();
 
-        assert_eq!(
-            backend.stdout_contents(),
-            "Value: 42",
-        );
+        assert_eq!(backend.stdout_contents(), "Value: 42",);
     }
 
     #[test]
     fn console_supports_flush() {
-        let console = Console::with_backend(
-            MemoryConsoleBackend::default(),
-        );
+        let console = Console::with_backend(MemoryConsoleBackend::default());
 
         assert!(console.flush_stdout().is_ok());
         assert!(console.flush_stderr().is_ok());
@@ -1125,10 +909,7 @@ mod tests {
 
         let cloned = console.clone();
 
-        assert_eq!(
-            console.is_cancelled(),
-            cloned.is_cancelled(),
-        );
+        assert_eq!(console.is_cancelled(), cloned.is_cancelled(),);
     }
 
     #[test]

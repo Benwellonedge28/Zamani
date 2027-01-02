@@ -341,7 +341,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM ASTs.
+//! - `OpenQASM` ASTs.
 //!
 //! ## Integration contract
 //!
@@ -581,9 +581,7 @@ impl fmt::Display for SpawnExpressionError {
             }
 
             Self::SelfReferentialExpression => {
-                formatter.write_str(
-                    "spawn expression cannot directly reference itself",
-                )
+                formatter.write_str("spawn expression cannot directly reference itself")
             }
         }
     }
@@ -621,12 +619,7 @@ impl SpawnExpression {
     /// The caller supplies the node identity because identity allocation is
     /// owned by the AST construction layer.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        expression: NodeId,
-    ) -> Self {
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata, expression: NodeId) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::SpawnExpression),
@@ -644,47 +637,47 @@ impl SpawnExpression {
     /// If its kind is not `CoreNodeKind::SpawnExpression`,
     /// [`Self::validate_structure`] reports the mismatch.
     #[must_use]
-    pub fn from_node(node: Node, expression: NodeId) -> Self {
+    pub const fn from_node(node: Node, expression: NodeId) -> Self {
         Self { node, expression }
     }
 
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span of this spawn expression.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this node's source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -692,17 +685,14 @@ impl SpawnExpression {
     ///
     /// Returns the previous metadata.
     #[inline]
-    pub fn replace_metadata(
-        &mut self,
-        metadata: NodeMetadata,
-    ) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         self.node.replace_metadata(metadata)
     }
 
     /// Returns the AST identity of the spawned expression.
     #[inline]
     #[must_use]
-    pub fn expression(&self) -> NodeId {
+    pub const fn expression(&self) -> NodeId {
         self.expression
     }
 
@@ -715,13 +705,13 @@ impl SpawnExpression {
     ///
     /// Returns the previous child ID.
     #[inline]
-    pub fn replace_expression(&mut self, expression: NodeId) -> NodeId {
+    pub const fn replace_expression(&mut self, expression: NodeId) -> NodeId {
         std::mem::replace(&mut self.expression, expression)
     }
 
     /// Sets the spawned-expression reference.
     #[inline]
-    pub fn set_expression(&mut self, expression: NodeId) {
+    pub const fn set_expression(&mut self, expression: NodeId) {
         self.expression = expression;
     }
 
@@ -772,9 +762,7 @@ impl SpawnExpression {
     ///
     /// No allocation or recursive traversal occurs.
     #[inline]
-    pub fn child_node_ids(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         core::iter::once(self.expression)
     }
 
@@ -794,6 +782,10 @@ impl SpawnExpression {
     /// to an existing AST node.
     ///
     /// The AST graph validator owns that responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpawnExpressionError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> SpawnExpressionResult<()> {
         let expected = Self::expected_node_kind();
 
@@ -804,9 +796,7 @@ impl SpawnExpression {
         }
 
         if self.expression == self.id() {
-            return Err(
-                SpawnExpressionError::SelfReferentialExpression,
-            );
+            return Err(SpawnExpressionError::SelfReferentialExpression);
         }
 
         Ok(())
@@ -854,11 +844,7 @@ impl fmt::Display for SpawnExpression {
     /// The child is represented by its `NodeId`; this method deliberately does
     /// not pretend to reconstruct source text from the local node alone.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "spawn <node {:?}>",
-            self.expression
-        )
+        write!(formatter, "spawn <node {:?}>", self.expression)
     }
 }
 
@@ -867,30 +853,26 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
 
     fn node_id(value: u64) -> NodeId {
         NodeId::new(value).expect("test NodeId must be non-zero")
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 10)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            10,
+        )
+        .expect("ordered test span")
     }
 
     fn metadata() -> NodeMetadata {
         NodeMetadata::default()
     }
 
-    fn spawn_expression(
-        id: u64,
-        expression: u64,
-    ) -> SpawnExpression {
-        SpawnExpression::new(
-            node_id(id),
-            span(),
-            metadata(),
-            node_id(expression),
-        )
+    fn spawn_expression(id: u64, expression: u64) -> SpawnExpression {
+        SpawnExpression::new(node_id(id), span(), metadata(), node_id(expression))
     }
 
     #[test]
@@ -932,8 +914,7 @@ mod tests {
     fn child_iteration_is_deterministic() {
         let expression = spawn_expression(10, 20);
 
-        let children: Vec<NodeId> =
-            expression.child_node_ids().collect();
+        let children: Vec<NodeId> = expression.child_node_ids().collect();
 
         assert_eq!(children, vec![node_id(20)]);
     }
@@ -975,8 +956,7 @@ mod tests {
             metadata(),
         );
 
-        let expression =
-            SpawnExpression::from_node(node, node_id(2));
+        let expression = SpawnExpression::from_node(node, node_id(2));
 
         assert!(matches!(
             expression.validate_structure(),
@@ -994,15 +974,14 @@ mod tests {
 
     #[test]
     fn source_span_is_preserved() {
-        let source_span =
-            Span::new(SourceId::new(7), 11, 19);
+        let source_span = Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(7),
+            11,
+            19,
+        )
+        .expect("ordered test span");
 
-        let expression = SpawnExpression::new(
-            node_id(1),
-            source_span.clone(),
-            metadata(),
-            node_id(2),
-        );
+        let expression = SpawnExpression::new(node_id(1), source_span, metadata(), node_id(2));
 
         assert_eq!(expression.span(), &source_span);
     }
@@ -1011,12 +990,7 @@ mod tests {
     fn metadata_is_preserved() {
         let metadata = NodeMetadata::default();
 
-        let expression = SpawnExpression::new(
-            node_id(1),
-            span(),
-            metadata.clone(),
-            node_id(2),
-        );
+        let expression = SpawnExpression::new(node_id(1), span(), metadata.clone(), node_id(2));
 
         assert_eq!(expression.metadata(), &metadata);
     }
@@ -1025,8 +999,7 @@ mod tests {
     fn expression_reference_can_be_replaced() {
         let mut expression = spawn_expression(1, 2);
 
-        let previous =
-            expression.replace_expression(node_id(3));
+        let previous = expression.replace_expression(node_id(3));
 
         assert_eq!(previous, node_id(2));
         assert_eq!(expression.expression(), node_id(3));
@@ -1048,10 +1021,7 @@ mod tests {
         let (node, child) = expression.into_parts();
 
         assert_eq!(node.id(), node_id(1));
-        assert_eq!(
-            node.kind(),
-            &NodeKind::core(CoreNodeKind::SpawnExpression)
-        );
+        assert_eq!(node.kind(), &NodeKind::core(CoreNodeKind::SpawnExpression));
         assert_eq!(child, node_id(2));
     }
 
@@ -1062,10 +1032,7 @@ mod tests {
             SPAWN_EXPRESSION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            SpawnExpression::kind_name(),
-            "zamani:spawn-expression"
-        );
+        assert_eq!(SpawnExpression::kind_name(), "zamani:spawn-expression");
     }
 
     #[test]
@@ -1075,23 +1042,17 @@ mod tests {
         let node: &dyn AstNode = &expression;
 
         assert_eq!(node.id(), node_id(1));
-        assert_eq!(
-            node.kind(),
-            &NodeKind::core(CoreNodeKind::SpawnExpression)
-        );
+        assert_eq!(node.kind(), &NodeKind::core(CoreNodeKind::SpawnExpression));
     }
 
     #[test]
     fn serde_round_trip_preserves_structure() {
         let expression = spawn_expression(100, 200);
 
-        let encoded =
-            serde_json::to_string(&expression)
-                .expect("spawn expression must serialize");
+        let encoded = serde_json::to_string(&expression).expect("spawn expression must serialize");
 
         let decoded: SpawnExpression =
-            serde_json::from_str(&encoded)
-                .expect("spawn expression must deserialize");
+            serde_json::from_str(&encoded).expect("spawn expression must deserialize");
 
         assert_eq!(expression, decoded);
     }
@@ -1100,9 +1061,6 @@ mod tests {
     fn display_is_structural_and_deterministic() {
         let expression = spawn_expression(100, 200);
 
-        assert_eq!(
-            expression.to_string(),
-            "spawn <node NodeId(200)>"
-        );
+        assert_eq!(expression.to_string(), "spawn <node NodeId(200)>");
     }
 }

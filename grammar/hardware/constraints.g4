@@ -460,7 +460,7 @@ hardwareConstraintDeclaration
     : hardwareConstraintAnnotation*
       hardwareConstraintVisibility?
       hardwareConstraintModifier*
-      K_CONSTRAINT
+      CONSTRAINT
       IDENTIFIER
       hardwareConstraintParameters?
       hardwareConstraintBody
@@ -483,7 +483,7 @@ hardwareConstraintDeclaration
  */
 
 hardwareConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareConstraintBody
     ;
 
@@ -537,10 +537,10 @@ hardwareConstraintMember
  */
 
 hardwareConstraintVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 
@@ -550,11 +550,11 @@ hardwareConstraintVisibility
  */
 
 hardwareConstraintModifier
-    : K_STATIC
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -589,10 +589,10 @@ hardwareConstraintAnnotationArguments
 hardwareConstraintAnnotationArgument
     : hardwareConstraintValue
     | hardwareConstraintQualifiedName
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | CHAR_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
+    | CHAR
     ;
 
 
@@ -606,14 +606,14 @@ hardwareConstraintAnnotationArgument
  */
 
 hardwareConstraintParameters
-    : LT
+    : LESS
       hardwareConstraintParameter
       (
           COMMA
           hardwareConstraintParameter
       )*
       COMMA?
-      GT
+      GREATER
     ;
 
 hardwareConstraintParameter
@@ -639,7 +639,7 @@ hardwareConstraintParameter
  */
 
 hardwareConstraintRequirement
-    : K_REQUIRES
+    : REQUIRES
       hardwareConstraintCondition
       SEMICOLON
     ;
@@ -660,7 +660,7 @@ hardwareConstraintRequirement
  */
 
 hardwareConstraintCapability
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareConstraintReference
       (
           hardwareConstraintRelation
@@ -686,7 +686,7 @@ hardwareConstraintCapability
  */
 
 hardwareConstraintResource
-    : K_RESOURCE
+    : RESOURCE
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -704,7 +704,7 @@ hardwareConstraintResource
  */
 
 hardwareConstraintTarget
-    : K_TARGET
+    : TARGET
       hardwareConstraintReference
       (
           hardwareConstraintRelation
@@ -724,7 +724,7 @@ hardwareConstraintTarget
  */
 
 hardwareConstraintTopology
-    : K_TOPOLOGY
+    : TOPOLOGY
       (
           hardwareConstraintReference
       )?
@@ -747,7 +747,7 @@ hardwareConstraintTopologyMember
  */
 
 hardwareConstraintPlacement
-    : K_PLACEMENT
+    : PLACEMENT_KW
       (
           hardwareConstraintReference
       )?
@@ -770,7 +770,7 @@ hardwareConstraintPlacementMember
  */
 
 hardwareConstraintTiming
-    : K_TIMING
+    : TIMING
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -784,7 +784,7 @@ hardwareConstraintTiming
  */
 
 hardwareConstraintPerformance
-    : K_PERFORMANCE
+    : PERFORMANCE
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -800,7 +800,7 @@ hardwareConstraintPerformance
  */
 
 hardwareConstraintScalability
-    : K_SCALABILITY
+    : SCALABILITY
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -814,7 +814,7 @@ hardwareConstraintScalability
  */
 
 hardwareConstraintPortability
-    : K_PORTABILITY
+    : PORTABILITY
       hardwareConstraintReference
       (
           hardwareConstraintRelation
@@ -835,7 +835,7 @@ hardwareConstraintPortability
  */
 
 hardwareConstraintReliability
-    : K_RELIABILITY
+    : RELIABILITY
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -849,7 +849,7 @@ hardwareConstraintReliability
  */
 
 hardwareConstraintPower
-    : K_POWER
+    : POWER
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -863,7 +863,7 @@ hardwareConstraintPower
  */
 
 hardwareConstraintEnergy
-    : K_ENERGY
+    : ENERGY
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -881,7 +881,7 @@ hardwareConstraintEnergy
  */
 
 hardwareConstraintSynthesis
-    : K_SYNTHESIS
+    : SYNTHESIS
       hardwareConstraintReference
       (
           hardwareConstraintRelation
@@ -897,7 +897,7 @@ hardwareConstraintSynthesis
  */
 
 hardwareConstraintInterface
-    : K_INTERFACE
+    : INTERFACE
       hardwareConstraintReference
       hardwareConstraintRelation
       hardwareConstraintValue
@@ -917,7 +917,7 @@ hardwareConstraintInterface
  */
 
 hardwareConstraintImplementation
-    : K_IMPLEMENTATION
+    : IMPLEMENTATION
       hardwareConstraintReference
       (
           hardwareConstraintRelation
@@ -973,7 +973,7 @@ hardwareConstraintProperty
  */
 
 hardwareConstraintNested
-    : K_CONSTRAINT
+    : CONSTRAINT
       IDENTIFIER?
       hardwareConstraintBody
     ;
@@ -1027,9 +1027,9 @@ hardwareConstraintRelation
     : ASSIGN
     | EQUAL_EQUAL
     | NOT_EQUAL
-    | LESS_THAN
+    | LESS
     | LESS_EQUAL
-    | GREATER_THAN
+    | GREATER
     | GREATER_EQUAL
     ;
 
@@ -1042,8 +1042,8 @@ hardwareConstraintRelation
 hardwareConstraintLogicalOperator
     : LOGICAL_AND
     | LOGICAL_OR
-    | K_AND
-    | K_OR
+    | AND
+    | OR
     ;
 
 
@@ -1142,12 +1142,12 @@ hardwareConstraintExpressionSuffix
 
 hardwareConstraintPrimary
     : hardwareConstraintQualifiedName
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
-    | K_TRUE
-    | K_FALSE
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
+    | TRUE
+    | FALSE
     | LPAREN
       hardwareConstraintExpression
       RPAREN

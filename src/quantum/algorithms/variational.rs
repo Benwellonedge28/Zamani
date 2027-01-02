@@ -89,28 +89,14 @@ use crate::quantum::ir::QuantumCircuit;
 
 use super::error::{AlgorithmError, Result};
 
-pub use super::objective::{
-    Objective,
-    ObjectiveDirection,
-    ObjectiveStatistics,
-};
+pub use super::objective::{Objective, ObjectiveDirection, ObjectiveStatistics};
 
 pub use super::optimizer::{
-    ConvergenceStatus,
-    GradientDescent,
-    OptimizationConfig,
-    OptimizationResult,
-    OptimizationStatistics,
-    OptimizationStep,
-    Optimizer,
+    ConvergenceStatus, GradientDescent, OptimizationConfig, OptimizationResult,
+    OptimizationStatistics, OptimizationStep, Optimizer,
 };
 
-use super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    ParameterVector,
-};
+use super::types::{AlgorithmId, AlgorithmMetadata, AlgorithmVersion, ParameterVector};
 
 /// Backward-compatible name for the canonical parameter vector.
 ///
@@ -118,8 +104,7 @@ use super::types::{
 pub type Parameters = ParameterVector;
 
 /// Stable semantic version of the generic variational orchestration contract.
-pub const VARIATIONAL_VERSION: AlgorithmVersion =
-    AlgorithmVersion::new(1, 0, 0);
+pub const VARIATIONAL_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 
 // =============================================================================
 // Ansatz
@@ -132,12 +117,24 @@ pub const VARIATIONAL_VERSION: AlgorithmVersion =
 /// simulator, QPU, hardware topology, credentials, or transport.
 pub trait Ansatz {
     /// Returns the number of classical parameters accepted by this ansatz.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn parameter_count(&self) -> Result<usize>;
 
     /// Builds a logical Quantum IR circuit from validated parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn build(&self, parameters: &ParameterVector) -> Result<QuantumCircuit>;
 
     /// Performs ansatz-local validation independent of a parameter vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `parameter_count` fails.
     fn validate(&self) -> Result<()> {
         let parameter_count = self.parameter_count()?;
 
@@ -184,10 +181,11 @@ where
     A: Ansatz,
 {
     /// Creates and fully validates a variational problem.
-    pub fn new(
-        ansatz: A,
-        initial_parameters: ParameterVector,
-    ) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: required dimensions do not agree; or when `validate`, `require_non_empty` or `parameter_count` fails.
+    pub fn new(ansatz: A, initial_parameters: ParameterVector) -> Result<Self> {
         ansatz.validate()?;
         initial_parameters.validate()?;
         initial_parameters.require_non_empty()?;
@@ -201,10 +199,9 @@ where
                 expected,
                 actual_name: "initial parameter count".to_string(),
                 actual,
-                message:
-                    "variational ansatz and initial parameter vector \
+                message: "variational ansatz and initial parameter vector \
                      dimensions must match"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
@@ -216,17 +213,21 @@ where
 
     /// Returns the immutable ansatz.
     #[must_use]
-    pub fn ansatz(&self) -> &A {
+    pub const fn ansatz(&self) -> &A {
         &self.ansatz
     }
 
     /// Returns the immutable initial parameters.
     #[must_use]
-    pub fn initial_parameters(&self) -> &ParameterVector {
+    pub const fn initial_parameters(&self) -> &ParameterVector {
         &self.initial_parameters
     }
 
     /// Returns the validated number of classical parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn parameter_count(&self) -> Result<usize> {
         self.ansatz.parameter_count()
     }
@@ -235,6 +236,10 @@ where
     ///
     /// This is the explicit integration point between generic variational
     /// orchestration and the canonical Quantum IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the built value is invalid.
     pub fn build_initial_circuit(&self) -> Result<QuantumCircuit> {
         self.ansatz.build(&self.initial_parameters)
     }
@@ -245,7 +250,7 @@ where
 // =============================================================================
 
 /// Policy controlling one generic variational optimization invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct VariationalConfig {
     /// Canonical classical optimization policy.
     pub optimization: OptimizationConfig,
@@ -255,17 +260,12 @@ pub struct VariationalConfig {
     pub require_convergence: bool,
 }
 
-impl Default for VariationalConfig {
-    fn default() -> Self {
-        Self {
-            optimization: OptimizationConfig::default(),
-            require_convergence: false,
-        }
-    }
-}
-
 impl VariationalConfig {
     /// Validates the complete variational policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<()> {
         self.optimization.validate()
     }
@@ -286,10 +286,7 @@ pub struct VariationalStatistics {
 }
 
 impl VariationalStatistics {
-    fn from_run(
-        optimization: &OptimizationResult,
-        objective: ObjectiveStatistics,
-    ) -> Self {
+    fn from_run(optimization: &OptimizationResult, objective: ObjectiveStatistics) -> Self {
         Self {
             optimization: optimization.statistics.clone(),
             objective,
@@ -332,29 +329,33 @@ impl VariationalResult {
 
     /// Returns the final parameter vector.
     #[must_use]
-    pub fn parameters(&self) -> &ParameterVector {
+    pub const fn parameters(&self) -> &ParameterVector {
         &self.optimization.parameters
     }
 
     /// Returns the best parameter vector.
     #[must_use]
-    pub fn best_parameters(&self) -> &ParameterVector {
+    pub const fn best_parameters(&self) -> &ParameterVector {
         &self.optimization.best_parameters
     }
 
     /// Returns the final objective value.
     #[must_use]
-    pub fn objective(&self) -> super::types::ObjectiveValue {
+    pub const fn objective(&self) -> super::types::ObjectiveValue {
         self.optimization.objective
     }
 
     /// Returns the best objective value observed.
     #[must_use]
-    pub fn best_objective(&self) -> super::types::ObjectiveValue {
+    pub const fn best_objective(&self) -> super::types::ObjectiveValue {
         self.optimization.best_objective
     }
 
     /// Validates the complete result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.metadata.algorithm != AlgorithmId::Variational {
             return Err(AlgorithmError::internal_invariant(
@@ -374,9 +375,7 @@ impl VariationalResult {
 
         self.optimization.validate()?;
 
-        if self.statistics.optimization
-            != self.optimization.statistics
-        {
+        if self.statistics.optimization != self.optimization.statistics {
             return Err(AlgorithmError::internal_invariant(
                 "variational_statistics_optimization",
                 "variational statistics must match optimizer statistics",
@@ -408,10 +407,7 @@ impl Default for VariationalAlgorithm<GradientDescent> {
         Self {
             optimizer: GradientDescent::new(),
             config: VariationalConfig::default(),
-            metadata: AlgorithmMetadata::new(
-                AlgorithmId::Variational,
-                VARIATIONAL_VERSION,
-            ),
+            metadata: AlgorithmMetadata::new(AlgorithmId::Variational, VARIATIONAL_VERSION),
         }
     }
 }
@@ -421,30 +417,27 @@ where
     O: Optimizer,
 {
     /// Creates a validated variational orchestrator.
-    pub fn new(
-        optimizer: O,
-        config: VariationalConfig,
-    ) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
+    pub fn new(optimizer: O, config: VariationalConfig) -> Result<Self> {
         config.validate()?;
 
         Ok(Self {
             optimizer,
             config,
-            metadata: AlgorithmMetadata::new(
-                AlgorithmId::Variational,
-                VARIATIONAL_VERSION,
-            ),
+            metadata: AlgorithmMetadata::new(AlgorithmId::Variational, VARIATIONAL_VERSION),
         })
     }
 
     /// Associates an implementation identifier with result metadata.
-    pub fn with_implementation<S: Into<String>>(
-        mut self,
-        implementation: S,
-    ) -> Result<Self> {
-        self.metadata = self
-            .metadata
-            .with_implementation(implementation)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `with_implementation` fails.
+    pub fn with_implementation<S: Into<String>>(mut self, implementation: S) -> Result<Self> {
+        self.metadata = self.metadata.with_implementation(implementation)?;
 
         Ok(self)
     }
@@ -466,6 +459,10 @@ where
     /// This is the low-level integration point used by specialized algorithms
     /// such as VQE and QAOA. The objective remains responsible for converting
     /// parameters into quantum execution when required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate`, `require_non_empty` or `optimize` fails.
     pub fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -476,11 +473,9 @@ where
 
         let direction = objective.direction();
 
-        let optimization = self.optimizer.optimize(
-            objective,
-            initial,
-            &self.config.optimization,
-        )?;
+        let optimization =
+            self.optimizer
+                .optimize(objective, initial, &self.config.optimization)?;
 
         optimization.validate()?;
 
@@ -489,18 +484,13 @@ where
         let result = VariationalResult {
             metadata: self.metadata.clone(),
             direction,
-            statistics: VariationalStatistics::from_run(
-                &optimization,
-                objective_statistics,
-            ),
+            statistics: VariationalStatistics::from_run(&optimization, objective_statistics),
             optimization,
         };
 
         result.validate()?;
 
-        if self.config.require_convergence
-            && !result.converged()
-        {
+        if self.config.require_convergence && !result.converged() {
             return Err(AlgorithmError::convergence_failure(
                 AlgorithmId::Variational.as_str(),
                 None,
@@ -519,6 +509,10 @@ where
     /// The ansatz is validated by `VariationalProblem`. The objective remains
     /// the execution-aware component, so this method does not execute the
     /// initial circuit merely to validate the problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: required dimensions do not agree; or when `parameter_count` fails.
     pub fn solve<A>(
         &mut self,
         problem: &VariationalProblem<A>,
@@ -532,22 +526,15 @@ where
 
         if expected != actual {
             return Err(AlgorithmError::DimensionMismatch {
-                expected_name:
-                    "ansatz parameter count".to_string(),
+                expected_name: "ansatz parameter count".to_string(),
                 expected,
-                actual_name:
-                    "initial parameter count".to_string(),
+                actual_name: "initial parameter count".to_string(),
                 actual,
-                message:
-                    "variational problem dimensions changed after validation"
-                        .to_string(),
+                message: "variational problem dimensions changed after validation".to_string(),
             });
         }
 
-        self.optimize(
-            objective,
-            problem.initial_parameters().clone(),
-        )
+        self.optimize(objective, problem.initial_parameters().clone())
     }
 }
 
@@ -558,8 +545,7 @@ where
 /// Backward-compatible name for [`VariationalAlgorithm`].
 ///
 /// Existing callers can migrate without retaining a second implementation.
-pub type VariationalOptimizer<O = GradientDescent> =
-    VariationalAlgorithm<O>;
+pub type VariationalOptimizer<O = GradientDescent> = VariationalAlgorithm<O>;
 
 // =============================================================================
 // Tests
@@ -575,9 +561,7 @@ mod tests {
         fn evaluate(
             &mut self,
             parameters: &ParameterVector,
-        ) -> Result<
-            super::super::objective::ObjectiveEvaluation,
-        > {
+        ) -> Result<super::super::objective::ObjectiveEvaluation> {
             let x = parameters.get(0).ok_or_else(|| {
                 AlgorithmError::invalid_input(
                     "parameters",
@@ -585,15 +569,9 @@ mod tests {
                 )
             })?;
 
-            let value =
-                super::super::types::ObjectiveValue::new(
-                    (x - 2.0).powi(2),
-                )?;
+            let value = super::super::types::ObjectiveValue::new((x - 2.0).powi(2))?;
 
-            super::super::objective::ObjectiveEvaluation::classical(
-                value,
-                1,
-            )
+            super::super::objective::ObjectiveEvaluation::classical(value, 1)
         }
     }
 
@@ -605,19 +583,11 @@ mod tests {
             Ok(1)
         }
 
-        fn build(
-            &self,
-            _parameters: &ParameterVector,
-        ) -> Result<QuantumCircuit> {
-            Err(
-                AlgorithmError::UnsupportedOperation {
-                    operation:
-                        "test_ansatz_build".to_string(),
-                    message:
-                        "the unit test does not require circuit construction"
-                            .to_string(),
-                },
-            )
+        fn build(&self, _parameters: &ParameterVector) -> Result<QuantumCircuit> {
+            Err(AlgorithmError::UnsupportedOperation {
+                operation: "test_ansatz_build".to_string(),
+                message: "the unit test does not require circuit construction".to_string(),
+            })
         }
     }
 
@@ -625,15 +595,12 @@ mod tests {
     fn problem_rejects_dimension_mismatch() {
         let result = VariationalProblem::new(
             OneParameterAnsatz,
-            ParameterVector::new(vec![0.0, 1.0])
-                .unwrap(),
+            ParameterVector::new(vec![0.0, 1.0]).unwrap(),
         );
 
         assert!(matches!(
             result,
-            Err(
-                AlgorithmError::DimensionMismatch { .. }
-            )
+            Err(AlgorithmError::DimensionMismatch { .. })
         ));
     }
 
@@ -641,8 +608,7 @@ mod tests {
     fn problem_rejects_empty_parameters() {
         let result = VariationalProblem::new(
             OneParameterAnsatz,
-            ParameterVector::new(Vec::new())
-                .unwrap(),
+            ParameterVector::new(Vec::new()).unwrap(),
         );
 
         assert!(result.is_err());
@@ -650,9 +616,7 @@ mod tests {
 
     #[test]
     fn deterministic_gradient_descent_is_reproducible() {
-        let parameters =
-            ParameterVector::new(vec![0.0])
-                .unwrap();
+        let parameters = ParameterVector::new(vec![0.0]).unwrap();
 
         let config = VariationalConfig {
             optimization: OptimizationConfig {
@@ -661,8 +625,7 @@ mod tests {
                 max_iterations: 500,
                 gradient_epsilon: 1.0e-6,
                 patience: 50,
-                objective_improvement_tolerance:
-                    1.0e-10,
+                objective_improvement_tolerance: 1.0e-10,
                 max_parameter_magnitude: 1.0e6,
                 max_objective_evaluations: 10_000,
                 max_gradient_evaluations: 1_000,
@@ -672,56 +635,25 @@ mod tests {
             require_convergence: true,
         };
 
-        let mut first =
-            VariationalAlgorithm::new(
-                GradientDescent::new(),
-                config.clone(),
-            )
-            .unwrap();
+        let mut first = VariationalAlgorithm::new(GradientDescent::new(), config.clone()).unwrap();
 
-        let mut second =
-            VariationalAlgorithm::new(
-                GradientDescent::new(),
-                config,
-            )
-            .unwrap();
+        let mut second = VariationalAlgorithm::new(GradientDescent::new(), config).unwrap();
 
-        let mut objective_one =
-            QuadraticObjective;
+        let mut objective_one = QuadraticObjective;
 
-        let mut objective_two =
-            QuadraticObjective;
+        let mut objective_two = QuadraticObjective;
 
         let result_one = first
-            .optimize(
-                &mut objective_one,
-                parameters.clone(),
-            )
+            .optimize(&mut objective_one, parameters.clone())
             .unwrap();
 
-        let result_two = second
-            .optimize(
-                &mut objective_two,
-                parameters,
-            )
-            .unwrap();
+        let result_two = second.optimize(&mut objective_two, parameters).unwrap();
 
         assert_eq!(result_one, result_two);
 
-        assert!(
-            (result_one
-                .best_parameters()
-                .get(0)
-                .unwrap()
-                - 2.0)
-                .abs()
-                < 1.0e-3
-        );
+        assert!((result_one.best_parameters().get(0).unwrap() - 2.0).abs() < 1.0e-3);
 
-        assert!(
-            result_one.best_objective().get()
-                < 1.0e-5
-        );
+        assert!(result_one.best_objective().get() < 1.0e-5);
 
         assert!(result_one.converged());
     }
@@ -736,27 +668,15 @@ mod tests {
             require_convergence: true,
         };
 
-        let mut algorithm =
-            VariationalAlgorithm::new(
-                GradientDescent::new(),
-                config,
-            )
-            .unwrap();
+        let mut algorithm = VariationalAlgorithm::new(GradientDescent::new(), config).unwrap();
 
-        let mut objective =
-            QuadraticObjective;
+        let mut objective = QuadraticObjective;
 
-        let result = algorithm.optimize(
-            &mut objective,
-            ParameterVector::new(vec![0.0])
-                .unwrap(),
-        );
+        let result = algorithm.optimize(&mut objective, ParameterVector::new(vec![0.0]).unwrap());
 
         assert!(matches!(
             result,
-            Err(
-                AlgorithmError::ConvergenceFailure { .. }
-            )
+            Err(AlgorithmError::ConvergenceFailure { .. })
         ));
     }
 
@@ -774,22 +694,12 @@ mod tests {
             require_convergence: false,
         };
 
-        let mut algorithm =
-            VariationalAlgorithm::new(
-                GradientDescent::new(),
-                config,
-            )
-            .unwrap();
+        let mut algorithm = VariationalAlgorithm::new(GradientDescent::new(), config).unwrap();
 
-        let mut objective =
-            QuadraticObjective;
+        let mut objective = QuadraticObjective;
 
         let result = algorithm
-            .optimize(
-                &mut objective,
-                ParameterVector::new(vec![0.0])
-                    .unwrap(),
-            )
+            .optimize(&mut objective, ParameterVector::new(vec![0.0]).unwrap())
             .unwrap();
 
         result.validate().unwrap();
@@ -799,14 +709,8 @@ mod tests {
             result.optimization.statistics
         );
 
-        assert_eq!(
-            result.metadata.algorithm,
-            AlgorithmId::Variational
-        );
+        assert_eq!(result.metadata.algorithm, AlgorithmId::Variational);
 
-        assert_eq!(
-            result.metadata.version,
-            VARIATIONAL_VERSION
-        );
+        assert_eq!(result.metadata.version, VARIATIONAL_VERSION);
     }
 }

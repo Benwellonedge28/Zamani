@@ -74,12 +74,12 @@
 //!               decoding_graph.rs
 //!                       |
 //!                +------+------+
- //!                |             |
+//!                |             |
 //!                v             v
 //!              MWPM       Union-Find
 //!                |             |
 //!                +------+------+
- //!                       |
+//!                       |
 //!                       v
 //!                  Pauli frame
 //!                       |
@@ -201,23 +201,14 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use super::backend::{BackendCapabilities, BackendKind};
+use super::backend::BackendCapabilities;
 use super::cancellation::CancellationToken;
 use super::capabilities::{Capability, CapabilitySet};
-use super::errors::{
-    QecError,
-    QecResult,
-    ResourceKind,
-};
+use super::errors::{QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 use super::syndrome::{
-    MeasurementConfidence,
-    MeasurementRound,
-    MeasurementTimestamp,
-    StabilizerId,
-    Syndrome,
-    SyndromeMeasurement,
-    SyndromeOptions,
+    MeasurementConfidence, MeasurementRound, MeasurementTimestamp, StabilizerId, Syndrome,
+    SyndromeMeasurement, SyndromeOptions,
 };
 
 // ============================================================================
@@ -228,16 +219,13 @@ use super::syndrome::{
 pub const QPU_ADAPTER_VERSION: &str = "1.0.0";
 
 /// Stable operation identifier for hardware syndrome extraction.
-pub const QPU_SYNDROME_EXTRACTION_OPERATION: &str =
-    "qpu.syndrome_extraction";
+pub const QPU_SYNDROME_EXTRACTION_OPERATION: &str = "qpu.syndrome_extraction";
 
 /// Stable operation identifier for circuit submission.
-pub const QPU_CIRCUIT_SUBMISSION_OPERATION: &str =
-    "qpu.circuit_submission";
+pub const QPU_CIRCUIT_SUBMISSION_OPERATION: &str = "qpu.circuit_submission";
 
 /// Stable operation identifier for result retrieval.
-pub const QPU_RESULT_RETRIEVAL_OPERATION: &str =
-    "qpu.result_retrieval";
+pub const QPU_RESULT_RETRIEVAL_OPERATION: &str = "qpu.result_retrieval";
 
 // ============================================================================
 // QPU execution identity
@@ -261,6 +249,10 @@ pub struct QpuIdentity {
 
 impl QpuIdentity {
     /// Creates a validated QPU identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new(
         backend_id: impl Into<String>,
         provider: impl Into<String>,
@@ -271,21 +263,15 @@ impl QpuIdentity {
         let revision = normalize_identifier(revision.into());
 
         if backend_id.is_empty() {
-            return Err(invalid_input(
-                "QPU backend identifier must not be empty",
-            ));
+            return Err(invalid_input("QPU backend identifier must not be empty"));
         }
 
         if provider.is_empty() {
-            return Err(invalid_input(
-                "QPU provider identifier must not be empty",
-            ));
+            return Err(invalid_input("QPU provider identifier must not be empty"));
         }
 
         if revision.is_empty() {
-            return Err(invalid_input(
-                "QPU revision identifier must not be empty",
-            ));
+            return Err(invalid_input("QPU revision identifier must not be empty"));
         }
 
         Ok(Self {
@@ -326,15 +312,10 @@ impl QpuIdentity {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub enum QpuOperation {
     /// Reset a qubit.
-    Reset {
-        qubit: usize,
-    },
+    Reset { qubit: usize },
 
     /// Single-qubit semantic operation.
-    SingleQubit {
-        name: String,
-        qubit: usize,
-    },
+    SingleQubit { name: String, qubit: usize },
 
     /// Two-qubit semantic operation.
     TwoQubit {
@@ -356,7 +337,7 @@ pub enum QpuOperation {
 impl QpuOperation {
     /// Returns the operation's semantic identifier.
     #[must_use]
-    pub fn name(&self) -> &'static str {
+    pub const fn name(&self) -> &'static str {
         match self {
             Self::Reset { .. } => "reset",
             Self::SingleQubit { .. } => "single_qubit",
@@ -385,6 +366,10 @@ pub struct SyndromeExtractionCircuit {
 
 impl SyndromeExtractionCircuit {
     /// Creates a syndrome-extraction circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate_operations` fails.
     pub fn new(
         qubit_count: usize,
         rounds: usize,
@@ -392,15 +377,11 @@ impl SyndromeExtractionCircuit {
         measured_stabilizers: Vec<StabilizerId>,
     ) -> QecResult<Self> {
         if qubit_count == 0 {
-            return Err(invalid_input(
-                "QPU circuit must contain at least one qubit",
-            ));
+            return Err(invalid_input("QPU circuit must contain at least one qubit"));
         }
 
         if rounds == 0 {
-            return Err(invalid_input(
-                "QPU circuit must contain at least one round",
-            ));
+            return Err(invalid_input("QPU circuit must contain at least one round"));
         }
 
         if measured_stabilizers.is_empty() {
@@ -414,17 +395,12 @@ impl SyndromeExtractionCircuit {
         for stabilizer in &measured_stabilizers {
             if !stabilizers.insert(*stabilizer) {
                 return Err(invalid_syndrome(format!(
-                    "duplicate stabilizer {} in QPU circuit",
-                    stabilizer
+                    "duplicate stabilizer {stabilizer} in QPU circuit"
                 )));
             }
         }
 
-        validate_operations(
-            qubit_count,
-            &operations,
-            &stabilizers,
-        )?;
+        validate_operations(qubit_count, &operations, &stabilizers)?;
 
         Ok(Self {
             qubit_count,
@@ -460,7 +436,7 @@ impl SyndromeExtractionCircuit {
 
     /// Number of semantic operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 }
@@ -530,6 +506,10 @@ pub struct QpuExecutionRequest {
 
 impl QpuExecutionRequest {
     /// Creates a validated request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new(
         circuit: SyndromeExtractionCircuit,
         shots: u64,
@@ -552,7 +532,7 @@ impl QpuExecutionRequest {
 
     /// Returns the circuit.
     #[must_use]
-    pub fn circuit(&self) -> &SyndromeExtractionCircuit {
+    pub const fn circuit(&self) -> &SyndromeExtractionCircuit {
         &self.circuit
     }
 
@@ -594,6 +574,10 @@ pub struct QpuExecutionResult {
 
 impl QpuExecutionResult {
     /// Creates a successful result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new(
         request_id: impl Into<String>,
         shots_completed: u64,
@@ -604,9 +588,7 @@ impl QpuExecutionResult {
         let request_id = normalize_identifier(request_id.into());
 
         if request_id.is_empty() {
-            return Err(invalid_input(
-                "QPU request identifier must not be empty",
-            ));
+            return Err(invalid_input("QPU request identifier must not be empty"));
         }
 
         if shots_completed == 0 {
@@ -644,7 +626,7 @@ impl QpuExecutionResult {
 
     /// Returns backend identity.
     #[must_use]
-    pub fn backend_identity(&self) -> &QpuIdentity {
+    pub const fn backend_identity(&self) -> &QpuIdentity {
         &self.backend_identity
     }
 
@@ -672,10 +654,7 @@ pub struct QpuTransportError {
 impl QpuTransportError {
     /// Creates a transport error.
     #[must_use]
-    pub fn new(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             operation: operation.into(),
             message: message.into(),
@@ -696,16 +675,8 @@ impl QpuTransportError {
 }
 
 impl fmt::Display for QpuTransportError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: {}",
-            self.operation,
-            self.message
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}: {}", self.operation, self.message)
     }
 }
 
@@ -740,15 +711,27 @@ impl std::error::Error for QpuTransportError {}
 /// - return measurements for unrequested stabilizers.
 pub trait QpuTransport: Send + Sync {
     /// Returns immutable backend identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn identity(&self) -> QecResult<QpuIdentity>;
 
     /// Returns technical capabilities advertised by the backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn capabilities(&self) -> QecResult<BackendCapabilities>;
 
     /// Submits a validated semantic QEC circuit.
     ///
     /// Submission authority is checked by `QpuAdapter` before this method is
     /// called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuTransportError`] when the input violates this function's preconditions.
     fn submit(
         &self,
         request: &QpuExecutionRequest,
@@ -759,6 +742,10 @@ pub trait QpuTransport: Send + Sync {
     ///
     /// Result-read authority is checked by `QpuAdapter` before this method is
     /// called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QpuTransportError`] when reading fails.
     fn read_results(
         &self,
         request_id: &str,
@@ -790,10 +777,7 @@ pub struct QpuAdapterConfig {
 impl QpuAdapterConfig {
     /// Creates a QPU adapter configuration.
     #[must_use]
-    pub fn new(
-        limits: QecLimits,
-        capabilities: CapabilitySet,
-    ) -> Self {
+    pub const fn new(limits: QecLimits, capabilities: CapabilitySet) -> Self {
         Self {
             limits,
             capabilities,
@@ -803,19 +787,19 @@ impl QpuAdapterConfig {
 
     /// Requires deterministic backend execution.
     #[must_use]
-    pub const fn require_determinism(
-        mut self,
-    ) -> Self {
+    pub const fn require_determinism(mut self) -> Self {
         self.deterministic = true;
         self
     }
 
     /// Validates the adapter policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     pub fn validate(&self) -> QecResult<()> {
         self.limits.validate().map_err(|error| {
-            invalid_input(format!(
-                "invalid QEC limits for QPU adapter: {error}"
-            ))
+            invalid_input(format!("invalid QEC limits for QPU adapter: {error}"))
         })?;
 
         Ok(())
@@ -835,10 +819,7 @@ pub struct QpuAdapter {
 }
 
 impl fmt::Debug for QpuAdapter {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("QpuAdapter")
             .field("config", &self.config)
@@ -848,46 +829,46 @@ impl fmt::Debug for QpuAdapter {
 
 impl QpuAdapter {
     /// Creates an adapter after validating its policy and backend boundary.
-    pub fn new(
-        transport: Arc<dyn QpuTransport>,
-        config: QpuAdapterConfig,
-    ) -> QecResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` or `validate_qpu_backend` fails.
+    pub fn new(transport: Arc<dyn QpuTransport>, config: QpuAdapterConfig) -> QecResult<Self> {
         config.validate()?;
 
-        let capabilities = transport.capabilities().map_err(|error| {
-            qpu_failure(
-                "backend_capabilities",
-                error.to_string(),
-            )
-        })?;
+        let capabilities = transport
+            .capabilities()
+            .map_err(|error| qpu_failure("backend_capabilities", error.to_string()))?;
 
         validate_qpu_backend(&capabilities)?;
 
-        Ok(Self {
-            transport,
-            config,
-        })
+        Ok(Self { transport, config })
     }
 
     /// Returns the adapter configuration.
     #[must_use]
-    pub fn config(&self) -> &QpuAdapterConfig {
+    pub const fn config(&self) -> &QpuAdapterConfig {
         &self.config
     }
 
     /// Returns the physical backend identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn identity(&self) -> QecResult<QpuIdentity> {
-        self.transport.identity().map_err(|error| {
-            qpu_failure(
-                "backend_identity",
-                error.to_string(),
-            )
-        })
+        self.transport
+            .identity()
+            .map_err(|error| qpu_failure("backend_identity", error.to_string()))
     }
 
     /// Performs complete physical syndrome extraction.
     ///
     /// The returned `Syndrome` is ready for decoding-graph construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `preflight_circuit` or `validate_result` fails.
     pub fn extract_syndrome(
         &self,
         circuit: SyndromeExtractionCircuit,
@@ -902,98 +883,60 @@ impl QpuAdapter {
 
         cancellation.check()?;
 
-        let request = QpuExecutionRequest::new(
-            circuit,
-            shots,
-            round,
-            timestamp,
-        )?;
+        let request = QpuExecutionRequest::new(circuit, shots, round, timestamp)?;
 
         let submitted_at = Instant::now();
 
         let request_id = self
             .transport
             .submit(&request, cancellation)
-            .map_err(|error| {
-                qpu_failure(
-                    QPU_CIRCUIT_SUBMISSION_OPERATION,
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| qpu_failure(QPU_CIRCUIT_SUBMISSION_OPERATION, error.to_string()))?;
 
         cancellation.check()?;
 
         let result = self
             .transport
-            .read_results(
-                &request_id,
-                cancellation,
-            )
-            .map_err(|error| {
-                qpu_failure(
-                    QPU_RESULT_RETRIEVAL_OPERATION,
-                    error.to_string(),
-                )
-            })?;
+            .read_results(&request_id, cancellation)
+            .map_err(|error| qpu_failure(QPU_RESULT_RETRIEVAL_OPERATION, error.to_string()))?;
 
         cancellation.check()?;
 
-        self.validate_result(
-            &request,
-            &result,
-            submitted_at.elapsed(),
-        )?;
+        self.validate_result(&request, &result, submitted_at.elapsed())?;
 
         cancellation.check()?;
 
-        self.result_to_syndrome(
-            &request,
-            &result,
-        )
+        self.result_to_syndrome(&request, &result)
     }
 
     /// Performs capability/resource/backend preflight without submitting work.
-    pub fn preflight(
-        &self,
-        circuit: &SyndromeExtractionCircuit,
-        shots: u64,
-    ) -> QecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `preflight_capabilities` fails.
+    pub fn preflight(&self, circuit: &SyndromeExtractionCircuit, shots: u64) -> QecResult<()> {
         self.preflight_capabilities()?;
         self.preflight_circuit(circuit, shots)
     }
 
     /// Returns the backend technical capabilities.
-    pub fn backend_capabilities(
-        &self,
-    ) -> QecResult<BackendCapabilities> {
-        self.transport.capabilities().map_err(|error| {
-            qpu_failure(
-                "backend_capabilities",
-                error.to_string(),
-            )
-        })
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
+    pub fn backend_capabilities(&self) -> QecResult<BackendCapabilities> {
+        self.transport
+            .capabilities()
+            .map_err(|error| qpu_failure("backend_capabilities", error.to_string()))
     }
 
     fn preflight_capabilities(&self) -> QecResult<()> {
-        require_capability(
-            &self.config.capabilities,
-            Capability::QpuAccess,
-        )?;
+        require_capability(&self.config.capabilities, Capability::QpuAccess)?;
 
-        require_capability(
-            &self.config.capabilities,
-            Capability::QpuSubmit,
-        )?;
+        require_capability(&self.config.capabilities, Capability::QpuSubmit)?;
 
-        require_capability(
-            &self.config.capabilities,
-            Capability::QpuReadResults,
-        )?;
+        require_capability(&self.config.capabilities, Capability::QpuReadResults)?;
 
-        require_capability(
-            &self.config.capabilities,
-            Capability::QpuSyndromeExtraction,
-        )?;
+        require_capability(&self.config.capabilities, Capability::QpuSyndromeExtraction)?;
 
         if self.config.deterministic {
             require_capability(
@@ -1006,9 +949,7 @@ impl QpuAdapter {
 
         validate_qpu_backend(&backend)?;
 
-        if self.config.deterministic
-            && !backend.deterministic_execution
-        {
+        if self.config.deterministic && !backend.deterministic_execution {
             return Err(unsupported_configuration(
                 "deterministic QPU execution",
                 "the selected physical backend does not guarantee deterministic execution",
@@ -1018,25 +959,19 @@ impl QpuAdapter {
         Ok(())
     }
 
-    fn preflight_circuit(
-        &self,
-        circuit: &SyndromeExtractionCircuit,
-        shots: u64,
-    ) -> QecResult<()> {
+    fn preflight_circuit(&self, circuit: &SyndromeExtractionCircuit, shots: u64) -> QecResult<()> {
         self.preflight_capabilities()?;
 
         if shots == 0 {
-            return Err(invalid_input(
-                "QPU shot count must be greater than zero",
-            ));
+            return Err(invalid_input("QPU shot count must be greater than zero"));
         }
 
         if shots > self.config.limits.max_qpu_shots {
             return Err(resource_limit(
                 ResourceKind::QpuShots,
-                shots as u128,
+                u128::from(shots),
                 0,
-                self.config.limits.max_qpu_shots as u128,
+                u128::from(self.config.limits.max_qpu_shots),
                 "requested QPU shots exceed the canonical QEC limit",
             ));
         }
@@ -1046,14 +981,12 @@ impl QpuAdapter {
                 ResourceKind::QpuCircuits,
                 1,
                 0,
-                self.config.limits.max_qpu_circuits as u128,
+                u128::from(self.config.limits.max_qpu_circuits),
                 "QPU circuit execution is disabled by resource policy",
             ));
         }
 
-        if circuit.qubit_count()
-            > self.config.limits.max_qubits
-        {
+        if circuit.qubit_count() > self.config.limits.max_qubits {
             return Err(resource_limit(
                 ResourceKind::Qubits,
                 circuit.qubit_count() as u128,
@@ -1063,9 +996,7 @@ impl QpuAdapter {
             ));
         }
 
-        if circuit.rounds()
-            > self.config.limits.max_rounds
-        {
+        if circuit.rounds() > self.config.limits.max_rounds {
             return Err(resource_limit(
                 ResourceKind::MeasurementRounds,
                 circuit.rounds() as u128,
@@ -1075,9 +1006,7 @@ impl QpuAdapter {
             ));
         }
 
-        if circuit.measured_stabilizers().len()
-            > self.config.limits.max_stabilizers
-        {
+        if circuit.measured_stabilizers().len() > self.config.limits.max_stabilizers {
             return Err(resource_limit(
                 ResourceKind::Stabilizers,
                 circuit.measured_stabilizers().len() as u128,
@@ -1087,9 +1016,7 @@ impl QpuAdapter {
             ));
         }
 
-        if circuit.measured_stabilizers().len()
-            > self.config.limits.max_syndrome_events
-        {
+        if circuit.measured_stabilizers().len() > self.config.limits.max_syndrome_events {
             return Err(resource_limit(
                 ResourceKind::SyndromeEvents,
                 circuit.measured_stabilizers().len() as u128,
@@ -1164,9 +1091,7 @@ impl QpuAdapter {
             ));
         }
 
-        if result.measurements().len()
-            > self.config.limits.max_syndrome_events
-        {
+        if result.measurements().len() > self.config.limits.max_syndrome_events {
             return Err(resource_limit(
                 ResourceKind::SyndromeEvents,
                 result.measurements().len() as u128,
@@ -1220,25 +1145,19 @@ impl QpuAdapter {
         request: &QpuExecutionRequest,
         result: &QpuExecutionResult,
     ) -> QecResult<Syndrome> {
-        let measurements = result
-            .measurements()
-            .iter()
-            .map(|measurement| {
-                SyndromeMeasurement::new(
-                    measurement.stabilizer(),
-                    measurement.value(),
-                    measurement.confidence(),
-                )
-            });
+        let measurements = result.measurements().iter().map(|measurement| {
+            SyndromeMeasurement::new(
+                measurement.stabilizer(),
+                measurement.value(),
+                measurement.confidence(),
+            )
+        });
 
         Syndrome::from_measurements(
             request.round(),
             request.timestamp(),
             measurements,
-            SyndromeOptions::with_limits(
-                self.config.limits,
-            )
-            .require_non_empty(),
+            SyndromeOptions::with_limits(self.config.limits).require_non_empty(),
         )
     }
 }
@@ -1247,22 +1166,15 @@ impl QpuAdapter {
 // Capability helpers
 // ============================================================================
 
-fn require_capability(
-    capabilities: &CapabilitySet,
-    capability: Capability,
-) -> QecResult<()> {
+fn require_capability(capabilities: &CapabilitySet, capability: Capability) -> QecResult<()> {
     if capabilities.contains(capability) {
         return Ok(());
     }
 
     Err(QecError::CapabilityDenied {
         capability: capability.name().to_owned(),
-        operation: QPU_SYNDROME_EXTRACTION_OPERATION
-            .to_owned(),
-        message: format!(
-            "required capability {} was not granted",
-            capability.name()
-        ),
+        operation: QPU_SYNDROME_EXTRACTION_OPERATION.to_owned(),
+        message: format!("required capability {} was not granted", capability.name()),
     })
 }
 
@@ -1270,9 +1182,7 @@ fn require_capability(
 // Backend validation
 // ============================================================================
 
-fn validate_qpu_backend(
-    capabilities: &BackendCapabilities,
-) -> QecResult<()> {
+fn validate_qpu_backend(capabilities: &BackendCapabilities) -> QecResult<()> {
     if !capabilities.physical_qpu {
         return Err(unsupported_configuration(
             "physical QPU execution",
@@ -1302,9 +1212,7 @@ fn validate_qpu_backend(
 ///
 /// Native operation names are not treated as authorization and therefore are
 /// never interpreted as capabilities.
-fn backend_qpu_qubit_capacity(
-    _capabilities: &BackendCapabilities,
-) -> Option<usize> {
+const fn backend_qpu_qubit_capacity(_capabilities: &BackendCapabilities) -> Option<usize> {
     None
 }
 
@@ -1319,31 +1227,16 @@ fn validate_operations(
 ) -> QecResult<()> {
     for operation in operations {
         match operation {
-            QpuOperation::Reset { qubit }
-            | QpuOperation::SingleQubit {
-                qubit,
-                ..
-            } => {
-                validate_qubit_index(
-                    *qubit,
-                    qubit_count,
-                )?;
+            QpuOperation::Reset { qubit } | QpuOperation::SingleQubit { qubit, .. } => {
+                validate_qubit_index(*qubit, qubit_count)?;
             }
 
             QpuOperation::TwoQubit {
-                control,
-                target,
-                ..
+                control, target, ..
             } => {
-                validate_qubit_index(
-                    *control,
-                    qubit_count,
-                )?;
+                validate_qubit_index(*control, qubit_count)?;
 
-                validate_qubit_index(
-                    *target,
-                    qubit_count,
-                )?;
+                validate_qubit_index(*target, qubit_count)?;
 
                 if control == target {
                     return Err(invalid_input(
@@ -1352,19 +1245,12 @@ fn validate_operations(
                 }
             }
 
-            QpuOperation::MeasureStabilizer {
-                stabilizer,
-                qubit,
-            } => {
-                validate_qubit_index(
-                    *qubit,
-                    qubit_count,
-                )?;
+            QpuOperation::MeasureStabilizer { stabilizer, qubit } => {
+                validate_qubit_index(*qubit, qubit_count)?;
 
                 if !measured_stabilizers.contains(stabilizer) {
                     return Err(invalid_syndrome(format!(
-                        "measurement operation references unregistered stabilizer {}",
-                        stabilizer
+                        "measurement operation references unregistered stabilizer {stabilizer}"
                     )));
                 }
             }
@@ -1376,10 +1262,7 @@ fn validate_operations(
     Ok(())
 }
 
-fn validate_qubit_index(
-    qubit: usize,
-    qubit_count: usize,
-) -> QecResult<()> {
+fn validate_qubit_index(qubit: usize, qubit_count: usize) -> QecResult<()> {
     if qubit >= qubit_count {
         return Err(invalid_input(format!(
             "QPU qubit index {qubit} is outside circuit size {qubit_count}"
@@ -1393,36 +1276,26 @@ fn validate_qubit_index(
 // Error constructors
 // ============================================================================
 
-fn invalid_input(
-    message: impl Into<String>,
-) -> QecError {
+fn invalid_input(message: impl Into<String>) -> QecError {
     QecError::InvalidInput {
         message: message.into(),
     }
 }
 
-fn invalid_syndrome(
-    message: impl Into<String>,
-) -> QecError {
+fn invalid_syndrome(message: impl Into<String>) -> QecError {
     QecError::InvalidSyndrome {
         message: message.into(),
     }
 }
 
-fn unsupported_configuration(
-    feature: impl Into<String>,
-    message: impl Into<String>,
-) -> QecError {
+fn unsupported_configuration(feature: impl Into<String>, message: impl Into<String>) -> QecError {
     QecError::UnsupportedConfiguration {
         feature: feature.into(),
         message: message.into(),
     }
 }
 
-fn qpu_failure(
-    operation: impl Into<String>,
-    message: impl Into<String>,
-) -> QecError {
+fn qpu_failure(operation: impl Into<String>, message: impl Into<String>) -> QecError {
     QecError::QpuFailure {
         backend: "physical_qpu".to_owned(),
         operation: operation.into(),
@@ -1446,9 +1319,11 @@ fn resource_limit(
     }
 }
 
-fn normalize_identifier(
-    value: String,
-) -> String {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn normalize_identifier(value: String) -> String {
     value.trim().to_owned()
 }
 
@@ -1471,9 +1346,7 @@ mod tests {
             Ok(self.identity.clone())
         }
 
-        fn capabilities(
-            &self,
-        ) -> QecResult<BackendCapabilities> {
+        fn capabilities(&self) -> QecResult<BackendCapabilities> {
             Ok(self.capabilities.clone())
         }
 
@@ -1483,10 +1356,7 @@ mod tests {
             cancellation: &CancellationToken,
         ) -> Result<String, QpuTransportError> {
             cancellation.check().map_err(|error| {
-                QpuTransportError::new(
-                    QPU_CIRCUIT_SUBMISSION_OPERATION,
-                    error.to_string(),
-                )
+                QpuTransportError::new(QPU_CIRCUIT_SUBMISSION_OPERATION, error.to_string())
             })?;
 
             Ok(self.result.request_id().to_owned())
@@ -1498,10 +1368,7 @@ mod tests {
             cancellation: &CancellationToken,
         ) -> Result<QpuExecutionResult, QpuTransportError> {
             cancellation.check().map_err(|error| {
-                QpuTransportError::new(
-                    QPU_RESULT_RETRIEVAL_OPERATION,
-                    error.to_string(),
-                )
+                QpuTransportError::new(QPU_RESULT_RETRIEVAL_OPERATION, error.to_string())
             })?;
 
             if request_id != self.result.request_id() {
@@ -1567,26 +1434,14 @@ mod tests {
     }
 
     fn test_adapter() -> QpuAdapter {
-        let identity = QpuIdentity::new(
-            "mock-qpu",
-            "test-provider",
-            "v1",
-        )
-        .expect("identity");
+        let identity = QpuIdentity::new("mock-qpu", "test-provider", "v1").expect("identity");
 
-        let round =
-            MeasurementRound::new(0).expect("round");
+        let round = MeasurementRound::new(0).expect("round");
 
-        let timestamp =
-            MeasurementTimestamp::new(0)
-                .expect("timestamp");
+        let timestamp = MeasurementTimestamp::new(0).expect("timestamp");
 
         let measurement =
-            QpuMeasurement::new(
-                StabilizerId::new(0),
-                true,
-                MeasurementConfidence::FULL,
-            );
+            QpuMeasurement::new(StabilizerId::new(0), true, MeasurementConfidence::FULL);
 
         let result = QpuExecutionResult::new(
             "request-1",
@@ -1603,17 +1458,9 @@ mod tests {
             result,
         };
 
-        let config = QpuAdapterConfig::new(
-            QecLimits::default(),
-            test_capabilities(),
-        );
+        let config = QpuAdapterConfig::new(QecLimits::default(), test_capabilities());
 
-        let adapter =
-            QpuAdapter::new(
-                Arc::new(transport),
-                config,
-            )
-            .expect("adapter");
+        let adapter = QpuAdapter::new(Arc::new(transport), config).expect("adapter");
 
         let _ = round;
         let _ = timestamp;
@@ -1627,19 +1474,12 @@ mod tests {
 
         let circuit = test_circuit();
 
-        adapter
-            .preflight(&circuit, 1)
-            .expect("preflight");
+        adapter.preflight(&circuit, 1).expect("preflight");
     }
 
     #[test]
     fn adapter_rejects_missing_submit_capability() {
-        let identity = QpuIdentity::new(
-            "mock-qpu",
-            "test-provider",
-            "v1",
-        )
-        .expect("identity");
+        let identity = QpuIdentity::new("mock-qpu", "test-provider", "v1").expect("identity");
 
         let result = QpuExecutionResult::new(
             "request-1",
@@ -1662,36 +1502,20 @@ mod tests {
             Capability::QpuSyndromeExtraction,
         ]);
 
-        let config = QpuAdapterConfig::new(
-            QecLimits::default(),
-            capabilities,
-        );
+        let config = QpuAdapterConfig::new(QecLimits::default(), capabilities);
 
-        let adapter =
-            QpuAdapter::new(
-                Arc::new(transport),
-                config,
-            )
-            .expect("adapter");
+        let adapter = QpuAdapter::new(Arc::new(transport), config).expect("adapter");
 
         let error = adapter
             .preflight(&test_circuit(), 1)
             .expect_err("missing submit capability must fail");
 
-        assert!(matches!(
-            error,
-            QecError::CapabilityDenied { .. }
-        ));
+        assert!(matches!(error, QecError::CapabilityDenied { .. }));
     }
 
     #[test]
     fn adapter_rejects_unavailable_physical_qpu() {
-        let identity = QpuIdentity::new(
-            "mock-qpu",
-            "test-provider",
-            "v1",
-        )
-        .expect("identity");
+        let identity = QpuIdentity::new("mock-qpu", "test-provider", "v1").expect("identity");
 
         let result = QpuExecutionResult::new(
             "request-1",
@@ -1702,8 +1526,7 @@ mod tests {
         )
         .expect("result");
 
-        let mut capabilities =
-            test_backend_capabilities();
+        let mut capabilities = test_backend_capabilities();
 
         capabilities.physical_qpu = false;
 
@@ -1713,77 +1536,53 @@ mod tests {
             result,
         };
 
-        let config = QpuAdapterConfig::new(
-            QecLimits::default(),
-            test_capabilities(),
-        );
+        let config = QpuAdapterConfig::new(QecLimits::default(), test_capabilities());
 
-        let error =
-            QpuAdapter::new(
-                Arc::new(transport),
-                config,
-            )
-            .expect_err(
-                "non-QPU backend must be rejected",
-            );
+        let error = QpuAdapter::new(Arc::new(transport), config)
+            .expect_err("non-QPU backend must be rejected");
 
-        assert!(matches!(
-            error,
-            QecError::UnsupportedConfiguration { .. }
-        ));
+        assert!(matches!(error, QecError::UnsupportedConfiguration { .. }));
     }
 
     #[test]
     fn adapter_rejects_duplicate_stabilizers() {
-        let result =
-            SyndromeExtractionCircuit::new(
-                2,
-                1,
-                vec![
-                    QpuOperation::MeasureStabilizer {
-                        stabilizer: StabilizerId::new(0),
-                        qubit: 0,
-                    },
-                ],
-                vec![
-                    StabilizerId::new(0),
-                    StabilizerId::new(0),
-                ],
-            );
+        let result = SyndromeExtractionCircuit::new(
+            2,
+            1,
+            vec![QpuOperation::MeasureStabilizer {
+                stabilizer: StabilizerId::new(0),
+                qubit: 0,
+            }],
+            vec![StabilizerId::new(0), StabilizerId::new(0)],
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn adapter_rejects_invalid_qubit_indices() {
-        let result =
-            SyndromeExtractionCircuit::new(
-                1,
-                1,
-                vec![
-                    QpuOperation::Reset { qubit: 2 },
-                ],
-                vec![StabilizerId::new(0)],
-            );
+        let result = SyndromeExtractionCircuit::new(
+            1,
+            1,
+            vec![QpuOperation::Reset { qubit: 2 }],
+            vec![StabilizerId::new(0)],
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn adapter_rejects_same_qubit_two_qubit_operation() {
-        let result =
-            SyndromeExtractionCircuit::new(
-                2,
-                1,
-                vec![
-                    QpuOperation::TwoQubit {
-                        name: "entangle".to_owned(),
-                        control: 0,
-                        target: 0,
-                    },
-                ],
-                vec![StabilizerId::new(0)],
-            );
+        let result = SyndromeExtractionCircuit::new(
+            2,
+            1,
+            vec![QpuOperation::TwoQubit {
+                name: "entangle".to_owned(),
+                control: 0,
+                target: 0,
+            }],
+            vec![StabilizerId::new(0)],
+        );
 
         assert!(result.is_err());
     }
@@ -1795,22 +1594,13 @@ mod tests {
         let source = super::super::cancellation::CancellationSource::new();
         let token = source.token();
 
-        source.cancel();
+        let _ = source.cancel();
 
-        let round =
-            MeasurementRound::new(0).expect("round");
+        let round = MeasurementRound::new(0).expect("round");
 
-        let timestamp =
-            MeasurementTimestamp::new(0)
-                .expect("timestamp");
+        let timestamp = MeasurementTimestamp::new(0).expect("timestamp");
 
-        let result = adapter.extract_syndrome(
-            test_circuit(),
-            1,
-            round,
-            timestamp,
-            &token,
-        );
+        let result = adapter.extract_syndrome(test_circuit(), 1, round, timestamp, &token);
 
         assert!(matches!(
             result,

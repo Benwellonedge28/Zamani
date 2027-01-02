@@ -3,7 +3,7 @@
 
 //! ZUIR control-flow conformance tests.
 //!
-//! Path: src/zuir/tests/control_flow.rs
+//! Path: `src/zuir/tests/control_flow.rs`
 //! Rust edition: 2021
 //! Minimum intended Rust version: 1.97 or later.
 //!
@@ -17,11 +17,11 @@
 //! These tests do not implement control-flow verification. The canonical
 //! implementation remains in:
 //!
-//! - crate::zuir::ir::block
-//! - crate::zuir::ir::successor
-//! - crate::zuir::ir::region
-//! - crate::zuir::verify::control_flow
-//! - crate::zuir::verify::dominance
+//! - `crate::zuir::ir::block`
+//! - `crate::zuir::ir::successor`
+//! - `crate::zuir::ir::region`
+//! - `crate::zuir::verify::control_flow`
+//! - `crate::zuir::verify::dominance`
 //!
 //! INTEGRATION
 //!
@@ -48,12 +48,7 @@
 //! the corresponding authoritative verifier.
 
 use crate::zuir::ids::{BlockId, RegionId, ValueId};
-use crate::zuir::ir::block::{
-    BlockArgument,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
-};
+use crate::zuir::ir::block::{BlockArgument, BlockTerminator, SwitchCase, ZuirBlock};
 use crate::zuir::ir::successor::Successor;
 use crate::zuir::schema::attributes::AttributeValue;
 use crate::zuir::schema::types::QualifiedName;
@@ -80,9 +75,7 @@ fn empty_block(raw: u128, region: u128) -> ZuirBlock {
 
 fn close_with_return(block: &mut ZuirBlock) {
     block
-        .set_terminator(BlockTerminator::Return {
-            values: Vec::new(),
-        })
+        .set_terminator(BlockTerminator::Return { values: Vec::new() })
         .expect("a return terminator should be accepted");
 }
 
@@ -97,15 +90,11 @@ fn successor_preserves_target_and_argument_order() {
     let second = value_id(102);
     let third = value_id(103);
 
-    let successor =
-        Successor::with_arguments(target, vec![first, second, third]);
+    let successor = Successor::with_arguments(target, vec![first, second, third]);
 
     assert_eq!(successor.target(), target);
     assert_eq!(successor.argument_count(), 3);
-    assert_eq!(
-        successor.arguments(),
-        &[first, second, third]
-    );
+    assert_eq!(successor.arguments(), &[first, second, third]);
     assert!(!successor.has_no_arguments());
 }
 
@@ -125,8 +114,7 @@ fn successor_allows_repeated_values_when_semantically_valid() {
     let target = block_id(12);
     let repeated = value_id(120);
 
-    let successor =
-        Successor::with_arguments(target, vec![repeated, repeated]);
+    let successor = Successor::with_arguments(target, vec![repeated, repeated]);
 
     assert_eq!(
         successor.arguments(),
@@ -138,15 +126,10 @@ fn successor_allows_repeated_values_when_semantically_valid() {
 #[test]
 fn successor_try_from_iter_preserves_order() {
     let target = block_id(13);
-    let values = [
-        value_id(131),
-        value_id(132),
-        value_id(133),
-        value_id(134),
-    ];
+    let values = [value_id(131), value_id(132), value_id(133), value_id(134)];
 
-    let successor = Successor::try_from_iter(target, values)
-        .expect("finite test iterator should be collected");
+    let successor =
+        Successor::try_from_iter(target, values).expect("finite test iterator should be collected");
 
     assert_eq!(successor.target(), target);
     assert_eq!(successor.arguments(), values);
@@ -237,11 +220,11 @@ fn switch_exposes_default_before_declared_cases() {
         default_successor: Successor::new(default_block),
         cases: vec![
             SwitchCase::new(
-                AttributeValue::Bool(true),
+                AttributeValue::Boolean(true),
                 Successor::new(case_one_block),
             ),
             SwitchCase::new(
-                AttributeValue::Bool(false),
+                AttributeValue::Boolean(false),
                 Successor::new(case_two_block),
             ),
         ],
@@ -279,15 +262,12 @@ fn extension_terminator_preserves_explicit_edges() {
     let first = block_id(41);
     let second = block_id(42);
 
-    let name = QualifiedName::new("vendor", "dispatch")
+    let name = QualifiedName::new(["vendor", "dispatch"])
         .expect("qualified extension name should be valid");
 
     let terminator = BlockTerminator::Extension {
         name,
-        successors: vec![
-            Successor::new(first),
-            Successor::new(second),
-        ],
+        successors: vec![Successor::new(first), Successor::new(second)],
     };
 
     terminator
@@ -325,8 +305,7 @@ fn block_can_be_created_under_a_region() {
 #[test]
 fn block_argument_preserves_value_and_type_identity() {
     let value = value_id(51);
-    let ty = crate::zuir::ids::TypeId::new(510)
-        .expect("test type ID must be nonzero");
+    let ty = crate::zuir::ids::TypeId::new(510).expect("test type ID must be nonzero");
 
     let argument = BlockArgument::new(value, ty);
 
@@ -341,18 +320,17 @@ fn block_argument_preserves_value_and_type_identity() {
 #[test]
 fn block_argument_role_must_be_validated() {
     let value = value_id(52);
-    let ty = crate::zuir::ids::TypeId::new(520)
-        .expect("test type ID must be nonzero");
+    let ty = crate::zuir::ids::TypeId::new(520).expect("test type ID must be nonzero");
 
-    let role = QualifiedName::new("core", "loop_index")
+    let role = QualifiedName::new(["core", "loop_index"])
         .expect("qualified argument role should be valid");
 
-    let argument = BlockArgument::with_role(value, ty, role)
-        .expect("valid role should be accepted");
+    let argument =
+        BlockArgument::with_role(value, ty, role).expect("valid role should be accepted");
 
     assert_eq!(
         argument.role().map(ToString::to_string),
-        Some("core.loop_index".to_owned())
+        Some("core::loop_index".to_owned())
     );
     argument.validate().expect("role should remain valid");
 }
@@ -375,14 +353,14 @@ fn block_terminator_can_be_replaced_during_explicit_rewrite() {
     let mut block = empty_block(61, 610);
     close_with_return(&mut block);
 
+    // `set_terminator` refuses a terminated block; rewrites go through the
+    // explicit replacement API.
+    assert!(block.set_terminator(BlockTerminator::Unreachable).is_err());
     block
-        .set_terminator(BlockTerminator::Unreachable)
+        .replace_terminator(BlockTerminator::Unreachable)
         .expect("an explicit rewrite should replace the terminator");
 
-    assert!(matches!(
-        block.terminator(),
-        BlockTerminator::Unreachable
-    ));
+    assert!(matches!(block.terminator(), BlockTerminator::Unreachable));
 }
 
 // ---------------------------------------------------------------------------
@@ -395,14 +373,8 @@ fn switch_rejects_duplicate_case_values() {
         selector: value_id(700),
         default_successor: Successor::new(block_id(70)),
         cases: vec![
-            SwitchCase::new(
-                AttributeValue::Bool(true),
-                Successor::new(block_id(71)),
-            ),
-            SwitchCase::new(
-                AttributeValue::Bool(true),
-                Successor::new(block_id(72)),
-            ),
+            SwitchCase::new(AttributeValue::Boolean(true), Successor::new(block_id(71))),
+            SwitchCase::new(AttributeValue::Boolean(true), Successor::new(block_id(72))),
         ],
     };
 
@@ -439,21 +411,11 @@ fn switch_with_no_explicit_cases_still_has_default_edge() {
 
 #[test]
 fn successor_iteration_is_deterministic() {
-    let targets = [
-        block_id(901),
-        block_id(902),
-        block_id(903),
-        block_id(904),
-    ];
+    let targets = [block_id(901), block_id(902), block_id(903), block_id(904)];
 
     let terminator = BlockTerminator::Extension {
-        name: QualifiedName::new("vendor", "multiway")
-            .expect("valid extension name"),
-        successors: targets
-            .iter()
-            .copied()
-            .map(Successor::new)
-            .collect(),
+        name: QualifiedName::new(["vendor", "multiway"]).expect("valid extension name"),
+        successors: targets.iter().copied().map(Successor::new).collect(),
     };
 
     let collect = || {
@@ -474,25 +436,18 @@ fn successor_argument_storage_grows_without_a_semantic_ceiling() {
     // Its size can be increased by the stress-test profile without changing
     // the IR contract or introducing a universal maximum.
     let count = std::thread::available_parallelism()
-        .map(|n| n.get())
-        .unwrap_or(1)
+        .map_or(1, std::num::NonZero::get)
         .saturating_mul(1024);
 
     let target = block_id(1000);
-    let arguments = (1..=count)
-        .map(|n| {
-            ValueId::new(n as u128)
-                .expect("generated test IDs are nonzero")
-        });
+    let arguments =
+        (1..=count).map(|n| ValueId::new(n as u128).expect("generated test IDs are nonzero"));
 
     let successor = Successor::try_from_iter(target, arguments)
         .expect("test collection should fit available resources");
 
     assert_eq!(successor.argument_count(), count);
-    assert_eq!(
-        successor.arguments().first().copied(),
-        Some(value_id(1))
-    );
+    assert_eq!(successor.arguments().first().copied(), Some(value_id(1)));
     assert_eq!(
         successor.arguments().last().copied(),
         Some(value_id(count as u128))

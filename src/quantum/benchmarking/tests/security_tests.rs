@@ -45,16 +45,9 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::benchmarking::volume_estimator::{
-    ConfidenceInterval,
-    ConfidenceIntervalMethod,
-    QuantumVolumeConfig,
-    QuantumVolumeError,
-    QuantumVolumeResult,
-    DEFAULT_CONFIDENCE_LEVEL,
-    DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-    MAX_CONFIDENCE_LEVEL,
-    MIN_CONFIDENCE_LEVEL,
-    QUANTUM_VOLUME_BENCHMARK_ID,
+    ConfidenceInterval, ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError,
+    QuantumVolumeResult, DEFAULT_CONFIDENCE_LEVEL, DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+    MAX_CONFIDENCE_LEVEL, MIN_CONFIDENCE_LEVEL, QUANTUM_VOLUME_BENCHMARK_ID,
     QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
 };
 
@@ -63,8 +56,7 @@ use crate::quantum::benchmarking::volume_estimator::{
 // ============================================================================
 
 fn valid_config() -> QuantumVolumeConfig {
-    QuantumVolumeConfig::new(4, 4)
-        .expect("canonical small production configuration must be valid")
+    QuantumVolumeConfig::new(4, 4).expect("canonical small production configuration must be valid")
 }
 
 fn assert_probability(value: f64) {
@@ -96,10 +88,7 @@ fn assert_valid_interval(interval: &ConfidenceInterval) {
 
     assert!(interval.confidence_level.is_finite());
 
-    assert!(
-        (MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL)
-            .contains(&interval.confidence_level)
-    );
+    assert!((MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&interval.confidence_level));
 }
 
 // ============================================================================
@@ -140,11 +129,7 @@ fn threshold_above_one_is_rejected() {
 
 #[test]
 fn nan_and_infinite_thresholds_are_rejected() {
-    for value in [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ] {
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(matches!(
             QuantumVolumeConfig::with_threshold(4, 4, value),
             Err(QuantumVolumeError::InvalidThreshold { .. })
@@ -154,11 +139,7 @@ fn nan_and_infinite_thresholds_are_rejected() {
 
 #[test]
 fn nan_and_infinite_confidence_levels_are_rejected() {
-    for value in [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ] {
+    for value in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
         assert!(matches!(
             QuantumVolumeConfig::with_threshold_and_confidence(
                 4,
@@ -196,25 +177,21 @@ fn confidence_level_outside_supported_range_is_rejected() {
 
 #[test]
 fn supported_confidence_boundaries_are_accepted() {
-    assert!(
-        QuantumVolumeConfig::with_threshold_and_confidence(
-            4,
-            4,
-            DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-            MIN_CONFIDENCE_LEVEL,
-        )
-        .is_ok()
-    );
+    assert!(QuantumVolumeConfig::with_threshold_and_confidence(
+        4,
+        4,
+        DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+        MIN_CONFIDENCE_LEVEL,
+    )
+    .is_ok());
 
-    assert!(
-        QuantumVolumeConfig::with_threshold_and_confidence(
-            4,
-            4,
-            DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-            MAX_CONFIDENCE_LEVEL,
-        )
-        .is_ok()
-    );
+    assert!(QuantumVolumeConfig::with_threshold_and_confidence(
+        4,
+        4,
+        DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+        MAX_CONFIDENCE_LEVEL,
+    )
+    .is_ok());
 }
 
 #[test]
@@ -240,14 +217,9 @@ fn maximum_dimension_cannot_become_an_unchecked_power_of_two() {
     let config = QuantumVolumeConfig::new(usize::MAX, usize::MAX)
         .expect("maximum dimensions are valid configuration values");
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        config.theoretical_volume()
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| config.theoretical_volume()));
 
-    assert!(
-        result.is_ok(),
-        "QV volume calculation must not panic"
-    );
+    assert!(result.is_ok(), "QV volume calculation must not panic");
 
     assert!(
         result.unwrap().is_err(),
@@ -258,11 +230,7 @@ fn maximum_dimension_cannot_become_an_unchecked_power_of_two() {
 #[test]
 fn maximum_sample_count_with_zero_heavy_outputs_does_not_panic() {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        QuantumVolumeResult::from_samples(
-            valid_config(),
-            usize::MAX,
-            0,
-        )
+        QuantumVolumeResult::from_samples(valid_config(), usize::MAX, 0)
     }));
 
     assert!(
@@ -270,9 +238,7 @@ fn maximum_sample_count_with_zero_heavy_outputs_does_not_panic() {
         "maximum sample count must not cause a panic"
     );
 
-    let result = result
-        .unwrap()
-        .expect("zero heavy outputs are valid");
+    let result = result.unwrap().expect("zero heavy outputs are valid");
 
     assert_eq!(result.samples, usize::MAX);
     assert_eq!(result.heavy_outputs, 0);
@@ -284,11 +250,7 @@ fn maximum_sample_count_with_zero_heavy_outputs_does_not_panic() {
 
 #[test]
 fn heavy_output_count_greater_than_samples_is_rejected_without_wraparound() {
-    let result = QuantumVolumeResult::from_samples(
-        valid_config(),
-        1,
-        usize::MAX,
-    );
+    let result = QuantumVolumeResult::from_samples(valid_config(), 1, usize::MAX);
 
     assert!(matches!(
         result,
@@ -300,13 +262,13 @@ fn heavy_output_count_greater_than_samples_is_rejected_without_wraparound() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn maximum_equal_counts_are_accepted() {
-    let result = QuantumVolumeResult::from_samples(
-        valid_config(),
-        usize::MAX,
-        usize::MAX,
-    )
-    .expect("equal sample and heavy-output counts are valid");
+    let result = QuantumVolumeResult::from_samples(valid_config(), usize::MAX, usize::MAX)
+        .expect("equal sample and heavy-output counts are valid");
 
     assert_eq!(result.samples, usize::MAX);
     assert_eq!(result.heavy_outputs, usize::MAX);
@@ -329,11 +291,7 @@ fn invalid_probability_values_are_rejected() {
         f64::NAN,
     ] {
         assert!(matches!(
-            QuantumVolumeResult::from_probability(
-                valid_config(),
-                1000,
-                value,
-            ),
+            QuantumVolumeResult::from_probability(valid_config(), 1000, value,),
             Err(QuantumVolumeError::InvalidProbability { .. })
         ));
     }
@@ -342,30 +300,22 @@ fn invalid_probability_values_are_rejected() {
 #[test]
 fn zero_samples_are_rejected_even_for_finite_probability() {
     assert!(matches!(
-        QuantumVolumeResult::from_probability(
-            valid_config(),
-            0,
-            0.5,
-        ),
+        QuantumVolumeResult::from_probability(valid_config(), 0, 0.5,),
         Err(QuantumVolumeError::InvalidSampleCount)
     ));
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn probability_boundaries_zero_and_one_are_accepted() {
-    let zero = QuantumVolumeResult::from_probability(
-        valid_config(),
-        1,
-        0.0,
-    )
-    .expect("zero probability is valid");
+    let zero = QuantumVolumeResult::from_probability(valid_config(), 1, 0.0)
+        .expect("zero probability is valid");
 
-    let one = QuantumVolumeResult::from_probability(
-        valid_config(),
-        1,
-        1.0,
-    )
-    .expect("unit probability is valid");
+    let one = QuantumVolumeResult::from_probability(valid_config(), 1, 1.0)
+        .expect("unit probability is valid");
 
     assert_eq!(zero.heavy_output_probability, 0.0);
     assert_eq!(one.heavy_output_probability, 1.0);
@@ -376,19 +326,11 @@ fn probability_boundaries_zero_and_one_are_accepted() {
 
 #[test]
 fn exact_counts_are_not_confused_with_probability_only_observations() {
-    let exact = QuantumVolumeResult::from_samples(
-        valid_config(),
-        1000,
-        710,
-    )
-    .expect("valid raw counts must succeed");
+    let exact = QuantumVolumeResult::from_samples(valid_config(), 1000, 710)
+        .expect("valid raw counts must succeed");
 
-    let estimated = QuantumVolumeResult::from_probability(
-        valid_config(),
-        1000,
-        0.71,
-    )
-    .expect("valid probability must succeed");
+    let estimated = QuantumVolumeResult::from_probability(valid_config(), 1000, 0.71)
+        .expect("valid probability must succeed");
 
     assert!(exact.heavy_outputs_are_exact);
     assert_eq!(exact.heavy_outputs, 710);
@@ -422,11 +364,7 @@ fn confidence_interval_rejects_non_finite_bounds() {
 
 #[test]
 fn confidence_interval_rejects_invalid_bounds() {
-    for (lower, upper) in [
-        (-f64::EPSILON, 0.9),
-        (0.1, 1.0 + f64::EPSILON),
-        (0.9, 0.1),
-    ] {
+    for (lower, upper) in [(-f64::EPSILON, 0.9), (0.1, 1.0 + f64::EPSILON), (0.9, 0.1)] {
         assert!(matches!(
             ConfidenceInterval::new(
                 lower,
@@ -442,17 +380,16 @@ fn confidence_interval_rejects_invalid_bounds() {
 #[test]
 fn confidence_interval_rejects_invalid_confidence_level() {
     assert!(matches!(
-        ConfidenceInterval::new(
-            0.1,
-            0.9,
-            f64::NAN,
-            ConfidenceIntervalMethod::Wilson,
-        ),
+        ConfidenceInterval::new(0.1, 0.9, f64::NAN, ConfidenceIntervalMethod::Wilson,),
         Err(QuantumVolumeError::InvalidConfidenceLevel { .. })
     ));
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn valid_closed_unit_interval_is_accepted() {
     let interval = ConfidenceInterval::new(
         0.0,
@@ -472,54 +409,34 @@ fn valid_closed_unit_interval_is_accepted() {
 
 #[test]
 fn raw_probability_is_not_alone_sufficient_for_a_qv_pass() {
-    let config =
-        QuantumVolumeConfig::with_threshold_and_confidence(
-            4,
-            4,
-            DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-            DEFAULT_CONFIDENCE_LEVEL,
-        )
-        .unwrap();
-
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        3,
-        2,
+    let config = QuantumVolumeConfig::with_threshold_and_confidence(
+        4,
+        4,
+        DEFAULT_HEAVY_OUTPUT_THRESHOLD,
+        DEFAULT_CONFIDENCE_LEVEL,
     )
-    .expect("two heavy observations out of three are valid");
+    .unwrap();
+
+    let result = QuantumVolumeResult::from_samples(config, 3, 2)
+        .expect("two heavy observations out of three are valid");
 
     assert_probability(result.heavy_output_probability);
 
     assert!(!result.passed);
 
-    assert!(
-        result.confidence_interval.lower
-            <= result.heavy_output_threshold
-    );
+    assert!(result.confidence_interval.lower <= result.heavy_output_threshold);
 }
 
 #[test]
 fn qv_pass_requires_lower_confidence_bound_strictly_above_threshold() {
     let config =
-        QuantumVolumeConfig::with_threshold_and_confidence(
-            4,
-            4,
-            0.5,
-            DEFAULT_CONFIDENCE_LEVEL,
-        )
-        .unwrap();
+        QuantumVolumeConfig::with_threshold_and_confidence(4, 4, 0.5, DEFAULT_CONFIDENCE_LEVEL)
+            .unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        9_000,
-    )
-    .expect("valid high-quality observations must succeed");
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 9_000)
+        .expect("valid high-quality observations must succeed");
 
-    assert!(
-        result.confidence_interval.lower
-            > result.heavy_output_threshold
-    );
+    assert!(result.confidence_interval.lower > result.heavy_output_threshold);
 
     assert!(result.passed);
     assert_eq!(result.quantum_volume, Some(16));
@@ -535,11 +452,7 @@ fn threshold_touching_is_not_a_strict_pass() {
     )
     .unwrap();
 
-    assert!(
-        !interval.strictly_above(
-            DEFAULT_HEAVY_OUTPUT_THRESHOLD
-        )
-    );
+    assert!(!interval.strictly_above(DEFAULT_HEAVY_OUTPUT_THRESHOLD));
 }
 
 #[test]
@@ -565,21 +478,9 @@ fn non_finite_thresholds_cannot_be_used_as_success_conditions() {
 fn identical_inputs_produce_identical_results() {
     let config = valid_config();
 
-    let first =
-        QuantumVolumeResult::from_samples(
-            config,
-            10_000,
-            7_250,
-        )
-        .unwrap();
+    let first = QuantumVolumeResult::from_samples(config, 10_000, 7_250).unwrap();
 
-    let second =
-        QuantumVolumeResult::from_samples(
-            config,
-            10_000,
-            7_250,
-        )
-        .unwrap();
+    let second = QuantumVolumeResult::from_samples(config, 10_000, 7_250).unwrap();
 
     assert_eq!(first, second);
 }
@@ -588,36 +489,20 @@ fn identical_inputs_produce_identical_results() {
 fn configuration_validation_is_idempotent() {
     let config = valid_config();
 
-    let first = config
-        .validate()
-        .expect("first validation must succeed");
+    let first = config.validate().expect("first validation must succeed");
 
-    let second = first
-        .validate()
-        .expect("second validation must succeed");
+    let second = first.validate().expect("second validation must succeed");
 
     assert_eq!(first, second);
 }
 
 #[test]
 fn result_identity_metadata_is_stable() {
-    let result =
-        QuantumVolumeResult::from_samples(
-            valid_config(),
-            1000,
-            800,
-        )
-        .unwrap();
+    let result = QuantumVolumeResult::from_samples(valid_config(), 1000, 800).unwrap();
 
-    assert_eq!(
-        result.schema_version,
-        QUANTUM_VOLUME_RESULT_SCHEMA_VERSION
-    );
+    assert_eq!(result.schema_version, QUANTUM_VOLUME_RESULT_SCHEMA_VERSION);
 
-    assert_eq!(
-        result.benchmark_id,
-        QUANTUM_VOLUME_BENCHMARK_ID
-    );
+    assert_eq!(result.benchmark_id, QUANTUM_VOLUME_BENCHMARK_ID);
 }
 
 #[test]
@@ -629,21 +514,12 @@ fn successful_results_have_finite_bounded_primary_statistics() {
         (usize::MAX, 0usize),
         (usize::MAX, usize::MAX),
     ] {
-        let result =
-            QuantumVolumeResult::from_samples(
-                valid_config(),
-                samples,
-                heavy_outputs,
-            )
+        let result = QuantumVolumeResult::from_samples(valid_config(), samples, heavy_outputs)
             .expect("selected count pairs are valid");
 
-        assert_probability(
-            result.heavy_output_probability
-        );
+        assert_probability(result.heavy_output_probability);
 
-        assert_valid_interval(
-            &result.confidence_interval
-        );
+        assert_valid_interval(&result.confidence_interval);
     }
 }
 
@@ -679,17 +555,14 @@ fn hostile_configuration_matrix_does_not_panic() {
 
     for threshold in thresholds {
         for confidence_level in confidence_levels {
-            let result = catch_unwind(
-                AssertUnwindSafe(|| {
-                    QuantumVolumeConfig::
-                        with_threshold_and_confidence(
-                            usize::MAX,
-                            usize::MAX,
-                            threshold,
-                            confidence_level,
-                        )
-                }),
-            );
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                QuantumVolumeConfig::with_threshold_and_confidence(
+                    usize::MAX,
+                    usize::MAX,
+                    threshold,
+                    confidence_level,
+                )
+            }));
 
             assert!(
                 result.is_ok(),
@@ -715,23 +588,11 @@ fn hostile_probability_matrix_does_not_panic() {
         f64::NAN,
     ];
 
-    for samples in [
-        0usize,
-        1,
-        2,
-        1000,
-        usize::MAX,
-    ] {
+    for samples in [0usize, 1, 2, 1000, usize::MAX] {
         for probability in probabilities {
-            let result = catch_unwind(
-                AssertUnwindSafe(|| {
-                    QuantumVolumeResult::from_probability(
-                        valid_config(),
-                        samples,
-                        probability,
-                    )
-                }),
-            );
+            let result = catch_unwind(AssertUnwindSafe(|| {
+                QuantumVolumeResult::from_probability(valid_config(), samples, probability)
+            }));
 
             assert!(
                 result.is_ok(),
@@ -751,45 +612,26 @@ fn hostile_probability_matrix_does_not_panic() {
 fn estimator_remains_execution_independent() {
     // Deliberately no executor, backend, simulator, network,
     // credentials, timing, or hardware dependency.
-    let result =
-        QuantumVolumeResult::from_samples(
-            valid_config(),
-            1000,
-            800,
-        )
-        .expect(
-            "pure mathematical estimation must succeed \
-             without execution"
-        );
-
-    assert_probability(
-        result.heavy_output_probability
+    let result = QuantumVolumeResult::from_samples(valid_config(), 1000, 800).expect(
+        "pure mathematical estimation must succeed \
+             without execution",
     );
 
-    assert_valid_interval(
-        &result.confidence_interval
-    );
+    assert_probability(result.heavy_output_probability);
+
+    assert_valid_interval(&result.confidence_interval);
 }
 
 #[test]
 fn statistical_method_is_explicit_in_every_confidence_interval() {
-    let result =
-        QuantumVolumeResult::from_samples(
-            valid_config(),
-            1000,
-            800,
-        )
-        .unwrap();
+    let result = QuantumVolumeResult::from_samples(valid_config(), 1000, 800).unwrap();
 
     assert_eq!(
         result.confidence_interval.method,
         ConfidenceIntervalMethod::Wilson
     );
 
-    assert_eq!(
-        result.confidence_interval.method.as_str(),
-        "wilson"
-    );
+    assert_eq!(result.confidence_interval.method.as_str(), "wilson");
 }
 
 #[test]
@@ -799,13 +641,7 @@ fn defaults_remain_finite_and_bounded() {
     assert!(config.heavy_output_threshold.is_finite());
     assert!(config.confidence_level.is_finite());
 
-    assert!(
-        (0.0..=1.0)
-            .contains(&config.heavy_output_threshold)
-    );
+    assert!((0.0..=1.0).contains(&config.heavy_output_threshold));
 
-    assert!(
-        (MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL)
-            .contains(&config.confidence_level)
-    );
+    assert!((MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&config.confidence_level));
 }

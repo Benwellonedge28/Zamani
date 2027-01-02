@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -101,9 +100,7 @@ use std::collections::{BTreeMap, BTreeSet};
 ///
 /// These domains organize evidence; they do not establish that the
 /// corresponding implementation subsystem already exists or passes.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum ConformanceDomain {
@@ -189,9 +186,7 @@ impl fmt::Display for ConformanceDomain {
 // ============================================================================
 
 /// Whether a requirement must pass for the requested conformance profile.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RequirementLevel {
     /// Failure, inconclusive evidence, or inability to run blocks acceptance.
@@ -205,9 +200,7 @@ pub enum RequirementLevel {
 ///
 /// Evidence categories describe the contract of a check; they do not
 /// themselves prove that the evidence is valid.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum EvidenceKind {
     ExecutableCheck,
@@ -254,6 +247,10 @@ pub struct ConformanceRequirement {
 impl ConformanceRequirement {
     /// Construct a requirement after validating its stable identifier and
     /// required descriptive fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` fails.
     pub fn new(
         id: impl Into<String>,
         domain: ConformanceDomain,
@@ -276,9 +273,7 @@ impl ConformanceRequirement {
     }
 }
 
-fn validate_requirement(
-    requirement: &ConformanceRequirement,
-) -> Result<(), SuiteDefinitionError> {
+fn validate_requirement(requirement: &ConformanceRequirement) -> Result<(), SuiteDefinitionError> {
     if !is_valid_identifier(&requirement.id) {
         return Err(SuiteDefinitionError::InvalidRequirementId {
             id: requirement.id.clone(),
@@ -314,9 +309,7 @@ fn is_valid_identifier(value: &str) -> bool {
         let mut chars = component.chars();
 
         matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
-            && chars.all(|c| {
-                c.is_ascii_alphanumeric() || c == '_' || c == '-'
-            })
+            && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')
     })
 }
 
@@ -328,9 +321,7 @@ fn is_valid_identifier(value: &str) -> bool {
 ///
 /// `Inconclusive` is not success. `ResourceExhausted` does not assert that
 /// the artifact is semantically invalid.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CheckOutcome {
     Passed,
@@ -341,9 +332,7 @@ pub enum CheckOutcome {
 }
 
 /// Severity assigned to a recorded finding.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum FindingSeverity {
     Info,
@@ -416,10 +405,7 @@ impl CheckResult {
     }
 
     #[must_use]
-    pub fn inconclusive(
-        requirement_id: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn inconclusive(requirement_id: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(
             requirement_id,
             CheckOutcome::Inconclusive,
@@ -429,10 +415,7 @@ impl CheckResult {
     }
 
     #[must_use]
-    pub fn skipped(
-        requirement_id: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn skipped(requirement_id: impl Into<String>, message: impl Into<String>) -> Self {
         Self::new(
             requirement_id,
             CheckOutcome::Skipped,
@@ -484,10 +467,7 @@ pub enum SuiteDefinitionError {
     EmptyOwner { id: String },
     MissingRequiredCheck { id: String },
     UnexpectedCheck { id: String },
-    MismatchedCheckId {
-        expected: String,
-        actual: String,
-    },
+    MismatchedCheckId { expected: String, actual: String },
 }
 
 impl fmt::Display for SuiteDefinitionError {
@@ -534,6 +514,9 @@ pub struct ConformanceSuite {
 }
 
 impl ConformanceSuite {
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` fails.
     pub fn new(
         id: impl Into<String>,
         requirements: Vec<ConformanceRequirement>,
@@ -570,13 +553,19 @@ impl ConformanceSuite {
 
     #[must_use]
     pub fn requirement(&self, id: &str) -> Option<&ConformanceRequirement> {
-        self.requirements.iter().find(|requirement| requirement.id == id)
+        self.requirements
+            .iter()
+            .find(|requirement| requirement.id == id)
     }
 
     /// Validate that the supplied check IDs exactly match the suite's
     /// requirements. Missing optional checks are not silently accepted:
     /// every requirement must have a registered check or be explicitly
     /// reported as skipped by the execution layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when validation finds a violated invariant.
     pub fn validate_check_ids<'a>(
         &self,
         check_ids: impl IntoIterator<Item = &'a str>,
@@ -591,15 +580,11 @@ impl ConformanceSuite {
 
         for id in check_ids {
             if !expected.contains(id) {
-                return Err(SuiteDefinitionError::UnexpectedCheck {
-                    id: id.to_owned(),
-                });
+                return Err(SuiteDefinitionError::UnexpectedCheck { id: id.to_owned() });
             }
 
             if !actual.insert(id) {
-                return Err(SuiteDefinitionError::DuplicateRequirementId {
-                    id: id.to_owned(),
-                });
+                return Err(SuiteDefinitionError::DuplicateRequirementId { id: id.to_owned() });
             }
         }
 
@@ -697,17 +682,13 @@ impl ConformanceContext {
     }
 
     #[must_use]
-    pub fn with_budget(mut self, budget: ConformanceBudget) -> Self {
+    pub const fn with_budget(mut self, budget: ConformanceBudget) -> Self {
         self.budget = budget;
         self
     }
 
     #[must_use]
-    pub fn with_attribute(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_attribute(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.attributes.insert(key.into(), value.into());
         self
     }
@@ -732,9 +713,7 @@ pub trait ConformanceCheck: Send + Sync {
 // ============================================================================
 
 /// Aggregate status for an executed conformance suite.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ConformanceStatus {
     /// Every required requirement passed.
@@ -835,8 +814,7 @@ impl ConformanceReport {
                 CheckOutcome::Passed => counts.passed += 1,
                 CheckOutcome::Failed => {
                     counts.failed += 1;
-                    has_required_failure |=
-                        finding.requirement.level == RequirementLevel::Required;
+                    has_required_failure |= finding.requirement.level == RequirementLevel::Required;
                 }
                 CheckOutcome::Inconclusive => {
                     counts.inconclusive += 1;
@@ -845,8 +823,7 @@ impl ConformanceReport {
                 }
                 CheckOutcome::Skipped => {
                     counts.skipped += 1;
-                    has_required_skipped |=
-                        finding.requirement.level == RequirementLevel::Required;
+                    has_required_skipped |= finding.requirement.level == RequirementLevel::Required;
                 }
                 CheckOutcome::ResourceExhausted => {
                     counts.resource_exhausted += 1;
@@ -879,10 +856,11 @@ impl ConformanceReport {
     ///
     /// This verifies coverage and identity only. It does not re-run checks or
     /// independently establish the truth of a check's evidence.
-    pub fn validate_integrity(
-        &self,
-        suite: &ConformanceSuite,
-    ) -> Result<(), SuiteDefinitionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuiteDefinitionError`] when `validate_requirement` or `requirement` fails.
+    pub fn validate_integrity(&self, suite: &ConformanceSuite) -> Result<(), SuiteDefinitionError> {
         if self.suite_id != suite.id {
             return Err(SuiteDefinitionError::UnexpectedCheck {
                 id: format!(
@@ -903,11 +881,11 @@ impl ConformanceReport {
                 });
             }
 
-            let expected = suite
-                .requirement(&finding.requirement.id)
-                .ok_or_else(|| SuiteDefinitionError::UnexpectedCheck {
+            let expected = suite.requirement(&finding.requirement.id).ok_or_else(|| {
+                SuiteDefinitionError::UnexpectedCheck {
                     id: finding.requirement.id.clone(),
-                })?;
+                }
+            })?;
 
             if expected != &finding.requirement {
                 return Err(SuiteDefinitionError::MismatchedCheckId {
@@ -925,9 +903,7 @@ impl ConformanceReport {
         }
 
         for requirement in &suite.requirements {
-            if requirement.level == RequirementLevel::Required
-                && !seen.contains(&requirement.id)
-            {
+            if requirement.level == RequirementLevel::Required && !seen.contains(&requirement.id) {
                 return Err(SuiteDefinitionError::MissingRequiredCheck {
                     id: requirement.id.clone(),
                 });
@@ -967,6 +943,10 @@ impl ConformanceReport {
 /// Checks are executed in stable requirement-ID order. The caller is
 /// responsible for ensuring that the check implementations do not depend
 /// on unspecified external state.
+///
+/// # Errors
+///
+/// Returns a [`SuiteDefinitionError`] when a pass fails.
 pub fn run_suite(
     suite: &ConformanceSuite,
     context: &ConformanceContext,
@@ -978,15 +958,11 @@ pub fn run_suite(
         let id = check.requirement().id.as_str();
 
         if suite.requirement(id).is_none() {
-            return Err(SuiteDefinitionError::UnexpectedCheck {
-                id: id.to_owned(),
-            });
+            return Err(SuiteDefinitionError::UnexpectedCheck { id: id.to_owned() });
         }
 
         if check_by_id.insert(id, *check).is_some() {
-            return Err(SuiteDefinitionError::DuplicateRequirementId {
-                id: id.to_owned(),
-            });
+            return Err(SuiteDefinitionError::DuplicateRequirementId { id: id.to_owned() });
         }
     }
 
@@ -1071,9 +1047,10 @@ pub fn core_invariant_requirements() -> Vec<ConformanceRequirement> {
                     (ConformanceDomain::Types, EvidenceKind::ExecutableCheck)
                 }
                 crate::zuir::spec::invariants::VerificationOwner::ControlFlow
-                | crate::zuir::spec::invariants::VerificationOwner::Dominance => {
-                    (ConformanceDomain::ControlFlow, EvidenceKind::ExecutableCheck)
-                }
+                | crate::zuir::spec::invariants::VerificationOwner::Dominance => (
+                    ConformanceDomain::ControlFlow,
+                    EvidenceKind::ExecutableCheck,
+                ),
                 crate::zuir::spec::invariants::VerificationOwner::Effects => {
                     (ConformanceDomain::Effects, EvidenceKind::ExecutableCheck)
                 }
@@ -1093,18 +1070,21 @@ pub fn core_invariant_requirements() -> Vec<ConformanceRequirement> {
                 crate::zuir::spec::invariants::VerificationOwner::Provenance => {
                     (ConformanceDomain::Provenance, EvidenceKind::ExecutableCheck)
                 }
-                crate::zuir::spec::invariants::VerificationOwner::Transformations => {
-                    (ConformanceDomain::Transformations, EvidenceKind::SemanticPreservation)
-                }
-                crate::zuir::spec::invariants::VerificationOwner::Lowering => {
-                    (ConformanceDomain::Lowering, EvidenceKind::SemanticPreservation)
-                }
+                crate::zuir::spec::invariants::VerificationOwner::Transformations => (
+                    ConformanceDomain::Transformations,
+                    EvidenceKind::SemanticPreservation,
+                ),
+                crate::zuir::spec::invariants::VerificationOwner::Lowering => (
+                    ConformanceDomain::Lowering,
+                    EvidenceKind::SemanticPreservation,
+                ),
                 crate::zuir::spec::invariants::VerificationOwner::NumericSemantics => {
                     (ConformanceDomain::Values, EvidenceKind::PropertyTest)
                 }
-                crate::zuir::spec::invariants::VerificationOwner::Concurrency => {
-                    (ConformanceDomain::Integration, EvidenceKind::IntegrationCheck)
-                }
+                crate::zuir::spec::invariants::VerificationOwner::Concurrency => (
+                    ConformanceDomain::Integration,
+                    EvidenceKind::IntegrationCheck,
+                ),
                 crate::zuir::spec::invariants::VerificationOwner::DefUse
                 | crate::zuir::spec::invariants::VerificationOwner::Structural
                 | crate::zuir::spec::invariants::VerificationOwner::FullVerification => {
@@ -1132,10 +1112,7 @@ pub fn core_invariant_requirements() -> Vec<ConformanceRequirement> {
 mod tests {
     use super::*;
 
-    fn requirement(
-        id: &str,
-        level: RequirementLevel,
-    ) -> ConformanceRequirement {
+    fn requirement(id: &str, level: RequirementLevel) -> ConformanceRequirement {
         ConformanceRequirement::new(
             id,
             ConformanceDomain::Structure,
@@ -1209,8 +1186,8 @@ mod tests {
     #[test]
     fn required_failure_blocks_acceptance() {
         let req = requirement("zuir.structure", RequirementLevel::Required);
-        let suite = ConformanceSuite::new("zuir.core", vec![req.clone()])
-            .expect("suite should be valid");
+        let suite =
+            ConformanceSuite::new("zuir.core", vec![req.clone()]).expect("suite should be valid");
 
         let check = FixedCheck {
             requirement: req,
@@ -1218,8 +1195,8 @@ mod tests {
         };
 
         let context = ConformanceContext::new("test-profile");
-        let report = run_suite(&suite, &context, &[&check])
-            .expect("suite execution should complete");
+        let report =
+            run_suite(&suite, &context, &[&check]).expect("suite execution should complete");
 
         assert_eq!(report.status, ConformanceStatus::Failed);
         assert!(!report.is_accepted());
@@ -1228,20 +1205,16 @@ mod tests {
     #[test]
     fn inconclusive_required_check_is_not_a_pass() {
         let req = requirement("zuir.structure", RequirementLevel::Required);
-        let suite = ConformanceSuite::new("zuir.core", vec![req.clone()])
-            .expect("suite should be valid");
+        let suite =
+            ConformanceSuite::new("zuir.core", vec![req.clone()]).expect("suite should be valid");
 
         let check = FixedCheck {
             requirement: req,
             outcome: CheckOutcome::Inconclusive,
         };
 
-        let report = run_suite(
-            &suite,
-            &ConformanceContext::new("test-profile"),
-            &[&check],
-        )
-        .expect("suite execution should complete");
+        let report = run_suite(&suite, &ConformanceContext::new("test-profile"), &[&check])
+            .expect("suite execution should complete");
 
         assert_eq!(report.status, ConformanceStatus::Inconclusive);
         assert!(!report.is_accepted());
@@ -1252,11 +1225,8 @@ mod tests {
         let first = requirement("zuir.first", RequirementLevel::Required);
         let second = requirement("zuir.second", RequirementLevel::Required);
 
-        let suite = ConformanceSuite::new(
-            "zuir.core",
-            vec![second.clone(), first.clone()],
-        )
-        .expect("suite should be valid");
+        let suite = ConformanceSuite::new("zuir.core", vec![second.clone(), first.clone()])
+            .expect("suite should be valid");
 
         let first_check = FixedCheck {
             requirement: first,
@@ -1268,15 +1238,11 @@ mod tests {
             outcome: CheckOutcome::Passed,
         };
 
-        let context = ConformanceContext::new("test-profile")
-            .with_budget(ConformanceBudget::bounded(1));
+        let context =
+            ConformanceContext::new("test-profile").with_budget(ConformanceBudget::bounded(1));
 
-        let report = run_suite(
-            &suite,
-            &context,
-            &[&second_check, &first_check],
-        )
-        .expect("suite execution should complete");
+        let report = run_suite(&suite, &context, &[&second_check, &first_check])
+            .expect("suite execution should complete");
 
         assert_eq!(report.status, ConformanceStatus::ResourceExhausted);
         assert_eq!(report.counts.passed, 1);
@@ -1289,11 +1255,8 @@ mod tests {
         let a = requirement("zuir.alpha", RequirementLevel::Required);
         let b = requirement("zuir.beta", RequirementLevel::Required);
 
-        let suite = ConformanceSuite::new(
-            "zuir.core",
-            vec![b.clone(), a.clone()],
-        )
-        .expect("suite should be valid");
+        let suite = ConformanceSuite::new("zuir.core", vec![b.clone(), a.clone()])
+            .expect("suite should be valid");
 
         let a_check = FixedCheck {
             requirement: a,
@@ -1325,14 +1288,9 @@ mod tests {
     #[test]
     fn missing_required_check_is_rejected() {
         let req = requirement("zuir.required", RequirementLevel::Required);
-        let suite = ConformanceSuite::new("zuir.core", vec![req])
-            .expect("suite should be valid");
+        let suite = ConformanceSuite::new("zuir.core", vec![req]).expect("suite should be valid");
 
-        let result = run_suite(
-            &suite,
-            &ConformanceContext::new("test-profile"),
-            &[],
-        );
+        let result = run_suite(&suite, &ConformanceContext::new("test-profile"), &[]);
 
         assert!(matches!(
             result,
@@ -1345,23 +1303,16 @@ mod tests {
         let required = requirement("zuir.required", RequirementLevel::Required);
         let optional = requirement("zuir.optional", RequirementLevel::Optional);
 
-        let suite = ConformanceSuite::new(
-            "zuir.core",
-            vec![required.clone(), optional],
-        )
-        .expect("suite should be valid");
+        let suite = ConformanceSuite::new("zuir.core", vec![required.clone(), optional])
+            .expect("suite should be valid");
 
         let check = FixedCheck {
             requirement: required,
             outcome: CheckOutcome::Passed,
         };
 
-        let report = run_suite(
-            &suite,
-            &ConformanceContext::new("test-profile"),
-            &[&check],
-        )
-        .expect("suite execution should complete");
+        let report = run_suite(&suite, &ConformanceContext::new("test-profile"), &[&check])
+            .expect("suite execution should complete");
 
         assert_eq!(report.status, ConformanceStatus::Passed);
         assert_eq!(report.counts.skipped, 1);
@@ -1370,8 +1321,8 @@ mod tests {
     #[test]
     fn report_integrity_rejects_mismatched_result_ids() {
         let req = requirement("zuir.structure", RequirementLevel::Required);
-        let suite = ConformanceSuite::new("zuir.core", vec![req.clone()])
-            .expect("suite should be valid");
+        let suite =
+            ConformanceSuite::new("zuir.core", vec![req.clone()]).expect("suite should be valid");
 
         let report = ConformanceReport::new(
             "zuir.core",
@@ -1400,8 +1351,7 @@ mod tests {
 
         assert_eq!(ids.len(), requirements.len());
         assert!(requirements.iter().all(|requirement| {
-            requirement.level == RequirementLevel::Required
-                && !requirement.owner.is_empty()
+            requirement.level == RequirementLevel::Required && !requirement.owner.is_empty()
         }));
     }
 

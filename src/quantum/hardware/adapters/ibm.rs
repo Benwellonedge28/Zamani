@@ -321,28 +321,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::generic::{
-    AdapterIdentity,
-    AdapterMetadata,
-    ProviderTransport,
+    AdapterIdentity, AdapterMetadata, ProviderOperation, ProviderRequest, ProviderTransport,
+    TransportMethod,
 };
 
 use crate::quantum::hardware::backend::{
-    BackendCapabilities,
-    BackendKind,
-    BackendStatus,
-    ExecutionRequest,
-    ExecutionResult,
-    QuantumBackend,
+    BackendError, BackendStatus, ExecutionRequest, ExecutionResult, QuantumBackend,
 };
 
 use crate::quantum::hardware::backend_trait::{
-    BackendCancellation,
-    BackendJob,
-    BackendJobId,
-    BackendJobState,
-    BackendJobStatus,
-    BackendProgram,
-    QuantumBackendAdapter,
+    BackendAdapterInfo, BackendCancellation, BackendJob, BackendJobId, BackendJobState,
+    BackendJobStatus, BackendProgram, CancellationOutcome, QuantumBackendAdapter,
 };
 
 /// Stable IBM provider identifier.
@@ -363,7 +352,7 @@ pub const IBM_API_VERSION: &str = "v1";
 /// Canonical executable format understood by this adapter.
 pub const IBM_OPENQASM_FORMAT: &str = "openqasm-3.1";
 
-/// Alternate spelling accepted when a caller already negotiated OpenQASM 3.
+/// Alternate spelling accepted when a caller already negotiated `OpenQASM` 3.
 pub const IBM_OPENQASM_3_FORMAT: &str = "openqasm3";
 
 /// Maximum IBM backend identifier length.
@@ -581,7 +570,10 @@ impl fmt::Display for IbmAdapterError {
             }
 
             Self::MissingTransport => {
-                write!(formatter, "IBM adapter requires an injected provider transport")
+                write!(
+                    formatter,
+                    "IBM adapter requires an injected provider transport"
+                )
             }
 
             Self::Metadata(message) => {
@@ -629,10 +621,7 @@ impl fmt::Display for IbmAdapterError {
             }
 
             Self::ResultNormalization(message) => {
-                write!(
-                    formatter,
-                    "IBM result normalization failure: {message}"
-                )
+                write!(formatter, "IBM result normalization failure: {message}")
             }
 
             Self::InvalidJobId => {
@@ -684,6 +673,10 @@ pub struct IbmBackendDescriptor {
 
 impl IbmBackendDescriptor {
     /// Creates a validated IBM backend descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized; or when `validate_backend_id` or `validate_backend_name` fails.
     pub fn new(
         backend_id: impl Into<String>,
         name: impl Into<String>,
@@ -715,6 +708,10 @@ impl IbmBackendDescriptor {
     }
 
     /// Adds a capability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized.
     pub fn with_capability(
         mut self,
         capability: impl Into<String>,
@@ -732,6 +729,10 @@ impl IbmBackendDescriptor {
     }
 
     /// Adds a native instruction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized.
     pub fn with_native_instruction(
         mut self,
         instruction: impl Into<String>,
@@ -757,16 +758,18 @@ impl IbmBackendDescriptor {
     }
 
     /// Sets backend status.
-    pub fn with_status(mut self, status: BackendStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: BackendStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Sets provider region.
-    pub fn with_region(
-        mut self,
-        region: impl Into<String>,
-    ) -> Result<Self, IbmAdapterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when `validate_region` fails.
+    pub fn with_region(mut self, region: impl Into<String>) -> Result<Self, IbmAdapterError> {
         let region = region.into();
 
         validate_region(&region)?;
@@ -776,15 +779,17 @@ impl IbmBackendDescriptor {
     }
 
     /// Sets provider API/backend version.
-    pub fn with_provider_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_provider_version(mut self, version: impl Into<String>) -> Self {
         self.provider_version = Some(version.into());
         self
     }
 
     /// Adds safe provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: adapter metadata construction failed.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -793,9 +798,7 @@ impl IbmBackendDescriptor {
         let key = normalize_identifier(&key.into());
         let value = value.into();
 
-        if contains_secret_marker(&key)
-            || contains_secret_marker(&value)
-        {
+        if contains_secret_marker(&key) || contains_secret_marker(&value) {
             return Err(IbmAdapterError::Metadata(
                 "secret-like IBM metadata was rejected".to_owned(),
             ));
@@ -807,9 +810,7 @@ impl IbmBackendDescriptor {
             ));
         }
 
-        if self.metadata.len() >= MAX_IBM_METADATA_FIELDS
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= MAX_IBM_METADATA_FIELDS && !self.metadata.contains_key(&key) {
             return Err(IbmAdapterError::Metadata(
                 "IBM metadata field limit exceeded".to_owned(),
             ));
@@ -855,7 +856,7 @@ impl Default for IbmAdapterConfig {
             api_version: IBM_API_VERSION.to_owned(),
             program_format: IBM_OPENQASM_FORMAT.to_owned(),
             allow_experimental: false,
-            request_timeout: Duration::from_secs(60),
+            request_timeout: Duration::from_mins(1),
             require_backend_identity_match: true,
         }
     }
@@ -863,11 +864,16 @@ impl Default for IbmAdapterConfig {
 
 impl IbmAdapterConfig {
     /// Creates the default IBM production configuration.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Validates the configuration without performing network I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: adapter metadata construction failed.
     pub fn validate(&self) -> Result<(), IbmAdapterError> {
         if self.endpoint.trim().is_empty() {
             return Err(IbmAdapterError::Metadata(
@@ -947,6 +953,7 @@ pub enum IbmHttpMethod {
 
 impl IbmHttpMethod {
     /// Stable HTTP method name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Get => "GET",
@@ -975,6 +982,7 @@ pub struct IbmResponse {
 
 impl IbmResponse {
     /// Returns true for successful HTTP status classes.
+    #[must_use]
     pub const fn is_success(&self) -> bool {
         self.status_code >= 200 && self.status_code < 300
     }
@@ -997,10 +1005,116 @@ impl IbmResponse {
 /// - never silently retry non-idempotent job submission.
 pub trait IbmTransport: Send + Sync {
     /// Sends one validated IBM request.
-    fn send(
-        &self,
-        request: &IbmRequest,
-    ) -> Result<IbmResponse, IbmAdapterError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when the input violates this function's preconditions.
+    fn send(&self, request: &IbmRequest) -> Result<IbmResponse, IbmAdapterError>;
+}
+
+/// Runs the IBM adapter over the shared [`ProviderTransport`].
+///
+/// IBM requests are translated into provider-neutral requests (operation,
+/// method, path, query, JSON body) and the response is translated back, so
+/// one HTTP/TLS transport implementation serves every provider adapter.
+#[derive(Debug)]
+pub struct ProviderTransportBridge<P> {
+    transport: P,
+    next_request: std::sync::atomic::AtomicU64,
+}
+
+impl<P: ProviderTransport> ProviderTransportBridge<P> {
+    /// Wraps a provider transport.
+    pub const fn new(transport: P) -> Self {
+        Self {
+            transport,
+            next_request: std::sync::atomic::AtomicU64::new(1),
+        }
+    }
+
+    /// Returns the wrapped transport.
+    pub const fn transport(&self) -> &P {
+        &self.transport
+    }
+}
+
+impl<P: ProviderTransport> IbmTransport for ProviderTransportBridge<P> {
+    fn send(&self, request: &IbmRequest) -> Result<IbmResponse, IbmAdapterError> {
+        let invalid = |error: super::generic::GenericAdapterError| {
+            IbmAdapterError::InvalidResponse(format!("IBM request could not be encoded: {error}"))
+        };
+
+        let operation = match request.operation {
+            operation::SUBMIT => ProviderOperation::Submit,
+            operation::STATUS => ProviderOperation::GetJobStatus,
+            operation::RESULT => ProviderOperation::GetResult,
+            operation::CANCEL => ProviderOperation::Cancel,
+            operation::BACKEND => ProviderOperation::DescribeBackend,
+            operation::BACKENDS => ProviderOperation::Discovery,
+            _ => ProviderOperation::Custom,
+        };
+
+        let method = match request.method {
+            IbmHttpMethod::Get => TransportMethod::Get,
+            IbmHttpMethod::Post => TransportMethod::Post,
+            IbmHttpMethod::Delete => TransportMethod::Delete,
+        };
+
+        let sequence = self
+            .next_request
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+        let mut builder = ProviderRequest::builder(
+            operation,
+            method,
+            request.path.clone(),
+            format!("ibm-{sequence}"),
+        )
+        .header("accept", "application/json")
+        .map_err(invalid)?;
+
+        for (name, value) in &request.query {
+            builder = builder
+                .query(name.clone(), value.clone())
+                .map_err(invalid)?;
+        }
+
+        if let Some(body) = &request.body {
+            builder = builder
+                .header("content-type", "application/json")
+                .map_err(invalid)?
+                .body(body.clone().into_bytes())
+                .map_err(invalid)?;
+        }
+
+        let provider_request = builder.build().map_err(invalid)?;
+
+        let response = self
+            .transport
+            .send(&provider_request)
+            .map_err(|error| IbmAdapterError::Transport(error.to_string()))?;
+
+        let headers = response
+            .headers
+            .names()
+            .filter_map(|name| {
+                response
+                    .headers
+                    .get(name)
+                    .map(|value| (name.to_owned(), value.to_owned()))
+            })
+            .collect();
+
+        let body = String::from_utf8(response.body).map_err(|_| {
+            IbmAdapterError::InvalidResponse("IBM response body is not UTF-8".to_owned())
+        })?;
+
+        Ok(IbmResponse {
+            status_code: response.status_code,
+            body,
+            headers,
+        })
+    }
 }
 
 /// IBM adapter.
@@ -1016,6 +1130,7 @@ where
     transport: Arc<T>,
     backend: QuantumBackend,
     descriptor: IbmBackendDescriptor,
+    adapter_info: BackendAdapterInfo,
 }
 
 impl<T> fmt::Debug for IbmQuantumAdapter<T>
@@ -1028,8 +1143,9 @@ where
             .field("config", &self.config)
             .field("backend", &self.backend)
             .field("descriptor", &self.descriptor)
+            .field("adapter_info", &self.adapter_info)
             .field("transport", &"<injected>")
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -1040,6 +1156,10 @@ where
     /// Creates a validated IBM adapter.
     ///
     /// No network call is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized; or when `validate` fails.
     pub fn new(
         config: IbmAdapterConfig,
         transport: Arc<T>,
@@ -1048,7 +1168,7 @@ where
     ) -> Result<Self, IbmAdapterError> {
         config.validate()?;
 
-        if descriptor.backend_id != backend.metadata.backend_id {
+        if descriptor.backend_id != backend.metadata.id {
             return Err(IbmAdapterError::InvalidResponse(
                 "IBM descriptor/backend identity mismatch".to_owned(),
             ));
@@ -1060,30 +1180,43 @@ where
             ));
         }
 
+        let adapter_info = BackendAdapterInfo::new(IBM_ADAPTER_ID, IBM_ADAPTER_VERSION, false)
+            .and_then(|info| info.with_provider_api_version(IBM_API_VERSION))
+            .map_err(|error| IbmAdapterError::InvalidResponse(error.to_string()))?;
+
         Ok(Self {
             config,
             transport,
             backend,
             descriptor,
+            adapter_info,
         })
     }
 
     /// Returns the IBM adapter configuration.
-    pub fn config(&self) -> &IbmAdapterConfig {
+    #[must_use]
+    pub const fn config(&self) -> &IbmAdapterConfig {
         &self.config
     }
 
     /// Returns the canonical Zamani backend.
-    pub fn backend(&self) -> &QuantumBackend {
+    #[must_use]
+    pub const fn backend(&self) -> &QuantumBackend {
         &self.backend
     }
 
     /// Returns the provider-specific descriptor.
-    pub fn descriptor(&self) -> &IbmBackendDescriptor {
+    #[must_use]
+    pub const fn descriptor(&self) -> &IbmBackendDescriptor {
         &self.descriptor
     }
 
     /// Returns stable IBM adapter identity.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn identity() -> AdapterIdentity {
         AdapterIdentity::new(
             IBM_ADAPTER_ID,
@@ -1095,12 +1228,13 @@ where
     }
 
     /// Returns provider-neutral adapter metadata.
+    #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn metadata() -> AdapterMetadata {
-        let mut metadata =
-            AdapterMetadata::new(
-                Self::identity(),
-                "Zamani IBM Quantum Adapter",
-            )
+        let mut metadata = AdapterMetadata::new(Self::identity(), "Zamani IBM Quantum Adapter")
             .expect("static IBM adapter metadata must be valid");
 
         metadata = metadata
@@ -1155,20 +1289,28 @@ where
     }
 
     /// Converts an IBM program format into its canonical identifier.
-    pub fn normalize_program_format(
-        format: &str,
-    ) -> Result<&'static str, IbmAdapterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: requested format is not supported by this adapter.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub fn normalize_program_format(format: &str) -> Result<&'static str, IbmAdapterError> {
         match normalize_identifier(format).as_str() {
             IBM_OPENQASM_FORMAT => Ok(IBM_OPENQASM_FORMAT),
             IBM_OPENQASM_3_FORMAT => Ok(IBM_OPENQASM_FORMAT),
             "openqasm-3" => Ok(IBM_OPENQASM_FORMAT),
-            _ => Err(IbmAdapterError::UnsupportedProgramFormat(
-                format.to_owned(),
-            )),
+            _ => Err(IbmAdapterError::UnsupportedProgramFormat(format.to_owned())),
         }
     }
 
     /// Validates an execution request against IBM-specific invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM backend is not executable in its current state; IBM response cannot be normalized; or when `normalize_program_format` fails.
     pub fn validate_execution_request(
         &self,
         request: &ExecutionRequest,
@@ -1180,13 +1322,13 @@ where
 
         Self::normalize_program_format(program.format())?;
 
-        if request.shots == 0 {
+        if request.workload.circuit.shots == 0 {
             return Err(IbmAdapterError::InvalidResponse(
                 "IBM execution requires at least one shot".to_owned(),
             ));
         }
 
-        if request.shots > self.backend.limits.max_shots {
+        if request.workload.circuit.shots > self.backend.limits.max_shots {
             return Err(IbmAdapterError::InvalidResponse(
                 "requested IBM shot count exceeds backend limit".to_owned(),
             ));
@@ -1198,6 +1340,10 @@ where
     /// Builds the IBM job-submission request.
     ///
     /// The request is deterministic and contains no credentials.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized; or when `validate_execution_request`, `percent_encode_path_segment` or `build_submission_json` fails.
     pub fn build_submit_request(
         &self,
         request: &ExecutionRequest,
@@ -1205,20 +1351,17 @@ where
     ) -> Result<IbmRequest, IbmAdapterError> {
         self.validate_execution_request(request, program)?;
 
-        let backend_id =
-            percent_encode_path_segment(&self.descriptor.backend_id)?;
+        let backend_id = percent_encode_path_segment(&self.descriptor.backend_id)?;
 
-        let body = build_submission_json(
-            program,
-            request.shots,
-        )?;
+        let shots = u64::try_from(request.workload.circuit.shots).map_err(|_| {
+            IbmAdapterError::InvalidResponse("IBM shot count does not fit".to_owned())
+        })?;
+
+        let body = build_submission_json(program, shots)?;
 
         Ok(IbmRequest {
             operation: operation::SUBMIT,
-            path: format!(
-                "/{}/jobs",
-                backend_id
-            ),
+            path: format!("/{backend_id}/jobs"),
             method: IbmHttpMethod::Post,
             query: BTreeMap::new(),
             body: Some(body),
@@ -1227,18 +1370,19 @@ where
     }
 
     /// Builds an IBM status request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when `percent_encode_path_segment` fails.
     pub fn build_status_request(
         &self,
         job_id: &BackendJobId,
     ) -> Result<IbmRequest, IbmAdapterError> {
-        let encoded_job_id =
-            percent_encode_path_segment(job_id.as_str())?;
+        let encoded_job_id = percent_encode_path_segment(job_id.as_str())?;
 
         Ok(IbmRequest {
             operation: operation::STATUS,
-            path: format!(
-                "/jobs/{encoded_job_id}"
-            ),
+            path: format!("/jobs/{encoded_job_id}"),
             method: IbmHttpMethod::Get,
             query: BTreeMap::new(),
             body: None,
@@ -1247,18 +1391,19 @@ where
     }
 
     /// Builds an IBM result request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when `percent_encode_path_segment` fails.
     pub fn build_result_request(
         &self,
         job_id: &BackendJobId,
     ) -> Result<IbmRequest, IbmAdapterError> {
-        let encoded_job_id =
-            percent_encode_path_segment(job_id.as_str())?;
+        let encoded_job_id = percent_encode_path_segment(job_id.as_str())?;
 
         Ok(IbmRequest {
             operation: operation::RESULT,
-            path: format!(
-                "/jobs/{encoded_job_id}/results"
-            ),
+            path: format!("/jobs/{encoded_job_id}/results"),
             method: IbmHttpMethod::Get,
             query: BTreeMap::new(),
             body: None,
@@ -1267,18 +1412,19 @@ where
     }
 
     /// Builds an IBM cancellation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when `percent_encode_path_segment` fails.
     pub fn build_cancel_request(
         &self,
         job_id: &BackendJobId,
     ) -> Result<IbmRequest, IbmAdapterError> {
-        let encoded_job_id =
-            percent_encode_path_segment(job_id.as_str())?;
+        let encoded_job_id = percent_encode_path_segment(job_id.as_str())?;
 
         Ok(IbmRequest {
             operation: operation::CANCEL,
-            path: format!(
-                "/jobs/{encoded_job_id}"
-            ),
+            path: format!("/jobs/{encoded_job_id}"),
             method: IbmHttpMethod::Delete,
             query: BTreeMap::new(),
             body: None,
@@ -1287,9 +1433,11 @@ where
     }
 
     /// Normalizes an IBM provider job identifier.
-    pub fn normalize_job_id(
-        value: &str,
-    ) -> Result<BackendJobId, IbmAdapterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: job identity could not be normalized; job identity exceeded the configured limit.
+    pub fn normalize_job_id(value: &str) -> Result<BackendJobId, IbmAdapterError> {
         let value = value.trim();
 
         if value.is_empty() {
@@ -1300,14 +1448,15 @@ where
             return Err(IbmAdapterError::JobIdTooLong);
         }
 
-        BackendJobId::new(value.to_owned())
-            .map_err(|_| IbmAdapterError::InvalidJobId)
+        BackendJobId::new(value.to_owned()).map_err(|_| IbmAdapterError::InvalidJobId)
     }
 
     /// Converts an IBM status string into Zamani's lifecycle state.
-    pub fn normalize_job_state(
-        state: &str,
-    ) -> Result<BackendJobState, IbmAdapterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM API returned an unknown state.
+    pub fn normalize_job_state(state: &str) -> Result<BackendJobState, IbmAdapterError> {
         let normalized = normalize_identifier(state);
 
         match normalized.as_str() {
@@ -1317,31 +1466,19 @@ where
 
             provider_status::RUNNING => Ok(BackendJobState::Running),
 
-            provider_status::COMPLETED => {
-                Ok(BackendJobState::Completed)
-            }
+            provider_status::COMPLETED => Ok(BackendJobState::Completed),
 
             provider_status::FAILED => Ok(BackendJobState::Failed),
 
-            provider_status::CANCELLED => {
-                Ok(BackendJobState::Cancelled)
-            }
+            provider_status::CANCELLED => Ok(BackendJobState::Cancelled),
 
-            provider_status::CANCELLING => {
-                Ok(BackendJobState::Cancelling)
-            }
+            provider_status::CANCELLING => Ok(BackendJobState::Cancelling),
 
-            provider_status::EXPIRED => {
-                Ok(BackendJobState::Expired)
-            }
+            provider_status::EXPIRED => Ok(BackendJobState::Expired),
 
-            provider_status::TIMED_OUT => {
-                Ok(BackendJobState::TimedOut)
-            }
+            provider_status::TIMED_OUT => Ok(BackendJobState::TimedOut),
 
-            _ => Err(IbmAdapterError::UnknownProviderState(
-                state.to_owned(),
-            )),
+            _ => Err(IbmAdapterError::UnknownProviderState(state.to_owned())),
         }
     }
 
@@ -1350,6 +1487,10 @@ where
     /// The IBM transport is responsible for JSON decoding. This method accepts
     /// the already-extracted stable provider fields so that this module does
     /// not become coupled to a JSON implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: job identity could not be normalized; or when `normalize_job_state` fails.
     pub fn normalize_job_status(
         &self,
         job_id: BackendJobId,
@@ -1361,18 +1502,10 @@ where
     ) -> Result<BackendJobStatus, IbmAdapterError> {
         let state = Self::normalize_job_state(state)?;
 
-        let provider_status =
-            provider_status.map(|status| {
-                truncate_safe_status(&status)
-            });
+        let provider_status = provider_status.map(|status| truncate_safe_status(&status));
 
-        let job = BackendJob::new(
-            job_id,
-            self.descriptor.backend_id.clone(),
-            None,
-            state,
-        )
-        .map_err(|_| IbmAdapterError::InvalidJobId)?;
+        let job = BackendJob::new(job_id, self.descriptor.backend_id.clone(), None, state)
+            .map_err(|_| IbmAdapterError::InvalidJobId)?;
 
         Ok(BackendJobStatus {
             job,
@@ -1389,6 +1522,10 @@ where
     ///
     /// The adapter does not invent probabilities or amplitudes.
     /// Those are derived values and belong to higher-level result analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: result normalization failed; or when `empty` or `insert_count` fails.
     pub fn normalize_counts_result(
         &self,
         job_id: &BackendJobId,
@@ -1409,19 +1546,14 @@ where
 
         let total: u64 = counts
             .values()
-            .try_fold(0_u64, |accumulator, value| {
-                accumulator.checked_add(*value)
-            })
+            .try_fold(0_u64, |accumulator, value| accumulator.checked_add(*value))
             .ok_or_else(|| {
-                IbmAdapterError::ResultNormalization(
-                    "IBM result count overflow".to_owned(),
-                )
+                IbmAdapterError::ResultNormalization("IBM result count overflow".to_owned())
             })?;
 
         if total > shots {
             return Err(IbmAdapterError::ResultNormalization(
-                "IBM result contains more samples than requested shots"
-                    .to_owned(),
+                "IBM result contains more samples than requested shots".to_owned(),
             ));
         }
 
@@ -1433,41 +1565,43 @@ where
             }
         }
 
-        /*
-         * The current repository's ExecutionResult remains the authoritative
-         * result type. We intentionally construct it through its existing
-         * provider-neutral API rather than creating an IBM result type.
-         *
-         * If the current backend.rs evolves its result constructor, this
-         * adapter should consume that stable constructor rather than defining
-         * an IBM-specific result model.
-         */
-        ExecutionResult::from_counts(
+        let normalize =
+            |error: BackendError| IbmAdapterError::ResultNormalization(error.to_string());
+        let too_large =
+            || IbmAdapterError::ResultNormalization("IBM result count does not fit".to_owned());
+
+        let mut result = ExecutionResult::empty(
             self.descriptor.backend_id.clone(),
-            job_id.as_str().to_owned(),
-            shots,
-            counts,
+            usize::try_from(shots).map_err(|_| too_large())?,
         )
-        .map_err(|error| {
-            IbmAdapterError::ResultNormalization(error.to_string())
-        })
+        .map_err(normalize)?;
+
+        for (bitstring, count) in counts {
+            result
+                .insert_count(bitstring, usize::try_from(count).map_err(|_| too_large())?)
+                .map_err(normalize)?;
+        }
+
+        result
+            .metadata
+            .insert("job_id".to_owned(), job_id.as_str().to_owned());
+
+        Ok(result)
     }
 
     /// Maps an IBM HTTP/provider response into a normalized provider failure.
-    pub fn provider_failure(
-        operation: &'static str,
-        response: &IbmResponse,
-    ) -> IbmAdapterError {
-        let message =
-            sanitize_provider_message(&response.body);
+    #[must_use]
+    pub fn provider_failure(operation: &'static str, response: &IbmResponse) -> IbmAdapterError {
+        let message = sanitize_provider_message(&response.body);
 
-        IbmAdapterError::ProviderFailure {
-            operation,
-            message,
-        }
+        IbmAdapterError::ProviderFailure { operation, message }
     }
 
     /// Validates that a provider response is successful.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when the input violates this function's preconditions.
     pub fn require_success(
         operation: &'static str,
         response: &IbmResponse,
@@ -1480,36 +1614,28 @@ where
     }
 
     /// Performs IBM job submission through the injected transport.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized; job identity could not be normalized; or when `build_submit_request`, `send`, `require_success` or `normalize_job_id` fails.
     pub fn submit(
         &self,
         request: &ExecutionRequest,
         program: &BackendProgram,
     ) -> Result<BackendJob, IbmAdapterError> {
-        let provider_request =
-            self.build_submit_request(request, program)?;
+        let provider_request = self.build_submit_request(request, program)?;
 
-        let response =
-            self.transport.send(&provider_request)?;
+        let response = self.transport.send(&provider_request)?;
 
-        Self::require_success(
-            operation::SUBMIT,
-            &response,
-        )?;
+        Self::require_success(operation::SUBMIT, &response)?;
 
-        let provider_job_id =
-            extract_string_field(
-                &response.body,
-                "id",
+        let provider_job_id = extract_string_field(&response.body, "id").ok_or_else(|| {
+            IbmAdapterError::InvalidResponse(
+                "IBM submission response did not contain a job id".to_owned(),
             )
-            .ok_or_else(|| {
-                IbmAdapterError::InvalidResponse(
-                    "IBM submission response did not contain a job id"
-                        .to_owned(),
-                )
-            })?;
+        })?;
 
-        let job_id =
-            Self::normalize_job_id(&provider_job_id)?;
+        let job_id = Self::normalize_job_id(&provider_job_id)?;
 
         BackendJob::new(
             job_id,
@@ -1521,48 +1647,30 @@ where
     }
 
     /// Retrieves normalized IBM job status.
-    pub fn status(
-        &self,
-        job_id: &BackendJobId,
-    ) -> Result<BackendJobStatus, IbmAdapterError> {
-        let request =
-            self.build_status_request(job_id)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] in these cases: IBM response cannot be normalized; or when `build_status_request`, `send`, `require_success` or `normalize_job_state` fails.
+    pub fn status(&self, job_id: &BackendJobId) -> Result<BackendJobStatus, IbmAdapterError> {
+        let request = self.build_status_request(job_id)?;
 
-        let response =
-            self.transport.send(&request)?;
+        let response = self.transport.send(&request)?;
 
-        Self::require_success(
-            operation::STATUS,
-            &response,
-        )?;
+        Self::require_success(operation::STATUS, &response)?;
 
-        let state =
-            extract_string_field(
-                &response.body,
-                "status",
+        let state = extract_string_field(&response.body, "status").ok_or_else(|| {
+            IbmAdapterError::InvalidResponse(
+                "IBM status response did not contain status".to_owned(),
             )
-            .ok_or_else(|| {
-                IbmAdapterError::InvalidResponse(
-                    "IBM status response did not contain status"
-                        .to_owned(),
-                )
-            })?;
+        })?;
 
         let result_available =
-            extract_bool_field(
-                &response.body,
-                "result_available",
-            )
-            .unwrap_or(matches!(
+            extract_bool_field(&response.body, "result_available").unwrap_or(matches!(
                 Self::normalize_job_state(&state)?,
                 BackendJobState::Completed
             ));
 
-        let queue_position =
-            extract_u64_field(
-                &response.body,
-                "queue_position",
-            )
+        let queue_position = extract_u64_field(&response.body, "queue_position")
             .and_then(|value| usize::try_from(value).ok());
 
         self.normalize_job_status(
@@ -1576,18 +1684,22 @@ where
     }
 
     /// Cancels an IBM job.
-    pub fn cancel(
-        &self,
-        job_id: &BackendJobId,
-    ) -> Result<BackendCancellation, IbmAdapterError> {
-        let request =
-            self.build_cancel_request(job_id)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when `build_cancel_request` or `send` fails.
+    pub fn cancel(&self, job_id: &BackendJobId) -> Result<BackendCancellation, IbmAdapterError> {
+        let request = self.build_cancel_request(job_id)?;
 
-        let response =
-            self.transport.send(&request)?;
+        let response = self.transport.send(&request)?;
 
         if response.is_success() {
-            return Ok(BackendCancellation::Cancelled);
+            // IBM acknowledges the request; the job reaches its cancelled
+            // state asynchronously.
+            return Ok(BackendCancellation {
+                job: job_id.clone(),
+                outcome: CancellationOutcome::Accepted,
+            });
         }
 
         /*
@@ -1596,46 +1708,38 @@ where
          * should be interpreted by the transport/parser layer rather than
          * blindly converted to success here.
          */
-        Err(Self::provider_failure(
-            operation::CANCEL,
-            &response,
-        ))
+        Err(Self::provider_failure(operation::CANCEL, &response))
     }
 
     /// Retrieves and normalizes IBM results.
     ///
     /// The transport layer must extract the provider result into a canonical
     /// counts map before calling this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IbmAdapterError`] when the input violates this function's preconditions.
     pub fn result_from_counts(
         &self,
         job_id: &BackendJobId,
         shots: u64,
         counts: BTreeMap<String, u64>,
     ) -> Result<ExecutionResult, IbmAdapterError> {
-        self.normalize_counts_result(
-            job_id,
-            shots,
-            counts,
-        )
+        self.normalize_counts_result(job_id, shots, counts)
     }
 
     /// Returns whether this adapter can execute the supplied program format.
-    pub fn supports_program_format(
-        format: &str,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_program_format(format: &str) -> bool {
         Self::normalize_program_format(format).is_ok()
     }
 
     /// Returns whether a capability is advertised by the IBM descriptor.
-    pub fn supports_capability(
-        &self,
-        capability: &str,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_capability(&self, capability: &str) -> bool {
         self.descriptor
             .capabilities
-            .contains(
-                &normalize_identifier(capability),
-            )
+            .contains(&normalize_identifier(capability))
     }
 }
 
@@ -1643,6 +1747,15 @@ where
 ///
 /// Provider discovery code can use this when translating IBM backend
 /// properties into Zamani capability identifiers.
+#[must_use]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "test helper whose switches map one-to-one to the cases it builds"
+)]
 pub fn normalize_ibm_capabilities(
     measurement: bool,
     reset: bool,
@@ -1666,51 +1779,35 @@ pub fn normalize_ibm_capabilities(
     }
 
     if mid_circuit_measurement {
-        capabilities.insert(
-            capability::MID_CIRCUIT_MEASUREMENT.to_owned(),
-        );
+        capabilities.insert(capability::MID_CIRCUIT_MEASUREMENT.to_owned());
     }
 
     if classical_control {
-        capabilities.insert(
-            capability::CLASSICAL_CONTROL.to_owned(),
-        );
+        capabilities.insert(capability::CLASSICAL_CONTROL.to_owned());
     }
 
     if dynamic_circuits {
-        capabilities.insert(
-            capability::DYNAMIC_CIRCUITS.to_owned(),
-        );
+        capabilities.insert(capability::DYNAMIC_CIRCUITS.to_owned());
     }
 
     if parameterized_gates {
-        capabilities.insert(
-            capability::PARAMETERIZED_GATES.to_owned(),
-        );
+        capabilities.insert(capability::PARAMETERIZED_GATES.to_owned());
     }
 
     if cancellation {
-        capabilities.insert(
-            capability::CANCELLATION.to_owned(),
-        );
+        capabilities.insert(capability::CANCELLATION.to_owned());
     }
 
     if queue_information {
-        capabilities.insert(
-            capability::QUEUE_INFORMATION.to_owned(),
-        );
+        capabilities.insert(capability::QUEUE_INFORMATION.to_owned());
     }
 
     if calibration_data {
-        capabilities.insert(
-            capability::CALIBRATION_DATA.to_owned(),
-        );
+        capabilities.insert(capability::CALIBRATION_DATA.to_owned());
     }
 
     if topology_information {
-        capabilities.insert(
-            capability::TOPOLOGY_INFORMATION.to_owned(),
-        );
+        capabilities.insert(capability::TOPOLOGY_INFORMATION.to_owned());
     }
 
     capabilities
@@ -1720,16 +1817,17 @@ pub fn normalize_ibm_capabilities(
 ///
 /// IBM provider naming is kept provider-local; the resulting strings are
 /// stable canonical identifiers only within the adapter boundary.
-pub fn normalize_ibm_instruction(
-    instruction: &str,
-) -> String {
+#[must_use]
+pub fn normalize_ibm_instruction(instruction: &str) -> String {
     normalize_instruction(instruction)
 }
 
 /// Validates an IBM backend identifier.
-pub fn validate_backend_id(
-    backend_id: &str,
-) -> Result<(), IbmAdapterError> {
+///
+/// # Errors
+///
+/// Returns an [`IbmAdapterError`] in these cases: IBM backend identifier is invalid; IBM backend identifier exceeds the configured limit.
+pub fn validate_backend_id(backend_id: &str) -> Result<(), IbmAdapterError> {
     let value = backend_id.trim();
 
     if value.is_empty() {
@@ -1752,9 +1850,11 @@ pub fn validate_backend_id(
 }
 
 /// Validates an IBM backend display name.
-pub fn validate_backend_name(
-    name: &str,
-) -> Result<(), IbmAdapterError> {
+///
+/// # Errors
+///
+/// Returns an [`IbmAdapterError`] in these cases: IBM backend name is invalid; IBM backend name exceeds the configured limit.
+pub fn validate_backend_name(name: &str) -> Result<(), IbmAdapterError> {
     let value = name.trim();
 
     if value.is_empty() {
@@ -1773,9 +1873,11 @@ pub fn validate_backend_name(
 }
 
 /// Validates an IBM region.
-pub fn validate_region(
-    region: &str,
-) -> Result<(), IbmAdapterError> {
+///
+/// # Errors
+///
+/// Returns an [`IbmAdapterError`] in these cases: IBM region is invalid; IBM region exceeds the configured limit.
+pub fn validate_region(region: &str) -> Result<(), IbmAdapterError> {
     let value = region.trim();
 
     if value.is_empty() {
@@ -1799,10 +1901,7 @@ pub fn validate_region(
 /// provider API changes do not leak into the rest of the hardware subsystem.
 ///
 /// The transport sends this JSON as `application/json`.
-fn build_submission_json(
-    program: &BackendProgram,
-    shots: u64,
-) -> Result<String, IbmAdapterError> {
+fn build_submission_json(program: &BackendProgram, shots: u64) -> Result<String, IbmAdapterError> {
     if program.is_empty() {
         return Err(IbmAdapterError::InvalidResponse(
             "cannot submit an empty IBM program".to_owned(),
@@ -1816,87 +1915,62 @@ fn build_submission_json(
      *
      * The IBM transport must not log this body.
      */
-    let program_text =
-        std::str::from_utf8(program.bytes())
-            .map_err(|_| {
-                IbmAdapterError::InvalidResponse(
-                    "IBM OpenQASM program must be UTF-8".to_owned(),
-                )
-            })?;
+    let program_text = std::str::from_utf8(program.bytes()).map_err(|_| {
+        IbmAdapterError::InvalidResponse("IBM OpenQASM program must be UTF-8".to_owned())
+    })?;
 
-    let value =
-        serde_json::json!({
-            "program": program_text,
-            "format": IBM_OPENQASM_FORMAT,
-            "shots": shots,
-        });
+    let value = serde_json::json!({
+        "program": program_text,
+        "format": IBM_OPENQASM_FORMAT,
+        "shots": shots,
+    });
 
-    serde_json::to_string(&value)
-        .map_err(|error| {
-            IbmAdapterError::InvalidResponse(
-                format!(
-                    "failed to encode IBM submission JSON: {error}"
-                ),
-            )
-        })
+    serde_json::to_string(&value).map_err(|error| {
+        IbmAdapterError::InvalidResponse(format!("failed to encode IBM submission JSON: {error}"))
+    })
 }
 
 /// Extracts a simple JSON string field.
 ///
 /// This deliberately uses `serde_json` rather than a hand-written JSON parser.
-fn extract_string_field(
-    body: &str,
-    field: &str,
-) -> Option<String> {
-    let value: serde_json::Value =
-        serde_json::from_str(body).ok()?;
+fn extract_string_field(body: &str, field: &str) -> Option<String> {
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
 
-    value
-        .get(field)?
-        .as_str()
-        .map(ToOwned::to_owned)
+    value.get(field)?.as_str().map(ToOwned::to_owned)
 }
 
 /// Extracts a boolean JSON field.
-fn extract_bool_field(
-    body: &str,
-    field: &str,
-) -> Option<bool> {
-    let value: serde_json::Value =
-        serde_json::from_str(body).ok()?;
+fn extract_bool_field(body: &str, field: &str) -> Option<bool> {
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
 
     value.get(field)?.as_bool()
 }
 
 /// Extracts a non-negative integer JSON field.
-fn extract_u64_field(
-    body: &str,
-    field: &str,
-) -> Option<u64> {
-    let value: serde_json::Value =
-        serde_json::from_str(body).ok()?;
+fn extract_u64_field(body: &str, field: &str) -> Option<u64> {
+    let value: serde_json::Value = serde_json::from_str(body).ok()?;
 
     value.get(field)?.as_u64()
 }
 
 /// Normalizes an identifier into a stable lowercase representation.
 fn normalize_identifier(value: &str) -> String {
-    value
-        .trim()
-        .to_ascii_lowercase()
+    value.trim().to_ascii_lowercase()
 }
 
 /// Normalizes an IBM instruction.
 fn normalize_instruction(value: &str) -> String {
-    value
-        .trim()
-        .to_ascii_lowercase()
+    value.trim().to_ascii_lowercase()
 }
 
 /// Returns true if a string resembles credential/secret material.
 ///
 /// This is deliberately conservative. False positives are preferable to
 /// accidentally logging credentials.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let value = value.to_ascii_lowercase();
 
@@ -1923,9 +1997,7 @@ fn contains_secret_marker(value: &str) -> bool {
 /// Sanitizes a provider response body before putting it into an error.
 ///
 /// Provider responses are treated as untrusted input.
-fn sanitize_provider_message(
-    body: &str,
-) -> String {
+fn sanitize_provider_message(body: &str) -> String {
     let mut message = body
         .chars()
         .filter(|character| !character.is_control() || *character == '\n')
@@ -1944,9 +2016,7 @@ fn sanitize_provider_message(
 }
 
 /// Truncates provider status safely.
-fn truncate_safe_status(
-    status: &str,
-) -> String {
+fn truncate_safe_status(status: &str) -> String {
     let mut status = status
         .chars()
         .filter(|character| !character.is_control())
@@ -1962,9 +2032,7 @@ fn truncate_safe_status(
 /// Percent-encodes a backend/job path segment.
 ///
 /// Only unreserved URI characters are emitted unchanged.
-fn percent_encode_path_segment(
-    value: &str,
-) -> Result<String, IbmAdapterError> {
+fn percent_encode_path_segment(value: &str) -> Result<String, IbmAdapterError> {
     if value.is_empty() {
         return Err(IbmAdapterError::InvalidBackendId);
     }
@@ -1972,17 +2040,16 @@ fn percent_encode_path_segment(
     let mut encoded = String::with_capacity(value.len());
 
     for byte in value.as_bytes() {
-        let allowed =
-            matches!(
-                byte,
-                b'A'..=b'Z'
-                    | b'a'..=b'z'
-                    | b'0'..=b'9'
-                    | b'-'
-                    | b'.'
-                    | b'_'
-                    | b'~'
-            );
+        let allowed = matches!(
+            byte,
+            b'A'..=b'Z'
+                | b'a'..=b'z'
+                | b'0'..=b'9'
+                | b'-'
+                | b'.'
+                | b'_'
+                | b'~'
+        );
 
         if allowed {
             encoded.push(*byte as char);
@@ -2063,75 +2130,41 @@ where
         &self.backend
     }
 
-    fn metadata(&self) -> AdapterMetadata {
-        Self::metadata()
+    fn adapter_info(&self) -> &BackendAdapterInfo {
+        &self.adapter_info
     }
 
     fn submit(
         &self,
         request: &ExecutionRequest,
         program: &BackendProgram,
-    ) -> Result<BackendJob, crate::quantum::hardware::backend::BackendError> {
-        self.submit(request, program)
+    ) -> Result<BackendJob, BackendError> {
+        self.submit(request, program).map_err(map_ibm_error)
+    }
+
+    fn status(&self, job_id: &BackendJobId) -> Result<BackendJobStatus, BackendError> {
+        self.status(job_id).map_err(map_ibm_error)
+    }
+
+    fn result(&self, job_id: &BackendJobId) -> Result<ExecutionResult, BackendError> {
+        let request = self.build_result_request(job_id).map_err(map_ibm_error)?;
+
+        let response = self.transport.send(&request).map_err(map_ibm_error)?;
+
+        Self::require_success(operation::RESULT, &response).map_err(map_ibm_error)?;
+
+        let shots = extract_u64_field(&response.body, "shots").ok_or_else(|| {
+            BackendError::ExecutionUnavailable("IBM result has no shot count".to_owned())
+        })?;
+
+        let counts = extract_counts(&response.body).map_err(map_ibm_error)?;
+
+        self.normalize_counts_result(job_id, shots, counts)
             .map_err(map_ibm_error)
     }
 
-    fn status(
-        &self,
-        job_id: &BackendJobId,
-    ) -> Result<BackendJobStatus, crate::quantum::hardware::backend::BackendError> {
-        self.status(job_id)
-            .map_err(map_ibm_error)
-    }
-
-    fn result(
-        &self,
-        job_id: &BackendJobId,
-    ) -> Result<ExecutionResult, crate::quantum::hardware::backend::BackendError> {
-        let request =
-            self.build_result_request(job_id)
-                .map_err(map_ibm_error)?;
-
-        let response =
-            self.transport
-                .send(&request)
-                .map_err(map_ibm_error)?;
-
-        Self::require_success(
-            operation::RESULT,
-            &response,
-        )
-        .map_err(map_ibm_error)?;
-
-        let shots =
-            extract_u64_field(
-                &response.body,
-                "shots",
-            )
-            .ok_or_else(|| {
-                crate::quantum::hardware::backend::BackendError::ExecutionUnavailable
-            })?;
-
-        let counts =
-            extract_counts(
-                &response.body,
-            )
-            .map_err(map_ibm_error)?;
-
-        self.normalize_counts_result(
-            job_id,
-            shots,
-            counts,
-        )
-        .map_err(map_ibm_error)
-    }
-
-    fn cancel(
-        &self,
-        job_id: &BackendJobId,
-    ) -> Result<BackendCancellation, crate::quantum::hardware::backend::BackendError> {
-        self.cancel(job_id)
-            .map_err(map_ibm_error)
+    fn cancel(&self, job_id: &BackendJobId) -> Result<BackendCancellation, BackendError> {
+        self.cancel(job_id).map_err(map_ibm_error)
     }
 }
 
@@ -2166,48 +2199,25 @@ where
 /// ```
 ///
 /// Provider-specific response decoding remains isolated here.
-fn extract_counts(
-    body: &str,
-) -> Result<BTreeMap<String, u64>, IbmAdapterError> {
-    let value: serde_json::Value =
-        serde_json::from_str(body)
-            .map_err(|error| {
-                IbmAdapterError::ResultNormalization(
-                    format!(
-                        "invalid IBM JSON result: {error}"
-                    ),
-                )
-            })?;
+fn extract_counts(body: &str) -> Result<BTreeMap<String, u64>, IbmAdapterError> {
+    let value: serde_json::Value = serde_json::from_str(body).map_err(|error| {
+        IbmAdapterError::ResultNormalization(format!("invalid IBM JSON result: {error}"))
+    })?;
 
-    let counts_value =
-        value
-            .get("counts")
-            .or_else(|| {
-                value
-                    .get("result")
-                    .and_then(|result| result.get("counts"))
-            })
-            .ok_or_else(|| {
-                IbmAdapterError::ResultNormalization(
-                    "IBM result does not contain counts"
-                        .to_owned(),
-                )
-            })?;
+    let counts_value = value
+        .get("counts")
+        .or_else(|| value.get("result").and_then(|result| result.get("counts")))
+        .ok_or_else(|| {
+            IbmAdapterError::ResultNormalization("IBM result does not contain counts".to_owned())
+        })?;
 
-    let object =
-        counts_value
-            .as_object()
-            .ok_or_else(|| {
-                IbmAdapterError::ResultNormalization(
-                    "IBM counts field is not an object"
-                        .to_owned(),
-                )
-            })?;
+    let object = counts_value.as_object().ok_or_else(|| {
+        IbmAdapterError::ResultNormalization("IBM counts field is not an object".to_owned())
+    })?;
 
     if object.len() > MAX_RESULT_ENTRIES {
         return Err(IbmAdapterError::ResultNormalization(
-            "IBM result contains too many count entries"
-                .to_owned(),
+            "IBM result contains too many count entries".to_owned(),
         ));
     }
 
@@ -2216,18 +2226,15 @@ fn extract_counts(
     for (key, value) in object {
         if key.is_empty() || key.len() > MAX_RESULT_KEY_LENGTH {
             return Err(IbmAdapterError::ResultNormalization(
-                "IBM result contains an invalid count key"
-                    .to_owned(),
+                "IBM result contains an invalid count key".to_owned(),
             ));
         }
 
-        let count =
-            value.as_u64().ok_or_else(|| {
-                IbmAdapterError::ResultNormalization(
-                    "IBM count value is not an unsigned integer"
-                        .to_owned(),
-                )
-            })?;
+        let count = value.as_u64().ok_or_else(|| {
+            IbmAdapterError::ResultNormalization(
+                "IBM count value is not an unsigned integer".to_owned(),
+            )
+        })?;
 
         counts.insert(key.clone(), count);
     }
@@ -2246,44 +2253,20 @@ fn extract_counts(
 /// diagnostic where the current backend error API permits it.
 ///
 /// No IBM-specific error type leaks outside this module.
-fn map_ibm_error(
-    error: IbmAdapterError,
-) -> crate::quantum::hardware::backend::BackendError {
-    use crate::quantum::hardware::backend::BackendError;
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn map_ibm_error(error: IbmAdapterError) -> BackendError {
+    let message = format!("IBM: {error}");
 
     match error {
-        IbmAdapterError::BackendUnavailable => {
-            BackendError::ExecutionUnavailable
-        }
-
         IbmAdapterError::UnsupportedProgramFormat(_)
-        | IbmAdapterError::UnsupportedCapability(_) => {
-            BackendError::ExecutionUnavailable
-        }
-
-        IbmAdapterError::InvalidResponse(_)
-        | IbmAdapterError::ResultNormalization(_)
+        | IbmAdapterError::UnsupportedCapability(_)
         | IbmAdapterError::InvalidJobId
-        | IbmAdapterError::JobIdTooLong
-        | IbmAdapterError::InvalidBackendId
-        | IbmAdapterError::BackendIdTooLong
-        | IbmAdapterError::InvalidBackendName
-        | IbmAdapterError::BackendNameTooLong
-        | IbmAdapterError::InvalidRegion
-        | IbmAdapterError::RegionTooLong
-        | IbmAdapterError::MissingTransport
-        | IbmAdapterError::Metadata(_) => {
-            BackendError::ExecutionUnavailable
-        }
+        | IbmAdapterError::JobIdTooLong => BackendError::ExecutionRejected(message),
 
-        IbmAdapterError::ProviderFailure {
-            operation: _,
-            message: _,
-        }
-        | IbmAdapterError::UnknownProviderState(_)
-        | IbmAdapterError::Transport(_) => {
-            BackendError::ExecutionUnavailable
-        }
+        _ => BackendError::ExecutionUnavailable(message),
     }
 }
 
@@ -2294,6 +2277,7 @@ fn map_ibm_error(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::hardware::backend::{BackendCapabilities, BackendKind};
 
     #[derive(Debug, Default)]
     struct MockTransport {
@@ -2301,10 +2285,7 @@ mod tests {
     }
 
     impl IbmTransport for MockTransport {
-        fn send(
-            &self,
-            request: &IbmRequest,
-        ) -> Result<IbmResponse, IbmAdapterError> {
+        fn send(&self, request: &IbmRequest) -> Result<IbmResponse, IbmAdapterError> {
             self.requests
                 .lock()
                 .expect("mock mutex must not be poisoned")
@@ -2356,84 +2337,54 @@ mod tests {
 
     #[test]
     fn adapter_identity_is_stable() {
-        let identity =
-            IbmQuantumAdapter::<MockTransport>::identity();
+        let identity = IbmQuantumAdapter::<MockTransport>::identity();
 
-        assert_eq!(
-            identity.provider_id(),
-            IBM_PROVIDER_ID
-        );
+        assert_eq!(identity.provider_id(), IBM_PROVIDER_ID);
 
-        assert_eq!(
-            identity.adapter_id(),
-            IBM_ADAPTER_ID
-        );
+        assert_eq!(identity.adapter_id(), IBM_ADAPTER_ID);
 
-        assert_eq!(
-            identity.adapter_version(),
-            IBM_ADAPTER_VERSION
-        );
+        assert_eq!(identity.adapter_version(), IBM_ADAPTER_VERSION);
     }
 
     #[test]
     fn metadata_contains_ibm_formats() {
-        let metadata =
-            IbmQuantumAdapter::<MockTransport>::metadata();
+        let metadata = IbmQuantumAdapter::<MockTransport>::metadata();
 
-        assert!(
-            metadata
-                .supported_formats
-                .contains(IBM_OPENQASM_FORMAT)
-        );
+        assert!(metadata.supported_formats.contains(IBM_OPENQASM_FORMAT));
     }
 
     #[test]
     fn openqasm_format_is_normalized() {
         assert_eq!(
-            IbmQuantumAdapter::<MockTransport>::normalize_program_format(
-                "openqasm3"
-            )
-            .expect("openqasm3 must be supported"),
+            IbmQuantumAdapter::<MockTransport>::normalize_program_format("openqasm3")
+                .expect("openqasm3 must be supported"),
             IBM_OPENQASM_FORMAT
         );
     }
 
     #[test]
     fn unsupported_format_is_rejected() {
-        assert!(
-            IbmQuantumAdapter::<MockTransport>::normalize_program_format(
-                "qir"
-            )
-            .is_err()
-        );
+        assert!(IbmQuantumAdapter::<MockTransport>::normalize_program_format("qir").is_err());
     }
 
     #[test]
     fn backend_identifier_validation_rejects_path_traversal() {
-        assert!(
-            validate_backend_id("../backend").is_err()
-        );
+        assert!(validate_backend_id("../backend").is_err());
 
-        assert!(
-            validate_backend_id("foo/bar").is_err()
-        );
+        assert!(validate_backend_id("foo/bar").is_err());
     }
 
     #[test]
     fn provider_state_is_normalized() {
         assert_eq!(
-            IbmQuantumAdapter::<MockTransport>::normalize_job_state(
-                "completed"
-            )
-            .expect("completed must normalize"),
+            IbmQuantumAdapter::<MockTransport>::normalize_job_state("completed")
+                .expect("completed must normalize"),
             BackendJobState::Completed
         );
 
         assert_eq!(
-            IbmQuantumAdapter::<MockTransport>::normalize_job_state(
-                "running"
-            )
-            .expect("running must normalize"),
+            IbmQuantumAdapter::<MockTransport>::normalize_job_state("running")
+                .expect("running must normalize"),
             BackendJobState::Running
         );
     }
@@ -2441,10 +2392,8 @@ mod tests {
     #[test]
     fn unknown_provider_state_is_not_assumed_successful() {
         assert!(
-            IbmQuantumAdapter::<MockTransport>::normalize_job_state(
-                "some_future_ibm_state"
-            )
-            .is_err()
+            IbmQuantumAdapter::<MockTransport>::normalize_job_state("some_future_ibm_state")
+                .is_err()
         );
     }
 
@@ -2463,225 +2412,224 @@ mod tests {
 
     #[test]
     fn secret_like_metadata_is_rejected() {
-        assert!(
-            IbmBackendDescriptor::new(
-                "ibm_test",
-                "IBM Test",
-                5
-            )
+        assert!(IbmBackendDescriptor::new("ibm_test", "IBM Test", 5)
             .expect("descriptor must be valid")
-            .with_metadata(
-                "api_key",
-                "secret-value"
-            )
-            .is_err()
-        );
+            .with_metadata("api_key", "secret-value")
+            .is_err());
     }
 
     #[test]
     fn result_counts_are_deterministic() {
-        let transport =
-            Arc::new(MockTransport::default());
+        let transport = Arc::new(MockTransport::default());
 
-        let descriptor =
-            IbmBackendDescriptor::new(
-                "ibm_test",
-                "IBM Test",
-                5,
-            )
+        let descriptor = IbmBackendDescriptor::new("ibm_test", "IBM Test", 5)
             .expect("descriptor must be valid")
             .with_status(BackendStatus::Available);
 
-        let backend =
-            test_backend("ibm_test", 5);
+        let backend = test_backend("ibm_test", 5);
 
         let adapter =
-            IbmQuantumAdapter::new(
-                IbmAdapterConfig::default(),
-                transport,
-                descriptor,
-                backend,
-            )
-            .expect("adapter must be valid");
+            IbmQuantumAdapter::new(IbmAdapterConfig::default(), transport, descriptor, backend)
+                .expect("adapter must be valid");
 
-        let job =
-            BackendJobId::new("ibm-job-001")
-                .expect("job id must be valid");
+        let job = BackendJobId::new("ibm-job-001").expect("job id must be valid");
 
         let mut counts = BTreeMap::new();
 
         counts.insert("11".to_owned(), 500);
         counts.insert("00".to_owned(), 500);
 
-        let result =
-            adapter
-                .normalize_counts_result(
-                    &job,
-                    1000,
-                    counts,
-                )
-                .expect("counts must normalize");
+        let result = adapter
+            .normalize_counts_result(&job, 1000, counts)
+            .expect("counts must normalize");
 
+        assert_eq!(result.backend_id, "ibm_test");
         assert_eq!(
-            result.backend_id(),
-            "ibm_test"
+            result.metadata.get("job_id").map(String::as_str),
+            Some(job.as_str())
         );
     }
 
     #[test]
     fn submission_request_contains_no_credentials() {
-        let transport =
-            Arc::new(MockTransport::default());
+        let transport = Arc::new(MockTransport::default());
 
-        let descriptor =
-            IbmBackendDescriptor::new(
-                "ibm_test",
-                "IBM Test",
-                5,
-            )
+        let descriptor = IbmBackendDescriptor::new("ibm_test", "IBM Test", 5)
             .expect("descriptor must be valid")
             .with_status(BackendStatus::Available);
 
-        let backend =
-            test_backend("ibm_test", 5);
+        let backend = test_backend("ibm_test", 5);
 
         let adapter =
-            IbmQuantumAdapter::new(
-                IbmAdapterConfig::default(),
-                transport,
-                descriptor,
-                backend,
-            )
-            .expect("adapter must be valid");
+            IbmQuantumAdapter::new(IbmAdapterConfig::default(), transport, descriptor, backend)
+                .expect("adapter must be valid");
 
-        let program =
-            BackendProgram::new(
-                IBM_OPENQASM_FORMAT,
-                b"OPENQASM 3.0;\nqubit[1] q;\nbit[1] c;\nmeasure q -> c;"
-                    .to_vec(),
-            )
-            .expect("program must be valid");
+        let program = BackendProgram::new(
+            IBM_OPENQASM_FORMAT,
+            b"OPENQASM 3.0;\nqubit[1] q;\nbit[1] c;\nmeasure q -> c;".to_vec(),
+        )
+        .expect("program must be valid");
 
-        let request =
-            ExecutionRequest::new(
-                "request-001",
-                "ibm_test",
-                100,
-            )
-            .expect("execution request must be valid");
+        let request = test_request(100);
 
-        let ibm_request =
-            adapter
-                .build_submit_request(
-                    &request,
-                    &program,
-                )
-                .expect("IBM request must be valid");
+        let ibm_request = adapter
+            .build_submit_request(&request, &program)
+            .expect("IBM request must be valid");
 
-        assert_eq!(
-            ibm_request.operation,
-            operation::SUBMIT
-        );
+        assert_eq!(ibm_request.operation, operation::SUBMIT);
 
-        let body =
-            ibm_request
-                .body
-                .expect("submission must contain a body");
+        let body = ibm_request.body.expect("submission must contain a body");
 
-        assert!(
-            !body.contains("api_key")
-        );
+        assert!(!body.contains("api_key"));
 
-        assert!(
-            !body.contains("authorization")
-        );
+        assert!(!body.contains("authorization"));
     }
 
     #[test]
     fn mock_submission_and_status_are_normalized() {
-        let transport =
-            Arc::new(MockTransport::default());
+        let transport = Arc::new(MockTransport::default());
 
-        let descriptor =
-            IbmBackendDescriptor::new(
-                "ibm_test",
-                "IBM Test",
-                5,
-            )
+        let descriptor = IbmBackendDescriptor::new("ibm_test", "IBM Test", 5)
             .expect("descriptor must be valid")
             .with_status(BackendStatus::Available);
 
-        let backend =
-            test_backend("ibm_test", 5);
+        let backend = test_backend("ibm_test", 5);
 
         let adapter =
-            IbmQuantumAdapter::new(
-                IbmAdapterConfig::default(),
-                transport,
-                descriptor,
-                backend,
-            )
-            .expect("adapter must be valid");
+            IbmQuantumAdapter::new(IbmAdapterConfig::default(), transport, descriptor, backend)
+                .expect("adapter must be valid");
 
-        let program =
-            BackendProgram::new(
-                IBM_OPENQASM_FORMAT,
-                b"OPENQASM 3.0;".to_vec(),
-            )
+        let program = BackendProgram::new(IBM_OPENQASM_FORMAT, b"OPENQASM 3.0;".to_vec())
             .expect("program must be valid");
 
-        let request =
-            ExecutionRequest::new(
-                "request-001",
-                "ibm_test",
-                100,
-            )
-            .expect("request must be valid");
+        let request = test_request(100);
 
-        let job =
-            adapter
-                .submit(
-                    &request,
-                    &program,
-                )
-                .expect("submission must succeed");
+        let job = adapter
+            .submit(&request, &program)
+            .expect("submission must succeed");
 
-        assert_eq!(
-            job.id.as_str(),
-            "ibm-job-001"
-        );
+        assert_eq!(job.id.as_str(), "ibm-job-001");
 
-        let status =
-            adapter
-                .status(&job.id)
-                .expect("status must succeed");
+        let status = adapter.status(&job.id).expect("status must succeed");
 
-        assert_eq!(
-            status.job.state,
-            BackendJobState::Completed
-        );
+        assert_eq!(status.job.state, BackendJobState::Completed);
 
-        assert!(
-            status.result_available
-        );
+        assert!(status.result_available);
     }
 
-    fn test_backend(
-        backend_id: &str,
-        qubits: usize,
-    ) -> QuantumBackend {
-        /*
-         * This helper intentionally constructs the existing repository
-         * backend contract. The IBM adapter itself does not redefine the
-         * canonical backend aggregate.
-         *
-         * If backend.rs exposes a dedicated production builder, this helper
-         * should use that builder instead of reconstructing the aggregate.
-         */
-        QuantumBackend::test_backend(
-            backend_id,
-            BackendKind::Qpu,
-            qubits,
+    /// A provider-neutral transport that answers like IBM's job API.
+    struct GenericIbmTransport {
+        seen: std::sync::Mutex<Vec<(ProviderOperation, String, usize)>>,
+    }
+
+    impl ProviderTransport for GenericIbmTransport {
+        fn send(
+            &self,
+            request: &ProviderRequest,
+        ) -> Result<super::super::generic::ProviderResponse, super::super::generic::TransportError>
+        {
+            self.seen.lock().expect("mutex").push((
+                request.operation,
+                request.target.clone(),
+                request.body_len(),
+            ));
+
+            let body: &[u8] = match request.operation {
+                ProviderOperation::Submit => br#"{"id":"ibm-job-042"}"#,
+                _ => br#"{"status":"queued","result_available":false}"#,
+            };
+
+            Ok(super::super::generic::ProviderResponse::new(
+                200,
+                super::super::generic::ProviderHeaders::new(),
+                body.to_vec(),
+                None,
+                None,
+                None,
+            )
+            .expect("response must be valid"))
+        }
+
+        fn transport_id(&self) -> &'static str {
+            "generic-ibm-test"
+        }
+
+        fn transport_version(&self) -> &'static str {
+            "1"
+        }
+    }
+
+    #[test]
+    fn adapter_runs_over_the_shared_provider_transport() {
+        let transport = Arc::new(ProviderTransportBridge::new(GenericIbmTransport {
+            seen: std::sync::Mutex::new(Vec::new()),
+        }));
+
+        let descriptor = IbmBackendDescriptor::new("ibm_test", "IBM Test", 5)
+            .expect("descriptor must be valid")
+            .with_status(BackendStatus::Available);
+
+        let adapter = IbmQuantumAdapter::new(
+            IbmAdapterConfig::default(),
+            Arc::clone(&transport),
+            descriptor,
+            test_backend("ibm_test", 5),
         )
+        .expect("adapter must be valid");
+
+        let program = BackendProgram::new(IBM_OPENQASM_FORMAT, b"OPENQASM 3.0;".to_vec())
+            .expect("program must be valid");
+
+        let job = adapter
+            .submit(&test_request(100), &program)
+            .expect("submission must succeed");
+
+        assert_eq!(job.id.as_str(), "ibm-job-042");
+
+        let seen = transport.transport().seen.lock().expect("mutex").clone();
+
+        assert_eq!(seen.len(), 1);
+        assert_eq!(seen[0].0, ProviderOperation::Submit);
+        assert_eq!(seen[0].1, "/ibm_test/jobs");
+        assert!(seen[0].2 > 0, "the JSON body must be forwarded");
+    }
+
+    fn test_request(shots: usize) -> ExecutionRequest {
+        let mut request =
+            ExecutionRequest::new(crate::quantum::hardware::backend::CircuitRequirements {
+                qubit_count: 1,
+                classical_bit_count: 1,
+                operation_count: 1,
+                circuit_depth: 1,
+                shots,
+                requires_measurement: true,
+                ..crate::quantum::hardware::backend::CircuitRequirements::default()
+            });
+        request.request_id = Some("request-001".to_owned());
+        request
+    }
+
+    fn test_backend(backend_id: &str, qubits: usize) -> QuantumBackend {
+        let metadata = crate::quantum::hardware::backend::BackendMetadata::new(
+            backend_id,
+            "IBM Test",
+            IBM_PROVIDER_ID,
+            IBM_ADAPTER_VERSION,
+            BackendKind::Qpu,
+        );
+
+        let mut capabilities = BackendCapabilities::new();
+        capabilities.measurement = true;
+        capabilities.topology_information = true;
+
+        let limits = crate::quantum::hardware::backend::BackendLimits::unlimited()
+            .with_max_qubits(qubits)
+            .with_max_shots(100_000);
+
+        let topology = crate::quantum::hardware::topology::HardwareTopology::linear(qubits)
+            .expect("linear topology must be valid");
+
+        QuantumBackend::new(metadata, capabilities, limits, topology)
+            .expect("test backend must be valid")
     }
 }

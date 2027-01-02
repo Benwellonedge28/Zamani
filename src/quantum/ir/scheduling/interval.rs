@@ -92,11 +92,15 @@
 //!
 //! A temporal interval answers:
 //!
-//!     "What span of semantic time is represented?"
+//! ```text
+//! "What span of semantic time is represented?"
+//! ```
 //!
 //! A scheduling interval answers:
 //!
-//!     "Which scheduled semantic operation occupies that span?"
+//! ```text
+//! "Which scheduled semantic operation occupies that span?"
+//! ```
 //!
 //! Mixing those responsibilities would force the timing layer to know about
 //! operations and scheduling. That would violate the IR dependency boundary.
@@ -327,25 +331,21 @@ impl fmt::Display for IntervalError {
             Self::DuplicateOperation { operation } => {
                 write!(
                     formatter,
-                    "operation {:?} already has a scheduling interval",
-                    operation
+                    "operation {operation:?} already has a scheduling interval"
                 )
             }
 
             Self::OperationNotFound { operation } => {
                 write!(
                     formatter,
-                    "operation {:?} has no scheduling interval",
-                    operation
+                    "operation {operation:?} has no scheduling interval"
                 )
             }
 
             Self::InvalidInterval { start, end } => {
                 write!(
                     formatter,
-                    "invalid scheduling interval: start {:?} exceeds end {:?}",
-                    start,
-                    end
+                    "invalid scheduling interval: start {start:?} exceeds end {end:?}"
                 )
             }
         }
@@ -381,10 +381,7 @@ impl ScheduledInterval {
     ///
     /// `TimeInterval` is already validated by the canonical timing layer.
     #[must_use]
-    pub const fn new(
-        operation_id: OperationId,
-        interval: TimeInterval,
-    ) -> Self {
+    pub const fn new(operation_id: OperationId, interval: TimeInterval) -> Self {
         Self {
             operation_id,
             interval,
@@ -395,14 +392,17 @@ impl ScheduledInterval {
     ///
     /// This constructor exists for callers that already have raw semantic
     /// boundaries and want this module to perform validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the supplied interval does not satisfy the required scheduling invariant.
     pub fn from_bounds(
         operation_id: OperationId,
         start: TimePoint,
         end: TimePoint,
     ) -> IntervalResult<Self> {
-        let interval = TimeInterval::new(start, end).map_err(|_| {
-            IntervalError::InvalidInterval { start, end }
-        })?;
+        let interval = TimeInterval::new(start, end)
+            .map_err(|_| IntervalError::InvalidInterval { start, end })?;
 
         Ok(Self::new(operation_id, interval))
     }
@@ -479,10 +479,7 @@ impl Ord for ScheduledInterval {
 }
 
 impl PartialOrd for ScheduledInterval {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -508,10 +505,8 @@ impl IntervalConflict {
     /// The two operations must have positive-duration temporal overlap.
     ///
     /// The stored ordering is deterministic.
-    pub fn new(
-        first: ScheduledInterval,
-        second: ScheduledInterval,
-    ) -> Option<Self> {
+    #[must_use]
+    pub fn new(first: ScheduledInterval, second: ScheduledInterval) -> Option<Self> {
         if first.operation_id() == second.operation_id() {
             return None;
         }
@@ -558,10 +553,7 @@ impl Ord for IntervalConflict {
 }
 
 impl PartialOrd for IntervalConflict {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -645,10 +637,11 @@ impl IntervalIndex {
     /// operation has one scheduled placement. If a semantic operation needs
     /// multiple temporal events, those events should be represented as
     /// separate scheduled operations or a higher-level structured operation.
-    pub fn insert(
-        &mut self,
-        interval: ScheduledInterval,
-    ) -> IntervalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the same semantic operation was already indexed.
+    pub fn insert(&mut self, interval: ScheduledInterval) -> IntervalResult<()> {
         let operation_id = interval.operation_id();
 
         if self.by_operation.contains_key(&operation_id) {
@@ -657,13 +650,9 @@ impl IntervalIndex {
             });
         }
 
-        self.by_operation
-            .insert(operation_id, interval);
+        self.by_operation.insert(operation_id, interval);
 
-        let bucket = self
-            .by_start
-            .entry(interval.start())
-            .or_default();
+        let bucket = self.by_start.entry(interval.start()).or_default();
 
         bucket.push(interval);
 
@@ -684,20 +673,18 @@ impl IntervalIndex {
     ///
     /// The caller's iterator may be any size supported by the host process.
     /// No architectural size is imposed by this API.
-    pub fn insert_all<I>(
-        &mut self,
-        intervals: I,
-    ) -> IntervalResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntervalError`] in these cases: the same semantic operation was already indexed; or when `insert` fails.
+    pub fn insert_all<I>(&mut self, intervals: I) -> IntervalResult<()>
     where
         I: IntoIterator<Item = ScheduledInterval>,
     {
-        let mut staged = Vec::new();
+        let mut staged: Vec<ScheduledInterval> = Vec::new();
 
         for interval in intervals {
-            if self
-                .by_operation
-                .contains_key(&interval.operation_id())
-            {
+            if self.by_operation.contains_key(&interval.operation_id()) {
                 return Err(IntervalError::DuplicateOperation {
                     operation: interval.operation_id(),
                 });
@@ -725,20 +712,17 @@ impl IntervalIndex {
     /// Removes an operation's interval.
     ///
     /// Returns the removed interval when present.
-    pub fn remove(
-        &mut self,
-        operation_id: OperationId,
-    ) -> Option<ScheduledInterval> {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn remove(&mut self, operation_id: OperationId) -> Option<ScheduledInterval> {
         let interval = self.by_operation.remove(&operation_id)?;
 
-        let remove_bucket = if let Some(bucket) =
-            self.by_start.get_mut(&interval.start())
-        {
+        let remove_bucket = if let Some(bucket) = self.by_start.get_mut(&interval.start()) {
             if let Some(position) = bucket
                 .iter()
-                .position(|candidate| {
-                    candidate.operation_id() == operation_id
-                })
+                .position(|candidate| candidate.operation_id() == operation_id)
             {
                 bucket.remove(position);
             }
@@ -761,10 +745,7 @@ impl IntervalIndex {
 
     /// Returns an operation's interval.
     #[must_use]
-    pub fn get(
-        &self,
-        operation_id: OperationId,
-    ) -> Option<ScheduledInterval> {
+    pub fn get(&self, operation_id: OperationId) -> Option<ScheduledInterval> {
         self.by_operation.get(&operation_id).copied()
     }
 
@@ -801,10 +782,7 @@ impl IntervalIndex {
     /// Zero-duration intervals are not considered overlapping because the
     /// canonical timing model defines overlap as positive-duration overlap.
     #[must_use]
-    pub fn overlapping(
-        &self,
-        query: TimeInterval,
-    ) -> Vec<ScheduledInterval> {
+    pub fn overlapping(&self, query: TimeInterval) -> Vec<ScheduledInterval> {
         if query.is_empty() || self.is_empty() {
             return Vec::new();
         }
@@ -831,15 +809,10 @@ impl IntervalIndex {
 
     /// Returns intervals that overlap the supplied scheduled interval.
     #[must_use]
-    pub fn overlapping_interval(
-        &self,
-        query: ScheduledInterval,
-    ) -> Vec<ScheduledInterval> {
+    pub fn overlapping_interval(&self, query: ScheduledInterval) -> Vec<ScheduledInterval> {
         self.overlapping(query.interval())
             .into_iter()
-            .filter(|candidate| {
-                candidate.operation_id() != query.operation_id()
-            })
+            .filter(|candidate| candidate.operation_id() != query.operation_id())
             .collect()
     }
 
@@ -850,27 +823,20 @@ impl IntervalIndex {
             return false;
         }
 
-        self.by_start
-            .range(..query.end())
-            .any(|(_, bucket)| {
-                bucket
-                    .iter()
-                    .any(|interval| interval.interval().overlaps(query))
-            })
+        self.by_start.range(..query.end()).any(|(_, bucket)| {
+            bucket
+                .iter()
+                .any(|interval| interval.interval().overlaps(query))
+        })
     }
 
     /// Returns whether another operation conflicts temporally with an
     /// operation already in the index.
     #[must_use]
-    pub fn conflicts_with(
-        &self,
-        query: ScheduledInterval,
-    ) -> Vec<IntervalConflict> {
+    pub fn conflicts_with(&self, query: ScheduledInterval) -> Vec<IntervalConflict> {
         self.overlapping_interval(query)
             .into_iter()
-            .filter_map(|candidate| {
-                IntervalConflict::new(query, candidate)
-            })
+            .filter_map(|candidate| IntervalConflict::new(query, candidate))
             .collect()
     }
 
@@ -887,12 +853,7 @@ impl IntervalIndex {
 
         for left in 0..intervals.len() {
             for right in (left + 1)..intervals.len() {
-                if let Some(conflict) =
-                    IntervalConflict::new(
-                        intervals[left],
-                        intervals[right],
-                    )
-                {
+                if let Some(conflict) = IntervalConflict::new(intervals[left], intervals[right]) {
                     conflicts.push(conflict);
                 }
             }
@@ -915,7 +876,7 @@ impl IntervalIndex {
     pub fn latest_end(&self) -> Option<TimePoint> {
         self.by_operation
             .values()
-            .map(ScheduledInterval::end)
+            .map(|interval| interval.end())
             .max()
     }
 
@@ -942,9 +903,7 @@ impl IntervalIndex {
     ///
     /// The iterator is backed by a snapshot so callers cannot invalidate
     /// traversal through internal mutation.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = ScheduledInterval> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = ScheduledInterval> + '_ {
         self.by_start
             .values()
             .flat_map(|bucket| bucket.iter().copied())
@@ -979,12 +938,7 @@ impl IntervalIndex {
                     }
                 }
 
-                if self
-                    .by_operation
-                    .get(&interval.operation_id())
-                    .copied()
-                    != Some(*interval)
-                {
+                if self.by_operation.get(&interval.operation_id()).copied() != Some(*interval) {
                     return false;
                 }
 
@@ -1013,17 +967,9 @@ mod tests {
         TimePoint::from_attoseconds(value)
     }
 
-    fn interval(
-        operation_id: u64,
-        start: u128,
-        end: u128,
-    ) -> ScheduledInterval {
-        ScheduledInterval::from_bounds(
-            operation(operation_id),
-            point(start),
-            point(end),
-        )
-        .expect("test interval must be valid")
+    fn interval(operation_id: u64, start: u128, end: u128) -> ScheduledInterval {
+        ScheduledInterval::from_bounds(operation(operation_id), point(start), point(end))
+            .expect("test interval must be valid")
     }
 
     #[test]
@@ -1039,16 +985,9 @@ mod tests {
 
     #[test]
     fn rejects_reversed_bounds() {
-        let result = ScheduledInterval::from_bounds(
-            operation(1),
-            point(20),
-            point(10),
-        );
+        let result = ScheduledInterval::from_bounds(operation(1), point(20), point(10));
 
-        assert!(matches!(
-            result,
-            Err(IntervalError::InvalidInterval { .. })
-        ));
+        assert!(matches!(result, Err(IntervalError::InvalidInterval { .. })));
     }
 
     #[test]
@@ -1076,9 +1015,7 @@ mod tests {
         assert!(first.overlaps(second));
         assert!(!first.is_adjacent(second));
 
-        let intersection = first
-            .intersection(second)
-            .expect("must intersect");
+        let intersection = first.intersection(second).expect("must intersect");
 
         assert_eq!(intersection.start(), point(9));
         assert_eq!(intersection.end(), point(10));
@@ -1103,10 +1040,7 @@ mod tests {
         assert_eq!(index.len(), 1);
         assert!(!index.is_empty());
         assert!(index.contains(operation(1)));
-        assert_eq!(
-            index.get(operation(1)),
-            Some(interval(1, 0, 10))
-        );
+        assert_eq!(index.get(operation(1)), Some(interval(1, 0, 10)));
         assert!(index.validate());
     }
 
@@ -1133,12 +1067,8 @@ mod tests {
     fn removal_preserves_invariants() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
-        index
-            .insert(interval(2, 10, 20))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
+        index.insert(interval(2, 10, 20)).expect("insert");
 
         let removed = index.remove(operation(1));
 
@@ -1159,25 +1089,15 @@ mod tests {
     fn ordered_iteration_is_deterministic() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(3, 20, 30))
-            .expect("insert");
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
-        index
-            .insert(interval(2, 10, 20))
-            .expect("insert");
+        index.insert(interval(3, 20, 30)).expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
+        index.insert(interval(2, 10, 20)).expect("insert");
 
         let values: Vec<_> = index.iter().collect();
 
         assert_eq!(
             values,
-            vec![
-                interval(1, 0, 10),
-                interval(2, 10, 20),
-                interval(3, 20, 30),
-            ]
+            vec![interval(1, 0, 10), interval(2, 10, 20), interval(3, 20, 30),]
         );
     }
 
@@ -1185,37 +1105,23 @@ mod tests {
     fn overlapping_query_excludes_adjacent_intervals() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
-        index
-            .insert(interval(2, 10, 20))
-            .expect("insert");
-        index
-            .insert(interval(3, 5, 15))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
+        index.insert(interval(2, 10, 20)).expect("insert");
+        index.insert(interval(3, 5, 15)).expect("insert");
 
-        let query = TimeInterval::new(
-            point(10),
-            point(20),
-        )
-        .expect("valid query");
+        let query = TimeInterval::new(point(10), point(20)).expect("valid query");
 
         let values = index.overlapping(query);
 
-        assert_eq!(
-            values,
-            vec![interval(2, 10, 20), interval(3, 5, 15)]
-        );
+        // Canonical order is by start time, then end, then identity.
+        assert_eq!(values, vec![interval(3, 5, 15), interval(2, 10, 20)]);
     }
 
     #[test]
     fn zero_duration_query_has_no_overlap() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
 
         let query = TimeInterval::at(point(5));
 
@@ -1227,9 +1133,7 @@ mod tests {
     fn zero_duration_event_does_not_create_conflict() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
 
         let event = interval(2, 5, 5);
 
@@ -1244,86 +1148,44 @@ mod tests {
 
         index.insert(value).expect("insert");
 
-        assert!(
-            index
-                .overlapping_interval(value)
-                .is_empty()
-        );
+        assert!(index.overlapping_interval(value).is_empty());
     }
 
     #[test]
     fn all_conflicts_are_deterministic() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
-        index
-            .insert(interval(2, 5, 15))
-            .expect("insert");
-        index
-            .insert(interval(3, 10, 20))
-            .expect("insert");
-        index
-            .insert(interval(4, 20, 30))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
+        index.insert(interval(2, 5, 15)).expect("insert");
+        index.insert(interval(3, 10, 20)).expect("insert");
+        index.insert(interval(4, 20, 30)).expect("insert");
 
         let conflicts = index.all_conflicts();
 
         assert_eq!(conflicts.len(), 2);
 
-        assert_eq!(
-            conflicts[0].first().operation_id(),
-            operation(1)
-        );
-        assert_eq!(
-            conflicts[0].second().operation_id(),
-            operation(2)
-        );
+        assert_eq!(conflicts[0].first().operation_id(), operation(1));
+        assert_eq!(conflicts[0].second().operation_id(), operation(2));
 
-        assert_eq!(
-            conflicts[1].first().operation_id(),
-            operation(2)
-        );
-        assert_eq!(
-            conflicts[1].second().operation_id(),
-            operation(3)
-        );
+        assert_eq!(conflicts[1].first().operation_id(), operation(2));
+        assert_eq!(conflicts[1].second().operation_id(), operation(3));
     }
 
     #[test]
     fn earliest_and_latest_times_are_correct() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 100, 200))
-            .expect("insert");
-        index
-            .insert(interval(2, 10, 50))
-            .expect("insert");
-        index
-            .insert(interval(3, 300, 400))
-            .expect("insert");
+        index.insert(interval(1, 100, 200)).expect("insert");
+        index.insert(interval(2, 10, 50)).expect("insert");
+        index.insert(interval(3, 300, 400)).expect("insert");
 
-        assert_eq!(
-            index.earliest_start(),
-            Some(point(10))
-        );
+        assert_eq!(index.earliest_start(), Some(point(10)));
 
-        assert_eq!(
-            index.latest_end(),
-            Some(point(400))
-        );
+        assert_eq!(index.latest_end(), Some(point(400)));
 
         assert_eq!(
             index.span(),
-            Some(
-                TimeInterval::new(
-                    point(10),
-                    point(400)
-                )
-                .expect("valid span")
-            )
+            Some(TimeInterval::new(point(10), point(400)).expect("valid span"))
         );
     }
 
@@ -1340,12 +1202,8 @@ mod tests {
     fn clear_removes_everything() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
-        index
-            .insert(interval(2, 10, 20))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
+        index.insert(interval(2, 10, 20)).expect("insert");
 
         index.clear();
 
@@ -1360,9 +1218,7 @@ mod tests {
     fn insert_all_is_atomic_on_duplicate() {
         let mut index = IntervalIndex::new();
 
-        index
-            .insert(interval(1, 0, 10))
-            .expect("insert");
+        index.insert(interval(1, 0, 10)).expect("insert");
 
         let result = index.insert_all(vec![
             interval(2, 10, 20),
@@ -1414,17 +1270,9 @@ mod tests {
         let first = interval(1, 10, 20);
         let second = interval(2, 10, 20);
 
-        let conflict =
-            IntervalConflict::new(first, second)
-                .expect("must conflict");
+        let conflict = IntervalConflict::new(first, second).expect("must conflict");
 
-        assert_eq!(
-            conflict.first().operation_id(),
-            operation(1)
-        );
-        assert_eq!(
-            conflict.second().operation_id(),
-            operation(2)
-        );
+        assert_eq!(conflict.first().operation_id(), operation(1));
+        assert_eq!(conflict.second().operation_id(), operation(2));
     }
 }

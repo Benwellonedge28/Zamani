@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -120,19 +119,12 @@ pub mod registry;
 
 /// Public manifest API.
 pub use manifest::{
-    HdlLibraryManifest,
-    HdlLibraryManifestDependency,
-    HdlLibraryManifestLibrary,
-    HDL_LIBRARY_MANIFEST_MODULE_NAME,
-    HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
+    HdlLibraryManifest, HdlLibraryManifestDependency, HdlLibraryManifestLibrary,
+    HDL_LIBRARY_MANIFEST_MODULE_NAME, HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
 };
 
 /// Public registry descriptor and identity API.
 pub use registry::{
-    HdlLibraryDependency,
-    HdlLibraryDescriptor,
-    HdlLibraryIdentity,
-    HdlLibraryRegistry,
-    HDL_LIBRARY_REGISTRY_MODULE_NAME,
-    HDL_LIBRARY_REGISTRY_SCHEMA_VERSION,
+    HdlLibraryDependency, HdlLibraryDescriptor, HdlLibraryIdentity, HdlLibraryRegistry,
+    HDL_LIBRARY_REGISTRY_MODULE_NAME, HDL_LIBRARY_REGISTRY_SCHEMA_VERSION,
 };

@@ -71,30 +71,42 @@
 //!
 //! Actual execution belongs to:
 //!
-//!     mitigation/executor.rs
+//! ```text
+//! mitigation/executor.rs
+//! ```
 //!
 //! Circuit transformation belongs to the appropriate compiler/optimization
 //! subsystem.
 //!
 //! Hardware capability information belongs to:
 //!
-//!     quantum::hardware
+//! ```text
+//! quantum::hardware
+//! ```
 //!
 //! Fault/noise semantics belong to:
 //!
-//!     quantum::zqn
+//! ```text
+//! quantum::zqn
+//! ```
 //!
 //! Canonical quantum semantics belong to:
 //!
-//!     quantum::ir
+//! ```text
+//! quantum::ir
+//! ```
 //!
 //! Resilience policy belongs to:
 //!
-//!     quantum::resilience::policy
+//! ```text
+//! quantum::resilience::policy
+//! ```
 //!
 //! Strategy selection belongs to:
 //!
-//!     quantum::resilience::mitigation::selection
+//! ```text
+//! quantum::resilience::mitigation::selection
+//! ```
 //!
 //! =============================================================================
 //! Probabilistic error cancellation
@@ -103,32 +115,44 @@
 //! PEC represents a target operation/channel as a quasi-probability
 //! decomposition:
 //!
-//!     E^{-1} ~= sum_i c_i B_i
+//! ```text
+//! E^{-1} ~= sum_i c_i B_i
+//! ```
 //!
 //! where:
 //!
-//!     c_i ∈ R
+//! ```text
+//! c_i ∈ R
+//! ```
 //!
 //! and `B_i` are executable basis operations supplied by the execution layer.
 //!
 //! Unlike an ordinary probability distribution, coefficients may be negative.
 //! Therefore sampling is performed according to:
 //!
-//!     p_i = |c_i| / gamma
+//! ```text
+//! p_i = |c_i| / gamma
+//! ```
 //!
 //! where:
 //!
-//!     gamma = sum_i |c_i|
+//! ```text
+//! gamma = sum_i |c_i|
+//! ```
 //!
 //! and the sign:
 //!
-//!     sign_i = sign(c_i)
+//! ```text
+//! sign_i = sign(c_i)
+//! ```
 //!
 //! is carried into the estimator.
 //!
 //! For an observable `X`, the ideal PEC estimator has the form:
 //!
-//!     X_hat = gamma * mean(sign_i * X_i)
+//! ```text
+//! X_hat = gamma * mean(sign_i * X_i)
+//! ```
 //!
 //! This implementation deliberately keeps the execution of `B_i` outside this
 //! module. The executor maps the opaque basis-operation identifiers to actual
@@ -140,12 +164,14 @@
 //!
 //! There is intentionally no:
 //!
-//!     MAX_QUBITS
-//!     MAX_TERMS
-//!     MAX_SHOTS
-//!     MAX_GATES
-//!     DEFAULT_GAMMA
-//!     DEFAULT_RETRY_COUNT
+//! ```text
+//! MAX_QUBITS
+//! MAX_TERMS
+//! MAX_SHOTS
+//! MAX_GATES
+//! DEFAULT_GAMMA
+//! DEFAULT_RETRY_COUNT
+//! ```
 //!
 //! The representation is dynamically sized and uses caller-supplied resources.
 //!
@@ -160,7 +186,9 @@
 //! PEC can have substantial sampling overhead. In particular, the variance
 //! can scale with the square of the quasi-probability L1 norm:
 //!
-//!     gamma^2
+//! ```text
+//! gamma^2
+//! ```
 //!
 //! This module therefore:
 //!
@@ -203,7 +231,9 @@
 //! A PEC strategy may still be scoped through the canonical
 //! `MitigationScope::LogicalQubits(...)` defined by `strategy.rs`, which uses:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! No alternative qubit identifier is introduced here.
 //!
@@ -264,26 +294,12 @@
 use core::fmt;
 use std::sync::Arc;
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::mitigation::strategy::{
-    Applicability,
-    ExpectedOverhead,
-    MitigationScope,
-    MitigationStrategy,
-    OverheadDimension,
-    OverheadLevel,
-    StrategyContext,
-    StrategyDescriptor,
-    StrategyFamily,
-    StrategyId,
-    StrategyPhase,
-    StrategyRequirement,
-    StrategyVersion,
+    Applicability, ExpectedOverhead, MitigationScope, MitigationStrategy, OverheadDimension,
+    OverheadLevel, StrategyContext, StrategyDescriptor, StrategyFamily, StrategyId, StrategyPhase,
+    StrategyRequirement, StrategyVersion,
 };
 
 // =============================================================================
@@ -298,8 +314,7 @@ pub const PROBABILISTIC_MITIGATION_SCHEMA_ID: &str =
 pub const PROBABILISTIC_MITIGATION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable strategy identifier.
-pub const PROBABILISTIC_STRATEGY_ID: &str =
-    "probabilistic_error_cancellation";
+pub const PROBABILISTIC_STRATEGY_ID: &str = "probabilistic_error_cancellation";
 
 // =============================================================================
 // Floating-point validation
@@ -307,29 +322,29 @@ pub const PROBABILISTIC_STRATEGY_ID: &str =
 
 fn finite(value: f64, field: &'static str) -> ResilienceResult<f64> {
     if !value.is_finite() {
-        return Err(
-            ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-                format!("{field} must be finite"),
-            )
-            .with_operation(field),
-        );
+        return Err(ResilienceError::new(
+            ResilienceErrorCode::InvalidArgument,
+            format!("{field} must be finite"),
+        )
+        .with_operation(field));
     }
 
     Ok(value)
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn positive_finite(value: f64, field: &'static str) -> ResilienceResult<f64> {
     finite(value, field)?;
 
     if value <= 0.0 {
-        return Err(
-            ResilienceError::new(
-                ResilienceErrorCode::InvalidArgument,
-                format!("{field} must be greater than zero"),
-            )
-            .with_operation(field),
-        );
+        return Err(ResilienceError::new(
+            ResilienceErrorCode::InvalidArgument,
+            format!("{field} must be greater than zero"),
+        )
+        .with_operation(field));
     }
 
     Ok(value)
@@ -352,17 +367,19 @@ pub struct BasisOperationId(String);
 
 impl BasisOperationId {
     /// Creates a basis-operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidIdentifier,
-                    "basis operation identifier must not be empty",
-                )
-                .with_operation("basis_operation_id"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidIdentifier,
+                "basis operation identifier must not be empty",
+            )
+            .with_operation("basis_operation_id"));
         }
 
         Ok(Self(value))
@@ -409,20 +426,19 @@ pub struct QuasiProbabilityTerm {
 
 impl QuasiProbabilityTerm {
     /// Creates a quasi-probability term.
-    pub fn new(
-        operation: BasisOperationId,
-        coefficient: f64,
-    ) -> ResilienceResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
+    pub fn new(operation: BasisOperationId, coefficient: f64) -> ResilienceResult<Self> {
         finite(coefficient, "coefficient")?;
 
         if coefficient == 0.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "quasi-probability coefficient must not be zero",
-                )
-                .with_operation("quasi_probability_term"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "quasi-probability coefficient must not be zero",
+            )
+            .with_operation("quasi_probability_term"));
         }
 
         Ok(Self {
@@ -433,19 +449,19 @@ impl QuasiProbabilityTerm {
 
     /// Returns the absolute coefficient.
     #[must_use]
-    pub fn absolute_coefficient(&self) -> f64 {
+    pub const fn absolute_coefficient(&self) -> f64 {
         self.coefficient.abs()
     }
 
     /// Returns whether the coefficient is positive.
     #[must_use]
-    pub fn is_positive(&self) -> bool {
+    pub const fn is_positive(&self) -> bool {
         self.coefficient.is_sign_positive()
     }
 
     /// Returns the coefficient sign as `+1` or `-1`.
     #[must_use]
-    pub fn sign(&self) -> f64 {
+    pub const fn sign(&self) -> f64 {
         if self.coefficient.is_sign_positive() {
             1.0
         } else {
@@ -462,7 +478,9 @@ impl QuasiProbabilityTerm {
 ///
 /// The representation is normalized only for sampling:
 ///
-///     p_i = |c_i| / gamma
+/// ```text
+/// p_i = |c_i| / gamma
+/// ```
 ///
 /// The coefficients themselves are never modified.
 ///
@@ -480,6 +498,10 @@ impl QuasiProbabilityRepresentation {
     ///
     /// Terms may be supplied in any deterministic order. The order is preserved
     /// and therefore forms part of deterministic sampling/provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn new<I>(terms: I) -> ResilienceResult<Self>
     where
         I: IntoIterator<Item = QuasiProbabilityTerm>,
@@ -487,13 +509,11 @@ impl QuasiProbabilityRepresentation {
         let terms: Vec<QuasiProbabilityTerm> = terms.into_iter().collect();
 
         if terms.is_empty() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "quasi-probability representation must contain at least one term",
-                )
-                .with_operation("quasi_probability_representation"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "quasi-probability representation must contain at least one term",
+            )
+            .with_operation("quasi_probability_representation"));
         }
 
         let mut l1_norm = 0.0_f64;
@@ -503,33 +523,25 @@ impl QuasiProbabilityRepresentation {
 
             let magnitude = term.absolute_coefficient();
 
-            l1_norm = l1_norm.checked_add(magnitude).ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "quasi-probability L1 norm overflowed",
-                )
-                .with_operation("quasi_probability_l1_norm")
-            })?;
+            // Overflow of the running sum shows up as a non-finite value,
+            // which the check below rejects.
+            l1_norm += magnitude;
 
             if !l1_norm.is_finite() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ArithmeticOverflow,
-                        "quasi-probability L1 norm is not finite",
-                    )
-                    .with_operation("quasi_probability_l1_norm"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ArithmeticOverflow,
+                    "quasi-probability L1 norm is not finite",
+                )
+                .with_operation("quasi_probability_l1_norm"));
             }
         }
 
         if l1_norm <= 0.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "quasi-probability L1 norm must be greater than zero",
-                )
-                .with_operation("quasi_probability_l1_norm"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "quasi-probability L1 norm must be greater than zero",
+            )
+            .with_operation("quasi_probability_l1_norm"));
         }
 
         Ok(Self {
@@ -560,30 +572,36 @@ impl QuasiProbabilityRepresentation {
     ///
     /// This is the fundamental PEC sampling-overhead factor.
     #[must_use]
-    pub fn l1_norm(&self) -> f64 {
+    pub const fn l1_norm(&self) -> f64 {
         self.l1_norm
     }
 
     /// Returns the squared L1 norm.
     ///
     /// This is a useful theoretical indicator of sampling variance overhead.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn l1_norm_squared(&self) -> ResilienceResult<f64> {
         let value = self.l1_norm * self.l1_norm;
 
         if !value.is_finite() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "squared quasi-probability L1 norm is not finite",
-                )
-                .with_operation("quasi_probability_l1_norm_squared"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "squared quasi-probability L1 norm is not finite",
+            )
+            .with_operation("quasi_probability_l1_norm_squared"));
         }
 
         Ok(value)
     }
 
     /// Returns the normalized sampling probability for a term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn probability(&self, index: usize) -> ResilienceResult<f64> {
         let term = self.terms.get(index).ok_or_else(|| {
             ResilienceError::new(
@@ -596,13 +614,11 @@ impl QuasiProbabilityRepresentation {
         let probability = term.absolute_coefficient() / self.l1_norm;
 
         if !probability.is_finite() || probability < 0.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "quasi-probability sampling probability is invalid",
-                )
-                .with_operation("quasi_probability_probability"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "quasi-probability sampling probability is invalid",
+            )
+            .with_operation("quasi_probability_probability"));
         }
 
         Ok(probability)
@@ -612,22 +628,26 @@ impl QuasiProbabilityRepresentation {
     ///
     /// `random` must satisfy:
     ///
-    ///     0.0 <= random < 1.0
+    /// ```text
+    /// 0.0 <= random < 1.0
+    /// ```
     ///
     /// The method is deterministic and has no hidden random source.
     ///
     /// The caller is responsible for providing an appropriate entropy source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn sample(&self, random: f64) -> ResilienceResult<SampledTerm> {
         finite(random, "random")?;
 
         if !(0.0..1.0).contains(&random) {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "random variate must be in the half-open interval [0, 1)",
-                )
-                .with_operation("quasi_probability_sample"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "random variate must be in the half-open interval [0, 1)",
+            )
+            .with_operation("quasi_probability_sample"));
         }
 
         let mut cumulative = 0.0_f64;
@@ -638,13 +658,11 @@ impl QuasiProbabilityRepresentation {
             cumulative += probability;
 
             if !cumulative.is_finite() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ArithmeticOverflow,
-                        "sampling cumulative probability became non-finite",
-                    )
-                    .with_operation("quasi_probability_sample"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ArithmeticOverflow,
+                    "sampling cumulative probability became non-finite",
+                )
+                .with_operation("quasi_probability_sample"));
             }
 
             if random < cumulative {
@@ -696,27 +714,31 @@ pub struct SampledTerm {
 
 impl SampledTerm {
     /// Validates the sampled term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.sign != 1.0 && self.sign != -1.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvariantViolation,
-                    "sampled quasi-probability sign must be either +1 or -1",
-                )
-                .with_operation("sampled_term"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvariantViolation,
+                "sampled quasi-probability sign must be either +1 or -1",
+            )
+            .with_operation("sampled_term"));
         }
 
         finite(self.probability, "sample_probability")?;
 
         if self.probability <= 0.0 || self.probability > 1.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvariantViolation,
-                    "sample probability must be in the interval (0, 1]",
-                )
-                .with_operation("sampled_term"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvariantViolation,
+                "sample probability must be in the interval (0, 1]",
+            )
+            .with_operation("sampled_term"));
         }
 
         Ok(())
@@ -773,6 +795,10 @@ pub struct ProbabilisticExecutionSpec {
 
 impl ProbabilisticExecutionSpec {
     /// Creates an execution specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(
         representation: QuasiProbabilityRepresentation,
         scope: ProbabilisticScope,
@@ -792,35 +818,33 @@ impl ProbabilisticExecutionSpec {
     }
 
     /// Validates the complete specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.schema_id != PROBABILISTIC_MITIGATION_SCHEMA_ID {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::CompatibilityFailure,
-                    "unsupported probabilistic mitigation schema identifier",
-                )
-                .with_operation("probabilistic_execution_spec"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::CompatibilityFailure,
+                "unsupported probabilistic mitigation schema identifier",
+            )
+            .with_operation("probabilistic_execution_spec"));
         }
 
         if self.schema_version != PROBABILISTIC_MITIGATION_SCHEMA_VERSION {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::UnsupportedSchemaVersion,
-                    "unsupported probabilistic mitigation schema version",
-                )
-                .with_operation("probabilistic_execution_spec"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::UnsupportedSchemaVersion,
+                "unsupported probabilistic mitigation schema version",
+            )
+            .with_operation("probabilistic_execution_spec"));
         }
 
         if self.representation.is_empty() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "probabilistic representation must not be empty",
-                )
-                .with_operation("probabilistic_execution_spec"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "probabilistic representation must not be empty",
+            )
+            .with_operation("probabilistic_execution_spec"));
         }
 
         Ok(())
@@ -828,6 +852,10 @@ impl ProbabilisticExecutionSpec {
 
     /// Returns the sampling overhead factor.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn sampling_overhead(&self) -> f64 {
         self.representation.l1_norm()
     }
@@ -855,18 +883,24 @@ pub struct ProbabilisticObservation {
 
 impl ProbabilisticObservation {
     /// Creates and validates an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn new(observable: f64, sign: f64) -> ResilienceResult<Self> {
         finite(observable, "observable")?;
         finite(sign, "sign")?;
 
         if sign != 1.0 && sign != -1.0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "probabilistic observation sign must be +1 or -1",
-                )
-                .with_operation("probabilistic_observation"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "probabilistic observation sign must be +1 or -1",
+            )
+            .with_operation("probabilistic_observation"));
         }
 
         Ok(Self { observable, sign })
@@ -884,9 +918,9 @@ pub struct ProbabilisticEstimatorConfig {
     pub calculate_standard_error: bool,
 
     /// Optional externally supplied confidence multiplier.
-///
-/// The multiplier is deliberately caller-controlled. This module does not
-/// hard-code a confidence level.
+    ///
+    /// The multiplier is deliberately caller-controlled. This module does not
+    /// hard-code a confidence level.
     pub confidence_multiplier: Option<f64>,
 }
 
@@ -901,18 +935,20 @@ impl Default for ProbabilisticEstimatorConfig {
 
 impl ProbabilisticEstimatorConfig {
     /// Validates estimator configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
         if let Some(multiplier) = self.confidence_multiplier {
             finite(multiplier, "confidence_multiplier")?;
 
             if multiplier <= 0.0 {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvalidConfiguration,
-                        "confidence multiplier must be greater than zero",
-                    )
-                    .with_operation("probabilistic_estimator_config"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::InvalidConfiguration,
+                    "confidence multiplier must be greater than zero",
+                )
+                .with_operation("probabilistic_estimator_config"));
             }
         }
 
@@ -948,32 +984,32 @@ pub struct ProbabilisticEstimate {
 
 impl ProbabilisticEstimate {
     /// Validates the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
         finite(self.estimate, "estimate")?;
         finite(self.sampling_overhead, "sampling_overhead")?;
         finite(self.variance_overhead, "variance_overhead")?;
 
         if self.observation_count == 0 {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvariantViolation,
-                    "probabilistic estimate must contain at least one observation",
-                )
-                .with_operation("probabilistic_estimate"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvariantViolation,
+                "probabilistic estimate must contain at least one observation",
+            )
+            .with_operation("probabilistic_estimate"));
         }
 
         if let Some(value) = self.standard_error {
             finite(value, "standard_error")?;
 
             if value < 0.0 {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvariantViolation,
-                        "standard error must not be negative",
-                    )
-                    .with_operation("probabilistic_estimate"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::InvariantViolation,
+                    "standard error must not be negative",
+                )
+                .with_operation("probabilistic_estimate"));
             }
         }
 
@@ -981,13 +1017,11 @@ impl ProbabilisticEstimate {
             finite(value, "confidence_half_width")?;
 
             if value < 0.0 {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvariantViolation,
-                        "confidence half-width must not be negative",
-                    )
-                    .with_operation("probabilistic_estimate"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::InvariantViolation,
+                    "confidence half-width must not be negative",
+                )
+                .with_operation("probabilistic_estimate"));
             }
         }
 
@@ -1003,13 +1037,17 @@ impl ProbabilisticEstimate {
 ///
 /// The estimator stores no execution state and therefore can safely be used
 /// concurrently by independent executions.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct ProbabilisticEstimator {
     configuration: ProbabilisticEstimatorConfig,
 }
 
 impl ProbabilisticEstimator {
     /// Creates an estimator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(configuration: ProbabilisticEstimatorConfig) -> ResilienceResult<Self> {
         configuration.validate()?;
 
@@ -1026,25 +1064,41 @@ impl ProbabilisticEstimator {
     ///
     /// The estimator computes:
     ///
-    ///     gamma * mean(sign_i * observable_i)
+    /// ```text
+    /// gamma * mean(sign_i * observable_i)
+    /// ```
     ///
     /// where `gamma` is the representation L1 norm.
     ///
     /// The empirical standard error is calculated from the signed observations
     /// and then scaled by `gamma`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `finite`, `l1_norm_squared` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn estimate(
         &self,
         representation: &QuasiProbabilityRepresentation,
         observations: &[ProbabilisticObservation],
     ) -> ResilienceResult<ProbabilisticEstimate> {
         if observations.is_empty() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "at least one probabilistic observation is required",
-                )
-                .with_operation("probabilistic_estimate"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "at least one probabilistic observation is required",
+            )
+            .with_operation("probabilistic_estimate"));
         }
 
         let gamma = representation.l1_norm();
@@ -1055,37 +1109,31 @@ impl ProbabilisticEstimator {
             finite(observation.observable, "observable")?;
 
             if observation.sign != 1.0 && observation.sign != -1.0 {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvalidArgument,
-                        "observation sign must be +1 or -1",
-                    )
-                    .with_operation("probabilistic_estimate"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::InvalidArgument,
+                    "observation sign must be +1 or -1",
+                )
+                .with_operation("probabilistic_estimate"));
             }
 
             let signed_value = observation.sign * observation.observable;
 
             if !signed_value.is_finite() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ArithmeticOverflow,
-                        "signed observable became non-finite",
-                    )
-                    .with_operation("probabilistic_estimate"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ArithmeticOverflow,
+                    "signed observable became non-finite",
+                )
+                .with_operation("probabilistic_estimate"));
             }
 
             sum += signed_value;
 
             if !sum.is_finite() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ArithmeticOverflow,
-                        "observable accumulation became non-finite",
-                    )
-                    .with_operation("probabilistic_estimate"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ArithmeticOverflow,
+                    "observable accumulation became non-finite",
+                )
+                .with_operation("probabilistic_estimate"));
             }
         }
 
@@ -1093,25 +1141,21 @@ impl ProbabilisticEstimator {
         let mean = sum / count;
 
         if !mean.is_finite() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "probabilistic sample mean became non-finite",
-                )
-                .with_operation("probabilistic_estimate"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "probabilistic sample mean became non-finite",
+            )
+            .with_operation("probabilistic_estimate"));
         }
 
         let estimate = gamma * mean;
 
         if !estimate.is_finite() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "probabilistic mitigated estimate became non-finite",
-                )
-                .with_operation("probabilistic_estimate"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "probabilistic mitigated estimate became non-finite",
+            )
+            .with_operation("probabilistic_estimate"));
         }
 
         let standard_error = if self.configuration.calculate_standard_error {
@@ -1126,54 +1170,44 @@ impl ProbabilisticEstimator {
                     let squared = deviation * deviation;
 
                     if !squared.is_finite() {
-                        return Err(
-                            ResilienceError::new(
-                                ResilienceErrorCode::ArithmeticOverflow,
-                                "probabilistic variance calculation became non-finite",
-                            )
-                            .with_operation("probabilistic_estimate"),
-                        );
+                        return Err(ResilienceError::new(
+                            ResilienceErrorCode::ArithmeticOverflow,
+                            "probabilistic variance calculation became non-finite",
+                        )
+                        .with_operation("probabilistic_estimate"));
                     }
 
                     squared_deviation_sum += squared;
 
                     if !squared_deviation_sum.is_finite() {
-                        return Err(
-                            ResilienceError::new(
-                                ResilienceErrorCode::ArithmeticOverflow,
-                                "probabilistic variance accumulation became non-finite",
-                            )
-                            .with_operation("probabilistic_estimate"),
-                        );
+                        return Err(ResilienceError::new(
+                            ResilienceErrorCode::ArithmeticOverflow,
+                            "probabilistic variance accumulation became non-finite",
+                        )
+                        .with_operation("probabilistic_estimate"));
                     }
                 }
 
-                let sample_variance =
-                    squared_deviation_sum / ((observations.len() - 1) as f64);
+                let sample_variance = squared_deviation_sum / ((observations.len() - 1) as f64);
 
                 if !sample_variance.is_finite() || sample_variance < 0.0 {
-                    return Err(
-                        ResilienceError::new(
-                            ResilienceErrorCode::ArithmeticOverflow,
-                            "probabilistic sample variance is invalid",
-                        )
-                        .with_operation("probabilistic_estimate"),
-                    );
+                    return Err(ResilienceError::new(
+                        ResilienceErrorCode::ArithmeticOverflow,
+                        "probabilistic sample variance is invalid",
+                    )
+                    .with_operation("probabilistic_estimate"));
                 }
 
-                let standard_error_of_mean =
-                    (sample_variance / count).sqrt();
+                let standard_error_of_mean = (sample_variance / count).sqrt();
 
                 let result = gamma * standard_error_of_mean;
 
                 if !result.is_finite() {
-                    return Err(
-                        ResilienceError::new(
-                            ResilienceErrorCode::ArithmeticOverflow,
-                            "probabilistic standard error became non-finite",
-                        )
-                        .with_operation("probabilistic_estimate"),
-                    );
+                    return Err(ResilienceError::new(
+                        ResilienceErrorCode::ArithmeticOverflow,
+                        "probabilistic standard error became non-finite",
+                    )
+                    .with_operation("probabilistic_estimate"));
                 }
 
                 Some(result)
@@ -1182,21 +1216,17 @@ impl ProbabilisticEstimator {
             None
         };
 
-        let confidence_half_width = match (
-            standard_error,
-            self.configuration.confidence_multiplier,
-        ) {
+        let confidence_half_width = match (standard_error, self.configuration.confidence_multiplier)
+        {
             (Some(error), Some(multiplier)) => {
                 let value = error * multiplier;
 
                 if !value.is_finite() {
-                    return Err(
-                        ResilienceError::new(
-                            ResilienceErrorCode::ArithmeticOverflow,
-                            "probabilistic confidence interval became non-finite",
-                        )
-                        .with_operation("probabilistic_estimate"),
-                    );
+                    return Err(ResilienceError::new(
+                        ResilienceErrorCode::ArithmeticOverflow,
+                        "probabilistic confidence interval became non-finite",
+                    )
+                    .with_operation("probabilistic_estimate"));
                 }
 
                 Some(value)
@@ -1241,6 +1271,10 @@ pub struct ProbabilisticErrorCancellationStrategy {
 impl ProbabilisticErrorCancellationStrategy {
     /// Creates a PEC strategy from a validated quasi-probability
     /// representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         representation: QuasiProbabilityRepresentation,
         scope: MitigationScope,
@@ -1274,18 +1308,12 @@ impl ProbabilisticErrorCancellationStrategy {
                 StrategyRequirement::ScopedExecution,
             ]),
             expected_overhead: Arc::from([
-                ExpectedOverhead::new(
-                    OverheadDimension::Executions,
-                    OverheadLevel::VeryHigh,
-                ),
+                ExpectedOverhead::new(OverheadDimension::Executions, OverheadLevel::VeryHigh),
                 ExpectedOverhead::new(
                     OverheadDimension::ClassicalComputation,
                     OverheadLevel::Medium,
                 ),
-                ExpectedOverhead::new(
-                    OverheadDimension::Variants,
-                    OverheadLevel::High,
-                ),
+                ExpectedOverhead::new(OverheadDimension::Variants, OverheadLevel::High),
                 ExpectedOverhead::new(
                     OverheadDimension::StatisticalSampling,
                     OverheadLevel::VeryHigh,
@@ -1305,7 +1333,7 @@ impl ProbabilisticErrorCancellationStrategy {
 
     /// Returns the quasi-probability representation.
     #[must_use]
-    pub fn representation(&self) -> &QuasiProbabilityRepresentation {
+    pub const fn representation(&self) -> &QuasiProbabilityRepresentation {
         &self.representation
     }
 
@@ -1323,11 +1351,19 @@ impl ProbabilisticErrorCancellationStrategy {
 
     /// Returns the PEC sampling overhead factor.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn sampling_overhead(&self) -> f64 {
         self.representation.l1_norm()
     }
 
     /// Returns a validated execution specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn execution_spec(&self) -> ResilienceResult<ProbabilisticExecutionSpec> {
         ProbabilisticExecutionSpec::new(
             self.representation.clone(),
@@ -1337,6 +1373,10 @@ impl ProbabilisticErrorCancellationStrategy {
     }
 
     /// Creates an estimator using the supplied configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn estimator(
         &self,
         configuration: ProbabilisticEstimatorConfig,
@@ -1345,6 +1385,10 @@ impl ProbabilisticErrorCancellationStrategy {
     }
 
     /// Estimates a result from executor-produced observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn estimate(
         &self,
         observations: &[ProbabilisticObservation],
@@ -1361,7 +1405,10 @@ impl MitigationStrategy for ProbabilisticErrorCancellationStrategy {
         &self.descriptor
     }
 
-    fn evaluate(&self, context: &StrategyContext) -> crate::quantum::resilience::mitigation::strategy::StrategyEvaluation {
+    fn evaluate(
+        &self,
+        context: &StrategyContext,
+    ) -> crate::quantum::resilience::mitigation::strategy::StrategyEvaluation {
         let base = <Self as MitigationStrategy>::descriptor(self);
 
         if !context.policy_authorized {
@@ -1372,12 +1419,7 @@ impl MitigationStrategy for ProbabilisticErrorCancellationStrategy {
             );
         }
 
-        let evaluation = <Self as MitigationStrategy>::evaluate_default_for_context(
-            base,
-            context,
-        );
-
-        evaluation
+        crate::quantum::resilience::mitigation::strategy::evaluate_descriptor(base, context)
     }
 }
 
@@ -1392,6 +1434,10 @@ impl MitigationStrategy for ProbabilisticErrorCancellationStrategy {
 // It deliberately delegates requirement semantics to the canonical
 // `requirement_satisfied` function from strategy.rs.
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 trait StrategyEvaluationHelper {
     fn evaluate_default_for_context(
         descriptor: &StrategyDescriptor,
@@ -1436,21 +1482,21 @@ impl StrategyEvaluationHelper for ProbabilisticErrorCancellationStrategy {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    fn operation(
-        name: &str,
-    ) -> BasisOperationId {
+    fn operation(name: &str) -> BasisOperationId {
         BasisOperationId::new(name).expect("valid operation")
     }
 
     fn representation() -> QuasiProbabilityRepresentation {
         QuasiProbabilityRepresentation::new([
-            QuasiProbabilityTerm::new(operation("basis.a"), 0.75)
-                .expect("valid term"),
-            QuasiProbabilityTerm::new(operation("basis.b"), -0.25)
-                .expect("valid term"),
+            QuasiProbabilityTerm::new(operation("basis.a"), 0.75).expect("valid term"),
+            QuasiProbabilityTerm::new(operation("basis.b"), -0.25).expect("valid term"),
         ])
         .expect("valid representation")
     }
@@ -1460,10 +1506,7 @@ mod tests {
         let value = representation();
 
         assert_eq!(value.l1_norm(), 1.0);
-        assert_eq!(
-            value.l1_norm_squared().expect("finite"),
-            1.0
-        );
+        assert_eq!(value.l1_norm_squared().expect("finite"), 1.0);
     }
 
     #[test]
@@ -1476,24 +1519,21 @@ mod tests {
 
     #[test]
     fn zero_coefficient_is_rejected() {
-        let result =
-            QuasiProbabilityTerm::new(operation("basis"), 0.0);
+        let result = QuasiProbabilityTerm::new(operation("basis"), 0.0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn non_finite_coefficient_is_rejected() {
-        let result =
-            QuasiProbabilityTerm::new(operation("basis"), f64::NAN);
+        let result = QuasiProbabilityTerm::new(operation("basis"), f64::NAN);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_representation_is_rejected() {
-        let result =
-            QuasiProbabilityRepresentation::new(Vec::<QuasiProbabilityTerm>::new());
+        let result = QuasiProbabilityRepresentation::new(Vec::<QuasiProbabilityTerm>::new());
 
         assert!(result.is_err());
     }
@@ -1533,21 +1573,14 @@ mod tests {
         let value = representation();
 
         let observations = [
-            ProbabilisticObservation::new(1.0, 1.0)
-                .expect("observation"),
-            ProbabilisticObservation::new(1.0, -1.0)
-                .expect("observation"),
+            ProbabilisticObservation::new(1.0, 1.0).expect("observation"),
+            ProbabilisticObservation::new(1.0, -1.0).expect("observation"),
         ];
 
-        let estimator =
-            ProbabilisticEstimator::new(
-                ProbabilisticEstimatorConfig::default(),
-            )
+        let estimator = ProbabilisticEstimator::new(ProbabilisticEstimatorConfig::default())
             .expect("estimator");
 
-        let result = estimator
-            .estimate(&value, &observations)
-            .expect("estimate");
+        let result = estimator.estimate(&value, &observations).expect("estimate");
 
         assert_eq!(result.estimate, 0.0);
         assert_eq!(result.observation_count, 2);
@@ -1556,29 +1589,20 @@ mod tests {
 
     #[test]
     fn estimator_applies_l1_factor() {
-        let representation =
-            QuasiProbabilityRepresentation::new([
-                QuasiProbabilityTerm::new(
-                    operation("basis.a"),
-                    2.0,
-                )
-                .expect("term"),
-            ])
-            .expect("representation");
+        let representation = QuasiProbabilityRepresentation::new([QuasiProbabilityTerm::new(
+            operation("basis.a"),
+            2.0,
+        )
+        .expect("term")])
+        .expect("representation");
 
-        let observations = [
-            ProbabilisticObservation::new(0.5, 1.0)
-                .expect("observation"),
-        ];
+        let observations = [ProbabilisticObservation::new(0.5, 1.0).expect("observation")];
 
-        let estimator =
-            ProbabilisticEstimator::new(
-                ProbabilisticEstimatorConfig {
-                    calculate_standard_error: false,
-                    confidence_multiplier: None,
-                },
-            )
-            .expect("estimator");
+        let estimator = ProbabilisticEstimator::new(ProbabilisticEstimatorConfig {
+            calculate_standard_error: false,
+            confidence_multiplier: None,
+        })
+        .expect("estimator");
 
         let result = estimator
             .estimate(&representation, &observations)
@@ -1596,22 +1620,16 @@ mod tests {
             confidence_multiplier: Some(2.0),
         };
 
-        let estimator =
-            ProbabilisticEstimator::new(configuration)
-                .expect("estimator");
+        let estimator = ProbabilisticEstimator::new(configuration).expect("estimator");
 
         let value = representation();
 
         let observations = [
-            ProbabilisticObservation::new(1.0, 1.0)
-                .expect("observation"),
-            ProbabilisticObservation::new(0.5, 1.0)
-                .expect("observation"),
+            ProbabilisticObservation::new(1.0, 1.0).expect("observation"),
+            ProbabilisticObservation::new(0.5, 1.0).expect("observation"),
         ];
 
-        let result = estimator
-            .estimate(&value, &observations)
-            .expect("estimate");
+        let result = estimator.estimate(&value, &observations).expect("estimate");
 
         assert!(result.confidence_half_width.is_some());
     }
@@ -1620,72 +1638,52 @@ mod tests {
     fn empty_observations_are_rejected() {
         let value = representation();
 
-        let estimator =
-            ProbabilisticEstimator::new(
-                ProbabilisticEstimatorConfig::default(),
-            )
+        let estimator = ProbabilisticEstimator::new(ProbabilisticEstimatorConfig::default())
             .expect("estimator");
 
-        assert!(
-            estimator
-                .estimate(&value, &[])
-                .is_err()
-        );
+        assert!(estimator.estimate(&value, &[]).is_err());
     }
 
     #[test]
     fn strategy_exposes_probabilistic_family() {
-        let strategy =
-            ProbabilisticErrorCancellationStrategy::new(
-                representation(),
-                MitigationScope::Program,
-                true,
-            )
-            .expect("strategy");
+        let strategy = ProbabilisticErrorCancellationStrategy::new(
+            representation(),
+            MitigationScope::Program,
+            true,
+        )
+        .expect("strategy");
 
-        assert_eq!(
-            strategy.descriptor().family,
-            StrategyFamily::Probabilistic
-        );
+        assert_eq!(strategy.descriptor().family, StrategyFamily::Probabilistic);
 
-        assert_eq!(
-            strategy.descriptor().id.as_str(),
-            PROBABILISTIC_STRATEGY_ID
-        );
+        assert_eq!(strategy.descriptor().id.as_str(), PROBABILISTIC_STRATEGY_ID);
 
         assert!(strategy.descriptor().deterministic);
     }
 
     #[test]
     fn execution_spec_preserves_representation() {
-        let strategy =
-            ProbabilisticErrorCancellationStrategy::new(
-                representation(),
-                MitigationScope::Program,
-                true,
-            )
-            .expect("strategy");
+        let strategy = ProbabilisticErrorCancellationStrategy::new(
+            representation(),
+            MitigationScope::Program,
+            true,
+        )
+        .expect("strategy");
 
-        let spec =
-            strategy.execution_spec().expect("spec");
+        let spec = strategy.execution_spec().expect("spec");
 
-        assert_eq!(
-            spec.representation.l1_norm(),
-            strategy.sampling_overhead()
-        );
+        assert_eq!(spec.representation.l1_norm(), strategy.sampling_overhead());
 
         assert!(spec.deterministic_replay_required);
     }
 
     #[test]
     fn strategy_requires_policy_authorization() {
-        let strategy =
-            ProbabilisticErrorCancellationStrategy::new(
-                representation(),
-                MitigationScope::Program,
-                true,
-            )
-            .expect("strategy");
+        let strategy = ProbabilisticErrorCancellationStrategy::new(
+            representation(),
+            MitigationScope::Program,
+            true,
+        )
+        .expect("strategy");
 
         let context = StrategyContext::default();
 
@@ -1699,13 +1697,12 @@ mod tests {
 
     #[test]
     fn strategy_can_be_applicable_when_requirements_are_available() {
-        let strategy =
-            ProbabilisticErrorCancellationStrategy::new(
-                representation(),
-                MitigationScope::Program,
-                true,
-            )
-            .expect("strategy");
+        let strategy = ProbabilisticErrorCancellationStrategy::new(
+            representation(),
+            MitigationScope::Program,
+            true,
+        )
+        .expect("strategy");
 
         let context = StrategyContext {
             scope: MitigationScope::Program,
@@ -1726,27 +1723,18 @@ mod tests {
 
         let evaluation = strategy.evaluate(&context);
 
-        assert_eq!(
-            evaluation.applicability,
-            Applicability::Applicable
-        );
+        assert_eq!(evaluation.applicability, Applicability::Applicable);
     }
 
     #[test]
     fn representation_supports_arbitrary_term_count() {
         let terms = (0..64usize)
             .map(|index| {
-                QuasiProbabilityTerm::new(
-                    operation(&format!("basis.{index}")),
-                    1.0,
-                )
-                .expect("term")
+                QuasiProbabilityTerm::new(operation(&format!("basis.{index}")), 1.0).expect("term")
             })
             .collect::<Vec<_>>();
 
-        let representation =
-            QuasiProbabilityRepresentation::new(terms)
-                .expect("representation");
+        let representation = QuasiProbabilityRepresentation::new(terms).expect("representation");
 
         assert_eq!(representation.len(), 64);
         assert_eq!(representation.l1_norm(), 64.0);

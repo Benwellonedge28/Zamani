@@ -551,12 +551,12 @@ specializationConstruct
  */
 
 specializationRequest
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationTarget
       specializationTypeArguments?
       specializationValueArguments?
       specializationPolicyClause*
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -604,14 +604,14 @@ specializationTarget
  */
 
 specializationTypeArguments
-    : LESS_THAN
+    : LESS
       specializationTypeArgument
       (
           COMMA
           specializationTypeArgument
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -649,7 +649,7 @@ specializationTypeArgument
  */
 
 specializationValueArguments
-    : K_WITH
+    : WITH
       LPAREN
       specializationValueArgumentList?
       RPAREN
@@ -730,7 +730,7 @@ specializationPositionalValueArgument
  */
 
 specializationPolicyClause
-    : K_AS
+    : AS
       specializationPolicy
     ;
 
@@ -761,21 +761,21 @@ specializationPolicy
  */
 
 specializationDeclaration
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationDeclarationKind
       specializationTarget
       specializationTypeArguments?
       specializationValueArguments?
       specializationPolicyClause*
-      SEMI?
+      SEMICOLON?
     ;
 
 
 specializationDeclarationKind
-    : K_FN
-    | K_TYPE
-    | K_MODULE
-    | K_CIRCUIT
+    : FN
+    | TYPE
+    | MODULE
+    | CIRCUIT
     ;
 
 
@@ -944,11 +944,11 @@ specializationRequestWithBody
  */
 
 typeSpecializationRequest
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationTarget
       specializationTypeArguments
       specializationPolicyClause*
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -964,11 +964,11 @@ typeSpecializationRequest
  */
 
 valueSpecializationRequest
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationTarget
       specializationValueArguments
       specializationPolicyClause*
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -982,12 +982,12 @@ valueSpecializationRequest
  */
 
 mixedSpecializationRequest
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationTarget
       specializationTypeArguments
       specializationValueArguments
       specializationPolicyClause*
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1146,7 +1146,7 @@ specializationNamedPolicyValueList
  */
 
 specializationPolicyInvocation
-    : K_AS
+    : AS
       specializationPolicy
       specializationPolicyArguments?
     ;
@@ -1164,12 +1164,12 @@ specializationPolicyInvocation
  */
 
 completeSpecializationRequest
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationTarget
       specializationTypeArguments?
       specializationValueArguments?
       specializationPolicyInvocation*
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1189,13 +1189,13 @@ completeSpecializationRequest
  */
 
 completeSpecializationDeclaration
-    : K_SPECIALIZE
+    : SPECIALIZE
       specializationDeclarationKind
       specializationTarget
       specializationTypeArguments?
       specializationValueArguments?
       specializationPolicyInvocation*
-      SEMI?
+      SEMICOLON?
     ;
 
 

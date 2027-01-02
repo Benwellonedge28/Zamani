@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -164,18 +163,9 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
-use crate::ai::ids::{
-    AiDatasetId,
-    AiModelId,
-    AiTrainingRunId,
-};
+use crate::ai::ids::{AiDatasetId, AiModelId, AiTrainingRunId};
 
 use crate::ai::requirements::AiRequirements;
 
@@ -183,51 +173,32 @@ use crate::ai::requirements::AiRequirements;
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_text(
-    description: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_text(description: &str, value: &str) -> AiResult<()> {
     if value.trim().is_empty() {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!("{description} cannot be empty"),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} cannot be empty"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            AiError::new(
-                AiErrorKind::InvalidInput,
-                format!("{description} contains control characters"),
-            )
-            .with_phase(AiErrorPhase::Validation),
-        );
+        return Err(AiError::new(
+            AiErrorKind::InvalidInput,
+            format!("{description} contains control characters"),
+        )
+        .with_phase(AiErrorPhase::Validation));
     }
 
     Ok(())
 }
 
-fn training_error(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::TrainingFailed,
-        message,
-    )
-    .with_phase(AiErrorPhase::Training)
+fn training_error(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::TrainingFailed, message).with_phase(AiErrorPhase::Training)
 }
 
-fn invalid_training_input(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::InvalidInput,
-        message,
-    )
-    .with_phase(AiErrorPhase::Validation)
+fn invalid_training_input(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::InvalidInput, message).with_phase(AiErrorPhase::Validation)
 }
 
 // ============================================================================
@@ -243,9 +214,7 @@ pub struct TrainingStepId(String);
 
 impl TrainingStepId {
     /// Creates a validated training step identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
         validate_text("training step identity", &value)?;
 
@@ -260,10 +229,7 @@ impl TrainingStepId {
 }
 
 impl fmt::Display for TrainingStepId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -274,9 +240,7 @@ pub struct TrainingPhaseId(String);
 
 impl TrainingPhaseId {
     /// Creates a validated phase identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
         validate_text("training phase identity", &value)?;
 
@@ -291,10 +255,7 @@ impl TrainingPhaseId {
 }
 
 impl fmt::Display for TrainingPhaseId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -311,9 +272,7 @@ pub struct TrainingValueRef(String);
 
 impl TrainingValueRef {
     /// Creates a validated symbolic reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
         validate_text("training value reference", &value)?;
 
@@ -328,10 +287,7 @@ impl TrainingValueRef {
 }
 
 impl fmt::Display for TrainingValueRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -416,11 +372,7 @@ impl TrainingBinding {
         let name = name.into();
         validate_text("training binding name", &name)?;
 
-        Ok(Self {
-            kind,
-            name,
-            value,
-        })
+        Ok(Self { kind, name, value })
     }
 
     /// Returns the binding category.
@@ -471,9 +423,7 @@ pub struct TrainingOperation {
 
 impl TrainingOperation {
     /// Creates an operation reference.
-    pub fn new(
-        identity: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(identity: impl Into<String>) -> AiResult<Self> {
         Ok(Self {
             identity: TrainingValueRef::new(identity)?,
         })
@@ -520,10 +470,7 @@ pub struct TrainingStep {
 
 impl TrainingStep {
     /// Creates a training step.
-    pub fn new(
-        id: TrainingStepId,
-        operation: TrainingOperation,
-    ) -> Self {
+    pub fn new(id: TrainingStepId, operation: TrainingOperation) -> Self {
         Self {
             id,
             operation,
@@ -535,32 +482,22 @@ impl TrainingStep {
 
     /// Adds a dependency.
     #[must_use]
-    pub fn with_dependency(
-        mut self,
-        dependency: TrainingStepId,
-    ) -> Self {
-        self.dependencies.push(
-            TrainingStepDependency::new(dependency),
-        );
+    pub fn with_dependency(mut self, dependency: TrainingStepId) -> Self {
+        self.dependencies
+            .push(TrainingStepDependency::new(dependency));
         self
     }
 
     /// Adds an input reference.
     #[must_use]
-    pub fn with_input(
-        mut self,
-        input: TrainingValueRef,
-    ) -> Self {
+    pub fn with_input(mut self, input: TrainingValueRef) -> Self {
         self.inputs.push(input);
         self
     }
 
     /// Adds an output reference.
     #[must_use]
-    pub fn with_output(
-        mut self,
-        output: TrainingValueRef,
-    ) -> Self {
+    pub fn with_output(mut self, output: TrainingValueRef) -> Self {
         self.outputs.push(output);
         self
     }
@@ -601,19 +538,13 @@ impl TrainingStep {
 
         for dependency in &self.dependencies {
             if dependency.step == self.id {
-                return Err(
-                    invalid_training_input(
-                        "a training step cannot depend on itself",
-                    ),
-                );
+                return Err(invalid_training_input(
+                    "a training step cannot depend on itself",
+                ));
             }
 
             if !dependencies.insert(&dependency.step) {
-                return Err(
-                    invalid_training_input(
-                        "duplicate training step dependency",
-                    ),
-                );
+                return Err(invalid_training_input("duplicate training step dependency"));
             }
         }
 
@@ -648,10 +579,7 @@ impl TrainingPhase {
     }
 
     /// Sets an optional description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> AiResult<Self> {
         let description = description.into();
         validate_text("training phase description", &description)?;
 
@@ -661,10 +589,7 @@ impl TrainingPhase {
 
     /// Adds a training step.
     #[must_use]
-    pub fn with_step(
-        mut self,
-        step: TrainingStep,
-    ) -> Self {
+    pub fn with_step(mut self, step: TrainingStep) -> Self {
         self.steps.push(step);
         self
     }
@@ -763,10 +688,7 @@ impl TrainingCheckpoint {
     }
 
     /// Adds a symbolic checkpoint condition.
-    pub fn with_condition(
-        mut self,
-        condition: TrainingValueRef,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: TrainingValueRef) -> Self {
         self.condition = Some(condition);
         self
     }
@@ -834,9 +756,7 @@ pub struct TrainingReproducibilityContract {
 impl TrainingReproducibilityContract {
     /// Creates a reproducibility contract.
     #[must_use]
-    pub fn new(
-        requirement: TrainingReproducibility,
-    ) -> Self {
+    pub fn new(requirement: TrainingReproducibility) -> Self {
         Self {
             requirement,
             seed: None,
@@ -847,30 +767,21 @@ impl TrainingReproducibilityContract {
 
     /// Supplies an explicit seed reference.
     #[must_use]
-    pub fn with_seed(
-        mut self,
-        seed: TrainingValueRef,
-    ) -> Self {
+    pub fn with_seed(mut self, seed: TrainingValueRef) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Supplies an initialization-policy reference.
     #[must_use]
-    pub fn with_initialization(
-        mut self,
-        initialization: TrainingValueRef,
-    ) -> Self {
+    pub fn with_initialization(mut self, initialization: TrainingValueRef) -> Self {
         self.initialization = Some(initialization);
         self
     }
 
     /// Supplies a numerical-equivalence contract.
     #[must_use]
-    pub fn with_numerical_contract(
-        mut self,
-        contract: TrainingValueRef,
-    ) -> Self {
+    pub fn with_numerical_contract(mut self, contract: TrainingValueRef) -> Self {
         self.numerical_contract = Some(contract);
         self
     }
@@ -938,10 +849,7 @@ impl TrainingLifecycle {
     /// The runtime remains responsible for confirming that the
     /// corresponding real-world execution transition occurred.
     #[must_use]
-    pub const fn permits(
-        self,
-        next: Self,
-    ) -> bool {
+    pub const fn permits(self, next: Self) -> bool {
         use TrainingLifecycle::*;
 
         matches!(
@@ -965,10 +873,7 @@ impl TrainingLifecycle {
     /// Returns whether the state is terminal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Failed | Self::Cancelled
-        )
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
 }
 
@@ -1007,10 +912,7 @@ impl TrainingDefinition {
     /// Creates a training definition.
     ///
     /// A definition is initially unvalidated.
-    pub fn new(
-        id: AiTrainingRunId,
-        model: AiModelId,
-    ) -> Self {
+    pub fn new(id: AiTrainingRunId, model: AiModelId) -> Self {
         Self {
             id,
             model,
@@ -1019,59 +921,43 @@ impl TrainingDefinition {
             phases: Vec::new(),
             checkpoints: Vec::new(),
             requirements: AiRequirements::new(),
-            reproducibility:
-                TrainingReproducibilityContract::new(
-                    TrainingReproducibility::Unspecified,
-                ),
+            reproducibility: TrainingReproducibilityContract::new(
+                TrainingReproducibility::Unspecified,
+            ),
         }
     }
 
     /// Adds a dataset reference.
     #[must_use]
-    pub fn with_dataset(
-        mut self,
-        dataset: AiDatasetId,
-    ) -> Self {
+    pub fn with_dataset(mut self, dataset: AiDatasetId) -> Self {
         self.datasets.push(dataset);
         self
     }
 
     /// Adds a named training binding.
     #[must_use]
-    pub fn with_binding(
-        mut self,
-        binding: TrainingBinding,
-    ) -> Self {
+    pub fn with_binding(mut self, binding: TrainingBinding) -> Self {
         self.bindings.push(binding);
         self
     }
 
     /// Adds a training phase.
     #[must_use]
-    pub fn with_phase(
-        mut self,
-        phase: TrainingPhase,
-    ) -> Self {
+    pub fn with_phase(mut self, phase: TrainingPhase) -> Self {
         self.phases.push(phase);
         self
     }
 
     /// Adds a checkpoint declaration.
     #[must_use]
-    pub fn with_checkpoint(
-        mut self,
-        checkpoint: TrainingCheckpoint,
-    ) -> Self {
+    pub fn with_checkpoint(mut self, checkpoint: TrainingCheckpoint) -> Self {
         self.checkpoints.push(checkpoint);
         self
     }
 
     /// Supplies canonical AI requirements.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: AiRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: AiRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -1130,9 +1016,7 @@ impl TrainingDefinition {
 
     /// Returns reproducibility requirements.
     #[must_use]
-    pub fn reproducibility(
-        &self,
-    ) -> &TrainingReproducibilityContract {
+    pub fn reproducibility(&self) -> &TrainingReproducibilityContract {
         &self.reproducibility
     }
 
@@ -1141,10 +1025,7 @@ impl TrainingDefinition {
     /// This is a descriptive count, not a capacity limit.
     #[must_use]
     pub fn step_count(&self) -> usize {
-        self.phases
-            .iter()
-            .map(|phase| phase.steps.len())
-            .sum()
+        self.phases.iter().map(|phase| phase.steps.len()).sum()
     }
 
     /// Performs structural validation.
@@ -1157,18 +1038,14 @@ impl TrainingDefinition {
         let mut issues = Vec::new();
 
         if !self.requirements.is_complete() {
-            issues.push(
-                "AI requirement analysis is incomplete".to_owned(),
-            );
+            issues.push("AI requirement analysis is incomplete".to_owned());
         }
 
         let mut dataset_ids = BTreeSet::new();
 
         for dataset in &self.datasets {
             if !dataset_ids.insert(*dataset) {
-                issues.push(
-                    format!("duplicate dataset identity: {dataset}"),
-                );
+                issues.push(format!("duplicate dataset identity: {dataset}"));
             }
         }
 
@@ -1178,12 +1055,7 @@ impl TrainingDefinition {
             let key = (binding.kind, binding.name.clone());
 
             if !binding_keys.insert(key) {
-                issues.push(
-                    format!(
-                        "duplicate training binding: {}",
-                        binding.name,
-                    ),
-                );
+                issues.push(format!("duplicate training binding: {}", binding.name,));
             }
         }
 
@@ -1191,19 +1063,11 @@ impl TrainingDefinition {
 
         for phase in &self.phases {
             if !phase_ids.insert(phase.id.clone()) {
-                issues.push(
-                    format!(
-                        "duplicate training phase: {}",
-                        phase.id,
-                    ),
-                );
+                issues.push(format!("duplicate training phase: {}", phase.id,));
             }
         }
 
-        let mut steps: BTreeMap<
-            TrainingStepId,
-            &TrainingStep,
-        > = BTreeMap::new();
+        let mut steps: BTreeMap<TrainingStepId, &TrainingStep> = BTreeMap::new();
 
         for phase in &self.phases {
             for step in &phase.steps {
@@ -1212,12 +1076,7 @@ impl TrainingDefinition {
                 }
 
                 if steps.insert(step.id.clone(), step).is_some() {
-                    issues.push(
-                        format!(
-                            "duplicate training step identity: {}",
-                            step.id,
-                        ),
-                    );
+                    issues.push(format!("duplicate training step identity: {}", step.id,));
                 }
             }
         }
@@ -1228,12 +1087,7 @@ impl TrainingDefinition {
 
         for checkpoint in &self.checkpoints {
             if !checkpoint_names.insert(checkpoint.name.clone()) {
-                issues.push(
-                    format!(
-                        "duplicate checkpoint name: {}",
-                        checkpoint.name,
-                    ),
-                );
+                issues.push(format!("duplicate checkpoint name: {}", checkpoint.name,));
             }
         }
 
@@ -1272,13 +1126,9 @@ impl TrainingDefinition {
         // This validates forward references and cycles without
         // imposing a recursive graph-depth limit.
 
-        let mut indegree: BTreeMap<TrainingStepId, usize> =
-            BTreeMap::new();
+        let mut indegree: BTreeMap<TrainingStepId, usize> = BTreeMap::new();
 
-        let mut dependents: BTreeMap<
-            TrainingStepId,
-            Vec<TrainingStepId>,
-        > = BTreeMap::new();
+        let mut dependents: BTreeMap<TrainingStepId, Vec<TrainingStepId>> = BTreeMap::new();
 
         for step_id in steps.keys() {
             indegree.insert(step_id.clone(), 0);
@@ -1287,12 +1137,10 @@ impl TrainingDefinition {
         for (step_id, step) in steps {
             for dependency in &step.dependencies {
                 if !steps.contains_key(&dependency.step) {
-                    issues.push(
-                        format!(
-                            "step {step_id} references unknown dependency {}",
-                            dependency.step,
-                        ),
-                    );
+                    issues.push(format!(
+                        "step {step_id} references unknown dependency {}",
+                        dependency.step,
+                    ));
                     continue;
                 }
 
@@ -1309,9 +1157,7 @@ impl TrainingDefinition {
 
         let mut ready: BTreeSet<TrainingStepId> = indegree
             .iter()
-            .filter_map(|(id, degree)| {
-                (*degree == 0).then_some(id.clone())
-            })
+            .filter_map(|(id, degree)| (*degree == 0).then_some(id.clone()))
             .collect();
 
         let mut visited = 0usize;
@@ -1333,9 +1179,7 @@ impl TrainingDefinition {
         }
 
         if visited != steps.len() {
-            issues.push(
-                "training dependency graph contains a cycle".to_owned(),
-            );
+            issues.push("training dependency graph contains a cycle".to_owned());
         }
     }
 }
@@ -1417,13 +1261,9 @@ impl TrainingValidationReport {
 
         let description = self.issues.join("; ");
 
-        Err(
-            invalid_training_input(
-                format!(
-                    "training validation incomplete: {description}"
-                ),
-            ),
-        )
+        Err(invalid_training_input(format!(
+            "training validation incomplete: {description}"
+        )))
     }
 }
 
@@ -1446,9 +1286,7 @@ impl TrainingExecutionIntent {
     /// Creates an execution intent from a training definition.
     ///
     /// An incomplete training definition cannot produce an accepted intent.
-    pub fn from_definition(
-        definition: &TrainingDefinition,
-    ) -> AiResult<Self> {
+    pub fn from_definition(definition: &TrainingDefinition) -> AiResult<Self> {
         let report = definition.validate()?;
         report.require_complete()?;
 
@@ -1480,9 +1318,7 @@ impl TrainingExecutionIntent {
 
     /// Returns reproducibility requirements.
     #[must_use]
-    pub fn reproducibility(
-        &self,
-    ) -> &TrainingReproducibilityContract {
+    pub fn reproducibility(&self) -> &TrainingReproducibilityContract {
         &self.reproducibility
     }
 }
@@ -1531,20 +1367,12 @@ impl TrainingLifecycleRecord {
     }
 
     /// Applies a permitted logical lifecycle transition.
-    pub fn transition_to(
-        &mut self,
-        next: TrainingLifecycle,
-    ) -> AiResult<()> {
+    pub fn transition_to(&mut self, next: TrainingLifecycle) -> AiResult<()> {
         if !self.state.permits(next) {
-            return Err(
-                training_error(
-                    format!(
-                        "invalid training lifecycle transition: {:?} -> {:?}",
-                        self.state,
-                        next,
-                    ),
-                ),
-            );
+            return Err(training_error(format!(
+                "invalid training lifecycle transition: {:?} -> {:?}",
+                self.state, next,
+            )));
         }
 
         self.state = next;
@@ -1587,10 +1415,7 @@ mod tests {
     }
 
     fn step(value: &str) -> TrainingStep {
-        TrainingStep::new(
-            step_id(value),
-            operation("ai.training.forward"),
-        )
+        TrainingStep::new(step_id(value), operation("ai.training.forward"))
     }
 
     fn definition() -> TrainingDefinition {
@@ -1599,26 +1424,15 @@ mod tests {
             .with_phase(
                 TrainingPhase::new(phase_id("training"))
                     .with_step(step("forward"))
-                    .with_step(
-                        step("loss")
-                            .with_dependency(step_id("forward")),
-                    )
-                    .with_step(
-                        step("gradient")
-                            .with_dependency(step_id("loss")),
-                    )
-                    .with_step(
-                        step("update")
-                            .with_dependency(step_id("gradient")),
-                    ),
+                    .with_step(step("loss").with_dependency(step_id("forward")))
+                    .with_step(step("gradient").with_dependency(step_id("loss")))
+                    .with_step(step("update").with_dependency(step_id("gradient"))),
             )
     }
 
     #[test]
     fn constructs_valid_training_definition() {
-        let result = definition()
-            .validate()
-            .expect("validation should run");
+        let result = definition().validate().expect("validation should run");
 
         assert!(result.is_complete());
         assert_eq!(result.step_count(), 4);
@@ -1627,24 +1441,11 @@ mod tests {
 
     #[test]
     fn accepts_forward_references() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("optimization"))
-                .with_step(
-                    step("update")
-                        .with_dependency(step_id("gradient")),
-                )
-                .with_step(
-                    step("gradient")
-                        .with_dependency(step_id("loss")),
-                )
-                .with_step(
-                    step("loss")
-                        .with_dependency(step_id("forward")),
-                )
+                .with_step(step("update").with_dependency(step_id("gradient")))
+                .with_step(step("gradient").with_dependency(step_id("loss")))
+                .with_step(step("loss").with_dependency(step_id("forward")))
                 .with_step(step("forward")),
         );
 
@@ -1655,134 +1456,77 @@ mod tests {
 
     #[test]
     fn rejects_unknown_dependencies() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("training"))
-                .with_step(
-                    step("update")
-                        .with_dependency(step_id("missing")),
-                ),
+                .with_step(step("update").with_dependency(step_id("missing"))),
         );
 
         let result = training.validate().unwrap();
 
         assert!(!result.is_complete());
-        assert!(
-            result.issues().iter().any(
-                |issue| issue.contains("unknown dependency")
-            )
-        );
+        assert!(result
+            .issues()
+            .iter()
+            .any(|issue| issue.contains("unknown dependency")));
     }
 
     #[test]
     fn rejects_dependency_cycles() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("training"))
-                .with_step(
-                    step("first")
-                        .with_dependency(step_id("second")),
-                )
-                .with_step(
-                    step("second")
-                        .with_dependency(step_id("first")),
-                ),
+                .with_step(step("first").with_dependency(step_id("second")))
+                .with_step(step("second").with_dependency(step_id("first"))),
         );
 
         let result = training.validate().unwrap();
 
         assert!(!result.is_complete());
-        assert!(
-            result.issues().iter().any(
-                |issue| issue.contains("cycle")
-            )
-        );
+        assert!(result.issues().iter().any(|issue| issue.contains("cycle")));
     }
 
     #[test]
     fn rejects_duplicate_step_ids() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("training"))
                 .with_step(step("forward"))
                 .with_step(step("forward")),
         );
 
-        assert!(
-            !training.validate().unwrap().is_complete()
-        );
+        assert!(!training.validate().unwrap().is_complete());
     }
 
     #[test]
     fn rejects_duplicate_phase_ids() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
-            TrainingPhase::new(phase_id("training")),
-        )
-        .with_phase(
-            TrainingPhase::new(phase_id("training")),
-        );
+        let training = TrainingDefinition::new(run_id(), model_id())
+            .with_phase(TrainingPhase::new(phase_id("training")))
+            .with_phase(TrainingPhase::new(phase_id("training")));
 
-        assert!(
-            !training.validate().unwrap().is_complete()
-        );
+        assert!(!training.validate().unwrap().is_complete());
     }
 
     #[test]
     fn rejects_duplicate_dataset_ids() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_dataset(dataset_id())
-        .with_dataset(dataset_id())
-        .with_phase(
-            TrainingPhase::new(phase_id("training"))
-                .with_step(step("forward")),
-        );
+        let training = TrainingDefinition::new(run_id(), model_id())
+            .with_dataset(dataset_id())
+            .with_dataset(dataset_id())
+            .with_phase(TrainingPhase::new(phase_id("training")).with_step(step("forward")));
 
-        assert!(
-            !training.validate().unwrap().is_complete()
-        );
+        assert!(!training.validate().unwrap().is_complete());
     }
 
     #[test]
     fn rejects_self_dependency() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("training"))
-                .with_step(
-                    step("forward")
-                        .with_dependency(step_id("forward")),
-                ),
+                .with_step(step("forward").with_dependency(step_id("forward"))),
         );
 
-        assert!(
-            !training.validate().unwrap().is_complete()
-        );
+        assert!(!training.validate().unwrap().is_complete());
     }
 
     #[test]
     fn supports_open_world_training_operations() {
-        let operation = TrainingOperation::new(
-            "future.photonic.learning.operation",
-        )
-        .unwrap();
+        let operation = TrainingOperation::new("future.photonic.learning.operation").unwrap();
 
         assert_eq!(
             operation.identity().as_str(),
@@ -1799,20 +1543,13 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            checkpoint.trigger(),
-            CheckpointTrigger::Recovery
-        );
+        assert_eq!(checkpoint.trigger(), CheckpointTrigger::Recovery);
     }
 
     #[test]
     fn requires_explicit_reproducibility_information() {
-        let contract = TrainingReproducibilityContract::new(
-            TrainingReproducibility::Deterministic,
-        )
-        .with_seed(
-            TrainingValueRef::new("experiment.seed").unwrap(),
-        );
+        let contract = TrainingReproducibilityContract::new(TrainingReproducibility::Deterministic)
+            .with_seed(TrainingValueRef::new("experiment.seed").unwrap());
 
         assert_eq!(
             contract.requirement(),
@@ -1826,22 +1563,13 @@ mod tests {
     fn lifecycle_accepts_valid_transitions() {
         let mut record = TrainingLifecycleRecord::new(run_id());
 
-        record
-            .transition_to(TrainingLifecycle::Validated)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Validated).unwrap();
 
-        record
-            .transition_to(TrainingLifecycle::Running)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Running).unwrap();
 
-        record
-            .transition_to(TrainingLifecycle::Completed)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Completed).unwrap();
 
-        assert_eq!(
-            record.state(),
-            TrainingLifecycle::Completed
-        );
+        assert_eq!(record.state(), TrainingLifecycle::Completed);
 
         assert!(record.state().is_terminal());
     }
@@ -1850,44 +1578,28 @@ mod tests {
     fn lifecycle_rejects_invalid_transitions() {
         let mut record = TrainingLifecycleRecord::new(run_id());
 
-        assert!(
-            record
-                .transition_to(TrainingLifecycle::Completed)
-                .is_err()
-        );
+        assert!(record.transition_to(TrainingLifecycle::Completed).is_err());
     }
 
     #[test]
     fn terminal_lifecycle_cannot_restart() {
         let mut record = TrainingLifecycleRecord::new(run_id());
 
-        record
-            .transition_to(TrainingLifecycle::Validated)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Validated).unwrap();
 
-        record
-            .transition_to(TrainingLifecycle::Running)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Running).unwrap();
 
-        record
-            .transition_to(TrainingLifecycle::Completed)
-            .unwrap();
+        record.transition_to(TrainingLifecycle::Completed).unwrap();
 
-        assert!(
-            record
-                .transition_to(TrainingLifecycle::Running)
-                .is_err()
-        );
+        assert!(record.transition_to(TrainingLifecycle::Running).is_err());
     }
 
     #[test]
     fn execution_intent_requires_valid_training() {
         let training = definition();
 
-        let intent = TrainingExecutionIntent::from_definition(
-            &training,
-        )
-        .expect("valid training intent");
+        let intent =
+            TrainingExecutionIntent::from_definition(&training).expect("valid training intent");
 
         assert_eq!(intent.run_id(), run_id());
         assert_eq!(intent.model_id(), model_id());
@@ -1895,52 +1607,28 @@ mod tests {
 
     #[test]
     fn invalid_training_cannot_produce_execution_intent() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(
             TrainingPhase::new(phase_id("training"))
-                .with_step(
-                    step("update")
-                        .with_dependency(step_id("missing")),
-                ),
+                .with_step(step("update").with_dependency(step_id("missing"))),
         );
 
-        assert!(
-            TrainingExecutionIntent::from_definition(&training)
-                .is_err()
-        );
+        assert!(TrainingExecutionIntent::from_definition(&training).is_err());
     }
 
     #[test]
     fn supports_multiple_training_phases() {
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(
-            TrainingPhase::new(phase_id("preparation"))
-                .with_step(step("prepare")),
-        )
-        .with_phase(
-            TrainingPhase::new(phase_id("optimization"))
-                .with_step(
-                    step("optimize")
-                        .with_dependency(step_id("prepare")),
-                ),
-        )
-        .with_phase(
-            TrainingPhase::new(phase_id("evaluation"))
-                .with_step(
-                    step("evaluate")
-                        .with_dependency(step_id("optimize")),
-                ),
-        );
+        let training = TrainingDefinition::new(run_id(), model_id())
+            .with_phase(TrainingPhase::new(phase_id("preparation")).with_step(step("prepare")))
+            .with_phase(
+                TrainingPhase::new(phase_id("optimization"))
+                    .with_step(step("optimize").with_dependency(step_id("prepare"))),
+            )
+            .with_phase(
+                TrainingPhase::new(phase_id("evaluation"))
+                    .with_step(step("evaluate").with_dependency(step_id("optimize"))),
+            );
 
-        assert!(
-            training.validate().unwrap().is_complete()
-        );
+        assert!(training.validate().unwrap().is_complete());
     }
 
     #[test]
@@ -1952,21 +1640,14 @@ mod tests {
 
     #[test]
     fn supports_large_structural_workflows() {
-        let mut phase = TrainingPhase::new(
-            phase_id("large_workflow"),
-        );
+        let mut phase = TrainingPhase::new(phase_id("large_workflow"));
 
         let mut previous: Option<TrainingStepId> = None;
 
         for index in 0..10_000 {
-            let id = step_id(
-                &format!("step_{index}"),
-            );
+            let id = step_id(&format!("step_{index}"));
 
-            let mut current = TrainingStep::new(
-                id.clone(),
-                operation("ai.training.forward"),
-            );
+            let mut current = TrainingStep::new(id.clone(), operation("ai.training.forward"));
 
             if let Some(previous_id) = previous {
                 current = current.with_dependency(previous_id);
@@ -1976,11 +1657,7 @@ mod tests {
             previous = Some(id);
         }
 
-        let training = TrainingDefinition::new(
-            run_id(),
-            model_id(),
-        )
-        .with_phase(phase);
+        let training = TrainingDefinition::new(run_id(), model_id()).with_phase(phase);
 
         let result = training.validate().unwrap();
 

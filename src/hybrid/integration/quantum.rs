@@ -153,10 +153,7 @@ pub struct QuantumIntegrationError {
 impl QuantumIntegrationError {
     /// Construct an integration error.
     #[must_use]
-    pub fn new(
-        kind: QuantumIntegrationErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: QuantumIntegrationErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -291,19 +288,14 @@ pub trait QuantumIrBridge {
     ) -> Result<Option<&Self::QubitId>, QuantumIntegrationError>;
 
     /// Return canonical provenance for an operation, when available.
-    fn provenance(
-        &self,
-        operation: &Self::Operation,
-    ) -> Option<&Self::Provenance>;
+    fn provenance(&self, operation: &Self::Operation) -> Option<&Self::Provenance>;
 
     /// Validate the canonical program using the quantum IR's authoritative
     /// validation facilities.
     ///
     /// The implementation must delegate to those facilities rather than
     /// reimplement whole-IR quantum validation in this adapter.
-    fn validate_canonical_program(
-        &self,
-    ) -> Result<(), QuantumIntegrationError>;
+    fn validate_canonical_program(&self) -> Result<(), QuantumIntegrationError>;
 }
 
 /// A destination capable of receiving semantic relationships from a quantum
@@ -352,9 +344,7 @@ pub trait HybridQuantumSink<B: QuantumIrBridge> {
     /// This method must delegate structural validation to the authoritative
     /// hybrid graph verifier. It must not silently repair malformed
     /// relationships or reinterpret their semantics.
-    fn validate_import(
-        &mut self,
-    ) -> Result<(), QuantumIntegrationError>;
+    fn validate_import(&mut self) -> Result<(), QuantumIntegrationError>;
 }
 
 /// Import canonical quantum semantics into an existing hybrid sink.
@@ -384,23 +374,16 @@ pub trait HybridQuantumSink<B: QuantumIrBridge> {
 /// quantum implementations. That proof depends on the canonical IR contract,
 /// the concrete bridge, the hybrid graph verifier, and downstream lowering
 /// validation.
-pub fn import_quantum<B, S>(
-    bridge: &B,
-    sink: &mut S,
-) -> Result<(), QuantumIntegrationError>
+pub fn import_quantum<B, S>(bridge: &B, sink: &mut S) -> Result<(), QuantumIntegrationError>
 where
     B: QuantumIrBridge,
     S: HybridQuantumSink<B>,
 {
     bridge.validate_canonical_program()?;
 
-    bridge.visit_operations(&mut |operation| {
-        sink.import_operation(bridge, operation)
-    })?;
+    bridge.visit_operations(&mut |operation| sink.import_operation(bridge, operation))?;
 
-    bridge.visit_boundary_values(&mut |value| {
-        sink.import_boundary_value(bridge, value)
-    })?;
+    bridge.visit_boundary_values(&mut |value| sink.import_boundary_value(bridge, value))?;
 
     sink.validate_import()
 }
@@ -425,10 +408,7 @@ mod tests {
             error.message(),
             "measurement availability is not established",
         );
-        assert_eq!(
-            error.context(),
-            Some("quantum/classical boundary"),
-        );
+        assert_eq!(error.context(), Some("quantum/classical boundary"),);
     }
 
     #[test]

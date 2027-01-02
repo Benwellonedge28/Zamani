@@ -13,27 +13,33 @@
 //!
 //! Degradation answers:
 //!
-//!     "What capability or resource has become less available or less capable
-//!      than its declared/reference state, and by how much?"
+//! ```text
+//! "What capability or resource has become less available or less capable
+//!  than its declared/reference state, and by how much?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Is the resource healthy?"
-//!     "How severe is the incident?"
-//!     "What caused the degradation?"
-//!     "Should the system recover?"
-//!     "Which recovery action should be selected?"
+//! ```text
+//! "Is the resource healthy?"
+//! "How severe is the incident?"
+//! "What caused the degradation?"
+//! "Should the system recover?"
+//! "Which recovery action should be selected?"
+//! ```
 //!
 //! Those concerns belong to:
 //!
-//!     model/health.rs
-//!     model/severity.rs
-//!     model/fault.rs
-//!     model/incident.rs
-//!     diagnosis/
-//!     policy/
-//!     planning/
-//!     recovery/
+//! ```text
+//! model/health.rs
+//! model/severity.rs
+//! model/fault.rs
+//! model/incident.rs
+//! diagnosis/
+//! policy/
+//! planning/
+//! recovery/
+//! ```
 //!
 //! ============================================================================
 //! CORE SEPARATION
@@ -41,36 +47,46 @@
 //!
 //! The resilience architecture distinguishes:
 //!
-//!     Fault
-//!         = something went wrong or was observed.
+//! ```text
+//! Fault
+//!     = something went wrong or was observed.
 //!
-//!     Health
-//!         = current operational condition.
+//! Health
+//!     = current operational condition.
 //!
-//!     Severity
-//!         = operational consequence.
+//! Severity
+//!     = operational consequence.
 //!
-//!     Degradation
-//!         = reduction/restriction of available capability.
+//! Degradation
+//!     = reduction/restriction of available capability.
 //!
-//!     Recovery
-//!         = action taken to restore or preserve execution.
+//! Recovery
+//!     = action taken to restore or preserve execution.
+//! ```
 //!
 //! Therefore:
 //!
-//!     fault != health != severity != degradation != recovery
+//! ```text
+//! fault != health != severity != degradation != recovery
+//! ```
 //!
 //! A resource can be:
 //!
-//!     Healthy + degraded relative to its nominal/reference capability
+//! ```text
+//! Healthy + degraded relative to its nominal/reference capability
+//! ```
 //!
 //! or:
 //!
-//!     Degraded health + no measured capacity loss
+//! ```text
+//! Degraded health + no measured capacity loss
+//! ```
 //!
 //! or:
 //!
-//!     Unavailable health + complete capability degradation.
+//! ```text
+//! Unavailable health + complete capability degradation.
+//! ```
 //!
 //! These dimensions MUST remain independently representable.
 //!
@@ -80,30 +96,34 @@
 //!
 //! This module deliberately contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     MAX_CAPACITY
-//!     MAX_DEGRADATION
-//!     MAX_OPERATIONS
-//!     provider-specific thresholds
-//!     fixed percentages
-//!     fixed machine sizes
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! MAX_CAPACITY
+//! MAX_DEGRADATION
+//! MAX_OPERATIONS
+//! provider-specific thresholds
+//! fixed percentages
+//! fixed machine sizes
+//! ```
 //!
 //! No resource identifier is assumed to be numeric, contiguous, or bounded by
 //! this module.
 //!
 //! A degradation may therefore describe:
 //!
-//!     one qubit
-//!     one logical qubit
-//!     a logical register
-//!     a coupling
-//!     a gate family
-//!     a control channel
-//!     a QPU
-//!     a backend
-//!     a distributed quantum resource
+//! ```text
+//! one qubit
+//! one logical qubit
+//! a logical register
+//! a coupling
+//! a gate family
+//! a control channel
+//! a QPU
+//! a backend
+//! a distributed quantum resource
+//! ```
 //!
 //! The size of the resource collection belongs to the resource/capability
 //! layers, not this type.
@@ -118,8 +138,10 @@
 //!
 //! This file intentionally does not import:
 //!
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! That is deliberate.
 //!
@@ -129,7 +151,9 @@
 //! `model/resource.rs` layer owns that association and MUST use the canonical
 //! identities from:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! No resilience-local qubit identity is permitted.
 //!
@@ -139,29 +163,31 @@
 //!
 //! The intended dependency direction is:
 //!
-//!     quantum::hardware
-//!            │
-//!            ├── discovered capabilities
-//!            ├── observed capacity
-//!            └── operational state
-//!                    │
-//!                    ▼
-//!     quantum::zqn
-//!            │
-//!            └── fault/noise evidence
-//!                    │
-//!                    ▼
-//!     quantum::resilience::model::degradation
-//!                    │
-//!          ┌─────────┼─────────┐
-//!          ▼         ▼         ▼
-//!      diagnosis   policy    planning
-//!                              │
-//!                              ▼
-//!                          adaptation
-//!                              │
-//!                              ▼
-//!                           recovery
+//! ```text
+//! quantum::hardware
+//!        │
+//!        ├── discovered capabilities
+//!        ├── observed capacity
+//!        └── operational state
+//!                │
+//!                ▼
+//! quantum::zqn
+//!        │
+//!        └── fault/noise evidence
+//!                │
+//!                ▼
+//! quantum::resilience::model::degradation
+//!                │
+//!      ┌─────────┼─────────┐
+//!      ▼         ▼         ▼
+//!  diagnosis   policy    planning
+//!                          │
+//!                          ▼
+//!                      adaptation
+//!                          │
+//!                          ▼
+//!                       recovery
+//! ```
 //!
 //! `Degradation` is data.
 //!
@@ -194,33 +220,45 @@
 //!
 //! For a measurable capacity:
 //!
-//!     reference = capability available before degradation
-//!     available = capability available after degradation
+//! ```text
+//! reference = capability available before degradation
+//! available = capability available after degradation
+//! ```
 //!
 //! The model records both values rather than storing a hard-coded percentage.
 //!
 //! This permits callers to derive:
 //!
-//!     lost = reference - available
+//! ```text
+//! lost = reference - available
+//! ```
 //!
 //! and, where meaningful:
 //!
-//!     remaining ratio = available / reference
+//! ```text
+//! remaining ratio = available / reference
+//! ```
 //!
 //! without this module imposing a policy threshold.
 //!
 //! Example:
 //!
-//!     reference = 1000 physical qubits
-//!     available = 940 physical qubits
+//! ```text
+//! reference = 1000 physical qubits
+//! available = 940 physical qubits
+//! ```
 //!
 //! means:
 //!
-//!     60 units of capacity were lost.
+//! ```text
+//! 60 units of capacity were lost.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     "execution must stop"
+//! ```text
+//! "execution must stop"
+//! ```
 //!
 //! because that is a policy question.
 //!
@@ -230,11 +268,13 @@
 //!
 //! These states are deliberately different:
 //!
-//!     known zero
-//!         = the caller explicitly knows that available capacity is zero.
+//! ```text
+//! known zero
+//!     = the caller explicitly knows that available capacity is zero.
 //!
-//!     unknown
-//!         = the caller cannot establish a quantitative capacity.
+//! unknown
+//!     = the caller cannot establish a quantitative capacity.
+//! ```
 //!
 //! An unknown capacity MUST NOT be silently interpreted as zero.
 //!
@@ -246,24 +286,30 @@
 //!
 //! Larger systems may hold many such observations:
 //!
-//!     qubit capability
-//!     gate capability
-//!     connectivity
-//!     timing
-//!     readout
-//!     logical capacity
-//!     execution throughput
+//! ```text
+//! qubit capability
+//! gate capability
+//! connectivity
+//! timing
+//! readout
+//! logical capacity
+//! execution throughput
+//! ```
 //!
 //! Aggregation belongs to higher-level resource/capability models because the
 //! meaning of combining independent dimensions is domain-specific.
 //!
 //! This prevents invalid arithmetic such as treating:
 //!
-//!     20 lost qubits
+//! ```text
+//! 20 lost qubits
+//! ```
 //!
 //! as directly equivalent to:
 //!
-//!     20% slower execution.
+//! ```text
+//! 20% slower execution.
+//! ```
 //!
 //! ============================================================================
 //! DETERMINISM
@@ -273,13 +319,15 @@
 //!
 //! This module does not:
 //!
-//!     read the system clock;
-//!     generate randomness;
-//!     inspect environment variables;
-//!     access hardware;
-//!     perform network calls;
-//!     inspect memory addresses;
-//!     mutate global state.
+//! ```text
+//! read the system clock;
+//! generate randomness;
+//! inspect environment variables;
+//! access hardware;
+//! perform network calls;
+//! inspect memory addresses;
+//! mutate global state.
+//! ```
 //!
 //! Equal inputs produce equal values.
 //!
@@ -291,13 +339,15 @@
 //!
 //! Possessing a degradation value MUST NOT grant:
 //!
-//!     hardware access
-//!     backend credentials
-//!     migration authority
-//!     recovery authority
-//!     QEC authority
-//!     filesystem access
-//!     network access
+//! ```text
+//! hardware access
+//! backend credentials
+//! migration authority
+//! recovery authority
+//! QEC authority
+//! filesystem access
+//! network access
+//! ```
 //!
 //! An external component may report a false degradation. Trust, provenance,
 //! authentication and authorization therefore remain outside this module.
@@ -310,7 +360,9 @@
 //!
 //! The future:
 //!
-//!     resilience::serialization
+//! ```text
+//! resilience::serialization
+//! ```
 //!
 //! subsystem owns encoding, decoding, schema versions and migrations.
 //!
@@ -323,12 +375,14 @@
 //!
 //! Target:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021 edition
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021 edition
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! ============================================================================
 
@@ -352,15 +406,17 @@ use core::str::FromStr;
 ///
 /// Examples of caller-defined dimensions include:
 ///
-///     physical_qubit_capacity
-///     logical_qubit_capacity
-///     connectivity
-///     gate_availability
-///     measurement_capacity
-///     readout_capacity
-///     execution_throughput
-///     timing_capacity
-///     control_channel_capacity
+/// ```text
+/// physical_qubit_capacity
+/// logical_qubit_capacity
+/// connectivity
+/// gate_availability
+/// measurement_capacity
+/// readout_capacity
+/// execution_throughput
+/// timing_capacity
+/// control_channel_capacity
+/// ```
 ///
 /// These examples are documentation only; they are not an enum and therefore
 /// do not constrain future quantum architectures.
@@ -372,6 +428,10 @@ impl DegradationDimension {
     ///
     /// The identifier is treated as opaque. This type does not impose
     /// provider-specific vocabulary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidDegradationDimension`] when the arguments are invalid.
     pub fn new<S>(value: S) -> Result<Self, InvalidDegradationDimension>
     where
         S: Into<String>,
@@ -443,9 +503,11 @@ impl std::error::Error for InvalidDegradationDimension {}
 ///
 /// For example:
 ///
-///     dimension = "physical_qubit_capacity"
-///     reference = 1000
-///     available = 940
+/// ```text
+/// dimension = "physical_qubit_capacity"
+/// reference = 1000
+/// available = 940
+/// ```
 ///
 /// The same representation can be used for any caller-defined countable
 /// capability.
@@ -466,10 +528,11 @@ impl Capacity {
     /// Creates an exact capacity measurement.
     ///
     /// `available` may not exceed `reference`.
-    pub const fn new(
-        reference: u128,
-        available: u128,
-    ) -> Result<Self, InvalidCapacity> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidCapacity`] in these cases: available capacity cannot exceed reference capacity.
+    pub const fn new(reference: u128, available: u128) -> Result<Self, InvalidCapacity> {
         if available > reference {
             return Err(InvalidCapacity::AvailableExceedsReference);
         }
@@ -481,6 +544,7 @@ impl Capacity {
     }
 
     /// Creates a capacity where the reference capacity is fully available.
+    #[must_use]
     pub const fn full(reference: u128) -> Self {
         Self {
             reference,
@@ -489,6 +553,7 @@ impl Capacity {
     }
 
     /// Creates a capacity where no reference capacity remains available.
+    #[must_use]
     pub const fn empty(reference: u128) -> Self {
         Self {
             reference,
@@ -590,7 +655,9 @@ impl Capacity {
     ///
     /// For example:
     ///
-    ///     50 / 100 -> 1 / 2
+    /// ```text
+    /// 50 / 100 -> 1 / 2
+    /// ```
     ///
     /// Returns `None` for a zero reference.
     #[must_use]
@@ -599,10 +666,12 @@ impl Capacity {
             Some((numerator, denominator)) => {
                 let divisor = Self::gcd(numerator, denominator);
 
-                if divisor == 0 {
-                    Some((0, 1))
-                } else {
-                    Some((numerator / divisor, denominator / divisor))
+                match (
+                    numerator.checked_div(divisor),
+                    denominator.checked_div(divisor),
+                ) {
+                    (Some(numerator), Some(denominator)) => Some((numerator, denominator)),
+                    _ => Some((0, 1)),
                 }
             }
             None => None,
@@ -618,10 +687,12 @@ impl Capacity {
             Some((numerator, denominator)) => {
                 let divisor = Self::gcd(numerator, denominator);
 
-                if divisor == 0 {
-                    Some((0, 1))
-                } else {
-                    Some((numerator / divisor, denominator / divisor))
+                match (
+                    numerator.checked_div(divisor),
+                    denominator.checked_div(divisor),
+                ) {
+                    (Some(numerator), Some(denominator)) => Some((numerator, denominator)),
+                    _ => Some((0, 1)),
                 }
             }
             None => None,
@@ -767,13 +838,15 @@ impl std::error::Error for InvalidDegradationStatus {}
 ///
 /// Examples:
 ///
-///     physical qubit capacity
-///     logical qubit capacity
-///     connectivity capacity
-///     measurement capacity
-///     gate availability
-///     execution throughput
-///     control-channel capacity
+/// ```text
+/// physical qubit capacity
+/// logical qubit capacity
+/// connectivity capacity
+/// measurement capacity
+/// gate availability
+/// execution throughput
+/// control-channel capacity
+/// ```
 ///
 /// The object is intentionally descriptive only.
 ///
@@ -795,6 +868,10 @@ pub struct Degradation {
 
 impl Degradation {
     /// Creates a degradation observation with an exact capacity measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidCapacity`] when the input violates this function's preconditions.
     pub fn measured(
         dimension: DegradationDimension,
         reference: u128,
@@ -811,6 +888,7 @@ impl Degradation {
     /// Creates an observation for which quantitative capacity is unknown.
     ///
     /// Unknown is distinct from zero.
+    #[must_use]
     pub const fn unknown(dimension: DegradationDimension) -> Self {
         Self {
             dimension,
@@ -819,10 +897,8 @@ impl Degradation {
     }
 
     /// Creates a non-degraded observation with full reference capacity.
-    pub const fn full(
-        dimension: DegradationDimension,
-        reference: u128,
-    ) -> Self {
+    #[must_use]
+    pub const fn full(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
             capacity: Some(Capacity::full(reference)),
@@ -830,19 +906,25 @@ impl Degradation {
     }
 
     /// Creates a completely degraded observation.
-    pub const fn empty(
-        dimension: DegradationDimension,
-        reference: u128,
-    ) -> Self {
+    #[must_use]
+    pub const fn empty(dimension: DegradationDimension, reference: u128) -> Self {
         Self {
             dimension,
             capacity: Some(Capacity::empty(reference)),
         }
     }
 
+    /// Whether the measurement shows no capacity lost.
+    ///
+    /// An unknown measurement is not zero degradation.
+    #[must_use]
+    pub const fn is_zero(&self) -> bool {
+        matches!(self.lost(), Some(0))
+    }
+
     /// Returns the capability dimension.
     #[must_use]
-    pub fn dimension(&self) -> &DegradationDimension {
+    pub const fn dimension(&self) -> &DegradationDimension {
         &self.dimension
     }
 
@@ -884,12 +966,8 @@ impl Degradation {
     pub const fn status(&self) -> DegradationStatus {
         match self.capacity {
             None => DegradationStatus::Unknown,
-            Some(capacity) if capacity.is_full() => {
-                DegradationStatus::NoDegradation
-            }
-            Some(capacity) if capacity.is_empty() => {
-                DegradationStatus::Complete
-            }
+            Some(capacity) if capacity.is_full() => DegradationStatus::NoDegradation,
+            Some(capacity) if capacity.is_empty() => DegradationStatus::Complete,
             Some(_) => DegradationStatus::Partial,
         }
     }
@@ -975,10 +1053,7 @@ impl Degradation {
     /// Cross-dimension comparisons are invalid because, for example, qubit
     /// capacity and timing capacity are not commensurable.
     #[must_use]
-    pub const fn has_at_least_as_much_loss_as(
-        &self,
-        other: &Self,
-    ) -> Option<bool> {
+    pub fn has_at_least_as_much_loss_as(&self, other: &Self) -> Option<bool> {
         if self.dimension.0 != other.dimension.0 {
             return None;
         }
@@ -1001,9 +1076,7 @@ impl Degradation {
                 let right_product = right.lost().checked_mul(left.reference());
 
                 match (left_product, right_product) {
-                    (Some(left_value), Some(right_value)) => {
-                        Some(left_value >= right_value)
-                    }
+                    (Some(left_value), Some(right_value)) => Some(left_value >= right_value),
                     _ => None,
                 }
             }
@@ -1016,6 +1089,10 @@ impl Degradation {
     /// The constructor already enforces the capacity invariant. This method is
     /// intentionally provided as a stable boundary for callers and future
     /// model composition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidDegradation`] in these cases: the capacity invariant was violated; the capability dimension is empty.
     pub const fn validate(&self) -> Result<(), InvalidDegradation> {
         if let Some(capacity) = self.capacity {
             if capacity.available() > capacity.reference() {
@@ -1044,12 +1121,8 @@ pub enum InvalidDegradation {
 impl fmt::Display for InvalidDegradation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyDimension => {
-                formatter.write_str("degradation dimension must not be empty")
-            }
-            Self::InvalidCapacity => {
-                formatter.write_str("degradation contains invalid capacity")
-            }
+            Self::EmptyDimension => formatter.write_str("degradation dimension must not be empty"),
+            Self::InvalidCapacity => formatter.write_str("degradation contains invalid capacity"),
         }
     }
 }
@@ -1063,9 +1136,7 @@ impl std::error::Error for InvalidDegradation {}
 impl TryFrom<(DegradationDimension, u128, u128)> for Degradation {
     type Error = InvalidCapacity;
 
-    fn try_from(
-        value: (DegradationDimension, u128, u128),
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: (DegradationDimension, u128, u128)) -> Result<Self, Self::Error> {
         Self::measured(value.0, value.1, value.2)
     }
 }
@@ -1171,10 +1242,7 @@ mod tests {
     fn status_for_full_capacity_is_none() {
         let degradation = Degradation::full(dimension("capacity"), 100);
 
-        assert_eq!(
-            degradation.status(),
-            DegradationStatus::NoDegradation
-        );
+        assert_eq!(degradation.status(), DegradationStatus::NoDegradation);
         assert!(degradation.is_none());
         assert!(!degradation.is_partial());
         assert!(!degradation.is_complete());
@@ -1182,8 +1250,7 @@ mod tests {
 
     #[test]
     fn status_for_partial_capacity_is_partial() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 100, 60).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 100, 60).unwrap();
 
         assert_eq!(degradation.status(), DegradationStatus::Partial);
         assert!(degradation.is_partial());
@@ -1212,75 +1279,48 @@ mod tests {
 
     #[test]
     fn ratios_are_available_from_degradation() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 1000, 940).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 1000, 940).unwrap();
 
         assert_eq!(degradation.remaining_ratio(), Some((940, 1000)));
         assert_eq!(degradation.lost_ratio(), Some((60, 1000)));
 
-        assert_eq!(
-            degradation.normalized_remaining_ratio(),
-            Some((47, 50))
-        );
+        assert_eq!(degradation.normalized_remaining_ratio(), Some((47, 50)));
 
-        assert_eq!(
-            degradation.normalized_lost_ratio(),
-            Some((3, 50))
-        );
+        assert_eq!(degradation.normalized_lost_ratio(), Some((3, 50)));
     }
 
     #[test]
     fn same_dimension_loss_can_be_compared() {
-        let greater =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let greater = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
-        let lesser =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let lesser = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
-        assert_eq!(
-            greater.has_at_least_as_much_loss_as(&lesser),
-            Some(true)
-        );
+        assert_eq!(greater.has_at_least_as_much_loss_as(&lesser), Some(true));
 
-        assert_eq!(
-            lesser.has_at_least_as_much_loss_as(&greater),
-            Some(false)
-        );
+        assert_eq!(lesser.has_at_least_as_much_loss_as(&greater), Some(false));
     }
 
     #[test]
     fn different_dimensions_are_not_comparable() {
-        let qubits =
-            Degradation::measured(dimension("qubit_capacity"), 100, 50)
-                .unwrap();
+        let qubits = Degradation::measured(dimension("qubit_capacity"), 100, 50).unwrap();
 
-        let timing =
-            Degradation::measured(dimension("timing_capacity"), 100, 50)
-                .unwrap();
+        let timing = Degradation::measured(dimension("timing_capacity"), 100, 50).unwrap();
 
-        assert_eq!(
-            qubits.has_at_least_as_much_loss_as(&timing),
-            None
-        );
+        assert_eq!(qubits.has_at_least_as_much_loss_as(&timing), None);
     }
 
     #[test]
     fn unknown_measurements_are_not_comparable() {
-        let known =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let known = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
         let unknown = Degradation::unknown(dimension("capacity"));
 
-        assert_eq!(
-            known.has_at_least_as_much_loss_as(&unknown),
-            None
-        );
+        assert_eq!(known.has_at_least_as_much_loss_as(&unknown), None);
     }
 
     #[test]
     fn degradation_validation_succeeds_for_valid_values() {
-        let degradation =
-            Degradation::measured(dimension("capacity"), 100, 50).unwrap();
+        let degradation = Degradation::measured(dimension("capacity"), 100, 50).unwrap();
 
         assert_eq!(degradation.validate(), Ok(()));
     }
@@ -1321,12 +1361,9 @@ mod tests {
 
     #[test]
     fn tuple_conversion_works() {
-        let degradation = Degradation::try_from((
-            dimension("physical_qubit_capacity"),
-            1000_u128,
-            900_u128,
-        ))
-        .unwrap();
+        let degradation =
+            Degradation::try_from((dimension("physical_qubit_capacity"), 1000_u128, 900_u128))
+                .unwrap();
 
         assert_eq!(degradation.lost(), Some(100));
     }
@@ -1337,8 +1374,7 @@ mod tests {
         let available = u128::MAX - 1;
 
         let degradation =
-            Degradation::measured(dimension("arbitrary_capacity"), reference, available)
-                .unwrap();
+            Degradation::measured(dimension("arbitrary_capacity"), reference, available).unwrap();
 
         assert_eq!(degradation.reference(), Some(reference));
         assert_eq!(degradation.available(), Some(available));
@@ -1347,11 +1383,9 @@ mod tests {
 
     #[test]
     fn equality_is_value_based() {
-        let first =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let first = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
-        let second =
-            Degradation::measured(dimension("capacity"), 100, 80).unwrap();
+        let second = Degradation::measured(dimension("capacity"), 100, 80).unwrap();
 
         assert_eq!(first, second);
     }

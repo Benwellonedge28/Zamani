@@ -109,7 +109,7 @@
 //! - Unit tests and full workspace checks pass.
 
 use core::fmt;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
@@ -280,7 +280,7 @@ impl MemoryPort {
     /// does not claim that a port is compatible with a particular memory
     /// protocol or target; those checks belong to semantic validation.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: MemoryPortId,
         access: MemoryPortAccess,
         direction: MemoryPortDirection,
@@ -298,7 +298,7 @@ impl MemoryPort {
     /// The node remains owned by the canonical AST. This record stores only
     /// its identity.
     #[must_use]
-    pub fn with_source(mut self, source: NodeId) -> Self {
+    pub const fn with_source(mut self, source: NodeId) -> Self {
         self.source = Some(source);
         self
     }
@@ -411,7 +411,7 @@ pub struct MemoryMetadata {
 impl MemoryMetadata {
     /// Create an empty metadata collection of the requested category.
     #[must_use]
-    pub fn new(kind: MemoryMetadataKind) -> Self {
+    pub const fn new(kind: MemoryMetadataKind) -> Self {
         Self {
             kind,
             entries: BTreeMap::new(),
@@ -459,7 +459,7 @@ impl MemoryMetadata {
 
     /// Return metadata entries in deterministic key order.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, NodeId> {
+    pub const fn entries(&self) -> &BTreeMap<String, NodeId> {
         &self.entries
     }
 
@@ -533,14 +533,14 @@ impl HdlMemory {
 
     /// Attach the canonical AST node that declared this memory.
     #[must_use]
-    pub fn with_source(mut self, source: NodeId) -> Self {
+    pub const fn with_source(mut self, source: NodeId) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Set the source-level initialization intent.
     #[must_use]
-    pub fn with_initialization(mut self, initialization: MemoryInitialization) -> Self {
+    pub const fn with_initialization(mut self, initialization: MemoryInitialization) -> Self {
         self.initialization = initialization;
         self
     }
@@ -555,11 +555,12 @@ impl HdlMemory {
     ///
     /// Returns [`MemoryModelError::DuplicateMetadataCategory`] if metadata
     /// of the same category is already present.
-    pub fn with_metadata(
-        mut self,
-        metadata: MemoryMetadata,
-    ) -> Result<Self, MemoryModelError> {
-        if self.metadata.iter().any(|existing| existing.kind == metadata.kind) {
+    pub fn with_metadata(mut self, metadata: MemoryMetadata) -> Result<Self, MemoryModelError> {
+        if self
+            .metadata
+            .iter()
+            .any(|existing| existing.kind == metadata.kind)
+        {
             return Err(MemoryModelError::DuplicateMetadataCategory {
                 kind: metadata.kind,
             });
@@ -646,9 +647,7 @@ impl HdlMemory {
         let mut categories = Vec::with_capacity(self.metadata.len());
         for entry in &self.metadata {
             if categories.contains(&entry.kind) {
-                return Err(MemoryModelError::DuplicateMetadataCategory {
-                    kind: entry.kind,
-                });
+                return Err(MemoryModelError::DuplicateMetadataCategory { kind: entry.kind });
             }
             categories.push(entry.kind);
 
@@ -667,10 +666,10 @@ impl HdlMemory {
 }
 
 fn validate_ports(ports: &[MemoryPort]) -> Result<(), MemoryModelError> {
-    let mut seen = BTreeMap::<&str, ()>::new();
+    let mut seen = BTreeSet::<&str>::new();
 
     for port in ports {
-        if seen.insert(port.id.as_str(), ()).is_some() {
+        if !seen.insert(port.id.as_str()) {
             return Err(MemoryModelError::DuplicatePort {
                 id: port.id.clone(),
             });

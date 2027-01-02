@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -115,12 +114,7 @@ use std::error::Error;
 use crate::frontend::ast::node::{NodeId, Span};
 
 use super::scopes::{ScopeId, ScopeTree};
-use super::table::{
-    SymbolNamespace,
-    SymbolRecord,
-    SymbolTable,
-    SymbolTableError,
-};
+use super::table::{SymbolNamespace, SymbolRecord, SymbolTable, SymbolTableError};
 
 /// An extensible source declaration category.
 ///
@@ -147,6 +141,10 @@ impl DeclarationKind {
     /// Identifier normalization and the set of registered categories remain
     /// the responsibility of the language specification and extension
     /// registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -213,9 +211,11 @@ impl DeclarationVisibility {
     ///
     /// The restriction must be nonempty. Its syntax and meaning are validated
     /// by the adapter and the language-specific visibility checker.
-    pub fn restricted(
-        restriction: impl Into<String>,
-    ) -> Result<Self, DeclarationMetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] in these cases: a restricted visibility marker was empty.
+    pub fn restricted(restriction: impl Into<String>) -> Result<Self, DeclarationMetadataError> {
         let restriction = restriction.into();
 
         if restriction.trim().is_empty() {
@@ -242,7 +242,7 @@ pub struct DeclarationMetadata {
 impl DeclarationMetadata {
     /// Construct metadata for one canonical AST declaration.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         node_id: NodeId,
         span: Span,
         kind: DeclarationKind,
@@ -308,6 +308,14 @@ impl<Id> DeclarationSpec<Id> {
     /// This validates only the fields owned by the collection boundary.
     /// Declaration-specific syntax and semantic validity remain the
     /// responsibility of the canonical AST validator and semantic passes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeclarationMetadataError`] when the declaration name is empty.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a required field of the declaration record"
+    )]
     pub fn new(
         id: Id,
         node_id: NodeId,
@@ -427,9 +435,7 @@ impl fmt::Display for DeclarationMetadataError {
                     "{component} must not contain whitespace or control characters"
                 )
             }
-            Self::EmptyDeclarationName => {
-                f.write_str("declaration name must not be empty")
-            }
+            Self::EmptyDeclarationName => f.write_str("declaration name must not be empty"),
             Self::ControlCharacterInName => {
                 f.write_str("declaration name contains a control character")
             }
@@ -450,9 +456,7 @@ fn validate_component(
         return Err(DeclarationMetadataError::EmptyComponent { component });
     }
 
-    if value.chars().any(char::is_whitespace)
-        || value.chars().any(char::is_control)
-    {
+    if value.chars().any(char::is_whitespace) || value.chars().any(char::is_control) {
         return Err(DeclarationMetadataError::InvalidComponent { component });
     }
 
@@ -557,7 +561,7 @@ pub struct DeclarationCollectionReport<Id> {
 }
 
 impl<Id> DeclarationCollectionReport<Id> {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             outcomes: Vec::new(),
             registered: 0,
@@ -613,7 +617,10 @@ pub struct DeclarationCollector<Id> {
     seen_nodes: BTreeMap<NodeId, Id>,
 }
 
-impl<Id> Default for DeclarationCollector<Id> {
+impl<Id> Default for DeclarationCollector<Id>
+where
+    Id: Clone + Ord,
+{
     fn default() -> Self {
         Self::new()
     }
@@ -625,7 +632,7 @@ where
 {
     /// Create a collector for one declaration-collection pass.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             seen_nodes: BTreeMap::new(),
         }
@@ -665,34 +672,31 @@ where
 
             if self.seen_nodes.contains_key(&node_id) {
                 report.rejected += 1;
-                report.outcomes.push(
-                    DeclarationCollectionOutcome::Rejected {
+                report
+                    .outcomes
+                    .push(DeclarationCollectionOutcome::Rejected {
                         node_id,
-                        error: DeclarationCollectionError::DuplicateAstNode {
-                            node_id,
-                        },
-                    },
-                );
+                        error: DeclarationCollectionError::DuplicateAstNode { node_id },
+                    });
                 continue;
             }
 
             // Record that this AST node has been encountered even if a later
             // validation step rejects it. A malformed declaration must not
             // be silently retried as if it were a different AST node.
-            self.seen_nodes
-                .insert(node_id, declaration.id.clone());
+            self.seen_nodes.insert(node_id, declaration.id.clone());
 
             if scopes.get(declaration.scope).is_none() {
                 report.rejected += 1;
-                report.outcomes.push(
-                    DeclarationCollectionOutcome::Rejected {
+                report
+                    .outcomes
+                    .push(DeclarationCollectionOutcome::Rejected {
                         node_id,
                         error: DeclarationCollectionError::UnknownScope {
                             node_id,
                             scope: declaration.scope,
                         },
-                    },
-                );
+                    });
                 continue;
             }
 
@@ -713,15 +717,12 @@ where
                 Ok(record) => record,
                 Err(source) => {
                     report.rejected += 1;
-                    report.outcomes.push(
-                        DeclarationCollectionOutcome::Rejected {
+                    report
+                        .outcomes
+                        .push(DeclarationCollectionOutcome::Rejected {
                             node_id,
-                            error: DeclarationCollectionError::SymbolTable {
-                                node_id,
-                                source,
-                            },
-                        },
-                    );
+                            error: DeclarationCollectionError::SymbolTable { node_id, source },
+                        });
                     continue;
                 }
             };
@@ -729,24 +730,21 @@ where
             match symbols.insert(record) {
                 Ok(()) => {
                     report.registered += 1;
-                    report.outcomes.push(
-                        DeclarationCollectionOutcome::Registered {
+                    report
+                        .outcomes
+                        .push(DeclarationCollectionOutcome::Registered {
                             id: declaration.id,
                             node_id,
-                        },
-                    );
+                        });
                 }
                 Err(source) => {
                     report.rejected += 1;
-                    report.outcomes.push(
-                        DeclarationCollectionOutcome::Rejected {
+                    report
+                        .outcomes
+                        .push(DeclarationCollectionOutcome::Rejected {
                             node_id,
-                            error: DeclarationCollectionError::SymbolTable {
-                                node_id,
-                                source,
-                            },
-                        },
-                    );
+                            error: DeclarationCollectionError::SymbolTable { node_id, source },
+                        });
                 }
             }
         }

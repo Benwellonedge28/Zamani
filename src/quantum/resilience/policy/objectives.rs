@@ -11,20 +11,22 @@
 //!     This module describes WHAT the resilience planner should prefer when
 //!     multiple otherwise-valid execution/recovery alternatives exist.
 //!
-//!     It does NOT:
-//!       - execute quantum programs;
-//!       - execute recovery actions;
-//!       - perform routing;
-//!       - perform scheduling;
-//!       - perform optimization passes;
-//!       - implement QEC;
-//!       - implement error mitigation;
-//!       - discover hardware;
-//!       - inspect provider SDKs;
-//!       - define canonical quantum IR;
-//!       - define fault semantics;
-//!       - enforce hard semantic/security constraints;
-//!       - impose machine-size limits.
+//! ```text
+//! It does NOT:
+//!   - execute quantum programs;
+//!   - execute recovery actions;
+//!   - perform routing;
+//!   - perform scheduling;
+//!   - perform optimization passes;
+//!   - implement QEC;
+//!   - implement error mitigation;
+//!   - discover hardware;
+//!   - inspect provider SDKs;
+//!   - define canonical quantum IR;
+//!   - define fault semantics;
+//!   - enforce hard semantic/security constraints;
+//!   - impose machine-size limits.
+//! ```
 //!
 //! Those responsibilities belong to their authoritative subsystems.
 //!
@@ -34,18 +36,22 @@
 //!
 //! A candidate execution/recovery plan must first satisfy:
 //!
-//!     semantic constraints
-//!     + capability constraints
-//!     + security constraints
-//!     + policy constraints
-//!     + resource/budget constraints
-//!     + verification requirements
+//! ```text
+//! semantic constraints
+//! + capability constraints
+//! + security constraints
+//! + policy constraints
+//! + resource/budget constraints
+//! + verification requirements
+//! ```
 //!
 //! Only then may objectives be used to rank feasible alternatives.
 //!
 //! Therefore:
 //!
-//!     "better availability"
+//! ```text
+//! "better availability"
+//! ```
 //!
 //! MUST NEVER make an otherwise unsafe or semantically invalid action valid.
 //!
@@ -53,26 +59,30 @@
 //!
 //! No objective contains:
 //!
-//!     - a fixed qubit count;
-//!     - a fixed topology;
-//!     - a fixed backend;
-//!     - a provider name;
-//!     - a fixed retry count;
-//!     - a fixed fidelity threshold;
-//!     - a fixed execution time;
-//!     - a fixed resource limit.
+//! ```text
+//! - a fixed qubit count;
+//! - a fixed topology;
+//! - a fixed backend;
+//! - a provider name;
+//! - a fixed retry count;
+//! - a fixed fidelity threshold;
+//! - a fixed execution time;
+//! - a fixed resource limit.
+//! ```
 //!
 //! All quantitative values are supplied by the caller, planner, capability
 //! model, runtime observations, or another authoritative subsystem.
 //!
 //! This permits the same policy representation to operate over:
 //!
-//!     one qubit
-//!     -> small QPU
-//!     -> large QPU
-//!     -> logical/fault-tolerant machine
-//!     -> multiple QPUs
-//!     -> heterogeneous distributed quantum execution.
+//! ```text
+//! one qubit
+//! -> small QPU
+//! -> large QPU
+//! -> logical/fault-tolerant machine
+//! -> multiple QPUs
+//! -> heterogeneous distributed quantum execution.
+//! ```
 //!
 //! "Infinity" therefore means that this module imposes no artificial finite
 //! machine-size ceiling. Actual execution remains bounded by discovered and
@@ -84,13 +94,15 @@
 //!
 //! The module:
 //!
-//!     - performs no I/O;
-//!     - reads no environment variables;
-//!     - reads no clock;
-//!     - owns no global mutable state;
-//!     - performs no hidden concurrency;
-//!     - performs no random sampling;
-//!     - does not depend on hash-map iteration order.
+//! ```text
+//! - performs no I/O;
+//! - reads no environment variables;
+//! - reads no clock;
+//! - owns no global mutable state;
+//! - performs no hidden concurrency;
+//! - performs no random sampling;
+//! - does not depend on hash-map iteration order.
+//! ```
 //!
 //! Ordered collections are used where collection ordering is observable.
 //!
@@ -115,8 +127,10 @@
 //! If a future objective needs to associate evidence with a quantum resource,
 //! it MUST use the canonical types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No competing resilience-specific qubit identifier may be introduced.
 //!
@@ -207,8 +221,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable schema identifier for resilience objective policies.
-pub const RESILIENCE_OBJECTIVES_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.objectives";
+pub const RESILIENCE_OBJECTIVES_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.objectives";
 
 /// Semantic version of the objective contract.
 ///
@@ -329,7 +342,8 @@ pub enum ObjectiveKind {
 
 impl ObjectiveKind {
     /// Returns a stable machine-readable name.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Correctness => "correctness",
             Self::Fidelity => "fidelity",
@@ -367,6 +381,10 @@ impl ObjectiveKind {
     ///
     /// Returns an error when the name is empty or contains a control
     /// character.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] when `validate_objective_name` fails.
     pub fn custom<S>(name: S) -> Result<Self, ObjectiveError>
     where
         S: Into<String>,
@@ -379,6 +397,7 @@ impl ObjectiveKind {
     }
 
     /// Returns whether this is a custom objective.
+    #[must_use]
     pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
@@ -387,6 +406,7 @@ impl ObjectiveKind {
     /// quantity.
     ///
     /// Cost-like objectives default to minimization.
+    #[must_use]
     pub const fn default_direction(&self) -> ObjectiveDirection {
         match self {
             Self::Fidelity
@@ -445,6 +465,7 @@ pub enum ObjectiveDirection {
 
 impl ObjectiveDirection {
     /// Returns a stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Maximize => "maximize",
@@ -456,6 +477,7 @@ impl ObjectiveDirection {
     ///
     /// Larger returned values are always better regardless of the original
     /// direction.
+    #[must_use]
     pub fn utility(self, value: ObjectiveValue) -> ObjectiveValue {
         match self {
             Self::Maximize => value,
@@ -488,7 +510,11 @@ pub struct ObjectiveValue(f64);
 
 impl ObjectiveValue {
     /// Creates a finite objective value.
-    pub fn new(value: f64) -> Result<Self, ObjectiveError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: objective measurement is not finite.
+    pub const fn new(value: f64) -> Result<Self, ObjectiveError> {
         if !value.is_finite() {
             return Err(ObjectiveError::NonFiniteValue { value });
         }
@@ -497,28 +523,36 @@ impl ObjectiveValue {
     }
 
     /// Creates zero.
+    #[must_use]
     pub const fn zero() -> Self {
         Self(0.0)
     }
 
     /// Returns the underlying value.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.0
     }
 
     /// Returns the absolute value.
-    pub fn abs(self) -> Self {
+    #[must_use]
+    pub const fn abs(self) -> Self {
         // `self.0` is finite by construction and abs() of a finite f64 is
         // finite.
         Self(self.0.abs())
     }
 
     /// Returns the negated value.
+    #[must_use]
     pub fn negate(self) -> Self {
         Self(-self.0)
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: arithmetic would produce a non-finite result.
     pub fn checked_add(self, other: Self) -> Result<Self, ObjectiveError> {
         let value = self.0 + other.0;
 
@@ -530,6 +564,10 @@ impl ObjectiveValue {
     }
 
     /// Checked subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: arithmetic would produce a non-finite result.
     pub fn checked_sub(self, other: Self) -> Result<Self, ObjectiveError> {
         let value = self.0 - other.0;
 
@@ -541,6 +579,10 @@ impl ObjectiveValue {
     }
 
     /// Checked multiplication.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: arithmetic would produce a non-finite result.
     pub fn checked_mul(self, other: Self) -> Result<Self, ObjectiveError> {
         let value = self.0 * other.0;
 
@@ -552,11 +594,13 @@ impl ObjectiveValue {
     }
 
     /// Checked multiplication by a scalar weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: objective weight is not finite; arithmetic would produce a non-finite result.
     pub fn checked_mul_f64(self, multiplier: f64) -> Result<Self, ObjectiveError> {
         if !multiplier.is_finite() {
-            return Err(ObjectiveError::NonFiniteWeight {
-                weight: multiplier,
-            });
+            return Err(ObjectiveError::NonFiniteWeight { weight: multiplier });
         }
 
         let value = self.0 * multiplier;
@@ -615,6 +659,10 @@ pub struct ObjectiveWeight(f64);
 
 impl ObjectiveWeight {
     /// Creates a non-negative finite weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: objective weight is not finite; objective weight is negative.
     pub fn new(weight: f64) -> Result<Self, ObjectiveError> {
         if !weight.is_finite() {
             return Err(ObjectiveError::NonFiniteWeight { weight });
@@ -628,21 +676,25 @@ impl ObjectiveWeight {
     }
 
     /// Returns zero weight.
+    #[must_use]
     pub const fn zero() -> Self {
         Self(0.0)
     }
 
     /// Returns a neutral unit weight.
+    #[must_use]
     pub const fn one() -> Self {
         Self(1.0)
     }
 
     /// Returns the raw weight.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.0
     }
 
     /// Returns whether this weight contributes to aggregation.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0.0
     }
@@ -677,7 +729,7 @@ impl Ord for ObjectiveWeight {
 /// The specification is immutable and contains no runtime observation itself.
 ///
 /// Runtime candidate measurements belong in `ObjectiveValueSet`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ObjectiveSpec {
     kind: ObjectiveKind,
     direction: ObjectiveDirection,
@@ -687,7 +739,8 @@ pub struct ObjectiveSpec {
 impl ObjectiveSpec {
     /// Creates an objective using the objective kind's default direction and
     /// unit weight.
-    pub fn new(kind: ObjectiveKind) -> Self {
+    #[must_use]
+    pub const fn new(kind: ObjectiveKind) -> Self {
         let direction = kind.default_direction();
 
         Self {
@@ -698,7 +751,8 @@ impl ObjectiveSpec {
     }
 
     /// Creates an objective with explicit direction and weight.
-    pub fn with_configuration(
+    #[must_use]
+    pub const fn with_configuration(
         kind: ObjectiveKind,
         direction: ObjectiveDirection,
         weight: ObjectiveWeight,
@@ -711,26 +765,38 @@ impl ObjectiveSpec {
     }
 
     /// Returns the objective kind.
+    #[must_use]
     pub const fn kind(&self) -> &ObjectiveKind {
         &self.kind
     }
 
     /// Returns the objective direction.
+    #[must_use]
     pub const fn direction(&self) -> ObjectiveDirection {
         self.direction
     }
 
     /// Returns the objective weight.
+    #[must_use]
     pub const fn weight(&self) -> ObjectiveWeight {
         self.weight
     }
 
     /// Returns the stable objective name.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn name(&self) -> &str {
         self.kind.as_str()
     }
 
     /// Computes the weighted utility of a raw measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] when the input violates this function's preconditions.
     pub fn utility(&self, value: ObjectiveValue) -> Result<ObjectiveValue, ObjectiveError> {
         let directional = self.direction.utility(value);
 
@@ -749,27 +815,28 @@ impl ObjectiveSpec {
 ///
 /// Missing measurements are not silently interpreted as zero. This is
 /// important because a missing metric is not equivalent to a zero metric.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ObjectiveValueSet {
     values: BTreeMap<ObjectiveKind, ObjectiveValue>,
 }
 
 impl ObjectiveValueSet {
     /// Creates an empty measurement set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Inserts or replaces a measurement.
-    pub fn insert(
-        &mut self,
-        kind: ObjectiveKind,
-        value: ObjectiveValue,
-    ) -> Option<ObjectiveValue> {
+    pub fn insert(&mut self, kind: ObjectiveKind, value: ObjectiveValue) -> Option<ObjectiveValue> {
         self.values.insert(kind, value)
     }
 
     /// Creates a measurement set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(values: I) -> Self
     where
         I: IntoIterator<Item = (ObjectiveKind, ObjectiveValue)>,
@@ -780,21 +847,25 @@ impl ObjectiveValueSet {
     }
 
     /// Returns a measurement.
+    #[must_use]
     pub fn get(&self, kind: &ObjectiveKind) -> Option<ObjectiveValue> {
         self.values.get(kind).copied()
     }
 
     /// Returns whether a measurement exists.
+    #[must_use]
     pub fn contains(&self, kind: &ObjectiveKind) -> bool {
         self.values.contains_key(kind)
     }
 
     /// Returns the number of supplied measurements.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether no measurements are present.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
@@ -821,16 +892,19 @@ pub struct ObjectiveContribution {
 
 impl ObjectiveContribution {
     /// Creates a contribution.
+    #[must_use]
     pub const fn new(value: ObjectiveValue, utility: ObjectiveValue) -> Self {
-        Self { value, utility }
+        Self { utility, value }
     }
 
     /// Returns the raw value.
+    #[must_use]
     pub const fn value(self) -> ObjectiveValue {
         self.value
     }
 
     /// Returns the normalized weighted utility.
+    #[must_use]
     pub const fn utility(self) -> ObjectiveValue {
         self.utility
     }
@@ -852,7 +926,8 @@ pub struct ObjectiveScore {
 
 impl ObjectiveScore {
     /// Creates a score.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         total: ObjectiveValue,
         contributions: BTreeMap<ObjectiveKind, ObjectiveContribution>,
     ) -> Self {
@@ -863,31 +938,30 @@ impl ObjectiveScore {
     }
 
     /// Returns the aggregate score.
+    #[must_use]
     pub const fn total(&self) -> ObjectiveValue {
         self.total
     }
 
     /// Returns the contribution of an objective.
-    pub fn contribution(
-        &self,
-        kind: &ObjectiveKind,
-    ) -> Option<&ObjectiveContribution> {
+    #[must_use]
+    pub fn contribution(&self, kind: &ObjectiveKind) -> Option<&ObjectiveContribution> {
         self.contributions.get(kind)
     }
 
     /// Returns all contributions in deterministic order.
-    pub fn contributions(
-        &self,
-    ) -> impl Iterator<Item = (&ObjectiveKind, &ObjectiveContribution)> {
+    pub fn contributions(&self) -> impl Iterator<Item = (&ObjectiveKind, &ObjectiveContribution)> {
         self.contributions.iter()
     }
 
     /// Returns the number of evaluated objectives.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.contributions.len()
     }
 
     /// Returns whether no objectives were evaluated.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.contributions.is_empty()
     }
@@ -905,18 +979,23 @@ impl ObjectiveScore {
 /// Ordering is deterministic because the internal collection is ordered.
 ///
 /// No fixed number of objectives is imposed.
-#[derive(Debug, Clone, PartialEq, Default)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ObjectiveSet {
     objectives: BTreeMap<ObjectiveKind, ObjectiveSpec>,
 }
 
 impl ObjectiveSet {
     /// Creates an empty objective set.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates a set from objective specifications.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] when `insert` fails.
     pub fn from_specs<I>(specs: I) -> Result<Self, ObjectiveError>
     where
         I: IntoIterator<Item = ObjectiveSpec>,
@@ -934,6 +1013,10 @@ impl ObjectiveSet {
     ///
     /// Replacing an objective is deterministic and prevents duplicate
     /// objective weighting.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: objective identifier is empty.
     pub fn insert(&mut self, spec: ObjectiveSpec) -> Result<(), ObjectiveError> {
         if spec.name().is_empty() {
             return Err(ObjectiveError::EmptyObjectiveName);
@@ -950,21 +1033,25 @@ impl ObjectiveSet {
     }
 
     /// Returns an objective.
+    #[must_use]
     pub fn get(&self, kind: &ObjectiveKind) -> Option<&ObjectiveSpec> {
         self.objectives.get(kind)
     }
 
     /// Returns whether an objective exists.
+    #[must_use]
     pub fn contains(&self, kind: &ObjectiveKind) -> bool {
         self.objectives.contains_key(kind)
     }
 
     /// Returns the number of objectives.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.objectives.len()
     }
 
     /// Returns whether the set has no objectives.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.objectives.is_empty()
     }
@@ -975,8 +1062,11 @@ impl ObjectiveSet {
     }
 
     /// Returns whether at least one objective has non-zero weight.
+    #[must_use]
     pub fn has_active_objective(&self) -> bool {
-        self.objectives.values().any(|spec| !spec.weight().is_zero())
+        self.objectives
+            .values()
+            .any(|spec| !spec.weight().is_zero())
     }
 
     /// Evaluates all configured objectives against candidate measurements.
@@ -985,10 +1075,11 @@ impl ObjectiveSet {
     ///
     /// This deliberate strictness prevents missing data from silently becoming
     /// an apparently favorable zero.
-    pub fn evaluate(
-        &self,
-        values: &ObjectiveValueSet,
-    ) -> Result<ObjectiveScore, ObjectiveError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ObjectiveError`] in these cases: an objective required for evaluation has no candidate measurement; or when `utility` fails.
+    pub fn evaluate(&self, values: &ObjectiveValueSet) -> Result<ObjectiveScore, ObjectiveError> {
         let mut total = ObjectiveValue::zero();
         let mut contributions = BTreeMap::new();
 
@@ -1003,10 +1094,7 @@ impl ObjectiveSet {
 
             total = total.checked_add(utility)?;
 
-            contributions.insert(
-                kind.clone(),
-                ObjectiveContribution::new(value, utility),
-            );
+            contributions.insert(kind.clone(), ObjectiveContribution::new(value, utility));
         }
 
         Ok(ObjectiveScore::new(total, contributions))
@@ -1024,6 +1112,7 @@ impl ObjectiveSet {
     ///     This does NOT make correctness a hard safety guarantee. Semantic
     ///     validity must still be enforced by policy constraints and
     ///     verification.
+    #[must_use]
     pub fn correctness_first() -> Self {
         let mut set = Self::new();
 
@@ -1046,6 +1135,7 @@ impl ObjectiveSet {
     /// Creates an availability-oriented objective set.
     ///
     /// This still does not override semantic verification or safety policy.
+    #[must_use]
     pub fn availability_first() -> Self {
         let mut set = Self::new();
 
@@ -1064,6 +1154,7 @@ impl ObjectiveSet {
     }
 
     /// Creates a resource-efficiency objective set.
+    #[must_use]
     pub fn resource_efficient() -> Self {
         let mut set = Self::new();
 
@@ -1086,6 +1177,7 @@ impl ObjectiveSet {
     /// An empty set means the planner must not infer preferences from this
     /// module. The caller/policy layer may then apply its own deterministic
     /// tie-breaking rules.
+    #[must_use]
     pub fn none() -> Self {
         Self::new()
     }
@@ -1103,9 +1195,11 @@ impl ObjectiveSet {
 ///
 /// Returns:
 ///
-///     Greater -> left candidate is preferred
-///     Equal   -> no preference
-///     Less    -> right candidate is preferred
+/// ```text
+/// Greater -> left candidate is preferred
+/// Equal   -> no preference
+/// Less    -> right candidate is preferred
+/// ```
 ///
 /// This comparison is deterministic.
 ///
@@ -1115,6 +1209,7 @@ impl ObjectiveSet {
 ///
 /// The planner may use a richer Pareto/ranking algorithm instead; this function
 /// provides a deterministic scalar ordering only.
+#[must_use]
 pub fn compare_scores(left: &ObjectiveScore, right: &ObjectiveScore) -> Ordering {
     match left.total.cmp(&right.total) {
         Ordering::Equal => compare_contributions(left, right),
@@ -1122,10 +1217,7 @@ pub fn compare_scores(left: &ObjectiveScore, right: &ObjectiveScore) -> Ordering
     }
 }
 
-fn compare_contributions(
-    left: &ObjectiveScore,
-    right: &ObjectiveScore,
-) -> Ordering {
+fn compare_contributions(left: &ObjectiveScore, right: &ObjectiveScore) -> Ordering {
     let mut left_iter = left.contributions.iter();
     let mut right_iter = right.contributions.iter();
 
@@ -1136,12 +1228,10 @@ fn compare_contributions(
             (None, Some(_)) => return Ordering::Less,
             (Some((left_kind, left_value)), Some((right_kind, right_value))) => {
                 match left_kind.cmp(right_kind) {
-                    Ordering::Equal => {
-                        match left_value.utility.cmp(&right_value.utility) {
-                            Ordering::Equal => continue,
-                            ordering => return ordering,
-                        }
-                    }
+                    Ordering::Equal => match left_value.utility.cmp(&right_value.utility) {
+                        Ordering::Equal => {}
+                        ordering => return ordering,
+                    },
                     ordering => return ordering,
                 }
             }
@@ -1157,9 +1247,11 @@ fn compare_contributions(
 ///
 /// This is intentionally separate from policy constraints. It checks the
 /// objective representation itself, not whether a quantum execution is safe.
-pub fn validate_objectives(
-    objectives: &ObjectiveSet,
-) -> Result<(), ObjectiveError> {
+///
+/// # Errors
+///
+/// Returns an [`ObjectiveError`] in these cases: objective identifier is empty; objective weight is not finite; or when `validate_objective_name` fails.
+pub fn validate_objectives(objectives: &ObjectiveSet) -> Result<(), ObjectiveError> {
     for (kind, spec) in objectives.iter() {
         validate_objective_name(kind.as_str())?;
 
@@ -1233,9 +1325,7 @@ pub enum ObjectiveError {
 impl fmt::Display for ObjectiveError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyObjectiveName => {
-                formatter.write_str("objective name must not be empty")
-            }
+            Self::EmptyObjectiveName => formatter.write_str("objective name must not be empty"),
             Self::InvalidObjectiveName => {
                 formatter.write_str("objective name contains a control character")
             }
@@ -1249,10 +1339,7 @@ impl fmt::Display for ObjectiveError {
                 write!(formatter, "objective weight must not be negative: {weight}")
             }
             Self::MissingValue { objective } => {
-                write!(
-                    formatter,
-                    "objective measurement is missing: {objective}"
-                )
+                write!(formatter, "objective measurement is missing: {objective}")
             }
             Self::ArithmeticOverflow => {
                 formatter.write_str("objective arithmetic produced a non-finite value")
@@ -1268,6 +1355,10 @@ impl std::error::Error for ObjectiveError {}
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1275,40 +1366,28 @@ mod tests {
     fn objective_value_rejects_nan() {
         let result = ObjectiveValue::new(f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_value_rejects_positive_infinity() {
         let result = ObjectiveValue::new(f64::INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_value_rejects_negative_infinity() {
         let result = ObjectiveValue::new(f64::NEG_INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn objective_weight_rejects_negative_values() {
         let result = ObjectiveWeight::new(-1.0);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::NegativeWeight { .. })
-        ));
+        assert!(matches!(result, Err(ObjectiveError::NegativeWeight { .. })));
     }
 
     #[test]
@@ -1335,20 +1414,14 @@ mod tests {
     fn custom_objective_rejects_empty_name() {
         let result = ObjectiveKind::custom("");
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::EmptyObjectiveName)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::EmptyObjectiveName)));
     }
 
     #[test]
     fn custom_objective_rejects_control_characters() {
         let result = ObjectiveKind::custom("latency\nattack");
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::InvalidObjectiveName)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::InvalidObjectiveName)));
     }
 
     #[test]
@@ -1619,10 +1692,7 @@ mod tests {
             "recovery_success_probability"
         );
 
-        assert_eq!(
-            ObjectiveKind::MigrationCost.as_str(),
-            "migration_cost"
-        );
+        assert_eq!(ObjectiveKind::MigrationCost.as_str(), "migration_cost");
     }
 
     #[test]
@@ -1698,10 +1768,7 @@ mod tests {
 
         let result = huge.checked_mul_f64(2.0);
 
-        assert!(matches!(
-            result,
-            Err(ObjectiveError::ArithmeticOverflow)
-        ));
+        assert!(matches!(result, Err(ObjectiveError::ArithmeticOverflow)));
     }
 
     #[test]

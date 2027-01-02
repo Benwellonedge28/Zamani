@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -125,6 +124,10 @@ impl HdlInterfaceMember {
     /// Returns an error for an empty identity, name, or kind; surrounding
     /// whitespace in a name or kind; an empty attribute key; or an invalid
     /// source location.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a separate part of the declaration"
+    )]
     pub fn new(
         id: HdlId,
         name: impl Into<String>,
@@ -151,7 +154,7 @@ impl HdlInterfaceMember {
 
     /// Return the canonical semantic identity of this member.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -175,7 +178,7 @@ impl HdlInterfaceMember {
 
     /// Return the optional canonical semantic value type.
     #[must_use]
-    pub fn value_type(&self) -> Option<&HdlValueType> {
+    pub const fn value_type(&self) -> Option<&HdlValueType> {
         self.value_type.as_ref()
     }
 
@@ -183,19 +186,19 @@ impl HdlInterfaceMember {
     ///
     /// This is a reference, not proof that the declaration exists.
     #[must_use]
-    pub fn referenced_declaration(&self) -> Option<&HdlId> {
+    pub const fn referenced_declaration(&self) -> Option<&HdlId> {
         self.referenced_declaration.as_ref()
     }
 
     /// Return member attributes in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 
     /// Return the optional source location.
     #[must_use]
-    pub fn location(&self) -> Option<&HdlSourceLocation> {
+    pub const fn location(&self) -> Option<&HdlSourceLocation> {
         self.location.as_ref()
     }
 
@@ -304,7 +307,7 @@ impl HdlInterface {
 
     /// Return the canonical semantic identity of this interface.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -352,13 +355,13 @@ impl HdlInterface {
 
     /// Return attributes in deterministic key order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 
     /// Return the optional source location.
     #[must_use]
-    pub fn location(&self) -> Option<&HdlSourceLocation> {
+    pub const fn location(&self) -> Option<&HdlSourceLocation> {
         self.location.as_ref()
     }
 
@@ -398,9 +401,7 @@ impl HdlInterface {
             member.validate()?;
 
             if !member_ids.insert(member.id().clone()) {
-                return Err(HdlInterfaceError::DuplicateMemberId(
-                    member.id().clone(),
-                ));
+                return Err(HdlInterfaceError::DuplicateMemberId(member.id().clone()));
             }
             if !member_names.insert(member.name().to_owned()) {
                 return Err(HdlInterfaceError::DuplicateMemberName(
@@ -454,10 +455,7 @@ impl HdlInterfaceTable {
     ///
     /// Returns an error if the interface is invalid or its identity is
     /// already present. Existing entries are not replaced on failure.
-    pub fn insert(
-        &mut self,
-        interface: HdlInterface,
-    ) -> Result<(), HdlInterfaceError> {
+    pub fn insert(&mut self, interface: HdlInterface) -> Result<(), HdlInterfaceError> {
         interface.validate()?;
 
         let id = interface.id().clone();
@@ -529,12 +527,11 @@ impl HdlInterfaceTable {
             state.insert(root.clone(), 1);
 
             while let Some((current, next_parent_index)) = stack.last_mut() {
-                let parent_id = *current;
+                let parent_id = current.clone();
                 let parents = self
                     .interfaces
                     .get(&parent_id)
-                    .map(HdlInterface::parents)
-                    .unwrap_or(&[]);
+                    .map_or(&[][..], HdlInterface::parents);
 
                 if *next_parent_index >= parents.len() {
                     state.insert(parent_id, 2);
@@ -551,9 +548,7 @@ impl HdlInterfaceTable {
                         stack.push((parent, 0));
                     }
                     1 => {
-                        return Err(HdlInterfaceError::InheritanceCycle {
-                            interface: parent,
-                        });
+                        return Err(HdlInterfaceError::InheritanceCycle { interface: parent });
                     }
                     _ => {}
                 }
@@ -630,21 +625,13 @@ pub enum HdlInterfaceError {
 impl fmt::Display for HdlInterfaceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyInterfaceName => {
-                f.write_str("HDL interface name cannot be empty")
-            }
-            Self::EmptyMemberName => {
-                f.write_str("HDL interface member name cannot be empty")
-            }
-            Self::EmptyMemberKind => {
-                f.write_str("HDL interface member kind cannot be empty")
-            }
+            Self::EmptyInterfaceName => f.write_str("HDL interface name cannot be empty"),
+            Self::EmptyMemberName => f.write_str("HDL interface member name cannot be empty"),
+            Self::EmptyMemberKind => f.write_str("HDL interface member kind cannot be empty"),
             Self::SurroundingWhitespace { field } => {
                 write!(f, "HDL interface {field} has surrounding whitespace")
             }
-            Self::InvalidAttributeKey => {
-                f.write_str("HDL interface attribute key is invalid")
-            }
+            Self::InvalidAttributeKey => f.write_str("HDL interface attribute key is invalid"),
             Self::EmptySourceIdentity => {
                 f.write_str("HDL interface source identity cannot be empty")
             }
@@ -680,9 +667,7 @@ impl fmt::Display for HdlInterfaceError {
 
 impl std::error::Error for HdlInterfaceError {}
 
-fn validate_location(
-    location: &HdlSourceLocation,
-) -> Result<(), HdlInterfaceError> {
+fn validate_location(location: &HdlSourceLocation) -> Result<(), HdlInterfaceError> {
     if location.source.trim().is_empty() {
         return Err(HdlInterfaceError::EmptySourceIdentity);
     }
@@ -695,10 +680,7 @@ fn validate_location(
     Ok(())
 }
 
-fn ensure_unique_ids(
-    ids: &[HdlId],
-    category: &'static str,
-) -> Result<(), HdlInterfaceError> {
+fn ensure_unique_ids(ids: &[HdlId], category: &'static str) -> Result<(), HdlInterfaceError> {
     let mut seen = BTreeSet::new();
     for id in ids {
         if !seen.insert(id.clone()) {
@@ -740,11 +722,7 @@ mod tests {
         HdlId::new(value).expect("test identity should be valid")
     }
 
-    fn interface(
-        name: &str,
-        identity: &str,
-        parents: Vec<HdlId>,
-    ) -> HdlInterface {
+    fn interface(name: &str, identity: &str, parents: Vec<HdlId>) -> HdlInterface {
         HdlInterface::new(
             id(identity),
             name,
@@ -785,7 +763,10 @@ mod tests {
         let interface = HdlInterface::new(
             id("interface.bus"),
             "Bus",
-            vec![member("valid", "member.valid"), member("data", "member.data")],
+            vec![
+                member("valid", "member.valid"),
+                member("data", "member.data"),
+            ],
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -798,7 +779,10 @@ mod tests {
 
         assert_eq!(interface.members()[0].name(), "valid");
         assert_eq!(interface.members()[1].name(), "data");
-        assert_eq!(interface.member("data").map(HdlInterfaceMember::name), Some("data"));
+        assert_eq!(
+            interface.member("data").map(HdlInterfaceMember::name),
+            Some("data")
+        );
     }
 
     #[test]

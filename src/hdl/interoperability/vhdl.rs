@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -98,7 +97,7 @@ pub enum VhdlUnitKind {
 }
 
 impl VhdlUnitKind {
-    fn keyword(self) -> &'static str {
+    const fn keyword(self) -> &'static str {
         match self {
             Self::Entity => "entity",
             Self::Architecture => "architecture",
@@ -109,7 +108,7 @@ impl VhdlUnitKind {
         }
     }
 
-    fn from_keyword(value: &str) -> Option<Self> {
+    const fn from_keyword(value: &str) -> Option<Self> {
         if value.eq_ignore_ascii_case("entity") {
             Some(Self::Entity)
         } else if value.eq_ignore_ascii_case("architecture") {
@@ -172,7 +171,11 @@ pub struct VhdlSourceRange {
 
 impl VhdlSourceRange {
     /// Create a range, rejecting an end before its start.
-    pub fn new(start: usize, end: usize) -> Result<Self, VhdlError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VhdlError`] in these cases: a range ended before its start.
+    pub const fn new(start: usize, end: usize) -> Result<Self, VhdlError> {
         if end < start {
             return Err(VhdlError::InvalidRange { start, end });
         }
@@ -181,19 +184,19 @@ impl VhdlSourceRange {
 
     /// Return this range as a standard half-open Rust range.
     #[must_use]
-    pub fn as_range(&self) -> Range<usize> {
+    pub const fn as_range(&self) -> Range<usize> {
         self.start..self.end
     }
 
     /// Return the number of bytes in this range.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Return whether this range is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -402,6 +405,10 @@ enum TokenKind {
 /// Returns an error if the configured source-byte budget is exceeded, a string
 /// or extended identifier is unterminated, or an internal source boundary is
 /// invalid.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the token stream with its open-unit state"
+)]
 pub fn scan_vhdl<'source>(
     source: &'source str,
     config: &VhdlScanConfig,
@@ -551,10 +558,15 @@ fn detect_unit_start(tokens: &[Token], index: usize) -> Option<(VhdlUnitKind, us
         let expected = match kind {
             VhdlUnitKind::Entity | VhdlUnitKind::Context => name_index + 1,
             VhdlUnitKind::Architecture | VhdlUnitKind::Configuration => {
-                if !tokens.get(name_index + 1).is_some_and(|t| is_word(t, "of")) {
+                // `architecture <name> of <entity> is`
+                if !tokens.get(name_index + 1).is_some_and(|t| is_word(t, "of"))
+                    || !tokens
+                        .get(name_index + 2)
+                        .is_some_and(|t| t.kind == TokenKind::Word)
+                {
                     return None;
                 }
-                name_index + 2
+                name_index + 3
             }
             VhdlUnitKind::Package | VhdlUnitKind::PackageBody => return None,
         };
@@ -608,8 +620,8 @@ fn detect_unit_end(
         return current.map(|_| (index, next_index + 1));
     }
 
-    if let Some(mut end_kind) = VhdlUnitKind::from_keyword(&next.text)
-        .filter(|_| next.kind == TokenKind::Word)
+    if let Some(mut end_kind) =
+        VhdlUnitKind::from_keyword(&next.text).filter(|_| next.kind == TokenKind::Word)
     {
         let mut cursor = next_index + 1;
 
@@ -682,6 +694,7 @@ fn is_symbol(token: &Token, symbol: &str) -> bool {
     token.kind == TokenKind::Symbol && token.text == symbol
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per lexical form")]
 fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
     let bytes = source.as_bytes();
     let mut tokens = Vec::new();
@@ -723,12 +736,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
                 } else if bytes[index].is_ascii() {
                     index += 1;
                 } else {
-                    let tail = source.get(index..).ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
-                    let ch = tail.chars().next().ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
+                    let tail = source
+                        .get(index..)
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+                    let ch = tail
+                        .chars()
+                        .next()
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
                     index += ch.len_utf8();
                 }
             }
@@ -755,12 +769,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
                 if bytes[index].is_ascii() {
                     index += 1;
                 } else {
-                    let tail = source.get(index..).ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
-                    let ch = tail.chars().next().ok_or(
-                        VhdlError::InvalidSourceBoundary { offset: index },
-                    )?;
+                    let tail = source
+                        .get(index..)
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+                    let ch = tail
+                        .chars()
+                        .next()
+                        .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
                     index += ch.len_utf8();
                 }
             }
@@ -808,12 +823,13 @@ fn lex(source: &str) -> Result<Vec<Token>, VhdlError> {
         if byte.is_ascii() {
             index += 1;
         } else {
-            let tail = source.get(index..).ok_or(
-                VhdlError::InvalidSourceBoundary { offset: index },
-            )?;
-            let ch = tail.chars().next().ok_or(
-                VhdlError::InvalidSourceBoundary { offset: index },
-            )?;
+            let tail = source
+                .get(index..)
+                .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
+            let ch = tail
+                .chars()
+                .next()
+                .ok_or(VhdlError::InvalidSourceBoundary { offset: index })?;
             index += ch.len_utf8();
         }
 
@@ -850,14 +866,14 @@ mod tests {
 
     #[test]
     fn discovers_entity_and_architecture() {
-        let source = r#"
+        let source = r"
             entity Counter is
             end entity Counter;
 
             architecture RTL of Counter is
             begin
             end architecture rtl;
-        "#;
+        ";
         let document = scan(source);
 
         assert_eq!(document.units.len(), 2);
@@ -872,13 +888,13 @@ mod tests {
 
     #[test]
     fn recognizes_package_body_as_a_distinct_unit() {
-        let source = r#"
+        let source = r"
             package Math is
             end package Math;
 
             package body Math is
             end package body Math;
-        "#;
+        ";
         let document = scan(source);
 
         assert_eq!(document.units.len(), 2);
@@ -905,9 +921,7 @@ mod tests {
 
     #[test]
     fn accepts_case_insensitive_basic_unit_names() {
-        let document = scan(
-            "ENTITY Counter IS END ENTITY counter;",
-        );
+        let document = scan("ENTITY Counter IS END ENTITY counter;");
 
         assert_eq!(document.units.len(), 1);
         assert!(document.units[0].is_closed());
@@ -919,14 +933,15 @@ mod tests {
 
         assert_eq!(document.units.len(), 1);
         assert!(!document.units[0].is_closed());
-        assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == VhdlDiagnosticCode::UnclosedDesignUnit
-        }));
+        assert!(document
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == VhdlDiagnosticCode::UnclosedDesignUnit }));
     }
 
     #[test]
     fn does_not_treat_end_if_as_a_design_unit_end() {
-        let source = r#"
+        let source = r"
             architecture rtl of demo is
             begin
                 process
@@ -936,7 +951,7 @@ mod tests {
                     end if;
                 end process;
             end architecture rtl;
-        "#;
+        ";
         let document = scan(source);
 
         assert_eq!(document.units.len(), 1);
@@ -956,11 +971,8 @@ mod tests {
 
     #[test]
     fn rejects_unterminated_extended_identifiers() {
-        let error = scan_vhdl(
-            r"entity \extended_name is",
-            &VhdlScanConfig::default(),
-        )
-        .expect_err("unterminated extended identifier must fail");
+        let error = scan_vhdl(r"entity \extended_name is", &VhdlScanConfig::default())
+            .expect_err("unterminated extended identifier must fail");
 
         assert!(matches!(
             error,
@@ -975,8 +987,7 @@ mod tests {
             ..VhdlScanConfig::default()
         };
 
-        let error = scan_vhdl("entity", &config)
-            .expect_err("source budget must be enforced");
+        let error = scan_vhdl("entity", &config).expect_err("source budget must be enforced");
 
         assert!(matches!(
             error,

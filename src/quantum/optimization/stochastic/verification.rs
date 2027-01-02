@@ -267,7 +267,7 @@ pub type StochasticVerificationResult<T> = Result<T, StochasticVerificationError
 // =============================================================================
 
 /// Errors produced by stochastic verification.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StochasticVerificationError {
     /// Verification configuration is invalid.
     InvalidConfiguration {
@@ -354,7 +354,7 @@ impl Error for StochasticVerificationError {}
 // =============================================================================
 
 /// Controls how randomized verification samples are scheduled.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum SamplingMode {
     /// Run exactly the requested number of samples unless a discrepancy or
     /// evaluator error causes earlier termination.
@@ -365,17 +365,12 @@ pub enum SamplingMode {
     /// - a discrepancy is detected;
     /// - statistical success is justified;
     /// - the maximum sample budget is exhausted.
+    #[default]
     Sequential,
 
     /// Run at least `minimum_samples` and then continue until a statistical
     /// decision can be made or the maximum budget is exhausted.
     Adaptive,
-}
-
-impl Default for SamplingMode {
-    fn default() -> Self {
-        Self::Sequential
-    }
 }
 
 // =============================================================================
@@ -401,18 +396,21 @@ pub enum VerificationDecision {
 
 impl VerificationDecision {
     /// Returns `true` only for a statistically successful verification.
-    pub fn is_success(self) -> bool {
+    #[must_use]
+    pub const fn is_success(self) -> bool {
         matches!(self, Self::StatisticalPass)
     }
 
     /// Returns `true` if a discrepancy was observed.
-    pub fn is_failure(self) -> bool {
+    #[must_use]
+    pub const fn is_failure(self) -> bool {
         matches!(self, Self::StatisticalFailure)
     }
 
     /// Returns `true` if the result does not establish equivalence evidence
     /// at the configured statistical threshold.
-    pub fn is_inconclusive(self) -> bool {
+    #[must_use]
+    pub const fn is_inconclusive(self) -> bool {
         matches!(self, Self::Inconclusive | Self::BudgetExhausted)
     }
 }
@@ -440,7 +438,8 @@ pub struct VerificationObservation {
 
 impl VerificationObservation {
     /// Constructs a successful trial observation.
-    pub fn equivalent() -> Self {
+    #[must_use]
+    pub const fn equivalent() -> Self {
         Self {
             equivalent: true,
             discrepancy: Some(0.0),
@@ -448,7 +447,8 @@ impl VerificationObservation {
     }
 
     /// Constructs a failed trial observation.
-    pub fn mismatch() -> Self {
+    #[must_use]
+    pub const fn mismatch() -> Self {
         Self {
             equivalent: false,
             discrepancy: Some(1.0),
@@ -456,7 +456,8 @@ impl VerificationObservation {
     }
 
     /// Constructs an observation with a custom discrepancy score.
-    pub fn with_discrepancy(equivalent: bool, discrepancy: f64) -> Self {
+    #[must_use]
+    pub const fn with_discrepancy(equivalent: bool, discrepancy: f64) -> Self {
         Self {
             equivalent,
             discrepancy: Some(discrepancy),
@@ -510,6 +511,10 @@ pub trait TrialEvaluator {
     ///
     /// `rng` is owned by the verifier and is deterministic when the verifier
     /// was configured with a deterministic seed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Box`] when the input violates this function's preconditions.
     fn evaluate(
         &mut self,
         trial_index: u64,
@@ -578,7 +583,8 @@ impl Default for StochasticVerificationConfig {
 
 impl StochasticVerificationConfig {
     /// Creates a conservative production configuration.
-    pub fn production() -> Self {
+    #[must_use]
+    pub const fn production() -> Self {
         Self {
             sampling_mode: SamplingMode::Adaptive,
             minimum_samples: 64,
@@ -592,6 +598,7 @@ impl StochasticVerificationConfig {
     }
 
     /// Creates a deterministic configuration suitable for compiler tests.
+    #[must_use]
     pub fn deterministic(seed: u64) -> Self {
         Self {
             seed: Some(seed),
@@ -600,7 +607,8 @@ impl StochasticVerificationConfig {
     }
 
     /// Creates a configuration appropriate for a small regression test.
-    pub fn test(seed: u64) -> Self {
+    #[must_use]
+    pub const fn test(seed: u64) -> Self {
         Self {
             sampling_mode: SamplingMode::Fixed,
             minimum_samples: 16,
@@ -614,6 +622,14 @@ impl StochasticVerificationConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticVerificationError`] in these cases: verification configuration is invalid; the caller supplied an invalid sample count; a numerical value was non-finite.
+    #[allow(
+        clippy::absurd_extreme_comparisons,
+        reason = "the limit is a named constant that may change; the check stays meaningful then"
+    )]
     pub fn validate(&self) -> Result<(), StochasticVerificationError> {
         if self.minimum_samples == 0 {
             return Err(StochasticVerificationError::InvalidConfiguration {
@@ -648,9 +664,7 @@ impl StochasticVerificationConfig {
             });
         }
 
-        if self.confidence < MIN_CONFIDENCE
-            || self.confidence >= MAX_CONFIDENCE_EXCLUSIVE
-        {
+        if self.confidence < MIN_CONFIDENCE || self.confidence >= MAX_CONFIDENCE_EXCLUSIVE {
             return Err(StochasticVerificationError::InvalidConfiguration {
                 field: "confidence",
                 reason: "must be in [0.5, 1.0)",
@@ -705,6 +719,14 @@ pub struct StatisticalSummary {
 
 impl StatisticalSummary {
     /// Constructs a summary from counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticVerificationError`] in these cases: the caller supplied an invalid sample count; the statistical calculation could not produce a valid finite result; verification configuration is invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_counts(
         samples: u64,
         matches: u64,
@@ -713,9 +735,7 @@ impl StatisticalSummary {
         mismatch_tolerance: f64,
     ) -> Result<Self, StochasticVerificationError> {
         if samples == 0 {
-            return Err(StochasticVerificationError::InvalidSampleCount {
-                value: samples,
-            });
+            return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
         }
 
         if matches > samples || mismatches > samples {
@@ -724,19 +744,14 @@ impl StatisticalSummary {
             });
         }
 
-        if matches
-            .checked_add(mismatches)
-            .map(|value| value != samples)
-            .unwrap_or(true)
-        {
+        if matches.checked_add(mismatches) != Some(samples) {
             return Err(StochasticVerificationError::StatisticalCalculationFailure {
                 reason: "match and mismatch counts do not equal sample count",
             });
         }
 
         if !confidence.is_finite()
-            || confidence < MIN_CONFIDENCE
-            || confidence >= MAX_CONFIDENCE_EXCLUSIVE
+            || !(MIN_CONFIDENCE..MAX_CONFIDENCE_EXCLUSIVE).contains(&confidence)
         {
             return Err(StochasticVerificationError::InvalidConfiguration {
                 field: "confidence",
@@ -758,31 +773,25 @@ impl StatisticalSummary {
         let alpha = 1.0 - confidence;
 
         if !(0.0..1.0).contains(&alpha) || !alpha.is_finite() {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "invalid significance level",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "invalid significance level",
+            });
         }
 
         let logarithmic_term = (1.0 / alpha).ln();
 
         if !logarithmic_term.is_finite() || logarithmic_term < 0.0 {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "invalid logarithmic confidence term",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "invalid logarithmic confidence term",
+            });
         }
 
         let radius = (logarithmic_term / (2.0 * samples as f64)).sqrt();
 
         if !radius.is_finite() {
-            return Err(
-                StochasticVerificationError::StatisticalCalculationFailure {
-                    reason: "non-finite confidence radius",
-                },
-            );
+            return Err(StochasticVerificationError::StatisticalCalculationFailure {
+                reason: "non-finite confidence radius",
+            });
         }
 
         let upper_bound = (empirical + radius).min(1.0);
@@ -800,11 +809,13 @@ impl StatisticalSummary {
 
     /// Returns true when the upper mismatch bound satisfies the configured
     /// tolerance.
+    #[must_use]
     pub fn satisfies_tolerance(&self) -> bool {
         self.upper_mismatch_bound <= self.mismatch_tolerance
     }
 
     /// Returns the estimated statistical radius.
+    #[must_use]
     pub fn confidence_radius(&self) -> f64 {
         (self.upper_mismatch_bound - self.empirical_mismatch_rate).max(0.0)
     }
@@ -844,17 +855,20 @@ pub struct StochasticVerificationReport {
 
 impl StochasticVerificationReport {
     /// Returns true only when statistical equivalence criteria were satisfied.
-    pub fn is_success(&self) -> bool {
+    #[must_use]
+    pub const fn is_success(&self) -> bool {
         self.decision.is_success()
     }
 
     /// Returns true when a discrepancy was observed.
-    pub fn is_failure(&self) -> bool {
+    #[must_use]
+    pub const fn is_failure(&self) -> bool {
         self.decision.is_failure()
     }
 
     /// Returns true when the result is inconclusive.
-    pub fn is_inconclusive(&self) -> bool {
+    #[must_use]
+    pub const fn is_inconclusive(&self) -> bool {
         self.decision.is_inconclusive()
     }
 }
@@ -908,20 +922,31 @@ pub struct StochasticVerifier {
 
 impl StochasticVerifier {
     /// Creates a verifier after validating configuration.
-    pub fn new(
-        config: StochasticVerificationConfig,
-    ) -> Result<Self, StochasticVerificationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticVerificationError`] when `validate` fails.
+    pub fn new(config: StochasticVerificationConfig) -> Result<Self, StochasticVerificationError> {
         config.validate()?;
 
         Ok(Self { config })
     }
 
     /// Returns the verifier configuration.
-    pub fn config(&self) -> &StochasticVerificationConfig {
+    #[must_use]
+    pub const fn config(&self) -> &StochasticVerificationConfig {
         &self.config
     }
 
     /// Verifies using the configured randomized sampling strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticVerificationError`] in these cases: an evaluator reported an error; or when `validate` or `from_counts` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn verify<E>(
         &self,
         evaluator: &mut E,
@@ -938,7 +963,7 @@ impl StochasticVerifier {
         let mut matches = 0_u64;
         let mut mismatches = 0_u64;
         let mut evaluator_calls = 0_u64;
-        let mut evaluator_failures = 0_u64;
+        let evaluator_failures = 0_u64;
 
         let mut trial_index = 0_u64;
 
@@ -978,8 +1003,6 @@ impl StochasticVerifier {
             let observation = match evaluator.evaluate(trial_index, &mut rng) {
                 Ok(value) => value,
                 Err(error) => {
-                    evaluator_failures = evaluator_failures.saturating_add(1);
-
                     return Err(StochasticVerificationError::EvaluatorFailure {
                         trial: trial_index,
                         message: error.to_string(),
@@ -1031,9 +1054,7 @@ impl StochasticVerifier {
                 self.config.mismatch_tolerance,
             )?;
 
-            if self.config.stop_on_statistical_success
-                && statistics.satisfies_tolerance()
-            {
+            if self.config.stop_on_statistical_success && statistics.satisfies_tolerance() {
                 return Ok(StochasticVerificationReport {
                     decision: VerificationDecision::StatisticalPass,
                     statistics,
@@ -1070,6 +1091,10 @@ impl StochasticVerifier {
     /// This helper is useful for benchmarking and reproducible regression
     /// tests. It overrides the configured maximum only after validating that
     /// the requested number does not exceed the configured maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticVerificationError`] in these cases: the caller supplied an invalid sample count.
     pub fn verify_fixed<E>(
         &self,
         evaluator: &mut E,
@@ -1079,9 +1104,7 @@ impl StochasticVerifier {
         E: TrialEvaluator,
     {
         if samples == 0 || samples > self.config.maximum_samples {
-            return Err(StochasticVerificationError::InvalidSampleCount {
-                value: samples,
-            });
+            return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
         }
 
         let mut config = self.config.clone();
@@ -1128,7 +1151,10 @@ pub struct ClosureEvaluator<F> {
 
 impl<F> ClosureEvaluator<F> {
     /// Creates a closure-backed evaluator.
-    pub fn new(function: F) -> Self {
+    pub const fn new<E>(function: F) -> Self
+    where
+        F: FnMut(u64, &mut StdRng) -> Result<VerificationObservation, E>,
+    {
         Self { function }
     }
 }
@@ -1170,6 +1196,22 @@ where
 /// Returns `None` when the requested tolerance is exactly zero because no
 /// finite randomized sample count can establish a zero probability of
 /// mismatch.
+///
+/// # Errors
+///
+/// Returns a [`StochasticVerificationError`] in these cases: a numerical value was non-finite; verification configuration is invalid; the statistical calculation could not produce a valid finite result.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 pub fn required_samples_for_zero_mismatch(
     confidence: f64,
     tolerance: f64,
@@ -1188,9 +1230,7 @@ pub fn required_samples_for_zero_mismatch(
     }
 
     if !tolerance.is_finite() {
-        return Err(StochasticVerificationError::NonFiniteValue {
-            field: "tolerance",
-        });
+        return Err(StochasticVerificationError::NonFiniteValue { field: "tolerance" });
     }
 
     if !(MIN_TOLERANCE..=MAX_TOLERANCE).contains(&tolerance) {
@@ -1211,11 +1251,9 @@ pub fn required_samples_for_zero_mismatch(
     let required = numerator / denominator;
 
     if !required.is_finite() || required < 0.0 {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "required sample calculation overflowed or became non-finite",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "required sample calculation overflowed or became non-finite",
+        });
     }
 
     if required >= u64::MAX as f64 {
@@ -1235,23 +1273,27 @@ pub fn required_samples_for_zero_mismatch(
 ///
 /// This is exposed so future verification modules can use exactly the same
 /// statistical convention without duplicating the formula.
+///
+/// # Errors
+///
+/// Returns a [`StochasticVerificationError`] in these cases: the caller supplied an invalid sample count; the statistical calculation could not produce a valid finite result; a numerical value was non-finite; verification configuration is invalid.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn hoeffding_upper_bound(
     samples: u64,
     mismatches: u64,
     confidence: f64,
 ) -> Result<f64, StochasticVerificationError> {
     if samples == 0 {
-        return Err(StochasticVerificationError::InvalidSampleCount {
-            value: samples,
-        });
+        return Err(StochasticVerificationError::InvalidSampleCount { value: samples });
     }
 
     if mismatches > samples {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "mismatch count exceeds sample count",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "mismatch count exceeds sample count",
+        });
     }
 
     if !confidence.is_finite() {
@@ -1274,11 +1316,9 @@ pub fn hoeffding_upper_bound(
     let radius = ((1.0 / alpha).ln() / (2.0 * samples as f64)).sqrt();
 
     if !radius.is_finite() {
-        return Err(
-            StochasticVerificationError::StatisticalCalculationFailure {
-                reason: "confidence radius is non-finite",
-            },
-        );
+        return Err(StochasticVerificationError::StatisticalCalculationFailure {
+            reason: "confidence radius is non-finite",
+        });
     }
 
     Ok((empirical + radius).min(1.0))
@@ -1310,7 +1350,9 @@ mod tests {
 
     #[test]
     fn production_configuration_is_valid() {
-        assert!(StochasticVerificationConfig::production().validate().is_ok());
+        assert!(StochasticVerificationConfig::production()
+            .validate()
+            .is_ok());
     }
 
     #[test]
@@ -1463,9 +1505,7 @@ mod tests {
         let verifier = StochasticVerifier::new(config).unwrap();
 
         let mut evaluator = ClosureEvaluator::new(
-            |_trial, _rng| -> Result<VerificationObservation, TestError> {
-                Err(TestError)
-            },
+            |_trial, _rng| -> Result<VerificationObservation, TestError> { Err(TestError) },
         );
 
         let result = verifier.verify(&mut evaluator);
@@ -1506,32 +1546,28 @@ mod tests {
 
     #[test]
     fn observation_rejects_non_finite_discrepancy() {
-        let observation =
-            VerificationObservation::with_discrepancy(true, f64::NAN);
+        let observation = VerificationObservation::with_discrepancy(true, f64::NAN);
 
         assert!(observation.validate().is_err());
     }
 
     #[test]
     fn observation_rejects_out_of_range_discrepancy() {
-        let observation =
-            VerificationObservation::with_discrepancy(true, 1.1);
+        let observation = VerificationObservation::with_discrepancy(true, 1.1);
 
         assert!(observation.validate().is_err());
     }
 
     #[test]
     fn statistical_summary_requires_matching_counts() {
-        let result =
-            StatisticalSummary::from_counts(10, 9, 0, 0.95, 0.1);
+        let result = StatisticalSummary::from_counts(10, 9, 0, 0.95, 0.1);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn statistical_summary_reports_empirical_rate() {
-        let summary =
-            StatisticalSummary::from_counts(100, 90, 10, 0.95, 0.2).unwrap();
+        let summary = StatisticalSummary::from_counts(100, 90, 10, 0.95, 0.2).unwrap();
 
         assert!((summary.empirical_mismatch_rate - 0.1).abs() < 1e-12);
         assert!(summary.upper_mismatch_bound >= 0.1);

@@ -704,6 +704,12 @@
  * `qualifiedName` remains owned by the canonical name/path subsystem.
  */
 
+parser grammar CompileProfiles;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 compileProfile
     : PROFILE identifier compileProfileInheritance? compileProfileBody
     ;
@@ -787,7 +793,7 @@ compileProfileMember
  */
 
 compileProfileReference
-    : USE_PROFILE qualifiedName SEMI?
+    : USE_PROFILE qualifiedName SEMICOLON?
     ;
 
 
@@ -986,7 +992,7 @@ compileProfileTarget
 compileProfileOption
     : OPTION identifier
       (ASSIGN expression)?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1007,7 +1013,7 @@ compileProfileProperty
     : compileProfilePropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1034,7 +1040,7 @@ compileProfilePropertyEntry
     : compileProfilePropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

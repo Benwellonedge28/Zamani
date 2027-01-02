@@ -6,13 +6,13 @@
 //! # Architectural position
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //!                 │
 //!                 ▼
 //!       optimization::local::peephole
 //!                 │
 //!                 ▼
-//!       canonical QuantumCircuit
+//!       canonical GateCircuit
 //! ```
 //!
 //! This module deliberately does NOT define another quantum IR.
@@ -22,7 +22,7 @@
 //! - `crate::quantum::ir::Gate`
 //! - `crate::quantum::ir::GateKind`
 //! - `crate::quantum::ir::Parameter`
-//! - `crate::quantum::ir::QuantumCircuit`
+//! - `GateCircuit`
 //!
 //! # Responsibilities
 //!
@@ -113,7 +113,7 @@
 //!
 //! ## `circuit.rs`
 //!
-//! Uses the canonical `QuantumCircuit` mutation API. No mutable operation
+//! Uses the canonical `GateCircuit` mutation API. No mutable operation
 //! slice is required.
 //!
 //! ## `ir/gate.rs`
@@ -174,33 +174,17 @@
 #![forbid(unsafe_code)]
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-};
+use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
 use super::super::errors::{
-    OptimizationError,
-    OptimizationLocation,
-    OptimizationStage,
-    PassIdentifier,
+    OptimizationError, OptimizationLocation, OptimizationStage, PassIdentifier,
 };
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassEffects,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassMetadataError,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
+    PassExecutionPolicy, PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -246,22 +230,6 @@ enum Rewrite {
     },
 }
 
-impl Rewrite {
-    fn start(&self) -> usize {
-        match self {
-            Self::Remove { start, .. } => *start,
-            Self::Replace { start, .. } => *start,
-        }
-    }
-
-    fn rule(&self) -> &'static str {
-        match self {
-            Self::Remove { rule, .. } => rule,
-            Self::Replace { rule, .. } => rule,
-        }
-    }
-}
-
 // =============================================================================
 // Pass
 // =============================================================================
@@ -281,40 +249,41 @@ impl PeepholePass {
     /// Metadata construction is fallible because the global optimization
     /// contract intentionally validates identifiers rather than relying on
     /// unchecked string constants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A pass identifier could not be constructed by the canonical error identifier layer; or when `from_static`, `with_description` or `validate` fails.
     pub fn new() -> Result<Self, PassMetadataError> {
-        let pass_id = PassIdentifier::from_static(PASS_ID)
-            .map_err(|error| PassMetadataError::InvalidPassIdentifier {
+        let pass_id = PassIdentifier::from_static(PASS_ID).map_err(|error| {
+            PassMetadataError::InvalidPassIdentifier {
                 message: error.to_string(),
-            })?;
+            }
+        })?;
 
-        let metadata = PassMetadata::new(
-            pass_id,
-            PASS_NAME,
-            PassKind::LocalRewrite,
-        )?
-        .with_description(
-            "Applies bounded exact local quantum-circuit peephole rewrites \
+        let metadata = PassMetadata::new(pass_id, PASS_NAME, PassKind::LocalRewrite)?
+            .with_description(
+                "Applies bounded exact local quantum-circuit peephole rewrites \
              over the canonical Zamani Quantum IR.",
-        )?
-        .with_scope(PassScope::LocalWindow)
-        .with_complexity(PassComplexity::Linear)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_capabilities([
-            PassCapability::RemovesOperations,
-            PassCapability::ReplacesOperations,
-            PassCapability::FusesOperations,
-            PassCapability::ChangesGateCount,
-            PassCapability::ChangesTwoQubitCount,
-            PassCapability::ChangesDepth,
-            PassCapability::ChangesParameters,
-        ])
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .requires_target(false)
-        .requires_verification(false)
-        .fixed_point_safe(true);
+            )?
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Linear)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_capabilities([
+                PassCapability::RemovesOperations,
+                PassCapability::ReplacesOperations,
+                PassCapability::FusesOperations,
+                PassCapability::ChangesGateCount,
+                PassCapability::ChangesTwoQubitCount,
+                PassCapability::ChangesDepth,
+                PassCapability::ChangesParameters,
+            ])
+            .with_semantic_preservation(true)
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
@@ -322,11 +291,13 @@ impl PeepholePass {
     }
 
     /// Returns the stable pass identifier.
+    #[must_use]
     pub const fn pass_id() -> &'static str {
         PASS_ID
     }
 
     /// Returns the maximum local pattern width.
+    #[must_use]
     pub const fn max_pattern_width() -> usize {
         MAX_PATTERN_WIDTH
     }
@@ -336,11 +307,18 @@ impl PeepholePass {
     /// This convenience API is useful for unit tests and specialized compiler
     /// integrations. Production compiler pipelines should normally invoke the
     /// `OptimizationPass` implementation instead.
-    pub fn optimize(
-        &self,
-        circuit: &mut QuantumCircuit,
-    ) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
@@ -350,10 +328,15 @@ impl PeepholePass {
     /// This is deliberately private to the mutation pipeline because the
     /// rewrite representation contains canonical `Gate` values rather than
     /// exposing an optimizer-specific IR.
-    fn discover_rewrites(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<Vec<Rewrite>, OptimizationError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn discover_rewrites(&self, circuit: &GateCircuit) -> Result<Vec<Rewrite>, OptimizationError> {
         let operations = circuit.operations();
 
         let mut rewrites = Vec::new();
@@ -387,22 +370,16 @@ impl PeepholePass {
             }
 
             if index + 1 < operations.len() {
-                if let Some(rewrite) = two_gate_rewrite(
-                    circuit,
-                    index,
-                    &operations[index],
-                    &operations[index + 1],
-                )? {
+                if let Some(rewrite) =
+                    two_gate_rewrite(circuit, index, &operations[index], &operations[index + 1])?
+                {
                     rewrites.push(rewrite);
                     index += 2;
                     continue;
                 }
             }
 
-            if let Some(rewrite) = one_gate_rewrite(
-                index,
-                current,
-            )? {
+            if let Some(rewrite) = one_gate_rewrite(index, current)? {
                 rewrites.push(rewrite);
                 index += 1;
                 continue;
@@ -418,40 +395,35 @@ impl PeepholePass {
     ///
     /// All edits are applied from highest index to lowest index, so deleting or
     /// replacing operations cannot invalidate the indices of earlier edits.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn apply_rewrites(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         rewrites: &[Rewrite],
     ) -> Result<AppliedStatistics, OptimizationError> {
         let mut statistics = AppliedStatistics::default();
 
         for rewrite in rewrites.iter().rev() {
             match rewrite {
-                Rewrite::Remove {
-                    start,
-                    count,
-                    rule,
-                } => {
+                Rewrite::Remove { start, count, rule } => {
                     let end = start
                         .checked_add(*count)
-                        .ok_or_else(|| {
-                            invariant_error(
-                                "peephole rewrite index overflow",
-                            )
-                        })?;
+                        .ok_or_else(|| invariant_error("peephole rewrite index overflow"))?;
 
                     if end > circuit.len() {
-                        return Err(
-                            invariant_error(
-                                "peephole rewrite references an \
+                        return Err(invariant_error(
+                            "peephole rewrite references an \
                                  operation outside the circuit",
-                            )
-                            .with_location(
-                                OptimizationLocation::new()
-                                    .operation(*start),
-                            )
-                            .with_rule_identifier(rule),
-                        );
+                        )
+                        .with_location(OptimizationLocation::new().operation(*start))
+                        .with_rule_identifier(*rule));
                     }
 
                     // Remove from the end of the local region first.
@@ -464,20 +436,14 @@ impl PeepholePass {
                                      {error}"
                                 ),
                             )
-                            .with_location(
-                                OptimizationLocation::new()
-                                    .operation(index),
-                            )
-                            .with_rule_identifier(rule)
+                            .with_location(OptimizationLocation::new().operation(index))
+                            .with_rule_identifier(*rule)
                         })?;
                     }
 
-                    statistics.removed = statistics
-                        .removed
-                        .saturating_add(*count as u64);
+                    statistics.removed = statistics.removed.saturating_add(*count as u64);
 
-                    statistics.rewrites =
-                        statistics.rewrites.saturating_add(1);
+                    statistics.rewrites = statistics.rewrites.saturating_add(1);
                 }
 
                 Rewrite::Replace {
@@ -487,79 +453,49 @@ impl PeepholePass {
                     rule,
                 } => {
                     let end = start
-                        .checked_add(
-                            remove_after.saturating_add(1),
-                        )
-                        .ok_or_else(|| {
-                            invariant_error(
-                                "peephole replacement index overflow",
-                            )
-                        })?;
+                        .checked_add(remove_after.saturating_add(1))
+                        .ok_or_else(|| invariant_error("peephole replacement index overflow"))?;
 
                     if end > circuit.len() {
-                        return Err(
-                            invariant_error(
-                                "peephole replacement references an \
+                        return Err(invariant_error(
+                            "peephole replacement references an \
                                  operation outside the circuit",
-                            )
-                            .with_location(
-                                OptimizationLocation::new()
-                                    .operation(*start),
-                            )
-                            .with_rule_identifier(rule),
-                        );
+                        )
+                        .with_location(OptimizationLocation::new().operation(*start))
+                        .with_rule_identifier(*rule));
                     }
 
-                    circuit
-                        .replace(*start, gate.clone())
-                        .map_err(|error| {
+                    circuit.replace(*start, gate.clone()).map_err(|error| {
+                        OptimizationError::invalid_rewrite(
+                            OptimizationStage::Rewrite,
+                            format!(
+                                "failed to replace operation {start}: \
+                                     {error}"
+                            ),
+                        )
+                        .with_location(OptimizationLocation::new().operation(*start))
+                        .with_rule_identifier(*rule)
+                    })?;
+
+                    for index in ((*start + 1)..end).rev() {
+                        circuit.remove(index).map_err(|error| {
                             OptimizationError::invalid_rewrite(
                                 OptimizationStage::Rewrite,
                                 format!(
-                                    "failed to replace operation {start}: \
-                                     {error}"
+                                    "failed to remove operation \
+                                         {index}: {error}"
                                 ),
                             )
-                            .with_location(
-                                OptimizationLocation::new()
-                                    .operation(*start),
-                            )
-                            .with_rule_identifier(rule)
+                            .with_location(OptimizationLocation::new().operation(index))
+                            .with_rule_identifier(*rule)
                         })?;
-
-                    for index in
-                        ((*start + 1)..end).rev()
-                    {
-                        circuit.remove(index).map_err(
-                            |error| {
-                                OptimizationError::invalid_rewrite(
-                                    OptimizationStage::Rewrite,
-                                    format!(
-                                        "failed to remove operation \
-                                         {index}: {error}"
-                                    ),
-                                )
-                                .with_location(
-                                    OptimizationLocation::new()
-                                        .operation(index),
-                                )
-                                .with_rule_identifier(rule)
-                            },
-                        )?;
                     }
 
-                    statistics.removed = statistics
-                        .removed
-                        .saturating_add(
-                            *remove_after as u64,
-                        );
+                    statistics.removed = statistics.removed.saturating_add(*remove_after as u64);
 
-                    statistics.replaced = statistics
-                        .replaced
-                        .saturating_add(1);
+                    statistics.replaced = statistics.replaced.saturating_add(1);
 
-                    statistics.rewrites =
-                        statistics.rewrites.saturating_add(1);
+                    statistics.rewrites = statistics.rewrites.saturating_add(1);
                 }
             }
         }
@@ -573,9 +509,13 @@ impl OptimizationPass for PeepholePass {
         &self.metadata
     }
 
+    #[allow(
+        clippy::branches_sharing_code,
+        reason = "the branches mirror each other for clarity"
+    )]
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         _context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let operations_before = checked_u64(
@@ -594,10 +534,7 @@ impl OptimizationPass for PeepholePass {
         })?;
 
         if circuit.is_empty() {
-            return Ok(PassOutcome::unchanged(
-                operations_before,
-                operations_before,
-            ));
+            return Ok(PassOutcome::unchanged(operations_before, operations_before));
         }
 
         let rewrites = self.discover_rewrites(circuit)?;
@@ -609,8 +546,7 @@ impl OptimizationPass for PeepholePass {
             ));
         }
 
-        let statistics =
-            self.apply_rewrites(circuit, &rewrites)?;
+        let statistics = self.apply_rewrites(circuit, &rewrites)?;
 
         circuit.validate().map_err(|error| {
             OptimizationError::rewrite_postcondition_failed(
@@ -622,10 +558,8 @@ impl OptimizationPass for PeepholePass {
             )
         })?;
 
-        let operations_after = checked_u64(
-            circuit.len(),
-            "peephole operation count after optimization",
-        )?;
+        let operations_after =
+            checked_u64(circuit.len(), "peephole operation count after optimization")?;
 
         let change = if operations_after < operations_before {
             PassChange::Changed
@@ -636,23 +570,12 @@ impl OptimizationPass for PeepholePass {
             PassChange::Changed
         };
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_change(change)
-            .with_operations_removed(
-                statistics.removed,
-            )
-            .with_operations_replaced(
-                statistics.replaced,
-            )
-            .with_rewrites(
-                statistics.rewrites,
-            )
-            .with_iterations(1),
-        )
+            .with_operations_removed(statistics.removed)
+            .with_operations_replaced(statistics.replaced)
+            .with_rewrites(statistics.rewrites)
+            .with_iterations(1))
     }
 
     fn execution_policy(&self) -> PassExecutionPolicy {
@@ -675,10 +598,15 @@ struct AppliedStatistics {
 // One-operation rewrites
 // =============================================================================
 
-fn one_gate_rewrite(
-    index: usize,
-    gate: &Gate,
-) -> Result<Option<Rewrite>, OptimizationError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn one_gate_rewrite(index: usize, gate: &Gate) -> Result<Option<Rewrite>, OptimizationError> {
     if is_semantic_boundary(gate) {
         return Ok(None);
     }
@@ -698,15 +626,17 @@ fn one_gate_rewrite(
 // Two-operation rewrites
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn two_gate_rewrite(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     index: usize,
     first: &Gate,
     second: &Gate,
 ) -> Result<Option<Rewrite>, OptimizationError> {
-    if is_semantic_boundary(first)
-        || is_semantic_boundary(second)
-    {
+    if is_semantic_boundary(first) || is_semantic_boundary(second) {
         return Ok(None);
     }
 
@@ -717,9 +647,7 @@ fn two_gate_rewrite(
     }
 
     // Identity elimination.
-    if first.kind() == GateKind::I
-        || second.kind() == GateKind::I
-    {
+    if first.kind() == GateKind::I || second.kind() == GateKind::I {
         let start = if first.kind() == GateKind::I {
             index
         } else {
@@ -748,10 +676,8 @@ fn two_gate_rewrite(
     }
 
     // Explicit inverse pairs.
-    if are_inverse(
-        first.kind(),
-        second.kind(),
-    ) && first.parameters().is_empty()
+    if are_inverse(first.kind(), second.kind())
+        && first.parameters().is_empty()
         && second.parameters().is_empty()
     {
         return Ok(Some(Rewrite::Remove {
@@ -762,20 +688,9 @@ fn two_gate_rewrite(
     }
 
     // Same-axis parameterized rotations.
-    if first.kind() == second.kind()
-        && is_fusable_rotation(first.kind())
-    {
-        if let Some(parameter) =
-            combine_parameters(
-                first.parameters(),
-                second.parameters(),
-            )?
-        {
-            let replacement = rebuild_single_parameter_gate(
-                circuit,
-                first,
-                parameter,
-            )?;
+    if first.kind() == second.kind() && is_fusable_rotation(first.kind()) {
+        if let Some(parameter) = combine_parameters(first.parameters(), second.parameters())? {
+            let replacement = rebuild_single_parameter_gate(circuit, first, parameter)?;
 
             return Ok(Some(Rewrite::Replace {
                 start: index,
@@ -793,17 +708,22 @@ fn two_gate_rewrite(
 // Three-operation rewrites
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn three_gate_rewrite(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     index: usize,
     first: &Gate,
     second: &Gate,
     third: &Gate,
 ) -> Result<Option<Rewrite>, OptimizationError> {
-    if is_semantic_boundary(first)
-        || is_semantic_boundary(second)
-        || is_semantic_boundary(third)
-    {
+    if is_semantic_boundary(first) || is_semantic_boundary(second) || is_semantic_boundary(third) {
         return Ok(None);
     }
 
@@ -985,10 +905,7 @@ fn three_gate_rewrite(
         let gate = make_gate(
             circuit,
             GateKind::CX,
-            vec![
-                second.qubits()[1],
-                second.qubits()[0],
-            ],
+            vec![second.qubits()[1], second.qubits()[0]],
             Vec::new(),
             None,
             None,
@@ -1013,34 +930,28 @@ fn three_gate_rewrite(
 ///
 /// All generated gates pass through the circuit's own validation path, so a
 /// future IR invariant cannot be bypassed by this optimization pass.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn make_gate(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     kind: GateKind,
     qubits: Vec<QubitId>,
     parameters: Vec<Parameter>,
     classical_target: Option<usize>,
-    measurement: Option<
-        crate::quantum::ir::measurement::Measurement,
-    >,
+    measurement: Option<crate::quantum::ir::measurement::Measurement>,
 ) -> Result<Gate, OptimizationError> {
-    let gate = Gate::new(
-        kind,
-        qubits,
-        parameters,
-        classical_target,
-        measurement,
-    )
-    .map_err(|error| {
-        OptimizationError::invalid_rewrite(
-            OptimizationStage::Rewrite,
-            format!(
-                "peephole rule produced an invalid gate: {error}"
-            ),
-        )
-    })?;
+    let gate =
+        Gate::new(kind, qubits, parameters, classical_target, measurement).map_err(|error| {
+            OptimizationError::invalid_rewrite(
+                OptimizationStage::Rewrite,
+                format!("peephole rule produced an invalid gate: {error}"),
+            )
+        })?;
 
     circuit
-        .validate_gate(&gate)
+        .validate_gate_at(circuit.len(), &gate)
         .map_err(|error| {
             OptimizationError::invalid_rewrite(
                 OptimizationStage::Rewrite,
@@ -1067,6 +978,10 @@ fn make_gate(
 /// ```
 ///
 /// No numerical approximation is introduced.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn combine_parameters(
     first: &[Parameter],
     second: &[Parameter],
@@ -1075,11 +990,10 @@ fn combine_parameters(
         return Ok(None);
     }
 
-    let expression =
-        ParameterExpression::Add(
-            Box::new(first[0].clone()),
-            Box::new(second[0].clone()),
-        );
+    let expression = ParameterExpression::Add(
+        Box::new(ParameterExpression::from(first[0].clone())),
+        Box::new(ParameterExpression::from(second[0].clone())),
+    );
 
     Parameter::expression(expression)
         .map(Some)
@@ -1095,8 +1009,12 @@ fn combine_parameters(
 }
 
 /// Rebuilds a single-parameter gate while preserving its canonical qubits.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn rebuild_single_parameter_gate(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     source: &Gate,
     parameter: Parameter,
 ) -> Result<Gate, OptimizationError> {
@@ -1114,22 +1032,14 @@ fn rebuild_single_parameter_gate(
 // Gate classification
 // =============================================================================
 
-fn is_fusable_rotation(
-    kind: GateKind,
-) -> bool {
+const fn is_fusable_rotation(kind: GateKind) -> bool {
     matches!(
         kind,
-        GateKind::RX
-            | GateKind::RY
-            | GateKind::RZ
-            | GateKind::Phase
+        GateKind::RX | GateKind::RY | GateKind::RZ | GateKind::Phase
     )
 }
 
-fn are_inverse(
-    first: GateKind,
-    second: GateKind,
-) -> bool {
+const fn are_inverse(first: GateKind, second: GateKind) -> bool {
     matches!(
         (first, second),
         (GateKind::S, GateKind::Sdg)
@@ -1141,19 +1051,11 @@ fn are_inverse(
     )
 }
 
-fn is_single_qubit_kind(
-    gate: &Gate,
-    kind: GateKind,
-) -> bool {
-    gate.kind() == kind
-        && gate.qubits().len() == 1
-        && gate.parameters().is_empty()
+fn is_single_qubit_kind(gate: &Gate, kind: GateKind) -> bool {
+    gate.kind() == kind && gate.qubits().len() == 1 && gate.parameters().is_empty()
 }
 
-fn same_qubit(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn same_qubit(first: &Gate, second: &Gate) -> bool {
     first.qubits().len() == 1
         && second.qubits().len() == 1
         && first.qubits()[0] == second.qubits()[0]
@@ -1163,68 +1065,27 @@ fn same_qubit(
 // Semantic boundaries
 // =============================================================================
 
-fn is_semantic_boundary(
-    gate: &Gate,
-) -> bool {
-    gate.is_measurement()
-        || gate.is_reset()
-        || gate.is_barrier()
+const fn is_semantic_boundary(gate: &Gate) -> bool {
+    gate.is_measurement() || gate.is_reset() || gate.is_barrier()
 }
 
 // =============================================================================
 // Error helpers
 // =============================================================================
 
-fn invariant_error(
-    message: &'static str,
-) -> OptimizationError {
-    OptimizationError::invariant(
-        OptimizationStage::Rewrite,
-        message,
-        None,
-    )
-}
-
-/// Adds a stable rule identifier to an optimization error.
-///
-/// `OptimizationError::with_rule` requires the canonical `RuleIdentifier`.
-fn with_rule_identifier(
-    error: OptimizationError,
-    rule: &'static str,
-) -> OptimizationError {
-    match crate::quantum::optimization::errors::RuleIdentifier::new(
-        rule,
-    ) {
-        Ok(identifier) => error.with_rule(identifier),
-        Err(_) => error,
-    }
-}
-
-/// Extension methods used internally to keep rewrite diagnostics concise.
-trait OptimizationErrorRuleExt {
-    fn with_rule_identifier(
-        self,
-        rule: &'static str,
-    ) -> OptimizationError;
-}
-
-impl OptimizationErrorRuleExt for OptimizationError {
-    fn with_rule_identifier(
-        self,
-        rule: &'static str,
-    ) -> OptimizationError {
-        with_rule_identifier(self, rule)
-    }
+fn invariant_error(message: &'static str) -> OptimizationError {
+    OptimizationError::invariant(OptimizationStage::Rewrite, message, None)
 }
 
 // =============================================================================
 // Integer conversion
 // =============================================================================
 
-fn checked_u64(
-    value: usize,
-    calculation: &'static str,
-) -> Result<u64, OptimizationError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn checked_u64(value: usize, calculation: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::invariant(
             OptimizationStage::Rewrite,
@@ -1242,17 +1103,10 @@ fn checked_u64(
 mod tests {
     use super::*;
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -1260,47 +1114,26 @@ mod tests {
         .expect("test gate must be valid")
     }
 
-    fn rotation(
-        kind: GateKind,
-        qubit: usize,
-        angle: f64,
-    ) -> Gate {
+    fn rotation(kind: GateKind, qubit: usize, angle: f64) -> Gate {
         Gate::new(
             kind,
             vec![QubitId::new(qubit)],
-            vec![
-                Parameter::constant(angle)
-                    .expect("finite test angle"),
-            ],
+            vec![Parameter::constant(angle).expect("finite test angle")],
             None,
             None,
         )
         .expect("test rotation must be valid")
     }
 
-    fn circuit(
-        qubits: usize,
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        QuantumCircuit::from_operations(
-            qubits,
-            0,
-            gates,
-        )
-        .expect("test circuit must be valid")
+    fn circuit(qubits: usize, gates: Vec<Gate>) -> GateCircuit {
+        GateCircuit::from_operations(qubits, 0, gates).expect("test circuit must be valid")
     }
 
     #[test]
     fn identity_is_removed() {
-        let mut circuit = circuit(
-            1,
-            vec![
-                gate(GateKind::I, &[0]),
-            ],
-        );
+        let mut circuit = circuit(1, vec![gate(GateKind::I, &[0])]);
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         let outcome = pass
             .optimize(&mut circuit)
@@ -1312,16 +1145,9 @@ mod tests {
 
     #[test]
     fn self_inverse_pair_is_removed() {
-        let mut circuit = circuit(
-            1,
-            vec![
-                gate(GateKind::H, &[0]),
-                gate(GateKind::H, &[0]),
-            ],
-        );
+        let mut circuit = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1331,16 +1157,9 @@ mod tests {
 
     #[test]
     fn explicit_inverse_pair_is_removed() {
-        let mut circuit = circuit(
-            1,
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::Tdg, &[0]),
-            ],
-        );
+        let mut circuit = circuit(1, vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])]);
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1358,22 +1177,21 @@ mod tests {
             ],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
 
-        let parameter =
-            circuit.get(0)
-                .expect("fused gate must exist")
-                .parameters()
-                .first()
-                .expect("fused parameter must exist");
+        let parameter = circuit
+            .get(0)
+            .expect("fused gate must exist")
+            .parameters()
+            .first()
+            .expect("fused parameter must exist");
 
-        assert!(parameter.is_symbolic() == false);
+        assert!(!parameter.is_symbolic());
     }
 
     #[test]
@@ -1387,17 +1205,13 @@ mod tests {
             ],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
-        assert_eq!(
-            circuit.get(0).expect("gate exists").kind(),
-            GateKind::Z
-        );
+        assert_eq!(circuit.get(0).expect("gate exists").kind(), GateKind::Z);
     }
 
     #[test]
@@ -1411,17 +1225,13 @@ mod tests {
             ],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
-        assert_eq!(
-            circuit.get(0).expect("gate exists").kind(),
-            GateKind::X
-        );
+        assert_eq!(circuit.get(0).expect("gate exists").kind(), GateKind::X);
     }
 
     #[test]
@@ -1435,17 +1245,13 @@ mod tests {
             ],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
 
         assert_eq!(circuit.len(), 1);
-        assert_eq!(
-            circuit.get(0).expect("gate exists").kind(),
-            GateKind::Y
-        );
+        assert_eq!(circuit.get(0).expect("gate exists").kind(), GateKind::Y);
     }
 
     #[test]
@@ -1456,9 +1262,7 @@ mod tests {
         // The boundary predicate itself is separately covered by the canonical
         // GateKind semantics. The peephole pass never attempts to reorder or
         // remove measurements.
-        assert!(is_semantic_boundary(
-            &gate(GateKind::Barrier, &[0])
-        ));
+        assert!(is_semantic_boundary(&gate(GateKind::Barrier, &[0])));
     }
 
     #[test]
@@ -1472,8 +1276,7 @@ mod tests {
             ],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1483,16 +1286,9 @@ mod tests {
 
     #[test]
     fn different_qubits_are_not_cancelled() {
-        let mut circuit = circuit(
-            2,
-            vec![
-                gate(GateKind::X, &[0]),
-                gate(GateKind::X, &[1]),
-            ],
-        );
+        let mut circuit = circuit(2, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[1])]);
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1504,14 +1300,10 @@ mod tests {
     fn cnot_pair_is_cancelled() {
         let mut circuit = circuit(
             2,
-            vec![
-                gate(GateKind::CX, &[0, 1]),
-                gate(GateKind::CX, &[0, 1]),
-            ],
+            vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1523,14 +1315,10 @@ mod tests {
     fn swap_pair_is_cancelled() {
         let mut circuit = circuit(
             2,
-            vec![
-                gate(GateKind::SWAP, &[0, 1]),
-                gate(GateKind::SWAP, &[0, 1]),
-            ],
+            vec![gate(GateKind::SWAP, &[0, 1]), gate(GateKind::SWAP, &[0, 1])],
         );
 
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
         pass.optimize(&mut circuit)
             .expect("optimization must succeed");
@@ -1540,30 +1328,17 @@ mod tests {
 
     #[test]
     fn pass_is_deterministic() {
-        let pass =
-            PeepholePass::new().expect("metadata must be valid");
+        let pass = PeepholePass::new().expect("metadata must be valid");
 
-        assert_eq!(
-            pass.determinism(),
-            PassDeterminism::Deterministic
-        );
+        assert_eq!(pass.determinism(), PassDeterminism::Deterministic);
 
-        assert_eq!(
-            pass.complexity(),
-            PassComplexity::Linear
-        );
+        assert_eq!(pass.complexity(), PassComplexity::Linear);
 
-        assert_eq!(
-            pass.scope(),
-            PassScope::LocalWindow
-        );
+        assert_eq!(pass.scope(), PassScope::LocalWindow);
     }
 
     #[test]
     fn pattern_width_is_bounded() {
-        assert_eq!(
-            PeepholePass::max_pattern_width(),
-            3
-        );
+        assert_eq!(PeepholePass::max_pattern_width(), 3);
     }
 }

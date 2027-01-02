@@ -135,18 +135,8 @@
 //! No change to `core::metric` is required by this file.
 
 use crate::quantum::benchmarking::core::metric::{
-    ConfidenceMethod,
-    FiniteF64,
-    Metric,
-    MetricConfidence,
-    MetricDirection,
-    MetricError,
-    MetricKind,
-    MetricMetadata,
-    MetricQuality,
-    MetricResult,
+    Metric, MetricConfidence, MetricError, MetricKind, MetricMetadata, MetricQuality, MetricResult,
     MetricUnit,
-    ProvenanceRef,
 };
 
 /// Mathematical constants used by this module.
@@ -214,18 +204,20 @@ pub struct GateErrorMetrics {
 
 impl GateErrorMetrics {
     /// Creates average-gate-fidelity and gate-infidelity metrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when the input is invalid.
     pub fn from_average_gate_fidelity(fidelity: f64) -> MetricResult<Self> {
-        Self::from_average_gate_fidelity_with_metadata(
-            fidelity,
-            None,
-            None,
-            None,
-            None,
-        )
+        Self::from_average_gate_fidelity_with_metadata(fidelity, None, None, None, None)
     }
 
     /// Creates average-gate-fidelity and gate-infidelity metrics while
     /// preserving experimental context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetricError`] when `build_metric` or `transform_complement_confidence` fails.
     pub fn from_average_gate_fidelity_with_metadata(
         fidelity: f64,
         uncertainty: Option<f64>,
@@ -245,13 +237,10 @@ impl GateErrorMetrics {
             sample_count,
             None,
             circuit_count,
-            vec![
-                metadata(SOURCE_METRIC_KEY, "average_gate_fidelity")?,
-            ],
+            vec![metadata(SOURCE_METRIC_KEY, "average_gate_fidelity")?],
         )?;
 
-        let transformed_confidence =
-            transform_complement_confidence(confidence)?;
+        let transformed_confidence = transform_complement_confidence(confidence)?;
 
         let transformed_uncertainty =
             uncertainty.map(|value| validate_uncertainty(value, "uncertainty"));
@@ -288,6 +277,10 @@ impl GateErrorMetrics {
 ///
 /// This function is purely mathematical. It does not imply a particular
 /// experimental protocol.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `metadata` fails.
 pub fn gate_infidelity_from_average_gate_fidelity(
     average_gate_fidelity: f64,
 ) -> MetricResult<Metric> {
@@ -316,9 +309,11 @@ pub fn gate_infidelity_from_average_gate_fidelity(
 /// ```text
 /// average_gate_fidelity = 1 - gate_infidelity
 /// ```
-pub fn average_gate_fidelity_from_gate_infidelity(
-    gate_infidelity: f64,
-) -> MetricResult<Metric> {
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `metadata` fails.
+pub fn average_gate_fidelity_from_gate_infidelity(gate_infidelity: f64) -> MetricResult<Metric> {
     let value = ValidatedProbability::new(gate_infidelity)?;
 
     build_metric(
@@ -344,9 +339,11 @@ pub fn average_gate_fidelity_from_gate_infidelity(
 /// ```text
 /// process_infidelity = 1 - process_fidelity
 /// ```
-pub fn process_infidelity_from_process_fidelity(
-    process_fidelity: f64,
-) -> MetricResult<Metric> {
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `metadata` fails.
+pub fn process_infidelity_from_process_fidelity(process_fidelity: f64) -> MetricResult<Metric> {
     let value = ValidatedProbability::new(process_fidelity)?;
 
     build_metric(
@@ -372,9 +369,11 @@ pub fn process_infidelity_from_process_fidelity(
 /// ```text
 /// cycle_error = 1 - cycle_fidelity
 /// ```
-pub fn cycle_error_from_cycle_fidelity(
-    cycle_fidelity: f64,
-) -> MetricResult<Metric> {
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `metadata` fails.
+pub fn cycle_error_from_cycle_fidelity(cycle_fidelity: f64) -> MetricResult<Metric> {
     let value = ValidatedProbability::new(cycle_fidelity)?;
 
     build_metric(
@@ -403,9 +402,11 @@ pub fn cycle_error_from_cycle_fidelity(
 ///
 /// For protocol-specific quantities, prefer one of the explicitly named
 /// functions in this module.
-pub fn error_rate_from_fidelity(
-    fidelity: f64,
-) -> MetricResult<Metric> {
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `metadata` fails.
+pub fn error_rate_from_fidelity(fidelity: f64) -> MetricResult<Metric> {
     let value = ValidatedProbability::new(fidelity)?;
 
     build_metric(
@@ -445,6 +446,14 @@ pub fn error_rate_from_fidelity(
 ///
 /// The caller must provide the actual dimension because this module must not
 /// make assumptions about the physical system.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `validate_dimension`, `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn average_gate_fidelity_from_entanglement_fidelity(
     entanglement_fidelity: f64,
     dimension: u64,
@@ -454,7 +463,7 @@ pub fn average_gate_fidelity_from_entanglement_fidelity(
     let fidelity = ValidatedProbability::new(entanglement_fidelity)?;
 
     let d = dimension as f64;
-    let average = (d * fidelity.value() + ONE) / (d + ONE);
+    let average = d.mul_add(fidelity.value(), ONE) / (d + ONE);
 
     validate_unit_interval(average)?;
 
@@ -471,7 +480,10 @@ pub fn average_gate_fidelity_from_entanglement_fidelity(
         vec![
             metadata(DERIVED_FROM_KEY, "entanglement_fidelity")?,
             metadata(DIMENSION_KEY, dimension.to_string())?,
-            metadata(MODEL_KEY, "average_gate_fidelity_from_entanglement_fidelity")?,
+            metadata(
+                MODEL_KEY,
+                "average_gate_fidelity_from_entanglement_fidelity",
+            )?,
             metadata(MODEL_VERSION_KEY, MODEL_VERSION)?,
         ],
     )
@@ -485,6 +497,14 @@ pub fn average_gate_fidelity_from_entanglement_fidelity(
 ///
 /// The conversion is only valid for a d-dimensional channel under the
 /// standard fidelity relationship.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `validate_dimension`, `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn entanglement_fidelity_from_average_gate_fidelity(
     average_gate_fidelity: f64,
     dimension: u64,
@@ -494,7 +514,7 @@ pub fn entanglement_fidelity_from_average_gate_fidelity(
     let fidelity = ValidatedProbability::new(average_gate_fidelity)?;
 
     let d = dimension as f64;
-    let entanglement = ((d + ONE) * fidelity.value() - ONE) / d;
+    let entanglement = (d + ONE).mul_add(fidelity.value(), -ONE) / d;
 
     validate_unit_interval(entanglement)?;
 
@@ -511,7 +531,10 @@ pub fn entanglement_fidelity_from_average_gate_fidelity(
         vec![
             metadata(DERIVED_FROM_KEY, "average_gate_fidelity")?,
             metadata(DIMENSION_KEY, dimension.to_string())?,
-            metadata(MODEL_KEY, "entanglement_fidelity_from_average_gate_fidelity")?,
+            metadata(
+                MODEL_KEY,
+                "entanglement_fidelity_from_average_gate_fidelity",
+            )?,
             metadata(MODEL_VERSION_KEY, MODEL_VERSION)?,
         ],
     )
@@ -523,15 +546,16 @@ pub fn entanglement_fidelity_from_average_gate_fidelity(
 /// F_e = ((d + 1) F_avg - 1) / d
 /// process_infidelity = 1 - F_e
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `entanglement_fidelity_from_average_gate_fidelity` or `metadata` fails.
 pub fn process_infidelity_from_average_gate_fidelity(
     average_gate_fidelity: f64,
     dimension: u64,
 ) -> MetricResult<Metric> {
     let fidelity =
-        entanglement_fidelity_from_average_gate_fidelity(
-            average_gate_fidelity,
-            dimension,
-        )?;
+        entanglement_fidelity_from_average_gate_fidelity(average_gate_fidelity, dimension)?;
 
     let entanglement_fidelity = fidelity.value.get();
 
@@ -562,19 +586,18 @@ pub fn process_infidelity_from_average_gate_fidelity(
 /// F_avg = (d F_e + 1) / (d + 1)
 /// r_avg = 1 - F_avg
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `average_gate_fidelity_from_entanglement_fidelity` fails.
 pub fn gate_infidelity_from_entanglement_fidelity(
     entanglement_fidelity: f64,
     dimension: u64,
 ) -> MetricResult<Metric> {
     let average =
-        average_gate_fidelity_from_entanglement_fidelity(
-            entanglement_fidelity,
-            dimension,
-        )?;
+        average_gate_fidelity_from_entanglement_fidelity(entanglement_fidelity, dimension)?;
 
-    gate_infidelity_from_average_gate_fidelity(
-        average.value.get(),
-    )
+    gate_infidelity_from_average_gate_fidelity(average.value.get())
 }
 
 /// Calculates error-per-gate from error-per-Clifford.
@@ -595,6 +618,14 @@ pub fn gate_infidelity_from_entanglement_fidelity(
 /// representation of the Clifford. It is NOT a direct hardware measurement.
 ///
 /// The returned metric explicitly records this assumption.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `validate_gate_count`, `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn error_per_gate_from_error_per_clifford(
     error_per_clifford: f64,
     effective_gate_count: u64,
@@ -624,10 +655,7 @@ pub fn error_per_gate_from_error_per_clifford(
         vec![
             metadata(DERIVED_FROM_KEY, "error_per_clifford")?,
             metadata(EFFECTIVE_GATE_COUNT_KEY, effective_gate_count.to_string())?,
-            metadata(
-                MODEL_KEY,
-                "independent_identical_gate_error_conversion",
-            )?,
+            metadata(MODEL_KEY, "independent_identical_gate_error_conversion")?,
             metadata(
                 ASSUMPTION_KEY,
                 "independent_identically_distributed_gate_errors",
@@ -647,6 +675,14 @@ pub fn error_per_gate_from_error_per_clifford(
 ///
 /// This is the inverse of
 /// [`error_per_gate_from_error_per_clifford`].
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `validate_gate_count`, `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn error_per_clifford_from_error_per_gate(
     error_per_gate: f64,
     effective_gate_count: u64,
@@ -657,8 +693,7 @@ pub fn error_per_clifford_from_error_per_gate(
 
     let gates = effective_gate_count as f64;
 
-    let survival =
-        (ONE - epg.value()).powf(gates);
+    let survival = (ONE - epg.value()).powf(gates);
 
     let error_per_clifford = ONE - survival;
 
@@ -677,10 +712,7 @@ pub fn error_per_clifford_from_error_per_gate(
         vec![
             metadata(DERIVED_FROM_KEY, "error_per_gate")?,
             metadata(EFFECTIVE_GATE_COUNT_KEY, effective_gate_count.to_string())?,
-            metadata(
-                MODEL_KEY,
-                "independent_identical_gate_error_conversion",
-            )?,
+            metadata(MODEL_KEY, "independent_identical_gate_error_conversion")?,
             metadata(
                 ASSUMPTION_KEY,
                 "independent_identically_distributed_gate_errors",
@@ -707,6 +739,14 @@ pub fn error_per_clifford_from_error_per_gate(
 /// experimental data.
 ///
 /// The returned metric is marked `Estimated` because it is model-derived.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `validate_dimension`, `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn error_per_clifford_from_rb_decay(
     decay_parameter: f64,
     dimension: u64,
@@ -717,8 +757,7 @@ pub fn error_per_clifford_from_rb_decay(
 
     let d = dimension as f64;
 
-    let error_per_clifford =
-        ((d - ONE) / d) * (ONE - p.value());
+    let error_per_clifford = ((d - ONE) / d) * (ONE - p.value());
 
     validate_unit_interval(error_per_clifford)?;
 
@@ -736,14 +775,8 @@ pub fn error_per_clifford_from_rb_decay(
             metadata(DERIVED_FROM_KEY, "rb_decay_parameter")?,
             metadata(DIMENSION_KEY, dimension.to_string())?,
             metadata(PROTOCOL_KEY, "randomized_benchmarking")?,
-            metadata(
-                MODEL_KEY,
-                "depolarizing_rb_error_per_clifford",
-            )?,
-            metadata(
-                ASSUMPTION_KEY,
-                "standard_depolarizing_rb_model",
-            )?,
+            metadata(MODEL_KEY, "depolarizing_rb_error_per_clifford")?,
+            metadata(ASSUMPTION_KEY, "standard_depolarizing_rb_model")?,
             metadata(MODEL_VERSION_KEY, MODEL_VERSION)?,
         ],
     )
@@ -759,6 +792,14 @@ pub fn error_per_clifford_from_rb_decay(
 /// ```
 ///
 /// This function is valid only for dimensions greater than one.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: value lies outside an allowed range; or when `validate_unit_interval` or `metadata` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn rb_decay_from_error_per_clifford(
     error_per_clifford: f64,
     dimension: u64,
@@ -776,8 +817,7 @@ pub fn rb_decay_from_error_per_clifford(
 
     let d = dimension as f64;
 
-    let decay =
-        ONE - (d / (d - ONE)) * epc.value();
+    let decay = (d / (d - ONE)).mul_add(-epc.value(), ONE);
 
     validate_unit_interval(decay)?;
 
@@ -795,14 +835,8 @@ pub fn rb_decay_from_error_per_clifford(
             metadata(DERIVED_FROM_KEY, "error_per_clifford")?,
             metadata(DIMENSION_KEY, dimension.to_string())?,
             metadata(PROTOCOL_KEY, "randomized_benchmarking")?,
-            metadata(
-                MODEL_KEY,
-                "depolarizing_rb_decay_from_error_per_clifford",
-            )?,
-            metadata(
-                ASSUMPTION_KEY,
-                "standard_depolarizing_rb_model",
-            )?,
+            metadata(MODEL_KEY, "depolarizing_rb_decay_from_error_per_clifford")?,
+            metadata(ASSUMPTION_KEY, "standard_depolarizing_rb_model")?,
             metadata(MODEL_VERSION_KEY, MODEL_VERSION)?,
         ],
     )
@@ -824,12 +858,14 @@ pub fn rb_decay_from_error_per_clifford(
 ///     ->
 /// [1-F_high, 1-F_low]
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: confidence interval lies outside the metric's valid range.
 pub fn gate_infidelity_confidence_from_fidelity(
     confidence: &MetricConfidence,
 ) -> MetricResult<MetricConfidence> {
-    if confidence.lower.get() < ZERO
-        || confidence.upper.get() > ONE
-    {
+    if confidence.lower.get() < ZERO || confidence.upper.get() > ONE {
         return Err(MetricError::ConfidenceIntervalOutOfRange {
             metric: MetricKind::AverageGateFidelity.id(),
             lower: confidence.lower.get(),
@@ -853,12 +889,14 @@ pub fn gate_infidelity_confidence_from_fidelity(
 ///     ->
 /// [1-r_high, 1-r_low]
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: confidence interval lies outside the metric's valid range.
 pub fn fidelity_confidence_from_gate_infidelity(
     confidence: &MetricConfidence,
 ) -> MetricResult<MetricConfidence> {
-    if confidence.lower.get() < ZERO
-        || confidence.upper.get() > ONE
-    {
+    if confidence.lower.get() < ZERO || confidence.upper.get() > ONE {
         return Err(MetricError::ConfidenceIntervalOutOfRange {
             metric: MetricKind::GateInfidelity.id(),
             lower: confidence.lower.get(),
@@ -882,15 +920,21 @@ pub fn fidelity_confidence_from_gate_infidelity(
 /// ```
 ///
 /// The transformation is monotonic for positive `d`.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: confidence interval lies outside the metric's valid range; or when `validate_dimension` or `validate_unit_interval` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn entanglement_fidelity_confidence_from_average_gate_fidelity(
     confidence: &MetricConfidence,
     dimension: u64,
 ) -> MetricResult<MetricConfidence> {
     validate_dimension(dimension)?;
 
-    if confidence.lower.get() < ZERO
-        || confidence.upper.get() > ONE
-    {
+    if confidence.lower.get() < ZERO || confidence.upper.get() > ONE {
         return Err(MetricError::ConfidenceIntervalOutOfRange {
             metric: MetricKind::AverageGateFidelity.id(),
             lower: confidence.lower.get(),
@@ -900,11 +944,9 @@ pub fn entanglement_fidelity_confidence_from_average_gate_fidelity(
 
     let d = dimension as f64;
 
-    let lower =
-        ((d + ONE) * confidence.lower.get() - ONE) / d;
+    let lower = (d + ONE).mul_add(confidence.lower.get(), -ONE) / d;
 
-    let upper =
-        ((d + ONE) * confidence.upper.get() - ONE) / d;
+    let upper = (d + ONE).mul_add(confidence.upper.get(), -ONE) / d;
 
     validate_unit_interval(lower)?;
     validate_unit_interval(upper)?;
@@ -923,15 +965,16 @@ pub fn entanglement_fidelity_confidence_from_average_gate_fidelity(
 /// ```text
 /// process_infidelity = 1 - F_e
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when `entanglement_fidelity_confidence_from_average_gate_fidelity` fails.
 pub fn process_infidelity_confidence_from_average_gate_fidelity(
     confidence: &MetricConfidence,
     dimension: u64,
 ) -> MetricResult<MetricConfidence> {
     let entanglement =
-        entanglement_fidelity_confidence_from_average_gate_fidelity(
-            confidence,
-            dimension,
-        )?;
+        entanglement_fidelity_confidence_from_average_gate_fidelity(confidence, dimension)?;
 
     fidelity_confidence_from_gate_infidelity(&entanglement)
 }
@@ -947,15 +990,21 @@ pub fn process_infidelity_confidence_from_average_gate_fidelity(
 ///
 /// is monotonic increasing in EPC, the endpoints are transformed in the same
 /// order.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: confidence interval lies outside the metric's valid range; or when `validate_gate_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn error_per_gate_confidence_from_error_per_clifford(
     confidence: &MetricConfidence,
     effective_gate_count: u64,
 ) -> MetricResult<MetricConfidence> {
     validate_gate_count(effective_gate_count)?;
 
-    if confidence.lower.get() < ZERO
-        || confidence.upper.get() > ONE
-    {
+    if confidence.lower.get() < ZERO || confidence.upper.get() > ONE {
         return Err(MetricError::ConfidenceIntervalOutOfRange {
             metric: MetricKind::ErrorPerClifford.id(),
             lower: confidence.lower.get(),
@@ -965,11 +1014,9 @@ pub fn error_per_gate_confidence_from_error_per_clifford(
 
     let gates = effective_gate_count as f64;
 
-    let lower_survival =
-        (ONE - confidence.lower.get()).powf(ONE / gates);
+    let lower_survival = (ONE - confidence.lower.get()).powf(ONE / gates);
 
-    let upper_survival =
-        (ONE - confidence.upper.get()).powf(ONE / gates);
+    let upper_survival = (ONE - confidence.upper.get()).powf(ONE / gates);
 
     let lower = ONE - lower_survival;
     let upper = ONE - upper_survival;
@@ -984,15 +1031,21 @@ pub fn error_per_gate_confidence_from_error_per_clifford(
 
 /// Converts an error-per-gate confidence interval into an
 /// error-per-Clifford confidence interval.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] in these cases: confidence interval lies outside the metric's valid range; or when `validate_gate_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn error_per_clifford_confidence_from_error_per_gate(
     confidence: &MetricConfidence,
     effective_gate_count: u64,
 ) -> MetricResult<MetricConfidence> {
     validate_gate_count(effective_gate_count)?;
 
-    if confidence.lower.get() < ZERO
-        || confidence.upper.get() > ONE
-    {
+    if confidence.lower.get() < ZERO || confidence.upper.get() > ONE {
         return Err(MetricError::ConfidenceIntervalOutOfRange {
             metric: MetricKind::ErrorPerGate.id(),
             lower: confidence.lower.get(),
@@ -1002,11 +1055,9 @@ pub fn error_per_clifford_confidence_from_error_per_gate(
 
     let gates = effective_gate_count as f64;
 
-    let lower =
-        ONE - (ONE - confidence.lower.get()).powf(gates);
+    let lower = ONE - (ONE - confidence.lower.get()).powf(gates);
 
-    let upper =
-        ONE - (ONE - confidence.upper.get()).powf(gates);
+    let upper = ONE - (ONE - confidence.upper.get()).powf(gates);
 
     MetricConfidence::new(
         confidence.level.get(),
@@ -1020,6 +1071,10 @@ pub fn error_per_clifford_confidence_from_error_per_gate(
 ///
 /// This helper is intended for protocol modules that have already estimated
 /// EPG and want a canonical Zamani `Metric`.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when the input violates this function's preconditions.
 pub fn error_per_gate_metric(
     value: f64,
     uncertainty: Option<f64>,
@@ -1047,6 +1102,10 @@ pub fn error_per_gate_metric(
 ///
 /// The caller is responsible for ensuring that the supplied value actually
 /// represents EPC obtained from a valid protocol analysis.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when the input violates this function's preconditions.
 pub fn error_per_clifford_metric(
     value: f64,
     uncertainty: Option<f64>,
@@ -1073,6 +1132,10 @@ pub fn error_per_clifford_metric(
 ///
 /// This function does not determine cycle fidelity. The caller must provide
 /// the already-derived cycle error.
+///
+/// # Errors
+///
+/// Returns a [`MetricError`] when the input violates this function's preconditions.
 pub fn cycle_error_metric(
     value: f64,
     uncertainty: Option<f64>,
@@ -1123,7 +1186,7 @@ impl ValidatedProbability {
     }
 
     #[inline]
-    fn value(self) -> f64 {
+    const fn value(self) -> f64 {
         self.value
     }
 
@@ -1152,6 +1215,10 @@ fn validate_unit_interval(value: f64) -> MetricResult<()> {
 }
 
 /// Validates a Hilbert-space dimension.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn validate_dimension(dimension: u64) -> MetricResult<()> {
     if dimension < MIN_DIMENSION {
         return Err(MetricError::OutOfRange {
@@ -1166,6 +1233,10 @@ fn validate_dimension(dimension: u64) -> MetricResult<()> {
 }
 
 /// Validates an effective gate count.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn validate_gate_count(count: u64) -> MetricResult<()> {
     if count < MIN_GATE_COUNT {
         return Err(MetricError::OutOfRange {
@@ -1180,10 +1251,7 @@ fn validate_gate_count(count: u64) -> MetricResult<()> {
 }
 
 /// Validates an optional uncertainty.
-fn validate_uncertainty(
-    value: f64,
-    field: &'static str,
-) -> MetricResult<f64> {
+fn validate_uncertainty(value: f64, field: &'static str) -> MetricResult<f64> {
     if !value.is_finite() {
         return Err(MetricError::NonFiniteValue { value });
     }
@@ -1203,6 +1271,10 @@ fn validate_uncertainty(
 
 /// Transforms a fidelity confidence interval into an infidelity confidence
 /// interval when present.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn transform_complement_confidence(
     confidence: Option<MetricConfidence>,
 ) -> MetricResult<Option<MetricConfidence>> {
@@ -1214,10 +1286,7 @@ fn transform_complement_confidence(
 
 /// Creates a metadata item and converts its validation error into the
 /// canonical metric error.
-fn metadata(
-    key: &str,
-    value: impl Into<String>,
-) -> MetricResult<MetricMetadata> {
+fn metadata(key: &str, value: impl Into<String>) -> MetricResult<MetricMetadata> {
     MetricMetadata::new(key, value)
 }
 
@@ -1226,6 +1295,10 @@ fn metadata(
 /// All public metric constructors in this module eventually pass through this
 /// function so the universal `core::metric::Metric` validation rules remain
 /// authoritative.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
 fn build_metric(
     kind: MetricKind,
     value: f64,
@@ -1238,8 +1311,7 @@ fn build_metric(
     circuit_count: Option<u64>,
     metadata_entries: Vec<MetricMetadata>,
 ) -> MetricResult<Metric> {
-    let mut metric = Metric::new(kind, unit, value)?
-        .with_quality(quality);
+    let mut metric = Metric::new(kind, unit, value)?.with_quality(quality);
 
     if let Some(value) = uncertainty {
         metric = metric.with_uncertainty(value)?;
@@ -1272,8 +1344,15 @@ fn build_metric(
 
 /// Tests for mathematical correctness and production invariants.
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::metric::{
+        ConfidenceMethod, MetricDirection, ProvenanceRef,
+    };
 
     fn assert_close(left: f64, right: f64, tolerance: f64) {
         assert!(
@@ -1284,520 +1363,267 @@ mod tests {
 
     #[test]
     fn gate_infidelity_is_complement_of_fidelity() {
-        let metric =
-            gate_infidelity_from_average_gate_fidelity(0.99)
-                .expect("valid fidelity");
+        let metric = gate_infidelity_from_average_gate_fidelity(0.99).expect("valid fidelity");
 
-        assert_close(
-            metric.value.get(),
-            0.01,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.01, 1e-12);
 
-        assert_eq!(
-            metric.kind,
-            MetricKind::GateInfidelity
-        );
+        assert_eq!(metric.kind, MetricKind::GateInfidelity);
 
-        assert_eq!(
-            metric.unit,
-            MetricUnit::Probability
-        );
+        assert_eq!(metric.unit, MetricUnit::Probability);
     }
 
     #[test]
     fn average_gate_fidelity_is_complement_of_infidelity() {
-        let metric =
-            average_gate_fidelity_from_gate_infidelity(0.01)
-                .expect("valid error");
+        let metric = average_gate_fidelity_from_gate_infidelity(0.01).expect("valid error");
 
-        assert_close(
-            metric.value.get(),
-            0.99,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.99, 1e-12);
     }
 
     #[test]
     fn process_infidelity_is_complement_of_process_fidelity() {
-        let metric =
-            process_infidelity_from_process_fidelity(0.999)
-                .expect("valid fidelity");
+        let metric = process_infidelity_from_process_fidelity(0.999).expect("valid fidelity");
 
-        assert_close(
-            metric.value.get(),
-            0.001,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.001, 1e-12);
     }
 
     #[test]
     fn cycle_error_is_complement_of_cycle_fidelity() {
-        let metric =
-            cycle_error_from_cycle_fidelity(0.98)
-                .expect("valid fidelity");
+        let metric = cycle_error_from_cycle_fidelity(0.98).expect("valid fidelity");
 
-        assert_close(
-            metric.value.get(),
-            0.02,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.02, 1e-12);
     }
 
     #[test]
     fn one_qubit_entanglement_fidelity_conversion_is_correct() {
-        let metric =
-            average_gate_fidelity_from_entanglement_fidelity(
-                0.99,
-                2,
-            )
+        let metric = average_gate_fidelity_from_entanglement_fidelity(0.99, 2)
             .expect("valid one-qubit fidelity");
 
-        let expected =
-            (2.0 * 0.99 + 1.0) / 3.0;
+        let expected = 2.0f64.mul_add(0.99, 1.0) / 3.0;
 
-        assert_close(
-            metric.value.get(),
-            expected,
-            1e-12,
-        );
+        assert_close(metric.value.get(), expected, 1e-12);
     }
 
     #[test]
     fn inverse_fidelity_conversion_is_correct() {
         let average =
-            average_gate_fidelity_from_entanglement_fidelity(
-                0.99,
-                2,
-            )
-            .expect("valid fidelity");
+            average_gate_fidelity_from_entanglement_fidelity(0.99, 2).expect("valid fidelity");
 
-        let entanglement =
-            entanglement_fidelity_from_average_gate_fidelity(
-                average.value.get(),
-                2,
-            )
+        let entanglement = entanglement_fidelity_from_average_gate_fidelity(average.value.get(), 2)
             .expect("valid inverse conversion");
 
-        assert_close(
-            entanglement.value.get(),
-            0.99,
-            1e-12,
-        );
+        assert_close(entanglement.value.get(), 0.99, 1e-12);
     }
 
     #[test]
     fn process_infidelity_from_average_fidelity_is_correct() {
         let metric =
-            process_infidelity_from_average_gate_fidelity(
-                0.99,
-                2,
-            )
-            .expect("valid fidelity");
+            process_infidelity_from_average_gate_fidelity(0.99, 2).expect("valid fidelity");
 
-        let expected_entanglement =
-            ((2.0 + 1.0) * 0.99 - 1.0) / 2.0;
+        let expected_entanglement = 3.0_f64.mul_add(0.99, -1.0) / 2.0;
 
-        let expected_error =
-            1.0 - expected_entanglement;
+        let expected_error = 1.0 - expected_entanglement;
 
-        assert_close(
-            metric.value.get(),
-            expected_error,
-            1e-12,
-        );
+        assert_close(metric.value.get(), expected_error, 1e-12);
     }
 
     #[test]
     fn epc_to_epg_is_inverse_of_epg_to_epc() {
-        let epg = 0.001;
+        let epg = 0.001_f64;
         let gates = 5;
 
-        let epc =
-            error_per_clifford_from_error_per_gate(
-                epg,
-                gates,
-            )
-            .expect("valid EPG");
+        let epc = error_per_clifford_from_error_per_gate(epg, gates).expect("valid EPG");
 
         let recovered =
-            error_per_gate_from_error_per_clifford(
-                epc.value.get(),
-                gates,
-            )
-            .expect("valid EPC");
+            error_per_gate_from_error_per_clifford(epc.value.get(), gates).expect("valid EPC");
 
-        assert_close(
-            recovered.value.get(),
-            epg,
-            1e-12,
-        );
+        assert_close(recovered.value.get(), epg, 1e-12);
     }
 
     #[test]
     fn zero_error_is_preserved() {
-        let metric =
-            error_per_gate_from_error_per_clifford(
-                0.0,
-                10,
-            )
-            .expect("zero error is valid");
+        let metric = error_per_gate_from_error_per_clifford(0.0, 10).expect("zero error is valid");
 
-        assert_eq!(
-            metric.value.get(),
-            0.0
-        );
+        assert_eq!(metric.value.get(), 0.0);
     }
 
     #[test]
     fn perfect_fidelity_has_zero_error() {
         let metric =
-            gate_infidelity_from_average_gate_fidelity(1.0)
-                .expect("perfect fidelity is valid");
+            gate_infidelity_from_average_gate_fidelity(1.0).expect("perfect fidelity is valid");
 
-        assert_eq!(
-            metric.value.get(),
-            0.0
-        );
+        assert_eq!(metric.value.get(), 0.0);
     }
 
     #[test]
     fn zero_fidelity_has_unit_error() {
-        let metric =
-            gate_infidelity_from_average_gate_fidelity(0.0)
-                .expect("zero fidelity is mathematically valid");
+        let metric = gate_infidelity_from_average_gate_fidelity(0.0)
+            .expect("zero fidelity is mathematically valid");
 
-        assert_eq!(
-            metric.value.get(),
-            1.0
-        );
+        assert_eq!(metric.value.get(), 1.0);
     }
 
     #[test]
     fn rb_decay_conversion_is_correct_for_qubit() {
-        let metric =
-            error_per_clifford_from_rb_decay(
-                0.99,
-                2,
-            )
-            .expect("valid RB decay");
+        let metric = error_per_clifford_from_rb_decay(0.99, 2).expect("valid RB decay");
 
-        assert_close(
-            metric.value.get(),
-            0.005,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.005, 1e-12);
     }
 
     #[test]
     fn rb_decay_conversion_is_invertible() {
-        let original_decay = 0.98;
+        let original_decay = 0.98_f64;
 
-        let epc =
-            error_per_clifford_from_rb_decay(
-                original_decay,
-                2,
-            )
-            .expect("valid decay");
+        let epc = error_per_clifford_from_rb_decay(original_decay, 2).expect("valid decay");
 
-        let recovered =
-            rb_decay_from_error_per_clifford(
-                epc.value.get(),
-                2,
-            )
-            .expect("valid EPC");
+        let recovered = rb_decay_from_error_per_clifford(epc.value.get(), 2).expect("valid EPC");
 
-        assert_close(
-            recovered.value.get(),
-            original_decay,
-            1e-12,
-        );
+        assert_close(recovered.value.get(), original_decay, 1e-12);
     }
 
     #[test]
     fn rb_decay_for_two_level_system_has_expected_formula() {
-        let metric =
-            error_per_clifford_from_rb_decay(
-                0.95,
-                2,
-            )
-            .expect("valid decay");
+        let metric = error_per_clifford_from_rb_decay(0.95, 2).expect("valid decay");
 
         // (d - 1) / d * (1 - p)
         // = 1 / 2 * 0.05
-        assert_close(
-            metric.value.get(),
-            0.025,
-            1e-12,
-        );
+        assert_close(metric.value.get(), 0.025, 1e-12);
     }
 
     #[test]
     fn invalid_probability_is_rejected() {
-        assert!(
-            gate_infidelity_from_average_gate_fidelity(
-                -0.01
-            )
-            .is_err()
-        );
+        assert!(gate_infidelity_from_average_gate_fidelity(-0.01).is_err());
 
-        assert!(
-            gate_infidelity_from_average_gate_fidelity(
-                1.01
-            )
-            .is_err()
-        );
+        assert!(gate_infidelity_from_average_gate_fidelity(1.01).is_err());
     }
 
     #[test]
     fn nan_is_rejected() {
-        assert!(
-            gate_infidelity_from_average_gate_fidelity(
-                f64::NAN
-            )
-            .is_err()
-        );
+        assert!(gate_infidelity_from_average_gate_fidelity(f64::NAN).is_err());
     }
 
     #[test]
     fn infinity_is_rejected() {
-        assert!(
-            gate_infidelity_from_average_gate_fidelity(
-                f64::INFINITY
-            )
-            .is_err()
-        );
+        assert!(gate_infidelity_from_average_gate_fidelity(f64::INFINITY).is_err());
     }
 
     #[test]
     fn zero_dimension_is_rejected() {
-        assert!(
-            average_gate_fidelity_from_entanglement_fidelity(
-                0.99,
-                0,
-            )
-            .is_err()
-        );
+        assert!(average_gate_fidelity_from_entanglement_fidelity(0.99, 0,).is_err());
     }
 
     #[test]
     fn zero_effective_gate_count_is_rejected() {
-        assert!(
-            error_per_gate_from_error_per_clifford(
-                0.01,
-                0,
-            )
-            .is_err()
-        );
+        assert!(error_per_gate_from_error_per_clifford(0.01, 0,).is_err());
     }
 
     #[test]
     fn dimension_one_is_rejected_for_rb_decay_inverse() {
-        assert!(
-            rb_decay_from_error_per_clifford(
-                0.01,
-                1,
-            )
-            .is_err()
-        );
+        assert!(rb_decay_from_error_per_clifford(0.01, 1,).is_err());
     }
 
     #[test]
     fn confidence_interval_complement_is_correct() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                0.98,
-                0.995,
-                ConfidenceMethod::Wilson,
-            )
+        let confidence = MetricConfidence::new(0.95, 0.98, 0.995, ConfidenceMethod::Wilson)
             .expect("valid confidence interval");
 
-        let transformed =
-            gate_infidelity_confidence_from_fidelity(
-                &confidence,
-            )
+        let transformed = gate_infidelity_confidence_from_fidelity(&confidence)
             .expect("valid transformed interval");
 
-        assert_close(
-            transformed.lower.get(),
-            0.005,
-            1e-12,
-        );
+        assert_close(transformed.lower.get(), 0.005, 1e-12);
 
-        assert_close(
-            transformed.upper.get(),
-            0.02,
-            1e-12,
-        );
+        assert_close(transformed.upper.get(), 0.02, 1e-12);
     }
 
     #[test]
     fn epc_confidence_transforms_monotonically() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                0.01,
-                0.02,
-                ConfidenceMethod::Wilson,
-            )
+        let confidence = MetricConfidence::new(0.95, 0.01, 0.02, ConfidenceMethod::Wilson)
             .expect("valid confidence interval");
 
-        let transformed =
-            error_per_gate_confidence_from_error_per_clifford(
-                &confidence,
-                5,
-            )
+        let transformed = error_per_gate_confidence_from_error_per_clifford(&confidence, 5)
             .expect("valid transformed interval");
 
-        assert!(
-            transformed.lower.get()
-                <= transformed.upper.get()
-        );
+        assert!(transformed.lower.get() <= transformed.upper.get());
 
-        assert!(
-            transformed.lower.get()
-                >= 0.0
-        );
+        assert!(transformed.lower.get() >= 0.0);
 
-        assert!(
-            transformed.upper.get()
-                <= 1.0
-        );
+        assert!(transformed.upper.get() <= 1.0);
     }
 
     #[test]
     fn confidence_interval_outside_probability_range_is_rejected() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                -0.1,
-                0.5,
-                ConfidenceMethod::Wilson,
-            );
+        let confidence = MetricConfidence::new(0.95, -0.1, 0.5, ConfidenceMethod::Wilson);
 
         // The core metric API itself may reject this interval depending on
         // its construction. This test intentionally only asserts that the
         // gate-error boundary never accepts it.
         if let Ok(confidence) = confidence {
-            assert!(
-                gate_infidelity_confidence_from_fidelity(
-                    &confidence
-                )
-                .is_err()
-            );
+            assert!(gate_infidelity_confidence_from_fidelity(&confidence).is_err());
         }
     }
 
     #[test]
     fn metric_context_is_preserved() {
-        let metric =
-            error_per_gate_metric(
-                0.001,
-                Some(0.0001),
-                None,
-                Some(100),
-                Some(100_000),
-                Some(100),
-            )
-            .expect("valid metric");
+        let metric = error_per_gate_metric(
+            0.001,
+            Some(0.0001),
+            None,
+            Some(100),
+            Some(100_000),
+            Some(100),
+        )
+        .expect("valid metric");
 
-        assert_eq!(
-            metric.sample_count,
-            Some(100)
-        );
+        assert_eq!(metric.sample_count, Some(100));
 
-        assert_eq!(
-            metric.shot_count,
-            Some(100_000)
-        );
+        assert_eq!(metric.shot_count, Some(100_000));
 
-        assert_eq!(
-            metric.circuit_count,
-            Some(100)
-        );
+        assert_eq!(metric.circuit_count, Some(100));
 
-        assert_eq!(
-            metric.quality,
-            MetricQuality::Estimated
-        );
+        assert_eq!(metric.quality, MetricQuality::Estimated);
     }
 
     #[test]
     fn rb_conversion_records_model_assumption() {
-        let metric =
-            error_per_clifford_from_rb_decay(
-                0.99,
-                2,
-            )
-            .expect("valid RB result");
+        let metric = error_per_clifford_from_rb_decay(0.99, 2).expect("valid RB result");
 
-        assert!(
-            metric.metadata.iter().any(|item| {
-                item.key == MODEL_KEY
-                    && item.value
-                        == "depolarizing_rb_error_per_clifford"
-            })
-        );
+        assert!(metric.metadata.iter().any(|item| {
+            item.key == MODEL_KEY && item.value == "depolarizing_rb_error_per_clifford"
+        }));
 
-        assert!(
-            metric.metadata.iter().any(|item| {
-                item.key == ASSUMPTION_KEY
-            })
-        );
+        assert!(metric
+            .metadata
+            .iter()
+            .any(|item| { item.key == ASSUMPTION_KEY }));
     }
 
     #[test]
     fn epc_to_epg_records_model_assumption() {
-        let metric =
-            error_per_gate_from_error_per_clifford(
-                0.01,
-                5,
-            )
-            .expect("valid EPC");
+        let metric = error_per_gate_from_error_per_clifford(0.01, 5).expect("valid EPC");
 
-        assert!(
-            metric.metadata.iter().any(|item| {
-                item.key == ASSUMPTION_KEY
-            })
-        );
+        assert!(metric
+            .metadata
+            .iter()
+            .any(|item| { item.key == ASSUMPTION_KEY }));
     }
 
     #[test]
     fn no_nan_is_produced_at_valid_boundaries() {
-        let inputs = [
-            0.0,
-            0.1,
-            0.5,
-            0.9,
-            0.999999,
-            1.0,
-        ];
+        let inputs = [0.0, 0.1, 0.5, 0.9, 0.999_999, 1.0];
 
         for fidelity in inputs {
             let metric =
-                gate_infidelity_from_average_gate_fidelity(
-                    fidelity
-                )
-                .expect("valid fidelity");
+                gate_infidelity_from_average_gate_fidelity(fidelity).expect("valid fidelity");
 
-            assert!(
-                metric.value.get().is_finite()
-            );
+            assert!(metric.value.get().is_finite());
         }
     }
 
     #[test]
     fn bundle_contains_consistent_metrics() {
-        let bundle =
-            GateErrorMetrics::from_average_gate_fidelity(
-                0.997,
-            )
-            .expect("valid fidelity");
+        let bundle = GateErrorMetrics::from_average_gate_fidelity(0.997).expect("valid fidelity");
 
         assert_close(
-            bundle.average_gate_fidelity.value.get()
-                + bundle.gate_infidelity.value.get(),
+            bundle.average_gate_fidelity.value.get() + bundle.gate_infidelity.value.get(),
             1.0,
             1e-12,
         );
@@ -1805,84 +1631,40 @@ mod tests {
 
     #[test]
     fn process_infidelity_from_entanglement_fidelity_matches_complement() {
-        let entanglement = 0.98;
+        let entanglement = 0.98_f64;
 
-        let average =
-            average_gate_fidelity_from_entanglement_fidelity(
-                entanglement,
-                4,
-            )
+        let average = average_gate_fidelity_from_entanglement_fidelity(entanglement, 4)
             .expect("valid fidelity");
 
-        let process =
-            process_infidelity_from_average_gate_fidelity(
-                average.value.get(),
-                4,
-            )
+        let process = process_infidelity_from_average_gate_fidelity(average.value.get(), 4)
             .expect("valid fidelity");
 
-        assert_close(
-            process.value.get(),
-            1.0 - entanglement,
-            1e-12,
-        );
+        assert_close(process.value.get(), 1.0 - entanglement, 1e-12);
     }
 
     #[test]
     fn confidence_transform_preserves_confidence_level() {
-        let confidence =
-            MetricConfidence::new(
-                0.99,
-                0.97,
-                0.995,
-                ConfidenceMethod::ClopperPearson,
-            )
+        let confidence = MetricConfidence::new(0.99, 0.97, 0.995, ConfidenceMethod::ClopperPearson)
             .expect("valid confidence");
 
-        let transformed =
-            gate_infidelity_confidence_from_fidelity(
-                &confidence,
-            )
+        let transformed = gate_infidelity_confidence_from_fidelity(&confidence)
             .expect("valid transformed confidence");
 
-        assert_close(
-            transformed.level.get(),
-            0.99,
-            1e-12,
-        );
+        assert_close(transformed.level.get(), 0.99, 1e-12);
 
-        assert_eq!(
-            transformed.method,
-            ConfidenceMethod::ClopperPearson
-        );
+        assert_eq!(transformed.method, ConfidenceMethod::ClopperPearson);
     }
 
     #[test]
     fn custom_rb_decay_metric_is_machine_identifiable() {
-        let metric =
-            rb_decay_from_error_per_clifford(
-                0.02,
-                2,
-            )
-            .expect("valid EPC");
+        let metric = rb_decay_from_error_per_clifford(0.02, 2).expect("valid EPC");
 
-        assert_eq!(
-            metric.kind_id(),
-            "rb_decay_parameter"
-        );
+        assert_eq!(metric.kind_id(), "rb_decay_parameter");
     }
 
     #[test]
     fn metrics_are_validated_by_the_core_metric_contract() {
-        let metric =
-            error_per_clifford_metric(
-                0.01,
-                None,
-                None,
-                Some(10),
-                Some(1_000),
-                Some(10),
-            )
+        let metric = error_per_clifford_metric(0.01, None, None, Some(10), Some(1_000), Some(10))
             .expect("valid EPC metric");
 
         metric
@@ -1892,95 +1674,44 @@ mod tests {
 
     #[test]
     fn provenance_can_be_attached_after_metric_creation() {
-        let provenance =
-            ProvenanceRef::new("rb-experiment-001")
-                .expect("valid provenance");
+        let provenance = ProvenanceRef::new("rb-experiment-001").expect("valid provenance");
 
-        let metric =
-            error_per_gate_metric(
-                0.001,
-                None,
-                None,
-                Some(10),
-                None,
-                Some(10),
-            )
+        let metric = error_per_gate_metric(0.001, None, None, Some(10), None, Some(10))
             .expect("valid metric")
             .with_provenance(provenance);
 
-        assert!(
-            metric.provenance.is_some()
-        );
+        assert!(metric.provenance.is_some());
     }
 
     #[test]
     fn direction_is_lower_is_better_for_gate_error() {
         let metric =
-            error_per_gate_metric(
-                0.001,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .expect("valid metric");
+            error_per_gate_metric(0.001, None, None, None, None, None).expect("valid metric");
 
-        assert_eq!(
-            metric.direction,
-            MetricDirection::LowerIsBetter
-        );
+        assert_eq!(metric.direction, MetricDirection::LowerIsBetter);
     }
 
     #[test]
     fn direction_is_lower_is_better_for_epc() {
         let metric =
-            error_per_clifford_metric(
-                0.001,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .expect("valid metric");
+            error_per_clifford_metric(0.001, None, None, None, None, None).expect("valid metric");
 
-        assert_eq!(
-            metric.direction,
-            MetricDirection::LowerIsBetter
-        );
+        assert_eq!(metric.direction, MetricDirection::LowerIsBetter);
     }
 
     #[test]
     fn rb_dimension_four_uses_correct_depolarizing_factor() {
-        let metric =
-            error_per_clifford_from_rb_decay(
-                0.9,
-                4,
-            )
-            .expect("valid decay");
+        let metric = error_per_clifford_from_rb_decay(0.9, 4).expect("valid decay");
 
-        let expected =
-            (3.0 / 4.0) * 0.1;
+        let expected = (3.0 / 4.0) * 0.1;
 
-        assert_close(
-            metric.value.get(),
-            expected,
-            1e-12,
-        );
+        assert_close(metric.value.get(), expected, 1e-12);
     }
 
     #[test]
     fn epg_never_exceeds_epc_for_multiple_gates() {
-        let metric =
-            error_per_gate_from_error_per_clifford(
-                0.1,
-                10,
-            )
-            .expect("valid EPC");
+        let metric = error_per_gate_from_error_per_clifford(0.1, 10).expect("valid EPC");
 
-        assert!(
-            metric.value.get() <= 0.1
-        );
+        assert!(metric.value.get() <= 0.1);
     }
 }

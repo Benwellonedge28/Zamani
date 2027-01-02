@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Conservative, deterministic lexical error recovery for the Zamani frontend.
@@ -180,7 +179,7 @@ impl RecoveryOutcome {
 
     /// Returns the half-open byte range consumed during recovery.
     #[must_use]
-    pub fn byte_range(&self) -> Range<usize> {
+    pub const fn byte_range(&self) -> Range<usize> {
         self.recovery_span.byte_range()
     }
 }
@@ -433,7 +432,7 @@ pub mod boundaries {
     /// The cursor and whitespace recognizer remain responsible for the
     /// language's exact whitespace policy.
     #[must_use]
-    pub fn whitespace(ch: char) -> bool {
+    pub const fn whitespace(ch: char) -> bool {
         ch.is_whitespace()
     }
 
@@ -449,10 +448,7 @@ pub mod boundaries {
     /// punctuation registries when a construct requires exact token rules.
     #[must_use]
     pub const fn delimiter(ch: char) -> bool {
-        matches!(
-            ch,
-            ';' | ',' | ')' | ']' | '}' | '(' | '[' | '{'
-        )
+        matches!(ch, ';' | ',' | ')' | ']' | '}' | '(' | '[' | '{')
     }
 
     /// Matches a quote used to terminate a string or character literal.
@@ -463,16 +459,14 @@ pub mod boundaries {
 
     /// Matches any of the common lexical recovery boundaries.
     #[must_use]
-    pub fn common(ch: char) -> bool {
+    pub const fn common(ch: char) -> bool {
         whitespace(ch) || line_terminator(ch) || delimiter(ch)
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        boundaries, RecoveryEngine, RecoveryStopReason,
-    };
+    use super::{boundaries, RecoveryEngine, RecoveryStopReason};
     use crate::frontend::lexer::config::RecoveryPolicy;
     use crate::frontend::lexer::cursor::Cursor;
     use crate::frontend::lexer::span::Span;
@@ -525,10 +519,7 @@ mod tests {
             |ch| ch == ';',
         );
 
-        assert_eq!(
-            outcome.reason(),
-            RecoveryStopReason::AlreadyAtBoundary
-        );
+        assert_eq!(outcome.reason(), RecoveryStopReason::AlreadyAtBoundary);
         assert!(!outcome.made_progress());
         assert_eq!(cursor.byte_offset(), 0);
         assert_eq!(cursor.peek(), Some(';'));

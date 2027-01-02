@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -174,22 +173,13 @@ use std::time::Duration;
 
 use crate::compiler::pipeline::stage::StageId;
 
-use crate::compiler::profiling::events::{
-    CompilerProfileEvent,
-    StageEventKind,
-};
+use crate::compiler::profiling::events::{CompilerProfileEvent, StageEventKind};
 
 use crate::distributed::observability::events::{
-    EventContext,
-    EventError,
-    EventTimestamp,
-    EventValue,
+    EventContext, EventError, EventTimestamp, EventValue,
 };
 
-use crate::distributed::observability::metrics::{
-    MetricName,
-    MetricUnit,
-};
+use crate::distributed::observability::metrics::{MetricName, MetricUnit};
 
 /// Public API version for compiler profiling measurements.
 ///
@@ -199,8 +189,7 @@ use crate::distributed::observability::metrics::{
 pub const COMPILER_PROFILE_MEASUREMENTS_API_VERSION: u16 = 1;
 
 /// Result returned by compiler profiling measurement operations.
-pub type MeasurementResult<T> =
-    Result<T, MeasurementError>;
+pub type MeasurementResult<T> = Result<T, MeasurementError>;
 
 /// Classification of the stability of a measurement.
 ///
@@ -260,10 +249,7 @@ impl MeasurementStability {
 }
 
 impl fmt::Display for MeasurementStability {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -284,18 +270,17 @@ impl MeasurementSource {
     /// whitespace or control characters.
     ///
     /// No arbitrary identifier-length limit is imposed.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> MeasurementResult<Self> {
+    pub fn new(value: impl Into<Arc<str>>) -> MeasurementResult<Self> {
         let value = value.into();
 
         if value.trim().is_empty() {
             return Err(MeasurementError::InvalidSource);
         }
 
-        if value.chars().any(|character| {
-            character.is_whitespace() || character.is_control()
-        }) {
+        if value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+        {
             return Err(MeasurementError::InvalidSource);
         }
 
@@ -310,10 +295,7 @@ impl MeasurementSource {
 }
 
 impl fmt::Display for MeasurementSource {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -345,9 +327,7 @@ pub enum MeasurementValue {
 
 impl MeasurementValue {
     /// Constructs a validated floating-point measurement.
-    pub fn float(
-        value: f64,
-    ) -> MeasurementResult<Self> {
+    pub fn float(value: f64) -> MeasurementResult<Self> {
         if !value.is_finite() {
             return Err(MeasurementError::NonFiniteValue);
         }
@@ -428,33 +408,20 @@ pub enum MeasurementError {
 }
 
 impl fmt::Display for MeasurementError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidSource => {
-                formatter.write_str(
-                    "invalid compiler measurement source",
-                )
-            }
+            Self::InvalidSource => formatter.write_str("invalid compiler measurement source"),
 
             Self::InvalidCompilationIdentity => {
-                formatter.write_str(
-                    "invalid compiler measurement compilation identity",
-                )
+                formatter.write_str("invalid compiler measurement compilation identity")
             }
 
             Self::NonFiniteValue => {
-                formatter.write_str(
-                    "compiler measurement value must be finite",
-                )
+                formatter.write_str("compiler measurement value must be finite")
             }
 
             Self::InvalidAttributeKey => {
-                formatter.write_str(
-                    "invalid compiler measurement attribute key",
-                )
+                formatter.write_str("invalid compiler measurement attribute key")
             }
 
             Self::DuplicateAttribute(key) => {
@@ -465,31 +432,22 @@ impl fmt::Display for MeasurementError {
             }
 
             Self::MissingStageDuration => {
-                formatter.write_str(
-                    "completed compiler stage has no recorded duration",
-                )
+                formatter.write_str("completed compiler stage has no recorded duration")
             }
 
             Self::StageNotCompleted => {
-                formatter.write_str(
-                    "compiler stage measurement requires a completed stage event",
-                )
+                formatter.write_str("compiler stage measurement requires a completed stage event")
             }
 
             Self::Clock(error) => {
-                write!(
-                    formatter,
-                    "compiler measurement clock error: {error}"
-                )
+                write!(formatter, "compiler measurement clock error: {error}")
             }
         }
     }
 }
 
 impl Error for MeasurementError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Clock(error) => Some(error),
             _ => None,
@@ -580,17 +538,9 @@ impl Measurement {
         stability: MeasurementStability,
         source: MeasurementSource,
     ) -> MeasurementResult<Self> {
-        let timestamp = EventTimestamp::now()
-            .map_err(MeasurementError::Clock)?;
+        let timestamp = EventTimestamp::now().map_err(MeasurementError::Clock)?;
 
-        Self::new(
-            name,
-            unit,
-            value,
-            timestamp,
-            stability,
-            source,
-        )
+        Self::new(name, unit, value, timestamp, stability, source)
     }
 
     /// Constructs a duration measurement from a Rust host duration.
@@ -609,8 +559,7 @@ impl Measurement {
         stability: MeasurementStability,
         source: MeasurementSource,
     ) -> MeasurementResult<Self> {
-        let unit = MetricUnit::new("ns")
-            .expect("the canonical nanosecond unit is valid");
+        let unit = MetricUnit::new("ns").expect("the canonical nanosecond unit is valid");
 
         Self::new(
             name,
@@ -636,9 +585,7 @@ impl Measurement {
     /// It does not independently execute or time a compiler stage.
     ///
     /// A missing duration or a non-completed stage is rejected.
-    pub fn from_completed_stage(
-        event: &CompilerProfileEvent,
-    ) -> MeasurementResult<Self> {
+    pub fn from_completed_stage(event: &CompilerProfileEvent) -> MeasurementResult<Self> {
         if event.kind() != StageEventKind::Completed {
             return Err(MeasurementError::StageNotCompleted);
         }
@@ -647,15 +594,11 @@ impl Measurement {
             .duration()
             .ok_or(MeasurementError::MissingStageDuration)?;
 
-        let name = MetricName::new(
-            "compiler.stage.duration",
-        )
-        .expect("the canonical compiler metric name is valid");
+        let name = MetricName::new("compiler.stage.duration")
+            .expect("the canonical compiler metric name is valid");
 
-        let source = MeasurementSource::new(
-            "compiler.pipeline",
-        )
-        .expect("the canonical compiler source is valid");
+        let source = MeasurementSource::new("compiler.pipeline")
+            .expect("the canonical compiler source is valid");
 
         let mut measurement = Self::duration(
             name,
@@ -668,8 +611,7 @@ impl Measurement {
         measurement.stage = Some(event.stage().clone());
 
         if let Some(identity) = event.compilation_identity() {
-            measurement = measurement
-                .with_compilation_identity(identity)?;
+            measurement = measurement.with_compilation_identity(identity)?;
         }
 
         measurement.context = event.context().clone();
@@ -681,10 +623,7 @@ impl Measurement {
     ///
     /// This does not create a new stage identifier.
     #[must_use]
-    pub fn with_stage(
-        mut self,
-        stage: StageId,
-    ) -> Self {
+    pub fn with_stage(mut self, stage: StageId) -> Self {
         self.stage = Some(stage);
         self
     }
@@ -699,12 +638,8 @@ impl Measurement {
     ) -> MeasurementResult<Self> {
         let identity = identity.into();
 
-        if identity.trim().is_empty()
-            || identity.chars().any(char::is_control)
-        {
-            return Err(
-                MeasurementError::InvalidCompilationIdentity,
-            );
+        if identity.trim().is_empty() || identity.chars().any(char::is_control) {
+            return Err(MeasurementError::InvalidCompilationIdentity);
         }
 
         self.compilation_identity = Some(identity);
@@ -717,10 +652,7 @@ impl Measurement {
     /// The canonical distributed observability subsystem remains
     /// responsible for identity allocation and trace propagation.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: EventContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: EventContext) -> Self {
         self.context = context;
         self
     }
@@ -743,9 +675,7 @@ impl Measurement {
         validate_attribute_key(&key)?;
 
         if self.attributes.contains_key(&key) {
-            return Err(
-                MeasurementError::DuplicateAttribute(key),
-            );
+            return Err(MeasurementError::DuplicateAttribute(key));
         }
 
         self.attributes.insert(key, value);
@@ -837,20 +767,15 @@ impl Measurement {
 /// - dot.
 ///
 /// Empty dotted components are rejected.
-fn validate_attribute_key(
-    key: &str,
-) -> MeasurementResult<()> {
+fn validate_attribute_key(key: &str) -> MeasurementResult<()> {
     if key.is_empty()
         || key.trim() != key
         || key.split('.').any(str::is_empty)
         || !key.chars().all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '_' | '-' | '.')
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
         })
     {
-        return Err(
-            MeasurementError::InvalidAttributeKey,
-        );
+        return Err(MeasurementError::InvalidAttributeKey);
     }
 
     let normalized = key.to_ascii_lowercase();
@@ -866,13 +791,8 @@ fn validate_attribute_key(
         "payload",
     ];
 
-    if SENSITIVE_PARTS
-        .iter()
-        .any(|part| normalized.contains(part))
-    {
-        return Err(
-            MeasurementError::InvalidAttributeKey,
-        );
+    if SENSITIVE_PARTS.iter().any(|part| normalized.contains(part)) {
+        return Err(MeasurementError::InvalidAttributeKey);
     }
 
     Ok(())
@@ -882,45 +802,26 @@ fn validate_attribute_key(
 mod tests {
     use super::*;
 
-    use crate::compiler::profiling::events::{
-        CompilerProfileEvent,
-        StageEventKind,
-    };
+    use crate::compiler::profiling::events::{CompilerProfileEvent, StageEventKind};
 
     fn timestamp() -> EventTimestamp {
-        EventTimestamp::new(
-            1_800_000_000,
-            123_456_789,
-        )
-        .expect("valid test timestamp")
+        EventTimestamp::new(1_800_000_000, 123_456_789).expect("valid test timestamp")
     }
 
     fn stage() -> StageId {
-        StageId::new(
-            "zamani.compiler.optimization",
-        )
-        .expect("valid test stage")
+        StageId::new("zamani.compiler.optimization").expect("valid test stage")
     }
 
     fn source() -> MeasurementSource {
-        MeasurementSource::new(
-            "compiler.pipeline",
-        )
-        .expect("valid test source")
+        MeasurementSource::new("compiler.pipeline").expect("valid test source")
     }
 
     fn metric_name() -> MetricName {
-        MetricName::new(
-            "compiler.operations",
-        )
-        .expect("valid test metric name")
+        MetricName::new("compiler.operations").expect("valid test metric name")
     }
 
     fn unit() -> MetricUnit {
-        MetricUnit::new(
-            "operations",
-        )
-        .expect("valid test metric unit")
+        MetricUnit::new("operations").expect("valid test metric unit")
     }
 
     fn measurement() -> Measurement {
@@ -939,20 +840,11 @@ mod tests {
     fn constructs_valid_measurement() {
         let value = measurement();
 
-        assert_eq!(
-            value.name().as_str(),
-            "compiler.operations"
-        );
+        assert_eq!(value.name().as_str(), "compiler.operations");
 
-        assert_eq!(
-            value.unit().as_str(),
-            "operations"
-        );
+        assert_eq!(value.unit().as_str(), "operations");
 
-        assert_eq!(
-            value.value().as_unsigned(),
-            Some(42)
-        );
+        assert_eq!(value.value().as_unsigned(), Some(42));
 
         assert!(value.is_deterministic());
     }
@@ -969,10 +861,7 @@ mod tests {
         )
         .expect("valid signed measurement");
 
-        assert_eq!(
-            value.value().as_signed(),
-            Some(i128::MIN)
-        );
+        assert_eq!(value.value().as_signed(), Some(i128::MIN));
     }
 
     #[test]
@@ -987,10 +876,7 @@ mod tests {
         )
         .expect("valid unsigned measurement");
 
-        assert_eq!(
-            value.value().as_unsigned(),
-            Some(u128::MAX)
-        );
+        assert_eq!(value.value().as_unsigned(), Some(u128::MAX));
     }
 
     #[test]
@@ -1011,13 +897,9 @@ mod tests {
 
     #[test]
     fn accepts_finite_float_measurements() {
-        let value = MeasurementValue::float(12.75)
-            .expect("finite float");
+        let value = MeasurementValue::float(12.75).expect("finite float");
 
-        assert_eq!(
-            value.as_float(),
-            Some(12.75)
-        );
+        assert_eq!(value.as_float(), Some(12.75));
     }
 
     #[test]
@@ -1031,10 +913,7 @@ mod tests {
             source(),
         );
 
-        assert_eq!(
-            result,
-            Err(MeasurementError::NonFiniteValue)
-        );
+        assert_eq!(result, Err(MeasurementError::NonFiniteValue));
     }
 
     #[test]
@@ -1055,21 +934,15 @@ mod tests {
 
     #[test]
     fn preserves_open_world_source_names() {
-        let value = MeasurementSource::new(
-            "future.photonic.profiler",
-        )
-        .expect("valid extension source");
+        let value =
+            MeasurementSource::new("future.photonic.profiler").expect("valid extension source");
 
-        assert_eq!(
-            value.as_str(),
-            "future.photonic.profiler"
-        );
+        assert_eq!(value.as_str(), "future.photonic.profiler");
     }
 
     #[test]
     fn associates_compiler_stage() {
-        let value = measurement()
-            .with_stage(stage());
+        let value = measurement().with_stage(stage());
 
         assert_eq!(
             value.stage().map(StageId::as_str),
@@ -1083,10 +956,7 @@ mod tests {
             .with_compilation_identity("compilation-001")
             .expect("valid compilation identity");
 
-        assert_eq!(
-            result.compilation_identity(),
-            Some("compilation-001")
-        );
+        assert_eq!(result.compilation_identity(), Some("compilation-001"));
 
         assert_eq!(
             measurement().with_compilation_identity(" "),
@@ -1096,10 +966,7 @@ mod tests {
 
     #[test]
     fn preserves_explicit_timestamp() {
-        assert_eq!(
-            measurement().observed_at(),
-            timestamp()
-        );
+        assert_eq!(measurement().observed_at(), timestamp());
     }
 
     #[test]
@@ -1115,24 +982,15 @@ mod tests {
 
         assert!(!value.is_deterministic());
 
-        assert_eq!(
-            value.value().as_unsigned(),
-            Some(10_000_000)
-        );
+        assert_eq!(value.value().as_unsigned(), Some(10_000_000));
 
-        assert_eq!(
-            value.unit().as_str(),
-            "ns"
-        );
+        assert_eq!(value.unit().as_str(), "ns");
     }
 
     #[test]
     fn rejects_invalid_measurement_attribute() {
         assert_eq!(
-            measurement().with_attribute(
-                "private_key",
-                EventValue::Boolean(true)
-            ),
+            measurement().with_attribute("private_key", EventValue::Boolean(true)),
             Err(MeasurementError::InvalidAttributeKey)
         );
     }
@@ -1140,17 +998,11 @@ mod tests {
     #[test]
     fn rejects_duplicate_measurement_attribute() {
         let first = measurement()
-            .with_attribute(
-                "compiler.optimization.enabled",
-                EventValue::Boolean(true),
-            )
+            .with_attribute("compiler.optimization.enabled", EventValue::Boolean(true))
             .expect("first attribute");
 
         assert_eq!(
-            first.with_attribute(
-                "compiler.optimization.enabled",
-                EventValue::Boolean(false),
-            ),
+            first.with_attribute("compiler.optimization.enabled", EventValue::Boolean(false),),
             Err(MeasurementError::DuplicateAttribute(
                 "compiler.optimization.enabled".to_owned()
             ))
@@ -1160,57 +1012,34 @@ mod tests {
     #[test]
     fn accepts_extensible_measurement_attributes() {
         let value = measurement()
-            .with_attribute(
-                "future.photonic.operation_count",
-                EventValue::Unsigned(100),
-            )
+            .with_attribute("future.photonic.operation_count", EventValue::Unsigned(100))
             .expect("valid extension attribute");
 
-        assert_eq!(
-            value.attributes().len(),
-            1
-        );
+        assert_eq!(value.attributes().len(), 1);
     }
 
     #[test]
     fn converts_completed_stage_event_to_measurement() {
-        let event = CompilerProfileEvent::new(
-            stage(),
-            StageEventKind::Completed,
-            timestamp(),
-        )
-        .with_compilation_identity("compilation-001")
-        .expect("valid compilation identity")
-        .with_duration(Duration::from_millis(5));
+        let event = CompilerProfileEvent::new(stage(), StageEventKind::Completed, timestamp())
+            .with_compilation_identity("compilation-001")
+            .expect("valid compilation identity")
+            .with_duration(Duration::from_millis(5));
 
         let measurement =
-            Measurement::from_completed_stage(&event)
-                .expect("valid completed stage measurement");
+            Measurement::from_completed_stage(&event).expect("valid completed stage measurement");
 
-        assert_eq!(
-            measurement.name().as_str(),
-            "compiler.stage.duration"
-        );
+        assert_eq!(measurement.name().as_str(), "compiler.stage.duration");
 
-        assert_eq!(
-            measurement.unit().as_str(),
-            "ns"
-        );
+        assert_eq!(measurement.unit().as_str(), "ns");
 
-        assert_eq!(
-            measurement.value().as_unsigned(),
-            Some(5_000_000)
-        );
+        assert_eq!(measurement.value().as_unsigned(), Some(5_000_000));
 
         assert_eq!(
             measurement.stage().map(StageId::as_str),
             Some("zamani.compiler.optimization")
         );
 
-        assert_eq!(
-            measurement.compilation_identity(),
-            Some("compilation-001")
-        );
+        assert_eq!(measurement.compilation_identity(), Some("compilation-001"));
 
         assert_eq!(
             measurement.stability(),
@@ -1220,11 +1049,7 @@ mod tests {
 
     #[test]
     fn rejects_stage_start_measurement() {
-        let event = CompilerProfileEvent::new(
-            stage(),
-            StageEventKind::Started,
-            timestamp(),
-        );
+        let event = CompilerProfileEvent::new(stage(), StageEventKind::Started, timestamp());
 
         assert_eq!(
             Measurement::from_completed_stage(&event),
@@ -1234,11 +1059,7 @@ mod tests {
 
     #[test]
     fn rejects_completed_stage_without_duration() {
-        let event = CompilerProfileEvent::new(
-            stage(),
-            StageEventKind::Completed,
-            timestamp(),
-        );
+        let event = CompilerProfileEvent::new(stage(), StageEventKind::Completed, timestamp());
 
         assert_eq!(
             Measurement::from_completed_stage(&event),
@@ -1256,10 +1077,7 @@ mod tests {
 
     #[test]
     fn future_measurement_stability_is_not_hardcoded() {
-        let source = MeasurementSource::new(
-            "future.hardware.telemetry",
-        )
-        .expect("valid source");
+        let source = MeasurementSource::new("future.hardware.telemetry").expect("valid source");
 
         let value = Measurement::new(
             metric_name(),
@@ -1271,9 +1089,6 @@ mod tests {
         )
         .expect("valid external measurement");
 
-        assert_eq!(
-            value.stability(),
-            MeasurementStability::ExternallySupplied
-        );
+        assert_eq!(value.stability(), MeasurementStability::ExternallySupplied);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -55,7 +54,7 @@
 //! - `memory/mod.rs` declares this module.
 //! - `classical/mod.rs` exposes the memory module through the classical
 //!   subsystem's existing public module structure.
-//! - Classical semantic analysis and lowering use the canonical ValueId
+//! - Classical semantic analysis and lowering use the canonical `ValueId`
 //!   and ownership types.
 //! - ZUIR verification remains responsible for checking recorded uses,
 //!   moves, borrows, consumption, lifetimes, and control-flow joins.
@@ -72,15 +71,8 @@
 use crate::zuir::ids::{RegionId, ValueId};
 
 pub use crate::zuir::ir::ownership::{
-    BorrowMutability,
-    OwnershipCapabilities,
-    OwnershipContract,
-    OwnershipError,
-    OwnershipIndex,
-    OwnershipKind,
-    OwnershipResult,
-    OwnershipUse,
-    OwnershipUseKind,
+    BorrowMutability, OwnershipCapabilities, OwnershipContract, OwnershipError, OwnershipIndex,
+    OwnershipKind, OwnershipResult, OwnershipUse, OwnershipUseKind,
 };
 
 /// Constructs a validated ownership contract for an unrestricted value.
@@ -110,6 +102,10 @@ pub fn unrestricted(
 /// that duplication preserves the value's meaning and obligations.
 ///
 /// This constructor does not establish that an arbitrary value is Copy.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn copyable(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -126,6 +122,10 @@ pub fn copyable(
 ///
 /// The value cannot be copied implicitly, but ownership may be transferred.
 /// Dropping is permitted under the canonical move-only capability policy.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn move_only(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -144,10 +144,11 @@ pub fn move_only(
 /// on every successful control-flow path.
 ///
 /// The whole-program verifier must still check every relevant use and path.
-pub fn affine(
-    value: ValueId,
-    declared_in: Option<RegionId>,
-) -> OwnershipResult<OwnershipContract> {
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+pub fn affine(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
         OwnershipKind::Affine,
@@ -161,10 +162,11 @@ pub fn affine(
 /// A linear value must be consumed on every valid execution path and may
 /// not be implicitly dropped. This is a local contract declaration, not
 /// proof that all control-flow paths satisfy the requirement.
-pub fn linear(
-    value: ValueId,
-    declared_in: Option<RegionId>,
-) -> OwnershipResult<OwnershipContract> {
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+pub fn linear(value: ValueId, declared_in: Option<RegionId>) -> OwnershipResult<OwnershipContract> {
     OwnershipContract::new(
         value,
         OwnershipKind::Linear,
@@ -178,6 +180,10 @@ pub fn linear(
 /// The borrow does not transfer ownership. The canonical verifier remains
 /// responsible for proving that its origin remains valid and that no
 /// conflicting exclusive access occurs.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn shared_borrow(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -197,6 +203,10 @@ pub fn shared_borrow(
 /// The borrow does not transfer ownership. The canonical verifier remains
 /// responsible for proving exclusivity, origin validity, reborrowing rules,
 /// and the absence of conflicting access throughout the borrow's lifetime.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn exclusive_borrow(
     value: ValueId,
     declared_in: Option<RegionId>,
@@ -246,10 +256,8 @@ mod tests {
 
     #[test]
     fn affine_and_linear_contracts_have_distinct_obligations() {
-        let affine_contract =
-            affine(value_id(3), None).expect("valid affine contract");
-        let linear_contract =
-            linear(value_id(4), None).expect("valid linear contract");
+        let affine_contract = affine(value_id(3), None).expect("valid affine contract");
+        let linear_contract = linear(value_id(4), None).expect("valid linear contract");
 
         assert!(!affine_contract.capabilities.may_copy);
         assert!(!affine_contract.capabilities.must_consume);
@@ -262,10 +270,8 @@ mod tests {
 
     #[test]
     fn borrowed_contracts_preserve_their_access_modes() {
-        let shared =
-            shared_borrow(value_id(5), None).expect("valid shared borrow");
-        let exclusive =
-            exclusive_borrow(value_id(6), None).expect("valid exclusive borrow");
+        let shared = shared_borrow(value_id(5), None).expect("valid shared borrow");
+        let exclusive = exclusive_borrow(value_id(6), None).expect("valid exclusive borrow");
 
         assert_eq!(
             shared.kind,
@@ -287,8 +293,7 @@ mod tests {
     #[test]
     fn declaration_region_is_preserved() {
         let region = region_id(7);
-        let contract =
-            move_only(value_id(8), Some(region)).expect("valid contract");
+        let contract = move_only(value_id(8), Some(region)).expect("valid contract");
 
         assert_eq!(contract.declared_in, Some(region));
     }

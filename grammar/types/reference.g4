@@ -1207,6 +1207,6 @@ referencePrefix
  */
 
 lifetimeAnnotation
-    : APOSTROPHE
+    : '\''
       IDENTIFIER
     ;

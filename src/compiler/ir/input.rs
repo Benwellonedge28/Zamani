@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -170,17 +169,10 @@ use std::error::Error;
 
 use crate::compiler::ir::verification::verify_compilation_input;
 
-use crate::zuir::ir::{
-    ZuirFunction,
-    ZuirModule,
-    ZuirProgram,
-};
+use crate::zuir::ir::{ZuirFunction, ZuirModule, ZuirProgram};
 
 use crate::zuir::verify::{
-    FullVerificationInput,
-    FullVerificationReport,
-    VerificationSeverity,
-    VerificationStatus,
+    FullVerificationInput, FullVerificationReport, VerificationSeverity, VerificationStatus,
 };
 
 // =============================================================================
@@ -267,19 +259,12 @@ impl IrInputError {
                 return Ok(report);
             }
 
-            VerificationStatus::Invalid => {
-                IrInputErrorKind::InvalidIr
-            }
+            VerificationStatus::Invalid => IrInputErrorKind::InvalidIr,
 
-            VerificationStatus::Incomplete => {
-                IrInputErrorKind::IncompleteVerification
-            }
+            VerificationStatus::Incomplete => IrInputErrorKind::IncompleteVerification,
         };
 
-        Err(Self {
-            kind,
-            report,
-        })
+        Err(Self { kind, report })
     }
 
     /// Return the error classification.
@@ -334,27 +319,18 @@ impl IrInputError {
     /// Return whether the failure was caused by invalid IR.
     #[must_use]
     pub const fn is_invalid(&self) -> bool {
-        matches!(
-            self.kind,
-            IrInputErrorKind::InvalidIr
-        )
+        matches!(self.kind, IrInputErrorKind::InvalidIr)
     }
 
     /// Return whether verification was incomplete.
     #[must_use]
     pub const fn is_incomplete(&self) -> bool {
-        matches!(
-            self.kind,
-            IrInputErrorKind::IncompleteVerification
-        )
+        matches!(self.kind, IrInputErrorKind::IncompleteVerification)
     }
 }
 
 impl fmt::Display for IrInputError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.kind {
             IrInputErrorKind::InvalidIr => {
                 write!(
@@ -419,9 +395,7 @@ impl<'a> CompilationIrInput<'a> {
     ///
     /// An unverified compiler input candidate.
     #[must_use]
-    pub fn from_zuir(
-        input: &'a FullVerificationInput<'a>,
-    ) -> Self {
+    pub fn from_zuir(input: &'a FullVerificationInput<'a>) -> Self {
         Self {
             representation: IrRepresentation::Zuir(input),
         }
@@ -429,13 +403,9 @@ impl<'a> CompilationIrInput<'a> {
 
     /// Return the canonical representation identity.
     #[must_use]
-    pub const fn representation_kind(
-        &self,
-    ) -> IrRepresentationKind {
+    pub const fn representation_kind(&self) -> IrRepresentationKind {
         match self.representation {
-            IrRepresentation::Zuir(_) => {
-                IrRepresentationKind::Zuir
-            }
+            IrRepresentation::Zuir(_) => IrRepresentationKind::Zuir,
         }
     }
 
@@ -482,22 +452,18 @@ impl<'a> CompilationIrInput<'a> {
     /// - Runtime execution.
     ///
     /// Those remain separate compiler and runtime responsibilities.
-    pub fn verify(
-        self,
-    ) -> Result<VerifiedIrInput<'a>, IrInputError> {
+    pub fn verify(self) -> Result<VerifiedIrInput<'a>, IrInputError> {
         match self.representation {
             IrRepresentation::Zuir(input) => {
                 // The compiler verification integration owns the
                 // verification request and delegates to the canonical
                 // ZUIR verifier. Preserve its original report.
-                let report = verify_compilation_input(input)
-                    .into_report();
+                let report = verify_compilation_input(input).into_report();
 
                 // This operation consumes the report exactly once.
                 // It does not rerun verification, clone the report,
                 // or discard successful verification evidence.
-                let report =
-                    IrInputError::require_valid_report(report)?;
+                let report = IrInputError::require_valid_report(report)?;
 
                 Ok(VerifiedIrInput::new(input, report))
             }
@@ -534,21 +500,13 @@ impl<'a> VerifiedIrInput<'a> {
     ///
     /// This constructor is private. Callers cannot bypass the
     /// public verification-gated admission boundary.
-    fn new(
-        input: &'a FullVerificationInput<'a>,
-        report: FullVerificationReport,
-    ) -> Self {
-        Self {
-            input,
-            report,
-        }
+    fn new(input: &'a FullVerificationInput<'a>, report: FullVerificationReport) -> Self {
+        Self { input, report }
     }
 
     /// Return the canonical representation identity.
     #[must_use]
-    pub const fn representation_kind(
-        &self,
-    ) -> IrRepresentationKind {
+    pub const fn representation_kind(&self) -> IrRepresentationKind {
         IrRepresentationKind::Zuir
     }
 
@@ -557,9 +515,7 @@ impl<'a> VerifiedIrInput<'a> {
     /// No cloning, reconstruction or representation conversion
     /// occurs.
     #[must_use]
-    pub fn program(
-        &self,
-    ) -> &'a ZuirProgram<ZuirModule<ZuirFunction>> {
+    pub fn program(&self) -> &'a ZuirProgram<ZuirModule<ZuirFunction>> {
         self.input.program
     }
 
@@ -567,9 +523,7 @@ impl<'a> VerifiedIrInput<'a> {
     ///
     /// This is the same snapshot supplied to the canonical verifier.
     #[must_use]
-    pub fn verification_input(
-        &self,
-    ) -> &'a FullVerificationInput<'a> {
+    pub fn verification_input(&self) -> &'a FullVerificationInput<'a> {
         self.input
     }
 
@@ -578,9 +532,7 @@ impl<'a> VerifiedIrInput<'a> {
     /// The report retains the findings and completed stages
     /// produced by the canonical verification process.
     #[must_use]
-    pub fn verification_report(
-        &self,
-    ) -> &FullVerificationReport {
+    pub fn verification_report(&self) -> &FullVerificationReport {
         &self.report
     }
 
@@ -589,9 +541,7 @@ impl<'a> VerifiedIrInput<'a> {
     /// This is always `VerificationStatus::Valid` for a correctly
     /// constructed `VerifiedIrInput`.
     #[must_use]
-    pub fn verification_status(
-        &self,
-    ) -> VerificationStatus {
+    pub fn verification_status(&self) -> VerificationStatus {
         self.report.status()
     }
 
@@ -625,9 +575,7 @@ impl<'a> VerifiedIrInput<'a> {
 
     /// Borrow the completed canonical verification stages.
     #[must_use]
-    pub fn completed_stages(
-        &self,
-    ) -> &[crate::zuir::verify::VerificationStage] {
+    pub fn completed_stages(&self) -> &[crate::zuir::verify::VerificationStage] {
         self.report.stages_completed()
     }
 
@@ -648,23 +596,14 @@ mod tests {
 
     #[test]
     fn api_version_is_stable() {
-        assert_eq!(
-            api_version(),
-            IR_INPUT_API_VERSION
-        );
+        assert_eq!(api_version(), IR_INPUT_API_VERSION);
 
-        assert_eq!(
-            IR_INPUT_API_VERSION,
-            2
-        );
+        assert_eq!(IR_INPUT_API_VERSION, 2);
     }
 
     #[test]
     fn representation_identity_is_available() {
-        assert_eq!(
-            IrRepresentationKind::Zuir,
-            IrRepresentationKind::Zuir
-        );
+        assert_eq!(IrRepresentationKind::Zuir, IrRepresentationKind::Zuir);
     }
 
     #[test]
@@ -679,19 +618,12 @@ mod tests {
     fn valid_report_is_preserved_without_reverification() {
         let report = FullVerificationReport::default();
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::Valid
-        );
+        assert_eq!(report.status(), VerificationStatus::Valid);
 
         let accepted =
-            IrInputError::require_valid_report(report)
-                .expect("valid report must be accepted");
+            IrInputError::require_valid_report(report).expect("valid report must be accepted");
 
-        assert_eq!(
-            accepted.status(),
-            VerificationStatus::Valid
-        );
+        assert_eq!(accepted.status(), VerificationStatus::Valid);
 
         assert!(accepted.issues().is_empty());
     }
@@ -707,13 +639,9 @@ mod tests {
         let report = FullVerificationReport::default();
 
         let accepted =
-            IrInputError::require_valid_report(report)
-                .expect("valid report must be accepted");
+            IrInputError::require_valid_report(report).expect("valid report must be accepted");
 
-        assert_eq!(
-            accepted.status(),
-            VerificationStatus::Valid
-        );
+        assert_eq!(accepted.status(), VerificationStatus::Valid);
     }
 
     #[test]
@@ -734,10 +662,7 @@ mod tests {
             report,
         };
 
-        assert_eq!(
-            error.representation(),
-            IrRepresentationKind::Zuir
-        );
+        assert_eq!(error.representation(), IrRepresentationKind::Zuir);
     }
 
     #[test]
@@ -749,15 +674,9 @@ mod tests {
             report: report.clone(),
         };
 
-        assert_eq!(
-            error.report(),
-            &report
-        );
+        assert_eq!(error.report(), &report);
 
-        assert_eq!(
-            error.into_report(),
-            report
-        );
+        assert_eq!(error.into_report(), report);
     }
 
     #[test]
@@ -769,9 +688,6 @@ mod tests {
 
     #[test]
     fn verified_input_api_version_is_available() {
-        assert_eq!(
-            IR_INPUT_API_VERSION,
-            2
-        );
+        assert_eq!(IR_INPUT_API_VERSION, 2);
     }
 }

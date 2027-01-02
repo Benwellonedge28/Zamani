@@ -300,6 +300,12 @@
  * No machine size, hardware type, resource count, or target property is
  * encoded in this rule.
  */
+parser grammar UnsafeStatementsParser;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 unsafeStatement
     : UNSAFE blockExpression
     ;
@@ -1399,11 +1405,7 @@ unsafeStatement
  * ============================================================================
  */
 
-parser grammar UnsafeStatementsParser;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
 
 
 /*

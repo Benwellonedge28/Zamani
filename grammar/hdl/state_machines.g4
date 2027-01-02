@@ -578,9 +578,9 @@ hdlStateMachineKeyword
  */
 
 hdlStateMachineGenericParameters
-    : LT
+    : LESS
       hdlStateMachineGenericParameterList
-      GT
+      GREATER
     ;
 
 hdlStateMachineGenericParameterList

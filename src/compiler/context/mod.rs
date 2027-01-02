@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -514,14 +513,8 @@ pub mod provenance_context;
 // ============================================================================
 
 pub use compilation_context::{
-    CancellationToken,
-    CompilationContext,
-    CompilationContextBuilder,
-    ContextError,
-    SourceIdentity,
-    SourceIdentityError,
-    SourceOrigin,
-    COMPILATION_CONTEXT_API_VERSION,
+    CancellationToken, CompilationContext, CompilationContextBuilder, ContextError, SourceIdentity,
+    SourceIdentityError, SourceOrigin, COMPILATION_CONTEXT_API_VERSION,
 };
 
 // ============================================================================
@@ -529,12 +522,8 @@ pub use compilation_context::{
 // ============================================================================
 
 pub use compilation_state::{
-    CompilationLifecycle,
-    CompilationPhase,
-    CompilationStateError,
-    CompilationStateSnapshot,
-    CompilationStateTracker,
-    COMPILATION_STATE_API_VERSION,
+    CompilationLifecycle, CompilationPhase, CompilationStateError, CompilationStateSnapshot,
+    CompilationStateTracker, COMPILATION_STATE_API_VERSION,
 };
 
 // ============================================================================
@@ -542,14 +531,8 @@ pub use compilation_state::{
 // ============================================================================
 
 pub use dependency_context::{
-    CompilationUnit,
-    CompilationUnitId,
-    CompilationUnitKind,
-    DependencyContext,
-    DependencyContextBuilder,
-    DependencyEdge,
-    DependencyGraphError,
-    DependencyKind,
+    CompilationUnit, CompilationUnitId, CompilationUnitKind, DependencyContext,
+    DependencyContextBuilder, DependencyEdge, DependencyGraphError, DependencyKind,
     DEPENDENCY_CONTEXT_API_VERSION,
 };
 
@@ -558,27 +541,12 @@ pub use dependency_context::{
 // ============================================================================
 
 pub use provenance_context::{
-    ArtifactKind,
-    CompilationProvenanceId,
-    ContentDigest,
-    ProvenanceActor,
-    ProvenanceArtifactReference,
-    ProvenanceContext,
-    ProvenanceContextBuilder,
-    ProvenanceDeterminism,
-    ProvenanceError,
-    ProvenanceEvent,
-    ProvenanceEventId,
-    ProvenanceEventKind,
-    ProvenanceOutcome,
-    ProvenanceProperty,
-    ProvenanceResult,
-    ProvenanceSnapshot,
-    ProvenanceSourceReference,
-    ProvenanceTargetReference,
-    SemanticContractReference,
-    SourceMapReference,
-    PROVENANCE_CONTEXT_API_VERSION,
+    ArtifactKind, CompilationProvenanceId, ContentDigest, ProvenanceActor,
+    ProvenanceArtifactReference, ProvenanceContext, ProvenanceContextBuilder,
+    ProvenanceDeterminism, ProvenanceError, ProvenanceEvent, ProvenanceEventId,
+    ProvenanceEventKind, ProvenanceOutcome, ProvenanceProperty, ProvenanceResult,
+    ProvenanceSnapshot, ProvenanceSourceReference, ProvenanceTargetReference,
+    SemanticContractReference, SourceMapReference, PROVENANCE_CONTEXT_API_VERSION,
 };
 
 // ============================================================================
@@ -606,48 +574,35 @@ mod tests {
 
     #[test]
     fn original_module_paths_remain_available() {
-        let cancellation =
-            compilation_context::CancellationToken::new();
+        let cancellation = compilation_context::CancellationToken::new();
 
         assert!(!cancellation.is_cancelled());
 
-        let dependencies =
-            dependency_context::DependencyContext::new();
+        let dependencies = dependency_context::DependencyContext::new();
 
         assert!(dependencies.is_empty());
 
-        let state =
-            compilation_state::CompilationStateTracker::new();
+        let state = compilation_state::CompilationStateTracker::new();
 
         assert!(!state.is_cancelled());
 
         let provenance_id =
-            provenance_context::CompilationProvenanceId::new(
-                "compilation:module-path-test",
-            )
-            .expect("valid provenance identifier");
+            provenance_context::CompilationProvenanceId::new("compilation:module-path-test")
+                .expect("valid provenance identifier");
 
-        let provenance =
-            provenance_context::ProvenanceContext::new(provenance_id);
+        let provenance = provenance_context::ProvenanceContext::new(provenance_id);
 
-        assert_eq!(
-            provenance.event_count().expect("provenance event count"),
-            0,
-        );
+        assert_eq!(provenance.event_count().expect("provenance event count"), 0,);
     }
 
     #[test]
     fn provenance_api_is_exposed_through_the_facade() {
-        let compilation_id =
-            CompilationProvenanceId::new("compilation:facade-test")
-                .expect("valid compilation identifier");
+        let compilation_id = CompilationProvenanceId::new("compilation:facade-test")
+            .expect("valid compilation identifier");
 
         let provenance = ProvenanceContext::new(compilation_id);
 
-        assert_eq!(
-            provenance.event_count().expect("ledger count"),
-            0,
-        );
+        assert_eq!(provenance.event_count().expect("ledger count"), 0,);
 
         assert_eq!(PROVENANCE_CONTEXT_API_VERSION, 1);
     }
@@ -662,20 +617,16 @@ mod tests {
 
     #[test]
     fn provenance_result_is_available_from_the_facade() {
-        fn accepts_provenance_result<T>(
-            result: ProvenanceResult<T>,
-        ) -> ProvenanceResult<T> {
+        fn accepts_provenance_result<T>(result: ProvenanceResult<T>) -> ProvenanceResult<T> {
             result
         }
 
-        let compilation_id =
-            CompilationProvenanceId::new("compilation:result-test")
-                .expect("valid provenance identifier");
+        let compilation_id = CompilationProvenanceId::new("compilation:result-test")
+            .expect("valid provenance identifier");
 
         let provenance = ProvenanceContext::new(compilation_id);
 
-        let result: ProvenanceResult<ProvenanceSnapshot> =
-            provenance.snapshot();
+        let result: ProvenanceResult<ProvenanceSnapshot> = provenance.snapshot();
 
         let result = accepts_provenance_result(result);
 

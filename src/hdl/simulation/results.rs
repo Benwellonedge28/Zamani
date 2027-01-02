@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -227,16 +226,14 @@ impl RunCounters {
     /// intend the result to represent total work rather than duplicated work.
     #[must_use]
     pub const fn checked_add(self, other: Self) -> Option<Self> {
-        let steps = match self.steps.checked_add(other.steps) {
-            Some(value) => value,
-            None => return None,
+        let Some(steps) = self.steps.checked_add(other.steps) else {
+            return None;
         };
 
-        let events_processed =
-            match self.events_processed.checked_add(other.events_processed) {
-                Some(value) => value,
-                None => return None,
-            };
+        let Some(events_processed) = self.events_processed.checked_add(other.events_processed)
+        else {
+            return None;
+        };
 
         Some(Self {
             steps,
@@ -279,11 +276,7 @@ impl<Time> RunReport<Time> {
     /// run. The simulation driver is responsible for constructing truthful
     /// reports from its execution state.
     #[must_use]
-    pub const fn new(
-        status: RunStatus,
-        final_time: Time,
-        counters: RunCounters,
-    ) -> Self {
+    pub const fn new(status: RunStatus, final_time: Time, counters: RunCounters) -> Self {
         Self {
             status,
             final_time,
@@ -438,10 +431,7 @@ mod tests {
         );
 
         assert!(!report.is_completed());
-        assert_eq!(
-            report.stop_reason(),
-            Some(StopReason::EventBudgetExhausted)
-        );
+        assert_eq!(report.stop_reason(), Some(StopReason::EventBudgetExhausted));
         assert_eq!(report.final_time, "time-after-last-processed-event");
     }
 

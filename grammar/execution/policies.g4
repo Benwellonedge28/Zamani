@@ -966,7 +966,7 @@ executionPolicyBindingClause
 
 
 executionPolicyOnClause
-    : ON expression
+    : ON_KW expression
     ;
 
 
@@ -1607,7 +1607,7 @@ executionPolicyApplicationInvocation
 
 
 executionPolicyApplicationSuffix
-    : ON expression
+    : ON_KW expression
     | FOR expression
     | WITHIN expression
     ;

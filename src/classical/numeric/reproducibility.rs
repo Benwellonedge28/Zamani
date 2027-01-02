@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,10 +106,7 @@
 
 use core::fmt;
 
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
 /// Version of the reproducibility contract implemented by this module.
 ///
@@ -122,12 +118,10 @@ pub const REPRODUCIBILITY_SCHEMA_VERSION: u16 = 1;
 ///
 /// This identifies the algorithm contract, not a guarantee that every target
 /// will produce the same result bits under every compiler configuration.
-pub const CANONICAL_PAIRWISE_ALGORITHM_ID: &str =
-    "zamani.classical.reduction.pairwise.v1";
+pub const CANONICAL_PAIRWISE_ALGORITHM_ID: &str = "zamani.classical.reduction.pairwise.v1";
 
 /// Stable identifier for left-to-right input-order reduction.
-pub const INPUT_ORDER_ALGORITHM_ID: &str =
-    "zamani.classical.reduction.input-order.v1";
+pub const INPUT_ORDER_ALGORITHM_ID: &str = "zamani.classical.reduction.input-order.v1";
 
 /// Strength of the reproducibility guarantee requested by a caller.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -148,6 +142,7 @@ pub enum ReproducibilityLevel {
 impl ReproducibilityLevel {
     /// Returns whether the selected level requires bitwise verification by
     /// the compiler and execution environment.
+    #[must_use]
     pub const fn requires_bitwise_verification(self) -> bool {
         matches!(self, Self::Bitwise)
     }
@@ -183,6 +178,7 @@ pub enum ReductionOrder {
 
 impl ReductionOrder {
     /// Returns the stable algorithm identifier for this reduction order.
+    #[must_use]
     pub const fn algorithm_id(self) -> &'static str {
         match self {
             Self::InputOrder => INPUT_ORDER_ALGORITHM_ID,
@@ -223,6 +219,10 @@ impl ReproducibilityPolicy {
     /// A bitwise policy requires a canonical reduction order and forbids
     /// floating-point contraction. These are necessary policy constraints,
     /// not sufficient proof of cross-target bitwise identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityError`] when the arguments are invalid.
     pub fn new(
         level: ReproducibilityLevel,
         reduction_order: ReductionOrder,
@@ -231,8 +231,7 @@ impl ReproducibilityPolicy {
         if level == ReproducibilityLevel::Bitwise {
             if reduction_order != ReductionOrder::CanonicalPairwise {
                 return Err(ReproducibilityError::InvalidPolicy {
-                    reason:
-                        "bitwise reproducibility requires canonical pairwise reduction",
+                    reason: "bitwise reproducibility requires canonical pairwise reduction",
                 });
             }
 
@@ -252,6 +251,7 @@ impl ReproducibilityPolicy {
     }
 
     /// Creates a semantic-level policy with input-order reduction.
+    #[must_use]
     pub const fn semantic() -> Self {
         Self {
             level: ReproducibilityLevel::Semantic,
@@ -265,6 +265,7 @@ impl ReproducibilityPolicy {
     /// This gives the reduction a stable grouping for the same ordered input.
     /// It does not establish an arbitrary cross-target error bound; that bound
     /// must be supplied by the selected numeric algorithm and type contract.
+    #[must_use]
     pub const fn numerical() -> Self {
         Self {
             level: ReproducibilityLevel::Numerical,
@@ -279,6 +280,7 @@ impl ReproducibilityPolicy {
     /// The compiler/runtime must still verify that the requested target,
     /// compiler options, numeric type, and execution mode can meet the
     /// bitwise guarantee within its declared scope.
+    #[must_use]
     pub const fn bitwise() -> Self {
         Self {
             level: ReproducibilityLevel::Bitwise,
@@ -288,27 +290,32 @@ impl ReproducibilityPolicy {
     }
 
     /// Returns the requested guarantee level.
+    #[must_use]
     pub const fn level(self) -> ReproducibilityLevel {
         self.level
     }
 
     /// Returns the reduction-order requirement.
+    #[must_use]
     pub const fn reduction_order(self) -> ReductionOrder {
         self.reduction_order
     }
 
     /// Returns the floating-point contraction requirement.
+    #[must_use]
     pub const fn contraction(self) -> ContractionPolicy {
         self.contraction
     }
 
     /// Returns the stable identifier of the selected reduction algorithm.
+    #[must_use]
     pub const fn algorithm_id(self) -> &'static str {
         self.reduction_order.algorithm_id()
     }
 
     /// Indicates whether downstream target/compiler verification is required
     /// before claiming the requested guarantee has been met.
+    #[must_use]
     pub const fn requires_target_verification(self) -> bool {
         self.level.requires_bitwise_verification()
     }
@@ -356,9 +363,7 @@ impl fmt::Display for ReproducibilityError {
                 formatter,
                 "paired reduction lengths differ: left has {left}, right has {right}"
             ),
-            Self::EmptyInput => {
-                formatter.write_str("operation requires non-empty input")
-            }
+            Self::EmptyInput => formatter.write_str("operation requires non-empty input"),
             Self::Numeric(error) => {
                 write!(formatter, "reproducible numeric operation failed: {error}")
             }
@@ -384,9 +389,11 @@ pub type ReproducibilityResult<T> = Result<T, ReproducibilityError>;
 /// This function provides stable sequential ordering for the same ordered
 /// input. It does not promise that permutations of the input produce the same
 /// floating-point result.
-pub fn ordered_sum(
-    values: &[ClassicalFloat],
-) -> ReproducibilityResult<ClassicalFloat> {
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
+pub fn ordered_sum(values: &[ClassicalFloat]) -> ReproducibilityResult<ClassicalFloat> {
     let mut total = ClassicalFloat::zero();
 
     for value in values.iter().copied() {
@@ -407,9 +414,11 @@ pub fn ordered_sum(
 /// Checked arithmetic rejects unrepresentable intermediate results. This is
 /// not arbitrary-precision summation: a mathematically representable final
 /// result can still fail if an intermediate result is not representable.
-pub fn canonical_sum(
-    values: &[ClassicalFloat],
-) -> ReproducibilityResult<ClassicalFloat> {
+///
+/// # Errors
+///
+/// Returns an error when `canonical_sum` fails.
+pub fn canonical_sum(values: &[ClassicalFloat]) -> ReproducibilityResult<ClassicalFloat> {
     match values.len() {
         0 => Ok(ClassicalFloat::zero()),
         1 => Ok(values[0]),
@@ -426,6 +435,10 @@ pub fn canonical_sum(
 ///
 /// The policy selects ordering only. Its guarantee level remains a requirement
 /// for downstream semantic/compiler/runtime verification.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn sum_with_policy(
     values: &[ClassicalFloat],
     policy: ReproducibilityPolicy,
@@ -440,6 +453,10 @@ pub fn sum_with_policy(
 ///
 /// Both slices must have equal lengths. Empty inputs produce canonical zero.
 /// Each multiplication and addition uses checked canonical arithmetic.
+///
+/// # Errors
+///
+/// Returns an error when `validate_pair_lengths` fails.
 pub fn ordered_dot_product(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -464,6 +481,10 @@ pub fn ordered_dot_product(
 ///
 /// The two inputs must have equal lengths. Empty inputs produce canonical
 /// zero. Intermediate overflow is reported as an error.
+///
+/// # Errors
+///
+/// Returns an error when `validate_pair_lengths` fails.
 pub fn canonical_dot_product(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -473,6 +494,10 @@ pub fn canonical_dot_product(
 }
 
 /// Computes a dot product according to an explicit reduction policy.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn dot_product_with_policy(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
@@ -480,13 +505,11 @@ pub fn dot_product_with_policy(
 ) -> ReproducibilityResult<ClassicalFloat> {
     match policy.reduction_order() {
         ReductionOrder::InputOrder => ordered_dot_product(left, right),
-        ReductionOrder::CanonicalPairwise => {
-            canonical_dot_product(left, right)
-        }
+        ReductionOrder::CanonicalPairwise => canonical_dot_product(left, right),
     }
 }
 
-fn validate_pair_lengths(
+const fn validate_pair_lengths(
     left: &[ClassicalFloat],
     right: &[ClassicalFloat],
 ) -> ReproducibilityResult<()> {
@@ -509,10 +532,8 @@ fn pairwise_dot_product(
         1 => Ok(left[0].checked_mul(right[0])?),
         length => {
             let midpoint = length / 2;
-            let left_result =
-                pairwise_dot_product(&left[..midpoint], &right[..midpoint])?;
-            let right_result =
-                pairwise_dot_product(&left[midpoint..], &right[midpoint..])?;
+            let left_result = pairwise_dot_product(&left[..midpoint], &right[..midpoint])?;
+            let right_result = pairwise_dot_product(&left[midpoint..], &right[midpoint..])?;
 
             Ok(left_result.checked_add(right_result)?)
         }
@@ -520,19 +541,15 @@ fn pairwise_dot_product(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
-        canonical_dot_product,
-        canonical_sum,
-        dot_product_with_policy,
-        ordered_dot_product,
-        ordered_sum,
-        sum_with_policy,
-        ContractionPolicy,
-        ReductionOrder,
-        ReproducibilityError,
-        ReproducibilityLevel,
-        ReproducibilityPolicy,
+        canonical_dot_product, canonical_sum, dot_product_with_policy, ordered_dot_product,
+        ordered_sum, sum_with_policy, ContractionPolicy, ReductionOrder, ReproducibilityError,
+        ReproducibilityLevel, ReproducibilityPolicy,
     };
     use crate::quantum::ir::classical::float::ClassicalFloat;
 
@@ -580,14 +597,8 @@ mod tests {
 
         let pairwise = ReproducibilityPolicy::numerical();
 
-        assert_eq!(
-            sum_with_policy(&values, ordered).unwrap().get(),
-            6.0
-        );
-        assert_eq!(
-            sum_with_policy(&values, pairwise).unwrap().get(),
-            6.0
-        );
+        assert_eq!(sum_with_policy(&values, ordered).unwrap().get(), 6.0);
+        assert_eq!(sum_with_policy(&values, pairwise).unwrap().get(), 6.0);
     }
 
     #[test]
@@ -623,14 +634,8 @@ mod tests {
         let policy = ReproducibilityPolicy::bitwise();
 
         assert!(policy.requires_target_verification());
-        assert_eq!(
-            policy.reduction_order(),
-            ReductionOrder::CanonicalPairwise
-        );
-        assert_eq!(
-            policy.contraction(),
-            ContractionPolicy::Forbidden
-        );
+        assert_eq!(policy.reduction_order(), ReductionOrder::CanonicalPairwise);
+        assert_eq!(policy.contraction(), ContractionPolicy::Forbidden);
     }
 
     #[test]
@@ -676,10 +681,7 @@ mod tests {
 
         assert_eq!(
             canonical_dot_product(&left, &right),
-            Err(ReproducibilityError::LengthMismatch {
-                left: 2,
-                right: 1,
-            })
+            Err(ReproducibilityError::LengthMismatch { left: 2, right: 1 })
         );
     }
 

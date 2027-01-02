@@ -238,6 +238,10 @@ impl TimeInterval {
     /// Creates a validated half-open interval `[start, end)`.
     ///
     /// Returns an error when `start > end`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: interval bounds are invalid.
     pub fn new(start: TimePoint, end: TimePoint) -> TimingResult<Self> {
         if start > end {
             return Err(TimingError::InvalidInterval {
@@ -261,10 +265,11 @@ impl TimeInterval {
     /// Creates an interval from a start point and a duration.
     ///
     /// The end point is calculated using checked arithmetic.
-    pub fn from_start_and_duration(
-        start: TimePoint,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; or when `checked_add_duration` fails.
+    pub fn from_start_and_duration(start: TimePoint, duration: Duration) -> TimingResult<Self> {
         let end = start
             .checked_add_duration(duration)
             .map_err(|_| TimingError::ArithmeticOverflow)?;
@@ -275,10 +280,11 @@ impl TimeInterval {
     /// Creates an interval from an end point and a duration.
     ///
     /// The start point is calculated using checked arithmetic.
-    pub fn from_end_and_duration(
-        end: TimePoint,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; or when `checked_sub_duration` fails.
+    pub fn from_end_and_duration(end: TimePoint, duration: Duration) -> TimingResult<Self> {
         let start = end
             .checked_sub_duration(duration)
             .map_err(|_| TimingError::ArithmeticOverflow)?;
@@ -313,7 +319,7 @@ impl TimeInterval {
     /// Because the interval invariant guarantees `start <= end`, this
     /// operation cannot produce a negative duration.
     #[must_use]
-    pub fn duration(self) -> Duration {
+    pub const fn duration(self) -> Duration {
         Duration::from_attoseconds(
             self.end
                 .attoseconds()
@@ -377,6 +383,10 @@ impl TimeInterval {
 
     /// Classifies the relationship between two intervals.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     pub fn relation(self, other: Self) -> IntervalRelation {
         if self == other {
             return IntervalRelation::Equal;
@@ -466,6 +476,7 @@ impl TimeInterval {
     /// Returns the positive-duration intersection of two intervals.
     ///
     /// Returns `None` when the intersection has zero duration.
+    #[must_use]
     pub fn intersection(self, other: Self) -> Option<Self> {
         let start = if self.start > other.start {
             self.start
@@ -493,6 +504,7 @@ impl TimeInterval {
     /// - no relationship;
     /// - touching boundaries;
     /// - positive-duration overlap.
+    #[must_use]
     pub fn intersection_inclusive(self, other: Self) -> Option<Self> {
         let start = if self.start > other.start {
             self.start
@@ -527,6 +539,7 @@ impl TimeInterval {
     /// - be adjacent.
     ///
     /// Disconnected intervals return `None`.
+    #[must_use]
     pub fn union(self, other: Self) -> Option<Self> {
         if self.is_disjoint(other) && !self.is_adjacent(other) {
             return None;
@@ -556,6 +569,10 @@ impl TimeInterval {
     /// Both boundaries are shifted by exactly the same amount.
     ///
     /// The operation is checked and never wraps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; or when `checked_add_offset` fails.
     pub fn checked_shift(self, offset: TimeOffset) -> TimingResult<Self> {
         let start = self
             .start
@@ -571,18 +588,21 @@ impl TimeInterval {
     }
 
     /// Shifts the interval forward by a non-negative duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn checked_shift_forward(self, duration: Duration) -> TimingResult<Self> {
         self.checked_shift(TimeOffset::from_attoseconds(duration.attoseconds()))
     }
 
     /// Shifts the interval backward by a non-negative duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn checked_shift_backward(self, duration: Duration) -> TimingResult<Self> {
-        self.checked_shift(TimeOffset::from_attoseconds(
-            duration
-                .attoseconds()
-                .checked_neg()
-                .ok_or(TimingError::ArithmeticOverflow)?,
-        ))
+        self.checked_shift(TimeOffset::negative(duration.attoseconds()))
     }
 
     // =========================================================================
@@ -596,6 +616,10 @@ impl TimeInterval {
     /// ```text
     /// [start - amount, end + amount)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; or when `checked_sub_duration` or `checked_add_duration` fails.
     pub fn checked_expand(self, amount: Duration) -> TimingResult<Self> {
         let start = self
             .start
@@ -613,6 +637,10 @@ impl TimeInterval {
     /// Contracts the interval on both sides by the given duration.
     ///
     /// Returns an error if contraction would invert the interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: checked arithmetic overflow; interval bounds are invalid; or when `checked_add_duration` or `checked_sub_duration` fails.
     pub fn checked_contract(self, amount: Duration) -> TimingResult<Self> {
         let total = amount
             .attoseconds()
@@ -647,6 +675,7 @@ impl TimeInterval {
     /// interval's start when the other interval follows this one.
     ///
     /// Returns `None` if the intervals overlap or touch.
+    #[must_use]
     pub fn gap_to(self, other: Self) -> Option<Duration> {
         if self.end < other.start {
             return Some(Duration::from_attoseconds(
@@ -667,6 +696,10 @@ impl TimeInterval {
     /// interval's start.
     ///
     /// Positive values mean `other` starts later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the input violates this function's preconditions.
     pub fn offset_to(self, other: Self) -> TimingResult<TimeOffset> {
         TimeOffset::between(self.start, other.start)
     }
@@ -689,6 +722,10 @@ impl TimeInterval {
     /// [start, split)
     /// [split, end)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: interval bounds are invalid.
     pub fn split_at(self, split: TimePoint) -> TimingResult<(Self, Self)> {
         if split < self.start || split > self.end {
             return Err(TimingError::InvalidInterval {
@@ -710,6 +747,10 @@ impl TimeInterval {
     }
 
     /// Splits the interval after an elapsed duration from its start.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: interval bounds are invalid; checked arithmetic overflow; or when `checked_add_duration` fails.
     pub fn split_after(self, offset: Duration) -> TimingResult<(Self, Self)> {
         if offset.attoseconds() > self.duration().attoseconds() {
             return Err(TimingError::InvalidInterval {
@@ -770,6 +811,10 @@ impl TimeInterval {
     ///
     /// This method is intentionally cheap and allocation-free so validators,
     /// schedulers and deserializers can invoke it repeatedly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: interval bounds are invalid.
     pub fn validate(self) -> TimingResult<()> {
         if self.start > self.end {
             return Err(TimingError::InvalidInterval {
@@ -779,6 +824,25 @@ impl TimeInterval {
         }
 
         Ok(())
+    }
+}
+
+/// Helpers that the IR's older call sites use.
+impl TimeInterval {
+    /// Creates an interval from a start and a duration. Same as
+    /// [`Self::from_start_and_duration`].
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the end does not fit.
+    pub fn from_start_duration(start: TimePoint, duration: Duration) -> TimingResult<Self> {
+        Self::from_start_and_duration(start, duration)
+    }
+
+    /// Returns whether the two intervals meet at a boundary.
+    #[must_use]
+    pub fn touches(self, other: Self) -> bool {
+        self.end == other.start || other.end == self.start
     }
 }
 
@@ -797,8 +861,15 @@ impl PartialOrd for TimeInterval {
 }
 
 impl fmt::Display for TimeInterval {
+    /// Writes `[start, end)` with each bound in the readable duration form
+    /// since time zero, such as `[10as, 20as)` or `[1.5ns, 3ns)`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "[{}, {})", self.start, self.end)
+        write!(
+            f,
+            "[{}, {})",
+            self.start.as_duration(),
+            self.end.as_duration()
+        )
     }
 }
 
@@ -838,10 +909,7 @@ impl IntervalRelation {
     pub const fn overlaps(self) -> bool {
         matches!(
             self,
-            Self::Equal
-                | Self::Overlapping
-                | Self::Contains
-                | Self::ContainedBy
+            Self::Equal | Self::Overlapping | Self::Contains | Self::ContainedBy
         )
     }
 
@@ -897,8 +965,7 @@ mod tests {
     }
 
     fn interval(start: u128, end: u128) -> TimeInterval {
-        TimeInterval::new(point(start), point(end))
-            .expect("test interval must be valid")
+        TimeInterval::new(point(start), point(end)).expect("test interval must be valid")
     }
 
     #[test]
@@ -925,10 +992,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(TimingError::InvalidInterval {
-                start: 20,
-                end: 10
-            })
+            Err(TimingError::InvalidInterval { start: 20, end: 10 })
         ));
     }
 
@@ -970,9 +1034,7 @@ mod tests {
         assert_eq!(right.relation(left), IntervalRelation::After);
         assert!(left.gap_to(right).is_some());
         assert_eq!(
-            left.gap_to(right)
-                .expect("gap should exist")
-                .attoseconds(),
+            left.gap_to(right).expect("gap should exist").attoseconds(),
             10
         );
     }
@@ -1094,9 +1156,7 @@ mod tests {
     fn splits_at_boundary() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(20))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(20)).expect("split should succeed");
 
         assert_eq!(left, interval(10, 20));
         assert_eq!(right, interval(20, 30));
@@ -1106,9 +1166,7 @@ mod tests {
     fn split_at_start_is_valid() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(10))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(10)).expect("split should succeed");
 
         assert_eq!(left, TimeInterval::at(point(10)));
         assert_eq!(right, interval(10, 30));
@@ -1118,9 +1176,7 @@ mod tests {
     fn split_at_end_is_valid() {
         let value = interval(10, 30);
 
-        let (left, right) = value
-            .split_at(point(30))
-            .expect("split should succeed");
+        let (left, right) = value.split_at(point(30)).expect("split should succeed");
 
         assert_eq!(left, interval(10, 30));
         assert_eq!(right, TimeInterval::at(point(30)));
@@ -1194,20 +1250,16 @@ mod tests {
 
     #[test]
     fn interval_construction_from_duration() {
-        let value = TimeInterval::from_start_and_duration(
-            point(10),
-            duration(20),
-        )
-        .expect("construction should succeed");
+        let value = TimeInterval::from_start_and_duration(point(10), duration(20))
+            .expect("construction should succeed");
 
         assert_eq!(value, interval(10, 30));
     }
 
     #[test]
     fn interval_construction_from_end_and_duration() {
-        let value =
-            TimeInterval::from_end_and_duration(point(30), duration(20))
-                .expect("construction should succeed");
+        let value = TimeInterval::from_end_and_duration(point(30), duration(20))
+            .expect("construction should succeed");
 
         assert_eq!(value, interval(10, 30));
     }

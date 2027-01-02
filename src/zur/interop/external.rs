@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -152,30 +151,17 @@ use core::fmt;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::provider::{
-    ProviderId,
-    ProviderOperationId,
-};
+use crate::stdlib::provider::{ProviderId, ProviderOperationId};
 
 use crate::zur::contracts::provider::{
-    validate_provider_contract,
-    ExecutionProvider,
-    ProviderInvocationMode,
-    ProviderOperationRequest,
-    ProviderOperationResponse,
-    ProviderPayload,
-    ProviderSession,
-    ProviderStream,
-    ProviderSubmission,
-    ZurProviderFuture,
+    validate_provider_contract, ExecutionProvider, ProviderInvocationMode,
+    ProviderOperationRequest, ProviderOperationResponse, ProviderPayload, ProviderSession,
+    ProviderStream, ProviderSubmission, ZurProviderFuture,
 };
 
 use crate::zur::contracts::provider::ProviderInterfaceId;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::ids::SessionId;
 
@@ -234,70 +220,69 @@ pub enum ExternalInteropError {
 }
 
 impl fmt::Display for ExternalInteropError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
-            Self::ProviderIdentityMismatch =>
-                "external provider identity does not match the requested provider",
+            Self::ProviderIdentityMismatch => {
+                "external provider identity does not match the requested provider"
+            }
 
-            Self::UnknownInterface =>
-                "external provider does not declare the requested interface",
+            Self::UnknownInterface => "external provider does not declare the requested interface",
 
-            Self::UnsupportedInvocationMode =>
-                "external provider does not support the requested invocation mode",
+            Self::UnsupportedInvocationMode => {
+                "external provider does not support the requested invocation mode"
+            }
 
-            Self::UnknownOperation =>
-                "external provider interface does not declare the requested operation",
+            Self::UnknownOperation => {
+                "external provider interface does not declare the requested operation"
+            }
 
-            Self::MissingRequestContract =>
-                "external operation does not declare a request contract",
+            Self::MissingRequestContract => {
+                "external operation does not declare a request contract"
+            }
 
-            Self::RequestContractMismatch =>
-                "external request payload does not match the declared request contract",
+            Self::RequestContractMismatch => {
+                "external request payload does not match the declared request contract"
+            }
 
-            Self::MissingResponseContract =>
-                "external operation does not declare a response contract",
+            Self::MissingResponseContract => {
+                "external operation does not declare a response contract"
+            }
 
-            Self::ResponseContractMismatch =>
-                "external response payload does not match the declared response contract",
+            Self::ResponseContractMismatch => {
+                "external response payload does not match the declared response contract"
+            }
 
-            Self::ResponseOperationMismatch =>
-                "external provider returned a response for a different operation",
+            Self::ResponseOperationMismatch => {
+                "external provider returned a response for a different operation"
+            }
 
-            Self::SubmissionMismatch =>
-                "external provider returned a submission for a different operation",
+            Self::SubmissionMismatch => {
+                "external provider returned a submission for a different operation"
+            }
 
-            Self::SessionProviderMismatch =>
-                "external session belongs to a different provider",
+            Self::SessionProviderMismatch => "external session belongs to a different provider",
 
-            Self::ReturnedSessionProviderMismatch =>
-                "external provider returned a session for a different provider",
+            Self::ReturnedSessionProviderMismatch => {
+                "external provider returned a session for a different provider"
+            }
 
-            Self::AuthorizationDenied =>
-                "external invocation was rejected by the authorization authority",
+            Self::AuthorizationDenied => {
+                "external invocation was rejected by the authorization authority"
+            }
 
-            Self::InvalidProviderContract =>
-                "external provider contract is structurally invalid",
+            Self::InvalidProviderContract => "external provider contract is structurally invalid",
         })
     }
 }
 
 impl std::error::Error for ExternalInteropError {}
 
-fn external_error(
-    kind: ExternalInteropError,
-) -> ZurError {
-    ZurError::invalid_data(kind.to_string())
-        .with_component("zur.interop.external")
+fn external_error(kind: ExternalInteropError) -> ZurError {
+    ZurError::invalid_data(kind.to_string()).with_component("zur.interop.external")
 }
 
-fn external_unsupported(
-    kind: ExternalInteropError,
-) -> ZurError {
-    ZurError::unsupported(kind.to_string())
-        .with_component("zur.interop.external")
+fn external_unsupported(kind: ExternalInteropError) -> ZurError {
+    ZurError::unsupported(kind.to_string()).with_component("zur.interop.external")
 }
 
 // ============================================================================
@@ -445,12 +430,8 @@ where
     ///
     /// There is no default allow-all policy.
     #[must_use]
-    pub const fn new(
-        authorizer: A,
-    ) -> Self {
-        Self {
-            authorizer,
-        }
+    pub const fn new(authorizer: A) -> Self {
+        Self { authorizer }
     }
 
     /// Returns the configured authorization authority.
@@ -479,11 +460,7 @@ where
         let contract = provider.execution_contract();
 
         validate_provider_contract(contract)
-            .map_err(|_| {
-                external_error(
-                    ExternalInteropError::InvalidProviderContract,
-                )
-            })?;
+            .map_err(|_| external_error(ExternalInteropError::InvalidProviderContract))?;
 
         if contract.provider_id() != call.provider() {
             return Err(external_error(
@@ -493,11 +470,7 @@ where
 
         let interface = contract
             .interface(call.interface())
-            .ok_or_else(|| {
-                external_error(
-                    ExternalInteropError::UnknownInterface,
-                )
-            })?;
+            .ok_or_else(|| external_error(ExternalInteropError::UnknownInterface))?;
 
         if !interface.supports(mode) {
             return Err(external_unsupported(
@@ -508,22 +481,12 @@ where
         let operation = interface
             .operations()
             .iter()
-            .find(|candidate| {
-                candidate.id() == call.operation()
-            })
-            .ok_or_else(|| {
-                external_error(
-                    ExternalInteropError::UnknownOperation,
-                )
-            })?;
+            .find(|candidate| candidate.id() == call.operation())
+            .ok_or_else(|| external_error(ExternalInteropError::UnknownOperation))?;
 
         let expected_request = operation
             .request_contract()
-            .ok_or_else(|| {
-                external_error(
-                    ExternalInteropError::MissingRequestContract,
-                )
-            })?;
+            .ok_or_else(|| external_error(ExternalInteropError::MissingRequestContract))?;
 
         if payload.contract_id() != expected_request {
             return Err(external_error(
@@ -531,9 +494,7 @@ where
             ));
         }
 
-        Ok(ValidatedExternalOperation {
-            operation,
-        })
+        Ok(ValidatedExternalOperation { operation })
     }
 
     /// Validates the provider identity and interface for operations
@@ -547,11 +508,7 @@ where
         let contract = provider.execution_contract();
 
         validate_provider_contract(contract)
-            .map_err(|_| {
-                external_error(
-                    ExternalInteropError::InvalidProviderContract,
-                )
-            })?;
+            .map_err(|_| external_error(ExternalInteropError::InvalidProviderContract))?;
 
         if contract.provider_id() != call.provider() {
             return Err(external_error(
@@ -561,11 +518,7 @@ where
 
         let interface = contract
             .interface(call.interface())
-            .ok_or_else(|| {
-                external_error(
-                    ExternalInteropError::UnknownInterface,
-                )
-            })?;
+            .ok_or_else(|| external_error(ExternalInteropError::UnknownInterface))?;
 
         if !interface.supports(mode) {
             return Err(external_unsupported(
@@ -573,12 +526,12 @@ where
             ));
         }
 
-        if !interface.operations().iter().any(|operation| {
-            operation.id() == call.operation()
-        }) {
-            return Err(external_error(
-                ExternalInteropError::UnknownOperation,
-            ));
+        if !interface
+            .operations()
+            .iter()
+            .any(|operation| operation.id() == call.operation())
+        {
+            return Err(external_error(ExternalInteropError::UnknownOperation));
         }
 
         Ok(interface)
@@ -592,11 +545,7 @@ where
         context: &OperationContext,
     ) -> ZurResult<()> {
         self.authorizer
-            .authorize(
-                call,
-                payload,
-                context,
-            )
+            .authorize(call, payload, context)
             .map_err(|error| {
                 ZurError::unsupported(format!(
                     "{}: {}",
@@ -626,11 +575,7 @@ where
 
         let expected_response = operation
             .response_contract()
-            .ok_or_else(|| {
-                external_error(
-                    ExternalInteropError::MissingResponseContract,
-                )
-            })?;
+            .ok_or_else(|| external_error(ExternalInteropError::MissingResponseContract))?;
 
         if response.payload().contract_id() != expected_response {
             return Err(external_error(
@@ -667,29 +612,13 @@ where
                 payload,
             )?;
 
-            self.authorize(
-                call,
-                Some(payload),
-                context,
-            )?;
+            self.authorize(call, Some(payload), context)?;
 
-            let request = ProviderOperationRequest::new(
-                call.operation(),
-                payload,
-            );
+            let request = ProviderOperationRequest::new(call.operation(), payload);
 
-            let response = provider
-                .invoke(
-                    request,
-                    context,
-                )
-                .await?;
+            let response = provider.invoke(request, context).await?;
 
-            self.validate_response(
-                validated.operation,
-                call,
-                &response,
-            )?;
+            self.validate_response(validated.operation, call, &response)?;
 
             Ok(response)
         })
@@ -724,30 +653,16 @@ where
                 payload,
             )?;
 
-            self.authorize(
-                call,
-                Some(payload),
-                context,
-            )?;
+            self.authorize(call, Some(payload), context)?;
 
-            let request = ProviderOperationRequest::new(
-                call.operation(),
-                payload,
-            );
+            let request = ProviderOperationRequest::new(call.operation(), payload);
 
-            let submission = provider
-                .submit(
-                    request,
-                    context,
-                )
-                .await?;
+            let submission = provider.submit(request, context).await?;
 
             if submission.provider_id() != call.provider()
                 || submission.operation() != call.operation()
             {
-                return Err(external_error(
-                    ExternalInteropError::SubmissionMismatch,
-                ));
+                return Err(external_error(ExternalInteropError::SubmissionMismatch));
             }
 
             Ok(submission)
@@ -774,30 +689,13 @@ where
         context: &'a OperationContext,
     ) -> ZurProviderFuture<'a, Box<dyn ProviderStream>> {
         Box::pin(async move {
-            self.validate_operation(
-                provider,
-                call,
-                ProviderInvocationMode::Streaming,
-                payload,
-            )?;
+            self.validate_operation(provider, call, ProviderInvocationMode::Streaming, payload)?;
 
-            self.authorize(
-                call,
-                Some(payload),
-                context,
-            )?;
+            self.authorize(call, Some(payload), context)?;
 
-            let request = ProviderOperationRequest::new(
-                call.operation(),
-                payload,
-            );
+            let request = ProviderOperationRequest::new(call.operation(), payload);
 
-            provider
-                .open_stream(
-                    request,
-                    context,
-                )
-                .await
+            provider.open_stream(request, context).await
         })
     }
 
@@ -821,24 +719,11 @@ where
         context: &'a OperationContext,
     ) -> ZurProviderFuture<'a, Box<dyn ProviderSession>> {
         Box::pin(async move {
-            self.validate_empty_operation(
-                provider,
-                call,
-                ProviderInvocationMode::Session,
-            )?;
+            self.validate_empty_operation(provider, call, ProviderInvocationMode::Session)?;
 
-            self.authorize(
-                call,
-                None,
-                context,
-            )?;
+            self.authorize(call, None, context)?;
 
-            let session = provider
-                .open_session(
-                    session_id,
-                    context,
-                )
-                .await?;
+            let session = provider.open_session(session_id, context).await?;
 
             if session.provider_id() != call.provider() {
                 return Err(external_error(
@@ -874,37 +759,16 @@ where
                 ));
             }
 
-            let validated = self.validate_operation(
-                provider,
-                call,
-                ProviderInvocationMode::Session,
-                payload,
-            )?;
+            let validated =
+                self.validate_operation(provider, call, ProviderInvocationMode::Session, payload)?;
 
-            self.authorize(
-                call,
-                Some(payload),
-                context,
-            )?;
+            self.authorize(call, Some(payload), context)?;
 
-            let request = ProviderOperationRequest::new(
-                call.operation(),
-                payload,
-            );
+            let request = ProviderOperationRequest::new(call.operation(), payload);
 
-            let response = provider
-                .invoke_session(
-                    session,
-                    request,
-                    context,
-                )
-                .await?;
+            let response = provider.invoke_session(session, request, context).await?;
 
-            self.validate_response(
-                validated.operation,
-                call,
-                &response,
-            )?;
+            self.validate_response(validated.operation, call, &response)?;
 
             Ok(response)
         })
@@ -935,24 +799,11 @@ where
                 ));
             }
 
-            self.validate_empty_operation(
-                provider,
-                call,
-                ProviderInvocationMode::Session,
-            )?;
+            self.validate_empty_operation(provider, call, ProviderInvocationMode::Session)?;
 
-            self.authorize(
-                call,
-                None,
-                context,
-            )?;
+            self.authorize(call, None, context)?;
 
-            provider
-                .close_session(
-                    session,
-                    context,
-                )
-                .await
+            provider.close_session(session, context).await
         })
     }
 }

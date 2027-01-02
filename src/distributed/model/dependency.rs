@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -117,10 +116,7 @@ impl DependencyKind {
         let name = name.into();
 
         if !valid_component(&namespace) || !valid_component(&name) {
-            return Err(DependencyValidationError::InvalidKind {
-                namespace,
-                name,
-            });
+            return Err(DependencyValidationError::InvalidKind { namespace, name });
         }
 
         Ok(Self { namespace, name })
@@ -271,8 +267,7 @@ impl fmt::Display for DependencyValidationError {
         match self {
             Self::InvalidKind { namespace, name } => write!(
                 formatter,
-                "invalid dependency kind namespace {:?}, name {:?}",
-                namespace, name
+                "invalid dependency kind namespace {namespace:?}, name {name:?}"
             ),
             Self::SelfDependency { task } => {
                 write!(formatter, "task {task} cannot depend on itself")
@@ -466,8 +461,14 @@ impl DependencyGraph {
             return Err(DependencyGraphError::UnknownTask { task });
         }
 
-        let has_outgoing = self.outgoing.get(&task).is_some_and(|edges| !edges.is_empty());
-        let has_incoming = self.incoming.get(&task).is_some_and(|edges| !edges.is_empty());
+        let has_outgoing = self
+            .outgoing
+            .get(&task)
+            .is_some_and(|edges| !edges.is_empty());
+        let has_incoming = self
+            .incoming
+            .get(&task)
+            .is_some_and(|edges| !edges.is_empty());
 
         if has_outgoing || has_incoming {
             return Err(DependencyGraphError::TaskHasDependencies { task });
@@ -565,6 +566,10 @@ impl DependencyGraph {
     /// Iterates over dependencies leaving a task in deterministic ID order.
     ///
     /// Returns an error when the task is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: the task is not registered in this graph.
     pub fn outgoing(
         &self,
         task: TaskId,
@@ -580,6 +585,10 @@ impl DependencyGraph {
     /// Iterates over dependencies entering a task in deterministic ID order.
     ///
     /// Returns an error when the task is not registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: the task is not registered in this graph.
     pub fn incoming(
         &self,
         task: TaskId,
@@ -692,14 +701,8 @@ mod tests {
         relation: DependencyRelation,
         kind_name: &str,
     ) -> TaskDependency {
-        TaskDependency::new(
-            dependency_id(id),
-            from,
-            to,
-            kind(kind_name),
-            relation,
-        )
-        .expect("valid test edge")
+        TaskDependency::new(dependency_id(id), from, to, kind(kind_name), relation)
+            .expect("valid test edge")
     }
 
     #[test]
@@ -720,15 +723,23 @@ mod tests {
         graph.add_task(b).unwrap();
         graph.add_task(c).unwrap();
 
-        graph.add_dependency(edge(1, a, c, DependencyRelation::Precedence, "order")).unwrap();
-        graph.add_dependency(edge(2, b, c, DependencyRelation::Precedence, "data")).unwrap();
+        graph
+            .add_dependency(edge(1, a, c, DependencyRelation::Precedence, "order"))
+            .unwrap();
+        graph
+            .add_dependency(edge(2, b, c, DependencyRelation::Precedence, "data"))
+            .unwrap();
 
         let order = graph.topological_order().unwrap();
         assert_eq!(order.len(), 3);
-        assert!(order.iter().position(|id| *id == a).unwrap()
-            < order.iter().position(|id| *id == c).unwrap());
-        assert!(order.iter().position(|id| *id == b).unwrap()
-            < order.iter().position(|id| *id == c).unwrap());
+        assert!(
+            order.iter().position(|id| *id == a).unwrap()
+                < order.iter().position(|id| *id == c).unwrap()
+        );
+        assert!(
+            order.iter().position(|id| *id == b).unwrap()
+                < order.iter().position(|id| *id == c).unwrap()
+        );
     }
 
     #[test]
@@ -739,8 +750,12 @@ mod tests {
 
         graph.add_task(a).unwrap();
         graph.add_task(b).unwrap();
-        graph.add_dependency(edge(1, a, b, DependencyRelation::Precedence, "data")).unwrap();
-        graph.add_dependency(edge(2, a, b, DependencyRelation::Precedence, "control")).unwrap();
+        graph
+            .add_dependency(edge(1, a, b, DependencyRelation::Precedence, "data"))
+            .unwrap();
+        graph
+            .add_dependency(edge(2, a, b, DependencyRelation::Precedence, "control"))
+            .unwrap();
 
         assert_eq!(graph.dependency_count(), 2);
         assert_eq!(graph.outgoing(a).unwrap().count(), 2);
@@ -758,9 +773,15 @@ mod tests {
             graph.add_task(task_id).unwrap();
         }
 
-        graph.add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order")).unwrap();
-        graph.add_dependency(edge(2, b, c, DependencyRelation::Precedence, "order")).unwrap();
-        graph.add_dependency(edge(3, c, a, DependencyRelation::Precedence, "order")).unwrap();
+        graph
+            .add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order"))
+            .unwrap();
+        graph
+            .add_dependency(edge(2, b, c, DependencyRelation::Precedence, "order"))
+            .unwrap();
+        graph
+            .add_dependency(edge(3, c, a, DependencyRelation::Precedence, "order"))
+            .unwrap();
 
         assert!(matches!(
             graph.topological_order(),
@@ -776,8 +797,12 @@ mod tests {
 
         graph.add_task(a).unwrap();
         graph.add_task(b).unwrap();
-        graph.add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order")).unwrap();
-        graph.add_dependency(edge(2, b, a, DependencyRelation::Feedback, "feedback")).unwrap();
+        graph
+            .add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order"))
+            .unwrap();
+        graph
+            .add_dependency(edge(2, b, a, DependencyRelation::Feedback, "feedback"))
+            .unwrap();
 
         assert_eq!(graph.topological_order().unwrap(), vec![a, b]);
     }
@@ -806,7 +831,9 @@ mod tests {
 
         graph.add_task(a).unwrap();
         graph.add_task(b).unwrap();
-        graph.add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order")).unwrap();
+        graph
+            .add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order"))
+            .unwrap();
 
         assert!(matches!(
             graph.remove_task(a),
@@ -823,7 +850,9 @@ mod tests {
 
         graph.add_task(a).unwrap();
         graph.add_task(b).unwrap();
-        graph.add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order")).unwrap();
+        graph
+            .add_dependency(edge(1, a, b, DependencyRelation::Precedence, "order"))
+            .unwrap();
 
         let removed = graph.remove_dependency(dependency_id(1)).unwrap();
         assert_eq!(removed.from(), a);

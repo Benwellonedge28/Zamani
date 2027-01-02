@@ -14,7 +14,9 @@
 //!
 //! For example, the source:
 //!
-//!     @quantum(targets = q)
+//! ```text
+//! @quantum(targets = q)
+//! ```
 //!
 //! is lexed compositionally. This module recognizes only `@`. The canonical
 //! identifier and operator recognizers process the remaining source.
@@ -99,7 +101,7 @@ impl AnnotationMarker {
     ///
     /// Since `@` is ASCII, a valid marker occupies exactly one byte.
     #[must_use]
-    pub fn byte_range(self) -> core::ops::Range<usize> {
+    pub const fn byte_range(self) -> core::ops::Range<usize> {
         self.start.byte_offset()..self.end.byte_offset()
     }
 
@@ -144,9 +146,7 @@ impl AnnotationMarker {
 /// assumptions about the visibility of `Cursor::remaining` on downstream
 /// documentation builds.
 #[must_use]
-pub fn scan_annotation_marker(
-    cursor: &mut Cursor<'_>,
-) -> Option<AnnotationMarker> {
+pub fn scan_annotation_marker(cursor: &mut Cursor<'_>) -> Option<AnnotationMarker> {
     if !cursor.starts_with("@") {
         return None;
     }
@@ -175,8 +175,7 @@ mod tests {
     #[test]
     fn recognizes_at_marker() {
         let mut cursor = Cursor::new("@");
-        let marker = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let marker = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
         assert_eq!(marker.byte_len(), 1);
         assert_eq!(marker.byte_range(), 0..1);
@@ -186,8 +185,7 @@ mod tests {
     #[test]
     fn consumes_only_the_marker() {
         let mut cursor = Cursor::new("@quantum(targets = q)");
-        let marker = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let marker = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
         assert_eq!(marker.byte_range(), 0..1);
         assert_eq!(cursor.remaining(), "quantum(targets = q)");
@@ -210,11 +208,7 @@ mod tests {
                 scan_annotation_marker(&mut cursor).is_none(),
                 "unexpected marker in {source:?}"
             );
-            assert_eq!(
-                cursor.position(),
-                before,
-                "cursor moved for {source:?}"
-            );
+            assert_eq!(cursor.position(), before, "cursor moved for {source:?}");
             assert_eq!(cursor.remaining(), source);
         }
     }
@@ -223,10 +217,8 @@ mod tests {
     fn recognizes_consecutive_markers_individually() {
         let mut cursor = Cursor::new("@@name");
 
-        let first = scan_annotation_marker(&mut cursor)
-            .expect("expected first marker");
-        let second = scan_annotation_marker(&mut cursor)
-            .expect("expected second marker");
+        let first = scan_annotation_marker(&mut cursor).expect("expected first marker");
+        let second = scan_annotation_marker(&mut cursor).expect("expected second marker");
 
         assert_eq!(first.byte_range(), 0..1);
         assert_eq!(second.byte_range(), 1..2);
@@ -240,8 +232,7 @@ mod tests {
         // The Greek letter occupies two UTF-8 bytes.
         assert!(cursor.consume().is_some());
 
-        let marker = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let marker = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
         assert_eq!(marker.byte_range(), 2..3);
         assert_eq!(marker.byte_len(), 1);
@@ -251,8 +242,7 @@ mod tests {
     #[test]
     fn does_not_consume_following_unicode_or_punctuation() {
         let mut cursor = Cursor::new("@名(値 = 🙂)");
-        let marker = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let marker = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
         assert_eq!(marker.byte_range(), 0..1);
         assert_eq!(cursor.remaining(), "名(値 = 🙂)");
@@ -263,8 +253,7 @@ mod tests {
         let mut cursor = Cursor::new("x@y");
         assert!(cursor.consume().is_some());
 
-        let marker = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let marker = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
         assert_eq!(marker.byte_range(), 1..2);
         assert_eq!(marker.byte_range().end - marker.byte_range().start, 1);
@@ -274,13 +263,9 @@ mod tests {
     #[test]
     fn manually_constructed_marker_reports_non_underflowing_length() {
         let mut cursor = Cursor::new("@");
-        let actual = scan_annotation_marker(&mut cursor)
-            .expect("expected annotation marker");
+        let actual = scan_annotation_marker(&mut cursor).expect("expected annotation marker");
 
-        assert_eq!(
-            AnnotationMarker::new(actual.start(), actual.end()),
-            actual
-        );
+        assert_eq!(AnnotationMarker::new(actual.start(), actual.end()), actual);
         assert_eq!(actual.byte_len(), 1);
     }
 

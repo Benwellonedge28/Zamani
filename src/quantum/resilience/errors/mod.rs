@@ -247,6 +247,12 @@
 /// - resilience result semantics.
 pub mod error;
 
+/// Stable resilience error codes.
+pub mod codes;
+
+/// This module defines the canonical, provider-neutral semantic classification.
+pub mod classification;
+
 // =============================================================================
 // Stable public API
 // =============================================================================
@@ -258,11 +264,7 @@ pub mod error;
 // part of the public API accidentally.
 
 pub use error::{
-    ResilienceError,
-    ResilienceErrorCategory,
-    ResilienceErrorCode,
-    ResilienceResult,
-    Retryability,
+    ResilienceError, ResilienceErrorCategory, ResilienceErrorCode, ResilienceResult, Retryability,
 };
 
 // =============================================================================
@@ -323,6 +325,6 @@ mod tests {
 
     #[test]
     fn canonical_retryability_is_available() {
-        let _ = Retryability::Never;
+        let _ = Retryability::NotRetryable;
     }
 }

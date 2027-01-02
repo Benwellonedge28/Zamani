@@ -368,6 +368,15 @@ pub mod condition;
 /// cross-construct structural semantics.
 pub mod control_flow;
 
+/// Production-grade, hardware-independent representation of classical.
+pub mod classical_feedback;
+
+/// Production-grade, target-independent representation of conditional.
+pub mod guard;
+
+/// Production-grade, hardware-independent representation of multi-way.
+pub mod switch;
+
 /// Loop semantics.
 ///
 /// Owns loop forms, iteration domains, loop variables, and loop-specific
@@ -398,10 +407,7 @@ pub mod r#loop;
 // -----------------------------------------------------------------------------
 
 pub use control_flow::{
-    ControlFlowError,
-    ControlFlowResult,
-    ControlFlowValidationContext,
-    ControlFlowValidationPolicy,
+    ControlFlowError, ControlFlowResult, ControlFlowValidationContext, ControlFlowValidationPolicy,
     ControlTransfer,
 };
 
@@ -494,10 +500,7 @@ mod tests {
 
     #[test]
     fn logical_qubit_identity_path_is_canonical() {
-        assert_eq!(
-            qubit_identity_path(),
-            "quantum::ir::qubit::QubitId"
-        );
+        assert_eq!(qubit_identity_path(), "quantum::ir::qubit::QubitId");
     }
 
     #[test]

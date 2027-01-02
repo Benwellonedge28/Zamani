@@ -624,7 +624,7 @@ patternAtom
  * A wildcard introduces no binding.
  */
 wildcardPattern
-    : UNDERSCORE
+    : '_'
     ;
 
 

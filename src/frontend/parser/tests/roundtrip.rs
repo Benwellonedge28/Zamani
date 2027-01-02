@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani parser round-trip and syntax-fidelity tests.
@@ -31,10 +30,10 @@
 //! # Integration
 //!
 //! The tests use:
-//! - the canonical frontend lexer Token, TokenKind, and Span;
-//! - grammar::expressions::parse_expression;
-//! - grammar::expressions::parse_expression_prefix;
-//! - ExpressionSyntax, ExpressionSyntaxKind, and TokenRange.
+//! - the canonical frontend lexer Token, `TokenKind`, and Span;
+//! - `grammar::expressions::parse_expression`;
+//! - `grammar::expressions::parse_expression_prefix`;
+//! - `ExpressionSyntax`, `ExpressionSyntaxKind`, and `TokenRange`.
 //!
 //! The parent parser test module must register this module. If the repository
 //! uses a different test-module convention, follow that convention rather
@@ -58,14 +57,8 @@ use crate::frontend::lexer::token::Token;
 use crate::frontend::lexer::token_kind::TokenKind;
 
 use crate::frontend::parser::grammar::expressions::{
-    parse_expression,
-    parse_expression_prefix,
-    ExpressionParseError,
-    ExpressionParseErrorKind,
-    ExpressionParserConfig,
-    ExpressionSyntax,
-    ExpressionSyntaxKind,
-    TokenRange,
+    parse_expression, parse_expression_prefix, ExpressionParseError, ExpressionParseErrorKind,
+    ExpressionParserConfig, ExpressionSyntax, ExpressionSyntaxKind, TokenRange,
 };
 
 /// Construct a borrowed canonical lexer token.
@@ -95,9 +88,7 @@ fn integer(raw: &'static str) -> Token<'static> {
     token(TokenKind::IntegerLiteral, raw)
 }
 
-fn parse(
-    tokens: &[Token<'_>],
-) -> Result<ExpressionSyntax, ExpressionParseError> {
+fn parse(tokens: &[Token<'_>]) -> Result<ExpressionSyntax, ExpressionParseError> {
     parse_expression(tokens, ExpressionParserConfig::default())
 }
 
@@ -130,9 +121,7 @@ fn assert_binary<'a>(
             (left.as_ref(), right.as_ref())
         }
         other => {
-            panic!(
-                "expected binary operator {expected_operator:?}, found {other:?}"
-            );
+            panic!("expected binary operator {expected_operator:?}, found {other:?}");
         }
     }
 }
@@ -296,10 +285,7 @@ fn boolean_and_nil_literals_preserve_their_lexical_kinds() {
         assert_eq!(first, second);
 
         match &first.kind {
-            ExpressionSyntaxKind::Literal {
-                raw,
-                token_kind,
-            } => {
+            ExpressionSyntaxKind::Literal { raw, token_kind } => {
                 assert_eq!(raw, spelling);
                 assert_eq!(*token_kind, kind);
             }
@@ -446,16 +432,13 @@ fn prefix_parser_leaves_the_enclosing_separator_unconsumed() {
         eof(),
     ];
 
-    let (expression, next_position) = parse_expression_prefix(
-        &tokens,
-        0,
-        ExpressionParserConfig::default(),
-    )
-    .expect("the first expression should parse");
+    let (expression, next_position) =
+        parse_expression_prefix(&tokens, 0, ExpressionParserConfig::default())
+            .expect("the first expression should parse");
 
     assert_identifier(&expression, "value");
     assert_eq!(next_position, 1);
-    assert_eq!(tokens[next_position].kind, TokenKind::Comma);
+    assert_eq!(tokens[next_position].kind(), TokenKind::Comma);
 }
 
 #[test]
@@ -467,35 +450,24 @@ fn prefix_parser_can_resume_at_the_next_expression() {
         eof(),
     ];
 
-    let (_, after_first) = parse_expression_prefix(
-        &tokens,
-        0,
-        ExpressionParserConfig::default(),
-    )
-    .expect("first expression should parse");
+    let (_, after_first) = parse_expression_prefix(&tokens, 0, ExpressionParserConfig::default())
+        .expect("first expression should parse");
 
-    assert_eq!(tokens[after_first].kind, TokenKind::Comma);
+    assert_eq!(tokens[after_first].kind(), TokenKind::Comma);
 
-    let (second, after_second) = parse_expression_prefix(
-        &tokens,
-        after_first + 1,
-        ExpressionParserConfig::default(),
-    )
-    .expect("second expression should parse");
+    let (second, after_second) =
+        parse_expression_prefix(&tokens, after_first + 1, ExpressionParserConfig::default())
+            .expect("second expression should parse");
 
     assert_identifier(&second, "second");
-    assert_eq!(tokens[after_second].kind, TokenKind::Eof);
+    assert_eq!(tokens[after_second].kind(), TokenKind::Eof);
 }
 
 #[test]
 fn complete_expression_parser_rejects_trailing_non_eof_tokens() {
-    let tokens = stream(vec![
-        ident("first"),
-        ident("unexpected"),
-    ]);
+    let tokens = stream(vec![ident("first"), ident("unexpected")]);
 
-    let error = parse(&tokens)
-        .expect_err("a complete expression must reject trailing tokens");
+    let error = parse(&tokens).expect_err("a complete expression must reject trailing tokens");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::TrailingTokens);
 }
@@ -504,12 +476,9 @@ fn complete_expression_parser_rejects_trailing_non_eof_tokens() {
 fn prefix_parser_rejects_a_start_position_past_the_token_slice() {
     let tokens = stream(vec![ident("value")]);
 
-    let error = parse_expression_prefix(
-        &tokens,
-        tokens.len() + 1,
-        ExpressionParserConfig::default(),
-    )
-    .expect_err("an invalid start index must be rejected");
+    let error =
+        parse_expression_prefix(&tokens, tokens.len() + 1, ExpressionParserConfig::default())
+            .expect_err("an invalid start index must be rejected");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::UnexpectedToken);
 }
@@ -522,21 +491,16 @@ fn prefix_parser_rejects_a_start_position_past_the_token_slice() {
 fn empty_input_returns_a_structured_error() {
     let tokens: Vec<Token<'static>> = Vec::new();
 
-    let error = parse(&tokens)
-        .expect_err("empty input cannot produce an expression");
+    let error = parse(&tokens).expect_err("empty input cannot produce an expression");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::ExpectedExpression);
 }
 
 #[test]
 fn missing_closing_parenthesis_returns_a_structured_error() {
-    let tokens = stream(vec![
-        token(TokenKind::LeftParen, "("),
-        ident("value"),
-    ]);
+    let tokens = stream(vec![token(TokenKind::LeftParen, "("), ident("value")]);
 
-    let error = parse(&tokens)
-        .expect_err("an unclosed group must not parse successfully");
+    let error = parse(&tokens).expect_err("an unclosed group must not parse successfully");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::ExpectedDelimiter);
 }
@@ -545,11 +509,8 @@ fn missing_closing_parenthesis_returns_a_structured_error() {
 fn zero_nesting_budget_is_rejected() {
     let tokens = stream(vec![ident("value")]);
 
-    let error = parse_expression(
-        &tokens,
-        ExpressionParserConfig { max_nesting: 0 },
-    )
-    .expect_err("a zero nesting budget is invalid");
+    let error = parse_expression(&tokens, ExpressionParserConfig { max_nesting: 0 })
+        .expect_err("a zero nesting budget is invalid");
 
     assert_eq!(error.kind, ExpressionParseErrorKind::InvalidConfiguration);
 }
@@ -577,15 +538,10 @@ fn configured_nesting_budget_exhaustion_is_reported() {
 
 #[test]
 fn malformed_input_failure_is_deterministic() {
-    let tokens = stream(vec![
-        ident("value"),
-        token(TokenKind::Plus, "+"),
-    ]);
+    let tokens = stream(vec![ident("value"), token(TokenKind::Plus, "+")]);
 
-    let first = parse(&tokens)
-        .expect_err("an operator without a right operand is invalid");
-    let second = parse(&tokens)
-        .expect_err("repeated parsing should return the same failure");
+    let first = parse(&tokens).expect_err("an operator without a right operand is invalid");
+    let second = parse(&tokens).expect_err("repeated parsing should return the same failure");
 
     assert_eq!(first, second);
 }
@@ -594,20 +550,20 @@ fn malformed_input_failure_is_deterministic() {
 // Canonical formatter integration gate
 // ---------------------------------------------------------------------------
 
-/// A true source-format round-trip test must be added when the repository
-/// exposes both:
-///
-/// 1. a canonical formatter for `ExpressionSyntax` or the canonical AST; and
-/// 2. the canonical source-to-token lexer entry point.
-///
-/// The test must then perform:
-///
-///     source -> canonical lexer -> parser -> canonical formatter
-///            -> canonical lexer -> parser
-///
-/// and compare syntax structurally while explicitly handling source spans
-/// and token ranges, which naturally change when formatting changes.
-///
-/// Do not replace this contract with `Debug` formatting, ad-hoc string
-/// concatenation, or a test-only lexer. Those would test a different format
-/// from the language's actual source syntax.
+// A true source-format round-trip test must be added when the repository
+// exposes both:
+//
+// 1. a canonical formatter for `ExpressionSyntax` or the canonical AST; and
+// 2. the canonical source-to-token lexer entry point.
+//
+// The test must then perform:
+//
+//     source -> canonical lexer -> parser -> canonical formatter
+//            -> canonical lexer -> parser
+//
+// and compare syntax structurally while explicitly handling source spans
+// and token ranges, which naturally change when formatting changes.
+//
+// Do not replace this contract with `Debug` formatting, ad-hoc string
+// concatenation, or a test-only lexer. Those would test a different format
+// from the language's actual source syntax.

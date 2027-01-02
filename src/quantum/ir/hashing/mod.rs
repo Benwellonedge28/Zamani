@@ -296,34 +296,12 @@
 // `hash.rs` is currently the implementation authority. Re-exporting it here
 // prevents a duplicate implementation and allows the new directory boundary
 // to be integrated independently from the rest of the IR migration.
-pub use super::hash::{
-    hash_bytes,
-    hash_ir,
-    hash_ir_with_version,
-    hash_operation_id,
-    hash_physical_qubit_id,
-    hash_program_id,
-    hash_qubit_id,
-    hash_reader,
-    hash_serialized,
-    hash_u64_identity,
-    hashes_differ,
-    hashes_equal,
-    CircuitHash,
-    HASH_ALGORITHM,
-    HASH_BYTES,
-    HASH_DOMAIN_PREFIX,
-    HASH_HEX_BYTES,
-    HASH_SCHEMA_VERSION,
-    HashAlgorithm,
-    HashBuilder,
-    HashDomain,
-    HashError,
-    IrHash,
-    OperationHash,
-    PhysicalQubitHash,
-    ProgramHash,
-    QubitHash,
+pub use self::hash::{
+    hash_bytes, hash_ir, hash_ir_with_version, hash_operation_id, hash_physical_qubit_id,
+    hash_program_id, hash_qubit_id, hash_reader, hash_serialized, hash_u64_identity, hashes_differ,
+    hashes_equal, CircuitHash, HashAlgorithm, HashBuilder, HashDomain, HashError, IrHash,
+    OperationHash, PhysicalQubitHash, ProgramHash, QubitHash, HASH_ALGORITHM, HASH_BYTES,
+    HASH_DOMAIN_PREFIX, HASH_HEX_BYTES, HASH_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -391,16 +369,24 @@ pub fn hash_canonical_bytes(bytes: &[u8]) -> IrHash {
 /// supplied bytes. Canonicalization is owned by
 /// `quantum::ir::serialization`.
 #[must_use]
-pub fn hash_canonical_domain(
-    domain: HashDomain,
-    bytes: &[u8],
-) -> IrHash {
+pub fn hash_canonical_domain(domain: HashDomain, bytes: &[u8]) -> IrHash {
     hash_bytes(domain, bytes)
 }
 
 // -----------------------------------------------------------------------------
 // Tests: public-boundary invariants only
 // -----------------------------------------------------------------------------
+
+/// Deterministic, streaming-capable SHA-256 hashing for canonical Zamani Quantum IR
+/// representations.
+pub mod canonical_hash;
+
+/// Production-grade semantic fingerprinting built on the canonical Quantum IR.
+pub mod fingerprints;
+
+/// Deterministic, streaming-capable content hashing for the canonical Zamani Quantum
+/// Intermediate Representation.
+pub mod hash;
 
 #[cfg(test)]
 mod tests {
@@ -419,10 +405,7 @@ mod tests {
     fn identical_canonical_bytes_have_identical_hashes() {
         let bytes = b"zamani-canonical-ir";
 
-        assert_eq!(
-            hash_canonical_bytes(bytes),
-            hash_canonical_bytes(bytes)
-        );
+        assert_eq!(hash_canonical_bytes(bytes), hash_canonical_bytes(bytes));
     }
 
     #[test]
@@ -443,11 +426,8 @@ mod tests {
 
         let mut reader = Cursor::new(bytes.as_slice());
 
-        let actual = hash_reader(
-            HashDomain::Ir,
-            &mut reader,
-        )
-        .expect("in-memory reader cannot fail");
+        let actual =
+            hash_reader(HashDomain::Ir, &mut reader).expect("in-memory reader cannot fail");
 
         assert_eq!(actual, expected);
     }
@@ -456,15 +436,9 @@ mod tests {
     fn hash_is_fixed_width() {
         let hash = hash_canonical_bytes(b"fixed-width");
 
-        assert_eq!(
-            hash.as_bytes().len(),
-            HASH_BYTES
-        );
+        assert_eq!(hash.as_bytes().len(), HASH_BYTES);
 
-        assert_eq!(
-            hash.to_hex().len(),
-            HASH_HEX_BYTES
-        );
+        assert_eq!(hash.to_hex().len(), HASH_HEX_BYTES);
     }
 
     #[test]
@@ -472,14 +446,8 @@ mod tests {
         let bytes = b"1";
 
         assert_ne!(
-            hash_canonical_domain(
-                HashDomain::LogicalQubit,
-                bytes,
-            ),
-            hash_canonical_domain(
-                HashDomain::PhysicalQubit,
-                bytes,
-            ),
+            hash_canonical_domain(HashDomain::LogicalQubit, bytes,),
+            hash_canonical_domain(HashDomain::PhysicalQubit, bytes,),
         );
     }
 }

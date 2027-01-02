@@ -51,7 +51,7 @@
 //!
 //! - `QuantumGate`;
 //! - `QuantumOperation`;
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - another qubit representation;
 //! - another parameter representation;
 //! - another IR;
@@ -481,6 +481,9 @@ pub mod diagonal;
 /// using Zamani's canonical parameter representation.
 pub mod phase_polynomial;
 
+/// Production-grade binary symplectic representation for Clifford.
+pub mod symplectic;
+
 // =============================================================================
 // Stable namespace prelude
 // =============================================================================
@@ -503,12 +506,7 @@ pub mod phase_polynomial;
 /// let _ = prelude::phase_polynomial;
 /// ```
 pub mod prelude {
-    pub use super::{
-        clifford,
-        diagonal,
-        pauli,
-        phase_polynomial,
-    };
+    pub use super::{clifford, diagonal, pauli, phase_polynomial};
 }
 
 // =============================================================================
@@ -547,15 +545,23 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn algebra_api_version_is_nonzero() {
         assert!(ALGEBRA_API_VERSION > 0);
     }
 
     #[test]
     fn foundational_modules_are_exposed() {
-        let _ = prelude::pauli;
-        let _ = prelude::clifford;
-        let _ = prelude::diagonal;
-        let _ = prelude::phase_polynomial;
+        let names = [
+            std::any::type_name::<prelude::pauli::SinglePauliProduct>(),
+            std::any::type_name::<prelude::clifford::CliffordClassification>(),
+            std::any::type_name::<prelude::diagonal::DiagonalInfo>(),
+            std::any::type_name::<prelude::phase_polynomial::ParityMask>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("algebra")));
     }
 }

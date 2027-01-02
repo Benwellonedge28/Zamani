@@ -816,7 +816,7 @@ securityConstraintHead
  */
 
 securityConstraintTarget
-    : K_FOR
+    : FOR
       securityConstraintReference
     ;
 
@@ -888,28 +888,35 @@ securityConstraintPredicate
 
 securityConstraintExpression
     : securityConstraintNot
-    | securityConstraintLogical
+    | securityConstraintExpression
+      securityConstraintLogicalOperator
+      securityConstraintExpression
     | securityConstraintComparison
     | securityConstraintPrimary
     ;
 
 
 securityConstraintNot
-    : K_NOT
+    : NOT
       securityConstraintExpression
     ;
 
 
+/*
+ * Binary logical constraints are written directly as a left-recursive
+ * alternative of securityConstraintExpression; ANTLR cannot handle the
+ * recursion when it passes through a separate rule.
+ */
 securityConstraintLogical
-    : securityConstraintExpression
+    : securityConstraintPrimary
       securityConstraintLogicalOperator
       securityConstraintExpression
     ;
 
 
 securityConstraintLogicalOperator
-    : K_AND
-    | K_OR
+    : AND
+    | OR
     ;
 
 

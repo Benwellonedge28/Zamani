@@ -8,13 +8,13 @@
 //! Zamani source
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! optimization::local::cancellation
 //!      │
 //!      ▼
-//! optimized quantum::ir::QuantumCircuit
+//! optimized quantum::ir::GateCircuit
 //! ```
 //!
 //! This pass deliberately operates on the canonical:
@@ -22,7 +22,7 @@
 //! - [`crate::quantum::ir::Gate`];
 //! - [`crate::quantum::ir::GateKind`];
 //! - [`crate::quantum::ir::Parameter`];
-//! - [`crate::quantum::ir::QuantumCircuit`];
+//! - [`GateCircuit`];
 //!
 //! It does NOT define another `QuantumGate`, `QuantumOperation`, or circuit
 //! representation.
@@ -180,7 +180,7 @@
 //! optimizer failure. The replacement vector is completely constructed before
 //! the circuit is cleared and rebuilt.
 //!
-//! `QuantumCircuit::clear()` followed by `push()` is safe here because every
+//! `GateCircuit::clear()` followed by `push()` is safe here because every
 //! element in the replacement vector originated from an already-valid
 //! canonical circuit and the replacement sequence can never contain more
 //! operations than the input circuit.
@@ -224,33 +224,21 @@
 //! # Security / robustness
 //!
 //! This pass does not trust optimizer-generated input blindly. The canonical
-//! `QuantumCircuit` API is responsible for maintaining IR invariants, while
+//! `GateCircuit` API is responsible for maintaining IR invariants, while
 //! the pass validates cancellation conditions from the immutable operation
 //! representation before making any change.
 
 #![forbid(unsafe_code)]
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-};
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-};
+use super::super::errors::{OptimizationError, OptimizationStage};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 use crate::quantum::optimization::errors::PassIdentifier;
@@ -288,20 +276,20 @@ impl CancellationPass {
     /// static identifier would indicate a programmer error rather than an
     /// input/runtime condition.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
-        let identifier = PassIdentifier::new(PASS_ID)
-            .expect("local.cancellation has a valid static identifier");
+        let identifier =
+            PassIdentifier::new(PASS_ID).expect("local.cancellation has a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::LocalRewrite,
-        )
-        .expect("local cancellation metadata must be valid")
-        .with_scope(PassScope::LocalWindow)
-        .with_complexity(PassComplexity::Linear)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ChangesGateCount);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::LocalRewrite)
+            .expect("local cancellation metadata must be valid")
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Linear)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesGateCount);
 
         Self { metadata }
     }
@@ -310,6 +298,14 @@ impl CancellationPass {
     ///
     /// This method constructs the optimized operation sequence without
     /// mutating the canonical circuit.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn transform(
         &self,
         operations: &[Gate],
@@ -318,32 +314,24 @@ impl CancellationPass {
         let mut output = Vec::with_capacity(operations.len());
 
         for gate in operations {
-            context
-                .check_cancelled()
-                .map_err(|error| {
-                    OptimizationError::internal(
-                        OptimizationStage::LocalOptimization,
-                        format!(
-                            "local cancellation context check failed: {error}"
-                        ),
-                    )
-                })?;
+            context.check_cancelled().map_err(|error| {
+                OptimizationError::internal(
+                    OptimizationStage::LocalOptimization,
+                    format!("local cancellation context check failed: {error}"),
+                )
+            })?;
 
             // An exact identity operation is always removable.
             //
             // This is independent of neighboring operations and therefore
             // does not cross or alter semantic boundaries.
             if is_exact_identity_gate(gate) {
-                context
-                    .record_rewrite()
-                    .map_err(|error| {
-                        OptimizationError::internal(
-                            OptimizationStage::LocalOptimization,
-                            format!(
-                                "failed to record identity removal: {error}"
-                            ),
-                        )
-                    })?;
+                context.record_rewrite().map_err(|error| {
+                    OptimizationError::internal(
+                        OptimizationStage::LocalOptimization,
+                        format!("failed to record identity removal: {error}"),
+                    )
+                })?;
 
                 continue;
             }
@@ -354,16 +342,12 @@ impl CancellationPass {
                 if gates_cancel(previous, gate) {
                     output.pop();
 
-                    context
-                        .record_rewrite()
-                        .map_err(|error| {
-                            OptimizationError::internal(
-                                OptimizationStage::LocalOptimization,
-                                format!(
-                                    "failed to record gate cancellation: {error}"
-                                ),
-                            )
-                        })?;
+                    context.record_rewrite().map_err(|error| {
+                        OptimizationError::internal(
+                            OptimizationStage::LocalOptimization,
+                            format!("failed to record gate cancellation: {error}"),
+                        )
+                    })?;
 
                     continue;
                 }
@@ -374,16 +358,12 @@ impl CancellationPass {
             // This is deliberately checked after the neighboring cancellation
             // test so the ordinary stack semantics remain obvious.
             if is_exact_zero_rotation(gate) {
-                context
-                    .record_rewrite()
-                    .map_err(|error| {
-                        OptimizationError::internal(
-                            OptimizationStage::LocalOptimization,
-                            format!(
-                                "failed to record zero-angle removal: {error}"
-                            ),
-                        )
-                    })?;
+                context.record_rewrite().map_err(|error| {
+                    OptimizationError::internal(
+                        OptimizationStage::LocalOptimization,
+                        format!("failed to record zero-angle removal: {error}"),
+                    )
+                })?;
 
                 continue;
             }
@@ -425,19 +405,15 @@ impl OptimizationPass for CancellationPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::LocalOptimization,
-                    format!(
-                        "local cancellation cannot start: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::LocalOptimization,
+                format!("local cancellation cannot start: {error}"),
+            )
+        })?;
 
         let operations_before = circuit.len();
 
@@ -451,9 +427,7 @@ impl OptimizationPass for CancellationPass {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "local cancellation received invalid Quantum IR: {error}"
-                ),
+                format!("local cancellation received invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -466,34 +440,23 @@ impl OptimizationPass for CancellationPass {
         // Instead, perform one linear transformation into an optimizer-local
         // vector and mutate the canonical circuit only after the complete
         // transformation succeeds.
-        let optimized =
-            self.transform(circuit.operations(), context)?;
+        let optimized = self.transform(circuit.operations(), context)?;
 
         let operations_after = optimized.len();
 
         if operations_after == operations_before {
             return Ok(PassOutcome::unchanged(
-                usize_to_u64(
-                    operations_before,
-                    "operation count before cancellation",
-                )?,
-                usize_to_u64(
-                    operations_after,
-                    "operation count after cancellation",
-                )?,
+                usize_to_u64(operations_before, "operation count before cancellation")?,
+                usize_to_u64(operations_after, "operation count after cancellation")?,
             ));
         }
 
-        context
-            .check_cancelled()
-            .map_err(|error| {
-                OptimizationError::internal(
-                    OptimizationStage::LocalOptimization,
-                    format!(
-                        "local cancellation was cancelled before commit: {error}"
-                    ),
-                )
-            })?;
+        context.check_cancelled().map_err(|error| {
+            OptimizationError::internal(
+                OptimizationStage::LocalOptimization,
+                format!("local cancellation was cancelled before commit: {error}"),
+            )
+        })?;
 
         // Every optimized operation originated from the validated input
         // circuit. The output can never contain more operations than the input.
@@ -512,9 +475,7 @@ impl OptimizationPass for CancellationPass {
                 // preferable to silently accepting an inconsistent IR.
                 OptimizationError::internal(
                     OptimizationStage::LocalOptimization,
-                    format!(
-                        "failed to commit locally cancelled gate sequence: {error}"
-                    ),
+                    format!("failed to commit locally cancelled gate sequence: {error}"),
                 )
             })?;
         }
@@ -524,21 +485,13 @@ impl OptimizationPass for CancellationPass {
         circuit.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::LocalOptimization,
-                format!(
-                    "local cancellation produced invalid Quantum IR: {error}"
-                ),
+                format!("local cancellation produced invalid Quantum IR: {error}"),
             )
         })?;
 
-        Ok(PassOutcome::changed(
-            usize_to_u64(
-                operations_before,
-                "operation count before cancellation",
-            )?,
-            usize_to_u64(
-                operations_after,
-                "operation count after cancellation",
-            )?,
+        Ok(PassOutcome::modified(
+            usize_to_u64(operations_before, "operation count before cancellation")?,
+            usize_to_u64(operations_after, "operation count after cancellation")?,
         ))
     }
 }
@@ -559,10 +512,7 @@ impl OptimizationPass for CancellationPass {
 /// - parameterized inverses require exact numerical or structural negation.
 ///
 /// No approximate floating-point comparison is performed.
-fn gates_cancel(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn gates_cancel(first: &Gate, second: &Gate) -> bool {
     // Non-unitary operations are semantic boundaries and are never canceled
     // against another operation by this pass.
     if !first.is_unitary()
@@ -592,17 +542,12 @@ fn gates_cancel(
         | (GateKind::Tdg, GateKind::T)
         | (GateKind::V, GateKind::Vdg)
         | (GateKind::Vdg, GateKind::V) => {
-            first.parameters().is_empty()
-                && second.parameters().is_empty()
+            first.parameters().is_empty() && second.parameters().is_empty()
         }
 
         // Self-inverse gates.
-        (first_kind, second_kind)
-            if first_kind == second_kind
-                && first_kind.is_self_inverse() =>
-        {
-            first.parameters().is_empty()
-                && second.parameters().is_empty()
+        (first_kind, second_kind) if first_kind == second_kind && first_kind.is_self_inverse() => {
+            first.parameters().is_empty() && second.parameters().is_empty()
         }
 
         // Parameterized one-angle gates whose inverse is obtained by negating
@@ -615,10 +560,7 @@ fn gates_cancel(
         | (GateKind::CRX, GateKind::CRX)
         | (GateKind::CRY, GateKind::CRY)
         | (GateKind::CRZ, GateKind::CRZ) => {
-            one_parameter_inverse(
-                first.parameters(),
-                second.parameters(),
-            )
+            one_parameter_inverse(first.parameters(), second.parameters())
         }
 
         _ => false,
@@ -626,18 +568,12 @@ fn gates_cancel(
 }
 
 /// Checks the exact inverse relation for a one-parameter operation.
-fn one_parameter_inverse(
-    first: &[Parameter],
-    second: &[Parameter],
-) -> bool {
+fn one_parameter_inverse(first: &[Parameter], second: &[Parameter]) -> bool {
     if first.len() != 1 || second.len() != 1 {
         return false;
     }
 
-    parameters_are_exact_negatives(
-        &first[0],
-        &second[0],
-    )
+    parameters_are_exact_negatives(&first[0], &second[0])
 }
 
 /// Determines whether two canonical parameters are exact negatives.
@@ -656,60 +592,41 @@ fn one_parameter_inverse(
 ///
 /// More complicated algebraic equivalence belongs to the parameter
 /// simplification/algebra subsystem.
-fn parameters_are_exact_negatives(
-    first: &Parameter,
-    second: &Parameter,
-) -> bool {
+fn parameters_are_exact_negatives(first: &Parameter, second: &Parameter) -> bool {
     match (first, second) {
         (Parameter::Constant(a), Parameter::Constant(b)) => {
-            a.is_finite()
-                && b.is_finite()
-                && *a + *b == 0.0
+            a.is_finite() && b.is_finite() && *a + *b == 0.0
         }
 
-        (
-            Parameter::Symbol(first_symbol),
-            Parameter::Expression(second_expression),
-        ) => {
+        (Parameter::Symbol(first_symbol), Parameter::Expression(second_expression)) => {
             matches!(
                 second_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref()
-                        == &Parameter::Symbol(first_symbol.clone())
+                    if Parameter::from(inner.as_ref()) == Parameter::Symbol(first_symbol.clone())
             )
         }
 
-        (
-            Parameter::Expression(first_expression),
-            Parameter::Symbol(second_symbol),
-        ) => {
+        (Parameter::Expression(first_expression), Parameter::Symbol(second_symbol)) => {
             matches!(
                 first_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref()
-                        == &Parameter::Symbol(second_symbol.clone())
+                    if Parameter::from(inner.as_ref()) == Parameter::Symbol(second_symbol.clone())
             )
         }
 
-        (
-            Parameter::Expression(first_expression),
-            second_parameter,
-        ) => {
+        (Parameter::Expression(first_expression), second_parameter) => {
             matches!(
                 first_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref() == second_parameter
+                    if &Parameter::from(inner.as_ref()) == second_parameter
             )
         }
 
-        (
-            first_parameter,
-            Parameter::Expression(second_expression),
-        ) => {
+        (first_parameter, Parameter::Expression(second_expression)) => {
             matches!(
                 second_expression.as_ref(),
                 ParameterExpression::Negate(inner)
-                    if inner.as_ref() == first_parameter
+                    if &Parameter::from(inner.as_ref()) == first_parameter
             )
         }
 
@@ -774,16 +691,15 @@ fn is_exact_zero_rotation(gate: &Gate) -> bool {
 ///
 /// The checked conversion prevents silent truncation on platforms where
 /// `usize` could theoretically exceed `u64`.
-fn usize_to_u64(
-    value: usize,
-    what: &'static str,
-) -> Result<u64, OptimizationError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn usize_to_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
         OptimizationError::internal(
             OptimizationStage::LocalOptimization,
-            format!(
-                "{what} cannot be represented by the optimizer's u64 counter"
-            ),
+            format!("{what} cannot be represented by the optimizer's u64 counter"),
         )
     })
 }
@@ -798,15 +714,14 @@ mod tests {
 
     use crate::quantum::ir::gate::Gate;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
+    use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
-            .expect("test qubit identifier should be valid")
     }
 
     fn context() -> OptimizationContext {
@@ -817,35 +732,18 @@ mod tests {
         .expect("production optimization context should construct")
     }
 
-    fn circuit_with(
-        gates: Vec<Gate>,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(8, 8)
-                .expect("test circuit should construct");
+    fn circuit_with(gates: Vec<Gate>) -> GateCircuit {
+        let mut circuit = GateCircuit::new(8, 8).expect("test circuit should construct");
 
         for gate in gates {
-            circuit
-                .push(gate)
-                .expect("test gate should be accepted");
+            circuit.push(gate).expect("test gate should be accepted");
         }
 
         circuit
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: Vec<QubitId>,
-        parameters: Vec<Parameter>,
-    ) -> Gate {
-        Gate::new(
-            kind,
-            qubits,
-            parameters,
-            None,
-            None,
-        )
-        .expect("test gate should be valid")
+    fn gate(kind: GateKind, qubits: Vec<QubitId>, parameters: Vec<Parameter>) -> Gate {
+        Gate::new(kind, qubits, parameters, None, None).expect("test gate should be valid")
     }
 
     // -------------------------------------------------------------------------
@@ -854,10 +752,7 @@ mod tests {
 
     #[test]
     fn cancels_x_pair() {
-        let mut circuit = circuit_with(vec![
-            Gate::x(q(0)).unwrap(),
-            Gate::x(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::x(q(0)).unwrap(), Gate::x(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -868,10 +763,7 @@ mod tests {
 
     #[test]
     fn cancels_h_pair() {
-        let mut circuit = circuit_with(vec![
-            Gate::h(q(0)).unwrap(),
-            Gate::h(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::h(q(0)).unwrap(), Gate::h(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -928,10 +820,7 @@ mod tests {
 
     #[test]
     fn cancels_s_sdg_pair() {
-        let mut circuit = circuit_with(vec![
-            Gate::s(q(0)).unwrap(),
-            Gate::sdg(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::s(q(0)).unwrap(), Gate::sdg(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -942,10 +831,7 @@ mod tests {
 
     #[test]
     fn cancels_sdg_s_pair() {
-        let mut circuit = circuit_with(vec![
-            Gate::sdg(q(0)).unwrap(),
-            Gate::s(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::sdg(q(0)).unwrap(), Gate::s(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -956,10 +842,7 @@ mod tests {
 
     #[test]
     fn cancels_t_tdg_pair() {
-        let mut circuit = circuit_with(vec![
-            Gate::tdg(q(0)).unwrap(),
-            Gate::t(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::tdg(q(0)).unwrap(), Gate::t(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -974,92 +857,45 @@ mod tests {
 
     #[test]
     fn cancels_constant_rx_inverse_pair() {
-        let first = gate(
-            GateKind::RX,
-            vec![q(0)],
-            vec![Parameter::Constant(0.25)],
-        );
+        let first = gate(GateKind::RX, vec![q(0)], vec![Parameter::Constant(0.25)]);
 
-        let second = gate(
-            GateKind::RX,
-            vec![q(0)],
-            vec![Parameter::Constant(-0.25)],
-        );
+        let second = gate(GateKind::RX, vec![q(0)], vec![Parameter::Constant(-0.25)]);
 
-        assert!(CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(CancellationPass::can_cancel(&first, &second));
     }
 
     #[test]
     fn cancels_constant_ry_inverse_pair() {
-        let first = gate(
-            GateKind::RY,
-            vec![q(0)],
-            vec![Parameter::Constant(0.25)],
-        );
+        let first = gate(GateKind::RY, vec![q(0)], vec![Parameter::Constant(0.25)]);
 
-        let second = gate(
-            GateKind::RY,
-            vec![q(0)],
-            vec![Parameter::Constant(-0.25)],
-        );
+        let second = gate(GateKind::RY, vec![q(0)], vec![Parameter::Constant(-0.25)]);
 
-        assert!(CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(CancellationPass::can_cancel(&first, &second));
     }
 
     #[test]
     fn cancels_constant_rz_inverse_pair() {
-        let first = gate(
-            GateKind::RZ,
-            vec![q(0)],
-            vec![Parameter::Constant(0.25)],
-        );
+        let first = gate(GateKind::RZ, vec![q(0)], vec![Parameter::Constant(0.25)]);
 
-        let second = gate(
-            GateKind::RZ,
-            vec![q(0)],
-            vec![Parameter::Constant(-0.25)],
-        );
+        let second = gate(GateKind::RZ, vec![q(0)], vec![Parameter::Constant(-0.25)]);
 
-        assert!(CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(CancellationPass::can_cancel(&first, &second));
     }
 
     #[test]
     fn cancels_symbolic_negation_pair() {
-        let theta = Parameter::symbol("theta")
-            .expect("symbol should be valid");
+        let theta = Parameter::symbol("theta").expect("symbol should be valid");
 
-        let neg_theta = Parameter::expression(
-            ParameterExpression::Negate(
-                Box::new(theta.clone()),
-            ),
-        )
+        let neg_theta = Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(theta.clone()),
+        )))
         .expect("negated symbol should be valid");
 
-        let first = gate(
-            GateKind::RX,
-            vec![q(0)],
-            vec![theta],
-        );
+        let first = gate(GateKind::RX, vec![q(0)], vec![theta]);
 
-        let second = gate(
-            GateKind::RX,
-            vec![q(0)],
-            vec![neg_theta],
-        );
+        let second = gate(GateKind::RX, vec![q(0)], vec![neg_theta]);
 
-        assert!(CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(CancellationPass::can_cancel(&first, &second));
     }
 
     // -------------------------------------------------------------------------
@@ -1068,13 +904,11 @@ mod tests {
 
     #[test]
     fn removes_zero_rx() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RX,
-                vec![q(0)],
-                vec![Parameter::Constant(0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RX,
+            vec![q(0)],
+            vec![Parameter::Constant(0.0)],
+        )]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -1085,13 +919,11 @@ mod tests {
 
     #[test]
     fn removes_zero_rz() {
-        let mut circuit = circuit_with(vec![
-            gate(
-                GateKind::RZ,
-                vec![q(0)],
-                vec![Parameter::Constant(-0.0)],
-            ),
-        ]);
+        let mut circuit = circuit_with(vec![gate(
+            GateKind::RZ,
+            vec![q(0)],
+            vec![Parameter::Constant(-0.0)],
+        )]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -1106,9 +938,7 @@ mod tests {
 
     #[test]
     fn removes_identity_gate() {
-        let mut circuit = circuit_with(vec![
-            Gate::identity(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::identity(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -1157,10 +987,7 @@ mod tests {
             .expect("cancellation should succeed");
 
         assert_eq!(circuit.len(), 1);
-        assert_eq!(
-            circuit.operations()[0].kind(),
-            GateKind::X
-        );
+        assert_eq!(circuit.operations()[0].kind(), GateKind::X);
     }
 
     // -------------------------------------------------------------------------
@@ -1169,14 +996,8 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_measurement() {
-        let measurement = Gate::new(
-            GateKind::Measure,
-            vec![q(0)],
-            Vec::new(),
-            Some(0),
-            None,
-        )
-        .expect("measurement should be valid");
+        let measurement = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
+            .expect("measurement should be valid");
 
         let mut circuit = circuit_with(vec![
             Gate::x(q(0)).unwrap(),
@@ -1193,14 +1014,8 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_barrier() {
-        let barrier = Gate::new(
-            GateKind::Barrier,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("barrier should be valid");
+        let barrier = Gate::new(GateKind::Barrier, vec![q(0)], Vec::new(), None, None)
+            .expect("barrier should be valid");
 
         let mut circuit = circuit_with(vec![
             Gate::x(q(0)).unwrap(),
@@ -1217,20 +1032,10 @@ mod tests {
 
     #[test]
     fn does_not_cancel_across_reset() {
-        let reset = Gate::new(
-            GateKind::Reset,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("reset should be valid");
+        let reset = Gate::new(GateKind::Reset, vec![q(0)], Vec::new(), None, None)
+            .expect("reset should be valid");
 
-        let mut circuit = circuit_with(vec![
-            Gate::x(q(0)).unwrap(),
-            reset,
-            Gate::x(q(0)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::x(q(0)).unwrap(), reset, Gate::x(q(0)).unwrap()]);
 
         CancellationPass::new()
             .run(&mut circuit, &mut context())
@@ -1248,24 +1053,16 @@ mod tests {
         let first = Gate::x(q(0)).unwrap();
         let second = Gate::x(q(1)).unwrap();
 
-        assert!(!CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(!CancellationPass::can_cancel(&first, &second));
     }
 
     #[test]
     fn does_not_reverse_controlled_gate_operands() {
-        let first =
-            Gate::cx(q(0), q(1)).unwrap();
+        let first = Gate::cx(q(0), q(1)).unwrap();
 
-        let second =
-            Gate::cx(q(1), q(0)).unwrap();
+        let second = Gate::cx(q(1), q(0)).unwrap();
 
-        assert!(!CancellationPass::can_cancel(
-            &first,
-            &second
-        ));
+        assert!(!CancellationPass::can_cancel(&first, &second));
     }
 
     // -------------------------------------------------------------------------
@@ -1277,9 +1074,7 @@ mod tests {
         let gate = gate(
             GateKind::RX,
             vec![q(0)],
-            vec![Parameter::Constant(
-                std::f64::consts::TAU,
-            )],
+            vec![Parameter::Constant(std::f64::consts::TAU)],
         );
 
         assert!(!CancellationPass::is_identity(&gate));
@@ -1290,9 +1085,7 @@ mod tests {
         let gate = gate(
             GateKind::RZ,
             vec![q(0)],
-            vec![Parameter::Constant(
-                std::f64::consts::TAU,
-            )],
+            vec![Parameter::Constant(std::f64::consts::TAU)],
         );
 
         assert!(!CancellationPass::is_identity(&gate));
@@ -1306,30 +1099,15 @@ mod tests {
     fn metadata_is_stable() {
         let pass = CancellationPass::new();
 
-        assert_eq!(
-            pass.metadata().id().as_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id().as_str(), PASS_ID);
 
-        assert_eq!(
-            pass.metadata().name(),
-            PASS_NAME
-        );
+        assert_eq!(pass.metadata().name(), PASS_NAME);
 
-        assert_eq!(
-            pass.metadata().kind(),
-            PassKind::LocalRewrite
-        );
+        assert_eq!(pass.metadata().kind(), PassKind::LocalRewrite);
 
-        assert_eq!(
-            pass.metadata().scope(),
-            PassScope::LocalWindow
-        );
+        assert_eq!(pass.metadata().scope(), PassScope::LocalWindow);
 
-        assert_eq!(
-            pass.metadata().complexity(),
-            PassComplexity::Linear
-        );
+        assert_eq!(pass.metadata().complexity(), PassComplexity::Linear);
     }
 
     // -------------------------------------------------------------------------
@@ -1338,27 +1116,16 @@ mod tests {
 
     #[test]
     fn unchanged_circuit_is_not_rewritten() {
-        let mut circuit = circuit_with(vec![
-            Gate::x(q(0)).unwrap(),
-            Gate::h(q(1)).unwrap(),
-        ]);
+        let mut circuit = circuit_with(vec![Gate::x(q(0)).unwrap(), Gate::h(q(1)).unwrap()]);
 
-        let before =
-            circuit.operations().to_vec();
+        let before = circuit.operations().to_vec();
 
-        let outcome =
-            CancellationPass::new()
-                .run(
-                    &mut circuit,
-                    &mut context(),
-                )
-                .expect("cancellation should succeed");
+        let outcome = CancellationPass::new()
+            .run(&mut circuit, &mut context())
+            .expect("cancellation should succeed");
 
         assert!(!outcome.changed());
-        assert_eq!(
-            circuit.operations(),
-            before.as_slice()
-        );
+        assert_eq!(circuit.operations(), before.as_slice());
     }
 
     // -------------------------------------------------------------------------
@@ -1369,16 +1136,11 @@ mod tests {
     fn handles_large_linear_cancellation_workload() {
         let count = 10_000usize;
 
-        let mut circuit =
-            QuantumCircuit::new(1, 1)
-                .expect("large test circuit should construct");
+        let mut circuit = GateCircuit::new(1, 1).expect("large test circuit should construct");
 
         for _ in 0..count {
             circuit
-                .push(
-                    Gate::x(q(0))
-                        .expect("x gate should construct"),
-                )
+                .push(Gate::x(q(0)).expect("x gate should construct"))
                 .expect("gate should be inserted");
         }
 
@@ -1386,9 +1148,6 @@ mod tests {
             .run(&mut circuit, &mut context())
             .expect("large cancellation should succeed");
 
-        assert_eq!(
-            circuit.len(),
-            0
-        );
+        assert_eq!(circuit.len(), 0);
     }
 }

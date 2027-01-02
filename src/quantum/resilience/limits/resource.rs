@@ -9,46 +9,50 @@
 //!
 //! Architectural position:
 //!
-//!     quantum::ir::qubit
-//!         └── owns logical/physical qubit identity
+//! ```text
+//! quantum::ir::qubit
+//!     └── owns logical/physical qubit identity
 //!
-//!     quantum::hardware
-//!         └── owns actual target capabilities and machine resources
+//! quantum::hardware
+//!     └── owns actual target capabilities and machine resources
 //!
-//!     quantum::routing
-//!         └── determines physical realization requirements
+//! quantum::routing
+//!     └── determines physical realization requirements
 //!
-//!     quantum::scheduling
-//!         └── determines temporal/resource scheduling requirements
+//! quantum::scheduling
+//!     └── determines temporal/resource scheduling requirements
 //!
-//!     quantum::optimization
-//!         └── may change resource demand
+//! quantum::optimization
+//!     └── may change resource demand
 //!
-//!     quantum::resilience::limits::resource
-//!         └── models demand, availability and reservations
+//! quantum::resilience::limits::resource
+//!     └── models demand, availability and reservations
 //!
-//!     quantum::resilience::limits::limits
-//!         └── models explicit resilience constraints
+//! quantum::resilience::limits::limits
+//!     └── models explicit resilience constraints
 //!
-//!     quantum::resilience::limits::validation
-//!         └── combines requirements, availability and limits
+//! quantum::resilience::limits::validation
+//!     └── combines requirements, availability and limits
 //!
-//!     quantum::resilience::planning
-//!         └── uses resource feasibility when ranking plans
+//! quantum::resilience::planning
+//!     └── uses resource feasibility when ranking plans
+//! ```
 //!
 //! This module does NOT:
 //!
-//!     - discover hardware;
-//!     - perform routing;
-//!     - perform scheduling;
-//!     - perform optimization;
-//!     - implement QEC;
-//!     - implement error mitigation;
-//!     - execute quantum operations;
-//!     - define provider-specific resources;
-//!     - define another qubit identity system;
-//!     - assume a fixed number of qubits;
-//!     - impose artificial machine-size limits.
+//! ```text
+//! - discover hardware;
+//! - perform routing;
+//! - perform scheduling;
+//! - perform optimization;
+//! - implement QEC;
+//! - implement error mitigation;
+//! - execute quantum operations;
+//! - define provider-specific resources;
+//! - define another qubit identity system;
+//! - assume a fixed number of qubits;
+//! - impose artificial machine-size limits.
+//! ```
 //!
 //! # Scalability
 //!
@@ -61,11 +65,13 @@
 //!
 //! This distinction is important:
 //!
-//!     u64::MAX
-//!         = a very large finite quantity
+//! ```text
+//! u64::MAX
+//!     = a very large finite quantity
 //!
-//!     Limit::Unlimited
-//!         = no artificial limit imposed by this layer
+//! Limit::Unlimited
+//!     = no artificial limit imposed by this layer
+//! ```
 //!
 //! Actual hardware capacity is always supplied by the hardware/runtime
 //! capability layer. `Unlimited` must never be interpreted as physically
@@ -87,15 +93,19 @@
 //! Whenever an API outside this file needs to identify a specific quantum
 //! resource, it MUST use the canonical types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Do not introduce:
 //!
-//!     ResilienceQubitId
-//!     ResourceQubitId
-//!     LogicalQubitId
-//!     PhysicalResourceId
+//! ```text
+//! ResilienceQubitId
+//! ResourceQubitId
+//! LogicalQubitId
+//! PhysicalResourceId
+//! ```
 //!
 //! as replacements for the canonical IR identities.
 //!
@@ -149,12 +159,14 @@
 //!
 //! No:
 //!
-//!     - wall-clock reads;
-//!     - random numbers;
-//!     - provider-specific ordering;
-//!     - hash-map iteration;
-//!     - floating-point comparisons;
-//!     - implicit environmental discovery
+//! ```text
+//! - wall-clock reads;
+//! - random numbers;
+//! - provider-specific ordering;
+//! - hash-map iteration;
+//! - floating-point comparisons;
+//! - implicit environmental discovery
+//! ```
 //!
 //! are used.
 //!
@@ -165,7 +177,6 @@
 use core::fmt;
 
 use super::limits::{Limit, LimitSet, LimitViolation, ResourceKind};
-
 
 /// A resource quantity with explicit knowledge state.
 ///
@@ -178,12 +189,13 @@ use super::limits::{Limit, LimitSet, LimitViolation, ResourceKind};
 /// This type is used primarily for availability because treating an unknown
 /// resource capacity as zero would cause false failures while treating it as
 /// unlimited would create an unsafe fail-open condition.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Default)]
 pub enum ResourceValue {
     /// The quantity is known.
     Known(u64),
 
     /// The quantity is currently unknown.
+    #[default]
     Unknown,
 }
 
@@ -231,13 +243,14 @@ impl ResourceValue {
 
     /// Returns whether the value can satisfy a requested quantity.
     ///
-    /// Unknown returns `false` because safety-critical resource validation
-    /// cannot prove feasibility from missing information.
+    /// Unknown returns `false` for any non-zero request because
+    /// safety-critical resource validation cannot prove feasibility from
+    /// missing information. A request for nothing is always satisfiable.
     #[must_use]
     pub const fn can_supply(self, requested: u64) -> bool {
         match self {
             Self::Known(value) => requested <= value,
-            Self::Unknown => false,
+            Self::Unknown => requested == 0,
         }
     }
 
@@ -247,9 +260,7 @@ impl ResourceValue {
     #[must_use]
     pub const fn min(self, other: Self) -> Self {
         match (self, other) {
-            (Self::Known(a), Self::Known(b)) => {
-                Self::Known(if a < b { a } else { b })
-            }
+            (Self::Known(a), Self::Known(b)) => Self::Known(if a < b { a } else { b }),
             _ => Self::Unknown,
         }
     }
@@ -257,6 +268,7 @@ impl ResourceValue {
     /// Returns a checked subtraction.
     ///
     /// Unknown remains unknown.
+    #[must_use]
     pub const fn checked_sub(self, amount: u64) -> Option<Self> {
         match self {
             Self::Known(value) => match value.checked_sub(amount) {
@@ -270,6 +282,7 @@ impl ResourceValue {
     /// Returns a checked addition.
     ///
     /// Overflow is reported as `None`.
+    #[must_use]
     pub const fn checked_add(self, amount: u64) -> Option<Self> {
         match self {
             Self::Known(value) => match value.checked_add(amount) {
@@ -281,12 +294,6 @@ impl ResourceValue {
     }
 }
 
-impl Default for ResourceValue {
-    fn default() -> Self {
-        Self::Unknown
-    }
-}
-
 impl fmt::Display for ResourceValue {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -295,7 +302,6 @@ impl fmt::Display for ResourceValue {
         }
     }
 }
-
 
 /// Resource demand for one resilience operation, execution, or plan.
 ///
@@ -497,14 +503,17 @@ impl ResourceDemand {
     ///
     /// This is essential when combining resource requirements from multiple
     /// execution stages.
-    pub const fn checked_add(self, other: Self) -> Option<Self> {
+    #[must_use]
+    pub fn checked_add(self, other: Self) -> Option<Self> {
         Some(Self {
             logical_qubits: self.logical_qubits.checked_add(other.logical_qubits)?,
             physical_qubits: self.physical_qubits.checked_add(other.physical_qubits)?,
             operations: self.operations.checked_add(other.operations)?,
             circuit_depth: self.circuit_depth.checked_add(other.circuit_depth)?,
             shots: self.shots.checked_add(other.shots)?,
-            recovery_attempts: self.recovery_attempts.checked_add(other.recovery_attempts)?,
+            recovery_attempts: self
+                .recovery_attempts
+                .checked_add(other.recovery_attempts)?,
             mitigation_executions: self
                 .mitigation_executions
                 .checked_add(other.mitigation_executions)?,
@@ -523,9 +532,7 @@ impl ResourceDemand {
             compilation_time_nanos: self
                 .compilation_time_nanos
                 .checked_add(other.compilation_time_nanos)?,
-            queue_time_nanos: self
-                .queue_time_nanos
-                .checked_add(other.queue_time_nanos)?,
+            queue_time_nanos: self.queue_time_nanos.checked_add(other.queue_time_nanos)?,
             recovery_time_nanos: self
                 .recovery_time_nanos
                 .checked_add(other.recovery_time_nanos)?,
@@ -548,7 +555,9 @@ impl ResourceDemand {
             operations: self.operations.saturating_add(other.operations),
             circuit_depth: self.circuit_depth.saturating_add(other.circuit_depth),
             shots: self.shots.saturating_add(other.shots),
-            recovery_attempts: self.recovery_attempts.saturating_add(other.recovery_attempts),
+            recovery_attempts: self
+                .recovery_attempts
+                .saturating_add(other.recovery_attempts),
             mitigation_executions: self
                 .mitigation_executions
                 .saturating_add(other.mitigation_executions),
@@ -567,9 +576,7 @@ impl ResourceDemand {
             compilation_time_nanos: self
                 .compilation_time_nanos
                 .saturating_add(other.compilation_time_nanos),
-            queue_time_nanos: self
-                .queue_time_nanos
-                .saturating_add(other.queue_time_nanos),
+            queue_time_nanos: self.queue_time_nanos.saturating_add(other.queue_time_nanos),
             recovery_time_nanos: self
                 .recovery_time_nanos
                 .saturating_add(other.recovery_time_nanos),
@@ -588,7 +595,11 @@ impl ResourceDemand {
     ///
     /// The first deterministic violation is returned according to the order
     /// of `ResourceKind` dimensions used by this module.
-    pub const fn check_limits(self, limits: LimitSet) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when `check` fails.
+    pub fn check_limits(self, limits: LimitSet) -> Result<(), LimitViolation> {
         limits.check(ResourceKind::LogicalQubits, self.logical_qubits)?;
         limits.check(ResourceKind::PhysicalQubits, self.physical_qubits)?;
         limits.check(ResourceKind::Operations, self.operations)?;
@@ -609,10 +620,7 @@ impl ResourceDemand {
             ResourceKind::ConcurrentExecutions,
             self.concurrent_executions,
         )?;
-        limits.check(
-            ResourceKind::ExecutionTimeNanos,
-            self.execution_time_nanos,
-        )?;
+        limits.check(ResourceKind::ExecutionTimeNanos, self.execution_time_nanos)?;
         limits.check(
             ResourceKind::CompilationTimeNanos,
             self.compilation_time_nanos,
@@ -627,7 +635,7 @@ impl ResourceDemand {
 
     /// Returns whether the complete demand is permitted by the supplied limits.
     #[must_use]
-    pub const fn fits_within(self, limits: LimitSet) -> bool {
+    pub fn fits_within(self, limits: LimitSet) -> bool {
         self.check_limits(limits).is_ok()
     }
 }
@@ -637,7 +645,6 @@ impl Default for ResourceDemand {
         Self::zero()
     }
 }
-
 
 /// Current resource availability.
 ///
@@ -854,9 +861,7 @@ impl ResourceAvailability {
             && self
                 .compilation_time_nanos
                 .can_supply(demand.compilation_time_nanos)
-            && self
-                .queue_time_nanos
-                .can_supply(demand.queue_time_nanos)
+            && self.queue_time_nanos.can_supply(demand.queue_time_nanos)
             && self
                 .recovery_time_nanos
                 .can_supply(demand.recovery_time_nanos)
@@ -870,10 +875,8 @@ impl ResourceAvailability {
     /// arithmetic cannot represent the operation.
     ///
     /// Unknown remains unknown.
-    pub const fn reserve(
-        self,
-        demand: ResourceDemand,
-    ) -> Option<Self> {
+    #[must_use]
+    pub fn reserve(self, demand: ResourceDemand) -> Option<Self> {
         if !self.can_supply(demand) {
             return None;
         }
@@ -895,9 +898,7 @@ impl ResourceAvailability {
             cpu_units: self.cpu_units.checked_sub(demand.cpu_units)?,
             gpu_units: self.gpu_units.checked_sub(demand.gpu_units)?,
             network_bytes: self.network_bytes.checked_sub(demand.network_bytes)?,
-            telemetry_events: self
-                .telemetry_events
-                .checked_sub(demand.telemetry_events)?,
+            telemetry_events: self.telemetry_events.checked_sub(demand.telemetry_events)?,
             concurrent_executions: self
                 .concurrent_executions
                 .checked_sub(demand.concurrent_executions)?,
@@ -907,9 +908,7 @@ impl ResourceAvailability {
             compilation_time_nanos: self
                 .compilation_time_nanos
                 .checked_sub(demand.compilation_time_nanos)?,
-            queue_time_nanos: self
-                .queue_time_nanos
-                .checked_sub(demand.queue_time_nanos)?,
+            queue_time_nanos: self.queue_time_nanos.checked_sub(demand.queue_time_nanos)?,
             recovery_time_nanos: self
                 .recovery_time_nanos
                 .checked_sub(demand.recovery_time_nanos)?,
@@ -921,10 +920,8 @@ impl ResourceAvailability {
     /// Returns availability after releasing resources.
     ///
     /// Overflow is reported as `None`.
-    pub const fn release(
-        self,
-        demand: ResourceDemand,
-    ) -> Option<Self> {
+    #[must_use]
+    pub fn release(self, demand: ResourceDemand) -> Option<Self> {
         Some(Self {
             logical_qubits: self.logical_qubits.checked_add(demand.logical_qubits)?,
             physical_qubits: self.physical_qubits.checked_add(demand.physical_qubits)?,
@@ -942,9 +939,7 @@ impl ResourceAvailability {
             cpu_units: self.cpu_units.checked_add(demand.cpu_units)?,
             gpu_units: self.gpu_units.checked_add(demand.gpu_units)?,
             network_bytes: self.network_bytes.checked_add(demand.network_bytes)?,
-            telemetry_events: self
-                .telemetry_events
-                .checked_add(demand.telemetry_events)?,
+            telemetry_events: self.telemetry_events.checked_add(demand.telemetry_events)?,
             concurrent_executions: self
                 .concurrent_executions
                 .checked_add(demand.concurrent_executions)?,
@@ -954,9 +949,7 @@ impl ResourceAvailability {
             compilation_time_nanos: self
                 .compilation_time_nanos
                 .checked_add(demand.compilation_time_nanos)?,
-            queue_time_nanos: self
-                .queue_time_nanos
-                .checked_add(demand.queue_time_nanos)?,
+            queue_time_nanos: self.queue_time_nanos.checked_add(demand.queue_time_nanos)?,
             recovery_time_nanos: self
                 .recovery_time_nanos
                 .checked_add(demand.recovery_time_nanos)?,
@@ -972,14 +965,15 @@ impl Default for ResourceAvailability {
     }
 }
 
-
 /// Result of comparing one resource demand with current availability.
 ///
 /// This type deliberately distinguishes:
 ///
-///     Satisfied
-///     Insufficient
-///     Unknown
+/// ```text
+/// Satisfied
+/// Insufficient
+/// Unknown
+/// ```
 ///
 /// so callers cannot accidentally treat incomplete resource information as
 /// successful validation.
@@ -1021,15 +1015,16 @@ impl ResourceAssessment {
     }
 }
 
-
 /// Result of validating a complete demand against availability and resilience
 /// limits.
 ///
 /// This is intentionally richer than `Result<(), LimitViolation>` because
 /// resource validation has two distinct failure domains:
 ///
-///     1. explicit resilience limits;
-///     2. actual/current resource availability.
+/// ```text
+/// 1. explicit resilience limits;
+/// 2. actual/current resource availability.
+/// ```
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum ResourceValidation {
     /// The demand satisfies both the supplied limits and known availability.
@@ -1101,8 +1096,7 @@ impl fmt::Display for ResourceValidation {
                 available,
             } => write!(
                 formatter,
-                "resource '{}' requires {} but only {} is available",
-                resource, requested, available
+                "resource '{resource}' requires {requested} but only {available} is available"
             ),
 
             Self::ResourceUnknown {
@@ -1110,24 +1104,22 @@ impl fmt::Display for ResourceValidation {
                 requested,
             } => write!(
                 formatter,
-                "resource '{}' requires {} but availability is unknown",
-                resource, requested
+                "resource '{resource}' requires {requested} but availability is unknown"
             ),
         }
     }
 }
 
-
 /// Assesses one resource quantity against availability.
 #[must_use]
-pub const fn assess_resource(
-    availability: ResourceValue,
-    requested: u64,
-) -> ResourceAssessment {
+pub const fn assess_resource(availability: ResourceValue, requested: u64) -> ResourceAssessment {
+    // Needing none of a resource never depends on how much of it exists.
+    if requested == 0 {
+        return ResourceAssessment::Satisfied;
+    }
+
     match availability {
-        ResourceValue::Known(available) if requested <= available => {
-            ResourceAssessment::Satisfied
-        }
+        ResourceValue::Known(available) if requested <= available => ResourceAssessment::Satisfied,
 
         ResourceValue::Known(available) => ResourceAssessment::Insufficient {
             requested,
@@ -1137,7 +1129,6 @@ pub const fn assess_resource(
         ResourceValue::Unknown => ResourceAssessment::Unknown,
     }
 }
-
 
 /// Validates a demand against one resource category.
 #[must_use]
@@ -1161,16 +1152,13 @@ pub const fn validate_resource(
                 available,
             },
 
-            ResourceAssessment::Unknown => {
-                ResourceValidation::ResourceUnknown {
-                    resource,
-                    requested,
-                }
-            }
+            ResourceAssessment::Unknown => ResourceValidation::ResourceUnknown {
+                resource,
+                requested,
+            },
         },
     }
 }
-
 
 /// Validates a complete demand against explicit limits and current
 /// availability.
@@ -1181,21 +1169,28 @@ pub const fn validate_resource(
 /// a caller-supplied limit is a hard constraint even when the target has more
 /// resources available.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub const fn validate(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
 ) -> ResourceValidation {
+    // Explicit limits take priority over availability in every dimension,
+    // so an availability problem is held until all limits have been checked.
+    let mut pending = ResourceValidation::Satisfied;
+
     macro_rules! validate_dimension {
         ($resource:expr, $demand:expr, $availability:expr) => {
-            match validate_resource(
-                $resource,
-                $demand,
-                $availability,
-                limits,
-            ) {
-                ResourceValidation::Satisfied => {}
-                other => return other,
+            if let Err(violation) = limits.check($resource, $demand) {
+                return ResourceValidation::LimitExceeded(violation);
+            }
+            // Once an availability problem is recorded, later dimensions
+            // are scanned only for limit violations, which take priority.
+            if matches!(pending, ResourceValidation::Satisfied) {
+                pending = validate_resource($resource, $demand, $availability, limits);
             }
         };
     }
@@ -1224,11 +1219,7 @@ pub const fn validate(
         availability.circuit_depth
     );
 
-    validate_dimension!(
-        ResourceKind::Shots,
-        demand.shots,
-        availability.shots
-    );
+    validate_dimension!(ResourceKind::Shots, demand.shots, availability.shots);
 
     validate_dimension!(
         ResourceKind::RecoveryAttempts,
@@ -1320,9 +1311,8 @@ pub const fn validate(
         availability.energy_units
     );
 
-    ResourceValidation::Satisfied
+    pending
 }
-
 
 /// A resource reservation.
 ///
@@ -1331,7 +1321,7 @@ pub const fn validate(
 ///
 /// Actual reservation coordination belongs to the execution/coordination
 /// layers.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub struct ResourceReservation {
     /// Resources committed by the reservation.
     pub demand: ResourceDemand,
@@ -1351,15 +1341,6 @@ impl ResourceReservation {
     }
 }
 
-impl Default for ResourceReservation {
-    fn default() -> Self {
-        Self {
-            demand: ResourceDemand::zero(),
-        }
-    }
-}
-
-
 /// A deterministic resource ledger operation.
 ///
 /// The ledger is intentionally a pure value operation. It does not perform
@@ -1375,11 +1356,11 @@ pub enum ResourceLedgerOperation {
     Release(ResourceDemand),
 }
 
-
 /// Applies a ledger operation to an availability vector.
 ///
 /// Returns `None` on insufficient capacity or arithmetic overflow.
-pub const fn apply_ledger_operation(
+#[must_use]
+pub fn apply_ledger_operation(
     availability: ResourceAvailability,
     operation: ResourceLedgerOperation,
 ) -> Option<ResourceAvailability> {
@@ -1389,7 +1370,6 @@ pub const fn apply_ledger_operation(
     }
 }
 
-
 /// Returns the effective resource limit produced by intersecting an explicit
 /// resilience limit with known current availability.
 ///
@@ -1397,17 +1377,10 @@ pub const fn apply_ledger_operation(
 ///
 /// This helper does not mutate or replace the original `LimitSet`.
 #[must_use]
-pub const fn effective_limit(
-    limit: Limit,
-    availability: ResourceValue,
-) -> ResourceValue {
+pub const fn effective_limit(limit: Limit, availability: ResourceValue) -> ResourceValue {
     match (limit, availability) {
         (Limit::Bounded(limit), ResourceValue::Known(available)) => {
-            ResourceValue::Known(if limit < available {
-                limit
-            } else {
-                available
-            })
+            ResourceValue::Known(if limit < available { limit } else { available })
         }
 
         (Limit::Bounded(limit), ResourceValue::Unknown) => {
@@ -1419,16 +1392,11 @@ pub const fn effective_limit(
             ResourceValue::Unknown
         }
 
-        (Limit::Unlimited, ResourceValue::Known(available)) => {
-            ResourceValue::Known(available)
-        }
+        (Limit::Unlimited, ResourceValue::Known(available)) => ResourceValue::Known(available),
 
-        (Limit::Unlimited, ResourceValue::Unknown) => {
-            ResourceValue::Unknown
-        }
+        (Limit::Unlimited, ResourceValue::Unknown) => ResourceValue::Unknown,
     }
 }
-
 
 /// Computes the effective available quantity for one resource.
 #[must_use]
@@ -1440,7 +1408,6 @@ pub const fn effective_available(
     effective_limit(limits.get(resource), availability.get(resource))
 }
 
-
 /// Returns the effective availability vector produced by intersecting
 /// availability with explicit resilience limits.
 ///
@@ -1451,30 +1418,15 @@ pub const fn effective_availability(
     limits: LimitSet,
 ) -> ResourceAvailability {
     ResourceAvailability {
-        logical_qubits: effective_limit(
-            limits.logical_qubits,
-            availability.logical_qubits,
-        ),
+        logical_qubits: effective_limit(limits.logical_qubits, availability.logical_qubits),
 
-        physical_qubits: effective_limit(
-            limits.physical_qubits,
-            availability.physical_qubits,
-        ),
+        physical_qubits: effective_limit(limits.physical_qubits, availability.physical_qubits),
 
-        operations: effective_limit(
-            limits.operations,
-            availability.operations,
-        ),
+        operations: effective_limit(limits.operations, availability.operations),
 
-        circuit_depth: effective_limit(
-            limits.circuit_depth,
-            availability.circuit_depth,
-        ),
+        circuit_depth: effective_limit(limits.circuit_depth, availability.circuit_depth),
 
-        shots: effective_limit(
-            limits.shots,
-            availability.shots,
-        ),
+        shots: effective_limit(limits.shots, availability.shots),
 
         recovery_attempts: effective_limit(
             limits.recovery_attempts,
@@ -1486,35 +1438,17 @@ pub const fn effective_availability(
             availability.mitigation_executions,
         ),
 
-        checkpoints: effective_limit(
-            limits.checkpoints,
-            availability.checkpoints,
-        ),
+        checkpoints: effective_limit(limits.checkpoints, availability.checkpoints),
 
-        storage_bytes: effective_limit(
-            limits.storage_bytes,
-            availability.storage_bytes,
-        ),
+        storage_bytes: effective_limit(limits.storage_bytes, availability.storage_bytes),
 
-        cpu_units: effective_limit(
-            limits.cpu_units,
-            availability.cpu_units,
-        ),
+        cpu_units: effective_limit(limits.cpu_units, availability.cpu_units),
 
-        gpu_units: effective_limit(
-            limits.gpu_units,
-            availability.gpu_units,
-        ),
+        gpu_units: effective_limit(limits.gpu_units, availability.gpu_units),
 
-        network_bytes: effective_limit(
-            limits.network_bytes,
-            availability.network_bytes,
-        ),
+        network_bytes: effective_limit(limits.network_bytes, availability.network_bytes),
 
-        telemetry_events: effective_limit(
-            limits.telemetry_events,
-            availability.telemetry_events,
-        ),
+        telemetry_events: effective_limit(limits.telemetry_events, availability.telemetry_events),
 
         concurrent_executions: effective_limit(
             limits.concurrent_executions,
@@ -1531,28 +1465,18 @@ pub const fn effective_availability(
             availability.compilation_time_nanos,
         ),
 
-        queue_time_nanos: effective_limit(
-            limits.queue_time_nanos,
-            availability.queue_time_nanos,
-        ),
+        queue_time_nanos: effective_limit(limits.queue_time_nanos, availability.queue_time_nanos),
 
         recovery_time_nanos: effective_limit(
             limits.recovery_time_nanos,
             availability.recovery_time_nanos,
         ),
 
-        cost_units: effective_limit(
-            limits.cost_units,
-            availability.cost_units,
-        ),
+        cost_units: effective_limit(limits.cost_units, availability.cost_units),
 
-        energy_units: effective_limit(
-            limits.energy_units,
-            availability.energy_units,
-        ),
+        energy_units: effective_limit(limits.energy_units, availability.energy_units),
     }
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -1578,15 +1502,9 @@ mod tests {
 
     #[test]
     fn demand_addition_is_checked() {
-        let left = ResourceDemand::single(
-            ResourceKind::Operations,
-            10,
-        );
+        let left = ResourceDemand::single(ResourceKind::Operations, 10);
 
-        let right = ResourceDemand::single(
-            ResourceKind::Operations,
-            20,
-        );
+        let right = ResourceDemand::single(ResourceKind::Operations, 20);
 
         let combined = left.checked_add(right).expect("addition should fit");
 
@@ -1595,15 +1513,9 @@ mod tests {
 
     #[test]
     fn demand_addition_detects_overflow() {
-        let left = ResourceDemand::single(
-            ResourceKind::Operations,
-            u64::MAX,
-        );
+        let left = ResourceDemand::single(ResourceKind::Operations, u64::MAX);
 
-        let right = ResourceDemand::single(
-            ResourceKind::Operations,
-            1,
-        );
+        let right = ResourceDemand::single(ResourceKind::Operations, 1);
 
         assert!(left.checked_add(right).is_none());
     }
@@ -1613,10 +1525,7 @@ mod tests {
         let availability = ResourceAvailability::empty();
         let limits = LimitSet::unlimited();
 
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            1,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 1);
 
         assert!(!availability.can_supply(demand));
         assert!(matches!(
@@ -1634,10 +1543,7 @@ mod tests {
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
 
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            1,
-        );
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 1);
 
         assert!(matches!(
             validate(demand, availability, limits),
@@ -1660,20 +1566,15 @@ mod tests {
             ..LimitSet::unlimited()
         };
 
-        let demand = ResourceDemand::single(
-            ResourceKind::Operations,
-            20,
-        );
+        let demand = ResourceDemand::single(ResourceKind::Operations, 20);
 
         assert!(matches!(
             validate(demand, availability, limits),
-            ResourceValidation::LimitExceeded(
-                LimitViolation {
-                    resource: ResourceKind::Operations,
-                    requested: 20,
-                    limit: Some(10),
-                }
-            )
+            ResourceValidation::LimitExceeded(LimitViolation {
+                resource: ResourceKind::Operations,
+                requested: 20,
+                limit: Some(10),
+            })
         ));
     }
 
@@ -1684,19 +1585,13 @@ mod tests {
             ..ResourceAvailability::unknown()
         };
 
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            25,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 25);
 
         let remaining = availability
             .reserve(demand)
             .expect("reservation should succeed");
 
-        assert_eq!(
-            remaining.physical_qubits,
-            ResourceValue::Known(75)
-        );
+        assert_eq!(remaining.physical_qubits, ResourceValue::Known(75));
     }
 
     #[test]
@@ -1706,19 +1601,13 @@ mod tests {
             ..ResourceAvailability::unknown()
         };
 
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            25,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 25);
 
         let restored = availability
             .release(demand)
             .expect("release should succeed");
 
-        assert_eq!(
-            restored.physical_qubits,
-            ResourceValue::Known(100)
-        );
+        assert_eq!(restored.physical_qubits, ResourceValue::Known(100));
     }
 
     #[test]
@@ -1734,11 +1623,7 @@ mod tests {
         };
 
         assert_eq!(
-            effective_available(
-                ResourceKind::PhysicalQubits,
-                availability,
-                limits,
-            ),
+            effective_available(ResourceKind::PhysicalQubits, availability, limits,),
             ResourceValue::Known(80)
         );
     }
@@ -1753,11 +1638,7 @@ mod tests {
         let limits = LimitSet::unlimited();
 
         assert_eq!(
-            effective_available(
-                ResourceKind::PhysicalQubits,
-                availability,
-                limits,
-            ),
+            effective_available(ResourceKind::PhysicalQubits, availability, limits,),
             ResourceValue::Known(512)
         );
     }
@@ -1768,21 +1649,14 @@ mod tests {
         let limits = LimitSet::unlimited();
 
         assert_eq!(
-            effective_available(
-                ResourceKind::PhysicalQubits,
-                availability,
-                limits,
-            ),
+            effective_available(ResourceKind::PhysicalQubits, availability, limits,),
             ResourceValue::Unknown
         );
     }
 
     #[test]
     fn zero_is_a_real_requirement() {
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            0,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 0);
 
         let availability = ResourceAvailability {
             physical_qubits: ResourceValue::Known(0),
@@ -1790,11 +1664,7 @@ mod tests {
         };
 
         assert!(matches!(
-            validate(
-                demand,
-                availability,
-                LimitSet::unlimited(),
-            ),
+            validate(demand, availability, LimitSet::unlimited(),),
             ResourceValidation::Satisfied
         ));
     }
@@ -1824,25 +1694,13 @@ mod tests {
             energy_units: 20,
         };
 
-        assert_eq!(
-            demand.get(ResourceKind::LogicalQubits),
-            1
-        );
+        assert_eq!(demand.get(ResourceKind::LogicalQubits), 1);
 
-        assert_eq!(
-            demand.get(ResourceKind::PhysicalQubits),
-            2
-        );
+        assert_eq!(demand.get(ResourceKind::PhysicalQubits), 2);
 
-        assert_eq!(
-            demand.get(ResourceKind::Operations),
-            3
-        );
+        assert_eq!(demand.get(ResourceKind::Operations), 3);
 
-        assert_eq!(
-            demand.get(ResourceKind::EnergyUnits),
-            20
-        );
+        assert_eq!(demand.get(ResourceKind::EnergyUnits), 20);
     }
 
     #[test]
@@ -1859,19 +1717,10 @@ mod tests {
             ..LimitSet::unlimited()
         };
 
-        let effective = effective_availability(
-            availability,
-            limits,
-        );
+        let effective = effective_availability(availability, limits);
 
-        assert_eq!(
-            effective.logical_qubits,
-            ResourceValue::Known(500)
-        );
+        assert_eq!(effective.logical_qubits, ResourceValue::Known(500));
 
-        assert_eq!(
-            effective.physical_qubits,
-            ResourceValue::Known(2000)
-        );
+        assert_eq!(effective.physical_qubits, ResourceValue::Known(2000));
     }
 }

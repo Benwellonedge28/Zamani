@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -174,9 +173,7 @@ impl std::error::Error for HdlirIdSpaceExhausted {}
 /// Implementations must preserve the non-zero invariant. This trait is
 /// intended for the identifier types declared in this module; external
 /// implementations must not violate the documented identity contract.
-pub trait HdlirIdValue:
-    Copy + Eq + Ord + core::hash::Hash + fmt::Debug + fmt::Display
-{
+pub trait HdlirIdValue: Copy + Eq + Ord + core::hash::Hash + fmt::Debug + fmt::Display {
     /// Construct an ID from a validated, non-zero integer.
     ///
     /// This method is public so the generic allocator can construct IDs.
@@ -188,6 +185,10 @@ pub trait HdlirIdValue:
     fn get(self) -> u128;
 
     /// Construct an ID from a raw integer, rejecting zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidHdlirId`] in these cases: zero is reserved and cannot represent an assigned identity.
     fn from_raw(value: u128) -> Result<Self, InvalidHdlirId> {
         NonZeroU128::new(value)
             .map(Self::from_nonzero)
@@ -224,6 +225,10 @@ macro_rules! define_hdlir_id {
 
             /// Construct an identifier from a raw value with a structured
             /// error when the value is invalid.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`InvalidHdlirId`] in these cases: zero is reserved and cannot represent an assigned identity.
             pub fn try_from_raw(value: u128) -> Result<Self, InvalidHdlirId> {
                 Self::new(value).ok_or(InvalidHdlirId::Zero)
             }
@@ -543,10 +548,7 @@ impl<I: HdlirIdValue> HdlirIdAllocator<I> {
     pub fn allocate(&mut self) -> Result<I, HdlirIdSpaceExhausted> {
         let current = self.next.take().ok_or(HdlirIdSpaceExhausted)?;
 
-        self.next = current
-            .get()
-            .checked_add(1)
-            .and_then(NonZeroU128::new);
+        self.next = current.get().checked_add(1).and_then(NonZeroU128::new);
 
         Ok(I::from_nonzero(current))
     }
@@ -617,8 +619,8 @@ mod tests {
 
     #[test]
     fn identifiers_support_the_full_nonzero_u128_range() {
-        let largest = HdlirOperationId::new(u128::MAX)
-            .expect("u128::MAX is a valid nonzero identity");
+        let largest =
+            HdlirOperationId::new(u128::MAX).expect("u128::MAX is a valid nonzero identity");
 
         assert_eq!(largest.get(), u128::MAX);
         assert_eq!(largest.to_string(), u128::MAX.to_string());
@@ -638,10 +640,7 @@ mod tests {
 
     #[test]
     fn parsing_rejects_zero_invalid_text_and_overflow() {
-        assert_eq!(
-            "0".parse::<HdlirModuleId>(),
-            Err(HdlirIdParseError::Zero)
-        );
+        assert_eq!("0".parse::<HdlirModuleId>(), Err(HdlirIdParseError::Zero));
         assert_eq!(
             "not-an-id".parse::<HdlirModuleId>(),
             Err(HdlirIdParseError::InvalidInteger)
@@ -690,7 +689,10 @@ mod tests {
             .expect("maximum value is nonzero");
 
         assert_eq!(
-            allocator.allocate().expect("maximum ID should be issued").get(),
+            allocator
+                .allocate()
+                .expect("maximum ID should be issued")
+                .get(),
             u128::MAX
         );
         assert!(allocator.is_exhausted());

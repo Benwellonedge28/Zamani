@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -338,22 +337,9 @@ pub const PIPELINE_API_VERSION: u16 = 1;
 // ============================================================================
 
 pub use stage::{
-    Stage,
-    StageConcurrency,
-    StageDecision,
-    StageDescriptor,
-    StageDescriptorError,
-    StageDeterminism,
-    StageError,
-    StageErrorKind,
-    StageExecution,
-    StageExecutionContext,
-    StageId,
-    StageIdError,
-    StageInput,
-    StageOutcome,
-    StageOutput,
-    STAGE_API_VERSION,
+    Stage, StageConcurrency, StageDecision, StageDescriptor, StageDescriptorError,
+    StageDeterminism, StageError, StageErrorKind, StageExecution, StageExecutionContext, StageId,
+    StageIdError, StageInput, StageOutcome, StageOutput, STAGE_API_VERSION,
 };
 
 // ============================================================================
@@ -361,26 +347,16 @@ pub use stage::{
 // ============================================================================
 
 pub use stages::{
-    domain_stage_descriptor,
-    standard_stage_definitions,
-    standard_stage_id,
-    validate_standard_definitions,
-    StandardStageDefinition,
-    StandardStageError,
-    StandardStageRole,
-    StageActivation,
-    PIPELINE_STAGES_API_VERSION,
+    domain_stage_descriptor, standard_stage_definitions, standard_stage_id,
+    validate_standard_definitions, StageActivation, StandardStageDefinition, StandardStageError,
+    StandardStageRole, PIPELINE_STAGES_API_VERSION,
 };
 
 // ============================================================================
 // ORDERING RE-EXPORTS
 // ============================================================================
 
-pub use ordering::{
-    OrderingError,
-    StageOrdering,
-    PIPELINE_ORDERING_API_VERSION,
-};
+pub use ordering::{OrderingError, StageOrdering, PIPELINE_ORDERING_API_VERSION};
 
 // ============================================================================
 // EXECUTION RE-EXPORTS
@@ -390,13 +366,9 @@ pub use ordering::{
 // preserve both public contracts without introducing ambiguous root names.
 
 pub use execution::{
-    ExecutionError,
-    ExecutionErrorKind,
-    ExecutionReport as StageExecutionReport,
-    PipelineExecutor,
+    ExecutionError, ExecutionErrorKind, ExecutionReport as StageExecutionReport, PipelineExecutor,
     StageExecutionRecord as ExecutorStageExecutionRecord,
-    StageExecutionStatus as ExecutorStageExecutionStatus,
-    StageInputs,
+    StageExecutionStatus as ExecutorStageExecutionStatus, StageInputs,
     PIPELINE_EXECUTION_API_VERSION,
 };
 
@@ -405,19 +377,9 @@ pub use execution::{
 // ============================================================================
 
 pub use failure::{
-    FailureCategory,
-    FailureCode,
-    FailureContext,
-    FailureDisposition,
-    FailureOrigin,
-    FailureRelation,
-    FailureReport,
-    FailureSeverity,
-    FailureStageRecord,
-    FailureStageStatus,
-    PipelineFailure,
-    RetryDeclaration,
-    PIPELINE_FAILURE_API_VERSION,
+    FailureCategory, FailureCode, FailureContext, FailureDisposition, FailureOrigin,
+    FailureRelation, FailureReport, FailureSeverity, FailureStageRecord, FailureStageStatus,
+    PipelineFailure, RetryDeclaration, PIPELINE_FAILURE_API_VERSION,
 };
 
 // ============================================================================
@@ -425,16 +387,8 @@ pub use failure::{
 // ============================================================================
 
 pub use recovery::{
-    FallbackEvidence,
-    RecoveryAction,
-    RecoveryDecision,
-    RecoveryPlanner,
-    RecoveryPolicy,
-    RecoveryPolicyError,
-    RecoveryReason,
-    RecoveryRequest,
-    RecoveryResult,
-    RetrySafety,
+    FallbackEvidence, RecoveryAction, RecoveryDecision, RecoveryPlanner, RecoveryPolicy,
+    RecoveryPolicyError, RecoveryReason, RecoveryRequest, RecoveryResult, RetrySafety,
     PIPELINE_RECOVERY_API_VERSION,
 };
 
@@ -446,13 +400,10 @@ pub use recovery::{
 // reporting. The original types remain owned by orchestration.rs.
 
 pub use orchestration::{
-    ExecutionReport as OrchestrationExecutionReport,
-    PipelineOrchestrationError,
-    PipelineOrchestrationErrorKind,
-    PipelineOrchestrator,
+    ExecutionReport as OrchestrationExecutionReport, PipelineOrchestrationError,
+    PipelineOrchestrationErrorKind, PipelineOrchestrator,
     StageExecutionRecord as OrchestrationStageExecutionRecord,
-    StageExecutionStatus as OrchestrationStageExecutionStatus,
-    PIPELINE_ORCHESTRATION_API_VERSION,
+    StageExecutionStatus as OrchestrationStageExecutionStatus, PIPELINE_ORCHESTRATION_API_VERSION,
 };
 
 // ============================================================================
@@ -481,33 +432,23 @@ mod tests {
 
     #[test]
     fn stage_identifier_is_available_from_facade() {
-        let identifier =
-            StageId::new("compiler.frontend.parse")
-                .expect("valid stage identifier");
+        let identifier = StageId::new("compiler.frontend.parse").expect("valid stage identifier");
 
-        assert_eq!(
-            identifier.as_str(),
-            "compiler.frontend.parse"
-        );
+        assert_eq!(identifier.as_str(), "compiler.frontend.parse");
     }
 
     #[test]
     fn stage_identifiers_are_not_subject_to_an_arbitrary_length_ceiling() {
-        let value = format!(
-            "compiler.{}",
-            "stage".repeat(10_000)
-        );
+        let value = format!("compiler.{}", "stage".repeat(10_000));
 
-        let identifier = StageId::new(value.clone())
-            .expect("dynamically sized stage identifier");
+        let identifier = StageId::new(value.clone()).expect("dynamically sized stage identifier");
 
         assert_eq!(identifier.as_str(), value);
     }
 
     #[test]
     fn standard_stage_definitions_are_available_and_valid() {
-        let definitions = standard_stage_definitions()
-            .expect("standard stage definitions");
+        let definitions = standard_stage_definitions().expect("standard stage definitions");
 
         assert!(
             !definitions.is_empty(),
@@ -520,28 +461,26 @@ mod tests {
 
     #[test]
     fn standard_definitions_include_required_and_conditional_activation() {
-        let definitions = standard_stage_definitions()
-            .expect("standard stage definitions");
+        let definitions = standard_stage_definitions().expect("standard stage definitions");
 
         assert!(
-            definitions.iter().any(|definition| {
-                definition.activation() == StageActivation::Required
-            }),
+            definitions
+                .iter()
+                .any(|definition| { definition.activation() == StageActivation::Required }),
             "the standard pipeline must describe required stages"
         );
 
         assert!(
-            definitions.iter().any(|definition| {
-                definition.activation() == StageActivation::Conditional
-            }),
+            definitions
+                .iter()
+                .any(|definition| { definition.activation() == StageActivation::Conditional }),
             "the standard pipeline must support conditional stages"
         );
     }
 
     #[test]
     fn standard_stage_dependencies_produce_a_valid_ordering() {
-        let definitions = standard_stage_definitions()
-            .expect("standard stage definitions");
+        let definitions = standard_stage_definitions().expect("standard stage definitions");
 
         let descriptors = definitions
             .iter()
@@ -551,10 +490,7 @@ mod tests {
         let ordering = StageOrdering::from_slice(&descriptors)
             .expect("standard stage dependencies must be valid");
 
-        assert_eq!(
-            ordering.stage_count(),
-            descriptors.len()
-        );
+        assert_eq!(ordering.stage_count(), descriptors.len());
 
         assert!(!ordering.is_empty());
     }
@@ -569,13 +505,9 @@ mod tests {
 
     #[test]
     fn recovery_retry_budget_is_configurable() {
-        let policy = RecoveryPolicy::new()
-            .with_max_retries(usize::MAX);
+        let policy = RecoveryPolicy::new().with_max_retries(usize::MAX);
 
-        assert_eq!(
-            policy.max_retries(),
-            usize::MAX
-        );
+        assert_eq!(policy.max_retries(), usize::MAX);
     }
 
     #[test]

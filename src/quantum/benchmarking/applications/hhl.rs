@@ -236,15 +236,9 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadId,
-};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGenerationRequest,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
 };
 
@@ -342,19 +336,14 @@ impl HhlMatrixClass {
             Self::RealSymmetric => "real_symmetric",
             Self::ComplexHermitian => "complex_hermitian",
             Self::HermitianEmbedded => "hermitian_embedded",
-            Self::GeneralWithDocumentedEmbedding => {
-                "general_with_documented_embedding"
-            }
+            Self::GeneralWithDocumentedEmbedding => "general_with_documented_embedding",
         }
     }
 
     /// Returns whether the class is intrinsically Hermitian.
     #[must_use]
     pub const fn is_intrinsically_hermitian(self) -> bool {
-        matches!(
-            self,
-            Self::RealSymmetric | Self::ComplexHermitian
-        )
+        matches!(self, Self::RealSymmetric | Self::ComplexHermitian)
     }
 }
 
@@ -652,46 +641,24 @@ impl HhlMetric {
             Self::ConditionNumber => "condition_number",
             Self::SpectralNorm => "spectral_norm",
             Self::Precision => "precision",
-            Self::PostSelectionProbability => {
-                "post_selection_probability"
-            }
-            Self::PostSelectionLowerBound => {
-                "post_selection_lower_bound"
-            }
-            Self::ExpectedPostSelectionRepetitions => {
-                "expected_post_selection_repetitions"
-            }
-            Self::SolutionStateFidelity => {
-                "solution_state_fidelity"
-            }
+            Self::PostSelectionProbability => "post_selection_probability",
+            Self::PostSelectionLowerBound => "post_selection_lower_bound",
+            Self::ExpectedPostSelectionRepetitions => "expected_post_selection_repetitions",
+            Self::SolutionStateFidelity => "solution_state_fidelity",
             Self::ResidualNorm => "residual_norm",
-            Self::RelativeResidualNorm => {
-                "relative_residual_norm"
-            }
+            Self::RelativeResidualNorm => "relative_residual_norm",
             Self::ObservableError => "observable_error",
             Self::CircuitDepth => "circuit_depth",
             Self::GateCount => "gate_count",
-            Self::TwoQubitGateCount => {
-                "two_qubit_gate_count"
-            }
+            Self::TwoQubitGateCount => "two_qubit_gate_count",
             Self::SimulationCost => "simulation_cost",
-            Self::PhaseEstimationCost => {
-                "phase_estimation_cost"
-            }
-            Self::StatePreparationCost => {
-                "state_preparation_cost"
-            }
+            Self::PhaseEstimationCost => "phase_estimation_cost",
+            Self::StatePreparationCost => "state_preparation_cost",
             Self::CircuitVolume => "circuit_volume",
-            Self::CircuitExecutions => {
-                "circuit_executions"
-            }
+            Self::CircuitExecutions => "circuit_executions",
             Self::Shots => "shots",
-            Self::QuantumExecutionTime => {
-                "quantum_execution_time"
-            }
-            Self::ClassicalPreprocessingTime => {
-                "classical_preprocessing_time"
-            }
+            Self::QuantumExecutionTime => "quantum_execution_time",
+            Self::ClassicalPreprocessingTime => "classical_preprocessing_time",
             Self::TotalTime => "total_time",
             Self::TimeToSolution => "time_to_solution",
             Self::Success => "success",
@@ -788,6 +755,10 @@ pub struct HhlBenchmarkConfig {
 
 impl HhlBenchmarkConfig {
     /// Creates a validated HHL benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         matrix_id: impl Into<String>,
         system_dimension: usize,
@@ -819,23 +790,27 @@ impl HhlBenchmarkConfig {
             metrics: default_metrics(),
         };
 
-        let mut config = config;
         config.validate()?;
 
         Ok(config)
     }
 
     /// Changes the matrix class.
-    pub fn with_matrix_class(
-        mut self,
-        matrix_class: HhlMatrixClass,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_matrix_class(mut self, matrix_class: HhlMatrixClass) -> BenchmarkResult<Self> {
         self.matrix_class = matrix_class;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the input-state representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_input_state(
         mut self,
         kind: HhlInputStateKind,
@@ -848,16 +823,21 @@ impl HhlBenchmarkConfig {
     }
 
     /// Selects the Hamiltonian-simulation model.
-    pub fn with_simulation_model(
-        mut self,
-        model: HhlSimulationModel,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_simulation_model(mut self, model: HhlSimulationModel) -> BenchmarkResult<Self> {
         self.simulation_model = model;
         self.validate()?;
         Ok(self)
     }
 
     /// Selects the phase-estimation model and register width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_phase_estimation(
         mut self,
         model: HhlPhaseEstimationModel,
@@ -870,26 +850,32 @@ impl HhlBenchmarkConfig {
     }
 
     /// Supplies an exact solution norm.
-    pub fn with_exact_solution_norm(
-        mut self,
-        norm: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_exact_solution_norm(mut self, norm: f64) -> BenchmarkResult<Self> {
         self.exact_solution_norm = Some(norm);
         self.validate()?;
         Ok(self)
     }
 
     /// Supplies the controlled-rotation scale C.
-    pub fn with_rotation_scale(
-        mut self,
-        scale: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_rotation_scale(mut self, scale: f64) -> BenchmarkResult<Self> {
         self.rotation_scale = Some(scale);
         self.validate()?;
         Ok(self)
     }
 
     /// Selects the scientific success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_success_criterion(
         mut self,
         criterion: HhlSuccessCriterion,
@@ -900,40 +886,44 @@ impl HhlBenchmarkConfig {
     }
 
     /// Sets the minimum solution-state fidelity.
-    pub fn with_minimum_solution_fidelity(
-        mut self,
-        fidelity: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_minimum_solution_fidelity(mut self, fidelity: f64) -> BenchmarkResult<Self> {
         self.minimum_solution_fidelity = Some(fidelity);
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the maximum residual norm.
-    pub fn with_maximum_residual_norm(
-        mut self,
-        residual: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_maximum_residual_norm(mut self, residual: f64) -> BenchmarkResult<Self> {
         self.maximum_residual_norm = Some(residual);
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the maximum observable error.
-    pub fn with_maximum_observable_error(
-        mut self,
-        error: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_maximum_observable_error(mut self, error: f64) -> BenchmarkResult<Self> {
         self.maximum_observable_error = Some(error);
         self.validate()?;
         Ok(self)
     }
 
     /// Replaces the requested metric set.
-    pub fn with_metrics<I>(
-        mut self,
-        metrics: I,
-    ) -> BenchmarkResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_metrics<I>(mut self, metrics: I) -> BenchmarkResult<Self>
     where
         I: IntoIterator<Item = HhlMetric>,
     {
@@ -947,8 +937,7 @@ impl HhlBenchmarkConfig {
     pub const fn requires_fidelity(&self) -> bool {
         matches!(
             self.success_criterion,
-            HhlSuccessCriterion::SolutionStateFidelity
-                | HhlSuccessCriterion::FidelityAndResidual
+            HhlSuccessCriterion::SolutionStateFidelity | HhlSuccessCriterion::FidelityAndResidual
         )
     }
 
@@ -957,27 +946,27 @@ impl HhlBenchmarkConfig {
     pub const fn requires_residual(&self) -> bool {
         matches!(
             self.success_criterion,
-            HhlSuccessCriterion::ResidualNorm
-                | HhlSuccessCriterion::FidelityAndResidual
+            HhlSuccessCriterion::ResidualNorm | HhlSuccessCriterion::FidelityAndResidual
         )
     }
 
     /// Returns whether the success criterion requires observable error.
     #[must_use]
     pub const fn requires_observable_error(&self) -> bool {
-        matches!(
-            self.success_criterion,
-            HhlSuccessCriterion::ObservableError
-        )
+        matches!(self.success_criterion, HhlSuccessCriterion::ObservableError)
     }
 
     /// Validates all HHL-specific semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_positive_finite`, `validate_non_negative_finite` or `canonicalize_metrics` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> BenchmarkResult<()> {
-        validate_identifier(
-            "hhl.matrix_id",
-            &self.matrix_id,
-            MAX_HHL_MATRIX_ID_BYTES,
-        )?;
+        validate_identifier("hhl.matrix_id", &self.matrix_id, MAX_HHL_MATRIX_ID_BYTES)?;
 
         validate_identifier(
             "hhl.input_state_id",
@@ -990,9 +979,7 @@ impl HhlBenchmarkConfig {
                 field: "hhl.system_dimension".to_owned(),
                 value: "0".to_owned(),
                 minimum: Some("1".to_owned()),
-                maximum: Some(
-                    MAX_HHL_SYSTEM_DIMENSION.to_string(),
-                ),
+                maximum: Some(MAX_HHL_SYSTEM_DIMENSION.to_string()),
             });
         }
 
@@ -1018,51 +1005,34 @@ impl HhlBenchmarkConfig {
                 field: "hhl.sparsity".to_owned(),
                 value: "0".to_owned(),
                 minimum: Some("1".to_owned()),
-                maximum: Some(
-                    MAX_HHL_SPARSITY.to_string(),
-                ),
+                maximum: Some(MAX_HHL_SPARSITY.to_string()),
             });
         }
 
         if self.sparsity > self.system_dimension {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "hhl.sparsity".to_owned(),
-                reason:
-                    "row/column sparsity cannot exceed the matrix dimension"
-                        .to_owned(),
+                reason: "row/column sparsity cannot exceed the matrix dimension".to_owned(),
             });
         }
 
-        validate_positive_finite(
-            "hhl.condition_number",
-            self.condition_number,
-        )?;
+        validate_positive_finite("hhl.condition_number", self.condition_number)?;
 
         if self.condition_number < 1.0 {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "hhl.condition_number".to_owned(),
-                reason:
-                    "the spectral condition number must be at least one"
-                        .to_owned(),
+                reason: "the spectral condition number must be at least one".to_owned(),
             });
         }
 
-        validate_positive_finite(
-            "hhl.spectral_norm",
-            self.spectral_norm,
-        )?;
+        validate_positive_finite("hhl.spectral_norm", self.spectral_norm)?;
 
-        validate_positive_finite(
-            "hhl.precision",
-            self.precision,
-        )?;
+        validate_positive_finite("hhl.precision", self.precision)?;
 
         if self.precision >= 1.0 {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "hhl.precision".to_owned(),
-                reason:
-                    "HHL precision must be strictly less than one"
-                        .to_owned(),
+                reason: "HHL precision must be strictly less than one".to_owned(),
             });
         }
 
@@ -1083,9 +1053,7 @@ impl HhlBenchmarkConfig {
                 field: "hhl.phase_qubits".to_owned(),
                 value: "0".to_owned(),
                 minimum: Some("1".to_owned()),
-                maximum: Some(
-                    MAX_HHL_PHASE_QUBITS.to_string(),
-                ),
+                maximum: Some(MAX_HHL_PHASE_QUBITS.to_string()),
             });
         }
 
@@ -1107,31 +1075,21 @@ impl HhlBenchmarkConfig {
         }
 
         if let Some(norm) = self.exact_solution_norm {
-            validate_positive_finite(
-                "hhl.exact_solution_norm",
-                norm,
-            )?;
+            validate_positive_finite("hhl.exact_solution_norm", norm)?;
         }
 
         if let Some(scale) = self.rotation_scale {
-            validate_positive_finite(
-                "hhl.rotation_scale",
-                scale,
-            )?;
+            validate_positive_finite("hhl.rotation_scale", scale)?;
 
             if scale > 1.0 {
                 return Err(BenchmarkError::InvalidConfiguration {
                     field: "hhl.rotation_scale".to_owned(),
-                    reason:
-                        "the controlled-rotation scale must not exceed one"
-                            .to_owned(),
+                    reason: "the controlled-rotation scale must not exceed one".to_owned(),
                 });
             }
         }
 
-        if self.rotation_scale.is_some()
-            && self.exact_solution_norm.is_none()
-        {
+        if self.rotation_scale.is_some() && self.exact_solution_norm.is_none() {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "hhl.exact_solution_norm".to_owned(),
                 reason:
@@ -1141,77 +1099,56 @@ impl HhlBenchmarkConfig {
         }
 
         if let Some(fidelity) = self.minimum_solution_fidelity {
-            if !fidelity.is_finite()
-                || !(0.0..=1.0).contains(&fidelity)
-            {
+            if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
                 return Err(BenchmarkError::InvalidConfiguration {
-                    field: "hhl.minimum_solution_fidelity"
-                        .to_owned(),
-                    reason:
-                        "solution fidelity must be finite and in [0, 1]"
-                            .to_owned(),
+                    field: "hhl.minimum_solution_fidelity".to_owned(),
+                    reason: "solution fidelity must be finite and in [0, 1]".to_owned(),
                 });
             }
         }
 
         if let Some(residual) = self.maximum_residual_norm {
-            validate_non_negative_finite(
-                "hhl.maximum_residual_norm",
-                residual,
-            )?;
+            validate_non_negative_finite("hhl.maximum_residual_norm", residual)?;
         }
 
         if let Some(error) = self.maximum_observable_error {
-            validate_non_negative_finite(
-                "hhl.maximum_observable_error",
-                error,
-            )?;
+            validate_non_negative_finite("hhl.maximum_observable_error", error)?;
         }
 
-        match self.success_criterion {
-            HhlSuccessCriterion::SolutionStateFidelity
-            | HhlSuccessCriterion::FidelityAndResidual => {
-                if self.minimum_solution_fidelity.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field:
-                            "hhl.minimum_solution_fidelity"
-                                .to_owned(),
-                        reason:
-                            "a fidelity success criterion requires a fidelity threshold"
-                                .to_owned(),
-                    });
-                }
-            }
+        let criterion = self.success_criterion;
 
-            HhlSuccessCriterion::ResidualNorm
-            | HhlSuccessCriterion::FidelityAndResidual => {
-                if self.maximum_residual_norm.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field:
-                            "hhl.maximum_residual_norm"
-                                .to_owned(),
-                        reason:
-                            "a residual success criterion requires a residual threshold"
-                                .to_owned(),
-                    });
-                }
-            }
+        // FidelityAndResidual needs both thresholds, so each requirement is
+        // checked on its own rather than in exclusive match arms.
+        if matches!(
+            criterion,
+            HhlSuccessCriterion::SolutionStateFidelity | HhlSuccessCriterion::FidelityAndResidual
+        ) && self.minimum_solution_fidelity.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.minimum_solution_fidelity".to_owned(),
+                reason: "a fidelity success criterion requires a fidelity threshold".to_owned(),
+            });
+        }
 
-            HhlSuccessCriterion::ObservableError => {
-                if self.maximum_observable_error.is_none() {
-                    return Err(BenchmarkError::InvalidConfiguration {
-                        field:
-                            "hhl.maximum_observable_error"
-                                .to_owned(),
-                        reason:
-                            "an observable-error success criterion requires an error threshold"
-                                .to_owned(),
-                    });
-                }
-            }
+        if matches!(
+            criterion,
+            HhlSuccessCriterion::ResidualNorm | HhlSuccessCriterion::FidelityAndResidual
+        ) && self.maximum_residual_norm.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.maximum_residual_norm".to_owned(),
+                reason: "a residual success criterion requires a residual threshold".to_owned(),
+            });
+        }
 
-            HhlSuccessCriterion::PostSelection
-            | HhlSuccessCriterion::None => {}
+        if criterion == HhlSuccessCriterion::ObservableError
+            && self.maximum_observable_error.is_none()
+        {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.maximum_observable_error".to_owned(),
+                reason: "an observable-error success criterion requires an error threshold"
+                    .to_owned(),
+            });
         }
 
         canonicalize_metrics(self.metrics.clone())?;
@@ -1281,33 +1218,25 @@ pub struct HhlWorkloadDescriptor {
 
 impl HhlWorkloadDescriptor {
     /// Constructs a descriptor from validated configuration.
-    pub fn from_config(
-        config: &HhlBenchmarkConfig,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `log2_exact_power_of_two` fails.
+    pub fn from_config(config: &HhlBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
-        let system_qubits =
-            log2_exact_power_of_two(
-                config.system_dimension,
-            )?;
+        let system_qubits = log2_exact_power_of_two(config.system_dimension)?;
 
-        let total_logical_qubits =
-            checked_add(
-                system_qubits,
-                config.phase_qubits,
-                "HHL logical qubit count",
-            )?
-            .checked_add(config.ancilla_qubits)
-            .ok_or_else(|| {
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "hhl.total_logical_qubits"
-                            .to_owned(),
-                    reason:
-                        "logical qubit count overflow"
-                            .to_owned(),
-                }
-            })?;
+        let total_logical_qubits = checked_add(
+            system_qubits,
+            config.phase_qubits,
+            "HHL logical qubit count",
+        )?
+        .checked_add(config.ancilla_qubits)
+        .ok_or_else(|| BenchmarkError::InvalidConfiguration {
+            field: "hhl.total_logical_qubits".to_owned(),
+            reason: "logical qubit count overflow".to_owned(),
+        })?;
 
         Ok(Self {
             matrix_id: config.matrix_id.clone(),
@@ -1321,8 +1250,7 @@ impl HhlWorkloadDescriptor {
             input_state_kind: config.input_state_kind,
             input_state_id: config.input_state_id.clone(),
             simulation_model: config.simulation_model,
-            phase_estimation_model:
-                config.phase_estimation_model,
+            phase_estimation_model: config.phase_estimation_model,
             phase_qubits: config.phase_qubits,
             ancilla_qubits: config.ancilla_qubits,
             total_logical_qubits,
@@ -1379,66 +1307,65 @@ pub struct HhlResourceEstimate {
 
 impl HhlResourceEstimate {
     /// Builds a resource estimate from a validated configuration.
-    pub fn from_config(
-        config: &HhlBenchmarkConfig,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `from_config` or `theoretical_post_selection_lower_bound` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn from_config(config: &HhlBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
-        let descriptor =
-            HhlWorkloadDescriptor::from_config(config)?;
+        let descriptor = HhlWorkloadDescriptor::from_config(config)?;
 
-        let phase_precision_scale =
-            2.0_f64.powi(-(config.phase_qubits as i32));
+        let phase_precision_scale = 2.0_f64.powi(-(config.phase_qubits as i32));
 
-        let lower_bound =
-            theoretical_post_selection_lower_bound(
-                config,
-            )?;
+        let lower_bound = theoretical_post_selection_lower_bound(config)?;
 
-        let probability_for_repetition =
-            if let Some(scale) = config.rotation_scale {
-                let norm = config
-                    .exact_solution_norm
-                    .expect(
-                        "validated rotation scale requires solution norm",
-                    );
+        let probability_for_repetition = if let Some(scale) = config.rotation_scale {
+            let norm = config
+                .exact_solution_norm
+                .expect("validated rotation scale requires solution norm");
 
-                let probability =
-                    scale * scale * norm * norm;
+            let probability = scale * scale * norm * norm;
 
-                if probability.is_finite()
-                    && probability > 0.0
-                    && probability <= 1.0
-                {
-                    Some(probability)
-                } else {
-                    lower_bound
-                }
+            if probability.is_finite() && probability > 0.0 && probability <= 1.0 {
+                Some(probability)
             } else {
                 lower_bound
-            };
+            }
+        } else {
+            lower_bound
+        };
 
-        let expected_repetitions =
-            probability_for_repetition
-                .map(|probability| 1.0 / probability);
+        let expected_repetitions = probability_for_repetition.map(|probability| 1.0 / probability);
 
         Ok(Self {
             system_qubits: descriptor.system_qubits,
             phase_qubits: descriptor.phase_qubits,
             ancilla_qubits: descriptor.ancilla_qubits,
-            total_logical_qubits:
-                descriptor.total_logical_qubits,
+            total_logical_qubits: descriptor.total_logical_qubits,
             sparsity: descriptor.sparsity,
-            condition_number:
-                descriptor.condition_number,
+            condition_number: descriptor.condition_number,
             precision: descriptor.precision,
             phase_precision_scale,
-            post_selection_lower_bound:
-                lower_bound,
-            expected_post_selection_repetitions:
-                expected_repetitions,
-            normalized_spectrum_assumption:
-                config.normalized_spectrum,
+            post_selection_lower_bound: lower_bound,
+            expected_post_selection_repetitions: expected_repetitions,
+            normalized_spectrum_assumption: config.normalized_spectrum,
         })
     }
 }
@@ -1457,26 +1384,26 @@ impl HhlResourceEstimate {
 /// ```
 ///
 /// The function does not infer C or ||A⁻¹b|| from κ alone.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn ideal_post_selection_probability(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
     config.validate()?;
 
-    let scale = match config.rotation_scale {
-        Some(value) => value,
-        None => return Ok(None),
+    let Some(scale) = config.rotation_scale else {
+        return Ok(None);
     };
 
-    let norm = match config.exact_solution_norm {
-        Some(value) => value,
-        None => return Ok(None),
+    let Some(norm) = config.exact_solution_norm else {
+        return Ok(None);
     };
 
     let probability = scale * scale * norm * norm;
 
-    if !probability.is_finite()
-        || !(0.0..=1.0).contains(&probability)
-    {
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
         return Err(BenchmarkError::InvalidConfiguration {
             field:
                 "hhl.ideal_post_selection_probability"
@@ -1505,6 +1432,10 @@ pub fn ideal_post_selection_probability(
 /// The exact constant depends on the implementation/scaling convention, so
 /// Zamani deliberately exposes this as a benchmark-model lower bound rather
 /// than a universal physical law.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate` fails.
 pub fn theoretical_post_selection_lower_bound(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
@@ -1514,35 +1445,21 @@ pub fn theoretical_post_selection_lower_bound(
         return Ok(None);
     }
 
-    let kappa_squared =
-        config.condition_number
-            * config.condition_number;
+    let kappa_squared = config.condition_number * config.condition_number;
 
-    if !kappa_squared.is_finite()
-        || kappa_squared <= 0.0
-    {
+    if !kappa_squared.is_finite() || kappa_squared <= 0.0 {
         return Err(BenchmarkError::InvalidConfiguration {
-            field:
-                "hhl.condition_number".to_owned(),
-            reason:
-                "condition number cannot produce a finite squared value"
-                    .to_owned(),
+            field: "hhl.condition_number".to_owned(),
+            reason: "condition number cannot produce a finite squared value".to_owned(),
         });
     }
 
     let lower_bound = 1.0 / kappa_squared;
 
-    if !lower_bound.is_finite()
-        || lower_bound <= 0.0
-        || lower_bound > 1.0
-    {
+    if !lower_bound.is_finite() || lower_bound <= 0.0 || lower_bound > 1.0 {
         return Err(BenchmarkError::InvalidConfiguration {
-            field:
-                "hhl.post_selection_lower_bound"
-                    .to_owned(),
-            reason:
-                "derived post-selection lower bound is invalid"
-                    .to_owned(),
+            field: "hhl.post_selection_lower_bound".to_owned(),
+            reason: "derived post-selection lower bound is invalid".to_owned(),
         });
     }
 
@@ -1558,18 +1475,21 @@ pub fn theoretical_post_selection_lower_bound(
 /// E[R] = 1 / p_success
 /// ```
 ///
-/// where p_success is either the exact supplied ideal probability or the
+/// where `p_success` is either the exact supplied ideal probability or the
 /// conservative theoretical lower bound.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate`, `ideal_post_selection_probability` or `theoretical_post_selection_lower_bound` fails.
 pub fn expected_post_selection_repetitions(
     config: &HhlBenchmarkConfig,
 ) -> BenchmarkResult<Option<f64>> {
     config.validate()?;
 
-    let probability =
-        match ideal_post_selection_probability(config)? {
-            Some(value) => Some(value),
-            None => theoretical_post_selection_lower_bound(config)?,
-        };
+    let probability = match ideal_post_selection_probability(config)? {
+        Some(value) => Some(value),
+        None => theoretical_post_selection_lower_bound(config)?,
+    };
 
     Ok(probability.map(|value| 1.0 / value))
 }
@@ -1594,6 +1514,10 @@ pub fn expected_post_selection_repetitions(
 /// It must not communicate with hardware.
 pub trait HhlCircuitBuilder: Send + Sync {
     /// Builds the logical Quantum IR circuit for the configured HHL instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the built value is invalid.
     fn build(
         &self,
         config: &HhlBenchmarkConfig,
@@ -1623,43 +1547,41 @@ pub struct HhlBenchmarkGenerator {
 
 impl Default for HhlBenchmarkGenerator {
     fn default() -> Self {
-        Self::new()
-            .expect(
-                "static HHL benchmark generator descriptor must be valid",
-            )
+        Self::new().expect("static HHL benchmark generator descriptor must be valid")
     }
 }
 
 impl HhlBenchmarkGenerator {
     /// Creates the canonical HHL benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                HHL_BENCHMARK_ID,
-                HHL_APPLICATION_ID,
-                HHL_GENERATOR_VERSION,
-                "Production HHL quantum linear-system application benchmark generator",
-            )?
-            .with_capabilities([
-                ApplicationGeneratorCapability::GeneratesCircuit,
-                ApplicationGeneratorCapability::Deterministic,
-                ApplicationGeneratorCapability::BatchGeneration,
-                ApplicationGeneratorCapability::ScalableProblemSize,
-                ApplicationGeneratorCapability::Parameterized,
-                ApplicationGeneratorCapability::ExactSmallInstanceReference,
-                ApplicationGeneratorCapability::ClassicallyVerifiable,
-                ApplicationGeneratorCapability::ResourceEstimation,
-                ApplicationGeneratorCapability::HardwareExecutable,
-            ]);
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            HHL_BENCHMARK_ID,
+            HHL_APPLICATION_ID,
+            HHL_GENERATOR_VERSION,
+            "Production HHL quantum linear-system application benchmark generator",
+        )?
+        .with_capabilities([
+            ApplicationGeneratorCapability::GeneratesCircuit,
+            ApplicationGeneratorCapability::Deterministic,
+            ApplicationGeneratorCapability::BatchGeneration,
+            ApplicationGeneratorCapability::ScalableProblemSize,
+            ApplicationGeneratorCapability::Parameterized,
+            ApplicationGeneratorCapability::ExactSmallInstanceReference,
+            ApplicationGeneratorCapability::ClassicallyVerifiable,
+            ApplicationGeneratorCapability::ResourceEstimation,
+            ApplicationGeneratorCapability::HardwareExecutable,
+        ]);
 
         Ok(Self { descriptor })
     }
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor_ref(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -1667,6 +1589,10 @@ impl HhlBenchmarkGenerator {
     ///
     /// Execution properties such as shots, backend, timeout, compiler,
     /// routing and scheduling are intentionally absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `with_parameters` fails.
     pub fn request(
         config: &HhlBenchmarkConfig,
         instance_id: WorkloadId,
@@ -1674,39 +1600,41 @@ impl HhlBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationGenerationRequest> {
         config.validate()?;
 
-        let mut request =
-            ApplicationGenerationRequest::new(
-                HHL_APPLICATION_ID,
-                instance_id,
-                config.system_dimension,
-                seed,
-            )?
-            .with_generator_revision(
-                HHL_GENERATOR_REVISION,
-            );
+        let mut request = ApplicationGenerationRequest::new(
+            HHL_APPLICATION_ID,
+            instance_id,
+            config.system_dimension,
+            seed,
+        )?
+        .with_generator_revision(HHL_GENERATOR_REVISION);
 
-        request = request.with_parameters(
-            encoded_parameters(config)?,
-        )?;
+        request = request.with_parameters(encoded_parameters(config)?)?;
 
         Ok(request)
     }
 
     /// Generates one canonical HHL application workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `request` fails.
     pub fn generate_from_config(
         &self,
         config: &HhlBenchmarkConfig,
         instance_id: WorkloadId,
         seed: u64,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let request =
-            Self::request(config, instance_id, seed)?;
+        let request = Self::request(config, instance_id, seed)?;
 
         self.generate_workload(&request)
     }
 
     /// Generates one HHL workload and attaches an optional logical Quantum IR
     /// circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `from_config`, `generate_from_config` or `build` fails.
     pub fn generate_with_circuit_builder(
         &self,
         config: &HhlBenchmarkConfig,
@@ -1716,97 +1644,54 @@ impl HhlBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationWorkload> {
         config.validate()?;
 
-        let descriptor =
-            HhlWorkloadDescriptor::from_config(
-                config,
-            )?;
+        let descriptor = HhlWorkloadDescriptor::from_config(config)?;
 
-        if builder.system_qubits()
-            != descriptor.system_qubits
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "hhl.config.system_qubits"
-                            .to_owned(),
-                    second:
-                        "hhl.circuit_builder.system_qubits"
-                            .to_owned(),
-                    reason:
-                        "HHL benchmark and circuit builder must expose the same system-register width"
-                            .to_owned(),
-                },
-            );
+        if builder.system_qubits() != descriptor.system_qubits {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "hhl.config.system_qubits".to_owned(),
+                second: "hhl.circuit_builder.system_qubits".to_owned(),
+                reason:
+                    "HHL benchmark and circuit builder must expose the same system-register width"
+                        .to_owned(),
+            });
         }
 
-        if builder.phase_qubits()
-            != config.phase_qubits
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "hhl.config.phase_qubits"
-                            .to_owned(),
-                    second:
-                        "hhl.circuit_builder.phase_qubits"
-                            .to_owned(),
-                    reason:
-                        "HHL benchmark and circuit builder must expose the same phase-register width"
-                            .to_owned(),
-                },
-            );
+        if builder.phase_qubits() != config.phase_qubits {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "hhl.config.phase_qubits".to_owned(),
+                second: "hhl.circuit_builder.phase_qubits".to_owned(),
+                reason:
+                    "HHL benchmark and circuit builder must expose the same phase-register width"
+                        .to_owned(),
+            });
         }
 
-        if builder.ancilla_qubits()
-            != config.ancilla_qubits
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "hhl.config.ancilla_qubits"
-                            .to_owned(),
-                    second:
-                        "hhl.circuit_builder.ancilla_qubits"
-                            .to_owned(),
-                    reason:
-                        "HHL benchmark and circuit builder must expose the same ancilla count"
-                            .to_owned(),
-                },
-            );
+        if builder.ancilla_qubits() != config.ancilla_qubits {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "hhl.config.ancilla_qubits".to_owned(),
+                second: "hhl.circuit_builder.ancilla_qubits".to_owned(),
+                reason: "HHL benchmark and circuit builder must expose the same ancilla count"
+                    .to_owned(),
+            });
         }
 
-        let mut workload =
-            self.generate_from_config(
-                config,
-                instance_id,
-                seed,
-            )?;
+        let mut workload = self.generate_from_config(config, instance_id, seed)?;
 
-        let circuit =
-            builder.build(config)?;
+        let circuit = builder.build(config)?;
 
-        let circuit_workload =
-            super::super::core::workload::CircuitWorkload::new(
-                format!(
-                    "hhl_{}_logical",
-                    workload.instance_id()
-                ),
-                circuit,
-            )
-            .map_err(|error| {
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        workload
-                            .instance_id()
-                            .to_string(),
-                    reason: error.to_string(),
-                }
-            })?;
+        let circuit_workload = super::super::core::workload::WorkloadId::new(format!(
+            "hhl_{}_logical",
+            workload.instance_id()
+        ))
+        .and_then(|id| {
+            super::super::core::workload::CircuitWorkload::new(std::sync::Arc::new(circuit), id)
+        })
+        .map_err(|error| BenchmarkError::InvalidWorkload {
+            workload: workload.instance_id().to_string(),
+            reason: error.to_string(),
+        })?;
 
-        workload =
-            workload.with_circuit(
-                circuit_workload,
-            );
+        workload = workload.with_circuit(circuit_workload);
 
         Ok(workload)
     }
@@ -1818,77 +1703,44 @@ impl HhlBenchmarkGenerator {
     }
 
     /// Returns an HHL semantic resource estimate.
-    pub fn resource_estimate(
-        config: &HhlBenchmarkConfig,
-    ) -> BenchmarkResult<HhlResourceEstimate> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    pub fn resource_estimate(config: &HhlBenchmarkConfig) -> BenchmarkResult<HhlResourceEstimate> {
         HhlResourceEstimate::from_config(config)
     }
 }
 
-impl ApplicationBenchmarkGenerator
-    for HhlBenchmarkGenerator
-{
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+impl ApplicationBenchmarkGenerator for HhlBenchmarkGenerator {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if request.application_id()
-            != HHL_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "request.application_id"
-                            .to_owned(),
-                    second:
-                        "hhl.application_id"
-                            .to_owned(),
-                    reason:
-                        "HHL requests must use the canonical hhl application identifier"
-                            .to_owned(),
-                },
-            );
+        if request.application_id() != HHL_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "hhl.application_id".to_owned(),
+                reason: "HHL requests must use the canonical hhl application identifier".to_owned(),
+            });
         }
 
-        if request.metadata()
-            .generator_revision()
-            != HHL_GENERATOR_REVISION
-        {
-            return Err(
-                BenchmarkError::ReproducibilityFailure {
-                    component:
-                        "hhl.generator_revision"
-                            .to_owned(),
-                    expected:
-                        HHL_GENERATOR_REVISION
-                            .to_string(),
-                    actual:
-                        request
-                            .metadata()
-                            .generator_revision()
-                            .to_string(),
-                },
-            );
+        if request.metadata().generator_revision() != HHL_GENERATOR_REVISION {
+            return Err(BenchmarkError::ReproducibilityFailure {
+                component: "hhl.generator_revision".to_owned(),
+                expected: HHL_GENERATOR_REVISION.to_string(),
+                actual: request.metadata().generator_revision().to_string(),
+            });
         }
 
         if request.parameters().is_empty() {
-            return Err(
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "hhl.parameters".to_owned(),
-                    reason:
-                        "HHL generation requests must contain benchmark parameters"
-                            .to_owned(),
-                },
-            );
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.parameters".to_owned(),
+                reason: "HHL generation requests must contain benchmark parameters".to_owned(),
+            });
         }
 
         Ok(())
@@ -1900,140 +1752,65 @@ impl ApplicationBenchmarkGenerator
     ) -> BenchmarkResult<ApplicationWorkload> {
         self.validate(request)?;
 
-        let parameters =
-            decode_parameters(
-                request.parameters(),
-            )?;
+        let parameters = decode_parameters(request.parameters())?;
 
-        let dimension =
-            parse_required_usize(
-                &parameters,
-                "system_dimension",
-            )?;
+        let dimension = parse_required_usize(&parameters, "system_dimension")?;
 
-        let system_qubits =
-            parse_required_usize(
-                &parameters,
-                "system_qubits",
-            )?;
+        let system_qubits = parse_required_usize(&parameters, "system_qubits")?;
 
-        let phase_qubits =
-            parse_required_usize(
-                &parameters,
-                "phase_qubits",
-            )?;
+        let phase_qubits = parse_required_usize(&parameters, "phase_qubits")?;
 
-        let ancilla_qubits =
-            parse_required_usize(
-                &parameters,
-                "ancilla_qubits",
-            )?;
+        let ancilla_qubits = parse_required_usize(&parameters, "ancilla_qubits")?;
 
-        if dimension
-            != request.problem_size()
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "hhl.system_dimension"
-                            .to_owned(),
-                    second:
-                        "request.problem_size"
-                            .to_owned(),
-                    reason:
-                        "HHL system dimension must equal the application workload problem size"
-                            .to_owned(),
-                },
-            );
+        if dimension != request.problem_size() {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "hhl.system_dimension".to_owned(),
+                second: "request.problem_size".to_owned(),
+                reason: "HHL system dimension must equal the application workload problem size"
+                    .to_owned(),
+            });
         }
 
-        let expected_system_qubits =
-            log2_exact_power_of_two(
-                dimension,
-            )?;
+        let expected_system_qubits = log2_exact_power_of_two(dimension)?;
 
-        if system_qubits
-            != expected_system_qubits
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "hhl.system_qubits"
-                            .to_owned(),
-                    second:
-                        "hhl.system_dimension"
-                            .to_owned(),
-                    reason:
-                        "HHL system-qubit count does not match the power-of-two system dimension"
-                            .to_owned(),
-                },
-            );
+        if system_qubits != expected_system_qubits {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "hhl.system_qubits".to_owned(),
+                second: "hhl.system_dimension".to_owned(),
+                reason: "HHL system-qubit count does not match the power-of-two system dimension"
+                    .to_owned(),
+            });
         }
 
-        if phase_qubits == 0
-            || ancilla_qubits == 0
-        {
-            return Err(
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "hhl.registers"
-                            .to_owned(),
-                    reason:
-                        "HHL phase and ancilla registers must both be non-empty"
-                            .to_owned(),
-                },
-            );
+        if phase_qubits == 0 || ancilla_qubits == 0 {
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.registers".to_owned(),
+                reason: "HHL phase and ancilla registers must both be non-empty".to_owned(),
+            });
         }
 
         let instance =
-            WorkloadId::new(
-                request
-                    .instance_id()
-                    .as_str()
-                    .to_owned(),
-            )
-            .map_err(|error| {
+            WorkloadId::new(request.instance_id().as_str().to_owned()).map_err(|error| {
                 BenchmarkError::InvalidWorkload {
-                    workload:
-                        HHL_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        error.to_string(),
+                    workload: HHL_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 }
             })?;
 
         let mut workload =
-            ApplicationWorkload::new(
-                HHL_APPLICATION_ID,
-                instance,
-                request.problem_size(),
-            )
-            .map_err(|error| {
+            ApplicationWorkload::new(HHL_APPLICATION_ID, instance, request.problem_size())
+                .map_err(|error| BenchmarkError::InvalidWorkload {
+                    workload: HHL_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
+                })?;
+
+        for parameter in request.parameters() {
+            workload.add_parameter(parameter.clone()).map_err(|error| {
                 BenchmarkError::InvalidWorkload {
-                    workload:
-                        HHL_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        error.to_string(),
+                    workload: HHL_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 }
             })?;
-
-        for parameter
-            in request.parameters()
-        {
-            workload
-                .add_parameter(
-                    parameter.clone(),
-                )
-                .map_err(|error| {
-                    BenchmarkError::InvalidWorkload {
-                        workload:
-                            HHL_APPLICATION_ID
-                                .to_owned(),
-                        reason:
-                            error.to_string(),
-                    }
-                })?;
         }
 
         Ok(workload)
@@ -2045,23 +1822,20 @@ impl ApplicationBenchmarkGenerator
 // =============================================================================
 
 /// Encodes the semantic HHL configuration into the canonical bounded
-/// ApplicationParameter representation.
+/// `ApplicationParameter` representation.
 ///
 /// Text encoding is intentional: the canonical workload model should not
 /// become coupled to HHL-specific numerical types.
-fn encoded_parameters(
-    config: &HhlBenchmarkConfig,
-) -> BenchmarkResult<Vec<ApplicationParameter>> {
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+fn encoded_parameters(config: &HhlBenchmarkConfig) -> BenchmarkResult<Vec<ApplicationParameter>> {
     config.validate()?;
 
-    let mut parameters =
-        Vec::with_capacity(24);
+    let mut parameters = Vec::with_capacity(24);
 
-    push_parameter(
-        &mut parameters,
-        "matrix_id",
-        config.matrix_id.clone(),
-    )?;
+    push_parameter(&mut parameters, "matrix_id", config.matrix_id.clone())?;
 
     push_parameter(
         &mut parameters,
@@ -2072,10 +1846,7 @@ fn encoded_parameters(
     push_parameter(
         &mut parameters,
         "system_qubits",
-        log2_exact_power_of_two(
-            config.system_dimension,
-        )?
-        .to_string(),
+        log2_exact_power_of_two(config.system_dimension)?.to_string(),
     )?;
 
     push_parameter(
@@ -2084,34 +1855,24 @@ fn encoded_parameters(
         config.matrix_class.as_str().to_owned(),
     )?;
 
-    push_parameter(
-        &mut parameters,
-        "sparsity",
-        config.sparsity.to_string(),
-    )?;
+    push_parameter(&mut parameters, "sparsity", config.sparsity.to_string())?;
 
     push_parameter(
         &mut parameters,
         "condition_number",
-        format_finite_float(
-            config.condition_number,
-        )?,
+        format_finite_float(config.condition_number)?,
     )?;
 
     push_parameter(
         &mut parameters,
         "spectral_norm",
-        format_finite_float(
-            config.spectral_norm,
-        )?,
+        format_finite_float(config.spectral_norm)?,
     )?;
 
     push_parameter(
         &mut parameters,
         "precision",
-        format_finite_float(
-            config.precision,
-        )?,
+        format_finite_float(config.precision)?,
     )?;
 
     push_parameter(
@@ -2135,10 +1896,7 @@ fn encoded_parameters(
     push_parameter(
         &mut parameters,
         "phase_estimation_model",
-        config
-            .phase_estimation_model
-            .as_str()
-            .to_owned(),
+        config.phase_estimation_model.as_str().to_owned(),
     )?;
 
     push_parameter(
@@ -2165,9 +1923,7 @@ fn encoded_parameters(
         config.success_criterion.as_str().to_owned(),
     )?;
 
-    if let Some(norm) =
-        config.exact_solution_norm
-    {
+    if let Some(norm) = config.exact_solution_norm {
         push_parameter(
             &mut parameters,
             "exact_solution_norm",
@@ -2175,9 +1931,7 @@ fn encoded_parameters(
         )?;
     }
 
-    if let Some(scale) =
-        config.rotation_scale
-    {
+    if let Some(scale) = config.rotation_scale {
         push_parameter(
             &mut parameters,
             "rotation_scale",
@@ -2185,9 +1939,7 @@ fn encoded_parameters(
         )?;
     }
 
-    if let Some(fidelity) =
-        config.minimum_solution_fidelity
-    {
+    if let Some(fidelity) = config.minimum_solution_fidelity {
         push_parameter(
             &mut parameters,
             "minimum_solution_fidelity",
@@ -2195,9 +1947,7 @@ fn encoded_parameters(
         )?;
     }
 
-    if let Some(residual) =
-        config.maximum_residual_norm
-    {
+    if let Some(residual) = config.maximum_residual_norm {
         push_parameter(
             &mut parameters,
             "maximum_residual_norm",
@@ -2205,9 +1955,7 @@ fn encoded_parameters(
         )?;
     }
 
-    if let Some(error) =
-        config.maximum_observable_error
-    {
+    if let Some(error) = config.maximum_observable_error {
         push_parameter(
             &mut parameters,
             "maximum_observable_error",
@@ -2215,22 +1963,12 @@ fn encoded_parameters(
         )?;
     }
 
-    if parameters.len()
-        > MAX_HHL_PARAMETERS
-    {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "hhl.parameters"
-                        .to_owned(),
-                requested:
-                    parameters.len()
-                        as u64,
-                maximum:
-                    MAX_HHL_PARAMETERS
-                        as u64,
-            },
-        );
+    if parameters.len() > MAX_HHL_PARAMETERS {
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "hhl.parameters".to_owned(),
+            requested: parameters.len() as u64,
+            maximum: MAX_HHL_PARAMETERS as u64,
+        });
     }
 
     Ok(parameters)
@@ -2242,38 +1980,20 @@ fn push_parameter(
     name: &str,
     value: String,
 ) -> BenchmarkResult<()> {
-    if value.len()
-        > MAX_HHL_PARAMETER_VALUE_BYTES
-    {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "hhl.parameter_value"
-                        .to_owned(),
-                requested:
-                    value.len()
-                        as u64,
-                maximum:
-                    MAX_HHL_PARAMETER_VALUE_BYTES
-                        as u64,
-            },
-        );
+    if value.len() > MAX_HHL_PARAMETER_VALUE_BYTES {
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "hhl.parameter_value".to_owned(),
+            requested: value.len() as u64,
+            maximum: MAX_HHL_PARAMETER_VALUE_BYTES as u64,
+        });
     }
 
-    let parameter =
-        ApplicationParameter::new(
-            name,
-            value,
-        )
-        .map_err(|error| {
-            BenchmarkError::InvalidWorkload {
-                workload:
-                    HHL_APPLICATION_ID
-                        .to_owned(),
-                reason:
-                    error.to_string(),
-            }
-        })?;
+    let parameter = ApplicationParameter::new(name, value).map_err(|error| {
+        BenchmarkError::InvalidWorkload {
+            workload: HHL_APPLICATION_ID.to_owned(),
+            reason: error.to_string(),
+        }
+    })?;
 
     parameters.push(parameter);
 
@@ -2290,54 +2010,26 @@ fn push_parameter(
 /// Duplicate names are rejected rather than silently overwritten.
 fn decode_parameters(
     parameters: &[ApplicationParameter],
-) -> BenchmarkResult<
-    std::collections::BTreeMap<String, String>,
-> {
-    let mut result =
-        std::collections::BTreeMap::new();
+) -> BenchmarkResult<std::collections::BTreeMap<String, String>> {
+    let mut result = std::collections::BTreeMap::new();
 
-    for parameter
-        in parameters
-    {
-        if parameter.value().len()
-            > MAX_HHL_PARAMETER_VALUE_BYTES
-        {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "hhl.parameter_value"
-                            .to_owned(),
-                    requested:
-                        parameter
-                            .value()
-                            .len()
-                            as u64,
-                    maximum:
-                        MAX_HHL_PARAMETER_VALUE_BYTES
-                            as u64,
-                },
-            );
+    for parameter in parameters {
+        if parameter.value().len() > MAX_HHL_PARAMETER_VALUE_BYTES {
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "hhl.parameter_value".to_owned(),
+                requested: parameter.value().len() as u64,
+                maximum: MAX_HHL_PARAMETER_VALUE_BYTES as u64,
+            });
         }
 
         if result
-            .insert(
-                parameter.name().to_owned(),
-                parameter.value().to_owned(),
-            )
+            .insert(parameter.name().to_owned(), parameter.value().to_owned())
             .is_some()
         {
-            return Err(
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        HHL_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        format!(
-                            "duplicate HHL parameter '{}'",
-                            parameter.name()
-                        ),
-                },
-            );
+            return Err(BenchmarkError::InvalidWorkload {
+                workload: HHL_APPLICATION_ID.to_owned(),
+                reason: format!("duplicate HHL parameter '{}'", parameter.name()),
+            });
         }
     }
 
@@ -2346,38 +2038,22 @@ fn decode_parameters(
 
 /// Parses a required unsigned integer parameter.
 fn parse_required_usize(
-    parameters: &std::collections::BTreeMap<
-        String,
-        String,
-    >,
+    parameters: &std::collections::BTreeMap<String, String>,
     name: &str,
 ) -> BenchmarkResult<usize> {
-    let value =
-        parameters
-            .get(name)
-            .ok_or_else(|| {
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        HHL_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        format!(
-                            "missing required HHL parameter '{name}'"
-                        ),
-                }
-            })?;
+    let value = parameters
+        .get(name)
+        .ok_or_else(|| BenchmarkError::InvalidWorkload {
+            workload: HHL_APPLICATION_ID.to_owned(),
+            reason: format!("missing required HHL parameter '{name}'"),
+        })?;
 
-    value.parse::<usize>().map_err(|_| {
-        BenchmarkError::InvalidWorkload {
-            workload:
-                HHL_APPLICATION_ID
-                    .to_owned(),
-            reason:
-                format!(
-                    "invalid unsigned integer for HHL parameter '{name}'"
-                ),
-        }
-    })
+    value
+        .parse::<usize>()
+        .map_err(|_| BenchmarkError::InvalidWorkload {
+            workload: HHL_APPLICATION_ID.to_owned(),
+            reason: format!("invalid unsigned integer for HHL parameter '{name}'"),
+        })
 }
 
 // =============================================================================
@@ -2416,47 +2092,26 @@ fn default_metrics() -> Vec<HhlMetric> {
 ///
 /// Duplicate metrics are rejected because silently accepting duplicates would
 /// make result schemas ambiguous.
-fn canonicalize_metrics(
-    metrics: Vec<HhlMetric>,
-) -> BenchmarkResult<Vec<HhlMetric>> {
-    let mut result = Vec::with_capacity(
-        metrics.len(),
-    );
+fn canonicalize_metrics(metrics: Vec<HhlMetric>) -> BenchmarkResult<Vec<HhlMetric>> {
+    let mut result = Vec::with_capacity(metrics.len());
 
     for metric in metrics {
         if result.contains(&metric) {
-            return Err(
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "hhl.metrics".to_owned(),
-                    reason:
-                        format!(
-                            "duplicate HHL metric '{}'",
-                            metric.as_str()
-                        ),
-                },
-            );
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "hhl.metrics".to_owned(),
+                reason: format!("duplicate HHL metric '{}'", metric.as_str()),
+            });
         }
 
         result.push(metric);
     }
 
-    if result.len()
-        > MAX_HHL_PARAMETERS
-    {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource:
-                    "hhl.metrics"
-                        .to_owned(),
-                requested:
-                    result.len()
-                        as u64,
-                maximum:
-                    MAX_HHL_PARAMETERS
-                        as u64,
-            },
-        );
+    if result.len() > MAX_HHL_PARAMETERS {
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: "hhl.metrics".to_owned(),
+            requested: result.len() as u64,
+            maximum: MAX_HHL_PARAMETERS as u64,
+        });
     }
 
     Ok(result)
@@ -2467,43 +2122,24 @@ fn canonicalize_metrics(
 // =============================================================================
 
 /// Calculates log2(N) only when N is an exact power of two.
-fn log2_exact_power_of_two(
-    value: usize,
-) -> BenchmarkResult<usize> {
-    if value == 0
-        || !value.is_power_of_two()
-    {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field:
-                    "hhl.system_dimension"
-                        .to_owned(),
-                reason:
-                    "system dimension must be a non-zero power of two"
-                        .to_owned(),
-            },
-        );
+fn log2_exact_power_of_two(value: usize) -> BenchmarkResult<usize> {
+    if value == 0 || !value.is_power_of_two() {
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: "hhl.system_dimension".to_owned(),
+            reason: "system dimension must be a non-zero power of two".to_owned(),
+        });
     }
 
     Ok(value.trailing_zeros() as usize)
 }
 
 /// Checked addition with a benchmark-specific error.
-fn checked_add(
-    left: usize,
-    right: usize,
-    calculation: &'static str,
-) -> BenchmarkResult<usize> {
-    left.checked_add(right).ok_or_else(|| {
-        BenchmarkError::InvalidConfiguration {
-            field:
-                "hhl.resource_estimate"
-                    .to_owned(),
-            reason:
-                calculation.to_owned()
-                    + " overflowed",
-        }
-    })
+fn checked_add(left: usize, right: usize, calculation: &'static str) -> BenchmarkResult<usize> {
+    left.checked_add(right)
+        .ok_or_else(|| BenchmarkError::InvalidConfiguration {
+            field: "hhl.resource_estimate".to_owned(),
+            reason: calculation.to_owned() + " overflowed",
+        })
 }
 
 /// Validates a bounded identifier.
@@ -2516,118 +2152,74 @@ fn checked_add(
 ///
 /// This keeps machine identifiers stable and suitable for registries,
 /// serialization and benchmark-result schemas.
-fn validate_identifier(
-    field: &str,
-    value: &str,
-    maximum: usize,
-) -> BenchmarkResult<()> {
+fn validate_identifier(field: &str, value: &str, maximum: usize) -> BenchmarkResult<()> {
     if value.is_empty() {
-        return Err(
-            BenchmarkError::InvalidIdentifier {
-                field: field.to_owned(),
-                value: value.to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidIdentifier {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
     }
 
     if value.len() > maximum {
-        return Err(
-            BenchmarkError::ResourceLimitExceeded {
-                resource: field.to_owned(),
-                requested:
-                    value.len() as u64,
-                maximum:
-                    maximum as u64,
-            },
-        );
+        return Err(BenchmarkError::ResourceLimitExceeded {
+            resource: field.to_owned(),
+            requested: value.len() as u64,
+            maximum: maximum as u64,
+        });
     }
 
-    let bytes =
-        value.as_bytes();
+    let bytes = value.as_bytes();
 
     if !bytes[0].is_ascii_lowercase() {
-        return Err(
-            BenchmarkError::InvalidIdentifier {
-                field: field.to_owned(),
-                value: value.to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidIdentifier {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
     }
 
     if !bytes.iter().all(|byte| {
-        byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || *byte == b'_'
-            || *byte == b'-'
+        byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_' || *byte == b'-'
     }) {
-        return Err(
-            BenchmarkError::InvalidIdentifier {
-                field: field.to_owned(),
-                value: value.to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidIdentifier {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
 }
 
 /// Validates a positive finite floating-point quantity.
-fn validate_positive_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || value <= 0.0
-    {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field: field.to_owned(),
-                reason:
-                    "value must be finite and greater than zero"
-                        .to_owned(),
-            },
-        );
+fn validate_positive_finite(field: &str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || value <= 0.0 {
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: field.to_owned(),
+            reason: "value must be finite and greater than zero".to_owned(),
+        });
     }
 
     Ok(())
 }
 
 /// Validates a non-negative finite floating-point quantity.
-fn validate_non_negative_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || value < 0.0
-    {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field: field.to_owned(),
-                reason:
-                    "value must be finite and non-negative"
-                        .to_owned(),
-            },
-        );
+fn validate_non_negative_finite(field: &str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || value < 0.0 {
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: field.to_owned(),
+            reason: "value must be finite and non-negative".to_owned(),
+        });
     }
 
     Ok(())
 }
 
 /// Formats a finite floating-point number deterministically.
-fn format_finite_float(
-    value: f64,
-) -> BenchmarkResult<String> {
+fn format_finite_float(value: f64) -> BenchmarkResult<String> {
     if !value.is_finite() {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field:
-                    "hhl.numeric_value"
-                        .to_owned(),
-                reason:
-                    "floating-point values must be finite"
-                        .to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: "hhl.numeric_value".to_owned(),
+            reason: "floating-point values must be finite".to_owned(),
+        });
     }
 
     Ok(format!("{value:.17e}"))
@@ -2643,516 +2235,219 @@ mod tests {
 
     #[test]
     fn valid_small_hhl_configuration() {
-        let config =
-            HhlBenchmarkConfig::new(
-                "poisson_4",
-                4,
-                2,
-                4.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            );
+        let config = HhlBenchmarkConfig::new("poisson_4", 4, 2, 4.0, 1.0e-3)
+            .expect("valid HHL configuration");
 
-        assert_eq!(
-            config.system_dimension,
-            4
-        );
+        assert_eq!(config.system_dimension, 4);
 
-        assert_eq!(
-            log2_exact_power_of_two(4)
-                .expect("4 is a power of two"),
-            2
-        );
+        assert_eq!(log2_exact_power_of_two(4).expect("4 is a power of two"), 2);
     }
 
     #[test]
     fn rejects_non_power_of_two_dimension() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                3,
-                2,
-                2.0,
-                1.0e-3,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 3, 2, 2.0, 1.0e-3);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_condition_number_below_one() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                4,
-                2,
-                0.5,
-                1.0e-3,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 4, 2, 0.5, 1.0e-3);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_zero_sparsity() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                4,
-                0,
-                2.0,
-                1.0e-3,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 4, 0, 2.0, 1.0e-3);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_sparsity_larger_than_dimension() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                4,
-                5,
-                2.0,
-                1.0e-3,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 4, 5, 2.0, 1.0e-3);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_non_finite_condition_number() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                4,
-                2,
-                f64::NAN,
-                1.0e-3,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 4, 2, f64::NAN, 1.0e-3);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_precision_equal_to_one() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "invalid",
-                4,
-                2,
-                2.0,
-                1.0,
-            );
+        let result = HhlBenchmarkConfig::new("invalid", 4, 2, 2.0, 1.0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn calculates_system_qubits() {
-        assert_eq!(
-            log2_exact_power_of_two(1)
-                .expect("1 is a power of two"),
-            0
-        );
+        assert_eq!(log2_exact_power_of_two(1).expect("1 is a power of two"), 0);
+
+        assert_eq!(log2_exact_power_of_two(2).expect("2 is a power of two"), 1);
+
+        assert_eq!(log2_exact_power_of_two(8).expect("8 is a power of two"), 3);
 
         assert_eq!(
-            log2_exact_power_of_two(2)
-                .expect("2 is a power of two"),
-            1
-        );
-
-        assert_eq!(
-            log2_exact_power_of_two(8)
-                .expect("8 is a power of two"),
-            3
-        );
-
-        assert_eq!(
-            log2_exact_power_of_two(16)
-                .expect("16 is a power of two"),
+            log2_exact_power_of_two(16).expect("16 is a power of two"),
             4
         );
     }
 
     #[test]
     fn resource_estimate_has_correct_logical_qubit_count() {
-        let config =
-            HhlBenchmarkConfig::new(
-                "poisson_4",
-                16,
-                3,
-                8.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            )
-            .with_phase_estimation(
-                HhlPhaseEstimationModel::StandardQpe,
-                6,
-            )
-            .expect(
-                "valid phase-estimation configuration",
-            );
+        let config = HhlBenchmarkConfig::new("poisson_4", 16, 3, 8.0, 1.0e-3)
+            .expect("valid HHL configuration")
+            .with_phase_estimation(HhlPhaseEstimationModel::StandardQpe, 6)
+            .expect("valid phase-estimation configuration");
 
         let estimate =
-            HhlResourceEstimate::from_config(
-                &config,
-            )
-            .expect(
-                "resource estimate should succeed",
-            );
+            HhlResourceEstimate::from_config(&config).expect("resource estimate should succeed");
 
-        assert_eq!(
-            estimate.system_qubits,
-            4
-        );
+        assert_eq!(estimate.system_qubits, 4);
 
-        assert_eq!(
-            estimate.phase_qubits,
-            6
-        );
+        assert_eq!(estimate.phase_qubits, 6);
 
-        assert_eq!(
-            estimate.ancilla_qubits,
-            1
-        );
+        assert_eq!(estimate.ancilla_qubits, 1);
 
-        assert_eq!(
-            estimate.total_logical_qubits,
-            11
-        );
+        assert_eq!(estimate.total_logical_qubits, 11);
     }
 
     #[test]
-    fn normalized_post_selection_lower_bound_scales_as_inverse_kappa_squared()
-    {
+    fn normalized_post_selection_lower_bound_scales_as_inverse_kappa_squared() {
         let config =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                10.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            );
+            HhlBenchmarkConfig::new("test", 4, 2, 10.0, 1.0e-3).expect("valid HHL configuration");
 
-        let bound =
-            theoretical_post_selection_lower_bound(
-                &config,
-            )
-            .expect(
-                "bound calculation",
-            )
-            .expect(
-                "normalized spectrum provides bound",
-            );
+        let bound = theoretical_post_selection_lower_bound(&config)
+            .expect("bound calculation")
+            .expect("normalized spectrum provides bound");
 
-        assert!(
-            (bound - 0.01).abs()
-                < 1.0e-15
-        );
+        assert!((bound - 0.01).abs() < 1.0e-15);
     }
 
     #[test]
-    fn exact_post_selection_probability_requires_explicit_scale_and_norm()
-    {
-        let config =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                2.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            )
-            .with_exact_solution_norm(
-                1.5,
-            )
-            .expect(
-                "valid solution norm",
-            )
-            .with_rotation_scale(
-                0.25,
-            )
-            .expect(
-                "valid rotation scale",
-            );
+    fn exact_post_selection_probability_requires_explicit_scale_and_norm() {
+        let config = HhlBenchmarkConfig::new("test", 4, 2, 2.0, 1.0e-3)
+            .expect("valid HHL configuration")
+            .with_exact_solution_norm(1.5)
+            .expect("valid solution norm")
+            .with_rotation_scale(0.25)
+            .expect("valid rotation scale");
 
-        let probability =
-            ideal_post_selection_probability(
-                &config,
-            )
-            .expect(
-                "probability calculation",
-            )
-            .expect(
-                "explicit probability inputs",
-            );
+        let probability = ideal_post_selection_probability(&config)
+            .expect("probability calculation")
+            .expect("explicit probability inputs");
 
-        assert!(
-            (probability - 0.140625).abs()
-                < 1.0e-15
-        );
+        assert!((probability - 0.140_625).abs() < 1.0e-15);
     }
 
     #[test]
     fn expected_repetitions_are_inverse_probability() {
         let config =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                10.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            );
+            HhlBenchmarkConfig::new("test", 4, 2, 10.0, 1.0e-3).expect("valid HHL configuration");
 
-        let repetitions =
-            expected_post_selection_repetitions(
-                &config,
-            )
-            .expect(
-                "repetition calculation",
-            )
-            .expect(
-                "normalized spectrum gives lower-bound repetitions",
-            );
+        let repetitions = expected_post_selection_repetitions(&config)
+            .expect("repetition calculation")
+            .expect("normalized spectrum gives lower-bound repetitions");
 
-        assert!(
-            (repetitions - 100.0).abs()
-                < 1.0e-12
-        );
+        assert!((repetitions - 100.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn fidelity_success_requires_threshold() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                2.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid configuration",
-            )
-            .with_success_criterion(
-                HhlSuccessCriterion::SolutionStateFidelity,
-            );
+        let result = HhlBenchmarkConfig::new("test", 4, 2, 2.0, 1.0e-3)
+            .expect("valid configuration")
+            .with_success_criterion(HhlSuccessCriterion::SolutionStateFidelity);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn residual_success_requires_threshold() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                2.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid configuration",
-            )
-            .with_success_criterion(
-                HhlSuccessCriterion::ResidualNorm,
-            );
+        let result = HhlBenchmarkConfig::new("test", 4, 2, 2.0, 1.0e-3)
+            .expect("valid configuration")
+            .with_success_criterion(HhlSuccessCriterion::ResidualNorm);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn observable_success_requires_threshold() {
-        let result =
-            HhlBenchmarkConfig::new(
-                "test",
-                4,
-                2,
-                2.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid configuration",
-            )
-            .with_success_criterion(
-                HhlSuccessCriterion::ObservableError,
-            );
+        let result = HhlBenchmarkConfig::new("test", 4, 2, 2.0, 1.0e-3)
+            .expect("valid configuration")
+            .with_success_criterion(HhlSuccessCriterion::ObservableError);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn workload_request_is_reproducible_in_structure() {
-        let config =
-            HhlBenchmarkConfig::new(
-                "poisson_4",
-                4,
-                2,
-                4.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            );
+        let config = HhlBenchmarkConfig::new("poisson_4", 4, 2, 4.0, 1.0e-3)
+            .expect("valid HHL configuration");
 
-        let id1 =
-            WorkloadId::new(
-                "poisson_4_instance",
-            )
-            .expect(
-                "valid workload identifier",
-            );
+        let id1 = WorkloadId::new("poisson_4_instance").expect("valid workload identifier");
 
-        let id2 =
-            WorkloadId::new(
-                "poisson_4_instance",
-            )
-            .expect(
-                "valid workload identifier",
-            );
+        let id2 = WorkloadId::new("poisson_4_instance").expect("valid workload identifier");
 
         let request1 =
-            HhlBenchmarkGenerator::request(
-                &config,
-                id1,
-                42,
-            )
-            .expect(
-                "request generation",
-            );
+            HhlBenchmarkGenerator::request(&config, id1, 42).expect("request generation");
 
         let request2 =
-            HhlBenchmarkGenerator::request(
-                &config,
-                id2,
-                42,
-            )
-            .expect(
-                "request generation",
-            );
+            HhlBenchmarkGenerator::request(&config, id2, 42).expect("request generation");
 
-        assert_eq!(
-            request1.application_id(),
-            request2.application_id()
-        );
+        assert_eq!(request1.application_id(), request2.application_id());
 
-        assert_eq!(
-            request1.problem_size(),
-            request2.problem_size()
-        );
+        assert_eq!(request1.problem_size(), request2.problem_size());
 
-        assert_eq!(
-            request1.parameters(),
-            request2.parameters()
-        );
+        assert_eq!(request1.parameters(), request2.parameters());
     }
 
     #[test]
     fn generator_produces_canonical_application_workload() {
-        let config =
-            HhlBenchmarkConfig::new(
-                "poisson_4",
-                4,
-                2,
-                4.0,
-                1.0e-3,
-            )
-            .expect(
-                "valid HHL configuration",
-            );
+        let config = HhlBenchmarkConfig::new("poisson_4", 4, 2, 4.0, 1.0e-3)
+            .expect("valid HHL configuration");
 
-        let generator =
-            HhlBenchmarkGenerator::new()
-                .expect(
-                    "static generator descriptor",
-                );
+        let generator = HhlBenchmarkGenerator::new().expect("static generator descriptor");
 
-        let instance =
-            WorkloadId::new(
-                "poisson_4_instance",
-            )
-            .expect(
-                "valid workload identifier",
-            );
+        let instance = WorkloadId::new("poisson_4_instance").expect("valid workload identifier");
 
-        let workload =
-            generator
-                .generate_from_config(
-                    &config,
-                    instance,
-                    123,
-                )
-                .expect(
-                    "workload generation",
-                );
+        let workload = generator
+            .generate_from_config(&config, instance, 123)
+            .expect("workload generation");
 
-        assert_eq!(
-            workload.application_id(),
-            HHL_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), HHL_APPLICATION_ID);
 
-        assert_eq!(
-            workload.problem_size(),
-            4
-        );
+        assert_eq!(workload.problem_size(), 4);
     }
 
     #[test]
     fn generator_descriptor_is_stable() {
-        let generator =
-            HhlBenchmarkGenerator::new()
-                .expect(
-                    "generator descriptor",
-                );
+        let generator = HhlBenchmarkGenerator::new().expect("generator descriptor");
+
+        assert_eq!(generator.descriptor_ref().generator_id(), HHL_BENCHMARK_ID);
 
         assert_eq!(
-            generator
-                .descriptor_ref()
-                .generator_id(),
-            HHL_BENCHMARK_ID
-        );
-
-        assert_eq!(
-            generator
-                .descriptor_ref()
-                .application_id(),
+            generator.descriptor_ref().application_id(),
             HHL_APPLICATION_ID
         );
 
-        assert!(
-            generator
-                .descriptor_ref()
-                .supports(
-                    ApplicationGeneratorCapability::ResourceEstimation
-                )
-        );
+        assert!(generator
+            .descriptor_ref()
+            .supports(ApplicationGeneratorCapability::ResourceEstimation));
     }
 
     #[test]
     fn default_metrics_are_unique() {
-        let metrics =
-            default_metrics();
+        let metrics = default_metrics();
 
         for i in 0..metrics.len() {
             for j in (i + 1)..metrics.len() {
-                assert_ne!(
-                    metrics[i],
-                    metrics[j]
-                );
+                assert_ne!(metrics[i], metrics[j]);
             }
         }
     }

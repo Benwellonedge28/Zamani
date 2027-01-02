@@ -425,7 +425,7 @@ fn all_precision_classes_are_serializable() {
 }
 
 #[test]
-fn_explicit_endianness_is_portable() {
+fn explicit_endianness_is_portable() {
     assert!(SnapshotEndianness::Little.is_explicit());
     assert!(SnapshotEndianness::Big.is_explicit());
     assert!(!SnapshotEndianness::Native.is_explicit());
@@ -1657,21 +1657,21 @@ fn production_snapshot_contract_is_complete() {
 // must satisfy.
 //
 // The snapshot subsystem must remain usable by:
-//!
-//! - state_vector.rs
-//! - density_matrix.rs
-//! - stabilizer.rs
-//! - sparse.rs
-//! - tensor_network.rs
-//! - backend_state.rs
-//! - gpu.rs
-//! - distributed.rs
-//! - migration.rs
-//! - checkpoint.rs
-//! - serialization.rs
-//!
-//! without modifying this test contract merely because a new provider or state
-//! representation is introduced.
+//
+// - state_vector.rs
+// - density_matrix.rs
+// - stabilizer.rs
+// - sparse.rs
+// - tensor_network.rs
+// - backend_state.rs
+// - gpu.rs
+// - distributed.rs
+// - migration.rs
+// - checkpoint.rs
+// - serialization.rs
+//
+// without modifying this test contract merely because a new provider or state
+// representation is introduced.
 //
 // The concrete provider-neutral abstraction is `SnapshotProvider`.
 

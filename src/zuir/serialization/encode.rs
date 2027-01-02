@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -85,8 +84,7 @@ use serde_json::Value;
 use std::io::{self, Write};
 
 use crate::zuir::serialization::schema::{
-    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION,
-    DOCUMENT_SCHEMA_ID,
+    SchemaError, SchemaId, SchemaVersion, CURRENT_SCHEMA_VERSION, DOCUMENT_SCHEMA_ID,
 };
 use crate::zuir::version::CURRENT_ZUIR_FORMAT_VERSION;
 
@@ -116,22 +114,25 @@ pub struct EncodeOptions {
 
 impl EncodeOptions {
     /// Creates options for the current document schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EncodeError`] in these cases: the schema identifier or schema contract is invalid.
     pub fn new() -> Result<Self, EncodeError> {
         Ok(Self {
-            schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID)
-                .map_err(EncodeError::Schema)?,
+            schema_id: SchemaId::new(DOCUMENT_SCHEMA_ID).map_err(EncodeError::Schema)?,
             schema_version: CURRENT_SCHEMA_VERSION,
             max_output_bytes: None,
         })
     }
 
     /// Sets the schema identifier after validating its syntax.
-    pub fn with_schema_id(
-        mut self,
-        schema_id: impl Into<String>,
-    ) -> Result<Self, EncodeError> {
-        self.schema_id = SchemaId::new(schema_id)
-            .map_err(EncodeError::Schema)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EncodeError`] in these cases: the schema identifier or schema contract is invalid.
+    pub fn with_schema_id(mut self, schema_id: impl Into<String>) -> Result<Self, EncodeError> {
+        self.schema_id = SchemaId::new(schema_id).map_err(EncodeError::Schema)?;
         Ok(self)
     }
 
@@ -140,10 +141,7 @@ impl EncodeOptions {
     /// This is an explicit declaration, not proof that the payload conforms
     /// to that schema. Validate the payload before encoding it.
     #[must_use]
-    pub fn with_schema_version(
-        mut self,
-        version: SchemaVersion,
-    ) -> Self {
+    pub const fn with_schema_version(mut self, version: SchemaVersion) -> Self {
         self.schema_version = version;
         self
     }
@@ -152,17 +150,14 @@ impl EncodeOptions {
     ///
     /// The budget covers the complete JSON document, including its envelope.
     #[must_use]
-    pub fn with_max_output_bytes(
-        mut self,
-        max_bytes: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_output_bytes(mut self, max_bytes: Option<usize>) -> Self {
         self.max_output_bytes = max_bytes;
         self
     }
 
     /// Returns the schema identifier.
     #[must_use]
-    pub fn schema_id(&self) -> &SchemaId {
+    pub const fn schema_id(&self) -> &SchemaId {
         &self.schema_id
     }
 
@@ -264,7 +259,7 @@ impl EncodedArtifact {
 
     /// Returns the encoded document's byte length.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -273,7 +268,7 @@ impl EncodedArtifact {
     /// A valid JSON envelope is never empty; this method is provided for
     /// conventional collection ergonomics.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -286,13 +281,12 @@ impl EncodedArtifact {
     /// Writes the complete artifact to a destination.
     ///
     /// The destination can still fail partway through the write.
-    pub fn write_to<W: Write>(
-        &self,
-        destination: &mut W,
-    ) -> Result<(), EncodeError> {
-        destination
-            .write_all(&self.bytes)
-            .map_err(EncodeError::Io)
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EncodeError`] in these cases: the destination writer failed while receiving the completed document.
+    pub fn write_to<W: Write>(&self, destination: &mut W) -> Result<(), EncodeError> {
+        destination.write_all(&self.bytes).map_err(EncodeError::Io)
     }
 }
 
@@ -308,7 +302,7 @@ struct FormatVersionWire {
 }
 
 impl FormatVersionWire {
-    fn current() -> Self {
+    const fn current() -> Self {
         let version = CURRENT_ZUIR_FORMAT_VERSION;
         Self {
             major: version.major(),
@@ -351,9 +345,11 @@ impl From<SchemaVersion> for SchemaVersionWire {
 ///
 /// The payload is converted to a JSON value, its object keys are normalized
 /// to lexicographic order, and the versioned envelope is serialized.
-pub fn encode<T: Serialize + ?Sized>(
-    payload: &T,
-) -> Result<EncodedArtifact, EncodeError> {
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
+pub fn encode<T: Serialize + ?Sized>(payload: &T) -> Result<EncodedArtifact, EncodeError> {
     encode_with_options(payload, &EncodeOptions::default())
 }
 
@@ -362,12 +358,16 @@ pub fn encode<T: Serialize + ?Sized>(
 /// The complete document is staged in memory before an artifact is returned.
 /// When a byte budget is configured, the bounded staging writer stops output
 /// once the budget would be exceeded.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload could not be represented as JSON; or when `reject_non_finite_floats`, `to_value` or `encode_document` fails.
 pub fn encode_with_options<T: Serialize + ?Sized>(
     payload: &T,
     options: &EncodeOptions,
 ) -> Result<EncodedArtifact, EncodeError> {
-    let payload = serde_json::to_value(payload)
-        .map_err(EncodeError::Json)?;
+    reject_non_finite_floats(payload).map_err(EncodeError::Json)?;
+    let payload = serde_json::to_value(payload).map_err(EncodeError::Json)?;
 
     let payload = canonicalize_value(payload);
 
@@ -389,6 +389,10 @@ pub fn encode_with_options<T: Serialize + ?Sized>(
 /// the complete artifact first. Therefore JSON conversion or output-budget
 /// errors do not leave a partial document in the destination. The destination
 /// can still fail during `write_all`.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode` fails.
 pub fn encode_to_writer<T: Serialize + ?Sized, W: Write>(
     payload: &T,
     destination: &mut W,
@@ -397,10 +401,11 @@ pub fn encode_to_writer<T: Serialize + ?Sized, W: Write>(
 }
 
 /// Encodes a payload with explicit options and writes the artifact.
-pub fn encode_to_writer_with_options<
-    T: Serialize + ?Sized,
-    W: Write,
->(
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode_with_options` fails.
+pub fn encode_to_writer_with_options<T: Serialize + ?Sized, W: Write>(
     payload: &T,
     options: &EncodeOptions,
     destination: &mut W,
@@ -416,11 +421,9 @@ fn encode_document(
 
     match serde_json::to_writer(&mut writer, document) {
         Ok(()) => Ok(writer.into_inner()),
-        Err(error) if writer.exceeded_budget() => {
-            Err(EncodeError::OutputBudgetExceeded {
-                limit: max_output_bytes.unwrap_or(0),
-            })
-        }
+        Err(_error) if writer.exceeded_budget() => Err(EncodeError::OutputBudgetExceeded {
+            limit: max_output_bytes.unwrap_or(0),
+        }),
         Err(error) => Err(EncodeError::Json(error)),
     }
 }
@@ -437,7 +440,7 @@ struct BoundedVecWriter {
 }
 
 impl BoundedVecWriter {
-    fn new(limit: Option<usize>) -> Self {
+    const fn new(limit: Option<usize>) -> Self {
         Self {
             bytes: Vec::new(),
             limit,
@@ -445,7 +448,7 @@ impl BoundedVecWriter {
         }
     }
 
-    fn exceeded_budget(&self) -> bool {
+    const fn exceeded_budget(&self) -> bool {
         self.exceeded
     }
 
@@ -474,14 +477,9 @@ impl Write for BoundedVecWriter {
             }
         }
 
-        self.bytes
-            .try_reserve(input.len())
-            .map_err(|error| {
-                io::Error::new(
-                    io::ErrorKind::Other,
-                    format!("unable to reserve encoded output: {error}"),
-                )
-            })?;
+        self.bytes.try_reserve(input.len()).map_err(|error| {
+            io::Error::other(format!("unable to reserve encoded output: {error}"))
+        })?;
 
         self.bytes.extend_from_slice(input);
         Ok(input.len())
@@ -499,19 +497,14 @@ impl Write for BoundedVecWriter {
 /// or other ordered data. Object keys are metadata names, not sequences.
 ///
 /// Sorting is explicit so this remains deterministic even if Cargo feature
-/// unification changes the underlying serde_json map implementation.
+/// unification changes the underlying `serde_json` map implementation.
 fn canonicalize_value(value: Value) -> Value {
     match value {
-        Value::Array(values) => Value::Array(
-            values.into_iter().map(canonicalize_value).collect(),
-        ),
+        Value::Array(values) => Value::Array(values.into_iter().map(canonicalize_value).collect()),
         Value::Object(object) => {
-            let mut entries: Vec<(String, Value)> =
-                object.into_iter().collect();
+            let mut entries: Vec<(String, Value)> = object.into_iter().collect();
 
-            entries.sort_unstable_by(|left, right| {
-                left.0.cmp(&right.0)
-            });
+            entries.sort_unstable_by(|left, right| left.0.cmp(&right.0));
 
             let mut canonical = serde_json::Map::new();
 
@@ -525,6 +518,254 @@ fn canonicalize_value(value: Value) -> Value {
     }
 }
 
+// =============================================================================
+// Non-finite float guard
+// =============================================================================
+
+/// Fails when `payload` contains a NaN or infinite float.
+///
+/// `serde_json` silently writes non-finite floats as `null`, which would
+/// change a payload's meaning without an error. This walk runs before
+/// encoding so such payloads are rejected instead.
+fn reject_non_finite_floats<T: Serialize + ?Sized>(payload: &T) -> Result<(), serde_json::Error> {
+    payload.serialize(FiniteFloatGuard)
+}
+
+fn non_finite_error() -> serde_json::Error {
+    <serde_json::Error as serde::ser::Error>::custom(
+        "non-finite floating-point values cannot be encoded",
+    )
+}
+
+/// A serializer that produces nothing and only checks floats.
+struct FiniteFloatGuard;
+
+impl serde::Serializer for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    type SerializeSeq = Self;
+    type SerializeTuple = Self;
+    type SerializeTupleStruct = Self;
+    type SerializeTupleVariant = Self;
+    type SerializeMap = Self;
+    type SerializeStruct = Self;
+    type SerializeStructVariant = Self;
+
+    fn serialize_bool(self, _: bool) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i8(self, _: i8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i16(self, _: i16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i32(self, _: i32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i64(self, _: i64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_i128(self, _: i128) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u8(self, _: u8) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u16(self, _: u16) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u32(self, _: u32) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u64(self, _: u64) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_u128(self, _: u128) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_f32(self, value: f32) -> Result<(), Self::Error> {
+        if value.is_finite() {
+            Ok(())
+        } else {
+            Err(non_finite_error())
+        }
+    }
+    fn serialize_f64(self, value: f64) -> Result<(), Self::Error> {
+        if value.is_finite() {
+            Ok(())
+        } else {
+            Err(non_finite_error())
+        }
+    }
+    fn serialize_char(self, _: char) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_str(self, _: &str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_bytes(self, _: &[u8]) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_none(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_some<T: Serialize + ?Sized>(self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_unit(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_struct(self, _: &'static str) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_unit_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        value: &T,
+    ) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_newtype_variant<T: Serialize + ?Sized>(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        value: &T,
+    ) -> Result<(), Self::Error> {
+        value.serialize(self)
+    }
+    fn serialize_seq(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple(self, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_tuple_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_map(self, _: Option<usize>) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+    fn serialize_struct_variant(
+        self,
+        _: &'static str,
+        _: u32,
+        _: &'static str,
+        _: usize,
+    ) -> Result<Self, Self::Error> {
+        Ok(self)
+    }
+}
+
+impl serde::ser::SerializeSeq for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeTuple for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_element<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeTupleStruct for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeTupleVariant for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeMap for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Result<(), Self::Error> {
+        key.serialize(Self)
+    }
+    fn serialize_value<T: Serialize + ?Sized>(&mut self, value: &T) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeStruct for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_field<T: Serialize + ?Sized>(
+        &mut self,
+        _: &'static str,
+        value: &T,
+    ) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
+impl serde::ser::SerializeStructVariant for FiniteFloatGuard {
+    type Ok = ();
+    type Error = serde_json::Error;
+    fn serialize_field<T: Serialize + ?Sized>(
+        &mut self,
+        _: &'static str,
+        value: &T,
+    ) -> Result<(), Self::Error> {
+        value.serialize(Self)
+    }
+    fn end(self) -> Result<(), Self::Error> {
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -533,16 +774,12 @@ mod tests {
 
     #[test]
     fn encodes_a_versioned_document() {
-        let artifact = encode(&json!({"answer": 42}))
-            .expect("encoding should succeed");
+        let artifact = encode(&json!({"answer": 42})).expect("encoding should succeed");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("encoded JSON should parse");
+        let decoded: Value =
+            serde_json::from_slice(artifact.as_bytes()).expect("encoded JSON should parse");
 
-        assert_eq!(
-            decoded["schema_id"],
-            DOCUMENT_SCHEMA_ID
-        );
+        assert_eq!(decoded["schema_id"], DOCUMENT_SCHEMA_ID);
         assert_eq!(
             decoded["schema_version"]["major"],
             CURRENT_SCHEMA_VERSION.major()
@@ -563,31 +800,24 @@ mod tests {
             "zeta": 3
         });
 
-        let first_bytes = encode(&first)
-            .expect("first encoding")
-            .into_bytes();
+        let first_bytes = encode(&first).expect("first encoding").into_bytes();
 
-        let second_bytes = encode(&second)
-            .expect("second encoding")
-            .into_bytes();
+        let second_bytes = encode(&second).expect("second encoding").into_bytes();
 
         assert_eq!(first_bytes, second_bytes);
     }
 
     #[test]
     fn array_order_is_preserved() {
-        let first = encode(&json!([1, 2, 3]))
-            .expect("first encoding");
-        let second = encode(&json!([3, 2, 1]))
-            .expect("second encoding");
+        let first = encode(&json!([1, 2, 3])).expect("first encoding");
+        let second = encode(&json!([3, 2, 1])).expect("second encoding");
 
         assert_ne!(first.as_bytes(), second.as_bytes());
     }
 
     #[test]
     fn output_budget_rejects_oversized_document() {
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(1));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(1));
 
         let result = encode_with_options(&json!({"data": "value"}), &options);
 
@@ -600,21 +830,17 @@ mod tests {
     #[test]
     fn writer_receives_the_same_bytes_as_owned_encoding() {
         let value = json!({"domain": "quantum", "operations": [1, 2]});
-        let expected = encode(&value)
-            .expect("encoding")
-            .into_bytes();
+        let expected = encode(&value).expect("encoding").into_bytes();
 
         let mut destination = Vec::new();
-        encode_to_writer(&value, &mut destination)
-            .expect("writer encoding should succeed");
+        encode_to_writer(&value, &mut destination).expect("writer encoding should succeed");
 
         assert_eq!(destination, expected);
     }
 
     #[test]
     fn schema_identity_is_validated() {
-        let options = EncodeOptions::default()
-            .with_schema_id("invalid schema name");
+        let options = EncodeOptions::default().with_schema_id("invalid schema name");
 
         assert!(options.is_err());
     }
@@ -622,14 +848,11 @@ mod tests {
     #[test]
     fn schema_version_can_be_declared_explicitly() {
         let version = SchemaVersion::new(2, 1, 0);
-        let options = EncodeOptions::default()
-            .with_schema_version(version);
+        let options = EncodeOptions::default().with_schema_version(version);
 
-        let artifact = encode_with_options(&json!({}), &options)
-            .expect("encoding");
+        let artifact = encode_with_options(&json!({}), &options).expect("encoding");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("JSON");
+        let decoded: Value = serde_json::from_slice(artifact.as_bytes()).expect("JSON");
 
         assert_eq!(decoded["schema_version"]["major"], 2);
         assert_eq!(decoded["schema_version"]["minor"], 1);
@@ -645,8 +868,7 @@ mod tests {
 
         let artifact = encode(&payload).expect("encoding");
 
-        let decoded: Value = serde_json::from_slice(artifact.as_bytes())
-            .expect("JSON");
+        let decoded: Value = serde_json::from_slice(artifact.as_bytes()).expect("JSON");
 
         assert_eq!(decoded["payload"]["quantum"], 2);
     }
@@ -679,8 +901,7 @@ mod tests {
 
     #[test]
     fn zero_budget_rejects_nonempty_document() {
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(0));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(0));
 
         let result = encode_with_options(&json!({}), &options);
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -362,14 +361,8 @@ pub const CONFIGURATION_MODULE_API_VERSION: u16 = 1;
 // ============================================================================
 
 pub use self::budget::{
-    BudgetDimension,
-    BudgetError,
-    BudgetLimit,
-    BudgetResult,
-    BudgetSnapshot,
-    BudgetTracker,
-    BudgetUsage,
-    CompilationBudget,
+    BudgetDimension, BudgetError, BudgetLimit, BudgetResult, BudgetSnapshot, BudgetTracker,
+    BudgetUsage, CompilationBudget,
 };
 
 // ============================================================================
@@ -377,12 +370,8 @@ pub use self::budget::{
 // ============================================================================
 
 pub use self::config::{
-    is_production_optimization_supported,
-    validate_compiler_config,
-    CompilerConfigBuilder,
-    ConfigurationError,
-    ConfigurationValidationMode,
-    CONFIGURATION_API_VERSION,
+    is_production_optimization_supported, validate_compiler_config, CompilerConfigBuilder,
+    ConfigurationError, ConfigurationValidationMode, CONFIGURATION_API_VERSION,
 };
 
 // ============================================================================
@@ -390,25 +379,10 @@ pub use self::config::{
 // ============================================================================
 
 pub use self::policy::{
-    PolicyAction,
-    PolicyActionOrigin,
-    PolicyClass,
-    PolicyDirective,
-    PolicyDirectiveKind,
-    PolicyDocument,
-    PolicyEvaluation,
-    PolicyEvaluationError,
-    PolicyExpression,
-    PolicyExpressionEvaluator,
-    PolicyId,
-    PolicyMember,
-    PolicyPropertyKey,
-    PolicyRule,
-    PolicyRuleClause,
-    PolicyStrength,
-    PolicyValidationError,
-    TruthValue,
-    POLICY_API_VERSION,
+    PolicyAction, PolicyActionOrigin, PolicyClass, PolicyDirective, PolicyDirectiveKind,
+    PolicyDocument, PolicyEvaluation, PolicyEvaluationError, PolicyExpression,
+    PolicyExpressionEvaluator, PolicyId, PolicyMember, PolicyPropertyKey, PolicyRule,
+    PolicyRuleClause, PolicyStrength, PolicyValidationError, TruthValue, POLICY_API_VERSION,
 };
 
 // ============================================================================
@@ -416,20 +390,10 @@ pub use self::policy::{
 // ============================================================================
 
 pub use self::profile::{
-    is_builtin_profile,
-    resolve_standard_profile,
-    standard_profile_registry,
-    validate_profile_compatibility,
-    CompilationProfileId,
-    CompilationProfileRegistry,
-    CompilationProfileSpec,
-    ProfileEffort,
-    ProfileError,
-    ProfileResult,
-    ProfileSafety,
-    ResolvedCompilationProfile,
-    PROFILE_API_VERSION,
-    PROFILE_SCHEMA_VERSION,
+    is_builtin_profile, resolve_standard_profile, standard_profile_registry,
+    validate_profile_compatibility, CompilationProfileId, CompilationProfileRegistry,
+    CompilationProfileSpec, ProfileEffort, ProfileError, ProfileResult, ProfileSafety,
+    ResolvedCompilationProfile, PROFILE_API_VERSION, PROFILE_SCHEMA_VERSION,
 };
 
 // ============================================================================
@@ -437,14 +401,8 @@ pub use self::profile::{
 // ============================================================================
 
 pub use self::target::{
-    ArtifactFormat,
-    TargetDescriptor,
-    TargetDescriptorBuilder,
-    TargetError,
-    TargetId,
-    TargetProperty,
-    TargetRole,
-    TARGET_DESCRIPTOR_API_VERSION,
+    ArtifactFormat, TargetDescriptor, TargetDescriptorBuilder, TargetError, TargetId,
+    TargetProperty, TargetRole, TARGET_DESCRIPTOR_API_VERSION,
 };
 
 // ============================================================================
@@ -452,16 +410,10 @@ pub use self::target::{
 // ============================================================================
 
 pub use self::validation::{
-    is_production_configuration_accepted,
-    validate_compilation_configuration,
-    validate_compilation_configuration_with_contracts,
-    ConfigurationValidationFailure,
-    ConfigurationValidationReport,
-    ConfigurationValidationRequest,
-    ValidationComponent,
-    ValidationFinding,
-    ValidationInputError,
-    ValidationSeverity,
+    is_production_configuration_accepted, validate_compilation_configuration,
+    validate_compilation_configuration_with_contracts, ConfigurationValidationFailure,
+    ConfigurationValidationReport, ConfigurationValidationRequest, ValidationComponent,
+    ValidationFinding, ValidationInputError, ValidationSeverity,
     CONFIGURATION_VALIDATION_API_VERSION,
 };
 
@@ -473,11 +425,7 @@ pub use self::validation::{
 mod tests {
     use super::*;
 
-    use crate::compiler_types::{
-        CompilationTarget,
-        CompilerConfig,
-        OptimizationLevel,
-    };
+    use crate::compiler_types::{CompilationTarget, CompilerConfig, OptimizationLevel};
 
     #[test]
     fn configuration_module_api_version_is_nonzero() {
@@ -506,23 +454,17 @@ mod tests {
         };
 
         assert!(
-            validate_compiler_config(
-                &config,
-                ConfigurationValidationMode::Production,
-            )
-            .is_ok()
+            validate_compiler_config(&config, ConfigurationValidationMode::Production,).is_ok()
         );
     }
 
     #[test]
     fn configuration_builder_is_available_through_the_facade() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::Wasm32,
-        )
-        .optimization_level(OptimizationLevel::Aggressive)
-        .verify(true)
-        .build()
-        .expect("explicit target configuration should build");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::Wasm32)
+            .optimization_level(OptimizationLevel::Aggressive)
+            .verify(true)
+            .build()
+            .expect("explicit target configuration should build");
 
         assert_eq!(config.target, CompilationTarget::Wasm32);
         assert_eq!(config.opt_level, OptimizationLevel::Aggressive);
@@ -545,23 +487,19 @@ mod tests {
     #[test]
     fn target_descriptor_is_available_through_the_facade() {
         let descriptor = TargetDescriptor::builder(
-            TargetId::new("test:portable-target")
-                .expect("target identifier should be valid"),
+            TargetId::new("test:portable-target").expect("target identifier should be valid"),
             "Portable test target",
         )
         .build()
         .expect("target descriptor should be valid");
 
-        assert_eq!(
-            descriptor.id().as_str(),
-            "test:portable-target"
-        );
+        assert_eq!(descriptor.id().as_str(), "test:portable-target");
     }
 
     #[test]
     fn policy_document_is_available_through_the_facade() {
-        let identifier = PolicyId::new("test::portable")
-            .expect("policy identifier should be valid");
+        let identifier =
+            PolicyId::new("test::portable").expect("policy identifier should be valid");
 
         let policy = PolicyDocument::new(identifier);
 
@@ -579,11 +517,9 @@ mod tests {
             parallel: false,
         };
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Production,
-        )
-        .expect("valid configuration should produce a report");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Production)
+                .expect("valid configuration should produce a report");
 
         assert!(report.is_valid());
     }
@@ -594,11 +530,8 @@ mod tests {
         let original_target = config.target.clone();
         let original_level = config.opt_level.clone();
 
-        let _ = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .expect("standard validation should succeed");
+        let _ = validate_compilation_configuration(&config, ConfigurationValidationMode::Standard)
+            .expect("standard validation should succeed");
 
         assert_eq!(config.target, original_target);
         assert_eq!(config.opt_level, original_level);

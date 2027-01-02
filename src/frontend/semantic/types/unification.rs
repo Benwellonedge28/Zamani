@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -60,8 +59,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::ty::{
-    Cardinality, FloatFormat, FunctionParameter, IntegerWidth, PrimitiveType,
-    QualifiedName, SemanticType, TypeAttribute, TypeLevelValue, TypeParameter,
+    Cardinality, FloatFormat, FunctionParameter, PrimitiveType, QualifiedName, SemanticType,
     TypeVariableId,
 };
 
@@ -71,14 +69,14 @@ use super::ty::{
 pub enum UnificationError {
     /// Two semantic types have incompatible structures.
     TypeMismatch {
-        left: SemanticType,
-        right: SemanticType,
+        left: Box<SemanticType>,
+        right: Box<SemanticType>,
     },
 
     /// A type variable occurs inside the type it would be bound to.
     OccursCheck {
         variable: TypeVariableId,
-        within: SemanticType,
+        within: Box<SemanticType>,
     },
 
     /// Two constructors have different numbers of arguments.
@@ -90,34 +88,30 @@ pub enum UnificationError {
 
     /// Named types have different qualified names or nominal identities.
     NamedTypeMismatch {
-        left: QualifiedName,
-        right: QualifiedName,
+        left: Box<QualifiedName>,
+        right: Box<QualifiedName>,
     },
 
     /// A symbolic cardinality equality needs the constraint solver.
     UnresolvedCardinalityConstraint {
-        left: Cardinality,
-        right: Cardinality,
+        left: Box<Cardinality>,
+        right: Box<Cardinality>,
     },
 
     /// Cardinalities are known to be incompatible.
     CardinalityMismatch {
-        left: Cardinality,
-        right: Cardinality,
+        left: Box<Cardinality>,
+        right: Box<Cardinality>,
     },
 
     /// A recursive or inconsistent substitution chain was detected.
-    InvalidSubstitutionCycle {
-        variable: TypeVariableId,
-    },
+    InvalidSubstitutionCycle { variable: TypeVariableId },
 
     /// Error-recovery types cannot establish a valid type equality.
     ErrorTypeParticipates,
 
     /// A type structure exceeded an explicitly configured operational budget.
-    WorkBudgetExceeded {
-        budget: usize,
-    },
+    WorkBudgetExceeded { budget: usize },
 
     /// The caller supplied an invalid operational budget.
     InvalidConfiguration,
@@ -130,20 +124,13 @@ impl fmt::Display for UnificationError {
                 write!(f, "cannot unify `{left}` with `{right}`")
             }
             Self::OccursCheck { variable, within } => {
-                write!(
-                    f,
-                    "type variable ?{} occurs in `{within}`",
-                    variable.0
-                )
+                write!(f, "type variable ?{} occurs in `{within}`", variable.0)
             }
             Self::ArityMismatch {
                 constructor,
                 left,
                 right,
-            } => write!(
-                f,
-                "{constructor} arity mismatch: {left} versus {right}"
-            ),
+            } => write!(f, "{constructor} arity mismatch: {left} versus {right}"),
             Self::NamedTypeMismatch { left, right } => {
                 write!(f, "named type identity mismatch: `{left}` versus `{right}`")
             }
@@ -154,10 +141,7 @@ impl fmt::Display for UnificationError {
                 )
             }
             Self::CardinalityMismatch { left, right } => {
-                write!(
-                    f,
-                    "incompatible cardinalities: `{left}` versus `{right}`"
-                )
+                write!(f, "incompatible cardinalities: `{left}` versus `{right}`")
             }
             Self::InvalidSubstitutionCycle { variable } => {
                 write!(f, "invalid substitution cycle involving ?{}", variable.0)
@@ -168,9 +152,7 @@ impl fmt::Display for UnificationError {
             Self::WorkBudgetExceeded { budget } => {
                 write!(f, "unification work budget exceeded ({budget})")
             }
-            Self::InvalidConfiguration => {
-                f.write_str("invalid unification configuration")
-            }
+            Self::InvalidConfiguration => f.write_str("invalid unification configuration"),
         }
     }
 }
@@ -216,6 +198,10 @@ impl TypeUnifier {
     }
 
     /// Creates a unifier with an explicit operational policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnificationError`] in these cases: the caller supplied an invalid operational budget.
     pub fn with_config(config: UnificationConfig) -> Result<Self, UnificationError> {
         if config.max_work == Some(0) {
             return Err(UnificationError::InvalidConfiguration);
@@ -229,7 +215,7 @@ impl TypeUnifier {
 
     /// Returns the configured work budget.
     #[must_use]
-    pub fn config(&self) -> UnificationConfig {
+    pub const fn config(&self) -> UnificationConfig {
         self.config
     }
 
@@ -238,10 +224,7 @@ impl TypeUnifier {
     /// This returns the direct binding, not necessarily a fully normalized
     /// type. Use `resolve` when the fully substituted form is required.
     #[must_use]
-    pub fn direct_binding(
-        &self,
-        variable: TypeVariableId,
-    ) -> Option<&SemanticType> {
+    pub fn direct_binding(&self, variable: TypeVariableId) -> Option<&SemanticType> {
         self.substitutions.get(&variable)
     }
 
@@ -262,7 +245,7 @@ impl TypeUnifier {
     /// Callers must not mutate this map. All changes must go through this
     /// unifier so occurs checks and transactional behavior remain enforced.
     #[must_use]
-    pub fn substitutions(&self) -> &BTreeMap<TypeVariableId, SemanticType> {
+    pub const fn substitutions(&self) -> &BTreeMap<TypeVariableId, SemanticType> {
         &self.substitutions
     }
 
@@ -270,6 +253,14 @@ impl TypeUnifier {
     ///
     /// If any constraint fails, every binding introduced by this call is
     /// removed and the pre-call environment is preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnificationError`] in these cases: error-recovery types cannot establish a valid type equality; named types have different qualified names or nominal identities; two constructors have different numbers of arguments; or when `charge_work` or `dereference` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     pub fn unify(
         &mut self,
         left: &SemanticType,
@@ -293,33 +284,21 @@ impl TypeUnifier {
                 continue;
             }
 
-            if matches!(left, SemanticType::Error)
-                || matches!(right, SemanticType::Error)
-            {
+            if matches!(left, SemanticType::Error) || matches!(right, SemanticType::Error) {
                 self.rollback(&inserted);
                 return Err(UnificationError::ErrorTypeParticipates);
             }
 
             match (left, right) {
-                (SemanticType::Variable(variable), ty)
-                | (ty, SemanticType::Variable(variable)) => {
-                    if let Err(error) =
-                        self.bind(variable, ty, &mut inserted, &mut work_count)
-                    {
+                (SemanticType::Variable(variable), ty) | (ty, SemanticType::Variable(variable)) => {
+                    if let Err(error) = self.bind(variable, &ty, &mut inserted, &mut work_count) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
                 }
 
-                (
-                    SemanticType::Primitive(left),
-                    SemanticType::Primitive(right),
-                ) => {
-                    if let Err(error) = unify_primitive(
-                        left,
-                        right,
-                        &mut work,
-                    ) {
+                (SemanticType::Primitive(left), SemanticType::Primitive(right)) => {
+                    if let Err(error) = unify_primitive(left, right, &mut work) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
@@ -339,37 +318,28 @@ impl TypeUnifier {
                 ) => {
                     if !same_named_identity(
                         &left_name,
-                        &left_id,
+                        left_id.as_ref(),
                         &right_name,
-                        &right_id,
+                        right_id.as_ref(),
                     ) {
                         self.rollback(&inserted);
                         return Err(UnificationError::NamedTypeMismatch {
-                            left: left_name,
-                            right: right_name,
+                            left: Box::new(left_name),
+                            right: Box::new(right_name),
                         });
                     }
 
-                    if let Err(error) = push_pairs(
-                        "named type",
-                        left_args,
-                        right_args,
-                        &mut work,
-                    ) {
+                    if let Err(error) = push_pairs("named type", left_args, right_args, &mut work) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
                 }
 
-                (
-                    SemanticType::Parameter(left),
-                    SemanticType::Parameter(right),
-                ) if left == right => {}
+                (SemanticType::Parameter(left), SemanticType::Parameter(right))
+                    if left == right => {}
 
                 (SemanticType::Tuple(left), SemanticType::Tuple(right)) => {
-                    if let Err(error) =
-                        push_pairs("tuple", left, right, &mut work)
-                    {
+                    if let Err(error) = push_pairs("tuple", left, right, &mut work) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
@@ -385,9 +355,7 @@ impl TypeUnifier {
                         cardinality: right_cardinality,
                     },
                 ) => {
-                    if let Err(error) =
-                        unify_cardinality(&left_cardinality, &right_cardinality)
-                    {
+                    if let Err(error) = unify_cardinality(&left_cardinality, &right_cardinality) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
@@ -417,8 +385,7 @@ impl TypeUnifier {
                         is_async: right_async,
                     },
                 ) => {
-                    if left_async != right_async
-                        || !same_effect_set(&left_effects, &right_effects)
+                    if left_async != right_async || !same_effect_set(&left_effects, &right_effects)
                     {
                         self.rollback(&inserted);
                         return Err(type_mismatch(
@@ -446,9 +413,7 @@ impl TypeUnifier {
                         });
                     }
 
-                    for (left, right) in
-                        left_parameters.into_iter().zip(right_parameters)
-                    {
+                    for (left, right) in left_parameters.into_iter().zip(right_parameters) {
                         if left.mode != right.mode {
                             self.rollback(&inserted);
                             return Err(type_mismatch(
@@ -482,9 +447,7 @@ impl TypeUnifier {
                         lifetime: right_lifetime,
                         referent: right_referent,
                     },
-                ) if left_mutable == right_mutable
-                    && left_lifetime == right_lifetime =>
-                {
+                ) if left_mutable == right_mutable && left_lifetime == right_lifetime => {
                     work.push((*left_referent, *right_referent));
                 }
 
@@ -516,21 +479,14 @@ impl TypeUnifier {
                 }
 
                 (SemanticType::Union(left), SemanticType::Union(right)) => {
-                    if let Err(error) =
-                        push_pairs("union", left, right, &mut work)
-                    {
+                    if let Err(error) = push_pairs("union", left, right, &mut work) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
                 }
 
-                (
-                    SemanticType::Intersection(left),
-                    SemanticType::Intersection(right),
-                ) => {
-                    if let Err(error) =
-                        push_pairs("intersection", left, right, &mut work)
-                    {
+                (SemanticType::Intersection(left), SemanticType::Intersection(right)) => {
+                    if let Err(error) = push_pairs("intersection", left, right, &mut work) {
                         self.rollback(&inserted);
                         return Err(error);
                     }
@@ -659,12 +615,9 @@ impl TypeUnifier {
                         ));
                     }
 
-                    if let Err(error) = push_pairs(
-                        "extension type",
-                        left_arguments,
-                        right_arguments,
-                        &mut work,
-                    ) {
+                    if let Err(error) =
+                        push_pairs("extension type", left_arguments, right_arguments, &mut work)
+                    {
                         self.rollback(&inserted);
                         return Err(error);
                     }
@@ -689,10 +642,11 @@ impl TypeUnifier {
     /// Resolves all currently known substitutions in a type.
     ///
     /// The traversal is iterative. Unbound variables remain variables.
-    pub fn resolve(
-        &self,
-        ty: &SemanticType,
-    ) -> Result<SemanticType, UnificationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnificationError`] in these cases: the caller supplied an invalid operational budget; or when `charge_work`, `rebuild_type` or `dereference` fails.
+    pub fn resolve(&self, ty: &SemanticType) -> Result<SemanticType, UnificationError> {
         let mut frames: Vec<(SemanticType, bool, usize)> = vec![(ty.clone(), false, 0)];
         let mut values: Vec<SemanticType> = Vec::new();
         let mut work_count = 0usize;
@@ -700,7 +654,15 @@ impl TypeUnifier {
         while let Some((current, exiting, child_count)) = frames.pop() {
             self.charge_work(&mut work_count)?;
 
-            if !exiting {
+            if exiting {
+                if values.len() < child_count {
+                    return Err(UnificationError::InvalidConfiguration);
+                }
+
+                let split = values.len() - child_count;
+                let children = values.split_off(split);
+                values.push(rebuild_type(current, children)?);
+            } else {
                 if let SemanticType::Variable(variable) = current {
                     match self.dereference(&SemanticType::Variable(variable))? {
                         SemanticType::Variable(unbound) => {
@@ -720,22 +682,13 @@ impl TypeUnifier {
                 for child in children.into_iter().rev() {
                     frames.push((child, false, 0));
                 }
-            } else {
-                if values.len() < child_count {
-                    return Err(UnificationError::InvalidConfiguration);
-                }
-
-                let split = values.len() - child_count;
-                let children = values.split_off(split);
-                values.push(rebuild_type(current, children)?);
             }
         }
 
-        if values.len() != 1 {
-            return Err(UnificationError::InvalidConfiguration);
+        match (values.pop(), values.is_empty()) {
+            (Some(resolved), true) => Ok(resolved),
+            _ => Err(UnificationError::InvalidConfiguration),
         }
-
-        Ok(values.pop().expect("exactly one resolved type"))
     }
 
     /// Removes every substitution from this inference session.
@@ -743,10 +696,7 @@ impl TypeUnifier {
         self.substitutions.clear();
     }
 
-    fn dereference(
-        &self,
-        ty: &SemanticType,
-    ) -> Result<SemanticType, UnificationError> {
+    fn dereference(&self, ty: &SemanticType) -> Result<SemanticType, UnificationError> {
         let mut current = ty.clone();
         let mut visited = BTreeSet::new();
 
@@ -770,24 +720,24 @@ impl TypeUnifier {
     fn bind(
         &mut self,
         variable: TypeVariableId,
-        ty: SemanticType,
+        ty: &SemanticType,
         inserted: &mut Vec<TypeVariableId>,
         work_count: &mut usize,
     ) -> Result<(), UnificationError> {
-        let ty = self.dereference(&ty)?;
+        let ty = self.dereference(ty)?;
 
         if ty == SemanticType::Variable(variable) {
             return Ok(());
         }
 
         if let Some(existing) = self.substitutions.get(&variable) {
-            return self.unify_existing_binding(variable, existing.clone(), ty, work_count);
+            return self.unify_existing_binding(variable, existing.clone(), ty);
         }
 
         if let Some(found) = self.occurs(variable, &ty, work_count)? {
             return Err(UnificationError::OccursCheck {
                 variable,
-                within: found,
+                within: Box::new(found),
             });
         }
 
@@ -797,19 +747,14 @@ impl TypeUnifier {
     }
 
     fn unify_existing_binding(
-        &mut self,
+        &self,
         variable: TypeVariableId,
         existing: SemanticType,
         incoming: SemanticType,
-        _work_count: &mut usize,
     ) -> Result<(), UnificationError> {
         let resolved = self.dereference(&SemanticType::Variable(variable))?;
-        if resolved == existing {
-            if existing == incoming {
-                Ok(())
-            } else {
-                Err(type_mismatch(existing, incoming))
-            }
+        if resolved == existing && existing == incoming {
+            Ok(())
         } else {
             Err(type_mismatch(existing, incoming))
         }
@@ -855,11 +800,12 @@ impl TypeUnifier {
     }
 
     fn charge_work(&self, work_count: &mut usize) -> Result<(), UnificationError> {
-        *work_count = work_count
-            .checked_add(1)
-            .ok_or(UnificationError::WorkBudgetExceeded {
-                budget: self.config.max_work.unwrap_or(usize::MAX),
-            })?;
+        *work_count =
+            work_count
+                .checked_add(1)
+                .ok_or_else(|| UnificationError::WorkBudgetExceeded {
+                    budget: self.config.max_work.unwrap_or(usize::MAX),
+                })?;
 
         if let Some(budget) = self.config.max_work {
             if *work_count > budget {
@@ -872,14 +818,17 @@ impl TypeUnifier {
 }
 
 fn type_mismatch(left: SemanticType, right: SemanticType) -> UnificationError {
-    UnificationError::TypeMismatch { left, right }
+    UnificationError::TypeMismatch {
+        left: Box::new(left),
+        right: Box::new(right),
+    }
 }
 
 fn same_named_identity(
     left_name: &QualifiedName,
-    left_id: &Option<QualifiedName>,
+    left_id: Option<&QualifiedName>,
     right_name: &QualifiedName,
-    right_id: &Option<QualifiedName>,
+    right_id: Option<&QualifiedName>,
 ) -> bool {
     match (left_id, right_id) {
         (Some(left), Some(right)) => left == right,
@@ -890,10 +839,7 @@ fn same_named_identity(
     }
 }
 
-fn same_effect_set(
-    left: &[QualifiedName],
-    right: &[QualifiedName],
-) -> bool {
+fn same_effect_set(left: &[QualifiedName], right: &[QualifiedName]) -> bool {
     let left: BTreeSet<_> = left.iter().collect();
     let right: BTreeSet<_> = right.iter().collect();
     left == right
@@ -917,10 +863,7 @@ fn push_pairs(
     Ok(())
 }
 
-fn unify_cardinality(
-    left: &Cardinality,
-    right: &Cardinality,
-) -> Result<(), UnificationError> {
+fn unify_cardinality(left: &Cardinality, right: &Cardinality) -> Result<(), UnificationError> {
     if left == right {
         return Ok(());
     }
@@ -929,13 +872,13 @@ fn unify_cardinality(
         (Cardinality::Unspecified, Cardinality::Unspecified) => Ok(()),
         (Cardinality::Known(_), Cardinality::Known(_)) => {
             Err(UnificationError::CardinalityMismatch {
-                left: left.clone(),
-                right: right.clone(),
+                left: Box::new(left.clone()),
+                right: Box::new(right.clone()),
             })
         }
         _ => Err(UnificationError::UnresolvedCardinalityConstraint {
-            left: left.clone(),
-            right: right.clone(),
+            left: Box::new(left.clone()),
+            right: Box::new(right.clone()),
         }),
     }
 }
@@ -1009,14 +952,12 @@ fn unify_float_format(
                 name: right_name,
                 parameters: right_parameters,
             },
-        ) if left_name == right_name => {
-            push_pairs(
-                "floating-point extension",
-                left_parameters,
-                right_parameters,
-                work,
-            )
-        }
+        ) if left_name == right_name => push_pairs(
+            "floating-point extension",
+            left_parameters,
+            right_parameters,
+            work,
+        ),
 
         (left, right) => Err(type_mismatch(
             SemanticType::Primitive(PrimitiveType::Float(left)),
@@ -1031,9 +972,10 @@ fn type_children(ty: &SemanticType) -> Vec<SemanticType> {
         SemanticType::Primitive(PrimitiveType::Complex(inner)) => {
             vec![(**inner).clone()]
         }
-        SemanticType::Primitive(PrimitiveType::Float(
-            FloatFormat::Extension { parameters, .. },
-        )) => parameters.clone(),
+        SemanticType::Primitive(PrimitiveType::Float(FloatFormat::Extension {
+            parameters,
+            ..
+        })) => parameters.clone(),
 
         SemanticType::Named { arguments, .. }
         | SemanticType::Tuple(arguments)
@@ -1061,12 +1003,12 @@ fn type_children(ty: &SemanticType) -> Vec<SemanticType> {
         | SemanticType::Temporal(element) => vec![(**element).clone()],
 
         SemanticType::Function {
-            parameters,
-            result,
-            ..
+            parameters, result, ..
         } => {
-            let mut children: Vec<_> =
-                parameters.iter().map(|parameter| parameter.ty.clone()).collect();
+            let mut children: Vec<_> = parameters
+                .iter()
+                .map(|parameter| parameter.ty.clone())
+                .collect();
             children.push((**result).clone());
             children
         }
@@ -1110,6 +1052,10 @@ fn type_children(ty: &SemanticType) -> Vec<SemanticType> {
 /// Rebuilds a type after its children have been resolved.
 ///
 /// `children` are supplied in the same order returned by `type_children`.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 fn rebuild_type(
     ty: SemanticType,
     children: Vec<SemanticType>,
@@ -1117,7 +1063,9 @@ fn rebuild_type(
     let mut children = children.into_iter();
 
     let next = |children: &mut std::vec::IntoIter<SemanticType>| {
-        children.next().ok_or(UnificationError::InvalidConfiguration)
+        children
+            .next()
+            .ok_or(UnificationError::InvalidConfiguration)
     };
 
     let rebuilt = match ty {
@@ -1125,10 +1073,8 @@ fn rebuild_type(
             SemanticType::Primitive(PrimitiveType::Complex(Box::new(next(&mut children)?)))
         }
 
-        SemanticType::Primitive(PrimitiveType::Float(
-            FloatFormat::Extension { name, .. },
-        )) => {
-            let parameters = children.collect();
+        SemanticType::Primitive(PrimitiveType::Float(FloatFormat::Extension { name, .. })) => {
+            let parameters = children.by_ref().collect();
             SemanticType::Primitive(PrimitiveType::Float(FloatFormat::Extension {
                 name,
                 parameters,
@@ -1142,10 +1088,10 @@ fn rebuild_type(
         } => SemanticType::Named {
             name,
             nominal_id,
-            arguments: children.collect(),
+            arguments: children.by_ref().collect(),
         },
 
-        SemanticType::Tuple(_) => SemanticType::Tuple(children.collect()),
+        SemanticType::Tuple(_) => SemanticType::Tuple(children.by_ref().collect()),
 
         SemanticType::Array { cardinality, .. } => SemanticType::Array {
             element: Box::new(next(&mut children)?),
@@ -1153,21 +1099,11 @@ fn rebuild_type(
         },
 
         SemanticType::Slice(_) => SemanticType::Slice(Box::new(next(&mut children)?)),
-        SemanticType::Optional(_) => {
-            SemanticType::Optional(Box::new(next(&mut children)?))
-        }
-        SemanticType::Quantum(_) => {
-            SemanticType::Quantum(Box::new(next(&mut children)?))
-        }
-        SemanticType::Linear(_) => {
-            SemanticType::Linear(Box::new(next(&mut children)?))
-        }
-        SemanticType::Affine(_) => {
-            SemanticType::Affine(Box::new(next(&mut children)?))
-        }
-        SemanticType::Temporal(_) => {
-            SemanticType::Temporal(Box::new(next(&mut children)?))
-        }
+        SemanticType::Optional(_) => SemanticType::Optional(Box::new(next(&mut children)?)),
+        SemanticType::Quantum(_) => SemanticType::Quantum(Box::new(next(&mut children)?)),
+        SemanticType::Linear(_) => SemanticType::Linear(Box::new(next(&mut children)?)),
+        SemanticType::Affine(_) => SemanticType::Affine(Box::new(next(&mut children)?)),
+        SemanticType::Temporal(_) => SemanticType::Temporal(Box::new(next(&mut children)?)),
 
         SemanticType::Function {
             parameters,
@@ -1212,8 +1148,8 @@ fn rebuild_type(
             error: Box::new(next(&mut children)?),
         },
 
-        SemanticType::Union(_) => SemanticType::Union(children.collect()),
-        SemanticType::Intersection(_) => SemanticType::Intersection(children.collect()),
+        SemanticType::Union(_) => SemanticType::Union(children.by_ref().collect()),
+        SemanticType::Intersection(_) => SemanticType::Intersection(children.by_ref().collect()),
 
         SemanticType::Pi { parameter, .. } => SemanticType::Pi {
             parameter,
@@ -1241,7 +1177,7 @@ fn rebuild_type(
             let constructor = Box::new(next(&mut children)?);
             SemanticType::TypeApplication {
                 constructor,
-                arguments: children.collect(),
+                arguments: children.by_ref().collect(),
             }
         }
 
@@ -1253,7 +1189,7 @@ fn rebuild_type(
         } => SemanticType::Extension {
             namespace,
             name,
-            arguments: children.collect(),
+            arguments: children.by_ref().collect(),
             attributes,
         },
 
@@ -1271,7 +1207,7 @@ fn rebuild_type(
 mod tests {
     use super::*;
     use crate::frontend::semantic::types::ty::{
-        IntegerSignedness, IntegerWidth,
+        IntegerSignedness, IntegerWidth, TypeAttribute, TypeLevelValue,
     };
 
     fn variable(id: u64) -> SemanticType {
@@ -1300,7 +1236,9 @@ mod tests {
     #[test]
     fn resolves_transitive_bindings() {
         let mut unifier = TypeUnifier::new();
-        unifier.unify(&variable(1), &variable(2)).expect("first binding");
+        unifier
+            .unify(&variable(1), &variable(2))
+            .expect("first binding");
         unifier.unify(&variable(2), &int()).expect("second binding");
 
         assert_eq!(unifier.resolve(&variable(1)).expect("resolves"), int());
@@ -1371,10 +1309,8 @@ mod tests {
 
     #[test]
     fn work_budget_is_explicit() {
-        let mut unifier = TypeUnifier::with_config(UnificationConfig {
-            max_work: Some(1),
-        })
-        .expect("valid configuration");
+        let mut unifier = TypeUnifier::with_config(UnificationConfig { max_work: Some(1) })
+            .expect("valid configuration");
 
         assert!(matches!(
             unifier.unify(

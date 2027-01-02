@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -159,9 +158,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirOperationId, HdlirRegionId, HdlirValueId,
-};
+use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirOperationId, HdlirRegionId, HdlirValueId};
 
 use super::blocks::HdlirBlock;
 use super::regions::HdlirRegion;
@@ -187,10 +184,7 @@ impl HdlirControlFlowEdge {
     /// This constructor preserves argument order. It does not establish
     /// that the destination exists or that the supplied arguments are valid.
     #[must_use]
-    pub fn new(
-        target: HdlirBlockId,
-        arguments: Vec<HdlirValueId>,
-    ) -> Self {
+    pub const fn new(target: HdlirBlockId, arguments: Vec<HdlirValueId>) -> Self {
         Self { target, arguments }
     }
 
@@ -208,13 +202,13 @@ impl HdlirControlFlowEdge {
 
     /// Return the number of values supplied along this edge.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Return whether this edge supplies no block arguments.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 }
@@ -243,7 +237,7 @@ impl HdlirControlFlowTerminator {
     /// does not prove that `operation` is a registered terminator or that
     /// the source block declares it as its terminator.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source: HdlirBlockId,
         operation: HdlirOperationId,
         successors: Vec<HdlirControlFlowEdge>,
@@ -275,13 +269,13 @@ impl HdlirControlFlowTerminator {
 
     /// Return the number of outgoing edges.
     #[must_use]
-    pub fn successor_count(&self) -> usize {
+    pub const fn successor_count(&self) -> usize {
         self.successors.len()
     }
 
     /// Return whether the terminator has no outgoing edges.
     #[must_use]
-    pub fn has_no_successors(&self) -> bool {
+    pub const fn has_no_successors(&self) -> bool {
         self.successors.is_empty()
     }
 }
@@ -370,10 +364,7 @@ impl HdlirControlFlowGraph {
 
     /// Find control-flow information for a source block.
     #[must_use]
-    pub fn terminator(
-        &self,
-        source: HdlirBlockId,
-    ) -> Option<&HdlirControlFlowTerminator> {
+    pub fn terminator(&self, source: HdlirBlockId) -> Option<&HdlirControlFlowTerminator> {
         self.terminators.get(&source)
     }
 
@@ -381,9 +372,7 @@ impl HdlirControlFlowGraph {
     ///
     /// This is identity order, not source declaration or execution order.
     /// The order of successor edges inside each record remains unchanged.
-    pub fn terminators(
-        &self,
-    ) -> impl Iterator<Item = &HdlirControlFlowTerminator> {
+    pub fn terminators(&self) -> impl Iterator<Item = &HdlirControlFlowTerminator> {
         self.terminators.values()
     }
 
@@ -446,13 +435,13 @@ impl HdlirControlFlowGraph {
                 ));
             }
 
-            let source_block = blocks.get(&source_id).ok_or_else(|| {
-                HdlirError::MissingEntity {
+            let source_block = blocks
+                .get(&source_id)
+                .ok_or_else(|| HdlirError::MissingEntity {
                     entity_kind: "HDLIR control-flow source block",
                     identity: source_id.to_string(),
                     scope: Some(region.id().to_string()),
-                }
-            })?;
+                })?;
 
             source_block.validate_structure()?;
 
@@ -482,13 +471,14 @@ impl HdlirControlFlowGraph {
                     ));
                 }
 
-                let target_block = blocks.get(&target_id).ok_or_else(|| {
-                    HdlirError::MissingEntity {
-                        entity_kind: "HDLIR control-flow target block",
-                        identity: target_id.to_string(),
-                        scope: Some(region.id().to_string()),
-                    }
-                })?;
+                let target_block =
+                    blocks
+                        .get(&target_id)
+                        .ok_or_else(|| HdlirError::MissingEntity {
+                            entity_kind: "HDLIR control-flow target block",
+                            identity: target_id.to_string(),
+                            scope: Some(region.id().to_string()),
+                        })?;
 
                 target_block.validate_structure()?;
 
@@ -515,21 +505,13 @@ impl HdlirControlFlowGraph {
 mod tests {
     use std::collections::BTreeMap;
 
-    use super::{
-        HdlirControlFlowEdge, HdlirControlFlowGraph,
-        HdlirControlFlowTerminator,
-    };
+    use super::{HdlirControlFlowEdge, HdlirControlFlowGraph, HdlirControlFlowTerminator};
     use crate::hdl::hdlir::errors::HdlirError;
     use crate::hdl::hdlir::ids::{
-        HdlirBlockId, HdlirOperationId, HdlirRegionId, HdlirTypeId,
-        HdlirValueId,
+        HdlirBlockId, HdlirOperationId, HdlirRegionId, HdlirTypeId, HdlirValueId,
     };
-    use crate::hdl::hdlir::ir::blocks::{
-        HdlirBlock, HdlirBlockArgument,
-    };
-    use crate::hdl::hdlir::ir::regions::{
-        HdlirRegion, HdlirRegionKind,
-    };
+    use crate::hdl::hdlir::ir::blocks::{HdlirBlock, HdlirBlockArgument};
+    use crate::hdl::hdlir::ir::regions::{HdlirRegion, HdlirRegionKind};
 
     fn block_id(raw: u128) -> HdlirBlockId {
         HdlirBlockId::new(raw).expect("non-zero block ID")
@@ -582,7 +564,10 @@ mod tests {
     fn block_map(
         blocks: impl IntoIterator<Item = HdlirBlock>,
     ) -> BTreeMap<HdlirBlockId, HdlirBlock> {
-        blocks.into_iter().map(|block| (block.id(), block)).collect()
+        blocks
+            .into_iter()
+            .map(|block| (block.id(), block))
+            .collect()
     }
 
     fn edge(target: u128, arguments: &[u128]) -> HdlirControlFlowEdge {
@@ -597,20 +582,12 @@ mod tests {
         operation: u128,
         successors: Vec<HdlirControlFlowEdge>,
     ) -> HdlirControlFlowTerminator {
-        HdlirControlFlowTerminator::new(
-            block_id(source),
-            operation_id(operation),
-            successors,
-        )
+        HdlirControlFlowTerminator::new(block_id(source), operation_id(operation), successors)
     }
 
     #[test]
     fn preserves_successor_and_argument_order() {
-        let term = terminator(
-            1,
-            10,
-            vec![edge(3, &[8, 2]), edge(2, &[5])],
-        );
+        let term = terminator(1, 10, vec![edge(3, &[8, 2]), edge(2, &[5])]);
 
         assert_eq!(term.source(), block_id(1));
         assert_eq!(term.operation(), operation_id(10));
@@ -625,11 +602,7 @@ mod tests {
 
     #[test]
     fn permits_multiple_edges_to_the_same_target() {
-        let term = terminator(
-            1,
-            10,
-            vec![edge(2, &[3]), edge(2, &[4])],
-        );
+        let term = terminator(1, 10, vec![edge(2, &[3]), edge(2, &[4])]);
 
         assert_eq!(term.successor_count(), 2);
         assert_eq!(term.successors()[0].target(), block_id(2));
@@ -648,9 +621,8 @@ mod tests {
 
     #[test]
     fn constructs_an_empty_graph() {
-        let graph =
-            HdlirControlFlowGraph::new(region_id(1), Vec::new())
-                .expect("empty graph is representable");
+        let graph = HdlirControlFlowGraph::new(region_id(1), Vec::new())
+            .expect("empty graph is representable");
 
         assert!(graph.is_empty());
         assert_eq!(graph.terminator_count(), 0);
@@ -661,10 +633,7 @@ mod tests {
     fn rejects_duplicate_source_blocks() {
         let result = HdlirControlFlowGraph::new(
             region_id(1),
-            vec![
-                terminator(2, 10, Vec::new()),
-                terminator(2, 11, Vec::new()),
-            ],
+            vec![terminator(2, 10, Vec::new()), terminator(2, 11, Vec::new())],
         );
 
         assert!(matches!(
@@ -680,10 +649,7 @@ mod tests {
     fn rejects_duplicate_terminator_operation_ids() {
         let result = HdlirControlFlowGraph::new(
             region_id(1),
-            vec![
-                terminator(2, 10, Vec::new()),
-                terminator(3, 10, Vec::new()),
-            ],
+            vec![terminator(2, 10, Vec::new()), terminator(3, 10, Vec::new())],
         );
 
         assert!(matches!(
@@ -704,24 +670,18 @@ mod tests {
             block(2, vec![argument(20, 1)], vec![], None),
         ]);
 
-        let graph = HdlirControlFlowGraph::new(
-            region_id(1),
-            vec![terminator(1, 10, vec![edge(2, &[30])])],
-        )
-        .expect("valid graph");
+        let graph =
+            HdlirControlFlowGraph::new(region_id(1), vec![terminator(1, 10, vec![edge(2, &[30])])])
+                .expect("valid graph");
 
-        assert!(
-            graph.validate_against_region(&region, &blocks).is_ok()
-        );
+        assert!(graph.validate_against_region(&region, &blocks).is_ok());
     }
 
     #[test]
     fn rejects_a_region_identity_mismatch() {
         let region = region(2, &[1]);
         let blocks = block_map([block(1, Vec::new(), vec![], None)]);
-        let graph =
-            HdlirControlFlowGraph::new(region_id(1), Vec::new())
-                .expect("valid graph");
+        let graph = HdlirControlFlowGraph::new(region_id(1), Vec::new()).expect("valid graph");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -736,9 +696,7 @@ mod tests {
     fn rejects_a_missing_region_block_definition() {
         let region = region(1, &[1, 2]);
         let blocks = block_map([block(1, Vec::new(), vec![], None)]);
-        let graph =
-            HdlirControlFlowGraph::new(region_id(1), Vec::new())
-                .expect("valid graph");
+        let graph = HdlirControlFlowGraph::new(region_id(1), Vec::new()).expect("valid graph");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -756,11 +714,8 @@ mod tests {
             block(1, Vec::new(), vec![], None),
             block(2, Vec::new(), vec![10], Some(10)),
         ]);
-        let graph = HdlirControlFlowGraph::new(
-            region_id(1),
-            vec![terminator(2, 10, Vec::new())],
-        )
-        .expect("graph records are locally unique");
+        let graph = HdlirControlFlowGraph::new(region_id(1), vec![terminator(2, 10, Vec::new())])
+            .expect("graph records are locally unique");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -778,11 +733,9 @@ mod tests {
             block(1, Vec::new(), vec![10], Some(10)),
             block(2, Vec::new(), vec![], None),
         ]);
-        let graph = HdlirControlFlowGraph::new(
-            region_id(1),
-            vec![terminator(1, 10, vec![edge(2, &[])])],
-        )
-        .expect("graph records are locally unique");
+        let graph =
+            HdlirControlFlowGraph::new(region_id(1), vec![terminator(1, 10, vec![edge(2, &[])])])
+                .expect("graph records are locally unique");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -796,13 +749,9 @@ mod tests {
     #[test]
     fn rejects_a_terminator_that_disagrees_with_the_source_block() {
         let region = region(1, &[1]);
-        let blocks =
-            block_map([block(1, Vec::new(), vec![10], Some(10))]);
-        let graph = HdlirControlFlowGraph::new(
-            region_id(1),
-            vec![terminator(1, 11, Vec::new())],
-        )
-        .expect("graph records are locally unique");
+        let blocks = block_map([block(1, Vec::new(), vec![10], Some(10))]);
+        let graph = HdlirControlFlowGraph::new(region_id(1), vec![terminator(1, 11, Vec::new())])
+            .expect("graph records are locally unique");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -820,11 +769,9 @@ mod tests {
             block(1, Vec::new(), vec![10], Some(10)),
             block(2, vec![argument(20, 1)], vec![], None),
         ]);
-        let graph = HdlirControlFlowGraph::new(
-            region_id(1),
-            vec![terminator(1, 10, vec![edge(2, &[])])],
-        )
-        .expect("graph records are locally unique");
+        let graph =
+            HdlirControlFlowGraph::new(region_id(1), vec![terminator(1, 10, vec![edge(2, &[])])])
+                .expect("graph records are locally unique");
 
         assert!(matches!(
             graph.validate_against_region(&region, &blocks),
@@ -860,8 +807,6 @@ mod tests {
         )
         .expect("maximum non-zero IDs are representable");
 
-        assert!(
-            graph.validate_against_region(&region, &blocks).is_ok()
-        );
+        assert!(graph.validate_against_region(&region, &blocks).is_ok());
     }
 }

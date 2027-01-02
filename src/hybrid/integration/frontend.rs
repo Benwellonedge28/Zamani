@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -210,17 +209,11 @@ pub fn adapt_hybrid_region<'source, A>(
 where
     A: HybridAstAdapter,
 {
-    let region = parse_hybrid_region(tokens)
-        .map_err(HybridFrontendIntegrationError::Syntax)?;
+    let region = parse_hybrid_region(tokens).map_err(HybridFrontendIntegrationError::Syntax)?;
 
     let visible_tokens: Vec<&Token<'source>> = tokens
         .iter()
-        .filter(|token| {
-            matches!(
-                token.channel(),
-                TokenChannel::Default | TokenChannel::Error
-            )
-        })
+        .filter(|token| matches!(token.channel(), TokenChannel::Default | TokenChannel::Error))
         .collect();
 
     validate_token_mappings(&region, visible_tokens.len())?;
@@ -245,14 +238,12 @@ fn validate_token_mappings<E>(
         // Empty element ranges are not valid parser output: every accepted
         // element must correspond to at least one visible token.
         if range.start >= range.end || range.end > visible_token_count {
-            return Err(
-                HybridFrontendIntegrationError::InvalidTokenMapping {
-                    element_index,
-                    range_start: range.start,
-                    range_end: range.end,
-                    visible_token_count,
-                },
-            );
+            return Err(HybridFrontendIntegrationError::InvalidTokenMapping {
+                element_index,
+                range_start: range.start,
+                range_end: range.end,
+                visible_token_count,
+            });
         }
     }
 

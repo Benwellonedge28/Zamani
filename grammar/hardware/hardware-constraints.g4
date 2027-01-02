@@ -386,7 +386,7 @@
  * ============================================================================
  */
 
-parser grammar ZamaniHardwareConstraintsParser;
+parser grammar ZamaniHardwareConstraintsAlternative;
 
 options {
     tokenVocab = ZamaniTokens;

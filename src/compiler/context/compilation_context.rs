@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -192,16 +191,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use crate::compiler::configuration::budget::{
-    BudgetDimension,
-    BudgetError,
-    BudgetTracker,
-    CompilationBudget,
+    BudgetDimension, BudgetError, BudgetTracker, CompilationBudget,
 };
 
 use crate::compiler::configuration::config::{
-    validate_compiler_config,
-    ConfigurationError,
-    ConfigurationValidationMode,
+    validate_compiler_config, ConfigurationError, ConfigurationValidationMode,
 };
 
 use crate::compiler_types::CompilerConfig;
@@ -287,18 +281,13 @@ pub enum SourceIdentityError {
 }
 
 impl fmt::Display for SourceIdentityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => formatter.write_str(
-                "source identity requires a non-empty logical name",
-            ),
+            Self::EmptyName => {
+                formatter.write_str("source identity requires a non-empty logical name")
+            }
 
-            Self::InvalidName => formatter.write_str(
-                "source identity contains control characters",
-            ),
+            Self::InvalidName => formatter.write_str("source identity contains control characters"),
         }
     }
 }
@@ -307,9 +296,7 @@ impl Error for SourceIdentityError {}
 
 impl SourceIdentity {
     /// Creates an identity for an in-memory source unit.
-    pub fn new(
-        logical_name: impl Into<Arc<str>>,
-    ) -> Result<Self, SourceIdentityError> {
+    pub fn new(logical_name: impl Into<Arc<str>>) -> Result<Self, SourceIdentityError> {
         Self::with_origin(logical_name, SourceOrigin::InMemory)
     }
 
@@ -341,17 +328,14 @@ impl SourceIdentity {
     ///
     /// The display name is descriptive metadata. It is not used
     /// to reopen or identify the original filesystem object.
-    pub fn from_path(
-        path: impl Into<PathBuf>,
-    ) -> Result<Self, SourceIdentityError> {
+    pub fn from_path(path: impl Into<PathBuf>) -> Result<Self, SourceIdentityError> {
         let path = path.into();
 
         if path.as_os_str().is_empty() {
             return Err(SourceIdentityError::EmptyName);
         }
 
-        let logical_name: Arc<str> =
-            Arc::from(path.display().to_string());
+        let logical_name: Arc<str> = Arc::from(path.display().to_string());
 
         Self::validate_logical_name(&logical_name)?;
 
@@ -363,16 +347,12 @@ impl SourceIdentity {
     }
 
     /// Creates an identity for compiler-generated source.
-    pub fn generated(
-        logical_name: impl Into<Arc<str>>,
-    ) -> Result<Self, SourceIdentityError> {
+    pub fn generated(logical_name: impl Into<Arc<str>>) -> Result<Self, SourceIdentityError> {
         Self::with_origin(logical_name, SourceOrigin::Generated)
     }
 
     /// Validates a logical source name.
-    fn validate_logical_name(
-        logical_name: &str,
-    ) -> Result<(), SourceIdentityError> {
+    fn validate_logical_name(logical_name: &str) -> Result<(), SourceIdentityError> {
         if logical_name.trim().is_empty() {
             return Err(SourceIdentityError::EmptyName);
         }
@@ -513,10 +493,7 @@ pub enum ContextError {
 }
 
 impl fmt::Display for ContextError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Configuration(error) => {
                 write!(
@@ -526,24 +503,14 @@ impl fmt::Display for ContextError {
             }
 
             Self::Budget(error) => {
-                write!(
-                    formatter,
-                    "compilation-context budget error: {error}"
-                )
+                write!(formatter, "compilation-context budget error: {error}")
             }
 
             Self::SourceIdentity(error) => {
-                write!(
-                    formatter,
-                    "compilation-context source error: {error}"
-                )
+                write!(formatter, "compilation-context source error: {error}")
             }
 
-            Self::Cancelled => {
-                formatter.write_str(
-                    "compilation has been cancelled",
-                )
-            }
+            Self::Cancelled => formatter.write_str("compilation has been cancelled"),
         }
     }
 }
@@ -624,9 +591,7 @@ impl CompilationContext {
     ///
     /// This constructor does not discover hardware, select a backend,
     /// allocate resources or execute compilation.
-    pub fn new(
-        config: CompilerConfig,
-    ) -> Result<Self, ContextError> {
+    pub fn new(config: CompilerConfig) -> Result<Self, ContextError> {
         CompilationContextBuilder::new(config).build()
     }
 
@@ -743,10 +708,7 @@ impl CompilationContext {
     /// This is suitable for multi-file compilation and parallel
     /// compilation units.
     #[must_use]
-    pub fn for_additional_source(
-        &self,
-        source: SourceIdentity,
-    ) -> Self {
+    pub fn for_additional_source(&self, source: SourceIdentity) -> Self {
         Self {
             inner: Arc::new(CompilationContextInner {
                 config: Arc::clone(&self.inner.config),
@@ -829,20 +791,14 @@ impl CompilationContextBuilder {
 
     /// Associates a source identity with the context.
     #[must_use]
-    pub fn source(
-        mut self,
-        source: SourceIdentity,
-    ) -> Self {
+    pub fn source(mut self, source: SourceIdentity) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Associates an optional source identity with the context.
     #[must_use]
-    pub fn optional_source(
-        mut self,
-        source: Option<SourceIdentity>,
-    ) -> Self {
+    pub fn optional_source(mut self, source: Option<SourceIdentity>) -> Self {
         self.source = source;
         self
     }
@@ -854,10 +810,7 @@ impl CompilationContextBuilder {
     /// The budget controls compiler-accounted work. It does not
     /// allocate or reserve physical resources.
     #[must_use]
-    pub fn budget(
-        mut self,
-        budget: CompilationBudget,
-    ) -> Self {
+    pub fn budget(mut self, budget: CompilationBudget) -> Self {
         self.budget = budget;
         self.shared_budget = None;
         self
@@ -871,10 +824,7 @@ impl CompilationContextBuilder {
     /// This supports multiple independently constructed context
     /// consumers participating in one compilation operation.
     #[must_use]
-    pub fn shared_budget_tracker(
-        mut self,
-        tracker: BudgetTracker,
-    ) -> Self {
+    pub fn shared_budget_tracker(mut self, tracker: BudgetTracker) -> Self {
         self.shared_budget = Some(tracker);
         self
     }
@@ -884,10 +834,7 @@ impl CompilationContextBuilder {
     /// This allows API sessions, orchestration and independently
     /// constructed context consumers to share cancellation.
     #[must_use]
-    pub fn cancellation_token(
-        mut self,
-        cancellation: CancellationToken,
-    ) -> Self {
+    pub fn cancellation_token(mut self, cancellation: CancellationToken) -> Self {
         self.cancellation = cancellation;
         self
     }
@@ -900,10 +847,7 @@ impl CompilationContextBuilder {
     /// Production validation applies the restrictions defined by
     /// the canonical configuration subsystem.
     #[must_use]
-    pub fn validation_mode(
-        mut self,
-        mode: ConfigurationValidationMode,
-    ) -> Self {
+    pub fn validation_mode(mut self, mode: ConfigurationValidationMode) -> Self {
         self.validation_mode = mode;
         self
     }
@@ -911,9 +855,7 @@ impl CompilationContextBuilder {
     /// Requires production configuration validation.
     #[must_use]
     pub fn production_validation(self) -> Self {
-        self.validation_mode(
-            ConfigurationValidationMode::Production,
-        )
+        self.validation_mode(ConfigurationValidationMode::Production)
     }
 
     /// Builds the immutable compilation context.
@@ -934,10 +876,7 @@ impl CompilationContextBuilder {
     /// An already-cancelled token is preserved. The caller can
     /// observe it through check_cancelled().
     pub fn build(self) -> Result<CompilationContext, ContextError> {
-        validate_compiler_config(
-            &self.config,
-            self.validation_mode,
-        )?;
+        validate_compiler_config(&self.config, self.validation_mode)?;
 
         let budget = match self.shared_budget {
             Some(tracker) => tracker,
@@ -965,21 +904,13 @@ impl CompilationContextBuilder {
 mod tests {
     use super::*;
 
-    use crate::compiler::configuration::budget::{
-        BudgetDimension,
-        BudgetLimit,
-    };
+    use crate::compiler::configuration::budget::{BudgetDimension, BudgetLimit};
 
-    use crate::compiler_types::{
-        CompilationTarget,
-        OptimizationLevel,
-    };
+    use crate::compiler_types::{CompilationTarget, OptimizationLevel};
 
     fn test_config() -> CompilerConfig {
         CompilerConfig {
-            target: CompilationTarget::UniversalIRExport(
-                "portable-ir".to_owned(),
-            ),
+            target: CompilationTarget::UniversalIRExport("portable-ir".to_owned()),
             opt_level: OptimizationLevel::Basic,
             debug_info: true,
             verify: true,
@@ -989,25 +920,19 @@ mod tests {
     }
 
     fn test_dimension() -> BudgetDimension {
-        BudgetDimension::new(
-            "compiler_work",
-            "units",
-        )
-        .expect("test budget dimension should be valid")
+        BudgetDimension::new("compiler_work", "units")
+            .expect("test budget dimension should be valid")
     }
 
     #[test]
     fn context_preserves_existing_configuration() {
         let config = test_config();
 
-        let context = CompilationContext::new(config.clone())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(config.clone()).expect("context construction should succeed");
 
         assert_eq!(context.config().target, config.target);
-        assert_eq!(
-            context.config().opt_level,
-            OptimizationLevel::Basic
-        );
+        assert_eq!(context.config().opt_level, OptimizationLevel::Basic);
 
         assert!(context.config().verify);
         assert!(context.config().parallel);
@@ -1015,93 +940,62 @@ mod tests {
 
     #[test]
     fn context_shares_configuration_between_clones() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
         let clone = context.clone();
 
-        assert!(
-            Arc::ptr_eq(
-                &context.shared_config(),
-                &clone.shared_config()
-            )
-        );
+        assert!(Arc::ptr_eq(
+            &context.shared_config(),
+            &clone.shared_config()
+        ));
     }
 
     #[test]
     fn context_defaults_to_unlimited_budget() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
-        assert!(
-            context
-                .budget_tracker()
-                .budget()
-                .is_unlimited()
-        );
+        assert!(context.budget_tracker().budget().is_unlimited());
     }
 
     #[test]
     fn context_preserves_source_identity() {
-        let source = SourceIdentity::new(
-            "examples/hybrid.zm",
-        )
-        .expect("source identity should be valid");
+        let source =
+            SourceIdentity::new("examples/hybrid.zm").expect("source identity should be valid");
 
-        let context = CompilationContext::for_source(
-            test_config(),
-            source.clone(),
-        )
-        .expect("context construction should succeed");
+        let context = CompilationContext::for_source(test_config(), source.clone())
+            .expect("context construction should succeed");
 
         assert_eq!(context.source(), Some(&source));
     }
 
     #[test]
     fn filesystem_source_identity_does_not_require_io() {
-        let source = SourceIdentity::from_path(
-            "examples/classical.zm",
-        )
-        .expect("path identity should be valid");
+        let source = SourceIdentity::from_path("examples/classical.zm")
+            .expect("path identity should be valid");
 
         assert!(source.is_filesystem_backed());
 
-        assert_eq!(
-            source.origin(),
-            SourceOrigin::Filesystem
-        );
+        assert_eq!(source.origin(), SourceOrigin::Filesystem);
 
-        assert_eq!(
-            source.path(),
-            Some(Path::new("examples/classical.zm"))
-        );
+        assert_eq!(source.path(), Some(Path::new("examples/classical.zm")));
     }
 
     #[test]
     fn generated_source_identity_is_supported() {
-        let source = SourceIdentity::generated(
-            "generated/module.zm",
-        )
-        .expect("generated source identity should be valid");
+        let source = SourceIdentity::generated("generated/module.zm")
+            .expect("generated source identity should be valid");
 
-        assert_eq!(
-            source.origin(),
-            SourceOrigin::Generated
-        );
+        assert_eq!(source.origin(), SourceOrigin::Generated);
     }
 
     #[test]
     fn unspecified_source_origin_is_supported() {
-        let source = SourceIdentity::with_origin(
-            "module.zm",
-            SourceOrigin::Unspecified,
-        )
-        .expect("source identity should be valid");
+        let source = SourceIdentity::with_origin("module.zm", SourceOrigin::Unspecified)
+            .expect("source identity should be valid");
 
-        assert_eq!(
-            source.origin(),
-            SourceOrigin::Unspecified
-        );
+        assert_eq!(source.origin(), SourceOrigin::Unspecified);
     }
 
     #[test]
@@ -1122,21 +1016,16 @@ mod tests {
 
     #[test]
     fn source_identity_supports_unicode() {
-        let source = SourceIdentity::new(
-            "examples/计算/程序.zm",
-        )
-        .expect("Unicode source identity should be supported");
+        let source = SourceIdentity::new("examples/计算/程序.zm")
+            .expect("Unicode source identity should be supported");
 
-        assert_eq!(
-            source.logical_name(),
-            "examples/计算/程序.zm"
-        );
+        assert_eq!(source.logical_name(), "examples/计算/程序.zm");
     }
 
     #[test]
     fn cancellation_is_shared_between_context_clones() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
         let clone = context.clone();
 
@@ -1194,18 +1083,11 @@ mod tests {
     fn budget_accounting_is_shared_between_context_clones() {
         let dimension = test_dimension();
 
-        let budget = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(100));
 
-        let context = CompilationContext::with_budget(
-            test_config(),
-            None,
-            budget,
-        )
-        .expect("context construction should succeed");
+        let context = CompilationContext::with_budget(test_config(), None, budget)
+            .expect("context construction should succeed");
 
         let clone = context.clone();
 
@@ -1226,11 +1108,8 @@ mod tests {
     fn independently_constructed_contexts_can_share_budget() {
         let dimension = test_dimension();
 
-        let budget = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(100));
 
         let tracker = BudgetTracker::new(budget);
 
@@ -1261,18 +1140,11 @@ mod tests {
     fn budget_exhaustion_is_reported() {
         let dimension = test_dimension();
 
-        let budget = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(10),
-            );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(10));
 
-        let context = CompilationContext::with_budget(
-            test_config(),
-            None,
-            budget,
-        )
-        .expect("context construction should succeed");
+        let context = CompilationContext::with_budget(test_config(), None, budget)
+            .expect("context construction should succeed");
 
         context
             .consume_budget(dimension.clone(), 10)
@@ -1280,18 +1152,15 @@ mod tests {
 
         let result = context.consume_budget(dimension, 1);
 
-        assert!(matches!(
-            result,
-            Err(ContextError::Budget(_))
-        ));
+        assert!(matches!(result, Err(ContextError::Budget(_))));
     }
 
     #[test]
     fn cancellation_prevents_new_budget_consumption() {
         let dimension = test_dimension();
 
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
         context.cancellation_token().cancel();
 
@@ -1305,21 +1174,13 @@ mod tests {
     fn additional_source_context_shares_budget() {
         let dimension = test_dimension();
 
-        let budget = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(100));
 
-        let context = CompilationContext::with_budget(
-            test_config(),
-            None,
-            budget,
-        )
-        .expect("context construction should succeed");
+        let context = CompilationContext::with_budget(test_config(), None, budget)
+            .expect("context construction should succeed");
 
-        let source = SourceIdentity::new("module_b.zm")
-            .expect("source identity should be valid");
+        let source = SourceIdentity::new("module_b.zm").expect("source identity should be valid");
 
         let child = context.for_additional_source(source);
 
@@ -1338,11 +1199,10 @@ mod tests {
 
     #[test]
     fn additional_source_context_shares_cancellation() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
-        let source = SourceIdentity::new("module_b.zm")
-            .expect("source identity should be valid");
+        let source = SourceIdentity::new("module_b.zm").expect("source identity should be valid");
 
         let child = context.for_additional_source(source);
 
@@ -1353,23 +1213,16 @@ mod tests {
 
     #[test]
     fn additional_source_context_preserves_configuration() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
-        let source = SourceIdentity::new("module_b.zm")
-            .expect("source identity should be valid");
+        let source = SourceIdentity::new("module_b.zm").expect("source identity should be valid");
 
         let child = context.for_additional_source(source);
 
-        assert_eq!(
-            child.config().target,
-            context.config().target
-        );
+        assert_eq!(child.config().target, context.config().target);
 
-        assert_eq!(
-            child.config().opt_level,
-            context.config().opt_level
-        );
+        assert_eq!(child.config().opt_level, context.config().opt_level);
     }
 
     #[test]
@@ -1383,10 +1236,7 @@ mod tests {
             .production_validation()
             .build();
 
-        assert!(matches!(
-            result,
-            Err(ContextError::Configuration(_))
-        ));
+        assert!(matches!(result, Err(ContextError::Configuration(_))));
     }
 
     #[test]
@@ -1399,10 +1249,7 @@ mod tests {
         let context = CompilationContext::new(config)
             .expect("standard validation should preserve compatibility");
 
-        assert_eq!(
-            context.config().opt_level,
-            OptimizationLevel::UltraAGI
-        );
+        assert_eq!(context.config().opt_level, OptimizationLevel::UltraAGI);
     }
 
     #[test]
@@ -1416,21 +1263,15 @@ mod tests {
 
     #[test]
     fn context_cloning_is_inexpensive() {
-        let context = CompilationContext::new(test_config())
-            .expect("context construction should succeed");
+        let context =
+            CompilationContext::new(test_config()).expect("context construction should succeed");
 
         let clone = context.clone();
 
-        assert_eq!(
-            context.context_reference_count(),
-            2
-        );
+        assert_eq!(context.context_reference_count(), 2);
 
         drop(clone);
 
-        assert_eq!(
-            context.context_reference_count(),
-            1
-        );
+        assert_eq!(context.context_reference_count(), 1);
     }
 }

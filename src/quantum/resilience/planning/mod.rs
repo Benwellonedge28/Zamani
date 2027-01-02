@@ -12,9 +12,11 @@
 //!
 //! Planning answers:
 //!
-//!     "Given the current incident, diagnosis, policy, capabilities,
-//!      execution state, history and verification requirements, what
-//!      recovery/adaptation plans are permissible candidates?"
+//! ```text
+//! "Given the current incident, diagnosis, policy, capabilities,
+//!  execution state, history and verification requirements, what
+//!  recovery/adaptation plans are permissible candidates?"
+//! ```
 //!
 //! This module ONLY composes the planning contracts.
 //!
@@ -110,12 +112,14 @@
 //!
 //! No planning module may encode assumptions such as:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     retry_count = 3
-//!     physical_qubit = 5
-//!     backend = "specific-provider"
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! retry_count = 3
+//! physical_qubit = 5
+//! backend = "specific-provider"
+//! ```
 //!
 //! Resource quantities, capabilities, budgets and constraints must come from
 //! authoritative runtime, hardware, policy and resource-model contracts.
@@ -153,7 +157,9 @@
 //!
 //! For example:
 //!
-//!     hardware -> resilience::planning::Planner
+//! ```text
+//! hardware -> resilience::planning::Planner
+//! ```
 //!
 //! is architecturally undesirable.
 //!
@@ -284,7 +290,9 @@
 //!
 //! Consumers should normally prefer:
 //!
-//!     quantum::resilience::planning::Planner
+//! ```text
+//! quantum::resilience::planning::Planner
+//! ```
 //!
 //! rather than depending on internal module paths when a type is part of the
 //! public planning API.
@@ -294,11 +302,15 @@
 //!
 //! This gives Zamani both:
 //!
-//!     fine-grained integration
+//! ```text
+//! fine-grained integration
+//! ```
 //!
 //! and:
 //!
-//!     a stable planning namespace.
+//! ```text
+//! a stable planning namespace.
+//! ```
 //!
 //! =============================================================================
 //! Safety boundary
@@ -308,40 +320,48 @@
 //!
 //! The lifecycle MUST conceptually remain:
 //!
-//!     evidence
-//!       |
-//!       v
-//!     diagnosis
-//!       |
-//!       v
-//!     policy
-//!       |
-//!       v
-//!     planning
-//!       |
-//!       v
-//!     feasibility / authorization
-//!       |
-//!       v
-//!     adaptation / recovery / mitigation
-//!       |
-//!       v
-//!     verification
-//!       |
-//!       v
-//!     acceptance
+//! ```text
+//! evidence
+//!   |
+//!   v
+//! diagnosis
+//!   |
+//!   v
+//! policy
+//!   |
+//!   v
+//! planning
+//!   |
+//!   v
+//! feasibility / authorization
+//!   |
+//!   v
+//! adaptation / recovery / mitigation
+//!   |
+//!   v
+//! verification
+//!   |
+//!   v
+//! acceptance
+//! ```
 //!
 //! No caller may infer:
 //!
-//!     selected plan == safe plan
+//! ```text
+//! selected plan == safe plan
+//! ```
 //!
 //! or:
 //!
-//!     feasible plan == authorized plan
+//! ```text
+//! feasible plan == authorized plan
+//! ```
 //!
 //! or:
 //!
-//!     ranked plan == verified result
+//! ```text
+//! ranked plan == verified result
+//! ```
 //!
 //! Those are separate gates by design.
 //!
@@ -396,11 +416,15 @@
 //! Planning code that needs to identify individual quantum resources MUST use
 //! the canonical repository identity types exposed under:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! In particular, planning modules must not create a local replacement such as:
 //!
-//!     struct QubitId(...);
+//! ```text
+//! struct QubitId(...);
+//! ```
 //!
 //! `mod.rs` intentionally does not import QubitId because the namespace
 //! composition layer does not manipulate individual qubits.
@@ -411,7 +435,9 @@
 //!
 //! Planning types may be serialized by:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! The planning namespace itself does not implement persistence.
 //!
@@ -469,7 +495,9 @@
 //!
 //! The parent resilience module should expose this namespace through:
 //!
-//!     pub mod planning;
+//! ```text
+//! pub mod planning;
+//! ```
 //!
 //! The parent module should not duplicate these declarations or re-export
 //! individual planning implementation details unless deliberately defining the
@@ -481,12 +509,16 @@
 //!
 //! `src/quantum/mod.rs` should expose the resilience subsystem:
 //!
-//!     pub mod resilience;
+//! ```text
+//! pub mod resilience;
+//! ```
 //!
 //! Planning must not be independently registered at the top-level quantum
 //! namespace. Its canonical path is:
 //!
-//!     crate::quantum::resilience::planning
+//! ```text
+//! crate::quantum::resilience::planning
+//! ```
 //!
 //! =============================================================================
 //! Rust compatibility
@@ -540,13 +572,7 @@ pub mod planner;
 
 // Action contract.
 pub use action::{
-    ActionKind,
-    ActionPriority,
-    ActionPrecondition,
-    ActionScope,
-    ExpectedEffect,
-    RecoveryAction,
-    RecoveryActionKind,
+    ActionKind, ActionPrecondition, ActionPriority, ActionScope, ExpectedEffect, RecoveryAction,
     ResourceId,
 };
 
@@ -555,57 +581,28 @@ pub use action::{
 // Re-export only types that are part of the actual cost module's public
 // contract. The concrete module remains authoritative if additional cost
 // dimensions are added later.
-pub use cost::{
-    CostModel,
-    CostVector,
-};
+pub use cost::{CostEstimator, CostVector, PlanCost};
 
 // Feasibility contract.
-pub use feasibility::{
-    FeasibilityChecker,
-    FeasibilityResult,
-    FeasibilityStatus,
-};
+pub use feasibility::FeasibilityResult;
 
 // Ranking contract.
 //
 // The ranking module deliberately owns candidate/ranking types so plan.rs does
 // not become coupled to the ranking implementation.
 pub use ranking::{
-    CandidateId,
-    FeasibilityClass,
-    FixedScore,
-    RankedCandidate,
-    RankingCandidate,
-    RankingEngine,
-    RankingError,
-    RankingObjective,
-    RankingPolicy,
+    CandidateId, FeasibilityClass, FixedScore, RankedCandidate, RankingCandidate, RankingEngine,
+    RankingError, RankingObjective, RankingPolicy,
 };
 
 // Plan contract.
-pub use plan::{
-    PlanId,
-    PlanState,
-    PlanVersion,
-    RecoveryPlan,
-};
+pub use plan::{PlanId, PlanState, PlanVersion, RecoveryPlan};
 
 // Planner state contract.
-pub use planner_state::{
-    PlannerState,
-};
+pub use planner_state::PlannerState;
 
 // Planner orchestration contract.
-pub use planner::{
-    Planner,
-    PlannerConfig,
-    PlannerError,
-    PlannerErrorKind,
-    PlannerInput,
-    PlannerOutcome,
-    PlannerReason,
-};
+pub use planner::{Planner, PlannerConfig, PlannerError, PlannerInput};
 
 // =============================================================================
 // Namespace-level invariants
@@ -615,8 +612,7 @@ pub use planner::{
 ///
 /// This is intentionally a namespace-level identifier and is not a replacement
 /// for the schema identifiers owned by action/cost/ranking/plan/state modules.
-pub const PLANNING_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.planning";
+pub const PLANNING_SCHEMA_ID: &str = "zamani.quantum.resilience.planning";
 
 /// Current semantic version of the planning namespace.
 ///

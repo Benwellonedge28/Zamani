@@ -425,9 +425,9 @@
 // These are aliases to the authoritative implementations in `quantum::ir`.
 //
 // We intentionally use explicit `pub use` rather than creating:
-// 
+//
 //     pub mod qubit { ... }
-// 
+//
 // with duplicated implementations.
 //
 // This guarantees that:
@@ -440,74 +440,65 @@
 //
 // refer to exactly the same Rust type.
 
-/// Canonical logical and physical qubit identity.
-///
-/// The implementation remains owned by `quantum::ir::qubit`.
-pub use super::qubit;
-
 /// Canonical logical/physical qubit types.
 ///
 /// This explicit re-export makes the most important quantum identity types
 /// directly available from `quantum::ir::quantum`.
-pub use super::qubit::{
-    validate_qubits,
-    validate_unique_qubits,
-    PhysicalQubitId,
-    Qubit,
-    QubitError,
-    QubitId,
-    QubitRange,
-    QubitRangeError,
-    QubitRef,
-    QubitRegister,
-    QubitState,
+pub use self::qubit::{
+    validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
+    QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
-
-/// Canonical mathematical/logical gate semantics.
-pub use super::gate;
 
 /// Canonical gate API.
-pub use super::gate::{
-    Gate,
-    GateError,
-    GateKind,
-    GateParameter,
-    GateResult,
-    OperandCount,
-};
-
-/// Canonical measurement semantics.
-pub use super::measurement;
+pub use self::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 /// Canonical measurement API.
-pub use super::measurement::{
-    measure,
-    measure_x,
-    measure_y,
-    ClassicalBitId,
-    ClassicalRegister,
-    Measurement,
-    MeasurementBasis,
-    MeasurementError,
-    MeasurementGroup,
-    MeasurementMode,
+pub use self::measurement::{
+    measure, measure_x, measure_y, ClassicalBitId, Measurement, MeasurementBasis, MeasurementError,
+    MeasurementGroup, MeasurementMode,
 };
-
-/// Canonical abstract control-channel semantics.
-pub use super::channel;
 
 /// Canonical pulse semantics.
 pub use super::pulse;
 
 /// Canonical frame semantics.
-pub use super::frame;
+pub use super::pulse::frame;
 
 /// Canonical waveform semantics.
-pub use super::waveform;
+pub use super::pulse::waveform;
 
 // =============================================================================
 // Integration tests
 // =============================================================================
+
+/// Canonical, hardware-independent quantum channels.
+///
+/// Covers control, acquisition, measurement, optical, microwave, analog,
+/// synchronization, communication and future architecture-defined channels.
+pub mod channel;
+
+/// This module defines the canonical, hardware-independent representation of standard logical
+/// quantum gates.
+pub mod gate;
+
+/// Canonical, hardware-independent representation of quantum initialization.
+pub mod initialization;
+
+/// This module defines the canonical instruction-level semantic vocabulary for Zamani Quantum
+/// IR.
+pub mod instruction;
+
+/// Canonical, hardware-independent representation of quantum measurement.
+pub mod measurement;
+
+/// This module owns the canonical logical/physical qubit identity vocabulary.
+pub mod qubit;
+
+/// This module owns the *container semantics* for logical qubits.
+pub mod register;
+
+/// Canonical, hardware-independent representation of quantum reset.
+pub mod reset;
 
 #[cfg(test)]
 mod tests {
@@ -550,8 +541,7 @@ mod tests {
 
     #[test]
     fn qubit_range_is_lazy_and_non_materializing() {
-        let range = QubitRange::new(10, 1_000_000)
-            .expect("valid half-open qubit range");
+        let range = QubitRange::new(10, 1_000_000).expect("valid half-open qubit range");
 
         assert_eq!(range.start(), 10);
         assert_eq!(range.end(), 1_000_000);
@@ -584,10 +574,7 @@ mod tests {
 
     #[test]
     fn canonical_measurement_type_is_reused() {
-        fn accepts_canonical_measurement(
-            _: &super::super::measurement::Measurement,
-        ) {
-        }
+        fn accepts_canonical_measurement(_: &super::super::measurement::Measurement) {}
 
         let _ = accepts_canonical_measurement;
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -256,8 +255,7 @@ impl AiNumericalPolicy {
     #[must_use]
     pub const fn contract_permitted() -> Self {
         Self {
-            transformations:
-                NumericalTransformationPolicy::AllowContractPermittedApproximation,
+            transformations: NumericalTransformationPolicy::AllowContractPermittedApproximation,
             allow_reassociation: true,
             allow_precision_relaxation: true,
             allow_alternative_rounding: true,
@@ -811,20 +809,14 @@ impl AiExtensionPolicy {
 
     /// Replace the explicitly enabled extension set.
     #[must_use]
-    pub fn with_extensions(
-        mut self,
-        extension_ids: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn with_extensions(mut self, extension_ids: impl IntoIterator<Item = String>) -> Self {
         self.enabled_extensions = extension_ids.into_iter().collect();
         self
     }
 
     /// Select the activation policy.
     #[must_use]
-    pub const fn with_activation(
-        mut self,
-        activation: AiExtensionActivationPolicy,
-    ) -> Self {
+    pub const fn with_activation(mut self, activation: AiExtensionActivationPolicy) -> Self {
         self.activation = activation;
         self
     }
@@ -951,20 +943,14 @@ impl AiConfig {
 
     /// Replace the reproducibility policy.
     #[must_use]
-    pub fn with_reproducibility(
-        mut self,
-        policy: AiReproducibilityPolicy,
-    ) -> Self {
+    pub fn with_reproducibility(mut self, policy: AiReproducibilityPolicy) -> Self {
         self.reproducibility = policy;
         self
     }
 
     /// Replace the model compatibility policy.
     #[must_use]
-    pub fn with_compatibility(
-        mut self,
-        policy: ModelCompatibilityPolicy,
-    ) -> Self {
+    pub fn with_compatibility(mut self, policy: ModelCompatibilityPolicy) -> Self {
         self.compatibility = policy;
         self
     }
@@ -1035,10 +1021,7 @@ impl AiConfigBuilder {
 
     /// Set reproducibility policy.
     #[must_use]
-    pub fn reproducibility(
-        mut self,
-        policy: AiReproducibilityPolicy,
-    ) -> Self {
+    pub fn reproducibility(mut self, policy: AiReproducibilityPolicy) -> Self {
         self.config.reproducibility = policy;
         self
     }
@@ -1129,12 +1112,10 @@ impl fmt::Display for AiConfigError {
                     "AI extension identifier contains whitespace: {extension_id:?}"
                 )
             }
-            Self::ConflictingExtensionPolicies => {
-                formatter.write_str(
-                    "AI extension policy cannot allow all registered extensions \
+            Self::ConflictingExtensionPolicies => formatter.write_str(
+                "AI extension policy cannot allow all registered extensions \
                      while also specifying an explicit extension allow-list",
-                )
-            }
+            ),
         }
     }
 }
@@ -1183,9 +1164,7 @@ mod tests {
 
     #[test]
     fn caller_can_supply_finite_operational_budgets() {
-        let limit = ResourceLimit::AtMost(
-            NonZeroUsize::new(4096).expect("nonzero test value"),
-        );
+        let limit = ResourceLimit::AtMost(NonZeroUsize::new(4096).expect("nonzero test value"));
 
         let budgets = AiOperationalBudgets {
             tensor_elements: limit,
@@ -1198,9 +1177,8 @@ mod tests {
 
     #[test]
     fn large_representable_budgets_are_not_rejected_by_ai_configuration() {
-        let limit = ResourceLimit::AtMost(
-            NonZeroUsize::new(usize::MAX).expect("usize::MAX is nonzero"),
-        );
+        let limit =
+            ResourceLimit::AtMost(NonZeroUsize::new(usize::MAX).expect("usize::MAX is nonzero"));
 
         let budgets = AiOperationalBudgets {
             model_parameters: limit,
@@ -1212,8 +1190,8 @@ mod tests {
 
     #[test]
     fn operation_time_budget_is_optional() {
-        let budgets = AiOperationalBudgets::unlimited()
-            .with_operation_time(Some(Duration::from_secs(30)));
+        let budgets =
+            AiOperationalBudgets::unlimited().with_operation_time(Some(Duration::from_secs(30)));
 
         assert_eq!(budgets.operation_time, Some(Duration::from_secs(30)));
         assert!(!budgets.has_no_explicit_budgets());
@@ -1221,8 +1199,7 @@ mod tests {
 
     #[test]
     fn explicit_extension_registration_is_valid() {
-        let policy = AiExtensionPolicy::explicit()
-            .with_extension("example.extension");
+        let policy = AiExtensionPolicy::explicit().with_extension("example.extension");
 
         let config = AiConfig::default().with_extensions(policy);
 
@@ -1235,16 +1212,12 @@ mod tests {
 
         let config = AiConfig::default().with_extensions(policy);
 
-        assert_eq!(
-            config.validate(),
-            Err(AiConfigError::EmptyExtensionId)
-        );
+        assert_eq!(config.validate(), Err(AiConfigError::EmptyExtensionId));
     }
 
     #[test]
     fn extension_identifier_with_whitespace_is_rejected() {
-        let policy = AiExtensionPolicy::explicit()
-            .with_extension("example extension");
+        let policy = AiExtensionPolicy::explicit().with_extension("example extension");
 
         let config = AiConfig::default().with_extensions(policy);
 
@@ -1287,8 +1260,7 @@ mod tests {
 
     #[test]
     fn deterministic_reproducibility_policy_preserves_seed() {
-        let policy = AiReproducibilityPolicy::deterministic()
-            .with_seed(123456789);
+        let policy = AiReproducibilityPolicy::deterministic().with_seed(123456789);
 
         assert_eq!(policy.mode, ReproducibilityMode::RequireDeterministic);
         assert_eq!(policy.seed, Some(123456789));

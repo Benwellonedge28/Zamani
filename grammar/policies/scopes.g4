@@ -444,6 +444,17 @@
  *
  * The name does not identify a physical target.
  */
+parser grammar PolicyScopes;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import
+    Names,
+    Expressions
+;
+
 policyScope
     : SCOPE
       qualifiedName
@@ -1182,16 +1193,7 @@ policyScopeArgumentList
  * ============================================================================
  */
 
-parser grammar PolicyScopes;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import
-    Names,
-    Expressions
-;
 
 
 /*

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -58,7 +57,9 @@
 //!
 //! Events are ordered by the existing event queue using:
 //!
-//!     (logical_time, delta_cycle, insertion_sequence)
+//! ```text
+//! (logical_time, delta_cycle, insertion_sequence)
+//! ```
 //!
 //! The scheduler rejects a newly requested event whose `(logical_time,
 //! delta_cycle)` precedes the last event removed from the queue.
@@ -181,9 +182,7 @@ impl fmt::Display for SchedulerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SchedulingBeforeCurrentPosition => {
-                f.write_str(
-                    "cannot schedule an HDL event before the current scheduler position",
-                )
+                f.write_str("cannot schedule an HDL event before the current scheduler position")
             }
             Self::EventQueue(error) => write!(f, "HDL event queue error: {error}"),
         }
@@ -237,7 +236,7 @@ impl<Time, Payload> Scheduler<Time, Payload> {
     /// No event storage is reserved up front. The underlying queue grows as
     /// events are scheduled.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             queue: EventQueue::new(),
             current_position: None,
@@ -274,7 +273,7 @@ impl<Time, Payload> Scheduler<Time, Payload> {
     /// This is `None` before the first event is removed and after an explicit
     /// [`Self::reset_timeline`] call.
     #[must_use]
-    pub fn current_position(&self) -> Option<&SchedulerPosition<Time>> {
+    pub const fn current_position(&self) -> Option<&SchedulerPosition<Time>> {
         self.current_position.as_ref()
     }
 
@@ -308,11 +307,11 @@ impl<Time: Ord + Clone, Payload> Scheduler<Time, Payload> {
     /// Returns the event's queue-local identity. The operation fails without
     /// inserting the event if its requested position precedes the current
     /// scheduler position or if the underlying queue cannot allocate an ID.
-    pub fn schedule_at(
-        &mut self,
-        time: Time,
-        payload: Payload,
-    ) -> Result<EventId, SchedulerError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
+    pub fn schedule_at(&mut self, time: Time, payload: Payload) -> Result<EventId, SchedulerError> {
         self.schedule_at_delta(time, 0, payload)
     }
 
@@ -327,6 +326,10 @@ impl<Time: Ord + Clone, Payload> Scheduler<Time, Payload> {
     ///
     /// If scheduling fails, the pending queue and current position remain
     /// unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] in these cases: the requested event position precedes the current scheduler position.
     pub fn schedule_at_delta(
         &mut self,
         time: Time,
@@ -463,10 +466,7 @@ mod tests {
 
         let result = scheduler.schedule_at(9_u64, "past");
 
-        assert_eq!(
-            result,
-            Err(SchedulerError::SchedulingBeforeCurrentPosition)
-        );
+        assert_eq!(result, Err(SchedulerError::SchedulingBeforeCurrentPosition));
         assert!(scheduler.is_empty());
         assert_eq!(
             scheduler.current_position().expect("position").time(),
@@ -484,10 +484,7 @@ mod tests {
 
         let result = scheduler.schedule_at_delta(10_u64, 3, "past delta");
 
-        assert_eq!(
-            result,
-            Err(SchedulerError::SchedulingBeforeCurrentPosition)
-        );
+        assert_eq!(result, Err(SchedulerError::SchedulingBeforeCurrentPosition));
         assert!(scheduler.is_empty());
     }
 
@@ -529,7 +526,9 @@ mod tests {
     #[test]
     fn clearing_pending_events_preserves_the_current_position() {
         let mut scheduler = Scheduler::new();
-        scheduler.schedule_at(10_u64, "processed").expect("schedule");
+        scheduler
+            .schedule_at(10_u64, "processed")
+            .expect("schedule");
         scheduler.pop_next().expect("pop");
         scheduler.schedule_at(12_u64, "pending").expect("schedule");
 
@@ -542,10 +541,7 @@ mod tests {
         );
 
         let result = scheduler.schedule_at(9_u64, "past");
-        assert_eq!(
-            result,
-            Err(SchedulerError::SchedulingBeforeCurrentPosition)
-        );
+        assert_eq!(result, Err(SchedulerError::SchedulingBeforeCurrentPosition));
     }
 
     #[test]
@@ -559,7 +555,9 @@ mod tests {
         assert!(scheduler.is_empty());
         assert!(scheduler.current_position().is_none());
 
-        let second_id = scheduler.schedule_at(1_u64, "new timeline").expect("schedule");
+        let second_id = scheduler
+            .schedule_at(1_u64, "new timeline")
+            .expect("schedule");
 
         assert!(second_id.sequence() > first_id.sequence());
         assert_eq!(
@@ -620,8 +618,12 @@ mod tests {
     #[test]
     fn scheduler_supports_ordered_non_integer_time_types() {
         let mut scheduler = Scheduler::new();
-        scheduler.schedule_at(String::from("t2"), "second").expect("schedule");
-        scheduler.schedule_at(String::from("t1"), "first").expect("schedule");
+        scheduler
+            .schedule_at(String::from("t2"), "second")
+            .expect("schedule");
+        scheduler
+            .schedule_at(String::from("t1"), "first")
+            .expect("schedule");
 
         assert_eq!(scheduler.pop_next().expect("event").payload(), &"first");
         assert_eq!(scheduler.pop_next().expect("event").payload(), &"second");
@@ -638,10 +640,7 @@ mod tests {
         assert_eq!(scheduler.pending_len(), 10_000);
 
         for expected in 0_u64..10_000 {
-            assert_eq!(
-                *scheduler.pop_next().expect("event").payload(),
-                expected
-            );
+            assert_eq!(*scheduler.pop_next().expect("event").payload(), expected);
         }
 
         assert!(scheduler.is_empty());

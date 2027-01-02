@@ -128,16 +128,10 @@
 //!   and Clippy checks.
 
 use crate::frontend::semantic::resources::constraints::{
-    ConstraintAssessment,
-    ConstraintOutcome,
-    ResourceConstraintEvaluator,
-    ResourceConstraintReport,
+    ConstraintAssessment, ConstraintOutcome, ResourceConstraintEvaluator, ResourceConstraintReport,
     ResourceConstraintResolver,
 };
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
 /// Canonical resource-constraint types and outcomes.
 ///
@@ -145,9 +139,7 @@ use crate::frontend::semantic::resources::model::{
 /// definitions. They allow hybrid consumers to use this module as a
 /// convenient integration boundary.
 pub use crate::frontend::semantic::resources::constraints::{
-    AssessmentKind,
-    ConstraintEnforcement,
-    ConstraintEvaluationError,
+    AssessmentKind, ConstraintEnforcement, ConstraintEvaluationError,
     ConstraintOutcome as HybridConstraintOutcome,
     ResourceConstraintReport as HybridConstraintAssessmentReport,
 };
@@ -156,11 +148,7 @@ pub use crate::frontend::semantic::resources::constraints::{
 ///
 /// The semantic resource model remains their authoritative owner.
 pub use crate::frontend::semantic::resources::model::{
-    ConstraintOperand,
-    ConstraintOperator,
-    ExactQuantity,
-    ResourceIntent,
-    ResourceQuantity,
+    ConstraintOperand, ConstraintOperator, ExactQuantity, ResourceIntent, ResourceQuantity,
     ResourceUnit,
 };
 
@@ -168,8 +156,7 @@ pub use crate::frontend::semantic::resources::model::{
 ///
 /// This identifies the in-memory integration boundary. It is not a language
 /// version, semantic-model version, or serialized-artifact version.
-pub const HYBRID_RESOURCE_CONSTRAINTS_MODULE_NAME: &str =
-    "zamani.hybrid.resources.constraints";
+pub const HYBRID_RESOURCE_CONSTRAINTS_MODULE_NAME: &str = "zamani.hybrid.resources.constraints";
 
 /// Version of the hybrid-facing constraint-integration contract.
 pub const HYBRID_RESOURCE_CONSTRAINTS_SCHEMA_VERSION: u16 = 1;
@@ -337,22 +324,19 @@ impl HybridResourceConstraintReport {
     /// acceptance under the canonical semantic enforcement rules.
     #[must_use]
     pub fn has_blocking_issues(&self) -> bool {
-        self.constraints.has_blocking_issues()
-            || self.requirements.has_blocking_issues()
+        self.constraints.has_blocking_issues() || self.requirements.has_blocking_issues()
     }
 
     /// Returns whether either report contains a binding violation.
     #[must_use]
     pub fn has_binding_violations(&self) -> bool {
-        self.constraints.has_binding_violations()
-            || self.requirements.has_binding_violations()
+        self.constraints.has_binding_violations() || self.requirements.has_binding_violations()
     }
 
     /// Returns whether either report contains an advisory violation.
     #[must_use]
     pub fn has_advisory_violations(&self) -> bool {
-        self.constraints.has_advisory_violations()
-            || self.requirements.has_advisory_violations()
+        self.constraints.has_advisory_violations() || self.requirements.has_advisory_violations()
     }
 
     /// Returns whether additional evidence or correction is needed.
@@ -361,8 +345,7 @@ impl HybridResourceConstraintReport {
     /// caller must inspect individual outcomes to distinguish those cases.
     #[must_use]
     pub fn needs_more_evidence(&self) -> bool {
-        self.constraints.needs_more_evidence()
-            || self.requirements.needs_more_evidence()
+        self.constraints.needs_more_evidence() || self.requirements.needs_more_evidence()
     }
 
     /// Returns the number of supplied constraint assessments.
@@ -411,8 +394,7 @@ mod tests {
     use crate::frontend::ast::node::node_id::NodeId;
     use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
     use crate::frontend::semantic::resources::constraints::{
-        ExpressionValueResolution,
-        ResourceValueResolution,
+        ExpressionValueResolution, ResourceValueResolution,
     };
 
     /// Resolver used only to verify empty-report and unresolved-evidence
@@ -420,10 +402,7 @@ mod tests {
     struct UnavailableEvidence;
 
     impl ResourceConstraintResolver for UnavailableEvidence {
-        fn resource_value(
-            &self,
-            _kind: &ResourceKind,
-        ) -> Result<ResourceValueResolution, String> {
+        fn resource_value(&self, _kind: &ResourceKind) -> Result<ResourceValueResolution, String> {
             Ok(ResourceValueResolution::Unavailable)
         }
 
@@ -450,11 +429,7 @@ mod tests {
     #[test]
     fn evaluating_empty_inputs_does_not_claim_target_feasibility() {
         let evaluator = HybridResourceConstraintEvaluator::new();
-        let report = evaluator.evaluate_composition(
-            &[],
-            &[],
-            &UnavailableEvidence,
-        );
+        let report = evaluator.evaluate_composition(&[], &[], &UnavailableEvidence);
 
         assert!(report.is_empty());
         assert!(report.is_complete());

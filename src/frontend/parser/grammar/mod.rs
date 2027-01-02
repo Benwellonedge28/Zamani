@@ -144,6 +144,13 @@
 //!
 //! The facade intentionally contains no parsing algorithms of its own.
 
+/// Extension dispatch at declared grammar extension points.
+///
+/// This lived in `parser/grammar.rs`, which Rust cannot load next to
+/// `parser/grammar/mod.rs`; its items are re-exported here unchanged.
+mod dispatch;
+pub use dispatch::{dispatch_extension, ProductionOutcome};
+
 /// Source-unit and complete-program grammar.
 pub mod program;
 

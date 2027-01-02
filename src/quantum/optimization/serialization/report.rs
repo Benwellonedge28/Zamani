@@ -50,7 +50,7 @@
 //! The canonical semantic circuit remains:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! `OptimizationResult` owns that circuit. This report intentionally does not
@@ -254,28 +254,16 @@
 
 #![forbid(unsafe_code)]
 
-use serde::ser::{
-    Serialize,
-    SerializeStruct,
-};
+use serde::ser::{Serialize, SerializeStruct};
 use serde::Serializer;
 use serde_json;
 use std::fmt;
 use std::io::{self, Write};
 
 use crate::quantum::optimization::result::{
-    OptimizationCostSnapshot,
-    OptimizationDiagnostic,
-    OptimizationMetrics,
-    OptimizationResult,
-    OptimizationStatus,
-    OptimizationSummary,
-    PassOutcome,
-    PassPhase,
-    PassResult,
-    ProvenanceSnapshot,
-    VerificationStatus,
-    VerificationSummary,
+    OptimizationCostSnapshot, OptimizationDiagnostic, OptimizationMetrics, OptimizationResult,
+    OptimizationStatus, OptimizationSummary, PassOutcome, PassPhase, PassResult,
+    ProvenanceSnapshot, VerificationStatus, VerificationSummary,
 };
 
 // =============================================================================
@@ -300,8 +288,7 @@ pub const FORMAT_VERSION: u32 = 1;
 pub const REPORT_KIND: &str = "optimization_result";
 
 /// Canonical circuit representation named by this report.
-pub const CIRCUIT_REPRESENTATION: &str =
-    "crate::quantum::ir::QuantumCircuit";
+pub const CIRCUIT_REPRESENTATION: &str = "GateCircuit";
 
 // =============================================================================
 // Serialization error
@@ -321,10 +308,7 @@ impl fmt::Display for ReportSerializationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => {
-                write!(
-                    formatter,
-                    "optimization report I/O error: {error}"
-                )
+                write!(formatter, "optimization report I/O error: {error}")
             }
 
             Self::Json(error) => {
@@ -366,7 +350,7 @@ impl From<serde_json::Error> for ReportSerializationError {
 ///
 /// This type deliberately borrows the result rather than cloning it.
 ///
-/// The optimized `QuantumCircuit` itself remains owned by the canonical
+/// The optimized `GateCircuit` itself remains owned by the canonical
 /// `OptimizationResult` and is not duplicated into this report representation.
 #[derive(Debug, Clone, Copy)]
 pub struct OptimizationReport<'a> {
@@ -392,44 +376,46 @@ impl<'a> OptimizationReport<'a> {
     ///
     /// For very large optimization results, prefer [`Self::write_json`] so
     /// the caller can control the output sink.
-    pub fn to_json_string(
-        &self,
-    ) -> Result<String, ReportSerializationError> {
-        serde_json::to_string(self)
-            .map_err(ReportSerializationError::Json)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
+    pub fn to_json_string(&self) -> Result<String, ReportSerializationError> {
+        serde_json::to_string(self).map_err(ReportSerializationError::Json)
     }
 
     /// Serializes this report as human-readable JSON.
     ///
     /// For very large reports, prefer [`Self::write_json_pretty`] so the caller
     /// can stream directly to an output sink.
-    pub fn to_json_pretty_string(
-        &self,
-    ) -> Result<String, ReportSerializationError> {
-        serde_json::to_string_pretty(self)
-            .map_err(ReportSerializationError::Json)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
+    pub fn to_json_pretty_string(&self) -> Result<String, ReportSerializationError> {
+        serde_json::to_string_pretty(self).map_err(ReportSerializationError::Json)
     }
 
     /// Streams compact JSON into the supplied writer.
     ///
     /// No complete intermediate JSON `Value` is constructed.
-    pub fn write_json<W: Write>(
-        &self,
-        writer: W,
-    ) -> Result<(), ReportSerializationError> {
-        serde_json::to_writer(writer, self)
-            .map_err(ReportSerializationError::Json)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
+    pub fn write_json<W: Write>(&self, writer: W) -> Result<(), ReportSerializationError> {
+        serde_json::to_writer(writer, self).map_err(ReportSerializationError::Json)
     }
 
     /// Streams human-readable JSON into the supplied writer.
     ///
     /// No complete intermediate JSON `Value` is constructed.
-    pub fn write_json_pretty<W: Write>(
-        &self,
-        writer: W,
-    ) -> Result<(), ReportSerializationError> {
-        serde_json::to_writer_pretty(writer, self)
-            .map_err(ReportSerializationError::Json)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReportSerializationError`] in these cases: serde/JSON serialization failed.
+    pub fn write_json_pretty<W: Write>(&self, writer: W) -> Result<(), ReportSerializationError> {
+        serde_json::to_writer_pretty(writer, self).map_err(ReportSerializationError::Json)
     }
 }
 
@@ -438,58 +424,27 @@ impl<'a> OptimizationReport<'a> {
 // =============================================================================
 
 impl Serialize for OptimizationReport<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let result = self.result;
 
-        let mut state =
-            serializer.serialize_struct("OptimizationReport", 13)?;
+        let mut state = serializer.serialize_struct("OptimizationReport", 13)?;
 
         state.serialize_field("schema", REPORT_SCHEMA)?;
-        state.serialize_field(
-            "schema_version",
-            &CURRENT_SCHEMA_VERSION,
-        )?;
+        state.serialize_field("schema_version", &CURRENT_SCHEMA_VERSION)?;
         state.serialize_field("format_version", &FORMAT_VERSION)?;
         state.serialize_field("report_kind", REPORT_KIND)?;
-        state.serialize_field(
-            "circuit_representation",
-            CIRCUIT_REPRESENTATION,
-        )?;
+        state.serialize_field("circuit_representation", CIRCUIT_REPRESENTATION)?;
         state.serialize_field("status", &StatusView(result.status()))?;
-        state.serialize_field(
-            "summary",
-            &SummaryView(result.summary()),
-        )?;
-        state.serialize_field(
-            "metrics",
-            &MetricsView(result.metrics()),
-        )?;
-        state.serialize_field(
-            "cost",
-            &CostView(result.cost()),
-        )?;
-        state.serialize_field(
-            "verification",
-            &VerificationView(result.verification()),
-        )?;
-        state.serialize_field(
-            "passes",
-            &PassesView(result.passes()),
-        )?;
-        state.serialize_field(
-            "diagnostics",
-            &DiagnosticsView(result.diagnostics()),
-        )?;
-        state.serialize_field(
-            "provenance",
-            &ProvenanceView(result.provenance()),
-        )?;
+        state.serialize_field("summary", &SummaryView(result.summary()))?;
+        state.serialize_field("metrics", &MetricsView(result.metrics()))?;
+        state.serialize_field("cost", &CostView(result.cost()))?;
+        state.serialize_field("verification", &VerificationView(result.verification()))?;
+        state.serialize_field("passes", &PassesView(result.passes()))?;
+        state.serialize_field("diagnostics", &DiagnosticsView(result.diagnostics()))?;
+        state.serialize_field("provenance", &ProvenanceView(result.provenance()))?;
 
         state.end()
     }
@@ -502,23 +457,16 @@ impl Serialize for OptimizationReport<'_> {
 struct StatusView(OptimizationStatus);
 
 impl Serialize for StatusView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         serializer.serialize_str(match self.0 {
             OptimizationStatus::Optimized => "optimized",
             OptimizationStatus::Unchanged => "unchanged",
-            OptimizationStatus::PartiallyOptimized => {
-                "partially_optimized"
-            }
+            OptimizationStatus::PartiallyOptimized => "partially_optimized",
             OptimizationStatus::LimitReached => "limit_reached",
-            OptimizationStatus::VerificationFailed => {
-                "verification_failed"
-            }
+            OptimizationStatus::VerificationFailed => "verification_failed",
             OptimizationStatus::Failed => "failed",
         })
     }
@@ -531,50 +479,22 @@ impl Serialize for StatusView {
 struct SummaryView<'a>(&'a OptimizationSummary);
 
 impl Serialize for SummaryView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("OptimizationSummary", 14)?;
+        let mut state = serializer.serialize_struct("OptimizationSummary", 14)?;
 
-        state.serialize_field(
-            "passes_requested",
-            &value.passes_requested,
-        )?;
-        state.serialize_field(
-            "passes_executed",
-            &value.passes_executed,
-        )?;
-        state.serialize_field(
-            "passes_changed",
-            &value.passes_changed,
-        )?;
-        state.serialize_field(
-            "passes_skipped",
-            &value.passes_skipped,
-        )?;
-        state.serialize_field(
-            "rewrites_applied",
-            &value.rewrites_applied,
-        )?;
-        state.serialize_field(
-            "operations_before",
-            &value.operations_before,
-        )?;
-        state.serialize_field(
-            "operations_after",
-            &value.operations_after,
-        )?;
-        state.serialize_field(
-            "operations_removed",
-            &value.operations_removed(),
-        )?;
+        state.serialize_field("passes_requested", &value.passes_requested)?;
+        state.serialize_field("passes_executed", &value.passes_executed)?;
+        state.serialize_field("passes_changed", &value.passes_changed)?;
+        state.serialize_field("passes_skipped", &value.passes_skipped)?;
+        state.serialize_field("rewrites_applied", &value.rewrites_applied)?;
+        state.serialize_field("operations_before", &value.operations_before)?;
+        state.serialize_field("operations_after", &value.operations_after)?;
+        state.serialize_field("operations_removed", &value.operations_removed())?;
         state.serialize_field(
             "two_qubit_operations_before",
             &value.two_qubit_operations_before,
@@ -589,10 +509,7 @@ impl Serialize for SummaryView<'_> {
         )?;
         state.serialize_field("depth_before", &value.depth_before)?;
         state.serialize_field("depth_after", &value.depth_after)?;
-        state.serialize_field(
-            "depth_reduction",
-            &value.depth_reduction(),
-        )?;
+        state.serialize_field("depth_reduction", &value.depth_reduction())?;
 
         state.end()
     }
@@ -605,67 +522,33 @@ impl Serialize for SummaryView<'_> {
 struct MetricsView<'a>(&'a OptimizationMetrics);
 
 impl Serialize for MetricsView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("OptimizationMetrics", 16)?;
+        let mut state = serializer.serialize_struct("OptimizationMetrics", 16)?;
 
-        state.serialize_field(
-            "operations_removed",
-            &value.operations_removed,
-        )?;
-        state.serialize_field(
-            "operations_added",
-            &value.operations_added,
-        )?;
-        state.serialize_field(
-            "operations_replaced",
-            &value.operations_replaced,
-        )?;
+        state.serialize_field("operations_removed", &value.operations_removed)?;
+        state.serialize_field("operations_added", &value.operations_added)?;
+        state.serialize_field("operations_replaced", &value.operations_replaced)?;
         state.serialize_field(
             "two_qubit_operations_removed",
             &value.two_qubit_operations_removed,
         )?;
-        state.serialize_field(
-            "t_gates_removed",
-            &value.t_gates_removed,
-        )?;
-        state.serialize_field(
-            "t_gates_added",
-            &value.t_gates_added,
-        )?;
+        state.serialize_field("t_gates_removed", &value.t_gates_removed)?;
+        state.serialize_field("t_gates_added", &value.t_gates_added)?;
         state.serialize_field("depth_before", &value.depth_before)?;
         state.serialize_field("depth_after", &value.depth_after)?;
-        state.serialize_field(
-            "depth_reduction",
-            &value.depth_reduction(),
-        )?;
-        state.serialize_field(
-            "t_depth_before",
-            &value.t_depth_before,
-        )?;
-        state.serialize_field(
-            "t_depth_after",
-            &value.t_depth_after,
-        )?;
-        state.serialize_field(
-            "t_depth_reduction",
-            &value.t_depth_reduction(),
-        )?;
+        state.serialize_field("depth_reduction", &value.depth_reduction())?;
+        state.serialize_field("t_depth_before", &value.t_depth_before)?;
+        state.serialize_field("t_depth_after", &value.t_depth_after)?;
+        state.serialize_field("t_depth_reduction", &value.t_depth_reduction())?;
         state.serialize_field("qubits_before", &value.qubits_before)?;
         state.serialize_field("qubits_after", &value.qubits_after)?;
         state.serialize_field("improved", &value.improved())?;
-        state.serialize_field(
-            "elapsed",
-            &DurationView(value.elapsed),
-        )?;
+        state.serialize_field("elapsed", &DurationView(value.elapsed))?;
 
         state.end()
     }
@@ -678,22 +561,15 @@ impl Serialize for MetricsView<'_> {
 struct DurationView(std::time::Duration);
 
 impl Serialize for DurationView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut state =
-            serializer.serialize_struct("Duration", 3)?;
+        let mut state = serializer.serialize_struct("Duration", 3)?;
 
         state.serialize_field("seconds", &self.0.as_secs())?;
         state.serialize_field("nanoseconds", &self.0.subsec_nanos())?;
-        state.serialize_field(
-            "total_nanoseconds",
-            &self.0.as_nanos(),
-        )?;
+        state.serialize_field("total_nanoseconds", &self.0.as_nanos())?;
 
         state.end()
     }
@@ -706,60 +582,26 @@ impl Serialize for DurationView {
 struct CostView<'a>(&'a OptimizationCostSnapshot);
 
 impl Serialize for CostView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("OptimizationCostSnapshot", 12)?;
+        let mut state = serializer.serialize_struct("OptimizationCostSnapshot", 12)?;
 
         state.serialize_field("has_initial", &value.has_initial)?;
         state.serialize_field("has_final", &value.has_final)?;
-        state.serialize_field(
-            "initial_total",
-            &value.initial_total,
-        )?;
-        state.serialize_field(
-            "final_total",
-            &value.final_total,
-        )?;
-        state.serialize_field(
-            "initial_two_qubit",
-            &value.initial_two_qubit,
-        )?;
-        state.serialize_field(
-            "final_two_qubit",
-            &value.final_two_qubit,
-        )?;
-        state.serialize_field(
-            "initial_depth",
-            &value.initial_depth,
-        )?;
-        state.serialize_field(
-            "final_depth",
-            &value.final_depth,
-        )?;
-        state.serialize_field(
-            "initial_t_cost",
-            &value.initial_t_cost,
-        )?;
-        state.serialize_field(
-            "final_t_cost",
-            &value.final_t_cost,
-        )?;
-        state.serialize_field(
-            "has_comparable_totals",
-            &value.has_comparable_totals(),
-        )?;
-        state.serialize_field(
-            "total_delta",
-            &value.total_delta(),
-        )?;
+        state.serialize_field("initial_total", &value.initial_total)?;
+        state.serialize_field("final_total", &value.final_total)?;
+        state.serialize_field("initial_two_qubit", &value.initial_two_qubit)?;
+        state.serialize_field("final_two_qubit", &value.final_two_qubit)?;
+        state.serialize_field("initial_depth", &value.initial_depth)?;
+        state.serialize_field("final_depth", &value.final_depth)?;
+        state.serialize_field("initial_t_cost", &value.initial_t_cost)?;
+        state.serialize_field("final_t_cost", &value.final_t_cost)?;
+        state.serialize_field("has_comparable_totals", &value.has_comparable_totals())?;
+        state.serialize_field("total_delta", &value.total_delta())?;
 
         state.end()
     }
@@ -772,30 +614,20 @@ impl Serialize for CostView<'_> {
 struct VerificationView<'a>(&'a VerificationSummary);
 
 impl Serialize for VerificationView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("VerificationSummary", 6)?;
+        let mut state = serializer.serialize_struct("VerificationSummary", 6)?;
 
-        state.serialize_field(
-            "status",
-            &VerificationStatusView(value.status),
-        )?;
+        state.serialize_field("status", &VerificationStatusView(value.status))?;
         state.serialize_field("checks", &value.checks)?;
         state.serialize_field("confidence", &value.confidence)?;
         state.serialize_field("tolerance", &value.tolerance)?;
         state.serialize_field("fidelity", &value.fidelity)?;
-        state.serialize_field(
-            "successful",
-            &value.is_successful(),
-        )?;
+        state.serialize_field("successful", &value.is_successful())?;
 
         state.end()
     }
@@ -804,10 +636,7 @@ impl Serialize for VerificationView<'_> {
 struct VerificationStatusView(VerificationStatus);
 
 impl Serialize for VerificationStatusView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -815,12 +644,8 @@ impl Serialize for VerificationStatusView {
             VerificationStatus::NotPerformed => "not_performed",
             VerificationStatus::Unavailable => "unavailable",
             VerificationStatus::Exact => "exact",
-            VerificationStatus::UpToGlobalPhase => {
-                "up_to_global_phase"
-            }
-            VerificationStatus::MeasurementEquivalent => {
-                "measurement_equivalent"
-            }
+            VerificationStatus::UpToGlobalPhase => "up_to_global_phase",
+            VerificationStatus::MeasurementEquivalent => "measurement_equivalent",
             VerificationStatus::Statistical => "statistical",
             VerificationStatus::Approximate => "approximate",
             VerificationStatus::Failed => "failed",
@@ -835,17 +660,13 @@ impl Serialize for VerificationStatusView {
 struct PassesView<'a>(&'a [PassResult]);
 
 impl Serialize for PassesView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         use serde::ser::SerializeSeq;
 
-        let mut sequence =
-            serializer.serialize_seq(Some(self.0.len()))?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for pass in self.0 {
             sequence.serialize_element(&PassView(pass))?;
@@ -858,56 +679,25 @@ impl Serialize for PassesView<'_> {
 struct PassView<'a>(&'a PassResult);
 
 impl Serialize for PassView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("PassResult", 11)?;
+        let mut state = serializer.serialize_struct("PassResult", 11)?;
 
         state.serialize_field("pass_id", &value.pass_id)?;
-        state.serialize_field(
-            "phase",
-            &PassPhaseView(value.phase),
-        )?;
-        state.serialize_field(
-            "outcome",
-            &PassOutcomeView(value.outcome),
-        )?;
-        state.serialize_field(
-            "operations_before",
-            &value.operations_before,
-        )?;
-        state.serialize_field(
-            "operations_after",
-            &value.operations_after,
-        )?;
+        state.serialize_field("phase", &PassPhaseView(value.phase))?;
+        state.serialize_field("outcome", &PassOutcomeView(value.outcome))?;
+        state.serialize_field("operations_before", &value.operations_before)?;
+        state.serialize_field("operations_after", &value.operations_after)?;
         state.serialize_field("rewrites", &value.rewrites)?;
-        state.serialize_field(
-            "operations_removed",
-            &value.operations_removed,
-        )?;
-        state.serialize_field(
-            "operations_added",
-            &value.operations_added,
-        )?;
-        state.serialize_field(
-            "verification_checks",
-            &value.verification_checks,
-        )?;
-        state.serialize_field(
-            "changed",
-            &value.outcome.changed(),
-        )?;
-        state.serialize_field(
-            "elapsed",
-            &DurationView(value.elapsed),
-        )?;
+        state.serialize_field("operations_removed", &value.operations_removed)?;
+        state.serialize_field("operations_added", &value.operations_added)?;
+        state.serialize_field("verification_checks", &value.verification_checks)?;
+        state.serialize_field("changed", &value.outcome.changed())?;
+        state.serialize_field("elapsed", &DurationView(value.elapsed))?;
 
         state.end()
     }
@@ -916,10 +706,7 @@ impl Serialize for PassView<'_> {
 struct PassPhaseView(PassPhase);
 
 impl Serialize for PassPhaseView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -930,9 +717,7 @@ impl Serialize for PassPhaseView {
             PassPhase::Algebraic => "algebraic",
             PassPhase::Parameter => "parameter",
             PassPhase::Clifford => "clifford",
-            PassPhase::PhasePolynomial => {
-                "phase_polynomial"
-            }
+            PassPhase::PhasePolynomial => "phase_polynomial",
             PassPhase::FaultTolerant => "fault_tolerant",
             PassPhase::Synthesis => "synthesis",
             PassPhase::Structural => "structural",
@@ -947,10 +732,7 @@ impl Serialize for PassPhaseView {
 struct PassOutcomeView(PassOutcome);
 
 impl Serialize for PassOutcomeView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -959,9 +741,7 @@ impl Serialize for PassOutcomeView {
             PassOutcome::Unchanged => "unchanged",
             PassOutcome::Skipped => "skipped",
             PassOutcome::LimitReached => "limit_reached",
-            PassOutcome::PartiallyCompleted => {
-                "partially_completed"
-            }
+            PassOutcome::PartiallyCompleted => "partially_completed",
             PassOutcome::Failed => "failed",
         })
     }
@@ -974,22 +754,16 @@ impl Serialize for PassOutcomeView {
 struct DiagnosticsView<'a>(&'a [OptimizationDiagnostic]);
 
 impl Serialize for DiagnosticsView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         use serde::ser::SerializeSeq;
 
-        let mut sequence =
-            serializer.serialize_seq(Some(self.0.len()))?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for diagnostic in self.0 {
-            sequence.serialize_element(
-                &DiagnosticView(diagnostic),
-            )?;
+            sequence.serialize_element(&DiagnosticView(diagnostic))?;
         }
 
         sequence.end()
@@ -999,44 +773,29 @@ impl Serialize for DiagnosticsView<'_> {
 struct DiagnosticView<'a>(&'a OptimizationDiagnostic);
 
 impl Serialize for DiagnosticView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("OptimizationDiagnostic", 6)?;
+        let mut state = serializer.serialize_struct("OptimizationDiagnostic", 6)?;
 
         state.serialize_field("code", &value.code)?;
-        state.serialize_field(
-            "severity",
-            &DiagnosticSeverityView(value.severity),
-        )?;
+        state.serialize_field("severity", &DiagnosticSeverityView(value.severity))?;
         state.serialize_field("message", &value.message)?;
         state.serialize_field("pass_id", &value.pass_id)?;
         state.serialize_field("rule_id", &value.rule_id)?;
-        state.serialize_field(
-            "operation_id",
-            &value.operation_id,
-        )?;
+        state.serialize_field("operation_id", &value.operation_id)?;
 
         state.end()
     }
 }
 
-struct DiagnosticSeverityView(
-    crate::quantum::optimization::result::DiagnosticSeverity,
-);
+struct DiagnosticSeverityView(crate::quantum::optimization::result::DiagnosticSeverity);
 
 impl Serialize for DiagnosticSeverityView {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -1057,44 +816,22 @@ impl Serialize for DiagnosticSeverityView {
 struct ProvenanceView<'a>(&'a ProvenanceSnapshot);
 
 impl Serialize for ProvenanceView<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let value = self.0;
 
-        let mut state =
-            serializer.serialize_struct("ProvenanceSnapshot", 8)?;
+        let mut state = serializer.serialize_struct("ProvenanceSnapshot", 8)?;
 
-        state.serialize_field(
-            "optimizer_version",
-            &value.optimizer_version,
-        )?;
+        state.serialize_field("optimizer_version", &value.optimizer_version)?;
         state.serialize_field("profile", &value.profile)?;
         state.serialize_field("target", &value.target)?;
-        state.serialize_field(
-            "random_seed",
-            &value.random_seed,
-        )?;
-        state.serialize_field(
-            "input_hash",
-            &value.input_hash,
-        )?;
-        state.serialize_field(
-            "output_hash",
-            &value.output_hash,
-        )?;
-        state.serialize_field(
-            "pipeline",
-            &value.pipeline,
-        )?;
-        state.serialize_field(
-            "deterministic",
-            &value.deterministic,
-        )?;
+        state.serialize_field("random_seed", &value.random_seed)?;
+        state.serialize_field("input_hash", &value.input_hash)?;
+        state.serialize_field("output_hash", &value.output_hash)?;
+        state.serialize_field("pipeline", &value.pipeline)?;
+        state.serialize_field("deterministic", &value.deterministic)?;
 
         state.end()
     }
@@ -1114,13 +851,19 @@ impl Serialize for ProvenanceView<'_> {
 ///
 /// For large results, prefer [`write_json`] to avoid requiring the complete
 /// JSON document to remain in memory.
-pub fn serialize_json(
-    result: &OptimizationResult,
-) -> Result<String, ReportSerializationError> {
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when serialization fails.
+pub fn serialize_json(result: &OptimizationResult) -> Result<String, ReportSerializationError> {
     OptimizationReport::new(result).to_json_string()
 }
 
 /// Serializes an optimization result as pretty JSON.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when serialization fails.
 pub fn serialize_json_pretty(
     result: &OptimizationResult,
 ) -> Result<String, ReportSerializationError> {
@@ -1131,6 +874,10 @@ pub fn serialize_json_pretty(
 /// writer.
 ///
 /// This is the preferred API for large reports.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when writing fails.
 pub fn write_json<W: Write>(
     result: &OptimizationResult,
     writer: W,
@@ -1142,6 +889,10 @@ pub fn write_json<W: Write>(
 /// writer.
 ///
 /// This is useful for human inspection while remaining streaming-oriented.
+///
+/// # Errors
+///
+/// Returns a [`ReportSerializationError`] when writing fails.
 pub fn write_json_pretty<W: Write>(
     result: &OptimizationResult,
     writer: W,
@@ -1159,16 +910,14 @@ mod tests {
     use std::time::Duration;
 
     fn minimal_result() -> OptimizationResult {
-        let circuit = crate::quantum::ir::QuantumCircuit::new();
+        let circuit = crate::quantum::optimization::gate_circuit::GateCircuit::new(1, 0)
+            .expect("an empty one-qubit circuit is valid");
         OptimizationResult::new(circuit)
     }
 
     #[test]
     fn report_has_stable_schema_constants() {
-        assert_eq!(
-            REPORT_SCHEMA,
-            "zamani.quantum.optimization.report"
-        );
+        assert_eq!(REPORT_SCHEMA, "zamani.quantum.optimization.report");
         assert_eq!(CURRENT_SCHEMA_VERSION, 1);
         assert_eq!(FORMAT_VERSION, 1);
         assert_eq!(REPORT_KIND, "optimization_result");
@@ -1178,25 +927,19 @@ mod tests {
     fn compact_report_is_valid_json() {
         let result = minimal_result();
 
-        let json = serialize_json(&result)
-            .expect("minimal result must serialize");
+        let json = serialize_json(&result).expect("minimal result must serialize");
 
         let value: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("serialized report must be valid JSON");
+            serde_json::from_str(&json).expect("serialized report must be valid JSON");
 
         assert_eq!(
             value["schema"],
-            serde_json::Value::String(
-                REPORT_SCHEMA.to_owned()
-            )
+            serde_json::Value::String(REPORT_SCHEMA.to_owned())
         );
 
         assert_eq!(
             value["schema_version"],
-            serde_json::Value::from(
-                CURRENT_SCHEMA_VERSION
-            )
+            serde_json::Value::from(CURRENT_SCHEMA_VERSION)
         );
 
         assert_eq!(
@@ -1206,23 +949,17 @@ mod tests {
 
         assert_eq!(
             value["report_kind"],
-            serde_json::Value::String(
-                REPORT_KIND.to_owned()
-            )
+            serde_json::Value::String(REPORT_KIND.to_owned())
         );
 
         assert_eq!(
             value["circuit_representation"],
-            serde_json::Value::String(
-                CIRCUIT_REPRESENTATION.to_owned()
-            )
+            serde_json::Value::String(CIRCUIT_REPRESENTATION.to_owned())
         );
 
         assert_eq!(
             value["status"],
-            serde_json::Value::String(
-                "unchanged".to_owned()
-            )
+            serde_json::Value::String("unchanged".to_owned())
         );
     }
 
@@ -1230,32 +967,27 @@ mod tests {
     fn pretty_report_is_valid_json() {
         let result = minimal_result();
 
-        let json = serialize_json_pretty(&result)
-            .expect("minimal result must serialize");
+        let json = serialize_json_pretty(&result).expect("minimal result must serialize");
 
         assert!(
             json.contains('\n'),
             "pretty JSON should contain line breaks"
         );
 
-        serde_json::from_str::<serde_json::Value>(&json)
-            .expect("pretty report must be valid JSON");
+        serde_json::from_str::<serde_json::Value>(&json).expect("pretty report must be valid JSON");
     }
 
     #[test]
     fn writer_api_matches_string_api() {
         let result = minimal_result();
 
-        let string_output = serialize_json(&result)
-            .expect("string serialization must succeed");
+        let string_output = serialize_json(&result).expect("string serialization must succeed");
 
         let mut buffer = Vec::new();
 
-        write_json(&result, &mut buffer)
-            .expect("writer serialization must succeed");
+        write_json(&result, &mut buffer).expect("writer serialization must succeed");
 
-        let writer_output = String::from_utf8(buffer)
-            .expect("JSON output must be UTF-8");
+        let writer_output = String::from_utf8(buffer).expect("JSON output must be UTF-8");
 
         assert_eq!(string_output, writer_output);
     }
@@ -1266,11 +998,9 @@ mod tests {
 
         let mut buffer = Vec::new();
 
-        write_json_pretty(&result, &mut buffer)
-            .expect("pretty writer serialization must succeed");
+        write_json_pretty(&result, &mut buffer).expect("pretty writer serialization must succeed");
 
-        let output = String::from_utf8(buffer)
-            .expect("JSON output must be UTF-8");
+        let output = String::from_utf8(buffer).expect("JSON output must be UTF-8");
 
         serde_json::from_str::<serde_json::Value>(&output)
             .expect("pretty writer output must be valid JSON");
@@ -1280,65 +1010,42 @@ mod tests {
     fn duration_serialization_is_explicit() {
         let duration = Duration::new(12, 345);
 
-        let json = serde_json::to_string(
-            &DurationView(duration),
-        )
-        .expect("duration serialization must succeed");
+        let json = serde_json::to_string(&DurationView(duration))
+            .expect("duration serialization must succeed");
 
         let value: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("duration JSON must be valid");
+            serde_json::from_str(&json).expect("duration JSON must be valid");
 
-        assert_eq!(
-            value["seconds"],
-            serde_json::Value::from(12_u64)
-        );
+        assert_eq!(value["seconds"], serde_json::Value::from(12_u64));
 
-        assert_eq!(
-            value["nanoseconds"],
-            serde_json::Value::from(345_u32)
-        );
+        assert_eq!(value["nanoseconds"], serde_json::Value::from(345_u32));
 
         assert_eq!(
             value["total_nanoseconds"],
-            serde_json::Value::from(12_000_000_345_u128)
+            serde_json::Value::from(12_000_000_345_u64)
         );
     }
 
     #[test]
     fn status_serialization_is_stable() {
         let statuses = [
-            (
-                OptimizationStatus::Optimized,
-                "optimized",
-            ),
-            (
-                OptimizationStatus::Unchanged,
-                "unchanged",
-            ),
+            (OptimizationStatus::Optimized, "optimized"),
+            (OptimizationStatus::Unchanged, "unchanged"),
             (
                 OptimizationStatus::PartiallyOptimized,
                 "partially_optimized",
             ),
-            (
-                OptimizationStatus::LimitReached,
-                "limit_reached",
-            ),
+            (OptimizationStatus::LimitReached, "limit_reached"),
             (
                 OptimizationStatus::VerificationFailed,
                 "verification_failed",
             ),
-            (
-                OptimizationStatus::Failed,
-                "failed",
-            ),
+            (OptimizationStatus::Failed, "failed"),
         ];
 
         for (status, expected) in statuses {
-            let json = serde_json::to_string(
-                &StatusView(status),
-            )
-            .expect("status serialization must succeed");
+            let json = serde_json::to_string(&StatusView(status))
+                .expect("status serialization must succeed");
 
             assert_eq!(json, format!("\"{expected}\""));
         }
@@ -1347,45 +1054,22 @@ mod tests {
     #[test]
     fn verification_status_serialization_is_stable() {
         let statuses = [
-            (
-                VerificationStatus::NotPerformed,
-                "not_performed",
-            ),
-            (
-                VerificationStatus::Unavailable,
-                "unavailable",
-            ),
-            (
-                VerificationStatus::Exact,
-                "exact",
-            ),
-            (
-                VerificationStatus::UpToGlobalPhase,
-                "up_to_global_phase",
-            ),
+            (VerificationStatus::NotPerformed, "not_performed"),
+            (VerificationStatus::Unavailable, "unavailable"),
+            (VerificationStatus::Exact, "exact"),
+            (VerificationStatus::UpToGlobalPhase, "up_to_global_phase"),
             (
                 VerificationStatus::MeasurementEquivalent,
                 "measurement_equivalent",
             ),
-            (
-                VerificationStatus::Statistical,
-                "statistical",
-            ),
-            (
-                VerificationStatus::Approximate,
-                "approximate",
-            ),
-            (
-                VerificationStatus::Failed,
-                "failed",
-            ),
+            (VerificationStatus::Statistical, "statistical"),
+            (VerificationStatus::Approximate, "approximate"),
+            (VerificationStatus::Failed, "failed"),
         ];
 
         for (status, expected) in statuses {
-            let json = serde_json::to_string(
-                &VerificationStatusView(status),
-            )
-            .expect("verification status serialization must succeed");
+            let json = serde_json::to_string(&VerificationStatusView(status))
+                .expect("verification status serialization must succeed");
 
             assert_eq!(json, format!("\"{expected}\""));
         }
@@ -1400,8 +1084,7 @@ mod tests {
         // individual QubitId values belong to quantum::ir::qubit.
         let result = minimal_result();
 
-        let json = serialize_json(&result)
-            .expect("report serialization must succeed");
+        let json = serialize_json(&result).expect("report serialization must succeed");
 
         assert!(
             !json.contains("\"QubitId\""),

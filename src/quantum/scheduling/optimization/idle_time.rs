@@ -10,8 +10,10 @@
 //!
 //! It answers:
 //!
-//!     "Where can scheduled work be retimed to reduce resource idle time
-//!      without violating the constraints supplied by the caller?"
+//! ```text
+//! "Where can scheduled work be retimed to reduce resource idle time
+//!  without violating the constraints supplied by the caller?"
+//! ```
 //!
 //! This module deliberately separates:
 //!
@@ -25,19 +27,27 @@
 //!
 //! The canonical schedule remains owned by:
 //!
-//!     crate::quantum::ir::scheduling
+//! ```text
+//! crate::quantum::ir::scheduling
+//! ```
 //!
 //! The canonical qubit identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! The scheduler remains responsible for deciding:
 //!
-//!     WHEN
+//! ```text
+//! WHEN
+//! ```
 //!
 //! Routing remains responsible for:
 //!
-//!     WHERE
+//! ```text
+//! WHERE
+//! ```
 //!
 //! This module only optimizes already scheduled work subject to explicit
 //! retiming bounds.
@@ -125,7 +135,9 @@
 //!
 //! Therefore this module produces a pure optimization artifact:
 //!
-//!     RetimingCandidate
+//! ```text
+//! RetimingCandidate
+//! ```
 //!
 //! A planner can evaluate that candidate against the complete scheduling
 //! context before committing it.
@@ -175,18 +187,24 @@
 //!
 //! Resource intervals use half-open semantics:
 //!
-//!     [start, end)
+//! ```text
+//! [start, end)
+//! ```
 //!
 //! Two adjacent intervals:
 //!
-//!     [0, 10)
-//!     [10, 20)
+//! ```text
+//! [0, 10)
+//! [10, 20)
+//! ```
 //!
 //! have no idle gap between them.
 //!
 //! For a finite optimization window:
 //!
-//!     [window_start, window_end)
+//! ```text
+//! [window_start, window_end)
+//! ```
 //!
 //! idle time for a resource is the complement of its occupied intervals inside
 //! that window.
@@ -204,8 +222,10 @@
 //!
 //! For example:
 //!
-//!     q0: [0, 10)        [30, 40)
-//!     q1: [0, 40)
+//! ```text
+//! q0: [0, 10)        [30, 40)
+//! q1: [0, 40)
+//! ```
 //!
 //! q0 contains a 20-unit idle interval while q1 remains continuously busy.
 //!
@@ -233,7 +253,9 @@
 //!
 //! A weight of:
 //!
-//!     1
+//! ```text
+//! 1
+//! ```
 //!
 //! means ordinary contribution.
 //!
@@ -292,12 +314,16 @@
 //!
 //! Let:
 //!
-//!     N = scheduled operations
-//!     R = resources referenced by those operations
+//! ```text
+//! N = scheduled operations
+//! R = resources referenced by those operations
+//! ```
 //!
 //! Idle interval analysis is:
 //!
-//!     O(N log N)
+//! ```text
+//! O(N log N)
+//! ```
 //!
 //! in the general case because resource-local intervals are sorted.
 //!
@@ -343,15 +369,8 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::ir::scheduling::{
-    ScheduleResource,
-    ScheduledOperation,
-};
-use crate::quantum::ir::timing::{
-    Duration,
-    TimeInterval,
-    TimePoint,
-};
+use crate::quantum::ir::scheduling::{ScheduleResource, ScheduledOperation};
+use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
 
 // =============================================================================
 // Public error
@@ -499,15 +518,13 @@ pub struct IdleTimeWindow {
 
 impl IdleTimeWindow {
     /// Creates a validated half-open window.
-    pub fn new(
-        start: TimePoint,
-        end: TimePoint,
-    ) -> Result<Self, IdleTimeOptimizationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
+    pub fn new(start: TimePoint, end: TimePoint) -> Result<Self, IdleTimeOptimizationError> {
         if end < start {
-            return Err(IdleTimeOptimizationError::InvalidWindow {
-                start,
-                end,
-            });
+            return Err(IdleTimeOptimizationError::InvalidWindow { start, end });
         }
 
         Ok(Self { start, end })
@@ -526,12 +543,16 @@ impl IdleTimeWindow {
     }
 
     /// Returns the window duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: arithmetic overflow occurred while calculating a metric.
     pub fn duration(self) -> Result<Duration, IdleTimeOptimizationError> {
-        self.start
-            .checked_duration_until(self.end)
-            .ok_or(IdleTimeOptimizationError::ArithmeticOverflow {
+        self.start.checked_duration_until(self.end).ok_or(
+            IdleTimeOptimizationError::ArithmeticOverflow {
                 calculation: "optimization-window duration",
-            })
+            },
+        )
     }
 }
 
@@ -573,7 +594,7 @@ impl IdleResourceWeight {
 /// Configuration for idle-time optimization.
 ///
 /// This configuration contains no hardware assumptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct IdleTimeOptimizationConfig {
     /// Optional finite analysis window.
     window: Option<IdleTimeWindow>,
@@ -592,17 +613,6 @@ pub struct IdleTimeOptimizationConfig {
     ///
     /// `None` means every positive improvement is eligible.
     minimum_improvement: Option<Duration>,
-}
-
-impl Default for IdleTimeOptimizationConfig {
-    fn default() -> Self {
-        Self {
-            window: None,
-            retain_zero_length: false,
-            candidate_limit: None,
-            minimum_improvement: None,
-        }
-    }
 }
 
 impl IdleTimeOptimizationConfig {
@@ -647,10 +657,7 @@ impl IdleTimeOptimizationConfig {
 
     /// Sets the minimum improvement required.
     #[must_use]
-    pub const fn with_minimum_improvement(
-        mut self,
-        improvement: Option<Duration>,
-    ) -> Self {
+    pub const fn with_minimum_improvement(mut self, improvement: Option<Duration>) -> Self {
         self.minimum_improvement = improvement;
         self
     }
@@ -697,25 +704,23 @@ pub struct IdleInterval {
 
 impl IdleInterval {
     /// Creates a validated idle interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
     pub fn new(
         resource: ScheduleResource,
         start: TimePoint,
         end: TimePoint,
     ) -> Result<Self, IdleTimeOptimizationError> {
         if end < start {
-            return Err(
-                IdleTimeOptimizationError::InvalidWindow { start, end },
-            );
+            return Err(IdleTimeOptimizationError::InvalidWindow { start, end });
         }
 
-        let interval = TimeInterval::new(start, end).map_err(|_| {
-            IdleTimeOptimizationError::InvalidWindow { start, end }
-        })?;
+        let interval = TimeInterval::new(start, end)
+            .map_err(|_| IdleTimeOptimizationError::InvalidWindow { start, end })?;
 
-        Ok(Self {
-            resource,
-            interval,
-        })
+        Ok(Self { resource, interval })
     }
 
     /// Returns the resource.
@@ -744,7 +749,7 @@ impl IdleInterval {
 
     /// Returns the idle duration.
     #[must_use]
-    pub fn duration(self) -> Duration {
+    pub const fn duration(self) -> Duration {
         self.interval.duration()
     }
 
@@ -873,7 +878,7 @@ impl IdleTimeReport {
 
     /// Returns whether there is no idle time.
     #[must_use]
-    pub fn is_idle_free(&self) -> bool {
+    pub const fn is_idle_free(&self) -> bool {
         self.idle_intervals.is_empty()
     }
 }
@@ -897,17 +902,19 @@ pub struct RetimingBounds {
 
 impl RetimingBounds {
     /// Creates validated retiming bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] in these cases: A supplied optimization window is invalid.
     pub fn new(
         earliest_start: TimePoint,
         latest_start: TimePoint,
     ) -> Result<Self, IdleTimeOptimizationError> {
         if latest_start < earliest_start {
-            return Err(
-                IdleTimeOptimizationError::InvalidWindow {
-                    start: earliest_start,
-                    end: latest_start,
-                },
-            );
+            return Err(IdleTimeOptimizationError::InvalidWindow {
+                start: earliest_start,
+                end: latest_start,
+            });
         }
 
         Ok(Self {
@@ -954,9 +961,7 @@ pub struct RetimingCandidate {
 impl RetimingCandidate {
     /// Returns the operation identity.
     #[must_use]
-    pub const fn operation(
-        &self,
-    ) -> crate::quantum::ir::core::identity::OperationId {
+    pub const fn operation(&self) -> crate::quantum::ir::core::identity::OperationId {
         self.operation
     }
 
@@ -1030,7 +1035,7 @@ impl IdleTimeOptimizationResult {
 
     /// Returns whether at least one candidate exists.
     #[must_use]
-    pub fn has_candidates(&self) -> bool {
+    pub const fn has_candidates(&self) -> bool {
         !self.candidates.is_empty()
     }
 }
@@ -1064,6 +1069,10 @@ impl IdleTimeOptimizer {
     ///
     /// `weights` supplies optional resource weights. Resources absent from the
     /// map have weight one.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] when `collect_operations` or `validate_weights` fails.
     pub fn analyze<'a, I>(
         &self,
         operations: I,
@@ -1095,14 +1104,19 @@ impl IdleTimeOptimizer {
     /// Candidate generation is conservative: a candidate is generated only
     /// when the proposed movement directly reduces an observed resource-local
     /// idle interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdleTimeOptimizationError`] when `collect_operations`, `validate_weights`, `build_report` or `find_best_local_retiming` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn optimize<'a, I>(
         &self,
         operations: I,
         weights: &BTreeMap<ScheduleResource, IdleResourceWeight>,
-        bounds: &BTreeMap<
-            crate::quantum::ir::core::identity::OperationId,
-            RetimingBounds,
-        >,
+        bounds: &BTreeMap<crate::quantum::ir::core::identity::OperationId, RetimingBounds>,
     ) -> Result<IdleTimeOptimizationResult, IdleTimeOptimizationError>
     where
         I: IntoIterator<Item = &'a ScheduledOperation>,
@@ -1123,18 +1137,12 @@ impl IdleTimeOptimizer {
         let mut candidates = Vec::new();
 
         for operation in &operations {
-            let Some(operation_bounds) = bounds.get(&operation.operation_id())
-            else {
+            let Some(operation_bounds) = bounds.get(&operation.operation_id()) else {
                 continue;
             };
 
             let candidate =
-                find_best_local_retiming(
-                    operation,
-                    &grouped,
-                    operation_bounds,
-                    weights,
-                )?;
+                find_best_local_retiming(operation, &grouped, operation_bounds, weights)?;
 
             if let Some(candidate) = candidate {
                 let acceptable = match self.config.minimum_improvement() {
@@ -1152,22 +1160,15 @@ impl IdleTimeOptimizer {
             right
                 .improvement()
                 .cmp(&left.improvement())
-                .then_with(|| {
-                    left.operation().cmp(&right.operation())
-                })
-                .then_with(|| {
-                    left.proposed_start().cmp(&right.proposed_start())
-                })
+                .then_with(|| left.operation().cmp(&right.operation()))
+                .then_with(|| left.proposed_start().cmp(&right.proposed_start()))
         });
 
         if let Some(limit) = self.config.candidate_limit() {
             candidates.truncate(limit);
         }
 
-        Ok(IdleTimeOptimizationResult {
-            before,
-            candidates,
-        })
+        Ok(IdleTimeOptimizationResult { before, candidates })
     }
 }
 
@@ -1183,19 +1184,15 @@ struct OperationRecord {
 }
 
 impl OperationRecord {
-    fn from_operation(
-        operation: &ScheduledOperation,
-    ) -> Result<Self, IdleTimeOptimizationError> {
+    fn from_operation(operation: &ScheduledOperation) -> Result<Self, IdleTimeOptimizationError> {
         let interval = operation.interval();
 
         if interval.end() < interval.start() {
-            return Err(
-                IdleTimeOptimizationError::InvalidOperationInterval {
-                    operation: operation.operation_id(),
-                    start: interval.start(),
-                    end: interval.end(),
-                },
-            );
+            return Err(IdleTimeOptimizationError::InvalidOperationInterval {
+                operation: operation.operation_id(),
+                start: interval.start(),
+                end: interval.end(),
+            });
         }
 
         let mut resources = operation.resources().to_vec();
@@ -1209,13 +1206,11 @@ impl OperationRecord {
         })
     }
 
-    fn operation_id(
-        &self,
-    ) -> crate::quantum::ir::core::identity::OperationId {
+    const fn operation_id(&self) -> crate::quantum::ir::core::identity::OperationId {
         self.operation
     }
 
-    fn interval(&self) -> TimeInterval {
+    const fn interval(&self) -> TimeInterval {
         self.interval
     }
 }
@@ -1237,9 +1232,7 @@ where
 
         if result
             .iter()
-            .any(|existing: &OperationRecord| {
-                existing.operation_id() == record.operation_id()
-            })
+            .any(|existing: &OperationRecord| existing.operation_id() == record.operation_id())
         {
             return Err(IdleTimeOptimizationError::DuplicateOperation {
                 operation: record.operation_id(),
@@ -1253,14 +1246,8 @@ where
         left.interval()
             .start()
             .cmp(&right.interval().start())
-            .then_with(|| {
-                left.interval()
-                    .end()
-                    .cmp(&right.interval().end())
-            })
-            .then_with(|| {
-                left.operation_id().cmp(&right.operation_id())
-            })
+            .then_with(|| left.interval().end().cmp(&right.interval().end()))
+            .then_with(|| left.operation_id().cmp(&right.operation_id()))
     });
 
     Ok(result)
@@ -1273,17 +1260,11 @@ where
 fn group_by_resource(
     operations: &[OperationRecord],
 ) -> BTreeMap<ScheduleResource, Vec<OperationRecord>> {
-    let mut grouped: BTreeMap<
-        ScheduleResource,
-        Vec<OperationRecord>,
-    > = BTreeMap::new();
+    let mut grouped: BTreeMap<ScheduleResource, Vec<OperationRecord>> = BTreeMap::new();
 
     for operation in operations {
         for &resource in &operation.resources {
-            grouped
-                .entry(resource)
-                .or_default()
-                .push(operation.clone());
+            grouped.entry(resource).or_default().push(operation.clone());
         }
     }
 
@@ -1292,14 +1273,8 @@ fn group_by_resource(
             left.interval()
                 .start()
                 .cmp(&right.interval().start())
-                .then_with(|| {
-                    left.interval()
-                        .end()
-                        .cmp(&right.interval().end())
-                })
-                .then_with(|| {
-                    left.operation_id().cmp(&right.operation_id())
-                })
+                .then_with(|| left.interval().end().cmp(&right.interval().end()))
+                .then_with(|| left.operation_id().cmp(&right.operation_id()))
         });
     }
 
@@ -1310,6 +1285,10 @@ fn group_by_resource(
 // Weight validation
 // =============================================================================
 
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 fn validate_weights(
     weights: &BTreeMap<ScheduleResource, IdleResourceWeight>,
 ) -> Result<(), IdleTimeOptimizationError> {
@@ -1356,12 +1335,7 @@ fn build_report(
     let mut largest_idle_interval = Duration::ZERO;
 
     for (&resource, operations) in grouped {
-        let analysis = analyze_resource(
-            resource,
-            operations,
-            window,
-            retain_zero_length,
-        )?;
+        let analysis = analyze_resource(resource, operations, window, retain_zero_length)?;
 
         for interval in &analysis.idle_intervals {
             if !interval.is_empty() {
@@ -1377,30 +1351,22 @@ fn build_report(
 
         let weight = u128::from(resource_weight(weights, resource).value());
 
-        let idle_units = duration_units(
-            analysis.statistics.total_idle_time(),
-        );
+        let idle_units = duration_units(analysis.statistics.total_idle_time());
 
-        let weighted_contribution =
-            idle_units.checked_mul(weight).ok_or(
-                IdleTimeOptimizationError::ArithmeticOverflow {
-                    calculation: "weighted idle-time multiplication",
-                },
-            )?;
+        let weighted_contribution = idle_units.checked_mul(weight).ok_or(
+            IdleTimeOptimizationError::ArithmeticOverflow {
+                calculation: "weighted idle-time multiplication",
+            },
+        )?;
 
         weighted_idle_units = weighted_idle_units
             .checked_add(weighted_contribution)
-            .ok_or(
-                IdleTimeOptimizationError::ArithmeticOverflow {
-                    calculation: "weighted idle-time accumulation",
-                },
-            )?;
+            .ok_or(IdleTimeOptimizationError::ArithmeticOverflow {
+                calculation: "weighted idle-time accumulation",
+            })?;
 
-        if analysis.statistics.largest_idle_interval()
-            > largest_idle_interval
-        {
-            largest_idle_interval =
-                analysis.statistics.largest_idle_interval();
+        if analysis.statistics.largest_idle_interval() > largest_idle_interval {
+            largest_idle_interval = analysis.statistics.largest_idle_interval();
         }
 
         resource_statistics.push(analysis.statistics);
@@ -1431,6 +1397,14 @@ struct ResourceAnalysis {
     idle_intervals: Vec<IdleInterval>,
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn analyze_resource(
     resource: ScheduleResource,
     operations: &[OperationRecord],
@@ -1443,9 +1417,7 @@ fn analyze_resource(
         let interval = operation.interval();
 
         if let Some(window) = window {
-            if interval.end() <= window.start()
-                || interval.start() >= window.end()
-            {
+            if interval.end() <= window.start() || interval.start() >= window.end() {
                 continue;
             }
 
@@ -1469,9 +1441,7 @@ fn analyze_resource(
         }
     }
 
-    occupied.sort_by(|left, right| {
-        left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1))
-    });
+    occupied.sort_by(|left, right| left.0.cmp(&right.0).then_with(|| left.1.cmp(&right.1)));
 
     let mut merged: Vec<(TimePoint, TimePoint)> = Vec::new();
 
@@ -1504,19 +1474,11 @@ fn analyze_resource(
     if let Some(domain_start) = domain_start {
         if let Some(first) = merged.first() {
             if domain_start < first.0 {
-                let idle = IdleInterval::new(
-                    resource,
-                    domain_start,
-                    first.0,
-                )?;
+                let idle = IdleInterval::new(resource, domain_start, first.0)?;
 
                 let duration = idle.duration();
 
-                total_idle = add_duration(
-                    total_idle,
-                    duration,
-                    "leading idle-time accumulation",
-                )?;
+                total_idle = add_duration(total_idle, duration, "leading idle-time accumulation")?;
 
                 if duration > largest_idle {
                     largest_idle = duration;
@@ -1534,19 +1496,11 @@ fn analyze_resource(
         let next_start = pair[1].0;
 
         if previous_end < next_start {
-            let idle = IdleInterval::new(
-                resource,
-                previous_end,
-                next_start,
-            )?;
+            let idle = IdleInterval::new(resource, previous_end, next_start)?;
 
             let duration = idle.duration();
 
-            total_idle = add_duration(
-                total_idle,
-                duration,
-                "internal idle-time accumulation",
-            )?;
+            total_idle = add_duration(total_idle, duration, "internal idle-time accumulation")?;
 
             if duration > largest_idle {
                 largest_idle = duration;
@@ -1561,19 +1515,11 @@ fn analyze_resource(
     if let Some(domain_end) = domain_end {
         if let Some(last) = merged.last() {
             if last.1 < domain_end {
-                let idle = IdleInterval::new(
-                    resource,
-                    last.1,
-                    domain_end,
-                )?;
+                let idle = IdleInterval::new(resource, last.1, domain_end)?;
 
                 let duration = idle.duration();
 
-                total_idle = add_duration(
-                    total_idle,
-                    duration,
-                    "trailing idle-time accumulation",
-                )?;
+                total_idle = add_duration(total_idle, duration, "trailing idle-time accumulation")?;
 
                 if duration > largest_idle {
                     largest_idle = duration;
@@ -1592,19 +1538,13 @@ fn analyze_resource(
         let mut total = Duration::ZERO;
 
         for &(start, end) in &merged {
-            let duration = start
-                .checked_duration_until(end)
-                .ok_or(
-                    IdleTimeOptimizationError::ArithmeticOverflow {
-                        calculation: "busy-time calculation",
-                    },
-                )?;
-
-            total = add_duration(
-                total,
-                duration,
-                "busy-time accumulation",
+            let duration = start.checked_duration_until(end).ok_or(
+                IdleTimeOptimizationError::ArithmeticOverflow {
+                    calculation: "busy-time calculation",
+                },
             )?;
+
+            total = add_duration(total, duration, "busy-time accumulation")?;
         }
 
         total
@@ -1617,13 +1557,11 @@ fn analyze_resource(
                 merged.first().map(|entry| entry.0),
                 merged.last().map(|entry| entry.1),
             ) {
-                start
-                    .checked_duration_until(end)
-                    .ok_or(
-                        IdleTimeOptimizationError::ArithmeticOverflow {
-                            calculation: "resource analysis domain",
-                        },
-                    )?
+                start.checked_duration_until(end).ok_or(
+                    IdleTimeOptimizationError::ArithmeticOverflow {
+                        calculation: "resource analysis domain",
+                    },
+                )?
             } else {
                 Duration::ZERO
             }
@@ -1694,19 +1632,13 @@ fn find_best_local_retiming(
             continue;
         }
 
-        let proposed_end = proposed_start
-            .checked_add(duration)
-            .ok_or(
-                IdleTimeOptimizationError::ArithmeticOverflow {
-                    calculation: "retiming candidate end",
-                },
-            )?;
+        let proposed_end = proposed_start.checked_add(duration).map_err(|_| {
+            IdleTimeOptimizationError::ArithmeticOverflow {
+                calculation: "retiming candidate end",
+            }
+        })?;
 
-        let proposed = TimeInterval::new(
-            proposed_start,
-            proposed_end,
-        )
-        .map_err(|_| {
+        let proposed = TimeInterval::new(proposed_start, proposed_end).map_err(|_| {
             IdleTimeOptimizationError::InvalidCandidateInterval {
                 operation: operation.operation_id(),
                 start: proposed_start,
@@ -1718,31 +1650,19 @@ fn find_best_local_retiming(
             continue;
         }
 
-        if !candidate_preserves_duration(
-            original,
-            proposed,
-        ) {
-            return Err(
-                IdleTimeOptimizationError::DurationChanged {
-                    operation: operation.operation_id(),
-                },
-            );
+        if !candidate_preserves_duration(original, proposed) {
+            return Err(IdleTimeOptimizationError::DurationChanged {
+                operation: operation.operation_id(),
+            });
         }
 
         if !bounds.contains(proposed.start()) {
-            return Err(
-                IdleTimeOptimizationError::CandidateOutsideBounds {
-                    operation: operation.operation_id(),
-                },
-            );
+            return Err(IdleTimeOptimizationError::CandidateOutsideBounds {
+                operation: operation.operation_id(),
+            });
         }
 
-        let improvement = estimate_local_improvement(
-            operation,
-            proposed,
-            grouped,
-            weights,
-        )?;
+        let improvement = estimate_local_improvement(operation, proposed, grouped, weights)?;
 
         if improvement == Duration::ZERO {
             continue;
@@ -1761,10 +1681,8 @@ fn find_best_local_retiming(
 
             Some(existing) => {
                 if candidate.improvement() > existing.improvement()
-                    || (candidate.improvement()
-                        == existing.improvement()
-                        && candidate.proposed_start()
-                            < existing.proposed_start())
+                    || (candidate.improvement() == existing.improvement()
+                        && candidate.proposed_start() < existing.proposed_start())
                 {
                     best = Some(candidate);
                 }
@@ -1775,10 +1693,7 @@ fn find_best_local_retiming(
     Ok(best)
 }
 
-fn candidate_preserves_duration(
-    original: TimeInterval,
-    proposed: TimeInterval,
-) -> bool {
+fn candidate_preserves_duration(original: TimeInterval, proposed: TimeInterval) -> bool {
     original.duration() == proposed.duration()
 }
 
@@ -1793,36 +1708,25 @@ fn estimate_local_improvement(
     weights: &BTreeMap<ScheduleResource, IdleResourceWeight>,
 ) -> Result<Duration, IdleTimeOptimizationError> {
     let original_idle =
-        local_idle_cost_for_operation(
-            operation,
-            operation.interval(),
-            grouped,
-            weights,
-        )?;
+        local_idle_cost_for_operation(operation, operation.interval(), grouped, weights)?;
 
-    let proposed_idle =
-        local_idle_cost_for_operation(
-            operation,
-            proposed,
-            grouped,
-            weights,
-        )?;
+    let proposed_idle = local_idle_cost_for_operation(operation, proposed, grouped, weights)?;
 
     if proposed_idle >= original_idle {
         return Ok(Duration::ZERO);
     }
 
-    subtract_duration(
-        original_idle,
-        proposed_idle,
-        "idle-time improvement",
-    )
+    subtract_duration(original_idle, proposed_idle, "idle-time improvement")
 }
 
 // =============================================================================
 // Local idle cost
 // =============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn local_idle_cost_for_operation(
     operation: &OperationRecord,
     interval: TimeInterval,
@@ -1832,8 +1736,7 @@ fn local_idle_cost_for_operation(
     let mut total = Duration::ZERO;
 
     for &resource in &operation.resources {
-        let Some(resource_operations) = grouped.get(&resource)
-        else {
+        let Some(resource_operations) = grouped.get(&resource) else {
             continue;
         };
 
@@ -1850,18 +1753,14 @@ fn local_idle_cost_for_operation(
             if other_interval.end() <= interval.start() {
                 predecessor_end = match predecessor_end {
                     None => Some(other_interval.end()),
-                    Some(current) => {
-                        Some(current.max(other_interval.end()))
-                    }
+                    Some(current) => Some(current.max(other_interval.end())),
                 };
             }
 
             if other_interval.start() >= interval.end() {
                 successor_start = match successor_start {
                     None => Some(other_interval.start()),
-                    Some(current) => {
-                        Some(current.min(other_interval.start()))
-                    }
+                    Some(current) => Some(current.min(other_interval.start())),
                 };
             }
         }
@@ -1872,18 +1771,11 @@ fn local_idle_cost_for_operation(
             if predecessor_end < interval.start() {
                 let gap = predecessor_end
                     .checked_duration_until(interval.start())
-                    .ok_or(
-                        IdleTimeOptimizationError::ArithmeticOverflow {
-                            calculation:
-                                "predecessor idle gap",
-                        },
-                    )?;
+                    .ok_or(IdleTimeOptimizationError::ArithmeticOverflow {
+                        calculation: "predecessor idle gap",
+                    })?;
 
-                local = add_duration(
-                    local,
-                    gap,
-                    "local predecessor idle gap",
-                )?;
+                local = add_duration(local, gap, "local predecessor idle gap")?;
             }
         }
 
@@ -1892,18 +1784,11 @@ fn local_idle_cost_for_operation(
                 let gap = interval
                     .end()
                     .checked_duration_until(successor_start)
-                    .ok_or(
-                        IdleTimeOptimizationError::ArithmeticOverflow {
-                            calculation:
-                                "successor idle gap",
-                        },
-                    )?;
+                    .ok_or(IdleTimeOptimizationError::ArithmeticOverflow {
+                        calculation: "successor idle gap",
+                    })?;
 
-                local = add_duration(
-                    local,
-                    gap,
-                    "local successor idle gap",
-                )?;
+                local = add_duration(local, gap, "local successor idle gap")?;
             }
         }
 
@@ -1921,11 +1806,7 @@ fn local_idle_cost_for_operation(
         // remains sufficient because all resources have positive integer
         // weights. The weighted global report provides the full weighted
         // metric.
-        total = add_duration(
-            total,
-            local,
-            "local resource idle accumulation",
-        )?;
+        total = add_duration(total, local, "local resource idle accumulation")?;
     }
 
     Ok(total)
@@ -1946,11 +1827,8 @@ fn add_duration(
     right: Duration,
     calculation: &'static str,
 ) -> Result<Duration, IdleTimeOptimizationError> {
-    left.checked_add(right).ok_or(
-        IdleTimeOptimizationError::ArithmeticOverflow {
-            calculation,
-        },
-    )
+    left.checked_add(right)
+        .map_err(|_| IdleTimeOptimizationError::ArithmeticOverflow { calculation })
 }
 
 fn subtract_duration(
@@ -1958,11 +1836,8 @@ fn subtract_duration(
     right: Duration,
     calculation: &'static str,
 ) -> Result<Duration, IdleTimeOptimizationError> {
-    left.checked_sub(right).ok_or(
-        IdleTimeOptimizationError::ArithmeticOverflow {
-            calculation,
-        },
-    )
+    left.checked_sub(right)
+        .map_err(|_| IdleTimeOptimizationError::ArithmeticOverflow { calculation })
 }
 
 // =============================================================================
@@ -1974,8 +1849,8 @@ fn subtract_duration(
 //
 // Zamani's canonical Duration is the source of truth for temporal semantics.
 
-fn duration_units(duration: Duration) -> u128 {
-    duration.as_nanos()
+const fn duration_units(duration: Duration) -> u128 {
+    duration.attoseconds()
 }
 
 // =============================================================================
@@ -1988,51 +1863,29 @@ mod tests {
 
     use crate::quantum::ir::core::identity::OperationId;
 
-    fn operation(
-        id: u64,
-        start: u64,
-        end: u64,
-        resource: ScheduleResource,
-    ) -> ScheduledOperation {
+    fn operation(id: u64, start: u64, end: u64, resource: ScheduleResource) -> ScheduledOperation {
         let start = TimePoint::from_nanos(start);
         let end = TimePoint::from_nanos(end);
 
-        let interval =
-            TimeInterval::new(start, end)
-                .expect("test interval must be valid");
+        let interval = TimeInterval::new(start, end).expect("test interval must be valid");
 
-        ScheduledOperation::new(
-            OperationId::new(id),
-            interval,
-            [resource],
-        )
-        .expect("test operation must be valid")
+        ScheduledOperation::new(OperationId::new(id), interval, [resource])
+            .expect("test operation must be valid")
     }
 
-    fn resource(id: u64) -> ScheduleResource {
-        ScheduleResource::PhysicalQubit(
-            crate::quantum::ir::qubit::PhysicalQubitId::new(id),
-        )
+    fn resource(id: usize) -> ScheduleResource {
+        ScheduleResource::PhysicalQubit(crate::quantum::ir::qubit::PhysicalQubitId::new(id))
     }
 
     #[test]
     fn empty_schedule_has_zero_idle_time() {
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let report = optimizer
-            .analyze(
-                std::iter::empty::<&ScheduledOperation>(),
-                &BTreeMap::new(),
-            )
+            .analyze(std::iter::empty::<&ScheduledOperation>(), &BTreeMap::new())
             .expect("empty schedule must analyze");
 
-        assert_eq!(
-            report.total_idle_time(),
-            Duration::ZERO
-        );
+        assert_eq!(report.total_idle_time(), Duration::ZERO);
         assert!(report.is_idle_free());
     }
 
@@ -2043,16 +1896,10 @@ mod tests {
         let first = operation(1, 0, 10, q0);
         let second = operation(2, 20, 30, q0);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let report = optimizer
-            .analyze(
-                [&first, &second],
-                &BTreeMap::new(),
-            )
+            .analyze([&first, &second], &BTreeMap::new())
             .expect("analysis must succeed");
 
         assert_eq!(report.idle_intervals().len(), 1);
@@ -2060,10 +1907,7 @@ mod tests {
             report.idle_intervals()[0].start(),
             TimePoint::from_nanos(10)
         );
-        assert_eq!(
-            report.idle_intervals()[0].end(),
-            TimePoint::from_nanos(20)
-        );
+        assert_eq!(report.idle_intervals()[0].end(), TimePoint::from_nanos(20));
     }
 
     #[test]
@@ -2073,16 +1917,10 @@ mod tests {
         let first = operation(1, 0, 10, q0);
         let second = operation(2, 10, 20, q0);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let report = optimizer
-            .analyze(
-                [&first, &second],
-                &BTreeMap::new(),
-            )
+            .analyze([&first, &second], &BTreeMap::new())
             .expect("analysis must succeed");
 
         assert!(report.idle_intervals().is_empty());
@@ -2094,30 +1932,19 @@ mod tests {
 
         let operation = operation(1, 20, 30, q0);
 
-        let window = IdleTimeWindow::new(
-            TimePoint::from_nanos(0),
-            TimePoint::from_nanos(50),
-        )
-        .expect("window must be valid");
+        let window = IdleTimeWindow::new(TimePoint::from_nanos(0), TimePoint::from_nanos(50))
+            .expect("window must be valid");
 
-        let config =
-            IdleTimeOptimizationConfig::new()
-                .with_window(window);
+        let config = IdleTimeOptimizationConfig::new().with_window(window);
 
         let optimizer = IdleTimeOptimizer::new(config);
 
         let report = optimizer
-            .analyze(
-                [&operation],
-                &BTreeMap::new(),
-            )
+            .analyze([&operation], &BTreeMap::new())
             .expect("analysis must succeed");
 
         assert_eq!(report.idle_intervals().len(), 2);
-        assert_eq!(
-            report.total_idle_time(),
-            Duration::from_nanos(40)
-        );
+        assert_eq!(report.total_idle_time(), Duration::from_nanos(40));
     }
 
     #[test]
@@ -2129,23 +1956,14 @@ mod tests {
         let b = operation(2, 20, 30, q0);
         let c = operation(3, 0, 30, q1);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let report = optimizer
-            .analyze(
-                [&a, &b, &c],
-                &BTreeMap::new(),
-            )
+            .analyze([&a, &b, &c], &BTreeMap::new())
             .expect("analysis must succeed");
 
         assert_eq!(report.resources().len(), 2);
-        assert_eq!(
-            report.total_idle_time(),
-            Duration::from_nanos(10)
-        );
+        assert_eq!(report.total_idle_time(), Duration::from_nanos(10));
     }
 
     #[test]
@@ -2155,43 +1973,28 @@ mod tests {
         let first = operation(1, 0, 10, q0);
         let second = operation(2, 20, 30, q0);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let bounds = BTreeMap::from([(
             OperationId::new(2),
-            RetimingBounds::new(
-                TimePoint::from_nanos(10),
-                TimePoint::from_nanos(20),
-            )
-            .expect("bounds must be valid"),
+            RetimingBounds::new(TimePoint::from_nanos(10), TimePoint::from_nanos(20))
+                .expect("bounds must be valid"),
         )]);
 
         let result = optimizer
-            .optimize(
-                [&first, &second],
-                &BTreeMap::new(),
-                &bounds,
-            )
+            .optimize([&first, &second], &BTreeMap::new(), &bounds)
             .expect("optimization must succeed");
 
         assert!(result.has_candidates());
 
-        assert_eq!(
-            result.candidates()[0].operation(),
-            OperationId::new(2)
-        );
+        assert_eq!(result.candidates()[0].operation(), OperationId::new(2));
     }
 
     #[test]
     fn canonical_physical_qubit_identity_is_used() {
-        let physical =
-            crate::quantum::ir::qubit::PhysicalQubitId::new(7);
+        let physical = crate::quantum::ir::qubit::PhysicalQubitId::new(7);
 
-        let resource =
-            ScheduleResource::PhysicalQubit(physical);
+        let resource = ScheduleResource::PhysicalQubit(physical);
 
         assert!(resource.is_qubit());
     }
@@ -2203,21 +2006,12 @@ mod tests {
         let first = operation(1, 0, 10, q0);
         let second = operation(2, 20, 30, q0);
 
-        let weights = BTreeMap::from([(
-            q0,
-            IdleResourceWeight::ZERO,
-        )]);
+        let weights = BTreeMap::from([(q0, IdleResourceWeight::ZERO)]);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
         let report = optimizer
-            .analyze(
-                [&first, &second],
-                &weights,
-            )
+            .analyze([&first, &second], &weights)
             .expect("analysis must succeed");
 
         assert_eq!(report.total_idle_time(), Duration::from_nanos(10));
@@ -2229,32 +2023,19 @@ mod tests {
         let q0 = resource(0);
         let first = operation(1, 0, 10, q0);
 
-        let optimizer =
-            IdleTimeOptimizer::new(
-                IdleTimeOptimizationConfig::new(),
-            );
+        let optimizer = IdleTimeOptimizer::new(IdleTimeOptimizationConfig::new());
 
-        let result = optimizer.analyze(
-            [&first, &first],
-            &BTreeMap::new(),
-        );
+        let result = optimizer.analyze([&first, &first], &BTreeMap::new());
 
         assert!(matches!(
             result,
-            Err(
-                IdleTimeOptimizationError::DuplicateOperation {
-                    ..
-                }
-            )
+            Err(IdleTimeOptimizationError::DuplicateOperation { .. })
         ));
     }
 
     #[test]
     fn invalid_bounds_are_rejected() {
-        let result = RetimingBounds::new(
-            TimePoint::from_nanos(20),
-            TimePoint::from_nanos(10),
-        );
+        let result = RetimingBounds::new(TimePoint::from_nanos(20), TimePoint::from_nanos(10));
 
         assert!(result.is_err());
     }

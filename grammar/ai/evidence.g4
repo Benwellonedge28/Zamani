@@ -720,6 +720,12 @@
  * ============================================================================
  */
 
+parser grammar AIEvidence;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 aiEvidenceConstruct
     : evidenceExpression
     ;

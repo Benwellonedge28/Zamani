@@ -234,7 +234,30 @@
 //! # Integration contract
 //!
 //! ```text
-//! quantum::ir::core::identity\n//!             │\n//!             ├── ResourceId\n//!             └── OperationId\n//!                     │\n//!                     ▼\n//!          scheduling::types\n//!          TimePoint/Duration/\n//!          TimeInterval\n//!                     │\n//!                     ▼\n//!       resources::calendar\n//!                     │\n//!       ┌─────────────┼──────────────┐\n//!       ▼             ▼              ▼\n//! reservation    availability    planners\n//!       │             │              │\n//!       └─────────────┼──────────────┘\n//!                     ▼\n//!                 verification\n//!                     │\n//!                     ▼\n//!                  result\n//! ```
+//! quantum::ir::core::identity
+//!             │
+//!             ├── ResourceId
+//!             └── OperationId
+//!                     │
+//!                     ▼
+//!          scheduling::types
+//!          TimePoint/Duration/
+//!          TimeInterval
+//!                     │
+//!                     ▼
+//!       resources::calendar
+//!                     │
+//!       ┌─────────────┼──────────────┐
+//!       ▼             ▼              ▼
+//! reservation    availability    planners
+//!       │             │              │
+//!       └─────────────┼──────────────┘
+//!                     ▼
+//!                 verification
+//!                     │
+//!                     ▼
+//!                  result
+//! ```
 //!
 //! `reservation.rs` should use this calendar for temporal placement.
 //!
@@ -591,11 +614,7 @@ pub struct CalendarQuery {
 impl CalendarQuery {
     /// Creates a query for a resource interval.
     #[must_use]
-    pub const fn new(
-        resource_id: ResourceId,
-        interval: TimeInterval,
-        quantity: u128,
-    ) -> Self {
+    pub const fn new(resource_id: ResourceId, interval: TimeInterval, quantity: u128) -> Self {
         Self {
             resource_id,
             interval,
@@ -667,7 +686,7 @@ pub struct CalendarConflict {
 impl CalendarConflict {
     /// Creates conflict information.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         resource_id: ResourceId,
         query: TimeInterval,
         existing: CalendarEntry,
@@ -908,10 +927,7 @@ impl ResourceCalendar {
     /// Returns the number of calendar entries.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.entries
-            .values()
-            .map(BTreeMap::len)
-            .sum()
+        self.entries.values().map(BTreeMap::len).sum()
     }
 
     /// Returns whether the calendar has no entries.
@@ -929,6 +945,10 @@ impl ResourceCalendar {
     /// Allocates the next calendar-local entry identity.
     ///
     /// This method is deterministic and checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: calendar identity allocation reached its representable limit; or when `checked_next` fails.
     pub fn allocate_entry_id(&mut self) -> Result<CalendarEntryId, CalendarError> {
         let current = self.next_entry_id;
 
@@ -951,10 +971,15 @@ impl ResourceCalendar {
     /// - duplicate entry identities;
     /// - entries belonging to another resource;
     /// - zero quantity for capacity-consuming reservations.
-    pub fn insert(
-        &mut self,
-        entry: CalendarEntry,
-    ) -> Result<(), CalendarError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; A calendar entry with the same identity already exists; or when `validate_entry` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn insert(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.validate_entry(&entry)?;
 
         if entry.resource_id() != self.resource_id {
@@ -976,23 +1001,23 @@ impl ResourceCalendar {
         bucket.insert(id, entry.clone());
 
         if let Some(operation) = entry.operation_id() {
-            self.by_operation
-                .entry(operation)
-                .or_default()
-                .insert(id);
+            self.by_operation.entry(operation).or_default().insert(id);
         }
 
         Ok(())
     }
 
-    /// Inserts an entry only when it does not create an exclusive/blocking
-    /// temporal conflict.
+    /// Inserts an entry only when no existing entry overlaps it in time.
     ///
-    /// This is the safe default for reservation-style use.
-    pub fn insert_non_conflicting(
-        &mut self,
-        entry: CalendarEntry,
-    ) -> Result<(), CalendarError> {
+    /// This is the safe default for reservation-style use: without capacity
+    /// information every use is treated as exclusive. Use
+    /// [`ResourceCalendar::insert_with_capacity`] to let reservations share a
+    /// resource up to its capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; an entry cannot be inserted because it conflicts with an existing entry; or when `validate_entry` fails.
+    pub fn insert_non_conflicting(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.validate_entry(&entry)?;
 
         if entry.resource_id() != self.resource_id {
@@ -1002,7 +1027,12 @@ impl ResourceCalendar {
             });
         }
 
-        if let Some(conflict) = self.first_blocking_conflict(entry.interval()) {
+        if let Some(conflict) = self
+            .entries
+            .range(..=entry.interval().end())
+            .flat_map(|(_, bucket)| bucket.values())
+            .find(|existing| existing.overlaps(entry.interval()))
+        {
             return Err(CalendarError::Conflict {
                 resource: self.resource_id,
                 interval: entry.interval(),
@@ -1023,6 +1053,10 @@ impl ResourceCalendar {
     ///
     /// This method does not store the capacity itself. The caller supplies the
     /// capacity of the immutable `Resource` descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: the supplied entry belongs to another resource; or when `validate_entry` or `ensure_capacity` fails.
     pub fn insert_with_capacity(
         &mut self,
         entry: CalendarEntry,
@@ -1043,13 +1077,14 @@ impl ResourceCalendar {
     }
 
     /// Removes an entry by calendar identity.
-    pub fn remove(
-        &mut self,
-        id: CalendarEntryId,
-    ) -> Result<CalendarEntry, CalendarError> {
-        let start = self.find_start(id).ok_or(
-            CalendarError::EntryNotFound { entry: id },
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: an entry does not exist; or when `find_start`, `get_mut` or `remove` fails.
+    pub fn remove(&mut self, id: CalendarEntryId) -> Result<CalendarEntry, CalendarError> {
+        let start = self
+            .find_start(id)
+            .ok_or(CalendarError::EntryNotFound { entry: id })?;
 
         let bucket = self
             .entries
@@ -1081,9 +1116,8 @@ impl ResourceCalendar {
     ///
     /// Returns the number of removed entries.
     pub fn remove_operation(&mut self, operation: OperationId) -> usize {
-        let ids = match self.by_operation.remove(&operation) {
-            Some(ids) => ids,
-            None => return 0,
+        let Some(ids) = self.by_operation.remove(&operation) else {
+            return 0;
         };
 
         let mut removed = 0usize;
@@ -1118,10 +1152,8 @@ impl ResourceCalendar {
     }
 
     /// Returns all entries overlapping an interval.
-    pub fn overlapping(
-        &self,
-        interval: TimeInterval,
-    ) -> Vec<&CalendarEntry> {
+    #[must_use]
+    pub fn overlapping(&self, interval: TimeInterval) -> Vec<&CalendarEntry> {
         self.entries
             .range(..=interval.end())
             .flat_map(|(_, bucket)| bucket.values())
@@ -1140,29 +1172,20 @@ impl ResourceCalendar {
 
     /// Returns the first deterministic blocking conflict.
     #[must_use]
-    pub fn first_blocking_conflict(
-        &self,
-        interval: TimeInterval,
-    ) -> Option<&CalendarEntry> {
+    pub fn first_blocking_conflict(&self, interval: TimeInterval) -> Option<&CalendarEntry> {
         self.entries
             .range(..=interval.end())
             .flat_map(|(_, bucket)| bucket.values())
-            .find(|entry| {
-                entry.overlaps(interval) && entry.blocks_capacity()
-            })
+            .find(|entry| entry.overlaps(interval) && entry.blocks_capacity())
     }
 
     /// Returns all blocking entries overlapping an interval.
-    pub fn blocking_entries(
-        &self,
-        interval: TimeInterval,
-    ) -> Vec<&CalendarEntry> {
+    #[must_use]
+    pub fn blocking_entries(&self, interval: TimeInterval) -> Vec<&CalendarEntry> {
         self.entries
             .range(..=interval.end())
             .flat_map(|(_, bucket)| bucket.values())
-            .filter(|entry| {
-                entry.overlaps(interval) && entry.blocks_capacity()
-            })
+            .filter(|entry| entry.overlaps(interval) && entry.blocks_capacity())
             .collect()
     }
 
@@ -1174,10 +1197,11 @@ impl ResourceCalendar {
     /// entry has zero quantity, it is treated as an exclusion marker and the
     /// result remains zero; callers should use `is_blocked_at` to distinguish
     /// that condition.
-    pub fn occupied_quantity_at(
-        &self,
-        point: TimePoint,
-    ) -> Result<u128, CalendarError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed.
+    pub fn occupied_quantity_at(&self, point: TimePoint) -> Result<u128, CalendarError> {
         let mut total = 0u128;
 
         for entry in self
@@ -1186,11 +1210,12 @@ impl ResourceCalendar {
             .flat_map(|(_, bucket)| bucket.values())
         {
             if entry.interval().contains(point) {
-                total = total
-                    .checked_add(entry.quantity())
-                    .ok_or(CalendarError::CapacityOverflow {
-                        resource: self.resource_id,
-                    })?;
+                total =
+                    total
+                        .checked_add(entry.quantity())
+                        .ok_or(CalendarError::CapacityOverflow {
+                            resource: self.resource_id,
+                        })?;
             }
         }
 
@@ -1203,14 +1228,15 @@ impl ResourceCalendar {
         self.entries
             .range(..=point)
             .flat_map(|(_, bucket)| bucket.values())
-            .any(|entry| {
-                entry.interval().contains(point)
-                    && entry.blocks_capacity()
-            })
+            .any(|entry| entry.interval().contains(point) && entry.blocks_capacity())
     }
 
     /// Returns whether the resource can satisfy a requested interval under a
     /// finite capacity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed; or when `maximum_occupied_quantity` fails.
     pub fn can_accommodate(
         &self,
         interval: TimeInterval,
@@ -1227,18 +1253,13 @@ impl ResourceCalendar {
             }
         }
 
-        if self
-            .first_blocking_conflict(interval)
-            .is_some()
-        {
+        if self.first_blocking_conflict(interval).is_some() {
             return Ok(false);
         }
 
-        if capacity.is_none() {
+        let Some(limit) = capacity else {
             return Ok(true);
-        }
-
-        let limit = capacity.expect("checked above");
+        };
 
         self.maximum_occupied_quantity(interval)?
             .checked_add(quantity)
@@ -1255,6 +1276,10 @@ impl ResourceCalendar {
     ///
     /// `capacity == None` means scalar capacity is unlimited, subject only to
     /// blocking/exclusion entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: calendar identity allocation reached its representable limit; capacity arithmetic overflowed; or when `can_accommodate` or `next_candidate_after_conflict` fails.
     pub fn next_available(
         &self,
         start: TimePoint,
@@ -1265,12 +1290,8 @@ impl ResourceCalendar {
         let mut candidate = start;
 
         loop {
-            let interval = match TimeInterval::from_duration(
-                candidate,
-                duration,
-            ) {
-                Some(value) => value,
-                None => return Ok(None),
+            let Some(interval) = TimeInterval::from_duration(candidate, duration) else {
+                return Ok(None);
             };
 
             if self.can_accommodate(interval, quantity, capacity)? {
@@ -1296,10 +1317,11 @@ impl ResourceCalendar {
     ///
     /// The implementation evaluates event boundaries rather than creating a
     /// fixed time grid.
-    pub fn maximum_occupied_quantity(
-        &self,
-        interval: TimeInterval,
-    ) -> Result<u128, CalendarError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] in these cases: capacity arithmetic overflowed.
+    pub fn maximum_occupied_quantity(&self, interval: TimeInterval) -> Result<u128, CalendarError> {
         if interval.is_empty() {
             return self.occupied_quantity_at(interval.start());
         }
@@ -1327,36 +1349,37 @@ impl ResourceCalendar {
                 continue;
             }
 
-            let quantity = i128::try_from(entry.quantity()).map_err(|_| {
-                CalendarError::CapacityOverflow {
+            let quantity =
+                i128::try_from(entry.quantity()).map_err(|_| CalendarError::CapacityOverflow {
                     resource: self.resource_id,
-                }
-            })?;
+                })?;
 
             let start_delta = events.entry(start).or_insert(0);
-            *start_delta = start_delta.checked_add(quantity).ok_or(
-                CalendarError::CapacityOverflow {
-                    resource: self.resource_id,
-                },
-            )?;
+            *start_delta =
+                start_delta
+                    .checked_add(quantity)
+                    .ok_or(CalendarError::CapacityOverflow {
+                        resource: self.resource_id,
+                    })?;
 
             let end_delta = events.entry(end).or_insert(0);
-            *end_delta = end_delta.checked_sub(quantity).ok_or(
-                CalendarError::CapacityOverflow {
-                    resource: self.resource_id,
-                },
-            )?;
+            *end_delta =
+                end_delta
+                    .checked_sub(quantity)
+                    .ok_or(CalendarError::CapacityOverflow {
+                        resource: self.resource_id,
+                    })?;
         }
 
         let mut current = 0i128;
         let mut maximum = 0i128;
 
         for delta in events.values() {
-            current = current.checked_add(*delta).ok_or(
-                CalendarError::CapacityOverflow {
+            current = current
+                .checked_add(*delta)
+                .ok_or(CalendarError::CapacityOverflow {
                     resource: self.resource_id,
-                },
-            )?;
+                })?;
 
             if current < 0 {
                 return Err(CalendarError::CapacityOverflow {
@@ -1386,10 +1409,11 @@ impl ResourceCalendar {
     // Internal validation
     // =========================================================================
 
-    fn validate_entry(
-        &self,
-        entry: &CalendarEntry,
-    ) -> Result<(), CalendarError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn validate_entry(&self, entry: &CalendarEntry) -> Result<(), CalendarError> {
         if entry.kind().is_reservation() && entry.quantity() == 0 {
             return Err(CalendarError::InvalidQuantity);
         }
@@ -1417,12 +1441,8 @@ impl ResourceCalendar {
                 });
             }
 
-            if self
-                .first_blocking_conflict(interval)
-                .is_some()
-            {
-                let occupied = self
-                    .maximum_occupied_quantity(interval)?;
+            if self.first_blocking_conflict(interval).is_some() {
+                let occupied = self.maximum_occupied_quantity(interval)?;
 
                 return Err(CalendarError::CapacityExceeded {
                     resource: self.resource_id,
@@ -1432,14 +1452,13 @@ impl ResourceCalendar {
                 });
             }
 
-            let occupied = self
-                .maximum_occupied_quantity(interval)?;
+            let occupied = self.maximum_occupied_quantity(interval)?;
 
-            let total = occupied.checked_add(quantity).ok_or(
-                CalendarError::CapacityOverflow {
+            let total = occupied
+                .checked_add(quantity)
+                .ok_or(CalendarError::CapacityOverflow {
                     resource: self.resource_id,
-                },
-            )?;
+                })?;
 
             if total > limit {
                 return Err(CalendarError::CapacityExceeded {
@@ -1449,10 +1468,7 @@ impl ResourceCalendar {
                     occupied,
                 });
             }
-        } else if self
-            .first_blocking_conflict(interval)
-            .is_some()
-        {
+        } else if self.first_blocking_conflict(interval).is_some() {
             return Err(CalendarError::CapacityExceeded {
                 resource: self.resource_id,
                 interval,
@@ -1464,10 +1480,7 @@ impl ResourceCalendar {
         Ok(())
     }
 
-    fn find_start(
-        &self,
-        id: CalendarEntryId,
-    ) -> Option<TimePoint> {
+    fn find_start(&self, id: CalendarEntryId) -> Option<TimePoint> {
         for (start, bucket) in &self.entries {
             if bucket.contains_key(&id) {
                 return Some(*start);
@@ -1477,10 +1490,7 @@ impl ResourceCalendar {
         None
     }
 
-    fn next_candidate_after_conflict(
-        &self,
-        interval: TimeInterval,
-    ) -> Option<TimePoint> {
+    fn next_candidate_after_conflict(&self, interval: TimeInterval) -> Option<TimePoint> {
         self.entries
             .range(..=interval.end())
             .flat_map(|(_, bucket)| bucket.values())
@@ -1538,27 +1548,18 @@ impl ResourceCalendars {
 
     /// Returns an immutable resource calendar.
     #[must_use]
-    pub fn get(
-        &self,
-        resource_id: ResourceId,
-    ) -> Option<&ResourceCalendar> {
+    pub fn get(&self, resource_id: ResourceId) -> Option<&ResourceCalendar> {
         self.resources.get(&resource_id)
     }
 
     /// Returns a mutable resource calendar.
     #[must_use]
-    pub fn get_mut(
-        &mut self,
-        resource_id: ResourceId,
-    ) -> Option<&mut ResourceCalendar> {
+    pub fn get_mut(&mut self, resource_id: ResourceId) -> Option<&mut ResourceCalendar> {
         self.resources.get_mut(&resource_id)
     }
 
     /// Returns an existing calendar or creates it.
-    pub fn get_or_register(
-        &mut self,
-        resource_id: ResourceId,
-    ) -> &mut ResourceCalendar {
+    pub fn get_or_register(&mut self, resource_id: ResourceId) -> &mut ResourceCalendar {
         self.register(resource_id)
     }
 
@@ -1566,10 +1567,7 @@ impl ResourceCalendars {
     ///
     /// This removes only temporal calendar state. It does not delete the
     /// underlying `Resource`.
-    pub fn remove(
-        &mut self,
-        resource_id: ResourceId,
-    ) -> Option<ResourceCalendar> {
+    pub fn remove(&mut self, resource_id: ResourceId) -> Option<ResourceCalendar> {
         self.resources.remove(&resource_id)
     }
 
@@ -1586,13 +1584,18 @@ impl ResourceCalendars {
     /// Returns the number of entries across all resources.
     #[must_use]
     pub fn entry_count(&self) -> usize {
-        self.resources
-            .values()
-            .map(ResourceCalendar::len)
-            .sum()
+        self.resources.values().map(ResourceCalendar::len).sum()
     }
 
     /// Returns whether a proposed interval is available on a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn can_accommodate(
         &self,
         resource_id: ResourceId,
@@ -1601,13 +1604,7 @@ impl ResourceCalendars {
         capacity: Option<u128>,
     ) -> Result<bool, CalendarError> {
         match self.get(resource_id) {
-            Some(calendar) => {
-                calendar.can_accommodate(
-                    interval,
-                    quantity,
-                    capacity,
-                )
-            }
+            Some(calendar) => calendar.can_accommodate(interval, quantity, capacity),
 
             None => {
                 if quantity == 0 {
@@ -1620,6 +1617,14 @@ impl ResourceCalendars {
     }
 
     /// Finds the next available time for one resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn next_available(
         &self,
         resource_id: ResourceId,
@@ -1629,24 +1634,13 @@ impl ResourceCalendars {
         capacity: Option<u128>,
     ) -> Result<Option<TimePoint>, CalendarError> {
         match self.get(resource_id) {
-            Some(calendar) => calendar.next_available(
-                start,
-                duration,
-                quantity,
-                capacity,
-            ),
+            Some(calendar) => calendar.next_available(start, duration, quantity, capacity),
 
             None => {
                 if quantity == 0 {
                     Ok(Some(start))
-                } else if capacity
-                    .map(|value| quantity <= value)
-                    .unwrap_or(true)
-                {
-                    Some(start).map_or_else(
-                        || Ok(None),
-                        |value| Ok(Some(value)),
-                    )
+                } else if capacity.is_none_or(|value| quantity <= value) {
+                    Some(start).map_or_else(|| Ok(None), |value| Ok(Some(value)))
                 } else {
                     Ok(None)
                 }
@@ -1657,23 +1651,30 @@ impl ResourceCalendars {
     /// Inserts an entry into the calendar of its resource.
     ///
     /// The resource calendar is created automatically.
-    pub fn insert(
-        &mut self,
-        entry: CalendarEntry,
-    ) -> Result<(), CalendarError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the entry cannot be inserted, for example because it is already present.
+    pub fn insert(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.register(entry.resource_id()).insert(entry)
     }
 
     /// Inserts an entry with conflict checking.
-    pub fn insert_non_conflicting(
-        &mut self,
-        entry: CalendarEntry,
-    ) -> Result<(), CalendarError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalendarError`] when the entry cannot be inserted, for example because it is already present.
+    pub fn insert_non_conflicting(&mut self, entry: CalendarEntry) -> Result<(), CalendarError> {
         self.register(entry.resource_id())
             .insert_non_conflicting(entry)
     }
 
     /// Returns all entries overlapping an interval for one resource.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn overlapping(
         &self,
         resource_id: ResourceId,
@@ -1709,11 +1710,8 @@ mod tests {
     }
 
     fn interval(start: u128, end: u128) -> TimeInterval {
-        TimeInterval::new(
-            TimePoint::new(start),
-            TimePoint::new(end),
-        )
-        .expect("test interval must be valid")
+        TimeInterval::new(TimePoint::new(start), TimePoint::new(end))
+            .expect("test interval must be valid")
     }
 
     fn reservation(
@@ -1739,25 +1737,11 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert_non_conflicting(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                1,
-                1,
-            ))
+            .insert_non_conflicting(reservation(1, resource(1), 0, 10, 1, 1))
             .unwrap();
 
         calendar
-            .insert_non_conflicting(reservation(
-                2,
-                resource(1),
-                10,
-                20,
-                1,
-                2,
-            ))
+            .insert_non_conflicting(reservation(2, resource(1), 10, 20, 1, 2))
             .unwrap();
 
         assert_eq!(calendar.len(), 2);
@@ -1768,24 +1752,12 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert_non_conflicting(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                1,
-                1,
-            ))
+            .insert_non_conflicting(reservation(1, resource(1), 0, 10, 1, 1))
             .unwrap();
 
-        let result = calendar.insert_non_conflicting(
-            reservation(2, resource(1), 5, 15, 1, 2),
-        );
+        let result = calendar.insert_non_conflicting(reservation(2, resource(1), 5, 15, 1, 2));
 
-        assert!(matches!(
-            result,
-            Err(CalendarError::Conflict { .. })
-        ));
+        assert!(matches!(result, Err(CalendarError::Conflict { .. })));
     }
 
     #[test]
@@ -1793,25 +1765,11 @@ mod tests {
         let mut calendars = ResourceCalendars::new();
 
         calendars
-            .insert_non_conflicting(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                1,
-                1,
-            ))
+            .insert_non_conflicting(reservation(1, resource(1), 0, 10, 1, 1))
             .unwrap();
 
         calendars
-            .insert_non_conflicting(reservation(
-                2,
-                resource(2),
-                0,
-                10,
-                1,
-                2,
-            ))
+            .insert_non_conflicting(reservation(2, resource(2), 0, 10, 1, 2))
             .unwrap();
 
         assert_eq!(calendars.len(), 2);
@@ -1822,36 +1780,16 @@ mod tests {
     fn capacity_two_allows_two_overlapping_reservations() {
         let mut calendar = ResourceCalendar::new(resource(1));
 
-        let first = reservation(
-            1,
-            resource(1),
-            0,
-            10,
-            1,
-            1,
-        );
+        let first = reservation(1, resource(1), 0, 10, 1, 1);
 
-        let second = reservation(
-            2,
-            resource(1),
-            0,
-            10,
-            1,
-            2,
-        );
+        let second = reservation(2, resource(1), 0, 10, 1, 2);
 
-        calendar
-            .insert_with_capacity(first, Some(2))
-            .unwrap();
+        calendar.insert_with_capacity(first, Some(2)).unwrap();
 
-        calendar
-            .insert_with_capacity(second, Some(2))
-            .unwrap();
+        calendar.insert_with_capacity(second, Some(2)).unwrap();
 
         assert_eq!(
-            calendar
-                .maximum_occupied_quantity(interval(0, 10))
-                .unwrap(),
+            calendar.maximum_occupied_quantity(interval(0, 10)).unwrap(),
             2
         );
     }
@@ -1861,16 +1799,11 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert_with_capacity(
-                reservation(1, resource(1), 0, 10, 2, 1),
-                Some(3),
-            )
+            .insert_with_capacity(reservation(1, resource(1), 0, 10, 2, 1), Some(3))
             .unwrap();
 
-        let result = calendar.insert_with_capacity(
-            reservation(2, resource(1), 0, 10, 2, 2),
-            Some(3),
-        );
+        let result =
+            calendar.insert_with_capacity(reservation(2, resource(1), 0, 10, 2, 2), Some(3));
 
         assert!(matches!(
             result,
@@ -1891,9 +1824,7 @@ mod tests {
             None,
         );
 
-        calendar
-            .insert_non_conflicting(marker)
-            .unwrap();
+        calendar.insert_non_conflicting(marker).unwrap();
 
         assert!(!calendar.has_overlap(interval(0, 10)));
         assert!(!calendar.has_overlap(interval(10, 20)));
@@ -1914,14 +1845,9 @@ mod tests {
 
         calendar.insert(maintenance).unwrap();
 
-        assert!(calendar
-            .can_accommodate(
-                interval(15, 18),
-                1,
-                Some(1),
-            )
-            .unwrap()
-            == false);
+        assert!(!calendar
+            .can_accommodate(interval(15, 18), 1, Some(1),)
+            .unwrap());
     }
 
     #[test]
@@ -1929,33 +1855,14 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                2,
-                1,
-            ))
+            .insert(reservation(1, resource(1), 0, 10, 2, 1))
             .unwrap();
 
         calendar
-            .insert(reservation(
-                2,
-                resource(1),
-                5,
-                15,
-                3,
-                2,
-            ))
+            .insert(reservation(2, resource(1), 5, 15, 3, 2))
             .unwrap();
 
-        assert_eq!(
-            calendar
-                .occupied_quantity_at(TimePoint::new(7))
-                .unwrap(),
-            5
-        );
+        assert_eq!(calendar.occupied_quantity_at(TimePoint::new(7)).unwrap(), 5);
     }
 
     #[test]
@@ -1963,23 +1870,11 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert_non_conflicting(reservation(
-                1,
-                resource(1),
-                10,
-                20,
-                1,
-                1,
-            ))
+            .insert_non_conflicting(reservation(1, resource(1), 10, 20, 1, 1))
             .unwrap();
 
         let result = calendar
-            .next_available(
-                TimePoint::new(5),
-                Duration::new(8),
-                1,
-                Some(1),
-            )
+            .next_available(TimePoint::new(5), Duration::new(8), 1, Some(1))
             .unwrap();
 
         assert_eq!(result, Some(TimePoint::new(20)));
@@ -1990,31 +1885,14 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                1,
-                7,
-            ))
+            .insert(reservation(1, resource(1), 0, 10, 1, 7))
             .unwrap();
 
         calendar
-            .insert(reservation(
-                2,
-                resource(1),
-                20,
-                30,
-                1,
-                7,
-            ))
+            .insert(reservation(2, resource(1), 20, 30, 1, 7))
             .unwrap();
 
-        assert_eq!(
-            calendar.remove_operation(operation(7)),
-            2
-        );
+        assert_eq!(calendar.remove_operation(operation(7)), 2);
 
         assert!(calendar.is_empty());
     }
@@ -2023,14 +1901,7 @@ mod tests {
     fn resource_mismatch_is_rejected() {
         let mut calendar = ResourceCalendar::new(resource(1));
 
-        let entry = reservation(
-            1,
-            resource(2),
-            0,
-            10,
-            1,
-            1,
-        );
+        let entry = reservation(1, resource(2), 0, 10, 1, 1);
 
         assert!(matches!(
             calendar.insert(entry),
@@ -2043,37 +1914,16 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert(reservation(
-                2,
-                resource(1),
-                10,
-                20,
-                1,
-                2,
-            ))
+            .insert(reservation(2, resource(1), 10, 20, 1, 2))
             .unwrap();
 
         calendar
-            .insert(reservation(
-                1,
-                resource(1),
-                0,
-                5,
-                1,
-                1,
-            ))
+            .insert(reservation(1, resource(1), 0, 5, 1, 1))
             .unwrap();
 
-        let ids: Vec<CalendarEntryId> =
-            calendar.iter().map(CalendarEntry::id).collect();
+        let ids: Vec<CalendarEntryId> = calendar.iter().map(CalendarEntry::id).collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                CalendarEntryId::new(1),
-                CalendarEntryId::new(2)
-            ]
-        );
+        assert_eq!(ids, vec![CalendarEntryId::new(1), CalendarEntryId::new(2)]);
     }
 
     #[test]
@@ -2081,21 +1931,12 @@ mod tests {
         let mut calendar = ResourceCalendar::new(resource(1));
 
         calendar
-            .insert(reservation(
-                1,
-                resource(1),
-                0,
-                10,
-                1,
-                1,
-            ))
+            .insert(reservation(1, resource(1), 0, 10, 1, 1))
             .unwrap();
 
         let mut snapshot = calendar.snapshot();
 
-        snapshot
-            .remove(CalendarEntryId::new(1))
-            .unwrap();
+        snapshot.remove(CalendarEntryId::new(1)).unwrap();
 
         assert_eq!(calendar.len(), 1);
         assert_eq!(snapshot.len(), 0);

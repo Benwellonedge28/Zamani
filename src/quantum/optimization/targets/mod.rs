@@ -88,7 +88,7 @@
 //! No target module may introduce another:
 //!
 //! ```text
-//! QuantumCircuit
+//! GateCircuit
 //! QuantumOperation
 //! QuantumGate
 //! ```
@@ -769,7 +769,7 @@
 //!
 //! must declare this directory with:
 //!
-//! ```rust
+//! ```text
 //! pub mod targets;
 //! ```
 //!
@@ -890,12 +890,8 @@ pub use gate_set::GateSetError;
 /// Target constraints.
 pub use constraints::TargetConstraints;
 
-/// Target-constraint result.
-pub use constraints::ConstraintsResult;
-
-/// Target-constraint error.
-pub use constraints::ConstraintsError;
-
+/// Target-constraint result.///
+/// Target-constraint error.///
 /// Target optimization profile.
 pub use profiles::TargetProfile;
 
@@ -919,7 +915,7 @@ mod tests {
         let _ = std::any::TypeId::of::<TargetProfile>();
         let _ = std::any::TypeId::of::<TargetError>();
         let _ = std::any::TypeId::of::<GateSetError>();
-        let _ = std::any::TypeId::of::<ConstraintsError>();
+        let _ = std::any::TypeId::of::<constraints::ConstraintError>();
     }
 
     #[test]

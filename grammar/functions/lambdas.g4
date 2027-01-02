@@ -644,7 +644,7 @@
  * ============================================================================
  */
 
-parser grammar Lambdas;
+parser grammar LambdasAlternative;
 
 options {
     tokenVocab = ZamaniLexer;

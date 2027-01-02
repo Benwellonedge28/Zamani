@@ -280,9 +280,10 @@ impl From<PhysicalQubitId> for QubitRef {
 ///
 /// This allows future QEC-aware routing without redesigning the foundational
 /// routing types.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QubitRole {
     /// Ordinary computational/data qubit.
+    #[default]
     Data,
 
     /// Ancillary qubit used by an algorithm or protocol.
@@ -299,12 +300,6 @@ pub enum QubitRole {
 
     /// Qubit cannot currently participate in routing.
     Unavailable,
-}
-
-impl Default for QubitRole {
-    fn default() -> Self {
-        Self::Data
-    }
 }
 
 impl QubitRole {
@@ -372,7 +367,7 @@ impl QubitInteraction {
     /// belong to the Quantum IR/gate layer. Routing only records the
     /// interaction.
     #[must_use]
-    pub fn new(operands: Vec<LogicalQubitId>, gate: GateIdentity) -> Self {
+    pub const fn new(operands: Vec<LogicalQubitId>, gate: GateIdentity) -> Self {
         Self { operands, gate }
     }
 
@@ -399,26 +394,163 @@ impl QubitInteraction {
 
     /// Returns the interaction arity.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.operands.len()
     }
 
     /// Returns whether the interaction is single-qubit.
     #[must_use]
-    pub fn is_single_qubit(&self) -> bool {
+    pub const fn is_single_qubit(&self) -> bool {
         self.operands.len() == 1
     }
 
     /// Returns whether the interaction is two-qubit.
     #[must_use]
-    pub fn is_two_qubit(&self) -> bool {
+    pub const fn is_two_qubit(&self) -> bool {
         self.operands.len() == 2
     }
 
     /// Returns whether the interaction is multi-qubit.
     #[must_use]
-    pub fn is_multi_qubit(&self) -> bool {
+    pub const fn is_multi_qubit(&self) -> bool {
         self.operands.len() > 2
+    }
+}
+
+// =============================================================================
+// Quantum operation to route
+// =============================================================================
+
+/// One gate to route, applied to logical qubits in semantic order.
+///
+/// Routing reads only the gate's identity and its logical operands. How the
+/// gate decomposes belongs to synthesis and hardware lowering.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct QuantumOperation {
+    gate: GateIdentity,
+    logical_operands: Vec<LogicalQubitId>,
+}
+
+impl QuantumOperation {
+    /// Creates an operation from its gate and logical operands.
+    #[must_use]
+    pub const fn new(gate: GateIdentity, logical_operands: Vec<LogicalQubitId>) -> Self {
+        Self {
+            gate,
+            logical_operands,
+        }
+    }
+
+    /// Returns the gate identity.
+    #[must_use]
+    pub const fn gate(&self) -> &GateIdentity {
+        &self.gate
+    }
+
+    /// Returns the gate's name.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn name(&self) -> &str {
+        self.gate.name()
+    }
+
+    /// Returns the logical operands in semantic order.
+    #[must_use]
+    pub fn logical_operands(&self) -> &[LogicalQubitId] {
+        &self.logical_operands
+    }
+
+    /// Returns how many qubits the operation acts on.
+    #[must_use]
+    pub const fn arity(&self) -> usize {
+        self.logical_operands.len()
+    }
+
+    /// Returns whether the operation acts on no qubits.
+    #[must_use]
+    pub const fn is_zero_qubit(&self) -> bool {
+        self.logical_operands.is_empty()
+    }
+
+    /// Returns whether the operation acts on exactly one qubit.
+    #[must_use]
+    pub const fn is_single_qubit(&self) -> bool {
+        self.logical_operands.len() == 1
+    }
+
+    /// Returns whether the operation acts on exactly two qubits.
+    #[must_use]
+    pub const fn is_two_qubit(&self) -> bool {
+        self.logical_operands.len() == 2
+    }
+
+    /// Returns whether the operation acts on more than two qubits.
+    #[must_use]
+    pub const fn is_multi_qubit(&self) -> bool {
+        self.logical_operands.len() > 2
+    }
+
+    /// Creates a single-qubit operation.
+    #[must_use]
+    pub fn single_qubit(gate: impl Into<GateIdentity>, qubit: LogicalQubitId) -> Self {
+        Self::new(gate.into(), vec![qubit])
+    }
+
+    /// Creates a two-qubit operation with operands in semantic order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when both operands are the same logical qubit.
+    pub fn two_qubit(
+        gate: impl Into<GateIdentity>,
+        first: LogicalQubitId,
+        second: LogicalQubitId,
+    ) -> Result<Self, crate::quantum::routing::errors::RoutingError> {
+        Self::multi_qubit(gate, vec![first, second])
+    }
+
+    /// Creates an operation over any number of operands.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when there are no operands or an operand repeats:
+    /// one logical qubit cannot be two operands of the same operation.
+    pub fn multi_qubit(
+        gate: impl Into<GateIdentity>,
+        operands: Vec<LogicalQubitId>,
+    ) -> Result<Self, crate::quantum::routing::errors::RoutingError> {
+        let gate = gate.into();
+
+        if operands.is_empty() {
+            return Err(
+                crate::quantum::routing::errors::RoutingError::invalid_operation(
+                    gate.name(),
+                    "an operation needs at least one operand",
+                ),
+            );
+        }
+
+        for (index, operand) in operands.iter().enumerate() {
+            if operands[..index].contains(operand) {
+                return Err(
+                    crate::quantum::routing::errors::RoutingError::invalid_operation(
+                        gate.name(),
+                        format!("logical qubit {operand} is used as two operands"),
+                    ),
+                );
+            }
+        }
+
+        Ok(Self::new(gate, operands))
+    }
+
+    /// Returns the operation as a routing interaction.
+    #[must_use]
+    pub fn interaction(&self) -> QubitInteraction {
+        QubitInteraction::from_slice(&self.logical_operands, self.gate.clone())
     }
 }
 
@@ -529,7 +661,7 @@ impl GateIdentity {
     ///
     /// Custom gate names are returned unchanged.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Identity => "id",
             Self::X => "x",
@@ -599,6 +731,41 @@ impl GateIdentity {
         matches!(self, Self::Barrier)
     }
 
+    /// Returns the number of qubits the gate acts on, when the identity fixes
+    /// it. Barriers and custom gates have no fixed arity.
+    #[must_use]
+    pub const fn expected_arity(&self) -> Option<usize> {
+        match self {
+            Self::Identity
+            | Self::X
+            | Self::Y
+            | Self::Z
+            | Self::H
+            | Self::S
+            | Self::Sdg
+            | Self::T
+            | Self::Tdg
+            | Self::Rx
+            | Self::Ry
+            | Self::Rz
+            | Self::Phase
+            | Self::Measure
+            | Self::Reset => Some(1),
+            Self::Cx
+            | Self::Cy
+            | Self::Cz
+            | Self::Ch
+            | Self::Swap
+            | Self::ISwap
+            | Self::Ecr
+            | Self::Crx
+            | Self::Cry
+            | Self::Crz => Some(2),
+            Self::Ccx | Self::CSwap => Some(3),
+            Self::Barrier | Self::Custom(_) => None,
+        }
+    }
+
     /// Returns whether the gate is naturally symmetric with respect to its
     /// two-qubit operands.
     ///
@@ -607,12 +774,7 @@ impl GateIdentity {
     /// symmetric.
     #[must_use]
     pub const fn is_symmetric_two_qubit_gate(&self) -> bool {
-        matches!(
-            self,
-            Self::Cz
-                | Self::Swap
-                | Self::ISwap
-        )
+        matches!(self, Self::Cz | Self::Swap | Self::ISwap)
     }
 
     /// Returns whether operand order is semantically directional.
@@ -620,13 +782,7 @@ impl GateIdentity {
     pub const fn is_directional(&self) -> bool {
         matches!(
             self,
-            Self::Cx
-                | Self::Cy
-                | Self::Ch
-                | Self::Crx
-                | Self::Cry
-                | Self::Crz
-                | Self::Ecr
+            Self::Cx | Self::Cy | Self::Ch | Self::Crx | Self::Cry | Self::Crz | Self::Ecr
         )
     }
 }
@@ -685,9 +841,10 @@ impl From<String> for GateIdentity {
 /// Importantly, an undirected connectivity edge does not mean that every gate
 /// is executable in both directions. Gate-specific directionality is resolved
 /// by the topology/hardware capability layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EdgeDirection {
     /// Connectivity is usable in both directions.
+    #[default]
     Undirected,
 
     /// Connectivity is directed from `source` to `target`.
@@ -695,12 +852,6 @@ pub enum EdgeDirection {
 
     /// Connectivity is directed from `target` to `source`.
     Reverse,
-}
-
-impl Default for EdgeDirection {
-    fn default() -> Self {
-        Self::Undirected
-    }
 }
 
 impl EdgeDirection {
@@ -742,29 +893,19 @@ pub struct PhysicalEdge {
 impl PhysicalEdge {
     /// Creates a physical edge.
     #[must_use]
-    pub const fn new(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-        direction: EdgeDirection,
-    ) -> Self {
+    pub const fn new(a: PhysicalQubitId, b: PhysicalQubitId, direction: EdgeDirection) -> Self {
         Self { a, b, direction }
     }
 
     /// Creates an undirected physical edge.
     #[must_use]
-    pub const fn undirected(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Self {
+    pub const fn undirected(a: PhysicalQubitId, b: PhysicalQubitId) -> Self {
         Self::new(a, b, EdgeDirection::Undirected)
     }
 
     /// Creates a directed edge from `a` to `b`.
     #[must_use]
-    pub const fn directed(
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Self {
+    pub const fn directed(a: PhysicalQubitId, b: PhysicalQubitId) -> Self {
         Self::new(a, b, EdgeDirection::Forward)
     }
 
@@ -792,15 +933,38 @@ impl PhysicalEdge {
     /// rejected by topology validation.
     #[must_use]
     pub const fn is_self_loop(self) -> bool {
-        self.a == self.b
+        self.a.0 == self.b.0
+    }
+
+    /// Returns whether `qubit` is one of the edge endpoints.
+    #[must_use]
+    pub const fn contains(self, qubit: PhysicalQubitId) -> bool {
+        qubit.0 == self.a.0 || qubit.0 == self.b.0
+    }
+
+    /// Returns whether this edge permits an interaction from `source` to
+    /// `target`, honoring the edge direction.
+    ///
+    /// Undirected edges allow either endpoint order. A `Forward` edge allows
+    /// only `a -> b`; a `Reverse` edge allows only `b -> a`.
+    #[must_use]
+    pub const fn allows(self, source: PhysicalQubitId, target: PhysicalQubitId) -> bool {
+        let forward = source.0 == self.a.0 && target.0 == self.b.0;
+        let backward = source.0 == self.b.0 && target.0 == self.a.0;
+
+        match self.direction {
+            EdgeDirection::Undirected => forward || backward,
+            EdgeDirection::Forward => forward,
+            EdgeDirection::Reverse => backward,
+        }
     }
 
     /// Returns the opposite endpoint when `qubit` belongs to this edge.
     #[must_use]
     pub const fn other(self, qubit: PhysicalQubitId) -> Option<PhysicalQubitId> {
-        if qubit == self.a {
+        if qubit.0 == self.a.0 {
             Some(self.b)
-        } else if qubit == self.b {
+        } else if qubit.0 == self.b.0 {
             Some(self.a)
         } else {
             None
@@ -873,17 +1037,11 @@ impl RoutingMove {
         match self {
             Self::Swap { a, b } => vec![*a, *b],
 
-            Self::Bridge {
-                a,
-                bridge,
-                b,
-                ..
-            } => vec![*a, *bridge, *b],
+            Self::Bridge { a, bridge, b, .. } => vec![*a, *bridge, *b],
 
-            Self::Permutation { mapping } => mapping
-                .iter()
-                .map(|(_, physical)| *physical)
-                .collect(),
+            Self::Permutation { mapping } => {
+                mapping.iter().map(|(_, physical)| *physical).collect()
+            }
         }
     }
 
@@ -944,6 +1102,10 @@ pub enum RoutingOperation {
 impl RoutingOperation {
     /// Returns the physical qubits touched by this operation.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn physical_qubits(&self) -> Vec<PhysicalQubitId> {
         match self {
             Self::Move(movement) => movement.physical_qubits(),
@@ -959,13 +1121,16 @@ impl RoutingOperation {
     /// Movement operations have no fixed logical operand sequence because their
     /// logical meaning is derived from the mapping at the time they execute.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn logical_operands(&self) -> &[LogicalQubitId] {
         match self {
             Self::Move(_) => &[],
 
             Self::Gate {
-                logical_operands,
-                ..
+                logical_operands, ..
             } => logical_operands,
 
             Self::Barrier { .. } => &[],
@@ -974,7 +1139,11 @@ impl RoutingOperation {
 
     /// Returns the gate identity when this is a gate operation.
     #[must_use]
-    pub fn gate(&self) -> Option<&GateIdentity> {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn gate(&self) -> Option<&GateIdentity> {
         match self {
             Self::Move(_) => None,
 
@@ -1010,9 +1179,10 @@ impl RoutingOperation {
 /// Identifies the routing algorithm requested for a routing invocation.
 ///
 /// The implementations themselves belong to `algorithms/`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum RoutingAlgorithm {
     /// Automatically select an appropriate algorithm.
+    #[default]
     Auto,
 
     /// Do not perform movement routing.
@@ -1043,16 +1213,10 @@ pub enum RoutingAlgorithm {
     Custom(String),
 }
 
-impl Default for RoutingAlgorithm {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl RoutingAlgorithm {
     /// Returns a stable human-readable algorithm name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Auto => "auto",
             Self::None => "none",
@@ -1078,10 +1242,7 @@ impl RoutingAlgorithm {
     pub const fn is_heuristic(&self) -> bool {
         matches!(
             self,
-            Self::Lookahead
-                | Self::Sabre
-                | Self::NoiseAware
-                | Self::Dynamic
+            Self::Lookahead | Self::Sabre | Self::NoiseAware | Self::Dynamic
         )
     }
 }
@@ -1110,9 +1271,10 @@ impl From<&str> for RoutingAlgorithm {
 ///
 /// Routing must not be permanently tied to minimum SWAP count. Different
 /// hardware and workloads require different objectives.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum RoutingObjective {
     /// Minimize the number of inserted SWAP operations.
+    #[default]
     SwapCount,
 
     /// Minimize resulting circuit depth.
@@ -1134,16 +1296,10 @@ pub enum RoutingObjective {
     Custom(String),
 }
 
-impl Default for RoutingObjective {
-    fn default() -> Self {
-        Self::SwapCount
-    }
-}
-
 impl RoutingObjective {
     /// Returns a stable objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::SwapCount => "swap_count",
             Self::Depth => "depth",
@@ -1160,10 +1316,7 @@ impl RoutingObjective {
     pub const fn is_hardware_aware(&self) -> bool {
         matches!(
             self,
-            Self::Duration
-                | Self::Error
-                | Self::Fidelity
-                | Self::Weighted
+            Self::Duration | Self::Error | Self::Fidelity | Self::Weighted
         )
     }
 }
@@ -1173,10 +1326,11 @@ impl RoutingObjective {
 // =============================================================================
 
 /// Behavioral strictness of a routing invocation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RoutingMode {
     /// Reject any condition that prevents the requested routing contract from
     /// being satisfied exactly.
+    #[default]
     Strict,
 
     /// Prefer a valid route but permit configured fallback behavior.
@@ -1187,18 +1341,12 @@ pub enum RoutingMode {
     Approximate,
 }
 
-impl Default for RoutingMode {
-    fn default() -> Self {
-        Self::Strict
-    }
-}
-
 // =============================================================================
 // Verification level
 // =============================================================================
 
 /// Level of post-routing correctness checking.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationLevel {
     /// Do not perform post-routing verification.
     ///
@@ -1210,17 +1358,12 @@ pub enum VerificationLevel {
     Basic,
 
     /// Validate routing and physical-executability invariants.
+    #[default]
     Standard,
 
     /// Perform the strongest available validation, including preservation
     /// checks and strict invariants.
     Strict,
-}
-
-impl Default for VerificationLevel {
-    fn default() -> Self {
-        Self::Standard
-    }
 }
 
 impl VerificationLevel {
@@ -1244,9 +1387,10 @@ impl VerificationLevel {
 /// Describes how the initial logical-to-physical layout was selected.
 ///
 /// The actual layout implementation belongs to `layout.rs`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum LayoutSource {
     /// No explicit layout source was provided.
+    #[default]
     None,
 
     /// Direct/trivial logical-index-to-physical-index placement.
@@ -1274,16 +1418,10 @@ pub enum LayoutSource {
     Custom(String),
 }
 
-impl Default for LayoutSource {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl LayoutSource {
     /// Returns a stable layout-source name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::None => "none",
             Self::Trivial => "trivial",
@@ -1531,7 +1669,7 @@ impl CandidateScore {
     ///
     /// Returns `None` for NaN or infinity.
     #[must_use]
-    pub fn new(value: f64) -> Option<Self> {
+    pub const fn new(value: f64) -> Option<Self> {
         if value.is_finite() {
             Some(Self { value })
         } else {
@@ -1579,10 +1717,7 @@ impl RoutingCandidate {
 
     /// Returns a copy with the supplied score.
     #[must_use]
-    pub const fn with_score(
-        mut self,
-        score: CandidateScore,
-    ) -> Self {
+    pub const fn with_score(mut self, score: CandidateScore) -> Self {
         self.score = Some(score);
         self
     }
@@ -1611,16 +1746,8 @@ pub struct MappingChange {
 impl MappingChange {
     /// Creates a mapping transition.
     #[must_use]
-    pub const fn new(
-        logical: LogicalQubitId,
-        from: PhysicalQubitId,
-        to: PhysicalQubitId,
-    ) -> Self {
-        Self {
-            logical,
-            from,
-            to,
-        }
+    pub const fn new(logical: LogicalQubitId, from: PhysicalQubitId, to: PhysicalQubitId) -> Self {
+        Self { logical, from, to }
     }
 }
 
@@ -1632,9 +1759,10 @@ impl MappingChange {
 ///
 /// The actual transaction implementation belongs to `mapping.rs`/`router.rs`;
 /// this enum provides the stable vocabulary used by those modules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum TransactionState {
     /// Transaction has been created but not committed or rolled back.
+    #[default]
     Active,
 
     /// Candidate changes have been committed.
@@ -1642,12 +1770,6 @@ pub enum TransactionState {
 
     /// Candidate changes have been discarded.
     RolledBack,
-}
-
-impl Default for TransactionState {
-    fn default() -> Self {
-        Self::Active
-    }
 }
 
 impl TransactionState {
@@ -1710,12 +1832,7 @@ impl RouteDisposition {
     /// Returns whether routing inserted or otherwise selected movement.
     #[must_use]
     pub const fn involved_routing(self) -> bool {
-        matches!(
-            self,
-            Self::Routed
-                | Self::Fallback
-                | Self::Approximate
-        )
+        matches!(self, Self::Routed | Self::Fallback | Self::Approximate)
     }
 }
 
@@ -1741,7 +1858,7 @@ pub struct RoutingWorkload {
 impl RoutingWorkload {
     /// Creates a routing workload.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         logical_qubits: Vec<LogicalQubitId>,
         interactions: Vec<QubitInteraction>,
     ) -> Self {
@@ -1749,6 +1866,29 @@ impl RoutingWorkload {
             logical_qubits,
             interactions,
         }
+    }
+
+    /// Builds a workload from program-ordered logical operations.
+    ///
+    /// The logical qubits are every operand that appears in `operations`, in
+    /// ascending order and without duplicates; the interactions keep the
+    /// program order of `operations`.
+    #[must_use]
+    pub fn from_operations(operations: &[QuantumOperation]) -> Self {
+        let mut logical_qubits: Vec<LogicalQubitId> = operations
+            .iter()
+            .flat_map(|operation| operation.logical_operands().iter().copied())
+            .collect();
+
+        logical_qubits.sort_unstable();
+        logical_qubits.dedup();
+
+        let interactions = operations
+            .iter()
+            .map(QuantumOperation::interaction)
+            .collect();
+
+        Self::new(logical_qubits, interactions)
     }
 
     /// Returns the logical qubits.
@@ -1765,13 +1905,13 @@ impl RoutingWorkload {
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of interactions.
     #[must_use]
-    pub fn interaction_count(&self) -> usize {
+    pub const fn interaction_count(&self) -> usize {
         self.interactions.len()
     }
 }
@@ -1781,6 +1921,10 @@ impl RoutingWorkload {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1791,10 +1935,7 @@ mod tests {
 
         assert_eq!(logical.index(), 3);
         assert_eq!(physical.index(), 3);
-        assert_ne!(
-            QubitRef::Logical(logical),
-            QubitRef::Physical(physical)
-        );
+        assert_ne!(QubitRef::Logical(logical), QubitRef::Physical(physical));
     }
 
     #[test]
@@ -1810,18 +1951,12 @@ mod tests {
 
         assert!(logical.is_logical());
         assert!(!logical.is_physical());
-        assert_eq!(
-            logical.logical(),
-            Some(LogicalQubitId::new(0))
-        );
+        assert_eq!(logical.logical(), Some(LogicalQubitId::new(0)));
         assert_eq!(logical.physical(), None);
 
         assert!(physical.is_physical());
         assert!(!physical.is_logical());
-        assert_eq!(
-            physical.physical(),
-            Some(PhysicalQubitId::new(0))
-        );
+        assert_eq!(physical.physical(), Some(PhysicalQubitId::new(0)));
         assert_eq!(physical.logical(), None);
     }
 
@@ -1838,10 +1973,7 @@ mod tests {
     fn unknown_gate_is_preserved_as_custom() {
         let gate = GateIdentity::from("my_vendor_gate");
 
-        assert_eq!(
-            gate,
-            GateIdentity::Custom("my_vendor_gate".to_owned())
-        );
+        assert_eq!(gate, GateIdentity::Custom("my_vendor_gate".to_owned()));
         assert!(!gate.is_builtin());
         assert_eq!(gate.name(), "my_vendor_gate");
     }
@@ -1856,10 +1988,7 @@ mod tests {
 
     #[test]
     fn physical_edge_preserves_direction() {
-        let edge = PhysicalEdge::directed(
-            PhysicalQubitId::new(1),
-            PhysicalQubitId::new(4),
-        );
+        let edge = PhysicalEdge::directed(PhysicalQubitId::new(1), PhysicalQubitId::new(4));
 
         assert_eq!(edge.a(), PhysicalQubitId::new(1));
         assert_eq!(edge.b(), PhysicalQubitId::new(4));
@@ -1883,10 +2012,7 @@ mod tests {
         assert!(!movement.is_bridge());
         assert_eq!(
             movement.physical_qubits(),
-            vec![
-                PhysicalQubitId::new(1),
-                PhysicalQubitId::new(2)
-            ]
+            vec![PhysicalQubitId::new(1), PhysicalQubitId::new(2)]
         );
     }
 
@@ -1914,30 +2040,18 @@ mod tests {
     fn routing_operation_preserves_logical_and_physical_operands() {
         let operation = RoutingOperation::Gate {
             gate: GateIdentity::Cx,
-            operands: vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(7),
-            ],
-            logical_operands: vec![
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1),
-            ],
+            operands: vec![PhysicalQubitId::new(4), PhysicalQubitId::new(7)],
+            logical_operands: vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
         };
 
         assert!(operation.is_gate());
         assert_eq!(
             operation.physical_qubits(),
-            vec![
-                PhysicalQubitId::new(4),
-                PhysicalQubitId::new(7)
-            ]
+            vec![PhysicalQubitId::new(4), PhysicalQubitId::new(7)]
         );
         assert_eq!(
             operation.logical_operands(),
-            &[
-                LogicalQubitId::new(0),
-                LogicalQubitId::new(1)
-            ]
+            &[LogicalQubitId::new(0), LogicalQubitId::new(1)]
         );
         assert_eq!(operation.gate(), Some(&GateIdentity::Cx));
     }
@@ -1946,39 +2060,18 @@ mod tests {
     fn routing_algorithm_names_are_stable() {
         assert_eq!(RoutingAlgorithm::Auto.name(), "auto");
         assert_eq!(RoutingAlgorithm::Basic.name(), "basic");
-        assert_eq!(
-            RoutingAlgorithm::ShortestPath.name(),
-            "shortest_path"
-        );
+        assert_eq!(RoutingAlgorithm::ShortestPath.name(), "shortest_path");
         assert_eq!(RoutingAlgorithm::Sabre.name(), "sabre");
-        assert_eq!(
-            RoutingAlgorithm::NoiseAware.name(),
-            "noise_aware"
-        );
+        assert_eq!(RoutingAlgorithm::NoiseAware.name(), "noise_aware");
     }
 
     #[test]
     fn routing_objective_names_are_stable() {
-        assert_eq!(
-            RoutingObjective::SwapCount.name(),
-            "swap_count"
-        );
-        assert_eq!(
-            RoutingObjective::Depth.name(),
-            "depth"
-        );
-        assert_eq!(
-            RoutingObjective::Duration.name(),
-            "duration"
-        );
-        assert_eq!(
-            RoutingObjective::Error.name(),
-            "error"
-        );
-        assert_eq!(
-            RoutingObjective::Fidelity.name(),
-            "fidelity"
-        );
+        assert_eq!(RoutingObjective::SwapCount.name(), "swap_count");
+        assert_eq!(RoutingObjective::Depth.name(), "depth");
+        assert_eq!(RoutingObjective::Duration.name(), "duration");
+        assert_eq!(RoutingObjective::Error.name(), "error");
+        assert_eq!(RoutingObjective::Fidelity.name(), "fidelity");
     }
 
     #[test]
@@ -2006,10 +2099,7 @@ mod tests {
 
         assert_eq!(seed.value(), 42);
         assert_eq!(u64::from(seed), 42);
-        assert_eq!(
-            RoutingSeed::from(42_u64),
-            RoutingSeed::new(42)
-        );
+        assert_eq!(RoutingSeed::from(42_u64), RoutingSeed::new(42));
     }
 
     #[test]
@@ -2024,20 +2114,11 @@ mod tests {
         let q0 = LogicalQubitId::new(0);
         let q1 = LogicalQubitId::new(1);
 
-        let first = QubitInteraction::new(
-            vec![q0, q1],
-            GateIdentity::Cx,
-        );
+        let first = QubitInteraction::new(vec![q0, q1], GateIdentity::Cx);
 
-        let second = QubitInteraction::new(
-            vec![q1, q0],
-            GateIdentity::Cz,
-        );
+        let second = QubitInteraction::new(vec![q1, q0], GateIdentity::Cz);
 
-        let workload = RoutingWorkload::new(
-            vec![q0, q1],
-            vec![first.clone(), second.clone()],
-        );
+        let workload = RoutingWorkload::new(vec![q0, q1], vec![first.clone(), second.clone()]);
 
         assert_eq!(workload.logical_qubit_count(), 2);
         assert_eq!(workload.interaction_count(), 2);
@@ -2073,6 +2154,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn verification_levels_have_expected_behavior() {
         assert!(!VerificationLevel::None.enabled());
         assert!(VerificationLevel::Basic.enabled());
@@ -2082,3 +2167,9 @@ mod tests {
         assert!(!VerificationLevel::Standard.is_strict());
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::routing::algorithms::RoutingAlgorithmCapabilities;
+
+/// Routing input, also reachable from `routing::types`.
+pub use super::result::RoutingInput;

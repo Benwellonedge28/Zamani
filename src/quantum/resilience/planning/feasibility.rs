@@ -78,17 +78,19 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     hardware/*
-//!     routing/*
-//!     scheduling/*
-//!     optimization/*
-//!     qec/*
-//!     mitigation/*
-//!     policy/*
-//!     diagnosis/*
-//!     planning/ranking.rs
-//!     recovery/*
-//!     verification/*
+//! ```text
+//! hardware/*
+//! routing/*
+//! scheduling/*
+//! optimization/*
+//! qec/*
+//! mitigation/*
+//! policy/*
+//! diagnosis/*
+//! planning/ranking.rs
+//! recovery/*
+//! verification/*
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Fundamental safety invariant
@@ -98,23 +100,29 @@
 //!
 //! A feasible action means:
 //!
-//!     "The supplied evidence and contracts do not currently establish that
-//!      this action is impossible."
+//! ```text
+//! "The supplied evidence and contracts do not currently establish that
+//!  this action is impossible."
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     "This action is authorized."
-//!     "This action will succeed."
-//!     "This action preserves semantics."
-//!     "This action is optimal."
+//! ```text
+//! "This action is authorized."
+//! "This action will succeed."
+//! "This action preserves semantics."
+//! "This action is optimal."
+//! ```
 //!
 //! Final execution must still pass:
 //!
-//!     policy
-//!     + security authorization
-//!     + semantic validation
-//!     + execution-time preconditions
-//!     + verification
+//! ```text
+//! policy
+//! + security authorization
+//! + semantic validation
+//! + execution-time preconditions
+//! + verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Fail-closed principle
@@ -124,17 +132,21 @@
 //!
 //! In particular:
 //!
-//!     Unknown capability
-//!     Unknown resource availability
-//!     Unknown authorization
-//!     Unknown verification support
+//! ```text
+//! Unknown capability
+//! Unknown resource availability
+//! Unknown authorization
+//! Unknown verification support
+//! ```
 //!
 //! must not be converted into:
 //!
-//!     Available
-//!     Authorized
-//!     Safe
-//!     Verified
+//! ```text
+//! Available
+//! Authorized
+//! Safe
+//! Verified
+//! ```
 //!
 //! For actions requiring such information, feasibility returns an explicit
 //! `Unknown` state or an error according to the selected evaluation mode.
@@ -150,12 +162,14 @@
 //!
 //! It contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_RESOURCES
-//!     MAX_ACTIONS
-//!     MAX_RETRIES
-//!     MAX_PLAN_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_BACKENDS
+//! MAX_RESOURCES
+//! MAX_ACTIONS
+//! MAX_RETRIES
+//! MAX_PLAN_DEPTH
+//! ```
 //!
 //! Resource counts are supplied dynamically.
 //!
@@ -165,17 +179,21 @@
 //!
 //! "Infinity" therefore means:
 //!
-//!     no artificial source-level machine-size ceiling.
+//! ```text
+//! no artificial source-level machine-size ceiling.
+//! ```
 //!
 //! Actual execution remains bounded by:
 //!
-//!     available memory
-//!     available hardware
-//!     execution resources
-//!     policy
-//!     provider capability
-//!     operating-system limits
-//!     caller budgets
+//! ```text
+//! available memory
+//! available hardware
+//! execution resources
+//! policy
+//! provider capability
+//! operating-system limits
+//! caller budgets
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Canonical quantum identity
@@ -186,11 +204,15 @@
 //! When a feasibility context needs explicit quantum-resource identity, it
 //! should use the canonical Zamani IR identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where the repository contract requires physical identity:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file does not require a qubit ID for every feasibility evaluation.
 //! Generic resilience resources may be represented by the resource contract
@@ -286,8 +308,7 @@ use super::action::{ActionKind, ActionPrecondition, RecoveryAction};
 // =============================================================================
 
 /// Stable schema identifier for the feasibility contract.
-pub const FEASIBILITY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.planning.feasibility";
+pub const FEASIBILITY_SCHEMA_ID: &str = "zamani.quantum.resilience.planning.feasibility";
 
 /// Semantic version of the feasibility contract.
 pub const FEASIBILITY_SCHEMA_VERSION: u16 = 1;
@@ -404,7 +425,7 @@ impl RequirementState {
 // =============================================================================
 
 /// Result of evaluating one declarative action precondition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RequirementResult {
     requirement: ActionPrecondition,
     state: RequirementState,
@@ -413,31 +434,25 @@ pub struct RequirementResult {
 impl RequirementResult {
     /// Creates a requirement result.
     #[must_use]
-    pub const fn new(
-        requirement: ActionPrecondition,
-        state: RequirementState,
-    ) -> Self {
-        Self {
-            requirement,
-            state,
-        }
+    pub const fn new(requirement: ActionPrecondition, state: RequirementState) -> Self {
+        Self { requirement, state }
     }
 
     /// Returns the evaluated requirement.
     #[must_use]
-    pub const fn requirement(self) -> ActionPrecondition {
-        self.requirement
+    pub const fn requirement(&self) -> &ActionPrecondition {
+        &self.requirement
     }
 
     /// Returns the evaluation state.
     #[must_use]
-    pub const fn state(self) -> RequirementState {
+    pub const fn state(&self) -> RequirementState {
         self.state
     }
 
     /// Returns whether this requirement is satisfied.
     #[must_use]
-    pub const fn is_satisfied(self) -> bool {
+    pub const fn is_satisfied(&self) -> bool {
         self.state.is_satisfied()
     }
 }
@@ -544,9 +559,7 @@ impl FeasibilityReason {
             Self::CapabilityUnknown => "capability_unknown",
             Self::ResourceStateUnknown => "resource_state_unknown",
             Self::InvalidExecutionState => "invalid_execution_state",
-            Self::SemanticCompatibilityUnavailable => {
-                "semantic_compatibility_unavailable"
-            }
+            Self::SemanticCompatibilityUnavailable => "semantic_compatibility_unavailable",
             Self::MappingUnavailable => "mapping_unavailable",
             Self::RoutingUnavailable => "routing_unavailable",
             Self::ScheduleUnavailable => "schedule_unavailable",
@@ -562,13 +575,9 @@ impl FeasibilityReason {
             Self::AuthorizationDenied => "authorization_denied",
             Self::ProvenanceUnavailable => "provenance_unavailable",
             Self::VerificationUnavailable => "verification_unavailable",
-            Self::ResourceIsolationUnavailable => {
-                "resource_isolation_unavailable"
-            }
+            Self::ResourceIsolationUnavailable => "resource_isolation_unavailable",
             Self::DeterminismUnavailable => "determinism_unavailable",
-            Self::ExternalConditionUnavailable => {
-                "external_condition_unavailable"
-            }
+            Self::ExternalConditionUnavailable => "external_condition_unavailable",
             Self::InvalidAction => "invalid_action",
             Self::ProtectiveActionAvailable => "protective_action_available",
         }
@@ -594,22 +603,17 @@ impl fmt::Display for FeasibilityReason {
 ///
 /// `Strict` is intended for deterministic production gates where unknown
 /// information must produce an error instead of an ordinary result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FeasibilityMode {
     /// Unknown requirements produce `Unknown`.
     Advisory,
 
     /// Unknown requirements are treated as not feasible for planning.
+    #[default]
     Conservative,
 
     /// Unknown requirements produce a structured error.
     Strict,
-}
-
-impl Default for FeasibilityMode {
-    fn default() -> Self {
-        Self::Conservative
-    }
 }
 
 // =============================================================================
@@ -853,21 +857,21 @@ impl VerificationKnowledge {
 /// hardware/capability model.
 ///
 /// The actual information is supplied by:
-//!
-//! - hardware HAL;
-//! - routing;
-//! - scheduling;
-//! - compiler;
-//! - QEC;
-//! - mitigation;
-//! - state;
-//! - policy;
-//! - security;
-//! - verification;
-//! - checkpoint;
-//! - diagnosis.
-//!
-//! No provider-specific implementation is embedded here.
+///
+/// - hardware HAL;
+/// - routing;
+/// - scheduling;
+/// - compiler;
+/// - QEC;
+/// - mitigation;
+/// - state;
+/// - policy;
+/// - security;
+/// - verification;
+/// - checkpoint;
+/// - diagnosis.
+///
+/// No provider-specific implementation is embedded here.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct FeasibilityContext {
     /// Current execution-state knowledge.
@@ -1178,20 +1182,14 @@ impl FeasibilityContextBuilder {
 
     /// Sets authorization.
     #[must_use]
-    pub const fn authorization(
-        mut self,
-        value: AuthorizationKnowledge,
-    ) -> Self {
+    pub const fn authorization(mut self, value: AuthorizationKnowledge) -> Self {
         self.context.authorization = value;
         self
     }
 
     /// Sets verification availability.
     #[must_use]
-    pub const fn verification(
-        mut self,
-        value: VerificationKnowledge,
-    ) -> Self {
+    pub const fn verification(mut self, value: VerificationKnowledge) -> Self {
         self.context.verification = value;
         self
     }
@@ -1233,20 +1231,14 @@ impl FeasibilityContextBuilder {
 
     /// Sets resume-boundary availability.
     #[must_use]
-    pub const fn resume_boundary(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn resume_boundary(mut self, value: CapabilityKnowledge) -> Self {
         self.context.resume_boundary = value;
         self
     }
 
     /// Sets rollback-target availability.
     #[must_use]
-    pub const fn rollback_target(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn rollback_target(mut self, value: CapabilityKnowledge) -> Self {
         self.context.rollback_target = value;
         self
     }
@@ -1267,10 +1259,7 @@ impl FeasibilityContextBuilder {
 
     /// Sets mitigation capability.
     #[must_use]
-    pub const fn mitigation(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn mitigation(mut self, value: CapabilityKnowledge) -> Self {
         self.context.mitigation = value;
         self
     }
@@ -1284,40 +1273,28 @@ impl FeasibilityContextBuilder {
 
     /// Sets provenance capability.
     #[must_use]
-    pub const fn provenance(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn provenance(mut self, value: CapabilityKnowledge) -> Self {
         self.context.provenance = value;
         self
     }
 
     /// Sets resource isolation capability.
     #[must_use]
-    pub const fn resource_isolation(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn resource_isolation(mut self, value: CapabilityKnowledge) -> Self {
         self.context.resource_isolation = value;
         self
     }
 
     /// Sets deterministic-execution capability.
     #[must_use]
-    pub const fn determinism(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn determinism(mut self, value: CapabilityKnowledge) -> Self {
         self.context.determinism = value;
         self
     }
 
     /// Sets external-condition state.
     #[must_use]
-    pub const fn external_conditions(
-        mut self,
-        value: CapabilityKnowledge,
-    ) -> Self {
+    pub const fn external_conditions(mut self, value: CapabilityKnowledge) -> Self {
         self.context.external_conditions = value;
         self
     }
@@ -1350,7 +1327,7 @@ pub struct FeasibilityResult {
 impl FeasibilityResult {
     /// Creates a result.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         state: FeasibilityState,
         reason: FeasibilityReason,
         requirements: Vec<RequirementResult>,
@@ -1400,7 +1377,7 @@ impl FeasibilityResult {
 
     /// Returns the number of evaluated requirements.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.requirements.len()
     }
 
@@ -1438,9 +1415,7 @@ pub enum FeasibilityError {
 impl fmt::Display for FeasibilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidAction => {
-                formatter.write_str("invalid recovery action")
-            }
+            Self::InvalidAction => formatter.write_str("invalid recovery action"),
             Self::UnknownRequirement(requirement) => {
                 write!(
                     formatter,
@@ -1486,6 +1461,10 @@ impl FeasibilityEvaluator {
     /// 6. verification requirements;
     ///
     /// It does not execute anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityError`] in these cases: the supplied action was structurally invalid; strict mode encountered unknown information.
     pub fn evaluate(
         &self,
         action: &RecoveryAction,
@@ -1496,22 +1475,21 @@ impl FeasibilityEvaluator {
             return Err(FeasibilityError::InvalidAction);
         }
 
-        let mut requirements =
-            Vec::with_capacity(action.preconditions().len());
+        let mut requirements = Vec::with_capacity(action.preconditions().len());
 
         let mut has_unsatisfied = false;
         let mut first_unsatisfied = None;
         let mut has_unknown = false;
         let mut first_unknown = None;
 
-        for &requirement in action.preconditions() {
-            let state = self.evaluate_requirement(requirement, action, context);
+        for requirement in action.preconditions().iter().cloned() {
+            let state = self.evaluate_requirement(requirement.clone(), action, context);
 
             if state == RequirementState::Unsatisfied {
                 has_unsatisfied = true;
 
                 if first_unsatisfied.is_none() {
-                    first_unsatisfied = Some(requirement);
+                    first_unsatisfied = Some(requirement.clone());
                 }
             }
 
@@ -1519,7 +1497,7 @@ impl FeasibilityEvaluator {
                 has_unknown = true;
 
                 if first_unknown.is_none() {
-                    first_unknown = Some(requirement);
+                    first_unknown = Some(requirement.clone());
                 }
             }
 
@@ -1532,12 +1510,8 @@ impl FeasibilityEvaluator {
         if action.kind().requires_verification() {
             let requirement = ActionPrecondition::VerificationAvailable;
             let state = match context.verification() {
-                VerificationKnowledge::Available => {
-                    RequirementState::Satisfied
-                }
-                VerificationKnowledge::Unavailable => {
-                    RequirementState::Unsatisfied
-                }
+                VerificationKnowledge::Available => RequirementState::Satisfied,
+                VerificationKnowledge::Unavailable => RequirementState::Unsatisfied,
                 VerificationKnowledge::Unknown => RequirementState::Unknown,
             };
 
@@ -1545,7 +1519,7 @@ impl FeasibilityEvaluator {
                 has_unsatisfied = true;
 
                 if first_unsatisfied.is_none() {
-                    first_unsatisfied = Some(requirement);
+                    first_unsatisfied = Some(requirement.clone());
                 }
             }
 
@@ -1553,7 +1527,7 @@ impl FeasibilityEvaluator {
                 has_unknown = true;
 
                 if first_unknown.is_none() {
-                    first_unknown = Some(requirement);
+                    first_unknown = Some(requirement.clone());
                 }
             }
 
@@ -1581,9 +1555,10 @@ impl FeasibilityEvaluator {
                 return Err(FeasibilityError::UnknownRequirement(requirement));
             }
 
-            let reason = first_unknown
-                .map(Self::reason_for_requirement)
-                .unwrap_or(FeasibilityReason::CapabilityUnknown);
+            let reason = first_unknown.map_or(
+                FeasibilityReason::CapabilityUnknown,
+                Self::reason_for_requirement,
+            );
 
             return Ok(FeasibilityResult::new(
                 FeasibilityState::Unknown,
@@ -1606,11 +1581,11 @@ impl FeasibilityEvaluator {
     ///
     /// Returns `true` only when every required condition is established.
     #[must_use]
-    pub fn is_feasible(
-        &self,
-        action: &RecoveryAction,
-        context: &FeasibilityContext,
-    ) -> bool {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn is_feasible(&self, action: &RecoveryAction, context: &FeasibilityContext) -> bool {
         match self.evaluate(action, context, FeasibilityMode::Conservative) {
             Ok(result) => result.is_feasible(),
             Err(_) => false,
@@ -1629,8 +1604,7 @@ impl FeasibilityEvaluator {
         // An action that requires verification must not bypass verification.
         //
         if kind.requires_verification()
-            && action
-                .verification_requirement()
+            && action.verification_requirement()
                 == super::action::VerificationRequirement::NotApplicable
         {
             return false;
@@ -1651,8 +1625,16 @@ impl FeasibilityEvaluator {
     // Requirement evaluation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn evaluate_requirement(
-        &self,
+        self,
         requirement: ActionPrecondition,
         action: &RecoveryAction,
         context: &FeasibilityContext,
@@ -1662,37 +1644,23 @@ impl FeasibilityEvaluator {
                 Self::execution_state(context.execution())
             }
 
-            ActionPrecondition::ResourceAvailable => {
-                Self::resource_state(context.resources())
-            }
+            ActionPrecondition::ResourceAvailable => Self::resource_state(context.resources()),
 
             ActionPrecondition::CapabilityAvailable => {
                 Self::capability_state(context.capabilities())
             }
 
-            ActionPrecondition::SemanticCompatibility => {
-                Self::semantic_state(context.semantics())
-            }
+            ActionPrecondition::SemanticCompatibility => Self::semantic_state(context.semantics()),
 
-            ActionPrecondition::MappingValid => {
-                Self::capability_state(context.mapping())
-            }
+            ActionPrecondition::MappingValid => Self::capability_state(context.mapping()),
 
-            ActionPrecondition::RoutingValid => {
-                Self::capability_state(context.routing())
-            }
+            ActionPrecondition::RoutingValid => Self::capability_state(context.routing()),
 
-            ActionPrecondition::ScheduleValid => {
-                Self::capability_state(context.scheduling())
-            }
+            ActionPrecondition::ScheduleValid => Self::capability_state(context.scheduling()),
 
-            ActionPrecondition::CompilationValid => {
-                Self::capability_state(context.compilation())
-            }
+            ActionPrecondition::CompilationValid => Self::capability_state(context.compilation()),
 
-            ActionPrecondition::CheckpointAvailable => {
-                Self::capability_state(context.checkpoint())
-            }
+            ActionPrecondition::CheckpointAvailable => Self::capability_state(context.checkpoint()),
 
             ActionPrecondition::ResumeBoundaryAvailable => {
                 Self::capability_state(context.resume_boundary())
@@ -1706,9 +1674,7 @@ impl FeasibilityEvaluator {
                 Self::capability_state(context.retry_safety())
             }
 
-            ActionPrecondition::QecCompatibility => {
-                Self::capability_state(context.qec())
-            }
+            ActionPrecondition::QecCompatibility => Self::capability_state(context.qec()),
 
             ActionPrecondition::MitigationCapability => {
                 Self::capability_state(context.mitigation())
@@ -1718,37 +1684,19 @@ impl FeasibilityEvaluator {
                 Self::capability_state(context.migration())
             }
 
-            ActionPrecondition::AuthorizationGranted => {
-                match context.authorization() {
-                    AuthorizationKnowledge::Granted => {
-                        RequirementState::Satisfied
-                    }
-                    AuthorizationKnowledge::Denied => {
-                        RequirementState::Unsatisfied
-                    }
-                    AuthorizationKnowledge::Unknown => {
-                        RequirementState::Unknown
-                    }
-                }
-            }
+            ActionPrecondition::AuthorizationGranted => match context.authorization() {
+                AuthorizationKnowledge::Granted => RequirementState::Satisfied,
+                AuthorizationKnowledge::Denied => RequirementState::Unsatisfied,
+                AuthorizationKnowledge::Unknown => RequirementState::Unknown,
+            },
 
-            ActionPrecondition::ProvenanceAvailable => {
-                Self::capability_state(context.provenance())
-            }
+            ActionPrecondition::ProvenanceAvailable => Self::capability_state(context.provenance()),
 
-            ActionPrecondition::VerificationAvailable => {
-                match context.verification() {
-                    VerificationKnowledge::Available => {
-                        RequirementState::Satisfied
-                    }
-                    VerificationKnowledge::Unavailable => {
-                        RequirementState::Unsatisfied
-                    }
-                    VerificationKnowledge::Unknown => {
-                        RequirementState::Unknown
-                    }
-                }
-            }
+            ActionPrecondition::VerificationAvailable => match context.verification() {
+                VerificationKnowledge::Available => RequirementState::Satisfied,
+                VerificationKnowledge::Unavailable => RequirementState::Unsatisfied,
+                VerificationKnowledge::Unknown => RequirementState::Unknown,
+            },
 
             ActionPrecondition::ResourceIsolation => {
                 Self::capability_state(context.resource_isolation())
@@ -1778,7 +1726,7 @@ impl FeasibilityEvaluator {
         })
     }
 
-    fn execution_state(value: ExecutionKnowledge) -> RequirementState {
+    const fn execution_state(value: ExecutionKnowledge) -> RequirementState {
         match value {
             ExecutionKnowledge::Valid => RequirementState::Satisfied,
             ExecutionKnowledge::Invalid => RequirementState::Unsatisfied,
@@ -1786,7 +1734,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn semantic_state(value: SemanticKnowledge) -> RequirementState {
+    const fn semantic_state(value: SemanticKnowledge) -> RequirementState {
         match value {
             SemanticKnowledge::Preserved => RequirementState::Satisfied,
             SemanticKnowledge::Violated => RequirementState::Unsatisfied,
@@ -1794,7 +1742,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn resource_state(value: ResourceKnowledge) -> RequirementState {
+    const fn resource_state(value: ResourceKnowledge) -> RequirementState {
         match value {
             ResourceKnowledge::Available => RequirementState::Satisfied,
             ResourceKnowledge::Unavailable => RequirementState::Unsatisfied,
@@ -1802,7 +1750,7 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn capability_state(value: CapabilityKnowledge) -> RequirementState {
+    const fn capability_state(value: CapabilityKnowledge) -> RequirementState {
         match value {
             CapabilityKnowledge::Available => RequirementState::Satisfied,
             CapabilityKnowledge::Unavailable => RequirementState::Unsatisfied,
@@ -1810,45 +1758,31 @@ impl FeasibilityEvaluator {
         }
     }
 
-    fn reason_for_requirement(
-        requirement: ActionPrecondition,
-    ) -> FeasibilityReason {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    fn reason_for_requirement(requirement: ActionPrecondition) -> FeasibilityReason {
         match requirement {
-            ActionPrecondition::ExecutionIdentityValid => {
-                FeasibilityReason::InvalidExecutionState
-            }
+            ActionPrecondition::ExecutionIdentityValid => FeasibilityReason::InvalidExecutionState,
 
-            ActionPrecondition::ResourceAvailable => {
-                FeasibilityReason::ResourceUnavailable
-            }
+            ActionPrecondition::ResourceAvailable => FeasibilityReason::ResourceUnavailable,
 
-            ActionPrecondition::CapabilityAvailable => {
-                FeasibilityReason::CapabilityUnavailable
-            }
+            ActionPrecondition::CapabilityAvailable => FeasibilityReason::CapabilityUnavailable,
 
             ActionPrecondition::SemanticCompatibility => {
                 FeasibilityReason::SemanticCompatibilityUnavailable
             }
 
-            ActionPrecondition::MappingValid => {
-                FeasibilityReason::MappingUnavailable
-            }
+            ActionPrecondition::MappingValid => FeasibilityReason::MappingUnavailable,
 
-            ActionPrecondition::RoutingValid => {
-                FeasibilityReason::RoutingUnavailable
-            }
+            ActionPrecondition::RoutingValid => FeasibilityReason::RoutingUnavailable,
 
-            ActionPrecondition::ScheduleValid => {
-                FeasibilityReason::ScheduleUnavailable
-            }
+            ActionPrecondition::ScheduleValid => FeasibilityReason::ScheduleUnavailable,
 
-            ActionPrecondition::CompilationValid => {
-                FeasibilityReason::CompilationUnavailable
-            }
+            ActionPrecondition::CompilationValid => FeasibilityReason::CompilationUnavailable,
 
-            ActionPrecondition::CheckpointAvailable => {
-                FeasibilityReason::CheckpointUnavailable
-            }
+            ActionPrecondition::CheckpointAvailable => FeasibilityReason::CheckpointUnavailable,
 
             ActionPrecondition::ResumeBoundaryAvailable => {
                 FeasibilityReason::ResumeBoundaryUnavailable
@@ -1858,41 +1792,25 @@ impl FeasibilityEvaluator {
                 FeasibilityReason::RollbackTargetUnavailable
             }
 
-            ActionPrecondition::RetrySafetyEstablished => {
-                FeasibilityReason::RetrySafetyUnavailable
-            }
+            ActionPrecondition::RetrySafetyEstablished => FeasibilityReason::RetrySafetyUnavailable,
 
-            ActionPrecondition::QecCompatibility => {
-                FeasibilityReason::QecUnavailable
-            }
+            ActionPrecondition::QecCompatibility => FeasibilityReason::QecUnavailable,
 
-            ActionPrecondition::MitigationCapability => {
-                FeasibilityReason::MitigationUnavailable
-            }
+            ActionPrecondition::MitigationCapability => FeasibilityReason::MitigationUnavailable,
 
-            ActionPrecondition::MigrationCompatibility => {
-                FeasibilityReason::MigrationUnavailable
-            }
+            ActionPrecondition::MigrationCompatibility => FeasibilityReason::MigrationUnavailable,
 
-            ActionPrecondition::AuthorizationGranted => {
-                FeasibilityReason::AuthorizationDenied
-            }
+            ActionPrecondition::AuthorizationGranted => FeasibilityReason::AuthorizationDenied,
 
-            ActionPrecondition::ProvenanceAvailable => {
-                FeasibilityReason::ProvenanceUnavailable
-            }
+            ActionPrecondition::ProvenanceAvailable => FeasibilityReason::ProvenanceUnavailable,
 
-            ActionPrecondition::VerificationAvailable => {
-                FeasibilityReason::VerificationUnavailable
-            }
+            ActionPrecondition::VerificationAvailable => FeasibilityReason::VerificationUnavailable,
 
             ActionPrecondition::ResourceIsolation => {
                 FeasibilityReason::ResourceIsolationUnavailable
             }
 
-            ActionPrecondition::DeterministicExecution => {
-                FeasibilityReason::DeterminismUnavailable
-            }
+            ActionPrecondition::DeterministicExecution => FeasibilityReason::DeterminismUnavailable,
 
             ActionPrecondition::ExternalCondition(_) => {
                 FeasibilityReason::ExternalConditionUnavailable
@@ -1972,9 +1890,7 @@ pub const fn requires_semantic_revalidation(kind: ActionKind) -> bool {
 pub const fn is_protective_fallback(kind: ActionKind) -> bool {
     matches!(
         kind,
-        ActionKind::Abort
-            | ActionKind::Escalate
-            | ActionKind::QuarantineResource
+        ActionKind::Abort | ActionKind::Escalate | ActionKind::QuarantineResource
     )
 }
 
@@ -2022,19 +1938,30 @@ mod tests {
         let evaluator = FeasibilityEvaluator::new();
         let context = FeasibilityContext::unknown();
 
-        //
-        // This test intentionally depends only on the action contract's
-        // existing constructor API through an externally supplied action.
-        //
-        // The evaluator itself must never convert unknown evidence into
-        // feasible.
-        //
-        assert_eq!(
-            context.capabilities(),
-            CapabilityKnowledge::Unknown
-        );
+        assert_eq!(context.capabilities(), CapabilityKnowledge::Unknown);
 
-        let _ = evaluator;
+        // The evaluator must never turn unknown evidence into feasible.
+        let action = reschedule_action();
+        assert!(!evaluator.is_feasible(&action, &context));
+
+        let result = evaluator
+            .evaluate(&action, &context, FeasibilityMode::Conservative)
+            .expect("conservative evaluation reports unknown evidence as a state");
+        assert!(result.state().is_unknown());
+
+        // With every requirement established, the same action is feasible.
+        assert!(evaluator.is_feasible(&action, &context_all_available()));
+    }
+
+    fn reschedule_action() -> RecoveryAction {
+        use crate::quantum::resilience::planning::action::{ActionId, ActionReason, ActionScope};
+
+        RecoveryAction::reschedule(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::SchedulingInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid reschedule action")
     }
 
     #[test]
@@ -2044,10 +1971,7 @@ mod tests {
             CapabilityKnowledge::Unavailable
         );
 
-        assert_ne!(
-            CapabilityKnowledge::Available,
-            CapabilityKnowledge::Unknown
-        );
+        assert_ne!(CapabilityKnowledge::Available, CapabilityKnowledge::Unknown);
 
         assert_ne!(
             CapabilityKnowledge::Unavailable,
@@ -2085,46 +2009,30 @@ mod tests {
     fn complete_context_is_fully_populated() {
         let context = context_all_available();
 
-        assert_eq!(
-            context.execution(),
-            ExecutionKnowledge::Valid
-        );
-        assert_eq!(
-            context.semantics(),
-            SemanticKnowledge::Preserved
-        );
-        assert_eq!(
-            context.resources(),
-            ResourceKnowledge::Available
-        );
-        assert_eq!(
-            context.capabilities(),
-            CapabilityKnowledge::Available
-        );
-        assert_eq!(
-            context.authorization(),
-            AuthorizationKnowledge::Granted
-        );
-        assert_eq!(
-            context.verification(),
-            VerificationKnowledge::Available
-        );
+        assert_eq!(context.execution(), ExecutionKnowledge::Valid);
+        assert_eq!(context.semantics(), SemanticKnowledge::Preserved);
+        assert_eq!(context.resources(), ResourceKnowledge::Available);
+        assert_eq!(context.capabilities(), CapabilityKnowledge::Available);
+        assert_eq!(context.authorization(), AuthorizationKnowledge::Granted);
+        assert_eq!(context.verification(), VerificationKnowledge::Available);
     }
 
     #[test]
     fn strict_mode_is_explicit_about_unknown_information() {
         let context = FeasibilityContext::unknown();
 
-        assert_eq!(
-            context.authorization(),
-            AuthorizationKnowledge::Unknown
+        assert_eq!(context.authorization(), AuthorizationKnowledge::Unknown);
+
+        // Strict mode refuses to decide on unknown information.
+        let result = FeasibilityEvaluator::new().evaluate(
+            &reschedule_action(),
+            &context,
+            FeasibilityMode::Strict,
         );
 
-        //
-        // The actual action evaluation is intentionally exercised by the
-        // integration tests once the complete action-construction contract is
-        // compiled together with the planner module.
-        //
-        let _mode = FeasibilityMode::Strict;
+        assert!(matches!(
+            result,
+            Err(FeasibilityError::UnknownRequirement(_))
+        ));
     }
 }

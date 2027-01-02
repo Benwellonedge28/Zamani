@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -130,21 +129,11 @@
 use core::fmt;
 use core::num::NonZeroUsize;
 
-use std::io::{
-    self,
-    BufReader,
-    BufWriter,
-    Read,
-    Write,
-};
+use std::io::{self, BufReader, BufWriter, Read, Write};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // ============================================================================
 // CONSTANTS AND IDENTIFICATION
@@ -244,10 +233,7 @@ pub enum ReaderState {
 /// Converts an underlying I/O error into a structured Zamani error.
 ///
 /// The original error is retained as the causal source.
-fn io_error(
-    error: io::Error,
-    operation: &'static str,
-) -> Error {
+fn io_error(error: io::Error, operation: &'static str) -> Error {
     let kind = match error.kind() {
         io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
 
@@ -277,13 +263,8 @@ fn io_error(
 }
 
 /// Converts a structured Zamani cancellation error into an I/O error.
-fn cancellation_io_error(
-    error: Error,
-) -> io::Error {
-    io::Error::new(
-        io::ErrorKind::Interrupted,
-        error,
-    )
+fn cancellation_io_error(error: Error) -> io::Error {
+    io::Error::new(io::ErrorKind::Interrupted, error)
 }
 
 // ============================================================================
@@ -303,11 +284,7 @@ fn cancellation_io_error(
 /// The standard library does not require a particular transport.
 pub trait ByteSource: Read + Send {}
 
-impl<T> ByteSource for T
-where
-    T: Read + Send,
-{
-}
+impl<T> ByteSource for T where T: Read + Send {}
 
 /// A writable byte-stream contract.
 ///
@@ -320,11 +297,7 @@ where
 /// - Implement flush according to their documented contract.
 pub trait ByteSink: Write + Send {}
 
-impl<T> ByteSink for T
-where
-    T: Write + Send,
-{
-}
+impl<T> ByteSink for T where T: Write + Send {}
 
 // ============================================================================
 // STREAM READER
@@ -369,18 +342,12 @@ where
     /// Creates a stream reader with a default operation context.
     #[must_use]
     pub fn new(inner: R) -> Self {
-        Self::with_context(
-            inner,
-            OperationContext::builder().build(),
-        )
+        Self::with_context(inner, OperationContext::builder().build())
     }
 
     /// Creates a reader with an explicit operation context.
     #[must_use]
-    pub fn with_context(
-        inner: R,
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_context(inner: R, context: OperationContext) -> Self {
         Self {
             inner,
             context,
@@ -396,16 +363,8 @@ where
     ///
     /// No arbitrary maximum buffer capacity is imposed.
     #[must_use]
-    pub fn buffered(
-        inner: R,
-        capacity: NonZeroUsize,
-    ) -> StreamReader<BufReader<R>> {
-        StreamReader::new(
-            BufReader::with_capacity(
-                capacity.get(),
-                inner,
-            ),
-        )
+    pub fn buffered(inner: R, capacity: NonZeroUsize) -> StreamReader<BufReader<R>> {
+        StreamReader::new(BufReader::with_capacity(capacity.get(), inner))
     }
 
     /// Creates a buffered reader with an explicit context.
@@ -415,23 +374,14 @@ where
         capacity: NonZeroUsize,
         context: OperationContext,
     ) -> StreamReader<BufReader<R>> {
-        StreamReader::with_context(
-            BufReader::with_capacity(
-                capacity.get(),
-                inner,
-            ),
-            context,
-        )
+        StreamReader::with_context(BufReader::with_capacity(capacity.get(), inner), context)
     }
 
     /// Reads bytes and returns a structured Zamani error.
     ///
     /// An empty destination buffer returns zero without
     /// changing the stream state.
-    pub fn read_checked(
-        &mut self,
-        buffer: &mut [u8],
-    ) -> Result<usize> {
+    pub fn read_checked(&mut self, buffer: &mut [u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -439,9 +389,7 @@ where
         self.context.check_cancelled()?;
 
         self.read(buffer)
-            .map_err(|error| {
-                io_error(error, READ_OPERATION)
-            })
+            .map_err(|error| io_error(error, READ_OPERATION))
     }
 
     /// Returns the observed reader state.
@@ -453,10 +401,7 @@ where
     /// Returns whether EOF has been observed.
     #[must_use]
     pub const fn is_eof(&self) -> bool {
-        matches!(
-            self.state,
-            ReaderState::EndOfStream
-        )
+        matches!(self.state, ReaderState::EndOfStream)
     }
 
     /// Returns transfer statistics.
@@ -501,10 +446,7 @@ impl<R> Read for StreamReader<R>
 where
     R: Read,
 {
-    fn read(
-        &mut self,
-        buffer: &mut [u8],
-    ) -> io::Result<usize> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -573,18 +515,12 @@ where
     /// Creates a writer with a default operation context.
     #[must_use]
     pub fn new(inner: W) -> Self {
-        Self::with_context(
-            inner,
-            OperationContext::builder().build(),
-        )
+        Self::with_context(inner, OperationContext::builder().build())
     }
 
     /// Creates a writer with an explicit operation context.
     #[must_use]
-    pub fn with_context(
-        inner: W,
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_context(inner: W, context: OperationContext) -> Self {
         Self {
             inner,
             context,
@@ -597,16 +533,8 @@ where
     /// The capacity is a buffering preference, not a limit on
     /// the total amount of data that can be written.
     #[must_use]
-    pub fn buffered(
-        inner: W,
-        capacity: NonZeroUsize,
-    ) -> StreamWriter<BufWriter<W>> {
-        StreamWriter::new(
-            BufWriter::with_capacity(
-                capacity.get(),
-                inner,
-            ),
-        )
+    pub fn buffered(inner: W, capacity: NonZeroUsize) -> StreamWriter<BufWriter<W>> {
+        StreamWriter::new(BufWriter::with_capacity(capacity.get(), inner))
     }
 
     /// Creates a buffered writer with an explicit context.
@@ -616,13 +544,7 @@ where
         capacity: NonZeroUsize,
         context: OperationContext,
     ) -> StreamWriter<BufWriter<W>> {
-        StreamWriter::with_context(
-            BufWriter::with_capacity(
-                capacity.get(),
-                inner,
-            ),
-            context,
-        )
+        StreamWriter::with_context(BufWriter::with_capacity(capacity.get(), inner), context)
     }
 
     /// Writes bytes and returns the number accepted.
@@ -631,10 +553,7 @@ where
     ///
     /// Callers requiring complete transfer should use
     /// [`Self::write_all_checked`].
-    pub fn write_checked(
-        &mut self,
-        buffer: &[u8],
-    ) -> Result<usize> {
+    pub fn write_checked(&mut self, buffer: &[u8]) -> Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -642,9 +561,7 @@ where
         self.context.check_cancelled()?;
 
         self.write(buffer)
-            .map_err(|error| {
-                io_error(error, WRITE_OPERATION)
-            })
+            .map_err(|error| io_error(error, WRITE_OPERATION))
     }
 
     /// Writes the entire supplied buffer.
@@ -659,10 +576,7 @@ where
     /// - cancellation is requested;
     /// - the underlying writer fails;
     /// - the writer reports that it cannot make progress.
-    pub fn write_all_checked(
-        &mut self,
-        buffer: &[u8],
-    ) -> Result<()> {
+    pub fn write_all_checked(&mut self, buffer: &[u8]) -> Result<()> {
         let mut remaining = buffer;
 
         while !remaining.is_empty() {
@@ -671,14 +585,12 @@ where
             let amount = self.write_checked(remaining)?;
 
             if amount == 0 {
-                return Err(
-                    Error::new(
-                        ErrorKind::Io,
-                        "writer made no progress while data remained",
-                    )
-                    .in_component(COMPONENT)
-                    .during_operation(WRITE_OPERATION),
-                );
+                return Err(Error::new(
+                    ErrorKind::Io,
+                    "writer made no progress while data remained",
+                )
+                .in_component(COMPONENT)
+                .during_operation(WRITE_OPERATION));
             }
 
             remaining = &remaining[amount..];
@@ -694,9 +606,9 @@ where
     /// This permits already accepted output to be flushed
     /// during cancellation and orderly completion.
     pub fn flush_checked(&mut self) -> Result<()> {
-        self.inner.flush().map_err(|error| {
-            io_error(error, FLUSH_OPERATION)
-        })
+        self.inner
+            .flush()
+            .map_err(|error| io_error(error, FLUSH_OPERATION))
     }
 
     /// Completes the stream and returns its underlying writer.
@@ -759,10 +671,7 @@ impl<W> Write for StreamWriter<W>
 where
     W: Write,
 {
-    fn write(
-        &mut self,
-        buffer: &[u8],
-    ) -> io::Result<usize> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         if buffer.is_empty() {
             return Ok(0);
         }
@@ -814,14 +723,12 @@ where
     W: Write,
 {
     if buffer.is_empty() {
-        return Err(
-            Error::new(
-                ErrorKind::InvalidInput,
-                "stream copy buffer must not be empty",
-            )
-            .in_component(COMPONENT)
-            .during_operation("io.stream.copy"),
-        );
+        return Err(Error::new(
+            ErrorKind::InvalidInput,
+            "stream copy buffer must not be empty",
+        )
+        .in_component(COMPONENT)
+        .during_operation("io.stream.copy"));
     }
 
     let initial_read = reader.stats().bytes();
@@ -839,11 +746,9 @@ where
 
     writer.flush_checked()?;
 
-    let read_total = reader.stats().bytes()
-        .saturating_sub(initial_read);
+    let read_total = reader.stats().bytes().saturating_sub(initial_read);
 
-    let write_total = writer.stats().bytes()
-        .saturating_sub(initial_write);
+    let write_total = writer.stats().bytes().saturating_sub(initial_write);
 
     // A successful write-all operation must have accepted
     // every byte read from the source.
@@ -851,14 +756,12 @@ where
         && !writer.stats().counter_saturated()
         && read_total != write_total
     {
-        return Err(
-            Error::new(
-                ErrorKind::ContractViolation,
-                "stream copy accounting mismatch",
-            )
-            .in_component(COMPONENT)
-            .during_operation("io.stream.copy"),
-        );
+        return Err(Error::new(
+            ErrorKind::ContractViolation,
+            "stream copy accounting mismatch",
+        )
+        .in_component(COMPONENT)
+        .during_operation("io.stream.copy"));
     }
 
     Ok(read_total)
@@ -869,10 +772,7 @@ where
 // ============================================================================
 
 impl<R> fmt::Debug for StreamReader<R> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("StreamReader")
             .field("state", &self.state)
@@ -882,10 +782,7 @@ impl<R> fmt::Debug for StreamReader<R> {
 }
 
 impl<W> fmt::Debug for StreamWriter<W> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("StreamWriter")
             .field("stats", &self.stats)
@@ -928,10 +825,7 @@ mod tests {
 
         let mut output = [0_u8; 1];
 
-        assert_eq!(
-            reader.read_checked(&mut output).unwrap(),
-            0
-        );
+        assert_eq!(reader.read_checked(&mut output).unwrap(), 0);
 
         assert!(reader.is_eof());
     }
@@ -944,10 +838,7 @@ mod tests {
 
         let mut output = [];
 
-        assert_eq!(
-            reader.read_checked(&mut output).unwrap(),
-            0
-        );
+        assert_eq!(reader.read_checked(&mut output).unwrap(), 0);
 
         assert_eq!(reader.state(), ReaderState::Open);
     }
@@ -960,9 +851,7 @@ mod tests {
             .write_all_checked(b"Zamani")
             .expect("write should succeed");
 
-        let output = writer
-            .finish()
-            .expect("flush should succeed");
+        let output = writer.finish().expect("flush should succeed");
 
         assert_eq!(output, b"Zamani");
     }
@@ -971,9 +860,7 @@ mod tests {
     fn writer_accounts_for_accepted_bytes() {
         let mut writer = StreamWriter::new(Vec::new());
 
-        writer
-            .write_all_checked(b"portable")
-            .unwrap();
+        writer.write_all_checked(b"portable").unwrap();
 
         assert_eq!(writer.stats().bytes(), 8);
     }
@@ -984,16 +871,11 @@ mod tests {
 
         let capacity = NonZeroUsize::new(4).unwrap();
 
-        let mut reader = StreamReader::buffered(
-            source,
-            capacity,
-        );
+        let mut reader = StreamReader::buffered(source, capacity);
 
         let mut output = Vec::new();
 
-        reader
-            .read_to_end(&mut output)
-            .unwrap();
+        reader.read_to_end(&mut output).unwrap();
 
         assert_eq!(output, b"portable streams");
     }
@@ -1002,14 +884,9 @@ mod tests {
     fn buffered_writer_flushes_on_finish() {
         let capacity = NonZeroUsize::new(4).unwrap();
 
-        let mut writer = StreamWriter::buffered(
-            Vec::new(),
-            capacity,
-        );
+        let mut writer = StreamWriter::buffered(Vec::new(), capacity);
 
-        writer
-            .write_all_checked(b"buffered output")
-            .unwrap();
+        writer.write_all_checked(b"buffered output").unwrap();
 
         let output = writer.finish().unwrap();
 
@@ -1026,19 +903,11 @@ mod tests {
 
         let mut buffer = [0_u8; 5];
 
-        let transferred = copy_stream(
-            &mut reader,
-            &mut writer,
-            &mut buffer,
-        )
-        .unwrap();
+        let transferred = copy_stream(&mut reader, &mut writer, &mut buffer).unwrap();
 
         assert_eq!(transferred, 21);
 
-        assert_eq!(
-            writer.finish().unwrap(),
-            b"copy across providers"
-        );
+        assert_eq!(writer.finish().unwrap(), b"copy across providers");
     }
 
     #[test]
@@ -1051,14 +920,7 @@ mod tests {
 
         let mut buffer = [];
 
-        assert!(
-            copy_stream(
-                &mut reader,
-                &mut writer,
-                &mut buffer,
-            )
-            .is_err()
-        );
+        assert!(copy_stream(&mut reader, &mut writer, &mut buffer,).is_err());
     }
 
     #[test]

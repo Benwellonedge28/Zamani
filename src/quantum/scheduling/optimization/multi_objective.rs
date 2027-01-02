@@ -391,7 +391,10 @@ impl fmt::Display for MultiObjectiveError {
             }
 
             Self::DuplicateObjective { objective } => {
-                write!(formatter, "objective `{objective}` is configured more than once")
+                write!(
+                    formatter,
+                    "objective `{objective}` is configured more than once"
+                )
             }
 
             Self::InvalidWeight { objective, weight } => {
@@ -448,9 +451,7 @@ impl fmt::Display for MultiObjectiveError {
                 )
             }
 
-            Self::NoCandidates => {
-                formatter.write_str("no candidate schedules were supplied")
-            }
+            Self::NoCandidates => formatter.write_str("no candidate schedules were supplied"),
 
             Self::CandidateNotFound { candidate } => {
                 write!(formatter, "candidate `{candidate}` was not found")
@@ -477,6 +478,10 @@ pub struct FiniteValue(f64);
 
 impl FiniteValue {
     /// Creates a finite value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: an objective value is not finite.
     pub fn new(value: f64) -> MultiObjectiveResult<Self> {
         if value.is_finite() {
             Ok(Self(value))
@@ -489,6 +494,10 @@ impl FiniteValue {
     }
 
     /// Creates a finite value while associating an objective name with errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: an objective value is not finite.
     pub fn named(name: &str, value: f64) -> MultiObjectiveResult<Self> {
         if value.is_finite() {
             Ok(Self(value))
@@ -563,6 +572,10 @@ impl ObjectiveDirection {
     /// Converts a raw value into minimization orientation.
     ///
     /// This is only appropriate for normalized values in [0, 1].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: scalarization produced a non-finite value.
     pub fn to_minimization(self, normalized: f64) -> MultiObjectiveResult<f64> {
         if !normalized.is_finite() {
             return Err(MultiObjectiveError::ScalarizationOverflow);
@@ -624,7 +637,7 @@ pub enum ObjectiveKey {
 impl ObjectiveKey {
     /// Returns a stable human-readable objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Feasible => "feasible",
             Self::Makespan => "makespan",
@@ -645,18 +658,18 @@ impl ObjectiveKey {
     /// specify the direction for custom metrics rather than relying on this
     /// convenience method.
     #[must_use]
-    pub fn conventional_direction(&self) -> ObjectiveDirection {
+    pub const fn conventional_direction(&self) -> ObjectiveDirection {
         match self {
-            Self::Feasible => ObjectiveDirection::Maximize,
-            Self::Makespan => ObjectiveDirection::Minimize,
-            Self::Depth => ObjectiveDirection::Minimize,
-            Self::IdleTime => ObjectiveDirection::Minimize,
-            Self::Fidelity => ObjectiveDirection::Maximize,
-            Self::Energy => ObjectiveDirection::Minimize,
-            Self::ResourceUtilization => ObjectiveDirection::Maximize,
-            Self::Communication => ObjectiveDirection::Minimize,
-            Self::Error => ObjectiveDirection::Minimize,
-            Self::Custom(_) => ObjectiveDirection::Minimize,
+            Self::Makespan
+            | Self::Depth
+            | Self::IdleTime
+            | Self::Energy
+            | Self::Communication
+            | Self::Error
+            | Self::Custom(_) => ObjectiveDirection::Minimize,
+            Self::Feasible | Self::Fidelity | Self::ResourceUtilization => {
+                ObjectiveDirection::Maximize
+            }
         }
     }
 }
@@ -709,14 +722,8 @@ impl Normalization {
         match self {
             Self::None | Self::Population => Ok(()),
 
-            Self::Range {
-                minimum,
-                maximum,
-            } => {
-                if !minimum.is_finite()
-                    || !maximum.is_finite()
-                    || maximum <= minimum
-                {
+            Self::Range { minimum, maximum } => {
+                if !minimum.is_finite() || !maximum.is_finite() || maximum <= minimum {
                     return Err(MultiObjectiveError::InvalidNormalizationRange {
                         objective: objective.to_owned(),
                         minimum,
@@ -757,6 +764,10 @@ pub struct ObjectiveSpec {
 
 impl ObjectiveSpec {
     /// Creates an objective specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: A weight is invalid; or when `validate` fails.
     pub fn new(
         key: ObjectiveKey,
         direction: ObjectiveDirection,
@@ -783,6 +794,14 @@ impl ObjectiveSpec {
     }
 
     /// Creates an objective using the conventional direction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn conventional(
         key: ObjectiveKey,
         weight: f64,
@@ -798,13 +817,13 @@ impl ObjectiveSpec {
 
     /// Returns the objective key.
     #[must_use]
-    pub fn key(&self) -> &ObjectiveKey {
+    pub const fn key(&self) -> &ObjectiveKey {
         &self.key
     }
 
     /// Returns the objective name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         self.key.name()
     }
 
@@ -832,13 +851,17 @@ impl ObjectiveSpec {
 // =============================================================================
 
 /// One evaluated objective value.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ObjectiveValue {
     raw: FiniteValue,
 }
 
 impl ObjectiveValue {
     /// Creates a validated objective value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `named` fails.
     pub fn new(objective: &ObjectiveSpec, value: f64) -> MultiObjectiveResult<Self> {
         Ok(Self {
             raw: FiniteValue::named(objective.name(), value)?,
@@ -859,22 +882,24 @@ impl ObjectiveValue {
 /// Ordered objective values for one candidate schedule.
 ///
 /// The order MUST match the objective schema supplied to the optimizer.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectiveVector {
     values: Vec<ObjectiveValue>,
 }
 
 impl ObjectiveVector {
     /// Creates an objective vector.
-    pub fn new(values: Vec<ObjectiveValue>) -> Self {
+    #[must_use]
+    pub const fn new(values: Vec<ObjectiveValue>) -> Self {
         Self { values }
     }
 
     /// Creates a vector directly from raw values.
-    pub fn from_raw(
-        objectives: &[ObjectiveSpec],
-        values: &[f64],
-    ) -> MultiObjectiveResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: objective vector does not match the configured objective schema.
+    pub fn from_raw(objectives: &[ObjectiveSpec], values: &[f64]) -> MultiObjectiveResult<Self> {
         if objectives.len() != values.len() {
             return Err(MultiObjectiveError::SchemaMismatch {
                 expected: objectives.len(),
@@ -893,13 +918,13 @@ impl ObjectiveVector {
 
     /// Returns the number of objective values.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether this vector contains no values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
@@ -925,7 +950,7 @@ impl ObjectiveVector {
 /// `T` is deliberately unconstrained. The optimizer does not know whether the
 /// candidate is a schedule, an intermediate plan, a hardware mapping, or
 /// another immutable optimization artifact.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Candidate<T> {
     /// Caller-owned candidate payload.
     pub payload: T,
@@ -940,11 +965,7 @@ pub struct Candidate<T> {
 impl<T> Candidate<T> {
     /// Creates a candidate.
     #[must_use]
-    pub fn new(
-        payload: T,
-        id: Option<u128>,
-        objectives: ObjectiveVector,
-    ) -> Self {
+    pub const fn new(payload: T, id: Option<u128>, objectives: ObjectiveVector) -> Self {
         Self {
             payload,
             id,
@@ -958,7 +979,7 @@ impl<T> Candidate<T> {
 // =============================================================================
 
 /// Multi-objective optimization method.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum OptimizationMethod {
     /// Weighted scalarization.
     WeightedSum,
@@ -971,16 +992,11 @@ pub enum OptimizationMethod {
 
     /// First use Pareto dominance, then weighted scoring among nondominated
     /// candidates.
+    #[default]
     ParetoThenWeighted,
 
     /// First use weighted scoring, retaining ties for Pareto analysis.
     WeightedThenPareto,
-}
-
-impl Default for OptimizationMethod {
-    fn default() -> Self {
-        Self::ParetoThenWeighted
-    }
 }
 
 // =============================================================================
@@ -988,9 +1004,10 @@ impl Default for OptimizationMethod {
 // =============================================================================
 
 /// Deterministic tie-breaking policy.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum TiePolicy {
     /// Preserve the first candidate.
+    #[default]
     First,
 
     /// Preserve the last candidate.
@@ -1001,12 +1018,6 @@ pub enum TiePolicy {
 
     /// Select the candidate with the largest explicit identifier.
     HighestId,
-}
-
-impl Default for TiePolicy {
-    fn default() -> Self {
-        Self::First
-    }
 }
 
 // =============================================================================
@@ -1026,9 +1037,11 @@ pub struct MultiObjectiveConfig {
 
 impl MultiObjectiveConfig {
     /// Creates a configuration from an explicit objective list.
-    pub fn new(
-        objectives: Vec<ObjectiveSpec>,
-    ) -> MultiObjectiveResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: no objective was configured; the same objective appears more than once; all supplied weights are zero.
+    pub fn new(objectives: Vec<ObjectiveSpec>) -> MultiObjectiveResult<Self> {
         if objectives.is_empty() {
             return Err(MultiObjectiveError::EmptyObjectiveSet);
         }
@@ -1040,9 +1053,7 @@ impl MultiObjectiveConfig {
             let name = objective.name().to_owned();
 
             if !names.insert(name.clone()) {
-                return Err(MultiObjectiveError::DuplicateObjective {
-                    objective: name,
-                });
+                return Err(MultiObjectiveError::DuplicateObjective { objective: name });
             }
 
             if objective.weight() > 0.0 {
@@ -1064,14 +1075,14 @@ impl MultiObjectiveConfig {
 
     /// Sets the optimization method.
     #[must_use]
-    pub fn with_method(mut self, method: OptimizationMethod) -> Self {
+    pub const fn with_method(mut self, method: OptimizationMethod) -> Self {
         self.method = method;
         self
     }
 
     /// Sets deterministic tie handling.
     #[must_use]
-    pub fn with_tie_policy(mut self, policy: TiePolicy) -> Self {
+    pub const fn with_tie_policy(mut self, policy: TiePolicy) -> Self {
         self.tie_policy = policy;
         self
     }
@@ -1080,7 +1091,7 @@ impl MultiObjectiveConfig {
     ///
     /// Production scheduling should normally retain the default `true`.
     #[must_use]
-    pub fn reject_non_finite(mut self, reject: bool) -> Self {
+    pub const fn with_reject_non_finite(mut self, reject: bool) -> Self {
         self.reject_non_finite = reject;
         self
     }
@@ -1115,7 +1126,7 @@ impl MultiObjectiveConfig {
 // =============================================================================
 
 /// Normalized objective evaluation for one candidate.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectiveEvaluation {
     raw: ObjectiveVector,
     normalized: Vec<FiniteValue>,
@@ -1126,7 +1137,7 @@ pub struct ObjectiveEvaluation {
 impl ObjectiveEvaluation {
     /// Returns raw objective values.
     #[must_use]
-    pub fn raw(&self) -> &ObjectiveVector {
+    pub const fn raw(&self) -> &ObjectiveVector {
         &self.raw
     }
 
@@ -1174,7 +1185,7 @@ pub enum Dominance {
 // =============================================================================
 
 /// Result of optimizing a candidate population.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MultiObjectiveResultArtifact<T> {
     selected: Option<Candidate<T>>,
     selected_evaluation: Option<ObjectiveEvaluation>,
@@ -1186,13 +1197,13 @@ pub struct MultiObjectiveResultArtifact<T> {
 impl<T> MultiObjectiveResultArtifact<T> {
     /// Returns the selected candidate.
     #[must_use]
-    pub fn selected(&self) -> Option<&Candidate<T>> {
+    pub const fn selected(&self) -> Option<&Candidate<T>> {
         self.selected.as_ref()
     }
 
     /// Returns the selected evaluation.
     #[must_use]
-    pub fn selected_evaluation(&self) -> Option<&ObjectiveEvaluation> {
+    pub const fn selected_evaluation(&self) -> Option<&ObjectiveEvaluation> {
         self.selected_evaluation.as_ref()
     }
 
@@ -1231,21 +1242,22 @@ pub struct MultiObjectiveOptimizer {
 impl MultiObjectiveOptimizer {
     /// Creates an optimizer from validated configuration.
     #[must_use]
-    pub fn new(config: MultiObjectiveConfig) -> Self {
+    pub const fn new(config: MultiObjectiveConfig) -> Self {
         Self { config }
     }
 
     /// Returns the optimizer configuration.
     #[must_use]
-    pub fn config(&self) -> &MultiObjectiveConfig {
+    pub const fn config(&self) -> &MultiObjectiveConfig {
         &self.config
     }
 
     /// Evaluates one objective vector.
-    pub fn evaluate(
-        &self,
-        vector: ObjectiveVector,
-    ) -> MultiObjectiveResult<ObjectiveEvaluation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector` fails.
+    pub fn evaluate(&self, vector: ObjectiveVector) -> MultiObjectiveResult<ObjectiveEvaluation> {
         self.validate_vector(&vector)?;
 
         let population_ranges = None;
@@ -1254,6 +1266,14 @@ impl MultiObjectiveOptimizer {
 
     /// Evaluates a population and selects the best candidate according to the
     /// configured method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] in these cases: no feasible candidate was supplied; or when `validate_vector`, `population_ranges`, `evaluate_with_ranges` or `select_weighted` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn optimize<T: Clone>(
         &self,
         candidates: &[Candidate<T>],
@@ -1271,45 +1291,25 @@ impl MultiObjectiveOptimizer {
         let mut evaluations = Vec::with_capacity(candidates.len());
 
         for candidate in candidates {
-            evaluations.push(self.evaluate_with_ranges(
-                candidate.objectives.clone(),
-                Some(&ranges),
-            )?);
+            evaluations
+                .push(self.evaluate_with_ranges(candidate.objectives.clone(), Some(&ranges))?);
         }
 
-        let frontier_indices =
-            self.pareto_frontier_indices(candidates, &evaluations);
+        let frontier_indices = self.pareto_frontier_indices(candidates, &evaluations);
 
         let selected_index = match self.config.method() {
-            OptimizationMethod::WeightedSum => {
-                self.select_weighted(candidates, &evaluations)?
-            }
+            OptimizationMethod::WeightedSum => self.select_weighted(candidates, &evaluations)?,
 
-            OptimizationMethod::Lexicographic => {
-                self.select_lexicographic(candidates)?
-            }
+            OptimizationMethod::Lexicographic => self.select_lexicographic(candidates)?,
 
-            OptimizationMethod::Pareto => {
-                self.select_from_frontier(
-                    candidates,
-                    &evaluations,
-                    &frontier_indices,
-                )?
-            }
-
-            OptimizationMethod::ParetoThenWeighted => {
-                self.select_from_frontier(
-                    candidates,
-                    &evaluations,
-                    &frontier_indices,
-                )?
+            OptimizationMethod::Pareto | OptimizationMethod::ParetoThenWeighted => {
+                self.select_from_frontier(candidates, &evaluations, &frontier_indices)?
             }
 
             OptimizationMethod::WeightedThenPareto => {
                 let weighted = self.select_weighted(candidates, &evaluations)?;
 
-                let best_score =
-                    evaluations[weighted].weighted_score();
+                let best_score = evaluations[weighted].weighted_score();
 
                 let tied: Vec<usize> = evaluations
                     .iter()
@@ -1326,18 +1326,13 @@ impl MultiObjectiveOptimizer {
                 if tied.len() == 1 {
                     weighted
                 } else {
-                    self.select_from_indices(
-                        candidates,
-                        &evaluations,
-                        &tied,
-                    )?
+                    self.select_from_indices(candidates, &evaluations, &tied)?
                 }
             }
         };
 
         let mut frontier = Vec::with_capacity(frontier_indices.len());
-        let mut frontier_evaluations =
-            Vec::with_capacity(frontier_indices.len());
+        let mut frontier_evaluations = Vec::with_capacity(frontier_indices.len());
 
         for index in frontier_indices {
             frontier.push(candidates[index].clone());
@@ -1354,6 +1349,10 @@ impl MultiObjectiveOptimizer {
     }
 
     /// Returns the Pareto frontier from an already evaluated candidate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector`, `population_ranges` or `evaluate_with_ranges` fails.
     pub fn pareto_frontier<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1371,16 +1370,18 @@ impl MultiObjectiveOptimizer {
         let mut evaluations = Vec::with_capacity(candidates.len());
 
         for candidate in candidates {
-            evaluations.push(self.evaluate_with_ranges(
-                candidate.objectives.clone(),
-                Some(&ranges),
-            )?);
+            evaluations
+                .push(self.evaluate_with_ranges(candidate.objectives.clone(), Some(&ranges))?);
         }
 
         Ok(self.pareto_frontier_indices(candidates, &evaluations))
     }
 
     /// Compares two already evaluated objective vectors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MultiObjectiveError`] when `validate_vector` or `evaluate` fails.
     pub fn dominance(
         &self,
         left: &ObjectiveVector,
@@ -1402,10 +1403,7 @@ impl MultiObjectiveOptimizer {
     // Validation
     // -------------------------------------------------------------------------
 
-    fn validate_vector(
-        &self,
-        vector: &ObjectiveVector,
-    ) -> MultiObjectiveResult<()> {
+    fn validate_vector(&self, vector: &ObjectiveVector) -> MultiObjectiveResult<()> {
         if vector.len() != self.config.objectives().len() {
             return Err(MultiObjectiveError::SchemaMismatch {
                 expected: self.config.objectives().len(),
@@ -1414,12 +1412,7 @@ impl MultiObjectiveOptimizer {
         }
 
         if self.config.reject_non_finite() {
-            for (objective, value) in self
-                .config
-                .objectives()
-                .iter()
-                .zip(vector.values())
-            {
+            for (objective, value) in self.config.objectives().iter().zip(vector.values()) {
                 if !value.raw().is_finite() {
                     return Err(MultiObjectiveError::NonFiniteValue {
                         objective: objective.name().to_owned(),
@@ -1436,6 +1429,14 @@ impl MultiObjectiveOptimizer {
     // Population normalization
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::branches_sharing_code,
+        reason = "the branches mirror each other for clarity"
+    )]
     fn population_ranges<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1445,14 +1446,10 @@ impl MultiObjectiveOptimizer {
         let mut ranges = Vec::with_capacity(count);
 
         for objective_index in 0..count {
-            let objective =
-                &self.config.objectives()[objective_index];
+            let objective = &self.config.objectives()[objective_index];
 
             match objective.normalization() {
-                Normalization::Range {
-                    minimum,
-                    maximum,
-                } => {
+                Normalization::Range { minimum, maximum } => {
                     ranges.push((minimum, maximum));
                 }
 
@@ -1460,11 +1457,9 @@ impl MultiObjectiveOptimizer {
                     let first = candidates[0]
                         .objectives
                         .get(objective_index)
-                        .ok_or_else(|| {
-                            MultiObjectiveError::SchemaMismatch {
-                                expected: count,
-                                actual: candidates[0].objectives.len(),
-                            }
+                        .ok_or_else(|| MultiObjectiveError::SchemaMismatch {
+                            expected: count,
+                            actual: candidates[0].objectives.len(),
                         })?
                         .raw();
 
@@ -1475,11 +1470,9 @@ impl MultiObjectiveOptimizer {
                         let value = candidate
                             .objectives
                             .get(objective_index)
-                            .ok_or_else(|| {
-                                MultiObjectiveError::SchemaMismatch {
-                                    expected: count,
-                                    actual: candidate.objectives.len(),
-                                }
+                            .ok_or_else(|| MultiObjectiveError::SchemaMismatch {
+                                expected: count,
+                                actual: candidate.objectives.len(),
                             })?
                             .raw();
 
@@ -1521,6 +1514,10 @@ impl MultiObjectiveOptimizer {
         Ok(ranges)
     }
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn evaluate_with_ranges(
         &self,
         vector: ObjectiveVector,
@@ -1528,11 +1525,9 @@ impl MultiObjectiveOptimizer {
     ) -> MultiObjectiveResult<ObjectiveEvaluation> {
         self.validate_vector(&vector)?;
 
-        let mut normalized =
-            Vec::with_capacity(vector.len());
+        let mut normalized = Vec::with_capacity(vector.len());
 
-        let mut minimization =
-            Vec::with_capacity(vector.len());
+        let mut minimization = Vec::with_capacity(vector.len());
 
         for (index, (objective, value)) in self
             .config
@@ -1546,37 +1541,22 @@ impl MultiObjectiveOptimizer {
             let normalized_value = match objective.normalization() {
                 Normalization::None => raw,
 
-                Normalization::Range {
-                    minimum,
-                    maximum,
-                } => {
-                    Self::normalize_range(
-                        objective,
-                        raw,
-                        minimum,
-                        maximum,
-                    )?
+                Normalization::Range { minimum, maximum } => {
+                    Self::normalize_range(objective, raw, minimum, maximum)?
                 }
 
                 Normalization::Population => {
                     let (minimum, maximum) = ranges
                         .and_then(|items| items.get(index).copied())
-                        .ok_or_else(|| {
-                            MultiObjectiveError::NormalizationFailure {
-                                objective: objective.name().to_owned(),
-                                value: raw,
-                            }
+                        .ok_or_else(|| MultiObjectiveError::NormalizationFailure {
+                            objective: objective.name().to_owned(),
+                            value: raw,
                         })?;
 
                     if minimum == maximum {
                         0.0
                     } else {
-                        Self::normalize_range(
-                            objective,
-                            raw,
-                            minimum,
-                            maximum,
-                        )?
+                        Self::normalize_range(objective, raw, minimum, maximum)?
                     }
                 }
 
@@ -1586,39 +1566,31 @@ impl MultiObjectiveOptimizer {
                     if value.is_finite() {
                         value
                     } else {
-                        return Err(
-                            MultiObjectiveError::NormalizationFailure {
-                                objective: objective.name().to_owned(),
-                                value: raw,
-                            },
-                        );
+                        return Err(MultiObjectiveError::NormalizationFailure {
+                            objective: objective.name().to_owned(),
+                            value: raw,
+                        });
                     }
                 }
             };
 
             if !normalized_value.is_finite() {
-                return Err(
-                    MultiObjectiveError::NormalizationFailure {
-                        objective: objective.name().to_owned(),
-                        value: raw,
-                    },
-                );
+                return Err(MultiObjectiveError::NormalizationFailure {
+                    objective: objective.name().to_owned(),
+                    value: raw,
+                });
             }
 
-            let minimization_value =
-                match objective.normalization() {
-                    Normalization::None => raw,
-                    _ => objective
-                        .direction()
-                        .to_minimization(normalized_value)?,
-                };
+            let minimization_value = match objective.normalization() {
+                Normalization::None => raw,
+                _ => objective.direction().to_minimization(normalized_value)?,
+            };
 
             normalized.push(FiniteValue(normalized_value));
             minimization.push(FiniteValue(minimization_value));
         }
 
-        let score =
-            self.weighted_score_from_minimization(&minimization)?;
+        let score = self.weighted_score_from_minimization(&minimization)?;
 
         Ok(ObjectiveEvaluation {
             raw: vector,
@@ -1634,10 +1606,7 @@ impl MultiObjectiveOptimizer {
         minimum: f64,
         maximum: f64,
     ) -> MultiObjectiveResult<f64> {
-        if maximum <= minimum
-            || !minimum.is_finite()
-            || !maximum.is_finite()
-        {
+        if maximum <= minimum || !minimum.is_finite() || !maximum.is_finite() {
             return Err(MultiObjectiveError::InvalidNormalizationRange {
                 objective: objective.name().to_owned(),
                 minimum,
@@ -1645,8 +1614,7 @@ impl MultiObjectiveOptimizer {
             });
         }
 
-        let normalized =
-            (value - minimum) / (maximum - minimum);
+        let normalized = (value - minimum) / (maximum - minimum);
 
         if normalized.is_finite() {
             Ok(normalized)
@@ -1676,19 +1644,14 @@ impl MultiObjectiveOptimizer {
         let mut numerator = 0.0_f64;
         let mut denominator = 0.0_f64;
 
-        for (objective, value) in self
-            .config
-            .objectives()
-            .iter()
-            .zip(values.iter())
-        {
+        for (objective, value) in self.config.objectives().iter().zip(values.iter()) {
             let weight = objective.weight();
 
             if weight == 0.0 {
                 continue;
             }
 
-            numerator += weight * value.get();
+            numerator = weight.mul_add(value.get(), numerator);
             denominator += weight;
 
             if !numerator.is_finite() || !denominator.is_finite() {
@@ -1747,6 +1710,10 @@ impl MultiObjectiveOptimizer {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn pareto_frontier_indices<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1802,6 +1769,10 @@ impl MultiObjectiveOptimizer {
     // Selection
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn select_weighted<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1827,10 +1798,7 @@ impl MultiObjectiveOptimizer {
         Ok(best)
     }
 
-    fn select_lexicographic<T>(
-        &self,
-        candidates: &[Candidate<T>],
-    ) -> MultiObjectiveResult<usize> {
+    fn select_lexicographic<T>(&self, candidates: &[Candidate<T>]) -> MultiObjectiveResult<usize> {
         if candidates.is_empty() {
             return Err(MultiObjectiveError::NoCandidates);
         }
@@ -1840,28 +1808,22 @@ impl MultiObjectiveOptimizer {
         for index in 1..candidates.len() {
             let mut comparison = Ordering::Equal;
 
-            for (objective_index, objective) in
-                self.config.objectives().iter().enumerate()
-            {
+            for (objective_index, objective) in self.config.objectives().iter().enumerate() {
                 let left = candidates[index]
                     .objectives
                     .get(objective_index)
-                    .ok_or_else(|| {
-                        MultiObjectiveError::SchemaMismatch {
-                            expected: self.config.objectives().len(),
-                            actual: candidates[index].objectives.len(),
-                        }
+                    .ok_or_else(|| MultiObjectiveError::SchemaMismatch {
+                        expected: self.config.objectives().len(),
+                        actual: candidates[index].objectives.len(),
                     })?
                     .raw();
 
                 let right = candidates[best]
                     .objectives
                     .get(objective_index)
-                    .ok_or_else(|| {
-                        MultiObjectiveError::SchemaMismatch {
-                            expected: self.config.objectives().len(),
-                            actual: candidates[best].objectives.len(),
-                        }
+                    .ok_or_else(|| MultiObjectiveError::SchemaMismatch {
+                        expected: self.config.objectives().len(),
+                        actual: candidates[best].objectives.len(),
                     })?
                     .raw();
 
@@ -1898,13 +1860,13 @@ impl MultiObjectiveOptimizer {
             return Err(MultiObjectiveError::NoCandidates);
         }
 
-        self.select_from_indices(
-            candidates,
-            evaluations,
-            frontier,
-        )
+        self.select_from_indices(candidates, evaluations, frontier)
     }
 
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn select_from_indices<T>(
         &self,
         candidates: &[Candidate<T>],
@@ -1931,53 +1893,37 @@ impl MultiObjectiveOptimizer {
         Ok(best)
     }
 
-    fn tie<T>(
-        &self,
-        current: usize,
-        challenger: usize,
-        candidates: &[Candidate<T>],
-    ) -> usize {
+    fn tie<T>(&self, current: usize, challenger: usize, candidates: &[Candidate<T>]) -> usize {
         match self.config.tie_policy() {
             TiePolicy::First => current,
 
             TiePolicy::Last => challenger,
 
-            TiePolicy::LowestId => {
-                match (
-                    candidates[current].id,
-                    candidates[challenger].id,
-                ) {
-                    (Some(left), Some(right)) => {
-                        if right < left {
-                            challenger
-                        } else {
-                            current
-                        }
+            TiePolicy::LowestId => match (candidates[current].id, candidates[challenger].id) {
+                (Some(left), Some(right)) => {
+                    if right < left {
+                        challenger
+                    } else {
+                        current
                     }
-
-                    (None, Some(_)) => challenger,
-                    _ => current,
                 }
-            }
 
-            TiePolicy::HighestId => {
-                match (
-                    candidates[current].id,
-                    candidates[challenger].id,
-                ) {
-                    (Some(left), Some(right)) => {
-                        if right > left {
-                            challenger
-                        } else {
-                            current
-                        }
+                (None, Some(_)) => challenger,
+                _ => current,
+            },
+
+            TiePolicy::HighestId => match (candidates[current].id, candidates[challenger].id) {
+                (Some(left), Some(right)) => {
+                    if right > left {
+                        challenger
+                    } else {
+                        current
                     }
-
-                    (Some(_), None) => current,
-                    (None, Some(_)) => challenger,
-                    (None, None) => current,
                 }
-            }
+
+                (_, None) => current,
+                (None, Some(_)) => challenger,
+            },
         }
     }
 }
@@ -1991,6 +1937,10 @@ impl MultiObjectiveOptimizer {
 ///
 /// This adapter deliberately depends only on the stable scheduling configuration
 /// contract. It does not import planners, hardware, routing, or QEC.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] in these cases: A candidate cannot be evaluated.
 pub fn specification_for(
     objective: crate::quantum::scheduling::config::SchedulingObjective,
     weight: f64,
@@ -2049,6 +1999,10 @@ pub fn specification_for(
 ///
 /// Every weight remains caller-supplied. No implicit hardware-specific weight
 /// exists here.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] when `conventional` fails.
 pub fn standard_configuration(
     makespan_weight: f64,
     depth_weight: f64,
@@ -2062,11 +2016,7 @@ pub fn standard_configuration(
             makespan_weight,
             Normalization::Population,
         )?,
-        ObjectiveSpec::conventional(
-            ObjectiveKey::Depth,
-            depth_weight,
-            Normalization::Population,
-        )?,
+        ObjectiveSpec::conventional(ObjectiveKey::Depth, depth_weight, Normalization::Population)?,
         ObjectiveSpec::conventional(
             ObjectiveKey::IdleTime,
             idle_time_weight,
@@ -2089,14 +2039,16 @@ pub fn standard_configuration(
 
 /// Convenience function for Pareto comparison without constructing a full
 /// optimizer.
+///
+/// # Errors
+///
+/// Returns a [`MultiObjectiveError`] when the input violates this function's preconditions.
 pub fn compare_pareto(
     objectives: &[ObjectiveSpec],
     left: &ObjectiveVector,
     right: &ObjectiveVector,
 ) -> MultiObjectiveResult<Dominance> {
-    let config = MultiObjectiveConfig::new(
-        objectives.to_vec(),
-    )?;
+    let config = MultiObjectiveConfig::new(objectives.to_vec())?;
 
     let optimizer = MultiObjectiveOptimizer::new(config);
 
@@ -2111,11 +2063,7 @@ pub fn compare_pareto(
 mod tests {
     use super::*;
 
-    fn objective(
-        key: ObjectiveKey,
-        direction: ObjectiveDirection,
-        weight: f64,
-    ) -> ObjectiveSpec {
+    fn objective(key: ObjectiveKey, direction: ObjectiveDirection, weight: f64) -> ObjectiveSpec {
         ObjectiveSpec::new(
             key,
             direction,
@@ -2138,17 +2086,9 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_objectives() {
-        let first = objective(
-            ObjectiveKey::Makespan,
-            ObjectiveDirection::Minimize,
-            1.0,
-        );
+        let first = objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0);
 
-        let second = objective(
-            ObjectiveKey::Makespan,
-            ObjectiveDirection::Minimize,
-            1.0,
-        );
+        let second = objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0);
 
         assert!(matches!(
             MultiObjectiveConfig::new(vec![first, second]),
@@ -2188,11 +2128,7 @@ mod tests {
 
     #[test]
     fn rejects_infinite_objective_value() {
-        let spec = objective(
-            ObjectiveKey::Makespan,
-            ObjectiveDirection::Minimize,
-            1.0,
-        );
+        let spec = objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0);
 
         let result = ObjectiveValue::new(&spec, f64::INFINITY);
 
@@ -2204,56 +2140,32 @@ mod tests {
 
     #[test]
     fn maximize_direction_is_converted_for_scalarization() {
-        let spec = objective(
-            ObjectiveKey::Fidelity,
-            ObjectiveDirection::Maximize,
-            1.0,
-        );
+        let spec = objective(ObjectiveKey::Fidelity, ObjectiveDirection::Maximize, 1.0);
 
-        let config =
-            MultiObjectiveConfig::new(vec![spec])
-                .expect("valid config");
+        let config = MultiObjectiveConfig::new(vec![spec]).expect("valid config");
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
-        let vector =
-            ObjectiveVector::from_raw(
-                optimizer.config().objectives(),
-                &[90.0],
-            )
+        let vector = ObjectiveVector::from_raw(optimizer.config().objectives(), &[90.0])
             .expect("valid vector");
 
-        let evaluation =
-            optimizer.evaluate(vector)
-                .expect("valid evaluation");
+        let evaluation = optimizer.evaluate(vector).expect("valid evaluation");
 
         assert!(evaluation.weighted_score() < 0.2);
     }
 
     #[test]
     fn minimize_direction_is_preserved() {
-        let spec = objective(
-            ObjectiveKey::Makespan,
-            ObjectiveDirection::Minimize,
-            1.0,
-        );
+        let spec = objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0);
 
-        let config =
-            MultiObjectiveConfig::new(vec![spec])
-                .expect("valid config");
+        let config = MultiObjectiveConfig::new(vec![spec]).expect("valid config");
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
-        let vector =
-            ObjectiveVector::from_raw(
-                optimizer.config().objectives(),
-                &[90.0],
-            )
+        let vector = ObjectiveVector::from_raw(optimizer.config().objectives(), &[90.0])
             .expect("valid vector");
 
-        let evaluation =
-            optimizer.evaluate(vector)
-                .expect("valid evaluation");
+        let evaluation = optimizer.evaluate(vector).expect("valid evaluation");
 
         assert!(evaluation.weighted_score() > 0.8);
     }
@@ -2261,42 +2173,20 @@ mod tests {
     #[test]
     fn detects_left_dominance() {
         let objectives = vec![
-            objective(
-                ObjectiveKey::Makespan,
-                ObjectiveDirection::Minimize,
-                1.0,
-            ),
-            objective(
-                ObjectiveKey::Fidelity,
-                ObjectiveDirection::Maximize,
-                1.0,
-            ),
+            objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0),
+            objective(ObjectiveKey::Fidelity, ObjectiveDirection::Maximize, 1.0),
         ];
 
-        let config =
-            MultiObjectiveConfig::new(objectives.clone())
-                .expect("valid config");
+        let config = MultiObjectiveConfig::new(objectives.clone()).expect("valid config");
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
-        let left =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[20.0, 90.0],
-            )
-            .expect("valid left");
+        let left = ObjectiveVector::from_raw(&objectives, &[20.0, 90.0]).expect("valid left");
 
-        let right =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[40.0, 80.0],
-            )
-            .expect("valid right");
+        let right = ObjectiveVector::from_raw(&objectives, &[40.0, 80.0]).expect("valid right");
 
         assert_eq!(
-            optimizer
-                .dominance(&left, &right)
-                .expect("comparison"),
+            optimizer.dominance(&left, &right).expect("comparison"),
             Dominance::LeftDominates
         );
     }
@@ -2304,42 +2194,20 @@ mod tests {
     #[test]
     fn detects_non_dominance() {
         let objectives = vec![
-            objective(
-                ObjectiveKey::Makespan,
-                ObjectiveDirection::Minimize,
-                1.0,
-            ),
-            objective(
-                ObjectiveKey::Fidelity,
-                ObjectiveDirection::Maximize,
-                1.0,
-            ),
+            objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0),
+            objective(ObjectiveKey::Fidelity, ObjectiveDirection::Maximize, 1.0),
         ];
 
-        let config =
-            MultiObjectiveConfig::new(objectives.clone())
-                .expect("valid config");
+        let config = MultiObjectiveConfig::new(objectives.clone()).expect("valid config");
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
-        let left =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[20.0, 70.0],
-            )
-            .expect("valid left");
+        let left = ObjectiveVector::from_raw(&objectives, &[20.0, 70.0]).expect("valid left");
 
-        let right =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[40.0, 90.0],
-            )
-            .expect("valid right");
+        let right = ObjectiveVector::from_raw(&objectives, &[40.0, 90.0]).expect("valid right");
 
         assert_eq!(
-            optimizer
-                .dominance(&left, &right)
-                .expect("comparison"),
+            optimizer.dominance(&left, &right).expect("comparison"),
             Dominance::NonDominated
         );
     }
@@ -2347,22 +2215,13 @@ mod tests {
     #[test]
     fn finds_pareto_frontier() {
         let objectives = vec![
-            objective(
-                ObjectiveKey::Makespan,
-                ObjectiveDirection::Minimize,
-                1.0,
-            ),
-            objective(
-                ObjectiveKey::Fidelity,
-                ObjectiveDirection::Maximize,
-                1.0,
-            ),
+            objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0),
+            objective(ObjectiveKey::Fidelity, ObjectiveDirection::Maximize, 1.0),
         ];
 
-        let config =
-            MultiObjectiveConfig::new(objectives.clone())
-                .expect("valid config")
-                .with_method(OptimizationMethod::Pareto);
+        let config = MultiObjectiveConfig::new(objectives.clone())
+            .expect("valid config")
+            .with_method(OptimizationMethod::Pareto);
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
@@ -2370,103 +2229,66 @@ mod tests {
             Candidate::new(
                 "A",
                 Some(1),
-                ObjectiveVector::from_raw(
-                    &objectives,
-                    &[20.0, 80.0],
-                )
-                .expect("A"),
+                ObjectiveVector::from_raw(&objectives, &[20.0, 80.0]).expect("A"),
             ),
             Candidate::new(
                 "B",
                 Some(2),
-                ObjectiveVector::from_raw(
-                    &objectives,
-                    &[30.0, 70.0],
-                )
-                .expect("B"),
+                ObjectiveVector::from_raw(&objectives, &[30.0, 70.0]).expect("B"),
             ),
             Candidate::new(
                 "C",
                 Some(3),
-                ObjectiveVector::from_raw(
-                    &objectives,
-                    &[40.0, 90.0],
-                )
-                .expect("C"),
+                ObjectiveVector::from_raw(&objectives, &[40.0, 90.0]).expect("C"),
             ),
         ];
 
-        let result =
-            optimizer.optimize(&candidates)
-                .expect("optimization");
+        let result = optimizer.optimize(&candidates).expect("optimization");
 
         assert_eq!(result.pareto_frontier().len(), 2);
     }
 
     #[test]
     fn deterministic_first_tie_policy() {
-        let objectives = vec![
-            objective(
-                ObjectiveKey::Makespan,
-                ObjectiveDirection::Minimize,
-                1.0,
-            ),
-        ];
+        let objectives = vec![objective(
+            ObjectiveKey::Makespan,
+            ObjectiveDirection::Minimize,
+            1.0,
+        )];
 
-        let config =
-            MultiObjectiveConfig::new(objectives.clone())
-                .expect("valid config")
-                .with_method(OptimizationMethod::WeightedSum)
-                .with_tie_policy(TiePolicy::First);
+        let config = MultiObjectiveConfig::new(objectives.clone())
+            .expect("valid config")
+            .with_method(OptimizationMethod::WeightedSum)
+            .with_tie_policy(TiePolicy::First);
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
-        let vector_a =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[50.0],
-            )
-            .expect("A");
+        let vector_a = ObjectiveVector::from_raw(&objectives, &[50.0]).expect("A");
 
-        let vector_b =
-            ObjectiveVector::from_raw(
-                &objectives,
-                &[50.0],
-            )
-            .expect("B");
+        let vector_b = ObjectiveVector::from_raw(&objectives, &[50.0]).expect("B");
 
         let candidates = vec![
             Candidate::new("A", Some(10), vector_a),
             Candidate::new("B", Some(20), vector_b),
         ];
 
-        let result =
-            optimizer.optimize(&candidates)
-                .expect("optimization");
+        let result = optimizer.optimize(&candidates).expect("optimization");
 
-        assert_eq!(
-            result.selected()
-                .expect("selected")
-                .payload,
-            "A"
-        );
+        assert_eq!(result.selected().expect("selected").payload, "A");
     }
 
     #[test]
     fn deterministic_lowest_id_tie_policy() {
-        let objectives = vec![
-            objective(
-                ObjectiveKey::Makespan,
-                ObjectiveDirection::Minimize,
-                1.0,
-            ),
-        ];
+        let objectives = vec![objective(
+            ObjectiveKey::Makespan,
+            ObjectiveDirection::Minimize,
+            1.0,
+        )];
 
-        let config =
-            MultiObjectiveConfig::new(objectives.clone())
-                .expect("valid config")
-                .with_method(OptimizationMethod::WeightedSum)
-                .with_tie_policy(TiePolicy::LowestId);
+        let config = MultiObjectiveConfig::new(objectives.clone())
+            .expect("valid config")
+            .with_method(OptimizationMethod::WeightedSum)
+            .with_tie_policy(TiePolicy::LowestId);
 
         let optimizer = MultiObjectiveOptimizer::new(config);
 
@@ -2474,90 +2296,51 @@ mod tests {
             Candidate::new(
                 "higher",
                 Some(20),
-                ObjectiveVector::from_raw(
-                    &objectives,
-                    &[50.0],
-                )
-                .expect("candidate"),
+                ObjectiveVector::from_raw(&objectives, &[50.0]).expect("candidate"),
             ),
             Candidate::new(
                 "lower",
                 Some(10),
-                ObjectiveVector::from_raw(
-                    &objectives,
-                    &[50.0],
-                )
-                .expect("candidate"),
+                ObjectiveVector::from_raw(&objectives, &[50.0]).expect("candidate"),
             ),
         ];
 
-        let result =
-            optimizer.optimize(&candidates)
-                .expect("optimization");
+        let result = optimizer.optimize(&candidates).expect("optimization");
 
-        assert_eq!(
-            result.selected()
-                .expect("selected")
-                .payload,
-            "lower"
-        );
+        assert_eq!(result.selected().expect("selected").payload, "lower");
     }
 
     #[test]
     fn zero_range_population_objective_is_constant() {
-        let objective = ObjectiveSpec::conventional(
-            ObjectiveKey::Makespan,
-            1.0,
-            Normalization::Population,
-        )
-        .expect("objective");
+        let objective =
+            ObjectiveSpec::conventional(ObjectiveKey::Makespan, 1.0, Normalization::Population)
+                .expect("objective");
 
-        let config =
-            MultiObjectiveConfig::new(vec![objective.clone()])
-                .expect("config");
+        let config = MultiObjectiveConfig::new(vec![objective.clone()]).expect("config");
 
-        let optimizer =
-            MultiObjectiveOptimizer::new(config);
+        let optimizer = MultiObjectiveOptimizer::new(config);
 
         let candidates = vec![
             Candidate::new(
                 "A",
                 None,
-                ObjectiveVector::from_raw(
-                    &[objective.clone()],
-                    &[100.0],
-                )
-                .expect("A"),
+                ObjectiveVector::from_raw(std::slice::from_ref(&objective), &[100.0]).expect("A"),
             ),
             Candidate::new(
                 "B",
                 None,
-                ObjectiveVector::from_raw(
-                    &[objective],
-                    &[100.0],
-                )
-                .expect("B"),
+                ObjectiveVector::from_raw(&[objective], &[100.0]).expect("B"),
             ),
         ];
 
-        let result =
-            optimizer.optimize(&candidates)
-                .expect("optimization");
+        let result = optimizer.optimize(&candidates).expect("optimization");
 
         assert_eq!(result.selected().unwrap().payload, "A");
     }
 
     #[test]
     fn standard_configuration_is_explicitly_weighted() {
-        let config =
-            standard_configuration(
-                5.0,
-                2.0,
-                1.0,
-                3.0,
-                1.0,
-            )
-            .expect("configuration");
+        let config = standard_configuration(5.0, 2.0, 1.0, 3.0, 1.0).expect("configuration");
 
         assert_eq!(config.objectives().len(), 5);
     }
@@ -2565,49 +2348,27 @@ mod tests {
     #[test]
     fn custom_objective_is_supported() {
         let spec = ObjectiveSpec::new(
-            ObjectiveKey::Custom(
-                "decoder-latency".to_owned(),
-            ),
+            ObjectiveKey::Custom("decoder-latency".to_owned()),
             ObjectiveDirection::Minimize,
             1.0,
             Normalization::Population,
         )
         .expect("custom objective");
 
-        assert_eq!(
-            spec.name(),
-            "decoder-latency"
-        );
+        assert_eq!(spec.name(), "decoder-latency");
     }
 
     #[test]
     fn objective_order_is_semantically_stable() {
-        let first = objective(
-            ObjectiveKey::Makespan,
-            ObjectiveDirection::Minimize,
-            1.0,
-        );
+        let first = objective(ObjectiveKey::Makespan, ObjectiveDirection::Minimize, 1.0);
 
-        let second = objective(
-            ObjectiveKey::Fidelity,
-            ObjectiveDirection::Maximize,
-            1.0,
-        );
+        let second = objective(ObjectiveKey::Fidelity, ObjectiveDirection::Maximize, 1.0);
 
         let config =
-            MultiObjectiveConfig::new(
-                vec![first.clone(), second.clone()],
-            )
-            .expect("config");
+            MultiObjectiveConfig::new(vec![first.clone(), second.clone()]).expect("config");
 
-        assert_eq!(
-            config.objectives()[0].key(),
-            first.key()
-        );
+        assert_eq!(config.objectives()[0].key(), first.key());
 
-        assert_eq!(
-            config.objectives()[1].key(),
-            second.key()
-        );
+        assert_eq!(config.objectives()[1].key(), second.key());
     }
 }

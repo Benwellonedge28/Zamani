@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,11 +106,7 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::backend::artifact::{
-    ArtifactEncoding,
-    ArtifactFormat,
-    ArtifactPayload,
-};
+use crate::backend::artifact::{ArtifactEncoding, ArtifactFormat, ArtifactPayload};
 
 use crate::ai::deployment::artifacts::AiArtifact;
 
@@ -203,10 +198,7 @@ impl AiModelFormatDescriptor {
 
     /// Set a human-readable description.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -226,9 +218,7 @@ impl AiModelFormatDescriptor {
         validate_extension_key(&key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AiFormatError::InvalidExtensionValue {
-                key,
-            });
+            return Err(AiFormatError::InvalidExtensionValue { key });
         }
 
         self.extensions.insert(key, value);
@@ -247,9 +237,7 @@ impl AiModelFormatDescriptor {
             validate_extension_key(key)?;
 
             if value.chars().any(char::is_control) {
-                return Err(AiFormatError::InvalidExtensionValue {
-                    key: key.clone(),
-                });
+                return Err(AiFormatError::InvalidExtensionValue { key: key.clone() });
             }
         }
 
@@ -258,10 +246,7 @@ impl AiModelFormatDescriptor {
 
     /// Determine whether the descriptor accepts a payload encoding.
     #[must_use]
-    pub const fn supports_encoding(
-        &self,
-        encoding: ArtifactEncoding,
-    ) -> bool {
+    pub const fn supports_encoding(&self, encoding: ArtifactEncoding) -> bool {
         match encoding {
             ArtifactEncoding::Text => self.supports_text,
             ArtifactEncoding::Binary => self.supports_binary,
@@ -276,9 +261,7 @@ fn validate_extension_key(key: &str) -> Result<(), AiFormatError> {
         || key.ends_with('.')
         || key.split('.').any(str::is_empty)
         || !key.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'.' | b'-' | b'_')
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b'_')
         })
     {
         return Err(AiFormatError::InvalidExtensionKey {
@@ -413,9 +396,7 @@ impl ConversionContext {
         validate_extension_key(&key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AiFormatError::InvalidExtensionValue {
-                key,
-            });
+            return Err(AiFormatError::InvalidExtensionValue { key });
         }
 
         Ok(self.options.insert(key, value))
@@ -450,14 +431,8 @@ impl FormatConversionOutput {
     /// The caller must report fidelity honestly. The registry enforces
     /// the selected conversion policy.
     #[must_use]
-    pub const fn new(
-        payload: ArtifactPayload,
-        fidelity: ConversionFidelity,
-    ) -> Self {
-        Self {
-            payload,
-            fidelity,
-        }
+    pub const fn new(payload: ArtifactPayload, fidelity: ConversionFidelity) -> Self {
+        Self { payload, fidelity }
     }
 
     /// Return the converted canonical payload.
@@ -540,7 +515,10 @@ impl fmt::Debug for AiModelFormatRegistry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("AiModelFormatRegistry")
-            .field("registered_formats", &self.providers.keys().collect::<Vec<_>>())
+            .field(
+                "registered_formats",
+                &self.providers.keys().collect::<Vec<_>>(),
+            )
             .finish()
     }
 }
@@ -556,10 +534,7 @@ impl AiModelFormatRegistry {
     ///
     /// Duplicate format identifiers are rejected. The registry is
     /// unchanged if validation fails.
-    pub fn register(
-        &mut self,
-        provider: AiFormatProviderRef,
-    ) -> Result<(), AiFormatError> {
+    pub fn register(&mut self, provider: AiFormatProviderRef) -> Result<(), AiFormatError> {
         let descriptor = provider.descriptor();
         descriptor.validate()?;
 
@@ -579,10 +554,7 @@ impl AiModelFormatRegistry {
     ///
     /// If any descriptor is invalid or duplicated, no provider from
     /// the batch is published.
-    pub fn register_batch<I>(
-        &mut self,
-        providers: I,
-    ) -> Result<(), AiFormatError>
+    pub fn register_batch<I>(&mut self, providers: I) -> Result<(), AiFormatError>
     where
         I: IntoIterator<Item = AiFormatProviderRef>,
     {
@@ -594,9 +566,7 @@ impl AiModelFormatRegistry {
 
             let id = descriptor.id().clone();
 
-            if self.providers.contains_key(&id)
-                || pending.contains_key(&id)
-            {
+            if self.providers.contains_key(&id) || pending.contains_key(&id) {
                 return Err(AiFormatError::DuplicateFormat {
                     format: id.to_string(),
                 });
@@ -611,10 +581,7 @@ impl AiModelFormatRegistry {
 
     /// Look up a provider by its exact canonical format identifier.
     #[must_use]
-    pub fn get(
-        &self,
-        format: &ArtifactFormat,
-    ) -> Option<AiFormatProviderRef> {
+    pub fn get(&self, format: &ArtifactFormat) -> Option<AiFormatProviderRef> {
         self.providers.get(format).cloned()
     }
 
@@ -668,10 +635,7 @@ impl AiModelFormatRegistry {
         let backend_artifact = artifact.backend_artifact();
         let payload = &backend_artifact.payload;
 
-        if !provider
-            .descriptor()
-            .supports_encoding(payload.encoding())
-        {
+        if !provider.descriptor().supports_encoding(payload.encoding()) {
             return Err(AiFormatError::UnsupportedEncoding {
                 format: format.to_string(),
             });
@@ -715,11 +679,11 @@ impl AiModelFormatRegistry {
                 format: source.to_string(),
             })?;
 
-        let destination_provider = self
-            .get(destination)
-            .ok_or_else(|| AiFormatError::ProviderNotFound {
-                format: destination.to_string(),
-            })?;
+        let destination_provider =
+            self.get(destination)
+                .ok_or_else(|| AiFormatError::ProviderNotFound {
+                    format: destination.to_string(),
+                })?;
 
         let source_payload = &artifact.backend_artifact().payload;
 
@@ -734,11 +698,7 @@ impl AiModelFormatRegistry {
 
         source_provider.validate_payload(source_payload, context)?;
 
-        let output = destination_provider.convert_from(
-            &source,
-            source_payload,
-            context,
-        )?;
+        let output = destination_provider.convert_from(&source, source_payload, context)?;
 
         if !destination_provider
             .descriptor()
@@ -749,10 +709,7 @@ impl AiModelFormatRegistry {
             });
         }
 
-        destination_provider.validate_payload(
-            output.payload(),
-            context,
-        )?;
+        destination_provider.validate_payload(output.payload(), context)?;
 
         if !policy.permits(output.fidelity()) {
             return Err(AiFormatError::ConversionFidelityRejected {
@@ -840,7 +797,10 @@ impl fmt::Display for AiFormatError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoSupportedEncoding { format } => {
-                write!(formatter, "format '{format}' declares no supported encoding")
+                write!(
+                    formatter,
+                    "format '{format}' declares no supported encoding"
+                )
             }
             Self::InvalidExtensionKey { key } => {
                 write!(formatter, "invalid qualified extension key '{key}'")
@@ -855,13 +815,22 @@ impl fmt::Display for AiFormatError {
                 write!(formatter, "no provider registered for AI format '{format}'")
             }
             Self::UnsupportedEncoding { format } => {
-                write!(formatter, "format provider '{format}' does not support this payload encoding")
+                write!(
+                    formatter,
+                    "format provider '{format}' does not support this payload encoding"
+                )
             }
             Self::SameFormatConversion { format } => {
-                write!(formatter, "source and destination format are both '{format}'")
+                write!(
+                    formatter,
+                    "source and destination format are both '{format}'"
+                )
             }
             Self::ConversionFidelityRejected { fidelity } => {
-                write!(formatter, "conversion fidelity '{fidelity:?}' is rejected by policy")
+                write!(
+                    formatter,
+                    "conversion fidelity '{fidelity:?}' is rejected by policy"
+                )
             }
             Self::Artifact { message } => {
                 write!(formatter, "AI artifact validation failed: {message}")
@@ -891,15 +860,10 @@ mod tests {
     }
 
     impl TestProvider {
-        fn new(
-            name: &str,
-            supports_text: bool,
-            supports_binary: bool,
-        ) -> Self {
+        fn new(name: &str, supports_text: bool, supports_binary: bool) -> Self {
             Self {
                 descriptor: AiModelFormatDescriptor::new(
-                    ArtifactFormat::new(name)
-                        .expect("valid test format"),
+                    ArtifactFormat::new(name).expect("valid test format"),
                     VersionTriple::new(1, 0, 0),
                     supports_text,
                     supports_binary,
@@ -942,42 +906,29 @@ mod tests {
         }
     }
 
-    fn provider(
-        name: &str,
-        text: bool,
-        binary: bool,
-    ) -> AiFormatProviderRef {
+    fn provider(name: &str, text: bool, binary: bool) -> AiFormatProviderRef {
         Arc::new(TestProvider::new(name, text, binary))
     }
 
     #[test]
     fn descriptor_requires_an_encoding() {
-        let format = ArtifactFormat::new("example-ai")
-            .expect("valid format");
+        let format = ArtifactFormat::new("example-ai").expect("valid format");
 
-        assert!(AiModelFormatDescriptor::new(
-            format,
-            VersionTriple::new(1, 0, 0),
-            false,
-            false,
-        )
-        .is_err());
+        assert!(
+            AiModelFormatDescriptor::new(format, VersionTriple::new(1, 0, 0), false, false,)
+                .is_err()
+        );
     }
 
     #[test]
     fn descriptor_accepts_extensible_format_names() {
-        let format = ArtifactFormat::new("vendor-model-v2")
-            .expect("valid format");
+        let format = ArtifactFormat::new("vendor-model-v2").expect("valid format");
 
-        let descriptor = AiModelFormatDescriptor::new(
-            format,
-            VersionTriple::new(2, 1, 0),
-            false,
-            true,
-        )
-        .expect("valid descriptor")
-        .with_extension("org.example.schema", "v2")
-        .expect("valid extension");
+        let descriptor =
+            AiModelFormatDescriptor::new(format, VersionTriple::new(2, 1, 0), false, true)
+                .expect("valid descriptor")
+                .with_extension("org.example.schema", "v2")
+                .expect("valid extension");
 
         assert_eq!(
             descriptor.extensions().get("org.example.schema"),
@@ -987,22 +938,13 @@ mod tests {
 
     #[test]
     fn malformed_extension_keys_are_rejected() {
-        let format = ArtifactFormat::new("example-ai")
-            .expect("valid format");
+        let format = ArtifactFormat::new("example-ai").expect("valid format");
 
-        let descriptor = AiModelFormatDescriptor::new(
-            format,
-            VersionTriple::new(1, 0, 0),
-            true,
-            false,
-        )
-        .expect("valid descriptor");
+        let descriptor =
+            AiModelFormatDescriptor::new(format, VersionTriple::new(1, 0, 0), true, false)
+                .expect("valid descriptor");
 
-        assert!(
-            descriptor
-                .with_extension("not-qualified", "value")
-                .is_err()
-        );
+        assert!(descriptor.with_extension("not-qualified", "value").is_err());
     }
 
     #[test]
@@ -1013,11 +955,9 @@ mod tests {
             .register(provider("example-ai", true, false))
             .expect("first registration succeeds");
 
-        assert!(
-            registry
-                .register(provider("example-ai", true, false))
-                .is_err()
-        );
+        assert!(registry
+            .register(provider("example-ai", true, false))
+            .is_err());
 
         assert_eq!(registry.len(), 1);
     }
@@ -1034,11 +974,7 @@ mod tests {
             ])
             .expect("batch registration succeeds");
 
-        let names: Vec<String> = registry
-            .formats()
-            .iter()
-            .map(ToString::to_string)
-            .collect();
+        let names: Vec<String> = registry.formats().iter().map(ToString::to_string).collect();
 
         assert_eq!(
             names,
@@ -1066,12 +1002,7 @@ mod tests {
         assert!(result.is_err());
         assert_eq!(registry.len(), 1);
 
-        assert!(
-            !registry.contains(
-                &ArtifactFormat::new("new-format")
-                    .expect("valid format")
-            )
-        );
+        assert!(!registry.contains(&ArtifactFormat::new("new-format").expect("valid format")));
     }
 
     #[test]
@@ -1082,11 +1013,9 @@ mod tests {
             .register(provider("snapshot-format", true, false))
             .expect("registration succeeds");
 
-        let id = ArtifactFormat::new("snapshot-format")
-            .expect("valid format");
+        let id = ArtifactFormat::new("snapshot-format").expect("valid format");
 
-        let snapshot = registry.get(&id)
-            .expect("provider exists");
+        let snapshot = registry.get(&id).expect("provider exists");
 
         assert_eq!(snapshot.descriptor().id(), &id);
     }
@@ -1097,9 +1026,7 @@ mod tests {
 
         assert!(!policy.permits(ConversionFidelity::Lossy));
         assert!(!policy.permits(ConversionFidelity::Unknown));
-        assert!(policy.permits(
-            ConversionFidelity::SemanticsPreserved
-        ));
+        assert!(policy.permits(ConversionFidelity::SemanticsPreserved));
     }
 
     #[test]
@@ -1142,18 +1069,14 @@ mod tests {
 
     #[test]
     fn provider_encoding_declarations_are_enforced() {
-        let provider = TestProvider::new(
-            "binary-only",
-            false,
-            true,
-        );
+        let provider = TestProvider::new("binary-only", false, true);
 
-        assert!(!provider.descriptor().supports_encoding(
-            ArtifactEncoding::Text
-        ));
+        assert!(!provider
+            .descriptor()
+            .supports_encoding(ArtifactEncoding::Text));
 
-        assert!(provider.descriptor().supports_encoding(
-            ArtifactEncoding::Binary
-        ));
+        assert!(provider
+            .descriptor()
+            .supports_encoding(ArtifactEncoding::Binary));
     }
 }

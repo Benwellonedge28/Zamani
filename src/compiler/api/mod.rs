@@ -1,5 +1,3 @@
-
-```rust
 //! Zamani Universal Meta-Compiler — Public API
 //!
 //! Path:
@@ -138,23 +136,15 @@ pub enum SourceInput {
     ///
     /// `name` identifies the logical source file and is used
     /// for diagnostics and source tracking.
-    Text {
-        source: String,
-        name: String,
-    },
+    Text { source: String, name: String },
 
     /// Source supplied through a filesystem path.
-    File {
-        path: PathBuf,
-    },
+    File { path: PathBuf },
 }
 
 impl SourceInput {
     /// Creates an in-memory source input.
-    pub fn text(
-        source: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn text(source: impl Into<String>, name: impl Into<String>) -> Self {
         Self::Text {
             source: source.into(),
             name: name.into(),
@@ -163,9 +153,7 @@ impl SourceInput {
 
     /// Creates a filesystem source input.
     pub fn file(path: impl Into<PathBuf>) -> Self {
-        Self::File {
-            path: path.into(),
-        }
+        Self::File { path: path.into() }
     }
 
     /// Returns the logical source name.
@@ -254,14 +242,8 @@ impl CompilationRequest {
     ///
     /// This avoids silently imposing a particular hardware target
     /// through an API-level default.
-    pub fn new(
-        source: SourceInput,
-        config: CompilerConfig,
-    ) -> Self {
-        Self {
-            source,
-            config,
-        }
+    pub fn new(source: SourceInput, config: CompilerConfig) -> Self {
+        Self { source, config }
     }
 
     /// Creates a request from source text.
@@ -270,21 +252,12 @@ impl CompilationRequest {
         source_name: impl Into<String>,
         config: CompilerConfig,
     ) -> Self {
-        Self::new(
-            SourceInput::text(source, source_name),
-            config,
-        )
+        Self::new(SourceInput::text(source, source_name), config)
     }
 
     /// Creates a request from a filesystem path.
-    pub fn from_file(
-        path: impl Into<PathBuf>,
-        config: CompilerConfig,
-    ) -> Self {
-        Self::new(
-            SourceInput::file(path),
-            config,
-        )
+    pub fn from_file(path: impl Into<PathBuf>, config: CompilerConfig) -> Self {
+        Self::new(SourceInput::file(path), config)
     }
 
     /// Returns the logical source name.
@@ -329,10 +302,7 @@ pub struct CompilationResponse {
 
 impl CompilationResponse {
     /// Creates a compilation response.
-    pub fn new(
-        source_name: impl Into<String>,
-        output: CompilationOutput,
-    ) -> Self {
+    pub fn new(source_name: impl Into<String>, output: CompilationOutput) -> Self {
         Self {
             source_name: source_name.into(),
             output,
@@ -380,10 +350,7 @@ impl CompilationResponse {
 /// Implementations must preserve compiler errors.
 pub trait CompilerService {
     /// Compiles one request.
-    fn compile(
-        &self,
-        request: CompilationRequest,
-    ) -> CompilerResult<CompilationResponse>;
+    fn compile(&self, request: CompilationRequest) -> CompilerResult<CompilationResponse>;
 
     /// Compiles in-memory source.
     fn compile_text(
@@ -392,13 +359,7 @@ pub trait CompilerService {
         source_name: &str,
         config: CompilerConfig,
     ) -> CompilerResult<CompilationResponse> {
-        self.compile(
-            CompilationRequest::from_source(
-                source,
-                source_name,
-                config,
-            ),
-        )
+        self.compile(CompilationRequest::from_source(source, source_name, config))
     }
 
     /// Compiles a filesystem source.
@@ -407,12 +368,7 @@ pub trait CompilerService {
         path: &Path,
         config: CompilerConfig,
     ) -> CompilerResult<CompilationResponse> {
-        self.compile(
-            CompilationRequest::from_file(
-                path.to_path_buf(),
-                config,
-            ),
-        )
+        self.compile(CompilationRequest::from_file(path.to_path_buf(), config))
     }
 }
 
@@ -446,10 +402,7 @@ impl CompilerApi {
     }
 
     /// Compiles one request.
-    pub fn compile(
-        &self,
-        request: CompilationRequest,
-    ) -> CompilerResult<CompilationResponse> {
+    pub fn compile(&self, request: CompilationRequest) -> CompilerResult<CompilationResponse> {
         <Self as CompilerService>::compile(self, request)
     }
 
@@ -460,12 +413,7 @@ impl CompilerApi {
         source_name: &str,
         config: CompilerConfig,
     ) -> CompilerResult<CompilationResponse> {
-        <Self as CompilerService>::compile_text(
-            self,
-            source,
-            source_name,
-            config,
-        )
+        <Self as CompilerService>::compile_text(self, source, source_name, config)
     }
 
     /// Compiles a source file using explicit configuration.
@@ -474,11 +422,7 @@ impl CompilerApi {
         path: &Path,
         config: CompilerConfig,
     ) -> CompilerResult<CompilationResponse> {
-        <Self as CompilerService>::compile_file(
-            self,
-            path,
-            config,
-        )
+        <Self as CompilerService>::compile_file(self, path, config)
     }
 
     /// Returns the existing compiler production configuration.
@@ -496,39 +440,23 @@ impl CompilerApi {
 }
 
 impl CompilerService for CompilerApi {
-    fn compile(
-        &self,
-        request: CompilationRequest,
-    ) -> CompilerResult<CompilationResponse> {
+    fn compile(&self, request: CompilationRequest) -> CompilerResult<CompilationResponse> {
         let source_name = request.source.source_name_owned();
 
         let source_code = match request.source {
-            SourceInput::Text {
-                source,
-                ..
-            } => source,
+            SourceInput::Text { source, .. } => source,
 
-            SourceInput::File {
-                path,
-            } => {
-                std::fs::read_to_string(&path)
-                    .map_err(|error| CompilerError::Io {
-                        path: path.display().to_string(),
-                        message: error.to_string(),
-                    })?
+            SourceInput::File { path } => {
+                std::fs::read_to_string(&path).map_err(|error| CompilerError::Io {
+                    path: path.display().to_string(),
+                    message: error.to_string(),
+                })?
             }
         };
 
-        let output = super::compile_source(
-            &source_code,
-            &source_name,
-            request.config,
-        )?;
+        let output = super::compile_source(&source_code, &source_name, request.config)?;
 
-        Ok(CompilationResponse::new(
-            source_name,
-            output,
-        ))
+        Ok(CompilationResponse::new(source_name, output))
     }
 }
 
@@ -537,26 +465,11 @@ impl CompilerService for CompilerApi {
 // ============================================================================
 
 impl fmt::Display for SourceInput {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Text {
-                name,
-                ..
-            } => write!(
-                formatter,
-                "in-memory source `{name}`"
-            ),
+            Self::Text { name, .. } => write!(formatter, "in-memory source `{name}`"),
 
-            Self::File {
-                path,
-            } => write!(
-                formatter,
-                "source file `{}`",
-                path.display()
-            ),
+            Self::File { path } => write!(formatter, "source file `{}`", path.display()),
         }
     }
 }
@@ -589,23 +502,14 @@ mod tests {
 
     #[test]
     fn source_input_accepts_in_memory_source() {
-        let source = SourceInput::text(
-            "fn main() {}",
-            "main.zm",
-        );
+        let source = SourceInput::text("fn main() {}", "main.zm");
 
         assert!(source.is_in_memory());
         assert!(!source.is_file());
 
-        assert_eq!(
-            source.as_text(),
-            Some("fn main() {}")
-        );
+        assert_eq!(source.as_text(), Some("fn main() {}"));
 
-        assert_eq!(
-            source.source_name_owned(),
-            "main.zm"
-        );
+        assert_eq!(source.source_name_owned(), "main.zm");
     }
 
     #[test]
@@ -615,88 +519,51 @@ mod tests {
         assert!(source.is_file());
         assert!(!source.is_in_memory());
 
-        assert_eq!(
-            source.as_path(),
-            Some(Path::new("main.zm"))
-        );
+        assert_eq!(source.as_path(), Some(Path::new("main.zm")));
     }
 
     #[test]
     fn source_input_display_is_available() {
-        let source = SourceInput::text(
-            "fn main() {}",
-            "main.zm",
-        );
+        let source = SourceInput::text("fn main() {}", "main.zm");
 
-        assert_eq!(
-            source.to_string(),
-            "in-memory source `main.zm`"
-        );
+        assert_eq!(source.to_string(), "in-memory source `main.zm`");
     }
 
     #[test]
     fn compilation_request_accepts_source_text() {
-        let request = CompilationRequest::from_source(
-            "fn main() {}",
-            "main.zm",
-            test_config(),
-        );
+        let request = CompilationRequest::from_source("fn main() {}", "main.zm", test_config());
 
         assert!(request.contains_source_text());
         assert!(!request.contains_source_file());
 
-        assert_eq!(
-            request.source_name(),
-            "main.zm"
-        );
+        assert_eq!(request.source_name(), "main.zm");
     }
 
     #[test]
     fn compilation_request_accepts_source_file() {
-        let request = CompilationRequest::from_file(
-            "main.zm",
-            test_config(),
-        );
+        let request = CompilationRequest::from_file("main.zm", test_config());
 
         assert!(request.contains_source_file());
         assert!(!request.contains_source_text());
 
-        assert_eq!(
-            request.source_name(),
-            "main.zm"
-        );
+        assert_eq!(request.source_name(), "main.zm");
     }
 
     #[test]
     fn compilation_request_preserves_configuration() {
         let config = test_config();
 
-        let request = CompilationRequest::new(
-            SourceInput::text(
-                "fn main() {}",
-                "main.zm",
-            ),
-            config.clone(),
-        );
+        let request =
+            CompilationRequest::new(SourceInput::text("fn main() {}", "main.zm"), config.clone());
 
-        assert_eq!(
-            request.config.opt_level,
-            config.opt_level
-        );
+        assert_eq!(request.config.opt_level, config.opt_level);
 
-        assert_eq!(
-            request.config.debug_info,
-            config.debug_info
-        );
+        assert_eq!(request.config.debug_info, config.debug_info);
     }
 
     #[test]
     fn compilation_request_exposes_configuration_reference() {
-        let request = CompilationRequest::from_source(
-            "fn main() {}",
-            "main.zm",
-            test_config(),
-        );
+        let request = CompilationRequest::from_source("fn main() {}", "main.zm", test_config());
 
         let config = request.configuration();
 
@@ -723,9 +590,7 @@ mod tests {
 
     #[test]
     fn compiler_result_uses_existing_error_type() {
-        fn accepts_compiler_result(
-            result: CompilerResult<()>,
-        ) -> CompilerResult<()> {
+        fn accepts_compiler_result(result: CompilerResult<()>) -> CompilerResult<()> {
             result
         }
 
@@ -743,25 +608,13 @@ mod tests {
             },
         };
 
-        assert_eq!(
-            response.source_name,
-            "main.zm"
-        );
+        assert_eq!(response.source_name, "main.zm");
 
-        assert_eq!(
-            response.bytes(),
-            &[1, 2, 3]
-        );
+        assert_eq!(response.bytes(), &[1, 2, 3]);
 
-        assert_eq!(
-            response.target(),
-            "test-target"
-        );
+        assert_eq!(response.target(), "test-target");
 
-        assert_eq!(
-            response.size_bytes(),
-            3
-        );
+        assert_eq!(response.size_bytes(), 3);
     }
 
     #[test]
@@ -780,4 +633,3 @@ mod tests {
         assert_eq!(output.bytes, vec![1, 2, 3]);
     }
 }
-```

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -210,9 +209,7 @@ impl DistributedErrorKind {
             Self::Unavailable => "distributed.unavailable",
             Self::RuntimeUnavailable => "distributed.runtime_unavailable",
             Self::InvalidMessage => "distributed.invalid_message",
-            Self::InternalInvariantViolation => {
-                "distributed.internal_invariant_violation"
-            }
+            Self::InternalInvariantViolation => "distributed.internal_invariant_violation",
             Self::ExternalFailure => "distributed.external_failure",
             Self::Context => "distributed.context",
         }
@@ -601,11 +598,29 @@ pub enum DistributedError {
         context: String,
 
         /// Original distributed error.
-        source: Box<DistributedError>,
+        source: Box<Self>,
     },
 }
 
 impl DistributedError {
+    /// Creates an internal-invariant error.
+    #[must_use]
+    pub fn internal_invariant(invariant: impl Into<String>, message: impl Into<String>) -> Self {
+        Self::InternalInvariantViolation {
+            invariant: invariant.into(),
+            message: message.into(),
+        }
+    }
+
+    /// Creates an execution-failure error.
+    #[must_use]
+    pub fn execution_failed(execution_id: Option<String>, message: impl Into<String>) -> Self {
+        Self::ExecutionFailed {
+            execution_id,
+            message: message.into(),
+        }
+    }
+
     /// Creates an invalid-input error.
     #[must_use]
     pub fn invalid_input(message: impl Into<String>) -> Self {
@@ -616,10 +631,7 @@ impl DistributedError {
 
     /// Creates a configuration error.
     #[must_use]
-    pub fn invalid_configuration(
-        setting: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_configuration(setting: impl Into<String>, message: impl Into<String>) -> Self {
         Self::InvalidConfiguration {
             setting: setting.into(),
             message: message.into(),
@@ -628,10 +640,7 @@ impl DistributedError {
 
     /// Creates a semantic-contract violation.
     #[must_use]
-    pub fn semantic_invalid(
-        rule: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn semantic_invalid(rule: impl Into<String>, message: impl Into<String>) -> Self {
         Self::SemanticInvalid {
             rule: rule.into(),
             message: message.into(),
@@ -673,10 +682,7 @@ impl DistributedError {
 
     /// Creates a planning failure.
     #[must_use]
-    pub fn planning_failed(
-        stage: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn planning_failed(stage: impl Into<String>, message: impl Into<String>) -> Self {
         Self::PlanningFailed {
             stage: stage.into(),
             message: message.into(),
@@ -725,11 +731,7 @@ impl DistributedError {
 
     /// Wraps an error from another subsystem while preserving its source.
     #[must_use]
-    pub fn external<E>(
-        subsystem: impl Into<String>,
-        message: impl Into<String>,
-        source: E,
-    ) -> Self
+    pub fn external<E>(subsystem: impl Into<String>, message: impl Into<String>, source: E) -> Self
     where
         E: Error + Send + Sync + 'static,
     {
@@ -742,10 +744,7 @@ impl DistributedError {
 
     /// Creates an external failure without an underlying error object.
     #[must_use]
-    pub fn external_message(
-        subsystem: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn external_message(subsystem: impl Into<String>, message: impl Into<String>) -> Self {
         Self::ExternalFailure {
             subsystem: subsystem.into(),
             message: message.into(),
@@ -758,52 +757,30 @@ impl DistributedError {
     pub fn kind(&self) -> DistributedErrorKind {
         match self {
             Self::InvalidInput { .. } => DistributedErrorKind::InvalidInput,
-            Self::InvalidConfiguration { .. } => {
-                DistributedErrorKind::InvalidConfiguration
-            }
+            Self::InvalidConfiguration { .. } => DistributedErrorKind::InvalidConfiguration,
             Self::SemanticInvalid { .. } => DistributedErrorKind::SemanticInvalid,
-            Self::CapabilityUnsatisfied { .. } => {
-                DistributedErrorKind::CapabilityUnsatisfied
-            }
-            Self::ResourceUnsatisfied { .. } => {
-                DistributedErrorKind::ResourceUnsatisfied
-            }
+            Self::CapabilityUnsatisfied { .. } => DistributedErrorKind::CapabilityUnsatisfied,
+            Self::ResourceUnsatisfied { .. } => DistributedErrorKind::ResourceUnsatisfied,
             Self::Unrepresentable { .. } => DistributedErrorKind::Unrepresentable,
             Self::PlanningFailed { .. } => DistributedErrorKind::PlanningFailed,
             Self::PlacementFailed { .. } => DistributedErrorKind::PlacementFailed,
             Self::SchedulingFailed { .. } => DistributedErrorKind::SchedulingFailed,
             Self::RoutingFailed { .. } => DistributedErrorKind::RoutingFailed,
-            Self::UnsupportedOperation { .. } => {
-                DistributedErrorKind::UnsupportedOperation
-            }
+            Self::UnsupportedOperation { .. } => DistributedErrorKind::UnsupportedOperation,
             Self::TransportFailed { .. } => DistributedErrorKind::TransportFailed,
-            Self::SerializationFailed { .. } => {
-                DistributedErrorKind::SerializationFailed
-            }
-            Self::ProtocolIncompatible { .. } => {
-                DistributedErrorKind::ProtocolIncompatible
-            }
-            Self::AuthenticationFailed { .. } => {
-                DistributedErrorKind::AuthenticationFailed
-            }
-            Self::AuthorizationDenied { .. } => {
-                DistributedErrorKind::AuthorizationDenied
-            }
-            Self::OperationOutcomeUnknown { .. } => {
-                DistributedErrorKind::OperationOutcomeUnknown
-            }
+            Self::SerializationFailed { .. } => DistributedErrorKind::SerializationFailed,
+            Self::ProtocolIncompatible { .. } => DistributedErrorKind::ProtocolIncompatible,
+            Self::AuthenticationFailed { .. } => DistributedErrorKind::AuthenticationFailed,
+            Self::AuthorizationDenied { .. } => DistributedErrorKind::AuthorizationDenied,
+            Self::OperationOutcomeUnknown { .. } => DistributedErrorKind::OperationOutcomeUnknown,
             Self::ExecutionFailed { .. } => DistributedErrorKind::ExecutionFailed,
             Self::DeadlineExceeded { .. } => DistributedErrorKind::DeadlineExceeded,
             Self::Cancelled { .. } => DistributedErrorKind::Cancelled,
             Self::Conflict { .. } => DistributedErrorKind::Conflict,
-            Self::StateTransferFailed { .. } => {
-                DistributedErrorKind::StateTransferFailed
-            }
+            Self::StateTransferFailed { .. } => DistributedErrorKind::StateTransferFailed,
             Self::RecoveryFailed { .. } => DistributedErrorKind::RecoveryFailed,
             Self::Unavailable { .. } => DistributedErrorKind::Unavailable,
-            Self::RuntimeUnavailable { .. } => {
-                DistributedErrorKind::RuntimeUnavailable
-            }
+            Self::RuntimeUnavailable { .. } => DistributedErrorKind::RuntimeUnavailable,
             Self::InvalidMessage { .. } => DistributedErrorKind::InvalidMessage,
             Self::InternalInvariantViolation { .. } => {
                 DistributedErrorKind::InternalInvariantViolation
@@ -823,8 +800,7 @@ impl DistributedError {
     #[must_use]
     pub fn severity(&self) -> DistributedErrorSeverity {
         match self.kind() {
-            DistributedErrorKind::InvalidInput
-            | DistributedErrorKind::InvalidConfiguration => {
+            DistributedErrorKind::InvalidInput | DistributedErrorKind::InvalidConfiguration => {
                 DistributedErrorSeverity::Input
             }
 
@@ -832,51 +808,39 @@ impl DistributedError {
             | DistributedErrorKind::Unrepresentable
             | DistributedErrorKind::UnsupportedOperation
             | DistributedErrorKind::InvalidMessage
-            | DistributedErrorKind::ProtocolIncompatible => {
-                DistributedErrorSeverity::Validation
-            }
+            | DistributedErrorKind::ProtocolIncompatible => DistributedErrorSeverity::Validation,
 
             DistributedErrorKind::CapabilityUnsatisfied
             | DistributedErrorKind::ResourceUnsatisfied
             | DistributedErrorKind::PlacementFailed
             | DistributedErrorKind::SchedulingFailed
-            | DistributedErrorKind::RoutingFailed => {
-                DistributedErrorSeverity::Feasibility
-            }
+            | DistributedErrorKind::RoutingFailed => DistributedErrorSeverity::Feasibility,
 
             DistributedErrorKind::PlanningFailed
             | DistributedErrorKind::ExecutionFailed
             | DistributedErrorKind::OperationOutcomeUnknown
             | DistributedErrorKind::StateTransferFailed
             | DistributedErrorKind::RecoveryFailed
-            | DistributedErrorKind::Conflict => {
-                DistributedErrorSeverity::Execution
-            }
+            | DistributedErrorKind::Conflict => DistributedErrorSeverity::Execution,
 
             DistributedErrorKind::TransportFailed
             | DistributedErrorKind::SerializationFailed
             | DistributedErrorKind::Unavailable
             | DistributedErrorKind::RuntimeUnavailable
-            | DistributedErrorKind::ExternalFailure => {
-                DistributedErrorSeverity::Operational
-            }
+            | DistributedErrorKind::ExternalFailure => DistributedErrorSeverity::Operational,
 
             DistributedErrorKind::AuthenticationFailed
-            | DistributedErrorKind::AuthorizationDenied => {
-                DistributedErrorSeverity::Security
-            }
+            | DistributedErrorKind::AuthorizationDenied => DistributedErrorSeverity::Security,
 
-            DistributedErrorKind::DeadlineExceeded
-            | DistributedErrorKind::Cancelled => {
+            DistributedErrorKind::DeadlineExceeded | DistributedErrorKind::Cancelled => {
                 DistributedErrorSeverity::Cancellation
             }
 
-            DistributedErrorKind::InternalInvariantViolation => {
+            // `kind()` unwraps contextual errors, so `Context` only arrives
+            // here defensively.
+            DistributedErrorKind::InternalInvariantViolation | DistributedErrorKind::Context => {
                 DistributedErrorSeverity::Internal
             }
-
-            // `kind()` unwraps contextual errors. This branch is defensive.
-            DistributedErrorKind::Context => DistributedErrorSeverity::Internal,
         }
     }
 
@@ -890,19 +854,18 @@ impl DistributedError {
         match self {
             Self::Context { source, .. } => source.retry_advice(),
 
-            Self::TransportFailed { delivery, .. }
-            | Self::DeadlineExceeded { delivery, .. } => match delivery {
-                DeliveryState::NotSent | DeliveryState::RejectedBeforeExecution => {
-                    RetryAdvice::PossiblyAfterBackoff
+            Self::TransportFailed { delivery, .. } | Self::DeadlineExceeded { delivery, .. } => {
+                match delivery {
+                    DeliveryState::NotSent | DeliveryState::RejectedBeforeExecution => {
+                        RetryAdvice::PossiblyAfterBackoff
+                    }
+                    DeliveryState::MayHaveExecuted
+                    | DeliveryState::ResponseLost
+                    | DeliveryState::Unknown => RetryAdvice::ReconcileOutcomeFirst,
                 }
-                DeliveryState::MayHaveExecuted
-                | DeliveryState::ResponseLost
-                | DeliveryState::Unknown => RetryAdvice::ReconcileOutcomeFirst,
-            },
-
-            Self::OperationOutcomeUnknown { .. } => {
-                RetryAdvice::ReconcileOutcomeFirst
             }
+
+            Self::OperationOutcomeUnknown { .. } => RetryAdvice::ReconcileOutcomeFirst,
 
             Self::CapabilityUnsatisfied { .. }
             | Self::ResourceUnsatisfied { .. }
@@ -960,7 +923,7 @@ impl DistributedError {
     /// Returns the underlying distributed error, transparently traversing
     /// context wrappers.
     #[must_use]
-    pub fn root(&self) -> &DistributedError {
+    pub fn root(&self) -> &Self {
         match self {
             Self::Context { source, .. } => source.root(),
             _ => self,
@@ -969,6 +932,10 @@ impl DistributedError {
 }
 
 impl fmt::Display for DistributedError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { message } => {
@@ -1281,10 +1248,7 @@ mod tests {
         )
         .with_context("while invoking a remote service");
 
-        assert_eq!(
-            error.retry_advice(),
-            RetryAdvice::ReconcileOutcomeFirst
-        );
+        assert_eq!(error.retry_advice(), RetryAdvice::ReconcileOutcomeFirst);
     }
 
     #[test]
@@ -1295,14 +1259,8 @@ mod tests {
             "execution status could not be confirmed",
         );
 
-        assert_eq!(
-            error.retry_advice(),
-            RetryAdvice::ReconcileOutcomeFirst
-        );
-        assert_eq!(
-            error.kind(),
-            DistributedErrorKind::OperationOutcomeUnknown
-        );
+        assert_eq!(error.retry_advice(), RetryAdvice::ReconcileOutcomeFirst);
+        assert_eq!(error.kind(), DistributedErrorKind::OperationOutcomeUnknown);
     }
 
     #[test]
@@ -1313,10 +1271,7 @@ mod tests {
             "connection attempt failed",
         );
 
-        assert_eq!(
-            error.retry_advice(),
-            RetryAdvice::PossiblyAfterBackoff
-        );
+        assert_eq!(error.retry_advice(), RetryAdvice::PossiblyAfterBackoff);
     }
 
     #[test]
@@ -1384,11 +1339,7 @@ mod tests {
     #[test]
     fn external_error_preserves_its_source_chain() {
         let original = std::io::Error::other("connection reset");
-        let error = DistributedError::external(
-            "networking",
-            "request failed",
-            original,
-        );
+        let error = DistributedError::external("networking", "request failed", original);
 
         assert_eq!(error.kind(), DistributedErrorKind::ExternalFailure);
         assert!(StdError::source(&error).is_some());
@@ -1416,8 +1367,7 @@ mod tests {
             "a required dependency is invalid",
         );
 
-        let capability =
-            DistributedError::capability_unsatisfied("required.compute", None);
+        let capability = DistributedError::capability_unsatisfied("required.compute", None);
 
         assert!(semantic.is_semantic_failure());
         assert!(!capability.is_semantic_failure());

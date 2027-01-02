@@ -282,7 +282,7 @@ impl Default for ResourceCapacity {
 // ============================================================================
 
 /// Scheduler-visible availability state of a node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum NodeAvailability {
     /// The node is available for scheduling.
     Available,
@@ -294,13 +294,8 @@ pub enum NodeAvailability {
     Degraded,
 
     /// The target has not supplied enough information to determine state.
+    #[default]
     Unknown,
-}
-
-impl Default for NodeAvailability {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 // ============================================================================
@@ -581,7 +576,7 @@ impl QuantumNode {
     ///
     /// No real-world resource is assumed to exist.
     #[must_use]
-    pub fn new(id: NodeId) -> Self {
+    pub const fn new(id: NodeId) -> Self {
         Self {
             id,
             label: None,
@@ -661,7 +656,7 @@ impl QuantumNode {
 
     /// Returns the optional technology classification.
     #[must_use]
-    pub fn technology_ref(&self) -> Option<&NodeTechnology> {
+    pub const fn technology_ref(&self) -> Option<&NodeTechnology> {
         self.technology.as_ref()
     }
 
@@ -673,19 +668,19 @@ impl QuantumNode {
 
     /// Returns all capabilities in deterministic order.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<NodeCapability> {
+    pub const fn capabilities(&self) -> &BTreeSet<NodeCapability> {
         &self.capabilities
     }
 
     /// Returns all resources in deterministic identifier order.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<NodeResourceId, NodeResource> {
+    pub const fn resources(&self) -> &BTreeMap<NodeResourceId, NodeResource> {
         &self.resources
     }
 
     /// Returns all logical-to-physical placements in deterministic order.
     #[must_use]
-    pub fn placements(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
+    pub const fn placements(&self) -> &BTreeMap<QubitId, PhysicalQubitId> {
         &self.placements
     }
 
@@ -704,10 +699,10 @@ impl QuantumNode {
     /// Returns all resources of a particular kind.
     ///
     /// The iterator remains lazy and does not allocate a temporary collection.
-    pub fn resources_of_kind(
-        &self,
-        kind: &NodeResourceKind,
-    ) -> impl Iterator<Item = &NodeResource> {
+    pub fn resources_of_kind<'a>(
+        &'a self,
+        kind: &'a NodeResourceKind,
+    ) -> impl Iterator<Item = &'a NodeResource> + 'a {
         self.resources
             .values()
             .filter(move |resource| resource.kind() == kind)
@@ -727,15 +722,13 @@ impl QuantumNode {
     /// than changing the canonical representation.
     #[must_use]
     pub fn logical_qubit(&self, physical: PhysicalQubitId) -> Option<QubitId> {
-        self.placements
-            .iter()
-            .find_map(|(logical, mapped)| {
-                if *mapped == physical {
-                    Some(*logical)
-                } else {
-                    None
-                }
-            })
+        self.placements.iter().find_map(|(logical, mapped)| {
+            if *mapped == physical {
+                Some(*logical)
+            } else {
+                None
+            }
+        })
     }
 
     /// Returns the number of logical-to-physical placements.
@@ -767,6 +760,10 @@ impl QuantumNode {
     ///
     /// This method validates only the node description itself. It does not
     /// validate hardware existence or target topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeError`] in these cases: the map key and resource's internal identifier differ; two logical qubits refer to the same physical qubit.
     pub fn validate(&self) -> Result<(), NodeError> {
         for (resource_id, resource) in &self.resources {
             if *resource_id != resource.id() {
@@ -875,11 +872,15 @@ impl NodeSet {
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<NodeId, QuantumNode> {
+    pub const fn as_map(&self) -> &BTreeMap<NodeId, QuantumNode> {
         &self.nodes
     }
 
     /// Validates every node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), NodeError> {
         for node in self.nodes.values() {
             node.validate()?;
@@ -934,10 +935,8 @@ impl fmt::Display for NodeError {
 
             Self::DuplicatePhysicalQubit { physical, logical } => write!(
                 formatter,
-                "physical qubit {:?} is assigned to more than one logical qubit; \
-                 conflicting logical qubit {:?}",
-                physical,
-                logical
+                "physical qubit {physical:?} is assigned to more than one logical qubit; \
+                 conflicting logical qubit {logical:?}"
             ),
         }
     }
@@ -958,12 +957,11 @@ mod tests {
     }
 
     fn logical_qubit(value: u64) -> QubitId {
-        QubitId::new(value as usize).expect("test logical qubit ID must be valid")
+        QubitId::new(usize::try_from(value).expect("test logical qubit ID fits in usize"))
     }
 
     fn physical_qubit(value: u64) -> PhysicalQubitId {
-        PhysicalQubitId::new(value as usize)
-            .expect("test physical qubit ID must be valid")
+        PhysicalQubitId::new(usize::try_from(value).expect("test physical qubit ID fits in usize"))
     }
 
     #[test]
@@ -1026,10 +1024,7 @@ mod tests {
 
         let ids: Vec<NodeResourceId> = node.resources().keys().copied().collect();
 
-        assert_eq!(
-            ids,
-            vec![NodeResourceId::new(2), NodeResourceId::new(10)]
-        );
+        assert_eq!(ids, vec![NodeResourceId::new(2), NodeResourceId::new(10)]);
     }
 
     #[test]
@@ -1048,14 +1043,8 @@ mod tests {
     #[test]
     fn duplicate_physical_placement_is_rejected() {
         let node = QuantumNode::new(node_id(1))
-            .placement(QubitPlacement::new(
-                logical_qubit(1),
-                physical_qubit(7),
-            ))
-            .placement(QubitPlacement::new(
-                logical_qubit(2),
-                physical_qubit(7),
-            ));
+            .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(7)))
+            .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(7)));
 
         assert!(matches!(
             node.validate(),
@@ -1075,14 +1064,8 @@ mod tests {
                 ResourceCapacity::finite(1),
                 true,
             ))
-            .placement(QubitPlacement::new(
-                logical_qubit(1),
-                physical_qubit(1),
-            ))
-            .placement(QubitPlacement::new(
-                logical_qubit(2),
-                physical_qubit(2),
-            ));
+            .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(1)))
+            .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(2)));
 
         assert!(node.validate().is_ok());
     }
@@ -1096,8 +1079,7 @@ mod tests {
 
     #[test]
     fn degraded_nodes_remain_schedulable() {
-        let node = QuantumNode::new(node_id(1))
-            .availability(NodeAvailability::Degraded);
+        let node = QuantumNode::new(node_id(1)).availability(NodeAvailability::Degraded);
 
         assert!(node.is_schedulable());
     }
@@ -1128,9 +1110,7 @@ mod tests {
 
         assert!(previous.is_some());
         assert_eq!(
-            nodes
-                .get(node_id(1))
-                .and_then(QuantumNode::label_ref),
+            nodes.get(node_id(1)).and_then(QuantumNode::label_ref),
             Some("replacement")
         );
     }
@@ -1141,18 +1121,12 @@ mod tests {
 
         nodes.insert(
             QuantumNode::new(node_id(1))
-                .placement(QubitPlacement::new(
-                    logical_qubit(1),
-                    physical_qubit(1),
-                )),
+                .placement(QubitPlacement::new(logical_qubit(1), physical_qubit(1))),
         );
 
         nodes.insert(
             QuantumNode::new(node_id(2))
-                .placement(QubitPlacement::new(
-                    logical_qubit(2),
-                    physical_qubit(2),
-                )),
+                .placement(QubitPlacement::new(logical_qubit(2), physical_qubit(2))),
         );
 
         assert!(nodes.validate().is_ok());

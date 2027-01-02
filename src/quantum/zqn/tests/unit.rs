@@ -318,7 +318,7 @@ fn canonical_physical_qubit_identity_is_preserved() {
 }
 
 #[test]
-fn_logical_and_physical_qubit_domains_remain_distinct() {
+fn logical_and_physical_qubit_domains_remain_distinct() {
     let logical = QubitId::new(3);
     let physical = PhysicalQubitId::new(3);
 
@@ -354,7 +354,7 @@ fn zqn_does_not_introduce_a_competing_qubit_identifier() {
 // =============================================================================
 
 #[test]
-fn_generic_object_id_round_trip_is_lossless() {
+fn generic_object_id_round_trip_is_lossless() {
     let original = ZqnObjectId::new(42);
     let raw: ZqnIdValue = original.into();
     let reconstructed = ZqnObjectId::from(raw);
@@ -364,7 +364,7 @@ fn_generic_object_id_round_trip_is_lossless() {
 }
 
 #[test]
-fn_generic_object_id_display_is_deterministic() {
+fn generic_object_id_display_is_deterministic() {
     let id = ZqnObjectId::new(42);
 
     assert_eq!(id.to_string(), "zqn:42");
@@ -372,7 +372,7 @@ fn_generic_object_id_display_is_deterministic() {
 }
 
 #[test]
-fn_generic_object_id_is_orderable() {
+fn generic_object_id_is_orderable() {
     let low = ZqnObjectId::new(1);
     let high = ZqnObjectId::new(2);
 
@@ -380,7 +380,7 @@ fn_generic_object_id_is_orderable() {
 }
 
 #[test]
-fn_generic_object_id_hashes_consistently() {
+fn generic_object_id_hashes_consistently() {
     assert_hash_equality(ZqnObjectId::new(123));
 }
 

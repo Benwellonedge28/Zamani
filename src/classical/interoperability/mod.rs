@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -127,11 +126,7 @@ pub use api::InteroperabilityApi;
 /// Convenient access to the host-facing language interface.
 ///
 /// The canonical definitions remain in [`lpi`].
-pub use lpi::{
-    LanguageProgrammingInterface,
-    LpiProtocolVersion,
-    LPI_PROTOCOL_VERSION,
-};
+pub use lpi::{LanguageProgrammingInterface, LpiProtocolVersion, LPI_PROTOCOL_VERSION};
 
 #[cfg(test)]
 mod tests {
@@ -141,26 +136,18 @@ mod tests {
     fn all_public_interoperability_modules_are_registered() {
         // Compile-time references ensure the module tree exposes the expected
         // owning modules without introducing duplicate contract definitions.
-        let _abi_module = core::any::type_name::<
-            fn(&abi::AbiContract),
-        >();
+        let _abi_module = core::any::type_name::<fn(&abi::AbiContract)>();
 
-        let _api_module =
-            core::any::type_name::<api::InteroperabilityApi>();
+        let _api_module = core::any::type_name::<api::InteroperabilityApi>();
 
-        let _compatibility_module =
-            core::any::type_name::<compatibility::CompatibilityPolicy>();
+        let _compatibility_module = core::any::type_name::<compatibility::CompatibilityPolicy>();
 
-        let _data_exchange_module =
-            core::any::type_name::<data_exchange::DataExchangeContract>();
+        let _data_exchange_module = core::any::type_name::<data_exchange::DataExchangeContract>();
 
         let _foreign_calls_module =
-            core::any::type_name::<
-                foreign_calls::ForeignFunctionDeclaration<'static>,
-            >();
+            core::any::type_name::<foreign_calls::ForeignFunctionDeclaration<'static>>();
 
-        let _lpi_module =
-            core::any::type_name::<lpi::LanguageProgrammingInterface>();
+        let _lpi_module = core::any::type_name::<lpi::LanguageProgrammingInterface>();
     }
 
     #[test]
@@ -169,18 +156,16 @@ mod tests {
         let lpi = LanguageProgrammingInterface::new();
 
         assert_eq!(api, api::InteroperabilityApi::new());
-        assert_eq!(
-            lpi.protocol_version(),
-            LPI_PROTOCOL_VERSION,
-        );
-        assert_eq!(
-            lpi.protocol_version(),
-            lpi::LPI_PROTOCOL_VERSION,
-        );
+        assert_eq!(lpi.protocol_version(), LPI_PROTOCOL_VERSION,);
+        assert_eq!(lpi.protocol_version(), lpi::LPI_PROTOCOL_VERSION,);
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn lpi_protocol_version_is_nonzero_and_explicit() {
-        assert!(LPI_PROTOCOL_VERSION.major > 0);
+        const { assert!(LPI_PROTOCOL_VERSION.major > 0) };
     }
 }

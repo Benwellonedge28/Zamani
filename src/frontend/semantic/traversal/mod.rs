@@ -289,13 +289,7 @@ pub mod walk;
 // in the corresponding sibling file.
 
 pub use walk::{
-    walk,
-    walk_unrestricted,
-    walk_with_config,
-    walk_with_config_and_cancellation,
-    SemanticNodeProvider,
-    SemanticWalkConfig,
-    SemanticWalkError,
-    SemanticWalkResult,
+    walk, walk_unrestricted, walk_with_config, walk_with_config_and_cancellation,
+    SemanticNodeProvider, SemanticWalkConfig, SemanticWalkError, SemanticWalkResult,
     SemanticWalkStatistics,
 };

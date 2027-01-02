@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -77,7 +76,6 @@ use std::ops::{Deref, DerefMut};
 /// Result type for foundational memory operations.
 pub type MemoryResult<T> = Result<T, MemoryError>;
 
-
 // ============================================================================
 // ERRORS
 // ============================================================================
@@ -85,7 +83,6 @@ pub type MemoryResult<T> = Result<T, MemoryError>;
 /// Errors produced by foundational memory operations.
 #[derive(Debug)]
 pub enum MemoryError {
-
     /// The requested capacity could not be reserved.
     Allocation(TryReserveError),
 
@@ -96,10 +93,7 @@ pub enum MemoryError {
     },
 
     /// A requested index is outside the buffer.
-    IndexOutOfBounds {
-        index: usize,
-        length: usize,
-    },
+    IndexOutOfBounds { index: usize, length: usize },
 
     /// A requested range is invalid.
     InvalidRange {
@@ -117,19 +111,10 @@ pub enum MemoryError {
 }
 
 impl fmt::Display for MemoryError {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::Allocation(error) => {
-                write!(
-                    formatter,
-                    "Memory reservation failed: {error}"
-                )
+                write!(formatter, "Memory reservation failed: {error}")
             }
 
             Self::SizeOverflow {
@@ -143,21 +128,14 @@ impl fmt::Display for MemoryError {
                 )
             }
 
-            Self::IndexOutOfBounds {
-                index,
-                length,
-            } => {
+            Self::IndexOutOfBounds { index, length } => {
                 write!(
                     formatter,
                     "Memory index {index} exceeds buffer length {length}"
                 )
             }
 
-            Self::InvalidRange {
-                start,
-                end,
-                length,
-            } => {
+            Self::InvalidRange { start, end, length } => {
                 write!(
                     formatter,
                     "Invalid memory range {start}..{end} \
@@ -180,11 +158,7 @@ impl fmt::Display for MemoryError {
 }
 
 impl StdError for MemoryError {
-
-    fn source(
-        &self,
-    ) -> Option<&(dyn StdError + 'static)> {
-
+    fn source(&self) -> Option<&(dyn StdError + 'static)> {
         match self {
             Self::Allocation(error) => Some(error),
             _ => None,
@@ -193,12 +167,10 @@ impl StdError for MemoryError {
 }
 
 impl From<TryReserveError> for MemoryError {
-
     fn from(error: TryReserveError) -> Self {
         Self::Allocation(error)
     }
 }
-
 
 // ============================================================================
 // MEMORY FOOTPRINT
@@ -210,7 +182,6 @@ impl From<TryReserveError> for MemoryError {
 /// resource guarantees or allocation budgets.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct MemoryFootprint {
-
     /// Number of initialized elements.
     pub elements: usize,
 
@@ -228,28 +199,25 @@ pub struct MemoryFootprint {
 }
 
 impl MemoryFootprint {
-
     /// Calculate a checked memory footprint.
-    pub fn calculate<T>(
-        elements: usize,
-        capacity_elements: usize,
-    ) -> MemoryResult<Self> {
-
+    pub fn calculate<T>(elements: usize, capacity_elements: usize) -> MemoryResult<Self> {
         let element_size = size_of::<T>();
 
-        let logical_bytes = elements
-            .checked_mul(element_size)
-            .ok_or(MemoryError::SizeOverflow {
-                elements,
-                element_size,
-            })?;
+        let logical_bytes =
+            elements
+                .checked_mul(element_size)
+                .ok_or(MemoryError::SizeOverflow {
+                    elements,
+                    element_size,
+                })?;
 
-        let capacity_bytes = capacity_elements
-            .checked_mul(element_size)
-            .ok_or(MemoryError::SizeOverflow {
-                elements: capacity_elements,
-                element_size,
-            })?;
+        let capacity_bytes =
+            capacity_elements
+                .checked_mul(element_size)
+                .ok_or(MemoryError::SizeOverflow {
+                    elements: capacity_elements,
+                    element_size,
+                })?;
 
         Ok(Self {
             elements,
@@ -261,7 +229,6 @@ impl MemoryFootprint {
     }
 }
 
-
 // ============================================================================
 // BORROWED MEMORY VIEWS
 // ============================================================================
@@ -271,12 +238,10 @@ impl MemoryFootprint {
 /// This type does not own or allocate the underlying storage.
 #[derive(Debug, Clone, Copy)]
 pub struct MemoryView<'a, T> {
-
     data: &'a [T],
 }
 
 impl<'a, T> MemoryView<'a, T> {
-
     /// Create a view over an existing slice.
     #[must_use]
     pub const fn new(data: &'a [T]) -> Self {
@@ -308,12 +273,7 @@ impl<'a, T> MemoryView<'a, T> {
     }
 
     /// Return a checked subview.
-    pub fn slice(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> MemoryResult<MemoryView<'a, T>> {
-
+    pub fn slice(&self, start: usize, end: usize) -> MemoryResult<MemoryView<'a, T>> {
         let Some(data) = self.data.get(start..end) else {
             return Err(MemoryError::InvalidRange {
                 start,
@@ -332,7 +292,6 @@ impl<'a, T> MemoryView<'a, T> {
 }
 
 impl<T> Deref for MemoryView<'_, T> {
-
     type Target = [T];
 
     fn deref(&self) -> &Self::Target {
@@ -340,18 +299,15 @@ impl<T> Deref for MemoryView<'_, T> {
     }
 }
 
-
 /// A mutable borrowed view into existing memory.
 ///
 /// This type does not own or allocate the underlying storage.
 #[derive(Debug)]
 pub struct MemoryViewMut<'a, T> {
-
     data: &'a mut [T],
 }
 
 impl<'a, T> MemoryViewMut<'a, T> {
-
     /// Create a mutable view over an existing slice.
     #[must_use]
     pub fn new(data: &'a mut [T]) -> Self {
@@ -381,20 +337,11 @@ impl<'a, T> MemoryViewMut<'a, T> {
     }
 
     /// Return a checked mutable subview.
-    pub fn slice_mut(
-        &mut self,
-        start: usize,
-        end: usize,
-    ) -> MemoryResult<MemoryViewMut<'_, T>> {
-
+    pub fn slice_mut(&mut self, start: usize, end: usize) -> MemoryResult<MemoryViewMut<'_, T>> {
         let length = self.data.len();
 
         let Some(data) = self.data.get_mut(start..end) else {
-            return Err(MemoryError::InvalidRange {
-                start,
-                end,
-                length,
-            });
+            return Err(MemoryError::InvalidRange { start, end, length });
         };
 
         Ok(MemoryViewMut::new(data))
@@ -402,7 +349,6 @@ impl<'a, T> MemoryViewMut<'a, T> {
 }
 
 impl<T> Deref for MemoryViewMut<'_, T> {
-
     type Target = [T];
 
     fn deref(&self) -> &Self::Target {
@@ -411,12 +357,10 @@ impl<T> Deref for MemoryViewMut<'_, T> {
 }
 
 impl<T> DerefMut for MemoryViewMut<'_, T> {
-
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.data
     }
 }
-
 
 // ============================================================================
 // OWNED MEMORY BUFFER
@@ -436,12 +380,10 @@ impl<T> DerefMut for MemoryViewMut<'_, T> {
 /// Cloning potentially large buffers must be an explicit decision.
 #[derive(Debug, PartialEq, Eq)]
 pub struct MemoryBuffer<T> {
-
     storage: Vec<T>,
 }
 
 impl<T> MemoryBuffer<T> {
-
     /// Create an empty memory buffer.
     #[must_use]
     pub const fn new() -> Self {
@@ -458,10 +400,7 @@ impl<T> MemoryBuffer<T> {
     ///
     /// Returns an error if the requested reservation cannot
     /// be satisfied.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> MemoryResult<Self> {
-
+    pub fn try_with_capacity(capacity: usize) -> MemoryResult<Self> {
         let mut storage = Vec::new();
 
         storage.try_reserve_exact(capacity)?;
@@ -497,11 +436,7 @@ impl<T> MemoryBuffer<T> {
 
     /// Return the logical memory footprint.
     pub fn footprint(&self) -> MemoryResult<MemoryFootprint> {
-
-        MemoryFootprint::calculate::<T>(
-            self.storage.len(),
-            self.storage.capacity(),
-        )
+        MemoryFootprint::calculate::<T>(self.storage.len(), self.storage.capacity())
     }
 
     /// Return the initialized elements as an immutable slice.
@@ -550,33 +485,21 @@ impl<T> MemoryBuffer<T> {
     /// Reserve additional capacity.
     ///
     /// Existing elements are preserved.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> MemoryResult<()> {
-
+    pub fn try_reserve(&mut self, additional: usize) -> MemoryResult<()> {
         self.storage.try_reserve(additional)?;
 
         Ok(())
     }
 
     /// Reserve additional capacity without amortized growth.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> MemoryResult<()> {
-
+    pub fn try_reserve_exact(&mut self, additional: usize) -> MemoryResult<()> {
         self.storage.try_reserve_exact(additional)?;
 
         Ok(())
     }
 
     /// Add one element using fallible reservation.
-    pub fn try_push(
-        &mut self,
-        value: T,
-    ) -> MemoryResult<()> {
-
+    pub fn try_push(&mut self, value: T) -> MemoryResult<()> {
         self.storage.try_reserve(1)?;
 
         self.storage.push(value);
@@ -585,19 +508,11 @@ impl<T> MemoryBuffer<T> {
     }
 
     /// Insert an element at a checked position.
-    pub fn try_insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> MemoryResult<()> {
-
+    pub fn try_insert(&mut self, index: usize, value: T) -> MemoryResult<()> {
         let length = self.storage.len();
 
         if index > length {
-            return Err(MemoryError::IndexOutOfBounds {
-                index,
-                length,
-            });
+            return Err(MemoryError::IndexOutOfBounds { index, length });
         }
 
         self.storage.try_reserve(1)?;
@@ -608,11 +523,7 @@ impl<T> MemoryBuffer<T> {
     }
 
     /// Remove an element at a checked position.
-    pub fn try_remove(
-        &mut self,
-        index: usize,
-    ) -> MemoryResult<T> {
-
+    pub fn try_remove(&mut self, index: usize) -> MemoryResult<T> {
         if index >= self.storage.len() {
             return Err(MemoryError::IndexOutOfBounds {
                 index,
@@ -624,11 +535,7 @@ impl<T> MemoryBuffer<T> {
     }
 
     /// Remove an element without preserving ordering.
-    pub fn try_swap_remove(
-        &mut self,
-        index: usize,
-    ) -> MemoryResult<T> {
-
+    pub fn try_swap_remove(&mut self, index: usize) -> MemoryResult<T> {
         if index >= self.storage.len() {
             return Err(MemoryError::IndexOutOfBounds {
                 index,
@@ -648,16 +555,11 @@ impl<T> MemoryBuffer<T> {
     ///
     /// This partial-progress behavior is intentional and
     /// documented rather than silently rolling back user data.
-    pub fn try_extend<I>(
-        &mut self,
-        values: I,
-    ) -> MemoryResult<()>
+    pub fn try_extend<I>(&mut self, values: I) -> MemoryResult<()>
     where
         I: IntoIterator<Item = T>,
     {
-
         for value in values {
-
             self.storage.try_reserve(1)?;
 
             self.storage.push(value);
@@ -669,14 +571,10 @@ impl<T> MemoryBuffer<T> {
     /// Extend from a borrowed slice.
     ///
     /// Elements are cloned into the buffer.
-    pub fn try_extend_from_slice(
-        &mut self,
-        values: &[T],
-    ) -> MemoryResult<()>
+    pub fn try_extend_from_slice(&mut self, values: &[T]) -> MemoryResult<()>
     where
         T: Clone,
     {
-
         self.storage.try_reserve(values.len())?;
 
         self.storage.extend_from_slice(values);
@@ -702,33 +600,26 @@ impl<T> MemoryBuffer<T> {
     pub fn split_at_mut(
         &mut self,
         index: usize,
-    ) -> MemoryResult<(
-        MemoryViewMut<'_, T>,
-        MemoryViewMut<'_, T>,
-    )> {
-
+    ) -> MemoryResult<(MemoryViewMut<'_, T>, MemoryViewMut<'_, T>)> {
         let length = self.storage.len();
 
-        let Some((left, right)) =
-            self.storage.get_mut(..).map(|slice| {
+        let Some((left, right)) = self
+            .storage
+            .get_mut(..)
+            .map(|slice| {
                 if index <= slice.len() {
                     let (left, right) = slice.split_at_mut(index);
                     Some((left, right))
                 } else {
                     None
                 }
-            }).flatten()
+            })
+            .flatten()
         else {
-            return Err(MemoryError::IndexOutOfBounds {
-                index,
-                length,
-            });
+            return Err(MemoryError::IndexOutOfBounds { index, length });
         };
 
-        Ok((
-            MemoryViewMut::new(left),
-            MemoryViewMut::new(right),
-        ))
+        Ok((MemoryViewMut::new(left), MemoryViewMut::new(right)))
     }
 
     /// Consume the buffer and return its owned vector.
@@ -741,25 +632,18 @@ impl<T> MemoryBuffer<T> {
     ///
     /// Zero-sized types are valid and require no element storage.
     pub fn layout(&self) -> MemoryResult<Layout> {
-
-        Layout::array::<T>(self.storage.capacity())
-            .map_err(|_| MemoryError::InvalidLayout {
-                elements: self.storage.capacity(),
-                element_size: size_of::<T>(),
-            })
+        Layout::array::<T>(self.storage.capacity()).map_err(|_| MemoryError::InvalidLayout {
+            elements: self.storage.capacity(),
+            element_size: size_of::<T>(),
+        })
     }
 }
 
 impl<T: Clone> MemoryBuffer<T> {
-
     /// Create a buffer containing `length` copies of a value.
     ///
     /// Capacity reservation is fallible.
-    pub fn try_filled(
-        length: usize,
-        value: T,
-    ) -> MemoryResult<Self> {
-
+    pub fn try_filled(length: usize, value: T) -> MemoryResult<Self> {
         let mut buffer = Self::try_with_capacity(length)?;
 
         buffer.storage.resize(length, value);
@@ -771,16 +655,9 @@ impl<T: Clone> MemoryBuffer<T> {
     ///
     /// Shrinking is infallible.
     /// Growing performs fallible reservation first.
-    pub fn try_resize(
-        &mut self,
-        new_length: usize,
-        value: T,
-    ) -> MemoryResult<()> {
-
+    pub fn try_resize(&mut self, new_length: usize, value: T) -> MemoryResult<()> {
         if new_length > self.storage.len() {
-
-            let additional =
-                new_length - self.storage.len();
+            let additional = new_length - self.storage.len();
 
             self.storage.try_reserve(additional)?;
         }
@@ -792,33 +669,28 @@ impl<T: Clone> MemoryBuffer<T> {
 }
 
 impl<T> Default for MemoryBuffer<T> {
-
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl<T> From<Vec<T>> for MemoryBuffer<T> {
-
     fn from(storage: Vec<T>) -> Self {
         Self::from_vec(storage)
     }
 }
 
 impl<T> AsRef<[T]> for MemoryBuffer<T> {
-
     fn as_ref(&self) -> &[T] {
         self.as_slice()
     }
 }
 
 impl<T> AsMut<[T]> for MemoryBuffer<T> {
-
     fn as_mut(&mut self) -> &mut [T] {
         self.as_mut_slice()
     }
 }
-
 
 // ============================================================================
 // TESTS
@@ -831,7 +703,6 @@ mod tests {
 
     #[test]
     fn creates_empty_buffer() {
-
         let buffer = MemoryBuffer::<u8>::new();
 
         assert!(buffer.is_empty());
@@ -840,10 +711,7 @@ mod tests {
 
     #[test]
     fn creates_buffer_with_capacity() {
-
-        let buffer =
-            MemoryBuffer::<u64>::try_with_capacity(128)
-                .unwrap();
+        let buffer = MemoryBuffer::<u64>::try_with_capacity(128).unwrap();
 
         assert!(buffer.capacity() >= 128);
         assert!(buffer.is_empty());
@@ -851,7 +719,6 @@ mod tests {
 
     #[test]
     fn transfers_vector_ownership() {
-
         let values = vec![1, 2, 3];
 
         let buffer = MemoryBuffer::from_vec(values);
@@ -861,7 +728,6 @@ mod tests {
 
     #[test]
     fn supports_dynamic_growth() {
-
         let mut buffer = MemoryBuffer::new();
 
         for value in 0..1024 {
@@ -874,34 +740,25 @@ mod tests {
 
     #[test]
     fn supports_extension() {
-
         let mut buffer = MemoryBuffer::new();
 
         buffer.try_extend(0..10).unwrap();
 
-        assert_eq!(
-            buffer.as_slice(),
-            &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
-        );
+        assert_eq!(buffer.as_slice(), &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     }
 
     #[test]
     fn supports_slice_extension() {
-
         let mut buffer = MemoryBuffer::new();
 
-        buffer
-            .try_extend_from_slice(&[1, 2, 3])
-            .unwrap();
+        buffer.try_extend_from_slice(&[1, 2, 3]).unwrap();
 
         assert_eq!(buffer.as_slice(), &[1, 2, 3]);
     }
 
     #[test]
     fn supports_checked_insertion() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 3]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 3]);
 
         buffer.try_insert(1, 2).unwrap();
 
@@ -910,9 +767,7 @@ mod tests {
 
     #[test]
     fn rejects_invalid_insertion() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 2]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 2]);
 
         assert!(matches!(
             buffer.try_insert(4, 3),
@@ -922,9 +777,7 @@ mod tests {
 
     #[test]
     fn supports_removal() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 2, 3]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 2, 3]);
 
         assert_eq!(buffer.try_remove(1).unwrap(), 2);
 
@@ -933,16 +786,11 @@ mod tests {
 
     #[test]
     fn supports_resize() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 2]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 2]);
 
         buffer.try_resize(5, 9).unwrap();
 
-        assert_eq!(
-            buffer.as_slice(),
-            &[1, 2, 9, 9, 9]
-        );
+        assert_eq!(buffer.as_slice(), &[1, 2, 9, 9, 9]);
 
         buffer.try_resize(1, 0).unwrap();
 
@@ -951,9 +799,7 @@ mod tests {
 
     #[test]
     fn supports_borrowed_views() {
-
-        let buffer =
-            MemoryBuffer::from_vec(vec![10, 20, 30]);
+        let buffer = MemoryBuffer::from_vec(vec![10, 20, 30]);
 
         let view = buffer.view();
 
@@ -963,9 +809,7 @@ mod tests {
 
     #[test]
     fn supports_mutable_views() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![10, 20, 30]);
+        let mut buffer = MemoryBuffer::from_vec(vec![10, 20, 30]);
 
         {
             let mut view = buffer.view_mut();
@@ -973,37 +817,26 @@ mod tests {
             *view.get_mut(1).unwrap() = 99;
         }
 
-        assert_eq!(
-            buffer.as_slice(),
-            &[10, 99, 30]
-        );
+        assert_eq!(buffer.as_slice(), &[10, 99, 30]);
     }
 
     #[test]
     fn supports_non_overlapping_mutable_splits() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 2, 3, 4]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 2, 3, 4]);
 
         {
-            let (mut left, mut right) =
-                buffer.split_at_mut(2).unwrap();
+            let (mut left, mut right) = buffer.split_at_mut(2).unwrap();
 
             left.as_mut_slice()[0] = 10;
             right.as_mut_slice()[0] = 30;
         }
 
-        assert_eq!(
-            buffer.as_slice(),
-            &[10, 2, 30, 4]
-        );
+        assert_eq!(buffer.as_slice(), &[10, 2, 30, 4]);
     }
 
     #[test]
     fn rejects_invalid_views() {
-
-        let buffer =
-            MemoryBuffer::from_vec(vec![1, 2, 3]);
+        let buffer = MemoryBuffer::from_vec(vec![1, 2, 3]);
 
         assert!(matches!(
             buffer.view().slice(0, 10),
@@ -1013,9 +846,7 @@ mod tests {
 
     #[test]
     fn reports_memory_footprint() {
-
-        let buffer =
-            MemoryBuffer::from_vec(vec![1_u64, 2, 3]);
+        let buffer = MemoryBuffer::from_vec(vec![1_u64, 2, 3]);
 
         let footprint = buffer.footprint().unwrap();
 
@@ -1027,9 +858,7 @@ mod tests {
 
     #[test]
     fn supports_zero_sized_types() {
-
-        let buffer =
-            MemoryBuffer::from_vec(vec![(); 100]);
+        let buffer = MemoryBuffer::from_vec(vec![(); 100]);
 
         let footprint = buffer.footprint().unwrap();
 
@@ -1039,54 +868,33 @@ mod tests {
 
     #[test]
     fn supports_large_logical_metadata_without_allocation() {
+        let footprint = MemoryFootprint::calculate::<u8>(usize::MAX, usize::MAX).unwrap();
 
-        let footprint =
-            MemoryFootprint::calculate::<u8>(
-                usize::MAX,
-                usize::MAX,
-            )
-            .unwrap();
-
-        assert_eq!(
-            footprint.logical_bytes,
-            usize::MAX
-        );
+        assert_eq!(footprint.logical_bytes, usize::MAX);
     }
 
     #[test]
     fn rejects_footprint_overflow() {
-
         assert!(matches!(
-            MemoryFootprint::calculate::<u64>(
-                usize::MAX,
-                usize::MAX,
-            ),
+            MemoryFootprint::calculate::<u64>(usize::MAX, usize::MAX,),
             Err(MemoryError::SizeOverflow { .. })
         ));
     }
 
     #[test]
     fn preserves_contents_after_failed_index_operation() {
-
-        let mut buffer =
-            MemoryBuffer::from_vec(vec![1, 2, 3]);
+        let mut buffer = MemoryBuffer::from_vec(vec![1, 2, 3]);
 
         let result = buffer.try_remove(10);
 
         assert!(result.is_err());
 
-        assert_eq!(
-            buffer.as_slice(),
-            &[1, 2, 3]
-        );
+        assert_eq!(buffer.as_slice(), &[1, 2, 3]);
     }
 
     #[test]
     fn retains_capacity_after_clear() {
-
-        let mut buffer =
-            MemoryBuffer::try_with_capacity(100)
-                .unwrap();
+        let mut buffer = MemoryBuffer::try_with_capacity(100).unwrap();
 
         buffer.try_push(42).unwrap();
 
@@ -1100,9 +908,7 @@ mod tests {
 
     #[test]
     fn consumes_buffer_without_copying_elements() {
-
-        let buffer =
-            MemoryBuffer::from_vec(vec![1, 2, 3]);
+        let buffer = MemoryBuffer::from_vec(vec![1, 2, 3]);
 
         let values = buffer.into_vec();
 

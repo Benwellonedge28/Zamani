@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -173,16 +172,10 @@ use std::sync::Arc;
 use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::jit::engine::{
-    CompiledJitArtifact,
-    JitCacheKey,
-    JitCancellation,
-    JitCompilationUnit,
-    NeverCancelled,
+    CompiledJitArtifact, JitCacheKey, JitCancellation, JitCompilationUnit, NeverCancelled,
 };
 
-use crate::zur::jit::specialization::{
-    SpecializationCertificate,
-};
+use crate::zur::jit::specialization::SpecializationCertificate;
 
 // =============================================================================
 // API VERSION
@@ -227,20 +220,15 @@ fn handoff_error(message: impl Into<String>) -> ZurError {
 }
 
 /// Validates an identity without imposing an arbitrary length limit.
-fn validate_identity(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identity(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(validation_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(validation_error(format!("{description} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(validation_error(
-            format!("{description} contains surrounding whitespace"),
-        ));
+        return Err(validation_error(format!(
+            "{description} contains surrounding whitespace"
+        )));
     }
 
     Ok(())
@@ -312,21 +300,15 @@ impl DeoptimizationReason {
                 invalidation_identity,
             } => invalidation_identity,
 
-            Self::TargetIncompatibility {
-                evidence_identity,
-            } => evidence_identity,
+            Self::TargetIncompatibility { evidence_identity } => evidence_identity,
 
             Self::ExecutionConstraint {
                 constraint_identity,
             } => constraint_identity,
 
-            Self::ExplicitRequest {
-                authority_identity,
-            } => authority_identity,
+            Self::ExplicitRequest { authority_identity } => authority_identity,
 
-            Self::DebuggerRequest {
-                request_identity,
-            } => request_identity,
+            Self::DebuggerRequest { request_identity } => request_identity,
         }
     }
 
@@ -445,10 +427,7 @@ pub struct DeoptimizationRequest {
 }
 
 impl fmt::Debug for DeoptimizationRequest {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("DeoptimizationRequest")
             .field("unit_identity", &self.unit.stable_identity())
@@ -481,15 +460,9 @@ impl DeoptimizationRequest {
         reason: DeoptimizationReason,
         evidence: Arc<dyn DeoptimizationEvidence>,
     ) -> ZurResult<Self> {
-        validate_identity(
-            unit.stable_identity(),
-            "compilation-unit identity",
-        )?;
+        validate_identity(unit.stable_identity(), "compilation-unit identity")?;
 
-        validate_identity(
-            unit.domain_identity(),
-            "computational-domain identity",
-        )?;
+        validate_identity(unit.domain_identity(), "computational-domain identity")?;
 
         validate_identity(
             unit.compiler_contract_version(),
@@ -501,15 +474,9 @@ impl DeoptimizationRequest {
             "execution-state snapshot identity",
         )?;
 
-        validate_identity(
-            state.schema_identity(),
-            "execution-state schema identity",
-        )?;
+        validate_identity(state.schema_identity(), "execution-state schema identity")?;
 
-        validate_identity(
-            state.state_fingerprint(),
-            "execution-state fingerprint",
-        )?;
+        validate_identity(state.state_fingerprint(), "execution-state fingerprint")?;
 
         validate_identity(
             evidence.evidence_identity(),
@@ -526,10 +493,7 @@ impl DeoptimizationRequest {
             "execution observation identity",
         )?;
 
-        validate_identity(
-            evidence.authority_identity(),
-            "evidence authority identity",
-        )?;
+        validate_identity(evidence.authority_identity(), "evidence authority identity")?;
 
         reason.validate()?;
 
@@ -540,9 +504,7 @@ impl DeoptimizationRequest {
         }
 
         if !state.is_complete() {
-            return Err(contract_error(
-                "execution-state snapshot is incomplete",
-            ));
+            return Err(contract_error("execution-state snapshot is incomplete"));
         }
 
         // Bind the request to the original specialization certificate.
@@ -559,9 +521,7 @@ impl DeoptimizationRequest {
             ));
         }
 
-        if specialization.compilation_unit_identity()
-            != unit.stable_identity()
-        {
+        if specialization.compilation_unit_identity() != unit.stable_identity() {
             return Err(compatibility_error(
                 "specialization certificate references another compilation unit",
             ));
@@ -573,9 +533,7 @@ impl DeoptimizationRequest {
             ));
         }
 
-        if specialization.compiler_contract_version()
-            != unit.compiler_contract_version()
-        {
+        if specialization.compiler_contract_version() != unit.compiler_contract_version() {
             return Err(compatibility_error(
                 "specialization certificate has a different compiler contract",
             ));
@@ -624,9 +582,7 @@ impl DeoptimizationRequest {
 
     /// Returns the original specialization certificate.
     #[must_use]
-    pub fn specialization(
-        &self,
-    ) -> &Arc<dyn SpecializationCertificate> {
+    pub fn specialization(&self) -> &Arc<dyn SpecializationCertificate> {
         &self.specialization
     }
 
@@ -789,10 +745,7 @@ pub struct ValidatedDeoptimization {
 }
 
 impl fmt::Debug for ValidatedDeoptimization {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ValidatedDeoptimization")
             .field("request", &self.request)
@@ -848,10 +801,7 @@ impl BaselineHandoffReceipt {
     ) -> ZurResult<Self> {
         let handoff_identity = handoff_identity.into();
 
-        validate_identity(
-            &handoff_identity,
-            "baseline handoff identity",
-        )?;
+        validate_identity(&handoff_identity, "baseline handoff identity")?;
 
         if baseline_key == specialized_key {
             return Err(validation_error(
@@ -906,10 +856,7 @@ impl BaselineHandoffReceipt {
 /// subsystem, not create a competing executor.
 pub trait BaselineHandoffExecutor: fmt::Debug + Send + Sync {
     /// Atomically transfers the validated execution to baseline handling.
-    fn handoff(
-        &self,
-        validated: ValidatedDeoptimization,
-    ) -> ZurResult<BaselineHandoffReceipt>;
+    fn handoff(&self, validated: ValidatedDeoptimization) -> ZurResult<BaselineHandoffReceipt>;
 }
 
 // =============================================================================
@@ -957,10 +904,7 @@ pub struct DeoptimizationCoordinator {
 }
 
 impl fmt::Debug for DeoptimizationCoordinator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("DeoptimizationCoordinator")
             .field("authority", &self.authority)
@@ -1020,23 +964,15 @@ impl DeoptimizationCoordinator {
 
         let certificate = self.authority.validate(&request)?;
 
-        Self::validate_certificate(
-            &request,
-            certificate.as_ref(),
-        )?;
+        Self::validate_certificate(&request, certificate.as_ref())?;
 
         Self::check_cancelled(cancellation)?;
 
-        let baseline_artifact = self.baseline_resolver
-            .resolve_verified_baseline(
-                &request,
-                certificate.as_ref(),
-            )?;
+        let baseline_artifact = self
+            .baseline_resolver
+            .resolve_verified_baseline(&request, certificate.as_ref())?;
 
-        Self::validate_baseline_artifact(
-            &request,
-            baseline_artifact.as_ref(),
-        )?;
+        Self::validate_baseline_artifact(&request, baseline_artifact.as_ref())?;
 
         Self::check_cancelled(cancellation)?;
 
@@ -1051,9 +987,7 @@ impl DeoptimizationCoordinator {
 
         let receipt = self.handoff_executor.handoff(validated)?;
 
-        Ok(DeoptimizationOutcome::HandoffCommitted {
-            receipt,
-        })
+        Ok(DeoptimizationOutcome::HandoffCommitted { receipt })
     }
 
     /// Performs structural and semantic-certificate binding checks.
@@ -1073,33 +1007,25 @@ impl DeoptimizationCoordinator {
             ));
         }
 
-        if certificate.compilation_unit_identity()
-            != request.unit().stable_identity()
-        {
+        if certificate.compilation_unit_identity() != request.unit().stable_identity() {
             return Err(compatibility_error(
                 "deoptimization certificate references another compilation unit",
             ));
         }
 
-        if certificate.snapshot_identity()
-            != request.state().snapshot_identity()
-        {
+        if certificate.snapshot_identity() != request.state().snapshot_identity() {
             return Err(compatibility_error(
                 "deoptimization certificate references another state snapshot",
             ));
         }
 
-        if certificate.state_fingerprint()
-            != request.state().state_fingerprint()
-        {
+        if certificate.state_fingerprint() != request.state().state_fingerprint() {
             return Err(compatibility_error(
                 "deoptimization certificate references different execution state",
             ));
         }
 
-        if certificate.evidence_identity()
-            != request.evidence().evidence_identity()
-        {
+        if certificate.evidence_identity() != request.evidence().evidence_identity() {
             return Err(compatibility_error(
                 "deoptimization certificate references different event evidence",
             ));
@@ -1164,17 +1090,13 @@ impl DeoptimizationCoordinator {
             ));
         }
 
-        if artifact.domain_identity()
-            != request.unit().domain_identity()
-        {
+        if artifact.domain_identity() != request.unit().domain_identity() {
             return Err(compatibility_error(
                 "baseline artifact belongs to another computational domain",
             ));
         }
 
-        if artifact.compiler_contract_version()
-            != request.unit().compiler_contract_version()
-        {
+        if artifact.compiler_contract_version() != request.unit().compiler_contract_version() {
             return Err(compatibility_error(
                 "baseline artifact has an incompatible compiler contract",
             ));
@@ -1194,16 +1116,12 @@ impl DeoptimizationCoordinator {
     }
 
     /// Checks cooperative cancellation.
-    fn check_cancelled(
-        cancellation: &dyn JitCancellation,
-    ) -> ZurResult<()> {
+    fn check_cancelled(cancellation: &dyn JitCancellation) -> ZurResult<()> {
         if cancellation.is_cancelled() {
             return Err(
-                ZurError::cancelled(
-                    "JIT deoptimization was cancelled before handoff",
-                )
-                .with_component(COMPONENT)
-                .with_operation("deoptimize"),
+                ZurError::cancelled("JIT deoptimization was cancelled before handoff")
+                    .with_component(COMPONENT)
+                    .with_operation("deoptimize"),
             );
         }
 
@@ -1217,10 +1135,7 @@ impl DeoptimizationCoordinator {
         &self,
         request: DeoptimizationRequest,
     ) -> ZurResult<DeoptimizationOutcome> {
-        self.deoptimize(
-            request,
-            &NeverCancelled,
-        )
+        self.deoptimize(request, &NeverCancelled)
     }
 }
 
@@ -1500,10 +1415,7 @@ mod tests {
     struct TestHandoff;
 
     impl BaselineHandoffExecutor for TestHandoff {
-        fn handoff(
-            &self,
-            validated: ValidatedDeoptimization,
-        ) -> ZurResult<BaselineHandoffReceipt> {
+        fn handoff(&self, validated: ValidatedDeoptimization) -> ZurResult<BaselineHandoffReceipt> {
             BaselineHandoffReceipt::new(
                 "test.committed.handoff",
                 validated.request().baseline_key().clone(),
@@ -1513,8 +1425,7 @@ mod tests {
     }
 
     fn key(value: &str) -> JitCacheKey {
-        JitCacheKey::new(value)
-            .expect("valid test key")
+        JitCacheKey::new(value).expect("valid test key")
     }
 
     fn request() -> DeoptimizationRequest {
@@ -1664,20 +1575,11 @@ mod tests {
 
         match outcome {
             DeoptimizationOutcome::HandoffCommitted { receipt } => {
-                assert_eq!(
-                    receipt.baseline_key().as_str(),
-                    "test.baseline",
-                );
+                assert_eq!(receipt.baseline_key().as_str(), "test.baseline",);
 
-                assert_eq!(
-                    receipt.specialized_key().as_str(),
-                    "test.specialized",
-                );
+                assert_eq!(receipt.specialized_key().as_str(), "test.specialized",);
 
-                assert_eq!(
-                    receipt.handoff_identity(),
-                    "test.committed.handoff",
-                );
+                assert_eq!(receipt.handoff_identity(), "test.committed.handoff",);
             }
         }
     }
@@ -1693,30 +1595,21 @@ mod tests {
             }
         }
 
-        let result = coordinator()
-            .deoptimize(request(), &Cancelled);
+        let result = coordinator().deoptimize(request(), &Cancelled);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn handoff_receipt_rejects_identical_keys() {
-        let result = BaselineHandoffReceipt::new(
-            "test.handoff",
-            key("same"),
-            key("same"),
-        );
+        let result = BaselineHandoffReceipt::new("test.handoff", key("same"), key("same"));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn handoff_receipt_rejects_empty_identity() {
-        let result = BaselineHandoffReceipt::new(
-            "",
-            key("baseline"),
-            key("specialized"),
-        );
+        let result = BaselineHandoffReceipt::new("", key("baseline"), key("specialized"));
 
         assert!(result.is_err());
     }

@@ -387,7 +387,7 @@
 // siblings. Implement each responsibility in its own file and test it against
 // the contracts above.
 
-pub mod model;
-pub mod symbolic;
-pub mod requirements;
 pub mod constraints;
+pub mod model;
+pub mod requirements;
+pub mod symbolic;

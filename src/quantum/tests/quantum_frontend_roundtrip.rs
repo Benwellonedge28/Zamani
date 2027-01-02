@@ -51,10 +51,10 @@
 //!
 //! It does not test:
 //!
-//! - OpenQASM lexer internals;
-//! - OpenQASM parser internals;
-//! - OpenQASM AST internals;
-//! - OpenQASM validator internals;
+//! - `OpenQASM` lexer internals;
+//! - `OpenQASM` parser internals;
+//! - `OpenQASM` AST internals;
+//! - `OpenQASM` validator internals;
 //! - exporter implementation helpers;
 //! - private lowering helpers;
 //! - hardware mapping;
@@ -71,7 +71,7 @@
 //!
 //! This suite establishes the following:
 //!
-//! 1. A supported OpenQASM program can cross the complete frontend boundary.
+//! 1. A supported `OpenQASM` program can cross the complete frontend boundary.
 //! 2. Import produces canonical Quantum IR.
 //! 3. Export produces a deterministic representation.
 //! 4. Re-importing exported representation succeeds.
@@ -81,7 +81,7 @@
 //! 8. Repeated import/export operations are deterministic.
 //! 9. The public frontend boundary is sufficient for cross-layer testing.
 //! 10. Round-trip tests remain independent of lexer/parser implementation.
-//! 11. OpenQASM 3.0 and 3.1 remain explicitly versioned.
+//! 11. `OpenQASM` 3.0 and 3.1 remain explicitly versioned.
 //! 12. Resource limits remain part of the complete import/export boundary.
 //! 13. Malformed or unsupported input cannot cause a panic.
 //! 14. The frontend remains side-effect free.
@@ -129,7 +129,7 @@
 //! - QPU access;
 //! - calibration execution.
 //!
-//! OpenQASM `include`, calibration, `extern`, annotations, and pragmas remain
+//! `OpenQASM` `include`, calibration, `extern`, annotations, and pragmas remain
 //! data-level language constructs. They do not grant execution permissions.
 //!
 //! # Rust compatibility
@@ -190,7 +190,7 @@
 //! The test suite deliberately compares observable canonical semantics rather
 //! than private implementation structures.
 //!
-//! If the internal OpenQASM parser, AST, symbol table, or exporter changes but
+//! If the internal `OpenQASM` parser, AST, symbol table, or exporter changes but
 //! the public frontend contract remains correct, these tests should continue
 //! to pass.
 
@@ -201,30 +201,20 @@ use std::sync::Arc;
 
 use crate::quantum::frontend::core::limits::FrontendLimits;
 use crate::quantum::frontend::core::source::SourceMap;
-use crate::quantum::frontend::exporter::ExportOptions;
-use crate::quantum::frontend::importer::{
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-};
+use crate::quantum::frontend::exporter::{ExportOptions, QuantumExporter};
+use crate::quantum::frontend::importer::{FormatImporter, ImportConfig, ImportInput};
 use crate::quantum::frontend::{
-    OpenQasmExporter,
-    OpenQasmImporter,
-    OPENQASM_3_0,
-    OPENQASM_3_1,
-    OPENQASM_FORMAT_ID,
-    OPENQASM_MEDIA_TYPE,
-    STANDARD_LIBRARY_INCLUDE,
+    OpenQasmExporter, OpenQasmImporter, OPENQASM_3_0, OPENQASM_3_1, OPENQASM_FORMAT_ID,
+    OPENQASM_MEDIA_TYPE, STANDARD_LIBRARY_INCLUDE,
 };
 
 use crate::quantum::ir::QuantumCircuit;
-
 
 // =============================================================================
 // Test fixtures
 // =============================================================================
 
-/// A deliberately small OpenQASM 3.1 circuit.
+/// A deliberately small `OpenQASM` 3.1 circuit.
 ///
 /// The circuit uses only operations expected to have a direct representation
 /// in the canonical Quantum IR:
@@ -236,7 +226,7 @@ use crate::quantum::ir::QuantumCircuit;
 /// - measurement.
 ///
 /// Keeping the primary round-trip fixture small makes failures easy to
-/// diagnose and prevents this test from duplicating the large OpenQASM
+/// diagnose and prevents this test from duplicating the large `OpenQASM`
 /// conformance corpus.
 fn basic_openqasm_31() -> &'static str {
     r#"OPENQASM 3.1;
@@ -254,12 +244,12 @@ measure q[1] -> c[1];
 
 /// A single-qubit circuit used for the minimal round-trip path.
 fn single_qubit_openqasm_31() -> &'static str {
-    r#"OPENQASM 3.1;
+    r"OPENQASM 3.1;
 
 qubit[1] q;
 
 h q[0];
-"#
+"
 }
 
 /// A measurement-only fixture.
@@ -267,17 +257,17 @@ h q[0];
 /// This specifically verifies that measurement semantics are preserved and
 /// not accidentally invented, reordered, or dropped by the exporter.
 fn measurement_openqasm_31() -> &'static str {
-    r#"OPENQASM 3.1;
+    r"OPENQASM 3.1;
 
 qubit[2] q;
 bit[2] c;
 
 measure q[0] -> c[0];
 measure q[1] -> c[1];
-"#
+"
 }
 
-/// OpenQASM 3.0 fixture.
+/// `OpenQASM` 3.0 fixture.
 ///
 /// Version compatibility is tested separately from semantic preservation.
 fn basic_openqasm_30() -> &'static str {
@@ -291,7 +281,6 @@ h q[0];
 measure q[0] -> c[0];
 "#
 }
-
 
 // =============================================================================
 // Generic test helpers
@@ -334,17 +323,14 @@ fn import_openqasm(source: &str) -> QuantumCircuit {
     output.circuit().clone()
 }
 
-/// Export canonical Quantum IR into OpenQASM text through the public exporter
+/// Export canonical Quantum IR into `OpenQASM` text through the public exporter
 /// contract.
 fn export_openqasm(circuit: &QuantumCircuit) -> String {
-    let exporter = OpenQasmExporter::production()
-        .expect("production OpenQASM exporter must construct");
+    let exporter =
+        OpenQasmExporter::production().expect("production OpenQASM exporter must construct");
 
     let artifact = exporter
-        .export(
-            circuit,
-            &ExportOptions::default(),
-        )
+        .export(circuit, &ExportOptions::default())
         .expect("canonical fixture must export successfully");
 
     artifact
@@ -384,17 +370,12 @@ fn assert_valid_circuit(circuit: &QuantumCircuit) {
 ///
 /// The implementation intentionally uses `PartialEq` rather than private IR
 /// fields. This keeps the test tied to the public semantic contract.
-fn assert_semantically_equal(
-    original: &QuantumCircuit,
-    round_tripped: &QuantumCircuit,
-) {
+fn assert_semantically_equal(original: &QuantumCircuit, round_tripped: &QuantumCircuit) {
     assert_eq!(
-        original,
-        round_tripped,
+        original, round_tripped,
         "export/import round-trip changed canonical Quantum IR semantics",
     );
 }
-
 
 // =============================================================================
 // Public API contract
@@ -427,33 +408,19 @@ fn production_importer_uses_openqasm_31() {
 
 #[test]
 fn production_exporter_uses_openqasm_31() {
-    let exporter = OpenQasmExporter::production()
-        .expect("production exporter must construct");
+    let exporter = OpenQasmExporter::production().expect("production exporter must construct");
 
-    assert_eq!(
-        exporter.configured_version(),
-        OPENQASM_3_1,
-    );
+    assert_eq!(exporter.configured_version(), OPENQASM_3_1,);
 }
 
 #[test]
 fn public_openqasm_identity_is_stable() {
-    assert_eq!(
-        OPENQASM_FORMAT_ID.to_string(),
-        "openqasm",
-    );
+    assert_eq!(OPENQASM_FORMAT_ID.to_string(), "openqasm",);
 
-    assert_eq!(
-        OPENQASM_MEDIA_TYPE,
-        "application/vnd.openqasm.v3",
-    );
+    assert_eq!(OPENQASM_MEDIA_TYPE, "text/x-openqasm",);
 
-    assert_eq!(
-        STANDARD_LIBRARY_INCLUDE,
-        "stdgates.inc",
-    );
+    assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc",);
 }
-
 
 // =============================================================================
 // Canonical IR validity
@@ -461,31 +428,24 @@ fn public_openqasm_identity_is_stable() {
 
 #[test]
 fn imported_circuit_is_valid_canonical_ir() {
-    let circuit = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let circuit = import_openqasm(basic_openqasm_31());
 
     assert_valid_circuit(&circuit);
 }
 
 #[test]
 fn single_qubit_import_is_valid_canonical_ir() {
-    let circuit = import_openqasm(
-        single_qubit_openqasm_31(),
-    );
+    let circuit = import_openqasm(single_qubit_openqasm_31());
 
     assert_valid_circuit(&circuit);
 }
 
 #[test]
 fn measurement_import_is_valid_canonical_ir() {
-    let circuit = import_openqasm(
-        measurement_openqasm_31(),
-    );
+    let circuit = import_openqasm(measurement_openqasm_31());
 
     assert_valid_circuit(&circuit);
 }
-
 
 // =============================================================================
 // Core semantic round trips
@@ -493,17 +453,12 @@ fn measurement_import_is_valid_canonical_ir() {
 
 #[test]
 fn basic_openqasm_roundtrip_preserves_canonical_semantics() {
-    let (first, exported, second) = round_trip(
-        basic_openqasm_31(),
-    );
+    let (first, exported, second) = round_trip(basic_openqasm_31());
 
     assert_valid_circuit(&first);
     assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 
     assert!(
         exported.starts_with("OPENQASM 3.1;\n"),
@@ -513,32 +468,22 @@ fn basic_openqasm_roundtrip_preserves_canonical_semantics() {
 
 #[test]
 fn single_qubit_roundtrip_preserves_canonical_semantics() {
-    let (first, _exported, second) = round_trip(
-        single_qubit_openqasm_31(),
-    );
+    let (first, _exported, second) = round_trip(single_qubit_openqasm_31());
 
     assert_valid_circuit(&first);
     assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 }
 
 #[test]
 fn measurement_roundtrip_preserves_measurement_semantics() {
-    let (first, exported, second) = round_trip(
-        measurement_openqasm_31(),
-    );
+    let (first, exported, second) = round_trip(measurement_openqasm_31());
 
     assert_valid_circuit(&first);
     assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 
     assert!(
         exported.contains("measure"),
@@ -546,23 +491,19 @@ fn measurement_roundtrip_preserves_measurement_semantics() {
     );
 }
 
-
 // =============================================================================
 // Determinism
 // =============================================================================
 
 #[test]
 fn repeated_exports_are_byte_for_byte_deterministic() {
-    let circuit = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let circuit = import_openqasm(basic_openqasm_31());
 
     let first = export_openqasm(&circuit);
     let second = export_openqasm(&circuit);
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "identical canonical IR and identical export options must produce \
          byte-identical OpenQASM",
     );
@@ -570,52 +511,36 @@ fn repeated_exports_are_byte_for_byte_deterministic() {
 
 #[test]
 fn repeated_complete_roundtrips_are_deterministic() {
-    let (_, first_export, first_roundtrip) = round_trip(
-        basic_openqasm_31(),
-    );
+    let (_, first_export, first_roundtrip) = round_trip(basic_openqasm_31());
 
-    let (_, second_export, second_roundtrip) = round_trip(
-        basic_openqasm_31(),
-    );
+    let (_, second_export, second_roundtrip) = round_trip(basic_openqasm_31());
 
     assert_eq!(
-        first_export,
-        second_export,
+        first_export, second_export,
         "complete import/export pipelines must be deterministic",
     );
 
     assert_eq!(
-        first_roundtrip,
-        second_roundtrip,
+        first_roundtrip, second_roundtrip,
         "repeated round-trips must produce identical canonical IR",
     );
 }
 
 #[test]
 fn canonical_export_is_stable_after_first_roundtrip() {
-    let first = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let first = import_openqasm(basic_openqasm_31());
 
-    let first_export = export_openqasm(
-        &first,
-    );
+    let first_export = export_openqasm(&first);
 
-    let second = import_openqasm(
-        &first_export,
-    );
+    let second = import_openqasm(&first_export);
 
-    let second_export = export_openqasm(
-        &second,
-    );
+    let second_export = export_openqasm(&second);
 
     assert_eq!(
-        first_export,
-        second_export,
+        first_export, second_export,
         "canonical OpenQASM serialization must reach a stable fixed point",
     );
 }
-
 
 // =============================================================================
 // No semantic mutation
@@ -623,46 +548,33 @@ fn canonical_export_is_stable_after_first_roundtrip() {
 
 #[test]
 fn export_does_not_change_canonical_ir() {
-    let before = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let before = import_openqasm(basic_openqasm_31());
 
     let snapshot = before.clone();
 
-    let _ = export_openqasm(
-        &before,
-    );
+    let _ = export_openqasm(&before);
 
     assert_eq!(
-        before,
-        snapshot,
+        before, snapshot,
         "exporting must not mutate canonical Quantum IR",
     );
 }
 
 #[test]
 fn repeated_exports_do_not_accumulate_state() {
-    let circuit = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let circuit = import_openqasm(basic_openqasm_31());
 
-    let first = export_openqasm(
-        &circuit,
-    );
+    let first = export_openqasm(&circuit);
 
     for _ in 0..8 {
-        let repeated = export_openqasm(
-            &circuit,
-        );
+        let repeated = export_openqasm(&circuit);
 
         assert_eq!(
-            first,
-            repeated,
+            first, repeated,
             "exporter must not retain mutable per-export state",
         );
     }
 }
-
 
 // =============================================================================
 // Version boundaries
@@ -670,72 +582,52 @@ fn repeated_exports_do_not_accumulate_state() {
 
 #[test]
 fn openqasm_30_roundtrip_preserves_supported_semantics() {
-    let first = import_openqasm(
-        basic_openqasm_30(),
-    );
+    let first = import_openqasm(basic_openqasm_30());
 
     assert_valid_circuit(&first);
 
-    let exporter = OpenQasmExporter::new(
-        OPENQASM_3_0,
-    )
-    .expect("OpenQASM 3.0 exporter must construct");
+    let exporter =
+        OpenQasmExporter::new(OPENQASM_3_0).expect("OpenQASM 3.0 exporter must construct");
 
     let artifact = exporter
-        .export(
-            &first,
-            &ExportOptions::default(),
-        )
+        .export(&first, &ExportOptions::default())
         .expect("supported OpenQASM 3.0 semantics must export");
 
-    let exported = artifact
+    let output_text = artifact
         .as_text()
         .expect("OpenQASM 3.0 output must be valid UTF-8");
 
     assert!(
-        exported.starts_with("OPENQASM 3.0;\n"),
+        output_text.starts_with("OPENQASM 3.0;\n"),
         "explicit 3.0 exporter must emit a 3.0 header",
     );
 
-    let second = import_openqasm(
-        exported,
-    );
+    let second = import_openqasm(output_text);
 
     assert_valid_circuit(&second);
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 }
 
 #[test]
 fn openqasm_31_roundtrip_has_explicit_current_revision() {
-    let first = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let first = import_openqasm(basic_openqasm_31());
 
-    let exporter = OpenQasmExporter::new(
-        OPENQASM_3_1,
-    )
-    .expect("OpenQASM 3.1 exporter must construct");
+    let exporter =
+        OpenQasmExporter::new(OPENQASM_3_1).expect("OpenQASM 3.1 exporter must construct");
 
     let artifact = exporter
-        .export(
-            &first,
-            &ExportOptions::default(),
-        )
+        .export(&first, &ExportOptions::default())
         .expect("OpenQASM 3.1 export must succeed");
 
-    let exported = artifact
+    let output_text = artifact
         .as_text()
         .expect("OpenQASM 3.1 output must be valid UTF-8");
 
     assert!(
-        exported.starts_with("OPENQASM 3.1;\n"),
+        output_text.starts_with("OPENQASM 3.1;\n"),
         "OpenQASM 3.1 must be explicit in serialized output",
     );
 }
-
 
 // =============================================================================
 // Canonicalization rather than source-text equality
@@ -743,7 +635,7 @@ fn openqasm_31_roundtrip_has_explicit_current_revision() {
 
 #[test]
 fn semantically_equivalent_formatting_roundtrips_to_same_ir() {
-    let source_a = r#"OPENQASM 3.1;
+    let source_a = r"OPENQASM 3.1;
 
 qubit[2] q;
 bit[2] c;
@@ -752,9 +644,9 @@ h q[0];
 cx q[0], q[1];
 measure q[0] -> c[0];
 measure q[1] -> c[1];
-"#;
+";
 
-    let source_b = r#"OPENQASM 3.1;
+    let source_b = r"OPENQASM 3.1;
 
 
 qubit [ 2 ] q;
@@ -764,25 +656,17 @@ h   q [ 0 ] ;
 cx q [ 0 ] , q [ 1 ] ;
 measure q [ 0 ] -> c [ 0 ] ;
 measure q [ 1 ] -> c [ 1 ] ;
-"#;
+";
 
-    let first = import_openqasm(
-        source_a,
-    );
+    let first = import_openqasm(source_a);
 
-    let second = import_openqasm(
-        source_b,
-    );
+    let second = import_openqasm(source_b);
 
     assert_valid_circuit(&first);
     assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 }
-
 
 // =============================================================================
 // Multi-stage stability
@@ -790,35 +674,25 @@ measure q [ 1 ] -> c [ 1 ] ;
 
 #[test]
 fn repeated_semantic_roundtrip_reaches_stable_canonical_form() {
-    let mut current = import_openqasm(
-        basic_openqasm_31(),
-    );
+    let mut current = import_openqasm(basic_openqasm_31());
 
     assert_valid_circuit(&current);
 
-    let first_export = export_openqasm(
-        &current,
-    );
+    let first_export = export_openqasm(&current);
 
     for _ in 0..4 {
-        let exported = export_openqasm(
-            &current,
-        );
+        let exported = export_openqasm(&current);
 
         assert_eq!(
-            exported,
-            first_export,
+            exported, first_export,
             "canonical export must remain stable across repeated cycles",
         );
 
-        current = import_openqasm(
-            &exported,
-        );
+        current = import_openqasm(&exported);
 
         assert_valid_circuit(&current);
     }
 }
-
 
 // =============================================================================
 // Panic-safety boundary
@@ -826,53 +700,35 @@ fn repeated_semantic_roundtrip_reaches_stable_canonical_form() {
 
 #[test]
 fn complete_roundtrip_does_not_panic_on_valid_input() {
-    let result = catch_unwind(
-        AssertUnwindSafe(|| {
-            let (first, exported, second) = round_trip(
-                basic_openqasm_31(),
-            );
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let (first, exported, second) = round_trip(basic_openqasm_31());
 
-            assert_valid_circuit(&first);
-            assert_valid_circuit(&second);
-            assert_semantically_equal(
-                &first,
-                &second,
-            );
+        assert_valid_circuit(&first);
+        assert_valid_circuit(&second);
+        assert_semantically_equal(&first, &second);
 
-            assert!(
-                !exported.is_empty(),
-                "successful round-trip must produce non-empty output",
-            );
-        }),
-    );
+        assert!(
+            !exported.is_empty(),
+            "successful round-trip must produce non-empty output",
+        );
+    }));
 
-    assert!(
-        result.is_ok(),
-        "valid frontend round-trip must never panic",
-    );
+    assert!(result.is_ok(), "valid frontend round-trip must never panic");
 }
 
 #[test]
 fn complete_roundtrip_does_not_panic_on_minimal_input() {
-    let result = catch_unwind(
-        AssertUnwindSafe(|| {
-            let (first, _exported, second) = round_trip(
-                single_qubit_openqasm_31(),
-            );
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let (first, _exported, second) = round_trip(single_qubit_openqasm_31());
 
-            assert_semantically_equal(
-                &first,
-                &second,
-            );
-        }),
-    );
+        assert_semantically_equal(&first, &second);
+    }));
 
     assert!(
         result.is_ok(),
         "minimal valid frontend round-trip must never panic",
     );
 }
-
 
 // =============================================================================
 // Side-effect boundary
@@ -886,17 +742,12 @@ fn roundtrip_requires_no_external_resource() {
      * pipeline establishes that ordinary OpenQASM round-tripping is an
      * in-memory frontend operation.
      */
-    let (first, exported, second) = round_trip(
-        basic_openqasm_31(),
-    );
+    let (first, exported, second) = round_trip(basic_openqasm_31());
 
     assert_valid_circuit(&first);
     assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 
     assert!(
         !exported.is_empty(),
@@ -904,14 +755,13 @@ fn roundtrip_requires_no_external_resource() {
     );
 }
 
-
 // =============================================================================
 // No silent semantic loss
 // =============================================================================
 
 #[test]
 fn roundtrip_preserves_gate_operations_represented_by_the_fixture() {
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 qubit[2] q;
 
@@ -919,54 +769,28 @@ h q[0];
 x q[1];
 cx q[0], q[1];
 rz(0.25) q[0];
-"#;
+";
 
-    let first = import_openqasm(
-        source,
-    );
+    let first = import_openqasm(source);
 
-    assert_valid_circuit(
-        &first,
-    );
+    assert_valid_circuit(&first);
 
-    let exported = export_openqasm(
-        &first,
-    );
+    let exported = export_openqasm(&first);
 
-    assert!(
-        exported.contains("h"),
-        "H operation must survive export",
-    );
+    assert!(exported.contains('h'), "H operation must survive export");
 
-    assert!(
-        exported.contains("x"),
-        "X operation must survive export",
-    );
+    assert!(exported.contains('x'), "X operation must survive export");
 
-    assert!(
-        exported.contains("cx"),
-        "CX operation must survive export",
-    );
+    assert!(exported.contains("cx"), "CX operation must survive export");
 
-    assert!(
-        exported.contains("rz"),
-        "RZ operation must survive export",
-    );
+    assert!(exported.contains("rz"), "RZ operation must survive export");
 
-    let second = import_openqasm(
-        &exported,
-    );
+    let second = import_openqasm(&exported);
 
-    assert_valid_circuit(
-        &second,
-    );
+    assert_valid_circuit(&second);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 }
-
 
 // =============================================================================
 // Measurement preservation
@@ -976,13 +800,9 @@ rz(0.25) q[0];
 fn roundtrip_does_not_invent_measurements() {
     let source = single_qubit_openqasm_31();
 
-    let first = import_openqasm(
-        source,
-    );
+    let first = import_openqasm(source);
 
-    let exported = export_openqasm(
-        &first,
-    );
+    let exported = export_openqasm(&first);
 
     assert!(
         !exported.contains("measure"),
@@ -994,29 +814,19 @@ fn roundtrip_does_not_invent_measurements() {
 fn roundtrip_does_not_drop_existing_measurements() {
     let source = measurement_openqasm_31();
 
-    let first = import_openqasm(
-        source,
-    );
+    let first = import_openqasm(source);
 
-    let exported = export_openqasm(
-        &first,
-    );
+    let exported = export_openqasm(&first);
 
     assert!(
         exported.contains("measure"),
         "existing measurements must remain representable",
     );
 
-    let second = import_openqasm(
-        &exported,
-    );
+    let second = import_openqasm(&exported);
 
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 }
-
 
 // =============================================================================
 // Public API independence
@@ -1044,19 +854,13 @@ fn roundtrip_can_be_performed_without_openqasm_private_modules() {
 
     let circuit = output.circuit();
 
-    let exporter = OpenQasmExporter::production()
-        .expect("production exporter must construct");
+    let exporter = OpenQasmExporter::production().expect("production exporter must construct");
 
     let artifact = exporter
-        .export(
-            circuit,
-            &ExportOptions::default(),
-        )
+        .export(circuit, &ExportOptions::default())
         .expect("fixture must export");
 
-    let text = artifact
-        .as_text()
-        .expect("OpenQASM artifact must be text");
+    let text = artifact.as_text().expect("OpenQASM artifact must be text");
 
     let second = importer
         .import(make_input(text))
@@ -1069,7 +873,6 @@ fn roundtrip_can_be_performed_without_openqasm_private_modules() {
     );
 }
 
-
 // =============================================================================
 // Completion contract
 // =============================================================================
@@ -1078,25 +881,15 @@ fn roundtrip_can_be_performed_without_openqasm_private_modules() {
 fn production_roundtrip_contract_is_semantic_not_textual() {
     let source = basic_openqasm_31();
 
-    let first = import_openqasm(
-        source,
-    );
+    let first = import_openqasm(source);
 
-    let exported = export_openqasm(
-        &first,
-    );
+    let exported = export_openqasm(&first);
 
-    let second = import_openqasm(
-        &exported,
-    );
+    let second = import_openqasm(&exported);
 
-    assert_valid_circuit(
-        &first,
-    );
+    assert_valid_circuit(&first);
 
-    assert_valid_circuit(
-        &second,
-    );
+    assert_valid_circuit(&second);
 
     /*
      * The exact source text is intentionally not compared with `source`.
@@ -1105,10 +898,7 @@ fn production_roundtrip_contract_is_semantic_not_textual() {
      * correctness condition is semantic preservation plus deterministic
      * serialization, both of which are tested independently above.
      */
-    assert_semantically_equal(
-        &first,
-        &second,
-    );
+    assert_semantically_equal(&first, &second);
 
     assert!(
         exported.starts_with("OPENQASM 3.1;\n"),

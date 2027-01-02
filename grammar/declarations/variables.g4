@@ -157,7 +157,7 @@ variableDeclaration
  * Those would violate the target-independent language boundary.
  */
 variableBindingKind
-    : LET
+    : LET MUT?
     | VAR
     ;
 
@@ -228,7 +228,7 @@ variableInitializer
  * without duplicating variable syntax.
  */
 declarationTerminator
-    : SEMI
+    : SEMICOLON
     ;
 
 

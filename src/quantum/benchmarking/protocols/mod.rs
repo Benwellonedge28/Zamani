@@ -546,8 +546,9 @@ pub const PROTOCOL_IDS: &[&str] = &[
 ///
 /// This operation is allocation-free, deterministic, and side-effect-free.
 #[inline]
+#[must_use]
 pub fn is_known_protocol_id(id: &str) -> bool {
-    PROTOCOL_IDS.iter().any(|candidate| *candidate == id)
+    PROTOCOL_IDS.contains(&id)
 }
 
 // =============================================================================
@@ -621,45 +622,16 @@ pub mod tomography;
 /// implementation types remain under their owning protocol module.
 pub mod prelude {
     pub use super::{
-        coherence,
-        crosstalk,
-        cycle_benchmarking,
-        drift,
-        gate_fidelity,
-        interleaved_rb,
-        layer_fidelity,
-        leakage_rb,
-        mirror,
-        process_fidelity,
-        purity_rb,
-        quantum_volume,
-        randomized_benchmarking,
-        random_circuit_sampling,
-        simultaneous_rb,
-        spam,
-        tomography,
-        xeb,
+        coherence, crosstalk, cycle_benchmarking, drift, gate_fidelity, interleaved_rb,
+        layer_fidelity, leakage_rb, mirror, process_fidelity, purity_rb, quantum_volume,
+        random_circuit_sampling, randomized_benchmarking, simultaneous_rb, spam, tomography, xeb,
     };
 
     pub use super::{
-        ID_COHERENCE,
-        ID_CROSSTALK,
-        ID_CYCLE_BENCHMARKING,
-        ID_DRIFT,
-        ID_GATE_FIDELITY,
-        ID_INTERLEAVED_RB,
-        ID_LAYER_FIDELITY,
-        ID_LEAKAGE_RB,
-        ID_MIRROR,
-        ID_PROCESS_FIDELITY,
-        ID_PURITY_RB,
-        ID_QUANTUM_VOLUME,
-        ID_RANDOMIZED_BENCHMARKING,
-        ID_RANDOM_CIRCUIT_SAMPLING,
-        ID_SIMULTANEOUS_RB,
-        ID_SPAM,
-        ID_TOMOGRAPHY,
-        ID_XEB,
+        ID_COHERENCE, ID_CROSSTALK, ID_CYCLE_BENCHMARKING, ID_DRIFT, ID_GATE_FIDELITY,
+        ID_INTERLEAVED_RB, ID_LAYER_FIDELITY, ID_LEAKAGE_RB, ID_MIRROR, ID_PROCESS_FIDELITY,
+        ID_PURITY_RB, ID_QUANTUM_VOLUME, ID_RANDOMIZED_BENCHMARKING, ID_RANDOM_CIRCUIT_SAMPLING,
+        ID_SIMULTANEOUS_RB, ID_SPAM, ID_TOMOGRAPHY, ID_XEB,
     };
 }
 
@@ -710,10 +682,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            PROTOCOLS_MODULE_ID,
-            "zamani.quantum.benchmarking.protocols"
-        );
+        assert_eq!(PROTOCOLS_MODULE_ID, "zamani.quantum.benchmarking.protocols");
         assert_eq!(PROTOCOLS_MODULE_VERSION, "1.0.0");
     }
 }

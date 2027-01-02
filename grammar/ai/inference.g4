@@ -909,6 +909,12 @@
  * The `@infer` form is supported because `INFER` is already a canonical
  * lexical keyword and therefore remains unambiguous.
  */
+parser grammar Inference;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 inferenceConstruct
     : inferenceDeclaration
     | inferenceInvocation

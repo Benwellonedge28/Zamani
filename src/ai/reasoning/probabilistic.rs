@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -185,12 +184,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -198,12 +192,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn probabilistic_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn probabilistic_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -225,15 +215,7 @@ fn probabilistic_error(
 /// - `probability.posterior`
 /// - `statistics.likelihood`
 /// - `extension.custom_distribution`
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbabilisticName {
     namespace: String,
     name: String,
@@ -244,20 +226,14 @@ impl ProbabilisticName {
     ///
     /// Components must be nonempty and must not contain control characters.
     /// Whitespace is not silently normalized.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> AiResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
         validate_name_component("namespace", &namespace)?;
         validate_name_component("name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the namespace.
@@ -280,23 +256,12 @@ impl ProbabilisticName {
 }
 
 impl fmt::Display for ProbabilisticName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
-fn validate_name_component(
-    component: &'static str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_name_component(component: &'static str, value: &str) -> AiResult<()> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(probabilistic_error(
             AiErrorKind::InvalidInput,
@@ -320,16 +285,7 @@ fn validate_name_component(
 ///
 /// Existence and expression-node classification must be verified against the
 /// AST associated with the current compilation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbabilisticExpressionRef {
     node_id: NodeId,
 }
@@ -354,16 +310,7 @@ impl ProbabilisticExpressionRef {
 ///
 /// The referenced node must belong to the current AST and must represent a
 /// probabilistic construct.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbabilisticConstructRef {
     node_id: NodeId,
 }
@@ -393,16 +340,7 @@ impl ProbabilisticConstructRef {
 ///
 /// This enum describes source intent. It does not implement the
 /// mathematical or numerical operation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum ProbabilisticConstructKind {
     /// General probabilistic declaration.
@@ -453,16 +391,7 @@ pub enum ProbabilisticConstructKind {
 ///
 /// These roles provide structural context for adapters and diagnostics.
 /// They do not replace semantic type checking.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum ProbabilisticExpressionRole {
     /// General probabilistic declaration initializer.
@@ -586,16 +515,7 @@ impl ProbabilisticOperation {
 /// Evidence ownership and evidence validation belong to the dedicated
 /// reasoning evidence subsystem. This wrapper is only an integration
 /// reference; it does not implement evidence storage.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbabilisticEvidenceRef {
     node_id: NodeId,
 }
@@ -618,16 +538,7 @@ impl ProbabilisticEvidenceRef {
 ///
 /// Uncertainty representation and propagation belong to the dedicated
 /// uncertainty subsystem. This wrapper does not implement either.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ProbabilisticUncertaintyRef {
     node_id: NodeId,
 }
@@ -675,10 +586,7 @@ impl ProbabilisticConstruct {
     /// Construct a probabilistic descriptor.
     ///
     /// Structural correctness is checked by `ProbabilisticProgram::validate`.
-    pub fn new(
-        source_node: NodeId,
-        kind: ProbabilisticConstructKind,
-    ) -> Self {
+    pub fn new(source_node: NodeId, kind: ProbabilisticConstructKind) -> Self {
         Self {
             source_node,
             kind,
@@ -692,50 +600,35 @@ impl ProbabilisticConstruct {
 
     /// Add an expression reference with its declared role.
     #[must_use]
-    pub fn with_expression(
-        mut self,
-        expression: ProbabilisticExpression,
-    ) -> Self {
+    pub fn with_expression(mut self, expression: ProbabilisticExpression) -> Self {
         self.expressions.push(expression);
         self
     }
 
     /// Add a nested probabilistic construct reference.
     #[must_use]
-    pub fn with_member(
-        mut self,
-        member: ProbabilisticConstructRef,
-    ) -> Self {
+    pub fn with_member(mut self, member: ProbabilisticConstructRef) -> Self {
         self.members.push(member);
         self
     }
 
     /// Add an evidence reference.
     #[must_use]
-    pub fn with_evidence(
-        mut self,
-        evidence: ProbabilisticEvidenceRef,
-    ) -> Self {
+    pub fn with_evidence(mut self, evidence: ProbabilisticEvidenceRef) -> Self {
         self.evidence.push(evidence);
         self
     }
 
     /// Add an uncertainty reference.
     #[must_use]
-    pub fn with_uncertainty(
-        mut self,
-        uncertainty: ProbabilisticUncertaintyRef,
-    ) -> Self {
+    pub fn with_uncertainty(mut self, uncertainty: ProbabilisticUncertaintyRef) -> Self {
         self.uncertainty.push(uncertainty);
         self
     }
 
     /// Associate an extensible probabilistic operation.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: ProbabilisticOperation,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: ProbabilisticOperation) -> Self {
         self.operation = Some(operation);
         self
     }
@@ -811,9 +704,7 @@ impl ProbabilisticProgram {
 
     /// Construct a program from supplied descriptors.
     #[must_use]
-    pub fn from_constructs(
-        constructs: Vec<ProbabilisticConstruct>,
-    ) -> Self {
+    pub fn from_constructs(constructs: Vec<ProbabilisticConstruct>) -> Self {
         Self { constructs }
     }
 
@@ -821,10 +712,7 @@ impl ProbabilisticProgram {
     ///
     /// This method does not perform semantic validation. Call `validate`
     /// against the canonical AST before semantic lowering.
-    pub fn add_construct(
-        &mut self,
-        construct: ProbabilisticConstruct,
-    ) {
+    pub fn add_construct(&mut self, construct: ProbabilisticConstruct) {
         self.constructs.push(construct);
     }
 
@@ -870,22 +758,15 @@ impl ProbabilisticProgram {
         let mut construct_ids = BTreeSet::new();
 
         for construct in &self.constructs {
-            register_construct(
-                &mut construct_ids,
-                construct.source_node,
-            )?;
+            register_construct(&mut construct_ids, construct.source_node)?;
 
-            if !resolver.is_probabilistic_construct_node(
-                construct.source_node,
-                construct.kind,
-            ) {
+            if !resolver.is_probabilistic_construct_node(construct.source_node, construct.kind) {
                 return Err(probabilistic_error(
                     AiErrorKind::InvalidInput,
                     format!(
                         "AST node {} is not a valid probabilistic construct \
                          of kind {:?}",
-                        construct.source_node,
-                        construct.kind
+                        construct.source_node, construct.kind
                     ),
                 ));
             }
@@ -893,11 +774,7 @@ impl ProbabilisticProgram {
             report.record_construct()?;
 
             for expression in &construct.expressions {
-                validate_expression(
-                    resolver,
-                    expression.reference,
-                    &mut report,
-                )?;
+                validate_expression(resolver, expression.reference, &mut report)?;
             }
 
             for member in &construct.members {
@@ -915,16 +792,14 @@ impl ProbabilisticProgram {
                 if !resolver.is_probabilistic_construct_node(
                     member.node_id,
                     ProbabilisticConstructKind::Region,
-                ) && !resolver.is_any_probabilistic_construct_node(
-                    member.node_id,
-                ) {
+                ) && !resolver.is_any_probabilistic_construct_node(member.node_id)
+                {
                     return Err(probabilistic_error(
                         AiErrorKind::InvalidInput,
                         format!(
                             "AST node {} is not a probabilistic construct \
                              referenced by construct {}",
-                            member.node_id,
-                            construct.source_node
+                            member.node_id, construct.source_node
                         ),
                     ));
                 }
@@ -993,76 +868,43 @@ pub trait ProbabilisticNodeResolver {
     ///
     /// Implementations should override this method when the AST distinguishes
     /// construct categories independently of the requested kind.
-    fn is_any_probabilistic_construct_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool {
-        self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Declaration,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::RandomVariable,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Distribution,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Sample,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Observation,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Conditioning,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Prior,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Posterior,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Likelihood,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Inference,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Region,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Contract,
-        ) || self.is_probabilistic_construct_node(
-            node_id,
-            ProbabilisticConstructKind::Extension,
-        )
+    fn is_any_probabilistic_construct_node(&self, node_id: NodeId) -> bool {
+        self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Declaration)
+            || self.is_probabilistic_construct_node(
+                node_id,
+                ProbabilisticConstructKind::RandomVariable,
+            )
+            || self
+                .is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Distribution)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Sample)
+            || self
+                .is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Observation)
+            || self
+                .is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Conditioning)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Prior)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Posterior)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Likelihood)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Inference)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Region)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Contract)
+            || self.is_probabilistic_construct_node(node_id, ProbabilisticConstructKind::Extension)
     }
 
     /// Return true only if this node exists and represents a canonical
     /// expression node.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 
     /// Return true only if this node exists and represents an evidence
     /// construct recognized by the canonical AST adapter.
     ///
     /// This is an AST classification contract, not evidence validation.
-    fn is_evidence_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_evidence_node(&self, node_id: NodeId) -> bool;
 
     /// Return true only if this node exists and represents an uncertainty
     /// construct recognized by the canonical AST adapter.
     ///
     /// This is an AST classification contract, not uncertainty validation.
-    fn is_uncertainty_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_uncertainty_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -1085,10 +927,7 @@ pub struct ProbabilisticValidationReport {
 }
 
 impl ProbabilisticValidationReport {
-    fn increment(
-        counter: &mut usize,
-        description: &'static str,
-    ) -> AiResult<()> {
+    fn increment(counter: &mut usize, description: &'static str) -> AiResult<()> {
         *counter = counter.checked_add(1).ok_or_else(|| {
             probabilistic_error(
                 AiErrorKind::ResourceExhausted,
@@ -1103,17 +942,11 @@ impl ProbabilisticValidationReport {
     }
 
     fn record_construct(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.constructs_checked,
-            "construct",
-        )
+        Self::increment(&mut self.constructs_checked, "construct")
     }
 
     fn record_expression(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.expressions_checked,
-            "expression",
-        )
+        Self::increment(&mut self.expressions_checked, "expression")
     }
 
     fn record_construct_reference(&mut self) -> AiResult<()> {
@@ -1124,10 +957,7 @@ impl ProbabilisticValidationReport {
     }
 
     fn record_evidence_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.evidence_references_checked,
-            "evidence-reference",
-        )
+        Self::increment(&mut self.evidence_references_checked, "evidence-reference")
     }
 
     fn record_uncertainty_reference(&mut self) -> AiResult<()> {
@@ -1178,10 +1008,7 @@ impl ProbabilisticValidationReport {
 // STRUCTURAL VALIDATION HELPERS
 // ============================================================================
 
-fn register_construct(
-    registered: &mut BTreeSet<NodeId>,
-    source_node: NodeId,
-) -> AiResult<()> {
+fn register_construct(registered: &mut BTreeSet<NodeId>, source_node: NodeId) -> AiResult<()> {
     if !registered.insert(source_node) {
         return Err(probabilistic_error(
             AiErrorKind::InvalidInput,
@@ -1205,10 +1032,7 @@ fn validate_expression<R: ProbabilisticNodeResolver>(
     if !resolver.is_expression_node(node_id) {
         return Err(probabilistic_error(
             AiErrorKind::InvalidInput,
-            format!(
-                "AST node {} is not a valid canonical expression",
-                node_id
-            ),
+            format!("AST node {} is not a valid canonical expression", node_id),
         ));
     }
 
@@ -1270,31 +1094,19 @@ mod tests {
             self.constructs.contains(&node_id)
         }
 
-        fn is_any_probabilistic_construct_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_any_probabilistic_construct_node(&self, node_id: NodeId) -> bool {
             self.constructs.contains(&node_id)
         }
 
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
 
-        fn is_evidence_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_evidence_node(&self, node_id: NodeId) -> bool {
             self.evidence.contains(&node_id)
         }
 
-        fn is_uncertainty_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_uncertainty_node(&self, node_id: NodeId) -> bool {
             self.uncertainty.contains(&node_id)
         }
     }
@@ -1303,14 +1115,8 @@ mod tests {
         NodeId::new(value).expect("test node identity must be nonzero")
     }
 
-    fn expression(
-        value: u64,
-        role: ProbabilisticExpressionRole,
-    ) -> ProbabilisticExpression {
-        ProbabilisticExpression::new(
-            role,
-            ProbabilisticExpressionRef::new(node(value)),
-        )
+    fn expression(value: u64, role: ProbabilisticExpressionRole) -> ProbabilisticExpression {
+        ProbabilisticExpression::new(role, ProbabilisticExpressionRef::new(node(value)))
     }
 
     #[test]
@@ -1323,11 +1129,7 @@ mod tests {
 
     #[test]
     fn qualified_names_are_validated() {
-        let name = ProbabilisticName::new(
-            "probability",
-            "normal",
-        )
-        .unwrap();
+        let name = ProbabilisticName::new("probability", "normal").unwrap();
 
         assert_eq!(name.namespace(), "probability");
         assert_eq!(name.name(), "normal");
@@ -1336,24 +1138,14 @@ mod tests {
 
     #[test]
     fn rejects_empty_name_components() {
-        assert!(
-            ProbabilisticName::new("", "normal").is_err()
-        );
+        assert!(ProbabilisticName::new("", "normal").is_err());
 
-        assert!(
-            ProbabilisticName::new("probability", "").is_err()
-        );
+        assert!(ProbabilisticName::new("probability", "").is_err());
     }
 
     #[test]
     fn rejects_control_characters_in_names() {
-        assert!(
-            ProbabilisticName::new(
-                "probability\n",
-                "normal"
-            )
-            .is_err()
-        );
+        assert!(ProbabilisticName::new("probability\n", "normal").is_err());
     }
 
     #[test]
@@ -1361,18 +1153,14 @@ mod tests {
         let source = node(1);
         let initializer = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Declaration,
-                )
-                .with_expression(expression(
-                    initializer.get(),
-                    ProbabilisticExpressionRole::Initializer,
-                )),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Declaration,
+        )
+        .with_expression(expression(
+            initializer.get(),
+            ProbabilisticExpressionRole::Initializer,
+        ))]);
 
         let resolver = MockResolver::new()
             .with_construct(source)
@@ -1389,14 +1177,10 @@ mod tests {
     fn rejects_unknown_source_construct() {
         let source = node(1);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::RandomVariable,
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::RandomVariable,
+        )]);
 
         let resolver = MockResolver::new();
 
@@ -1408,21 +1192,16 @@ mod tests {
         let source = node(1);
         let missing_expression = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Sample,
-                )
-                .with_expression(expression(
-                    missing_expression.get(),
-                    ProbabilisticExpressionRole::SampleSubject,
-                )),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Sample,
+        )
+        .with_expression(expression(
+            missing_expression.get(),
+            ProbabilisticExpressionRole::SampleSubject,
+        ))]);
 
-        let resolver = MockResolver::new()
-            .with_construct(source);
+        let resolver = MockResolver::new().with_construct(source);
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1431,21 +1210,12 @@ mod tests {
     fn rejects_duplicate_construct_source_identities() {
         let source = node(1);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Declaration,
-                ),
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Observation,
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![
+            ProbabilisticConstruct::new(source, ProbabilisticConstructKind::Declaration),
+            ProbabilisticConstruct::new(source, ProbabilisticConstructKind::Observation),
+        ]);
 
-        let resolver = MockResolver::new()
-            .with_construct(source);
+        let resolver = MockResolver::new().with_construct(source);
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1456,20 +1226,12 @@ mod tests {
         let evidence = node(2);
         let uncertainty = node(3);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Inference,
-                )
-                .with_evidence(
-                    ProbabilisticEvidenceRef::new(evidence),
-                )
-                .with_uncertainty(
-                    ProbabilisticUncertaintyRef::new(uncertainty),
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Inference,
+        )
+        .with_evidence(ProbabilisticEvidenceRef::new(evidence))
+        .with_uncertainty(ProbabilisticUncertaintyRef::new(uncertainty))]);
 
         let resolver = MockResolver::new()
             .with_construct(source)
@@ -1487,20 +1249,13 @@ mod tests {
         let source = node(1);
         let evidence = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Observation,
-                )
-                .with_evidence(
-                    ProbabilisticEvidenceRef::new(evidence),
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Observation,
+        )
+        .with_evidence(ProbabilisticEvidenceRef::new(evidence))]);
 
-        let resolver = MockResolver::new()
-            .with_construct(source);
+        let resolver = MockResolver::new().with_construct(source);
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1510,20 +1265,13 @@ mod tests {
         let source = node(1);
         let uncertainty = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Inference,
-                )
-                .with_uncertainty(
-                    ProbabilisticUncertaintyRef::new(uncertainty),
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Inference,
+        )
+        .with_uncertainty(ProbabilisticUncertaintyRef::new(uncertainty))]);
 
-        let resolver = MockResolver::new()
-            .with_construct(source);
+        let resolver = MockResolver::new().with_construct(source);
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1532,20 +1280,13 @@ mod tests {
     fn rejects_direct_self_membership() {
         let source = node(1);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    source,
-                    ProbabilisticConstructKind::Region,
-                )
-                .with_member(
-                    ProbabilisticConstructRef::new(source),
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![ProbabilisticConstruct::new(
+            source,
+            ProbabilisticConstructKind::Region,
+        )
+        .with_member(ProbabilisticConstructRef::new(source))]);
 
-        let resolver = MockResolver::new()
-            .with_construct(source);
+        let resolver = MockResolver::new().with_construct(source);
 
         assert!(program.validate(&resolver).is_err());
     }
@@ -1555,21 +1296,11 @@ mod tests {
         let region = node(1);
         let member = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    region,
-                    ProbabilisticConstructKind::Region,
-                )
-                .with_member(
-                    ProbabilisticConstructRef::new(member),
-                ),
-                ProbabilisticConstruct::new(
-                    member,
-                    ProbabilisticConstructKind::RandomVariable,
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![
+            ProbabilisticConstruct::new(region, ProbabilisticConstructKind::Region)
+                .with_member(ProbabilisticConstructRef::new(member)),
+            ProbabilisticConstruct::new(member, ProbabilisticConstructKind::RandomVariable),
+        ]);
 
         let resolver = MockResolver::new()
             .with_construct(region)
@@ -1583,19 +1314,12 @@ mod tests {
 
     #[test]
     fn supports_extension_defined_operations() {
-        let name = ProbabilisticName::new(
-            "extension",
-            "custom_inference",
-        )
-        .unwrap();
+        let name = ProbabilisticName::new("extension", "custom_inference").unwrap();
 
         let operation = ProbabilisticOperation::new(name);
 
-        let construct = ProbabilisticConstruct::new(
-            node(1),
-            ProbabilisticConstructKind::Extension,
-        )
-        .with_operation(operation);
+        let construct = ProbabilisticConstruct::new(node(1), ProbabilisticConstructKind::Extension)
+            .with_operation(operation);
 
         assert_eq!(
             construct.operation().unwrap().name().qualified(),
@@ -1608,18 +1332,10 @@ mod tests {
         let first = node(1);
         let second = node(2);
 
-        let program = ProbabilisticProgram::from_constructs(
-            vec![
-                ProbabilisticConstruct::new(
-                    first,
-                    ProbabilisticConstructKind::Prior,
-                ),
-                ProbabilisticConstruct::new(
-                    second,
-                    ProbabilisticConstructKind::Posterior,
-                ),
-            ],
-        );
+        let program = ProbabilisticProgram::from_constructs(vec![
+            ProbabilisticConstruct::new(first, ProbabilisticConstructKind::Prior),
+            ProbabilisticConstruct::new(second, ProbabilisticConstructKind::Posterior),
+        ]);
 
         assert_eq!(program.constructs()[0].source_node(), first);
         assert_eq!(program.constructs()[1].source_node(), second);

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -167,19 +166,14 @@ use crate::stdlib::error::{Error, ErrorKind, Result};
 const COMPONENT: &str = "stdlib.foundation.strings";
 
 fn invalid_input(message: impl Into<String>) -> Error {
-    Error::new(ErrorKind::InvalidInput, message)
-        .with_component(COMPONENT)
+    Error::new(ErrorKind::InvalidInput, message).with_component(COMPONENT)
 }
 
 fn invalid_data(message: impl Into<String>) -> Error {
-    Error::new(ErrorKind::InvalidData, message)
-        .with_component(COMPONENT)
+    Error::new(ErrorKind::InvalidData, message).with_component(COMPONENT)
 }
 
-fn allocation_error(
-    operation: &'static str,
-    source: std::collections::TryReserveError,
-) -> Error {
+fn allocation_error(operation: &'static str, source: std::collections::TryReserveError) -> Error {
     Error::new(
         ErrorKind::ResourceUnavailable,
         "Unable to reserve memory for string operation",
@@ -286,15 +280,9 @@ impl<'a> StringView<'a> {
     ///
     /// Returns an error when either offset is invalid or the
     /// requested range is reversed.
-    pub fn slice(
-        self,
-        start: Utf8ByteOffset,
-        end: Utf8ByteOffset,
-    ) -> Result<&'a str> {
+    pub fn slice(self, start: Utf8ByteOffset, end: Utf8ByteOffset) -> Result<&'a str> {
         if start.0 > end.0 {
-            return Err(invalid_input(
-                "String slice start exceeds its end",
-            ));
+            return Err(invalid_input("String slice start exceeds its end"));
         }
 
         self.value
@@ -392,10 +380,7 @@ impl ZamaniString {
 
         value
             .try_reserve_exact(capacity)
-            .map_err(|error| allocation_error(
-                "try_with_capacity",
-                error,
-            ))?;
+            .map_err(|error| allocation_error("try_with_capacity", error))?;
 
         Ok(Self { value })
     }
@@ -462,10 +447,7 @@ impl ZamaniString {
     pub fn try_reserve(&mut self, additional: usize) -> Result<()> {
         self.value
             .try_reserve(additional)
-            .map_err(|error| allocation_error(
-                "try_reserve",
-                error,
-            ))
+            .map_err(|error| allocation_error("try_reserve", error))
     }
 
     /// Requests exact additional capacity.
@@ -473,16 +455,10 @@ impl ZamaniString {
     /// # Errors
     ///
     /// Returns a structured error if reservation fails.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<()> {
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<()> {
         self.value
             .try_reserve_exact(additional)
-            .map_err(|error| allocation_error(
-                "try_reserve_exact",
-                error,
-            ))
+            .map_err(|error| allocation_error("try_reserve_exact", error))
     }
 
     /// Appends a UTF-8 string.
@@ -548,11 +524,9 @@ impl ZamaniString {
         T: FromStr,
         T::Err: fmt::Display,
     {
-        self.value.parse::<T>().map_err(|error| {
-            invalid_input(format!(
-                "String parsing failed: {error}"
-            ))
-        })
+        self.value
+            .parse::<T>()
+            .map_err(|error| invalid_input(format!("String parsing failed: {error}")))
     }
 
     /// Constructs a string from a validated UTF-8 byte vector.
@@ -565,11 +539,7 @@ impl ZamaniString {
     pub fn from_utf8(bytes: Vec<u8>) -> Result<Self> {
         String::from_utf8(bytes)
             .map(|value| Self { value })
-            .map_err(|error| {
-                invalid_data(format!(
-                    "Invalid UTF-8 input: {error}"
-                ))
-            })
+            .map_err(|error| invalid_data(format!("Invalid UTF-8 input: {error}")))
     }
 }
 
@@ -649,10 +619,7 @@ impl StringBuilder {
 
         value
             .try_reserve_exact(capacity)
-            .map_err(|error| allocation_error(
-                "builder_try_with_capacity",
-                error,
-            ))?;
+            .map_err(|error| allocation_error("builder_try_with_capacity", error))?;
 
         Ok(Self { value })
     }
@@ -683,10 +650,7 @@ impl StringBuilder {
     pub fn push_str(&mut self, value: &str) -> Result<&mut Self> {
         self.value
             .try_reserve(value.len())
-            .map_err(|error| allocation_error(
-                "builder_push_str",
-                error,
-            ))?;
+            .map_err(|error| allocation_error("builder_push_str", error))?;
 
         self.value.push_str(value);
 
@@ -701,10 +665,7 @@ impl StringBuilder {
     pub fn push(&mut self, value: char) -> Result<&mut Self> {
         self.value
             .try_reserve(value.len_utf8())
-            .map_err(|error| allocation_error(
-                "builder_push",
-                error,
-            ))?;
+            .map_err(|error| allocation_error("builder_push", error))?;
 
         self.value.push(value);
 
@@ -728,10 +689,7 @@ impl StringBuilder {
     /// # Errors
     ///
     /// Returns an error if formatting or capacity reservation fails.
-    pub fn push_display<T: fmt::Display>(
-        &mut self,
-        value: &T,
-    ) -> Result<&mut Self> {
+    pub fn push_display<T: fmt::Display>(&mut self, value: &T) -> Result<&mut Self> {
         let formatted = value.to_string();
         self.push_str(&formatted)
     }
@@ -741,10 +699,7 @@ impl StringBuilder {
     /// # Errors
     ///
     /// Returns an error if formatting or capacity reservation fails.
-    pub fn push_debug<T: fmt::Debug>(
-        &mut self,
-        value: &T,
-    ) -> Result<&mut Self> {
+    pub fn push_debug<T: fmt::Debug>(&mut self, value: &T) -> Result<&mut Self> {
         let formatted = format!("{value:?}");
         self.push_str(&formatted)
     }
@@ -813,11 +768,9 @@ where
     T: FromStr,
     T::Err: fmt::Display,
 {
-    value.parse::<T>().map_err(|error| {
-        invalid_input(format!(
-            "Unable to parse string value: {error}"
-        ))
-    })
+    value
+        .parse::<T>()
+        .map_err(|error| invalid_input(format!("Unable to parse string value: {error}")))
 }
 
 // ============================================================================
@@ -865,10 +818,7 @@ where
 pub fn decode_zamani_literal(source: &str) -> Result<ZamaniString> {
     let bytes = source.as_bytes();
 
-    if bytes.len() < 2
-        || bytes.first() != Some(&b'"')
-        || bytes.last() != Some(&b'"')
-    {
+    if bytes.len() < 2 || bytes.first() != Some(&b'"') || bytes.last() != Some(&b'"') {
         return Err(invalid_data(
             "Expected a complete double-quoted Zamani string literal",
         ));
@@ -891,9 +841,9 @@ pub fn decode_zamani_literal(source: &str) -> Result<ZamaniString> {
             continue;
         }
 
-        let escaped = characters.next().ok_or_else(|| {
-            invalid_data("Incomplete string escape sequence")
-        })?;
+        let escaped = characters
+            .next()
+            .ok_or_else(|| invalid_data("Incomplete string escape sequence"))?;
 
         match escaped {
             '\'' => builder.push('\'')?,
@@ -931,38 +881,34 @@ pub fn decode_zamani_literal(source: &str) -> Result<ZamaniString> {
 /// Braced escapes have no arbitrary digit-count ceiling.
 ///
 /// Numerical overflow is detected explicitly.
-fn decode_unicode_escape(
-    characters: &mut impl Iterator<Item = char>,
-) -> Result<char> {
-    let first = characters.next().ok_or_else(|| {
-        invalid_data("Incomplete Unicode escape")
-    })?;
+fn decode_unicode_escape(characters: &mut impl Iterator<Item = char>) -> Result<char> {
+    let first = characters
+        .next()
+        .ok_or_else(|| invalid_data("Incomplete Unicode escape"))?;
 
     let code_point = if first == '{' {
         let mut value: u32 = 0;
         let mut found_digit = false;
 
         loop {
-            let character = characters.next().ok_or_else(|| {
-                invalid_data("Unterminated braced Unicode escape")
-            })?;
+            let character = characters
+                .next()
+                .ok_or_else(|| invalid_data("Unterminated braced Unicode escape"))?;
 
             if character == '}' {
                 break;
             }
 
-            let digit = character.to_digit(16).ok_or_else(|| {
-                invalid_data("Invalid hexadecimal digit in Unicode escape")
-            })?;
+            let digit = character
+                .to_digit(16)
+                .ok_or_else(|| invalid_data("Invalid hexadecimal digit in Unicode escape"))?;
 
             found_digit = true;
 
             value = value
                 .checked_mul(16)
                 .and_then(|current| current.checked_add(digit))
-                .ok_or_else(|| {
-                    invalid_data("Unicode escape value overflow")
-                })?;
+                .ok_or_else(|| invalid_data("Unicode escape value overflow"))?;
         }
 
         if !found_digit {
@@ -973,18 +919,18 @@ fn decode_unicode_escape(
 
         value
     } else {
-        let mut value = first.to_digit(16).ok_or_else(|| {
-            invalid_data("Invalid hexadecimal digit in Unicode escape")
-        })?;
+        let mut value = first
+            .to_digit(16)
+            .ok_or_else(|| invalid_data("Invalid hexadecimal digit in Unicode escape"))?;
 
         for _ in 0..3 {
-            let character = characters.next().ok_or_else(|| {
-                invalid_data("Incomplete four-digit Unicode escape")
-            })?;
+            let character = characters
+                .next()
+                .ok_or_else(|| invalid_data("Incomplete four-digit Unicode escape"))?;
 
-            let digit = character.to_digit(16).ok_or_else(|| {
-                invalid_data("Invalid hexadecimal digit in Unicode escape")
-            })?;
+            let digit = character
+                .to_digit(16)
+                .ok_or_else(|| invalid_data("Invalid hexadecimal digit in Unicode escape"))?;
 
             value = value * 16 + digit;
         }
@@ -1029,9 +975,7 @@ pub fn unicode_scalars(value: &str) -> std::str::Chars<'_> {
 }
 
 /// Returns an iterator over Unicode scalars and their byte positions.
-pub fn unicode_scalar_indices(
-    value: &str,
-) -> std::str::CharIndices<'_> {
+pub fn unicode_scalar_indices(value: &str) -> std::str::CharIndices<'_> {
     value.char_indices()
 }
 
@@ -1248,10 +1192,7 @@ mod tests {
 
     #[test]
     fn zamani_escape_sequences_decode() {
-        let value = decode_zamani_literal(
-            r#""\' \" \\ \b \f \n \r \t \v \0""#,
-        )
-        .unwrap();
+        let value = decode_zamani_literal(r#""\' \" \\ \b \f \n \r \t \v \0""#).unwrap();
 
         assert_eq!(
             value.as_str(),

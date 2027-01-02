@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -132,7 +131,7 @@ pub struct FunctionValue {
 impl FunctionValue {
     /// Construct a callable reference without asserting semantic validity.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         target: CallableTarget,
         signature: TypeRef,
         type_arguments: Vec<TypeArgument>,
@@ -147,7 +146,7 @@ impl FunctionValue {
     /// Construct a reference to a function declared in the current
     /// compilation identity space.
     #[must_use]
-    pub fn direct(
+    pub const fn direct(
         function: FunctionId,
         symbol: Option<SymbolId>,
         signature: TypeRef,
@@ -164,19 +163,15 @@ impl FunctionValue {
     /// The verifier must establish that the referenced value exists, is
     /// callable, and has a compatible signature.
     #[must_use]
-    pub fn indirect(value: ValueId, signature: TypeRef) -> Self {
-        Self::new(
-            CallableTarget::Indirect { value },
-            signature,
-            Vec::new(),
-        )
+    pub const fn indirect(value: ValueId, signature: TypeRef) -> Self {
+        Self::new(CallableTarget::Indirect { value }, signature, Vec::new())
     }
 
     /// Construct a reference to a callable supplied by an extension.
     ///
     /// This constructor does not register or authorize the extension.
     #[must_use]
-    pub fn extension(
+    pub const fn extension(
         dialect: QualifiedName,
         callable: QualifiedName,
         signature: TypeRef,
@@ -231,6 +226,10 @@ impl FunctionValue {
     ///
     /// This does not resolve the signature, prove callability, or check
     /// generic argument compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionValueValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), FunctionValueValidationError> {
         self.validate_with(&FunctionValueValidationBudget::unlimited())
     }
@@ -239,6 +238,10 @@ impl FunctionValue {
     ///
     /// Budgets are operational safeguards. They do not impose a semantic
     /// maximum on functions, parameters, generic arguments, or hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionValueValidationError`] in these cases: a qualified name is structurally invalid; a checked validation counter overflowed; or when `check_node_budget`, `validate` or `add_text_bytes` fails.
     pub fn validate_with(
         &self,
         budget: &FunctionValueValidationBudget,
@@ -295,6 +298,10 @@ impl FunctionValue {
 
             check_node_budget(visited_nodes, budget.max_nodes)?;
 
+            #[expect(
+                clippy::match_same_arms,
+                reason = "each empty arm documents a different owner"
+            )]
             match argument {
                 TypeArgument::Type(TypeRef::Named(name)) => {
                     name.validate()
@@ -323,16 +330,13 @@ impl FunctionValue {
                     )?;
                 }
 
-                TypeArgument::Constant(ConstantArgument::Integer(value))
-                | TypeArgument::Constant(ConstantArgument::String(value))
-                | TypeArgument::Symbolic(
-                    crate::zuir::types::type_def::SymbolicExpression { expression: value },
-                ) => {
-                    add_text_bytes(
-                        &mut visited_text_bytes,
-                        value.len(),
-                        budget.max_text_bytes,
-                    )?;
+                TypeArgument::Constant(
+                    ConstantArgument::Integer(value) | ConstantArgument::String(value),
+                )
+                | TypeArgument::Symbolic(crate::zuir::types::type_def::SymbolicExpression {
+                    expression: value,
+                }) => {
+                    add_text_bytes(&mut visited_text_bytes, value.len(), budget.max_text_bytes)?;
                 }
 
                 TypeArgument::Constant(ConstantArgument::Boolean(_)) => {}
@@ -423,10 +427,7 @@ impl FunctionValueValidationBudget {
 
     /// Create a budget with explicit node and text limits.
     #[must_use]
-    pub const fn new(
-        max_nodes: Option<usize>,
-        max_text_bytes: Option<usize>,
-    ) -> Self {
+    pub const fn new(max_nodes: Option<usize>, max_text_bytes: Option<usize>) -> Self {
         Self {
             max_nodes,
             max_text_bytes,
@@ -464,9 +465,7 @@ impl fmt::Display for FunctionValueValidationError {
             Self::InvalidQualifiedName => {
                 f.write_str("callable value contains an invalid qualified name")
             }
-            Self::CounterOverflow => {
-                f.write_str("callable-value validation counter overflowed")
-            }
+            Self::CounterOverflow => f.write_str("callable-value validation counter overflowed"),
             Self::NodeBudgetExceeded => {
                 f.write_str("callable-value validation node budget exceeded")
             }
@@ -520,8 +519,7 @@ mod tests {
 
     fn signature_type() -> TypeRef {
         TypeRef::Named(
-            QualifiedName::parse("core::CallableSignature")
-                .expect("valid test type name"),
+            QualifiedName::parse("core::CallableSignature").expect("valid test type name"),
         )
     }
 
@@ -534,11 +532,7 @@ mod tests {
         let function = FunctionId::new(1).expect("nonzero function ID");
         let symbol = SymbolId::new(2).expect("nonzero symbol ID");
 
-        let value = FunctionValue::direct(
-            function,
-            Some(symbol),
-            signature_type(),
-        );
+        let value = FunctionValue::direct(function, Some(symbol), signature_type());
 
         assert_eq!(value.function_id(), Some(function));
         assert_eq!(value.symbol_id(), Some(symbol));
@@ -565,10 +559,7 @@ mod tests {
 
         assert!(value.validate().is_ok());
 
-        assert!(matches!(
-            value.target,
-            CallableTarget::Extension { .. }
-        ));
+        assert!(matches!(value.target, CallableTarget::Extension { .. }));
     }
 
     #[test]
@@ -632,8 +623,7 @@ mod tests {
             signature_type(),
         );
 
-        let encoded =
-            serde_json::to_string(&value).expect("callable should serialize");
+        let encoded = serde_json::to_string(&value).expect("callable should serialize");
 
         let decoded: FunctionValue =
             serde_json::from_str(&encoded).expect("callable should deserialize");

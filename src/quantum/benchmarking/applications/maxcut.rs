@@ -286,21 +286,21 @@ use std::hash::{Hash, Hasher};
 // Stable benchmark identity
 // =============================================================================
 
-/// Stable MaxCut benchmark identifier.
+/// Stable `MaxCut` benchmark identifier.
 pub const MAXCUT_BENCHMARK_ID: &str = "maxcut";
 
 /// Stable application identifier.
 pub const MAXCUT_APPLICATION_ID: &str = "maxcut";
 
-/// MaxCut benchmark result schema version.
+/// `MaxCut` benchmark result schema version.
 pub const MAXCUT_RESULT_SCHEMA_VERSION: u16 = 1;
 
-/// MaxCut problem schema version.
+/// `MaxCut` problem schema version.
 pub const MAXCUT_PROBLEM_SCHEMA_VERSION: u16 = 1;
 
-/// Current MaxCut semantic revision.
+/// Current `MaxCut` semantic revision.
 ///
-/// Increment when MaxCut objective semantics, bit ordering, edge semantics, or
+/// Increment when `MaxCut` objective semantics, bit ordering, edge semantics, or
 /// result interpretation changes.
 pub const MAXCUT_SEMANTIC_REVISION: u32 = 1;
 
@@ -315,7 +315,7 @@ pub const MAXCUT_SEMANTIC_REVISION: u32 = 1;
 /// graph structures from being constructed before that stage.
 pub const MAX_MAXCUT_VERTICES: usize = 65_536;
 
-/// Maximum number of edges represented by one MaxCut instance.
+/// Maximum number of edges represented by one `MaxCut` instance.
 pub const MAX_MAXCUT_EDGES: usize = 10_000_000;
 
 /// Maximum UTF-8 byte length of an instance identifier.
@@ -337,7 +337,7 @@ pub const MAX_BATCH_INSTANCES: usize = 1_000_000;
 // Error model
 // =============================================================================
 
-/// Errors raised by the MaxCut application domain.
+/// Errors raised by the `MaxCut` application domain.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MaxCutError {
     /// Required identifier was empty.
@@ -485,28 +485,19 @@ impl fmt::Display for MaxCutError {
                 field,
                 length,
                 maximum,
-            } => write!(
-                formatter,
-                "{field} is {length} bytes; maximum is {maximum}"
-            ),
+            } => write!(formatter, "{field} is {length} bytes; maximum is {maximum}"),
 
             Self::InvalidVertexCount { vertices } => write!(
                 formatter,
                 "MaxCut requires at least two vertices; received {vertices}"
             ),
 
-            Self::TooManyEdges {
-                edges,
-                maximum,
-            } => write!(
+            Self::TooManyEdges { edges, maximum } => write!(
                 formatter,
                 "MaxCut contains {edges} edges; maximum is {maximum}"
             ),
 
-            Self::VertexOutOfRange {
-                vertex,
-                vertices,
-            } => write!(
+            Self::VertexOutOfRange { vertex, vertices } => write!(
                 formatter,
                 "vertex {vertex} is outside graph range 0..{vertices}"
             ),
@@ -527,10 +518,7 @@ impl fmt::Display for MaxCutError {
                 write!(formatter, "arithmetic overflow during {operation}")
             }
 
-            Self::ExactReferenceUnavailable {
-                vertices,
-                maximum,
-            } => write!(
+            Self::ExactReferenceUnavailable { vertices, maximum } => write!(
                 formatter,
                 "exact MaxCut reference unavailable for {vertices} vertices; maximum is {maximum}"
             ),
@@ -540,21 +528,13 @@ impl fmt::Display for MaxCutError {
                 "expected {expected} bits but received {actual} bytes"
             ),
 
-            Self::InvalidBit {
-                position,
-                byte,
-            } => write!(
-                formatter,
-                "invalid bit 0x{byte:02x} at position {position}"
-            ),
-
-            Self::ZeroShots => {
-                formatter.write_str("MaxCut analysis requires at least one shot")
+            Self::InvalidBit { position, byte } => {
+                write!(formatter, "invalid bit 0x{byte:02x} at position {position}")
             }
 
-            Self::ShotOverflow => {
-                formatter.write_str("MaxCut shot-count arithmetic overflowed")
-            }
+            Self::ZeroShots => formatter.write_str("MaxCut analysis requires at least one shot"),
+
+            Self::ShotOverflow => formatter.write_str("MaxCut shot-count arithmetic overflowed"),
 
             Self::InvalidProbability { field, value } => write!(
                 formatter,
@@ -566,17 +546,17 @@ impl fmt::Display for MaxCutError {
                 "approximation threshold must be finite and within [0,1], received {value}"
             ),
 
-            Self::MetricRequiresExactReference { metric } => write!(
-                formatter,
-                "{metric} requires an exact classical reference"
-            ),
-
-            Self::EmptyGraph => {
-                formatter.write_str("MaxCut graph must contain at least one edge")
+            Self::MetricRequiresExactReference { metric } => {
+                write!(formatter, "{metric} requires an exact classical reference")
             }
 
+            Self::EmptyGraph => formatter.write_str("MaxCut graph must contain at least one edge"),
+
             Self::InvalidOptimum { optimum } => {
-                write!(formatter, "MaxCut optimum must be finite and positive, received {optimum}")
+                write!(
+                    formatter,
+                    "MaxCut optimum must be finite and positive, received {optimum}"
+                )
             }
         }
     }
@@ -591,7 +571,7 @@ pub type MaxCutResult<T> = Result<T, MaxCutError>;
 // Graph edge
 // =============================================================================
 
-/// One weighted undirected MaxCut edge.
+/// One weighted undirected `MaxCut` edge.
 ///
 /// Endpoint order is canonicalized to:
 ///
@@ -612,6 +592,10 @@ pub struct MaxCutEdge {
 
 impl MaxCutEdge {
     /// Creates a validated edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: self-loop; invalid edge weight.
     pub fn new(u: usize, v: usize, weight: f64) -> MaxCutResult<Self> {
         if u == v {
             return Err(MaxCutError::SelfLoop { vertex: u });
@@ -637,7 +621,7 @@ impl MaxCutEdge {
 // Graph
 // =============================================================================
 
-/// Immutable weighted undirected MaxCut problem.
+/// Immutable weighted undirected `MaxCut` problem.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaxCutProblem {
     /// Number of vertices / logical problem variables.
@@ -648,11 +632,12 @@ pub struct MaxCutProblem {
 }
 
 impl MaxCutProblem {
-    /// Constructs and validates a MaxCut problem.
-    pub fn new(
-        vertices: usize,
-        edges: Vec<MaxCutEdge>,
-    ) -> MaxCutResult<Self> {
+    /// Constructs and validates a `MaxCut` problem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: vertex count is invalid; graph contains no usable edge; edge count exceeded the local limit; arithmetic overflow; an edge endpoint is outside the graph.
+    pub fn new(vertices: usize, edges: Vec<MaxCutEdge>) -> MaxCutResult<Self> {
         if vertices < 2 {
             return Err(MaxCutError::InvalidVertexCount { vertices });
         }
@@ -672,12 +657,13 @@ impl MaxCutProblem {
             });
         }
 
-        let maximum_simple_edges = vertices
-            .checked_mul(vertices - 1)
-            .ok_or(MaxCutError::ArithmeticOverflow {
-                operation: "maximum simple graph edge count",
-            })?
-            / 2;
+        let maximum_simple_edges =
+            vertices
+                .checked_mul(vertices - 1)
+                .ok_or(MaxCutError::ArithmeticOverflow {
+                    operation: "maximum simple graph edge count",
+                })?
+                / 2;
 
         if edges.len() > maximum_simple_edges {
             return Err(MaxCutError::TooManyEdges {
@@ -728,6 +714,10 @@ impl MaxCutProblem {
     }
 
     /// Creates an unweighted path graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: vertex count is invalid.
     pub fn path(vertices: usize) -> MaxCutResult<Self> {
         if vertices < 2 {
             return Err(MaxCutError::InvalidVertexCount { vertices });
@@ -746,6 +736,10 @@ impl MaxCutProblem {
     ///
     /// For two vertices the graph contains one edge rather than two parallel
     /// edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: vertex count is invalid.
     pub fn ring(vertices: usize) -> MaxCutResult<Self> {
         if vertices < 2 {
             return Err(MaxCutError::InvalidVertexCount { vertices });
@@ -763,9 +757,10 @@ impl MaxCutProblem {
 
             let (a, b) = if u < v { (u, v) } else { (v, u) };
 
-            if edges.iter().any(|edge: &MaxCutEdge| {
-                edge.u == a && edge.v == b
-            }) {
+            if edges
+                .iter()
+                .any(|edge: &MaxCutEdge| edge.u == a && edge.v == b)
+            {
                 continue;
             }
 
@@ -776,17 +771,22 @@ impl MaxCutProblem {
     }
 
     /// Creates an unweighted complete graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: vertex count is invalid; arithmetic overflow.
     pub fn complete(vertices: usize) -> MaxCutResult<Self> {
         if vertices < 2 {
             return Err(MaxCutError::InvalidVertexCount { vertices });
         }
 
-        let edge_count = vertices
-            .checked_mul(vertices - 1)
-            .ok_or(MaxCutError::ArithmeticOverflow {
-                operation: "complete graph edge count",
-            })?
-            / 2;
+        let edge_count =
+            vertices
+                .checked_mul(vertices - 1)
+                .ok_or(MaxCutError::ArithmeticOverflow {
+                    operation: "complete graph edge count",
+                })?
+                / 2;
 
         let mut edges = Vec::with_capacity(edge_count);
 
@@ -813,11 +813,15 @@ impl MaxCutProblem {
 
     /// Returns the number of edges.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
     /// Returns the total graph weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: arithmetic overflow.
     pub fn total_weight(&self) -> MaxCutResult<f64> {
         let mut total = 0.0;
 
@@ -837,6 +841,10 @@ impl MaxCutProblem {
     /// Returns the expected cut value of a uniformly random assignment.
     ///
     /// Every edge is cut with probability exactly 1/2.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: arithmetic overflow; or when `total_weight` fails.
     pub fn random_expected_cut(&self) -> MaxCutResult<f64> {
         let result = self.total_weight()? * 0.5;
 
@@ -852,6 +860,10 @@ impl MaxCutProblem {
     /// Evaluates one normalized bit string.
     ///
     /// The bit at index `i` corresponds to graph vertex `i`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: arithmetic overflow; or when `validate_bitstring` fails.
     pub fn cut_value(&self, bits: &str) -> MaxCutResult<f64> {
         validate_bitstring(bits, self.vertices)?;
 
@@ -874,11 +886,11 @@ impl MaxCutProblem {
     }
 
     /// Returns whether a bit string represents an optimal cut.
-    pub fn is_optimal(
-        &self,
-        bits: &str,
-        optimum: f64,
-    ) -> MaxCutResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] when `cut_value` fails.
+    pub fn is_optimal(&self, bits: &str, optimum: f64) -> MaxCutResult<bool> {
         let value = self.cut_value(bits)?;
 
         Ok(approximately_equal_cut(value, optimum))
@@ -905,6 +917,10 @@ impl MaxCutProblem {
     }
 
     /// Computes the exact optimum when within the bounded reference domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: exact reference is intentionally unavailable above the configured reference domain.
     pub fn exact_optimum(&self) -> MaxCutResult<f64> {
         if self.vertices > MAX_EXACT_REFERENCE_VERTICES {
             return Err(MaxCutError::ExactReferenceUnavailable {
@@ -920,9 +936,11 @@ impl MaxCutProblem {
     ///
     /// Unlike [`Self::exact_optimum`], this method does not treat the configured
     /// reference bound as an execution error.
-    pub fn exact_optimum_if_available(
-        &self,
-    ) -> MaxCutResult<Option<f64>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] when `exact_optimum_unchecked` fails.
+    pub fn exact_optimum_if_available(&self) -> MaxCutResult<Option<f64>> {
         if self.vertices > MAX_EXACT_REFERENCE_VERTICES {
             return Ok(None);
         }
@@ -933,7 +951,10 @@ impl MaxCutProblem {
     /// Returns the maximum possible cut upper bound.
     ///
     /// For positive edge weights this is the total graph weight.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] when the input violates this function's preconditions.
     pub fn upper_bound(&self) -> MaxCutResult<f64> {
         self.total_weight()
     }
@@ -943,7 +964,7 @@ impl MaxCutProblem {
 // Problem descriptors
 // =============================================================================
 
-/// Stable descriptor of a MaxCut benchmark instance.
+/// Stable descriptor of a `MaxCut` benchmark instance.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MaxCutInstance {
     /// User/benchmark-visible instance identifier.
@@ -961,10 +982,11 @@ pub struct MaxCutInstance {
 
 impl MaxCutInstance {
     /// Creates an instance descriptor.
-    pub fn new<S: Into<String>>(
-        id: S,
-        problem: &MaxCutProblem,
-    ) -> MaxCutResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: required identifier was empty; identifier exceeded its limit.
+    pub fn new<S: Into<String>>(id: S, problem: &MaxCutProblem) -> MaxCutResult<Self> {
         let id = id.into();
 
         if id.is_empty() {
@@ -1018,7 +1040,7 @@ impl MaxCutInstance {
 // Normalized samples
 // =============================================================================
 
-/// Normalized MaxCut measurement counts.
+/// Normalized `MaxCut` measurement counts.
 ///
 /// Keys must be normalized computational-basis bit strings. Values are shot
 /// counts.
@@ -1035,6 +1057,14 @@ impl MaxCutCounts {
     }
 
     /// Creates counts from an iterator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: shot count is zero; or when `add` or `total_shots` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I, S>(items: I) -> MaxCutResult<Self>
     where
         I: IntoIterator<Item = (S, u64)>,
@@ -1054,11 +1084,11 @@ impl MaxCutCounts {
     }
 
     /// Adds one outcome count.
-    pub fn add(
-        &mut self,
-        bits: String,
-        count: u64,
-    ) -> MaxCutResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: invalid bit string; shot-count arithmetic overflowed.
+    pub fn add(&mut self, bits: String, count: u64) -> MaxCutResult<()> {
         if bits.is_empty() {
             return Err(MaxCutError::InvalidBitString {
                 expected: 1,
@@ -1079,27 +1109,27 @@ impl MaxCutCounts {
 
         let entry = self.counts.entry(bits).or_insert(0);
 
-        *entry = entry
-            .checked_add(count)
-            .ok_or(MaxCutError::ShotOverflow)?;
+        *entry = entry.checked_add(count).ok_or(MaxCutError::ShotOverflow)?;
 
         Ok(())
     }
 
     /// Returns the normalized count map.
     #[must_use]
-    pub fn as_map(&self) -> &BTreeMap<String, u64> {
+    pub const fn as_map(&self) -> &BTreeMap<String, u64> {
         &self.counts
     }
 
     /// Returns total shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: shot-count arithmetic overflowed.
     pub fn total_shots(&self) -> MaxCutResult<u64> {
         let mut total = 0u64;
 
         for count in self.counts.values() {
-            total = total
-                .checked_add(*count)
-                .ok_or(MaxCutError::ShotOverflow)?;
+            total = total.checked_add(*count).ok_or(MaxCutError::ShotOverflow)?;
         }
 
         Ok(total)
@@ -1116,7 +1146,7 @@ impl MaxCutCounts {
 // Analysis configuration
 // =============================================================================
 
-/// Configuration controlling MaxCut solution-quality analysis.
+/// Configuration controlling `MaxCut` solution-quality analysis.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MaxCutAnalysisConfig {
     /// Approximation ratio threshold considered a successful sample.
@@ -1140,18 +1170,14 @@ impl Default for MaxCutAnalysisConfig {
 
 impl MaxCutAnalysisConfig {
     /// Creates and validates an analysis configuration.
-    pub fn new(
-        approximation_threshold: f64,
-        equality_tolerance: f64,
-    ) -> MaxCutResult<Self> {
-        validate_probability(
-            "approximation_threshold",
-            approximation_threshold,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: probability is invalid; or when `validate_probability` fails.
+    pub fn new(approximation_threshold: f64, equality_tolerance: f64) -> MaxCutResult<Self> {
+        validate_probability("approximation_threshold", approximation_threshold)?;
 
-        if !equality_tolerance.is_finite()
-            || equality_tolerance < 0.0
-        {
+        if !equality_tolerance.is_finite() || equality_tolerance < 0.0 {
             return Err(MaxCutError::InvalidProbability {
                 field: "equality_tolerance",
                 value: equality_tolerance,
@@ -1169,7 +1195,7 @@ impl MaxCutAnalysisConfig {
 // Analysis result
 // =============================================================================
 
-/// Complete MaxCut solution-quality analysis.
+/// Complete `MaxCut` solution-quality analysis.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaxCutAnalysis {
     /// Result schema version.
@@ -1242,6 +1268,10 @@ pub struct MaxCutAnalysis {
 
 impl MaxCutAnalysis {
     /// Validates the analysis result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: arithmetic overflow; vertex count is invalid; graph contains no usable edge; shot count is zero; probability is invalid; or when `validate_finite_nonnegative` or `validate_probability` fails.
     pub fn validate(&self) -> MaxCutResult<()> {
         if self.schema_version != MAXCUT_RESULT_SCHEMA_VERSION {
             return Err(MaxCutError::ArithmeticOverflow {
@@ -1263,50 +1293,26 @@ impl MaxCutAnalysis {
             return Err(MaxCutError::ZeroShots);
         }
 
-        validate_finite_nonnegative(
-            "total_weight",
-            self.total_weight,
-        )?;
+        validate_finite_nonnegative("total_weight", self.total_weight)?;
 
-        validate_finite_nonnegative(
-            "expected_cut",
-            self.expected_cut,
-        )?;
+        validate_finite_nonnegative("expected_cut", self.expected_cut)?;
 
-        validate_finite_nonnegative(
-            "best_cut",
-            self.best_cut,
-        )?;
+        validate_finite_nonnegative("best_cut", self.best_cut)?;
 
-        validate_finite_nonnegative(
-            "random_expected_cut",
-            self.random_expected_cut,
-        )?;
+        validate_finite_nonnegative("random_expected_cut", self.random_expected_cut)?;
 
-        validate_probability(
-            "approximation_threshold",
-            self.approximation_threshold,
-        )?;
+        validate_probability("approximation_threshold", self.approximation_threshold)?;
 
         if let Some(value) = self.approximation_ratio {
-            validate_finite_nonnegative(
-                "approximation_ratio",
-                value,
-            )?;
+            validate_finite_nonnegative("approximation_ratio", value)?;
         }
 
         if let Some(value) = self.best_approximation_ratio {
-            validate_finite_nonnegative(
-                "best_approximation_ratio",
-                value,
-            )?;
+            validate_finite_nonnegative("best_approximation_ratio", value)?;
         }
 
         if let Some(value) = self.random_approximation_ratio {
-            validate_finite_nonnegative(
-                "random_approximation_ratio",
-                value,
-            )?;
+            validate_finite_nonnegative("random_approximation_ratio", value)?;
         }
 
         if let Some(value) = self.effective_approximation_ratio {
@@ -1319,17 +1325,11 @@ impl MaxCutAnalysis {
         }
 
         if let Some(value) = self.optimal_probability {
-            validate_probability(
-                "optimal_probability",
-                value,
-            )?;
+            validate_probability("optimal_probability", value)?;
         }
 
         if let Some(value) = self.threshold_success_probability {
-            validate_probability(
-                "threshold_success_probability",
-                value,
-            )?;
+            validate_probability("threshold_success_probability", value)?;
         }
 
         if let Some(value) = self.optimal_shots {
@@ -1352,12 +1352,12 @@ impl MaxCutAnalysis {
 // Analyzer
 // =============================================================================
 
-/// Stateless MaxCut result analyzer.
+/// Stateless `MaxCut` result analyzer.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct MaxCutAnalyzer;
 
 impl MaxCutAnalyzer {
-    /// Creates a MaxCut analyzer.
+    /// Creates a `MaxCut` analyzer.
     #[must_use]
     pub const fn new() -> Self {
         Self
@@ -1375,20 +1375,27 @@ impl MaxCutAnalyzer {
     /// - simulator output;
     /// - hardware output;
     /// - hybrid algorithms.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: probability is invalid; shot count is zero; arithmetic overflow; shot-count arithmetic overflowed; invalid approximation-ratio denominator; or when `validate_probability`, `total_shots`, `total_weight` or `random_expected_cut` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn analyze_counts(
         &self,
         problem: &MaxCutProblem,
         counts: &MaxCutCounts,
         config: MaxCutAnalysisConfig,
     ) -> MaxCutResult<MaxCutAnalysis> {
-        validate_probability(
-            "approximation_threshold",
-            config.approximation_threshold,
-        )?;
+        validate_probability("approximation_threshold", config.approximation_threshold)?;
 
-        if !config.equality_tolerance.is_finite()
-            || config.equality_tolerance < 0.0
-        {
+        if !config.equality_tolerance.is_finite() || config.equality_tolerance < 0.0 {
             return Err(MaxCutError::InvalidProbability {
                 field: "equality_tolerance",
                 value: config.equality_tolerance,
@@ -1402,11 +1409,9 @@ impl MaxCutAnalyzer {
         }
 
         let total_weight = problem.total_weight()?;
-        let random_expected_cut =
-            problem.random_expected_cut()?;
+        let random_expected_cut = problem.random_expected_cut()?;
 
-        let exact_optimum =
-            problem.exact_optimum_if_available()?;
+        let exact_optimum = problem.exact_optimum_if_available()?;
 
         let mut weighted_cut_sum = 0.0;
         let mut best_cut = 0.0;
@@ -1417,7 +1422,7 @@ impl MaxCutAnalyzer {
         for (bits, count) in counts.as_map() {
             let cut = problem.cut_value(bits)?;
 
-            weighted_cut_sum += cut * (*count as f64);
+            weighted_cut_sum = cut.mul_add(*count as f64, weighted_cut_sum);
 
             if !weighted_cut_sum.is_finite() {
                 return Err(MaxCutError::ArithmeticOverflow {
@@ -1430,11 +1435,7 @@ impl MaxCutAnalyzer {
             }
 
             if let Some(optimum) = exact_optimum {
-                if approximately_equal_with_tolerance(
-                    cut,
-                    optimum,
-                    config.equality_tolerance,
-                ) {
+                if approximately_equal_with_tolerance(cut, optimum, config.equality_tolerance) {
                     optimal_shots = optimal_shots
                         .checked_add(*count)
                         .ok_or(MaxCutError::ShotOverflow)?;
@@ -1442,19 +1443,15 @@ impl MaxCutAnalyzer {
 
                 let ratio = safe_ratio(cut, optimum)?;
 
-                if ratio + config.equality_tolerance
-                    >= config.approximation_threshold
-                {
-                    threshold_success_shots =
-                        threshold_success_shots
-                            .checked_add(*count)
-                            .ok_or(MaxCutError::ShotOverflow)?;
+                if ratio + config.equality_tolerance >= config.approximation_threshold {
+                    threshold_success_shots = threshold_success_shots
+                        .checked_add(*count)
+                        .ok_or(MaxCutError::ShotOverflow)?;
                 }
             }
         }
 
-        let expected_cut =
-            weighted_cut_sum / shots as f64;
+        let expected_cut = weighted_cut_sum / shots as f64;
 
         if !expected_cut.is_finite() {
             return Err(MaxCutError::ArithmeticOverflow {
@@ -1469,26 +1466,17 @@ impl MaxCutAnalyzer {
             effective_approximation_ratio,
         ) = if let Some(optimum) = exact_optimum {
             if optimum <= 0.0 || !optimum.is_finite() {
-                return Err(MaxCutError::InvalidOptimum {
-                    optimum,
-                });
+                return Err(MaxCutError::InvalidOptimum { optimum });
             }
 
-            let approximation_ratio =
-                safe_ratio(expected_cut, optimum)?;
+            let approximation_ratio = safe_ratio(expected_cut, optimum)?;
 
-            let best_approximation_ratio =
-                safe_ratio(best_cut, optimum)?;
+            let best_approximation_ratio = safe_ratio(best_cut, optimum)?;
 
-            let random_approximation_ratio =
-                safe_ratio(random_expected_cut, optimum)?;
+            let random_approximation_ratio = safe_ratio(random_expected_cut, optimum)?;
 
             let effective_approximation_ratio =
-                effective_ratio(
-                    expected_cut,
-                    random_expected_cut,
-                    optimum,
-                );
+                effective_ratio(expected_cut, random_expected_cut, optimum);
 
             (
                 Some(approximation_ratio),
@@ -1506,17 +1494,9 @@ impl MaxCutAnalyzer {
             threshold_success_shots,
             threshold_success_probability,
         ) = if exact_optimum.is_some() {
-            let optimal_probability =
-                probability_from_counts(
-                    optimal_shots,
-                    shots,
-                )?;
+            let optimal_probability = probability_from_counts(optimal_shots, shots)?;
 
-            let threshold_probability =
-                probability_from_counts(
-                    threshold_success_shots,
-                    shots,
-                )?;
+            let threshold_probability = probability_from_counts(threshold_success_shots, shots)?;
 
             (
                 Some(optimal_shots),
@@ -1529,11 +1509,9 @@ impl MaxCutAnalyzer {
         };
 
         let result = MaxCutAnalysis {
-            schema_version:
-                MAXCUT_RESULT_SCHEMA_VERSION,
+            schema_version: MAXCUT_RESULT_SCHEMA_VERSION,
 
-            benchmark_id:
-                MAXCUT_BENCHMARK_ID,
+            benchmark_id: MAXCUT_BENCHMARK_ID,
 
             vertices: problem.vertices(),
 
@@ -1567,11 +1545,9 @@ impl MaxCutAnalyzer {
 
             threshold_success_probability,
 
-            approximation_threshold:
-                config.approximation_threshold,
+            approximation_threshold: config.approximation_threshold,
 
-            problem_fingerprint:
-                problem.fingerprint(),
+            problem_fingerprint: problem.fingerprint(),
         };
 
         result.validate()?;
@@ -1584,6 +1560,10 @@ impl MaxCutAnalyzer {
     /// This is useful for downstream reporting and performance-profile
     /// generation without coupling the analyzer to a particular reporting
     /// format.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] when `cut_value` fails.
     pub fn classify_counts(
         &self,
         problem: &MaxCutProblem,
@@ -1592,10 +1572,7 @@ impl MaxCutAnalyzer {
         let mut result = BTreeMap::new();
 
         for bits in counts.as_map().keys() {
-            result.insert(
-                bits.clone(),
-                problem.cut_value(bits)?,
-            );
+            result.insert(bits.clone(), problem.cut_value(bits)?);
         }
 
         Ok(result)
@@ -1606,10 +1583,10 @@ impl MaxCutAnalyzer {
 // Benchmark quality profile
 // =============================================================================
 
-/// One point in a MaxCut quality/time performance profile.
+/// One point in a `MaxCut` quality/time performance profile.
 ///
 /// Timing itself belongs to the execution layer. This structure only stores
-/// already-measured timing so that MaxCut analysis can be combined with runtime
+/// already-measured timing so that `MaxCut` analysis can be combined with runtime
 /// information without taking ownership of the timing subsystem.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MaxCutPerformancePoint {
@@ -1628,6 +1605,10 @@ pub struct MaxCutPerformancePoint {
 
 impl MaxCutPerformancePoint {
     /// Creates a validated performance point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MaxCutError`] in these cases: vertex count is invalid; probability is invalid.
     pub fn new(
         vertices: usize,
         approximation_ratio: Option<f64>,
@@ -1635,14 +1616,10 @@ impl MaxCutPerformancePoint {
         cumulative_time_seconds: f64,
     ) -> MaxCutResult<Self> {
         if vertices < 2 {
-            return Err(MaxCutError::InvalidVertexCount {
-                vertices,
-            });
+            return Err(MaxCutError::InvalidVertexCount { vertices });
         }
 
-        if !cumulative_time_seconds.is_finite()
-            || cumulative_time_seconds < 0.0
-        {
+        if !cumulative_time_seconds.is_finite() || cumulative_time_seconds < 0.0 {
             return Err(MaxCutError::InvalidProbability {
                 field: "cumulative_time_seconds",
                 value: cumulative_time_seconds,
@@ -1680,10 +1657,7 @@ impl MaxCutPerformancePoint {
 // Utility functions
 // =============================================================================
 
-fn validate_bitstring(
-    bits: &str,
-    expected: usize,
-) -> MaxCutResult<()> {
+fn validate_bitstring(bits: &str, expected: usize) -> MaxCutResult<()> {
     if bits.len() != expected {
         return Err(MaxCutError::InvalidBitString {
             expected,
@@ -1700,48 +1674,34 @@ fn validate_bitstring(
 
     for (position, byte) in bits.bytes().enumerate() {
         if byte != b'0' && byte != b'1' {
-            return Err(MaxCutError::InvalidBit {
-                position,
-                byte,
-            });
+            return Err(MaxCutError::InvalidBit { position, byte });
         }
     }
 
     Ok(())
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> MaxCutResult<()> {
+fn validate_probability(field: &'static str, value: f64) -> MaxCutResult<()> {
     if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-        return Err(MaxCutError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(MaxCutError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_finite_nonnegative(
-    field: &'static str,
-    value: f64,
-) -> MaxCutResult<()> {
+fn validate_finite_nonnegative(field: &'static str, value: f64) -> MaxCutResult<()> {
     if !value.is_finite() || value < 0.0 {
-        return Err(MaxCutError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(MaxCutError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn probability_from_counts(
-    successes: u64,
-    shots: u64,
-) -> MaxCutResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn probability_from_counts(successes: u64, shots: u64) -> MaxCutResult<f64> {
     if shots == 0 {
         return Err(MaxCutError::ZeroShots);
     }
@@ -1750,25 +1710,15 @@ fn probability_from_counts(
         return Err(MaxCutError::ShotOverflow);
     }
 
-    let probability =
-        successes as f64 / shots as f64;
+    let probability = successes as f64 / shots as f64;
 
-    validate_probability(
-        "derived_probability",
-        probability,
-    )?;
+    validate_probability("derived_probability", probability)?;
 
     Ok(probability)
 }
 
-fn safe_ratio(
-    numerator: f64,
-    denominator: f64,
-) -> MaxCutResult<f64> {
-    if !numerator.is_finite()
-        || !denominator.is_finite()
-        || denominator <= 0.0
-    {
+fn safe_ratio(numerator: f64, denominator: f64) -> MaxCutResult<f64> {
+    if !numerator.is_finite() || !denominator.is_finite() || denominator <= 0.0 {
         return Err(MaxCutError::InvalidOptimum {
             optimum: denominator,
         });
@@ -1786,23 +1736,14 @@ fn safe_ratio(
     Ok(ratio)
 }
 
-fn effective_ratio(
-    observed: f64,
-    random: f64,
-    optimum: f64,
-) -> Option<f64> {
+fn effective_ratio(observed: f64, random: f64, optimum: f64) -> Option<f64> {
     let denominator = optimum - random;
 
-    if !observed.is_finite()
-        || !random.is_finite()
-        || !optimum.is_finite()
-        || denominator <= 0.0
-    {
+    if !observed.is_finite() || !random.is_finite() || !optimum.is_finite() || denominator <= 0.0 {
         return None;
     }
 
-    let value =
-        (observed - random) / denominator;
+    let value = (observed - random) / denominator;
 
     if !value.is_finite() {
         return None;
@@ -1811,43 +1752,34 @@ fn effective_ratio(
     Some(value)
 }
 
-fn approximately_equal_cut(
-    lhs: f64,
-    rhs: f64,
-) -> bool {
-    approximately_equal_with_tolerance(
-        lhs,
-        rhs,
-        1e-12,
-    )
+fn approximately_equal_cut(lhs: f64, rhs: f64) -> bool {
+    approximately_equal_with_tolerance(lhs, rhs, 1e-12)
 }
 
-fn approximately_equal_with_tolerance(
-    lhs: f64,
-    rhs: f64,
-    tolerance: f64,
-) -> bool {
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+fn approximately_equal_with_tolerance(lhs: f64, rhs: f64, tolerance: f64) -> bool {
     if lhs == rhs {
         return true;
     }
 
     let scale = lhs.abs().max(rhs.abs()).max(1.0);
 
-    (lhs - rhs).abs()
-        <= tolerance * scale
+    (lhs - rhs).abs() <= tolerance * scale
 }
 
 // =============================================================================
 // Exact reference solver
 // =============================================================================
 
-fn exact_optimum_unchecked(
-    problem: &MaxCutProblem,
-) -> MaxCutResult<f64> {
-    debug_assert!(
-        problem.vertices
-            <= MAX_EXACT_REFERENCE_VERTICES
-    );
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn exact_optimum_unchecked(problem: &MaxCutProblem) -> MaxCutResult<f64> {
+    debug_assert!(problem.vertices <= MAX_EXACT_REFERENCE_VERTICES);
 
     /*
      * Global complement symmetry:
@@ -1865,14 +1797,10 @@ fn exact_optimum_unchecked(
      *   2^n.
      */
 
-    let variable_vertices =
-        problem.vertices - 1;
+    let variable_vertices = problem.vertices - 1;
 
     let assignments =
-        1u64
-            .checked_shl(
-                variable_vertices as u32,
-            )
+        1u64.checked_shl(variable_vertices as u32)
             .ok_or(MaxCutError::ArithmeticOverflow {
                 operation: "exact MaxCut assignment count",
             })?;
@@ -1886,31 +1814,22 @@ fn exact_optimum_unchecked(
             let u_bit = if edge.u == 0 {
                 false
             } else {
-                ((mask
-                    >> (edge.u - 1))
-                    & 1)
-                    != 0
+                ((mask >> (edge.u - 1)) & 1) != 0
             };
 
             let v_bit = if edge.v == 0 {
                 false
             } else {
-                ((mask
-                    >> (edge.v - 1))
-                    & 1)
-                    != 0
+                ((mask >> (edge.v - 1)) & 1) != 0
             };
 
             if u_bit != v_bit {
                 value += edge.weight;
 
                 if !value.is_finite() {
-                    return Err(
-                        MaxCutError::ArithmeticOverflow {
-                            operation:
-                                "exact MaxCut objective",
-                        },
-                    );
+                    return Err(MaxCutError::ArithmeticOverflow {
+                        operation: "exact MaxCut objective",
+                    });
                 }
             }
         }
@@ -1920,12 +1839,8 @@ fn exact_optimum_unchecked(
         }
     }
 
-    if !optimum.is_finite()
-        || optimum <= 0.0
-    {
-        return Err(MaxCutError::InvalidOptimum {
-            optimum,
-        });
+    if !optimum.is_finite() || optimum <= 0.0 {
+        return Err(MaxCutError::InvalidOptimum { optimum });
     }
 
     Ok(optimum)
@@ -1957,19 +1872,13 @@ impl Hasher for StableHasher {
          * where a cryptographic digest can be selected explicitly.
          */
         if self.state == 0 {
-            self.state =
-                0xcbf29ce484222325;
+            self.state = 0xcbf2_9ce4_8422_2325;
         }
 
         for byte in bytes {
-            self.state ^=
-                u64::from(*byte);
+            self.state ^= u64::from(*byte);
 
-            self.state =
-                self.state
-                    .wrapping_mul(
-                        0x100000001b3,
-                    );
+            self.state = self.state.wrapping_mul(0x0100_0000_01b3);
         }
     }
 }
@@ -1979,189 +1888,99 @@ impl Hasher for StableHasher {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     #[test]
     fn edge_canonicalizes_endpoints() {
-        let edge =
-            MaxCutEdge::new(
-                4,
-                1,
-                2.0,
-            )
-            .expect("valid edge");
+        let edge = MaxCutEdge::new(4, 1, 2.0).expect("valid edge");
 
-        assert_eq!(
-            edge.endpoints(),
-            (1, 4)
-        );
-        assert_eq!(
-            edge.weight,
-            2.0
-        );
+        assert_eq!(edge.endpoints(), (1, 4));
+        assert_eq!(edge.weight, 2.0);
     }
 
     #[test]
     fn self_loop_is_rejected() {
-        let result =
-            MaxCutEdge::new(
-                1,
-                1,
-                1.0,
-            );
+        let result = MaxCutEdge::new(1, 1, 1.0);
 
-        assert!(matches!(
-            result,
-            Err(MaxCutError::SelfLoop {
-                vertex: 1
-            })
-        ));
+        assert!(matches!(result, Err(MaxCutError::SelfLoop { vertex: 1 })));
     }
 
     #[test]
     fn non_positive_weight_is_rejected() {
         assert!(matches!(
-            MaxCutEdge::new(
-                0,
-                1,
-                0.0
-            ),
-            Err(MaxCutError::InvalidWeight {
-                ..
-            })
+            MaxCutEdge::new(0, 1, 0.0),
+            Err(MaxCutError::InvalidWeight { .. })
         ));
 
         assert!(matches!(
-            MaxCutEdge::new(
-                0,
-                1,
-                -1.0
-            ),
-            Err(MaxCutError::InvalidWeight {
-                ..
-            })
+            MaxCutEdge::new(0, 1, -1.0),
+            Err(MaxCutError::InvalidWeight { .. })
         ));
     }
 
     #[test]
     fn nan_weight_is_rejected() {
         assert!(matches!(
-            MaxCutEdge::new(
-                0,
-                1,
-                f64::NAN
-            ),
-            Err(MaxCutError::InvalidWeight {
-                ..
-            })
+            MaxCutEdge::new(0, 1, f64::NAN),
+            Err(MaxCutError::InvalidWeight { .. })
         ));
     }
 
     #[test]
     fn duplicate_edges_are_rejected() {
-        let result =
-            MaxCutProblem::new(
-                3,
-                vec![
-                    MaxCutEdge::new(
-                        0,
-                        1,
-                        1.0,
-                    )
-                    .expect("edge"),
-                    MaxCutEdge::new(
-                        1,
-                        0,
-                        2.0,
-                    )
-                    .expect("edge"),
-                ],
-            );
+        let result = MaxCutProblem::new(
+            3,
+            vec![
+                MaxCutEdge::new(0, 1, 1.0).expect("edge"),
+                MaxCutEdge::new(1, 0, 2.0).expect("edge"),
+            ],
+        );
 
-        assert!(matches!(
-            result,
-            Err(MaxCutError::DuplicateEdge {
-                ..
-            })
-        ));
+        assert!(matches!(result, Err(MaxCutError::DuplicateEdge { .. })));
     }
 
     #[test]
     fn path_three_has_expected_cut() {
-        let problem =
-            MaxCutProblem::path(3)
-                .expect("valid path");
+        let problem = MaxCutProblem::path(3).expect("valid path");
 
-        assert_eq!(
-            problem.cut_value("010")
-                .expect("valid bits"),
-            2.0
-        );
+        assert_eq!(problem.cut_value("010").expect("valid bits"), 2.0);
 
-        assert_eq!(
-            problem.cut_value("000")
-                .expect("valid bits"),
-            0.0
-        );
+        assert_eq!(problem.cut_value("000").expect("valid bits"), 0.0);
     }
 
     #[test]
     fn ring_four_exact_optimum_is_four() {
-        let problem =
-            MaxCutProblem::ring(4)
-                .expect("valid ring");
+        let problem = MaxCutProblem::ring(4).expect("valid ring");
 
-        let optimum =
-            problem
-                .exact_optimum()
-                .expect("exact reference");
+        let optimum = problem.exact_optimum().expect("exact reference");
 
-        assert_eq!(
-            optimum,
-            4.0
-        );
+        assert_eq!(optimum, 4.0);
     }
 
     #[test]
     fn complete_four_exact_optimum_is_four() {
-        let problem =
-            MaxCutProblem::complete(4)
-                .expect("valid graph");
+        let problem = MaxCutProblem::complete(4).expect("valid graph");
 
-        let optimum =
-            problem
-                .exact_optimum()
-                .expect("exact reference");
+        let optimum = problem.exact_optimum().expect("exact reference");
 
-        assert_eq!(
-            optimum,
-            4.0
-        );
+        assert_eq!(optimum, 4.0);
     }
 
     #[test]
     fn random_baseline_is_half_total_weight() {
-        let problem =
-            MaxCutProblem::path(4)
-                .expect("valid graph");
+        let problem = MaxCutProblem::path(4).expect("valid graph");
 
-        assert_eq!(
-            problem
-                .random_expected_cut()
-                .expect("baseline"),
-            1.5
-        );
+        assert_eq!(problem.random_expected_cut().expect("baseline"), 1.5);
     }
 
     #[test]
     fn exact_reference_is_unavailable_above_bound() {
-        let problem =
-            MaxCutProblem::ring(
-                MAX_EXACT_REFERENCE_VERTICES
-                    + 1,
-            )
-            .expect("valid graph");
+        let problem = MaxCutProblem::ring(MAX_EXACT_REFERENCE_VERTICES + 1).expect("valid graph");
 
         assert_eq!(
             problem
@@ -2173,230 +1992,119 @@ mod tests {
 
     #[test]
     fn invalid_bitstring_length_is_rejected() {
-        let problem =
-            MaxCutProblem::path(3)
-                .expect("valid graph");
+        let problem = MaxCutProblem::path(3).expect("valid graph");
 
         assert!(matches!(
             problem.cut_value("01"),
-            Err(
-                MaxCutError::InvalidBitString {
-                    expected: 3,
-                    actual: 2
-                }
-            )
+            Err(MaxCutError::InvalidBitString {
+                expected: 3,
+                actual: 2
+            })
         ));
     }
 
     #[test]
     fn invalid_bit_is_rejected() {
-        let problem =
-            MaxCutProblem::path(3)
-                .expect("valid graph");
+        let problem = MaxCutProblem::path(3).expect("valid graph");
 
         assert!(matches!(
             problem.cut_value("0a0"),
-            Err(
-                MaxCutError::InvalidBit {
-                    position: 1,
-                    ..
-                }
-            )
+            Err(MaxCutError::InvalidBit { position: 1, .. })
         ));
     }
 
     #[test]
     fn count_overflow_is_rejected() {
-        let mut counts =
-            MaxCutCounts::new();
+        let mut counts = MaxCutCounts::new();
 
-        counts
-            .add(
-                "00".to_owned(),
-                u64::MAX,
-            )
-            .expect("first count");
+        counts.add("00".to_owned(), u64::MAX).expect("first count");
 
         assert!(matches!(
-            counts.add(
-                "00".to_owned(),
-                1
-            ),
+            counts.add("00".to_owned(), 1),
             Err(MaxCutError::ShotOverflow)
         ));
     }
 
     #[test]
     fn counts_are_deterministic() {
-        let first =
-            MaxCutCounts::from_iter([
-                ("010".to_owned(), 10),
-                ("101".to_owned(), 5),
-            ])
+        let first = MaxCutCounts::from_iter([("010".to_owned(), 10), ("101".to_owned(), 5)])
             .expect("counts");
 
-        let second =
-            MaxCutCounts::from_iter([
-                ("101".to_owned(), 5),
-                ("010".to_owned(), 10),
-            ])
+        let second = MaxCutCounts::from_iter([("101".to_owned(), 5), ("010".to_owned(), 10)])
             .expect("counts");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn perfect_distribution_has_unit_approximation_ratio() {
-        let problem =
-            MaxCutProblem::ring(4)
-                .expect("graph");
+        let problem = MaxCutProblem::ring(4).expect("graph");
 
-        let counts =
-            MaxCutCounts::from_iter([
-                ("0101".to_owned(), 100),
-            ])
-            .expect("counts");
+        let counts = MaxCutCounts::from_iter([("0101".to_owned(), 100)]).expect("counts");
 
-        let analyzer =
-            MaxCutAnalyzer::new();
+        let analyzer = MaxCutAnalyzer::new();
 
-        let result =
-            analyzer
-                .analyze_counts(
-                    &problem,
-                    &counts,
-                    MaxCutAnalysisConfig::default(),
-                )
-                .expect("analysis");
+        let result = analyzer
+            .analyze_counts(&problem, &counts, MaxCutAnalysisConfig::default())
+            .expect("analysis");
 
-        assert_eq!(
-            result.exact_optimum,
-            Some(4.0)
-        );
+        assert_eq!(result.exact_optimum, Some(4.0));
 
-        assert_eq!(
-            result.expected_cut,
-            4.0
-        );
+        assert_eq!(result.expected_cut, 4.0);
 
-        assert_eq!(
-            result.approximation_ratio,
-            Some(1.0)
-        );
+        assert_eq!(result.approximation_ratio, Some(1.0));
 
-        assert_eq!(
-            result.best_approximation_ratio,
-            Some(1.0)
-        );
+        assert_eq!(result.best_approximation_ratio, Some(1.0));
 
-        assert_eq!(
-            result.optimal_probability,
-            Some(1.0)
-        );
+        assert_eq!(result.optimal_probability, Some(1.0));
     }
 
     #[test]
     fn threshold_probability_is_computed() {
-        let problem =
-            MaxCutProblem::ring(4)
-                .expect("graph");
+        let problem = MaxCutProblem::ring(4).expect("graph");
 
-        let counts =
-            MaxCutCounts::from_iter([
-                ("0101".to_owned(), 25),
-                ("0000".to_owned(), 75),
-            ])
+        let counts = MaxCutCounts::from_iter([("0101".to_owned(), 25), ("0000".to_owned(), 75)])
             .expect("counts");
 
-        let analyzer =
-            MaxCutAnalyzer::new();
+        let analyzer = MaxCutAnalyzer::new();
 
-        let config =
-            MaxCutAnalysisConfig::new(
-                1.0,
-                1e-12,
-            )
-            .expect("config");
+        let config = MaxCutAnalysisConfig::new(1.0, 1e-12).expect("config");
 
-        let result =
-            analyzer
-                .analyze_counts(
-                    &problem,
-                    &counts,
-                    config,
-                )
-                .expect("analysis");
+        let result = analyzer
+            .analyze_counts(&problem, &counts, config)
+            .expect("analysis");
 
-        assert_eq!(
-            result.optimal_probability,
-            Some(0.25)
-        );
+        assert_eq!(result.optimal_probability, Some(0.25));
 
-        assert_eq!(
-            result.threshold_success_probability,
-            Some(0.25)
-        );
+        assert_eq!(result.threshold_success_probability, Some(0.25));
     }
 
     #[test]
     fn approximate_threshold_works() {
-        let problem =
-            MaxCutProblem::ring(4)
-                .expect("graph");
+        let problem = MaxCutProblem::ring(4).expect("graph");
 
-        let counts =
-            MaxCutCounts::from_iter([
-                ("0101".to_owned(), 10),
-                ("0111".to_owned(), 90),
-            ])
+        let counts = MaxCutCounts::from_iter([("0101".to_owned(), 10), ("0111".to_owned(), 90)])
             .expect("counts");
 
-        let config =
-            MaxCutAnalysisConfig::new(
-                0.5,
-                1e-12,
-            )
-            .expect("config");
+        let config = MaxCutAnalysisConfig::new(0.5, 1e-12).expect("config");
 
-        let result =
-            MaxCutAnalyzer::new()
-                .analyze_counts(
-                    &problem,
-                    &counts,
-                    config,
-                )
-                .expect("analysis");
+        let result = MaxCutAnalyzer::new()
+            .analyze_counts(&problem, &counts, config)
+            .expect("analysis");
 
-        assert_eq!(
-            result.threshold_success_probability,
-            Some(1.0)
-        );
+        assert_eq!(result.threshold_success_probability, Some(1.0));
     }
 
     #[test]
     fn effective_ratio_is_defined_when_random_is_below_optimum() {
-        let problem =
-            MaxCutProblem::ring(4)
-                .expect("graph");
+        let problem = MaxCutProblem::ring(4).expect("graph");
 
-        let counts =
-            MaxCutCounts::from_iter([
-                ("0101".to_owned(), 50),
-                ("0000".to_owned(), 50),
-            ])
+        let counts = MaxCutCounts::from_iter([("0101".to_owned(), 50), ("0000".to_owned(), 50)])
             .expect("counts");
 
-        let result =
-            MaxCutAnalyzer::new()
-                .analyze_counts(
-                    &problem,
-                    &counts,
-                    MaxCutAnalysisConfig::default(),
-                )
-                .expect("analysis");
+        let result = MaxCutAnalyzer::new()
+            .analyze_counts(&problem, &counts, MaxCutAnalysisConfig::default())
+            .expect("analysis");
 
         /*
          * Expected cut:
@@ -2413,88 +2121,47 @@ mod tests {
          *
          * Therefore the effective ratio is exactly zero.
          */
-        assert_eq!(
-            result.expected_cut,
-            2.0
-        );
+        assert_eq!(result.expected_cut, 2.0);
 
-        assert_eq!(
-            result.effective_approximation_ratio,
-            Some(0.0)
-        );
+        assert_eq!(result.effective_approximation_ratio, Some(0.0));
     }
 
     #[test]
     fn fingerprint_is_stable_for_identical_problem() {
-        let first =
-            MaxCutProblem::ring(8)
-                .expect("graph");
+        let first = MaxCutProblem::ring(8).expect("graph");
 
-        let second =
-            MaxCutProblem::ring(8)
-                .expect("graph");
+        let second = MaxCutProblem::ring(8).expect("graph");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn changing_weight_changes_fingerprint() {
-        let first =
-            MaxCutProblem::new(
-                3,
-                vec![
-                    MaxCutEdge::new(
-                        0,
-                        1,
-                        1.0,
-                    )
-                    .expect("edge"),
-                    MaxCutEdge::new(
-                        1,
-                        2,
-                        1.0,
-                    )
-                    .expect("edge"),
-                ],
-            )
-            .expect("graph");
+        let first = MaxCutProblem::new(
+            3,
+            vec![
+                MaxCutEdge::new(0, 1, 1.0).expect("edge"),
+                MaxCutEdge::new(1, 2, 1.0).expect("edge"),
+            ],
+        )
+        .expect("graph");
 
-        let second =
-            MaxCutProblem::new(
-                3,
-                vec![
-                    MaxCutEdge::new(
-                        0,
-                        1,
-                        2.0,
-                    )
-                    .expect("edge"),
-                    MaxCutEdge::new(
-                        1,
-                        2,
-                        1.0,
-                    )
-                    .expect("edge"),
-                ],
-            )
-            .expect("graph");
+        let second = MaxCutProblem::new(
+            3,
+            vec![
+                MaxCutEdge::new(0, 1, 2.0).expect("edge"),
+                MaxCutEdge::new(1, 2, 1.0).expect("edge"),
+            ],
+        )
+        .expect("graph");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn invalid_threshold_is_rejected() {
         assert!(matches!(
-            MaxCutAnalysisConfig::new(
-                1.1,
-                1e-12,
-            ),
+            MaxCutAnalysisConfig::new(1.1, 1e-12,),
             Err(MaxCutError::InvalidProbability {
                 field: "approximation_threshold",
                 ..
@@ -2504,20 +2171,8 @@ mod tests {
 
     #[test]
     fn performance_point_validates_time() {
-        assert!(MaxCutPerformancePoint::new(
-            8,
-            Some(0.9),
-            Some(1.0),
-            1.25,
-        )
-        .is_ok());
+        assert!(MaxCutPerformancePoint::new(8, Some(0.9), Some(1.0), 1.25,).is_ok());
 
-        assert!(MaxCutPerformancePoint::new(
-            8,
-            Some(0.9),
-            Some(1.0),
-            -1.0,
-        )
-        .is_err());
+        assert!(MaxCutPerformancePoint::new(8, Some(0.9), Some(1.0), -1.0,).is_err());
     }
 }

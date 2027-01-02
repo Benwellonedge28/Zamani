@@ -6,10 +6,10 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         original QuantumCircuit
+//!                         original GateCircuit
 //!                                  │
 //!                                  │
-//!                         optimized QuantumCircuit
+//!                         optimized GateCircuit
 //!                                  │
 //!                                  ▼
 //!                 verification::randomized
@@ -69,7 +69,7 @@
 //!
 //! All circuits are:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! Logical qubits are:
 //!
@@ -194,15 +194,14 @@
 use std::fmt;
 
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Stable public identifiers
 // =============================================================================
 
 /// Stable identifier for randomized verification.
-pub const VERIFIER_ID: &str =
-    "quantum.optimization.verification.randomized";
+pub const VERIFIER_ID: &str = "quantum.optimization.verification.randomized";
 
 /// Public API contract version.
 ///
@@ -270,10 +269,7 @@ impl RandomizedVerificationVerdict {
 }
 
 impl fmt::Display for RandomizedVerificationVerdict {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -283,7 +279,7 @@ impl fmt::Display for RandomizedVerificationVerdict {
 // =============================================================================
 
 /// Strategy for generating randomized verification probes.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ProbeStrategy {
     /// Generate uniformly distributed computational-basis assignments.
     ComputationalBasis,
@@ -296,18 +292,13 @@ pub enum ProbeStrategy {
 
     /// Use a deterministic mixture of all-zero, all-one, alternating, and
     /// pseudo-random basis assignments.
+    #[default]
     StructuredBasis,
 
     /// Let the oracle interpret the seed as a general randomized probe request.
     ///
     /// This is the most extensible strategy for future simulators.
     OracleDefined,
-}
-
-impl Default for ProbeStrategy {
-    fn default() -> Self {
-        Self::StructuredBasis
-    }
 }
 
 impl ProbeStrategy {
@@ -324,10 +315,7 @@ impl ProbeStrategy {
 }
 
 impl fmt::Display for ProbeStrategy {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -358,6 +346,10 @@ pub struct VerificationProbe {
 
 impl VerificationProbe {
     /// Creates a probe from explicit logical-qubit assignments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProbeError`] when `validate_assignments` fails.
     pub fn new(
         trial: u64,
         seed: u64,
@@ -401,13 +393,13 @@ impl VerificationProbe {
 
     /// Returns the number of logical qubits represented by this probe.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.assignments.len()
     }
 
     /// Returns whether the probe contains no logical qubits.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assignments.is_empty()
     }
 }
@@ -445,10 +437,7 @@ pub enum ProbeError {
 }
 
 impl fmt::Display for ProbeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateQubit { qubit } => {
                 write!(
@@ -457,10 +446,7 @@ impl fmt::Display for ProbeError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "verification probe logical qubit {qubit} is outside \
@@ -468,10 +454,7 @@ impl fmt::Display for ProbeError {
                 )
             }
 
-            Self::TooLarge {
-                count,
-                maximum,
-            } => {
+            Self::TooLarge { count, maximum } => {
                 write!(
                     formatter,
                     "verification probe contains {count} qubits, \
@@ -520,10 +503,7 @@ impl OracleComparison {
 
     /// Creates a mismatch result.
     #[must_use]
-    pub fn mismatch(
-        reason: impl Into<String>,
-        discrepancy: Option<f64>,
-    ) -> Self {
+    pub fn mismatch(reason: impl Into<String>, discrepancy: Option<f64>) -> Self {
         Self::Mismatch {
             reason: reason.into(),
             discrepancy,
@@ -532,9 +512,7 @@ impl OracleComparison {
 
     /// Creates an inconclusive result.
     #[must_use]
-    pub fn inconclusive(
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn inconclusive(reason: impl Into<String>) -> Self {
         Self::Inconclusive {
             reason: reason.into(),
         }
@@ -584,10 +562,14 @@ impl OracleComparison {
 /// ownership and should not perform hidden QPU/network I/O.
 pub trait RandomizedVerificationOracle: Send + Sync {
     /// Compares two circuits under one verification probe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn compare(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         probe: &VerificationProbe,
     ) -> Result<OracleComparison, String>;
 }
@@ -639,46 +621,38 @@ impl RandomizedVerificationConfig {
     }
 
     /// Creates a validated production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationConfigError`] when the arguments are invalid.
     pub fn new() -> Result<Self, RandomizedVerificationConfigError> {
         Self::default().validate()
     }
 
     /// Sets the number of trials.
     #[must_use]
-    pub const fn with_trials(
-        mut self,
-        trials: u64,
-    ) -> Self {
+    pub const fn with_trials(mut self, trials: u64) -> Self {
         self.trials = trials;
         self
     }
 
     /// Sets the deterministic root seed.
     #[must_use]
-    pub const fn with_seed(
-        mut self,
-        seed: u64,
-    ) -> Self {
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// Sets the probe strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        strategy: ProbeStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, strategy: ProbeStrategy) -> Self {
         self.strategy = strategy;
         self
     }
 
     /// Sets the numerical tolerance.
     #[must_use]
-    pub const fn with_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Self {
+    pub const fn with_tolerance(mut self, tolerance: f64) -> Self {
         self.tolerance = tolerance;
         self
     }
@@ -687,20 +661,14 @@ impl RandomizedVerificationConfig {
     ///
     /// `0` means all logical qubits.
     #[must_use]
-    pub const fn with_maximum_probe_qubits(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_maximum_probe_qubits(mut self, maximum: usize) -> Self {
         self.maximum_probe_qubits = maximum;
         self
     }
 
     /// Sets whether inconclusive verification stops the run.
     #[must_use]
-    pub const fn with_fail_on_inconclusive(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn with_fail_on_inconclusive(mut self, value: bool) -> Self {
         self.fail_on_inconclusive = value;
         self
     }
@@ -742,21 +710,17 @@ impl RandomizedVerificationConfig {
     }
 
     /// Validates this configuration.
-    pub fn validate(
-        self,
-    ) -> Result<Self, RandomizedVerificationConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationConfigError`] in these cases: at least one verification trial is required; numerical tolerance was invalid.
+    pub fn validate(self) -> Result<Self, RandomizedVerificationConfigError> {
         if self.trials == 0 {
-            return Err(
-                RandomizedVerificationConfigError::ZeroTrials,
-            );
+            return Err(RandomizedVerificationConfigError::ZeroTrials);
         }
 
-        if !self.tolerance.is_finite()
-            || self.tolerance < 0.0
-        {
-            return Err(
-                RandomizedVerificationConfigError::InvalidTolerance,
-            );
+        if !self.tolerance.is_finite() || self.tolerance < 0.0 {
+            return Err(RandomizedVerificationConfigError::InvalidTolerance);
         }
 
         Ok(self)
@@ -784,29 +748,19 @@ pub enum RandomizedVerificationConfigError {
 }
 
 impl fmt::Display for RandomizedVerificationConfigError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroTrials => {
-                formatter.write_str(
-                    "randomized verification requires at least one trial",
-                )
+                formatter.write_str("randomized verification requires at least one trial")
             }
 
-            Self::InvalidTolerance => {
-                formatter.write_str(
-                    "randomized verification tolerance must be finite and non-negative",
-                )
-            }
+            Self::InvalidTolerance => formatter
+                .write_str("randomized verification tolerance must be finite and non-negative"),
         }
     }
 }
 
-impl std::error::Error
-    for RandomizedVerificationConfigError
-{}
+impl std::error::Error for RandomizedVerificationConfigError {}
 
 // =============================================================================
 // Verification statistics
@@ -915,30 +869,32 @@ impl RandomizedVerificationReport {
     ///
     /// Returns `None` when no probes were executed.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn match_ratio(&self) -> Option<f64> {
         if self.statistics.probes_executed == 0 {
             return None;
         }
 
-        Some(
-            self.statistics.matches as f64
-                / self.statistics.probes_executed as f64,
-        )
+        Some(self.statistics.matches as f64 / self.statistics.probes_executed as f64)
     }
 
     /// Returns the observed mismatch ratio.
     ///
     /// Returns `None` when no probes were executed.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn mismatch_ratio(&self) -> Option<f64> {
         if self.statistics.probes_executed == 0 {
             return None;
         }
 
-        Some(
-            self.statistics.mismatches as f64
-                / self.statistics.probes_executed as f64,
-        )
+        Some(self.statistics.mismatches as f64 / self.statistics.probes_executed as f64)
     }
 }
 
@@ -951,7 +907,7 @@ impl RandomizedVerificationReport {
 /// A semantic mismatch is NOT represented by this error type. A mismatch is a
 /// successful verification observation and is represented by
 /// `RandomizedVerificationVerdict::CounterexampleFound`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RandomizedVerificationError {
     /// The input circuit failed canonical IR validation.
     InvalidOriginalCircuit(String),
@@ -969,9 +925,7 @@ pub enum RandomizedVerificationError {
     IncompatibleClassicalNamespace,
 
     /// The configured verification policy was invalid.
-    InvalidConfiguration(
-        RandomizedVerificationConfigError,
-    ),
+    InvalidConfiguration(RandomizedVerificationConfigError),
 
     /// Probe generation failed.
     ProbeGeneration(String),
@@ -981,42 +935,25 @@ pub enum RandomizedVerificationError {
 }
 
 impl fmt::Display for RandomizedVerificationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidOriginalCircuit(error) => {
-                write!(
-                    formatter,
-                    "original Quantum IR is invalid: {error}"
-                )
+                write!(formatter, "original Quantum IR is invalid: {error}")
             }
 
             Self::InvalidOptimizedCircuit(error) => {
-                write!(
-                    formatter,
-                    "optimized Quantum IR is invalid: {error}"
-                )
+                write!(formatter, "optimized Quantum IR is invalid: {error}")
             }
 
-            Self::IncompatibleLogicalNamespace => {
-                formatter.write_str(
-                    "original and optimized circuits have different logical-qubit namespaces",
-                )
-            }
+            Self::IncompatibleLogicalNamespace => formatter.write_str(
+                "original and optimized circuits have different logical-qubit namespaces",
+            ),
 
-            Self::IncompatibleIrVersion => {
-                formatter.write_str(
-                    "original and optimized circuits use different Quantum IR versions",
-                )
-            }
+            Self::IncompatibleIrVersion => formatter
+                .write_str("original and optimized circuits use different Quantum IR versions"),
 
-            Self::IncompatibleClassicalNamespace => {
-                formatter.write_str(
-                    "original and optimized circuits have different classical namespaces",
-                )
-            }
+            Self::IncompatibleClassicalNamespace => formatter
+                .write_str("original and optimized circuits have different classical namespaces"),
 
             Self::InvalidConfiguration(error) => {
                 write!(
@@ -1033,10 +970,7 @@ impl fmt::Display for RandomizedVerificationError {
             }
 
             Self::OracleFailure(error) => {
-                write!(
-                    formatter,
-                    "randomized verification oracle failed: {error}"
-                )
+                write!(formatter, "randomized verification oracle failed: {error}")
             }
         }
     }
@@ -1062,13 +996,16 @@ impl RandomizedVerifier {
     }
 
     /// Verifies two circuits using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] when verification fails.
     pub fn verify(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         oracle: &dyn RandomizedVerificationOracle,
-    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError>
-    {
+    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
         self.verify_with_config(
             original,
             optimized,
@@ -1082,90 +1019,52 @@ impl RandomizedVerifier {
     /// The function validates both circuits before any randomized execution.
     ///
     /// It also validates the logical namespace before generating probes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] in these cases: the configured verification policy was invalid; probe generation failed; the oracle failed to execute a requested comparison; or when `validate`, `validate_circuits`, `generate_probe` or `checked_increment` fails.
     pub fn verify_with_config(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         config: &RandomizedVerificationConfig,
         oracle: &dyn RandomizedVerificationOracle,
-    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError>
-    {
+    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
         let config = config
             .validate()
-            .map_err(
-                RandomizedVerificationError::InvalidConfiguration,
-            )?;
+            .map_err(RandomizedVerificationError::InvalidConfiguration)?;
 
-        self.validate_circuits(
-            original,
-            optimized,
-        )?;
+        self.validate_circuits(original, optimized)?;
 
-        let mut statistics =
-            RandomizedVerificationStatistics {
-                trials_requested: config.trials,
-                ..RandomizedVerificationStatistics::default()
-            };
+        let mut statistics = RandomizedVerificationStatistics {
+            trials_requested: config.trials,
+            ..RandomizedVerificationStatistics::default()
+        };
 
         let mut first_inconclusive: Option<String> = None;
 
         for trial in 0..config.trials {
-            let seed =
-                derive_probe_seed(
-                    config.seed,
-                    trial,
-                );
+            let seed = derive_probe_seed(config.seed, trial);
 
-            let probe =
-                generate_probe(
-                    original,
-                    config,
-                    trial,
-                    seed,
-                )
-                .map_err(
-                    RandomizedVerificationError::ProbeGeneration,
-                )?;
+            let probe = generate_probe(original, config, trial, seed)
+                .map_err(RandomizedVerificationError::ProbeGeneration)?;
 
             statistics.probes_generated =
-                checked_increment(
-                    statistics.probes_generated,
-                    "probe generation counter",
-                )
-                .map_err(
-                    RandomizedVerificationError::ProbeGeneration,
-                )?;
+                checked_increment(statistics.probes_generated, "probe generation counter")
+                    .map_err(RandomizedVerificationError::ProbeGeneration)?;
 
             statistics.probes_executed =
-                checked_increment(
-                    statistics.probes_executed,
-                    "probe execution counter",
-                )
-                .map_err(
-                    RandomizedVerificationError::ProbeGeneration,
-                )?;
+                checked_increment(statistics.probes_executed, "probe execution counter")
+                    .map_err(RandomizedVerificationError::ProbeGeneration)?;
 
-            let comparison =
-                oracle
-                    .compare(
-                        original,
-                        optimized,
-                        &probe,
-                    )
-                    .map_err(
-                        RandomizedVerificationError::OracleFailure,
-                    )?;
+            let comparison = oracle
+                .compare(original, optimized, &probe)
+                .map_err(RandomizedVerificationError::OracleFailure)?;
 
             match comparison {
                 OracleComparison::Match => {
-                    statistics.matches =
-                        checked_increment(
-                            statistics.matches,
-                            "match counter",
-                        )
-                        .map_err(
-                            RandomizedVerificationError::ProbeGeneration,
-                        )?;
+                    statistics.matches = checked_increment(statistics.matches, "match counter")
+                        .map_err(RandomizedVerificationError::ProbeGeneration)?;
                 }
 
                 OracleComparison::Mismatch {
@@ -1173,92 +1072,65 @@ impl RandomizedVerifier {
                     discrepancy,
                 } => {
                     statistics.mismatches =
-                        checked_increment(
-                            statistics.mismatches,
-                            "mismatch counter",
-                        )
-                        .map_err(
-                            RandomizedVerificationError::ProbeGeneration,
-                        )?;
+                        checked_increment(statistics.mismatches, "mismatch counter")
+                            .map_err(RandomizedVerificationError::ProbeGeneration)?;
 
-                    return Ok(
-                        RandomizedVerificationReport {
-                            verifier_id: VERIFIER_ID,
-                            verifier_version: VERIFIER_VERSION,
-                            verdict:
-                                RandomizedVerificationVerdict::CounterexampleFound,
-                            config,
-                            statistics,
-                            counterexample:
-                                Some(
-                                    RandomizedCounterexample {
-                                        trial,
-                                        seed,
-                                        probe,
-                                        reason,
-                                        discrepancy,
-                                    },
-                                ),
-                            inconclusive_reason:
-                                first_inconclusive,
-                        },
-                    );
+                    return Ok(RandomizedVerificationReport {
+                        verifier_id: VERIFIER_ID,
+                        verifier_version: VERIFIER_VERSION,
+                        verdict: RandomizedVerificationVerdict::CounterexampleFound,
+                        config,
+                        statistics,
+                        counterexample: Some(RandomizedCounterexample {
+                            trial,
+                            seed,
+                            probe,
+                            reason,
+                            discrepancy,
+                        }),
+                        inconclusive_reason: first_inconclusive,
+                    });
                 }
 
-                OracleComparison::Inconclusive {
-                    reason,
-                } => {
+                OracleComparison::Inconclusive { reason } => {
                     statistics.inconclusive =
-                        checked_increment(
-                            statistics.inconclusive,
-                            "inconclusive counter",
-                        )
-                        .map_err(
-                            RandomizedVerificationError::ProbeGeneration,
-                        )?;
+                        checked_increment(statistics.inconclusive, "inconclusive counter")
+                            .map_err(RandomizedVerificationError::ProbeGeneration)?;
 
                     if first_inconclusive.is_none() {
-                        first_inconclusive =
-                            Some(reason);
+                        first_inconclusive = Some(reason);
                     }
 
                     if config.fail_on_inconclusive {
-                        return Ok(
-                            RandomizedVerificationReport {
-                                verifier_id: VERIFIER_ID,
-                                verifier_version: VERIFIER_VERSION,
-                                verdict:
-                                    RandomizedVerificationVerdict::Inconclusive,
-                                config,
-                                statistics,
-                                counterexample: None,
-                                inconclusive_reason:
-                                    first_inconclusive,
-                            },
-                        );
+                        return Ok(RandomizedVerificationReport {
+                            verifier_id: VERIFIER_ID,
+                            verifier_version: VERIFIER_VERSION,
+                            verdict: RandomizedVerificationVerdict::Inconclusive,
+                            config,
+                            statistics,
+                            counterexample: None,
+                            inconclusive_reason: first_inconclusive,
+                        });
                     }
                 }
             }
         }
 
-        let verdict =
-            if statistics.inconclusive > 0 {
-                RandomizedVerificationVerdict::Inconclusive
-            } else {
-                RandomizedVerificationVerdict::NoCounterexample
-            };
+        let verdict = if statistics.inconclusive > 0 {
+            RandomizedVerificationVerdict::Inconclusive
+        } else {
+            RandomizedVerificationVerdict::NoCounterexample
+        };
 
-        Ok(
-            RandomizedVerificationReport {
-                verifier_id: VERIFIER_ID,
-                verifier_version: VERIFIER_VERSION,
-                verdict,
-                config,
-                statistics,
-                counterexample: None,
-                inconclusive_reason: first_inconclusive,
-            },
-        )
+        Ok(RandomizedVerificationReport {
+            verifier_id: VERIFIER_ID,
+            verifier_version: VERIFIER_VERSION,
+            verdict,
+            config,
+            statistics,
+            counterexample: None,
+            inconclusive_reason: first_inconclusive,
+        })
     }
 
     /// Strictly requires every randomized probe to complete and match.
@@ -1270,31 +1142,24 @@ impl RandomizedVerifier {
     /// provide:
     ///
     /// every requested probe completed and no counterexample was found.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedVerificationError`] when `verify_with_config` fails.
     pub fn verify_no_counterexample(
         &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
         config: &RandomizedVerificationConfig,
         oracle: &dyn RandomizedVerificationOracle,
-    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError>
-    {
-        let report =
-            self.verify_with_config(
-                original,
-                optimized,
-                config,
-                oracle,
-            )?;
+    ) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
+        let report = self.verify_with_config(original, optimized, config, oracle)?;
 
-        if report.verdict
-            == RandomizedVerificationVerdict::CounterexampleFound
-        {
+        if report.verdict == RandomizedVerificationVerdict::CounterexampleFound {
             return Ok(report);
         }
 
-        if report.verdict
-            == RandomizedVerificationVerdict::Inconclusive
-        {
+        if report.verdict == RandomizedVerificationVerdict::Inconclusive {
             return Ok(report);
         }
 
@@ -1302,49 +1167,33 @@ impl RandomizedVerifier {
     }
 
     /// Validates the circuit-level invariants needed by randomized verification.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_circuits(
-        &self,
-        original: &QuantumCircuit,
-        optimized: &QuantumCircuit,
+        self,
+        original: &GateCircuit,
+        optimized: &GateCircuit,
     ) -> Result<(), RandomizedVerificationError> {
-        original
-            .validate()
-            .map_err(|error| {
-                RandomizedVerificationError::InvalidOriginalCircuit(
-                    error.to_string(),
-                )
-            })?;
+        original.validate().map_err(|error| {
+            RandomizedVerificationError::InvalidOriginalCircuit(error.to_string())
+        })?;
 
-        optimized
-            .validate()
-            .map_err(|error| {
-                RandomizedVerificationError::InvalidOptimizedCircuit(
-                    error.to_string(),
-                )
-            })?;
+        optimized.validate().map_err(|error| {
+            RandomizedVerificationError::InvalidOptimizedCircuit(error.to_string())
+        })?;
 
-        if original.version()
-            != optimized.version()
-        {
-            return Err(
-                RandomizedVerificationError::IncompatibleIrVersion,
-            );
+        if original.version() != optimized.version() {
+            return Err(RandomizedVerificationError::IncompatibleIrVersion);
         }
 
-        if original.num_qubits()
-            != optimized.num_qubits()
-        {
-            return Err(
-                RandomizedVerificationError::IncompatibleLogicalNamespace,
-            );
+        if original.num_qubits() != optimized.num_qubits() {
+            return Err(RandomizedVerificationError::IncompatibleLogicalNamespace);
         }
 
-        if original.num_classical_bits()
-            != optimized.num_classical_bits()
-        {
-            return Err(
-                RandomizedVerificationError::IncompatibleClassicalNamespace,
-            );
+        if original.num_classical_bits() != optimized.num_classical_bits() {
+            return Err(RandomizedVerificationError::IncompatibleClassicalNamespace);
         }
 
         Ok(())
@@ -1356,33 +1205,30 @@ impl RandomizedVerifier {
 // =============================================================================
 
 /// Verifies two circuits using production randomized-verification defaults.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     oracle: &dyn RandomizedVerificationOracle,
-) -> Result<RandomizedVerificationReport, RandomizedVerificationError>
-{
-    RandomizedVerifier::new().verify(
-        original,
-        optimized,
-        oracle,
-    )
+) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
+    RandomizedVerifier::new().verify(original, optimized, oracle)
 }
 
 /// Verifies two circuits using explicit randomized-verification settings.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedVerificationError`] when verification fails.
 pub fn verify_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: &RandomizedVerificationConfig,
     oracle: &dyn RandomizedVerificationOracle,
-) -> Result<RandomizedVerificationReport, RandomizedVerificationError>
-{
-    RandomizedVerifier::new().verify_with_config(
-        original,
-        optimized,
-        config,
-        oracle,
-    )
+) -> Result<RandomizedVerificationReport, RandomizedVerificationError> {
+    RandomizedVerifier::new().verify_with_config(original, optimized, config, oracle)
 }
 
 // =============================================================================
@@ -1391,92 +1237,51 @@ pub fn verify_with_config(
 
 /// Generates one deterministic probe.
 fn generate_probe(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     config: RandomizedVerificationConfig,
     trial: u64,
     seed: u64,
 ) -> Result<VerificationProbe, String> {
-    let qubit_count =
-        circuit.num_qubits();
+    let qubit_count = circuit.num_qubits();
 
-    let maximum =
-        if config.maximum_probe_qubits == 0 {
-            qubit_count
-        } else {
-            config.maximum_probe_qubits
-                .min(qubit_count)
-        };
+    let maximum = if config.maximum_probe_qubits == 0 {
+        qubit_count
+    } else {
+        config.maximum_probe_qubits.min(qubit_count)
+    };
 
-    let assignments =
-        match config.strategy {
-            ProbeStrategy::ComputationalBasis => {
-                generate_random_basis(
-                    qubit_count,
-                    maximum,
-                    seed,
-                )
-            }
+    let assignments = match config.strategy {
+        // An oracle-defined strategy has no probe generator of its own, so it
+        // samples computational basis states like the default strategy.
+        ProbeStrategy::ComputationalBasis | ProbeStrategy::OracleDefined => {
+            generate_random_basis(qubit_count, maximum, seed)
+        }
 
-            ProbeStrategy::SeededBasis => {
-                generate_seeded_basis(
-                    qubit_count,
-                    maximum,
-                    seed,
-                )
-            }
+        ProbeStrategy::SeededBasis => generate_seeded_basis(qubit_count, maximum, seed),
 
-            ProbeStrategy::StructuredBasis => {
-                generate_structured_basis(
-                    qubit_count,
-                    maximum,
-                    trial,
-                    seed,
-                )
-            }
+        ProbeStrategy::StructuredBasis => {
+            generate_structured_basis(qubit_count, maximum, trial, seed)
+        }
+    };
 
-            ProbeStrategy::OracleDefined => {
-                generate_random_basis(
-                    qubit_count,
-                    maximum,
-                    seed,
-                )
-            }
-        };
-
-    VerificationProbe::new(
-        trial,
-        seed,
-        assignments,
-    )
-    .map_err(|error| error.to_string())
+    VerificationProbe::new(trial, seed, assignments).map_err(|error| error.to_string())
 }
 
 /// Generates a pseudo-random computational-basis assignment.
 ///
 /// The implementation does not allocate an exponentially large state space.
 /// It creates exactly one boolean value per selected logical qubit.
-fn generate_random_basis(
-    qubit_count: usize,
-    maximum: usize,
-    seed: u64,
-) -> Vec<(QubitId, bool)> {
-    let count =
-        maximum.min(qubit_count);
+fn generate_random_basis(qubit_count: usize, maximum: usize, seed: u64) -> Vec<(QubitId, bool)> {
+    let count = maximum.min(qubit_count);
 
-    let mut result =
-        Vec::with_capacity(count);
+    let mut result = Vec::with_capacity(count);
 
-    let mut state =
-        seed;
+    let mut state = seed;
 
     for index in 0..count {
-        state =
-            splitmix64(state);
+        state = splitmix64(state);
 
-        result.push((
-            QubitId::new(index),
-            (state & 1) != 0,
-        ));
+        result.push((QubitId::new(index), (state & 1) != 0));
     }
 
     result
@@ -1484,31 +1289,15 @@ fn generate_random_basis(
 
 /// Generates deterministic basis assignments using a different mixing path
 /// from `ComputationalBasis`.
-fn generate_seeded_basis(
-    qubit_count: usize,
-    maximum: usize,
-    seed: u64,
-) -> Vec<(QubitId, bool)> {
-    let count =
-        maximum.min(qubit_count);
+fn generate_seeded_basis(qubit_count: usize, maximum: usize, seed: u64) -> Vec<(QubitId, bool)> {
+    let count = maximum.min(qubit_count);
 
-    let mut result =
-        Vec::with_capacity(count);
+    let mut result = Vec::with_capacity(count);
 
     for index in 0..count {
-        let mixed =
-            splitmix64(
-                seed
-                    ^ (index as u64)
-                        .wrapping_mul(
-                            0xD6E8_FEB8_6659_FD93,
-                        ),
-            );
+        let mixed = splitmix64(seed ^ (index as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93));
 
-        result.push((
-            QubitId::new(index),
-            ((mixed >> 31) & 1) != 0,
-        ));
+        result.push((QubitId::new(index), ((mixed >> 31) & 1) != 0));
     }
 
     result
@@ -1531,47 +1320,31 @@ fn generate_structured_basis(
     trial: u64,
     seed: u64,
 ) -> Vec<(QubitId, bool)> {
-    let count =
-        maximum.min(qubit_count);
+    let count = maximum.min(qubit_count);
 
-    let mut result =
-        Vec::with_capacity(count);
+    let mut result = Vec::with_capacity(count);
 
     match trial % 4 {
         0 => {
             for index in 0..count {
-                result.push((
-                    QubitId::new(index),
-                    false,
-                ));
+                result.push((QubitId::new(index), false));
             }
         }
 
         1 => {
             for index in 0..count {
-                result.push((
-                    QubitId::new(index),
-                    true,
-                ));
+                result.push((QubitId::new(index), true));
             }
         }
 
         2 => {
             for index in 0..count {
-                result.push((
-                    QubitId::new(index),
-                    index % 2 != 0,
-                ));
+                result.push((QubitId::new(index), index % 2 != 0));
             }
         }
 
         _ => {
-            result =
-                generate_random_basis(
-                    qubit_count,
-                    maximum,
-                    seed,
-                );
+            result = generate_random_basis(qubit_count, maximum, seed);
         }
     }
 
@@ -1582,22 +1355,13 @@ fn generate_structured_basis(
 ///
 /// Assignments are sorted by logical-qubit identifier so lookup remains
 /// deterministic and binary-searchable.
-fn validate_assignments(
-    assignments: &[(QubitId, bool)],
-) -> Result<(), ProbeError> {
-    let mut previous: Option<QubitId> =
-        None;
+fn validate_assignments(assignments: &[(QubitId, bool)]) -> Result<(), ProbeError> {
+    let mut previous: Option<QubitId> = None;
 
     for &(qubit, _) in assignments {
-        if let Some(previous_qubit) =
-            previous
-        {
+        if let Some(previous_qubit) = previous {
             if qubit == previous_qubit {
-                return Err(
-                    ProbeError::DuplicateQubit {
-                        qubit,
-                    },
-                );
+                return Err(ProbeError::DuplicateQubit { qubit });
             }
         }
 
@@ -1613,46 +1377,28 @@ fn validate_assignments(
 
 /// Derives one probe seed from the verification root seed and trial number.
 #[must_use]
-pub fn derive_probe_seed(
-    root_seed: u64,
-    trial: u64,
-) -> u64 {
-    splitmix64(
-        root_seed
-            ^ splitmix64(
-                trial.wrapping_add(1),
-            ),
-    )
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
+pub fn derive_probe_seed(root_seed: u64, trial: u64) -> u64 {
+    splitmix64(root_seed ^ splitmix64(trial.wrapping_add(1)))
 }
 
-/// Stable SplitMix64 mixing function.
+/// Stable `SplitMix64` mixing function.
 ///
 /// This is deterministic testing randomness only.
 ///
 /// It is NOT cryptographically secure.
 #[must_use]
-pub fn splitmix64(
-    mut value: u64,
-) -> u64 {
-    value =
-        value.wrapping_add(
-            0x9E37_79B9_7F4A_7C15,
-        );
+pub const fn splitmix64(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
-    let mut z =
-        value;
+    let mut z = value;
 
-    z =
-        (z ^ (z >> 30))
-            .wrapping_mul(
-                0xBF58_476D_1CE4_E5B9,
-            );
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    z =
-        (z ^ (z >> 27))
-            .wrapping_mul(
-                0x94D0_49BB_1331_11EB,
-            );
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     z ^ (z >> 31)
 }
@@ -1662,17 +1408,10 @@ pub fn splitmix64(
 // =============================================================================
 
 /// Performs checked increment of a verification counter.
-fn checked_increment(
-    value: u64,
-    name: &'static str,
-) -> Result<u64, String> {
+fn checked_increment(value: u64, name: &'static str) -> Result<u64, String> {
     value
         .checked_add(1)
-        .ok_or_else(|| {
-            format!(
-                "{name} overflowed u64"
-            )
-        })
+        .ok_or_else(|| format!("{name} overflowed u64"))
 }
 
 // =============================================================================
@@ -1685,186 +1424,114 @@ mod tests {
 
     #[test]
     fn default_configuration_is_valid() {
-        let config =
-            RandomizedVerificationConfig::default();
+        let config = RandomizedVerificationConfig::default();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
 
-        assert_eq!(
-            config.trials(),
-            128
-        );
+        assert_eq!(config.trials(), 128);
 
-        assert_eq!(
-            config.strategy(),
-            ProbeStrategy::StructuredBasis
-        );
+        assert_eq!(config.strategy(), ProbeStrategy::StructuredBasis);
     }
 
     #[test]
     fn zero_trials_are_rejected() {
-        let result =
-            RandomizedVerificationConfig::default()
-                .with_trials(0)
-                .validate();
+        let result = RandomizedVerificationConfig::default()
+            .with_trials(0)
+            .validate();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn negative_tolerance_is_rejected() {
-        let result =
-            RandomizedVerificationConfig::default()
-                .with_tolerance(-1.0)
-                .validate();
+        let result = RandomizedVerificationConfig::default()
+            .with_tolerance(-1.0)
+            .validate();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
-    fn_nan_tolerance_is_rejected() {
-        let result =
-            RandomizedVerificationConfig::default()
-                .with_tolerance(f64::NAN)
-                .validate();
+    fn nan_tolerance_is_rejected() {
+        let result = RandomizedVerificationConfig::default()
+            .with_tolerance(f64::NAN)
+            .validate();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn infinite_tolerance_is_rejected() {
-        let result =
-            RandomizedVerificationConfig::default()
-                .with_tolerance(f64::INFINITY)
-                .validate();
+        let result = RandomizedVerificationConfig::default()
+            .with_tolerance(f64::INFINITY)
+            .validate();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn probe_values_are_addressable_by_logical_qubit() {
-        let probe =
-            VerificationProbe::new(
-                0,
-                123,
-                vec![
-                    (QubitId::new(0), false),
-                    (QubitId::new(1), true),
-                    (QubitId::new(2), false),
-                ],
-            )
-            .expect(
-                "probe should be valid",
-            );
+        let probe = VerificationProbe::new(
+            0,
+            123,
+            vec![
+                (QubitId::new(0), false),
+                (QubitId::new(1), true),
+                (QubitId::new(2), false),
+            ],
+        )
+        .expect("probe should be valid");
 
-        assert_eq!(
-            probe.value(QubitId::new(0)),
-            Some(false)
-        );
+        assert_eq!(probe.value(QubitId::new(0)), Some(false));
 
-        assert_eq!(
-            probe.value(QubitId::new(1)),
-            Some(true)
-        );
+        assert_eq!(probe.value(QubitId::new(1)), Some(true));
 
-        assert_eq!(
-            probe.value(QubitId::new(2)),
-            Some(false)
-        );
+        assert_eq!(probe.value(QubitId::new(2)), Some(false));
 
-        assert_eq!(
-            probe.value(QubitId::new(3)),
-            None
-        );
+        assert_eq!(probe.value(QubitId::new(3)), None);
     }
 
     #[test]
     fn duplicate_probe_qubits_are_rejected() {
-        let result =
-            VerificationProbe::new(
-                0,
-                1,
-                vec![
-                    (QubitId::new(0), false),
-                    (QubitId::new(0), true),
-                ],
-            );
-
-        assert!(
-            matches!(
-                result,
-                Err(
-                    ProbeError::DuplicateQubit {
-                        qubit
-                    }
-                ) if qubit == QubitId::new(0)
-            )
+        let result = VerificationProbe::new(
+            0,
+            1,
+            vec![(QubitId::new(0), false), (QubitId::new(0), true)],
         );
+
+        assert!(matches!(
+            result,
+            Err(
+                ProbeError::DuplicateQubit {
+                    qubit
+                }
+            ) if qubit == QubitId::new(0)
+        ));
     }
 
     #[test]
     fn splitmix64_is_deterministic() {
-        assert_eq!(
-            splitmix64(7),
-            splitmix64(7)
-        );
+        assert_eq!(splitmix64(7), splitmix64(7));
 
-        assert_ne!(
-            splitmix64(7),
-            splitmix64(8)
-        );
+        assert_ne!(splitmix64(7), splitmix64(8));
     }
 
     #[test]
     fn probe_seed_derivation_is_deterministic() {
-        let first =
-            derive_probe_seed(
-                123,
-                10,
-            );
+        let first = derive_probe_seed(123, 10);
 
-        let second =
-            derive_probe_seed(
-                123,
-                10,
-            );
+        let second = derive_probe_seed(123, 10);
 
-        let different =
-            derive_probe_seed(
-                123,
-                11,
-            );
+        let different = derive_probe_seed(123, 11);
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
 
-        assert_ne!(
-            first,
-            different
-        );
+        assert_ne!(first, different);
     }
 
     #[test]
     fn structured_probe_contains_all_zero_case() {
-        let values =
-            generate_structured_basis(
-                4,
-                4,
-                0,
-                123,
-            );
+        let values = generate_structured_basis(4, 4, 0, 123);
 
         assert_eq!(
             values,
@@ -1879,13 +1546,7 @@ mod tests {
 
     #[test]
     fn structured_probe_contains_all_one_case() {
-        let values =
-            generate_structured_basis(
-                4,
-                4,
-                1,
-                123,
-            );
+        let values = generate_structured_basis(4, 4, 1, 123);
 
         assert_eq!(
             values,
@@ -1900,13 +1561,7 @@ mod tests {
 
     #[test]
     fn structured_probe_contains_alternating_case() {
-        let values =
-            generate_structured_basis(
-                4,
-                4,
-                2,
-                123,
-            );
+        let values = generate_structured_basis(4, 4, 2, 123);
 
         assert_eq!(
             values,
@@ -1921,133 +1576,64 @@ mod tests {
 
     #[test]
     fn random_basis_respects_probe_limit() {
-        let values =
-            generate_random_basis(
-                100,
-                7,
-                123,
-            );
+        let values = generate_random_basis(100, 7, 123);
 
-        assert_eq!(
-            values.len(),
-            7
-        );
+        assert_eq!(values.len(), 7);
     }
 
     #[test]
     fn random_basis_never_creates_out_of_range_qubits() {
-        let values =
-            generate_random_basis(
-                8,
-                8,
-                999,
-            );
+        let values = generate_random_basis(8, 8, 999);
 
-        assert!(
-            values
-                .iter()
-                .all(|(qubit, _)| qubit.index() < 8)
-        );
+        assert!(values.iter().all(|(qubit, _)| qubit.index() < 8));
     }
 
     #[test]
     fn verdict_semantics_are_distinct() {
-        assert!(
-            RandomizedVerificationVerdict::CounterexampleFound
-                .is_counterexample()
-        );
+        assert!(RandomizedVerificationVerdict::CounterexampleFound.is_counterexample());
 
-        assert!(
-            RandomizedVerificationVerdict::NoCounterexample
-                .is_no_counterexample()
-        );
+        assert!(RandomizedVerificationVerdict::NoCounterexample.is_no_counterexample());
 
-        assert!(
-            RandomizedVerificationVerdict::Inconclusive
-                .is_inconclusive()
-        );
+        assert!(RandomizedVerificationVerdict::Inconclusive.is_inconclusive());
 
-        assert!(
-            !RandomizedVerificationVerdict::NoCounterexample
-                .is_counterexample()
-        );
+        assert!(!RandomizedVerificationVerdict::NoCounterexample.is_counterexample());
 
-        assert!(
-            !RandomizedVerificationVerdict::Inconclusive
-                .is_no_counterexample()
-        );
+        assert!(!RandomizedVerificationVerdict::Inconclusive.is_no_counterexample());
     }
 
     #[test]
     fn oracle_comparison_helpers_are_correct() {
-        assert!(
-            OracleComparison::matched()
-                .is_match()
-        );
+        assert!(OracleComparison::matched().is_match());
 
-        assert!(
-            OracleComparison::mismatch(
-                "different output",
-                Some(0.5),
-            )
-            .is_mismatch()
-        );
+        assert!(OracleComparison::mismatch("different output", Some(0.5),).is_mismatch());
 
-        assert!(
-            OracleComparison::inconclusive(
-                "unsupported operation",
-            )
-            .is_inconclusive()
-        );
+        assert!(OracleComparison::inconclusive("unsupported operation",).is_inconclusive());
     }
 
     #[test]
     fn checked_counter_does_not_overflow_normally() {
         assert_eq!(
-            checked_increment(
-                41,
-                "counter"
-            )
-            .expect(
-                "counter should increment",
-            ),
+            checked_increment(41, "counter").expect("counter should increment",),
             42
         );
     }
 
     #[test]
     fn checked_counter_detects_overflow() {
-        assert!(
-            checked_increment(
-                u64::MAX,
-                "counter",
-            )
-            .is_err()
-        );
+        assert!(checked_increment(u64::MAX, "counter",).is_err());
     }
 
     #[test]
     fn probe_length_is_correct() {
-        let probe =
-            VerificationProbe::new(
-                1,
-                2,
-                vec![
-                    (QubitId::new(0), true),
-                    (QubitId::new(1), false),
-                ],
-            )
-            .expect(
-                "probe should be valid",
-            );
+        let probe = VerificationProbe::new(
+            1,
+            2,
+            vec![(QubitId::new(0), true), (QubitId::new(1), false)],
+        )
+        .expect("probe should be valid");
 
-        assert_eq!(
-            probe.len(),
-            2
-        );
+        assert_eq!(probe.len(), 2);
 
-        assert!(
-            !probe.is_empty()
-        );
+        assert!(!probe.is_empty());
     }
 }

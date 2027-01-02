@@ -709,63 +709,35 @@ pub mod structural;
 
 // Validation error model.
 pub use validation_error::{
-    ValidationError,
-    ValidationErrorCode,
-    ValidationErrorContext,
-    ValidationErrorKind,
-    ValidationResult,
+    ValidationContext, ValidationError, ValidationErrorCode, ValidationErrorKind, ValidationResult,
 };
 
 // Local invariants.
 pub use invariants::{
-    is_valid_node_id,
-    validate_child_identities,
-    validate_child_identity,
-    validate_child_reference,
-    validate_node,
-    validate_node_id,
-    validate_node_identity,
-    validate_node_kind,
-    validate_resolved_child,
-    validate_resolved_children,
-    InvariantError,
+    is_valid_node_id, validate_child_identities, validate_child_identity, validate_child_reference,
+    validate_node, validate_node_id, validate_node_identity, validate_node_kind,
+    validate_resolved_child, validate_resolved_children, InvariantError,
 };
 
 // Source-range validation.
 pub use source_ranges::{
-    validate_parent_child,
-    validate_parent_child_with_report,
-    validate_span,
-    validate_span_with_report,
-    RangePosition,
-    SingleSource,
-    SourceRangeError,
-    SourceRangePolicy,
-    SourceRangeProvider,
-    SourceRangeReport,
-    SpanContainmentPolicy,
+    validate_parent_child, validate_parent_child_with_report, validate_span,
+    validate_span_with_report, RangePosition, SingleSource, SourceRangeError, SourceRangePolicy,
+    SourceRangeProvider, SourceRangeReport, SpanContainmentPolicy,
 };
 
 // Recursion validation.
 pub use recursion::{
-    validate as validate_recursion,
-    validate_with_policy as validate_recursion_with_policy,
-    validate_with_walk_config as validate_recursion_with_walk_config,
-    walk_config_for,
-    RecursionPolicy,
-    RecursionValidation,
-    RecursionValidationError,
+    validate as validate_recursion, validate_with_policy as validate_recursion_with_policy,
+    validate_with_walk_config as validate_recursion_with_walk_config, walk_config_for,
+    RecursionPolicy, RecursionValidation, RecursionValidationError,
 };
 
 // Complete structural validation.
 pub use structural::{
-    validate as validate_structural,
-    validate_program,
-    validate_with_config as validate_structural_with_config,
-    SpanValidationPolicy,
-    StructuralValidationConfig,
-    StructuralValidationError,
-    StructuralValidationStatistics,
+    validate as validate_structural, validate_program,
+    validate_with_config as validate_structural_with_config, SpanValidationPolicy,
+    StructuralValidationConfig, StructuralValidationError, StructuralValidationStatistics,
     StructuralValidator,
 };
 
@@ -789,26 +761,27 @@ pub use structural::{
 /// structural AST validation without custom operational policy.
 ///
 /// The default policy:
-//!
-//! - introduces no artificial node limit;
-//! - introduces no artificial edge limit;
-//! - introduces no artificial depth limit;
-//! - rejects cycles;
-//! - rejects completed-node revisits;
-//! - permits zero-width source spans;
-//! - permits generated/cross-source source provenance;
-//! - does not require the root to be a `Program`.
+///
+/// - introduces no artificial node limit;
+/// - introduces no artificial edge limit;
+/// - introduces no artificial depth limit;
+/// - rejects cycles;
+/// - rejects completed-node revisits;
+/// - permits zero-width source spans;
+/// - permits generated/cross-source source provenance;
+/// - does not require the root to be a `Program`.
 ///
 /// Semantic, quantum, hardware, routing, scheduling, QEC, calibration, and
 /// backend validation remain outside this function.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: crate::frontend::ast::node::traversal::walk::AstWalkProvider,
     P::Error: core::fmt::Display,
@@ -826,15 +799,16 @@ where
 ///
 /// Operational limits are caller-selected safety budgets and do not become
 /// Zamani language limits.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_with_config<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
     config: StructuralValidationConfig,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: crate::frontend::ast::node::traversal::walk::AstWalkProvider,
     P::Error: core::fmt::Display,
@@ -851,14 +825,15 @@ where
 /// This is explicit rather than being the default because validation is also
 /// useful for AST fragments, generated subtrees, parser recovery trees and
 /// transformation intermediate states.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_program_ast<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: crate::frontend::ast::node::traversal::walk::AstWalkProvider,
     P::Error: core::fmt::Display,
@@ -873,22 +848,23 @@ where
 /// Validates an AST fragment without requiring a `Program` root.
 ///
 /// Fragment validation is useful for:
-//!
-//! - parser recovery;
-//! - generated nodes;
-//! - macro expansion;
-//! - imported syntax;
-//! - source transformations;
-//! - tests;
-//! - incremental compilation.
+///
+/// - parser recovery;
+/// - generated nodes;
+/// - macro expansion;
+/// - imported syntax;
+/// - source transformations;
+/// - tests;
+/// - incremental compilation.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_fragment<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: crate::frontend::ast::node::traversal::walk::AstWalkProvider,
     P::Error: core::fmt::Display,
@@ -924,7 +900,7 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn_default_structural_policy_has_no_artificial_scale_limits() {
+    fn default_structural_policy_has_no_artificial_scale_limits() {
         let config = StructuralValidationConfig::default();
 
         assert_eq!(config.traversal.max_nodes, None);
@@ -953,10 +929,7 @@ mod tests {
 
         assert!(!policy.check_bounds);
         assert!(!policy.check_utf8_boundaries);
-        assert_eq!(
-            policy.containment,
-            SpanContainmentPolicy::Ignore
-        );
+        assert_eq!(policy.containment, SpanContainmentPolicy::Ignore);
         assert!(!policy.require_same_source);
     }
 
@@ -994,7 +967,7 @@ mod tests {
     // -------------------------------------------------------------------------
 
     #[test]
-    fn_validation_facade_contains_no_domain_specific_configuration() {
+    fn validation_facade_contains_no_domain_specific_configuration() {
         // This test is intentionally lightweight. Domain neutrality is chiefly
         // enforced by module dependencies and API design rather than runtime
         // behavior.

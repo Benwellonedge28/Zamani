@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -336,10 +335,7 @@ mod tests {
         assert_eq!(config.budgets.max_diagnostics, Some(0));
         assert_eq!(config.budgets.max_analysis_steps, Some(0));
         assert_eq!(config.budgets.max_dependency_edges, Some(0));
-        assert_eq!(
-            config.budgets.max_symbolic_expansion_steps,
-            Some(0)
-        );
+        assert_eq!(config.budgets.max_symbolic_expansion_steps, Some(0));
     }
 
     #[test]
@@ -357,10 +353,7 @@ mod tests {
         assert_eq!(config.budgets.max_diagnostics, Some(128));
         assert_eq!(config.budgets.max_analysis_steps, Some(10_000));
         assert_eq!(config.budgets.max_dependency_edges, None);
-        assert_eq!(
-            config.budgets.max_symbolic_expansion_steps,
-            Some(2_000)
-        );
+        assert_eq!(config.budgets.max_symbolic_expansion_steps, Some(2_000));
     }
 
     #[test]
@@ -385,10 +378,7 @@ mod tests {
             UnknownExtensionPolicy::default(),
             UnknownExtensionPolicy::Reject
         );
-        assert_eq!(
-            UnknownExtensionPolicy::Reject.to_string(),
-            "reject"
-        );
+        assert_eq!(UnknownExtensionPolicy::Reject.to_string(), "reject");
         assert_eq!(
             UnknownExtensionPolicy::PreserveOpaque.to_string(),
             "preserve-opaque"

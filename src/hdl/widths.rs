@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -126,11 +125,11 @@ impl WidthEnvironment {
     ///
     /// Zero is rejected because this API resolves bit widths, whose existing
     /// HDL semantic contract treats zero width as invalid.
-    pub fn bind(
-        &mut self,
-        id: HdlId,
-        value: u128,
-    ) -> Result<(), WidthResolutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthResolutionError`] in these cases: a concrete width or binding was zero; a binding attempted to redefine an identity with a different value.
+    pub fn bind(&mut self, id: HdlId, value: u128) -> Result<(), WidthResolutionError> {
         if value == 0 {
             return Err(WidthResolutionError::ZeroWidth);
         }
@@ -233,9 +232,7 @@ pub enum WidthResolutionError {
 impl fmt::Display for WidthResolutionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroWidth => {
-                f.write_str("HDL bit width must be greater than zero")
-            }
+            Self::ZeroWidth => f.write_str("HDL bit width must be greater than zero"),
             Self::UnboundSymbol { id, kind } => match kind {
                 WidthReferenceKind::Symbol => {
                     write!(f, "HDL width symbol `{id}` has no binding")
@@ -245,10 +242,7 @@ impl fmt::Display for WidthResolutionError {
                 }
             },
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    f,
-                    "HDL width arithmetic overflow during {operation}"
-                )
+                write!(f, "HDL width arithmetic overflow during {operation}")
             }
             Self::ConflictingBinding {
                 id,
@@ -312,6 +306,10 @@ pub enum WidthComparison {
 /// truncating.
 ///
 /// The evaluator uses an explicit stack rather than recursive calls.
+///
+/// # Errors
+///
+/// Returns a [`WidthResolutionError`] in these cases: a concrete width or binding was zero; a symbolic width reference had no concrete binding; the expression evaluator encountered an inconsistent internal evaluation stack; concrete arithmetic exceeded the numeric representation of the existing `HdlWidth::Known(u128)` variant; or when `pop` fails.
 pub fn resolve_width(
     width: &HdlWidth,
     environment: &WidthEnvironment,
@@ -327,52 +325,54 @@ pub fn resolve_width(
 
     while let Some(frame) = frames.pop() {
         match frame {
-            Frame::Visit(expression) => match expression {
-                HdlWidth::Known(value) => {
-                    if *value == 0 {
-                        return Err(WidthResolutionError::ZeroWidth);
-                    }
-                    values.push(*value);
-                }
-                HdlWidth::Symbol(id) => {
-                    let value = environment.get(id).ok_or_else(|| {
-                        WidthResolutionError::UnboundSymbol {
-                            id: id.clone(),
-                            kind: WidthReferenceKind::Symbol,
+            Frame::Visit(expression) => {
+                match expression {
+                    HdlWidth::Known(value) => {
+                        if *value == 0 {
+                            return Err(WidthResolutionError::ZeroWidth);
                         }
-                    })?;
-
-                    if value == 0 {
-                        return Err(WidthResolutionError::ZeroWidth);
+                        values.push(*value);
                     }
+                    HdlWidth::Symbol(id) => {
+                        let value = environment.get(id).ok_or_else(|| {
+                            WidthResolutionError::UnboundSymbol {
+                                id: id.clone(),
+                                kind: WidthReferenceKind::Symbol,
+                            }
+                        })?;
 
-                    values.push(value);
-                }
-                HdlWidth::Unresolved(id) => {
-                    let value = environment.get(id).ok_or_else(|| {
-                        WidthResolutionError::UnboundSymbol {
-                            id: id.clone(),
-                            kind: WidthReferenceKind::Unresolved,
+                        if value == 0 {
+                            return Err(WidthResolutionError::ZeroWidth);
                         }
-                    })?;
 
-                    if value == 0 {
-                        return Err(WidthResolutionError::ZeroWidth);
+                        values.push(value);
                     }
+                    HdlWidth::Unresolved(id) => {
+                        let value = environment.get(id).ok_or_else(|| {
+                            WidthResolutionError::UnboundSymbol {
+                                id: id.clone(),
+                                kind: WidthReferenceKind::Unresolved,
+                            }
+                        })?;
 
-                    values.push(value);
+                        if value == 0 {
+                            return Err(WidthResolutionError::ZeroWidth);
+                        }
+
+                        values.push(value);
+                    }
+                    HdlWidth::Add(left, right) => {
+                        frames.push(Frame::Add);
+                        frames.push(Frame::Visit(right));
+                        frames.push(Frame::Visit(left));
+                    }
+                    HdlWidth::Multiply(left, right) => {
+                        frames.push(Frame::Multiply);
+                        frames.push(Frame::Visit(right));
+                        frames.push(Frame::Visit(left));
+                    }
                 }
-                HdlWidth::Add(left, right) => {
-                    frames.push(Frame::Add);
-                    frames.push(Frame::Visit(right));
-                    frames.push(Frame::Visit(left));
-                }
-                HdlWidth::Multiply(left, right) => {
-                    frames.push(Frame::Multiply);
-                    frames.push(Frame::Visit(right));
-                    frames.push(Frame::Visit(left));
-                }
-            },
+            }
             Frame::Add => {
                 let right = values
                     .pop()
@@ -381,11 +381,11 @@ pub fn resolve_width(
                     .pop()
                     .ok_or(WidthResolutionError::EvaluationInvariantViolation)?;
 
-                let value = left.checked_add(right).ok_or(
-                    WidthResolutionError::ArithmeticOverflow {
-                        operation: WidthArithmeticOperation::Addition,
-                    },
-                )?;
+                let value =
+                    left.checked_add(right)
+                        .ok_or(WidthResolutionError::ArithmeticOverflow {
+                            operation: WidthArithmeticOperation::Addition,
+                        })?;
 
                 if value == 0 {
                     return Err(WidthResolutionError::ZeroWidth);
@@ -401,11 +401,11 @@ pub fn resolve_width(
                     .pop()
                     .ok_or(WidthResolutionError::EvaluationInvariantViolation)?;
 
-                let value = left.checked_mul(right).ok_or(
-                    WidthResolutionError::ArithmeticOverflow {
-                        operation: WidthArithmeticOperation::Multiplication,
-                    },
-                )?;
+                let value =
+                    left.checked_mul(right)
+                        .ok_or(WidthResolutionError::ArithmeticOverflow {
+                            operation: WidthArithmeticOperation::Multiplication,
+                        })?;
 
                 if value == 0 {
                     return Err(WidthResolutionError::ZeroWidth);
@@ -432,6 +432,10 @@ pub fn resolve_width(
 /// arithmetic overflow are errors and are not downgraded to indeterminate.
 ///
 /// No assumption is made about a target's ability to realize either width.
+///
+/// # Errors
+///
+/// Returns a [`WidthResolutionError`] in these cases: a symbolic width reference had no concrete binding.
 pub fn compare_widths(
     left: &HdlWidth,
     right: &HdlWidth,
@@ -492,9 +496,7 @@ mod tests {
     #[test]
     fn resolves_symbolic_addition_and_multiplication() {
         let mut environment = WidthEnvironment::new();
-        environment
-            .bind(id("lanes"), 4)
-            .expect("positive binding");
+        environment.bind(id("lanes"), 4).expect("positive binding");
 
         let width = HdlWidth::Multiply(
             Box::new(HdlWidth::Symbol(id("lanes"))),
@@ -559,9 +561,7 @@ mod tests {
     fn identical_bindings_are_idempotent() {
         let mut environment = WidthEnvironment::new();
 
-        environment
-            .bind(id("width"), 32)
-            .expect("initial binding");
+        environment.bind(id("width"), 32).expect("initial binding");
 
         environment
             .bind(id("width"), 32)
@@ -575,9 +575,7 @@ mod tests {
     fn conflicting_bindings_do_not_replace_the_original() {
         let mut environment = WidthEnvironment::new();
 
-        environment
-            .bind(id("width"), 32)
-            .expect("initial binding");
+        environment.bind(id("width"), 32).expect("initial binding");
 
         assert_eq!(
             environment.bind(id("width"), 64),
@@ -628,20 +626,12 @@ mod tests {
         let environment = WidthEnvironment::new();
 
         assert_eq!(
-            compare_widths(
-                &HdlWidth::Known(16),
-                &HdlWidth::Known(16),
-                &environment,
-            ),
+            compare_widths(&HdlWidth::Known(16), &HdlWidth::Known(16), &environment,),
             Ok(WidthComparison::Equal)
         );
 
         assert_eq!(
-            compare_widths(
-                &HdlWidth::Known(16),
-                &HdlWidth::Known(32),
-                &environment,
-            ),
+            compare_widths(&HdlWidth::Known(16), &HdlWidth::Known(32), &environment,),
             Ok(WidthComparison::Unequal)
         );
     }
@@ -694,9 +684,7 @@ mod tests {
     #[test]
     fn results_are_deterministic() {
         let mut environment = WidthEnvironment::new();
-        environment
-            .bind(id("lanes"), 8)
-            .expect("positive binding");
+        environment.bind(id("lanes"), 8).expect("positive binding");
 
         let width = HdlWidth::Multiply(
             Box::new(HdlWidth::Symbol(id("lanes"))),

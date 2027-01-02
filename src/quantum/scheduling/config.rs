@@ -26,8 +26,8 @@
 //! It does NOT define:
 //!
 //! - quantum semantics;
-//! - QubitId;
-//! - PhysicalQubitId;
+//! - `QubitId`;
+//! - `PhysicalQubitId`;
 //! - hardware topology;
 //! - gate implementation;
 //! - calibration;
@@ -250,7 +250,7 @@ use super::limits::SchedulingLimits;
 ///
 /// New strategies should be added here only when they represent a stable
 /// public scheduling contract.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingStrategy {
     /// Schedule operations as early as all constraints permit.
     AsSoonAsPossible,
@@ -260,6 +260,7 @@ pub enum SchedulingStrategy {
     AsLateAsPossible,
 
     /// Deterministic readiness/list scheduling.
+    #[default]
     List,
 
     /// Critical-path-driven scheduling.
@@ -274,12 +275,6 @@ pub enum SchedulingStrategy {
     /// Let the scheduler select an appropriate strategy from the supplied
     /// graph/resource characteristics.
     Adaptive,
-}
-
-impl Default for SchedulingStrategy {
-    fn default() -> Self {
-        Self::List
-    }
 }
 
 impl fmt::Display for SchedulingStrategy {
@@ -309,12 +304,13 @@ impl fmt::Display for SchedulingStrategy {
 ///
 /// An objective is not permission to violate dependencies, resource
 /// constraints, timing constraints, or semantic correctness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingObjective {
     /// Produce any valid schedule without requesting an optimization target.
     Feasible,
 
     /// Minimize total execution duration.
+    #[default]
     Makespan,
 
     /// Minimize temporal circuit depth.
@@ -331,12 +327,6 @@ pub enum SchedulingObjective {
 
     /// Use a caller-supplied weighted multi-objective policy.
     MultiObjective,
-}
-
-impl Default for SchedulingObjective {
-    fn default() -> Self {
-        Self::Makespan
-    }
 }
 
 impl fmt::Display for SchedulingObjective {
@@ -360,7 +350,7 @@ impl fmt::Display for SchedulingObjective {
 // =============================================================================
 
 /// Verification policy for generated schedules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum VerificationPolicy {
     /// Do not perform scheduler-owned post-planning verification.
     ///
@@ -372,6 +362,7 @@ pub enum VerificationPolicy {
     Standard,
 
     /// Perform standard verification plus semantic preservation checks.
+    #[default]
     Strict,
 
     /// Perform the strongest verification available to the configured
@@ -379,23 +370,18 @@ pub enum VerificationPolicy {
     Exhaustive,
 }
 
-impl Default for VerificationPolicy {
-    fn default() -> Self {
-        Self::Strict
-    }
-}
-
 // =============================================================================
 // Transformation policy
 // =============================================================================
 
 /// Controls schedule transformations performed after temporal placement.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TransformationPolicy {
     /// Do not automatically transform the schedule.
     None,
 
     /// Materialize required delays and target timing alignment.
+    #[default]
     TimingOnly,
 
     /// Apply timing transformations and legal padding.
@@ -406,21 +392,16 @@ pub enum TransformationPolicy {
     TimingPaddingAndDecoupling,
 }
 
-impl Default for TransformationPolicy {
-    fn default() -> Self {
-        Self::TimingOnly
-    }
-}
-
 // =============================================================================
 // Failure policy
 // =============================================================================
 
 /// Defines what the scheduler should do when a valid schedule cannot be
 /// produced under the selected policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FailurePolicy {
     /// Return the first structured error and stop.
+    #[default]
     FailFast,
 
     /// Collect independent planning/verification diagnostics where possible,
@@ -428,23 +409,18 @@ pub enum FailurePolicy {
     CollectDiagnostics,
 }
 
-impl Default for FailurePolicy {
-    fn default() -> Self {
-        Self::FailFast
-    }
-}
-
 // =============================================================================
 // Diagnostic policy
 // =============================================================================
 
 /// Controls scheduler diagnostic generation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DiagnosticPolicy {
     /// No scheduler diagnostic events.
     Disabled,
 
     /// Emit high-level planning diagnostics.
+    #[default]
     Basic,
 
     /// Emit operation/resource explanations.
@@ -454,18 +430,12 @@ pub enum DiagnosticPolicy {
     DetailedAndProfiled,
 }
 
-impl Default for DiagnosticPolicy {
-    fn default() -> Self {
-        Self::Basic
-    }
-}
-
 // =============================================================================
 // Timing mode
 // =============================================================================
 
 /// Determines how the scheduler treats temporal information.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TimingMode {
     /// Require all operations reaching concrete scheduling to have resolved
     /// durations.
@@ -477,16 +447,11 @@ pub enum TimingMode {
 
     /// Resolve timing information through the supplied target/context before
     /// scheduling.
+    #[default]
     ResolveFromTarget,
 
     /// Permit a mixture of concrete and symbolic timing information.
     Hybrid,
-}
-
-impl Default for TimingMode {
-    fn default() -> Self {
-        Self::ResolveFromTarget
-    }
 }
 
 // =============================================================================
@@ -497,7 +462,7 @@ impl Default for TimingMode {
 ///
 /// This is a host-side scheduling policy and must not be confused with
 /// quantum-machine parallelism.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ParallelismPolicy {
     /// Execute scheduler computation without an explicit worker limit.
     ///
@@ -509,13 +474,8 @@ pub enum ParallelismPolicy {
 
     /// Let the scheduler/runtime choose an appropriate level of host-side
     /// parallelism.
+    #[default]
     Adaptive,
-}
-
-impl Default for ParallelismPolicy {
-    fn default() -> Self {
-        Self::Adaptive
-    }
 }
 
 impl ParallelismPolicy {
@@ -655,9 +615,10 @@ impl Default for PlanningDeadline {
 // =============================================================================
 
 /// Execution mode for the scheduling engine.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingMode {
     /// Produce one complete static schedule.
+    #[default]
     Static,
 
     /// Permit runtime events and unresolved conditional timing.
@@ -668,12 +629,6 @@ pub enum SchedulingMode {
 
     /// Permit both static and dynamic scheduling features.
     Hybrid,
-}
-
-impl Default for SchedulingMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 // =============================================================================
@@ -722,6 +677,10 @@ impl Default for SchedulingMode {
 /// Configuration never overrides a target capability or semantic correctness
 /// requirement.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SchedulingConfig {
     strategy: SchedulingStrategy,
     objective: SchedulingObjective,
@@ -805,7 +764,7 @@ impl SchedulingConfig {
             parallelism: ParallelismPolicy::default(),
             deadline: PlanningDeadline::default(),
 
-            limits: SchedulingLimits::unlimited(),
+            limits: SchedulingLimits::unbounded(),
 
             optimize: true,
             adaptive_algorithm_selection: false,
@@ -831,7 +790,7 @@ impl SchedulingConfig {
             reproducibility: ReproducibilityConfig::deterministic(),
             parallelism: ParallelismPolicy::Adaptive,
             deadline: PlanningDeadline::unlimited(),
-            limits: SchedulingLimits::unlimited(),
+            limits: SchedulingLimits::unbounded(),
             optimize: false,
             adaptive_algorithm_selection: false,
             materialize_delays: true,
@@ -960,90 +919,63 @@ impl SchedulingConfig {
 
     /// Selects a scheduling strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        strategy: SchedulingStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, strategy: SchedulingStrategy) -> Self {
         self.strategy = strategy;
         self
     }
 
     /// Selects the optimization objective.
     #[must_use]
-    pub const fn with_objective(
-        mut self,
-        objective: SchedulingObjective,
-    ) -> Self {
+    pub const fn with_objective(mut self, objective: SchedulingObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Selects static, dynamic, distributed, or hybrid scheduling mode.
     #[must_use]
-    pub const fn with_mode(
-        mut self,
-        mode: SchedulingMode,
-    ) -> Self {
+    pub const fn with_mode(mut self, mode: SchedulingMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Selects the timing interpretation mode.
     #[must_use]
-    pub const fn with_timing_mode(
-        mut self,
-        timing_mode: TimingMode,
-    ) -> Self {
+    pub const fn with_timing_mode(mut self, timing_mode: TimingMode) -> Self {
         self.timing_mode = timing_mode;
         self
     }
 
     /// Selects the verification policy.
     #[must_use]
-    pub const fn with_verification(
-        mut self,
-        verification: VerificationPolicy,
-    ) -> Self {
+    pub const fn with_verification(mut self, verification: VerificationPolicy) -> Self {
         self.verification = verification;
         self
     }
 
     /// Selects the transformation policy.
     #[must_use]
-    pub const fn with_transformations(
-        mut self,
-        transformations: TransformationPolicy,
-    ) -> Self {
+    pub const fn with_transformations(mut self, transformations: TransformationPolicy) -> Self {
         self.transformations = transformations;
         self
     }
 
     /// Selects failure behaviour.
     #[must_use]
-    pub const fn with_failure_policy(
-        mut self,
-        failure_policy: FailurePolicy,
-    ) -> Self {
+    pub const fn with_failure_policy(mut self, failure_policy: FailurePolicy) -> Self {
         self.failure_policy = failure_policy;
         self
     }
 
     /// Selects diagnostic generation.
     #[must_use]
-    pub const fn with_diagnostics(
-        mut self,
-        diagnostics: DiagnosticPolicy,
-    ) -> Self {
+    pub const fn with_diagnostics(mut self, diagnostics: DiagnosticPolicy) -> Self {
         self.diagnostics = diagnostics;
         self
     }
 
     /// Sets reproducibility configuration.
     #[must_use]
-    pub const fn with_reproducibility(
-        mut self,
-        reproducibility: ReproducibilityConfig,
-    ) -> Self {
+    pub const fn with_reproducibility(mut self, reproducibility: ReproducibilityConfig) -> Self {
         self.reproducibility = reproducibility;
         self
     }
@@ -1058,9 +990,7 @@ impl SchedulingConfig {
     /// supports it.
     #[must_use]
     pub const fn nondeterministic(self) -> Self {
-        self.with_reproducibility(
-            ReproducibilityConfig::nondeterministic(),
-        )
+        self.with_reproducibility(ReproducibilityConfig::nondeterministic())
     }
 
     /// Sets an explicit reproducibility seed.
@@ -1068,27 +998,19 @@ impl SchedulingConfig {
     /// An explicit seed implies deterministic configuration.
     #[must_use]
     pub const fn with_seed(self, seed: u64) -> Self {
-        self.with_reproducibility(
-            ReproducibilityConfig::with_seed(seed),
-        )
+        self.with_reproducibility(ReproducibilityConfig::with_seed(seed))
     }
 
     /// Sets host-side scheduler parallelism.
     #[must_use]
-    pub const fn with_parallelism(
-        mut self,
-        parallelism: ParallelismPolicy,
-    ) -> Self {
+    pub const fn with_parallelism(mut self, parallelism: ParallelismPolicy) -> Self {
         self.parallelism = parallelism;
         self
     }
 
     /// Sets a finite scheduler planning timeout.
     #[must_use]
-    pub const fn with_planning_timeout(
-        mut self,
-        timeout: Duration,
-    ) -> Self {
+    pub const fn with_planning_timeout(mut self, timeout: Duration) -> Self {
         self.deadline = PlanningDeadline::after(timeout);
         self
     }
@@ -1102,70 +1024,49 @@ impl SchedulingConfig {
 
     /// Replaces scheduler guardrails.
     #[must_use]
-    pub fn with_limits(
-        mut self,
-        limits: SchedulingLimits,
-    ) -> Self {
+    pub const fn with_limits(mut self, limits: SchedulingLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Enables or disables objective optimization.
     #[must_use]
-    pub const fn with_optimization(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_optimization(mut self, enabled: bool) -> Self {
         self.optimize = enabled;
         self
     }
 
     /// Enables or disables adaptive implementation selection.
     #[must_use]
-    pub const fn with_adaptive_algorithm_selection(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_adaptive_algorithm_selection(mut self, enabled: bool) -> Self {
         self.adaptive_algorithm_selection = enabled;
         self
     }
 
     /// Enables or disables explicit delay materialization.
     #[must_use]
-    pub const fn with_delay_materialization(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_delay_materialization(mut self, enabled: bool) -> Self {
         self.materialize_delays = enabled;
         self
     }
 
     /// Enables or disables time-dependent resource availability.
     #[must_use]
-    pub const fn with_dynamic_resource_availability(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_dynamic_resource_availability(mut self, enabled: bool) -> Self {
         self.dynamic_resource_availability = enabled;
         self
     }
 
     /// Enables or disables runtime feedback scheduling.
     #[must_use]
-    pub const fn with_dynamic_feedback(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_dynamic_feedback(mut self, enabled: bool) -> Self {
         self.allow_dynamic_feedback = enabled;
         self
     }
 
     /// Enables or disables distributed communication scheduling.
     #[must_use]
-    pub const fn with_distributed_communication(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_distributed_communication(mut self, enabled: bool) -> Self {
         self.allow_distributed_communication = enabled;
         self
     }
@@ -1182,46 +1083,33 @@ impl SchedulingConfig {
     /// The method intentionally returns a small static error type so the
     /// foundational configuration contract does not depend on the broader
     /// scheduling error hierarchy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigValidationError`] in these cases: ALAP requires a known execution horizon and therefore cannot be used directly as the static dynamic-mode policy; dynamical decoupling is a semantic schedule transformation and requires post-transformation verification; runtime feedback requires dynamic or hybrid scheduling; distributed communication requires distributed or hybrid scheduling; adaptive implementation selection requires the Adaptive high-level strategy.
     pub fn validate(&self) -> Result<(), ConfigValidationError> {
         if self.strategy == SchedulingStrategy::AsLateAsPossible
             && self.mode == SchedulingMode::Dynamic
         {
-            return Err(
-                ConfigValidationError::AlapDynamicModeUnsupported,
-            );
+            return Err(ConfigValidationError::AlapDynamicModeUnsupported);
         }
 
-        if self.transformations
-            == TransformationPolicy::TimingPaddingAndDecoupling
+        if self.transformations == TransformationPolicy::TimingPaddingAndDecoupling
             && self.verification == VerificationPolicy::Disabled
         {
-            return Err(
-                ConfigValidationError::DecouplingRequiresVerification,
-            );
+            return Err(ConfigValidationError::DecouplingRequiresVerification);
         }
 
-        if self.allow_dynamic_feedback
-            && self.mode == SchedulingMode::Static
-        {
-            return Err(
-                ConfigValidationError::DynamicFeedbackRequiresDynamicMode,
-            );
+        if self.allow_dynamic_feedback && self.mode == SchedulingMode::Static {
+            return Err(ConfigValidationError::DynamicFeedbackRequiresDynamicMode);
         }
 
-        if self.allow_distributed_communication
-            && self.mode == SchedulingMode::Static
-        {
-            return Err(
-                ConfigValidationError::DistributedCommunicationRequiresDistributedMode,
-            );
+        if self.allow_distributed_communication && self.mode == SchedulingMode::Static {
+            return Err(ConfigValidationError::DistributedCommunicationRequiresDistributedMode);
         }
 
-        if self.adaptive_algorithm_selection
-            && self.strategy != SchedulingStrategy::Adaptive
-        {
-            return Err(
-                ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy,
-            );
+        if self.adaptive_algorithm_selection && self.strategy != SchedulingStrategy::Adaptive {
+            return Err(ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy);
         }
 
         Ok(())
@@ -1274,10 +1162,7 @@ pub enum ConfigValidationError {
 }
 
 impl fmt::Display for ConfigValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AlapDynamicModeUnsupported => formatter.write_str(
                 "ALAP scheduling requires a concrete execution horizon and \
@@ -1289,23 +1174,19 @@ impl fmt::Display for ConfigValidationError {
                  verification",
             ),
 
-            Self::DynamicFeedbackRequiresDynamicMode => formatter.write_str(
-                "dynamic feedback requires Dynamic or Hybrid scheduling mode",
+            Self::DynamicFeedbackRequiresDynamicMode => {
+                formatter.write_str("dynamic feedback requires Dynamic or Hybrid scheduling mode")
+            }
+
+            Self::DistributedCommunicationRequiresDistributedMode => formatter.write_str(
+                "distributed communication requires Distributed or \
+                     Hybrid scheduling mode",
             ),
 
-            Self::DistributedCommunicationRequiresDistributedMode => {
-                formatter.write_str(
-                    "distributed communication requires Distributed or \
-                     Hybrid scheduling mode",
-                )
-            }
-
-            Self::AdaptiveSelectionRequiresAdaptiveStrategy => {
-                formatter.write_str(
-                    "adaptive algorithm selection requires the Adaptive \
+            Self::AdaptiveSelectionRequiresAdaptiveStrategy => formatter.write_str(
+                "adaptive algorithm selection requires the Adaptive \
                      scheduling strategy",
-                )
-            }
+            ),
         }
     }
 }
@@ -1325,18 +1206,9 @@ mod tests {
         let config = SchedulingConfig::default();
 
         assert!(config.is_valid());
-        assert_eq!(
-            config.strategy(),
-            SchedulingStrategy::List
-        );
-        assert_eq!(
-            config.objective(),
-            SchedulingObjective::Makespan
-        );
-        assert_eq!(
-            config.mode(),
-            SchedulingMode::Static
-        );
+        assert_eq!(config.strategy(), SchedulingStrategy::List);
+        assert_eq!(config.objective(), SchedulingObjective::Makespan);
+        assert_eq!(config.mode(), SchedulingMode::Static);
         assert!(config.reproducibility().deterministic_mode());
         assert!(config.deadline().timeout().is_none());
     }
@@ -1346,10 +1218,7 @@ mod tests {
         let config = SchedulingConfig::new().with_seed(42);
 
         assert!(config.reproducibility().deterministic_mode());
-        assert_eq!(
-            config.reproducibility().seed(),
-            Some(42)
-        );
+        assert_eq!(config.reproducibility().seed(), Some(42));
     }
 
     #[test]
@@ -1359,24 +1228,16 @@ mod tests {
 
     #[test]
     fn bounded_parallelism_is_preserved() {
-        let policy = ParallelismPolicy::limited(8)
-            .expect("8 is non-zero");
+        let policy = ParallelismPolicy::limited(8).expect("8 is non-zero");
 
-        assert_eq!(
-            policy.workers().map(NonZeroU128::get),
-            Some(8)
-        );
+        assert_eq!(policy.workers().map(NonZeroU128::get), Some(8));
     }
 
     #[test]
     fn planning_timeout_is_preserved() {
-        let config = SchedulingConfig::new()
-            .with_planning_timeout(Duration::from_secs(5));
+        let config = SchedulingConfig::new().with_planning_timeout(Duration::from_secs(5));
 
-        assert_eq!(
-            config.deadline().timeout(),
-            Some(Duration::from_secs(5))
-        );
+        assert_eq!(config.deadline().timeout(), Some(Duration::from_secs(5)));
     }
 
     #[test]
@@ -1385,22 +1246,16 @@ mod tests {
             .with_planning_timeout(Duration::from_secs(5))
             .without_planning_timeout();
 
-        assert_eq!(
-            config.deadline().timeout(),
-            None
-        );
+        assert_eq!(config.deadline().timeout(), None);
     }
 
     #[test]
     fn dynamic_feedback_requires_dynamic_mode() {
-        let config = SchedulingConfig::new()
-            .with_dynamic_feedback(true);
+        let config = SchedulingConfig::new().with_dynamic_feedback(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DynamicFeedbackRequiresDynamicMode
-            )
+            Err(ConfigValidationError::DynamicFeedbackRequiresDynamicMode)
         );
     }
 
@@ -1415,14 +1270,11 @@ mod tests {
 
     #[test]
     fn distributed_communication_requires_distributed_mode() {
-        let config = SchedulingConfig::new()
-            .with_distributed_communication(true);
+        let config = SchedulingConfig::new().with_distributed_communication(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DistributedCommunicationRequiresDistributedMode
-            )
+            Err(ConfigValidationError::DistributedCommunicationRequiresDistributedMode)
         );
     }
 
@@ -1437,14 +1289,11 @@ mod tests {
 
     #[test]
     fn adaptive_selection_requires_adaptive_strategy() {
-        let config = SchedulingConfig::new()
-            .with_adaptive_algorithm_selection(true);
+        let config = SchedulingConfig::new().with_adaptive_algorithm_selection(true);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy
-            )
+            Err(ConfigValidationError::AdaptiveSelectionRequiresAdaptiveStrategy)
         );
     }
 
@@ -1461,15 +1310,11 @@ mod tests {
     fn decoupling_requires_verification() {
         let config = SchedulingConfig::new()
             .with_verification(VerificationPolicy::Disabled)
-            .with_transformations(
-                TransformationPolicy::TimingPaddingAndDecoupling,
-            );
+            .with_transformations(TransformationPolicy::TimingPaddingAndDecoupling);
 
         assert_eq!(
             config.validate(),
-            Err(
-                ConfigValidationError::DecouplingRequiresVerification
-            )
+            Err(ConfigValidationError::DecouplingRequiresVerification)
         );
     }
 
@@ -1478,7 +1323,7 @@ mod tests {
         let config = SchedulingConfig::new();
 
         assert!(config.is_valid());
-        assert!(config.limits().is_unlimited());
+        assert!(config.limits().is_unbounded());
     }
 
     #[test]
@@ -1489,9 +1334,7 @@ mod tests {
             .with_mode(SchedulingMode::Hybrid)
             .with_timing_mode(TimingMode::Hybrid)
             .with_verification(VerificationPolicy::Exhaustive)
-            .with_transformations(
-                TransformationPolicy::TimingAndPadding,
-            )
+            .with_transformations(TransformationPolicy::TimingAndPadding)
             .with_failure_policy(FailurePolicy::CollectDiagnostics)
             .with_diagnostics(DiagnosticPolicy::DetailedAndProfiled)
             .with_parallelism(ParallelismPolicy::Adaptive)
@@ -1503,18 +1346,9 @@ mod tests {
             .with_distributed_communication(true);
 
         assert!(config.is_valid());
-        assert_eq!(
-            config.strategy(),
-            SchedulingStrategy::ResourceConstrained
-        );
-        assert_eq!(
-            config.objective(),
-            SchedulingObjective::Fidelity
-        );
-        assert_eq!(
-            config.mode(),
-            SchedulingMode::Hybrid
-        );
+        assert_eq!(config.strategy(), SchedulingStrategy::ResourceConstrained);
+        assert_eq!(config.objective(), SchedulingObjective::Fidelity);
+        assert_eq!(config.mode(), SchedulingMode::Hybrid);
         assert!(config.dynamic_resource_availability());
         assert!(config.allow_dynamic_feedback());
         assert!(config.allow_distributed_communication());

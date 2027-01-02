@@ -414,9 +414,10 @@ pub type SourceLocationResult<T> = Result<T, SourceLocationError>;
 ///
 /// Byte offsets are always UTF-8 byte offsets and are independent of this
 /// enum. The enum describes only the optional human-facing column coordinate.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ColumnUnit {
     /// Column counts UTF-8 bytes.
+    #[default]
     Utf8Byte,
 
     /// Column counts Unicode scalar values (`char` values in Rust).
@@ -440,12 +441,6 @@ impl ColumnUnit {
             Self::Utf8Byte => "utf8-byte",
             Self::UnicodeScalar => "unicode-scalar",
         }
-    }
-}
-
-impl Default for ColumnUnit {
-    fn default() -> Self {
-        Self::Utf8Byte
     }
 }
 
@@ -473,6 +468,10 @@ impl SourceId {
     ///
     /// The value is opaque. This type does not validate URI or filesystem-path
     /// syntax because interpretation belongs to the source-management layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: a source identifier was empty.
     pub fn new(value: impl Into<String>) -> SourceLocationResult<Self> {
         let value = value.into();
 
@@ -585,7 +584,7 @@ impl From<u64> for ByteOffset {
 }
 
 impl From<ByteOffset> for u64 {
-    fn from(value: ByteOffset) -> u64 {
+    fn from(value: ByteOffset) -> Self {
         value.value()
     }
 }
@@ -609,8 +608,12 @@ impl Line {
     pub const FIRST: Self = Self(1);
 
     /// Creates a one-based line number.
-///
-/// `0` is rejected because line numbers are intentionally one-based.
+    ///
+    /// `0` is rejected because line numbers are intentionally one-based.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: a line number was zero even though lines are one-based.
     pub const fn new(value: u64) -> SourceLocationResult<Self> {
         if value == 0 {
             return Err(SourceLocationError::InvalidLine { value });
@@ -661,6 +664,10 @@ impl Column {
     pub const FIRST: Self = Self(1);
 
     /// Creates a one-based column.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: a column number was zero even though columns are one-based.
     pub const fn new(value: u64) -> SourceLocationResult<Self> {
         if value == 0 {
             return Err(SourceLocationError::InvalidColumn { value });
@@ -726,6 +733,7 @@ impl SourceCoordinate {
 
     /// Creates a coordinate containing byte offset and one-based
     /// line/column information.
+    #[must_use]
     pub const fn new(
         byte_offset: ByteOffset,
         line: Line,
@@ -794,10 +802,11 @@ impl SourceSpan {
     /// Creates a source span.
     ///
     /// The end byte offset must not precede the start byte offset.
-    pub const fn new(
-        start: SourceCoordinate,
-        end: SourceCoordinate,
-    ) -> SourceLocationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: a span's end preceded its start.
+    pub const fn new(start: SourceCoordinate, end: SourceCoordinate) -> SourceLocationResult<Self> {
         if end.byte_offset().value() < start.byte_offset().value() {
             return Err(SourceLocationError::InvalidSpan {
                 start: start.byte_offset(),
@@ -818,6 +827,10 @@ impl SourceSpan {
     }
 
     /// Creates a span from byte offsets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] when the input is invalid.
     pub const fn from_byte_offsets(
         start: ByteOffset,
         end: ByteOffset,
@@ -872,8 +885,7 @@ impl SourceSpan {
     /// The end coordinate is exclusive.
     #[must_use]
     pub const fn contains_offset(self, offset: ByteOffset) -> bool {
-        offset.value() >= self.start_offset().value()
-            && offset.value() < self.end_offset().value()
+        offset.value() >= self.start_offset().value() && offset.value() < self.end_offset().value()
     }
 
     /// Returns whether this span contains another span.
@@ -887,6 +899,10 @@ impl SourceSpan {
     ///
     /// Empty spans are considered non-overlapping.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     pub const fn overlaps(self, other: Self) -> bool {
         !self.is_empty()
             && !other.is_empty()
@@ -899,6 +915,10 @@ impl SourceSpan {
     /// This requires the spans to refer to the same source document at the
     /// higher `SourceLocation` layer. At this level only coordinates are
     /// combined.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] when the input violates this function's preconditions.
     pub const fn covering(self, other: Self) -> SourceLocationResult<Self> {
         let start = if self.start_offset().value() <= other.start_offset().value() {
             self.start
@@ -940,9 +960,10 @@ impl Ord for SourceSpan {
 ///
 /// This describes how source text came to exist without implementing the
 /// source-generation mechanism itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SourceOriginKind {
     /// Text directly authored by the user.
+    #[default]
     User,
 
     /// Text generated by a compiler/frontend/tool.
@@ -989,12 +1010,6 @@ impl SourceOriginKind {
     }
 }
 
-impl Default for SourceOriginKind {
-    fn default() -> Self {
-        Self::User
-    }
-}
-
 impl fmt::Display for SourceOriginKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
@@ -1030,10 +1045,7 @@ impl SourceOrigin {
     /// metadata/resource policy. This type itself imposes no architectural
     /// depth limit.
     #[must_use]
-    pub fn with_parent(
-        kind: SourceOriginKind,
-        parent: SourceLocation,
-    ) -> Self {
+    pub fn with_parent(kind: SourceOriginKind, parent: SourceLocation) -> Self {
         Self {
             kind,
             parent: Some(Box::new(parent)),
@@ -1042,6 +1054,10 @@ impl SourceOrigin {
     }
 
     /// Adds an optional human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: an origin description was empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -1076,7 +1092,7 @@ impl SourceOrigin {
 
     /// Returns whether this origin has an expansion/inclusion parent.
     #[must_use]
-    pub fn has_parent(&self) -> bool {
+    pub const fn has_parent(&self) -> bool {
         self.parent.is_some()
     }
 }
@@ -1097,10 +1113,8 @@ pub struct SourceLocation {
 
 impl SourceLocation {
     /// Creates a source location.
-    pub fn new(
-        source: SourceId,
-        span: SourceSpan,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(source: SourceId, span: SourceSpan) -> Self {
         Self {
             source,
             span,
@@ -1110,45 +1124,35 @@ impl SourceLocation {
 
     /// Creates a source location directly from a source identifier and byte
     /// offsets.
-    pub fn from_byte_offsets(
-        source: SourceId,
-        start: u64,
-        end: u64,
-    ) -> SourceLocationResult<Self> {
-        let span = SourceSpan::from_byte_offsets(
-            ByteOffset::new(start),
-            ByteOffset::new(end),
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] when `from_byte_offsets` fails.
+    pub fn from_byte_offsets(source: SourceId, start: u64, end: u64) -> SourceLocationResult<Self> {
+        let span = SourceSpan::from_byte_offsets(ByteOffset::new(start), ByteOffset::new(end))?;
 
         Ok(Self::new(source, span))
     }
 
     /// Creates a point location at a byte offset.
-    pub fn point(
-        source: SourceId,
-        offset: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn point(source: SourceId, offset: u64) -> Self {
         Self::new(
             source,
-            SourceSpan::point(SourceCoordinate::from_byte_offset(
-                ByteOffset::new(offset),
-            )),
+            SourceSpan::point(SourceCoordinate::from_byte_offset(ByteOffset::new(offset))),
         )
     }
 
     /// Adds source-origin metadata.
     #[must_use]
-    pub fn with_origin(
-        mut self,
-        origin: SourceOrigin,
-    ) -> Self {
+    pub fn with_origin(mut self, origin: SourceOrigin) -> Self {
         self.origin = Some(origin);
         self
     }
 
     /// Returns the source identifier.
     #[must_use]
-    pub fn source(&self) -> &SourceId {
+    pub const fn source(&self) -> &SourceId {
         &self.source
     }
 
@@ -1172,13 +1176,13 @@ impl SourceLocation {
 
     /// Returns the optional origin metadata.
     #[must_use]
-    pub fn origin(&self) -> Option<&SourceOrigin> {
+    pub const fn origin(&self) -> Option<&SourceOrigin> {
         self.origin.as_ref()
     }
 
     /// Returns whether this location has origin metadata.
     #[must_use]
-    pub fn has_origin(&self) -> bool {
+    pub const fn has_origin(&self) -> bool {
         self.origin.is_some()
     }
 
@@ -1223,10 +1227,11 @@ impl SourceLocation {
     ///
     /// Origin metadata is intentionally not merged because combining origins
     /// without a source-map policy can create false provenance.
-    pub fn covering(
-        &self,
-        other: &Self,
-    ) -> SourceLocationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceLocationError`] in these cases: a source-location merge attempted to combine different source documents; or when `covering` fails.
+    pub fn covering(&self, other: &Self) -> SourceLocationResult<Self> {
         if !self.same_source(other) {
             return Err(SourceLocationError::DifferentSources {
                 first: self.source.clone(),
@@ -1321,10 +1326,7 @@ impl fmt::Display for SourceLocationError {
             }
 
             Self::InvalidLine { value } => {
-                write!(
-                    formatter,
-                    "source line must be one-based; received {value}"
-                )
+                write!(formatter, "source line must be one-based; received {value}")
             }
 
             Self::InvalidColumn { value } => {
@@ -1349,10 +1351,7 @@ impl fmt::Display for SourceLocationError {
             }
 
             Self::EmptyDescription => {
-                write!(
-                    formatter,
-                    "source-origin description must not be empty"
-                )
+                write!(formatter, "source-origin description must not be empty")
             }
         }
     }
@@ -1365,6 +1364,10 @@ impl std::error::Error for SourceLocationError {}
 // =============================================================================
 
 /// Creates a one-based source coordinate with UTF-8 byte columns.
+///
+/// # Errors
+///
+/// Returns a [`SourceLocationError`] when the input violates this function's preconditions.
 pub fn coordinate(
     byte_offset: u64,
     line: u64,
@@ -1379,6 +1382,10 @@ pub fn coordinate(
 }
 
 /// Creates a one-based source coordinate with Unicode scalar columns.
+///
+/// # Errors
+///
+/// Returns a [`SourceLocationError`] when the input violates this function's preconditions.
 pub fn unicode_coordinate(
     byte_offset: u64,
     line: u64,
@@ -1393,11 +1400,11 @@ pub fn unicode_coordinate(
 }
 
 /// Creates a source location from a source identifier and byte offsets.
-pub fn location(
-    source: SourceId,
-    start: u64,
-    end: u64,
-) -> SourceLocationResult<SourceLocation> {
+///
+/// # Errors
+///
+/// Returns a [`SourceLocationError`] when the input violates this function's preconditions.
+pub fn location(source: SourceId, start: u64, end: u64) -> SourceLocationResult<SourceLocation> {
     SourceLocation::from_byte_offsets(source, start, end)
 }
 
@@ -1410,16 +1417,12 @@ mod tests {
     use super::*;
 
     fn source() -> SourceId {
-        SourceId::new("memory://test/main.zm")
-            .expect("test source identifier must be valid")
+        SourceId::new("memory://test/main.zm").expect("test source identifier must be valid")
     }
 
     #[test]
     fn source_id_rejects_empty_values() {
-        assert_eq!(
-            SourceId::new(""),
-            Err(SourceLocationError::EmptySourceId)
-        );
+        assert_eq!(SourceId::new(""), Err(SourceLocationError::EmptySourceId));
     }
 
     #[test]
@@ -1427,10 +1430,7 @@ mod tests {
         let offset = ByteOffset::new(u64::MAX);
 
         assert_eq!(offset.value(), u64::MAX);
-        assert_eq!(
-            offset.checked_add(1),
-            None
-        );
+        assert_eq!(offset.checked_add(1), None);
     }
 
     #[test]
@@ -1451,11 +1451,7 @@ mod tests {
 
     #[test]
     fn span_is_half_open() {
-        let span = SourceSpan::from_byte_offsets(
-            ByteOffset::new(10),
-            ByteOffset::new(20),
-        )
-        .unwrap();
+        let span = SourceSpan::from_byte_offsets(ByteOffset::new(10), ByteOffset::new(20)).unwrap();
 
         assert_eq!(span.byte_length(), 10);
         assert!(span.contains_offset(ByteOffset::new(10)));
@@ -1465,10 +1461,7 @@ mod tests {
 
     #[test]
     fn invalid_span_is_rejected() {
-        let result = SourceSpan::from_byte_offsets(
-            ByteOffset::new(20),
-            ByteOffset::new(10),
-        );
+        let result = SourceSpan::from_byte_offsets(ByteOffset::new(20), ByteOffset::new(10));
 
         assert_eq!(
             result,
@@ -1481,11 +1474,7 @@ mod tests {
 
     #[test]
     fn empty_span_is_valid() {
-        let span = SourceSpan::point(
-            SourceCoordinate::from_byte_offset(
-                ByteOffset::new(42),
-            ),
-        );
+        let span = SourceSpan::point(SourceCoordinate::from_byte_offset(ByteOffset::new(42)));
 
         assert!(span.is_empty());
         assert_eq!(span.byte_length(), 0);
@@ -1493,38 +1482,22 @@ mod tests {
 
     #[test]
     fn source_locations_compare_source_first() {
-        let first = SourceLocation::from_byte_offsets(
-            SourceId::new("memory://a").unwrap(),
-            0,
-            10,
-        )
-        .unwrap();
+        let first =
+            SourceLocation::from_byte_offsets(SourceId::new("memory://a").unwrap(), 0, 10).unwrap();
 
-        let second = SourceLocation::from_byte_offsets(
-            SourceId::new("memory://b").unwrap(),
-            0,
-            10,
-        )
-        .unwrap();
+        let second =
+            SourceLocation::from_byte_offsets(SourceId::new("memory://b").unwrap(), 0, 10).unwrap();
 
         assert!(first < second);
     }
 
     #[test]
     fn source_locations_detect_different_sources() {
-        let first = SourceLocation::from_byte_offsets(
-            SourceId::new("memory://a").unwrap(),
-            0,
-            10,
-        )
-        .unwrap();
+        let first =
+            SourceLocation::from_byte_offsets(SourceId::new("memory://a").unwrap(), 0, 10).unwrap();
 
-        let second = SourceLocation::from_byte_offsets(
-            SourceId::new("memory://b").unwrap(),
-            5,
-            15,
-        )
-        .unwrap();
+        let second =
+            SourceLocation::from_byte_offsets(SourceId::new("memory://b").unwrap(), 5, 15).unwrap();
 
         assert!(!first.overlaps(&second));
 
@@ -1539,19 +1512,9 @@ mod tests {
 
     #[test]
     fn locations_can_be_covered() {
-        let first = SourceLocation::from_byte_offsets(
-            source(),
-            10,
-            20,
-        )
-        .unwrap();
+        let first = SourceLocation::from_byte_offsets(source(), 10, 20).unwrap();
 
-        let second = SourceLocation::from_byte_offsets(
-            source(),
-            15,
-            30,
-        )
-        .unwrap();
+        let second = SourceLocation::from_byte_offsets(source(), 15, 30).unwrap();
 
         let covering = first.covering(&second).unwrap();
 
@@ -1561,99 +1524,56 @@ mod tests {
 
     #[test]
     fn origin_can_reference_parent_location() {
-        let parent = SourceLocation::from_byte_offsets(
-            source(),
-            100,
-            120,
-        )
-        .unwrap();
+        let parent = SourceLocation::from_byte_offsets(source(), 100, 120).unwrap();
 
-        let origin = SourceOrigin::with_parent(
-            SourceOriginKind::MacroExpansion,
-            parent.clone(),
-        );
+        let origin = SourceOrigin::with_parent(SourceOriginKind::MacroExpansion, parent.clone());
 
-        assert_eq!(
-            origin.kind(),
-            SourceOriginKind::MacroExpansion
-        );
+        assert_eq!(origin.kind(), SourceOriginKind::MacroExpansion);
 
-        assert_eq!(
-            origin.parent(),
-            Some(&parent)
-        );
+        assert_eq!(origin.parent(), Some(&parent));
     }
 
     #[test]
     fn coordinate_records_utf8_byte_columns() {
         let coordinate = coordinate(12, 2, 4).unwrap();
 
-        assert_eq!(
-            coordinate.byte_offset().value(),
-            12
-        );
+        assert_eq!(coordinate.byte_offset().value(), 12);
 
-        assert_eq!(
-            coordinate.line().unwrap().value(),
-            2
-        );
+        assert_eq!(coordinate.line().unwrap().value(), 2);
 
-        assert_eq!(
-            coordinate.column().unwrap().value(),
-            4
-        );
+        assert_eq!(coordinate.column().unwrap().value(), 4);
 
-        assert_eq!(
-            coordinate.column_unit(),
-            ColumnUnit::Utf8Byte
-        );
+        assert_eq!(coordinate.column_unit(), ColumnUnit::Utf8Byte);
     }
 
     #[test]
     fn coordinate_records_unicode_scalar_columns() {
         let coordinate = unicode_coordinate(12, 2, 4).unwrap();
 
-        assert_eq!(
-            coordinate.column_unit(),
-            ColumnUnit::UnicodeScalar
-        );
+        assert_eq!(coordinate.column_unit(), ColumnUnit::UnicodeScalar);
     }
 
     #[test]
     fn location_display_is_deterministic() {
-        let value = SourceLocation::from_byte_offsets(
-            SourceId::new("memory://main.zm").unwrap(),
-            4,
-            9,
-        )
-        .unwrap();
+        let value =
+            SourceLocation::from_byte_offsets(SourceId::new("memory://main.zm").unwrap(), 4, 9)
+                .unwrap();
 
-        assert_eq!(
-            value.to_string(),
-            "memory://main.zm:4..9"
-        );
+        assert_eq!(value.to_string(), "memory://main.zm:4..9");
     }
 
     #[test]
     fn origin_description_must_not_be_empty() {
-        let result = SourceOrigin::new(
-            SourceOriginKind::Generated,
-        )
-        .with_description("");
+        let result = SourceOrigin::new(SourceOriginKind::Generated).with_description("");
 
-        assert_eq!(
-            result,
-            Err(SourceLocationError::EmptyDescription)
-        );
+        assert_eq!(result, Err(SourceLocationError::EmptyDescription));
     }
 
     #[test]
     fn maximum_offsets_are_supported_without_overflow() {
-        let span = SourceSpan::from_byte_offsets(
-            ByteOffset::new(u64::MAX - 1),
-            ByteOffset::new(u64::MAX),
-        )
-        .unwrap();
+        let span =
+            SourceSpan::from_byte_offsets(ByteOffset::new(u64::MAX - 1), ByteOffset::new(u64::MAX))
+                .unwrap();
 
         assert_eq!(span.byte_length(), 1);
     }
@@ -1662,19 +1582,9 @@ mod tests {
     fn source_location_is_hashable_and_orderable() {
         use std::collections::{BTreeSet, HashSet};
 
-        let first = SourceLocation::from_byte_offsets(
-            source(),
-            0,
-            1,
-        )
-        .unwrap();
+        let first = SourceLocation::from_byte_offsets(source(), 0, 1).unwrap();
 
-        let second = SourceLocation::from_byte_offsets(
-            source(),
-            2,
-            3,
-        )
-        .unwrap();
+        let second = SourceLocation::from_byte_offsets(source(), 2, 3).unwrap();
 
         let mut ordered = BTreeSet::new();
         ordered.insert(first.clone());

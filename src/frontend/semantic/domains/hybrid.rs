@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -112,7 +111,7 @@
 //! - Unit, integration, determinism, fuzz, and stress tests pass.
 
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -147,10 +146,11 @@ impl HybridDomainId {
     ///
     /// Empty components and control characters are rejected. No closed list
     /// of domain names is maintained here.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> HybridInputResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> HybridInputResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -200,10 +200,11 @@ pub struct HybridOperationId {
 
 impl HybridOperationId {
     /// Construct an operation identity.
-    pub fn new(
-        domain: HybridDomainId,
-        name: impl Into<String>,
-    ) -> HybridInputResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
+    pub fn new(domain: HybridDomainId, name: impl Into<String>) -> HybridInputResult<Self> {
         let name = name.into();
         validate_identity_component(&name, "operation name")?;
 
@@ -212,7 +213,7 @@ impl HybridOperationId {
 
     /// Return the operation's domain.
     #[must_use]
-    pub fn domain(&self) -> &HybridDomainId {
+    pub const fn domain(&self) -> &HybridDomainId {
         &self.domain
     }
 
@@ -244,6 +245,10 @@ pub struct HybridEntityId(String);
 
 impl HybridEntityId {
     /// Construct a non-empty entity identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
     pub fn new(value: impl Into<String>) -> HybridInputResult<Self> {
         let value = value.into();
         validate_identity_component(&value, "hybrid entity identity")?;
@@ -263,15 +268,12 @@ impl fmt::Display for HybridEntityId {
     }
 }
 
-fn validate_identity_component(
-    value: &str,
-    component: &'static str,
-) -> HybridInputResult<()> {
+fn validate_identity_component(value: &str, component: &'static str) -> HybridInputResult<()> {
     if value.trim().is_empty() {
         return Err(HybridInputError::EmptyIdentity { component });
     }
 
-    if let Some(character) = value.chars().find(char::is_control) {
+    if let Some(character) = value.chars().find(|character| character.is_control()) {
         return Err(HybridInputError::ControlCharacter {
             component,
             character,
@@ -332,6 +334,10 @@ pub struct HybridValue {
 
 impl HybridValue {
     /// Construct a typed semantic value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
     pub fn new(
         id: HybridEntityId,
         domain: HybridDomainId,
@@ -351,13 +357,13 @@ impl HybridValue {
 
     /// Return this value's identity.
     #[must_use]
-    pub fn id(&self) -> &HybridEntityId {
+    pub const fn id(&self) -> &HybridEntityId {
         &self.id
     }
 
     /// Return the domain that owns this logical value.
     #[must_use]
-    pub fn domain(&self) -> &HybridDomainId {
+    pub const fn domain(&self) -> &HybridDomainId {
         &self.domain
     }
 
@@ -369,7 +375,7 @@ impl HybridValue {
 
     /// Return the originating AST node, if available.
     #[must_use]
-    pub fn source_node(&self) -> Option<&NodeId> {
+    pub const fn source_node(&self) -> Option<&NodeId> {
         self.source_node.as_ref()
     }
 }
@@ -386,10 +392,11 @@ pub struct HybridValueInput {
 
 impl HybridValueInput {
     /// Construct a value input.
-    pub fn new(
-        value: HybridEntityId,
-        expected_type: Option<String>,
-    ) -> HybridInputResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
+    pub fn new(value: HybridEntityId, expected_type: Option<String>) -> HybridInputResult<Self> {
         if let Some(expected) = expected_type.as_deref() {
             validate_identity_component(expected, "expected type identity")?;
         }
@@ -402,7 +409,7 @@ impl HybridValueInput {
 
     /// Return the referenced value identity.
     #[must_use]
-    pub fn value(&self) -> &HybridEntityId {
+    pub const fn value(&self) -> &HybridEntityId {
         &self.value
     }
 
@@ -431,7 +438,8 @@ impl HybridNode {
     /// Duplicate node IDs and duplicate output IDs are checked when the
     /// containing program is validated, because uniqueness is a property of
     /// the whole program rather than this individual record.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: HybridEntityId,
         source_node: Option<NodeId>,
         operation: HybridOperationId,
@@ -453,25 +461,25 @@ impl HybridNode {
 
     /// Return the node identity.
     #[must_use]
-    pub fn id(&self) -> &HybridEntityId {
+    pub const fn id(&self) -> &HybridEntityId {
         &self.id
     }
 
     /// Return the canonical AST node identity, if available.
     #[must_use]
-    pub fn source_node(&self) -> Option<&NodeId> {
+    pub const fn source_node(&self) -> Option<&NodeId> {
         self.source_node.as_ref()
     }
 
     /// Return the resolved operation identity.
     #[must_use]
-    pub fn operation(&self) -> &HybridOperationId {
+    pub const fn operation(&self) -> &HybridOperationId {
         &self.operation
     }
 
     /// Return the node role.
     #[must_use]
-    pub fn kind(&self) -> &HybridNodeKind {
+    pub const fn kind(&self) -> &HybridNodeKind {
         &self.kind
     }
 
@@ -489,7 +497,7 @@ impl HybridNode {
 
     /// Return the synchronization group, if present.
     #[must_use]
-    pub fn synchronization_group(&self) -> Option<&HybridEntityId> {
+    pub const fn synchronization_group(&self) -> Option<&HybridEntityId> {
         self.synchronization_group.as_ref()
     }
 }
@@ -525,23 +533,19 @@ pub struct HybridDependency {
 impl HybridDependency {
     /// Construct a dependency edge.
     #[must_use]
-    pub fn new(
-        from: HybridEntityId,
-        to: HybridEntityId,
-        kind: HybridDependencyKind,
-    ) -> Self {
+    pub const fn new(from: HybridEntityId, to: HybridEntityId, kind: HybridDependencyKind) -> Self {
         Self { from, to, kind }
     }
 
     /// Return the dependency source.
     #[must_use]
-    pub fn from(&self) -> &HybridEntityId {
+    pub const fn from(&self) -> &HybridEntityId {
         &self.from
     }
 
     /// Return the dependency destination.
     #[must_use]
-    pub fn to(&self) -> &HybridEntityId {
+    pub const fn to(&self) -> &HybridEntityId {
         &self.to
     }
 
@@ -597,7 +601,7 @@ impl HybridProgram {
     /// An empty graph is not automatically considered a valid source program;
     /// the enclosing language and pipeline decide whether it is permitted.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 }
@@ -627,14 +631,19 @@ pub struct HybridContextFailure {
 
 impl HybridContextFailure {
     /// Construct an invalidity result.
-    pub fn invalid(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> HybridInputResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`code`] when the code or message is empty.
+    pub fn invalid(code: impl Into<String>, message: impl Into<String>) -> HybridInputResult<Self> {
         Self::new(HybridContextFailureKind::Invalid, code, message)
     }
 
     /// Construct an incomplete-analysis result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`code`] when the code or message is empty.
     pub fn incomplete(
         code: impl Into<String>,
         message: impl Into<String>,
@@ -676,15 +685,20 @@ impl HybridContextFailure {
 /// fixed semantic context and extension-registry revision.
 pub trait HybridSemanticContext {
     /// Validate a resolved operation and its node-level semantic contract.
-    fn validate_operation(
-        &self,
-        node: &HybridNode,
-    ) -> Result<(), HybridContextFailure>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridContextFailure`] when the adapter cannot validate the operation.
+    fn validate_operation(&self, node: &HybridNode) -> Result<(), HybridContextFailure>;
 
     /// Check whether a value type can satisfy an input type constraint.
     ///
     /// This must use the canonical type compatibility rules. Returning `Ok`
     /// asserts that the compatibility obligation has been discharged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridContextFailure`] when the adapter cannot check the type compatibility.
     fn check_type_compatibility(
         &self,
         value_type: &str,
@@ -699,6 +713,10 @@ pub trait HybridSemanticContext {
     /// This hook owns domain-specific restrictions, permitted conversions,
     /// ownership/lifetime rules, and required effects or capabilities as
     /// appropriate. It must not infer target availability from source syntax.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridContextFailure`] when the adapter cannot validate the domain transition.
     fn validate_domain_transition(
         &self,
         producer: &HybridNode,
@@ -710,6 +728,10 @@ pub trait HybridSemanticContext {
     ///
     /// This hook checks the language-defined synchronization contract.
     /// It must not perform runtime synchronization or hardware scheduling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HybridContextFailure`] when the adapter cannot validate the synchronization.
     fn validate_synchronization(
         &self,
         group: &HybridEntityId,
@@ -833,13 +855,13 @@ impl HybridIssue {
 
     /// Return the relevant hybrid entity, if any.
     #[must_use]
-    pub fn entity(&self) -> Option<&HybridEntityId> {
+    pub const fn entity(&self) -> Option<&HybridEntityId> {
         self.entity.as_ref()
     }
 
     /// Return the relevant canonical AST node, if available.
     #[must_use]
-    pub fn source_node(&self) -> Option<&NodeId> {
+    pub const fn source_node(&self) -> Option<&NodeId> {
         self.source_node.as_ref()
     }
 }
@@ -976,6 +998,10 @@ impl std::error::Error for HybridInputError {}
 ///
 /// Diagnostics are emitted in deterministic passes. Node validation follows
 /// input order; dependency-cycle analysis uses ordered identities.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
     program: &HybridProgram,
     context: &C,
@@ -983,8 +1009,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
     let mut state = ValidationState::default();
 
     let mut nodes_by_id: BTreeMap<HybridEntityId, &HybridNode> = BTreeMap::new();
-    let mut values_by_id: BTreeMap<HybridEntityId, (&HybridValue, &HybridNode)> =
-        BTreeMap::new();
+    let mut values_by_id: BTreeMap<HybridEntityId, (&HybridValue, &HybridNode)> = BTreeMap::new();
 
     // Pass 1: collect identities without overwriting the first definition.
     for node in &program.nodes {
@@ -994,7 +1019,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 "HYB0001",
                 format!("duplicate hybrid node identity `{}`", node.id()),
                 Some(node.id().clone()),
-                node.source_node().cloned(),
+                node.source_node().copied(),
             );
         } else {
             nodes_by_id.insert(node.id().clone(), node);
@@ -1008,7 +1033,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 "HYB0002",
                 "operation domain identity is inconsistent",
                 Some(node.id().clone()),
-                node.source_node().cloned(),
+                node.source_node().copied(),
             );
         }
 
@@ -1024,7 +1049,10 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                         node.operation().domain()
                     ),
                     Some(node.id().clone()),
-                    value.source_node().cloned().or_else(|| node.source_node().cloned()),
+                    value
+                        .source_node()
+                        .copied()
+                        .or_else(|| node.source_node().copied()),
                 );
             }
 
@@ -1034,7 +1062,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                     "HYB0004",
                     format!("duplicate hybrid value identity `{}`", value.id()),
                     Some(value.id().clone()),
-                    value.source_node().cloned(),
+                    value.source_node().copied(),
                 );
             } else {
                 values_by_id.insert(value.id().clone(), (value, node));
@@ -1058,7 +1086,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 Some(dependency.to().clone()),
                 nodes_by_id
                     .get(dependency.to())
-                    .and_then(|node| node.source_node().cloned()),
+                    .and_then(|node| node.source_node().copied()),
             );
             continue;
         }
@@ -1102,7 +1130,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 Some(dependency.from().clone()),
                 nodes_by_id
                     .get(dependency.from())
-                    .and_then(|node| node.source_node().cloned()),
+                    .and_then(|node| node.source_node().copied()),
             );
         }
     }
@@ -1115,7 +1143,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 failure,
                 HybridIssueKind::OperationViolation,
                 Some(node.id().clone()),
-                node.source_node().cloned(),
+                node.source_node().copied(),
             ),
         }
 
@@ -1130,7 +1158,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                         input.value()
                     ),
                     Some(node.id().clone()),
-                    node.source_node().cloned(),
+                    node.source_node().copied(),
                 );
                 continue;
             };
@@ -1148,7 +1176,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                         input.value()
                     ),
                     Some(node.id().clone()),
-                    node.source_node().cloned(),
+                    node.source_node().copied(),
                 );
             }
 
@@ -1164,7 +1192,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                         failure,
                         HybridIssueKind::TypeOrBoundaryViolation,
                         Some(node.id().clone()),
-                        node.source_node().cloned(),
+                        node.source_node().copied(),
                     ),
                 }
             }
@@ -1176,7 +1204,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                         failure,
                         HybridIssueKind::TypeOrBoundaryViolation,
                         Some(node.id().clone()),
-                        node.source_node().cloned(),
+                        node.source_node().copied(),
                     ),
                 }
             }
@@ -1184,10 +1212,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
     }
 
     // Pass 4: validate synchronization groups.
-    let mut synchronization_groups: BTreeMap<
-        HybridEntityId,
-        Vec<&HybridNode>,
-    > = BTreeMap::new();
+    let mut synchronization_groups: BTreeMap<HybridEntityId, Vec<&HybridNode>> = BTreeMap::new();
 
     for node in &program.nodes {
         if let Some(group) = node.synchronization_group() {
@@ -1208,7 +1233,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                     node.id()
                 ),
                 Some(node.id().clone()),
-                node.source_node().cloned(),
+                node.source_node().copied(),
             );
         }
     }
@@ -1220,7 +1245,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 failure,
                 HybridIssueKind::SynchronizationViolation,
                 Some(group.clone()),
-                members.first().and_then(|node| node.source_node().cloned()),
+                members.first().and_then(|node| node.source_node().copied()),
             ),
         }
     }
@@ -1230,14 +1255,10 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
     // Explicit feedback is kept out of the ordinary dependency DAG. It is not
     // automatically considered semantically valid: its control/effect rules
     // must be checked by the relevant domain context.
-    let mut adjacency: BTreeMap<HybridEntityId, BTreeSet<HybridEntityId>> =
-        BTreeMap::new();
+    let mut adjacency: BTreeMap<HybridEntityId, BTreeSet<HybridEntityId>> = BTreeMap::new();
 
-    let mut indegree: BTreeMap<HybridEntityId, usize> = nodes_by_id
-        .keys()
-        .cloned()
-        .map(|id| (id, 0))
-        .collect();
+    let mut indegree: BTreeMap<HybridEntityId, usize> =
+        nodes_by_id.keys().cloned().map(|id| (id, 0)).collect();
 
     for dependency in program.dependencies() {
         if dependency.kind() == HybridDependencyKind::Feedback {
@@ -1262,12 +1283,7 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
                 continue;
             }
 
-            add_graph_edge(
-                producer.id(),
-                node.id(),
-                &mut adjacency,
-                &mut indegree,
-            );
+            add_graph_edge(producer.id(), node.id(), &mut adjacency, &mut indegree);
         }
     }
 
@@ -1299,9 +1315,8 @@ pub fn validate_hybrid<C: HybridSemanticContext + ?Sized>(
     if visited < indegree.len() {
         let cyclic: Vec<String> = indegree
             .iter()
-            .filter_map(|(id, degree)| {
-                (*degree > 0).then(|| id.to_string())
-            })
+            .filter(|&(_id, degree)| *degree > 0)
+            .map(|(id, _degree)| id.to_string())
             .collect();
 
         state.error(
@@ -1384,9 +1399,7 @@ impl ValidationState {
         source_node: Option<NodeId>,
     ) {
         let (severity, kind) = match failure.kind {
-            HybridContextFailureKind::Invalid => {
-                (HybridIssueSeverity::Error, default_kind)
-            }
+            HybridContextFailureKind::Invalid => (HybridIssueSeverity::Error, default_kind),
             HybridContextFailureKind::Incomplete => {
                 self.incomplete = true;
                 (
@@ -1425,30 +1438,23 @@ mod tests {
     }
 
     impl HybridSemanticContext for TestContext {
-        fn validate_operation(
-            &self,
-            node: &HybridNode,
-        ) -> Result<(), HybridContextFailure> {
+        fn validate_operation(&self, node: &HybridNode) -> Result<(), HybridContextFailure> {
             let operation = node.operation().qualified_name();
 
             if self.incomplete_operations.contains(&operation) {
-                return Err(
-                    HybridContextFailure::incomplete(
-                        "TEST_INCOMPLETE",
-                        format!("operation `{operation}` is unresolved"),
-                    )
-                    .expect("test diagnostic is valid"),
-                );
+                return Err(HybridContextFailure::incomplete(
+                    "TEST_INCOMPLETE",
+                    format!("operation `{operation}` is unresolved"),
+                )
+                .expect("test diagnostic is valid"));
             }
 
             if self.invalid_operations.contains(&operation) {
-                return Err(
-                    HybridContextFailure::invalid(
-                        "TEST_OPERATION",
-                        format!("operation `{operation}` is invalid"),
-                    )
-                    .expect("test diagnostic is valid"),
-                );
+                return Err(HybridContextFailure::invalid(
+                    "TEST_OPERATION",
+                    format!("operation `{operation}` is invalid"),
+                )
+                .expect("test diagnostic is valid"));
             }
 
             Ok(())
@@ -1465,15 +1471,11 @@ mod tests {
                 .invalid_types
                 .contains(&(value_type.to_owned(), expected_type.to_owned()))
             {
-                return Err(
-                    HybridContextFailure::invalid(
-                        "TEST_TYPE",
-                        format!(
-                            "type `{value_type}` is not compatible with `{expected_type}`"
-                        ),
-                    )
-                    .expect("test diagnostic is valid"),
-                );
+                return Err(HybridContextFailure::invalid(
+                    "TEST_TYPE",
+                    format!("type `{value_type}` is not compatible with `{expected_type}`"),
+                )
+                .expect("test diagnostic is valid"));
             }
 
             Ok(())
@@ -1491,13 +1493,11 @@ mod tests {
             );
 
             if self.invalid_transitions.contains(&transition) {
-                return Err(
-                    HybridContextFailure::invalid(
-                        "TEST_TRANSITION",
-                        "domain transition is not permitted",
-                    )
-                    .expect("test diagnostic is valid"),
-                );
+                return Err(HybridContextFailure::invalid(
+                    "TEST_TRANSITION",
+                    "domain transition is not permitted",
+                )
+                .expect("test diagnostic is valid"));
             }
 
             Ok(())
@@ -1509,13 +1509,11 @@ mod tests {
             _members: &[&HybridNode],
         ) -> Result<(), HybridContextFailure> {
             if self.invalid_sync_groups.contains(group) {
-                return Err(
-                    HybridContextFailure::invalid(
-                        "TEST_SYNC",
-                        "synchronization group is invalid",
-                    )
-                    .expect("test diagnostic is valid"),
-                );
+                return Err(HybridContextFailure::invalid(
+                    "TEST_SYNC",
+                    "synchronization group is invalid",
+                )
+                .expect("test diagnostic is valid"));
             }
 
             Ok(())
@@ -1534,13 +1532,8 @@ mod tests {
         HybridOperationId::new(domain, name).expect("test operation is valid")
     }
 
-    fn value(
-        id: &str,
-        domain: HybridDomainId,
-        ty: &str,
-    ) -> HybridValue {
-        HybridValue::new(entity(id), domain, ty, None)
-            .expect("test value is valid")
+    fn value(id: &str, domain: HybridDomainId, ty: &str) -> HybridValue {
+        HybridValue::new(entity(id), domain, ty, None).expect("test value is valid")
     }
 
     fn node(
@@ -1561,11 +1554,8 @@ mod tests {
     }
 
     fn input(id: &str, expected_type: Option<&str>) -> HybridValueInput {
-        HybridValueInput::new(
-            entity(id),
-            expected_type.map(str::to_owned),
-        )
-        .expect("test input is valid")
+        HybridValueInput::new(entity(id), expected_type.map(str::to_owned))
+            .expect("test input is valid")
     }
 
     #[test]
@@ -1623,9 +1613,10 @@ mod tests {
         let report = validate_hybrid(&program, &TestContext::default());
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::UnresolvedValue
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::UnresolvedValue }));
     }
 
     #[test]
@@ -1640,9 +1631,10 @@ mod tests {
         let report = validate_hybrid(&program, &TestContext::default());
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::DuplicateNode
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::DuplicateNode }));
     }
 
     #[test]
@@ -1666,9 +1658,10 @@ mod tests {
         let report = validate_hybrid(&program, &TestContext::default());
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::DuplicateValue
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::DuplicateValue }));
     }
 
     #[test]
@@ -1700,9 +1693,10 @@ mod tests {
         let report = validate_hybrid(&program, &context);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.rule() == "TEST_TYPE"
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.rule() == "TEST_TYPE" }));
     }
 
     #[test]
@@ -1722,9 +1716,10 @@ mod tests {
 
         assert!(!report.is_valid());
         assert!(!report.is_complete());
-        assert!(report.issues().iter().any(|issue| {
-            issue.severity() == HybridIssueSeverity::Incomplete
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.severity() == HybridIssueSeverity::Incomplete }));
     }
 
     #[test]
@@ -1738,12 +1733,7 @@ mod tests {
             Vec::new(),
             Vec::new(),
         ));
-        program.add_node(node(
-            "b",
-            operation(domain, "b"),
-            Vec::new(),
-            Vec::new(),
-        ));
+        program.add_node(node("b", operation(domain, "b"), Vec::new(), Vec::new()));
         program.add_dependency(HybridDependency::new(
             entity("a"),
             entity("b"),
@@ -1758,9 +1748,10 @@ mod tests {
         let report = validate_hybrid(&program, &TestContext::default());
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::DependencyCycle
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::DependencyCycle }));
     }
 
     #[test]
@@ -1774,12 +1765,7 @@ mod tests {
             Vec::new(),
             Vec::new(),
         ));
-        program.add_node(node(
-            "b",
-            operation(domain, "b"),
-            Vec::new(),
-            Vec::new(),
-        ));
+        program.add_node(node("b", operation(domain, "b"), Vec::new(), Vec::new()));
         program.add_dependency(HybridDependency::new(
             entity("a"),
             entity("b"),
@@ -1826,9 +1812,10 @@ mod tests {
         let report = validate_hybrid(&program, &context);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.rule() == "TEST_TRANSITION"
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.rule() == "TEST_TRANSITION" }));
     }
 
     #[test]
@@ -1850,22 +1837,17 @@ mod tests {
         let report = validate_hybrid(&program, &TestContext::default());
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::InvalidSynchronizationGroup
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::InvalidSynchronizationGroup }));
     }
 
     #[test]
     fn domain_identity_supports_future_domains() {
-        let domain = domain(
-            "future.example",
-            "photonic_computing",
-        );
+        let domain = domain("future.example", "photonic_computing");
 
-        assert_eq!(
-            domain.qualified_name(),
-            "future.example.photonic_computing"
-        );
+        assert_eq!(domain.qualified_name(), "future.example.photonic_computing");
     }
 
     #[test]

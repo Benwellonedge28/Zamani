@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -197,20 +196,11 @@ use std::sync::Arc;
 use crate::stdlib::context::OperationContext;
 
 use crate::zur::contracts::abi::{
-    AbiSymbol,
-    AbiTypeId,
-    CallingConvention,
-    EntryPointDescriptor,
-    InvocationMode,
-    OwnershipMode,
-    PassingMode,
-    ValueContract,
+    AbiSymbol, AbiTypeId, CallingConvention, EntryPointDescriptor, InvocationMode, OwnershipMode,
+    PassingMode, ValueContract,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // FUTURE
@@ -231,18 +221,15 @@ pub type ForeignCallFuture<'a> =
 // ============================================================================
 
 fn ffi_input_error(message: impl Into<String>) -> ZurError {
-    ZurError::invalid_input(message)
-        .with_component("zur.interop.ffi")
+    ZurError::invalid_input(message).with_component("zur.interop.ffi")
 }
 
 fn ffi_data_error(message: impl Into<String>) -> ZurError {
-    ZurError::invalid_data(message)
-        .with_component("zur.interop.ffi")
+    ZurError::invalid_data(message).with_component("zur.interop.ffi")
 }
 
 fn ffi_unsupported_error(message: impl Into<String>) -> ZurError {
-    ZurError::unsupported(message)
-        .with_component("zur.interop.ffi")
+    ZurError::unsupported(message).with_component("zur.interop.ffi")
 }
 
 // ============================================================================
@@ -266,18 +253,14 @@ impl ForeignHandle {
     ///
     /// Empty identities, surrounding whitespace, and control
     /// characters are rejected.
-    pub fn new(
-        identity: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(identity: impl Into<String>) -> ZurResult<Self> {
         let identity = identity.into();
 
         if identity.is_empty()
             || identity.trim() != identity
             || identity.chars().any(char::is_control)
         {
-            return Err(ffi_input_error(
-                "foreign handle identity is invalid",
-            ));
+            return Err(ffi_input_error("foreign handle identity is invalid"));
         }
 
         Ok(Self { identity })
@@ -291,10 +274,7 @@ impl ForeignHandle {
 }
 
 impl fmt::Display for ForeignHandle {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -334,23 +314,15 @@ impl ForeignValue {
     /// Constructs an encoded foreign value.
     ///
     /// The bytes are opaque and are not interpreted by this module.
-    pub fn encoded(
-        type_id: AbiTypeId,
-        bytes: impl Into<Vec<u8>>,
-    ) -> Self {
+    pub fn encoded(type_id: AbiTypeId, bytes: impl Into<Vec<u8>>) -> Self {
         Self {
             type_id,
-            payload: ForeignValuePayload::Encoded(
-                bytes.into(),
-            ),
+            payload: ForeignValuePayload::Encoded(bytes.into()),
         }
     }
 
     /// Constructs a value containing an opaque external handle.
-    pub fn handle(
-        type_id: AbiTypeId,
-        handle: ForeignHandle,
-    ) -> Self {
+    pub fn handle(type_id: AbiTypeId, handle: ForeignHandle) -> Self {
         Self {
             type_id,
             payload: ForeignValuePayload::Handle(handle),
@@ -367,9 +339,7 @@ impl ForeignValue {
     #[must_use]
     pub fn encoded_bytes(&self) -> Option<&[u8]> {
         match &self.payload {
-            ForeignValuePayload::Encoded(bytes) => {
-                Some(bytes)
-            }
+            ForeignValuePayload::Encoded(bytes) => Some(bytes),
 
             ForeignValuePayload::Handle(_) => None,
         }
@@ -381,27 +351,20 @@ impl ForeignValue {
         match &self.payload {
             ForeignValuePayload::Encoded(_) => None,
 
-            ForeignValuePayload::Handle(handle) => {
-                Some(handle)
-            }
+            ForeignValuePayload::Handle(handle) => Some(handle),
         }
     }
 
     fn encoded_bytes_mut(&mut self) -> Option<&mut Vec<u8>> {
         match &mut self.payload {
-            ForeignValuePayload::Encoded(bytes) => {
-                Some(bytes)
-            }
+            ForeignValuePayload::Encoded(bytes) => Some(bytes),
 
             ForeignValuePayload::Handle(_) => None,
         }
     }
 
     fn has_handle_payload(&self) -> bool {
-        matches!(
-            self.payload,
-            ForeignValuePayload::Handle(_)
-        )
+        matches!(self.payload, ForeignValuePayload::Handle(_))
     }
 }
 
@@ -415,13 +378,11 @@ fn validate_value(
     description: &str,
 ) -> ZurResult<()> {
     if value.type_id() != contract.type_id() {
-        return Err(ffi_data_error(
-            format!(
-                "{description} has ABI type `{}`, expected `{}`",
-                value.type_id(),
-                contract.type_id(),
-            ),
-        ));
+        return Err(ffi_data_error(format!(
+            "{description} has ABI type `{}`, expected `{}`",
+            value.type_id(),
+            contract.type_id(),
+        )));
     }
 
     let expects_handle = matches!(
@@ -430,12 +391,10 @@ fn validate_value(
     );
 
     if value.has_handle_payload() != expects_handle {
-        return Err(ffi_data_error(
-            format!(
-                "{description} uses a transport representation \
+        return Err(ffi_data_error(format!(
+            "{description} uses a transport representation \
                  inconsistent with its ABI passing mode"
-            ),
-        ));
+        )));
     }
 
     Ok(())
@@ -465,33 +424,20 @@ impl ForeignCallRequest {
     ///
     /// The argument count and ABI type identities must match the
     /// canonical entry-point descriptor.
-    pub fn new(
-        entry_point: EntryPointDescriptor,
-        arguments: Vec<ForeignValue>,
-    ) -> ZurResult<Self> {
+    pub fn new(entry_point: EntryPointDescriptor, arguments: Vec<ForeignValue>) -> ZurResult<Self> {
         let parameters = entry_point.parameters();
 
         if arguments.len() != parameters.len() {
-            return Err(ffi_input_error(
-                format!(
-                    "foreign function `{}` expects {} arguments, received {}",
-                    entry_point.symbol(),
-                    parameters.len(),
-                    arguments.len(),
-                ),
-            ));
+            return Err(ffi_input_error(format!(
+                "foreign function `{}` expects {} arguments, received {}",
+                entry_point.symbol(),
+                parameters.len(),
+                arguments.len(),
+            )));
         }
 
-        for (index, (argument, parameter)) in arguments
-            .iter()
-            .zip(parameters.iter())
-            .enumerate()
-        {
-            validate_value(
-                argument,
-                parameter.contract(),
-                &format!("argument {index}"),
-            )?;
+        for (index, (argument, parameter)) in arguments.iter().zip(parameters.iter()).enumerate() {
+            validate_value(argument, parameter.contract(), &format!("argument {index}"))?;
         }
 
         Ok(Self {
@@ -521,9 +467,7 @@ impl ForeignCallRequest {
     /// Returns the arguments in declaration order.
     ///
     /// A transferred argument may no longer be present.
-    pub fn arguments(
-        &self,
-    ) -> impl Iterator<Item = Option<&ForeignValue>> {
+    pub fn arguments(&self) -> impl Iterator<Item = Option<&ForeignValue>> {
         self.arguments.iter().map(Option::as_ref)
     }
 
@@ -532,10 +476,7 @@ impl ForeignCallRequest {
     /// Returns None when the position is invalid or the argument
     /// has already been transferred.
     #[must_use]
-    pub fn argument(
-        &self,
-        index: usize,
-    ) -> Option<&ForeignValue> {
+    pub fn argument(&self, index: usize) -> Option<&ForeignValue> {
         self.arguments.get(index)?.as_ref()
     }
 
@@ -543,23 +484,14 @@ impl ForeignCallRequest {
     /// passing mode is BorrowedMutable.
     ///
     /// Other passing modes cannot use this operation.
-    pub fn argument_bytes_mut(
-        &mut self,
-        index: usize,
-    ) -> ZurResult<&mut [u8]> {
+    pub fn argument_bytes_mut(&mut self, index: usize) -> ZurResult<&mut [u8]> {
         let parameter = self
             .entry_point
             .parameters()
             .get(index)
-            .ok_or_else(|| {
-                ffi_input_error(
-                    "foreign argument index is invalid",
-                )
-            })?;
+            .ok_or_else(|| ffi_input_error("foreign argument index is invalid"))?;
 
-        if parameter.contract().passing()
-            != PassingMode::BorrowedMutable
-        {
+        if parameter.contract().passing() != PassingMode::BorrowedMutable {
             return Err(ffi_input_error(
                 "mutable access requires BorrowedMutable ABI passing mode",
             ));
@@ -569,20 +501,12 @@ impl ForeignCallRequest {
             .arguments
             .get_mut(index)
             .and_then(Option::as_mut)
-            .ok_or_else(|| {
-                ffi_input_error(
-                    "foreign argument has already been transferred",
-                )
-            })?;
+            .ok_or_else(|| ffi_input_error("foreign argument has already been transferred"))?;
 
         argument
             .encoded_bytes_mut()
             .map(Vec::as_mut_slice)
-            .ok_or_else(|| {
-                ffi_data_error(
-                    "mutable encoded bytes are unavailable",
-                )
-            })
+            .ok_or_else(|| ffi_data_error("mutable encoded bytes are unavailable"))
     }
 
     /// Transfers an argument to the foreign-call executor.
@@ -591,36 +515,21 @@ impl ForeignCallRequest {
     /// declares OwnershipMode::TransferredToReceiver.
     ///
     /// The argument cannot subsequently be retrieved from the request.
-    pub fn take_transferred_argument(
-        &mut self,
-        index: usize,
-    ) -> ZurResult<ForeignValue> {
+    pub fn take_transferred_argument(&mut self, index: usize) -> ZurResult<ForeignValue> {
         let parameter = self
             .entry_point
             .parameters()
             .get(index)
-            .ok_or_else(|| {
-                ffi_input_error(
-                    "foreign argument index is invalid",
-                )
-            })?;
+            .ok_or_else(|| ffi_input_error("foreign argument index is invalid"))?;
 
-        if parameter.contract().ownership()
-            != OwnershipMode::TransferredToReceiver
-        {
-            return Err(ffi_input_error(
-                "argument ownership is not transferable",
-            ));
+        if parameter.contract().ownership() != OwnershipMode::TransferredToReceiver {
+            return Err(ffi_input_error("argument ownership is not transferable"));
         }
 
         self.arguments
             .get_mut(index)
             .and_then(Option::take)
-            .ok_or_else(|| {
-                ffi_input_error(
-                    "foreign argument has already been transferred",
-                )
-            })
+            .ok_or_else(|| ffi_input_error("foreign argument has already been transferred"))
     }
 }
 
@@ -713,11 +622,7 @@ pub trait ForeignCallExecutor: Send + Sync {
     ///
     /// This is a provider compatibility declaration, not proof
     /// of current physical resource availability.
-    fn supports(
-        &self,
-        convention: &CallingConvention,
-        mode: InvocationMode,
-    ) -> bool;
+    fn supports(&self, convention: &CallingConvention, mode: InvocationMode) -> bool;
 
     /// Executes an authorized foreign-call request.
     ///
@@ -764,16 +669,13 @@ impl ForeignCallService {
         authorizer: Arc<dyn ForeignCallAuthorizer>,
         executor: Arc<dyn ForeignCallExecutor>,
     ) -> ZurResult<Self> {
-        let provider_identity =
-            executor.provider_identity().to_owned();
+        let provider_identity = executor.provider_identity().to_owned();
 
         if provider_identity.is_empty()
             || provider_identity.trim() != provider_identity
             || provider_identity.chars().any(char::is_control)
         {
-            return Err(ffi_input_error(
-                "foreign executor identity is invalid",
-            ));
+            return Err(ffi_input_error("foreign executor identity is invalid"));
         }
 
         Ok(Self {
@@ -814,12 +716,10 @@ impl ForeignCallService {
     ) -> ForeignCallFuture<'a> {
         Box::pin(async move {
             if context.is_cancelled() {
-                return Err(
-                    ZurError::cancelled(
-                        "foreign invocation cancelled before authorization",
-                    )
-                    .with_component("zur.interop.ffi"),
-                );
+                return Err(ZurError::cancelled(
+                    "foreign invocation cancelled before authorization",
+                )
+                .with_component("zur.interop.ffi"));
             }
 
             self.authorizer
@@ -832,10 +732,8 @@ impl ForeignCallService {
 
             if context.is_cancelled() {
                 return Err(
-                    ZurError::cancelled(
-                        "foreign invocation cancelled before dispatch",
-                    )
-                    .with_component("zur.interop.ffi"),
+                    ZurError::cancelled("foreign invocation cancelled before dispatch")
+                        .with_component("zur.interop.ffi"),
                 );
             }
 
@@ -870,11 +768,7 @@ impl ForeignCallService {
                         .with_provider(self.provider_identity.clone())
                 })?;
 
-            validate_response(
-                request.entry_point(),
-                &response,
-            )
-            .map_err(|error| {
+            validate_response(request.entry_point(), &response).map_err(|error| {
                 error
                     .with_provider(self.provider_identity.clone())
                     .with_operation("validate_foreign_response")
@@ -976,24 +870,12 @@ fn validate_response(
 // ============================================================================
 
 impl fmt::Debug for ForeignCallService {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ForeignCallService")
-            .field(
-                "provider_identity",
-                &self.provider_identity,
-            )
-            .field(
-                "authorizer",
-                &"[INJECTED AUTHORIZER]",
-            )
-            .field(
-                "executor",
-                &"[INJECTED EXECUTOR]",
-            )
+            .field("provider_identity", &self.provider_identity)
+            .field("authorizer", &"[INJECTED AUTHORIZER]")
+            .field("executor", &"[INJECTED EXECUTOR]")
             .finish()
     }
 }
@@ -1008,10 +890,7 @@ mod tests {
 
     use core::task::{Context, Poll, Wake, Waker};
 
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering as AtomicOrdering,
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering as AtomicOrdering};
 
     use std::task::Waker as TaskWaker;
 
@@ -1021,12 +900,8 @@ mod tests {
         fn wake(self: Arc<Self>) {}
     }
 
-    fn poll_ready<F: Future>(
-        future: F,
-    ) -> F::Output {
-        let waker = TaskWaker::from(
-            Arc::new(NoopWake),
-        );
+    fn poll_ready<F: Future>(future: F) -> F::Output {
+        let waker = TaskWaker::from(Arc::new(NoopWake));
 
         let mut context = Context::from_waker(&waker);
 
@@ -1042,20 +917,15 @@ mod tests {
     }
 
     fn type_id(value: &str) -> AbiTypeId {
-        AbiTypeId::new(value)
-            .expect("valid test ABI type")
+        AbiTypeId::new(value).expect("valid test ABI type")
     }
 
     fn symbol(value: &str) -> AbiSymbol {
-        AbiSymbol::new(value)
-            .expect("valid test ABI symbol")
+        AbiSymbol::new(value).expect("valid test ABI symbol")
     }
 
     fn descriptor() -> EntryPointDescriptor {
-        use crate::zur::contracts::abi::{
-            ErrorTransferContract,
-            LifetimeScope,
-        };
+        use crate::zur::contracts::abi::{ErrorTransferContract, LifetimeScope};
 
         let parameter = crate::zur::contracts::abi::AbiParameter::new(
             symbol("input"),
@@ -1085,8 +955,7 @@ mod tests {
 
         EntryPointDescriptor::new(
             symbol("test_foreign_function"),
-            CallingConvention::new("test.native.system")
-                .expect("valid calling convention"),
+            CallingConvention::new("test.native.system").expect("valid calling convention"),
             InvocationMode::Synchronous,
             vec![parameter],
             Some(result),
@@ -1098,12 +967,10 @@ mod tests {
     fn request() -> ForeignCallRequest {
         ForeignCallRequest::new(
             descriptor(),
-            vec![
-                ForeignValue::encoded(
-                    type_id("test.core.bytes"),
-                    vec![1, 2, 3],
-                ),
-            ],
+            vec![ForeignValue::encoded(
+                type_id("test.core.bytes"),
+                vec![1, 2, 3],
+            )],
         )
         .expect("valid foreign request")
     }
@@ -1128,9 +995,7 @@ mod tests {
             _context: &OperationContext,
             _entry_point: &EntryPointDescriptor,
         ) -> ZurResult<()> {
-            Err(ZurError::permission_denied(
-                "test authorization denied",
-            ))
+            Err(ZurError::permission_denied("test authorization denied"))
         }
     }
 
@@ -1145,11 +1010,7 @@ mod tests {
             "test.provider"
         }
 
-        fn supports(
-            &self,
-            _convention: &CallingConvention,
-            _mode: InvocationMode,
-        ) -> bool {
+        fn supports(&self, _convention: &CallingConvention, _mode: InvocationMode) -> bool {
             self.supported
         }
 
@@ -1158,44 +1019,31 @@ mod tests {
             _context: &'a OperationContext,
             _request: &'a mut ForeignCallRequest,
         ) -> ForeignCallFuture<'a> {
-            self.calls.fetch_add(
-                1,
-                AtomicOrdering::SeqCst,
-            );
+            self.calls.fetch_add(1, AtomicOrdering::SeqCst);
 
             let output = self.output.clone();
 
-            Box::pin(async move {
-                Ok(ForeignCallResponse::new(output))
-            })
+            Box::pin(async move { Ok(ForeignCallResponse::new(output)) })
         }
     }
 
     fn service(
         authorizer: Arc<dyn ForeignCallAuthorizer>,
         supported: bool,
-    ) -> (
-        ForeignCallService,
-        Arc<AtomicUsize>,
-    ) {
+    ) -> (ForeignCallService, Arc<AtomicUsize>) {
         let calls = Arc::new(AtomicUsize::new(0));
 
         let executor = Arc::new(TestExecutor {
             calls: Arc::clone(&calls),
             supported,
-            output: ForeignCallOutput::Value(
-                ForeignValue::encoded(
-                    type_id("test.core.bytes"),
-                    vec![4, 5, 6],
-                ),
-            ),
+            output: ForeignCallOutput::Value(ForeignValue::encoded(
+                type_id("test.core.bytes"),
+                vec![4, 5, 6],
+            )),
         });
 
-        let service = ForeignCallService::new(
-            authorizer,
-            executor,
-        )
-        .expect("valid foreign-call service");
+        let service =
+            ForeignCallService::new(authorizer, executor).expect("valid foreign-call service");
 
         (service, calls)
     }
@@ -1217,10 +1065,7 @@ mod tests {
 
     #[test]
     fn rejects_incorrect_argument_count() {
-        let result = ForeignCallRequest::new(
-            descriptor(),
-            Vec::new(),
-        );
+        let result = ForeignCallRequest::new(descriptor(), Vec::new());
 
         assert!(result.is_err());
     }
@@ -1229,12 +1074,7 @@ mod tests {
     fn rejects_argument_type_mismatch() {
         let result = ForeignCallRequest::new(
             descriptor(),
-            vec![
-                ForeignValue::encoded(
-                    type_id("test.other.bytes"),
-                    vec![1],
-                ),
-            ],
+            vec![ForeignValue::encoded(type_id("test.other.bytes"), vec![1])],
         );
 
         assert!(result.is_err());
@@ -1244,13 +1084,10 @@ mod tests {
     fn rejects_incompatible_payload_representation() {
         let result = ForeignCallRequest::new(
             descriptor(),
-            vec![
-                ForeignValue::handle(
-                    type_id("test.core.bytes"),
-                    ForeignHandle::new("external.object")
-                        .expect("valid handle"),
-                ),
-            ],
+            vec![ForeignValue::handle(
+                type_id("test.core.bytes"),
+                ForeignHandle::new("external.object").expect("valid handle"),
+            )],
         );
 
         assert!(result.is_err());
@@ -1258,15 +1095,9 @@ mod tests {
 
     #[test]
     fn accepts_opaque_external_handles() {
-        let handle = ForeignHandle::new(
-            "external.provider.object",
-        )
-        .expect("valid external handle");
+        let handle = ForeignHandle::new("external.provider.object").expect("valid external handle");
 
-        assert_eq!(
-            handle.as_str(),
-            "external.provider.object",
-        );
+        assert_eq!(handle.as_str(), "external.provider.object",);
     }
 
     #[test]
@@ -1275,81 +1106,53 @@ mod tests {
 
         assert!(ForeignHandle::new(" invalid").is_err());
 
-        assert!(
-            ForeignHandle::new("invalid\nhandle").is_err()
-        );
+        assert!(ForeignHandle::new("invalid\nhandle").is_err());
     }
 
     #[test]
     fn authorization_precedes_execution() {
-        let (service, calls) = service(
-            Arc::new(DenyAuthorizer),
-            true,
-        );
+        let (service, calls) = service(Arc::new(DenyAuthorizer), true);
 
         let context = OperationContext::builder().build();
 
-        let result = poll_ready(
-            service.invoke(&context, request()),
-        );
+        let result = poll_ready(service.invoke(&context, request()));
 
         assert!(result.is_err());
 
-        assert_eq!(
-            calls.load(AtomicOrdering::SeqCst),
-            0,
-        );
+        assert_eq!(calls.load(AtomicOrdering::SeqCst), 0,);
     }
 
     #[test]
     fn supported_foreign_call_returns_validated_result() {
-        let (service, calls) = service(
-            Arc::new(AllowAuthorizer),
-            true,
-        );
+        let (service, calls) = service(Arc::new(AllowAuthorizer), true);
 
         let context = OperationContext::builder().build();
 
-        let result = poll_ready(
-            service.invoke(&context, request()),
-        )
-        .expect("foreign call succeeds");
+        let result =
+            poll_ready(service.invoke(&context, request())).expect("foreign call succeeds");
 
         assert_eq!(
             result.output(),
-            &ForeignCallOutput::Value(
-                ForeignValue::encoded(
-                    type_id("test.core.bytes"),
-                    vec![4, 5, 6],
-                ),
-            ),
+            &ForeignCallOutput::Value(ForeignValue::encoded(
+                type_id("test.core.bytes"),
+                vec![4, 5, 6],
+            ),),
         );
 
-        assert_eq!(
-            calls.load(AtomicOrdering::SeqCst),
-            1,
-        );
+        assert_eq!(calls.load(AtomicOrdering::SeqCst), 1,);
     }
 
     #[test]
     fn unsupported_calling_convention_prevents_execution() {
-        let (service, calls) = service(
-            Arc::new(AllowAuthorizer),
-            false,
-        );
+        let (service, calls) = service(Arc::new(AllowAuthorizer), false);
 
         let context = OperationContext::builder().build();
 
-        let result = poll_ready(
-            service.invoke(&context, request()),
-        );
+        let result = poll_ready(service.invoke(&context, request()));
 
         assert!(result.is_err());
 
-        assert_eq!(
-            calls.load(AtomicOrdering::SeqCst),
-            0,
-        );
+        assert_eq!(calls.load(AtomicOrdering::SeqCst), 0,);
     }
 
     #[test]
@@ -1361,11 +1164,7 @@ mod tests {
                 ""
             }
 
-            fn supports(
-                &self,
-                _convention: &CallingConvention,
-                _mode: InvocationMode,
-            ) -> bool {
+            fn supports(&self, _convention: &CallingConvention, _mode: InvocationMode) -> bool {
                 false
             }
 
@@ -1374,18 +1173,11 @@ mod tests {
                 _context: &'a OperationContext,
                 _request: &'a mut ForeignCallRequest,
             ) -> ForeignCallFuture<'a> {
-                Box::pin(async {
-                    Err(ZurError::unsupported(
-                        "executor must not run",
-                    ))
-                })
+                Box::pin(async { Err(ZurError::unsupported("executor must not run")) })
             }
         }
 
-        let result = ForeignCallService::new(
-            Arc::new(AllowAuthorizer),
-            Arc::new(InvalidExecutor),
-        );
+        let result = ForeignCallService::new(Arc::new(AllowAuthorizer), Arc::new(InvalidExecutor));
 
         assert!(result.is_err());
     }
@@ -1394,14 +1186,10 @@ mod tests {
     fn rejects_invalid_executor_result_type() {
         let result = validate_response(
             &descriptor(),
-            &ForeignCallResponse::new(
-                ForeignCallOutput::Value(
-                    ForeignValue::encoded(
-                        type_id("test.incompatible.type"),
-                        vec![1],
-                    ),
-                ),
-            ),
+            &ForeignCallResponse::new(ForeignCallOutput::Value(ForeignValue::encoded(
+                type_id("test.incompatible.type"),
+                vec![1],
+            ))),
         );
 
         assert!(result.is_err());
@@ -1411,9 +1199,7 @@ mod tests {
     fn rejects_unit_for_non_unit_entry_point() {
         let result = validate_response(
             &descriptor(),
-            &ForeignCallResponse::new(
-                ForeignCallOutput::Unit,
-            ),
+            &ForeignCallResponse::new(ForeignCallOutput::Unit),
         );
 
         assert!(result.is_err());
@@ -1423,15 +1209,10 @@ mod tests {
     fn rejects_wrong_invocation_output_category() {
         let result = validate_response(
             &descriptor(),
-            &ForeignCallResponse::new(
-                ForeignCallOutput::Stream(
-                    ForeignValue::handle(
-                        type_id("test.core.bytes"),
-                        ForeignHandle::new("test.stream")
-                            .expect("valid handle"),
-                    ),
-                ),
-            ),
+            &ForeignCallResponse::new(ForeignCallOutput::Stream(ForeignValue::handle(
+                type_id("test.core.bytes"),
+                ForeignHandle::new("test.stream").expect("valid handle"),
+            ))),
         );
 
         assert!(result.is_err());
@@ -1446,9 +1227,7 @@ mod tests {
         assert_eq!(values.len(), 1);
 
         assert_eq!(
-            values[0]
-                .expect("argument exists")
-                .encoded_bytes(),
+            values[0].expect("argument exists").encoded_bytes(),
             Some(&[1, 2, 3][..]),
         );
     }

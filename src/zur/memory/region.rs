@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -196,18 +195,7 @@ pub type RegionResult<T> = Result<T, RegionError>;
 ///
 /// An unspecified access policy is distinct from an explicitly
 /// specified empty policy.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum RegionAccess {
     /// Read access.
@@ -249,9 +237,7 @@ pub enum RegionError {
     InvalidMetadataKey(String),
 
     /// The region does not accept the requested memory space.
-    #[error(
-        "memory-space mismatch: region expects {expected}, request specifies {actual}"
-    )]
+    #[error("memory-space mismatch: region expects {expected}, request specifies {actual}")]
     MemorySpaceMismatch {
         /// Memory space declared by the region.
         expected: String,
@@ -360,10 +346,7 @@ impl MemoryRegion {
     /// # Errors
     ///
     /// Returns an error when the region kind is invalid.
-    pub fn new(
-        id: RegionId,
-        kind: impl Into<String>,
-    ) -> RegionResult<Self> {
+    pub fn new(id: RegionId, kind: impl Into<String>) -> RegionResult<Self> {
         let region = Self {
             id,
             parent: None,
@@ -441,9 +424,7 @@ impl MemoryRegion {
     /// Returns `None` when no access policy has been declared.
     #[must_use]
     pub fn permits(&self, access: RegionAccess) -> Option<bool> {
-        self.access
-            .as_ref()
-            .map(|policy| policy.contains(&access))
+        self.access.as_ref().map(|policy| policy.contains(&access))
     }
 
     /// Set the optional enclosing logical region.
@@ -457,10 +438,7 @@ impl MemoryRegion {
     ///
     /// Returns `RegionError::SelfParent` when the supplied identity
     /// equals this region's identity.
-    pub fn with_parent(
-        mut self,
-        parent: Option<RegionId>,
-    ) -> RegionResult<Self> {
+    pub fn with_parent(mut self, parent: Option<RegionId>) -> RegionResult<Self> {
         if parent == Some(self.id) {
             return Err(RegionError::SelfParent(self.id));
         }
@@ -479,14 +457,10 @@ impl MemoryRegion {
     ///
     /// Returns an error when the name is empty or contains
     /// forbidden control characters.
-    pub fn with_name(
-        mut self,
-        name: impl Into<String>,
-    ) -> RegionResult<Self> {
+    pub fn with_name(mut self, name: impl Into<String>) -> RegionResult<Self> {
         let name = name.into();
 
-        validate_identifier_text(&name)
-            .map_err(|_| RegionError::InvalidName(name.clone()))?;
+        validate_identifier_text(&name).map_err(|_| RegionError::InvalidName(name.clone()))?;
 
         self.name = Some(name);
 
@@ -508,15 +482,11 @@ impl MemoryRegion {
     /// # Errors
     ///
     /// Returns an error when the identifier is invalid.
-    pub fn with_memory_space(
-        mut self,
-        memory_space: impl Into<String>,
-    ) -> RegionResult<Self> {
+    pub fn with_memory_space(mut self, memory_space: impl Into<String>) -> RegionResult<Self> {
         let memory_space = memory_space.into();
 
-        validate_identifier_text(&memory_space).map_err(|_| {
-            RegionError::InvalidMemorySpace(memory_space.clone())
-        })?;
+        validate_identifier_text(&memory_space)
+            .map_err(|_| RegionError::InvalidMemorySpace(memory_space.clone()))?;
 
         self.memory_space = Some(memory_space);
 
@@ -530,10 +500,7 @@ impl MemoryRegion {
     ///
     /// This method does not perform authorization or enforce
     /// hardware-level protection.
-    pub fn with_access(
-        mut self,
-        access: impl IntoIterator<Item = RegionAccess>,
-    ) -> Self {
+    pub fn with_access(mut self, access: impl IntoIterator<Item = RegionAccess>) -> Self {
         self.access = Some(access.into_iter().collect());
 
         self
@@ -556,9 +523,7 @@ impl MemoryRegion {
     ) -> RegionResult<Self> {
         let key = key.into();
 
-        validate_identifier_text(&key).map_err(|_| {
-            RegionError::InvalidMetadataKey(key.clone())
-        })?;
+        validate_identifier_text(&key).map_err(|_| RegionError::InvalidMetadataKey(key.clone()))?;
 
         self.metadata.insert(key, value.into());
 
@@ -581,9 +546,7 @@ impl MemoryRegion {
     ///
     /// Returns the first locally detectable descriptor error.
     pub fn validate(&self) -> RegionResult<()> {
-        if self.kind.trim().is_empty()
-            || self.kind.chars().any(char::is_control)
-        {
+        if self.kind.trim().is_empty() || self.kind.chars().any(char::is_control) {
             return Err(RegionError::InvalidKind(self.kind.clone()));
         }
 
@@ -592,20 +555,17 @@ impl MemoryRegion {
         }
 
         if let Some(name) = &self.name {
-            validate_identifier_text(name)
-                .map_err(|_| RegionError::InvalidName(name.clone()))?;
+            validate_identifier_text(name).map_err(|_| RegionError::InvalidName(name.clone()))?;
         }
 
         if let Some(space) = &self.memory_space {
-            validate_identifier_text(space).map_err(|_| {
-                RegionError::InvalidMemorySpace(space.clone())
-            })?;
+            validate_identifier_text(space)
+                .map_err(|_| RegionError::InvalidMemorySpace(space.clone()))?;
         }
 
         for key in self.metadata.keys() {
-            validate_identifier_text(key).map_err(|_| {
-                RegionError::InvalidMetadataKey(key.clone())
-            })?;
+            validate_identifier_text(key)
+                .map_err(|_| RegionError::InvalidMetadataKey(key.clone()))?;
         }
 
         Ok(())
@@ -624,10 +584,7 @@ impl MemoryRegion {
     ///
     /// Returns `MemorySpaceMismatch` when the request specifies a
     /// different memory space from the region.
-    pub fn validate_allocation_request(
-        &self,
-        request: &AllocationRequest,
-    ) -> RegionResult<()> {
+    pub fn validate_allocation_request(&self, request: &AllocationRequest) -> RegionResult<()> {
         if let Some(expected) = &self.memory_space {
             let actual = request.space();
 
@@ -664,12 +621,7 @@ fn validate_identifier_text(value: &str) -> Result<(), ()> {
 
 impl fmt::Display for MemoryRegion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "MemoryRegion(id={}, kind={}",
-            self.id,
-            self.kind
-        )?;
+        write!(f, "MemoryRegion(id={}, kind={}", self.id, self.kind)?;
 
         if let Some(name) = &self.name {
             write!(f, ", name={name}")?;
@@ -724,10 +676,7 @@ mod tests {
         )
         .expect("future region kind should be accepted");
 
-        assert_eq!(
-            region.kind(),
-            "future::photonic::memory::region"
-        );
+        assert_eq!(region.kind(), "future::photonic::memory::region");
     }
 
     #[test]
@@ -736,17 +685,13 @@ mod tests {
             .with_memory_space("vendor::future::memory")
             .expect("valid memory space");
 
-        assert_eq!(
-            region.memory_space(),
-            Some("vendor::future::memory")
-        );
+        assert_eq!(region.memory_space(), Some("vendor::future::memory"));
     }
 
     #[test]
     fn rejects_self_parent() {
         let id = RegionId::new(3).expect("valid identity");
-        let region = MemoryRegion::new(id, "memory::region")
-            .expect("valid region");
+        let region = MemoryRegion::new(id, "memory::region").expect("valid region");
 
         assert!(matches!(
             region.with_parent(Some(id)),
@@ -769,10 +714,7 @@ mod tests {
 
     #[test]
     fn supports_explicit_access_policies() {
-        let region = test_region().with_access([
-            RegionAccess::Read,
-            RegionAccess::Write,
-        ]);
+        let region = test_region().with_access([RegionAccess::Read, RegionAccess::Write]);
 
         assert_eq!(region.permits(RegionAccess::Read), Some(true));
         assert_eq!(region.permits(RegionAccess::Write), Some(true));
@@ -783,18 +725,11 @@ mod tests {
     fn unspecified_access_is_distinct_from_empty_access() {
         let unspecified = test_region();
 
-        let explicitly_empty =
-            test_region().with_access(std::iter::empty());
+        let explicitly_empty = test_region().with_access(std::iter::empty());
 
-        assert_eq!(
-            unspecified.permits(RegionAccess::Read),
-            None
-        );
+        assert_eq!(unspecified.permits(RegionAccess::Read), None);
 
-        assert_eq!(
-            explicitly_empty.permits(RegionAccess::Read),
-            Some(false)
-        );
+        assert_eq!(explicitly_empty.permits(RegionAccess::Read), Some(false));
     }
 
     #[test]
@@ -803,10 +738,7 @@ mod tests {
             .with_metadata("vendor::property", "value")
             .expect("valid metadata");
 
-        assert_eq!(
-            region.metadata_value("vendor::property"),
-            Some("value")
-        );
+        assert_eq!(region.metadata_value("vendor::property"), Some("value"));
     }
 
     #[test]
@@ -837,9 +769,7 @@ mod tests {
 
         let request = AllocationRequest::host(64);
 
-        assert!(region
-            .validate_allocation_request(&request)
-            .is_ok());
+        assert!(region.validate_allocation_request(&request).is_ok());
     }
 
     #[test]
@@ -861,9 +791,7 @@ mod tests {
         let region = test_region();
         let request = AllocationRequest::host(64);
 
-        assert!(region
-            .validate_allocation_request(&request)
-            .is_ok());
+        assert!(region.validate_allocation_request(&request).is_ok());
     }
 
     #[test]
@@ -889,13 +817,10 @@ mod tests {
             .expect("valid space")
             .with_access([RegionAccess::Read, RegionAccess::Write]);
 
-        let serialized =
-            serde_json::to_string(&region)
-                .expect("serialization should succeed");
+        let serialized = serde_json::to_string(&region).expect("serialization should succeed");
 
         let restored: MemoryRegion =
-            serde_json::from_str(&serialized)
-                .expect("valid region should deserialize");
+            serde_json::from_str(&serialized).expect("valid region should deserialize");
 
         assert_eq!(region, restored);
     }

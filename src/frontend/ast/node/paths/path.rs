@@ -431,6 +431,10 @@ impl PathSegment {
 
     /// Creates a path segment directly from a string slice.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "infallible, unlike `FromStr::from_str`; kept for existing callers"
+    )]
     pub fn from_str(value: &str) -> Self {
         Self(Arc::<str>::from(value))
     }
@@ -523,7 +527,7 @@ impl Path {
     ///
     /// The input order is preserved exactly.
     #[must_use]
-    pub fn new(segments: Vec<PathSegment>) -> Self {
+    pub const fn new(segments: Vec<PathSegment>) -> Self {
         Self { segments }
     }
 
@@ -533,7 +537,7 @@ impl Path {
     /// construction. Structural validation must decide whether an empty path
     /// is legal in the surrounding grammar.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self::new(Vec::new())
     }
 
@@ -568,13 +572,13 @@ impl Path {
 
     /// Returns the number of path segments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.segments.len()
     }
 
     /// Returns whether the path contains no segments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.segments.is_empty()
     }
 
@@ -599,6 +603,7 @@ impl Path {
     }
 
     /// Returns an iterator over path segments in source order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &PathSegment> + DoubleEndedIterator {
         self.segments.iter()
     }
@@ -614,7 +619,7 @@ impl Path {
 
     /// Returns whether the path has exactly one segment.
     #[must_use]
-    pub fn is_single(&self) -> bool {
+    pub const fn is_single(&self) -> bool {
         self.segments.len() == 1
     }
 
@@ -645,7 +650,7 @@ impl Path {
     ///
     /// This is useful for parser and AST builders constructing qualified names
     /// incrementally.
-    pub fn extend(&mut self, other: &Path) {
+    pub fn extend(&mut self, other: &Self) {
         self.segments.extend(other.segments.iter().cloned());
     }
 
@@ -718,7 +723,7 @@ impl Path {
     ///
     /// Empty `prefix` is considered a prefix of every path.
     #[must_use]
-    pub fn starts_with(&self, prefix: &Path) -> bool {
+    pub fn starts_with(&self, prefix: &Self) -> bool {
         self.segments.len() >= prefix.segments.len()
             && self
                 .segments
@@ -731,7 +736,7 @@ impl Path {
     ///
     /// Empty `suffix` is considered a suffix of every path.
     #[must_use]
-    pub fn ends_with(&self, suffix: &Path) -> bool {
+    pub fn ends_with(&self, suffix: &Self) -> bool {
         self.segments.len() >= suffix.segments.len()
             && self.segments[self.segments.len() - suffix.segments.len()..]
                 .iter()
@@ -745,7 +750,7 @@ impl Path {
     /// If one path is a prefix of the other, the returned index is the length
     /// of the shorter path.
     #[must_use]
-    pub fn first_difference(&self, other: &Path) -> usize {
+    pub fn first_difference(&self, other: &Self) -> usize {
         let common = self.segments.len().min(other.segments.len());
 
         for index in 0..common {
@@ -762,6 +767,10 @@ impl Path {
     ///
     /// This deliberately does not validate identifier syntax because identifier
     /// grammar belongs to the parser/validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathStructureError`] in these cases: the path contains no segments; the path contains an empty segment at the given zero-based index.
     pub fn validate_structure(&self) -> Result<(), PathStructureError> {
         if self.is_empty() {
             return Err(PathStructureError::EmptyPath);
@@ -784,7 +793,7 @@ impl Path {
     pub fn to_strings(&self) -> Vec<String> {
         self.segments
             .iter()
-            .map(PathSegment::into_string)
+            .map(|segment| segment.as_str().to_owned())
             .collect()
     }
 }
@@ -847,11 +856,12 @@ pub enum PathStructureError {
 impl fmt::Display for PathStructureError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPath => {
-                formatter.write_str("source path must contain at least one segment")
-            }
+            Self::EmptyPath => formatter.write_str("source path must contain at least one segment"),
             Self::EmptySegment { index } => {
-                write!(formatter, "source path contains an empty segment at index {index}")
+                write!(
+                    formatter,
+                    "source path contains an empty segment at index {index}"
+                )
             }
         }
     }
@@ -974,7 +984,7 @@ mod tests {
     fn pop_removes_only_the_final_segment() {
         let mut path = Path::from_segments(["a", "b", "c"]);
 
-        assert_eq!(path.pop().map(PathSegment::as_str), Some("c"));
+        assert_eq!(path.pop().as_ref().map(PathSegment::as_str), Some("c"));
         assert_eq!(path.to_source_string(), "a::b");
     }
 
@@ -1017,16 +1027,12 @@ mod tests {
         let path = Path::from_segments(["a", "b", "c"]);
 
         assert_eq!(
-            path.to_prefix(2)
-                .expect("prefix")
-                .to_source_string(),
+            path.to_prefix(2).expect("prefix").to_source_string(),
             "a::b"
         );
 
         assert_eq!(
-            path.to_suffix(2)
-                .expect("suffix")
-                .to_source_string(),
+            path.to_suffix(2).expect("suffix").to_source_string(),
             "b::c"
         );
     }
@@ -1115,11 +1121,7 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_path() {
-        let path = Path::from_segments([
-            "quantum",
-            "algorithm",
-            "phase_estimation",
-        ]);
+        let path = Path::from_segments(["quantum", "algorithm", "phase_estimation"]);
 
         let encoded = serde_json::to_string(&path).expect("serialize");
         let decoded: Path = serde_json::from_str(&encoded).expect("deserialize");
@@ -1146,11 +1148,7 @@ mod tests {
 
         assert_eq!(
             path.to_strings(),
-            vec![
-                "a".to_owned(),
-                "b".to_owned(),
-                "c".to_owned()
-            ]
+            vec!["a".to_owned(), "b".to_owned(), "c".to_owned()]
         );
     }
 

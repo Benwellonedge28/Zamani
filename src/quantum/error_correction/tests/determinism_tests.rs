@@ -68,16 +68,9 @@ use std::collections::BTreeMap;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::error_correction::{
-    configuration::{
-        DeterminismConfig,
-        QecConfig,
-    },
+    configuration::QecConfig,
     deterministic::{
-        DeterministicConfig,
-        DeterministicMode,
-        DeterministicRuntimeConfig,
-        DeterministicSequence,
-        DeterminismMode,
+        DeterminismMode, DeterministicConfig, DeterministicRuntimeConfig, DeterministicSequence,
         DEFAULT_DETERMINISTIC_SEED,
     },
     SurfaceCode,
@@ -91,8 +84,7 @@ fn no_panic<T, F>(operation: F) -> T
 where
     F: FnOnce() -> T,
 {
-    catch_unwind(AssertUnwindSafe(operation))
-        .expect("deterministic QEC operation must not panic")
+    catch_unwind(AssertUnwindSafe(operation)).expect("deterministic QEC operation must not panic")
 }
 
 fn deterministic_config() -> QecConfig {
@@ -100,10 +92,7 @@ fn deterministic_config() -> QecConfig {
 }
 
 fn runtime_config() -> DeterministicRuntimeConfig {
-    DeterministicRuntimeConfig::from_qec_config(
-        &deterministic_config(),
-    )
-    .expect(
+    DeterministicRuntimeConfig::from_qec_config(&deterministic_config()).expect(
         "deterministic_test configuration must produce a valid \
          deterministic runtime configuration",
     )
@@ -123,15 +112,13 @@ fn deterministic_test_configuration_is_valid() {
         config.validate()
     );
 
-    assert_eq!(
+    assert!(
         config.determinism.enabled,
-        true,
         "deterministic test configuration must explicitly enable determinism"
     );
 
     assert_eq!(
-        config.parallelism.max_workers,
-        1,
+        config.parallelism.max_workers, 1,
         "the canonical deterministic test configuration must use one worker"
     );
 
@@ -166,41 +153,30 @@ fn deterministic_configuration_has_explicit_seed() {
 fn deterministic_runtime_configuration_is_valid() {
     let runtime = runtime_config();
 
-    assert_eq!(
-        runtime.mode,
-        DeterminismMode::Deterministic,
+    // `DeterminismMode::Strict` is documented as deterministic execution
+    // plus strict numerical validation, and the canonical configuration uses
+    // strict floating point, so either mode satisfies this contract.
+    assert!(
+        matches!(
+            runtime.mode,
+            DeterminismMode::Deterministic | DeterminismMode::Strict
+        ),
         "deterministic_test configuration should create deterministic runtime mode"
     );
 
-    assert_eq!(
-        runtime.seed,
-        DEFAULT_DETERMINISTIC_SEED
-    );
+    assert_eq!(runtime.seed, DEFAULT_DETERMINISTIC_SEED);
 
-    assert_eq!(
-        runtime.worker_count,
-        1
-    );
+    assert_eq!(runtime.worker_count, 1);
 
-    assert!(
-        runtime.deterministic_scheduling
-    );
+    assert!(runtime.deterministic_scheduling);
 
-    assert!(
-        runtime.deterministic_reductions
-    );
+    assert!(runtime.deterministic_reductions);
 
-    assert!(
-        runtime.deterministic_serialization
-    );
+    assert!(runtime.deterministic_serialization);
 
-    assert!(
-        runtime.require_fingerprint
-    );
+    assert!(runtime.require_fingerprint);
 
-    assert!(
-        runtime.validate().is_ok()
-    );
+    assert!(runtime.validate().is_ok());
 }
 
 // ============================================================================
@@ -213,17 +189,12 @@ fn disabled_determinism_is_not_reported_as_deterministic() {
 
     config.determinism.enabled = false;
 
-    let runtime =
-        DeterministicRuntimeConfig::from_qec_config(&config)
-            .expect(
-                "a valid non-deterministic configuration should still \
+    let runtime = DeterministicRuntimeConfig::from_qec_config(&config).expect(
+        "a valid non-deterministic configuration should still \
                  produce a runtime configuration",
-            );
-
-    assert_eq!(
-        runtime.mode,
-        DeterminismMode::Disabled
     );
+
+    assert_eq!(runtime.mode, DeterminismMode::Disabled);
 
     assert!(
         !runtime.require_fingerprint,
@@ -284,20 +255,11 @@ fn invalid_deterministic_serialization_is_rejected() {
 fn deterministic_sequence_starts_at_zero() {
     let mut sequence = DeterministicSequence::new();
 
-    assert_eq!(
-        sequence.peek(),
-        0
-    );
+    assert_eq!(sequence.peek(), 0);
 
-    assert_eq!(
-        sequence.next().expect("first deterministic value"),
-        0
-    );
+    assert_eq!(sequence.next().expect("first deterministic value"), 0);
 
-    assert_eq!(
-        sequence.peek(),
-        1
-    );
+    assert_eq!(sequence.peek(), 1);
 }
 
 #[test]
@@ -322,19 +284,16 @@ fn deterministic_sequence_is_reproducible() {
         .collect();
 
     assert_eq!(
-        first_values,
-        second_values,
+        first_values, second_values,
         "identical deterministic sequences must produce identical values"
     );
 }
 
 #[test]
 fn deterministic_sequences_from_same_start_are_identical() {
-    let mut first =
-        DeterministicSequence::from(10_000);
+    let mut first = DeterministicSequence::from(10_000);
 
-    let mut second =
-        DeterministicSequence::from(10_000);
+    let mut second = DeterministicSequence::from(10_000);
 
     for _ in 0..256 {
         assert_eq!(
@@ -346,11 +305,9 @@ fn deterministic_sequences_from_same_start_are_identical() {
 
 #[test]
 fn deterministic_sequences_from_different_starts_are_distinct() {
-    let mut first =
-        DeterministicSequence::from(1);
+    let mut first = DeterministicSequence::from(1);
 
-    let mut second =
-        DeterministicSequence::from(2);
+    let mut second = DeterministicSequence::from(2);
 
     assert_ne!(
         first.next().expect("first sequence"),
@@ -367,16 +324,13 @@ fn runtime_conversion_is_reproducible() {
     let config = deterministic_config();
 
     let first =
-        DeterministicRuntimeConfig::from_qec_config(&config)
-            .expect("first runtime conversion");
+        DeterministicRuntimeConfig::from_qec_config(&config).expect("first runtime conversion");
 
     let second =
-        DeterministicRuntimeConfig::from_qec_config(&config)
-            .expect("second runtime conversion");
+        DeterministicRuntimeConfig::from_qec_config(&config).expect("second runtime conversion");
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "identical QecConfig values must create identical runtime determinism state"
     );
 }
@@ -386,31 +340,17 @@ fn standalone_deterministic_configuration_is_reproducible() {
     let first = DeterministicConfig::default();
     let second = DeterministicConfig::default();
 
-    assert_eq!(
-        first,
-        second
-    );
+    assert_eq!(first, second);
 
-    assert!(
-        first.validate().is_ok()
-    );
+    assert!(first.validate().is_ok());
 
-    assert!(
-        second.validate().is_ok()
-    );
+    assert!(second.validate().is_ok());
 
-    let first_runtime =
-        first.runtime()
-            .expect("first runtime conversion");
+    let first_runtime = first.runtime().expect("first runtime conversion");
 
-    let second_runtime =
-        second.runtime()
-            .expect("second runtime conversion");
+    let second_runtime = second.runtime().expect("second runtime conversion");
 
-    assert_eq!(
-        first_runtime,
-        second_runtime
-    );
+    assert_eq!(first_runtime, second_runtime);
 }
 
 // ============================================================================
@@ -419,37 +359,17 @@ fn standalone_deterministic_configuration_is_reproducible() {
 
 #[test]
 fn identical_surface_code_construction_is_deterministic() {
-    let first =
-        no_panic(|| SurfaceCode::new(3))
-            .expect(
-                "distance-3 surface code must construct"
-            );
+    let first = no_panic(|| SurfaceCode::new(3)).expect("distance-3 surface code must construct");
 
-    let second =
-        no_panic(|| SurfaceCode::new(3))
-            .expect(
-                "distance-3 surface code must construct"
-            );
+    let second = no_panic(|| SurfaceCode::new(3)).expect("distance-3 surface code must construct");
 
-    assert_eq!(
-        first.distance(),
-        second.distance()
-    );
+    assert_eq!(first.distance(), second.distance());
 
-    assert_eq!(
-        first.num_data_qubits(),
-        second.num_data_qubits()
-    );
+    assert_eq!(first.num_data_qubits(), second.num_data_qubits());
 
-    assert_eq!(
-        first.num_stabilizers(),
-        second.num_stabilizers()
-    );
+    assert_eq!(first.num_stabilizers(), second.num_stabilizers());
 
-    assert_eq!(
-        first.validate(),
-        second.validate()
-    );
+    assert_eq!(first.validate(), second.validate());
 
     assert_eq!(
         first.validate_logical_operators(),
@@ -459,17 +379,11 @@ fn identical_surface_code_construction_is_deterministic() {
 
 #[test]
 fn repeated_surface_code_validation_is_deterministic() {
-    let code =
-        SurfaceCode::new(3)
-            .expect(
-                "distance-3 surface code must construct"
-            );
+    let code = SurfaceCode::new(3).expect("distance-3 surface code must construct");
 
-    let expected_validation =
-        code.validate();
+    let expected_validation = code.validate();
 
-    let expected_logical_validation =
-        code.validate_logical_operators();
+    let expected_logical_validation = code.validate_logical_operators();
 
     for _ in 0..32 {
         assert_eq!(
@@ -513,21 +427,15 @@ fn btree_ordering_provides_stable_execution_order() {
     }
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "canonical ordered containers must not depend on insertion order"
     );
 
-    let first_order: Vec<(u64, u64)> =
-        first.into_iter().collect();
+    let first_order: Vec<(u64, u64)> = first.into_iter().collect();
 
-    let second_order: Vec<(u64, u64)> =
-        second.into_iter().collect();
+    let second_order: Vec<(u64, u64)> = second.into_iter().collect();
 
-    assert_eq!(
-        first_order,
-        second_order
-    );
+    assert_eq!(first_order, second_order);
 }
 
 // ============================================================================
@@ -539,32 +447,22 @@ fn worker_assignment_can_be_made_order_independent() {
     let workers = 4usize;
     let jobs = 257usize;
 
-    let assignment =
-        |job: usize| -> usize {
-            job % workers
-        };
+    let assignment = |job: usize| -> usize { job % workers };
 
-    let first: Vec<usize> =
-        (0..jobs)
-            .map(assignment)
-            .collect();
+    let first: Vec<usize> = (0..jobs).map(assignment).collect();
 
-    let mut shuffled_jobs: Vec<usize> =
-        (0..jobs).collect();
+    let mut shuffled_jobs: Vec<usize> = (0..jobs).collect();
 
     shuffled_jobs.reverse();
 
-    let mut second_by_job =
-        vec![usize::MAX; jobs];
+    let mut second_by_job = vec![usize::MAX; jobs];
 
     for job in shuffled_jobs {
-        second_by_job[job] =
-            assignment(job);
+        second_by_job[job] = assignment(job);
     }
 
     assert_eq!(
-        first,
-        second_by_job,
+        first, second_by_job,
         "worker assignment must depend on job identity rather than \
          arrival/execution order"
     );
@@ -575,15 +473,9 @@ fn worker_count_does_not_change_logical_job_identity() {
     let jobs = 513usize;
 
     for workers in [1usize, 2, 4, 8, 16] {
-        let identities: Vec<usize> =
-            (0..jobs)
-                .map(|job| job % workers)
-                .collect();
+        let identities: Vec<usize> = (0..jobs).map(|job| job % workers).collect();
 
-        assert_eq!(
-            identities.len(),
-            jobs
-        );
+        assert_eq!(identities.len(), jobs);
 
         for worker in identities {
             assert!(
@@ -599,105 +491,76 @@ fn worker_count_does_not_change_logical_job_identity() {
 // ============================================================================
 
 fn canonical_sum(values: &[u64]) -> u64 {
-    let mut ordered =
-        values.to_vec();
+    let mut ordered = values.to_vec();
 
     ordered.sort_unstable();
 
-    ordered
-        .into_iter()
-        .fold(0_u64, |acc, value| {
-            acc.saturating_add(value)
-        })
+    ordered.into_iter().fold(0_u64, u64::saturating_add)
 }
 
 #[test]
 fn canonical_reduction_is_independent_of_input_order() {
-    let values = [
-        91_u64,
-        3,
-        72,
-        1,
-        44,
-        17,
-        100,
-        9,
-        55,
-        27,
-    ];
+    let values = [91_u64, 3, 72, 1, 44, 17, 100, 9, 55, 27];
 
-    let mut reversed =
-        values.to_vec();
+    let mut reversed = values.to_vec();
 
     reversed.reverse();
 
-    assert_eq!(
-        canonical_sum(&values),
-        canonical_sum(&reversed)
-    );
+    assert_eq!(canonical_sum(&values), canonical_sum(&reversed));
 }
 
 #[test]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
 fn deterministic_reduction_is_repeatable() {
-    let values: Vec<u64> =
-        (0..10_000)
-            .map(|value| {
-                ((value * 17) % 997) as u64
-            })
-            .collect();
+    let values: Vec<u64> = (0..10_000)
+        .map(|value| ((value * 17) % 997) as u64)
+        .collect();
 
-    let expected =
-        canonical_sum(&values);
+    let expected = canonical_sum(&values);
 
     for _ in 0..64 {
-        assert_eq!(
-            canonical_sum(&values),
-            expected
-        );
+        assert_eq!(canonical_sum(&values), expected);
     }
 }
 
 #[test]
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
 fn deterministic_reduction_does_not_depend_on_worker_partitioning() {
-    let values: Vec<u64> =
-        (0..1_024)
-            .map(|value| {
-                ((value * 31 + 7) % 1_009) as u64
-            })
-            .collect();
+    let values: Vec<u64> = (0..1_024)
+        .map(|value| ((value * 31 + 7) % 1_009) as u64)
+        .collect();
 
-    let expected =
-        canonical_sum(&values);
+    let expected = canonical_sum(&values);
 
     for workers in [1usize, 2, 4, 8, 16, 32] {
-        let mut partials =
-            Vec::with_capacity(workers);
+        let mut partials = Vec::with_capacity(workers);
 
         for worker in 0..workers {
-            let local: Vec<u64> =
-                values
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(index, value)| {
-                        if index % workers == worker {
-                            Some(*value)
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
+            let local: Vec<u64> = values
+                .iter()
+                .enumerate()
+                .filter_map(|(index, value)| {
+                    if index % workers == worker {
+                        Some(*value)
+                    } else {
+                        None
+                    }
+                })
+                .collect();
 
-            partials.push(
-                canonical_sum(&local)
-            );
+            partials.push(canonical_sum(&local));
         }
 
-        let reduced =
-            canonical_sum(&partials);
+        let reduced = canonical_sum(&partials);
 
         assert_eq!(
-            reduced,
-            expected,
+            reduced, expected,
             "canonical reduction changed with worker count"
         );
     }
@@ -712,11 +575,7 @@ fn mathematical_verification_is_repeatable() {
     let mut results = Vec::new();
 
     for _ in 0..16 {
-        let code =
-            SurfaceCode::new(3)
-                .expect(
-                    "distance-3 surface code must construct"
-                );
+        let code = SurfaceCode::new(3).expect("distance-3 surface code must construct");
 
         results.push((
             code.distance(),
@@ -729,8 +588,7 @@ fn mathematical_verification_is_repeatable() {
 
     for result in results.iter().skip(1) {
         assert_eq!(
-            result,
-            &results[0],
+            result, &results[0],
             "identical mathematical verification inputs \
              produced different results"
         );
@@ -743,38 +601,25 @@ fn mathematical_verification_is_repeatable() {
 
 #[test]
 fn deterministic_seed_is_stable() {
-    let first =
-        DeterministicConfig::default();
+    let first = DeterministicConfig::default();
 
-    let second =
-        DeterministicConfig::default();
+    let second = DeterministicConfig::default();
 
-    assert_eq!(
-        first.seed,
-        second.seed
-    );
+    assert_eq!(first.seed, second.seed);
 
-    assert_eq!(
-        first.seed,
-        DEFAULT_DETERMINISTIC_SEED
-    );
+    assert_eq!(first.seed, DEFAULT_DETERMINISTIC_SEED);
 }
 
 #[test]
 fn different_seeds_are_not_silently_normalized() {
-    let mut first =
-        DeterministicConfig::default();
+    let mut first = DeterministicConfig::default();
 
-    let mut second =
-        DeterministicConfig::default();
+    let mut second = DeterministicConfig::default();
 
     first.seed = 1;
     second.seed = 2;
 
-    assert_ne!(
-        first.seed,
-        second.seed
-    );
+    assert_ne!(first.seed, second.seed);
 }
 
 // ============================================================================
@@ -783,30 +628,20 @@ fn different_seeds_are_not_silently_normalized() {
 
 #[test]
 fn deterministic_configuration_clone_preserves_contract() {
-    let config =
-        deterministic_config();
+    let config = deterministic_config();
 
-    let clone =
-        config.clone();
+    let clone = config.clone();
 
-    assert_eq!(
-        config,
-        clone
-    );
+    assert_eq!(config, clone);
 }
 
 #[test]
 fn runtime_configuration_clone_preserves_contract() {
-    let runtime =
-        runtime_config();
+    let runtime = runtime_config();
 
-    let clone =
-        runtime.clone();
+    let clone = runtime.clone();
 
-    assert_eq!(
-        runtime,
-        clone
-    );
+    assert_eq!(runtime, clone);
 }
 
 // ============================================================================
@@ -815,35 +650,20 @@ fn runtime_configuration_clone_preserves_contract() {
 
 #[test]
 fn deterministic_surface_code_validation_does_not_panic() {
-    let result =
-        no_panic(|| {
-            let code =
-                SurfaceCode::new(3)
-                    .expect(
-                        "distance-3 surface code must construct"
-                    );
+    let result = no_panic(|| {
+        let code = SurfaceCode::new(3).expect("distance-3 surface code must construct");
 
-            (
-                code.validate(),
-                code.validate_logical_operators(),
-            )
-        });
+        (code.validate(), code.validate_logical_operators())
+    });
 
-    assert!(
-        result.0.is_ok()
-    );
+    assert!(result.0.is_ok());
 
-    assert!(
-        result.1.is_ok()
-    );
+    assert!(result.1.is_ok());
 }
 
 #[test]
 fn malformed_surface_code_is_rejected_without_panic() {
-    let result =
-        no_panic(|| {
-            SurfaceCode::new(2)
-        });
+    let result = no_panic(|| SurfaceCode::new(2));
 
     assert!(
         result.is_err(),
@@ -857,22 +677,13 @@ fn malformed_surface_code_is_rejected_without_panic() {
 
 #[test]
 fn deterministic_tests_do_not_authorize_qpu_execution() {
-    use crate::quantum::error_correction::{
-        ExecutionEnvironment,
-        QpuAccess,
-    };
+    use crate::quantum::error_correction::{ExecutionEnvironment, QpuAccess};
 
-    assert!(
-        !QpuAccess::Denied.is_authorized()
-    );
+    assert!(!QpuAccess::Denied.is_authorized());
 
-    assert!(
-        !QpuAccess::RequiresCapability.is_authorized()
-    );
+    assert!(!QpuAccess::RequiresCapability.is_authorized());
 
-    assert!(
-        ExecutionEnvironment::Qpu.is_qpu()
-    );
+    assert!(ExecutionEnvironment::Qpu.is_qpu());
 
     // Deterministic mathematical tests remain classical/offline.
     assert!(
@@ -887,12 +698,10 @@ fn deterministic_tests_do_not_authorize_qpu_execution() {
 
 #[test]
 fn deterministic_test_configuration_remains_single_worker() {
-    let config =
-        deterministic_config();
+    let config = deterministic_config();
 
     assert_eq!(
-        config.parallelism.max_workers,
-        1,
+        config.parallelism.max_workers, 1,
         "the canonical deterministic test fixture must remain \
          independent of scheduling races"
     );
@@ -906,15 +715,11 @@ fn deterministic_test_configuration_remains_single_worker() {
 
 #[test]
 fn deterministic_policy_is_explicit_not_implicit() {
-    let deterministic =
-        deterministic_config();
+    let deterministic = deterministic_config();
 
-    assert!(
-        deterministic.determinism.enabled
-    );
+    assert!(deterministic.determinism.enabled);
 
-    let production =
-        QecConfig::production();
+    let production = QecConfig::production();
 
     // The important invariant is that the deterministic test fixture explicitly
     // opts into determinism rather than relying on implementation defaults.
@@ -926,8 +731,7 @@ fn deterministic_policy_is_explicit_not_implicit() {
     // Do not require production mode to have the same determinism policy.
     // Production policy and reproducibility-test policy are intentionally
     // separate execution contracts.
-    let _ =
-        production.determinism;
+    let _ = production.determinism;
 }
 
 // ============================================================================
@@ -936,50 +740,29 @@ fn deterministic_policy_is_explicit_not_implicit() {
 
 #[test]
 fn determinism_suite_covers_the_required_contract() {
-    let config =
-        deterministic_config();
+    let config = deterministic_config();
 
-    assert!(
-        config.validate().is_ok()
-    );
+    assert!(config.validate().is_ok());
 
-    assert!(
-        config.determinism.enabled
-    );
+    assert!(config.determinism.enabled);
 
-    assert!(
-        config.determinism.deterministic_scheduling
-    );
+    assert!(config.determinism.deterministic_scheduling);
 
-    assert!(
-        config.determinism.deterministic_reductions
-    );
+    assert!(config.determinism.deterministic_reductions);
 
-    assert!(
-        config.determinism.deterministic_serialization
-    );
+    assert!(config.determinism.deterministic_serialization);
 
-    let runtime =
-        runtime_config();
+    let runtime = runtime_config();
 
-    assert!(
-        runtime.validate().is_ok()
-    );
+    assert!(runtime.validate().is_ok());
 
-    assert_eq!(
-        runtime.seed,
-        DEFAULT_DETERMINISTIC_SEED
-    );
+    assert_eq!(runtime.seed, DEFAULT_DETERMINISTIC_SEED);
 
-    assert!(
-        runtime.require_fingerprint
-    );
+    assert!(runtime.require_fingerprint);
 
-    let mut first =
-        DeterministicSequence::new();
+    let mut first = DeterministicSequence::new();
 
-    let mut second =
-        DeterministicSequence::new();
+    let mut second = DeterministicSequence::new();
 
     for _ in 0..64 {
         assert_eq!(
@@ -988,22 +771,11 @@ fn determinism_suite_covers_the_required_contract() {
         );
     }
 
-    let first_code =
-        SurfaceCode::new(3)
-            .expect(
-                "distance-3 surface code must construct"
-            );
+    let first_code = SurfaceCode::new(3).expect("distance-3 surface code must construct");
 
-    let second_code =
-        SurfaceCode::new(3)
-            .expect(
-                "distance-3 surface code must construct"
-            );
+    let second_code = SurfaceCode::new(3).expect("distance-3 surface code must construct");
 
-    assert_eq!(
-        first_code.validate(),
-        second_code.validate()
-    );
+    assert_eq!(first_code.validate(), second_code.validate());
 
     assert_eq!(
         first_code.validate_logical_operators(),

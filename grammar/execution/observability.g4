@@ -1022,12 +1022,12 @@ customObservabilityClause
  */
 
 comparisonOperator
-    : LT
-    | LE
-    | GT
-    | GE
-    | EQ
-    | NE
+    : LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
+    | EQUAL_EQUAL
+    | NOT_EQUAL
     ;
 
 

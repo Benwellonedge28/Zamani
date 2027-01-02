@@ -214,40 +214,24 @@ pub mod response;
 // details remain reachable through their module-qualified namespaces but are
 // not flattened into this namespace.
 pub use controller::{
-    ResilienceController,
-    ResilienceControllerResult,
-    ResilienceCycleId,
-    ResilienceCycleSummary,
-    ResilienceDecision,
-    ResiliencePhase,
-    RESILIENCE_CONTROLLER_SCHEMA_ID,
+    ResilienceController, ResilienceControllerResult, ResilienceCycleId, ResilienceCycleSummary,
+    ResilienceDecision, ResilienceOrchestration, ResiliencePhase, RESILIENCE_CONTROLLER_SCHEMA_ID,
     RESILIENCE_CONTROLLER_SCHEMA_VERSION,
 };
 
 pub use context::ResilienceContext;
 
 pub use request::{
-    AdaptationPermissions,
-    RecoveryPermissions,
-    ResilienceExecutionMode,
-    ResilienceRequest,
-    ResilienceRequestId,
-    ResilienceScope,
-    ResourcePreference,
-    SemanticGuarantee,
-    RESILIENCE_REQUEST_SCHEMA_ID,
-    RESILIENCE_REQUEST_SCHEMA_VERSION,
+    AdaptationPermissions, DeterministicSeed, MitigationPermission, QecAdaptationPermission,
+    RecoveryPermissions, RequestValidationError, ResilienceExecutionMode, ResilienceRequest,
+    ResilienceRequestBuilder, ResilienceRequestId, ResilienceRequestOptions, ResilienceScope,
+    ResourcePreference, RetryBudget, SemanticGuarantee, ShotBudget, TimeBudget,
+    RESILIENCE_REQUEST_SCHEMA_ID, RESILIENCE_REQUEST_SCHEMA_VERSION,
 };
 
 pub use response::{
-    ArtifactId,
-    DegradationStatus,
-    ExecutionStatus,
-    ResourceImpact,
-    ResilienceActivitySummary,
-    ResilienceResponse,
-    VerificationStatus,
-    RESILIENCE_RESPONSE_SCHEMA_ID,
+    ArtifactId, DegradationStatus, ExecutionStatus, ResilienceActivitySummary, ResilienceResponse,
+    ResourceImpact, VerificationStatus, RESILIENCE_RESPONSE_SCHEMA_ID,
     RESILIENCE_RESPONSE_SCHEMA_VERSION,
 };
 
@@ -268,9 +252,9 @@ mod tests {
 
     #[test]
     fn schema_versions_are_non_zero() {
-        assert!(RESILIENCE_CONTROLLER_SCHEMA_VERSION > 0);
-        assert!(RESILIENCE_REQUEST_SCHEMA_VERSION > 0);
-        assert!(RESILIENCE_RESPONSE_SCHEMA_VERSION > 0);
+        const { assert!(RESILIENCE_CONTROLLER_SCHEMA_VERSION > 0) };
+        const { assert!(RESILIENCE_REQUEST_SCHEMA_VERSION > 0) };
+        const { assert!(RESILIENCE_RESPONSE_SCHEMA_VERSION > 0) };
     }
 
     #[test]

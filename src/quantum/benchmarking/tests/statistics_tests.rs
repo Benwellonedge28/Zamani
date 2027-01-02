@@ -92,23 +92,29 @@
 //!
 //! This file is intended to be declared by:
 //!
-//!     src/quantum/benchmarking/tests/mod.rs
+//! ```text
+//! src/quantum/benchmarking/tests/mod.rs
+//! ```
 //!
 //! and exposed from the benchmarking test namespace.
 //!
 //! It consumes only public statistics APIs:
 //!
-//!     crate::quantum::benchmarking::statistics::confidence
-//!     crate::quantum::benchmarking::statistics::aggregation
-//!     crate::quantum::benchmarking::statistics::bootstrap
+//! ```text
+//! crate::quantum::benchmarking::statistics::confidence
+//! crate::quantum::benchmarking::statistics::aggregation
+//! crate::quantum::benchmarking::statistics::bootstrap
+//! ```
 //!
 //! The remaining statistical modules are covered by their own dedicated
 //! suites when their public contracts stabilize:
 //!
-//!     distributions.rs
-//!     regression.rs
-//!     hypothesis.rs
-//!     outliers.rs
+//! ```text
+//! distributions.rs
+//! regression.rs
+//! hypothesis.rs
+//! outliers.rs
+//! ```
 //!
 //! This separation is intentional.  A test must not invent APIs that do not
 //! yet exist merely to make coverage appear complete.
@@ -117,9 +123,11 @@
 //! RUST COMPATIBILITY
 //! ---------------------------------------------------------------------------
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! ```
 //!
 //! No nightly features are used.
 //!
@@ -129,15 +137,17 @@
 //!
 //! Do not:
 //!
-//!     * sleep;
-//!     * inspect wall-clock time;
-//!     * use OS randomness;
-//!     * contact hardware;
-//!     * contact the network;
-//!     * depend on test execution order;
-//!     * mutate global state;
-//!     * assert exact floating-point equality unless the value is mathematically
-//!       exact and produced without floating-point approximation.
+//! ```text
+//! * sleep;
+//! * inspect wall-clock time;
+//! * use OS randomness;
+//! * contact hardware;
+//! * contact the network;
+//! * depend on test execution order;
+//! * mutate global state;
+//! * assert exact floating-point equality unless the value is mathematically
+//!   exact and produced without floating-point approximation.
+//! ```
 //!
 //! Floating-point results are checked with explicit tolerances.
 //!
@@ -146,24 +156,15 @@
 #![allow(clippy::float_cmp)]
 
 use crate::quantum::benchmarking::statistics::aggregation::{
-    self,
-    AggregationError,
-    AggregationLimits,
-    Observation,
+    self, AggregationError, AggregationLimits, Observation,
 };
 
 use crate::quantum::benchmarking::statistics::bootstrap::{
-    BootstrapConfig,
-    BootstrapEngine,
-    BootstrapError,
+    BootstrapConfig, BootstrapEngine, BootstrapError,
 };
 
 use crate::quantum::benchmarking::statistics::confidence::{
-    self,
-    BinomialConfidenceInterval,
-    ConfidenceError,
-    ConfidenceInterval,
-    ConfidenceLevel,
+    self, BinomialConfidenceInterval, ConfidenceError, ConfidenceInterval, ConfidenceLevel,
     IntervalMethod,
 };
 
@@ -179,9 +180,7 @@ const STATISTICAL_TOLERANCE: f64 = 1.0e-9;
 
 /// Returns whether two finite floating-point values are approximately equal.
 fn approx_eq(left: f64, right: f64, tolerance: f64) -> bool {
-    left.is_finite()
-        && right.is_finite()
-        && (left - right).abs() <= tolerance
+    left.is_finite() && right.is_finite() && (left - right).abs() <= tolerance
 }
 
 /// Asserts that a floating-point value is finite.
@@ -412,13 +411,7 @@ fn sample_validator_accepts_positive_counts() {
 fn confidence_interval_constructor_accepts_valid_bounds() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let interval = ConfidenceInterval::new(
-        0.25,
-        0.75,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let interval = ConfidenceInterval::new(0.25, 0.75, level, IntervalMethod::Wilson).unwrap();
 
     assert!(approx_eq(interval.lower, 0.25, FLOAT_TOLERANCE));
     assert!(approx_eq(interval.upper, 0.75, FLOAT_TOLERANCE));
@@ -437,12 +430,7 @@ fn confidence_interval_constructor_accepts_valid_bounds() {
 fn confidence_interval_constructor_rejects_lower_below_zero() {
     let level = ConfidenceLevel::default();
 
-    let result = ConfidenceInterval::new(
-        -f64::MIN_POSITIVE,
-        0.5,
-        level,
-        IntervalMethod::Wilson,
-    );
+    let result = ConfidenceInterval::new(-f64::MIN_POSITIVE, 0.5, level, IntervalMethod::Wilson);
 
     assert!(
         matches!(result, Err(ConfidenceError::InvalidInterval { .. })),
@@ -454,12 +442,7 @@ fn confidence_interval_constructor_rejects_lower_below_zero() {
 fn confidence_interval_constructor_rejects_upper_above_one() {
     let level = ConfidenceLevel::default();
 
-    let result = ConfidenceInterval::new(
-        0.5,
-        1.0 + f64::EPSILON,
-        level,
-        IntervalMethod::Wilson,
-    );
+    let result = ConfidenceInterval::new(0.5, 1.0 + f64::EPSILON, level, IntervalMethod::Wilson);
 
     assert!(
         matches!(result, Err(ConfidenceError::InvalidInterval { .. })),
@@ -471,12 +454,7 @@ fn confidence_interval_constructor_rejects_upper_above_one() {
 fn confidence_interval_constructor_rejects_reversed_bounds() {
     let level = ConfidenceLevel::default();
 
-    let result = ConfidenceInterval::new(
-        0.75,
-        0.25,
-        level,
-        IntervalMethod::Wilson,
-    );
+    let result = ConfidenceInterval::new(0.75, 0.25, level, IntervalMethod::Wilson);
 
     assert!(
         matches!(result, Err(ConfidenceError::InvalidInterval { .. })),
@@ -496,12 +474,7 @@ fn confidence_interval_constructor_rejects_non_finite_bounds() {
         (f64::NEG_INFINITY, 0.5),
         (0.5, f64::NEG_INFINITY),
     ] {
-        let result = ConfidenceInterval::new(
-            lower,
-            upper,
-            level,
-            IntervalMethod::Wilson,
-        );
+        let result = ConfidenceInterval::new(lower, upper, level, IntervalMethod::Wilson);
 
         assert!(
             result.is_err(),
@@ -514,13 +487,7 @@ fn confidence_interval_constructor_rejects_non_finite_bounds() {
 fn confidence_interval_boundary_helpers_are_correct() {
     let level = ConfidenceLevel::default();
 
-    let interval = ConfidenceInterval::new(
-        0.0,
-        1.0,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let interval = ConfidenceInterval::new(0.0, 1.0, level, IntervalMethod::Wilson).unwrap();
 
     assert!(interval.contains_zero());
     assert!(interval.contains_one());
@@ -547,13 +514,8 @@ fn interval_methods_have_stable_machine_identifiers() {
 fn binomial_interval_from_counts_preserves_raw_counts() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        75,
-        25,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(75, 25, level, IntervalMethod::Wilson).unwrap();
 
     assert_eq!(result.successes, 75);
     assert_eq!(result.failures, 25);
@@ -570,13 +532,8 @@ fn binomial_interval_from_counts_preserves_raw_counts() {
 fn binomial_interval_from_total_preserves_total_count() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_total(
-        30,
-        40,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_total(30, 40, level, IntervalMethod::Wilson).unwrap();
 
     assert_eq!(result.successes, 30);
     assert_eq!(result.samples, 40);
@@ -588,12 +545,7 @@ fn binomial_interval_from_total_preserves_total_count() {
 fn binomial_interval_rejects_zero_samples() {
     let level = ConfidenceLevel::default();
 
-    let result = confidence::binomial_interval_from_counts(
-        0,
-        0,
-        level,
-        IntervalMethod::Wilson,
-    );
+    let result = confidence::binomial_interval_from_counts(0, 0, level, IntervalMethod::Wilson);
 
     assert!(
         matches!(result, Err(ConfidenceError::ZeroSamples)),
@@ -605,18 +557,10 @@ fn binomial_interval_rejects_zero_samples() {
 fn binomial_interval_rejects_successes_greater_than_samples() {
     let level = ConfidenceLevel::default();
 
-    let result = confidence::binomial_interval_from_total(
-        11,
-        10,
-        level,
-        IntervalMethod::Wilson,
-    );
+    let result = confidence::binomial_interval_from_total(11, 10, level, IntervalMethod::Wilson);
 
     assert!(
-        matches!(
-            result,
-            Err(ConfidenceError::SuccessesExceedSamples { .. })
-        ),
+        matches!(result, Err(ConfidenceError::SuccessesExceedSamples { .. })),
         "successes > samples must be rejected: {result:?}"
     );
 }
@@ -625,18 +569,12 @@ fn binomial_interval_rejects_successes_greater_than_samples() {
 fn binomial_interval_rejects_inconsistent_success_failure_counts() {
     let level = ConfidenceLevel::default();
 
-    let result = confidence::binomial_interval_from_counts(
-        7,
-        7,
-        level,
-        IntervalMethod::Wilson,
-    );
+    // Seven successes and seven failures cannot come from ten samples.
+    let result =
+        confidence::binomial_interval_from_records(7, 7, 10, level, IntervalMethod::Wilson);
 
     assert!(
-        matches!(
-            result,
-            Err(ConfidenceError::InconsistentCounts { .. })
-        ),
+        matches!(result, Err(ConfidenceError::InconsistentCounts { .. })),
         "inconsistent binomial counts must be rejected: {result:?}"
     );
 }
@@ -645,13 +583,8 @@ fn binomial_interval_rejects_inconsistent_success_failure_counts() {
 fn binomial_interval_handles_all_failures() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        0,
-        100,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(0, 100, level, IntervalMethod::Wilson).unwrap();
 
     assert!(approx_eq(result.proportion(), 0.0, FLOAT_TOLERANCE));
     assert_probability(result.lower());
@@ -664,13 +597,8 @@ fn binomial_interval_handles_all_failures() {
 fn binomial_interval_handles_all_successes() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        100,
-        0,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(100, 0, level, IntervalMethod::Wilson).unwrap();
 
     assert!(approx_eq(result.proportion(), 1.0, FLOAT_TOLERANCE));
     assert_probability(result.lower());
@@ -683,13 +611,8 @@ fn binomial_interval_handles_all_successes() {
 fn binomial_interval_confidence_level_is_preserved() {
     let level = ConfidenceLevel::new(0.975).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        75,
-        25,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(75, 25, level, IntervalMethod::Wilson).unwrap();
 
     assert_eq!(result.interval().confidence_level, level);
     assert_eq!(result.interval().method, IntervalMethod::Wilson);
@@ -700,13 +623,7 @@ fn binomial_interval_threshold_decisions_validate_thresholds() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
     let result: BinomialConfidenceInterval =
-        confidence::binomial_interval_from_counts(
-            90,
-            10,
-            level,
-            IntervalMethod::Wilson,
-        )
-        .unwrap();
+        confidence::binomial_interval_from_counts(90, 10, level, IntervalMethod::Wilson).unwrap();
 
     assert!(result.lower_strictly_above(0.5).unwrap());
     assert!(result.lower_at_least(0.5).unwrap());
@@ -731,13 +648,7 @@ fn binomial_interval_threshold_decisions_validate_thresholds() {
 
 #[test]
 fn observation_constructor_accepts_finite_values() {
-    for value in [
-        0.0,
-        -1.0,
-        1.0,
-        1.0e-300,
-        1.0e300,
-    ] {
+    for value in [0.0, -1.0, 1.0, 1.0e-300, 1.0e300] {
         let observation = Observation::new(value).unwrap();
 
         assert!(approx_eq(
@@ -892,8 +803,7 @@ fn sample_variance_is_correct_for_simple_values() {
 fn population_standard_deviation_is_correct() {
     let data = observations(&[1.0, 2.0, 3.0, 4.0, 5.0]);
 
-    let standard_deviation =
-        aggregation::population_standard_deviation(&data).unwrap();
+    let standard_deviation = aggregation::population_standard_deviation(&data).unwrap();
 
     assert!(approx_eq(
         standard_deviation,
@@ -906,8 +816,7 @@ fn population_standard_deviation_is_correct() {
 fn sample_standard_deviation_is_correct() {
     let data = observations(&[1.0, 2.0, 3.0, 4.0, 5.0]);
 
-    let standard_deviation =
-        aggregation::sample_standard_deviation(&data).unwrap();
+    let standard_deviation = aggregation::sample_standard_deviation(&data).unwrap();
 
     assert!(approx_eq(
         standard_deviation,
@@ -1045,10 +954,7 @@ fn aggregation_limit_is_enforced() {
 
     let limits = AggregationLimits::new(2, 1024 * 1024);
 
-    let result = aggregation::aggregate_with_limits(
-        &data,
-        limits,
-    );
+    let result = aggregation::aggregate_with_limits(&data, limits);
 
     assert!(
         matches!(
@@ -1061,12 +967,7 @@ fn aggregation_limit_is_enforced() {
 
 #[test]
 fn aggregation_results_remain_finite_for_large_magnitude_values() {
-    let data = observations(&[
-        1.0e100,
-        1.0e100 + 1.0e84,
-        1.0e100 - 1.0e84,
-        1.0e100,
-    ]);
+    let data = observations(&[1.0e100, 1.0e100 + 1.0e84, 1.0e100 - 1.0e84, 1.0e100]);
 
     let mean = aggregation::mean(&data).unwrap();
     let variance = aggregation::population_variance(&data).unwrap();
@@ -1112,14 +1013,7 @@ fn bootstrap_configuration_rejects_zero_resamples() {
 
 #[test]
 fn bootstrap_configuration_rejects_invalid_confidence_level() {
-    for confidence_level in [
-        0.0,
-        1.0,
-        -0.1,
-        1.1,
-        f64::NAN,
-        f64::INFINITY,
-    ] {
+    for confidence_level in [0.0, 1.0, -0.1, 1.1, f64::NAN, f64::INFINITY] {
         let result = BootstrapConfig::new(100, 42, confidence_level);
 
         assert!(
@@ -1143,6 +1037,10 @@ fn bootstrap_default_configuration_is_reproducible() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_rejects_empty_observations() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1161,6 +1059,10 @@ fn bootstrap_rejects_empty_observations() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_rejects_nan_observations() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1178,6 +1080,10 @@ fn bootstrap_rejects_nan_observations() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_rejects_positive_infinity_observations() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1195,6 +1101,10 @@ fn bootstrap_rejects_positive_infinity_observations() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_rejects_negative_infinity_observations() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1212,6 +1122,10 @@ fn bootstrap_rejects_negative_infinity_observations() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_is_deterministic_for_fixed_seed() {
     let config = BootstrapConfig::new(256, 0x1234_5678, 0.95).unwrap();
 
@@ -1236,26 +1150,26 @@ fn bootstrap_is_deterministic_for_fixed_seed() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_seed_is_part_of_reproducibility_contract() {
     let data = [1.0, 2.0, 3.0, 4.0, 5.0];
 
-    let first = BootstrapEngine::new(
-        BootstrapConfig::new(256, 1, 0.95).unwrap(),
-    )
-    .unwrap()
-    .run(&data, |sample| {
-        sample.iter().sum::<f64>() / sample.len() as f64
-    })
-    .unwrap();
+    let first = BootstrapEngine::new(BootstrapConfig::new(256, 1, 0.95).unwrap())
+        .unwrap()
+        .run(&data, |sample| {
+            sample.iter().sum::<f64>() / sample.len() as f64
+        })
+        .unwrap();
 
-    let second = BootstrapEngine::new(
-        BootstrapConfig::new(256, 2, 0.95).unwrap(),
-    )
-    .unwrap()
-    .run(&data, |sample| {
-        sample.iter().sum::<f64>() / sample.len() as f64
-    })
-    .unwrap();
+    let second = BootstrapEngine::new(BootstrapConfig::new(256, 2, 0.95).unwrap())
+        .unwrap()
+        .run(&data, |sample| {
+            sample.iter().sum::<f64>() / sample.len() as f64
+        })
+        .unwrap();
 
     // A different seed is allowed to produce the same summary by statistical
     // coincidence.  The production guarantee is therefore NOT that different
@@ -1266,6 +1180,10 @@ fn bootstrap_seed_is_part_of_reproducibility_contract() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_point_estimate_is_calculated_from_original_observations() {
     let config = BootstrapConfig::new(128, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1279,14 +1197,14 @@ fn bootstrap_point_estimate_is_calculated_from_original_observations() {
         .unwrap();
 
     // Original mean = 3 exactly.
-    assert!(approx_eq(
-        result.estimate,
-        3.0,
-        STATISTICAL_TOLERANCE
-    ));
+    assert!(approx_eq(result.estimate, 3.0, STATISTICAL_TOLERANCE));
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_summary_has_valid_interval_ordering() {
     let config = BootstrapConfig::new(256, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1310,12 +1228,16 @@ fn bootstrap_summary_has_valid_interval_ordering() {
     assert!(result.bootstrap_min <= result.bootstrap_max);
     assert!(result.standard_error >= 0.0);
     assert!(result.resamples > 0);
-    assert!(result.observations == data.len());
+    assert_eq!(result.observations, data.len());
 
     assert!(result.contains(result.estimate));
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_replicate_distribution_is_sorted_when_requested() {
     let config = BootstrapConfig::new(128, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1345,6 +1267,14 @@ fn bootstrap_replicate_distribution_is_sorted_when_requested() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn bootstrap_replicates_match_summary_resample_count() {
     let config = BootstrapConfig::new(64, 123, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1357,10 +1287,7 @@ fn bootstrap_replicates_match_summary_resample_count() {
         })
         .unwrap();
 
-    assert_eq!(
-        result.summary.resamples as usize,
-        result.replicates.len()
-    );
+    assert_eq!(result.summary.resamples as usize, result.replicates.len());
 }
 
 #[test]
@@ -1403,15 +1330,12 @@ fn bootstrap_supports_nontrivial_deterministic_statistics() {
     let result = engine
         .run(&data, |sample| {
             let mut sorted = sample.to_vec();
-            sorted.sort_by(|a, b| {
-                a.partial_cmp(b)
-                    .expect("test observations are finite")
-            });
+            sorted.sort_by(|a, b| a.partial_cmp(b).expect("test observations are finite"));
 
             if sorted.len() % 2 == 0 {
                 let upper = sorted[sorted.len() / 2];
                 let lower = sorted[(sorted.len() / 2) - 1];
-                (lower + upper) / 2.0
+                f64::midpoint(lower, upper)
             } else {
                 sorted[sorted.len() / 2]
             }
@@ -1460,13 +1384,8 @@ fn confidence_result_can_be_used_for_explicit_quantum_volume_style_thresholding(
     // the conservative lower-bound decision required by that protocol.
     let level = ConfidenceLevel::new(0.975).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        90,
-        10,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(90, 10, level, IntervalMethod::Wilson).unwrap();
 
     assert!(result.lower_strictly_above(2.0 / 3.0).unwrap());
 }
@@ -1487,8 +1406,7 @@ fn bootstrap_and_aggregation_compose_deterministically() {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| error.to_string())?;
 
-            aggregation::mean(&observations)
-                .map_err(|error| error.to_string())
+            aggregation::mean(&observations).map_err(|error| error.to_string())
         })
         .unwrap();
 
@@ -1501,8 +1419,7 @@ fn bootstrap_and_aggregation_compose_deterministically() {
                 .collect::<Result<Vec<_>, _>>()
                 .map_err(|error| error.to_string())?;
 
-            aggregation::mean(&observations)
-                .map_err(|error| error.to_string())
+            aggregation::mean(&observations).map_err(|error| error.to_string())
         })
         .unwrap();
 
@@ -1542,6 +1459,10 @@ fn aggregation_small_explicit_limit_is_enforced_before_calculation() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_small_production_workload_completes_with_bounded_replicates() {
     let config = BootstrapConfig::new(16, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1565,13 +1486,8 @@ fn bootstrap_small_production_workload_completes_with_bounded_replicates() {
 fn wilson_interval_is_not_reduced_to_a_naked_probability() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        70,
-        30,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(70, 30, level, IntervalMethod::Wilson).unwrap();
 
     // The result must preserve:
     //     raw counts
@@ -1593,13 +1509,7 @@ fn wilson_interval_is_not_reduced_to_a_naked_probability() {
 fn confidence_interval_is_not_a_hypothesis_test() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let interval = ConfidenceInterval::new(
-        0.60,
-        0.80,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let interval = ConfidenceInterval::new(0.60, 0.80, level, IntervalMethod::Wilson).unwrap();
 
     // This suite only verifies interval semantics.  It must not manufacture
     // p-values or hypothesis-test claims from interval membership.
@@ -1608,6 +1518,10 @@ fn confidence_interval_is_not_a_hypothesis_test() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_contains_explicit_method_metadata() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1620,10 +1534,7 @@ fn bootstrap_contains_explicit_method_metadata() {
         })
         .unwrap();
 
-    assert_eq!(
-        result.interval_method.id(),
-        "percentile"
-    );
+    assert_eq!(result.interval_method.id(), "percentile");
     assert_eq!(result.seed, 42);
     assert_eq!(result.observations, 3);
     assert_eq!(result.resamples, 64);
@@ -1652,13 +1563,8 @@ fn aggregation_never_silently_discards_zero_weight_observations() {
 fn confidence_interval_supports_single_sample() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        1,
-        0,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(1, 0, level, IntervalMethod::Wilson).unwrap();
 
     assert_eq!(result.samples(), 1);
     assert_probability(result.proportion());
@@ -1671,13 +1577,9 @@ fn confidence_interval_supports_single_sample() {
 fn binomial_interval_supports_zero_successes_with_large_sample() {
     let level = ConfidenceLevel::new(0.99).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        0,
-        10_000,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(0, 10_000, level, IntervalMethod::Wilson)
+            .unwrap();
 
     assert!(approx_eq(result.proportion(), 0.0, FLOAT_TOLERANCE));
     assert_probability(result.lower());
@@ -1689,13 +1591,9 @@ fn binomial_interval_supports_zero_successes_with_large_sample() {
 fn binomial_interval_supports_all_successes_with_large_sample() {
     let level = ConfidenceLevel::new(0.99).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        10_000,
-        0,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(10_000, 0, level, IntervalMethod::Wilson)
+            .unwrap();
 
     assert!(approx_eq(result.proportion(), 1.0, FLOAT_TOLERANCE));
     assert_probability(result.lower());
@@ -1724,6 +1622,10 @@ fn aggregation_handles_zero_measurements() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_handles_constant_data() {
     let config = BootstrapConfig::new(64, 42, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
@@ -1737,21 +1639,9 @@ fn bootstrap_handles_constant_data() {
         .unwrap();
 
     assert!(approx_eq(result.estimate, 7.0, STATISTICAL_TOLERANCE));
-    assert!(approx_eq(
-        result.standard_error,
-        0.0,
-        STATISTICAL_TOLERANCE
-    ));
-    assert!(approx_eq(
-        result.bootstrap_min,
-        7.0,
-        STATISTICAL_TOLERANCE
-    ));
-    assert!(approx_eq(
-        result.bootstrap_max,
-        7.0,
-        STATISTICAL_TOLERANCE
-    ));
+    assert!(approx_eq(result.standard_error, 0.0, STATISTICAL_TOLERANCE));
+    assert!(approx_eq(result.bootstrap_min, 7.0, STATISTICAL_TOLERANCE));
+    assert!(approx_eq(result.bootstrap_max, 7.0, STATISTICAL_TOLERANCE));
     assert!(approx_eq(result.lower, 7.0, STATISTICAL_TOLERANCE));
     assert!(approx_eq(result.upper, 7.0, STATISTICAL_TOLERANCE));
 }
@@ -1762,20 +1652,11 @@ fn bootstrap_handles_constant_data() {
 
 #[test]
 fn aggregation_public_api_returns_finite_statistics_for_normal_fixture() {
-    let data = observations(&[
-        0.91,
-        0.92,
-        0.94,
-        0.95,
-        0.96,
-        0.97,
-    ]);
+    let data = observations(&[0.91, 0.92, 0.94, 0.95, 0.96, 0.97]);
 
     let mean = aggregation::mean(&data).unwrap();
-    let population_variance =
-        aggregation::population_variance(&data).unwrap();
-    let population_std =
-        aggregation::population_standard_deviation(&data).unwrap();
+    let population_variance = aggregation::population_variance(&data).unwrap();
+    let population_std = aggregation::population_standard_deviation(&data).unwrap();
 
     assert_finite(mean);
     assert_finite(population_variance);
@@ -1789,13 +1670,8 @@ fn aggregation_public_api_returns_finite_statistics_for_normal_fixture() {
 fn confidence_public_api_returns_finite_statistics_for_normal_fixture() {
     let level = ConfidenceLevel::new(0.95).unwrap();
 
-    let result = confidence::binomial_interval_from_counts(
-        950,
-        50,
-        level,
-        IntervalMethod::Wilson,
-    )
-    .unwrap();
+    let result =
+        confidence::binomial_interval_from_counts(950, 50, level, IntervalMethod::Wilson).unwrap();
 
     assert_finite(result.proportion());
     assert_finite(result.lower());
@@ -1810,18 +1686,15 @@ fn confidence_public_api_returns_finite_statistics_for_normal_fixture() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bootstrap_public_api_returns_finite_statistics_for_normal_fixture() {
     let config = BootstrapConfig::new(128, 0x5A4D_2026, 0.95).unwrap();
     let engine = BootstrapEngine::new(config).unwrap();
 
-    let data = [
-        0.91,
-        0.92,
-        0.94,
-        0.95,
-        0.96,
-        0.97,
-    ];
+    let data = [0.91, 0.92, 0.94, 0.95, 0.96, 0.97];
 
     let result = engine
         .run(&data, |sample| {
@@ -1866,17 +1739,10 @@ fn all_supported_confidence_methods_produce_bounded_intervals() {
         IntervalMethod::ClopperPearson,
         IntervalMethod::Wald,
     ] {
-        let result = confidence::binomial_interval_from_counts(
-            80,
-            20,
-            level,
-            method,
-        )
-        .unwrap_or_else(|error| {
-            panic!(
-                "supported interval method unexpectedly failed: {method:?}: {error}"
-            )
-        });
+        let result = confidence::binomial_interval_from_counts(80, 20, level, method)
+            .unwrap_or_else(|error| {
+                panic!("supported interval method unexpectedly failed: {method:?}: {error}")
+            });
 
         assert_probability(result.lower());
         assert_probability(result.upper());
@@ -1895,13 +1761,7 @@ fn confidence_interval_method_metadata_survives_result_construction() {
         IntervalMethod::ClopperPearson,
         IntervalMethod::Wald,
     ] {
-        let result = confidence::binomial_interval_from_counts(
-            8,
-            2,
-            level,
-            method,
-        )
-        .unwrap();
+        let result = confidence::binomial_interval_from_counts(8, 2, level, method).unwrap();
 
         assert_eq!(result.interval().method, method);
         assert_eq!(result.interval().confidence_level, level);

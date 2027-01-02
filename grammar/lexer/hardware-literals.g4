@@ -110,6 +110,8 @@
  *
  * The suffix is deliberately lexical and case-sensitive.
  */
+lexer grammar ZamaniHardwareLiterals;
+
 HARDWARE_WIDTH_LITERAL
     : DECIMAL_INTEGER 'bit'
     ;

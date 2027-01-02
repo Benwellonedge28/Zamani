@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,11 +186,7 @@ impl CatchHandlerPlan {
     /// the type is throwable, or that the handler block belongs to the
     /// correct function or region.
     #[must_use]
-    pub const fn new(
-        binding: SymbolId,
-        exception_type: Option<TypeId>,
-        entry: BlockId,
-    ) -> Self {
+    pub const fn new(binding: SymbolId, exception_type: Option<TypeId>, entry: BlockId) -> Self {
         Self {
             binding,
             exception_type,
@@ -289,13 +284,13 @@ impl TryExceptionPlan {
 
     /// Returns the number of catch clauses.
     #[must_use]
-    pub fn handler_count(&self) -> usize {
+    pub const fn handler_count(&self) -> usize {
         self.handlers.len()
     }
 
     /// Returns whether this construct has any catch clauses.
     #[must_use]
-    pub fn has_handlers(&self) -> bool {
+    pub const fn has_handlers(&self) -> bool {
         !self.handlers.is_empty()
     }
 
@@ -315,9 +310,7 @@ impl TryExceptionPlan {
     ///
     /// The handler vector retains its original source order.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (BlockId, Vec<CatchHandlerPlan>, Option<BlockId>) {
+    pub fn into_parts(self) -> (BlockId, Vec<CatchHandlerPlan>, Option<BlockId>) {
         (self.body_entry, self.handlers, self.finally_entry)
     }
 }
@@ -343,11 +336,7 @@ mod tests {
         TypeId::new(value).expect("test type ID must be nonzero")
     }
 
-    fn handler(
-        binding: u128,
-        exception_type: Option<TypeId>,
-        entry: u128,
-    ) -> CatchHandlerPlan {
+    fn handler(binding: u128, exception_type: Option<TypeId>, entry: u128) -> CatchHandlerPlan {
         CatchHandlerPlan::new(symbol(binding), exception_type, block(entry))
     }
 
@@ -366,11 +355,7 @@ mod tests {
         let exception_type = ty(2);
         let entry = block(3);
 
-        let plan = CatchHandlerPlan::new(
-            binding,
-            Some(exception_type),
-            entry,
-        );
+        let plan = CatchHandlerPlan::new(binding, Some(exception_type), entry);
 
         assert_eq!(plan.binding(), binding);
         assert_eq!(plan.exception_type(), Some(exception_type));
@@ -392,12 +377,8 @@ mod tests {
         let second = handler(11, Some(ty(21)), 31);
         let third = handler(12, None, 32);
 
-        let plan = TryExceptionPlan::new(
-            block(1),
-            vec![first, second, third],
-            None,
-        )
-        .expect("try with catch handlers should be valid");
+        let plan = TryExceptionPlan::new(block(1), vec![first, second, third], None)
+            .expect("try with catch handlers should be valid");
 
         assert_eq!(plan.handler_count(), 3);
         assert_eq!(plan.handlers(), &[first, second, third]);
@@ -409,12 +390,8 @@ mod tests {
     fn try_finally_without_catch_is_supported() {
         let finally = block(3);
 
-        let plan = TryExceptionPlan::new(
-            block(1),
-            Vec::new(),
-            Some(finally),
-        )
-        .expect("try/finally is valid without a catch");
+        let plan = TryExceptionPlan::new(block(1), Vec::new(), Some(finally))
+            .expect("try/finally is valid without a catch");
 
         assert!(!plan.has_handlers());
         assert!(plan.has_finally());
@@ -424,12 +401,8 @@ mod tests {
     #[test]
     fn try_catch_finally_is_supported() {
         let finally = block(40);
-        let plan = TryExceptionPlan::new(
-            block(1),
-            vec![handler(2, None, 3)],
-            Some(finally),
-        )
-        .expect("try/catch/finally should be valid");
+        let plan = TryExceptionPlan::new(block(1), vec![handler(2, None, 3)], Some(finally))
+            .expect("try/catch/finally should be valid");
 
         assert_eq!(plan.handler_count(), 1);
         assert_eq!(plan.finally_entry(), Some(finally));
@@ -439,27 +412,16 @@ mod tests {
     fn try_without_catch_or_finally_is_rejected() {
         let result = TryExceptionPlan::new(block(1), Vec::new(), None);
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
     }
 
     #[test]
     fn handler_order_and_contents_survive_decomposition() {
-        let handlers = vec![
-            handler(10, Some(ty(100)), 20),
-            handler(11, None, 21),
-        ];
+        let handlers = vec![handler(10, Some(ty(100)), 20), handler(11, None, 21)];
         let expected = handlers.clone();
         let finally = Some(block(30));
 
-        let plan = TryExceptionPlan::new(
-            block(1),
-            handlers,
-            finally,
-        )
-        .expect("valid try plan");
+        let plan = TryExceptionPlan::new(block(1), handlers, finally).expect("valid try plan");
 
         let (body, actual_handlers, actual_finally) = plan.into_parts();
 
@@ -476,11 +438,7 @@ mod tests {
         let large_type = ty(u128::MAX - 3);
 
         let throw_plan = ThrowPlan::new(large_value);
-        let catch_plan = CatchHandlerPlan::new(
-            large_symbol,
-            Some(large_type),
-            large_block,
-        );
+        let catch_plan = CatchHandlerPlan::new(large_symbol, Some(large_type), large_block);
 
         assert_eq!(throw_plan.value(), large_value);
         assert_eq!(catch_plan.binding(), large_symbol);
@@ -495,24 +453,17 @@ mod tests {
             .map(|n| handler(n, None, n + 2_000))
             .collect::<Vec<_>>();
 
-        let plan = TryExceptionPlan::new(
-            block(1),
-            handlers,
-            None,
-        )
-        .expect("all supplied handlers should be retained");
+        let plan = TryExceptionPlan::new(block(1), handlers, None)
+            .expect("all supplied handlers should be retained");
 
         assert_eq!(plan.handler_count(), 1_024);
     }
 
     #[test]
     fn plans_support_clone_and_equality() {
-        let plan = TryExceptionPlan::new(
-            block(1),
-            vec![handler(2, Some(ty(3)), 4)],
-            Some(block(5)),
-        )
-        .expect("valid try plan");
+        let plan =
+            TryExceptionPlan::new(block(1), vec![handler(2, Some(ty(3)), 4)], Some(block(5)))
+                .expect("valid try plan");
 
         assert_eq!(plan.clone(), plan);
     }

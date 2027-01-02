@@ -137,44 +137,28 @@
 //! aliases requires an explicit compatibility and dependency review.
 
 /// Canonical constraint identity and checked identity allocator.
-pub use crate::frontend::semantic::types::constraints::{
-    ConstraintId,
-    ConstraintIdAllocator,
-};
+pub use crate::frontend::semantic::types::constraints::{ConstraintId, ConstraintIdAllocator};
 
 /// Canonical constraint record, collection, configuration, and errors.
 pub use crate::frontend::semantic::types::constraints::{
-    Constraint,
-    ConstraintConfig,
-    ConstraintError,
-    ConstraintSet,
+    Constraint, ConstraintConfig, ConstraintError, ConstraintSet,
 };
 
 /// Canonical proof status and unresolved-reason classifications.
-pub use crate::frontend::semantic::types::constraints::{
-    ConstraintStatus,
-    UnresolvedReason,
-};
+pub use crate::frontend::semantic::types::constraints::{ConstraintStatus, UnresolvedReason};
 
 /// Canonical target-independent constraint representation and relations.
 pub use crate::frontend::semantic::types::constraints::{
-    TypeConstraint,
-    TypeLevelOperand,
-    TypeRelation,
-    ValueRelation,
+    TypeConstraint, TypeLevelOperand, TypeRelation, ValueRelation,
 };
 
 /// Canonical generic bound evaluation result.
 ///
 /// `Deferred` is not equivalent to `Satisfied`.
-pub use crate::frontend::semantic::types::generics::ConstraintEvaluation
-    as GenericConstraintEvaluation;
+pub use crate::frontend::semantic::types::generics::ConstraintEvaluation as GenericConstraintEvaluation;
 
 /// Canonical generic constraint origin and deferred-obligation representation.
-pub use crate::frontend::semantic::types::generics::{
-    ConstraintOrigin,
-    PendingConstraint,
-};
+pub use crate::frontend::semantic::types::generics::{ConstraintOrigin, PendingConstraint};
 
 /// Classical-facing alias for the canonical semantic constraint collection.
 ///
@@ -262,7 +246,7 @@ mod tests {
             max_operations: Some(0),
         });
 
-        assert_eq!(result, Err(ConstraintError::InvalidConfiguration));
+        assert!(matches!(result, Err(ConstraintError::InvalidConfiguration)));
     }
 
     #[test]

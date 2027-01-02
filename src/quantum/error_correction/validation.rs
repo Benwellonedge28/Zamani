@@ -107,27 +107,11 @@
 use core::fmt;
 use std::collections::BTreeSet;
 
-use super::errors::{
-    QecError,
-    QecResult,
-    ResourceKind,
-};
-use super::limits::{
-    LimitError,
-    LimitKind,
-    QecLimits,
-};
-use super::stabilizer::{
-    PauliString,
-    QubitIndex,
-    StabilizerGroup,
-};
+use super::errors::{QecError, QecResult, ResourceKind};
+use super::limits::{LimitError, LimitKind, QecLimits};
+use super::stabilizer::{PauliString, QubitIndex, StabilizerGroup};
 use super::surface_code::SurfaceCode;
-use super::syndrome::{
-    DetectionEvent,
-    StabilizerId,
-    Syndrome,
-};
+use super::syndrome::{DetectionEvent, StabilizerId, Syndrome};
 
 // ============================================================================
 // Compatibility
@@ -151,9 +135,7 @@ pub type ValidationLimits = QecLimits;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ValidationError {
     /// The canonical resource policy is invalid.
-    InvalidLimits {
-        message: String,
-    },
+    InvalidLimits { message: String },
 
     /// A resource request exceeds the canonical QEC policy.
     ResourceLimitExceeded {
@@ -163,15 +145,10 @@ pub enum ValidationError {
     },
 
     /// Surface-code distance is mathematically invalid.
-    InvalidCodeDistance {
-        distance: usize,
-    },
+    InvalidCodeDistance { distance: usize },
 
     /// A code's physical-qubit count does not match its declared topology.
-    QubitCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    QubitCountMismatch { expected: usize, actual: usize },
 
     /// A qubit identifier is outside the declared qubit domain.
     QubitOutOfRange {
@@ -180,19 +157,13 @@ pub enum ValidationError {
     },
 
     /// A qubit occurs more than once in a support.
-    DuplicateQubit {
-        qubit: QubitIndex,
-    },
+    DuplicateQubit { qubit: QubitIndex },
 
     /// A stabilizer identifier occurs more than once.
-    DuplicateStabilizer {
-        stabilizer: StabilizerId,
-    },
+    DuplicateStabilizer { stabilizer: StabilizerId },
 
     /// A stabilizer has no support.
-    EmptyStabilizer {
-        stabilizer: StabilizerId,
-    },
+    EmptyStabilizer { stabilizer: StabilizerId },
 
     /// A stabilizer exceeds the canonical stabilizer-weight limit.
     StabilizerWeightExceeded {
@@ -202,27 +173,16 @@ pub enum ValidationError {
     },
 
     /// Two stabilizers fail to commute.
-    NonCommutingStabilizers {
-        first: usize,
-        second: usize,
-    },
+    NonCommutingStabilizers { first: usize, second: usize },
 
     /// A Pauli operator has the wrong number of qubits.
-    OperatorDimensionMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    OperatorDimensionMismatch { expected: usize, actual: usize },
 
     /// A Pauli operator exceeds its permitted weight.
-    OperatorWeightExceeded {
-        limit: usize,
-        actual: usize,
-    },
+    OperatorWeightExceeded { limit: usize, actual: usize },
 
     /// A logical operator is identity.
-    IdentityLogicalOperator {
-        name: &'static str,
-    },
+    IdentityLogicalOperator { name: &'static str },
 
     /// Logical X and Z do not anticommute.
     InvalidLogicalAnticommutation,
@@ -234,24 +194,16 @@ pub enum ValidationError {
     },
 
     /// Syndrome exceeds the canonical event limit.
-    SyndromeSizeExceeded {
-        limit: usize,
-        actual: usize,
-    },
+    SyndromeSizeExceeded { limit: usize, actual: usize },
 
     /// Syndrome stabilizer domain differs from the validated stabilizer set.
     SyndromeStabilizerMismatch,
 
     /// Detection-event batch exceeds the canonical event limit.
-    DetectionEventCountExceeded {
-        limit: usize,
-        actual: usize,
-    },
+    DetectionEventCountExceeded { limit: usize, actual: usize },
 
     /// Detection event references an unknown stabilizer.
-    UnknownDetectionStabilizer {
-        stabilizer: StabilizerId,
-    },
+    UnknownDetectionStabilizer { stabilizer: StabilizerId },
 
     /// A detection event is not active.
     InactiveDetectionEvent,
@@ -270,10 +222,11 @@ pub enum ValidationError {
 }
 
 impl fmt::Display for ValidationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidLimits { message } => {
                 write!(f, "invalid QEC limits: {message}")
@@ -299,10 +252,7 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::QubitCountMismatch {
-                expected,
-                actual,
-            } => {
+            Self::QubitCountMismatch { expected, actual } => {
                 write!(
                     f,
                     "qubit-count mismatch: expected={expected}, \
@@ -310,35 +260,20 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
-                write!(
-                    f,
-                    "qubit {qubit} is outside range 0..{num_qubits}"
-                )
+            Self::QubitOutOfRange { qubit, num_qubits } => {
+                write!(f, "qubit {qubit} is outside range 0..{num_qubits}")
             }
 
             Self::DuplicateQubit { qubit } => {
-                write!(
-                    f,
-                    "duplicate qubit in support: {qubit}"
-                )
+                write!(f, "duplicate qubit in support: {qubit}")
             }
 
             Self::DuplicateStabilizer { stabilizer } => {
-                write!(
-                    f,
-                    "duplicate stabilizer identifier: {stabilizer}"
-                )
+                write!(f, "duplicate stabilizer identifier: {stabilizer}")
             }
 
             Self::EmptyStabilizer { stabilizer } => {
-                write!(
-                    f,
-                    "stabilizer {stabilizer} has empty support"
-                )
+                write!(f, "stabilizer {stabilizer} has empty support")
             }
 
             Self::StabilizerWeightExceeded {
@@ -353,20 +288,11 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::NonCommutingStabilizers {
-                first,
-                second,
-            } => {
-                write!(
-                    f,
-                    "stabilizers {first} and {second} do not commute"
-                )
+            Self::NonCommutingStabilizers { first, second } => {
+                write!(f, "stabilizers {first} and {second} do not commute")
             }
 
-            Self::OperatorDimensionMismatch {
-                expected,
-                actual,
-            } => {
+            Self::OperatorDimensionMismatch { expected, actual } => {
                 write!(
                     f,
                     "operator dimension mismatch: expected={expected}, \
@@ -374,10 +300,7 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::OperatorWeightExceeded {
-                limit,
-                actual,
-            } => {
+            Self::OperatorWeightExceeded { limit, actual } => {
                 write!(
                     f,
                     "operator weight exceeds limit: \
@@ -386,16 +309,11 @@ impl fmt::Display for ValidationError {
             }
 
             Self::IdentityLogicalOperator { name } => {
-                write!(
-                    f,
-                    "logical operator {name} is identity"
-                )
+                write!(f, "logical operator {name} is identity")
             }
 
             Self::InvalidLogicalAnticommutation => {
-                f.write_str(
-                    "logical X and logical Z do not anticommute",
-                )
+                f.write_str("logical X and logical Z do not anticommute")
             }
 
             Self::LogicalOperatorViolatesStabilizer {
@@ -409,10 +327,7 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::SyndromeSizeExceeded {
-                limit,
-                actual,
-            } => {
+            Self::SyndromeSizeExceeded { limit, actual } => {
                 write!(
                     f,
                     "syndrome exceeds limit: \
@@ -421,15 +336,10 @@ impl fmt::Display for ValidationError {
             }
 
             Self::SyndromeStabilizerMismatch => {
-                f.write_str(
-                    "syndrome stabilizer domain is inconsistent",
-                )
+                f.write_str("syndrome stabilizer domain is inconsistent")
             }
 
-            Self::DetectionEventCountExceeded {
-                limit,
-                actual,
-            } => {
+            Self::DetectionEventCountExceeded { limit, actual } => {
                 write!(
                     f,
                     "detection-event count exceeds limit: \
@@ -437,9 +347,7 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::UnknownDetectionStabilizer {
-                stabilizer,
-            } => {
+            Self::UnknownDetectionStabilizer { stabilizer } => {
                 write!(
                     f,
                     "detection event references unknown \
@@ -447,16 +355,9 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::InactiveDetectionEvent => {
-                f.write_str(
-                    "detection event is inactive",
-                )
-            }
+            Self::InactiveDetectionEvent => f.write_str("detection event is inactive"),
 
-            Self::DuplicateDetectionEvent {
-                round,
-                stabilizer,
-            } => {
+            Self::DuplicateDetectionEvent { round, stabilizer } => {
                 write!(
                     f,
                     "duplicate detection event at round {round}, \
@@ -464,14 +365,8 @@ impl fmt::Display for ValidationError {
                 )
             }
 
-            Self::ModuleError {
-                module,
-                message,
-            } => {
-                write!(
-                    f,
-                    "{module} validation failed: {message}"
-                )
+            Self::ModuleError { module, message } => {
+                write!(f, "{module} validation failed: {message}")
             }
         }
     }
@@ -486,13 +381,8 @@ impl std::error::Error for ValidationError {}
 impl From<LimitError> for ValidationError {
     fn from(error: LimitError) -> Self {
         match error {
-            LimitError::InvalidLimit {
-                resource,
-                value,
-            } => Self::InvalidLimits {
-                message: format!(
-                    "{resource} has invalid value {value}"
-                ),
+            LimitError::InvalidLimit { resource, value } => Self::InvalidLimits {
+                message: format!("{resource} has invalid value {value}"),
             },
 
             LimitError::Exceeded {
@@ -505,13 +395,9 @@ impl From<LimitError> for ValidationError {
                 maximum,
             },
 
-            LimitError::ArithmeticOverflow {
-                resource,
-            } => Self::ModuleError {
+            LimitError::ArithmeticOverflow { resource } => Self::ModuleError {
                 module: "limits",
-                message: format!(
-                    "arithmetic overflow while validating {resource}"
-                ),
+                message: format!("arithmetic overflow while validating {resource}"),
             },
 
             LimitError::InconsistentLimits {
@@ -525,10 +411,7 @@ impl From<LimitError> for ValidationError {
                 ),
             },
 
-            LimitError::UnsupportedSchema {
-                found,
-                expected,
-            } => Self::InvalidLimits {
+            LimitError::UnsupportedSchema { found, expected } => Self::InvalidLimits {
                 message: format!(
                     "unsupported limits schema: \
                      found={found}, expected={expected}"
@@ -539,166 +422,105 @@ impl From<LimitError> for ValidationError {
 }
 
 impl From<ValidationError> for QecError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: ValidationError) -> Self {
         match error {
-            ValidationError::InvalidLimits { message } => {
-                QecError::InvalidInput { message }
-            }
+            ValidationError::InvalidLimits { message } => Self::InvalidInput { message },
 
             ValidationError::ResourceLimitExceeded {
                 resource,
                 requested,
                 maximum,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource: match resource {
-                        LimitKind::CodeDistance =>
-                            ResourceKind::CodeDistance,
-                        LimitKind::Qubits =>
-                            ResourceKind::Qubits,
-                        LimitKind::Stabilizers =>
-                            ResourceKind::Stabilizers,
-                        LimitKind::SyndromeEvents =>
-                            ResourceKind::SyndromeEvents,
-                        LimitKind::MeasurementRounds =>
-                            ResourceKind::MeasurementRounds,
-                        LimitKind::GraphNodes =>
-                            ResourceKind::GraphNodes,
-                        LimitKind::GraphEdges =>
-                            ResourceKind::GraphEdges,
-                        LimitKind::MemoryBytes =>
-                            ResourceKind::MemoryBytes,
-                        LimitKind::DecoderTimeNs =>
-                            ResourceKind::Time,
-                        LimitKind::Parallelism =>
-                            ResourceKind::Parallelism,
-                        LimitKind::CheckpointSizeBytes =>
-                            ResourceKind::CheckpointSize,
-                        LimitKind::Partitions =>
-                            ResourceKind::Partitions,
-                        LimitKind::StreamBufferEvents =>
-                            ResourceKind::StreamBuffer,
-                        LimitKind::DecoderIterations =>
-                            ResourceKind::DecoderIterations,
-                        LimitKind::StabilizerWeight =>
-                            ResourceKind::StabilizerWeight,
-                        LimitKind::LogicalOperatorWeight =>
-                            ResourceKind::LogicalWeight,
-                        LimitKind::QubitsPerPartition =>
-                            ResourceKind::Qubits,
-                        LimitKind::QpuShots =>
-                            ResourceKind::QpuShots,
-                        LimitKind::QpuCircuits =>
-                            ResourceKind::QpuCircuits,
-                        LimitKind::VerificationOperations =>
-                            ResourceKind::Operations,
-                    },
-                    requested,
-                    current: 0,
-                    limit: maximum,
-                    message:
-                        "QEC validation resource preflight failed"
-                            .to_owned(),
-                }
-            }
+            } => Self::ResourceLimitExceeded {
+                resource: match resource {
+                    LimitKind::CodeDistance => ResourceKind::CodeDistance,
+                    LimitKind::Qubits => ResourceKind::Qubits,
+                    LimitKind::Stabilizers => ResourceKind::Stabilizers,
+                    LimitKind::SyndromeEvents => ResourceKind::SyndromeEvents,
+                    LimitKind::MeasurementRounds => ResourceKind::MeasurementRounds,
+                    LimitKind::GraphNodes => ResourceKind::GraphNodes,
+                    LimitKind::GraphEdges => ResourceKind::GraphEdges,
+                    LimitKind::MemoryBytes => ResourceKind::MemoryBytes,
+                    LimitKind::DecoderTimeNs => ResourceKind::Time,
+                    LimitKind::Parallelism => ResourceKind::Parallelism,
+                    LimitKind::CheckpointSizeBytes => ResourceKind::CheckpointSize,
+                    LimitKind::Partitions => ResourceKind::Partitions,
+                    LimitKind::StreamBufferEvents => ResourceKind::StreamBuffer,
+                    LimitKind::DecoderIterations => ResourceKind::DecoderIterations,
+                    LimitKind::StabilizerWeight => ResourceKind::StabilizerWeight,
+                    LimitKind::LogicalOperatorWeight => ResourceKind::LogicalWeight,
+                    LimitKind::QubitsPerPartition => ResourceKind::Qubits,
+                    LimitKind::QpuShots => ResourceKind::QpuShots,
+                    LimitKind::QpuCircuits => ResourceKind::QpuCircuits,
+                    LimitKind::VerificationOperations => ResourceKind::Operations,
+                },
+                requested,
+                current: 0,
+                limit: maximum,
+                message: "QEC validation resource preflight failed".to_owned(),
+            },
 
-            ValidationError::InvalidCodeDistance {
-                distance,
-            } => {
-                QecError::InvalidTopology {
-                    message: format!(
-                        "invalid surface-code distance {distance}"
-                    ),
-                }
-            }
+            ValidationError::InvalidCodeDistance { distance } => Self::InvalidTopology {
+                message: format!("invalid surface-code distance {distance}"),
+            },
 
-            ValidationError::QubitCountMismatch {
-                expected,
-                actual,
-            } => {
-                QecError::InvalidTopology {
-                    message: format!(
-                        "qubit count mismatch: \
+            ValidationError::QubitCountMismatch { expected, actual } => Self::InvalidTopology {
+                message: format!(
+                    "qubit count mismatch: \
                          expected={expected}, actual={actual}"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
-                QecError::InvalidTopology {
-                    message: format!(
-                        "qubit {qubit} outside domain \
+            ValidationError::QubitOutOfRange { qubit, num_qubits } => Self::InvalidTopology {
+                message: format!(
+                    "qubit {qubit} outside domain \
                          0..{num_qubits}"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::DuplicateQubit { qubit } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "duplicate qubit {qubit}"
-                    ),
-                }
-            }
+            ValidationError::DuplicateQubit { qubit } => Self::InvalidStabilizer {
+                message: format!("duplicate qubit {qubit}"),
+            },
 
-            ValidationError::DuplicateStabilizer {
-                stabilizer,
-            } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "duplicate stabilizer {stabilizer}"
-                    ),
-                }
-            }
+            ValidationError::DuplicateStabilizer { stabilizer } => Self::InvalidStabilizer {
+                message: format!("duplicate stabilizer {stabilizer}"),
+            },
 
-            ValidationError::EmptyStabilizer {
-                stabilizer,
-            } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "empty stabilizer {stabilizer}"
-                    ),
-                }
-            }
+            ValidationError::EmptyStabilizer { stabilizer } => Self::InvalidStabilizer {
+                message: format!("empty stabilizer {stabilizer}"),
+            },
 
             ValidationError::StabilizerWeightExceeded {
                 stabilizer,
                 limit,
                 actual,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        ResourceKind::StabilizerWeight,
-                    requested: actual as u128,
-                    current: 0,
-                    limit: limit as u128,
-                    message: format!(
-                        "stabilizer {stabilizer} \
+            } => Self::ResourceLimitExceeded {
+                resource: ResourceKind::StabilizerWeight,
+                requested: actual as u128,
+                current: 0,
+                limit: limit as u128,
+                message: format!(
+                    "stabilizer {stabilizer} \
                          exceeds configured weight limit"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::NonCommutingStabilizers {
-                first,
-                second,
-            } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "stabilizers {first} and {second} \
+            ValidationError::NonCommutingStabilizers { first, second } => Self::InvalidStabilizer {
+                message: format!(
+                    "stabilizers {first} and {second} \
                          do not commute"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::OperatorDimensionMismatch {
-                expected,
-                actual,
-            } => {
-                QecError::InvalidStabilizer {
+            ValidationError::OperatorDimensionMismatch { expected, actual } => {
+                Self::InvalidStabilizer {
                     message: format!(
                         "operator dimension mismatch: \
                          expected={expected}, actual={actual}"
@@ -706,117 +528,73 @@ impl From<ValidationError> for QecError {
                 }
             }
 
-            ValidationError::OperatorWeightExceeded {
-                limit,
-                actual,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        ResourceKind::LogicalWeight,
+            ValidationError::OperatorWeightExceeded { limit, actual } => {
+                Self::ResourceLimitExceeded {
+                    resource: ResourceKind::LogicalWeight,
                     requested: actual as u128,
                     current: 0,
                     limit: limit as u128,
-                    message:
-                        "operator weight exceeds configured limit"
-                            .to_owned(),
+                    message: "operator weight exceeds configured limit".to_owned(),
                 }
             }
 
-            ValidationError::IdentityLogicalOperator {
-                name,
-            } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "logical operator {name} is identity"
-                    ),
-                }
-            }
+            ValidationError::IdentityLogicalOperator { name } => Self::InvalidStabilizer {
+                message: format!("logical operator {name} is identity"),
+            },
 
-            ValidationError::InvalidLogicalAnticommutation => {
-                QecError::InvalidStabilizer {
-                    message:
-                        "logical X and Z do not anticommute"
-                            .to_owned(),
-                }
-            }
+            ValidationError::InvalidLogicalAnticommutation => Self::InvalidStabilizer {
+                message: "logical X and Z do not anticommute".to_owned(),
+            },
 
             ValidationError::LogicalOperatorViolatesStabilizer {
                 stabilizer,
                 logical,
-            } => {
-                QecError::InvalidStabilizer {
-                    message: format!(
-                        "logical operator {logical} \
+            } => Self::InvalidStabilizer {
+                message: format!(
+                    "logical operator {logical} \
                          violates stabilizer {stabilizer}"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::SyndromeSizeExceeded {
-                limit,
-                actual,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        ResourceKind::SyndromeEvents,
+            ValidationError::SyndromeSizeExceeded { limit, actual } => {
+                Self::ResourceLimitExceeded {
+                    resource: ResourceKind::SyndromeEvents,
                     requested: actual as u128,
                     current: 0,
                     limit: limit as u128,
-                    message:
-                        "syndrome exceeds configured limit"
-                            .to_owned(),
+                    message: "syndrome exceeds configured limit".to_owned(),
                 }
             }
 
-            ValidationError::SyndromeStabilizerMismatch => {
-                QecError::InvalidSyndrome {
-                    message:
-                        "syndrome stabilizer domain mismatch"
-                            .to_owned(),
-                }
-            }
+            ValidationError::SyndromeStabilizerMismatch => Self::InvalidSyndrome {
+                message: "syndrome stabilizer domain mismatch".to_owned(),
+            },
 
-            ValidationError::DetectionEventCountExceeded {
-                limit,
-                actual,
-            } => {
-                QecError::ResourceLimitExceeded {
-                    resource:
-                        ResourceKind::SyndromeEvents,
+            ValidationError::DetectionEventCountExceeded { limit, actual } => {
+                Self::ResourceLimitExceeded {
+                    resource: ResourceKind::SyndromeEvents,
                     requested: actual as u128,
                     current: 0,
                     limit: limit as u128,
-                    message:
-                        "detection-event count exceeds \
+                    message: "detection-event count exceeds \
                          configured limit"
-                            .to_owned(),
+                        .to_owned(),
                 }
             }
 
-            ValidationError::UnknownDetectionStabilizer {
-                stabilizer,
-            } => {
-                QecError::InvalidSyndrome {
-                    message: format!(
-                        "unknown detection-event stabilizer \
+            ValidationError::UnknownDetectionStabilizer { stabilizer } => Self::InvalidSyndrome {
+                message: format!(
+                    "unknown detection-event stabilizer \
                          {stabilizer}"
-                    ),
-                }
-            }
+                ),
+            },
 
-            ValidationError::InactiveDetectionEvent => {
-                QecError::InvalidSyndrome {
-                    message:
-                        "inactive detection event supplied"
-                            .to_owned(),
-                }
-            }
+            ValidationError::InactiveDetectionEvent => Self::InvalidSyndrome {
+                message: "inactive detection event supplied".to_owned(),
+            },
 
-            ValidationError::DuplicateDetectionEvent {
-                round,
-                stabilizer,
-            } => {
-                QecError::InvalidSyndrome {
+            ValidationError::DuplicateDetectionEvent { round, stabilizer } => {
+                Self::InvalidSyndrome {
                     message: format!(
                         "duplicate detection event at \
                          round {round}, stabilizer {stabilizer}"
@@ -824,16 +602,9 @@ impl From<ValidationError> for QecError {
                 }
             }
 
-            ValidationError::ModuleError {
-                module,
-                message,
-            } => {
-                QecError::InvalidInput {
-                    message: format!(
-                        "{module}: {message}"
-                    ),
-                }
-            }
+            ValidationError::ModuleError { module, message } => Self::InvalidInput {
+                message: format!("{module}: {message}"),
+            },
         }
     }
 }
@@ -876,14 +647,20 @@ impl ValidationReport {
 // ============================================================================
 
 /// Validates the canonical QEC resource policy itself.
-pub fn validate_limits(
-    limits: &QecLimits,
-) -> Result<(), ValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` fails.
+pub fn validate_limits(limits: &QecLimits) -> Result<(), ValidationError> {
     limits.validate()?;
     Ok(())
 }
 
 /// Validates an arbitrary resource request against canonical policy.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `check` fails.
 pub fn validate_resource_request(
     limits: &QecLimits,
     resource: LimitKind,
@@ -895,6 +672,10 @@ pub fn validate_resource_request(
 }
 
 /// Validates a code's primary resource requirements.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: surface-code distance is mathematically invalid; or when `validate` or `validate_code_size` fails.
 pub fn validate_code_resources(
     limits: &QecLimits,
     distance: usize,
@@ -903,21 +684,11 @@ pub fn validate_code_resources(
 ) -> Result<(), ValidationError> {
     limits.validate()?;
 
-    if distance < 3
-        || distance % 2 == 0
-    {
-        return Err(
-            ValidationError::InvalidCodeDistance {
-                distance,
-            },
-        );
+    if distance < 3 || distance.is_multiple_of(2) {
+        return Err(ValidationError::InvalidCodeDistance { distance });
     }
 
-    limits.validate_code_size(
-        distance,
-        qubits,
-        stabilizers,
-    )?;
+    limits.validate_code_size(distance, qubits, stabilizers)?;
 
     Ok(())
 }
@@ -925,16 +696,21 @@ pub fn validate_code_resources(
 /// Validates a memory preflight request.
 ///
 /// Actual reservation remains the responsibility of `memory.rs`.
-pub fn validate_memory_request(
-    limits: &QecLimits,
-    bytes: u64,
-) -> Result<(), ValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_memory` fails.
+pub fn validate_memory_request(limits: &QecLimits, bytes: u64) -> Result<(), ValidationError> {
     limits.validate()?;
     limits.validate_memory(bytes)?;
     Ok(())
 }
 
 /// Validates a decoding graph preflight request.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_graph` fails.
 pub fn validate_graph_request(
     limits: &QecLimits,
     nodes: usize,
@@ -946,6 +722,10 @@ pub fn validate_graph_request(
 }
 
 /// Validates syndrome resource requirements.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_syndrome` fails.
 pub fn validate_syndrome_resources(
     limits: &QecLimits,
     events: usize,
@@ -957,34 +737,40 @@ pub fn validate_syndrome_resources(
 }
 
 /// Validates decoder work admission.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_decoder_work` fails.
 pub fn validate_decoder_resources(
     limits: &QecLimits,
     iterations: usize,
     time_ns: u64,
 ) -> Result<(), ValidationError> {
     limits.validate()?;
-    limits.validate_decoder_work(
-        iterations,
-        time_ns,
-    )?;
+    limits.validate_decoder_work(iterations, time_ns)?;
     Ok(())
 }
 
 /// Validates partition admission.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_partition` fails.
 pub fn validate_partition_resources(
     limits: &QecLimits,
     partitions: usize,
     qubits_per_partition: usize,
 ) -> Result<(), ValidationError> {
     limits.validate()?;
-    limits.validate_partition(
-        partitions,
-        qubits_per_partition,
-    )?;
+    limits.validate_partition(partitions, qubits_per_partition)?;
     Ok(())
 }
 
 /// Validates streaming buffer admission.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_stream` fails.
 pub fn validate_stream_resources(
     limits: &QecLimits,
     buffer_events: usize,
@@ -995,6 +781,10 @@ pub fn validate_stream_resources(
 }
 
 /// Validates checkpoint size admission.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_checkpoint` fails.
 pub fn validate_checkpoint_resources(
     limits: &QecLimits,
     bytes: u64,
@@ -1005,6 +795,10 @@ pub fn validate_checkpoint_resources(
 }
 
 /// Validates QPU shot/circuit admission.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate` or `validate_qpu` fails.
 pub fn validate_qpu_resources(
     limits: &QecLimits,
     shots: u64,
@@ -1020,19 +814,26 @@ pub fn validate_qpu_resources(
 // ============================================================================
 
 /// Validates a surface code using canonical default QEC policy.
-pub fn validate_surface_code(
-    code: &SurfaceCode,
-) -> Result<ValidationReport, ValidationError> {
-    validate_surface_code_with_limits(
-        code,
-        &QecLimits::default(),
-    )
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
+pub fn validate_surface_code(code: &SurfaceCode) -> Result<ValidationReport, ValidationError> {
+    validate_surface_code_with_limits(code, &QecLimits::default())
 }
 
 /// Validates a surface code against the canonical QEC resource policy.
 ///
 /// This function verifies an existing topology. It does not construct or
 /// allocate topology data.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: A lower-level QEC module rejected its own invariant; A code's physical-qubit count does not match its declared topology; A qubit identifier is outside the declared qubit domain; A qubit occurs more than once in a support; A stabilizer identifier occurs more than once; or when `validate`, `validate_code_resources`, `coordinate_of` or `stabilizer_group` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 pub fn validate_surface_code_with_limits(
     code: &SurfaceCode,
     limits: &QecLimits,
@@ -1043,270 +844,180 @@ pub fn validate_surface_code_with_limits(
     let qubits = code.num_data_qubits();
     let stabilizers = code.num_stabilizers();
 
-    validate_code_resources(
-        limits,
-        distance,
-        qubits,
-        stabilizers,
-    )?;
+    validate_code_resources(limits, distance, qubits, stabilizers)?;
 
     let expected_qubits =
         distance
             .checked_mul(distance)
-            .ok_or_else(|| {
-                ValidationError::ModuleError {
-                    module: "validation",
-                    message:
-                        "surface-code qubit count overflow"
-                            .to_owned(),
-                }
+            .ok_or_else(|| ValidationError::ModuleError {
+                module: "validation",
+                message: "surface-code qubit count overflow".to_owned(),
             })?;
 
     if qubits != expected_qubits {
-        return Err(
-            ValidationError::QubitCountMismatch {
-                expected: expected_qubits,
-                actual: qubits,
-            },
-        );
+        return Err(ValidationError::QubitCountMismatch {
+            expected: expected_qubits,
+            actual: qubits,
+        });
     }
 
     // The SurfaceCode object is deterministic and already exposes its
     // physical qubit representation. We nevertheless verify the domain and
     // coordinate mapping at the cross-module boundary.
-    let mut seen_qubits =
-        BTreeSet::new();
+    let mut seen_qubits = BTreeSet::new();
 
     for data_qubit in code.data_qubits() {
         let index = data_qubit.index();
 
         if index.index() >= qubits {
-            return Err(
-                ValidationError::QubitOutOfRange {
-                    qubit: index,
-                    num_qubits: qubits,
-                },
-            );
+            return Err(ValidationError::QubitOutOfRange {
+                qubit: index,
+                num_qubits: qubits,
+            });
         }
 
         if !seen_qubits.insert(index) {
-            return Err(
-                ValidationError::DuplicateQubit {
-                    qubit: index,
-                },
-            );
+            return Err(ValidationError::DuplicateQubit { qubit: index });
         }
 
-        let mapped =
-            code.coordinate_of(index)
-                .map_err(|error| {
-                    ValidationError::ModuleError {
-                        module: "surface_code",
-                        message: error.to_string(),
-                    }
-                })?;
+        let mapped = code
+            .coordinate_of(index)
+            .map_err(|error| ValidationError::ModuleError {
+                module: "surface_code",
+                message: error.to_string(),
+            })?;
 
         if mapped != data_qubit.coordinate() {
-            return Err(
-                ValidationError::ModuleError {
-                    module: "surface_code",
-                    message: format!(
-                        "coordinate mapping for {index} \
+            return Err(ValidationError::ModuleError {
+                module: "surface_code",
+                message: format!(
+                    "coordinate mapping for {index} \
                          is inconsistent"
-                    ),
-                },
-            );
+                ),
+            });
         }
     }
 
     if seen_qubits.len() != qubits {
-        return Err(
-            ValidationError::QubitCountMismatch {
-                expected: qubits,
-                actual: seen_qubits.len(),
-            },
-        );
+        return Err(ValidationError::QubitCountMismatch {
+            expected: qubits,
+            actual: seen_qubits.len(),
+        });
     }
 
     // Validate explicit topology representation.
-    let mut seen_stabilizers =
-        BTreeSet::new();
+    let mut seen_stabilizers = BTreeSet::new();
 
     for stabilizer in code.stabilizers() {
         let id = stabilizer.id();
-        let stabilizer_id =
-            StabilizerId::new(id);
+        let stabilizer_id = StabilizerId::new(id);
 
         if !seen_stabilizers.insert(id) {
-            return Err(
-                ValidationError::DuplicateStabilizer {
-                    stabilizer: stabilizer_id,
-                },
-            );
+            return Err(ValidationError::DuplicateStabilizer {
+                stabilizer: stabilizer_id,
+            });
         }
 
-        let support =
-            stabilizer.support();
+        let support = stabilizer.support();
 
         if support.is_empty() {
-            return Err(
-                ValidationError::EmptyStabilizer {
-                    stabilizer: stabilizer_id,
-                },
-            );
+            return Err(ValidationError::EmptyStabilizer {
+                stabilizer: stabilizer_id,
+            });
         }
 
-        if support.len()
-            > limits.max_stabilizer_weight
-        {
-            return Err(
-                ValidationError::StabilizerWeightExceeded {
-                    stabilizer: stabilizer_id,
-                    limit:
-                        limits.max_stabilizer_weight,
-                    actual: support.len(),
-                },
-            );
+        if support.len() > limits.max_stabilizer_weight {
+            return Err(ValidationError::StabilizerWeightExceeded {
+                stabilizer: stabilizer_id,
+                limit: limits.max_stabilizer_weight,
+                actual: support.len(),
+            });
         }
 
-        let mut local =
-            BTreeSet::new();
+        let mut local = BTreeSet::new();
 
         for &qubit in support {
             if !local.insert(qubit) {
-                return Err(
-                    ValidationError::DuplicateQubit {
-                        qubit,
-                    },
-                );
+                return Err(ValidationError::DuplicateQubit { qubit });
             }
 
-            if qubit.index()
-                >= qubits
-            {
-                return Err(
-                    ValidationError::QubitOutOfRange {
-                        qubit,
-                        num_qubits: qubits,
-                    },
-                );
+            if qubit.index() >= qubits {
+                return Err(ValidationError::QubitOutOfRange {
+                    qubit,
+                    num_qubits: qubits,
+                });
             }
         }
     }
 
-    if seen_stabilizers.len()
-        != stabilizers
-    {
-        return Err(
-            ValidationError::QubitCountMismatch {
-                expected: stabilizers,
-                actual: seen_stabilizers.len(),
-            },
-        );
+    if seen_stabilizers.len() != stabilizers {
+        return Err(ValidationError::QubitCountMismatch {
+            expected: stabilizers,
+            actual: seen_stabilizers.len(),
+        });
     }
 
     // Delegate mathematical stabilizer validation to stabilizer.rs rather
     // than duplicating its algebra here.
-    let group =
-        code.stabilizer_group()
-            .map_err(|error| {
-                ValidationError::ModuleError {
-                    module: "stabilizer",
-                    message: error.to_string(),
-                }
-            })?;
+    let group = code
+        .stabilizer_group()
+        .map_err(|error| ValidationError::ModuleError {
+            module: "stabilizer",
+            message: error.to_string(),
+        })?;
 
-    validate_stabilizer_group(
-        &group,
-        limits,
-    )?;
+    validate_stabilizer_group(&group, limits)?;
 
     // Validate logical-normalizer invariants.
-    let logical_x =
-        code.logical_x();
+    let logical_x = code.logical_x();
 
-    let logical_z =
-        code.logical_z();
+    let logical_z = code.logical_z();
 
     if logical_x.operator().is_identity() {
-        return Err(
-            ValidationError::IdentityLogicalOperator {
-                name: logical_x.name(),
-            },
-        );
+        return Err(ValidationError::IdentityLogicalOperator {
+            name: logical_x.name(),
+        });
     }
 
     if logical_z.operator().is_identity() {
-        return Err(
-            ValidationError::IdentityLogicalOperator {
-                name: logical_z.name(),
-            },
-        );
+        return Err(ValidationError::IdentityLogicalOperator {
+            name: logical_z.name(),
+        });
     }
 
-    validate_pauli_string(
-        logical_x.operator(),
-        qubits,
-        limits,
-    )?;
+    validate_pauli_string(logical_x.operator(), qubits, limits)?;
 
-    validate_pauli_string(
-        logical_z.operator(),
-        qubits,
-        limits,
-    )?;
+    validate_pauli_string(logical_z.operator(), qubits, limits)?;
 
-    let logical_anticommutes =
-        logical_x
-            .operator()
-            .anticommutes_with(
-                logical_z.operator(),
-            )
-            .map_err(|error| {
-                ValidationError::ModuleError {
-                    module: "stabilizer",
-                    message: error.to_string(),
-                }
-            })?;
+    let logical_anticommutes = logical_x
+        .operator()
+        .anticommutes_with(logical_z.operator())
+        .map_err(|error| ValidationError::ModuleError {
+            module: "stabilizer",
+            message: error.to_string(),
+        })?;
 
     if !logical_anticommutes {
-        return Err(
-            ValidationError::InvalidLogicalAnticommutation,
-        );
+        return Err(ValidationError::InvalidLogicalAnticommutation);
     }
 
     for generator in group.generators() {
         for (name, logical) in [
-            (
-                logical_x.name(),
-                logical_x.operator(),
-            ),
-            (
-                logical_z.name(),
-                logical_z.operator(),
-            ),
+            (logical_x.name(), logical_x.operator()),
+            (logical_z.name(), logical_z.operator()),
         ] {
-            let commutes =
-                logical
-                    .commutes_with(
-                        generator.operator(),
-                    )
-                    .map_err(|error| {
-                        ValidationError::ModuleError {
-                            module: "stabilizer",
-                            message:
-                                error.to_string(),
-                        }
-                    })?;
+            let commutes = logical
+                .commutes_with(generator.operator())
+                .map_err(|error| ValidationError::ModuleError {
+                    module: "stabilizer",
+                    message: error.to_string(),
+                })?;
 
             if !commutes {
-                return Err(
-                    ValidationError::LogicalOperatorViolatesStabilizer {
-                        stabilizer:
-                            generator.id(),
-                        logical: name,
-                    },
-                );
+                return Err(ValidationError::LogicalOperatorViolatesStabilizer {
+                    stabilizer: generator.id(),
+                    logical: name,
+                });
             }
         }
     }
@@ -1326,6 +1037,10 @@ pub fn validate_surface_code_with_limits(
 /// Validates a stabilizer group against canonical QEC limits.
 ///
 /// Algebraic validation remains implemented by `stabilizer.rs`.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: A resource request exceeds the canonical QEC policy; A lower-level QEC module rejected its own invariant; A stabilizer identifier occurs more than once; A stabilizer has no support; A stabilizer exceeds the canonical stabilizer-weight limit; or when `validate` or `validate_pauli_string` fails.
 pub fn validate_stabilizer_group(
     group: &StabilizerGroup,
     limits: &QecLimits,
@@ -1336,89 +1051,59 @@ pub fn validate_stabilizer_group(
     let stabilizers = group.len();
 
     if qubits > limits.max_qubits {
-        return Err(
-            ValidationError::ResourceLimitExceeded {
-                resource: LimitKind::Qubits,
-                requested: qubits as u128,
-                maximum: limits.max_qubits as u128,
-            },
-        );
+        return Err(ValidationError::ResourceLimitExceeded {
+            resource: LimitKind::Qubits,
+            requested: qubits as u128,
+            maximum: limits.max_qubits as u128,
+        });
     }
 
-    if stabilizers
-        > limits.max_stabilizers
-    {
-        return Err(
-            ValidationError::ResourceLimitExceeded {
-                resource:
-                    LimitKind::Stabilizers,
-                requested:
-                    stabilizers as u128,
-                maximum:
-                    limits.max_stabilizers
-                        as u128,
-            },
-        );
+    if stabilizers > limits.max_stabilizers {
+        return Err(ValidationError::ResourceLimitExceeded {
+            resource: LimitKind::Stabilizers,
+            requested: stabilizers as u128,
+            maximum: limits.max_stabilizers as u128,
+        });
     }
 
     // Let the canonical algebra layer establish commutation, dimensions,
     // rank-related invariants, and internal consistency.
-    group.validate()
-        .map_err(|error| {
-            ValidationError::ModuleError {
-                module: "stabilizer",
-                message: error.to_string(),
-            }
+    group
+        .validate()
+        .map_err(|error| ValidationError::ModuleError {
+            module: "stabilizer",
+            message: error.to_string(),
         })?;
 
-    let mut ids =
-        BTreeSet::new();
+    let mut ids = BTreeSet::new();
 
     for generator in group.generators() {
         let id = generator.id();
 
         if !ids.insert(id) {
-            return Err(
-                ValidationError::DuplicateStabilizer {
-                    stabilizer:
-                        StabilizerId::new(id),
-                },
-            );
+            return Err(ValidationError::DuplicateStabilizer {
+                stabilizer: StabilizerId::new(id),
+            });
         }
 
-        let operator =
-            generator.operator();
+        let operator = generator.operator();
 
-        validate_pauli_string(
-            operator,
-            qubits,
-            limits,
-        )?;
+        validate_pauli_string(operator, qubits, limits)?;
 
-        let weight =
-            operator.weight();
+        let weight = operator.weight();
 
         if weight == 0 {
-            return Err(
-                ValidationError::EmptyStabilizer {
-                    stabilizer:
-                        StabilizerId::new(id),
-                },
-            );
+            return Err(ValidationError::EmptyStabilizer {
+                stabilizer: StabilizerId::new(id),
+            });
         }
 
-        if weight
-            > limits.max_stabilizer_weight
-        {
-            return Err(
-                ValidationError::StabilizerWeightExceeded {
-                    stabilizer:
-                        StabilizerId::new(id),
-                    limit:
-                        limits.max_stabilizer_weight,
-                    actual: weight,
-                },
-            );
+        if weight > limits.max_stabilizer_weight {
+            return Err(ValidationError::StabilizerWeightExceeded {
+                stabilizer: StabilizerId::new(id),
+                limit: limits.max_stabilizer_weight,
+                actual: weight,
+            });
         }
     }
 
@@ -1435,6 +1120,10 @@ pub fn validate_stabilizer_group(
 // ============================================================================
 
 /// Validates a Pauli string against a declared qubit count.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: A resource request exceeds the canonical QEC policy; A Pauli operator has the wrong number of qubits; A Pauli operator exceeds its permitted weight; or when `validate` fails.
 pub fn validate_pauli_string(
     operator: &PauliString,
     num_qubits: usize,
@@ -1442,45 +1131,30 @@ pub fn validate_pauli_string(
 ) -> Result<(), ValidationError> {
     limits.validate()?;
 
-    if num_qubits
-        > limits.max_qubits
-    {
-        return Err(
-            ValidationError::ResourceLimitExceeded {
-                resource: LimitKind::Qubits,
-                requested:
-                    num_qubits as u128,
-                maximum:
-                    limits.max_qubits as u128,
-            },
-        );
+    if num_qubits > limits.max_qubits {
+        return Err(ValidationError::ResourceLimitExceeded {
+            resource: LimitKind::Qubits,
+            requested: num_qubits as u128,
+            maximum: limits.max_qubits as u128,
+        });
     }
 
-    let actual =
-        operator.num_qubits();
+    let actual = operator.num_qubits();
 
     if actual != num_qubits {
-        return Err(
-            ValidationError::OperatorDimensionMismatch {
-                expected: num_qubits,
-                actual,
-            },
-        );
+        return Err(ValidationError::OperatorDimensionMismatch {
+            expected: num_qubits,
+            actual,
+        });
     }
 
-    let weight =
-        operator.weight();
+    let weight = operator.weight();
 
-    if weight
-        > limits.max_logical_operator_weight
-    {
-        return Err(
-            ValidationError::OperatorWeightExceeded {
-                limit:
-                    limits.max_logical_operator_weight,
-                actual: weight,
-            },
-        );
+    if weight > limits.max_logical_operator_weight {
+        return Err(ValidationError::OperatorWeightExceeded {
+            limit: limits.max_logical_operator_weight,
+            actual: weight,
+        });
     }
 
     Ok(())
@@ -1493,6 +1167,10 @@ pub fn validate_pauli_string(
 /// Validates a complete syndrome against a stabilizer group.
 ///
 /// The syndrome and stabilizer domain must match exactly.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: syndrome exceeds the canonical event limit; syndrome stabilizer domain differs from the validated stabilizer set; or when `validate` or `validate_stabilizer_group` fails.
 pub fn validate_syndrome(
     syndrome: &Syndrome,
     stabilizers: &StabilizerGroup,
@@ -1500,58 +1178,33 @@ pub fn validate_syndrome(
 ) -> Result<ValidationReport, ValidationError> {
     limits.validate()?;
 
-    let measurement_count =
-        syndrome.len();
+    let measurement_count = syndrome.len();
 
-    if measurement_count
-        > limits.max_syndrome_events
-    {
-        return Err(
-            ValidationError::SyndromeSizeExceeded {
-                limit:
-                    limits.max_syndrome_events,
-                actual:
-                    measurement_count,
-            },
-        );
+    if measurement_count > limits.max_syndrome_events {
+        return Err(ValidationError::SyndromeSizeExceeded {
+            limit: limits.max_syndrome_events,
+            actual: measurement_count,
+        });
     }
 
-    validate_stabilizer_group(
-        stabilizers,
-        limits,
-    )?;
+    validate_stabilizer_group(stabilizers, limits)?;
 
-    let expected_ids:
-        BTreeSet<StabilizerId> =
-        stabilizers
-            .generators()
-            .iter()
-            .map(|generator| {
-                StabilizerId::new(
-                    generator.id(),
-                )
-            })
-            .collect();
+    let expected_ids: BTreeSet<StabilizerId> = stabilizers
+        .generators()
+        .iter()
+        .map(|generator| StabilizerId::new(generator.id()))
+        .collect();
 
-    let actual_ids:
-        BTreeSet<StabilizerId> =
-        syndrome
-            .stabilizer_ids()
-            .collect();
+    let actual_ids: BTreeSet<StabilizerId> = syndrome.stabilizer_ids().collect();
 
     if expected_ids != actual_ids {
-        return Err(
-            ValidationError::SyndromeStabilizerMismatch,
-        );
+        return Err(ValidationError::SyndromeStabilizerMismatch);
     }
 
     Ok(ValidationReport {
-        qubits:
-            stabilizers.num_qubits(),
-        stabilizers:
-            stabilizers.len(),
-        syndrome_measurements:
-            measurement_count,
+        qubits: stabilizers.num_qubits(),
+        stabilizers: stabilizers.len(),
+        syndrome_measurements: measurement_count,
         detection_events: 0,
     })
 }
@@ -1565,6 +1218,10 @@ pub fn validate_syndrome(
 /// A detection-event identity is `(measurement_round, stabilizer_id)`.
 ///
 /// The same identity cannot occur twice in one batch.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: detection-event batch exceeds the canonical event limit; A detection event is not active; detection event references an unknown stabilizer; two events occupy the same round/stabilizer slot; or when `validate` or `validate_stabilizer_group` fails.
 pub fn validate_detection_events(
     events: &[DetectionEvent],
     stabilizers: &StabilizerGroup,
@@ -1572,83 +1229,46 @@ pub fn validate_detection_events(
 ) -> Result<ValidationReport, ValidationError> {
     limits.validate()?;
 
-    if events.len()
-        > limits.max_syndrome_events
-    {
-        return Err(
-            ValidationError::DetectionEventCountExceeded {
-                limit:
-                    limits.max_syndrome_events,
-                actual:
-                    events.len(),
-            },
-        );
+    if events.len() > limits.max_syndrome_events {
+        return Err(ValidationError::DetectionEventCountExceeded {
+            limit: limits.max_syndrome_events,
+            actual: events.len(),
+        });
     }
 
-    validate_stabilizer_group(
-        stabilizers,
-        limits,
-    )?;
+    validate_stabilizer_group(stabilizers, limits)?;
 
-    let known:
-        BTreeSet<StabilizerId> =
-        stabilizers
-            .generators()
-            .iter()
-            .map(|generator| {
-                StabilizerId::new(
-                    generator.id(),
-                )
-            })
-            .collect();
+    let known: BTreeSet<StabilizerId> = stabilizers
+        .generators()
+        .iter()
+        .map(|generator| StabilizerId::new(generator.id()))
+        .collect();
 
-    let mut seen =
-        BTreeSet::new();
+    let mut seen = BTreeSet::new();
 
     for event in events {
         if !event.value() {
-            return Err(
-                ValidationError::InactiveDetectionEvent,
-            );
+            return Err(ValidationError::InactiveDetectionEvent);
         }
 
-        let stabilizer =
-            event.stabilizer();
+        let stabilizer = event.stabilizer();
 
-        if !known.contains(
-            &stabilizer,
-        ) {
-            return Err(
-                ValidationError::UnknownDetectionStabilizer {
-                    stabilizer,
-                },
-            );
+        if !known.contains(&stabilizer) {
+            return Err(ValidationError::UnknownDetectionStabilizer { stabilizer });
         }
 
-        let round =
-            event.round().value();
+        let round = event.round().value();
 
-        if !seen.insert((
-            round,
-            stabilizer,
-        )) {
-            return Err(
-                ValidationError::DuplicateDetectionEvent {
-                    round,
-                    stabilizer,
-                },
-            );
+        if !seen.insert((round, stabilizer)) {
+            return Err(ValidationError::DuplicateDetectionEvent { round, stabilizer });
         }
     }
 
     Ok(ValidationReport {
-        qubits:
-            stabilizers.num_qubits(),
-        stabilizers:
-            stabilizers.len(),
+        qubits: stabilizers.num_qubits(),
+        stabilizers: stabilizers.len(),
         syndrome_measurements: 0,
-        detection_events:
-            events.len(),
+        detection_events: events.len(),
     })
 }
 
@@ -1669,41 +1289,30 @@ pub fn validate_detection_events(
 /// ```
 ///
 /// This is the preferred high-level validation boundary before decoding.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: A lower-level QEC module rejected its own invariant; or when `validate_surface_code_with_limits`, `stabilizer_group` or `validate_syndrome` fails.
 pub fn validate_pipeline(
     code: &SurfaceCode,
     syndrome: &Syndrome,
     limits: &QecLimits,
 ) -> Result<ValidationReport, ValidationError> {
-    let code_report =
-        validate_surface_code_with_limits(
-            code,
-            limits,
-        )?;
+    let code_report = validate_surface_code_with_limits(code, limits)?;
 
-    let group =
-        code.stabilizer_group()
-            .map_err(|error| {
-                ValidationError::ModuleError {
-                    module: "stabilizer",
-                    message: error.to_string(),
-                }
-            })?;
+    let group = code
+        .stabilizer_group()
+        .map_err(|error| ValidationError::ModuleError {
+            module: "stabilizer",
+            message: error.to_string(),
+        })?;
 
-    let syndrome_report =
-        validate_syndrome(
-            syndrome,
-            &group,
-            limits,
-        )?;
+    let syndrome_report = validate_syndrome(syndrome, &group, limits)?;
 
     Ok(ValidationReport {
-        qubits:
-            code_report.qubits,
-        stabilizers:
-            code_report.stabilizers,
-        syndrome_measurements:
-            syndrome_report
-                .syndrome_measurements,
+        qubits: code_report.qubits,
+        stabilizers: code_report.stabilizers,
+        syndrome_measurements: syndrome_report.syndrome_measurements,
         detection_events: 0,
     })
 }
@@ -1713,55 +1322,53 @@ pub fn validate_pipeline(
 // ============================================================================
 
 /// Canonical-result wrapper for surface-code validation.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when validation finds a violated invariant.
 pub fn validate_surface_code_result(
     code: &SurfaceCode,
     limits: &QecLimits,
 ) -> QecResult<ValidationReport> {
-    validate_surface_code_with_limits(
-        code,
-        limits,
-    )
-    .map_err(QecError::from)
+    validate_surface_code_with_limits(code, limits).map_err(QecError::from)
 }
 
 /// Canonical-result wrapper for stabilizer validation.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when validation finds a violated invariant.
 pub fn validate_stabilizer_group_result(
     group: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<ValidationReport> {
-    validate_stabilizer_group(
-        group,
-        limits,
-    )
-    .map_err(QecError::from)
+    validate_stabilizer_group(group, limits).map_err(QecError::from)
 }
 
 /// Canonical-result wrapper for syndrome validation.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when validation finds a violated invariant.
 pub fn validate_syndrome_result(
     syndrome: &Syndrome,
     stabilizers: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<ValidationReport> {
-    validate_syndrome(
-        syndrome,
-        stabilizers,
-        limits,
-    )
-    .map_err(QecError::from)
+    validate_syndrome(syndrome, stabilizers, limits).map_err(QecError::from)
 }
 
 /// Canonical-result wrapper for detection-event validation.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when validation finds a violated invariant.
 pub fn validate_detection_events_result(
     events: &[DetectionEvent],
     stabilizers: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<ValidationReport> {
-    validate_detection_events(
-        events,
-        stabilizers,
-        limits,
-    )
-    .map_err(QecError::from)
+    validate_detection_events(events, stabilizers, limits).map_err(QecError::from)
 }
 
 // ============================================================================
@@ -1774,171 +1381,92 @@ mod tests {
 
     #[test]
     fn canonical_limits_are_valid() {
-        assert!(
-            QecLimits::default()
-                .validate()
-                .is_ok()
-        );
+        assert!(QecLimits::default().validate().is_ok());
     }
 
     #[test]
     fn validation_limits_is_only_an_alias() {
-        let limits:
-            ValidationLimits =
-            QecLimits::default();
+        let limits: ValidationLimits = QecLimits::default();
 
-        assert_eq!(
-            limits.schema_version,
-            QecLimits::default()
-                .schema_version
-        );
+        assert_eq!(limits.schema_version, QecLimits::default().schema_version);
     }
 
     #[test]
     fn zero_canonical_limit_is_rejected() {
-        let limits =
-            QecLimits {
-                max_qubits: 0,
-                ..QecLimits::default()
-            };
+        let limits = QecLimits {
+            max_qubits: 0,
+            ..QecLimits::default()
+        };
 
-        assert!(
-            validate_limits(&limits)
-                .is_err()
-        );
+        assert!(validate_limits(&limits).is_err());
     }
 
     #[test]
     fn pauli_dimension_is_checked() {
-        let operator =
-            PauliString::identity(5);
+        let operator = PauliString::identity(5);
 
-        let limits =
-            QecLimits::default();
+        let limits = QecLimits::default();
 
-        assert!(
-            validate_pauli_string(
-                &operator,
-                4,
-                &limits,
-            )
-            .is_err()
-        );
+        assert!(validate_pauli_string(&operator, 4, &limits,).is_err());
 
-        assert!(
-            validate_pauli_string(
-                &operator,
-                5,
-                &limits,
-            )
-            .is_ok()
-        );
+        assert!(validate_pauli_string(&operator, 5, &limits,).is_ok());
     }
 
     #[test]
     fn distance_three_surface_code_validates() {
-        let code =
-            SurfaceCode::new(3)
-                .expect(
-                    "distance-3 surface code \
+        let code = SurfaceCode::new(3).expect(
+            "distance-3 surface code \
                      should construct",
-                );
-
-        let result =
-            validate_surface_code(
-                &code,
-            );
-
-        assert!(
-            result.is_ok(),
-            "validation failed: {:?}",
-            result.err()
         );
 
-        let report =
-            result.expect(
-                "distance-3 validation \
+        let result = validate_surface_code(&code);
+
+        assert!(result.is_ok(), "validation failed: {:?}", result.err());
+
+        let report = result.expect(
+            "distance-3 validation \
                  should succeed",
-            );
-
-        assert_eq!(
-            report.qubits,
-            9
         );
 
-        assert_eq!(
-            report.stabilizers,
-            8
-        );
+        assert_eq!(report.qubits, 9);
+
+        assert_eq!(report.stabilizers, 8);
     }
 
     #[test]
     fn code_resource_validation_rejects_excessive_distance() {
-        let limits =
-            QecLimits {
-                max_code_distance: 3,
-                ..QecLimits::default()
-            };
+        let limits = QecLimits {
+            max_code_distance: 3,
+            ..QecLimits::default()
+        };
 
-        let result =
-            validate_code_resources(
-                &limits,
-                5,
-                25,
-                24,
-            );
+        let result = validate_code_resources(&limits, 5, 25, 24);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn code_resource_validation_rejects_excessive_qubits() {
-        let limits =
-            QecLimits {
-                max_qubits: 4,
-                max_stabilizers: 4,
-                ..QecLimits::default()
-            };
+        let limits = QecLimits {
+            max_qubits: 4,
+            max_stabilizers: 4,
+            ..QecLimits::default()
+        };
 
-        let result =
-            validate_code_resources(
-                &limits,
-                3,
-                9,
-                8,
-            );
+        let result = validate_code_resources(&limits, 3, 9, 8);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn resource_request_uses_canonical_policy() {
-        let limits =
-            QecLimits {
-                max_qubits: 8,
-                ..QecLimits::default()
-            };
+        let limits = QecLimits {
+            max_qubits: 8,
+            ..QecLimits::default()
+        };
 
-        assert!(
-            validate_resource_request(
-                &limits,
-                LimitKind::Qubits,
-                8,
-            )
-            .is_ok()
-        );
+        assert!(validate_resource_request(&limits, LimitKind::Qubits, 8,).is_ok());
 
-        assert!(
-            validate_resource_request(
-                &limits,
-                LimitKind::Qubits,
-                9,
-            )
-            .is_err()
-        );
+        assert!(validate_resource_request(&limits, LimitKind::Qubits, 9,).is_err());
     }
 }

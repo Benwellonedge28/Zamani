@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -231,17 +230,9 @@ pub mod provider;
 
 /// Host-platform identity and environment descriptions.
 pub use host::{
-    ExecutionInterfaceDescriptor,
-    ExecutionInterfaceId,
-    HostAttributeKey,
-    HostAvailability,
-    HostEnvironment,
-    HostEnvironmentBuilder,
-    HostFacilityDescriptor,
-    HostFacilityId,
-    HostPlatformDescriptor,
-    HostPlatformId,
-    HostProcessDescriptor,
+    ExecutionInterfaceDescriptor, ExecutionInterfaceId, HostAttributeKey, HostAvailability,
+    HostEnvironment, HostEnvironmentBuilder, HostFacilityDescriptor, HostFacilityId,
+    HostPlatformDescriptor, HostPlatformId, HostProcessDescriptor,
 };
 
 // =============================================================================
@@ -250,12 +241,8 @@ pub use host::{
 
 /// Explicit platform observation and provider integration.
 pub use provider::{
-    observe_platform,
-    platform_provider_descriptor,
-    platform_provider_id,
-    platform_provider_status,
-    PlatformObservation,
-    PlatformProvider,
+    observe_platform, platform_provider_descriptor, platform_provider_id, platform_provider_status,
+    PlatformObservation, PlatformProvider,
 };
 
 // =============================================================================
@@ -291,26 +278,18 @@ mod tests {
 
     #[test]
     fn exposes_platform_component_identity() {
-        assert_eq!(
-            component_name(),
-            "zamani.zur.platforms"
-        );
+        assert_eq!(component_name(), "zamani.zur.platforms");
     }
 
     #[test]
     fn exposes_integration_generation() {
-        assert_eq!(
-            integration_generation(),
-            1
-        );
+        assert_eq!(integration_generation(), 1);
     }
 
     #[test]
     fn exposes_host_environment_through_stable_api() {
-        let platform = HostPlatformDescriptor::from_id(
-            "org.zamani.test-platform"
-        )
-        .expect("valid platform identity");
+        let platform = HostPlatformDescriptor::from_id("org.zamani.test-platform")
+            .expect("valid platform identity");
 
         let environment = HostEnvironment::builder(platform)
             .build()
@@ -324,47 +303,30 @@ mod tests {
 
     #[test]
     fn preserves_unknown_platform_information() {
-        let platform = HostPlatformDescriptor::from_id(
-            "future.embedded-platform"
-        )
-        .expect("valid platform identity");
+        let platform = HostPlatformDescriptor::from_id("future.embedded-platform")
+            .expect("valid platform identity");
 
         let environment = HostEnvironment::builder(platform)
             .build()
             .expect("valid host environment");
 
-        assert_eq!(
-            environment.platform().architecture(),
-            None
-        );
+        assert_eq!(environment.platform().architecture(), None);
 
-        assert_eq!(
-            environment.platform().operating_system(),
-            None
-        );
+        assert_eq!(environment.platform().operating_system(), None);
 
-        assert_eq!(
-            environment.platform().abi(),
-            None
-        );
+        assert_eq!(environment.platform().abi(), None);
     }
 
     #[test]
     fn supports_future_execution_interfaces() {
-        let platform = HostPlatformDescriptor::from_id(
-            "future.photonic-platform"
-        )
-        .expect("valid platform identity");
+        let platform = HostPlatformDescriptor::from_id("future.photonic-platform")
+            .expect("valid platform identity");
 
-        let interface_id = ExecutionInterfaceId::new(
-            "future.photonics.execution"
-        )
-        .expect("valid interface identity");
+        let interface_id = ExecutionInterfaceId::new("future.photonics.execution")
+            .expect("valid interface identity");
 
-        let interface = ExecutionInterfaceDescriptor::new(
-            interface_id.clone(),
-            HostAvailability::Unknown
-        );
+        let interface =
+            ExecutionInterfaceDescriptor::new(interface_id.clone(), HostAvailability::Unknown);
 
         let environment = HostEnvironment::builder(platform)
             .with_execution_interface(interface)
@@ -372,38 +334,23 @@ mod tests {
             .build()
             .expect("host environment");
 
-        assert_eq!(
-            environment.execution_interface_count(),
-            1
-        );
+        assert_eq!(environment.execution_interface_count(), 1);
 
-        assert!(
-            !environment.reports_interface_available(
-                &interface_id
-            )
-        );
+        assert!(!environment.reports_interface_available(&interface_id));
     }
 
     #[test]
     fn does_not_treat_unknown_as_available() {
-        let platform = HostPlatformDescriptor::from_id(
-            "future.test-platform"
-        )
-        .expect("valid platform identity");
+        let platform = HostPlatformDescriptor::from_id("future.test-platform")
+            .expect("valid platform identity");
 
         let environment = HostEnvironment::builder(platform)
             .build()
             .expect("host environment");
 
-        let interface_id = ExecutionInterfaceId::new(
-            "future.execution.interface"
-        )
-        .expect("valid interface identity");
+        let interface_id = ExecutionInterfaceId::new("future.execution.interface")
+            .expect("valid interface identity");
 
-        assert!(
-            !environment.reports_interface_available(
-                &interface_id
-            )
-        );
+        assert!(!environment.reports_interface_available(&interface_id));
     }
 }

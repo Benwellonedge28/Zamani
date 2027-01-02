@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -93,14 +92,12 @@
 
 use std::collections::BTreeSet;
 
+use crate::frontend::ast::node::node::AstNode;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::program::Program as AstProgram;
 use crate::frontend::ast::node::source::Span;
 use crate::frontend::semantic::model::program::{
-    AnalysisCompletion,
-    SemanticProgram,
-    SemanticProgramError,
-    SemanticValidity,
+    AnalysisCompletion, SemanticProgram, SemanticProgramError, SemanticValidity,
 };
 
 // These values control the cost of this test suite only.
@@ -157,12 +154,9 @@ fn large_fact_workload_retains_every_fact() {
     assert_eq!(model.fact_node_count(), FACT_WORKLOAD);
     assert_eq!(model.fact_count(), FACT_WORKLOAD);
 
-    let observed: Vec<NodeId> = model
-        .iter_facts()
-        .map(|fact| fact.node_id())
-        .collect();
+    let observed: Vec<NodeId> = model.iter_facts().map(|fact| fact.node_id()).collect();
 
-    let expected: Vec<NodeId> = ids.iter().copied().collect();
+    let expected: Vec<NodeId> = ids.clone();
 
     assert_eq!(
         observed, expected,
@@ -221,8 +215,7 @@ fn many_facts_for_one_node_preserve_insertion_order() {
 #[test]
 fn large_provenance_workload_is_retained_and_deterministic() {
     let ast = ast_program();
-    let mut model: SemanticProgram<String, (), String> =
-        SemanticProgram::new(&ast);
+    let mut model: SemanticProgram<String, (), String> = SemanticProgram::new(&ast);
     let ids = consecutive_node_ids(PROVENANCE_WORKLOAD);
 
     for (index, node_id) in ids.iter().copied().enumerate().rev() {
@@ -262,10 +255,7 @@ fn large_obligation_workload_blocks_validity_until_discharged() {
     }
 
     assert_eq!(model.obligation_count(), OBLIGATION_WORKLOAD);
-    assert_eq!(
-        model.pending_obligation_count(),
-        OBLIGATION_WORKLOAD
-    );
+    assert_eq!(model.pending_obligation_count(), OBLIGATION_WORKLOAD);
 
     model
         .mark_complete()
@@ -282,7 +272,7 @@ fn large_obligation_workload_blocks_validity_until_discharged() {
     ));
 
     assert!(!model.is_valid());
-    assert_eq!(model.validity(), SemanticValidity::Unknown);
+    assert_eq!(model.validity(), SemanticValidity::Unresolved);
 
     for index in 0..OBLIGATION_WORKLOAD {
         model
@@ -336,10 +326,7 @@ fn duplicate_node_fact_associations_are_retained_without_duplicate_keys() {
     for (index, node_id) in ids.iter().copied().enumerate() {
         assert_eq!(
             model.facts_for(node_id).expect("facts must exist"),
-            &[
-                format!("first-{index}"),
-                format!("second-{index}")
-            ]
+            &[format!("first-{index}"), format!("second-{index}")]
         );
     }
 }
@@ -405,9 +392,7 @@ fn aborted_analysis_cannot_be_promoted_to_complete_or_valid() {
     );
 
     assert!(
-        model
-            .finalize_validity(SemanticValidity::Valid)
-            .is_err(),
+        model.finalize_validity(SemanticValidity::Valid).is_err(),
         "aborted analysis must not certify semantic validity"
     );
 
@@ -425,9 +410,7 @@ fn failed_analysis_cannot_certify_semantic_validity() {
     assert!(!model.is_valid());
 
     assert!(
-        model
-            .finalize_validity(SemanticValidity::Valid)
-            .is_err(),
+        model.finalize_validity(SemanticValidity::Valid).is_err(),
         "failed analysis must not certify semantic validity"
     );
 
@@ -491,9 +474,7 @@ fn empty_model_remains_unvalidated_until_explicit_finalization() {
     assert_eq!(model.pending_obligation_count(), 0);
     assert!(!model.is_valid());
 
-    model
-        .mark_complete()
-        .expect("empty analysis may complete");
+    model.mark_complete().expect("empty analysis may complete");
 
     model
         .finalize_validity(SemanticValidity::Valid)

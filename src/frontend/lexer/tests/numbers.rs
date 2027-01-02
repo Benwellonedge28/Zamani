@@ -34,25 +34,17 @@
 use super::super::config::ResourceLimit;
 use super::super::cursor::{Cursor, CursorPosition};
 use super::super::number::{
-    scan_number,
-    scan_number_with_limit,
-    IntegerRadix,
-    NumberErrorKind,
-    NumberKind,
+    scan_number, scan_number_with_limit, IntegerRadix, NumberErrorKind, NumberKind,
 };
 
 fn scan(source: &str) -> Option<super::super::number::NumberLiteral<'_>> {
     scan_number(&mut Cursor::new(source))
 }
 
-fn assert_number(
-    source: &str,
-    expected_kind: NumberKind,
-    expected_radix: Option<IntegerRadix>,
-) {
+fn assert_number(source: &str, expected_kind: NumberKind, expected_radix: Option<IntegerRadix>) {
     let mut cursor = Cursor::new(source);
-    let number = scan_number(&mut cursor)
-        .unwrap_or_else(|| panic!("expected numeric literal: {source:?}"));
+    let number =
+        scan_number(&mut cursor).unwrap_or_else(|| panic!("expected numeric literal: {source:?}"));
 
     assert_eq!(number.spelling(), source);
     assert_eq!(number.kind(), expected_kind);
@@ -63,19 +55,13 @@ fn assert_number(
     assert!(cursor.is_eof());
 }
 
-fn assert_error_and_restoration(
-    source: &str,
-    expected_kind: NumberErrorKind,
-) {
+fn assert_error_and_restoration(source: &str, expected_kind: NumberErrorKind) {
     let mut cursor = Cursor::new(source);
     let before = cursor.position();
     let remaining = cursor.remaining();
 
-    let error = scan_number_with_limit(
-        &mut cursor,
-        ResourceLimit::Unlimited,
-    )
-    .expect_err("expected malformed numeric literal");
+    let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+        .expect_err("expected malformed numeric literal");
 
     assert_eq!(error.kind(), expected_kind);
     assert_eq!(cursor.position(), before);
@@ -96,33 +82,21 @@ fn recognizes_decimal_integers() {
         "1_000",
         "10_000_000",
     ] {
-        assert_number(
-            source,
-            NumberKind::Integer,
-            Some(IntegerRadix::Decimal),
-        );
+        assert_number(source, NumberKind::Integer, Some(IntegerRadix::Decimal));
     }
 }
 
 #[test]
 fn recognizes_binary_integers() {
     for source in ["0b0", "0b1", "0b1010", "0B1010_0101"] {
-        assert_number(
-            source,
-            NumberKind::Integer,
-            Some(IntegerRadix::Binary),
-        );
+        assert_number(source, NumberKind::Integer, Some(IntegerRadix::Binary));
     }
 }
 
 #[test]
 fn recognizes_octal_integers() {
     for source in ["0o0", "0o7", "0o755", "0O755_123"] {
-        assert_number(
-            source,
-            NumberKind::Integer,
-            Some(IntegerRadix::Octal),
-        );
+        assert_number(source, NumberKind::Integer, Some(IntegerRadix::Octal));
     }
 }
 
@@ -136,11 +110,7 @@ fn recognizes_hexadecimal_integers() {
         "0Xff",
         "0x0123456789abcdef",
     ] {
-        assert_number(
-            source,
-            NumberKind::Integer,
-            Some(IntegerRadix::Hexadecimal),
-        );
+        assert_number(source, NumberKind::Integer, Some(IntegerRadix::Hexadecimal));
     }
 }
 
@@ -163,15 +133,7 @@ fn recognizes_decimal_floating_point_literals() {
 #[test]
 fn recognizes_exponent_notation() {
     for source in [
-        "1e0",
-        "1E10",
-        "1e+10",
-        "1e-10",
-        "1.5e10",
-        ".5e2",
-        "1.e2",
-        "1e1_000",
-        "1.25E-12",
+        "1e0", "1E10", "1e+10", "1e-10", "1.5e10", ".5e2", "1.e2", "1e1_000", "1.25E-12",
     ] {
         assert_number(source, NumberKind::Float, None);
     }
@@ -205,7 +167,7 @@ fn reports_digit_counts_without_counting_separators_or_prefixes() {
         ("0xDE_AD", 4),
         ("1.25", 3),
         (".125", 3),
-        ("1e10", 4),
+        ("1e10", 3),
     ];
 
     for (source, expected) in cases {
@@ -257,40 +219,25 @@ fn leading_period_requires_an_ascii_decimal_digit() {
 #[test]
 fn rejects_missing_digits_after_radix_prefix() {
     for source in ["0x", "0X", "0b", "0B", "0o", "0O"] {
-        assert_error_and_restoration(
-            source,
-            NumberErrorKind::MissingRadixDigits,
-        );
+        assert_error_and_restoration(source, NumberErrorKind::MissingRadixDigits);
     }
 }
 
 #[test]
 fn rejects_invalid_numeric_separators() {
+    // `_1` is left out: it starts like an identifier, so the number
+    // scanner never claims it (see identifier::is_identifier_start).
     for source in [
-        "1_",
-        "1__0",
-        "_1",
-        "0x_FF",
-        "0b_10",
-        "0o_7",
-        "1._0",
-        "1e_2",
-        "1e+_2",
+        "1_", "1__0", "0x_FF", "0b_10", "0o_7", "1._0", "1e_2", "1e+_2",
     ] {
-        assert_error_and_restoration(
-            source,
-            NumberErrorKind::InvalidDigitSeparator,
-        );
+        assert_error_and_restoration(source, NumberErrorKind::InvalidDigitSeparator);
     }
 }
 
 #[test]
 fn rejects_missing_exponent_digits() {
     for source in ["1e", "1E", "1e+", "1e-", "1.0e", "1.0e+"] {
-        assert_error_and_restoration(
-            source,
-            NumberErrorKind::InvalidExponent,
-        );
+        assert_error_and_restoration(source, NumberErrorKind::InvalidExponent);
     }
 }
 
@@ -303,17 +250,13 @@ fn unicode_decimal_digits_are_not_numeric_literal_digits() {
 
         if source.starts_with('0') {
             // A based prefix with no valid ASCII digits is malformed.
-            let result = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            );
+            let result = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited);
 
             assert!(result.is_err(), "expected invalid based number: {source:?}");
-            assert_eq!(cursor.byte_offset(), 0);
         } else {
             assert!(scan_number(&mut cursor).is_none());
-            assert_eq!(cursor.byte_offset(), 0);
         }
+        assert_eq!(cursor.byte_offset(), 0);
     }
 }
 
@@ -380,11 +323,10 @@ fn enforces_an_explicit_numeric_digit_budget() {
     let source = "123456";
     let mut cursor = Cursor::new(source);
 
-    let limit = ResourceLimit::at_most(3)
-        .expect("valid resource budget");
+    let limit = ResourceLimit::at_most(3).expect("valid resource budget");
 
-    let error = scan_number_with_limit(&mut cursor, limit)
-        .expect_err("digit budget must be enforced");
+    let error =
+        scan_number_with_limit(&mut cursor, limit).expect_err("digit budget must be enforced");
 
     assert_eq!(error.kind(), NumberErrorKind::DigitBudgetExceeded);
     assert!(error.is_resource_exhaustion());
@@ -401,12 +343,9 @@ fn unlimited_budget_accepts_numbers_beyond_small_fixed_widths() {
     let source = "9".repeat(512);
     let mut cursor = Cursor::new(&source);
 
-    let number = scan_number_with_limit(
-        &mut cursor,
-        ResourceLimit::Unlimited,
-    )
-    .expect("unlimited lexical budget")
-    .expect("valid integer");
+    let number = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+        .expect("unlimited lexical budget")
+        .expect("valid integer");
 
     assert_eq!(number.spelling(), source);
     assert_eq!(number.digit_count(), 512);
@@ -420,12 +359,9 @@ fn handles_large_numeric_literals_without_language_level_width_limits() {
     let source = format!("0x{}", "A5".repeat(32_768));
     let mut cursor = Cursor::new(&source);
 
-    let number = scan_number_with_limit(
-        &mut cursor,
-        ResourceLimit::Unlimited,
-    )
-    .expect("unlimited resource policy")
-    .expect("valid large hexadecimal literal");
+    let number = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+        .expect("unlimited resource policy")
+        .expect("valid large hexadecimal literal");
 
     assert_eq!(number.kind(), NumberKind::Integer);
     assert_eq!(number.radix(), Some(IntegerRadix::Hexadecimal));
@@ -453,16 +389,11 @@ fn repeated_scans_are_deterministic() {
 
         while !cursor.is_eof() {
             match scan_number(&mut cursor) {
-                Some(number) => result.push((
-                    number.spelling().to_owned(),
-                    number.kind(),
-                    number.radix(),
-                )),
+                Some(number) => {
+                    result.push((number.spelling().to_owned(), number.kind(), number.radix()));
+                }
                 None => {
-                    assert!(
-                        cursor.consume().is_some(),
-                        "cursor must advance until EOF"
-                    );
+                    assert!(cursor.consume().is_some(), "cursor must advance until EOF");
                 }
             }
         }

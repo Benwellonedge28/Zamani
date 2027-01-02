@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -108,19 +107,14 @@ use core::fmt;
 use std::error::Error;
 
 use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedErrorKind,
-    DistributedResult,
-    RetryAdvice,
+    DeliveryState, DistributedError, DistributedErrorKind, DistributedResult, RetryAdvice,
 };
 
 /// Boxed source error returned by a transport implementation.
 ///
 /// The original error is preserved as a source rather than reduced
 /// immediately to a formatted string.
-pub type TransportErrorSource =
-    Box<dyn Error + Send + Sync + 'static>;
+pub type TransportErrorSource = Box<dyn Error + Send + Sync + 'static>;
 
 /// Result type for transport operations.
 pub type TransportResult<T> = Result<T, TransportError>;
@@ -370,10 +364,7 @@ impl TransportErrorContext {
 
     /// Associates the error with a logical operation.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
     }
@@ -383,30 +374,21 @@ impl TransportErrorContext {
     /// Callers must not supply passwords, credentials, private keys,
     /// access tokens, or other secrets.
     #[must_use]
-    pub fn with_peer(
-        mut self,
-        peer: impl Into<String>,
-    ) -> Self {
+    pub fn with_peer(mut self, peer: impl Into<String>) -> Self {
         self.peer = Some(peer.into());
         self
     }
 
     /// Associates the error with a transport phase.
     #[must_use]
-    pub fn with_phase(
-        mut self,
-        phase: TransportFailurePhase,
-    ) -> Self {
+    pub const fn with_phase(mut self, phase: TransportFailurePhase) -> Self {
         self.phase = Some(phase);
         self
     }
 
     /// Associates the error with a correlation identifier.
     #[must_use]
-    pub fn with_correlation(
-        mut self,
-        correlation: impl Into<String>,
-    ) -> Self {
+    pub fn with_correlation(mut self, correlation: impl Into<String>) -> Self {
         self.correlation = Some(correlation.into());
         self
     }
@@ -465,7 +447,8 @@ pub struct TransportFailureClassification {
 #[derive(Debug)]
 pub struct TransportError {
     kind: TransportErrorKind,
-    context: TransportErrorContext,
+    // Boxed so `Result<_, TransportError>` stays small on the success path.
+    context: Box<TransportErrorContext>,
     delivery: DeliveryState,
     message: String,
     source: Option<TransportErrorSource>,
@@ -487,7 +470,7 @@ impl TransportError {
     ) -> Self {
         Self {
             kind,
-            context: TransportErrorContext::new(),
+            context: Box::new(TransportErrorContext::new()),
             delivery,
             message: message.into(),
             source: None,
@@ -504,7 +487,7 @@ impl TransportError {
     ) -> Self {
         Self {
             kind,
-            context,
+            context: Box::new(context),
             delivery,
             message: message.into(),
             source: None,
@@ -525,7 +508,7 @@ impl TransportError {
     {
         Self {
             kind,
-            context,
+            context: Box::new(context),
             delivery,
             message: message.into(),
             source: Some(Box::new(source)),
@@ -546,7 +529,7 @@ impl TransportError {
 
     /// Returns the contextual information.
     #[must_use]
-    pub const fn context(&self) -> &TransportErrorContext {
+    pub fn context(&self) -> &TransportErrorContext {
         &self.context
     }
 
@@ -558,17 +541,13 @@ impl TransportError {
 
     /// Returns the original provider error, if available.
     #[must_use]
-    pub fn underlying_source(
-        &self,
-    ) -> Option<&(dyn Error + Send + Sync + 'static)> {
+    pub fn underlying_source(&self) -> Option<&(dyn Error + Send + Sync + 'static)> {
         self.source.as_deref()
     }
 
     /// Returns a structured classification of this failure.
     #[must_use]
-    pub const fn classification(
-        &self,
-    ) -> TransportFailureClassification {
+    pub const fn classification(&self) -> TransportFailureClassification {
         TransportFailureClassification {
             kind: self.kind,
             delivery: self.delivery,
@@ -588,38 +567,30 @@ impl TransportError {
         match self.delivery {
             DeliveryState::MayHaveExecuted
             | DeliveryState::ResponseLost
-            | DeliveryState::Unknown => {
-                RetryAdvice::ReconcileOutcomeFirst
-            }
+            | DeliveryState::Unknown => RetryAdvice::ReconcileOutcomeFirst,
 
-            DeliveryState::NotSent
-            | DeliveryState::RejectedBeforeExecution => {
-                match self.kind {
-                    TransportErrorKind::ConnectionFailed
-                    | TransportErrorKind::ConnectionInterrupted
-                    | TransportErrorKind::ConnectionClosed
-                    | TransportErrorKind::PeerUnavailable
-                    | TransportErrorKind::Timeout
-                    | TransportErrorKind::Backpressure => {
-                        RetryAdvice::PossiblyAfterBackoff
-                    }
+            DeliveryState::NotSent | DeliveryState::RejectedBeforeExecution => match self.kind {
+                TransportErrorKind::ConnectionFailed
+                | TransportErrorKind::ConnectionInterrupted
+                | TransportErrorKind::ConnectionClosed
+                | TransportErrorKind::PeerUnavailable
+                | TransportErrorKind::Timeout
+                | TransportErrorKind::Backpressure => RetryAdvice::PossiblyAfterBackoff,
 
-                    TransportErrorKind::ResourceExhausted
-                    | TransportErrorKind::ProviderFailure => {
-                        RetryAdvice::OnlyIfIdempotent
-                    }
-
-                    _ => RetryAdvice::Never,
+                TransportErrorKind::ResourceExhausted | TransportErrorKind::ProviderFailure => {
+                    RetryAdvice::OnlyIfIdempotent
                 }
-            }
+
+                _ => RetryAdvice::Never,
+            },
         }
     }
 
     /// Converts this error into the canonical distributed error while
     /// preserving the original transport error as its source.
     ///
-    /// The resulting canonical classification is ExternalFailure because
-    /// the existing DistributedError model cannot attach arbitrary source
+    /// The resulting canonical classification is `ExternalFailure` because
+    /// the existing `DistributedError` model cannot attach arbitrary source
     /// errors to every specialized variant.
     ///
     /// Use `into_classified_distributed_error` when retaining the specific
@@ -627,11 +598,7 @@ impl TransportError {
     /// provider error object.
     #[must_use]
     pub fn into_distributed_error(self) -> DistributedError {
-        DistributedError::external(
-            "distributed.transport",
-            self.to_string(),
-            self,
-        )
+        DistributedError::external("distributed.transport", self.to_string(), self)
     }
 
     /// Converts this error into its most specific existing canonical
@@ -645,9 +612,7 @@ impl TransportError {
     /// Use `into_distributed_error` when preservation of the complete
     /// underlying source chain is required.
     #[must_use]
-    pub fn into_classified_distributed_error(
-        self,
-    ) -> DistributedError {
+    pub fn into_classified_distributed_error(self) -> DistributedError {
         let operation = self
             .context
             .operation
@@ -658,85 +623,60 @@ impl TransportError {
         let message = self.to_string();
 
         match self.kind {
-            TransportErrorKind::Timeout => {
-                DistributedError::DeadlineExceeded {
-                    operation,
-                    delivery: self.delivery,
-                }
-            }
+            TransportErrorKind::Timeout => DistributedError::DeadlineExceeded {
+                operation,
+                delivery: self.delivery,
+            },
 
-            TransportErrorKind::Cancelled => {
-                DistributedError::Cancelled {
-                    operation: Some(operation),
-                    reason: message,
-                }
-            }
+            TransportErrorKind::Cancelled => DistributedError::Cancelled {
+                operation: Some(operation),
+                reason: message,
+            },
 
             TransportErrorKind::AuthenticationFailure => {
-                DistributedError::AuthenticationFailed {
-                    peer,
-                    message,
-                }
+                DistributedError::AuthenticationFailed { peer, message }
             }
 
-            TransportErrorKind::AuthorizationFailure => {
-                DistributedError::AuthorizationDenied {
-                    principal: peer,
-                    operation,
-                }
-            }
+            TransportErrorKind::AuthorizationFailure => DistributedError::AuthorizationDenied {
+                principal: peer,
+                operation,
+            },
 
-            TransportErrorKind::ProtocolIncompatible => {
-                DistributedError::ProtocolIncompatible {
-                    subject: operation,
-                    expected: "compatible protocol".to_owned(),
-                    actual: message,
-                }
-            }
+            TransportErrorKind::ProtocolIncompatible => DistributedError::ProtocolIncompatible {
+                subject: operation,
+                expected: "compatible protocol".to_owned(),
+                actual: message,
+            },
 
             TransportErrorKind::SerializationFailure
             | TransportErrorKind::DeserializationFailure => {
-                DistributedError::SerializationFailed {
-                    operation,
-                    message,
-                }
+                DistributedError::SerializationFailed { operation, message }
             }
 
-            TransportErrorKind::InvalidMessage => {
-                DistributedError::InvalidMessage {
-                    subject: operation,
-                    message,
-                }
-            }
+            TransportErrorKind::InvalidMessage => DistributedError::InvalidMessage {
+                subject: operation,
+                message,
+            },
 
-            TransportErrorKind::InvalidInput => {
-                DistributedError::invalid_input(message)
-            }
+            TransportErrorKind::InvalidInput => DistributedError::invalid_input(message),
 
             TransportErrorKind::InvalidConfiguration => {
-                DistributedError::invalid_configuration(
-                    operation,
-                    message,
-                )
+                DistributedError::invalid_configuration(operation, message)
             }
 
-            TransportErrorKind::Unsupported => {
-                DistributedError::UnsupportedOperation {
-                    operation,
-                    provider: peer,
-                    message,
-                }
-            }
+            TransportErrorKind::Unsupported => DistributedError::UnsupportedOperation {
+                operation,
+                provider: peer,
+                message,
+            },
 
-            TransportErrorKind::ResourceExhausted => {
-                DistributedError::resource_unsatisfied(
-                    "transport.resources",
-                    None,
-                    None,
-                    None,
-                    false,
-                )
-            }
+            TransportErrorKind::ResourceExhausted => DistributedError::resource_unsatisfied(
+                "transport.resources",
+                None,
+                None,
+                None,
+                false,
+            ),
 
             TransportErrorKind::PeerUnavailable
             | TransportErrorKind::ConnectionFailed
@@ -751,40 +691,26 @@ impl TransportError {
             | TransportErrorKind::ProtocolFailure
             | TransportErrorKind::IntegrityFailure
             | TransportErrorKind::CryptographicFailure
-            | TransportErrorKind::ProviderFailure => {
-                match self.delivery {
-                    DeliveryState::MayHaveExecuted
-                    | DeliveryState::ResponseLost
-                    | DeliveryState::Unknown => {
-                        DistributedError::outcome_unknown(
-                            self.context.correlation.clone(),
-                            self.delivery,
-                            message,
-                        )
-                    }
+            | TransportErrorKind::ProviderFailure => match self.delivery {
+                DeliveryState::MayHaveExecuted
+                | DeliveryState::ResponseLost
+                | DeliveryState::Unknown => DistributedError::outcome_unknown(
+                    self.context.correlation.clone(),
+                    self.delivery,
+                    message,
+                ),
 
-                    DeliveryState::NotSent
-                    | DeliveryState::RejectedBeforeExecution => {
-                        DistributedError::transport_failed(
-                            operation,
-                            self.delivery,
-                            message,
-                        )
-                    }
+                DeliveryState::NotSent | DeliveryState::RejectedBeforeExecution => {
+                    DistributedError::transport_failed(operation, self.delivery, message)
                 }
-            }
+            },
         }
     }
 }
 
 impl fmt::Display for TransportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}: {}",
-            self.kind.as_str(),
-            self.message
-        )?;
+        write!(f, "{}: {}", self.kind.as_str(), self.message)?;
 
         if let Some(operation) = self.context.operation() {
             write!(f, "; operation={operation}")?;
@@ -817,9 +743,11 @@ impl Error for TransportError {
 /// Converts a transport result into the canonical distributed result.
 ///
 /// This conversion preserves the original transport error as a source.
-pub fn normalize_transport_result<T>(
-    result: TransportResult<T>,
-) -> DistributedResult<T> {
+///
+/// # Errors
+///
+/// Returns a [`DistributedError`] when the input violates this function's preconditions.
+pub fn normalize_transport_result<T>(result: TransportResult<T>) -> DistributedResult<T> {
     result.map_err(TransportError::into_distributed_error)
 }
 
@@ -828,9 +756,11 @@ pub fn normalize_transport_result<T>(
 ///
 /// See `TransportError::into_classified_distributed_error` for
 /// source-preservation limitations.
-pub fn classify_transport_result<T>(
-    result: TransportResult<T>,
-) -> DistributedResult<T> {
+///
+/// # Errors
+///
+/// Returns a [`DistributedError`] when the input violates this function's preconditions.
+pub fn classify_transport_result<T>(result: TransportResult<T>) -> DistributedResult<T> {
     result.map_err(TransportError::into_classified_distributed_error)
 }
 
@@ -881,18 +811,12 @@ mod tests {
         assert_eq!(error.kind(), TransportErrorKind::ConnectionFailed);
         assert_eq!(error.delivery(), DeliveryState::NotSent);
         assert_eq!(error.context().operation(), Some("request"));
-        assert_eq!(
-            error.context().peer(),
-            Some("logical-participant")
-        );
+        assert_eq!(error.context().peer(), Some("logical-participant"));
         assert_eq!(
             error.context().phase(),
             Some(TransportFailurePhase::Sending)
         );
-        assert_eq!(
-            error.context().correlation(),
-            Some("correlation-1")
-        );
+        assert_eq!(error.context().correlation(), Some("correlation-1"));
     }
 
     #[test]
@@ -911,13 +835,20 @@ mod tests {
 
         let normalized = error.into_distributed_error();
 
-        assert_eq!(
-            normalized.kind(),
-            DistributedErrorKind::ExternalFailure
-        );
+        assert_eq!(normalized.kind(), DistributedErrorKind::ExternalFailure);
 
-        assert!(StdError::source(&normalized).is_some());
-        assert!(normalized.to_string().contains("connection reset"));
+        // Display stays one level deep; the original text is reachable by
+        // walking the source chain.
+        let mut chain_text = Vec::new();
+        let mut current: Option<&(dyn StdError + 'static)> = Some(&normalized);
+        while let Some(error) = current {
+            chain_text.push(error.to_string());
+            current = error.source();
+        }
+        assert!(chain_text.len() >= 3, "chain: {chain_text:?}");
+        assert!(chain_text
+            .iter()
+            .any(|text| text.contains("connection reset")));
     }
 
     #[test]
@@ -928,10 +859,7 @@ mod tests {
             "response timed out",
         );
 
-        assert_eq!(
-            error.retry_advice(),
-            RetryAdvice::ReconcileOutcomeFirst
-        );
+        assert_eq!(error.retry_advice(), RetryAdvice::ReconcileOutcomeFirst);
     }
 
     #[test]
@@ -942,10 +870,7 @@ mod tests {
             "connection refused",
         );
 
-        assert_eq!(
-            error.retry_advice(),
-            RetryAdvice::PossiblyAfterBackoff
-        );
+        assert_eq!(error.retry_advice(), RetryAdvice::PossiblyAfterBackoff);
     }
 
     #[test]
@@ -994,10 +919,7 @@ mod tests {
         let classification = error.classification();
 
         assert_eq!(classification.kind, TransportErrorKind::Timeout);
-        assert_eq!(
-            classification.delivery,
-            DeliveryState::MayHaveExecuted
-        );
+        assert_eq!(classification.delivery, DeliveryState::MayHaveExecuted);
         assert_eq!(
             classification.retry_advice,
             RetryAdvice::ReconcileOutcomeFirst
@@ -1015,10 +937,7 @@ mod tests {
 
         let distributed = error.into_classified_distributed_error();
 
-        assert_eq!(
-            distributed.kind(),
-            DistributedErrorKind::DeadlineExceeded
-        );
+        assert_eq!(distributed.kind(), DistributedErrorKind::DeadlineExceeded);
     }
 
     #[test]
@@ -1057,10 +976,7 @@ mod tests {
             DistributedErrorKind::AuthenticationFailed
         );
 
-        assert_eq!(
-            distributed.retry_advice(),
-            RetryAdvice::Never
-        );
+        assert_eq!(distributed.retry_advice(), RetryAdvice::Never);
     }
 
     #[test]
@@ -1071,10 +987,7 @@ mod tests {
             "provider-specific failure",
         );
 
-        assert_eq!(
-            error.kind().as_str(),
-            "transport.provider_failure"
-        );
+        assert_eq!(error.kind().as_str(), "transport.provider_failure");
     }
 
     #[test]
@@ -1104,13 +1017,11 @@ mod tests {
 
     #[test]
     fn result_normalization_propagates_failure() {
-        let result: TransportResult<u64> = Err(
-            TransportError::new(
-                TransportErrorKind::ConnectionFailed,
-                DeliveryState::NotSent,
-                "connection unavailable",
-            ),
-        );
+        let result: TransportResult<u64> = Err(TransportError::new(
+            TransportErrorKind::ConnectionFailed,
+            DeliveryState::NotSent,
+            "connection unavailable",
+        ));
 
         let normalized = normalize_transport_result(result);
 
@@ -1124,13 +1035,11 @@ mod tests {
 
     #[test]
     fn classified_result_preserves_specialized_failure_category() {
-        let result: TransportResult<u64> = Err(
-            TransportError::new(
-                TransportErrorKind::AuthenticationFailure,
-                DeliveryState::RejectedBeforeExecution,
-                "authentication failed",
-            ),
-        );
+        let result: TransportResult<u64> = Err(TransportError::new(
+            TransportErrorKind::AuthenticationFailure,
+            DeliveryState::RejectedBeforeExecution,
+            "authentication failed",
+        ));
 
         let normalized = classify_transport_result(result);
 
@@ -1142,19 +1051,10 @@ mod tests {
 
     #[test]
     fn security_categories_are_recognized() {
-        assert!(
-            TransportErrorKind::AuthenticationFailure
-                .is_security_failure()
-        );
+        assert!(TransportErrorKind::AuthenticationFailure.is_security_failure());
 
-        assert!(
-            TransportErrorKind::AuthorizationFailure
-                .is_security_failure()
-        );
+        assert!(TransportErrorKind::AuthorizationFailure.is_security_failure());
 
-        assert!(
-            TransportErrorKind::IntegrityFailure
-                .is_security_failure()
-        );
+        assert!(TransportErrorKind::IntegrityFailure.is_security_failure());
     }
 }

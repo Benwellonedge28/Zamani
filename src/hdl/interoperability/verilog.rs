@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -172,7 +171,11 @@ pub struct VerilogSourceRange {
 
 impl VerilogSourceRange {
     /// Create a validated half-open range.
-    pub fn new(start: usize, end: usize) -> Result<Self, VerilogError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VerilogError`] in these cases: a range has an end before its start.
+    pub const fn new(start: usize, end: usize) -> Result<Self, VerilogError> {
         if end < start {
             return Err(VerilogError::InvalidRange { start, end });
         }
@@ -182,19 +185,19 @@ impl VerilogSourceRange {
 
     /// Return the half-open range as a standard Rust range.
     #[must_use]
-    pub fn as_range(&self) -> Range<usize> {
+    pub const fn as_range(&self) -> Range<usize> {
         self.start..self.end
     }
 
     /// Return the byte length of this range.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Return whether the range is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -301,10 +304,7 @@ pub struct VerilogDocument<'source> {
 impl<'source> VerilogDocument<'source> {
     /// Return the source bytes for a discovered module.
     #[must_use]
-    pub fn module_source(
-        &self,
-        module: &VerilogModuleBoundary,
-    ) -> Option<&'source str> {
+    pub fn module_source(&self, module: &VerilogModuleBoundary) -> Option<&'source str> {
         module.source(self.source)
     }
 
@@ -422,6 +422,10 @@ struct LexToken {
 ///
 /// Returns an error if the input exceeds the configured operational budget
 /// or contains an unterminated block comment or string.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the token stream with its open-unit state"
+)]
 pub fn scan_verilog<'source>(
     source: &'source str,
     config: &VerilogScanConfig,
@@ -449,7 +453,7 @@ pub fn scan_verilog<'source>(
             TokenKind::Module | TokenKind::Macromodule => {
                 let declaration_keyword = token.range.clone();
 
-                match next_module_name(&tokens, index + 1) {
+                match next_module_name(&tokens, source, index + 1) {
                     Some(name_token_index) => {
                         let name_token = &tokens[name_token_index];
                         let name = name_token
@@ -473,8 +477,7 @@ pub fn scan_verilog<'source>(
                     None => diagnostics.push(VerilogDiagnostic {
                         code: VerilogDiagnosticCode::MissingModuleName,
                         severity: VerilogSeverity::Error,
-                        message: "module declaration has no discoverable identifier"
-                            .to_owned(),
+                        message: "module declaration has no discoverable identifier".to_owned(),
                         range: Some(declaration_keyword),
                     }),
                 }
@@ -492,16 +495,13 @@ pub fn scan_verilog<'source>(
                     diagnostics.push(VerilogDiagnostic {
                         code: VerilogDiagnosticCode::UnmatchedEndmodule,
                         severity: VerilogSeverity::Error,
-                        message: "`endmodule` has no preceding unmatched module"
-                            .to_owned(),
+                        message: "`endmodule` has no preceding unmatched module".to_owned(),
                         range: Some(token.range.clone()),
                     });
                 }
             }
 
-            TokenKind::Identifier
-            | TokenKind::Directive
-            | TokenKind::Other => {}
+            TokenKind::Identifier | TokenKind::Directive | TokenKind::Other => {}
         }
 
         index += 1;
@@ -514,10 +514,7 @@ pub fn scan_verilog<'source>(
         diagnostics.push(VerilogDiagnostic {
             code: VerilogDiagnosticCode::UnclosedModule,
             severity: VerilogSeverity::Error,
-            message: format!(
-                "module `{}` has no matching `endmodule`",
-                module.name
-            ),
+            message: format!("module `{}` has no matching `endmodule`", module.name),
             range: Some(module.declaration_keyword.clone()),
         });
     }
@@ -570,43 +567,28 @@ pub fn scan_verilog<'source>(
 /// The optional lifetime qualifier is recognized for Verilog/SystemVerilog
 /// module declarations. This helper does not parse parameter-port lists or
 /// module headers; the grammar parser owns that responsibility.
-fn next_module_name(tokens: &[LexToken], start: usize) -> Option<usize> {
-    let mut index = start;
+fn next_module_name(tokens: &[LexToken], source: &str, start: usize) -> Option<usize> {
+    let is_identifier = |index: usize| {
+        tokens
+            .get(index)
+            .is_some_and(|token| token.kind == TokenKind::Identifier)
+    };
 
-    if tokens.get(index).is_some_and(|token| {
-        token.range.start < token.range.end
-            && matches!(
-                token.kind,
-                TokenKind::Identifier | TokenKind::Other
-            )
-            && matches!(
-                token.kind,
-                TokenKind::Identifier
-            )
-            && false
-    }) {
-        // Deliberately empty: lifetime keywords are recognized by spelling
-        // below, so no Rust identifier assumptions leak into the HDL parser.
+    if !is_identifier(start) {
+        return None;
     }
 
-    if let Some(token) = tokens.get(index) {
-        if token.kind == TokenKind::Identifier {
-            // A module lifetime keyword, when present, precedes the name.
-            // The source spelling is checked by the caller-independent
-            // lexical classification below.
-            index += 1;
-            if let Some(next) = tokens.get(index) {
-                if next.kind == TokenKind::Identifier {
-                    return Some(index);
-                }
-            }
-            return Some(index - 1);
-        }
-    }
+    // SystemVerilog allows `module static name` and `module automatic name`.
+    let is_lifetime = tokens
+        .get(start)
+        .and_then(|token| token.range.slice(source))
+        .is_some_and(|spelling| spelling == "static" || spelling == "automatic");
 
-    tokens.get(index).and_then(|token| {
-        (token.kind == TokenKind::Identifier).then_some(index)
-    })
+    if is_lifetime && is_identifier(start + 1) {
+        Some(start + 1)
+    } else {
+        Some(start)
+    }
 }
 
 /// Lex just enough of the source to identify module-boundary keywords safely.
@@ -614,9 +596,8 @@ fn next_module_name(tokens: &[LexToken], start: usize) -> Option<usize> {
 /// The scanner preserves byte ranges and does not tokenize expressions into a
 /// semantic representation. Comments and strings are skipped, while escaped
 /// identifiers are treated as opaque identifiers until terminating whitespace.
-fn lex_for_boundaries(
-    source: &str,
-) -> Result<(Vec<LexToken>, bool), VerilogError> {
+#[allow(clippy::too_many_lines, reason = "one branch per lexical form")]
+fn lex_for_boundaries(source: &str) -> Result<(Vec<LexToken>, bool), VerilogError> {
     let bytes = source.as_bytes();
     let mut tokens = Vec::new();
     let mut index = 0;
@@ -635,10 +616,7 @@ fn lex_for_boundaries(
         // Line comment: // ... newline
         if byte == b'/' && bytes.get(index + 1) == Some(&b'/') {
             index += 2;
-            while index < bytes.len()
-                && bytes[index] != b'\n'
-                && bytes[index] != b'\r'
-            {
+            while index < bytes.len() && bytes[index] != b'\n' && bytes[index] != b'\r' {
                 index += 1;
             }
             continue;
@@ -660,9 +638,7 @@ fn lex_for_boundaries(
             }
 
             if !closed {
-                return Err(VerilogError::UnterminatedBlockComment {
-                    offset: start,
-                });
+                return Err(VerilogError::UnterminatedBlockComment { offset: start });
             }
             continue;
         }
@@ -691,9 +667,7 @@ fn lex_for_boundaries(
             }
 
             if !closed {
-                return Err(VerilogError::UnterminatedString {
-                    offset: start,
-                });
+                return Err(VerilogError::UnterminatedString { offset: start });
             }
             continue;
         }
@@ -705,9 +679,7 @@ fn lex_for_boundaries(
             let start = index;
             index += 1;
 
-            while index < bytes.len()
-                && is_identifier_continue(bytes[index])
-            {
+            while index < bytes.len() && is_identifier_continue(bytes[index]) {
                 index += 1;
             }
 
@@ -741,9 +713,7 @@ fn lex_for_boundaries(
             let start = index;
             index += 1;
 
-            while index < bytes.len()
-                && is_identifier_continue(bytes[index])
-            {
+            while index < bytes.len() && is_identifier_continue(bytes[index]) {
                 index += 1;
             }
 
@@ -771,12 +741,13 @@ fn lex_for_boundaries(
         if byte.is_ascii() {
             index += 1;
         } else {
-            let tail = source.get(index..).ok_or(
-                VerilogError::InvalidSourceBoundary { offset: index },
-            )?;
-            let character = tail.chars().next().ok_or(
-                VerilogError::InvalidSourceBoundary { offset: index },
-            )?;
+            let tail = source
+                .get(index..)
+                .ok_or(VerilogError::InvalidSourceBoundary { offset: index })?;
+            let character = tail
+                .chars()
+                .next()
+                .ok_or(VerilogError::InvalidSourceBoundary { offset: index })?;
             index += character.len_utf8();
         }
 
@@ -789,11 +760,11 @@ fn lex_for_boundaries(
     Ok((tokens, has_directives))
 }
 
-fn is_identifier_start(byte: u8) -> bool {
+const fn is_identifier_start(byte: u8) -> bool {
     byte.is_ascii_alphabetic() || byte == b'_'
 }
 
-fn is_identifier_continue(byte: u8) -> bool {
+const fn is_identifier_continue(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$'
 }
 
@@ -814,11 +785,21 @@ mod tests {
         assert_eq!(document.modules.len(), 1);
         assert_eq!(document.modules[0].name, "counter");
         assert!(document.modules[0].is_closed());
-        assert_eq!(
-            document.module_source(&document.modules[0]),
-            Some(source)
-        );
+        assert_eq!(document.module_source(&document.modules[0]), Some(source));
         assert!(!document.has_structural_errors());
+    }
+
+    #[test]
+    fn module_lifetime_keyword_is_not_the_module_name() {
+        let document = scan("module automatic counter; endmodule");
+        assert_eq!(document.modules[0].name, "counter");
+
+        let document = scan("module static counter; endmodule");
+        assert_eq!(document.modules[0].name, "counter");
+
+        // Only the lifetime keywords are skipped.
+        let document = scan("module counter; endmodule");
+        assert_eq!(document.modules[0].name, "counter");
     }
 
     #[test]
@@ -853,18 +834,20 @@ mod tests {
 
         assert_eq!(document.modules.len(), 1);
         assert!(!document.modules[0].is_closed());
-        assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == VerilogDiagnosticCode::UnclosedModule
-        }));
+        assert!(document
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == VerilogDiagnosticCode::UnclosedModule }));
     }
 
     #[test]
     fn reports_unmatched_endmodule() {
         let document = scan("endmodule");
 
-        assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == VerilogDiagnosticCode::UnmatchedEndmodule
-        }));
+        assert!(document
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == VerilogDiagnosticCode::UnmatchedEndmodule }));
     }
 
     #[test]
@@ -874,18 +857,14 @@ mod tests {
 
         assert!(document.has_preprocessor_directives);
         assert!(document.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == VerilogDiagnosticCode::ConditionalCompilationPresent
+            diagnostic.code == VerilogDiagnosticCode::ConditionalCompilationPresent
         }));
     }
 
     #[test]
     fn rejects_unterminated_block_comments() {
-        let error = scan_verilog(
-            "module m; /* not closed",
-            &VerilogScanConfig::default(),
-        )
-        .expect_err("unterminated block comment must fail");
+        let error = scan_verilog("module m; /* not closed", &VerilogScanConfig::default())
+            .expect_err("unterminated block comment must fail");
 
         assert!(matches!(
             error,
@@ -901,10 +880,7 @@ mod tests {
         )
         .expect_err("unterminated string must fail");
 
-        assert!(matches!(
-            error,
-            VerilogError::UnterminatedString { .. }
-        ));
+        assert!(matches!(error, VerilogError::UnterminatedString { .. }));
     }
 
     #[test]
@@ -914,8 +890,7 @@ mod tests {
             ..VerilogScanConfig::default()
         };
 
-        let error = scan_verilog("module", &config)
-            .expect_err("source budget must be enforced");
+        let error = scan_verilog("module", &config).expect_err("source budget must be enforced");
 
         assert!(matches!(
             error,

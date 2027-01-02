@@ -166,7 +166,7 @@
 //!
 //! The canonical `Node` implementation follows this identity model.
 //!
-//! ## NodeKind extensibility
+//! ## `NodeKind` extensibility
 //!
 //! `NodeKind` is extensible and can distinguish native core nodes from
 //! namespaced extension nodes. The mutable visitor therefore does not define
@@ -602,9 +602,7 @@ impl VisitMutControl {
     pub const fn combine(self, other: Self) -> Self {
         match (self, other) {
             (Self::Stop, _) | (_, Self::Stop) => Self::Stop,
-            (Self::SkipChildren, _) | (_, Self::SkipChildren) => {
-                Self::SkipChildren
-            }
+            (Self::SkipChildren, _) | (_, Self::SkipChildren) => Self::SkipChildren,
             (Self::Continue, Self::Continue) => Self::Continue,
         }
     }
@@ -644,6 +642,10 @@ pub trait AstVisitorMut {
     /// Called once before traversal starts.
     ///
     /// The default implementation continues.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn start(&mut self) -> Result<VisitMutControl, Self::Error> {
         Ok(VisitMutControl::Continue)
@@ -655,6 +657,10 @@ pub trait AstVisitorMut {
     ///
     /// The node is mutable, so this is the primary hook for source-level
     /// mutation that must happen before child traversal.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn enter_node(
         &mut self,
@@ -667,6 +673,10 @@ pub trait AstVisitorMut {
     /// Called after the node's children have been processed.
     ///
     /// This is useful for post-order normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn leave_node(
         &mut self,
@@ -680,6 +690,10 @@ pub trait AstVisitorMut {
     ///
     /// A walker should not invoke this hook after an error unless that walker's
     /// documented contract explicitly provides transactional cleanup.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn finish(&mut self) -> Result<(), Self::Error> {
         Ok(())
@@ -689,6 +703,10 @@ pub trait AstVisitorMut {
     ///
     /// This is intentionally generic rather than exposing one method for every
     /// `CoreNodeKind`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn visit_core(
         &mut self,
@@ -702,6 +720,10 @@ pub trait AstVisitorMut {
     ///
     /// No quantum, HDL, AI, accelerator, vendor, or future-domain enumeration
     /// is present here.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn visit_extension(
         &mut self,
@@ -715,6 +737,10 @@ pub trait AstVisitorMut {
     /// `NodeKind`.
     ///
     /// This is the only classification logic owned by the visitor protocol.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn visit_node(
         &mut self,
@@ -741,11 +767,12 @@ pub trait AstVisitorMut {
     ///
     /// This can be used by resource-aware transformations without turning
     /// `depth` into a language-level restriction.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
-    fn observe_depth(
-        &mut self,
-        _depth: usize,
-    ) -> Result<VisitMutControl, Self::Error> {
+    fn observe_depth(&mut self, _depth: usize) -> Result<VisitMutControl, Self::Error> {
         Ok(VisitMutControl::Continue)
     }
 
@@ -762,6 +789,10 @@ pub trait AstVisitorMut {
     /// ```
     ///
     /// Child traversal is deliberately not performed here.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
     fn begin_node(
         &mut self,
@@ -790,12 +821,12 @@ pub trait AstVisitorMut {
     ///
     /// The caller must invoke this only after child traversal has completed or
     /// has intentionally been skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     #[inline]
-    fn end_node(
-        &mut self,
-        node: &mut Node,
-        depth: usize,
-    ) -> Result<VisitMutControl, Self::Error> {
+    fn end_node(&mut self, node: &mut Node, depth: usize) -> Result<VisitMutControl, Self::Error> {
         self.leave_node(node, depth)
     }
 
@@ -819,10 +850,7 @@ pub trait AstVisitorMut {
 
     /// Returns immutable node metadata.
     #[inline]
-    fn node_metadata<'a>(
-        &self,
-        node: &'a Node,
-    ) -> &'a NodeMetadata {
+    fn node_metadata<'a>(&self, node: &'a Node) -> &'a NodeMetadata {
         node.metadata()
     }
 
@@ -831,10 +859,7 @@ pub trait AstVisitorMut {
     /// This is intentionally exposed as metadata rather than requiring callers
     /// to know the internal representation of `Node`.
     #[inline]
-    fn node_metadata_mut<'a>(
-        &mut self,
-        node: &'a mut Node,
-    ) -> &'a mut NodeMetadata {
+    fn node_metadata_mut<'a>(&mut self, node: &'a mut Node) -> &'a mut NodeMetadata {
         node.metadata_mut()
     }
 }
@@ -856,13 +881,13 @@ impl<F> NodeCallbackVisitorMut<F> {
 
     /// Returns a shared reference to the callback.
     #[inline]
-    pub fn callback(&self) -> &F {
+    pub const fn callback(&self) -> &F {
         &self.callback
     }
 
     /// Returns mutable access to the callback.
     #[inline]
-    pub fn callback_mut(&mut self) -> &mut F {
+    pub const fn callback_mut(&mut self) -> &mut F {
         &mut self.callback
     }
 
@@ -901,6 +926,7 @@ pub struct StopStateMut {
 impl StopStateMut {
     /// Creates a non-stopped state.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self { stopped: false }
     }
@@ -930,7 +956,7 @@ impl StopStateMut {
 ///
 /// This helper deliberately does not introduce another AST abstraction.
 #[inline]
-pub fn canonical_node_mut<'a, T>(node: &'a mut T) -> &'a mut Node
+pub fn canonical_node_mut<T>(node: &mut T) -> &mut Node
 where
     T: AstNode + ?Sized,
 {
@@ -948,11 +974,12 @@ where
 ///
 /// `depth` is fixed to zero because this function is not a tree traversal.
 /// Callers performing actual traversal should use `walk.rs`.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 #[inline]
-pub fn visit_one_mut<T, V>(
-    node: &mut T,
-    visitor: &mut V,
-) -> Result<VisitMutControl, V::Error>
+pub fn visit_one_mut<T, V>(node: &mut T, visitor: &mut V) -> Result<VisitMutControl, V::Error>
 where
     T: AstNode + ?Sized,
     V: AstVisitorMut + ?Sized,
@@ -977,6 +1004,10 @@ where
 /// Visits one already-canonical mutable node without traversing children.
 ///
 /// This is the low-level entry point intended for `walk.rs`.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 #[inline]
 pub fn visit_canonical_node_mut<V>(
     node: &mut Node,
@@ -1035,10 +1066,7 @@ mod tests {
             Ok(VisitMutControl::Continue)
         }
 
-        fn observe_depth(
-            &mut self,
-            _depth: usize,
-        ) -> Result<VisitMutControl, Self::Error> {
+        fn observe_depth(&mut self, _depth: usize) -> Result<VisitMutControl, Self::Error> {
             self.events.push("depth");
             Ok(VisitMutControl::Continue)
         }
@@ -1110,14 +1138,12 @@ mod tests {
     #[test]
     fn skip_children_dominates_continue() {
         assert_eq!(
-            VisitMutControl::Continue
-                .combine(VisitMutControl::SkipChildren),
+            VisitMutControl::Continue.combine(VisitMutControl::SkipChildren),
             VisitMutControl::SkipChildren
         );
 
         assert_eq!(
-            VisitMutControl::SkipChildren
-                .combine(VisitMutControl::Continue),
+            VisitMutControl::SkipChildren.combine(VisitMutControl::Continue),
             VisitMutControl::SkipChildren
         );
     }
@@ -1126,30 +1152,24 @@ mod tests {
     fn canonical_node_mut_exposes_same_node() {
         let mut node = test_node();
 
+        let expected = node.clone();
         let canonical = canonical_node_mut(&mut node);
 
-        assert_eq!(canonical.id(), node.id());
-        assert_eq!(canonical.kind(), node.kind());
-        assert_eq!(canonical.span(), node.span());
+        assert_eq!(canonical.id(), expected.id());
+        assert_eq!(canonical.kind(), expected.kind());
+        assert_eq!(canonical.span(), expected.span());
     }
 
     #[test]
     fn callback_can_mutate_metadata() {
         let mut node = test_node();
 
-        let mut visitor =
-            NodeCallbackVisitorMut::new(|node: &mut Node| {
-                let _metadata = node.metadata_mut();
-                Ok::<VisitMutControl, ()>(
-                    VisitMutControl::Continue,
-                )
-            });
+        let mut visitor = NodeCallbackVisitorMut::new(|node: &mut Node| {
+            let _metadata = node.metadata_mut();
+            Ok::<VisitMutControl, ()>(VisitMutControl::Continue)
+        });
 
-        let result = visit_canonical_node_mut(
-            &mut node,
-            0,
-            &mut visitor,
-        );
+        let result = visit_canonical_node_mut(&mut node, 0, &mut visitor);
 
         assert_eq!(result, Ok(VisitMutControl::Continue));
     }
@@ -1158,18 +1178,11 @@ mod tests {
     fn callback_can_request_skip_children() {
         let mut node = test_node();
 
-        let mut visitor =
-            NodeCallbackVisitorMut::new(|_node: &mut Node| {
-                Ok::<VisitMutControl, ()>(
-                    VisitMutControl::SkipChildren,
-                )
-            });
+        let mut visitor = NodeCallbackVisitorMut::new(|_node: &mut Node| {
+            Ok::<VisitMutControl, ()>(VisitMutControl::SkipChildren)
+        });
 
-        let result = visit_canonical_node_mut(
-            &mut node,
-            0,
-            &mut visitor,
-        );
+        let result = visit_canonical_node_mut(&mut node, 0, &mut visitor);
 
         assert_eq!(result, Ok(VisitMutControl::SkipChildren));
     }
@@ -1178,18 +1191,11 @@ mod tests {
     fn callback_can_request_stop() {
         let mut node = test_node();
 
-        let mut visitor =
-            NodeCallbackVisitorMut::new(|_node: &mut Node| {
-                Ok::<VisitMutControl, ()>(
-                    VisitMutControl::Stop,
-                )
-            });
+        let mut visitor = NodeCallbackVisitorMut::new(|_node: &mut Node| {
+            Ok::<VisitMutControl, ()>(VisitMutControl::Stop)
+        });
 
-        let result = visit_canonical_node_mut(
-            &mut node,
-            0,
-            &mut visitor,
-        );
+        let result = visit_canonical_node_mut(&mut node, 0, &mut visitor);
 
         assert_eq!(result, Ok(VisitMutControl::Stop));
     }
@@ -1219,8 +1225,7 @@ mod tests {
         let original = node.clone();
         let mut visitor = Cancelled;
 
-        let result =
-            visit_canonical_node_mut(&mut node, 0, &mut visitor);
+        let result = visit_canonical_node_mut(&mut node, 0, &mut visitor);
 
         assert_eq!(result, Ok(VisitMutControl::Stop));
         assert_eq!(node, original);
@@ -1248,8 +1253,7 @@ mod tests {
         let mut node = test_node();
         let mut visitor = Failing;
 
-        let result =
-            visit_canonical_node_mut(&mut node, 0, &mut visitor);
+        let result = visit_canonical_node_mut(&mut node, 0, &mut visitor);
 
         assert_eq!(result, Err(TestError));
     }
@@ -1281,13 +1285,10 @@ mod tests {
 
     #[test]
     fn lifecycle_hooks_are_individually_callable() {
-        let mut visitor = RecordingVisitor;
+        let mut visitor = RecordingVisitor { events: Vec::new() };
         let mut node = test_node();
 
-        assert_eq!(
-            visitor.start(),
-            Ok(VisitMutControl::Continue)
-        );
+        assert_eq!(visitor.start(), Ok(VisitMutControl::Continue));
 
         assert_eq!(
             visitor.begin_node(&mut node, 0),
@@ -1303,14 +1304,7 @@ mod tests {
 
         assert_eq!(
             visitor.events,
-            vec![
-                "start",
-                "depth",
-                "enter",
-                "core",
-                "leave",
-                "finish"
-            ]
+            vec!["start", "depth", "enter", "core", "leave", "finish"]
         );
     }
 
@@ -1329,10 +1323,7 @@ mod tests {
                 assert_eq!(self.node_id(node), node.id());
                 assert_eq!(self.node_kind(node), node.kind());
                 assert_eq!(self.node_span(node), node.span());
-                assert_eq!(
-                    self.node_metadata(node),
-                    node.metadata()
-                );
+                assert_eq!(self.node_metadata(node), node.metadata());
 
                 let _metadata = self.node_metadata_mut(node);
 

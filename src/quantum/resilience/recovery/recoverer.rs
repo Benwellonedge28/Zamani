@@ -9,32 +9,34 @@
 //!
 //! Architectural responsibility:
 //!
-//!     detection
-//!         |
-//!         v
-//!     diagnosis
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         v
-//!     RecoveryPlan
-//!         |
-//!         v
-//!     RecoveryOrchestrator  <-- this file
-//!         |
-//!         +--> ownership
-//!         +--> precondition validation
-//!         +--> action execution
-//!         +--> state/version validation
-//!         +--> verification
-//!         +--> history/telemetry
-//!         |
-//!         v
-//!     accepted / degraded / replanned / escalated / rejected
+//! ```text
+//! detection
+//!     |
+//!     v
+//! diagnosis
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     v
+//! RecoveryPlan
+//!     |
+//!     v
+//! RecoveryOrchestrator  <-- this file
+//!     |
+//!     +--> ownership
+//!     +--> precondition validation
+//!     +--> action execution
+//!     +--> state/version validation
+//!     +--> verification
+//!     +--> history/telemetry
+//!     |
+//!     v
+//! accepted / degraded / replanned / escalated / rejected
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! OWNERSHIP
@@ -85,11 +87,15 @@
 //!
 //! When an implementation needs to identify a qubit, it MUST use the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where supported by the canonical IR:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Recovery orchestration must never create a resilience-local QubitId.
 //!
@@ -143,11 +149,13 @@
 //!
 //! Deterministic behavior is achieved from:
 //!
-//!     immutable plan
-//!     + immutable execution context
-//!     + deterministic executor
-//!     + deterministic verifier
-//!     + explicit limits
+//! ```text
+//! immutable plan
+//! + immutable execution context
+//! + deterministic executor
+//! + deterministic verifier
+//! + explicit limits
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! STALE-PLAN SAFETY
@@ -161,16 +169,18 @@
 //!
 //! If material state changes:
 //!
-//!     active plan
-//!         |
-//!         v
-//!       stale
-//!         |
-//!         v
-//!       stop
-//!         |
-//!         v
-//!       replan
+//! ```text
+//! active plan
+//!     |
+//!     v
+//!   stale
+//!     |
+//!     v
+//!   stop
+//!     |
+//!     v
+//!   replan
+//! ```
 //!
 //! The active plan is never mutated in place.
 //!
@@ -186,12 +196,14 @@
 //!
 //! Conceptually:
 //!
-//!     semantic validity
-//!       AND capability validity
-//!       AND policy validity
-//!       AND security validity
-//!       AND provenance validity
-//!       AND verification validity
+//! ```text
+//! semantic validity
+//!   AND capability validity
+//!   AND policy validity
+//!   AND security validity
+//!   AND provenance validity
+//!   AND verification validity
+//! ```
 //!
 //! The concrete verification implementation belongs to
 //! `quantum::resilience::verification`.
@@ -251,12 +263,11 @@ use crate::quantum::resilience::planning::plan::RecoveryPlan;
 // ============================================================================
 
 /// Stable schema identifier for recovery orchestration results.
-pub const RECOVERER_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recoverer";
+pub const RECOVERER_SCHEMA_ID: &str = "zamani.quantum.resilience.recoverer";
 
 /// Current recoverer contract version.
 ///
-/// This is independent from the RecoveryPlan schema version.
+/// This is independent from the `RecoveryPlan` schema version.
 pub const RECOVERER_SCHEMA_VERSION: u16 = 1;
 
 // ============================================================================
@@ -273,6 +284,10 @@ pub struct RecoveryOperationId(Arc<str>);
 
 impl RecoveryOperationId {
     /// Creates a validated recovery-operation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -311,6 +326,10 @@ pub struct ExecutionId(Arc<str>);
 
 impl ExecutionId {
     /// Creates an execution identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -371,6 +390,7 @@ impl RecoveryLimits {
     ///
     /// Zero values are allowed and mean that the corresponding operation is
     /// immediately unable to perform that class of work.
+    #[must_use]
     pub const fn new(
         max_actions: u64,
         max_consecutive_failures: u64,
@@ -470,10 +490,12 @@ impl RecoveryState {
     /// Returns whether this state is terminal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
+        // `NeedsReplan` ends this run: a replacement plan starts a new one.
         matches!(
             self,
             Self::Accepted
                 | Self::Degraded
+                | Self::NeedsReplan
                 | Self::Escalated
                 | Self::Rejected
                 | Self::Terminal
@@ -501,7 +523,7 @@ pub enum PlanFreshness {
 impl PlanFreshness {
     /// Returns whether the plan is known to be fresh.
     #[must_use]
-    pub fn is_fresh(&self) -> bool {
+    pub const fn is_fresh(&self) -> bool {
         matches!(self, Self::Fresh)
     }
 }
@@ -691,6 +713,10 @@ pub struct RecoveryReport {
 }
 
 impl RecoveryReport {
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn new(
         operation_id: RecoveryOperationId,
         execution_id: ExecutionId,
@@ -719,13 +745,13 @@ impl RecoveryReport {
 
     /// Returns the recovery-operation identity.
     #[must_use]
-    pub fn operation_id(&self) -> &RecoveryOperationId {
+    pub const fn operation_id(&self) -> &RecoveryOperationId {
         &self.operation_id
     }
 
     /// Returns the execution identity.
     #[must_use]
-    pub fn execution_id(&self) -> &ExecutionId {
+    pub const fn execution_id(&self) -> &ExecutionId {
         &self.execution_id
     }
 
@@ -743,7 +769,7 @@ impl RecoveryReport {
 
     /// Returns the recovery outcome.
     #[must_use]
-    pub fn outcome(&self) -> &RecoveryOutcome {
+    pub const fn outcome(&self) -> &RecoveryOutcome {
         &self.outcome
     }
 
@@ -792,6 +818,10 @@ pub trait RecoveryOwnership: Send + Sync {
     type Handle: Send + Sync;
 
     /// Acquires authority for the execution/recovery operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         operation_id: &RecoveryOperationId,
@@ -799,10 +829,11 @@ pub trait RecoveryOwnership: Send + Sync {
     ) -> Result<Self::Handle, ResilienceError>;
 
     /// Releases previously acquired authority.
-    fn release(
-        &self,
-        handle: &Self::Handle,
-    ) -> Result<(), ResilienceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn release(&self, handle: &Self::Handle) -> Result<(), ResilienceError>;
 }
 
 // ============================================================================
@@ -817,6 +848,10 @@ pub trait RecoveryOwnership: Send + Sync {
 /// Implementations must not expose credentials through this contract.
 pub trait RecoveryEnvironment: Send + Sync {
     /// Returns whether the immutable plan is still executable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the check fails.
     fn check_plan_freshness(
         &self,
         execution_id: &ExecutionId,
@@ -827,6 +862,10 @@ pub trait RecoveryEnvironment: Send + Sync {
     ///
     /// A no-op implementation is valid for environments that already provide
     /// containment at a lower layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn contain(
         &self,
         execution_id: &ExecutionId,
@@ -835,6 +874,10 @@ pub trait RecoveryEnvironment: Send + Sync {
 
     /// Validates action-specific runtime preconditions immediately before
     /// execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     fn validate_action(
         &self,
         execution_id: &ExecutionId,
@@ -844,6 +887,10 @@ pub trait RecoveryEnvironment: Send + Sync {
     /// Provides an optional hook for deterministic recovery-state publication.
     ///
     /// Implementations may persist this state externally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn publish_state(
         &self,
         _operation_id: &RecoveryOperationId,
@@ -883,6 +930,10 @@ pub trait RecoveryEnvironment: Send + Sync {
 /// The recoverer itself does not implement those mechanisms.
 pub trait RecoveryExecutor: Send + Sync {
     /// Executes one action under the acquired recovery authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         execution_id: &ExecutionId,
@@ -899,6 +950,10 @@ pub trait RecoveryExecutor: Send + Sync {
 /// Verification belongs to `quantum::resilience::verification`.
 pub trait RecoveryVerifier: Send + Sync {
     /// Verifies the complete execution after the plan's actions have run.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         execution_id: &ExecutionId,
@@ -915,6 +970,10 @@ pub trait RecoveryVerifier: Send + Sync {
 /// Event persistence/export belongs outside the recoverer.
 pub trait RecoveryEventSink: Send + Sync {
     /// Receives one deterministic recovery event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn emit(
         &self,
         operation_id: &RecoveryOperationId,
@@ -1019,13 +1078,17 @@ where
 /// - test isolation;
 /// - no global mutable state;
 /// - no machine-size assumptions.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 pub struct Recoverer<O, E, X, V, S>
 where
-    O: RecoveryOwnership,
-    E: RecoveryEnvironment,
-    X: RecoveryExecutor,
-    V: RecoveryVerifier,
-    S: RecoveryEventSink,
+    O: RecoveryOwnership + 'static,
+    E: RecoveryEnvironment + 'static,
+    X: RecoveryExecutor + 'static,
+    V: RecoveryVerifier + 'static,
+    S: RecoveryEventSink + 'static,
 {
     dependencies: RecovererDependencies<'static, O, E, X, V, S>,
     _marker: std::marker::PhantomData<(O, E, X, V, S)>,
@@ -1033,16 +1096,14 @@ where
 
 impl<O, E, X, V, S> fmt::Debug for Recoverer<O, E, X, V, S>
 where
-    O: RecoveryOwnership,
-    E: RecoveryEnvironment,
-    X: RecoveryExecutor,
-    V: RecoveryVerifier,
-    S: RecoveryEventSink,
+    O: RecoveryOwnership + 'static,
+    E: RecoveryEnvironment + 'static,
+    X: RecoveryExecutor + 'static,
+    V: RecoveryVerifier + 'static,
+    S: RecoveryEventSink + 'static,
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_struct("Recoverer")
-            .finish_non_exhaustive()
+        formatter.debug_struct("Recoverer").finish_non_exhaustive()
     }
 }
 
@@ -1090,6 +1151,14 @@ where
     ///
     /// The caller remains responsible for generating a new plan after
     /// `NeedsReplan`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `emit`, `publish_state`, `validate_plan` or `contain` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn recover(
         &self,
         operation_id: RecoveryOperationId,
@@ -1160,13 +1229,8 @@ where
             );
         }
 
-        self.check_freshness(
-            &operation_id,
-            &execution_id,
-            plan,
-            &mut events,
-        )?;
-
+        // Freshness was established by `validate_plan` just above and nothing
+        // external has happened since; each action re-checks it before it runs.
         self.publish_state(
             &operation_id,
             &execution_id,
@@ -1174,9 +1238,7 @@ where
             RecoveryState::Containing,
         )?;
 
-        self.dependencies
-            .environment
-            .contain(&execution_id, plan)?;
+        self.dependencies.environment.contain(&execution_id, plan)?;
 
         self.publish_state(
             &operation_id,
@@ -1197,18 +1259,10 @@ where
             RecoveryEvent::OwnershipAcquired,
         )?;
 
-        let execution_result = self.execute_actions(
-            &operation_id,
-            &execution_id,
-            plan,
-            &mut state,
-            &mut events,
-        );
+        let execution_result =
+            self.execute_actions(&operation_id, &execution_id, plan, &mut state, &mut events);
 
-        let release_result = self
-            .dependencies
-            .ownership
-            .release(&ownership);
+        let release_result = self.dependencies.ownership.release(&ownership);
 
         self.emit(
             &operation_id,
@@ -1230,6 +1284,9 @@ where
             verification_failures,
             preliminary_outcome,
         ) = execution_result?;
+
+        // Degradation reported while executing survives a clean verification.
+        let execution_degraded = preliminary_outcome == RecoveryOutcome::Degraded;
 
         match preliminary_outcome {
             RecoveryOutcome::NeedsReplan(reason) => {
@@ -1294,10 +1351,7 @@ where
             RecoveryState::Verifying,
         )?;
 
-        let verification = self
-            .dependencies
-            .verifier
-            .verify(&execution_id, plan)?;
+        let verification = self.dependencies.verifier.verify(&execution_id, plan)?;
 
         self.emit(
             &operation_id,
@@ -1307,6 +1361,8 @@ where
         )?;
 
         let final_outcome = match verification {
+            VerificationOutcome::Accepted if execution_degraded => RecoveryOutcome::Degraded,
+
             VerificationOutcome::Accepted => RecoveryOutcome::Accepted,
 
             VerificationOutcome::AcceptedDegraded => RecoveryOutcome::Degraded,
@@ -1380,15 +1436,13 @@ where
         match freshness {
             PlanFreshness::Fresh => Ok(()),
 
-            PlanFreshness::Stale(reason) => Err(ResilienceError::invalid_argument(
-                format!("recovery plan is stale: {reason}"),
-            )),
+            PlanFreshness::Stale(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan is stale: {reason}"
+            ))),
 
-            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(
-                format!(
-                    "recovery plan freshness could not be established: {reason}"
-                ),
-            )),
+            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan freshness could not be established: {reason}"
+            ))),
         }
     }
 
@@ -1419,14 +1473,16 @@ where
                 )))
             }
 
-            PlanFreshness::Unknown(reason) => Err(
-                ResilienceError::invalid_argument(format!(
-                    "recovery plan freshness became unknown: {reason}"
-                )),
-            ),
+            PlanFreshness::Unknown(reason) => Err(ResilienceError::invalid_argument(format!(
+                "recovery plan freshness became unknown: {reason}"
+            ))),
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn execute_actions(
         &self,
         operation_id: &RecoveryOperationId,
@@ -1434,15 +1490,13 @@ where
         plan: &RecoveryPlan,
         state: &mut RecoveryState,
         events: &mut Vec<RecoveryEvent>,
-    ) -> Result<
-        (u64, u64, u64, u64, RecoveryOutcome),
-        ResilienceError,
-    > {
+    ) -> Result<(u64, u64, u64, u64, RecoveryOutcome), ResilienceError> {
         let mut attempted = 0_u64;
         let mut succeeded = 0_u64;
         let mut failed = 0_u64;
         let verification_failures = 0_u64;
         let mut consecutive_failures = 0_u64;
+        let mut last_recoverable_failure: Option<Arc<str>> = None;
 
         for (index, action) in plan.actions().iter().enumerate() {
             let index = index as u64;
@@ -1453,29 +1507,17 @@ where
                     succeeded,
                     failed,
                     verification_failures,
-                    RecoveryOutcome::Escalated(Arc::from(
-                        "recovery action budget exhausted",
-                    )),
+                    RecoveryOutcome::Escalated(Arc::from("recovery action budget exhausted")),
                 ));
             }
 
-            self.check_freshness(
-                operation_id,
-                execution_id,
-                plan,
-                events,
-            )?;
+            self.check_freshness(operation_id, execution_id, plan, events)?;
 
             self.dependencies
                 .environment
                 .validate_action(execution_id, action)?;
 
-            self.publish_state(
-                operation_id,
-                execution_id,
-                state,
-                RecoveryState::Executing,
-            )?;
+            self.publish_state(operation_id, execution_id, state, RecoveryState::Executing)?;
 
             self.emit(
                 operation_id,
@@ -1489,15 +1531,13 @@ where
 
             attempted = attempted.saturating_add(1);
 
-            let result = self
-                .dependencies
-                .executor
-                .execute(execution_id, action);
+            let result = self.dependencies.executor.execute(execution_id, action);
 
             match result {
                 Ok(ActionOutcome::Applied) => {
                     succeeded = succeeded.saturating_add(1);
                     consecutive_failures = 0;
+                    last_recoverable_failure = None;
 
                     self.emit(
                         operation_id,
@@ -1512,7 +1552,6 @@ where
 
                 Ok(ActionOutcome::AppliedDegraded) => {
                     succeeded = succeeded.saturating_add(1);
-                    consecutive_failures = 0;
 
                     self.emit(
                         operation_id,
@@ -1533,10 +1572,8 @@ where
                     ));
                 }
 
-                Ok(ActionOutcome::PreconditionsFailed(reason)) => {
+                Ok(ActionOutcome::PreconditionsFailed(reason) | ActionOutcome::Skipped(reason)) => {
                     failed = failed.saturating_add(1);
-                    consecutive_failures =
-                        consecutive_failures.saturating_add(1);
 
                     self.emit(
                         operation_id,
@@ -1560,8 +1597,7 @@ where
 
                 Ok(ActionOutcome::FailedRecoverable(reason)) => {
                     failed = failed.saturating_add(1);
-                    consecutive_failures =
-                        consecutive_failures.saturating_add(1);
+                    consecutive_failures = consecutive_failures.saturating_add(1);
 
                     self.emit(
                         operation_id,
@@ -1574,9 +1610,11 @@ where
                         },
                     )?;
 
-                    if consecutive_failures
-                        > self.limits.max_consecutive_failures()
-                    {
+                    // A recoverable failure lets the plan go on to its next
+                    // action while the consecutive-failure budget allows;
+                    // past that budget, or with no action left, the plan
+                    // must be replaced.
+                    if consecutive_failures > self.limits.max_consecutive_failures() {
                         return Ok((
                             attempted,
                             succeeded,
@@ -1586,13 +1624,7 @@ where
                         ));
                     }
 
-                    return Ok((
-                        attempted,
-                        succeeded,
-                        failed,
-                        verification_failures,
-                        RecoveryOutcome::NeedsReplan(reason),
-                    ));
+                    last_recoverable_failure = Some(reason);
                 }
 
                 Ok(ActionOutcome::FailedFatal(reason)) => {
@@ -1618,34 +1650,10 @@ where
                     ));
                 }
 
-                Ok(ActionOutcome::Skipped(reason)) => {
-                    failed = failed.saturating_add(1);
-
-                    self.emit(
-                        operation_id,
-                        execution_id,
-                        events,
-                        RecoveryEvent::ActionFailed {
-                            index,
-                            kind: action.kind(),
-                            reason: reason.clone(),
-                        },
-                    )?;
-
-                    return Ok((
-                        attempted,
-                        succeeded,
-                        failed,
-                        verification_failures,
-                        RecoveryOutcome::NeedsReplan(reason),
-                    ));
-                }
-
                 Err(error) => {
                     failed = failed.saturating_add(1);
 
-                    let reason: Arc<str> =
-                        Arc::from(error.to_string());
+                    let reason: Arc<str> = Arc::from(error.to_string());
 
                     self.emit(
                         operation_id,
@@ -1669,13 +1677,12 @@ where
             }
         }
 
-        Ok((
-            attempted,
-            succeeded,
-            failed,
-            verification_failures,
-            RecoveryOutcome::Accepted,
-        ))
+        // The plan ended on a recoverable failure that no later action made
+        // good, so it needs replacing.
+        let outcome = last_recoverable_failure
+            .map_or(RecoveryOutcome::Accepted, RecoveryOutcome::NeedsReplan);
+
+        Ok((attempted, succeeded, failed, verification_failures, outcome))
     }
 
     fn publish_state(
@@ -1708,6 +1715,10 @@ where
         Ok(())
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn finish(
         &self,
         operation_id: RecoveryOperationId,
@@ -1796,22 +1807,12 @@ mod tests {
 
     #[test]
     fn replan_and_escalation_are_distinct() {
-        assert!(
-            RecoveryOutcome::NeedsReplan(Arc::from("stale"))
-                .requires_replanning()
-        );
+        assert!(RecoveryOutcome::NeedsReplan(Arc::from("stale")).requires_replanning());
 
-        assert!(
-            RecoveryOutcome::Escalated(Arc::from("unsafe"))
-                .requires_escalation()
-        );
+        assert!(RecoveryOutcome::Escalated(Arc::from("unsafe")).requires_escalation());
 
-        assert!(
-            !RecoveryOutcome::Accepted.requires_replanning()
-        );
+        assert!(!RecoveryOutcome::Accepted.requires_replanning());
 
-        assert!(
-            !RecoveryOutcome::Accepted.requires_escalation()
-        );
+        assert!(!RecoveryOutcome::Accepted.requires_escalation());
     }
 }

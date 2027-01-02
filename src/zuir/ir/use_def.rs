@@ -116,20 +116,13 @@ pub enum UseSite {
     },
 
     /// A returned value.
-    ReturnValue {
-        block: BlockId,
-        value_index: usize,
-    },
+    ReturnValue { block: BlockId, value_index: usize },
 
     /// A conditional branch condition.
-    BranchCondition {
-        block: BlockId,
-    },
+    BranchCondition { block: BlockId },
 
     /// A switch selector.
-    SwitchSelector {
-        block: BlockId,
-    },
+    SwitchSelector { block: BlockId },
 
     /// An argument passed over a control-flow edge.
     ///
@@ -212,9 +205,7 @@ pub enum UseDefError {
     InconsistentUseKey(ValueId),
 
     /// Memory reservation for a use list failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// The total use count cannot fit in `usize`.
     CountOverflow,
@@ -237,10 +228,9 @@ impl fmt::Display for UseDefError {
             Self::DuplicateBlock(id) => {
                 write!(f, "duplicate block identity {id}")
             }
-            Self::MissingOperationReference { block, operation } => write!(
-                f,
-                "block {block} references missing operation {operation}"
-            ),
+            Self::MissingOperationReference { block, operation } => {
+                write!(f, "block {block} references missing operation {operation}")
+            }
             Self::OperationInMultipleBlocks {
                 operation,
                 first,
@@ -261,9 +251,7 @@ impl fmt::Display for UseDefError {
             Self::AllocationFailure { collection } => {
                 write!(f, "unable to reserve memory for {collection}")
             }
-            Self::CountOverflow => {
-                f.write_str("total use count exceeds the usize range")
-            }
+            Self::CountOverflow => f.write_str("total use count exceeds the usize range"),
         }
     }
 }
@@ -302,13 +290,13 @@ impl UseDefIndex {
     ///
     /// The whole-IR verifier must separately check dominance, types, scope,
     /// ownership, effects, and dialect-specific invariants.
-    pub fn build(
-        blocks: &[ZuirBlock],
-        operations: &[ZuirOperation],
-    ) -> UseDefResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a block identity occurs more than once; an operation identity occurs more than once; a block references an operation absent from the supplied collection; one operation is assigned to multiple blocks; or when `define`, `index_terminator_uses`, `record_use` or `verify_internal_consistency` fails.
+    pub fn build(blocks: &[ZuirBlock], operations: &[ZuirOperation]) -> UseDefResult<Self> {
         let mut index = Self::new();
-        let mut operations_by_id: BTreeMap<OperationId, &ZuirOperation> =
-            BTreeMap::new();
+        let mut operations_by_id: BTreeMap<OperationId, &ZuirOperation> = BTreeMap::new();
 
         // Register blocks and their arguments.
         for block in blocks {
@@ -373,11 +361,7 @@ impl UseDefIndex {
                 operation_owners.insert(*operation_id, block.id());
             }
 
-            Self::index_terminator_uses(
-                &mut index,
-                block.id(),
-                block.terminator(),
-            )?;
+            Self::index_terminator_uses(&mut index, block.id(), block.terminator())?;
         }
 
         // Index operands after all operation and block definitions have been
@@ -402,12 +386,11 @@ impl UseDefIndex {
     ///
     /// Use this for function parameters or other definitions outside the
     /// block/operation collections passed to `build()`.
-    pub fn define(
-        &mut self,
-        value: ValueId,
-        ty: TypeId,
-        kind: DefinitionKind,
-    ) -> UseDefResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a value has more than one definition.
+    pub fn define(&mut self, value: ValueId, ty: TypeId, kind: DefinitionKind) -> UseDefResult<()> {
         if let Some(existing) = self.definitions.get(&value) {
             return Err(UseDefError::DuplicateDefinition {
                 value,
@@ -416,10 +399,8 @@ impl UseDefIndex {
             });
         }
 
-        self.definitions.insert(
-            value,
-            ValueDefinition { value, ty, kind },
-        );
+        self.definitions
+            .insert(value, ValueDefinition { value, ty, kind });
 
         Ok(())
     }
@@ -428,6 +409,10 @@ impl UseDefIndex {
     ///
     /// A use can be recorded before its definition; call `verify_resolved()`
     /// after all definitions in the scope have been registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: memory reservation for a use list failed; or when `try_reserve` fails.
     pub fn record_use(&mut self, value_use: ValueUse) -> UseDefResult<()> {
         let value = value_use.value();
 
@@ -435,11 +420,10 @@ impl UseDefIndex {
             Entry::Occupied(mut entry) => {
                 let uses = entry.get_mut();
 
-                uses.try_reserve(1).map_err(|_| {
-                    UseDefError::AllocationFailure {
+                uses.try_reserve(1)
+                    .map_err(|_| UseDefError::AllocationFailure {
                         collection: "value use list",
-                    }
-                })?;
+                    })?;
 
                 let position = uses
                     .binary_search_by(|existing| existing.site.cmp(value_use.site()))
@@ -450,11 +434,10 @@ impl UseDefIndex {
             Entry::Vacant(entry) => {
                 let mut uses = Vec::new();
 
-                uses.try_reserve(1).map_err(|_| {
-                    UseDefError::AllocationFailure {
+                uses.try_reserve(1)
+                    .map_err(|_| UseDefError::AllocationFailure {
                         collection: "value use list",
-                    }
-                })?;
+                    })?;
 
                 uses.push(value_use);
                 entry.insert(uses);
@@ -477,9 +460,7 @@ impl UseDefIndex {
     }
 
     /// Iterate through definitions in `ValueId` order.
-    pub fn definitions(
-        &self,
-    ) -> impl Iterator<Item = (&ValueId, &ValueDefinition)> {
+    pub fn definitions(&self) -> impl Iterator<Item = (&ValueId, &ValueDefinition)> {
         self.definitions.iter()
     }
 
@@ -508,6 +489,18 @@ impl UseDefIndex {
             .try_fold(0usize, |total, uses| total.checked_add(uses.len()))
     }
 
+    /// Whether `operation` is one of the indexed operations.
+    #[must_use]
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
+        self.operation_ids.contains(&operation)
+    }
+
+    /// Whether `block` is one of the indexed blocks.
+    #[must_use]
+    pub fn contains_block(&self, block: BlockId) -> bool {
+        self.block_ids.contains(&block)
+    }
+
     /// Number of distinct indexed operation identities.
     #[must_use]
     pub fn operation_count(&self) -> usize {
@@ -524,6 +517,10 @@ impl UseDefIndex {
     ///
     /// Call only after the enclosing scope has registered all externally
     /// owned definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a use refers to a value without an indexed definition; or when `verify_internal_consistency` fails.
     pub fn verify_resolved(&self) -> UseDefResult<()> {
         self.verify_internal_consistency()?;
 
@@ -540,6 +537,10 @@ impl UseDefIndex {
     ///
     /// This does not verify the underlying IR's dominance, types, or control
     /// flow. It only verifies the index representation itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`UseDefError`] in these cases: a definition map key disagrees with the stored definition; a use map key disagrees with the recorded use value.
     pub fn verify_internal_consistency(&self) -> UseDefResult<()> {
         for (key, definition) in &self.definitions {
             if *key != definition.value {
@@ -594,12 +595,7 @@ impl UseDefIndex {
             }
 
             BlockTerminator::Branch { successor } => {
-                Self::index_successor_uses(
-                    index,
-                    block,
-                    0,
-                    successor.arguments(),
-                )?;
+                Self::index_successor_uses(index, block, 0, successor.arguments())?;
             }
 
             BlockTerminator::ConditionalBranch {
@@ -612,19 +608,9 @@ impl UseDefIndex {
                     UseSite::BranchCondition { block },
                 ))?;
 
-                Self::index_successor_uses(
-                    index,
-                    block,
-                    0,
-                    then_successor.arguments(),
-                )?;
+                Self::index_successor_uses(index, block, 0, then_successor.arguments())?;
 
-                Self::index_successor_uses(
-                    index,
-                    block,
-                    1,
-                    else_successor.arguments(),
-                )?;
+                Self::index_successor_uses(index, block, 1, else_successor.arguments())?;
             }
 
             BlockTerminator::Switch {
@@ -632,17 +618,9 @@ impl UseDefIndex {
                 default_successor,
                 cases,
             } => {
-                index.record_use(ValueUse::new(
-                    *selector,
-                    UseSite::SwitchSelector { block },
-                ))?;
+                index.record_use(ValueUse::new(*selector, UseSite::SwitchSelector { block }))?;
 
-                Self::index_successor_uses(
-                    index,
-                    block,
-                    0,
-                    default_successor.arguments(),
-                )?;
+                Self::index_successor_uses(index, block, 0, default_successor.arguments())?;
 
                 for (case_index, case) in cases.iter().enumerate() {
                     let successor_index = case_index

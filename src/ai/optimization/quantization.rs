@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -114,34 +113,18 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiResult};
 
-use crate::ai::requirements::{
-    NumericalFormat,
-    RequirementKey,
-};
+use crate::ai::requirements::{NumericalFormat, RequirementKey};
 
 use crate::ai::tensor::dtypes::{
-    DType,
-    IntegerSignedness,
-    QuantizationScale,
-    QuantizationZeroPoint,
+    DType, IntegerSignedness, QuantizationScale, QuantizationZeroPoint,
 };
 
 use crate::ai::optimization::precision::{
-    OverflowPolicy,
-    PrecisionFormat,
-    PrecisionTransformation,
-    PrecisionTransformationKind,
-    RoundingPolicy,
-    SpecialValuePolicy,
-    UnderflowPolicy,
+    OverflowPolicy, PrecisionFormat, PrecisionTransformation, PrecisionTransformationKind,
+    RoundingPolicy, SpecialValuePolicy, UnderflowPolicy,
 };
-
 
 // ============================================================================
 // IDENTITIES
@@ -170,7 +153,6 @@ impl fmt::Display for QuantizationId {
         write!(f, "{}", self.0)
     }
 }
-
 
 // ============================================================================
 // SCHEME
@@ -229,13 +211,9 @@ impl QuantizationScheme {
     /// Returns whether the scheme requires external semantic validation.
     #[must_use]
     pub const fn requires_extension_validation(&self) -> bool {
-        matches!(
-            self,
-            Self::Custom { .. } | Self::Logarithmic { .. }
-        )
+        matches!(self, Self::Custom { .. } | Self::Logarithmic { .. })
     }
 }
-
 
 // ============================================================================
 // GRANULARITY
@@ -279,9 +257,7 @@ impl QuantizationGranularity {
         match self {
             Self::PerTensor | Self::PerElement => Ok(()),
 
-            Self::PerAxis { axis } => {
-                validate_text(axis, "quantization axis")
-            }
+            Self::PerAxis { axis } => validate_text(axis, "quantization axis"),
 
             Self::PerGroup { .. } | Self::Custom { .. } => Ok(()),
         }
@@ -293,7 +269,6 @@ impl QuantizationGranularity {
         matches!(self, Self::Custom { .. })
     }
 }
-
 
 // ============================================================================
 // EXACT DECIMAL VALUE
@@ -397,29 +372,21 @@ fn validate_decimal(value: &str) -> AiResult<()> {
         ));
     }
 
-    if index < bytes.len()
-        && matches!(bytes[index], b'e' | b'E')
-    {
+    if index < bytes.len() && matches!(bytes[index], b'e' | b'E') {
         index += 1;
 
-        if index < bytes.len()
-            && matches!(bytes[index], b'+' | b'-')
-        {
+        if index < bytes.len() && matches!(bytes[index], b'+' | b'-') {
             index += 1;
         }
 
         let exponent_start = index;
 
-        while index < bytes.len()
-            && bytes[index].is_ascii_digit()
-        {
+        while index < bytes.len() && bytes[index].is_ascii_digit() {
             index += 1;
         }
 
         if exponent_start == index {
-            return Err(quantization_error(
-                "Decimal exponent must contain digits.",
-            ));
+            return Err(quantization_error("Decimal exponent must contain digits."));
         }
     }
 
@@ -441,11 +408,10 @@ fn decimal_is_positive_nonzero(value: &str) -> bool {
         .split_once(['e', 'E'])
         .map_or(value, |(mantissa, _)| mantissa);
 
-    mantissa.bytes().any(|byte| {
-        byte.is_ascii_digit() && byte != b'0'
-    })
+    mantissa
+        .bytes()
+        .any(|byte| byte.is_ascii_digit() && byte != b'0')
 }
-
 
 // ============================================================================
 // ZERO POINT
@@ -501,28 +467,19 @@ impl ZeroPoint {
     /// Returns whether the zero point requires external resolution.
     #[must_use]
     pub const fn requires_external_resolution(&self) -> bool {
-        matches!(
-            self,
-            Self::Calibrated | Self::ProviderDefined { .. }
-        )
+        matches!(self, Self::Calibrated | Self::ProviderDefined { .. })
     }
 }
 
 fn validate_integer(value: &str) -> AiResult<()> {
     if value.is_empty() {
-        return Err(quantization_error(
-            "Zero-point integer cannot be empty.",
-        ));
+        return Err(quantization_error("Zero-point integer cannot be empty."));
     }
 
     let bytes = value.as_bytes();
-    let start = usize::from(
-        matches!(bytes.first(), Some(b'+') | Some(b'-')),
-    );
+    let start = usize::from(matches!(bytes.first(), Some(b'+') | Some(b'-')));
 
-    if start == bytes.len()
-        || !bytes[start..].iter().all(u8::is_ascii_digit)
-    {
+    if start == bytes.len() || !bytes[start..].iter().all(u8::is_ascii_digit) {
         return Err(quantization_error(
             "Zero point must be a valid signed decimal integer.",
         ));
@@ -530,7 +487,6 @@ fn validate_integer(value: &str) -> AiResult<()> {
 
     Ok(())
 }
-
 
 // ============================================================================
 // CALIBRATION METHOD
@@ -555,7 +511,6 @@ impl CalibrationMethod {
         &self.identity
     }
 }
-
 
 // ============================================================================
 // CALIBRATION SOURCE
@@ -600,19 +555,14 @@ impl CalibrationSource {
     /// Validates source metadata.
     pub fn validate(&self) -> AiResult<()> {
         match self {
-            Self::Dataset { version, .. } => {
-                validate_text(version, "dataset version")
-            }
+            Self::Dataset { version, .. } => validate_text(version, "dataset version"),
 
-            Self::Stream { window, .. } => {
-                validate_text(window, "stream window")
-            }
+            Self::Stream { window, .. } => validate_text(window, "stream window"),
 
             Self::External { .. } | Self::Provider { .. } => Ok(()),
         }
     }
 }
-
 
 // ============================================================================
 // CALIBRATION STATUS
@@ -636,7 +586,6 @@ pub enum CalibrationStatus {
     /// Calibration validity is unknown.
     Unknown,
 }
-
 
 // ============================================================================
 // CALIBRATION EVIDENCE
@@ -671,25 +620,17 @@ impl CalibrationEvidence {
 
         let result_reference = result_reference.into();
 
-        validate_text(
-            &result_reference,
-            "calibration result reference",
-        )?;
+        validate_text(&result_reference, "calibration result reference")?;
 
         let mut references = BTreeSet::new();
 
         for reference in validation_references {
-            validate_text(
-                &reference,
-                "calibration validation reference",
-            )?;
+            validate_text(&reference, "calibration validation reference")?;
 
             references.insert(reference);
         }
 
-        if status == CalibrationStatus::Verified
-            && references.is_empty()
-        {
+        if status == CalibrationStatus::Verified && references.is_empty() {
             return Err(quantization_error(
                 "Verified calibration requires validation evidence.",
             ));
@@ -748,7 +689,6 @@ impl CalibrationEvidence {
     }
 }
 
-
 // ============================================================================
 // CALIBRATION REQUIREMENT
 // ============================================================================
@@ -769,7 +709,6 @@ pub enum CalibrationRequirement {
         provider: RequirementKey,
     },
 }
-
 
 // ============================================================================
 // QUANTIZATION PARAMETERS
@@ -826,7 +765,6 @@ impl QuantizationParameters {
     }
 }
 
-
 // ============================================================================
 // PER-SCOPE PARAMETERS
 // ============================================================================
@@ -841,14 +779,8 @@ pub struct ScopedQuantizationParameters {
 impl ScopedQuantizationParameters {
     /// Creates scoped parameters.
     #[must_use]
-    pub fn new(
-        scope: RequirementKey,
-        parameters: QuantizationParameters,
-    ) -> Self {
-        Self {
-            scope,
-            parameters,
-        }
+    pub fn new(scope: RequirementKey, parameters: QuantizationParameters) -> Self {
+        Self { scope, parameters }
     }
 
     /// Returns the scope identity.
@@ -863,7 +795,6 @@ impl ScopedQuantizationParameters {
         &self.parameters
     }
 }
-
 
 // ============================================================================
 // PARAMETER SET
@@ -907,16 +838,12 @@ impl QuantizationParameterSet {
     }
 
     /// Creates a global parameter set.
-    pub fn global(
-        parameters: QuantizationParameters,
-    ) -> AiResult<Self> {
+    pub fn global(parameters: QuantizationParameters) -> AiResult<Self> {
         Self::new(Some(parameters), Vec::new())
     }
 
     /// Creates a scoped parameter set.
-    pub fn scoped(
-        parameters: Vec<ScopedQuantizationParameters>,
-    ) -> AiResult<Self> {
+    pub fn scoped(parameters: Vec<ScopedQuantizationParameters>) -> AiResult<Self> {
         Self::new(None, parameters)
     }
 
@@ -938,7 +865,6 @@ impl QuantizationParameterSet {
         self.global.is_some()
     }
 }
-
 
 // ============================================================================
 // QUANTIZATION SPECIFICATION
@@ -993,10 +919,8 @@ impl QuantizationSpec {
             ));
         }
 
-        if matches!(
-            calibration_requirement,
-            CalibrationRequirement::Required
-        ) && calibration_evidence.is_none()
+        if matches!(calibration_requirement, CalibrationRequirement::Required)
+            && calibration_evidence.is_none()
         {
             return Err(quantization_error(
                 "Required calibration evidence was not supplied.",
@@ -1004,10 +928,7 @@ impl QuantizationSpec {
         }
 
         if let Some(parameters) = &parameters {
-            validate_parameter_granularity(
-                &granularity,
-                parameters,
-            )?;
+            validate_parameter_granularity(&granularity, parameters)?;
         }
 
         Ok(Self {
@@ -1084,8 +1005,7 @@ impl QuantizationSpec {
         match self.calibration_requirement {
             CalibrationRequirement::ExplicitParameters => true,
 
-            CalibrationRequirement::Required
-            | CalibrationRequirement::ProviderDefined { .. } => {
+            CalibrationRequirement::Required | CalibrationRequirement::ProviderDefined { .. } => {
                 self.calibration_evidence
                     .as_ref()
                     .is_some_and(CalibrationEvidence::is_verified)
@@ -1128,7 +1048,6 @@ fn validate_parameter_granularity(
     Ok(())
 }
 
-
 // ============================================================================
 // QUANTIZATION TRANSFORMATION
 // ============================================================================
@@ -1151,28 +1070,19 @@ impl QuantizationTransformation {
         destination: PrecisionFormat,
         specification: QuantizationSpec,
     ) -> AiResult<Self> {
-        if !matches!(
-            destination.dtype(),
-            DType::Quantized(_)
-        ) {
+        if !matches!(destination.dtype(), DType::Quantized(_)) {
             return Err(quantization_error(
                 "Quantization destination must use the canonical quantized DType.",
             ));
         }
 
-        if matches!(
-            source.dtype(),
-            DType::Bool | DType::Quantized(_)
-        ) {
+        if matches!(source.dtype(), DType::Bool | DType::Quantized(_)) {
             return Err(quantization_error(
                 "Source dtype must be a supported non-boolean, non-quantized numerical type.",
             ));
         }
 
-        validate_destination_semantics(
-            destination.dtype(),
-            specification.scheme(),
-        )?;
+        validate_destination_semantics(destination.dtype(), specification.scheme())?;
 
         Ok(Self {
             source,
@@ -1211,25 +1121,15 @@ impl QuantizationTransformation {
     /// Numerical legality is still decided by PrecisionValidator.
     ///
     /// This method does not claim that the transformation is legal.
-    pub fn as_precision_transformation(
-        &self,
-    ) -> AiResult<PrecisionTransformation> {
-        let error_contract = self
-            .specification
-            .identity()
-            .key()
-            .clone();
+    pub fn as_precision_transformation(&self) -> AiResult<PrecisionTransformation> {
+        let error_contract = self.specification.identity().key().clone();
 
         PrecisionTransformation::new(
             error_contract,
             self.source.clone(),
             self.destination.clone(),
             PrecisionTransformationKind::Approximate {
-                error_contract: self
-                    .specification
-                    .identity()
-                    .key()
-                    .clone(),
+                error_contract: self.specification.identity().key().clone(),
             },
             self.specification.rounding().clone(),
             self.specification.overflow().clone(),
@@ -1242,10 +1142,7 @@ impl QuantizationTransformation {
     ///
     /// This does not replace semantic validation or numerical proof.
     pub fn validate_metadata(&self) -> AiResult<()> {
-        validate_destination_semantics(
-            self.destination.dtype(),
-            self.specification.scheme(),
-        )?;
+        validate_destination_semantics(self.destination.dtype(), self.specification.scheme())?;
 
         if self.specification.requires_extension_validation() {
             return Err(quantization_error(
@@ -1254,9 +1151,7 @@ impl QuantizationTransformation {
         }
 
         if !self.specification.calibration_is_verified() {
-            return Err(quantization_error(
-                "Calibration has not been verified.",
-            ));
+            return Err(quantization_error("Calibration has not been verified."));
         }
 
         if self.specification.parameters().is_none()
@@ -1271,22 +1166,16 @@ impl QuantizationTransformation {
     }
 }
 
-
 // ============================================================================
 // DESTINATION VALIDATION
 // ============================================================================
 
-fn validate_destination_semantics(
-    dtype: &DType,
-    scheme: &QuantizationScheme,
-) -> AiResult<()> {
+fn validate_destination_semantics(dtype: &DType, scheme: &QuantizationScheme) -> AiResult<()> {
     let quantized = match dtype {
         DType::Quantized(value) => value,
 
         _ => {
-            return Err(quantization_error(
-                "Destination dtype is not quantized.",
-            ));
+            return Err(quantization_error("Destination dtype is not quantized."));
         }
     };
 
@@ -1319,15 +1208,13 @@ fn validate_destination_semantics(
             }
         }
 
-        QuantizationScheme::Logarithmic { .. }
-        | QuantizationScheme::Custom { .. } => {
+        QuantizationScheme::Logarithmic { .. } | QuantizationScheme::Custom { .. } => {
             // Extension-owned mathematical validation is required.
         }
     }
 
     Ok(())
 }
-
 
 // ============================================================================
 // QUANTIZATION RANGE
@@ -1374,9 +1261,8 @@ pub fn representable_range(
         ));
     }
 
-    let magnitude = power_of_two_decimal(value_bits - u128::from(
-        signedness == IntegerSignedness::Signed,
-    ))?;
+    let magnitude =
+        power_of_two_decimal(value_bits - u128::from(signedness == IntegerSignedness::Signed))?;
 
     match signedness {
         IntegerSignedness::Unsigned => {
@@ -1392,10 +1278,7 @@ pub fn representable_range(
             let maximum = subtract_one_decimal(&magnitude)?;
             let minimum = format!("-{magnitude}");
 
-            Ok(QuantizedRange {
-                minimum,
-                maximum,
-            })
+            Ok(QuantizedRange { minimum, maximum })
         }
     }
 }
@@ -1433,10 +1316,7 @@ fn power_of_two_decimal(exponent: u128) -> AiResult<String> {
 }
 
 fn subtract_one_decimal(value: &str) -> AiResult<String> {
-    let mut digits: Vec<u8> = value
-        .bytes()
-        .map(|byte| byte - b'0')
-        .collect();
+    let mut digits: Vec<u8> = value.bytes().map(|byte| byte - b'0').collect();
 
     let mut index = digits.len();
 
@@ -1469,7 +1349,6 @@ fn subtract_one_decimal(value: &str) -> AiResult<String> {
     Ok(result)
 }
 
-
 // ============================================================================
 // DEQUANTIZATION
 // ============================================================================
@@ -1494,19 +1373,13 @@ impl DequantizationContract {
         quantization: QuantizationId,
         rounding: RoundingPolicy,
     ) -> AiResult<Self> {
-        if !matches!(
-            source.dtype(),
-            DType::Quantized(_)
-        ) {
+        if !matches!(source.dtype(), DType::Quantized(_)) {
             return Err(quantization_error(
                 "Dequantization source must use a quantized dtype.",
             ));
         }
 
-        if matches!(
-            destination.dtype(),
-            DType::Quantized(_) | DType::Bool
-        ) {
+        if matches!(destination.dtype(), DType::Quantized(_) | DType::Bool) {
             return Err(quantization_error(
                 "Dequantization destination must use a non-quantized numerical dtype.",
             ));
@@ -1545,7 +1418,6 @@ impl DequantizationContract {
     }
 }
 
-
 // ============================================================================
 // VALIDATION REPORT
 // ============================================================================
@@ -1573,7 +1445,6 @@ pub enum QuantizationValidation {
     },
 }
 
-
 // ============================================================================
 // VALIDATOR
 // ============================================================================
@@ -1593,19 +1464,14 @@ impl QuantizationValidator {
     ///
     /// The validator never claims numerical equivalence merely because
     /// metadata is structurally valid.
-    pub fn validate(
-        &self,
-        transformation: &QuantizationTransformation,
-    ) -> QuantizationValidation {
+    pub fn validate(&self, transformation: &QuantizationTransformation) -> QuantizationValidation {
         let mut unresolved = Vec::new();
         let mut evidence = BTreeSet::new();
 
         if let Err(error) = transformation.validate_metadata() {
             let message = error.to_string();
 
-            if message.contains("not been verified")
-                || message.contains("extension validation")
-            {
+            if message.contains("not been verified") || message.contains("extension validation") {
                 unresolved.push(message);
             } else {
                 return QuantizationValidation::Invalid {
@@ -1614,38 +1480,23 @@ impl QuantizationValidator {
             }
         }
 
-        if let Some(calibration) =
-            transformation.specification.calibration_evidence()
-        {
-            evidence.insert(
-                calibration.result_reference().to_owned(),
-            );
+        if let Some(calibration) = transformation.specification.calibration_evidence() {
+            evidence.insert(calibration.result_reference().to_owned());
 
-            evidence.extend(
-                calibration.validation_references().iter().cloned(),
-            );
+            evidence.extend(calibration.validation_references().iter().cloned());
 
             if calibration.status() != CalibrationStatus::Verified {
-                unresolved.push(
-                    "Calibration evidence is not verified.".to_owned(),
-                );
+                unresolved.push("Calibration evidence is not verified.".to_owned());
             }
 
             if calibration.deterministic() != Some(true) {
-                unresolved.push(
-                    "Deterministic calibration has not been established."
-                        .to_owned(),
-                );
+                unresolved.push("Deterministic calibration has not been established.".to_owned());
             }
         }
 
-        if transformation
-            .specification
-            .requires_extension_validation()
-        {
+        if transformation.specification.requires_extension_validation() {
             unresolved.push(
-                "Extension-defined quantization semantics require external validation."
-                    .to_owned(),
+                "Extension-defined quantization semantics require external validation.".to_owned(),
             );
         }
 
@@ -1657,25 +1508,17 @@ impl QuantizationValidator {
             unresolved.sort();
             unresolved.dedup();
 
-            QuantizationValidation::Indeterminate {
-                unresolved,
-            }
+            QuantizationValidation::Indeterminate { unresolved }
         }
     }
 }
-
 
 // ============================================================================
 // ERRORS
 // ============================================================================
 
-fn validate_text(
-    value: &str,
-    description: &str,
-) -> AiResult<()> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+fn validate_text(value: &str, description: &str) -> AiResult<()> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(quantization_error(format!(
             "{description} is empty or contains control characters."
         )));
@@ -1684,15 +1527,9 @@ fn validate_text(
     Ok(())
 }
 
-fn quantization_error(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::OptimizationFailed,
-        message,
-    )
+fn quantization_error(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::OptimizationFailed, message)
 }
-
 
 // ============================================================================
 // TESTS
@@ -1704,8 +1541,7 @@ mod tests {
 
     #[test]
     fn decimal_values_preserve_exact_text() {
-        let value = DecimalValue::positive("0.000000125")
-            .expect("valid scale");
+        let value = DecimalValue::positive("0.000000125").expect("valid scale");
 
         assert_eq!(value.as_str(), "0.000000125");
     }
@@ -1726,8 +1562,7 @@ mod tests {
 
     #[test]
     fn scientific_notation_is_supported() {
-        let value = DecimalValue::positive("1.25e-8")
-            .expect("valid scientific notation");
+        let value = DecimalValue::positive("1.25e-8").expect("valid scientific notation");
 
         assert_eq!(value.as_str(), "1.25e-8");
     }
@@ -1741,8 +1576,7 @@ mod tests {
 
     #[test]
     fn duplicate_scopes_are_rejected() {
-        let key = RequirementKey::new("zamani", "channel")
-            .expect("valid identity");
+        let key = RequirementKey::new("zamani", "channel").expect("valid identity");
 
         let granularity = QuantizationGranularity::PerAxis {
             axis: "channel".to_owned(),
@@ -1755,30 +1589,16 @@ mod tests {
         )
         .expect("parameters");
 
-        let first = ScopedQuantizationParameters::new(
-            key.clone(),
-            parameters.clone(),
-        );
+        let first = ScopedQuantizationParameters::new(key.clone(), parameters.clone());
 
-        let second = ScopedQuantizationParameters::new(
-            key,
-            parameters,
-        );
+        let second = ScopedQuantizationParameters::new(key, parameters);
 
-        assert!(
-            QuantizationParameterSet::scoped(vec![
-                first,
-                second,
-            ]).is_err()
-        );
+        assert!(QuantizationParameterSet::scoped(vec![first, second,]).is_err());
     }
 
     #[test]
     fn signed_eight_bit_range_is_correct() {
-        let range = representable_range(
-            IntegerSignedness::Signed,
-            8,
-        ).expect("range");
+        let range = representable_range(IntegerSignedness::Signed, 8).expect("range");
 
         assert_eq!(range.minimum(), "-128");
         assert_eq!(range.maximum(), "127");
@@ -1786,10 +1606,7 @@ mod tests {
 
     #[test]
     fn unsigned_eight_bit_range_is_correct() {
-        let range = representable_range(
-            IntegerSignedness::Unsigned,
-            8,
-        ).expect("range");
+        let range = representable_range(IntegerSignedness::Unsigned, 8).expect("range");
 
         assert_eq!(range.minimum(), "0");
         assert_eq!(range.maximum(), "255");
@@ -1797,10 +1614,7 @@ mod tests {
 
     #[test]
     fn arbitrary_width_range_is_not_limited_to_machine_integer_width() {
-        let range = representable_range(
-            IntegerSignedness::Unsigned,
-            256,
-        ).expect("range");
+        let range = representable_range(IntegerSignedness::Unsigned, 256).expect("range");
 
         assert_eq!(
             range.maximum(),
@@ -1810,67 +1624,43 @@ mod tests {
 
     #[test]
     fn zero_width_is_rejected() {
-        assert!(
-            representable_range(
-                IntegerSignedness::Unsigned,
-                0,
-            ).is_err()
-        );
+        assert!(representable_range(IntegerSignedness::Unsigned, 0,).is_err());
     }
 
     #[test]
     fn parameter_set_requires_one_scope_model() {
-        assert!(
-            QuantizationParameterSet::new(
-                None,
-                Vec::new(),
-            ).is_err()
-        );
+        assert!(QuantizationParameterSet::new(None, Vec::new(),).is_err());
     }
 
     #[test]
     fn calibration_requires_validation_references_when_verified() {
         let source = CalibrationSource::External {
-            report: RequirementKey::new(
-                "zamani",
-                "calibration-report",
-            ).expect("identity"),
+            report: RequirementKey::new("zamani", "calibration-report").expect("identity"),
         };
 
         let method = CalibrationMethod::new(
-            RequirementKey::new(
-                "zamani",
-                "calibration-method",
-            ).expect("identity"),
+            RequirementKey::new("zamani", "calibration-method").expect("identity"),
         );
 
-        assert!(
-            CalibrationEvidence::new(
-                source,
-                method,
-                CalibrationStatus::Verified,
-                "result-1",
-                Vec::new(),
-                Some(true),
-            ).is_err()
-        );
+        assert!(CalibrationEvidence::new(
+            source,
+            method,
+            CalibrationStatus::Verified,
+            "result-1",
+            Vec::new(),
+            Some(true),
+        )
+        .is_err());
     }
 
     #[test]
     fn calibration_unknown_is_not_verified() {
         let source = CalibrationSource::External {
-            report: RequirementKey::new(
-                "zamani",
-                "report",
-            ).expect("identity"),
+            report: RequirementKey::new("zamani", "report").expect("identity"),
         };
 
-        let method = CalibrationMethod::new(
-            RequirementKey::new(
-                "zamani",
-                "method",
-            ).expect("identity"),
-        );
+        let method =
+            CalibrationMethod::new(RequirementKey::new("zamani", "method").expect("identity"));
 
         let evidence = CalibrationEvidence::new(
             source,
@@ -1879,7 +1669,8 @@ mod tests {
             "result",
             vec!["validation".to_owned()],
             None,
-        ).expect("evidence");
+        )
+        .expect("evidence");
 
         assert!(!evidence.is_verified());
     }

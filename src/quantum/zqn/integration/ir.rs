@@ -2,11 +2,15 @@
 //!
 //! This module is the narrow integration boundary between:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! and:
 //!
-//!     crate::quantum::zqn
+//! ```text
+//! crate::quantum::zqn
+//! ```
 //!
 //! # Mission
 //!
@@ -171,11 +175,15 @@
 //!
 //! The canonical IR answers:
 //!
-//!     WHAT does the quantum program mean?
+//! ```text
+//! WHAT does the quantum program mean?
+//! ```
 //!
 //! ZQN answers:
 //!
-//!     WHAT physical uncertainty/noise/fault semantics affect it?
+//! ```text
+//! WHAT physical uncertainty/noise/fault semantics affect it?
+//! ```
 //!
 //! Therefore the integration must not mutate or replace canonical IR
 //! operations merely to attach noise.
@@ -738,18 +746,12 @@ impl fmt::Display for IrIntegrationError {
                 write!(formatter, "invalid ZQN IR resource binding: {message}")
             }
 
-            Self::BindingLimitExceeded {
-                maximum,
-                requested,
-            } => write!(
+            Self::BindingLimitExceeded { maximum, requested } => write!(
                 formatter,
                 "ZQN IR binding limit exceeded: requested {requested}, maximum {maximum}"
             ),
 
-            Self::ResourceLimitExceeded {
-                maximum,
-                requested,
-            } => write!(
+            Self::ResourceLimitExceeded { maximum, requested } => write!(
                 formatter,
                 "ZQN IR resource limit exceeded: requested {requested}, maximum {maximum}"
             ),
@@ -868,6 +870,10 @@ pub enum IrResourceSelector {
 
 impl IrResourceSelector {
     /// Creates a label selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A resource selector was structurally invalid.
     pub fn label<S>(label: S) -> IrIntegrationResult<Self>
     where
         S: Into<String>,
@@ -884,6 +890,10 @@ impl IrResourceSelector {
     }
 
     /// Creates a namespace selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A resource selector was structurally invalid.
     pub fn namespace<S>(namespace: S) -> IrIntegrationResult<Self>
     where
         S: Into<String>,
@@ -900,6 +910,10 @@ impl IrResourceSelector {
     }
 
     /// Creates an opaque declarative predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A resource selector was structurally invalid.
     pub fn predicate<S>(predicate: S) -> IrIntegrationResult<Self>
     where
         S: Into<String>,
@@ -945,7 +959,7 @@ pub enum IrResourceScope {
 
     /// Multiple scopes that must all be considered by the downstream
     /// resolver.
-    Composite(Vec<IrResourceScope>),
+    Composite(Vec<Self>),
 }
 
 impl IrResourceScope {
@@ -972,6 +986,14 @@ impl IrResourceScope {
     /// The input is canonicalized into deterministic set ordering.
     ///
     /// Duplicate resources are rejected rather than silently discarded.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A resource collection contained a duplicate identity; an explicitly supplied resource binding is structurally inconsistent.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn resources<I>(resources: I) -> IrIntegrationResult<Self>
     where
         I: IntoIterator<Item = ResourceIdentity>,
@@ -1004,9 +1026,13 @@ impl IrResourceScope {
     /// Creates a composite scope.
     ///
     /// Empty composites are rejected because they have no semantic target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A composite scope was empty; an explicitly supplied resource binding is structurally inconsistent.
     pub fn composite<I>(scopes: I) -> IrIntegrationResult<Self>
     where
-        I: IntoIterator<Item = IrResourceScope>,
+        I: IntoIterator<Item = Self>,
     {
         let values: Vec<_> = scopes.into_iter().collect();
 
@@ -1014,7 +1040,7 @@ impl IrResourceScope {
             return Err(IrIntegrationError::EmptyCompositeScope);
         }
 
-        if values.iter().any(IrResourceScope::is_semantically_empty) {
+        if values.iter().any(Self::is_semantically_empty) {
             return Err(IrIntegrationError::InvalidResourceBinding {
                 message: "composite scope contains an empty semantic scope",
             });
@@ -1031,6 +1057,10 @@ impl IrResourceScope {
 
     /// Returns true if the scope has no semantic target.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn is_semantically_empty(&self) -> bool {
         match self {
             Self::Global => false,
@@ -1043,45 +1073,45 @@ impl IrResourceScope {
 
     /// Returns true when this scope contains a logical resource.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn contains_logical_resources(&self) -> bool {
         match self {
             Self::Global => false,
 
             Self::Resource(resource) => resource.is_logical(),
 
-            Self::Resources(resources) => {
-                resources.iter().any(|resource| resource.is_logical())
-            }
+            Self::Resources(resources) => resources.iter().any(|resource| resource.is_logical()),
 
             Self::Selector(IrResourceSelector::AllLogicalQubits) => true,
 
             Self::Selector(_) => false,
 
-            Self::Composite(scopes) => scopes
-                .iter()
-                .any(IrResourceScope::contains_logical_resources),
+            Self::Composite(scopes) => scopes.iter().any(Self::contains_logical_resources),
         }
     }
 
     /// Returns true when this scope contains a physical resource.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn contains_physical_resources(&self) -> bool {
         match self {
             Self::Global => false,
 
             Self::Resource(resource) => resource.is_physical(),
 
-            Self::Resources(resources) => {
-                resources.iter().any(|resource| resource.is_physical())
-            }
+            Self::Resources(resources) => resources.iter().any(|resource| resource.is_physical()),
 
             Self::Selector(IrResourceSelector::AllPhysicalQubits) => true,
 
             Self::Selector(_) => false,
 
-            Self::Composite(scopes) => scopes
-                .iter()
-                .any(IrResourceScope::contains_physical_resources),
+            Self::Composite(scopes) => scopes.iter().any(Self::contains_physical_resources),
         }
     }
 
@@ -1098,10 +1128,7 @@ impl IrResourceScope {
 
             Self::Resources(resources) => resources.len(),
 
-            Self::Composite(scopes) => scopes
-                .iter()
-                .map(IrResourceScope::explicit_resource_count)
-                .sum(),
+            Self::Composite(scopes) => scopes.iter().map(Self::explicit_resource_count).sum(),
         }
     }
 
@@ -1111,6 +1138,10 @@ impl IrResourceScope {
     /// return false unless the selector itself is an exact resource collection
     /// representation.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn contains_explicit(&self, resource: ResourceIdentity) -> bool {
         match self {
             Self::Global => false,
@@ -1121,9 +1152,7 @@ impl IrResourceScope {
 
             Self::Selector(_) => false,
 
-            Self::Composite(scopes) => scopes
-                .iter()
-                .any(|scope| scope.contains_explicit(resource)),
+            Self::Composite(scopes) => scopes.iter().any(|scope| scope.contains_explicit(resource)),
         }
     }
 }
@@ -1190,21 +1219,27 @@ pub enum IrBindingScope {
 impl IrBindingScope {
     /// Returns the operation ID if this binding has one.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn operation_id(&self) -> Option<OperationId> {
         match self {
             Self::Operation(operation) => Some(operation.operation_id()),
 
             Self::Resource(_) => None,
 
-            Self::OperationAndResource { operation, .. } => {
-                Some(operation.operation_id())
-            }
+            Self::OperationAndResource { operation, .. } => Some(operation.operation_id()),
         }
     }
 
     /// Returns the resource scope if this binding has one.
     #[must_use]
-    pub fn resource_scope(&self) -> Option<&IrResourceScope> {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn resource_scope(&self) -> Option<&IrResourceScope> {
         match self {
             Self::Operation(_) => None,
 
@@ -1217,19 +1252,13 @@ impl IrBindingScope {
     /// Returns true if this binding targets an operation.
     #[must_use]
     pub const fn targets_operation(&self) -> bool {
-        matches!(
-            self,
-            Self::Operation(_) | Self::OperationAndResource { .. }
-        )
+        matches!(self, Self::Operation(_) | Self::OperationAndResource { .. })
     }
 
     /// Returns true if this binding targets a resource.
     #[must_use]
     pub const fn targets_resource(&self) -> bool {
-        matches!(
-            self,
-            Self::Resource(_) | Self::OperationAndResource { .. }
-        )
+        matches!(self, Self::Resource(_) | Self::OperationAndResource { .. })
     }
 }
 
@@ -1261,13 +1290,17 @@ pub struct IrNoiseBinding {
     noise_model: NoiseModelId,
 
     /// Optional stable human/application-level label.
-///
-/// This is descriptive metadata, not semantic execution code.
+    ///
+    /// This is descriptive metadata, not semantic execution code.
     label: Option<String>,
 }
 
 impl IrNoiseBinding {
     /// Creates an operation-level noise binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] when the input violates this function's preconditions.
     pub fn for_operation(
         operation: OperationId,
         noise_model: NoiseModelId,
@@ -1279,6 +1312,10 @@ impl IrNoiseBinding {
     }
 
     /// Creates a resource-level noise binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] when the input violates this function's preconditions.
     pub fn for_resource(
         resource: IrResourceScope,
         noise_model: NoiseModelId,
@@ -1287,6 +1324,10 @@ impl IrNoiseBinding {
     }
 
     /// Creates an operation-and-resource binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] when the input violates this function's preconditions.
     pub fn for_operation_and_resource(
         operation: OperationId,
         resource: IrResourceScope,
@@ -1302,10 +1343,11 @@ impl IrNoiseBinding {
     }
 
     /// Creates a binding from an explicit scope.
-    pub fn new(
-        scope: IrBindingScope,
-        noise_model: NoiseModelId,
-    ) -> IrIntegrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an explicitly supplied resource binding is structurally inconsistent.
+    pub fn new(scope: IrBindingScope, noise_model: NoiseModelId) -> IrIntegrationResult<Self> {
         if scope
             .resource_scope()
             .is_some_and(IrResourceScope::is_semantically_empty)
@@ -1325,6 +1367,10 @@ impl IrNoiseBinding {
     /// Sets an optional descriptive label.
     ///
     /// Empty labels are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an explicitly supplied resource binding is structurally inconsistent.
     pub fn with_label<S>(mut self, label: S) -> IrIntegrationResult<Self>
     where
         S: Into<String>,
@@ -1378,6 +1424,10 @@ impl IrNoiseBinding {
     }
 
     /// Validates local semantic invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an explicitly supplied resource binding is structurally inconsistent.
     pub fn validate(&self) -> IrIntegrationResult<()> {
         if let Some(resource) = self.scope.resource_scope() {
             if resource.is_semantically_empty() {
@@ -1410,9 +1460,10 @@ impl IrNoiseBinding {
 ///
 /// Resource-only bindings are not affected by this policy because they do not
 /// belong to the operation map.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum OperationBindingPolicy {
     /// Reject a second operation binding.
+    #[default]
     RejectDuplicate,
 
     /// Replace the previous operation binding atomically.
@@ -1422,12 +1473,6 @@ pub enum OperationBindingPolicy {
     ///
     /// This mode is represented by the secondary deterministic binding set.
     AllowMultiple,
-}
-
-impl Default for OperationBindingPolicy {
-    fn default() -> Self {
-        Self::RejectDuplicate
-    }
 }
 
 // =============================================================================
@@ -1471,7 +1516,7 @@ impl Default for IrNoiseBindings {
 impl IrNoiseBindings {
     /// Creates an empty deterministic binding set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operations: BTreeMap::new(),
             resources: BTreeSet::new(),
@@ -1533,6 +1578,10 @@ impl IrNoiseBindings {
     /// Adds a binding atomically.
     ///
     /// If validation fails, the container is not modified.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an operation identity was already bound according to the selected duplicate policy; or when `validate` fails.
     pub fn insert(&mut self, binding: IrNoiseBinding) -> IrIntegrationResult<()> {
         binding.validate()?;
 
@@ -1540,11 +1589,7 @@ impl IrNoiseBindings {
             match self.operation_policy {
                 OperationBindingPolicy::RejectDuplicate => {
                     if self.operations.contains_key(&operation) {
-                        return Err(
-                            IrIntegrationError::DuplicateOperationBinding {
-                                operation,
-                            },
-                        );
+                        return Err(IrIntegrationError::DuplicateOperationBinding { operation });
                     }
 
                     self.operations.insert(operation, binding);
@@ -1557,16 +1602,17 @@ impl IrNoiseBindings {
                 }
 
                 OperationBindingPolicy::AllowMultiple => {
-                    if let Some(existing) = self.operations.get(&operation) {
-                        if existing == &binding {
-                            return Ok(());
+                    match self.operations.entry(operation) {
+                        std::collections::btree_map::Entry::Occupied(existing) => {
+                            // An identical binding is already recorded.
+                            if existing.get() != &binding {
+                                self.additional_operation_bindings.insert(binding);
+                            }
                         }
-                    }
 
-                    if self.operations.contains_key(&operation) {
-                        self.additional_operation_bindings.insert(binding);
-                    } else {
-                        self.operations.insert(operation, binding);
+                        std::collections::btree_map::Entry::Vacant(slot) => {
+                            slot.insert(binding);
+                        }
                     }
 
                     Ok(())
@@ -1581,6 +1627,10 @@ impl IrNoiseBindings {
     /// Inserts a binding and applies an explicit maximum binding policy.
     ///
     /// The limit is supplied by the caller rather than being encoded in ZQN.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an operation-binding collection exceeded an explicitly supplied caller policy.
     pub fn insert_with_limit(
         &mut self,
         binding: IrNoiseBinding,
@@ -1602,6 +1652,10 @@ impl IrNoiseBindings {
     ///
     /// If any binding fails validation or duplicate checking, no binding from
     /// the collection is committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] when `insert` fails.
     pub fn extend<I>(&mut self, bindings: I) -> IrIntegrationResult<()>
     where
         I: IntoIterator<Item = IrNoiseBinding>,
@@ -1618,35 +1672,23 @@ impl IrNoiseBindings {
 
     /// Returns the primary binding for an operation.
     #[must_use]
-    pub fn get_operation(
-        &self,
-        operation: OperationId,
-    ) -> Option<&IrNoiseBinding> {
+    pub fn get_operation(&self, operation: OperationId) -> Option<&IrNoiseBinding> {
         self.operations.get(&operation)
     }
 
     /// Returns all resource-only bindings in deterministic order.
-    #[must_use]
-    pub fn resource_bindings(
-        &self,
-    ) -> impl Iterator<Item = &IrNoiseBinding> {
+    pub fn resource_bindings(&self) -> impl Iterator<Item = &IrNoiseBinding> {
         self.resources.iter()
     }
 
     /// Returns all primary operation bindings in deterministic operation-ID
     /// order.
-    #[must_use]
-    pub fn operation_bindings(
-        &self,
-    ) -> impl Iterator<Item = &IrNoiseBinding> {
+    pub fn operation_bindings(&self) -> impl Iterator<Item = &IrNoiseBinding> {
         self.operations.values()
     }
 
     /// Returns all additional operation bindings in deterministic order.
-    #[must_use]
-    pub fn additional_operation_bindings(
-        &self,
-    ) -> impl Iterator<Item = &IrNoiseBinding> {
+    pub fn additional_operation_bindings(&self) -> impl Iterator<Item = &IrNoiseBinding> {
         self.additional_operation_bindings.iter()
     }
 
@@ -1671,10 +1713,7 @@ impl IrNoiseBindings {
     /// Removes the primary operation binding.
     ///
     /// Returns the removed binding if one existed.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Option<IrNoiseBinding> {
+    pub fn remove_operation(&mut self, operation: OperationId) -> Option<IrNoiseBinding> {
         self.operations.remove(&operation)
     }
 
@@ -1689,10 +1728,7 @@ impl IrNoiseBindings {
     ///
     /// This includes the primary operation binding and any additional bindings
     /// created under `AllowMultiple`.
-    pub fn remove_all_for_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Vec<IrNoiseBinding> {
+    pub fn remove_all_for_operation(&mut self, operation: OperationId) -> Vec<IrNoiseBinding> {
         let mut removed = Vec::new();
 
         if let Some(binding) = self.operations.remove(&operation) {
@@ -1718,6 +1754,10 @@ impl IrNoiseBindings {
     }
 
     /// Validates all bindings contained in this structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an externally supplied reference set was internally inconsistent; or when `validate` fails.
     pub fn validate(&self) -> IrIntegrationResult<()> {
         for binding in self.operations.values() {
             binding.validate()?;
@@ -1735,8 +1775,7 @@ impl IrNoiseBindings {
             && !self.additional_operation_bindings.is_empty()
         {
             return Err(IrIntegrationError::InvalidReferenceSet {
-                message:
-                    "additional operation bindings require AllowMultiple policy",
+                message: "additional operation bindings require AllowMultiple policy",
             });
         }
 
@@ -1750,10 +1789,11 @@ impl IrNoiseBindings {
     ///
     /// The supplied namespace is treated as authoritative for this validation
     /// call only.
-    pub fn validate_operations<I>(
-        &self,
-        operations: I,
-    ) -> IrIntegrationResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an operation identity does not exist in a supplied canonical operation namespace.
+    pub fn validate_operations<I>(&self, operations: I) -> IrIntegrationResult<()>
     where
         I: IntoIterator<Item = OperationId>,
     {
@@ -1770,9 +1810,7 @@ impl IrNoiseBindings {
         for binding in &self.additional_operation_bindings {
             if let Some(operation) = binding.operation_id() {
                 if !known.contains(&operation) {
-                    return Err(IrIntegrationError::UnknownOperation {
-                        operation,
-                    });
+                    return Err(IrIntegrationError::UnknownOperation { operation });
                 }
             }
         }
@@ -1785,10 +1823,11 @@ impl IrNoiseBindings {
     ///
     /// This variant is useful for streaming canonical IR operation IDs from a
     /// large circuit.
-    pub fn validate_operations_exact<I>(
-        &self,
-        operations: I,
-    ) -> IrIntegrationResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: A supplied operation namespace contained duplicate identities.
+    pub fn validate_operations_exact<I>(&self, operations: I) -> IrIntegrationResult<()>
     where
         I: IntoIterator<Item = OperationId>,
     {
@@ -1796,11 +1835,7 @@ impl IrNoiseBindings {
 
         for operation in operations {
             if !known.insert(operation) {
-                return Err(
-                    IrIntegrationError::DuplicateOperationIdentity {
-                        operation,
-                    },
-                );
+                return Err(IrIntegrationError::DuplicateOperationIdentity { operation });
             }
         }
 
@@ -1808,7 +1843,6 @@ impl IrNoiseBindings {
     }
 
     /// Returns all operation IDs that have a primary binding.
-    #[must_use]
     pub fn operation_ids(&self) -> impl Iterator<Item = OperationId> + '_ {
         self.operations.keys().copied()
     }
@@ -1854,10 +1888,7 @@ impl IrNoiseBindings {
     ///
     /// The returned vector is deterministic and newly allocated.
     #[must_use]
-    pub fn bindings_for_noise_model(
-        &self,
-        model: NoiseModelId,
-    ) -> Vec<&IrNoiseBinding> {
+    pub fn bindings_for_noise_model(&self, model: NoiseModelId) -> Vec<&IrNoiseBinding> {
         let mut result = self
             .bindings()
             .into_iter()
@@ -1873,10 +1904,7 @@ impl IrNoiseBindings {
     ///
     /// This includes the primary binding and any additional bindings.
     #[must_use]
-    pub fn bindings_for_operation(
-        &self,
-        operation: OperationId,
-    ) -> Vec<&IrNoiseBinding> {
+    pub fn bindings_for_operation(&self, operation: OperationId) -> Vec<&IrNoiseBinding> {
         let mut result = Vec::new();
 
         if let Some(binding) = self.operations.get(&operation) {
@@ -1898,10 +1926,7 @@ impl IrNoiseBindings {
     ///
     /// Deferred selectors are not resolved.
     #[must_use]
-    pub fn bindings_for_resource(
-        &self,
-        resource: ResourceIdentity,
-    ) -> Vec<&IrNoiseBinding> {
+    pub fn bindings_for_resource(&self, resource: ResourceIdentity) -> Vec<&IrNoiseBinding> {
         let mut result = Vec::new();
 
         for binding in self.bindings() {
@@ -1991,7 +2016,7 @@ impl Default for IrNoiseBindingsBuilder {
 impl IrNoiseBindingsBuilder {
     /// Creates a builder with duplicate rejection.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             policy: OperationBindingPolicy::RejectDuplicate,
             bindings: Vec::new(),
@@ -2001,10 +2026,7 @@ impl IrNoiseBindingsBuilder {
 
     /// Sets the operation duplicate policy.
     #[must_use]
-    pub const fn operation_policy(
-        mut self,
-        policy: OperationBindingPolicy,
-    ) -> Self {
+    pub const fn operation_policy(mut self, policy: OperationBindingPolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -2019,10 +2041,11 @@ impl IrNoiseBindingsBuilder {
     }
 
     /// Adds one binding to the candidate set.
-    pub fn push(
-        &mut self,
-        binding: IrNoiseBinding,
-    ) -> IrIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] in these cases: an operation-binding collection exceeded an explicitly supplied caller policy; or when `validate` fails.
+    pub fn push(&mut self, binding: IrNoiseBinding) -> IrIntegrationResult<()> {
         binding.validate()?;
 
         if let Some(maximum) = self.maximum_bindings {
@@ -2042,9 +2065,12 @@ impl IrNoiseBindingsBuilder {
     ///
     /// Construction is transactional: if any binding is invalid or
     /// contradictory, no partially constructed result is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrIntegrationError`] when `extend` fails.
     pub fn build(self) -> IrIntegrationResult<IrNoiseBindings> {
-        let mut result =
-            IrNoiseBindings::with_operation_policy(self.policy);
+        let mut result = IrNoiseBindings::with_operation_policy(self.policy);
 
         result.extend(self.bindings)?;
 
@@ -2065,6 +2091,10 @@ impl IrNoiseBindingsBuilder {
 /// ```
 ///
 /// without constructing an intermediate representation manually.
+///
+/// # Errors
+///
+/// Returns an [`IrIntegrationError`] when the binding is rejected.
 pub fn bind_operation(
     operation: OperationId,
     noise_model: NoiseModelId,
@@ -2073,6 +2103,10 @@ pub fn bind_operation(
 }
 
 /// Creates a validated resource-level binding.
+///
+/// # Errors
+///
+/// Returns an [`IrIntegrationError`] when the binding is rejected.
 pub fn bind_resource(
     resource: IrResourceScope,
     noise_model: NoiseModelId,
@@ -2081,16 +2115,16 @@ pub fn bind_resource(
 }
 
 /// Creates a validated operation-and-resource binding.
+///
+/// # Errors
+///
+/// Returns an [`IrIntegrationError`] when the binding is rejected.
 pub fn bind_operation_and_resource(
     operation: OperationId,
     resource: IrResourceScope,
     noise_model: NoiseModelId,
 ) -> IrIntegrationResult<IrNoiseBinding> {
-    IrNoiseBinding::for_operation_and_resource(
-        operation,
-        resource,
-        noise_model,
-    )
+    IrNoiseBinding::for_operation_and_resource(operation, resource, noise_model)
 }
 
 // =============================================================================
@@ -2101,9 +2135,11 @@ pub fn bind_operation_and_resource(
 /// and can therefore be used as an IR reference namespace.
 ///
 /// This function does not inspect concrete operations.
-pub fn validate_operation_namespace<I>(
-    operations: I,
-) -> IrIntegrationResult<BTreeSet<OperationId>>
+///
+/// # Errors
+///
+/// Returns an [`IrIntegrationError`] in these cases: A supplied operation namespace contained duplicate identities.
+pub fn validate_operation_namespace<I>(operations: I) -> IrIntegrationResult<BTreeSet<OperationId>>
 where
     I: IntoIterator<Item = OperationId>,
 {
@@ -2111,9 +2147,7 @@ where
 
     for operation in operations {
         if !result.insert(operation) {
-            return Err(IrIntegrationError::DuplicateOperationIdentity {
-                operation,
-            });
+            return Err(IrIntegrationError::DuplicateOperationIdentity { operation });
         }
     }
 
@@ -2124,6 +2158,10 @@ where
 ///
 /// This is useful for consumers that require a concrete operation set rather
 /// than merely permitting an empty program.
+///
+/// # Errors
+///
+/// Returns an [`IrIntegrationError`] in these cases: A caller attempted to associate a binding with an empty operation identity namespace; or when `validate_operation_namespace` fails.
 pub fn validate_non_empty_operation_namespace<I>(
     operations: I,
 ) -> IrIntegrationResult<BTreeSet<OperationId>>
@@ -2152,9 +2190,7 @@ pub const fn logical_resource(qubit: QubitId) -> ResourceIdentity {
 /// Creates a physical resource identity using the canonical IR
 /// `PhysicalQubitId`.
 #[must_use]
-pub const fn physical_resource(
-    qubit: PhysicalQubitId,
-) -> ResourceIdentity {
+pub const fn physical_resource(qubit: PhysicalQubitId) -> ResourceIdentity {
     ResourceIdentity::PhysicalQubit(qubit)
 }
 
@@ -2174,11 +2210,11 @@ mod tests {
         OperationId::new(value)
     }
 
-    fn logical(value: u64) -> QubitId {
+    fn logical(value: usize) -> QubitId {
         QubitId::new(value)
     }
 
-    fn physical(value: u64) -> PhysicalQubitId {
+    fn physical(value: usize) -> PhysicalQubitId {
         PhysicalQubitId::new(value)
     }
 
@@ -2188,10 +2224,7 @@ mod tests {
 
         let resource = ResourceIdentity::logical(qubit);
 
-        assert_eq!(
-            resource,
-            ResourceIdentity::LogicalQubit(qubit)
-        );
+        assert_eq!(resource, ResourceIdentity::LogicalQubit(qubit));
     }
 
     #[test]
@@ -2200,10 +2233,7 @@ mod tests {
 
         let resource = ResourceIdentity::physical(qubit);
 
-        assert_eq!(
-            resource,
-            ResourceIdentity::PhysicalQubit(qubit)
-        );
+        assert_eq!(resource, ResourceIdentity::PhysicalQubit(qubit));
     }
 
     #[test]
@@ -2217,25 +2247,19 @@ mod tests {
     #[test]
     fn operation_binding_uses_canonical_operation_id() {
         let operation_id = operation(42);
-        let binding =
-            IrNoiseBinding::for_operation(operation_id, model(1))
-                .expect("operation binding should be valid");
+        let binding = IrNoiseBinding::for_operation(operation_id, model(1))
+            .expect("operation binding should be valid");
 
-        assert_eq!(
-            binding.operation_id(),
-            Some(operation_id)
-        );
+        assert_eq!(binding.operation_id(), Some(operation_id));
 
         assert_eq!(binding.noise_model_id(), model(1));
     }
 
     #[test]
     fn resource_binding_does_not_require_operation_id() {
-        let binding = IrNoiseBinding::for_resource(
-            IrResourceScope::logical_qubit(logical(2)),
-            model(1),
-        )
-        .expect("resource binding should be valid");
+        let binding =
+            IrNoiseBinding::for_resource(IrResourceScope::logical_qubit(logical(2)), model(1))
+                .expect("resource binding should be valid");
 
         assert_eq!(binding.operation_id(), None);
         assert!(binding.targets_resource());
@@ -2253,10 +2277,7 @@ mod tests {
         )
         .expect("combined binding should be valid");
 
-        assert_eq!(
-            binding.operation_id(),
-            Some(operation_id)
-        );
+        assert_eq!(binding.operation_id(), Some(operation_id));
 
         assert!(binding.targets_operation());
         assert!(binding.targets_resource());
@@ -2264,9 +2285,7 @@ mod tests {
 
     #[test]
     fn empty_explicit_resource_scope_is_rejected() {
-        let result = IrResourceScope::resources(
-            std::iter::empty::<ResourceIdentity>(),
-        );
+        let result = IrResourceScope::resources(std::iter::empty::<ResourceIdentity>());
 
         assert!(matches!(
             result,
@@ -2278,10 +2297,7 @@ mod tests {
     fn duplicate_resources_are_rejected() {
         let resource = ResourceIdentity::logical(logical(1));
 
-        let result = IrResourceScope::resources([
-            resource,
-            resource,
-        ]);
+        let result = IrResourceScope::resources([resource, resource]);
 
         assert!(matches!(
             result,
@@ -2291,9 +2307,7 @@ mod tests {
 
     #[test]
     fn selector_does_not_materialize_resources() {
-        let scope = IrResourceScope::selector(
-            IrResourceSelector::AllPhysicalQubits,
-        );
+        let scope = IrResourceScope::selector(IrResourceSelector::AllPhysicalQubits);
 
         assert_eq!(scope.explicit_resource_count(), 0);
         assert!(scope.contains_physical_resources());
@@ -2314,18 +2328,14 @@ mod tests {
         let operation_id = operation(1);
 
         let first =
-            IrNoiseBinding::for_operation(operation_id, model(1))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(1)).expect("binding should be valid");
 
         let second =
-            IrNoiseBinding::for_operation(operation_id, model(2))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(2)).expect("binding should be valid");
 
         let mut bindings = IrNoiseBindings::new();
 
-        bindings
-            .insert(first)
-            .expect("first binding should insert");
+        bindings.insert(first).expect("first binding should insert");
 
         let result = bindings.insert(second);
 
@@ -2342,25 +2352,16 @@ mod tests {
         let operation_id = operation(1);
 
         let first =
-            IrNoiseBinding::for_operation(operation_id, model(1))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(1)).expect("binding should be valid");
 
         let second =
-            IrNoiseBinding::for_operation(operation_id, model(2))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(2)).expect("binding should be valid");
 
-        let mut bindings =
-            IrNoiseBindings::with_operation_policy(
-                OperationBindingPolicy::Replace,
-            );
+        let mut bindings = IrNoiseBindings::with_operation_policy(OperationBindingPolicy::Replace);
 
-        bindings
-            .insert(first)
-            .expect("first binding should insert");
+        bindings.insert(first).expect("first binding should insert");
 
-        bindings
-            .insert(second)
-            .expect("replacement should succeed");
+        bindings.insert(second).expect("replacement should succeed");
 
         assert_eq!(
             bindings
@@ -2376,35 +2377,23 @@ mod tests {
         let operation_id = operation(1);
 
         let first =
-            IrNoiseBinding::for_operation(operation_id, model(1))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(1)).expect("binding should be valid");
 
         let second =
-            IrNoiseBinding::for_operation(operation_id, model(2))
-                .expect("binding should be valid");
+            IrNoiseBinding::for_operation(operation_id, model(2)).expect("binding should be valid");
 
         let mut bindings =
-            IrNoiseBindings::with_operation_policy(
-                OperationBindingPolicy::AllowMultiple,
-            );
+            IrNoiseBindings::with_operation_policy(OperationBindingPolicy::AllowMultiple);
 
-        bindings
-            .insert(first)
-            .expect("first binding should insert");
+        bindings.insert(first).expect("first binding should insert");
 
         bindings
             .insert(second)
             .expect("second binding should insert");
 
         assert_eq!(bindings.operation_binding_count(), 1);
-        assert_eq!(
-            bindings.additional_operation_binding_count(),
-            1
-        );
-        assert_eq!(
-            bindings.bindings_for_operation(operation_id).len(),
-            2
-        );
+        assert_eq!(bindings.additional_operation_binding_count(), 1);
+        assert_eq!(bindings.bindings_for_operation(operation_id).len(), 2);
     }
 
     #[test]
@@ -2412,29 +2401,19 @@ mod tests {
         let mut first = IrNoiseBindings::new();
         let mut second = IrNoiseBindings::new();
 
-        let a =
-            IrNoiseBinding::for_operation(operation(2), model(20))
-                .expect("binding should be valid");
+        let a = IrNoiseBinding::for_operation(operation(2), model(20))
+            .expect("binding should be valid");
 
-        let b =
-            IrNoiseBinding::for_operation(operation(1), model(10))
-                .expect("binding should be valid");
+        let b = IrNoiseBinding::for_operation(operation(1), model(10))
+            .expect("binding should be valid");
 
-        first
-            .insert(a.clone())
-            .expect("binding should insert");
+        first.insert(a.clone()).expect("binding should insert");
 
-        first
-            .insert(b.clone())
-            .expect("binding should insert");
+        first.insert(b.clone()).expect("binding should insert");
 
-        second
-            .insert(b)
-            .expect("binding should insert");
+        second.insert(b).expect("binding should insert");
 
-        second
-            .insert(a)
-            .expect("binding should insert");
+        second.insert(a).expect("binding should insert");
 
         assert_eq!(
             first.structural_fingerprint(),
@@ -2444,38 +2423,25 @@ mod tests {
 
     #[test]
     fn operation_namespace_rejects_duplicates() {
-        let result = validate_operation_namespace([
-            operation(1),
-            operation(2),
-            operation(1),
-        ]);
+        let result = validate_operation_namespace([operation(1), operation(2), operation(1)]);
 
         assert!(matches!(
             result,
-            Err(IrIntegrationError::DuplicateOperationIdentity {
-                operation
-            }) if operation == operation(1)
+            Err(IrIntegrationError::DuplicateOperationIdentity { operation: duplicate }) if duplicate == operation(1)
         ));
     }
 
     #[test]
     fn operation_namespace_accepts_unique_ids() {
-        let result = validate_operation_namespace([
-            operation(1),
-            operation(2),
-            operation(3),
-        ])
-        .expect("namespace should be valid");
+        let result = validate_operation_namespace([operation(1), operation(2), operation(3)])
+            .expect("namespace should be valid");
 
         assert_eq!(result.len(), 3);
     }
 
     #[test]
     fn empty_non_empty_namespace_is_rejected() {
-        let result =
-            validate_non_empty_operation_namespace(
-                std::iter::empty::<OperationId>(),
-            );
+        let result = validate_non_empty_operation_namespace(std::iter::empty::<OperationId>());
 
         assert!(matches!(
             result,
@@ -2485,9 +2451,8 @@ mod tests {
 
     #[test]
     fn binding_validation_does_not_require_model_registry() {
-        let binding =
-            IrNoiseBinding::for_operation(operation(1), model(999))
-                .expect("structural binding should be valid");
+        let binding = IrNoiseBinding::for_operation(operation(1), model(999))
+            .expect("structural binding should be valid");
 
         assert!(binding.validate().is_ok());
     }
@@ -2498,22 +2463,16 @@ mod tests {
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation(99),
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation(99), model(1))
+                    .expect("binding should be valid"),
             )
             .expect("binding should insert");
 
-        let result =
-            bindings.validate_operations([operation(1), operation(2)]);
+        let result = bindings.validate_operations([operation(1), operation(2)]);
 
         assert!(matches!(
             result,
-            Err(IrIntegrationError::UnknownOperation {
-                operation
-            }) if operation == operation(99)
+            Err(IrIntegrationError::UnknownOperation { operation: duplicate }) if duplicate == operation(99)
         ));
     }
 
@@ -2521,18 +2480,12 @@ mod tests {
     fn resource_lookup_is_deterministic() {
         let resource = ResourceIdentity::logical(logical(4));
 
-        let binding =
-            IrNoiseBinding::for_resource(
-                IrResourceScope::Resource(resource),
-                model(1),
-            )
+        let binding = IrNoiseBinding::for_resource(IrResourceScope::Resource(resource), model(1))
             .expect("binding should be valid");
 
         let mut bindings = IrNoiseBindings::new();
 
-        bindings
-            .insert(binding)
-            .expect("binding should insert");
+        bindings.insert(binding).expect("binding should insert");
 
         let found = bindings.bindings_for_resource(resource);
 
@@ -2548,16 +2501,12 @@ mod tests {
 
         builder
             .push(
-                IrNoiseBinding::for_operation(
-                    operation_id,
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation_id, model(1))
+                    .expect("binding should be valid"),
             )
             .expect("push should succeed");
 
-        let bindings =
-            builder.build().expect("build should succeed");
+        let bindings = builder.build().expect("build should succeed");
 
         assert_eq!(bindings.operation_binding_count(), 1);
     }
@@ -2570,21 +2519,15 @@ mod tests {
 
         builder
             .push(
-                IrNoiseBinding::for_operation(
-                    operation_id,
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation_id, model(1))
+                    .expect("binding should be valid"),
             )
             .expect("first push should succeed");
 
         builder
             .push(
-                IrNoiseBinding::for_operation(
-                    operation_id,
-                    model(2),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation_id, model(2))
+                    .expect("binding should be valid"),
             )
             .expect("second push should succeed");
 
@@ -2600,25 +2543,17 @@ mod tests {
 
     #[test]
     fn explicit_binding_limit_is_policy_not_semantic_limit() {
-        let mut builder =
-            IrNoiseBindingsBuilder::new().maximum_bindings(1);
+        let mut builder = IrNoiseBindingsBuilder::new().maximum_bindings(1);
 
         builder
             .push(
-                IrNoiseBinding::for_operation(
-                    operation(1),
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation(1), model(1))
+                    .expect("binding should be valid"),
             )
             .expect("first binding should fit");
 
         let result = builder.push(
-            IrNoiseBinding::for_operation(
-                operation(2),
-                model(2),
-            )
-            .expect("binding should be valid"),
+            IrNoiseBinding::for_operation(operation(2), model(2)).expect("binding should be valid"),
         );
 
         assert!(matches!(
@@ -2635,32 +2570,23 @@ mod tests {
         let operation_id = operation(1);
 
         let mut bindings =
-            IrNoiseBindings::with_operation_policy(
-                OperationBindingPolicy::AllowMultiple,
-            );
+            IrNoiseBindings::with_operation_policy(OperationBindingPolicy::AllowMultiple);
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation_id,
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation_id, model(1))
+                    .expect("binding should be valid"),
             )
             .expect("first binding should insert");
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation_id,
-                    model(2),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation_id, model(2))
+                    .expect("binding should be valid"),
             )
             .expect("second binding should insert");
 
-        let removed =
-            bindings.remove_all_for_operation(operation_id);
+        let removed = bindings.remove_all_for_operation(operation_id);
 
         assert_eq!(removed.len(), 2);
         assert!(bindings.bindings_for_operation(operation_id).is_empty());
@@ -2668,9 +2594,7 @@ mod tests {
 
     #[test]
     fn composite_scope_rejects_empty_scope() {
-        let result = IrResourceScope::composite(
-            std::iter::empty::<IrResourceScope>(),
-        );
+        let result = IrResourceScope::composite(std::iter::empty::<IrResourceScope>());
 
         assert!(matches!(
             result,
@@ -2693,11 +2617,7 @@ mod tests {
 
     #[test]
     fn labels_are_metadata_not_execution_code() {
-        let binding =
-            IrNoiseBinding::for_operation(
-                operation(1),
-                model(1),
-            )
+        let binding = IrNoiseBinding::for_operation(operation(1), model(1))
             .expect("binding should be valid")
             .with_label("readout-noise")
             .expect("label should be valid");
@@ -2729,30 +2649,21 @@ mod tests {
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation(1),
-                    model(10),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation(1), model(10))
+                    .expect("binding should be valid"),
             )
             .expect("binding should insert");
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation(2),
-                    model(20),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation(2), model(20))
+                    .expect("binding should be valid"),
             )
             .expect("binding should insert");
 
         assert!(bindings.contains_noise_model(model(10)));
         assert_eq!(bindings.count_noise_model(model(10)), 1);
-        assert_eq!(
-            bindings.bindings_for_noise_model(model(20)).len(),
-            1
-        );
+        assert_eq!(bindings.bindings_for_noise_model(model(20)).len(), 1);
     }
 
     #[test]
@@ -2761,21 +2672,15 @@ mod tests {
 
         bindings
             .insert(
-                IrNoiseBinding::for_operation(
-                    operation(1),
-                    model(1),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_operation(operation(1), model(1))
+                    .expect("binding should be valid"),
             )
             .expect("binding should insert");
 
         bindings
             .insert(
-                IrNoiseBinding::for_resource(
-                    IrResourceScope::logical_qubit(logical(1)),
-                    model(2),
-                )
-                .expect("binding should be valid"),
+                IrNoiseBinding::for_resource(IrResourceScope::logical_qubit(logical(1)), model(2))
+                    .expect("binding should be valid"),
             )
             .expect("binding should insert");
 

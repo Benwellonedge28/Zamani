@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -134,15 +133,8 @@ use std::error::Error;
 use std::fmt;
 
 use super::provider::{
-    api_major,
-    api_minor,
-    validate_provider_compatibility,
-    ContributionKind,
-    ExtensionPointId,
-    ProviderDescriptor,
-    ProviderError,
-    ProviderId,
-    ProviderVersion,
+    api_major, api_minor, validate_provider_compatibility, ContributionKind, ExtensionPointId,
+    ProviderDescriptor, ProviderError, ProviderId, ProviderVersion,
 };
 
 // ============================================================================
@@ -150,8 +142,7 @@ use super::provider::{
 // ============================================================================
 
 /// Stable identity of the extension compatibility subsystem.
-pub const EXTENSION_COMPATIBILITY_MODULE_NAME: &str =
-    "zamani.compiler.extensions.compatibility";
+pub const EXTENSION_COMPATIBILITY_MODULE_NAME: &str = "zamani.compiler.extensions.compatibility";
 
 /// Public API version of extension compatibility.
 pub const EXTENSION_COMPATIBILITY_API_VERSION: u16 = 1;
@@ -290,11 +281,7 @@ impl ProviderInventory {
                 .insert(provider_id.clone(), version)
                 .is_some()
             {
-                return Err(
-                    CompatibilityError::DuplicateInventoryProvider {
-                        provider_id,
-                    },
-                );
+                return Err(CompatibilityError::DuplicateInventoryProvider { provider_id });
             }
         }
 
@@ -310,11 +297,7 @@ impl ProviderInventory {
         version: ProviderVersion,
     ) -> Result<(), CompatibilityError> {
         if self.providers.contains_key(&provider_id) {
-            return Err(
-                CompatibilityError::DuplicateInventoryProvider {
-                    provider_id,
-                },
-            );
+            return Err(CompatibilityError::DuplicateInventoryProvider { provider_id });
         }
 
         self.providers.insert(provider_id, version);
@@ -323,27 +306,19 @@ impl ProviderInventory {
     }
 
     /// Sets the inventory completeness declaration.
-    pub fn set_completeness(
-        &mut self,
-        completeness: ProviderInventoryCompleteness,
-    ) {
+    pub fn set_completeness(&mut self, completeness: ProviderInventoryCompleteness) {
         self.completeness = completeness;
     }
 
     /// Returns the inventory completeness.
     #[must_use]
-    pub const fn completeness(
-        &self,
-    ) -> ProviderInventoryCompleteness {
+    pub const fn completeness(&self) -> ProviderInventoryCompleteness {
         self.completeness
     }
 
     /// Returns the version of an available provider.
     #[must_use]
-    pub fn version(
-        &self,
-        provider_id: &ProviderId,
-    ) -> Option<ProviderVersion> {
+    pub fn version(&self, provider_id: &ProviderId) -> Option<ProviderVersion> {
         self.providers.get(provider_id).copied()
     }
 
@@ -360,9 +335,7 @@ impl ProviderInventory {
     }
 
     /// Iterates over providers in deterministic identity order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&ProviderId, &ProviderVersion)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&ProviderId, &ProviderVersion)> {
         self.providers.iter()
     }
 }
@@ -404,32 +377,22 @@ impl ExtensionCompatibilityRequest {
 
     /// Associates a provider inventory with the request.
     #[must_use]
-    pub fn with_inventory(
-        mut self,
-        inventory: ProviderInventory,
-    ) -> Self {
+    pub fn with_inventory(mut self, inventory: ProviderInventory) -> Self {
         self.inventory = inventory;
         self
     }
 
     /// Requires a contribution category.
     #[must_use]
-    pub fn requiring_contribution(
-        mut self,
-        contribution: ContributionKind,
-    ) -> Self {
+    pub fn requiring_contribution(mut self, contribution: ContributionKind) -> Self {
         self.required_contributions.insert(contribution);
         self
     }
 
     /// Requires an extension point.
     #[must_use]
-    pub fn requiring_extension_point(
-        mut self,
-        extension_point: ExtensionPointId,
-    ) -> Self {
-        self.required_extension_points
-            .insert(extension_point);
+    pub fn requiring_extension_point(mut self, extension_point: ExtensionPointId) -> Self {
+        self.required_extension_points.insert(extension_point);
 
         self
     }
@@ -448,17 +411,13 @@ impl ExtensionCompatibilityRequest {
 
     /// Returns required contribution categories.
     #[must_use]
-    pub fn required_contributions(
-        &self,
-    ) -> &BTreeSet<ContributionKind> {
+    pub fn required_contributions(&self) -> &BTreeSet<ContributionKind> {
         &self.required_contributions
     }
 
     /// Returns required extension points.
     #[must_use]
-    pub fn required_extension_points(
-        &self,
-    ) -> &BTreeSet<ExtensionPointId> {
+    pub fn required_extension_points(&self) -> &BTreeSet<ExtensionPointId> {
         &self.required_extension_points
     }
 }
@@ -696,10 +655,7 @@ pub enum CompatibilityError {
 }
 
 impl fmt::Display for CompatibilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateInventoryProvider { provider_id } => {
                 write!(
@@ -749,29 +705,13 @@ impl ExtensionCompatibilityEvaluator {
     ) -> ExtensionCompatibilityReport {
         let mut findings = Vec::new();
 
-        self.evaluate_host_api(
-            descriptor,
-            request,
-            &mut findings,
-        );
+        self.evaluate_host_api(descriptor, request, &mut findings);
 
-        self.evaluate_dependencies(
-            descriptor,
-            request,
-            &mut findings,
-        );
+        self.evaluate_dependencies(descriptor, request, &mut findings);
 
-        self.evaluate_contributions(
-            descriptor,
-            request,
-            &mut findings,
-        );
+        self.evaluate_contributions(descriptor, request, &mut findings);
 
-        self.evaluate_extension_points(
-            descriptor,
-            request,
-            &mut findings,
-        );
+        self.evaluate_extension_points(descriptor, request, &mut findings);
 
         findings.sort();
 
@@ -794,20 +734,15 @@ impl ExtensionCompatibilityEvaluator {
     ) {
         let host = request.host_api();
 
-        if let Err(error) = validate_provider_compatibility(
-            descriptor,
-            host.major(),
-            host.minor(),
-        ) {
-            findings.push(
-                CompatibilityFinding::new(
-                    CompatibilityFindingCode::IncompatibleHostApi,
-                    descriptor.id().to_string(),
-                    error.to_string(),
-                    true,
-                    false,
-                ),
-            );
+        if let Err(error) = validate_provider_compatibility(descriptor, host.major(), host.minor())
+        {
+            findings.push(CompatibilityFinding::new(
+                CompatibilityFindingCode::IncompatibleHostApi,
+                descriptor.id().to_string(),
+                error.to_string(),
+                true,
+                false,
+            ));
         }
     }
 
@@ -823,61 +758,53 @@ impl ExtensionCompatibilityEvaluator {
             match inventory.version(dependency_id) {
                 Some(available_version) => {
                     if !requirement.accepts(available_version) {
-                        findings.push(
-                            CompatibilityFinding::new(
-                                CompatibilityFindingCode::DependencyVersionMismatch,
-                                dependency_id.to_string(),
-                                format!(
-                                    "provider `{}` requires dependency \
+                        findings.push(CompatibilityFinding::new(
+                            CompatibilityFindingCode::DependencyVersionMismatch,
+                            dependency_id.to_string(),
+                            format!(
+                                "provider `{}` requires dependency \
                                      `{}` in its declared version range, \
                                      but version `{}` is available",
-                                    descriptor.id(),
-                                    dependency_id,
-                                    available_version,
-                                ),
-                                true,
-                                false,
+                                descriptor.id(),
+                                dependency_id,
+                                available_version,
                             ),
-                        );
+                            true,
+                            false,
+                        ));
                     }
                 }
 
-                None => {
-                    match inventory.completeness() {
-                        ProviderInventoryCompleteness::Complete => {
-                            findings.push(
-                                CompatibilityFinding::new(
-                                    CompatibilityFindingCode::MissingDependency,
-                                    dependency_id.to_string(),
-                                    format!(
-                                        "required provider dependency \
+                None => match inventory.completeness() {
+                    ProviderInventoryCompleteness::Complete => {
+                        findings.push(CompatibilityFinding::new(
+                            CompatibilityFindingCode::MissingDependency,
+                            dependency_id.to_string(),
+                            format!(
+                                "required provider dependency \
                                          `{dependency_id}` is absent \
                                          from the authoritative inventory"
-                                    ),
-                                    true,
-                                    false,
-                                ),
-                            );
-                        }
+                            ),
+                            true,
+                            false,
+                        ));
+                    }
 
-                        ProviderInventoryCompleteness::Partial => {
-                            findings.push(
-                                CompatibilityFinding::new(
-                                    CompatibilityFindingCode::DependencyEvidenceUnavailable,
-                                    dependency_id.to_string(),
-                                    format!(
-                                        "availability of required provider \
+                    ProviderInventoryCompleteness::Partial => {
+                        findings.push(CompatibilityFinding::new(
+                            CompatibilityFindingCode::DependencyEvidenceUnavailable,
+                            dependency_id.to_string(),
+                            format!(
+                                "availability of required provider \
                                          dependency `{dependency_id}` \
                                          cannot be established from the \
                                          partial inventory"
-                                    ),
-                                    false,
-                                    true,
-                                ),
-                            );
-                        }
+                            ),
+                            false,
+                            true,
+                        ));
                     }
-                }
+                },
             }
         }
     }
@@ -890,19 +817,17 @@ impl ExtensionCompatibilityEvaluator {
     ) {
         for contribution in request.required_contributions() {
             if !descriptor.supports_contribution(contribution) {
-                findings.push(
-                    CompatibilityFinding::new(
-                        CompatibilityFindingCode::MissingContribution,
-                        contribution.to_string(),
-                        format!(
-                            "provider `{}` does not declare required \
+                findings.push(CompatibilityFinding::new(
+                    CompatibilityFindingCode::MissingContribution,
+                    contribution.to_string(),
+                    format!(
+                        "provider `{}` does not declare required \
                              contribution `{contribution}`",
-                            descriptor.id()
-                        ),
-                        true,
-                        false,
+                        descriptor.id()
                     ),
-                );
+                    true,
+                    false,
+                ));
             }
         }
     }
@@ -915,19 +840,17 @@ impl ExtensionCompatibilityEvaluator {
     ) {
         for extension_point in request.required_extension_points() {
             if !descriptor.supports_extension_point(extension_point) {
-                findings.push(
-                    CompatibilityFinding::new(
-                        CompatibilityFindingCode::MissingExtensionPoint,
-                        extension_point.to_string(),
-                        format!(
-                            "provider `{}` does not declare required \
+                findings.push(CompatibilityFinding::new(
+                    CompatibilityFindingCode::MissingExtensionPoint,
+                    extension_point.to_string(),
+                    format!(
+                        "provider `{}` does not declare required \
                              extension point `{extension_point}`",
-                            descriptor.id()
-                        ),
-                        true,
-                        false,
+                        descriptor.id()
                     ),
-                );
+                    true,
+                    false,
+                ));
             }
         }
     }
@@ -942,9 +865,7 @@ impl ExtensionCompatibilityEvaluator {
 /// Explicit incompatibility takes precedence over indeterminate
 /// evidence because a known violated requirement cannot be repaired
 /// merely by discovering additional providers.
-fn determine_status(
-    findings: &[CompatibilityFinding],
-) -> ExtensionCompatibilityStatus {
+fn determine_status(findings: &[CompatibilityFinding]) -> ExtensionCompatibilityStatus {
     if findings.iter().any(CompatibilityFinding::is_blocking) {
         return ExtensionCompatibilityStatus::Incompatible;
     }
@@ -965,13 +886,8 @@ mod tests {
     use super::*;
 
     use crate::compiler::extensions::provider::{
-        ContributionKind,
-        ExtensionPointId,
-        ProviderApiCompatibility,
-        ProviderDependency,
-        ProviderId,
-        ProviderVersion,
-        ProviderVersionRequirement,
+        ContributionKind, ExtensionPointId, ProviderApiCompatibility, ProviderDependency,
+        ProviderId, ProviderVersion, ProviderVersionRequirement,
     };
 
     fn provider_id(value: &str) -> ProviderId {
@@ -979,25 +895,18 @@ mod tests {
     }
 
     fn contribution(value: &str) -> ContributionKind {
-        ContributionKind::new(value)
-            .expect("valid contribution")
+        ContributionKind::new(value).expect("valid contribution")
     }
 
     fn extension_point(value: &str) -> ExtensionPointId {
-        ExtensionPointId::new(value)
-            .expect("valid extension point")
+        ExtensionPointId::new(value).expect("valid extension point")
     }
 
     fn descriptor() -> ProviderDescriptor {
         ProviderDescriptor::new(
             provider_id("example.compiler"),
             ProviderVersion::new(1, 0, 0),
-            ProviderApiCompatibility::new(
-                api_major(),
-                0,
-                None,
-            )
-            .expect("valid API range"),
+            ProviderApiCompatibility::new(api_major(), 0, None).expect("valid API range"),
             "Example provider",
             "Example extension provider",
             [contribution("compiler.pass")],
@@ -1012,10 +921,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.extensions.compatibility"
-        );
+        assert_eq!(module_name(), "zamani.compiler.extensions.compatibility");
     }
 
     #[test]
@@ -1033,10 +939,7 @@ mod tests {
 
     #[test]
     fn compatible_provider_is_accepted() {
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &ExtensionCompatibilityRequest::current(),
-        );
+        let report = evaluator().evaluate(&descriptor(), &ExtensionCompatibilityRequest::current());
 
         assert!(report.is_compatible());
         assert_eq!(report.finding_count(), 0);
@@ -1044,17 +947,10 @@ mod tests {
 
     #[test]
     fn incompatible_host_major_is_rejected() {
-        let request = ExtensionCompatibilityRequest::new(
-            HostProviderApiVersion::new(
-                api_major() + 1,
-                0,
-            ),
-        );
+        let request =
+            ExtensionCompatibilityRequest::new(HostProviderApiVersion::new(api_major() + 1, 0));
 
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let report = evaluator().evaluate(&descriptor(), &request);
 
         assert!(report.is_incompatible());
         assert_eq!(report.blocking_count(), 1);
@@ -1065,34 +961,26 @@ mod tests {
         let dependency_id = provider_id("example.dependency");
 
         let provider = descriptor()
-            .requiring(
-                ProviderDependency::new(
-                    dependency_id,
-                    ProviderVersionRequirement::exact(
-                        ProviderVersion::new(1, 0, 0),
-                    ),
-                ),
-            )
+            .requiring(ProviderDependency::new(
+                dependency_id,
+                ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0)),
+            ))
             .expect("valid dependency");
 
         let inventory = ProviderInventory::new();
 
-        let request = ExtensionCompatibilityRequest::current()
-            .with_inventory(
-                ProviderInventory {
-                    providers: inventory.providers,
-                    completeness:
-                        ProviderInventoryCompleteness::Complete,
-                },
-            );
+        let request = ExtensionCompatibilityRequest::current().with_inventory(ProviderInventory {
+            providers: inventory.providers,
+            completeness: ProviderInventoryCompleteness::Complete,
+        });
 
         let report = evaluator().evaluate(&provider, &request);
 
         assert!(report.is_incompatible());
-        assert!(report.findings().iter().any(|finding| {
-            finding.code()
-                == CompatibilityFindingCode::MissingDependency
-        }));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| { finding.code() == CompatibilityFindingCode::MissingDependency }));
     }
 
     #[test]
@@ -1100,20 +988,13 @@ mod tests {
         let dependency_id = provider_id("example.dependency");
 
         let provider = descriptor()
-            .requiring(
-                ProviderDependency::new(
-                    dependency_id,
-                    ProviderVersionRequirement::exact(
-                        ProviderVersion::new(1, 0, 0),
-                    ),
-                ),
-            )
+            .requiring(ProviderDependency::new(
+                dependency_id,
+                ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0)),
+            ))
             .expect("valid dependency");
 
-        let report = evaluator().evaluate(
-            &provider,
-            &ExtensionCompatibilityRequest::current(),
-        );
+        let report = evaluator().evaluate(&provider, &ExtensionCompatibilityRequest::current());
 
         assert!(report.is_indeterminate());
         assert!(!report.is_compatible());
@@ -1125,10 +1006,7 @@ mod tests {
         let version = ProviderVersion::new(1, 0, 0);
 
         let result = ProviderInventory::from_versions(
-            [
-                (id.clone(), version),
-                (id, version),
-            ],
+            [(id.clone(), version), (id, version)],
             ProviderInventoryCompleteness::Complete,
         );
 
@@ -1138,14 +1016,9 @@ mod tests {
     #[test]
     fn required_contribution_is_checked() {
         let request = ExtensionCompatibilityRequest::current()
-            .requiring_contribution(
-                contribution("future.custom.contribution"),
-            );
+            .requiring_contribution(contribution("future.custom.contribution"));
 
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let report = evaluator().evaluate(&descriptor(), &request);
 
         assert!(report.is_incompatible());
     }
@@ -1153,14 +1026,9 @@ mod tests {
     #[test]
     fn required_extension_point_is_checked() {
         let request = ExtensionCompatibilityRequest::current()
-            .requiring_extension_point(
-                extension_point("future.custom.extension"),
-            );
+            .requiring_extension_point(extension_point("future.custom.extension"));
 
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let report = evaluator().evaluate(&descriptor(), &request);
 
         assert!(report.is_incompatible());
     }
@@ -1168,14 +1036,9 @@ mod tests {
     #[test]
     fn existing_extension_point_is_accepted() {
         let request = ExtensionCompatibilityRequest::current()
-            .requiring_extension_point(
-                extension_point("compiler.optimization"),
-            );
+            .requiring_extension_point(extension_point("compiler.optimization"));
 
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let report = evaluator().evaluate(&descriptor(), &request);
 
         assert!(report.is_compatible());
     }
@@ -1183,25 +1046,15 @@ mod tests {
     #[test]
     fn unknown_dependency_evidence_never_becomes_compatible() {
         let provider = descriptor()
-            .requiring(
-                ProviderDependency::new(
-                    provider_id("future.provider"),
-                    ProviderVersionRequirement::exact(
-                        ProviderVersion::new(1, 0, 0),
-                    ),
-                ),
-            )
+            .requiring(ProviderDependency::new(
+                provider_id("future.provider"),
+                ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0)),
+            ))
             .expect("valid dependency");
 
-        let report = evaluator().evaluate(
-            &provider,
-            &ExtensionCompatibilityRequest::current(),
-        );
+        let report = evaluator().evaluate(&provider, &ExtensionCompatibilityRequest::current());
 
-        assert_eq!(
-            report.status(),
-            ExtensionCompatibilityStatus::Indeterminate
-        );
+        assert_eq!(report.status(), ExtensionCompatibilityStatus::Indeterminate);
 
         assert!(!report.is_compatible());
     }
@@ -1209,22 +1062,12 @@ mod tests {
     #[test]
     fn findings_are_deterministically_ordered() {
         let request = ExtensionCompatibilityRequest::current()
-            .requiring_contribution(
-                contribution("zeta.contribution"),
-            )
-            .requiring_contribution(
-                contribution("alpha.contribution"),
-            );
+            .requiring_contribution(contribution("zeta.contribution"))
+            .requiring_contribution(contribution("alpha.contribution"));
 
-        let first = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let first = evaluator().evaluate(&descriptor(), &request);
 
-        let second = evaluator().evaluate(
-            &descriptor(),
-            &request,
-        );
+        let second = evaluator().evaluate(&descriptor(), &request);
 
         assert_eq!(first.findings(), second.findings());
     }
@@ -1232,27 +1075,16 @@ mod tests {
     #[test]
     fn incompatible_result_takes_precedence_over_unknown_evidence() {
         let provider = descriptor()
-            .requiring(
-                ProviderDependency::new(
-                    provider_id("future.provider"),
-                    ProviderVersionRequirement::exact(
-                        ProviderVersion::new(1, 0, 0),
-                    ),
-                ),
-            )
+            .requiring(ProviderDependency::new(
+                provider_id("future.provider"),
+                ProviderVersionRequirement::exact(ProviderVersion::new(1, 0, 0)),
+            ))
             .expect("valid dependency");
 
-        let request = ExtensionCompatibilityRequest::new(
-            HostProviderApiVersion::new(
-                api_major() + 1,
-                0,
-            ),
-        );
+        let request =
+            ExtensionCompatibilityRequest::new(HostProviderApiVersion::new(api_major() + 1, 0));
 
-        let report = evaluator().evaluate(
-            &provider,
-            &request,
-        );
+        let report = evaluator().evaluate(&provider, &request);
 
         assert!(report.is_incompatible());
         assert!(report.indeterminate_count() > 0);
@@ -1267,27 +1099,15 @@ mod tests {
 
     #[test]
     fn provider_identity_is_preserved() {
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &ExtensionCompatibilityRequest::current(),
-        );
+        let report = evaluator().evaluate(&descriptor(), &ExtensionCompatibilityRequest::current());
 
-        assert_eq!(
-            report.provider_id().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(report.provider_id().as_str(), "example.compiler");
     }
 
     #[test]
     fn report_preserves_provider_version() {
-        let report = evaluator().evaluate(
-            &descriptor(),
-            &ExtensionCompatibilityRequest::current(),
-        );
+        let report = evaluator().evaluate(&descriptor(), &ExtensionCompatibilityRequest::current());
 
-        assert_eq!(
-            report.provider_version(),
-            ProviderVersion::new(1, 0, 0)
-        );
+        assert_eq!(report.provider_version(), ProviderVersion::new(1, 0, 0));
     }
 }

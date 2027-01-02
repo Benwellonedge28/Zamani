@@ -403,7 +403,6 @@
 //!
 //! This file intentionally contains no protocol implementation logic.
 
-
 // =============================================================================
 // Core Layer 0 — independent primitives
 // =============================================================================
@@ -449,7 +448,6 @@ pub mod reproducibility;
 /// validation settings.
 pub mod config;
 
-
 // =============================================================================
 // Core Layer 1 — experiment description
 // =============================================================================
@@ -471,7 +469,6 @@ pub mod circuit;
 /// Observations represent what execution produced before protocol-specific
 /// analysis derives higher-level metrics.
 pub mod observation;
-
 
 // =============================================================================
 // Core Layer 2 — execution and experiment lifecycle
@@ -495,7 +492,6 @@ pub mod experiment;
 /// regression and the Zamani language integration.
 pub mod result;
 
-
 // =============================================================================
 // Core Layer 3 — benchmark lifecycle
 // =============================================================================
@@ -506,7 +502,6 @@ pub mod result;
 /// protocols such as Quantum Volume, RB, XEB, application benchmarks and QEC
 /// benchmarks.
 pub mod benchmark;
-
 
 // =============================================================================
 // Controlled public prelude
@@ -531,23 +526,10 @@ pub mod benchmark;
 /// ```
 pub mod prelude {
     pub use super::{
-        benchmark,
-        circuit,
-        config,
-        dimension,
-        errors,
-        execution,
-        experiment,
-        limits,
-        metric,
-        observation,
-        provenance,
-        reproducibility,
-        result,
-        workload,
+        benchmark, circuit, config, dimension, errors, execution, experiment, limits, metric,
+        observation, provenance, reproducibility, result, workload,
     };
 }
-
 
 // =============================================================================
 // Explicit stable module-level exports
@@ -582,7 +564,6 @@ pub use reproducibility as reproducibility_api;
 pub use result as result_api;
 pub use workload as workload_api;
 
-
 // =============================================================================
 // Architectural compile-time boundary tests
 // =============================================================================
@@ -599,42 +580,42 @@ mod tests {
 
     #[test]
     fn all_core_boundaries_are_reachable() {
-        // The bindings intentionally reference the modules rather than
-        // concrete implementation types. This keeps this test independent
-        // of future API evolution inside each file.
-        let _ = errors_api;
-        let _ = limits_api;
-        let _ = dimension_api;
-        let _ = metric_api;
-        let _ = provenance_api;
-        let _ = reproducibility_api;
-        let _ = config_api;
-        let _ = workload_api;
-        let _ = circuit_api;
-        let _ = observation_api;
-        let _ = execution_api;
-        let _ = experiment_api;
-        let _ = result_api;
-        let _ = benchmark_api;
+        // Each alias must still name the module that owns its central type.
+        let names = [
+            std::any::type_name::<errors_api::BenchmarkError>(),
+            std::any::type_name::<limits_api::BenchmarkLimits>(),
+            std::any::type_name::<metric_api::Metric>(),
+            std::any::type_name::<config_api::BenchmarkConfig>(),
+            std::any::type_name::<workload_api::Workload>(),
+            std::any::type_name::<circuit_api::BenchmarkCircuit>(),
+            std::any::type_name::<observation_api::ObservationSet>(),
+            std::any::type_name::<execution_api::ExecutionRequest>(),
+            std::any::type_name::<experiment_api::Experiment>(),
+            std::any::type_name::<result_api::BenchmarkResult>(),
+            std::any::type_name::<benchmark_api::BenchmarkRunner>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("benchmarking::core")));
     }
 
     #[test]
     fn prelude_exposes_the_complete_core_surface() {
         use super::prelude::*;
 
-        let _ = benchmark;
-        let _ = circuit;
-        let _ = config;
-        let _ = dimension;
-        let _ = errors;
-        let _ = execution;
-        let _ = experiment;
-        let _ = limits;
-        let _ = metric;
-        let _ = observation;
-        let _ = provenance;
-        let _ = reproducibility;
-        let _ = result;
-        let _ = workload;
+        let names = [
+            std::any::type_name::<errors::BenchmarkError>(),
+            std::any::type_name::<limits::BenchmarkLimits>(),
+            std::any::type_name::<metric::Metric>(),
+            std::any::type_name::<config::BenchmarkConfig>(),
+            std::any::type_name::<workload::Workload>(),
+            std::any::type_name::<circuit::BenchmarkCircuit>(),
+            std::any::type_name::<observation::ObservationSet>(),
+            std::any::type_name::<execution::ExecutionRequest>(),
+            std::any::type_name::<experiment::Experiment>(),
+            std::any::type_name::<result::BenchmarkResult>(),
+            std::any::type_name::<benchmark::BenchmarkRunner>(),
+        ];
+
+        assert!(names.iter().all(|name| name.contains("benchmarking::core")));
     }
 }

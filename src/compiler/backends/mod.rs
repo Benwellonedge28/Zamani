@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -284,8 +283,7 @@
 // ============================================================================
 
 /// Stable identity of the compiler backend integration subsystem.
-pub const COMPILER_BACKENDS_MODULE_NAME: &str =
-    "zamani.compiler.backends";
+pub const COMPILER_BACKENDS_MODULE_NAME: &str = "zamani.compiler.backends";
 
 /// Public API version of the compiler backend integration boundary.
 ///
@@ -458,10 +456,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.backends"
-        );
+        assert_eq!(module_name(), "zamani.compiler.backends");
     }
 
     #[test]
@@ -471,43 +466,22 @@ mod tests {
 
     #[test]
     fn child_module_versions_are_nonzero() {
-        assert_ne!(
-            registry::COMPILER_BACKEND_REGISTRY_API_VERSION,
-            0
-        );
+        assert_ne!(registry::COMPILER_BACKEND_REGISTRY_API_VERSION, 0);
 
-        assert_ne!(
-            discovery::BACKEND_DISCOVERY_API_VERSION,
-            0
-        );
+        assert_ne!(discovery::BACKEND_DISCOVERY_API_VERSION, 0);
 
-        assert_ne!(
-            capabilities::BACKEND_CAPABILITIES_API_VERSION,
-            0
-        );
+        assert_ne!(capabilities::BACKEND_CAPABILITIES_API_VERSION, 0);
 
-        assert_ne!(
-            compatibility::BACKEND_COMPATIBILITY_API_VERSION,
-            0
-        );
+        assert_ne!(compatibility::BACKEND_COMPATIBILITY_API_VERSION, 0);
 
-        assert_ne!(
-            selection::BACKEND_SELECTION_API_VERSION,
-            0
-        );
+        assert_ne!(selection::BACKEND_SELECTION_API_VERSION, 0);
 
-        assert_ne!(
-            invocation::BACKEND_INVOCATION_API_VERSION,
-            0
-        );
+        assert_ne!(invocation::BACKEND_INVOCATION_API_VERSION, 0);
     }
 
     #[test]
     fn compiler_registry_is_the_canonical_registry() {
-        fn accepts_canonical_registry(
-            _: &crate::backend::registry::BackendRegistry,
-        ) {
-        }
+        fn accepts_canonical_registry(_: &crate::backend::registry::BackendRegistry) {}
 
         let registry = new_compiler_backend_registry();
 
@@ -518,36 +492,25 @@ mod tests {
     fn registry_construction_is_empty() {
         let registry = new_compiler_backend_registry();
 
-        assert!(
-            registry
-                .is_empty()
-                .expect("canonical registry must be accessible")
-        );
+        assert!(registry
+            .is_empty()
+            .expect("canonical registry must be accessible"));
     }
 
     #[test]
     fn registry_alias_preserves_canonical_type_identity() {
         let _: Option<CompilerBackendRegistry> = None;
 
-        let _: Option<
-            crate::backend::registry::BackendRegistry
-        > = None;
+        let _: Option<crate::backend::registry::BackendRegistry> = None;
     }
 
     #[test]
     fn selection_and_invocation_are_separate() {
-        fn accepts_selection(
-            _: &BackendSelectionRequest,
-        ) {
-        }
+        fn accepts_selection(_: &BackendSelectionRequest) {}
 
-        fn accepts_invocation(
-            _: &BackendInvocationRequest<'_>,
-        ) {
-        }
+        fn accepts_invocation(_: &BackendInvocationRequest<'_>) {}
 
-        let request =
-            BackendSelectionRequest::all_registered();
+        let request = BackendSelectionRequest::all_registered();
 
         accepts_selection(&request);
 
@@ -560,32 +523,26 @@ mod tests {
 
     #[test]
     fn unknown_eligibility_is_not_compatible() {
-        let eligibility =
-            BackendEligibility::Unknown {
-                reason: "insufficient evidence".to_owned(),
-            };
+        let eligibility = BackendEligibility::Unknown {
+            reason: "insufficient evidence".to_owned(),
+        };
 
-        assert!(
-            !matches!(
-                eligibility,
-                BackendEligibility::Compatible { .. }
-            )
-        );
+        assert!(!matches!(
+            eligibility,
+            BackendEligibility::Compatible { .. }
+        ));
     }
 
     #[test]
     fn incompatible_eligibility_is_not_compatible() {
-        let eligibility =
-            BackendEligibility::Incompatible {
-                reason: "required capability unavailable".to_owned(),
-            };
+        let eligibility = BackendEligibility::Incompatible {
+            reason: "required capability unavailable".to_owned(),
+        };
 
-        assert!(
-            !matches!(
-                eligibility,
-                BackendEligibility::Compatible { .. }
-            )
-        );
+        assert!(!matches!(
+            eligibility,
+            BackendEligibility::Compatible { .. }
+        ));
     }
 
     #[test]

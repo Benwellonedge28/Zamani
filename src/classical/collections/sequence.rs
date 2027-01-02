@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -101,7 +100,6 @@
 //! guarantees, range behavior, or public errors require compatibility review.
 
 use core::fmt;
-use core::iter::FusedIterator;
 use core::ops::Range;
 use std::collections::TryReserveError;
 
@@ -163,10 +161,9 @@ impl fmt::Display for ClassicalSequenceError {
                     )
                 }
             }
-            Self::InvalidRange { start, end, len } => write!(
-                f,
-                "invalid sequence range {start}..{end} for length {len}"
-            ),
+            Self::InvalidRange { start, end, len } => {
+                write!(f, "invalid sequence range {start}..{end} for length {len}")
+            }
             Self::AllocationFailed {
                 additional,
                 elements_added,
@@ -216,16 +213,18 @@ impl<T> ClassicalSequence<T> {
 
     /// Wraps an existing vector without copying its elements.
     #[must_use]
-    pub fn from_vec(elements: Vec<T>) -> Self {
+    pub const fn from_vec(elements: Vec<T>) -> Self {
         Self { elements }
     }
 
     /// Creates an empty sequence and fallibly reserves capacity.
     ///
     /// Capacity is a reservation request, not a maximum length.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve_exact` fails.
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalSequenceError> {
         let mut elements = Vec::new();
 
         elements.try_reserve_exact(capacity).map_err(|_| {
@@ -242,9 +241,11 @@ impl<T> ClassicalSequence<T> {
     ///
     /// The iterator's size hint is not treated as a semantic limit.
     /// If reservation fails, the partially built sequence is dropped.
-    pub fn try_from_iter<I>(
-        iter: I,
-    ) -> Result<Self, ClassicalSequenceError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_with_capacity` or `try_push` fails.
+    pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalSequenceError>
     where
         I: IntoIterator<Item = T>,
     {
@@ -263,6 +264,10 @@ impl<T> ClassicalSequence<T> {
     ///
     /// If cloning an element itself panics, that panic is not converted into
     /// an allocation error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_with_capacity` fails.
     pub fn try_clone(&self) -> Result<Self, ClassicalSequenceError>
     where
         T: Clone,
@@ -282,13 +287,13 @@ impl<T> ClassicalSequence<T> {
 
     /// Returns the number of stored elements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the sequence is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -296,12 +301,16 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Capacity is an implementation detail, not a semantic size limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.elements.capacity()
     }
 
     /// Returns the number of elements that can be added without reallocation.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn remaining_capacity(&self) -> usize {
         self.capacity().saturating_sub(self.len())
     }
@@ -309,10 +318,11 @@ impl<T> ClassicalSequence<T> {
     /// Fallibly reserves capacity for at least `additional` more elements.
     ///
     /// Existing contents remain unchanged if reservation fails.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalSequenceError> {
         self.elements.try_reserve(additional).map_err(|_| {
             ClassicalSequenceError::AllocationFailed {
                 additional,
@@ -323,16 +333,17 @@ impl<T> ClassicalSequence<T> {
 
     /// Fallibly reserves capacity for at least `additional` more elements,
     /// requesting an exact reservation where supported.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalSequenceError> {
-        self.elements
-            .try_reserve_exact(additional)
-            .map_err(|_| ClassicalSequenceError::AllocationFailed {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalSequenceError> {
+        self.elements.try_reserve_exact(additional).map_err(|_| {
+            ClassicalSequenceError::AllocationFailed {
                 additional,
                 elements_added: 0,
-            })
+            }
+        })
     }
 
     /// Removes all elements while retaining allocated capacity.
@@ -377,7 +388,7 @@ impl<T> ClassicalSequence<T> {
 
     /// Returns the elements as an immutable slice.
     #[must_use]
-    pub fn as_slice(&self) -> &[T] {
+    pub const fn as_slice(&self) -> &[T] {
         self.elements.as_slice()
     }
 
@@ -386,17 +397,18 @@ impl<T> ClassicalSequence<T> {
     /// This permits in-place element mutation but cannot change sequence
     /// length or backing-storage ownership.
     #[must_use]
-    pub fn as_mut_slice(&mut self) -> &mut [T] {
+    pub const fn as_mut_slice(&mut self) -> &mut [T] {
         self.elements.as_mut_slice()
     }
 
     /// Returns a checked borrowed view of `start..end`.
     ///
     /// Empty ranges are valid when `start == end <= len`.
-    pub fn get_range(
-        &self,
-        range: Range<usize>,
-    ) -> Result<&[T], ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the item is not found.
+    pub fn get_range(&self, range: Range<usize>) -> Result<&[T], ClassicalSequenceError> {
         if range.start > range.end || range.end > self.len() {
             return Err(ClassicalSequenceError::InvalidRange {
                 start: range.start,
@@ -417,6 +429,10 @@ impl<T> ClassicalSequence<T> {
     }
 
     /// Returns a mutable borrowed view of `start..end`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the item is not found.
     pub fn get_range_mut(
         &mut self,
         range: Range<usize>,
@@ -481,16 +497,17 @@ impl<T> ClassicalSequence<T> {
     /// Fallibly appends an element.
     ///
     /// On reservation failure, the sequence is unchanged.
-    pub fn try_push(
-        &mut self,
-        value: T,
-    ) -> Result<(), ClassicalSequenceError> {
-        self.elements.try_reserve(1).map_err(|_| {
-            ClassicalSequenceError::AllocationFailed {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
+    pub fn try_push(&mut self, value: T) -> Result<(), ClassicalSequenceError> {
+        self.elements
+            .try_reserve(1)
+            .map_err(|_| ClassicalSequenceError::AllocationFailed {
                 additional: 1,
                 elements_added: 0,
-            }
-        })?;
+            })?;
 
         self.elements.push(value);
         Ok(())
@@ -501,11 +518,11 @@ impl<T> ClassicalSequence<T> {
     /// Valid insertion positions are `0..=len`. Returns an error for an
     /// invalid position or a reservation failure. The sequence is unchanged
     /// on either failure.
-    pub fn try_insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<(), ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
+    pub fn try_insert(&mut self, index: usize, value: T) -> Result<(), ClassicalSequenceError> {
         if index > self.len() {
             return Err(ClassicalSequenceError::IndexOutOfBounds {
                 index,
@@ -514,12 +531,12 @@ impl<T> ClassicalSequence<T> {
             });
         }
 
-        self.elements.try_reserve(1).map_err(|_| {
-            ClassicalSequenceError::AllocationFailed {
+        self.elements
+            .try_reserve(1)
+            .map_err(|_| ClassicalSequenceError::AllocationFailed {
                 additional: 1,
                 elements_added: 0,
-            }
-        })?;
+            })?;
 
         self.elements.insert(index, value);
         Ok(())
@@ -543,10 +560,11 @@ impl<T> ClassicalSequence<T> {
     /// The operation is incremental. If a later reservation fails, earlier
     /// successfully appended elements remain. `elements_added` reports the
     /// number of elements appended by this call before failure.
-    pub fn try_extend<I>(
-        &mut self,
-        iter: I,
-    ) -> Result<(), ClassicalSequenceError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the conversion fails.
+    pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalSequenceError>
     where
         I: IntoIterator<Item = T>,
     {
@@ -555,13 +573,12 @@ impl<T> ClassicalSequence<T> {
         for value in iter {
             if let Err(error) = self.try_push(value) {
                 return Err(match error {
-                    ClassicalSequenceError::AllocationFailed {
-                        additional,
-                        ..
-                    } => ClassicalSequenceError::AllocationFailed {
-                        additional,
-                        elements_added,
-                    },
+                    ClassicalSequenceError::AllocationFailed { additional, .. } => {
+                        ClassicalSequenceError::AllocationFailed {
+                            additional,
+                            elements_added,
+                        }
+                    }
                     other => other,
                 });
             }
@@ -576,10 +593,11 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Reservation occurs before either sequence is modified. If reservation
     /// fails, both sequences retain their original contents.
-    pub fn try_append(
-        &mut self,
-        other: &mut Self,
-    ) -> Result<(), ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when `try_reserve` fails.
+    pub fn try_append(&mut self, other: &mut Self) -> Result<(), ClassicalSequenceError> {
         let additional = other.len();
 
         self.elements.try_reserve(additional).map_err(|_| {
@@ -626,11 +644,11 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Returns `Err((index, value))` if the index is invalid. The supplied
     /// value is returned to the caller in that case.
-    pub fn replace(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<T, (usize, T)> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`(usize, T)`] when the replacement is rejected.
+    pub fn replace(&mut self, index: usize, value: T) -> Result<T, (usize, T)> {
         if index >= self.len() {
             return Err((index, value));
         }
@@ -656,10 +674,11 @@ impl<T> ClassicalSequence<T> {
     ///
     /// Returns an error if `index > len`. A valid split may allocate storage
     /// for the returned sequence using the standard allocator behavior.
-    pub fn split_off(
-        &mut self,
-        index: usize,
-    ) -> Result<Self, ClassicalSequenceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceError`] when the input violates this function's preconditions.
+    pub fn split_off(&mut self, index: usize) -> Result<Self, ClassicalSequenceError> {
         if index > self.len() {
             return Err(ClassicalSequenceError::IndexOutOfBounds {
                 index,
@@ -684,7 +703,11 @@ impl<T> ClassicalSequence<T> {
     /// A contiguous sequence has no ordering or uniqueness invariant to
     /// validate. This method exists for uniform diagnostics and integration
     /// tests, and succeeds for every safely constructed instance.
-    pub fn validate(&self) -> Result<(), ClassicalSequenceInvariantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSequenceInvariantError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ClassicalSequenceInvariantError> {
         Ok(())
     }
 }
@@ -796,8 +819,6 @@ impl<T> core::ops::IndexMut<usize> for ClassicalSequence<T> {
     }
 }
 
-impl<T> FusedIterator for std::vec::IntoIter<T> {}
-
 #[cfg(test)]
 mod tests {
     use super::{ClassicalSequence, ClassicalSequenceError};
@@ -815,16 +836,14 @@ mod tests {
 
     #[test]
     fn preserves_order_and_duplicates() {
-        let sequence: ClassicalSequence<i32> =
-            [3, 1, 3, 2, 1].into_iter().collect();
+        let sequence: ClassicalSequence<i32> = [3, 1, 3, 2, 1].into_iter().collect();
 
         assert_eq!(sequence.as_slice(), &[3, 1, 3, 2, 1]);
     }
 
     #[test]
     fn insertion_at_front_middle_and_end() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 3]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 3]);
 
         sequence.try_insert(0, 0).expect("front insertion");
         sequence.try_insert(2, 2).expect("middle insertion");
@@ -835,8 +854,7 @@ mod tests {
 
     #[test]
     fn invalid_insertion_preserves_contents() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![10, 20]);
+        let mut sequence = ClassicalSequence::from_vec(vec![10, 20]);
 
         let error = sequence.try_insert(3, 30).expect_err("invalid position");
 
@@ -853,8 +871,7 @@ mod tests {
 
     #[test]
     fn invalid_infallible_insertion_returns_false() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![10, 20]);
+        let mut sequence = ClassicalSequence::from_vec(vec![10, 20]);
 
         assert!(!sequence.insert(3, 30));
         assert_eq!(sequence.as_slice(), &[10, 20]);
@@ -862,8 +879,7 @@ mod tests {
 
     #[test]
     fn access_and_mutation_are_checked() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![10, 20, 30]);
+        let mut sequence = ClassicalSequence::from_vec(vec![10, 20, 30]);
 
         assert_eq!(sequence.get(1), Some(&20));
         assert_eq!(sequence.get(9), None);
@@ -874,21 +890,23 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::reversed_empty_ranges,
+        reason = "the test checks that a reversed range is rejected"
+    )]
     fn ranges_are_half_open() {
-        let sequence =
-            ClassicalSequence::from_vec(vec![0, 1, 2, 3, 4]);
+        let sequence = ClassicalSequence::from_vec(vec![0, 1, 2, 3, 4]);
 
         assert_eq!(sequence.get_range(1..4).expect("range"), &[1, 2, 3]);
-        assert_eq!(sequence.get_range(2..2).expect("empty range"), &[]);
-        assert_eq!(sequence.get_range(5..5).expect("end range"), &[]);
+        assert!(sequence.get_range(2..2).expect("empty range").is_empty());
+        assert!(sequence.get_range(5..5).expect("end range").is_empty());
         assert!(sequence.get_range(4..2).is_err());
         assert!(sequence.get_range(0..6).is_err());
     }
 
     #[test]
     fn mutable_range_changes_elements_without_reordering() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
 
         sequence
             .get_range_mut(1..3)
@@ -900,8 +918,7 @@ mod tests {
 
     #[test]
     fn removal_preserves_remaining_order() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
 
         assert_eq!(sequence.remove(1), Some(2));
         assert_eq!(sequence.remove(99), None);
@@ -910,8 +927,7 @@ mod tests {
 
     #[test]
     fn front_and_back_removal_are_correct() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3]);
 
         assert_eq!(sequence.pop_front(), Some(1));
         assert_eq!(sequence.pop_back(), Some(3));
@@ -922,8 +938,7 @@ mod tests {
 
     #[test]
     fn replace_returns_old_value() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3]);
 
         assert_eq!(sequence.replace(1, 20), Ok(2));
         assert_eq!(sequence.replace(9, 90), Err((9, 90)));
@@ -932,8 +947,7 @@ mod tests {
 
     #[test]
     fn retain_preserves_relative_order_and_duplicates() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 2, 3, 4, 4]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 2, 3, 4, 4]);
 
         sequence.retain(|value| value % 2 == 0);
 
@@ -942,8 +956,7 @@ mod tests {
 
     #[test]
     fn split_off_preserves_both_parts() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3, 4]);
 
         let tail = sequence.split_off(2).expect("valid split");
 
@@ -953,8 +966,7 @@ mod tests {
 
     #[test]
     fn split_off_at_boundaries_is_valid() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2]);
 
         let tail = sequence.split_off(0).expect("split at start");
 
@@ -967,8 +979,7 @@ mod tests {
 
     #[test]
     fn fallible_extension_preserves_input_order_and_duplicates() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1]);
 
         sequence.try_extend([2, 2, 3]).expect("extension");
 
@@ -977,10 +988,8 @@ mod tests {
 
     #[test]
     fn append_moves_elements_and_empties_source() {
-        let mut left =
-            ClassicalSequence::from_vec(vec![1, 2]);
-        let mut right =
-            ClassicalSequence::from_vec(vec![2, 3]);
+        let mut left = ClassicalSequence::from_vec(vec![1, 2]);
+        let mut right = ClassicalSequence::from_vec(vec![2, 3]);
 
         left.try_append(&mut right).expect("append");
 
@@ -990,8 +999,7 @@ mod tests {
 
     #[test]
     fn clone_is_independent() {
-        let mut original =
-            ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let original = ClassicalSequence::from_vec(vec![1, 2, 3]);
         let mut cloned = original.try_clone().expect("clone");
 
         cloned.replace(0, 99).expect("replace");
@@ -1002,8 +1010,7 @@ mod tests {
 
     #[test]
     fn truncate_never_grows() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3]);
 
         sequence.truncate(2);
         assert_eq!(sequence.as_slice(), &[1, 2]);
@@ -1017,8 +1024,7 @@ mod tests {
 
     #[test]
     fn capacity_is_not_a_semantic_limit() {
-        let mut sequence =
-            ClassicalSequence::try_with_capacity(1).expect("capacity");
+        let mut sequence = ClassicalSequence::try_with_capacity(1).expect("capacity");
 
         for value in 0..64 {
             sequence.try_push(value).expect("growth");
@@ -1030,8 +1036,7 @@ mod tests {
 
     #[test]
     fn clear_retains_capacity() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![1, 2, 3]);
+        let mut sequence = ClassicalSequence::from_vec(vec![1, 2, 3]);
         let capacity = sequence.capacity();
 
         sequence.clear();
@@ -1042,13 +1047,9 @@ mod tests {
 
     #[test]
     fn iterators_preserve_sequence_order() {
-        let sequence =
-            ClassicalSequence::from_vec(vec![3, 1, 3, 2]);
+        let sequence = ClassicalSequence::from_vec(vec![3, 1, 3, 2]);
 
-        assert_eq!(
-            sequence.iter().copied().collect::<Vec<_>>(),
-            [3, 1, 3, 2]
-        );
+        assert_eq!(sequence.iter().copied().collect::<Vec<_>>(), [3, 1, 3, 2]);
 
         assert_eq!(
             (&sequence).into_iter().copied().collect::<Vec<_>>(),
@@ -1058,8 +1059,7 @@ mod tests {
 
     #[test]
     fn search_uses_the_first_matching_position() {
-        let sequence =
-            ClassicalSequence::from_vec(vec![4, 2, 4, 1]);
+        let sequence = ClassicalSequence::from_vec(vec![4, 2, 4, 1]);
 
         assert_eq!(sequence.position(|value| *value == 4), Some(0));
         assert_eq!(sequence.position(|value| *value == 1), Some(3));
@@ -1077,8 +1077,7 @@ mod tests {
 
     #[test]
     fn indexing_and_mutable_indexing_follow_rust_conventions() {
-        let mut sequence =
-            ClassicalSequence::from_vec(vec![10, 20]);
+        let mut sequence = ClassicalSequence::from_vec(vec![10, 20]);
 
         assert_eq!(sequence[0], 10);
         sequence[1] = 25;

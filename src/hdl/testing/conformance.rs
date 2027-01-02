@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -206,6 +205,10 @@ impl HdlConformanceCase {
     ///
     /// Empty identifiers are rejected. Source text is preserved exactly;
     /// the constructor does not normalize whitespace or alter source meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConformanceDefinitionError`] in these cases: a case identifier is empty or whitespace-only; a case uses an incompatible stage or source representation.
     pub fn source(
         id: impl Into<String>,
         stage: ConformanceStage,
@@ -236,6 +239,10 @@ impl HdlConformanceCase {
     }
 
     /// Construct a specification-integrity conformance case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConformanceDefinitionError`] in these cases: a case identifier is empty or whitespace-only.
     pub fn specification(
         id: impl Into<String>,
         expectation: ConformanceExpectation,
@@ -282,9 +289,7 @@ pub enum ConformanceDefinitionError {
 impl fmt::Display for ConformanceDefinitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyId => {
-                f.write_str("HDL conformance case identifier cannot be empty")
-            }
+            Self::EmptyId => f.write_str("HDL conformance case identifier cannot be empty"),
             Self::InvalidStage { id, reason } => {
                 write!(f, "invalid conformance case `{id}`: {reason}")
             }
@@ -315,10 +320,7 @@ impl std::error::Error for ConformanceDefinitionError {}
 /// and reporting aborted, unsupported, or incomplete analysis explicitly.
 pub trait HdlConformanceAdapter {
     /// Evaluate one case using the actual implementation under test.
-    fn evaluate(
-        &self,
-        case: &HdlConformanceCase,
-    ) -> ConformanceObservation;
+    fn evaluate(&self, case: &HdlConformanceCase) -> ConformanceObservation;
 }
 
 /// The conformance status of one case.
@@ -360,7 +362,7 @@ pub struct ConformanceReport {
 impl ConformanceReport {
     /// Return the number of cases evaluated.
     #[must_use]
-    pub fn total(&self) -> usize {
+    pub const fn total(&self) -> usize {
         self.cases.len()
     }
 
@@ -406,6 +408,10 @@ impl ConformanceReport {
 ///
 /// A rejection is successful only when rejection was expected. An incomplete
 /// result is successful only when incompleteness was expected explicitly.
+///
+/// # Errors
+///
+/// Returns a [`ConformanceDefinitionError`] in these cases: two cases in one suite have the same identifier; a case has no source text although its stage requires it.
 pub fn run_conformance_suite<A: HdlConformanceAdapter>(
     adapter: &A,
     cases: &[HdlConformanceCase],
@@ -416,17 +422,11 @@ pub fn run_conformance_suite<A: HdlConformanceAdapter>(
 
     for case in cases {
         if !identifiers.insert(case.id.as_str()) {
-            return Err(ConformanceDefinitionError::DuplicateId(
-                case.id.clone(),
-            ));
+            return Err(ConformanceDefinitionError::DuplicateId(case.id.clone()));
         }
 
-        if case.stage != ConformanceStage::SpecificationIntegrity
-            && case.source.is_none()
-        {
-            return Err(ConformanceDefinitionError::MissingSource(
-                case.id.clone(),
-            ));
+        if case.stage != ConformanceStage::SpecificationIntegrity && case.source.is_none() {
+            return Err(ConformanceDefinitionError::MissingSource(case.id.clone()));
         }
     }
 
@@ -439,9 +439,16 @@ pub fn run_conformance_suite<A: HdlConformanceAdapter>(
 
         let passed = matches!(
             (case.expectation, &observed),
-            (ConformanceExpectation::Accept, ConformanceObservation::Accepted)
-                | (ConformanceExpectation::Reject, ConformanceObservation::Rejected { .. })
-                | (ConformanceExpectation::Incomplete, ConformanceObservation::Incomplete { .. })
+            (
+                ConformanceExpectation::Accept,
+                ConformanceObservation::Accepted
+            ) | (
+                ConformanceExpectation::Reject,
+                ConformanceObservation::Rejected { .. }
+            ) | (
+                ConformanceExpectation::Incomplete,
+                ConformanceObservation::Incomplete { .. }
+            )
         );
 
         let status = if passed {
@@ -472,6 +479,7 @@ pub fn run_conformance_suite<A: HdlConformanceAdapter>(
 /// This convenience function intentionally accepts the validator's canonical
 /// semantic input rather than parsing source text itself. Source parsing and
 /// AST adaptation remain owned by the frontend.
+#[must_use]
 pub fn validate_semantic_input(
     program: &crate::frontend::semantic::domains::hdl::HdlProgram,
 ) -> crate::frontend::semantic::domains::hdl::HdlValidationResult {
@@ -487,9 +495,8 @@ mod tests {
     use super::*;
 
     use crate::frontend::semantic::domains::hdl::{
-        HdlAssignment, HdlDirection, HdlId, HdlProcess, HdlProcessKind,
-        HdlProgram, HdlSignal, HdlSignedness, HdlValueType, HdlWidth,
-        HdlValidationStatus,
+        HdlAssignment, HdlDirection, HdlId, HdlProcess, HdlProcessKind, HdlProgram, HdlSignal,
+        HdlSignedness, HdlValidationStatus, HdlValueType, HdlWidth,
     };
 
     use std::path::Path;
@@ -498,11 +505,7 @@ mod tests {
         HdlId::new(value).expect("test identifier must be valid")
     }
 
-    fn signal(
-        name: &str,
-        direction: HdlDirection,
-        value_type: HdlValueType,
-    ) -> HdlSignal {
+    fn signal(name: &str, direction: HdlDirection, value_type: HdlValueType) -> HdlSignal {
         HdlSignal {
             id: id(name),
             name: name.to_owned(),
@@ -572,11 +575,7 @@ mod tests {
     #[test]
     fn process_cannot_drive_an_input_signal() {
         let program = HdlProgram {
-            signals: vec![signal(
-                "external",
-                HdlDirection::Input,
-                HdlValueType::Bit,
-            )],
+            signals: vec![signal("external", HdlDirection::Input, HdlValueType::Bit)],
             processes: vec![HdlProcess {
                 id: id("comb"),
                 kind: HdlProcessKind::Combinational,
@@ -700,10 +699,7 @@ mod tests {
         struct MustNotRun;
 
         impl HdlConformanceAdapter for MustNotRun {
-            fn evaluate(
-                &self,
-                _: &HdlConformanceCase,
-            ) -> ConformanceObservation {
+            fn evaluate(&self, _: &HdlConformanceCase) -> ConformanceObservation {
                 panic!("adapter must not run for an invalid suite")
             }
         }
@@ -732,10 +728,7 @@ mod tests {
         struct IncompleteAdapter;
 
         impl HdlConformanceAdapter for IncompleteAdapter {
-            fn evaluate(
-                &self,
-                _: &HdlConformanceCase,
-            ) -> ConformanceObservation {
+            fn evaluate(&self, _: &HdlConformanceCase) -> ConformanceObservation {
                 ConformanceObservation::Incomplete {
                     reason: "analysis did not finish".to_owned(),
                 }
@@ -751,8 +744,8 @@ mod tests {
         )
         .expect("valid case");
 
-        let report = run_conformance_suite(&IncompleteAdapter, &[case])
-            .expect("suite definition is valid");
+        let report =
+            run_conformance_suite(&IncompleteAdapter, &[case]).expect("suite definition is valid");
 
         assert_eq!(report.total(), 1);
         assert_eq!(report.passed(), 0);
@@ -778,10 +771,8 @@ mod tests {
             composition.display()
         );
 
-        let spec_text =
-            std::fs::read_to_string(&specification).expect("read HDL specification");
-        let grammar_text =
-            std::fs::read_to_string(&composition).expect("read HDL grammar");
+        let spec_text = std::fs::read_to_string(&specification).expect("read HDL specification");
+        let grammar_text = std::fs::read_to_string(&composition).expect("read HDL grammar");
 
         assert!(
             !spec_text.trim().is_empty(),
@@ -804,8 +795,7 @@ mod tests {
         let root = Path::new(env!("CARGO_MANIFEST_DIR"));
         let directory = root.join("grammar/hdl");
 
-        let entries = std::fs::read_dir(&directory)
-            .expect("HDL grammar directory must exist");
+        let entries = std::fs::read_dir(&directory).expect("HDL grammar directory must exist");
 
         let mut grammar_count = 0usize;
 
@@ -814,8 +804,8 @@ mod tests {
             let path = entry.path();
 
             if path.extension().is_some_and(|extension| extension == "g4") {
-                let text = std::fs::read_to_string(&path)
-                    .expect("grammar files must be UTF-8 readable");
+                let text =
+                    std::fs::read_to_string(&path).expect("grammar files must be UTF-8 readable");
 
                 assert!(
                     !text.trim().is_empty(),

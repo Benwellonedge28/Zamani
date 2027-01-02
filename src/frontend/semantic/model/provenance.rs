@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -103,15 +102,12 @@
 //! merely because this module compiles.
 
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::Span;
-use crate::frontend::semantic::model::ids::{
-    ProvenanceId,
-    SemanticId,
-};
+use crate::frontend::semantic::model::ids::{ProvenanceId, SemanticId};
 
 /// In-memory schema version for the semantic provenance model.
 ///
@@ -154,14 +150,16 @@ impl ProvenanceSubject {
     }
 
     /// Construct a subject for an external artifact.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn artifact(
         namespace: impl Into<String>,
         identifier: impl Into<String>,
     ) -> Result<Self, ProvenanceError> {
         Ok(Self::Artifact(ArtifactReference::new(
-            namespace,
-            identifier,
+            namespace, identifier,
         )?))
     }
 }
@@ -183,6 +181,10 @@ impl ArtifactReference {
     /// Both fields must be nonempty after trimming and must contain no
     /// control characters. Their exact syntax is owned by the external
     /// artifact system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_text` fails.
     pub fn new(
         namespace: impl Into<String>,
         identifier: impl Into<String>,
@@ -218,6 +220,7 @@ impl ArtifactReference {
 /// does not establish the truth of the claim represented by the record.
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum ProvenanceOrigin {
     /// Directly associated with a canonical AST node and source span.
     Source(SourceOrigin),
@@ -229,13 +232,8 @@ pub enum ProvenanceOrigin {
     External(ExternalOrigin),
 
     /// The origin is not currently known or has not been recorded.
+    #[default]
     Unknown,
-}
-
-impl Default for ProvenanceOrigin {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 /// Source-origin metadata using canonical frontend identities.
@@ -287,6 +285,10 @@ impl GeneratedOrigin {
     ///
     /// Activity names are metadata, not executable commands. No code is
     /// loaded or executed by this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_text` fails.
     pub fn new(
         activity: impl Into<String>,
         activity_version: Option<String>,
@@ -332,6 +334,10 @@ impl ExternalOrigin {
     ///
     /// This records a claim only. It does not contact the authority, validate
     /// the reference, or establish authenticity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_text` fails.
     pub fn new(
         authority: impl Into<String>,
         reference: impl Into<String>,
@@ -401,9 +407,11 @@ pub enum ProvenanceRelationKind {
 
 impl ProvenanceRelationKind {
     /// Construct a namespaced extension relationship.
-    pub fn extension(
-        qualified_name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_qualified_name` fails.
+    pub fn extension(qualified_name: impl Into<String>) -> Result<Self, ProvenanceError> {
         let name = qualified_name.into();
         validate_qualified_name("provenance relation", &name)?;
         Ok(Self::Extension(name))
@@ -433,10 +441,7 @@ pub struct ProvenanceRelation {
 impl ProvenanceRelation {
     /// Create a relationship to another provenance record.
     #[must_use]
-    pub const fn new(
-        kind: ProvenanceRelationKind,
-        target: ProvenanceId,
-    ) -> Self {
+    pub const fn new(kind: ProvenanceRelationKind, target: ProvenanceId) -> Self {
         Self { kind, target }
     }
 
@@ -473,7 +478,7 @@ impl ProvenanceRecord {
     /// ID allocation belongs to `model/ids.rs` and its caller. This function
     /// never invents IDs, silently substitutes IDs, or uses global state.
     #[must_use]
-    pub fn new(id: ProvenanceId, subject: ProvenanceSubject) -> Self {
+    pub const fn new(id: ProvenanceId, subject: ProvenanceSubject) -> Self {
         Self {
             id,
             subject,
@@ -509,7 +514,7 @@ impl ProvenanceRecord {
 
     /// Return deterministic record attributes.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, String> {
+    pub const fn attributes(&self) -> &BTreeMap<String, String> {
         &self.attributes
     }
 
@@ -544,6 +549,10 @@ impl ProvenanceRecord {
     ///
     /// Values are opaque descriptive metadata. Do not place credentials,
     /// private keys, access tokens, or other secrets in provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_qualified_name` or `validate_text` fails.
     pub fn set_attribute(
         &mut self,
         key: impl Into<String>,
@@ -559,6 +568,10 @@ impl ProvenanceRecord {
     }
 
     /// Builder-style attribute insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `set_attribute` fails.
     pub fn with_attribute(
         mut self,
         key: impl Into<String>,
@@ -627,10 +640,7 @@ impl fmt::Display for ProvenanceError {
                 write!(f, "provenance field `{field}` must not be empty")
             }
             Self::ControlCharacter { field } => {
-                write!(
-                    f,
-                    "provenance field `{field}` contains a control character"
-                )
+                write!(f, "provenance field `{field}` contains a control character")
             }
             Self::InvalidQualifiedName { field, value } => {
                 write!(
@@ -703,9 +713,8 @@ impl ProvenanceGraph {
     }
 
     /// Iterate over records in ascending ID order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&ProvenanceId, &ProvenanceRecord)> {
+    #[must_use]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&ProvenanceId, &ProvenanceRecord)> {
         self.records.iter()
     }
 
@@ -720,10 +729,11 @@ impl ProvenanceGraph {
     /// This operation checks identity uniqueness. References may point to
     /// records that will be inserted later; call `validate` after construction
     /// to check the complete graph.
-    pub fn insert(
-        &mut self,
-        record: ProvenanceRecord,
-    ) -> Result<(), ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a record ID already exists in the graph.
+    pub fn insert(&mut self, record: ProvenanceRecord) -> Result<(), ProvenanceError> {
         let id = record.id();
 
         if self.records.contains_key(&id) {
@@ -747,12 +757,20 @@ impl ProvenanceGraph {
     /// This function is deterministic and iterative. It does not recursively
     /// traverse the graph and therefore does not use call-stack depth as a
     /// hidden limit on lineage length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_references` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
         self.validate_references()?;
         self.validate_derivation_acyclic()
     }
 
     /// Validate that every relationship target exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a relationship points to a record that does not exist.
     pub fn validate_references(&self) -> Result<(), ProvenanceError> {
         for (source, record) in &self.records {
             for relation in record.relations() {
@@ -778,6 +796,10 @@ impl ProvenanceGraph {
     /// The algorithm uses Kahn's topological-sort method. It uses O(V + E)
     /// time and O(V) additional memory for the derivation subgraph, where V
     /// is the number of records and E is the number of derivation edges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: a cycle exists in derivation relationships; or when `validate_references` fails.
     pub fn validate_derivation_acyclic(&self) -> Result<(), ProvenanceError> {
         self.validate_references()?;
 
@@ -788,23 +810,25 @@ impl ProvenanceGraph {
             .map(|id| (id, 0_usize))
             .collect();
 
-        let mut outgoing: BTreeMap<ProvenanceId, Vec<ProvenanceId>> =
-            BTreeMap::new();
+        let mut outgoing: BTreeMap<ProvenanceId, Vec<ProvenanceId>> = BTreeMap::new();
 
         for (source, record) in &self.records {
             for relation in record.relations() {
                 if relation.kind().is_derivation() {
                     let target = relation.target();
 
-                    let degree = indegree
-                        .get_mut(&target)
-                        .expect("references were validated");
+                    // References were validated above, so every target has
+                    // an entry; a missing one is simply not counted.
+                    let Some(degree) = indegree.get_mut(&target) else {
+                        continue;
+                    };
 
-                    *degree = degree.checked_add(1).ok_or_else(|| {
-                        ProvenanceError::DerivationCycle {
-                            path: vec![target, target],
-                        }
-                    })?;
+                    *degree =
+                        degree
+                            .checked_add(1)
+                            .ok_or_else(|| ProvenanceError::DerivationCycle {
+                                path: vec![target, target],
+                            })?;
 
                     outgoing.entry(*source).or_default().push(target);
                 }
@@ -827,9 +851,9 @@ impl ProvenanceGraph {
 
             if let Some(targets) = outgoing.get(&id) {
                 for target in targets {
-                    let degree = indegree
-                        .get_mut(target)
-                        .expect("references were validated");
+                    let Some(degree) = indegree.get_mut(target) else {
+                        continue;
+                    };
 
                     *degree -= 1;
 
@@ -877,8 +901,7 @@ impl ProvenanceGraph {
                 continue;
             }
 
-            let mut stack: Vec<(ProvenanceId, Vec<ProvenanceId>, usize)> =
-                Vec::new();
+            let mut stack: Vec<(ProvenanceId, Vec<ProvenanceId>, usize)> = Vec::new();
 
             state.insert(start, VisitState::Active);
             stack.push((start, self.derivation_targets(start), 0));
@@ -901,8 +924,7 @@ impl ProvenanceGraph {
                         path.push(cursor);
 
                         while cursor != target {
-                            let Some(previous) = parent.get(&cursor).copied()
-                            else {
+                            let Some(previous) = parent.get(&cursor).copied() else {
                                 break;
                             };
 
@@ -934,7 +956,7 @@ impl ProvenanceGraph {
             .records
             .get(&id)
             .into_iter()
-            .flat_map(|record| record.relations())
+            .flat_map(ProvenanceRecord::relations)
             .filter(|relation| relation.kind().is_derivation())
             .map(ProvenanceRelation::target)
             .collect();
@@ -946,10 +968,7 @@ impl ProvenanceGraph {
 
 /// Validate a metadata string without interpreting its domain-specific
 /// contents.
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.trim().is_empty() {
         return Err(ProvenanceError::EmptyField { field });
     }
@@ -968,10 +987,7 @@ fn validate_text(
 /// contain ASCII digits and hyphens. This contract applies to provenance
 /// metadata keys and extension relationship names, not to Zamani source
 /// identifiers.
-fn validate_qualified_name(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+fn validate_qualified_name(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     validate_text(field, value)?;
 
     let valid = value.split('.').all(|segment| {
@@ -979,9 +995,7 @@ fn validate_qualified_name(
 
         match chars.next() {
             Some(first) if first.is_ascii_alphabetic() || first == '_' => {
-                chars.all(|ch| {
-                    ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
-                })
+                chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
             }
             _ => false,
         }
@@ -1041,8 +1055,7 @@ mod tests {
         assert!(ArtifactReference::new("registry", " \t ").is_err());
         assert!(ArtifactReference::new("registry", "artifact\nname").is_err());
 
-        let artifact =
-            ArtifactReference::new("registry", "artifact-17").expect("valid");
+        let artifact = ArtifactReference::new("registry", "artifact-17").expect("valid");
 
         assert_eq!(artifact.namespace(), "registry");
         assert_eq!(artifact.identifier(), "artifact-17");
@@ -1054,14 +1067,11 @@ mod tests {
         assert!(ProvenanceRelationKind::extension("not valid").is_err());
 
         let relation =
-            ProvenanceRelationKind::extension("ml.model-trained-by")
-                .expect("valid extension name");
+            ProvenanceRelationKind::extension("ml.model-trained-by").expect("valid extension name");
 
         assert_eq!(
             relation,
-            ProvenanceRelationKind::Extension(
-                "ml.model-trained-by".to_owned()
-            )
+            ProvenanceRelationKind::Extension("ml.model-trained-by".to_owned())
         );
     }
 
@@ -1118,9 +1128,7 @@ mod tests {
     fn graph_rejects_missing_relationship_targets() {
         let mut graph = ProvenanceGraph::new();
 
-        graph
-            .insert(derived_from(1, 2))
-            .expect("insert record");
+        graph.insert(derived_from(1, 2)).expect("insert record");
 
         assert_eq!(
             graph.validate(),
@@ -1178,9 +1186,8 @@ mod tests {
 
     #[test]
     fn generated_and_external_origins_validate_metadata() {
-        let generated =
-            GeneratedOrigin::new("compiler.semantic-analysis", Some("1".into()))
-                .expect("valid origin");
+        let generated = GeneratedOrigin::new("compiler.semantic-analysis", Some("1".into()))
+            .expect("valid origin");
 
         assert_eq!(generated.activity(), "compiler.semantic-analysis");
         assert_eq!(generated.activity_version(), Some("1"));
@@ -1188,8 +1195,7 @@ mod tests {
         assert!(GeneratedOrigin::new(" ", None).is_err());
 
         let external =
-            ExternalOrigin::new("artifact.registry", "artifact-123")
-                .expect("valid origin");
+            ExternalOrigin::new("artifact.registry", "artifact-123").expect("valid origin");
 
         assert_eq!(external.authority(), "artifact.registry");
         assert_eq!(external.reference(), "artifact-123");
@@ -1218,9 +1224,7 @@ mod tests {
         let mut graph = ProvenanceGraph::new();
 
         graph.insert(record(1)).expect("insert");
-        graph
-            .insert(derived_from(2, 1))
-            .expect("insert");
+        graph.insert(derived_from(2, 1)).expect("insert");
 
         assert!(graph.validate().is_ok());
 

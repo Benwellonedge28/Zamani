@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -53,19 +52,15 @@
 //! discovery is required by this suite.
 
 use crate::frontend::semantic::domains::hdl::{
-    validate_hdl, HdlDirection, HdlId, HdlProgram, HdlSeverity, HdlSignal,
-    HdlSignedness, HdlValueType, HdlWidth, HdlValidationStatus,
+    validate_hdl, HdlDirection, HdlId, HdlProgram, HdlSeverity, HdlSignal, HdlSignedness,
+    HdlValidationStatus, HdlValueType, HdlWidth,
 };
 
 /// Construct a signal using the canonical HDL semantic input contract.
 ///
 /// The helper intentionally delegates identity validation to `HdlId` and
 /// does not introduce a test-only signal or width representation.
-fn signal(
-    id: impl Into<String>,
-    name: impl Into<String>,
-    width: HdlWidth,
-) -> HdlSignal {
+fn signal(id: impl Into<String>, name: impl Into<String>, width: HdlWidth) -> HdlSignal {
     HdlSignal {
         id: HdlId::new(id).expect("test signal ID must be non-empty"),
         name: name.into(),
@@ -80,12 +75,13 @@ fn signal(
 
 /// Return the first canonical HDL signal width, if present.
 fn first_signal_width(program: &HdlProgram) -> Option<&HdlWidth> {
-    program.signals.first().and_then(|signal| {
-        match &signal.value_type {
+    program
+        .signals
+        .first()
+        .and_then(|signal| match &signal.value_type {
             HdlValueType::BitVector { width, .. } => Some(width),
             _ => None,
-        }
-    })
+        })
 }
 
 #[test]
@@ -101,11 +97,7 @@ fn symbolic_widths_are_preserved_without_host_sized_narrowing() {
     );
 
     let program = HdlProgram {
-        signals: vec![signal(
-            "signal-1",
-            "data",
-            symbolic_width.clone(),
-        )],
+        signals: vec![signal("signal-1", "data", symbolic_width.clone())],
         ..HdlProgram::default()
     };
 
@@ -123,8 +115,7 @@ fn symbolic_widths_are_preserved_without_host_sized_narrowing() {
 
 #[test]
 fn unresolved_widths_remain_explicit() {
-    let unresolved_id =
-        HdlId::new("UNRESOLVED_PARAMETER").expect("valid parameter ID");
+    let unresolved_id = HdlId::new("UNRESOLVED_PARAMETER").expect("valid parameter ID");
     let width = HdlWidth::Unresolved(unresolved_id);
 
     assert!(width.is_unresolved());
@@ -199,11 +190,7 @@ fn equivalent_inputs_produce_deterministic_validation_results() {
 
     let program = HdlProgram {
         signals: vec![
-            signal(
-                "signal-a",
-                "input_bus",
-                HdlWidth::Symbol(width_id.clone()),
-            ),
+            signal("signal-a", "input_bus", HdlWidth::Symbol(width_id.clone())),
             signal(
                 "signal-b",
                 "output_bus",
@@ -242,10 +229,7 @@ fn validation_does_not_mutate_the_semantic_input() {
             signal(
                 "signal-c",
                 "c",
-                HdlWidth::Add(
-                    Box::new(HdlWidth::Known(8)),
-                    Box::new(HdlWidth::Known(8)),
-                ),
+                HdlWidth::Add(Box::new(HdlWidth::Known(8)), Box::new(HdlWidth::Known(8))),
             ),
         ],
         ..HdlProgram::default()
@@ -278,11 +262,7 @@ fn increasing_design_sizes_do_not_depend_on_a_fixed_hardware_ceiling() {
             let id = format!("signal-{index}");
             let name = format!("data-{index}");
 
-            program.signals.push(signal(
-                id,
-                name,
-                HdlWidth::Known(1),
-            ));
+            program.signals.push(signal(id, name, HdlWidth::Known(1)));
         }
 
         assert_eq!(program.signals.len(), count);

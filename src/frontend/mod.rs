@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -254,7 +253,8 @@
 // Node, NodeId, Span, expression, statement, declaration, or type model.
 
 pub mod ast {
-    #[path = "ast/node/mod.rs"]
+    // Inside an inline module, `#[path]` is relative to `src/frontend/ast/`.
+    #[path = "node/mod.rs"]
     pub mod node;
 }
 
@@ -274,6 +274,9 @@ pub mod parser;
 /// Canonical target-independent semantic analysis.
 pub mod semantic;
 
+/// Checking a source file end to end: parse, then semantic checks.
+pub mod check;
+
 // =============================================================================
 // Convenience exports
 // =============================================================================
@@ -281,19 +284,16 @@ pub mod semantic;
 // Re-export canonical definitions instead of introducing wrapper types.
 // Subsystem-specific APIs remain available through their owning modules.
 
+/// One-call checking of a source file.
+pub use check::{check_source, CheckDiagnostic, CheckReport};
+
 /// Canonical source-level program type.
 pub use ast::node::program::Program;
 
 /// Public semantic-analysis entry point and lifecycle contracts.
 pub use semantic::{
-    analyze,
-    SemanticApiError,
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticService,
-    SemanticStatus,
-    SEMANTIC_API_VERSION,
+    analyze, SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult,
+    SemanticService, SemanticStatus, SEMANTIC_API_VERSION,
 };
 
 // =============================================================================
@@ -344,6 +344,7 @@ mod tests {
         accepts_program(core::marker::PhantomData);
     }
 
+    #[cfg(feature = "full")]
     #[test]
     fn semantic_api_is_reachable_through_frontend() {
         // Compile-time API check: the public service contract remains

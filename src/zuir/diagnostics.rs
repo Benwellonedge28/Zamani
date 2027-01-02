@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -93,7 +92,7 @@ use std::error::Error as StdError;
 
 use serde_json::{json, Value};
 
-use crate::zuir::errors::{ErrorSubject, ZuirError, ZuirErrorCode};
+use crate::zuir::errors::{ZuirError, ZuirErrorCode};
 use crate::zuir::source_map::{SourceMap, SourceSpan};
 
 // =============================================================================
@@ -113,6 +112,10 @@ pub struct DiagnosticCode(ZuirErrorCode);
 
 impl DiagnosticCode {
     /// Construct a code after validating its syntax.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the arguments are invalid.
     pub fn new(code: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         ZuirErrorCode::new(code.into())
             .map(Self)
@@ -229,7 +232,7 @@ pub enum DiagnosticPhase {
 impl DiagnosticPhase {
     /// Stable machine-readable phase name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Source => "source",
             Self::Lexical => "lexical",
@@ -284,10 +287,11 @@ pub struct DiagnosticLabel {
 
 impl DiagnosticLabel {
     /// Construct a source label.
-    pub fn new(
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the arguments are invalid.
+    pub fn new(span: SourceSpan, message: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let message = message.into();
         if message.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyLabelMessage);
@@ -296,7 +300,7 @@ impl DiagnosticLabel {
     }
 
     #[must_use]
-    pub fn span(&self) -> &SourceSpan {
+    pub const fn span(&self) -> &SourceSpan {
         &self.span
     }
 
@@ -353,7 +357,7 @@ impl DiagnosticFix {
     }
 
     #[must_use]
-    pub fn span(&self) -> &SourceSpan {
+    pub const fn span(&self) -> &SourceSpan {
         &self.span
     }
 
@@ -374,6 +378,9 @@ pub struct DiagnosticSuggestion {
 }
 
 impl DiagnosticSuggestion {
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the arguments are invalid.
     pub fn new(
         message: impl Into<String>,
         applicability: SuggestionApplicability,
@@ -469,6 +476,10 @@ pub struct Diagnostic {
 
 impl Diagnostic {
     /// Construct a diagnostic with validated code and non-empty message.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the arguments are invalid.
     pub fn new(
         code: impl Into<String>,
         severity: DiagnosticSeverity,
@@ -503,19 +514,15 @@ impl Diagnostic {
     /// stable code, message, and structured entity context. The caller supplies
     /// the phase and source span because the error layer does not own source
     /// locations.
+    #[must_use]
     pub fn from_zui_error(
         error: &ZuirError,
         phase: DiagnosticPhase,
         primary_span: Option<SourceSpan>,
     ) -> Self {
-        // ZuirError::new creates its code from the canonical standard registry.
-        // Validation should therefore succeed; retain a safe fallback should
-        // an incompatible future error implementation violate that contract.
-        let code = DiagnosticCode::new(error.code().as_str())
-            .unwrap_or_else(|_| {
-                DiagnosticCode::new("ZMN-IR-INTERNAL-DIAGNOSTIC-CODE")
-                    .expect("the built-in diagnostic code is valid")
-            });
+        // The error's code was validated when the error was built, and a
+        // diagnostic code is the same validated type.
+        let code = DiagnosticCode(error.code().clone());
 
         let mut diagnostic = Self {
             primary_span,
@@ -537,9 +544,7 @@ impl Diagnostic {
         }
 
         for subject in error.context().related_subjects() {
-            diagnostic
-                .notes
-                .push(format!("Related entity: {subject}"));
+            diagnostic.notes.push(format!("Related entity: {subject}"));
         }
 
         for note in error.context().notes() {
@@ -553,17 +558,17 @@ impl Diagnostic {
     }
 
     #[must_use]
-    pub fn code(&self) -> &DiagnosticCode {
+    pub const fn code(&self) -> &DiagnosticCode {
         &self.code
     }
 
     #[must_use]
-    pub fn severity(&self) -> DiagnosticSeverity {
+    pub const fn severity(&self) -> DiagnosticSeverity {
         self.severity
     }
 
     #[must_use]
-    pub fn phase(&self) -> &DiagnosticPhase {
+    pub const fn phase(&self) -> &DiagnosticPhase {
         &self.phase
     }
 
@@ -573,7 +578,7 @@ impl Diagnostic {
     }
 
     #[must_use]
-    pub fn primary_span(&self) -> Option<&SourceSpan> {
+    pub const fn primary_span(&self) -> Option<&SourceSpan> {
         self.primary_span.as_ref()
     }
 
@@ -598,11 +603,15 @@ impl Diagnostic {
     }
 
     #[must_use]
-    pub fn data(&self) -> &BTreeMap<String, String> {
+    pub const fn data(&self) -> &BTreeMap<String, String> {
         &self.data
     }
 
     /// Add a secondary source label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the value is rejected.
     pub fn with_label(
         mut self,
         span: SourceSpan,
@@ -614,10 +623,11 @@ impl Diagnostic {
     }
 
     /// Add a contextual note.
-    pub fn with_note(
-        mut self,
-        note: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the value is rejected.
+    pub fn with_note(mut self, note: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let note = note.into();
         if note.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyNote);
@@ -628,10 +638,11 @@ impl Diagnostic {
     }
 
     /// Add remediation guidance.
-    pub fn with_help(
-        mut self,
-        help: impl Into<String>,
-    ) -> Result<Self, DiagnosticBuildError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the value is rejected.
+    pub fn with_help(mut self, help: impl Into<String>) -> Result<Self, DiagnosticBuildError> {
         let help = help.into();
         if help.trim().is_empty() {
             return Err(DiagnosticBuildError::EmptyHelp);
@@ -641,6 +652,7 @@ impl Diagnostic {
     }
 
     /// Add a suggested fix or set of source edits.
+    #[must_use]
     pub fn with_suggestion(mut self, suggestion: DiagnosticSuggestion) -> Self {
         self.suggestions.push(suggestion);
         self.canonicalize();
@@ -651,6 +663,10 @@ impl Diagnostic {
     ///
     /// Keys must be non-empty. Reusing a key deliberately replaces its prior
     /// value, allowing callers to refine context without duplicate keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticBuildError`] when the value is rejected.
     pub fn with_data(
         mut self,
         key: impl Into<String>,
@@ -668,6 +684,10 @@ impl Diagnostic {
     ///
     /// This checks source identity and known byte-length bounds. If a source's
     /// byte length is unknown, the map cannot establish an upper bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticValidationError`] when `validate_span` fails.
     pub fn validate_against(
         &self,
         source_map: &SourceMap,
@@ -784,7 +804,7 @@ fn validate_span(
 ) -> Result<(), DiagnosticValidationError> {
     let document = source_map
         .source(span.source_id())
-        .ok_or(DiagnosticValidationError::UnknownSource(span.source_id()))?;
+        .ok_or_else(|| DiagnosticValidationError::UnknownSource(span.source_id()))?;
 
     if let Some(length) = document.byte_length() {
         if span.end_byte() > length {
@@ -892,7 +912,7 @@ impl Default for DiagnosticBag {
 impl DiagnosticBag {
     /// Create a collection with no explicit retention-count budget.
     #[must_use]
-    pub fn unbounded() -> Self {
+    pub const fn unbounded() -> Self {
         Self {
             diagnostics: BTreeSet::new(),
             max_diagnostics: None,
@@ -905,7 +925,7 @@ impl DiagnosticBag {
     /// A budget of zero is valid and retains no diagnostics. Overflow in the
     /// dropped counter saturates rather than wrapping to a misleading value.
     #[must_use]
-    pub fn with_limit(max_diagnostics: usize) -> Self {
+    pub const fn with_limit(max_diagnostics: usize) -> Self {
         Self {
             diagnostics: BTreeSet::new(),
             max_diagnostics: Some(max_diagnostics),
@@ -965,6 +985,7 @@ impl DiagnosticBag {
     }
 
     /// Iterate over diagnostics in canonical deterministic order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &Diagnostic> {
         self.diagnostics.iter()
     }
@@ -976,6 +997,10 @@ impl DiagnosticBag {
     }
 
     /// Validate all retained source spans against the supplied source map.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DiagnosticValidationError`] when `validate_against` fails.
     pub fn validate_against(
         &self,
         source_map: &SourceMap,
@@ -1007,7 +1032,7 @@ mod tests {
     use super::*;
     use crate::zuir::ids::SourceId;
     use crate::zuir::source_map::{
-        SourceDocument, SourceDocumentKind, SourceMap, SourcePosition, SourceSpan, ColumnUnit,
+        ColumnUnit, SourceDocument, SourceDocumentKind, SourceMap, SourcePosition, SourceSpan,
     };
 
     fn source_map_with_document(length: Option<u64>) -> (SourceMap, SourceId) {
@@ -1020,8 +1045,7 @@ mod tests {
         .expect("valid source document");
 
         let mut map = SourceMap::new();
-        map.register_source(id, document)
-            .expect("register source");
+        map.register_source(id, document).expect("register source");
         (map, id)
     }
 
@@ -1029,12 +1053,7 @@ mod tests {
         SourceSpan::new(source_id, start, end, None, None).expect("valid span")
     }
 
-    fn diagnostic(
-        source_id: SourceId,
-        start: u64,
-        end: u64,
-        message: &str,
-    ) -> Diagnostic {
+    fn diagnostic(source_id: SourceId, start: u64, end: u64, message: &str) -> Diagnostic {
         Diagnostic::new(
             "ZMN-IR-TEST-DIAGNOSTIC",
             DiagnosticSeverity::Error,
@@ -1066,7 +1085,9 @@ mod tests {
     #[test]
     fn validates_spans_against_source_map() {
         let (map, source_id) = source_map_with_document(Some(8));
-        assert!(diagnostic(source_id, 2, 8, "valid").validate_against(&map).is_ok());
+        assert!(diagnostic(source_id, 2, 8, "valid")
+            .validate_against(&map)
+            .is_ok());
 
         let out_of_bounds = diagnostic(source_id, 2, 9, "invalid");
         assert!(matches!(
@@ -1099,14 +1120,8 @@ mod tests {
         assert!(bag.validate_against(&map).is_ok());
 
         let items = bag.into_vec();
-        assert_eq!(
-            items[0].primary_span().expect("span").start_byte(),
-            1
-        );
-        assert_eq!(
-            items[1].primary_span().expect("span").start_byte(),
-            10
-        );
+        assert_eq!(items[0].primary_span().expect("span").start_byte(), 1);
+        assert_eq!(items[1].primary_span().expect("span").start_byte(), 10);
     }
 
     #[test]
@@ -1158,8 +1173,8 @@ mod tests {
 
     #[test]
     fn source_positions_preserve_explicit_column_units() {
-        let position = SourcePosition::new(2, 4, ColumnUnit::UnicodeScalar)
-            .expect("valid one-based position");
+        let position =
+            SourcePosition::new(2, 4, ColumnUnit::UnicodeScalar).expect("valid one-based position");
         let json = position_to_json(position);
         assert_eq!(json["line"], 2);
         assert_eq!(json["column"], 4);

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -67,10 +66,7 @@ use std::num::NonZeroUsize;
 
 use crate::frontend::ast::node::source::span::Span;
 
-use crate::frontend::semantic::diagnostics::{
-    Diagnostic,
-    FixIt,
-};
+use crate::frontend::semantic::diagnostics::{Diagnostic, FixIt};
 
 // =============================================================================
 // SOURCE PROVIDER
@@ -92,11 +88,7 @@ pub struct SourceFileRef<'a> {
 
 impl<'a> SourceFileRef<'a> {
     #[must_use]
-    pub const fn new(
-        id: u64,
-        name: &'a str,
-        text: &'a str,
-    ) -> Self {
+    pub const fn new(id: u64, name: &'a str, text: &'a str) -> Self {
         Self { id, name, text }
     }
 }
@@ -108,10 +100,7 @@ impl<'a> SourceFileRef<'a> {
 /// The provider must keep returned source text alive for the
 /// duration of the rendering operation.
 pub trait SourceProvider {
-    fn source(
-        &self,
-        source_id: u64,
-    ) -> Option<SourceFileRef<'_>>;
+    fn source(&self, source_id: u64) -> Option<SourceFileRef<'_>>;
 }
 
 // =============================================================================
@@ -165,8 +154,7 @@ pub struct RenderingOptions {
 impl Default for RenderingOptions {
     fn default() -> Self {
         Self {
-            tab_width: NonZeroUsize::new(4)
-                .expect("four is nonzero"),
+            tab_width: NonZeroUsize::new(4).expect("four is nonzero"),
             max_lines_per_location: None,
             max_output_bytes: None,
             show_fix_replacements: true,
@@ -181,37 +169,25 @@ impl RenderingOptions {
     }
 
     #[must_use]
-    pub fn with_tab_width(
-        mut self,
-        width: NonZeroUsize,
-    ) -> Self {
+    pub fn with_tab_width(mut self, width: NonZeroUsize) -> Self {
         self.tab_width = width;
         self
     }
 
     #[must_use]
-    pub fn with_max_lines_per_location(
-        mut self,
-        maximum: Option<NonZeroUsize>,
-    ) -> Self {
+    pub fn with_max_lines_per_location(mut self, maximum: Option<NonZeroUsize>) -> Self {
         self.max_lines_per_location = maximum;
         self
     }
 
     #[must_use]
-    pub fn with_max_output_bytes(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub fn with_max_output_bytes(mut self, maximum: Option<usize>) -> Self {
         self.max_output_bytes = maximum;
         self
     }
 
     #[must_use]
-    pub fn with_fix_replacements(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_fix_replacements(mut self, enabled: bool) -> Self {
         self.show_fix_replacements = enabled;
         self
     }
@@ -267,16 +243,10 @@ pub enum RenderingError {
 }
 
 impl fmt::Display for RenderingError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingSource { source_id } => {
-                write!(
-                    f,
-                    "source document {source_id} is unavailable"
-                )
+                write!(f, "source document {source_id} is unavailable")
             }
 
             Self::SourceIdentityMismatch {
@@ -310,10 +280,7 @@ impl fmt::Display for RenderingError {
                 )
             }
 
-            Self::InvalidUtf8Boundary {
-                source_id,
-                offset,
-            } => {
+            Self::InvalidUtf8Boundary { source_id, offset } => {
                 write!(
                     f,
                     "invalid UTF-8 boundary {offset} \
@@ -321,9 +288,7 @@ impl fmt::Display for RenderingError {
                 )
             }
 
-            Self::InvalidOptions => {
-                f.write_str("invalid diagnostic rendering options")
-            }
+            Self::InvalidOptions => f.write_str("invalid diagnostic rendering options"),
 
             Self::LineBudgetExceeded {
                 configured,
@@ -347,24 +312,17 @@ impl fmt::Display for RenderingError {
                 )
             }
 
-            Self::AllocationFailure => {
-                f.write_str("diagnostic output allocation failed")
-            }
+            Self::AllocationFailure => f.write_str("diagnostic output allocation failed"),
 
             Self::WriterFailure(error) => {
-                write!(
-                    f,
-                    "diagnostic output writer failed: {error}"
-                )
+                write!(f, "diagnostic output writer failed: {error}")
             }
         }
     }
 }
 
 impl std::error::Error for RenderingError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::WriterFailure(error) => Some(error),
             _ => None,
@@ -381,10 +339,7 @@ impl std::error::Error for RenderingError {
 /// The renderer writes through this abstraction so byte budgets
 /// are enforced consistently for owned and borrowed output.
 trait RenderSink {
-    fn write_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), RenderingError>;
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), RenderingError>;
 }
 
 /// String-backed output.
@@ -407,23 +362,19 @@ impl StringSink {
 }
 
 impl RenderSink for StringSink {
-    fn write_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), RenderingError> {
-        let required = self.value
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), RenderingError> {
+        let required = self
+            .value
             .len()
             .checked_add(bytes.len())
             .ok_or(RenderingError::AllocationFailure)?;
 
         if let Some(maximum) = self.maximum {
             if required > maximum {
-                return Err(
-                    RenderingError::OutputBudgetExceeded {
-                        configured: maximum,
-                        required,
-                    },
-                );
+                return Err(RenderingError::OutputBudgetExceeded {
+                    configured: maximum,
+                    required,
+                });
             }
         }
 
@@ -432,8 +383,7 @@ impl RenderSink for StringSink {
             .map_err(|_| RenderingError::AllocationFailure)?;
 
         // All renderer-produced fragments are valid UTF-8.
-        let text = std::str::from_utf8(bytes)
-            .map_err(|_| RenderingError::InvalidOptions)?;
+        let text = std::str::from_utf8(bytes).map_err(|_| RenderingError::InvalidOptions)?;
 
         self.value.push_str(text);
 
@@ -452,10 +402,7 @@ struct WriterSink<'a, W: Write + ?Sized> {
 }
 
 impl<'a, W: Write + ?Sized> WriterSink<'a, W> {
-    fn new(
-        writer: &'a mut W,
-        maximum: Option<usize>,
-    ) -> Self {
+    fn new(writer: &'a mut W, maximum: Option<usize>) -> Self {
         Self {
             writer,
             written: 0,
@@ -465,22 +412,18 @@ impl<'a, W: Write + ?Sized> WriterSink<'a, W> {
 }
 
 impl<W: Write + ?Sized> RenderSink for WriterSink<'_, W> {
-    fn write_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), RenderingError> {
-        let required = self.written
+    fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), RenderingError> {
+        let required = self
+            .written
             .checked_add(bytes.len())
             .ok_or(RenderingError::AllocationFailure)?;
 
         if let Some(maximum) = self.maximum {
             if required > maximum {
-                return Err(
-                    RenderingError::OutputBudgetExceeded {
-                        configured: maximum,
-                        required,
-                    },
-                );
+                return Err(RenderingError::OutputBudgetExceeded {
+                    configured: maximum,
+                    required,
+                });
             }
         }
 
@@ -494,10 +437,7 @@ impl<W: Write + ?Sized> RenderSink for WriterSink<'_, W> {
     }
 }
 
-fn write_text(
-    output: &mut impl RenderSink,
-    value: &str,
-) -> Result<(), RenderingError> {
+fn write_text(output: &mut impl RenderSink, value: &str) -> Result<(), RenderingError> {
     output.write_bytes(value.as_bytes())
 }
 
@@ -511,8 +451,7 @@ fn write_fmt(
         .try_reserve(arguments.to_string().len())
         .map_err(|_| RenderingError::AllocationFailure)?;
 
-    fmt::write(&mut temporary, arguments)
-        .map_err(|_| RenderingError::AllocationFailure)?;
+    fmt::write(&mut temporary, arguments).map_err(|_| RenderingError::AllocationFailure)?;
 
     write_text(output, &temporary)
 }
@@ -525,10 +464,7 @@ fn write_fmt(
 /// control-character injection.
 ///
 /// Escaping is unconditional for control characters.
-fn write_safe_text(
-    output: &mut impl RenderSink,
-    value: &str,
-) -> Result<(), RenderingError> {
+fn write_safe_text(output: &mut impl RenderSink, value: &str) -> Result<(), RenderingError> {
     for character in value.chars() {
         if character.is_control() {
             let escaped = character.escape_debug().to_string();
@@ -547,26 +483,15 @@ fn write_safe_text(
 // SPAN VALIDATION
 // =============================================================================
 
-fn validate_span(
-    span: Span,
-    source: SourceFileRef<'_>,
-) -> Result<(usize, usize), RenderingError> {
+fn validate_span(span: Span, source: SourceFileRef<'_>) -> Result<(usize, usize), RenderingError> {
     let start_raw = span.start_raw();
     let end_raw = span.end_raw();
 
     let start = usize::try_from(start_raw)
-        .map_err(|_| {
-            RenderingError::OffsetNotRepresentable {
-                offset: start_raw,
-            }
-        })?;
+        .map_err(|_| RenderingError::OffsetNotRepresentable { offset: start_raw })?;
 
     let end = usize::try_from(end_raw)
-        .map_err(|_| {
-            RenderingError::OffsetNotRepresentable {
-                offset: end_raw,
-            }
-        })?;
+        .map_err(|_| RenderingError::OffsetNotRepresentable { offset: end_raw })?;
 
     if start > end || end > source.text.len() {
         return Err(RenderingError::InvalidSourceRange {
@@ -578,12 +503,10 @@ fn validate_span(
 
     for offset in [start, end] {
         if !source.text.is_char_boundary(offset) {
-            return Err(
-                RenderingError::InvalidUtf8Boundary {
-                    source_id: source.id,
-                    offset,
-                },
-            );
+            return Err(RenderingError::InvalidUtf8Boundary {
+                source_id: source.id,
+                offset,
+            });
         }
     }
 
@@ -605,10 +528,7 @@ struct SourceLine {
 /// Identify Unicode line terminators.
 ///
 /// CRLF is treated as one line ending.
-fn line_ending_at(
-    text: &str,
-    offset: usize,
-) -> Option<usize> {
+fn line_ending_at(text: &str, offset: usize) -> Option<usize> {
     let character = text.get(offset..)?.chars().next()?;
 
     match character {
@@ -624,9 +544,7 @@ fn line_ending_at(
             }
         }
 
-        '\u{0085}' | '\u{2028}' | '\u{2029}' => {
-            Some(offset + character.len_utf8())
-        }
+        '\u{0085}' | '\u{2028}' | '\u{2029}' => Some(offset + character.len_utf8()),
 
         _ => None,
     }
@@ -638,10 +556,7 @@ fn line_ending_at(
 /// source-file line index.
 ///
 /// Empty sources and trailing empty lines are supported.
-fn find_line(
-    text: &str,
-    offset: usize,
-) -> Option<SourceLine> {
+fn find_line(text: &str, offset: usize) -> Option<SourceLine> {
     if offset > text.len() || !text.is_char_boundary(offset) {
         return None;
     }
@@ -716,13 +631,8 @@ fn display_width<W: DisplayWidth>(
     let mut column = 0usize;
 
     for character in text.chars() {
-        column = advance_column(
-            column,
-            character,
-            width,
-            tab_width,
-        )
-        .ok_or(RenderingError::AllocationFailure)?;
+        column = advance_column(column, character, width, tab_width)
+            .ok_or(RenderingError::AllocationFailure)?;
     }
 
     Ok(column)
@@ -794,66 +704,47 @@ fn render_source_location<W: DisplayWidth>(
 
     let source = sources
         .source(source_id)
-        .ok_or(RenderingError::MissingSource {
-            source_id,
-        })?;
+        .ok_or(RenderingError::MissingSource { source_id })?;
 
     if source.id != source_id {
-        return Err(
-            RenderingError::SourceIdentityMismatch {
-                requested: source_id,
-                returned: source.id,
-            },
-        );
+        return Err(RenderingError::SourceIdentityMismatch {
+            requested: source_id,
+            returned: source.id,
+        });
     }
 
     let (start, end) = validate_span(span, source)?;
 
-    let first = find_line(source.text, start)
-        .ok_or(RenderingError::InvalidOptions)?;
+    let first = find_line(source.text, start).ok_or(RenderingError::InvalidOptions)?;
 
-    let last_offset = if end > start {
-        end - 1
-    } else {
-        end
-    };
+    let last_offset = if end > start { end - 1 } else { end };
 
-    let last = find_line(source.text, last_offset)
-        .ok_or(RenderingError::InvalidOptions)?;
+    let last = find_line(source.text, last_offset).ok_or(RenderingError::InvalidOptions)?;
 
-    let required_lines = last.number
+    let required_lines = last
+        .number
         .checked_sub(first.number)
         .and_then(|value| value.checked_add(1))
         .ok_or(RenderingError::AllocationFailure)?;
 
     if let Some(maximum) = options.max_lines_per_location {
         if required_lines > maximum.get() {
-            return Err(
-                RenderingError::LineBudgetExceeded {
-                    configured: maximum.get(),
-                    required: required_lines,
-                },
-            );
+            return Err(RenderingError::LineBudgetExceeded {
+                configured: maximum.get(),
+                required: required_lines,
+            });
         }
     }
 
     // Derive the displayed column using canonical UTF-8 byte
     // coordinates and the selected presentation-width policy.
-    let prefix = &source.text[first.start..start.max(first.start)
-        .min(first.content_end)];
+    let prefix = &source.text[first.start..start.max(first.start).min(first.content_end)];
 
-    let column = display_width(
-        prefix,
-        width,
-        options.tab_width.get(),
-    )?;
+    let column = display_width(prefix, width, options.tab_width.get())?;
 
     write_text(output, "  --> ")?;
     write_safe_text(output, source.name)?;
-    write_fmt(
-        output,
-        format_args!(":{}:{}\n", first.number, column + 1),
-    )?;
+    write_fmt(output, format_args!(":{}:{}\n", first.number, column + 1))?;
 
     let number_width = last.number.to_string().len();
 
@@ -879,14 +770,11 @@ fn render_source_location<W: DisplayWidth>(
             break;
         }
 
-        if line.next_start <= line.start
-            || line.next_start >= source.text.len()
-        {
+        if line.next_start <= line.start || line.next_start >= source.text.len() {
             break;
         }
 
-        line = find_line(source.text, line.next_start)
-            .ok_or(RenderingError::InvalidOptions)?;
+        line = find_line(source.text, line.next_start).ok_or(RenderingError::InvalidOptions)?;
 
         if rendered >= required_lines {
             break;
@@ -909,54 +797,25 @@ fn render_one_line<W: DisplayWidth>(
 ) -> Result<(), RenderingError> {
     let text = &source.text[line.start..line.content_end];
 
-    let selected_start = span_start
-        .max(line.start)
-        .min(line.content_end);
+    let selected_start = span_start.max(line.start).min(line.content_end);
 
-    let selected_end = span_end
-        .max(selected_start)
-        .min(line.content_end);
+    let selected_end = span_end.max(selected_start).min(line.content_end);
 
     let prefix = &source.text[line.start..selected_start];
 
     let selected = &source.text[selected_start..selected_end];
 
-    let marker_column = display_width(
-        prefix,
-        width,
-        options.tab_width.get(),
-    )?;
+    let marker_column = display_width(prefix, width, options.tab_width.get())?;
 
-    let marker_width = display_width(
-        selected,
-        width,
-        options.tab_width.get(),
-    )?.max(1);
+    let marker_width = display_width(selected, width, options.tab_width.get())?.max(1);
 
-    write_fmt(
-        output,
-        format_args!(
-            "{:>number_width$} | ",
-            line.number
-        ),
-    )?;
+    write_fmt(output, format_args!("{:>number_width$} | ", line.number))?;
 
-    let actual_width = write_source_text(
-        output,
-        text,
-        width,
-        options.tab_width.get(),
-    )?;
+    let actual_width = write_source_text(output, text, width, options.tab_width.get())?;
 
     write_text(output, "\n")?;
 
-    write_fmt(
-        output,
-        format_args!(
-            "{:>number_width$} | ",
-            ""
-        ),
-    )?;
+    write_fmt(output, format_args!("{:>number_width$} | ", ""))?;
 
     for _ in 0..marker_column {
         write_text(output, " ")?;
@@ -1012,17 +871,13 @@ fn render_fix(
 
         let source = sources
             .source(source_id)
-            .ok_or(RenderingError::MissingSource {
-                source_id,
-            })?;
+            .ok_or(RenderingError::MissingSource { source_id })?;
 
         if source.id != source_id {
-            return Err(
-                RenderingError::SourceIdentityMismatch {
-                    requested: source_id,
-                    returned: source.id,
-                },
-            );
+            return Err(RenderingError::SourceIdentityMismatch {
+                requested: source_id,
+                returned: source.id,
+            });
         }
 
         validate_span(span, source)?;
@@ -1056,36 +911,20 @@ fn render_diagnostic_into<W: DisplayWidth>(
     options: &RenderingOptions,
     output: &mut impl RenderSink,
 ) -> Result<(), RenderingError> {
-    write_safe_text(
-        output,
-        diagnostic.severity().as_str(),
-    )?;
+    write_safe_text(output, diagnostic.severity().as_str())?;
 
     write_text(output, "[")?;
 
-    write_safe_text(
-        output,
-        diagnostic.code().as_str(),
-    )?;
+    write_safe_text(output, diagnostic.code().as_str())?;
 
     write_text(output, "]: ")?;
 
-    write_safe_text(
-        output,
-        diagnostic.message(),
-    )?;
+    write_safe_text(output, diagnostic.message())?;
 
     write_text(output, "\n")?;
 
     if let Some(span) = diagnostic.primary_span() {
-        render_source_location(
-            output,
-            span,
-            None,
-            sources,
-            width,
-            options,
-        )?;
+        render_source_location(output, span, None, sources, width, options)?;
     }
 
     for label in diagnostic.labels() {
@@ -1112,12 +951,7 @@ fn render_diagnostic_into<W: DisplayWidth>(
     }
 
     for fix in diagnostic.fixes() {
-        render_fix(
-            output,
-            fix,
-            sources,
-            options,
-        )?;
+        render_fix(output, fix, sources, options)?;
     }
 
     Ok(())
@@ -1139,17 +973,9 @@ pub fn render_diagnostic<W: DisplayWidth>(
     width: &W,
     options: &RenderingOptions,
 ) -> Result<String, RenderingError> {
-    let mut output = StringSink::new(
-        options.max_output_bytes,
-    );
+    let mut output = StringSink::new(options.max_output_bytes);
 
-    render_diagnostic_into(
-        diagnostic,
-        sources,
-        width,
-        options,
-        &mut output,
-    )?;
+    render_diagnostic_into(diagnostic, sources, width, options, &mut output)?;
 
     Ok(output.finish())
 }
@@ -1163,12 +989,7 @@ pub fn render_diagnostic_with_budget<W: DisplayWidth>(
     width: &W,
     options: &RenderingOptions,
 ) -> Result<String, RenderingError> {
-    render_diagnostic(
-        diagnostic,
-        sources,
-        width,
-        options,
-    )
+    render_diagnostic(diagnostic, sources, width, options)
 }
 
 /// Render multiple diagnostics in the supplied order.
@@ -1181,22 +1002,14 @@ pub fn render_diagnostics<W: DisplayWidth>(
     width: &W,
     options: &RenderingOptions,
 ) -> Result<String, RenderingError> {
-    let mut output = StringSink::new(
-        options.max_output_bytes,
-    );
+    let mut output = StringSink::new(options.max_output_bytes);
 
     for (index, diagnostic) in diagnostics.iter().enumerate() {
         if index != 0 {
             write_text(&mut output, "\n")?;
         }
 
-        render_diagnostic_into(
-            diagnostic,
-            sources,
-            width,
-            options,
-            &mut output,
-        )?;
+        render_diagnostic_into(diagnostic, sources, width, options, &mut output)?;
     }
 
     Ok(output.finish())
@@ -1220,18 +1033,9 @@ where
     P: SourceProvider,
     D: DisplayWidth,
 {
-    let mut output = WriterSink::new(
-        writer,
-        options.max_output_bytes,
-    );
+    let mut output = WriterSink::new(writer, options.max_output_bytes);
 
-    render_diagnostic_into(
-        diagnostic,
-        sources,
-        width,
-        options,
-        &mut output,
-    )
+    render_diagnostic_into(diagnostic, sources, width, options, &mut output)
 }
 
 /// Render multiple diagnostics directly into a writer.
@@ -1250,23 +1054,14 @@ where
     P: SourceProvider,
     D: DisplayWidth,
 {
-    let mut output = WriterSink::new(
-        writer,
-        options.max_output_bytes,
-    );
+    let mut output = WriterSink::new(writer, options.max_output_bytes);
 
     for (index, diagnostic) in diagnostics.iter().enumerate() {
         if index != 0 {
             write_text(&mut output, "\n")?;
         }
 
-        render_diagnostic_into(
-            diagnostic,
-            sources,
-            width,
-            options,
-            &mut output,
-        )?;
+        render_diagnostic_into(diagnostic, sources, width, options, &mut output)?;
     }
 
     Ok(())

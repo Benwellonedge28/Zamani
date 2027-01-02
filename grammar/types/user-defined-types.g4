@@ -1080,7 +1080,7 @@
  * ============================================================================
  */
 
-parser grammar ZamaniUserDefinedTypes;
+parser grammar UserDefinedTypeSyntax;
 
 options {
     tokenVocab = ZamaniLexer;

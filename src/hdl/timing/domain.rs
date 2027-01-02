@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -115,6 +114,10 @@ pub struct HdlClockDomainPropertyName(String);
 
 impl HdlClockDomainPropertyName {
     /// Creates a property name without silently normalizing its spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockDomainModelError`] when `validate_name` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlClockDomainModelError> {
         let value = value.into();
         validate_name("clock-domain property", &value)?;
@@ -152,7 +155,7 @@ impl HdlClockDomainItem {
     /// `node_id` identifies the property item. `value_expression` identifies
     /// the canonical AST expression assigned to that property.
     #[must_use]
-    pub fn property(
+    pub const fn property(
         node_id: NodeId,
         parent_block: Option<NodeId>,
         name: HdlClockDomainPropertyName,
@@ -173,6 +176,10 @@ impl HdlClockDomainItem {
     /// Block names are open-world. Whether a block name is supported or has
     /// particular meaning is decided by the semantic layer or an enabled
     /// extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockDomainModelError`] when `validate_name` fails.
     pub fn named_block(
         node_id: NodeId,
         parent_block: Option<NodeId>,
@@ -192,7 +199,7 @@ impl HdlClockDomainItem {
     /// `node_id` identifies the canonical AST node representing the
     /// attribute. Attribute contents remain owned by the canonical AST.
     #[must_use]
-    pub fn attribute(node_id: NodeId, parent_block: Option<NodeId>) -> Self {
+    pub const fn attribute(node_id: NodeId, parent_block: Option<NodeId>) -> Self {
         Self {
             node_id,
             parent_block,
@@ -273,6 +280,10 @@ impl HdlClockDomain {
     /// This constructor does not resolve property expressions, establish
     /// clock-domain compatibility, validate reset behavior, or select
     /// physical hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlClockDomainModelError`] in these cases: an item reuses the declaration's own AST identity; an item repeats an AST node identity already used by another item; an item refers to a missing, non-block, or later named-block item; or when `validate_name` fails.
     pub fn new(
         source_node: NodeId,
         name: HdlId,
@@ -284,20 +295,16 @@ impl HdlClockDomain {
 
         for (position, item) in items.iter().enumerate() {
             if item.node_id == source_node {
-                return Err(
-                    HdlClockDomainModelError::DeclarationNodeReusedAsItem {
-                        node: source_node,
-                    },
-                );
+                return Err(HdlClockDomainModelError::DeclarationNodeReusedAsItem {
+                    node: source_node,
+                });
             }
 
             if item_nodes
                 .insert(item.node_id, (item.is_named_block(), position))
                 .is_some()
             {
-                return Err(HdlClockDomainModelError::DuplicateAstNode {
-                    node: item.node_id,
-                });
+                return Err(HdlClockDomainModelError::DuplicateAstNode { node: item.node_id });
             }
         }
 
@@ -346,13 +353,7 @@ impl HdlClockDomain {
     /// Iterates over property assignments without allocating a new collection.
     pub fn properties(
         &self,
-    ) -> impl Iterator<
-        Item = (
-            &HdlClockDomainItem,
-            &HdlClockDomainPropertyName,
-            NodeId,
-        ),
-    > {
+    ) -> impl Iterator<Item = (&HdlClockDomainItem, &HdlClockDomainPropertyName, NodeId)> {
         self.items.iter().filter_map(|item| {
             if let HdlClockDomainItemKind::Property {
                 name,
@@ -367,9 +368,7 @@ impl HdlClockDomain {
     }
 
     /// Iterates over named blocks without allocating a new collection.
-    pub fn named_blocks(
-        &self,
-    ) -> impl Iterator<Item = (&HdlClockDomainItem, &HdlId)> {
+    pub fn named_blocks(&self) -> impl Iterator<Item = (&HdlClockDomainItem, &HdlId)> {
         self.items.iter().filter_map(|item| {
             if let HdlClockDomainItemKind::NamedBlock { name } = &item.kind {
                 Some((item, name))
@@ -488,10 +487,7 @@ impl fmt::Display for HdlClockDomainModelError {
 
 impl std::error::Error for HdlClockDomainModelError {}
 
-fn validate_name(
-    field: &'static str,
-    value: &str,
-) -> Result<(), HdlClockDomainModelError> {
+fn validate_name(field: &'static str, value: &str) -> Result<(), HdlClockDomainModelError> {
     if value.trim().is_empty() {
         return Err(HdlClockDomainModelError::InvalidName {
             field,
@@ -529,8 +525,7 @@ mod tests {
     }
 
     fn property_name(value: &str) -> HdlClockDomainPropertyName {
-        HdlClockDomainPropertyName::new(value)
-            .expect("test property name must be valid")
+        HdlClockDomainPropertyName::new(value).expect("test property name must be valid")
     }
 
     #[test]
@@ -562,24 +557,9 @@ mod tests {
             node(1),
             identifier("control"),
             vec![
-                HdlClockDomainItem::property(
-                    node(2),
-                    None,
-                    property_name("clock"),
-                    node(20),
-                ),
-                HdlClockDomainItem::property(
-                    node(3),
-                    None,
-                    property_name("clock"),
-                    node(21),
-                ),
-                HdlClockDomainItem::property(
-                    node(4),
-                    None,
-                    property_name("mode"),
-                    node(22),
-                ),
+                HdlClockDomainItem::property(node(2), None, property_name("clock"), node(20)),
+                HdlClockDomainItem::property(node(3), None, property_name("clock"), node(21)),
+                HdlClockDomainItem::property(node(4), None, property_name("mode"), node(22)),
             ],
         )
         .expect("distinct item nodes should be accepted");
@@ -597,24 +577,16 @@ mod tests {
             node(1),
             identifier("control"),
             vec![
-                HdlClockDomainItem::named_block(
-                    node(2),
-                    None,
-                    identifier("relationships"),
-                )
-                .expect("valid named block"),
+                HdlClockDomainItem::named_block(node(2), None, identifier("relationships"))
+                    .expect("valid named block"),
                 HdlClockDomainItem::property(
                     node(3),
                     Some(node(2)),
                     property_name("clock"),
                     node(30),
                 ),
-                HdlClockDomainItem::named_block(
-                    node(4),
-                    Some(node(2)),
-                    identifier("constraints"),
-                )
-                .expect("valid nested block"),
+                HdlClockDomainItem::named_block(node(4), Some(node(2)), identifier("constraints"))
+                    .expect("valid nested block"),
                 HdlClockDomainItem::property(
                     node(5),
                     Some(node(4)),
@@ -694,12 +666,8 @@ mod tests {
                     property_name("clock"),
                     node(20),
                 ),
-                HdlClockDomainItem::named_block(
-                    node(3),
-                    None,
-                    identifier("relationships"),
-                )
-                .expect("valid named block"),
+                HdlClockDomainItem::named_block(node(3), None, identifier("relationships"))
+                    .expect("valid named block"),
             ],
         );
 

@@ -16,7 +16,7 @@
 //! ```text
 //! quantum::ir
 //!      │
-//!      ├── QuantumCircuit
+//!      ├── GateCircuit
 //!      ├── Gate
 //!      ├── GateKind
 //!      ├── Parameter
@@ -142,19 +142,11 @@ use std::time::Duration;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
 use crate::quantum::optimization::equivalence::{
-    structural_fingerprint,
-    verify,
-    verify_structural,
-    verify_unitary,
-    EquivalenceConfig,
-    EquivalenceLimits,
-    EquivalenceMethod,
-    EquivalenceVerdict,
-    InconclusiveReason,
-    UnitaryRelation,
+    structural_fingerprint, verify, verify_structural, verify_unitary, EquivalenceConfig,
+    EquivalenceLimits, EquivalenceMethod, EquivalenceVerdict, InconclusiveReason, UnitaryRelation,
 };
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // -----------------------------------------------------------------------------
 // Test helpers
@@ -162,17 +154,10 @@ use crate::quantum::optimization::equivalence::{
 
 /// Constructs a validated gate with no parameters, no classical destination,
 /// and no measurement payload.
-fn gate(
-    kind: GateKind,
-    qubits: &[usize],
-) -> Gate {
+fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect(),
+        qubits.iter().copied().map(QubitId::new).collect(),
         Vec::new(),
         None,
         None,
@@ -181,21 +166,12 @@ fn gate(
 }
 
 /// Constructs a validated one-parameter gate.
-fn parameterized_gate(
-    kind: GateKind,
-    qubits: &[usize],
-    value: f64,
-) -> Gate {
-    let parameter = Parameter::constant(value)
-        .expect("test parameter must be finite");
+fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
+    let parameter = Parameter::constant(value).expect("test parameter must be finite");
 
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect(),
+        qubits.iter().copied().map(QubitId::new).collect(),
         vec![parameter],
         None,
         None,
@@ -204,25 +180,15 @@ fn parameterized_gate(
 }
 
 /// Constructs a validated two-parameter gate.
-fn parameterized_gate_2(
-    kind: GateKind,
-    qubits: &[usize],
-    first: f64,
-    second: f64,
-) -> Gate {
-    let first_parameter = Parameter::constant(first)
-        .expect("first test parameter must be finite");
+fn parameterized_gate_2(kind: GateKind, qubits: &[usize], first: f64, second: f64) -> Gate {
+    let first_parameter = Parameter::constant(first).expect("first test parameter must be finite");
 
-    let second_parameter = Parameter::constant(second)
-        .expect("second test parameter must be finite");
+    let second_parameter =
+        Parameter::constant(second).expect("second test parameter must be finite");
 
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect(),
+        qubits.iter().copied().map(QubitId::new).collect(),
         vec![first_parameter, second_parameter],
         None,
         None,
@@ -238,27 +204,17 @@ fn parameterized_gate_3(
     second: f64,
     third: f64,
 ) -> Gate {
-    let first_parameter = Parameter::constant(first)
-        .expect("first test parameter must be finite");
+    let first_parameter = Parameter::constant(first).expect("first test parameter must be finite");
 
-    let second_parameter = Parameter::constant(second)
-        .expect("second test parameter must be finite");
+    let second_parameter =
+        Parameter::constant(second).expect("second test parameter must be finite");
 
-    let third_parameter = Parameter::constant(third)
-        .expect("third test parameter must be finite");
+    let third_parameter = Parameter::constant(third).expect("third test parameter must be finite");
 
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(QubitId::new)
-            .collect(),
-        vec![
-            first_parameter,
-            second_parameter,
-            third_parameter,
-        ],
+        qubits.iter().copied().map(QubitId::new).collect(),
+        vec![first_parameter, second_parameter, third_parameter],
         None,
         None,
     )
@@ -266,16 +222,9 @@ fn parameterized_gate_3(
 }
 
 /// Creates a circuit from an owned operation list.
-fn circuit(
-    num_qubits: usize,
-    operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        0,
-        operations,
-    )
-    .expect("test circuit must satisfy canonical IR invariants")
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
+        .expect("test circuit must satisfy canonical IR invariants")
 }
 
 /// Creates a circuit with an explicit classical namespace.
@@ -283,19 +232,13 @@ fn circuit_with_classical_bits(
     num_qubits: usize,
     num_classical_bits: usize,
     operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        num_classical_bits,
-        operations,
-    )
-    .expect("test circuit must satisfy canonical IR invariants")
+) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, num_classical_bits, operations)
+        .expect("test circuit must satisfy canonical IR invariants")
 }
 
 /// Asserts that a verification report proves equivalence.
-fn assert_equivalent(
-    report: &crate::quantum::optimization::equivalence::EquivalenceReport,
-) {
+fn assert_equivalent(report: &crate::quantum::optimization::equivalence::EquivalenceReport) {
     assert_eq!(
         report.verdict,
         EquivalenceVerdict::Equivalent,
@@ -319,9 +262,7 @@ fn assert_equivalent(
 }
 
 /// Asserts that a verification report proves non-equivalence.
-fn assert_not_equivalent(
-    report: &crate::quantum::optimization::equivalence::EquivalenceReport,
-) {
+fn assert_not_equivalent(report: &crate::quantum::optimization::equivalence::EquivalenceReport) {
     assert_eq!(
         report.verdict,
         EquivalenceVerdict::NotEquivalent,
@@ -345,9 +286,7 @@ fn assert_not_equivalent(
 }
 
 /// Asserts that a verification report is explicitly inconclusive.
-fn assert_inconclusive(
-    report: &crate::quantum::optimization::equivalence::EquivalenceReport,
-) {
+fn assert_inconclusive(report: &crate::quantum::optimization::equivalence::EquivalenceReport) {
     assert_eq!(
         report.verdict,
         EquivalenceVerdict::Inconclusive,
@@ -375,12 +314,15 @@ fn assert_inconclusive(
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn identical_empty_circuits_are_structurally_equivalent() {
     let left = circuit(0, Vec::new());
     let right = circuit(0, Vec::new());
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_equivalent(&report);
     assert!(report.structurally_equal);
@@ -402,8 +344,7 @@ fn identical_nonempty_circuits_are_structurally_equivalent() {
     let left = circuit(2, operations.clone());
     let right = circuit(2, operations);
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_equivalent(&report);
     assert!(report.structurally_equal);
@@ -413,63 +354,36 @@ fn identical_nonempty_circuits_are_structurally_equivalent() {
 
 #[test]
 fn structural_verification_rejects_different_gate_order() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])]);
 
-    let right = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let right = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::H, &[0])]);
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_not_equivalent(&report);
 
     assert_eq!(
         report.difference,
         Some(
-            crate::quantum::optimization::equivalence::Difference::StructuralOperation {
-                index: 0,
-            }
+            crate::quantum::optimization::equivalence::Difference::StructuralOperation { index: 0 }
         )
     );
 }
 
 #[test]
 fn structural_verification_rejects_different_operation_lengths() {
-    let left = circuit(
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let left = circuit(1, vec![gate(GateKind::H, &[0])]);
 
-    let right = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::I, &[0]),
-        ],
-    );
+    let right = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::I, &[0])]);
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_not_equivalent(&report);
 
     assert!(matches!(
         report.difference,
         Some(
-            crate::quantum::optimization::equivalence::Difference::StructuralOperation {
-                index: 1,
-            }
+            crate::quantum::optimization::equivalence::Difference::StructuralOperation { index: 1 }
         )
     ));
 }
@@ -479,38 +393,25 @@ fn structural_verification_rejects_different_qubit_namespaces() {
     let left = circuit(1, vec![gate(GateKind::H, &[0])]);
     let right = circuit(2, vec![gate(GateKind::H, &[0])]);
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_not_equivalent(&report);
 
     assert_eq!(
         report.difference,
         Some(
-            crate::quantum::optimization::equivalence::Difference::QubitCount {
-                left: 1,
-                right: 2,
-            }
+            crate::quantum::optimization::equivalence::Difference::QubitCount { left: 1, right: 2 }
         )
     );
 }
 
 #[test]
 fn structural_verification_rejects_different_classical_namespaces() {
-    let left = circuit_with_classical_bits(
-        1,
-        0,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let left = circuit_with_classical_bits(1, 0, vec![gate(GateKind::H, &[0])]);
 
-    let right = circuit_with_classical_bits(
-        1,
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let right = circuit_with_classical_bits(1, 1, vec![gate(GateKind::H, &[0])]);
 
-    let report = verify_structural(&left, &right)
-        .expect("structural verification must execute");
+    let report = verify_structural(&left, &right).expect("structural verification must execute");
 
     assert_not_equivalent(&report);
 
@@ -534,8 +435,7 @@ fn identity_gate_is_semantically_equivalent_to_empty_circuit() {
     let left = circuit(1, vec![gate(GateKind::I, &[0])]);
     let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("unitary verification must execute");
+    let report = verify_unitary(&left, &right).expect("unitary verification must execute");
 
     assert_equivalent(&report);
     assert!(!report.structurally_equal);
@@ -558,18 +458,11 @@ fn double_self_inverse_single_qubit_gates_are_identity() {
             (vec![0usize], 1usize)
         };
 
-        let left = circuit(
-            count,
-            vec![
-                gate(kind, &qubits),
-                gate(kind, &qubits),
-            ],
-        );
+        let left = circuit(count, vec![gate(kind, &qubits), gate(kind, &qubits)]);
 
         let right = circuit(count, Vec::new());
 
-        let report = verify_unitary(&left, &right)
-            .expect("self-inverse verification must execute");
+        let report = verify_unitary(&left, &right).expect("self-inverse verification must execute");
 
         assert_equivalent(&report);
     }
@@ -588,20 +481,9 @@ fn double_controlled_self_inverse_gates_are_identity() {
     ];
 
     for (kind, qubits) in cases {
-        let num_qubits = qubits
-            .iter()
-            .copied()
-            .max()
-            .map(|value| value + 1)
-            .unwrap_or(0);
+        let num_qubits = qubits.iter().copied().max().map_or(0, |value| value + 1);
 
-        let left = circuit(
-            num_qubits,
-            vec![
-                gate(kind, &qubits),
-                gate(kind, &qubits),
-            ],
-        );
+        let left = circuit(num_qubits, vec![gate(kind, &qubits), gate(kind, &qubits)]);
 
         let right = circuit(num_qubits, Vec::new());
 
@@ -614,36 +496,22 @@ fn double_controlled_self_inverse_gates_are_identity() {
 
 #[test]
 fn t_followed_by_tdg_is_identity() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::Tdg, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])]);
 
     let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("T/Tdg equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("T/Tdg equivalence must execute");
 
     assert_equivalent(&report);
 }
 
 #[test]
 fn s_followed_by_sdg_is_identity() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::S, &[0]),
-            gate(GateKind::Sdg, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::S, &[0]), gate(GateKind::Sdg, &[0])]);
 
     let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("S/Sdg equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("S/Sdg equivalence must execute");
 
     assert_equivalent(&report);
 }
@@ -670,19 +538,10 @@ fn rotation_composition_is_semantically_equivalent() {
             ],
         );
 
-        let right = circuit(
-            1,
-            vec![
-                parameterized_gate(
-                    kind,
-                    &[0],
-                    first + second,
-                ),
-            ],
-        );
+        let right = circuit(1, vec![parameterized_gate(kind, &[0], first + second)]);
 
-        let report = verify_unitary(&left, &right)
-            .expect("rotation composition verification must execute");
+        let report =
+            verify_unitary(&left, &right).expect("rotation composition verification must execute");
 
         assert_equivalent(&report);
     }
@@ -690,7 +549,7 @@ fn rotation_composition_is_semantically_equivalent() {
 
 #[test]
 fn inverse_rotation_is_identity() {
-    let theta = 1.23456789;
+    let theta = 1.234_567_89;
 
     for kind in [
         GateKind::RX,
@@ -709,8 +568,8 @@ fn inverse_rotation_is_identity() {
 
         let right = circuit(1, Vec::new());
 
-        let report = verify_unitary(&left, &right)
-            .expect("inverse rotation verification must execute");
+        let report =
+            verify_unitary(&left, &right).expect("inverse rotation verification must execute");
 
         assert_equivalent(&report);
     }
@@ -721,42 +580,19 @@ fn parameterized_controlled_rotation_composition_is_equivalent() {
     let first = 0.25;
     let second = -0.75;
 
-    for kind in [
-        GateKind::CRX,
-        GateKind::CRY,
-        GateKind::CRZ,
-    ] {
+    for kind in [GateKind::CRX, GateKind::CRY, GateKind::CRZ] {
         let left = circuit(
             2,
             vec![
-                parameterized_gate(
-                    kind,
-                    &[0, 1],
-                    first,
-                ),
-                parameterized_gate(
-                    kind,
-                    &[0, 1],
-                    second,
-                ),
+                parameterized_gate(kind, &[0, 1], first),
+                parameterized_gate(kind, &[0, 1], second),
             ],
         );
 
-        let right = circuit(
-            2,
-            vec![
-                parameterized_gate(
-                    kind,
-                    &[0, 1],
-                    first + second,
-                ),
-            ],
-        );
+        let right = circuit(2, vec![parameterized_gate(kind, &[0, 1], first + second)]);
 
         let report = verify_unitary(&left, &right)
-            .expect(
-                "controlled rotation composition verification must execute",
-            );
+            .expect("controlled rotation composition verification must execute");
 
         assert_equivalent(&report);
     }
@@ -766,26 +602,11 @@ fn parameterized_controlled_rotation_composition_is_equivalent() {
 fn u1_and_phase_have_identical_semantics() {
     let theta = 0.8125;
 
-    let left = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::U1,
-            &[0],
-            theta,
-        )],
-    );
+    let left = circuit(1, vec![parameterized_gate(GateKind::U1, &[0], theta)]);
 
-    let right = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::Phase,
-            &[0],
-            theta,
-        )],
-    );
+    let right = circuit(1, vec![parameterized_gate(GateKind::Phase, &[0], theta)]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("U1/Phase equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("U1/Phase equivalence must execute");
 
     assert_equivalent(&report);
 }
@@ -797,26 +618,15 @@ fn u2_semantics_are_deterministic() {
 
     let left = circuit(
         1,
-        vec![parameterized_gate_2(
-            GateKind::U2,
-            &[0],
-            phi,
-            lambda,
-        )],
+        vec![parameterized_gate_2(GateKind::U2, &[0], phi, lambda)],
     );
 
     let right = circuit(
         1,
-        vec![parameterized_gate_2(
-            GateKind::U2,
-            &[0],
-            phi,
-            lambda,
-        )],
+        vec![parameterized_gate_2(GateKind::U2, &[0], phi, lambda)],
     );
 
-    let report = verify_unitary(&left, &right)
-        .expect("U2 verification must execute");
+    let report = verify_unitary(&left, &right).expect("U2 verification must execute");
 
     assert_equivalent(&report);
     assert!(report.max_error <= 1.0e-10);
@@ -830,28 +640,15 @@ fn u3_semantics_are_deterministic() {
 
     let left = circuit(
         1,
-        vec![parameterized_gate_3(
-            GateKind::U3,
-            &[0],
-            theta,
-            phi,
-            lambda,
-        )],
+        vec![parameterized_gate_3(GateKind::U3, &[0], theta, phi, lambda)],
     );
 
     let right = circuit(
         1,
-        vec![parameterized_gate_3(
-            GateKind::U3,
-            &[0],
-            theta,
-            phi,
-            lambda,
-        )],
+        vec![parameterized_gate_3(GateKind::U3, &[0], theta, phi, lambda)],
     );
 
-    let report = verify_unitary(&left, &right)
-        .expect("U3 verification must execute");
+    let report = verify_unitary(&left, &right).expect("U3 verification must execute");
 
     assert_equivalent(&report);
 }
@@ -880,8 +677,8 @@ fn cx_squared_is_identity_for_multiple_qubit_positions() {
 
         let right = circuit(3, Vec::new());
 
-        let report = verify_unitary(&left, &right)
-            .expect("CX self-inverse verification must execute");
+        let report =
+            verify_unitary(&left, &right).expect("CX self-inverse verification must execute");
 
         assert_equivalent(&report);
     }
@@ -891,16 +688,12 @@ fn cx_squared_is_identity_for_multiple_qubit_positions() {
 fn swap_squared_is_identity() {
     let left = circuit(
         3,
-        vec![
-            gate(GateKind::SWAP, &[0, 2]),
-            gate(GateKind::SWAP, &[0, 2]),
-        ],
+        vec![gate(GateKind::SWAP, &[0, 2]), gate(GateKind::SWAP, &[0, 2])],
     );
 
     let right = circuit(3, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("SWAP equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("SWAP equivalence must execute");
 
     assert_equivalent(&report);
 }
@@ -917,8 +710,7 @@ fn toffoli_squared_is_identity() {
 
     let right = circuit(3, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("Toffoli equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("Toffoli equivalence must execute");
 
     assert_equivalent(&report);
 }
@@ -935,8 +727,7 @@ fn controlled_swap_squared_is_identity() {
 
     let right = circuit(3, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("controlled-SWAP equivalence must execute");
+    let report = verify_unitary(&left, &right).expect("controlled-SWAP equivalence must execute");
 
     assert_equivalent(&report);
 }
@@ -947,86 +738,49 @@ fn controlled_swap_squared_is_identity() {
 
 #[test]
 fn x_is_not_equivalent_to_identity() {
-    let left = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let left = circuit(1, vec![gate(GateKind::X, &[0])]);
 
     let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_not_equivalent(&report);
 
     assert!(matches!(
         report.difference,
-        Some(
-            crate::quantum::optimization::equivalence::Difference::UnitaryAction {
-                ..
-            }
-        )
+        Some(crate::quantum::optimization::equivalence::Difference::UnitaryAction { .. })
     ));
 }
 
 #[test]
 fn h_is_not_equivalent_to_x() {
-    let left = circuit(
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let left = circuit(1, vec![gate(GateKind::H, &[0])]);
 
-    let right = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let right = circuit(1, vec![gate(GateKind::X, &[0])]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_not_equivalent(&report);
 }
 
 #[test]
 fn different_rotation_angles_are_not_equivalent() {
-    let left = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            0.25,
-        )],
-    );
+    let left = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 0.25)]);
 
-    let right = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            0.75,
-        )],
-    );
+    let right = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 0.75)]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_not_equivalent(&report);
 }
 
 #[test]
 fn different_control_target_order_is_not_equivalent() {
-    let left = circuit(
-        2,
-        vec![gate(GateKind::CX, &[0, 1])],
-    );
+    let left = circuit(2, vec![gate(GateKind::CX, &[0, 1])]);
 
-    let right = circuit(
-        2,
-        vec![gate(GateKind::CX, &[1, 0])],
-    );
+    let right = circuit(2, vec![gate(GateKind::CX, &[1, 0])]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_not_equivalent(&report);
 }
@@ -1037,8 +791,7 @@ fn different_control_target_order_is_not_equivalent() {
 
 #[test]
 fn symbolic_parameters_never_silently_become_equivalent() {
-    let symbol = Parameter::symbol("theta")
-        .expect("test symbol must be valid");
+    let symbol = Parameter::symbol("theta").expect("test symbol must be valid");
 
     let symbolic_gate = Gate::new(
         GateKind::RX,
@@ -1049,21 +802,13 @@ fn symbolic_parameters_never_silently_become_equivalent() {
     )
     .expect("symbolic gate must satisfy canonical IR invariants");
 
-    let concrete_gate = parameterized_gate(
-        GateKind::RX,
-        &[0],
-        0.5,
-    );
+    let concrete_gate = parameterized_gate(GateKind::RX, &[0], 0.5);
 
     let left = circuit(1, vec![symbolic_gate]);
     let right = circuit(1, vec![concrete_gate]);
 
-    let report = verify(
-        &left,
-        &right,
-        EquivalenceConfig::default(),
-    )
-    .expect("symbolic verification request must execute");
+    let report = verify(&left, &right, EquivalenceConfig::default())
+        .expect("symbolic verification request must execute");
 
     assert_inconclusive(&report);
 
@@ -1075,20 +820,12 @@ fn symbolic_parameters_never_silently_become_equivalent() {
 
 #[test]
 fn two_symbolic_circuits_are_not_claimed_equivalent_by_dense_verification() {
-    let first = Parameter::symbol("theta")
-        .expect("first symbol must be valid");
+    let first = Parameter::symbol("theta").expect("first symbol must be valid");
 
-    let second = Parameter::symbol("phi")
-        .expect("second symbol must be valid");
+    let second = Parameter::symbol("phi").expect("second symbol must be valid");
 
-    let left_gate = Gate::new(
-        GateKind::RX,
-        vec![QubitId::new(0)],
-        vec![first],
-        None,
-        None,
-    )
-    .expect("left symbolic gate must be valid");
+    let left_gate = Gate::new(GateKind::RX, vec![QubitId::new(0)], vec![first], None, None)
+        .expect("left symbolic gate must be valid");
 
     let right_gate = Gate::new(
         GateKind::RX,
@@ -1102,8 +839,7 @@ fn two_symbolic_circuits_are_not_claimed_equivalent_by_dense_verification() {
     let left = circuit(1, vec![left_gate]);
     let right = circuit(1, vec![right_gate]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("symbolic verification must execute");
+    let report = verify_unitary(&left, &right).expect("symbolic verification must execute");
 
     assert_inconclusive(&report);
 
@@ -1124,8 +860,7 @@ fn barrier_circuit_is_inconclusive_for_unitary_verification() {
     let left = circuit(1, vec![barrier]);
     let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(&left, &right)
-        .expect("unitary verification must return a report");
+    let report = verify_unitary(&left, &right).expect("unitary verification must return a report");
 
     assert_inconclusive(&report);
 
@@ -1169,26 +904,18 @@ fn non_unitary_operations_are_not_treated_as_identity() {
 
 #[test]
 fn ecr_is_not_silently_given_dense_semantics() {
-    let left = circuit(
-        2,
-        vec![gate(GateKind::ECR, &[0, 1])],
-    );
+    let left = circuit(2, vec![gate(GateKind::ECR, &[0, 1])]);
 
-    let right = circuit(
-        2,
-        vec![gate(GateKind::I, &[0]), gate(GateKind::I, &[1])],
-    );
+    let right = circuit(2, vec![gate(GateKind::I, &[0]), gate(GateKind::I, &[1])]);
 
-    let report = verify_unitary(&left, &right)
-        .expect("unsupported ECR verification must return a report");
+    let report =
+        verify_unitary(&left, &right).expect("unsupported ECR verification must return a report");
 
     assert_inconclusive(&report);
 
     assert_eq!(
         report.inconclusive_reason,
-        Some(InconclusiveReason::UnsupportedGate(
-            GateKind::ECR
-        ))
+        Some(InconclusiveReason::UnsupportedGate(GateKind::ECR))
     );
 }
 
@@ -1198,40 +925,20 @@ fn ecr_is_not_silently_given_dense_semantics() {
 
 #[test]
 fn qubit_limit_produces_inconclusive_instead_of_unbounded_allocation() {
+    // A semantically equivalent but structurally different pair that uses
+    // every declared qubit, so dropping unused qubits cannot shrink it below
+    // the limit.
     let left = circuit(
         5,
-        vec![gate(GateKind::H, &[0])],
+        (0..5)
+            .chain(0..5)
+            .map(|qubit| gate(GateKind::H, &[qubit]))
+            .collect(),
     );
 
-    let right = circuit(
-        5,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let right = circuit(5, Vec::new());
 
-    // The circuits are intentionally structurally different only by metadata
-    // is not possible here; use a semantically equivalent but structurally
-    // different representation to force semantic verification.
-    let left = circuit(
-        5,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
-
-    let right = circuit(
-        5,
-        Vec::new(),
-    );
-
-    let limits = EquivalenceLimits::new(
-        4,
-        16,
-        16,
-        100,
-        None,
-    )
-    .expect("test limits must be valid");
+    let limits = EquivalenceLimits::new(4, 16, 16, 100, None).expect("test limits must be valid");
 
     let report = verify(
         &left,
@@ -1240,8 +947,7 @@ fn qubit_limit_produces_inconclusive_instead_of_unbounded_allocation() {
             method: EquivalenceMethod::ExactUnitary {
                 relation: UnitaryRelation::UpToGlobalPhase,
             },
-            tolerance:
-                crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
             limits,
         },
     )
@@ -1260,27 +966,17 @@ fn qubit_limit_produces_inconclusive_instead_of_unbounded_allocation() {
 
 #[test]
 fn amplitude_limit_produces_inconclusive_before_dense_allocation() {
-    let left = circuit(
-        4,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let left = circuit(4, (0..4).map(|qubit| gate(GateKind::H, &[qubit])).collect());
 
     let right = circuit(
         4,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
+        std::iter::once(0)
+            .chain(0..4)
+            .map(|qubit| gate(GateKind::H, &[qubit]))
+            .collect(),
     );
 
-    let limits = EquivalenceLimits::new(
-        8,
-        8,
-        16,
-        100,
-        None,
-    )
-    .expect("test limits must be valid");
+    let limits = EquivalenceLimits::new(8, 8, 16, 100, None).expect("test limits must be valid");
 
     let report = verify(
         &left,
@@ -1289,8 +985,7 @@ fn amplitude_limit_produces_inconclusive_before_dense_allocation() {
             method: EquivalenceMethod::ExactUnitary {
                 relation: UnitaryRelation::UpToGlobalPhase,
             },
-            tolerance:
-                crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
             limits,
         },
     )
@@ -1309,27 +1004,11 @@ fn amplitude_limit_produces_inconclusive_before_dense_allocation() {
 
 #[test]
 fn basis_state_limit_produces_inconclusive() {
-    let left = circuit(
-        3,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[1]),
-        ],
-    );
+    let left = circuit(3, (0..3).map(|qubit| gate(GateKind::H, &[qubit])).collect());
 
-    let right = circuit(
-        3,
-        Vec::new(),
-    );
+    let right = circuit(3, Vec::new());
 
-    let limits = EquivalenceLimits::new(
-        8,
-        16,
-        4,
-        100,
-        None,
-    )
-    .expect("test limits must be valid");
+    let limits = EquivalenceLimits::new(8, 16, 4, 100, None).expect("test limits must be valid");
 
     let report = verify(
         &left,
@@ -1338,8 +1017,7 @@ fn basis_state_limit_produces_inconclusive() {
             method: EquivalenceMethod::ExactUnitary {
                 relation: UnitaryRelation::UpToGlobalPhase,
             },
-            tolerance:
-                crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
             limits,
         },
     )
@@ -1369,14 +1047,7 @@ fn operation_limit_produces_inconclusive() {
 
     let right = circuit(1, Vec::new());
 
-    let limits = EquivalenceLimits::new(
-        8,
-        256,
-        256,
-        2,
-        None,
-    )
-    .expect("test limits must be valid");
+    let limits = EquivalenceLimits::new(8, 256, 256, 2, None).expect("test limits must be valid");
 
     let report = verify(
         &left,
@@ -1385,8 +1056,7 @@ fn operation_limit_produces_inconclusive() {
             method: EquivalenceMethod::ExactUnitary {
                 relation: UnitaryRelation::UpToGlobalPhase,
             },
-            tolerance:
-                crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
             limits,
         },
     )
@@ -1405,13 +1075,7 @@ fn operation_limit_produces_inconclusive() {
 
 #[test]
 fn zero_duration_limit_is_rejected_at_configuration_boundary() {
-    let result = EquivalenceLimits::new(
-        8,
-        256,
-        256,
-        100,
-        Some(Duration::ZERO),
-    );
+    let result = EquivalenceLimits::new(8, 256, 256, 100, Some(Duration::ZERO));
 
     assert!(
         result.is_err(),
@@ -1425,65 +1089,33 @@ fn zero_duration_limit_is_rejected_at_configuration_boundary() {
 
 #[test]
 fn numerical_tolerance_allows_small_floating_point_error() {
-    let left = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            PI,
-        )],
-    );
+    let left = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], PI)]);
 
     let right = circuit(
         1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            PI + 1.0e-13,
-        )],
+        vec![parameterized_gate(GateKind::RZ, &[0], PI + 1.0e-13)],
     );
 
-    let report = verify_unitary(&left, &right)
-        .expect("numerical verification must execute");
+    let report = verify_unitary(&left, &right).expect("numerical verification must execute");
 
     assert_equivalent(&report);
 }
 
 #[test]
 fn exact_tolerance_rejects_a_real_semantic_difference() {
-    let left = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            0.0,
-        )],
-    );
+    let left = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 0.0)]);
 
-    let right = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RZ,
-            &[0],
-            1.0e-4,
-        )],
-    );
+    let right = circuit(1, vec![parameterized_gate(GateKind::RZ, &[0], 1.0e-4)]);
 
     let config = EquivalenceConfig {
         method: EquivalenceMethod::ExactUnitary {
             relation: UnitaryRelation::Exact,
         },
-        tolerance:
-            crate::quantum::optimization::equivalence::EquivalenceTolerance::exact(),
+        tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::exact(),
         limits: EquivalenceLimits::conservative(),
     };
 
-    let report = verify(
-        &left,
-        &right,
-        config,
-    )
-    .expect("exact verification must execute");
+    let report = verify(&left, &right, config).expect("exact verification must execute");
 
     assert_not_equivalent(&report);
 }
@@ -1509,8 +1141,7 @@ fn global_phase_relation_is_explicit_in_configuration() {
     };
 
     assert_ne!(
-        exact.method,
-        phase_insensitive.method,
+        exact.method, phase_insensitive.method,
         "global-phase policy must be explicit rather than implicit"
     );
 }
@@ -1523,18 +1154,12 @@ fn global_phase_relation_is_explicit_in_configuration() {
 fn identical_circuits_have_identical_structural_fingerprints() {
     let left = circuit(
         2,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::H, &[0]), gate(GateKind::CX, &[0, 1])],
     );
 
     let right = circuit(
         2,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::H, &[0]), gate(GateKind::CX, &[0, 1])],
     );
 
     assert_eq!(
@@ -1545,18 +1170,9 @@ fn identical_circuits_have_identical_structural_fingerprints() {
 
 #[test]
 fn structurally_different_but_semantically_equivalent_circuits_can_have_different_fingerprints() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]);
 
-    let right = circuit(
-        1,
-        Vec::new(),
-    );
+    let right = circuit(1, Vec::new());
 
     assert_ne!(
         structural_fingerprint(&left),
@@ -1564,8 +1180,7 @@ fn structurally_different_but_semantically_equivalent_circuits_can_have_differen
         "structural fingerprints must not masquerade as semantic equivalence"
     );
 
-    let report = verify_unitary(&left, &right)
-        .expect("semantic verification must execute");
+    let report = verify_unitary(&left, &right).expect("semantic verification must execute");
 
     assert_equivalent(&report);
     assert!(!report.structurally_equal);
@@ -1576,7 +1191,7 @@ fn structurally_different_but_semantically_equivalent_circuits_can_have_differen
 // ============================================================================
 
 #[test]
-fn_auto_mode_proves_supported_small_unitary_circuits() {
+fn auto_mode_proves_supported_small_unitary_circuits() {
     let left = circuit(
         2,
         vec![
@@ -1586,17 +1201,10 @@ fn_auto_mode_proves_supported_small_unitary_circuits() {
         ],
     );
 
-    let right = circuit(
-        2,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let right = circuit(2, vec![gate(GateKind::H, &[0])]);
 
-    let report = verify(
-        &left,
-        &right,
-        EquivalenceConfig::default(),
-    )
-    .expect("automatic verification must execute");
+    let report = verify(&left, &right, EquivalenceConfig::default())
+        .expect("automatic verification must execute");
 
     assert_equivalent(&report);
 
@@ -1604,29 +1212,18 @@ fn_auto_mode_proves_supported_small_unitary_circuits() {
         report.method,
         EquivalenceMethod::ExactUnitary {
             relation: UnitaryRelation::UpToGlobalPhase
-        }
-        | EquivalenceMethod::Structural
+        } | EquivalenceMethod::Structural
     ));
 }
 
 #[test]
 fn auto_mode_does_not_convert_unsupported_semantics_into_equivalence() {
-    let left = circuit(
-        2,
-        vec![gate(GateKind::ECR, &[0, 1])],
-    );
+    let left = circuit(2, vec![gate(GateKind::ECR, &[0, 1])]);
 
-    let right = circuit(
-        2,
-        vec![gate(GateKind::I, &[0]), gate(GateKind::I, &[1])],
-    );
+    let right = circuit(2, vec![gate(GateKind::I, &[0]), gate(GateKind::I, &[1])]);
 
-    let report = verify(
-        &left,
-        &right,
-        EquivalenceConfig::default(),
-    )
-    .expect("automatic verification must execute");
+    let report = verify(&left, &right, EquivalenceConfig::default())
+        .expect("automatic verification must execute");
 
     assert_inconclusive(&report);
 }
@@ -1636,7 +1233,7 @@ fn auto_mode_does_not_convert_unsupported_semantics_into_equivalence() {
 // ============================================================================
 
 #[test]
-fn_structural_and_semantic_verifiers_agree_on_identical_circuits() {
+fn structural_and_semantic_verifiers_agree_on_identical_circuits() {
     let circuit = circuit(
         3,
         vec![
@@ -1646,17 +1243,10 @@ fn_structural_and_semantic_verifiers_agree_on_identical_circuits() {
         ],
     );
 
-    let structural = verify_structural(
-        &circuit,
-        &circuit,
-    )
-    .expect("structural verification must execute");
+    let structural =
+        verify_structural(&circuit, &circuit).expect("structural verification must execute");
 
-    let semantic = verify_unitary(
-        &circuit,
-        &circuit,
-    )
-    .expect("semantic verification must execute");
+    let semantic = verify_unitary(&circuit, &circuit).expect("semantic verification must execute");
 
     assert_equivalent(&structural);
     assert_equivalent(&semantic);
@@ -1667,27 +1257,14 @@ fn_structural_and_semantic_verifiers_agree_on_identical_circuits() {
 
 #[test]
 fn structural_and_semantic_verifiers_can_distinguish_identity_transforms() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
     let right = circuit(1, Vec::new());
 
-    let structural = verify_structural(
-        &left,
-        &right,
-    )
-    .expect("structural verification must execute");
+    let structural =
+        verify_structural(&left, &right).expect("structural verification must execute");
 
-    let semantic = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("semantic verification must execute");
+    let semantic = verify_unitary(&left, &right).expect("semantic verification must execute");
 
     assert_not_equivalent(&structural);
     assert_equivalent(&semantic);
@@ -1705,71 +1282,32 @@ fn repeated_verification_is_deterministic() {
     let left = circuit(
         2,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                0.31,
-            ),
+            parameterized_gate(GateKind::RX, &[0], 0.31),
             gate(GateKind::CX, &[0, 1]),
-            parameterized_gate(
-                GateKind::RZ,
-                &[1],
-                -0.72,
-            ),
+            parameterized_gate(GateKind::RZ, &[1], -0.72),
         ],
     );
 
     let right = circuit(
         2,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                0.31,
-            ),
+            parameterized_gate(GateKind::RX, &[0], 0.31),
             gate(GateKind::CX, &[0, 1]),
-            parameterized_gate(
-                GateKind::RZ,
-                &[1],
-                -0.72,
-            ),
+            parameterized_gate(GateKind::RZ, &[1], -0.72),
         ],
     );
 
-    let first = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("first verification must execute");
+    let first = verify_unitary(&left, &right).expect("first verification must execute");
 
-    let second = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("second verification must execute");
+    let second = verify_unitary(&left, &right).expect("second verification must execute");
 
     assert_eq!(first.verdict, second.verdict);
     assert_eq!(first.method, second.method);
-    assert_eq!(
-        first.structurally_equal,
-        second.structurally_equal
-    );
-    assert_eq!(
-        first.left_fingerprint,
-        second.left_fingerprint
-    );
-    assert_eq!(
-        first.right_fingerprint,
-        second.right_fingerprint
-    );
-    assert_eq!(
-        first.difference,
-        second.difference
-    );
-    assert_eq!(
-        first.inconclusive_reason,
-        second.inconclusive_reason
-    );
+    assert_eq!(first.structurally_equal, second.structurally_equal);
+    assert_eq!(first.left_fingerprint, second.left_fingerprint);
+    assert_eq!(first.right_fingerprint, second.right_fingerprint);
+    assert_eq!(first.difference, second.difference);
+    assert_eq!(first.inconclusive_reason, second.inconclusive_reason);
 }
 
 // ============================================================================
@@ -1786,62 +1324,35 @@ fn large_operation_sequence_is_handled_without_architectural_size_assumptions() 
         operations.push(gate(GateKind::I, &[0]));
     }
 
-    let left = circuit(
-        1,
-        operations,
-    );
+    let left = circuit(1, operations);
 
-    let right = circuit(
-        1,
-        Vec::new(),
-    );
+    let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("large operation verification must execute");
+    let report = verify_unitary(&left, &right).expect("large operation verification must execute");
 
     assert_equivalent(&report);
 
-    assert_eq!(
-        report.left_operations,
-        OPERATION_COUNT
-    );
+    assert_eq!(report.left_operations, OPERATION_COUNT);
 
-    assert_eq!(
-        report.right_operations,
-        0
-    );
+    assert_eq!(report.right_operations, 0);
 }
 
 #[test]
 fn repeated_identity_blocks_remain_semantically_equivalent_at_scale() {
     const BLOCK_COUNT: usize = 2_000;
 
-    let mut left_operations =
-        Vec::with_capacity(BLOCK_COUNT * 2);
+    let mut left_operations = Vec::with_capacity(BLOCK_COUNT * 2);
 
     for _ in 0..BLOCK_COUNT {
         left_operations.push(gate(GateKind::H, &[0]));
         left_operations.push(gate(GateKind::H, &[0]));
     }
 
-    let left = circuit(
-        1,
-        left_operations,
-    );
+    let left = circuit(1, left_operations);
 
-    let right = circuit(
-        1,
-        Vec::new(),
-    );
+    let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("scaled semantic verification must execute");
+    let report = verify_unitary(&left, &right).expect("scaled semantic verification must execute");
 
     assert_equivalent(&report);
 }
@@ -1865,21 +1376,13 @@ fn logical_qubit_ids_are_canonical_ir_qubit_ids() {
 fn noncontiguous_logical_qubit_operands_are_supported_when_in_namespace() {
     let left = circuit(
         4,
-        vec![
-            gate(GateKind::CX, &[0, 3]),
-            gate(GateKind::CX, &[0, 3]),
-        ],
+        vec![gate(GateKind::CX, &[0, 3]), gate(GateKind::CX, &[0, 3])],
     );
 
     let right = circuit(4, Vec::new());
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect(
-        "noncontiguous logical-qubit semantic verification must execute",
-    );
+    let report = verify_unitary(&left, &right)
+        .expect("noncontiguous logical-qubit semantic verification must execute");
 
     assert_equivalent(&report);
 }
@@ -1890,11 +1393,7 @@ fn noncontiguous_logical_qubit_operands_are_supported_when_in_namespace() {
 
 #[test]
 fn negative_tolerance_is_rejected() {
-    let result =
-        crate::quantum::optimization::equivalence::EquivalenceTolerance::new(
-            -1.0,
-            0.0,
-        );
+    let result = crate::quantum::optimization::equivalence::EquivalenceTolerance::new(-1.0, 0.0);
 
     assert!(
         result.is_err(),
@@ -1905,24 +1404,14 @@ fn negative_tolerance_is_rejected() {
 #[test]
 fn nonfinite_tolerance_is_rejected() {
     let result =
-        crate::quantum::optimization::equivalence::EquivalenceTolerance::new(
-            f64::NAN,
-            0.0,
-        );
+        crate::quantum::optimization::equivalence::EquivalenceTolerance::new(f64::NAN, 0.0);
 
-    assert!(
-        result.is_err(),
-        "NaN tolerance must be rejected"
-    );
+    assert!(result.is_err(), "NaN tolerance must be rejected");
 }
 
 #[test]
 fn negative_relative_tolerance_is_rejected() {
-    let result =
-        crate::quantum::optimization::equivalence::EquivalenceTolerance::new(
-            0.0,
-            -1.0,
-        );
+    let result = crate::quantum::optimization::equivalence::EquivalenceTolerance::new(0.0, -1.0);
 
     assert!(
         result.is_err(),
@@ -1932,50 +1421,23 @@ fn negative_relative_tolerance_is_rejected() {
 
 #[test]
 fn zero_qubit_limit_is_rejected() {
-    let result = EquivalenceLimits::new(
-        0,
-        256,
-        256,
-        100,
-        None,
-    );
+    let result = EquivalenceLimits::new(0, 256, 256, 100, None);
 
-    assert!(
-        result.is_err(),
-        "zero maximum qubits must be rejected"
-    );
+    assert!(result.is_err(), "zero maximum qubits must be rejected");
 }
 
 #[test]
 fn zero_amplitude_limit_is_rejected() {
-    let result = EquivalenceLimits::new(
-        8,
-        0,
-        256,
-        100,
-        None,
-    );
+    let result = EquivalenceLimits::new(8, 0, 256, 100, None);
 
-    assert!(
-        result.is_err(),
-        "zero amplitude limit must be rejected"
-    );
+    assert!(result.is_err(), "zero amplitude limit must be rejected");
 }
 
 #[test]
 fn zero_operation_limit_is_rejected() {
-    let result = EquivalenceLimits::new(
-        8,
-        256,
-        256,
-        0,
-        None,
-    );
+    let result = EquivalenceLimits::new(8, 256, 256, 0, None);
 
-    assert!(
-        result.is_err(),
-        "zero operation limit must be rejected"
-    );
+    assert!(result.is_err(), "zero operation limit must be rejected");
 }
 
 // ============================================================================
@@ -1984,8 +1446,7 @@ fn zero_operation_limit_is_rejected() {
 
 #[test]
 fn inconclusive_is_never_equivalent() {
-    let symbolic = Parameter::symbol("theta")
-        .expect("test symbol must be valid");
+    let symbolic = Parameter::symbol("theta").expect("test symbol must be valid");
 
     let symbolic_gate = Gate::new(
         GateKind::RX,
@@ -1996,85 +1457,90 @@ fn inconclusive_is_never_equivalent() {
     )
     .expect("symbolic gate must be valid");
 
-    let left = circuit(
-        1,
-        vec![symbolic_gate],
-    );
+    let left = circuit(1, vec![symbolic_gate]);
 
-    let right = circuit(
-        1,
-        vec![parameterized_gate(
-            GateKind::RX,
-            &[0],
-            0.5,
-        )],
-    );
+    let right = circuit(1, vec![parameterized_gate(GateKind::RX, &[0], 0.5)]);
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_inconclusive(&report);
 
-    assert_ne!(
-        report.verdict,
-        EquivalenceVerdict::Equivalent
-    );
+    assert_ne!(report.verdict, EquivalenceVerdict::Equivalent);
 }
 
 #[test]
 fn not_equivalent_is_never_inconclusive() {
-    let left = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let left = circuit(1, vec![gate(GateKind::X, &[0])]);
 
-    let right = circuit(
-        1,
-        Vec::new(),
-    );
+    let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_not_equivalent(&report);
 
-    assert_ne!(
-        report.verdict,
-        EquivalenceVerdict::Inconclusive
-    );
+    assert_ne!(report.verdict, EquivalenceVerdict::Inconclusive);
 }
 
 #[test]
 fn equivalent_is_never_not_equivalent() {
-    let left = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::H, &[0]),
-        ],
-    );
+    let left = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::H, &[0])]);
 
-    let right = circuit(
-        1,
-        Vec::new(),
-    );
+    let right = circuit(1, Vec::new());
 
-    let report = verify_unitary(
-        &left,
-        &right,
-    )
-    .expect("verification must execute");
+    let report = verify_unitary(&left, &right).expect("verification must execute");
 
     assert_equivalent(&report);
 
-    assert_ne!(
-        report.verdict,
-        EquivalenceVerdict::NotEquivalent
+    assert_ne!(report.verdict, EquivalenceVerdict::NotEquivalent);
+}
+
+#[test]
+fn unused_qubits_do_not_count_against_exact_verification_limits() {
+    // Twelve declared qubits with only two in use: the exact check works on
+    // the 2-qubit action, well inside a 4-qubit limit.
+    let left = circuit(
+        12,
+        vec![
+            gate(GateKind::H, &[3]),
+            gate(GateKind::CX, &[3, 9]),
+            gate(GateKind::CX, &[3, 9]),
+            gate(GateKind::H, &[3]),
+        ],
     );
+
+    let right = circuit(12, Vec::new());
+
+    let limits = EquivalenceLimits::new(4, 16, 16, 100, None).expect("test limits must be valid");
+
+    let report = verify(
+        &left,
+        &right,
+        EquivalenceConfig {
+            method: EquivalenceMethod::ExactUnitary {
+                relation: UnitaryRelation::UpToGlobalPhase,
+            },
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            limits,
+        },
+    )
+    .expect("bounded verification must return a report");
+
+    assert_eq!(report.verdict, EquivalenceVerdict::Equivalent);
+
+    let different = circuit(12, vec![gate(GateKind::X, &[9])]);
+
+    let report = verify(
+        &left,
+        &different,
+        EquivalenceConfig {
+            method: EquivalenceMethod::ExactUnitary {
+                relation: UnitaryRelation::UpToGlobalPhase,
+            },
+            tolerance: crate::quantum::optimization::equivalence::EquivalenceTolerance::numerical(),
+            limits,
+        },
+    )
+    .expect("bounded verification must return a report");
+
+    assert_eq!(report.verdict, EquivalenceVerdict::NotEquivalent);
 }

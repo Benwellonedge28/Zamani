@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -73,18 +72,14 @@ use crate::classical::lowering::aggregate::{
     AggregateLoweringError, AggregateLoweringOptions, AggregateLoweringPlan,
 };
 use crate::classical::lowering::context::{
-    EntityKey, EntityKind, LoweringContext, LoweringContextError,
-    LoweringDisposition,
+    EntityKey, EntityKind, LoweringContext, LoweringContextError, LoweringDisposition,
 };
-use crate::classical::lowering::scalar::{
-    ScalarLoweringError, ScalarLoweringPlan,
-};
+use crate::classical::lowering::scalar::{ScalarLoweringError, ScalarLoweringPlan};
 use crate::classical::types::aggregate::AggregateTypeDescriptor;
 use crate::classical::types::scalar::ScalarTypeDescriptor;
 
 /// Result type for target-independent planning operations.
-pub type TargetIndependentResult<T> =
-    Result<T, TargetIndependentLoweringError>;
+pub type TargetIndependentResult<T> = Result<T, TargetIndependentLoweringError>;
 
 /// A target-independent plan produced for one semantic type entity.
 ///
@@ -113,19 +108,19 @@ pub struct TargetIndependentPlan {
 impl TargetIndependentPlan {
     /// Returns the upstream semantic entity associated with this plan.
     #[must_use]
-    pub fn source(&self) -> &EntityKey {
+    pub const fn source(&self) -> &EntityKey {
         &self.source
     }
 
     /// Returns the plan without discarding its semantic details.
     #[must_use]
-    pub fn kind(&self) -> &TargetIndependentPlanKind {
+    pub const fn kind(&self) -> &TargetIndependentPlanKind {
         &self.kind
     }
 
     /// Returns the scalar plan, or `None` for an aggregate plan.
     #[must_use]
-    pub fn as_scalar(&self) -> Option<&ScalarLoweringPlan> {
+    pub const fn as_scalar(&self) -> Option<&ScalarLoweringPlan> {
         match &self.kind {
             TargetIndependentPlanKind::Scalar(plan) => Some(plan),
             TargetIndependentPlanKind::Aggregate(_) => None,
@@ -134,7 +129,7 @@ impl TargetIndependentPlan {
 
     /// Returns the aggregate plan, or `None` for a scalar plan.
     #[must_use]
-    pub fn as_aggregate(&self) -> Option<&AggregateLoweringPlan> {
+    pub const fn as_aggregate(&self) -> Option<&AggregateLoweringPlan> {
         match &self.kind {
             TargetIndependentPlanKind::Aggregate(plan) => Some(plan),
             TargetIndependentPlanKind::Scalar(_) => None,
@@ -172,7 +167,10 @@ impl fmt::Display for TargetIndependentLoweringError {
                 )
             }
             Self::Context(error) => {
-                write!(formatter, "lowering context rejected the operation: {error}")
+                write!(
+                    formatter,
+                    "lowering context rejected the operation: {error}"
+                )
             }
             Self::Scalar(error) => {
                 write!(formatter, "scalar lowering failed: {error}")
@@ -230,7 +228,7 @@ impl TargetIndependentLowerer {
     /// Passing the context preserves the caller's configured work budget,
     /// requirements, provenance, mappings, and previously recorded notes.
     #[must_use]
-    pub fn new(context: LoweringContext) -> Self {
+    pub const fn new(context: LoweringContext) -> Self {
         Self {
             context,
             plans: Vec::new(),
@@ -245,7 +243,7 @@ impl TargetIndependentLowerer {
 
     /// Returns the shared lowering context.
     #[must_use]
-    pub fn context(&self) -> &LoweringContext {
+    pub const fn context(&self) -> &LoweringContext {
         &self.context
     }
 
@@ -270,6 +268,14 @@ impl TargetIndependentLowerer {
     ///
     /// It does not choose a machine width or silently resolve symbolic,
     /// arbitrary, or unspecified widths.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_source`, `from_descriptor`, `validate` or `try_reserve` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn plan_scalar(
         &mut self,
         source: EntityKey,
@@ -282,19 +288,14 @@ impl TargetIndependentLowerer {
 
         // Reserve before mutating the shared context. Once the context
         // transaction commits, appending the plan will not need to grow Vec.
-        self.plans
-            .try_reserve(1)
-            .map_err(|_| {
-                TargetIndependentLoweringError::Context(
-                    LoweringContextError::WorkCounterOverflow,
-                )
-            })?;
+        self.plans.try_reserve(1).map_err(|_| {
+            TargetIndependentLoweringError::Context(LoweringContextError::WorkCounterOverflow)
+        })?;
 
         let disposition = if plan.has_obligations() {
             LoweringDisposition::Conditional {
                 conditions: vec![
-                    "Discharge scalar lowering obligations before target realization"
-                        .to_owned(),
+                    "Discharge scalar lowering obligations before target realization".to_owned(),
                 ],
             }
         } else {
@@ -329,6 +330,14 @@ impl TargetIndependentLowerer {
     ///
     /// This method preserves symbolic named-type references and layout
     /// obligations; it does not resolve names or calculate physical layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_source`, `build`, `validate` or `try_reserve` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn plan_aggregate(
         &mut self,
         source: EntityKey,
@@ -347,20 +356,15 @@ impl TargetIndependentLowerer {
         let plan = AggregateLoweringPlan::build(descriptor, &options)?;
         plan.validate()?;
 
-        self.plans
-            .try_reserve(1)
-            .map_err(|_| {
-                TargetIndependentLoweringError::Context(
-                    LoweringContextError::WorkCounterOverflow,
-                )
-            })?;
+        self.plans.try_reserve(1).map_err(|_| {
+            TargetIndependentLoweringError::Context(LoweringContextError::WorkCounterOverflow)
+        })?;
 
         let work = plan.charged_work();
         let disposition = if plan.has_obligations() {
             LoweringDisposition::Conditional {
                 conditions: vec![
-                    "Discharge aggregate lowering obligations before target realization"
-                        .to_owned(),
+                    "Discharge aggregate lowering obligations before target realization".to_owned(),
                 ],
             }
         } else {
@@ -385,16 +389,15 @@ impl TargetIndependentLowerer {
             .expect("a plan was appended immediately before this lookup"))
     }
 
-    fn validate_source(
-        &self,
-        source: &EntityKey,
-    ) -> TargetIndependentResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_source(&self, source: &EntityKey) -> TargetIndependentResult<()> {
         if source.kind() != &EntityKind::Type {
-            return Err(
-                TargetIndependentLoweringError::InvalidSourceEntityKind {
-                    actual: source.kind().clone(),
-                },
-            );
+            return Err(TargetIndependentLoweringError::InvalidSourceEntityKind {
+                actual: source.kind().clone(),
+            });
         }
 
         Ok(())
@@ -405,13 +408,9 @@ impl TargetIndependentLowerer {
 mod tests {
     use super::*;
 
-    use crate::classical::lowering::context::{
-        EntityKey, EntityKind, LoweringPolicy,
-    };
+    use crate::classical::lowering::context::{EntityKey, EntityKind, LoweringPolicy};
     use crate::classical::types::aggregate::AggregateTypeDescriptor;
-    use crate::classical::types::scalar::{
-        ScalarKind, ScalarTypeDescriptor,
-    };
+    use crate::classical::types::scalar::{ScalarKind, ScalarTypeDescriptor};
 
     fn type_key(name: &str) -> EntityKey {
         EntityKey::new(EntityKind::Type, "semantic", name)
@@ -438,8 +437,7 @@ mod tests {
             lowerer.context().disposition(&type_key("Integer")),
             Some(&LoweringDisposition::Conditional {
                 conditions: vec![
-                    "Discharge scalar lowering obligations before target realization"
-                        .to_owned(),
+                    "Discharge scalar lowering obligations before target realization".to_owned(),
                 ],
             })
         );
@@ -452,22 +450,19 @@ mod tests {
             ..LoweringPolicy::default()
         });
         let mut lowerer = TargetIndependentLowerer::new(context);
-        let descriptor =
-            AggregateTypeDescriptor::tuple(Vec::new())
-                .expect("an empty tuple is a valid aggregate descriptor");
+        let descriptor = AggregateTypeDescriptor::tuple(Vec::new())
+            .expect("an empty tuple is a valid aggregate descriptor");
 
         let result = lowerer
             .plan_aggregate(type_key("EmptyTuple"), &descriptor)
             .expect("valid aggregate should be planned");
 
-        assert!(result.as_aggregate().is_some());
-        assert_eq!(
-            lowerer.context().consumed_work(),
-            result
-                .as_aggregate()
-                .expect("aggregate plan was just created")
-                .charged_work()
-        );
+        let charged = result
+            .as_aggregate()
+            .expect("aggregate plan was just created")
+            .charged_work();
+
+        assert_eq!(lowerer.context().consumed_work(), charged);
     }
 
     #[test]
@@ -496,8 +491,7 @@ mod tests {
         });
         let mut lowerer = TargetIndependentLowerer::new(context);
 
-        let result =
-            lowerer.plan_scalar(type_key("Integer"), &scalar_descriptor());
+        let result = lowerer.plan_scalar(type_key("Integer"), &scalar_descriptor());
 
         assert!(matches!(
             result,

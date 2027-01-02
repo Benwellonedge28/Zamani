@@ -5,12 +5,12 @@
 //! # Architectural boundary
 //!
 //! This module determines the logical execution dependencies between
-//! operations in a [`crate::quantum::ir::QuantumCircuit`].
+//! operations in a [`GateCircuit`].
 //!
 //! The canonical representations remain:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! ```
 //!
@@ -241,16 +241,12 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, QuantumCircuit};
+use crate::quantum::ir::Gate;
 
-use super::super::circuit::{
-    CircuitView,
-    OperationId,
-};
-use super::super::limits::{
-    OptimizationLimits,
-    OptimizationLimitsError,
-};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
+
+use super::super::circuit::{CircuitView, OperationId};
+use super::super::limits::{OptimizationLimits, OptimizationLimitsError};
 
 // ============================================================================
 // Public identifiers
@@ -260,8 +256,7 @@ use super::super::limits::{
 ///
 /// This identifier is suitable for analysis registries, provenance records,
 /// diagnostics, and typed analysis caches.
-pub const DEPENDENCY_ANALYSIS_ID: &str =
-    "quantum.optimization.analysis.dependency";
+pub const DEPENDENCY_ANALYSIS_ID: &str = "quantum.optimization.analysis.dependency";
 
 /// Semantic version of the dependency-analysis contract.
 ///
@@ -323,10 +318,7 @@ impl DependencyReasons {
 
     /// Adds one or more dependency reasons.
     #[must_use]
-    pub const fn with_bits(
-        self,
-        bits: u8,
-    ) -> Self {
+    pub const fn with_bits(self, bits: u8) -> Self {
         Self {
             bits: self.bits | bits,
         }
@@ -334,10 +326,7 @@ impl DependencyReasons {
 
     /// Combines two reason sets.
     #[must_use]
-    pub const fn union(
-        self,
-        other: Self,
-    ) -> Self {
+    pub const fn union(self, other: Self) -> Self {
         Self {
             bits: self.bits | other.bits,
         }
@@ -345,10 +334,7 @@ impl DependencyReasons {
 
     /// Returns whether a reason bit is present.
     #[must_use]
-    pub const fn contains(
-        self,
-        reason: u8,
-    ) -> bool {
+    pub const fn contains(self, reason: u8) -> bool {
         self.bits & reason != 0
     }
 
@@ -384,10 +370,7 @@ impl DependencyReasons {
 }
 
 impl fmt::Display for DependencyReasons {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_empty() {
             return formatter.write_str("none");
         }
@@ -433,14 +416,8 @@ pub struct DependencyLink {
 }
 
 impl DependencyLink {
-    fn new(
-        operation: OperationId,
-        reasons: DependencyReasons,
-    ) -> Self {
-        Self {
-            operation,
-            reasons,
-        }
+    const fn new(operation: OperationId, reasons: DependencyReasons) -> Self {
+        Self { operation, reasons }
     }
 
     /// Returns the neighboring operation.
@@ -540,10 +517,7 @@ pub enum DependencyAnalysisError {
 }
 
 impl fmt::Display for DependencyAnalysisError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCircuit { message } => {
                 write!(
@@ -552,40 +526,28 @@ impl fmt::Display for DependencyAnalysisError {
                 )
             }
 
-            Self::CircuitQubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitQubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "dependency analysis qubit limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::CircuitOperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CircuitOperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "dependency analysis operation limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::AnalysisWorkLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::AnalysisWorkLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "dependency analysis work limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::DependencyEdgeLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DependencyEdgeLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "dependency-edge limit exceeded: requested {requested}, maximum {maximum}"
@@ -620,40 +582,22 @@ impl fmt::Display for DependencyAnalysisError {
             }
 
             Self::InvalidGraph { message } => {
-                write!(
-                    formatter,
-                    "invalid dependency graph: {message}"
-                )
+                write!(formatter, "invalid dependency graph: {message}")
             }
 
-            Self::CycleDetected => {
-                formatter.write_str(
-                    "dependency graph contains a cycle",
-                )
-            }
+            Self::CycleDetected => formatter.write_str("dependency graph contains a cycle"),
         }
     }
 }
 
 impl std::error::Error for DependencyAnalysisError {}
 
-impl From<OptimizationLimitsError>
-    for DependencyAnalysisError
-{
-    fn from(
-        error: OptimizationLimitsError,
-    ) -> Self {
+impl From<OptimizationLimitsError> for DependencyAnalysisError {
+    fn from(error: OptimizationLimitsError) -> Self {
         match error {
-            OptimizationLimitsError::InvalidConfiguration {
-                field,
-                value,
-            } => Self::InvalidGraph {
+            OptimizationLimitsError::InvalidConfiguration { field, value } => Self::InvalidGraph {
                 message: match field {
-                    "max_dependency_edges"
-                        if value == 0 =>
-                    {
-                        "dependency-edge limit is zero"
-                    }
+                    "max_dependency_edges" if value == 0 => "dependency-edge limit is zero",
                     _ => "invalid optimization limit configuration",
                 },
             },
@@ -663,51 +607,28 @@ impl From<OptimizationLimitsError>
                 requested,
                 maximum,
             } => match resource {
-                "dependency_edges" => {
-                    Self::DependencyEdgeLimitExceeded {
-                        requested,
-                        maximum,
-                    }
-                }
+                "dependency_edges" => Self::DependencyEdgeLimitExceeded { requested, maximum },
 
-                "analysis_steps" => {
-                    Self::AnalysisWorkLimitExceeded {
-                        requested,
-                        maximum,
-                    }
-                }
+                "analysis_steps" => Self::AnalysisWorkLimitExceeded { requested, maximum },
 
-                "circuit_qubits" => {
-                    Self::CircuitQubitLimitExceeded {
-                        requested,
-                        maximum,
-                    }
-                }
+                "circuit_qubits" => Self::CircuitQubitLimitExceeded { requested, maximum },
 
-                "circuit_operations" => {
-                    Self::CircuitOperationLimitExceeded {
-                        requested,
-                        maximum,
-                    }
-                }
+                "circuit_operations" => Self::CircuitOperationLimitExceeded { requested, maximum },
 
                 _ => Self::InvalidGraph {
-                    message:
-                        "unexpected optimization resource limit",
+                    message: "unexpected optimization resource limit",
                 },
             },
 
-            OptimizationLimitsError::ArithmeticOverflow {
-                resource,
-            } => Self::ArithmeticOverflow {
+            OptimizationLimitsError::ArithmeticOverflow { resource } => Self::ArithmeticOverflow {
                 calculation: resource,
             },
 
-            OptimizationLimitsError::ArithmeticMultiplicationOverflow {
-                resource,
-            } => Self::ArithmeticOverflow {
-                calculation: resource,
-            },
+            OptimizationLimitsError::ArithmeticMultiplicationOverflow { resource } => {
+                Self::ArithmeticOverflow {
+                    calculation: resource,
+                }
+            }
         }
     }
 }
@@ -753,29 +674,30 @@ impl DependencyGraph {
     ///
     /// This is the convenient high-level API for callers that do not already
     /// have a configured optimization policy.
-    pub fn analyze(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, DependencyAnalysisError> {
-        Self::analyze_with_limits(
-            circuit,
-            &OptimizationLimits::production(),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when the analysis input is invalid.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, DependencyAnalysisError> {
+        Self::analyze_with_limits(circuit, &OptimizationLimits::production())
     }
 
     /// Builds a dependency graph using explicit optimizer limits.
     ///
     /// The circuit is validated before any graph allocation proportional to the
     /// circuit's operation count occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the supplied canonical circuit is invalid; or when `validate` fails.
     pub fn analyze_with_limits(
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: &OptimizationLimits,
     ) -> Result<Self, DependencyAnalysisError> {
         circuit
             .validate()
-            .map_err(|error| {
-                DependencyAnalysisError::InvalidCircuit {
-                    message: error.to_string(),
-                }
+            .map_err(|error| DependencyAnalysisError::InvalidCircuit {
+                message: error.to_string(),
             })?;
 
         let view = CircuitView::from_validated(circuit);
@@ -788,49 +710,43 @@ impl DependencyGraph {
     /// This is the preferred pipeline API because `CircuitView` can avoid
     /// repeating canonical validation after an earlier pipeline stage has
     /// already established the invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the circuit exceeds the optimizer's configured qubit limit; the circuit exceeds the optimizer's configured operation limit; the graph contains an invalid internal structure; checked integer arithmetic overflowed; the graph would contain too many dependency edges; or when `validate`, `usize_to_u64`, `reserve_exact` or `operation` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn analyze_view(
         view: &CircuitView<'_>,
         limits: &OptimizationLimits,
     ) -> Result<Self, DependencyAnalysisError> {
-        limits.validate().map_err(
-            DependencyAnalysisError::from,
-        )?;
+        limits.validate().map_err(DependencyAnalysisError::from)?;
 
         let operation_count = view.len();
         let qubit_count = view.num_qubits();
 
-        let operation_count_u64 =
-            usize_to_u64(
-                operation_count,
-                "operation count",
-            )?;
+        let operation_count_u64 = usize_to_u64(operation_count, "operation count")?;
 
-        let qubit_count_u64 =
-            usize_to_u64(
-                qubit_count,
-                "qubit count",
-            )?;
+        let qubit_count_u64 = usize_to_u64(qubit_count, "qubit count")?;
 
-        if qubit_count_u64
-            > limits.max_circuit_qubits()
-        {
-            return Err(
-                DependencyAnalysisError::CircuitQubitLimitExceeded {
-                    requested: qubit_count_u64,
-                    maximum: limits.max_circuit_qubits(),
-                },
-            );
+        if qubit_count_u64 > limits.max_circuit_qubits() {
+            return Err(DependencyAnalysisError::CircuitQubitLimitExceeded {
+                requested: qubit_count_u64,
+                maximum: limits.max_circuit_qubits(),
+            });
         }
 
-        if operation_count_u64
-            > limits.max_circuit_operations()
-        {
-            return Err(
-                DependencyAnalysisError::CircuitOperationLimitExceeded {
-                    requested: operation_count_u64,
-                    maximum: limits.max_circuit_operations(),
-                },
-            );
+        if operation_count_u64 > limits.max_circuit_operations() {
+            return Err(DependencyAnalysisError::CircuitOperationLimitExceeded {
+                requested: operation_count_u64,
+                maximum: limits.max_circuit_operations(),
+            });
         }
 
         /*
@@ -849,8 +765,7 @@ impl DependencyGraph {
          * is being assembled.
          */
 
-        let mut last_qubit_operation =
-            Vec::<Option<usize>>::new();
+        let mut last_qubit_operation = Vec::<Option<usize>>::new();
 
         reserve_exact(
             &mut last_qubit_operation,
@@ -862,11 +777,9 @@ impl DependencyGraph {
             last_qubit_operation.push(None);
         }
 
-        let classical_count =
-            view.num_classical_bits();
+        let classical_count = view.num_classical_bits();
 
-        let mut last_classical_write =
-            Vec::<Option<usize>>::new();
+        let mut last_classical_write = Vec::<Option<usize>>::new();
 
         reserve_exact(
             &mut last_classical_write,
@@ -878,54 +791,36 @@ impl DependencyGraph {
             last_classical_write.push(None);
         }
 
-        let mut indegree =
-            Vec::<usize>::new();
+        let mut indegree = Vec::<usize>::new();
 
-        let mut outdegree =
-            Vec::<usize>::new();
+        let mut outdegree = Vec::<usize>::new();
 
-        reserve_exact(
-            &mut indegree,
-            operation_count,
-            "dependency indegree",
-        )?;
+        reserve_exact(&mut indegree, operation_count, "dependency indegree")?;
 
-        reserve_exact(
-            &mut outdegree,
-            operation_count,
-            "dependency outdegree",
-        )?;
+        reserve_exact(&mut outdegree, operation_count, "dependency outdegree")?;
 
         for _ in 0..operation_count {
             indegree.push(0);
             outdegree.push(0);
         }
 
-        let mut scratch =
-            Vec::<PredecessorCandidate>::new();
+        let mut scratch = Vec::<PredecessorCandidate>::new();
 
         let mut work_units = 0u64;
         let mut edge_count = 0usize;
 
         for operation_index in 0..operation_count {
-            let operation =
-                view.operation(operation_index)
-                    .map_err(|error| {
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                match error {
-                                    super::super::circuit::CircuitViewError::OperationOutOfRange {
-                                        ..
-                                    } => {
-                                        "view operation disappeared during analysis"
-                                    }
-
-                                    _ => {
-                                        "unable to access operation through circuit view"
-                                    }
-                                },
+            let operation = view.operation(operation_index).map_err(|error| {
+                DependencyAnalysisError::InvalidGraph {
+                    message: match error {
+                        super::super::circuit::CircuitViewError::OperationOutOfRange { .. } => {
+                            "view operation disappeared during analysis"
                         }
-                    })?;
+
+                        _ => "unable to access operation through circuit view",
+                    },
+                }
+            })?;
 
             add_work(
                 &mut work_units,
@@ -938,10 +833,7 @@ impl DependencyGraph {
 
             add_work(
                 &mut work_units,
-                usize_to_u64(
-                    gate.qubits().len(),
-                    "operand count",
-                )?,
+                usize_to_u64(gate.qubits().len(), "operand count")?,
                 limits.max_analysis_steps(),
                 "qubit dependency inspection",
             )?;
@@ -962,82 +854,51 @@ impl DependencyGraph {
                 &mut scratch,
             )?;
 
-            let local_edge_count =
-                scratch.len();
+            let local_edge_count = scratch.len();
 
-            edge_count =
-                edge_count
-                    .checked_add(local_edge_count)
-                    .ok_or(
-                        DependencyAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "dependency edge count",
-                        },
-                    )?;
+            edge_count = edge_count.checked_add(local_edge_count).ok_or(
+                DependencyAnalysisError::ArithmeticOverflow {
+                    calculation: "dependency edge count",
+                },
+            )?;
 
-            let edge_count_u64 =
-                usize_to_u64(
-                    edge_count,
-                    "dependency edge count",
-                )?;
+            let edge_count_u64 = usize_to_u64(edge_count, "dependency edge count")?;
 
-            if edge_count_u64
-                > limits.max_dependency_edges()
-            {
-                return Err(
-                    DependencyAnalysisError::DependencyEdgeLimitExceeded {
-                        requested: edge_count_u64,
-                        maximum: limits.max_dependency_edges(),
-                    },
-                );
+            if edge_count_u64 > limits.max_dependency_edges() {
+                return Err(DependencyAnalysisError::DependencyEdgeLimitExceeded {
+                    requested: edge_count_u64,
+                    maximum: limits.max_dependency_edges(),
+                });
             }
 
-            let current =
-                operation_index;
+            let current = operation_index;
 
-            for candidate in
-                scratch.iter()
-            {
-                let predecessor =
-                    candidate.operation;
+            for candidate in &scratch {
+                let predecessor = candidate.operation;
 
                 if predecessor >= operation_count {
-                    return Err(
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                "dependency predecessor is outside operation range",
-                        },
-                    );
+                    return Err(DependencyAnalysisError::InvalidGraph {
+                        message: "dependency predecessor is outside operation range",
+                    });
                 }
 
                 if predecessor == current {
-                    return Err(
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                "dependency graph contains a self-edge",
-                        },
-                    );
+                    return Err(DependencyAnalysisError::InvalidGraph {
+                        message: "dependency graph contains a self-edge",
+                    });
                 }
 
-                indegree[current] =
-                    indegree[current]
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "operation indegree",
-                            },
-                        )?;
+                indegree[current] = indegree[current].checked_add(1).ok_or(
+                    DependencyAnalysisError::ArithmeticOverflow {
+                        calculation: "operation indegree",
+                    },
+                )?;
 
-                outdegree[predecessor] =
-                    outdegree[predecessor]
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "operation outdegree",
-                            },
-                        )?;
+                outdegree[predecessor] = outdegree[predecessor].checked_add(1).ok_or(
+                    DependencyAnalysisError::ArithmeticOverflow {
+                        calculation: "operation outdegree",
+                    },
+                )?;
             }
 
             update_dependency_state(
@@ -1054,108 +915,61 @@ impl DependencyGraph {
         let offset_len =
             operation_count
                 .checked_add(1)
-                .ok_or(
-                    DependencyAnalysisError::ArithmeticOverflow {
-                        calculation:
-                            "dependency offset length",
-                    },
-                )?;
+                .ok_or(DependencyAnalysisError::ArithmeticOverflow {
+                    calculation: "dependency offset length",
+                })?;
 
-        let mut successor_offsets =
-            Vec::<usize>::new();
+        let mut successor_offsets = Vec::<usize>::new();
 
-        let mut predecessor_offsets =
-            Vec::<usize>::new();
+        let mut predecessor_offsets = Vec::<usize>::new();
 
-        reserve_exact(
-            &mut successor_offsets,
-            offset_len,
-            "successor offsets",
-        )?;
+        reserve_exact(&mut successor_offsets, offset_len, "successor offsets")?;
 
-        reserve_exact(
-            &mut predecessor_offsets,
-            offset_len,
-            "predecessor offsets",
-        )?;
+        reserve_exact(&mut predecessor_offsets, offset_len, "predecessor offsets")?;
 
         successor_offsets.push(0);
         predecessor_offsets.push(0);
 
         for index in 0..operation_count {
-            let next_successor_offset =
-                successor_offsets[index]
-                    .checked_add(outdegree[index])
-                    .ok_or(
-                        DependencyAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "successor CSR offset",
-                        },
-                    )?;
+            let next_successor_offset = successor_offsets[index]
+                .checked_add(outdegree[index])
+                .ok_or(DependencyAnalysisError::ArithmeticOverflow {
+                    calculation: "successor CSR offset",
+                })?;
 
-            let next_predecessor_offset =
-                predecessor_offsets[index]
-                    .checked_add(indegree[index])
-                    .ok_or(
-                        DependencyAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "predecessor CSR offset",
-                        },
-                    )?;
+            let next_predecessor_offset = predecessor_offsets[index]
+                .checked_add(indegree[index])
+                .ok_or(DependencyAnalysisError::ArithmeticOverflow {
+                calculation: "predecessor CSR offset",
+            })?;
 
-            successor_offsets
-                .push(next_successor_offset);
+            successor_offsets.push(next_successor_offset);
 
-            predecessor_offsets
-                .push(next_predecessor_offset);
+            predecessor_offsets.push(next_predecessor_offset);
         }
 
-        if successor_offsets
-            .last()
-            .copied()
-            != Some(edge_count)
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "successor CSR degree total does not equal edge count",
-                },
-            );
+        if successor_offsets.last().copied() != Some(edge_count) {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "successor CSR degree total does not equal edge count",
+            });
         }
 
-        if predecessor_offsets
-            .last()
-            .copied()
-            != Some(edge_count)
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "predecessor CSR degree total does not equal edge count",
-                },
-            );
+        if predecessor_offsets.last().copied() != Some(edge_count) {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "predecessor CSR degree total does not equal edge count",
+            });
         }
 
         /*
          * Allocate final adjacency storage.
          */
-        let mut successors =
-            Vec::<DependencyLink>::new();
+        let mut successors = Vec::<DependencyLink>::new();
 
-        let mut predecessors =
-            Vec::<DependencyLink>::new();
+        let mut predecessors = Vec::<DependencyLink>::new();
 
-        reserve_exact(
-            &mut successors,
-            edge_count,
-            "successor adjacency",
-        )?;
+        reserve_exact(&mut successors, edge_count, "successor adjacency")?;
 
-        reserve_exact(
-            &mut predecessors,
-            edge_count,
-            "predecessor adjacency",
-        )?;
+        reserve_exact(&mut predecessors, edge_count, "predecessor adjacency")?;
 
         /*
          * Fill the arrays by index rather than using push().
@@ -1165,28 +979,20 @@ impl DependencyGraph {
          * followed by deterministic placeholder initialization.
          */
         for _ in 0..edge_count {
-            successors.push(
-                DependencyLink::new(
-                    OperationId::new(0),
-                    DependencyReasons::empty(),
-                ),
-            );
+            successors.push(DependencyLink::new(
+                OperationId::new(0),
+                DependencyReasons::empty(),
+            ));
 
-            predecessors.push(
-                DependencyLink::new(
-                    OperationId::new(0),
-                    DependencyReasons::empty(),
-                ),
-            );
+            predecessors.push(DependencyLink::new(
+                OperationId::new(0),
+                DependencyReasons::empty(),
+            ));
         }
 
-        let mut successor_cursor =
-            successor_offsets[..operation_count]
-                .to_vec();
+        let mut successor_cursor = successor_offsets[..operation_count].to_vec();
 
-        let mut predecessor_cursor =
-            predecessor_offsets[..operation_count]
-                .to_vec();
+        let mut predecessor_cursor = predecessor_offsets[..operation_count].to_vec();
 
         /*
          * The cursor vectors above are the only temporary vectors proportional
@@ -1196,8 +1002,7 @@ impl DependencyGraph {
          * They are intentionally populated through to_vec() only after the
          * final graph size has been established.
          */
-        let mut second_last_qubit_operation =
-            Vec::<Option<usize>>::new();
+        let mut second_last_qubit_operation = Vec::<Option<usize>>::new();
 
         reserve_exact(
             &mut second_last_qubit_operation,
@@ -1209,8 +1014,7 @@ impl DependencyGraph {
             second_last_qubit_operation.push(None);
         }
 
-        let mut second_last_classical_write =
-            Vec::<Option<usize>>::new();
+        let mut second_last_classical_write = Vec::<Option<usize>>::new();
 
         reserve_exact(
             &mut second_last_classical_write,
@@ -1223,17 +1027,13 @@ impl DependencyGraph {
         }
 
         for operation_index in 0..operation_count {
-            let operation =
-                view.operation(operation_index)
-                    .map_err(|_| {
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                "view operation disappeared during graph materialization",
-                        }
-                    })?;
+            let operation = view.operation(operation_index).map_err(|_| {
+                DependencyAnalysisError::InvalidGraph {
+                    message: "view operation disappeared during graph materialization",
+                }
+            })?;
 
-            let gate =
-                operation.gate();
+            let gate = operation.gate();
 
             collect_predecessors(
                 gate,
@@ -1242,75 +1042,44 @@ impl DependencyGraph {
                 &mut scratch,
             )?;
 
-            for candidate in
-                scratch.iter()
-            {
-                let predecessor =
-                    candidate.operation;
+            for candidate in &scratch {
+                let predecessor = candidate.operation;
 
-                let reasons =
-                    candidate.reasons;
+                let reasons = candidate.reasons;
 
-                let successor_position =
-                    successor_cursor[predecessor];
+                let successor_position = successor_cursor[predecessor];
 
-                if successor_position
-                    >= successors.len()
-                {
-                    return Err(
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                "successor CSR cursor exceeded storage",
-                        },
-                    );
+                if successor_position >= successors.len() {
+                    return Err(DependencyAnalysisError::InvalidGraph {
+                        message: "successor CSR cursor exceeded storage",
+                    });
                 }
 
                 successors[successor_position] =
-                    DependencyLink::new(
-                        OperationId::new(operation_index),
-                        reasons,
-                    );
+                    DependencyLink::new(OperationId::new(operation_index), reasons);
 
-                successor_cursor[predecessor] =
-                    successor_position
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "successor CSR cursor",
-                            },
-                        )?;
+                successor_cursor[predecessor] = successor_position.checked_add(1).ok_or(
+                    DependencyAnalysisError::ArithmeticOverflow {
+                        calculation: "successor CSR cursor",
+                    },
+                )?;
 
-                let predecessor_position =
-                    predecessor_cursor[operation_index];
+                let predecessor_position = predecessor_cursor[operation_index];
 
-                if predecessor_position
-                    >= predecessors.len()
-                {
-                    return Err(
-                        DependencyAnalysisError::InvalidGraph {
-                            message:
-                                "predecessor CSR cursor exceeded storage",
-                        },
-                    );
+                if predecessor_position >= predecessors.len() {
+                    return Err(DependencyAnalysisError::InvalidGraph {
+                        message: "predecessor CSR cursor exceeded storage",
+                    });
                 }
 
-                predecessors[
-                    predecessor_position
-                ] = DependencyLink::new(
-                    OperationId::new(predecessor),
-                    reasons,
-                );
+                predecessors[predecessor_position] =
+                    DependencyLink::new(OperationId::new(predecessor), reasons);
 
-                predecessor_cursor[operation_index] =
-                    predecessor_position
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "predecessor CSR cursor",
-                            },
-                        )?;
+                predecessor_cursor[operation_index] = predecessor_position.checked_add(1).ok_or(
+                    DependencyAnalysisError::ArithmeticOverflow {
+                        calculation: "predecessor CSR cursor",
+                    },
+                )?;
             }
 
             update_dependency_state(
@@ -1325,30 +1094,16 @@ impl DependencyGraph {
          * Verify that every CSR cursor reached exactly its expected endpoint.
          */
         for operation_index in 0..operation_count {
-            if successor_cursor[operation_index]
-                != successor_offsets[
-                    operation_index + 1
-                ]
-            {
-                return Err(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "successor CSR cursor did not reach expected endpoint",
-                    },
-                );
+            if successor_cursor[operation_index] != successor_offsets[operation_index + 1] {
+                return Err(DependencyAnalysisError::InvalidGraph {
+                    message: "successor CSR cursor did not reach expected endpoint",
+                });
             }
 
-            if predecessor_cursor[operation_index]
-                != predecessor_offsets[
-                    operation_index + 1
-                ]
-            {
-                return Err(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "predecessor CSR cursor did not reach expected endpoint",
-                    },
-                );
+            if predecessor_cursor[operation_index] != predecessor_offsets[operation_index + 1] {
+                return Err(DependencyAnalysisError::InvalidGraph {
+                    message: "predecessor CSR cursor did not reach expected endpoint",
+                });
             }
         }
 
@@ -1395,20 +1150,19 @@ impl DependencyGraph {
     /// Returns all direct successors of an operation.
     ///
     /// The returned slice is deterministic and ordered by operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` fails.
     pub fn successors(
         &self,
         operation: OperationId,
     ) -> Result<&[DependencyLink], DependencyAnalysisError> {
-        let index =
-            self.checked_operation_index(
-                operation,
-            )?;
+        let index = self.checked_operation_index(operation)?;
 
-        let start =
-            self.successor_offsets[index];
+        let start = self.successor_offsets[index];
 
-        let end =
-            self.successor_offsets[index + 1];
+        let end = self.successor_offsets[index + 1];
 
         Ok(&self.successors[start..end])
     }
@@ -1416,99 +1170,83 @@ impl DependencyGraph {
     /// Returns all direct predecessors of an operation.
     ///
     /// The returned slice is deterministic and ordered by operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` fails.
     pub fn predecessors(
         &self,
         operation: OperationId,
     ) -> Result<&[DependencyLink], DependencyAnalysisError> {
-        let index =
-            self.checked_operation_index(
-                operation,
-            )?;
+        let index = self.checked_operation_index(operation)?;
 
-        let start =
-            self.predecessor_offsets[index];
+        let start = self.predecessor_offsets[index];
 
-        let end =
-            self.predecessor_offsets[index + 1];
+        let end = self.predecessor_offsets[index + 1];
 
         Ok(&self.predecessors[start..end])
     }
 
     /// Returns the direct dependency count entering an operation.
-    pub fn indegree(
-        &self,
-        operation: OperationId,
-    ) -> Result<usize, DependencyAnalysisError> {
-        Ok(self
-            .predecessors(operation)?
-            .len())
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `predecessors` fails.
+    pub fn indegree(&self, operation: OperationId) -> Result<usize, DependencyAnalysisError> {
+        Ok(self.predecessors(operation)?.len())
     }
 
     /// Returns the direct dependency count leaving an operation.
-    pub fn outdegree(
-        &self,
-        operation: OperationId,
-    ) -> Result<usize, DependencyAnalysisError> {
-        Ok(self
-            .successors(operation)?
-            .len())
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `successors` fails.
+    pub fn outdegree(&self, operation: OperationId) -> Result<usize, DependencyAnalysisError> {
+        Ok(self.successors(operation)?.len())
     }
 
     /// Returns true when one operation directly depends on another.
     ///
     /// This performs binary search because adjacency lists are sorted by
     /// operation index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` or `successors` fails.
     pub fn has_dependency(
         &self,
         predecessor: OperationId,
         successor: OperationId,
     ) -> Result<bool, DependencyAnalysisError> {
-        self.checked_operation_index(
-            predecessor,
-        )?;
+        self.checked_operation_index(predecessor)?;
 
-        self.checked_operation_index(
-            successor,
-        )?;
+        self.checked_operation_index(successor)?;
 
         Ok(self
             .successors(predecessor)?
-            .binary_search_by_key(
-                &successor,
-                DependencyLink::operation,
-            )
+            .binary_search_by_key(&successor, |item| item.operation())
             .is_ok())
     }
 
     /// Returns the reasons for a direct dependency, if present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `checked_operation_index` or `successors` fails.
     pub fn dependency_reasons(
         &self,
         predecessor: OperationId,
         successor: OperationId,
-    ) -> Result<
-        Option<DependencyReasons>,
-        DependencyAnalysisError,
-    > {
-        self.checked_operation_index(
-            predecessor,
-        )?;
+    ) -> Result<Option<DependencyReasons>, DependencyAnalysisError> {
+        self.checked_operation_index(predecessor)?;
 
-        self.checked_operation_index(
-            successor,
-        )?;
+        self.checked_operation_index(successor)?;
 
         match self
             .successors(predecessor)?
-            .binary_search_by_key(
-                &successor,
-                DependencyLink::operation,
-            ) {
-            Ok(index) => Ok(Some(
-                self.successors(
-                    predecessor,
-                )?[index]
-                    .reasons(),
-            )),
+            .binary_search_by_key(&successor, |item| item.operation())
+        {
+            Ok(index) => Ok(Some(self.successors(predecessor)?[index].reasons())),
 
             Err(_) => Ok(None),
         }
@@ -1519,37 +1257,31 @@ impl DependencyGraph {
     // ========================================================================
 
     /// Returns whether an operation has no predecessors.
-    pub fn is_source(
-        &self,
-        operation: OperationId,
-    ) -> Result<bool, DependencyAnalysisError> {
-        Ok(self
-            .predecessors(operation)?
-            .is_empty())
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `predecessors` fails.
+    pub fn is_source(&self, operation: OperationId) -> Result<bool, DependencyAnalysisError> {
+        Ok(self.predecessors(operation)?.is_empty())
     }
 
     /// Returns whether an operation has no successors.
-    pub fn is_sink(
-        &self,
-        operation: OperationId,
-    ) -> Result<bool, DependencyAnalysisError> {
-        Ok(self
-            .successors(operation)?
-            .is_empty())
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] when `successors` fails.
+    pub fn is_sink(&self, operation: OperationId) -> Result<bool, DependencyAnalysisError> {
+        Ok(self.successors(operation)?.is_empty())
     }
 
     /// Returns all source operations in deterministic operation order.
+    #[must_use]
     pub fn sources(&self) -> Vec<OperationId> {
-        let mut result =
-            Vec::<OperationId>::new();
+        let mut result = Vec::<OperationId>::new();
 
         for index in 0..self.operation_count {
-            if self.predecessor_offsets[index]
-                == self.predecessor_offsets[index + 1]
-            {
-                result.push(
-                    OperationId::new(index),
-                );
+            if self.predecessor_offsets[index] == self.predecessor_offsets[index + 1] {
+                result.push(OperationId::new(index));
             }
         }
 
@@ -1557,17 +1289,13 @@ impl DependencyGraph {
     }
 
     /// Returns all sink operations in deterministic operation order.
+    #[must_use]
     pub fn sinks(&self) -> Vec<OperationId> {
-        let mut result =
-            Vec::<OperationId>::new();
+        let mut result = Vec::<OperationId>::new();
 
         for index in 0..self.operation_count {
-            if self.successor_offsets[index]
-                == self.successor_offsets[index + 1]
-            {
-                result.push(
-                    OperationId::new(index),
-                );
+            if self.successor_offsets[index] == self.successor_offsets[index + 1] {
+                result.push(OperationId::new(index));
             }
         }
 
@@ -1581,88 +1309,55 @@ impl DependencyGraph {
     /// original operation order. The implementation nevertheless performs
     /// explicit Kahn-style validation so a corrupted graph cannot silently
     /// masquerade as a DAG.
-    pub fn topological_order(
-        &self,
-    ) -> Result<Vec<OperationId>, DependencyAnalysisError> {
-        let mut indegree =
-            Vec::<usize>::new();
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: the graph contains an invalid internal structure; the graph contains a cycle even though dependencies should form a DAG; or when `reserve_exact` or `successors` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    pub fn topological_order(&self) -> Result<Vec<OperationId>, DependencyAnalysisError> {
+        let mut indegree = Vec::<usize>::new();
 
-        reserve_exact(
-            &mut indegree,
-            self.operation_count,
-            "topological indegree",
-        )
-        .map_err(|error| error)?;
+        reserve_exact(&mut indegree, self.operation_count, "topological indegree")?;
 
         for index in 0..self.operation_count {
-            indegree.push(
-                self.predecessor_offsets[index + 1]
-                    - self.predecessor_offsets[index],
-            );
+            indegree.push(self.predecessor_offsets[index + 1] - self.predecessor_offsets[index]);
         }
 
-        let mut queue =
-            std::collections::VecDeque::<OperationId>::new();
+        let mut queue = std::collections::VecDeque::<OperationId>::new();
 
         for index in 0..self.operation_count {
             if indegree[index] == 0 {
-                queue.push_back(
-                    OperationId::new(index),
-                );
+                queue.push_back(OperationId::new(index));
             }
         }
 
-        let mut order =
-            Vec::<OperationId>::new();
+        let mut order = Vec::<OperationId>::new();
 
-        reserve_exact(
-            &mut order,
-            self.operation_count,
-            "topological ordering",
-        )?;
+        reserve_exact(&mut order, self.operation_count, "topological ordering")?;
 
-        while let Some(operation) =
-            queue.pop_front()
-        {
-            let index =
-                operation.index();
-
+        while let Some(operation) = queue.pop_front() {
             order.push(operation);
 
-            for successor in
-                self.successors(operation)?
-            {
-                let successor_index =
-                    successor
-                        .operation()
-                        .index();
+            for successor in self.successors(operation)? {
+                let successor_index = successor.operation().index();
 
-                indegree[successor_index] =
-                    indegree[successor_index]
-                        .checked_sub(1)
-                        .ok_or(
-                            DependencyAnalysisError::InvalidGraph {
-                                message:
-                                    "topological indegree underflow",
-                            },
-                        )?;
+                indegree[successor_index] = indegree[successor_index].checked_sub(1).ok_or(
+                    DependencyAnalysisError::InvalidGraph {
+                        message: "topological indegree underflow",
+                    },
+                )?;
 
-                if indegree[successor_index]
-                    == 0
-                {
-                    queue.push_back(
-                        successor.operation(),
-                    );
+                if indegree[successor_index] == 0 {
+                    queue.push_back(successor.operation());
                 }
             }
         }
 
-        if order.len()
-            != self.operation_count
-        {
-            return Err(
-                DependencyAnalysisError::CycleDetected,
-            );
+        if order.len() != self.operation_count {
+            return Err(DependencyAnalysisError::CycleDetected);
         }
 
         Ok(order)
@@ -1676,102 +1371,55 @@ impl DependencyGraph {
     ///
     /// This is useful after deserialization, caching, or other future graph
     /// transport mechanisms.
-    pub fn validate(
-        &self,
-    ) -> Result<(), DependencyAnalysisError> {
-        let expected_offset_len =
-            self.operation_count
-                .checked_add(1)
-                .ok_or(
-                    DependencyAnalysisError::ArithmeticOverflow {
-                        calculation:
-                            "dependency validation offset length",
-                    },
-                )?;
-
-        if self.successor_offsets.len()
-            != expected_offset_len
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "invalid successor offset length",
-                },
-            );
-        }
-
-        if self.predecessor_offsets.len()
-            != expected_offset_len
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "invalid predecessor offset length",
-                },
-            );
-        }
-
-        if self.successors.len()
-            != self.edge_count
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "successor edge count does not match graph edge count",
-                },
-            );
-        }
-
-        if self.predecessors.len()
-            != self.edge_count
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "predecessor edge count does not match graph edge count",
-                },
-            );
-        }
-
-        validate_offsets(
-            &self.successor_offsets,
-            self.edge_count,
-            "successor",
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyAnalysisError`] in these cases: checked integer arithmetic overflowed; the graph contains an invalid internal structure; or when `validate_offsets`, `successors`, `predecessors` or `validate_sorted_links` fails.
+    pub fn validate(&self) -> Result<(), DependencyAnalysisError> {
+        let expected_offset_len = self.operation_count.checked_add(1).ok_or(
+            DependencyAnalysisError::ArithmeticOverflow {
+                calculation: "dependency validation offset length",
+            },
         )?;
 
-        validate_offsets(
-            &self.predecessor_offsets,
-            self.edge_count,
-            "predecessor",
-        )?;
+        if self.successor_offsets.len() != expected_offset_len {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "invalid successor offset length",
+            });
+        }
 
-        for operation_index in
-            0..self.operation_count
-        {
-            let operation =
-                OperationId::new(
-                    operation_index,
-                );
+        if self.predecessor_offsets.len() != expected_offset_len {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "invalid predecessor offset length",
+            });
+        }
 
-            let successors =
-                self.successors(operation)?;
+        if self.successors.len() != self.edge_count {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "successor edge count does not match graph edge count",
+            });
+        }
 
-            let predecessors =
-                self.predecessors(operation)?;
+        if self.predecessors.len() != self.edge_count {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "predecessor edge count does not match graph edge count",
+            });
+        }
 
-            validate_sorted_links(
-                successors,
-                self.operation_count,
-                operation,
-                "successor",
-            )?;
+        validate_offsets(&self.successor_offsets, self.edge_count, "successor")?;
 
-            validate_sorted_links(
-                predecessors,
-                self.operation_count,
-                operation,
-                "predecessor",
-            )?;
+        validate_offsets(&self.predecessor_offsets, self.edge_count, "predecessor")?;
+
+        for operation_index in 0..self.operation_count {
+            let operation = OperationId::new(operation_index);
+
+            let successors = self.successors(operation)?;
+
+            let predecessors = self.predecessors(operation)?;
+
+            validate_sorted_links(successors, self.operation_count, operation, "successor")?;
+
+            validate_sorted_links(predecessors, self.operation_count, operation, "predecessor")?;
         }
 
         Ok(())
@@ -1781,21 +1429,17 @@ impl DependencyGraph {
     // Internal helpers
     // ========================================================================
 
-    fn checked_operation_index(
+    const fn checked_operation_index(
         &self,
         operation: OperationId,
     ) -> Result<usize, DependencyAnalysisError> {
-        let index =
-            operation.index();
+        let index = operation.index();
 
         if index >= self.operation_count {
-            return Err(
-                DependencyAnalysisError::OperationOutOfRange {
-                    operation,
-                    operation_count:
-                        self.operation_count,
-                },
-            );
+            return Err(DependencyAnalysisError::OperationOutOfRange {
+                operation,
+                operation_count: self.operation_count,
+            });
         }
 
         Ok(index)
@@ -1836,82 +1480,50 @@ fn collect_predecessors(
         gate.qubits()
             .len()
             .checked_add(1)
-            .ok_or(
-                DependencyAnalysisError::ArithmeticOverflow {
-                    calculation:
-                        "dependency candidate capacity",
-                },
-            )?;
+            .ok_or(DependencyAnalysisError::ArithmeticOverflow {
+                calculation: "dependency candidate capacity",
+            })?;
 
-    if scratch.capacity()
-        < required_capacity
-    {
+    if scratch.capacity() < required_capacity {
         scratch
-            .try_reserve(
-                required_capacity
-                    - scratch.capacity(),
-            )
-            .map_err(|_| {
-                DependencyAnalysisError::AllocationFailure {
-                    collection:
-                        "dependency predecessor candidates",
-                    requested:
-                        required_capacity,
-                }
+            .try_reserve(required_capacity - scratch.capacity())
+            .map_err(|_| DependencyAnalysisError::AllocationFailure {
+                collection: "dependency predecessor candidates",
+                requested: required_capacity,
             })?;
     }
 
-    for qubit in
-        gate.qubits()
-    {
-        let index =
-            qubit.index();
+    for qubit in gate.qubits() {
+        let index = qubit.index();
 
         let previous =
             last_qubit_operation
                 .get(index)
-                .ok_or(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "gate references a qubit outside dependency state",
-                    },
-                )?;
+                .ok_or(DependencyAnalysisError::InvalidGraph {
+                    message: "gate references a qubit outside dependency state",
+                })?;
 
-        if let Some(predecessor) =
-            *previous
-        {
+        if let Some(predecessor) = *previous {
             add_candidate(
                 scratch,
                 predecessor,
-                DependencyReasons::from_bit(
-                    DependencyReasons::QUBIT,
-                ),
+                DependencyReasons::from_bit(DependencyReasons::QUBIT),
             );
         }
     }
 
-    if let Some(classical_target) =
-        gate.classical_target()
-    {
-        let previous =
-            last_classical_write
-                .get(classical_target)
-                .ok_or(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "gate references a classical target outside dependency state",
-                    },
-                )?;
+    if let Some(classical_target) = gate.classical_target() {
+        let previous = last_classical_write.get(classical_target).ok_or(
+            DependencyAnalysisError::InvalidGraph {
+                message: "gate references a classical target outside dependency state",
+            },
+        )?;
 
-        if let Some(predecessor) =
-            *previous
-        {
+        if let Some(predecessor) = *previous {
             add_candidate(
                 scratch,
                 predecessor,
-                DependencyReasons::from_bit(
-                    DependencyReasons::CLASSICAL,
-                ),
+                DependencyReasons::from_bit(DependencyReasons::CLASSICAL),
             );
         }
     }
@@ -1931,9 +1543,7 @@ fn collect_predecessors(
      * optional boundary reason is not present.
      */
 
-    scratch.sort_unstable_by_key(
-        |candidate| candidate.operation,
-    );
+    scratch.sort_unstable_by_key(|candidate| candidate.operation);
 
     Ok(())
 }
@@ -1948,25 +1558,13 @@ fn add_candidate(
     operation: usize,
     reasons: DependencyReasons,
 ) {
-    if let Some(existing) =
-        scratch
-            .iter_mut()
-            .find(|candidate| {
-                candidate.operation
-                    == operation
-            })
+    if let Some(existing) = scratch
+        .iter_mut()
+        .find(|candidate| candidate.operation == operation)
     {
-        existing.reasons =
-            existing
-                .reasons
-                .union(reasons);
+        existing.reasons = existing.reasons.union(reasons);
     } else {
-        scratch.push(
-            PredecessorCandidate {
-                operation,
-                reasons,
-            },
-        );
+        scratch.push(PredecessorCandidate { operation, reasons });
     }
 }
 
@@ -1977,41 +1575,27 @@ fn update_dependency_state(
     last_qubit_operation: &mut [Option<usize>],
     last_classical_write: &mut [Option<usize>],
 ) -> Result<(), DependencyAnalysisError> {
-    for qubit in
-        gate.qubits()
-    {
-        let index =
-            qubit.index();
+    for qubit in gate.qubits() {
+        let index = qubit.index();
 
         let slot =
             last_qubit_operation
                 .get_mut(index)
-                .ok_or(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "gate references a qubit outside dependency state",
-                    },
-                )?;
+                .ok_or(DependencyAnalysisError::InvalidGraph {
+                    message: "gate references a qubit outside dependency state",
+                })?;
 
-        *slot =
-            Some(operation_index);
+        *slot = Some(operation_index);
     }
 
-    if let Some(classical_target) =
-        gate.classical_target()
-    {
-        let slot =
-            last_classical_write
-                .get_mut(classical_target)
-                .ok_or(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            "gate references a classical target outside dependency state",
-                    },
-                )?;
+    if let Some(classical_target) = gate.classical_target() {
+        let slot = last_classical_write.get_mut(classical_target).ok_or(
+            DependencyAnalysisError::InvalidGraph {
+                message: "gate references a classical target outside dependency state",
+            },
+        )?;
 
-        *slot =
-            Some(operation_index);
+        *slot = Some(operation_index);
     }
 
     Ok(())
@@ -2022,16 +1606,8 @@ fn update_dependency_state(
 // ============================================================================
 
 /// Converts a platform-sized integer to `u64` without truncation.
-fn usize_to_u64(
-    value: usize,
-    calculation: &'static str,
-) -> Result<u64, DependencyAnalysisError> {
-    u64::try_from(value)
-        .map_err(|_| {
-            DependencyAnalysisError::ArithmeticOverflow {
-                calculation,
-            }
-        })
+fn usize_to_u64(value: usize, calculation: &'static str) -> Result<u64, DependencyAnalysisError> {
+    u64::try_from(value).map_err(|_| DependencyAnalysisError::ArithmeticOverflow { calculation })
 }
 
 /// Adds deterministic work units while enforcing the analysis budget.
@@ -2041,22 +1617,15 @@ fn add_work(
     maximum: u64,
     calculation: &'static str,
 ) -> Result<(), DependencyAnalysisError> {
-    let next =
-        total
-            .checked_add(additional)
-            .ok_or(
-                DependencyAnalysisError::ArithmeticOverflow {
-                    calculation,
-                },
-            )?;
+    let next = total
+        .checked_add(additional)
+        .ok_or(DependencyAnalysisError::ArithmeticOverflow { calculation })?;
 
     if next > maximum {
-        return Err(
-            DependencyAnalysisError::AnalysisWorkLimitExceeded {
-                requested: next,
-                maximum,
-            },
-        );
+        return Err(DependencyAnalysisError::AnalysisWorkLimitExceeded {
+            requested: next,
+            maximum,
+        });
     }
 
     *total = next;
@@ -2072,11 +1641,9 @@ fn reserve_exact<T>(
 ) -> Result<(), DependencyAnalysisError> {
     vector
         .try_reserve_exact(elements)
-        .map_err(|_| {
-            DependencyAnalysisError::AllocationFailure {
-                collection,
-                requested: elements,
-            }
+        .map_err(|_| DependencyAnalysisError::AllocationFailure {
+            collection,
+            requested: elements,
         })
 }
 
@@ -2090,68 +1657,51 @@ fn validate_offsets(
     name: &'static str,
 ) -> Result<(), DependencyAnalysisError> {
     if offsets.is_empty() {
-        return Err(
-            DependencyAnalysisError::InvalidGraph {
-                message:
-                    "CSR offsets must not be empty",
-            },
-        );
+        return Err(DependencyAnalysisError::InvalidGraph {
+            message: "CSR offsets must not be empty",
+        });
     }
 
     if offsets[0] != 0 {
-        return Err(
-            DependencyAnalysisError::InvalidGraph {
-                message:
-                    "CSR offsets must begin at zero",
-            },
-        );
+        return Err(DependencyAnalysisError::InvalidGraph {
+            message: "CSR offsets must begin at zero",
+        });
     }
 
     let mut previous = 0usize;
 
     for &offset in offsets {
         if offset < previous {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        if name == "successor" {
-                            "successor CSR offsets are not monotonic"
-                        } else {
-                            "predecessor CSR offsets are not monotonic"
-                        },
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: if name == "successor" {
+                    "successor CSR offsets are not monotonic"
+                } else {
+                    "predecessor CSR offsets are not monotonic"
                 },
-            );
+            });
         }
 
         if offset > edge_count {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        if name == "successor" {
-                            "successor CSR offset exceeds edge count"
-                        } else {
-                            "predecessor CSR offset exceeds edge count"
-                        },
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: if name == "successor" {
+                    "successor CSR offset exceeds edge count"
+                } else {
+                    "predecessor CSR offset exceeds edge count"
                 },
-            );
+            });
         }
 
         previous = offset;
     }
 
-    if offsets[offsets.len() - 1]
-        != edge_count
-    {
-        return Err(
-            DependencyAnalysisError::InvalidGraph {
-                message:
-                    if name == "successor" {
-                        "successor CSR final offset does not equal edge count"
-                    } else {
-                        "predecessor CSR final offset does not equal edge count"
-                    },
+    if offsets[offsets.len() - 1] != edge_count {
+        return Err(DependencyAnalysisError::InvalidGraph {
+            message: if name == "successor" {
+                "successor CSR final offset does not equal edge count"
+            } else {
+                "predecessor CSR final offset does not equal edge count"
             },
-        );
+        });
     }
 
     Ok(())
@@ -2163,61 +1713,42 @@ fn validate_sorted_links(
     owner: OperationId,
     direction: &'static str,
 ) -> Result<(), DependencyAnalysisError> {
-    let mut previous =
-        None::<OperationId>;
+    let mut previous = None::<OperationId>;
 
     for link in links {
-        let target =
-            link.operation();
+        let target = link.operation();
 
-        if target.index()
-            >= operation_count
-        {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "adjacency link references an operation outside the graph",
-                },
-            );
+        if target.index() >= operation_count {
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "adjacency link references an operation outside the graph",
+            });
         }
 
         if target == owner {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "dependency graph contains a self-edge",
-                },
-            );
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "dependency graph contains a self-edge",
+            });
         }
 
         if link.reasons().is_empty() {
-            return Err(
-                DependencyAnalysisError::InvalidGraph {
-                    message:
-                        "dependency edge has no reason",
-                },
-            );
+            return Err(DependencyAnalysisError::InvalidGraph {
+                message: "dependency edge has no reason",
+            });
         }
 
-        if let Some(previous_operation) =
-            previous
-        {
+        if let Some(previous_operation) = previous {
             if target <= previous_operation {
-                return Err(
-                    DependencyAnalysisError::InvalidGraph {
-                        message:
-                            if direction == "successor" {
-                                "successor adjacency is not strictly sorted"
-                            } else {
-                                "predecessor adjacency is not strictly sorted"
-                            },
+                return Err(DependencyAnalysisError::InvalidGraph {
+                    message: if direction == "successor" {
+                        "successor adjacency is not strictly sorted"
+                    } else {
+                        "predecessor adjacency is not strictly sorted"
                     },
-                );
+                });
             }
         }
 
-        previous =
-            Some(target);
+        previous = Some(target);
     }
 
     Ok(())
@@ -2233,262 +1764,153 @@ mod tests {
 
     #[test]
     fn dependency_reason_sets_are_deterministic() {
-        let qubit =
-            DependencyReasons::from_bit(
-                DependencyReasons::QUBIT,
-            );
+        let qubit = DependencyReasons::from_bit(DependencyReasons::QUBIT);
 
-        let classical =
-            DependencyReasons::from_bit(
-                DependencyReasons::CLASSICAL,
-            );
+        let classical = DependencyReasons::from_bit(DependencyReasons::CLASSICAL);
 
-        let combined =
-            qubit.union(classical);
+        let combined = qubit.union(classical);
 
-        assert!(
-            combined.is_qubit_dependency()
-        );
+        assert!(combined.is_qubit_dependency());
 
-        assert!(
-            combined.is_classical_dependency()
-        );
+        assert!(combined.is_classical_dependency());
 
         assert_eq!(
             combined.bits(),
-            DependencyReasons::QUBIT
-                | DependencyReasons::CLASSICAL
+            DependencyReasons::QUBIT | DependencyReasons::CLASSICAL
         );
 
-        assert_eq!(
-            combined.to_string(),
-            "qubit|classical"
-        );
+        assert_eq!(combined.to_string(), "qubit|classical");
     }
 
     #[test]
     fn empty_reason_set_is_empty() {
-        let reasons =
-            DependencyReasons::empty();
+        let reasons = DependencyReasons::empty();
 
         assert!(reasons.is_empty());
         assert_eq!(reasons.bits(), 0);
-        assert_eq!(
-            reasons.to_string(),
-            "none"
-        );
+        assert_eq!(reasons.to_string(), "none");
     }
 
     #[test]
     fn candidate_reasons_merge() {
-        let mut candidates =
-            Vec::<PredecessorCandidate>::new();
+        let mut candidates = Vec::<PredecessorCandidate>::new();
 
         add_candidate(
             &mut candidates,
             7,
-            DependencyReasons::from_bit(
-                DependencyReasons::QUBIT,
-            ),
+            DependencyReasons::from_bit(DependencyReasons::QUBIT),
         );
 
         add_candidate(
             &mut candidates,
             7,
-            DependencyReasons::from_bit(
-                DependencyReasons::CLASSICAL,
-            ),
+            DependencyReasons::from_bit(DependencyReasons::CLASSICAL),
         );
 
-        assert_eq!(
-            candidates.len(),
-            1
-        );
+        assert_eq!(candidates.len(), 1);
 
-        assert_eq!(
-            candidates[0].operation,
-            7
-        );
+        assert_eq!(candidates[0].operation, 7);
 
-        assert!(
-            candidates[0]
-                .reasons
-                .is_qubit_dependency()
-        );
+        assert!(candidates[0].reasons.is_qubit_dependency());
 
-        assert!(
-            candidates[0]
-                .reasons
-                .is_classical_dependency()
-        );
+        assert!(candidates[0].reasons.is_classical_dependency());
     }
 
     #[test]
     fn offsets_are_rejected_when_non_monotonic() {
-        let result =
-            validate_offsets(
-                &[0, 2, 1],
-                2,
-                "successor",
-            );
+        let result = validate_offsets(&[0, 2, 1], 2, "successor");
 
         assert!(matches!(
             result,
-            Err(
-                DependencyAnalysisError::InvalidGraph {
-                    ..
-                }
-            )
+            Err(DependencyAnalysisError::InvalidGraph { .. })
         ));
     }
 
     #[test]
     fn offsets_are_rejected_when_final_value_is_wrong() {
-        let result =
-            validate_offsets(
-                &[0, 1, 1],
-                2,
-                "successor",
-            );
+        let result = validate_offsets(&[0, 1, 1], 2, "successor");
 
         assert!(matches!(
             result,
-            Err(
-                DependencyAnalysisError::InvalidGraph {
-                    ..
-                }
-            )
+            Err(DependencyAnalysisError::InvalidGraph { .. })
         ));
     }
 
     #[test]
     fn sorted_links_reject_duplicates() {
-        let owner =
-            OperationId::new(0);
+        let owner = OperationId::new(0);
 
         let links = [
             DependencyLink::new(
                 OperationId::new(1),
-                DependencyReasons::from_bit(
-                    DependencyReasons::QUBIT,
-                ),
+                DependencyReasons::from_bit(DependencyReasons::QUBIT),
             ),
             DependencyLink::new(
                 OperationId::new(1),
-                DependencyReasons::from_bit(
-                    DependencyReasons::QUBIT,
-                ),
+                DependencyReasons::from_bit(DependencyReasons::QUBIT),
             ),
         ];
 
-        let result =
-            validate_sorted_links(
-                &links,
-                3,
-                owner,
-                "successor",
-            );
+        let result = validate_sorted_links(&links, 3, owner, "successor");
 
         assert!(matches!(
             result,
-            Err(
-                DependencyAnalysisError::InvalidGraph {
-                    ..
-                }
-            )
+            Err(DependencyAnalysisError::InvalidGraph { .. })
         ));
     }
 
     #[test]
     fn sorted_links_reject_self_dependency() {
-        let owner =
-            OperationId::new(2);
+        let owner = OperationId::new(2);
 
-        let links = [
-            DependencyLink::new(
-                OperationId::new(2),
-                DependencyReasons::from_bit(
-                    DependencyReasons::QUBIT,
-                ),
-            ),
-        ];
+        let links = [DependencyLink::new(
+            OperationId::new(2),
+            DependencyReasons::from_bit(DependencyReasons::QUBIT),
+        )];
 
-        let result =
-            validate_sorted_links(
-                &links,
-                3,
-                owner,
-                "successor",
-            );
+        let result = validate_sorted_links(&links, 3, owner, "successor");
 
         assert!(matches!(
             result,
-            Err(
-                DependencyAnalysisError::InvalidGraph {
-                    ..
-                }
-            )
+            Err(DependencyAnalysisError::InvalidGraph { .. })
         ));
     }
 
     #[test]
     fn usize_conversion_is_checked() {
-        let value =
-            usize_to_u64(
-                7,
-                "test",
-            )
-            .expect("usize must fit u64 on supported targets");
+        let value = usize_to_u64(7, "test").expect("usize must fit u64 on supported targets");
 
         assert_eq!(value, 7);
     }
 
     #[test]
     fn operation_id_order_is_used_for_determinism() {
-        let mut candidates =
-            Vec::<PredecessorCandidate>::new();
+        let mut candidates = Vec::<PredecessorCandidate>::new();
 
         add_candidate(
             &mut candidates,
             9,
-            DependencyReasons::from_bit(
-                DependencyReasons::QUBIT,
-            ),
+            DependencyReasons::from_bit(DependencyReasons::QUBIT),
         );
 
         add_candidate(
             &mut candidates,
             2,
-            DependencyReasons::from_bit(
-                DependencyReasons::QUBIT,
-            ),
+            DependencyReasons::from_bit(DependencyReasons::QUBIT),
         );
 
         add_candidate(
             &mut candidates,
             5,
-            DependencyReasons::from_bit(
-                DependencyReasons::QUBIT,
-            ),
+            DependencyReasons::from_bit(DependencyReasons::QUBIT),
         );
 
-        candidates.sort_unstable_by_key(
-            |candidate| candidate.operation,
-        );
+        candidates.sort_unstable_by_key(|candidate| candidate.operation);
 
-        assert_eq!(
-            candidates[0].operation,
-            2
-        );
+        assert_eq!(candidates[0].operation, 2);
 
-        assert_eq!(
-            candidates[1].operation,
-            5
-        );
+        assert_eq!(candidates[1].operation, 5);
 
-        assert_eq!(
-            candidates[2].operation,
-            9
-        );
+        assert_eq!(candidates[2].operation, 9);
     }
 }

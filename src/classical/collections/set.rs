@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -159,9 +158,11 @@ impl<T> ClassicalSet<T> {
     /// elements.
     ///
     /// The requested capacity is not a maximum. The set may grow beyond it.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, ClassicalSetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_reserve_exact` fails.
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, ClassicalSetError> {
         let mut elements = Vec::new();
 
         elements
@@ -178,6 +179,10 @@ impl<T> ClassicalSet<T> {
     ///
     /// Duplicate-equivalent values are ignored after their first occurrence.
     /// On failure, the partially constructed set is dropped.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_extend` fails.
     pub fn try_from_iter<I>(iter: I) -> Result<Self, ClassicalSetError>
     where
         I: IntoIterator<Item = T>,
@@ -190,13 +195,13 @@ impl<T> ClassicalSet<T> {
 
     /// Returns the number of distinct stored values.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the set contains no values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -204,7 +209,7 @@ impl<T> ClassicalSet<T> {
     ///
     /// Capacity is an implementation detail, not a semantic size limit.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.elements.capacity()
     }
 
@@ -217,10 +222,11 @@ impl<T> ClassicalSet<T> {
     /// the current length.
     ///
     /// Logical contents are unchanged if reservation fails.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalSetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), ClassicalSetError> {
         self.elements
             .try_reserve(additional)
             .map_err(|_| ClassicalSetError::AllocationFailed {
@@ -231,16 +237,17 @@ impl<T> ClassicalSet<T> {
 
     /// Fallibly reserves capacity for at least `additional` elements,
     /// requesting an exact reservation where supported.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ClassicalSetError> {
-        self.elements
-            .try_reserve_exact(additional)
-            .map_err(|_| ClassicalSetError::AllocationFailed {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), ClassicalSetError> {
+        self.elements.try_reserve_exact(additional).map_err(|_| {
+            ClassicalSetError::AllocationFailed {
                 additional,
                 entries_processed: 0,
-            })
+            }
+        })
     }
 
     /// Returns a reference to an equivalent stored value, if present.
@@ -250,9 +257,7 @@ impl<T> ClassicalSet<T> {
         T: Ord + core::borrow::Borrow<Q>,
         Q: Ord + ?Sized,
     {
-        self.search(value)
-            .ok()
-            .map(|index| &self.elements[index])
+        self.search(value).ok().map(|index| &self.elements[index])
     }
 
     /// Returns whether an equivalent value is present.
@@ -292,16 +297,16 @@ impl<T> ClassicalSet<T> {
     /// Returns `Ok(true)` if inserted, `Ok(false)` if an equivalent value
     /// already existed, and an error if required storage could not be
     /// reserved. On reservation failure, the existing set is unchanged.
-    pub fn try_insert(
-        &mut self,
-        value: T,
-    ) -> Result<bool, ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_reserve` fails.
+    pub fn try_insert(&mut self, value: T) -> Result<bool, ClassicalSetError>
     where
         T: Ord,
     {
-        let index = match self.search(&value) {
-            Ok(_) => return Ok(false),
-            Err(index) => index,
+        let Err(index) = self.search(&value) else {
+            return Ok(false);
         };
 
         self.elements
@@ -321,10 +326,11 @@ impl<T> ClassicalSet<T> {
     /// if a later reservation fails, earlier successful insertions remain.
     /// `entries_processed` counts successfully processed input values,
     /// including duplicates.
-    pub fn try_extend<I>(
-        &mut self,
-        iter: I,
-    ) -> Result<(), ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when the conversion fails.
+    pub fn try_extend<I>(&mut self, iter: I) -> Result<(), ClassicalSetError>
     where
         I: IntoIterator<Item = T>,
         T: Ord,
@@ -399,11 +405,8 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Returns an iterator over values in ascending order.
-    pub fn iter(
-        &self,
-    ) -> impl DoubleEndedIterator<Item = &T>
-           + ExactSizeIterator
-           + FusedIterator {
+    #[must_use]
+    pub fn iter(&self) -> impl DoubleEndedIterator<Item = &T> + ExactSizeIterator + FusedIterator {
         self.elements.iter()
     }
 
@@ -430,10 +433,10 @@ impl<T> ClassicalSet<T> {
     where
         T: Ord,
     {
-        let mut left = self.elements.iter().peekable();
+        let left = self.elements.iter();
         let mut right = other.elements.iter().peekable();
 
-        while let Some(value) = left.next() {
+        for value in left {
             loop {
                 match right.peek() {
                     Some(candidate) if *candidate < value => {
@@ -487,33 +490,28 @@ impl<T> ClassicalSet<T> {
     /// Returns a lazy iterator over the intersection of two ordered sets.
     ///
     /// Each yielded value is borrowed from `self`; no element is cloned.
-    pub fn intersection<'a>(
-        &'a self,
-        other: &'a Self,
-    ) -> impl Iterator<Item = &'a T> + 'a
+    pub fn intersection<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> + 'a
     where
         T: Ord + 'a,
     {
         let mut left = self.elements.iter().peekable();
         let mut right = other.elements.iter().peekable();
 
-        core::iter::from_fn(move || {
-            loop {
-                let a = left.peek()?;
-                let b = right.peek()?;
+        core::iter::from_fn(move || loop {
+            let a = left.peek()?;
+            let b = right.peek()?;
 
-                match a.cmp(b) {
-                    Ordering::Less => {
-                        left.next();
-                    }
-                    Ordering::Greater => {
-                        right.next();
-                    }
-                    Ordering::Equal => {
-                        let result = *left.next()?;
-                        right.next();
-                        return Some(result);
-                    }
+            match a.cmp(b) {
+                Ordering::Less => {
+                    left.next();
+                }
+                Ordering::Greater => {
+                    right.next();
+                }
+                Ordering::Equal => {
+                    let result = left.next()?;
+                    right.next();
+                    return Some(result);
                 }
             }
         })
@@ -522,33 +520,28 @@ impl<T> ClassicalSet<T> {
     /// Returns a lazy iterator over values in `self` but not in `other`.
     ///
     /// Each yielded value is borrowed from `self`; no element is cloned.
-    pub fn difference<'a>(
-        &'a self,
-        other: &'a Self,
-    ) -> impl Iterator<Item = &'a T> + 'a
+    pub fn difference<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> + 'a
     where
         T: Ord + 'a,
     {
         let mut left = self.elements.iter().peekable();
         let mut right = other.elements.iter().peekable();
 
-        core::iter::from_fn(move || {
-            loop {
-                let a = left.peek()?;
+        core::iter::from_fn(move || loop {
+            let a = left.peek()?;
 
-                match right.peek() {
-                    None => return left.next(),
-                    Some(b) => match a.cmp(b) {
-                        Ordering::Less => return left.next(),
-                        Ordering::Greater => {
-                            right.next();
-                        }
-                        Ordering::Equal => {
-                            left.next();
-                            right.next();
-                        }
-                    },
-                }
+            match right.peek() {
+                None => return left.next(),
+                Some(b) => match a.cmp(b) {
+                    Ordering::Less => return left.next(),
+                    Ordering::Greater => {
+                        right.next();
+                    }
+                    Ordering::Equal => {
+                        left.next();
+                        right.next();
+                    }
+                },
             }
         })
     }
@@ -557,31 +550,26 @@ impl<T> ClassicalSet<T> {
     ///
     /// The result contains values present in exactly one of the two sets.
     /// Values are borrowed from their originating set and yielded in order.
-    pub fn symmetric_difference<'a>(
-        &'a self,
-        other: &'a Self,
-    ) -> impl Iterator<Item = &'a T> + 'a
+    pub fn symmetric_difference<'a>(&'a self, other: &'a Self) -> impl Iterator<Item = &'a T> + 'a
     where
         T: Ord + 'a,
     {
         let mut left = self.elements.iter().peekable();
         let mut right = other.elements.iter().peekable();
 
-        core::iter::from_fn(move || {
-            loop {
-                match (left.peek(), right.peek()) {
-                    (None, None) => return None,
-                    (Some(_), None) => return left.next(),
-                    (None, Some(_)) => return right.next(),
-                    (Some(a), Some(b)) => match a.cmp(b) {
-                        Ordering::Less => return left.next(),
-                        Ordering::Greater => return right.next(),
-                        Ordering::Equal => {
-                            left.next();
-                            right.next();
-                        }
-                    },
-                }
+        core::iter::from_fn(move || loop {
+            match (left.peek(), right.peek()) {
+                (None, None) => return None,
+                (Some(_), None) => return left.next(),
+                (None, Some(_)) => return right.next(),
+                (Some(a), Some(b)) => match a.cmp(b) {
+                    Ordering::Less => return left.next(),
+                    Ordering::Greater => return right.next(),
+                    Ordering::Equal => {
+                        left.next();
+                        right.next();
+                    }
+                },
             }
         })
     }
@@ -591,10 +579,11 @@ impl<T> ClassicalSet<T> {
     /// The result contains one representative per equivalence class.
     /// When equivalent values occur in both inputs, the representative from
     /// `self` is retained. Values unique to `other` are cloned from `other`.
-    pub fn try_union(
-        &self,
-        other: &Self,
-    ) -> Result<Self, ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_with_capacity` or `try_insert` fails.
+    pub fn try_union(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
     {
@@ -613,10 +602,11 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the intersection of two sets using fallible insertion.
-    pub fn try_intersection(
-        &self,
-        other: &Self,
-    ) -> Result<Self, ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
+    pub fn try_intersection(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
     {
@@ -630,10 +620,11 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the difference `self - other` using fallible insertion.
-    pub fn try_difference(
-        &self,
-        other: &Self,
-    ) -> Result<Self, ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
+    pub fn try_difference(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
     {
@@ -647,10 +638,11 @@ impl<T> ClassicalSet<T> {
     }
 
     /// Creates the symmetric difference using fallible insertion.
-    pub fn try_symmetric_difference(
-        &self,
-        other: &Self,
-    ) -> Result<Self, ClassicalSetError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetError`] when `try_insert` fails.
+    pub fn try_symmetric_difference(&self, other: &Self) -> Result<Self, ClassicalSetError>
     where
         T: Ord + Clone,
     {
@@ -667,15 +659,17 @@ impl<T> ClassicalSet<T> {
     ///
     /// This is useful at trust boundaries and in diagnostics. Ordinary
     /// operations preserve the invariant without requiring this check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSetInvariantError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ClassicalSetInvariantError>
     where
         T: Ord,
     {
         for (index, pair) in self.elements.windows(2).enumerate() {
             if pair[0] >= pair[1] {
-                return Err(ClassicalSetInvariantError {
-                    index,
-                });
+                return Err(ClassicalSetInvariantError { index });
             }
         }
 
@@ -687,9 +681,8 @@ impl<T> ClassicalSet<T> {
         T: Ord + core::borrow::Borrow<Q>,
         Q: Ord + ?Sized,
     {
-        self.elements.binary_search_by(|stored| {
-            stored.borrow().cmp(value)
-        })
+        self.elements
+            .binary_search_by(|stored| stored.borrow().cmp(value))
     }
 }
 
@@ -845,8 +838,7 @@ mod tests {
 
     #[test]
     fn retain_preserves_order_and_uniqueness() {
-        let mut set: ClassicalSet<i32> =
-            [1, 2, 3, 4, 5, 6].into_iter().collect();
+        let mut set: ClassicalSet<i32> = [1, 2, 3, 4, 5, 6].into_iter().collect();
 
         set.retain(|value| value % 2 == 0);
 
@@ -909,18 +901,12 @@ mod tests {
         let a: ClassicalSet<i32> = [1, 2, 4].into_iter().collect();
         let b: ClassicalSet<i32> = [2, 3, 4].into_iter().collect();
 
-        assert_eq!(
-            a.try_union(&b).expect("union").as_slice(),
-            &[1, 2, 3, 4]
-        );
+        assert_eq!(a.try_union(&b).expect("union").as_slice(), &[1, 2, 3, 4]);
         assert_eq!(
             a.try_intersection(&b).expect("intersection").as_slice(),
             &[2, 4]
         );
-        assert_eq!(
-            a.try_difference(&b).expect("difference").as_slice(),
-            &[1]
-        );
+        assert_eq!(a.try_difference(&b).expect("difference").as_slice(), &[1]);
         assert_eq!(
             a.try_symmetric_difference(&b)
                 .expect("symmetric difference")
@@ -931,7 +917,7 @@ mod tests {
 
     #[test]
     fn try_extend_counts_duplicates_as_processed_inputs() {
-        let mut set: ClassicalSet<i32> = [1].into_iter().collect();
+        let mut set: ClassicalSet<i32> = std::iter::once(1).collect();
 
         set.try_extend([1, 2, 2, 3]).expect("extend");
 
@@ -940,8 +926,7 @@ mod tests {
 
     #[test]
     fn construction_from_iterator_deduplicates() {
-        let set = ClassicalSet::try_from_iter([3, 2, 3, 1, 2])
-            .expect("construction");
+        let set = ClassicalSet::try_from_iter([3, 2, 3, 1, 2]).expect("construction");
 
         assert_eq!(set.as_slice(), &[1, 2, 3]);
     }
@@ -969,7 +954,10 @@ mod tests {
         assert!(empty.is_disjoint(&populated));
         assert!(empty.intersection(&populated).next().is_none());
         assert_eq!(
-            empty.symmetric_difference(&populated).copied().collect::<Vec<_>>(),
+            empty
+                .symmetric_difference(&populated)
+                .copied()
+                .collect::<Vec<_>>(),
             [1, 2]
         );
     }
@@ -1003,7 +991,7 @@ mod tests {
             entries_processed: 2,
         };
 
-        assert!(error.to_string().contains("4"));
-        assert!(error.to_string().contains("2"));
+        assert!(error.to_string().contains('4'));
+        assert!(error.to_string().contains('2'));
     }
 }

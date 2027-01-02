@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured parser diagnostics for the Zamani frontend.
@@ -40,9 +39,9 @@
 
 use core::fmt;
 
+use super::super::lexer::span::Span;
 use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
 use super::limits::ResourceLimit;
-use super::super::lexer::span::Span;
 
 /// Severity of a parser diagnostic.
 ///
@@ -155,15 +154,13 @@ impl ParserDiagnostic {
 
     /// Convert a canonical parser error into a diagnostic.
     ///
-    /// The original ParseError remains authoritative for programmatic
+    /// The original `ParseError` remains authoritative for programmatic
     /// inspection of the structured error kind and classification.
     #[must_use]
     pub fn from_error(error: &ParseError) -> Self {
         let severity = match error.class() {
             ParseErrorClass::Recoverable => ParserDiagnosticSeverity::Error,
-            ParseErrorClass::Fatal | ParseErrorClass::Internal => {
-                ParserDiagnosticSeverity::Fatal
-            }
+            ParseErrorClass::Fatal | ParseErrorClass::Internal => ParserDiagnosticSeverity::Fatal,
         };
 
         let mut diagnostic = Self::new(
@@ -174,9 +171,7 @@ impl ParserDiagnostic {
         );
 
         for context in error.contexts() {
-            diagnostic
-                .notes
-                .push(format!("while parsing {context}"));
+            diagnostic.notes.push(format!("while parsing {context}"));
         }
 
         if matches!(error.kind(), ParseErrorKind::ResourceLimit(_)) {
@@ -250,13 +245,8 @@ impl ParserDiagnostic {
 
     /// Add a secondary source label.
     #[must_use]
-    pub fn with_label(
-        mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
-        self.labels
-            .push(ParserDiagnosticLabel::new(span, message));
+    pub fn with_label(mut self, span: Span, message: impl Into<String>) -> Self {
+        self.labels.push(ParserDiagnosticLabel::new(span, message));
         self
     }
 
@@ -376,13 +366,13 @@ impl DiagnosticCollection {
 
     /// Return the number of retained diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Whether no diagnostics have been retained.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -399,7 +389,7 @@ impl DiagnosticCollection {
         (self.diagnostics, self.dropped_count)
     }
 
-    fn note_dropped(&mut self) {
+    const fn note_dropped(&mut self) {
         self.dropped_count = self.dropped_count.saturating_add(1);
     }
 }
@@ -407,9 +397,7 @@ impl DiagnosticCollection {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::parser::error::{
-        ParseErrorClass, ParseErrorKind,
-    };
+    use crate::frontend::parser::error::{ParseErrorClass, ParseErrorKind};
 
     fn unexpected_error() -> ParseError {
         ParseError::new(
@@ -430,30 +418,26 @@ mod tests {
         assert_eq!(diagnostic.code(), "parser.unexpected_token");
         assert_eq!(diagnostic.severity(), ParserDiagnosticSeverity::Error);
         assert!(diagnostic.message().contains("unexpected token"));
-        assert_eq!(
-            diagnostic.notes(),
-            &["while parsing function body"]
-        );
+        assert_eq!(diagnostic.notes(), &["while parsing function body"]);
         assert_eq!(diagnostic.primary_span(), None);
     }
 
     #[test]
     fn internal_errors_become_fatal_diagnostics() {
-        let error =
-            ParseError::internal_invariant("cursor state invalid", None);
+        let error = ParseError::internal_invariant("cursor state invalid", None);
         let diagnostic = ParserDiagnostic::from_error(&error);
 
         assert_eq!(diagnostic.code(), "parser.internal_invariant");
         assert_eq!(diagnostic.severity(), ParserDiagnosticSeverity::Fatal);
-        assert!(
-            diagnostic.notes().iter().any(|note| note.contains("bug report"))
-        );
+        assert!(diagnostic
+            .notes()
+            .iter()
+            .any(|note| note.contains("bug report")));
     }
 
     #[test]
     fn bounded_collection_counts_dropped_diagnostics() {
-        let limit =
-            ResourceLimit::at_most(1).expect("one is a non-zero limit");
+        let limit = ResourceLimit::at_most(1).expect("one is a non-zero limit");
         let mut collection = DiagnosticCollection::with_limit(limit);
 
         let first = ParserDiagnostic::new(

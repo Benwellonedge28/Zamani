@@ -720,6 +720,21 @@
  *
  * The actual syntax remains owned by Names.
  */
+parser grammar QualifiedNames;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+/*
+ * Paths is the immediate canonical composition boundary.
+ *
+ * Paths already imports Names, so qualifiedName, nameAlias, nameReference,
+ * qualifiedNameList, and the other canonical name rules are available through
+ * the transitive grammar import.
+ */
+import Paths;
+
 qualifiedNameReference
     : qualifiedName
     ;
@@ -1679,20 +1694,7 @@ qualifiedReferenceContext
  * ============================================================================
  */
 
-parser grammar QualifiedNames;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-/*
- * Paths is the immediate canonical composition boundary.
- *
- * Paths already imports Names, so qualifiedName, nameAlias, nameReference,
- * qualifiedNameList, and the other canonical name rules are available through
- * the transitive grammar import.
- */
-import Paths;
 
 
 /* ============================================================================

@@ -199,7 +199,7 @@
 //! - ZUIR;
 //! - quantum IR;
 //! - quantum hardware;
-//! - OpenQASM AST;
+//! - `OpenQASM` AST;
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
@@ -536,14 +536,9 @@ pub enum LetStatementValidationError {
 }
 
 impl core::fmt::Display for LetStatementValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("let statement has an empty binding name")
-            }
+            Self::EmptyName => formatter.write_str("let statement has an empty binding name"),
 
             Self::InvalidNodeKind { actual } => {
                 write!(
@@ -553,22 +548,15 @@ impl core::fmt::Display for LetStatementValidationError {
             }
 
             Self::SelfReference { role } => {
-                write!(
-                    formatter,
-                    "let statement {role} references itself"
-                )
+                write!(formatter, "let statement {role} references itself")
             }
 
             Self::SelfAttributeReference => {
-                formatter.write_str(
-                    "let statement contains itself as an attribute",
-                )
+                formatter.write_str("let statement contains itself as an attribute")
             }
 
             Self::SelfAnnotationReference => {
-                formatter.write_str(
-                    "let statement contains itself as an annotation",
-                )
+                formatter.write_str("let statement contains itself as an annotation")
             }
         }
     }
@@ -621,12 +609,7 @@ impl LetStatement {
             metadata,
         );
 
-        Self::from_node(
-            node,
-            name,
-            type_annotation,
-            initializer,
-        )
+        Self::from_node(node, name, type_annotation, initializer)
     }
 
     /// Creates a `let` statement with default node metadata.
@@ -655,10 +638,11 @@ impl LetStatement {
     }
 
     /// Replaces the source identifier after validating that it is non-empty.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), LetStatementValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LetStatementValidationError`] in these cases: the declaration name is empty.
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), LetStatementValidationError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -670,10 +654,7 @@ impl LetStatement {
     }
 
     /// Sets or removes the source-level type annotation.
-    pub fn set_type_annotation(
-        &mut self,
-        type_annotation: Option<NodeId>,
-    ) {
+    pub const fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
         self.type_annotation = type_annotation;
     }
 
@@ -684,10 +665,7 @@ impl LetStatement {
     }
 
     /// Sets or removes the initializer.
-    pub fn set_initializer(
-        &mut self,
-        initializer: Option<NodeId>,
-    ) {
+    pub const fn set_initializer(&mut self, initializer: Option<NodeId>) {
         self.initializer = initializer;
     }
 
@@ -772,17 +750,17 @@ impl LetStatement {
     /// This method deliberately does not inspect the referenced AST graph.
     /// Graph-level type/category validation belongs to the owning AST
     /// validation subsystem.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), LetStatementValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LetStatementValidationError`] in these cases: the embedded node is not classified as `LetStatement`; the declaration name is empty; a child reference points back to this statement; an attribute references this statement itself; an annotation references this statement itself.
+    pub fn validate_structure(&self) -> Result<(), LetStatementValidationError> {
         let expected = NodeKind::core(CoreNodeKind::LetStatement);
 
         if self.node.kind() != &expected {
-            return Err(
-                LetStatementValidationError::InvalidNodeKind {
-                    actual: self.node.kind_owned(),
-                },
-            );
+            return Err(LetStatementValidationError::InvalidNodeKind {
+                actual: self.node.kind_owned(),
+            });
         }
 
         if self.name.is_empty() {
@@ -792,31 +770,23 @@ impl LetStatement {
         let id = self.node.id();
 
         if self.type_annotation == Some(id) {
-            return Err(
-                LetStatementValidationError::SelfReference {
-                    role: "type annotation",
-                },
-            );
+            return Err(LetStatementValidationError::SelfReference {
+                role: "type annotation",
+            });
         }
 
         if self.initializer == Some(id) {
-            return Err(
-                LetStatementValidationError::SelfReference {
-                    role: "initializer",
-                },
-            );
+            return Err(LetStatementValidationError::SelfReference {
+                role: "initializer",
+            });
         }
 
-        if self.attributes.iter().any(|child| *child == id) {
-            return Err(
-                LetStatementValidationError::SelfAttributeReference,
-            );
+        if self.attributes.contains(&id) {
+            return Err(LetStatementValidationError::SelfAttributeReference);
         }
 
-        if self.annotations.iter().any(|child| *child == id) {
-            return Err(
-                LetStatementValidationError::SelfAnnotationReference,
-            );
+        if self.annotations.contains(&id) {
+            return Err(LetStatementValidationError::SelfAnnotationReference);
         }
 
         Ok(())
@@ -836,13 +806,13 @@ impl LetStatement {
 
     /// Returns whether the statement contains attributes.
     #[must_use]
-    pub fn has_attributes(&self) -> bool {
+    pub const fn has_attributes(&self) -> bool {
         !self.attributes.is_empty()
     }
 
     /// Returns whether the statement contains annotations.
     #[must_use]
-    pub fn has_annotations(&self) -> bool {
+    pub const fn has_annotations(&self) -> bool {
         !self.annotations.is_empty()
     }
 
@@ -860,7 +830,7 @@ impl LetStatement {
 
     /// Returns an immutable reference to the common AST node.
     #[must_use]
-    pub fn as_node(&self) -> &Node {
+    pub const fn as_node(&self) -> &Node {
         &self.node
     }
 
@@ -869,7 +839,7 @@ impl LetStatement {
     /// Only metadata can normally be changed through the `Node` API without
     /// changing the source node's structural identity.
     #[must_use]
-    pub fn as_node_mut(&mut self) -> &mut Node {
+    pub const fn as_node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 }
@@ -892,6 +862,10 @@ impl AstNode for LetStatement {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
         /*
          * `NodeId` construction is intentionally kept behind the repository's
@@ -900,18 +874,13 @@ mod tests {
          *
          * The production implementation itself never constructs IDs.
          */
-        NodeId::from_u64(value)
+        nid(value)
     }
 
     #[test]
     fn new_creates_let_statement_kind() {
-        let statement = LetStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            "answer",
-            None,
-            None,
-        );
+        let statement =
+            LetStatement::without_metadata(node_id(1), Span::default(), "answer", None, None);
 
         assert_eq!(
             statement.kind(),
@@ -924,26 +893,15 @@ mod tests {
     fn node_identity_is_preserved() {
         let id = node_id(42);
 
-        let statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            None,
-            None,
-        );
+        let statement = LetStatement::without_metadata(id, Span::default(), "value", None, None);
 
         assert_eq!(statement.id(), id);
     }
 
     #[test]
     fn empty_name_is_rejected_by_setter() {
-        let mut statement = LetStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            "value",
-            None,
-            None,
-        );
+        let mut statement =
+            LetStatement::without_metadata(node_id(1), Span::default(), "value", None, None);
 
         assert_eq!(
             statement.set_name(""),
@@ -955,13 +913,7 @@ mod tests {
 
     #[test]
     fn empty_name_fails_structural_validation() {
-        let statement = LetStatement::without_metadata(
-            node_id(1),
-            Span::default(),
-            "",
-            None,
-            None,
-        );
+        let statement = LetStatement::without_metadata(node_id(1), Span::default(), "", None, None);
 
         assert_eq!(
             statement.validate_structure(),
@@ -1023,23 +975,15 @@ mod tests {
         statement.push_attribute(node_id(4));
         statement.push_annotation(node_id(5));
 
-        assert_eq!(
-            statement.child_count(),
-            statement.child_node_ids().len()
-        );
+        assert_eq!(statement.child_count(), statement.child_node_ids().len());
     }
 
     #[test]
     fn self_reference_is_rejected() {
         let id = node_id(1);
 
-        let statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            Some(id),
-            None,
-        );
+        let statement =
+            LetStatement::without_metadata(id, Span::default(), "value", Some(id), None);
 
         assert_eq!(
             statement.validate_structure(),
@@ -1053,13 +997,8 @@ mod tests {
     fn self_initializer_reference_is_rejected() {
         let id = node_id(1);
 
-        let statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            None,
-            Some(id),
-        );
+        let statement =
+            LetStatement::without_metadata(id, Span::default(), "value", None, Some(id));
 
         assert_eq!(
             statement.validate_structure(),
@@ -1073,13 +1012,8 @@ mod tests {
     fn self_attribute_reference_is_rejected() {
         let id = node_id(1);
 
-        let mut statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            None,
-            None,
-        );
+        let mut statement =
+            LetStatement::without_metadata(id, Span::default(), "value", None, None);
 
         statement.push_attribute(id);
 
@@ -1093,13 +1027,8 @@ mod tests {
     fn self_annotation_reference_is_rejected() {
         let id = node_id(1);
 
-        let mut statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            None,
-            None,
-        );
+        let mut statement =
+            LetStatement::without_metadata(id, Span::default(), "value", None, None);
 
         statement.push_annotation(id);
 
@@ -1127,28 +1056,16 @@ mod tests {
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            LetStatement::schema_version(),
-            LET_STATEMENT_SCHEMA_VERSION
-        );
+        assert_eq!(LetStatement::schema_version(), LET_STATEMENT_SCHEMA_VERSION);
 
-        assert_eq!(
-            LetStatement::kind_name(),
-            "zamani:let-statement"
-        );
+        assert_eq!(LetStatement::kind_name(), "zamani:let-statement");
     }
 
     #[test]
     fn ast_node_trait_exposes_common_identity() {
         let id = node_id(99);
 
-        let statement = LetStatement::without_metadata(
-            id,
-            Span::default(),
-            "value",
-            None,
-            None,
-        );
+        let statement = LetStatement::without_metadata(id, Span::default(), "value", None, None);
 
         assert_eq!(AstNode::id(&statement), id);
         assert_eq!(
@@ -1170,8 +1087,7 @@ mod tests {
         statement.push_attribute(node_id(4));
         statement.push_annotation(node_id(5));
 
-        let encoded =
-            serde_json::to_string(&statement).expect("serialize let statement");
+        let encoded = serde_json::to_string(&statement).expect("serialize let statement");
 
         let decoded: LetStatement =
             serde_json::from_str(&encoded).expect("deserialize let statement");

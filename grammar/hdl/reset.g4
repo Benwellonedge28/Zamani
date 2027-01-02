@@ -520,7 +520,7 @@ options {
     tokenVocab = ZamaniLexer;
 }
 
-import ZamaniHDLBase;
+
 
 /*
  * ============================================================================

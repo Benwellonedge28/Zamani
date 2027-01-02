@@ -14,32 +14,36 @@
 //!
 //! The response records:
 //!
-//!     request identity
-//!     cycle identity
-//!     lifecycle outcome
-//!     execution status
-//!     verification status
-//!     degradation state
-//!     adaptation/recovery/mitigation summary
-//!     affected canonical logical/physical resources
-//!     execution artifact
-//!     verification artifact
-//!     provenance artifact
+//! ```text
+//! request identity
+//! cycle identity
+//! lifecycle outcome
+//! execution status
+//! verification status
+//! degradation state
+//! adaptation/recovery/mitigation summary
+//! affected canonical logical/physical resources
+//! execution artifact
+//! verification artifact
+//! provenance artifact
+//! ```
 //!
 //! The response does NOT implement:
 //!
-//!     detection
-//!     diagnosis
-//!     policy
-//!     planning
-//!     routing
-//!     scheduling
-//!     optimization
-//!     QEC
-//!     recovery
-//!     mitigation
-//!     verification
-//!     hardware execution
+//! ```text
+//! detection
+//! diagnosis
+//! policy
+//! planning
+//! routing
+//! scheduling
+//! optimization
+//! QEC
+//! recovery
+//! mitigation
+//! verification
+//! hardware execution
+//! ```
 //!
 //! Those responsibilities remain in their authoritative subsystems.
 //!
@@ -77,14 +81,16 @@
 //!
 //! This module intentionally contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_RECOVERY_ATTEMPTS
-//!     DEFAULT_RETRY_COUNT
-//!     DEFAULT_FIDELITY_THRESHOLD
-//!     provider-specific device IDs
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_RECOVERY_ATTEMPTS
+//! DEFAULT_RETRY_COUNT
+//! DEFAULT_FIDELITY_THRESHOLD
+//! provider-specific device IDs
+//! ```
 //!
 //! Resource cardinalities are observations supplied by the execution and
 //! resilience subsystems. The response merely records them.
@@ -97,8 +103,10 @@
 //!
 //! Logical and physical qubit identities MUST use the canonical IR types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module never converts either identity into an untyped integer.
 //!
@@ -116,9 +124,11 @@
 //!
 //! The response therefore distinguishes:
 //!
-//!     execution status
-//!     verification status
-//!     final resilience decision
+//! ```text
+//! execution status
+//! verification status
+//! final resilience decision
+//! ```
 //!
 //! A caller MUST inspect the final decision and verification state before
 //! treating an execution result as semantically accepted.
@@ -127,11 +137,13 @@
 //!
 //! This module does not:
 //!
-//!     read the clock
-//!     generate randomness
-//!     access environment variables
-//!     access global mutable state
-//!     perform I/O
+//! ```text
+//! read the clock
+//! generate randomness
+//! access environment variables
+//! access global mutable state
+//! perform I/O
+//! ```
 //!
 //! Timestamps, trace identifiers, hashes and other provenance values must be
 //! supplied by the orchestration context.
@@ -165,10 +177,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::resilience::api::controller::{
-    ResilienceCycleId,
-    ResilienceDecision,
-};
+use crate::quantum::resilience::api::controller::{ResilienceCycleId, ResilienceDecision};
 use crate::quantum::resilience::api::request::ResilienceRequestId;
 
 // =============================================================================
@@ -176,8 +185,7 @@ use crate::quantum::resilience::api::request::ResilienceRequestId;
 // =============================================================================
 
 /// Stable schema identifier for the resilience response contract.
-pub const RESILIENCE_RESPONSE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.api.response";
+pub const RESILIENCE_RESPONSE_SCHEMA_ID: &str = "zamani.quantum.resilience.api.response";
 
 /// Semantic version of the response contract.
 ///
@@ -191,9 +199,10 @@ pub const RESILIENCE_RESPONSE_SCHEMA_VERSION: u16 = 1;
 /// Describes the outcome of the underlying execution attempt.
 ///
 /// This is deliberately separate from `ResilienceDecision`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ExecutionStatus {
     /// No execution outcome is available yet.
+    #[default]
     NotExecuted,
 
     /// Execution is currently represented as in progress.
@@ -218,14 +227,9 @@ pub enum ExecutionStatus {
     Unknown,
 }
 
-impl Default for ExecutionStatus {
-    fn default() -> Self {
-        Self::NotExecuted
-    }
-}
-
 impl ExecutionStatus {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotExecuted => "not_executed",
@@ -240,16 +244,15 @@ impl ExecutionStatus {
     }
 
     /// Returns whether execution completed at the execution layer.
+    #[must_use]
     pub const fn is_completed(self) -> bool {
         matches!(self, Self::Completed)
     }
 
     /// Returns whether execution failed or was interrupted.
+    #[must_use]
     pub const fn is_failed_or_interrupted(self) -> bool {
-        matches!(
-            self,
-            Self::Failed | Self::Interrupted | Self::Aborted
-        )
+        matches!(self, Self::Failed | Self::Interrupted | Self::Aborted)
     }
 }
 
@@ -266,9 +269,10 @@ impl fmt::Display for ExecutionStatus {
 /// Describes the result of semantic/result verification.
 ///
 /// Verification remains authoritative to the verification subsystem.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationStatus {
     /// Verification has not been performed.
+    #[default]
     NotPerformed,
 
     /// Verification is currently in progress.
@@ -292,14 +296,9 @@ pub enum VerificationStatus {
     Unavailable,
 }
 
-impl Default for VerificationStatus {
-    fn default() -> Self {
-        Self::NotPerformed
-    }
-}
-
 impl VerificationStatus {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::NotPerformed => "not_performed",
@@ -313,21 +312,25 @@ impl VerificationStatus {
     }
 
     /// Returns whether verification establishes full acceptance evidence.
+    #[must_use]
     pub const fn is_verified(self) -> bool {
         matches!(self, Self::Verified)
     }
 
     /// Returns whether verification establishes permitted degraded validity.
+    #[must_use]
     pub const fn is_verified_degraded(self) -> bool {
         matches!(self, Self::VerifiedDegraded)
     }
 
     /// Returns whether verification failed.
+    #[must_use]
     pub const fn is_failed(self) -> bool {
         matches!(self, Self::Failed)
     }
 
     /// Returns whether verification did not establish a conclusion.
+    #[must_use]
     pub const fn is_inconclusive(self) -> bool {
         matches!(
             self,
@@ -350,9 +353,10 @@ impl fmt::Display for VerificationStatus {
 ///
 /// This is a state classification, not a numerical threshold. Thresholds
 /// remain policy/verification responsibilities.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DegradationStatus {
     /// No degradation was reported.
+    #[default]
     None,
 
     /// Degradation exists but remains within the declared contract.
@@ -365,14 +369,9 @@ pub enum DegradationStatus {
     Unknown,
 }
 
-impl Default for DegradationStatus {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 impl DegradationStatus {
     /// Stable machine-readable representation.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -383,6 +382,7 @@ impl DegradationStatus {
     }
 
     /// Returns whether any degradation was reported.
+    #[must_use]
     pub const fn is_degraded(self) -> bool {
         !matches!(self, Self::None)
     }
@@ -411,6 +411,7 @@ pub struct ResilienceActivitySummary {
 
 impl ResilienceActivitySummary {
     /// Creates an empty activity summary.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             adaptations: 0,
@@ -421,6 +422,7 @@ impl ResilienceActivitySummary {
     }
 
     /// Creates a summary with explicit values.
+    #[must_use]
     pub const fn from_counts(
         adaptations: u64,
         recoveries: u64,
@@ -436,21 +438,25 @@ impl ResilienceActivitySummary {
     }
 
     /// Number of adaptations.
+    #[must_use]
     pub const fn adaptations(self) -> u64 {
         self.adaptations
     }
 
     /// Number of recoveries.
+    #[must_use]
     pub const fn recoveries(self) -> u64 {
         self.recoveries
     }
 
     /// Number of mitigation operations.
+    #[must_use]
     pub const fn mitigations(self) -> u64 {
         self.mitigations
     }
 
     /// Number of verification attempts.
+    #[must_use]
     pub const fn verification_attempts(self) -> u64 {
         self.verification_attempts
     }
@@ -475,6 +481,7 @@ pub struct ResourceImpact {
 
 impl ResourceImpact {
     /// Creates an empty resource-impact record.
+    #[must_use]
     pub fn empty() -> Self {
         Self::default()
     }
@@ -495,10 +502,7 @@ impl ResourceImpact {
     ///
     /// The caller must obtain both collections from authoritative IR/routing/
     /// hardware contracts.
-    pub fn from_parts<L, P>(
-        logical_qubits: L,
-        physical_qubits: P,
-    ) -> Self
+    pub fn from_parts<L, P>(logical_qubits: L, physical_qubits: P) -> Self
     where
         L: IntoIterator<Item = QubitId>,
         P: IntoIterator<Item = PhysicalQubitId>,
@@ -510,29 +514,33 @@ impl ResourceImpact {
     }
 
     /// Returns affected logical qubits.
+    #[must_use]
     pub fn logical_qubits(&self) -> &[QubitId] {
         self.logical_qubits.as_ref()
     }
 
     /// Returns affected physical qubits.
+    #[must_use]
     pub fn physical_qubits(&self) -> &[PhysicalQubitId] {
         self.physical_qubits.as_ref()
     }
 
     /// Returns the number of affected logical qubits.
+    #[must_use]
     pub fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of affected physical qubits.
+    #[must_use]
     pub fn physical_qubit_count(&self) -> usize {
         self.physical_qubits.len()
     }
 
     /// Returns whether no resource identities were reported.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.logical_qubits.is_empty()
-            && self.physical_qubits.is_empty()
+        self.logical_qubits.is_empty() && self.physical_qubits.is_empty()
     }
 }
 
@@ -552,6 +560,10 @@ impl ArtifactId {
     ///
     /// Empty identifiers are rejected because an artifact reference without
     /// an identity cannot participate reliably in provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ArtifactIdError`] in these cases: the identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, ArtifactIdError> {
         let value = value.into();
 
@@ -563,6 +575,7 @@ impl ArtifactId {
     }
 
     /// Returns the identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         self.0.as_ref()
     }
@@ -584,9 +597,7 @@ pub enum ArtifactIdError {
 impl fmt::Display for ArtifactIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => formatter.write_str(
-                "resilience artifact ID must not be empty",
-            ),
+            Self::Empty => formatter.write_str("resilience artifact ID must not be empty"),
         }
     }
 }
@@ -609,26 +620,30 @@ pub struct ExecutionArtifact<T> {
 
 impl<T> ExecutionArtifact<T> {
     /// Creates an execution artifact reference.
-    pub fn new(id: ArtifactId, value: Arc<T>) -> Self {
+    pub const fn new(id: ArtifactId, value: Arc<T>) -> Self {
         Self { id, value }
     }
 
     /// Returns the artifact identity.
-    pub fn id(&self) -> &ArtifactId {
+    #[must_use]
+    pub const fn id(&self) -> &ArtifactId {
         &self.id
     }
 
     /// Borrows the artifact.
+    #[must_use]
     pub fn value(&self) -> &T {
         self.value.as_ref()
     }
 
     /// Returns a shared artifact handle.
+    #[must_use]
     pub fn value_arc(&self) -> Arc<T> {
         Arc::clone(&self.value)
     }
 
     /// Consumes the reference and returns the shared artifact.
+    #[must_use]
     pub fn into_value_arc(self) -> Arc<T> {
         self.value
     }
@@ -645,21 +660,24 @@ pub struct VerificationArtifact<T> {
 
 impl<T> VerificationArtifact<T> {
     /// Creates a verification artifact reference.
-    pub fn new(id: ArtifactId, value: Arc<T>) -> Self {
+    pub const fn new(id: ArtifactId, value: Arc<T>) -> Self {
         Self { id, value }
     }
 
     /// Returns the artifact identity.
-    pub fn id(&self) -> &ArtifactId {
+    #[must_use]
+    pub const fn id(&self) -> &ArtifactId {
         &self.id
     }
 
     /// Borrows the verification artifact.
+    #[must_use]
     pub fn value(&self) -> &T {
         self.value.as_ref()
     }
 
     /// Returns a shared artifact handle.
+    #[must_use]
     pub fn value_arc(&self) -> Arc<T> {
         Arc::clone(&self.value)
     }
@@ -677,21 +695,24 @@ pub struct ProvenanceArtifact<T> {
 
 impl<T> ProvenanceArtifact<T> {
     /// Creates a provenance artifact reference.
-    pub fn new(id: ArtifactId, value: Arc<T>) -> Self {
+    pub const fn new(id: ArtifactId, value: Arc<T>) -> Self {
         Self { id, value }
     }
 
     /// Returns the artifact identity.
-    pub fn id(&self) -> &ArtifactId {
+    #[must_use]
+    pub const fn id(&self) -> &ArtifactId {
         &self.id
     }
 
     /// Borrows the provenance artifact.
+    #[must_use]
     pub fn value(&self) -> &T {
         self.value.as_ref()
     }
 
     /// Returns a shared provenance artifact handle.
+    #[must_use]
     pub fn value_arc(&self) -> Arc<T> {
         Arc::clone(&self.value)
     }
@@ -719,6 +740,7 @@ impl Default for ResilienceResponseMetadata {
 
 impl ResilienceResponseMetadata {
     /// Creates metadata for the current response schema.
+    #[must_use]
     pub const fn current() -> Self {
         Self {
             schema_id: RESILIENCE_RESPONSE_SCHEMA_ID,
@@ -727,11 +749,13 @@ impl ResilienceResponseMetadata {
     }
 
     /// Returns the schema identifier.
+    #[must_use]
     pub const fn schema_id(&self) -> &'static str {
         self.schema_id
     }
 
     /// Returns the schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         self.schema_version
     }
@@ -796,6 +820,14 @@ impl<E, V, P> ResilienceResponse<E, V, P> {
     ///
     /// This constructor performs structural validation only. Semantic
     /// acceptance remains the responsibility of the verification subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseValidationError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         request_id: ResilienceRequestId,
         cycle_id: ResilienceCycleId,
@@ -830,102 +862,122 @@ impl<E, V, P> ResilienceResponse<E, V, P> {
     }
 
     /// Returns response metadata.
+    #[must_use]
     pub const fn metadata(&self) -> &ResilienceResponseMetadata {
         &self.metadata
     }
 
     /// Returns the request identity.
-    pub fn request_id(&self) -> &ResilienceRequestId {
+    #[must_use]
+    pub const fn request_id(&self) -> &ResilienceRequestId {
         &self.request_id
     }
 
     /// Returns the resilience cycle identity.
+    #[must_use]
     pub const fn cycle_id(&self) -> ResilienceCycleId {
         self.cycle_id
     }
 
     /// Returns the final resilience decision.
+    #[must_use]
     pub const fn decision(&self) -> ResilienceDecision {
         self.decision
     }
 
     /// Returns execution status.
+    #[must_use]
     pub const fn execution_status(&self) -> ExecutionStatus {
         self.execution_status
     }
 
     /// Returns verification status.
+    #[must_use]
     pub const fn verification_status(&self) -> VerificationStatus {
         self.verification_status
     }
 
     /// Returns degradation status.
+    #[must_use]
     pub const fn degradation(&self) -> DegradationStatus {
         self.degradation
     }
 
     /// Returns activity summary.
+    #[must_use]
     pub const fn activity(&self) -> ResilienceActivitySummary {
         self.activity
     }
 
     /// Returns resource impact.
+    #[must_use]
     pub const fn resources(&self) -> &ResourceImpact {
         &self.resources
     }
 
     /// Returns the execution artifact, when one exists.
-    pub fn execution(&self) -> Option<&ExecutionArtifact<E>> {
+    #[must_use]
+    pub const fn execution(&self) -> Option<&ExecutionArtifact<E>> {
         self.execution.as_ref()
     }
 
     /// Returns the verification artifact, when one exists.
-    pub fn verification(&self) -> Option<&VerificationArtifact<V>> {
+    #[must_use]
+    pub const fn verification(&self) -> Option<&VerificationArtifact<V>> {
         self.verification.as_ref()
     }
 
     /// Returns the provenance artifact, when one exists.
-    pub fn provenance(&self) -> Option<&ProvenanceArtifact<P>> {
+    #[must_use]
+    pub const fn provenance(&self) -> Option<&ProvenanceArtifact<P>> {
         self.provenance.as_ref()
     }
 
     /// Returns whether the response is fully verified.
+    #[must_use]
     pub const fn is_verified(&self) -> bool {
         self.verification_status.is_verified()
     }
 
     /// Returns whether the response is verified but degraded.
+    #[must_use]
     pub const fn is_verified_degraded(&self) -> bool {
         self.verification_status.is_verified_degraded()
     }
 
     /// Returns whether the final decision accepts the result.
+    #[must_use]
     pub const fn is_accepted(&self) -> bool {
         self.decision.is_accepted()
     }
 
     /// Returns whether the final decision requests another cycle.
+    #[must_use]
     pub const fn requires_repeat(&self) -> bool {
         self.decision.requires_repeat()
     }
 
     /// Returns whether the final decision requires escalation.
+    #[must_use]
     pub const fn requires_escalation(&self) -> bool {
         self.decision.requires_escalation()
     }
 
     /// Returns whether the response contains an execution artifact.
-    pub fn has_execution_artifact(&self) -> bool {
+    #[must_use]
+    pub const fn has_execution_artifact(&self) -> bool {
         self.execution.is_some()
     }
 
     /// Returns whether the response contains verification evidence.
-    pub fn has_verification_artifact(&self) -> bool {
+    #[must_use]
+    pub const fn has_verification_artifact(&self) -> bool {
         self.verification.is_some()
     }
 
     /// Returns whether the response contains provenance evidence.
-    pub fn has_provenance_artifact(&self) -> bool {
+    #[must_use]
+    pub const fn has_provenance_artifact(&self) -> bool {
         self.provenance.is_some()
     }
 
@@ -934,30 +986,27 @@ impl<E, V, P> ResilienceResponse<E, V, P> {
     /// This validation deliberately checks only invariants that can be
     /// established without inspecting the opaque execution/verification/
     /// provenance artifacts.
-    pub fn validate(&self) -> Result<(), ResponseValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseValidationError`] in these cases: A fully accepted result did not have successful verification; A degraded acceptance did not have verified degraded evidence; A degraded acceptance was returned without a reported degradation; an accepted result was returned without completed execution; verification was marked successful without a verification artifact.
+    pub const fn validate(&self) -> Result<(), ResponseValidationError> {
         match self.decision {
             ResilienceDecision::Accept => {
                 if !self.verification_status.is_verified() {
-                    return Err(
-                        ResponseValidationError::AcceptedWithoutVerification,
-                    );
+                    return Err(ResponseValidationError::AcceptedWithoutVerification);
                 }
             }
 
             ResilienceDecision::DegradedAccept => {
-                if !self
-                    .verification_status
-                    .is_verified_degraded()
-                {
+                if !self.verification_status.is_verified_degraded() {
                     return Err(
                         ResponseValidationError::DegradedAcceptedWithoutVerifiedDegradation,
                     );
                 }
 
                 if !self.degradation.is_degraded() {
-                    return Err(
-                        ResponseValidationError::DegradedAcceptanceWithoutDegradation,
-                    );
+                    return Err(ResponseValidationError::DegradedAcceptanceWithoutDegradation);
                 }
             }
 
@@ -966,20 +1015,12 @@ impl<E, V, P> ResilienceResponse<E, V, P> {
             | ResilienceDecision::Reject => {}
         }
 
-        if self.decision.is_accepted()
-            && !self.execution_status.is_completed()
-        {
-            return Err(
-                ResponseValidationError::AcceptedWithoutCompletedExecution,
-            );
+        if self.decision.is_accepted() && !self.execution_status.is_completed() {
+            return Err(ResponseValidationError::AcceptedWithoutCompletedExecution);
         }
 
-        if self.verification_status.is_verified()
-            && self.verification.is_none()
-        {
-            return Err(
-                ResponseValidationError::VerifiedWithoutVerificationArtifact,
-            );
+        if self.verification_status.is_verified() && self.verification.is_none() {
+            return Err(ResponseValidationError::VerifiedWithoutVerificationArtifact);
         }
 
         Ok(())
@@ -1012,27 +1053,25 @@ pub enum ResponseValidationError {
 impl fmt::Display for ResponseValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::AcceptedWithoutVerification => formatter.write_str(
-                "accepted resilience response requires verified execution",
-            ),
-
-            Self::DegradedAcceptedWithoutVerifiedDegradation => {
-                formatter.write_str(
-                    "degraded acceptance requires verified degraded evidence",
-                )
+            Self::AcceptedWithoutVerification => {
+                formatter.write_str("accepted resilience response requires verified execution")
             }
 
-            Self::DegradedAcceptanceWithoutDegradation => formatter.write_str(
-                "degraded acceptance requires an explicit degradation state",
-            ),
+            Self::DegradedAcceptedWithoutVerifiedDegradation => {
+                formatter.write_str("degraded acceptance requires verified degraded evidence")
+            }
 
-            Self::AcceptedWithoutCompletedExecution => formatter.write_str(
-                "accepted resilience response requires completed execution",
-            ),
+            Self::DegradedAcceptanceWithoutDegradation => {
+                formatter.write_str("degraded acceptance requires an explicit degradation state")
+            }
 
-            Self::VerifiedWithoutVerificationArtifact => formatter.write_str(
-                "verified response requires a verification artifact",
-            ),
+            Self::AcceptedWithoutCompletedExecution => {
+                formatter.write_str("accepted resilience response requires completed execution")
+            }
+
+            Self::VerifiedWithoutVerificationArtifact => {
+                formatter.write_str("verified response requires a verification artifact")
+            }
         }
     }
 }
@@ -1064,10 +1103,8 @@ pub struct ResilienceResponseBuilder<E, V, P> {
 
 impl<E, V, P> ResilienceResponseBuilder<E, V, P> {
     /// Creates a response builder.
-    pub fn new(
-        request_id: ResilienceRequestId,
-        cycle_id: ResilienceCycleId,
-    ) -> Self {
+    #[must_use]
+    pub fn new(request_id: ResilienceRequestId, cycle_id: ResilienceCycleId) -> Self {
         Self {
             request_id,
             cycle_id,
@@ -1084,90 +1121,74 @@ impl<E, V, P> ResilienceResponseBuilder<E, V, P> {
     }
 
     /// Sets the final resilience decision.
-    pub fn decision(
-        mut self,
-        decision: ResilienceDecision,
-    ) -> Self {
+    #[must_use]
+    pub const fn decision(mut self, decision: ResilienceDecision) -> Self {
         self.decision = decision;
         self
     }
 
     /// Sets execution status.
-    pub fn execution_status(
-        mut self,
-        status: ExecutionStatus,
-    ) -> Self {
+    #[must_use]
+    pub const fn execution_status(mut self, status: ExecutionStatus) -> Self {
         self.execution_status = status;
         self
     }
 
     /// Sets verification status.
-    pub fn verification_status(
-        mut self,
-        status: VerificationStatus,
-    ) -> Self {
+    #[must_use]
+    pub const fn verification_status(mut self, status: VerificationStatus) -> Self {
         self.verification_status = status;
         self
     }
 
     /// Sets degradation status.
-    pub fn degradation(
-        mut self,
-        degradation: DegradationStatus,
-    ) -> Self {
+    #[must_use]
+    pub const fn degradation(mut self, degradation: DegradationStatus) -> Self {
         self.degradation = degradation;
         self
     }
 
     /// Sets activity summary.
-    pub fn activity(
-        mut self,
-        activity: ResilienceActivitySummary,
-    ) -> Self {
+    #[must_use]
+    pub const fn activity(mut self, activity: ResilienceActivitySummary) -> Self {
         self.activity = activity;
         self
     }
 
     /// Sets resource impact.
-    pub fn resources(
-        mut self,
-        resources: ResourceImpact,
-    ) -> Self {
+    #[must_use]
+    pub fn resources(mut self, resources: ResourceImpact) -> Self {
         self.resources = resources;
         self
     }
 
     /// Sets an execution artifact.
-    pub fn execution(
-        mut self,
-        artifact: ExecutionArtifact<E>,
-    ) -> Self {
+    #[must_use]
+    pub fn execution(mut self, artifact: ExecutionArtifact<E>) -> Self {
         self.execution = Some(artifact);
         self
     }
 
     /// Sets a verification artifact.
-    pub fn verification(
-        mut self,
-        artifact: VerificationArtifact<V>,
-    ) -> Self {
+    #[must_use]
+    pub fn verification(mut self, artifact: VerificationArtifact<V>) -> Self {
         self.verification = Some(artifact);
         self
     }
 
     /// Sets a provenance artifact.
-    pub fn provenance(
-        mut self,
-        artifact: ProvenanceArtifact<P>,
-    ) -> Self {
+    #[must_use]
+    pub fn provenance(mut self, artifact: ProvenanceArtifact<P>) -> Self {
         self.provenance = Some(artifact);
         self
     }
 
     /// Builds and validates the response.
-    pub fn build(
-        self,
-    ) -> Result<ResilienceResponse<E, V, P>, ResponseValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseValidationError`] when the built value is invalid.
+    pub fn build(self) -> Result<ResilienceResponse<E, V, P>, ResponseValidationError> {
         ResilienceResponse::new(
             self.request_id,
             self.cycle_id,
@@ -1193,8 +1214,7 @@ mod tests {
     use super::*;
 
     fn request_id() -> ResilienceRequestId {
-        ResilienceRequestId::new("response-test")
-            .expect("test request ID must be valid")
+        ResilienceRequestId::new("response-test").expect("test request ID must be valid")
     }
 
     fn cycle_id() -> ResilienceCycleId {
@@ -1203,24 +1223,21 @@ mod tests {
 
     fn execution_artifact() -> ExecutionArtifact<&'static str> {
         ExecutionArtifact::new(
-            ArtifactId::new("execution-1")
-                .expect("artifact ID must be valid"),
+            ArtifactId::new("execution-1").expect("artifact ID must be valid"),
             Arc::new("execution"),
         )
     }
 
     fn verification_artifact() -> VerificationArtifact<&'static str> {
         VerificationArtifact::new(
-            ArtifactId::new("verification-1")
-                .expect("artifact ID must be valid"),
+            ArtifactId::new("verification-1").expect("artifact ID must be valid"),
             Arc::new("verified"),
         )
     }
 
     fn provenance_artifact() -> ProvenanceArtifact<&'static str> {
         ProvenanceArtifact::new(
-            ArtifactId::new("provenance-1")
-                .expect("artifact ID must be valid"),
+            ArtifactId::new("provenance-1").expect("artifact ID must be valid"),
             Arc::new("provenance"),
         )
     }
@@ -1229,10 +1246,7 @@ mod tests {
     fn schema_metadata_is_stable() {
         let metadata = ResilienceResponseMetadata::current();
 
-        assert_eq!(
-            metadata.schema_id(),
-            RESILIENCE_RESPONSE_SCHEMA_ID
-        );
+        assert_eq!(metadata.schema_id(), RESILIENCE_RESPONSE_SCHEMA_ID);
         assert_eq!(
             metadata.schema_version(),
             RESILIENCE_RESPONSE_SCHEMA_VERSION
@@ -1248,18 +1262,13 @@ mod tests {
     #[test]
     fn verification_status_distinguishes_full_and_degraded_verification() {
         assert!(VerificationStatus::Verified.is_verified());
-        assert!(
-            VerificationStatus::VerifiedDegraded
-                .is_verified_degraded()
-        );
-        assert!(
-            !VerificationStatus::VerifiedDegraded.is_verified()
-        );
+        assert!(VerificationStatus::VerifiedDegraded.is_verified_degraded());
+        assert!(!VerificationStatus::VerifiedDegraded.is_verified());
     }
 
     #[test]
     fn accepted_response_requires_verification() {
-        let result = ResilienceResponse::<(), (), ()>::new(
+        let result = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::Accept,
@@ -1281,7 +1290,7 @@ mod tests {
 
     #[test]
     fn accepted_response_requires_completed_execution() {
-        let result = ResilienceResponse::<(), (), ()>::new(
+        let result = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::Accept,
@@ -1292,24 +1301,21 @@ mod tests {
             ResourceImpact::empty(),
             None,
             Some(VerificationArtifact::new(
-                ArtifactId::new("verification")
-                    .expect("valid artifact"),
-                Arc::new(()),
+                ArtifactId::new("verification").expect("valid artifact"),
+                Arc::new("verified"),
             )),
             None,
         );
 
         assert_eq!(
             result,
-            Err(
-                ResponseValidationError::AcceptedWithoutCompletedExecution
-            )
+            Err(ResponseValidationError::AcceptedWithoutCompletedExecution)
         );
     }
 
     #[test]
     fn verified_response_requires_verification_artifact() {
-        let result = ResilienceResponse::<(), (), ()>::new(
+        let result = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::Accept,
@@ -1325,9 +1331,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(
-                ResponseValidationError::VerifiedWithoutVerificationArtifact
-            )
+            Err(ResponseValidationError::VerifiedWithoutVerificationArtifact)
         );
     }
 
@@ -1357,7 +1361,7 @@ mod tests {
 
     #[test]
     fn degraded_acceptance_requires_verified_degradation() {
-        let result = ResilienceResponse::<(), (), ()>::new(
+        let result = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::DegradedAccept,
@@ -1373,16 +1377,13 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(
-                ResponseValidationError::
-                    DegradedAcceptedWithoutVerifiedDegradation
-            )
+            Err(ResponseValidationError::DegradedAcceptedWithoutVerifiedDegradation)
         );
     }
 
     #[test]
     fn degraded_acceptance_requires_degradation() {
-        let result = ResilienceResponse::<(), (), ()>::new(
+        let result = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::DegradedAccept,
@@ -1398,10 +1399,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(
-                ResponseValidationError::
-                    DegradedAcceptanceWithoutDegradation
-            )
+            Err(ResponseValidationError::DegradedAcceptanceWithoutDegradation)
         );
     }
 
@@ -1429,7 +1427,7 @@ mod tests {
 
     #[test]
     fn repeat_does_not_require_completed_execution() {
-        let response = ResilienceResponse::<(), (), ()>::new(
+        let response = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::Repeat,
@@ -1450,7 +1448,7 @@ mod tests {
 
     #[test]
     fn escalation_is_not_acceptance() {
-        let response = ResilienceResponse::<(), (), ()>::new(
+        let response = ResilienceResponse::<&'static str, &'static str, ()>::new(
             request_id(),
             cycle_id(),
             ResilienceDecision::Escalate,
@@ -1487,18 +1485,15 @@ mod tests {
 
     #[test]
     fn builder_produces_valid_response() {
-        let response = ResilienceResponseBuilder::new(
-            request_id(),
-            cycle_id(),
-        )
-        .decision(ResilienceDecision::Accept)
-        .execution_status(ExecutionStatus::Completed)
-        .verification_status(VerificationStatus::Verified)
-        .execution(execution_artifact())
-        .verification(verification_artifact())
-        .provenance(provenance_artifact())
-        .build()
-        .expect("builder should create a valid response");
+        let response = ResilienceResponseBuilder::new(request_id(), cycle_id())
+            .decision(ResilienceDecision::Accept)
+            .execution_status(ExecutionStatus::Completed)
+            .verification_status(VerificationStatus::Verified)
+            .execution(execution_artifact())
+            .verification(verification_artifact())
+            .provenance(provenance_artifact())
+            .build()
+            .expect("builder should create a valid response");
 
         assert!(response.is_accepted());
         assert!(response.is_verified());

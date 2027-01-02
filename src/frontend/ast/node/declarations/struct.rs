@@ -344,12 +344,7 @@ impl StructDeclaration {
         validate_name(&name)?;
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Struct),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Struct), span, metadata),
             name,
             generic_parameters,
             fields,
@@ -360,6 +355,10 @@ impl StructDeclaration {
     ///
     /// The caller still supplies the node identity and source span. Those
     /// values are intentionally never fabricated by this type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructDeclarationError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -380,7 +379,7 @@ impl StructDeclaration {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -388,35 +387,35 @@ impl StructDeclaration {
     ///
     /// This is intended for controlled AST transformation infrastructure.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the declaration's stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the declaration's source-level node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the declaration's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -424,7 +423,7 @@ impl StructDeclaration {
     ///
     /// Semantic state must not be stored in metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -466,21 +465,18 @@ impl StructDeclaration {
     ///
     /// Structural validation must be rerun after modifying this collection.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
     /// Replaces the generic-parameter reference list.
     ///
     /// Returns the previous list.
-    pub fn replace_generic_parameters(
+    pub const fn replace_generic_parameters(
         &mut self,
         generic_parameters: Vec<NodeId>,
     ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
@@ -489,14 +485,14 @@ impl StructDeclaration {
     /// maximum.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether the declaration has generic parameters.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
@@ -511,14 +507,14 @@ impl StructDeclaration {
     ///
     /// Structural validation must be rerun after modifying this collection.
     #[inline]
-    pub fn fields_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn fields_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.fields
     }
 
     /// Replaces the field-reference list.
     ///
     /// Returns the previous list.
-    pub fn replace_fields(&mut self, fields: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_fields(&mut self, fields: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.fields, fields)
     }
 
@@ -527,14 +523,14 @@ impl StructDeclaration {
     /// There is intentionally no fixed maximum.
     #[inline]
     #[must_use]
-    pub fn field_count(&self) -> usize {
+    pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the struct contains no fields.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
 
@@ -559,6 +555,10 @@ impl StructDeclaration {
     /// knowledge of the store.
     ///
     /// Cross-node validation belongs to the enclosing AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StructDeclarationError`] in these cases: the declaration's common node has an unexpected kind; a declaration directly references itself.
     pub fn validate_local(&self) -> Result<(), StructDeclarationError> {
         validate_name(&self.name)?;
 
@@ -569,11 +569,7 @@ impl StructDeclaration {
             });
         }
 
-        if self
-            .generic_parameters
-            .iter()
-            .any(|id| *id == self.id())
-        {
+        if self.generic_parameters.iter().any(|id| *id == self.id()) {
             return Err(StructDeclarationError::SelfReference {
                 declaration: self.id(),
                 relation: StructReferenceRelation::GenericParameter,
@@ -609,7 +605,8 @@ impl StructDeclaration {
     #[must_use]
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let mut result = Vec::with_capacity(
-            self.generic_parameters.len()
+            self.generic_parameters
+                .len()
                 .saturating_add(self.fields.len()),
         );
 
@@ -708,10 +705,8 @@ impl fmt::Display for StructDeclarationError {
             } => {
                 write!(
                     formatter,
-                    "struct declaration {} directly references itself \
-                     as a {}",
-                    declaration,
-                    relation
+                    "struct declaration {declaration} directly references itself \
+                     as a {relation}"
                 )
             }
         }
@@ -751,7 +746,7 @@ impl fmt::Display for StructReferenceRelation {
 ///
 /// Unicode names are permitted here. The parser/lexer remains responsible for
 /// deciding which Unicode identifier forms are legal in Zamani source.
-fn validate_name(name: &str) -> Result<(), StructDeclarationError> {
+const fn validate_name(name: &str) -> Result<(), StructDeclarationError> {
     if name.is_empty() {
         return Err(StructDeclarationError::EmptyName);
     }
@@ -770,10 +765,7 @@ mod tests {
 
     #[test]
     fn stable_kind_name_is_stable() {
-        assert_eq!(
-            StructDeclaration::stable_kind_name(),
-            "zamani:struct"
-        );
+        assert_eq!(StructDeclaration::stable_kind_name(), "zamani:struct");
     }
 
     #[test]
@@ -786,10 +778,7 @@ mod tests {
             Vec::new(),
         );
 
-        assert_eq!(
-            result,
-            Err(StructDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(StructDeclarationError::EmptyName));
     }
 
     #[test]
@@ -803,20 +792,17 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.kind().as_core(),
-            Some(CoreNodeKind::Struct)
-        );
+        assert_eq!(declaration.kind().as_core(), Some(CoreNodeKind::Struct));
     }
 
     #[test]
     fn fields_preserve_source_order() {
-        let field_a = NodeId::from_raw(10);
-        let field_b = NodeId::from_raw(20);
-        let field_c = NodeId::from_raw(30);
+        let field_a = NodeId::new(10).expect("test node IDs are non-zero");
+        let field_b = NodeId::new(20).expect("test node IDs are non-zero");
+        let field_c = NodeId::new(30).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
             Vec::new(),
@@ -824,19 +810,16 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.fields(),
-            &[field_a, field_b, field_c]
-        );
+        assert_eq!(declaration.fields(), &[field_a, field_b, field_c]);
     }
 
     #[test]
     fn generic_parameters_preserve_source_order() {
-        let generic_a = NodeId::from_raw(10);
-        let generic_b = NodeId::from_raw(20);
+        let generic_a = NodeId::new(10).expect("test node IDs are non-zero");
+        let generic_b = NodeId::new(20).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
             vec![generic_a, generic_b],
@@ -844,17 +827,14 @@ mod tests {
         )
         .expect("valid struct declaration");
 
-        assert_eq!(
-            declaration.generic_parameters(),
-            &[generic_a, generic_b]
-        );
+        assert_eq!(declaration.generic_parameters(), &[generic_a, generic_b]);
 
         assert!(declaration.is_generic());
     }
 
     #[test]
     fn direct_self_field_reference_is_rejected() {
-        let declaration_id = NodeId::from_raw(1);
+        let declaration_id = NodeId::new(1).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
             declaration_id,
@@ -876,7 +856,7 @@ mod tests {
 
     #[test]
     fn direct_self_generic_reference_is_rejected() {
-        let declaration_id = NodeId::from_raw(1);
+        let declaration_id = NodeId::new(1).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
             declaration_id,
@@ -899,7 +879,7 @@ mod tests {
     #[test]
     fn empty_struct_is_supported() {
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Empty",
             Vec::new(),
@@ -914,13 +894,13 @@ mod tests {
 
     #[test]
     fn reference_iteration_is_deterministic() {
-        let generic_a = NodeId::from_raw(10);
-        let generic_b = NodeId::from_raw(20);
-        let field_a = NodeId::from_raw(30);
-        let field_b = NodeId::from_raw(40);
+        let generic_a = NodeId::new(10).expect("test node IDs are non-zero");
+        let generic_b = NodeId::new(20).expect("test node IDs are non-zero");
+        let field_a = NodeId::new(30).expect("test node IDs are non-zero");
+        let field_b = NodeId::new(40).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
             vec![generic_a, generic_b],
@@ -932,19 +912,16 @@ mod tests {
 
         declaration.for_each_reference(|id| visited.push(id));
 
-        assert_eq!(
-            visited,
-            vec![generic_a, generic_b, field_a, field_b]
-        );
+        assert_eq!(visited, vec![generic_a, generic_b, field_a, field_b]);
     }
 
     #[test]
     fn referenced_nodes_preserve_deterministic_order() {
-        let generic = NodeId::from_raw(10);
-        let field = NodeId::from_raw(20);
+        let generic = NodeId::new(10).expect("test node IDs are non-zero");
+        let field = NodeId::new(20).expect("test node IDs are non-zero");
 
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
             vec![generic],
@@ -952,57 +929,51 @@ mod tests {
         )
         .expect("valid declaration");
 
-        assert_eq!(
-            declaration.referenced_nodes(),
-            vec![generic, field]
-        );
+        assert_eq!(declaration.referenced_nodes(), vec![generic, field]);
     }
 
     #[test]
     fn display_is_bounded_by_declaration_metadata() {
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
             vec![
-                NodeId::from_raw(2),
-                NodeId::from_raw(3),
+                NodeId::new(2).expect("test node IDs are non-zero"),
+                NodeId::new(3).expect("test node IDs are non-zero"),
             ],
             vec![
-                NodeId::from_raw(4),
-                NodeId::from_raw(5),
-                NodeId::from_raw(6),
+                NodeId::new(4).expect("test node IDs are non-zero"),
+                NodeId::new(5).expect("test node IDs are non-zero"),
+                NodeId::new(6).expect("test node IDs are non-zero"),
             ],
         )
         .expect("valid declaration");
 
         assert_eq!(
             declaration.to_string(),
-            "struct Example <2 generic parameters> (3 fields)"
+            "struct Example<2 generic parameters> (3 fields)"
         );
     }
 
     #[test]
     fn serialization_round_trip_preserves_structure() {
         let declaration = StructDeclaration::without_metadata(
-            NodeId::from_raw(1),
+            NodeId::new(1).expect("test node IDs are non-zero"),
             Span::default(),
             "Example",
-            vec![NodeId::from_raw(2)],
+            vec![NodeId::new(2).expect("test node IDs are non-zero")],
             vec![
-                NodeId::from_raw(3),
-                NodeId::from_raw(4),
+                NodeId::new(3).expect("test node IDs are non-zero"),
+                NodeId::new(4).expect("test node IDs are non-zero"),
             ],
         )
         .expect("valid declaration");
 
-        let encoded =
-            serde_json::to_string(&declaration)
-                .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&declaration).expect("serialization succeeds");
 
         let decoded: StructDeclaration =
-            serde_json::from_str(&encoded)
-                .expect("deserialization succeeds");
+            serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, declaration);
     }

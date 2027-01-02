@@ -42,7 +42,7 @@
 //! - Tests of deterministic issue records.
 //! - Tests that the classical grammar delegates to canonical expressions.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Production semantic algorithms or production AST adapters.
 //! - Canonical AST or grammar definitions.
@@ -83,9 +83,8 @@ use crate::frontend::ast::node::expressions::expression::{
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::Span;
 use crate::frontend::semantic::domains::classical::{
-    validate_classical, ClassicalAnalysisFailure, ClassicalCompletion,
-    ClassicalIssue, ClassicalIssueKind, ClassicalSemanticContext,
-    ClassicalValidation, ClassicalValidationPolicy,
+    validate_classical, ClassicalAnalysisFailure, ClassicalCompletion, ClassicalIssue,
+    ClassicalIssueKind, ClassicalSemanticContext, ClassicalValidation, ClassicalValidationPolicy,
 };
 
 use std::cell::Cell;
@@ -93,10 +92,15 @@ use std::cell::Cell;
 // Keep the paths relative to this test file. These compile-time inclusions
 // verify that the tests are exercising the repository's checked-in grammar,
 // rather than a copied or independently maintained grammar definition.
-const CLASSICAL_GRAMMAR: &str =
-    include_str!("../../../../grammar/classical/classical.g4");
-const EXPRESSION_GRAMMAR: &str =
-    include_str!("../../../../grammar/expressions/expressions.g4");
+const CLASSICAL_GRAMMAR: &str = include_str!("../../../../grammar/classical/classical.g4");
+const EXPRESSION_GRAMMAR: &str = include_str!("../../../../grammar/expressions/expressions.g4");
+
+/// Whether `grammar` contains `needle`, ignoring the line-ending style the
+/// checkout used. Git may check grammar files out with CRLF line endings on
+/// Windows, while the needles are written with `\n`.
+fn grammar_contains(grammar: &str, needle: &str) -> bool {
+    grammar.replace("\r\n", "\n").contains(needle)
+}
 
 // =============================================================================
 // Canonical AST test helpers
@@ -175,10 +179,6 @@ impl TestContext {
 
     fn child_reference_check_count(&self) -> usize {
         self.child_reference_checks.get()
-    }
-
-    fn extension_check_count(&self) -> usize {
-        self.extension_checks.get()
     }
 }
 
@@ -301,10 +301,7 @@ fn with_issues_cannot_be_mistaken_for_a_clean_pass() {
 
     let result = ClassicalValidation::with_issues(1, vec![issue]);
 
-    assert_eq!(
-        result.completion,
-        ClassicalCompletion::CompleteWithIssues
-    );
+    assert_eq!(result.completion, ClassicalCompletion::CompleteWithIssues);
     assert_eq!(result.expressions_checked, 1);
     assert_eq!(result.issues.len(), 1);
     assert!(!result.is_clean());
@@ -338,10 +335,7 @@ fn incomplete_result_always_contains_an_incomplete_analysis_issue() {
         ClassicalIssueKind::IncompleteAnalysis
     );
     assert_eq!(result.issues[0].node, node_id(20));
-    assert_eq!(
-        result.issues[0].rule,
-        "classical.analysis.incomplete"
-    );
+    assert_eq!(result.issues[0].rule, "classical.analysis.incomplete");
 }
 
 #[test]
@@ -446,11 +440,7 @@ fn invalid_policy_is_rejected_before_an_empty_pass_can_succeed() {
         max_issues: None,
     };
 
-    let result = validate_classical(
-        std::iter::empty::<Expression>(),
-        &mut context,
-        policy,
-    );
+    let result = validate_classical(std::iter::empty::<Expression>(), &mut context, policy);
 
     assert!(matches!(
         result,
@@ -469,12 +459,8 @@ fn identifier_expression_invokes_name_and_effect_checks() {
     let expression = identifier_expression(100, 101);
     let mut context = TestContext::default();
 
-    let result = validate_classical(
-        vec![expression],
-        &mut context,
-        unrestricted_policy(),
-    )
-    .expect("test semantic services should not fail");
+    let result = validate_classical(vec![expression], &mut context, unrestricted_policy())
+        .expect("test semantic services should not fail");
 
     assert_eq!(result.completion, ClassicalCompletion::Complete);
     assert_eq!(result.expressions_checked, 1);
@@ -490,17 +476,10 @@ fn unresolved_identifier_issue_is_preserved_by_the_classical_pass() {
     let expression = identifier_expression(110, 111);
     let mut context = TestContext::rejecting_names();
 
-    let result = validate_classical(
-        vec![expression],
-        &mut context,
-        unrestricted_policy(),
-    )
-    .expect("a semantic issue is not a service failure");
+    let result = validate_classical(vec![expression], &mut context, unrestricted_policy())
+        .expect("a semantic issue is not a service failure");
 
-    assert_eq!(
-        result.completion,
-        ClassicalCompletion::CompleteWithIssues
-    );
+    assert_eq!(result.completion, ClassicalCompletion::CompleteWithIssues);
     assert_eq!(result.expressions_checked, 1);
     assert!(!result.is_clean());
 
@@ -519,12 +498,8 @@ fn binary_expression_delegates_operator_rules_to_shared_semantics() {
     let expression = binary_expression(120, 121, "add", 122);
     let mut context = TestContext::default();
 
-    let result = validate_classical(
-        vec![expression],
-        &mut context,
-        unrestricted_policy(),
-    )
-    .expect("test semantic services should not fail");
+    let result = validate_classical(vec![expression], &mut context, unrestricted_policy())
+        .expect("test semantic services should not fail");
 
     assert_eq!(result.completion, ClassicalCompletion::Complete);
     assert_eq!(result.expressions_checked, 1);
@@ -545,12 +520,8 @@ fn each_submitted_expression_is_counted_once_by_the_pass() {
 
     let mut context = TestContext::default();
 
-    let result = validate_classical(
-        expressions,
-        &mut context,
-        unrestricted_policy(),
-    )
-    .expect("test semantic services should not fail");
+    let result = validate_classical(expressions, &mut context, unrestricted_policy())
+        .expect("test semantic services should not fail");
 
     assert_eq!(result.completion, ClassicalCompletion::Complete);
     assert_eq!(result.expressions_checked, 3);
@@ -614,12 +585,14 @@ fn issue_budget_exhaustion_returns_incomplete_analysis() {
     assert_eq!(result.expressions_checked, 1);
     assert!(!result.is_clean());
 
-    assert!(result.issues.iter().any(|issue| {
-        issue.kind == ClassicalIssueKind::NameResolution
-    }));
-    assert!(result.issues.iter().any(|issue| {
-        issue.kind == ClassicalIssueKind::IncompleteAnalysis
-    }));
+    assert!(result
+        .issues
+        .iter()
+        .any(|issue| { issue.kind == ClassicalIssueKind::NameResolution }));
+    assert!(result
+        .issues
+        .iter()
+        .any(|issue| { issue.kind == ClassicalIssueKind::IncompleteAnalysis }));
 
     // No claim is made that the second expression was checked.
     assert_eq!(context.name_check_count(), 1);
@@ -689,12 +662,8 @@ fn repeated_analysis_with_identical_input_is_deterministic() {
 
         let mut context = TestContext::rejecting_names();
 
-        validate_classical(
-            expressions,
-            &mut context,
-            unrestricted_policy(),
-        )
-        .expect("test semantic services should not fail")
+        validate_classical(expressions, &mut context, unrestricted_policy())
+            .expect("test semantic services should not fail")
     }
 
     assert_eq!(run_once(), run_once());
@@ -712,12 +681,12 @@ fn classical_expression_delegates_to_the_canonical_expression_rule() {
     );
 
     assert!(
-        CLASSICAL_GRAMMAR.contains("classicalExpression\n    : expression"),
+        grammar_contains(CLASSICAL_GRAMMAR, "classicalExpression\n    : expression"),
         "classical expressions must delegate to the canonical expression rule"
     );
 
     assert!(
-        EXPRESSION_GRAMMAR.contains("expression\n    : assignmentExpression"),
+        grammar_contains(EXPRESSION_GRAMMAR, "expression\n    : assignmentExpression"),
         "the canonical expression composition root must own the expression entry point"
     );
 }
@@ -730,7 +699,10 @@ fn classical_grammar_reuses_canonical_statement_syntax() {
     );
 
     assert!(
-        CLASSICAL_GRAMMAR.contains("classicalStatementSequence\n    : statement*"),
+        grammar_contains(
+            CLASSICAL_GRAMMAR,
+            "classicalStatementSequence\n    : statement*"
+        ),
         "classical statement sequences must reuse canonical statement syntax"
     );
 }
@@ -748,12 +720,8 @@ fn grammar_files_are_nonempty_and_have_the_expected_authority_markers() {
     assert!(!CLASSICAL_GRAMMAR.trim().is_empty());
     assert!(!EXPRESSION_GRAMMAR.trim().is_empty());
 
-    assert!(
-        CLASSICAL_GRAMMAR.contains("CANONICAL CLASSICAL-DOMAIN COMPOSITION GRAMMAR")
-    );
-    assert!(
-        EXPRESSION_GRAMMAR.contains("CANONICAL EXPRESSION ORCHESTRATOR")
-    );
+    assert!(CLASSICAL_GRAMMAR.contains("CANONICAL CLASSICAL-DOMAIN COMPOSITION GRAMMAR"));
+    assert!(EXPRESSION_GRAMMAR.contains("CANONICAL EXPRESSION ORCHESTRATOR"));
 }
 
 // =============================================================================

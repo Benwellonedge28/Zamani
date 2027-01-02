@@ -19,13 +19,13 @@
 //!
 //! OWNS
 //!
-//! - Logical layout descriptions derived from canonical TypeDef values.
+//! - Logical layout descriptions derived from canonical `TypeDef` values.
 //! - Preservation of fixed, symbolic, and dynamic dimensions.
 //! - Structural descriptions of aggregates, functions, and domain types.
 //! - Explicit representation of unresolved and target-dependent information.
 //! - Configurable protection against excessive inline-type nesting.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Type identity, type registration, or type-name resolution.
 //! - Type inference, unification, or generic specialization.
@@ -38,12 +38,12 @@
 //!
 //! INTEGRATION
 //!
-//! - Consumes TypeDef, TypeKind, TypeRef, and related definitions from
+//! - Consumes `TypeDef`, `TypeKind`, `TypeRef`, and related definitions from
 //!   `types/type_def.rs`.
-//! - Uses QualifiedName from `schema/types.rs`.
-//! - Does not define another TypeId or TypeKey.
+//! - Uses `QualifiedName` from `schema/types.rs`.
+//! - Does not define another `TypeId` or `TypeKey`.
 //! - A future type registry resolves named references and owns type identity.
-//! - A target-layout subsystem consumes LogicalLayout and a target profile
+//! - A target-layout subsystem consumes `LogicalLayout` and a target profile
 //!   to determine physical representation.
 //! - `types/compatibility.rs` remains the owner of type compatibility.
 //! - The verifier remains responsible for whole-program validity.
@@ -70,12 +70,12 @@
 //!
 //! The layout description preserves source declaration order for tuples,
 //! records, variants, and function signatures. Attributes use the ordering
-//! provided by the canonical TypeDef representation. This module does not
+//! provided by the canonical `TypeDef` representation. This module does not
 //! claim that the result is a canonical content fingerprint.
 //!
 //! FREEZE CRITERIA
 //!
-//! - Every TypeKind variant is represented or explicitly marked unresolved.
+//! - Every `TypeKind` variant is represented or explicitly marked unresolved.
 //! - No physical target assumptions are introduced.
 //! - Symbolic and dynamic dimensions are preserved.
 //! - Invalid type definitions and excessive nesting fail explicitly.
@@ -85,8 +85,7 @@
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::{
     ConstantArgument, Dimension, FunctionParameter, IntegerSignedness, IntegerWidth,
-    SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef, TypeKind,
-    TypeRef,
+    SymbolicExpression, TypeArgument, TypeAttribute, TypeConstraint, TypeDef, TypeKind, TypeRef,
 };
 
 use serde::{Deserialize, Serialize};
@@ -148,14 +147,10 @@ pub enum LayoutShape {
     },
 
     /// Floating-point semantics identified by a qualified format name.
-    Float {
-        format: QualifiedName,
-    },
+    Float { format: QualifiedName },
 
     /// Decimal semantics identified by a qualified format name.
-    Decimal {
-        format: QualifiedName,
-    },
+    Decimal { format: QualifiedName },
 
     /// Unicode text with representation determined downstream.
     String,
@@ -164,48 +159,34 @@ pub enum LayoutShape {
     Bytes,
 
     /// Ordered tuple elements.
-    Tuple {
-        elements: Vec<LayoutShape>,
-    },
+    Tuple { elements: Vec<Self> },
 
     /// Array with a preserved symbolic or concrete dimension.
     Array {
-        element: Box<LayoutShape>,
+        element: Box<Self>,
         length: Dimension,
     },
 
     /// Record with ordered fields.
-    Record {
-        fields: Vec<LayoutField>,
-    },
+    Record { fields: Vec<LayoutField> },
 
     /// Sum type with ordered variants.
-    Sum {
-        variants: Vec<LayoutVariant>,
-    },
+    Sum { variants: Vec<LayoutVariant> },
 
     /// Union whose representation strategy remains unspecified.
-    Union {
-        alternatives: Vec<LayoutShape>,
-    },
+    Union { alternatives: Vec<Self> },
 
     /// Named reference that has not been resolved by this module.
     ///
     /// It is deliberately not treated as a pointer: the semantic type model
     /// does not establish that a named reference has pointer semantics.
-    NamedType {
-        name: QualifiedName,
-    },
+    NamedType { name: QualifiedName },
 
     /// Newtype retaining its semantic wrapper.
-    Newtype {
-        underlying: Box<LayoutShape>,
-    },
+    Newtype { underlying: Box<Self> },
 
     /// Opaque type whose physical representation is not exposed here.
-    Opaque {
-        constraints: Vec<TypeConstraint>,
-    },
+    Opaque { constraints: Vec<TypeConstraint> },
 
     /// Generic parameter whose representation requires specialization or
     /// an explicitly defined generic representation policy.
@@ -223,7 +204,7 @@ pub enum LayoutShape {
     /// Function signature, not a promise about calling convention or ABI.
     Function {
         parameters: Vec<LayoutParameter>,
-        results: Vec<LayoutShape>,
+        results: Vec<Self>,
         effects: Vec<QualifiedName>,
         calling_convention: Option<QualifiedName>,
     },
@@ -320,26 +301,29 @@ pub enum LayoutError {
     InvalidQualifiedName(String),
 
     /// Inline nesting exceeded the caller's configured operational budget.
-    #[error(
-        "inline type nesting budget exceeded: maximum {maximum}, observed depth {observed}"
-    )]
-    NestingBudgetExceeded {
-        maximum: usize,
-        observed: usize,
-    },
+    #[error("inline type nesting budget exceeded: maximum {maximum}, observed depth {observed}")]
+    NestingBudgetExceeded { maximum: usize, observed: usize },
 }
 
 impl LogicalLayout {
     /// Construct a logical layout using the default operational policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the input is invalid.
     pub fn from_type_def(definition: &TypeDef) -> Result<Self, LayoutError> {
         Self::from_type_def_with_policy(definition, &LayoutPolicy::default())
     }
 
     /// Construct a logical layout under an explicit operational policy.
     ///
-    /// This validates local TypeDef invariants before producing a description.
+    /// This validates local `TypeDef` invariants before producing a description.
     /// Named references remain unresolved because this module does not own a
     /// type registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: the supplied type definition failed its own validation; a qualified name was malformed; or when `describe_kind` fails.
     pub fn from_type_def_with_policy(
         definition: &TypeDef,
         policy: &LayoutPolicy,
@@ -371,7 +355,7 @@ struct TraversalBudget {
 }
 
 impl TraversalBudget {
-    fn check(&self, depth: usize) -> Result<(), LayoutError> {
+    const fn check(&self, depth: usize) -> Result<(), LayoutError> {
         if let Some(maximum) = self.maximum {
             if depth > maximum {
                 return Err(LayoutError::NestingBudgetExceeded {
@@ -387,7 +371,7 @@ impl TraversalBudget {
     fn descend(&self, depth: usize) -> Result<usize, LayoutError> {
         let next = depth
             .checked_add(1)
-            .ok_or(LayoutError::NestingBudgetExceeded {
+            .ok_or_else(|| LayoutError::NestingBudgetExceeded {
                 maximum: self.maximum.unwrap_or(usize::MAX),
                 observed: usize::MAX,
             })?;
@@ -422,12 +406,10 @@ fn describe_argument(
     depth: usize,
 ) -> Result<LayoutTypeArgument, LayoutError> {
     match argument {
-        TypeArgument::Type(reference) => Ok(LayoutTypeArgument::Type(Box::new(
-            describe_ref(reference, budget, depth)?,
-        ))),
-        TypeArgument::Constant(value) => {
-            Ok(LayoutTypeArgument::Constant(value.clone()))
-        }
+        TypeArgument::Type(reference) => Ok(LayoutTypeArgument::Type(Box::new(describe_ref(
+            reference, budget, depth,
+        )?))),
+        TypeArgument::Constant(value) => Ok(LayoutTypeArgument::Constant(value.clone())),
         TypeArgument::Symbolic(expression) => {
             if expression.expression.trim().is_empty() {
                 return Err(LayoutError::InvalidTypeDefinition(
@@ -466,6 +448,7 @@ fn describe_parameter(
     })
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per type kind")]
 fn describe_kind(
     kind: &TypeKind,
     budget: &mut TraversalBudget,
@@ -739,9 +722,7 @@ fn describe_kind(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::types::type_def::{
-        Dimension, IntegerSignedness, IntegerWidth, TypeDef,
-    };
+    use crate::zuir::types::type_def::{Dimension, IntegerSignedness, IntegerWidth, TypeDef};
 
     fn qualified_name(value: &str) -> QualifiedName {
         QualifiedName::parse(value).expect("test name must be valid")
@@ -878,12 +859,16 @@ mod tests {
         );
 
         assert!(matches!(
-            LogicalLayout::from_type_def(&quantum).expect("quantum layout").shape,
+            LogicalLayout::from_type_def(&quantum)
+                .expect("quantum layout")
+                .shape,
             LayoutShape::Quantum { .. }
         ));
 
         assert!(matches!(
-            LogicalLayout::from_type_def(&hardware).expect("hardware layout").shape,
+            LogicalLayout::from_type_def(&hardware)
+                .expect("hardware layout")
+                .shape,
             LayoutShape::Hardware { .. }
         ));
     }
@@ -964,17 +949,12 @@ mod tests {
             max_inline_depth: Some(8),
         };
 
-        assert!(
-            LogicalLayout::from_type_def_with_policy(&definition, &policy).is_ok()
-        );
+        assert!(LogicalLayout::from_type_def_with_policy(&definition, &policy).is_ok());
     }
 
     #[test]
     fn reports_invalid_type_definitions() {
-        let mut definition = type_def(
-            "core::InitiallyValid",
-            TypeKind::Boolean,
-        );
+        let mut definition = type_def("core::InitiallyValid", TypeKind::Boolean);
 
         definition.name = qualified_name("core::StillNamed");
 
@@ -984,12 +964,13 @@ mod tests {
 
     #[test]
     fn supports_empty_tuple_and_empty_record() {
-        let tuple = type_def("core::UnitTuple", TypeKind::Tuple {
-            elements: Vec::new(),
-        });
-        let record = type_def("core::EmptyRecord", TypeKind::Record {
-            fields: Vec::new(),
-        });
+        let tuple = type_def(
+            "core::UnitTuple",
+            TypeKind::Tuple {
+                elements: Vec::new(),
+            },
+        );
+        let record = type_def("core::EmptyRecord", TypeKind::Record { fields: Vec::new() });
 
         assert!(matches!(
             LogicalLayout::from_type_def(&tuple).expect("tuple layout").shape,

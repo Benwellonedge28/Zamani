@@ -1832,7 +1832,7 @@ fn checkpoint_boundary_is_accepted() {
 // =============================================================================
 
 #[test]
-fn_temporary_host_limit_never_exceeds_host_limit() {
+fn temporary_host_limit_never_exceeds_host_limit() {
     for limits in [
         MemoryLimits::production(),
         MemoryLimits::strict(),

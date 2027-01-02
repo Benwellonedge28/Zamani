@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -76,13 +75,11 @@
 //! added, and integration/conformance tests pass.
 
 use core::fmt;
-use std::collections::BTreeSet;
 use std::marker::PhantomData;
 use std::num::NonZeroUsize;
 
 use crate::zuir::pass::manager::{
-    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId,
-    PassOutcome, PassVersion,
+    Pass, PassContext, PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
 };
 
 /// Stable, namespaced identity of this pass.
@@ -167,10 +164,7 @@ pub enum InlineError {
 
     /// The configured work budget was exhausted before reaching a fixed
     /// point. Earlier committed rewrites may remain in the IR.
-    RewriteBudgetExceeded {
-        attempts: usize,
-        rewrites: usize,
-    },
+    RewriteBudgetExceeded { attempts: usize, rewrites: usize },
 
     /// A counter exceeded the representable range.
     CounterOverflow,
@@ -194,17 +188,13 @@ pub enum InlineError {
 impl fmt::Display for InlineError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnverifiedInput => {
-                f.write_str("inlining requires verified input")
-            }
+            Self::UnverifiedInput => f.write_str("inlining requires verified input"),
             Self::RewriteBudgetExceeded { attempts, rewrites } => write!(
                 f,
                 "inlining budget exhausted after {attempts} attempts and \
                  {rewrites} committed rewrites; fixed point not established"
             ),
-            Self::CounterOverflow => {
-                f.write_str("inlining counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("inlining counter overflow"),
             Self::VerificationFailed(message) => {
                 write!(f, "inlining verification failed: {message}")
             }
@@ -212,10 +202,7 @@ impl fmt::Display for InlineError {
                 write!(f, "invalid inlining rewrite: {message}")
             }
             Self::SemanticContractUnavailable(message) => {
-                write!(
-                    f,
-                    "inlining semantic contract unavailable: {message}"
-                )
+                write!(f, "inlining semantic contract unavailable: {message}")
             }
             Self::PassContextFailure(message) => {
                 write!(f, "inlining pass context failed: {message}")
@@ -265,12 +252,20 @@ pub trait InliningAdapter {
     ///
     /// The adapter must check `context.check_budget()` during potentially
     /// expensive candidate discovery and before committing the rewrite.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InlineError`] when the conversion fails.
     fn try_inline_one(
         &mut self,
         context: &mut PassContext,
     ) -> Result<InlineRewriteOutcome, InlineError>;
 
     /// Verify the complete IR with the authoritative verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InlineError`] when verification fails.
     fn verify(&self) -> Result<(), InlineError>;
 }
 
@@ -307,6 +302,10 @@ impl Inliner {
     /// committed. The caller must not reuse stale analyses or claim that the
     /// resulting IR is verified. Whole-pass rollback requires a transaction
     /// or snapshot facility owned by the IR/pass-manager layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InlineError`] in these cases: the input did not satisfy the required verification precondition; cancellation or another pass-manager budget stopped the run; the configured work budget was exhausted before reaching a fixed point; a counter exceeded the representable range; or when `try_inline_one` or `verify` fails.
     pub fn run<A: InliningAdapter>(
         &self,
         ir: &mut A,
@@ -330,10 +329,7 @@ impl Inliner {
 
             if let Some(limit) = self.config.max_rewrite_attempts {
                 if attempts >= limit.get() {
-                    return Err(InlineError::RewriteBudgetExceeded {
-                        attempts,
-                        rewrites,
-                    });
+                    return Err(InlineError::RewriteBudgetExceeded { attempts, rewrites });
                 }
             }
 
@@ -398,8 +394,7 @@ where
     A: InliningAdapter + Send,
 {
     fn descriptor(&self) -> PassDescriptor {
-        let id = PassId::new(INLINE_PASS_ID)
-            .expect("the built-in inlining pass ID is valid");
+        let id = PassId::new(INLINE_PASS_ID).expect("the built-in inlining pass ID is valid");
 
         let mut descriptor = PassDescriptor::new(
             id,
@@ -407,8 +402,7 @@ where
             "Inline eligible calls under verified ZUIR semantic contracts",
         );
 
-        descriptor.requires_verified_input =
-            self.inliner.config.require_verified_input;
+        descriptor.requires_verified_input = self.inliner.config.require_verified_input;
 
         // A successful run always verifies its final output.
         descriptor.verifies_output = true;
@@ -422,20 +416,13 @@ where
         descriptor
     }
 
-    fn run(
-        &mut self,
-        ir: &mut A,
-        context: &mut PassContext,
-    ) -> Result<PassOutcome, PassError> {
+    fn run(&mut self, ir: &mut A, context: &mut PassContext) -> Result<PassOutcome, PassError> {
         let report = self.inliner.run(ir, context).map_err(|error| {
             let kind = match error {
-                InlineError::UnverifiedInput
-                | InlineError::VerificationFailed(_) => {
+                InlineError::UnverifiedInput | InlineError::VerificationFailed(_) => {
                     PassErrorKind::VerificationFailed
                 }
-                InlineError::PassContextFailure(_) => {
-                    PassErrorKind::Cancelled
-                }
+                InlineError::PassContextFailure(_) => PassErrorKind::Cancelled,
                 _ => PassErrorKind::PassFailed,
             };
 
@@ -496,15 +483,13 @@ mod tests {
     // Construct a context through the canonical pass manager's public API.
     // This test intentionally avoids inventing a second test-only context type.
     fn context() -> PassContext {
-        use crate::zuir::pass::manager::{
-            CancellationToken, PassManagerConfig,
-        };
+        use crate::zuir::pass::manager::{CancellationToken, PassManagerConfig};
 
         let _ = CancellationToken::new();
         let manager = crate::zuir::pass::manager::PassManager::<FakeAdapter>::new(
             PassManagerConfig::default(),
         );
-        manager.test_context_for_inline()
+        manager.standalone_context()
     }
 
     #[test]
@@ -530,10 +515,80 @@ mod tests {
         assert_eq!(INLINE_PASS_VERSION.major, 1);
     }
 
+    const fn adapter(remaining: usize) -> FakeAdapter {
+        FakeAdapter {
+            remaining,
+            verified: true,
+            reject_verification: false,
+        }
+    }
+
     #[test]
     fn reports_rewrites_after_reaching_fixed_point() {
-        // This behavior is covered by the integration suite once the
-        // repository exposes its supported public PassContext constructor.
-        assert_eq!(InlineConfig::default().max_rewrite_attempts, None);
+        let mut ir = adapter(3);
+
+        let report = Inliner::default()
+            .run(&mut ir, &mut context())
+            .expect("three rewrites then a fixed point");
+
+        assert_eq!(
+            report,
+            InlineReport {
+                attempts: 4,
+                rewrites: 3,
+                changed: true,
+                reached_fixed_point: true,
+            }
+        );
+    }
+
+    #[test]
+    fn rejects_unverified_input_before_rewriting() {
+        let mut ir = FakeAdapter {
+            verified: false,
+            ..adapter(2)
+        };
+
+        let error = Inliner::default()
+            .run(&mut ir, &mut context())
+            .expect_err("unverified input must be rejected");
+
+        assert_eq!(error, InlineError::UnverifiedInput);
+        assert_eq!(ir.remaining, 2);
+    }
+
+    #[test]
+    fn verification_failure_stops_the_run() {
+        let mut ir = FakeAdapter {
+            reject_verification: true,
+            ..adapter(1)
+        };
+
+        let error = Inliner::default()
+            .run(&mut ir, &mut context())
+            .expect_err("the verifier rejects the rewritten IR");
+
+        assert!(matches!(error, InlineError::VerificationFailed(_)));
+    }
+
+    #[test]
+    fn rewrite_budget_stops_before_a_fixed_point() {
+        let mut ir = adapter(5);
+        let inliner = Inliner::new(InlineConfig {
+            max_rewrite_attempts: NonZeroUsize::new(2),
+            ..InlineConfig::default()
+        });
+
+        let error = inliner
+            .run(&mut ir, &mut context())
+            .expect_err("two attempts cannot inline five calls");
+
+        assert_eq!(
+            error,
+            InlineError::RewriteBudgetExceeded {
+                attempts: 2,
+                rewrites: 2,
+            }
+        );
     }
 }

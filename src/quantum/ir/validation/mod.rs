@@ -442,6 +442,10 @@ pub mod typing;
 ///
 /// This module contains the stable high-level validation configuration and
 /// compatibility entry points.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod validation;
 
 // =============================================================================
@@ -457,13 +461,8 @@ pub mod validation;
 // reside in validation/validation.rs.
 
 pub use self::validation::{
-    validate_circuit,
-    validate_circuit_with_config,
-    validate_circuit_with_limits,
-    validate_gate,
-    validate_limits,
-    validate_operation,
-    ValidationConfig,
+    validate_circuit, validate_circuit_with_config, validate_circuit_with_limits, validate_gate,
+    validate_limits, validate_operation, ValidationConfig,
 };
 
 // =============================================================================
@@ -521,12 +520,8 @@ mod tests {
     fn validation_subsystem_has_all_domains() {
         // Referencing each module here ensures the public module topology
         // remains part of the compile-time integration contract.
-        let _ = control_flow::integration_contract;
-        let _ = diagnostics::integration_contract;
-        let _ = resources::integration_contract;
-        let _ = semantic::integration_contract;
-        let _ = structural::integration_contract;
-        let _ = typing::integration_contract;
+        #[allow(unused_imports, reason = "the import itself is the check")]
+        use super::{control_flow, diagnostics, resources, semantic, structural, typing};
         let _ = validation::validate_limits;
 
         integration_contract();

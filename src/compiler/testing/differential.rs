@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -134,7 +133,7 @@ use super::fixtures::{Fixture, FixtureId};
 /// Public API version of the differential-testing framework.
 ///
 /// Independent of the Zamani language, grammar, AST, semantic model,
-//! IR, backend, and artifact versions.
+/// IR, backend, and artifact versions.
 pub const DIFFERENTIAL_API_VERSION: u16 = 1;
 
 // ============================================================================
@@ -145,10 +144,7 @@ pub const DIFFERENTIAL_API_VERSION: u16 = 1;
 ///
 /// Identifiers must not be empty or contain control characters.
 /// No arbitrary length ceiling is imposed.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), DifferentialError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), DifferentialError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(DifferentialError::InvalidIdentifier { field });
     }
@@ -184,9 +180,7 @@ pub struct ExecutionVariant {
 
 impl ExecutionVariant {
     /// Creates an execution variant.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, DifferentialError> {
+    pub fn new(identifier: impl Into<String>) -> Result<Self, DifferentialError> {
         let identifier = identifier.into();
         validate_identifier(&identifier, "execution variant")?;
 
@@ -198,10 +192,7 @@ impl ExecutionVariant {
 
     /// Adds a human-readable description.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -284,10 +275,7 @@ impl ComparisonContract {
 
     /// Adds the reason for the expected relation.
     #[must_use]
-    pub fn with_rationale(
-        mut self,
-        rationale: impl Into<String>,
-    ) -> Self {
+    pub fn with_rationale(mut self, rationale: impl Into<String>) -> Self {
         self.rationale = Some(rationale.into());
         self
     }
@@ -504,10 +492,7 @@ pub trait DifferentialExecutor {
         &mut self,
         fixture: &Fixture,
         variant: &ExecutionVariant,
-    ) -> Result<
-        DifferentialExecutionOutcome<Self::Observation>,
-        DifferentialExecutionError,
-    >;
+    ) -> Result<DifferentialExecutionOutcome<Self::Observation>, DifferentialExecutionError>;
 }
 
 // ============================================================================
@@ -667,20 +652,14 @@ pub struct DifferentialSideResult<T> {
     fixture_id: String,
     fixture_name: String,
     variant: ExecutionVariant,
-    outcome: Result<
-        DifferentialExecutionOutcome<T>,
-        DifferentialExecutionError,
-    >,
+    outcome: Result<DifferentialExecutionOutcome<T>, DifferentialExecutionError>,
 }
 
 impl<T> DifferentialSideResult<T> {
     fn new(
         fixture: &Fixture,
         variant: &ExecutionVariant,
-        outcome: Result<
-            DifferentialExecutionOutcome<T>,
-            DifferentialExecutionError,
-        >,
+        outcome: Result<DifferentialExecutionOutcome<T>, DifferentialExecutionError>,
     ) -> Self {
         Self {
             fixture_id: fixture.id().as_str().to_owned(),
@@ -710,12 +689,7 @@ impl<T> DifferentialSideResult<T> {
 
     /// Returns the execution outcome or execution error.
     #[must_use]
-    pub fn outcome(
-        &self,
-    ) -> &Result<
-        DifferentialExecutionOutcome<T>,
-        DifferentialExecutionError,
-    > {
+    pub fn outcome(&self) -> &Result<DifferentialExecutionOutcome<T>, DifferentialExecutionError> {
         &self.outcome
     }
 }
@@ -798,11 +772,7 @@ impl fmt::Display for DifferentialFailure {
                 write!(formatter, "comparison failed: {message}")
             }
             Self::RelationMismatch { expected, actual } => {
-                write!(
-                    formatter,
-                    "expected {expected}, observed {:?}",
-                    actual
-                )
+                write!(formatter, "expected {expected}, observed {:?}", actual)
             }
         }
     }
@@ -902,10 +872,7 @@ pub struct DifferentialStatistics {
 }
 
 impl DifferentialStatistics {
-    fn record(
-        &mut self,
-        status: DifferentialStatus,
-    ) -> Result<(), DifferentialError> {
+    fn record(&mut self, status: DifferentialStatus) -> Result<(), DifferentialError> {
         self.total = self
             .total
             .checked_add(1)
@@ -1020,9 +987,7 @@ impl fmt::Display for DifferentialError {
                 write!(formatter, "invalid {field}")
             }
             Self::CounterOverflow => {
-                formatter.write_str(
-                    "differential-testing statistics counter overflow",
-                )
+                formatter.write_str("differential-testing statistics counter overflow")
             }
         }
     }
@@ -1045,27 +1010,14 @@ where
 {
     // Both sides are attempted independently. A failure on one side
     // does not prevent collecting evidence from the other side.
-    let left_outcome = executor.execute(
-        case.left_fixture(),
-        case.left_variant(),
-    );
+    let left_outcome = executor.execute(case.left_fixture(), case.left_variant());
 
-    let right_outcome = executor.execute(
-        case.right_fixture(),
-        case.right_variant(),
-    );
+    let right_outcome = executor.execute(case.right_fixture(), case.right_variant());
 
-    let left = DifferentialSideResult::new(
-        case.left_fixture(),
-        case.left_variant(),
-        left_outcome,
-    );
+    let left = DifferentialSideResult::new(case.left_fixture(), case.left_variant(), left_outcome);
 
-    let right = DifferentialSideResult::new(
-        case.right_fixture(),
-        case.right_variant(),
-        right_outcome,
-    );
+    let right =
+        DifferentialSideResult::new(case.right_fixture(), case.right_variant(), right_outcome);
 
     // Execution errors are failures, not successful skips.
     if let Err(error) = &left.outcome {
@@ -1128,11 +1080,7 @@ where
         Err(_) => unreachable!("execution errors were checked above"),
     };
 
-    let verdict = match comparator.compare(
-        left_observation,
-        right_observation,
-        case.contract(),
-    ) {
+    let verdict = match comparator.compare(left_observation, right_observation, case.contract()) {
         Ok(verdict) => verdict,
         Err(error) => {
             return DifferentialCaseResult::new(
@@ -1150,21 +1098,18 @@ where
     };
 
     match &verdict {
-        ComparisonVerdict::Inconclusive { .. } => {
-            DifferentialCaseResult::new(
-                case.identifier(),
-                case.contract(),
-                DifferentialStatus::Skipped,
-                left,
-                right,
-                Some(verdict),
-                None,
-            )
-        }
+        ComparisonVerdict::Inconclusive { .. } => DifferentialCaseResult::new(
+            case.identifier(),
+            case.contract(),
+            DifferentialStatus::Skipped,
+            left,
+            right,
+            Some(verdict),
+            None,
+        ),
 
         ComparisonVerdict::Equivalent { .. }
-            if case.contract().expected_relation()
-                == ExpectedRelation::Equivalent =>
+            if case.contract().expected_relation() == ExpectedRelation::Equivalent =>
         {
             DifferentialCaseResult::new(
                 case.identifier(),
@@ -1178,8 +1123,7 @@ where
         }
 
         ComparisonVerdict::Different { .. }
-            if case.contract().expected_relation()
-                == ExpectedRelation::Distinct =>
+            if case.contract().expected_relation() == ExpectedRelation::Distinct =>
         {
             DifferentialCaseResult::new(
                 case.identifier(),
@@ -1244,16 +1188,11 @@ impl DifferentialRunner {
         let mut statistics = DifferentialStatistics::default();
         let mut results = Vec::new();
 
-        self.run_streaming(
-            cases,
-            executor,
-            comparator,
-            |result| {
-                // The callback cannot fail. Statistics are maintained
-                // by the runner itself in the streaming implementation.
-                results.push(result);
-            },
-        )
+        self.run_streaming(cases, executor, comparator, |result| {
+            // The callback cannot fail. Statistics are maintained
+            // by the runner itself in the streaming implementation.
+            results.push(result);
+        })
         .map(|streamed_statistics| {
             statistics = streamed_statistics;
             DifferentialReport {
@@ -1304,10 +1243,7 @@ impl DifferentialRunner {
 mod tests {
     use super::*;
 
-    use crate::compiler::testing::fixtures::{
-        ExpectedDisposition,
-        FixtureCategory,
-    };
+    use crate::compiler::testing::fixtures::{ExpectedDisposition, FixtureCategory};
 
     fn fixture(id: &str, source: &str) -> Fixture {
         Fixture::new(
@@ -1322,12 +1258,8 @@ mod tests {
     }
 
     fn contract(relation: ExpectedRelation) -> ComparisonContract {
-        ComparisonContract::new(
-            "test.comparison",
-            "test.observable-result",
-            relation,
-        )
-        .expect("valid comparison contract")
+        ComparisonContract::new("test.comparison", "test.observable-result", relation)
+            .expect("valid comparison contract")
     }
 
     #[derive(Debug)]
@@ -1340,10 +1272,8 @@ mod tests {
             &mut self,
             fixture: &Fixture,
             _variant: &ExecutionVariant,
-        ) -> Result<
-            DifferentialExecutionOutcome<Self::Observation>,
-            DifferentialExecutionError,
-        > {
+        ) -> Result<DifferentialExecutionOutcome<Self::Observation>, DifferentialExecutionError>
+        {
             Ok(DifferentialExecutionOutcome::Completed(
                 fixture.source().to_owned(),
             ))
@@ -1360,10 +1290,8 @@ mod tests {
             &mut self,
             _fixture: &Fixture,
             _variant: &ExecutionVariant,
-        ) -> Result<
-            DifferentialExecutionOutcome<Self::Observation>,
-            DifferentialExecutionError,
-        > {
+        ) -> Result<DifferentialExecutionOutcome<Self::Observation>, DifferentialExecutionError>
+        {
             Ok(DifferentialExecutionOutcome::NotRun {
                 reason: "Required target is unavailable.".to_owned(),
             })
@@ -1380,10 +1308,8 @@ mod tests {
             &mut self,
             _fixture: &Fixture,
             _variant: &ExecutionVariant,
-        ) -> Result<
-            DifferentialExecutionOutcome<Self::Observation>,
-            DifferentialExecutionError,
-        > {
+        ) -> Result<DifferentialExecutionOutcome<Self::Observation>, DifferentialExecutionError>
+        {
             Err(DifferentialExecutionError::new(
                 "Simulated execution failure.",
             ))
@@ -1424,11 +1350,7 @@ mod tests {
         let mut executor = StringExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run([case], &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().total(), 1);
@@ -1455,11 +1377,7 @@ mod tests {
         let mut executor = StringExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run([case], &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().failed(), 1);
@@ -1484,11 +1402,7 @@ mod tests {
         let mut executor = StringExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run([case], &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().passed(), 1);
@@ -1513,11 +1427,7 @@ mod tests {
         let mut executor = NotRunExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run([case], &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().skipped(), 1);
@@ -1542,11 +1452,7 @@ mod tests {
         let mut executor = FailingExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run([case], &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().failed(), 1);
@@ -1574,11 +1480,7 @@ mod tests {
         let mut executor = StringExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                [case],
-                &mut executor,
-                &InconclusiveComparator,
-            )
+            .run([case], &mut executor, &InconclusiveComparator)
             .expect("run");
 
         assert_eq!(report.statistics().skipped(), 1);
@@ -1606,12 +1508,9 @@ mod tests {
         let mut delivered = 0usize;
 
         let statistics = DifferentialRunner::new()
-            .run_streaming(
-                cases,
-                &mut executor,
-                &ExactComparator::new(),
-                |_| delivered += 1,
-            )
+            .run_streaming(cases, &mut executor, &ExactComparator::new(), |_| {
+                delivered += 1
+            })
             .expect("streaming run");
 
         assert_eq!(statistics.total(), 3);
@@ -1624,11 +1523,7 @@ mod tests {
         let mut executor = StringExecutor;
 
         let report = DifferentialRunner::new()
-            .run(
-                std::iter::empty(),
-                &mut executor,
-                &ExactComparator::new(),
-            )
+            .run(std::iter::empty(), &mut executor, &ExactComparator::new())
             .expect("run");
 
         assert_eq!(report.statistics().total(), 0);

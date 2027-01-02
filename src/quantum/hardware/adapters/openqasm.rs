@@ -288,51 +288,35 @@
 
 use std::fmt;
 
-use crate::quantum::frontend::exporter::{
-    ExportOptions,
-    ExportVersionPolicy,
-    QuantumExporter,
-};
-use crate::quantum::frontend::formats::openqasm::{
-    OpenQasmExporter,
-    OPENQASM_3_0,
-    OPENQASM_3_1,
-    OPENQASM_FORMAT_ID,
-    OPENQASM_MEDIA_TYPE,
-};
+use crate::quantum::frontend::exporter::{ExportOptions, ExportVersionPolicy, QuantumExporter};
 use crate::quantum::frontend::format::FormatVersion;
-use crate::quantum::hardware::backend::{
-    BackendError,
-    QuantumBackend,
-    QuantumWorkloadKind,
+use crate::quantum::frontend::formats::openqasm::{
+    OpenQasmExporter, OPENQASM_3_0, OPENQASM_3_1, OPENQASM_FORMAT_ID, OPENQASM_MEDIA_TYPE,
 };
+use crate::quantum::hardware::backend::{BackendError, QuantumBackend, QuantumWorkloadKind};
 use crate::quantum::hardware::backend_trait::BackendProgram;
 use crate::quantum::ir::QuantumCircuit;
 
 /// Stable hardware-adapter identifier.
-pub const OPENQASM_HARDWARE_ADAPTER_ID: &str =
-    "zamani.quantum.hardware.adapter.openqasm";
+pub const OPENQASM_HARDWARE_ADAPTER_ID: &str = "zamani.quantum.hardware.adapter.openqasm";
 
 /// Semantic version of this adapter contract.
 ///
-/// This is independent of the OpenQASM language version.
+/// This is independent of the `OpenQASM` language version.
 pub const OPENQASM_HARDWARE_ADAPTER_VERSION: &str = "1.0.0";
 
 /// Stable provider-neutral program format identifier.
 pub const OPENQASM_PROGRAM_FORMAT: &str = "openqasm-3";
 
-/// Default OpenQASM version used by production hardware execution.
+/// Default `OpenQASM` version used by production hardware execution.
 pub const DEFAULT_OPENQASM_VERSION: FormatVersion = OPENQASM_3_1;
 
-/// Maximum OpenQASM artifact accepted by this hardware bridge.
+/// Maximum `OpenQASM` artifact accepted by this hardware bridge.
 ///
 /// This is deliberately lower than the generic `BackendProgram` hard limit.
 /// The adapter should reject pathological source artifacts before they reach
 /// provider-specific transport layers.
 pub const DEFAULT_MAX_PROGRAM_BYTES: usize = 64 * 1024 * 1024;
-
-/// Maximum provider-neutral format identifier length used for this adapter.
-const MAX_FORMAT_ID_BYTES: usize = 128;
 
 /// Maximum number of metadata bytes retained by adapter descriptors.
 const MAX_METADATA_VALUE_BYTES: usize = 1024;
@@ -346,7 +330,7 @@ const CODE_PROGRAM: &str = "QASM-HW-E005";
 const CODE_BACKEND: &str = "QASM-HW-E006";
 const CODE_LIMIT: &str = "QASM-HW-E007";
 
-/// OpenQASM hardware-adapter error.
+/// `OpenQASM` hardware-adapter error.
 ///
 /// This error deliberately retains the frontend error as a string only at the
 /// outer diagnostic boundary. The canonical frontend error remains owned by
@@ -362,7 +346,7 @@ pub enum OpenQasmHardwareAdapterError {
         message: String,
     },
 
-    /// Requested OpenQASM revision is unsupported.
+    /// Requested `OpenQASM` revision is unsupported.
     UnsupportedVersion {
         /// Stable adapter error code.
         code: &'static str,
@@ -371,7 +355,7 @@ pub enum OpenQasmHardwareAdapterError {
         version: FormatVersion,
     },
 
-    /// Workload cannot be represented by OpenQASM circuit execution.
+    /// Workload cannot be represented by `OpenQASM` circuit execution.
     UnsupportedWorkload {
         /// Stable adapter error code.
         code: &'static str,
@@ -444,10 +428,7 @@ impl fmt::Display for OpenQasmHardwareAdapterError {
             }
 
             Self::UnsupportedVersion { code, version } => {
-                write!(
-                    formatter,
-                    "{code}: unsupported OpenQASM version {version}"
-                )
+                write!(formatter, "{code}: unsupported OpenQASM version {version}")
             }
 
             Self::UnsupportedWorkload { code, workload } => {
@@ -488,10 +469,7 @@ impl fmt::Display for OpenQasmHardwareAdapterError {
                          exceeds adapter limit {limit} bytes"
                     )
                 } else {
-                    write!(
-                        formatter,
-                        "{code}: invalid OpenQASM output limit {limit}"
-                    )
+                    write!(formatter, "{code}: invalid OpenQASM output limit {limit}")
                 }
             }
         }
@@ -500,10 +478,10 @@ impl fmt::Display for OpenQasmHardwareAdapterError {
 
 impl std::error::Error for OpenQasmHardwareAdapterError {}
 
-/// Configuration for the hardware-facing OpenQASM adapter.
+/// Configuration for the hardware-facing `OpenQASM` adapter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct OpenQasmHardwareAdapterConfig {
-    /// Exact OpenQASM revision to emit.
+    /// Exact `OpenQASM` revision to emit.
     version: FormatVersion,
 
     /// Maximum serialized program size.
@@ -528,14 +506,16 @@ impl Default for OpenQasmHardwareAdapterConfig {
 impl OpenQasmHardwareAdapterConfig {
     /// Creates production configuration.
     #[must_use]
-    pub const fn production() -> Self {
+    pub fn production() -> Self {
         Self::default()
     }
 
-    /// Creates a configuration for a specific supported OpenQASM revision.
-    pub fn for_version(
-        version: FormatVersion,
-    ) -> Result<Self, OpenQasmHardwareAdapterError> {
+    /// Creates a configuration for a specific supported `OpenQASM` revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] when `validate_supported_version` fails.
+    pub fn for_version(version: FormatVersion) -> Result<Self, OpenQasmHardwareAdapterError> {
         validate_supported_version(version)?;
 
         Ok(Self {
@@ -544,7 +524,7 @@ impl OpenQasmHardwareAdapterConfig {
         })
     }
 
-    /// Returns the configured OpenQASM revision.
+    /// Returns the configured `OpenQASM` revision.
     #[must_use]
     pub const fn version(&self) -> FormatVersion {
         self.version
@@ -563,44 +543,42 @@ impl OpenQasmHardwareAdapterConfig {
     }
 
     /// Returns a copy with a different maximum program size.
-    pub const fn with_max_program_bytes(
-        mut self,
-        max_program_bytes: usize,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_max_program_bytes(mut self, max_program_bytes: usize) -> Self {
         self.max_program_bytes = max_program_bytes;
         self
     }
 
     /// Returns a copy with explicit version matching policy.
-    pub const fn with_exact_version(
-        mut self,
-        exact_version: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_exact_version(mut self, exact_version: bool) -> Self {
         self.exact_version = exact_version;
         self
     }
 
     /// Validates the complete configuration.
-    pub fn validate(
-        &self,
-    ) -> Result<(), OpenQasmHardwareAdapterError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: the adapter configuration is invalid; or when `validate_supported_version` fails.
+    pub fn validate(&self) -> Result<(), OpenQasmHardwareAdapterError> {
         validate_supported_version(self.version)?;
 
-        if self.max_program_bytes == 0 {
-            return Err(
-                OpenQasmHardwareAdapterError::Limit {
-                    code: CODE_LIMIT,
-                    limit: self.max_program_bytes,
-                    actual: None,
-                },
-            );
+        if self.max_program_bytes == 0 || self.max_program_bytes > DEFAULT_MAX_PROGRAM_BYTES {
+            return Err(OpenQasmHardwareAdapterError::InvalidConfiguration {
+                code: CODE_INVALID_CONFIGURATION,
+                message: format!(
+                    "max_program_bytes must be in 1..={DEFAULT_MAX_PROGRAM_BYTES}, got {}",
+                    self.max_program_bytes
+                ),
+            });
         }
 
         Ok(())
     }
 }
 
-/// Immutable hardware-facing OpenQASM adapter.
+/// Immutable hardware-facing `OpenQASM` adapter.
 ///
 /// This type performs no network or hardware I/O. It is therefore safe to
 /// construct before a provider adapter is selected.
@@ -611,43 +589,42 @@ pub struct OpenQasmHardwareAdapter {
 }
 
 impl OpenQasmHardwareAdapter {
-    /// Creates the production OpenQASM 3.1 hardware adapter.
-    pub fn production()
-        -> Result<Self, OpenQasmHardwareAdapterError>
-    {
+    /// Creates the production `OpenQASM` 3.1 hardware adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] when the input violates this function's preconditions.
+    pub fn production() -> Result<Self, OpenQasmHardwareAdapterError> {
         Self::new(OpenQasmHardwareAdapterConfig::production())
     }
 
     /// Creates an adapter from explicit configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: canonical frontend export failed; or when `validate` fails.
     pub fn new(
         config: OpenQasmHardwareAdapterConfig,
     ) -> Result<Self, OpenQasmHardwareAdapterError> {
         config.validate()?;
 
-        let exporter =
-            OpenQasmExporter::new(config.version)
-                .map_err(|error| {
-                    OpenQasmHardwareAdapterError::Export {
-                        code: CODE_EXPORT,
-                        message: safe_frontend_error(&error),
-                    }
-                })?;
+        let exporter = OpenQasmExporter::new(config.version).map_err(|error| {
+            OpenQasmHardwareAdapterError::Export {
+                code: CODE_EXPORT,
+                message: safe_frontend_error(&error),
+            }
+        })?;
 
-        Ok(Self {
-            config,
-            exporter,
-        })
+        Ok(Self { config, exporter })
     }
 
     /// Returns the adapter configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> &OpenQasmHardwareAdapterConfig {
+    pub const fn config(&self) -> &OpenQasmHardwareAdapterConfig {
         &self.config
     }
 
-    /// Returns the configured OpenQASM revision.
+    /// Returns the configured `OpenQASM` revision.
     #[must_use]
     pub const fn version(&self) -> FormatVersion {
         self.config.version
@@ -671,19 +648,19 @@ impl OpenQasmHardwareAdapter {
         OPENQASM_PROGRAM_FORMAT
     }
 
-    /// Returns the OpenQASM media type.
+    /// Returns the `OpenQASM` media type.
     #[must_use]
     pub const fn media_type(&self) -> &'static str {
         OPENQASM_MEDIA_TYPE
     }
 
-    /// Returns the canonical frontend OpenQASM exporter.
+    /// Returns the canonical frontend `OpenQASM` exporter.
     ///
     /// The reference is exposed only for integration layers that need the
     /// frontend descriptor. Serialization should normally be performed through
     /// `encode`.
     #[must_use]
-    pub fn exporter(&self) -> &OpenQasmExporter {
+    pub const fn exporter(&self) -> &OpenQasmExporter {
         &self.exporter
     }
 
@@ -691,12 +668,16 @@ impl OpenQasmHardwareAdapter {
     ///
     /// This check is intentionally conservative.
     ///
-    /// OpenQASM 3 can express substantially more than ordinary static circuits,
+    /// `OpenQASM` 3 can express substantially more than ordinary static circuits,
     /// but this hardware bridge only claims circuit-format responsibility.
     ///
     /// Pulse, analog, annealing and logical workloads must use their dedicated
-    /// hardware adapters rather than being mislabeled as OpenQASM circuits.
-    pub fn validate_workload_kind(
+    /// hardware adapters rather than being mislabeled as `OpenQASM` circuits.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: workload cannot be represented by `OpenQASM` circuit execution.
+    pub const fn validate_workload_kind(
         &self,
         workload: QuantumWorkloadKind,
     ) -> Result<(), OpenQasmHardwareAdapterError> {
@@ -710,12 +691,10 @@ impl OpenQasmHardwareAdapter {
             | QuantumWorkloadKind::AnnealingProblem
             | QuantumWorkloadKind::LogicalProgram
             | QuantumWorkloadKind::Custom => {
-                Err(
-                    OpenQasmHardwareAdapterError::UnsupportedWorkload {
-                        code: CODE_UNSUPPORTED_WORKLOAD,
-                        workload,
-                    },
-                )
+                Err(OpenQasmHardwareAdapterError::UnsupportedWorkload {
+                    code: CODE_UNSUPPORTED_WORKLOAD,
+                    workload,
+                })
             }
         }
     }
@@ -724,20 +703,25 @@ impl OpenQasmHardwareAdapter {
     /// `BackendProgram`.
     ///
     /// This is the primary integration method used by provider adapters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] when encoding fails.
     pub fn encode(
         &self,
         circuit: &QuantumCircuit,
     ) -> Result<BackendProgram, OpenQasmHardwareAdapterError> {
-        self.encode_with_options(
-            circuit,
-            ExportOptions::new(),
-        )
+        self.encode_with_options(circuit, ExportOptions::new())
     }
 
     /// Encodes a canonical circuit with explicit frontend export options.
     ///
-    /// The caller may request a stricter output limit or an exact OpenQASM
+    /// The caller may request a stricter output limit or an exact `OpenQASM`
     /// revision. The adapter's configured version remains authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: requested `OpenQASM` revision is unsupported; configured output limit is invalid or was exceeded; canonical frontend export failed; construction of the provider-neutral program failed; or when `validate` or `export` fails.
     pub fn encode_with_options(
         &self,
         circuit: &QuantumCircuit,
@@ -745,93 +729,75 @@ impl OpenQasmHardwareAdapter {
     ) -> Result<BackendProgram, OpenQasmHardwareAdapterError> {
         self.config.validate()?;
 
-        if let Some(requested_version) =
-            options.requested_version()
-        {
-            if self.config.exact_version()
-                && requested_version != self.config.version
-            {
-                return Err(
-                    OpenQasmHardwareAdapterError::UnsupportedVersion {
-                        code: CODE_UNSUPPORTED_VERSION,
-                        version: requested_version,
-                    },
-                );
+        if let Some(requested_version) = options.requested_version() {
+            if self.config.exact_version() && requested_version != self.config.version {
+                return Err(OpenQasmHardwareAdapterError::UnsupportedVersion {
+                    code: CODE_UNSUPPORTED_VERSION,
+                    version: requested_version,
+                });
             }
         }
 
-        let maximum =
-            self.config
-                .max_program_bytes()
-                .min(options.max_output_bytes());
+        let maximum = self
+            .config
+            .max_program_bytes()
+            .min(options.max_output_bytes());
 
         if maximum == 0 {
-            return Err(
-                OpenQasmHardwareAdapterError::Limit {
-                    code: CODE_LIMIT,
-                    limit: maximum,
-                    actual: None,
-                },
-            );
+            return Err(OpenQasmHardwareAdapterError::Limit {
+                code: CODE_LIMIT,
+                limit: maximum,
+                actual: None,
+            });
         }
 
-        options = options.with_max_output_bytes(maximum);
+        options = options.with_max_output_bytes(maximum).with_version_policy(
+            if self.config.exact_version() {
+                ExportVersionPolicy::Exact
+            } else {
+                ExportVersionPolicy::SameMajor
+            },
+        );
 
         if options.requested_version().is_none() {
-            options = options.with_requested_version(
-                self.config.version,
-            );
+            options = options.with_requested_version(self.config.version);
         }
 
-        let artifact =
-            self.exporter
-                .export(circuit, &options)
-                .map_err(|error| {
-                    OpenQasmHardwareAdapterError::Export {
-                        code: CODE_EXPORT,
-                        message: safe_frontend_error(&error),
-                    }
-                })?;
+        let artifact = self.exporter.export(circuit, &options).map_err(|error| {
+            OpenQasmHardwareAdapterError::Export {
+                code: CODE_EXPORT,
+                message: safe_frontend_error(&error),
+            }
+        })?;
 
         let bytes = artifact.bytes();
 
         if bytes.is_empty() {
-            return Err(
-                OpenQasmHardwareAdapterError::Program {
-                    code: CODE_PROGRAM,
-                    message:
-                        "canonical OpenQASM exporter returned an empty \
+            return Err(OpenQasmHardwareAdapterError::Program {
+                code: CODE_PROGRAM,
+                message: "canonical OpenQASM exporter returned an empty \
                          artifact"
-                            .to_owned(),
-                },
-            );
+                    .to_owned(),
+            });
         }
 
         if bytes.len() > maximum {
-            return Err(
-                OpenQasmHardwareAdapterError::Limit {
-                    code: CODE_LIMIT,
-                    limit: maximum,
-                    actual: Some(bytes.len()),
-                },
-            );
+            return Err(OpenQasmHardwareAdapterError::Limit {
+                code: CODE_LIMIT,
+                limit: maximum,
+                actual: Some(bytes.len()),
+            });
         }
 
         if bytes.len() > DEFAULT_MAX_PROGRAM_BYTES {
-            return Err(
-                OpenQasmHardwareAdapterError::Limit {
-                    code: CODE_LIMIT,
-                    limit: DEFAULT_MAX_PROGRAM_BYTES,
-                    actual: Some(bytes.len()),
-                },
-            );
+            return Err(OpenQasmHardwareAdapterError::Limit {
+                code: CODE_LIMIT,
+                limit: DEFAULT_MAX_PROGRAM_BYTES,
+                actual: Some(bytes.len()),
+            });
         }
 
-        BackendProgram::new(
-            OPENQASM_PROGRAM_FORMAT,
-            bytes.to_vec(),
-        )
-        .map_err(|error| {
+        BackendProgram::new(OPENQASM_PROGRAM_FORMAT, bytes.to_vec()).map_err(|error| {
             OpenQasmHardwareAdapterError::Program {
                 code: CODE_PROGRAM,
                 message: safe_backend_error(&error),
@@ -839,11 +805,15 @@ impl OpenQasmHardwareAdapter {
         })
     }
 
-    /// Encodes a circuit and returns its UTF-8 OpenQASM source.
+    /// Encodes a circuit and returns its UTF-8 `OpenQASM` source.
     ///
     /// This method is useful for provider adapters that have a textual request
     /// field, while `encode` should be preferred when the provider-neutral
     /// `BackendProgram` contract is desired.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: construction of the provider-neutral program failed; or when `encode` fails.
     pub fn encode_text(
         &self,
         circuit: &QuantumCircuit,
@@ -852,17 +822,13 @@ impl OpenQasmHardwareAdapter {
 
         std::str::from_utf8(program.bytes())
             .map(str::to_owned)
-            .map_err(|error| {
-                OpenQasmHardwareAdapterError::Program {
-                    code: CODE_PROGRAM,
-                    message: format!(
-                        "OpenQASM BackendProgram is not valid UTF-8: {error}"
-                    ),
-                }
+            .map_err(|error| OpenQasmHardwareAdapterError::Program {
+                code: CODE_PROGRAM,
+                message: format!("OpenQASM BackendProgram is not valid UTF-8: {error}"),
             })
     }
 
-    /// Validates that the adapter can target a backend for an OpenQASM
+    /// Validates that the adapter can target a backend for an `OpenQASM`
     /// workload.
     ///
     /// This method deliberately performs only provider-neutral checks that
@@ -870,71 +836,57 @@ impl OpenQasmHardwareAdapter {
     ///
     /// Detailed capability negotiation remains owned by
     /// `hardware::compatibility` and `hardware::validation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OpenQasmHardwareAdapterError`] in these cases: backend validation failed.
     pub fn validate_backend(
         &self,
         backend: &QuantumBackend,
     ) -> Result<(), OpenQasmHardwareAdapterError> {
-        let metadata = backend.metadata();
+        let metadata = &backend.metadata;
 
         if metadata.id.trim().is_empty() {
-            return Err(
-                OpenQasmHardwareAdapterError::Backend {
-                    code: CODE_BACKEND,
-                    message:
-                        "backend identifier must not be empty".to_owned(),
-                },
-            );
+            return Err(OpenQasmHardwareAdapterError::Backend {
+                code: CODE_BACKEND,
+                message: "backend identifier must not be empty".to_owned(),
+            });
         }
 
         if metadata.id.len() > 512 {
-            return Err(
-                OpenQasmHardwareAdapterError::Backend {
-                    code: CODE_BACKEND,
-                    message:
-                        "backend identifier exceeds the canonical \
+            return Err(OpenQasmHardwareAdapterError::Backend {
+                code: CODE_BACKEND,
+                message: "backend identifier exceeds the canonical \
                          hardware identifier limit"
-                            .to_owned(),
-                },
-            );
+                    .to_owned(),
+            });
         }
 
         if metadata.provider.trim().is_empty() {
-            return Err(
-                OpenQasmHardwareAdapterError::Backend {
-                    code: CODE_BACKEND,
-                    message:
-                        "backend provider identifier must not be empty"
-                            .to_owned(),
-                },
-            );
+            return Err(OpenQasmHardwareAdapterError::Backend {
+                code: CODE_BACKEND,
+                message: "backend provider identifier must not be empty".to_owned(),
+            });
         }
 
         if metadata.provider.len() > 512 {
-            return Err(
-                OpenQasmHardwareAdapterError::Backend {
-                    code: CODE_BACKEND,
-                    message:
-                        "backend provider identifier exceeds the \
+            return Err(OpenQasmHardwareAdapterError::Backend {
+                code: CODE_BACKEND,
+                message: "backend provider identifier exceeds the \
                          canonical hardware identifier limit"
-                            .to_owned(),
-                },
-            );
+                    .to_owned(),
+            });
         }
 
-        if metadata.kind.is_physical()
-            && !metadata.status.is_operational()
-        {
-            return Err(
-                OpenQasmHardwareAdapterError::Backend {
-                    code: CODE_BACKEND,
-                    message: format!(
-                        "physical backend `{}` is not operational \
+        if metadata.kind.is_physical() && !metadata.status.is_operational() {
+            return Err(OpenQasmHardwareAdapterError::Backend {
+                code: CODE_BACKEND,
+                message: format!(
+                    "physical backend `{}` is not operational \
                          (status={})",
-                        metadata.id,
-                        metadata.status
-                    ),
-                },
-            );
+                    metadata.id, metadata.status
+                ),
+            });
         }
 
         Ok(())
@@ -945,9 +897,7 @@ impl OpenQasmHardwareAdapter {
     /// The returned values are intended for registry/discovery layers and
     /// contain no credentials or provider secrets.
     #[must_use]
-    pub fn metadata(
-        &self,
-    ) -> OpenQasmAdapterMetadata {
+    pub const fn metadata(&self) -> OpenQasmAdapterMetadata {
         OpenQasmAdapterMetadata {
             adapter_id: OPENQASM_HARDWARE_ADAPTER_ID,
             adapter_version: OPENQASM_HARDWARE_ADAPTER_VERSION,
@@ -978,7 +928,7 @@ pub struct OpenQasmAdapterMetadata {
     /// Textual media type.
     pub media_type: &'static str,
 
-    /// Configured OpenQASM revision.
+    /// Configured `OpenQASM` revision.
     pub version: FormatVersion,
 
     /// Maximum encoded program size.
@@ -986,56 +936,48 @@ pub struct OpenQasmAdapterMetadata {
 }
 
 impl OpenQasmAdapterMetadata {
-    /// Returns whether this metadata describes OpenQASM 3.0.
+    /// Returns whether this metadata describes `OpenQASM` 3.0.
     #[must_use]
     pub const fn is_openqasm_3_0(&self) -> bool {
-        self.version.major() == 3
-            && self.version.minor() == 0
-            && self.version.patch() == 0
+        self.version.major() == 3 && self.version.minor() == 0 && self.version.patch() == 0
     }
 
-    /// Returns whether this metadata describes OpenQASM 3.1.
+    /// Returns whether this metadata describes `OpenQASM` 3.1.
     #[must_use]
     pub const fn is_openqasm_3_1(&self) -> bool {
-        self.version.major() == 3
-            && self.version.minor() == 1
-            && self.version.patch() == 0
+        self.version.major() == 3 && self.version.minor() == 1 && self.version.patch() == 0
     }
 }
 
-/// Validates an OpenQASM version supported by this adapter.
+/// Validates an `OpenQASM` version supported by this adapter.
+///
+/// # Errors
+///
+/// Returns an [`OpenQasmHardwareAdapterError`] in these cases: requested `OpenQASM` revision is unsupported.
 pub fn validate_supported_version(
     version: FormatVersion,
 ) -> Result<(), OpenQasmHardwareAdapterError> {
-    if version == OPENQASM_3_0
-        || version == OPENQASM_3_1
-    {
+    if version == OPENQASM_3_0 || version == OPENQASM_3_1 {
         return Ok(());
     }
 
-    Err(
-        OpenQasmHardwareAdapterError::UnsupportedVersion {
-            code: CODE_UNSUPPORTED_VERSION,
-            version,
-        },
-    )
+    Err(OpenQasmHardwareAdapterError::UnsupportedVersion {
+        code: CODE_UNSUPPORTED_VERSION,
+        version,
+    })
 }
 
 /// Returns true if the supplied version is one of the explicitly supported
-/// OpenQASM hardware revisions.
+/// `OpenQASM` hardware revisions.
 #[must_use]
-pub const fn supports_version(
-    version: FormatVersion,
-) -> bool {
+pub const fn supports_version(version: FormatVersion) -> bool {
     (version.major() == 3 && version.minor() == 0 && version.patch() == 0)
-        || (version.major() == 3
-            && version.minor() == 1
-            && version.patch() == 0)
+        || (version.major() == 3 && version.minor() == 1 && version.patch() == 0)
 }
 
 /// Returns the canonical hardware program-format identifier.
 ///
-/// The version remains separately encoded in the OpenQASM header and adapter
+/// The version remains separately encoded in the `OpenQASM` header and adapter
 /// metadata so that `openqasm-3` does not falsely imply that every 3.x revision
 /// is supported.
 #[must_use]
@@ -1043,7 +985,7 @@ pub const fn program_format_id() -> &'static str {
     OPENQASM_PROGRAM_FORMAT
 }
 
-/// Returns the canonical OpenQASM textual media type.
+/// Returns the canonical `OpenQASM` textual media type.
 #[must_use]
 pub const fn media_type() -> &'static str {
     OPENQASM_MEDIA_TYPE
@@ -1053,9 +995,7 @@ pub const fn media_type() -> &'static str {
 ///
 /// The frontend error's Display implementation is used only as a diagnostic
 /// boundary. It is never placed into a program payload or provider request.
-fn safe_frontend_error(
-    error: &impl fmt::Display,
-) -> String {
+fn safe_frontend_error(error: &impl fmt::Display) -> String {
     bounded_message(&error.to_string())
 }
 
@@ -1063,9 +1003,7 @@ fn safe_frontend_error(
 ///
 /// Provider adapters must still perform provider-secret redaction before
 /// constructing their own backend errors.
-fn safe_backend_error(
-    error: &BackendError,
-) -> String {
+fn safe_backend_error(error: &BackendError) -> String {
     bounded_message(&error.to_string())
 }
 
@@ -1081,9 +1019,7 @@ fn bounded_message(message: &str) -> String {
 
     let mut end = MAX_METADATA_VALUE_BYTES;
 
-    while end > 0
-        && !message.is_char_boundary(end)
-    {
+    while end > 0 && !message.is_char_boundary(end) {
         end -= 1;
     }
 
@@ -1093,366 +1029,217 @@ fn bounded_message(message: &str) -> String {
     bounded
 }
 
-/// =============================================================================
-/// Tests
-/// =============================================================================
+// =============================================================================
+// Tests
+// =============================================================================
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn test_circuit() -> QuantumCircuit {
-        QuantumCircuit::new(1)
+        QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 1, 0)
             .expect("one-qubit canonical circuit must be constructible")
     }
 
     #[test]
     fn production_adapter_defaults_to_openqasm_3_1() {
         let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("production adapter must construct");
+            OpenQasmHardwareAdapter::production().expect("production adapter must construct");
 
-        assert_eq!(
-            adapter.version(),
-            OPENQASM_3_1
-        );
+        assert_eq!(adapter.version(), OPENQASM_3_1);
 
-        assert_eq!(
-            adapter.program_format(),
-            "openqasm-3"
-        );
+        assert_eq!(adapter.program_format(), "openqasm-3");
 
-        assert_eq!(
-            adapter.media_type(),
-            OPENQASM_MEDIA_TYPE
-        );
+        assert_eq!(adapter.media_type(), OPENQASM_MEDIA_TYPE);
     }
 
     #[test]
     fn explicit_openqasm_3_0_is_supported() {
-        let config =
-            OpenQasmHardwareAdapterConfig::for_version(
-                OPENQASM_3_0,
-            )
+        let config = OpenQasmHardwareAdapterConfig::for_version(OPENQASM_3_0)
             .expect("OpenQASM 3.0 must be supported");
 
         let adapter =
-            OpenQasmHardwareAdapter::new(config)
-                .expect("OpenQASM 3.0 adapter must construct");
+            OpenQasmHardwareAdapter::new(config).expect("OpenQASM 3.0 adapter must construct");
 
-        assert_eq!(
-            adapter.version(),
-            OPENQASM_3_0
-        );
+        assert_eq!(adapter.version(), OPENQASM_3_0);
     }
 
     #[test]
     fn unsupported_future_version_is_rejected() {
-        let future =
-            FormatVersion::new(3, 2, 0);
+        let future = FormatVersion::new(3, 2, 0);
 
-        assert!(
-            !supports_version(future)
-        );
+        assert!(!supports_version(future));
 
-        assert!(
-            OpenQasmHardwareAdapterConfig::for_version(
-                future
-            )
-            .is_err()
-        );
+        assert!(OpenQasmHardwareAdapterConfig::for_version(future).is_err());
     }
 
     #[test]
     fn unsupported_major_version_is_rejected() {
-        let future =
-            FormatVersion::new(4, 0, 0);
+        let future = FormatVersion::new(4, 0, 0);
 
-        assert!(
-            validate_supported_version(future)
-                .is_err()
-        );
+        assert!(validate_supported_version(future).is_err());
     }
 
     #[test]
     fn zero_output_limit_is_rejected() {
-        let config =
-            OpenQasmHardwareAdapterConfig::production()
-                .with_max_program_bytes(0);
+        let config = OpenQasmHardwareAdapterConfig::production().with_max_program_bytes(0);
 
-        assert!(
-            OpenQasmHardwareAdapter::new(config)
-                .is_err()
-        );
+        assert!(OpenQasmHardwareAdapter::new(config).is_err());
     }
 
     #[test]
     fn gate_circuit_is_supported() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::GateCircuit
-                )
-                .is_ok()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::GateCircuit)
+            .is_ok());
     }
 
     #[test]
     fn dynamic_circuit_is_supported_by_format_boundary() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::DynamicCircuit
-                )
-                .is_ok()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::DynamicCircuit)
+            .is_ok());
     }
 
     #[test]
     fn sampling_is_supported_by_format_boundary() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::Sampling
-                )
-                .is_ok()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::Sampling)
+            .is_ok());
     }
 
     #[test]
     fn pulse_is_not_misrepresented_as_circuit_execution() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let error =
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::PulseProgram,
-                )
-                .expect_err(
-                    "pulse must use a dedicated pulse adapter",
-                );
+        let error = adapter
+            .validate_workload_kind(QuantumWorkloadKind::PulseProgram)
+            .expect_err("pulse must use a dedicated pulse adapter");
 
-        assert_eq!(
-            error.code(),
-            CODE_UNSUPPORTED_WORKLOAD
-        );
+        assert_eq!(error.code(), CODE_UNSUPPORTED_WORKLOAD);
     }
 
     #[test]
     fn analog_is_not_misrepresented_as_circuit_execution() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::AnalogProgram,
-                )
-                .is_err()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::AnalogProgram,)
+            .is_err());
     }
 
     #[test]
     fn annealing_is_not_misrepresented_as_circuit_execution() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::AnnealingProblem,
-                )
-                .is_err()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::AnnealingProblem,)
+            .is_err());
     }
 
     #[test]
     fn logical_execution_requires_logical_adapter() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        assert!(
-            adapter
-                .validate_workload_kind(
-                    QuantumWorkloadKind::LogicalProgram,
-                )
-                .is_err()
-        );
+        assert!(adapter
+            .validate_workload_kind(QuantumWorkloadKind::LogicalProgram,)
+            .is_err());
     }
 
     #[test]
     fn metadata_is_stable_and_secret_free() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let metadata =
-            adapter.metadata();
+        let metadata = adapter.metadata();
 
-        assert_eq!(
-            metadata.adapter_id,
-            OPENQASM_HARDWARE_ADAPTER_ID
-        );
+        assert_eq!(metadata.adapter_id, OPENQASM_HARDWARE_ADAPTER_ID);
 
-        assert_eq!(
-            metadata.adapter_version,
-            OPENQASM_HARDWARE_ADAPTER_VERSION
-        );
+        assert_eq!(metadata.adapter_version, OPENQASM_HARDWARE_ADAPTER_VERSION);
 
-        assert_eq!(
-            metadata.format_id,
-            OPENQASM_FORMAT_ID
-        );
+        assert_eq!(metadata.format_id, OPENQASM_FORMAT_ID);
 
-        assert_eq!(
-            metadata.program_format,
-            OPENQASM_PROGRAM_FORMAT
-        );
+        assert_eq!(metadata.program_format, OPENQASM_PROGRAM_FORMAT);
 
-        assert_eq!(
-            metadata.media_type,
-            OPENQASM_MEDIA_TYPE
-        );
+        assert_eq!(metadata.media_type, OPENQASM_MEDIA_TYPE);
 
-        assert_eq!(
-            metadata.version,
-            OPENQASM_3_1
-        );
+        assert_eq!(metadata.version, OPENQASM_3_1);
 
-        assert!(
-            metadata.max_program_bytes > 0
-        );
+        assert!(metadata.max_program_bytes > 0);
     }
 
     #[test]
     fn program_format_identifier_is_stable() {
-        assert_eq!(
-            program_format_id(),
-            "openqasm-3"
-        );
+        assert_eq!(program_format_id(), "openqasm-3");
     }
 
     #[test]
     fn supported_versions_are_explicit() {
-        assert!(
-            supports_version(OPENQASM_3_0)
-        );
+        assert!(supports_version(OPENQASM_3_0));
 
-        assert!(
-            supports_version(OPENQASM_3_1)
-        );
+        assert!(supports_version(OPENQASM_3_1));
 
-        assert!(
-            !supports_version(
-                FormatVersion::new(3, 2, 0)
-            )
-        );
+        assert!(!supports_version(FormatVersion::new(3, 2, 0)));
 
-        assert!(
-            !supports_version(
-                FormatVersion::new(4, 0, 0)
-            )
-        );
+        assert!(!supports_version(FormatVersion::new(4, 0, 0)));
     }
 
     #[test]
     fn bounded_message_preserves_short_messages() {
         let message = "safe diagnostic";
 
-        assert_eq!(
-            bounded_message(message),
-            message
-        );
+        assert_eq!(bounded_message(message), message);
     }
 
     #[test]
     fn bounded_message_limits_large_messages() {
-        let message =
-            "x".repeat(MAX_METADATA_VALUE_BYTES + 100);
+        let message = "x".repeat(MAX_METADATA_VALUE_BYTES + 100);
 
-        let bounded =
-            bounded_message(&message);
+        let bounded = bounded_message(&message);
 
-        assert!(
-            bounded.len()
-                <= MAX_METADATA_VALUE_BYTES + 3
-        );
+        assert!(bounded.len() <= MAX_METADATA_VALUE_BYTES + 3);
 
-        assert!(
-            bounded.ends_with("...")
-        );
+        assert!(bounded.ends_with("..."));
     }
 
     #[test]
     fn adapter_debug_does_not_contain_program_payload() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let debug =
-            format!("{adapter:?}");
+        let debug = format!("{adapter:?}");
 
-        assert!(
-            debug.contains(
-                "OpenQasmHardwareAdapter"
-            )
-        );
+        assert!(debug.contains("OpenQasmHardwareAdapter"));
 
-        assert!(
-            !debug.contains(
-                "OPENQASM"
-            )
-        );
+        assert!(!debug.contains("OPENQASM"));
     }
 
     #[test]
     fn production_config_is_valid() {
-        let config =
-            OpenQasmHardwareAdapterConfig::production();
+        let config = OpenQasmHardwareAdapterConfig::production();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
 
-        assert!(
-            config.max_program_bytes()
-                <= DEFAULT_MAX_PROGRAM_BYTES
-        );
+        assert!(config.max_program_bytes() <= DEFAULT_MAX_PROGRAM_BYTES);
     }
 
     #[test]
     fn adapter_can_be_constructed_for_a_valid_circuit_boundary() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let circuit =
-            test_circuit();
+        let circuit = test_circuit();
 
         /*
          * The canonical exporter owns actual Quantum IR representability.
          * This test intentionally does not assume that an empty circuit has
          * a provider-executable measurement/result contract.
          */
-        let result =
-            adapter.encode(&circuit);
+        let result = adapter.encode(&circuit);
 
         /*
          * Either outcome is valid at this layer:
@@ -1462,141 +1249,109 @@ mod tests {
          *   to the canonical exporter rather than silently invented here.
          */
         if let Ok(program) = result {
-            assert_eq!(
-                program.format(),
-                OPENQASM_PROGRAM_FORMAT
-            );
+            assert_eq!(program.format(), OPENQASM_PROGRAM_FORMAT);
 
-            assert!(
-                !program.is_empty()
-            );
+            assert!(!program.is_empty());
 
-            assert!(
-                program.len()
-                    <= DEFAULT_MAX_PROGRAM_BYTES
-            );
+            assert!(program.len() <= DEFAULT_MAX_PROGRAM_BYTES);
         }
     }
 
     #[test]
     fn adapter_does_not_accept_an_unbounded_requested_output() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let circuit =
-            test_circuit();
+        let circuit = test_circuit();
 
-        let options =
-            ExportOptions::new()
-                .with_max_output_bytes(
-                    DEFAULT_MAX_PROGRAM_BYTES,
-                )
-                .with_requested_version(
-                    OPENQASM_3_1,
-                )
-                .with_requested_version(
-                    OPENQASM_3_1,
-                );
+        let options = ExportOptions::new()
+            .with_max_output_bytes(DEFAULT_MAX_PROGRAM_BYTES)
+            .with_requested_version(OPENQASM_3_1)
+            .with_requested_version(OPENQASM_3_1);
 
-        let result =
-            adapter.encode_with_options(
-                &circuit,
-                options,
-            );
+        let result = adapter.encode_with_options(&circuit, options);
 
         /*
          * The assertion is deliberately limited to the invariant that a
          * successful artifact can never exceed the configured bound.
          */
         if let Ok(program) = result {
-            assert!(
-                program.len()
-                    <= DEFAULT_MAX_PROGRAM_BYTES
-            );
+            assert!(program.len() <= DEFAULT_MAX_PROGRAM_BYTES);
         }
     }
 
     #[test]
     fn exact_version_policy_rejects_mismatched_requests() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let circuit =
-            test_circuit();
+        let circuit = test_circuit();
 
-        let options =
-            ExportOptions::new()
-                .with_requested_version(
-                    OPENQASM_3_0,
-                );
+        let options = ExportOptions::new().with_requested_version(OPENQASM_3_0);
 
-        let result =
-            adapter.encode_with_options(
-                &circuit,
-                options,
+        let result = adapter.encode_with_options(&circuit, options);
+
+        assert!(matches!(
+            result,
+            Err(OpenQasmHardwareAdapterError::UnsupportedVersion {
+                version: OPENQASM_3_0,
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn relaxed_version_policy_accepts_same_major_requests() {
+        let adapter = OpenQasmHardwareAdapter::new(
+            OpenQasmHardwareAdapterConfig::production().with_exact_version(false),
+        )
+        .expect("adapter must construct");
+
+        let options = ExportOptions::new().with_requested_version(OPENQASM_3_0);
+
+        let program = adapter
+            .encode_with_options(&test_circuit(), options)
+            .expect("a 3.0 request is compatible with a 3.1 exporter when not exact");
+
+        assert!(!program.is_empty());
+    }
+
+    #[test]
+    fn out_of_range_program_limit_is_an_invalid_configuration() {
+        for limit in [0, DEFAULT_MAX_PROGRAM_BYTES + 1] {
+            let result = OpenQasmHardwareAdapter::new(
+                OpenQasmHardwareAdapterConfig::production().with_max_program_bytes(limit),
             );
 
-        assert!(
-            matches!(
+            assert!(matches!(
                 result,
-                Err(
-                    OpenQasmHardwareAdapterError::UnsupportedVersion {
-                        version: OPENQASM_3_0,
-                        ..
-                    }
-                )
-            )
-        );
+                Err(OpenQasmHardwareAdapterError::InvalidConfiguration { .. })
+            ));
+        }
     }
 
     #[test]
     fn same_version_request_is_accepted() {
-        let adapter =
-            OpenQasmHardwareAdapter::production()
-                .expect("adapter must construct");
+        let adapter = OpenQasmHardwareAdapter::production().expect("adapter must construct");
 
-        let circuit =
-            test_circuit();
+        let circuit = test_circuit();
 
-        let options =
-            ExportOptions::new()
-                .with_requested_version(
-                    OPENQASM_3_1,
-                )
-                .with_max_output_bytes(
-                    DEFAULT_MAX_PROGRAM_BYTES,
-                );
+        let options = ExportOptions::new()
+            .with_requested_version(OPENQASM_3_1)
+            .with_max_output_bytes(DEFAULT_MAX_PROGRAM_BYTES);
 
-        let result =
-            adapter.encode_with_options(
-                &circuit,
-                options,
-            );
+        let result = adapter.encode_with_options(&circuit, options);
 
         if let Ok(program) = result {
-            assert_eq!(
-                program.format(),
-                OPENQASM_PROGRAM_FORMAT
-            );
+            assert_eq!(program.format(), OPENQASM_PROGRAM_FORMAT);
         }
     }
 
     #[test]
     fn safe_frontend_error_is_bounded() {
-        let long =
-            "x".repeat(
-                MAX_METADATA_VALUE_BYTES + 512
-            );
+        let long = "x".repeat(MAX_METADATA_VALUE_BYTES + 512);
 
-        let bounded =
-            safe_frontend_error(&long);
+        let bounded = safe_frontend_error(&long);
 
-        assert!(
-            bounded.len()
-                <= MAX_METADATA_VALUE_BYTES + 3
-        );
+        assert!(bounded.len() <= MAX_METADATA_VALUE_BYTES + 3);
     }
 
     #[test]
@@ -1606,14 +1361,8 @@ mod tests {
          * the actual 3.0/3.1 revision remains carried by the serialized
          * OpenQASM header and adapter metadata.
          */
-        assert_eq!(
-            OPENQASM_PROGRAM_FORMAT,
-            "openqasm-3"
-        );
+        assert_eq!(OPENQASM_PROGRAM_FORMAT, "openqasm-3");
 
-        assert_ne!(
-            OPENQASM_PROGRAM_FORMAT,
-            "openqasm-3.1"
-        );
+        assert_ne!(OPENQASM_PROGRAM_FORMAT, "openqasm-3.1");
     }
 }

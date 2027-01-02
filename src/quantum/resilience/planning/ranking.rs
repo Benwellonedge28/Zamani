@@ -9,33 +9,35 @@
 //!
 //! Architectural position:
 //!
-//!     Detection
-//!         |
-//!         v
-//!     Diagnosis
-//!         |
-//!         v
-//!     Policy
-//!         |
-//!         v
-//!     Planner
-//!         |
-//!         +--> action.rs
-//!         +--> feasibility.rs
-//!         +--> cost.rs
-//!         +--> plan.rs
-//!         |
-//!         v
-//!     ranking.rs
-//!         |
-//!         v
-//!     selected RecoveryPlan
-//!         |
-//!         v
-//!     adaptation / recovery / mitigation
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! Detection
+//!     |
+//!     v
+//! Diagnosis
+//!     |
+//!     v
+//! Policy
+//!     |
+//!     v
+//! Planner
+//!     |
+//!     +--> action.rs
+//!     +--> feasibility.rs
+//!     +--> cost.rs
+//!     +--> plan.rs
+//!     |
+//!     v
+//! ranking.rs
+//!     |
+//!     v
+//! selected RecoveryPlan
+//!     |
+//!     v
+//! adaptation / recovery / mitigation
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Responsibility
@@ -43,8 +45,10 @@
 //!
 //! This module answers:
 //!
-//!     "Given already-generated candidate plans and their normalized evidence,
-//!      which candidates are preferable under the supplied ranking policy?"
+//! ```text
+//! "Given already-generated candidate plans and their normalized evidence,
+//!  which candidates are preferable under the supplied ranking policy?"
+//! ```
 //!
 //! This module does NOT:
 //!
@@ -101,12 +105,14 @@
 //!
 //! A ranking invocation can operate on candidates representing:
 //!
-//!     one-qubit execution
-//!     small QPU
-//!     large QPU
-//!     logical fault-tolerant machine
-//!     heterogeneous backend fleet
-//!     distributed quantum system
+//! ```text
+//! one-qubit execution
+//! small QPU
+//! large QPU
+//! logical fault-tolerant machine
+//! heterogeneous backend fleet
+//! distributed quantum system
+//! ```
 //!
 //! without changing the ranking algorithm.
 //!
@@ -123,11 +129,15 @@
 //! Ranking normally does not need to inspect individual qubits. If an adapter
 //! needs quantum-resource identity, it MUST use the canonical repository types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where exposed by the repository contract:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file deliberately does not define another QubitId.
 //!
@@ -196,11 +206,13 @@
 //!
 //! Ordering is established using:
 //!
-//!     1. feasibility class;
-//!     2. policy-selected objective score;
-//!     3. protective priority where configured;
-//!     4. confidence/risk evidence where configured;
-//!     5. stable candidate identity.
+//! ```text
+//! 1. feasibility class;
+//! 2. policy-selected objective score;
+//! 3. protective priority where configured;
+//! 4. confidence/risk evidence where configured;
+//! 5. stable candidate identity.
+//! ```
 //!
 //! The final candidate identity comparison is mandatory so that two otherwise
 //! identical candidates never depend on input order.
@@ -217,9 +229,11 @@
 //!
 //! This gives deterministic ordering and avoids:
 //!
-//!     NaN
-//!     +infinity
-//!     -infinity
+//! ```text
+//! NaN
+//! +infinity
+//! -infinity
+//! ```
 //!
 //! The fixed-point precision is a representation choice, NOT a quantum-machine
 //! limit.
@@ -242,11 +256,13 @@
 //!
 //! Execution must still pass:
 //!
-//!     policy
-//!     + authorization
-//!     + feasibility
-//!     + execution-time preconditions
-//!     + semantic verification
+//! ```text
+//! policy
+//! + authorization
+//! + feasibility
+//! + execution-time preconditions
+//! + semantic verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! Rust compatibility
@@ -254,12 +270,14 @@
 //!
 //! Compatible with:
 //!
-//!     Rust 1.97
-//!     Rust 1.97.1
-//!     Rust 2021
-//!     stable Rust
-//!     no nightly features
-//!     no unsafe code
+//! ```text
+//! Rust 1.97
+//! Rust 1.97.1
+//! Rust 2021
+//! stable Rust
+//! no nightly features
+//! no unsafe code
+//! ```
 //!
 //! =============================================================================
 
@@ -276,8 +294,7 @@ use core::num::NonZeroUsize;
 // =============================================================================
 
 /// Stable schema identifier for resilience ranking.
-pub const RANKING_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.planning.ranking";
+pub const RANKING_SCHEMA_ID: &str = "zamani.quantum.resilience.planning.ranking";
 
 /// Semantic schema version.
 pub const RANKING_SCHEMA_VERSION: u16 = 1;
@@ -296,7 +313,9 @@ pub const SCORE_SCALE: i128 = 1_000_000;
 ///
 /// The represented value is:
 ///
-///     units / 1_000_000
+/// ```text
+/// units / 1_000_000
+/// ```
 ///
 /// This type is intentionally independent of hardware size and provider.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
@@ -309,9 +328,7 @@ impl FixedScore {
     pub const ZERO: Self = Self { units: 0 };
 
     /// One.
-    pub const ONE: Self = Self {
-        units: SCORE_SCALE,
-    };
+    pub const ONE: Self = Self { units: SCORE_SCALE };
 
     /// Creates a score from an integer.
     ///
@@ -498,9 +515,7 @@ impl RankingObjective {
     pub const fn maximize(self) -> bool {
         matches!(
             self,
-            Self::Confidence
-                | Self::Safety
-                | Self::SemanticPreservation
+            Self::Confidence | Self::Safety | Self::SemanticPreservation
         )
     }
 }
@@ -558,6 +573,10 @@ pub struct CandidateId(String);
 
 impl CandidateId {
     /// Creates a candidate identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: candidate identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, RankingError> {
         let value = value.into();
 
@@ -593,11 +612,13 @@ impl fmt::Display for CandidateId {
 ///
 /// The planner may derive these values from:
 ///
-///     planning/cost.rs
-///     planning/feasibility.rs
-///     policy/*
-///     history/*
-///     verification/*
+/// ```text
+/// planning/cost.rs
+/// planning/feasibility.rs
+/// policy/*
+/// history/*
+/// verification/*
+/// ```
 ///
 /// The ranking layer does not reinterpret missing values as successful
 /// execution.
@@ -670,13 +691,9 @@ impl RankingMetrics {
             RankingObjective::Mitigation => self.mitigation,
             RankingObjective::Migration => self.migration,
             RankingObjective::Verification => self.verification,
-            RankingObjective::AdaptationComplexity => {
-                self.adaptation_complexity
-            }
+            RankingObjective::AdaptationComplexity => self.adaptation_complexity,
             RankingObjective::Safety => self.safety,
-            RankingObjective::SemanticPreservation => {
-                self.semantic_preservation
-            }
+            RankingObjective::SemanticPreservation => self.semantic_preservation,
         }
     }
 }
@@ -711,7 +728,8 @@ pub struct RankingCandidate {
 
 impl RankingCandidate {
     /// Creates a candidate.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         id: CandidateId,
         feasibility: FeasibilityClass,
         metrics: RankingMetrics,
@@ -731,7 +749,7 @@ impl RankingCandidate {
 
     /// Returns the stable candidate identifier.
     #[must_use]
-    pub fn id(&self) -> &CandidateId {
+    pub const fn id(&self) -> &CandidateId {
         &self.id
     }
 
@@ -888,7 +906,7 @@ impl RankingLimits {
         }
     }
 
-    fn validate(self) -> Result<Self, RankingError> {
+    const fn validate(self) -> Result<Self, RankingError> {
         if let Some(limit) = self.max_candidates {
             if limit.get() == 0 {
                 return Err(RankingError::InvalidLimit);
@@ -936,6 +954,10 @@ pub struct RankingPolicy {
 
 impl RankingPolicy {
     /// Creates a policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: no objectives were supplied; or when `validate_objectives` fails.
     pub fn new(
         mode: RankingMode,
         feasibility: FeasibilityPolicy,
@@ -960,6 +982,10 @@ impl RankingPolicy {
     /// Returns a strict safety-oriented weighted policy.
     ///
     /// This is a policy constructor, not a hardware-specific default.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] when the input violates this function's preconditions.
     pub fn strict_safety() -> Result<Self, RankingError> {
         Self::new(
             RankingMode::FeasibilityFirst,
@@ -990,9 +1016,7 @@ impl RankingPolicy {
     }
 
     /// Validates objective configuration.
-    fn validate_objectives(
-        objectives: &[ObjectiveWeight],
-    ) -> Result<(), RankingError> {
+    fn validate_objectives(objectives: &[ObjectiveWeight]) -> Result<(), RankingError> {
         for (index, objective) in objectives.iter().enumerate() {
             if objective.weight.is_negative() {
                 return Err(RankingError::NegativeWeight { index });
@@ -1003,6 +1027,10 @@ impl RankingPolicy {
     }
 
     /// Validates the entire policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: no objectives were supplied; or when `validate_objectives` or `validate` fails.
     pub fn validate(&self) -> Result<(), RankingError> {
         if self.objectives.is_empty() {
             return Err(RankingError::NoObjectives);
@@ -1062,7 +1090,7 @@ pub struct CandidateScore {
 }
 
 impl CandidateScore {
-    fn invalid_metric(&self) -> bool {
+    const fn invalid_metric(&self) -> bool {
         self.has_unknown_metric
     }
 }
@@ -1110,13 +1138,13 @@ impl RankingResult {
 
     /// Returns whether no candidate survived ranking.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
     /// Returns the number of retained candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.candidates.len()
     }
 }
@@ -1183,18 +1211,14 @@ impl fmt::Display for RankingError {
             Self::NegativeWeight { index } => {
                 write!(formatter, "ranking objective {index} has a negative weight")
             }
-            Self::InvalidLimit => {
-                formatter.write_str("ranking limit must be non-zero")
-            }
+            Self::InvalidLimit => formatter.write_str("ranking limit must be non-zero"),
             Self::CandidateLimitExceeded { actual, maximum } => {
                 write!(
                     formatter,
                     "ranking candidate limit exceeded: {actual} > {maximum}"
                 )
             }
-            Self::ScoreOverflow => {
-                formatter.write_str("ranking score arithmetic overflowed")
-            }
+            Self::ScoreOverflow => formatter.write_str("ranking score arithmetic overflowed"),
             Self::MissingMetric {
                 candidate,
                 objective,
@@ -1208,9 +1232,7 @@ impl fmt::Display for RankingError {
             Self::NoRankableCandidates => {
                 formatter.write_str("no rankable recovery-plan candidates remain")
             }
-            Self::InvalidPolicy => {
-                formatter.write_str("ranking policy is internally inconsistent")
-            }
+            Self::InvalidPolicy => formatter.write_str("ranking policy is internally inconsistent"),
         }
     }
 }
@@ -1232,6 +1254,10 @@ pub struct RankingEngine {
 
 impl RankingEngine {
     /// Creates a ranking engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] when `validate` fails.
     pub fn new(policy: RankingPolicy) -> Result<Self, RankingError> {
         policy.validate()?;
 
@@ -1240,7 +1266,7 @@ impl RankingEngine {
 
     /// Returns the ranking policy.
     #[must_use]
-    pub fn policy(&self) -> &RankingPolicy {
+    pub const fn policy(&self) -> &RankingPolicy {
         &self.policy
     }
 
@@ -1248,15 +1274,18 @@ impl RankingEngine {
     ///
     /// Complexity:
     ///
-    ///     O(n log n)
+    /// ```text
+    /// O(n log n)
+    /// ```
     ///
     /// where `n` is the number of supplied candidates.
     ///
     /// The complexity depends on candidate count, NOT qubit count.
-    pub fn rank<I>(
-        &self,
-        candidates: I,
-    ) -> Result<RankingResult, RankingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RankingError`] in these cases: candidate count exceeded the caller-supplied limit; score arithmetic overflowed; no rankable candidates remained; or when `score_candidate` fails.
+    pub fn rank<I>(&self, candidates: I) -> Result<RankingResult, RankingError>
     where
         I: IntoIterator<Item = RankingCandidate>,
     {
@@ -1292,12 +1321,7 @@ impl RankingEngine {
                     .policy
                     .objectives
                     .iter()
-                    .any(|objective| {
-                        matches!(
-                            objective.missing,
-                            MissingMetricPolicy::Reject
-                        )
-                    })
+                    .any(|objective| matches!(objective.missing, MissingMetricPolicy::Reject))
             {
                 rejected_count = rejected_count
                     .checked_add(1)
@@ -1323,8 +1347,7 @@ impl RankingEngine {
             .policy
             .limits
             .max_results
-            .map(NonZeroUsize::get)
-            .unwrap_or(scored.len());
+            .map_or(scored.len(), NonZeroUsize::get);
 
         let retained = scored.len().min(max_results);
 
@@ -1350,13 +1373,15 @@ impl RankingEngine {
     // Feasibility
     // -------------------------------------------------------------------------
 
-    fn include_by_feasibility(&self, feasibility: FeasibilityClass) -> bool {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn include_by_feasibility(&self, feasibility: FeasibilityClass) -> bool {
         match self.policy.feasibility {
             FeasibilityPolicy::FeasibleOnly => feasibility.is_feasible(),
 
-            FeasibilityPolicy::FeasibleThenUnknown => {
-                !feasibility.is_infeasible()
-            }
+            FeasibilityPolicy::FeasibleThenUnknown => !feasibility.is_infeasible(),
 
             FeasibilityPolicy::IncludeInfeasible => true,
 
@@ -1364,10 +1389,11 @@ impl RankingEngine {
         }
     }
 
-    fn feasibility_order(
-        &self,
-        feasibility: FeasibilityClass,
-    ) -> u8 {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    const fn feasibility_order(&self, feasibility: FeasibilityClass) -> u8 {
         match self.policy.feasibility {
             FeasibilityPolicy::FeasibleOnly => match feasibility {
                 FeasibilityClass::Feasible => 0,
@@ -1395,12 +1421,19 @@ impl RankingEngine {
     // Scoring
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    #[allow(
+        clippy::single_match_else,
+        reason = "the two arms carry different amounts of logic and read best as a match"
+    )]
     fn score_candidate(
         &self,
         candidate: &RankingCandidate,
     ) -> Result<CandidateScore, RankingError> {
-        let mut components =
-            Vec::with_capacity(self.policy.objectives.len());
+        let mut components = Vec::with_capacity(self.policy.objectives.len());
 
         let mut total = Some(FixedScore::ZERO);
         let mut has_unknown_metric = false;
@@ -1416,9 +1449,10 @@ impl RankingEngine {
                         // Lower is better. Convert the metric into a
                         // higher-is-better score by negating it.
                         FixedScore::from_scaled_units(
-                            value.scaled_units().checked_neg().ok_or(
-                                RankingError::ScoreOverflow,
-                            )?,
+                            value
+                                .scaled_units()
+                                .checked_neg()
+                                .ok_or(RankingError::ScoreOverflow)?,
                         )
                     };
 
@@ -1436,9 +1470,7 @@ impl RankingEngine {
 
                         MissingMetricPolicy::UnknownAfterKnown => None,
 
-                        MissingMetricPolicy::Neutral => {
-                            Some(FixedScore::ZERO)
-                        }
+                        MissingMetricPolicy::Neutral => Some(FixedScore::ZERO),
                     }
                 }
             };
@@ -1475,10 +1507,7 @@ impl RankingEngine {
     // Pareto
     // -------------------------------------------------------------------------
 
-    fn mark_pareto_dominance(
-        &self,
-        candidates: &mut [(RankingCandidate, CandidateScore)],
-    ) {
+    fn mark_pareto_dominance(&self, candidates: &mut [(RankingCandidate, CandidateScore)]) {
         for index in 0..candidates.len() {
             let mut dominated = false;
 
@@ -1487,10 +1516,7 @@ impl RankingEngine {
                     continue;
                 }
 
-                if self.dominates(
-                    &candidates[other_index].0,
-                    &candidates[index].0,
-                ) {
+                if self.dominates(&candidates[other_index].0, &candidates[index].0) {
                     dominated = true;
                     break;
                 }
@@ -1500,20 +1526,14 @@ impl RankingEngine {
         }
     }
 
-    fn dominates(
-        &self,
-        left: &RankingCandidate,
-        right: &RankingCandidate,
-    ) -> bool {
+    fn dominates(&self, left: &RankingCandidate, right: &RankingCandidate) -> bool {
         let mut strictly_better = false;
 
         for objective in &self.policy.objectives {
             let left_metric = left.metrics().get(objective.objective);
             let right_metric = right.metrics().get(objective.objective);
 
-            let (Some(left_value), Some(right_value)) =
-                (left_metric, right_metric)
-            else {
+            let (Some(left_value), Some(right_value)) = (left_metric, right_metric) else {
                 continue;
             };
 
@@ -1544,18 +1564,12 @@ impl RankingEngine {
         left: &(RankingCandidate, CandidateScore),
         right: &(RankingCandidate, CandidateScore),
     ) -> Ordering {
-        if !matches!(
-            self.policy.feasibility,
-            FeasibilityPolicy::ObjectiveOnly
-        ) {
-            let left_feasibility =
-                self.feasibility_order(left.0.feasibility());
+        if !matches!(self.policy.feasibility, FeasibilityPolicy::ObjectiveOnly) {
+            let left_feasibility = self.feasibility_order(left.0.feasibility());
 
-            let right_feasibility =
-                self.feasibility_order(right.0.feasibility());
+            let right_feasibility = self.feasibility_order(right.0.feasibility());
 
-            let feasibility_order =
-                left_feasibility.cmp(&right_feasibility);
+            let feasibility_order = left_feasibility.cmp(&right_feasibility);
 
             if feasibility_order != Ordering::Equal {
                 return feasibility_order;
@@ -1563,8 +1577,7 @@ impl RankingEngine {
         }
 
         match self.policy.mode {
-            RankingMode::Weighted
-            | RankingMode::FeasibilityFirst => {
+            RankingMode::Weighted | RankingMode::FeasibilityFirst => {
                 let weighted = self.compare_total_score(left, right);
 
                 if weighted != Ordering::Equal {
@@ -1573,8 +1586,7 @@ impl RankingEngine {
             }
 
             RankingMode::Lexicographic => {
-                let lexicographic =
-                    self.compare_lexicographic(left, right);
+                let lexicographic = self.compare_lexicographic(left, right);
 
                 if lexicographic != Ordering::Equal {
                     return lexicographic;
@@ -1600,8 +1612,7 @@ impl RankingEngine {
         }
 
         if self.policy.prioritize_protective {
-            let protective_order =
-                right.0.protective().cmp(&left.0.protective());
+            let protective_order = right.0.protective().cmp(&left.0.protective());
 
             if protective_order != Ordering::Equal {
                 return protective_order;
@@ -1609,8 +1620,7 @@ impl RankingEngine {
         }
 
         if self.policy.use_priority {
-            let priority_order =
-                right.0.priority().cmp(&left.0.priority());
+            let priority_order = right.0.priority().cmp(&left.0.priority());
 
             if priority_order != Ordering::Equal {
                 return priority_order;
@@ -1619,8 +1629,7 @@ impl RankingEngine {
 
         // Fewer actions is preferred as a deterministic, provider-neutral
         // complexity tie-breaker.
-        let action_count_order =
-            left.0.action_count().cmp(&right.0.action_count());
+        let action_count_order = left.0.action_count().cmp(&right.0.action_count());
 
         if action_count_order != Ordering::Equal {
             return action_count_order;
@@ -1630,15 +1639,17 @@ impl RankingEngine {
         left.0.id().cmp(right.0.id())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_total_score(
         &self,
         left: &(RankingCandidate, CandidateScore),
         right: &(RankingCandidate, CandidateScore),
     ) -> Ordering {
         match (left.1.total, right.1.total) {
-            (Some(left_score), Some(right_score)) => {
-                right_score.cmp(&left_score)
-            }
+            (Some(left_score), Some(right_score)) => right_score.cmp(&left_score),
 
             (Some(_), None) => Ordering::Less,
 
@@ -1654,28 +1665,25 @@ impl RankingEngine {
         right: &(RankingCandidate, CandidateScore),
     ) -> Ordering {
         for objective in &self.policy.objectives {
-            let left_metric =
-                left.0.metrics().get(objective.objective);
+            let left_metric = left.0.metrics().get(objective.objective);
 
-            let right_metric =
-                right.0.metrics().get(objective.objective);
+            let right_metric = right.0.metrics().get(objective.objective);
 
-            let comparison =
-                match (left_metric, right_metric) {
-                    (Some(left_value), Some(right_value)) => {
-                        if objective.objective.maximize() {
-                            right_value.cmp(&left_value)
-                        } else {
-                            left_value.cmp(&right_value)
-                        }
+            let comparison = match (left_metric, right_metric) {
+                (Some(left_value), Some(right_value)) => {
+                    if objective.objective.maximize() {
+                        right_value.cmp(&left_value)
+                    } else {
+                        left_value.cmp(&right_value)
                     }
+                }
 
-                    (Some(_), None) => Ordering::Less,
+                (Some(_), None) => Ordering::Less,
 
-                    (None, Some(_)) => Ordering::Greater,
+                (None, Some(_)) => Ordering::Greater,
 
-                    (None, None) => Ordering::Equal,
-                };
+                (None, None) => Ordering::Equal,
+            };
 
             if comparison != Ordering::Equal {
                 return comparison;
@@ -1691,10 +1699,11 @@ impl RankingEngine {
 // =============================================================================
 
 /// Rank candidates with a supplied policy.
-pub fn rank<I>(
-    candidates: I,
-    policy: RankingPolicy,
-) -> Result<RankingResult, RankingError>
+///
+/// # Errors
+///
+/// Returns a [`RankingError`] when the input violates this function's preconditions.
+pub fn rank<I>(candidates: I, policy: RankingPolicy) -> Result<RankingResult, RankingError>
 where
     I: IntoIterator<Item = RankingCandidate>,
 {
@@ -1715,11 +1724,9 @@ mod tests {
         confidence: i128,
         time: i128,
     ) -> RankingCandidate {
-        let confidence =
-            FixedScore::from_integer(confidence).expect("test score");
+        let confidence = FixedScore::from_integer(confidence).expect("test score");
 
-        let time =
-            FixedScore::from_integer(time).expect("test score");
+        let time = FixedScore::from_integer(time).expect("test score");
 
         RankingCandidate::new(
             CandidateId::new(id).expect("test id"),
@@ -1757,30 +1764,15 @@ mod tests {
 
     #[test]
     fn deterministic_ordering() {
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
-        let a = candidate(
-            "a",
-            FeasibilityClass::Feasible,
-            9,
-            2,
-        );
+        let a = candidate("a", FeasibilityClass::Feasible, 9, 2);
 
-        let b = candidate(
-            "b",
-            FeasibilityClass::Feasible,
-            8,
-            2,
-        );
+        let b = candidate("b", FeasibilityClass::Feasible, 8, 2);
 
-        let first = engine
-            .rank(vec![a.clone(), b.clone()])
-            .expect("ranking");
+        let first = engine.rank(vec![a.clone(), b.clone()]).expect("ranking");
 
-        let second = engine
-            .rank(vec![b, a])
-            .expect("ranking");
+        let second = engine.rank(vec![b, a]).expect("ranking");
 
         assert_eq!(
             first.candidates[0].candidate.id(),
@@ -1790,91 +1782,43 @@ mod tests {
 
     #[test]
     fn feasible_candidates_precede_unknown() {
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
-        let unknown = candidate(
-            "unknown",
-            FeasibilityClass::Unknown,
-            100,
-            1,
-        );
+        let unknown = candidate("unknown", FeasibilityClass::Unknown, 100, 1);
 
-        let feasible = candidate(
-            "feasible",
-            FeasibilityClass::Feasible,
-            1,
-            100,
-        );
+        let feasible = candidate("feasible", FeasibilityClass::Feasible, 1, 100);
 
-        let result = engine
-            .rank(vec![unknown, feasible])
-            .expect("ranking");
+        let result = engine.rank(vec![unknown, feasible]).expect("ranking");
 
-        assert_eq!(
-            result.candidates[0].candidate.id().as_str(),
-            "feasible"
-        );
+        assert_eq!(result.candidates[0].candidate.id().as_str(), "feasible");
     }
 
     #[test]
     fn lower_time_is_better() {
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
-        let fast = candidate(
-            "fast",
-            FeasibilityClass::Feasible,
-            5,
-            1,
-        );
+        let fast = candidate("fast", FeasibilityClass::Feasible, 5, 1);
 
-        let slow = candidate(
-            "slow",
-            FeasibilityClass::Feasible,
-            5,
-            10,
-        );
+        let slow = candidate("slow", FeasibilityClass::Feasible, 5, 10);
 
-        let result = engine
-            .rank(vec![slow, fast])
-            .expect("ranking");
+        let result = engine.rank(vec![slow, fast]).expect("ranking");
 
-        assert_eq!(
-            result.candidates[0].candidate.id().as_str(),
-            "fast"
-        );
+        assert_eq!(result.candidates[0].candidate.id().as_str(), "fast");
     }
 
     #[test]
     fn protective_candidate_breaks_equal_score() {
-        let mut left = candidate(
-            "left",
-            FeasibilityClass::Feasible,
-            5,
-            5,
-        );
+        let mut left = candidate("left", FeasibilityClass::Feasible, 5, 5);
 
-        let right = candidate(
-            "right",
-            FeasibilityClass::Feasible,
-            5,
-            5,
-        );
+        let right = candidate("right", FeasibilityClass::Feasible, 5, 5);
 
         left.protective = true;
 
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
-        let result = engine
-            .rank(vec![right, left])
-            .expect("ranking");
+        let result = engine.rank(vec![right, left]).expect("ranking");
 
-        assert_eq!(
-            result.candidates[0].candidate.id().as_str(),
-            "left"
-        );
+        assert_eq!(result.candidates[0].candidate.id().as_str(), "left");
     }
 
     #[test]
@@ -1886,8 +1830,7 @@ mod tests {
             max_results: None,
         };
 
-        let engine =
-            RankingEngine::new(policy).expect("engine");
+        let engine = RankingEngine::new(policy).expect("engine");
 
         let result = engine.rank(vec![
             candidate("a", FeasibilityClass::Feasible, 1, 1),
@@ -1909,8 +1852,7 @@ mod tests {
             max_results: NonZeroUsize::new(1),
         };
 
-        let engine =
-            RankingEngine::new(policy).expect("engine");
+        let engine = RankingEngine::new(policy).expect("engine");
 
         let result = engine
             .rank(vec![
@@ -1924,8 +1866,7 @@ mod tests {
 
     #[test]
     fn missing_required_metric_is_rejected() {
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
         let candidate = RankingCandidate::new(
             CandidateId::new("missing").expect("id"),
@@ -1938,43 +1879,21 @@ mod tests {
 
         let result = engine.rank(vec![candidate]);
 
-        assert!(matches!(
-            result,
-            Err(RankingError::NoRankableCandidates)
-        ));
+        assert!(matches!(result, Err(RankingError::NoRankableCandidates)));
     }
 
     #[test]
     fn candidate_identity_provides_total_order() {
-        let engine =
-            RankingEngine::new(policy()).expect("engine");
+        let engine = RankingEngine::new(policy()).expect("engine");
 
-        let a = candidate(
-            "a",
-            FeasibilityClass::Feasible,
-            5,
-            5,
-        );
+        let a = candidate("a", FeasibilityClass::Feasible, 5, 5);
 
-        let b = candidate(
-            "b",
-            FeasibilityClass::Feasible,
-            5,
-            5,
-        );
+        let b = candidate("b", FeasibilityClass::Feasible, 5, 5);
 
-        let result = engine
-            .rank(vec![b, a])
-            .expect("ranking");
+        let result = engine.rank(vec![b, a]).expect("ranking");
 
-        assert_eq!(
-            result.candidates[0].candidate.id().as_str(),
-            "a"
-        );
-        assert_eq!(
-            result.candidates[1].candidate.id().as_str(),
-            "b"
-        );
+        assert_eq!(result.candidates[0].candidate.id().as_str(), "a");
+        assert_eq!(result.candidates[1].candidate.id().as_str(), "b");
     }
 
     #[test]
@@ -1990,30 +1909,14 @@ mod tests {
         let mut policy = policy();
         policy.mode = RankingMode::Pareto;
 
-        let engine =
-            RankingEngine::new(policy).expect("engine");
+        let engine = RankingEngine::new(policy).expect("engine");
 
-        let balanced = candidate(
-            "balanced",
-            FeasibilityClass::Feasible,
-            8,
-            8,
-        );
+        let balanced = candidate("balanced", FeasibilityClass::Feasible, 8, 8);
 
-        let dominated = candidate(
-            "dominated",
-            FeasibilityClass::Feasible,
-            7,
-            9,
-        );
+        let dominated = candidate("dominated", FeasibilityClass::Feasible, 7, 9);
 
-        let result = engine
-            .rank(vec![dominated, balanced])
-            .expect("ranking");
+        let result = engine.rank(vec![dominated, balanced]).expect("ranking");
 
-        assert_eq!(
-            result.candidates[0].candidate.id().as_str(),
-            "balanced"
-        );
+        assert_eq!(result.candidates[0].candidate.id().as_str(), "balanced");
     }
 }

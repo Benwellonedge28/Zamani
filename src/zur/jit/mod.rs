@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -286,20 +285,9 @@ pub mod invalidation;
 // =============================================================================
 
 pub use engine::{
-    CompiledJitArtifact,
-    JitArtifactVerifier,
-    JitCacheKey,
-    JitCacheStatus,
-    JitCancellation,
-    JitCodeCache,
-    JitCompilationOutcome,
-    JitCompilationReason,
-    JitCompilationRequest,
-    JitCompilationUnit,
-    JitCompilerBridge,
-    JitEngine,
-    JitFallbackReason,
-    NeverCancelled,
+    CompiledJitArtifact, JitArtifactVerifier, JitCacheKey, JitCacheStatus, JitCancellation,
+    JitCodeCache, JitCompilationOutcome, JitCompilationReason, JitCompilationRequest,
+    JitCompilationUnit, JitCompilerBridge, JitEngine, JitFallbackReason, NeverCancelled,
     ValidatedAotFallbackAuthority,
 };
 
@@ -308,10 +296,7 @@ pub use engine::{
 // =============================================================================
 
 pub use compiler_bridge::{
-    CanonicalCompilerOutput,
-    CanonicalJitCompilerPipeline,
-    CompilerBridge,
-    CompilerJitArtifact,
+    CanonicalCompilerOutput, CanonicalJitCompilerPipeline, CompilerBridge, CompilerJitArtifact,
     JitArtifactPayload,
 };
 
@@ -320,10 +305,7 @@ pub use compiler_bridge::{
 // =============================================================================
 
 pub use code_cache::{
-    CacheEvictionPolicy,
-    InMemoryJitCodeCache,
-    JitCodeCacheConfig,
-    JitCodeCacheStatistics,
+    CacheEvictionPolicy, InMemoryJitCodeCache, JitCodeCacheConfig, JitCodeCacheStatistics,
 };
 
 // =============================================================================
@@ -331,10 +313,7 @@ pub use code_cache::{
 // =============================================================================
 
 pub use verification::{
-    JitArtifactVerificationAuthority,
-    JitVerifier,
-    VerificationEvidence,
-    VerificationReceipt,
+    JitArtifactVerificationAuthority, JitVerifier, VerificationEvidence, VerificationReceipt,
     VerificationSubject,
 };
 
@@ -343,18 +322,9 @@ pub use verification::{
 // =============================================================================
 
 pub use profiling::{
-    JitInvocationOutcome,
-    JitInvocationToken,
-    JitProfileCollector,
-    JitProfileConfig,
-    JitProfileEntrySnapshot,
-    JitProfileError,
-    JitProfileObservation,
-    JitProfileResult,
-    JitProfileSnapshot,
-    JitSamplingPolicy,
-    ProfileOverflowPolicy,
-    JIT_PROFILING_API_VERSION,
+    JitInvocationOutcome, JitInvocationToken, JitProfileCollector, JitProfileConfig,
+    JitProfileEntrySnapshot, JitProfileError, JitProfileObservation, JitProfileResult,
+    JitProfileSnapshot, JitSamplingPolicy, ProfileOverflowPolicy, JIT_PROFILING_API_VERSION,
 };
 
 // =============================================================================
@@ -362,14 +332,8 @@ pub use profiling::{
 // =============================================================================
 
 pub use hotness::{
-    HotnessDecision,
-    HotnessMatchMode,
-    HotnessPolicy,
-    HotnessReason,
-    HotnessStatus,
-    HotnessTracker,
-    HotnessWindowMetrics,
-    JIT_HOTNESS_API_VERSION,
+    HotnessDecision, HotnessMatchMode, HotnessPolicy, HotnessReason, HotnessStatus, HotnessTracker,
+    HotnessWindowMetrics, JIT_HOTNESS_API_VERSION,
 };
 
 // =============================================================================
@@ -377,13 +341,9 @@ pub use hotness::{
 // =============================================================================
 
 pub use specialization::{
+    PreparedSpecialization, SpecializationAuthority, SpecializationCandidate,
+    SpecializationCertificate, SpecializationCoordinator, SpecializationEvidence,
     JIT_SPECIALIZATION_API_VERSION,
-    PreparedSpecialization,
-    SpecializationAuthority,
-    SpecializationCandidate,
-    SpecializationCertificate,
-    SpecializationCoordinator,
-    SpecializationEvidence,
 };
 
 // =============================================================================
@@ -391,18 +351,10 @@ pub use specialization::{
 // =============================================================================
 
 pub use deoptimization::{
-    BaselineArtifactResolver,
-    BaselineHandoffExecutor,
-    BaselineHandoffReceipt,
-    DeoptimizationAuthority,
-    DeoptimizationCoordinator,
-    DeoptimizationEvidence,
-    DeoptimizationOutcome,
-    DeoptimizationReason,
-    DeoptimizationRequest,
-    DeoptimizationState,
-    ValidatedDeoptimization,
-    JIT_DEOPTIMIZATION_API_VERSION,
+    BaselineArtifactResolver, BaselineHandoffExecutor, BaselineHandoffReceipt,
+    DeoptimizationAuthority, DeoptimizationCoordinator, DeoptimizationEvidence,
+    DeoptimizationOutcome, DeoptimizationReason, DeoptimizationRequest, DeoptimizationState,
+    ValidatedDeoptimization, JIT_DEOPTIMIZATION_API_VERSION,
 };
 
 // =============================================================================
@@ -410,11 +362,7 @@ pub use deoptimization::{
 // =============================================================================
 
 pub use invalidation::{
-    InvalidationReason,
-    InvalidationSubject,
-    JitInvalidationCoordinator,
-    JitInvalidationPublication,
-    JitInvalidationReport,
-    JitInvalidationSnapshot,
+    InvalidationReason, InvalidationSubject, JitInvalidationCoordinator,
+    JitInvalidationPublication, JitInvalidationReport, JitInvalidationSnapshot,
     JIT_INVALIDATION_API_VERSION,
 };

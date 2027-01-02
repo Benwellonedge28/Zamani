@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -91,16 +90,9 @@
 
 use crate::zuir::ids::{OperationId, RegionId};
 use crate::zuir::ir::operand::OperationOperand;
-use crate::zuir::ir::operation::{
-    OpaqueOperationPayload,
-    OperationError,
-    ZuirOperation,
-};
+use crate::zuir::ir::operation::{OpaqueOperationPayload, OperationError, ZuirOperation};
 use crate::zuir::ir::result::OperationValueResult;
-use crate::zuir::schema::attributes::{
-    AttributeKey,
-    AttributeValue,
-};
+use crate::zuir::schema::attributes::{AttributeKey, AttributeValue};
 use crate::zuir::schema::types::QualifiedName;
 
 /// Canonical operation produced by the ZCIR builder.
@@ -123,10 +115,11 @@ impl ZcirOperationBuilder {
     ///
     /// This validates the name's structure. It does not allocate the ID,
     /// check global uniqueness, or establish dialect registration.
-    pub fn new(
-        id: OperationId,
-        name: QualifiedName,
-    ) -> Result<Self, OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the arguments are invalid.
+    pub fn new(id: OperationId, name: QualifiedName) -> Result<Self, OperationError> {
         let operation = ZuirOperation::new(id, name)?;
         Ok(Self { operation })
     }
@@ -134,14 +127,17 @@ impl ZcirOperationBuilder {
     /// Start an operation with its ordered operands and results.
     ///
     /// Both collections are checked by the canonical constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `with_signature` fails.
     pub fn with_signature(
         id: OperationId,
         name: QualifiedName,
         operands: Vec<OperationOperand>,
         results: Vec<OperationValueResult>,
     ) -> Result<Self, OperationError> {
-        let operation =
-            ZuirOperation::with_signature(id, name, operands, results)?;
+        let operation = ZuirOperation::with_signature(id, name, operands, results)?;
 
         Ok(Self { operation })
     }
@@ -154,7 +150,7 @@ impl ZcirOperationBuilder {
 
     /// Borrow the operation's qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         self.operation.name()
     }
 
@@ -166,55 +162,59 @@ impl ZcirOperationBuilder {
 
     /// Return the number of operands.
     #[must_use]
-    pub fn operand_count(&self) -> usize {
+    pub const fn operand_count(&self) -> usize {
         self.operation.operand_count()
     }
 
     /// Return the number of results.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.operation.result_count()
     }
 
     /// Return the number of nested-region references.
     #[must_use]
-    pub fn region_count(&self) -> usize {
+    pub const fn region_count(&self) -> usize {
         self.operation.region_count()
     }
 
     /// Reserve additional operand capacity.
     ///
     /// Reservation does not change the logical operand sequence.
-    pub fn try_reserve_operands(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the conversion fails.
+    pub fn try_reserve_operands(&mut self, additional: usize) -> Result<(), OperationError> {
         self.operation.try_reserve_operands(additional)
     }
 
     /// Reserve additional result capacity.
-    pub fn try_reserve_results(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the conversion fails.
+    pub fn try_reserve_results(&mut self, additional: usize) -> Result<(), OperationError> {
         self.operation.try_reserve_results(additional)
     }
 
     /// Reserve additional nested-region reference capacity.
-    pub fn try_reserve_regions(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the conversion fails.
+    pub fn try_reserve_regions(&mut self, additional: usize) -> Result<(), OperationError> {
         self.operation.try_reserve_regions(additional)
     }
 
     /// Append one operand while preserving operand order.
     ///
     /// Repeated value references are legal and are not deduplicated.
-    pub fn add_operand(
-        &mut self,
-        operand: OperationOperand,
-    ) -> Result<&mut Self, OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `add_operand` fails.
+    pub fn add_operand(&mut self, operand: OperationOperand) -> Result<&mut Self, OperationError> {
         self.operation.add_operand(operand)?;
         Ok(self)
     }
@@ -223,6 +223,10 @@ impl ZcirOperationBuilder {
     ///
     /// The canonical operation retains its previous operands if validation
     /// fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_operands` fails.
     pub fn set_operands(
         &mut self,
         operands: Vec<OperationOperand>,
@@ -236,6 +240,10 @@ impl ZcirOperationBuilder {
     /// The canonical API rejects a result whose value ID duplicates an
     /// existing result in this operation. Program-wide uniqueness remains
     /// the responsibility of the enclosing verifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `add_result` fails.
     pub fn add_result(
         &mut self,
         result: OperationValueResult,
@@ -245,6 +253,10 @@ impl ZcirOperationBuilder {
     }
 
     /// Replace all results after canonical validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_results` fails.
     pub fn set_results(
         &mut self,
         results: Vec<OperationValueResult>,
@@ -258,6 +270,10 @@ impl ZcirOperationBuilder {
     /// Returns the previous value when an attribute with the same key
     /// existed. Namespace authorization and operation-specific attribute
     /// legality must be checked by dialect verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the new value is rejected.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -267,10 +283,7 @@ impl ZcirOperationBuilder {
     }
 
     /// Remove an attribute by its complete qualified key.
-    pub fn remove_attribute(
-        &mut self,
-        key: &AttributeKey,
-    ) -> Option<AttributeValue> {
+    pub fn remove_attribute(&mut self, key: &AttributeKey) -> Option<AttributeValue> {
         self.operation.remove_attribute(key)
     }
 
@@ -278,19 +291,21 @@ impl ZcirOperationBuilder {
     ///
     /// This records a reference; it does not construct the region or prove
     /// that it exists or belongs to this operation.
-    pub fn add_region(
-        &mut self,
-        region: RegionId,
-    ) -> Result<&mut Self, OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `add_region` fails.
+    pub fn add_region(&mut self, region: RegionId) -> Result<&mut Self, OperationError> {
         self.operation.add_region(region)?;
         Ok(self)
     }
 
     /// Replace nested-region references after canonical validation.
-    pub fn set_regions(
-        &mut self,
-        regions: Vec<RegionId>,
-    ) -> Result<&mut Self, OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_regions` fails.
+    pub fn set_regions(&mut self, regions: Vec<RegionId>) -> Result<&mut Self, OperationError> {
         self.operation.set_regions(regions)?;
         Ok(self)
     }
@@ -300,14 +315,19 @@ impl ZcirOperationBuilder {
     /// Returns `true` when the effect was newly added, or `false` if it
     /// was already declared. Effects are semantic declarations, not target
     /// capabilities or physical resource allocations.
-    pub fn add_effect(
-        &mut self,
-        effect: QualifiedName,
-    ) -> Result<bool, OperationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the item cannot be added, for example because it is already present.
+    pub fn add_effect(&mut self, effect: QualifiedName) -> Result<bool, OperationError> {
         self.operation.add_effect(effect)
     }
 
     /// Replace the complete effect set after canonical validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_effects` fails.
     pub fn set_effects(
         &mut self,
         effects: std::collections::BTreeSet<QualifiedName>,
@@ -320,6 +340,10 @@ impl ZcirOperationBuilder {
     ///
     /// The payload remains uninterpreted unless a trusted extension
     /// contract defines its meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_opaque_payload` fails.
     pub fn set_opaque_payload(
         &mut self,
         payload: Option<OpaqueOperationPayload>,
@@ -332,6 +356,10 @@ impl ZcirOperationBuilder {
     ///
     /// This does not perform dialect, type, SSA, dominance, region-ownership,
     /// effect-policy, or whole-program verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), OperationError> {
         self.operation.validate()
     }
@@ -340,6 +368,10 @@ impl ZcirOperationBuilder {
     ///
     /// The caller must still insert the operation into its enclosing IR
     /// and run the applicable full-IR and dialect verifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `validate` fails.
     pub fn build(self) -> Result<BuiltZcirOperation, OperationError> {
         self.operation.validate()?;
         Ok(self.operation)
@@ -369,8 +401,7 @@ mod tests {
     }
 
     fn builder() -> ZcirOperationBuilder {
-        ZcirOperationBuilder::new(operation_id(1), name("classical::add"))
-            .expect("valid operation")
+        ZcirOperationBuilder::new(operation_id(1), name("classical::add")).expect("valid operation")
     }
 
     #[test]
@@ -412,15 +443,9 @@ mod tests {
         let mut builder = builder();
 
         builder
-            .add_result(OperationValueResult::new(
-                value_id(100),
-                type_id(1),
-            ))
+            .add_result(OperationValueResult::new(value_id(100), type_id(1)))
             .expect("first result")
-            .add_result(OperationValueResult::new(
-                value_id(200),
-                type_id(1),
-            ))
+            .add_result(OperationValueResult::new(value_id(200), type_id(1)))
             .expect("second result");
 
         let operation = builder.build().expect("valid operation");
@@ -435,16 +460,10 @@ mod tests {
         let mut builder = builder();
 
         builder
-            .add_result(OperationValueResult::new(
-                value_id(100),
-                type_id(1),
-            ))
+            .add_result(OperationValueResult::new(value_id(100), type_id(1)))
             .expect("first result");
 
-        let result = builder.add_result(OperationValueResult::new(
-            value_id(100),
-            type_id(2),
-        ));
+        let result = builder.add_result(OperationValueResult::new(value_id(100), type_id(2)));
 
         assert!(result.is_err());
         assert_eq!(builder.result_count(), 1);
@@ -478,29 +497,31 @@ mod tests {
     fn effect_declarations_are_idempotent() {
         let mut builder = builder();
 
-        assert!(
-            builder
-                .add_effect(name("classical::memory_read"))
-                .expect("valid effect")
-        );
+        assert!(builder
+            .add_effect(name("classical::memory_read"))
+            .expect("valid effect"));
 
-        assert!(
-            !builder
-                .add_effect(name("classical::memory_read"))
-                .expect("duplicate declaration is valid")
-        );
+        assert!(!builder
+            .add_effect(name("classical::memory_read"))
+            .expect("duplicate declaration is valid"));
 
         let operation = builder.build().expect("valid operation");
 
         assert_eq!(operation.effects().len(), 1);
-        assert!(operation.effects().contains(&name("classical::memory_read")));
+        assert!(operation
+            .effects()
+            .contains(&name("classical::memory_read")));
     }
 
     #[test]
     fn output_is_the_canonical_zuir_operation() {
-        let operation = builder().build().expect("valid operation");
-
+        #[allow(
+            clippy::items_after_statements,
+            reason = "the helper is local to this step and reads best next to it"
+        )]
         fn accepts_zuir(_: ZuirOperation) {}
+
+        let operation = builder().build().expect("valid operation");
 
         accepts_zuir(operation);
     }

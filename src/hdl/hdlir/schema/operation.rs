@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -71,9 +70,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
 
-use super::registry::{
-    Arity, OperationDefinition, QualifiedName,
-};
+use super::registry::{Arity, OperationDefinition, QualifiedName};
 
 // =============================================================================
 // Operand and result contracts
@@ -124,6 +121,10 @@ pub struct ValueGroupContract {
 
 impl ValueGroupContract {
     /// Create a named operand or result group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_label` fails.
     pub fn new(
         label: impl Into<String>,
         arity: Arity,
@@ -153,7 +154,7 @@ impl ValueGroupContract {
 
     /// Return the group's type constraint.
     #[must_use]
-    pub fn type_constraint(&self) -> &TypeConstraint {
+    pub const fn type_constraint(&self) -> &TypeConstraint {
         &self.type_constraint
     }
 }
@@ -214,6 +215,10 @@ pub struct AttributeContract {
 
 impl AttributeContract {
     /// Create an attribute contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_label` fails.
     pub fn new(
         name: impl Into<String>,
         kind: AttributeKind,
@@ -299,6 +304,10 @@ pub struct RegionContract {
 
 impl RegionContract {
     /// Create a region contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_label` fails.
     pub fn new(
         label: impl Into<String>,
         arity: Arity,
@@ -407,13 +416,13 @@ pub struct VerifierRequirement {
 impl VerifierRequirement {
     /// Create a verifier requirement using a registered qualified name.
     #[must_use]
-    pub fn new(name: QualifiedName, required: bool) -> Self {
+    pub const fn new(name: QualifiedName, required: bool) -> Self {
         Self { name, required }
     }
 
     /// Return the verifier contract identifier.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -453,6 +462,10 @@ impl OperationContract {
     /// operation's operand arity. The same rule applies to result groups.
     /// All group and region labels must be unique within their respective
     /// namespaces. Type references to operand groups must resolve.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_value_groups` or `validate_type_references` fails.
     pub fn new(
         definition: OperationDefinition,
         operand_groups: Vec<ValueGroupContract>,
@@ -508,7 +521,7 @@ impl OperationContract {
 
     /// Return the registered operation definition.
     #[must_use]
-    pub fn definition(&self) -> &OperationDefinition {
+    pub const fn definition(&self) -> &OperationDefinition {
         &self.definition
     }
 
@@ -526,7 +539,7 @@ impl OperationContract {
 
     /// Return attribute contracts in deterministic name order.
     #[must_use]
-    pub fn attributes(&self) -> &BTreeMap<String, AttributeContract> {
+    pub const fn attributes(&self) -> &BTreeMap<String, AttributeContract> {
         &self.attributes
     }
 
@@ -538,14 +551,14 @@ impl OperationContract {
 
     /// Return the declared effects in deterministic order.
     #[must_use]
-    pub fn effects(&self) -> &BTreeSet<OperationEffect> {
+    pub const fn effects(&self) -> &BTreeSet<OperationEffect> {
         &self.effects
     }
 
     /// Return the required or optional verifier contracts in deterministic
     /// order.
     #[must_use]
-    pub fn verifiers(&self) -> &BTreeSet<VerifierRequirement> {
+    pub const fn verifiers(&self) -> &BTreeSet<VerifierRequirement> {
         &self.verifiers
     }
 
@@ -576,23 +589,17 @@ impl OperationContract {
 
 fn validate_label(field: &'static str, label: &str) -> HdlirResult<()> {
     if label.is_empty() {
-        return Err(HdlirError::invalid_input(
-            field,
-            "label must not be empty",
-        ));
+        return Err(HdlirError::invalid_input(field, "label must not be empty"));
     }
 
     let mut bytes = label.bytes();
-    let first = bytes.next().ok_or_else(|| {
-        HdlirError::invalid_input(field, "label must not be empty")
-    })?;
+    let first = bytes
+        .next()
+        .ok_or_else(|| HdlirError::invalid_input(field, "label must not be empty"))?;
 
     if !(first.is_ascii_lowercase() || first == b'_')
         || !bytes.all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'_'
-                || byte == b'-'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
         })
     {
         return Err(HdlirError::invalid_input(
@@ -632,12 +639,16 @@ fn validate_value_groups(
         })?;
 
         maximum = match (maximum, group.arity().max()) {
-            (Some(total), Some(part)) => Some(total.checked_add(part).ok_or_else(|| {
-                HdlirError::ArithmeticOverflow {
-                    operation: "summing operation group maximum arities",
-                    context: Some(field.to_owned()),
-                }
-            })?),
+            (Some(total), Some(part)) => {
+                Some(
+                    total
+                        .checked_add(part)
+                        .ok_or_else(|| HdlirError::ArithmeticOverflow {
+                            operation: "summing operation group maximum arities",
+                            context: Some(field.to_owned()),
+                        })?,
+                )
+            }
             _ => None,
         };
     }
@@ -661,8 +672,7 @@ fn validate_type_references(
     operands: &[ValueGroupContract],
     results: &[ValueGroupContract],
 ) -> HdlirResult<()> {
-    let operand_labels: BTreeSet<&str> =
-        operands.iter().map(ValueGroupContract::label).collect();
+    let operand_labels: BTreeSet<&str> = operands.iter().map(ValueGroupContract::label).collect();
 
     for group in operands.iter().chain(results.iter()) {
         if let TypeConstraint::SameAsOperandGroup(reference) = group.type_constraint() {
@@ -688,19 +698,14 @@ fn validate_type_references(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::hdl::hdlir::schema::registry::{DefinitionStability, OperationSignature};
     use crate::hdl::hdlir::version::HdlirVersion;
-    use crate::hdl::hdlir::schema::registry::{
-        DefinitionStability, OperationSignature,
-    };
 
     fn qualified(name: &str) -> QualifiedName {
         QualifiedName::parse(name).expect("test name must be valid")
     }
 
-    fn operation_definition(
-        operands: Arity,
-        results: Arity,
-    ) -> OperationDefinition {
+    fn operation_definition(operands: Arity, results: Arity) -> OperationDefinition {
         let dialect = qualified("hdl.structural");
         OperationDefinition::new(
             qualified("hdl.structural.connect"),
@@ -783,18 +788,14 @@ mod tests {
 
         let contract = OperationContract::new(
             definition,
-            vec![ValueGroupContract::new(
-                "inputs",
-                unbounded,
-                TypeConstraint::Any,
-            )
-            .expect("valid group")],
-            vec![ValueGroupContract::new(
-                "outputs",
-                unbounded,
-                TypeConstraint::Any,
-            )
-            .expect("valid group")],
+            vec![
+                ValueGroupContract::new("inputs", unbounded, TypeConstraint::Any)
+                    .expect("valid group"),
+            ],
+            vec![
+                ValueGroupContract::new("outputs", unbounded, TypeConstraint::Any)
+                    .expect("valid group"),
+            ],
             vec![],
             vec![],
             BTreeSet::new(),
@@ -813,13 +814,8 @@ mod tests {
             Arity::new(0, Some(0)).expect("valid arity"),
         );
 
-        let first = AttributeContract::new(
-            "mode",
-            AttributeKind::String,
-            true,
-            "Operation mode.",
-        )
-        .expect("valid attribute");
+        let first = AttributeContract::new("mode", AttributeKind::String, true, "Operation mode.")
+            .expect("valid attribute");
 
         let second = AttributeContract::new(
             "mode",

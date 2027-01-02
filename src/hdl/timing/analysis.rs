@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -112,6 +111,10 @@ impl TimingCheckCode {
     ///
     /// Empty values and whitespace/control characters are rejected. Whether
     /// a code is recognized or supported belongs to its provider and policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingAnalysisError`] in these cases: a check code was empty or structurally invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, TimingAnalysisError> {
         let value = value.into();
 
@@ -201,6 +204,10 @@ impl TimingCheck {
     /// The constructor validates structural input only. It does not verify
     /// that the check's conclusion is true; the producing analysis owns that
     /// responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingAnalysisError`] in these cases: a check message was empty.
     pub fn new(
         source: NodeId,
         code: TimingCheckCode,
@@ -249,7 +256,7 @@ impl TimingCheck {
 
     /// Returns the stable check code.
     #[must_use]
-    pub fn code(&self) -> &TimingCheckCode {
+    pub const fn code(&self) -> &TimingCheckCode {
         &self.code
     }
 
@@ -340,7 +347,7 @@ impl TimingFinding {
 
     /// Returns the stable check code.
     #[must_use]
-    pub fn code(&self) -> &TimingCheckCode {
+    pub const fn code(&self) -> &TimingCheckCode {
         &self.code
     }
 
@@ -421,9 +428,7 @@ impl fmt::Display for TimingAnalysisError {
             Self::InvalidCheckCode { reason } => {
                 write!(formatter, "invalid timing check code: {reason}")
             }
-            Self::EmptyMessage => {
-                formatter.write_str("timing check message must not be empty")
-            }
+            Self::EmptyMessage => formatter.write_str("timing check message must not be empty"),
         }
     }
 }
@@ -441,16 +446,16 @@ impl Error for TimingAnalysisError {}
 /// This function does not claim to discover checks that upstream providers
 /// did not submit. Completeness means that the entire supplied iterator was
 /// consumed within the configured budgets.
-pub fn analyze_timing<I>(
-    checks: I,
-    options: &TimingAnalysisOptions,
-) -> TimingAnalysisReport
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
+pub fn analyze_timing<I>(checks: I, options: &TimingAnalysisOptions) -> TimingAnalysisReport
 where
     I: IntoIterator<Item = TimingCheck>,
 {
     let mut findings = Vec::new();
-    let mut seen: BTreeMap<(NodeId, TimingCheckCode), TimingCheckOutcome> =
-        BTreeMap::new();
+    let mut seen: BTreeMap<(NodeId, TimingCheckCode), TimingCheckOutcome> = BTreeMap::new();
     let mut checks_processed = 0usize;
     let mut incomplete = false;
     let mut any_failure = false;
@@ -591,12 +596,7 @@ where
 mod tests {
     use super::*;
 
-    fn check(
-        source: u64,
-        code: &str,
-        outcome: TimingCheckOutcome,
-        message: &str,
-    ) -> TimingCheck {
+    fn check(source: u64, code: &str, outcome: TimingCheckOutcome, message: &str) -> TimingCheck {
         TimingCheck::new(
             NodeId::new(source).expect("nonzero test node ID"),
             TimingCheckCode::new(code).expect("valid test code"),
@@ -649,10 +649,7 @@ mod tests {
             &TimingAnalysisOptions::default(),
         );
 
-        assert_eq!(
-            report.conclusion(),
-            TimingAnalysisConclusion::Inconclusive
-        );
+        assert_eq!(report.conclusion(), TimingAnalysisConclusion::Inconclusive);
         assert!(!report.is_complete_success());
     }
 
@@ -677,9 +674,10 @@ mod tests {
         );
 
         assert_eq!(report.conclusion(), TimingAnalysisConclusion::Fail);
-        assert!(report.findings().iter().any(|finding| {
-            finding.message().contains("contradictory timing outcomes")
-        }));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| { finding.message().contains("contradictory timing outcomes") }));
     }
 
     #[test]
@@ -699,28 +697,15 @@ mod tests {
 
         assert_eq!(report.checks_processed(), 1);
         assert_eq!(report.completion(), TimingAnalysisCompletion::Incomplete);
-        assert_eq!(
-            report.conclusion(),
-            TimingAnalysisConclusion::Inconclusive
-        );
+        assert_eq!(report.conclusion(), TimingAnalysisConclusion::Inconclusive);
         assert!(!report.is_complete_success());
     }
 
     #[test]
     fn finding_budget_never_silently_discards_a_failure() {
         let checks = [
-            check(
-                1,
-                "zamani.a",
-                TimingCheckOutcome::Fail,
-                "first failure",
-            ),
-            check(
-                2,
-                "zamani.b",
-                TimingCheckOutcome::Fail,
-                "second failure",
-            ),
+            check(1, "zamani.a", TimingCheckOutcome::Fail, "first failure"),
+            check(2, "zamani.b", TimingCheckOutcome::Fail, "second failure"),
         ];
 
         let report = analyze_timing(
@@ -745,10 +730,7 @@ mod tests {
             [first.clone(), second.clone()],
             &TimingAnalysisOptions::default(),
         );
-        let reversed = analyze_timing(
-            [second, first],
-            &TimingAnalysisOptions::default(),
-        );
+        let reversed = analyze_timing([second, first], &TimingAnalysisOptions::default());
 
         assert_eq!(report.findings(), reversed.findings());
     }

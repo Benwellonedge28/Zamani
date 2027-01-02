@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,10 +104,7 @@ use std::sync::Arc;
 use crate::frontend::semantic::types::traits::TraitRefPattern;
 
 use crate::frontend::semantic::types::ty::{
-    QualifiedName,
-    SemanticName,
-    SemanticType,
-    TypeParameter,
+    QualifiedName, SemanticName, SemanticType, TypeParameter,
 };
 
 // =============================================================================
@@ -199,10 +195,7 @@ pub struct ModelAnnotation {
 impl ModelAnnotation {
     /// Creates an annotation reference.
     #[must_use]
-    pub fn new(
-        name: QualifiedName,
-        arguments: Vec<ModelExpressionRef>,
-    ) -> Self {
+    pub fn new(name: QualifiedName, arguments: Vec<ModelExpressionRef>) -> Self {
         Self { name, arguments }
     }
 
@@ -237,10 +230,7 @@ pub struct ModelGenericParameter {
 impl ModelGenericParameter {
     /// Creates a generic parameter.
     #[must_use]
-    pub fn new(
-        parameter: TypeParameter,
-        bounds: Vec<TraitRefPattern>,
-    ) -> Self {
+    pub fn new(parameter: TypeParameter, bounds: Vec<TraitRefPattern>) -> Self {
         Self { parameter, bounds }
     }
 
@@ -317,15 +307,11 @@ pub enum ModelMemberPayload {
     },
 
     /// A member referring to an existing semantic expression.
-    Expression {
-        expression: ModelExpressionRef,
-    },
+    Expression { expression: ModelExpressionRef },
 
     /// A member referencing an existing model, function, operation,
     /// or other canonical semantic declaration.
-    Reference {
-        target: QualifiedName,
-    },
+    Reference { target: QualifiedName },
 
     /// A nested structural region.
     ///
@@ -338,9 +324,7 @@ pub enum ModelMemberPayload {
     /// Connections are normally stored in ModelDefinition::connections.
     /// This variant is available for source adapters that preserve
     /// connection members in their original order.
-    Connection {
-        connection_index: usize,
-    },
+    Connection { connection_index: usize },
 }
 
 // =============================================================================
@@ -524,10 +508,7 @@ impl ModelDefinition {
 
     /// Adds a generic parameter.
     #[must_use]
-    pub fn with_generic_parameter(
-        mut self,
-        parameter: ModelGenericParameter,
-    ) -> Self {
+    pub fn with_generic_parameter(mut self, parameter: ModelGenericParameter) -> Self {
         self.generic_parameters.push(parameter);
         self
     }
@@ -599,9 +580,7 @@ impl ModelDefinition {
         Ok(())
     }
 
-    fn validate_generic_parameters(
-        &self,
-    ) -> Result<(), ModelDefinitionError> {
+    fn validate_generic_parameters(&self) -> Result<(), ModelDefinitionError> {
         let mut names = BTreeSet::new();
 
         for parameter in &self.generic_parameters {
@@ -632,13 +611,9 @@ impl ModelDefinition {
     }
 
     fn validate_members(&self) -> Result<(), ModelDefinitionError> {
-        let mut identities: BTreeMap<ModelMemberId, &ModelMember> =
-            BTreeMap::new();
+        let mut identities: BTreeMap<ModelMemberId, &ModelMember> = BTreeMap::new();
 
-        let mut scoped_names: BTreeSet<(
-            Option<ModelMemberId>,
-            SemanticName,
-        )> = BTreeSet::new();
+        let mut scoped_names: BTreeSet<(Option<ModelMemberId>, SemanticName)> = BTreeSet::new();
 
         // First pass: validate identities and local member structure.
         for member in &self.members {
@@ -648,10 +623,7 @@ impl ModelDefinition {
                 return Err(ModelDefinitionError::DuplicateMemberIdentity);
             }
 
-            if !scoped_names.insert((
-                member.parent.clone(),
-                member.name.clone(),
-            )) {
+            if !scoped_names.insert((member.parent.clone(), member.name.clone())) {
                 return Err(ModelDefinitionError::DuplicateMemberName);
             }
         }
@@ -663,30 +635,21 @@ impl ModelDefinition {
                     .get(parent_id)
                     .ok_or(ModelDefinitionError::UnknownParentRegion)?;
 
-                if !matches!(
-                    parent.payload,
-                    ModelMemberPayload::Block
-                ) {
-                    return Err(
-                        ModelDefinitionError::ParentIsNotARegion
-                    );
+                if !matches!(parent.payload, ModelMemberPayload::Block) {
+                    return Err(ModelDefinitionError::ParentIsNotARegion);
                 }
             }
 
             if matches!(member.payload, ModelMemberPayload::Block)
                 && member.role != ModelMemberRole::Region
             {
-                return Err(
-                    ModelDefinitionError::BlockRequiresRegionRole
-                );
+                return Err(ModelDefinitionError::BlockRequiresRegionRole);
             }
 
             if member.role == ModelMemberRole::Region
                 && !matches!(member.payload, ModelMemberPayload::Block)
             {
-                return Err(
-                    ModelDefinitionError::RegionRequiresBlockPayload
-                );
+                return Err(ModelDefinitionError::RegionRequiresBlockPayload);
             }
         }
 
@@ -715,8 +678,7 @@ impl ModelDefinition {
                 .validate()
                 .map_err(|_| ModelDefinitionError::InvalidConnectionPort)?;
 
-            if source.id == destination.id
-                && connection.source.port == connection.destination.port
+            if source.id == destination.id && connection.source.port == connection.destination.port
             {
                 return Err(ModelDefinitionError::SelfConnection);
             }
@@ -782,50 +744,30 @@ pub enum ModelDefinitionError {
 impl fmt::Display for ModelDefinitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::InvalidModelIdentity =>
-                "invalid model identity",
-            Self::InvalidMemberIdentity =>
-                "invalid model member identity",
-            Self::InvalidExpressionReference =>
-                "invalid semantic expression reference",
-            Self::InvalidAnnotation =>
-                "invalid model annotation",
-            Self::InvalidGenericParameter =>
-                "invalid model generic parameter",
-            Self::InvalidGenericBound =>
-                "invalid generic trait bound",
-            Self::DuplicateGenericParameter =>
-                "duplicate generic parameter",
-            Self::InvalidInheritanceReference =>
-                "invalid inheritance reference",
-            Self::InvalidInterfaceReference =>
-                "invalid interface reference",
-            Self::InvalidMemberName =>
-                "invalid model member name",
-            Self::InvalidMemberRole =>
-                "invalid model member role",
-            Self::InvalidMemberReference =>
-                "invalid model member reference",
-            Self::DuplicateMemberIdentity =>
-                "duplicate model member identity",
-            Self::DuplicateMemberName =>
-                "duplicate member name in the same scope",
-            Self::UnknownParentRegion =>
-                "model member references an unknown parent region",
-            Self::ParentIsNotARegion =>
-                "model member parent is not a block region",
-            Self::BlockRequiresRegionRole =>
-                "block payload requires the region member role",
-            Self::RegionRequiresBlockPayload =>
-                "region member requires a block payload",
-            Self::UnknownConnectionSource =>
-                "connection references an unknown source member",
-            Self::UnknownConnectionDestination =>
-                "connection references an unknown destination member",
-            Self::InvalidConnectionPort =>
-                "invalid connection port name",
-            Self::SelfConnection =>
-                "connection cannot connect a port to itself",
+            Self::InvalidModelIdentity => "invalid model identity",
+            Self::InvalidMemberIdentity => "invalid model member identity",
+            Self::InvalidExpressionReference => "invalid semantic expression reference",
+            Self::InvalidAnnotation => "invalid model annotation",
+            Self::InvalidGenericParameter => "invalid model generic parameter",
+            Self::InvalidGenericBound => "invalid generic trait bound",
+            Self::DuplicateGenericParameter => "duplicate generic parameter",
+            Self::InvalidInheritanceReference => "invalid inheritance reference",
+            Self::InvalidInterfaceReference => "invalid interface reference",
+            Self::InvalidMemberName => "invalid model member name",
+            Self::InvalidMemberRole => "invalid model member role",
+            Self::InvalidMemberReference => "invalid model member reference",
+            Self::DuplicateMemberIdentity => "duplicate model member identity",
+            Self::DuplicateMemberName => "duplicate member name in the same scope",
+            Self::UnknownParentRegion => "model member references an unknown parent region",
+            Self::ParentIsNotARegion => "model member parent is not a block region",
+            Self::BlockRequiresRegionRole => "block payload requires the region member role",
+            Self::RegionRequiresBlockPayload => "region member requires a block payload",
+            Self::UnknownConnectionSource => "connection references an unknown source member",
+            Self::UnknownConnectionDestination => {
+                "connection references an unknown destination member"
+            }
+            Self::InvalidConnectionPort => "invalid connection port name",
+            Self::SelfConnection => "connection cannot connect a port to itself",
         };
 
         f.write_str(message)
@@ -926,12 +868,8 @@ mod tests {
                 ModelMemberRole::Region,
                 ModelMemberPayload::Block,
             ))
-            .with_member(
-                input("left_input", "features").with_parent(left)
-            )
-            .with_member(
-                input("right_input", "features").with_parent(right)
-            );
+            .with_member(input("left_input", "features").with_parent(left))
+            .with_member(input("right_input", "features").with_parent(right));
 
         assert!(model.validate().is_ok());
     }
@@ -939,10 +877,7 @@ mod tests {
     #[test]
     fn rejects_unknown_parent_region() {
         let model = ModelDefinition::new(qualified("Encoder"))
-            .with_member(
-                input("input", "features")
-                    .with_parent(member_id("missing"))
-            );
+            .with_member(input("input", "features").with_parent(member_id("missing")));
 
         assert_eq!(
             model.validate(),
@@ -962,8 +897,7 @@ mod tests {
             },
         );
 
-        let child = input("child", "features")
-            .with_parent(member_id("parent"));
+        let child = input("child", "features").with_parent(member_id("parent"));
 
         let model = ModelDefinition::new(qualified("Encoder"))
             .with_member(parent)
@@ -981,14 +915,8 @@ mod tests {
             .with_member(input("source", "encoder"))
             .with_member(input("destination", "classifier"))
             .with_connection(ModelConnection {
-                source: ModelEndpoint::new(
-                    member_id("source"),
-                    name("output"),
-                ),
-                destination: ModelEndpoint::new(
-                    member_id("destination"),
-                    name("input"),
-                ),
+                source: ModelEndpoint::new(member_id("source"), name("output")),
+                destination: ModelEndpoint::new(member_id("destination"), name("input")),
             });
 
         assert!(model.validate().is_ok());
@@ -1000,14 +928,8 @@ mod tests {
         let model = ModelDefinition::new(qualified("Encoder"))
             .with_member(input("destination", "classifier"))
             .with_connection(ModelConnection {
-                source: ModelEndpoint::new(
-                    member_id("missing"),
-                    name("output"),
-                ),
-                destination: ModelEndpoint::new(
-                    member_id("destination"),
-                    name("input"),
-                ),
+                source: ModelEndpoint::new(member_id("missing"), name("output")),
+                destination: ModelEndpoint::new(member_id("destination"), name("input")),
             });
 
         assert_eq!(
@@ -1021,20 +943,11 @@ mod tests {
         let model = ModelDefinition::new(qualified("Encoder"))
             .with_member(input("node", "node"))
             .with_connection(ModelConnection {
-                source: ModelEndpoint::new(
-                    member_id("node"),
-                    name("output"),
-                ),
-                destination: ModelEndpoint::new(
-                    member_id("node"),
-                    name("output"),
-                ),
+                source: ModelEndpoint::new(member_id("node"), name("output")),
+                destination: ModelEndpoint::new(member_id("node"), name("output")),
             });
 
-        assert_eq!(
-            model.validate(),
-            Err(ModelDefinitionError::SelfConnection)
-        );
+        assert_eq!(model.validate(), Err(ModelDefinitionError::SelfConnection));
     }
 
     #[test]
@@ -1050,17 +963,15 @@ mod tests {
 
     #[test]
     fn supports_custom_member_roles() {
-        let model = ModelDefinition::new(qualified("Encoder"))
-            .with_member(ModelMember::new(
-                member_id("custom"),
-                name("custom_member"),
-                ModelMemberRole::Custom(qualified("future.extension")),
-                ModelMemberPayload::Expression {
-                    expression: ModelExpressionRef::new(
-                        "semantic-expression-1",
-                    ).expect("valid expression reference"),
-                },
-            ));
+        let model = ModelDefinition::new(qualified("Encoder")).with_member(ModelMember::new(
+            member_id("custom"),
+            name("custom_member"),
+            ModelMemberRole::Custom(qualified("future.extension")),
+            ModelMemberPayload::Expression {
+                expression: ModelExpressionRef::new("semantic-expression-1")
+                    .expect("valid expression reference"),
+            },
+        ));
 
         assert!(model.validate().is_ok());
     }

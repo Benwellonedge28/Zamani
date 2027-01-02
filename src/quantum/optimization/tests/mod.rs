@@ -56,11 +56,11 @@
 //! 11. Tests must be deterministic unless a test explicitly exercises a
 //!     deterministic seeded randomized facility.
 //! 12. Large-workload tests must scale according to explicitly supplied test
-//!    parameters rather than imposing a hidden architectural maximum.
+//!     parameters rather than imposing a hidden architectural maximum.
 //! 13. Production optimization limits remain production concerns; test-scale
-//!    controls must not be confused with compiler/IR resource limits.
+//!     controls must not be confused with compiler/IR resource limits.
 //! 14. A failed or inconclusive semantic verification must never be silently
-//!    treated as proof of equivalence.
+//!     treated as proof of equivalence.
 //! 15. Tests must verify both semantic correctness and structural correctness.
 //!
 //! # Test-family responsibilities
@@ -181,7 +181,7 @@
 //! The canonical IR currently declares:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::GateKind
 //! crate::quantum::ir::Parameter
@@ -194,7 +194,7 @@
 //! In particular, the historical/non-canonical path:
 //!
 //! ```text
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! must never be introduced.
@@ -343,15 +343,19 @@ use std::fmt;
 // =============================================================================
 
 /// General optimizer properties and invariants.
+#[cfg(test)]
 mod properties;
 
 /// Equivalence and semantic-preservation tests.
+#[cfg(test)]
 mod equivalence;
 
 /// Permanent regression tests.
+#[cfg(test)]
 mod regression;
 
 /// Deterministic scalable optimization corpus.
+#[cfg(test)]
 mod corpus;
 
 /// Cross-component optimization integration tests.
@@ -369,14 +373,13 @@ mod integration;
 ///
 /// This is deliberately test-only. It is not a production optimization
 /// limit and must never be consumed by production optimizer code.
-pub(crate) const TEST_SCALE_ENV: &str =
-    "ZAMANI_OPTIMIZATION_TEST_SCALE";
+pub const TEST_SCALE_ENV: &str = "ZAMANI_OPTIMIZATION_TEST_SCALE";
 
 /// Conservative default workload scale for ordinary CI.
 ///
 /// Individual tests may select smaller workloads when their algorithmic
 /// complexity is intentionally high.
-pub(crate) const DEFAULT_TEST_SCALE: usize = 1_024;
+pub const DEFAULT_TEST_SCALE: usize = 1_024;
 
 /// Absolute parser-side upper bound used only to prevent accidental integer
 /// overflow or pathological environment-variable input from turning an
@@ -385,14 +388,13 @@ pub(crate) const DEFAULT_TEST_SCALE: usize = 1_024;
 /// This is NOT a quantum-circuit architectural limit.
 ///
 /// Production limits remain owned by the optimization and IR limit systems.
-pub(crate) const MAX_PARSED_TEST_SCALE: usize = usize::MAX;
+pub const MAX_PARSED_TEST_SCALE: usize = usize::MAX;
 
 /// Deterministic seed used by test code that requires a reproducible seed.
 ///
 /// Tests must pass this seed explicitly to the subsystem under test rather
 /// than obtaining randomness from the operating system.
-pub(crate) const DEFAULT_TEST_SEED: u64 =
-    0x5A4D_414E_495F_5155;
+pub const DEFAULT_TEST_SEED: u64 = 0x5A4D_414E_495F_5155;
 
 // =============================================================================
 // Shared test errors
@@ -404,12 +406,10 @@ pub(crate) const DEFAULT_TEST_SEED: u64 =
 /// `OptimizationError`. A malformed test environment is a test-harness
 /// problem, not an optimizer failure.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum TestHarnessError {
+pub enum TestHarnessError {
     /// The requested environment variable contained invalid UTF-8 or could not
     /// be read through the standard environment API.
-    EnvironmentUnavailable {
-        variable: &'static str,
-    },
+    EnvironmentUnavailable { variable: &'static str },
 
     /// The environment variable contained an invalid unsigned integer.
     InvalidScale {
@@ -418,23 +418,15 @@ pub(crate) enum TestHarnessError {
     },
 
     /// A workload-size calculation would overflow `usize`.
-    ScaleOverflow {
-        left: usize,
-        right: usize,
-    },
+    ScaleOverflow { left: usize, right: usize },
 
     /// A caller requested a zero-sized workload where the helper requires a
     /// positive workload.
-    ZeroScale {
-        variable: &'static str,
-    },
+    ZeroScale { variable: &'static str },
 }
 
 impl fmt::Display for TestHarnessError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EnvironmentUnavailable { variable } => {
                 write!(
@@ -487,21 +479,15 @@ impl std::error::Error for TestHarnessError {}
 /// - malformed integer → error.
 ///
 /// The function never panics because of malformed environment input.
-pub(crate) fn test_scale()
-    -> Result<usize, TestHarnessError>
-{
+pub fn test_scale() -> Result<usize, TestHarnessError> {
     match env::var(TEST_SCALE_ENV) {
         Ok(value) => parse_test_scale(&value),
 
-        Err(std::env::VarError::NotPresent) => {
-            Ok(DEFAULT_TEST_SCALE)
-        }
+        Err(std::env::VarError::NotPresent) => Ok(DEFAULT_TEST_SCALE),
 
-        Err(std::env::VarError::NotUnicode(_)) => {
-            Err(TestHarnessError::EnvironmentUnavailable {
-                variable: TEST_SCALE_ENV,
-            })
-        }
+        Err(std::env::VarError::NotUnicode(_)) => Err(TestHarnessError::EnvironmentUnavailable {
+            variable: TEST_SCALE_ENV,
+        }),
     }
 }
 
@@ -509,9 +495,11 @@ pub(crate) fn test_scale()
 ///
 /// This helper is intentionally independent from any production optimizer
 /// configuration.
-pub(crate) fn parse_test_scale(
-    value: &str,
-) -> Result<usize, TestHarnessError> {
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
+pub fn parse_test_scale(value: &str) -> Result<usize, TestHarnessError> {
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
@@ -521,13 +509,12 @@ pub(crate) fn parse_test_scale(
         });
     }
 
-    let parsed =
-        trimmed
-            .parse::<usize>()
-            .map_err(|_| TestHarnessError::InvalidScale {
-                variable: TEST_SCALE_ENV,
-                value: value.to_owned(),
-            })?;
+    let parsed = trimmed
+        .parse::<usize>()
+        .map_err(|_| TestHarnessError::InvalidScale {
+            variable: TEST_SCALE_ENV,
+            value: value.to_owned(),
+        })?;
 
     if parsed == 0 {
         return Err(TestHarnessError::ZeroScale {
@@ -552,29 +539,18 @@ pub(crate) fn parse_test_scale(
 ///
 /// Test generators should use this helper before allocating vectors based on
 /// derived workload sizes.
-pub(crate) fn checked_workload_size(
-    left: usize,
-    right: usize,
-) -> Result<usize, TestHarnessError> {
-    left.checked_mul(right).ok_or(
-        TestHarnessError::ScaleOverflow { left, right },
-    )
+pub fn checked_workload_size(left: usize, right: usize) -> Result<usize, TestHarnessError> {
+    left.checked_mul(right)
+        .ok_or(TestHarnessError::ScaleOverflow { left, right })
 }
 
 /// Computes `left + right` without overflowing `usize`.
 ///
 /// This is useful when a test derives the number of operations from multiple
 /// independent workload components.
-pub(crate) fn checked_workload_add(
-    left: usize,
-    right: usize,
-) -> Result<usize, TestHarnessError> {
-    left.checked_add(right).ok_or(
-        TestHarnessError::ScaleOverflow {
-            left,
-            right,
-        },
-    )
+pub fn checked_workload_add(left: usize, right: usize) -> Result<usize, TestHarnessError> {
+    left.checked_add(right)
+        .ok_or(TestHarnessError::ScaleOverflow { left, right })
 }
 
 // =============================================================================
@@ -584,7 +560,7 @@ pub(crate) fn checked_workload_add(
 /// Returns the deterministic test seed.
 ///
 /// Keeping the seed in one place ensures reproducibility across test families.
-pub(crate) const fn default_test_seed() -> u64 {
+pub const fn default_test_seed() -> u64 {
     DEFAULT_TEST_SEED
 }
 
@@ -595,21 +571,16 @@ pub(crate) const fn default_test_seed() -> u64 {
 /// It merely provides stable independent identifiers for reproducible tests.
 ///
 /// No external randomness is involved.
-pub(crate) fn derive_test_seed(
-    seed: u64,
-    case_id: u64,
-) -> u64 {
+pub fn derive_test_seed(seed: u64, case_id: u64) -> u64 {
     // SplitMix64-style integer mixing. The operation is entirely deterministic
     // and uses only defined wrapping arithmetic.
-    let mut value =
-        seed.wrapping_add(case_id)
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+    let mut value = seed
+        .wrapping_add(case_id)
+        .wrapping_add(0x9E37_79B9_7F4A_7C15);
 
-    value = (value ^ (value >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    value = (value ^ (value >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     value ^ (value >> 31)
 }
@@ -622,15 +593,13 @@ pub(crate) fn derive_test_seed(
 ///
 /// The important architectural property is that this function uses
 /// `crate::quantum::ir::qubit::QubitId` rather than introducing a local
-/// integer alias or the obsolete `quantum::ir::qubits::QubitId` path.
+/// integer alias or the obsolete `quantum::ir::qubit::QubitId` path.
 ///
 /// This helper is intentionally small so it can be adapted to the exact
 /// constructor exposed by the canonical IR without forcing every test family
 /// to duplicate the naming decision.
 #[inline]
-pub(crate) fn canonical_qubit_id(
-    index: usize,
-) -> crate::quantum::ir::qubit::QubitId {
+pub fn canonical_qubit_id(index: usize) -> crate::quantum::ir::qubit::QubitId {
     crate::quantum::ir::qubit::QubitId::from(index)
 }
 
@@ -639,12 +608,8 @@ pub(crate) fn canonical_qubit_id(
 /// No fixed architectural maximum is imposed here. The only practical
 /// limitation is the available memory and the canonical IR's own validation
 /// rules.
-pub(crate) fn canonical_qubits(
-    count: usize,
-) -> Vec<crate::quantum::ir::qubit::QubitId> {
-    (0..count)
-        .map(canonical_qubit_id)
-        .collect()
+pub fn canonical_qubits(count: usize) -> Vec<crate::quantum::ir::qubit::QubitId> {
+    (0..count).map(canonical_qubit_id).collect()
 }
 
 // =============================================================================
@@ -655,29 +620,19 @@ pub(crate) fn canonical_qubits(
 /// label in the panic message.
 ///
 /// This helper is deliberately generic and contains no quantum semantics.
-pub(crate) fn assert_test_equal<T>(
-    label: &str,
-    expected: &T,
-    actual: &T,
-) where
+pub fn assert_test_equal<T>(label: &str, expected: &T, actual: &T)
+where
     T: PartialEq + fmt::Debug,
 {
     assert_eq!(
-        expected,
-        actual,
+        expected, actual,
         "optimization test assertion failed: {label}"
     );
 }
 
 /// Asserts that a condition is true with a standardized diagnostic.
-pub(crate) fn assert_test_condition(
-    condition: bool,
-    label: &str,
-) {
-    assert!(
-        condition,
-        "optimization test condition failed: {label}"
-    );
+pub fn assert_test_condition(condition: bool, label: &str) {
+    assert!(condition, "optimization test condition failed: {label}");
 }
 
 // =============================================================================
@@ -689,10 +644,7 @@ pub(crate) fn assert_test_condition(
 ///
 /// The identifier is suitable for assertion diagnostics and regression
 /// reports. It is not used as a semantic circuit identifier.
-pub(crate) fn test_case_name(
-    family: &str,
-    case_id: usize,
-) -> String {
+pub fn test_case_name(family: &str, case_id: usize) -> String {
     format!("{family}::{case_id}")
 }
 
@@ -721,51 +673,33 @@ mod api_contract_tests {
         let qubits = super::canonical_qubits(4);
 
         assert_eq!(qubits.len(), 4);
-        assert_eq!(
-            qubits[0],
-            crate::quantum::ir::qubit::QubitId::from(0)
-        );
-        assert_eq!(
-            qubits[3],
-            crate::quantum::ir::qubit::QubitId::from(3)
-        );
+        assert_eq!(qubits[0], crate::quantum::ir::qubit::QubitId::from(0));
+        assert_eq!(qubits[3], crate::quantum::ir::qubit::QubitId::from(3));
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn test_scale_default_is_positive() {
         assert!(super::DEFAULT_TEST_SCALE > 0);
     }
 
     #[test]
     fn deterministic_seed_is_stable() {
-        let first =
-            super::derive_test_seed(
-                super::DEFAULT_TEST_SEED,
-                42,
-            );
+        let first = super::derive_test_seed(super::DEFAULT_TEST_SEED, 42);
 
-        let second =
-            super::derive_test_seed(
-                super::DEFAULT_TEST_SEED,
-                42,
-            );
+        let second = super::derive_test_seed(super::DEFAULT_TEST_SEED, 42);
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_case_ids_produce_deterministic_distinct_seeds() {
-        let first =
-            super::derive_test_seed(
-                super::DEFAULT_TEST_SEED,
-                1,
-            );
+        let first = super::derive_test_seed(super::DEFAULT_TEST_SEED, 1);
 
-        let second =
-            super::derive_test_seed(
-                super::DEFAULT_TEST_SEED,
-                2,
-            );
+        let second = super::derive_test_seed(super::DEFAULT_TEST_SEED, 2);
 
         assert_ne!(first, second);
     }
@@ -781,15 +715,9 @@ mod harness_tests {
 
     #[test]
     fn parses_positive_scale() {
-        assert_eq!(
-            parse_test_scale("1"),
-            Ok(1)
-        );
+        assert_eq!(parse_test_scale("1"), Ok(1));
 
-        assert_eq!(
-            parse_test_scale("1024"),
-            Ok(1024)
-        );
+        assert_eq!(parse_test_scale("1024"), Ok(1024));
     }
 
     #[test]
@@ -837,27 +765,17 @@ mod harness_tests {
 
     #[test]
     fn trims_scale_whitespace() {
-        assert_eq!(
-            parse_test_scale("  64 "),
-            Ok(64)
-        );
+        assert_eq!(parse_test_scale("  64 "), Ok(64));
     }
 
     #[test]
     fn checked_workload_multiplication_is_safe() {
-        assert_eq!(
-            checked_workload_size(8, 16),
-            Ok(128)
-        );
+        assert_eq!(checked_workload_size(8, 16), Ok(128));
     }
 
     #[test]
     fn checked_workload_multiplication_rejects_overflow() {
-        let result =
-            checked_workload_size(
-                usize::MAX,
-                2,
-            );
+        let result = checked_workload_size(usize::MAX, 2);
 
         assert!(matches!(
             result,
@@ -870,19 +788,12 @@ mod harness_tests {
 
     #[test]
     fn checked_workload_addition_is_safe() {
-        assert_eq!(
-            checked_workload_add(8, 16),
-            Ok(24)
-        );
+        assert_eq!(checked_workload_add(8, 16), Ok(24));
     }
 
     #[test]
     fn checked_workload_addition_rejects_overflow() {
-        let result =
-            checked_workload_add(
-                usize::MAX,
-                1,
-            );
+        let result = checked_workload_add(usize::MAX, 1);
 
         assert!(matches!(
             result,
@@ -895,45 +806,29 @@ mod harness_tests {
 
     #[test]
     fn canonical_qubits_have_requested_length() {
-        let qubits =
-            canonical_qubits(16);
+        let qubits = canonical_qubits(16);
 
-        assert_eq!(
-            qubits.len(),
-            16
-        );
+        assert_eq!(qubits.len(), 16);
     }
 
     #[test]
     fn canonical_qubits_are_deterministic() {
-        let first =
-            canonical_qubits(8);
+        let first = canonical_qubits(8);
 
-        let second =
-            canonical_qubits(8);
+        let second = canonical_qubits(8);
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn derived_seed_is_reproducible() {
-        let seed =
-            default_test_seed();
+        let seed = default_test_seed();
 
-        assert_eq!(
-            derive_test_seed(seed, 7),
-            derive_test_seed(seed, 7)
-        );
+        assert_eq!(derive_test_seed(seed, 7), derive_test_seed(seed, 7));
     }
 
     #[test]
     fn case_names_are_stable() {
-        assert_eq!(
-            test_case_name("properties", 7),
-            "properties::7"
-        );
+        assert_eq!(test_case_name("properties", 7), "properties::7");
     }
 }

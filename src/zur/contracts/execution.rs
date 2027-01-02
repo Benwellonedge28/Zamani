@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -118,21 +117,11 @@ use core::pin::Pin;
 
 use crate::stdlib::context::OperationContext;
 
-use crate::zur::contracts::abi::{
-    AbiSymbol,
-    InvocationMode,
-    RuntimeAbi,
-};
+use crate::zur::contracts::abi::{AbiSymbol, InvocationMode, RuntimeAbi};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::ids::{
-    ExecutionId,
-    SessionId,
-};
+use crate::zur::ids::{ExecutionId, SessionId};
 
 // =============================================================================
 // ASYNCHRONOUS EXECUTION CONTRACT
@@ -147,8 +136,7 @@ use crate::zur::ids::{
 /// multithreaded executors.
 ///
 /// A single-threaded implementation can provide an appropriate adapter.
-pub type ExecutionFuture<'a, T> =
-    Pin<Box<dyn Future<Output = ZurResult<T>> + Send + 'a>>;
+pub type ExecutionFuture<'a, T> = Pin<Box<dyn Future<Output = ZurResult<T>> + Send + 'a>>;
 
 // =============================================================================
 // EXTERNAL EXECUTION REFERENCES
@@ -162,39 +150,26 @@ pub type ExecutionFuture<'a, T> =
 /// Record identifiers are opaque. They may contain identifiers generated
 /// by an external artifact or planning authority, but cannot be empty,
 /// have surrounding whitespace or contain control characters.
-fn validate_reference_component(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_reference_component(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                format!("{description} must not be empty"),
-            )
-            .with_component("zur.contracts.execution"),
+            ZurError::invalid_input(format!("{description} must not be empty"))
+                .with_component("zur.contracts.execution"),
         );
     }
 
     if value.trim() != value {
-        return Err(
-            ZurError::invalid_input(
-                format!(
-                    "{description} must not contain surrounding whitespace"
-                ),
-            )
-            .with_component("zur.contracts.execution"),
-        );
+        return Err(ZurError::invalid_input(format!(
+            "{description} must not contain surrounding whitespace"
+        ))
+        .with_component("zur.contracts.execution"));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            ZurError::invalid_input(
-                format!(
-                    "{description} must not contain control characters"
-                ),
-            )
-            .with_component("zur.contracts.execution"),
-        );
+        return Err(ZurError::invalid_input(format!(
+            "{description} must not contain control characters"
+        ))
+        .with_component("zur.contracts.execution"));
     }
 
     Ok(())
@@ -204,33 +179,24 @@ fn validate_reference_component(
 ///
 /// This is deliberately independent of computational-domain identity.
 /// A future artifact or planning authority can use its own namespace.
-fn validate_authority(
-    value: &str,
-) -> ZurResult<()> {
+fn validate_authority(value: &str) -> ZurResult<()> {
     validate_reference_component(value, "reference authority")?;
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(
-                ZurError::invalid_input(
-                    "reference authority contains an empty namespace segment",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "reference authority contains an empty namespace segment",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
-            return Err(
-                ZurError::invalid_input(
-                    "reference authority contains an invalid character",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "reference authority contains an invalid character",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         if segment.starts_with('-')
@@ -238,22 +204,18 @@ fn validate_authority(
             || segment.ends_with('-')
             || segment.ends_with('_')
         {
-            return Err(
-                ZurError::invalid_input(
-                    "reference authority has an invalid segment boundary",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "reference authority has an invalid segment boundary",
+            )
+            .with_component("zur.contracts.execution"));
         }
     }
 
     if value.split('.').count() < 2 {
-        return Err(
-            ZurError::invalid_input(
-                "reference authority must contain at least two namespace segments",
-            )
-            .with_component("zur.contracts.execution"),
-        );
+        return Err(ZurError::invalid_input(
+            "reference authority must contain at least two namespace segments",
+        )
+        .with_component("zur.contracts.execution"));
     }
 
     Ok(())
@@ -271,20 +233,14 @@ pub struct ExecutionReference {
 
 impl ExecutionReference {
     /// Creates a validated external record reference.
-    pub fn new(
-        authority: impl Into<String>,
-        record: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(authority: impl Into<String>, record: impl Into<String>) -> ZurResult<Self> {
         let authority = authority.into();
         let record = record.into();
 
         validate_authority(&authority)?;
         validate_reference_component(&record, "reference record")?;
 
-        Ok(Self {
-            authority,
-            record,
-        })
+        Ok(Self { authority, record })
     }
 
     /// Returns the owning authority identifier.
@@ -301,16 +257,8 @@ impl ExecutionReference {
 }
 
 impl fmt::Display for ExecutionReference {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.authority,
-            self.record,
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}:{}", self.authority, self.record,)
     }
 }
 
@@ -328,13 +276,8 @@ pub struct ArtifactReference(ExecutionReference);
 
 impl ArtifactReference {
     /// Creates a reference to an externally owned executable artifact.
-    pub fn new(
-        authority: impl Into<String>,
-        record: impl Into<String>,
-    ) -> ZurResult<Self> {
-        Ok(Self(
-            ExecutionReference::new(authority, record)?,
-        ))
+    pub fn new(authority: impl Into<String>, record: impl Into<String>) -> ZurResult<Self> {
+        Ok(Self(ExecutionReference::new(authority, record)?))
     }
 
     /// Returns the underlying opaque artifact reference.
@@ -354,13 +297,8 @@ pub struct ExecutionPlanReference(ExecutionReference);
 
 impl ExecutionPlanReference {
     /// Creates a reference to an externally owned execution plan.
-    pub fn new(
-        authority: impl Into<String>,
-        record: impl Into<String>,
-    ) -> ZurResult<Self> {
-        Ok(Self(
-            ExecutionReference::new(authority, record)?,
-        ))
+    pub fn new(authority: impl Into<String>, record: impl Into<String>) -> ZurResult<Self> {
+        Ok(Self(ExecutionReference::new(authority, record)?))
     }
 
     /// Returns the underlying opaque plan reference.
@@ -422,37 +360,27 @@ impl<'a> ExecutionRequest<'a> {
         session_id: Option<SessionId>,
         context: OperationContext,
     ) -> ZurResult<Self> {
-        let entry_point = abi
-            .entry_point(entry_point_symbol)
-            .ok_or_else(|| {
-                ZurError::invalid_input(
-                    format!(
-                        "entry point `{entry_point_symbol}` is not declared by the supplied runtime ABI"
-                    ),
-                )
-                .with_component("zur.contracts.execution")
-            })?;
+        let entry_point = abi.entry_point(entry_point_symbol).ok_or_else(|| {
+            ZurError::invalid_input(format!(
+                "entry point `{entry_point_symbol}` is not declared by the supplied runtime ABI"
+            ))
+            .with_component("zur.contracts.execution")
+        })?;
 
         let invocation_mode = entry_point.invocation_mode();
 
-        if invocation_mode == InvocationMode::Session
-            && session_id.is_none()
-        {
-            return Err(
-                ZurError::invalid_input(
-                    "session invocation requires an existing ZUR session identity",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+        if invocation_mode == InvocationMode::Session && session_id.is_none() {
+            return Err(ZurError::invalid_input(
+                "session invocation requires an existing ZUR session identity",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         if context.is_cancelled() {
-            return Err(
-                ZurError::invalid_input(
-                    "cannot construct an execution request with an already-cancelled operation context",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "cannot construct an execution request with an already-cancelled operation context",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         Ok(Self {
@@ -487,17 +415,13 @@ impl<'a> ExecutionRequest<'a> {
 
     /// Returns the ABI version declared by the supplied runtime ABI.
     #[must_use]
-    pub fn abi_version(
-        &self,
-    ) -> &crate::zur::version::RuntimeAbiVersion {
+    pub fn abi_version(&self) -> &crate::zur::version::RuntimeAbiVersion {
         &self.abi_version
     }
 
     /// Returns the validated ABI entry-point descriptor.
     #[must_use]
-    pub fn entry_point(
-        &self,
-    ) -> &crate::zur::contracts::abi::EntryPointDescriptor {
+    pub fn entry_point(&self) -> &crate::zur::contracts::abi::EntryPointDescriptor {
         self.entry_point
     }
 
@@ -624,16 +548,11 @@ impl ExecutionState {
     ///
     /// Invalid transitions return a structured error. Terminal states
     /// cannot be reopened.
-    pub fn transition(
-        &mut self,
-        next: ExecutionStatus,
-    ) -> ZurResult<()> {
+    pub fn transition(&mut self, next: ExecutionStatus) -> ZurResult<()> {
         if self.status.is_terminal() {
             return Err(
-                ZurError::invalid_input(
-                    "a terminal execution state cannot transition",
-                )
-                .with_component("zur.contracts.execution"),
+                ZurError::invalid_input("a terminal execution state cannot transition")
+                    .with_component("zur.contracts.execution"),
             );
         }
 
@@ -723,16 +642,11 @@ impl ExecutionState {
         };
 
         if !allowed {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "invalid execution transition: {:?} -> {:?}",
-                        self.status,
-                        next,
-                    ),
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(format!(
+                "invalid execution transition: {:?} -> {:?}",
+                self.status, next,
+            ))
+            .with_component("zur.contracts.execution"));
         }
 
         self.status = next;
@@ -780,10 +694,7 @@ impl ExecutionHandle {
         provider_reference: Option<String>,
     ) -> ZurResult<Self> {
         if let Some(reference) = &provider_reference {
-            validate_reference_component(
-                reference,
-                "provider execution reference",
-            )?;
+            validate_reference_component(reference, "provider execution reference")?;
         }
 
         Ok(Self {
@@ -852,38 +763,29 @@ impl ExecutionObservation {
         failure: Option<ExecutionReference>,
     ) -> ZurResult<Self> {
         if result.is_some() && failure.is_some() {
-            return Err(
-                ZurError::invalid_input(
-                    "an execution observation cannot identify both a result and a failure record",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "an execution observation cannot identify both a result and a failure record",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
-        if failure.is_some()
-            && state.status() != ExecutionStatus::Failed
-        {
-            return Err(
-                ZurError::invalid_input(
-                    "a failure reference requires a failed execution state",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+        if failure.is_some() && state.status() != ExecutionStatus::Failed {
+            return Err(ZurError::invalid_input(
+                "a failure reference requires a failed execution state",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         if result.is_some()
             && !matches!(
                 state.status(),
-                ExecutionStatus::Completed
-                    | ExecutionStatus::PartiallyCompleted
+                ExecutionStatus::Completed | ExecutionStatus::PartiallyCompleted
             )
         {
-            return Err(
-                ZurError::invalid_input(
-                    "a result reference requires a completed or partially completed execution state",
-                )
-                .with_component("zur.contracts.execution"),
-            );
+            return Err(ZurError::invalid_input(
+                "a result reference requires a completed or partially completed execution state",
+            )
+            .with_component("zur.contracts.execution"));
         }
 
         Ok(Self {
@@ -994,10 +896,7 @@ pub trait ExecutionEngine: Send + Sync {
     /// the submission. It does not mean the computation has completed.
     ///
     /// Rejected or indeterminate submissions must return a structured error.
-    fn submit<'a>(
-        &'a self,
-        request: ExecutionRequest<'a>,
-    ) -> ExecutionFuture<'a, ExecutionHandle>;
+    fn submit<'a>(&'a self, request: ExecutionRequest<'a>) -> ExecutionFuture<'a, ExecutionHandle>;
 
     /// Obtains an observation of an accepted execution.
     ///
@@ -1031,89 +930,51 @@ mod tests {
 
     #[test]
     fn execution_reference_accepts_open_world_authorities() {
-        let reference = ExecutionReference::new(
-            "future.photonics.artifacts",
-            "artifact-record-001",
-        )
-        .expect("valid external reference");
+        let reference =
+            ExecutionReference::new("future.photonics.artifacts", "artifact-record-001")
+                .expect("valid external reference");
 
-        assert_eq!(
-            reference.authority(),
-            "future.photonics.artifacts",
-        );
+        assert_eq!(reference.authority(), "future.photonics.artifacts",);
 
-        assert_eq!(
-            reference.record(),
-            "artifact-record-001",
-        );
+        assert_eq!(reference.record(), "artifact-record-001",);
     }
 
     #[test]
     fn execution_reference_rejects_empty_authority() {
-        assert!(
-            ExecutionReference::new(
-                "",
-                "artifact-record-001",
-            )
-            .is_err()
-        );
+        assert!(ExecutionReference::new("", "artifact-record-001",).is_err());
     }
 
     #[test]
     fn execution_reference_rejects_empty_namespace_segments() {
-        assert!(
-            ExecutionReference::new(
-                "future..photonics",
-                "artifact-record-001",
-            )
-            .is_err()
-        );
+        assert!(ExecutionReference::new("future..photonics", "artifact-record-001",).is_err());
     }
 
     #[test]
     fn execution_reference_rejects_surrounding_whitespace() {
-        assert!(
-            ExecutionReference::new(
-                "future.photonics",
-                " artifact-record-001",
-            )
-            .is_err()
-        );
+        assert!(ExecutionReference::new("future.photonics", " artifact-record-001",).is_err());
     }
 
     #[test]
     fn artifact_and_plan_references_are_distinct_types() {
-        let artifact = ArtifactReference::new(
-            "zamani.compiler.artifacts",
-            "artifact-001",
-        )
-        .expect("valid artifact reference");
+        let artifact = ArtifactReference::new("zamani.compiler.artifacts", "artifact-001")
+            .expect("valid artifact reference");
 
-        let plan = ExecutionPlanReference::new(
-            "zamani.compiler.planning",
-            "plan-001",
-        )
-        .expect("valid plan reference");
+        let plan = ExecutionPlanReference::new("zamani.compiler.planning", "plan-001")
+            .expect("valid plan reference");
 
         assert_eq!(
             artifact.reference().authority(),
             "zamani.compiler.artifacts",
         );
 
-        assert_eq!(
-            plan.reference().authority(),
-            "zamani.compiler.planning",
-        );
+        assert_eq!(plan.reference().authority(), "zamani.compiler.planning",);
     }
 
     #[test]
     fn lifecycle_starts_in_created_state() {
         let state = ExecutionState::new();
 
-        assert_eq!(
-            state.status(),
-            ExecutionStatus::Created,
-        );
+        assert_eq!(state.status(), ExecutionStatus::Created,);
 
         assert!(!state.is_terminal());
     }
@@ -1136,14 +997,9 @@ mod tests {
     fn lifecycle_rejects_skipping_required_validation() {
         let mut state = ExecutionState::new();
 
-        assert!(
-            state.transition(ExecutionStatus::Running).is_err()
-        );
+        assert!(state.transition(ExecutionStatus::Running).is_err());
 
-        assert_eq!(
-            state.status(),
-            ExecutionStatus::Created,
-        );
+        assert_eq!(state.status(), ExecutionStatus::Created,);
     }
 
     #[test]
@@ -1155,39 +1011,24 @@ mod tests {
         assert!(state.transition(ExecutionStatus::Running).is_ok());
         assert!(state.transition(ExecutionStatus::Completed).is_ok());
 
-        assert!(
-            state.transition(ExecutionStatus::Running).is_err()
-        );
+        assert!(state.transition(ExecutionStatus::Running).is_err());
 
-        assert_eq!(
-            state.status(),
-            ExecutionStatus::Completed,
-        );
+        assert_eq!(state.status(), ExecutionStatus::Completed,);
     }
 
     #[test]
     fn cancellation_request_is_not_confirmation() {
-        assert!(
-            !CancellationDisposition::Requested.is_confirmed()
-        );
+        assert!(!CancellationDisposition::Requested.is_confirmed());
 
-        assert!(
-            !CancellationDisposition::Unknown.is_confirmed()
-        );
+        assert!(!CancellationDisposition::Unknown.is_confirmed());
 
-        assert!(
-            CancellationDisposition::Confirmed.is_confirmed()
-        );
+        assert!(CancellationDisposition::Confirmed.is_confirmed());
     }
 
     #[test]
     fn partial_completion_is_not_full_success() {
-        assert!(
-            !ExecutionStatus::PartiallyCompleted.is_successful()
-        );
+        assert!(!ExecutionStatus::PartiallyCompleted.is_successful());
 
-        assert!(
-            ExecutionStatus::Completed.is_successful()
-        );
+        assert!(ExecutionStatus::Completed.is_successful());
     }
 }

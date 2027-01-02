@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -156,10 +155,11 @@ impl DomainRuleIdentity {
     ///
     /// Empty, surrounding-whitespace, and control-character components are
     /// rejected. No arbitrary maximum length or namespace depth is imposed.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> DomainRulesResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identity_component` fails.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> DomainRulesResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -254,23 +254,16 @@ impl fmt::Display for DomainRulesInputError {
 
 impl std::error::Error for DomainRulesInputError {}
 
-fn validate_identity_component(
-    value: &str,
-    component: &'static str,
-) -> DomainRulesResult<()> {
+fn validate_identity_component(value: &str, component: &'static str) -> DomainRulesResult<()> {
     if value.trim().is_empty() {
-        return Err(DomainRulesInputError::EmptyIdentityComponent {
-            component,
-        });
+        return Err(DomainRulesInputError::EmptyIdentityComponent { component });
     }
 
     if value.trim() != value {
-        return Err(DomainRulesInputError::SurroundingWhitespace {
-            component,
-        });
+        return Err(DomainRulesInputError::SurroundingWhitespace { component });
     }
 
-    if let Some(character) = value.chars().find(char::is_control) {
+    if let Some(character) = value.chars().find(|character| character.is_control()) {
         return Err(DomainRulesInputError::ControlCharacter {
             component,
             character,
@@ -299,11 +292,7 @@ pub struct DomainUse {
 impl DomainUse {
     /// Construct a domain-use record.
     #[must_use]
-    pub fn new(
-        node: NodeId,
-        domain: Domain,
-        construct: DomainRuleIdentity,
-    ) -> Self {
+    pub const fn new(node: NodeId, domain: Domain, construct: DomainRuleIdentity) -> Self {
         Self {
             node,
             domain,
@@ -344,7 +333,7 @@ pub struct DomainBoundary {
 impl DomainBoundary {
     /// Construct a cross-domain boundary record.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         from_node: NodeId,
         to_node: NodeId,
         from_domain: Domain,
@@ -400,7 +389,7 @@ impl DomainRuleProgram {
     /// semantically validated. The caller must establish that extraction from
     /// the AST completed successfully.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.uses.is_empty() && self.boundaries.is_empty()
     }
 }
@@ -429,7 +418,10 @@ pub enum DomainRegistration {
 }
 
 /// Policy for a particular kind of domain boundary.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+///
+/// The default is [`BoundaryPolicy::Unspecified`]: without a rule, validation
+/// cannot establish that a boundary is correct.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum BoundaryPolicy {
     /// The boundary is permitted without an explicit conversion declaration.
@@ -442,6 +434,7 @@ pub enum BoundaryPolicy {
     Forbidden,
 
     /// No applicable rule is known; validation cannot establish correctness.
+    #[default]
     Unspecified,
 }
 
@@ -618,8 +611,7 @@ impl DomainRulesReport {
     /// verify that all other required passes completed successfully.
     #[must_use]
     pub fn is_clean(&self) -> bool {
-        self.completion == DomainRulesCompletion::Complete
-            && self.issues.is_empty()
+        self.completion == DomainRulesCompletion::Complete && self.issues.is_empty()
     }
 
     /// Return whether all supplied domain facts were inspected.
@@ -655,6 +647,10 @@ impl DomainRulesReport {
 /// Issues are sorted by primary node ID, rule identifier, related node ID,
 /// and message. Catalog implementations must provide stable answers during
 /// the call.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_domain_rules(
     program: &DomainRuleProgram,
     catalog: &impl DomainRuleCatalog,
@@ -666,8 +662,7 @@ pub fn validate_domain_rules(
     // Cache domain lookups within this invocation. The AST Domain type has
     // value-based ordering, so cache behavior is deterministic and does not
     // depend on hash-map iteration.
-    let mut registrations: BTreeMap<Domain, DomainRegistration> =
-        BTreeMap::new();
+    let mut registrations: BTreeMap<Domain, DomainRegistration> = BTreeMap::new();
 
     let mut checked_domain_uses = 0usize;
     let use_limit = budget.max_domain_uses.unwrap_or(usize::MAX);
@@ -753,16 +748,9 @@ pub fn validate_domain_rules(
             continue;
         }
 
-        let from_registration = lookup_registration(
-            &boundary.from_domain,
-            catalog,
-            &mut registrations,
-        );
-        let to_registration = lookup_registration(
-            &boundary.to_domain,
-            catalog,
-            &mut registrations,
-        );
+        let from_registration =
+            lookup_registration(&boundary.from_domain, catalog, &mut registrations);
+        let to_registration = lookup_registration(&boundary.to_domain, catalog, &mut registrations);
 
         if !registration_is_validated(from_registration)
             || !registration_is_validated(to_registration)
@@ -796,11 +784,7 @@ pub fn validate_domain_rules(
             continue;
         }
 
-        match catalog.boundary_policy(
-            &boundary.from_domain,
-            &boundary.to_domain,
-            &boundary.kind,
-        ) {
+        match catalog.boundary_policy(&boundary.from_domain, &boundary.to_domain, &boundary.kind) {
             BoundaryPolicy::Allowed => {}
             BoundaryPolicy::RequiresExplicit if boundary.explicit => {}
             BoundaryPolicy::RequiresExplicit => {
@@ -825,9 +809,7 @@ pub fn validate_domain_rules(
                     "domain.boundary.forbidden",
                     format!(
                         "boundary `{}` from `{}` to `{}` is prohibited by the semantic contract",
-                        boundary.kind,
-                        boundary.from_domain,
-                        boundary.to_domain
+                        boundary.kind, boundary.from_domain, boundary.to_domain
                     ),
                 ));
             }
@@ -840,9 +822,7 @@ pub fn validate_domain_rules(
                     "domain.boundary.unspecified",
                     format!(
                         "no semantic boundary rule is registered for `{}` from `{}` to `{}`",
-                        boundary.kind,
-                        boundary.from_domain,
-                        boundary.to_domain
+                        boundary.kind, boundary.from_domain, boundary.to_domain
                     ),
                 ));
             }
@@ -901,7 +881,7 @@ fn lookup_registration(
         .or_insert_with(|| catalog.domain_registration(domain))
 }
 
-fn registration_is_validated(registration: DomainRegistration) -> bool {
+const fn registration_is_validated(registration: DomainRegistration) -> bool {
     matches!(registration, DomainRegistration::Registered)
 }
 
@@ -994,8 +974,7 @@ mod tests {
     }
 
     fn identity(namespace: &str, name: &str) -> DomainRuleIdentity {
-        DomainRuleIdentity::new(namespace, name)
-            .expect("test semantic identity must be valid")
+        DomainRuleIdentity::new(namespace, name).expect("test semantic identity must be valid")
     }
 
     fn use_of(node_id: u64, domain: Domain) -> DomainUse {
@@ -1030,11 +1009,7 @@ mod tests {
         let mut program = DomainRuleProgram::new();
         program.push_use(use_of(1, classical));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert!(report.is_clean());
         assert_eq!(report.checked_domain_uses, 1);
@@ -1053,10 +1028,7 @@ mod tests {
 
         assert!(!report.is_complete());
         assert_eq!(report.issues.len(), 1);
-        assert_eq!(
-            report.issues[0].kind,
-            DomainRuleIssueKind::UnknownDomain
-        );
+        assert_eq!(report.issues[0].kind, DomainRuleIssueKind::UnknownDomain);
     }
 
     #[test]
@@ -1070,11 +1042,7 @@ mod tests {
         let mut program = DomainRuleProgram::new();
         program.push_use(use_of(7, quantum));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert_eq!(
             report.issues[0].kind,
@@ -1114,11 +1082,7 @@ mod tests {
             false,
         ));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert!(report.is_complete());
         assert_eq!(
@@ -1143,19 +1107,9 @@ mod tests {
             .insert(quantum.clone(), DomainRegistration::Registered);
 
         let mut program = DomainRuleProgram::new();
-        program.push_boundary(boundary(
-            20,
-            21,
-            classical,
-            quantum,
-            true,
-        ));
+        program.push_boundary(boundary(20, 21, classical, quantum, true));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert!(report.is_clean());
     }
@@ -1178,11 +1132,7 @@ mod tests {
         let mut program = DomainRuleProgram::new();
         program.push_boundary(boundary(30, 31, classical, hdl, true));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert_eq!(
             report.issues[0].kind,
@@ -1206,11 +1156,7 @@ mod tests {
         let mut program = DomainRuleProgram::new();
         program.push_boundary(boundary(40, 41, classical, future, true));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert!(!report.is_complete());
         assert_eq!(
@@ -1228,19 +1174,9 @@ mod tests {
             .insert(classical.clone(), DomainRegistration::Registered);
 
         let mut program = DomainRuleProgram::new();
-        program.push_boundary(boundary(
-            50,
-            51,
-            classical.clone(),
-            classical,
-            false,
-        ));
+        program.push_boundary(boundary(50, 51, classical.clone(), classical, false));
 
-        let report = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let report = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert!(report.is_clean());
         assert_eq!(report.checked_boundaries, 1);
@@ -1269,9 +1205,10 @@ mod tests {
 
         assert!(!report.is_complete());
         assert_eq!(report.checked_domain_uses, 1);
-        assert!(report.issues.iter().any(|issue| {
-            issue.kind == DomainRuleIssueKind::OperationalBudgetExceeded
-        }));
+        assert!(report
+            .issues
+            .iter()
+            .any(|issue| { issue.kind == DomainRuleIssueKind::OperationalBudgetExceeded }));
     }
 
     #[test]
@@ -1290,20 +1227,8 @@ mod tests {
             .insert(quantum.clone(), DomainRegistration::Registered);
 
         let mut program = DomainRuleProgram::new();
-        program.push_boundary(boundary(
-            70,
-            71,
-            classical.clone(),
-            quantum.clone(),
-            true,
-        ));
-        program.push_boundary(boundary(
-            72,
-            73,
-            classical,
-            quantum,
-            true,
-        ));
+        program.push_boundary(boundary(70, 71, classical.clone(), quantum.clone(), true));
+        program.push_boundary(boundary(72, 73, classical, quantum, true));
 
         let report = validate_domain_rules(
             &program,
@@ -1316,9 +1241,10 @@ mod tests {
 
         assert!(!report.is_complete());
         assert_eq!(report.checked_boundaries, 1);
-        assert!(report.issues.iter().any(|issue| {
-            issue.kind == DomainRuleIssueKind::OperationalBudgetExceeded
-        }));
+        assert!(report
+            .issues
+            .iter()
+            .any(|issue| { issue.kind == DomainRuleIssueKind::OperationalBudgetExceeded }));
     }
 
     #[test]
@@ -1329,22 +1255,11 @@ mod tests {
         program.push_use(use_of(9, domain("unknown", "z")));
         program.push_use(use_of(2, domain("unknown", "a")));
 
-        let first = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
-        let second = validate_domain_rules(
-            &program,
-            &catalog,
-            DomainRulesBudget::unrestricted(),
-        );
+        let first = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
+        let second = validate_domain_rules(&program, &catalog, DomainRulesBudget::unrestricted());
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.issues[0].node.map(NodeId::get),
-            Some(2)
-        );
+        assert_eq!(first.issues[0].node.map(NodeId::get), Some(2));
 
         // Keep the mutable binding useful for test catalogs that grow
         // additional policy scenarios without requiring global state.
@@ -1358,12 +1273,6 @@ mod tests {
         assert!(DomainRuleIdentity::new(" zamani", "conversion").is_err());
         assert!(DomainRuleIdentity::new("zamani", "con\ntrol").is_err());
 
-        assert!(
-            DomainRuleIdentity::new(
-                "future.example.deep.namespace",
-                "new_boundary"
-            )
-            .is_ok()
-        );
+        assert!(DomainRuleIdentity::new("future.example.deep.namespace", "new_boundary").is_ok());
     }
 }

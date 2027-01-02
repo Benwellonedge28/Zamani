@@ -9,28 +9,30 @@
 //!
 //! Architectural role:
 //!
-//!     Health answers:
+//! ```text
+//! Health answers:
 //!
-//!         "What is the current operational condition of a resource or
-//!          execution capability?"
+//!     "What is the current operational condition of a resource or
+//!      execution capability?"
 //!
-//!     Health does NOT answer:
+//! Health does NOT answer:
 //!
-//!         "How severe is an incident?"
-//!         "What caused the condition?"
-//!         "What recovery action should be performed?"
-//!         "How confident are we in the observation?"
+//!     "How severe is an incident?"
+//!     "What caused the condition?"
+//!     "What recovery action should be performed?"
+//!     "How confident are we in the observation?"
 //!
-//!     Those concerns belong to:
+//! Those concerns belong to:
 //!
-//!         model/severity.rs
-//!         model/fault.rs
-//!         model/incident.rs
-//!         model/confidence.rs
-//!         diagnosis/
-//!         policy/
-//!         planning/
-//!         recovery/
+//!     model/severity.rs
+//!     model/fault.rs
+//!     model/incident.rs
+//!     model/confidence.rs
+//!     diagnosis/
+//!     policy/
+//!     planning/
+//!     recovery/
+//! ```
 //!
 //! # Ownership
 //!
@@ -450,9 +452,10 @@ use core::str::FromStr;
 ///
 /// The ordering is from least usable/known to most terminally constrained;
 /// it must NOT be interpreted as severity or probability.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum HealthState {
     /// No sufficiently trustworthy health state has been established.
+    #[default]
     Unknown,
 
     /// Resource is operating within the applicable health expectations.
@@ -683,7 +686,7 @@ impl HealthState {
     /// The rules intentionally permit recovery and degradation paths required
     /// by distributed and heterogeneous quantum systems.
     #[must_use]
-    pub const fn can_transition_to(self, target: Self) -> bool {
+    pub fn can_transition_to(self, target: Self) -> bool {
         if self == target {
             return true;
         }
@@ -754,12 +757,6 @@ impl HealthState {
 
             Self::Retired => false,
         }
-    }
-}
-
-impl Default for HealthState {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -1027,10 +1024,7 @@ impl HealthObservation {
 
     /// Creates an observation with a health state and condition.
     #[must_use]
-    pub const fn with_condition(
-        state: HealthState,
-        condition: HealthCondition,
-    ) -> Self {
+    pub const fn with_condition(state: HealthState, condition: HealthCondition) -> Self {
         Self {
             state,
             condition: Some(condition),
@@ -1083,19 +1077,16 @@ impl HealthObservation {
 
     /// Returns a copy with the supplied health state.
     #[must_use]
-    pub const fn with_state(&self, state: HealthState) -> Self {
+    pub fn with_state(&self, state: HealthState) -> Self {
         Self {
             state,
-            condition: self.condition,
+            condition: self.condition.clone(),
         }
     }
 
     /// Returns a copy with a condition.
     #[must_use]
-    pub const fn with_condition_value(
-        &self,
-        condition: HealthCondition,
-    ) -> Self {
+    pub const fn with_condition_value(&self, condition: HealthCondition) -> Self {
         Self {
             state: self.state,
             condition: Some(condition),
@@ -1132,10 +1123,7 @@ impl Default for HealthObservation {
 ///
 /// Higher-level incident/diagnosis logic owns multi-condition correlation.
 #[must_use]
-pub const fn aggregate(
-    left: HealthObservation,
-    right: HealthObservation,
-) -> HealthObservation {
+pub fn aggregate(left: HealthObservation, right: HealthObservation) -> HealthObservation {
     let state = left.state.max(right.state);
 
     if state == left.state {
@@ -1152,11 +1140,15 @@ pub const fn aggregate(
 /// This function performs no allocation and imposes no artificial collection
 /// size limit.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn aggregate_states<I>(states: I) -> Option<HealthState>
 where
     I: IntoIterator<Item = HealthState>,
 {
-    let mut result = None;
+    let mut result: Option<HealthState> = None;
 
     for state in states {
         result = Some(match result {
@@ -1330,21 +1322,14 @@ mod tests {
             HealthState::Degraded,
         ];
 
-        assert_eq!(
-            aggregate_states(states),
-            Some(HealthState::Unstable)
-        );
+        assert_eq!(aggregate_states(states), Some(HealthState::Unstable));
     }
 
     #[test]
     fn condition_is_immutable_value_data() {
-        let condition =
-            HealthCondition::new(HealthConditionKind::Calibration, true);
+        let condition = HealthCondition::new(HealthConditionKind::Calibration, true);
 
-        assert_eq!(
-            condition.kind(),
-            HealthConditionKind::Calibration
-        );
+        assert_eq!(condition.kind(), HealthConditionKind::Calibration);
         assert!(condition.is_active());
         assert!(!condition.is_inactive());
 
@@ -1367,13 +1352,9 @@ mod tests {
 
     #[test]
     fn observation_can_carry_condition() {
-        let condition =
-            HealthCondition::new(HealthConditionKind::Performance, true);
+        let condition = HealthCondition::new(HealthConditionKind::Performance, true);
 
-        let observation = HealthObservation::with_condition(
-            HealthState::Degraded,
-            condition,
-        );
+        let observation = HealthObservation::with_condition(HealthState::Degraded, condition);
 
         assert_eq!(observation.state(), HealthState::Degraded);
         assert!(observation.condition().is_some());
@@ -1396,10 +1377,7 @@ mod tests {
 
         let degraded = HealthObservation::with_condition(
             HealthState::Degraded,
-            HealthCondition::new(
-                HealthConditionKind::Calibration,
-                true,
-            ),
+            HealthCondition::new(HealthConditionKind::Calibration, true),
         );
 
         let result = aggregate(healthy, degraded.clone());
@@ -1422,8 +1400,7 @@ mod tests {
 
         for state in states {
             let encoded: u8 = state.into();
-            let decoded =
-                HealthState::try_from(encoded).expect("valid health rank");
+            let decoded = HealthState::try_from(encoded).expect("valid health rank");
 
             assert_eq!(decoded, state);
         }
@@ -1437,29 +1414,20 @@ mod tests {
 
     #[test]
     fn condition_kind_strings_are_stable() {
-        assert_eq!(
-            HealthConditionKind::Operational.as_str(),
-            "operational"
-        );
+        assert_eq!(HealthConditionKind::Operational.as_str(), "operational");
 
         assert_eq!(
             HealthConditionKind::ErrorCorrection.as_str(),
             "error_correction"
         );
 
-        assert_eq!(
-            HealthConditionKind::Unknown.as_str(),
-            "unknown"
-        );
+        assert_eq!(HealthConditionKind::Unknown.as_str(), "unknown");
     }
 
     #[test]
     fn default_is_unknown() {
         assert_eq!(HealthState::default(), HealthState::Unknown);
-        assert_eq!(
-            HealthObservation::default().state(),
-            HealthState::Unknown
-        );
+        assert_eq!(HealthObservation::default().state(), HealthState::Unknown);
     }
 
     #[test]

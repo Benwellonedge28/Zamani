@@ -504,23 +504,12 @@ use std::collections::BTreeMap;
 use rand::Rng;
 
 use crate::quantum::zqn::channel::channel::{
-    ChannelAccuracy,
-    ChannelCapability,
-    ChannelDescriptor,
-    ChannelError,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResourceRequirements,
-    ChannelResult,
-    ChannelSupport,
-    QuantumChannel,
+    ChannelAccuracy, ChannelCapability, ChannelDescriptor, ChannelError, ChannelId,
+    ChannelPhysicality, ChannelRepresentation, ChannelResourceRequirements, ChannelResult,
+    ChannelSupport, QuantumChannel,
 };
 
-use crate::quantum::zqn::probability::distribution::{
-    Distribution,
-    DistributionError,
-};
+use crate::quantum::zqn::probability::distribution::{Distribution, DistributionError};
 
 // =============================================================================
 // Public error type
@@ -630,19 +619,19 @@ impl<I, O> StochasticTransition<I, O> {
     ///
     /// The distribution is not re-normalized.
     #[must_use]
-    pub fn new(input: I, output: Distribution<O>) -> Self {
+    pub const fn new(input: I, output: Distribution<O>) -> Self {
         Self { input, output }
     }
 
     /// Returns the input outcome.
     #[must_use]
-    pub fn input(&self) -> &I {
+    pub const fn input(&self) -> &I {
         &self.input
     }
 
     /// Returns the conditional output distribution.
     #[must_use]
-    pub fn output_distribution(&self) -> &Distribution<O> {
+    pub const fn output_distribution(&self) -> &Distribution<O> {
         &self.output
     }
 }
@@ -708,6 +697,10 @@ where
     ///
     /// `accuracy` explicitly declares whether the stochastic data is exact,
     /// approximate, bounded or statistical.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticError`] in these cases: an input outcome was specified more than once; the stochastic transition domain contains no input outcomes; or when `validate_stochasticity` fails.
     pub fn new<T>(
         id: ChannelId,
         name: Option<String>,
@@ -747,6 +740,10 @@ where
     ///
     /// This is equivalent to [`Self::new`] but makes the conditional structure
     /// explicit for callers building transition pipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticError`] when the input is invalid.
     pub fn from_transitions<T>(
         id: ChannelId,
         name: Option<String>,
@@ -782,7 +779,7 @@ where
 
     /// Returns the channel support.
     #[must_use]
-    pub fn support(&self) -> &ChannelSupport {
+    pub const fn support(&self) -> &ChannelSupport {
         &self.support
     }
 
@@ -838,7 +835,7 @@ where
     {
         self.transitions
             .get(input)
-            .and_then(|distribution| distribution.probability_of(output))
+            .map(|distribution| distribution.probability_of(output))
     }
 
     /// Samples an output conditional on an input using caller-owned RNG state.
@@ -846,6 +843,10 @@ where
     /// The stochastic channel never owns the RNG.
     ///
     /// The caller is responsible for deterministic RNG stream derivation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticError`] in these cases: the caller attempted to query or sample an input that is not represented by this finite stochastic channel.
     pub fn sample<R>(&self, input: &I, rng: &mut R) -> Result<&O, StochasticError>
     where
         R: Rng + ?Sized,
@@ -878,6 +879,10 @@ where
     /// Because `Distribution` enforces its own probability invariants during
     /// construction/deserialization, validation here checks that every stored
     /// row is non-empty and that the channel domain is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticError`] in these cases: the stochastic transition domain contains no input outcomes; the stochastic channel's support and transition semantics are incompatible; or when `validate` fails.
     pub fn validate_stochasticity(&self) -> Result<(), StochasticError> {
         if self.transitions.is_empty() {
             return Err(StochasticError::EmptyDomain);
@@ -901,6 +906,10 @@ where
     /// The stochastic representation is marked `Unvalidated` for quantum
     /// physicality because this file does not prove a complete CPTP extension
     /// to arbitrary quantum states.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn descriptor(&self) -> ChannelResult<ChannelDescriptor> {
         let resources = ChannelResourceRequirements::known(
             Some(self.probability_count()),
@@ -939,8 +948,7 @@ where
 // Canonical QuantumChannel integration
 // =============================================================================
 
-const STOCHASTIC_CAPABILITIES: [ChannelCapability; 1] =
-    [ChannelCapability::Stochastic];
+const STOCHASTIC_CAPABILITIES: [ChannelCapability; 1] = [ChannelCapability::Stochastic];
 
 impl<I, O> QuantumChannel for StochasticChannel<I, O>
 where
@@ -994,31 +1002,30 @@ where
     fn validate(&self) -> ChannelResult<()> {
         self.support.validate()?;
 
-        self.validate_stochasticity()
-            .map_err(|error| match error {
-                StochasticError::IncompatibleSupport => ChannelError::DomainMismatch {
-                    input_arity: self.support.input_arity(),
-                    output_arity: self.support.output_arity(),
-                },
+        self.validate_stochasticity().map_err(|error| match error {
+            StochasticError::IncompatibleSupport => ChannelError::DomainMismatch {
+                input_arity: self.support.input_arity(),
+                output_arity: self.support.output_arity(),
+            },
 
-                StochasticError::EmptyDomain => ChannelError::EmptySupport,
+            StochasticError::EmptyDomain => ChannelError::EmptySupport,
 
-                StochasticError::DuplicateInput => ChannelError::IncompatibleComposition,
+            StochasticError::DuplicateInput => ChannelError::IncompatibleComposition,
 
-                StochasticError::Distribution(_) => ChannelError::PropertyUndetermined(
-                    "stochastic distribution validation",
-                ),
+            StochasticError::Distribution(_) => {
+                ChannelError::PropertyUndetermined("stochastic distribution validation")
+            }
 
-                StochasticError::InvalidTolerance => ChannelError::InvalidTolerance,
+            StochasticError::InvalidTolerance => ChannelError::InvalidTolerance,
 
-                StochasticError::CountOverflow => ChannelError::ResourceRequirementUnavailable,
+            StochasticError::CountOverflow => ChannelError::ResourceRequirementUnavailable,
 
-                StochasticError::UnknownInput => ChannelError::PropertyUndetermined(
-                    "unknown stochastic input",
-                ),
+            StochasticError::UnknownInput => {
+                ChannelError::PropertyUndetermined("unknown stochastic input")
+            }
 
-                StochasticError::PhysicalityNotEstablished => ChannelError::NotValidated,
-            })?;
+            StochasticError::PhysicalityNotEstablished => ChannelError::NotValidated,
+        })?;
 
         <Self as QuantumChannel>::validate_accuracy(self)?;
 
@@ -1039,6 +1046,10 @@ where
     ///
     /// Kept separate from `validate` so that the representation's stochastic
     /// invariants remain independently testable.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn validate_accuracy(&self) -> ChannelResult<()> {
         match self.accuracy {
             ChannelAccuracy::Exact => Ok(()),
@@ -1081,6 +1092,10 @@ where
     /// Constructs a channel from a vector of `(input, output_distribution)` pairs.
     ///
     /// This convenience constructor does not introduce any fixed-size limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StochasticError`] when the input is invalid.
     pub fn from_vec(
         id: ChannelId,
         name: Option<String>,
@@ -1184,12 +1199,10 @@ mod tests {
     fn returns_conditional_distribution() {
         let channel = channel();
 
-        let distribution = channel
-            .distribution_for(&0)
-            .expect("input must exist");
+        let distribution = channel.distribution_for(&0).expect("input must exist");
 
-        assert_eq!(distribution.probability_of(&0), Some(0.9));
-        assert_eq!(distribution.probability_of(&1), Some(0.1));
+        assert!((distribution.probability_of(&0) - 0.9).abs() < 1e-12);
+        assert!((distribution.probability_of(&1) - 0.1).abs() < 1e-12);
     }
 
     #[test]
@@ -1228,9 +1241,7 @@ mod tests {
         let mut second = rand::rngs::StdRng::seed_from_u64(1234);
 
         let first_sample = *channel.sample(&0, &mut first).expect("sampling must work");
-        let second_sample = *channel
-            .sample(&0, &mut second)
-            .expect("sampling must work");
+        let second_sample = *channel.sample(&0, &mut second).expect("sampling must work");
 
         assert_eq!(first_sample, second_sample);
     }
@@ -1268,10 +1279,7 @@ mod tests {
     fn does_not_claim_quantum_physicality_from_row_normalization() {
         let channel = channel();
 
-        assert_eq!(
-            channel.physicality(),
-            ChannelPhysicality::Unvalidated
-        );
+        assert_eq!(channel.physicality(), ChannelPhysicality::Unvalidated);
 
         assert_eq!(
             channel.validate_physicality(),
@@ -1283,16 +1291,10 @@ mod tests {
     fn descriptor_contains_stochastic_metadata() {
         let channel = channel();
 
-        let descriptor = channel.descriptor();
+        let descriptor = channel.descriptor().expect("valid descriptor");
 
-        assert_eq!(
-            descriptor.representation,
-            ChannelRepresentation::Stochastic
-        );
-        assert_eq!(
-            descriptor.physicality,
-            ChannelPhysicality::Unvalidated
-        );
+        assert_eq!(descriptor.representation, ChannelRepresentation::Stochastic);
+        assert_eq!(descriptor.physicality, ChannelPhysicality::Unvalidated);
         assert_eq!(descriptor.resources.scalar_elements, Some(4));
         assert_eq!(descriptor.resources.arithmetic_operations, Some(4));
     }
@@ -1301,9 +1303,7 @@ mod tests {
     fn canonical_quantum_channel_validation_succeeds_for_valid_stochastic_data() {
         let channel = channel();
 
-        assert!(
-            <StochasticChannel<u8, u8> as QuantumChannel>::validate(&channel).is_ok()
-        );
+        assert!(<StochasticChannel<u8, u8> as QuantumChannel>::validate(&channel).is_ok());
     }
 
     #[test]
@@ -1316,8 +1316,7 @@ mod tests {
 
     #[test]
     fn approximate_accuracy_is_explicit() {
-        let accuracy =
-            ChannelAccuracy::approximate(1.0e-6).expect("valid approximation");
+        let accuracy = ChannelAccuracy::approximate(1.0e-6).expect("valid approximation");
 
         let channel = StochasticChannel::new(
             ChannelId::from_u128(2),
@@ -1335,10 +1334,7 @@ mod tests {
     #[test]
     fn supports_non_numeric_outcome_types() {
         let distribution = Distribution::from_weighted(
-            vec![
-                ("success".to_owned(), 0.7),
-                ("failure".to_owned(), 0.3),
-            ],
+            vec![("success".to_owned(), 0.7), ("failure".to_owned(), 0.3)],
             1.0e-12,
         )
         .expect("valid distribution");
@@ -1348,17 +1344,12 @@ mod tests {
             None,
             support(),
             vec![(String::from("input"), distribution)],
-            ChannelAccuracy::Statistical {
-                confidence: 0.95,
-            },
+            ChannelAccuracy::Statistical { confidence: 0.95 },
         )
         .expect("valid channel");
 
         assert_eq!(
-            channel.probability_of(
-                &String::from("input"),
-                &String::from("success")
-            ),
+            channel.probability_of(&String::from("input"), &String::from("success")),
             Some(0.7)
         );
     }
@@ -1376,11 +1367,8 @@ mod tests {
         let transitions = (0u64..128u64).map(|input| {
             (
                 input,
-                Distribution::from_weighted(
-                    vec![(input, 1.0)],
-                    1.0e-12,
-                )
-                .expect("valid distribution"),
+                Distribution::from_weighted(vec![(input, 1.0)], 1.0e-12)
+                    .expect("valid distribution"),
             )
         });
 

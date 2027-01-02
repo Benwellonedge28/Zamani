@@ -219,11 +219,11 @@ memoryBorrow
     ;
 
 memoryLifetimePrefix
-    : APOSTROPHE identifier
+    : '\'' identifier
     ;
 
 memoryLifetime
-    : APOSTROPHE identifier
+    : '\'' identifier
     ;
 
 memoryLifetimeClause

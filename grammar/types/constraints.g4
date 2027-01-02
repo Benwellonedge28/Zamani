@@ -1576,7 +1576,7 @@
 * ============================================================================
   */
 
-parser grammar TypeConstraints;
+parser grammar TypeConstraintsAlternative;
 
 options {
 tokenVocab = ZamaniLexer;
@@ -1615,10 +1615,10 @@ tokenVocab = ZamaniLexer;
 * No language-level maximum exists.
 * 
 * Source order is preserved by the parser tree.
-  /
+  */
   typeConstraintBoundList
   : typeConstraintBound
-  (PLUS typeConstraintBound)
+  (PLUS typeConstraintBound)*
   ;
 
 /*

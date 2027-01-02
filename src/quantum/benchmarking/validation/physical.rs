@@ -312,6 +312,10 @@ impl Default for PhysicalValidationPolicy {
 
 impl PhysicalValidationPolicy {
     /// Creates and validates a policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalValidationError`] in these cases: configuration itself was invalid; an arithmetic bound would overflow; or when `validate_tolerance` fails.
     pub fn new(
         tolerance: f64,
         max_elements: usize,
@@ -356,16 +360,19 @@ impl PhysicalValidationPolicy {
 
     /// Returns whether a floating-point value is within [0, 1] under this
     /// policy's tolerance.
+    #[must_use]
     pub fn is_unit_interval(&self, value: f64) -> bool {
         is_unit_interval(value, self.tolerance)
     }
 
     /// Returns whether a floating-point value is approximately zero.
+    #[must_use]
     pub fn is_zero(&self, value: f64) -> bool {
         value.is_finite() && value.abs() <= self.tolerance
     }
 
     /// Returns whether a floating-point value is approximately one.
+    #[must_use]
     pub fn is_one(&self, value: f64) -> bool {
         value.is_finite() && (value - 1.0).abs() <= self.tolerance
     }
@@ -386,9 +393,7 @@ impl PhysicalValidationPolicy {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum PhysicalValidationError {
     /// A required value was not finite.
-    NonFinite {
-        field: &'static str,
-    },
+    NonFinite { field: &'static str },
 
     /// A value was outside an allowed numeric range.
     OutOfRange {
@@ -412,14 +417,10 @@ pub enum PhysicalValidationError {
     },
 
     /// A denominator/opportunity count was zero.
-    ZeroOpportunities {
-        field: &'static str,
-    },
+    ZeroOpportunities { field: &'static str },
 
     /// A vector was empty.
-    EmptyDistribution {
-        field: &'static str,
-    },
+    EmptyDistribution { field: &'static str },
 
     /// Vector/matrix length was invalid.
     InvalidLength {
@@ -465,10 +466,7 @@ pub enum PhysicalValidationError {
     },
 
     /// Two-qubit operation was supplied with the same qubit twice.
-    DuplicateQubit {
-        field: &'static str,
-        qubit: u64,
-    },
+    DuplicateQubit { field: &'static str, qubit: u64 },
 
     /// A resource relationship is physically inconsistent.
     InvalidResourceRelationship {
@@ -483,9 +481,7 @@ pub enum PhysicalValidationError {
     },
 
     /// An arithmetic bound would overflow.
-    LimitOverflow {
-        field: &'static str,
-    },
+    LimitOverflow { field: &'static str },
 
     /// The validator received an invalid field name.
     InvalidFieldName,
@@ -498,10 +494,7 @@ pub enum PhysicalValidationError {
     },
 
     /// A probability distribution did not sum to one.
-    DistributionNotNormalized {
-        field: &'static str,
-        sum_bits: u64,
-    },
+    DistributionNotNormalized { field: &'static str, sum_bits: u64 },
 
     /// A density-matrix trace was invalid.
     InvalidDensityMatrixTrace {
@@ -512,10 +505,11 @@ pub enum PhysicalValidationError {
 }
 
 impl fmt::Display for PhysicalValidationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFinite { field } => {
                 write!(f, "physical validation failed: `{field}` is not finite")
@@ -536,10 +530,7 @@ impl fmt::Display for PhysicalValidationError {
                 )
             }
 
-            Self::Negative {
-                field,
-                value_bits,
-            } => {
+            Self::Negative { field, value_bits } => {
                 write!(
                     f,
                     "physical validation failed: `{field}`={} is negative",
@@ -554,9 +545,7 @@ impl fmt::Display for PhysicalValidationError {
             } => {
                 write!(
                     f,
-                    "physical validation failed: `{field}` has numerator {} greater than denominator {}",
-                    numerator,
-                    denominator
+                    "physical validation failed: `{field}` has numerator {numerator} greater than denominator {denominator}"
                 )
             }
 
@@ -568,10 +557,7 @@ impl fmt::Display for PhysicalValidationError {
             }
 
             Self::EmptyDistribution { field } => {
-                write!(
-                    f,
-                    "physical validation failed: `{field}` is empty"
-                )
+                write!(f, "physical validation failed: `{field}` is empty")
             }
 
             Self::InvalidLength {
@@ -581,9 +567,7 @@ impl fmt::Display for PhysicalValidationError {
             } => {
                 write!(
                     f,
-                    "physical validation failed: `{field}` has length {}, expected {}",
-                    actual,
-                    expected
+                    "physical validation failed: `{field}` has length {actual}, expected {expected}"
                 )
             }
 
@@ -594,9 +578,7 @@ impl fmt::Display for PhysicalValidationError {
             } => {
                 write!(
                     f,
-                    "physical validation failed: `{field}` is not square: {}x{}",
-                    rows,
-                    columns
+                    "physical validation failed: `{field}` is not square: {rows}x{columns}"
                 )
             }
 
@@ -607,9 +589,7 @@ impl fmt::Display for PhysicalValidationError {
             } => {
                 write!(
                     f,
-                    "physical validation limit exceeded for `{field}`: {} > {}",
-                    requested,
-                    maximum
+                    "physical validation limit exceeded for `{field}`: {requested} > {maximum}"
                 )
             }
 
@@ -648,25 +628,19 @@ impl fmt::Display for PhysicalValidationError {
             } => {
                 write!(
                     f,
-                    "physical validation failed: `{field}` qubit index {} is outside 0..{}",
-                    index,
-                    qubit_count
+                    "physical validation failed: `{field}` qubit index {index} is outside 0..{qubit_count}"
                 )
             }
 
             Self::DuplicateQubit { field, qubit } => {
                 write!(
                     f,
-                    "physical validation failed: `{field}` uses qubit {} more than once",
-                    qubit
+                    "physical validation failed: `{field}` uses qubit {qubit} more than once"
                 )
             }
 
             Self::InvalidResourceRelationship { field, reason } => {
-                write!(
-                    f,
-                    "physical validation failed for `{field}`: {reason}"
-                )
+                write!(f, "physical validation failed for `{field}`: {reason}")
             }
 
             Self::InvalidConfiguration { field, reason } => {
@@ -677,15 +651,10 @@ impl fmt::Display for PhysicalValidationError {
             }
 
             Self::LimitOverflow { field } => {
-                write!(
-                    f,
-                    "physical validation limit overflow for `{field}`"
-                )
+                write!(f, "physical validation limit overflow for `{field}`")
             }
 
-            Self::InvalidFieldName => {
-                f.write_str("invalid physical validation field name")
-            }
+            Self::InvalidFieldName => f.write_str("invalid physical validation field name"),
 
             Self::InvalidProbabilityDistribution {
                 field,
@@ -700,10 +669,7 @@ impl fmt::Display for PhysicalValidationError {
                 )
             }
 
-            Self::DistributionNotNormalized {
-                field,
-                sum_bits,
-            } => {
+            Self::DistributionNotNormalized { field, sum_bits } => {
                 write!(
                     f,
                     "physical validation failed: `{field}` sums to {} instead of one",
@@ -734,13 +700,13 @@ impl std::error::Error for PhysicalValidationError {}
 // ============================================================================
 
 /// Validates the supplied tolerance.
-pub fn validate_tolerance(
-    tolerance: f64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a required value was not finite; a value was outside an allowed numeric range.
+pub fn validate_tolerance(tolerance: f64) -> PhysicalValidationResult<()> {
     if !tolerance.is_finite() {
-        return Err(PhysicalValidationError::NonFinite {
-            field: "tolerance",
-        });
+        return Err(PhysicalValidationError::NonFinite { field: "tolerance" });
     }
 
     if !(MIN_TOLERANCE..=MAX_TOLERANCE).contains(&tolerance) {
@@ -756,10 +722,11 @@ pub fn validate_tolerance(
 }
 
 /// Validates a finite scalar.
-pub fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a required value was not finite; or when `validate_field_name` fails.
+pub fn validate_finite(field: &'static str, value: f64) -> PhysicalValidationResult<()> {
     validate_field_name(field)?;
 
     if !value.is_finite() {
@@ -770,10 +737,11 @@ pub fn validate_finite(
 }
 
 /// Validates a non-negative finite scalar.
-pub fn validate_non_negative(
-    field: &'static str,
-    value: f64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a value was negative when it must be non-negative; or when `validate_finite` fails.
+pub fn validate_non_negative(field: &'static str, value: f64) -> PhysicalValidationResult<()> {
     validate_finite(field, value)?;
 
     if value < 0.0 {
@@ -788,6 +756,10 @@ pub fn validate_non_negative(
 
 /// Validates a scalar within an inclusive range, allowing the supplied
 /// tolerance at the boundaries.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: configuration itself was invalid; a value was outside an allowed numeric range; or when `validate_field_name`, `validate_tolerance` or `validate_finite` fails.
 pub fn validate_range(
     field: &'static str,
     value: f64,
@@ -821,6 +793,10 @@ pub fn validate_range(
 }
 
 /// Validates a probability in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_probability(
     field: &'static str,
     probability: f64,
@@ -830,6 +806,10 @@ pub fn validate_probability(
 }
 
 /// Validates an error rate in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_error_rate(
     field: &'static str,
     error_rate: f64,
@@ -839,6 +819,10 @@ pub fn validate_error_rate(
 }
 
 /// Validates a fidelity in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_fidelity(
     field: &'static str,
     fidelity: f64,
@@ -848,6 +832,10 @@ pub fn validate_fidelity(
 }
 
 /// Validates a survival probability in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_survival_probability(
     field: &'static str,
     probability: f64,
@@ -857,6 +845,10 @@ pub fn validate_survival_probability(
 }
 
 /// Validates a leakage probability/rate in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_leakage_rate(
     field: &'static str,
     leakage: f64,
@@ -866,6 +858,10 @@ pub fn validate_leakage_rate(
 }
 
 /// Validates an erasure probability/rate in [0, 1].
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_erasure_rate(
     field: &'static str,
     erasure: f64,
@@ -877,6 +873,10 @@ pub fn validate_erasure_rate(
 /// Validates a finite non-negative duration.
 ///
 /// Duration is represented as seconds at this abstraction boundary.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_duration_seconds(
     field: &'static str,
     seconds: f64,
@@ -887,20 +887,22 @@ pub fn validate_duration_seconds(
 /// Validates a finite non-negative frequency.
 ///
 /// Frequency is represented as hertz.
-pub fn validate_frequency_hz(
-    field: &'static str,
-    frequency: f64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
+pub fn validate_frequency_hz(field: &'static str, frequency: f64) -> PhysicalValidationResult<()> {
     validate_non_negative(field, frequency)
 }
 
 /// Validates a finite non-negative energy.
 ///
 /// The validator does not assume a particular energy unit.
-pub fn validate_energy(
-    field: &'static str,
-    energy: f64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
+pub fn validate_energy(field: &'static str, energy: f64) -> PhysicalValidationResult<()> {
     validate_non_negative(field, energy)
 }
 
@@ -909,10 +911,11 @@ pub fn validate_energy(
 // ============================================================================
 
 /// Validates an unsigned physical count.
-pub fn validate_count(
-    field: &'static str,
-    count: u64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when `validate_field_name` fails.
+pub fn validate_count(field: &'static str, count: u64) -> PhysicalValidationResult<()> {
     validate_field_name(field)?;
 
     // u64 is inherently non-negative. The function exists as an explicit
@@ -931,6 +934,14 @@ pub fn validate_count(
 /// - errors greater than opportunities.
 ///
 /// It does not clamp values.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a denominator/opportunity count was zero; a count relationship was invalid; a required value was not finite; or when `validate_field_name` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn validate_error_counts(
     field: &'static str,
     errors: u64,
@@ -960,6 +971,14 @@ pub fn validate_error_counts(
 }
 
 /// Validates successes/opportunities and derives success probability.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a denominator/opportunity count was zero; a count relationship was invalid; a required value was not finite; or when `validate_field_name` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn validate_success_counts(
     field: &'static str,
     successes: u64,
@@ -991,6 +1010,10 @@ pub fn validate_success_counts(
 /// Validates that errors and successes partition all opportunities.
 ///
 /// This is useful for binary physical-error experiments.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a denominator/opportunity count was zero; a count relationship was invalid; an arithmetic bound would overflow; a resource relationship is physically inconsistent; or when `validate_field_name` fails.
 pub fn validate_binary_counts(
     field: &'static str,
     errors: u64,
@@ -1037,6 +1060,10 @@ pub fn validate_binary_counts(
 /// supplied rate.
 ///
 /// This is useful when raw counts and a serialized rate are both present.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a resource relationship is physically inconsistent; or when `validate_error_counts` or `validate_error_rate` fails.
 pub fn validate_count_rate_consistency(
     field: &'static str,
     errors: u64,
@@ -1063,10 +1090,11 @@ pub fn validate_count_rate_consistency(
 // ============================================================================
 
 /// Validates a declared qubit count.
-pub fn validate_qubit_count(
-    field: &'static str,
-    qubit_count: u64,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: configuration itself was invalid; or when `validate_field_name` fails.
+pub fn validate_qubit_count(field: &'static str, qubit_count: u64) -> PhysicalValidationResult<()> {
     validate_field_name(field)?;
 
     if qubit_count == 0 {
@@ -1084,6 +1112,10 @@ pub fn validate_qubit_count(
 /// Valid indices are:
 ///
 /// `0 .. qubit_count`
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a qubit index was outside the declared range; or when `validate_field_name` or `validate_qubit_count` fails.
 pub fn validate_qubit_index(
     field: &'static str,
     index: u64,
@@ -1104,6 +1136,10 @@ pub fn validate_qubit_index(
 }
 
 /// Validates two distinct qubit indices.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: two-qubit operation was supplied with the same qubit twice; or when `validate_qubit_index` fails.
 pub fn validate_two_qubit_indices(
     field: &'static str,
     first: u64,
@@ -1127,6 +1163,10 @@ pub fn validate_two_qubit_indices(
 ///
 /// Duplicate qubits are rejected because a physical operation's participant
 /// set cannot contain the same physical qubit twice.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a matrix/vector was too large to validate safely; two-qubit operation was supplied with the same qubit twice; or when `validate_field_name`, `validate_qubit_count` or `validate_qubit_index` fails.
 pub fn validate_qubit_indices(
     field: &'static str,
     indices: &[u64],
@@ -1171,6 +1211,10 @@ pub fn validate_qubit_indices(
 /// - contain only finite values;
 /// - contain only values in [0, 1];
 /// - sum to one within tolerance.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a vector was empty; a matrix/vector was too large to validate safely; a vector contained a negative/invalid probability; a required value was not finite; a probability distribution did not sum to one; or when `validate_field_name` fails.
 pub fn validate_probability_distribution(
     field: &'static str,
     probabilities: &[f64],
@@ -1229,6 +1273,10 @@ pub fn validate_probability_distribution(
 /// Validates a probability distribution without requiring normalization.
 ///
 /// This is useful for partial probability tables or probability weights.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a vector was empty; a matrix/vector was too large to validate safely; a vector contained a negative/invalid probability; a required value was not finite; or when `validate_field_name` fails.
 pub fn validate_probability_weights(
     field: &'static str,
     probabilities: &[f64],
@@ -1282,6 +1330,10 @@ pub fn validate_probability_weights(
 /// represented as:
 ///
 /// `P(observed | prepared)`.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: vector/matrix length was invalid; a matrix/vector was too large to validate safely; an arithmetic bound would overflow; a matrix was not square; a matrix contained an invalid element; or when `validate_field_name` fails.
 pub fn validate_row_stochastic_matrix(
     field: &'static str,
     matrix: &[Vec<f64>],
@@ -1366,6 +1418,14 @@ pub fn validate_row_stochastic_matrix(
 /// `P(output | input)`
 ///
 /// along columns rather than rows.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: vector/matrix length was invalid; a matrix/vector was too large to validate safely; an arithmetic bound would overflow; a matrix was not square; a matrix contained an invalid element; or when `validate_field_name` fails.
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn validate_column_stochastic_matrix(
     field: &'static str,
     matrix: &[Vec<f64>],
@@ -1476,6 +1536,10 @@ pub struct ComplexValue {
 ///
 /// This function validates only the trace condition. It does NOT prove
 /// Hermiticity or positive semidefiniteness.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a density-matrix trace was invalid; or when `validate_field_name` or `validate_tolerance` fails.
 pub fn validate_density_matrix_trace(
     field: &'static str,
     trace: ComplexValue,
@@ -1526,6 +1590,10 @@ pub fn validate_density_matrix_trace(
 /// ```
 ///
 /// The four values must sum to one.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] when validation finds a violated invariant.
 pub fn validate_pauli_distribution(
     field: &'static str,
     identity: f64,
@@ -1548,6 +1616,10 @@ pub fn validate_pauli_distribution(
 ///
 /// This is a basic resource sanity check. It does not assert that a particular
 /// QEC code is capable of achieving the requested encoding.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a resource relationship is physically inconsistent; or when `validate_field_name` fails.
 pub fn validate_physical_logical_qubits(
     field: &'static str,
     physical_qubits: u64,
@@ -1580,6 +1652,14 @@ pub fn validate_physical_logical_qubits(
 }
 
 /// Validates a physical/logical resource ratio.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a denominator/opportunity count was zero; a resource relationship is physically inconsistent; a required value was not finite; or when `validate_field_name` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn validate_resource_ratio(
     field: &'static str,
     physical: u64,
@@ -1608,6 +1688,10 @@ pub fn validate_resource_ratio(
 }
 
 /// Validates that a two-qubit gate count cannot exceed the total gate count.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: an arithmetic bound would overflow; a resource relationship is physically inconsistent; or when `validate_field_name` fails.
 pub fn validate_gate_counts(
     field: &'static str,
     total_gates: u64,
@@ -1635,6 +1719,10 @@ pub fn validate_gate_counts(
 /// Validates circuit depth relationships.
 ///
 /// Two-qubit depth and total depth cannot exceed total depth.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a resource relationship is physically inconsistent; or when `validate_field_name` fails.
 pub fn validate_depths(
     field: &'static str,
     depth: u64,
@@ -1654,6 +1742,10 @@ pub fn validate_depths(
 
 /// Validates measurement count against shot count when each shot is expected
 /// to contribute at most one aggregate measurement opportunity.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a denominator/opportunity count was zero; a resource relationship is physically inconsistent; or when `validate_field_name` fails.
 pub fn validate_measurement_shots(
     field: &'static str,
     measurements: u64,
@@ -1686,6 +1778,10 @@ pub fn validate_measurement_shots(
 ///
 /// This function does not require the categories to exhaust the full unit
 /// interval because unclassified/other physical behavior may exist.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a required value was not finite; a resource relationship is physically inconsistent; or when `validate_probability` fails.
 pub fn validate_error_decomposition(
     field: &'static str,
     preparation: f64,
@@ -1719,6 +1815,10 @@ pub fn validate_error_decomposition(
 
 /// Validates that leakage and erasure are individually bounded and that their
 /// combined probability does not exceed one.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: a required value was not finite; a resource relationship is physically inconsistent; or when `validate_leakage_rate` or `validate_erasure_rate` fails.
 pub fn validate_leakage_erasure(
     field: &'static str,
     leakage: f64,
@@ -1751,10 +1851,8 @@ pub fn validate_leakage_erasure(
 /// Returns whether a value is in [0, 1] with the supplied tolerance.
 ///
 /// Non-finite values always return false.
-pub fn is_unit_interval(
-    value: f64,
-    tolerance: f64,
-) -> bool {
+#[must_use]
+pub fn is_unit_interval(value: f64, tolerance: f64) -> bool {
     if !value.is_finite() {
         return false;
     }
@@ -1765,11 +1863,8 @@ pub fn is_unit_interval(
 /// Returns whether two finite values are equal under absolute tolerance.
 ///
 /// Non-finite values are never approximately equal.
-pub fn approximately_equal(
-    left: f64,
-    right: f64,
-    tolerance: f64,
-) -> bool {
+#[must_use]
+pub fn approximately_equal(left: f64, right: f64, tolerance: f64) -> bool {
     if !left.is_finite() || !right.is_finite() {
         return false;
     }
@@ -1785,9 +1880,11 @@ pub fn approximately_equal(
 ///
 /// This prevents accidental introduction of enormous dynamically generated
 /// diagnostic labels at the validation boundary.
-pub fn validate_field_name(
-    field: &'static str,
-) -> PhysicalValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PhysicalValidationError`] in these cases: the validator received an invalid field name.
+pub const fn validate_field_name(field: &'static str) -> PhysicalValidationResult<()> {
     if field.is_empty() || field.len() > MAX_FIELD_NAME_BYTES {
         return Err(PhysicalValidationError::InvalidFieldName);
     }
@@ -1862,153 +1959,76 @@ mod tests {
 
     #[test]
     fn binary_counts_require_partition() {
-        assert!(
-            validate_binary_counts("experiment", 25, 75, 100).is_ok()
-        );
+        assert!(validate_binary_counts("experiment", 25, 75, 100).is_ok());
 
-        assert!(
-            validate_binary_counts("experiment", 25, 74, 100).is_err()
-        );
+        assert!(validate_binary_counts("experiment", 25, 74, 100).is_err());
     }
 
     #[test]
     fn qubit_indices_are_zero_based() {
-        assert!(
-            validate_qubit_index("q", 0, 4).is_ok()
-        );
+        assert!(validate_qubit_index("q", 0, 4).is_ok());
 
-        assert!(
-            validate_qubit_index("q", 3, 4).is_ok()
-        );
+        assert!(validate_qubit_index("q", 3, 4).is_ok());
 
-        assert!(
-            validate_qubit_index("q", 4, 4).is_err()
-        );
+        assert!(validate_qubit_index("q", 4, 4).is_err());
     }
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        assert!(
-            validate_two_qubit_indices("gate", 0, 0, 4).is_err()
-        );
+        assert!(validate_two_qubit_indices("gate", 0, 0, 4).is_err());
 
-        assert!(
-            validate_qubit_indices("gate", &[0, 1], 4).is_ok()
-        );
+        assert!(validate_qubit_indices("gate", &[0, 1], 4).is_ok());
 
-        assert!(
-            validate_qubit_indices("gate", &[0, 1, 0], 4).is_err()
-        );
+        assert!(validate_qubit_indices("gate", &[0, 1, 0], 4).is_err());
     }
 
     #[test]
     fn normalized_probability_distribution_is_valid() {
         let values = [0.25, 0.25, 0.25, 0.25];
 
-        assert!(
-            validate_probability_distribution(
-                "distribution",
-                &values,
-                &policy(),
-            )
-            .is_ok()
-        );
+        assert!(validate_probability_distribution("distribution", &values, &policy(),).is_ok());
     }
 
     #[test]
     fn non_normalized_distribution_is_rejected() {
         let values = [0.25, 0.25];
 
-        assert!(
-            validate_probability_distribution(
-                "distribution",
-                &values,
-                &policy(),
-            )
-            .is_err()
-        );
+        assert!(validate_probability_distribution("distribution", &values, &policy(),).is_err());
     }
 
     #[test]
     fn invalid_probability_element_is_rejected() {
         let values = [0.5, 0.5, -0.01];
 
-        assert!(
-            validate_probability_distribution(
-                "distribution",
-                &values,
-                &policy(),
-            )
-            .is_err()
-        );
+        assert!(validate_probability_distribution("distribution", &values, &policy(),).is_err());
     }
 
     #[test]
     fn row_stochastic_matrix_is_valid() {
-        let matrix = vec![
-            vec![0.9, 0.1],
-            vec![0.2, 0.8],
-        ];
+        let matrix = vec![vec![0.9, 0.1], vec![0.2, 0.8]];
 
-        assert!(
-            validate_row_stochastic_matrix(
-                "readout",
-                &matrix,
-                &policy(),
-            )
-            .is_ok()
-        );
+        assert!(validate_row_stochastic_matrix("readout", &matrix, &policy(),).is_ok());
     }
 
     #[test]
     fn row_stochastic_matrix_must_be_square() {
-        let matrix = vec![
-            vec![1.0, 0.0],
-            vec![0.0],
-        ];
+        let matrix = vec![vec![1.0, 0.0], vec![0.0]];
 
-        assert!(
-            validate_row_stochastic_matrix(
-                "readout",
-                &matrix,
-                &policy(),
-            )
-            .is_err()
-        );
+        assert!(validate_row_stochastic_matrix("readout", &matrix, &policy(),).is_err());
     }
 
     #[test]
     fn row_stochastic_matrix_must_normalize() {
-        let matrix = vec![
-            vec![0.9, 0.2],
-            vec![0.2, 0.8],
-        ];
+        let matrix = vec![vec![0.9, 0.2], vec![0.2, 0.8]];
 
-        assert!(
-            validate_row_stochastic_matrix(
-                "readout",
-                &matrix,
-                &policy(),
-            )
-            .is_err()
-        );
+        assert!(validate_row_stochastic_matrix("readout", &matrix, &policy(),).is_err());
     }
 
     #[test]
     fn column_stochastic_matrix_is_valid() {
-        let matrix = vec![
-            vec![0.9, 0.2],
-            vec![0.1, 0.8],
-        ];
+        let matrix = vec![vec![0.9, 0.2], vec![0.1, 0.8]];
 
-        assert!(
-            validate_column_stochastic_matrix(
-                "transition",
-                &matrix,
-                &policy(),
-            )
-            .is_ok()
-        );
+        assert!(validate_column_stochastic_matrix("transition", &matrix, &policy(),).is_ok());
     }
 
     #[test]
@@ -2018,14 +2038,7 @@ mod tests {
             imaginary: 0.0,
         };
 
-        assert!(
-            validate_density_matrix_trace(
-                "rho",
-                trace,
-                DEFAULT_TOLERANCE,
-            )
-            .is_ok()
-        );
+        assert!(validate_density_matrix_trace("rho", trace, DEFAULT_TOLERANCE,).is_ok());
     }
 
     #[test]
@@ -2035,158 +2048,67 @@ mod tests {
             imaginary: 0.0,
         };
 
-        assert!(
-            validate_density_matrix_trace(
-                "rho",
-                trace,
-                DEFAULT_TOLERANCE,
-            )
-            .is_err()
-        );
+        assert!(validate_density_matrix_trace("rho", trace, DEFAULT_TOLERANCE,).is_err());
     }
 
     #[test]
     fn pauli_distribution_requires_normalization() {
-        assert!(
-            validate_pauli_distribution(
-                "pauli",
-                0.9,
-                0.03,
-                0.02,
-                0.05,
-                &policy(),
-            )
-            .is_ok()
-        );
+        assert!(validate_pauli_distribution("pauli", 0.9, 0.03, 0.02, 0.05, &policy(),).is_ok());
 
-        assert!(
-            validate_pauli_distribution(
-                "pauli",
-                0.9,
-                0.03,
-                0.02,
-                0.01,
-                &policy(),
-            )
-            .is_err()
-        );
+        assert!(validate_pauli_distribution("pauli", 0.9, 0.03, 0.02, 0.01, &policy(),).is_err());
     }
 
     #[test]
     fn logical_qubits_cannot_exceed_physical_qubits() {
-        assert!(
-            validate_physical_logical_qubits(
-                "encoding",
-                100,
-                10,
-            )
-            .is_ok()
-        );
+        assert!(validate_physical_logical_qubits("encoding", 100, 10,).is_ok());
 
-        assert!(
-            validate_physical_logical_qubits(
-                "encoding",
-                10,
-                100,
-            )
-            .is_err()
-        );
+        assert!(validate_physical_logical_qubits("encoding", 10, 100,).is_err());
     }
 
     #[test]
     fn resource_ratio_is_validated() {
-        let ratio =
-            validate_resource_ratio("qubit_overhead", 100, 10)
-                .unwrap();
+        let ratio = validate_resource_ratio("qubit_overhead", 100, 10).unwrap();
 
         assert!((ratio - 10.0).abs() < 1.0e-15);
     }
 
     #[test]
     fn gate_counts_are_validated() {
-        assert!(
-            validate_gate_counts(
-                "gates",
-                100,
-                60,
-                30,
-                10,
-            )
-            .is_ok()
-        );
+        assert!(validate_gate_counts("gates", 100, 60, 30, 10,).is_ok());
 
-        assert!(
-            validate_gate_counts(
-                "gates",
-                100,
-                60,
-                30,
-                11,
-            )
-            .is_err()
-        );
+        assert!(validate_gate_counts("gates", 100, 60, 30, 11,).is_err());
     }
 
     #[test]
     fn depth_relationship_is_validated() {
-        assert!(
-            validate_depths("depth", 100, 40).is_ok()
-        );
+        assert!(validate_depths("depth", 100, 40).is_ok());
 
-        assert!(
-            validate_depths("depth", 40, 100).is_err()
-        );
+        assert!(validate_depths("depth", 40, 100).is_err());
     }
 
     #[test]
     fn leakage_and_erasure_are_bounded() {
-        assert!(
-            validate_leakage_erasure(
-                "loss",
-                0.1,
-                0.2,
-                DEFAULT_TOLERANCE,
-            )
-            .is_ok()
-        );
+        assert!(validate_leakage_erasure("loss", 0.1, 0.2, DEFAULT_TOLERANCE,).is_ok());
 
-        assert!(
-            validate_leakage_erasure(
-                "loss",
-                0.8,
-                0.3,
-                DEFAULT_TOLERANCE,
-            )
-            .is_err()
-        );
+        assert!(validate_leakage_erasure("loss", 0.8, 0.3, DEFAULT_TOLERANCE,).is_err());
     }
 
     #[test]
     fn error_decomposition_is_bounded() {
-        assert!(
-            validate_error_decomposition(
-                "errors",
-                0.01,
-                0.02,
-                0.03,
-                0.01,
-                0.01,
-                DEFAULT_TOLERANCE,
-            )
-            .is_ok()
-        );
+        assert!(validate_error_decomposition(
+            "errors",
+            0.01,
+            0.02,
+            0.03,
+            0.01,
+            0.01,
+            DEFAULT_TOLERANCE,
+        )
+        .is_ok());
 
         assert!(
-            validate_error_decomposition(
-                "errors",
-                0.5,
-                0.5,
-                0.1,
-                0.0,
-                0.0,
-                DEFAULT_TOLERANCE,
-            )
-            .is_err()
+            validate_error_decomposition("errors", 0.5, 0.5, 0.1, 0.0, 0.0, DEFAULT_TOLERANCE,)
+                .is_err()
         );
     }
 
@@ -2198,20 +2120,12 @@ mod tests {
 
     #[test]
     fn approximately_equal_is_deterministic() {
-        assert!(
-            approximately_equal(
-                1.0,
-                1.0 + DEFAULT_TOLERANCE / 2.0,
-                DEFAULT_TOLERANCE,
-            )
-        );
+        assert!(approximately_equal(
+            1.0,
+            1.0 + DEFAULT_TOLERANCE / 2.0,
+            DEFAULT_TOLERANCE,
+        ));
 
-        assert!(
-            !approximately_equal(
-                1.0,
-                1.1,
-                DEFAULT_TOLERANCE,
-            )
-        );
+        assert!(!approximately_equal(1.0, 1.1, DEFAULT_TOLERANCE,));
     }
 }

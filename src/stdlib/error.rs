@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -293,10 +292,7 @@ impl ErrorKind {
 }
 
 impl std::fmt::Display for ErrorKind {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -322,19 +318,12 @@ pub enum ErrorCodeValidationError {
 }
 
 impl std::fmt::Display for ErrorCodeValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let message = match self {
             Self::Empty => "error code must not be empty",
             Self::EmptySegment => "error code contains an empty segment",
-            Self::InvalidCharacter => {
-                "error code contains an invalid character"
-            }
-            Self::InvalidBoundary => {
-                "error code has an invalid segment boundary"
-            }
+            Self::InvalidCharacter => "error code contains an invalid character",
+            Self::InvalidBoundary => "error code has an invalid segment boundary",
         };
 
         formatter.write_str(message)
@@ -380,9 +369,7 @@ impl ErrorCode {
     ///
     /// Returns [`ErrorCodeValidationError`] if the identifier is
     /// empty or contains invalid syntax.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> std::result::Result<Self, ErrorCodeValidationError> {
+    pub fn new(value: impl Into<String>) -> std::result::Result<Self, ErrorCodeValidationError> {
         let value = value.into();
 
         if value.is_empty() {
@@ -391,9 +378,7 @@ impl ErrorCode {
 
         let bytes = value.as_bytes();
 
-        if bytes.first() == Some(&b'.')
-            || bytes.last() == Some(&b'.')
-        {
+        if bytes.first() == Some(&b'.') || bytes.last() == Some(&b'.') {
             return Err(ErrorCodeValidationError::InvalidBoundary);
         }
 
@@ -438,10 +423,7 @@ impl ErrorCode {
 }
 
 impl std::fmt::Display for ErrorCode {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -449,9 +431,7 @@ impl std::fmt::Display for ErrorCode {
 impl std::str::FromStr for ErrorCode {
     type Err = ErrorCodeValidationError;
 
-    fn from_str(
-        value: &str,
-    ) -> std::result::Result<Self, Self::Err> {
+    fn from_str(value: &str) -> std::result::Result<Self, Self::Err> {
         Self::new(value)
     }
 }
@@ -498,9 +478,7 @@ impl Retryability {
         match self {
             Self::Unknown => "unknown",
             Self::NotRetryable => "not_retryable",
-            Self::RetryableAfterConditionChange => {
-                "retryable_after_condition_change"
-            }
+            Self::RetryableAfterConditionChange => "retryable_after_condition_change",
             Self::Retryable => "retryable",
             Self::SafeToRetry => "safe_to_retry",
         }
@@ -508,10 +486,7 @@ impl Retryability {
 }
 
 impl std::fmt::Display for Retryability {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -578,14 +553,9 @@ pub enum ErrorContextValidationError {
 }
 
 impl std::fmt::Display for ErrorContextValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyKey => {
-                formatter.write_str("error context key must not be empty")
-            }
+            Self::EmptyKey => formatter.write_str("error context key must not be empty"),
         }
     }
 }
@@ -644,10 +614,7 @@ impl Error {
     /// The error starts with unknown retryability and no additional
     /// context or underlying source.
     #[must_use]
-    pub fn new(
-        kind: ErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             code: None,
@@ -726,20 +693,14 @@ impl Error {
     /// The component is descriptive metadata. It does not establish
     /// that the named component is registered or available.
     #[must_use]
-    pub fn in_component(
-        mut self,
-        component: impl Into<String>,
-    ) -> Self {
+    pub fn in_component(mut self, component: impl Into<String>) -> Self {
         self.component = Some(component.into());
         self
     }
 
     /// Sets the operation associated with this error.
     #[must_use]
-    pub fn during_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Self {
+    pub fn during_operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
     }
@@ -748,10 +709,7 @@ impl Error {
     ///
     /// No automatic retry is performed.
     #[must_use]
-    pub const fn with_retryability(
-        mut self,
-        retryability: Retryability,
-    ) -> Self {
+    pub const fn with_retryability(mut self, retryability: Retryability) -> Self {
         self.retryability = retryability;
         self
     }
@@ -848,10 +806,7 @@ impl Error {
 }
 
 impl std::fmt::Display for Error {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(formatter, "{}", self.description())?;
 
         if let Some(component) = &self.component {
@@ -867,9 +822,7 @@ impl std::fmt::Display for Error {
 }
 
 impl std::error::Error for Error {
-    fn source(
-        &self,
-    ) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.source
             .as_deref()
             .map(|source| source as &(dyn std::error::Error + 'static))
@@ -897,25 +850,19 @@ pub type Result<T> = std::result::Result<T, Error>;
 ///
 /// This convenience function does not validate the input itself.
 #[must_use]
-pub fn invalid_input(
-    message: impl Into<String>,
-) -> Error {
+pub fn invalid_input(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidInput, message)
 }
 
 /// Creates an invalid-data error.
 #[must_use]
-pub fn invalid_data(
-    message: impl Into<String>,
-) -> Error {
+pub fn invalid_data(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::InvalidData, message)
 }
 
 /// Creates an unsupported-operation error.
 #[must_use]
-pub fn unsupported(
-    message: impl Into<String>,
-) -> Error {
+pub fn unsupported(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::Unsupported, message)
 }
 
@@ -925,9 +872,7 @@ pub fn unsupported(
 /// current context. It does not prove that the capability is
 /// universally unsupported.
 #[must_use]
-pub fn capability_unavailable(
-    message: impl Into<String>,
-) -> Error {
+pub fn capability_unavailable(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::CapabilityUnavailable, message)
 }
 
@@ -937,17 +882,13 @@ pub fn capability_unavailable(
 /// planning, or runtime authority. This helper does not perform
 /// feasibility analysis.
 #[must_use]
-pub fn infeasible(
-    message: impl Into<String>,
-) -> Error {
+pub fn infeasible(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::Infeasible, message)
 }
 
 /// Creates a resource-unavailable error.
 #[must_use]
-pub fn resource_unavailable(
-    message: impl Into<String>,
-) -> Error {
+pub fn resource_unavailable(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::ResourceUnavailable, message)
 }
 
@@ -956,33 +897,25 @@ pub fn resource_unavailable(
 /// A budget is an operational policy, not a language-level
 /// hardware or computational capability ceiling.
 #[must_use]
-pub fn budget_exhausted(
-    message: impl Into<String>,
-) -> Error {
+pub fn budget_exhausted(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::BudgetExhausted, message)
 }
 
 /// Creates a cancellation error.
 #[must_use]
-pub fn cancelled(
-    message: impl Into<String>,
-) -> Error {
+pub fn cancelled(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::Cancelled, message)
 }
 
 /// Creates a timeout error.
 #[must_use]
-pub fn timed_out(
-    message: impl Into<String>,
-) -> Error {
+pub fn timed_out(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::TimedOut, message)
 }
 
 /// Creates an internal implementation error.
 #[must_use]
-pub fn internal(
-    message: impl Into<String>,
-) -> Error {
+pub fn internal(message: impl Into<String>) -> Error {
     Error::new(ErrorKind::Internal, message)
 }
 
@@ -998,11 +931,7 @@ pub fn internal(
 ///
 /// This conversion does not infer semantic meaning from the
 /// underlying error's display text.
-pub fn from_source<E>(
-    kind: ErrorKind,
-    message: impl Into<String>,
-    source: E,
-) -> Error
+pub fn from_source<E>(kind: ErrorKind, message: impl Into<String>, source: E) -> Error
 where
     E: std::error::Error + Send + Sync + 'static,
 {
@@ -1014,9 +943,7 @@ where
 ///
 /// The original error remains the boxed error.
 #[must_use]
-pub fn into_boxed_error(
-    error: Error,
-) -> Box<dyn std::error::Error + Send + Sync + 'static> {
+pub fn into_boxed_error(error: Error) -> Box<dyn std::error::Error + Send + Sync + 'static> {
     Box::new(error)
 }
 
@@ -1030,41 +957,26 @@ mod tests {
 
     #[test]
     fn error_kind_names_are_stable() {
-        assert_eq!(
-            ErrorKind::InvalidInput.as_str(),
-            "invalid_input"
-        );
+        assert_eq!(ErrorKind::InvalidInput.as_str(), "invalid_input");
 
         assert_eq!(
             ErrorKind::CapabilityUnavailable.as_str(),
             "capability_unavailable"
         );
 
-        assert_eq!(
-            ErrorKind::BudgetExhausted.as_str(),
-            "budget_exhausted"
-        );
+        assert_eq!(ErrorKind::BudgetExhausted.as_str(), "budget_exhausted");
     }
 
     #[test]
     fn error_code_accepts_extensible_namespaces() {
-        let code = ErrorCode::new(
-            "stdlib.quantum.provider_unavailable"
-        )
-        .expect("valid error code");
+        let code = ErrorCode::new("stdlib.quantum.provider_unavailable").expect("valid error code");
 
-        assert_eq!(
-            code.as_str(),
-            "stdlib.quantum.provider_unavailable"
-        );
+        assert_eq!(code.as_str(), "stdlib.quantum.provider_unavailable");
     }
 
     #[test]
     fn error_code_rejects_empty_identifiers() {
-        assert_eq!(
-            ErrorCode::new(""),
-            Err(ErrorCodeValidationError::Empty)
-        );
+        assert_eq!(ErrorCode::new(""), Err(ErrorCodeValidationError::Empty));
     }
 
     #[test]
@@ -1098,19 +1010,14 @@ mod tests {
 
     #[test]
     fn error_code_supports_standard_string_parsing() {
-        let code: ErrorCode = "stdlib.io.read_failed"
-            .parse()
-            .expect("valid error code");
+        let code: ErrorCode = "stdlib.io.read_failed".parse().expect("valid error code");
 
         assert_eq!(code.as_str(), "stdlib.io.read_failed");
     }
 
     #[test]
     fn error_preserves_its_classification_and_message() {
-        let error = Error::new(
-            ErrorKind::InvalidInput,
-            "invalid matrix dimensions",
-        );
+        let error = Error::new(ErrorKind::InvalidInput, "invalid matrix dimensions");
 
         assert_eq!(error.kind(), ErrorKind::InvalidInput);
         assert_eq!(error.message(), "invalid matrix dimensions");
@@ -1134,12 +1041,9 @@ mod tests {
 
     #[test]
     fn error_preserves_component_and_operation() {
-        let error = Error::new(
-            ErrorKind::Io,
-            "read operation failed",
-        )
-        .in_component("stdlib.io")
-        .during_operation("read");
+        let error = Error::new(ErrorKind::Io, "read operation failed")
+            .in_component("stdlib.io")
+            .during_operation("read");
 
         assert_eq!(error.component(), Some("stdlib.io"));
         assert_eq!(error.operation(), Some("read"));
@@ -1147,24 +1051,15 @@ mod tests {
 
     #[test]
     fn error_preserves_retryability() {
-        let error = Error::new(
-            ErrorKind::Communication,
-            "connection interrupted",
-        )
-        .with_retryability(Retryability::Retryable);
+        let error = Error::new(ErrorKind::Communication, "connection interrupted")
+            .with_retryability(Retryability::Retryable);
 
-        assert_eq!(
-            error.retryability(),
-            Retryability::Retryable
-        );
+        assert_eq!(error.retryability(), Retryability::Retryable);
     }
 
     #[test]
     fn error_context_is_preserved_in_insertion_order() {
-        let mut error = Error::new(
-            ErrorKind::Provider,
-            "provider operation failed",
-        );
+        let mut error = Error::new(ErrorKind::Provider, "provider operation failed");
 
         error
             .add_context("provider", "example")
@@ -1181,10 +1076,7 @@ mod tests {
 
     #[test]
     fn empty_context_keys_are_rejected() {
-        let mut error = Error::new(
-            ErrorKind::Internal,
-            "failure",
-        );
+        let mut error = Error::new(ErrorKind::Internal, "failure");
 
         assert_eq!(
             error.add_context("", "value"),
@@ -1194,12 +1086,9 @@ mod tests {
 
     #[test]
     fn error_context_builder_preserves_entries() {
-        let error = Error::new(
-            ErrorKind::InvalidData,
-            "invalid input",
-        )
-        .with_context("format", "unknown")
-        .expect("valid context");
+        let error = Error::new(ErrorKind::InvalidData, "invalid input")
+            .with_context("format", "unknown")
+            .expect("valid context");
 
         assert_eq!(error.context().len(), 1);
         assert_eq!(error.context()[0].value(), "unknown");
@@ -1209,11 +1098,7 @@ mod tests {
     fn error_preserves_underlying_cause() {
         let source = std::io::Error::other("underlying failure");
 
-        let error = Error::new(
-            ErrorKind::Io,
-            "filesystem operation failed",
-        )
-        .with_source(source);
+        let error = Error::new(ErrorKind::Io, "filesystem operation failed").with_source(source);
 
         assert!(error.has_source());
 
@@ -1245,10 +1130,7 @@ mod tests {
 
     #[test]
     fn helper_functions_use_expected_classifications() {
-        assert_eq!(
-            invalid_input("bad").kind(),
-            ErrorKind::InvalidInput
-        );
+        assert_eq!(invalid_input("bad").kind(), ErrorKind::InvalidInput);
 
         assert_eq!(
             unsupported("missing implementation").kind(),
@@ -1270,10 +1152,7 @@ mod tests {
             ErrorKind::BudgetExhausted
         );
 
-        assert_eq!(
-            cancelled("cancelled").kind(),
-            ErrorKind::Cancelled
-        );
+        assert_eq!(cancelled("cancelled").kind(), ErrorKind::Cancelled);
     }
 
     #[test]
@@ -1293,10 +1172,7 @@ mod tests {
 
     #[test]
     fn error_can_be_used_as_a_standard_error() {
-        fn accepts_error(
-            _: &(dyn std::error::Error + 'static),
-        ) {
-        }
+        fn accepts_error(_: &(dyn std::error::Error + 'static)) {}
 
         let error = invalid_input("invalid value");
 
@@ -1307,11 +1183,7 @@ mod tests {
     fn source_conversion_preserves_causality() {
         let source = std::io::Error::other("disk unavailable");
 
-        let error = from_source(
-            ErrorKind::Io,
-            "storage operation failed",
-            source,
-        );
+        let error = from_source(ErrorKind::Io, "storage operation failed", source);
 
         assert!(error.has_source());
         assert_eq!(error.kind(), ErrorKind::Io);
@@ -1319,9 +1191,7 @@ mod tests {
 
     #[test]
     fn boxed_conversion_preserves_standard_error_behavior() {
-        let boxed = into_boxed_error(
-            invalid_input("invalid input")
-        );
+        let boxed = into_boxed_error(invalid_input("invalid input"));
 
         assert!(boxed.to_string().contains("invalid_input"));
     }
@@ -1332,15 +1202,9 @@ mod tests {
 
         let mut codes = BTreeSet::new();
 
-        codes.insert(
-            ErrorCode::new("stdlib.io.read")
-                .expect("valid code")
-        );
+        codes.insert(ErrorCode::new("stdlib.io.read").expect("valid code"));
 
-        codes.insert(
-            ErrorCode::new("stdlib.io.write")
-                .expect("valid code")
-        );
+        codes.insert(ErrorCode::new("stdlib.io.write").expect("valid code"));
 
         assert_eq!(codes.len(), 2);
     }

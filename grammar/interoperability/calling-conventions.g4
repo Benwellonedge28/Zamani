@@ -1583,7 +1583,7 @@ import Names;
  * No convention names are enumerated.
  */
 interoperabilityCallingConventionReference
-    : STRING_LITERAL
+    : STRING
     | qualifiedName
     ;
 

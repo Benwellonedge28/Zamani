@@ -366,8 +366,12 @@ impl std::error::Error for InvariantError {}
 /// - foreign AST importers.
 ///
 /// It does not allocate, mutate, traverse, or resolve anything.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a node identity is invalid.
 #[inline]
-pub fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
+pub const fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
     //
     // NodeId::new() rejects zero, while a constructed NodeId cannot normally
     // contain zero. Keeping the check expressed through the canonical accessor
@@ -386,7 +390,7 @@ pub fn validate_node_id(id: NodeId) -> Result<(), InvariantError> {
 /// have an error-reporting policy.
 #[inline]
 #[must_use]
-pub fn is_valid_node_id(id: NodeId) -> bool {
+pub const fn is_valid_node_id(id: NodeId) -> bool {
     id.get() != 0
 }
 
@@ -402,11 +406,12 @@ pub fn is_valid_node_id(id: NodeId) -> bool {
 ///
 /// It prevents an incorrect provider from silently associating the wrong node
 /// with a requested identity.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: the storage/provider returned a node whose identity differs from the identity requested by the caller.
 #[inline]
-pub fn validate_node_identity(
-    requested: NodeId,
-    node: &Node,
-) -> Result<(), InvariantError> {
+pub fn validate_node_identity(requested: NodeId, node: &Node) -> Result<(), InvariantError> {
     validate_node_id(requested)?;
     validate_node_id(node.id())?;
 
@@ -455,6 +460,10 @@ pub fn validate_node_identity(
 /// source offsets independently of the source infrastructure.
 ///
 /// That prevents multiple incompatible definitions of source-range validity.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 pub fn validate_node(node: &Node) -> Result<(), InvariantError> {
     validate_node_id(node.id())?;
     validate_node_kind(node.id(), node.kind())?;
@@ -487,10 +496,11 @@ pub fn validate_node(node: &Node) -> Result<(), InvariantError> {
 /// representable.
 ///
 /// This distinction is essential for future computational domains.
-pub fn validate_node_kind(
-    node: NodeId,
-    kind: &NodeKind,
-) -> Result<(), InvariantError> {
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: an extension kind violates the structural extension contract; a node's kind cannot be accepted by the AST structural boundary.
+pub fn validate_node_kind(node: NodeId, kind: &NodeKind) -> Result<(), InvariantError> {
     validate_node_id(node)?;
 
     if kind.is_core() {
@@ -552,11 +562,12 @@ pub fn validate_node_kind(
 ///
 /// Missing-child validation requires an AST provider and is exposed separately
 /// by [`validate_child_reference`].
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a child reference points to the same node as its parent.
 #[inline]
-pub fn validate_child_identity(
-    parent: NodeId,
-    child: NodeId,
-) -> Result<(), InvariantError> {
+pub fn validate_child_identity(parent: NodeId, child: NodeId) -> Result<(), InvariantError> {
     validate_node_id(parent)?;
     validate_node_id(child)?;
 
@@ -588,6 +599,10 @@ pub fn validate_child_identity(
 /// ```ignore
 /// validate_child_reference(parent, child, |id| store.node(id))?;
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] in these cases: a child reference does not resolve in the supplied AST storage.
 pub fn validate_child_reference<'a, F>(
     parent: NodeId,
     child: NodeId,
@@ -598,10 +613,7 @@ where
 {
     validate_child_identity(parent, child)?;
 
-    let resolved = resolve(child).ok_or(InvariantError::MissingChild {
-        parent,
-        child,
-    })?;
+    let resolved = resolve(child).ok_or(InvariantError::MissingChild { parent, child })?;
 
     validate_node_identity(child, resolved)?;
 
@@ -618,11 +630,12 @@ where
 /// child and want to avoid resolving it a second time.
 ///
 /// No traversal is performed.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 #[inline]
-pub fn validate_resolved_child(
-    parent: NodeId,
-    child: &Node,
-) -> Result<(), InvariantError> {
+pub fn validate_resolved_child(parent: NodeId, child: &Node) -> Result<(), InvariantError> {
     validate_child_identity(parent, child.id())?;
     validate_node(child)?;
     Ok(())
@@ -649,10 +662,11 @@ pub fn validate_resolved_child(
 /// - intentionally shared DAG structure.
 ///
 /// Cycles are likewise owned by the canonical iterative walker.
-pub fn validate_child_identities<I>(
-    parent: NodeId,
-    children: I,
-) -> Result<(), InvariantError>
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
+pub fn validate_child_identities<I>(parent: NodeId, children: I) -> Result<(), InvariantError>
 where
     I: IntoIterator<Item = NodeId>,
 {
@@ -683,10 +697,11 @@ where
 /// It does not recursively inspect descendants.
 ///
 /// Recursion/cycle/revisit policy remains owned by traversal.
-pub fn validate_resolved_children<'a, I>(
-    parent: NodeId,
-    children: I,
-) -> Result<(), InvariantError>
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
+pub fn validate_resolved_children<'a, I>(parent: NodeId, children: I) -> Result<(), InvariantError>
 where
     I: IntoIterator<Item = &'a Node>,
 {
@@ -715,6 +730,10 @@ where
 ///
 /// Root-kind policy belongs to the program-level structural validator, not to
 /// this low-level invariant module.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate_root(node: &Node) -> Result<(), InvariantError> {
     validate_node(node)
@@ -793,8 +812,8 @@ mod tests {
     fn self_child_is_rejected() {
         let id = NodeId::new(1).expect("valid node ID");
 
-        let error = validate_child_identity(id, id)
-            .expect_err("a node cannot be its own direct child");
+        let error =
+            validate_child_identity(id, id).expect_err("a node cannot be its own direct child");
 
         assert_eq!(
             error,
@@ -817,8 +836,7 @@ mod tests {
     fn child_collection_does_not_impose_a_fixed_width() {
         let parent = NodeId::new(1).expect("valid parent");
 
-        let children = (2_u64..=10_u64)
-            .map(|value| NodeId::new(value).expect("generated ID"));
+        let children = (2_u64..=10_u64).map(|value| NodeId::new(value).expect("generated ID"));
 
         assert!(validate_child_identities(parent, children).is_ok());
     }

@@ -360,9 +360,7 @@ impl fmt::Display for SwitchError {
                 write!(formatter, "invalid switch selector {selector}")
             }
 
-            Self::InvalidCaseValue => {
-                formatter.write_str("invalid switch case value")
-            }
+            Self::InvalidCaseValue => formatter.write_str("invalid switch case value"),
 
             Self::DuplicateCase { value } => {
                 write!(formatter, "duplicate switch case discriminator {value}")
@@ -384,17 +382,11 @@ impl fmt::Display for SwitchError {
             }
 
             Self::DuplicateLogicalQubit { qubit } => {
-                write!(
-                    formatter,
-                    "logical qubit dependency {qubit} is duplicated"
-                )
+                write!(formatter, "logical qubit dependency {qubit} is duplicated")
             }
 
             Self::DuplicatePhysicalQubit { qubit } => {
-                write!(
-                    formatter,
-                    "physical qubit dependency {qubit} is duplicated"
-                )
+                write!(formatter, "physical qubit dependency {qubit} is duplicated")
             }
 
             Self::AllocationFailure { collection } => {
@@ -516,17 +508,18 @@ impl SwitchValue {
     /// `bit_width`.
     ///
     /// The unused low bits of the final byte must be zero.
-    pub fn bit_string(
-        bit_width: u64,
-        bytes: Vec<u8>,
-    ) -> SwitchResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator is invalid.
+    pub fn bit_string(bit_width: u64, bytes: Vec<u8>) -> SwitchResult<Self> {
         let required_bytes_u64 = bit_width
             .checked_add(7)
             .ok_or(SwitchError::InvalidCaseValue)?
             / 8;
 
-        let required_bytes = usize::try_from(required_bytes_u64)
-            .map_err(|_| SwitchError::InvalidCaseValue)?;
+        let required_bytes =
+            usize::try_from(required_bytes_u64).map_err(|_| SwitchError::InvalidCaseValue)?;
 
         if bytes.len() != required_bytes {
             return Err(SwitchError::InvalidCaseValue);
@@ -537,40 +530,30 @@ impl SwitchValue {
                 return Err(SwitchError::InvalidCaseValue);
             }
 
-            return Ok(Self::BitString {
-                bit_width,
-                bytes,
-            });
+            return Ok(Self::BitString { bit_width, bytes });
         }
 
         let remainder = bit_width % 8;
 
         if remainder != 0 {
-            let unused_bits = 8 - remainder;
-            let mask = u8::MAX << remainder;
+            // Bits are stored most-significant first, so the unused padding
+            // is the low `8 - remainder` bits of the last byte; it must be 0.
+            let unused_mask = u8::MAX >> remainder;
 
-            if bytes
-                .last()
-                .map(|byte| (*byte & mask) != 0)
-                .unwrap_or(true)
-            {
+            if bytes.last().is_none_or(|byte| byte & unused_mask != 0) {
                 return Err(SwitchError::InvalidCaseValue);
             }
-
-            let _ = unused_bits;
         }
 
-        Ok(Self::BitString {
-            bit_width,
-            bytes,
-        })
+        Ok(Self::BitString { bit_width, bytes })
     }
 
     /// Creates an extension-defined discriminator.
-    pub fn opaque(
-        namespace: impl Into<String>,
-        bytes: Vec<u8>,
-    ) -> SwitchResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator is invalid.
+    pub fn opaque(namespace: impl Into<String>, bytes: Vec<u8>) -> SwitchResult<Self> {
         let namespace = namespace.into();
 
         if namespace.is_empty() {
@@ -609,7 +592,7 @@ impl SwitchValue {
 
     /// Returns the bit-string bytes when this is a bit-string discriminator.
     #[must_use]
-    pub fn bit_string_bytes(&self) -> Option<&[u8]> {
+    pub const fn bit_string_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::BitString { bytes, .. } => Some(bytes.as_slice()),
             _ => None,
@@ -641,10 +624,7 @@ impl fmt::Display for SwitchValue {
             Self::Bool(value) => write!(formatter, "{value}"),
             Self::Signed(value) => write!(formatter, "{value}"),
             Self::Unsigned(value) => write!(formatter, "{value}"),
-            Self::BitString {
-                bit_width,
-                bytes,
-            } => {
+            Self::BitString { bit_width, bytes } => {
                 write!(formatter, "bits<{bit_width}>:0x")?;
 
                 for byte in bytes {
@@ -693,14 +673,19 @@ pub struct SwitchCase {
 
 impl SwitchCase {
     /// Creates a case with no destination arguments.
-    pub fn new(
-        value: SwitchValue,
-        target: BlockId,
-    ) -> SwitchResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the arguments are invalid.
+    pub fn new(value: SwitchValue, target: BlockId) -> SwitchResult<Self> {
         Self::with_arguments(value, target, Vec::new())
     }
 
     /// Creates a case with destination block arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
     pub fn with_arguments(
         value: SwitchValue,
         target: BlockId,
@@ -746,15 +731,16 @@ impl SwitchCase {
 
     /// Returns the number of destination arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Replaces destination arguments after validating local uniqueness.
-    pub fn set_arguments(
-        &mut self,
-        arguments: Vec<ValueId>,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_values` fails.
+    pub fn set_arguments(&mut self, arguments: Vec<ValueId>) -> SwitchResult<()> {
         validate_values(&arguments)?;
 
         let mut seen = std::collections::BTreeSet::new();
@@ -780,12 +766,7 @@ impl SwitchCase {
 
 impl fmt::Display for SwitchCase {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "case {} -> {}",
-            self.value,
-            self.target
-        )
+        write!(formatter, "case {} -> {}", self.value, self.target)
     }
 }
 
@@ -827,10 +808,11 @@ impl SwitchResources {
     }
 
     /// Adds a logical qubit dependency.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a logical qubit dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> SwitchResult<()> {
         if self.logical_qubits.contains(&qubit) {
             return Err(SwitchError::DuplicateLogicalQubit { qubit });
         }
@@ -849,10 +831,11 @@ impl SwitchResources {
     ///
     /// Physical references are allowed for post-mapping IR, but this module
     /// never requires them.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a physical qubit dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> SwitchResult<()> {
         if self.physical_qubits.contains(&qubit) {
             return Err(SwitchError::DuplicatePhysicalQubit { qubit });
         }
@@ -868,14 +851,13 @@ impl SwitchResources {
     }
 
     /// Adds an operation dependency.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: an operation dependency was duplicated; A collection could not reserve additional memory; or when `try_reserve` fails.
+    pub fn add_operation(&mut self, operation: OperationId) -> SwitchResult<()> {
         if self.operations.contains(&operation) {
-            return Err(SwitchError::DuplicateOperationDependency {
-                operation,
-            });
+            return Err(SwitchError::DuplicateOperationDependency { operation });
         }
 
         self.operations
@@ -908,7 +890,7 @@ impl SwitchResources {
 
     /// Returns whether no resource metadata is attached.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.logical_qubits.is_empty()
             && self.physical_qubits.is_empty()
             && self.operations.is_empty()
@@ -955,6 +937,10 @@ impl Switch {
     ///
     /// An empty switch is useful during construction but is rejected by
     /// `validate()` until at least one case or a default destination exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `validate_selector` fails.
     pub fn new(selector: ValueId) -> SwitchResult<Self> {
         validate_selector(selector)?;
 
@@ -969,10 +955,11 @@ impl Switch {
     /// Creates a switch with preallocated case capacity.
     ///
     /// This is a performance hint only and is never a semantic limit.
-    pub fn with_capacity(
-        selector: ValueId,
-        capacity: usize,
-    ) -> SwitchResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a collection could not reserve additional memory; or when `validate_selector` or `try_reserve` fails.
+    pub fn with_capacity(selector: ValueId, capacity: usize) -> SwitchResult<Self> {
         validate_selector(selector)?;
 
         let mut cases = Vec::new();
@@ -998,10 +985,11 @@ impl Switch {
     }
 
     /// Replaces the selector.
-    pub fn set_selector(
-        &mut self,
-        selector: ValueId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `validate_selector` fails.
+    pub fn set_selector(&mut self, selector: ValueId) -> SwitchResult<()> {
         validate_selector(selector)?;
         self.selector = selector;
         Ok(())
@@ -1015,7 +1003,7 @@ impl Switch {
 
     /// Returns the number of explicit cases.
     #[must_use]
-    pub fn case_count(&self) -> usize {
+    pub const fn case_count(&self) -> usize {
         self.cases.len()
     }
 
@@ -1028,26 +1016,20 @@ impl Switch {
     /// Returns a case by discriminator.
     #[must_use]
     pub fn case(&self, value: &SwitchValue) -> Option<&SwitchCase> {
-        self.cases
-            .iter()
-            .find(|case| case.matches(value))
+        self.cases.iter().find(|case| case.matches(value))
     }
 
     /// Returns a mutable case by discriminator.
-    pub fn case_mut(
-        &mut self,
-        value: &SwitchValue,
-    ) -> Option<&mut SwitchCase> {
-        self.cases
-            .iter_mut()
-            .find(|case| case.matches(value))
+    pub fn case_mut(&mut self, value: &SwitchValue) -> Option<&mut SwitchCase> {
+        self.cases.iter_mut().find(|case| case.matches(value))
     }
 
     /// Adds an explicit case.
-    pub fn add_case(
-        &mut self,
-        case: SwitchCase,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a case discriminator already exists; A collection could not reserve additional memory; or when `try_reserve` fails.
+    pub fn add_case(&mut self, case: SwitchCase) -> SwitchResult<()> {
         if self.contains_case(case.value()) {
             return Err(SwitchError::DuplicateCase {
                 value: case.value().clone(),
@@ -1065,39 +1047,33 @@ impl Switch {
     }
 
     /// Adds an explicit case without destination arguments.
-    pub fn add_case_value(
-        &mut self,
-        value: SwitchValue,
-        target: BlockId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
+    pub fn add_case_value(&mut self, value: SwitchValue, target: BlockId) -> SwitchResult<()> {
         self.add_case(SwitchCase::new(value, target)?)
     }
 
     /// Adds an explicit case with destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `with_arguments` fails.
     pub fn add_case_with_arguments(
         &mut self,
         value: SwitchValue,
         target: BlockId,
         arguments: Vec<ValueId>,
     ) -> SwitchResult<()> {
-        self.add_case(SwitchCase::with_arguments(
-            value,
-            target,
-            arguments,
-        )?)
+        self.add_case(SwitchCase::with_arguments(value, target, arguments)?)
     }
 
     /// Removes an explicit case.
     ///
     /// Returns the removed case when present.
-    pub fn remove_case(
-        &mut self,
-        value: &SwitchValue,
-    ) -> Option<SwitchCase> {
-        let index = self
-            .cases
-            .iter()
-            .position(|case| case.matches(value))?;
+    pub fn remove_case(&mut self, value: &SwitchValue) -> Option<SwitchCase> {
+        let index = self.cases.iter().position(|case| case.matches(value))?;
 
         Some(self.cases.remove(index))
     }
@@ -1105,6 +1081,10 @@ impl Switch {
     /// Replaces an existing case.
     ///
     /// The replacement discriminator must not collide with another case.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; A case discriminator already exists; or when `position` fails.
     pub fn replace_case(
         &mut self,
         old_value: &SwitchValue,
@@ -1118,9 +1098,7 @@ impl Switch {
                 reason: "cannot replace a nonexistent switch case",
             })?;
 
-        if replacement.value() != old_value
-            && self.contains_case(replacement.value())
-        {
+        if replacement.value() != old_value && self.contains_case(replacement.value()) {
             return Err(SwitchError::DuplicateCase {
                 value: replacement.value().clone(),
             });
@@ -1139,27 +1117,29 @@ impl Switch {
     /// Returns the default destination block.
     #[must_use]
     pub fn default_target(&self) -> Option<BlockId> {
-        self.default
-            .as_ref()
-            .map(SwitchDefault::target)
+        self.default.as_ref().map(SwitchDefault::target)
     }
 
     /// Sets the default destination.
-    pub fn set_default(
-        &mut self,
-        target: BlockId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the new value is rejected.
+    pub fn set_default(&mut self, target: BlockId) -> SwitchResult<()> {
         self.set_default_with_arguments(target, Vec::new())
     }
 
     /// Sets the default destination and destination arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when `with_arguments` fails.
     pub fn set_default_with_arguments(
         &mut self,
         target: BlockId,
         arguments: Vec<ValueId>,
     ) -> SwitchResult<()> {
-        let default =
-            SwitchDefault::with_arguments(target, arguments)?;
+        let default = SwitchDefault::with_arguments(target, arguments)?;
 
         self.default = Some(default);
         Ok(())
@@ -1168,7 +1148,7 @@ impl Switch {
     /// Removes the default destination.
     ///
     /// Returns the removed default when present.
-    pub fn remove_default(&mut self) -> Option<SwitchDefault> {
+    pub const fn remove_default(&mut self) -> Option<SwitchDefault> {
         self.default.take()
     }
 
@@ -1179,31 +1159,34 @@ impl Switch {
     }
 
     /// Returns mutable resource metadata.
-    pub fn resources_mut(&mut self) -> &mut SwitchResources {
+    pub const fn resources_mut(&mut self) -> &mut SwitchResources {
         &mut self.resources
     }
 
     /// Adds a logical qubit dependency.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> SwitchResult<()> {
         self.resources.add_logical_qubit(qubit)
     }
 
     /// Adds a physical qubit dependency.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> SwitchResult<()> {
         self.resources.add_physical_qubit(qubit)
     }
 
     /// Adds an operation dependency.
-    pub fn add_operation_dependency(
-        &mut self,
-        operation: OperationId,
-    ) -> SwitchResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the item cannot be added, for example because it is already present.
+    pub fn add_operation_dependency(&mut self, operation: OperationId) -> SwitchResult<()> {
         self.resources.add_operation(operation)
     }
 
@@ -1212,8 +1195,7 @@ impl Switch {
     /// This count includes explicit cases and the optional default.
     #[must_use]
     pub fn destination_count(&self) -> usize {
-        self.cases.len()
-            + usize::from(self.default.is_some())
+        self.cases.len() + usize::from(self.default.is_some())
     }
 
     /// Returns whether a default destination exists.
@@ -1234,6 +1216,10 @@ impl Switch {
     /// - whether the complete CFG is well formed.
     ///
     /// Those checks belong to the program-wide validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; A case discriminator already exists; or when `validate_selector`, `validate_target`, `validate_values` or `validate` fails.
     pub fn validate(&self) -> SwitchResult<()> {
         validate_selector(self.selector)?;
 
@@ -1264,9 +1250,7 @@ impl Switch {
     }
 
     /// Returns an iterator over explicit cases.
-    pub fn iter_cases(
-        &self,
-    ) -> std::slice::Iter<'_, SwitchCase> {
+    pub fn iter_cases(&self) -> std::slice::Iter<'_, SwitchCase> {
         self.cases.iter()
     }
 }
@@ -1306,15 +1290,20 @@ pub struct SwitchDefault {
 
 impl SwitchDefault {
     /// Creates a default destination with no arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] when the arguments are invalid.
     pub fn new(target: BlockId) -> SwitchResult<Self> {
         Self::with_arguments(target, Vec::new())
     }
 
     /// Creates a default destination with block arguments.
-    pub fn with_arguments(
-        target: BlockId,
-        arguments: Vec<ValueId>,
-    ) -> SwitchResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
+    pub fn with_arguments(target: BlockId, arguments: Vec<ValueId>) -> SwitchResult<Self> {
         validate_target(target)?;
         validate_values(&arguments)?;
 
@@ -1345,11 +1334,15 @@ impl SwitchDefault {
 
     /// Returns destination argument count.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Validates local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a switch contains an invalid local structure; or when `validate_target` or `validate_values` fails.
     pub fn validate(&self) -> SwitchResult<()> {
         validate_target(self.target)?;
         validate_values(&self.arguments)?;
@@ -1448,9 +1441,11 @@ impl Switch {
     ///
     /// This method allocates a new vector so callers may safely transform the
     /// result without borrowing the switch.
-    pub fn destinations(
-        &self,
-    ) -> SwitchResult<Vec<SwitchDestination>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SwitchError`] in these cases: a collection could not reserve additional memory; or when `try_reserve` fails.
+    pub fn destinations(&self) -> SwitchResult<Vec<SwitchDestination>> {
         let capacity = self.destination_count();
 
         let mut destinations = Vec::new();
@@ -1477,14 +1472,22 @@ impl Switch {
 // Local validation helpers
 // =============================================================================
 
-fn validate_selector(selector: ValueId) -> SwitchResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_selector(selector: ValueId) -> SwitchResult<()> {
     // `ValueId` is an opaque canonical identity. Its existence is checked by
     // the surrounding program validator, not here.
     let _ = selector;
     Ok(())
 }
 
-fn validate_target(target: BlockId) -> SwitchResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_target(target: BlockId) -> SwitchResult<()> {
     // `BlockId` is an opaque canonical identity. Its existence is checked by
     // the surrounding region/program validator.
     let _ = target;
@@ -1515,8 +1518,7 @@ mod tests {
 
     #[test]
     fn creates_switch() {
-        let switch = Switch::new(ValueId::new(1))
-            .expect("selector should be accepted");
+        let switch = Switch::new(ValueId::new(1)).expect("selector should be accepted");
 
         assert_eq!(switch.selector(), ValueId::new(1));
         assert_eq!(switch.case_count(), 0);
@@ -1525,21 +1527,14 @@ mod tests {
 
     #[test]
     fn adds_cases() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(0),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Unsigned(0), BlockId::new(10))
             .expect("case should be accepted");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(1),
-                BlockId::new(11),
-            )
+            .add_case_value(SwitchValue::Unsigned(1), BlockId::new(11))
             .expect("case should be accepted");
 
         assert_eq!(switch.case_count(), 2);
@@ -1549,47 +1544,32 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_cases() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(0),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Unsigned(0), BlockId::new(10))
             .expect("first case should be accepted");
 
-        let result = switch.add_case_value(
-            SwitchValue::Unsigned(0),
-            BlockId::new(11),
-        );
+        let result = switch.add_case_value(SwitchValue::Unsigned(0), BlockId::new(11));
 
-        assert!(matches!(
-            result,
-            Err(SwitchError::DuplicateCase { .. })
-        ));
+        assert!(matches!(result, Err(SwitchError::DuplicateCase { .. })));
     }
 
     #[test]
     fn supports_default() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
             .set_default(BlockId::new(99))
             .expect("default should be accepted");
 
         assert!(switch.has_default());
-        assert_eq!(
-            switch.default_target(),
-            Some(BlockId::new(99))
-        );
+        assert_eq!(switch.default_target(), Some(BlockId::new(99)));
     }
 
     #[test]
     fn replacing_default_is_allowed() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
             .set_default(BlockId::new(99))
@@ -1599,24 +1579,17 @@ mod tests {
             .set_default(BlockId::new(100))
             .expect("default replacement should be accepted");
 
-        assert_eq!(
-            switch.default_target(),
-            Some(BlockId::new(100))
-        );
+        assert_eq!(switch.default_target(), Some(BlockId::new(100)));
     }
 
     #[test]
     fn validates_non_empty_switch() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         assert!(switch.validate().is_err());
 
         switch
-            .add_case_value(
-                SwitchValue::Bool(true),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Bool(true), BlockId::new(10))
             .expect("case should be accepted");
 
         assert!(switch.validate().is_ok());
@@ -1625,129 +1598,85 @@ mod tests {
     #[test]
     fn supports_bit_strings() {
         let value =
-            SwitchValue::bit_string(12, vec![0x12, 0x30])
-                .expect("12-bit value should be valid");
+            SwitchValue::bit_string(12, vec![0x12, 0x30]).expect("12-bit value should be valid");
 
         assert_eq!(value.bit_width(), Some(12));
-        assert_eq!(
-            value.bit_string_bytes(),
-            Some(&[0x12, 0x30][..])
-        );
+        assert_eq!(value.bit_string_bytes(), Some(&[0x12, 0x30][..]));
     }
 
     #[test]
     fn rejects_non_zero_unused_bits() {
-        let result =
-            SwitchValue::bit_string(12, vec![0x12, 0xF0]);
+        // The low four bits of the last byte are padding and must be zero.
+        let result = SwitchValue::bit_string(12, vec![0x12, 0x3F]);
 
-        assert!(matches!(
-            result,
-            Err(SwitchError::InvalidCaseValue)
-        ));
+        assert!(matches!(result, Err(SwitchError::InvalidCaseValue)));
     }
 
     #[test]
     fn supports_symbolic_cases() {
-        let value =
-            SwitchValue::symbolic("theta")
-                .expect("symbolic value should be accepted");
+        let value = SwitchValue::symbolic("theta").expect("symbolic value should be accepted");
 
         assert!(value.is_symbolic());
     }
 
     #[test]
     fn supports_opaque_cases() {
-        let value =
-            SwitchValue::opaque("example.extension", vec![1, 2, 3])
-                .expect("opaque value should be accepted");
+        let value = SwitchValue::opaque("example.extension", vec![1, 2, 3])
+            .expect("opaque value should be accepted");
 
         assert!(value.is_opaque());
     }
 
     #[test]
     fn preserves_case_order() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(10),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Unsigned(10), BlockId::new(10))
             .expect("case");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(2),
-                BlockId::new(20),
-            )
+            .add_case_value(SwitchValue::Unsigned(2), BlockId::new(20))
             .expect("case");
 
-        assert_eq!(
-            switch.cases()[0].target(),
-            BlockId::new(10)
-        );
-        assert_eq!(
-            switch.cases()[1].target(),
-            BlockId::new(20)
-        );
+        assert_eq!(switch.cases()[0].target(), BlockId::new(10));
+        assert_eq!(switch.cases()[1].target(), BlockId::new(20));
     }
 
     #[test]
     fn removes_case_without_affecting_other_cases() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(0),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Unsigned(0), BlockId::new(10))
             .expect("case");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(1),
-                BlockId::new(11),
-            )
+            .add_case_value(SwitchValue::Unsigned(1), BlockId::new(11))
             .expect("case");
 
-        let removed =
-            switch.remove_case(&SwitchValue::Unsigned(0));
+        let removed = switch.remove_case(&SwitchValue::Unsigned(0));
 
         assert!(removed.is_some());
         assert_eq!(switch.case_count(), 1);
-        assert_eq!(
-            switch.cases()[0].target(),
-            BlockId::new(11)
-        );
+        assert_eq!(switch.cases()[0].target(), BlockId::new(11));
     }
 
     #[test]
     fn destination_snapshot_is_deterministic() {
-        let mut switch =
-            Switch::new(ValueId::new(1)).expect("valid selector");
+        let mut switch = Switch::new(ValueId::new(1)).expect("valid selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(0),
-                BlockId::new(10),
-            )
+            .add_case_value(SwitchValue::Unsigned(0), BlockId::new(10))
             .expect("case");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(1),
-                BlockId::new(11),
-            )
+            .add_case_value(SwitchValue::Unsigned(1), BlockId::new(11))
             .expect("case");
 
-        switch
-            .set_default(BlockId::new(99))
-            .expect("default");
+        switch.set_default(BlockId::new(99)).expect("default");
 
-        let destinations =
-            switch.destinations().expect("snapshot");
+        let destinations = switch.destinations().expect("snapshot");
 
         assert_eq!(destinations.len(), 3);
         assert!(!destinations[0].is_default());
@@ -1763,10 +1692,7 @@ mod tests {
             vec![ValueId::new(1), ValueId::new(1)],
         );
 
-        assert!(matches!(
-            result,
-            Err(SwitchError::InvalidStructure { .. })
-        ));
+        assert!(matches!(result, Err(SwitchError::InvalidStructure { .. })));
     }
 
     #[test]
@@ -1784,14 +1710,8 @@ mod tests {
             .expect("operation");
 
         assert!(!resources.is_empty());
-        assert_eq!(
-            resources.logical_qubits(),
-            &[QubitId::new(0)]
-        );
-        assert_eq!(
-            resources.operations(),
-            &[OperationId::new(1)]
-        );
+        assert_eq!(resources.logical_qubits(), &[QubitId::new(0)]);
+        assert_eq!(resources.operations(), &[OperationId::new(1)]);
     }
 
     #[test]
@@ -1802,8 +1722,7 @@ mod tests {
             .add_logical_qubit(QubitId::new(0))
             .expect("first qubit");
 
-        let result =
-            resources.add_logical_qubit(QubitId::new(0));
+        let result = resources.add_logical_qubit(QubitId::new(0));
 
         assert!(matches!(
             result,
@@ -1813,26 +1732,17 @@ mod tests {
 
     #[test]
     fn switch_is_cloneable_and_deterministic() {
-        let mut switch =
-            Switch::new(ValueId::new(7)).expect("selector");
+        let mut switch = Switch::new(ValueId::new(7)).expect("selector");
 
         switch
-            .add_case_value(
-                SwitchValue::Signed(-1),
-                BlockId::new(1),
-            )
+            .add_case_value(SwitchValue::Signed(-1), BlockId::new(1))
             .expect("case");
 
         switch
-            .add_case_value(
-                SwitchValue::Unsigned(42),
-                BlockId::new(2),
-            )
+            .add_case_value(SwitchValue::Unsigned(42), BlockId::new(2))
             .expect("case");
 
-        switch
-            .set_default(BlockId::new(3))
-            .expect("default");
+        switch.set_default(BlockId::new(3)).expect("default");
 
         assert_eq!(switch.clone(), switch);
     }

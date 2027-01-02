@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,12 +104,8 @@ impl fmt::Display for VersionParseError {
                 "runtime contract version must contain exactly three components"
             }
             Self::EmptyComponent => "version component must not be empty",
-            Self::InvalidCharacter => {
-                "version components must contain decimal digits only"
-            }
-            Self::LeadingZero => {
-                "version components must not contain leading zeroes"
-            }
+            Self::InvalidCharacter => "version components must contain decimal digits only",
+            Self::LeadingZero => "version components must not contain leading zeroes",
         })
     }
 }
@@ -128,9 +123,7 @@ pub enum VersionRangeError {
 impl fmt::Display for VersionRangeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::MinimumExceedsMaximum => {
-                "version range minimum exceeds its maximum"
-            }
+            Self::MinimumExceedsMaximum => "version range minimum exceeds its maximum",
         })
     }
 }
@@ -300,22 +293,14 @@ impl Version {
     pub fn checked_next_patch(&self) -> Result<Self, VersionParseError> {
         let next = increment_decimal(self.patch.as_str())?;
 
-        Self::new(
-            self.major.as_str(),
-            self.minor.as_str(),
-            next,
-        )
+        Self::new(self.major.as_str(), self.minor.as_str(), next)
     }
 
     /// Returns the next minor version, resetting patch to zero.
     pub fn checked_next_minor(&self) -> Result<Self, VersionParseError> {
         let next = increment_decimal(self.minor.as_str())?;
 
-        Self::new(
-            self.major.as_str(),
-            next,
-            "0",
-        )
+        Self::new(self.major.as_str(), next, "0")
     }
 
     /// Returns the next major version, resetting minor and patch to zero.
@@ -328,13 +313,7 @@ impl Version {
 
 impl fmt::Display for Version {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -381,8 +360,7 @@ fn increment_decimal(value: &str) -> Result<String, VersionParseError> {
         if digits[index] < b'9' {
             digits[index] += 1;
 
-            return String::from_utf8(digits)
-                .map_err(|_| VersionParseError::InvalidCharacter);
+            return String::from_utf8(digits).map_err(|_| VersionParseError::InvalidCharacter);
         }
 
         digits[index] = b'0';
@@ -406,9 +384,7 @@ fn increment_decimal(value: &str) -> Result<String, VersionParseError> {
 ///
 /// The concrete version types intentionally do not convert implicitly
 /// between one another.
-pub trait VersionIdentity:
-    Clone + Eq + Ord + fmt::Debug + fmt::Display + Send + Sync
-{
+pub trait VersionIdentity: Clone + Eq + Ord + fmt::Debug + fmt::Display + Send + Sync {
     /// Returns the underlying numeric version.
     fn version(&self) -> &Version;
 }
@@ -535,10 +511,7 @@ where
     V: VersionIdentity,
 {
     /// Constructs an inclusive version range.
-    pub fn new(
-        minimum: V,
-        maximum: V,
-    ) -> Result<Self, VersionRangeError> {
+    pub fn new(minimum: V, maximum: V) -> Result<Self, VersionRangeError> {
         if minimum > maximum {
             return Err(VersionRangeError::MinimumExceedsMaximum);
         }
@@ -650,19 +623,13 @@ impl<V> CompatibilityDecision<V> {
     /// Returns true when an explicit migration is required.
     #[must_use]
     pub const fn requires_migration(&self) -> bool {
-        matches!(
-            self.compatibility,
-            Compatibility::RequiresMigration
-        )
+        matches!(self.compatibility, Compatibility::RequiresMigration)
     }
 
     /// Returns true when the version must be rejected by this policy.
     #[must_use]
     pub const fn is_incompatible(&self) -> bool {
-        matches!(
-            self.compatibility,
-            Compatibility::Incompatible
-        )
+        matches!(self.compatibility, Compatibility::Incompatible)
     }
 }
 
@@ -704,9 +671,7 @@ where
         migratable: Option<VersionRange<V>>,
     ) -> Result<Self, CompatibilityPolicyError> {
         if !directly_compatible.contains(&current) {
-            return Err(
-                CompatibilityPolicyError::CurrentVersionOutsideDirectRange,
-            );
+            return Err(CompatibilityPolicyError::CurrentVersionOutsideDirectRange);
         }
 
         Ok(Self {
@@ -718,10 +683,7 @@ where
 
     /// Constructs a conservative exact-version-only policy.
     pub fn exact(current: V) -> Result<Self, VersionRangeError> {
-        let range = VersionRange::new(
-            current.clone(),
-            current.clone(),
-        )?;
+        let range = VersionRange::new(current.clone(), current.clone())?;
 
         // The current version is necessarily inside its own exact range.
         Ok(Self {
@@ -756,46 +718,42 @@ where
     /// unrecognized future version.
     #[must_use]
     pub fn check(&self, supplied: V) -> CompatibilityDecision<V> {
-        let (compatibility, reason) =
-            if supplied == self.current {
-                (
-                    Compatibility::Compatible,
-                    CompatibilityReason::ExactMatch,
-                )
-            } else if self.directly_compatible.contains(&supplied) {
-                (
-                    Compatibility::Compatible,
-                    CompatibilityReason::InsideDirectCompatibilityRange,
-                )
-            } else if self
-                .migratable
-                .as_ref()
-                .is_some_and(|range| range.contains(&supplied))
-            {
-                (
-                    Compatibility::RequiresMigration,
-                    CompatibilityReason::InsideMigrationRange,
-                )
-            } else if supplied > self.current {
-                (
-                    Compatibility::Incompatible,
-                    CompatibilityReason::FutureVersion,
-                )
-            } else if self
-                .migratable
-                .as_ref()
-                .is_some_and(|range| supplied < *range.minimum())
-            {
-                (
-                    Compatibility::Incompatible,
-                    CompatibilityReason::BelowSupportedRange,
-                )
-            } else {
-                (
-                    Compatibility::Incompatible,
-                    CompatibilityReason::OutsideSupportedRanges,
-                )
-            };
+        let (compatibility, reason) = if supplied == self.current {
+            (Compatibility::Compatible, CompatibilityReason::ExactMatch)
+        } else if self.directly_compatible.contains(&supplied) {
+            (
+                Compatibility::Compatible,
+                CompatibilityReason::InsideDirectCompatibilityRange,
+            )
+        } else if self
+            .migratable
+            .as_ref()
+            .is_some_and(|range| range.contains(&supplied))
+        {
+            (
+                Compatibility::RequiresMigration,
+                CompatibilityReason::InsideMigrationRange,
+            )
+        } else if supplied > self.current {
+            (
+                Compatibility::Incompatible,
+                CompatibilityReason::FutureVersion,
+            )
+        } else if self
+            .migratable
+            .as_ref()
+            .is_some_and(|range| supplied < *range.minimum())
+        {
+            (
+                Compatibility::Incompatible,
+                CompatibilityReason::BelowSupportedRange,
+            )
+        } else {
+            (
+                Compatibility::Incompatible,
+                CompatibilityReason::OutsideSupportedRanges,
+            )
+        };
 
         CompatibilityDecision {
             supplied,
@@ -811,20 +769,16 @@ where
 // ============================================================================
 
 /// Compatibility policy for the public runtime API.
-pub type RuntimeApiCompatibilityPolicy =
-    CompatibilityPolicy<RuntimeApiVersion>;
+pub type RuntimeApiCompatibilityPolicy = CompatibilityPolicy<RuntimeApiVersion>;
 
 /// Compatibility policy for the runtime communication protocol.
-pub type RuntimeProtocolCompatibilityPolicy =
-    CompatibilityPolicy<RuntimeProtocolVersion>;
+pub type RuntimeProtocolCompatibilityPolicy = CompatibilityPolicy<RuntimeProtocolVersion>;
 
 /// Compatibility policy for the runtime execution ABI.
-pub type RuntimeAbiCompatibilityPolicy =
-    CompatibilityPolicy<RuntimeAbiVersion>;
+pub type RuntimeAbiCompatibilityPolicy = CompatibilityPolicy<RuntimeAbiVersion>;
 
 /// Compatibility policy for an individual service contract.
-pub type ServiceContractCompatibilityPolicy =
-    CompatibilityPolicy<ServiceContractVersion>;
+pub type ServiceContractCompatibilityPolicy = CompatibilityPolicy<ServiceContractVersion>;
 
 // ============================================================================
 // TESTS
@@ -879,10 +833,7 @@ mod tests {
             Err(VersionParseError::InvalidCharacter)
         );
 
-        assert_eq!(
-            "".parse::<Version>(),
-            Err(VersionParseError::Empty)
-        );
+        assert_eq!("".parse::<Version>(), Err(VersionParseError::Empty));
     }
 
     #[test]
@@ -900,10 +851,7 @@ mod tests {
         let protocol_version: RuntimeProtocolVersion =
             "1.0.0".parse().expect("valid protocol version");
 
-        assert_eq!(
-            api_version.to_string(),
-            protocol_version.to_string()
-        );
+        assert_eq!(api_version.to_string(), protocol_version.to_string());
 
         // The types are intentionally not implicitly interchangeable.
     }
@@ -939,11 +887,7 @@ mod tests {
 
     #[test]
     fn ranges_are_inclusive() {
-        let range = VersionRange::new(
-            api("1.0.0"),
-            api("2.0.0"),
-        )
-        .expect("valid range");
+        let range = VersionRange::new(api("1.0.0"), api("2.0.0")).expect("valid range");
 
         assert!(range.contains(&api("1.0.0")));
         assert!(range.contains(&api("1.5.0")));
@@ -954,69 +898,37 @@ mod tests {
 
     #[test]
     fn rejects_reversed_ranges() {
-        let result = VersionRange::new(
-            api("2.0.0"),
-            api("1.0.0"),
-        );
+        let result = VersionRange::new(api("2.0.0"), api("1.0.0"));
 
-        assert_eq!(
-            result,
-            Err(VersionRangeError::MinimumExceedsMaximum)
-        );
+        assert_eq!(result, Err(VersionRangeError::MinimumExceedsMaximum));
     }
 
     #[test]
     fn exact_policy_accepts_only_the_declared_version() {
-        let policy = RuntimeApiCompatibilityPolicy::exact(
-            api("1.0.0"),
-        )
-        .expect("exact policy");
+        let policy = RuntimeApiCompatibilityPolicy::exact(api("1.0.0")).expect("exact policy");
 
         let exact = policy.check(api("1.0.0"));
         let future = policy.check(api("1.0.1"));
         let older = policy.check(api("0.9.0"));
 
-        assert_eq!(
-            exact.compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(exact.compatibility(), Compatibility::Compatible);
 
-        assert_eq!(
-            future.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(future.compatibility(), Compatibility::Incompatible);
 
-        assert_eq!(
-            future.reason(),
-            CompatibilityReason::FutureVersion
-        );
+        assert_eq!(future.reason(), CompatibilityReason::FutureVersion);
 
-        assert_eq!(
-            older.compatibility(),
-            Compatibility::Incompatible
-        );
+        assert_eq!(older.compatibility(), Compatibility::Incompatible);
     }
 
     #[test]
     fn explicit_ranges_determine_compatibility() {
-        let direct = VersionRange::new(
-            api("2.0.0"),
-            api("2.4.0"),
-        )
-        .expect("valid direct range");
+        let direct = VersionRange::new(api("2.0.0"), api("2.4.0")).expect("valid direct range");
 
-        let migratable = VersionRange::new(
-            api("1.0.0"),
-            api("1.9.9"),
-        )
-        .expect("valid migration range");
+        let migratable =
+            VersionRange::new(api("1.0.0"), api("1.9.9")).expect("valid migration range");
 
-        let policy = RuntimeApiCompatibilityPolicy::new(
-            api("2.4.0"),
-            direct,
-            Some(migratable),
-        )
-        .expect("valid policy");
+        let policy = RuntimeApiCompatibilityPolicy::new(api("2.4.0"), direct, Some(migratable))
+            .expect("valid policy");
 
         assert_eq!(
             policy.check(api("2.2.0")).compatibility(),
@@ -1041,46 +953,25 @@ mod tests {
 
     #[test]
     fn current_version_must_be_inside_direct_range() {
-        let direct = VersionRange::new(
-            api("1.0.0"),
-            api("1.5.0"),
-        )
-        .expect("valid range");
+        let direct = VersionRange::new(api("1.0.0"), api("1.5.0")).expect("valid range");
 
-        let result = RuntimeApiCompatibilityPolicy::new(
-            api("2.0.0"),
-            direct,
-            None,
-        );
+        let result = RuntimeApiCompatibilityPolicy::new(api("2.0.0"), direct, None);
 
         assert_eq!(
             result,
-            Err(
-                CompatibilityPolicyError::CurrentVersionOutsideDirectRange
-            )
+            Err(CompatibilityPolicyError::CurrentVersionOutsideDirectRange)
         );
     }
 
     #[test]
     fn direct_compatibility_takes_precedence_over_migration() {
-        let direct = VersionRange::new(
-            api("1.0.0"),
-            api("2.0.0"),
-        )
-        .expect("valid direct range");
+        let direct = VersionRange::new(api("1.0.0"), api("2.0.0")).expect("valid direct range");
 
-        let migratable = VersionRange::new(
-            api("1.5.0"),
-            api("2.5.0"),
-        )
-        .expect("valid migration range");
+        let migratable =
+            VersionRange::new(api("1.5.0"), api("2.5.0")).expect("valid migration range");
 
-        let policy = RuntimeApiCompatibilityPolicy::new(
-            api("2.0.0"),
-            direct,
-            Some(migratable),
-        )
-        .expect("valid policy");
+        let policy = RuntimeApiCompatibilityPolicy::new(api("2.0.0"), direct, Some(migratable))
+            .expect("valid policy");
 
         assert_eq!(
             policy.check(api("1.8.0")).compatibility(),

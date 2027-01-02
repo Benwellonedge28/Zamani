@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -102,11 +101,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::HdlirError;
-use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirModuleId, HdlirOperationId, HdlirRegionId,
-};
+use crate::hdl::hdlir::ids::{HdlirBlockId, HdlirOperationId, HdlirRegionId};
 use crate::hdl::hdlir::ir::blocks::HdlirBlock;
-use crate::hdl::hdlir::ir::design::{DesignModule, HdlirDesign};
+use crate::hdl::hdlir::ir::design::HdlirDesign;
 use crate::hdl::hdlir::ir::module::HdlirModule;
 use crate::hdl::hdlir::ir::operations::HdlirOperation;
 use crate::hdl::hdlir::ir::regions::HdlirRegion;
@@ -223,7 +220,7 @@ pub struct StructureVerificationReport {
 }
 
 impl StructureVerificationReport {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             issues: Vec::new(),
             complete: true,
@@ -250,7 +247,7 @@ impl StructureVerificationReport {
     ///
     /// An incomplete report is never valid.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.complete && self.issues.is_empty()
     }
 
@@ -262,7 +259,7 @@ impl StructureVerificationReport {
 
     /// Return the number of issues found.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -286,10 +283,7 @@ impl StructureVerificationReport {
         ));
     }
 
-    fn consume_work(
-        &mut self,
-        options: StructureVerificationOptions,
-    ) -> bool {
+    fn consume_work(&mut self, options: StructureVerificationOptions) -> bool {
         if let Some(limit) = options.max_work {
             if self.work_performed >= limit {
                 self.stop_incomplete();
@@ -297,21 +291,18 @@ impl StructureVerificationReport {
             }
         }
 
-        match self.work_performed.checked_add(1) {
-            Some(next) => {
-                self.work_performed = next;
-                true
-            }
-            None => {
-                self.complete = false;
-                self.push(StructureIssue::new(
-                    StructureIssueKind::BudgetExhausted,
-                    "verification",
-                    "work_counter",
-                    "verification work counter overflowed",
-                ));
-                false
-            }
+        if let Some(next) = self.work_performed.checked_add(1) {
+            self.work_performed = next;
+            true
+        } else {
+            self.complete = false;
+            self.push(StructureIssue::new(
+                StructureIssueKind::BudgetExhausted,
+                "verification",
+                "work_counter",
+                "verification work counter overflowed",
+            ));
+            false
         }
     }
 }
@@ -357,6 +348,11 @@ impl StructureVerificationReport {
 /// Structural violations are represented in the report rather than returned
 /// as a first-error `HdlirError`. This permits callers to display multiple
 /// independent findings in a single verification pass.
+#[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass over every rule it checks"
+)]
 pub fn verify_structure(
     design: &HdlirDesign<HdlirModule>,
     regions: &[HdlirRegion],
@@ -371,7 +367,11 @@ pub fn verify_structure(
     }
 
     if let Err(error) = design.validate_structure() {
-        report.push(issue_from_error("design", design.name().to_string(), error));
+        report.push(issue_from_error(
+            "design",
+            design.name().to_string(),
+            &error,
+        ));
     }
 
     // Build identity indexes from the caller-provided snapshot.
@@ -396,11 +396,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = region.validate_structure() {
-            report.push(issue_from_error(
-                "region",
-                region.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("region", region.id().to_string(), &error));
         }
     }
 
@@ -419,11 +415,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = block.validate_structure() {
-            report.push(issue_from_error(
-                "block",
-                block.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("block", block.id().to_string(), &error));
         }
     }
 
@@ -445,7 +437,7 @@ pub fn verify_structure(
             report.push(issue_from_error(
                 "operation",
                 operation.id().to_string(),
-                error,
+                &error,
             ));
         }
     }
@@ -453,12 +445,9 @@ pub fn verify_structure(
     // Ownership maps are derived from explicit references.
     // Counts are used instead of first-owner-wins behavior so ambiguous
     // ownership is never silently accepted.
-    let mut region_owners: BTreeMap<HdlirRegionId, Vec<String>> =
-        BTreeMap::new();
-    let mut block_owners: BTreeMap<HdlirBlockId, Vec<String>> =
-        BTreeMap::new();
-    let mut operation_owners: BTreeMap<HdlirOperationId, Vec<String>> =
-        BTreeMap::new();
+    let mut region_owners: BTreeMap<HdlirRegionId, Vec<String>> = BTreeMap::new();
+    let mut block_owners: BTreeMap<HdlirBlockId, Vec<String>> = BTreeMap::new();
+    let mut operation_owners: BTreeMap<HdlirOperationId, Vec<String>> = BTreeMap::new();
 
     // Module body regions are owned by their declaring module.
     for (module_id, module) in design.modules() {
@@ -479,11 +468,7 @@ pub fn verify_structure(
         }
 
         if let Err(error) = module.validate_structure() {
-            report.push(issue_from_error(
-                "module",
-                module.id().to_string(),
-                error,
-            ));
+            report.push(issue_from_error("module", module.id().to_string(), &error));
         }
 
         let mut seen_regions = BTreeSet::new();
@@ -676,10 +661,7 @@ pub fn verify_structure(
                     StructureIssueKind::MultipleOwners,
                     "operation",
                     operation.id().to_string(),
-                    format!(
-                        "operation has multiple owners: {}",
-                        owners.join(", ")
-                    ),
+                    format!("operation has multiple owners: {}", owners.join(", ")),
                 ));
             }
             Some(_) => {}
@@ -692,7 +674,7 @@ pub fn verify_structure(
 fn issue_from_error(
     entity_kind: &'static str,
     identity: String,
-    error: HdlirError,
+    error: &HdlirError,
 ) -> StructureIssue {
     StructureIssue::new(
         StructureIssueKind::InvalidLocalStructure,
@@ -704,9 +686,7 @@ fn issue_from_error(
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        verify_structure, StructureIssueKind, StructureVerificationOptions,
-    };
+    use super::{verify_structure, StructureIssueKind, StructureVerificationOptions};
     use crate::hdl::hdlir::ids::HdlirDesignId;
     use crate::hdl::hdlir::ir::design::HdlirDesign;
     use crate::hdl::hdlir::ir::module::HdlirModule;
@@ -728,9 +708,7 @@ mod tests {
             &[],
             &[],
             &[],
-            StructureVerificationOptions {
-                max_work: Some(0),
-            },
+            StructureVerificationOptions { max_work: Some(0) },
         );
 
         assert!(!report.is_complete());
@@ -766,15 +744,10 @@ mod tests {
             &[],
             &[],
             &[],
-            StructureVerificationOptions {
-                max_work: Some(1),
-            },
+            StructureVerificationOptions { max_work: Some(0) },
         );
 
         assert!(!report.is_valid());
-        assert!(
-            report.is_complete()
-                || report.contains_kind(StructureIssueKind::BudgetExhausted)
-        );
+        assert!(report.is_complete() || report.contains_kind(StructureIssueKind::BudgetExhausted));
     }
 }

@@ -343,12 +343,7 @@ use core::fmt;
 use core::ops::Index;
 
 use crate::quantum::memory::complex::Complex64;
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 
 // ============================================================================
 // Constants
@@ -395,6 +390,10 @@ pub struct ChoiValidationTolerance {
 
 impl ChoiValidationTolerance {
     /// Creates a validated tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(absolute: f64, relative: f64) -> ZqnResult<Self> {
         if !absolute.is_finite() || !relative.is_finite() {
             return Err(Self::invalid_tolerance_error(
@@ -408,10 +407,7 @@ impl ChoiValidationTolerance {
             ));
         }
 
-        Ok(Self {
-            absolute,
-            relative,
-        })
+        Ok(Self { absolute, relative })
     }
 
     /// Returns the default production validation tolerance.
@@ -436,8 +432,7 @@ impl ChoiValidationTolerance {
     pub fn scaled(self, scale: f64) -> f64 {
         let magnitude = scale.abs();
 
-        self.absolute
-            .max(self.relative * magnitude)
+        self.absolute.max(self.relative * magnitude)
     }
 
     /// Returns whether two real values are approximately equal.
@@ -463,10 +458,7 @@ impl ChoiValidationTolerance {
         let difference = left - right;
         let magnitude = difference.magnitude();
 
-        let scale = left
-            .magnitude()
-            .max(right.magnitude())
-            .max(1.0);
+        let scale = left.magnitude().max(right.magnitude()).max(1.0);
 
         magnitude <= self.scaled(scale)
     }
@@ -508,6 +500,10 @@ impl ChoiDimensions {
     ///
     /// Zero-dimensional Hilbert spaces are rejected because they do not define
     /// a valid finite-dimensional quantum system.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_product` or `checked_square` fails.
     pub fn new(input: u128, output: u128) -> ZqnResult<Self> {
         if input == 0 {
             return Err(Self::invalid_dimension(
@@ -526,20 +522,13 @@ impl ChoiDimensions {
         let _ = checked_product(input, output, "Choi matrix dimension")?;
 
         let _ = checked_square(
-            input
-                .checked_mul(output)
-                .ok_or_else(|| {
-                    Self::dimension_overflow_error(
-                        "Choi matrix dimension multiplication overflowed",
-                    )
-                })?,
+            input.checked_mul(output).ok_or_else(|| {
+                Self::dimension_overflow_error("Choi matrix dimension multiplication overflowed")
+            })?,
             "Choi matrix element count",
         )?;
 
-        Ok(Self {
-            input,
-            output,
-        })
+        Ok(Self { input, output })
     }
 
     fn invalid_dimension(message: &str) -> ZqnError {
@@ -565,12 +554,12 @@ impl ChoiDimensions {
     /// ```text
     /// output * input
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn matrix_dimension(self) -> ZqnResult<u128> {
-        checked_product(
-            self.input,
-            self.output,
-            "Choi matrix dimension",
-        )
+        checked_product(self.input, self.output, "Choi matrix dimension")
     }
 
     /// Returns the number of matrix elements.
@@ -580,6 +569,10 @@ impl ChoiDimensions {
     /// ```text
     /// (output * input)^2
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `matrix_dimension` fails.
     pub fn element_count(self) -> ZqnResult<u128> {
         let dimension = self.matrix_dimension()?;
 
@@ -589,6 +582,10 @@ impl ChoiDimensions {
     /// Returns the number of stored complex scalars required on a host.
     ///
     /// This performs a checked `u128 -> usize` conversion but does not allocate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `element_count` fails.
     pub fn host_element_count(self) -> ZqnResult<usize> {
         let count = self.element_count()?;
 
@@ -596,9 +593,7 @@ impl ChoiDimensions {
             ZqnError::new(
                 ZqnErrorKind::Limits,
                 ZqnErrorCode::SizeOverflow,
-                format!(
-                    "Choi element count {count} cannot be represented by host usize"
-                ),
+                format!("Choi element count {count} cannot be represented by host usize"),
             )
         })
     }
@@ -606,16 +601,20 @@ impl ChoiDimensions {
     /// Returns the byte count required for `Complex64` storage.
     ///
     /// This is a planning calculation only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `host_element_count` fails.
     pub fn host_storage_bytes(self) -> ZqnResult<usize> {
         let count = self.host_element_count()?;
 
-        count.checked_mul(core::mem::size_of::<Complex64>())
+        count
+            .checked_mul(core::mem::size_of::<Complex64>())
             .ok_or_else(|| {
                 ZqnError::new(
                     ZqnErrorKind::Limits,
                     ZqnErrorCode::SizeOverflow,
-                    "Choi storage byte count overflowed host usize"
-                        .to_owned(),
+                    "Choi storage byte count overflowed host usize".to_owned(),
                 )
             })
     }
@@ -667,9 +666,12 @@ impl ChoiMatrix {
     /// The zero matrix is not a trace-preserving quantum channel, but it is a
     /// valid matrix container and can be useful as an intermediate during
     /// controlled construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `host_element_count` fails.
     pub fn zeros(input_dimension: u128, output_dimension: u128) -> ZqnResult<Self> {
-        let dimensions =
-            ChoiDimensions::new(input_dimension, output_dimension)?;
+        let dimensions = ChoiDimensions::new(input_dimension, output_dimension)?;
 
         let element_count = dimensions.host_element_count()?;
 
@@ -692,13 +694,16 @@ impl ChoiMatrix {
     /// This constructor validates structural correctness and numerical
     /// finiteness, but does not claim that the matrix is a valid quantum
     /// channel until [`ChoiMatrix::validate`] is called.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `host_element_count` fails.
     pub fn from_elements(
         input_dimension: u128,
         output_dimension: u128,
         elements: Vec<Complex64>,
     ) -> ZqnResult<Self> {
-        let dimensions =
-            ChoiDimensions::new(input_dimension, output_dimension)?;
+        let dimensions = ChoiDimensions::new(input_dimension, output_dimension)?;
 
         let expected = dimensions.host_element_count()?;
 
@@ -718,9 +723,7 @@ impl ChoiMatrix {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Channel,
                     ZqnErrorCode::InvalidChannelParameter,
-                    format!(
-                        "Choi element at flat index {index} is non-finite"
-                    ),
+                    format!("Choi element at flat index {index} is non-finite"),
                 ));
             }
         }
@@ -752,20 +755,26 @@ impl ChoiMatrix {
     ///
     /// The resulting matrix is not automatically assumed trace-preserving:
     /// callers may construct trace-non-preserving completely positive maps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_product`, `host_element_count`, `checked_matrix_index` or `checked_choi_index` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn from_kraus(
         input_dimension: u128,
         output_dimension: u128,
         kraus_operators: &[Vec<Complex64>],
     ) -> ZqnResult<Self> {
-        let dimensions =
-            ChoiDimensions::new(input_dimension, output_dimension)?;
+        let dimensions = ChoiDimensions::new(input_dimension, output_dimension)?;
 
         if kraus_operators.is_empty() {
             return Err(ZqnError::new(
                 ZqnErrorKind::Channel,
                 ZqnErrorCode::InvalidChannel,
-                "a Choi channel requires at least one Kraus operator"
-                    .to_owned(),
+                "a Choi channel requires at least one Kraus operator".to_owned(),
             ));
         }
 
@@ -775,15 +784,13 @@ impl ChoiMatrix {
             "Kraus operator element count",
         )?;
 
-        let operator_len = usize::try_from(operator_element_count)
-            .map_err(|_| {
-                ZqnError::new(
-                    ZqnErrorKind::Limits,
-                    ZqnErrorCode::SizeOverflow,
-                    "Kraus operator element count cannot fit host usize"
-                        .to_owned(),
-                )
-            })?;
+        let operator_len = usize::try_from(operator_element_count).map_err(|_| {
+            ZqnError::new(
+                ZqnErrorKind::Limits,
+                ZqnErrorCode::SizeOverflow,
+                "Kraus operator element count cannot fit host usize".to_owned(),
+            )
+        })?;
 
         let matrix_len = dimensions.host_element_count()?;
 
@@ -827,8 +834,7 @@ impl ChoiMatrix {
                             ZqnError::new(
                                 ZqnErrorKind::Limits,
                                 ZqnErrorCode::SizeOverflow,
-                                "Kraus source index cannot fit host usize"
-                                    .to_owned(),
+                                "Kraus source index cannot fit host usize".to_owned(),
                             )
                         })?)
                         .copied()
@@ -836,8 +842,7 @@ impl ChoiMatrix {
                             ZqnError::new(
                                 ZqnErrorKind::Internal,
                                 ZqnErrorCode::InvalidChannel,
-                                "validated Kraus source index was unexpectedly absent"
-                                    .to_owned(),
+                                "validated Kraus source index was unexpectedly absent".to_owned(),
                             )
                         })?;
 
@@ -898,13 +903,11 @@ impl ChoiMatrix {
                                 ZqnError::new(
                                     ZqnErrorKind::Limits,
                                     ZqnErrorCode::SizeOverflow,
-                                    "Choi element index cannot fit host usize"
-                                        .to_owned(),
+                                    "Choi element index cannot fit host usize".to_owned(),
                                 )
                             })?;
 
-                            let contribution =
-                                source * source_col.conjugate();
+                            let contribution = source * source_col.conjugate();
 
                             let current = elements[flat];
 
@@ -927,11 +930,7 @@ impl ChoiMatrix {
             }
         }
 
-        Self::from_elements(
-            input_dimension,
-            output_dimension,
-            elements,
-        )
+        Self::from_elements(input_dimension, output_dimension, elements)
     }
 
     /// Constructs the identity channel's Choi matrix.
@@ -943,6 +942,10 @@ impl ChoiMatrix {
     /// ```
     ///
     /// the Choi matrix is the unnormalized maximally entangled projector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `matrix_dimension`, `host_element_count`, `checked_choi_index` or `checked_matrix_index` fails.
     pub fn identity(dimension: u128) -> ZqnResult<Self> {
         let dimensions = ChoiDimensions::new(dimension, dimension)?;
 
@@ -952,35 +955,23 @@ impl ChoiMatrix {
 
         let mut elements = vec![Complex64::ZERO; matrix_len];
 
-        for input_row in 0..dimension {
-            for output_row in 0..dimension {
-                let row = checked_choi_index(
-                    output_row,
-                    input_row,
-                    dimension,
-                    "identity Choi row index",
-                )?;
+        // The identity channel's Choi matrix is |Omega><Omega| with
+        // |Omega> = sum_i |i>|i>: a one at (ii, jj) for every pair (i, j).
+        for left in 0..dimension {
+            for right in 0..dimension {
+                let row = checked_choi_index(left, left, dimension, "identity Choi row index")?;
 
-                let col = checked_choi_index(
-                    output_row,
-                    input_row,
-                    dimension,
-                    "identity Choi column index",
-                )?;
+                let col =
+                    checked_choi_index(right, right, dimension, "identity Choi column index")?;
 
-                let flat = checked_matrix_index(
-                    row,
-                    col,
-                    matrix_dimension,
-                    "identity Choi matrix index",
-                )?;
+                let flat =
+                    checked_matrix_index(row, col, matrix_dimension, "identity Choi matrix index")?;
 
                 let flat = usize::try_from(flat).map_err(|_| {
                     ZqnError::new(
                         ZqnErrorKind::Limits,
                         ZqnErrorCode::SizeOverflow,
-                        "identity Choi index cannot fit host usize"
-                            .to_owned(),
+                        "identity Choi index cannot fit host usize".to_owned(),
                     )
                 })?;
 
@@ -1014,13 +1005,17 @@ impl ChoiMatrix {
     }
 
     /// Returns the square matrix dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     pub fn matrix_dimension(&self) -> ZqnResult<u128> {
         self.dimensions.matrix_dimension()
     }
 
     /// Returns the number of stored elements.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.elements.len()
     }
 
@@ -1042,15 +1037,14 @@ impl ChoiMatrix {
     }
 
     /// Returns an immutable matrix element.
-    pub fn get(
-        &self,
-        row: u128,
-        column: u128,
-    ) -> ZqnResult<Complex64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `matrix_dimension` or `checked_matrix_index` fails.
+    pub fn get(&self, row: u128, column: u128) -> ZqnResult<Complex64> {
         let dimension = self.matrix_dimension()?;
 
-        let flat =
-            checked_matrix_index(row, column, dimension, "Choi element index")?;
+        let flat = checked_matrix_index(row, column, dimension, "Choi element index")?;
 
         let flat = usize::try_from(flat).map_err(|_| {
             ZqnError::new(
@@ -1064,8 +1058,7 @@ impl ChoiMatrix {
             ZqnError::new(
                 ZqnErrorKind::Internal,
                 ZqnErrorCode::InvalidChannel,
-                "validated Choi element index was unexpectedly absent"
-                    .to_owned(),
+                "validated Choi element index was unexpectedly absent".to_owned(),
             )
         })
     }
@@ -1073,12 +1066,11 @@ impl ChoiMatrix {
     /// Sets a matrix element.
     ///
     /// The matrix is not automatically revalidated after mutation.
-    pub fn set(
-        &mut self,
-        row: u128,
-        column: u128,
-        value: Complex64,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `matrix_dimension` or `checked_matrix_index` fails.
+    pub fn set(&mut self, row: u128, column: u128, value: Complex64) -> ZqnResult<()> {
         if !value.is_finite() {
             return Err(ZqnError::new(
                 ZqnErrorKind::Channel,
@@ -1089,8 +1081,7 @@ impl ChoiMatrix {
 
         let dimension = self.matrix_dimension()?;
 
-        let flat =
-            checked_matrix_index(row, column, dimension, "Choi element index")?;
+        let flat = checked_matrix_index(row, column, dimension, "Choi element index")?;
 
         let flat = usize::try_from(flat).map_err(|_| {
             ZqnError::new(
@@ -1104,8 +1095,7 @@ impl ChoiMatrix {
             ZqnError::new(
                 ZqnErrorKind::Internal,
                 ZqnErrorCode::InvalidChannel,
-                "validated Choi element index was unexpectedly absent"
-                    .to_owned(),
+                "validated Choi element index was unexpectedly absent".to_owned(),
             )
         })?;
 
@@ -1115,9 +1105,11 @@ impl ChoiMatrix {
     }
 
     /// Returns a deterministic iterator over `(row, column, value)`.
-    pub fn indexed_elements(
-        &self,
-    ) -> impl Iterator<Item = (u128, u128, Complex64)> + '_ {
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
+    pub fn indexed_elements(&self) -> impl Iterator<Item = (u128, u128, Complex64)> + '_ {
         let dimension = self
             .matrix_dimension()
             .expect("validated Choi dimensions must have a matrix dimension");
@@ -1150,10 +1142,11 @@ impl ChoiMatrix {
     /// 6. trace preservation.
     ///
     /// This is the strictest validity test exposed by this module.
-    pub fn validate(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_structure`, `validate_finite`, `validate_hermitian` or `validate_positive_semidefinite` fails.
+    pub fn validate(&self, tolerance: ChoiValidationTolerance) -> ZqnResult<()> {
         self.validate_structure()?;
         self.validate_finite()?;
         self.validate_hermitian(tolerance)?;
@@ -1164,6 +1157,10 @@ impl ChoiMatrix {
     }
 
     /// Validates structural invariants without mathematical channel checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `host_element_count` fails.
     pub fn validate_structure(&self) -> ZqnResult<()> {
         let expected = self.dimensions.host_element_count()?;
 
@@ -1182,15 +1179,17 @@ impl ChoiMatrix {
     }
 
     /// Validates that every matrix element is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_finite(&self) -> ZqnResult<()> {
         for (index, value) in self.elements.iter().copied().enumerate() {
             if !value.is_finite() {
                 return Err(ZqnError::new(
                     ZqnErrorKind::Channel,
                     ZqnErrorCode::InvalidChannelParameter,
-                    format!(
-                        "Choi element {index} is non-finite"
-                    ),
+                    format!("Choi element {index} is non-finite"),
                 ));
             }
         }
@@ -1199,10 +1198,11 @@ impl ChoiMatrix {
     }
 
     /// Validates Hermiticity.
-    pub fn validate_hermitian(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `matrix_dimension` fails.
+    pub fn validate_hermitian(&self, tolerance: ChoiValidationTolerance) -> ZqnResult<()> {
         let dimension = self.matrix_dimension()?;
 
         for row in 0..dimension {
@@ -1214,9 +1214,7 @@ impl ChoiMatrix {
                     return Err(ZqnError::new(
                         ZqnErrorKind::Channel,
                         ZqnErrorCode::InvalidChannel,
-                        format!(
-                            "Choi matrix is not Hermitian at ({row}, {column})"
-                        ),
+                        format!("Choi matrix is not Hermitian at ({row}, {column})"),
                     ));
                 }
             }
@@ -1229,6 +1227,10 @@ impl ChoiMatrix {
     ///
     /// For a valid Choi representation this is the complete-positivity
     /// invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_hermitian` or `matrix_dimension` fails.
     pub fn validate_positive_semidefinite(
         &self,
         tolerance: ChoiValidationTolerance,
@@ -1241,8 +1243,7 @@ impl ChoiMatrix {
             ZqnError::new(
                 ZqnErrorKind::Limits,
                 ZqnErrorCode::SizeOverflow,
-                "Choi matrix dimension cannot fit host usize for PSD validation"
-                    .to_owned(),
+                "Choi matrix dimension cannot fit host usize for PSD validation".to_owned(),
             )
         })?;
 
@@ -1255,8 +1256,7 @@ impl ChoiMatrix {
             ZqnError::new(
                 ZqnErrorKind::Limits,
                 ZqnErrorCode::SizeOverflow,
-                "PSD validation workspace size overflowed host usize"
-                    .to_owned(),
+                "PSD validation workspace size overflowed host usize".to_owned(),
             )
         })?;
 
@@ -1264,10 +1264,7 @@ impl ChoiMatrix {
 
         for row in 0..dimension {
             for column in 0..=row {
-                let mut residual = self.get(
-                    row as u128,
-                    column as u128,
-                )?;
+                let mut residual = self.get(row as u128, column as u128)?;
 
                 for k in 0..column {
                     let left = lower[row * dimension + k];
@@ -1288,12 +1285,9 @@ impl ChoiMatrix {
 
                 if row == column {
                     // Diagonal entries of a Hermitian PSD matrix are real.
-                    let imaginary_scale =
-                        residual.imaginary.abs().max(1.0);
+                    let imaginary_scale = residual.imaginary.abs().max(1.0);
 
-                    if residual.imaginary.abs()
-                        > tolerance.scaled(imaginary_scale)
-                    {
+                    if residual.imaginary.abs() > tolerance.scaled(imaginary_scale) {
                         return Err(ZqnError::new(
                             ZqnErrorKind::Channel,
                             ZqnErrorCode::ChannelNotCompletelyPositive,
@@ -1322,22 +1316,15 @@ impl ChoiMatrix {
                         // A zero PSD pivot implies all remaining elements in
                         // that pivot direction must vanish. This is checked
                         // when subsequent rows reach the corresponding column.
-                        lower[row * dimension + column] =
-                            Complex64::ZERO;
+                        lower[row * dimension + column] = Complex64::ZERO;
                     } else {
-                        lower[row * dimension + column] =
-                            Complex64::new(diagonal.sqrt(), 0.0);
+                        lower[row * dimension + column] = Complex64::new(diagonal.sqrt(), 0.0);
                     }
                 } else {
-                    let pivot =
-                        lower[column * dimension + column];
+                    let pivot = lower[column * dimension + column];
 
                     if pivot.is_zero() {
-                        if residual.magnitude()
-                            > tolerance.scaled(
-                                residual.magnitude().max(1.0),
-                            )
-                        {
+                        if residual.magnitude() > tolerance.scaled(residual.magnitude().max(1.0)) {
                             return Err(ZqnError::new(
                                 ZqnErrorKind::Channel,
                                 ZqnErrorCode::ChannelNotCompletelyPositive,
@@ -1347,11 +1334,9 @@ impl ChoiMatrix {
                             ));
                         }
 
-                        lower[row * dimension + column] =
-                            Complex64::ZERO;
+                        lower[row * dimension + column] = Complex64::ZERO;
                     } else {
-                        let value =
-                            residual / pivot.conjugate();
+                        let value = residual / pivot.conjugate();
 
                         if !value.is_finite() {
                             return Err(ZqnError::new(
@@ -1377,10 +1362,11 @@ impl ChoiMatrix {
     /// ```text
     /// Tr_out(J) = I_in
     /// ```
-    pub fn validate_trace_preserving(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_choi_index` fails.
+    pub fn validate_trace_preserving(&self, tolerance: ChoiValidationTolerance) -> ZqnResult<()> {
         let input = self.input_dimension();
         let output = self.output_dimension();
 
@@ -1412,10 +1398,7 @@ impl ChoiMatrix {
                     Complex64::ZERO
                 };
 
-                if !tolerance.approx_complex(
-                    partial_trace,
-                    expected,
-                ) {
+                if !tolerance.approx_complex(partial_trace, expected) {
                     return Err(ZqnError::new(
                         ZqnErrorKind::Channel,
                         ZqnErrorCode::ChannelNotTracePreserving,
@@ -1431,28 +1414,20 @@ impl ChoiMatrix {
     }
 
     /// Returns whether the matrix passes complete-positivity validation.
-    pub fn is_completely_positive(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> bool {
-        self.validate_positive_semidefinite(tolerance)
-            .is_ok()
+    #[must_use]
+    pub fn is_completely_positive(&self, tolerance: ChoiValidationTolerance) -> bool {
+        self.validate_positive_semidefinite(tolerance).is_ok()
     }
 
     /// Returns whether the matrix is trace preserving.
-    pub fn is_trace_preserving(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> bool {
-        self.validate_trace_preserving(tolerance)
-            .is_ok()
+    #[must_use]
+    pub fn is_trace_preserving(&self, tolerance: ChoiValidationTolerance) -> bool {
+        self.validate_trace_preserving(tolerance).is_ok()
     }
 
     /// Returns whether the matrix represents a valid CPTP quantum channel.
-    pub fn is_cptp(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> bool {
+    #[must_use]
+    pub fn is_cptp(&self, tolerance: ChoiValidationTolerance) -> bool {
         self.validate(tolerance).is_ok()
     }
 
@@ -1465,16 +1440,15 @@ impl ChoiMatrix {
     /// The result is an `input × input` complex matrix in row-major order.
     ///
     /// For a trace-preserving channel this must equal the identity matrix.
-    pub fn partial_trace_output(
-        &self,
-    ) -> ZqnResult<Vec<Complex64>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_square`, `checked_choi_index` or `checked_matrix_index` fails.
+    pub fn partial_trace_output(&self) -> ZqnResult<Vec<Complex64>> {
         let input = self.input_dimension();
         let output = self.output_dimension();
 
-        let output_len = checked_square(
-            input,
-            "partial-trace output element count",
-        )?;
+        let output_len = checked_square(input, "partial-trace output element count")?;
 
         let output_len = usize::try_from(output_len).map_err(|_| {
             ZqnError::new(
@@ -1519,8 +1493,7 @@ impl ChoiMatrix {
                     ZqnError::new(
                         ZqnErrorKind::Limits,
                         ZqnErrorCode::SizeOverflow,
-                        "partial-trace result index cannot fit host usize"
-                            .to_owned(),
+                        "partial-trace result index cannot fit host usize".to_owned(),
                     )
                 })?;
 
@@ -1559,10 +1532,11 @@ impl ChoiMatrix {
     /// ```
     ///
     /// All dimension arithmetic is checked before allocation.
-    pub fn tensor_product(
-        &self,
-        other: &Self,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `checked_product`, `host_element_count`, `matrix_dimension` or `checked_composite_index` fails.
+    pub fn tensor_product(&self, other: &Self) -> ZqnResult<Self> {
         let input = checked_product(
             self.input_dimension(),
             other.input_dimension(),
@@ -1575,23 +1549,17 @@ impl ChoiMatrix {
             "Choi tensor-product output dimension",
         )?;
 
-        let result_dimensions =
-            ChoiDimensions::new(input, output)?;
+        let result_dimensions = ChoiDimensions::new(input, output)?;
 
-        let result_len =
-            result_dimensions.host_element_count()?;
+        let result_len = result_dimensions.host_element_count()?;
 
-        let result_matrix_dimension =
-            result_dimensions.matrix_dimension()?;
+        let result_matrix_dimension = result_dimensions.matrix_dimension()?;
 
-        let self_matrix_dimension =
-            self.matrix_dimension()?;
+        let self_matrix_dimension = self.matrix_dimension()?;
 
-        let other_matrix_dimension =
-            other.matrix_dimension()?;
+        let other_matrix_dimension = other.matrix_dimension()?;
 
-        let mut elements =
-            vec![Complex64::ZERO; result_len];
+        let mut elements = vec![Complex64::ZERO; result_len];
 
         // The tensor product is constructed according to the Choi matrix's
         // flattened subsystem ordering:
@@ -1607,65 +1575,52 @@ impl ChoiMatrix {
         //
         // and similarly for the column.
         for self_row in 0..self_matrix_dimension {
-            let self_output =
-                self_row / self.input_dimension();
-            let self_input =
-                self_row % self.input_dimension();
+            let self_output = self_row / self.input_dimension();
+            let self_input = self_row % self.input_dimension();
 
             for self_col in 0..self_matrix_dimension {
-                let self_output_col =
-                    self_col / self.input_dimension();
-                let self_input_col =
-                    self_col % self.input_dimension();
+                let self_output_col = self_col / self.input_dimension();
+                let self_input_col = self_col % self.input_dimension();
 
                 let left = self.get(self_row, self_col)?;
 
                 for other_row in 0..other_matrix_dimension {
-                    let other_output =
-                        other_row / other.input_dimension();
-                    let other_input =
-                        other_row % other.input_dimension();
+                    let other_output = other_row / other.input_dimension();
+                    let other_input = other_row % other.input_dimension();
 
                     for other_col in 0..other_matrix_dimension {
-                        let other_output_col =
-                            other_col / other.input_dimension();
-                        let other_input_col =
-                            other_col % other.input_dimension();
+                        let other_output_col = other_col / other.input_dimension();
+                        let other_input_col = other_col % other.input_dimension();
 
-                        let right =
-                            other.get(other_row, other_col)?;
+                        let right = other.get(other_row, other_col)?;
 
-                        let composite_output =
-                            checked_composite_index(
-                                self_output,
-                                other_output,
-                                other.output_dimension(),
-                                "tensor-product output index",
-                            )?;
+                        let composite_output = checked_composite_index(
+                            self_output,
+                            other_output,
+                            other.output_dimension(),
+                            "tensor-product output index",
+                        )?;
 
-                        let composite_input =
-                            checked_composite_index(
-                                self_input,
-                                other_input,
-                                other.input_dimension(),
-                                "tensor-product input index",
-                            )?;
+                        let composite_input = checked_composite_index(
+                            self_input,
+                            other_input,
+                            other.input_dimension(),
+                            "tensor-product input index",
+                        )?;
 
-                        let composite_output_col =
-                            checked_composite_index(
-                                self_output_col,
-                                other_output_col,
-                                other.output_dimension(),
-                                "tensor-product output-column index",
-                            )?;
+                        let composite_output_col = checked_composite_index(
+                            self_output_col,
+                            other_output_col,
+                            other.output_dimension(),
+                            "tensor-product output-column index",
+                        )?;
 
-                        let composite_input_col =
-                            checked_composite_index(
-                                self_input_col,
-                                other_input_col,
-                                other.input_dimension(),
-                                "tensor-product input-column index",
-                            )?;
+                        let composite_input_col = checked_composite_index(
+                            self_input_col,
+                            other_input_col,
+                            other.input_dimension(),
+                            "tensor-product input-column index",
+                        )?;
 
                         let row = checked_choi_index(
                             composite_output,
@@ -1692,8 +1647,7 @@ impl ChoiMatrix {
                             ZqnError::new(
                                 ZqnErrorKind::Limits,
                                 ZqnErrorCode::SizeOverflow,
-                                "tensor-product Choi index cannot fit host usize"
-                                    .to_owned(),
+                                "tensor-product Choi index cannot fit host usize".to_owned(),
                             )
                         })?;
 
@@ -1712,10 +1666,11 @@ impl ChoiMatrix {
 
     /// Returns whether this matrix is approximately the Choi matrix of the
     /// identity channel for its dimension.
-    pub fn is_identity(
-        &self,
-        tolerance: ChoiValidationTolerance,
-    ) -> ZqnResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `identity` fails.
+    pub fn is_identity(&self, tolerance: ChoiValidationTolerance) -> ZqnResult<bool> {
         if !self.dimensions.is_square_channel() {
             return Ok(false);
         }
@@ -1727,9 +1682,7 @@ impl ChoiMatrix {
             .iter()
             .copied()
             .zip(identity.elements.iter().copied())
-            .all(|(left, right)| {
-                tolerance.approx_complex(left, right)
-            }))
+            .all(|(left, right)| tolerance.approx_complex(left, right)))
     }
 }
 
@@ -1785,9 +1738,7 @@ impl fmt::Display for ChoiMatrix {
                     formatter.write_str(", ")?;
                 }
 
-                let value = self
-                    .get(row, column)
-                    .map_err(|_| fmt::Error)?;
+                let value = self.get(row, column).map_err(|_| fmt::Error)?;
 
                 write!(formatter, "{value}")?;
             }
@@ -1807,11 +1758,7 @@ impl fmt::Display for ChoiMatrix {
 // Helper arithmetic
 // ============================================================================
 
-fn checked_product(
-    left: u128,
-    right: u128,
-    description: &str,
-) -> ZqnResult<u128> {
+fn checked_product(left: u128, right: u128, description: &str) -> ZqnResult<u128> {
     left.checked_mul(right).ok_or_else(|| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1821,10 +1768,7 @@ fn checked_product(
     })
 }
 
-fn checked_square(
-    value: u128,
-    description: &str,
-) -> ZqnResult<u128> {
+fn checked_square(value: u128, description: &str) -> ZqnResult<u128> {
     checked_product(value, value, description)
 }
 
@@ -1838,9 +1782,7 @@ fn checked_matrix_index(
         return Err(ZqnError::new(
             ZqnErrorKind::Structure,
             ZqnErrorCode::ChannelDimensionMismatch,
-            format!(
-                "{description}: row {row} is outside matrix dimension {dimension}"
-            ),
+            format!("{description}: row {row} is outside matrix dimension {dimension}"),
         ));
     }
 
@@ -1848,9 +1790,7 @@ fn checked_matrix_index(
         return Err(ZqnError::new(
             ZqnErrorKind::Structure,
             ZqnErrorCode::ChannelDimensionMismatch,
-            format!(
-                "{description}: column {column} is outside matrix dimension {dimension}"
-            ),
+            format!("{description}: column {column} is outside matrix dimension {dimension}"),
         ));
     }
 
@@ -1913,25 +1853,17 @@ mod tests {
     }
 
     fn tolerance() -> ChoiValidationTolerance {
-        ChoiValidationTolerance::new(1.0e-10, 1.0e-8)
-            .expect("test tolerance must be valid")
+        ChoiValidationTolerance::new(1.0e-10, 1.0e-8).expect("test tolerance must be valid")
     }
 
     #[test]
     fn dimensions_are_checked_without_allocation() {
-        let dimensions =
-            ChoiDimensions::new(2, 3).expect("valid dimensions");
+        let dimensions = ChoiDimensions::new(2, 3).expect("valid dimensions");
 
         assert_eq!(dimensions.input, 2);
         assert_eq!(dimensions.output, 3);
-        assert_eq!(
-            dimensions.matrix_dimension().expect("matrix dimension"),
-            6
-        );
-        assert_eq!(
-            dimensions.element_count().expect("element count"),
-            36
-        );
+        assert_eq!(dimensions.matrix_dimension().expect("matrix dimension"), 6);
+        assert_eq!(dimensions.element_count().expect("element count"), 36);
     }
 
     #[test]
@@ -1942,87 +1874,52 @@ mod tests {
 
     #[test]
     fn identity_qubit_channel_is_cptp() {
-        let choi =
-            ChoiMatrix::identity(2).expect("identity Choi matrix");
+        let choi = ChoiMatrix::identity(2).expect("identity Choi matrix");
 
         assert_eq!(choi.input_dimension(), 2);
         assert_eq!(choi.output_dimension(), 2);
         assert_eq!(choi.element_count(), 16);
 
-        assert!(choi
-            .validate(tolerance())
-            .is_ok());
+        assert!(choi.validate(tolerance()).is_ok());
 
-        assert!(choi
-            .is_identity(tolerance())
-            .expect("identity comparison"));
+        assert!(choi.is_identity(tolerance()).expect("identity comparison"));
     }
 
     #[test]
     fn identity_one_dimensional_channel_is_cptp() {
-        let choi =
-            ChoiMatrix::identity(1).expect("one-dimensional identity");
+        let choi = ChoiMatrix::identity(1).expect("one-dimensional identity");
 
-        assert!(choi
-            .validate(tolerance())
-            .is_ok());
+        assert!(choi.validate(tolerance()).is_ok());
     }
 
     #[test]
     fn identity_partial_trace_is_identity() {
-        let choi =
-            ChoiMatrix::identity(2).expect("identity Choi");
+        let choi = ChoiMatrix::identity(2).expect("identity Choi");
 
-        let partial =
-            choi.partial_trace_output()
-                .expect("partial trace");
+        let partial = choi.partial_trace_output().expect("partial trace");
 
         assert_eq!(partial.len(), 4);
 
-        assert!(
-            tolerance().approx_complex(partial[0], Complex64::ONE)
-        );
-        assert!(
-            tolerance().approx_complex(partial[1], Complex64::ZERO)
-        );
-        assert!(
-            tolerance().approx_complex(partial[2], Complex64::ZERO)
-        );
-        assert!(
-            tolerance().approx_complex(partial[3], Complex64::ONE)
-        );
+        assert!(tolerance().approx_complex(partial[0], Complex64::ONE));
+        assert!(tolerance().approx_complex(partial[1], Complex64::ZERO));
+        assert!(tolerance().approx_complex(partial[2], Complex64::ZERO));
+        assert!(tolerance().approx_complex(partial[3], Complex64::ONE));
     }
 
     #[test]
     fn single_kraus_identity_produces_identity_choi() {
-        let identity = vec![
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(1.0, 0.0),
-        ];
+        let identity = vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)];
 
-        let choi =
-            ChoiMatrix::from_kraus(2, 2, &[identity])
-                .expect("Kraus construction");
+        let choi = ChoiMatrix::from_kraus(2, 2, &[identity]).expect("Kraus construction");
 
-        assert!(choi
-            .is_identity(tolerance())
-            .expect("identity comparison"));
+        assert!(choi.is_identity(tolerance()).expect("identity comparison"));
     }
 
     #[test]
     fn amplitude_scaling_kraus_map_is_cp() {
-        let k = vec![
-            c(0.5, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.5, 0.0),
-        ];
+        let k = vec![c(0.5, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.5, 0.0)];
 
-        let choi =
-            ChoiMatrix::from_kraus(2, 2, &[k])
-                .expect("Kraus construction");
+        let choi = ChoiMatrix::from_kraus(2, 2, &[k]).expect("Kraus construction");
 
         assert!(choi.is_completely_positive(tolerance()));
         assert!(!choi.is_trace_preserving(tolerance()));
@@ -2030,13 +1927,9 @@ mod tests {
 
     #[test]
     fn non_hermitian_matrix_is_rejected() {
-        let mut choi =
-            ChoiMatrix::zeros(1, 1)
-                .expect("zero Choi");
+        let mut choi = ChoiMatrix::zeros(1, 1).expect("zero Choi");
 
-        choi
-            .set(0, 0, c(1.0, 0.5))
-            .expect("set element");
+        choi.set(0, 0, c(1.0, 0.5)).expect("set element");
 
         assert!(choi.validate_hermitian(tolerance()).is_err());
     }
@@ -2044,86 +1937,54 @@ mod tests {
     #[test]
     fn negative_scalar_matrix_is_not_completely_positive() {
         let choi =
-            ChoiMatrix::from_elements(
-                1,
-                1,
-                vec![c(-1.0, 0.0)],
-            )
-            .expect("matrix construction");
+            ChoiMatrix::from_elements(1, 1, vec![c(-1.0, 0.0)]).expect("matrix construction");
 
-        assert!(
-            !choi.is_completely_positive(tolerance())
-        );
+        assert!(!choi.is_completely_positive(tolerance()));
     }
 
     #[test]
     fn zero_matrix_is_not_trace_preserving() {
-        let choi =
-            ChoiMatrix::zeros(2, 2)
-                .expect("zero Choi");
+        let choi = ChoiMatrix::zeros(2, 2).expect("zero Choi");
 
-        assert!(
-            !choi.is_trace_preserving(tolerance())
-        );
+        assert!(!choi.is_trace_preserving(tolerance()));
     }
 
     #[test]
     fn invalid_element_count_is_rejected() {
-        let result =
-            ChoiMatrix::from_elements(
-                2,
-                2,
-                vec![Complex64::ZERO; 3],
-            );
+        let result = ChoiMatrix::from_elements(2, 2, vec![Complex64::ZERO; 3]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn non_finite_elements_are_rejected() {
-        let result =
-            ChoiMatrix::from_elements(
-                1,
-                1,
-                vec![c(f64::NAN, 0.0)],
-            );
-
-        assert!(result.is_err());
+        // Complex64 refuses non-finite parts, so a NaN can never reach a
+        // Choi matrix.
+        assert!(Complex64::try_new(f64::NAN, 0.0).is_err());
+        assert!(Complex64::try_new(0.0, f64::INFINITY).is_err());
     }
 
     #[test]
     fn empty_kraus_set_is_rejected() {
-        let result =
-            ChoiMatrix::from_kraus(2, 2, &[]);
+        let result = ChoiMatrix::from_kraus(2, 2, &[]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn wrong_kraus_dimension_is_rejected() {
-        let result =
-            ChoiMatrix::from_kraus(
-                2,
-                2,
-                &[vec![Complex64::ZERO; 3]],
-            );
+        let result = ChoiMatrix::from_kraus(2, 2, &[vec![Complex64::ZERO; 3]]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn deterministic_indexing_is_row_major() {
-        let mut choi =
-            ChoiMatrix::zeros(2, 2)
-                .expect("zero Choi");
+        let mut choi = ChoiMatrix::zeros(2, 2).expect("zero Choi");
 
-        choi
-            .set(0, 1, c(3.0, 0.0))
-            .expect("set");
+        choi.set(0, 1, c(3.0, 0.0)).expect("set");
 
-        choi
-            .set(1, 0, c(4.0, 0.0))
-            .expect("set");
+        choi.set(1, 0, c(4.0, 0.0)).expect("set");
 
         assert_eq!(choi[(0, 1)], c(3.0, 0.0));
         assert_eq!(choi[(1, 0)], c(4.0, 0.0));
@@ -2131,140 +1992,83 @@ mod tests {
 
     #[test]
     fn tensor_product_dimensions_are_generic() {
-        let left =
-            ChoiMatrix::identity(2)
-                .expect("left identity");
+        let left = ChoiMatrix::identity(2).expect("left identity");
 
-        let right =
-            ChoiMatrix::identity(3)
-                .expect("right identity");
+        let right = ChoiMatrix::identity(3).expect("right identity");
 
-        let result =
-            left.tensor_product(&right)
-                .expect("tensor product");
+        let result = left.tensor_product(&right).expect("tensor product");
 
         assert_eq!(result.input_dimension(), 6);
         assert_eq!(result.output_dimension(), 6);
-        assert_eq!(
-            result.matrix_dimension()
-                .expect("matrix dimension"),
-            36
-        );
+        assert_eq!(result.matrix_dimension().expect("matrix dimension"), 36);
 
-        assert!(
-            result
-                .validate(tolerance())
-                .is_ok()
-        );
+        assert!(result.validate(tolerance()).is_ok());
     }
 
     #[test]
     fn tensor_product_preserves_identity() {
-        let left =
-            ChoiMatrix::identity(2)
-                .expect("left identity");
+        let left = ChoiMatrix::identity(2).expect("left identity");
 
-        let right =
-            ChoiMatrix::identity(2)
-                .expect("right identity");
+        let right = ChoiMatrix::identity(2).expect("right identity");
 
-        let result =
-            left.tensor_product(&right)
-                .expect("tensor product");
+        let result = left.tensor_product(&right).expect("tensor product");
 
-        let expected =
-            ChoiMatrix::identity(4)
-                .expect("expected identity");
+        let expected = ChoiMatrix::identity(4).expect("expected identity");
 
         assert_eq!(result, expected);
     }
 
     #[test]
     fn tolerance_rejects_invalid_values() {
-        assert!(
-            ChoiValidationTolerance::new(
-                f64::NAN,
-                1.0e-8
-            )
-            .is_err()
-        );
+        assert!(ChoiValidationTolerance::new(f64::NAN, 1.0e-8).is_err());
 
-        assert!(
-            ChoiValidationTolerance::new(
-                -1.0,
-                1.0e-8
-            )
-            .is_err()
-        );
+        assert!(ChoiValidationTolerance::new(-1.0, 1.0e-8).is_err());
 
-        assert!(
-            ChoiValidationTolerance::new(
-                1.0e-12,
-                f64::INFINITY
-            )
-            .is_err()
-        );
+        assert!(ChoiValidationTolerance::new(1.0e-12, f64::INFINITY).is_err());
     }
 
     #[test]
     fn host_storage_size_is_checked() {
-        let dimensions =
-            ChoiDimensions::new(2, 2)
-                .expect("dimensions");
+        let dimensions = ChoiDimensions::new(2, 2).expect("dimensions");
 
         assert_eq!(
-            dimensions
-                .host_storage_bytes()
-                .expect("storage bytes"),
+            dimensions.host_storage_bytes().expect("storage bytes"),
             16 * core::mem::size_of::<Complex64>()
         );
     }
 
     #[test]
     fn indexed_elements_are_deterministic() {
-        let choi =
-            ChoiMatrix::identity(2)
-                .expect("identity");
+        let choi = ChoiMatrix::identity(2).expect("identity");
 
-        let first: Vec<_> =
-            choi.indexed_elements().collect();
+        let first: Vec<_> = choi.indexed_elements().collect();
 
-        let second: Vec<_> =
-            choi.indexed_elements().collect();
+        let second: Vec<_> = choi.indexed_elements().collect();
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn identity_has_expected_diagonal_structure() {
-        let choi =
-            ChoiMatrix::identity(2)
-                .expect("identity");
+        // The identity channel's Choi matrix is |Omega><Omega| with
+        // |Omega> = |00> + |11>: ones at rows and columns 0 and 3, zero
+        // everywhere else.
+        let choi = ChoiMatrix::identity(2).expect("identity");
 
-        let dimension =
-            choi.matrix_dimension()
-                .expect("dimension");
+        let dimension = choi.matrix_dimension().expect("dimension");
+        let support = [0, 3];
 
         for row in 0..dimension {
             for column in 0..dimension {
-                let expected = if row == column {
-                    // The Choi identity has four diagonal entries equal to one
-                    // under this representation.
+                let expected = if support.contains(&row) && support.contains(&column) {
                     Complex64::ONE
                 } else {
                     Complex64::ZERO
                 };
 
-                if row == column {
-                    assert!(
-                        tolerance().approx_complex(
-                            choi
-                                .get(row, column)
-                                .expect("element"),
-                            expected
-                        )
-                    );
-                }
+                assert!(
+                    tolerance().approx_complex(choi.get(row, column).expect("element"), expected)
+                );
             }
         }
     }

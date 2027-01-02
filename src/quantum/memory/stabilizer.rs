@@ -137,50 +137,32 @@ const WORD_BITS: usize = 64;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StabilizerError {
     /// The requested number of qubits is invalid for this platform.
-    InvalidQubitCount {
-        qubits: usize,
-    },
+    InvalidQubitCount { qubits: usize },
 
     /// The requested qubit is outside the state.
-    QubitOutOfRange {
-        qubit: usize,
-        qubits: usize,
-    },
+    QubitOutOfRange { qubit: usize, qubits: usize },
 
     /// Two qubit operands are identical where distinct operands are required.
-    DuplicateQubit {
-        qubit: usize,
-    },
+    DuplicateQubit { qubit: usize },
 
     /// A Pauli string has a dimension different from the state.
-    DimensionMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    DimensionMismatch { expected: usize, actual: usize },
 
     /// A Pauli string contains an invalid phase.
-    InvalidPauliPhase {
-        phase: u8,
-    },
+    InvalidPauliPhase { phase: u8 },
 
     /// A Pauli string contains no non-identity operator when one is required.
     EmptyPauliString,
 
     /// The supplied tableau is structurally invalid.
-    InvalidTableau {
-        reason: &'static str,
-    },
+    InvalidTableau { reason: &'static str },
 
     /// The requested operation is not a Clifford operation supported by this
     /// stabilizer representation.
-    UnsupportedOperation {
-        operation: &'static str,
-    },
+    UnsupportedOperation { operation: &'static str },
 
     /// A requested operation cannot be represented by the current API.
-    InvalidOperation {
-        operation: &'static str,
-    },
+    InvalidOperation { operation: &'static str },
 
     /// A required arithmetic operation overflowed.
     ArithmeticOverflow,
@@ -211,10 +193,16 @@ impl std::fmt::Display for StabilizerError {
                 )
             }
             Self::InvalidPauliPhase { phase } => {
-                write!(f, "invalid Pauli phase {phase}; stabilizer observables require 0 or 2")
+                write!(
+                    f,
+                    "invalid Pauli phase {phase}; stabilizer observables require 0 or 2"
+                )
             }
             Self::EmptyPauliString => {
-                write!(f, "Pauli operation requires at least one non-identity qubit")
+                write!(
+                    f,
+                    "Pauli operation requires at least one non-identity qubit"
+                )
             }
             Self::InvalidTableau { reason } => {
                 write!(f, "invalid stabilizer tableau: {reason}")
@@ -280,6 +268,7 @@ impl XorShift64 {
     ///
     /// A zero seed is replaced by a fixed non-zero constant because the
     /// xorshift recurrence has zero as an absorbing state.
+    #[must_use]
     pub const fn new(seed: u64) -> Self {
         let state = if seed == 0 {
             0x9E37_79B9_7F4A_7C15
@@ -293,11 +282,13 @@ impl XorShift64 {
     /// Returns the current internal state.
     ///
     /// This is useful for checkpoint/restart systems.
+    #[must_use]
     pub const fn state(&self) -> u64 {
         self.state
     }
 
     /// Restores a generator from a checkpointed state.
+    #[must_use]
     pub const fn from_state(state: u64) -> Self {
         Self::new(state)
     }
@@ -344,16 +335,19 @@ pub enum Pauli {
 
 impl Pauli {
     /// Returns whether this operator is the identity.
+    #[must_use]
     pub const fn is_identity(self) -> bool {
         matches!(self, Self::I)
     }
 
     /// Returns the symplectic X bit.
+    #[must_use]
     pub const fn x_bit(self) -> bool {
         matches!(self, Self::X | Self::Y)
     }
 
     /// Returns the symplectic Z bit.
+    #[must_use]
     pub const fn z_bit(self) -> bool {
         matches!(self, Self::Y | Self::Z)
     }
@@ -366,7 +360,7 @@ impl Pauli {
 /// Internal fixed-width dynamic bitset.
 ///
 /// This type deliberately remains private. Public callers interact with
-/// PauliString rather than implementation-specific storage.
+/// `PauliString` rather than implementation-specific storage.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BitSet {
     words: Vec<u64>,
@@ -386,7 +380,7 @@ impl BitSet {
         })
     }
 
-    fn bits(&self) -> usize {
+    const fn bits(&self) -> usize {
         self.bits
     }
 
@@ -428,6 +422,10 @@ impl BitSet {
         }
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn xor_word_bit(&mut self, index: usize) -> StabilizerResult<()> {
         if index >= self.bits {
             return Err(StabilizerError::QubitOutOfRange {
@@ -497,6 +495,10 @@ pub struct PauliString {
 
 impl PauliString {
     /// Creates an all-identity Pauli string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn identity(qubits: usize) -> StabilizerResult<Self> {
         Ok(Self {
             x: BitSet::new(qubits)?,
@@ -506,22 +508,24 @@ impl PauliString {
     }
 
     /// Creates a single-qubit Pauli string.
-    pub fn single(
-        qubits: usize,
-        qubit: usize,
-        pauli: Pauli,
-    ) -> StabilizerResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `identity` or `set` fails.
+    pub fn single(qubits: usize, qubit: usize, pauli: Pauli) -> StabilizerResult<Self> {
         let mut result = Self::identity(qubits)?;
         result.set(qubit, pauli)?;
         Ok(result)
     }
 
     /// Returns the number of qubits represented.
-    pub fn qubits(&self) -> usize {
+    #[must_use]
+    pub const fn qubits(&self) -> usize {
         self.x.bits()
     }
 
     /// Returns the sign as `+1` or `-1`.
+    #[must_use]
     pub const fn sign(&self) -> i8 {
         if self.phase == 0 {
             1
@@ -533,12 +537,21 @@ impl PauliString {
     /// Returns the internal Hermitian phase exponent.
     ///
     /// `0` means +1 and `2` means -1.
+    #[must_use]
     pub const fn phase(&self) -> u8 {
         self.phase
     }
 
     /// Sets the sign.
-    pub fn set_sign(&mut self, sign: i8) -> StabilizerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A Pauli string contains an invalid phase.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    pub const fn set_sign(&mut self, sign: i8) -> StabilizerResult<()> {
         match sign {
             1 => {
                 self.phase = 0;
@@ -548,13 +561,15 @@ impl PauliString {
                 self.phase = 2;
                 Ok(())
             }
-            _ => Err(StabilizerError::InvalidPauliPhase {
-                phase: sign as u8,
-            }),
+            _ => Err(StabilizerError::InvalidPauliPhase { phase: sign as u8 }),
         }
     }
 
     /// Returns the Pauli acting on one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state.
     pub fn get(&self, qubit: usize) -> StabilizerResult<Pauli> {
         if qubit >= self.qubits() {
             return Err(StabilizerError::QubitOutOfRange {
@@ -575,6 +590,10 @@ impl PauliString {
     }
 
     /// Sets the Pauli acting on one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state; or when `set` fails.
     pub fn set(&mut self, qubit: usize, pauli: Pauli) -> StabilizerResult<()> {
         if qubit >= self.qubits() {
             return Err(StabilizerError::QubitOutOfRange {
@@ -590,11 +609,16 @@ impl PauliString {
     }
 
     /// Returns whether the operator is the identity.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.x.is_zero() && self.z.is_zero()
     }
 
     /// Returns whether this Pauli anticommutes with another Pauli.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `ensure_same_dimension` fails.
     pub fn anticommutes_with(&self, other: &Self) -> StabilizerResult<bool> {
         self.ensure_same_dimension(other)?;
 
@@ -602,11 +626,15 @@ impl PauliString {
     }
 
     /// Returns whether this Pauli commutes with another Pauli.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `anticommutes_with` fails.
     pub fn commutes_with(&self, other: &Self) -> StabilizerResult<bool> {
         Ok(!self.anticommutes_with(other)?)
     }
 
-    fn ensure_same_dimension(&self, other: &Self) -> StabilizerResult<()> {
+    const fn ensure_same_dimension(&self, other: &Self) -> StabilizerResult<()> {
         if self.qubits() != other.qubits() {
             return Err(StabilizerError::DimensionMismatch {
                 expected: self.qubits(),
@@ -617,30 +645,32 @@ impl PauliString {
         Ok(())
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn xor_with_row(&mut self, row: &PauliRow) {
         self.x.xor_assign(&row.x);
         self.z.xor_assign(&row.z);
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn phase_mul(&mut self, row: &PauliRow) {
         self.phase = (self.phase + row.phase) & 3;
-        let extra = if self.z.parity_and(&row.x) {
-            2
-        } else {
-            0
-        };
+        let extra = if self.z.parity_and(&row.x) { 2 } else { 0 };
         self.phase = (self.phase + extra) & 3;
     }
 
     /// Returns the list of non-identity operations.
+    #[must_use]
     pub fn terms(&self) -> Vec<(usize, Pauli)> {
         let mut result = Vec::new();
 
         for qubit in 0..self.qubits() {
-            let pauli = match self.get(qubit) {
-                Ok(value) => value,
-                Err(_) => continue,
-            };
+            let Ok(pauli) = self.get(qubit) else { continue };
 
             if !pauli.is_identity() {
                 result.push((qubit, pauli));
@@ -671,11 +701,7 @@ impl PauliRow {
         })
     }
 
-    fn single(
-        qubits: usize,
-        qubit: usize,
-        pauli: Pauli,
-    ) -> StabilizerResult<Self> {
+    fn single(qubits: usize, qubit: usize, pauli: Pauli) -> StabilizerResult<Self> {
         let mut row = Self::identity(qubits)?;
         row.x.set(qubit, pauli.x_bit())?;
         row.z.set(qubit, pauli.z_bit())?;
@@ -708,14 +734,21 @@ impl PauliRow {
         result.x.xor_assign(&right.x);
         result.z.xor_assign(&right.z);
 
-        let phase = (left.phase + right.phase) & 3;
-        let commutation_phase = if left.z.parity_and(&right.x) {
-            2
-        } else {
-            0
-        };
+        // Rows hold Hermitian Paulis: a set X and Z bit on one qubit means Y,
+        // and `phase` is 0 or 2 for the sign. The product picks up a power
+        // of i from each qubit (Aaronson and Gottesman's g function).
+        let mut exponent = i64::from(left.phase) + i64::from(right.phase);
 
-        result.phase = (phase + commutation_phase) & 3;
+        for qubit in 0..left.x.bits() {
+            exponent += pauli_product_exponent(
+                left.x.get(qubit),
+                left.z.get(qubit),
+                right.x.get(qubit),
+                right.z.get(qubit),
+            );
+        }
+
+        result.phase = u8::try_from(exponent.rem_euclid(4)).unwrap_or(0);
         result
     }
 
@@ -723,7 +756,7 @@ impl PauliRow {
         self.x.parity_and(&other.z) ^ self.z.parity_and(&other.x)
     }
 
-    fn is_hermitian(&self) -> bool {
+    const fn is_hermitian(&self) -> bool {
         self.phase == 0 || self.phase == 2
     }
 }
@@ -761,7 +794,7 @@ pub struct MeasurementOutcome {
 }
 
 impl MeasurementOutcome {
-    fn new(bit: u8, deterministic: bool) -> Self {
+    const fn new(bit: u8, deterministic: bool) -> Self {
         Self {
             bit,
             eigenvalue: if bit == 0 { 1 } else { -1 },
@@ -778,52 +811,31 @@ impl MeasurementOutcome {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum CliffordGate {
     /// Hadamard.
-    H {
-        qubit: usize,
-    },
+    H { qubit: usize },
 
     /// Phase gate S.
-    S {
-        qubit: usize,
-    },
+    S { qubit: usize },
 
     /// Inverse phase gate S†.
-    Sdg {
-        qubit: usize,
-    },
+    Sdg { qubit: usize },
 
     /// Pauli X.
-    X {
-        qubit: usize,
-    },
+    X { qubit: usize },
 
     /// Pauli Y.
-    Y {
-        qubit: usize,
-    },
+    Y { qubit: usize },
 
     /// Pauli Z.
-    Z {
-        qubit: usize,
-    },
+    Z { qubit: usize },
 
     /// Controlled-NOT.
-    Cnot {
-        control: usize,
-        target: usize,
-    },
+    Cnot { control: usize, target: usize },
 
     /// Controlled-Z.
-    Cz {
-        control: usize,
-        target: usize,
-    },
+    Cz { control: usize, target: usize },
 
     /// SWAP.
-    Swap {
-        first: usize,
-        second: usize,
-    },
+    Swap { first: usize, second: usize },
 }
 
 // =============================================================================
@@ -843,6 +855,10 @@ pub struct PauliFrame {
 
 impl PauliFrame {
     /// Creates an empty Pauli frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the arguments are invalid.
     pub fn new(qubits: usize) -> StabilizerResult<Self> {
         Ok(Self {
             x: BitSet::new(qubits)?,
@@ -851,11 +867,16 @@ impl PauliFrame {
     }
 
     /// Returns the number of tracked qubits.
-    pub fn qubits(&self) -> usize {
+    #[must_use]
+    pub const fn qubits(&self) -> usize {
         self.x.bits()
     }
 
     /// Returns the correction on a qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state.
     pub fn get(&self, qubit: usize) -> StabilizerResult<Pauli> {
         if qubit >= self.qubits() {
             return Err(StabilizerError::QubitOutOfRange {
@@ -873,6 +894,10 @@ impl PauliFrame {
     }
 
     /// Sets the correction on a qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state; or when `set` fails.
     pub fn set(&mut self, qubit: usize, pauli: Pauli) -> StabilizerResult<()> {
         if qubit >= self.qubits() {
             return Err(StabilizerError::QubitOutOfRange {
@@ -888,11 +913,19 @@ impl PauliFrame {
     }
 
     /// Clears the correction on a qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn clear(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.set(qubit, Pauli::I)
     }
 
     /// Applies a Pauli-frame correction algebraically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A Pauli string has a dimension different from the state.
     pub fn compose(&mut self, other: &Self) -> StabilizerResult<()> {
         if self.qubits() != other.qubits() {
             return Err(StabilizerError::DimensionMismatch {
@@ -908,11 +941,13 @@ impl PauliFrame {
     }
 
     /// Returns whether the frame is empty.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.x.is_zero() && self.z.is_zero()
     }
 
     /// Returns a Pauli string representation of this frame.
+    #[must_use]
     pub fn as_pauli_string(&self) -> PauliString {
         PauliString {
             x: self.x.clone(),
@@ -953,6 +988,10 @@ impl StabilizerState {
     /// ```text
     /// X0, X1, ..., X(n-1)
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `single` or `validate` fails.
     pub fn new(qubits: usize) -> StabilizerResult<Self> {
         let words = qubits
             .checked_add(WORD_BITS - 1)
@@ -985,17 +1024,23 @@ impl StabilizerState {
     }
 
     /// Creates a one-qubit |0> stabilizer state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn zero() -> StabilizerResult<Self> {
         Self::new(1)
     }
 
     /// Returns the number of logical qubits.
+    #[must_use]
     pub const fn qubits(&self) -> usize {
         self.qubits
     }
 
     /// Returns the number of tableau rows.
-    pub fn tableau_rows(&self) -> usize {
+    #[must_use]
+    pub const fn tableau_rows(&self) -> usize {
         self.rows.len()
     }
 
@@ -1016,6 +1061,10 @@ impl StabilizerState {
     }
 
     /// Returns one stabilizer generator by index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state.
     pub fn stabilizer(&self, index: usize) -> StabilizerResult<PauliString> {
         if index >= self.qubits {
             return Err(StabilizerError::QubitOutOfRange {
@@ -1028,6 +1077,10 @@ impl StabilizerState {
     }
 
     /// Returns one destabilizer generator by index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: the requested qubit is outside the state.
     pub fn destabilizer(&self, index: usize) -> StabilizerResult<PauliString> {
         if index >= self.qubits {
             return Err(StabilizerError::QubitOutOfRange {
@@ -1054,6 +1107,14 @@ impl StabilizerState {
     /// 5. destabilizers mutually commute;
     /// 6. each destabilizer anticommutes with its paired stabilizer;
     /// 7. each destabilizer commutes with all other stabilizers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; the supplied tableau is structurally invalid.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn validate(&self) -> StabilizerResult<()> {
         let expected_rows = self
             .qubits
@@ -1101,8 +1162,7 @@ impl StabilizerState {
 
         for i in 0..self.qubits {
             for j in 0..self.qubits {
-                let anticommutes =
-                    destabilizers[i].anticommutes_with(&stabilizers[j]);
+                let anticommutes = destabilizers[i].anticommutes_with(&stabilizers[j]);
 
                 if i == j {
                     if !anticommutes {
@@ -1126,6 +1186,10 @@ impl StabilizerState {
     // -------------------------------------------------------------------------
 
     /// Applies a supported Clifford operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the change cannot be applied.
     pub fn apply(&mut self, gate: CliffordGate) -> StabilizerResult<()> {
         match gate {
             CliffordGate::H { qubit } => self.h(qubit),
@@ -1134,19 +1198,21 @@ impl StabilizerState {
             CliffordGate::X { qubit } => self.x(qubit),
             CliffordGate::Y { qubit } => self.y(qubit),
             CliffordGate::Z { qubit } => self.z(qubit),
-            CliffordGate::Cnot { control, target } => {
-                self.cnot(control, target)
-            }
-            CliffordGate::Cz { control, target } => {
-                self.cz(control, target)
-            }
-            CliffordGate::Swap { first, second } => {
-                self.swap(first, second)
-            }
+            CliffordGate::Cnot { control, target } => self.cnot(control, target),
+            CliffordGate::Cz { control, target } => self.cz(control, target),
+            CliffordGate::Swap { first, second } => self.swap(first, second),
         }
     }
 
     /// Applies H to one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn h(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1176,6 +1242,14 @@ impl StabilizerState {
     }
 
     /// Applies S to one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn s(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1185,10 +1259,14 @@ impl StabilizerState {
 
         let word = qubit / WORD_BITS;
 
+        // S maps X to Y and Y to -X.
         for row in &mut self.rows {
             if (row.x.words[word] & bit) != 0 {
+                if (row.z.words[word] & bit) != 0 {
+                    row.phase = (row.phase + 2) & 3;
+                }
+
                 row.z.words[word] ^= bit;
-                row.phase = (row.phase + 1) & 3;
             }
         }
 
@@ -1198,6 +1276,14 @@ impl StabilizerState {
     }
 
     /// Applies S† to one qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn sdg(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1207,10 +1293,14 @@ impl StabilizerState {
 
         let word = qubit / WORD_BITS;
 
+        // S-dagger maps X to -Y and Y to X.
         for row in &mut self.rows {
             if (row.x.words[word] & bit) != 0 {
+                if (row.z.words[word] & bit) == 0 {
+                    row.phase = (row.phase + 2) & 3;
+                }
+
                 row.z.words[word] ^= bit;
-                row.phase = (row.phase + 3) & 3;
             }
         }
 
@@ -1220,6 +1310,14 @@ impl StabilizerState {
     }
 
     /// Applies Pauli X.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn x(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1242,6 +1340,14 @@ impl StabilizerState {
     }
 
     /// Applies Pauli Y.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn y(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1266,6 +1372,14 @@ impl StabilizerState {
     }
 
     /// Applies Pauli Z.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_qubit` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn z(&mut self, qubit: usize) -> StabilizerResult<()> {
         self.validate_qubit(qubit)?;
 
@@ -1287,11 +1401,15 @@ impl StabilizerState {
     }
 
     /// Applies CNOT.
-    pub fn cnot(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> StabilizerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_distinct_qubits` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn cnot(&mut self, control: usize, target: usize) -> StabilizerResult<()> {
         self.validate_distinct_qubits(control, target)?;
 
         let control_word = control / WORD_BITS;
@@ -1306,11 +1424,9 @@ impl StabilizerState {
             .ok_or(StabilizerError::ArithmeticOverflow)?;
 
         for row in &mut self.rows {
-            let control_x =
-                (row.x.words[control_word] & control_bit) != 0;
+            let control_x = (row.x.words[control_word] & control_bit) != 0;
 
-            let target_z =
-                (row.z.words[target_word] & target_bit) != 0;
+            let target_z = (row.z.words[target_word] & target_bit) != 0;
 
             if control_x {
                 row.x.words[target_word] ^= target_bit;
@@ -1327,11 +1443,15 @@ impl StabilizerState {
     }
 
     /// Applies controlled-Z.
-    pub fn cz(
-        &mut self,
-        control: usize,
-        target: usize,
-    ) -> StabilizerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: a required arithmetic operation overflowed; or when `validate_distinct_qubits` or `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn cz(&mut self, control: usize, target: usize) -> StabilizerResult<()> {
         self.validate_distinct_qubits(control, target)?;
 
         let control_word = control / WORD_BITS;
@@ -1346,11 +1466,9 @@ impl StabilizerState {
             .ok_or(StabilizerError::ArithmeticOverflow)?;
 
         for row in &mut self.rows {
-            let control_x =
-                (row.x.words[control_word] & control_bit) != 0;
+            let control_x = (row.x.words[control_word] & control_bit) != 0;
 
-            let target_x =
-                (row.x.words[target_word] & target_bit) != 0;
+            let target_x = (row.x.words[target_word] & target_bit) != 0;
 
             if control_x {
                 row.z.words[target_word] ^= target_bit;
@@ -1375,11 +1493,11 @@ impl StabilizerState {
     /// SWAP is decomposed into three CNOT operations. This keeps the
     /// stabilizer implementation mathematically canonical and avoids adding
     /// another independent tableau transformation formula.
-    pub fn swap(
-        &mut self,
-        first: usize,
-        second: usize,
-    ) -> StabilizerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate_distinct_qubits` or `cnot` fails.
+    pub fn swap(&mut self, first: usize, second: usize) -> StabilizerResult<()> {
         self.validate_distinct_qubits(first, second)?;
 
         self.cnot(first, second)?;
@@ -1400,10 +1518,11 @@ impl StabilizerState {
     /// - `+1` if the state is a +1 eigenstate;
     /// - `-1` if the state is a -1 eigenstate;
     /// - `0` if the observable is not in the stabilizer group.
-    pub fn expectation(
-        &self,
-        observable: &PauliString,
-    ) -> StabilizerResult<i8> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `ensure_dimension` or `stabilizer_membership` fails.
+    pub fn expectation(&self, observable: &PauliString) -> StabilizerResult<i8> {
         self.ensure_dimension(observable.qubits())?;
 
         if observable.is_identity() {
@@ -1416,14 +1535,17 @@ impl StabilizerState {
             return Ok(0);
         }
 
-        Ok(sign * observable.sign())
+        // The reduction starts from the observable itself, so `sign` already
+        // includes the observable's own sign.
+        Ok(sign)
     }
 
     /// Returns whether a Pauli observable belongs to the stabilizer group.
-    pub fn contains_stabilizer(
-        &self,
-        observable: &PauliString,
-    ) -> StabilizerResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `ensure_dimension` or `stabilizer_membership` fails.
+    pub fn contains_stabilizer(&self, observable: &PauliString) -> StabilizerResult<bool> {
         self.ensure_dimension(observable.qubits())?;
 
         let (member, _) = self.stabilizer_membership(observable)?;
@@ -1433,21 +1555,13 @@ impl StabilizerState {
 
     /// Determines whether a Pauli is in the stabilizer group and returns the
     /// sign of the corresponding generated operator.
-    fn stabilizer_membership(
-        &self,
-        observable: &PauliString,
-    ) -> StabilizerResult<(bool, i8)> {
+    fn stabilizer_membership(&self, observable: &PauliString) -> StabilizerResult<(bool, i8)> {
         let mut basis: Vec<Option<PauliRow>> = vec![None; self.qubits * 2];
 
         for row in &self.rows[self.qubits..] {
             let mut candidate = row.clone();
 
-            loop {
-                let pivot = match highest_vector_bit(&candidate.x, &candidate.z) {
-                    Some(value) => value,
-                    None => break,
-                };
-
+            while let Some(pivot) = highest_vector_bit(self.qubits, &candidate.x, &candidate.z) {
                 if let Some(existing) = &basis[pivot] {
                     candidate = PauliRow::multiply(&candidate, existing);
                 } else {
@@ -1459,12 +1573,7 @@ impl StabilizerState {
 
         let mut target = PauliRow::from_pauli(observable);
 
-        loop {
-            let pivot = match highest_vector_bit(&target.x, &target.z) {
-                Some(value) => value,
-                None => break,
-            };
-
+        while let Some(pivot) = highest_vector_bit(self.qubits, &target.x, &target.z) {
             match &basis[pivot] {
                 Some(row) => {
                     target = PauliRow::multiply(&target, row);
@@ -1493,6 +1602,10 @@ impl StabilizerState {
     // -------------------------------------------------------------------------
 
     /// Measures a single qubit in the specified basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate_qubit` or `single` fails.
     pub fn measure(
         &mut self,
         qubit: usize,
@@ -1501,17 +1614,24 @@ impl StabilizerState {
     ) -> StabilizerResult<MeasurementOutcome> {
         self.validate_qubit(qubit)?;
 
-        let observable =
-            PauliString::single(self.qubits, qubit, match basis {
+        let observable = PauliString::single(
+            self.qubits,
+            qubit,
+            match basis {
                 MeasurementBasis::X => Pauli::X,
                 MeasurementBasis::Y => Pauli::Y,
                 MeasurementBasis::Z => Pauli::Z,
-            })?;
+            },
+        )?;
 
         self.measure_pauli(&observable, rng)
     }
 
     /// Measures a Z-basis qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn measure_z(
         &mut self,
         qubit: usize,
@@ -1521,6 +1641,10 @@ impl StabilizerState {
     }
 
     /// Measures an X-basis qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn measure_x(
         &mut self,
         qubit: usize,
@@ -1530,6 +1654,10 @@ impl StabilizerState {
     }
 
     /// Measures a Y-basis qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn measure_y(
         &mut self,
         qubit: usize,
@@ -1546,6 +1674,10 @@ impl StabilizerState {
     /// If the observable anticommutes with one or more stabilizer generators,
     /// the result is sampled uniformly and the tableau is collapsed to the
     /// selected eigenstate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] in these cases: A Pauli string contains no non-identity operator when one is required; A Pauli string contains an invalid phase; the supplied tableau is structurally invalid; or when `ensure_dimension`, `validate` or `stabilizer_membership` fails.
     pub fn measure_pauli(
         &mut self,
         observable: &PauliString,
@@ -1567,66 +1699,56 @@ impl StabilizerState {
 
         let random_row = self.find_anticommuting_stabilizer(&target);
 
-        match random_row {
-            Some(index) => {
-                let old_row = self.rows[index].clone();
+        if let Some(index) = random_row {
+            let old_row = self.rows[index].clone();
 
-                // Before replacing the selected stabilizer, multiply every
-                // tableau row that anticommutes with it by the old row.
-                //
-                // This is the standard stabilizer-measurement update and
-                // preserves the destabilizer/stabilizer symplectic pairing.
-                for row_index in 0..self.rows.len() {
-                    if row_index == index {
-                        continue;
-                    }
-
-                    if self.rows[row_index].anticommutes_with(&old_row) {
-                        let updated =
-                            PauliRow::multiply(&self.rows[row_index], &old_row);
-
-                        self.rows[row_index] = updated;
-                    }
+            // Standard stabilizer-measurement update: every other row
+            // that anticommutes with the observable is multiplied by the
+            // chosen stabilizer, so that only the chosen row
+            // anticommutes. The chosen row's destabilizer becomes the old
+            // stabilizer, which keeps the symplectic pairing.
+            for row_index in 0..self.rows.len() {
+                if row_index == index {
+                    continue;
                 }
 
-                let sampled_bit = if rng.next_bool() { 1 } else { 0 };
+                if self.rows[row_index].anticommutes_with(&target) {
+                    let updated = PauliRow::multiply(&self.rows[row_index], &old_row);
 
-                let mut measured = target;
-                measured.phase =
-                    (measured.phase + if sampled_bit == 0 { 0 } else { 2 }) & 3;
-
-                self.rows[index] = measured;
-
-                self.validate()?;
-
-                Ok(MeasurementOutcome::new(sampled_bit, false))
-            }
-
-            None => {
-                let (member, sign) =
-                    self.stabilizer_membership(observable)?;
-
-                if !member {
-                    return Err(StabilizerError::InvalidTableau {
-                        reason:
-                            "measurement observable is neither anticommuting nor a stabilizer",
-                    });
+                    self.rows[row_index] = updated;
                 }
-
-                let observable_sign = observable.sign();
-                let eigenvalue = sign * observable_sign;
-
-                let bit = if eigenvalue == 1 { 0 } else { 1 };
-
-                Ok(MeasurementOutcome::new(bit, true))
             }
+
+            self.rows[index - self.qubits] = old_row;
+
+            let sampled_bit = u8::from(rng.next_bool());
+
+            let mut measured = target;
+            measured.phase = (measured.phase + if sampled_bit == 0 { 0 } else { 2 }) & 3;
+
+            self.rows[index] = measured;
+
+            self.validate()?;
+
+            Ok(MeasurementOutcome::new(sampled_bit, false))
+        } else {
+            let (member, sign) = self.stabilizer_membership(observable)?;
+
+            if !member {
+                return Err(StabilizerError::InvalidTableau {
+                    reason: "measurement observable is neither anticommuting nor a stabilizer",
+                });
+            }
+
+            // The reduction starts from the observable itself, so `sign`
+            // is already its eigenvalue.
+            let bit = u8::from(sign != 1);
+
+            Ok(MeasurementOutcome::new(bit, true))
         }
     }
 
-    fn find_anticommuting_stabilizer(
-        &self,
-        observable: &PauliRow,
-    ) -> Option<usize> {
+    fn find_anticommuting_stabilizer(&self, observable: &PauliRow) -> Option<usize> {
         self.rows[self.qubits..]
             .iter()
             .position(|row| row.anticommutes_with(observable))
@@ -1641,6 +1763,10 @@ impl StabilizerState {
     ///
     /// If the qubit is not already a deterministic +Z eigenstate, reset first
     /// measures Z and applies X when the result is |1>.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `validate_qubit`, `measure_z` or `x` fails.
     pub fn reset_zero(
         &mut self,
         qubit: usize,
@@ -1661,6 +1787,10 @@ impl StabilizerState {
     ///
     /// The operation is deterministic in its ordering: qubits are processed
     /// in the order supplied by the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when `reset_zero` fails.
     pub fn reset_zero_many(
         &mut self,
         qubits: &[usize],
@@ -1678,6 +1808,10 @@ impl StabilizerState {
     // -------------------------------------------------------------------------
 
     /// Creates an empty Pauli frame for this state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilizerError`] when the input violates this function's preconditions.
     pub fn pauli_frame(&self) -> StabilizerResult<PauliFrame> {
         PauliFrame::new(self.qubits)
     }
@@ -1686,7 +1820,7 @@ impl StabilizerState {
     // Utilities
     // -------------------------------------------------------------------------
 
-    fn validate_qubit(&self, qubit: usize) -> StabilizerResult<()> {
+    const fn validate_qubit(&self, qubit: usize) -> StabilizerResult<()> {
         if qubit >= self.qubits {
             return Err(StabilizerError::QubitOutOfRange {
                 qubit,
@@ -1697,11 +1831,7 @@ impl StabilizerState {
         Ok(())
     }
 
-    fn validate_distinct_qubits(
-        &self,
-        first: usize,
-        second: usize,
-    ) -> StabilizerResult<()> {
+    fn validate_distinct_qubits(&self, first: usize, second: usize) -> StabilizerResult<()> {
         self.validate_qubit(first)?;
         self.validate_qubit(second)?;
 
@@ -1712,7 +1842,7 @@ impl StabilizerState {
         Ok(())
     }
 
-    fn ensure_dimension(&self, actual: usize) -> StabilizerResult<()> {
+    const fn ensure_dimension(&self, actual: usize) -> StabilizerResult<()> {
         if actual != self.qubits {
             return Err(StabilizerError::DimensionMismatch {
                 expected: self.qubits,
@@ -1728,13 +1858,33 @@ impl StabilizerState {
 // Helpers
 // =============================================================================
 
-fn highest_vector_bit(x: &BitSet, z: &BitSet) -> Option<usize> {
-    match (x.highest_set_bit(), z.highest_set_bit()) {
-        (Some(left), Some(right)) => Some(left.max(right)),
-        (Some(left), None) => Some(left),
-        (None, Some(right)) => Some(right),
-        (None, None) => None,
+/// Returns the power of i picked up on one qubit when multiplying the
+/// Pauli `(x1, z1)` by `(x2, z2)`, both in Hermitian form.
+#[allow(
+    clippy::fn_params_excessive_bools,
+    reason = "test helper whose switches map one-to-one to the cases it builds"
+)]
+const fn pauli_product_exponent(x1: bool, z1: bool, x2: bool, z2: bool) -> i64 {
+    let (x2, z2) = (x2 as i64, z2 as i64);
+
+    match (x1, z1) {
+        (false, false) => 0,
+        (true, true) => z2 - x2,
+        (true, false) => z2 * (2 * x2 - 1),
+        (false, true) => x2 * (1 - 2 * z2),
     }
+}
+
+/// Returns the highest set position of the symplectic vector `[x | z]`.
+///
+/// X bits occupy positions `0..qubits` and Z bits occupy
+/// `qubits..2 * qubits`, so X and Z on the same qubit are distinct pivots.
+/// Eliminating with a row that shares the pivot clears that position and
+/// touches only lower ones, so reduction always terminates.
+fn highest_vector_bit(qubits: usize, x: &BitSet, z: &BitSet) -> Option<usize> {
+    z.highest_set_bit()
+        .map(|bit| qubits + bit)
+        .or_else(|| x.highest_set_bit())
 }
 
 // =============================================================================
@@ -1766,21 +1916,13 @@ mod tests {
 
         state.h(0).expect("H");
 
-        let observable =
-            PauliString::single(1, 0, Pauli::X).expect("observable");
+        let observable = PauliString::single(1, 0, Pauli::X).expect("observable");
 
-        assert_eq!(
-            state.expectation(&observable).expect("expectation"),
-            1
-        );
+        assert_eq!(state.expectation(&observable).expect("expectation"), 1);
 
-        let z =
-            PauliString::single(1, 0, Pauli::Z).expect("observable");
+        let z = PauliString::single(1, 0, Pauli::Z).expect("observable");
 
-        assert_eq!(
-            state.expectation(&z).expect("expectation"),
-            0
-        );
+        assert_eq!(state.expectation(&z).expect("expectation"), 0);
     }
 
     #[test]
@@ -1867,8 +2009,7 @@ mod tests {
 
         state.reset_zero(0, &mut rng).expect("reset");
 
-        let z =
-            PauliString::single(1, 0, Pauli::Z).expect("observable");
+        let z = PauliString::single(1, 0, Pauli::Z).expect("observable");
 
         assert_eq!(state.expectation(&z).expect("expectation"), 1);
     }
@@ -1880,11 +2021,9 @@ mod tests {
         state.x(0).expect("X");
         state.swap(0, 1).expect("SWAP");
 
-        let z0 =
-            PauliString::single(2, 0, Pauli::Z).expect("Z0");
+        let z0 = PauliString::single(2, 0, Pauli::Z).expect("Z0");
 
-        let z1 =
-            PauliString::single(2, 1, Pauli::Z).expect("Z1");
+        let z1 = PauliString::single(2, 1, Pauli::Z).expect("Z1");
 
         assert_eq!(state.expectation(&z0).expect("Z0"), 1);
         assert_eq!(state.expectation(&z1).expect("Z1"), -1);
@@ -1916,8 +2055,7 @@ mod tests {
 
         let mut rng = XorShift64::new(1234);
 
-        let result =
-            state.measure_pauli(&zz, &mut rng).expect("measurement");
+        let result = state.measure_pauli(&zz, &mut rng).expect("measurement");
 
         assert_eq!(result.bit, 0);
         assert!(result.deterministic);
@@ -1927,8 +2065,7 @@ mod tests {
     fn arbitrary_negative_pauli_measurement_flips_result() {
         let mut state = StabilizerState::new(1).expect("state");
 
-        let mut negative_z =
-            PauliString::single(1, 0, Pauli::Z).expect("Pauli");
+        let mut negative_z = PauliString::single(1, 0, Pauli::Z).expect("Pauli");
 
         negative_z.set_sign(-1).expect("sign");
 
@@ -1965,20 +2102,15 @@ mod tests {
 
         let error = state.cnot(0, 0).expect_err("must reject");
 
-        assert_eq!(
-            error,
-            StabilizerError::DuplicateQubit { qubit: 0 }
-        );
+        assert_eq!(error, StabilizerError::DuplicateQubit { qubit: 0 });
     }
 
     #[test]
     fn dimension_mismatch_is_rejected() {
         let state = StabilizerState::new(2).expect("state");
-        let observable =
-            PauliString::identity(3).expect("observable");
+        let observable = PauliString::identity(3).expect("observable");
 
-        let error =
-            state.expectation(&observable).expect_err("must reject");
+        let error = state.expectation(&observable).expect_err("must reject");
 
         assert_eq!(
             error,
@@ -1991,16 +2123,13 @@ mod tests {
 
     #[test]
     fn pauli_commutation_is_correct() {
-        let x =
-            PauliString::single(1, 0, Pauli::X).expect("X");
+        let x = PauliString::single(1, 0, Pauli::X).expect("X");
 
-        let z =
-            PauliString::single(1, 0, Pauli::Z).expect("Z");
+        let z = PauliString::single(1, 0, Pauli::Z).expect("Z");
 
         assert!(x.anticommutes_with(&z).expect("commutation"));
 
-        let y =
-            PauliString::single(1, 0, Pauli::Y).expect("Y");
+        let y = PauliString::single(1, 0, Pauli::Y).expect("Y");
 
         assert!(x.anticommutes_with(&y).expect("commutation"));
         assert!(z.anticommutes_with(&y).expect("commutation"));

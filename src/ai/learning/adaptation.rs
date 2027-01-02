@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -135,25 +134,15 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiResult};
 
-use crate::ai::ids::{
-    AiModelId,
-    AiTrainingRunId,
-};
+use crate::ai::ids::{AiModelId, AiTrainingRunId};
 
 // ============================================================================
 // VALIDATION
 // ============================================================================
 
-fn validate_text(
-    description: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_text(description: &str, value: &str) -> AiResult<()> {
     if value.trim().is_empty() {
         return Err(AiError::new(
             AiErrorKind::InvalidInput,
@@ -171,10 +160,7 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_qualified_name(
-    description: &str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_qualified_name(description: &str, value: &str) -> AiResult<()> {
     validate_text(description, value)?;
 
     let mut components = value.split('.');
@@ -189,13 +175,8 @@ fn validate_qualified_name(
     Ok(())
 }
 
-fn invalid_adaptation(
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(
-        AiErrorKind::InvalidInput,
-        message,
-    )
+fn invalid_adaptation(message: impl Into<String>) -> AiError {
+    AiError::new(AiErrorKind::InvalidInput, message)
 }
 
 // ============================================================================
@@ -212,15 +193,10 @@ pub struct AdaptationName(String);
 
 impl AdaptationName {
     /// Creates a validated qualified identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_qualified_name(
-            "adaptation identity",
-            &value,
-        )?;
+        validate_qualified_name("adaptation identity", &value)?;
 
         Ok(Self(value))
     }
@@ -233,10 +209,7 @@ impl AdaptationName {
 }
 
 impl fmt::Display for AdaptationName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -250,15 +223,10 @@ pub struct AdaptationValueRef(String);
 
 impl AdaptationValueRef {
     /// Creates a validated symbolic reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        validate_text(
-            "adaptation value reference",
-            &value,
-        )?;
+        validate_text("adaptation value reference", &value)?;
 
         Ok(Self(value))
     }
@@ -271,10 +239,7 @@ impl AdaptationValueRef {
 }
 
 impl fmt::Display for AdaptationValueRef {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -414,9 +379,7 @@ pub struct AdaptationStrategy {
 
 impl AdaptationStrategy {
     /// Creates a strategy reference.
-    pub fn new(
-        identity: AdaptationName,
-    ) -> Self {
+    pub fn new(identity: AdaptationName) -> Self {
         Self {
             identity,
             version: None,
@@ -424,16 +387,10 @@ impl AdaptationStrategy {
     }
 
     /// Associates an explicit strategy version.
-    pub fn with_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn with_version(mut self, version: impl Into<String>) -> AiResult<Self> {
         let version = version.into();
 
-        validate_text(
-            "adaptation strategy version",
-            &version,
-        )?;
+        validate_text("adaptation strategy version", &version)?;
 
         self.version = Some(version);
 
@@ -593,14 +550,8 @@ pub struct AdaptationContextEntry {
 
 impl AdaptationContextEntry {
     /// Creates a context entry.
-    pub fn new(
-        name: AdaptationName,
-        value: AdaptationValueRef,
-    ) -> Self {
-        Self {
-            name,
-            value,
-        }
+    pub fn new(name: AdaptationName, value: AdaptationValueRef) -> Self {
+        Self { name, value }
     }
 
     /// Returns the context name.
@@ -666,20 +617,14 @@ impl AdaptationProvenance {
 
     /// Associates a source provenance reference.
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: AdaptationValueRef,
-    ) -> Self {
+    pub fn with_source(mut self, source: AdaptationValueRef) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Associates a parent adaptation reference.
     #[must_use]
-    pub fn with_parent(
-        mut self,
-        parent: AdaptationValueRef,
-    ) -> Self {
+    pub fn with_parent(mut self, parent: AdaptationValueRef) -> Self {
         self.parent_adaptation = Some(parent);
         self
     }
@@ -733,10 +678,7 @@ impl AdaptationLifecycle {
     /// Returns whether this lifecycle state is terminal.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Rejected | Self::Superseded
-        )
+        matches!(self, Self::Rejected | Self::Superseded)
     }
 }
 
@@ -785,70 +727,49 @@ impl AdaptationDefinition {
 
     /// Sets the adaptation source.
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: AdaptationSource,
-    ) -> Self {
+    pub fn with_source(mut self, source: AdaptationSource) -> Self {
         self.source = Some(source);
         self
     }
 
     /// Sets the adaptation mode.
     #[must_use]
-    pub fn with_mode(
-        mut self,
-        mode: AdaptationMode,
-    ) -> Self {
+    pub fn with_mode(mut self, mode: AdaptationMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Sets the adaptation trigger.
     #[must_use]
-    pub fn with_trigger(
-        mut self,
-        trigger: AdaptationTrigger,
-    ) -> Self {
+    pub fn with_trigger(mut self, trigger: AdaptationTrigger) -> Self {
         self.trigger = trigger;
         self
     }
 
     /// Adds an adaptation context entry.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        entry: AdaptationContextEntry,
-    ) -> Self {
+    pub fn with_context(mut self, entry: AdaptationContextEntry) -> Self {
         self.context.push(entry);
         self
     }
 
     /// Adds an adaptation constraint.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        constraint: AdaptationConstraint,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: AdaptationConstraint) -> Self {
         self.constraints.push(constraint);
         self
     }
 
     /// Adds a governing policy reference.
     #[must_use]
-    pub fn with_policy(
-        mut self,
-        policy: AdaptationPolicyRef,
-    ) -> Self {
+    pub fn with_policy(mut self, policy: AdaptationPolicyRef) -> Self {
         self.policies.push(policy);
         self
     }
 
     /// Sets adaptation provenance.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: AdaptationProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: AdaptationProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -918,26 +839,18 @@ impl AdaptationDefinition {
     /// This does not resolve semantic references or authorize
     /// adaptation.
     pub fn validate(&self) -> AiResult<AdaptationValidation> {
-        validate_text(
-            "adaptation identity",
-            self.identity.as_str(),
-        )?;
+        validate_text("adaptation identity", self.identity.as_str())?;
 
-        validate_text(
-            "adaptation strategy",
-            self.strategy.identity().as_str(),
-        )?;
+        validate_text("adaptation strategy", self.strategy.identity().as_str())?;
 
         let mut context_names = BTreeSet::new();
 
         for entry in &self.context {
             if !context_names.insert(entry.name()) {
-                return Err(invalid_adaptation(
-                    format!(
-                        "duplicate adaptation context name: {}",
-                        entry.name()
-                    ),
-                ));
+                return Err(invalid_adaptation(format!(
+                    "duplicate adaptation context name: {}",
+                    entry.name()
+                )));
             }
         }
 
@@ -945,12 +858,10 @@ impl AdaptationDefinition {
 
         for constraint in &self.constraints {
             if !constraint_names.insert(constraint.name()) {
-                return Err(invalid_adaptation(
-                    format!(
-                        "duplicate adaptation constraint: {}",
-                        constraint.name()
-                    ),
-                ));
+                return Err(invalid_adaptation(format!(
+                    "duplicate adaptation constraint: {}",
+                    constraint.name()
+                )));
             }
         }
 
@@ -958,12 +869,10 @@ impl AdaptationDefinition {
 
         for policy in &self.policies {
             if !policy_names.insert(policy.identity()) {
-                return Err(invalid_adaptation(
-                    format!(
-                        "duplicate adaptation policy: {}",
-                        policy.identity()
-                    ),
-                ));
+                return Err(invalid_adaptation(format!(
+                    "duplicate adaptation policy: {}",
+                    policy.identity()
+                )));
             }
         }
 
@@ -1028,10 +937,7 @@ impl AdaptationValidation {
 /// Enumeration is deterministic.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct AdaptationSet {
-    definitions: std::collections::BTreeMap<
-        AdaptationName,
-        AdaptationDefinition,
-    >,
+    definitions: std::collections::BTreeMap<AdaptationName, AdaptationDefinition>,
 }
 
 impl AdaptationSet {
@@ -1045,10 +951,7 @@ impl AdaptationSet {
     ///
     /// Duplicate identities are rejected without replacing
     /// the existing definition.
-    pub fn register(
-        &mut self,
-        definition: AdaptationDefinition,
-    ) -> AiResult<()> {
+    pub fn register(&mut self, definition: AdaptationDefinition) -> AiResult<()> {
         definition.validate()?;
 
         let identity = definition.identity().clone();
@@ -1056,34 +959,24 @@ impl AdaptationSet {
         if self.definitions.contains_key(&identity) {
             return Err(AiError::new(
                 AiErrorKind::Conflict,
-                format!(
-                    "adaptation already registered: {identity}"
-                ),
+                format!("adaptation already registered: {identity}"),
             ));
         }
 
-        self.definitions.insert(
-            identity,
-            definition,
-        );
+        self.definitions.insert(identity, definition);
 
         Ok(())
     }
 
     /// Looks up an adaptation definition.
     #[must_use]
-    pub fn get(
-        &self,
-        identity: &AdaptationName,
-    ) -> Option<&AdaptationDefinition> {
+    pub fn get(&self, identity: &AdaptationName) -> Option<&AdaptationDefinition> {
         self.definitions.get(identity)
     }
 
     /// Returns definitions in deterministic identity order.
     #[must_use]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AdaptationName, &AdaptationDefinition)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AdaptationName, &AdaptationDefinition)> {
         self.definitions.iter()
     }
 
@@ -1117,44 +1010,32 @@ mod tests {
     }
 
     fn strategy() -> AdaptationStrategy {
-        AdaptationStrategy::new(
-            name("zamani.learning.adaptive"),
-        )
+        AdaptationStrategy::new(name("zamani.learning.adaptive"))
     }
 
     fn model() -> AdaptationTarget {
-        AdaptationTarget::Model(
-            AiModelId::new(1).unwrap(),
-        )
+        AdaptationTarget::Model(AiModelId::new(1).unwrap())
     }
 
     fn definition() -> AdaptationDefinition {
-        AdaptationDefinition::new(
-            name("experiment.adaptation"),
-            model(),
-            strategy(),
-        )
+        AdaptationDefinition::new(name("experiment.adaptation"), model(), strategy())
     }
 
     #[test]
     fn accepts_open_world_adaptation_names() {
-        assert!(name(
-            "future.photonic.continual_learning"
-        ).as_str().contains("photonic"));
+        assert!(name("future.photonic.continual_learning")
+            .as_str()
+            .contains("photonic"));
     }
 
     #[test]
     fn rejects_empty_adaptation_identity() {
-        assert!(
-            AdaptationName::new("").is_err()
-        );
+        assert!(AdaptationName::new("").is_err());
     }
 
     #[test]
     fn rejects_empty_namespace_components() {
-        assert!(
-            AdaptationName::new("learning..adaptive").is_err()
-        );
+        assert!(AdaptationName::new("learning..adaptive").is_err());
     }
 
     #[test]
@@ -1176,11 +1057,7 @@ mod tests {
         let adaptation = definition()
             .with_mode(AdaptationMode::Online)
             .with_trigger(AdaptationTrigger::FeedbackAvailable)
-            .with_source(
-                AdaptationSource::Feedback(
-                    value("learning.feedback"),
-                ),
-            );
+            .with_source(AdaptationSource::Feedback(value("learning.feedback")));
 
         assert!(adaptation.validate().is_ok());
     }
@@ -1188,11 +1065,7 @@ mod tests {
     #[test]
     fn accepts_training_driven_adaptation() {
         let adaptation = definition()
-            .with_source(
-                AdaptationSource::Training(
-                    AiTrainingRunId::new(2).unwrap(),
-                ),
-            )
+            .with_source(AdaptationSource::Training(AiTrainingRunId::new(2).unwrap()))
             .with_mode(AdaptationMode::Continual);
 
         assert!(adaptation.validate().is_ok());
@@ -1200,35 +1073,25 @@ mod tests {
 
     #[test]
     fn accepts_symbolic_adaptation_context() {
-        let adaptation = definition()
-            .with_context(
-                AdaptationContextEntry::new(
-                    name("objective"),
-                    value("training.objective"),
-                ),
-            );
+        let adaptation = definition().with_context(AdaptationContextEntry::new(
+            name("objective"),
+            value("training.objective"),
+        ));
 
-        assert_eq!(
-            adaptation.validate().unwrap().context_count(),
-            1
-        );
+        assert_eq!(adaptation.validate().unwrap().context_count(), 1);
     }
 
     #[test]
     fn rejects_duplicate_context_names() {
         let adaptation = definition()
-            .with_context(
-                AdaptationContextEntry::new(
-                    name("objective"),
-                    value("objective.first"),
-                ),
-            )
-            .with_context(
-                AdaptationContextEntry::new(
-                    name("objective"),
-                    value("objective.second"),
-                ),
-            );
+            .with_context(AdaptationContextEntry::new(
+                name("objective"),
+                value("objective.first"),
+            ))
+            .with_context(AdaptationContextEntry::new(
+                name("objective"),
+                value("objective.second"),
+            ));
 
         assert!(adaptation.validate().is_err());
     }
@@ -1252,29 +1115,18 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_policies() {
-        let policy = || {
-            AdaptationPolicyRef::new(
-                name("security.adaptation_policy"),
-            )
-        };
+        let policy = || AdaptationPolicyRef::new(name("security.adaptation_policy"));
 
-        let adaptation = definition()
-            .with_policy(policy())
-            .with_policy(policy());
+        let adaptation = definition().with_policy(policy()).with_policy(policy());
 
         assert!(adaptation.validate().is_err());
     }
 
     #[test]
     fn accepts_versioned_adaptation_strategy() {
-        let strategy = strategy()
-            .with_version("1.0.0")
-            .unwrap();
+        let strategy = strategy().with_version("1.0.0").unwrap();
 
-        assert_eq!(
-            strategy.version(),
-            Some("1.0.0")
-        );
+        assert_eq!(strategy.version(), Some("1.0.0"));
     }
 
     #[test]
@@ -1283,15 +1135,9 @@ mod tests {
             .with_source(value("training.result"))
             .with_parent(value("adaptation.previous"));
 
-        assert_eq!(
-            provenance.source().unwrap().as_str(),
-            "training.result"
-        );
+        assert_eq!(provenance.source().unwrap().as_str(), "training.result");
 
-        assert_eq!(
-            provenance.parent().unwrap().as_str(),
-            "adaptation.previous"
-        );
+        assert_eq!(provenance.parent().unwrap().as_str(), "adaptation.previous");
     }
 
     #[test]
@@ -1300,9 +1146,7 @@ mod tests {
 
         set.register(definition()).unwrap();
 
-        assert!(
-            set.register(definition()).is_err()
-        );
+        assert!(set.register(definition()).is_err());
 
         assert_eq!(set.len(), 1);
     }
@@ -1311,45 +1155,25 @@ mod tests {
     fn collection_enumeration_is_deterministic() {
         let mut set = AdaptationSet::new();
 
-        let second = AdaptationDefinition::new(
-            name("z.adaptation"),
-            model(),
-            strategy(),
-        );
+        let second = AdaptationDefinition::new(name("z.adaptation"), model(), strategy());
 
-        let first = AdaptationDefinition::new(
-            name("a.adaptation"),
-            model(),
-            strategy(),
-        );
+        let first = AdaptationDefinition::new(name("a.adaptation"), model(), strategy());
 
         set.register(second).unwrap();
         set.register(first).unwrap();
 
-        let names: Vec<_> = set
-            .iter()
-            .map(|(identity, _)| identity.as_str())
-            .collect();
+        let names: Vec<_> = set.iter().map(|(identity, _)| identity.as_str()).collect();
 
-        assert_eq!(
-            names,
-            vec!["a.adaptation", "z.adaptation"]
-        );
+        assert_eq!(names, vec!["a.adaptation", "z.adaptation"]);
     }
 
     #[test]
     fn lifecycle_terminal_states_are_explicit() {
-        assert!(
-            AdaptationLifecycle::Rejected.is_terminal()
-        );
+        assert!(AdaptationLifecycle::Rejected.is_terminal());
 
-        assert!(
-            AdaptationLifecycle::Superseded.is_terminal()
-        );
+        assert!(AdaptationLifecycle::Superseded.is_terminal());
 
-        assert!(
-            !AdaptationLifecycle::Declared.is_terminal()
-        );
+        assert!(!AdaptationLifecycle::Declared.is_terminal());
     }
 
     #[test]
@@ -1357,12 +1181,10 @@ mod tests {
         let mut adaptation = definition();
 
         for index in 0..10_000 {
-            adaptation = adaptation.with_context(
-                AdaptationContextEntry::new(
-                    name(&format!("context.{index}")),
-                    value(&format!("feedback.{index}")),
-                ),
-            );
+            adaptation = adaptation.with_context(AdaptationContextEntry::new(
+                name(&format!("context.{index}")),
+                value(&format!("feedback.{index}")),
+            ));
         }
 
         let report = adaptation.validate().unwrap();
@@ -1377,9 +1199,6 @@ mod tests {
             identity: value("neuromorphic.state"),
         };
 
-        assert_eq!(
-            target.scope(),
-            AdaptationScope::Extension
-        );
+        assert_eq!(target.scope(), AdaptationScope::Extension);
     }
 }

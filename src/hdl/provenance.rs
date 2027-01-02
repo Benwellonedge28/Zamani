@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -100,16 +99,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::Span;
 use crate::frontend::semantic::model::ids::ProvenanceId;
 use crate::frontend::semantic::model::provenance::{
-    ArtifactReference,
-    ExternalOrigin,
-    GeneratedOrigin,
-    ProvenanceError,
-    ProvenanceOrigin,
-    ProvenanceRecord,
-    ProvenanceRelation,
-    ProvenanceRelationKind,
-    ProvenanceSubject,
-    SourceOrigin,
+    ArtifactReference, ExternalOrigin, GeneratedOrigin, ProvenanceError, ProvenanceOrigin,
+    ProvenanceRecord, ProvenanceRelation, ProvenanceRelationKind, ProvenanceSubject, SourceOrigin,
 };
 
 /// Schema version for HDL-specific provenance conventions.
@@ -169,6 +160,10 @@ impl HdlProvenanceScope {
     }
 
     /// Construct physical realization scope for a qualified target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when the input violates this function's preconditions.
     pub fn physical(
         namespace: impl Into<String>,
         identifier: impl Into<String>,
@@ -220,19 +215,18 @@ impl From<ProvenanceError> for HdlProvenanceError {
 ///
 /// The source span is retained through the canonical semantic provenance
 /// type, not copied into an HDL-specific coordinate representation.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn source_record(
     id: ProvenanceId,
     node_id: NodeId,
     span: Span,
     scope: HdlProvenanceScope,
 ) -> Result<ProvenanceRecord, HdlProvenanceError> {
-    let record = ProvenanceRecord::new(
-        id,
-        ProvenanceSubject::ast_node(node_id),
-    )
-    .with_origin(ProvenanceOrigin::Source(SourceOrigin::new(
-        node_id, span,
-    )));
+    let record = ProvenanceRecord::new(id, ProvenanceSubject::ast_node(node_id))
+        .with_origin(ProvenanceOrigin::Source(SourceOrigin::new(node_id, span)));
 
     annotate(record, "source", scope)
 }
@@ -241,6 +235,10 @@ pub fn source_record(
 ///
 /// The activity name and optional version are descriptive metadata. They
 /// are not commands and are never executed by this module.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn generated_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -250,8 +248,8 @@ pub fn generated_record(
 ) -> Result<ProvenanceRecord, HdlProvenanceError> {
     let origin = GeneratedOrigin::new(activity, activity_version)?;
 
-    let record = ProvenanceRecord::new(id, subject)
-        .with_origin(ProvenanceOrigin::Generated(origin));
+    let record =
+        ProvenanceRecord::new(id, subject).with_origin(ProvenanceOrigin::Generated(origin));
 
     annotate(record, "generated", scope)
 }
@@ -268,6 +266,10 @@ pub fn generated_record(
 ///
 /// The subject can be an AST node, semantic entity, or qualified artifact,
 /// depending on which entity the caller is recording.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when `with_attribute` fails.
 pub fn imported_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -280,12 +282,10 @@ pub fn imported_record(
     let reference = reference.into();
 
     let origin = match source_location {
-        Some((node_id, span)) => {
-            ProvenanceOrigin::Source(SourceOrigin::new(node_id, span))
+        Some((node_id, span)) => ProvenanceOrigin::Source(SourceOrigin::new(node_id, span)),
+        None => {
+            ProvenanceOrigin::External(ExternalOrigin::new(authority.clone(), reference.clone())?)
         }
-        None => ProvenanceOrigin::External(
-            ExternalOrigin::new(authority.clone(), reference.clone())?,
-        ),
     };
 
     let record = ProvenanceRecord::new(id, subject)
@@ -300,14 +300,17 @@ pub fn imported_record(
 ///
 /// Unknown means that the origin has not been established or recorded. It
 /// must not be interpreted as proof that the entity has no origin.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn unknown_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
     scope: HdlProvenanceScope,
 ) -> Result<ProvenanceRecord, HdlProvenanceError> {
     annotate(
-        ProvenanceRecord::new(id, subject)
-            .with_origin(ProvenanceOrigin::Unknown),
+        ProvenanceRecord::new(id, subject).with_origin(ProvenanceOrigin::Unknown),
         "unknown",
         scope,
     )
@@ -321,6 +324,10 @@ pub fn unknown_record(
 /// construction.
 ///
 /// Relationship order follows the caller's iterator order.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when the record is rejected.
 pub fn derived_record(
     id: ProvenanceId,
     subject: ProvenanceSubject,
@@ -332,10 +339,7 @@ pub fn derived_record(
     let origin = GeneratedOrigin::new(activity, activity_version)?;
 
     let relations = sources.into_iter().map(|source_id| {
-        ProvenanceRelation::new(
-            ProvenanceRelationKind::WasDerivedFrom,
-            source_id,
-        )
+        ProvenanceRelation::new(ProvenanceRelationKind::WasDerivedFrom, source_id)
     });
 
     let record = ProvenanceRecord::new(id, subject)
@@ -350,6 +354,10 @@ pub fn derived_record(
 /// Existing canonical attributes are retained. If one of the reserved HDL
 /// keys is already present, this function replaces that value deliberately.
 /// Callers should not use these reserved keys for unrelated metadata.
+///
+/// # Errors
+///
+/// Returns a [`HdlProvenanceError`] when `set_attribute` fails.
 pub fn annotate(
     mut record: ProvenanceRecord,
     origin_kind: &str,
@@ -365,14 +373,8 @@ pub fn annotate(
         }
         HdlProvenanceScope::PhysicalRealization { target } => {
             record.set_attribute(ATTRIBUTE_SCOPE, "physical_realization")?;
-            record.set_attribute(
-                ATTRIBUTE_TARGET_NAMESPACE,
-                target.namespace(),
-            )?;
-            record.set_attribute(
-                ATTRIBUTE_TARGET_IDENTIFIER,
-                target.identifier(),
-            )?;
+            record.set_attribute(ATTRIBUTE_TARGET_NAMESPACE, target.namespace())?;
+            record.set_attribute(ATTRIBUTE_TARGET_IDENTIFIER, target.identifier())?;
         }
     }
 
@@ -389,11 +391,7 @@ pub const fn schema_version() -> u16 {
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::{
-        SourceId,
-        SourceOffset,
-        Span,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset, Span};
     use crate::frontend::semantic::model::ids::ProvenanceId;
 
     fn provenance_id(raw: u64) -> ProvenanceId {
@@ -401,11 +399,8 @@ mod tests {
     }
 
     fn test_span() -> Span {
-        Span::empty(
-            SourceId::from_raw(1),
-            SourceOffset::from_raw(0),
-        )
-        .expect("empty source span is valid")
+        Span::empty(SourceId::from_raw(1), SourceOffset::from_raw(0))
+            .expect("empty source span is valid")
     }
 
     #[test]
@@ -433,7 +428,10 @@ mod tests {
             &ProvenanceOrigin::Source(SourceOrigin::new(node_id, span))
         );
         assert_eq!(
-            record.attributes().get(ATTRIBUTE_ORIGIN_KIND).map(String::as_str),
+            record
+                .attributes()
+                .get(ATTRIBUTE_ORIGIN_KIND)
+                .map(String::as_str),
             Some("source")
         );
         assert_eq!(
@@ -481,19 +479,22 @@ mod tests {
         .expect("imported record");
 
         assert_eq!(
-            record.attributes()
+            record
+                .attributes()
                 .get(ATTRIBUTE_ORIGIN_KIND)
                 .map(String::as_str),
             Some("imported")
         );
         assert_eq!(
-            record.attributes()
+            record
+                .attributes()
                 .get(ATTRIBUTE_IMPORT_NAMESPACE)
                 .map(String::as_str),
             Some("hdl.import.systemverilog")
         );
         assert_eq!(
-            record.attributes()
+            record
+                .attributes()
                 .get(ATTRIBUTE_IMPORT_IDENTIFIER)
                 .map(String::as_str),
             Some("library/component")
@@ -508,7 +509,8 @@ mod tests {
     fn imported_record_without_source_location_uses_external_origin() {
         let record = imported_record(
             provenance_id(4),
-            ProvenanceSubject::artifact("hdl.library", "component"),
+            ProvenanceSubject::artifact("hdl.library", "component")
+                .expect("valid artifact subject"),
             "hdl.import.vhdl",
             "component-42",
             None,
@@ -516,10 +518,7 @@ mod tests {
         )
         .expect("imported record");
 
-        assert!(matches!(
-            record.origin(),
-            ProvenanceOrigin::External(_)
-        ));
+        assert!(matches!(record.origin(), ProvenanceOrigin::External(_)));
     }
 
     #[test]
@@ -538,24 +537,23 @@ mod tests {
         .expect("derived record");
 
         assert_eq!(record.relations().len(), 2);
-        assert!(record.relations().iter().all(|relation| {
-            relation.kind().is_derivation()
-        }));
+        assert!(record
+            .relations()
+            .iter()
+            .all(|relation| { relation.kind().is_derivation() }));
         assert_eq!(record.relations()[0].target(), provenance_id(1));
         assert_eq!(record.relations()[1].target(), provenance_id(2));
     }
 
     #[test]
     fn physical_realization_scope_is_explicit_and_target_scoped() {
-        let scope = HdlProvenanceScope::physical(
-            "fpga.vendor.example",
-            "target-family/device-profile",
-        )
-        .expect("valid target reference");
+        let scope =
+            HdlProvenanceScope::physical("fpga.vendor.example", "target-family/device-profile")
+                .expect("valid target reference");
 
         let record = unknown_record(
             provenance_id(6),
-            ProvenanceSubject::artifact("hdl.design", "design-1"),
+            ProvenanceSubject::artifact("hdl.design", "design-1").expect("valid artifact subject"),
             scope,
         )
         .expect("physical-scope record");
@@ -565,13 +563,15 @@ mod tests {
             Some("physical_realization")
         );
         assert_eq!(
-            record.attributes()
+            record
+                .attributes()
                 .get(ATTRIBUTE_TARGET_NAMESPACE)
                 .map(String::as_str),
             Some("fpga.vendor.example")
         );
         assert_eq!(
-            record.attributes()
+            record
+                .attributes()
                 .get(ATTRIBUTE_TARGET_IDENTIFIER)
                 .map(String::as_str),
             Some("target-family/device-profile")
@@ -580,42 +580,43 @@ mod tests {
 
     #[test]
     fn portable_scope_removes_stale_physical_target_metadata() {
-        let target = ArtifactReference::new(
-            "vendor.target",
-            "device-profile",
-        )
-        .expect("target");
+        let target = ArtifactReference::new("vendor.target", "device-profile").expect("target");
 
         let physical = annotate(
             ProvenanceRecord::new(
                 provenance_id(7),
-                ProvenanceSubject::artifact("hdl.design", "design-2"),
+                ProvenanceSubject::artifact("hdl.design", "design-2")
+                    .expect("valid artifact subject"),
             ),
             "unknown",
             HdlProvenanceScope::PhysicalRealization { target },
         )
         .expect("physical record");
 
-        let portable = annotate(
-            physical,
-            "source",
-            HdlProvenanceScope::portable(),
-        )
-        .expect("portable record");
+        let portable =
+            annotate(physical, "source", HdlProvenanceScope::portable()).expect("portable record");
 
         assert_eq!(
-            portable.attributes().get(ATTRIBUTE_SCOPE).map(String::as_str),
+            portable
+                .attributes()
+                .get(ATTRIBUTE_SCOPE)
+                .map(String::as_str),
             Some("portable_semantic")
         );
-        assert!(!portable.attributes().contains_key(ATTRIBUTE_TARGET_NAMESPACE));
-        assert!(!portable.attributes().contains_key(ATTRIBUTE_TARGET_IDENTIFIER));
+        assert!(!portable
+            .attributes()
+            .contains_key(ATTRIBUTE_TARGET_NAMESPACE));
+        assert!(!portable
+            .attributes()
+            .contains_key(ATTRIBUTE_TARGET_IDENTIFIER));
     }
 
     #[test]
     fn invalid_external_metadata_is_reported_without_panicking() {
         let result = imported_record(
             provenance_id(8),
-            ProvenanceSubject::artifact("hdl.library", "component"),
+            ProvenanceSubject::artifact("hdl.library", "component")
+                .expect("valid artifact subject"),
             " ",
             "component-42",
             None,

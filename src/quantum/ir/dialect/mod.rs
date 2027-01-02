@@ -697,15 +697,8 @@ pub mod vendor;
 // API.
 
 pub use extension::{
-    Dialect,
-    DialectDependency,
-    DialectError,
-    DialectExtension,
-    DialectId,
-    DialectKind,
-    DialectName,
-    DialectRegistry,
-    DialectVersion,
+    Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
+    DialectName, DialectRegistry, DialectVersion,
 };
 
 // =============================================================================
@@ -720,15 +713,8 @@ pub use extension::{
 /// standard, pulse, vendor, or fault-tolerant operation.
 pub mod prelude {
     pub use super::extension::{
-        Dialect,
-        DialectDependency,
-        DialectError,
-        DialectExtension,
-        DialectId,
-        DialectKind,
-        DialectName,
-        DialectRegistry,
-        DialectVersion,
+        Dialect, DialectDependency, DialectError, DialectExtension, DialectId, DialectKind,
+        DialectName, DialectRegistry, DialectVersion,
     };
 }
 

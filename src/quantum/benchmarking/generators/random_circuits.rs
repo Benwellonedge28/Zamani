@@ -240,32 +240,15 @@
 use std::fmt;
 
 use crate::quantum::benchmarking::core::circuit::{
-    BenchmarkCircuit,
-    BenchmarkCircuitDescriptor,
-    BenchmarkCircuitError,
-    BenchmarkCircuitGeneration,
+    derived_circuit_id, BenchmarkCircuit, BenchmarkCircuitDescriptor, BenchmarkCircuitGeneration,
     BenchmarkCircuitRole,
 };
 
-use crate::quantum::benchmarking::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use crate::quantum::benchmarking::core::limits::{BenchmarkLimits, LimitError};
 
-use crate::quantum::benchmarking::generators::random::{
-    BenchmarkSeed,
-    RandomError,
-    RandomStream,
-    RANDOM_ALGORITHM_ID,
-};
+use crate::quantum::benchmarking::generators::random::{BenchmarkSeed, RandomError, RandomStream};
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    Parameter,
-    QubitId,
-    QuantumCircuit,
-};
+use crate::quantum::ir::{Gate, GateKind, Parameter, QuantumCircuit, QubitId};
 
 // =============================================================================
 // Public constants
@@ -275,8 +258,7 @@ use crate::quantum::ir::{
 ///
 /// This identifier is part of benchmark provenance. Any semantically
 /// incompatible change to the generation algorithm requires a new identifier.
-pub const RANDOM_CIRCUIT_GENERATOR_ALGORITHM_ID: &str =
-    "zamani.benchmarking.random-circuits.v1";
+pub const RANDOM_CIRCUIT_GENERATOR_ALGORITHM_ID: &str = "zamani.benchmarking.random-circuits.v1";
 
 /// Current random-circuit generator revision.
 ///
@@ -348,15 +330,9 @@ pub enum RandomCircuitGeneratorError {
 }
 
 impl fmt::Display for RandomCircuitGeneratorError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration {
-                field,
-                reason,
-            } => {
+            Self::InvalidConfiguration { field, reason } => {
                 write!(
                     f,
                     "invalid random-circuit configuration `{field}`: {reason}"
@@ -372,17 +348,11 @@ impl fmt::Display for RandomCircuitGeneratorError {
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    f,
-                    "arithmetic overflow while calculating {operation}"
-                )
+                write!(f, "arithmetic overflow while calculating {operation}")
             }
 
             Self::GateConstruction { message } => {
-                write!(
-                    f,
-                    "random-circuit gate construction failed: {message}"
-                )
+                write!(f, "random-circuit gate construction failed: {message}")
             }
 
             Self::CircuitConstruction { message } => {
@@ -488,9 +458,7 @@ pub enum RandomSingleQubitGate {
 impl RandomSingleQubitGate {
     /// Returns the corresponding canonical IR gate kind.
     #[must_use]
-    pub const fn gate_kind(
-        self,
-    ) -> GateKind {
+    pub const fn gate_kind(self) -> GateKind {
         match self {
             Self::I => GateKind::I,
             Self::X => GateKind::X,
@@ -515,25 +483,19 @@ impl RandomSingleQubitGate {
 
     /// Returns whether the gate requires random numerical parameters.
     #[must_use]
-    pub const fn is_parameterized(
-        self,
-    ) -> bool {
+    pub const fn is_parameterized(self) -> bool {
         self.gate_kind().parameter_count() != 0
     }
 
     /// Returns the required parameter count.
     #[must_use]
-    pub const fn parameter_count(
-        self,
-    ) -> usize {
+    pub const fn parameter_count(self) -> usize {
         self.gate_kind().parameter_count()
     }
 
     /// Returns a stable machine-readable identifier.
     #[must_use]
-    pub const fn id(
-        self,
-    ) -> &'static str {
+    pub const fn id(self) -> &'static str {
         match self {
             Self::I => "i",
             Self::X => "x",
@@ -601,10 +563,7 @@ impl RandomSingleQubitGate {
 }
 
 impl fmt::Display for RandomSingleQubitGate {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.id())
     }
 }
@@ -650,9 +609,7 @@ pub enum RandomTwoQubitGate {
 impl RandomTwoQubitGate {
     /// Returns the canonical IR gate kind.
     #[must_use]
-    pub const fn gate_kind(
-        self,
-    ) -> GateKind {
+    pub const fn gate_kind(self) -> GateKind {
         match self {
             Self::CX => GateKind::CX,
             Self::CY => GateKind::CY,
@@ -669,17 +626,13 @@ impl RandomTwoQubitGate {
 
     /// Returns whether the gate requires a random numerical parameter.
     #[must_use]
-    pub const fn is_parameterized(
-        self,
-    ) -> bool {
+    pub const fn is_parameterized(self) -> bool {
         self.gate_kind().parameter_count() != 0
     }
 
     /// Returns a stable identifier.
     #[must_use]
-    pub const fn id(
-        self,
-    ) -> &'static str {
+    pub const fn id(self) -> &'static str {
         match self {
             Self::CX => "cx",
             Self::CY => "cy",
@@ -718,20 +671,12 @@ impl RandomTwoQubitGate {
     /// parameterized controlled rotations.
     #[must_use]
     pub fn default_set() -> Vec<Self> {
-        vec![
-            Self::CX,
-            Self::CZ,
-            Self::ISWAP,
-            Self::ECR,
-        ]
+        vec![Self::CX, Self::CZ, Self::ISWAP, Self::ECR]
     }
 }
 
 impl fmt::Display for RandomTwoQubitGate {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.id())
     }
 }
@@ -741,7 +686,7 @@ impl fmt::Display for RandomTwoQubitGate {
 // =============================================================================
 
 /// Controls how random circuit layers are selected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RandomLayerStrategy {
     /// Every layer contains only single-qubit operations.
     SingleQubit,
@@ -755,6 +700,7 @@ pub enum RandomLayerStrategy {
     /// Alternate between single-qubit and two-qubit layers.
     ///
     /// Layer zero is single-qubit; layer one is two-qubit.
+    #[default]
     Alternating,
 
     /// Select a two-qubit layer independently for each layer using the
@@ -766,27 +712,21 @@ pub enum RandomLayerStrategy {
     },
 }
 
-impl Default for RandomLayerStrategy {
-    fn default() -> Self {
-        Self::Alternating
-    }
-}
-
 impl RandomLayerStrategy {
     /// Validates the strategy.
-    pub fn validate(
-        self,
-    ) -> Result<(), RandomCircuitGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] in these cases: the requested configuration is invalid.
+    pub const fn validate(self) -> Result<(), RandomCircuitGeneratorError> {
         match self {
             Self::Mixed {
                 two_qubit_layer_percent,
             } if two_qubit_layer_percent > 100 => {
-                Err(
-                    RandomCircuitGeneratorError::InvalidConfiguration {
-                        field: "two_qubit_layer_percent",
-                        reason: "must be between 0 and 100",
-                    },
-                )
+                Err(RandomCircuitGeneratorError::InvalidConfiguration {
+                    field: "two_qubit_layer_percent",
+                    reason: "must be between 0 and 100",
+                })
             }
 
             _ => Ok(()),
@@ -795,9 +735,7 @@ impl RandomLayerStrategy {
 
     /// Returns a stable identifier.
     #[must_use]
-    pub const fn id(
-        self,
-    ) -> &'static str {
+    pub const fn id(self) -> &'static str {
         match self {
             Self::SingleQubit => "single_qubit",
             Self::TwoQubit => "two_qubit",
@@ -808,31 +746,21 @@ impl RandomLayerStrategy {
 
     /// Returns whether the strategy can request a two-qubit layer.
     #[must_use]
-    pub const fn can_use_two_qubit_layers(
-        self,
-    ) -> bool {
+    pub const fn can_use_two_qubit_layers(self) -> bool {
         match self {
             Self::SingleQubit => false,
-            Self::TwoQubit
-            | Self::Alternating
-            | Self::Mixed { .. } => true,
+            Self::TwoQubit | Self::Alternating | Self::Mixed { .. } => true,
         }
     }
 }
 
 impl fmt::Display for RandomLayerStrategy {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Mixed {
                 two_qubit_layer_percent,
             } => {
-                write!(
-                    f,
-                    "mixed({two_qubit_layer_percent}%)"
-                )
+                write!(f, "mixed({two_qubit_layer_percent}%)")
             }
 
             _ => f.write_str(self.id()),
@@ -845,10 +773,11 @@ impl fmt::Display for RandomLayerStrategy {
 // =============================================================================
 
 /// Controls how logical qubits are paired in an entangling layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum RandomPairingStrategy {
     /// Shuffle the logical-qubit permutation for every layer, then pair
     /// adjacent elements.
+    #[default]
     RandomDisjoint,
 
     /// Pair adjacent logical qubits without shuffling.
@@ -858,18 +787,10 @@ pub enum RandomPairingStrategy {
     Adjacent,
 }
 
-impl Default for RandomPairingStrategy {
-    fn default() -> Self {
-        Self::RandomDisjoint
-    }
-}
-
 impl RandomPairingStrategy {
     /// Returns a stable identifier.
     #[must_use]
-    pub const fn id(
-        self,
-    ) -> &'static str {
+    pub const fn id(self) -> &'static str {
         match self {
             Self::RandomDisjoint => "random_disjoint",
             Self::Adjacent => "adjacent",
@@ -878,10 +799,7 @@ impl RandomPairingStrategy {
 }
 
 impl fmt::Display for RandomPairingStrategy {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.id())
     }
 }
@@ -891,7 +809,7 @@ impl fmt::Display for RandomPairingStrategy {
 // =============================================================================
 
 /// Complete configuration for production random-circuit generation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RandomCircuitConfig {
     /// Number of logical qubits.
     qubits: usize,
@@ -933,34 +851,26 @@ pub struct RandomCircuitConfig {
 
 impl RandomCircuitConfig {
     /// Creates a production-default configuration.
-    pub fn new(
-        qubits: usize,
-        depth: usize,
-    ) -> Result<Self, RandomCircuitGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] when the arguments are invalid.
+    pub fn new(qubits: usize, depth: usize) -> Result<Self, RandomCircuitGeneratorError> {
         Self::builder(qubits, depth).build()
     }
 
     /// Starts a configuration builder.
     #[must_use]
-    pub fn builder(
-        qubits: usize,
-        depth: usize,
-    ) -> RandomCircuitConfigBuilder {
+    pub fn builder(qubits: usize, depth: usize) -> RandomCircuitConfigBuilder {
         RandomCircuitConfigBuilder {
             qubits,
             depth,
-            single_qubit_gates:
-                RandomSingleQubitGate::default_set(),
-            two_qubit_gates:
-                RandomTwoQubitGate::default_set(),
-            layer_strategy:
-                RandomLayerStrategy::default(),
-            pairing_strategy:
-                RandomPairingStrategy::default(),
-            benchmark_id:
-                "random_circuit".to_owned(),
-            experiment_id:
-                "random_circuit".to_owned(),
+            single_qubit_gates: RandomSingleQubitGate::default_set(),
+            two_qubit_gates: RandomTwoQubitGate::default_set(),
+            layer_strategy: RandomLayerStrategy::default(),
+            pairing_strategy: RandomPairingStrategy::default(),
+            benchmark_id: "random_circuit".to_owned(),
+            experiment_id: "random_circuit".to_owned(),
             case_id: None,
             role: BenchmarkCircuitRole::Random,
             seed: BenchmarkSeed::from_u64(0),
@@ -970,125 +880,98 @@ impl RandomCircuitConfig {
 
     /// Returns the logical qubit count.
     #[must_use]
-    pub const fn qubits(
-        &self,
-    ) -> usize {
+    pub const fn qubits(&self) -> usize {
         self.qubits
     }
 
     /// Returns the logical depth.
     #[must_use]
-    pub const fn depth(
-        &self,
-    ) -> usize {
+    pub const fn depth(&self) -> usize {
         self.depth
     }
 
     /// Returns the configured single-qubit gate set.
     #[must_use]
-    pub fn single_qubit_gates(
-        &self,
-    ) -> &[RandomSingleQubitGate] {
+    pub fn single_qubit_gates(&self) -> &[RandomSingleQubitGate] {
         &self.single_qubit_gates
     }
 
     /// Returns the configured two-qubit gate set.
     #[must_use]
-    pub fn two_qubit_gates(
-        &self,
-    ) -> &[RandomTwoQubitGate] {
+    pub fn two_qubit_gates(&self) -> &[RandomTwoQubitGate] {
         &self.two_qubit_gates
     }
 
     /// Returns the layer strategy.
     #[must_use]
-    pub const fn layer_strategy(
-        &self,
-    ) -> RandomLayerStrategy {
+    pub const fn layer_strategy(&self) -> RandomLayerStrategy {
         self.layer_strategy
     }
 
     /// Returns the pairing strategy.
     #[must_use]
-    pub const fn pairing_strategy(
-        &self,
-    ) -> RandomPairingStrategy {
+    pub const fn pairing_strategy(&self) -> RandomPairingStrategy {
         self.pairing_strategy
     }
 
     /// Returns the benchmark identifier.
     #[must_use]
-    pub fn benchmark_id(
-        &self,
-    ) -> &str {
+    pub fn benchmark_id(&self) -> &str {
         &self.benchmark_id
     }
 
     /// Returns the experiment identifier.
     #[must_use]
-    pub fn experiment_id(
-        &self,
-    ) -> &str {
+    pub fn experiment_id(&self) -> &str {
         &self.experiment_id
     }
 
     /// Returns the optional case identifier.
     #[must_use]
-    pub fn case_id(
-        &self,
-    ) -> Option<&str> {
+    pub fn case_id(&self) -> Option<&str> {
         self.case_id.as_deref()
     }
 
     /// Returns the circuit role.
     #[must_use]
-    pub const fn role(
-        &self,
-    ) -> BenchmarkCircuitRole {
+    pub const fn role(&self) -> BenchmarkCircuitRole {
         self.role
     }
 
     /// Returns the root benchmark seed.
     #[must_use]
-    pub const fn seed(
-        &self,
-    ) -> BenchmarkSeed {
+    pub const fn seed(&self) -> BenchmarkSeed {
         self.seed
     }
 
     /// Returns whether an ideal reference distribution is required.
     #[must_use]
-    pub const fn requires_ideal_reference(
-        &self,
-    ) -> bool {
+    pub const fn requires_ideal_reference(&self) -> bool {
         self.requires_ideal_reference
     }
 
     /// Validates the configuration against explicit production limits.
-    pub fn validate(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), RandomCircuitGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] in these cases: A configured benchmark limit was exceeded; the requested configuration is invalid; arithmetic required for resource estimation overflowed; or when `validate`, `check_qubits`, `check_circuit_depth` or `validate_identifier` fails.
+    pub fn validate(&self, limits: &BenchmarkLimits) -> Result<(), RandomCircuitGeneratorError> {
         limits
             .validate()
             .map_err(RandomCircuitGeneratorError::Limit)?;
 
         if self.qubits == 0 {
-            return Err(
-                RandomCircuitGeneratorError::InvalidConfiguration {
-                    field: "qubits",
-                    reason: "must be greater than zero",
-                },
-            );
+            return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+                field: "qubits",
+                reason: "must be greater than zero",
+            });
         }
 
         if self.depth == 0 {
-            return Err(
-                RandomCircuitGeneratorError::InvalidConfiguration {
-                    field: "depth",
-                    reason: "must be greater than zero",
-                },
-            );
+            return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+                field: "depth",
+                reason: "must be greater than zero",
+            });
         }
 
         limits.check_qubits(self.qubits)?;
@@ -1096,80 +979,54 @@ impl RandomCircuitConfig {
         limits.check_circuit_depth(self.depth)?;
 
         if self.single_qubit_gates.is_empty() {
-            return Err(
-                RandomCircuitGeneratorError::InvalidConfiguration {
-                    field: "single_qubit_gates",
-                    reason: "must contain at least one gate family",
-                },
-            );
+            return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+                field: "single_qubit_gates",
+                reason: "must contain at least one gate family",
+            });
         }
 
         if self.two_qubit_gates.is_empty()
             && self.layer_strategy.can_use_two_qubit_layers()
             && self.qubits >= 2
         {
-            return Err(
-                RandomCircuitGeneratorError::InvalidConfiguration {
-                    field: "two_qubit_gates",
-                    reason:
-                        "must contain at least one gate family when two-qubit layers are possible",
-                },
-            );
+            return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+                field: "two_qubit_gates",
+                reason: "must contain at least one gate family when two-qubit layers are possible",
+            });
         }
 
         self.layer_strategy.validate()?;
 
-        validate_identifier(
-            "benchmark_id",
-            &self.benchmark_id,
-        )?;
+        validate_identifier("benchmark_id", &self.benchmark_id)?;
 
-        validate_identifier(
-            "experiment_id",
-            &self.experiment_id,
-        )?;
+        validate_identifier("experiment_id", &self.experiment_id)?;
 
         if let Some(case_id) = &self.case_id {
-            validate_identifier(
-                "case_id",
-                case_id,
-            )?;
+            validate_identifier("case_id", case_id)?;
         }
 
         // The generated circuit can never contain more than `qubits` gates
         // per logical layer because every qubit participates in at most one
         // operation in a layer.
-        let estimated_max_operations =
-            self.qubits
-                .checked_mul(self.depth)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation: "qubits × depth",
-                    },
-                )?;
-
-        limits.check_gate_count(
-            estimated_max_operations,
+        let estimated_max_operations = self.qubits.checked_mul(self.depth).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "qubits × depth",
+            },
         )?;
+
+        limits.check_gate_count(estimated_max_operations)?;
 
         // The maximum number of disjoint two-qubit operations per layer is
         // floor(qubits / 2).
-        let max_two_qubit_per_layer =
-            self.qubits / 2;
+        let max_two_qubit_per_layer = self.qubits / 2;
 
-        let estimated_max_two_qubit =
-            max_two_qubit_per_layer
-                .checked_mul(self.depth)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "floor(qubits / 2) × depth",
-                    },
-                )?;
-
-        limits.check_two_qubit_gates(
-            estimated_max_two_qubit,
+        let estimated_max_two_qubit = max_two_qubit_per_layer.checked_mul(self.depth).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "floor(qubits / 2) × depth",
+            },
         )?;
+
+        limits.check_two_qubit_gates(estimated_max_two_qubit)?;
 
         Ok(())
     }
@@ -1184,14 +1041,10 @@ impl RandomCircuitConfig {
 pub struct RandomCircuitConfigBuilder {
     qubits: usize,
     depth: usize,
-    single_qubit_gates:
-        Vec<RandomSingleQubitGate>,
-    two_qubit_gates:
-        Vec<RandomTwoQubitGate>,
-    layer_strategy:
-        RandomLayerStrategy,
-    pairing_strategy:
-        RandomPairingStrategy,
+    single_qubit_gates: Vec<RandomSingleQubitGate>,
+    two_qubit_gates: Vec<RandomTwoQubitGate>,
+    layer_strategy: RandomLayerStrategy,
+    pairing_strategy: RandomPairingStrategy,
     benchmark_id: String,
     experiment_id: String,
     case_id: Option<String>,
@@ -1203,50 +1056,35 @@ pub struct RandomCircuitConfigBuilder {
 impl RandomCircuitConfigBuilder {
     /// Replaces the single-qubit gate set.
     #[must_use]
-    pub fn single_qubit_gates(
-        mut self,
-        gates: Vec<RandomSingleQubitGate>,
-    ) -> Self {
+    pub fn single_qubit_gates(mut self, gates: Vec<RandomSingleQubitGate>) -> Self {
         self.single_qubit_gates = gates;
         self
     }
 
     /// Replaces the two-qubit gate set.
     #[must_use]
-    pub fn two_qubit_gates(
-        mut self,
-        gates: Vec<RandomTwoQubitGate>,
-    ) -> Self {
+    pub fn two_qubit_gates(mut self, gates: Vec<RandomTwoQubitGate>) -> Self {
         self.two_qubit_gates = gates;
         self
     }
 
     /// Sets the layer strategy.
     #[must_use]
-    pub fn layer_strategy(
-        mut self,
-        strategy: RandomLayerStrategy,
-    ) -> Self {
+    pub const fn layer_strategy(mut self, strategy: RandomLayerStrategy) -> Self {
         self.layer_strategy = strategy;
         self
     }
 
     /// Sets the logical-qubit pairing strategy.
     #[must_use]
-    pub fn pairing_strategy(
-        mut self,
-        strategy: RandomPairingStrategy,
-    ) -> Self {
+    pub const fn pairing_strategy(mut self, strategy: RandomPairingStrategy) -> Self {
         self.pairing_strategy = strategy;
         self
     }
 
     /// Sets the benchmark identifier.
     #[must_use]
-    pub fn benchmark_id<S>(
-        mut self,
-        value: S,
-    ) -> Self
+    pub fn benchmark_id<S>(mut self, value: S) -> Self
     where
         S: Into<String>,
     {
@@ -1256,10 +1094,7 @@ impl RandomCircuitConfigBuilder {
 
     /// Sets the experiment identifier.
     #[must_use]
-    pub fn experiment_id<S>(
-        mut self,
-        value: S,
-    ) -> Self
+    pub fn experiment_id<S>(mut self, value: S) -> Self
     where
         S: Into<String>,
     {
@@ -1269,10 +1104,7 @@ impl RandomCircuitConfigBuilder {
 
     /// Sets an optional case identifier.
     #[must_use]
-    pub fn case_id<S>(
-        mut self,
-        value: S,
-    ) -> Self
+    pub fn case_id<S>(mut self, value: S) -> Self
     where
         S: Into<String>,
     {
@@ -1282,83 +1114,61 @@ impl RandomCircuitConfigBuilder {
 
     /// Clears the case identifier.
     #[must_use]
-    pub fn without_case_id(
-        mut self,
-    ) -> Self {
+    pub fn without_case_id(mut self) -> Self {
         self.case_id = None;
         self
     }
 
     /// Sets the benchmark circuit role.
     #[must_use]
-    pub fn role(
-        mut self,
-        role: BenchmarkCircuitRole,
-    ) -> Self {
+    pub const fn role(mut self, role: BenchmarkCircuitRole) -> Self {
         self.role = role;
         self
     }
 
     /// Sets the root benchmark seed.
     #[must_use]
-    pub fn seed(
-        mut self,
-        seed: BenchmarkSeed,
-    ) -> Self {
+    pub const fn seed(mut self, seed: BenchmarkSeed) -> Self {
         self.seed = seed;
         self
     }
 
     /// Sets a root seed from a 64-bit value.
     #[must_use]
-    pub fn seed_u64(
-        mut self,
-        seed: u64,
-    ) -> Self {
+    pub const fn seed_u64(mut self, seed: u64) -> Self {
         self.seed = BenchmarkSeed::from_u64(seed);
         self
     }
 
     /// Marks the circuit as requiring an ideal reference distribution.
     #[must_use]
-    pub fn requires_ideal_reference(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requires_ideal_reference(mut self, required: bool) -> Self {
         self.requires_ideal_reference = required;
         self
     }
 
     /// Builds and validates the configuration.
-    pub fn build(
-        self,
-    ) -> Result<RandomCircuitConfig, RandomCircuitGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] when `validate` fails.
+    pub fn build(self) -> Result<RandomCircuitConfig, RandomCircuitGeneratorError> {
         let config = RandomCircuitConfig {
             qubits: self.qubits,
             depth: self.depth,
-            single_qubit_gates:
-                self.single_qubit_gates,
-            two_qubit_gates:
-                self.two_qubit_gates,
-            layer_strategy:
-                self.layer_strategy,
-            pairing_strategy:
-                self.pairing_strategy,
-            benchmark_id:
-                self.benchmark_id,
-            experiment_id:
-                self.experiment_id,
-            case_id:
-                self.case_id,
+            single_qubit_gates: self.single_qubit_gates,
+            two_qubit_gates: self.two_qubit_gates,
+            layer_strategy: self.layer_strategy,
+            pairing_strategy: self.pairing_strategy,
+            benchmark_id: self.benchmark_id,
+            experiment_id: self.experiment_id,
+            case_id: self.case_id,
             role: self.role,
             seed: self.seed,
-            requires_ideal_reference:
-                self.requires_ideal_reference,
+            requires_ideal_reference: self.requires_ideal_reference,
         };
 
-        config.validate(
-            &BenchmarkLimits::production(),
-        )?;
+        config.validate(&BenchmarkLimits::production())?;
 
         Ok(config)
     }
@@ -1399,9 +1209,7 @@ pub struct RandomCircuitGenerationSummary {
 impl RandomCircuitGenerationSummary {
     /// Returns whether the generated circuit contains entangling operations.
     #[must_use]
-    pub const fn contains_two_qubit_operations(
-        self,
-    ) -> bool {
+    pub const fn contains_two_qubit_operations(self) -> bool {
         self.two_qubit_operations != 0
     }
 }
@@ -1426,18 +1234,23 @@ impl RandomCircuitGenerator {
 
     /// Generates a canonical logical Quantum IR circuit using production
     /// benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] when the input violates this function's preconditions.
     pub fn generate_circuit(
         &self,
         config: &RandomCircuitConfig,
     ) -> Result<QuantumCircuit, RandomCircuitGeneratorError> {
-        self.generate_circuit_with_limits(
-            config,
-            BenchmarkLimits::production(),
-        )
+        self.generate_circuit_with_limits(config, BenchmarkLimits::production())
     }
 
     /// Generates a canonical logical Quantum IR circuit under an explicit
     /// benchmark resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] in these cases: arithmetic required for resource estimation overflowed; A Quantum IR circuit could not be constructed; or when `validate`, `check_gate_count`, `generate_layer` or `push` fails.
     pub fn generate_circuit_with_limits(
         &self,
         config: &RandomCircuitConfig,
@@ -1445,70 +1258,66 @@ impl RandomCircuitGenerator {
     ) -> Result<QuantumCircuit, RandomCircuitGeneratorError> {
         config.validate(&limits)?;
 
-        let estimated_operations =
-            config
-                .qubits
-                .checked_mul(config.depth)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation: "qubits × depth",
-                    },
-                )?;
-
-        limits.check_gate_count(
-            estimated_operations,
+        let estimated_operations = config.qubits.checked_mul(config.depth).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "qubits × depth",
+            },
         )?;
 
-        let mut operations =
-            Vec::with_capacity(estimated_operations);
+        limits.check_gate_count(estimated_operations)?;
 
-        let root_stream =
-            RandomStream::from_seed(config.seed);
+        let mut operations = Vec::with_capacity(estimated_operations);
+
+        let root_stream = RandomStream::from_seed(config.seed);
 
         for layer_index in 0..config.depth {
-            let layer_stream =
-                root_stream.fork(
-                    layer_index as u64,
-                );
+            let layer_stream = root_stream.fork(layer_index as u64);
 
-            self.generate_layer(
-                config,
-                layer_stream,
-                &mut operations,
-                limits,
-                layer_index,
-            )?;
+            self.generate_layer(config, layer_stream, &mut operations, limits, layer_index)?;
         }
 
-        limits.check_gate_count(
-            operations.len(),
-        )?;
+        limits.check_gate_count(operations.len())?;
 
-        QuantumCircuit::from_operations(
+        let construction =
+            |error: &dyn fmt::Display| RandomCircuitGeneratorError::CircuitConstruction {
+                message: error.to_string(),
+            };
+
+        let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(
+                RANDOM_CIRCUIT_GENERATOR_ALGORITHM_ID,
+                &format!("{config:?}"),
+            ),
             config.qubits,
             0,
-            operations,
         )
-        .map_err(|error| {
-            RandomCircuitGeneratorError::CircuitConstruction {
-                message: error.to_string(),
-            }
-        })
+        .map_err(|error| construction(&error))?;
+
+        for gate in operations {
+            circuit.push(gate).map_err(|error| construction(&error))?;
+        }
+
+        Ok(circuit)
     }
 
     /// Generates a complete benchmarking-layer circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] when the input violates this function's preconditions.
     pub fn generate(
         &self,
         config: &RandomCircuitConfig,
     ) -> Result<BenchmarkCircuit, RandomCircuitGeneratorError> {
-        self.generate_with_limits(
-            config,
-            BenchmarkLimits::production(),
-        )
+        self.generate_with_limits(config, BenchmarkLimits::production())
     }
 
     /// Generates a complete benchmarking-layer circuit under explicit
     /// resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] in these cases: benchmark metadata could not be constructed; the generated circuit could not be wrapped as a benchmark circuit; or when `validate`, `generate_circuit_with_limits` or `with_case_id` fails.
     pub fn generate_with_limits(
         &self,
         config: &RandomCircuitConfig,
@@ -1516,41 +1325,27 @@ impl RandomCircuitGenerator {
     ) -> Result<BenchmarkCircuit, RandomCircuitGeneratorError> {
         config.validate(&limits)?;
 
-        let circuit =
-            self.generate_circuit_with_limits(
-                config,
-                limits,
-            )?;
+        let circuit = self.generate_circuit_with_limits(config, limits)?;
 
-        let generation =
-            BenchmarkCircuitGeneration::new(
-                seed_to_u64(config.seed),
-                0,
-                RANDOM_CIRCUIT_GENERATOR_REVISION,
-            );
+        let generation = BenchmarkCircuitGeneration::new(
+            seed_to_u64(config.seed),
+            0,
+            RANDOM_CIRCUIT_GENERATOR_REVISION,
+        );
 
-        let descriptor =
-            BenchmarkCircuitDescriptor::with_case_id(
-                config.benchmark_id.clone(),
-                config.experiment_id.clone(),
-                config.case_id.clone(),
-                config.role,
-                generation,
-            )
-            .map_err(|error| {
-                RandomCircuitGeneratorError::BenchmarkMetadata {
-                    message: error.to_string(),
-                }
-            })?
-            .with_ideal_reference(
-                config.requires_ideal_reference,
-            );
-
-        BenchmarkCircuit::new(
-            circuit,
-            descriptor,
+        let descriptor = BenchmarkCircuitDescriptor::with_case_id(
+            config.benchmark_id.clone(),
+            config.experiment_id.clone(),
+            config.case_id.clone(),
+            config.role,
+            generation,
         )
-        .map_err(|error| {
+        .map_err(|error| RandomCircuitGeneratorError::BenchmarkMetadata {
+            message: error.to_string(),
+        })?
+        .with_ideal_reference(config.requires_ideal_reference);
+
+        BenchmarkCircuit::new(circuit, descriptor).map_err(|error| {
             RandomCircuitGeneratorError::BenchmarkCircuit {
                 message: error.to_string(),
             }
@@ -1559,41 +1354,31 @@ impl RandomCircuitGenerator {
 
     /// Generates a random benchmark circuit and returns its exact resource
     /// summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomCircuitGeneratorError`] when `generate` fails.
     pub fn generate_with_summary(
         &self,
         config: &RandomCircuitConfig,
-    ) -> Result<
-        (
-            BenchmarkCircuit,
-            RandomCircuitGenerationSummary,
-        ),
-        RandomCircuitGeneratorError,
-    > {
-        let benchmark_circuit =
-            self.generate(config)?;
+    ) -> Result<(BenchmarkCircuit, RandomCircuitGenerationSummary), RandomCircuitGeneratorError>
+    {
+        let benchmark_circuit = self.generate(config)?;
 
-        let resources =
-            benchmark_circuit.resources();
+        let resources = benchmark_circuit.resources();
 
-        let summary =
-            RandomCircuitGenerationSummary {
-                qubits: resources.qubits(),
-                requested_depth: config.depth,
-                operations: resources.operations(),
-                single_qubit_operations:
-                    resources.single_qubit_gates(),
-                two_qubit_operations:
-                    resources.two_qubit_gates(),
-                multi_qubit_operations:
-                    resources.multi_qubit_gates(),
-                layers: config.depth,
-                seed: config.seed,
-            };
+        let summary = RandomCircuitGenerationSummary {
+            qubits: resources.qubits(),
+            requested_depth: config.depth,
+            operations: resources.operations(),
+            single_qubit_operations: resources.single_qubit_gates(),
+            two_qubit_operations: resources.two_qubit_gates(),
+            multi_qubit_operations: resources.multi_qubit_gates(),
+            layers: config.depth,
+            seed: config.seed,
+        };
 
-        Ok((
-            benchmark_circuit,
-            summary,
-        ))
+        Ok((benchmark_circuit, summary))
     }
 
     // -------------------------------------------------------------------------
@@ -1601,60 +1386,38 @@ impl RandomCircuitGenerator {
     // -------------------------------------------------------------------------
 
     fn generate_layer(
-        &self,
+        self,
         config: &RandomCircuitConfig,
         mut stream: RandomStream,
         operations: &mut Vec<Gate>,
         limits: BenchmarkLimits,
         layer_index: usize,
     ) -> Result<(), RandomCircuitGeneratorError> {
-        let use_two_qubit_layer =
-            self.select_layer_kind(
-                config,
-                &mut stream,
-                layer_index,
-            )?;
+        let use_two_qubit_layer = self.select_layer_kind(config, &mut stream, layer_index)?;
 
-        if use_two_qubit_layer
-            && config.qubits >= 2
-        {
-            self.generate_two_qubit_layer(
-                config,
-                &mut stream,
-                operations,
-                limits,
-            )
+        if use_two_qubit_layer && config.qubits >= 2 {
+            self.generate_two_qubit_layer(config, &mut stream, operations, limits)
         } else {
-            self.generate_single_qubit_layer(
-                config,
-                &mut stream,
-                operations,
-                limits,
-            )
+            self.generate_single_qubit_layer(config, &mut stream, operations, limits)
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn select_layer_kind(
-        &self,
+        self,
         config: &RandomCircuitConfig,
         stream: &mut RandomStream,
         layer_index: usize,
     ) -> Result<bool, RandomCircuitGeneratorError> {
         match config.layer_strategy {
-            RandomLayerStrategy::SingleQubit => {
-                Ok(false)
-            }
+            RandomLayerStrategy::SingleQubit => Ok(false),
 
-            RandomLayerStrategy::TwoQubit => {
-                Ok(config.qubits >= 2)
-            }
+            RandomLayerStrategy::TwoQubit => Ok(config.qubits >= 2),
 
-            RandomLayerStrategy::Alternating => {
-                Ok(
-                    config.qubits >= 2
-                        && layer_index % 2 == 1,
-                )
-            }
+            RandomLayerStrategy::Alternating => Ok(config.qubits >= 2 && layer_index % 2 == 1),
 
             RandomLayerStrategy::Mixed {
                 two_qubit_layer_percent,
@@ -1671,72 +1434,45 @@ impl RandomCircuitGenerator {
                     return Ok(true);
                 }
 
-                let draw =
-                    stream.range_u64(0, 100)?;
+                let draw = stream.range_u64(0, 100)?;
 
-                Ok(
-                    draw
-                        < two_qubit_layer_percent as u64,
-                )
+                Ok(draw < u64::from(two_qubit_layer_percent))
             }
         }
     }
 
     fn generate_single_qubit_layer(
-        &self,
+        self,
         config: &RandomCircuitConfig,
         stream: &mut RandomStream,
         operations: &mut Vec<Gate>,
         limits: BenchmarkLimits,
     ) -> Result<(), RandomCircuitGeneratorError> {
-        let additional =
-            config.qubits;
+        let additional = config.qubits;
 
-        let new_length =
-            operations
-                .len()
-                .checked_add(additional)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "existing operations + single-qubit layer",
-                    },
-                )?;
-
-        limits.check_gate_count(
-            new_length,
+        let new_length = operations.len().checked_add(additional).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "existing operations + single-qubit layer",
+            },
         )?;
 
+        limits.check_gate_count(new_length)?;
+
         for qubit_index in 0..config.qubits {
-            let gate_family =
-                select_single_qubit_gate(
-                    stream,
-                    &config.single_qubit_gates,
-                )?;
+            let gate_family = select_single_qubit_gate(stream, &config.single_qubit_gates)?;
 
-            let parameters =
-                self.random_parameters_for_single_qubit_gate(
-                    gate_family,
-                    stream,
-                )?;
+            let parameters = self.random_parameters_for_single_qubit_gate(gate_family, stream)?;
 
-            let gate =
-                Gate::new(
-                    gate_family.gate_kind(),
-                    vec![
-                        QubitId::new(
-                            qubit_index,
-                        ),
-                    ],
-                    parameters,
-                    None,
-                    None,
-                )
-                .map_err(|error| {
-                    RandomCircuitGeneratorError::GateConstruction {
-                        message: error.to_string(),
-                    }
-                })?;
+            let gate = Gate::new(
+                gate_family.gate_kind(),
+                vec![QubitId::new(qubit_index)],
+                parameters,
+                None,
+                None,
+            )
+            .map_err(|error| RandomCircuitGeneratorError::GateConstruction {
+                message: error.to_string(),
+            })?;
 
             operations.push(gate);
         }
@@ -1745,128 +1481,77 @@ impl RandomCircuitGenerator {
     }
 
     fn generate_two_qubit_layer(
-        &self,
+        self,
         config: &RandomCircuitConfig,
         stream: &mut RandomStream,
         operations: &mut Vec<Gate>,
         limits: BenchmarkLimits,
     ) -> Result<(), RandomCircuitGeneratorError> {
-        let mut permutation =
-            match config.pairing_strategy {
-                RandomPairingStrategy::RandomDisjoint => {
-                    stream.permutation(config.qubits)?
-                }
+        let mut permutation = match config.pairing_strategy {
+            RandomPairingStrategy::RandomDisjoint => stream.permutation(config.qubits)?,
 
-                RandomPairingStrategy::Adjacent => {
-                    (0..config.qubits).collect()
-                }
-            };
+            RandomPairingStrategy::Adjacent => (0..config.qubits).collect(),
+        };
 
-        let pair_count =
-            config.qubits / 2;
+        let pair_count = config.qubits / 2;
 
-        let unpaired_count =
-            config.qubits % 2;
+        let unpaired_count = config.qubits % 2;
 
-        let required_operations =
-            pair_count
-                .checked_add(unpaired_count)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "two-qubit layer operation count",
-                    },
-                )?;
-
-        let new_length =
-            operations
-                .len()
-                .checked_add(required_operations)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "existing operations + two-qubit layer",
-                    },
-                )?;
-
-        limits.check_gate_count(
-            new_length,
+        let required_operations = pair_count.checked_add(unpaired_count).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "two-qubit layer operation count",
+            },
         )?;
 
-        let existing_two_qubit =
-            count_two_qubit_operations(
-                operations,
-            );
-
-        let new_two_qubit =
-            existing_two_qubit
-                .checked_add(pair_count)
-                .ok_or(
-                    RandomCircuitGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "existing two-qubit operations + layer",
-                    },
-                )?;
-
-        limits.check_two_qubit_gates(
-            new_two_qubit,
+        let new_length = operations.len().checked_add(required_operations).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "existing operations + two-qubit layer",
+            },
         )?;
+
+        limits.check_gate_count(new_length)?;
+
+        let existing_two_qubit = count_two_qubit_operations(operations);
+
+        let new_two_qubit = existing_two_qubit.checked_add(pair_count).ok_or(
+            RandomCircuitGeneratorError::ArithmeticOverflow {
+                operation: "existing two-qubit operations + layer",
+            },
+        )?;
+
+        limits.check_two_qubit_gates(new_two_qubit)?;
 
         for pair_index in 0..pair_count {
-            let first_index =
-                pair_index
-                    .checked_mul(2)
-                    .ok_or(
-                        RandomCircuitGeneratorError::ArithmeticOverflow {
-                            operation:
-                                "pair index × 2",
-                        },
-                    )?;
+            let first_index = pair_index.checked_mul(2).ok_or(
+                RandomCircuitGeneratorError::ArithmeticOverflow {
+                    operation: "pair index × 2",
+                },
+            )?;
 
-            let second_index =
-                first_index
-                    .checked_add(1)
-                    .ok_or(
-                        RandomCircuitGeneratorError::ArithmeticOverflow {
-                            operation:
-                                "pair first index + 1",
-                        },
-                    )?;
+            let second_index = first_index.checked_add(1).ok_or(
+                RandomCircuitGeneratorError::ArithmeticOverflow {
+                    operation: "pair first index + 1",
+                },
+            )?;
 
-            let first =
-                permutation[first_index];
+            let first = permutation[first_index];
 
-            let second =
-                permutation[second_index];
+            let second = permutation[second_index];
 
-            let gate_family =
-                select_two_qubit_gate(
-                    stream,
-                    &config.two_qubit_gates,
-                )?;
+            let gate_family = select_two_qubit_gate(stream, &config.two_qubit_gates)?;
 
-            let parameters =
-                self.random_parameters_for_two_qubit_gate(
-                    gate_family,
-                    stream,
-                )?;
+            let parameters = self.random_parameters_for_two_qubit_gate(gate_family, stream)?;
 
-            let gate =
-                Gate::new(
-                    gate_family.gate_kind(),
-                    vec![
-                        QubitId::new(first),
-                        QubitId::new(second),
-                    ],
-                    parameters,
-                    None,
-                    None,
-                )
-                .map_err(|error| {
-                    RandomCircuitGeneratorError::GateConstruction {
-                        message: error.to_string(),
-                    }
-                })?;
+            let gate = Gate::new(
+                gate_family.gate_kind(),
+                vec![QubitId::new(first), QubitId::new(second)],
+                parameters,
+                None,
+                None,
+            )
+            .map_err(|error| RandomCircuitGeneratorError::GateConstruction {
+                message: error.to_string(),
+            })?;
 
             operations.push(gate);
         }
@@ -1879,41 +1564,25 @@ impl RandomCircuitGenerator {
             let unpaired =
                 permutation
                     .pop()
-                    .ok_or(
-                        RandomCircuitGeneratorError::InvalidConfiguration {
-                            field: "qubits",
-                            reason:
-                                "internal pairing state unexpectedly became empty",
-                        },
-                    )?;
+                    .ok_or(RandomCircuitGeneratorError::InvalidConfiguration {
+                        field: "qubits",
+                        reason: "internal pairing state unexpectedly became empty",
+                    })?;
 
-            let gate_family =
-                select_single_qubit_gate(
-                    stream,
-                    &config.single_qubit_gates,
-                )?;
+            let gate_family = select_single_qubit_gate(stream, &config.single_qubit_gates)?;
 
-            let parameters =
-                self.random_parameters_for_single_qubit_gate(
-                    gate_family,
-                    stream,
-                )?;
+            let parameters = self.random_parameters_for_single_qubit_gate(gate_family, stream)?;
 
-            let gate =
-                Gate::new(
-                    gate_family.gate_kind(),
-                    vec![
-                        QubitId::new(unpaired),
-                    ],
-                    parameters,
-                    None,
-                    None,
-                )
-                .map_err(|error| {
-                    RandomCircuitGeneratorError::GateConstruction {
-                        message: error.to_string(),
-                    }
-                })?;
+            let gate = Gate::new(
+                gate_family.gate_kind(),
+                vec![QubitId::new(unpaired)],
+                parameters,
+                None,
+                None,
+            )
+            .map_err(|error| RandomCircuitGeneratorError::GateConstruction {
+                message: error.to_string(),
+            })?;
 
             operations.push(gate);
         }
@@ -1925,8 +1594,12 @@ impl RandomCircuitGenerator {
     // Parameter generation
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn random_parameters_for_single_qubit_gate(
-        &self,
+        self,
         gate: RandomSingleQubitGate,
         stream: &mut RandomStream,
     ) -> Result<Vec<Parameter>, RandomCircuitGeneratorError> {
@@ -1935,51 +1608,34 @@ impl RandomCircuitGenerator {
             | RandomSingleQubitGate::RY
             | RandomSingleQubitGate::RZ
             | RandomSingleQubitGate::Phase
-            | RandomSingleQubitGate::U1 => {
-                Ok(
-                    vec![
-                        random_parameter(stream)?,
-                    ],
-                )
-            }
+            | RandomSingleQubitGate::U1 => Ok(vec![random_parameter(stream)?]),
 
             RandomSingleQubitGate::U2 => {
-                Ok(
-                    vec![
-                        random_parameter(stream)?,
-                        random_parameter(stream)?,
-                    ],
-                )
+                Ok(vec![random_parameter(stream)?, random_parameter(stream)?])
             }
 
-            RandomSingleQubitGate::U3 => {
-                Ok(
-                    vec![
-                        random_parameter(stream)?,
-                        random_parameter(stream)?,
-                        random_parameter(stream)?,
-                    ],
-                )
-            }
+            RandomSingleQubitGate::U3 => Ok(vec![
+                random_parameter(stream)?,
+                random_parameter(stream)?,
+                random_parameter(stream)?,
+            ]),
 
             _ => Ok(Vec::new()),
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn random_parameters_for_two_qubit_gate(
-        &self,
+        self,
         gate: RandomTwoQubitGate,
         stream: &mut RandomStream,
     ) -> Result<Vec<Parameter>, RandomCircuitGeneratorError> {
         match gate {
-            RandomTwoQubitGate::CRX
-            | RandomTwoQubitGate::CRY
-            | RandomTwoQubitGate::CRZ => {
-                Ok(
-                    vec![
-                        random_parameter(stream)?,
-                    ],
-                )
+            RandomTwoQubitGate::CRX | RandomTwoQubitGate::CRY | RandomTwoQubitGate::CRZ => {
+                Ok(vec![random_parameter(stream)?])
             }
 
             _ => Ok(Vec::new()),
@@ -2011,70 +1667,51 @@ fn select_two_qubit_gate(
         .map_err(RandomCircuitGeneratorError::Random)
 }
 
-fn random_parameter(
-    stream: &mut RandomStream,
-) -> Result<Parameter, RandomCircuitGeneratorError> {
-    let angle =
-        stream.next_f64()? * TWO_PI;
+fn random_parameter(stream: &mut RandomStream) -> Result<Parameter, RandomCircuitGeneratorError> {
+    let angle = stream.next_f64()? * TWO_PI;
 
-    Parameter::constant(angle).map_err(|error| {
-        RandomCircuitGeneratorError::GateConstruction {
-            message: error.to_string(),
-        }
+    Parameter::constant(angle).map_err(|error| RandomCircuitGeneratorError::GateConstruction {
+        message: error.to_string(),
     })
 }
 
-fn count_two_qubit_operations(
-    operations: &[Gate],
-) -> usize {
+fn count_two_qubit_operations(operations: &[Gate]) -> usize {
     operations
         .iter()
-        .filter(|operation| {
-            operation.qubits().len() == 2
-        })
+        .filter(|operation| operation.qubits().len() == 2)
         .count()
 }
 
-fn seed_to_u64(
-    seed: BenchmarkSeed,
-) -> u64 {
+const fn seed_to_u64(seed: BenchmarkSeed) -> u64 {
     let words = seed.words();
 
     // The BenchmarkCircuitGeneration contract stores a u64 seed. The complete
     // 256-bit seed remains the authoritative generator identity in the
     // configuration/provenance layer; this value is a stable compact
     // representation for the current benchmark-circuit metadata contract.
-    words[0]
-        ^ words[1].rotate_left(13)
-        ^ words[2].rotate_left(29)
-        ^ words[3].rotate_left(47)
+    words[0] ^ words[1].rotate_left(13) ^ words[2].rotate_left(29) ^ words[3].rotate_left(47)
 }
 
 // =============================================================================
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
+const fn validate_identifier(
     field: &'static str,
     value: &str,
 ) -> Result<(), RandomCircuitGeneratorError> {
     if value.is_empty() {
-        return Err(
-            RandomCircuitGeneratorError::InvalidConfiguration {
-                field,
-                reason: "must not be empty",
-            },
-        );
+        return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+            field,
+            reason: "must not be empty",
+        });
     }
 
     if value.len() > MAX_IDENTIFIER_LENGTH {
-        return Err(
-            RandomCircuitGeneratorError::InvalidConfiguration {
-                field,
-                reason:
-                    "exceeds the maximum identifier length",
-            },
-        );
+        return Err(RandomCircuitGeneratorError::InvalidConfiguration {
+            field,
+            reason: "exceeds the maximum identifier length",
+        });
     }
 
     Ok(())
@@ -2085,40 +1722,38 @@ fn validate_identifier(
 // =============================================================================
 
 /// Generates a random logical Quantum IR circuit using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`RandomCircuitGeneratorError`] when `build` fails.
 pub fn generate_random_circuit(
     qubits: usize,
     depth: usize,
     seed: BenchmarkSeed,
 ) -> Result<QuantumCircuit, RandomCircuitGeneratorError> {
-    let config =
-        RandomCircuitConfig::builder(
-            qubits,
-            depth,
-        )
+    let config = RandomCircuitConfig::builder(qubits, depth)
         .seed(seed)
         .build()?;
 
-    RandomCircuitGenerator::new()
-        .generate_circuit(&config)
+    RandomCircuitGenerator::new().generate_circuit(&config)
 }
 
 /// Generates a random benchmarking circuit using production defaults.
+///
+/// # Errors
+///
+/// Returns a [`RandomCircuitGeneratorError`] when `build` fails.
 pub fn generate_random_benchmark_circuit(
     qubits: usize,
     depth: usize,
     seed: BenchmarkSeed,
 ) -> Result<BenchmarkCircuit, RandomCircuitGeneratorError> {
-    let config =
-        RandomCircuitConfig::builder(
-            qubits,
-            depth,
-        )
+    let config = RandomCircuitConfig::builder(qubits, depth)
         .seed(seed)
         .requires_ideal_reference(true)
         .build()?;
 
-    RandomCircuitGenerator::new()
-        .generate(&config)
+    RandomCircuitGenerator::new().generate(&config)
 }
 
 // =============================================================================
@@ -2128,218 +1763,140 @@ pub fn generate_random_benchmark_circuit(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::generators::random::RANDOM_ALGORITHM_ID;
 
-    fn test_config(
-        qubits: usize,
-        depth: usize,
-        seed: u64,
-    ) -> RandomCircuitConfig {
-        RandomCircuitConfig::builder(
-            qubits,
-            depth,
-        )
-        .benchmark_id("test.random")
-        .experiment_id("random-circuits")
-        .seed_u64(seed)
-        .build()
-        .expect("test configuration must be valid")
+    fn test_config(qubits: usize, depth: usize, seed: u64) -> RandomCircuitConfig {
+        RandomCircuitConfig::builder(qubits, depth)
+            .benchmark_id("test.random")
+            .experiment_id("random-circuits")
+            .seed_u64(seed)
+            .build()
+            .expect("test configuration must be valid")
     }
 
     #[test]
     fn identical_seed_and_configuration_are_reproducible() {
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let config =
-            test_config(8, 12, 42);
+        let config = test_config(8, 12, 42);
 
-        let first =
-            generator
-                .generate_circuit(&config)
-                .expect("first generation must succeed");
+        let first = generator
+            .generate_circuit(&config)
+            .expect("first generation must succeed");
 
-        let second =
-            generator
-                .generate_circuit(&config)
-                .expect("second generation must succeed");
+        let second = generator
+            .generate_circuit(&config)
+            .expect("second generation must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn different_seeds_produce_different_circuits() {
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let first_config =
-            test_config(8, 12, 42);
+        let first_config = test_config(8, 12, 42);
 
-        let second_config =
-            test_config(8, 12, 43);
+        let second_config = test_config(8, 12, 43);
 
-        let first =
-            generator
-                .generate_circuit(&first_config)
-                .expect("first generation must succeed");
+        let first = generator
+            .generate_circuit(&first_config)
+            .expect("first generation must succeed");
 
-        let second =
-            generator
-                .generate_circuit(&second_config)
-                .expect("second generation must succeed");
+        let second = generator
+            .generate_circuit(&second_config)
+            .expect("second generation must succeed");
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn generated_circuit_is_canonically_valid() {
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let config =
-            test_config(12, 20, 1234);
+        let config = test_config(12, 20, 1234);
 
-        let circuit =
-            generator
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = generator
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        assert!(
-            crate::quantum::ir::validate_circuit(
-                &circuit
-            )
-            .is_ok()
-        );
+        assert!(crate::quantum::ir::validation::validate_circuit(&circuit).is_ok());
     }
 
     #[test]
     fn generated_benchmark_circuit_is_reproducible() {
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let config =
-            test_config(6, 10, 99);
+        let config = test_config(6, 10, 99);
 
-        let first =
-            generator
-                .generate(&config)
-                .expect("first generation must succeed");
+        let first = generator
+            .generate(&config)
+            .expect("first generation must succeed");
 
-        let second =
-            generator
-                .generate(&config)
-                .expect("second generation must succeed");
+        let second = generator
+            .generate(&config)
+            .expect("second generation must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn single_qubit_strategy_contains_only_single_qubit_operations() {
-        let config =
-            RandomCircuitConfig::builder(
-                8,
-                6,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::SingleQubit,
-            )
+        let config = RandomCircuitConfig::builder(8, 6)
+            .layer_strategy(RandomLayerStrategy::SingleQubit)
             .seed_u64(7)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        assert!(
-            circuit
-                .operations()
-                .iter()
-                .all(|gate| gate.qubits().len() == 1)
-        );
+        assert!(circuit.operations().all(|gate| gate.qubits().len() == 1));
     }
 
     #[test]
     fn two_qubit_layers_are_disjoint() {
-        let config =
-            RandomCircuitConfig::builder(
-                9,
-                8,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
+        let config = RandomCircuitConfig::builder(9, 8)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
             .seed_u64(123)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
         for gate in circuit.operations() {
-            assert!(
-                gate.qubits().len() == 1
-                    || gate.qubits().len() == 2
-            );
+            assert!(gate.qubits().len() == 1 || gate.qubits().len() == 2);
         }
     }
 
     #[test]
     fn odd_width_keeps_unpaired_qubit_active() {
-        let config =
-            RandomCircuitConfig::builder(
-                5,
-                4,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
-            .pairing_strategy(
-                RandomPairingStrategy::Adjacent,
-            )
+        let config = RandomCircuitConfig::builder(5, 4)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
+            .pairing_strategy(RandomPairingStrategy::Adjacent)
             .seed_u64(10)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        let operations =
-            circuit.operations();
+        let operations = circuit.operations();
 
         // Each two-qubit layer contains two 2Q operations and one 1Q
         // operation for the odd-width remainder.
-        assert_eq!(
-            operations.len(),
-            12
-        );
+        assert_eq!(operations.len(), 12);
     }
 
     #[test]
     fn parameterized_gate_sets_generate_finite_parameters() {
-        let config =
-            RandomCircuitConfig::builder(
-                4,
-                6,
-            )
+        let config = RandomCircuitConfig::builder(4, 6)
             .single_qubit_gates(vec![
                 RandomSingleQubitGate::RX,
                 RandomSingleQubitGate::RY,
@@ -2352,30 +1909,24 @@ mod tests {
                 RandomTwoQubitGate::CRY,
                 RandomTwoQubitGate::CRZ,
             ])
-            .layer_strategy(
-                RandomLayerStrategy::Alternating,
-            )
-            .seed_u64(123456)
+            .layer_strategy(RandomLayerStrategy::Alternating)
+            .seed_u64(123_456)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        for gate in circuit.operations() {
+        for gate in circuit
+            .operations()
+            .filter_map(|operation| operation.as_gate())
+        {
             for parameter in gate.parameters() {
-                if let Parameter::Constant(value) =
-                    parameter
-                {
+                if let Parameter::Constant(value) = parameter {
                     assert!(value.is_finite());
-                    assert!(
-                        *value >= 0.0
-                    );
-                    assert!(
-                        *value < TWO_PI
-                    );
+                    assert!(*value >= 0.0);
+                    assert!(*value < TWO_PI);
                 }
             }
         }
@@ -2383,321 +1934,186 @@ mod tests {
 
     #[test]
     fn mixed_zero_percent_never_selects_two_qubit_layers() {
-        let config =
-            RandomCircuitConfig::builder(
-                8,
-                20,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::Mixed {
-                    two_qubit_layer_percent: 0,
-                },
-            )
+        let config = RandomCircuitConfig::builder(8, 20)
+            .layer_strategy(RandomLayerStrategy::Mixed {
+                two_qubit_layer_percent: 0,
+            })
             .seed_u64(55)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        assert!(
-            circuit
-                .operations()
-                .iter()
-                .all(|gate| gate.qubits().len() == 1)
-        );
+        assert!(circuit.operations().all(|gate| gate.qubits().len() == 1));
     }
 
     #[test]
     fn mixed_one_hundred_percent_selects_two_qubit_layers_when_possible() {
-        let config =
-            RandomCircuitConfig::builder(
-                8,
-                20,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::Mixed {
-                    two_qubit_layer_percent: 100,
-                },
-            )
+        let config = RandomCircuitConfig::builder(8, 20)
+            .layer_strategy(RandomLayerStrategy::Mixed {
+                two_qubit_layer_percent: 100,
+            })
             .seed_u64(55)
             .build()
             .expect("configuration must be valid");
 
-        let circuit =
-            RandomCircuitGenerator::new()
-                .generate_circuit(&config)
-                .expect("generation must succeed");
+        let circuit = RandomCircuitGenerator::new()
+            .generate_circuit(&config)
+            .expect("generation must succeed");
 
-        assert!(
-            circuit
-                .operations()
-                .iter()
-                .any(|gate| gate.qubits().len() == 2)
-        );
+        assert!(circuit.operations().any(|gate| gate.qubits().len() == 2));
     }
 
     #[test]
     fn zero_qubits_are_rejected() {
-        let result =
-            RandomCircuitConfig::builder(
-                0,
-                4,
-            )
-            .build();
+        let result = RandomCircuitConfig::builder(0, 4).build();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn zero_depth_is_rejected() {
-        let result =
-            RandomCircuitConfig::builder(
-                4,
-                0,
-            )
-            .build();
+        let result = RandomCircuitConfig::builder(4, 0).build();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn empty_single_qubit_gate_set_is_rejected() {
-        let result =
-            RandomCircuitConfig::builder(
-                4,
-                4,
-            )
+        let result = RandomCircuitConfig::builder(4, 4)
             .single_qubit_gates(Vec::new())
             .build();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn empty_two_qubit_gate_set_is_rejected_when_needed() {
-        let result =
-            RandomCircuitConfig::builder(
-                4,
-                4,
-            )
+        let result = RandomCircuitConfig::builder(4, 4)
             .two_qubit_gates(Vec::new())
             .build();
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn adjacent_pairing_is_seed_independent_for_pair_structure() {
-        let first_config =
-            RandomCircuitConfig::builder(
-                6,
-                2,
-            )
-            .pairing_strategy(
-                RandomPairingStrategy::Adjacent,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
+        let first_config = RandomCircuitConfig::builder(6, 2)
+            .pairing_strategy(RandomPairingStrategy::Adjacent)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
             .seed_u64(1)
             .build()
             .expect("configuration must be valid");
 
-        let second_config =
-            RandomCircuitConfig::builder(
-                6,
-                2,
-            )
-            .pairing_strategy(
-                RandomPairingStrategy::Adjacent,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
+        let second_config = RandomCircuitConfig::builder(6, 2)
+            .pairing_strategy(RandomPairingStrategy::Adjacent)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
             .seed_u64(2)
             .build()
             .expect("configuration must be valid");
 
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let first =
-            generator
-                .generate_circuit(&first_config)
-                .expect("generation must succeed");
+        let first = generator
+            .generate_circuit(&first_config)
+            .expect("generation must succeed");
 
-        let second =
-            generator
-                .generate_circuit(&second_config)
-                .expect("generation must succeed");
+        let second = generator
+            .generate_circuit(&second_config)
+            .expect("generation must succeed");
 
-        let first_pairs =
-            first
-                .operations()
-                .iter()
-                .filter_map(|gate| {
-                    if gate.qubits().len() == 2 {
-                        Some((
-                            gate.qubits()[0],
-                            gate.qubits()[1],
-                        ))
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>();
+        let first_pairs = first
+            .operations()
+            .filter_map(|gate| {
+                if gate.qubits().len() == 2 {
+                    Some((gate.qubits()[0], gate.qubits()[1]))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
 
-        let second_pairs =
-            second
-                .operations()
-                .iter()
-                .filter_map(|gate| {
-                    if gate.qubits().len() == 2 {
-                        Some((
-                            gate.qubits()[0],
-                            gate.qubits()[1],
-                        ))
-                    } else {
-                        None
-                    }
-                })
-                .collect::<Vec<_>>();
+        let second_pairs = second
+            .operations()
+            .filter_map(|gate| {
+                if gate.qubits().len() == 2 {
+                    Some((gate.qubits()[0], gate.qubits()[1]))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
 
-        assert_eq!(
-            first_pairs,
-            second_pairs
-        );
+        assert_eq!(first_pairs, second_pairs);
     }
 
     #[test]
     fn random_disjoint_pairing_can_change_pair_structure() {
-        let first_config =
-            RandomCircuitConfig::builder(
-                8,
-                4,
-            )
-            .pairing_strategy(
-                RandomPairingStrategy::RandomDisjoint,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
+        let first_config = RandomCircuitConfig::builder(8, 4)
+            .pairing_strategy(RandomPairingStrategy::RandomDisjoint)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
             .seed_u64(1)
             .build()
             .expect("configuration must be valid");
 
-        let second_config =
-            RandomCircuitConfig::builder(
-                8,
-                4,
-            )
-            .pairing_strategy(
-                RandomPairingStrategy::RandomDisjoint,
-            )
-            .layer_strategy(
-                RandomLayerStrategy::TwoQubit,
-            )
+        let second_config = RandomCircuitConfig::builder(8, 4)
+            .pairing_strategy(RandomPairingStrategy::RandomDisjoint)
+            .layer_strategy(RandomLayerStrategy::TwoQubit)
             .seed_u64(2)
             .build()
             .expect("configuration must be valid");
 
-        let generator =
-            RandomCircuitGenerator::new();
+        let generator = RandomCircuitGenerator::new();
 
-        let first =
-            generator
-                .generate_circuit(&first_config)
-                .expect("generation must succeed");
+        let first = generator
+            .generate_circuit(&first_config)
+            .expect("generation must succeed");
 
-        let second =
-            generator
-                .generate_circuit(&second_config)
-                .expect("generation must succeed");
+        let second = generator
+            .generate_circuit(&second_config)
+            .expect("generation must succeed");
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn default_seed_is_reproducible() {
-        let first =
-            generate_random_circuit(
-                4,
-                4,
-                BenchmarkSeed::from_u64(0),
-            )
+        let first = generate_random_circuit(4, 4, BenchmarkSeed::from_u64(0))
             .expect("generation must succeed");
 
-        let second =
-            generate_random_circuit(
-                4,
-                4,
-                BenchmarkSeed::from_u64(0),
-            )
+        let second = generate_random_circuit(4, 4, BenchmarkSeed::from_u64(0))
             .expect("generation must succeed");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn production_limits_are_checked_before_generation() {
-        let limits =
-            BenchmarkLimits {
-                max_qubits: 2,
-                ..BenchmarkLimits::production()
-            };
+        let limits = BenchmarkLimits {
+            max_qubits: 2,
+            ..BenchmarkLimits::production()
+        };
 
-        let config =
-            RandomCircuitConfig::builder(
-                3,
-                10,
-            )
+        let config = RandomCircuitConfig::builder(3, 10)
             .build()
             .expect("configuration is valid against production defaults");
 
-        let result =
-            RandomCircuitGenerator::new()
-                .generate_circuit_with_limits(
-                    &config,
-                    limits,
-                );
+        let result = RandomCircuitGenerator::new().generate_circuit_with_limits(&config, limits);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn generator_metadata_identifiers_are_stable() {
-        assert_eq!(
-            RANDOM_CIRCUIT_GENERATOR_REVISION,
-            1
-        );
+        assert_eq!(RANDOM_CIRCUIT_GENERATOR_REVISION, 1);
 
         assert_eq!(
             RANDOM_CIRCUIT_GENERATOR_ALGORITHM_ID,
             "zamani.benchmarking.random-circuits.v1"
         );
 
-        assert_eq!(
-            RANDOM_ALGORITHM_ID,
-            "splitmix64-zamani-v1"
-        );
+        assert_eq!(RANDOM_ALGORITHM_ID, "splitmix64-zamani-v1");
     }
 }

@@ -22,7 +22,9 @@
 //!
 //! `u` lies in `[0, 1]` for a physical channel:
 //!
-//!     u = 1
+//! ```text
+//! u = 1
+//! ```
 //!
 //! corresponds to purely unitary/coherent noise,
 //! while smaller values indicate increasing irreversible/stochastic
@@ -247,11 +249,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::benchmarking::statistics::regression::{
-    RegressionConfig,
-    RegressionEngine,
-    RegressionError,
-    RegressionFit,
-    RegressionObservation,
+    RegressionConfig, RegressionEngine, RegressionError, RegressionFit, RegressionObservation,
 };
 
 // =============================================================================
@@ -279,12 +277,10 @@ pub const PURITY_RB_RESULT_SCHEMA_VERSION: u32 = 1;
 pub const PURITY_RB_PROTOCOL_VERSION: u32 = 1;
 
 /// Stable purity-estimation algorithm identifier.
-pub const PURITY_ESTIMATOR_VERSION: &str =
-    "zamani.purity.pauli_shifted.v1";
+pub const PURITY_ESTIMATOR_VERSION: &str = "zamani.purity.pauli_shifted.v1";
 
 /// Stable analysis algorithm identifier.
-pub const PURITY_RB_ANALYSIS_VERSION: &str =
-    "zamani.purity_rb.analysis.v1";
+pub const PURITY_RB_ANALYSIS_VERSION: &str = "zamani.purity_rb.analysis.v1";
 
 /// Default maximum sequence length.
 ///
@@ -315,6 +311,10 @@ pub const DEFAULT_MIN_SHOTS_PER_SEQUENCE: usize = 100;
 const UNIT_INTERVAL_EPSILON: f64 = 1.0e-12;
 
 /// Numerical tolerance for normalized sequence lengths.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const INTEGER_TOLERANCE: f64 = 1.0e-12;
 
 // =============================================================================
@@ -322,52 +322,34 @@ const INTEGER_TOLERANCE: f64 = 1.0e-12;
 // =============================================================================
 
 /// Errors produced by the Purity RB protocol.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PurityRbError {
     /// No qubits were supplied.
     InvalidQubitCount,
 
     /// The requested qubit dimension could not be represented safely.
-    DimensionOverflow {
-        qubits: usize,
-    },
+    DimensionOverflow { qubits: usize },
 
     /// A sequence length was zero.
-    InvalidSequenceLength {
-        length: usize,
-    },
+    InvalidSequenceLength { length: usize },
 
     /// A sequence length exceeds the protocol safety limit.
-    SequenceLengthTooLarge {
-        length: usize,
-        maximum: usize,
-    },
+    SequenceLengthTooLarge { length: usize, maximum: usize },
 
     /// Sequence lengths contain duplicates.
-    DuplicateSequenceLength {
-        length: usize,
-    },
+    DuplicateSequenceLength { length: usize },
 
     /// Too few distinct sequence lengths were supplied.
-    InsufficientSequenceLengths {
-        actual: usize,
-        minimum: usize,
-    },
+    InsufficientSequenceLengths { actual: usize, minimum: usize },
 
     /// Too many sequences were requested for one length.
-    TooManySequences {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManySequences { requested: usize, maximum: usize },
 
     /// Zero sequences were requested.
     InvalidSequenceCount,
 
     /// Too many shots were requested.
-    TooManyShots {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManyShots { requested: usize, maximum: usize },
 
     /// Zero shots were requested.
     InvalidShotCount,
@@ -376,51 +358,32 @@ pub enum PurityRbError {
     WorkloadOverflow,
 
     /// A confidence level is invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// A decay exponent is invalid.
-    InvalidDecayExponent {
-        length: usize,
-    },
+    InvalidDecayExponent { length: usize },
 
     /// A purity value is not finite.
-    NonFinitePurity {
-        value: f64,
-    },
+    NonFinitePurity { value: f64 },
 
     /// A shifted purity is outside its physical interval by more than the
     /// accepted numerical tolerance.
-    InvalidShiftedPurity {
-        value: f64,
-    },
+    InvalidShiftedPurity { value: f64 },
 
     /// A raw purity is outside the physical interval.
-    InvalidRawPurity {
-        value: f64,
-    },
+    InvalidRawPurity { value: f64 },
 
     /// A Pauli expectation is not finite.
-    NonFinitePauliExpectation {
-        index: usize,
-        value: f64,
-    },
+    NonFinitePauliExpectation { index: usize, value: f64 },
 
     /// A Pauli expectation lies outside `[-1, 1]`.
-    InvalidPauliExpectation {
-        index: usize,
-        value: f64,
-    },
+    InvalidPauliExpectation { index: usize, value: f64 },
 
     /// No Pauli observables were supplied.
     EmptyPauliExpectations,
 
     /// A Pauli expectation variance is invalid.
-    InvalidPauliVariance {
-        index: usize,
-        value: f64,
-    },
+    InvalidPauliVariance { index: usize, value: f64 },
 
     /// A sequence observation has invalid identity information.
     InvalidSequenceIdentity,
@@ -432,9 +395,7 @@ pub enum PurityRbError {
     Regression(RegressionError),
 
     /// The fitted unitarity is outside the physical interval.
-    InvalidFittedUnitarity {
-        value: f64,
-    },
+    InvalidFittedUnitarity { value: f64 },
 
     /// The fitted result is numerically unusable.
     InvalidFit,
@@ -443,12 +404,14 @@ pub enum PurityRbError {
     InvalidRegressionConfiguration,
 
     /// An internal numerical calculation failed.
-    NumericalFailure {
-        operation: &'static str,
-    },
+    NumericalFailure { operation: &'static str },
 }
 
 impl fmt::Display for PurityRbError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidQubitCount => {
@@ -493,10 +456,7 @@ impl fmt::Display for PurityRbError {
                 )
             }
 
-            Self::TooManySequences {
-                requested,
-                maximum,
-            } => {
+            Self::TooManySequences { requested, maximum } => {
                 write!(
                     formatter,
                     "Purity RB requests {requested} sequences per length; \
@@ -511,10 +471,7 @@ impl fmt::Display for PurityRbError {
                 )
             }
 
-            Self::TooManyShots {
-                requested,
-                maximum,
-            } => {
+            Self::TooManyShots { requested, maximum } => {
                 write!(
                     formatter,
                     "Purity RB requests {requested} shots per sequence; \
@@ -530,17 +487,11 @@ impl fmt::Display for PurityRbError {
             }
 
             Self::WorkloadOverflow => {
-                write!(
-                    formatter,
-                    "Purity RB workload size calculation overflowed"
-                )
+                write!(formatter, "Purity RB workload size calculation overflowed")
             }
 
             Self::InvalidConfidenceLevel { value } => {
-                write!(
-                    formatter,
-                    "invalid Purity RB confidence level: {value}"
-                )
+                write!(formatter, "invalid Purity RB confidence level: {value}")
             }
 
             Self::InvalidDecayExponent { length } => {
@@ -601,10 +552,7 @@ impl fmt::Display for PurityRbError {
             }
 
             Self::InvalidSequenceIdentity => {
-                write!(
-                    formatter,
-                    "Purity RB sequence identity must not be empty"
-                )
+                write!(formatter, "Purity RB sequence identity must not be empty")
             }
 
             Self::EmptySequenceObservation => {
@@ -626,24 +574,15 @@ impl fmt::Display for PurityRbError {
             }
 
             Self::InvalidFit => {
-                write!(
-                    formatter,
-                    "Purity RB produced a numerically unusable fit"
-                )
+                write!(formatter, "Purity RB produced a numerically unusable fit")
             }
 
             Self::InvalidRegressionConfiguration => {
-                write!(
-                    formatter,
-                    "Purity RB regression configuration is invalid"
-                )
+                write!(formatter, "Purity RB regression configuration is invalid")
             }
 
             Self::NumericalFailure { operation } => {
-                write!(
-                    formatter,
-                    "Purity RB numerical failure during {operation}"
-                )
+                write!(formatter, "Purity RB numerical failure during {operation}")
             }
         }
     }
@@ -665,37 +604,42 @@ pub type PurityRbResult<T> = Result<T, PurityRbError>;
 // =============================================================================
 
 /// Defines which exponent is supplied to the decay model.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum DecayExponentConvention {
     /// Fit:
     ///
-    ///     y(m) = A * u^m + B
+    /// ```text
+    /// y(m) = A * u^m + B
+    /// ```
     SequenceLength,
 
     /// Fit the conventional RB-style model:
     ///
-    ///     y(m) = A * u^(m - 1) + B
+    /// ```text
+    /// y(m) = A * u^(m - 1) + B
+    /// ```
     ///
     /// This is the default for compatibility with the conventional unitarity
     /// RB formulation.
+    #[default]
     SequenceLengthMinusOne,
-}
-
-impl Default for DecayExponentConvention {
-    fn default() -> Self {
-        Self::SequenceLengthMinusOne
-    }
 }
 
 impl DecayExponentConvention {
     /// Converts a sequence length into the regression exponent.
-    pub fn exponent(self, length: usize) -> PurityRbResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A decay exponent is invalid.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub const fn exponent(self, length: usize) -> PurityRbResult<f64> {
         match self {
             Self::SequenceLength => {
                 if length == 0 {
-                    return Err(PurityRbError::InvalidDecayExponent {
-                        length,
-                    });
+                    return Err(PurityRbError::InvalidDecayExponent { length });
                 }
 
                 Ok(length as f64)
@@ -703,9 +647,7 @@ impl DecayExponentConvention {
 
             Self::SequenceLengthMinusOne => {
                 if length == 0 {
-                    return Err(PurityRbError::InvalidDecayExponent {
-                        length,
-                    });
+                    return Err(PurityRbError::InvalidDecayExponent { length });
                 }
 
                 Ok((length - 1) as f64)
@@ -719,11 +661,12 @@ impl DecayExponentConvention {
 // =============================================================================
 
 /// Purity measurement strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum PurityMeasurementMode {
     /// Purity reconstructed from all non-identity Pauli expectation values.
     ///
     /// This is the most direct single-copy implementation.
+    #[default]
     CompletePauli,
 
     /// Purity reconstructed from a declared subset of non-identity Pauli
@@ -737,12 +680,6 @@ pub enum PurityMeasurementMode {
     /// Purity supplied directly by a two-copy or equivalent measurement
     /// protocol.
     DirectPurity,
-}
-
-impl Default for PurityMeasurementMode {
-    fn default() -> Self {
-        Self::CompletePauli
-    }
 }
 
 // =============================================================================
@@ -790,28 +727,28 @@ impl Default for PurityRbConfig {
             sequence_lengths: vec![1, 5, 10, 20, 40, 80],
             sequences_per_length: 10,
             shots_per_sequence: 1_000,
-            decay_exponent_convention:
-                DecayExponentConvention::default(),
-            measurement_mode:
-                PurityMeasurementMode::default(),
+            decay_exponent_convention: DecayExponentConvention::default(),
+            measurement_mode: PurityMeasurementMode::default(),
             regression: RegressionConfig::production(),
-            max_sequence_length:
-                DEFAULT_MAX_SEQUENCE_LENGTH,
-            max_sequences_per_length:
-                DEFAULT_MAX_SEQUENCES_PER_LENGTH,
-            max_shots_per_sequence:
-                DEFAULT_MAX_SHOTS_PER_SEQUENCE,
+            max_sequence_length: DEFAULT_MAX_SEQUENCE_LENGTH,
+            max_sequences_per_length: DEFAULT_MAX_SEQUENCES_PER_LENGTH,
+            max_shots_per_sequence: DEFAULT_MAX_SHOTS_PER_SEQUENCE,
         }
     }
 }
 
 impl PurityRbConfig {
     /// Creates a production one-qubit configuration.
+    #[must_use]
     pub fn production() -> Self {
         Self::default()
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: no qubits were supplied; too few distinct sequence lengths were supplied; zero sequences were requested; too many sequences were requested for one length; zero shots were requested; or when `checked_dimension` or `validate` fails.
     pub fn validate(&self) -> PurityRbResult<()> {
         if self.qubit_count == 0 {
             return Err(PurityRbError::InvalidQubitCount);
@@ -819,24 +756,18 @@ impl PurityRbConfig {
 
         checked_dimension(self.qubit_count)?;
 
-        if self.sequence_lengths.len()
-            < DEFAULT_MIN_SEQUENCE_LENGTHS
-        {
-            return Err(
-                PurityRbError::InsufficientSequenceLengths {
-                    actual: self.sequence_lengths.len(),
-                    minimum: DEFAULT_MIN_SEQUENCE_LENGTHS,
-                },
-            );
+        if self.sequence_lengths.len() < DEFAULT_MIN_SEQUENCE_LENGTHS {
+            return Err(PurityRbError::InsufficientSequenceLengths {
+                actual: self.sequence_lengths.len(),
+                minimum: DEFAULT_MIN_SEQUENCE_LENGTHS,
+            });
         }
 
         if self.sequences_per_length == 0 {
             return Err(PurityRbError::InvalidSequenceCount);
         }
 
-        if self.sequences_per_length
-            > self.max_sequences_per_length
-        {
+        if self.sequences_per_length > self.max_sequences_per_length {
             return Err(PurityRbError::TooManySequences {
                 requested: self.sequences_per_length,
                 maximum: self.max_sequences_per_length,
@@ -851,9 +782,7 @@ impl PurityRbConfig {
             return Err(PurityRbError::InvalidShotCount);
         }
 
-        if self.shots_per_sequence
-            > self.max_shots_per_sequence
-        {
+        if self.shots_per_sequence > self.max_shots_per_sequence {
             return Err(PurityRbError::TooManyShots {
                 requested: self.shots_per_sequence,
                 maximum: self.max_shots_per_sequence,
@@ -871,45 +800,34 @@ impl PurityRbConfig {
 
         for &length in &self.sequence_lengths {
             if length == 0 {
-                return Err(PurityRbError::InvalidSequenceLength {
-                    length,
-                });
+                return Err(PurityRbError::InvalidSequenceLength { length });
             }
 
             if length > self.max_sequence_length {
-                return Err(
-                    PurityRbError::SequenceLengthTooLarge {
-                        length,
-                        maximum: self.max_sequence_length,
-                    },
-                );
+                return Err(PurityRbError::SequenceLengthTooLarge {
+                    length,
+                    maximum: self.max_sequence_length,
+                });
             }
 
             if let Some(previous_length) = previous {
                 if length <= previous_length {
                     if length == previous_length {
-                        return Err(
-                            PurityRbError::DuplicateSequenceLength {
-                                length,
-                            },
-                        );
+                        return Err(PurityRbError::DuplicateSequenceLength { length });
                     }
 
-                    return Err(
-                        PurityRbError::InvalidSequenceLength {
-                            length,
-                        },
-                    );
+                    return Err(PurityRbError::InvalidSequenceLength { length });
                 }
             }
 
             previous = Some(length);
         }
 
-        let sequence_count =
-            self.sequence_lengths.len()
-                .checked_mul(self.sequences_per_length)
-                .ok_or(PurityRbError::WorkloadOverflow)?;
+        let sequence_count = self
+            .sequence_lengths
+            .len()
+            .checked_mul(self.sequences_per_length)
+            .ok_or(PurityRbError::WorkloadOverflow)?;
 
         sequence_count
             .checked_mul(self.shots_per_sequence)
@@ -923,11 +841,19 @@ impl PurityRbConfig {
     }
 
     /// Returns the Hilbert-space dimension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] when the input violates this function's preconditions.
     pub fn dimension(&self) -> PurityRbResult<usize> {
         checked_dimension(self.qubit_count)
     }
 
     /// Returns the total number of random sequences.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: arithmetic overflow occurred while calculating total workload.
     pub fn total_sequences(&self) -> PurityRbResult<usize> {
         self.sequence_lengths
             .len()
@@ -936,6 +862,10 @@ impl PurityRbConfig {
     }
 
     /// Returns the total number of requested shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: arithmetic overflow occurred while calculating total workload; or when `total_sequences` fails.
     pub fn total_shots(&self) -> PurityRbResult<usize> {
         self.total_sequences()?
             .checked_mul(self.shots_per_sequence)
@@ -943,12 +873,16 @@ impl PurityRbConfig {
     }
 
     /// Returns the exponent used by the regression model for a length.
-    pub fn regression_exponent(
-        &self,
-        sequence_length: usize,
-    ) -> PurityRbResult<f64> {
-        self.decay_exponent_convention
-            .exponent(sequence_length)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn regression_exponent(&self, sequence_length: usize) -> PurityRbResult<f64> {
+        self.decay_exponent_convention.exponent(sequence_length)
     }
 }
 
@@ -975,18 +909,18 @@ impl PurityRbSequencePlan {
     /// The identifier intentionally contains only benchmark-local semantic
     /// fields. A higher-level provenance layer should combine it with the
     /// benchmark seed and generator version.
-    pub fn new(
-        sequence_length: usize,
-        sequence_index: usize,
-    ) -> PurityRbResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence length was zero.
+    pub fn new(sequence_length: usize, sequence_index: usize) -> PurityRbResult<Self> {
         if sequence_length == 0 {
             return Err(PurityRbError::InvalidSequenceLength {
                 length: sequence_length,
             });
         }
 
-        let sequence_id =
-            format!("purity-rb-m{sequence_length}-s{sequence_index}");
+        let sequence_id = format!("purity-rb-m{sequence_length}-s{sequence_index}");
 
         Ok(Self {
             sequence_length,
@@ -1000,9 +934,11 @@ impl PurityRbSequencePlan {
 ///
 /// This function does not generate Clifford operations. The Clifford
 /// generator remains the owner of that responsibility.
-pub fn build_experiment_plan(
-    config: &PurityRbConfig,
-) -> PurityRbResult<Vec<PurityRbSequencePlan>> {
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] when `validate` or `total_sequences` fails.
+pub fn build_experiment_plan(config: &PurityRbConfig) -> PurityRbResult<Vec<PurityRbSequencePlan>> {
     config.validate()?;
 
     let total = config.total_sequences()?;
@@ -1011,10 +947,7 @@ pub fn build_experiment_plan(
 
     for &length in &config.sequence_lengths {
         for sequence_index in 0..config.sequences_per_length {
-            plan.push(PurityRbSequencePlan::new(
-                length,
-                sequence_index,
-            )?);
+            plan.push(PurityRbSequencePlan::new(length, sequence_index)?);
         }
     }
 
@@ -1043,6 +976,7 @@ pub struct PauliPurityEstimate {
 
 impl PauliPurityEstimate {
     /// Returns whether the estimate has uncertainty information.
+    #[must_use]
     pub const fn has_uncertainty(self) -> bool {
         self.standard_error.is_some()
     }
@@ -1052,16 +986,32 @@ impl PauliPurityEstimate {
 ///
 /// For a complete Pauli basis:
 ///
-///     q = Σ_{P != I} <P>² / (d² - 1)
+/// ```text
+/// q = Σ_{P != I} <P>² / (d² - 1)
+/// ```
 ///
 /// where `d = 2^n`.
 ///
 /// The corresponding raw purity is:
 ///
-///     Tr(ρ²) = (1 + Σ <P>²) / d
+/// ```text
+/// Tr(ρ²) = (1 + Σ <P>²) / d
+/// ```
 ///
 /// This method does not require construction of a density matrix and is
 /// therefore suitable for experimental observations.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied; an internal numerical calculation failed; arithmetic overflow occurred while calculating total workload; or when `checked_dimension`, `validate_pauli_expectation` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn shifted_purity_from_pauli_expectations(
     qubit_count: usize,
     expectations: &[f64],
@@ -1074,8 +1024,7 @@ pub fn shifted_purity_from_pauli_expectations(
 
     let mut sum_squares = 0.0;
 
-    for (index, &expectation) in expectations.iter().enumerate()
-    {
+    for (index, &expectation) in expectations.iter().enumerate() {
         validate_pauli_expectation(index, expectation)?;
 
         sum_squares += expectation * expectation;
@@ -1087,28 +1036,19 @@ pub fn shifted_purity_from_pauli_expectations(
         }
     }
 
+    // shifted = (d Tr(ρ²) - 1) / (d - 1) and d Tr(ρ²) - 1 = Σ <P>², so the
+    // normaliser is d - 1 (a pure state has Σ <P>² = d - 1).
     let pauli_dimension = dimension
-        .checked_mul(dimension)
-        .and_then(|value| value.checked_sub(1))
+        .checked_sub(1)
         .ok_or(PurityRbError::WorkloadOverflow)?;
 
-    let raw_purity =
-        (1.0 + sum_squares) / dimension as f64;
+    let raw_purity = (1.0 + sum_squares) / dimension as f64;
 
-    let shifted_purity =
-        sum_squares / pauli_dimension as f64;
+    let shifted_purity = sum_squares / pauli_dimension as f64;
 
-    validate_probability_like(
-        raw_purity,
-        PurityValueKind::Raw,
-        1.0 / dimension as f64,
-    )?;
+    validate_probability_like(raw_purity, PurityValueKind::Raw, 1.0 / dimension as f64)?;
 
-    validate_probability_like(
-        shifted_purity,
-        PurityValueKind::Shifted,
-        0.0,
-    )?;
+    validate_probability_like(shifted_purity, PurityValueKind::Shifted, 0.0)?;
 
     Ok(PauliPurityEstimate {
         raw_purity,
@@ -1125,6 +1065,18 @@ pub fn shifted_purity_from_pauli_expectations(
 /// independent. Experimental systems with correlated measurement errors should
 /// provide a sequence-level uncertainty obtained from bootstrap or another
 /// covariance-aware analysis instead.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied; an internal numerical calculation failed; A Pauli expectation variance is invalid; or when `checked_dimension`, `validate_pauli_expectation` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
     qubit_count: usize,
     expectations: &[f64],
@@ -1162,52 +1114,33 @@ pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
 
         // Delta method:
         //
-        // q = Σ e_i² / N
+        // q = Σ e_i² / (d - 1)
         //
-        // dq/de_i = 2 e_i / N
+        // dq/de_i = 2 e_i / (d - 1)
         //
-        // Var(q) ≈ Σ (2 e_i / N)² Var(e_i)
-        let pauli_dimension =
-            (dimension as f64)
-                * (dimension as f64)
-                - 1.0;
+        // Var(q) ≈ Σ (2 e_i / (d - 1))² Var(e_i)
+        let pauli_dimension = dimension as f64 - 1.0;
 
-        let derivative =
-            2.0 * expectation / pauli_dimension;
+        let derivative = 2.0 * expectation / pauli_dimension;
 
         variance_sum += derivative * derivative * variance;
 
-        if !sum_squares.is_finite()
-            || !variance_sum.is_finite()
-        {
+        if !sum_squares.is_finite() || !variance_sum.is_finite() {
             return Err(PurityRbError::NumericalFailure {
                 operation: "Pauli purity uncertainty accumulation",
             });
         }
     }
 
-    let raw_purity =
-        (1.0 + sum_squares) / dimension as f64;
+    let raw_purity = (1.0 + sum_squares) / dimension as f64;
 
-    let pauli_dimension =
-        (dimension as f64)
-            * (dimension as f64)
-            - 1.0;
+    let pauli_dimension = dimension as f64 - 1.0;
 
-    let shifted_purity =
-        sum_squares / pauli_dimension;
+    let shifted_purity = sum_squares / pauli_dimension;
 
-    validate_probability_like(
-        raw_purity,
-        PurityValueKind::Raw,
-        1.0 / dimension as f64,
-    )?;
+    validate_probability_like(raw_purity, PurityValueKind::Raw, 1.0 / dimension as f64)?;
 
-    validate_probability_like(
-        shifted_purity,
-        PurityValueKind::Shifted,
-        0.0,
-    )?;
+    validate_probability_like(shifted_purity, PurityValueKind::Shifted, 0.0)?;
 
     let standard_error = variance_sum.sqrt();
 
@@ -1229,20 +1162,27 @@ pub fn shifted_purity_from_pauli_expectations_with_uncertainty(
 ///
 /// The transformation is:
 ///
-///     q = (d * P - 1) / (d - 1)
+/// ```text
+/// q = (d * P - 1) / (d - 1)
+/// ```
 ///
 /// where `P = Tr(ρ²)`.
-pub fn shifted_purity_from_raw_purity(
-    qubit_count: usize,
-    raw_purity: f64,
-) -> PurityRbResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: the requested qubit dimension could not be represented safely; or when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+pub fn shifted_purity_from_raw_purity(qubit_count: usize, raw_purity: f64) -> PurityRbResult<f64> {
     let dimension = checked_dimension(qubit_count)?;
 
-    validate_probability_like(
-        raw_purity,
-        PurityValueKind::Raw,
-        1.0 / dimension as f64,
-    )?;
+    validate_probability_like(raw_purity, PurityValueKind::Raw, 1.0 / dimension as f64)?;
 
     if dimension <= 1 {
         return Err(PurityRbError::DimensionOverflow {
@@ -1250,45 +1190,41 @@ pub fn shifted_purity_from_raw_purity(
         });
     }
 
-    let shifted =
-        (dimension as f64 * raw_purity - 1.0)
-            / (dimension as f64 - 1.0);
+    let shifted = (dimension as f64 * raw_purity - 1.0) / (dimension as f64 - 1.0);
 
-    validate_probability_like(
-        shifted,
-        PurityValueKind::Shifted,
-        0.0,
-    )?;
+    validate_probability_like(shifted, PurityValueKind::Shifted, 0.0)?;
 
     Ok(shifted)
 }
 
 /// Converts shifted purity into raw purity.
 ///
-///     P = (1 + (d - 1) q) / d
+/// ```text
+/// P = (1 + (d - 1) q) / d
+/// ```
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn raw_purity_from_shifted_purity(
     qubit_count: usize,
     shifted_purity: f64,
 ) -> PurityRbResult<f64> {
     let dimension = checked_dimension(qubit_count)?;
 
-    validate_probability_like(
-        shifted_purity,
-        PurityValueKind::Shifted,
-        0.0,
-    )?;
+    validate_probability_like(shifted_purity, PurityValueKind::Shifted, 0.0)?;
 
-    let raw =
-        (1.0
-            + (dimension as f64 - 1.0)
-                * shifted_purity)
-            / dimension as f64;
+    let raw = (1.0 + (dimension as f64 - 1.0) * shifted_purity) / dimension as f64;
 
-    validate_probability_like(
-        raw,
-        PurityValueKind::Raw,
-        1.0 / dimension as f64,
-    )?;
+    validate_probability_like(raw, PurityValueKind::Raw, 1.0 / dimension as f64)?;
 
     Ok(raw)
 }
@@ -1321,6 +1257,10 @@ pub struct PuritySequenceObservation {
 
 impl PuritySequenceObservation {
     /// Creates an observation with no externally supplied uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has invalid identity information; A sequence length was zero; zero shots were requested; or when `validate_probability_like` fails.
     pub fn new(
         sequence_id: impl Into<String>,
         sequence_length: usize,
@@ -1343,11 +1283,7 @@ impl PuritySequenceObservation {
             return Err(PurityRbError::InvalidShotCount);
         }
 
-        validate_probability_like(
-            shifted_purity,
-            PurityValueKind::Shifted,
-            0.0,
-        )?;
+        validate_probability_like(shifted_purity, PurityValueKind::Shifted, 0.0)?;
 
         Ok(Self {
             sequence_id,
@@ -1360,13 +1296,12 @@ impl PuritySequenceObservation {
     }
 
     /// Adds an externally calculated standard error.
-    pub fn with_standard_error(
-        mut self,
-        standard_error: f64,
-    ) -> PurityRbResult<Self> {
-        if !standard_error.is_finite()
-            || standard_error < 0.0
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: an internal numerical calculation failed.
+    pub fn with_standard_error(mut self, standard_error: f64) -> PurityRbResult<Self> {
+        if !standard_error.is_finite() || standard_error < 0.0 {
             return Err(PurityRbError::NumericalFailure {
                 operation: "sequence purity standard-error validation",
             });
@@ -1377,10 +1312,11 @@ impl PuritySequenceObservation {
     }
 
     /// Adds the number of Pauli observables used.
-    pub fn with_observable_count(
-        mut self,
-        count: usize,
-    ) -> PurityRbResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: no Pauli observables were supplied.
+    pub fn with_observable_count(mut self, count: usize) -> PurityRbResult<Self> {
         if count == 0 {
             return Err(PurityRbError::EmptyPauliExpectations);
         }
@@ -1421,6 +1357,14 @@ pub struct PurityLengthObservation {
 }
 
 /// Aggregates individual sequence observations at one sequence length.
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; an internal numerical calculation failed; or when `regression_exponent` or `validate_probability_like` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn aggregate_length(
     config: &PurityRbConfig,
     observations: &[PuritySequenceObservation],
@@ -1429,11 +1373,9 @@ pub fn aggregate_length(
         return Err(PurityRbError::EmptySequenceObservation);
     }
 
-    let sequence_length =
-        observations[0].sequence_length;
+    let sequence_length = observations[0].sequence_length;
 
-    let expected_exponent =
-        config.regression_exponent(sequence_length)?;
+    let expected_exponent = config.regression_exponent(sequence_length)?;
 
     let mut sum = 0.0;
 
@@ -1444,11 +1386,7 @@ pub fn aggregate_length(
             });
         }
 
-        validate_probability_like(
-            observation.shifted_purity,
-            PurityValueKind::Shifted,
-            0.0,
-        )?;
+        validate_probability_like(observation.shifted_purity, PurityValueKind::Shifted, 0.0)?;
 
         sum += observation.shifted_purity;
 
@@ -1469,38 +1407,31 @@ pub fn aggregate_length(
         });
     }
 
-    let standard_deviation =
-        if count >= 2 {
-            let mut squared_sum = 0.0;
+    let standard_deviation = if count >= 2 {
+        let mut squared_sum = 0.0;
 
-            for observation in observations {
-                let difference =
-                    observation.shifted_purity - mean;
+        for observation in observations {
+            let difference = observation.shifted_purity - mean;
 
-                squared_sum += difference * difference;
-            }
+            squared_sum += difference * difference;
+        }
 
-            let variance =
-                squared_sum / (count - 1) as f64;
+        let variance = squared_sum / (count - 1) as f64;
 
-            let deviation = variance.sqrt();
+        let deviation = variance.sqrt();
 
-            if !deviation.is_finite() {
-                return Err(PurityRbError::NumericalFailure {
-                    operation:
-                        "Purity RB length standard deviation",
-                });
-            }
+        if !deviation.is_finite() {
+            return Err(PurityRbError::NumericalFailure {
+                operation: "Purity RB length standard deviation",
+            });
+        }
 
-            Some(deviation)
-        } else {
-            None
-        };
+        Some(deviation)
+    } else {
+        None
+    };
 
-    let standard_error_of_mean =
-        standard_deviation.map(|value| {
-            value / (count as f64).sqrt()
-        });
+    let standard_error_of_mean = standard_deviation.map(|value| value / (count as f64).sqrt());
 
     Ok(PurityLengthObservation {
         sequence_length,
@@ -1509,8 +1440,7 @@ pub fn aggregate_length(
         mean_shifted_purity: mean,
         sample_standard_deviation: standard_deviation,
         standard_error_of_mean,
-        statistically_well_sampled:
-            count >= DEFAULT_MIN_SEQUENCES_PER_LENGTH,
+        statistically_well_sampled: count >= DEFAULT_MIN_SEQUENCES_PER_LENGTH,
     })
 }
 
@@ -1530,6 +1460,10 @@ pub struct PurityRbData {
 
 impl PurityRbData {
     /// Creates a validated data set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; zero shots were requested; or when `validate` or `validate_probability_like` fails.
     pub fn new(
         config: PurityRbConfig,
         sequences: Vec<PuritySequenceObservation>,
@@ -1545,45 +1479,33 @@ impl PurityRbData {
                 return Err(PurityRbError::InvalidShotCount);
             }
 
-            validate_probability_like(
-                sequence.shifted_purity,
-                PurityValueKind::Shifted,
-                0.0,
-            )?;
+            validate_probability_like(sequence.shifted_purity, PurityValueKind::Shifted, 0.0)?;
         }
 
-        Ok(Self {
-            config,
-            sequences,
-        })
+        Ok(Self { config, sequences })
     }
 
     /// Groups all sequence observations by configured sequence length.
-    pub fn aggregate(
-        &self,
-    ) -> PurityRbResult<Vec<PurityLengthObservation>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: A sequence observation has no purity measurements; or when `aggregate_length` fails.
+    pub fn aggregate(&self) -> PurityRbResult<Vec<PurityLengthObservation>> {
         let mut aggregated = Vec::new();
 
         for &length in &self.config.sequence_lengths {
-            let group: Vec<PuritySequenceObservation> =
-                self.sequences
-                    .iter()
-                    .filter(|observation| {
-                        observation.sequence_length == length
-                    })
-                    .cloned()
-                    .collect();
+            let group: Vec<PuritySequenceObservation> = self
+                .sequences
+                .iter()
+                .filter(|observation| observation.sequence_length == length)
+                .cloned()
+                .collect();
 
             if group.is_empty() {
-                return Err(
-                    PurityRbError::EmptySequenceObservation,
-                );
+                return Err(PurityRbError::EmptySequenceObservation);
             }
 
-            aggregated.push(aggregate_length(
-                &self.config,
-                &group,
-            )?);
+            aggregated.push(aggregate_length(&self.config, &group)?);
         }
 
         Ok(aggregated)
@@ -1634,7 +1556,7 @@ pub enum PurityRbWarning {
 
 /// Canonical Purity RB result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct PurityRbResult {
+pub struct PurityRbReport {
     /// Stable benchmark identifier.
     pub benchmark_id: String,
 
@@ -1663,12 +1585,10 @@ pub struct PurityRbResult {
     pub measurement_mode: PurityMeasurementMode,
 
     /// Decay convention.
-    pub decay_exponent_convention:
-        DecayExponentConvention,
+    pub decay_exponent_convention: DecayExponentConvention,
 
     /// Per-length observations.
-    pub length_observations:
-        Vec<PurityLengthObservation>,
+    pub length_observations: Vec<PurityLengthObservation>,
 
     /// Exponential regression.
     pub regression: RegressionFit,
@@ -1689,7 +1609,9 @@ pub struct PurityRbResult {
     ///
     /// For a `d`-dimensional system:
     ///
-    ///     EPC_pur = (d - 1) / d * (1 - sqrt(u))
+    /// ```text
+    /// EPC_pur = (d - 1) / d * (1 - sqrt(u))
+    /// ```
     ///
     /// This quantity should be interpreted as the purity-RB EPC-style
     /// transformation, not as a universal physical gate infidelity.
@@ -1705,8 +1627,9 @@ pub struct PurityRbResult {
     pub warnings: Vec<PurityRbWarning>,
 }
 
-impl PurityRbResult {
+impl PurityRbReport {
     /// Returns whether the fit is numerically usable.
+    #[must_use]
     pub fn is_valid(&self) -> bool {
         self.unitarity.is_finite()
             && self.unitarity >= 0.0
@@ -1715,6 +1638,7 @@ impl PurityRbResult {
     }
 
     /// Returns the fitted unitarity.
+    #[must_use]
     pub const fn unitarity(&self) -> f64 {
         self.unitarity
     }
@@ -1723,15 +1647,19 @@ impl PurityRbResult {
     ///
     /// This is:
     ///
-    ///     1 - u
+    /// ```text
+    /// 1 - u
+    /// ```
     ///
     /// It is a coherence/noise-dynamics indicator and is NOT an average
     /// gate infidelity.
+    #[must_use]
     pub fn unitarity_deficit(&self) -> f64 {
         1.0 - self.unitarity
     }
 
     /// Returns the square-root unitarity.
+    #[must_use]
     pub fn sqrt_unitarity(&self) -> f64 {
         self.unitarity.sqrt()
     }
@@ -1750,14 +1678,15 @@ pub struct PurityRbAnalyzer {
 
 impl PurityRbAnalyzer {
     /// Creates a production analyzer.
-    pub fn new(
-        config: PurityRbConfig,
-    ) -> PurityRbResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: regression failed; or when `validate` fails.
+    pub fn new(config: PurityRbConfig) -> PurityRbResult<Self> {
         config.validate()?;
 
         let regression_engine =
-            RegressionEngine::new(config.regression)
-                .map_err(PurityRbError::Regression)?;
+            RegressionEngine::new(config.regression).map_err(PurityRbError::Regression)?;
 
         Ok(Self {
             config,
@@ -1766,92 +1695,73 @@ impl PurityRbAnalyzer {
     }
 
     /// Returns the immutable analyzer configuration.
-    pub fn config(&self) -> &PurityRbConfig {
+    #[must_use]
+    pub const fn config(&self) -> &PurityRbConfig {
         &self.config
     }
 
     /// Returns the configured regression engine.
-    pub fn regression_engine(&self) -> &RegressionEngine {
+    #[must_use]
+    pub const fn regression_engine(&self) -> &RegressionEngine {
         &self.regression_engine
     }
 
     /// Analyzes complete Purity RB observations.
-    pub fn analyze(
-        &self,
-        data: &PurityRbData,
-    ) -> PurityRbResult<PurityRbResult> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PurityRbError`] in these cases: the supplied regression configuration is invalid; the fitted unitarity is outside the physical interval; arithmetic overflow occurred while calculating total workload; or when `aggregate`, `fit`, `purity_error_per_clifford` or `try_fold` fails.
+    pub fn analyze(&self, data: &PurityRbData) -> PurityRbResult<PurityRbReport> {
         if data.config != self.config {
-            return Err(
-                PurityRbError::InvalidRegressionConfiguration,
-            );
+            return Err(PurityRbError::InvalidRegressionConfiguration);
         }
 
-        let length_observations =
-            data.aggregate()?;
+        let length_observations = data.aggregate()?;
 
-        let mut regression_observations =
-            Vec::with_capacity(length_observations.len());
+        let mut regression_observations = Vec::with_capacity(length_observations.len());
 
         for observation in &length_observations {
-            let weight =
-                observation
-                    .standard_error_of_mean
-                    .filter(|error| {
-                        error.is_finite() && *error > 0.0
-                    })
-                    .map(|error| 1.0 / (error * error));
+            let weight = observation
+                .standard_error_of_mean
+                .filter(|error| error.is_finite() && *error > 0.0)
+                .map(|error| 1.0 / (error * error));
 
-            regression_observations.push(
-                RegressionObservation {
-                    x: observation.decay_exponent,
-                    y: observation.mean_shifted_purity,
-                    weight,
-                },
-            );
+            regression_observations.push(RegressionObservation {
+                x: observation.decay_exponent,
+                y: observation.mean_shifted_purity,
+                weight,
+            });
         }
 
-        let regression =
-            self.regression_engine
-                .fit(&regression_observations)?;
+        let regression = self.regression_engine.fit(&regression_observations)?;
 
-        let unitarity =
-            regression.decay_parameter.value;
+        let unitarity = regression.decay_parameter.value;
 
         if !unitarity.is_finite()
-            || unitarity < -UNIT_INTERVAL_EPSILON
-            || unitarity > 1.0 + UNIT_INTERVAL_EPSILON
+            || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&unitarity)
         {
-            return Err(
-                PurityRbError::InvalidFittedUnitarity {
-                    value: unitarity,
-                },
-            );
+            return Err(PurityRbError::InvalidFittedUnitarity { value: unitarity });
         }
 
-        let unitarity =
-            clamp_unit_interval(unitarity);
+        let unitarity = clamp_unit_interval(unitarity);
 
         let purity_error_per_clifford =
-            purity_error_per_clifford(
-                self.config.qubit_count,
-                unitarity,
-            )?;
+            purity_error_per_clifford(self.config.qubit_count, unitarity)?;
 
         let mut warnings = Vec::new();
 
-        if length_observations.iter().any(
-            |observation| {
-                !observation.statistically_well_sampled
-            },
-        ) {
-            warnings.push(
-                PurityRbWarning::LowSequenceReplication,
-            );
+        if length_observations
+            .iter()
+            .any(|observation| !observation.statistically_well_sampled)
+        {
+            warnings.push(PurityRbWarning::LowSequenceReplication);
         }
 
-        if data.sequences.iter().any(|sequence| {
-            sequence.shots < DEFAULT_MIN_SHOTS_PER_SEQUENCE
-        }) {
+        if data
+            .sequences
+            .iter()
+            .any(|sequence| sequence.shots < DEFAULT_MIN_SHOTS_PER_SEQUENCE)
+        {
             warnings.push(PurityRbWarning::LowShotCount);
         }
 
@@ -1863,98 +1773,60 @@ impl PurityRbAnalyzer {
             warnings.push(PurityRbWarning::FitNotConverged);
         }
 
-        if !regression
-            .diagnostics
-            .covariance_available
-        {
-            warnings.push(
-                PurityRbWarning::UncertaintyUnavailable,
-            );
+        if !regression.diagnostics.covariance_available {
+            warnings.push(PurityRbWarning::UncertaintyUnavailable);
         }
 
         if regression
             .diagnostics
             .conditioning_reciprocal
-            .map(|value| value < 1.0e-10)
-            .unwrap_or(true)
+            .is_none_or(|value| value < 1.0e-10)
         {
-            warnings.push(
-                PurityRbWarning::PoorConditioning,
-            );
+            warnings.push(PurityRbWarning::PoorConditioning);
         }
 
         if regression
             .diagnostics
             .r_squared
-            .map(|value| value < 0.90)
-            .unwrap_or(true)
+            .is_none_or(|value| value < 0.90)
         {
-            warnings.push(
-                PurityRbWarning::PoorFitQuality,
-            );
+            warnings.push(PurityRbWarning::PoorFitQuality);
         }
 
-        if self.config.measurement_mode
-            == PurityMeasurementMode::PauliSubset
-        {
-            warnings.push(
-                PurityRbWarning::PauliSubsetUsed,
-            );
+        if self.config.measurement_mode == PurityMeasurementMode::PauliSubset {
+            warnings.push(PurityRbWarning::PauliSubsetUsed);
         }
 
         if self.config.qubit_count > 2 {
-            warnings.push(
-                PurityRbWarning::LargeQubitCount,
-            );
+            warnings.push(PurityRbWarning::LargeQubitCount);
         }
 
-        warnings.push(
-            PurityRbWarning::UnitarityIsNotFidelity,
-        );
+        warnings.push(PurityRbWarning::UnitarityIsNotFidelity);
 
-        let total_sequences =
-            data.sequences.len();
+        let total_sequences = data.sequences.len();
 
-        let total_shots = data
-            .sequences
-            .iter()
-            .try_fold(0usize, |acc, observation| {
-                acc.checked_add(observation.shots)
-                    .ok_or(PurityRbError::WorkloadOverflow)
-            })?;
+        let total_shots = data.sequences.iter().try_fold(0usize, |acc, observation| {
+            acc.checked_add(observation.shots)
+                .ok_or(PurityRbError::WorkloadOverflow)
+        })?;
 
-        Ok(PurityRbResult {
-            benchmark_id:
-                PURITY_RB_BENCHMARK_ID.to_owned(),
-            protocol_id:
-                PURITY_RB_SHORT_ID.to_owned(),
-            result_schema_version:
-                PURITY_RB_RESULT_SCHEMA_VERSION,
-            protocol_version:
-                PURITY_RB_PROTOCOL_VERSION,
-            purity_estimator_version:
-                PURITY_ESTIMATOR_VERSION.to_owned(),
-            analysis_version:
-                PURITY_RB_ANALYSIS_VERSION.to_owned(),
-            qubit_count:
-                self.config.qubit_count,
-            dimension:
-                self.config.dimension()?,
-            measurement_mode:
-                self.config.measurement_mode,
-            decay_exponent_convention:
-                self.config.decay_exponent_convention,
+        Ok(PurityRbReport {
+            benchmark_id: PURITY_RB_BENCHMARK_ID.to_owned(),
+            protocol_id: PURITY_RB_SHORT_ID.to_owned(),
+            result_schema_version: PURITY_RB_RESULT_SCHEMA_VERSION,
+            protocol_version: PURITY_RB_PROTOCOL_VERSION,
+            purity_estimator_version: PURITY_ESTIMATOR_VERSION.to_owned(),
+            analysis_version: PURITY_RB_ANALYSIS_VERSION.to_owned(),
+            qubit_count: self.config.qubit_count,
+            dimension: self.config.dimension()?,
+            measurement_mode: self.config.measurement_mode,
+            decay_exponent_convention: self.config.decay_exponent_convention,
             length_observations,
             unitarity,
-            unitarity_standard_error:
-                regression
-                    .decay_parameter
-                    .standard_error,
-            unitarity_lower:
-                regression.decay_parameter.lower,
-            unitarity_upper:
-                regression.decay_parameter.upper,
-            purity_error_per_clifford,
+            unitarity_standard_error: regression.decay_parameter.standard_error,
+            unitarity_lower: regression.decay_parameter.lower,
+            unitarity_upper: regression.decay_parameter.upper,
+            purity_error_per_clifford: Some(purity_error_per_clifford),
             regression,
             total_sequences,
             total_shots,
@@ -1971,7 +1843,9 @@ impl PurityRbAnalyzer {
 ///
 /// For dimension `d`:
 ///
-///     EPC_pur = (d - 1) / d * (1 - sqrt(u))
+/// ```text
+/// EPC_pur = (d - 1) / d * (1 - sqrt(u))
+/// ```
 ///
 /// This transformation is useful when comparing the purity decay parameter
 /// with standard RB under compatible assumptions.
@@ -1981,30 +1855,26 @@ impl PurityRbAnalyzer {
 ///
 /// The relationship follows the fact that for depolarizing noise the purity
 /// decay parameter is the square of the ordinary RB decay parameter.
-pub fn purity_error_per_clifford(
-    qubit_count: usize,
-    unitarity: f64,
-) -> PurityRbResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`PurityRbError`] in these cases: an internal numerical calculation failed; or when `checked_dimension` or `validate_probability_like` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+pub fn purity_error_per_clifford(qubit_count: usize, unitarity: f64) -> PurityRbResult<f64> {
     let dimension = checked_dimension(qubit_count)?;
 
-    validate_probability_like(
-        unitarity,
-        PurityValueKind::Shifted,
-        0.0,
-    )?;
+    validate_probability_like(unitarity, PurityValueKind::Shifted, 0.0)?;
 
-    let result =
-        (dimension as f64 - 1.0)
-            / dimension as f64
-            * (1.0 - unitarity.sqrt());
+    let result = (dimension as f64 - 1.0) / dimension as f64 * (1.0 - unitarity.sqrt());
 
     if !result.is_finite()
-        || result < -UNIT_INTERVAL_EPSILON
-        || result > 1.0 + UNIT_INTERVAL_EPSILON
+        || !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&result)
     {
         return Err(PurityRbError::NumericalFailure {
-            operation:
-                "Purity RB error-per-Clifford transformation",
+            operation: "Purity RB error-per-Clifford transformation",
         });
     }
 
@@ -2016,50 +1886,34 @@ pub fn purity_error_per_clifford(
 // =============================================================================
 
 /// Safe `2^qubits` calculation.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn checked_dimension(qubits: usize) -> PurityRbResult<usize> {
     if qubits == 0 {
         return Err(PurityRbError::InvalidQubitCount);
     }
 
-    let bits =
-        usize::BITS as usize;
+    let bits = usize::BITS as usize;
 
     if qubits >= bits {
-        return Err(PurityRbError::DimensionOverflow {
-            qubits,
-        });
+        return Err(PurityRbError::DimensionOverflow { qubits });
     }
 
     1usize
         .checked_shl(qubits as u32)
-        .ok_or(PurityRbError::DimensionOverflow {
-            qubits,
-        })
+        .ok_or(PurityRbError::DimensionOverflow { qubits })
 }
 
 /// Validates a Pauli expectation.
-fn validate_pauli_expectation(
-    index: usize,
-    value: f64,
-) -> PurityRbResult<()> {
+fn validate_pauli_expectation(index: usize, value: f64) -> PurityRbResult<()> {
     if !value.is_finite() {
-        return Err(
-            PurityRbError::NonFinitePauliExpectation {
-                index,
-                value,
-            },
-        );
+        return Err(PurityRbError::NonFinitePauliExpectation { index, value });
     }
 
-    if value < -1.0 - UNIT_INTERVAL_EPSILON
-        || value > 1.0 + UNIT_INTERVAL_EPSILON
-    {
-        return Err(
-            PurityRbError::InvalidPauliExpectation {
-                index,
-                value,
-            },
-        );
+    if !(-1.0 - UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value) {
+        return Err(PurityRbError::InvalidPauliExpectation { index, value });
     }
 
     Ok(())
@@ -2079,31 +1933,19 @@ fn validate_probability_like(
     lower_bound: f64,
 ) -> PurityRbResult<()> {
     if !value.is_finite() {
-        return Err(PurityRbError::NonFinitePurity {
-            value,
-        });
+        return Err(PurityRbError::NonFinitePurity { value });
     }
 
     let upper_bound = 1.0;
 
-    let valid =
-        value >= lower_bound - UNIT_INTERVAL_EPSILON
-            && value
-                <= upper_bound + UNIT_INTERVAL_EPSILON;
+    let valid = value >= lower_bound - UNIT_INTERVAL_EPSILON
+        && value <= upper_bound + UNIT_INTERVAL_EPSILON;
 
     if !valid {
         return Err(match kind {
-            PurityValueKind::Raw => {
-                PurityRbError::InvalidRawPurity {
-                    value,
-                }
-            }
+            PurityValueKind::Raw => PurityRbError::InvalidRawPurity { value },
 
-            PurityValueKind::Shifted => {
-                PurityRbError::InvalidShiftedPurity {
-                    value,
-                }
-            }
+            PurityValueKind::Shifted => PurityRbError::InvalidShiftedPurity { value },
         });
     }
 
@@ -2112,13 +1954,9 @@ fn validate_probability_like(
 
 /// Clamps only tiny floating-point excursions around `[0, 1]`.
 fn clamp_unit_interval(value: f64) -> f64 {
-    if value < 0.0
-        && value >= -UNIT_INTERVAL_EPSILON
-    {
+    if (-UNIT_INTERVAL_EPSILON..0.0).contains(&value) {
         0.0
-    } else if value > 1.0
-        && value <= 1.0 + UNIT_INTERVAL_EPSILON
-    {
+    } else if value > 1.0 && value <= 1.0 + UNIT_INTERVAL_EPSILON {
         1.0
     } else {
         value
@@ -2130,198 +1968,118 @@ fn clamp_unit_interval(value: f64) -> f64 {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     #[test]
     fn dimension_is_checked_without_overflow() {
-        assert_eq!(
-            checked_dimension(1).unwrap(),
-            2
-        );
+        assert_eq!(checked_dimension(1).unwrap(), 2);
 
-        assert_eq!(
-            checked_dimension(2).unwrap(),
-            4
-        );
+        assert_eq!(checked_dimension(2).unwrap(), 4);
 
         assert!(checked_dimension(0).is_err());
     }
 
     #[test]
     fn raw_and_shifted_purity_are_inverse_transformations() {
-        let raw = 0.75;
+        let raw = 0.75_f64;
 
-        let shifted =
-            shifted_purity_from_raw_purity(
-                2,
-                raw,
-            )
-            .unwrap();
+        let shifted = shifted_purity_from_raw_purity(2, raw).unwrap();
 
-        let recovered =
-            raw_purity_from_shifted_purity(
-                2,
-                shifted,
-            )
-            .unwrap();
+        let recovered = raw_purity_from_shifted_purity(2, shifted).unwrap();
 
-        assert!(
-            (raw - recovered).abs() < 1.0e-12
-        );
+        assert!((raw - recovered).abs() < 1.0e-12);
     }
 
     #[test]
     fn pure_single_qubit_state_has_shifted_purity_one() {
-        let estimate =
-            shifted_purity_from_pauli_expectations(
-                1,
-                &[0.0, 0.0, 1.0],
-            )
-            .unwrap();
+        let estimate = shifted_purity_from_pauli_expectations(1, &[0.0, 0.0, 1.0]).unwrap();
 
-        assert!(
-            (estimate.raw_purity - 1.0).abs()
-                < 1.0e-12
-        );
+        assert!((estimate.raw_purity - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            (estimate.shifted_purity - 1.0).abs()
-                < 1.0e-12
-        );
+        assert!((estimate.shifted_purity - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn maximally_mixed_state_has_zero_shifted_purity() {
-        let estimate =
-            shifted_purity_from_pauli_expectations(
-                1,
-                &[0.0, 0.0, 0.0],
-            )
-            .unwrap();
+        let estimate = shifted_purity_from_pauli_expectations(1, &[0.0, 0.0, 0.0]).unwrap();
 
-        assert!(
-            estimate.raw_purity
-                .abs()
-                < 1.0e-12
-                + 0.5
-        );
+        assert!(estimate.raw_purity.abs() < 1.0e-12 + 0.5);
 
-        assert!(
-            estimate.shifted_purity.abs()
-                < 1.0e-12
-        );
+        assert!(estimate.shifted_purity.abs() < 1.0e-12);
     }
 
     #[test]
     fn two_qubit_maximally_mixed_state_is_valid() {
-        let estimate =
-            shifted_purity_from_pauli_expectations(
-                2,
-                &[0.0],
-            )
-            .unwrap();
+        let estimate = shifted_purity_from_pauli_expectations(2, &[0.0]).unwrap();
 
-        assert!(
-            estimate.shifted_purity.abs()
-                < 1.0e-12
-        );
+        assert!(estimate.shifted_purity.abs() < 1.0e-12);
     }
 
     #[test]
     fn invalid_pauli_expectation_is_rejected() {
-        let result =
-            shifted_purity_from_pauli_expectations(
-                1,
-                &[1.1],
-            );
+        let result = shifted_purity_from_pauli_expectations(1, &[1.1]);
 
         assert!(matches!(
             result,
-            Err(
-                PurityRbError::InvalidPauliExpectation {
-                    ..
-                }
-            )
+            Err(PurityRbError::InvalidPauliExpectation { .. })
         ));
     }
 
     #[test]
     fn plan_is_deterministic() {
         let config = PurityRbConfig {
-            sequence_lengths:
-                vec![1, 5, 10, 20],
+            sequence_lengths: vec![1, 5, 10, 20],
             sequences_per_length: 2,
             ..PurityRbConfig::default()
         };
 
-        let first =
-            build_experiment_plan(&config)
-                .unwrap();
+        let first = build_experiment_plan(&config).unwrap();
 
-        let second =
-            build_experiment_plan(&config)
-                .unwrap();
+        let second = build_experiment_plan(&config).unwrap();
 
         assert_eq!(first, second);
         assert_eq!(first.len(), 8);
-        assert_eq!(
-            first[0].sequence_id,
-            "purity-rb-m1-s0"
-        );
+        assert_eq!(first[0].sequence_id, "purity-rb-m1-s0");
     }
 
     #[test]
     fn sequence_length_minus_one_is_correct() {
-        let convention =
-            DecayExponentConvention::
-                SequenceLengthMinusOne;
+        let convention = DecayExponentConvention::SequenceLengthMinusOne;
 
-        assert_eq!(
-            convention.exponent(1).unwrap(),
-            0.0
-        );
+        assert_eq!(convention.exponent(1).unwrap(), 0.0);
 
-        assert_eq!(
-            convention.exponent(10).unwrap(),
-            9.0
-        );
+        assert_eq!(convention.exponent(10).unwrap(), 9.0);
     }
 
     #[test]
     fn sequence_length_convention_is_correct() {
-        let convention =
-            DecayExponentConvention::SequenceLength;
+        let convention = DecayExponentConvention::SequenceLength;
 
-        assert_eq!(
-            convention.exponent(10).unwrap(),
-            10.0
-        );
+        assert_eq!(convention.exponent(10).unwrap(), 10.0);
     }
 
     #[test]
     fn configuration_rejects_duplicate_lengths() {
         let config = PurityRbConfig {
-            sequence_lengths:
-                vec![1, 5, 5, 10],
+            sequence_lengths: vec![1, 5, 5, 10],
             ..PurityRbConfig::default()
         };
 
         assert!(matches!(
             config.validate(),
-            Err(
-                PurityRbError::DuplicateSequenceLength {
-                    length: 5
-                }
-            )
+            Err(PurityRbError::DuplicateSequenceLength { length: 5 })
         ));
     }
 
     #[test]
     fn configuration_rejects_unsorted_lengths() {
         let config = PurityRbConfig {
-            sequence_lengths:
-                vec![1, 10, 5, 20],
+            sequence_lengths: vec![1, 10, 5, 20],
             ..PurityRbConfig::default()
         };
 
@@ -2350,162 +2108,85 @@ mod tests {
 
         assert!(matches!(
             config.validate(),
-            Err(
-                PurityRbError::InvalidSequenceCount
-            )
+            Err(PurityRbError::InvalidSequenceCount)
         ));
     }
 
     #[test]
     fn epc_is_zero_for_unitarity_one() {
-        let epc =
-            purity_error_per_clifford(
-                1,
-                1.0,
-            )
-            .unwrap();
+        let epc = purity_error_per_clifford(1, 1.0).unwrap();
 
         assert!(epc.abs() < 1.0e-12);
     }
 
     #[test]
     fn epc_is_one_half_for_zero_unitarity_on_one_qubit() {
-        let epc =
-            purity_error_per_clifford(
-                1,
-                0.0,
-            )
-            .unwrap();
+        let epc = purity_error_per_clifford(1, 0.0).unwrap();
 
-        assert!(
-            (epc - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((epc - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn direct_sequence_observation_is_validated() {
-        let observation =
-            PuritySequenceObservation::new(
-                "sequence-0",
-                10,
-                0.8,
-                1_000,
-            )
-            .unwrap();
+        let observation = PuritySequenceObservation::new("sequence-0", 10, 0.8, 1_000).unwrap();
 
-        assert_eq!(
-            observation.sequence_length,
-            10
-        );
+        assert_eq!(observation.sequence_length, 10);
 
-        assert!(
-            (observation.shifted_purity - 0.8)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((observation.shifted_purity - 0.8).abs() < 1.0e-12);
     }
 
     #[test]
     fn empty_sequence_identity_is_rejected() {
-        let result =
-            PuritySequenceObservation::new(
-                "",
-                10,
-                0.8,
-                1_000,
-            );
+        let result = PuritySequenceObservation::new("", 10, 0.8, 1_000);
 
         assert!(matches!(
             result,
-            Err(
-                PurityRbError::InvalidSequenceIdentity
-            )
+            Err(PurityRbError::InvalidSequenceIdentity)
         ));
     }
 
     #[test]
     fn aggregation_calculates_mean() {
         let config = PurityRbConfig {
-            sequence_lengths:
-                vec![1, 5, 10, 20],
+            sequence_lengths: vec![1, 5, 10, 20],
             ..PurityRbConfig::default()
         };
 
         let observations = vec![
-            PuritySequenceObservation::new(
-                "a",
-                5,
-                0.8,
-                1_000,
-            )
-            .unwrap(),
-            PuritySequenceObservation::new(
-                "b",
-                5,
-                0.6,
-                1_000,
-            )
-            .unwrap(),
+            PuritySequenceObservation::new("a", 5, 0.8, 1_000).unwrap(),
+            PuritySequenceObservation::new("b", 5, 0.6, 1_000).unwrap(),
         ];
 
-        let aggregate =
-            aggregate_length(
-                &config,
-                &observations,
-            )
-            .unwrap();
+        let aggregate = aggregate_length(&config, &observations).unwrap();
 
-        assert!(
-            (aggregate.mean_shifted_purity - 0.7)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((aggregate.mean_shifted_purity - 0.7).abs() < 1.0e-12);
 
-        assert_eq!(
-            aggregate.sequence_count,
-            2
-        );
+        assert_eq!(aggregate.sequence_count, 2);
     }
 
     #[test]
     fn pauli_uncertainty_is_nonnegative() {
-        let estimate =
-            shifted_purity_from_pauli_expectations_with_uncertainty(
-                1,
-                &[0.2, 0.3, 0.4],
-                &[0.01, 0.01, 0.01],
-            )
-            .unwrap();
+        let estimate = shifted_purity_from_pauli_expectations_with_uncertainty(
+            1,
+            &[0.2, 0.3, 0.4],
+            &[0.01, 0.01, 0.01],
+        )
+        .unwrap();
 
-        assert!(
-            estimate.standard_error.unwrap()
-                >= 0.0
-        );
+        assert!(estimate.standard_error.unwrap() >= 0.0);
     }
 
     #[test]
     fn default_configuration_is_valid() {
-        PurityRbConfig::production()
-            .validate()
-            .unwrap();
+        PurityRbConfig::production().validate().unwrap();
     }
 
     #[test]
     fn result_identity_constants_are_stable() {
-        assert_eq!(
-            PURITY_RB_BENCHMARK_ID,
-            "purity_randomized_benchmarking"
-        );
+        assert_eq!(PURITY_RB_BENCHMARK_ID, "purity_randomized_benchmarking");
 
-        assert_eq!(
-            PURITY_RB_SHORT_ID,
-            "purity_rb"
-        );
+        assert_eq!(PURITY_RB_SHORT_ID, "purity_rb");
 
-        assert_eq!(
-            PURITY_RB_FAMILY_ID,
-            "unitarity_randomized_benchmarking"
-        );
+        assert_eq!(PURITY_RB_FAMILY_ID, "unitarity_randomized_benchmarking");
     }
 }

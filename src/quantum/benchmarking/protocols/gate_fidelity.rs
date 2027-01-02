@@ -210,26 +210,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::quantum::benchmarking::core::metric::{
-    ConfidenceMethod,
-    Metric,
-    MetricConfidence,
-    MetricError,
-    MetricKind,
-    MetricMetadata,
-    MetricResult,
-    MetricUnit,
-    ProvenanceRef,
+    Metric, MetricConfidence, MetricError, MetricKind, MetricMetadata, MetricUnit, ProvenanceRef,
 };
 
-use crate::quantum::benchmarking::metrics::fidelity::{
-    Complex64,
-    ComplexMatrix,
-};
+use crate::quantum::benchmarking::metrics::fidelity::{Complex64, ComplexMatrix};
 
-use crate::quantum::benchmarking::metrics::gate_error::{
-    average_gate_fidelity_from_entanglement_fidelity,
-    entanglement_fidelity_from_average_gate_fidelity,
-};
+use crate::quantum::benchmarking::metrics::gate_error::average_gate_fidelity_from_entanglement_fidelity;
 
 // =============================================================================
 // Public constants
@@ -249,7 +235,7 @@ pub const DEFAULT_UNITARY_TOLERANCE: f64 = 1.0e-10;
 /// Dimensions above this value are rejected because the fidelity formulas use
 /// floating-point arithmetic and an exact integer dimension is required for
 /// scientifically meaningful conversion.
-const MAX_EXACT_F64_INTEGER: usize = 9_007_199_254_740_992;
+const MAX_EXACT_F64_INTEGER: u64 = 9_007_199_254_740_992;
 
 /// Small tolerance for accepting a result that differs from [0, 1] only by
 /// floating-point roundoff.
@@ -387,10 +373,11 @@ impl From<MetricError> for GateFidelityError {
 }
 
 impl std::fmt::Display for GateFidelityError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
                 write!(
@@ -457,10 +444,7 @@ impl std::fmt::Display for GateFidelityError {
             }
 
             Self::FidelityOutOfRange { value } => {
-                write!(
-                    formatter,
-                    "gate fidelity must be in [0, 1], got {value}"
-                )
+                write!(formatter, "gate fidelity must be in [0, 1], got {value}")
             }
 
             Self::InvalidUncertainty { value } => {
@@ -470,10 +454,7 @@ impl std::fmt::Display for GateFidelityError {
                 )
             }
 
-            Self::InvalidConfidenceInterval {
-                lower,
-                upper,
-            } => {
+            Self::InvalidConfidenceInterval { lower, upper } => {
                 write!(
                     formatter,
                     "invalid gate-fidelity confidence interval: \
@@ -482,10 +463,7 @@ impl std::fmt::Display for GateFidelityError {
             }
 
             Self::InvalidConfidenceLevel { level } => {
-                write!(
-                    formatter,
-                    "invalid gate-fidelity confidence level: {level}"
-                )
+                write!(formatter, "invalid gate-fidelity confidence level: {level}")
             }
 
             Self::InvalidConfidenceMethod => {
@@ -524,10 +502,7 @@ impl std::fmt::Display for GateFidelityError {
             }
 
             Self::InvalidRbDimension { dimension } => {
-                write!(
-                    formatter,
-                    "RB dimension must be at least 2: {dimension}"
-                )
+                write!(formatter, "RB dimension must be at least 2: {dimension}")
             }
 
             Self::NonFiniteDerivedValue { quantity } => {
@@ -581,35 +556,24 @@ pub enum GateFidelitySource {
 
 impl GateFidelitySource {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub fn id(&self) -> String {
         match self {
-            Self::ExactUnitaryComparison => {
-                "exact_unitary_comparison".to_string()
-            }
+            Self::ExactUnitaryComparison => "exact_unitary_comparison".to_string(),
 
-            Self::ProcessFidelity => {
-                "process_fidelity".to_string()
-            }
+            Self::ProcessFidelity => "process_fidelity".to_string(),
 
-            Self::AverageGateFidelity => {
-                "average_gate_fidelity".to_string()
-            }
+            Self::AverageGateFidelity => "average_gate_fidelity".to_string(),
 
-            Self::RandomizedBenchmarking => {
-                "randomized_benchmarking".to_string()
-            }
+            Self::RandomizedBenchmarking => "randomized_benchmarking".to_string(),
 
             Self::InterleavedRandomizedBenchmarking => {
                 "interleaved_randomized_benchmarking".to_string()
             }
 
-            Self::CycleBenchmarking => {
-                "cycle_benchmarking".to_string()
-            }
+            Self::CycleBenchmarking => "cycle_benchmarking".to_string(),
 
-            Self::ProcessTomography => {
-                "process_tomography".to_string()
-            }
+            Self::ProcessTomography => "process_tomography".to_string(),
 
             Self::Custom(value) => value.clone(),
         }
@@ -633,6 +597,7 @@ pub enum GateFidelityQuantity {
 
 impl GateFidelityQuantity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::AverageGate => "average_gate_fidelity",
@@ -663,6 +628,7 @@ pub struct GateFidelityAssumptions {
 
 impl GateFidelityAssumptions {
     /// Creates assumptions for an exact unitary comparison.
+    #[must_use]
     pub fn exact_unitary() -> Self {
         Self {
             model_based: false,
@@ -680,6 +646,7 @@ impl GateFidelityAssumptions {
     }
 
     /// Creates assumptions for a direct average-gate-fidelity result.
+    #[must_use]
     pub fn direct_average_gate() -> Self {
         Self {
             model_based: false,
@@ -697,6 +664,7 @@ impl GateFidelityAssumptions {
     }
 
     /// Creates assumptions for a process-fidelity result.
+    #[must_use]
     pub fn direct_process() -> Self {
         Self {
             model_based: false,
@@ -714,6 +682,7 @@ impl GateFidelityAssumptions {
     }
 
     /// Creates assumptions for an RB-derived estimate.
+    #[must_use]
     pub fn randomized_benchmarking() -> Self {
         Self {
             model_based: true,
@@ -723,8 +692,7 @@ impl GateFidelityAssumptions {
                 "The RB decay parameter is assumed to have already been \
                  fitted by the randomized-benchmarking protocol."
                     .to_string(),
-                "The conversion uses the standard depolarizing RB model."
-                    .to_string(),
+                "The conversion uses the standard depolarizing RB model.".to_string(),
                 "Noise assumptions and RB fit quality belong to the \
                  originating RB protocol and must be retained there."
                     .to_string(),
@@ -758,15 +726,17 @@ impl Default for GateFidelityConfig {
 
 impl GateFidelityConfig {
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateFidelityError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), GateFidelityError> {
         validate_tolerance(self.unitary_tolerance)
     }
 
     /// Attaches provenance.
-    pub fn with_provenance(
-        mut self,
-        provenance: ProvenanceRef,
-    ) -> Self {
+    #[must_use]
+    pub fn with_provenance(mut self, provenance: ProvenanceRef) -> Self {
         self.provenance = Some(provenance);
         self
     }
@@ -819,17 +789,20 @@ pub struct GateFidelityResult {
 
 impl GateFidelityResult {
     /// Returns the average gate fidelity as a scalar.
-    pub fn average_gate_fidelity_value(&self) -> f64 {
+    #[must_use]
+    pub const fn average_gate_fidelity_value(&self) -> f64 {
         self.average_gate_fidelity.value.get()
     }
 
     /// Returns the process/entanglement fidelity as a scalar.
-    pub fn process_fidelity_value(&self) -> f64 {
+    #[must_use]
+    pub const fn process_fidelity_value(&self) -> f64 {
         self.process_fidelity.value.get()
     }
 
     /// Returns average gate infidelity as a scalar.
-    pub fn gate_infidelity_value(&self) -> f64 {
+    #[must_use]
+    pub const fn gate_infidelity_value(&self) -> f64 {
         self.gate_infidelity.value.get()
     }
 }
@@ -850,6 +823,10 @@ impl GateFidelityResult {
 /// - RB analysis;
 /// - IRB analysis;
 /// - another validated characterization protocol.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when the input is invalid.
 pub fn from_average_gate_fidelity(
     average_gate_fidelity: f64,
     dimension: u64,
@@ -867,6 +844,10 @@ pub fn from_average_gate_fidelity(
 
 /// Creates a gate-fidelity result from an average gate fidelity while
 /// preserving statistical metadata.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_dimension`, `validate_fidelity`, `validate_uncertainty` or `validate_confidence` fails.
 pub fn from_average_gate_fidelity_with_metadata(
     average_gate_fidelity: f64,
     dimension: u64,
@@ -914,17 +895,13 @@ pub fn from_average_gate_fidelity_with_metadata(
             "protocol_version",
             GATE_FIDELITY_PROTOCOL_VERSION,
         )?)
-        .with_metadata(MetricMetadata::new(
-            "source",
-            source.id(),
-        )?)
+        .with_metadata(MetricMetadata::new("source", source.id())?)
         .with_metadata(MetricMetadata::new(
             "primary_quantity",
             GateFidelityQuantity::AverageGate.id(),
         )?);
 
-    let process_value =
-        process_fidelity_from_average(average_gate_fidelity, dimension)?;
+    let process_value = process_fidelity_from_average(average_gate_fidelity, dimension)?;
 
     let mut process_metric = Metric::derived(
         MetricKind::ProcessFidelity,
@@ -937,14 +914,8 @@ pub fn from_average_gate_fidelity_with_metadata(
             "derived_from",
             "average_gate_fidelity",
         )?)
-        .with_metadata(MetricMetadata::new(
-            "dimension",
-            dimension.to_string(),
-        )?)
-        .with_metadata(MetricMetadata::new(
-            "conversion",
-            "F_e=((d+1)F_avg-1)/d",
-        )?);
+        .with_metadata(MetricMetadata::new("dimension", dimension.to_string())?)
+        .with_metadata(MetricMetadata::new("conversion", "F_e=((d+1)F_avg-1)/d")?);
 
     let mut gate_infidelity = Metric::derived(
         MetricKind::GateInfidelity,
@@ -957,10 +928,7 @@ pub fn from_average_gate_fidelity_with_metadata(
             "derived_from",
             "average_gate_fidelity",
         )?)
-        .with_metadata(MetricMetadata::new(
-            "conversion",
-            "1-F_avg",
-        )?);
+        .with_metadata(MetricMetadata::new("conversion", "1-F_avg")?);
 
     if let Some(value) = uncertainty {
         gate_infidelity = gate_infidelity.with_uncertainty(value)?;
@@ -968,9 +936,7 @@ pub fn from_average_gate_fidelity_with_metadata(
 
     if let Some(value) = confidence {
         gate_infidelity = gate_infidelity
-            .with_confidence(
-                transform_fidelity_confidence_to_infidelity(&value)?,
-            )?;
+            .with_confidence(transform_fidelity_confidence_to_infidelity(&value)?)?;
     }
 
     if let Some(value) = sample_count {
@@ -1007,6 +973,10 @@ pub fn from_average_gate_fidelity_with_metadata(
 /// ```text
 /// F_avg = (d F_e + 1) / (d + 1)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when the input is invalid.
 pub fn from_process_fidelity(
     process_fidelity: f64,
     dimension: u64,
@@ -1023,6 +993,10 @@ pub fn from_process_fidelity(
 }
 
 /// Process-fidelity constructor with statistical metadata.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_dimension`, `validate_fidelity`, `validate_uncertainty` or `validate_confidence` fails.
 pub fn from_process_fidelity_with_metadata(
     process_fidelity: f64,
     dimension: u64,
@@ -1039,28 +1013,16 @@ pub fn from_process_fidelity_with_metadata(
     validate_optional_count(sample_count, CountKind::Observation)?;
     validate_optional_count(circuit_count, CountKind::Circuit)?;
 
-    let average = average_gate_fidelity_from_entanglement_fidelity(
-        process_fidelity,
-        dimension,
-    )?;
+    let average = average_gate_fidelity_from_entanglement_fidelity(process_fidelity, dimension)?;
 
     from_average_gate_fidelity_with_metadata(
         average.value.get(),
         dimension,
         source,
-        uncertainty.map(|value| {
-            propagate_process_uncertainty_to_average(
-                value,
-                dimension,
-            )
-        }),
-        confidence.map(|value| {
-            transform_process_confidence_to_average(
-                &value,
-                dimension,
-            )
-        })
-        .transpose()?,
+        uncertainty.map(|value| propagate_process_uncertainty_to_average(value, dimension)),
+        confidence
+            .map(|value| transform_process_confidence_to_average(&value, dimension))
+            .transpose()?,
         sample_count,
         circuit_count,
     )
@@ -1087,18 +1049,22 @@ pub fn from_process_fidelity_with_metadata(
 ///
 /// This function validates both matrices as unitary before calculating the
 /// result.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when the input is invalid.
 pub fn from_unitary_matrices(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
 ) -> Result<GateFidelityResult, GateFidelityError> {
-    from_unitary_matrices_with_tolerance(
-        ideal,
-        actual,
-        DEFAULT_UNITARY_TOLERANCE,
-    )
+    from_unitary_matrices_with_tolerance(ideal, actual, DEFAULT_UNITARY_TOLERANCE)
 }
 
 /// Exact unitary comparison with explicit validation tolerance.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] in these cases: two matrices have different dimensions; A dimension is too large for exact floating-point representation; or when `validate_tolerance`, `validate_unitary_matrix`, `validate_dimension_usize` or `unitary_process_fidelity` fails.
 pub fn from_unitary_matrices_with_tolerance(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
@@ -1118,35 +1084,21 @@ pub fn from_unitary_matrices_with_tolerance(
 
     let dimension = ideal.rows();
 
-    validate_dimension(dimension)?;
+    validate_dimension_usize(dimension)?;
 
-    let process_fidelity =
-        unitary_process_fidelity(ideal, actual, tolerance)?;
+    let process_fidelity = unitary_process_fidelity(ideal, actual, tolerance)?;
 
-    let dimension_u64 =
-        u64::try_from(dimension).map_err(|_| {
-            GateFidelityError::DimensionNotRepresentable {
-                dimension,
-            }
-        })?;
+    let dimension_u64 = u64::try_from(dimension)
+        .map_err(|_| GateFidelityError::DimensionNotRepresentable { dimension })?;
 
-    from_process_fidelity(
-        process_fidelity,
-        dimension_u64,
-    )
-    .map(|mut result| {
-        result.source =
-            GateFidelitySource::ExactUnitaryComparison;
-        result.assumptions =
-            GateFidelityAssumptions::exact_unitary();
+    from_process_fidelity(process_fidelity, dimension_u64).map(|mut result| {
+        result.source = GateFidelitySource::ExactUnitaryComparison;
+        result.assumptions = GateFidelityAssumptions::exact_unitary();
 
-        result
-            .fidelity
-            .metadata
-            .push(MetricMetadata {
-                key: "source".to_string(),
-                value: GateFidelitySource::ExactUnitaryComparison.id(),
-            });
+        result.fidelity.metadata.push(MetricMetadata {
+            key: "source".to_string(),
+            value: GateFidelitySource::ExactUnitaryComparison.id(),
+        });
 
         result
     })
@@ -1171,20 +1123,30 @@ pub fn from_unitary_matrices_with_tolerance(
 /// * `d` is the Hilbert-space dimension.
 ///
 /// This function does NOT perform RB fitting.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when the input is invalid.
 pub fn from_rb_decay(
     decay_parameter: f64,
     dimension: u64,
 ) -> Result<GateFidelityResult, GateFidelityError> {
-    from_rb_decay_with_metadata(
-        decay_parameter,
-        dimension,
-        None,
-        None,
-        None,
-    )
+    from_rb_decay_with_metadata(decay_parameter, dimension, None, None, None)
 }
 
 /// RB-derived gate fidelity with optional fit metadata.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_rb_decay`, `validate_rb_dimension`, `validate_uncertainty` or `validate_confidence` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn from_rb_decay_with_metadata(
     decay_parameter: f64,
     dimension: u64,
@@ -1200,81 +1162,57 @@ pub fn from_rb_decay_with_metadata(
 
     let d = dimension as f64;
 
-    let error_rate =
-        ((d - 1.0) / d) * (1.0 - decay_parameter);
+    let error_rate = ((d - 1.0) / d) * (1.0 - decay_parameter);
 
     validate_fidelity(error_rate)?;
 
     let average_fidelity = 1.0 - error_rate;
 
-    let transformed_uncertainty =
-        uncertainty.map(|value| {
-            validate_uncertainty(value)
-                .map(|_| ((d - 1.0) / d) * value)
-                .unwrap_or(value)
-        });
+    // The uncertainty was validated above; the map from decay to error rate
+    // is linear, so the uncertainty scales by the same factor.
+    let transformed_uncertainty = uncertainty.map(|value| ((d - 1.0) / d) * value);
 
-    let transformed_confidence =
-        confidence
-            .as_ref()
-            .map(|interval| {
-                rb_confidence_to_average_fidelity(
-                    interval,
-                    dimension,
-                )
-            })
-            .transpose()?;
+    let transformed_confidence = confidence
+        .as_ref()
+        .map(|interval| rb_confidence_to_average_fidelity(interval, dimension))
+        .transpose()?;
 
-    let mut result =
-        from_average_gate_fidelity_with_metadata(
-            average_fidelity,
-            dimension,
-            GateFidelitySource::RandomizedBenchmarking,
-            transformed_uncertainty,
-            transformed_confidence,
-            None,
-            circuit_count,
-        )?;
+    let mut result = from_average_gate_fidelity_with_metadata(
+        average_fidelity,
+        dimension,
+        GateFidelitySource::RandomizedBenchmarking,
+        transformed_uncertainty,
+        transformed_confidence,
+        None,
+        circuit_count,
+    )?;
 
-    result.assumptions =
-        GateFidelityAssumptions::randomized_benchmarking();
+    result.assumptions = GateFidelityAssumptions::randomized_benchmarking();
 
-    result.fidelity =
-        result
-            .fidelity
-            .with_quality(
-                crate::quantum::benchmarking::core::metric::MetricQuality::Fitted,
-            )
-            .with_metadata(MetricMetadata::new(
-                "rb_decay_parameter",
-                decay_parameter.to_string(),
-            )?);
+    result.fidelity = result
+        .fidelity
+        .with_quality(crate::quantum::benchmarking::core::metric::MetricQuality::Fitted)
+        .with_metadata(MetricMetadata::new(
+            "rb_decay_parameter",
+            decay_parameter.to_string(),
+        )?);
 
-    result.average_gate_fidelity =
-        result
-            .average_gate_fidelity
-            .with_quality(
-                crate::quantum::benchmarking::core::metric::MetricQuality::Fitted,
-            )
-            .with_metadata(MetricMetadata::new(
-                "rb_decay_parameter",
-                decay_parameter.to_string(),
-            )?);
+    result.average_gate_fidelity = result
+        .average_gate_fidelity
+        .with_quality(crate::quantum::benchmarking::core::metric::MetricQuality::Fitted)
+        .with_metadata(MetricMetadata::new(
+            "rb_decay_parameter",
+            decay_parameter.to_string(),
+        )?);
 
-    result.gate_infidelity =
-        result
-            .gate_infidelity
-            .with_quality(
-                crate::quantum::benchmarking::core::metric::MetricQuality::Fitted,
-            )
-            .with_metadata(MetricMetadata::new(
-                "rb_decay_parameter",
-                decay_parameter.to_string(),
-            )?)
-            .with_metadata(MetricMetadata::new(
-                "model",
-                "depolarizing_rb",
-            )?);
+    result.gate_infidelity = result
+        .gate_infidelity
+        .with_quality(crate::quantum::benchmarking::core::metric::MetricQuality::Fitted)
+        .with_metadata(MetricMetadata::new(
+            "rb_decay_parameter",
+            decay_parameter.to_string(),
+        )?)
+        .with_metadata(MetricMetadata::new("model", "depolarizing_rb")?);
 
     Ok(result)
 }
@@ -1290,6 +1228,10 @@ pub fn from_rb_decay_with_metadata(
 /// ->
 /// [1-F_high, 1-F_low]
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_confidence` fails.
 pub fn transform_fidelity_confidence_to_infidelity(
     confidence: &MetricConfidence,
 ) -> Result<MetricConfidence, GateFidelityError> {
@@ -1310,6 +1252,18 @@ pub fn transform_fidelity_confidence_to_infidelity(
 /// ```text
 /// F_avg = (d F_e + 1) / (d + 1)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_dimension` or `validate_confidence` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn transform_process_confidence_to_average(
     confidence: &MetricConfidence,
     dimension: u64,
@@ -1319,13 +1273,9 @@ pub fn transform_process_confidence_to_average(
 
     let d = dimension as f64;
 
-    let lower =
-        (d * confidence.lower.get() + 1.0) /
-        (d + 1.0);
+    let lower = (d * confidence.lower.get() + 1.0) / (d + 1.0);
 
-    let upper =
-        (d * confidence.upper.get() + 1.0) /
-        (d + 1.0);
+    let upper = (d * confidence.upper.get() + 1.0) / (d + 1.0);
 
     MetricConfidence::new(
         confidence.level.get(),
@@ -1347,6 +1297,18 @@ pub fn transform_process_confidence_to_average(
 /// ```
 ///
 /// the transformation is monotonic increasing.
+///
+/// # Errors
+///
+/// Returns a [`GateFidelityError`] when `validate_rb_dimension` or `validate_confidence` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn rb_confidence_to_average_fidelity(
     confidence: &MetricConfidence,
     dimension: u64,
@@ -1356,13 +1318,9 @@ pub fn rb_confidence_to_average_fidelity(
 
     let d = dimension as f64;
 
-    let lower =
-        (1.0 / d) +
-        ((d - 1.0) / d) * confidence.lower.get();
+    let lower = (1.0 / d) + ((d - 1.0) / d) * confidence.lower.get();
 
-    let upper =
-        (1.0 / d) +
-        ((d - 1.0) / d) * confidence.upper.get();
+    let upper = (1.0 / d) + ((d - 1.0) / d) * confidence.upper.get();
 
     MetricConfidence::new(
         confidence.level.get(),
@@ -1382,6 +1340,14 @@ pub fn rb_confidence_to_average_fidelity(
 /// ```text
 /// F_e = ((d + 1)F_avg - 1) / d
 /// ```
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn process_fidelity_from_average(
     average_gate_fidelity: f64,
     dimension: u64,
@@ -1391,13 +1357,9 @@ fn process_fidelity_from_average(
 
     let d = dimension as f64;
 
-    let value =
-        ((d + 1.0) * average_gate_fidelity - 1.0) / d;
+    let value = ((d + 1.0) * average_gate_fidelity - 1.0) / d;
 
-    validate_derived_fidelity(
-        value,
-        "process_fidelity",
-    )?;
+    validate_derived_fidelity(value, "process_fidelity")?;
 
     Ok(value)
 }
@@ -1415,10 +1377,11 @@ fn process_fidelity_from_average(
 /// ```text
 /// u(F_avg) = d/(d+1) * u(F_e)
 /// ```
-fn propagate_process_uncertainty_to_average(
-    uncertainty: f64,
-    dimension: u64,
-) -> f64 {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn propagate_process_uncertainty_to_average(uncertainty: f64, dimension: u64) -> f64 {
     let d = dimension as f64;
     (d / (d + 1.0)) * uncertainty
 }
@@ -1428,6 +1391,10 @@ fn propagate_process_uncertainty_to_average(
 /// ```text
 /// F_e = |Tr(U†V)|² / d²
 /// ```
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn unitary_process_fidelity(
     ideal: &ComplexMatrix,
     actual: &ComplexMatrix,
@@ -1436,9 +1403,7 @@ fn unitary_process_fidelity(
     let dimension = ideal.rows();
 
     if dimension == 0 {
-        return Err(GateFidelityError::InvalidDimension {
-            dimension,
-        });
+        return Err(GateFidelityError::InvalidDimension { dimension });
     }
 
     let mut trace = Complex64::zero();
@@ -1450,23 +1415,18 @@ fn unitary_process_fidelity(
             let ideal_value =
                 ideal
                     .get(row, column)
-                    .ok_or(
-                        GateFidelityError::MatrixContainsNonFinite {
-                            index: row * dimension + column,
-                        },
-                    )?;
+                    .ok_or(GateFidelityError::MatrixContainsNonFinite {
+                        index: row * dimension + column,
+                    })?;
 
             let actual_value =
                 actual
                     .get(row, column)
-                    .ok_or(
-                        GateFidelityError::MatrixContainsNonFinite {
-                            index: row * dimension + column,
-                        },
-                    )?;
+                    .ok_or(GateFidelityError::MatrixContainsNonFinite {
+                        index: row * dimension + column,
+                    })?;
 
-            diagonal = diagonal
-                + ideal_value.conjugate() * actual_value;
+            diagonal = diagonal + ideal_value.conjugate() * actual_value;
         }
 
         trace = trace + diagonal;
@@ -1479,19 +1439,14 @@ fn unitary_process_fidelity(
     let denominator = d * d;
 
     if !denominator.is_finite() || denominator <= 0.0 {
-        return Err(
-            GateFidelityError::NonFiniteDerivedValue {
-                quantity: "unitary_process_fidelity_denominator",
-            },
-        );
+        return Err(GateFidelityError::NonFiniteDerivedValue {
+            quantity: "unitary_process_fidelity_denominator",
+        });
     }
 
     let value = trace_squared / denominator;
 
-    let value = validate_and_round_fidelity(
-        value,
-        tolerance,
-    )?;
+    let value = validate_and_round_fidelity(value, tolerance)?;
 
     Ok(value)
 }
@@ -1519,71 +1474,48 @@ fn validate_unitary_matrix(
     }
 
     if rows != columns {
-        return Err(GateFidelityError::MatrixNotSquare {
-            rows,
-            columns,
-        });
+        return Err(GateFidelityError::MatrixNotSquare { rows, columns });
     }
 
-    validate_dimension(rows)?;
+    validate_dimension_usize(rows)?;
 
     for (index, value) in matrix.data().iter().enumerate() {
         if !value.is_finite() {
-            return Err(
-                GateFidelityError::MatrixContainsNonFinite {
-                    index,
-                },
-            );
+            return Err(GateFidelityError::MatrixContainsNonFinite { index });
         }
     }
 
     let dagger = matrix.dagger();
 
-    let product =
-        dagger
-            .multiply(matrix)
-            .map_err(|error| {
-                GateFidelityError::MatrixNotUnitary {
-                    maximum_deviation: f64::INFINITY,
-                    tolerance: match error {
-                        _ => tolerance,
-                    },
-                }
-            })?;
+    let product = dagger
+        .multiply(matrix)
+        .map_err(|_| GateFidelityError::MatrixNotUnitary {
+            maximum_deviation: f64::INFINITY,
+            tolerance,
+        })?;
 
-    let identity =
-        ComplexMatrix::identity(rows)
-            .map_err(|_| {
-                GateFidelityError::InvalidDimension {
-                    dimension: rows,
-                }
-            })?;
+    let identity = ComplexMatrix::identity(rows)
+        .map_err(|_| GateFidelityError::InvalidDimension { dimension: rows })?;
 
     let maximum_deviation =
         product
             .max_difference(&identity)
-            .map_err(|_| {
-                GateFidelityError::MatrixNotUnitary {
-                    maximum_deviation: f64::INFINITY,
-                    tolerance,
-                }
+            .map_err(|_| GateFidelityError::MatrixNotUnitary {
+                maximum_deviation: f64::INFINITY,
+                tolerance,
             })?;
 
     if !maximum_deviation.is_finite() {
-        return Err(
-            GateFidelityError::NonFiniteValue {
-                context: "unitary validation",
-            },
-        );
+        return Err(GateFidelityError::NonFiniteValue {
+            context: "unitary validation",
+        });
     }
 
     if maximum_deviation > tolerance {
-        return Err(
-            GateFidelityError::MatrixNotUnitary {
-                maximum_deviation,
-                tolerance,
-            },
-        );
+        return Err(GateFidelityError::MatrixNotUnitary {
+            maximum_deviation,
+            tolerance,
+        });
     }
 
     Ok(())
@@ -1594,45 +1526,30 @@ fn validate_unitary_matrix(
 // =============================================================================
 
 /// Validates a fidelity value.
-fn validate_fidelity(
-    value: f64,
-) -> Result<(), GateFidelityError> {
+fn validate_fidelity(value: f64) -> Result<(), GateFidelityError> {
     if !value.is_finite() {
         return Err(GateFidelityError::NonFiniteValue {
             context: "fidelity",
         });
     }
 
-    if value < -RESULT_BOUND_TOLERANCE
-        || value > 1.0 + RESULT_BOUND_TOLERANCE
-    {
-        return Err(GateFidelityError::FidelityOutOfRange {
-            value,
-        });
+    if !(-RESULT_BOUND_TOLERANCE..=1.0 + RESULT_BOUND_TOLERANCE).contains(&value) {
+        return Err(GateFidelityError::FidelityOutOfRange { value });
     }
 
     Ok(())
 }
 
 /// Validates and removes insignificant floating-point boundary error.
-fn validate_and_round_fidelity(
-    value: f64,
-    tolerance: f64,
-) -> Result<f64, GateFidelityError> {
+fn validate_and_round_fidelity(value: f64, tolerance: f64) -> Result<f64, GateFidelityError> {
     if !value.is_finite() {
-        return Err(
-            GateFidelityError::NonFiniteDerivedValue {
-                quantity: "fidelity",
-            },
-        );
+        return Err(GateFidelityError::NonFiniteDerivedValue {
+            quantity: "fidelity",
+        });
     }
 
-    if value < -tolerance
-        || value > 1.0 + tolerance
-    {
-        return Err(GateFidelityError::FidelityOutOfRange {
-            value,
-        });
+    if value < -tolerance || value > 1.0 + tolerance {
+        return Err(GateFidelityError::FidelityOutOfRange { value });
     }
 
     if value < 0.0 {
@@ -1647,75 +1564,51 @@ fn validate_and_round_fidelity(
 }
 
 /// Validates a positive Hilbert-space dimension.
-fn validate_dimension(
-    dimension: u64,
-) -> Result<(), GateFidelityError> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+const fn validate_dimension(dimension: u64) -> Result<(), GateFidelityError> {
     if dimension == 0 {
-        return Err(GateFidelityError::InvalidDimension {
-            dimension: 0,
-        });
+        return Err(GateFidelityError::InvalidDimension { dimension: 0 });
     }
 
-    if dimension > MAX_EXACT_F64_INTEGER as u64 {
-        return Err(
-            GateFidelityError::DimensionNotRepresentable {
-                dimension: dimension as usize,
-            },
-        );
+    if dimension > MAX_EXACT_F64_INTEGER {
+        return Err(GateFidelityError::DimensionNotRepresentable {
+            dimension: dimension as usize,
+        });
     }
 
     Ok(())
 }
 
 /// Validates a matrix dimension.
-fn validate_dimension_usize(
-    dimension: usize,
-) -> Result<(), GateFidelityError> {
+const fn validate_dimension_usize(dimension: usize) -> Result<(), GateFidelityError> {
     if dimension == 0 {
-        return Err(GateFidelityError::InvalidDimension {
-            dimension,
-        });
+        return Err(GateFidelityError::InvalidDimension { dimension });
     }
 
-    if dimension > MAX_EXACT_F64_INTEGER {
-        return Err(
-            GateFidelityError::DimensionNotRepresentable {
-                dimension,
-            },
-        );
+    if dimension as u64 > MAX_EXACT_F64_INTEGER {
+        return Err(GateFidelityError::DimensionNotRepresentable { dimension });
     }
 
     Ok(())
 }
 
 /// Validates a numerical tolerance.
-fn validate_tolerance(
-    tolerance: f64,
-) -> Result<(), GateFidelityError> {
-    if !tolerance.is_finite()
-        || tolerance < 0.0
-    {
-        return Err(
-            GateFidelityError::InvalidTolerance {
-                value: tolerance,
-            },
-        );
+fn validate_tolerance(tolerance: f64) -> Result<(), GateFidelityError> {
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        return Err(GateFidelityError::InvalidTolerance { value: tolerance });
     }
 
     Ok(())
 }
 
 /// Validates uncertainty.
-fn validate_uncertainty(
-    uncertainty: Option<f64>,
-) -> Result<(), GateFidelityError> {
+fn validate_uncertainty(uncertainty: Option<f64>) -> Result<(), GateFidelityError> {
     if let Some(value) = uncertainty {
         if !value.is_finite() || value < 0.0 {
-            return Err(
-                GateFidelityError::InvalidUncertainty {
-                    value,
-                },
-            );
+            return Err(GateFidelityError::InvalidUncertainty { value });
         }
     }
 
@@ -1723,9 +1616,11 @@ fn validate_uncertainty(
 }
 
 /// Validates an optional confidence interval.
-fn validate_confidence(
-    confidence: Option<&MetricConfidence>,
-) -> Result<(), GateFidelityError> {
+#[allow(
+    clippy::manual_clamp,
+    reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+)]
+fn validate_confidence(confidence: Option<&MetricConfidence>) -> Result<(), GateFidelityError> {
     let Some(confidence) = confidence else {
         return Ok(());
     };
@@ -1734,109 +1629,68 @@ fn validate_confidence(
     let lower = confidence.lower.get();
     let upper = confidence.upper.get();
 
-    if !level.is_finite()
-        || !(0.0 < level && level < 1.0)
-    {
-        return Err(
-            GateFidelityError::InvalidConfidenceLevel {
-                level,
-            },
-        );
+    if !(level.is_finite() && 0.0 < level && level < 1.0) {
+        return Err(GateFidelityError::InvalidConfidenceLevel { level });
     }
 
-    if !lower.is_finite()
-        || !upper.is_finite()
-        || lower < 0.0
-        || upper > 1.0
-        || lower > upper
-    {
-        return Err(
-            GateFidelityError::InvalidConfidenceInterval {
-                lower,
-                upper,
-            },
-        );
+    if !lower.is_finite() || !upper.is_finite() || lower < 0.0 || upper > 1.0 || lower > upper {
+        return Err(GateFidelityError::InvalidConfidenceInterval { lower, upper });
     }
 
-    if !confidence.contains(
-        lower.max(0.0).min(1.0),
-    ) {
-        return Err(
-            GateFidelityError::InvalidConfidenceInterval {
-                lower,
-                upper,
-            },
-        );
+    if !confidence.contains(lower.max(0.0).min(1.0)) {
+        return Err(GateFidelityError::InvalidConfidenceInterval { lower, upper });
     }
 
     Ok(())
 }
 
 /// Validates derived fidelity.
-fn validate_derived_fidelity(
-    value: f64,
-    quantity: &'static str,
-) -> Result<(), GateFidelityError> {
+fn validate_derived_fidelity(value: f64, quantity: &'static str) -> Result<(), GateFidelityError> {
     if !value.is_finite() {
-        return Err(
-            GateFidelityError::NonFiniteDerivedValue {
-                quantity,
-            },
-        );
+        return Err(GateFidelityError::NonFiniteDerivedValue { quantity });
     }
 
-    if value < -RESULT_BOUND_TOLERANCE
-        || value > 1.0 + RESULT_BOUND_TOLERANCE
-    {
-        return Err(GateFidelityError::FidelityOutOfRange {
-            value,
-        });
+    if !(-RESULT_BOUND_TOLERANCE..=1.0 + RESULT_BOUND_TOLERANCE).contains(&value) {
+        return Err(GateFidelityError::FidelityOutOfRange { value });
     }
 
     Ok(())
 }
 
 /// Validates RB decay.
-fn validate_rb_decay(
-    value: f64,
-) -> Result<(), GateFidelityError> {
-    if !value.is_finite()
-        || value < 0.0
-        || value > 1.0
-    {
-        return Err(
-            GateFidelityError::InvalidDecayParameter {
-                value,
-            },
-        );
+fn validate_rb_decay(value: f64) -> Result<(), GateFidelityError> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return Err(GateFidelityError::InvalidDecayParameter { value });
     }
 
     Ok(())
 }
 
 /// Validates an RB Hilbert-space dimension.
-fn validate_rb_dimension(
-    dimension: u64,
-) -> Result<(), GateFidelityError> {
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
+fn validate_rb_dimension(dimension: u64) -> Result<(), GateFidelityError> {
     if dimension < 2 {
-        return Err(
-            GateFidelityError::InvalidRbDimension {
-                dimension,
-            },
-        );
+        return Err(GateFidelityError::InvalidRbDimension { dimension });
     }
 
     validate_dimension(dimension)
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 enum CountKind {
     Observation,
     Circuit,
     Shot,
 }
 
-fn validate_optional_count(
+const fn validate_optional_count(
     value: Option<u64>,
     kind: CountKind,
 ) -> Result<(), GateFidelityError> {
@@ -1849,17 +1703,11 @@ fn validate_optional_count(
     }
 
     match kind {
-        CountKind::Observation => {
-            Err(GateFidelityError::ZeroObservationCount)
-        }
+        CountKind::Observation => Err(GateFidelityError::ZeroObservationCount),
 
-        CountKind::Circuit => {
-            Err(GateFidelityError::ZeroCircuitCount)
-        }
+        CountKind::Circuit => Err(GateFidelityError::ZeroCircuitCount),
 
-        CountKind::Shot => {
-            Err(GateFidelityError::ZeroShotCount)
-        }
+        CountKind::Shot => Err(GateFidelityError::ZeroShotCount),
     }
 }
 
@@ -1870,12 +1718,10 @@ fn validate_optional_count(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::metric::ConfidenceMethod;
 
-    fn identity_matrix(
-        dimension: usize,
-    ) -> ComplexMatrix {
-        ComplexMatrix::identity(dimension)
-            .expect("test identity matrix must be constructible")
+    fn identity_matrix(dimension: usize) -> ComplexMatrix {
+        ComplexMatrix::identity(dimension).expect("test identity matrix must be constructible")
     }
 
     fn x_gate() -> ComplexMatrix {
@@ -1910,373 +1756,197 @@ mod tests {
     fn identical_unitaries_have_perfect_fidelity() {
         let identity = identity_matrix(2);
 
-        let result =
-            from_unitary_matrices(
-                &identity,
-                &identity,
-            )
+        let result = from_unitary_matrices(&identity, &identity)
             .expect("identity must have perfect fidelity");
 
-        assert!(
-            (result.average_gate_fidelity_value() - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            result.gate_infidelity_value()
-                .abs()
-                < 1.0e-12
-        );
+        assert!(result.gate_infidelity_value().abs() < 1.0e-12);
 
-        assert!(
-            (result.process_fidelity_value() - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.process_fidelity_value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
-    fn_orthogonal_single_qubit_unitaries_have_zero_process_fidelity() {
+    fn distinct_paulis_have_zero_process_fidelity() {
+        // Tr(X† Z) = 0, so X and Z share no process overlap; the average
+        // fidelity is then 1 / (d + 1) = 1/3 for one qubit.
+        let result = from_unitary_matrices(&x_gate(), &z_gate()).expect("X and Z are unitary");
+
+        assert!(result.process_fidelity_value().abs() < 1.0e-12);
+
+        assert!((result.average_gate_fidelity_value() - 1.0 / 3.0).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn orthogonal_single_qubit_unitaries_have_zero_process_fidelity() {
         let identity = identity_matrix(2);
         let x = x_gate();
 
-        let result =
-            from_unitary_matrices(
-                &identity,
-                &x,
-            )
-            .expect("X must be unitary");
+        let result = from_unitary_matrices(&identity, &x).expect("X must be unitary");
 
-        assert!(
-            result.process_fidelity_value()
-                .abs()
-                < 1.0e-12
-        );
+        assert!(result.process_fidelity_value().abs() < 1.0e-12);
 
-        assert!(
-            (result.average_gate_fidelity_value()
-                - 1.0 / 3.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - 1.0 / 3.0).abs() < 1.0e-12);
     }
 
     #[test]
-    fn_global_phase_does_not_change_unitary_fidelity() {
+    fn global_phase_does_not_change_unitary_fidelity() {
         let identity = identity_matrix(2);
 
-        let phase_identity =
-            ComplexMatrix::new(
-                2,
-                2,
-                vec![
-                    Complex64::new(0.0, 1.0),
-                    Complex64::zero(),
-                    Complex64::zero(),
-                    Complex64::new(0.0, 1.0),
-                ],
-            )
-            .expect("phase identity must be constructible");
+        let phase_identity = ComplexMatrix::new(
+            2,
+            2,
+            vec![
+                Complex64::new(0.0, 1.0),
+                Complex64::zero(),
+                Complex64::zero(),
+                Complex64::new(0.0, 1.0),
+            ],
+        )
+        .expect("phase identity must be constructible");
 
-        let result =
-            from_unitary_matrices(
-                &identity,
-                &phase_identity,
-            )
+        let result = from_unitary_matrices(&identity, &phase_identity)
             .expect("global phase matrix must be unitary");
 
-        assert!(
-            (result.average_gate_fidelity_value()
-                - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn process_to_average_conversion_is_correct() {
-        let result =
-            from_process_fidelity(
-                1.0,
-                2,
-            )
-            .expect("perfect process fidelity is valid");
+        let result = from_process_fidelity(1.0, 2).expect("perfect process fidelity is valid");
 
-        assert!(
-            (result.average_gate_fidelity_value()
-                - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn average_to_process_conversion_is_correct() {
-        let result =
-            from_average_gate_fidelity(
-                1.0,
-                2,
-            )
-            .expect("perfect average fidelity is valid");
+        let result = from_average_gate_fidelity(1.0, 2).expect("perfect average fidelity is valid");
 
-        assert!(
-            (result.process_fidelity_value()
-                - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.process_fidelity_value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn rb_perfect_decay_has_perfect_fidelity() {
-        let result =
-            from_rb_decay(
-                1.0,
-                2,
-            )
-            .expect("perfect RB decay is valid");
+        let result = from_rb_decay(1.0, 2).expect("perfect RB decay is valid");
 
-        assert!(
-            (result.average_gate_fidelity_value()
-                - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn rb_single_qubit_decay_matches_standard_formula() {
-        let decay = 0.99;
+        let decay = 0.99_f64;
 
-        let result =
-            from_rb_decay(
-                decay,
-                2,
-            )
-            .expect("valid RB decay must succeed");
+        let result = from_rb_decay(decay, 2).expect("valid RB decay must succeed");
 
-        let expected =
-            0.5 + 0.5 * decay;
+        let expected = 0.5 + 0.5 * decay;
 
-        assert!(
-            (result.average_gate_fidelity_value()
-                - expected)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((result.average_gate_fidelity_value() - expected).abs() < 1.0e-12);
     }
 
     #[test]
     fn invalid_fidelity_is_rejected() {
-        assert!(
-            from_average_gate_fidelity(
-                1.1,
-                2,
-            )
-            .is_err()
-        );
+        assert!(from_average_gate_fidelity(1.1, 2,).is_err());
 
-        assert!(
-            from_average_gate_fidelity(
-                -0.1,
-                2,
-            )
-            .is_err()
-        );
+        assert!(from_average_gate_fidelity(-0.1, 2,).is_err());
 
-        assert!(
-            from_average_gate_fidelity(
-                f64::NAN,
-                2,
-            )
-            .is_err()
-        );
+        assert!(from_average_gate_fidelity(f64::NAN, 2,).is_err());
     }
 
     #[test]
     fn invalid_rb_decay_is_rejected() {
-        assert!(
-            from_rb_decay(
-                -0.01,
-                2,
-            )
-            .is_err()
-        );
+        assert!(from_rb_decay(-0.01, 2,).is_err());
 
-        assert!(
-            from_rb_decay(
-                1.01,
-                2,
-            )
-            .is_err()
-        );
+        assert!(from_rb_decay(1.01, 2,).is_err());
 
-        assert!(
-            from_rb_decay(
-                0.9,
-                1,
-            )
-            .is_err()
-        );
+        assert!(from_rb_decay(0.9, 1,).is_err());
     }
 
     #[test]
     fn non_unitary_matrix_is_rejected() {
-        let invalid =
-            ComplexMatrix::new(
-                2,
-                2,
-                vec![
-                    Complex64::new(2.0, 0.0),
-                    Complex64::zero(),
-                    Complex64::zero(),
-                    Complex64::new(1.0, 0.0),
-                ],
-            )
-            .expect("matrix itself is structurally valid");
+        let invalid = ComplexMatrix::new(
+            2,
+            2,
+            vec![
+                Complex64::new(2.0, 0.0),
+                Complex64::zero(),
+                Complex64::zero(),
+                Complex64::new(1.0, 0.0),
+            ],
+        )
+        .expect("matrix itself is structurally valid");
 
         let identity = identity_matrix(2);
 
-        assert!(
-            from_unitary_matrices(
-                &identity,
-                &invalid,
-            )
-            .is_err()
-        );
+        assert!(from_unitary_matrices(&identity, &invalid,).is_err());
     }
 
     #[test]
     fn mismatched_dimensions_are_rejected() {
-        let one =
-            identity_matrix(2);
+        let one = identity_matrix(2);
 
-        let two =
-            identity_matrix(4);
+        let two = identity_matrix(4);
 
-        assert!(
-            from_unitary_matrices(
-                &one,
-                &two,
-            )
-            .is_err()
-        );
+        assert!(from_unitary_matrices(&one, &two,).is_err());
     }
 
     #[test]
     fn confidence_interval_transformation_is_monotonic() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                0.90,
-                0.99,
-                ConfidenceMethod::Wilson,
-            )
+        let confidence = MetricConfidence::new(0.95, 0.90, 0.99, ConfidenceMethod::Wilson)
             .expect("test confidence interval must be valid");
 
-        let transformed =
-            transform_fidelity_confidence_to_infidelity(
-                &confidence,
-            )
+        let transformed = transform_fidelity_confidence_to_infidelity(&confidence)
             .expect("transformation must succeed");
 
-        assert!(
-            (transformed.lower.get() - 0.01)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((transformed.lower.get() - 0.01).abs() < 1.0e-12);
 
-        assert!(
-            (transformed.upper.get() - 0.10)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((transformed.upper.get() - 0.10).abs() < 1.0e-12);
     }
 
     #[test]
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn process_confidence_transformation_is_correct() {
-        let confidence =
-            MetricConfidence::new(
-                0.95,
-                0.90,
-                1.0,
-                ConfidenceMethod::Wilson,
-            )
+        let confidence = MetricConfidence::new(0.95, 0.90, 1.0, ConfidenceMethod::Wilson)
             .expect("test confidence interval must be valid");
 
-        let transformed =
-            transform_process_confidence_to_average(
-                &confidence,
-                2,
-            )
+        let transformed = transform_process_confidence_to_average(&confidence, 2)
             .expect("process confidence conversion must succeed");
 
-        let expected_lower =
-            (2.0 * 0.90 + 1.0) / 3.0;
+        let expected_lower = (2.0 * 0.90 + 1.0) / 3.0;
 
-        assert!(
-            (transformed.lower.get()
-                - expected_lower)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((transformed.lower.get() - expected_lower).abs() < 1.0e-12);
 
-        assert!(
-            (transformed.upper.get() - 1.0)
-                .abs()
-                < 1.0e-12
-        );
+        assert!((transformed.upper.get() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn result_preserves_source_identity() {
-        let result =
-            from_rb_decay(
-                0.99,
-                2,
-            )
-            .expect("valid RB result");
+        let result = from_rb_decay(0.99, 2).expect("valid RB result");
 
-        assert_eq!(
-            result.source,
-            GateFidelitySource::RandomizedBenchmarking
-        );
+        assert_eq!(result.source, GateFidelitySource::RandomizedBenchmarking);
 
-        assert!(
-            result
-                .assumptions
-                .depolarizing_rb_model
-        );
+        assert!(result.assumptions.depolarizing_rb_model);
     }
 
     #[test]
     fn result_metrics_are_canonical_metrics() {
-        let result =
-            from_average_gate_fidelity(
-                0.99,
-                2,
-            )
-            .expect("valid average fidelity");
+        let result = from_average_gate_fidelity(0.99, 2).expect("valid average fidelity");
 
         assert_eq!(
             result.average_gate_fidelity.kind,
             MetricKind::AverageGateFidelity
         );
 
-        assert_eq!(
-            result.process_fidelity.kind,
-            MetricKind::ProcessFidelity
-        );
+        assert_eq!(result.process_fidelity.kind, MetricKind::ProcessFidelity);
 
-        assert_eq!(
-            result.gate_infidelity.kind,
-            MetricKind::GateInfidelity
-        );
+        assert_eq!(result.gate_infidelity.kind, MetricKind::GateInfidelity);
 
-        assert_eq!(
-            result.average_gate_fidelity.unit,
-            MetricUnit::Probability
-        );
+        assert_eq!(result.average_gate_fidelity.unit, MetricUnit::Probability);
     }
 }

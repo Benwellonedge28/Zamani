@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -115,7 +114,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::zuir::ids::{BlockId, RegionId, ValueId};
-use crate::zuir::ir::block::{BlockTerminator, ZuirBlock};
+use crate::zuir::ir::block::ZuirBlock;
 use crate::zuir::ir::region::{RegionKind, ZuirRegion};
 
 // =============================================================================
@@ -133,26 +132,16 @@ pub type CfgResult<T> = Result<T, CfgError>;
 #[non_exhaustive]
 pub enum CfgError {
     /// The region failed its local validation contract.
-    InvalidRegion {
-        region: RegionId,
-        reason: String,
-    },
+    InvalidRegion { region: RegionId, reason: String },
 
     /// The supplied region is not a control-flow region.
-    NotControlFlowRegion {
-        region: RegionId,
-    },
+    NotControlFlowRegion { region: RegionId },
 
     /// A region references a block absent from the supplied block view.
-    MissingRegionBlock {
-        region: RegionId,
-        block: BlockId,
-    },
+    MissingRegionBlock { region: RegionId, block: BlockId },
 
     /// A block identity occurs more than once in the supplied block view.
-    DuplicateBlockId {
-        block: BlockId,
-    },
+    DuplicateBlockId { block: BlockId },
 
     /// A block does not identify the region that claims it.
     BlockRegionMismatch {
@@ -162,21 +151,13 @@ pub enum CfgError {
     },
 
     /// A supplied block has invalid local structure.
-    InvalidBlock {
-        block: BlockId,
-        reason: String,
-    },
+    InvalidBlock { block: BlockId, reason: String },
 
     /// A block is still in its construction state.
-    OpenTerminator {
-        block: BlockId,
-    },
+    OpenTerminator { block: BlockId },
 
     /// A terminator failed its local validation contract.
-    InvalidTerminator {
-        block: BlockId,
-        reason: String,
-    },
+    InvalidTerminator { block: BlockId, reason: String },
 
     /// An edge targets a block not contained in the current region.
     SuccessorOutsideRegion {
@@ -186,10 +167,7 @@ pub enum CfgError {
     },
 
     /// An edge targets a block that is not present in the supplied view.
-    MissingSuccessorTarget {
-        source: BlockId,
-        target: BlockId,
-    },
+    MissingSuccessorTarget { source: BlockId, target: BlockId },
 
     /// A successor targets a block whose declared parent is inconsistent.
     SuccessorRegionMismatch {
@@ -200,15 +178,10 @@ pub enum CfgError {
     },
 
     /// An explicitly supplied entry block is not part of this CFG.
-    InvalidEntry {
-        region: RegionId,
-        entry: BlockId,
-    },
+    InvalidEntry { region: RegionId, entry: BlockId },
 
     /// A fallible vector reservation failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// The edge count cannot be represented by the platform's indexing type.
     EdgeIndexExhausted,
@@ -273,10 +246,7 @@ impl fmt::Display for CfgError {
                 source,
                 target,
                 region,
-            } => write!(
-                f,
-                "edge {source} -> {target} leaves region {region}"
-            ),
+            } => write!(f, "edge {source} -> {target} leaves region {region}"),
             Self::MissingSuccessorTarget { source, target } => {
                 write!(f, "edge {source} -> {target} targets a missing block")
             }
@@ -350,7 +320,7 @@ impl CfgEdge {
 
     /// Return the number of values passed to the target block.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 }
@@ -377,13 +347,13 @@ impl CfgNode {
 
     /// Number of outgoing edges, including parallel edges.
     #[must_use]
-    pub fn out_degree(&self) -> usize {
+    pub const fn out_degree(&self) -> usize {
         self.successors.len()
     }
 
     /// Number of incoming edges, including parallel edges.
     #[must_use]
-    pub fn in_degree(&self) -> usize {
+    pub const fn in_degree(&self) -> usize {
         self.predecessors.len()
     }
 }
@@ -422,6 +392,14 @@ impl ControlFlowGraph {
     ///
     /// This function validates the structural requirements needed for graph
     /// construction, but does not replace the repository's full verifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CfgError`] in these cases: the region failed its local validation contract; the supplied region is not a control-flow region; a block identity occurs more than once in the supplied block view; a region references a block absent from the supplied block view; a block does not identify the region that claims it; or when `validate` or `try_reserve` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "builds and checks the graph in one ordered pass"
+    )]
     pub fn build(
         region: &ZuirRegion,
         blocks: &[ZuirBlock],
@@ -460,12 +438,14 @@ impl ControlFlowGraph {
                 });
             }
 
-            let block = by_id.get(&block_id).copied().ok_or(
-                CfgError::MissingRegionBlock {
-                    region: region.id(),
-                    block: block_id,
-                },
-            )?;
+            let block =
+                by_id
+                    .get(&block_id)
+                    .copied()
+                    .ok_or_else(|| CfgError::MissingRegionBlock {
+                        region: region.id(),
+                        block: block_id,
+                    })?;
 
             if block.parent_region() != Some(region.id()) {
                 return Err(CfgError::BlockRegionMismatch {
@@ -484,12 +464,13 @@ impl ControlFlowGraph {
                 return Err(CfgError::OpenTerminator { block: block_id });
             }
 
-            block.terminator().validate().map_err(|error| {
-                CfgError::InvalidTerminator {
+            block
+                .terminator()
+                .validate()
+                .map_err(|error| CfgError::InvalidTerminator {
                     block: block_id,
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         if let Some(entry_id) = entry {
@@ -526,13 +507,14 @@ impl ControlFlowGraph {
         // This preserves distinct switch/extension edges even when targets
         // are equal.
         for &source_id in region.blocks() {
-            let source = by_id
-                .get(&source_id)
-                .copied()
-                .ok_or(CfgError::MissingRegionBlock {
-                    region: region.id(),
-                    block: source_id,
-                })?;
+            let source =
+                by_id
+                    .get(&source_id)
+                    .copied()
+                    .ok_or_else(|| CfgError::MissingRegionBlock {
+                        region: region.id(),
+                        block: source_id,
+                    })?;
 
             let mut successor_index = 0_usize;
             let mut pending_error: Option<CfgError> = None;
@@ -545,20 +527,18 @@ impl ControlFlowGraph {
                 let target_id = successor.target();
 
                 if !membership.contains(&target_id) {
-                    pending_error = Some(
-                        if by_id.contains_key(&target_id) {
-                            CfgError::SuccessorOutsideRegion {
-                                source: source_id,
-                                target: target_id,
-                                region: region.id(),
-                            }
-                        } else {
-                            CfgError::MissingSuccessorTarget {
-                                source: source_id,
-                                target: target_id,
-                            }
-                        },
-                    );
+                    pending_error = Some(if by_id.contains_key(&target_id) {
+                        CfgError::SuccessorOutsideRegion {
+                            source: source_id,
+                            target: target_id,
+                            region: region.id(),
+                        }
+                    } else {
+                        CfgError::MissingSuccessorTarget {
+                            source: source_id,
+                            target: target_id,
+                        }
+                    });
                     return;
                 }
 
@@ -672,7 +652,7 @@ impl ControlFlowGraph {
 
     /// Return the number of explicit edges in the graph.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
@@ -706,16 +686,14 @@ impl ControlFlowGraph {
         &self.edges
     }
 
-    /// Iterate over nodes in ascending BlockId order.
+    /// Iterate over nodes in ascending `BlockId` order.
+    #[must_use]
     pub fn nodes(&self) -> impl ExactSizeIterator<Item = (BlockId, &CfgNode)> + '_ {
         self.nodes.iter().map(|(id, node)| (*id, node))
     }
 
     /// Iterate over outgoing edges in the terminator's declared order.
-    pub fn successors(
-        &self,
-        block: BlockId,
-    ) -> impl Iterator<Item = &CfgEdge> + '_ {
+    pub fn successors(&self, block: BlockId) -> impl Iterator<Item = &CfgEdge> + '_ {
         self.nodes
             .get(&block)
             .into_iter()
@@ -724,10 +702,7 @@ impl ControlFlowGraph {
     }
 
     /// Iterate over incoming edges in graph construction order.
-    pub fn predecessors(
-        &self,
-        block: BlockId,
-    ) -> impl Iterator<Item = &CfgEdge> + '_ {
+    pub fn predecessors(&self, block: BlockId) -> impl Iterator<Item = &CfgEdge> + '_ {
         self.nodes
             .get(&block)
             .into_iter()
@@ -740,19 +715,19 @@ impl ControlFlowGraph {
     /// The traversal is iterative, so graph depth does not consume call-stack
     /// space. An entry-less graph returns `InvalidEntry` rather than guessing
     /// an entry from block order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CfgError`] in these cases: an explicitly supplied entry block is not part of this CFG; a fallible vector reservation failed; or when `try_reserve` fails.
     pub fn reachable_from_entry(&self) -> CfgResult<BTreeSet<BlockId>> {
-        let entry = self.entry.ok_or(CfgError::InvalidEntry {
+        let entry = self.entry.ok_or_else(|| CfgError::InvalidEntry {
             region: self.region,
-            entry: self
-                .block_order
-                .first()
-                .copied()
-                .unwrap_or_else(|| {
-                    // This value is never observed as a successful result.
-                    // Empty and entry-less graphs have no meaningful entry.
-                    // The branch below returns before using it.
-                    self.region_entry_sentinel()
-                }),
+            entry: self.block_order.first().copied().unwrap_or_else(|| {
+                // This value is never observed as a successful result.
+                // Empty and entry-less graphs have no meaningful entry.
+                // The branch below returns before using it.
+                self.region_entry_sentinel()
+            }),
         })?;
 
         let mut reachable = BTreeSet::new();
@@ -771,11 +746,11 @@ impl ControlFlowGraph {
             }
 
             if let Some(node) = self.nodes.get(&current) {
-                pending
-                    .try_reserve(node.successors.len())
-                    .map_err(|_| CfgError::AllocationFailure {
+                pending.try_reserve(node.successors.len()).map_err(|_| {
+                    CfgError::AllocationFailure {
                         collection: "reachability worklist",
-                    })?;
+                    }
+                })?;
 
                 for edge_index in node.successors.iter().rev() {
                     if let Some(edge) = self.edges.get(*edge_index) {
@@ -794,13 +769,18 @@ impl ControlFlowGraph {
     ///
     /// This uses the same explicit-entry and resource-exhaustion contracts
     /// as `reachable_from_entry`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CfgError`] when `reachable_from_entry` fails.
     pub fn reachable_count(&self) -> CfgResult<usize> {
         Ok(self.reachable_from_entry()?.len())
     }
 
-    /// Iterate over the region's nodes in ascending BlockId order.
+    /// Iterate over the region's nodes in ascending `BlockId` order.
     ///
     /// The returned iterator does not imply reachability or execution order.
+    #[must_use]
     pub fn ordered_node_ids(&self) -> impl ExactSizeIterator<Item = BlockId> + '_ {
         self.nodes.keys().copied()
     }

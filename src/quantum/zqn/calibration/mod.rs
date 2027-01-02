@@ -374,12 +374,8 @@ pub mod validation;
 // Snapshot API
 
 pub use self::snapshot::{
-    CalibrationResource,
-    CalibrationSnapshot,
-    CalibrationSnapshotStatus,
-    CalibrationTime,
-    CalibrationValidity,
-    SnapshotValidationLimits,
+    CalibrationResource, CalibrationSnapshot, CalibrationSnapshotStatus, CalibrationTime,
+    CalibrationValidity, SnapshotValidationLimits,
 };
 
 // Parameter API
@@ -389,13 +385,7 @@ pub use self::parameter::CalibrationParameter;
 // Validation API
 
 pub use self::validation::{
-    CalibrationValidationLimits,
-    CalibrationValidationPolicy,
-    CalibrationValidationReport,
-    CalibrationValidator,
-    LineagePolicy,
-    OverlapPolicy,
-    SnapshotStatusPolicy,
+    CalibrationValidationPolicy, CalibrationValidationReport, CalibrationValidator,
 };
 
 // -----------------------------------------------------------------------------
@@ -415,6 +405,7 @@ pub struct CalibrationDomain;
 /// This function is deliberately independent of runtime state and therefore
 /// safe to use in diagnostics, logging and schema metadata.
 #[inline]
+#[must_use]
 pub const fn domain_name() -> &'static str {
     "zqn.calibration"
 }
@@ -424,6 +415,7 @@ pub const fn domain_name() -> &'static str {
 /// This is descriptive metadata, not a version number and must not be used as
 /// a compatibility check.
 #[inline]
+#[must_use]
 pub const fn domain_description() -> &'static str {
     "Zamani Quantum Noise calibration and physical-state characterization"
 }

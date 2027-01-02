@@ -501,6 +501,10 @@ impl MemberName {
     ///
     /// Empty names are rejected because a member-access expression requires an
     /// actual source-level member identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemberAccessError`] when a structural invariant does not hold.
     pub fn new(value: impl Into<String>) -> MemberAccessResult<Self> {
         let value = value.into();
 
@@ -513,13 +517,15 @@ impl MemberName {
 
     /// Returns the source-level member name.
     #[inline]
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Returns the number of UTF-8 bytes in the member name.
     #[inline]
-    pub fn len_bytes(&self) -> usize {
+    #[must_use]
+    pub const fn len_bytes(&self) -> usize {
         self.0.len()
     }
 
@@ -528,12 +534,14 @@ impl MemberName {
     /// This is always false for values successfully constructed through
     /// [`MemberName::new`].
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Consumes the member name and returns its source text.
     #[inline]
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -618,18 +626,10 @@ impl std::error::Error for MemberAccessError {}
 /// These values are compiler/resource-policy controls. They are not language
 /// limits and do not impose any limit on the number of expressions, members,
 /// resources, qubits, registers, machines, or hardware devices in a program.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct MemberAccessValidationPolicy {
     /// Optional maximum UTF-8 byte length of a single member name.
     pub max_member_name_bytes: Option<usize>,
-}
-
-impl Default for MemberAccessValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_member_name_bytes: None,
-        }
-    }
 }
 
 /// Canonical native Zamani member-access expression.
@@ -671,6 +671,10 @@ impl MemberAccessExpression {
     /// identity and source mapping belong to the AST construction layer.
     ///
     /// This constructor performs local structural validation only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemberAccessError`] when a structural invariant does not hold.
     pub fn new(
         id: NodeId,
         span: Span,
@@ -701,24 +705,23 @@ impl MemberAccessExpression {
     }
 
     /// Constructs a member-access expression with default metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`span`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
         receiver: NodeId,
         member: MemberName,
     ) -> MemberAccessResult<Self> {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            receiver,
-            member,
-        )
+        Self::new(id, span, NodeMetadata::default(), receiver, member)
     }
 
     /// Returns the common AST node.
     #[inline]
-    pub fn node(&self) -> &Node {
+    #[must_use]
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -726,54 +729,61 @@ impl MemberAccessExpression {
     ///
     /// Identity, kind and source structure remain controlled by `Node`.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[inline]
-    pub fn id(&self) -> NodeId {
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    #[must_use]
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[inline]
-    pub fn span(&self) -> &Span {
+    #[must_use]
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source metadata.
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the receiver node ID.
     #[inline]
-    pub fn receiver(&self) -> NodeId {
+    #[must_use]
+    pub const fn receiver(&self) -> NodeId {
         self.receiver
     }
 
     /// Returns the source-level member name.
     #[inline]
-    pub fn member(&self) -> &MemberName {
+    #[must_use]
+    pub const fn member(&self) -> &MemberName {
         &self.member
     }
 
     /// Returns the member name as source text.
     #[inline]
+    #[must_use]
     pub fn member_name(&self) -> &str {
         self.member.as_str()
     }
@@ -784,6 +794,7 @@ impl MemberAccessExpression {
     ///
     /// The member name is scalar source data and is not itself an AST node.
     #[inline]
+    #[must_use]
     pub const fn child_count(&self) -> usize {
         1
     }
@@ -802,6 +813,10 @@ impl MemberAccessExpression {
     ///
     /// This deliberately does not verify whether the receiver actually has
     /// the requested member. That requires semantic type/name resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemberAccessError`] when a structural invariant does not hold.
     pub fn validate_structure(
         &self,
         policy: MemberAccessValidationPolicy,
@@ -826,10 +841,7 @@ impl MemberAccessExpression {
             let actual = self.member.len_bytes();
 
             if actual > maximum {
-                return Err(MemberAccessError::MemberNameTooLong {
-                    actual,
-                    maximum,
-                });
+                return Err(MemberAccessError::MemberNameTooLong { actual, maximum });
             }
         }
 
@@ -838,6 +850,7 @@ impl MemberAccessExpression {
 
     /// Returns the local schema version.
     #[inline]
+    #[must_use]
     pub const fn schema_version() -> u16 {
         MEMBER_ACCESS_SCHEMA_VERSION
     }
@@ -846,12 +859,13 @@ impl MemberAccessExpression {
     ///
     /// The member name is included because it is small source-level identity,
     /// while arbitrary metadata is intentionally excluded.
+    #[must_use]
     pub fn diagnostic_summary(&self) -> MemberAccessDiagnosticSummary {
         MemberAccessDiagnosticSummary {
             id: self.id(),
             receiver: self.receiver,
             member: self.member.clone(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 }
@@ -877,9 +891,7 @@ impl fmt::Display for MemberAccessDiagnosticSummary {
         write!(
             formatter,
             "member access {}.{} at {}",
-            self.receiver,
-            self.member,
-            self.span
+            self.receiver, self.member, self.span
         )
     }
 }
@@ -918,6 +930,15 @@ impl MemberAccessNode for MemberAccessExpression {
     #[inline]
     fn member_access(&self) -> &MemberAccessExpression {
         self
+    }
+}
+
+impl MemberAccessDiagnosticSummary {
+    /// Returns the source-level member text.
+    #[inline]
+    #[must_use]
+    pub fn member_name(&self) -> &str {
+        self.member.as_str()
     }
 }
 
@@ -972,13 +993,9 @@ mod tests {
     fn preserves_member_name_as_source_text() {
         let member = MemberName::new("π_value").expect("valid UTF-8 member");
 
-        let expression = MemberAccessExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            member,
-        )
-        .expect("valid member access");
+        let expression =
+            MemberAccessExpression::without_metadata(node_id(1), span(), node_id(2), member)
+                .expect("valid member access");
 
         assert_eq!(expression.member_name(), "π_value");
     }
@@ -1027,11 +1044,9 @@ mod tests {
         )
         .expect("valid member access");
 
-        let result = expression.validate_structure(
-            MemberAccessValidationPolicy {
-                max_member_name_bytes: Some(4),
-            },
-        );
+        let result = expression.validate_structure(MemberAccessValidationPolicy {
+            max_member_name_bytes: Some(4),
+        });
 
         assert_eq!(
             result,
@@ -1103,13 +1118,5 @@ mod tests {
         assert_eq!(summary.id, node_id(1));
         assert_eq!(summary.receiver, node_id(2));
         assert_eq!(summary.member_name(), "field");
-    }
-}
-
-impl MemberAccessDiagnosticSummary {
-    /// Returns the source-level member text.
-    #[inline]
-    pub fn member_name(&self) -> &str {
-        self.member.as_str()
     }
 }

@@ -398,10 +398,7 @@ impl ResilienceFault {
     /// value as a timestamp, memory address, backend identifier, or execution
     /// counter.
     #[must_use]
-    pub const fn with_provenance(
-        canonical: ZqnFault,
-        provenance: ProvenanceId,
-    ) -> Self {
+    pub const fn with_provenance(canonical: ZqnFault, provenance: ProvenanceId) -> Self {
         Self {
             canonical,
             provenance: Some(provenance),
@@ -459,7 +456,11 @@ impl ResilienceFault {
     /// This method intentionally exists now as a stable integration boundary
     /// for future resilience-owned invariants without forcing callers to
     /// redesign their APIs later.
-    pub fn validate(&self) -> crate::quantum::zqn::core::errors::ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> crate::quantum::zqn::core::errors::ZqnResult<()> {
         Ok(())
     }
 
@@ -488,7 +489,7 @@ impl ResilienceFault {
     /// Identity comparison is deliberately based on `FaultId`; semantic
     /// equivalence must be decided using the canonical ZQN fault itself.
     #[must_use]
-    pub const fn has_fault_id(&self, id: FaultId) -> bool {
+    pub fn has_fault_id(&self, id: FaultId) -> bool {
         self.fault_id() == id
     }
 }
@@ -532,22 +533,14 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::qubit::QubitId;
-    use crate::quantum::zqn::fault::fault::{
-        FaultClassification,
-        FaultEffect,
-        FaultLocation,
-        FaultTiming,
-    };
+    use crate::quantum::zqn::fault::fault::{FaultClassification, FaultEffect};
 
     fn test_fault(id: u64) -> ZqnFault {
         ZqnFault::new(
             FaultId::new(id),
-            FaultLocation::logical_qubit(QubitId::new(0)),
-            FaultClassification::Preparation,
-            FaultEffect::None,
-            FaultTiming::default(),
-            None,
-            None,
+            FaultClassification::Erasure,
+            crate::quantum::zqn::fault::fault::FaultLocation::logical_qubit(QubitId::new(0)),
+            FaultEffect::Erasure,
         )
         .expect("test fault construction must succeed")
     }
@@ -591,8 +584,7 @@ mod tests {
         let canonical = test_fault(4);
         let provenance = ProvenanceId::new(42);
 
-        let resilience =
-            ResilienceFault::with_provenance(canonical, provenance);
+        let resilience = ResilienceFault::with_provenance(canonical, provenance);
 
         assert_eq!(resilience.provenance(), Some(provenance));
         assert!(resilience.has_provenance());
@@ -631,10 +623,8 @@ mod tests {
         let canonical_a = test_fault(8);
         let canonical_b = test_fault(8);
 
-        let a =
-            ResilienceFault::with_provenance(canonical_a, ProvenanceId::new(1));
-        let b =
-            ResilienceFault::with_provenance(canonical_b, ProvenanceId::new(2));
+        let a = ResilienceFault::with_provenance(canonical_a, ProvenanceId::new(1));
+        let b = ResilienceFault::with_provenance(canonical_b, ProvenanceId::new(2));
 
         assert_eq!(a.fault_id(), b.fault_id());
         assert_ne!(a.provenance(), b.provenance());

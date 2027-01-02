@@ -518,10 +518,7 @@ impl fmt::Display for CliffordTError {
                  {calculation}"
             ),
 
-            Self::OperationLimitExceeded {
-                maximum,
-                required,
-            } => write!(
+            Self::OperationLimitExceeded { maximum, required } => write!(
                 f,
                 "Clifford+T output operation limit exceeded: \
                  maximum {maximum}, required {required}"
@@ -530,20 +527,15 @@ impl fmt::Display for CliffordTError {
             Self::AllocationFailure {
                 resource,
                 requested,
-            } => write!(
-                f,
-                "allocation failed for {resource}: requested {requested}"
-            ),
+            } => write!(f, "allocation failed for {resource}: requested {requested}"),
 
-            Self::ChainBoundary { operation } => write!(
-                f,
-                "Clifford+T chain terminated at operation {operation}"
-            ),
+            Self::ChainBoundary { operation } => {
+                write!(f, "Clifford+T chain terminated at operation {operation}")
+            }
 
-            Self::InternalInvariant { message } => write!(
-                f,
-                "Clifford+T optimizer invariant violated: {message}"
-            ),
+            Self::InternalInvariant { message } => {
+                write!(f, "Clifford+T optimizer invariant violated: {message}")
+            }
         }
     }
 }
@@ -556,6 +548,10 @@ impl std::error::Error for CliffordTError {}
 
 /// Configuration for exact Clifford+T optimization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CliffordTConfig {
     /// Whether explicit identity gates should be removed.
     pub remove_identities: bool,
@@ -606,10 +602,7 @@ impl CliffordTConfig {
 
     /// Returns a copy with an explicit output limit.
     #[must_use]
-    pub const fn with_max_output_operations(
-        self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_output_operations(self, maximum: usize) -> Self {
         Self {
             remove_identities: self.remove_identities,
             cancel_clifford_pairs: self.cancel_clifford_pairs,
@@ -620,14 +613,16 @@ impl CliffordTConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] in these cases: the configured operation budget was exceeded.
     pub const fn validate(self) -> CliffordTResult<()> {
         if self.max_output_operations == 0 {
-            return Err(
-                CliffordTError::OperationLimitExceeded {
-                    maximum: 0,
-                    required: 1,
-                },
-            );
+            return Err(CliffordTError::OperationLimitExceeded {
+                maximum: 0,
+                required: 1,
+            });
         }
 
         Ok(())
@@ -684,14 +679,13 @@ pub struct CliffordTStatistics {
 impl CliffordTStatistics {
     /// Returns the exact reduction in operation count.
     #[must_use]
-    pub fn operations_removed(self) -> usize {
-        self.input_operations
-            .saturating_sub(self.output_operations)
+    pub const fn operations_removed(self) -> usize {
+        self.input_operations.saturating_sub(self.output_operations)
     }
 
     /// Returns whether the optimizer changed the sequence.
     #[must_use]
-    pub fn changed(self) -> bool {
+    pub const fn changed(self) -> bool {
         self.input_operations != self.output_operations
             || self.rewrites != 0
             || self.phase_gates_normalized != 0
@@ -809,7 +803,7 @@ pub const fn inverse_phase_gate(kind: GateKind) -> Option<GateKind> {
 /// Tdg  = T^-1
 /// ```
 #[must_use]
-fn phase_exponent(kind: GateKind) -> Option<i32> {
+const fn phase_exponent(kind: GateKind) -> Option<i32> {
     match kind {
         GateKind::T => Some(1),
         GateKind::Tdg => Some(-1),
@@ -826,10 +820,7 @@ fn phase_exponent(kind: GateKind) -> Option<i32> {
 ///
 /// The implementation deliberately uses the canonical exact T-power
 /// identities rather than floating-point angles.
-fn phase_sequence(
-    exponent: i32,
-    qubit: QubitId,
-) -> Vec<Gate> {
+fn phase_sequence(exponent: i32, qubit: QubitId) -> Vec<Gate> {
     let normalized = exponent.rem_euclid(8);
 
     match normalized {
@@ -870,18 +861,9 @@ fn phase_sequence(
 /// internals, this module has one stable semantic construction boundary.
 ///
 /// The function never creates a private gate representation.
-fn make_gate(
-    kind: GateKind,
-    qubits: &[QubitId],
-) -> Gate {
-    Gate::new(
-        kind,
-        qubits.to_vec(),
-        Vec::new(),
-        None,
-        None,
-    )
-    .expect("optimizer-generated canonical gate must satisfy IR invariants")
+fn make_gate(kind: GateKind, qubits: &[QubitId]) -> Gate {
+    Gate::new(kind, qubits.to_vec(), Vec::new(), None, None)
+        .expect("optimizer-generated canonical gate must satisfy IR invariants")
 }
 
 // =============================================================================
@@ -907,9 +889,11 @@ impl CliffordTOptimizer {
     }
 
     /// Creates an optimizer with explicit configuration.
-    pub const fn with_config(
-        config: CliffordTConfig,
-    ) -> CliffordTResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] when the value is rejected.
+    pub const fn with_config(config: CliffordTConfig) -> CliffordTResult<Self> {
         match config.validate() {
             Ok(()) => Ok(Self { config }),
             Err(error) => Err(error),
@@ -927,13 +911,18 @@ impl CliffordTOptimizer {
     /// The input is never modified.
     ///
     /// The transformation is deterministic and exact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CliffordTError`] in these cases: the output allocation could not be reserved; internal optimizer invariant failed; an arithmetic counter overflowed; A gate is structurally invalid for this optimization layer; or when `validate`, `try_reserve`, `validate_operation` or `push_checked` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn optimize(
         &self,
         operations: &[Gate],
-    ) -> CliffordTResult<(
-        Vec<Gate>,
-        CliffordTStatistics,
-    )> {
+    ) -> CliffordTResult<(Vec<Gate>, CliffordTStatistics)> {
         self.config.validate()?;
 
         let mut stats = CliffordTStatistics {
@@ -961,22 +950,20 @@ impl CliffordTOptimizer {
 
             self.validate_operation(index, gate)?;
 
-            if self.config.remove_identities
-                && gate.kind() == GateKind::I
-            {
-                stats.identities_removed =
-                    stats.identities_removed.checked_add(1).ok_or(
-                        CliffordTError::ArithmeticOverflow {
-                            calculation: "identity count",
-                        },
-                    )?;
+            if self.config.remove_identities && gate.kind() == GateKind::I {
+                stats.identities_removed = stats.identities_removed.checked_add(1).ok_or(
+                    CliffordTError::ArithmeticOverflow {
+                        calculation: "identity count",
+                    },
+                )?;
 
                 stats.rewrites =
-                    stats.rewrites.checked_add(1).ok_or(
-                        CliffordTError::ArithmeticOverflow {
+                    stats
+                        .rewrites
+                        .checked_add(1)
+                        .ok_or(CliffordTError::ArithmeticOverflow {
                             calculation: "rewrite count",
-                        },
-                    )?;
+                        })?;
 
                 index += 1;
                 continue;
@@ -994,15 +981,12 @@ impl CliffordTOptimizer {
                 continue;
             }
 
-            let qubit = match gate.qubits().first().copied() {
-                Some(value) => value,
-                None => {
-                    return Err(CliffordTError::InvalidGate {
-                        operation: index,
-                        gate: gate.kind(),
-                        reason: "Clifford+T single-qubit operation has no operand",
-                    });
-                }
+            let Some(qubit) = gate.qubits().first().copied() else {
+                return Err(CliffordTError::InvalidGate {
+                    operation: index,
+                    gate: gate.kind(),
+                    reason: "Clifford+T single-qubit operation has no operand",
+                });
             };
 
             if gate.qubits().len() != 1 {
@@ -1021,21 +1005,18 @@ impl CliffordTOptimizer {
             let mut chain_end = index;
 
             while chain_end < operations.len() {
-                let candidate = operations
-                    .get(chain_end)
-                    .ok_or(
-                        CliffordTError::InternalInvariant {
-                            message:
-                                "chain index exceeded input sequence",
-                        },
-                    )?;
+                let candidate =
+                    operations
+                        .get(chain_end)
+                        .ok_or(CliffordTError::InternalInvariant {
+                            message: "chain index exceeded input sequence",
+                        })?;
 
                 self.validate_operation(chain_end, candidate)?;
 
                 if !is_clifford_t_gate(candidate.kind())
                     || candidate.qubits().len() != 1
-                    || candidate.qubits().first().copied()
-                        != Some(qubit)
+                    || candidate.qubits().first().copied() != Some(qubit)
                 {
                     break;
                 }
@@ -1050,40 +1031,30 @@ impl CliffordTOptimizer {
             }
 
             stats.chains_seen =
-                stats.chains_seen.checked_add(1).ok_or(
-                    CliffordTError::ArithmeticOverflow {
+                stats
+                    .chains_seen
+                    .checked_add(1)
+                    .ok_or(CliffordTError::ArithmeticOverflow {
                         calculation: "chain count",
-                    },
-                )?;
+                    })?;
 
-            stats.chain_operations =
-                stats.chain_operations.checked_add(
-                    chain_end - chain_start,
-                )
-                .ok_or(
-                    CliffordTError::ArithmeticOverflow {
-                        calculation: "chain operation count",
-                    },
-                )?;
-
-            let chain = operations
-                .get(chain_start..chain_end)
-                .ok_or(CliffordTError::InternalInvariant {
-                    message: "invalid Clifford+T chain range",
+            stats.chain_operations = stats
+                .chain_operations
+                .checked_add(chain_end - chain_start)
+                .ok_or(CliffordTError::ArithmeticOverflow {
+                    calculation: "chain operation count",
                 })?;
 
-            let normalized =
-                self.optimize_single_qubit_chain(
-                    chain,
-                    qubit,
-                    &mut stats,
-                )?;
+            let chain = operations.get(chain_start..chain_end).ok_or(
+                CliffordTError::InternalInvariant {
+                    message: "invalid Clifford+T chain range",
+                },
+            )?;
+
+            let normalized = self.optimize_single_qubit_chain(chain, qubit, &mut stats)?;
 
             for normalized_gate in normalized {
-                self.push_checked(
-                    &mut output,
-                    normalized_gate,
-                )?;
+                self.push_checked(&mut output, normalized_gate)?;
             }
 
             index = chain_end;
@@ -1096,11 +1067,11 @@ impl CliffordTOptimizer {
 
     /// Validates that an operation belongs to the exact domain this pass can
     /// reason about.
-    fn validate_operation(
-        &self,
-        operation: usize,
-        gate: &Gate,
-    ) -> CliffordTResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_operation(&self, operation: usize, gate: &Gate) -> CliffordTResult<()> {
         let kind = gate.kind();
 
         if gate.is_parameterized() {
@@ -1138,8 +1109,7 @@ impl CliffordTOptimizer {
             | GateKind::CRY
             | GateKind::CRZ => 2,
 
-            GateKind::CCX
-            | GateKind::CSWAP => 3,
+            GateKind::CCX | GateKind::CSWAP => 3,
 
             GateKind::RX
             | GateKind::RY
@@ -1178,6 +1148,10 @@ impl CliffordTOptimizer {
     }
 
     /// Optimizes one maximal single-qubit Clifford+T chain.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn optimize_single_qubit_chain(
         &self,
         chain: &[Gate],
@@ -1196,30 +1170,26 @@ impl CliffordTOptimizer {
         let mut index = 0usize;
 
         while index < chain.len() {
-            let gate = chain
-                .get(index)
-                .ok_or(CliffordTError::InternalInvariant {
-                    message: "chain index exceeded chain length",
-                })?;
+            let gate = chain.get(index).ok_or(CliffordTError::InternalInvariant {
+                message: "chain index exceeded chain length",
+            })?;
 
             let kind = gate.kind();
 
-            if self.config.remove_identities
-                && kind == GateKind::I
-            {
-                stats.identities_removed =
-                    stats.identities_removed.checked_add(1).ok_or(
-                        CliffordTError::ArithmeticOverflow {
-                            calculation: "identity count",
-                        },
-                    )?;
+            if self.config.remove_identities && kind == GateKind::I {
+                stats.identities_removed = stats.identities_removed.checked_add(1).ok_or(
+                    CliffordTError::ArithmeticOverflow {
+                        calculation: "identity count",
+                    },
+                )?;
 
                 stats.rewrites =
-                    stats.rewrites.checked_add(1).ok_or(
-                        CliffordTError::ArithmeticOverflow {
+                    stats
+                        .rewrites
+                        .checked_add(1)
+                        .ok_or(CliffordTError::ArithmeticOverflow {
                             calculation: "rewrite count",
-                        },
-                    )?;
+                        })?;
 
                 index += 1;
                 continue;
@@ -1228,31 +1198,21 @@ impl CliffordTOptimizer {
             // -------------------------------------------------------------
             // Exact adjacent self-inverse cancellation.
             // -------------------------------------------------------------
-            if self.config.cancel_clifford_pairs
-                && is_self_inverse(kind)
-            {
+            if self.config.cancel_clifford_pairs && is_self_inverse(kind) {
                 if let Some(next) = chain.get(index + 1) {
-                    if next.kind() == kind
-                        && next.qubits() == gate.qubits()
-                    {
-                        stats.clifford_pairs_cancelled =
-                            stats
-                                .clifford_pairs_cancelled
-                                .checked_add(1)
-                                .ok_or(
-                                    CliffordTError::ArithmeticOverflow {
-                                        calculation:
-                                            "Clifford pair count",
-                                    },
-                                )?;
+                    if next.kind() == kind && next.qubits() == gate.qubits() {
+                        stats.clifford_pairs_cancelled = stats
+                            .clifford_pairs_cancelled
+                            .checked_add(1)
+                            .ok_or(CliffordTError::ArithmeticOverflow {
+                                calculation: "Clifford pair count",
+                            })?;
 
-                        stats.rewrites =
-                            stats.rewrites.checked_add(1).ok_or(
-                                CliffordTError::ArithmeticOverflow {
-                                    calculation:
-                                        "rewrite count",
-                                },
-                            )?;
+                        stats.rewrites = stats.rewrites.checked_add(1).ok_or(
+                            CliffordTError::ArithmeticOverflow {
+                                calculation: "rewrite count",
+                            },
+                        )?;
 
                         index += 2;
                         continue;
@@ -1265,25 +1225,20 @@ impl CliffordTOptimizer {
             // -------------------------------------------------------------
             if self.config.normalize_phase_powers {
                 if let Some(next) = chain.get(index + 1) {
-                    if inverse_phase_gate(kind)
-                        == Some(next.kind())
+                    if inverse_phase_gate(kind) == Some(next.kind())
                         && next.qubits() == gate.qubits()
                     {
-                        stats.t_pairs_cancelled =
-                            stats.t_pairs_cancelled.checked_add(1).ok_or(
-                                CliffordTError::ArithmeticOverflow {
-                                    calculation:
-                                        "phase pair count",
-                                },
-                            )?;
+                        stats.t_pairs_cancelled = stats.t_pairs_cancelled.checked_add(1).ok_or(
+                            CliffordTError::ArithmeticOverflow {
+                                calculation: "phase pair count",
+                            },
+                        )?;
 
-                        stats.rewrites =
-                            stats.rewrites.checked_add(1).ok_or(
-                                CliffordTError::ArithmeticOverflow {
-                                    calculation:
-                                        "rewrite count",
-                                },
-                            )?;
+                        stats.rewrites = stats.rewrites.checked_add(1).ok_or(
+                            CliffordTError::ArithmeticOverflow {
+                                calculation: "rewrite count",
+                            },
+                        )?;
 
                         index += 2;
                         continue;
@@ -1300,41 +1255,28 @@ impl CliffordTOptimizer {
             //
             // into one modulo-eight exponent.
             // -------------------------------------------------------------
-            if self.config.normalize_phase_powers
-                && phase_exponent(kind).is_some()
-            {
+            if self.config.normalize_phase_powers && phase_exponent(kind).is_some() {
                 let start = index;
 
                 let mut exponent = 0i32;
                 let mut end = index;
 
                 while end < chain.len() {
-                    let candidate = chain
-                        .get(end)
-                        .ok_or(
-                            CliffordTError::InternalInvariant {
-                                message:
-                                    "phase scan exceeded chain",
-                            },
-                        )?;
+                    let candidate = chain.get(end).ok_or(CliffordTError::InternalInvariant {
+                        message: "phase scan exceeded chain",
+                    })?;
 
                     if candidate.qubits() != gate.qubits() {
                         break;
                     }
 
-                    let candidate_exponent =
-                        match phase_exponent(candidate.kind()) {
-                            Some(value) => value,
-                            None => break,
-                        };
+                    let Some(candidate_exponent) = phase_exponent(candidate.kind()) else {
+                        break;
+                    };
 
-                    exponent = exponent.checked_add(
-                        candidate_exponent,
-                    )
-                    .ok_or(
+                    exponent = exponent.checked_add(candidate_exponent).ok_or(
                         CliffordTError::ArithmeticOverflow {
-                            calculation:
-                                "phase exponent accumulation",
+                            calculation: "phase exponent accumulation",
                         },
                     )?;
 
@@ -1344,48 +1286,34 @@ impl CliffordTOptimizer {
                 if end > start {
                     let consumed = end - start;
 
-                    let normalized =
-                        phase_sequence(exponent, qubit);
+                    let normalized = phase_sequence(exponent, qubit);
 
                     for generated in &normalized {
                         match generated.kind() {
                             GateKind::T | GateKind::Tdg => {
-                                stats.phase_gates_normalized =
-                                    stats
-                                        .phase_gates_normalized
-                                        .checked_add(1)
-                                        .ok_or(
-                                            CliffordTError::ArithmeticOverflow {
-                                                calculation:
-                                                    "normalized T count",
-                                            },
-                                        )?;
+                                stats.phase_gates_normalized = stats
+                                    .phase_gates_normalized
+                                    .checked_add(1)
+                                    .ok_or(CliffordTError::ArithmeticOverflow {
+                                        calculation: "normalized T count",
+                                    })?;
                             }
 
                             GateKind::S | GateKind::Sdg => {
-                                stats.s_gates_normalized =
-                                    stats
-                                        .s_gates_normalized
-                                        .checked_add(1)
-                                        .ok_or(
-                                            CliffordTError::ArithmeticOverflow {
-                                                calculation:
-                                                    "normalized S count",
-                                            },
-                                        )?;
+                                stats.s_gates_normalized = stats
+                                    .s_gates_normalized
+                                    .checked_add(1)
+                                    .ok_or(CliffordTError::ArithmeticOverflow {
+                                        calculation: "normalized S count",
+                                    })?;
                             }
 
                             GateKind::Z => {
-                                stats.z_replacements =
-                                    stats
-                                        .z_replacements
-                                        .checked_add(1)
-                                        .ok_or(
-                                            CliffordTError::ArithmeticOverflow {
-                                                calculation:
-                                                    "Z replacement count",
-                                            },
-                                        )?;
+                                stats.z_replacements = stats.z_replacements.checked_add(1).ok_or(
+                                    CliffordTError::ArithmeticOverflow {
+                                        calculation: "Z replacement count",
+                                    },
+                                )?;
                             }
 
                             _ => {}
@@ -1393,13 +1321,11 @@ impl CliffordTOptimizer {
                     }
 
                     if normalized.len() != consumed {
-                        stats.rewrites =
-                            stats.rewrites.checked_add(1).ok_or(
-                                CliffordTError::ArithmeticOverflow {
-                                    calculation:
-                                        "phase rewrite count",
-                                },
-                            )?;
+                        stats.rewrites = stats.rewrites.checked_add(1).ok_or(
+                            CliffordTError::ArithmeticOverflow {
+                                calculation: "phase rewrite count",
+                            },
+                        )?;
                     }
 
                     output.extend(normalized);
@@ -1420,18 +1346,12 @@ impl CliffordTOptimizer {
 
     /// Adds an operation to the output while enforcing the configured output
     /// budget.
-    fn push_checked(
-        &self,
-        output: &mut Vec<Gate>,
-        gate: Gate,
-    ) -> CliffordTResult<()> {
+    fn push_checked(&self, output: &mut Vec<Gate>, gate: Gate) -> CliffordTResult<()> {
         if output.len() >= self.config.max_output_operations {
-            return Err(
-                CliffordTError::OperationLimitExceeded {
-                    maximum: self.config.max_output_operations,
-                    required: output.len().saturating_add(1),
-                },
-            );
+            return Err(CliffordTError::OperationLimitExceeded {
+                maximum: self.config.max_output_operations,
+                required: output.len().saturating_add(1),
+            });
         }
 
         output
@@ -1458,25 +1378,24 @@ impl Default for CliffordTOptimizer {
 // =============================================================================
 
 /// Optimizes a canonical operation sequence using production defaults.
-pub fn optimize(
-    operations: &[Gate],
-) -> CliffordTResult<(
-    Vec<Gate>,
-    CliffordTStatistics,
-)> {
+///
+/// # Errors
+///
+/// Returns a [`CliffordTError`] when the input violates this function's preconditions.
+pub fn optimize(operations: &[Gate]) -> CliffordTResult<(Vec<Gate>, CliffordTStatistics)> {
     CliffordTOptimizer::new().optimize(operations)
 }
 
 /// Returns whether a canonical gate belongs to the exact Clifford+T basis
 /// recognized by this module.
 #[must_use]
-pub fn supports_gate(gate: &Gate) -> bool {
+pub const fn supports_gate(gate: &Gate) -> bool {
     is_clifford_t_gate(gate.kind())
 }
 
 /// Returns the exact T exponent associated with a supported phase gate.
 #[must_use]
-pub fn exact_phase_exponent(gate: &Gate) -> Option<i32> {
+pub const fn exact_phase_exponent(gate: &Gate) -> Option<i32> {
     phase_exponent(gate.kind())
 }
 
@@ -1490,27 +1409,17 @@ mod tests {
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
-            .expect("test qubit identifier should be valid")
     }
 
-    fn gate(
-        kind: GateKind,
-        index: usize,
-    ) -> Gate {
+    fn gate(kind: GateKind, index: usize) -> Gate {
         make_gate(kind, &[q(index)])
     }
 
     #[test]
     fn pass_identifier_is_stable() {
-        assert_eq!(
-            PASS_ID,
-            "fault_tolerant.clifford_t"
-        );
+        assert_eq!(PASS_ID, "fault_tolerant.clifford_t");
 
-        assert_eq!(
-            PASS_ALIAS,
-            "clifford_t"
-        );
+        assert_eq!(PASS_ALIAS, "clifford_t");
     }
 
     #[test]
@@ -1546,14 +1455,9 @@ mod tests {
 
     #[test]
     fn t_pair_cancels() {
-        let operations = [
-            gate(GateKind::T, 0),
-            gate(GateKind::Tdg, 0),
-        ];
+        let operations = [gate(GateKind::T, 0), gate(GateKind::Tdg, 0)];
 
-        let (result, stats) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, stats) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
         assert_eq!(stats.t_pairs_cancelled, 1);
@@ -1561,14 +1465,9 @@ mod tests {
 
     #[test]
     fn tdg_pair_cancels() {
-        let operations = [
-            gate(GateKind::Tdg, 0),
-            gate(GateKind::T, 0),
-        ];
+        let operations = [gate(GateKind::Tdg, 0), gate(GateKind::T, 0)];
 
-        let (result, stats) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, stats) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
         assert_eq!(stats.t_pairs_cancelled, 1);
@@ -1576,14 +1475,9 @@ mod tests {
 
     #[test]
     fn two_t_gates_become_s() {
-        let operations = [
-            gate(GateKind::T, 0),
-            gate(GateKind::T, 0),
-        ];
+        let operations = [gate(GateKind::T, 0), gate(GateKind::T, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].kind(), GateKind::S);
@@ -1591,14 +1485,9 @@ mod tests {
 
     #[test]
     fn two_tdg_gates_become_sdg() {
-        let operations = [
-            gate(GateKind::Tdg, 0),
-            gate(GateKind::Tdg, 0),
-        ];
+        let operations = [gate(GateKind::Tdg, 0), gate(GateKind::Tdg, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].kind(), GateKind::Sdg);
@@ -1613,9 +1502,7 @@ mod tests {
             gate(GateKind::T, 0),
         ];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].kind(), GateKind::Z);
@@ -1634,37 +1521,25 @@ mod tests {
             gate(GateKind::T, 0),
         ];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn s_and_sdg_cancel() {
-        let operations = [
-            gate(GateKind::S, 0),
-            gate(GateKind::Sdg, 0),
-        ];
+        let operations = [gate(GateKind::S, 0), gate(GateKind::Sdg, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn sdg_and_s_cancel() {
-        let operations = [
-            gate(GateKind::Sdg, 0),
-            gate(GateKind::S, 0),
-        ];
+        let operations = [gate(GateKind::Sdg, 0), gate(GateKind::S, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
     }
@@ -1678,23 +1553,16 @@ mod tests {
             gate(GateKind::S, 0),
         ];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn two_hadamards_cancel() {
-        let operations = [
-            gate(GateKind::H, 0),
-            gate(GateKind::H, 0),
-        ];
+        let operations = [gate(GateKind::H, 0), gate(GateKind::H, 0)];
 
-        let (result, stats) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, stats) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
         assert_eq!(stats.clifford_pairs_cancelled, 1);
@@ -1702,28 +1570,18 @@ mod tests {
 
     #[test]
     fn two_x_gates_cancel() {
-        let operations = [
-            gate(GateKind::X, 0),
-            gate(GateKind::X, 0),
-        ];
+        let operations = [gate(GateKind::X, 0), gate(GateKind::X, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn identity_is_removed() {
-        let operations = [
-            gate(GateKind::I, 0),
-            gate(GateKind::H, 0),
-        ];
+        let operations = [gate(GateKind::I, 0), gate(GateKind::H, 0)];
 
-        let (result, stats) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, stats) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 1);
         assert_eq!(result[0].kind(), GateKind::H);
@@ -1738,9 +1596,7 @@ mod tests {
             gate(GateKind::Tdg, 0),
         ];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 3);
     }
@@ -1750,11 +1606,7 @@ mod tests {
         let parameterized = Gate::new(
             GateKind::RZ,
             vec![q(0)],
-            vec![
-                crate::quantum::ir::GateParameter::Constant(
-                    0.5,
-                ),
-            ],
+            vec![crate::quantum::ir::parameter::Parameter::from(0.5)],
             None,
             None,
         )
@@ -1766,9 +1618,7 @@ mod tests {
             gate(GateKind::Tdg, 0),
         ];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 3);
         assert_eq!(result[1], parameterized);
@@ -1776,24 +1626,12 @@ mod tests {
 
     #[test]
     fn multi_qubit_operation_is_preserved() {
-        let cx = Gate::new(
-            GateKind::CX,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test CX should be valid");
+        let cx = Gate::new(GateKind::CX, vec![q(0), q(1)], Vec::new(), None, None)
+            .expect("test CX should be valid");
 
-        let operations = [
-            gate(GateKind::T, 0),
-            cx.clone(),
-            gate(GateKind::Tdg, 0),
-        ];
+        let operations = [gate(GateKind::T, 0), cx.clone(), gate(GateKind::Tdg, 0)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 3);
         assert_eq!(result[1], cx);
@@ -1801,46 +1639,26 @@ mod tests {
 
     #[test]
     fn different_qubits_do_not_cancel() {
-        let operations = [
-            gate(GateKind::T, 0),
-            gate(GateKind::Tdg, 1),
-        ];
+        let operations = [gate(GateKind::T, 0), gate(GateKind::Tdg, 1)];
 
-        let (result, _) =
-            optimize(&operations)
-                .expect("optimization should succeed");
+        let (result, _) = optimize(&operations).expect("optimization should succeed");
 
         assert_eq!(result.len(), 2);
     }
 
     #[test]
     fn z_is_four_t() {
-        assert_eq!(
-            exact_phase_exponent(
-                &gate(GateKind::Z, 0)
-            ),
-            Some(4)
-        );
+        assert_eq!(exact_phase_exponent(&gate(GateKind::Z, 0)), Some(4));
     }
 
     #[test]
     fn t_is_one_t() {
-        assert_eq!(
-            exact_phase_exponent(
-                &gate(GateKind::T, 0)
-            ),
-            Some(1)
-        );
+        assert_eq!(exact_phase_exponent(&gate(GateKind::T, 0)), Some(1));
     }
 
     #[test]
     fn sdg_is_negative_two_t() {
-        assert_eq!(
-            exact_phase_exponent(
-                &gate(GateKind::Sdg, 0)
-            ),
-            Some(-2)
-        );
+        assert_eq!(exact_phase_exponent(&gate(GateKind::Sdg, 0)), Some(-2));
     }
 
     #[test]
@@ -1853,13 +1671,9 @@ mod tests {
             gate(GateKind::Tdg, 0),
         ];
 
-        let first =
-            optimize(&operations)
-                .expect("first optimization should succeed");
+        let first = optimize(&operations).expect("first optimization should succeed");
 
-        let second =
-            optimize(&operations)
-                .expect("second optimization should succeed");
+        let second = optimize(&operations).expect("second optimization should succeed");
 
         assert_eq!(first, second);
     }
@@ -1875,22 +1689,16 @@ mod tests {
             gate(GateKind::Sdg, 0),
         ];
 
-        let (first, _) =
-            optimize(&operations)
-                .expect("first optimization should succeed");
+        let (first, _) = optimize(&operations).expect("first optimization should succeed");
 
-        let (second, _) =
-            optimize(&first)
-                .expect("second optimization should succeed");
+        let (second, _) = optimize(&first).expect("second optimization should succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn empty_input_is_valid() {
-        let (result, stats) =
-            optimize(&[])
-                .expect("empty optimization should succeed");
+        let (result, stats) = optimize(&[]).expect("empty optimization should succeed");
 
         assert!(result.is_empty());
         assert_eq!(stats.input_operations, 0);

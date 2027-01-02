@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -130,7 +129,7 @@ impl<WorkId, ResourceId> ScheduleProfile<WorkId, ResourceId> {
     /// Use [`ScheduleProfile::with_resource_demands`] when the work unit
     /// requires explicitly identified resources.
     #[must_use]
-    pub fn new(work_id: WorkId, duration: ScheduleTime) -> Self {
+    pub const fn new(work_id: WorkId, duration: ScheduleTime) -> Self {
         Self {
             work_id,
             duration,
@@ -180,9 +179,7 @@ impl<WorkId, ResourceId> ScheduleProfile<WorkId, ResourceId> {
 
     /// Returns the required capacity of each resource.
     #[must_use]
-    pub const fn resource_demands(
-        &self,
-    ) -> &BTreeMap<ResourceId, ResourceAmount> {
+    pub const fn resource_demands(&self) -> &BTreeMap<ResourceId, ResourceAmount> {
         &self.resource_demands
     }
 }
@@ -218,7 +215,7 @@ pub enum SchedulingStrategy {
 /// `max_concurrent_units`, `max_work_units`, and `deadline` are explicit
 /// caller policies, not universal language limits. An omitted value imposes
 /// no additional restriction for that dimension.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct SchedulingPolicy {
     strategy: SchedulingStrategy,
     max_concurrent_units: Option<usize>,
@@ -240,10 +237,7 @@ impl SchedulingPolicy {
 
     /// Selects the ordering strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        strategy: SchedulingStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, strategy: SchedulingStrategy) -> Self {
         self.strategy = strategy;
         self
     }
@@ -252,20 +246,14 @@ impl SchedulingPolicy {
     ///
     /// A value of zero is invalid for a non-empty workload.
     #[must_use]
-    pub const fn with_max_concurrent_units(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_concurrent_units(mut self, maximum: Option<usize>) -> Self {
         self.max_concurrent_units = maximum;
         self
     }
 
     /// Sets an explicit operational budget for the number of work units.
     #[must_use]
-    pub const fn with_max_work_units(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_work_units(mut self, maximum: Option<usize>) -> Self {
         self.max_work_units = maximum;
         self
     }
@@ -276,10 +264,7 @@ impl SchedulingPolicy {
     /// produced schedule finishes after this deadline. It does not silently
     /// shorten durations or discard work to satisfy the deadline.
     #[must_use]
-    pub const fn with_deadline(
-        mut self,
-        deadline: Option<ScheduleTime>,
-    ) -> Self {
+    pub const fn with_deadline(mut self, deadline: Option<ScheduleTime>) -> Self {
         self.deadline = deadline;
         self
     }
@@ -324,9 +309,7 @@ impl<WorkId, ResourceId> ScheduledWork<WorkId, ResourceId> {
 
     /// Returns the resources and capacities reserved by this scheduled unit.
     #[must_use]
-    pub const fn resource_demands(
-        &self,
-    ) -> &BTreeMap<ResourceId, ResourceAmount> {
+    pub const fn resource_demands(&self) -> &BTreeMap<ResourceId, ResourceAmount> {
         &self.resource_demands
     }
 }
@@ -368,7 +351,7 @@ impl<WorkId, ResourceId> SchedulePlan<WorkId, ResourceId> {
 
     /// Returns whether the plan contains no work units.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.scheduled.is_empty()
     }
 
@@ -470,9 +453,7 @@ impl fmt::Display for SchedulingError {
             Self::UnknownDependencyEndpoint => {
                 f.write_str("dependency refers to an unknown work unit")
             }
-            Self::MissingScheduleProfile => {
-                f.write_str("a work unit has no scheduling profile")
-            }
+            Self::MissingScheduleProfile => f.write_str("a work unit has no scheduling profile"),
             Self::UnknownScheduleProfile => {
                 f.write_str("a scheduling profile refers to an unknown work unit")
             }
@@ -485,7 +466,10 @@ impl fmt::Display for SchedulingError {
             Self::DuplicateResourceDemand => {
                 f.write_str("work profile contains duplicate resource demands")
             }
-            Self::MissingResourceCapacity { work_unit, resource } => {
+            Self::MissingResourceCapacity {
+                work_unit,
+                resource,
+            } => {
                 write!(
                     f,
                     "work unit {work_unit} requires resource {resource}, \
@@ -504,9 +488,7 @@ impl fmt::Display for SchedulingError {
                      {resource}, but only {available} is available"
                 )
             }
-            Self::DependencyCycle => {
-                f.write_str("workload dependency graph contains a cycle")
-            }
+            Self::DependencyCycle => f.write_str("workload dependency graph contains a cycle"),
             Self::ZeroConcurrencyRequested => {
                 f.write_str("non-empty workload cannot use a zero concurrency budget")
             }
@@ -525,10 +507,7 @@ impl fmt::Display for SchedulingError {
                 f.write_str("scheduling arithmetic overflowed its numeric representation")
             }
             Self::DeadlineExceeded { makespan, deadline } => {
-                write!(
-                    f,
-                    "planned makespan {makespan} exceeds deadline {deadline}"
-                )
+                write!(f, "planned makespan {makespan} exceeds deadline {deadline}")
             }
             Self::NoProgress => {
                 f.write_str("scheduler could not make progress on a valid workload")
@@ -559,6 +538,10 @@ impl std::error::Error for SchedulingError {}
 /// endpoint is unknown, the graph contains a cycle, a resource demand cannot
 /// be satisfied, a configured budget is exceeded, or checked arithmetic
 /// fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn schedule_workload<WorkId, ResourceId>(
     graph: &WorkloadGraph<WorkId>,
     profiles: &[ScheduleProfile<WorkId, ResourceId>],
@@ -689,11 +672,7 @@ where
     let topological = topological_order(&unit_ids, &predecessors, &successors)?;
     let critical_path = compute_critical_path(&topological, &successors, &profile_by_id)?;
 
-    let critical_path_length = critical_path
-        .values()
-        .copied()
-        .max()
-        .unwrap_or(0);
+    let critical_path_length = critical_path.values().copied().max().unwrap_or(0);
 
     let mut remaining = unit_ids.clone();
     let mut completed = BTreeSet::new();
@@ -702,11 +681,8 @@ where
     let mut running: BTreeMap<WorkId, (ScheduleTime, BTreeMap<ResourceId, ResourceAmount>)> =
         BTreeMap::new();
 
-    let mut used: BTreeMap<ResourceId, ResourceAmount> = capacity_by_id
-        .keys()
-        .cloned()
-        .map(|id| (id, 0))
-        .collect();
+    let mut used: BTreeMap<ResourceId, ResourceAmount> =
+        capacity_by_id.keys().cloned().map(|id| (id, 0)).collect();
 
     let mut scheduled = Vec::with_capacity(units.len());
     let mut now: ScheduleTime = 0;
@@ -720,9 +696,7 @@ where
             .collect();
 
         for id in finished_ids {
-            let (_, demands) = running
-                .remove(&id)
-                .ok_or(SchedulingError::NoProgress)?;
+            let (_, demands) = running.remove(&id).ok_or(SchedulingError::NoProgress)?;
 
             for (resource_id, amount) in demands {
                 let current = used
@@ -747,12 +721,7 @@ where
             .cloned()
             .collect();
 
-        order_ready_work(
-            &mut ready,
-            policy.strategy,
-            &profile_by_id,
-            &critical_path,
-        );
+        order_ready_work(&mut ready, policy.strategy, &profile_by_id, &critical_path);
 
         let mut started_any = false;
 
@@ -783,22 +752,19 @@ where
                 completed.insert(id.clone());
             } else {
                 for (resource_id, amount) in profile.resource_demands() {
-                    let current = used
-                        .get_mut(resource_id)
-                        .ok_or(SchedulingError::MissingResourceCapacity {
+                    let current = used.get_mut(resource_id).ok_or_else(|| {
+                        SchedulingError::MissingResourceCapacity {
                             work_unit: format!("{id:?}"),
                             resource: format!("{resource_id:?}"),
-                        })?;
+                        }
+                    })?;
 
                     *current = current
                         .checked_add(*amount)
                         .ok_or(SchedulingError::ArithmeticOverflow)?;
                 }
 
-                running.insert(
-                    id.clone(),
-                    (finish, profile.resource_demands().clone()),
-                );
+                running.insert(id.clone(), (finish, profile.resource_demands().clone()));
             }
 
             scheduled.push(ScheduledWork {
@@ -826,10 +792,7 @@ where
         // If nothing is running, no ready task can start despite every
         // individual demand fitting its capacity. That indicates an
         // inconsistent scheduling state rather than a reason to spin.
-        let next_finish = running
-            .values()
-            .map(|(finish, _)| *finish)
-            .min();
+        let next_finish = running.values().map(|(finish, _)| *finish).min();
 
         match next_finish {
             Some(finish) if finish > now => now = finish,
@@ -843,18 +806,11 @@ where
             .then_with(|| left.work_id.cmp(&right.work_id))
     });
 
-    let makespan = scheduled
-        .iter()
-        .map(|work| work.finish)
-        .max()
-        .unwrap_or(0);
+    let makespan = scheduled.iter().map(|work| work.finish).max().unwrap_or(0);
 
     if let Some(deadline) = policy.deadline {
         if makespan > deadline {
-            return Err(SchedulingError::DeadlineExceeded {
-                makespan,
-                deadline,
-            });
+            return Err(SchedulingError::DeadlineExceeded { makespan, deadline });
         }
     }
 
@@ -971,18 +927,14 @@ fn order_ready_work<WorkId, ResourceId>(
         let right_profile = profiles.get(right).copied();
 
         match strategy {
-            SchedulingStrategy::CriticalPathFirst => {
-                critical_path
-                    .get(right)
-                    .cmp(&critical_path.get(left))
-                    .then_with(|| left.cmp(right))
-            }
-            SchedulingStrategy::LongestProcessingTimeFirst => {
-                right_profile
-                    .map(|profile| profile.duration())
-                    .cmp(&left_profile.map(|profile| profile.duration()))
-                    .then_with(|| left.cmp(right))
-            }
+            SchedulingStrategy::CriticalPathFirst => critical_path
+                .get(right)
+                .cmp(&critical_path.get(left))
+                .then_with(|| left.cmp(right)),
+            SchedulingStrategy::LongestProcessingTimeFirst => right_profile
+                .map(ScheduleProfile::duration)
+                .cmp(&left_profile.map(ScheduleProfile::duration))
+                .then_with(|| left.cmp(right)),
             SchedulingStrategy::StableIdentifierOrder => left.cmp(right),
         }
     });
@@ -1023,6 +975,10 @@ where
 ///
 /// This validation does not certify that the resource snapshot remains
 /// current, that placement is authorized, or that runtime dispatch succeeds.
+///
+/// # Errors
+///
+/// Returns a [`SchedulingError`] in these cases: the input graph contains repeated logical work-unit identifiers; a scheduling profile refers to a work unit not in the graph; multiple scheduling profiles refer to the same work unit; a work unit has no scheduling profile; the input graph contains a dependency whose endpoint is unknown.
 pub fn validate_schedule<WorkId, ResourceId>(
     graph: &WorkloadGraph<WorkId>,
     profiles: &[ScheduleProfile<WorkId, ResourceId>],
@@ -1106,7 +1062,7 @@ where
     let makespan = plan
         .scheduled()
         .iter()
-        .map(|work| work.finish())
+        .map(ScheduledWork::finish)
         .max()
         .unwrap_or(0);
 
@@ -1120,25 +1076,18 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::distributed::planning::partition::{
-        Dependency, WorkUnit,
-    };
+    use crate::distributed::planning::partition::{Dependency, WorkUnit};
 
     fn unit(id: u64) -> WorkUnit<u64> {
         WorkUnit::new(id, 1, None)
     }
 
-    fn graph(
-        ids: &[u64],
-        edges: &[(u64, u64)],
-    ) -> WorkloadGraph<u64> {
+    fn graph(ids: &[u64], edges: &[(u64, u64)]) -> WorkloadGraph<u64> {
         WorkloadGraph::new(
             ids.iter().copied().map(unit).collect(),
             edges
                 .iter()
-                .map(|(source, destination)| {
-                    Dependency::new(*source, *destination, 0)
-                })
+                .map(|(source, destination)| Dependency::new(*source, *destination, 0))
                 .collect(),
         )
     }
@@ -1152,13 +1101,8 @@ mod tests {
         let workload = graph(&[1, 2], &[]);
         let profiles = vec![profile(1, 5), profile(2, 7)];
 
-        let plan = schedule_workload(
-            &workload,
-            &profiles,
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("independent work should schedule");
+        let plan = schedule_workload(&workload, &profiles, &[], SchedulingPolicy::new())
+            .expect("independent work should schedule");
 
         assert_eq!(plan.makespan(), 7);
         assert_eq!(plan.work(&1).expect("task 1").start(), 0);
@@ -1168,19 +1112,10 @@ mod tests {
     #[test]
     fn dependencies_are_respected() {
         let workload = graph(&[1, 2, 3], &[(1, 2), (2, 3)]);
-        let profiles = vec![
-            profile(1, 4),
-            profile(2, 3),
-            profile(3, 2),
-        ];
+        let profiles = vec![profile(1, 4), profile(2, 3), profile(3, 2)];
 
-        let plan = schedule_workload(
-            &workload,
-            &profiles,
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("acyclic work should schedule");
+        let plan = schedule_workload(&workload, &profiles, &[], SchedulingPolicy::new())
+            .expect("acyclic work should schedule");
 
         assert_eq!(plan.work(&1).expect("task 1").start(), 0);
         assert_eq!(plan.work(&2).expect("task 2").start(), 4);
@@ -1201,13 +1136,8 @@ mod tests {
         ];
         let capacities = vec![ResourceCapacity::new("worker-slot", 1)];
 
-        let plan = schedule_workload(
-            &workload,
-            &profiles,
-            &capacities,
-            SchedulingPolicy::new(),
-        )
-        .expect("tasks should serialize within capacity");
+        let plan = schedule_workload(&workload, &profiles, &capacities, SchedulingPolicy::new())
+            .expect("tasks should serialize within capacity");
 
         assert_eq!(plan.makespan(), 7);
         assert_ne!(
@@ -1222,12 +1152,7 @@ mod tests {
         let profiles = vec![profile(1, 1), profile(2, 1)];
 
         assert_eq!(
-            schedule_workload(
-                &workload,
-                &profiles,
-                &[],
-                SchedulingPolicy::new(),
-            ),
+            schedule_workload(&workload, &profiles, &[], SchedulingPolicy::new(),),
             Err(SchedulingError::DependencyCycle)
         );
     }
@@ -1238,12 +1163,7 @@ mod tests {
         let profiles = vec![profile(1, 1)];
 
         assert_eq!(
-            schedule_workload(
-                &workload,
-                &profiles,
-                &[],
-                SchedulingPolicy::new(),
-            ),
+            schedule_workload(&workload, &profiles, &[], SchedulingPolicy::new(),),
             Err(SchedulingError::MissingScheduleProfile)
         );
     }
@@ -1251,20 +1171,13 @@ mod tests {
     #[test]
     fn rejects_resource_demand_exceeding_capacity() {
         let workload = graph(&[1], &[]);
-        let profiles = vec![
-            ScheduleProfile::new(1, 1)
-                .with_resource_demands([("memory-unit", 8)])
-                .expect("unique demand"),
-        ];
+        let profiles = vec![ScheduleProfile::new(1, 1)
+            .with_resource_demands([("memory-unit", 8)])
+            .expect("unique demand")];
         let capacities = vec![ResourceCapacity::new("memory-unit", 4)];
 
         assert!(matches!(
-            schedule_workload(
-                &workload,
-                &profiles,
-                &capacities,
-                SchedulingPolicy::new(),
-            ),
+            schedule_workload(&workload, &profiles, &capacities, SchedulingPolicy::new(),),
             Err(SchedulingError::ResourceCapacityUnsatisfied {
                 required: 8,
                 available: 4,
@@ -1276,19 +1189,10 @@ mod tests {
     #[test]
     fn zero_duration_dependency_chain_completes_without_time_inflation() {
         let workload = graph(&[1, 2, 3], &[(1, 2), (2, 3)]);
-        let profiles = vec![
-            profile(1, 0),
-            profile(2, 0),
-            profile(3, 2),
-        ];
+        let profiles = vec![profile(1, 0), profile(2, 0), profile(3, 2)];
 
-        let plan = schedule_workload(
-            &workload,
-            &profiles,
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("zero-duration tasks should complete");
+        let plan = schedule_workload(&workload, &profiles, &[], SchedulingPolicy::new())
+            .expect("zero-duration tasks should complete");
 
         assert_eq!(plan.work(&1).expect("task 1").finish(), 0);
         assert_eq!(plan.work(&2).expect("task 2").start(), 0);
@@ -1319,13 +1223,8 @@ mod tests {
     fn empty_workload_has_empty_schedule() {
         let workload = graph(&[], &[]);
 
-        let plan = schedule_workload(
-            &workload,
-            &[],
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("empty workload is valid");
+        let plan = schedule_workload::<u64, &str>(&workload, &[], &[], SchedulingPolicy::new())
+            .expect("empty workload is valid");
 
         assert!(plan.is_empty());
         assert_eq!(plan.makespan(), 0);
@@ -1336,40 +1235,20 @@ mod tests {
     fn output_is_deterministic_for_reordered_inputs() {
         let first = WorkloadGraph::new(
             vec![unit(1), unit(2), unit(3)],
-            vec![
-                Dependency::new(1, 3, 0),
-                Dependency::new(2, 3, 0),
-            ],
+            vec![Dependency::new(1, 3, 0), Dependency::new(2, 3, 0)],
         );
         let second = WorkloadGraph::new(
             vec![unit(3), unit(2), unit(1)],
-            vec![
-                Dependency::new(2, 3, 0),
-                Dependency::new(1, 3, 0),
-            ],
+            vec![Dependency::new(2, 3, 0), Dependency::new(1, 3, 0)],
         );
 
-        let profiles = vec![
-            profile(3, 1),
-            profile(2, 4),
-            profile(1, 4),
-        ];
+        let profiles = vec![profile(3, 1), profile(2, 4), profile(1, 4)];
 
-        let left = schedule_workload(
-            &first,
-            &profiles,
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("first graph should schedule");
+        let left = schedule_workload(&first, &profiles, &[], SchedulingPolicy::new())
+            .expect("first graph should schedule");
 
-        let right = schedule_workload(
-            &second,
-            &profiles,
-            &[],
-            SchedulingPolicy::new(),
-        )
-        .expect("second graph should schedule");
+        let right = schedule_workload(&second, &profiles, &[], SchedulingPolicy::new())
+            .expect("second graph should schedule");
 
         assert_eq!(left, right);
     }

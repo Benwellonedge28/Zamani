@@ -120,6 +120,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
+use std::fmt::Write as _;
 
 use crate::quantum::benchmarking::core::metric::{
     Metric, MetricDirection, MetricKind, MetricQuality,
@@ -168,6 +169,7 @@ pub enum SummarySeverity {
 
 impl SummarySeverity {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -209,6 +211,7 @@ pub enum SummaryStatus {
 
 impl SummaryStatus {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Complete => "complete",
@@ -222,17 +225,16 @@ impl SummaryStatus {
     }
 
     /// Whether the status represents a usable completed benchmark.
+    #[must_use]
     pub const fn is_successful(self) -> bool {
         matches!(self, Self::Complete | Self::CompleteWithWarnings)
     }
 
     /// Whether the status indicates that the benchmark cannot currently be
     /// treated as a valid completed measurement.
+    #[must_use]
     pub const fn is_terminal_failure(self) -> bool {
-        matches!(
-            self,
-            Self::Failed | Self::Cancelled | Self::TimedOut
-        )
+        matches!(self, Self::Failed | Self::Cancelled | Self::TimedOut)
     }
 }
 
@@ -258,6 +260,10 @@ pub struct SummaryFinding {
 
 impl SummaryFinding {
     /// Creates a finding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` or `validate_text` fails.
     pub fn new(
         severity: SummarySeverity,
         code: impl Into<String>,
@@ -278,6 +284,10 @@ impl SummaryFinding {
     }
 
     /// Associates a finding with a metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` fails.
     pub fn with_metric_id(mut self, metric_id: impl Into<String>) -> SummaryResult<Self> {
         let metric_id = metric_id.into();
 
@@ -334,6 +344,10 @@ pub struct SummaryMetric {
 
 impl SummaryMetric {
     /// Creates a summary metric from the canonical benchmark metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] in these cases: negative uncertainty was supplied; or when `validate_identifier`, `validate_finite`, `transpose` or `validate_text` fails.
     pub fn from_metric(metric: &Metric) -> SummaryResult<Self> {
         let id = metric.kind.id();
 
@@ -341,7 +355,9 @@ impl SummaryMetric {
 
         let name = human_metric_name(&metric.kind);
 
-        let uncertainty = metric.uncertainty.map(|value| value.get());
+        let uncertainty = metric
+            .uncertainty
+            .map(super::super::core::metric::FiniteF64::get);
 
         if let Some(value) = uncertainty {
             validate_finite("metric.uncertainty", value)?;
@@ -448,6 +464,10 @@ pub struct SummaryIdentity {
 
 impl SummaryIdentity {
     /// Creates a benchmark identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` fails.
     pub fn new(benchmark_id: impl Into<String>) -> SummaryResult<Self> {
         let benchmark_id = benchmark_id.into();
 
@@ -462,10 +482,11 @@ impl SummaryIdentity {
     }
 
     /// Adds the benchmark protocol version.
-    pub fn with_benchmark_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` fails.
+    pub fn with_benchmark_version(mut self, version: impl Into<String>) -> SummaryResult<Self> {
         let version = version.into();
         validate_identifier("benchmark_version", &version)?;
         self.benchmark_version = Some(version);
@@ -473,10 +494,11 @@ impl SummaryIdentity {
     }
 
     /// Adds an experiment identifier.
-    pub fn with_experiment_id(
-        mut self,
-        experiment_id: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` fails.
+    pub fn with_experiment_id(mut self, experiment_id: impl Into<String>) -> SummaryResult<Self> {
         let experiment_id = experiment_id.into();
         validate_identifier("experiment_id", &experiment_id)?;
         self.experiment_id = Some(experiment_id);
@@ -484,10 +506,11 @@ impl SummaryIdentity {
     }
 
     /// Adds a workload identifier.
-    pub fn with_workload_id(
-        mut self,
-        workload_id: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_identifier` fails.
+    pub fn with_workload_id(mut self, workload_id: impl Into<String>) -> SummaryResult<Self> {
         let workload_id = workload_id.into();
         validate_identifier("workload_id", &workload_id)?;
         self.workload_id = Some(workload_id);
@@ -531,36 +554,47 @@ pub struct SummaryEnvironment {
 
 impl SummaryEnvironment {
     /// Creates an empty environment description.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Sets the backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
     pub fn with_backend_id(mut self, value: impl Into<String>) -> SummaryResult<Self> {
-        self.backend_id = Some(validated_optional_identifier(
-            "backend_id",
-            value.into(),
-        )?);
+        self.backend_id = Some(validated_optional_identifier("backend_id", value.into())?);
         Ok(self)
     }
 
     /// Sets the provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_text` fails.
     pub fn with_provider(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.provider = Some(validated_optional_text("provider", value.into())?);
         Ok(self)
     }
 
     /// Sets the technology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_text` fails.
     pub fn with_technology(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.technology = Some(validated_optional_text("technology", value.into())?);
         Ok(self)
     }
 
     /// Sets the compiler version.
-    pub fn with_compiler_version(
-        mut self,
-        value: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
+    pub fn with_compiler_version(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.compiler_version = Some(validated_optional_identifier(
             "compiler_version",
             value.into(),
@@ -569,10 +603,11 @@ impl SummaryEnvironment {
     }
 
     /// Sets the optimization level.
-    pub fn with_optimization_level(
-        mut self,
-        value: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
+    pub fn with_optimization_level(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.optimization_level = Some(validated_optional_identifier(
             "optimization_level",
             value.into(),
@@ -581,10 +616,11 @@ impl SummaryEnvironment {
     }
 
     /// Sets the routing configuration.
-    pub fn with_routing_configuration(
-        mut self,
-        value: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
+    pub fn with_routing_configuration(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.routing_configuration = Some(validated_optional_identifier(
             "routing_configuration",
             value.into(),
@@ -593,6 +629,10 @@ impl SummaryEnvironment {
     }
 
     /// Sets the scheduling configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
     pub fn with_scheduling_configuration(
         mut self,
         value: impl Into<String>,
@@ -605,10 +645,11 @@ impl SummaryEnvironment {
     }
 
     /// Sets the calibration identifier.
-    pub fn with_calibration_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
+    pub fn with_calibration_id(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.calibration_id = Some(validated_optional_identifier(
             "calibration_id",
             value.into(),
@@ -617,10 +658,11 @@ impl SummaryEnvironment {
     }
 
     /// Sets the calibration timestamp.
-    pub fn with_calibration_timestamp(
-        mut self,
-        value: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validated_optional_identifier` fails.
+    pub fn with_calibration_timestamp(mut self, value: impl Into<String>) -> SummaryResult<Self> {
         self.calibration_timestamp = Some(validated_optional_identifier(
             "calibration_timestamp",
             value.into(),
@@ -665,7 +707,11 @@ impl Default for SummaryLimits {
 
 impl SummaryLimits {
     /// Validates the limits themselves.
-    pub fn validate(&self) -> SummaryResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] in these cases: A configurable limit itself is invalid.
+    pub const fn validate(&self) -> SummaryResult<()> {
         if self.max_metrics == 0 {
             return Err(SummaryError::InvalidLimit {
                 field: "max_metrics",
@@ -739,11 +785,8 @@ pub struct SummaryInput {
 
 impl SummaryInput {
     /// Creates the minimum valid input.
-    pub fn new(
-        identity: SummaryIdentity,
-        status: SummaryStatus,
-        metrics: Vec<Metric>,
-    ) -> Self {
+    #[must_use]
+    pub fn new(identity: SummaryIdentity, status: SummaryStatus, metrics: Vec<Metric>) -> Self {
         Self {
             identity,
             status,
@@ -758,6 +801,10 @@ impl SummaryInput {
     }
 
     /// Sets the headline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_text` fails.
     pub fn with_headline(mut self, headline: impl Into<String>) -> SummaryResult<Self> {
         let headline = headline.into();
         validate_text("headline", &headline)?;
@@ -766,10 +813,11 @@ impl SummaryInput {
     }
 
     /// Sets the description.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_text` fails.
+    pub fn with_description(mut self, description: impl Into<String>) -> SummaryResult<Self> {
         let description = description.into();
         validate_text("description", &description)?;
         self.description = Some(description);
@@ -777,22 +825,25 @@ impl SummaryInput {
     }
 
     /// Sets findings.
+    #[must_use]
     pub fn with_findings(mut self, findings: Vec<SummaryFinding>) -> Self {
         self.findings = findings;
         self
     }
 
     /// Sets the environment.
+    #[must_use]
     pub fn with_environment(mut self, environment: SummaryEnvironment) -> Self {
         self.environment = environment;
         self
     }
 
     /// Sets explicit recommendations.
-    pub fn with_recommendations(
-        mut self,
-        recommendations: Vec<String>,
-    ) -> SummaryResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate_text` fails.
+    pub fn with_recommendations(mut self, recommendations: Vec<String>) -> SummaryResult<Self> {
         for recommendation in &recommendations {
             validate_text("recommendation", recommendation)?;
         }
@@ -802,6 +853,10 @@ impl SummaryInput {
     }
 
     /// Sets resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when `validate` fails.
     pub fn with_limits(mut self, limits: SummaryLimits) -> SummaryResult<Self> {
         limits.validate()?;
         self.limits = limits;
@@ -868,25 +923,21 @@ impl BenchmarkSummary {
     /// Builds a summary from a normalized [`SummaryInput`].
     ///
     /// This is the preferred construction path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] in these cases: A configured collection limit was exceeded; two metrics have the same stable identifier; or when `validate`, `validate_identity`, `validate_text_with_limit` or `from_metric` fails.
     pub fn from_input(input: SummaryInput) -> SummaryResult<Self> {
         input.limits.validate()?;
 
         validate_identity(&input.identity)?;
 
         if let Some(ref headline) = input.headline {
-            validate_text_with_limit(
-                "headline",
-                headline,
-                input.limits.max_text_length,
-            )?;
+            validate_text_with_limit("headline", headline, input.limits.max_text_length)?;
         }
 
         if let Some(ref description) = input.description {
-            validate_text_with_limit(
-                "description",
-                description,
-                input.limits.max_text_length,
-            )?;
+            validate_text_with_limit("description", description, input.limits.max_text_length)?;
         }
 
         if input.metrics.len() > input.limits.max_metrics {
@@ -973,11 +1024,11 @@ impl BenchmarkSummary {
             status: input.status,
             headline,
             description: input.description,
+            metric_count: metrics.len(),
             metrics,
             findings: input.findings,
             environment: input.environment,
             recommendations,
-            metric_count: metrics.len(),
             finding_count,
             error_count,
             warning_count,
@@ -988,6 +1039,10 @@ impl BenchmarkSummary {
 
     /// Convenience constructor for consumers that already have canonical
     /// metrics and do not yet have a `BenchmarkResult` adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] when the input is invalid.
     pub fn from_metrics(
         benchmark_id: impl Into<String>,
         status: SummaryStatus,
@@ -1003,6 +1058,10 @@ impl BenchmarkSummary {
     ///
     /// This method returns a new validated summary. It is useful for report
     /// adapters that discover presentation-level warnings after construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SummaryError`] in these cases: A configured collection limit was exceeded.
     pub fn with_finding(mut self, finding: SummaryFinding) -> SummaryResult<Self> {
         self.findings.push(finding);
 
@@ -1019,15 +1078,14 @@ impl BenchmarkSummary {
     }
 
     /// Returns a metric by its stable ID.
+    #[must_use]
     pub fn metric(&self, metric_id: &str) -> Option<&SummaryMetric> {
         self.metrics.iter().find(|metric| metric.id == metric_id)
     }
 
     /// Returns all metrics with a given direction.
-    pub fn metrics_with_direction(
-        &self,
-        direction: MetricDirection,
-    ) -> Vec<&SummaryMetric> {
+    #[must_use]
+    pub fn metrics_with_direction(&self, direction: MetricDirection) -> Vec<&SummaryMetric> {
         self.metrics
             .iter()
             .filter(|metric| metric.direction == direction)
@@ -1035,6 +1093,7 @@ impl BenchmarkSummary {
     }
 
     /// Returns whether a metric exists.
+    #[must_use]
     pub fn contains_metric(&self, metric_id: &str) -> bool {
         self.metric(metric_id).is_some()
     }
@@ -1045,14 +1104,16 @@ impl BenchmarkSummary {
     ///
     /// Observed > Derived > Estimated > Fitted > Approximate > Uncertain >
     /// Invalid.
+    #[must_use]
     pub fn minimum_quality(&self) -> Option<MetricQuality> {
         self.metrics
             .iter()
             .map(|metric| metric.quality)
-            .min_by_key(metric_quality_rank)
+            .min_by_key(|quality| metric_quality_rank(*quality))
     }
 
     /// Returns whether the summary contains invalid metrics.
+    #[must_use]
     pub fn has_invalid_metrics(&self) -> bool {
         self.metrics
             .iter()
@@ -1060,11 +1121,13 @@ impl BenchmarkSummary {
     }
 
     /// Returns whether the summary contains warning or error findings.
-    pub fn has_findings(&self) -> bool {
+    #[must_use]
+    pub const fn has_findings(&self) -> bool {
         !self.findings.is_empty()
     }
 
     /// Returns the number of metrics with confidence intervals.
+    #[must_use]
     pub fn metrics_with_confidence(&self) -> usize {
         self.metrics
             .iter()
@@ -1076,6 +1139,7 @@ impl BenchmarkSummary {
     ///
     /// This method does not perform serialization and is safe for CLI/logging
     /// use.
+    #[must_use]
     pub fn one_line(&self) -> String {
         format!(
             "{} [{}] metrics={} findings={} successful={}",
@@ -1100,39 +1164,30 @@ impl BenchmarkSummary {
         output.push_str("## Overview\n\n");
         output.push_str("| Field | Value |\n");
         output.push_str("|---|---|\n");
-        output.push_str(&format!(
-            "| Benchmark | `{}` |\n",
+        let _ = writeln!(
+            output,
+            "| Benchmark | `{}` |",
             escape_markdown(&self.identity.benchmark_id)
-        ));
-        output.push_str(&format!(
-            "| Status | `{}` |\n",
-            self.status.id()
-        ));
-        output.push_str(&format!(
-            "| Successful | `{}` |\n",
-            self.successful
-        ));
-        output.push_str(&format!(
-            "| Metrics | {} |\n",
-            self.metric_count
-        ));
-        output.push_str(&format!(
-            "| Findings | {} |\n",
-            self.finding_count
-        ));
+        );
+        let _ = writeln!(output, "| Status | `{}` |", self.status.id());
+        let _ = writeln!(output, "| Successful | `{}` |", self.successful);
+        let _ = writeln!(output, "| Metrics | {} |", self.metric_count);
+        let _ = writeln!(output, "| Findings | {} |", self.finding_count);
 
         if let Some(ref version) = self.identity.benchmark_version {
-            output.push_str(&format!(
-                "| Benchmark version | `{}` |\n",
+            let _ = writeln!(
+                output,
+                "| Benchmark version | `{}` |",
                 escape_markdown(version)
-            ));
+            );
         }
 
         if let Some(ref experiment_id) = self.identity.experiment_id {
-            output.push_str(&format!(
-                "| Experiment | `{}` |\n",
+            let _ = writeln!(
+                output,
+                "| Experiment | `{}` |",
                 escape_markdown(experiment_id)
-            ));
+            );
         }
 
         output.push('\n');
@@ -1149,34 +1204,29 @@ impl BenchmarkSummary {
 
         if !self.metrics.is_empty() {
             output.push_str("## Metrics\n\n");
-            output.push_str(
-                "| Metric | Value | Unit | Quality | Uncertainty | Confidence |\n",
-            );
-            output.push_str(
-                "|---|---:|---|---|---:|---|\n",
-            );
+            output.push_str("| Metric | Value | Unit | Quality | Uncertainty | Confidence |\n");
+            output.push_str("|---|---:|---|---|---:|---|\n");
 
             for metric in &self.metrics {
                 let uncertainty = metric
                     .uncertainty
-                    .map(format_f64)
-                    .unwrap_or_else(|| "—".to_string());
+                    .map_or_else(|| "—".to_string(), format_f64);
 
                 let confidence = metric
                     .confidence
                     .as_ref()
-                    .map(format_confidence)
-                    .unwrap_or_else(|| "—".to_string());
+                    .map_or_else(|| "—".to_string(), format_confidence);
 
-                output.push_str(&format!(
-                    "| {} | {} | `{}` | `{}` | {} | {} |\n",
+                let _ = writeln!(
+                    output,
+                    "| {} | {} | `{}` | `{}` | {} | {} |",
                     escape_markdown(&metric.name),
                     format_f64(metric.value),
                     escape_markdown(&metric.unit),
                     quality_id(metric.quality),
                     uncertainty,
                     confidence
-                ));
+                );
             }
 
             output.push('\n');
@@ -1186,18 +1236,16 @@ impl BenchmarkSummary {
             output.push_str("## Findings\n\n");
 
             for finding in &self.findings {
-                output.push_str(&format!(
+                let _ = write!(
+                    output,
                     "- **{}** `{}`: {}",
                     finding.severity.id(),
                     escape_markdown(&finding.code),
                     finding.message
-                ));
+                );
 
                 if let Some(ref metric_id) = finding.metric_id {
-                    output.push_str(&format!(
-                        " (metric `{}`)",
-                        escape_markdown(metric_id)
-                    ));
+                    let _ = write!(output, " (metric `{}`)", escape_markdown(metric_id));
                 }
 
                 output.push('\n');
@@ -1243,14 +1291,13 @@ impl BenchmarkSummary {
             .filter(|finding| finding.severity == SummarySeverity::Info)
             .count();
 
-        self.successful = self.status.is_successful()
-            && self.error_count == 0
-            && !self.has_invalid_metrics();
+        self.successful =
+            self.status.is_successful() && self.error_count == 0 && !self.has_invalid_metrics();
     }
 }
 
 /// Errors produced by summary construction and validation.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SummaryError {
     /// An identifier is empty.
@@ -1348,6 +1395,10 @@ pub enum SummaryError {
 }
 
 impl fmt::Display for SummaryError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
@@ -1444,10 +1495,7 @@ fn validate_identity(identity: &SummaryIdentity) -> SummaryResult<()> {
 }
 
 /// Validates findings.
-fn validate_findings(
-    findings: &[SummaryFinding],
-    limits: &SummaryLimits,
-) -> SummaryResult<()> {
+fn validate_findings(findings: &[SummaryFinding], limits: &SummaryLimits) -> SummaryResult<()> {
     if findings.len() > limits.max_findings {
         return Err(SummaryError::LimitExceeded {
             field: "findings",
@@ -1463,11 +1511,7 @@ fn validate_findings(
             limits.max_identifier_length,
         )?;
 
-        validate_text_with_limit(
-            "finding.message",
-            &finding.message,
-            limits.max_text_length,
-        )?;
+        validate_text_with_limit("finding.message", &finding.message, limits.max_text_length)?;
 
         if let Some(ref metric_id) = finding.metric_id {
             validate_identifier_with_limit(
@@ -1495,11 +1539,7 @@ fn validate_recommendations(
     }
 
     for recommendation in recommendations {
-        validate_text_with_limit(
-            "recommendation",
-            recommendation,
-            limits.max_text_length,
-        )?;
+        validate_text_with_limit("recommendation", recommendation, limits.max_text_length)?;
     }
 
     Ok(())
@@ -1539,7 +1579,10 @@ fn generate_headline(
         }
 
         SummaryStatus::NotApplicable => {
-            format!("{} is not applicable to the selected target.", identity.benchmark_id)
+            format!(
+                "{} is not applicable to the selected target.",
+                identity.benchmark_id
+            )
         }
 
         SummaryStatus::Cancelled => {
@@ -1572,9 +1615,8 @@ fn generate_recommendations(
     }
 
     if matches!(status, SummaryStatus::Cancelled) {
-        recommendations.push(
-            "Re-run the benchmark if a complete measurement is required.".to_string(),
-        );
+        recommendations
+            .push("Re-run the benchmark if a complete measurement is required.".to_string());
     }
 
     if matches!(status, SummaryStatus::Inconclusive) {
@@ -1608,8 +1650,7 @@ fn generate_recommendations(
         .any(|finding| finding.severity == SummarySeverity::Warning)
     {
         recommendations.push(
-            "Review benchmark warnings and preserve them with any exported result."
-                .to_string(),
+            "Review benchmark warnings and preserve them with any exported result.".to_string(),
         );
     }
 
@@ -1644,9 +1685,7 @@ fn human_metric_name(kind: &MetricKind) -> String {
         MetricKind::LogicalErrorRate => "Logical Error Rate".to_string(),
         MetricKind::LogicalFidelity => "Logical Fidelity".to_string(),
         MetricKind::PhysicalErrorRate => "Physical Error Rate".to_string(),
-        MetricKind::DecoderFailureProbability => {
-            "Decoder Failure Probability".to_string()
-        }
+        MetricKind::DecoderFailureProbability => "Decoder Failure Probability".to_string(),
         MetricKind::Threshold => "Threshold".to_string(),
         MetricKind::Runtime => "Runtime".to_string(),
         MetricKind::CompilationTime => "Compilation Time".to_string(),
@@ -1661,9 +1700,7 @@ fn human_metric_name(kind: &MetricKind) -> String {
         MetricKind::ShotsPerSecond => "Shots Per Second".to_string(),
         MetricKind::CircuitsPerSecond => "Circuits Per Second".to_string(),
         MetricKind::GatesPerSecond => "Gates Per Second".to_string(),
-        MetricKind::TwoQubitGatesPerSecond => {
-            "Two-Qubit Gates Per Second".to_string()
-        }
+        MetricKind::TwoQubitGatesPerSecond => "Two-Qubit Gates Per Second".to_string(),
         MetricKind::LayersPerSecond => "Layers Per Second".to_string(),
         MetricKind::QuantumVolume => "Quantum Volume".to_string(),
         MetricKind::QubitCount => "Qubit Count".to_string(),
@@ -1675,9 +1712,9 @@ fn human_metric_name(kind: &MetricKind) -> String {
         MetricKind::TwoQubitGateCount => "Two-Qubit Gate Count".to_string(),
         MetricKind::MeasurementCount => "Measurement Count".to_string(),
         MetricKind::TGateCount => "T-Gate Count".to_string(),
-        MetricKind::ClassicalOperationCount => {
-            "Classical Operation Count".to_string()
-        }
+        MetricKind::ClassicalOperationCount => "Classical Operation Count".to_string(),
+        MetricKind::ShotCount => "Shot Count".to_string(),
+        MetricKind::CircuitCount => "Circuit Count".to_string(),
         MetricKind::Memory => "Memory".to_string(),
         MetricKind::Energy => "Energy".to_string(),
         MetricKind::TimeToSolution => "Time To Solution".to_string(),
@@ -1730,7 +1767,7 @@ fn confidence_method_id(
 }
 
 /// Converts quality to a stable machine-readable identifier.
-fn quality_id(quality: MetricQuality) -> &'static str {
+const fn quality_id(quality: MetricQuality) -> &'static str {
     match quality {
         MetricQuality::Observed => "observed",
         MetricQuality::Derived => "derived",
@@ -1743,7 +1780,7 @@ fn quality_id(quality: MetricQuality) -> &'static str {
 }
 
 /// Ranking used by [`BenchmarkSummary::minimum_quality`].
-fn metric_quality_rank(quality: &MetricQuality) -> u8 {
+const fn metric_quality_rank(quality: MetricQuality) -> u8 {
     match quality {
         MetricQuality::Observed => 0,
         MetricQuality::Derived => 1,
@@ -1756,7 +1793,7 @@ fn metric_quality_rank(quality: &MetricQuality) -> u8 {
 }
 
 /// Returns a plural suffix for a count.
-fn plural_suffix(count: usize) -> &'static str {
+const fn plural_suffix(count: usize) -> &'static str {
     if count == 1 {
         ""
     } else {
@@ -1798,11 +1835,7 @@ fn validate_text(field: &'static str, value: &str) -> SummaryResult<()> {
 }
 
 /// Validates ordinary text against a caller-supplied limit.
-fn validate_text_with_limit(
-    field: &'static str,
-    value: &str,
-    limit: usize,
-) -> SummaryResult<()> {
+fn validate_text_with_limit(field: &'static str, value: &str, limit: usize) -> SummaryResult<()> {
     if value.trim().is_empty() {
         return Err(SummaryError::EmptyText { field });
     }
@@ -1821,7 +1854,7 @@ fn validate_text_with_limit(
 }
 
 /// Validates a finite floating-point value.
-fn validate_finite(field: &'static str, value: f64) -> SummaryResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> SummaryResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1830,19 +1863,13 @@ fn validate_finite(field: &'static str, value: f64) -> SummaryResult<()> {
 }
 
 /// Validates an optional identifier.
-fn validated_optional_identifier(
-    field: &'static str,
-    value: String,
-) -> SummaryResult<String> {
+fn validated_optional_identifier(field: &'static str, value: String) -> SummaryResult<String> {
     validate_identifier(field, &value)?;
     Ok(value)
 }
 
 /// Validates optional text.
-fn validated_optional_text(
-    field: &'static str,
-    value: String,
-) -> SummaryResult<String> {
+fn validated_optional_text(field: &'static str, value: String) -> SummaryResult<String> {
     validate_text(field, &value)?;
     Ok(value)
 }
@@ -1861,13 +1888,13 @@ fn format_f64(value: f64) -> String {
 
     let absolute = value.abs();
 
-    if absolute >= 1.0e6 || absolute < 1.0e-6 {
-        format!("{value:.6e}")
-    } else {
+    if (1.0e-6..1.0e6).contains(&absolute) {
         format!("{value:.8}")
             .trim_end_matches('0')
             .trim_end_matches('.')
             .to_string()
+    } else {
+        format!("{value:.6e}")
     }
 }
 
@@ -1887,8 +1914,7 @@ fn escape_markdown(value: &str) -> String {
     value
         .replace('\\', "\\\\")
         .replace('|', "\\|")
-        .replace('\n', " ")
-        .replace('\r', " ")
+        .replace(['\n', '\r'], " ")
 }
 
 #[cfg(test)]
@@ -1908,12 +1934,8 @@ mod tests {
     }
 
     fn quantum_volume_metric(value: f64) -> Metric {
-        Metric::observed(
-            MetricKind::QuantumVolume,
-            MetricUnit::Dimensionless,
-            value,
-        )
-        .expect("valid quantum-volume metric")
+        Metric::observed(MetricKind::QuantumVolume, MetricUnit::Dimensionless, value)
+            .expect("valid quantum-volume metric")
     }
 
     #[test]
@@ -1937,16 +1959,10 @@ mod tests {
         let result = BenchmarkSummary::from_metrics(
             "duplicate_test",
             SummaryStatus::Complete,
-            vec![
-                probability_metric(0.9),
-                probability_metric(0.8),
-            ],
+            vec![probability_metric(0.9), probability_metric(0.8)],
         );
 
-        assert!(matches!(
-            result,
-            Err(SummaryError::DuplicateMetric { .. })
-        ));
+        assert!(matches!(result, Err(SummaryError::DuplicateMetric { .. })));
     }
 
     #[test]
@@ -1954,16 +1970,9 @@ mod tests {
         let mut metric = probability_metric(0.9);
 
         metric.uncertainty =
-            Some(crate::quantum::benchmarking::core::metric::FiniteF64::new(
-                0.1,
-            ).expect("finite"));
+            Some(crate::quantum::benchmarking::core::metric::FiniteF64::new(0.1).expect("finite"));
 
-        let confidence = MetricConfidence::new(
-            0.95,
-            f64::NAN,
-            1.0,
-            ConfidenceMethod::Wilson,
-        );
+        let confidence = MetricConfidence::new(0.95, f64::NAN, 1.0, ConfidenceMethod::Wilson);
 
         assert!(confidence.is_err());
     }
@@ -1973,13 +1982,8 @@ mod tests {
         let mut metric = probability_metric(0.9);
 
         metric.confidence = Some(
-            MetricConfidence::new(
-                0.95,
-                0.85,
-                0.94,
-                ConfidenceMethod::Wilson,
-            )
-            .expect("valid confidence"),
+            MetricConfidence::new(0.95, 0.85, 0.94, ConfidenceMethod::Wilson)
+                .expect("valid confidence"),
         );
 
         let summary = BenchmarkSummary::from_metrics(
@@ -1995,8 +1999,7 @@ mod tests {
 
     #[test]
     fn warning_status_is_not_reported_as_clean_success() {
-        let identity =
-            SummaryIdentity::new("warning_test").expect("valid identity");
+        let identity = SummaryIdentity::new("warning_test").expect("valid identity");
 
         let finding = SummaryFinding::new(
             SummarySeverity::Warning,
@@ -2012,8 +2015,7 @@ mod tests {
         )
         .with_findings(vec![finding]);
 
-        let summary =
-            BenchmarkSummary::from_input(input).expect("summary should be valid");
+        let summary = BenchmarkSummary::from_input(input).expect("summary should be valid");
 
         assert_eq!(summary.warning_count, 1);
         assert!(!summary.error_count.eq(&1));
@@ -2022,8 +2024,7 @@ mod tests {
 
     #[test]
     fn error_finding_makes_summary_unsuccessful() {
-        let identity =
-            SummaryIdentity::new("error_test").expect("valid identity");
+        let identity = SummaryIdentity::new("error_test").expect("valid identity");
 
         let finding = SummaryFinding::new(
             SummarySeverity::Error,
@@ -2039,8 +2040,7 @@ mod tests {
         )
         .with_findings(vec![finding]);
 
-        let summary =
-            BenchmarkSummary::from_input(input).expect("summary should be valid");
+        let summary = BenchmarkSummary::from_input(input).expect("summary should be valid");
 
         assert_eq!(summary.error_count, 1);
         assert!(!summary.successful);
@@ -2066,10 +2066,7 @@ mod tests {
 
     #[test]
     fn markdown_escapes_table_delimiters() {
-        assert_eq!(
-            escape_markdown("a|b\nc"),
-            "a\\|b c"
-        );
+        assert_eq!(escape_markdown("a|b\nc"), "a\\|b c");
     }
 
     #[test]
@@ -2079,16 +2076,12 @@ mod tests {
             ..SummaryLimits::default()
         };
 
-        let identity =
-            SummaryIdentity::new("limited").expect("valid identity");
+        let identity = SummaryIdentity::new("limited").expect("valid identity");
 
         let input = SummaryInput::new(
             identity,
             SummaryStatus::Complete,
-            vec![
-                probability_metric(0.5),
-                quantum_volume_metric(32.0),
-            ],
+            vec![probability_metric(0.5), quantum_volume_metric(32.0)],
         )
         .with_limits(limits)
         .expect("valid limits");

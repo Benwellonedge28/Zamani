@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -453,11 +452,7 @@ pub mod policy;
 // =============================================================================
 
 pub use identity::{
-    IdentityKeyPair,
-    IdentityProof,
-    PeerIdentity,
-    PeerIdentityDocument,
-    PrincipalId,
+    IdentityKeyPair, IdentityProof, PeerIdentity, PeerIdentityDocument, PrincipalId,
     PublicKeyFingerprint,
 };
 
@@ -466,17 +461,9 @@ pub use identity::{
 // =============================================================================
 
 pub use authentication::{
-    AuthenticatedSession,
-    AuthenticationChallenge,
-    AuthenticationConfig,
-    AuthenticationResponse,
-    AuthenticationService,
-    AuthenticationSessionStore,
-    ExternalAuthenticationProvider,
-    InMemoryPeerTrustStore,
-    InMemorySessionStore,
-    PeerTrustStore,
-    SessionId,
+    AuthenticatedSession, AuthenticationChallenge, AuthenticationConfig, AuthenticationResponse,
+    AuthenticationService, AuthenticationSessionStore, ExternalAuthenticationProvider,
+    InMemoryPeerTrustStore, InMemorySessionStore, PeerTrustStore, SessionId,
 };
 
 // =============================================================================
@@ -484,9 +471,7 @@ pub use authentication::{
 // =============================================================================
 
 pub use authorization::{
-    AuthorizationContextProvider,
-    AuthorizationService,
-    EmptyAuthorizationContext,
+    AuthorizationContextProvider, AuthorizationService, EmptyAuthorizationContext,
 };
 
 // =============================================================================
@@ -494,16 +479,8 @@ pub use authorization::{
 // =============================================================================
 
 pub use policy::{
-    AuthenticatedSubject,
-    PolicyAttributes,
-    PolicyDecision,
-    PolicyEffect,
-    PolicyEngine,
-    PolicyEnforcer,
-    PolicyIdentifier,
-    PolicyPermit,
-    PolicyRequest,
-    SubjectSelector,
+    AuthenticatedSubject, PolicyAttributes, PolicyDecision, PolicyEffect, PolicyEnforcer,
+    PolicyEngine, PolicyIdentifier, PolicyPermit, PolicyRequest, SubjectSelector,
 };
 
 // =============================================================================
@@ -517,13 +494,9 @@ mod tests {
     /// Verifies that the identity authority is publicly accessible.
     #[test]
     fn identity_authority_is_exported() {
-        let principal = PrincipalId::new("zamani.test.participant")
-            .expect("valid principal");
+        let principal = PrincipalId::new("zamani.test.participant").expect("valid principal");
 
-        assert_eq!(
-            principal.as_str(),
-            "zamani.test.participant"
-        );
+        assert_eq!(principal.as_str(), "zamani.test.participant");
     }
 
     /// Verifies that authentication configuration is publicly accessible.
@@ -548,28 +521,19 @@ mod tests {
     /// Verifies that policy identifiers are publicly accessible.
     #[test]
     fn policy_identifiers_are_exported() {
-        let identifier = PolicyIdentifier::new(
-            "distributed.workload.execute"
-        )
-        .expect("valid policy identifier");
+        let identifier =
+            PolicyIdentifier::new("distributed.workload.execute").expect("valid policy identifier");
 
-        assert_eq!(
-            identifier.as_str(),
-            "distributed.workload.execute"
-        );
+        assert_eq!(identifier.as_str(), "distributed.workload.execute");
     }
 
     /// Verifies that authentication and policy identifiers remain
     /// independently accessible through the composition boundary.
     #[test]
     fn security_authorities_remain_separate() {
-        let principal = PrincipalId::new("participant.alpha")
-            .expect("valid principal");
+        let principal = PrincipalId::new("participant.alpha").expect("valid principal");
 
-        let action = PolicyIdentifier::new(
-            "workload.execute"
-        )
-        .expect("valid action");
+        let action = PolicyIdentifier::new("workload.execute").expect("valid action");
 
         assert_eq!(principal.as_str(), "participant.alpha");
         assert_eq!(action.as_str(), "workload.execute");

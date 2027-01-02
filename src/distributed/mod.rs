@@ -1,8 +1,11 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
 #![deny(unused_must_use)]
+#![allow(
+    clippy::significant_drop_tightening,
+    reason = "lock guards here cover a whole check-and-update, so no other thread sees a half-applied change"
+)]
 
 //! # Zamani Distributed Computing
 //!
@@ -689,6 +692,12 @@ pub const DISTRIBUTED_API_VERSION: u16 = 1;
 // COMPOSITION TESTS
 // ============================================================================
 
+/// Cross-module suites: execution, planning, transport, resilience,
+/// portability and scalability.
+#[cfg(test)]
+#[path = "tests/mod.rs"]
+mod suites;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -715,60 +724,50 @@ mod tests {
     /// Planning remains a dedicated subsystem.
     #[test]
     fn planning_subsystem_is_composed() {
-        assert_ne!(
-            planning::DISTRIBUTED_PLANNING_API_VERSION,
-            0
-        );
+        assert_ne!(planning::DISTRIBUTED_PLANNING_API_VERSION, 0);
     }
 
     /// Execution remains a dedicated subsystem.
     #[test]
     fn execution_subsystem_is_composed() {
-        assert_ne!(
-            execution::DISTRIBUTED_EXECUTOR_API_VERSION,
-            0
-        );
+        assert_ne!(execution::executor::DISTRIBUTED_EXECUTOR_API_VERSION, 0);
     }
 
     /// Transport remains independent of the execution implementation.
     #[test]
     fn transport_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            transport::ProtocolVersion
-        >();
+        let _ = core::any::type_name::<transport::ProtocolVersion>();
     }
 
     /// Security remains an independent authority.
     #[test]
     fn security_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            security::PrincipalId
-        >();
+        let _ = core::any::type_name::<security::PrincipalId>();
     }
 
     /// Membership remains independent of security.
     #[test]
     fn membership_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            membership::MembershipRegistry
-        >();
+        let _ = core::any::type_name::<membership::MembershipRegistry>();
     }
 
     /// Resilience remains an independent authority.
     #[test]
     fn resilience_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            resilience::RetryCoordinator
-        >();
+        let _ = core::any::type_name::<resilience::retry::RetryEvaluator>();
     }
 
     /// Observability remains an independent authority.
     #[test]
     fn observability_subsystem_is_composed() {
-        let _ = core::any::type_name::<
-            observability::DistributedEvent
-        >();
+        let _ = core::any::type_name::<observability::DistributedEvent>();
     }
 }
+/// Placeholder executor for state teleportation and HDL synthesis.
+///
+/// Built only with `full`: it was written against the legacy
+/// `crate::ir_gen` and `crate::ast` modules, which this crate no longer has.
+#[cfg(feature = "full")]
 pub mod omni_exec;
+#[cfg(feature = "full")]
 pub use omni_exec::*;

@@ -632,7 +632,7 @@ networkServiceDiscoveryDeclaration
       DISCOVER
       networkServiceDiscoveryName
       networkServiceDiscoveryBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -718,7 +718,7 @@ networkServiceDiscoveryProperty
     : networkServiceDiscoveryPropertyName
       COLON
       networkServiceDiscoveryPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -760,7 +760,7 @@ networkServiceDiscoveryNestedBlock
       LBRACE
       networkServiceDiscoveryNestedMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 

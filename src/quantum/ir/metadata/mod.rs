@@ -789,15 +789,15 @@ mod tests {
         // Referencing the modules through their public paths ensures this
         // aggregation boundary remains valid if module declarations are
         // accidentally removed.
-        let _annotation = super::annotation::ZAMANI_ANNOTATION_NAMESPACE;
-        let _debug = super::debug::REDACTED_MARKER;
-        let _provenance = super::provenance::PROVENANCE_SCHEMA_VERSION;
-        let _source = super::source_location::ByteOffset::ZERO;
+        let annotation = super::annotation::ZAMANI_ANNOTATION_NAMESPACE;
+        let debug = super::debug::REDACTED_MARKER;
+        let provenance = super::provenance::PROVENANCE_SCHEMA_VERSION;
+        let source = super::source_location::ByteOffset::ZERO;
 
-        assert!(!_annotation.is_empty());
-        assert!(!_debug.is_empty());
-        assert!(_provenance > 0);
-        assert_eq!(_source.value(), 0);
+        assert!(!annotation.is_empty());
+        assert!(!debug.is_empty());
+        assert!(provenance > 0);
+        assert_eq!(source.value(), 0);
     }
 
     /// The metadata boundary itself does not define a semantic quantum-machine
@@ -807,6 +807,10 @@ mod tests {
     /// aggregation module has no machine-size constant. Actual resource
     /// limits belong to `quantum::ir::limits`.
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn metadata_boundary_has_no_quantum_size_policy() {
         // This test is deliberately structural. If resource limits are ever
         // required, they belong in the dedicated limits subsystem rather than

@@ -41,9 +41,6 @@ use std::collections::BTreeSet;
 use std::convert::TryFrom;
 use std::str::FromStr;
 
-#[cfg(feature = "full")]
-use serde::{Deserialize, Serialize};
-
 /// Maximum UTF-8 byte length of a custom dimension identifier.
 ///
 /// A bounded identifier prevents malformed benchmark metadata from creating
@@ -56,8 +53,9 @@ pub const MAX_CUSTOM_DIMENSION_ID_BYTES: usize = 128;
 /// may contain `Depth` as an axis and later associate values such as 10, 20,
 /// and 40 with that axis. Units and uncertainty belong to the metric/value
 /// layer.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum BenchmarkDimension {
     /// Total logical or physical qubit count represented by the workload.
     Qubits,
@@ -121,7 +119,7 @@ pub enum BenchmarkDimension {
 impl BenchmarkDimension {
     /// Returns the stable machine-readable identifier.
     #[must_use]
-    pub fn id(&self) -> &str {
+    pub const fn id(&self) -> &str {
         match self {
             Self::Qubits => "qubits",
             Self::LogicalQubits => "logical_qubits",
@@ -145,7 +143,7 @@ impl BenchmarkDimension {
 
     /// Returns the human-readable name used in reports and diagnostics.
     #[must_use]
-    pub fn display_name(&self) -> &str {
+    pub const fn display_name(&self) -> &str {
         match self {
             Self::Qubits => "Qubits",
             Self::LogicalQubits => "Logical Qubits",
@@ -169,7 +167,7 @@ impl BenchmarkDimension {
 
     /// Returns whether this is a user-defined extension dimension.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 
@@ -179,6 +177,10 @@ impl BenchmarkDimension {
     /// lowercase ASCII letters, digits, and underscores, beginning with a
     /// letter. This makes them safe for JSON keys, CLI output, reports, and
     /// future Zamani-language syntax without introducing escaping rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DimensionError`] when `validate_dimension_id` fails.
     pub fn custom<S: Into<String>>(id: S) -> Result<Self, DimensionError> {
         let id = id.into();
         validate_dimension_id(&id)?;
@@ -217,6 +219,10 @@ impl BenchmarkDimension {
     /// benchmark result files: an older Zamani binary must be able to read a
     /// newer benchmark's domain-specific dimensions without silently
     /// dropping them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DimensionError`] when `validate_dimension_id` fails.
     pub fn parse(id: &str) -> Result<Self, DimensionError> {
         validate_dimension_id(id)?;
 
@@ -291,6 +297,10 @@ impl DimensionSet {
 
     /// Creates a set from an iterator, deduplicating dimensions.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(dimensions: I) -> Self
     where
         I: IntoIterator<Item = BenchmarkDimension>,
@@ -337,7 +347,11 @@ impl DimensionSet {
     /// Returns stable machine identifiers in deterministic order.
     #[must_use]
     pub fn ids(&self) -> Vec<&str> {
-        self.dimensions.iter().map(BenchmarkDimension::id).collect()
+        // Sorted by identifier so reports read the same whatever the
+        // enum's declaration order.
+        let mut ids: Vec<&str> = self.dimensions.iter().map(BenchmarkDimension::id).collect();
+        ids.sort_unstable();
+        ids
     }
 }
 
@@ -381,14 +395,11 @@ pub enum DimensionError {
 impl fmt::Display for DimensionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                f.write_str("benchmark dimension identifier cannot be empty")
-            }
+            Self::EmptyIdentifier => f.write_str("benchmark dimension identifier cannot be empty"),
 
             Self::IdentifierTooLong { length, maximum } => write!(
                 f,
-                "benchmark dimension identifier is {} bytes; maximum is {} bytes",
-                length, maximum
+                "benchmark dimension identifier is {length} bytes; maximum is {maximum} bytes"
             ),
 
             Self::InvalidFirstCharacter => f.write_str(
@@ -397,8 +408,7 @@ impl fmt::Display for DimensionError {
 
             Self::InvalidCharacter { position, byte } => write!(
                 f,
-                "invalid byte 0x{:02x} at position {} in benchmark dimension identifier",
-                byte, position
+                "invalid byte 0x{byte:02x} at position {position} in benchmark dimension identifier"
             ),
         }
     }
@@ -425,10 +435,7 @@ fn validate_dimension_id(id: &str) -> Result<(), DimensionError> {
     }
 
     for (position, &byte) in bytes.iter().enumerate().skip(1) {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_') {
             return Err(DimensionError::InvalidCharacter { position, byte });
         }
     }
@@ -481,14 +488,11 @@ mod tests {
 
     #[test]
     fn unknown_valid_ids_are_forward_compatible() {
-        let dimension =
-            BenchmarkDimension::parse("decoder_latency_p99").unwrap();
+        let dimension = BenchmarkDimension::parse("decoder_latency_p99").unwrap();
 
         assert_eq!(
             dimension,
-            BenchmarkDimension::Custom(
-                "decoder_latency_p99".into()
-            )
+            BenchmarkDimension::Custom("decoder_latency_p99".into())
         );
 
         assert!(dimension.is_custom());
@@ -531,8 +535,7 @@ mod tests {
             Err(DimensionError::InvalidCharacter { .. })
         ));
 
-        let too_long =
-            "a".repeat(MAX_CUSTOM_DIMENSION_ID_BYTES + 1);
+        let too_long = "a".repeat(MAX_CUSTOM_DIMENSION_ID_BYTES + 1);
 
         assert!(matches!(
             BenchmarkDimension::custom(too_long),
@@ -548,19 +551,14 @@ mod tests {
         assert!(!set.insert(BenchmarkDimension::Depth));
         assert!(set.insert(BenchmarkDimension::Qubits));
 
-        assert!(set.insert(
-            BenchmarkDimension::Custom("problem_size".into())
-        ));
+        assert!(set.insert(BenchmarkDimension::Custom("problem_size".into())));
 
         assert_eq!(set.len(), 3);
 
         assert!(set.contains(&BenchmarkDimension::Depth));
         assert!(!set.contains(&BenchmarkDimension::Shots));
 
-        assert_eq!(
-            set.ids(),
-            vec!["depth", "problem_size", "qubits"]
-        );
+        assert_eq!(set.ids(), vec!["depth", "problem_size", "qubits"]);
     }
 
     #[test]

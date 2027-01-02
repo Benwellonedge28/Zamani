@@ -59,32 +59,15 @@
 //! integration belongs to hardware integration tests and must be explicitly
 //! provisioned by the execution layer.
 
-use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::quantum::error_correction::{
-    Pauli,
-    PauliString,
-    QubitIndex,
-    SurfaceCode,
-};
+use crate::quantum::error_correction::{Pauli, PauliString, QubitIndex, SurfaceCode};
 
-use crate::quantum::error_correction::decoder::{
-    Correction,
-    Decoder,
-    DecoderId,
-    IdentityDecoder,
-    StabilizerDecoder,
-};
+use crate::quantum::error_correction::decoder::{DecoderId, IdentityDecoder, StabilizerDecoder};
 
 use crate::quantum::hardware::backend::{
-    BackendCapabilities,
-    BackendKind,
-    BackendLimits,
-    BackendMetadata,
-    BackendStatus,
-    CircuitRequirements,
-    QuantumBackend,
+    BackendCapabilities, BackendKind, BackendLimits, BackendMetadata, BackendStatus,
+    CircuitRequirements, QuantumBackend,
 };
 
 use crate::quantum::hardware::topology::HardwareTopology;
@@ -94,13 +77,11 @@ use crate::quantum::hardware::topology::HardwareTopology;
 // ============================================================================
 
 fn code_d3() -> SurfaceCode {
-    SurfaceCode::new(3)
-        .expect("distance-3 surface code must construct")
+    SurfaceCode::new(3).expect("distance-3 surface code must construct")
 }
 
 fn code_d5() -> SurfaceCode {
-    SurfaceCode::new(5)
-        .expect("distance-5 surface code must construct")
+    SurfaceCode::new(5).expect("distance-5 surface code must construct")
 }
 
 /// Public QEC operations must fail through Result rather than process-level
@@ -109,37 +90,24 @@ fn assert_no_panic<T, F>(operation: F) -> T
 where
     F: FnOnce() -> T,
 {
-    catch_unwind(AssertUnwindSafe(operation))
-        .expect("QEC mathematical API must not panic")
+    catch_unwind(AssertUnwindSafe(operation)).expect("QEC mathematical API must not panic")
 }
 
 /// Build a single-qubit Pauli error.
-fn single_qubit_error(
-    num_qubits: usize,
-    index: usize,
-    pauli: Pauli,
-) -> PauliString {
+fn single_qubit_error(num_qubits: usize, index: usize, pauli: Pauli) -> PauliString {
     let mut operators = vec![Pauli::I; num_qubits];
     operators[index] = pauli;
     PauliString::from_paulis(&operators)
 }
 
 /// Build a row-supported logical X error.
-fn row_x(
-    code: &SurfaceCode,
-    row: usize,
-) -> PauliString {
+fn row_x(code: &SurfaceCode, row: usize) -> PauliString {
     let distance = code.distance();
     let mut operators = vec![Pauli::I; code.num_data_qubits()];
 
     for column in 0..distance {
         let qubit = code
-            .qubit_at(
-                crate::quantum::error_correction::surface_code::Coordinate::new(
-                    row,
-                    column,
-                ),
-            )
+            .qubit_at(crate::quantum::error_correction::surface_code::Coordinate::new(row, column))
             .expect("logical-X row coordinate must exist");
 
         operators[qubit.index().index()] = Pauli::X;
@@ -149,21 +117,13 @@ fn row_x(
 }
 
 /// Build a column-supported logical Z error.
-fn column_z(
-    code: &SurfaceCode,
-    column: usize,
-) -> PauliString {
+fn column_z(code: &SurfaceCode, column: usize) -> PauliString {
     let distance = code.distance();
     let mut operators = vec![Pauli::I; code.num_data_qubits()];
 
     for row in 0..distance {
         let qubit = code
-            .qubit_at(
-                crate::quantum::error_correction::surface_code::Coordinate::new(
-                    row,
-                    column,
-                ),
-            )
+            .qubit_at(crate::quantum::error_correction::surface_code::Coordinate::new(row, column))
             .expect("logical-Z column coordinate must exist");
 
         operators[qubit.index().index()] = Pauli::Z;
@@ -262,8 +222,7 @@ fn stabilizer_group_contains_identity() {
         .stabilizer_group()
         .expect("valid surface code must have a stabilizer group");
 
-    let identity =
-        PauliString::identity(code.num_data_qubits());
+    let identity = PauliString::identity(code.num_data_qubits());
 
     assert!(
         group
@@ -283,19 +242,13 @@ fn stabilizer_group_does_not_contain_nontrivial_single_qubit_error() {
 
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
             assert!(
                 !group
                     .contains(&error)
                     .expect("membership calculation must succeed"),
-                "single-qubit {:?} error on q{} must not be a stabilizer",
-                pauli,
-                index
+                "single-qubit {pauli:?} error on q{index} must not be a stabilizer"
             );
         }
     }
@@ -308,8 +261,7 @@ fn stabilizer_group_does_not_contain_nontrivial_single_qubit_error() {
 #[test]
 fn logical_x_is_non_identity() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid odd distance must construct");
+        let code = SurfaceCode::new(distance).expect("valid odd distance must construct");
 
         assert!(
             !code.logical_x().operator().is_identity(),
@@ -321,8 +273,7 @@ fn logical_x_is_non_identity() {
 #[test]
 fn logical_z_is_non_identity() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid odd distance must construct");
+        let code = SurfaceCode::new(distance).expect("valid odd distance must construct");
 
         assert!(
             !code.logical_z().operator().is_identity(),
@@ -334,8 +285,7 @@ fn logical_z_is_non_identity() {
 #[test]
 fn logical_x_and_z_have_declared_distance_weight() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid odd distance must construct");
+        let code = SurfaceCode::new(distance).expect("valid odd distance must construct");
 
         assert_eq!(
             code.logical_x().weight(),
@@ -354,8 +304,7 @@ fn logical_x_and_z_have_declared_distance_weight() {
 #[test]
 fn logical_x_and_z_anticommute() {
     for distance in [3usize, 5, 7] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid odd distance must construct");
+        let code = SurfaceCode::new(distance).expect("valid odd distance must construct");
 
         let x = code.logical_x().operator();
         let z = code.logical_z().operator();
@@ -441,15 +390,9 @@ fn canonical_logical_operators_match_explicit_lattice_paths() {
     let explicit_x = row_x(&code, 0);
     let explicit_z = column_z(&code, 0);
 
-    assert_eq!(
-        explicit_x.weight(),
-        code.distance()
-    );
+    assert_eq!(explicit_x.weight(), code.distance());
 
-    assert_eq!(
-        explicit_z.weight(),
-        code.distance()
-    );
+    assert_eq!(explicit_z.weight(), code.distance());
 
     assert_eq!(
         explicit_x,
@@ -472,35 +415,26 @@ fn canonical_logical_operators_match_explicit_lattice_paths() {
 fn distance_three_is_exactly_three() {
     let code = code_d3();
 
-    let verified = assert_no_panic(|| code.verify_distance())
-        .expect("distance verification must succeed");
+    let verified =
+        assert_no_panic(|| code.verify_distance()).expect("distance verification must succeed");
 
-    assert_eq!(
-        verified,
-        3,
-        "minimum undetectable logical weight must be 3"
-    );
+    assert_eq!(verified, 3, "minimum undetectable logical weight must be 3");
 }
 
 #[test]
 fn distance_five_is_exactly_five() {
     let code = code_d5();
 
-    let verified = assert_no_panic(|| code.verify_distance())
-        .expect("distance verification must succeed");
+    let verified =
+        assert_no_panic(|| code.verify_distance()).expect("distance verification must succeed");
 
-    assert_eq!(
-        verified,
-        5,
-        "minimum undetectable logical weight must be 5"
-    );
+    assert_eq!(verified, 5, "minimum undetectable logical weight must be 5");
 }
 
 #[test]
 fn declared_distance_matches_verified_distance() {
     for distance in [3usize, 5] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
         let verified = code
             .verify_distance()
@@ -527,20 +461,13 @@ fn no_nontrivial_single_qubit_logical_exists_for_distance_three() {
 
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
-            let commutes_with_all = code
-                .stabilizers()
-                .iter()
-                .all(|stabilizer| {
-                    error
-                        .commutes_with(stabilizer.operator())
-                        .expect("compatible Pauli strings")
-                });
+            let commutes_with_all = code.stabilizers().iter().all(|stabilizer| {
+                error
+                    .commutes_with(stabilizer.operator())
+                    .expect("compatible Pauli strings")
+            });
 
             if commutes_with_all {
                 assert!(
@@ -568,8 +495,7 @@ fn no_nontrivial_single_qubit_logical_exists_for_distance_three() {
 fn identity_has_trivial_syndrome() {
     let code = code_d5();
 
-    let identity =
-        PauliString::identity(code.num_data_qubits());
+    let identity = PauliString::identity(code.num_data_qubits());
 
     let syndrome = code
         .syndrome(&identity)
@@ -587,11 +513,7 @@ fn single_qubit_errors_have_valid_syndromes() {
 
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
             let syndrome = assert_no_panic(|| code.syndrome(&error))
                 .expect("valid Pauli error must have a syndrome");
@@ -611,11 +533,7 @@ fn nontrivial_single_qubit_errors_are_detected() {
 
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
             let syndrome = code
                 .syndrome(&error)
@@ -623,9 +541,7 @@ fn nontrivial_single_qubit_errors_are_detected() {
 
             assert!(
                 !syndrome.is_trivial(),
-                "weight-1 {:?} error on q{} must be detected",
-                pauli,
-                index
+                "weight-1 {pauli:?} error on q{index} must be detected"
             );
         }
     }
@@ -635,15 +551,9 @@ fn nontrivial_single_qubit_errors_are_detected() {
 fn syndrome_extraction_is_deterministic() {
     let code = code_d5();
 
-    let error = single_qubit_error(
-        code.num_data_qubits(),
-        12,
-        Pauli::Y,
-    );
+    let error = single_qubit_error(code.num_data_qubits(), 12, Pauli::Y);
 
-    let first = code
-        .syndrome(&error)
-        .expect("syndrome must be computable");
+    let first = code.syndrome(&error).expect("syndrome must be computable");
 
     for _ in 0..100 {
         let next = code
@@ -651,8 +561,7 @@ fn syndrome_extraction_is_deterministic() {
             .expect("syndrome must remain computable");
 
         assert_eq!(
-            first,
-            next,
+            first, next,
             "identical error and code must yield identical syndrome"
         );
     }
@@ -670,12 +579,7 @@ fn stabilizer_decoder_rejects_invalid_stabilizer_groups() {
         .stabilizer_group()
         .expect("valid code must have a stabilizer group");
 
-    let decoder = assert_no_panic(|| {
-        StabilizerDecoder::new(
-            DecoderId::new(0),
-            group,
-        )
-    });
+    let decoder = assert_no_panic(|| StabilizerDecoder::new(DecoderId::new(0), group));
 
     assert!(
         decoder.is_ok(),
@@ -691,17 +595,10 @@ fn decoder_recomputes_the_same_syndrome_as_the_code() {
         .stabilizer_group()
         .expect("valid code must have a stabilizer group");
 
-    let decoder = StabilizerDecoder::new(
-        DecoderId::new(1),
-        group,
-    )
-    .expect("valid stabilizer group must construct decoder");
+    let decoder = StabilizerDecoder::new(DecoderId::new(1), group)
+        .expect("valid stabilizer group must construct decoder");
 
-    let error = single_qubit_error(
-        code.num_data_qubits(),
-        0,
-        Pauli::X,
-    );
+    let error = single_qubit_error(code.num_data_qubits(), 0, Pauli::X);
 
     let expected = code
         .syndrome(&error)
@@ -712,8 +609,7 @@ fn decoder_recomputes_the_same_syndrome_as_the_code() {
         .expect("decoder syndrome must be computable");
 
     assert_eq!(
-        expected,
-        actual,
+        expected, actual,
         "decoder and code must implement identical syndrome mathematics"
     );
 }
@@ -722,14 +618,10 @@ fn decoder_recomputes_the_same_syndrome_as_the_code() {
 fn identity_decoder_preserves_trivial_syndrome() {
     let code = code_d3();
 
-    let decoder = IdentityDecoder::new(
-        DecoderId::new(2),
-        code.num_data_qubits(),
-    )
-    .expect("identity decoder must construct");
+    let decoder = IdentityDecoder::new(DecoderId::new(2), code.num_data_qubits())
+        .expect("identity decoder must construct");
 
-    let identity =
-        PauliString::identity(code.num_data_qubits());
+    let identity = PauliString::identity(code.num_data_qubits());
 
     let syndrome = code
         .syndrome(&identity)
@@ -739,10 +631,7 @@ fn identity_decoder_preserves_trivial_syndrome() {
         .decode(&syndrome)
         .expect("trivial syndrome must be decodable");
 
-    assert!(
-        result.is_trivial(),
-        "identity syndrome must remain trivial"
-    );
+    assert!(result.is_trivial(), "identity syndrome must remain trivial");
 
     assert!(
         result.correction().is_identity(),
@@ -758,11 +647,7 @@ fn correction_from_same_syndrome_class_is_stabilizer_equivalent() {
         .stabilizer_group()
         .expect("valid code must have a stabilizer group");
 
-    let error = single_qubit_error(
-        code.num_data_qubits(),
-        0,
-        Pauli::X,
-    );
+    let error = single_qubit_error(code.num_data_qubits(), 0, Pauli::X);
 
     let stabilizer = code
         .stabilizers()
@@ -774,17 +659,14 @@ fn correction_from_same_syndrome_class_is_stabilizer_equivalent() {
         .multiply(stabilizer)
         .expect("Pauli dimensions must agree");
 
-    let syndrome_error = code
-        .syndrome(&error)
-        .expect("syndrome must be computable");
+    let syndrome_error = code.syndrome(&error).expect("syndrome must be computable");
 
     let syndrome_equivalent = code
         .syndrome(&equivalent)
         .expect("syndrome must be computable");
 
     assert_eq!(
-        syndrome_error,
-        syndrome_equivalent,
+        syndrome_error, syndrome_equivalent,
         "multiplication by a stabilizer must preserve syndrome"
     );
 
@@ -810,10 +692,7 @@ fn minimum_weight_logical_error_is_not_stabilizer_equivalent_to_identity() {
 
     let logical_x = code.logical_x().operator();
 
-    assert_eq!(
-        logical_x.weight(),
-        code.distance()
-    );
+    assert_eq!(logical_x.weight(), code.distance());
 
     assert!(
         !group
@@ -837,7 +716,7 @@ fn minimum_weight_logical_error_is_not_stabilizer_equivalent_to_identity() {
 // ============================================================================
 
 #[test]
-fn_errors_below_distance_cannot_be_logical_operators() {
+fn errors_below_distance_cannot_be_logical_operators() {
     let code = code_d3();
 
     let group = code
@@ -854,20 +733,13 @@ fn_errors_below_distance_cannot_be_logical_operators() {
     // Pauli products for the small d=3 production fixture.
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
-            let commutes_with_stabilizers = code
-                .stabilizers()
-                .iter()
-                .all(|s| {
-                    error
-                        .commutes_with(s.operator())
-                        .expect("compatible operators")
-                });
+            let commutes_with_stabilizers = code.stabilizers().iter().all(|s| {
+                error
+                    .commutes_with(s.operator())
+                    .expect("compatible operators")
+            });
 
             if commutes_with_stabilizers {
                 assert!(
@@ -934,11 +806,7 @@ fn pauli_multiplication_is_xor_consistent() {
 
     for index in 0..code.num_data_qubits() {
         for pauli in [Pauli::X, Pauli::Y, Pauli::Z] {
-            let error = single_qubit_error(
-                code.num_data_qubits(),
-                index,
-                pauli,
-            );
+            let error = single_qubit_error(code.num_data_qubits(), index, pauli);
 
             let residual = error
                 .multiply(&error)
@@ -956,11 +824,7 @@ fn pauli_multiplication_is_xor_consistent() {
 fn stabilizer_multiplication_preserves_syndrome() {
     let code = code_d5();
 
-    let base_error = single_qubit_error(
-        code.num_data_qubits(),
-        0,
-        Pauli::X,
-    );
+    let base_error = single_qubit_error(code.num_data_qubits(), 0, Pauli::X);
 
     let base_syndrome = code
         .syndrome(&base_error)
@@ -976,8 +840,7 @@ fn stabilizer_multiplication_preserves_syndrome() {
             .expect("equivalent syndrome must be computable");
 
         assert_eq!(
-            base_syndrome,
-            syndrome,
+            base_syndrome, syndrome,
             "stabilizer multiplication must preserve syndrome"
         );
     }
@@ -991,7 +854,8 @@ fn logical_x_and_z_have_the_expected_symplectic_relationship() {
     let z = code.logical_z().operator();
 
     assert_eq!(
-        x.symplectic_product(z),
+        x.symplectic_product(z)
+            .expect("logical operators must have equal dimensions"),
         1,
         "logical X/Z must have odd symplectic product"
     );
@@ -1002,20 +866,10 @@ fn logical_x_and_z_have_the_expected_symplectic_relationship() {
 // ============================================================================
 
 fn qpu_backend() -> QuantumBackend {
-    let topology =
-        HardwareTopology::linear(9)
-            .expect("9-qubit QPU topology must construct");
+    let topology = HardwareTopology::linear(9).expect("9-qubit QPU topology must construct");
 
-    let capabilities = BackendCapabilities::new()
-        .with_gates([
-            "X",
-            "Y",
-            "Z",
-            "H",
-            "CNOT",
-            "MEASURE",
-            "RESET",
-        ]);
+    let capabilities =
+        BackendCapabilities::new().with_gates(["X", "Y", "Z", "H", "CNOT", "MEASURE", "RESET"]);
 
     let metadata = BackendMetadata::new(
         "qpu-qec-math-test",
@@ -1069,11 +923,7 @@ fn qpu_backend_validates_qec_sized_circuit_requirements() {
         circuit_depth: 100,
         operation_count: 1_000,
         shots: 100,
-        gates: vec![
-            "H".into(),
-            "CNOT".into(),
-            "MEASURE".into(),
-        ],
+        gates: vec!["H".into(), "CNOT".into(), "MEASURE".into()],
         two_qubit_edges: vec![
             (0, 1),
             (1, 2),
@@ -1089,10 +939,11 @@ fn qpu_backend_validates_qec_sized_circuit_requirements() {
         requires_mid_circuit_measurement: false,
         requires_classical_control: false,
         requires_dynamic_circuits: false,
+        ..CircuitRequirements::default()
     };
 
     assert!(
-        backend.validate(&requirements).is_ok(),
+        backend.validate_circuit(&requirements).is_ok(),
         "valid QPU circuit requirements must pass backend validation"
     );
 }
@@ -1106,7 +957,7 @@ fn qpu_backend_rejects_resource_overflow_before_execution() {
         ..CircuitRequirements::default()
     };
 
-    let result = backend.validate(&requirements);
+    let result = backend.validate_circuit(&requirements);
 
     assert!(
         result.is_err(),
@@ -1128,12 +979,11 @@ fn qpu_backend_math_is_independent_of_hardware_identity() {
     );
 
     assert!(
-        code
+        !code
             .stabilizer_group()
             .expect("stabilizer group must exist")
             .contains(logical_x)
-            .expect("membership must be computable")
-            == false,
+            .expect("membership must be computable"),
         "hardware backend identity must not turn a logical operator into a stabilizer"
     );
 
@@ -1156,7 +1006,7 @@ fn qpu_status_is_respected() {
         ..CircuitRequirements::default()
     };
 
-    let result = backend.validate(&requirements);
+    let result = backend.validate_circuit(&requirements);
 
     assert!(
         result.is_err(),
@@ -1194,8 +1044,7 @@ fn qpu_capability_metadata_cannot_override_qec_mathematics() {
 #[test]
 fn complete_mathematical_validation_is_deterministic() {
     for distance in [3usize, 5] {
-        let code = SurfaceCode::new(distance)
-            .expect("valid code must construct");
+        let code = SurfaceCode::new(distance).expect("valid code must construct");
 
         for _ in 0..25 {
             assert!(
@@ -1218,15 +1067,9 @@ fn repeated_logical_operator_generation_is_deterministic() {
     let first = code_d5();
     let second = code_d5();
 
-    assert_eq!(
-        first.logical_x(),
-        second.logical_x()
-    );
+    assert_eq!(first.logical_x(), second.logical_x());
 
-    assert_eq!(
-        first.logical_z(),
-        second.logical_z()
-    );
+    assert_eq!(first.logical_z(), second.logical_z());
 }
 
 #[test]
@@ -1234,10 +1077,7 @@ fn stabilizer_order_is_deterministic() {
     let first = code_d5();
     let second = code_d5();
 
-    assert_eq!(
-        first.stabilizers(),
-        second.stabilizers()
-    );
+    assert_eq!(first.stabilizers(), second.stabilizers());
 }
 
 // ============================================================================
@@ -1246,17 +1086,8 @@ fn stabilizer_order_is_deterministic() {
 
 #[test]
 fn malformed_surface_code_distances_do_not_panic() {
-    for distance in [
-        0usize,
-        1,
-        2,
-        4,
-        6,
-        100,
-        usize::MAX,
-    ] {
-        let result =
-            assert_no_panic(|| SurfaceCode::new(distance));
+    for distance in [0usize, 1, 2, 4, 6, 100, usize::MAX] {
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
         assert!(
             result.is_ok() || result.is_err(),
@@ -1286,11 +1117,7 @@ fn malformed_pauli_dimensions_are_rejected_without_panic() {
 fn invalid_qubit_access_is_rejected_without_panic() {
     let code = code_d3();
 
-    let result = assert_no_panic(|| {
-        code.coordinate_of(
-            QubitIndex::new(usize::MAX)
-        )
-    });
+    let result = assert_no_panic(|| code.coordinate_of(QubitIndex::new(usize::MAX)));
 
     assert!(
         result.is_err(),
@@ -1303,13 +1130,9 @@ fn invalid_coordinate_access_is_rejected_without_panic() {
     let code = code_d3();
 
     let coordinate =
-        crate::quantum::error_correction::surface_code::Coordinate::new(
-            usize::MAX,
-            usize::MAX,
-        );
+        crate::quantum::error_correction::surface_code::Coordinate::new(usize::MAX, usize::MAX);
 
-    let result =
-        assert_no_panic(|| code.qubit_at(coordinate));
+    let result = assert_no_panic(|| code.qubit_at(coordinate));
 
     assert!(
         result.is_err(),
@@ -1342,17 +1165,10 @@ fn qec_math_is_consistent_across_surface_code_stabilizer_and_decoder_layers() {
     );
 
     // Decoder layer.
-    let decoder = StabilizerDecoder::new(
-        DecoderId::new(99),
-        group,
-    )
-    .expect("decoder layer must accept validated stabilizers");
+    let decoder = StabilizerDecoder::new(DecoderId::new(99), group)
+        .expect("decoder layer must accept validated stabilizers");
 
-    let error = single_qubit_error(
-        code.num_data_qubits(),
-        0,
-        Pauli::X,
-    );
+    let error = single_qubit_error(code.num_data_qubits(), 0, Pauli::X);
 
     let surface_syndrome = code
         .syndrome(&error)
@@ -1363,8 +1179,7 @@ fn qec_math_is_consistent_across_surface_code_stabilizer_and_decoder_layers() {
         .expect("decoder syndrome must be computable");
 
     assert_eq!(
-        surface_syndrome,
-        decoder_syndrome,
+        surface_syndrome, decoder_syndrome,
         "surface-code, stabilizer, and decoder layers must agree mathematically"
     );
 }
@@ -1377,25 +1192,13 @@ fn qec_math_is_consistent_across_surface_code_stabilizer_and_decoder_layers() {
 fn production_mathematical_contract_holds_for_d3() {
     let code = code_d3();
 
-    assert_eq!(
-        code.num_data_qubits(),
-        9
-    );
+    assert_eq!(code.num_data_qubits(), 9);
 
-    assert_eq!(
-        code.num_stabilizers(),
-        8
-    );
+    assert_eq!(code.num_stabilizers(), 8);
 
-    assert_eq!(
-        code.num_logical_qubits(),
-        1
-    );
+    assert_eq!(code.num_logical_qubits(), 1);
 
-    assert_eq!(
-        code.distance(),
-        3
-    );
+    assert_eq!(code.distance(), 3);
 
     assert_eq!(
         code.verify_distance()
@@ -1403,47 +1206,28 @@ fn production_mathematical_contract_holds_for_d3() {
         3
     );
 
-    assert!(
-        code.validate().is_ok()
-    );
+    assert!(code.validate().is_ok());
 
-    assert!(
-        code.validate_logical_operators().is_ok()
-    );
+    assert!(code.validate_logical_operators().is_ok());
 
-    assert!(
-        code.logical_x()
-            .operator()
-            .anticommutes_with(
-                code.logical_z().operator()
-            )
-            .expect("logical operators must be compatible")
-    );
+    assert!(code
+        .logical_x()
+        .operator()
+        .anticommutes_with(code.logical_z().operator())
+        .expect("logical operators must be compatible"));
 }
 
 #[test]
 fn production_mathematical_contract_holds_for_d5() {
     let code = code_d5();
 
-    assert_eq!(
-        code.num_data_qubits(),
-        25
-    );
+    assert_eq!(code.num_data_qubits(), 25);
 
-    assert_eq!(
-        code.num_stabilizers(),
-        24
-    );
+    assert_eq!(code.num_stabilizers(), 24);
 
-    assert_eq!(
-        code.num_logical_qubits(),
-        1
-    );
+    assert_eq!(code.num_logical_qubits(), 1);
 
-    assert_eq!(
-        code.distance(),
-        5
-    );
+    assert_eq!(code.distance(), 5);
 
     assert_eq!(
         code.verify_distance()
@@ -1451,20 +1235,13 @@ fn production_mathematical_contract_holds_for_d5() {
         5
     );
 
-    assert!(
-        code.validate().is_ok()
-    );
+    assert!(code.validate().is_ok());
 
-    assert!(
-        code.validate_logical_operators().is_ok()
-    );
+    assert!(code.validate_logical_operators().is_ok());
 
-    assert!(
-        code.logical_x()
-            .operator()
-            .anticommutes_with(
-                code.logical_z().operator()
-            )
-            .expect("logical operators must be compatible")
-    );
+    assert!(code
+        .logical_x()
+        .operator()
+        .anticommutes_with(code.logical_z().operator())
+        .expect("logical operators must be compatible"));
 }

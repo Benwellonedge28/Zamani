@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -119,22 +118,13 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::distributed::error::{DistributedError, DistributedResult};
-use crate::distributed::ids::{
-    CorrelationId,
-    MessageId,
-    OperationId,
-    ParticipantId,
-    TaskId,
-};
+use crate::distributed::ids::{CorrelationId, MessageId, OperationId, ParticipantId, TaskId};
 
 /// Construct a structured invalid-message error.
 ///
 /// The subject is a stable field or message-category identifier. The
 /// explanation is diagnostic text and MUST NOT be parsed for control flow.
-fn invalid_message(
-    subject: impl Into<String>,
-    message: impl Into<String>,
-) -> DistributedError {
+fn invalid_message(subject: impl Into<String>, message: impl Into<String>) -> DistributedError {
     DistributedError::InvalidMessage {
         subject: subject.into(),
         message: message.into(),
@@ -149,10 +139,7 @@ fn invalid_message(
 /// No fixed byte-length limit is imposed here. The codec is responsible for
 /// enforcing configured wire and allocation budgets before constructing
 /// these values.
-fn validate_identifier(
-    subject: &'static str,
-    value: &str,
-) -> DistributedResult<()> {
+fn validate_identifier(subject: &'static str, value: &str) -> DistributedResult<()> {
     if value.trim().is_empty() {
         return Err(invalid_message(
             subject,
@@ -227,13 +214,7 @@ impl ProtocolVersion {
 
 impl fmt::Display for ProtocolVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -262,20 +243,18 @@ impl MessageKind {
     /// Whether the receiving implementation supports this kind is decided
     /// by the protocol registry and receiving provider, not by this
     /// constructor.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> DistributedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> DistributedResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
         validate_identifier("message_kind.namespace", &namespace)?;
         validate_identifier("message_kind.name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the message-kind namespace.
@@ -300,6 +279,10 @@ impl MessageKind {
     ///
     /// Serde deserialization does not call [`Self::new`], so all values
     /// received from an external wire representation MUST be validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate_identifier` fails.
     pub fn validate(&self) -> DistributedResult<()> {
         validate_identifier("message_kind.namespace", &self.namespace)?;
         validate_identifier("message_kind.name", &self.name)
@@ -308,12 +291,7 @@ impl MessageKind {
 
 impl fmt::Display for MessageKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -446,6 +424,10 @@ impl MessageEnvelope {
     ///
     /// These rules describe the transport interaction shape. They do not
     /// decide whether an operation is semantically valid or authorized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(parts: MessageEnvelopeParts) -> DistributedResult<Self> {
         let envelope = Self {
             protocol_version: parts.protocol_version,
@@ -470,13 +452,14 @@ impl MessageEnvelope {
     /// Validate every envelope invariant.
     ///
     /// This method is also called after decoding untrusted wire data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> DistributedResult<()> {
         self.kind.validate()?;
 
-        validate_identifier(
-            "message.payload_format",
-            &self.payload_format,
-        )?;
+        validate_identifier("message.payload_format", &self.payload_format)?;
 
         for key in self.extensions.keys() {
             validate_identifier("message.extension_key", key)?;
@@ -558,7 +541,7 @@ impl MessageEnvelope {
 
     /// Return the message kind.
     #[must_use]
-    pub fn kind(&self) -> &MessageKind {
+    pub const fn kind(&self) -> &MessageKind {
         &self.kind
     }
 
@@ -618,7 +601,7 @@ impl MessageEnvelope {
 
     /// Borrow the extension metadata.
     #[must_use]
-    pub fn extensions(&self) -> &MessageExtensions {
+    pub const fn extensions(&self) -> &MessageExtensions {
         &self.extensions
     }
 
@@ -703,6 +686,10 @@ impl WireMessageEnvelope {
     /// This conversion checks structural invariants. The caller must still
     /// perform protocol compatibility, authentication, authorization,
     /// payload-schema validation, and resource-policy checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn into_envelope(self) -> DistributedResult<MessageEnvelope> {
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: self.protocol_version,
@@ -764,8 +751,7 @@ mod tests {
     }
 
     fn request() -> MessageEnvelope {
-        let (message_id, _, correlation_id, sender, recipient, operation_id, task_id) =
-            ids();
+        let (message_id, _, correlation_id, sender, recipient, operation_id, task_id) = ids();
 
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
@@ -786,15 +772,17 @@ mod tests {
     }
 
     fn response(request: &MessageEnvelope) -> MessageEnvelope {
-        let (_, response_id, correlation_id, sender, recipient, _, _) = ids();
+        let (_, response_id, correlation_id, requester, responder, _, _) = ids();
 
+        // A reply travels the other way: the responder sends it back to the
+        // requester.
         MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
             message_id: response_id,
             kind: MessageKind::new("zamani", "task_result").unwrap(),
             role: MessageRole::Response,
-            sender,
-            recipient: Some(recipient),
+            sender: responder,
+            recipient: Some(requester),
             correlation_id: Some(correlation_id),
             in_reply_to: Some(request.message_id()),
             operation_id: request.operation_id(),
@@ -819,8 +807,7 @@ mod tests {
 
     #[test]
     fn rejects_request_without_recipient() {
-        let (message_id, _, correlation_id, sender, _, operation_id, task_id) =
-            ids();
+        let (message_id, _, correlation_id, sender, _, operation_id, task_id) = ids();
 
         let result = MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
@@ -843,8 +830,7 @@ mod tests {
 
     #[test]
     fn rejects_request_without_correlation() {
-        let (message_id, _, _, sender, recipient, operation_id, task_id) =
-            ids();
+        let (message_id, _, _, sender, recipient, operation_id, task_id) = ids();
 
         let result = MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
@@ -867,8 +853,7 @@ mod tests {
 
     #[test]
     fn rejects_response_without_request_identity() {
-        let (message_id, _, correlation_id, sender, recipient, operation_id, task_id) =
-            ids();
+        let (message_id, _, correlation_id, sender, recipient, operation_id, task_id) = ids();
 
         let result = MessageEnvelope::new(MessageEnvelopeParts {
             protocol_version: ProtocolVersion::new(1, 0, 0),
@@ -900,11 +885,7 @@ mod tests {
 
     #[test]
     fn preserves_open_world_message_kinds() {
-        let kind = MessageKind::new(
-            "future_computational_domain",
-            "specialized_transfer",
-        )
-        .unwrap();
+        let kind = MessageKind::new("future_computational_domain", "specialized_transfer").unwrap();
 
         assert_eq!(
             kind.qualified_name(),
@@ -930,10 +911,9 @@ mod tests {
     #[test]
     fn rejects_invalid_extension_key() {
         let mut message = request().to_wire();
-        message.extensions.insert(
-            "invalid\nkey".to_owned(),
-            vec![1, 2, 3],
-        );
+        message
+            .extensions
+            .insert("invalid\nkey".to_owned(), vec![1, 2, 3]);
 
         assert!(message.into_envelope().is_err());
     }
@@ -944,8 +924,7 @@ mod tests {
         let wire = original.to_wire();
 
         let encoded = serde_json::to_vec(&wire).unwrap();
-        let decoded: WireMessageEnvelope =
-            serde_json::from_slice(&encoded).unwrap();
+        let decoded: WireMessageEnvelope = serde_json::from_slice(&encoded).unwrap();
 
         let reconstructed = decoded.into_envelope().unwrap();
 
@@ -958,8 +937,7 @@ mod tests {
         wire.correlation_id = None;
 
         let encoded = serde_json::to_vec(&wire).unwrap();
-        let decoded: WireMessageEnvelope =
-            serde_json::from_slice(&encoded).unwrap();
+        let decoded: WireMessageEnvelope = serde_json::from_slice(&encoded).unwrap();
 
         assert!(decoded.into_envelope().is_err());
     }
@@ -978,10 +956,8 @@ mod tests {
     fn extensions_are_preserved_deterministically() {
         let mut wire = request().to_wire();
 
-        wire.extensions.insert(
-            "vendor.trace_context".to_owned(),
-            vec![1, 2, 3, 4],
-        );
+        wire.extensions
+            .insert("vendor.trace_context".to_owned(), vec![1, 2, 3, 4]);
 
         let reconstructed = wire.into_envelope().unwrap();
 
@@ -998,9 +974,6 @@ mod tests {
 
         let reconstructed = wire.into_envelope().unwrap();
 
-        assert_eq!(
-            reconstructed.payload(),
-            &[0, 255, 1, 128, 42]
-        );
+        assert_eq!(reconstructed.payload(), &[0, 255, 1, 128, 42]);
     }
 }

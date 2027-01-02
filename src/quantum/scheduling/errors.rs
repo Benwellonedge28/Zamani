@@ -147,30 +147,22 @@
 //! This keeps the contract stable while those subsystems evolve.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::ir::core::identity::{
-    OperationId,
-    ResourceId,
-    ScheduleId,
-};
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::core::identity::{OperationId, ResourceId, ScheduleId};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // These types are defined by scheduling::types.
 // Keeping the dependency one-way allows this file to remain the canonical
 // error contract while all scheduler implementations evolve behind it.
-use super::types::{
-    DependencyId,
-    Duration,
-    ReservationId,
-    TimePoint,
-};
+use super::types::{DependencyId, Duration, ReservationId, TimePoint};
 
 // ============================================================================
 // Public result aliases
@@ -711,6 +703,15 @@ pub enum PluginOperation {
     /// Plugin shutdown.
     Shutdown,
 
+    /// Plugin registration in a registry.
+    Register,
+
+    /// Plugin lookup in a registry.
+    Lookup,
+
+    /// Planner creation through a plugin factory.
+    Create,
+
     /// Other plugin-defined operation.
     Other,
 }
@@ -723,6 +724,9 @@ impl fmt::Display for PluginOperation {
             Self::Schedule => "schedule",
             Self::Verify => "verify",
             Self::Shutdown => "shutdown",
+            Self::Register => "register",
+            Self::Lookup => "lookup",
+            Self::Create => "create",
             Self::Other => "other",
         };
 
@@ -741,35 +745,21 @@ impl SchedulingError {
         match self {
             Self::InvalidInput { .. } => SchedulingErrorKind::InvalidInput,
             Self::InvalidOperation { .. } => SchedulingErrorKind::InvalidOperation,
-            Self::InvalidDependencyGraph { .. } => {
-                SchedulingErrorKind::InvalidDependencyGraph
-            }
+            Self::InvalidDependencyGraph { .. } => SchedulingErrorKind::InvalidDependencyGraph,
             Self::CycleDetected { .. } => SchedulingErrorKind::CycleDetected,
             Self::MissingDuration { .. } => SchedulingErrorKind::MissingDuration,
             Self::InvalidDuration { .. } => SchedulingErrorKind::InvalidDuration,
-            Self::ResourceUnavailable { .. } => {
-                SchedulingErrorKind::ResourceUnavailable
-            }
+            Self::ResourceUnavailable { .. } => SchedulingErrorKind::ResourceUnavailable,
             Self::ResourceConflict { .. } => SchedulingErrorKind::ResourceConflict,
             Self::TimingConflict { .. } => SchedulingErrorKind::TimingConflict,
-            Self::AlignmentViolation { .. } => {
-                SchedulingErrorKind::AlignmentViolation
-            }
-            Self::ConstraintViolation { .. } => {
-                SchedulingErrorKind::ConstraintViolation
-            }
-            Self::UnsupportedOperation { .. } => {
-                SchedulingErrorKind::UnsupportedOperation
-            }
+            Self::AlignmentViolation { .. } => SchedulingErrorKind::AlignmentViolation,
+            Self::ConstraintViolation { .. } => SchedulingErrorKind::ConstraintViolation,
+            Self::UnsupportedOperation { .. } => SchedulingErrorKind::UnsupportedOperation,
             Self::Unschedulable { .. } => SchedulingErrorKind::Unschedulable,
             Self::DeadlineExceeded { .. } => SchedulingErrorKind::DeadlineExceeded,
             Self::CapacityExceeded { .. } => SchedulingErrorKind::CapacityExceeded,
-            Self::VerificationFailed { .. } => {
-                SchedulingErrorKind::VerificationFailed
-            }
-            Self::SerializationError { .. } => {
-                SchedulingErrorKind::SerializationError
-            }
+            Self::VerificationFailed { .. } => SchedulingErrorKind::VerificationFailed,
+            Self::SerializationError { .. } => SchedulingErrorKind::SerializationError,
             Self::PluginError { .. } => SchedulingErrorKind::PluginError,
             Self::Cancelled { .. } => SchedulingErrorKind::Cancelled,
             Self::Timeout { .. } => SchedulingErrorKind::Timeout,
@@ -781,9 +771,20 @@ impl SchedulingError {
     #[must_use]
     pub const fn operation_id(&self) -> Option<OperationId> {
         match self {
-            Self::InvalidInput { .. } => None,
-
-            Self::InvalidOperation { operation, .. } => *operation,
+            Self::InvalidOperation { operation, .. }
+            | Self::CycleDetected { operation, .. }
+            | Self::InvalidDuration { operation, .. }
+            | Self::ResourceUnavailable { operation, .. }
+            | Self::ResourceConflict { operation, .. }
+            | Self::TimingConflict { operation, .. }
+            | Self::AlignmentViolation { operation, .. }
+            | Self::ConstraintViolation { operation, .. }
+            | Self::UnsupportedOperation { operation, .. }
+            | Self::Unschedulable { operation, .. }
+            | Self::DeadlineExceeded { operation, .. }
+            | Self::CapacityExceeded { operation, .. }
+            | Self::VerificationFailed { operation, .. }
+            | Self::Timeout { operation, .. } => *operation,
 
             Self::InvalidDependencyGraph {
                 predecessor,
@@ -794,41 +795,13 @@ impl SchedulingError {
                 None => *successor,
             },
 
-            Self::CycleDetected { operation, .. } => *operation,
-
             Self::MissingDuration { operation } => Some(*operation),
 
-            Self::InvalidDuration { operation, .. } => *operation,
-
-            Self::ResourceUnavailable { operation, .. } => *operation,
-
-            Self::ResourceConflict { operation, .. } => *operation,
-
-            Self::TimingConflict { operation, .. } => *operation,
-
-            Self::AlignmentViolation { operation, .. } => *operation,
-
-            Self::ConstraintViolation { operation, .. } => *operation,
-
-            Self::UnsupportedOperation { operation, .. } => *operation,
-
-            Self::Unschedulable { operation, .. } => *operation,
-
-            Self::DeadlineExceeded { operation, .. } => *operation,
-
-            Self::CapacityExceeded { operation, .. } => *operation,
-
-            Self::VerificationFailed { operation, .. } => *operation,
-
-            Self::SerializationError { .. } => None,
-
-            Self::PluginError { .. } => None,
-
-            Self::Cancelled { .. } => None,
-
-            Self::Timeout { operation, .. } => *operation,
-
-            Self::Internal { .. } => None,
+            Self::InvalidInput { .. }
+            | Self::SerializationError { .. }
+            | Self::PluginError { .. }
+            | Self::Cancelled { .. }
+            | Self::Internal { .. } => None,
         }
     }
 
@@ -836,15 +809,12 @@ impl SchedulingError {
     #[must_use]
     pub const fn resource_id(&self) -> Option<ResourceId> {
         match self {
-            Self::ResourceUnavailable { resource, .. } => Some(*resource),
+            Self::ConstraintViolation { resource, .. }
+            | Self::VerificationFailed { resource, .. } => *resource,
 
-            Self::ResourceConflict { resource, .. } => Some(*resource),
-
-            Self::ConstraintViolation { resource, .. } => *resource,
-
-            Self::CapacityExceeded { resource, .. } => Some(*resource),
-
-            Self::VerificationFailed { resource, .. } => *resource,
+            Self::ResourceUnavailable { resource, .. }
+            | Self::ResourceConflict { resource, .. }
+            | Self::CapacityExceeded { resource, .. } => Some(*resource),
 
             _ => None,
         }
@@ -854,9 +824,9 @@ impl SchedulingError {
     #[must_use]
     pub const fn qubit_id(&self) -> Option<QubitId> {
         match self {
-            Self::InvalidOperation { qubit, .. } => *qubit,
-
-            Self::ConstraintViolation { qubit, .. } => *qubit,
+            Self::InvalidOperation { qubit, .. } | Self::ConstraintViolation { qubit, .. } => {
+                *qubit
+            }
 
             _ => None,
         }
@@ -866,13 +836,8 @@ impl SchedulingError {
     #[must_use]
     pub const fn physical_qubit_id(&self) -> Option<PhysicalQubitId> {
         match self {
-            Self::InvalidOperation {
-                physical_qubit, ..
-            } => *physical_qubit,
-
-            Self::ConstraintViolation {
-                physical_qubit, ..
-            } => *physical_qubit,
+            Self::InvalidOperation { physical_qubit, .. }
+            | Self::ConstraintViolation { physical_qubit, .. } => *physical_qubit,
 
             _ => None,
         }
@@ -963,6 +928,10 @@ impl Error for SchedulingError {}
 // ============================================================================
 
 impl fmt::Display for SchedulingError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { reason } => {
@@ -1102,10 +1071,7 @@ impl fmt::Display for SchedulingError {
                 }
 
                 if let Some(conflicting_operation) = conflicting_operation {
-                    write!(
-                        formatter,
-                        " with operation {conflicting_operation}"
-                    )?;
+                    write!(formatter, " with operation {conflicting_operation}")?;
                 }
 
                 if let Some(reservation) = conflicting_reservation {
@@ -1177,10 +1143,7 @@ impl fmt::Display for SchedulingError {
                 constraint,
                 reason,
             } => {
-                write!(
-                    formatter,
-                    "constraint violation [{constraint}]"
-                )?;
+                write!(formatter, "constraint violation [{constraint}]")?;
 
                 if let Some(operation) = operation {
                     write!(formatter, " operation {operation}")?;
@@ -1206,10 +1169,7 @@ impl fmt::Display for SchedulingError {
                 operation_name,
                 reason,
             } => {
-                write!(
-                    formatter,
-                    "unsupported quantum operation {operation_name}"
-                )?;
+                write!(formatter, "unsupported quantum operation {operation_name}")?;
 
                 if let Some(operation) = operation {
                     write!(formatter, " ({operation})")?;
@@ -1278,10 +1238,7 @@ impl fmt::Display for SchedulingError {
                 invariant,
                 reason,
             } => {
-                write!(
-                    formatter,
-                    "schedule verification failed [{invariant}]"
-                )?;
+                write!(formatter, "schedule verification failed [{invariant}]")?;
 
                 if let Some(operation) = operation {
                     write!(formatter, " operation {operation}")?;
@@ -1299,11 +1256,7 @@ impl fmt::Display for SchedulingError {
                 schema,
                 reason,
             } => {
-                write!(
-                    formatter,
-                    "schedule serialization {}",
-                    operation
-                )?;
+                write!(formatter, "schedule serialization {operation}")?;
 
                 if let Some(schema) = schema {
                     write!(formatter, " using schema {schema}")?;
@@ -1350,10 +1303,7 @@ impl fmt::Display for SchedulingError {
                 Ok(())
             }
 
-            Self::Internal {
-                invariant,
-                reason,
-            } => {
+            Self::Internal { invariant, reason } => {
                 write!(
                     formatter,
                     "internal scheduling invariant violated [{invariant}]: {reason}"
@@ -1431,24 +1381,16 @@ mod tests {
             operation: operation(7),
         };
 
-        assert_eq!(
-            error.kind(),
-            SchedulingErrorKind::MissingDuration
-        );
+        assert_eq!(error.kind(), SchedulingErrorKind::MissingDuration);
 
-        assert_eq!(
-            error.code(),
-            "missing_duration"
-        );
+        assert_eq!(error.code(), "missing_duration");
     }
 
     #[test]
     fn operation_context_is_recoverable_without_string_parsing() {
         let id = operation(42);
 
-        let error = SchedulingError::MissingDuration {
-            operation: id,
-        };
+        let error = SchedulingError::MissingDuration { operation: id };
 
         assert_eq!(error.operation_id(), Some(id));
     }
@@ -1522,14 +1464,8 @@ mod tests {
 
         assert!(error.is_environmental());
         assert!(error.is_retryable());
-        assert_eq!(
-            error.operation_id(),
-            Some(operation(3))
-        );
-        assert_eq!(
-            error.resource_id(),
-            Some(resource(2))
-        );
+        assert_eq!(error.operation_id(), Some(operation(3)));
+        assert_eq!(error.resource_id(), Some(resource(2)));
     }
 
     #[test]
@@ -1554,26 +1490,16 @@ mod tests {
             completion: Some(time(1200)),
         };
 
-        assert_eq!(
-            error.operation_id(),
-            Some(operation(4))
-        );
-        assert_eq!(
-            error.kind(),
-            SchedulingErrorKind::DeadlineExceeded
-        );
+        assert_eq!(error.operation_id(), Some(operation(4)));
+        assert_eq!(error.kind(), SchedulingErrorKind::DeadlineExceeded);
     }
 
     #[test]
     fn cancellation_is_explicit() {
-        let error =
-            SchedulingError::cancelled_with_reason("caller requested cancellation");
+        let error = SchedulingError::cancelled_with_reason("caller requested cancellation");
 
         assert!(error.is_cancelled());
-        assert_eq!(
-            error.kind(),
-            SchedulingErrorKind::Cancelled
-        );
+        assert_eq!(error.kind(), SchedulingErrorKind::Cancelled);
     }
 
     #[test]
@@ -1613,10 +1539,7 @@ mod tests {
             reason: String::from("invalid interval"),
         };
 
-        assert_eq!(
-            error.kind(),
-            SchedulingErrorKind::SerializationError
-        );
+        assert_eq!(error.kind(), SchedulingErrorKind::SerializationError);
         assert!(!error.is_retryable());
     }
 
@@ -1628,10 +1551,7 @@ mod tests {
             reason: String::from("plugin rejected target"),
         };
 
-        assert_eq!(
-            error.kind(),
-            SchedulingErrorKind::PluginError
-        );
+        assert_eq!(error.kind(), SchedulingErrorKind::PluginError);
     }
 
     #[test]

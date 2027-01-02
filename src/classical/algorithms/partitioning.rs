@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -302,10 +301,7 @@ impl PartitionPlan {
     ///
     /// Returns [`PartitionPlanError::ZeroPartitions`] when the requested
     /// partition count is zero.
-    pub fn new(
-        length: usize,
-        requested_partitions: usize,
-    ) -> Result<Self, PartitionPlanError> {
+    pub fn new(length: usize, requested_partitions: usize) -> Result<Self, PartitionPlanError> {
         if requested_partitions == 0 {
             return Err(PartitionPlanError::ZeroPartitions);
         }
@@ -410,9 +406,7 @@ impl core::iter::FusedIterator for PartitionRanges {}
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        partition_by, stable_partition_by, PartitionPlan, PartitionPlanError,
-    };
+    use super::{partition_by, stable_partition_by, PartitionPlan, PartitionPlanError};
 
     #[test]
     fn unstable_partition_handles_empty_and_single_element_inputs() {
@@ -450,10 +444,7 @@ mod tests {
         );
 
         let mut none_matching = [1, 3, 5, 7];
-        assert_eq!(
-            partition_by(&mut none_matching, |value| value % 2 == 0),
-            0
-        );
+        assert_eq!(partition_by(&mut none_matching, |value| value % 2 == 0), 0);
     }
 
     #[test]
@@ -535,8 +526,7 @@ mod tests {
     fn plan_ranges_are_contiguous_non_overlapping_and_cover_domain() {
         for length in 0..64 {
             for requested in 1..16 {
-                let plan =
-                    PartitionPlan::new(length, requested).expect("positive request");
+                let plan = PartitionPlan::new(length, requested).expect("positive request");
                 let ranges: Vec<_> = plan.ranges().collect();
 
                 assert_eq!(ranges.len(), plan.partition_count());
@@ -558,11 +548,25 @@ mod tests {
                     assert_eq!(pair[0].end, pair[1].start);
                 }
 
-                let shortest = ranges.iter().map(|range| range.len()).min().unwrap();
-                let longest = ranges.iter().map(|range| range.len()).max().unwrap();
+                let shortest = ranges
+                    .iter()
+                    .map(std::iter::ExactSizeIterator::len)
+                    .min()
+                    .unwrap();
+                let longest = ranges
+                    .iter()
+                    .map(std::iter::ExactSizeIterator::len)
+                    .max()
+                    .unwrap();
 
                 assert!(longest - shortest <= 1);
-                assert_eq!(ranges.iter().map(|range| range.len()).sum::<usize>(), length);
+                assert_eq!(
+                    ranges
+                        .iter()
+                        .map(std::iter::ExactSizeIterator::len)
+                        .sum::<usize>(),
+                    length
+                );
             }
         }
     }
@@ -586,8 +590,7 @@ mod tests {
 
     #[test]
     fn large_logical_domain_requires_no_range_vector() {
-        let plan =
-            PartitionPlan::new(100_000, 997).expect("positive request");
+        let plan = PartitionPlan::new(100_000, 997).expect("positive request");
 
         assert_eq!(plan.partition_count(), 997);
 

@@ -9,20 +9,22 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani Program
-//!          |
-//!          v
-//!     Canonical Quantum IR
-//!          |
-//!          v
-//!     Resilience
-//!          |
-//!          v
-//!     coordination::coordinator
-//!          |
-//!          v
-//!     coordination::distributed
-//!       /       |        \
+//! ```text
+//! Zamani Program
+//!      |
+//!      v
+//! Canonical Quantum IR
+//!      |
+//!      v
+//! Resilience
+//!      |
+//!      v
+//! coordination::coordinator
+//!      |
+//!      v
+//! coordination::distributed
+//!   /       |        \
+//! ```
 //! ownership   lease    consensus
 //!                    \
 //!                     participant transport
@@ -99,23 +101,27 @@
 //! is determined by the supplied implementation and available resources.
 //!
 //! The implementation deliberately avoids fixed-size arrays and constants such
-//! as MAX_NODES, MAX_QUBITS, MAX_PARTICIPANTS, or fixed quorum sizes.
+//! as `MAX_NODES`, `MAX_QUBITS`, `MAX_PARTICIPANTS`, or fixed quorum sizes.
 //!
 //! Actual scalability is bounded by the resources of the deployment:
 //!
-//!     CPU + memory + communication + storage + quantum resources
+//! ```text
+//! CPU + memory + communication + storage + quantum resources
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! QUANTUM IDENTITY
 //! -----------------------------------------------------------------------------
 //!
-//! This module deliberately does not define a QubitId.
+//! This module deliberately does not define a `QubitId`.
 //!
 //! If a concrete distributed implementation needs logical or physical qubit
 //! identity, it must use the canonical definitions:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The distributed coordination layer itself works with the opaque
 //! `CoordinationResourceId` defined by `coordinator.rs`.
@@ -128,7 +134,9 @@
 //!
 //! Distributed quantum execution requires an important distinction:
 //!
-//!     distributed decision != quantum state rollback
+//! ```text
+//! distributed decision != quantum state rollback
+//! ```
 //!
 //! A committed coordination decision means that the distributed control plane
 //! has durably accepted an action according to its coordination protocol.
@@ -229,34 +237,12 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::resilience::coordination::coordinator::{
-    CoordinationBackend,
-    CoordinationDecision,
-    CoordinationGeneration,
-    CoordinationMode,
-    CoordinationPolicy,
-    CoordinationRequest,
-    CoordinationResult,
-    CoordinationResourceId,
-    CoordinationFence,
-    LeaseGrant,
-    OwnershipGrant,
-    Participant,
-    ParticipantId,
-    ParticipantState,
-    PreparedParticipants,
-    ResilienceCoordinator,
-    ValidatedCoordinationBackend,
-    RequiredLeaseError,
+    CoordinationBackend, CoordinationDecision, CoordinationMode, CoordinationPolicy,
+    CoordinationRequest, CoordinationResult, LeaseGrant, OwnershipGrant, ParticipantState,
+    PreparedParticipants, RequiredLeaseError, ResilienceCoordinator, ValidatedCoordinationBackend,
 };
 
-use crate::quantum::resilience::errors::error::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceErrorCategory,
-    ResilienceSeverity,
-    Retryability,
-    Recoverability,
-};
+use crate::quantum::resilience::errors::error::{ResilienceError, ResilienceErrorCode};
 
 use std::fmt;
 
@@ -282,14 +268,19 @@ pub const DISTRIBUTED_COORDINATION_SCHEMA_VERSION: u16 = 1;
 /// This trait intentionally contains no machine-size assumptions.
 pub trait DistributedOwnershipService {
     /// Validates whether ownership can participate in the request.
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires authoritative ownership.
     ///
     /// The returned generation and fence are authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -298,6 +289,10 @@ pub trait DistributedOwnershipService {
     /// Releases ownership.
     ///
     /// The implementation must verify fencing where appropriate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(
         &self,
         request: &CoordinationRequest,
@@ -310,12 +305,17 @@ pub trait DistributedOwnershipService {
 /// The implementation belongs in `lease.rs`.
 pub trait DistributedLeaseService {
     /// Validates lease requirements.
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Acquires a lease associated with the ownership grant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn acquire(
         &self,
         request: &CoordinationRequest,
@@ -323,6 +323,10 @@ pub trait DistributedLeaseService {
     ) -> Result<Option<LeaseGrant>, ResilienceError>;
 
     /// Releases the lease.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn release(
         &self,
         request: &CoordinationRequest,
@@ -346,15 +350,20 @@ pub trait DistributedLeaseService {
 /// The transport itself belongs to the implementation.
 pub trait DistributedParticipantService {
     /// Validates the request against the participant/control plane.
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Prepares the participants.
     ///
     /// Preparation must be safe to repeat when the concrete implementation
     /// supports idempotency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &CoordinationRequest,
@@ -366,6 +375,10 @@ pub trait DistributedParticipantService {
     ///
     /// The participant implementation must validate the supplied ownership
     /// and lease fences before performing externally visible mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &CoordinationRequest,
@@ -385,15 +398,20 @@ pub trait DistributedParticipantService {
 /// The appropriate mechanism is determined by the deployment.
 pub trait DistributedConsensusService {
     /// Validates the consensus requirements.
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError>;
 
     /// Produces the authoritative coordination decision.
     ///
     /// This method may perform proposal, voting, quorum collection, leader
     /// coordination, or another protocol.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn decide(
         &self,
         request: &CoordinationRequest,
@@ -407,6 +425,10 @@ pub trait DistributedConsensusService {
     /// This is critical for crash recovery: if participant application fails
     /// after durable decision, the system can recover from the decision rather
     /// than incorrectly attempting to invent a rollback.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the record is rejected.
     fn record_decision(
         &self,
         request: &CoordinationRequest,
@@ -416,6 +438,10 @@ pub trait DistributedConsensusService {
     ) -> Result<(), ResilienceError>;
 
     /// Finalizes a successfully applied decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn finalize(
         &self,
         request: &CoordinationRequest,
@@ -463,6 +489,7 @@ pub enum DistributedPhase {
 
 impl DistributedPhase {
     /// Stable machine-readable phase name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Validate => "validate",
@@ -485,11 +512,7 @@ impl DistributedPhase {
 /// boundary elsewhere.
 pub trait DistributedObserver {
     /// Observes a phase transition.
-    fn observe(
-        &self,
-        operation: &CoordinationRequest,
-        phase: DistributedPhase,
-    );
+    fn observe(&self, operation: &CoordinationRequest, phase: DistributedPhase);
 }
 
 /// No-op lifecycle observer.
@@ -497,12 +520,7 @@ pub trait DistributedObserver {
 pub struct NoopDistributedObserver;
 
 impl DistributedObserver for NoopDistributedObserver {
-    fn observe(
-        &self,
-        _operation: &CoordinationRequest,
-        _phase: DistributedPhase,
-    ) {
-    }
+    fn observe(&self, _operation: &CoordinationRequest, _phase: DistributedPhase) {}
 }
 
 // =============================================================================
@@ -536,12 +554,7 @@ impl<O, L, P, C> DistributedCoordinationBackend<O, L, P, C, NoopDistributedObser
     /// Creates a backend using the supplied distributed services.
     ///
     /// No service is created implicitly.
-    pub const fn new(
-        ownership: O,
-        lease: L,
-        participants: P,
-        consensus: C,
-    ) -> Self {
+    pub const fn new(ownership: O, lease: L, participants: P, consensus: C) -> Self {
         Self {
             ownership,
             lease,
@@ -606,6 +619,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     ///
     /// If more than one cleanup operation fails, the first error is returned.
     /// Cleanup is never silently ignored.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn release_all(
         &self,
         request: &CoordinationRequest,
@@ -615,6 +632,7 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     where
         O: DistributedOwnershipService,
         L: DistributedLeaseService,
+        E: DistributedObserver,
     {
         self.observer.observe(request, DistributedPhase::Release);
 
@@ -644,9 +662,11 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
 
     /// Produces the canonical error for a required ownership contract
     /// violation.
-    fn missing_ownership_error(
-        request: &CoordinationRequest,
-    ) -> ResilienceError {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn missing_ownership_error(request: &CoordinationRequest) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::ResourceOwnershipConflict,
             "required distributed ownership was not granted",
@@ -655,9 +675,11 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     }
 
     /// Produces the canonical error for a required lease contract violation.
-    fn missing_lease_error(
-        request: &CoordinationRequest,
-    ) -> ResilienceError {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn missing_lease_error(request: &CoordinationRequest) -> ResilienceError {
         ResilienceError::new(
             ResilienceErrorCode::LeaseExpired,
             "required distributed lease was not granted",
@@ -666,6 +688,10 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     }
 
     /// Produces a canonical invalid coordination-mode error.
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn invalid_mode_error(
         request: &CoordinationRequest,
         mode: CoordinationMode,
@@ -691,27 +717,19 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     ) -> Result<(), ResilienceError> {
         if let (Some(ownership), Some(lease)) = (ownership, lease) {
             if ownership.generation() != lease.generation() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ConcurrencyConflict,
-                        "ownership and lease generations do not match",
-                    )
-                    .with_operation(
-                        request.operation_id().as_str().to_owned(),
-                    ),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ConcurrencyConflict,
+                    "ownership and lease generations do not match",
+                )
+                .with_operation(request.operation_id().as_str().to_owned()));
             }
 
             if ownership.fence() != lease.fence() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ConcurrencyConflict,
-                        "ownership and lease fencing tokens do not match",
-                    )
-                    .with_operation(
-                        request.operation_id().as_str().to_owned(),
-                    ),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ConcurrencyConflict,
+                    "ownership and lease fencing tokens do not match",
+                )
+                .with_operation(request.operation_id().as_str().to_owned()));
             }
         }
 
@@ -722,15 +740,11 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
 
             if let Some(actual) = actual {
                 if actual != expected {
-                    return Err(
-                        ResilienceError::new(
-                            ResilienceErrorCode::ResourceStateChanged,
-                            "distributed coordination generation does not match the request",
-                        )
-                        .with_operation(
-                            request.operation_id().as_str().to_owned(),
-                        ),
-                    );
+                    return Err(ResilienceError::new(
+                        ResilienceErrorCode::ResourceStateChanged,
+                        "distributed coordination generation does not match the request",
+                    )
+                    .with_operation(request.operation_id().as_str().to_owned()));
                 }
             }
         }
@@ -739,8 +753,7 @@ impl<O, L, P, C, E> DistributedCoordinationBackend<O, L, P, C, E> {
     }
 }
 
-impl<O, L, P, C, E> CoordinationBackend
-    for DistributedCoordinationBackend<O, L, P, C, E>
+impl<O, L, P, C, E> CoordinationBackend for DistributedCoordinationBackend<O, L, P, C, E>
 where
     O: DistributedOwnershipService,
     L: DistributedLeaseService,
@@ -748,12 +761,8 @@ where
     C: DistributedConsensusService,
     E: DistributedObserver,
 {
-    fn validate(
-        &self,
-        request: &CoordinationRequest,
-    ) -> Result<(), ResilienceError> {
-        self.observer
-            .observe(request, DistributedPhase::Validate);
+    fn validate(&self, request: &CoordinationRequest) -> Result<(), ResilienceError> {
+        self.observer.observe(request, DistributedPhase::Validate);
 
         self.ownership.validate(request)?;
         self.lease.validate(request)?;
@@ -774,8 +783,7 @@ where
         &self,
         request: &CoordinationRequest,
     ) -> Result<Option<OwnershipGrant>, ResilienceError> {
-        self.observer
-            .observe(request, DistributedPhase::Ownership);
+        self.observer.observe(request, DistributedPhase::Ownership);
 
         self.ownership.acquire(request)
     }
@@ -789,11 +797,7 @@ where
 
         let lease = self.lease.acquire(request, ownership)?;
 
-        Self::validate_fence_consistency(
-            request,
-            ownership,
-            lease.as_ref(),
-        )?;
+        Self::validate_fence_consistency(request, ownership, lease.as_ref())?;
 
         Ok(lease)
     }
@@ -804,20 +808,11 @@ where
         ownership: Option<&OwnershipGrant>,
         lease: Option<&LeaseGrant>,
     ) -> Result<PreparedParticipants, ResilienceError> {
-        self.observer
-            .observe(request, DistributedPhase::Prepare);
+        self.observer.observe(request, DistributedPhase::Prepare);
 
-        Self::validate_fence_consistency(
-            request,
-            ownership,
-            lease,
-        )?;
+        Self::validate_fence_consistency(request, ownership, lease)?;
 
-        self.participants.prepare(
-            request,
-            ownership,
-            lease,
-        )
+        self.participants.prepare(request, ownership, lease)
     }
 
     fn coordinate(
@@ -827,49 +822,33 @@ where
         lease: Option<&LeaseGrant>,
         participants: &PreparedParticipants,
     ) -> Result<CoordinationDecision, ResilienceError> {
-        self.observer
-            .observe(request, DistributedPhase::Decide);
+        self.observer.observe(request, DistributedPhase::Decide);
 
-        Self::validate_fence_consistency(
-            request,
-            ownership,
-            lease,
-        )?;
+        Self::validate_fence_consistency(request, ownership, lease)?;
 
-        let decision = self.consensus.decide(
-            request,
-            ownership,
-            lease,
-            participants,
-        )?;
+        let decision = self
+            .consensus
+            .decide(request, ownership, lease, participants)?;
 
         // A consensus service must not return a decision from a stale
         // generation.
         if let Some(expected) = request.expected_generation() {
             if decision.generation() != expected {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ResourceStateChanged,
-                        "consensus decision generation does not match the requested generation",
-                    )
-                    .with_operation(
-                        request.operation_id().as_str().to_owned(),
-                    ),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ResourceStateChanged,
+                    "consensus decision generation does not match the requested generation",
+                )
+                .with_operation(request.operation_id().as_str().to_owned()));
             }
         }
 
         if let Some(ownership) = ownership {
             if decision.generation() != ownership.generation() {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::ConcurrencyConflict,
-                        "consensus decision generation does not match ownership generation",
-                    )
-                    .with_operation(
-                        request.operation_id().as_str().to_owned(),
-                    ),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::ConcurrencyConflict,
+                    "consensus decision generation does not match ownership generation",
+                )
+                .with_operation(request.operation_id().as_str().to_owned()));
             }
         }
 
@@ -884,11 +863,7 @@ where
         participants: &PreparedParticipants,
         decision: &CoordinationDecision,
     ) -> Result<(), ResilienceError> {
-        Self::validate_fence_consistency(
-            request,
-            ownership,
-            lease,
-        )?;
+        Self::validate_fence_consistency(request, ownership, lease)?;
 
         //
         // A non-committing decision is still durable coordination state.
@@ -904,28 +879,19 @@ where
         self.observer
             .observe(request, DistributedPhase::RecordDecision);
 
-        self.consensus.record_decision(
-            request,
-            ownership,
-            lease,
-            decision,
-        )?;
+        self.consensus
+            .record_decision(request, ownership, lease, decision)?;
 
         if !decision.outcome().is_committed() {
             //
             // The decision is authoritative, but there is no participant
             // mutation to apply.
             //
-            self.observer
-                .observe(request, DistributedPhase::Finalize);
+            self.observer.observe(request, DistributedPhase::Finalize);
 
-            return self.consensus.finalize(
-                request,
-                ownership,
-                lease,
-                participants,
-                decision,
-            );
+            return self
+                .consensus
+                .finalize(request, ownership, lease, participants, decision);
         }
 
         //
@@ -942,27 +908,15 @@ where
         // participants apply it, the consensus layer can recover/replay the
         // decision without inventing a quantum-state rollback.
         //
-        self.observer
-            .observe(request, DistributedPhase::Commit);
+        self.observer.observe(request, DistributedPhase::Commit);
 
-        self.participants.commit(
-            request,
-            ownership,
-            lease,
-            participants,
-            decision,
-        )?;
+        self.participants
+            .commit(request, ownership, lease, participants, decision)?;
 
-        self.observer
-            .observe(request, DistributedPhase::Finalize);
+        self.observer.observe(request, DistributedPhase::Finalize);
 
-        self.consensus.finalize(
-            request,
-            ownership,
-            lease,
-            participants,
-            decision,
-        )
+        self.consensus
+            .finalize(request, ownership, lease, participants, decision)
     }
 
     fn release(
@@ -971,11 +925,7 @@ where
         ownership: Option<&OwnershipGrant>,
         lease: Option<&LeaseGrant>,
     ) -> Result<(), ResilienceError> {
-        self.release_all(
-            request,
-            ownership,
-            lease,
-        )
+        self.release_all(request, ownership, lease)
     }
 }
 
@@ -983,8 +933,7 @@ where
 // Validated backend integration
 // =============================================================================
 
-impl<O, L, P, C, E> ValidatedCoordinationBackend
-    for DistributedCoordinationBackend<O, L, P, C, E>
+impl<O, L, P, C, E> ValidatedCoordinationBackend for DistributedCoordinationBackend<O, L, P, C, E>
 where
     O: DistributedOwnershipService,
     L: DistributedLeaseService,
@@ -1000,14 +949,11 @@ where
     where
         Policy: CoordinationPolicy,
     {
-        let ownership_required =
-            policy.requires_ownership(request)?;
+        let ownership_required = policy.requires_ownership(request)?;
 
-        let lease_required =
-            policy.requires_lease(request)?;
+        let lease_required = policy.requires_lease(request)?;
 
-        let commit_required =
-            policy.requires_commit(request)?;
+        let commit_required = policy.requires_commit(request)?;
 
         //
         // Validate the combination before any mutation occurs.
@@ -1017,41 +963,30 @@ where
         // the protocol is structurally capable of providing them.
         //
         if !ownership_required && lease_required {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "a distributed policy cannot require a lease without allowing ownership",
-                )
-                .with_operation(
-                    request.operation_id().as_str().to_owned(),
-                ),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "a distributed policy cannot require a lease without allowing ownership",
+            )
+            .with_operation(request.operation_id().as_str().to_owned()));
         }
 
         //
         // Shared coordination can intentionally operate without an exclusive
         // commit boundary, but the decision service remains authoritative.
         //
-        if !commit_required
-            && matches!(request.mode(), CoordinationMode::Exclusive)
-        {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidConfiguration,
-                    "exclusive distributed coordination requires an explicit commit boundary",
-                )
-                .with_operation(
-                    request.operation_id().as_str().to_owned(),
-                ),
-            );
+        if !commit_required && matches!(request.mode(), CoordinationMode::Exclusive) {
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidConfiguration,
+                "exclusive distributed coordination requires an explicit commit boundary",
+            )
+            .with_operation(request.operation_id().as_str().to_owned()));
         }
 
         Ok(())
     }
 }
 
-impl<O, L, P, C, E> RequiredLeaseError
-    for DistributedCoordinationBackend<O, L, P, C, E>
+impl<O, L, P, C, E> RequiredLeaseError for DistributedCoordinationBackend<O, L, P, C, E>
 where
     O: DistributedOwnershipService,
     L: DistributedLeaseService,
@@ -1076,6 +1011,10 @@ where
 /// This is descriptive metadata only. It does not replace hardware or network
 /// capability discovery.
 #[derive(Clone, Debug, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DistributedProtocolCapabilities {
     /// Whether ownership fencing is supported.
     fencing: bool,
@@ -1096,6 +1035,10 @@ pub struct DistributedProtocolCapabilities {
 impl DistributedProtocolCapabilities {
     /// Creates a capability description.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         fencing: bool,
         leases: bool,
@@ -1149,34 +1092,32 @@ impl DistributedProtocolCapabilities {
 
 /// Validates that a distributed backend has the minimum protocol guarantees
 /// required for safe exclusive coordination.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_exclusive_capabilities(
     capabilities: &DistributedProtocolCapabilities,
 ) -> Result<(), ResilienceError> {
     if !capabilities.fencing() {
-        return Err(
-            ResilienceError::new(
-                ResilienceErrorCode::CapabilityUnavailable,
-                "exclusive distributed coordination requires fencing",
-            ),
-        );
+        return Err(ResilienceError::new(
+            ResilienceErrorCode::CapabilityUnavailable,
+            "exclusive distributed coordination requires fencing",
+        ));
     }
 
     if !capabilities.durable_decisions() {
-        return Err(
-            ResilienceError::new(
-                ResilienceErrorCode::CapabilityUnavailable,
-                "exclusive distributed coordination requires durable decisions",
-            ),
-        );
+        return Err(ResilienceError::new(
+            ResilienceErrorCode::CapabilityUnavailable,
+            "exclusive distributed coordination requires durable decisions",
+        ));
     }
 
     if !capabilities.idempotent_commit() {
-        return Err(
-            ResilienceError::new(
-                ResilienceErrorCode::CapabilityUnavailable,
-                "exclusive distributed coordination requires idempotent participant commit",
-            ),
-        );
+        return Err(ResilienceError::new(
+            ResilienceErrorCode::CapabilityUnavailable,
+            "exclusive distributed coordination requires idempotent participant commit",
+        ));
     }
 
     Ok(())
@@ -1187,21 +1128,21 @@ pub fn validate_exclusive_capabilities(
 // =============================================================================
 
 /// Validates a distributed decision before participant application.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_decision(
     request: &CoordinationRequest,
     decision: &CoordinationDecision,
 ) -> Result<(), ResilienceError> {
     if let Some(expected) = request.expected_generation() {
         if decision.generation() != expected {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ResourceStateChanged,
-                    "distributed decision has a stale generation",
-                )
-                .with_operation(
-                    request.operation_id().as_str().to_owned(),
-                ),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ResourceStateChanged,
+                "distributed decision has a stale generation",
+            )
+            .with_operation(request.operation_id().as_str().to_owned()));
         }
     }
 
@@ -1221,6 +1162,10 @@ pub fn validate_decision(
 ///
 /// The authoritative participant service decides whether those states can
 /// participate.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when validation finds a violated invariant.
 pub fn validate_participant_snapshot(
     _request: &CoordinationRequest,
     participants: &PreparedParticipants,
@@ -1232,12 +1177,10 @@ pub fn validate_participant_snapshot(
                 | ParticipantState::Unavailable
                 | ParticipantState::Quarantined
         ) {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::ResourceUnavailable,
-                    "a prepared distributed participant is unavailable for coordination",
-                ),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::ResourceUnavailable,
+                "a prepared distributed participant is unavailable for coordination",
+            ));
         }
     }
 
@@ -1248,6 +1191,10 @@ pub fn validate_participant_snapshot(
 // Mode helper
 // =============================================================================
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const fn mode_name(mode: CoordinationMode) -> &'static str {
     match mode {
         CoordinationMode::Exclusive => "exclusive",
@@ -1328,15 +1275,11 @@ impl DistributedCoordinationError {
 impl fmt::Display for DistributedCoordinationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Invariant => {
-                formatter.write_str("distributed coordination invariant violated")
-            }
+            Self::Invariant => formatter.write_str("distributed coordination invariant violated"),
             Self::StaleGeneration => {
                 formatter.write_str("distributed coordination generation is stale")
             }
-            Self::InvalidFence => {
-                formatter.write_str("distributed coordination fence is invalid")
-            }
+            Self::InvalidFence => formatter.write_str("distributed coordination fence is invalid"),
             Self::DurableDecisionUnavailable => {
                 formatter.write_str("durable distributed decision is unavailable")
             }
@@ -1360,7 +1303,7 @@ impl std::error::Error for DistributedCoordinationError {}
 // integration surface explicit and compiler-checked as the repository evolves.
 
 #[allow(dead_code)]
-fn assert_coordination_contract<B, P>()
+const fn assert_coordination_contract<B, P>()
 where
     B: CoordinationBackend,
     P: CoordinationPolicy,
@@ -1370,6 +1313,10 @@ where
 /// Explicit integration constructor for the standard coordinator.
 ///
 /// This does not hide policy or service construction.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn coordinate_with_backend<B, P>(
     coordinator: &ResilienceCoordinator,
     backend: &B,
@@ -1380,15 +1327,15 @@ where
     B: CoordinationBackend,
     P: CoordinationPolicy,
 {
-    coordinator.coordinate(
-        backend,
-        policy,
-        request,
-    )
+    coordinator.coordinate(backend, policy, request)
 }
 
 /// Explicit integration constructor for the fully validated coordinator
 /// contract.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
 pub fn coordinate_with_validated_backend<B, P>(
     coordinator: &ResilienceCoordinator,
     backend: &B,
@@ -1399,11 +1346,7 @@ where
     B: ValidatedCoordinationBackend,
     P: CoordinationPolicy,
 {
-    coordinator.coordinate_validated(
-        backend,
-        policy,
-        request,
-    )
+    coordinator.coordinate_validated(backend, policy, request)
 }
 
 // =============================================================================
@@ -1421,131 +1364,63 @@ mod tests {
             "zamani.quantum.resilience.coordination.distributed"
         );
 
-        assert_eq!(
-            DISTRIBUTED_COORDINATION_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(DISTRIBUTED_COORDINATION_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn protocol_capabilities_allow_valid_configuration() {
-        let capabilities =
-            DistributedProtocolCapabilities::new(
-                true,
-                true,
-                true,
-                true,
-                true,
-            );
+        let capabilities = DistributedProtocolCapabilities::new(true, true, true, true, true);
 
-        assert!(
-            validate_exclusive_capabilities(&capabilities).is_ok()
-        );
+        assert!(validate_exclusive_capabilities(&capabilities).is_ok());
     }
 
     #[test]
     fn protocol_capabilities_reject_missing_fencing() {
-        let capabilities =
-            DistributedProtocolCapabilities::new(
-                false,
-                true,
-                true,
-                true,
-                true,
-            );
+        let capabilities = DistributedProtocolCapabilities::new(false, true, true, true, true);
 
-        assert!(
-            validate_exclusive_capabilities(&capabilities).is_err()
-        );
+        assert!(validate_exclusive_capabilities(&capabilities).is_err());
     }
 
     #[test]
     fn protocol_capabilities_reject_non_durable_decisions() {
-        let capabilities =
-            DistributedProtocolCapabilities::new(
-                true,
-                true,
-                false,
-                true,
-                true,
-            );
+        let capabilities = DistributedProtocolCapabilities::new(true, true, false, true, true);
 
-        assert!(
-            validate_exclusive_capabilities(&capabilities).is_err()
-        );
+        assert!(validate_exclusive_capabilities(&capabilities).is_err());
     }
 
     #[test]
     fn protocol_capabilities_reject_non_idempotent_commit() {
-        let capabilities =
-            DistributedProtocolCapabilities::new(
-                true,
-                true,
-                true,
-                false,
-                true,
-            );
+        let capabilities = DistributedProtocolCapabilities::new(true, true, true, false, true);
 
-        assert!(
-            validate_exclusive_capabilities(&capabilities).is_err()
-        );
+        assert!(validate_exclusive_capabilities(&capabilities).is_err());
     }
 
     #[test]
     fn mode_names_are_stable() {
-        assert_eq!(
-            mode_name(CoordinationMode::Exclusive),
-            "exclusive"
-        );
+        assert_eq!(mode_name(CoordinationMode::Exclusive), "exclusive");
 
-        assert_eq!(
-            mode_name(CoordinationMode::Cooperative),
-            "cooperative"
-        );
+        assert_eq!(mode_name(CoordinationMode::Cooperative), "cooperative");
 
-        assert_eq!(
-            mode_name(CoordinationMode::Shared),
-            "shared"
-        );
+        assert_eq!(mode_name(CoordinationMode::Shared), "shared");
 
-        assert_eq!(
-            mode_name(CoordinationMode::Automatic),
-            "automatic"
-        );
+        assert_eq!(mode_name(CoordinationMode::Automatic), "automatic");
     }
 
     #[test]
     fn distributed_phases_are_machine_readable() {
-        assert_eq!(
-            DistributedPhase::Validate.as_str(),
-            "validate"
-        );
+        assert_eq!(DistributedPhase::Validate.as_str(), "validate");
 
-        assert_eq!(
-            DistributedPhase::RecordDecision.as_str(),
-            "record_decision"
-        );
+        assert_eq!(DistributedPhase::RecordDecision.as_str(), "record_decision");
 
-        assert_eq!(
-            DistributedPhase::Commit.as_str(),
-            "commit"
-        );
+        assert_eq!(DistributedPhase::Commit.as_str(), "commit");
 
-        assert_eq!(
-            DistributedPhase::Finalize.as_str(),
-            "finalize"
-        );
+        assert_eq!(DistributedPhase::Finalize.as_str(), "finalize");
     }
 
     #[test]
     fn protocol_error_conversion_is_structured() {
-        let error =
-            DistributedCoordinationError::StaleGeneration
-                .into_resilience_error();
+        let error = DistributedCoordinationError::StaleGeneration.into_resilience_error();
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::ResourceStateChanged
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::ResourceStateChanged);
     }
 }

@@ -137,8 +137,7 @@ use std::time::Duration;
 // =============================================================================
 
 /// Stable schema identifier for backend-native quantum memory.
-pub const BACKEND_STATE_SCHEMA_ID: &str =
-    "zamani.quantum.memory.backend_state";
+pub const BACKEND_STATE_SCHEMA_ID: &str = "zamani.quantum.memory.backend_state";
 
 /// Semantic schema version.
 pub const BACKEND_STATE_SCHEMA_VERSION: u16 = 1;
@@ -173,9 +172,7 @@ pub const MAX_QUBIT_IDS: usize = 1_000_000;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendStateError {
     /// An identifier was empty, too long, or contained forbidden characters.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A resource identifier exceeded the protocol limit.
     ResourceIdTooLong,
@@ -184,19 +181,13 @@ pub enum BackendStateError {
     InvalidKind,
 
     /// A metadata key/value was invalid.
-    InvalidMetadata {
-        field: &'static str,
-    },
+    InvalidMetadata { field: &'static str },
 
     /// Too many metadata entries were supplied.
-    MetadataLimitExceeded {
-        maximum: usize,
-    },
+    MetadataLimitExceeded { maximum: usize },
 
     /// Too many logical qubit identifiers were supplied.
-    QubitIdLimitExceeded {
-        maximum: usize,
-    },
+    QubitIdLimitExceeded { maximum: usize },
 
     /// A resource has already reached a terminal lifecycle state.
     InvalidLifecycleTransition,
@@ -240,9 +231,7 @@ impl fmt::Display for BackendStateError {
             Self::ResourceIdTooLong => {
                 formatter.write_str("backend resource identifier is too long")
             }
-            Self::InvalidKind => {
-                formatter.write_str("invalid backend-state kind")
-            }
+            Self::InvalidKind => formatter.write_str("invalid backend-state kind"),
             Self::InvalidMetadata { field } => {
                 write!(formatter, "invalid backend-state metadata {field}")
             }
@@ -261,24 +250,16 @@ impl fmt::Display for BackendStateError {
             Self::InvalidLifecycleTransition => {
                 formatter.write_str("invalid backend-state lifecycle transition")
             }
-            Self::OwnershipViolation => {
-                formatter.write_str("backend-state ownership violation")
-            }
-            Self::BackendMismatch => {
-                formatter.write_str("backend-state backend/device mismatch")
-            }
+            Self::OwnershipViolation => formatter.write_str("backend-state ownership violation"),
+            Self::BackendMismatch => formatter.write_str("backend-state backend/device mismatch"),
             Self::UnsupportedOperation => {
                 formatter.write_str("unsupported backend-state operation")
             }
             Self::IncompatibleTransfer => {
                 formatter.write_str("incompatible backend-state transfer")
             }
-            Self::InvalidByteCount => {
-                formatter.write_str("invalid backend-state byte count")
-            }
-            Self::StaleGeneration => {
-                formatter.write_str("stale backend-state generation")
-            }
+            Self::InvalidByteCount => formatter.write_str("invalid backend-state byte count"),
+            Self::StaleGeneration => formatter.write_str("stale backend-state generation"),
             Self::InvalidSynchronizationToken => {
                 formatter.write_str("invalid backend-state synchronization token")
             }
@@ -301,16 +282,12 @@ pub type BackendStateResult<T> = Result<T, BackendStateError>;
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-    maximum: usize,
-) -> BackendStateResult<()> {
+fn validate_identifier(value: &str, field: &'static str, maximum: usize) -> BackendStateResult<()> {
     if value.is_empty() || value.len() > maximum {
         return Err(BackendStateError::InvalidIdentifier { field });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(BackendStateError::InvalidIdentifier { field });
     }
 
@@ -332,7 +309,7 @@ fn validate_kind(value: &str) -> BackendStateResult<()> {
     Ok(())
 }
 
-fn checked_bytes(bytes: u64) -> BackendStateResult<u64> {
+const fn checked_bytes(bytes: u64) -> BackendStateResult<u64> {
     if bytes == 0 {
         return Err(BackendStateError::InvalidByteCount);
     }
@@ -348,6 +325,10 @@ fn checked_bytes(bytes: u64) -> BackendStateResult<u64> {
 ///
 /// This is metadata only. It contains no credentials and no network secrets.
 #[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct BackendResourceOwner {
     provider_id: String,
     backend_id: String,
@@ -356,6 +337,10 @@ pub struct BackendResourceOwner {
 
 impl BackendResourceOwner {
     /// Creates a validated owner identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
     pub fn new(
         provider_id: impl Into<String>,
         backend_id: impl Into<String>,
@@ -365,21 +350,9 @@ impl BackendResourceOwner {
         let backend_id = backend_id.into();
         let device_id = device_id.into();
 
-        validate_identifier(
-            &provider_id,
-            "provider_id",
-            MAX_IDENTIFIER_LENGTH,
-        )?;
-        validate_identifier(
-            &backend_id,
-            "backend_id",
-            MAX_IDENTIFIER_LENGTH,
-        )?;
-        validate_identifier(
-            &device_id,
-            "device_id",
-            MAX_IDENTIFIER_LENGTH,
-        )?;
+        validate_identifier(&provider_id, "provider_id", MAX_IDENTIFIER_LENGTH)?;
+        validate_identifier(&backend_id, "backend_id", MAX_IDENTIFIER_LENGTH)?;
+        validate_identifier(&device_id, "device_id", MAX_IDENTIFIER_LENGTH)?;
 
         Ok(Self {
             provider_id,
@@ -388,14 +361,17 @@ impl BackendResourceOwner {
         })
     }
 
+    #[must_use]
     pub fn provider_id(&self) -> &str {
         &self.provider_id
     }
 
+    #[must_use]
     pub fn backend_id(&self) -> &str {
         &self.backend_id
     }
 
+    #[must_use]
     pub fn device_id(&self) -> &str {
         &self.device_id
     }
@@ -418,18 +394,19 @@ pub struct BackendResourceId(String);
 
 impl BackendResourceId {
     /// Creates a validated opaque resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> BackendStateResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "resource_id",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "resource_id", MAX_RESOURCE_ID_LENGTH)?;
 
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -458,18 +435,18 @@ impl fmt::Display for BackendResourceId {
 pub struct BackendAllocationId(String);
 
 impl BackendAllocationId {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> BackendStateResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "allocation_id",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "allocation_id", MAX_RESOURCE_ID_LENGTH)?;
 
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -537,7 +514,8 @@ pub enum BackendStateKind {
 
 impl BackendStateKind {
     /// Returns a stable wire identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::StateVector => "state_vector",
             Self::DensityMatrix => "density_matrix",
@@ -554,6 +532,14 @@ impl BackendStateKind {
     }
 
     /// Constructs a kind from a stable wire identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_kind` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_str(value: impl Into<String>) -> BackendStateResult<Self> {
         let value = value.into();
 
@@ -576,6 +562,7 @@ impl BackendStateKind {
 
     /// Returns true when the resource is expected to represent a gate-model
     /// mathematical state rather than merely an execution context.
+    #[must_use]
     pub const fn is_mathematical_state(&self) -> bool {
         matches!(
             self,
@@ -621,7 +608,8 @@ pub enum BackendStorageLocation {
 }
 
 impl BackendStorageLocation {
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Host => "host",
             Self::PinnedHost => "pinned_host",
@@ -689,28 +677,24 @@ pub enum BackendStateLifecycle {
 }
 
 impl BackendStateLifecycle {
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Released | Self::Invalid)
     }
 
+    #[must_use]
     pub const fn is_usable(self) -> bool {
         matches!(
             self,
-            Self::Allocated
-                | Self::Ready
-                | Self::Busy
-                | Self::Dirty
+            Self::Allocated | Self::Ready | Self::Busy | Self::Dirty
         )
     }
 
+    #[must_use]
     pub const fn can_release(self) -> bool {
         matches!(
             self,
-            Self::Declared
-                | Self::Allocated
-                | Self::Ready
-                | Self::Busy
-                | Self::Dirty
+            Self::Declared | Self::Allocated | Self::Ready | Self::Busy | Self::Dirty
         )
     }
 }
@@ -729,14 +713,19 @@ pub struct BackendStateGeneration(u64);
 impl BackendStateGeneration {
     pub const INITIAL: Self = Self(0);
 
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A generation/version token did not match the current resource.
     pub fn next(self) -> BackendStateResult<Self> {
         self.0
             .checked_add(1)
@@ -760,12 +749,16 @@ pub struct BackendStateMetadata {
 }
 
 impl BackendStateMetadata {
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A metadata key/value was invalid; too many metadata entries were supplied.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -775,23 +768,15 @@ impl BackendStateMetadata {
         let value = value.into();
 
         if key.is_empty() || key.len() > MAX_METADATA_KEY_LENGTH {
-            return Err(BackendStateError::InvalidMetadata {
-                field: "key",
-            });
+            return Err(BackendStateError::InvalidMetadata { field: "key" });
         }
 
         if value.len() > MAX_METADATA_VALUE_LENGTH {
-            return Err(BackendStateError::InvalidMetadata {
-                field: "value",
-            });
+            return Err(BackendStateError::InvalidMetadata { field: "value" });
         }
 
-        if key.chars().any(|character| character.is_control())
-            || value.chars().any(|character| character.is_control())
-        {
-            return Err(BackendStateError::InvalidMetadata {
-                field: "value",
-            });
+        if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
+            return Err(BackendStateError::InvalidMetadata { field: "value" });
         }
 
         if let Some(existing) = self
@@ -810,12 +795,12 @@ impl BackendStateMetadata {
         }
 
         self.entries.push((key, value));
-        self.entries
-            .sort_by(|left, right| left.0.cmp(&right.0));
+        self.entries.sort_by(|left, right| left.0.cmp(&right.0));
 
         Ok(())
     }
 
+    #[must_use]
     pub fn get(&self, key: &str) -> Option<&str> {
         self.entries
             .binary_search_by(|(existing, _)| existing.as_str().cmp(key))
@@ -829,11 +814,13 @@ impl BackendStateMetadata {
             .map(|(key, value)| (key.as_str(), value.as_str()))
     }
 
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 }
@@ -858,18 +845,18 @@ impl Default for BackendStateMetadata {
 pub struct BackendMemoryAddress(String);
 
 impl BackendMemoryAddress {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> BackendStateResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "memory_address",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&value, "memory_address", MAX_RESOURCE_ID_LENGTH)?;
 
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -889,7 +876,7 @@ impl fmt::Debug for BackendMemoryAddress {
 // =============================================================================
 
 /// Operations a backend-native resource may support.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum BackendStateOperation {
     Read,
     Write,
@@ -913,6 +900,10 @@ pub enum BackendStateOperation {
 
 /// Provider-neutral capability declaration for one backend-native state.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BackendStateCapabilities {
     operations: Vec<BackendStateOperation>,
     supports_zero_copy: bool,
@@ -924,9 +915,7 @@ pub struct BackendStateCapabilities {
 }
 
 impl BackendStateCapabilities {
-    pub fn new(
-        operations: impl Into<Vec<BackendStateOperation>>,
-    ) -> Self {
+    pub fn new(operations: impl Into<Vec<BackendStateOperation>>) -> Self {
         let mut operations = operations.into();
 
         operations.sort_by_key(|operation| *operation as u8);
@@ -943,76 +932,78 @@ impl BackendStateCapabilities {
         }
     }
 
-    pub fn supports(
-        &self,
-        operation: BackendStateOperation,
-    ) -> bool {
+    #[must_use]
+    pub fn supports(&self, operation: BackendStateOperation) -> bool {
         self.operations.binary_search(&operation).is_ok()
     }
 
+    #[must_use]
     pub fn operations(&self) -> &[BackendStateOperation] {
         &self.operations
     }
 
+    #[must_use]
     pub const fn supports_zero_copy(&self) -> bool {
         self.supports_zero_copy
     }
 
+    #[must_use]
     pub const fn supports_concurrent_read(&self) -> bool {
         self.supports_concurrent_read
     }
 
+    #[must_use]
     pub const fn supports_concurrent_write(&self) -> bool {
         self.supports_concurrent_write
     }
 
+    #[must_use]
     pub const fn supports_persistence(&self) -> bool {
         self.supports_persistence
     }
 
+    #[must_use]
     pub const fn supports_generation_tracking(&self) -> bool {
         self.supports_generation_tracking
     }
 
+    #[must_use]
     pub const fn supports_partial_access(&self) -> bool {
         self.supports_partial_access
     }
 
-    pub fn with_zero_copy(mut self, supported: bool) -> Self {
+    #[must_use]
+    pub const fn with_zero_copy(mut self, supported: bool) -> Self {
         self.supports_zero_copy = supported;
         self
     }
 
-    pub fn with_concurrent_read(mut self, supported: bool) -> Self {
+    #[must_use]
+    pub const fn with_concurrent_read(mut self, supported: bool) -> Self {
         self.supports_concurrent_read = supported;
         self
     }
 
-    pub fn with_concurrent_write(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_concurrent_write(mut self, supported: bool) -> Self {
         self.supports_concurrent_write = supported;
         self
     }
 
-    pub fn with_persistence(mut self, supported: bool) -> Self {
+    #[must_use]
+    pub const fn with_persistence(mut self, supported: bool) -> Self {
         self.supports_persistence = supported;
         self
     }
 
-    pub fn with_generation_tracking(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_generation_tracking(mut self, supported: bool) -> Self {
         self.supports_generation_tracking = supported;
         self
     }
 
-    pub fn with_partial_access(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_partial_access(mut self, supported: bool) -> Self {
         self.supports_partial_access = supported;
         self
     }
@@ -1043,6 +1034,10 @@ pub struct BackendStateDescriptor {
 
 impl BackendStateDescriptor {
     /// Creates a validated descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A requested byte count would overflow or is otherwise invalid.
     pub fn new(
         owner: BackendResourceOwner,
         resource_id: BackendResourceId,
@@ -1073,99 +1068,112 @@ impl BackendStateDescriptor {
         })
     }
 
-    pub fn owner(&self) -> &BackendResourceOwner {
+    #[must_use]
+    pub const fn owner(&self) -> &BackendResourceOwner {
         &self.owner
     }
 
-    pub fn resource_id(&self) -> &BackendResourceId {
+    #[must_use]
+    pub const fn resource_id(&self) -> &BackendResourceId {
         &self.resource_id
     }
 
-    pub fn allocation_id(&self) -> Option<&BackendAllocationId> {
+    #[must_use]
+    pub const fn allocation_id(&self) -> Option<&BackendAllocationId> {
         self.allocation_id.as_ref()
     }
 
-    pub fn kind(&self) -> &BackendStateKind {
+    #[must_use]
+    pub const fn kind(&self) -> &BackendStateKind {
         &self.kind
     }
 
-    pub fn location(&self) -> &BackendStorageLocation {
+    #[must_use]
+    pub const fn location(&self) -> &BackendStorageLocation {
         &self.location
     }
 
+    #[must_use]
     pub const fn ownership(&self) -> BackendResourceOwnership {
         self.ownership
     }
 
+    #[must_use]
     pub const fn lifecycle(&self) -> BackendStateLifecycle {
         self.lifecycle
     }
 
+    #[must_use]
     pub const fn generation(&self) -> BackendStateGeneration {
         self.generation
     }
 
+    #[must_use]
     pub const fn qubit_count(&self) -> u64 {
         self.qubit_count
     }
 
+    #[must_use]
     pub fn logical_qubit_ids(&self) -> &[u64] {
         &self.logical_qubit_ids
     }
 
+    #[must_use]
     pub const fn byte_size(&self) -> Option<u64> {
         self.byte_size
     }
 
-    pub fn address(&self) -> Option<&BackendMemoryAddress> {
+    #[must_use]
+    pub const fn address(&self) -> Option<&BackendMemoryAddress> {
         self.address.as_ref()
     }
 
-    pub fn capabilities(&self) -> &BackendStateCapabilities {
+    #[must_use]
+    pub const fn capabilities(&self) -> &BackendStateCapabilities {
         &self.capabilities
     }
 
-    pub fn metadata(&self) -> &BackendStateMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &BackendStateMetadata {
         &self.metadata
     }
 
     /// Associates an allocation identity with this descriptor.
-    pub fn with_allocation_id(
-        mut self,
-        allocation_id: BackendAllocationId,
-    ) -> Self {
+    #[must_use]
+    pub fn with_allocation_id(mut self, allocation_id: BackendAllocationId) -> Self {
         self.allocation_id = Some(allocation_id);
         self
     }
 
     /// Associates an opaque address with this descriptor.
-    pub fn with_address(
-        mut self,
-        address: BackendMemoryAddress,
-    ) -> Self {
+    #[must_use]
+    pub fn with_address(mut self, address: BackendMemoryAddress) -> Self {
         self.address = Some(address);
         self
     }
 
     /// Associates a known byte size with this descriptor.
-    pub fn with_byte_size(
-        mut self,
-        bytes: u64,
-    ) -> BackendStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `checked_bytes` fails.
+    pub fn with_byte_size(mut self, bytes: u64) -> BackendStateResult<Self> {
         self.byte_size = Some(checked_bytes(bytes)?);
         Ok(self)
     }
 
     /// Sets the provider-native capability declaration.
-    pub fn with_capabilities(
-        mut self,
-        capabilities: BackendStateCapabilities,
-    ) -> Self {
+    #[must_use]
+    pub fn with_capabilities(mut self, capabilities: BackendStateCapabilities) -> Self {
         self.capabilities = capabilities;
         self
     }
 
     /// Adds or replaces safe metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `insert` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1179,15 +1187,18 @@ impl BackendStateDescriptor {
     ///
     /// These are Zamani-side logical identities. They are not interpreted as
     /// provider physical addresses.
-    pub fn with_logical_qubit_ids(
-        mut self,
-        ids: impl Into<Vec<u64>>,
-    ) -> BackendStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: too many logical qubit identifiers were supplied.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn with_logical_qubit_ids(mut self, ids: impl Into<Vec<u64>>) -> BackendStateResult<Self> {
         let ids = ids.into();
 
-        if ids.len() > MAX_QUBIT_IDS
-            || (ids.len() as u64) > self.qubit_count
-        {
+        if ids.len() > MAX_QUBIT_IDS || (ids.len() as u64) > self.qubit_count {
             return Err(BackendStateError::QubitIdLimitExceeded {
                 maximum: self.qubit_count as usize,
             });
@@ -1199,63 +1210,39 @@ impl BackendStateDescriptor {
 
     /// Advances the lifecycle without permitting impossible terminal-state
     /// resurrection.
-    pub fn transition_to(
-        &mut self,
-        next: BackendStateLifecycle,
-    ) -> BackendStateResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A resource has already reached a terminal lifecycle state.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub fn transition_to(&mut self, next: BackendStateLifecycle) -> BackendStateResult<()> {
         if self.lifecycle.is_terminal() {
             return Err(BackendStateError::InvalidLifecycleTransition);
         }
 
         let valid = match (self.lifecycle, next) {
-            (
-                BackendStateLifecycle::Declared,
-                BackendStateLifecycle::Allocated,
-            ) => true,
+            (BackendStateLifecycle::Declared, BackendStateLifecycle::Allocated) => true,
 
-            (
-                BackendStateLifecycle::Allocated,
-                BackendStateLifecycle::Ready,
-            ) => true,
+            (BackendStateLifecycle::Allocated, BackendStateLifecycle::Ready) => true,
 
-            (
-                BackendStateLifecycle::Ready,
-                BackendStateLifecycle::Busy,
-            ) => true,
+            (BackendStateLifecycle::Ready, BackendStateLifecycle::Busy) => true,
 
-            (
-                BackendStateLifecycle::Ready,
-                BackendStateLifecycle::Dirty,
-            ) => true,
+            (BackendStateLifecycle::Ready, BackendStateLifecycle::Dirty) => true,
 
-            (
-                BackendStateLifecycle::Busy,
-                BackendStateLifecycle::Ready,
-            ) => true,
+            (BackendStateLifecycle::Busy, BackendStateLifecycle::Ready) => true,
 
-            (
-                BackendStateLifecycle::Busy,
-                BackendStateLifecycle::Dirty,
-            ) => true,
+            (BackendStateLifecycle::Busy, BackendStateLifecycle::Dirty) => true,
 
-            (
-                BackendStateLifecycle::Dirty,
-                BackendStateLifecycle::Ready,
-            ) => true,
+            (BackendStateLifecycle::Dirty, BackendStateLifecycle::Ready) => true,
 
-            (
-                BackendStateLifecycle::Dirty,
-                BackendStateLifecycle::Busy,
-            ) => true,
+            (BackendStateLifecycle::Dirty, BackendStateLifecycle::Busy) => true,
 
-            (_, BackendStateLifecycle::Releasing) => {
-                self.lifecycle.can_release()
-            }
+            (_, BackendStateLifecycle::Releasing) => self.lifecycle.can_release(),
 
-            (
-                BackendStateLifecycle::Releasing,
-                BackendStateLifecycle::Released,
-            ) => true,
+            (BackendStateLifecycle::Releasing, BackendStateLifecycle::Released) => true,
 
             (_, BackendStateLifecycle::Invalid) => true,
 
@@ -1273,6 +1260,10 @@ impl BackendStateDescriptor {
     }
 
     /// Marks the resource as changed and advances its generation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `next` fails.
     pub fn mark_dirty(&mut self) -> BackendStateResult<()> {
         self.generation = self.generation.next()?;
         self.lifecycle = BackendStateLifecycle::Dirty;
@@ -1281,10 +1272,7 @@ impl BackendStateDescriptor {
 
     /// Marks a resource as synchronized/ready using an explicitly supplied
     /// generation.
-    pub fn mark_ready(
-        &mut self,
-        generation: BackendStateGeneration,
-    ) {
+    pub const fn mark_ready(&mut self, generation: BackendStateGeneration) {
         self.generation = generation;
         self.lifecycle = BackendStateLifecycle::Ready;
     }
@@ -1305,50 +1293,70 @@ pub struct BackendStateHandle {
 }
 
 impl BackendStateHandle {
+    #[must_use]
     pub fn new(descriptor: BackendStateDescriptor) -> Self {
         Self {
             descriptor: Arc::new(descriptor),
         }
     }
 
+    #[must_use]
     pub fn descriptor(&self) -> &BackendStateDescriptor {
         self.descriptor.as_ref()
     }
 
+    #[must_use]
     pub fn resource_id(&self) -> &BackendResourceId {
         self.descriptor.resource_id()
     }
 
+    #[must_use]
     pub fn owner(&self) -> &BackendResourceOwner {
         self.descriptor.owner()
     }
 
+    #[must_use]
     pub fn generation(&self) -> BackendStateGeneration {
         self.descriptor.generation()
     }
 
+    #[must_use]
     pub fn lifecycle(&self) -> BackendStateLifecycle {
         self.descriptor.lifecycle()
     }
 
+    #[must_use]
     pub fn kind(&self) -> &BackendStateKind {
         self.descriptor.kind()
     }
 
+    #[must_use]
     pub fn qubit_count(&self) -> u64 {
         self.descriptor.qubit_count()
     }
 
+    #[must_use]
     pub fn is_terminal(&self) -> bool {
         self.lifecycle().is_terminal()
     }
 
     /// Compares two handles for identity, not contents.
+    #[must_use]
     pub fn same_resource(&self, other: &Self) -> bool {
-        self.resource_id() == other.resource_id()
-            && self.owner() == other.owner()
+        self.resource_id() == other.resource_id() && self.owner() == other.owner()
     }
 }
+
+impl PartialEq for BackendStateHandle {
+    /// Two handles are equal when they share a descriptor or their
+    /// descriptors are equal, including generation and lifecycle. Use
+    /// [`BackendStateHandle::same_resource`] to compare identity only.
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.descriptor, &other.descriptor) || self.descriptor == other.descriptor
+    }
+}
+
+impl Eq for BackendStateHandle {}
 
 impl fmt::Debug for BackendStateHandle {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1394,6 +1402,7 @@ pub struct BackendStateSyncToken {
 }
 
 impl BackendStateSyncToken {
+    #[must_use]
     pub fn new(handle: &BackendStateHandle) -> Self {
         Self {
             resource_id: handle.resource_id().clone(),
@@ -1401,18 +1410,20 @@ impl BackendStateSyncToken {
         }
     }
 
-    pub fn resource_id(&self) -> &BackendResourceId {
+    #[must_use]
+    pub const fn resource_id(&self) -> &BackendResourceId {
         &self.resource_id
     }
 
+    #[must_use]
     pub const fn generation(&self) -> BackendStateGeneration {
         self.generation
     }
 
-    pub fn validate_against(
-        &self,
-        handle: &BackendStateHandle,
-    ) -> BackendStateResult<()> {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A resource from another backend/device cannot be combined with this resource under the requested operation; A generation/version token did not match the current resource.
+    pub fn validate_against(&self, handle: &BackendStateHandle) -> BackendStateResult<()> {
         if self.resource_id != *handle.resource_id() {
             return Err(BackendStateError::BackendMismatch);
         }
@@ -1453,6 +1464,7 @@ pub struct BackendStateTransfer {
 }
 
 impl BackendStateTransfer {
+    #[must_use]
     pub fn new(
         source: BackendStateHandle,
         target: BackendStateTransferTarget,
@@ -1469,37 +1481,44 @@ impl BackendStateTransfer {
         }
     }
 
-    pub fn source(&self) -> &BackendStateHandle {
+    #[must_use]
+    pub const fn source(&self) -> &BackendStateHandle {
         &self.source
     }
 
-    pub fn target(&self) -> &BackendStateTransferTarget {
+    #[must_use]
+    pub const fn target(&self) -> &BackendStateTransferTarget {
         &self.target
     }
 
+    #[must_use]
     pub const fn direction(&self) -> BackendStateSyncDirection {
         self.direction
     }
 
-    pub const fn expected_generation(
-        &self,
-    ) -> BackendStateGeneration {
+    #[must_use]
+    pub const fn expected_generation(&self) -> BackendStateGeneration {
         self.expected_generation
     }
 
+    #[must_use]
     pub const fn byte_count(&self) -> Option<u64> {
         self.byte_count
     }
 
-    pub fn with_byte_count(
-        mut self,
-        bytes: u64,
-    ) -> BackendStateResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `checked_bytes` fails.
+    pub fn with_byte_count(mut self, bytes: u64) -> BackendStateResult<Self> {
         self.byte_count = Some(checked_bytes(bytes)?);
         Ok(self)
     }
 
     /// Validates invariants that can be checked without contacting a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A resource has already reached a terminal lifecycle state; A generation/version token did not match the current resource; A state transfer is incompatible with the source/destination contract.
     pub fn validate(&self) -> BackendStateResult<()> {
         if self.source.is_terminal() {
             return Err(BackendStateError::InvalidLifecycleTransition);
@@ -1542,6 +1561,9 @@ pub struct BackendStateSnapshot {
 }
 
 impl BackendStateSnapshot {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_kind` fails.
     pub fn new(
         resource: &BackendStateHandle,
         snapshot_id: BackendResourceId,
@@ -1563,36 +1585,42 @@ impl BackendStateSnapshot {
         })
     }
 
-    pub fn resource_id(&self) -> &BackendResourceId {
+    #[must_use]
+    pub const fn resource_id(&self) -> &BackendResourceId {
         &self.resource_id
     }
 
-    pub const fn generation(
-        &self,
-    ) -> BackendStateGeneration {
+    #[must_use]
+    pub const fn generation(&self) -> BackendStateGeneration {
         self.generation
     }
 
-    pub fn kind(&self) -> &BackendStateKind {
+    #[must_use]
+    pub const fn kind(&self) -> &BackendStateKind {
         &self.kind
     }
 
+    #[must_use]
     pub const fn qubit_count(&self) -> u64 {
         self.qubit_count
     }
 
+    #[must_use]
     pub const fn byte_size(&self) -> Option<u64> {
         self.byte_size
     }
 
-    pub fn snapshot_id(&self) -> &BackendResourceId {
+    #[must_use]
+    pub const fn snapshot_id(&self) -> &BackendResourceId {
         &self.snapshot_id
     }
 
+    #[must_use]
     pub fn format(&self) -> &str {
         &self.format
     }
 
+    #[must_use]
     pub fn checksum(&self) -> Option<&str> {
         self.checksum.as_deref()
     }
@@ -1601,17 +1629,14 @@ impl BackendStateSnapshot {
     ///
     /// This module does not implement hashing and therefore treats the
     /// checksum as opaque.
-    pub fn with_checksum(
-        mut self,
-        checksum: impl Into<String>,
-    ) -> BackendStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
+    pub fn with_checksum(mut self, checksum: impl Into<String>) -> BackendStateResult<Self> {
         let checksum = checksum.into();
 
-        validate_identifier(
-            &checksum,
-            "checksum",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&checksum, "checksum", MAX_RESOURCE_ID_LENGTH)?;
 
         self.checksum = Some(checksum);
         Ok(self)
@@ -1645,25 +1670,35 @@ impl BackendStateSnapshot {
 ///   operation rather than silently emulating it.
 pub trait BackendStateProvider: Send + Sync {
     /// Creates/allocates a backend-native state resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
     fn allocate(
         &self,
         request: &BackendStateAllocationRequest,
     ) -> BackendStateResult<BackendStateHandle>;
 
     /// Refreshes an immutable handle/descriptor from provider state.
-    fn refresh(
-        &self,
-        handle: &BackendStateHandle,
-    ) -> BackendStateResult<BackendStateHandle>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
+    fn refresh(&self, handle: &BackendStateHandle) -> BackendStateResult<BackendStateHandle>;
 
     /// Releases a provider-owned resource.
-    fn release(
-        &self,
-        handle: &BackendStateHandle,
-    ) -> BackendStateResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
+    fn release(&self, handle: &BackendStateHandle) -> BackendStateResult<()>;
 
     /// Applies a provider-defined operation represented by an opaque
     /// operation identifier/payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the change cannot be applied.
     fn apply_operation(
         &self,
         handle: &BackendStateHandle,
@@ -1671,12 +1706,20 @@ pub trait BackendStateProvider: Send + Sync {
     ) -> BackendStateResult<BackendStateHandle>;
 
     /// Synchronizes a resource according to a validated transfer contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
     fn synchronize(
         &self,
         transfer: &BackendStateTransfer,
     ) -> BackendStateResult<BackendStateHandle>;
 
     /// Creates a provider-native snapshot descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
     fn snapshot(
         &self,
         handle: &BackendStateHandle,
@@ -1684,10 +1727,11 @@ pub trait BackendStateProvider: Send + Sync {
     ) -> BackendStateResult<BackendStateSnapshot>;
 
     /// Returns a provider-native health/status observation.
-    fn health(
-        &self,
-        handle: &BackendStateHandle,
-    ) -> BackendStateResult<BackendStateHealth>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when the input violates this function's preconditions.
+    fn health(&self, handle: &BackendStateHandle) -> BackendStateResult<BackendStateHealth>;
 }
 
 /// Allocation request for an external quantum state.
@@ -1704,6 +1748,9 @@ pub struct BackendStateAllocationRequest {
 }
 
 impl BackendStateAllocationRequest {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A requested byte count would overflow or is otherwise invalid.
     pub fn new(
         owner: BackendResourceOwner,
         kind: BackendStateKind,
@@ -1727,13 +1774,15 @@ impl BackendStateAllocationRequest {
         })
     }
 
-    pub fn with_logical_qubit_ids(
-        mut self,
-        ids: Vec<u64>,
-    ) -> BackendStateResult<Self> {
-        if ids.len() > MAX_QUBIT_IDS
-            || (ids.len() as u64) > self.qubit_count
-        {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: too many logical qubit identifiers were supplied.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn with_logical_qubit_ids(mut self, ids: Vec<u64>) -> BackendStateResult<Self> {
+        if ids.len() > MAX_QUBIT_IDS || (ids.len() as u64) > self.qubit_count {
             return Err(BackendStateError::QubitIdLimitExceeded {
                 maximum: self.qubit_count as usize,
             });
@@ -1743,14 +1792,17 @@ impl BackendStateAllocationRequest {
         Ok(self)
     }
 
-    pub fn with_requested_bytes(
-        mut self,
-        bytes: u64,
-    ) -> BackendStateResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `checked_bytes` fails.
+    pub fn with_requested_bytes(mut self, bytes: u64) -> BackendStateResult<Self> {
         self.requested_bytes = Some(checked_bytes(bytes)?);
         Ok(self)
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `insert` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1770,6 +1822,9 @@ pub struct BackendStateOperationRequest {
 }
 
 impl BackendStateOperationRequest {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` or `validate_kind` fails.
     pub fn new(
         operation_id: impl Into<String>,
         payload_format: impl Into<String>,
@@ -1779,11 +1834,7 @@ impl BackendStateOperationRequest {
         let payload_format = payload_format.into();
         let payload = payload.into();
 
-        validate_identifier(
-            &operation_id,
-            "operation_id",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&operation_id, "operation_id", MAX_RESOURCE_ID_LENGTH)?;
 
         validate_kind(&payload_format)?;
 
@@ -1794,14 +1845,17 @@ impl BackendStateOperationRequest {
         })
     }
 
+    #[must_use]
     pub fn operation_id(&self) -> &str {
         &self.operation_id
     }
 
+    #[must_use]
     pub fn payload_format(&self) -> &str {
         &self.payload_format
     }
 
+    #[must_use]
     pub fn payload(&self) -> &[u8] {
         &self.payload
     }
@@ -1816,6 +1870,9 @@ pub struct BackendStateSnapshotRequest {
 }
 
 impl BackendStateSnapshotRequest {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_kind` fails.
     pub fn new(
         snapshot_id: BackendResourceId,
         format: impl Into<String>,
@@ -1831,22 +1888,23 @@ impl BackendStateSnapshotRequest {
         })
     }
 
-    pub fn snapshot_id(&self) -> &BackendResourceId {
+    #[must_use]
+    pub const fn snapshot_id(&self) -> &BackendResourceId {
         &self.snapshot_id
     }
 
+    #[must_use]
     pub fn format(&self) -> &str {
         &self.format
     }
 
+    #[must_use]
     pub const fn include_provider_metadata(&self) -> bool {
         self.include_provider_metadata
     }
 
-    pub fn with_provider_metadata(
-        mut self,
-        include: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_provider_metadata(mut self, include: bool) -> Self {
         self.include_provider_metadata = include;
         self
     }
@@ -1876,10 +1934,8 @@ pub struct BackendStateHealth {
 }
 
 impl BackendStateHealth {
-    pub fn new(
-        status: BackendStateHealthStatus,
-        generation: BackendStateGeneration,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(status: BackendStateHealthStatus, generation: BackendStateGeneration) -> Self {
         Self {
             status,
             generation,
@@ -1888,26 +1944,20 @@ impl BackendStateHealth {
         }
     }
 
-    pub fn with_last_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> BackendStateResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] when `validate_identifier` fails.
+    pub fn with_last_operation(mut self, operation: impl Into<String>) -> BackendStateResult<Self> {
         let operation = operation.into();
 
-        validate_identifier(
-            &operation,
-            "last_operation",
-            MAX_RESOURCE_ID_LENGTH,
-        )?;
+        validate_identifier(&operation, "last_operation", MAX_RESOURCE_ID_LENGTH)?;
 
         self.last_operation = Some(operation);
         Ok(self)
     }
 
-    pub fn with_latency(
-        mut self,
-        latency: Duration,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_latency(mut self, latency: Duration) -> Self {
         self.observed_latency = Some(latency);
         self
     }
@@ -1961,6 +2011,14 @@ impl BackendStateResourceEstimate {
     /// `bytes_per_amplitude` should normally be 8 for complex f32 and 16 for
     /// complex f64, depending on the scalar abstraction selected by the
     /// surrounding memory layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A requested byte count would overflow or is otherwise invalid; or when `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn for_dense_state_vector(
         qubit_count: u64,
         bytes_per_amplitude: u64,
@@ -1986,6 +2044,14 @@ impl BackendStateResourceEstimate {
     }
 
     /// Estimates dense density-matrix storage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendStateError`] in these cases: A requested byte count would overflow or is otherwise invalid; or when `checked_shl` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn for_density_matrix(
         qubit_count: u64,
         bytes_per_element: u64,
@@ -2021,46 +2087,36 @@ impl BackendStateResourceEstimate {
 
 /// Returns the stable backend-state schema identifier.
 #[inline]
+#[must_use]
 pub const fn schema_id() -> &'static str {
     BACKEND_STATE_SCHEMA_ID
 }
 
 /// Returns the backend-state schema version.
 #[inline]
+#[must_use]
 pub const fn schema_version() -> u16 {
     BACKEND_STATE_SCHEMA_VERSION
 }
 
 /// Validates a backend-state resource identity without creating a resource.
+///
+/// # Errors
+///
+/// Returns a [`BackendStateError`] when `validate_identifier` fails.
 pub fn validate_resource_identity(
     provider_id: &str,
     backend_id: &str,
     device_id: &str,
     resource_id: &str,
 ) -> BackendStateResult<()> {
-    validate_identifier(
-        provider_id,
-        "provider_id",
-        MAX_IDENTIFIER_LENGTH,
-    )?;
+    validate_identifier(provider_id, "provider_id", MAX_IDENTIFIER_LENGTH)?;
 
-    validate_identifier(
-        backend_id,
-        "backend_id",
-        MAX_IDENTIFIER_LENGTH,
-    )?;
+    validate_identifier(backend_id, "backend_id", MAX_IDENTIFIER_LENGTH)?;
 
-    validate_identifier(
-        device_id,
-        "device_id",
-        MAX_IDENTIFIER_LENGTH,
-    )?;
+    validate_identifier(device_id, "device_id", MAX_IDENTIFIER_LENGTH)?;
 
-    validate_identifier(
-        resource_id,
-        "resource_id",
-        MAX_RESOURCE_ID_LENGTH,
-    )?;
+    validate_identifier(resource_id, "resource_id", MAX_RESOURCE_ID_LENGTH)?;
 
     Ok(())
 }
@@ -2074,19 +2130,13 @@ mod tests {
     use super::*;
 
     fn owner() -> BackendResourceOwner {
-        BackendResourceOwner::new(
-            "provider",
-            "backend",
-            "device",
-        )
-        .expect("valid owner")
+        BackendResourceOwner::new("provider", "backend", "device").expect("valid owner")
     }
 
     fn resource() -> BackendStateHandle {
         let descriptor = BackendStateDescriptor::new(
             owner(),
-            BackendResourceId::new("resource-1")
-                .expect("valid id"),
+            BackendResourceId::new("resource-1").expect("valid id"),
             BackendStateKind::StateVector,
             BackendStorageLocation::Qpu,
             BackendResourceOwnership::ProviderManaged,
@@ -2101,264 +2151,155 @@ mod tests {
     fn identifiers_reject_control_characters() {
         assert!(BackendResourceId::new("bad\nvalue").is_err());
 
-        assert!(
-            BackendResourceOwner::new(
-                "provider",
-                "backend",
-                "\0device",
-            )
-            .is_err()
-        );
+        assert!(BackendResourceOwner::new("provider", "backend", "\0device",).is_err());
     }
 
     #[test]
     fn custom_kinds_are_forward_compatible() {
-        let kind = BackendStateKind::from_str(
-            "future_continuous_variable",
-        )
-        .expect("valid kind");
+        let kind = BackendStateKind::from_str("future_continuous_variable").expect("valid kind");
 
-        assert_eq!(
-            kind.as_str(),
-            "future_continuous_variable"
-        );
+        assert_eq!(kind.as_str(), "future_continuous_variable");
 
-        assert!(
-            matches!(
-                kind,
-                BackendStateKind::Custom(_)
-            )
-        );
+        assert!(matches!(kind, BackendStateKind::Custom(_)));
     }
 
     #[test]
     fn metadata_is_deterministic() {
         let mut metadata = BackendStateMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("metadata");
+        metadata.insert("z", "last").expect("metadata");
 
-        metadata
-            .insert("a", "first")
-            .expect("metadata");
+        metadata.insert("a", "first").expect("metadata");
 
-        metadata
-            .insert("m", "middle")
-            .expect("metadata");
+        metadata.insert("m", "middle").expect("metadata");
 
-        let keys: Vec<&str> =
-            metadata.iter().map(|(key, _)| key).collect();
+        let keys: Vec<&str> = metadata.iter().map(|(key, _)| key).collect();
 
-        assert_eq!(
-            keys,
-            vec!["a", "m", "z"]
-        );
+        assert_eq!(keys, vec!["a", "m", "z"]);
     }
 
     #[test]
     fn metadata_replaces_existing_key() {
         let mut metadata = BackendStateMetadata::new();
 
-        metadata
-            .insert("mode", "old")
-            .expect("metadata");
+        metadata.insert("mode", "old").expect("metadata");
 
-        metadata
-            .insert("mode", "new")
-            .expect("metadata");
+        metadata.insert("mode", "new").expect("metadata");
 
-        assert_eq!(
-            metadata.get("mode"),
-            Some("new")
-        );
+        assert_eq!(metadata.get("mode"), Some("new"));
 
         assert_eq!(metadata.len(), 1);
     }
 
     #[test]
     fn lifecycle_cannot_resurrect_terminal_resource() {
-        let mut descriptor =
-            resource().descriptor().clone();
+        let mut descriptor = resource().descriptor().clone();
 
         descriptor
-            .transition_to(
-                BackendStateLifecycle::Allocated,
-            )
+            .transition_to(BackendStateLifecycle::Allocated)
             .expect("declared -> allocated");
 
         descriptor
-            .transition_to(
-                BackendStateLifecycle::Ready,
-            )
+            .transition_to(BackendStateLifecycle::Ready)
             .expect("allocated -> ready");
 
         descriptor
-            .transition_to(
-                BackendStateLifecycle::Releasing,
-            )
+            .transition_to(BackendStateLifecycle::Releasing)
             .expect("ready -> releasing");
 
         descriptor
-            .transition_to(
-                BackendStateLifecycle::Released,
-            )
+            .transition_to(BackendStateLifecycle::Released)
             .expect("releasing -> released");
 
-        assert!(
-            descriptor
-                .transition_to(
-                    BackendStateLifecycle::Ready
-                )
-                .is_err()
-        );
+        assert!(descriptor
+            .transition_to(BackendStateLifecycle::Ready)
+            .is_err());
     }
 
     #[test]
     fn generation_advances_on_dirty() {
-        let mut descriptor =
-            resource().descriptor().clone();
+        let mut descriptor = resource().descriptor().clone();
 
-        assert_eq!(
-            descriptor.generation(),
-            BackendStateGeneration::INITIAL
-        );
+        assert_eq!(descriptor.generation(), BackendStateGeneration::INITIAL);
 
-        descriptor
-            .mark_dirty()
-            .expect("mark dirty");
+        descriptor.mark_dirty().expect("mark dirty");
 
-        assert_eq!(
-            descriptor.generation().get(),
-            1
-        );
+        assert_eq!(descriptor.generation().get(), 1);
 
-        assert_eq!(
-            descriptor.lifecycle(),
-            BackendStateLifecycle::Dirty
-        );
+        assert_eq!(descriptor.lifecycle(), BackendStateLifecycle::Dirty);
     }
 
     #[test]
     fn synchronization_token_rejects_stale_generation() {
         let original = resource();
 
-        let token =
-            BackendStateSyncToken::new(&original);
+        let token = BackendStateSyncToken::new(&original);
 
-        let mut changed =
-            original.descriptor().clone();
+        let mut changed = original.descriptor().clone();
 
-        changed
-            .mark_dirty()
-            .expect("dirty");
+        changed.mark_dirty().expect("dirty");
 
-        let changed =
-            BackendStateHandle::new(changed);
+        let changed = BackendStateHandle::new(changed);
 
-        assert!(
-            token
-                .validate_against(&changed)
-                .is_err()
-        );
+        assert!(token.validate_against(&changed).is_err());
     }
 
     #[test]
     fn synchronization_token_accepts_same_resource_generation() {
         let handle = resource();
 
-        let token =
-            BackendStateSyncToken::new(&handle);
+        let token = BackendStateSyncToken::new(&handle);
 
-        assert!(
-            token.validate_against(&handle).is_ok()
-        );
+        assert!(token.validate_against(&handle).is_ok());
     }
 
     #[test]
     fn dense_state_estimate_is_checked() {
         let estimate =
-            BackendStateResourceEstimate::
-                for_dense_state_vector(
-                    10,
-                    16,
-                )
-                .expect("valid estimate");
+            BackendStateResourceEstimate::for_dense_state_vector(10, 16).expect("valid estimate");
 
-        assert_eq!(
-            estimate.minimum_bytes,
-            Some(16_384)
-        );
+        assert_eq!(estimate.minimum_bytes, Some(16_384));
     }
 
     #[test]
     fn density_matrix_estimate_is_checked() {
         let estimate =
-            BackendStateResourceEstimate::
-                for_density_matrix(
-                    4,
-                    16,
-                )
-                .expect("valid estimate");
+            BackendStateResourceEstimate::for_density_matrix(4, 16).expect("valid estimate");
 
-        assert_eq!(
-            estimate.minimum_bytes,
-            Some(4_096)
-        );
+        assert_eq!(estimate.minimum_bytes, Some(4_096));
     }
 
     #[test]
     fn snapshot_preserves_provenance() {
         let handle = resource();
 
-        let snapshot =
-            BackendStateSnapshot::new(
-                &handle,
-                BackendResourceId::new(
-                    "snapshot-1",
-                )
-                .expect("snapshot id"),
-                "zamani-backend-state-v1",
-            )
-            .expect("snapshot");
+        let snapshot = BackendStateSnapshot::new(
+            &handle,
+            BackendResourceId::new("snapshot-1").expect("snapshot id"),
+            "zamani-backend-state-v1",
+        )
+        .expect("snapshot");
 
-        assert_eq!(
-            snapshot.resource_id(),
-            handle.resource_id()
-        );
+        assert_eq!(snapshot.resource_id(), handle.resource_id());
 
-        assert_eq!(
-            snapshot.generation(),
-            handle.generation()
-        );
+        assert_eq!(snapshot.generation(), handle.generation());
 
-        assert_eq!(
-            snapshot.qubit_count(),
-            5
-        );
+        assert_eq!(snapshot.qubit_count(), 5);
     }
 
     #[test]
     fn transfer_captures_generation() {
         let source = resource();
 
-        let transfer =
-            BackendStateTransfer::new(
-                source.clone(),
-                BackendStateTransferTarget::
-                    Backend(source.clone()),
-                BackendStateSyncDirection::
-                    BackendToZamani,
-            );
-
-        assert_eq!(
-            transfer.expected_generation(),
-            source.generation()
+        let transfer = BackendStateTransfer::new(
+            source.clone(),
+            BackendStateTransferTarget::Backend(source.clone()),
+            BackendStateSyncDirection::BackendToZamani,
         );
 
-        assert!(
-            transfer.validate().is_ok()
-        );
+        assert_eq!(transfer.expected_generation(), source.generation());
+
+        assert!(transfer.validate().is_ok());
     }
 
     #[test]
@@ -2366,36 +2307,23 @@ mod tests {
         let first = resource();
         let second = first.clone();
 
-        assert!(
-            first.same_resource(&second)
-        );
+        assert!(first.same_resource(&second));
     }
 
     #[test]
     fn physical_qubit_resource_is_supported_without_state_vector_assumption() {
-        let descriptor =
-            BackendStateDescriptor::new(
-                owner(),
-                BackendResourceId::new(
-                    "qpu-allocation",
-                )
-                .expect("id"),
-                BackendStateKind::PhysicalQubits,
-                BackendStorageLocation::Qpu,
-                BackendResourceOwnership::ProviderManaged,
-                1024,
-            )
-            .expect("descriptor");
+        let descriptor = BackendStateDescriptor::new(
+            owner(),
+            BackendResourceId::new("qpu-allocation").expect("id"),
+            BackendStateKind::PhysicalQubits,
+            BackendStorageLocation::Qpu,
+            BackendResourceOwnership::ProviderManaged,
+            1024,
+        )
+        .expect("descriptor");
 
-        assert!(
-            !descriptor
-                .kind()
-                .is_mathematical_state()
-        );
+        assert!(!descriptor.kind().is_mathematical_state());
 
-        assert_eq!(
-            descriptor.qubit_count(),
-            1024
-        );
+        assert_eq!(descriptor.qubit_count(), 1024);
     }
 }

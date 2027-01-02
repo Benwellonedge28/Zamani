@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -211,21 +210,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::zur::config::{
-    ExecutionFallbackPolicy,
-    JitPolicy,
-    RuntimeConfig,
-};
+use crate::zur::config::{ExecutionFallbackPolicy, JitPolicy, RuntimeConfig};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::policy::{
-    ExecutionStrategyPreference,
-    RuntimePolicy,
-};
+use crate::zur::policy::{ExecutionStrategyPreference, RuntimePolicy};
 
 // =============================================================================
 // COMPONENT IDENTITY
@@ -257,9 +246,7 @@ const COMPONENT: &str = "zur.jit.engine";
 /// It does not establish that a domain is supported or executable.
 fn validate_domain_identifier(value: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(engine_error(
-            "domain identifier must not be empty",
-        ));
+        return Err(engine_error("domain identifier must not be empty"));
     }
 
     if value.trim() != value {
@@ -278,10 +265,7 @@ fn validate_domain_identifier(value: &str) -> ZurResult<()> {
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
             return Err(engine_error(
                 "domain identifier contains an invalid character",
@@ -302,9 +286,7 @@ fn validate_domain_identifier(value: &str) -> ZurResult<()> {
     }
 
     if count < 2 {
-        return Err(engine_error(
-            "domain identifier must contain a namespace",
-        ));
+        return Err(engine_error("domain identifier must contain a namespace"));
     }
 
     Ok(())
@@ -312,8 +294,7 @@ fn validate_domain_identifier(value: &str) -> ZurResult<()> {
 
 /// Creates a structured JIT engine configuration error.
 fn engine_error(message: impl Into<String>) -> ZurError {
-    ZurError::configuration(message)
-        .with_component(COMPONENT)
+    ZurError::configuration(message).with_component(COMPONENT)
 }
 
 /// Creates a structured JIT compatibility error.
@@ -325,11 +306,9 @@ fn compatibility_error(message: impl Into<String>) -> ZurError {
 
 /// Creates a structured JIT cancellation error.
 fn cancellation_error() -> ZurError {
-    ZurError::cancelled(
-        "JIT compilation was cancelled",
-    )
-    .with_component(COMPONENT)
-    .with_operation("compile")
+    ZurError::cancelled("JIT compilation was cancelled")
+        .with_component(COMPONENT)
+        .with_operation("compile")
 }
 
 // =============================================================================
@@ -404,9 +383,7 @@ impl JitCacheKey {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(engine_error(
-                "JIT cache key must not be empty",
-            ));
+            return Err(engine_error("JIT cache key must not be empty"));
         }
 
         if value.trim() != value {
@@ -472,20 +449,11 @@ pub struct JitCompilationRequest {
 }
 
 impl fmt::Debug for JitCompilationRequest {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("JitCompilationRequest")
-            .field(
-                "unit_identity",
-                &self.unit.stable_identity(),
-            )
-            .field(
-                "domain_identity",
-                &self.unit.domain_identity(),
-            )
+            .field("unit_identity", &self.unit.stable_identity())
+            .field("domain_identity", &self.unit.domain_identity())
             .field(
                 "compiler_contract_version",
                 &self.unit.compiler_contract_version(),
@@ -504,20 +472,14 @@ impl JitCompilationRequest {
         reason: JitCompilationReason,
     ) -> ZurResult<Self> {
         if unit.stable_identity().is_empty() {
-            return Err(engine_error(
-                "compiler unit identity must not be empty",
-            ));
+            return Err(engine_error("compiler unit identity must not be empty"));
         }
 
         if unit.compiler_contract_version().is_empty() {
-            return Err(engine_error(
-                "compiler contract version must not be empty",
-            ));
+            return Err(engine_error("compiler contract version must not be empty"));
         }
 
-        validate_domain_identifier(
-            unit.domain_identity(),
-        )?;
+        validate_domain_identifier(unit.domain_identity())?;
 
         Ok(Self {
             unit,
@@ -669,10 +631,7 @@ pub trait JitArtifactVerifier: Send + Sync {
 /// with the key, including when another compilation wins a race.
 pub trait JitCodeCache: Send + Sync {
     /// Looks up an artifact by its complete canonical identity.
-    fn get(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>>;
+    fn get(&self, key: &JitCacheKey) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>>;
 
     /// Atomically publishes an artifact if the key is not already present.
     ///
@@ -686,10 +645,7 @@ pub trait JitCodeCache: Send + Sync {
     /// Invalidates an artifact.
     ///
     /// Returns true when an entry was removed.
-    fn invalidate(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<bool>;
+    fn invalidate(&self, key: &JitCacheKey) -> ZurResult<bool>;
 }
 
 // =============================================================================
@@ -740,10 +696,7 @@ impl JitCancellation for NeverCancelled {
 /// cannot authorize fallback.
 pub trait ValidatedAotFallbackAuthority: Send + Sync {
     /// Validates whether the original request can use its AOT alternative.
-    fn authorize_aot_fallback(
-        &self,
-        request: &JitCompilationRequest,
-    ) -> ZurResult<()>;
+    fn authorize_aot_fallback(&self, request: &JitCompilationRequest) -> ZurResult<()>;
 }
 
 // =============================================================================
@@ -820,32 +773,23 @@ pub enum JitCompilationOutcome {
 }
 
 impl fmt::Debug for JitCompilationOutcome {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::AotPreferred => {
-                formatter.write_str("AotPreferred")
-            }
+            Self::AotPreferred => formatter.write_str("AotPreferred"),
 
-            Self::FallbackEligible { reason } => {
-                formatter
-                    .debug_struct("FallbackEligible")
-                    .field("reason", reason)
-                    .finish()
-            }
+            Self::FallbackEligible { reason } => formatter
+                .debug_struct("FallbackEligible")
+                .field("reason", reason)
+                .finish(),
 
             Self::Compiled {
                 artifact,
                 cache_status,
-            } => {
-                formatter
-                    .debug_struct("Compiled")
-                    .field("artifact", artifact)
-                    .field("cache_status", cache_status)
-                    .finish()
-            }
+            } => formatter
+                .debug_struct("Compiled")
+                .field("artifact", artifact)
+                .field("cache_status", cache_status)
+                .finish(),
         }
     }
 }
@@ -881,18 +825,12 @@ pub struct JitEngine {
 }
 
 impl fmt::Debug for JitEngine {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("JitEngine")
             .field("jit_policy", &self.jit_policy)
             .field("fallback_policy", &self.fallback_policy)
-            .field(
-                "execution_preference",
-                &self.execution_preference,
-            )
+            .field("execution_preference", &self.execution_preference)
             .finish_non_exhaustive()
     }
 }
@@ -939,9 +877,7 @@ impl JitEngine {
 
     /// Returns the configured execution preference.
     #[must_use]
-    pub const fn execution_preference(
-        &self,
-    ) -> ExecutionStrategyPreference {
+    pub const fn execution_preference(&self) -> ExecutionStrategyPreference {
         self.execution_preference
     }
 
@@ -979,9 +915,7 @@ impl JitEngine {
         &self,
         request: &JitCompilationRequest,
         cancellation: &dyn JitCancellation,
-        fallback_authority: Option<
-            &dyn ValidatedAotFallbackAuthority,
-        >,
+        fallback_authority: Option<&dyn ValidatedAotFallbackAuthority>,
     ) -> ZurResult<JitCompilationOutcome> {
         self.check_cancelled(cancellation)?;
 
@@ -989,9 +923,7 @@ impl JitEngine {
             self.execution_preference,
             ExecutionStrategyPreference::PreferAot
         ) {
-            return Ok(
-                JitCompilationOutcome::AotPreferred,
-            );
+            return Ok(JitCompilationOutcome::AotPreferred);
         }
 
         if matches!(self.jit_policy, JitPolicy::Disabled) {
@@ -1009,29 +941,19 @@ impl JitEngine {
         // CACHE LOOKUP
         // -----------------------------------------------------------------
 
-        if let Some(cached) = self.cache.get(
-            request.cache_key(),
-        )? {
+        if let Some(cached) = self.cache.get(request.cache_key())? {
             self.check_cancelled(cancellation)?;
 
-            self.validate_artifact_identity(
-                request,
-                cached.as_ref(),
-            )?;
+            self.validate_artifact_identity(request, cached.as_ref())?;
 
-            self.verifier.verify(
-                request,
-                cached.as_ref(),
-            )?;
+            self.verifier.verify(request, cached.as_ref())?;
 
             self.check_cancelled(cancellation)?;
 
-            return Ok(
-                JitCompilationOutcome::Compiled {
-                    artifact: cached,
-                    cache_status: JitCacheStatus::Hit,
-                },
-            );
+            return Ok(JitCompilationOutcome::Compiled {
+                artifact: cached,
+                cache_status: JitCacheStatus::Hit,
+            });
         }
 
         // -----------------------------------------------------------------
@@ -1040,10 +962,7 @@ impl JitEngine {
 
         self.check_cancelled(cancellation)?;
 
-        let compiled = match self.compiler.compile(
-            request,
-            cancellation,
-        ) {
+        let compiled = match self.compiler.compile(request, cancellation) {
             Ok(artifact) => artifact,
 
             Err(error) => {
@@ -1068,19 +987,13 @@ impl JitEngine {
         // ARTIFACT VALIDATION
         // -----------------------------------------------------------------
 
-        self.validate_artifact_identity(
-            request,
-            compiled.as_ref(),
-        )?;
+        self.validate_artifact_identity(request, compiled.as_ref())?;
 
         // -----------------------------------------------------------------
         // VERIFY BEFORE CACHE PUBLICATION
         // -----------------------------------------------------------------
 
-        self.verifier.verify(
-            request,
-            compiled.as_ref(),
-        )?;
+        self.verifier.verify(request, compiled.as_ref())?;
 
         self.check_cancelled(cancellation)?;
 
@@ -1088,32 +1001,22 @@ impl JitEngine {
         // ATOMIC CACHE PUBLICATION
         // -----------------------------------------------------------------
 
-        let canonical = self.cache.insert_if_absent(
-            request.cache_key(),
-            Arc::clone(&compiled),
-        )?;
+        let canonical = self
+            .cache
+            .insert_if_absent(request.cache_key(), Arc::clone(&compiled))?;
 
         self.check_cancelled(cancellation)?;
 
-        self.validate_artifact_identity(
-            request,
-            canonical.as_ref(),
-        )?;
+        self.validate_artifact_identity(request, canonical.as_ref())?;
 
         // Another compiler request may have published the canonical
         // artifact first. Therefore verify the actual returned object,
         // not merely the artifact produced by this compilation.
-        self.verifier.verify(
-            request,
-            canonical.as_ref(),
-        )?;
+        self.verifier.verify(request, canonical.as_ref())?;
 
         self.check_cancelled(cancellation)?;
 
-        let cache_status = if Arc::ptr_eq(
-            &compiled,
-            &canonical,
-        ) {
+        let cache_status = if Arc::ptr_eq(&compiled, &canonical) {
             JitCacheStatus::Compiled
         } else {
             JitCacheStatus::ConcurrentPublication
@@ -1131,10 +1034,7 @@ impl JitEngine {
     ///
     /// This operation does not imply that an already running execution
     /// has been terminated.
-    pub fn invalidate(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<bool> {
+    pub fn invalidate(&self, key: &JitCacheKey) -> ZurResult<bool> {
         self.cache.invalidate(key)
     }
 
@@ -1150,9 +1050,7 @@ impl JitEngine {
             ));
         }
 
-        if artifact.domain_identity()
-            != request.domain_identity()
-        {
+        if artifact.domain_identity() != request.domain_identity() {
             return Err(compatibility_error(
                 "compiled artifact domain does not match request",
             ));
@@ -1170,9 +1068,7 @@ impl JitEngine {
             ));
         }
 
-        if artifact.compiler_contract_version()
-            != request.unit.compiler_contract_version()
-        {
+        if artifact.compiler_contract_version() != request.unit.compiler_contract_version() {
             return Err(compatibility_error(
                 "compiled artifact compiler contract version mismatch",
             ));
@@ -1182,10 +1078,7 @@ impl JitEngine {
     }
 
     /// Performs a cooperative cancellation checkpoint.
-    fn check_cancelled(
-        &self,
-        cancellation: &dyn JitCancellation,
-    ) -> ZurResult<()> {
+    fn check_cancelled(&self, cancellation: &dyn JitCancellation) -> ZurResult<()> {
         if cancellation.is_cancelled() {
             return Err(cancellation_error());
         }
@@ -1207,39 +1100,27 @@ impl JitEngine {
         request: &JitCompilationRequest,
         reason: JitFallbackReason,
         original_error: Option<ZurError>,
-        authority: Option<
-            &dyn ValidatedAotFallbackAuthority,
-        >,
+        authority: Option<&dyn ValidatedAotFallbackAuthority>,
     ) -> ZurResult<JitCompilationOutcome> {
         if matches!(
             self.fallback_policy,
             ExecutionFallbackPolicy::ValidatedAlternativesOnly
         ) {
             if let Some(authority) = authority {
-                authority.authorize_aot_fallback(
-                    request,
-                )?;
+                authority.authorize_aot_fallback(request)?;
 
-                return Ok(
-                    JitCompilationOutcome::FallbackEligible {
-                        reason,
-                    },
-                );
+                return Ok(JitCompilationOutcome::FallbackEligible { reason });
             }
         }
 
         match original_error {
-            Some(error) => Err(error
-                .with_component(COMPONENT)
-                .with_operation("compile")),
+            Some(error) => Err(error.with_component(COMPONENT).with_operation("compile")),
 
-            None => Err(
-                ZurError::service_unavailable(
-                    "JIT is unavailable and no validated AOT fallback was authorized",
-                )
-                .with_component(COMPONENT)
-                .with_operation("select_execution_strategy"),
-            ),
+            None => Err(ZurError::service_unavailable(
+                "JIT is unavailable and no validated AOT fallback was authorized",
+            )
+            .with_component(COMPONENT)
+            .with_operation("select_execution_strategy")),
         }
     }
 }
@@ -1351,24 +1232,15 @@ mod tests {
 
     #[derive(Default)]
     struct TestCache {
-        entries: Mutex<
-            BTreeMap<
-                JitCacheKey,
-                Arc<dyn CompiledJitArtifact>,
-            >,
-        >,
+        entries: Mutex<BTreeMap<JitCacheKey, Arc<dyn CompiledJitArtifact>>>,
     }
 
     impl JitCodeCache for TestCache {
-        fn get(
-            &self,
-            key: &JitCacheKey,
-        ) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>> {
-            let entries = self.entries.lock().map_err(|_| {
-                ZurError::internal(
-                    "test cache lock poisoned",
-                )
-            })?;
+        fn get(&self, key: &JitCacheKey) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>> {
+            let entries = self
+                .entries
+                .lock()
+                .map_err(|_| ZurError::internal("test cache lock poisoned"))?;
 
             Ok(entries.get(key).cloned())
         }
@@ -1378,28 +1250,19 @@ mod tests {
             key: &JitCacheKey,
             artifact: Arc<dyn CompiledJitArtifact>,
         ) -> ZurResult<Arc<dyn CompiledJitArtifact>> {
-            let mut entries = self.entries.lock().map_err(|_| {
-                ZurError::internal(
-                    "test cache lock poisoned",
-                )
-            })?;
+            let mut entries = self
+                .entries
+                .lock()
+                .map_err(|_| ZurError::internal("test cache lock poisoned"))?;
 
-            Ok(Arc::clone(
-                entries
-                    .entry(key.clone())
-                    .or_insert(artifact),
-            ))
+            Ok(Arc::clone(entries.entry(key.clone()).or_insert(artifact)))
         }
 
-        fn invalidate(
-            &self,
-            key: &JitCacheKey,
-        ) -> ZurResult<bool> {
-            let mut entries = self.entries.lock().map_err(|_| {
-                ZurError::internal(
-                    "test cache lock poisoned",
-                )
-            })?;
+        fn invalidate(&self, key: &JitCacheKey) -> ZurResult<bool> {
+            let mut entries = self
+                .entries
+                .lock()
+                .map_err(|_| ZurError::internal("test cache lock poisoned"))?;
 
             Ok(entries.remove(key).is_some())
         }
@@ -1412,10 +1275,7 @@ mod tests {
     struct TestFallbackAuthority;
 
     impl ValidatedAotFallbackAuthority for TestFallbackAuthority {
-        fn authorize_aot_fallback(
-            &self,
-            _request: &JitCompilationRequest,
-        ) -> ZurResult<()> {
+        fn authorize_aot_fallback(&self, _request: &JitCompilationRequest) -> ZurResult<()> {
             Ok(())
         }
     }
@@ -1427,23 +1287,18 @@ mod tests {
     fn request() -> JitCompilationRequest {
         JitCompilationRequest::new(
             Arc::new(TestUnit),
-            JitCacheKey::new(
-                "test.compiler.v1.target.general.abi.v1",
-            )
-            .expect("valid test cache key"),
+            JitCacheKey::new("test.compiler.v1.target.general.abi.v1")
+                .expect("valid test cache key"),
             JitCompilationReason::Baseline,
         )
         .expect("valid test request")
     }
 
     fn engine() -> JitEngine {
-        let configuration = RuntimeConfig::default()
-            .with_jit_policy(JitPolicy::Allow);
+        let configuration = RuntimeConfig::default().with_jit_policy(JitPolicy::Allow);
 
-        let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferJit,
-            );
+        let policy =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferJit);
 
         JitEngine::new(
             &configuration,
@@ -1461,52 +1316,33 @@ mod tests {
 
     #[test]
     fn cache_key_rejects_empty_identity() {
-        assert!(
-            JitCacheKey::new("").is_err()
-        );
+        assert!(JitCacheKey::new("").is_err());
     }
 
     #[test]
     fn cache_key_rejects_surrounding_whitespace() {
-        assert!(
-            JitCacheKey::new(" test.key ").is_err()
-        );
+        assert!(JitCacheKey::new(" test.key ").is_err());
     }
 
     #[test]
     fn domain_identifier_requires_namespace() {
-        assert!(
-            validate_domain_identifier("classical.general").is_ok()
-        );
+        assert!(validate_domain_identifier("classical.general").is_ok());
 
-        assert!(
-            validate_domain_identifier("classical").is_err()
-        );
+        assert!(validate_domain_identifier("classical").is_err());
     }
 
     #[test]
     fn domain_identifier_is_open_ended() {
-        assert!(
-            validate_domain_identifier(
-                "future.photonic.computing"
-            )
-            .is_ok()
-        );
+        assert!(validate_domain_identifier("future.photonic.computing").is_ok());
 
-        assert!(
-            validate_domain_identifier(
-                "future.neuromorphic.computing"
-            )
-            .is_ok()
-        );
+        assert!(validate_domain_identifier("future.neuromorphic.computing").is_ok());
     }
 
     #[test]
     fn compilation_unit_requires_valid_domain() {
         let result = JitCompilationRequest::new(
             Arc::new(TestUnit),
-            JitCacheKey::new("test.key")
-                .expect("valid key"),
+            JitCacheKey::new("test.key").expect("valid key"),
             JitCompilationReason::Baseline,
         );
 
@@ -1517,11 +1353,7 @@ mod tests {
     fn successful_compilation_returns_verified_artifact() {
         let engine = engine();
 
-        let outcome = engine.compile(
-            &request(),
-            &NeverCancelled,
-            None,
-        );
+        let outcome = engine.compile(&request(), &NeverCancelled, None);
 
         assert!(matches!(
             outcome,
@@ -1534,13 +1366,10 @@ mod tests {
 
     #[test]
     fn second_compilation_uses_cache() {
-        let configuration = RuntimeConfig::default()
-            .with_jit_policy(JitPolicy::Allow);
+        let configuration = RuntimeConfig::default().with_jit_policy(JitPolicy::Allow);
 
-        let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferJit,
-            );
+        let policy =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferJit);
 
         let engine = JitEngine::new(
             &configuration,
@@ -1551,22 +1380,11 @@ mod tests {
         )
         .expect("valid engine");
 
-        let first = engine.compile(
-            &request(),
-            &NeverCancelled,
-            None,
-        );
+        let first = engine.compile(&request(), &NeverCancelled, None);
 
-        assert!(matches!(
-            first,
-            Ok(JitCompilationOutcome::Compiled { .. })
-        ));
+        assert!(matches!(first, Ok(JitCompilationOutcome::Compiled { .. })));
 
-        let second = engine.compile(
-            &request(),
-            &NeverCancelled,
-            None,
-        );
+        let second = engine.compile(&request(), &NeverCancelled, None);
 
         assert!(matches!(
             second,
@@ -1587,24 +1405,17 @@ mod tests {
             }
         }
 
-        let result = engine().compile(
-            &request(),
-            &Cancelled,
-            None,
-        );
+        let result = engine().compile(&request(), &Cancelled, None);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn aot_preference_does_not_invoke_jit() {
-        let configuration = RuntimeConfig::default()
-            .with_jit_policy(JitPolicy::Allow);
+        let configuration = RuntimeConfig::default().with_jit_policy(JitPolicy::Allow);
 
-        let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferAot,
-            );
+        let policy =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferAot);
 
         let engine = JitEngine::new(
             &configuration,
@@ -1615,26 +1426,17 @@ mod tests {
         )
         .expect("valid engine");
 
-        let result = engine.compile(
-            &request(),
-            &NeverCancelled,
-            None,
-        );
+        let result = engine.compile(&request(), &NeverCancelled, None);
 
-        assert!(matches!(
-            result,
-            Ok(JitCompilationOutcome::AotPreferred)
-        ));
+        assert!(matches!(result, Ok(JitCompilationOutcome::AotPreferred)));
     }
 
     #[test]
     fn disabled_jit_requires_validated_fallback() {
         let configuration = RuntimeConfig::default();
 
-        let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferJit,
-            );
+        let policy =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferJit);
 
         let engine = JitEngine::new(
             &configuration,
@@ -1645,19 +1447,11 @@ mod tests {
         )
         .expect("valid engine");
 
-        let denied = engine.compile(
-            &request(),
-            &NeverCancelled,
-            None,
-        );
+        let denied = engine.compile(&request(), &NeverCancelled, None);
 
         assert!(denied.is_err());
 
-        let permitted = engine.compile(
-            &request(),
-            &NeverCancelled,
-            Some(&TestFallbackAuthority),
-        );
+        let permitted = engine.compile(&request(), &NeverCancelled, Some(&TestFallbackAuthority));
 
         assert!(matches!(
             permitted,
@@ -1672,18 +1466,10 @@ mod tests {
         let engine = engine();
         let request = request();
 
-        let _ = engine.compile(
-            &request,
-            &NeverCancelled,
-            None,
-        );
+        let _ = engine.compile(&request, &NeverCancelled, None);
 
-        assert!(
-            engine.invalidate(request.cache_key()).unwrap()
-        );
+        assert!(engine.invalidate(request.cache_key()).unwrap());
 
-        assert!(
-            !engine.invalidate(request.cache_key()).unwrap()
-        );
+        assert!(!engine.invalidate(request.cache_key()).unwrap());
     }
 }

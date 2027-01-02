@@ -15,17 +15,23 @@
 //!
 //! This module translates the canonical resilience action:
 //!
-//!     ActionKind::Reoptimize
+//! ```text
+//! ActionKind::Reoptimize
+//! ```
 //!
 //! into a request to the authoritative quantum optimization subsystem.
 //!
 //! Resilience answers:
 //!
-//!     "WHEN should optimization be reconsidered?"
+//! ```text
+//! "WHEN should optimization be reconsidered?"
+//! ```
 //!
 //! Optimization answers:
 //!
-//!     "HOW should the canonical quantum program be transformed?"
+//! ```text
+//! "HOW should the canonical quantum program be transformed?"
+//! ```
 //!
 //! This module therefore MUST NOT implement optimization algorithms.
 //!
@@ -86,15 +92,21 @@
 //!
 //! All actual optimization remains owned by:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! Hardware capability information remains owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! Canonical quantum semantics remain owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Canonical fault semantics remain owned by the repository's ZQN/fault
 //! subsystem.
@@ -151,17 +163,19 @@
 //!
 //! Examples:
 //!
-//!     local fault
-//!         -> optimize affected region
+//! ```text
+//! local fault
+//!     -> optimize affected region
 //!
-//!     target capability change
-//!         -> optimize affected implementation
+//! target capability change
+//!     -> optimize affected implementation
 //!
-//!     major hardware migration
-//!         -> global target-aware optimization
+//! major hardware migration
+//!     -> global target-aware optimization
 //!
-//!     changed logical/QEC requirements
-//!         -> fault-tolerant reoptimization
+//! changed logical/QEC requirements
+//!     -> fault-tolerant reoptimization
+//! ```
 //!
 //! The choice is owned by the optimization subsystem and resilience policy.
 //!
@@ -171,28 +185,40 @@
 //!
 //! Adaptation:
 //!
-//!     crate::quantum::resilience::adaptation::adapter
+//! ```text
+//! crate::quantum::resilience::adaptation::adapter
+//! ```
 //!
 //! Actions:
 //!
-//!     crate::quantum::resilience::planning::action
+//! ```text
+//! crate::quantum::resilience::planning::action
+//! ```
 //!
 //! Errors:
 //!
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! Optimization:
 //!
-//!     crate::quantum::optimization
+//! ```text
+//! crate::quantum::optimization
+//! ```
 //!
 //! Canonical quantum IR:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Canonical qubit identity, when an optimization implementation actually
 //! requires a qubit identity:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This adapter does not require a qubit identifier itself because the
 //! optimization scope is already represented by the canonical resilience
@@ -205,19 +231,21 @@
 //!
 //! Reoptimization follows:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     Optimization candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! Optimization candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation MUST NOT mutate the committed execution artifact.
 //!
@@ -324,22 +352,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationCapabilities,
-    AdaptationOperation,
-    AdaptationRequest,
-    AdaptationResult,
-    AdaptationStatus,
-    AdapterId,
-    AdapterVersion,
+    AdaptationAdapter, AdaptationCandidate, AdaptationCapabilities, AdaptationOperation,
+    AdaptationRequest, AdaptationResult, AdaptationStatus, AdapterId, AdapterVersion,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::planning::action::ActionKind;
 
@@ -348,12 +365,10 @@ use crate::quantum::resilience::planning::action::ActionKind;
 // ============================================================================
 
 /// Stable semantic identifier for the resilience reoptimization adapter.
-pub const REOPTIMIZATION_ADAPTER_ID: &str =
-    "zamani.quantum.resilience.reoptimization";
+pub const REOPTIMIZATION_ADAPTER_ID: &str = "zamani.quantum.resilience.reoptimization";
 
 /// Semantic implementation version of the adapter.
-pub const REOPTIMIZATION_ADAPTER_VERSION: AdapterVersion =
-    AdapterVersion::new(1, 0, 0);
+pub const REOPTIMIZATION_ADAPTER_VERSION: AdapterVersion = AdapterVersion::new(1, 0, 0);
 
 /// Stable schema identifier for this adapter.
 pub const REOPTIMIZATION_ADAPTER_SCHEMA_ID: &str =
@@ -394,11 +409,15 @@ pub struct OptimizationCandidateId(String);
 
 impl OptimizationCandidateId {
     /// Creates a validated optimization-candidate identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidIdentifier,
             ));
         }
@@ -436,6 +455,10 @@ impl fmt::Display for OptimizationCandidateId {
 /// Hardware capabilities remain owned by `quantum::hardware` and are consumed
 /// by the concrete optimization implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReoptimizationCapabilities {
     /// Service supports non-mutating preflight.
     preflight: bool,
@@ -465,6 +488,10 @@ pub struct ReoptimizationCapabilities {
 impl ReoptimizationCapabilities {
     /// Creates service capabilities.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         preflight: bool,
         prepare: bool,
@@ -530,15 +557,7 @@ impl ReoptimizationCapabilities {
 
 impl Default for ReoptimizationCapabilities {
     fn default() -> Self {
-        Self::new(
-            true,
-            true,
-            true,
-            true,
-            true,
-            true,
-            false,
-        )
+        Self::new(true, true, true, true, true, true, false)
     }
 }
 
@@ -605,16 +624,18 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     fn capabilities(&self) -> ReoptimizationCapabilities;
 
     /// Validates whether reoptimization can begin without mutating state.
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Builds an immutable optimization candidate without committing it.
-    fn prepare(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<OptimizationCandidateId>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    fn prepare(&self, request: &AdaptationRequest) -> ResilienceResult<OptimizationCandidateId>;
 
     /// Commits a previously prepared candidate.
     ///
@@ -623,6 +644,10 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     /// The implementation MUST reject candidates whose target, semantic
     /// revision, execution generation, capability snapshot, or other
     /// optimization-relevant state has become stale.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &AdaptationRequest,
@@ -632,6 +657,10 @@ pub trait ReoptimizationService: Send + Sync + fmt::Debug {
     /// Performs adapter-local optimization verification.
     ///
     /// This does not replace final resilience semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -674,6 +703,10 @@ where
     O: ReoptimizationService,
 {
     /// Creates a reoptimization adapter around an authoritative optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(optimizer: Arc<O>) -> ResilienceResult<Self> {
         let id = AdapterId::new(REOPTIMIZATION_ADAPTER_ID)?;
 
@@ -681,6 +714,10 @@ where
     }
 
     /// Creates an adapter from an owned optimization service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_optimizer(optimizer: O) -> ResilienceResult<Self> {
         Self::new(Arc::new(optimizer))
     }
@@ -693,7 +730,7 @@ where
 
     /// Returns the shared optimization service handle.
     #[must_use]
-    pub fn optimizer_handle(&self) -> &Arc<O> {
+    pub const fn optimizer_handle(&self) -> &Arc<O> {
         &self.optimizer
     }
 
@@ -710,24 +747,19 @@ where
     }
 
     /// Validates that a request is specifically a reoptimization request.
-    fn validate_reoptimization_request(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_reoptimization_request(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         request.validate()?;
 
         if request.action_kind() != ActionKind::Reoptimize {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         let capabilities = self.optimizer.capabilities();
 
-        if request.deterministic_required()
-            && !capabilities.deterministic()
-        {
-            return Err(ResilienceError::new(
+        if request.deterministic_required() && !capabilities.deterministic() {
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -736,7 +768,7 @@ where
             || !capabilities.supports_prepare()
             || !capabilities.supports_commit()
         {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ReoptimizationFailed,
             ));
         }
@@ -752,27 +784,23 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<OptimizationCandidateId> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         if candidate.action() != ActionKind::Reoptimize {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::PlanStale,
-            ));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
-        if candidate.semantic_revision()
-            != request.semantic_revision()
-        {
-            return Err(ResilienceError::new(
+        if candidate.semantic_revision() != request.semantic_revision() {
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -809,16 +837,14 @@ where
 
         let candidate = self.make_candidate(request, candidate_id)?;
 
-        Ok(
-            AdaptationResult::new(
-                self.id.clone(),
-                ActionKind::Reoptimize,
-                AdaptationStatus::Prepared,
-                request.generation().clone(),
-                request.semantic_revision().clone(),
-            )
-            .with_candidate(candidate),
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reoptimize,
+            AdaptationStatus::Prepared,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate))
     }
 
     /// Commits a previously prepared optimization candidate.
@@ -829,35 +855,29 @@ where
     ) -> ResilienceResult<AdaptationResult> {
         self.validate_reoptimization_request(request)?;
 
-        let optimization_candidate =
-            self.validate_candidate(request, candidate)?;
+        let optimization_candidate = self.validate_candidate(request, candidate)?;
 
-        let committed =
-            self.optimizer.commit(request, &optimization_candidate)?;
+        let committed = self.optimizer.commit(request, &optimization_candidate)?;
 
         if !committed {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Reoptimize,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Reoptimize,
-                AdaptationStatus::CommittedPendingVerification,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reoptimize,
+            AdaptationStatus::CommittedPendingVerification,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 
     /// Performs optimization-service-local verification.
@@ -868,35 +888,29 @@ where
     ) -> ResilienceResult<AdaptationResult> {
         self.validate_reoptimization_request(request)?;
 
-        let optimization_candidate =
-            self.validate_candidate(request, candidate)?;
+        let optimization_candidate = self.validate_candidate(request, candidate)?;
 
-        let verified =
-            self.optimizer.verify(request, &optimization_candidate)?;
+        let verified = self.optimizer.verify(request, &optimization_candidate)?;
 
         if !verified {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Reoptimize,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Reoptimize,
-                AdaptationStatus::Committed,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Reoptimize,
+            AdaptationStatus::Committed,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 }
 
@@ -935,10 +949,7 @@ where
         &SUPPORTED_ACTIONS
     }
 
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         self.validate_reoptimization_request(request)?;
 
         self.optimizer.preflight(request)
@@ -953,20 +964,16 @@ where
             AdaptationOperation::Preflight => {
                 self.preflight(request)?;
 
-                Ok(
-                    AdaptationResult::new(
-                        self.id.clone(),
-                        ActionKind::Reoptimize,
-                        AdaptationStatus::Prepared,
-                        request.generation().clone(),
-                        request.semantic_revision().clone(),
-                    ),
-                )
+                Ok(AdaptationResult::new(
+                    self.id.clone(),
+                    ActionKind::Reoptimize,
+                    AdaptationStatus::Prepared,
+                    request.generation().clone(),
+                    request.semantic_revision().clone(),
+                ))
             }
 
-            AdaptationOperation::Prepare => {
-                self.prepare_reoptimization(request)
-            }
+            AdaptationOperation::Prepare => self.prepare_reoptimization(request),
 
             AdaptationOperation::Commit { candidate } => {
                 self.commit_reoptimization(request, candidate)
@@ -984,8 +991,7 @@ where
 // ============================================================================
 
 /// Thread-safe shared reoptimization adapter handle.
-pub type ReoptimizationAdapterHandle<O> =
-    Arc<ReoptimizationAdapter<O>>;
+pub type ReoptimizationAdapterHandle<O> = Arc<ReoptimizationAdapter<O>>;
 
 // ============================================================================
 // Tests
@@ -996,16 +1002,11 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::adaptation::adapter::{
-        AdaptationOperation,
-        AdaptationRequest,
-        ExecutionGeneration,
-        SemanticRevision,
+        AdaptationOperation, AdaptationRequest, ExecutionGeneration, SemanticRevision,
     };
 
     use crate::quantum::resilience::planning::action::{
-        ActionPayload,
-        ActionScope,
-        RecoveryAction,
+        ActionId, ActionReason, ActionScope, RecoveryAction,
     };
 
     /// Minimal deterministic optimization service used exclusively to test
@@ -1017,23 +1018,12 @@ mod tests {
 
     impl ReoptimizationService for TestOptimizationService {
         fn capabilities(&self) -> ReoptimizationCapabilities {
-            ReoptimizationCapabilities::new(
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-                false,
-            )
+            ReoptimizationCapabilities::new(true, true, true, true, true, true, false)
         }
 
-        fn preflight(
-            &self,
-            request: &AdaptationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::Reoptimize {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidArgument,
                 ));
             }
@@ -1045,9 +1035,7 @@ mod tests {
             &self,
             _request: &AdaptationRequest,
         ) -> ResilienceResult<OptimizationCandidateId> {
-            OptimizationCandidateId::new(
-                "test-optimization-candidate",
-            )
+            OptimizationCandidateId::new("test-optimization-candidate")
         }
 
         fn commit(
@@ -1055,10 +1043,7 @@ mod tests {
             _request: &AdaptationRequest,
             candidate: &OptimizationCandidateId,
         ) -> ResilienceResult<bool> {
-            Ok(
-                candidate.as_str()
-                    == "test-optimization-candidate",
-            )
+            Ok(candidate.as_str() == "test-optimization-candidate")
         }
 
         fn verify(
@@ -1066,99 +1051,68 @@ mod tests {
             _request: &AdaptationRequest,
             candidate: &OptimizationCandidateId,
         ) -> ResilienceResult<bool> {
-            Ok(
-                candidate.as_str()
-                    == "test-optimization-candidate",
-            )
+            Ok(candidate.as_str() == "test-optimization-candidate")
         }
     }
 
     fn reoptimization_request() -> AdaptationRequest {
-        let action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         AdaptationRequest::new(
             action,
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         )
     }
 
     #[test]
     fn adapter_supports_only_reoptimization() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
-        assert_eq!(
-            adapter.supported_actions(),
-            &[ActionKind::Reoptimize]
-        );
+        assert_eq!(adapter.supported_actions(), &[ActionKind::Reoptimize]);
     }
 
     #[test]
     fn preflight_delegates_to_optimization_service() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let request = reoptimization_request();
 
-        adapter
-            .preflight(&request)
-            .expect("preflight must succeed");
+        adapter.preflight(&request).expect("preflight must succeed");
     }
 
     #[test]
     fn prepare_does_not_claim_commit() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let request = reoptimization_request();
 
         let result = adapter
-            .execute(
-                &AdaptationOperation::Prepare,
-                &request,
-            )
+            .execute(&AdaptationOperation::Prepare, &request)
             .expect("prepare must succeed");
 
-        assert_eq!(
-            result.status(),
-            AdaptationStatus::Prepared
-        );
+        assert_eq!(result.status(), AdaptationStatus::Prepared);
 
         assert!(result.candidate().is_some());
     }
 
     #[test]
     fn commit_requires_matching_candidate() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let request = reoptimization_request();
 
         let prepared = adapter
-            .execute(
-                &AdaptationOperation::Prepare,
-                &request,
-            )
+            .execute(&AdaptationOperation::Prepare, &request)
             .expect("prepare must succeed");
 
         let candidate = prepared
@@ -1167,12 +1121,7 @@ mod tests {
             .expect("prepare must return a candidate");
 
         let committed = adapter
-            .execute(
-                &AdaptationOperation::Commit {
-                    candidate,
-                },
-                &request,
-            )
+            .execute(&AdaptationOperation::Commit { candidate }, &request)
             .expect("commit must succeed");
 
         assert_eq!(
@@ -1183,19 +1132,13 @@ mod tests {
 
     #[test]
     fn verification_completes_transaction() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let request = reoptimization_request();
 
         let prepared = adapter
-            .execute(
-                &AdaptationOperation::Prepare,
-                &request,
-            )
+            .execute(&AdaptationOperation::Prepare, &request)
             .expect("prepare must succeed");
 
         let candidate = prepared
@@ -1218,35 +1161,21 @@ mod tests {
         );
 
         let verified = adapter
-            .execute(
-                &AdaptationOperation::Verify {
-                    candidate,
-                },
-                &request,
-            )
+            .execute(&AdaptationOperation::Verify { candidate }, &request)
             .expect("verification must succeed");
 
-        assert_eq!(
-            verified.status(),
-            AdaptationStatus::Committed
-        );
+        assert_eq!(verified.status(), AdaptationStatus::Committed);
     }
 
     #[test]
     fn stale_generation_is_rejected() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let original = reoptimization_request();
 
         let prepared = adapter
-            .execute(
-                &AdaptationOperation::Prepare,
-                &original,
-            )
+            .execute(&AdaptationOperation::Prepare, &original)
             .expect("prepare must succeed");
 
         let candidate = prepared
@@ -1254,51 +1183,38 @@ mod tests {
             .cloned()
             .expect("prepare must return candidate");
 
-        let stale_action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let stale_action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let stale_request = AdaptationRequest::new(
             stale_action,
-            ExecutionGeneration::new("generation-2")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-2").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         );
 
-        let result = adapter.execute(
-            &AdaptationOperation::Commit { candidate },
-            &stale_request,
-        );
+        let result = adapter.execute(&AdaptationOperation::Commit { candidate }, &stale_request);
 
         assert!(result.is_err());
 
         assert_eq!(
-            result
-                .expect_err("stale generation must fail")
-                .code(),
+            result.expect_err("stale generation must fail").code(),
             ResilienceErrorCode::PlanStale
         );
     }
 
     #[test]
     fn stale_semantic_revision_is_rejected() {
-        let adapter =
-            ReoptimizationAdapter::from_optimizer(
-                TestOptimizationService,
-            )
+        let adapter = ReoptimizationAdapter::from_optimizer(TestOptimizationService)
             .expect("adapter construction must succeed");
 
         let original = reoptimization_request();
 
         let prepared = adapter
-            .execute(
-                &AdaptationOperation::Prepare,
-                &original,
-            )
+            .execute(&AdaptationOperation::Prepare, &original)
             .expect("prepare must succeed");
 
         let candidate = prepared
@@ -1306,25 +1222,20 @@ mod tests {
             .cloned()
             .expect("prepare must return candidate");
 
-        let stale_action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let stale_action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let stale_request = AdaptationRequest::new(
             stale_action,
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-2")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-2").expect("test semantic revision must be valid"),
         );
 
-        let result = adapter.execute(
-            &AdaptationOperation::Commit { candidate },
-            &stale_request,
-        );
+        let result = adapter.execute(&AdaptationOperation::Commit { candidate }, &stale_request);
 
         assert!(result.is_err());
 

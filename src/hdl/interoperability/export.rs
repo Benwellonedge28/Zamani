@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -95,7 +94,7 @@ pub enum HdlSourceFormat {
     Zamani,
     /// IEEE Verilog source.
     Verilog,
-    /// IEEE SystemVerilog source.
+    /// IEEE `SystemVerilog` source.
     SystemVerilog,
     /// IEEE VHDL source.
     Vhdl,
@@ -108,6 +107,10 @@ impl HdlSourceFormat {
     ///
     /// Empty identifiers and identifiers containing only whitespace are
     /// rejected. The identifier is otherwise preserved exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: an external format identifier is empty or whitespace-only.
     pub fn other(name: impl Into<String>) -> Result<Self, ExportError> {
         let name = name.into();
 
@@ -174,7 +177,11 @@ impl ExportConfig {
     /// translated output can be either larger or smaller than its input.
     /// Consequently, the configuration is accepted without imposing such
     /// a restriction.
-    pub fn validate(&self) -> Result<(), ExportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), ExportError> {
         Ok(())
     }
 }
@@ -419,6 +426,10 @@ pub trait HdlExportBackend {
     ///
     /// The implementation must return an error for unsupported constructs
     /// rather than silently altering their meaning.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     fn export_canonical(
         &self,
         canonical_input: &[u8],
@@ -460,8 +471,7 @@ pub fn export_with_backend<B: HdlExportBackend, W: Write>(
         });
     }
 
-    let mut report =
-        backend.export_canonical(canonical_input, config, writer)?;
+    let mut report = backend.export_canonical(canonical_input, config, writer)?;
 
     if let Some(budget) = config.max_output_bytes {
         if report.bytes_written > budget {
@@ -531,10 +541,7 @@ mod tests {
         )
         .expect_err("translation must require an implementation");
 
-        assert!(matches!(
-            error,
-            ExportError::UnsupportedTranslation { .. }
-        ));
+        assert!(matches!(error, ExportError::UnsupportedTranslation { .. }));
         assert!(output.is_empty());
     }
 
@@ -596,8 +603,7 @@ mod tests {
     fn external_format_identifiers_are_validated() {
         assert!(HdlSourceFormat::other(" ").is_err());
 
-        let format =
-            HdlSourceFormat::other("vendor.example.rtl.v2").expect("valid ID");
+        let format = HdlSourceFormat::other("vendor.example.rtl.v2").expect("valid ID");
 
         assert_eq!(format.as_str(), "vendor.example.rtl.v2");
     }

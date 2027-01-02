@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -109,25 +108,13 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirInstanceId,
-    HdlirModuleId,
-    HdlirNetId,
-    HdlirPortId,
-};
+use crate::hdl::hdlir::ids::{HdlirInstanceId, HdlirModuleId, HdlirNetId, HdlirPortId};
 use crate::hdl::hdlir::ir::connectivity::{
-    HdlirConnection,
-    HdlirConnectionKind,
-    HdlirDriverPolicy,
-    HdlirEndpoint,
+    HdlirConnection, HdlirConnectionKind, HdlirDriverPolicy, HdlirEndpoint,
 };
 use crate::hdl::hdlir::ir::design::HdlirDesign;
-use crate::hdl::hdlir::ir::module::{HdlirModule, HdlirModuleParameter};
-use crate::hdl::hdlir::ir::ports::{
-    HdlirPort,
-    HdlirPortDirection,
-    HdlirPortList,
-};
+use crate::hdl::hdlir::ir::module::HdlirModule;
+use crate::hdl::hdlir::ir::ports::{HdlirPort, HdlirPortDirection, HdlirPortList};
 
 /// A validated logical instance name.
 ///
@@ -233,6 +220,10 @@ pub struct StructuralInstance {
 
 impl StructuralInstance {
     /// Construct an instance referencing a canonical module identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the arguments are invalid.
     pub fn new(
         id: HdlirInstanceId,
         name: impl Into<String>,
@@ -254,7 +245,7 @@ impl StructuralInstance {
 
     /// Return the logical instance name.
     #[must_use]
-    pub fn name(&self) -> &StructuralInstanceName {
+    pub const fn name(&self) -> &StructuralInstanceName {
         &self.name
     }
 
@@ -266,9 +257,7 @@ impl StructuralInstance {
 
     /// Return parameter bindings in deterministic name order.
     #[must_use]
-    pub fn parameters(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&str, &StructuralParameterBinding)> {
+    pub fn parameters(&self) -> impl ExactSizeIterator<Item = (&str, &StructuralParameterBinding)> {
         self.parameters
             .iter()
             .map(|(name, binding)| (name.as_str(), binding))
@@ -285,10 +274,7 @@ impl StructuralInstance {
     /// # Errors
     ///
     /// Returns an error when the name is already bound.
-    pub fn bind_parameter(
-        &mut self,
-        binding: StructuralParameterBinding,
-    ) -> HdlirResult<()> {
+    pub fn bind_parameter(&mut self, binding: StructuralParameterBinding) -> HdlirResult<()> {
         let name = binding.name().to_owned();
 
         if self.parameters.contains_key(&name) {
@@ -453,10 +439,7 @@ impl StructuralPortBinding {
     ///
     /// Returns an error if the port is bidirectional and cannot be represented
     /// by this single-driver binding contract.
-    pub fn to_connection(
-        &self,
-        port: &HdlirPort,
-    ) -> HdlirResult<HdlirConnection> {
+    pub fn to_connection(&self, port: &HdlirPort) -> HdlirResult<HdlirConnection> {
         if port.id() != self.port_id {
             return Err(HdlirError::invalid_invariant(
                 "structural_port_binding.port_identity",
@@ -474,14 +457,8 @@ impl StructuralPortBinding {
         };
 
         let (drivers, sinks) = match port.direction() {
-            HdlirPortDirection::Input => (
-                vec![self.enclosing_endpoint],
-                vec![instance_endpoint],
-            ),
-            HdlirPortDirection::Output => (
-                vec![instance_endpoint],
-                vec![self.enclosing_endpoint],
-            ),
+            HdlirPortDirection::Input => (vec![self.enclosing_endpoint], vec![instance_endpoint]),
+            HdlirPortDirection::Output => (vec![instance_endpoint], vec![self.enclosing_endpoint]),
             HdlirPortDirection::InOut => {
                 return Err(HdlirError::invalid_input(
                     "structural_port_binding.direction",
@@ -531,13 +508,13 @@ impl StructuralDialect {
 
     /// Return the number of logical instances.
     #[must_use]
-    pub fn instance_count(&self) -> usize {
+    pub const fn instance_count(&self) -> usize {
         self.instances.len()
     }
 
     /// Return whether there are no registered instances.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.instances.is_empty()
     }
 
@@ -598,15 +575,13 @@ impl StructuralDialect {
 
     /// Return the number of explicit instance-port bindings.
     #[must_use]
-    pub fn binding_count(&self) -> usize {
+    pub const fn binding_count(&self) -> usize {
         self.bindings.len()
     }
 
     /// Iterate over bindings in insertion order.
     #[must_use]
-    pub fn bindings(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &StructuralPortBinding> {
+    pub fn bindings(&self) -> impl ExactSizeIterator<Item = &StructuralPortBinding> {
         self.bindings.iter()
     }
 
@@ -620,10 +595,7 @@ impl StructuralDialect {
     ///
     /// Returns an error if the instance is unknown, the port is already bound,
     /// or the connection identity is already used.
-    pub fn insert_binding(
-        &mut self,
-        binding: StructuralPortBinding,
-    ) -> HdlirResult<()> {
+    pub fn insert_binding(&mut self, binding: StructuralPortBinding) -> HdlirResult<()> {
         let instance_id = binding.instance_id();
         let port_id = binding.port_id();
         let connection_id = binding.connection_id();
@@ -694,13 +666,14 @@ impl StructuralDialect {
                 });
             }
 
-            let module = design.module(instance.module_id()).ok_or_else(|| {
-                HdlirError::MissingEntity {
-                    entity_kind: "structural instance module",
-                    identity: instance.module_id().to_string(),
-                    scope: Some(format!("instance `{}`", instance.name())),
-                }
-            })?;
+            let module =
+                design
+                    .module(instance.module_id())
+                    .ok_or_else(|| HdlirError::MissingEntity {
+                        entity_kind: "structural instance module",
+                        identity: instance.module_id().to_string(),
+                        scope: Some(format!("instance `{}`", instance.name())),
+                    })?;
 
             instance.validate_parameters(module)?;
         }
@@ -725,21 +698,22 @@ impl StructuralDialect {
                 });
             }
 
-            let instance = self.instance(binding.instance_id()).ok_or_else(|| {
-                HdlirError::MissingEntity {
-                    entity_kind: "structural instance",
-                    identity: binding.instance_id().to_string(),
-                    scope: Some("structural port binding".to_owned()),
-                }
-            })?;
+            let instance =
+                self.instance(binding.instance_id())
+                    .ok_or_else(|| HdlirError::MissingEntity {
+                        entity_kind: "structural instance",
+                        identity: binding.instance_id().to_string(),
+                        scope: Some("structural port binding".to_owned()),
+                    })?;
 
-            let module = design.module(instance.module_id()).ok_or_else(|| {
-                HdlirError::MissingEntity {
-                    entity_kind: "structural instance module",
-                    identity: instance.module_id().to_string(),
-                    scope: Some(format!("instance `{}`", instance.name())),
-                }
-            })?;
+            let module =
+                design
+                    .module(instance.module_id())
+                    .ok_or_else(|| HdlirError::MissingEntity {
+                        entity_kind: "structural instance module",
+                        identity: instance.module_id().to_string(),
+                        scope: Some(format!("instance `{}`", instance.name())),
+                    })?;
 
             if !module.ports().contains(&binding.port_id()) {
                 return Err(HdlirError::MissingEntity {
@@ -772,20 +746,17 @@ impl StructuralDialect {
     ///
     /// Returns an error if a referenced port is missing or a binding cannot
     /// be represented by the single-driver connection contract.
-    pub fn to_connections(
-        &self,
-        ports: &HdlirPortList,
-    ) -> HdlirResult<Vec<HdlirConnection>> {
+    pub fn to_connections(&self, ports: &HdlirPortList) -> HdlirResult<Vec<HdlirConnection>> {
         let mut connections = Vec::with_capacity(self.bindings.len());
 
         for binding in &self.bindings {
-            let port = ports.get(binding.port_id()).ok_or_else(|| {
-                HdlirError::MissingEntity {
+            let port = ports
+                .get(binding.port_id())
+                .ok_or_else(|| HdlirError::MissingEntity {
                     entity_kind: "canonical HDLIR port definition",
                     identity: binding.port_id().to_string(),
                     scope: Some("structural dialect conversion".to_owned()),
-                }
-            })?;
+                })?;
 
             connections.push(binding.to_connection(port)?);
         }
@@ -816,8 +787,7 @@ mod tests {
     fn parameter_binding_rejects_empty_names() {
         // The identity value is irrelevant to name validation; no ID is
         // allocated or consumed by this test.
-        let value = crate::hdl::hdlir::ids::HdlirValueId::new(1)
-            .expect("nonzero HDLIR value ID");
+        let value = crate::hdl::hdlir::ids::HdlirValueId::new(1).expect("nonzero HDLIR value ID");
 
         assert!(StructuralParameterBinding::new("", value).is_err());
         assert!(StructuralParameterBinding::new(" ", value).is_err());
@@ -842,6 +812,9 @@ mod tests {
         let second = StructuralInstanceName::new("beta").expect("valid name");
 
         assert!(first < second);
-        assert_eq!(first, StructuralInstanceName::new("alpha").expect("valid name"));
+        assert_eq!(
+            first,
+            StructuralInstanceName::new("alpha").expect("valid name")
+        );
     }
 }

@@ -558,7 +558,7 @@ impl OrPattern {
     /// It can only reject invalid common-node classification when validation is
     /// explicitly requested through [`Self::from_node`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -566,12 +566,7 @@ impl OrPattern {
         right: NodeId,
     ) -> Self {
         Self {
-            node: Node::new(
-                id,
-                OR_PATTERN_NODE_KIND,
-                span,
-                metadata,
-            ),
+            node: Node::new(id, OR_PATTERN_NODE_KIND, span, metadata),
             left,
             right,
         }
@@ -582,19 +577,8 @@ impl OrPattern {
     /// This is the convenience constructor intended for parser/builders that
     /// have no additional source metadata to attach.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        left: NodeId,
-        right: NodeId,
-    ) -> Self {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            left,
-            right,
-        )
+    pub fn without_metadata(id: NodeId, span: Span, left: NodeId, right: NodeId) -> Self {
+        Self::new(id, span, NodeMetadata::default(), left, right)
     }
 
     /// Constructs an OR pattern from an already-created canonical node.
@@ -605,23 +589,14 @@ impl OrPattern {
     ///
     /// Returns [`OrPatternError::InvalidNodeKind`] if the supplied node is not
     /// classified as a generic native pattern.
-    #[must_use]
-    pub fn from_node(
-        node: Node,
-        left: NodeId,
-        right: NodeId,
-    ) -> OrPatternResult<Self> {
+    pub fn from_node(node: Node, left: NodeId, right: NodeId) -> OrPatternResult<Self> {
         if node.kind() != &OR_PATTERN_NODE_KIND {
             return Err(OrPatternError::InvalidNodeKind {
                 actual: node.kind_owned(),
             });
         }
 
-        Ok(Self {
-            node,
-            left,
-            right,
-        })
+        Ok(Self { node, left, right })
     }
 
     /// Returns the canonical AST node.
@@ -636,41 +611,41 @@ impl OrPattern {
     /// This exposes only the common AST node infrastructure. It does not expose
     /// child graph storage.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identifier.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span covering the complete OR pattern.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the node classification.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns common AST metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to common AST metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -696,7 +671,7 @@ impl OrPattern {
     /// new ID or validate its graph membership.
     #[must_use]
     #[inline]
-    pub fn replace_left(&mut self, left: NodeId) -> NodeId {
+    pub const fn replace_left(&mut self, left: NodeId) -> NodeId {
         core::mem::replace(&mut self.left, left)
     }
 
@@ -708,7 +683,7 @@ impl OrPattern {
     /// new ID or validate its graph membership.
     #[must_use]
     #[inline]
-    pub fn replace_right(&mut self, right: NodeId) -> NodeId {
+    pub const fn replace_right(&mut self, right: NodeId) -> NodeId {
         core::mem::replace(&mut self.right, right)
     }
 
@@ -846,8 +821,7 @@ impl core::fmt::Display for OrPatternError {
         match self {
             Self::InvalidNodeKind { actual } => write!(
                 formatter,
-                "invalid node kind for or pattern: expected {expected}, found {actual}",
-                expected = OR_PATTERN_NODE_KIND,
+                "invalid node kind for or pattern: expected {OR_PATTERN_NODE_KIND}, found {actual}",
             ),
         }
     }
@@ -859,6 +833,10 @@ impl std::error::Error for OrPatternError {}
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     #[test]
     fn schema_version_is_stable() {
         assert_eq!(OrPattern::schema_version(), 1);
@@ -866,10 +844,7 @@ mod tests {
 
     #[test]
     fn kind_name_is_stable() {
-        assert_eq!(
-            OrPattern::kind_name(),
-            "zamani:or-pattern"
-        );
+        assert_eq!(OrPattern::kind_name(), "zamani:or-pattern");
     }
 
     #[test]
@@ -887,10 +862,7 @@ mod tests {
 
     #[test]
     fn operator_spelling_is_pipe() {
-        assert_eq!(
-            OrPattern::operator_spelling(),
-            "|"
-        );
+        assert_eq!(OrPattern::operator_spelling(), "|");
     }
 
     #[test]
@@ -901,34 +873,21 @@ mod tests {
 
     #[test]
     fn constructor_preserves_child_order() {
-        let left = NodeId::new(1);
-        let right = NodeId::new(2);
+        let left = nid(1);
+        let right = nid(2);
 
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(3),
-            Span::default(),
-            left,
-            right,
-        );
+        let pattern = OrPattern::without_metadata(nid(3), Span::default(), left, right);
 
         assert_eq!(pattern.left(), left);
         assert_eq!(pattern.right(), right);
-        assert_eq!(
-            pattern.child_node_ids(),
-            [left, right]
-        );
+        assert_eq!(pattern.child_node_ids(), [left, right]);
     }
 
     #[test]
     fn constructor_preserves_node_identity() {
-        let id = NodeId::new(42);
+        let id = nid(42);
 
-        let pattern = OrPattern::without_metadata(
-            id,
-            Span::default(),
-            NodeId::new(1),
-            NodeId::new(2),
-        );
+        let pattern = OrPattern::without_metadata(id, Span::default(), nid(1), nid(2));
 
         assert_eq!(pattern.id(), id);
         assert_eq!(pattern.node().id(), id);
@@ -936,34 +895,21 @@ mod tests {
 
     #[test]
     fn identical_child_ids_are_structurally_allowed() {
-        let child = NodeId::new(7);
+        let child = nid(7);
 
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(8),
-            Span::default(),
-            child,
-            child,
-        );
+        let pattern = OrPattern::without_metadata(nid(8), Span::default(), child, child);
 
         assert!(pattern.has_identical_children());
         assert!(!pattern.has_distinct_children());
-        assert_eq!(
-            pattern.child_node_ids(),
-            [child, child]
-        );
+        assert_eq!(pattern.child_node_ids(), [child, child]);
     }
 
     #[test]
     fn distinct_child_ids_are_reported() {
-        let left = NodeId::new(10);
-        let right = NodeId::new(11);
+        let left = nid(10);
+        let right = nid(11);
 
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(12),
-            Span::default(),
-            left,
-            right,
-        );
+        let pattern = OrPattern::without_metadata(nid(12), Span::default(), left, right);
 
         assert!(!pattern.has_identical_children());
         assert!(pattern.has_distinct_children());
@@ -971,63 +917,37 @@ mod tests {
 
     #[test]
     fn expected_kind_predicate_is_true_for_constructed_node() {
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            NodeId::new(2),
-            NodeId::new(3),
-        );
+        let pattern = OrPattern::without_metadata(nid(1), Span::default(), nid(2), nid(3));
 
         assert!(pattern.has_expected_kind());
     }
 
     #[test]
     fn structural_validation_accepts_canonical_node() {
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            NodeId::new(2),
-            NodeId::new(3),
-        );
+        let pattern = OrPattern::without_metadata(nid(1), Span::default(), nid(2), nid(3));
 
         assert!(pattern.validate_structure().is_ok());
     }
 
     #[test]
     fn replace_left_returns_previous_id() {
-        let old_left = NodeId::new(1);
-        let new_left = NodeId::new(2);
+        let old_left = nid(1);
+        let new_left = nid(2);
 
-        let mut pattern = OrPattern::without_metadata(
-            NodeId::new(3),
-            Span::default(),
-            old_left,
-            NodeId::new(4),
-        );
+        let mut pattern = OrPattern::without_metadata(nid(3), Span::default(), old_left, nid(4));
 
-        assert_eq!(
-            pattern.replace_left(new_left),
-            old_left
-        );
+        assert_eq!(pattern.replace_left(new_left), old_left);
         assert_eq!(pattern.left(), new_left);
     }
 
     #[test]
     fn replace_right_returns_previous_id() {
-        let old_right = NodeId::new(1);
-        let new_right = NodeId::new(2);
+        let old_right = nid(1);
+        let new_right = nid(2);
 
-        let mut pattern = OrPattern::without_metadata(
-            NodeId::new(3),
-            Span::default(),
-            NodeId::new(4),
-            old_right,
-        );
+        let mut pattern = OrPattern::without_metadata(nid(3), Span::default(), nid(4), old_right);
 
-        assert_eq!(
-            pattern.replace_right(new_right),
-            old_right
-        );
+        assert_eq!(pattern.replace_right(new_right), old_right);
         assert_eq!(pattern.right(), new_right);
     }
 
@@ -1038,48 +958,28 @@ mod tests {
         // Graph validation owns resolution. This is important because AST
         // construction and graph assembly can legitimately occur in separate
         // phases.
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(100),
-            Span::default(),
-            NodeId::new(1_000_000),
-            NodeId::new(2_000_000),
-        );
+        let pattern =
+            OrPattern::without_metadata(nid(100), Span::default(), nid(1_000_000), nid(2_000_000));
 
-        assert_eq!(
-            pattern.child_node_ids(),
-            [NodeId::new(1_000_000), NodeId::new(2_000_000)]
-        );
+        assert_eq!(pattern.child_node_ids(), [nid(1_000_000), nid(2_000_000)]);
     }
 
     #[test]
     fn no_machine_specific_information_is_stored() {
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            NodeId::new(2),
-            NodeId::new(3),
-        );
+        let pattern = OrPattern::without_metadata(nid(1), Span::default(), nid(2), nid(3));
 
         // The only state specific to this node is source AST structure:
         // common node metadata and two child references.
-        assert_eq!(pattern.child_count(), 2);
+        assert_eq!(OrPattern::child_count(), 2);
         assert!(pattern.has_expected_kind());
     }
 
     #[test]
     fn ast_node_trait_exposes_common_node() {
-        let pattern = OrPattern::without_metadata(
-            NodeId::new(1),
-            Span::default(),
-            NodeId::new(2),
-            NodeId::new(3),
-        );
+        let pattern = OrPattern::without_metadata(nid(1), Span::default(), nid(2), nid(3));
 
         let ast_node: &dyn AstNode = &pattern;
 
-        assert_eq!(
-            ast_node.node().id(),
-            pattern.id()
-        );
+        assert_eq!(ast_node.node().id(), pattern.id());
     }
 }

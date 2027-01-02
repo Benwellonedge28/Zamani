@@ -24,7 +24,7 @@
 //! The intended architecture is:
 //!
 //! ```text
-//!                 quantum::ir::QuantumCircuit
+//!                 quantum::ir::GateCircuit
 //!                              │
 //!                              ▼
 //!                    logical_cost::evaluate
@@ -186,6 +186,7 @@
 use std::fmt;
 
 use crate::quantum::ir::{Gate, GateKind, QubitId};
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Public result type aliases
@@ -273,10 +274,7 @@ impl fmt::Display for LogicalCostError {
             }
 
             Self::InvalidWeight { field, value } => {
-                write!(
-                    formatter,
-                    "invalid logical-cost weight `{field}`: {value}"
-                )
+                write!(formatter, "invalid logical-cost weight `{field}`: {value}")
             }
 
             Self::ResourceLimitExceeded {
@@ -412,6 +410,10 @@ impl LogicalCostWeights {
     ///
     /// Zero is valid for any weight because some users intentionally want to
     /// ignore a resource category.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when validation finds a violated invariant.
     pub const fn validate(&self) -> LogicalCostResult<()> {
         // `u128` weights have no invalid numerical values by themselves.
         //
@@ -433,7 +435,7 @@ impl LogicalCostWeights {
 ///
 /// These limits protect an individual logical-cost calculation from consuming
 /// excessive evaluator memory.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct LogicalCostLimits {
     /// Maximum number of qubit-depth slots the evaluator may allocate.
     ///
@@ -444,15 +446,6 @@ pub struct LogicalCostLimits {
     ///
     /// `None` means no evaluator-specific limit.
     pub max_tracked_qubits: Option<u128>,
-}
-
-impl Default for LogicalCostLimits {
-    fn default() -> Self {
-        Self {
-            max_depth_slots: None,
-            max_tracked_qubits: None,
-        }
-    }
 }
 
 impl LogicalCostLimits {
@@ -625,9 +618,7 @@ impl LogicalResourceVector {
     /// 4. total operations;
     /// 5. logical width.
     #[must_use]
-    pub const fn comparison_key(
-        &self,
-    ) -> (u128, u128, u128, u128, u128) {
+    pub const fn comparison_key(&self) -> (u128, u128, u128, u128, u128) {
         (
             self.t_count,
             self.two_qubit_operations,
@@ -672,39 +663,25 @@ pub struct LogicalCostDelta {
 
 impl LogicalCostDelta {
     /// Calculates the signed delta `after - before`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `signed_delta` fails.
     pub fn between(
         before: &LogicalResourceVector,
         after: &LogicalResourceVector,
     ) -> LogicalCostResult<Self> {
         Ok(Self {
-            operations: signed_delta(
-                before.operations,
-                after.operations,
-            )?,
+            operations: signed_delta(before.operations, after.operations)?,
             two_qubit_operations: signed_delta(
                 before.two_qubit_operations,
                 after.two_qubit_operations,
             )?,
-            t_count: signed_delta(
-                before.t_count,
-                after.t_count,
-            )?,
-            t_depth: signed_delta(
-                before.t_depth,
-                after.t_depth,
-            )?,
-            logical_depth: signed_delta(
-                before.logical_depth,
-                after.logical_depth,
-            )?,
-            logical_width: signed_delta(
-                before.peak_logical_width,
-                after.peak_logical_width,
-            )?,
-            weighted_cost: signed_delta(
-                before.weighted_cost,
-                after.weighted_cost,
-            )?,
+            t_count: signed_delta(before.t_count, after.t_count)?,
+            t_depth: signed_delta(before.t_depth, after.t_depth)?,
+            logical_depth: signed_delta(before.logical_depth, after.logical_depth)?,
+            logical_width: signed_delta(before.peak_logical_width, after.peak_logical_width)?,
+            weighted_cost: signed_delta(before.weighted_cost, after.weighted_cost)?,
         })
     }
 
@@ -789,9 +766,7 @@ impl LogicalCostReport {
 
     /// Returns a compact comparison key.
     #[must_use]
-    pub const fn comparison_key(
-        &self,
-    ) -> (u128, u128, u128, u128, u128) {
+    pub const fn comparison_key(&self) -> (u128, u128, u128, u128, u128) {
         self.resources.comparison_key()
     }
 }
@@ -835,9 +810,11 @@ impl LogicalCostEvaluator {
     }
 
     /// Creates an evaluator with custom weights.
-    pub fn with_weights(
-        weights: LogicalCostWeights,
-    ) -> LogicalCostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `validate` fails.
+    pub fn with_weights(weights: LogicalCostWeights) -> LogicalCostResult<Self> {
         weights.validate()?;
 
         Ok(Self {
@@ -848,6 +825,10 @@ impl LogicalCostEvaluator {
     }
 
     /// Returns an evaluator configured with custom weights and limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when `validate` fails.
     pub fn with_configuration(
         weights: LogicalCostWeights,
         limits: LogicalCostLimits,
@@ -885,20 +866,14 @@ impl LogicalCostEvaluator {
     /// Disabling depth analysis can significantly reduce memory consumption
     /// for enormous circuits when only aggregate counts are required.
     #[must_use]
-    pub const fn with_depth_analysis(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_depth_analysis(mut self, enabled: bool) -> Self {
         self.analyze_depth = enabled;
         self
     }
 
     /// Replaces the evaluator limits.
     #[must_use]
-    pub const fn with_limits(
-        mut self,
-        limits: LogicalCostLimits,
-    ) -> Self {
+    pub const fn with_limits(mut self, limits: LogicalCostLimits) -> Self {
         self.limits = limits;
         self
     }
@@ -908,10 +883,11 @@ impl LogicalCostEvaluator {
     /// This is the primary low-level integration API for the optimizer.
     ///
     /// The input slice is never modified.
-    pub fn evaluate_gates(
-        &self,
-        gates: &[Gate],
-    ) -> LogicalCostResult<LogicalCostReport> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] in these cases: an arithmetic operation overflowed the supported `u128` accounting domain; or when `validate_gate_operands`, `increment_operation_count`, `gate_cost` or `check_qubit_limit` fails.
+    pub fn evaluate_gates(&self, gates: &[Gate]) -> LogicalCostResult<LogicalCostReport> {
         let mut counts = LogicalGateCounts::default();
 
         let mut weighted_cost = 0u128;
@@ -919,55 +895,33 @@ impl LogicalCostEvaluator {
         let mut maximum_qubit_index = None::<u128>;
 
         for (operation_index, gate) in gates.iter().enumerate() {
-            self.validate_gate_operands(
-                operation_index,
-                gate,
-            )?;
+            self.validate_gate_operands(operation_index, gate)?;
 
-            let qubit_count =
-                gate.qubits().len();
+            let qubit_count = gate.qubits().len();
 
-            self.increment_operation_count(
-                &mut counts,
-                gate.kind(),
-            )?;
+            self.increment_operation_count(&mut counts, gate.kind())?;
 
-            if let Some(maximum) =
-                gate.qubits()
-                    .iter()
-                    .map(|qubit| qubit_index(*qubit))
-                    .max()
-            {
-                maximum_qubit_index = Some(
-                    maximum_qubit_index
-                        .map_or(maximum, |current| current.max(maximum)),
-                );
+            if let Some(maximum) = gate.qubits().iter().map(|qubit| qubit_index(*qubit)).max() {
+                maximum_qubit_index =
+                    Some(maximum_qubit_index.map_or(maximum, |current| current.max(maximum)));
             }
 
-            let gate_cost =
-                self.gate_cost(gate)?;
+            let gate_cost = self.gate_cost(gate)?;
 
-            weighted_cost = weighted_cost
-                .checked_add(gate_cost)
-                .ok_or(
-                    LogicalCostError::ArithmeticOverflow {
-                        calculation: "weighted logical cost",
-                    },
-                )?;
+            weighted_cost = weighted_cost.checked_add(gate_cost).ok_or(
+                LogicalCostError::ArithmeticOverflow {
+                    calculation: "weighted logical cost",
+                },
+            )?;
 
             let _ = qubit_count;
         }
 
-        let tracked_qubits = maximum_qubit_index
-            .map_or(0, |value| value.saturating_add(1));
+        let tracked_qubits = maximum_qubit_index.map_or(0, |value| value.saturating_add(1));
 
         self.check_qubit_limit(tracked_qubits)?;
 
-        let (
-            logical_depth,
-            t_depth,
-            peak_width,
-        ) = if self.analyze_depth {
+        let (logical_depth, t_depth, peak_width) = if self.analyze_depth {
             self.analyze_depths(gates)?
         } else {
             (0, 0, tracked_qubits)
@@ -1004,68 +958,58 @@ impl LogicalCostEvaluator {
     ///
     /// This method is intentionally implemented through the canonical circuit
     /// API rather than creating an optimization-specific circuit type.
-    pub fn evaluate_circuit(
-        &self,
-        circuit: &crate::quantum::ir::QuantumCircuit,
-    ) -> LogicalCostResult<LogicalCostReport> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
+    pub fn evaluate_circuit(&self, circuit: &GateCircuit) -> LogicalCostResult<LogicalCostReport> {
         let operations = circuit.operations();
 
         self.evaluate_gates(operations)
     }
 
     /// Calculates the delta between two circuit cost reports.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
     pub fn delta(
         &self,
         before: &LogicalCostReport,
         after: &LogicalCostReport,
     ) -> LogicalCostResult<LogicalCostDelta> {
-        LogicalCostDelta::between(
-            &before.resources,
-            &after.resources,
-        )
+        LogicalCostDelta::between(&before.resources, &after.resources)
     }
 
     // -------------------------------------------------------------------------
     // Gate classification
     // -------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn increment_operation_count(
         &self,
         counts: &mut LogicalGateCounts,
         kind: GateKind,
     ) -> LogicalCostResult<()> {
-        counts.operations =
-            checked_increment(
-                counts.operations,
-                "operation count",
-            )?;
+        counts.operations = checked_increment(counts.operations, "operation count")?;
 
         if kind.is_measurement() {
-            counts.measurements =
-                checked_increment(
-                    counts.measurements,
-                    "measurement count",
-                )?;
+            counts.measurements = checked_increment(counts.measurements, "measurement count")?;
 
             return Ok(());
         }
 
         if kind.is_reset() {
-            counts.resets =
-                checked_increment(
-                    counts.resets,
-                    "reset count",
-                )?;
+            counts.resets = checked_increment(counts.resets, "reset count")?;
 
             return Ok(());
         }
 
         if kind.is_barrier() {
-            counts.barriers =
-                checked_increment(
-                    counts.barriers,
-                    "barrier count",
-                )?;
+            counts.barriers = checked_increment(counts.barriers, "barrier count")?;
 
             return Ok(());
         }
@@ -1074,76 +1018,40 @@ impl LogicalCostEvaluator {
 
         match operand_count {
             crate::quantum::ir::gate::OperandCount::Exact(1) => {
-                counts.single_qubit =
-                    checked_increment(
-                        counts.single_qubit,
-                        "single-qubit count",
-                    )?;
+                counts.single_qubit = checked_increment(counts.single_qubit, "single-qubit count")?;
             }
 
             crate::quantum::ir::gate::OperandCount::Exact(2) => {
-                counts.two_qubit =
-                    checked_increment(
-                        counts.two_qubit,
-                        "two-qubit count",
-                    )?;
+                counts.two_qubit = checked_increment(counts.two_qubit, "two-qubit count")?;
             }
 
-            crate::quantum::ir::gate::OperandCount::Exact(_) |
-            crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
-                counts.multi_qubit =
-                    checked_increment(
-                        counts.multi_qubit,
-                        "multi-qubit count",
-                    )?;
+            crate::quantum::ir::gate::OperandCount::Exact(_)
+            | crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
+                counts.multi_qubit = checked_increment(counts.multi_qubit, "multi-qubit count")?;
             }
         }
 
         if kind.is_parameterized() {
-            counts.parameterized =
-                checked_increment(
-                    counts.parameterized,
-                    "parameterized count",
-                )?;
+            counts.parameterized = checked_increment(counts.parameterized, "parameterized count")?;
         }
 
         if kind.is_clifford() {
-            counts.clifford =
-                checked_increment(
-                    counts.clifford,
-                    "Clifford count",
-                )?;
+            counts.clifford = checked_increment(counts.clifford, "Clifford count")?;
         } else {
-            counts.non_clifford =
-                checked_increment(
-                    counts.non_clifford,
-                    "non-Clifford count",
-                )?;
+            counts.non_clifford = checked_increment(counts.non_clifford, "non-Clifford count")?;
         }
 
         match kind {
             GateKind::I => {
-                counts.identity =
-                    checked_increment(
-                        counts.identity,
-                        "identity count",
-                    )?;
+                counts.identity = checked_increment(counts.identity, "identity count")?;
             }
 
             GateKind::T => {
-                counts.t =
-                    checked_increment(
-                        counts.t,
-                        "T count",
-                    )?;
+                counts.t = checked_increment(counts.t, "T count")?;
             }
 
             GateKind::Tdg => {
-                counts.t_dagger =
-                    checked_increment(
-                        counts.t_dagger,
-                        "T-dagger count",
-                    )?;
+                counts.t_dagger = checked_increment(counts.t_dagger, "T-dagger count")?;
             }
 
             _ => {}
@@ -1155,26 +1063,23 @@ impl LogicalCostEvaluator {
         ) {
             if kind.is_clifford() {
                 counts.two_qubit_clifford =
-                    checked_increment(
-                        counts.two_qubit_clifford,
-                        "two-qubit Clifford count",
-                    )?;
+                    checked_increment(counts.two_qubit_clifford, "two-qubit Clifford count")?;
             } else {
-                counts.two_qubit_non_clifford =
-                    checked_increment(
-                        counts.two_qubit_non_clifford,
-                        "two-qubit non-Clifford count",
-                    )?;
+                counts.two_qubit_non_clifford = checked_increment(
+                    counts.two_qubit_non_clifford,
+                    "two-qubit non-Clifford count",
+                )?;
             }
         }
 
         Ok(())
     }
 
-    fn gate_cost(
-        &self,
-        gate: &Gate,
-    ) -> LogicalCostResult<u128> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    const fn gate_cost(&self, gate: &Gate) -> LogicalCostResult<u128> {
         let kind = gate.kind();
 
         let cost = match kind {
@@ -1190,51 +1095,47 @@ impl LogicalCostEvaluator {
 
             GateKind::Barrier => self.weights.barrier,
 
-            _ if kind.is_parameterized() => {
-                match kind.operand_count() {
-                    crate::quantum::ir::gate::OperandCount::Exact(1) => {
-                        self.weights.parameterized_single_qubit
-                    }
+            _ if kind.is_parameterized() => match kind.operand_count() {
+                crate::quantum::ir::gate::OperandCount::Exact(1) => {
+                    self.weights.parameterized_single_qubit
+                }
 
-                    crate::quantum::ir::gate::OperandCount::Exact(2) => {
-                        self.weights.parameterized_two_qubit
-                    }
+                crate::quantum::ir::gate::OperandCount::Exact(2) => {
+                    self.weights.parameterized_two_qubit
+                }
 
-                    crate::quantum::ir::gate::OperandCount::Exact(_) |
-                    crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
-                        self.weights.parameterized_multi_qubit
+                crate::quantum::ir::gate::OperandCount::Exact(_)
+                | crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
+                    self.weights.parameterized_multi_qubit
+                }
+            },
+
+            _ => match kind.operand_count() {
+                crate::quantum::ir::gate::OperandCount::Exact(1) => {
+                    if kind.is_clifford() {
+                        self.weights.single_qubit_clifford
+                    } else {
+                        self.weights.single_qubit_non_clifford
                     }
                 }
-            }
 
-            _ => {
-                match kind.operand_count() {
-                    crate::quantum::ir::gate::OperandCount::Exact(1) => {
-                        if kind.is_clifford() {
-                            self.weights.single_qubit_clifford
-                        } else {
-                            self.weights.single_qubit_non_clifford
-                        }
-                    }
-
-                    crate::quantum::ir::gate::OperandCount::Exact(2) => {
-                        if kind.is_clifford() {
-                            self.weights.two_qubit_clifford
-                        } else {
-                            self.weights.two_qubit_non_clifford
-                        }
-                    }
-
-                    crate::quantum::ir::gate::OperandCount::Exact(_) |
-                    crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
-                        if kind.is_clifford() {
-                            self.weights.multi_qubit_clifford
-                        } else {
-                            self.weights.multi_qubit_non_clifford
-                        }
+                crate::quantum::ir::gate::OperandCount::Exact(2) => {
+                    if kind.is_clifford() {
+                        self.weights.two_qubit_clifford
+                    } else {
+                        self.weights.two_qubit_non_clifford
                     }
                 }
-            }
+
+                crate::quantum::ir::gate::OperandCount::Exact(_)
+                | crate::quantum::ir::gate::OperandCount::AtLeast(_) => {
+                    if kind.is_clifford() {
+                        self.weights.multi_qubit_clifford
+                    } else {
+                        self.weights.multi_qubit_non_clifford
+                    }
+                }
+            },
         };
 
         Ok(cost)
@@ -1244,24 +1145,20 @@ impl LogicalCostEvaluator {
     // Validation
     // -------------------------------------------------------------------------
 
-    fn validate_gate_operands(
-        &self,
-        operation_index: usize,
-        gate: &Gate,
-    ) -> LogicalCostResult<()> {
-        let expected =
-            gate.kind().operand_count();
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_gate_operands(&self, operation_index: usize, gate: &Gate) -> LogicalCostResult<()> {
+        let expected = gate.kind().operand_count();
 
-        let actual =
-            gate.qubits().len();
+        let actual = gate.qubits().len();
 
         if !expected.accepts(actual) {
-            return Err(
-                LogicalCostError::InvalidGate {
-                    operation: operation_index,
-                    gate: gate.kind(),
-                },
-            );
+            return Err(LogicalCostError::InvalidGate {
+                operation: operation_index,
+                gate: gate.kind(),
+            });
         }
 
         for qubit in gate.qubits() {
@@ -1271,33 +1168,24 @@ impl LogicalCostEvaluator {
             // Keeping the validation in one place makes the boundary explicit
             // if the identifier representation evolves later.
             if index > usize::MAX as u128 {
-                return Err(
-                    LogicalCostError::InvalidQubit {
-                        operation: operation_index,
-                        qubit: format!("{qubit:?}"),
-                    },
-                );
+                return Err(LogicalCostError::InvalidQubit {
+                    operation: operation_index,
+                    qubit: format!("{qubit:?}"),
+                });
             }
         }
 
         Ok(())
     }
 
-    fn check_qubit_limit(
-        &self,
-        tracked_qubits: u128,
-    ) -> LogicalCostResult<()> {
-        if let Some(maximum) =
-            self.limits.max_tracked_qubits
-        {
+    const fn check_qubit_limit(&self, tracked_qubits: u128) -> LogicalCostResult<()> {
+        if let Some(maximum) = self.limits.max_tracked_qubits {
             if tracked_qubits > maximum {
-                return Err(
-                    LogicalCostError::ResourceLimitExceeded {
-                        resource: "tracked logical qubits",
-                        requested: tracked_qubits,
-                        maximum,
-                    },
-                );
+                return Err(LogicalCostError::ResourceLimitExceeded {
+                    resource: "tracked logical qubits",
+                    requested: tracked_qubits,
+                    maximum,
+                });
             }
         }
 
@@ -1308,10 +1196,7 @@ impl LogicalCostEvaluator {
     // Depth analysis
     // -------------------------------------------------------------------------
 
-    fn analyze_depths(
-        &self,
-        gates: &[Gate],
-    ) -> LogicalCostResult<(u128, u128, u128)> {
+    fn analyze_depths(&self, gates: &[Gate]) -> LogicalCostResult<(u128, u128, u128)> {
         if gates.is_empty() {
             return Ok((0, 0, 0));
         }
@@ -1326,42 +1211,32 @@ impl LogicalCostEvaluator {
         let tracked_qubits =
             maximum_qubit
                 .checked_add(1)
-                .ok_or(
-                    LogicalCostError::ArithmeticOverflow {
-                        calculation: "logical qubit width",
-                    },
-                )?;
+                .ok_or(LogicalCostError::ArithmeticOverflow {
+                    calculation: "logical qubit width",
+                })?;
 
         self.check_qubit_limit(tracked_qubits)?;
 
-        if let Some(maximum_slots) =
-            self.limits.max_depth_slots
-        {
+        if let Some(maximum_slots) = self.limits.max_depth_slots {
             let requested =
                 tracked_qubits
                     .checked_mul(2)
-                    .ok_or(
-                        LogicalCostError::ArithmeticOverflow {
-                            calculation: "depth-analysis storage",
-                        },
-                    )?;
+                    .ok_or(LogicalCostError::ArithmeticOverflow {
+                        calculation: "depth-analysis storage",
+                    })?;
 
             if requested > maximum_slots {
-                return Err(
-                    LogicalCostError::ResourceLimitExceeded {
-                        resource: "depth-analysis slots",
-                        requested,
-                        maximum: maximum_slots,
-                    },
-                );
+                return Err(LogicalCostError::ResourceLimitExceeded {
+                    resource: "depth-analysis slots",
+                    requested,
+                    maximum: maximum_slots,
+                });
             }
         }
 
-        let mut qubit_depth =
-            vec![0u128; checked_usize(tracked_qubits, "depth vector")?];
+        let mut qubit_depth = vec![0u128; checked_usize(tracked_qubits, "depth vector")?];
 
-        let mut qubit_t_depth =
-            vec![0u128; checked_usize(tracked_qubits, "T-depth vector")?];
+        let mut qubit_t_depth = vec![0u128; checked_usize(tracked_qubits, "T-depth vector")?];
 
         let mut logical_depth = 0u128;
         let mut t_depth = 0u128;
@@ -1374,87 +1249,52 @@ impl LogicalCostEvaluator {
             let mut operation_depth = 0u128;
 
             for qubit in gate.qubits() {
-                let index =
-                    checked_usize(
-                        qubit_index(*qubit),
-                        "qubit index",
-                    )?;
+                let index = checked_usize(qubit_index(*qubit), "qubit index")?;
 
-                operation_depth =
-                    operation_depth.max(
-                        qubit_depth[index],
-                    );
+                operation_depth = operation_depth.max(qubit_depth[index]);
             }
 
             let next_depth =
                 operation_depth
                     .checked_add(1)
-                    .ok_or(
-                        LogicalCostError::ArithmeticOverflow {
-                            calculation: "logical depth",
-                        },
-                    )?;
+                    .ok_or(LogicalCostError::ArithmeticOverflow {
+                        calculation: "logical depth",
+                    })?;
 
             for qubit in gate.qubits() {
-                let index =
-                    checked_usize(
-                        qubit_index(*qubit),
-                        "qubit index",
-                    )?;
+                let index = checked_usize(qubit_index(*qubit), "qubit index")?;
 
-                qubit_depth[index] =
-                    next_depth;
+                qubit_depth[index] = next_depth;
             }
 
-            logical_depth =
-                logical_depth.max(next_depth);
+            logical_depth = logical_depth.max(next_depth);
 
             if is_t_family(gate.kind()) {
                 let mut operation_t_depth = 0u128;
 
                 for qubit in gate.qubits() {
-                    let index =
-                        checked_usize(
-                            qubit_index(*qubit),
-                            "qubit index",
-                        )?;
+                    let index = checked_usize(qubit_index(*qubit), "qubit index")?;
 
-                    operation_t_depth =
-                        operation_t_depth.max(
-                            qubit_t_depth[index],
-                        );
+                    operation_t_depth = operation_t_depth.max(qubit_t_depth[index]);
                 }
 
-                let next_t_depth =
-                    operation_t_depth
-                        .checked_add(1)
-                        .ok_or(
-                            LogicalCostError::ArithmeticOverflow {
-                                calculation: "T depth",
-                            },
-                        )?;
+                let next_t_depth = operation_t_depth.checked_add(1).ok_or(
+                    LogicalCostError::ArithmeticOverflow {
+                        calculation: "T depth",
+                    },
+                )?;
 
                 for qubit in gate.qubits() {
-                    let index =
-                        checked_usize(
-                            qubit_index(*qubit),
-                            "qubit index",
-                        )?;
+                    let index = checked_usize(qubit_index(*qubit), "qubit index")?;
 
-                    qubit_t_depth[index] =
-                        next_t_depth;
+                    qubit_t_depth[index] = next_t_depth;
                 }
 
-                t_depth =
-                    t_depth.max(next_t_depth);
+                t_depth = t_depth.max(next_t_depth);
             }
         }
 
-        Ok((
-            logical_depth,
-            t_depth,
-            tracked_qubits,
-        ))
+        Ok((logical_depth, t_depth, tracked_qubits))
     }
 }
 
@@ -1465,28 +1305,35 @@ impl LogicalCostEvaluator {
 /// Evaluates logical cost using the standard model.
 ///
 /// This is the simplest public entry point.
-pub fn evaluate_logical_cost(
-    gates: &[Gate],
-) -> LogicalCostResult<LogicalCostReport> {
-    LogicalCostEvaluator::new()
-        .evaluate_gates(gates)
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
+pub fn evaluate_logical_cost(gates: &[Gate]) -> LogicalCostResult<LogicalCostReport> {
+    LogicalCostEvaluator::new().evaluate_gates(gates)
 }
 
-/// Evaluates logical cost for a canonical QuantumCircuit.
+/// Evaluates logical cost for a canonical `GateCircuit`.
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when the input violates this function's preconditions.
 pub fn evaluate_circuit_logical_cost(
-    circuit: &crate::quantum::ir::QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> LogicalCostResult<LogicalCostReport> {
-    LogicalCostEvaluator::new()
-        .evaluate_circuit(circuit)
+    LogicalCostEvaluator::new().evaluate_circuit(circuit)
 }
 
 /// Evaluates logical cost with caller-supplied weights.
+///
+/// # Errors
+///
+/// Returns a [`LogicalCostError`] when `with_weights` fails.
 pub fn evaluate_with_weights(
     gates: &[Gate],
     weights: LogicalCostWeights,
 ) -> LogicalCostResult<LogicalCostReport> {
-    LogicalCostEvaluator::with_weights(weights)?
-        .evaluate_gates(gates)
+    LogicalCostEvaluator::with_weights(weights)?.evaluate_gates(gates)
 }
 
 // =============================================================================
@@ -1505,88 +1352,52 @@ pub fn evaluate_with_weights(
 /// 4. lower total operation count;
 /// 5. lower peak width.
 #[must_use]
-pub fn is_logically_better(
-    before: &LogicalCostReport,
-    after: &LogicalCostReport,
-) -> bool {
-    after.comparison_key()
-        < before.comparison_key()
+pub fn is_logically_better(before: &LogicalCostReport, after: &LogicalCostReport) -> bool {
+    after.comparison_key() < before.comparison_key()
 }
 
 /// Returns whether two reports have exactly equal logical resources.
 #[must_use]
-pub fn equivalent_logical_cost(
-    left: &LogicalCostReport,
-    right: &LogicalCostReport,
-) -> bool {
-    left.resources == right.resources
-        && left.counts == right.counts
+pub fn equivalent_logical_cost(left: &LogicalCostReport, right: &LogicalCostReport) -> bool {
+    left.resources == right.resources && left.counts == right.counts
 }
 
 // =============================================================================
 // Internal arithmetic helpers
 // =============================================================================
 
-fn checked_increment(
-    value: u128,
-    calculation: &'static str,
-) -> LogicalCostResult<u128> {
+fn checked_increment(value: u128, calculation: &'static str) -> LogicalCostResult<u128> {
     value
         .checked_add(1)
-        .ok_or(
-            LogicalCostError::ArithmeticOverflow {
-                calculation,
-            },
-        )
+        .ok_or(LogicalCostError::ArithmeticOverflow { calculation })
 }
 
-fn checked_usize(
-    value: u128,
-    calculation: &'static str,
-) -> LogicalCostResult<usize> {
-    usize::try_from(value)
-        .map_err(|_| LogicalCostError::ArithmeticOverflow {
-            calculation,
-        })
+fn checked_usize(value: u128, calculation: &'static str) -> LogicalCostResult<usize> {
+    usize::try_from(value).map_err(|_| LogicalCostError::ArithmeticOverflow { calculation })
 }
 
-fn signed_delta(
-    before: u128,
-    after: u128,
-) -> LogicalCostResult<i128> {
+fn signed_delta(before: u128, after: u128) -> LogicalCostResult<i128> {
     if after >= before {
-        let difference =
-            after
-                .checked_sub(before)
-                .ok_or(
-                    LogicalCostError::ArithmeticOverflow {
-                        calculation: "positive resource delta",
-                    },
-                )?;
+        let difference = after
+            .checked_sub(before)
+            .ok_or(LogicalCostError::ArithmeticOverflow {
+                calculation: "positive resource delta",
+            })?;
 
-        i128::try_from(difference)
-            .map_err(|_| {
-                LogicalCostError::ArithmeticOverflow {
-                    calculation: "positive signed resource delta",
-                }
-            })
+        i128::try_from(difference).map_err(|_| LogicalCostError::ArithmeticOverflow {
+            calculation: "positive signed resource delta",
+        })
     } else {
-        let difference =
-            before
-                .checked_sub(after)
-                .ok_or(
-                    LogicalCostError::ArithmeticOverflow {
-                        calculation: "negative resource delta",
-                    },
-                )?;
+        let difference = before
+            .checked_sub(after)
+            .ok_or(LogicalCostError::ArithmeticOverflow {
+                calculation: "negative resource delta",
+            })?;
 
         let signed =
-            i128::try_from(difference)
-                .map_err(|_| {
-                    LogicalCostError::ArithmeticOverflow {
-                        calculation: "negative signed resource delta",
-                    }
-                })?;
+            i128::try_from(difference).map_err(|_| LogicalCostError::ArithmeticOverflow {
+                calculation: "negative signed resource delta",
+            })?;
 
         Ok(-signed)
     }
@@ -1596,17 +1407,14 @@ fn signed_delta(
 ///
 /// `QubitId` is intentionally opaque at the optimization boundary. Its
 /// canonical implementation exposes `index()`.
-fn qubit_index(qubit: QubitId) -> u128 {
+const fn qubit_index(qubit: QubitId) -> u128 {
     qubit.index() as u128
 }
 
 /// Returns whether a gate belongs to the Clifford+T non-Clifford family.
 #[must_use]
-fn is_t_family(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::T | GateKind::Tdg
-    )
+const fn is_t_family(kind: GateKind) -> bool {
+    matches!(kind, GateKind::T | GateKind::Tdg)
 }
 
 // =============================================================================
@@ -1617,43 +1425,21 @@ fn is_t_family(kind: GateKind) -> bool {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        GateKind,
-        QubitId,
-    };
+    use crate::quantum::ir::{Gate, GateKind, QubitId};
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
-            .expect("test qubit should be valid")
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
-        let operands =
-            qubits
-                .iter()
-                .copied()
-                .map(q)
-                .collect();
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
+        let operands = qubits.iter().copied().map(q).collect();
 
-        Gate::new(
-            kind,
-            operands,
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate should be valid")
+        Gate::new(kind, operands, Vec::new(), None, None).expect("test gate should be valid")
     }
 
     #[test]
     fn empty_circuit_has_zero_cost() {
-        let report =
-            evaluate_logical_cost(&[])
-                .expect("empty circuit should evaluate");
+        let report = evaluate_logical_cost(&[]).expect("empty circuit should evaluate");
 
         assert_eq!(report.counts.operations, 0);
         assert_eq!(report.resources.logical_depth, 0);
@@ -1669,9 +1455,7 @@ mod tests {
             gate(GateKind::Z, &[0]),
         ];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.counts.operations, 3);
         assert_eq!(report.counts.single_qubit, 3);
@@ -1688,9 +1472,7 @@ mod tests {
             gate(GateKind::H, &[2]),
         ];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.resources.logical_depth, 1);
         assert_eq!(report.resources.peak_logical_width, 3);
@@ -1704,22 +1486,16 @@ mod tests {
             gate(GateKind::H, &[0]),
         ];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.resources.logical_depth, 3);
     }
 
     #[test]
     fn two_qubit_gate_is_counted_separately() {
-        let gates = vec![
-            gate(GateKind::CX, &[0, 1]),
-        ];
+        let gates = vec![gate(GateKind::CX, &[0, 1])];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.counts.operations, 1);
         assert_eq!(report.counts.two_qubit, 1);
@@ -1736,9 +1512,7 @@ mod tests {
             gate(GateKind::T, &[0]),
         ];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.counts.t, 3);
         assert_eq!(report.counts.t_dagger, 0);
@@ -1752,14 +1526,9 @@ mod tests {
 
     #[test]
     fn t_and_t_dagger_are_both_counted() {
-        let gates = vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::Tdg, &[0]),
-        ];
+        let gates = vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])];
 
-        let report =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(report.counts.t, 1);
         assert_eq!(report.counts.t_dagger, 1);
@@ -1769,25 +1538,13 @@ mod tests {
 
     #[test]
     fn measurement_and_reset_are_not_clifford_gates() {
-        let measurement =
-            Gate::new(
-                GateKind::Measure,
-                vec![q(0)],
-                Vec::new(),
-                Some(0),
-                None,
-            )
+        let measurement = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
             .expect("measurement should be valid");
 
-        let reset =
-            gate(GateKind::Reset, &[0]);
+        let reset = gate(GateKind::Reset, &[0]);
 
         let report =
-            evaluate_logical_cost(&[
-                measurement,
-                reset,
-            ])
-            .expect("evaluation should succeed");
+            evaluate_logical_cost(&[measurement, reset]).expect("evaluation should succeed");
 
         assert_eq!(report.counts.operations, 2);
         assert_eq!(report.counts.measurements, 1);
@@ -1798,12 +1555,9 @@ mod tests {
 
     #[test]
     fn barrier_has_zero_default_cost() {
-        let barrier =
-            gate(GateKind::Barrier, &[0]);
+        let barrier = gate(GateKind::Barrier, &[0]);
 
-        let report =
-            evaluate_logical_cost(&[barrier])
-                .expect("evaluation should succeed");
+        let report = evaluate_logical_cost(&[barrier]).expect("evaluation should succeed");
 
         assert_eq!(report.counts.barriers, 1);
         assert_eq!(report.resources.weighted_cost, 0);
@@ -1811,28 +1565,17 @@ mod tests {
 
     #[test]
     fn custom_weights_are_applied() {
-        let mut weights =
-            LogicalCostWeights::standard();
+        let mut weights = LogicalCostWeights::standard();
 
         weights.t = 100;
         weights.two_qubit_clifford = 50;
 
-        let gates = vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ];
+        let gates = vec![gate(GateKind::T, &[0]), gate(GateKind::CX, &[0, 1])];
 
         let report =
-            evaluate_with_weights(
-                &gates,
-                weights,
-            )
-            .expect("custom weighting should succeed");
+            evaluate_with_weights(&gates, weights).expect("custom weighting should succeed");
 
-        assert_eq!(
-            report.resources.weighted_cost,
-            150
-        );
+        assert_eq!(report.resources.weighted_cost, 150);
     }
 
     #[test]
@@ -1844,83 +1587,47 @@ mod tests {
         ])
         .expect("before evaluation should succeed");
 
-        let after = evaluate_logical_cost(&[
-            gate(GateKind::S, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ])
-        .expect("after evaluation should succeed");
+        let after = evaluate_logical_cost(&[gate(GateKind::S, &[0]), gate(GateKind::CX, &[0, 1])])
+            .expect("after evaluation should succeed");
 
-        let delta =
-            LogicalCostDelta::between(
-                &before.resources,
-                &after.resources,
-            )
+        let delta = LogicalCostDelta::between(&before.resources, &after.resources)
             .expect("delta should succeed");
 
         assert!(delta.reduced_t_count());
-        assert!(delta.reduced_two_qubit_count() == false);
+        assert!(!delta.reduced_two_qubit_count());
     }
 
     #[test]
     fn logical_comparison_is_deterministic() {
-        let before = evaluate_logical_cost(&[
-            gate(GateKind::T, &[0]),
-            gate(GateKind::CX, &[0, 1]),
-        ])
-        .expect("before evaluation should succeed");
+        let before = evaluate_logical_cost(&[gate(GateKind::T, &[0]), gate(GateKind::CX, &[0, 1])])
+            .expect("before evaluation should succeed");
 
-        let after = evaluate_logical_cost(&[
-            gate(GateKind::CX, &[0, 1]),
-        ])
-        .expect("after evaluation should succeed");
+        let after = evaluate_logical_cost(&[gate(GateKind::CX, &[0, 1])])
+            .expect("after evaluation should succeed");
 
-        assert!(
-            is_logically_better(
-                &before,
-                &after
-            )
-        );
+        assert!(is_logically_better(&before, &after));
     }
 
     #[test]
     fn depth_analysis_can_be_disabled() {
-        let evaluator =
-            LogicalCostEvaluator::new()
-                .with_depth_analysis(false);
+        let evaluator = LogicalCostEvaluator::new().with_depth_analysis(false);
 
-        let report =
-            evaluator
-                .evaluate_gates(&[
-                    gate(GateKind::H, &[0]),
-                    gate(GateKind::H, &[0]),
-                ])
-                .expect("evaluation should succeed");
+        let report = evaluator
+            .evaluate_gates(&[gate(GateKind::H, &[0]), gate(GateKind::H, &[0])])
+            .expect("evaluation should succeed");
 
         assert!(!report.depth_analyzed);
-        assert_eq!(
-            report.resources.logical_depth,
-            0
-        );
-        assert_eq!(
-            report.counts.operations,
-            2
-        );
+        assert_eq!(report.resources.logical_depth, 0);
+        assert_eq!(report.counts.operations, 2);
     }
 
     #[test]
     fn unlimited_mode_is_default() {
-        let evaluator =
-            LogicalCostEvaluator::new();
+        let evaluator = LogicalCostEvaluator::new();
 
-        assert_eq!(
-            evaluator.limits().max_tracked_qubits,
-            None
-        );
+        assert_eq!(evaluator.limits().max_tracked_qubits, None);
 
-        assert_eq!(
-            evaluator.limits().max_depth_slots,
-            None
-        );
+        assert_eq!(evaluator.limits().max_depth_slots, None);
     }
 
     #[test]
@@ -1931,12 +1638,9 @@ mod tests {
             gate(GateKind::CX, &[0, 1]),
         ];
 
-        let original =
-            gates.clone();
+        let original = gates.clone();
 
-        let _ =
-            evaluate_logical_cost(&gates)
-                .expect("evaluation should succeed");
+        let _ = evaluate_logical_cost(&gates).expect("evaluation should succeed");
 
         assert_eq!(gates, original);
     }

@@ -102,6 +102,10 @@ impl PassId {
     ///
     /// Empty identifiers and identifiers containing control characters are
     /// rejected. No fixed identifier-length limit is imposed by this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> OptimizationResult<Self> {
         let value = value.into();
 
@@ -145,6 +149,10 @@ impl PassContext {
     /// Inserts or replaces an option.
     ///
     /// Option keys must not be empty or contain control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the new value is rejected.
     pub fn set_option(
         &mut self,
         key: impl Into<String>,
@@ -168,7 +176,7 @@ impl PassContext {
 
     /// Returns all options in deterministic key order.
     #[must_use]
-    pub fn options(&self) -> &BTreeMap<String, String> {
+    pub const fn options(&self) -> &BTreeMap<String, String> {
         &self.options
     }
 }
@@ -187,6 +195,10 @@ pub trait OptimizationTarget {
     ///
     /// This method must not silently repair invalid IR. Verification is
     /// observational and must not mutate the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when verification fails.
     fn verify(&self) -> Result<(), String>;
 }
 
@@ -216,7 +228,7 @@ impl PassOutcome {
 
     /// Constructs an outcome reporting a number of changes.
     #[must_use]
-    pub fn changed(changes: u64) -> Self {
+    pub const fn changed(changes: u64) -> Self {
         Self {
             changes,
             invalidated_analyses: BTreeSet::new(),
@@ -225,7 +237,7 @@ impl PassOutcome {
 
     /// Returns whether the pass reports any changes.
     #[must_use]
-    pub fn has_changes(&self) -> bool {
+    pub const fn has_changes(&self) -> bool {
         self.changes > 0
     }
 }
@@ -253,6 +265,10 @@ pub trait OptimizationPass: Send + Sync {
     fn description(&self) -> &str;
 
     /// Applies the pass to a canonical-IR adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when a pass fails.
     fn run(
         &self,
         target: &mut dyn OptimizationTarget,
@@ -282,10 +298,7 @@ impl OptimizationBudget {
 
     /// Constructs a budget with explicit invocation and change limits.
     #[must_use]
-    pub fn new(
-        max_pass_invocations: Option<u64>,
-        max_changes: Option<u64>,
-    ) -> Self {
+    pub const fn new(max_pass_invocations: Option<u64>, max_changes: Option<u64>) -> Self {
         Self {
             max_pass_invocations,
             max_changes,
@@ -349,7 +362,7 @@ pub struct OptimizationReport {
 impl OptimizationReport {
     /// Returns true when no pass reported a transformation.
     #[must_use]
-    pub fn is_unchanged(&self) -> bool {
+    pub const fn is_unchanged(&self) -> bool {
         self.total_changes == 0
     }
 }
@@ -437,7 +450,10 @@ impl fmt::Display for OptimizationError {
                 write!(f, "invalid optimization option key: {key:?}")
             }
             Self::InitialVerificationFailed { reason } => {
-                write!(f, "optimization target failed initial verification: {reason}")
+                write!(
+                    f,
+                    "optimization target failed initial verification: {reason}"
+                )
             }
             Self::PassFailed { pass_id, reason } => {
                 write!(f, "optimization pass {pass_id} failed: {reason}")
@@ -496,7 +512,7 @@ impl PassManager {
 
     /// Returns the manager configuration.
     #[must_use]
-    pub fn config(&self) -> &PassManagerConfig {
+    pub const fn config(&self) -> &PassManagerConfig {
         &self.config
     }
 
@@ -522,10 +538,11 @@ impl PassManager {
     ///
     /// Duplicate identifiers are rejected to avoid ambiguous reports,
     /// diagnostics, and configuration.
-    pub fn register(
-        &mut self,
-        pass: Box<dyn OptimizationPass>,
-    ) -> OptimizationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when registration conflicts with an existing entry.
+    pub fn register(&mut self, pass: Box<dyn OptimizationPass>) -> OptimizationResult<()> {
         let id = pass.id().clone();
 
         if !self.registered_ids.insert(id.clone()) {
@@ -551,6 +568,10 @@ impl PassManager {
     /// count can only be checked after it returns; a pass must therefore
     /// honor any finer-grained budget supplied through its own context or
     /// concrete IR adapter if it needs to stop before exceeding that budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `verify` or `run` fails.
     pub fn run(
         &self,
         target: &mut dyn OptimizationTarget,
@@ -574,19 +595,18 @@ impl PassManager {
                 }
             }
 
-            let outcome = pass.run(target, context).map_err(|error| {
-                OptimizationError::PassFailed {
+            let outcome =
+                pass.run(target, context)
+                    .map_err(|error| OptimizationError::PassFailed {
+                        pass_id: pass_id.clone(),
+                        reason: error.to_string(),
+                    })?;
+
+            let next_invocations = report.pass_invocations.checked_add(1).ok_or_else(|| {
+                OptimizationError::AccountingOverflow {
                     pass_id: pass_id.clone(),
-                    reason: error.to_string(),
                 }
             })?;
-
-            let next_invocations = report
-                .pass_invocations
-                .checked_add(1)
-                .ok_or_else(|| OptimizationError::AccountingOverflow {
-                    pass_id: pass_id.clone(),
-                })?;
 
             let next_changes = report
                 .total_changes
@@ -597,20 +617,17 @@ impl PassManager {
 
             if let Some(limit) = self.config.budget.max_changes {
                 if next_changes > limit {
-                    return Err(OptimizationError::ChangeBudgetExceeded {
-                        pass_id,
-                        limit,
-                    });
+                    return Err(OptimizationError::ChangeBudgetExceeded { pass_id, limit });
                 }
             }
 
             if self.config.verification == VerificationPolicy::EveryPass {
-                target.verify().map_err(|reason| {
-                    OptimizationError::VerificationFailed {
+                target
+                    .verify()
+                    .map_err(|reason| OptimizationError::VerificationFailed {
                         pass_id: pass_id.clone(),
                         reason,
-                    }
-                })?;
+                    })?;
             }
 
             report.pass_invocations = next_invocations;
@@ -638,9 +655,12 @@ mod tests {
     use super::*;
 
     #[derive(Default)]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     struct TestTarget {
         valid: bool,
-        value: u64,
     }
 
     impl OptimizationTarget for TestTarget {
@@ -672,7 +692,7 @@ mod tests {
             &self.id
         }
 
-        fn description(&self) -> &str {
+        fn description(&self) -> &'static str {
             "Test-only target transformation"
         }
 
@@ -698,7 +718,7 @@ mod tests {
             &self.id
         }
 
-        fn description(&self) -> &str {
+        fn description(&self) -> &'static str {
             "Test pass that reports an invalidated analysis"
         }
 
@@ -750,10 +770,7 @@ mod tests {
     #[test]
     fn empty_pipeline_still_verifies_target() {
         let manager = PassManager::default();
-        let mut target = TestTarget {
-            valid: true,
-            value: 0,
-        };
+        let mut target = TestTarget { valid: true };
 
         let report = manager
             .run(&mut target, &PassContext::new())
@@ -789,10 +806,7 @@ mod tests {
             .register(Box::new(IncrementPass::new("pass.two", 1)))
             .expect("registration should succeed");
 
-        let mut target = TestTarget {
-            valid: true,
-            value: 0,
-        };
+        let mut target = TestTarget { valid: true };
 
         assert!(matches!(
             manager.run(&mut target, &PassContext::new()),
@@ -815,10 +829,7 @@ mod tests {
             .register(Box::new(IncrementPass::new("pass.two", 0)))
             .expect("registration should succeed");
 
-        let mut target = TestTarget {
-            valid: true,
-            value: 0,
-        };
+        let mut target = TestTarget { valid: true };
 
         assert!(matches!(
             manager.run(&mut target, &PassContext::new()),
@@ -835,10 +846,7 @@ mod tests {
             }))
             .expect("registration should succeed");
 
-        let mut target = TestTarget {
-            valid: true,
-            value: 0,
-        };
+        let mut target = TestTarget { valid: true };
 
         let report = manager
             .run(&mut target, &PassContext::new())

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -345,13 +344,13 @@ impl InvariantAnalysis {
 
     /// Return the number of collected invariant obligations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.reports.len()
     }
 
     /// Return whether no invariant obligations were collected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.reports.is_empty()
     }
 
@@ -376,6 +375,13 @@ impl<'a> IntoIterator for &'a InvariantAnalysis {
 pub enum InvariantError {
     /// The canonical obligation allocator could not issue another identity.
     ObligationAllocation(ContractModelError),
+    /// A clause was selected as an invariant but could not form an
+    /// invariant report. This signals an internal inconsistency between
+    /// clause selection and report construction.
+    InconsistentSelection {
+        /// The clause that was selected.
+        clause: NodeId,
+    },
 }
 
 impl fmt::Display for InvariantError {
@@ -384,6 +390,11 @@ impl fmt::Display for InvariantError {
             Self::ObligationAllocation(error) => {
                 write!(f, "failed to allocate invariant obligation: {error}")
             }
+            Self::InconsistentSelection { clause } => write!(
+                f,
+                "clause {} was selected as an invariant but is not one",
+                clause.get()
+            ),
         }
     }
 }
@@ -392,6 +403,7 @@ impl Error for InvariantError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ObligationAllocation(error) => Some(error),
+            Self::InconsistentSelection { .. } => None,
         }
     }
 }
@@ -408,11 +420,8 @@ impl From<ContractModelError> for InvariantError {
 /// postconditions, assertions, failure conditions, and extension-defined
 /// kinds are not silently reclassified as invariants.
 #[must_use]
-pub fn is_invariant_kind(kind: &ContractKind) -> bool {
-    matches!(
-        kind,
-        ContractKind::Invariant | ContractKind::LoopInvariant
-    )
+pub const fn is_invariant_kind(kind: &ContractKind) -> bool {
+    matches!(kind, ContractKind::Invariant | ContractKind::LoopInvariant)
 }
 
 /// Count invariant clauses without allocating obligation identities.
@@ -461,6 +470,10 @@ pub fn invariant_count(contract: &Contract) -> usize {
 /// that expressions are Boolean or pure, or validate that referenced nodes
 /// belong to the intended AST graph. Those guarantees belong to the
 /// appropriate semantic and structural analysis passes.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when `allocate` fails.
 pub fn collect_invariants(
     contract: &Contract,
     allocator: &mut ObligationIdAllocator,
@@ -508,8 +521,12 @@ pub fn collect_invariants(
         // `is_invariant_kind` and `InvariantKind::from_contract_kind` use
         // the same selection contract. Keep the check fallible so future
         // changes cannot silently introduce a mismatched report.
-        let report = InvariantReport::from_clause(contract, clause, obligation)
-            .expect("selected invariant kind must produce an invariant report");
+        let report =
+            InvariantReport::from_clause(contract, clause, obligation).ok_or_else(|| {
+                InvariantError::InconsistentSelection {
+                    clause: clause.source_node(),
+                }
+            })?;
 
         reports.push(report);
         collected = collected
@@ -529,6 +546,10 @@ pub fn collect_invariants(
 /// count budget.
 ///
 /// The caller remains responsible for compiler-wide operational budgets.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when an invariant is malformed or the obligation allocator runs out of identities.
 pub fn collect_all_invariants(
     contract: &Contract,
     allocator: &mut ObligationIdAllocator,
@@ -559,19 +580,12 @@ mod tests {
         ids
     }
 
-    fn clause(
-        source_node: NodeId,
-        expression_node: NodeId,
-        kind: ContractKind,
-    ) -> ContractClause {
+    fn clause(source_node: NodeId, expression_node: NodeId, kind: ContractKind) -> ContractClause {
         ContractClause::new(
             source_node,
             Span::default(),
             kind,
-            super::super::model::ContractExpression::new(
-                expression_node,
-                Span::default(),
-            ),
+            super::super::model::ContractExpression::new(expression_node, Span::default()),
             None,
         )
     }
@@ -608,8 +622,8 @@ mod tests {
         let contract = sample_contract();
         let mut allocator = ObligationIdAllocator::new();
 
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("collection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("collection succeeds");
 
         assert!(result.is_complete());
         assert_eq!(result.len(), 2);
@@ -630,8 +644,8 @@ mod tests {
         let contract = sample_contract();
         let mut allocator = ObligationIdAllocator::new();
 
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("collection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("collection succeeds");
 
         for report in result.reports() {
             assert_eq!(
@@ -639,10 +653,7 @@ mod tests {
                 &super::super::model::VerificationOutcome::Pending
             );
             assert!(!report.is_proven());
-            assert_eq!(
-                report.obligation().origin(),
-                ObligationOrigin::Invariant
-            );
+            assert_eq!(report.obligation().origin(), ObligationOrigin::Invariant);
         }
     }
 
@@ -691,7 +702,10 @@ mod tests {
 
         // No obligation ID was needed because nothing was collected.
         assert_eq!(
-            allocator.allocate().expect("first ID remains available").get(),
+            allocator
+                .allocate()
+                .expect("first ID remains available")
+                .get(),
             1
         );
     }
@@ -703,23 +717,22 @@ mod tests {
         let contract = Contract::new(
             ids[0],
             Span::default(),
-            vec![clause(
-                ids[1],
-                ids[2],
-                ContractKind::Precondition,
-            )],
+            vec![clause(ids[1], ids[2], ContractKind::Precondition)],
         )
         .expect("valid contract");
 
         let mut allocator = ObligationIdAllocator::new();
-        let result = collect_all_invariants(&contract, &mut allocator)
-            .expect("empty selection succeeds");
+        let result =
+            collect_all_invariants(&contract, &mut allocator).expect("empty selection succeeds");
 
         assert!(result.is_complete());
         assert!(result.is_empty());
 
         assert_eq!(
-            allocator.allocate().expect("first ID remains available").get(),
+            allocator
+                .allocate()
+                .expect("first ID remains available")
+                .get(),
             1
         );
     }
@@ -728,12 +741,13 @@ mod tests {
     fn collection_is_transactional_when_identity_space_is_exhausted() {
         let contract = sample_contract();
 
-        // The canonical allocator exposes only sequential allocation. Exhaust
-        // it before the collection starts, then ensure a failed collection
-        // does not mutate the supplied allocator.
-        let mut allocator = ObligationIdAllocator::new();
-
-        while allocator.allocate().is_ok() {}
+        // Exhaust the allocator before the collection starts, then ensure a
+        // failed collection does not mutate the supplied allocator.
+        let mut allocator = ObligationIdAllocator::starting_at(core::num::NonZeroU64::MAX);
+        allocator
+            .allocate()
+            .expect("the last identity can still be issued");
+        assert!(allocator.is_exhausted());
 
         let before = allocator.clone();
         let result = collect_all_invariants(&contract, &mut allocator);

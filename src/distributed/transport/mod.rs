@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -466,27 +465,16 @@ pub mod traits;
 // CODEC PUBLIC API
 // =============================================================================
 
-pub use self::codec::{
-    CodecLimits,
-    DistributedMessageCodec,
-    ProtocolCompatibility,
-};
+pub use self::codec::{CodecLimits, DistributedMessageCodec, ProtocolCompatibility};
 
 // =============================================================================
 // ERROR PUBLIC API
 // =============================================================================
 
 pub use self::errors::{
-    is_transport_error,
-    normalize_transport_result,
-    classify_transport_result,
-    TransportError,
-    TransportErrorContext,
-    TransportErrorKind,
-    TransportErrorSource,
-    TransportFailureClassification,
-    TransportFailurePhase,
-    TransportResult,
+    classify_transport_result, is_transport_error, normalize_transport_result, TransportError,
+    TransportErrorContext, TransportErrorKind, TransportErrorSource,
+    TransportFailureClassification, TransportFailurePhase, TransportResult,
 };
 
 // =============================================================================
@@ -494,13 +482,8 @@ pub use self::errors::{
 // =============================================================================
 
 pub use self::messages::{
-    MessageEnvelope,
-    MessageEnvelopeParts,
-    MessageExtensions,
-    MessageKind,
-    MessageRole,
-    ProtocolVersion,
-    WireMessageEnvelope,
+    MessageEnvelope, MessageEnvelopeParts, MessageExtensions, MessageKind, MessageRole,
+    ProtocolVersion, WireMessageEnvelope,
 };
 
 // =============================================================================
@@ -508,22 +491,8 @@ pub use self::messages::{
 // =============================================================================
 
 pub use self::traits::{
-    control_error,
-    is_event,
-    is_request,
-    validate_outgoing_message,
-    validate_response,
-    AuthenticatedPeer,
-    AuthenticationContext,
-    ConnectionCloseReport,
-    ConnectionState,
-    DeliveryConfirmation,
-    SendReceipt,
-    ShutdownMode,
-    TransportConnection,
-    TransportFuture,
-    TransportLimits,
-    TransportOperationContext,
-    TransportProvider,
-    TransportShutdownReport,
+    control_error, is_event, is_request, validate_outgoing_message, validate_response,
+    AuthenticatedPeer, AuthenticationContext, ConnectionCloseReport, ConnectionState,
+    DeliveryConfirmation, SendReceipt, ShutdownMode, TransportConnection, TransportFuture,
+    TransportLimits, TransportOperationContext, TransportProvider, TransportShutdownReport,
 };

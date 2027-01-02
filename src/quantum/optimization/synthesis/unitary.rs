@@ -229,8 +229,7 @@ use crate::quantum::ir::qubit::QubitId;
 // ============================================================================
 
 /// Result type returned by general unitary synthesis.
-pub type UnitarySynthesisResult<T> =
-    Result<T, UnitarySynthesisError>;
+pub type UnitarySynthesisResult<T> = Result<T, UnitarySynthesisError>;
 
 // ============================================================================
 // Constants
@@ -385,10 +384,7 @@ pub enum UnitarySynthesisError {
 }
 
 impl fmt::Display for UnitarySynthesisError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyMatrix => {
                 write!(formatter, "unitary matrix must not be empty")
@@ -440,10 +436,7 @@ impl fmt::Display for UnitarySynthesisError {
             }
 
             Self::InvalidLimit { resource } => {
-                write!(
-                    formatter,
-                    "invalid unitary-synthesis limit for {resource}"
-                )
+                write!(formatter, "invalid unitary-synthesis limit for {resource}")
             }
 
             Self::ResourceLimitExceeded {
@@ -472,10 +465,7 @@ impl fmt::Display for UnitarySynthesisError {
             }
 
             Self::FactorizationFailure { message } => {
-                write!(
-                    formatter,
-                    "unitary factorization failed: {message}"
-                )
+                write!(formatter, "unitary factorization failed: {message}")
             }
 
             Self::VerificationFailed {
@@ -488,10 +478,7 @@ impl fmt::Display for UnitarySynthesisError {
                 )
             }
 
-            Self::InvalidTwoLevelFactor {
-                first,
-                second,
-            } => {
+            Self::InvalidTwoLevelFactor { first, second } => {
                 write!(
                     formatter,
                     "invalid two-level factor acting on basis states {first} and {second}"
@@ -555,9 +542,7 @@ impl Default for UnitarySynthesisLimits {
     fn default() -> Self {
         Self {
             max_qubits: Some(DEFAULT_MAX_QUBITS),
-            max_matrix_elements: Some(
-                DEFAULT_MAX_MATRIX_ELEMENTS,
-            ),
+            max_matrix_elements: Some(DEFAULT_MAX_MATRIX_ELEMENTS),
             max_two_level_factors: None,
             max_basis_phases: None,
             max_working_elements: None,
@@ -579,59 +564,39 @@ impl UnitarySynthesisLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(
-        self,
-    ) -> UnitarySynthesisResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A configured limit is invalid.
+    pub const fn validate(self) -> UnitarySynthesisResult<()> {
         if matches!(self.max_qubits, Some(0)) {
-            return Err(
-                UnitarySynthesisError::InvalidLimit {
-                    resource: "max_qubits",
-                },
-            );
+            return Err(UnitarySynthesisError::InvalidLimit {
+                resource: "max_qubits",
+            });
         }
 
-        if matches!(
-            self.max_matrix_elements,
-            Some(0)
-        ) {
-            return Err(
-                UnitarySynthesisError::InvalidLimit {
-                    resource: "max_matrix_elements",
-                },
-            );
+        if matches!(self.max_matrix_elements, Some(0)) {
+            return Err(UnitarySynthesisError::InvalidLimit {
+                resource: "max_matrix_elements",
+            });
         }
 
-        if matches!(
-            self.max_two_level_factors,
-            Some(0)
-        ) {
-            return Err(
-                UnitarySynthesisError::InvalidLimit {
-                    resource: "max_two_level_factors",
-                },
-            );
+        if matches!(self.max_two_level_factors, Some(0)) {
+            return Err(UnitarySynthesisError::InvalidLimit {
+                resource: "max_two_level_factors",
+            });
         }
 
-        if matches!(
-            self.max_basis_phases,
-            Some(0)
-        ) {
-            return Err(
-                UnitarySynthesisError::InvalidLimit {
-                    resource: "max_basis_phases",
-                },
-            );
+        if matches!(self.max_basis_phases, Some(0)) {
+            return Err(UnitarySynthesisError::InvalidLimit {
+                resource: "max_basis_phases",
+            });
         }
 
-        if matches!(
-            self.max_working_elements,
-            Some(0)
-        ) {
-            return Err(
-                UnitarySynthesisError::InvalidLimit {
-                    resource: "max_working_elements",
-                },
-            );
+        if matches!(self.max_working_elements, Some(0)) {
+            return Err(UnitarySynthesisError::InvalidLimit {
+                resource: "max_working_elements",
+            });
         }
 
         Ok(())
@@ -694,9 +659,11 @@ impl UnitarySynthesisConfig {
     }
 
     /// Validates the configuration.
-    pub fn validate(
-        self,
-    ) -> UnitarySynthesisResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when `validate_tolerance` fails.
+    pub fn validate(self) -> UnitarySynthesisResult<()> {
         validate_tolerance(self.tolerance)?;
         self.limits.validate()
     }
@@ -727,82 +694,73 @@ impl UnitaryMatrix {
     ///
     /// This constructor is intended for trusted internal callers. For
     /// externally supplied dimensions, use [`Self::try_identity`].
-    pub fn identity(
-        dimension: usize,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
+    pub fn identity(dimension: usize) -> UnitarySynthesisResult<Self> {
         Self::try_identity(dimension, None)
     }
 
     /// Creates an identity matrix with an explicit element limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; A resource limit would be exceeded; A vector allocation could not be reserved; or when `checked_square` or `try_reserve_exact` fails.
     pub fn try_identity(
         dimension: usize,
         maximum_elements: Option<usize>,
     ) -> UnitarySynthesisResult<Self> {
         if dimension == 0 {
-            return Err(
-                UnitarySynthesisError::EmptyMatrix,
-            );
+            return Err(UnitarySynthesisError::EmptyMatrix);
         }
 
         let elements = checked_square(dimension)?;
 
         if let Some(maximum) = maximum_elements {
             if elements > maximum {
-                return Err(
-                    UnitarySynthesisError::ResourceLimitExceeded {
-                        resource: "matrix elements",
-                        maximum,
-                        required: elements,
-                    },
-                );
+                return Err(UnitarySynthesisError::ResourceLimitExceeded {
+                    resource: "matrix elements",
+                    maximum,
+                    required: elements,
+                });
             }
         }
 
         let mut data = Vec::new();
 
         data.try_reserve_exact(elements)
-            .map_err(|_| {
-                UnitarySynthesisError::AllocationFailed {
-                    requested: elements,
-                }
+            .map_err(|_| UnitarySynthesisError::AllocationFailed {
+                requested: elements,
             })?;
 
-        data.resize(
-            elements,
-            Complex64::zero(),
-        );
+        data.resize(elements, Complex64::zero());
 
         for index in 0..dimension {
-            data[index * dimension + index] =
-                Complex64::one();
+            data[index * dimension + index] = Complex64::one();
         }
 
-        Ok(Self {
-            dimension,
-            data,
-        })
+        Ok(Self { dimension, data })
     }
 
     /// Creates a matrix from row-major data.
-    pub fn from_rows(
-        rows: Vec<Vec<Complex64>>,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; matrix is not square; A vector allocation could not be reserved; or when `checked_square`, `try_reserve_exact` or `validate_finite` fails.
+    pub fn from_rows(rows: Vec<Vec<Complex64>>) -> UnitarySynthesisResult<Self> {
         if rows.is_empty() {
-            return Err(
-                UnitarySynthesisError::EmptyMatrix,
-            );
+            return Err(UnitarySynthesisError::EmptyMatrix);
         }
 
         let dimension = rows.len();
 
         for row in &rows {
             if row.len() != dimension {
-                return Err(
-                    UnitarySynthesisError::NonSquare {
-                        rows: dimension,
-                        columns: row.len(),
-                    },
-                );
+                return Err(UnitarySynthesisError::NonSquare {
+                    rows: dimension,
+                    columns: row.len(),
+                });
             }
         }
 
@@ -811,20 +769,15 @@ impl UnitaryMatrix {
         let mut data = Vec::new();
 
         data.try_reserve_exact(elements)
-            .map_err(|_| {
-                UnitarySynthesisError::AllocationFailed {
-                    requested: elements,
-                }
+            .map_err(|_| UnitarySynthesisError::AllocationFailed {
+                requested: elements,
             })?;
 
         for row in rows {
             data.extend(row);
         }
 
-        let matrix = Self {
-            dimension,
-            data,
-        };
+        let matrix = Self { dimension, data };
 
         matrix.validate_finite()?;
 
@@ -832,32 +785,25 @@ impl UnitaryMatrix {
     }
 
     /// Creates a matrix from row-major flat data.
-    pub fn from_flat(
-        dimension: usize,
-        data: Vec<Complex64>,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: matrix has no rows; matrix is not square; or when `checked_square` or `validate_finite` fails.
+    pub fn from_flat(dimension: usize, data: Vec<Complex64>) -> UnitarySynthesisResult<Self> {
         if dimension == 0 {
-            return Err(
-                UnitarySynthesisError::EmptyMatrix,
-            );
+            return Err(UnitarySynthesisError::EmptyMatrix);
         }
 
         let expected = checked_square(dimension)?;
 
         if data.len() != expected {
-            return Err(
-                UnitarySynthesisError::NonSquare {
-                    rows: dimension,
-                    columns: data.len()
-                        / dimension.max(1),
-                },
-            );
+            return Err(UnitarySynthesisError::NonSquare {
+                rows: dimension,
+                columns: data.len() / dimension.max(1),
+            });
         }
 
-        let matrix = Self {
-            dimension,
-            data,
-        };
+        let matrix = Self { dimension, data };
 
         matrix.validate_finite()?;
 
@@ -871,15 +817,17 @@ impl UnitaryMatrix {
     }
 
     /// Returns the number of qubits represented by this matrix.
-    pub fn qubit_count(
-        &self,
-    ) -> UnitarySynthesisResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
+    pub const fn qubit_count(&self) -> UnitarySynthesisResult<usize> {
         qubits_for_dimension(self.dimension)
     }
 
     /// Returns the number of scalar elements.
     #[must_use]
-    pub fn element_count(&self) -> usize {
+    pub const fn element_count(&self) -> usize {
         self.data.len()
     }
 
@@ -890,31 +838,20 @@ impl UnitaryMatrix {
     }
 
     /// Returns one matrix element.
-    pub fn get(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Option<Complex64> {
-        if row >= self.dimension
-            || column >= self.dimension
-        {
+    #[must_use]
+    pub fn get(&self, row: usize, column: usize) -> Option<Complex64> {
+        if row >= self.dimension || column >= self.dimension {
             return None;
         }
 
-        Some(
-            self.data[row * self.dimension + column],
-        )
+        Some(self.data[row * self.dimension + column])
     }
 
     /// Returns one matrix element without bounds checks performed by this API.
     ///
     /// The caller must provide valid coordinates.
     #[must_use]
-    pub fn get_unchecked_by_contract(
-        &self,
-        row: usize,
-        column: usize,
-    ) -> Complex64 {
+    pub fn get_unchecked_by_contract(&self, row: usize, column: usize) -> Complex64 {
         self.data[row * self.dimension + column]
     }
 
@@ -922,47 +859,42 @@ impl UnitaryMatrix {
     ///
     /// This method is intentionally internal in spirit. Synthesis algorithms
     /// use it while transforming a private working copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; A matrix contains a non-finite number.
     pub fn set(
         &mut self,
         row: usize,
         column: usize,
         value: Complex64,
     ) -> UnitarySynthesisResult<()> {
-        if row >= self.dimension
-            || column >= self.dimension
-        {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "matrix coordinate outside dimension",
-                },
-            );
+        if row >= self.dimension || column >= self.dimension {
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "matrix coordinate outside dimension",
+            });
         }
 
         if !value.is_finite() {
-            return Err(
-                UnitarySynthesisError::NonFiniteMatrix {
-                    index: row * self.dimension
-                        + column,
-                },
-            );
+            return Err(UnitarySynthesisError::NonFiniteMatrix {
+                index: row * self.dimension + column,
+            });
         }
 
-        self.data[row * self.dimension + column] =
-            value;
+        self.data[row * self.dimension + column] = value;
 
         Ok(())
     }
 
     /// Returns the conjugate transpose.
+    #[must_use]
     pub fn adjoint(&self) -> Self {
-        let mut data =
-            vec![Complex64::zero(); self.data.len()];
+        let mut data = vec![Complex64::zero(); self.data.len()];
 
         for row in 0..self.dimension {
             for column in 0..self.dimension {
                 data[column * self.dimension + row] =
-                    self.data[row * self.dimension + column]
-                        .conjugate();
+                    self.data[row * self.dimension + column].conjugate();
             }
         }
 
@@ -973,16 +905,15 @@ impl UnitaryMatrix {
     }
 
     /// Matrix multiplication.
-    pub fn multiply(
-        &self,
-        rhs: &Self,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; A vector allocation could not be reserved; or when `checked_square` or `try_reserve_exact` fails.
+    pub fn multiply(&self, rhs: &Self) -> UnitarySynthesisResult<Self> {
         if self.dimension != rhs.dimension {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "matrix dimensions do not match",
-                },
-            );
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "matrix dimensions do not match",
+            });
         }
 
         let dimension = self.dimension;
@@ -991,50 +922,32 @@ impl UnitaryMatrix {
         let mut data = Vec::new();
 
         data.try_reserve_exact(elements)
-            .map_err(|_| {
-                UnitarySynthesisError::AllocationFailed {
-                    requested: elements,
-                }
+            .map_err(|_| UnitarySynthesisError::AllocationFailed {
+                requested: elements,
             })?;
 
-        data.resize(
-            elements,
-            Complex64::zero(),
-        );
+        data.resize(elements, Complex64::zero());
 
         for row in 0..dimension {
             for column in 0..dimension {
-                let mut value =
-                    Complex64::zero();
+                let mut value = Complex64::zero();
 
                 for k in 0..dimension {
                     value = value
-                        + self.get_unchecked_by_contract(
-                            row,
-                            k,
-                        ) * rhs.get_unchecked_by_contract(
-                            k,
-                            column,
-                        );
+                        + self.get_unchecked_by_contract(row, k)
+                            * rhs.get_unchecked_by_contract(k, column);
                 }
 
-                data[row * dimension + column] =
-                    value;
+                data[row * dimension + column] = value;
             }
         }
 
-        Ok(Self {
-            dimension,
-            data,
-        })
+        Ok(Self { dimension, data })
     }
 
     /// Returns the maximum absolute element-wise difference.
     #[must_use]
-    pub fn max_difference(
-        &self,
-        rhs: &Self,
-    ) -> f64 {
+    pub fn max_difference(&self, rhs: &Self) -> f64 {
         if self.dimension != rhs.dimension {
             return f64::INFINITY;
         }
@@ -1042,9 +955,7 @@ impl UnitaryMatrix {
         self.data
             .iter()
             .zip(rhs.data.iter())
-            .map(|(lhs, rhs)| {
-                (*lhs - *rhs).norm()
-            })
+            .map(|(lhs, rhs)| (*lhs - *rhs).norm())
             .fold(0.0, f64::max)
     }
 
@@ -1059,18 +970,14 @@ impl UnitaryMatrix {
     }
 
     /// Validates finite matrix entries.
-    pub fn validate_finite(
-        &self,
-    ) -> UnitarySynthesisResult<()> {
-        for (index, value) in
-            self.data.iter().enumerate()
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A matrix contains a non-finite number.
+    pub fn validate_finite(&self) -> UnitarySynthesisResult<()> {
+        for (index, value) in self.data.iter().enumerate() {
             if !value.is_finite() {
-                return Err(
-                    UnitarySynthesisError::NonFiniteMatrix {
-                        index,
-                    },
-                );
+                return Err(UnitarySynthesisError::NonFiniteMatrix { index });
             }
         }
 
@@ -1082,42 +989,36 @@ impl UnitaryMatrix {
     /// ```text
     /// U† U - I
     /// ```
-    pub fn unitarity_residual(
-        &self,
-    ) -> UnitarySynthesisResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] when `multiply` or `identity` fails.
+    pub fn unitarity_residual(&self) -> UnitarySynthesisResult<f64> {
         let adjoint = self.adjoint();
 
-        let product =
-            adjoint.multiply(self)?;
+        let product = adjoint.multiply(self)?;
 
-        let identity =
-            UnitaryMatrix::identity(
-                self.dimension,
-            )?;
+        let identity = Self::identity(self.dimension)?;
 
-        Ok(product.max_difference(
-            &identity,
-        ))
+        Ok(product.max_difference(&identity))
     }
 
     /// Validates that the matrix is unitary.
-    pub fn validate_unitary(
-        &self,
-        tolerance: f64,
-    ) -> UnitarySynthesisResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: the matrix is not unitary; or when `validate_tolerance`, `validate_finite` or `unitarity_residual` fails.
+    pub fn validate_unitary(&self, tolerance: f64) -> UnitarySynthesisResult<()> {
         validate_tolerance(tolerance)?;
         self.validate_finite()?;
 
-        let residual =
-            self.unitarity_residual()?;
+        let residual = self.unitarity_residual()?;
 
         if residual > tolerance {
-            return Err(
-                UnitarySynthesisError::NotUnitary {
-                    residual,
-                    tolerance,
-                },
-            );
+            return Err(UnitarySynthesisError::NotUnitary {
+                residual,
+                tolerance,
+            });
         }
 
         Ok(())
@@ -1163,7 +1064,11 @@ pub struct TwoLevelUnitary {
 
 impl TwoLevelUnitary {
     /// Creates a two-level unitary.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: A generated factor is malformed; numerical factorization failed.
+    pub const fn new(
         first: usize,
         second: usize,
         a: Complex64,
@@ -1172,24 +1077,13 @@ impl TwoLevelUnitary {
         d: Complex64,
     ) -> UnitarySynthesisResult<Self> {
         if first == second {
-            return Err(
-                UnitarySynthesisError::InvalidTwoLevelFactor {
-                    first,
-                    second,
-                },
-            );
+            return Err(UnitarySynthesisError::InvalidTwoLevelFactor { first, second });
         }
 
-        if !a.is_finite()
-            || !b.is_finite()
-            || !c.is_finite()
-            || !d.is_finite()
-        {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "two-level factor contains a non-finite value",
-                },
-            );
+        if !a.is_finite() || !b.is_finite() || !c.is_finite() || !d.is_finite() {
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "two-level factor contains a non-finite value",
+            });
         }
 
         Ok(Self {
@@ -1204,22 +1098,13 @@ impl TwoLevelUnitary {
 
     /// Returns the 2x2 block as a fixed-size array in row-major order.
     #[must_use]
-    pub const fn block(
-        self,
-    ) -> [Complex64; 4] {
-        [
-            self.a,
-            self.b,
-            self.c,
-            self.d,
-        ]
+    pub const fn block(self) -> [Complex64; 4] {
+        [self.a, self.b, self.c, self.d]
     }
 
     /// Returns the conjugate transpose of this factor.
     #[must_use]
-    pub const fn adjoint(
-        self,
-    ) -> Self {
+    pub const fn adjoint(self) -> Self {
         Self {
             first: self.first,
             second: self.second,
@@ -1232,28 +1117,20 @@ impl TwoLevelUnitary {
 
     /// Returns whether the selected basis states differ in exactly one bit.
     #[must_use]
-    pub fn differs_by_one_bit(
-        self,
-    ) -> bool {
-        let xor =
-            self.first ^ self.second;
+    pub const fn differs_by_one_bit(self) -> bool {
+        let xor = self.first ^ self.second;
 
-        xor != 0 && xor.count_ones() == 1
+        xor != 0 && xor.is_power_of_two()
     }
 
     /// Returns the target qubit when the two states differ by one bit.
-    pub fn differing_qubit(
-        self,
-    ) -> Option<usize> {
+    #[must_use]
+    pub const fn differing_qubit(self) -> Option<usize> {
         if !self.differs_by_one_bit() {
             return None;
         }
 
-        Some(
-            self.first
-                .wrapping_xor(self.second)
-                .trailing_zeros() as usize,
-        )
+        Some((self.first ^ self.second).trailing_zeros() as usize)
     }
 
     /// Returns the control-bit positions on which the two basis states agree
@@ -1261,54 +1138,40 @@ impl TwoLevelUnitary {
     ///
     /// The returned vector contains all qubits except the differing target
     /// qubit. The order is ascending and deterministic.
-    pub fn control_qubits(
-        self,
-        num_qubits: usize,
-    ) -> UnitarySynthesisResult<Vec<usize>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns [`UnitarySynthesisError::InvalidTwoLevelFactor`] when the two
+    /// basis states lie outside the space or differ in more than one bit,
+    /// since such a factor has no single target qubit.
+    pub fn control_qubits(self, num_qubits: usize) -> UnitarySynthesisResult<Vec<usize>> {
         if num_qubits >= usize::BITS as usize {
-            return Err(
-                UnitarySynthesisError::InvalidQubitCount {
-                    qubits: num_qubits,
-                },
-            );
+            return Err(UnitarySynthesisError::InvalidQubitCount { qubits: num_qubits });
         }
 
-        let dimension =
-            checked_power_of_two(num_qubits)?;
+        let dimension = checked_power_of_two(num_qubits)?;
 
-        if self.first >= dimension
-            || self.second >= dimension
-        {
-            return Err(
-                UnitarySynthesisError::InvalidTwoLevelFactor {
-                    first: self.first,
-                    second: self.second,
-                },
-            );
+        if self.first >= dimension || self.second >= dimension {
+            return Err(UnitarySynthesisError::InvalidTwoLevelFactor {
+                first: self.first,
+                second: self.second,
+            });
         }
 
         let target =
-            self.differing_qubit();
+            self.differing_qubit()
+                .ok_or(UnitarySynthesisError::InvalidTwoLevelFactor {
+                    first: self.first,
+                    second: self.second,
+                })?;
 
-        let mut controls =
-            Vec::with_capacity(num_qubits);
-
-        for bit in 0..num_qubits {
-            if Some(bit) != target {
-                controls.push(bit);
-            }
-        }
-
-        Ok(controls)
+        Ok((0..num_qubits).filter(|&bit| bit != target).collect())
     }
 
     /// Returns the Hamming distance between the selected basis states.
     #[must_use]
-    pub fn hamming_distance(
-        self,
-    ) -> u32 {
-        (self.first ^ self.second)
-            .count_ones()
+    pub const fn hamming_distance(self) -> u32 {
+        (self.first ^ self.second).count_ones()
     }
 
     /// Returns a deterministic Gray-code path connecting the two basis states.
@@ -1319,22 +1182,20 @@ impl TwoLevelUnitary {
     /// This path is metadata for later lowering. It does not mutate the
     /// canonical circuit and does not itself imply a particular hardware
     /// topology.
-    pub fn gray_path(
-        self,
-    ) -> UnitarySynthesisResult<Vec<usize>> {
-        let xor =
-            self.first ^ self.second;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
+    pub fn gray_path(self) -> UnitarySynthesisResult<Vec<usize>> {
+        let xor = self.first ^ self.second;
 
-        let distance =
-            xor.count_ones() as usize;
+        let distance = xor.count_ones() as usize;
 
-        let mut path =
-            Vec::with_capacity(distance + 1);
+        let mut path = Vec::with_capacity(distance + 1);
 
         path.push(self.first);
 
-        let mut current =
-            self.first;
+        let mut current = self.first;
 
         for bit in 0..usize::BITS {
             if ((xor >> bit) & 1) != 0 {
@@ -1343,14 +1204,10 @@ impl TwoLevelUnitary {
             }
         }
 
-        if path.last().copied()
-            != Some(self.second)
-        {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "failed to construct deterministic Gray path",
-                },
-            );
+        if path.last().copied() != Some(self.second) {
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "failed to construct deterministic Gray path",
+            });
         }
 
         Ok(path)
@@ -1378,16 +1235,15 @@ pub struct BasisPhase {
 
 impl BasisPhase {
     /// Creates a validated basis phase.
-    pub fn new(
-        basis_state: usize,
-        phase: f64,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
+    pub fn new(basis_state: usize, phase: f64) -> UnitarySynthesisResult<Self> {
         if !phase.is_finite() {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "basis phase is not finite",
-                },
-            );
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "basis phase is not finite",
+            });
         }
 
         Ok(Self {
@@ -1413,15 +1269,15 @@ pub struct GlobalPhase {
 
 impl GlobalPhase {
     /// Creates a global phase.
-    pub fn new(
-        radians: f64,
-    ) -> UnitarySynthesisResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed.
+    pub fn new(radians: f64) -> UnitarySynthesisResult<Self> {
         if !radians.is_finite() {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "global phase is not finite",
-                },
-            );
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "global phase is not finite",
+            });
         }
 
         Ok(Self {
@@ -1467,9 +1323,7 @@ impl UnitarySynthesisStatistics {
     /// Returns the number of mathematical synthesis factors excluding the
     /// diagonal phase representation.
     #[must_use]
-    pub const fn factor_count(
-        self,
-    ) -> usize {
+    pub const fn factor_count(self) -> usize {
         self.two_level_factors
     }
 }
@@ -1527,45 +1381,32 @@ impl UnitarySynthesisPlan {
     /// Returns whether the plan is mathematically the identity up to global
     /// phase.
     #[must_use]
-    pub fn is_identity_up_to_global_phase(
-        &self,
-    ) -> bool {
+    pub fn is_identity_up_to_global_phase(&self) -> bool {
         self.two_level_factors.is_empty()
             && self
                 .basis_phases
                 .iter()
-                .all(|phase| {
-                    phase.phase.abs()
-                        <= DEFAULT_TOLERANCE
-                })
+                .all(|phase| phase.phase.abs() <= DEFAULT_TOLERANCE)
     }
 
     /// Returns the number of mathematical synthesis factors.
     #[must_use]
-    pub fn factor_count(
-        &self,
-    ) -> usize {
+    pub const fn factor_count(&self) -> usize {
         self.two_level_factors.len()
     }
 
     /// Returns the number of executable lowering primitives before a target
     /// decomposition is selected.
     #[must_use]
-    pub fn primitive_count(
-        &self,
-    ) -> usize {
-        self.two_level_factors.len()
-            + self.basis_phases.len()
+    pub const fn primitive_count(&self) -> usize {
+        self.two_level_factors.len() + self.basis_phases.len()
     }
 
     /// Returns the two-level factors in execution order.
     ///
     /// The diagonal phase representation must be emitted before these factors.
-    pub fn execution_two_level_factors(
-        &self,
-    ) -> impl DoubleEndedIterator<
-        Item = &TwoLevelUnitary,
-    > {
+    #[must_use]
+    pub fn execution_two_level_factors(&self) -> impl DoubleEndedIterator<Item = &TwoLevelUnitary> {
         self.two_level_factors.iter().rev()
     }
 
@@ -1574,62 +1415,44 @@ impl UnitarySynthesisPlan {
     /// This method includes the extracted global phase.
     ///
     /// It is intentionally available for independent verification and tests.
-    pub fn reconstruct(
-        &self,
-    ) -> UnitarySynthesisResult<UnitaryMatrix> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UnitarySynthesisError`] in these cases: numerical factorization failed; or when `identity`, `set` or `apply_two_level_left` fails.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    pub fn reconstruct(&self) -> UnitarySynthesisResult<UnitaryMatrix> {
         let dimension = self.dimension;
 
-        let mut result =
-            UnitaryMatrix::identity(
-                dimension,
-            )?;
+        let mut result = UnitaryMatrix::identity(dimension)?;
 
         // Construct the diagonal D.
         //
         // Start with the global phase and then apply the stored relative
         // basis-state phases.
-        let global =
-            self.global_phase.radians;
+        let global = self.global_phase.radians;
 
-        let mut diagonal =
-            vec![
-                Complex64::new(
-                    global.cos(),
-                    global.sin(),
-                );
-                dimension
-            ];
+        let mut diagonal = vec![Complex64::new(global.cos(), global.sin(),); dimension];
 
         for phase in &self.basis_phases {
             if phase.basis_state >= dimension {
-                return Err(
-                    UnitarySynthesisError::FactorizationFailure {
-                        message: "basis phase outside plan dimension",
-                    },
-                );
+                return Err(UnitarySynthesisError::FactorizationFailure {
+                    message: "basis phase outside plan dimension",
+                });
             }
 
-            let value = Complex64::new(
-                phase.phase.cos(),
-                phase.phase.sin(),
-            );
+            let value = Complex64::new(phase.phase.cos(), phase.phase.sin());
 
-            diagonal[phase.basis_state] =
-                Complex64::new(
-                    global.cos(),
-                    global.sin(),
-                ) * value;
+            diagonal[phase.basis_state] = Complex64::new(global.cos(), global.sin()) * value;
         }
 
         // If global phase is allowed, basis state zero carries only the global
         // phase. If it was not allowed, basis state zero is represented in the
         // same diagonal vector.
         for index in 0..dimension {
-            result.set(
-                index,
-                index,
-                diagonal[index],
-            )?;
+            result.set(index, index, diagonal[index])?;
         }
 
         // Mathematical relation:
@@ -1637,13 +1460,8 @@ impl UnitarySynthesisPlan {
         // U = G1† G2† ... Gm† D
         //
         // Starting from D, left-multiply by Gm†, ..., G1†.
-        for factor in
-            self.two_level_factors.iter().rev()
-        {
-            apply_two_level_left(
-                &mut result,
-                *factor,
-            )?;
+        for factor in self.two_level_factors.iter().rev() {
+            apply_two_level_left(&mut result, *factor)?;
         }
 
         Ok(result)
@@ -1655,56 +1473,58 @@ impl UnitarySynthesisPlan {
 // ============================================================================
 
 /// Synthesizes a general dense n-qubit unitary using the default configuration.
-pub fn synthesize_unitary(
-    matrix: &UnitaryMatrix,
-) -> UnitarySynthesisResult<UnitarySynthesisPlan> {
-    synthesize_unitary_with_config(
-        matrix,
-        UnitarySynthesisConfig::default(),
-    )
+///
+/// # Errors
+///
+/// Returns an [`UnitarySynthesisError`] when the input violates this function's preconditions.
+pub fn synthesize_unitary(matrix: &UnitaryMatrix) -> UnitarySynthesisResult<UnitarySynthesisPlan> {
+    synthesize_unitary_with_config(matrix, UnitarySynthesisConfig::default())
 }
 
 /// Synthesizes a general dense n-qubit unitary with an explicit configuration.
+///
+/// # Errors
+///
+/// Returns an [`UnitarySynthesisError`] in these cases: A vector allocation could not be reserved; checked arithmetic overflow; numerical factorization failed; final reconstruction does not reproduce the input within tolerance; or when `validate`, `validate_dimension_against_limits`, `validate_unitary` or `validate_finite` fails.
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn synthesize_unitary_with_config(
     matrix: &UnitaryMatrix,
     config: UnitarySynthesisConfig,
 ) -> UnitarySynthesisResult<UnitarySynthesisPlan> {
     config.validate()?;
 
-    validate_dimension_against_limits(
-        matrix,
-        config.limits,
-    )?;
+    validate_dimension_against_limits(matrix, config.limits)?;
 
     if config.validate_input {
-        matrix.validate_unitary(
-            config.tolerance,
-        )?;
+        matrix.validate_unitary(config.tolerance)?;
     } else {
         matrix.validate_finite()?;
     }
 
-    let dimension =
-        matrix.dimension();
+    let dimension = matrix.dimension();
 
-    let qubits =
-        qubits_for_dimension(dimension)?;
+    let qubits = qubits_for_dimension(dimension)?;
 
-    let factor_count =
-        maximum_two_level_factor_count(
-            dimension,
-        )?;
+    let factor_count = maximum_two_level_factor_count(dimension)?;
 
     check_optional_limit(
         "two-level factors",
         factor_count,
-        config
-            .limits
-            .max_two_level_factors,
+        config.limits.max_two_level_factors,
     )?;
 
-    let maximum_phases =
-        dimension;
+    let maximum_phases = dimension;
 
     check_optional_limit(
         "basis phases",
@@ -1712,36 +1532,27 @@ pub fn synthesize_unitary_with_config(
         config.limits.max_basis_phases,
     )?;
 
-    let working_elements =
-        matrix.element_count();
+    let working_elements = matrix.element_count();
 
     check_optional_limit(
         "working elements",
         working_elements,
-        config
-            .limits
-            .max_working_elements,
+        config.limits.max_working_elements,
     )?;
 
-    let mut working =
-        matrix.clone();
+    let mut working = matrix.clone();
 
-    let mut factors =
-        Vec::new();
+    let mut factors = Vec::new();
 
-    factors
-        .try_reserve_exact(factor_count)
-        .map_err(|_| {
-            UnitarySynthesisError::AllocationFailed {
-                requested: factor_count,
-            }
-        })?;
+    factors.try_reserve_exact(factor_count).map_err(|_| {
+        UnitarySynthesisError::AllocationFailed {
+            requested: factor_count,
+        }
+    })?;
 
-    let mut skipped =
-        0usize;
+    let mut skipped = 0usize;
 
-    let mut performed =
-        0usize;
+    let mut performed = 0usize;
 
     /*
      * Givens/QR-style elimination.
@@ -1764,65 +1575,36 @@ pub fn synthesize_unitary_with_config(
      */
     if dimension >= 2 {
         for column in 0..(dimension - 1) {
-            for row in
-                ((column + 1)..dimension).rev()
-            {
-                let a =
-                    working
-                        .get_unchecked_by_contract(
-                            column,
-                            column,
-                        );
+            for row in ((column + 1)..dimension).rev() {
+                let a = working.get_unchecked_by_contract(column, column);
 
-                let b =
-                    working
-                        .get_unchecked_by_contract(
-                            row,
-                            column,
-                        );
+                let b = working.get_unchecked_by_contract(row, column);
 
-                if b.norm()
-                    <= config.tolerance
-                {
-                    skipped = skipped
-                        .checked_add(1)
-                        .ok_or(
-                            UnitarySynthesisError::ArithmeticOverflow {
-                                operation: "skipped elimination count",
-                            },
-                        )?;
+                if b.norm() <= config.tolerance {
+                    skipped = skipped.checked_add(1).ok_or(
+                        UnitarySynthesisError::ArithmeticOverflow {
+                            operation: "skipped elimination count",
+                        },
+                    )?;
 
                     continue;
                 }
 
-                let a_norm =
-                    a.norm();
+                let a_norm = a.norm();
 
-                let b_norm =
-                    b.norm();
+                let b_norm = b.norm();
 
-                let radius =
-                    a_norm
-                        .hypot(b_norm);
+                let radius = a_norm.hypot(b_norm);
 
-                if !radius.is_finite()
-                    || radius
-                        <= STRUCTURAL_ZERO
-                {
-                    return Err(
-                        UnitarySynthesisError::FactorizationFailure {
-                            message: "Givens normalization radius is invalid",
-                        },
-                    );
+                if !radius.is_finite() || radius <= STRUCTURAL_ZERO {
+                    return Err(UnitarySynthesisError::FactorizationFailure {
+                        message: "Givens normalization radius is invalid",
+                    });
                 }
 
-                let c =
-                    a.conjugate()
-                        / radius;
+                let c = a.conjugate() / radius;
 
-                let s =
-                    b.conjugate()
-                        / radius;
+                let s = b.conjugate() / radius;
 
                 // G = [[c, s], [-s*, c*]]
                 //
@@ -1830,32 +1612,18 @@ pub fn synthesize_unitary_with_config(
                 //
                 // G† = [[c*, -s], [s*, c]]
                 let factor =
-                    TwoLevelUnitary::new(
-                        column,
-                        row,
-                        c.conjugate(),
-                        -s,
-                        s.conjugate(),
-                        c,
-                    )?;
+                    TwoLevelUnitary::new(column, row, c.conjugate(), -s, s.conjugate(), c)?;
 
-                apply_givens_left(
-                    &mut working,
-                    column,
-                    row,
-                    c,
-                    s,
-                )?;
+                apply_givens_left(&mut working, column, row, c, s)?;
 
                 factors.push(factor);
 
-                performed = performed
-                    .checked_add(1)
-                    .ok_or(
-                        UnitarySynthesisError::ArithmeticOverflow {
+                performed =
+                    performed
+                        .checked_add(1)
+                        .ok_or(UnitarySynthesisError::ArithmeticOverflow {
                             operation: "performed elimination count",
-                        },
-                    )?;
+                        })?;
             }
         }
     }
@@ -1866,200 +1634,114 @@ pub fn synthesize_unitary_with_config(
      * For a mathematically exact unitary, a triangular unitary matrix is
      * diagonal. Floating-point error means we explicitly check the residual.
      */
-    let diagonal_residual =
-        diagonal_residual(&working);
+    let diagonal_residual = diagonal_residual(&working);
 
-    if diagonal_residual
-        > config.tolerance * 8.0
-    {
-        return Err(
-            UnitarySynthesisError::FactorizationFailure {
-                message: "Givens elimination did not produce a sufficiently diagonal matrix",
-            },
-        );
+    if diagonal_residual > config.tolerance * 8.0 {
+        return Err(UnitarySynthesisError::FactorizationFailure {
+            message: "Givens elimination did not produce a sufficiently diagonal matrix",
+        });
     }
 
-    let mut diagonal_phases =
-        Vec::new();
+    let mut diagonal_phases = Vec::new();
 
-    diagonal_phases
-        .try_reserve_exact(dimension)
-        .map_err(|_| {
-            UnitarySynthesisError::AllocationFailed {
-                requested: dimension,
-            }
-        })?;
+    diagonal_phases.try_reserve_exact(dimension).map_err(|_| {
+        UnitarySynthesisError::AllocationFailed {
+            requested: dimension,
+        }
+    })?;
 
     for index in 0..dimension {
-        let value =
-            working
-                .get_unchecked_by_contract(
-                    index,
-                    index,
-                );
+        let value = working.get_unchecked_by_contract(index, index);
 
-        let magnitude =
-            value.norm();
+        let magnitude = value.norm();
 
-        if (magnitude - 1.0).abs()
-            > config.tolerance * 8.0
-        {
-            return Err(
-                UnitarySynthesisError::FactorizationFailure {
-                    message: "diagonal factor has non-unit magnitude",
-                },
-            );
+        if (magnitude - 1.0).abs() > config.tolerance * 8.0 {
+            return Err(UnitarySynthesisError::FactorizationFailure {
+                message: "diagonal factor has non-unit magnitude",
+            });
         }
 
-        let phase =
-            value.im.atan2(value.re);
+        let phase = value.im.atan2(value.re);
 
-        diagonal_phases.push(
-            phase,
-        );
+        diagonal_phases.push(phase);
     }
 
-    let global_phase =
-        if config.allow_global_phase {
-            diagonal_phases
-                .first()
-                .copied()
-                .unwrap_or(0.0)
-        } else {
-            0.0
-        };
+    let global_phase = if config.allow_global_phase {
+        diagonal_phases.first().copied().unwrap_or(0.0)
+    } else {
+        0.0
+    };
 
-    let mut basis_phases =
-        Vec::new();
+    let mut basis_phases = Vec::new();
 
-    let phase_start =
-        if config.allow_global_phase {
-            1
-        } else {
-            0
-        };
+    let phase_start = usize::from(config.allow_global_phase);
 
-    let mut phase_reserve =
-        dimension;
+    let mut phase_reserve = dimension;
 
     if config.allow_global_phase {
-        phase_reserve =
-            dimension.saturating_sub(1);
+        phase_reserve = dimension.saturating_sub(1);
     }
 
-    basis_phases
-        .try_reserve_exact(phase_reserve)
-        .map_err(|_| {
-            UnitarySynthesisError::AllocationFailed {
-                requested: phase_reserve,
-            }
-        })?;
+    basis_phases.try_reserve_exact(phase_reserve).map_err(|_| {
+        UnitarySynthesisError::AllocationFailed {
+            requested: phase_reserve,
+        }
+    })?;
 
     for index in phase_start..dimension {
-        let phase =
-            if config.allow_global_phase {
-                normalize_angle(
-                    diagonal_phases[index]
-                        - global_phase,
-                )
-            } else {
-                normalize_angle(
-                    diagonal_phases[index],
-                )
-            };
+        let phase = if config.allow_global_phase {
+            normalize_angle(diagonal_phases[index] - global_phase)
+        } else {
+            normalize_angle(diagonal_phases[index])
+        };
 
-        if phase.abs()
-            > config.tolerance
-        {
-            basis_phases.push(
-                BasisPhase::new(
-                    index,
-                    phase,
-                )?,
-            );
+        if phase.abs() > config.tolerance {
+            basis_phases.push(BasisPhase::new(index, phase)?);
         }
     }
 
-    if !config.allow_global_phase
-        && dimension > 0
-    {
-        let phase =
-            normalize_angle(
-                diagonal_phases[0],
-            );
+    if !config.allow_global_phase && dimension > 0 {
+        let phase = normalize_angle(diagonal_phases[0]);
 
-        if phase.abs()
-            > config.tolerance
-        {
-            basis_phases.insert(
-                0,
-                BasisPhase::new(
-                    0,
-                    phase,
-                )?,
-            );
+        if phase.abs() > config.tolerance {
+            basis_phases.insert(0, BasisPhase::new(0, phase)?);
         }
     }
 
-    let statistics =
-        UnitarySynthesisStatistics {
-            qubits,
-            dimension,
-            matrix_elements:
-                matrix.element_count(),
-            two_level_factors:
-                factors.len(),
-            basis_phases:
-                basis_phases.len(),
-            has_global_phase:
-                global_phase.abs()
-                    > config.tolerance,
-            skipped_zero_eliminations:
-                skipped,
-            performed_eliminations:
-                performed,
-        };
+    let statistics = UnitarySynthesisStatistics {
+        qubits,
+        dimension,
+        matrix_elements: matrix.element_count(),
+        two_level_factors: factors.len(),
+        basis_phases: basis_phases.len(),
+        has_global_phase: global_phase.abs() > config.tolerance,
+        skipped_zero_eliminations: skipped,
+        performed_eliminations: performed,
+    };
 
-    let plan =
-        UnitarySynthesisPlan {
-            dimension,
-            qubits,
-            two_level_factors:
-                factors,
-            basis_phases,
-            global_phase:
-                GlobalPhase::new(
-                    global_phase,
-                )?,
-            statistics,
-        };
+    let plan = UnitarySynthesisPlan {
+        dimension,
+        qubits,
+        two_level_factors: factors,
+        basis_phases,
+        global_phase: GlobalPhase::new(global_phase)?,
+        statistics,
+    };
 
     if config.verify_output {
-        let reconstructed =
-            plan.reconstruct()?;
+        let reconstructed = plan.reconstruct()?;
 
-        let residual =
-            if config.allow_global_phase {
-                compare_up_to_global_phase(
-                    matrix,
-                    &reconstructed,
-                )?
-            } else {
-                matrix.max_difference(
-                    &reconstructed,
-                )
-            };
+        let residual = if config.allow_global_phase {
+            compare_up_to_global_phase(matrix, &reconstructed)?
+        } else {
+            matrix.max_difference(&reconstructed)
+        };
 
-        if residual
-            > config.tolerance * 32.0
-        {
-            return Err(
-                UnitarySynthesisError::VerificationFailed {
-                    residual,
-                    tolerance:
-                        config.tolerance,
-                },
-            );
+        if residual > config.tolerance * 32.0 {
+            return Err(UnitarySynthesisError::VerificationFailed {
+                residual,
+                tolerance: config.tolerance,
+            });
         }
     }
 
@@ -2070,115 +1752,79 @@ pub fn synthesize_unitary_with_config(
 // Validation and limits
 // ============================================================================
 
-fn validate_tolerance(
-    tolerance: f64,
-) -> UnitarySynthesisResult<()> {
-    if !tolerance.is_finite()
-        || tolerance < MIN_TOLERANCE
-    {
-        return Err(
-            UnitarySynthesisError::InvalidTolerance {
-                tolerance,
-            },
-        );
+fn validate_tolerance(tolerance: f64) -> UnitarySynthesisResult<()> {
+    if !tolerance.is_finite() || tolerance < MIN_TOLERANCE {
+        return Err(UnitarySynthesisError::InvalidTolerance { tolerance });
     }
 
     Ok(())
 }
 
-fn checked_square(
-    value: usize,
-) -> UnitarySynthesisResult<usize> {
-    value.checked_mul(value).ok_or(
-        UnitarySynthesisError::ArithmeticOverflow {
+fn checked_square(value: usize) -> UnitarySynthesisResult<usize> {
+    value
+        .checked_mul(value)
+        .ok_or(UnitarySynthesisError::ArithmeticOverflow {
             operation: "matrix dimension squared",
-        },
-    )
+        })
 }
 
-fn checked_power_of_two(
-    qubits: usize,
-) -> UnitarySynthesisResult<usize> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn checked_power_of_two(qubits: usize) -> UnitarySynthesisResult<usize> {
     if qubits >= usize::BITS as usize {
-        return Err(
-            UnitarySynthesisError::ArithmeticOverflow {
-                operation: "2^qubits",
-            },
-        );
+        return Err(UnitarySynthesisError::ArithmeticOverflow {
+            operation: "2^qubits",
+        });
     }
 
-    1usize.checked_shl(
-        qubits as u32,
-    )
-    .ok_or(
-        UnitarySynthesisError::ArithmeticOverflow {
+    1usize
+        .checked_shl(qubits as u32)
+        .ok_or(UnitarySynthesisError::ArithmeticOverflow {
             operation: "2^qubits",
-        },
-    )
+        })
 }
 
-fn qubits_for_dimension(
-    dimension: usize,
-) -> UnitarySynthesisResult<usize> {
+const fn qubits_for_dimension(dimension: usize) -> UnitarySynthesisResult<usize> {
     if dimension == 0 {
-        return Err(
-            UnitarySynthesisError::EmptyMatrix,
-        );
+        return Err(UnitarySynthesisError::EmptyMatrix);
     }
 
     if !dimension.is_power_of_two() {
-        return Err(
-            UnitarySynthesisError::DimensionNotPowerOfTwo {
-                dimension,
-            },
-        );
+        return Err(UnitarySynthesisError::DimensionNotPowerOfTwo { dimension });
     }
 
-    Ok(
-        dimension.trailing_zeros()
-            as usize,
-    )
+    Ok(dimension.trailing_zeros() as usize)
 }
 
-fn maximum_two_level_factor_count(
-    dimension: usize,
-) -> UnitarySynthesisResult<usize> {
+fn maximum_two_level_factor_count(dimension: usize) -> UnitarySynthesisResult<usize> {
     let first =
         dimension
-            .checked_mul(
-                dimension
-                    .checked_sub(1)
-                    .ok_or(
-                        UnitarySynthesisError::ArithmeticOverflow {
-                            operation:
-                                "dimension minus one",
-                        },
-                    )?,
-            )
-            .ok_or(
+            .checked_mul(dimension.checked_sub(1).ok_or(
                 UnitarySynthesisError::ArithmeticOverflow {
-                    operation:
-                        "two-level factor count",
+                    operation: "dimension minus one",
                 },
-            )?;
+            )?)
+            .ok_or(UnitarySynthesisError::ArithmeticOverflow {
+                operation: "two-level factor count",
+            })?;
 
     Ok(first / 2)
 }
 
-fn check_optional_limit(
+const fn check_optional_limit(
     resource: &'static str,
     required: usize,
     maximum: Option<usize>,
 ) -> UnitarySynthesisResult<()> {
     if let Some(maximum) = maximum {
         if required > maximum {
-            return Err(
-                UnitarySynthesisError::ResourceLimitExceeded {
-                    resource,
-                    maximum,
-                    required,
-                },
-            );
+            return Err(UnitarySynthesisError::ResourceLimitExceeded {
+                resource,
+                maximum,
+                required,
+            });
         }
     }
 
@@ -2189,19 +1835,11 @@ fn validate_dimension_against_limits(
     matrix: &UnitaryMatrix,
     limits: UnitarySynthesisLimits,
 ) -> UnitarySynthesisResult<()> {
-    let dimension =
-        matrix.dimension();
+    let dimension = matrix.dimension();
 
-    let qubits =
-        qubits_for_dimension(
-            dimension,
-        )?;
+    let qubits = qubits_for_dimension(dimension)?;
 
-    check_optional_limit(
-        "qubits",
-        qubits,
-        limits.max_qubits,
-    )?;
+    check_optional_limit("qubits", qubits, limits.max_qubits)?;
 
     check_optional_limit(
         "matrix elements",
@@ -2218,29 +1856,22 @@ fn validate_dimension_against_limits(
 
 /// Normalizes an angle into `[-π, π)`.
 #[must_use]
-pub fn normalize_angle(
-    angle: f64,
-) -> f64 {
+pub fn normalize_angle(angle: f64) -> f64 {
     if !angle.is_finite() {
         return angle;
     }
 
-    let tau =
-        std::f64::consts::TAU;
+    let tau = std::f64::consts::TAU;
 
-    let pi =
-        std::f64::consts::PI;
+    let pi = std::f64::consts::PI;
 
-    let mut value =
-        angle.rem_euclid(tau);
+    let mut value = angle.rem_euclid(tau);
 
     if value >= pi {
         value -= tau;
     }
 
-    if value.abs()
-        <= STRUCTURAL_ZERO
-    {
+    if value.abs() <= STRUCTURAL_ZERO {
         0.0
     } else {
         value
@@ -2248,11 +1879,8 @@ pub fn normalize_angle(
 }
 
 /// Returns the maximum magnitude of all off-diagonal elements.
-fn diagonal_residual(
-    matrix: &UnitaryMatrix,
-) -> f64 {
-    let mut residual =
-        0.0;
+fn diagonal_residual(matrix: &UnitaryMatrix) -> f64 {
+    let mut residual = 0.0_f64;
 
     for row in 0..matrix.dimension {
         for column in 0..matrix.dimension {
@@ -2260,14 +1888,7 @@ fn diagonal_residual(
                 continue;
             }
 
-            residual = residual.max(
-                matrix
-                    .get_unchecked_by_contract(
-                        row,
-                        column,
-                    )
-                    .norm(),
-            );
+            residual = residual.max(matrix.get_unchecked_by_contract(row, column).norm());
         }
     }
 
@@ -2279,67 +1900,40 @@ fn compare_up_to_global_phase(
     lhs: &UnitaryMatrix,
     rhs: &UnitaryMatrix,
 ) -> UnitarySynthesisResult<f64> {
-    if lhs.dimension
-        != rhs.dimension
-    {
-        return Err(
-            UnitarySynthesisError::FactorizationFailure {
-                message: "cannot compare matrices of different dimensions",
-            },
-        );
+    if lhs.dimension != rhs.dimension {
+        return Err(UnitarySynthesisError::FactorizationFailure {
+            message: "cannot compare matrices of different dimensions",
+        });
     }
 
-    let mut reference =
-        None;
+    let mut reference = None;
 
     for index in 0..lhs.data.len() {
-        let left =
-            lhs.data[index];
+        let left = lhs.data[index];
 
-        let right =
-            rhs.data[index];
+        let right = rhs.data[index];
 
-        if right.norm()
-            > STRUCTURAL_ZERO
-        {
-            reference =
-                Some(left * right.conjugate());
+        if right.norm() > STRUCTURAL_ZERO {
+            reference = Some(left * right.conjugate());
 
             break;
         }
     }
 
-    let phase =
-        match reference {
-            Some(value)
-                if value.norm()
-                    > STRUCTURAL_ZERO =>
-            {
-                value / value.norm()
-            }
+    let phase = match reference {
+        Some(value) if value.norm() > STRUCTURAL_ZERO => value / value.norm(),
 
-            _ => {
-                return Ok(
-                    lhs.max_difference(
-                        rhs,
-                    ),
-                );
-            }
-        };
+        _ => {
+            return Ok(lhs.max_difference(rhs));
+        }
+    };
 
-    let mut residual =
-        0.0;
+    let mut residual = 0.0_f64;
 
     for index in 0..lhs.data.len() {
-        let expected =
-            rhs.data[index]
-                * phase;
+        let expected = rhs.data[index] * phase;
 
-        residual = residual.max(
-            (lhs.data[index]
-                - expected)
-                .norm(),
-        );
+        residual = residual.max((lhs.data[index] - expected).norm());
     }
 
     Ok(residual)
@@ -2364,55 +1958,22 @@ fn apply_givens_left(
     c: Complex64,
     s: Complex64,
 ) -> UnitarySynthesisResult<()> {
-    if first == second
-        || first >= matrix.dimension
-        || second >= matrix.dimension
-    {
-        return Err(
-            UnitarySynthesisError::InvalidTwoLevelFactor {
-                first,
-                second,
-            },
-        );
+    if first == second || first >= matrix.dimension || second >= matrix.dimension {
+        return Err(UnitarySynthesisError::InvalidTwoLevelFactor { first, second });
     }
 
-    for column in
-        0..matrix.dimension
-    {
-        let top =
-            matrix
-                .get_unchecked_by_contract(
-                    first,
-                    column,
-                );
+    for column in 0..matrix.dimension {
+        let top = matrix.get_unchecked_by_contract(first, column);
 
-        let bottom =
-            matrix
-                .get_unchecked_by_contract(
-                    second,
-                    column,
-                );
+        let bottom = matrix.get_unchecked_by_contract(second, column);
 
-        let new_top =
-            c * top
-                + s * bottom;
+        let new_top = c * top + s * bottom;
 
-        let new_bottom =
-            (-s.conjugate()) * top
-                + c.conjugate()
-                    * bottom;
+        let new_bottom = (-s.conjugate()) * top + c.conjugate() * bottom;
 
-        matrix.set(
-            first,
-            column,
-            new_top,
-        )?;
+        matrix.set(first, column, new_top)?;
 
-        matrix.set(
-            second,
-            column,
-            new_bottom,
-        )?;
+        matrix.set(second, column, new_bottom)?;
     }
 
     Ok(())
@@ -2423,57 +1984,28 @@ fn apply_two_level_left(
     matrix: &mut UnitaryMatrix,
     factor: TwoLevelUnitary,
 ) -> UnitarySynthesisResult<()> {
-    if factor.first
-        >= matrix.dimension
-        || factor.second
-            >= matrix.dimension
-        || factor.first
-            == factor.second
+    if factor.first >= matrix.dimension
+        || factor.second >= matrix.dimension
+        || factor.first == factor.second
     {
-        return Err(
-            UnitarySynthesisError::InvalidTwoLevelFactor {
-                first: factor.first,
-                second: factor.second,
-            },
-        );
+        return Err(UnitarySynthesisError::InvalidTwoLevelFactor {
+            first: factor.first,
+            second: factor.second,
+        });
     }
 
-    for column in
-        0..matrix.dimension
-    {
-        let top =
-            matrix
-                .get_unchecked_by_contract(
-                    factor.first,
-                    column,
-                );
+    for column in 0..matrix.dimension {
+        let top = matrix.get_unchecked_by_contract(factor.first, column);
 
-        let bottom =
-            matrix
-                .get_unchecked_by_contract(
-                    factor.second,
-                    column,
-                );
+        let bottom = matrix.get_unchecked_by_contract(factor.second, column);
 
-        let new_top =
-            factor.a * top
-                + factor.b * bottom;
+        let new_top = factor.a * top + factor.b * bottom;
 
-        let new_bottom =
-            factor.c * top
-                + factor.d * bottom;
+        let new_bottom = factor.c * top + factor.d * bottom;
 
-        matrix.set(
-            factor.first,
-            column,
-            new_top,
-        )?;
+        matrix.set(factor.first, column, new_top)?;
 
-        matrix.set(
-            factor.second,
-            column,
-            new_bottom,
-        )?;
+        matrix.set(factor.second, column, new_bottom)?;
     }
 
     Ok(())
@@ -2486,9 +2018,7 @@ fn apply_two_level_left(
 /// Returns whether a gate kind is a supported single-qubit primitive for
 /// downstream unitary lowering.
 #[must_use]
-pub const fn is_single_qubit_lowering_gate(
-    gate: GateKind,
-) -> bool {
+pub const fn is_single_qubit_lowering_gate(gate: GateKind) -> bool {
     matches!(
         gate,
         GateKind::I
@@ -2515,24 +2045,16 @@ pub const fn is_single_qubit_lowering_gate(
 /// Returns whether a gate kind can serve as the standard two-qubit entangler
 /// for a universal lowering strategy.
 #[must_use]
-pub const fn is_two_qubit_entangler(
-    gate: GateKind,
-) -> bool {
+pub const fn is_two_qubit_entangler(gate: GateKind) -> bool {
     matches!(
         gate,
-        GateKind::CX
-            | GateKind::CZ
-            | GateKind::SWAP
-            | GateKind::ISWAP
-            | GateKind::ECR
+        GateKind::CX | GateKind::CZ | GateKind::SWAP | GateKind::ISWAP | GateKind::ECR
     )
 }
 
 /// Converts a logical qubit index into the canonical logical qubit identifier.
 #[must_use]
-pub const fn logical_qubit(
-    index: usize,
-) -> QubitId {
+pub const fn logical_qubit(index: usize) -> QubitId {
     QubitId::new(index)
 }
 
@@ -2544,27 +2066,12 @@ pub const fn logical_qubit(
 mod tests {
     use super::*;
 
-    fn c(
-        re: f64,
-        im: f64,
-    ) -> Complex64 {
-        Complex64::new(
-            re,
-            im,
-        )
+    fn c(re: f64, im: f64) -> Complex64 {
+        Complex64::new(re, im)
     }
 
-    fn assert_matrix_equivalent(
-        lhs: &UnitaryMatrix,
-        rhs: &UnitaryMatrix,
-        tolerance: f64,
-    ) {
-        let residual =
-            compare_up_to_global_phase(
-                lhs,
-                rhs,
-            )
-            .expect("matrix dimensions must match");
+    fn assert_matrix_equivalent(lhs: &UnitaryMatrix, rhs: &UnitaryMatrix, tolerance: f64) {
+        let residual = compare_up_to_global_phase(lhs, rhs).expect("matrix dimensions must match");
 
         assert!(
             residual <= tolerance,
@@ -2574,393 +2081,173 @@ mod tests {
 
     #[test]
     fn identity_one_qubit_synthesizes() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                    ],
-                ],
-            )
-            .expect("identity must construct");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(1.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(1.0, 0.0)],
+        ])
+        .expect("identity must construct");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("identity must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("identity must synthesize");
 
-        assert_eq!(
-            plan.qubits,
-            1
-        );
+        assert_eq!(plan.qubits, 1);
 
-        assert!(
-            plan.two_level_factors.is_empty()
-        );
+        assert!(plan.two_level_factors.is_empty());
 
-        assert!(
-            plan.basis_phases.is_empty()
-        );
+        assert!(plan.basis_phases.is_empty());
     }
 
     #[test]
     fn x_gate_synthesizes() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                    ],
-                    vec![
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                ],
-            )
-            .expect("X must construct");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(0.0, 0.0), c(1.0, 0.0)],
+            vec![c(1.0, 0.0), c(0.0, 0.0)],
+        ])
+        .expect("X must construct");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("X must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("X must synthesize");
 
-        let reconstructed =
-            plan.reconstruct()
-                .expect("reconstruction must succeed");
+        let reconstructed = plan.reconstruct().expect("reconstruction must succeed");
 
-        assert_matrix_equivalent(
-            &matrix,
-            &reconstructed,
-            1.0e-10,
-        );
+        assert_matrix_equivalent(&matrix, &reconstructed, 1.0e-10);
     }
 
     #[test]
     fn hadamard_synthesizes() {
-        let scale =
-            1.0 / 2.0_f64.sqrt();
+        let scale = 1.0 / 2.0_f64.sqrt();
 
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(scale, 0.0),
-                        c(scale, 0.0),
-                    ],
-                    vec![
-                        c(scale, 0.0),
-                        c(-scale, 0.0),
-                    ],
-                ],
-            )
-            .expect("H must construct");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(scale, 0.0), c(scale, 0.0)],
+            vec![c(scale, 0.0), c(-scale, 0.0)],
+        ])
+        .expect("H must construct");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("H must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("H must synthesize");
 
-        let reconstructed =
-            plan.reconstruct()
-                .expect("reconstruction must succeed");
+        let reconstructed = plan.reconstruct().expect("reconstruction must succeed");
 
-        assert_matrix_equivalent(
-            &matrix,
-            &reconstructed,
-            1.0e-10,
-        );
+        assert_matrix_equivalent(&matrix, &reconstructed, 1.0e-10);
     }
 
     #[test]
     fn two_qubit_identity_synthesizes() {
-        let matrix =
-            UnitaryMatrix::try_identity(
-                4,
-                None,
-            )
-            .expect("identity must construct");
+        let matrix = UnitaryMatrix::try_identity(4, None).expect("identity must construct");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("identity must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("identity must synthesize");
 
-        assert_eq!(
-            plan.qubits,
-            2
-        );
+        assert_eq!(plan.qubits, 2);
 
-        assert!(
-            plan.two_level_factors.is_empty()
-        );
+        assert!(plan.two_level_factors.is_empty());
 
-        assert!(
-            plan.basis_phases.is_empty()
-        );
+        assert!(plan.basis_phases.is_empty());
     }
 
     #[test]
     fn controlled_x_synthesizes() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                ],
-            )
-            .expect("CX must construct");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)],
+            vec![c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0), c(0.0, 0.0)],
+        ])
+        .expect("CX must construct");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("CX must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("CX must synthesize");
 
-        let reconstructed =
-            plan.reconstruct()
-                .expect("reconstruction must succeed");
+        let reconstructed = plan.reconstruct().expect("reconstruction must succeed");
 
-        assert_matrix_equivalent(
-            &matrix,
-            &reconstructed,
-            1.0e-10,
-        );
+        assert_matrix_equivalent(&matrix, &reconstructed, 1.0e-10);
     }
 
     #[test]
     fn random_like_two_qubit_unitary_round_trip() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(0.5, 0.0),
-                    ],
-                    vec![
-                        c(-0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(-0.5, 0.0),
-                        c(0.5, 0.0),
-                    ],
-                    vec![
-                        c(-0.5, 0.0),
-                        c(-0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(0.5, 0.0),
-                    ],
-                    vec![
-                        c(-0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(0.5, 0.0),
-                        c(-0.5, 0.0),
-                    ],
-                ],
-            )
-            .expect("matrix must construct");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0)],
+            vec![c(-0.5, 0.0), c(0.5, 0.0), c(-0.5, 0.0), c(0.5, 0.0)],
+            vec![c(-0.5, 0.0), c(-0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0)],
+            vec![c(-0.5, 0.0), c(0.5, 0.0), c(0.5, 0.0), c(-0.5, 0.0)],
+        ])
+        .expect("matrix must construct");
 
         matrix
-            .validate_unitary(
-                DEFAULT_TOLERANCE,
-            )
+            .validate_unitary(DEFAULT_TOLERANCE)
             .expect("matrix must be unitary");
 
-        let plan =
-            synthesize_unitary(
-                &matrix,
-            )
-            .expect("matrix must synthesize");
+        let plan = synthesize_unitary(&matrix).expect("matrix must synthesize");
 
-        let reconstructed =
-            plan.reconstruct()
-                .expect("reconstruction must succeed");
+        let reconstructed = plan.reconstruct().expect("reconstruction must succeed");
 
-        assert_matrix_equivalent(
-            &matrix,
-            &reconstructed,
-            1.0e-9,
-        );
+        assert_matrix_equivalent(&matrix, &reconstructed, 1.0e-9);
     }
 
     #[test]
     fn rejects_non_unitary_matrix() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(2.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                    ],
-                ],
-            )
-            .expect("matrix construction itself is valid");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(2.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(1.0, 0.0)],
+        ])
+        .expect("matrix construction itself is valid");
 
-        assert!(
-            synthesize_unitary(
-                &matrix,
-            )
-            .is_err()
-        );
+        assert!(synthesize_unitary(&matrix,).is_err());
     }
 
     #[test]
     fn rejects_non_power_of_two_dimension() {
-        let matrix =
-            UnitaryMatrix::from_rows(
-                vec![
-                    vec![
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                        c(0.0, 0.0),
-                    ],
-                    vec![
-                        c(0.0, 0.0),
-                        c(0.0, 0.0),
-                        c(1.0, 0.0),
-                    ],
-                ],
-            )
-            .expect("matrix construction is valid");
+        let matrix = UnitaryMatrix::from_rows(vec![
+            vec![c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(1.0, 0.0), c(0.0, 0.0)],
+            vec![c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)],
+        ])
+        .expect("matrix construction is valid");
 
-        assert!(
-            synthesize_unitary(
-                &matrix,
-            )
-            .is_err()
-        );
+        assert!(synthesize_unitary(&matrix,).is_err());
     }
 
     #[test]
     fn gray_path_is_valid() {
-        let factor =
-            TwoLevelUnitary::new(
-                0,
-                7,
-                c(1.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(1.0, 0.0),
-            )
+        let factor = TwoLevelUnitary::new(0, 7, c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0))
             .expect("factor must construct");
 
-        let path =
-            factor
-                .gray_path()
-                .expect("Gray path must exist");
+        let path = factor.gray_path().expect("Gray path must exist");
 
-        assert_eq!(
-            path.first().copied(),
-            Some(0)
-        );
+        assert_eq!(path.first().copied(), Some(0));
 
-        assert_eq!(
-            path.last().copied(),
-            Some(7)
-        );
+        assert_eq!(path.last().copied(), Some(7));
 
         for pair in path.windows(2) {
-            assert_eq!(
-                (pair[0] ^ pair[1])
-                    .count_ones(),
-                1
-            );
+            assert_eq!((pair[0] ^ pair[1]).count_ones(), 1);
         }
     }
 
     #[test]
     fn control_metadata_is_deterministic() {
-        let factor =
-            TwoLevelUnitary::new(
-                0,
-                3,
-                c(1.0, 0.0),
-                c(0.0, 0.0),
-                c(0.0, 0.0),
-                c(1.0, 0.0),
-            )
+        // States 1 (001) and 3 (011) differ only in qubit 1, which is the
+        // target; every other qubit is a control.
+        let factor = TwoLevelUnitary::new(1, 3, c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0))
             .expect("factor must construct");
 
-        let controls =
-            factor
-                .control_qubits(3)
-                .expect("controls must construct");
+        assert_eq!(factor.control_qubits(3).expect("controls"), vec![0, 2]);
 
-        assert_eq!(
-            controls,
-            vec![0]
-        );
+        // States 0 (000) and 3 (011) differ in two qubits, so there is no
+        // single target.
+        let factor = TwoLevelUnitary::new(0, 3, c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0))
+            .expect("factor must construct");
+
+        assert!(factor.control_qubits(3).is_err());
     }
-
     #[test]
     fn limits_are_enforced_before_factorization() {
-        let matrix =
-            UnitaryMatrix::try_identity(
-                4,
-                None,
-            )
-            .expect("identity must construct");
+        let matrix = UnitaryMatrix::try_identity(4, None).expect("identity must construct");
 
-        let config =
-            UnitarySynthesisConfig {
-                limits:
-                    UnitarySynthesisLimits {
-                        max_qubits:
-                            Some(1),
-                        ..UnitarySynthesisLimits::unlimited()
-                    },
-                ..UnitarySynthesisConfig::default()
-            };
+        let config = UnitarySynthesisConfig {
+            limits: UnitarySynthesisLimits {
+                max_qubits: Some(1),
+                ..UnitarySynthesisLimits::unlimited()
+            },
+            ..UnitarySynthesisConfig::default()
+        };
 
-        let error =
-            synthesize_unitary_with_config(
-                &matrix,
-                config,
-            )
-            .expect_err(
-                "two-qubit matrix must exceed one-qubit limit",
-            );
+        let error = synthesize_unitary_with_config(&matrix, config)
+            .expect_err("two-qubit matrix must exceed one-qubit limit");
 
         assert!(matches!(
             error,
@@ -2975,19 +2262,13 @@ mod tests {
     fn unlimited_configuration_is_valid() {
         UnitarySynthesisConfig::unlimited()
             .validate()
-            .expect(
-                "unlimited configuration must be valid",
-            );
+            .expect("unlimited configuration must be valid");
     }
 
     #[test]
     fn logical_qubit_helper_is_canonical() {
-        let qubit =
-            logical_qubit(7);
+        let qubit = logical_qubit(7);
 
-        assert_eq!(
-            qubit.index(),
-            7
-        );
+        assert_eq!(qubit.index(), 7);
     }
 }

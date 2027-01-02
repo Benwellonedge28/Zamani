@@ -1776,7 +1776,7 @@ options {
  */
 import
     Annotations,
-    Type,
+    Types,
     Expressions,
     FunctionGenerics
 ;
@@ -1942,7 +1942,7 @@ modelMemberPayload
  */
 modelConnectionPayload
     : modelEndpoint
-      ARROW
+      THIN_ARROW
       modelEndpoint
       SEMICOLON
     ;

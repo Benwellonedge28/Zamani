@@ -184,23 +184,9 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 
 use super::schema::{
-    current_schema_id,
-    current_schema_header,
-    DocumentKind,
-    EncodingKind,
-    SchemaCompatibility,
-    SchemaEnvelope,
-    SchemaFeatures,
-    SchemaFlags,
-    SchemaHeader,
-    SchemaId,
-    SchemaNamespace,
-    SchemaValidation,
-    SchemaVersion,
-    UnknownFieldPolicy,
-    CURRENT_SCHEMA_MAJOR,
-    CURRENT_SCHEMA_VERSION,
-    RESILIENCE_SCHEMA_NAMESPACE,
+    DocumentKind, EncodingKind, SchemaCompatibility, SchemaEnvelope, SchemaFeatures, SchemaFlags,
+    SchemaHeader, SchemaId, SchemaValidation, SchemaVersion, UnknownFieldPolicy,
+    CURRENT_SCHEMA_MAJOR, CURRENT_SCHEMA_VERSION, RESILIENCE_SCHEMA_NAMESPACE,
 };
 
 // =============================================================================
@@ -224,6 +210,10 @@ pub const DECODER_IMPLEMENTATION_REVISION: u32 = 1;
 
 /// Controls how strictly a serialized resilience document is decoded.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct DecoderConfig {
     /// How unknown schema fields are handled.
     pub unknown_field_policy: UnknownFieldPolicy,
@@ -457,6 +447,10 @@ pub enum DecodeError {
 }
 
 impl fmt::Display for DecodeError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => {
@@ -464,7 +458,10 @@ impl fmt::Display for DecodeError {
             }
 
             Self::Deserialization(error) => {
-                write!(formatter, "resilience document deserialization failed: {error}")
+                write!(
+                    formatter,
+                    "resilience document deserialization failed: {error}"
+                )
             }
 
             Self::InvalidDocumentShape => {
@@ -486,38 +483,29 @@ impl fmt::Display for DecodeError {
                 )
             }
 
-            Self::UnsupportedDocumentKind { code, name } => {
-                match (code, name) {
-                    (Some(code), Some(name)) => {
-                        write!(
-                            formatter,
-                            "unsupported resilience document kind {name} ({code})"
-                        )
-                    }
-
-                    (Some(code), None) => {
-                        write!(
-                            formatter,
-                            "unsupported resilience document kind code {code}"
-                        )
-                    }
-
-                    (None, Some(name)) => {
-                        write!(
-                            formatter,
-                            "unsupported resilience document kind {name}"
-                        )
-                    }
-
-                    (None, None) => {
-                        formatter.write_str("unsupported resilience document kind")
-                    }
+            Self::UnsupportedDocumentKind { code, name } => match (code, name) {
+                (Some(code), Some(name)) => {
+                    write!(
+                        formatter,
+                        "unsupported resilience document kind {name} ({code})"
+                    )
                 }
-            }
 
-            Self::InvalidSchemaVersion => {
-                formatter.write_str("invalid resilience schema version")
-            }
+                (Some(code), None) => {
+                    write!(
+                        formatter,
+                        "unsupported resilience document kind code {code}"
+                    )
+                }
+
+                (None, Some(name)) => {
+                    write!(formatter, "unsupported resilience document kind {name}")
+                }
+
+                (None, None) => formatter.write_str("unsupported resilience document kind"),
+            },
+
+            Self::InvalidSchemaVersion => formatter.write_str("invalid resilience schema version"),
 
             Self::UnsupportedSchemaVersion { found, current } => {
                 write!(
@@ -558,10 +546,7 @@ impl fmt::Display for DecodeError {
             }
 
             Self::UnknownSchemaField { field } => {
-                write!(
-                    formatter,
-                    "unknown resilience schema field `{field}`"
-                )
+                write!(formatter, "unknown resilience schema field `{field}`")
             }
 
             Self::UnknownFeatureBits { bits } => {
@@ -578,11 +563,8 @@ impl fmt::Display for DecodeError {
                 )
             }
 
-            Self::PayloadOnlyNotAllowed => {
-                formatter.write_str(
-                    "payload-only resilience documents are not permitted by this decoder",
-                )
-            }
+            Self::PayloadOnlyNotAllowed => formatter
+                .write_str("payload-only resilience documents are not permitted by this decoder"),
 
             Self::EncodingMismatch { declared, expected } => {
                 write!(
@@ -591,30 +573,20 @@ impl fmt::Display for DecodeError {
                 )
             }
 
-            Self::InvalidSchema => {
-                formatter.write_str("invalid resilience schema metadata")
-            }
+            Self::InvalidSchema => formatter.write_str("invalid resilience schema metadata"),
 
-            Self::InvalidPayload => {
-                formatter.write_str("resilience payload could not be decoded")
-            }
+            Self::InvalidPayload => formatter.write_str("resilience payload could not be decoded"),
 
             Self::TrailingData => {
-                formatter.write_str(
-                    "trailing non-whitespace data follows the resilience document",
-                )
+                formatter.write_str("trailing non-whitespace data follows the resilience document")
             }
 
             Self::NumericOverflow => {
-                formatter.write_str(
-                    "numeric value cannot be represented by the decoder",
-                )
+                formatter.write_str("numeric value cannot be represented by the decoder")
             }
 
             Self::InternalInvariantViolation => {
-                formatter.write_str(
-                    "resilience decoder internal invariant was violated",
-                )
+                formatter.write_str("resilience decoder internal invariant was violated")
             }
         }
     }
@@ -811,6 +783,10 @@ struct RawSchema {
 /// defaults.
 ///
 /// For large documents prefer [`decode_from_reader`].
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode<T>(bytes: &[u8]) -> Result<DecodedDocument<T>, DecodeError>
 where
     T: DeserializeOwned,
@@ -819,6 +795,10 @@ where
 }
 
 /// Decodes a complete JSON resilience document using explicit configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
 pub fn decode_with_config<T>(
     bytes: &[u8],
     config: DecoderConfig,
@@ -836,9 +816,11 @@ where
 /// This is the preferred API for large serialized artifacts because the input
 /// source is controlled by the caller and no fixed document-size constant is
 /// imposed by the resilience subsystem.
-pub fn decode_from_reader<R, T>(
-    reader: &mut R,
-) -> Result<DecodedDocument<T>, DecodeError>
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
+pub fn decode_from_reader<R, T>(reader: &mut R) -> Result<DecodedDocument<T>, DecodeError>
 where
     R: Read,
     T: DeserializeOwned,
@@ -848,6 +830,10 @@ where
 
 /// Decodes one resilience document from an arbitrary reader using explicit
 /// configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: JSON syntax or deserialization failed; or when `deserialize` or `ensure_no_trailing_json` fails.
 pub fn decode_from_reader_with_config<R, T>(
     reader: &mut R,
     config: DecoderConfig,
@@ -858,8 +844,7 @@ where
 {
     let mut deserializer = serde_json::Deserializer::from_reader(reader);
 
-    let raw = RawEnvelope::deserialize(&mut deserializer)
-        .map_err(DecodeError::Deserialization)?;
+    let raw = RawEnvelope::deserialize(&mut deserializer).map_err(DecodeError::Deserialization)?;
 
     if config.reject_trailing_data {
         ensure_no_trailing_json(&mut deserializer)?;
@@ -872,9 +857,11 @@ where
 /// document.
 ///
 /// This is useful when an outer transport has already parsed JSON.
-pub fn decode_value<T>(
-    value: Value,
-) -> Result<DecodedDocument<T>, DecodeError>
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] when the input cannot be decoded.
+pub fn decode_value<T>(value: Value) -> Result<DecodedDocument<T>, DecodeError>
 where
     T: DeserializeOwned,
 {
@@ -882,6 +869,14 @@ where
 }
 
 /// Decodes a JSON value using explicit decoder configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecodeError`] in these cases: the top-level document is not an object; the schema envelope is absent; the payload is absent; JSON syntax or deserialization failed; or when `as_object` or `from_value` fails.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn decode_value_with_config<T>(
     value: Value,
     config: DecoderConfig,
@@ -889,13 +884,9 @@ pub fn decode_value_with_config<T>(
 where
     T: DeserializeOwned,
 {
-    let object = value
-        .as_object()
-        .ok_or(DecodeError::InvalidDocumentShape)?;
+    let object = value.as_object().ok_or(DecodeError::InvalidDocumentShape)?;
 
-    let schema_value = object
-        .get("schema")
-        .ok_or(DecodeError::MissingSchema)?;
+    let schema_value = object.get("schema").ok_or(DecodeError::MissingSchema)?;
 
     let payload = object
         .get("payload")
@@ -903,8 +894,7 @@ where
         .ok_or(DecodeError::MissingPayload)?;
 
     let raw_schema: RawSchema =
-        serde_json::from_value(schema_value.clone())
-            .map_err(DecodeError::Deserialization)?;
+        serde_json::from_value(schema_value.clone()).map_err(DecodeError::Deserialization)?;
 
     let raw = RawEnvelope {
         schema: raw_schema,
@@ -927,86 +917,52 @@ where
 {
     let parsed_schema = parse_schema(raw.schema, config)?;
 
-    let compatibility = evaluate_compatibility(
-        parsed_schema.version(),
-        parsed_schema.flags(),
-        config,
-    )?;
+    let compatibility =
+        evaluate_compatibility(parsed_schema.version(), parsed_schema.flags(), config)?;
 
-    let payload = serde_json::from_value::<T>(raw.payload)
-        .map_err(|_| DecodeError::InvalidPayload)?;
+    let payload =
+        serde_json::from_value::<T>(raw.payload).map_err(|_| DecodeError::InvalidPayload)?;
 
-    Ok(DecodedDocument::new(
-        payload,
-        parsed_schema,
-        compatibility,
-    ))
+    Ok(DecodedDocument::new(payload, parsed_schema, compatibility))
 }
 
 // =============================================================================
 // Schema parsing
 // =============================================================================
 
-fn parse_schema(
-    raw: RawSchema,
-    config: DecoderConfig,
-) -> Result<SchemaEnvelope, DecodeError> {
+fn parse_schema(raw: RawSchema, config: DecoderConfig) -> Result<SchemaEnvelope, DecodeError> {
     let namespace = raw
         .namespace
-        .ok_or(DecodeError::MissingSchemaField {
-            field: "namespace",
-        })?;
+        .ok_or(DecodeError::MissingSchemaField { field: "namespace" })?;
 
     if namespace != RESILIENCE_SCHEMA_NAMESPACE {
-        return Err(DecodeError::InvalidNamespace {
-            found: namespace,
-        });
+        return Err(DecodeError::InvalidNamespace { found: namespace });
     }
 
-    let kind = parse_document_kind(
-        raw.document_kind
-            .ok_or(DecodeError::MissingSchemaField {
-                field: "document_kind",
-            })?,
-    )?;
+    let kind = parse_document_kind(raw.document_kind.ok_or(DecodeError::MissingSchemaField {
+        field: "document_kind",
+    })?)?;
 
-    let version = parse_schema_version(
-        raw.schema_version
-            .ok_or(DecodeError::MissingSchemaField {
-                field: "schema_version",
-            })?,
-    )?;
+    let version =
+        parse_schema_version(raw.schema_version.ok_or(DecodeError::MissingSchemaField {
+            field: "schema_version",
+        })?)?;
 
-    let features = parse_features(
-        raw.features
-            .unwrap_or_else(|| Value::from(0_u64)),
-        config,
-    )?;
+    let features = parse_features(raw.features.unwrap_or_else(|| Value::from(0_u64)), config)?;
 
-    let flags = parse_flags(
-        raw.flags
-            .unwrap_or_else(|| Value::from(0_u32)),
-        config,
-    )?;
+    let flags = parse_flags(raw.flags.unwrap_or_else(|| Value::from(0_u32)), config)?;
 
     let encoding = parse_encoding(
         raw.encoding
-            .ok_or(DecodeError::MissingSchemaField {
-                field: "encoding",
-            })?,
+            .ok_or(DecodeError::MissingSchemaField { field: "encoding" })?,
     )?;
 
     validate_schema_extensions(&raw.extensions, config)?;
 
-    let header = SchemaHeader::new(
-        SchemaId::new(kind, version),
-        features,
-        flags,
-    );
+    let header = SchemaHeader::new(SchemaId::new(kind, version), features, flags);
 
     match super::schema::validate_schema_header(header) {
-        SchemaValidation::Valid
-        | SchemaValidation::RequiresCompatibilityCheck => {}
+        SchemaValidation::Valid | SchemaValidation::RequiresCompatibilityCheck => {}
         SchemaValidation::HasUnsupportedExtensions => {
             return Err(DecodeError::InvalidSchema);
         }
@@ -1024,15 +980,12 @@ fn parse_document_kind(value: Value) -> Result<DocumentKind, DecodeError> {
         Value::String(name) => document_kind_from_name(&name),
 
         Value::Number(number) => {
-            let code = number
-                .as_u64()
-                .ok_or(DecodeError::InvalidSchemaField {
-                    field: "document_kind",
-                    reason: "document kind code must be an unsigned integer",
-                })?;
+            let code = number.as_u64().ok_or(DecodeError::InvalidSchemaField {
+                field: "document_kind",
+                reason: "document kind code must be an unsigned integer",
+            })?;
 
-            let code = u16::try_from(code)
-                .map_err(|_| DecodeError::NumericOverflow)?;
+            let code = u16::try_from(code).map_err(|_| DecodeError::NumericOverflow)?;
 
             document_kind_from_code(code)
         }
@@ -1044,9 +997,7 @@ fn parse_document_kind(value: Value) -> Result<DocumentKind, DecodeError> {
     }
 }
 
-fn document_kind_from_name(
-    name: &str,
-) -> Result<DocumentKind, DecodeError> {
+fn document_kind_from_name(name: &str) -> Result<DocumentKind, DecodeError> {
     match name {
         "execution_state" => Ok(DocumentKind::ExecutionState),
         "incident" => Ok(DocumentKind::Incident),
@@ -1073,9 +1024,7 @@ fn document_kind_from_name(
     }
 }
 
-fn document_kind_from_code(
-    code: u16,
-) -> Result<DocumentKind, DecodeError> {
+const fn document_kind_from_code(code: u16) -> Result<DocumentKind, DecodeError> {
     match code {
         1 => Ok(DocumentKind::ExecutionState),
         2 => Ok(DocumentKind::Incident),
@@ -1106,9 +1055,7 @@ fn document_kind_from_code(
 // Schema version
 // =============================================================================
 
-fn parse_schema_version(
-    value: Value,
-) -> Result<SchemaVersion, DecodeError> {
+fn parse_schema_version(value: Value) -> Result<SchemaVersion, DecodeError> {
     match value {
         Value::String(version) => parse_version_string(&version),
 
@@ -1120,45 +1067,30 @@ fn parse_schema_version(
                 });
             }
 
-            let major = parse_u16_value(
-                &parts[0],
-                "schema_version",
-            )?;
+            let major = parse_u16_value(&parts[0], "schema_version")?;
 
-            let minor = parse_u16_value(
-                &parts[1],
-                "schema_version",
-            )?;
+            let minor = parse_u16_value(&parts[1], "schema_version")?;
 
-            let patch = parse_u16_value(
-                &parts[2],
-                "schema_version",
-            )?;
+            let patch = parse_u16_value(&parts[2], "schema_version")?;
 
             Ok(SchemaVersion::new(major, minor, patch))
         }
 
         Value::Object(object) => {
-            let major = object
-                .get("major")
-                .ok_or(DecodeError::InvalidSchemaField {
-                    field: "schema_version",
-                    reason: "missing major version",
-                })?;
+            let major = object.get("major").ok_or(DecodeError::InvalidSchemaField {
+                field: "schema_version",
+                reason: "missing major version",
+            })?;
 
-            let minor = object
-                .get("minor")
-                .ok_or(DecodeError::InvalidSchemaField {
-                    field: "schema_version",
-                    reason: "missing minor version",
-                })?;
+            let minor = object.get("minor").ok_or(DecodeError::InvalidSchemaField {
+                field: "schema_version",
+                reason: "missing minor version",
+            })?;
 
-            let patch = object
-                .get("patch")
-                .ok_or(DecodeError::InvalidSchemaField {
-                    field: "schema_version",
-                    reason: "missing patch version",
-                })?;
+            let patch = object.get("patch").ok_or(DecodeError::InvalidSchemaField {
+                field: "schema_version",
+                reason: "missing patch version",
+            })?;
 
             Ok(SchemaVersion::new(
                 parse_u16_value(major, "schema_version")?,
@@ -1171,22 +1103,14 @@ fn parse_schema_version(
     }
 }
 
-fn parse_version_string(
-    value: &str,
-) -> Result<SchemaVersion, DecodeError> {
+fn parse_version_string(value: &str) -> Result<SchemaVersion, DecodeError> {
     let mut components = value.split('.');
 
-    let major = components
-        .next()
-        .ok_or(DecodeError::InvalidSchemaVersion)?;
+    let major = components.next().ok_or(DecodeError::InvalidSchemaVersion)?;
 
-    let minor = components
-        .next()
-        .ok_or(DecodeError::InvalidSchemaVersion)?;
+    let minor = components.next().ok_or(DecodeError::InvalidSchemaVersion)?;
 
-    let patch = components
-        .next()
-        .ok_or(DecodeError::InvalidSchemaVersion)?;
+    let patch = components.next().ok_or(DecodeError::InvalidSchemaVersion)?;
 
     if components.next().is_some() {
         return Err(DecodeError::InvalidSchemaVersion);
@@ -1211,17 +1135,12 @@ fn parse_version_string(
 // Features
 // =============================================================================
 
-fn parse_features(
-    value: Value,
-    config: DecoderConfig,
-) -> Result<SchemaFeatures, DecodeError> {
+fn parse_features(value: Value, config: DecoderConfig) -> Result<SchemaFeatures, DecodeError> {
     let bits = match value {
-        Value::Number(number) => number
-            .as_u64()
-            .ok_or(DecodeError::InvalidSchemaField {
-                field: "features",
-                reason: "features must be an unsigned integer",
-            })?,
+        Value::Number(number) => number.as_u64().ok_or(DecodeError::InvalidSchemaField {
+            field: "features",
+            reason: "features must be an unsigned integer",
+        })?,
 
         Value::Object(mut object) => {
             if let Some(bits) = object.remove("bits") {
@@ -1249,9 +1168,7 @@ fn parse_features(
     let unknown = bits & !known;
 
     if unknown != 0 && !config.allow_unknown_feature_bits {
-        return Err(DecodeError::UnknownFeatureBits {
-            bits: unknown,
-        });
+        return Err(DecodeError::UnknownFeatureBits { bits: unknown });
     }
 
     Ok(SchemaFeatures::from_bits(bits))
@@ -1275,17 +1192,12 @@ const fn known_feature_bits() -> u64 {
 // Schema flags
 // =============================================================================
 
-fn parse_flags(
-    value: Value,
-    config: DecoderConfig,
-) -> Result<SchemaFlags, DecodeError> {
+fn parse_flags(value: Value, config: DecoderConfig) -> Result<SchemaFlags, DecodeError> {
     let bits = match value {
-        Value::Number(number) => number
-            .as_u64()
-            .ok_or(DecodeError::InvalidSchemaField {
-                field: "flags",
-                reason: "flags must be an unsigned integer",
-            })?,
+        Value::Number(number) => number.as_u64().ok_or(DecodeError::InvalidSchemaField {
+            field: "flags",
+            reason: "flags must be an unsigned integer",
+        })?,
 
         Value::Object(mut object) => {
             if let Some(bits) = object.remove("bits") {
@@ -1309,16 +1221,13 @@ fn parse_flags(
         }
     };
 
-    let bits =
-        u32::try_from(bits).map_err(|_| DecodeError::NumericOverflow)?;
+    let bits = u32::try_from(bits).map_err(|_| DecodeError::NumericOverflow)?;
 
     let known = known_schema_flag_bits();
     let unknown = bits & !known;
 
     if unknown != 0 && !config.allow_unknown_flag_bits {
-        return Err(DecodeError::UnknownFlagBits {
-            bits: unknown,
-        });
+        return Err(DecodeError::UnknownFlagBits { bits: unknown });
     }
 
     Ok(SchemaFlags::from_bits(bits))
@@ -1336,9 +1245,7 @@ const fn known_schema_flag_bits() -> u32 {
 // Encoding
 // =============================================================================
 
-fn parse_encoding(
-    value: Value,
-) -> Result<EncodingKind, DecodeError> {
+fn parse_encoding(value: Value) -> Result<EncodingKind, DecodeError> {
     match value {
         Value::String(name) => match name.as_str() {
             "binary" => Ok(EncodingKind::Binary),
@@ -1346,21 +1253,16 @@ fn parse_encoding(
             "json" => Ok(EncodingKind::Json),
             "cbor" => Ok(EncodingKind::Cbor),
 
-            _ => Err(DecodeError::UnsupportedEncoding {
-                found: name,
-            }),
+            _ => Err(DecodeError::UnsupportedEncoding { found: name }),
         },
 
         Value::Number(number) => {
-            let code = number
-                .as_u64()
-                .ok_or(DecodeError::InvalidSchemaField {
-                    field: "encoding",
-                    reason: "encoding code must be an unsigned integer",
-                })?;
+            let code = number.as_u64().ok_or(DecodeError::InvalidSchemaField {
+                field: "encoding",
+                reason: "encoding code must be an unsigned integer",
+            })?;
 
-            let code = u16::try_from(code)
-                .map_err(|_| DecodeError::NumericOverflow)?;
+            let code = u16::try_from(code).map_err(|_| DecodeError::NumericOverflow)?;
 
             match code {
                 1 => Ok(EncodingKind::Binary),
@@ -1385,6 +1287,10 @@ fn parse_encoding(
 // Extension handling
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_schema_extensions(
     extensions: &Map<String, Value>,
     config: DecoderConfig,
@@ -1418,7 +1324,7 @@ fn validate_schema_extensions(
 // Compatibility
 // =============================================================================
 
-fn evaluate_compatibility(
+const fn evaluate_compatibility(
     version: SchemaVersion,
     flags: SchemaFlags,
     config: DecoderConfig,
@@ -1448,12 +1354,8 @@ fn evaluate_compatibility(
     }
 
     if version.minor() > current.minor() {
-        if config.allow_forward_minor
-            && flags.contains(SchemaFlags::FORWARD_EXTENSIBLE)
-        {
-            return Ok(
-                SchemaCompatibility::CompatibleWithDegradation
-            );
+        if config.allow_forward_minor && flags.contains(SchemaFlags::FORWARD_EXTENSIBLE) {
+            return Ok(SchemaCompatibility::CompatibleWithDegradation);
         }
 
         return Err(DecodeError::IncompatibleSchema {
@@ -1464,9 +1366,7 @@ fn evaluate_compatibility(
 
     if version.minor() < current.minor() {
         if config.allow_older_minor {
-            return Ok(
-                SchemaCompatibility::CompatibleWithMigration
-            );
+            return Ok(SchemaCompatibility::CompatibleWithMigration);
         }
 
         return Err(DecodeError::UnsupportedSchemaVersion {
@@ -1486,18 +1386,14 @@ fn evaluate_compatibility(
 // Trailing input validation
 // =============================================================================
 
-fn ensure_no_trailing_json<R>(
+fn ensure_no_trailing_json<'de, R>(
     deserializer: &mut serde_json::Deserializer<R>,
 ) -> Result<(), DecodeError>
 where
-    R: Read,
+    R: serde_json::de::Read<'de>,
 {
-    let trailing = Option::<Value>::deserialize(deserializer)
-        .map_err(DecodeError::Deserialization)?;
-
-    if trailing.is_some() {
-        return Err(DecodeError::TrailingData);
-    }
+    // `end` succeeds only when nothing but whitespace follows the document.
+    deserializer.end().map_err(|_| DecodeError::TrailingData)?;
 
     Ok(())
 }
@@ -1506,16 +1402,11 @@ where
 // Numeric helpers
 // =============================================================================
 
-fn parse_u16_value(
-    value: &Value,
-    field: &'static str,
-) -> Result<u16, DecodeError> {
-    let number = value
-        .as_u64()
-        .ok_or(DecodeError::InvalidSchemaField {
-            field,
-            reason: "value must be an unsigned integer",
-        })?;
+fn parse_u16_value(value: &Value, field: &'static str) -> Result<u16, DecodeError> {
+    let number = value.as_u64().ok_or(DecodeError::InvalidSchemaField {
+        field,
+        reason: "value must be an unsigned integer",
+    })?;
 
     u16::try_from(number).map_err(|_| DecodeError::NumericOverflow)
 }
@@ -1527,6 +1418,9 @@ fn parse_u16_value(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::serialization::schema::{
+        current_schema_header, current_schema_id, SchemaNamespace,
+    };
     use serde::{Deserialize, Serialize};
 
     #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1560,10 +1454,7 @@ mod tests {
         assert_eq!(decoded.payload().value, 42);
         assert_eq!(decoded.kind(), DocumentKind::Incident);
         assert_eq!(decoded.version(), CURRENT_SCHEMA_VERSION);
-        assert_eq!(
-            decoded.compatibility(),
-            SchemaCompatibility::Compatible
-        );
+        assert_eq!(decoded.compatibility(), SchemaCompatibility::Compatible);
         assert!(decoded.is_current_schema());
     }
 
@@ -1574,26 +1465,18 @@ mod tests {
         let decoded: DecodedDocument<TestPayload> =
             decode_value(document).expect("valid document must decode");
 
-        assert_eq!(
-            decoded.schema(),
-            current_schema_id(DocumentKind::Incident)
-        );
+        assert_eq!(decoded.schema(), current_schema_id(DocumentKind::Incident));
 
         assert_eq!(decoded.encoding(), EncodingKind::Json);
-        assert!(decoded.flags().contains(
-            SchemaFlags::DETERMINISTIC
-        ));
-        assert!(decoded.flags().contains(
-            SchemaFlags::SELF_DESCRIBING
-        ));
+        assert!(decoded.flags().contains(SchemaFlags::DETERMINISTIC));
+        assert!(decoded.flags().contains(SchemaFlags::SELF_DESCRIBING));
     }
 
     #[test]
     fn decoder_accepts_numeric_document_kind() {
         let mut document = valid_document();
 
-        document["schema"]["document_kind"] =
-            Value::from(DocumentKind::Incident.code());
+        document["schema"]["document_kind"] = Value::from(DocumentKind::Incident.code());
 
         let decoded: DecodedDocument<TestPayload> =
             decode_value(document).expect("numeric kind must decode");
@@ -1605,12 +1488,11 @@ mod tests {
     fn decoder_accepts_structured_version() {
         let mut document = valid_document();
 
-        document["schema"]["schema_version"] =
-            serde_json::json!({
-                "major": 1,
-                "minor": 0,
-                "patch": 0
-            });
+        document["schema"]["schema_version"] = serde_json::json!({
+            "major": 1,
+            "minor": 0,
+            "patch": 0
+        });
 
         let decoded: DecodedDocument<TestPayload> =
             decode_value(document).expect("structured version must decode");
@@ -1622,8 +1504,7 @@ mod tests {
     fn decoder_accepts_version_array() {
         let mut document = valid_document();
 
-        document["schema"]["schema_version"] =
-            serde_json::json!([1, 0, 0]);
+        document["schema"]["schema_version"] = serde_json::json!([1, 0, 0]);
 
         let decoded: DecodedDocument<TestPayload> =
             decode_value(document).expect("array version must decode");
@@ -1635,27 +1516,20 @@ mod tests {
     fn decoder_rejects_wrong_namespace() {
         let mut document = valid_document();
 
-        document["schema"]["namespace"] =
-            Value::from("other.namespace");
+        document["schema"]["namespace"] = Value::from("other.namespace");
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::InvalidNamespace { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::InvalidNamespace { .. })));
     }
 
     #[test]
     fn decoder_rejects_unknown_kind() {
         let mut document = valid_document();
 
-        document["schema"]["document_kind"] =
-            Value::from("unknown_kind");
+        document["schema"]["document_kind"] = Value::from("unknown_kind");
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
         assert!(matches!(
             result,
@@ -1671,13 +1545,9 @@ mod tests {
             }
         });
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::MissingSchema)
-        ));
+        assert!(matches!(result, Err(DecodeError::MissingSchema)));
     }
 
     #[test]
@@ -1693,24 +1563,18 @@ mod tests {
             }
         });
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::MissingPayload)
-        ));
+        assert!(matches!(result, Err(DecodeError::MissingPayload)));
     }
 
     #[test]
     fn production_decoder_rejects_unknown_schema_fields() {
         let mut document = valid_document();
 
-        document["schema"]["future_extension"] =
-            Value::from(true);
+        document["schema"]["future_extension"] = Value::from(true);
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
         assert!(matches!(
             result,
@@ -1722,14 +1586,10 @@ mod tests {
     fn forward_decoder_accepts_unknown_schema_fields() {
         let mut document = valid_document();
 
-        document["schema"]["future_extension"] =
-            Value::from(true);
+        document["schema"]["future_extension"] = Value::from(true);
 
         let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value_with_config(
-                document,
-                DecoderConfig::forward_compatible(),
-            );
+            decode_value_with_config(document, DecoderConfig::forward_compatible());
 
         assert!(result.is_ok());
     }
@@ -1738,11 +1598,9 @@ mod tests {
     fn production_decoder_rejects_unknown_feature_bits() {
         let mut document = valid_document();
 
-        document["schema"]["features"] =
-            Value::from(1_u64 << 63);
+        document["schema"]["features"] = Value::from(1_u64 << 63);
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
         assert!(matches!(
             result,
@@ -1756,15 +1614,11 @@ mod tests {
 
         let mut document = valid_document();
 
-        document["schema"]["features"] =
-            Value::from(unknown);
+        document["schema"]["features"] = Value::from(unknown);
 
         let result: DecodedDocument<TestPayload> =
-            decode_value_with_config(
-                document,
-                DecoderConfig::forward_compatible(),
-            )
-            .expect("forward-compatible decoder must accept unknown bits");
+            decode_value_with_config(document, DecoderConfig::forward_compatible())
+                .expect("forward-compatible decoder must accept unknown bits");
 
         assert_eq!(result.features().bits(), unknown);
     }
@@ -1773,32 +1627,25 @@ mod tests {
     fn production_decoder_rejects_unknown_flag_bits() {
         let mut document = valid_document();
 
-        document["schema"]["flags"] =
-            Value::from(1_u32 << 31);
+        document["schema"]["flags"] = Value::from(1_u32 << 31);
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::UnknownFlagBits { .. })
-        ));
+        assert!(matches!(result, Err(DecodeError::UnknownFlagBits { .. })));
     }
 
     #[test]
     fn production_decoder_rejects_future_minor_schema() {
         let mut document = valid_document();
 
-        document["schema"]["schema_version"] =
-            Value::from("1.99.0");
+        document["schema"]["schema_version"] = Value::from("1.99.0");
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
         assert!(matches!(
             result,
-            Err(DecodeError::UnsupportedSchemaVersion { .. })
-                | Err(DecodeError::IncompatibleSchema { .. })
+            Err(DecodeError::UnsupportedSchemaVersion { .. }
+                | DecodeError::IncompatibleSchema { .. })
         ));
     }
 
@@ -1806,21 +1653,14 @@ mod tests {
     fn forward_decoder_accepts_forward_extensible_future_minor() {
         let mut document = valid_document();
 
-        document["schema"]["schema_version"] =
-            Value::from("1.99.0");
+        document["schema"]["schema_version"] = Value::from("1.99.0");
 
         document["schema"]["flags"] =
-            Value::from(
-                SchemaFlags::DETERMINISTIC.bits()
-                    | SchemaFlags::FORWARD_EXTENSIBLE.bits(),
-            );
+            Value::from(SchemaFlags::DETERMINISTIC.bits() | SchemaFlags::FORWARD_EXTENSIBLE.bits());
 
         let decoded: DecodedDocument<TestPayload> =
-            decode_value_with_config(
-                document,
-                DecoderConfig::forward_compatible(),
-            )
-            .expect("forward-compatible schema must decode");
+            decode_value_with_config(document, DecoderConfig::forward_compatible())
+                .expect("forward-compatible schema must decode");
 
         assert_eq!(
             decoded.compatibility(),
@@ -1834,14 +1674,10 @@ mod tests {
     fn decoder_rejects_different_major() {
         let mut document = valid_document();
 
-        document["schema"]["schema_version"] =
-            Value::from("2.0.0");
+        document["schema"]["schema_version"] = Value::from("2.0.0");
 
         let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value_with_config(
-                document,
-                DecoderConfig::forward_compatible(),
-            );
+            decode_value_with_config(document, DecoderConfig::forward_compatible());
 
         assert!(matches!(
             result,
@@ -1853,16 +1689,13 @@ mod tests {
     fn decoder_rejects_wrong_encoding() {
         let mut document = valid_document();
 
-        document["schema"]["encoding"] =
-            Value::from("cbor");
+        document["schema"]["encoding"] = Value::from("cbor");
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
         assert!(result.is_ok());
 
-        let decoded =
-            result.expect("document itself is structurally valid");
+        let decoded = result.expect("document itself is structurally valid");
 
         assert_eq!(decoded.encoding(), EncodingKind::Cbor);
     }
@@ -1871,34 +1704,25 @@ mod tests {
     fn decoder_rejects_invalid_payload() {
         let mut document = valid_document();
 
-        document["payload"] =
-            serde_json::json!({
-                "value": "not-a-number"
-            });
+        document["payload"] = serde_json::json!({
+            "value": "not-a-number"
+        });
 
-        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
-            decode_value(document);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> = decode_value(document);
 
-        assert!(matches!(
-            result,
-            Err(DecodeError::InvalidPayload)
-        ));
+        assert!(matches!(result, Err(DecodeError::InvalidPayload)));
     }
 
     #[test]
     fn reader_decoder_works() {
         let document = valid_document();
 
-        let bytes =
-            serde_json::to_vec(&document)
-                .expect("test document must serialize");
+        let bytes = serde_json::to_vec(&document).expect("test document must serialize");
 
-        let mut reader =
-            std::io::Cursor::new(bytes);
+        let mut reader = std::io::Cursor::new(bytes);
 
         let decoded: DecodedDocument<TestPayload> =
-            decode_from_reader(&mut reader)
-                .expect("reader decoding must succeed");
+            decode_from_reader(&mut reader).expect("reader decoding must succeed");
 
         assert_eq!(decoded.payload().value, 42);
     }
@@ -1907,26 +1731,18 @@ mod tests {
     fn reader_decoder_rejects_trailing_document() {
         let document = valid_document();
 
-        let mut bytes =
-            serde_json::to_vec(&document)
-                .expect("test document must serialize");
+        let mut bytes = serde_json::to_vec(&document).expect("test document must serialize");
 
-        bytes.extend_from_slice(
-            br#"{"another":true}"#,
-        );
+        bytes.extend_from_slice(br#"{"another":true}"#);
 
-        let mut reader =
-            std::io::Cursor::new(bytes);
+        let mut reader = std::io::Cursor::new(bytes);
 
-        let result: Result<
-            DecodedDocument<TestPayload>,
-            DecodeError,
-        > = decode_from_reader(&mut reader);
+        let result: Result<DecodedDocument<TestPayload>, DecodeError> =
+            decode_from_reader(&mut reader);
 
         assert!(matches!(
             result,
-            Err(DecodeError::TrailingData)
-                | Err(DecodeError::Deserialization(_))
+            Err(DecodeError::TrailingData | DecodeError::Deserialization(_))
         ));
     }
 
@@ -1935,29 +1751,24 @@ mod tests {
         let document = valid_document();
 
         let decoded: DecodedDocument<TestPayload> =
-            decode_value(document)
-                .expect("valid document must decode");
+            decode_value(document).expect("valid document must decode");
 
-        // The decoder does not infer or impose any quantum-machine size.
-        assert!(decoded.flags().bits() >= 0);
+        // The decoder does not infer or impose any quantum-machine size:
+        // the flags round-trip exactly as the document carried them.
+        assert_eq!(decoded.flags().bits(), 5);
     }
 
     #[test]
     fn schema_version_display_round_trip() {
         let version = SchemaVersion::new(1, 2, 3);
-        let parsed =
-            parse_version_string(&version.to_string())
-                .expect("version string must parse");
+        let parsed = parse_version_string(&version.to_string()).expect("version string must parse");
 
         assert_eq!(parsed, version);
     }
 
     #[test]
     fn schema_namespace_is_stable() {
-        assert_eq!(
-            SchemaNamespace::as_str(),
-            RESILIENCE_SCHEMA_NAMESPACE
-        );
+        assert_eq!(SchemaNamespace::as_str(), RESILIENCE_SCHEMA_NAMESPACE);
     }
 
     #[test]
@@ -1968,9 +1779,6 @@ mod tests {
             SchemaFlags::PERSISTABLE,
         );
 
-        assert_eq!(
-            header.version(),
-            CURRENT_SCHEMA_VERSION
-        );
+        assert_eq!(header.version(), CURRENT_SCHEMA_VERSION);
     }
 }

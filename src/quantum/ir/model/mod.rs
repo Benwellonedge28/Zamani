@@ -521,7 +521,7 @@
 //!
 //! The parent module must expose this module exactly once:
 //!
-//! ```rust
+//! ```text
 //! pub mod model;
 //! ```
 //!
@@ -530,19 +530,19 @@
 //! Consumers may then use:
 //!
 //! ```rust
-//! use crate::quantum::ir::model;
+//! use zamani_compiler::quantum::ir::model;
 //! ```
 //!
 //! or explicit model paths:
 //!
-//! ```rust
-//! use crate::quantum::ir::model::circuit::QuantumCircuit;
+//! ```text
+//! use zamani_compiler::quantum::ir::model::circuit::QuantumCircuit;
 //! ```
 //!
 //! Qubit-aware code should continue to use the authoritative path:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::QubitId;
+//! use zamani_compiler::quantum::ir::qubit::QubitId;
 //! ```
 //!
 //! and MUST NOT introduce another qubit identity type inside this module.
@@ -907,9 +907,7 @@ impl ModelKind {
     pub const fn is_mode_oriented(self) -> bool {
         matches!(
             self,
-            Self::Fermionic
-                | Self::Bosonic
-                | Self::ContinuousVariable
+            Self::Fermionic | Self::Bosonic | Self::ContinuousVariable
         )
     }
 
@@ -967,9 +965,7 @@ pub const fn model_name(kind: ModelKind) -> &'static str {
 /// ```
 #[must_use]
 pub fn qualified_model_name(kind: ModelKind) -> String {
-    let mut name = String::with_capacity(
-        MODEL_NAMESPACE.len() + 1 + kind.as_str().len(),
-    );
+    let mut name = String::with_capacity(MODEL_NAMESPACE.len() + 1 + kind.as_str().len());
 
     name.push_str(MODEL_NAMESPACE);
     name.push('.');
@@ -988,8 +984,10 @@ mod tests {
 
     #[test]
     fn model_taxonomy_is_deterministic() {
-        let names: Vec<&'static str> =
-            ModelKind::built_in().iter().map(|kind| kind.as_str()).collect();
+        let names: Vec<&'static str> = ModelKind::built_in()
+            .iter()
+            .map(|kind| kind.as_str())
+            .collect();
 
         assert_eq!(
             names,
@@ -1034,10 +1032,7 @@ mod tests {
             ModelKind::ContinuousVariable.as_str(),
             "continuous_variable"
         );
-        assert_eq!(
-            ModelKind::MeasurementBased.as_str(),
-            "measurement_based"
-        );
+        assert_eq!(ModelKind::MeasurementBased.as_str(), "measurement_based");
         assert_eq!(ModelKind::TensorNetwork.as_str(), "tensor_network");
         assert_eq!(ModelKind::Logical.as_str(), "logical");
         assert_eq!(ModelKind::Distributed.as_str(), "distributed");

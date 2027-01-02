@@ -509,10 +509,7 @@ use core::fmt;
 
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnResult};
 use crate::quantum::zqn::core::ids::{CorrelationId, FaultId};
-use crate::quantum::zqn::fault::fault::{
-    Fault,
-    FaultLocation,
-};
+use crate::quantum::zqn::fault::fault::{Fault, FaultLocation};
 
 /// Canonical realized correlation group.
 ///
@@ -561,10 +558,7 @@ impl CorrelatedFault {
     /// - a member is invalid;
     /// - a member is already correlated;
     /// - two members target the same location.
-    pub fn new(
-        correlation_id: CorrelationId,
-        mut members: Vec<Fault>,
-    ) -> ZqnResult<Self> {
+    pub fn new(correlation_id: CorrelationId, mut members: Vec<Fault>) -> ZqnResult<Self> {
         validate_members(&members)?;
 
         canonicalize_members(&mut members);
@@ -585,10 +579,11 @@ impl CorrelatedFault {
     /// The iterator is consumed exactly once.
     ///
     /// The resulting object owns the collected members.
-    pub fn from_iter<I>(
-        correlation_id: CorrelationId,
-        members: I,
-    ) -> ZqnResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input is invalid.
+    pub fn from_iter<I>(correlation_id: CorrelationId, members: I) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = Fault>,
     {
@@ -616,7 +611,7 @@ impl CorrelatedFault {
 
     /// Returns the number of member faults.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.members.len()
     }
 
@@ -625,7 +620,7 @@ impl CorrelatedFault {
     /// A valid `CorrelatedFault` can never be empty. This method is provided
     /// for generic collection-style APIs and future-proofing.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -635,7 +630,7 @@ impl CorrelatedFault {
     /// This is the predicate to use when a caller specifically requires
     /// multi-resource correlation.
     #[must_use]
-    pub fn is_multi_resource(&self) -> bool {
+    pub const fn is_multi_resource(&self) -> bool {
         self.members.len() >= 2
     }
 
@@ -644,7 +639,7 @@ impl CorrelatedFault {
     ///
     /// Construction guarantees that this equals [`Self::len`].
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.members.len()
     }
 
@@ -692,10 +687,7 @@ impl CorrelatedFault {
 
     /// Returns a member whose location exactly matches `location`.
     #[must_use]
-    pub fn get_by_location(
-        &self,
-        location: &FaultLocation,
-    ) -> Option<&Fault> {
+    pub fn get_by_location(&self, location: &FaultLocation) -> Option<&Fault> {
         self.members
             .iter()
             .find(|fault| fault.location() == location)
@@ -703,10 +695,7 @@ impl CorrelatedFault {
 
     /// Returns whether a location participates in this correlation.
     #[must_use]
-    pub fn contains_location(
-        &self,
-        location: &FaultLocation,
-    ) -> bool {
+    pub fn contains_location(&self, location: &FaultLocation) -> bool {
         self.get_by_location(location).is_some()
     }
 
@@ -735,6 +724,10 @@ impl CorrelatedFault {
     /// Validates all correlation invariants.
     ///
     /// This method performs no mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_members` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         validate_members(&self.members)?;
         validate_canonical_members(&self.members)
@@ -847,10 +840,7 @@ impl CorrelatedFaultBuilder {
     /// It is NOT a semantic limit and is never interpreted as the maximum
     /// number of correlated resources.
     #[must_use]
-    pub fn with_capacity(
-        correlation_id: CorrelationId,
-        capacity: usize,
-    ) -> Self {
+    pub fn with_capacity(correlation_id: CorrelationId, capacity: usize) -> Self {
         Self {
             correlation_id,
             members: Vec::with_capacity(capacity),
@@ -865,13 +855,13 @@ impl CorrelatedFaultBuilder {
 
     /// Returns the number of currently accumulated members.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.members.len()
     }
 
     /// Returns true when no members have been added.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -880,10 +870,11 @@ impl CorrelatedFaultBuilder {
     /// The fault is validated immediately.
     ///
     /// Duplicate locations are rejected before the fault is retained.
-    pub fn push(
-        &mut self,
-        fault: Fault,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_member` fails.
+    pub fn push(&mut self, fault: Fault) -> ZqnResult<()> {
         validate_member(&fault)?;
 
         if self
@@ -907,10 +898,11 @@ impl CorrelatedFaultBuilder {
     ///
     /// If an error occurs, previously accepted members remain in the builder.
     /// The caller may either continue using the builder or discard it.
-    pub fn extend<I>(
-        &mut self,
-        faults: I,
-    ) -> ZqnResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `push` fails.
+    pub fn extend<I>(&mut self, faults: I) -> ZqnResult<()>
     where
         I: IntoIterator<Item = Fault>,
     {
@@ -930,6 +922,10 @@ impl CorrelatedFaultBuilder {
     /// Finalizes the builder into a canonical correlation group.
     ///
     /// Members are deterministically ordered during finalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the built value is invalid.
     pub fn finish(self) -> ZqnResult<CorrelatedFault> {
         CorrelatedFault::new(self.correlation_id, self.members)
     }
@@ -999,9 +995,7 @@ fn canonicalize_members(members: &mut [Fault]) {
 /// ```
 ///
 /// No O(n²) duplicate scan is required.
-fn validate_canonical_members(
-    members: &[Fault],
-) -> ZqnResult<()> {
+fn validate_canonical_members(members: &[Fault]) -> ZqnResult<()> {
     for window in members.windows(2) {
         let left = &window[0];
         let right = &window[1];
@@ -1034,10 +1028,7 @@ fn validate_canonical_members(
 /// the physical location semantics.
 ///
 /// This ordering is not temporal or causal ordering.
-fn compare_faults_canonically(
-    left: &Fault,
-    right: &Fault,
-) -> Ordering {
+fn compare_faults_canonically(left: &Fault, right: &Fault) -> Ordering {
     left.location()
         .cmp(right.location())
         .then_with(|| left.classification().cmp(right.classification()))
@@ -1052,20 +1043,9 @@ fn compare_faults_canonically(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
-    use crate::quantum::zqn::core::ids::{
-        CorrelationId,
-        FaultId,
-        ZqnIdValue,
-    };
-    use crate::quantum::zqn::fault::fault::{
-        FaultClassification,
-        FaultEffect,
-        PauliEffect,
-    };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+    use crate::quantum::zqn::core::ids::{CorrelationId, FaultId, ZqnIdValue};
+    use crate::quantum::zqn::fault::fault::{FaultClassification, FaultEffect, PauliEffect};
 
     fn correlation_id(value: ZqnIdValue) -> CorrelationId {
         CorrelationId::new(value)
@@ -1075,10 +1055,7 @@ mod tests {
         FaultId::new(value)
     }
 
-    fn logical_x(
-        id: ZqnIdValue,
-        qubit: ZqnIdValue,
-    ) -> Fault {
+    fn logical_x(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::logical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1088,10 +1065,7 @@ mod tests {
         .expect("valid logical X fault")
     }
 
-    fn logical_z(
-        id: ZqnIdValue,
-        qubit: ZqnIdValue,
-    ) -> Fault {
+    fn logical_z(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::logical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1101,10 +1075,7 @@ mod tests {
         .expect("valid logical Z fault")
     }
 
-    fn physical_x(
-        id: ZqnIdValue,
-        qubit: ZqnIdValue,
-    ) -> Fault {
+    fn physical_x(id: ZqnIdValue, qubit: usize) -> Fault {
         Fault::physical_pauli(
             fault_id(id),
             FaultClassification::Gate,
@@ -1118,11 +1089,8 @@ mod tests {
     fn constructs_single_member_correlation() {
         let fault = logical_x(1, 7);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![fault.clone()],
-        )
-        .expect("single-member correlation is structurally valid");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![fault.clone()])
+            .expect("single-member correlation is structurally valid");
 
         assert_eq!(correlated.correlation_id(), correlation_id(100));
         assert_eq!(correlated.len(), 1);
@@ -1135,11 +1103,8 @@ mod tests {
         let first = logical_x(1, 7);
         let second = logical_z(2, 8);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlated group");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlated group");
 
         assert_eq!(correlated.len(), 2);
         assert!(correlated.is_multi_resource());
@@ -1151,17 +1116,11 @@ mod tests {
         let first = logical_x(1, 7);
         let second = logical_z(2, 8);
 
-        let left = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first.clone(), second.clone()],
-        )
-        .expect("valid correlation");
+        let left = CorrelatedFault::new(correlation_id(100), vec![first.clone(), second.clone()])
+            .expect("valid correlation");
 
-        let right = CorrelatedFault::new(
-            correlation_id(100),
-            vec![second, first],
-        )
-        .expect("valid correlation");
+        let right = CorrelatedFault::new(correlation_id(100), vec![second, first])
+            .expect("valid correlation");
 
         assert_eq!(left.members(), right.members());
         assert_eq!(left, right);
@@ -1169,10 +1128,7 @@ mod tests {
 
     #[test]
     fn empty_group_is_rejected() {
-        let result = CorrelatedFault::new(
-            correlation_id(100),
-            Vec::new(),
-        );
+        let result = CorrelatedFault::new(correlation_id(100), Vec::new());
 
         assert!(result.is_err());
     }
@@ -1182,10 +1138,7 @@ mod tests {
         let first = logical_x(1, 7);
         let second = logical_z(2, 7);
 
-        let result = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        );
+        let result = CorrelatedFault::new(correlation_id(100), vec![first, second]);
 
         assert!(result.is_err());
     }
@@ -1195,10 +1148,7 @@ mod tests {
         let logical = logical_x(1, 7);
         let physical = physical_x(2, 7);
 
-        let result = CorrelatedFault::new(
-            correlation_id(100),
-            vec![logical, physical],
-        );
+        let result = CorrelatedFault::new(correlation_id(100), vec![logical, physical]);
 
         assert!(result.is_ok());
     }
@@ -1215,18 +1165,14 @@ mod tests {
         )
         .expect("valid inner correlated fault");
 
-        let result = CorrelatedFault::new(
-            correlation_id(100),
-            vec![inner],
-        );
+        let result = CorrelatedFault::new(correlation_id(100), vec![inner]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn builder_accepts_incremental_members() {
-        let mut builder =
-            CorrelatedFaultBuilder::new(correlation_id(100));
+        let mut builder = CorrelatedFaultBuilder::new(correlation_id(100));
 
         builder
             .push(logical_x(1, 7))
@@ -1236,8 +1182,7 @@ mod tests {
             .push(logical_z(2, 8))
             .expect("second member is valid");
 
-        let correlated =
-            builder.finish().expect("builder should finish");
+        let correlated = builder.finish().expect("builder should finish");
 
         assert_eq!(correlated.len(), 2);
         assert!(correlated.is_multi_resource());
@@ -1245,8 +1190,7 @@ mod tests {
 
     #[test]
     fn builder_rejects_duplicate_locations_immediately() {
-        let mut builder =
-            CorrelatedFaultBuilder::new(correlation_id(100));
+        let mut builder = CorrelatedFaultBuilder::new(correlation_id(100));
 
         builder
             .push(logical_x(1, 7))
@@ -1260,21 +1204,13 @@ mod tests {
 
     #[test]
     fn builder_extend_consumes_iterator_once() {
-        let faults = vec![
-            logical_x(1, 1),
-            logical_z(2, 2),
-            logical_x(3, 3),
-        ];
+        let faults = vec![logical_x(1, 1), logical_z(2, 2), logical_x(3, 3)];
 
-        let mut builder =
-            CorrelatedFaultBuilder::new(correlation_id(100));
+        let mut builder = CorrelatedFaultBuilder::new(correlation_id(100));
 
-        builder
-            .extend(faults.into_iter())
-            .expect("iterator should be accepted");
+        builder.extend(faults).expect("iterator should be accepted");
 
-        let correlated =
-            builder.finish().expect("builder should finish");
+        let correlated = builder.finish().expect("builder should finish");
 
         assert_eq!(correlated.len(), 3);
     }
@@ -1284,11 +1220,8 @@ mod tests {
         let first = logical_x(11, 1);
         let second = logical_z(12, 2);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlation");
 
         assert!(correlated.contains_fault_id(fault_id(11)));
         assert!(correlated.contains_fault_id(fault_id(12)));
@@ -1300,14 +1233,10 @@ mod tests {
         let first = logical_x(11, 1);
         let second = logical_z(12, 2);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlation");
 
-        let location =
-            FaultLocation::LogicalQubit(QubitId::new(2));
+        let location = FaultLocation::LogicalQubit(QubitId::new(2));
 
         assert!(correlated.contains_location(&location));
     }
@@ -1317,11 +1246,8 @@ mod tests {
         let first = logical_x(1, 1);
         let second = physical_x(2, 2);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlation");
 
         assert!(correlated.contains_logical_faults());
         assert!(correlated.contains_physical_faults());
@@ -1334,11 +1260,8 @@ mod tests {
         let first = logical_x(1, 1);
         let second = logical_z(2, 2);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlation");
 
         let (id, members) = correlated.into_parts();
 
@@ -1351,11 +1274,8 @@ mod tests {
         let first = logical_x(1, 7);
         let second = logical_z(2, 8);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![second, first],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![second, first])
+            .expect("valid correlation");
 
         let collected = correlated.into_iter().collect::<Vec<_>>();
 
@@ -1365,14 +1285,9 @@ mod tests {
 
     #[test]
     fn validation_is_idempotent() {
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![
-                logical_x(1, 1),
-                logical_z(2, 2),
-            ],
-        )
-        .expect("valid correlation");
+        let correlated =
+            CorrelatedFault::new(correlation_id(100), vec![logical_x(1, 1), logical_z(2, 2)])
+                .expect("valid correlation");
 
         assert!(correlated.validate().is_ok());
         assert!(correlated.validate().is_ok());
@@ -1380,22 +1295,12 @@ mod tests {
 
     #[test]
     fn correlation_id_does_not_change_member_semantics() {
-        let members = vec![
-            logical_x(1, 1),
-            logical_z(2, 2),
-        ];
+        let members = vec![logical_x(1, 1), logical_z(2, 2)];
 
-        let first = CorrelatedFault::new(
-            correlation_id(100),
-            members.clone(),
-        )
-        .expect("valid correlation");
+        let first =
+            CorrelatedFault::new(correlation_id(100), members.clone()).expect("valid correlation");
 
-        let second = CorrelatedFault::new(
-            correlation_id(200),
-            members,
-        )
-        .expect("valid correlation");
+        let second = CorrelatedFault::new(correlation_id(200), members).expect("valid correlation");
 
         assert_ne!(first, second);
         assert_eq!(first.members(), second.members());
@@ -1406,17 +1311,11 @@ mod tests {
         let first = logical_x(1, 1);
         let second = logical_z(2, 2);
 
-        let a = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first.clone(), second.clone()],
-        )
-        .expect("valid correlation");
+        let a = CorrelatedFault::new(correlation_id(100), vec![first.clone(), second.clone()])
+            .expect("valid correlation");
 
-        let b = CorrelatedFault::new(
-            correlation_id(100),
-            vec![second, first],
-        )
-        .expect("valid correlation");
+        let b = CorrelatedFault::new(correlation_id(100), vec![second, first])
+            .expect("valid correlation");
 
         assert_eq!(a.describe(), b.describe());
     }
@@ -1426,20 +1325,11 @@ mod tests {
         let first = logical_x(1, 1);
         let second = logical_z(2, 2);
 
-        let correlated = CorrelatedFault::new(
-            correlation_id(100),
-            vec![first, second],
-        )
-        .expect("valid correlation");
+        let correlated = CorrelatedFault::new(correlation_id(100), vec![first, second])
+            .expect("valid correlation");
 
         assert_eq!(correlated.len(), 2);
-        assert_eq!(
-            correlated.members()[0].effect().category(),
-            "pauli"
-        );
-        assert_eq!(
-            correlated.members()[1].effect().category(),
-            "pauli"
-        );
+        assert_eq!(correlated.members()[0].effect().category(), "pauli");
+        assert_eq!(correlated.members()[1].effect().category(), "pauli");
     }
 }

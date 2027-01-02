@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -75,10 +74,7 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use crate::compiler::pipeline::failure::{
-    FailureCategory,
-    FailureDisposition,
-    FailureSeverity,
-    PipelineFailure,
+    FailureCategory, FailureDisposition, FailureSeverity, PipelineFailure,
 };
 
 use crate::compiler::pipeline::stage::StageId;
@@ -281,10 +277,7 @@ impl RecoveryPolicy {
 
     /// Sets the retry limit using a non-zero value.
     #[must_use]
-    pub fn with_nonzero_max_retries(
-        mut self,
-        retries: NonZeroUsize,
-    ) -> Self {
+    pub fn with_nonzero_max_retries(mut self, retries: NonZeroUsize) -> Self {
         self.max_retries = retries.get();
         self
     }
@@ -294,10 +287,7 @@ impl RecoveryPolicy {
     /// The stage must still declare retryability, replay safety must
     /// be established, and the retry budget must remain available.
     #[must_use]
-    pub fn allow_retry_category(
-        mut self,
-        category: FailureCategory,
-    ) -> Self {
+    pub fn allow_retry_category(mut self, category: FailureCategory) -> Self {
         self.retryable_categories.insert(category);
         self
     }
@@ -344,10 +334,7 @@ impl RecoveryPolicy {
 
     /// Returns whether a failure category is authorized for retry.
     #[must_use]
-    pub fn retry_category_allowed(
-        &self,
-        category: FailureCategory,
-    ) -> bool {
+    pub fn retry_category_allowed(&self, category: FailureCategory) -> bool {
         self.retryable_categories.contains(&category)
     }
 
@@ -395,10 +382,7 @@ pub struct RecoveryRequest<'a> {
 impl<'a> RecoveryRequest<'a> {
     /// Creates a recovery request.
     #[must_use]
-    pub fn new(
-        failure: &'a PipelineFailure,
-        retries_performed: usize,
-    ) -> Self {
+    pub fn new(failure: &'a PipelineFailure, retries_performed: usize) -> Self {
         Self {
             failure,
             retries_performed,
@@ -416,10 +400,7 @@ impl<'a> RecoveryRequest<'a> {
 
     /// Supplies verified fallback evidence.
     #[must_use]
-    pub fn with_fallback_evidence(
-        mut self,
-        evidence: &'a FallbackEvidence,
-    ) -> Self {
+    pub fn with_fallback_evidence(mut self, evidence: &'a FallbackEvidence) -> Self {
         self.fallback_evidence = Some(evidence);
         self
     }
@@ -494,46 +475,24 @@ impl RecoveryReason {
             Self::RetryNotDeclared => "retry_not_declared",
             Self::RetryNotSafe => "retry_safety_not_established",
             Self::RetryBudgetExhausted => "retry_budget_exhausted",
-            Self::RetryCategoryNotAuthorized => {
-                "retry_category_not_authorized"
-            }
+            Self::RetryCategoryNotAuthorized => "retry_category_not_authorized",
             Self::RetryStageMissing => "retry_stage_missing",
             Self::RetryAttemptOverflow => "retry_attempt_overflow",
-            Self::ResourceRetryNotAuthorized => {
-                "resource_retry_not_authorized"
-            }
-            Self::ExternalRetryNotAuthorized => {
-                "external_retry_not_authorized"
-            }
-            Self::CancellationCannotBeRetried => {
-                "cancellation_cannot_be_retried"
-            }
-            Self::InternalInvariantCannotBeRetried => {
-                "internal_invariant_cannot_be_retried"
-            }
+            Self::ResourceRetryNotAuthorized => "resource_retry_not_authorized",
+            Self::ExternalRetryNotAuthorized => "external_retry_not_authorized",
+            Self::CancellationCannotBeRetried => "cancellation_cannot_be_retried",
+            Self::InternalInvariantCannotBeRetried => "internal_invariant_cannot_be_retried",
             Self::FallbackAuthorized => "fallback_authorized",
             Self::FallbackDisabled => "fallback_disabled",
-            Self::FallbackEvidenceMissing => {
-                "fallback_evidence_missing"
-            }
-            Self::FallbackNotEquivalent => {
-                "fallback_not_semantically_equivalent"
-            }
-            Self::RequirementsNotPreserved => {
-                "requirements_not_preserved"
-            }
-            Self::ConstraintsNotPreserved => {
-                "constraints_not_preserved"
-            }
+            Self::FallbackEvidenceMissing => "fallback_evidence_missing",
+            Self::FallbackNotEquivalent => "fallback_not_semantically_equivalent",
+            Self::RequirementsNotPreserved => "requirements_not_preserved",
+            Self::ConstraintsNotPreserved => "constraints_not_preserved",
             Self::FallbackNotVerified => "fallback_not_verified",
-            Self::RealizationIncompatible => {
-                "fallback_realization_incompatible"
-            }
+            Self::RealizationIncompatible => "fallback_realization_incompatible",
             Self::ProvenanceMissing => "fallback_provenance_missing",
             Self::TerminalFailure => "terminal_failure",
-            Self::IncompleteRequiredWork => {
-                "incomplete_required_work"
-            }
+            Self::IncompleteRequiredWork => "incomplete_required_work",
             Self::CriticalFailure => "critical_failure",
             Self::NonRecoverableFailure => "non_recoverable_failure",
         }
@@ -560,10 +519,7 @@ pub enum RecoveryAction {
     ///
     /// `next_attempt` is one-based and counts retries after the
     /// original execution.
-    Retry {
-        stage: StageId,
-        next_attempt: usize,
-    },
+    Retry { stage: StageId, next_attempt: usize },
 
     /// Use an explicitly verified alternative realization.
     ///
@@ -651,9 +607,7 @@ impl RecoveryDecision {
 #[non_exhaustive]
 pub enum RecoveryPolicyError {
     /// The recovery policy is internally inconsistent.
-    InvalidPolicy {
-        message: Arc<str>,
-    },
+    InvalidPolicy { message: Arc<str> },
 }
 
 impl fmt::Display for RecoveryPolicyError {
@@ -702,11 +656,7 @@ impl RecoveryPlanner {
     /// The planner never treats a retry declaration as sufficient
     /// authorization.
     #[must_use]
-    pub fn plan(
-        &self,
-        request: &RecoveryRequest<'_>,
-        policy: &RecoveryPolicy,
-    ) -> RecoveryDecision {
+    pub fn plan(&self, request: &RecoveryRequest<'_>, policy: &RecoveryPolicy) -> RecoveryDecision {
         let failure = request.failure();
 
         if Self::is_cancellation(failure) {
@@ -787,21 +737,15 @@ impl RecoveryPlanner {
             return None;
         }
 
-        if category == FailureCategory::Resource
-            && !policy.resource_retry_allowed()
-        {
+        if category == FailureCategory::Resource && !policy.resource_retry_allowed() {
             return None;
         }
 
-        if category == FailureCategory::External
-            && !policy.external_retry_allowed()
-        {
+        if category == FailureCategory::External && !policy.external_retry_allowed() {
             return None;
         }
 
-        let next_attempt = request
-            .retries_performed()
-            .checked_add(1)?;
+        let next_attempt = request.retries_performed().checked_add(1)?;
 
         let stage = failure.stage()?.clone();
 
@@ -843,10 +787,7 @@ impl RecoveryPlanner {
         ))
     }
 
-    fn final_stop_reason(
-        request: &RecoveryRequest<'_>,
-        policy: &RecoveryPolicy,
-    ) -> RecoveryReason {
+    fn final_stop_reason(request: &RecoveryRequest<'_>, policy: &RecoveryPolicy) -> RecoveryReason {
         let failure = request.failure();
 
         if Self::is_cancellation(failure) {
@@ -891,36 +832,26 @@ impl RecoveryPlanner {
                 return RecoveryReason::RetryCategoryNotAuthorized;
             }
 
-            if category == FailureCategory::Resource
-                && !policy.resource_retry_allowed()
-            {
+            if category == FailureCategory::Resource && !policy.resource_retry_allowed() {
                 return RecoveryReason::ResourceRetryNotAuthorized;
             }
 
-            if category == FailureCategory::External
-                && !policy.external_retry_allowed()
-            {
+            if category == FailureCategory::External && !policy.external_retry_allowed() {
                 return RecoveryReason::ExternalRetryNotAuthorized;
             }
 
             if request.retries_performed().checked_add(1).is_none() {
                 return RecoveryReason::RetryAttemptOverflow;
             }
-        } else if request.fallback_evidence().is_none()
-            && policy.fallback_allowed()
-        {
+        } else if request.fallback_evidence().is_none() && policy.fallback_allowed() {
             return RecoveryReason::RetryNotDeclared;
         }
 
-        if !policy.fallback_allowed()
-            && request.fallback_evidence().is_some()
-        {
+        if !policy.fallback_allowed() && request.fallback_evidence().is_some() {
             return RecoveryReason::FallbackDisabled;
         }
 
-        if policy.fallback_allowed()
-            && request.fallback_evidence().is_none()
-        {
+        if policy.fallback_allowed() && request.fallback_evidence().is_none() {
             return RecoveryReason::FallbackEvidenceMissing;
         }
 
@@ -957,15 +888,8 @@ impl RecoveryPlanner {
         RecoveryReason::NonRecoverableFailure
     }
 
-    fn stop(
-        reason: RecoveryReason,
-        explanation: &'static str,
-    ) -> RecoveryDecision {
-        RecoveryDecision::new(
-            RecoveryAction::Stop,
-            reason,
-            explanation,
-        )
+    fn stop(reason: RecoveryReason, explanation: &'static str) -> RecoveryDecision {
+        RecoveryDecision::new(RecoveryAction::Stop, reason, explanation)
     }
 }
 
@@ -997,19 +921,16 @@ mod tests {
 
     #[test]
     fn nonzero_retry_limit_is_supported() {
-        let retries = NonZeroUsize::new(3)
-            .expect("three is non-zero");
+        let retries = NonZeroUsize::new(3).expect("three is non-zero");
 
-        let policy = RecoveryPolicy::new()
-            .with_nonzero_max_retries(retries);
+        let policy = RecoveryPolicy::new().with_nonzero_max_retries(retries);
 
         assert_eq!(policy.max_retries(), 3);
     }
 
     #[test]
     fn maximum_retry_limit_is_not_a_hardware_limit() {
-        let policy = RecoveryPolicy::new()
-            .with_max_retries(usize::MAX);
+        let policy = RecoveryPolicy::new().with_max_retries(usize::MAX);
 
         assert_eq!(policy.max_retries(), usize::MAX);
     }
@@ -1020,29 +941,16 @@ mod tests {
             .allow_retry_category(FailureCategory::StageExecution)
             .allow_retry_category(FailureCategory::Resource);
 
-        assert!(
-            policy.retry_category_allowed(
-                FailureCategory::StageExecution
-            )
-        );
+        assert!(policy.retry_category_allowed(FailureCategory::StageExecution));
 
-        assert!(
-            policy.retry_category_allowed(
-                FailureCategory::Resource
-            )
-        );
+        assert!(policy.retry_category_allowed(FailureCategory::Resource));
 
-        assert!(
-            !policy.retry_category_allowed(
-                FailureCategory::Cancellation
-            )
-        );
+        assert!(!policy.retry_category_allowed(FailureCategory::Cancellation));
     }
 
     #[test]
     fn resource_retry_requires_explicit_authorization() {
-        let policy = RecoveryPolicy::new()
-            .allow_retry_category(FailureCategory::Resource);
+        let policy = RecoveryPolicy::new().allow_retry_category(FailureCategory::Resource);
 
         assert!(!policy.resource_retry_allowed());
 
@@ -1053,8 +961,7 @@ mod tests {
 
     #[test]
     fn external_retry_requires_explicit_authorization() {
-        let policy = RecoveryPolicy::new()
-            .allow_retry_category(FailureCategory::External);
+        let policy = RecoveryPolicy::new().allow_retry_category(FailureCategory::External);
 
         assert!(!policy.external_retry_allowed());
 
@@ -1084,84 +991,42 @@ mod tests {
 
     #[test]
     fn fallback_rejects_semantic_mismatch() {
-        let evidence = FallbackEvidence::new(
-            false,
-            true,
-            true,
-            true,
-            true,
-            "verification-record",
-        );
+        let evidence = FallbackEvidence::new(false, true, true, true, true, "verification-record");
 
         assert!(!evidence.is_valid());
     }
 
     #[test]
     fn fallback_rejects_missing_requirements() {
-        let evidence = FallbackEvidence::new(
-            true,
-            false,
-            true,
-            true,
-            true,
-            "verification-record",
-        );
+        let evidence = FallbackEvidence::new(true, false, true, true, true, "verification-record");
 
         assert!(!evidence.is_valid());
     }
 
     #[test]
     fn fallback_rejects_missing_constraints() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            false,
-            true,
-            true,
-            "verification-record",
-        );
+        let evidence = FallbackEvidence::new(true, true, false, true, true, "verification-record");
 
         assert!(!evidence.is_valid());
     }
 
     #[test]
     fn fallback_rejects_unverified_implementation() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            true,
-            false,
-            true,
-            "verification-record",
-        );
+        let evidence = FallbackEvidence::new(true, true, true, false, true, "verification-record");
 
         assert!(!evidence.is_valid());
     }
 
     #[test]
     fn fallback_rejects_incompatible_realization() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            true,
-            true,
-            false,
-            "verification-record",
-        );
+        let evidence = FallbackEvidence::new(true, true, true, true, false, "verification-record");
 
         assert!(!evidence.is_valid());
     }
 
     #[test]
     fn fallback_rejects_missing_provenance() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            true,
-            true,
-            true,
-            " ",
-        );
+        let evidence = FallbackEvidence::new(true, true, true, true, true, " ");
 
         assert!(!evidence.is_valid());
     }
@@ -1174,10 +1039,7 @@ mod tests {
 
     #[test]
     fn recovery_reasons_have_stable_identifiers() {
-        assert_eq!(
-            RecoveryReason::RetryAuthorized.as_str(),
-            "retry_authorized"
-        );
+        assert_eq!(RecoveryReason::RetryAuthorized.as_str(), "retry_authorized");
 
         assert_eq!(
             RecoveryReason::FallbackAuthorized.as_str(),
@@ -1222,19 +1084,9 @@ mod tests {
 
     #[test]
     fn fallback_provenance_is_preserved() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            true,
-            true,
-            true,
-            "semantic-verifier/v1",
-        );
+        let evidence = FallbackEvidence::new(true, true, true, true, true, "semantic-verifier/v1");
 
-        assert_eq!(
-            evidence.provenance(),
-            "semantic-verifier/v1"
-        );
+        assert_eq!(evidence.provenance(), "semantic-verifier/v1");
     }
 
     #[test]
@@ -1246,8 +1098,7 @@ mod tests {
         assert_eq!(retry_only.max_retries(), 4);
         assert!(!retry_only.fallback_allowed());
 
-        let fallback_only = RecoveryPolicy::new()
-            .allow_fallback(true);
+        let fallback_only = RecoveryPolicy::new().allow_fallback(true);
 
         assert_eq!(fallback_only.max_retries(), 0);
         assert!(fallback_only.fallback_allowed());
@@ -1255,14 +1106,7 @@ mod tests {
 
     #[test]
     fn fallback_evidence_is_not_valid_without_provenance() {
-        let evidence = FallbackEvidence::new(
-            true,
-            true,
-            true,
-            true,
-            true,
-            "",
-        );
+        let evidence = FallbackEvidence::new(true, true, true, true, true, "");
 
         assert!(!evidence.is_valid());
     }

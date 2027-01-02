@@ -173,13 +173,17 @@
 //!
 //! A mitigation strategy does NOT mean:
 //!
-//!     "run this algorithm on hardware"
+//! ```text
+//! "run this algorithm on hardware"
+//! ```
 //!
 //! It means:
 //!
-//!     "this is the formally identified mitigation mechanism, these are the
-//!      conditions under which it is applicable, and this is the expected
-//!      resource/statistical overhead."
+//! ```text
+//! "this is the formally identified mitigation mechanism, these are the
+//!  conditions under which it is applicable, and this is the expected
+//!  resource/statistical overhead."
+//! ```
 //!
 //! Execution belongs to `mitigation/executor.rs`.
 //!
@@ -197,8 +201,7 @@ use std::sync::Arc;
 // =============================================================================
 
 /// Stable schema identifier for mitigation strategy contracts.
-pub const MITIGATION_STRATEGY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.strategy";
+pub const MITIGATION_STRATEGY_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.strategy";
 
 /// Semantic version of the mitigation strategy contract.
 ///
@@ -230,6 +233,10 @@ impl StrategyId {
     /// Creates a strategy identifier.
     ///
     /// The identifier must not be empty or contain ASCII whitespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: strategy identifier was empty; strategy identifier contained forbidden whitespace.
     pub fn new(value: impl Into<String>) -> Result<Self, StrategyContractError> {
         let value = value.into();
 
@@ -285,6 +292,7 @@ pub struct StrategyVersion {
 
 impl StrategyVersion {
     /// Creates a strategy version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -302,13 +310,7 @@ impl Default for StrategyVersion {
 
 impl fmt::Display for StrategyVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -593,6 +595,7 @@ pub struct ExpectedOverhead {
 
 impl ExpectedOverhead {
     /// Creates an overhead descriptor.
+    #[must_use]
     pub const fn new(dimension: OverheadDimension, level: OverheadLevel) -> Self {
         Self { dimension, level }
     }
@@ -630,9 +633,7 @@ impl Applicability {
     pub const fn is_candidate(self) -> bool {
         matches!(
             self,
-            Self::Applicable
-                | Self::RequiresCapabilityValidation
-                | Self::RequiresPolicyValidation
+            Self::Applicable | Self::RequiresCapabilityValidation | Self::RequiresPolicyValidation
         )
     }
 
@@ -675,11 +676,13 @@ pub enum MitigationScope {
 
 impl MitigationScope {
     /// Creates a whole-program scope.
+    #[must_use]
     pub const fn program() -> Self {
         Self::Program
     }
 
     /// Creates an execution scope.
+    #[must_use]
     pub const fn execution() -> Self {
         Self::Execution
     }
@@ -693,17 +696,17 @@ impl MitigationScope {
     }
 
     /// Creates an opaque resource-region scope.
-    pub fn resource_region(
-        id: impl Into<String>,
-    ) -> Result<Self, StrategyContractError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] when the input violates this function's preconditions.
+    pub fn resource_region(id: impl Into<String>) -> Result<Self, StrategyContractError> {
         Ok(Self::ResourceRegion(StrategyResourceId::new(id)?))
     }
 
     /// Returns the explicitly scoped logical qubits.
     #[must_use]
-    pub fn logical_qubits_ref(
-        &self,
-    ) -> Option<&[crate::quantum::ir::qubit::QubitId]> {
+    pub fn logical_qubits_ref(&self) -> Option<&[crate::quantum::ir::qubit::QubitId]> {
         match self {
             Self::LogicalQubits(qubits) => Some(qubits.as_ref()),
             _ => None,
@@ -724,6 +727,10 @@ pub struct StrategyResourceId(String);
 
 impl StrategyResourceId {
     /// Creates an opaque resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: resource identifier was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, StrategyContractError> {
         let value = value.into();
 
@@ -758,6 +765,10 @@ impl fmt::Display for StrategyResourceId {
 /// `selection.rs` can construct this from the authoritative hardware,
 /// policy, ZQN and execution models.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StrategyContext {
     /// Requested mitigation scope.
     pub scope: MitigationScope,
@@ -862,15 +873,12 @@ impl StrategyDescriptor {
     /// Returns whether a particular requirement is declared.
     #[must_use]
     pub fn requires(&self, requirement: StrategyRequirement) -> bool {
-        self.requirements.iter().any(|item| *item == requirement)
+        self.requirements.contains(&requirement)
     }
 
     /// Returns whether a particular overhead dimension is declared.
     #[must_use]
-    pub fn overhead_for(
-        &self,
-        dimension: OverheadDimension,
-    ) -> Option<OverheadLevel> {
+    pub fn overhead_for(&self, dimension: OverheadDimension) -> Option<OverheadLevel> {
         self.expected_overhead
             .iter()
             .find(|item| item.dimension == dimension)
@@ -900,6 +908,7 @@ pub struct StrategyEvaluation {
 
 impl StrategyEvaluation {
     /// Creates an evaluation result.
+    #[must_use]
     pub fn new(
         descriptor: &StrategyDescriptor,
         applicability: Applicability,
@@ -951,36 +960,44 @@ pub trait MitigationStrategy: Send + Sync {
     /// - free of I/O;
     /// - free of hidden global state.
     fn evaluate(&self, context: &StrategyContext) -> StrategyEvaluation {
-        let descriptor = self.descriptor();
-
-        if descriptor.requires_explicit_authorization
-            && !context.policy_authorized
-        {
-            return StrategyEvaluation::new(
-                descriptor,
-                Applicability::RequiresPolicyValidation,
-                vec![StrategyRequirement::ExplicitPolicyAuthorization],
-            );
-        }
-
-        let mut missing = Vec::new();
-
-        for requirement in descriptor.requirements.iter() {
-            if !requirement_satisfied(*requirement, context) {
-                missing.push(*requirement);
-            }
-        }
-
-        if !missing.is_empty() {
-            return StrategyEvaluation::new(
-                descriptor,
-                Applicability::RequiresCapabilityValidation,
-                missing,
-            );
-        }
-
-        StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
+        evaluate_descriptor(self.descriptor(), context)
     }
+}
+
+/// The standard evaluation of a strategy from its descriptor alone: explicit
+/// authorization first, then every declared requirement.
+///
+/// Strategies that add their own checks call this for the common part.
+#[must_use]
+pub fn evaluate_descriptor(
+    descriptor: &StrategyDescriptor,
+    context: &StrategyContext,
+) -> StrategyEvaluation {
+    if descriptor.requires_explicit_authorization && !context.policy_authorized {
+        return StrategyEvaluation::new(
+            descriptor,
+            Applicability::RequiresPolicyValidation,
+            vec![StrategyRequirement::ExplicitPolicyAuthorization],
+        );
+    }
+
+    let mut missing = Vec::new();
+
+    for requirement in descriptor.requirements.iter() {
+        if !requirement_satisfied(*requirement, context) {
+            missing.push(*requirement);
+        }
+    }
+
+    if !missing.is_empty() {
+        return StrategyEvaluation::new(
+            descriptor,
+            Applicability::RequiresCapabilityValidation,
+            missing,
+        );
+    }
+
+    StrategyEvaluation::new(descriptor, Applicability::Applicable, Vec::new())
 }
 
 // =============================================================================
@@ -989,74 +1006,44 @@ pub trait MitigationStrategy: Send + Sync {
 
 /// Evaluates a declared requirement against an abstract strategy context.
 #[must_use]
-pub fn requirement_satisfied(
+pub const fn requirement_satisfied(
     requirement: StrategyRequirement,
     context: &StrategyContext,
 ) -> bool {
     match requirement {
-        StrategyRequirement::ClassicalPostProcessing => {
-            context.statistical_analysis_available
-        }
+        StrategyRequirement::MeasurementResults => context.measurement_results_available,
 
-        StrategyRequirement::MeasurementResults => {
-            context.measurement_results_available
-        }
-
-        StrategyRequirement::RepeatedExecution => {
+        StrategyRequirement::RepeatedExecution | StrategyRequirement::VariantExecution => {
             context.repeated_execution_allowed
         }
 
-        StrategyRequirement::NoiseScaling => {
-            context.noise_scaling_available
-        }
+        StrategyRequirement::NoiseScaling => context.noise_scaling_available,
 
-        StrategyRequirement::ParameterVariation => {
-            context.parameter_variation_available
-        }
+        StrategyRequirement::ParameterVariation => context.parameter_variation_available,
 
-        StrategyRequirement::RandomizedCompilation => {
-            context.randomized_compilation_available
-        }
+        StrategyRequirement::RandomizedCompilation => context.randomized_compilation_available,
 
-        StrategyRequirement::RandomnessProvenance => {
-            context.randomness_provenance_available
-        }
+        StrategyRequirement::RandomnessProvenance => context.randomness_provenance_available,
 
-        StrategyRequirement::ScheduleControl => {
-            context.schedule_control_available
-        }
+        StrategyRequirement::ScheduleControl => context.schedule_control_available,
 
-        StrategyRequirement::TimingInformation => {
-            context.timing_information_available
-        }
+        StrategyRequirement::TimingInformation => context.timing_information_available,
 
-        StrategyRequirement::PulseControl => {
-            context.pulse_control_available
-        }
+        StrategyRequirement::PulseControl => context.pulse_control_available,
 
-        StrategyRequirement::StatisticalAnalysis => {
+        StrategyRequirement::ClassicalPostProcessing | StrategyRequirement::StatisticalAnalysis => {
             context.statistical_analysis_available
         }
 
-        StrategyRequirement::Provenance => {
-            context.provenance_available
-        }
+        StrategyRequirement::Provenance => context.provenance_available,
 
         StrategyRequirement::CrossExecutionCorrelation => {
             context.cross_execution_correlation_available
         }
 
-        StrategyRequirement::VariantExecution => {
-            context.repeated_execution_allowed
-        }
+        StrategyRequirement::ScopedExecution => true,
 
-        StrategyRequirement::ScopedExecution => {
-            true
-        }
-
-        StrategyRequirement::ExplicitPolicyAuthorization => {
-            context.policy_authorized
-        }
+        StrategyRequirement::ExplicitPolicyAuthorization => context.policy_authorized,
     }
 }
 
@@ -1075,6 +1062,7 @@ pub struct StrategySet {
 
 impl StrategySet {
     /// Creates an empty strategy set.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             strategies: Vec::new(),
@@ -1093,6 +1081,10 @@ impl StrategySet {
     /// Adds a strategy.
     ///
     /// Duplicate strategy IDs are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyContractError`] in these cases: a strategy with the same stable identifier already exists.
     pub fn insert(
         &mut self,
         strategy: Arc<dyn MitigationStrategy>,
@@ -1137,10 +1129,8 @@ impl StrategySet {
     }
 
     /// Evaluates all strategies without executing any of them.
-    pub fn evaluate_all(
-        &self,
-        context: &StrategyContext,
-    ) -> Vec<StrategyEvaluation> {
+    #[must_use]
+    pub fn evaluate_all(&self, context: &StrategyContext) -> Vec<StrategyEvaluation> {
         self.strategies
             .iter()
             .map(|strategy| strategy.evaluate(context))
@@ -1178,21 +1168,13 @@ pub enum StrategyContractError {
 impl fmt::Display for StrategyContractError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyStrategyId => {
-                formatter.write_str("mitigation strategy identifier is empty")
-            }
+            Self::EmptyStrategyId => formatter.write_str("mitigation strategy identifier is empty"),
             Self::InvalidStrategyId => {
-                formatter.write_str(
-                    "mitigation strategy identifier contains whitespace",
-                )
+                formatter.write_str("mitigation strategy identifier contains whitespace")
             }
-            Self::EmptyResourceId => {
-                formatter.write_str("mitigation resource identifier is empty")
-            }
+            Self::EmptyResourceId => formatter.write_str("mitigation resource identifier is empty"),
             Self::DuplicateStrategyId => {
-                formatter.write_str(
-                    "mitigation strategy identifier is already registered",
-                )
+                formatter.write_str("mitigation strategy identifier is already registered")
             }
         }
     }
@@ -1216,8 +1198,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 descriptor: StrategyDescriptor {
-                    id: StrategyId::new("test.strategy")
-                        .expect("static identifier must be valid"),
+                    id: StrategyId::new("test.strategy").expect("static identifier must be valid"),
                     version: StrategyVersion::new(1, 0, 0),
                     family: StrategyFamily::Custom,
                     phase: StrategyPhase::PostExecution,
@@ -1232,10 +1213,7 @@ mod tests {
                             OverheadDimension::ClassicalComputation,
                             OverheadLevel::Low,
                         ),
-                        ExpectedOverhead::new(
-                            OverheadDimension::Executions,
-                            OverheadLevel::None,
-                        ),
+                        ExpectedOverhead::new(OverheadDimension::Executions, OverheadLevel::None),
                     ]),
                     deterministic: true,
                     requires_explicit_authorization: false,
@@ -1286,11 +1264,9 @@ mod tests {
     fn descriptor_reports_requirements() {
         let strategy = TestStrategy::new();
 
-        assert!(
-            strategy
-                .descriptor()
-                .requires(StrategyRequirement::MeasurementResults)
-        );
+        assert!(strategy
+            .descriptor()
+            .requires(StrategyRequirement::MeasurementResults));
 
         assert_eq!(
             strategy
@@ -1312,11 +1288,9 @@ mod tests {
             Applicability::RequiresCapabilityValidation
         );
 
-        assert!(
-            evaluation
-                .missing_requirements
-                .contains(&StrategyRequirement::MeasurementResults)
-        );
+        assert!(evaluation
+            .missing_requirements
+            .contains(&StrategyRequirement::MeasurementResults));
     }
 
     #[test]
@@ -1339,7 +1313,7 @@ mod tests {
 
     #[test]
     fn authorization_is_a_real_requirement() {
-        let mut descriptor = TestStrategy::new().descriptor.clone();
+        let mut descriptor = TestStrategy::new().descriptor;
         descriptor.requires_explicit_authorization = true;
 
         let strategy = TestStrategy { descriptor };

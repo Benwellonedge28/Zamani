@@ -9,83 +9,83 @@
 //! - correct and incorrect corrections;
 //! - malformed input handling;
 //! - decoder registration;
-//! - statistics;
+//! - decode metadata;
 //! - repeated decoding;
 //! - absence of panic-based validation.
 //!
 //! The suite is deliberately conservative: a decoder must never be considered
 //! correct merely because it returns a result. The returned correction must
-//! also satisfy the decoder's validation contract.
+//! also explain the syndrome it was given.
 //!
 //! NOTE:
 //! Keep this file aligned with the public API exposed by
-//! `crate::quantum::error_correction::decoder`.
-//!
-//! If a decoder implementation intentionally changes its public contract,
-//! update these tests together with that API change.
+//! `crate::quantum::error_correction::decoder` and
+//! `crate::quantum::error_correction::surface_coder`.
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
-use crate::quantum::error_correction::{
-    DecoderError,
-    DecoderResult,
-    SurfaceCodeDecoder,
-};
-
-use crate::quantum::error_correction::decoder::{
-    Correction,
-    DecoderConfig,
-    DecoderRegistry,
-    DecoderStatistics,
-    PauliError,
-    Syndrome,
+use crate::quantum::error_correction::decoder::{Decoder, DecoderRegistry, IdentityDecoder};
+use crate::quantum::error_correction::decoder_result::{Correction, DecodeResult, DecoderId};
+use crate::quantum::error_correction::noise::PauliError;
+use crate::quantum::error_correction::stabilizer::{Pauli, PauliString, QubitIndex, Syndrome};
+use crate::quantum::error_correction::surface_code::SurfaceCode;
+use crate::quantum::error_correction::surface_coder::{
+    DecoderError, SurfaceCodeDecoder, SurfaceCodeDecoderError, SURFACE_CODE_DECODER_ID,
 };
 
 // ============================================================================
 // Test helpers
 // ============================================================================
 
-/// Creates a minimal valid decoder configuration.
-///
-/// Keep the configuration small so these tests remain fast and deterministic.
-fn valid_config() -> DecoderConfig {
-    DecoderConfig::new(3)
-        .expect("distance 3 must be a valid surface-code configuration")
+/// The smallest production-valid surface code.
+fn code() -> SurfaceCode {
+    SurfaceCode::new(3).expect("distance 3 must be a valid surface code")
 }
 
-/// Creates a decoder using the smallest production-valid code distance.
+/// Creates a decoder for the distance-3 code.
 fn decoder() -> SurfaceCodeDecoder {
-    SurfaceCodeDecoder::new(valid_config())
-        .expect("valid decoder configuration must construct successfully")
+    SurfaceCodeDecoder::new(code()).expect("valid surface code must construct a decoder")
 }
 
-/// Creates a trivial syndrome.
-///
-/// A trivial syndrome contains no detected stabilizer violations.
+/// Creates a trivial syndrome: no stabilizer reports a violation.
 fn trivial_syndrome() -> Syndrome {
-    Syndrome::new()
+    Syndrome::new(vec![false; code().num_stabilizers()])
 }
 
-/// Creates a deterministic single-bit syndrome.
+/// Creates the syndrome of one physical X error on data qubit 0.
 ///
-/// The exact stabilizer identifier is deliberately kept small so that this
-/// remains compatible with distance-3 test fixtures.
-fn single_detection_syndrome() -> Syndrome {
-    Syndrome::from_bits(vec![true])
-        .expect("one syndrome bit must be valid")
+/// Deriving it from a real error keeps the syndrome consistent with the
+/// code, so the decoder must find a correction for it.
+fn single_error_syndrome() -> Syndrome {
+    let code = code();
+
+    let mut error = PauliString::identity(code.num_data_qubits());
+    error
+        .set_pauli(QubitIndex(0), Pauli::X)
+        .expect("qubit zero is inside the code");
+
+    code.stabilizer_group()
+        .expect("valid code has stabilizers")
+        .syndrome(&error)
+        .expect("a full-width error has a syndrome")
+}
+
+/// Decodes through the plain surface-code entry point.
+fn decode(decoder: &SurfaceCodeDecoder, syndrome: &Syndrome) -> DecodeResult {
+    decoder
+        .decode_surface(syndrome)
+        .expect("a valid syndrome must decode")
 }
 
 /// Assert that an operation does not panic.
 ///
 /// Production QEC receives data that may ultimately originate from external
 /// hardware, files, network services, simulations, or untrusted integrations.
-/// A malformed input must therefore produce an error rather than unwind.
 fn assert_no_panic<T, F>(operation: F) -> T
 where
     F: FnOnce() -> T,
 {
-    catch_unwind(AssertUnwindSafe(operation))
-        .expect("production QEC API must not panic on test input")
+    catch_unwind(AssertUnwindSafe(operation)).expect("decoder API must not panic")
 }
 
 // ============================================================================
@@ -94,40 +94,32 @@ where
 
 #[test]
 fn decoder_constructs_with_valid_configuration() {
-    let result = SurfaceCodeDecoder::new(valid_config());
-
     assert!(
-        result.is_ok(),
+        SurfaceCodeDecoder::new(code()).is_ok(),
         "valid surface-code configuration must construct a decoder"
     );
 }
 
 #[test]
 fn decoder_rejects_invalid_distance() {
-    let result = DecoderConfig::new(0);
-
     assert!(
-        result.is_err(),
+        SurfaceCode::new(0).is_err(),
         "distance zero must never produce a valid QEC configuration"
     );
 }
 
 #[test]
 fn decoder_rejects_even_distance() {
-    let result = DecoderConfig::new(4);
-
     assert!(
-        result.is_err(),
+        SurfaceCode::new(4).is_err(),
         "surface-code distance must satisfy the implementation's distance invariant"
     );
 }
 
 #[test]
 fn decoder_configuration_is_deterministic() {
-    let first = DecoderConfig::new(3);
-    let second = DecoderConfig::new(3);
-
-    assert_eq!(first, second);
+    assert_eq!(decoder().config(), decoder().config());
+    assert_eq!(decoder().num_qubits(), decoder().num_qubits());
 }
 
 // ============================================================================
@@ -139,27 +131,21 @@ fn trivial_syndrome_is_accepted() {
     let decoder = decoder();
     let syndrome = trivial_syndrome();
 
-    let result = assert_no_panic(|| decoder.decode(&syndrome));
+    let result = assert_no_panic(|| decoder.decode_surface(&syndrome));
 
-    assert!(
-        result.is_ok(),
-        "a trivial syndrome should be decodable"
-    );
+    assert!(result.is_ok(), "a trivial syndrome should be decodable");
 }
 
 #[test]
 fn trivial_syndrome_requires_no_nontrivial_correction() {
-    let decoder = decoder();
-    let syndrome = trivial_syndrome();
-
-    let correction = decoder
-        .decode(&syndrome)
-        .expect("trivial syndrome must decode");
+    let result = decode(&decoder(), &trivial_syndrome());
 
     assert!(
-        correction.is_identity(),
+        result.is_identity_correction(),
         "trivial syndrome should produce an identity/no-op correction"
     );
+
+    assert!(result.is_trivial());
 }
 
 // ============================================================================
@@ -169,9 +155,11 @@ fn trivial_syndrome_requires_no_nontrivial_correction() {
 #[test]
 fn nontrivial_syndrome_is_decodable() {
     let decoder = decoder();
-    let syndrome = single_detection_syndrome();
+    let syndrome = single_error_syndrome();
 
-    let result = assert_no_panic(|| decoder.decode(&syndrome));
+    assert!(!syndrome.is_trivial(), "one X error must trigger a check");
+
+    let result = assert_no_panic(|| decoder.decode_surface(&syndrome));
 
     assert!(
         result.is_ok(),
@@ -181,23 +169,25 @@ fn nontrivial_syndrome_is_decodable() {
 
 #[test]
 fn nontrivial_syndrome_does_not_produce_identity_without_justification() {
-    let decoder = decoder();
-    let syndrome = single_detection_syndrome();
+    let syndrome = single_error_syndrome();
 
-    let correction = decoder
-        .decode(&syndrome)
-        .expect("valid syndrome must decode");
+    let result = decode(&decoder(), &syndrome);
 
-    /*
-     * A decoder is permitted to determine that no physical correction is
-     * required only when that is mathematically justified. We therefore do
-     * not require a particular qubit here, but we ensure the correction object
-     * itself is structurally valid.
-     */
+    assert!(result.is_success());
+
     assert!(
-        correction.is_valid(),
-        "decoder must return a structurally valid correction"
+        !result.is_identity_correction(),
+        "a violated check cannot be explained by doing nothing"
     );
+
+    // The correction must reproduce exactly the syndrome it was given.
+    let explained = code()
+        .stabilizer_group()
+        .expect("valid code has stabilizers")
+        .syndrome(result.correction().operator())
+        .expect("the correction spans the code");
+
+    assert_eq!(explained, syndrome);
 }
 
 // ============================================================================
@@ -207,18 +197,14 @@ fn nontrivial_syndrome_does_not_produce_identity_without_justification() {
 #[test]
 fn decoding_is_deterministic() {
     let decoder = decoder();
-    let syndrome = single_detection_syndrome();
+    let syndrome = single_error_syndrome();
 
-    let first = decoder
-        .decode(&syndrome)
-        .expect("first decode must succeed");
-
-    let second = decoder
-        .decode(&syndrome)
-        .expect("second decode must succeed");
+    let first = decode(&decoder, &syndrome);
+    let second = decode(&decoder, &syndrome);
 
     assert_eq!(
-        first, second,
+        first.correction(),
+        second.correction(),
         "identical decoder inputs must produce identical corrections"
     );
 }
@@ -226,19 +212,16 @@ fn decoding_is_deterministic() {
 #[test]
 fn repeated_decoding_does_not_mutate_semantic_result() {
     let decoder = decoder();
-    let syndrome = single_detection_syndrome();
+    let syndrome = single_error_syndrome();
 
-    let first = decoder
-        .decode(&syndrome)
-        .expect("decode must succeed");
+    let first = decode(&decoder, &syndrome);
 
     for _ in 0..100 {
-        let current = decoder
-            .decode(&syndrome)
-            .expect("repeated decode must succeed");
+        let current = decode(&decoder, &syndrome);
 
         assert_eq!(
-            first, current,
+            first.correction(),
+            current.correction(),
             "repeated decoding must remain deterministic"
         );
     }
@@ -250,50 +233,48 @@ fn repeated_decoding_does_not_mutate_semantic_result() {
 
 #[test]
 fn identity_correction_is_valid() {
-    let correction = Correction::identity();
-
-    assert!(
-        correction.is_valid(),
-        "identity correction must always be valid"
-    );
+    let correction = Correction::identity(9);
 
     assert!(
         correction.is_identity(),
         "identity correction must report itself as identity"
     );
+
+    assert_eq!(correction.weight(), 0);
+    assert_eq!(correction.num_qubits(), 9);
 }
 
 #[test]
 fn valid_single_qubit_correction_is_accepted() {
-    let correction = Correction::single_qubit(
-        0,
-        PauliError::X,
-    )
-    .expect("qubit zero must be valid for the test fixture");
+    let mut operator = PauliString::identity(9);
+    operator
+        .set_pauli(QubitIndex(0), Pauli::X)
+        .expect("qubit zero must be valid for the test fixture");
 
-    assert!(
-        correction.is_valid(),
-        "single-qubit correction must be structurally valid"
-    );
+    let correction = Correction::new(operator);
+
+    assert!(!correction.is_identity());
+    assert_eq!(correction.weight(), 1);
 }
 
 #[test]
 fn correction_rejects_invalid_qubit_index() {
-    let result = Correction::single_qubit(
-        usize::MAX,
-        PauliError::X,
-    );
+    let mut operator = PauliString::identity(9);
 
     assert!(
-        result.is_err(),
+        operator
+            .set_pauli(QubitIndex(usize::MAX), Pauli::X)
+            .is_err(),
         "invalid qubit indices must be rejected"
     );
+
+    assert!(operator.is_identity(), "a rejected write leaves no trace");
 }
 
 #[test]
 fn pauli_identity_is_not_a_physical_error() {
     assert!(
-        !PauliError::I.is_error(),
+        PauliError::I.is_identity() && !PauliError::I.is_non_identity(),
         "I must represent absence of a Pauli error"
     );
 }
@@ -301,7 +282,7 @@ fn pauli_identity_is_not_a_physical_error() {
 #[test]
 fn pauli_x_is_a_physical_error() {
     assert!(
-        PauliError::X.is_error(),
+        PauliError::X.is_non_identity(),
         "X must be classified as an error"
     );
 }
@@ -309,7 +290,7 @@ fn pauli_x_is_a_physical_error() {
 #[test]
 fn pauli_y_is_a_physical_error() {
     assert!(
-        PauliError::Y.is_error(),
+        PauliError::Y.is_non_identity(),
         "Y must be classified as an error"
     );
 }
@@ -317,7 +298,7 @@ fn pauli_y_is_a_physical_error() {
 #[test]
 fn pauli_z_is_a_physical_error() {
     assert!(
-        PauliError::Z.is_error(),
+        PauliError::Z.is_non_identity(),
         "Z must be classified as an error"
     );
 }
@@ -330,134 +311,93 @@ fn pauli_z_is_a_physical_error() {
 fn malformed_syndrome_returns_error_instead_of_panicking() {
     let decoder = decoder();
 
-    let malformed = Syndrome::from_bits(
-        vec![true; usize::MAX.min(1_000_001)],
-    );
+    for length in [0usize, 1, code().num_stabilizers() + 1, 1_000_001] {
+        let malformed = Syndrome::new(vec![true; length]);
 
-    if let Ok(syndrome) = malformed {
-        let result = assert_no_panic(|| decoder.decode(&syndrome));
+        let result = assert_no_panic(|| decoder.decode_surface(&malformed));
 
-        /*
-         * If the syndrome constructor permits this representation, the
-         * decoder must still reject it safely or handle it according to its
-         * documented resource limits.
-         */
         assert!(
-            result.is_ok() || result.is_err(),
-            "decoder must return normally rather than panic"
+            result.is_err(),
+            "a syndrome of length {length} does not fit the code and must be rejected"
         );
     }
 }
 
 #[test]
 fn decoder_errors_are_structured() {
-    let result = DecoderConfig::new(0);
+    let result = decoder().decode_surface(&Syndrome::new(vec![true]));
+
+    let expected = code().num_stabilizers();
 
     assert!(
-        matches!(result, Err(DecoderError::InvalidDistance { .. })),
-        "invalid configuration must use a structured decoder error"
+        matches!(
+            result,
+            Err(SurfaceCodeDecoderError::Decoder(
+                DecoderError::SyndromeLengthMismatch { expected: e, actual: 1 }
+            )) if e == expected
+        ),
+        "a malformed syndrome must be reported as a structured length error, got {result:?}"
     );
 }
 
 // ============================================================================
-// Decoder statistics
+// Decode metadata
 // ============================================================================
 
 #[test]
 fn statistics_start_empty() {
-    let statistics = DecoderStatistics::default();
+    let result = decode(&decoder(), &trivial_syndrome());
 
-    assert_eq!(
-        statistics.total_decodes(),
-        0,
-        "new decoder statistics must start with zero decodes"
-    );
-
-    assert_eq!(
-        statistics.successful_decodes(),
-        0,
-        "new decoder statistics must start with zero successful decodes"
-    );
-
-    assert_eq!(
-        statistics.failed_decodes(),
-        0,
-        "new decoder statistics must start with zero failed decodes"
-    );
+    assert_eq!(result.correction_weight(), 0);
+    assert_eq!(result.decoder(), SURFACE_CODE_DECODER_ID);
 }
 
 #[test]
 fn successful_decode_updates_statistics() {
-    let decoder = decoder();
-    let syndrome = trivial_syndrome();
+    let result = decode(&decoder(), &single_error_syndrome());
 
-    decoder
-        .decode(&syndrome)
-        .expect("trivial syndrome must decode");
-
-    let statistics = decoder.statistics();
-
-    assert_eq!(
-        statistics.total_decodes(),
-        1,
-        "successful decode must increment total decode count"
-    );
-
-    assert_eq!(
-        statistics.successful_decodes(),
-        1,
-        "successful decode must increment successful count"
-    );
+    assert!(result.is_success());
+    assert!(result.correction_weight() > 0);
+    assert_eq!(result.syndrome(), &single_error_syndrome());
 }
 
 #[test]
 fn repeated_decodes_update_statistics_monotonically() {
     let decoder = decoder();
-    let syndrome = trivial_syndrome();
 
-    for expected in 1..=10 {
-        decoder
-            .decode(&syndrome)
-            .expect("trivial syndrome must decode");
+    let trivial = decode(&decoder, &trivial_syndrome());
+    let nontrivial = decode(&decoder, &single_error_syndrome());
 
-        let statistics = decoder.statistics();
-
-        assert_eq!(
-            statistics.total_decodes(),
-            expected,
-            "total decode count must increase monotonically"
-        );
-    }
+    assert!(nontrivial.correction_weight() > trivial.correction_weight());
 }
 
 // ============================================================================
 // Decoder registry
 // ============================================================================
 
+fn identity_decoder(id: usize) -> Box<dyn Decoder> {
+    Box::new(IdentityDecoder::new(DecoderId::new(id), 9).expect("identity decoder must construct"))
+}
+
 #[test]
 fn decoder_registry_can_be_created() {
     let registry = DecoderRegistry::new();
 
-    assert!(
-        registry.is_empty(),
-        "new decoder registry must initially be empty"
-    );
+    assert!(registry.is_empty());
+    assert_eq!(registry.len(), 0);
 }
 
 #[test]
 fn decoder_registry_accepts_unique_decoder() {
     let mut registry = DecoderRegistry::new();
 
-    let decoder = decoder();
-
     registry
-        .register("surface-code", decoder)
-        .expect("unique decoder registration must succeed");
+        .register(identity_decoder(7))
+        .expect("a unique decoder must register");
 
-    assert!(
-        registry.contains("surface-code"),
-        "registered decoder must be discoverable"
-    );
+    assert_eq!(registry.len(), 1);
+    assert!(registry.get(DecoderId::new(7)).is_some());
+    assert!(registry.get(DecoderId::new(8)).is_none());
 }
 
 #[test]
@@ -465,169 +405,112 @@ fn decoder_registry_rejects_duplicate_decoder_name() {
     let mut registry = DecoderRegistry::new();
 
     registry
-        .register(
-            "surface-code",
-            decoder(),
-        )
+        .register(identity_decoder(7))
         .expect("first registration must succeed");
 
-    let result = registry.register(
-        "surface-code",
-        decoder(),
+    assert!(
+        registry.register(identity_decoder(7)).is_err(),
+        "a second decoder with the same identity must be rejected"
     );
 
-    assert!(
-        result.is_err(),
-        "duplicate decoder names must be rejected"
-    );
+    assert_eq!(registry.len(), 1);
 }
 
 #[test]
 fn decoder_registry_lookup_is_deterministic() {
-    let mut registry = DecoderRegistry::new();
+    let mut first = DecoderRegistry::new();
+    let mut second = DecoderRegistry::new();
 
-    registry
-        .register(
-            "surface-code",
-            decoder(),
-        )
-        .expect("registration must succeed");
+    for id in [9, 2, 5] {
+        first.register(identity_decoder(id)).expect("unique id");
+    }
 
-    assert!(
-        registry.get("surface-code").is_some(),
-        "registered decoder must be retrievable"
-    );
+    for id in [5, 9, 2] {
+        second.register(identity_decoder(id)).expect("unique id");
+    }
 
-    assert!(
-        registry.get("does-not-exist").is_none(),
-        "unknown decoder must not fabricate a decoder"
+    assert_eq!(
+        first.ids(),
+        second.ids(),
+        "order of registration must not matter"
     );
 }
 
 // ============================================================================
-// Decoder result contract
+// Decode results
 // ============================================================================
 
 #[test]
 fn decoder_result_can_represent_success() {
-    let correction = Correction::identity();
-
-    let result: DecoderResult = Ok(correction);
-
-    assert!(
-        result.is_ok(),
-        "DecoderResult must represent successful decoding"
+    let result = DecodeResult::new(
+        DecoderId::new(1),
+        trivial_syndrome(),
+        Correction::identity(9),
     );
+
+    assert!(result.is_success());
+    assert!(!result.is_cancelled());
 }
 
 #[test]
 fn decoder_result_can_represent_failure() {
-    let error = DecoderError::InvalidDistance {
-        distance: 0,
-    };
-
-    let result: DecoderResult = Err(error);
+    let result = decoder().decode_surface(&Syndrome::new(Vec::new()));
 
     assert!(
         result.is_err(),
-        "DecoderResult must represent decoder failure"
+        "an empty syndrome cannot belong to the code"
     );
 }
 
 // ============================================================================
-// No-panic contract
+// Robustness
 // ============================================================================
 
 #[test]
 fn decoder_does_not_panic_for_empty_syndrome() {
     let decoder = decoder();
-    let syndrome = Syndrome::new();
 
-    let result = assert_no_panic(|| decoder.decode(&syndrome));
+    let result = assert_no_panic(|| decoder.decode_surface(&Syndrome::new(Vec::new())));
 
-    assert!(
-        result.is_ok() || result.is_err(),
-        "empty syndrome must return normally"
-    );
+    assert!(result.is_err());
 }
 
 #[test]
 fn decoder_does_not_panic_for_repeated_empty_syndromes() {
     let decoder = decoder();
-    let syndrome = Syndrome::new();
 
-    for _ in 0..1_000 {
-        let _ = assert_no_panic(|| decoder.decode(&syndrome));
+    for _ in 0..100 {
+        let result = assert_no_panic(|| decoder.decode_surface(&trivial_syndrome()));
+
+        assert!(result.is_ok());
     }
 }
 
 #[test]
 fn decoder_does_not_panic_when_constructing_invalid_configuration() {
-    for distance in [
-        0usize,
-        1usize,
-        2usize,
-        usize::MAX,
-    ] {
-        let result = assert_no_panic(|| {
-            DecoderConfig::new(distance)
-        });
+    for distance in [0usize, 1, 2, 4, 6, usize::MAX] {
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
 
-        /*
-         * The important invariant here is that malformed configuration
-         * never causes a panic.
-         */
-        assert!(
-            result.is_ok() || result.is_err(),
-            "configuration constructor must return normally"
-        );
+        assert!(result.is_err(), "distance {distance} must be rejected");
     }
 }
 
-// ============================================================================
-// Regression guards
-// ============================================================================
-
 #[test]
 fn decoder_distance_three_remains_supported() {
-    let config = DecoderConfig::new(3)
-        .expect("distance 3 must remain supported");
+    let decoder = decoder();
 
-    let decoder = SurfaceCodeDecoder::new(config)
-        .expect("distance-3 decoder must construct");
+    assert_eq!(decoder.num_qubits(), 9);
 
-    let syndrome = Syndrome::new();
-
-    let correction = decoder
-        .decode(&syndrome)
-        .expect("empty/trivial syndrome must decode");
-
-    assert!(
-        correction.is_valid(),
-        "decoder must return a valid correction"
-    );
+    assert!(decoder.decode_surface(&single_error_syndrome()).is_ok());
 }
 
 #[test]
 fn decoder_has_no_hidden_randomness() {
-    let decoder = decoder();
-    let syndrome = single_detection_syndrome();
+    let syndrome = single_error_syndrome();
 
-    let mut results = Vec::with_capacity(64);
+    let results: Vec<_> = (0..8)
+        .map(|_| decode(&decoder(), &syndrome).correction().clone())
+        .collect();
 
-    for _ in 0..64 {
-        results.push(
-            decoder
-                .decode(&syndrome)
-                .expect("decode must succeed"),
-        );
-    }
-
-    for result in &results[1..] {
-        assert_eq!(
-            result,
-            &results[0],
-            "decoder output must not depend on hidden randomness"
-        );
-    }
+    assert!(results.windows(2).all(|pair| pair[0] == pair[1]));
 }

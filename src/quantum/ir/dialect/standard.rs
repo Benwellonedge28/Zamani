@@ -343,6 +343,10 @@ impl StandardOperationClass {
 /// These flags describe the operation itself. They do not describe whether a
 /// particular backend supports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct StandardOperationProperties {
     /// Operation is unitary.
     pub unitary: bool,
@@ -494,7 +498,11 @@ impl StandardGate {
     }
 
     /// Validates the number of logical qubit operands.
-    pub fn validate_qubit_count(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: operand cardinality is invalid.
+    pub const fn validate_qubit_count(
         self,
         qubits: &[QubitId],
     ) -> Result<(), StandardDialectError> {
@@ -516,10 +524,11 @@ impl StandardGate {
     ///
     /// This function only validates logical identity. It does not validate
     /// whether the qubits are physically connected.
-    pub fn validate_qubits(
-        self,
-        qubits: &[QubitId],
-    ) -> Result<(), StandardDialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: two logical operands refer to the same logical qubit; or when `validate_qubit_count` fails.
+    pub fn validate_qubits(self, qubits: &[QubitId]) -> Result<(), StandardDialectError> {
         self.validate_qubit_count(qubits)?;
 
         for (index, qubit) in qubits.iter().enumerate() {
@@ -537,10 +546,11 @@ impl StandardGate {
     /// Validates the supplied parameter count.
     ///
     /// Individual [`Parameter`] validity remains owned by `parameter.rs`.
-    pub fn validate_parameters(
-        self,
-        parameters: &[Parameter],
-    ) -> Result<(), StandardDialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: parameter cardinality is invalid; A parameter failed canonical parameter validation; or when `validate` fails.
+    pub fn validate_parameters(self, parameters: &[Parameter]) -> Result<(), StandardDialectError> {
         if !self.accepts_parameter_count(parameters.len()) {
             return Err(StandardDialectError::InvalidParameterCount {
                 operation: self.kind,
@@ -550,15 +560,19 @@ impl StandardGate {
         }
 
         for (index, parameter) in parameters.iter().enumerate() {
-            parameter.validate().map_err(|_| {
-                StandardDialectError::InvalidParameter { index }
-            })?;
+            parameter
+                .validate()
+                .map_err(|_| StandardDialectError::InvalidParameter { index })?;
         }
 
         Ok(())
     }
 
     /// Validates both logical operands and parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] when `validate_qubits` or `validate_parameters` fails.
     pub fn validate(
         self,
         qubits: &[QubitId],
@@ -593,60 +607,15 @@ impl fmt::Display for StandardGate {
 /// Do not use the table length as a quantum-machine capacity.
 pub static STANDARD_OPERATIONS: &[StandardGate] = &[
     // Single-qubit fixed operations.
-    StandardGate::new(
-        GateKind::I,
-        "id",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::X,
-        "x",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::Y,
-        "y",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::Z,
-        "z",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::H,
-        "h",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::S,
-        "s",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::Sdg,
-        "sdg",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::T,
-        "t",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::Tdg,
-        "tdg",
-        None,
-        StandardOperationClass::Unitary,
-    ),
+    StandardGate::new(GateKind::I, "id", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::X, "x", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::Y, "y", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::Z, "z", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::H, "h", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::S, "s", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::Sdg, "sdg", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::T, "t", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::Tdg, "tdg", None, StandardOperationClass::Unitary),
     StandardGate::new(
         GateKind::V,
         "v",
@@ -659,51 +628,19 @@ pub static STANDARD_OPERATIONS: &[StandardGate] = &[
         Some("sqrt_x_dag"),
         StandardOperationClass::Unitary,
     ),
-
     // Single-qubit parameterized operations.
-    StandardGate::new(
-        GateKind::RX,
-        "rx",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::RY,
-        "ry",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::RZ,
-        "rz",
-        None,
-        StandardOperationClass::Unitary,
-    ),
+    StandardGate::new(GateKind::RX, "rx", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::RY, "ry", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::RZ, "rz", None, StandardOperationClass::Unitary),
     StandardGate::new(
         GateKind::Phase,
         "phase",
         None,
         StandardOperationClass::Unitary,
     ),
-    StandardGate::new(
-        GateKind::U1,
-        "u1",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::U2,
-        "u2",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::U3,
-        "u3",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-
+    StandardGate::new(GateKind::U1, "u1", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::U2, "u2", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::U3, "u3", None, StandardOperationClass::Unitary),
     // Two-qubit fixed operations.
     StandardGate::new(
         GateKind::CX,
@@ -711,24 +648,9 @@ pub static STANDARD_OPERATIONS: &[StandardGate] = &[
         Some("cnot"),
         StandardOperationClass::Unitary,
     ),
-    StandardGate::new(
-        GateKind::CY,
-        "cy",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::CZ,
-        "cz",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::CH,
-        "ch",
-        None,
-        StandardOperationClass::Unitary,
-    ),
+    StandardGate::new(GateKind::CY, "cy", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::CZ, "cz", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::CH, "ch", None, StandardOperationClass::Unitary),
     StandardGate::new(
         GateKind::SWAP,
         "swap",
@@ -741,33 +663,11 @@ pub static STANDARD_OPERATIONS: &[StandardGate] = &[
         None,
         StandardOperationClass::Unitary,
     ),
-    StandardGate::new(
-        GateKind::ECR,
-        "ecr",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-
+    StandardGate::new(GateKind::ECR, "ecr", None, StandardOperationClass::Unitary),
     // Two-qubit parameterized operations.
-    StandardGate::new(
-        GateKind::CRX,
-        "crx",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::CRY,
-        "cry",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-    StandardGate::new(
-        GateKind::CRZ,
-        "crz",
-        None,
-        StandardOperationClass::Unitary,
-    ),
-
+    StandardGate::new(GateKind::CRX, "crx", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::CRY, "cry", None, StandardOperationClass::Unitary),
+    StandardGate::new(GateKind::CRZ, "crz", None, StandardOperationClass::Unitary),
     // Three-qubit operations.
     StandardGate::new(
         GateKind::CCX,
@@ -781,7 +681,6 @@ pub static STANDARD_OPERATIONS: &[StandardGate] = &[
         Some("fredkin"),
         StandardOperationClass::Unitary,
     ),
-
     // Non-unitary / structural operations.
     StandardGate::new(
         GateKind::Measure,
@@ -864,10 +763,7 @@ impl fmt::Display for StandardDialectError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownOperation { namespace } => {
-                write!(
-                    f,
-                    "operation is not defined by dialect `{namespace}`"
-                )
+                write!(f, "operation is not defined by dialect `{namespace}`")
             }
 
             Self::InvalidOperandCount {
@@ -967,10 +863,10 @@ impl StandardDialect {
     /// changing the canonical dialect namespace.
     #[must_use]
     pub fn lookup(self, name: &str) -> Option<StandardGate> {
-        STANDARD_OPERATIONS.iter().copied().find(|operation| {
-            operation.canonical_name() == name
-                || operation.alias() == Some(name)
-        })
+        STANDARD_OPERATIONS
+            .iter()
+            .copied()
+            .find(|operation| operation.canonical_name() == name || operation.alias() == Some(name))
     }
 
     /// Finds an operation by its canonical [`GateKind`].
@@ -993,15 +889,15 @@ impl StandardDialect {
     /// Returns `None` if the `GateKind` exists in the canonical gate layer but
     /// is not part of this dialect version.
     #[must_use]
-    pub fn canonical_name(
-        self,
-        kind: GateKind,
-    ) -> Option<&'static str> {
-        self.by_kind(kind)
-            .map(StandardGate::canonical_name)
+    pub fn canonical_name(self, kind: GateKind) -> Option<&'static str> {
+        self.by_kind(kind).map(StandardGate::canonical_name)
     }
 
     /// Validates a standard operation using its canonical [`GateKind`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StandardDialectError`] in these cases: the requested operation name is not part of the standard dialect; or when `by_kind` fails.
     pub fn validate(
         self,
         kind: GateKind,
@@ -1053,9 +949,7 @@ pub fn is_standard_operation(name: &str) -> bool {
 /// and hashing code frequently need a canonical spelling without constructing
 /// a dialect object.
 #[must_use]
-pub fn canonical_standard_name(
-    kind: GateKind,
-) -> Option<&'static str> {
+pub fn canonical_standard_name(kind: GateKind) -> Option<&'static str> {
     standard_gate(kind).map(StandardGate::canonical_name)
 }
 
@@ -1067,8 +961,8 @@ pub fn canonical_standard_name(
 mod tests {
     use super::*;
 
-    fn q(index: u64) -> QubitId {
-        QubitId(index)
+    fn q(index: usize) -> QubitId {
+        QubitId::new(index)
     }
 
     #[test]
@@ -1076,10 +970,7 @@ mod tests {
         let dialect = StandardDialect::new();
 
         assert_eq!(dialect.name(), "zamani.quantum.standard");
-        assert_eq!(
-            dialect.version(),
-            StandardDialectVersion::new(1, 0, 0)
-        );
+        assert_eq!(dialect.version(), StandardDialectVersion::new(1, 0, 0));
     }
 
     #[test]
@@ -1098,8 +989,7 @@ mod tests {
         let dialect = StandardDialect::new();
 
         for operation in STANDARD_OPERATIONS {
-            let resolved =
-                dialect.lookup(operation.canonical_name());
+            let resolved = dialect.lookup(operation.canonical_name());
 
             assert_eq!(resolved, Some(*operation));
         }
@@ -1155,8 +1045,7 @@ mod tests {
         assert_eq!(gate.operand_count(), OperandCount::Exact(2));
         assert_eq!(gate.parameter_count(), 0);
 
-        gate.validate(&[q(0), q(1)], &[])
-            .expect("valid CX");
+        gate.validate(&[q(0), q(1)], &[]).expect("valid CX");
     }
 
     #[test]
@@ -1169,8 +1058,8 @@ mod tests {
             result,
             Err(StandardDialectError::DuplicateQubit {
                 operation: GateKind::CX,
-                qubit: QubitId(0),
-            })
+                qubit,
+            }) if qubit == QubitId::new(0)
         ));
     }
 
@@ -1194,11 +1083,9 @@ mod tests {
     fn parameterized_gate_requires_correct_parameter_count() {
         let gate = standard_gate(GateKind::RX).expect("RX is standard");
 
-        let parameter = Parameter::constant(0.5)
-            .expect("finite parameter");
+        let parameter = Parameter::constant(0.5).expect("finite parameter");
 
-        gate.validate(&[q(0)], &[parameter])
-            .expect("valid RX");
+        gate.validate(&[q(0)], &[parameter]).expect("valid RX");
 
         let result = gate.validate(&[q(0)], &[]);
 
@@ -1216,8 +1103,7 @@ mod tests {
     fn symbolic_parameters_are_accepted() {
         let gate = standard_gate(GateKind::RZ).expect("RZ is standard");
 
-        let parameter =
-            Parameter::symbol("theta").expect("valid symbol");
+        let parameter = Parameter::symbol("theta").expect("valid symbol");
 
         gate.validate(&[q(0)], &[parameter])
             .expect("symbolic RZ is valid");
@@ -1231,17 +1117,14 @@ mod tests {
         let b = Parameter::constant(0.2).expect("finite");
         let c = Parameter::constant(0.3).expect("finite");
 
-        gate.validate(&[q(0)], &[a, b, c])
-            .expect("valid U3");
+        gate.validate(&[q(0)], &[a, b, c]).expect("valid U3");
     }
 
     #[test]
     fn barrier_is_variadic_but_not_empty() {
-        let gate =
-            standard_gate(GateKind::Barrier).expect("barrier is standard");
+        let gate = standard_gate(GateKind::Barrier).expect("barrier is standard");
 
-        gate.validate(&[q(0)], &[])
-            .expect("one-qubit barrier");
+        gate.validate(&[q(0)], &[]).expect("one-qubit barrier");
 
         gate.validate(&[q(0), q(1), q(2)], &[])
             .expect("multi-qubit barrier");
@@ -1261,30 +1144,22 @@ mod tests {
     #[test]
     fn operation_classification_is_correct() {
         assert_eq!(
-            standard_gate(GateKind::X)
-                .expect("X")
-                .class(),
+            standard_gate(GateKind::X).expect("X").class(),
             StandardOperationClass::Unitary
         );
 
         assert_eq!(
-            standard_gate(GateKind::Measure)
-                .expect("measure")
-                .class(),
+            standard_gate(GateKind::Measure).expect("measure").class(),
             StandardOperationClass::Measurement
         );
 
         assert_eq!(
-            standard_gate(GateKind::Reset)
-                .expect("reset")
-                .class(),
+            standard_gate(GateKind::Reset).expect("reset").class(),
             StandardOperationClass::Reset
         );
 
         assert_eq!(
-            standard_gate(GateKind::Barrier)
-                .expect("barrier")
-                .class(),
+            standard_gate(GateKind::Barrier).expect("barrier").class(),
             StandardOperationClass::Barrier
         );
     }
@@ -1293,10 +1168,7 @@ mod tests {
     fn no_duplicate_canonical_names_exist() {
         for (index, left) in STANDARD_OPERATIONS.iter().enumerate() {
             for right in STANDARD_OPERATIONS.iter().skip(index + 1) {
-                assert_ne!(
-                    left.canonical_name(),
-                    right.canonical_name()
-                );
+                assert_ne!(left.canonical_name(), right.canonical_name());
             }
         }
     }
@@ -1319,10 +1191,7 @@ mod tests {
     fn standard_operation_count_is_not_a_resource_limit() {
         let dialect = StandardDialect::new();
 
-        assert_eq!(
-            dialect.operation_count(),
-            STANDARD_OPERATIONS.len()
-        );
+        assert_eq!(dialect.operation_count(), STANDARD_OPERATIONS.len());
 
         // This test intentionally documents that the table describes the
         // vocabulary of one dialect version, not the capacity of a QPU.

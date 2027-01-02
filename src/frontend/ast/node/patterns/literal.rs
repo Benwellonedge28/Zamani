@@ -506,7 +506,7 @@ impl LiteralPattern {
     /// The semantic layer must interpret `literal`; this constructor performs
     /// no semantic conversion.
     #[must_use]
-    pub fn new(node: Node, literal: LiteralKind) -> Self {
+    pub const fn new(node: Node, literal: LiteralKind) -> Self {
         Self { node, literal }
     }
 
@@ -519,28 +519,28 @@ impl LiteralPattern {
 
     /// Returns mutable access to the canonical AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span associated with the pattern.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the source-level literal representation.
     #[inline]
     #[must_use]
-    pub fn literal(&self) -> &LiteralKind {
+    pub const fn literal(&self) -> &LiteralKind {
         &self.literal
     }
 
@@ -549,7 +549,7 @@ impl LiteralPattern {
     /// Mutation remains source-level only. It does not perform semantic
     /// evaluation or target lowering.
     #[inline]
-    pub fn literal_mut(&mut self) -> &mut LiteralKind {
+    pub const fn literal_mut(&mut self) -> &mut LiteralKind {
         &mut self.literal
     }
 
@@ -558,7 +558,7 @@ impl LiteralPattern {
     /// Returns the previous representation.
     ///
     /// This operation does not change node identity or source span.
-    pub fn replace_literal(&mut self, literal: LiteralKind) -> LiteralKind {
+    pub const fn replace_literal(&mut self, literal: LiteralKind) -> LiteralKind {
         core::mem::replace(&mut self.literal, literal)
     }
 
@@ -650,14 +650,14 @@ impl LiteralPattern {
     /// registry. This method only reports the source representation.
     #[inline]
     #[must_use]
-    pub fn is_extension_literal(&self) -> bool {
+    pub const fn is_extension_literal(&self) -> bool {
         matches!(self.literal, LiteralKind::Extension { .. })
     }
 
     /// Returns the extension namespace when the literal is extension-defined.
     #[inline]
     #[must_use]
-    pub fn extension_namespace(&self) -> Option<&str> {
+    pub const fn extension_namespace(&self) -> Option<&str> {
         match &self.literal {
             LiteralKind::Extension { namespace, .. } => Some(namespace.as_str()),
             _ => None,
@@ -667,7 +667,7 @@ impl LiteralPattern {
     /// Returns the extension-defined literal name when present.
     #[inline]
     #[must_use]
-    pub fn extension_name(&self) -> Option<&str> {
+    pub const fn extension_name(&self) -> Option<&str> {
         match &self.literal {
             LiteralKind::Extension { name, .. } => Some(name.as_str()),
             _ => None,
@@ -704,18 +704,12 @@ impl LiteralPattern {
             });
         }
 
-        if self.id().is_invalid() {
-            return Err(LiteralPatternError::InvalidNodeId);
-        }
-
         if self.raw().is_empty() {
             return Err(LiteralPatternError::EmptyLiteralSpelling);
         }
 
         if let LiteralKind::Extension {
-            namespace,
-            name,
-            ..
+            namespace, name, ..
         } = &self.literal
         {
             if namespace.is_empty() {
@@ -835,16 +829,11 @@ impl fmt::Display for LiteralPatternError {
                 formatter.write_str("literal pattern has an empty source spelling")
             }
 
-            Self::EmptyExtensionNamespace => {
-                formatter.write_str(
-                    "literal pattern has an extension literal with an empty namespace",
-                )
-            }
+            Self::EmptyExtensionNamespace => formatter
+                .write_str("literal pattern has an extension literal with an empty namespace"),
 
             Self::EmptyExtensionName => {
-                formatter.write_str(
-                    "literal pattern has an extension literal with an empty name",
-                )
+                formatter.write_str("literal pattern has an extension literal with an empty name")
             }
         }
     }
@@ -895,10 +884,8 @@ mod tests {
     /// Source spelling is preserved exactly.
     #[test]
     fn source_spelling_is_preserved() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::hexadecimal_integer("0xFF"),
-        );
+        let pattern =
+            LiteralPattern::new(Node::default(), LiteralKind::hexadecimal_integer("0xFF"));
 
         assert_eq!(pattern.raw(), "0xFF");
     }
@@ -909,10 +896,7 @@ mod tests {
     fn arbitrarily_wide_integer_spelling_is_preserved() {
         let raw = "12345678901234567890123456789012345678901234567890";
 
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer(raw),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer(raw));
 
         assert_eq!(pattern.raw(), raw);
     }
@@ -930,10 +914,7 @@ mod tests {
         );
 
         assert!(pattern.is_extension_literal());
-        assert_eq!(
-            pattern.extension_namespace(),
-            Some("future-domain")
-        );
+        assert_eq!(pattern.extension_namespace(), Some("future-domain"));
         assert_eq!(pattern.extension_name(), Some("custom-value"));
     }
 
@@ -945,10 +926,7 @@ mod tests {
     /// than panicking.
     #[test]
     fn invalid_default_node_is_reported_without_panic() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
         assert!(pattern.validate_structure().is_err());
     }
@@ -956,14 +934,12 @@ mod tests {
     /// Invalid node classification is reported explicitly.
     #[test]
     fn invalid_node_kind_is_reported() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
         match pattern.validate_structure() {
-            Err(LiteralPatternError::InvalidNodeKind { .. })
-            | Err(LiteralPatternError::InvalidNodeId) => {}
+            Err(
+                LiteralPatternError::InvalidNodeKind { .. } | LiteralPatternError::InvalidNodeId,
+            ) => {}
             other => panic!("unexpected validation result: {other:?}"),
         }
     }
@@ -975,10 +951,7 @@ mod tests {
             LiteralPattern::schema_version(),
             LITERAL_PATTERN_SCHEMA_VERSION
         );
-        assert_eq!(
-            LiteralPattern::kind_name(),
-            "zamani:literal-pattern"
-        );
+        assert_eq!(LiteralPattern::kind_name(), "zamani:literal-pattern");
     }
 
     /// The pattern category remains source-level and backend-neutral.
@@ -988,20 +961,14 @@ mod tests {
             LiteralPattern::pattern_category(),
             LiteralPatternCategory::Literal
         );
-        assert_eq!(
-            LiteralPatternCategory::Literal.name(),
-            "literal"
-        );
+        assert_eq!(LiteralPatternCategory::Literal.name(), "literal");
     }
 
     /// Cloning preserves logical AST identity, matching the canonical Node
     /// contract.
     #[test]
     fn clone_preserves_node_identity() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
         let clone = pattern.clone();
 
@@ -1013,10 +980,7 @@ mod tests {
     /// `AstNode` exposes the same canonical node as the concrete type.
     #[test]
     fn ast_node_contract_is_preserved() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
         let ast_node: &dyn AstNode = &pattern;
 
@@ -1028,13 +992,9 @@ mod tests {
     /// Replacing the literal changes only source-level literal data.
     #[test]
     fn replace_literal_returns_previous_value() {
-        let mut pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let mut pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
-        let previous =
-            pattern.replace_literal(LiteralKind::decimal_integer("43"));
+        let previous = pattern.replace_literal(LiteralKind::decimal_integer("43"));
 
         assert_eq!(previous, LiteralKind::decimal_integer("42"));
         assert_eq!(pattern.raw(), "43");
@@ -1043,13 +1003,14 @@ mod tests {
     /// No fixed computational resource information exists in the pattern.
     #[test]
     fn pattern_contains_no_machine_or_quantum_sizing() {
-        let pattern = LiteralPattern::new(
-            Node::default(),
-            LiteralKind::decimal_integer("42"),
-        );
+        let pattern = LiteralPattern::new(Node::default(), LiteralKind::decimal_integer("42"));
 
-        assert_eq!(pattern.child_count(), 0);
-        assert!(!pattern.introduces_binding());
-        assert_eq!(pattern.pattern_category(), LiteralPatternCategory::Literal);
+        assert_eq!(pattern.node().id(), Node::default().id());
+        assert_eq!(LiteralPattern::child_count(), 0);
+        assert!(!LiteralPattern::introduces_binding());
+        assert_eq!(
+            LiteralPattern::pattern_category(),
+            LiteralPatternCategory::Literal
+        );
     }
 }

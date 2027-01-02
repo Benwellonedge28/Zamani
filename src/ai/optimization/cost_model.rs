@@ -84,10 +84,7 @@ impl MetricId {
     pub fn new(value: impl Into<String>) -> Result<Self, CostModelError> {
         let value = value.into();
 
-        if value.trim().is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.trim() != value || value.chars().any(char::is_control) {
             return Err(CostModelError::InvalidMetricId);
         }
 
@@ -125,8 +122,7 @@ pub mod metrics {
     pub const NETWORK_MESSAGES: &str = "network.messages";
 
     /// Synchronization point count.
-    pub const SYNCHRONIZATION_POINTS: &str =
-        "synchronization.points";
+    pub const SYNCHRONIZATION_POINTS: &str = "synchronization.points";
 
     /// Energy in joules.
     pub const ENERGY_JOULES: &str = "energy.joules";
@@ -222,15 +218,9 @@ impl Workload {
     /// Inserts a metric quantity.
     ///
     /// Returns an error if the metric already exists.
-    pub fn insert(
-        &mut self,
-        metric: MetricId,
-        quantity: Quantity,
-    ) -> Result<(), CostModelError> {
+    pub fn insert(&mut self, metric: MetricId, quantity: Quantity) -> Result<(), CostModelError> {
         if self.quantities.contains_key(&metric) {
-            return Err(CostModelError::DuplicateMetric(
-                metric.as_str().to_owned(),
-            ));
+            return Err(CostModelError::DuplicateMetric(metric.as_str().to_owned()));
         }
 
         self.quantities.insert(metric, quantity);
@@ -238,11 +228,7 @@ impl Workload {
     }
 
     /// Inserts or replaces a metric quantity.
-    pub fn set(
-        &mut self,
-        metric: MetricId,
-        quantity: Quantity,
-    ) {
+    pub fn set(&mut self, metric: MetricId, quantity: Quantity) {
         self.quantities.insert(metric, quantity);
     }
 
@@ -253,9 +239,7 @@ impl Workload {
     }
 
     /// Iterates over workload metrics in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MetricId, &Quantity)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MetricId, &Quantity)> {
         self.quantities.iter()
     }
 
@@ -287,10 +271,7 @@ impl CostCoefficient {
     ///
     /// Both values must already satisfy the `Quantity` contract.
     #[must_use]
-    pub const fn new(
-        cost_per_unit: Quantity,
-        standard_deviation: Quantity,
-    ) -> Self {
+    pub const fn new(cost_per_unit: Quantity, standard_deviation: Quantity) -> Self {
         Self {
             cost_per_unit,
             standard_deviation,
@@ -328,9 +309,7 @@ pub struct CostProfile {
 
 impl CostProfile {
     /// Creates a cost profile with a non-empty version identifier.
-    pub fn new(
-        version: impl Into<String>,
-    ) -> Result<Self, CostModelError> {
+    pub fn new(version: impl Into<String>) -> Result<Self, CostModelError> {
         let version = version.into();
 
         if version.trim().is_empty()
@@ -361,9 +340,7 @@ impl CostProfile {
         coefficient: CostCoefficient,
     ) -> Result<(), CostModelError> {
         if self.coefficients.contains_key(&metric) {
-            return Err(CostModelError::DuplicateMetric(
-                metric.as_str().to_owned(),
-            ));
+            return Err(CostModelError::DuplicateMetric(metric.as_str().to_owned()));
         }
 
         self.coefficients.insert(metric, coefficient);
@@ -372,17 +349,12 @@ impl CostProfile {
 
     /// Returns a coefficient for a metric, if present.
     #[must_use]
-    pub fn coefficient(
-        &self,
-        metric: &MetricId,
-    ) -> Option<&CostCoefficient> {
+    pub fn coefficient(&self, metric: &MetricId) -> Option<&CostCoefficient> {
         self.coefficients.get(metric)
     }
 
     /// Iterates over profile coefficients in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MetricId, &CostCoefficient)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MetricId, &CostCoefficient)> {
         self.coefficients.iter()
     }
 }
@@ -431,20 +403,13 @@ impl Objective {
     }
 
     /// Sets or replaces the weight for a metric.
-    pub fn set_weight(
-        &mut self,
-        metric: MetricId,
-        weight: ObjectiveWeight,
-    ) {
+    pub fn set_weight(&mut self, metric: MetricId, weight: ObjectiveWeight) {
         self.weights.insert(metric, weight);
     }
 
     /// Returns the weight for a metric, if present.
     #[must_use]
-    pub fn weight(
-        &self,
-        metric: &MetricId,
-    ) -> Option<ObjectiveWeight> {
+    pub fn weight(&self, metric: &MetricId) -> Option<ObjectiveWeight> {
         self.weights.get(metric).copied()
     }
 }
@@ -482,10 +447,7 @@ impl CostEstimate {
 
     /// Returns the estimate for a metric, if present.
     #[must_use]
-    pub fn get(
-        &self,
-        metric: &MetricId,
-    ) -> Option<&EstimatedCost> {
+    pub fn get(&self, metric: &MetricId) -> Option<&EstimatedCost> {
         self.values.get(metric)
     }
 
@@ -502,22 +464,15 @@ impl CostEstimate {
     ///
     /// Missing objective dimensions are errors rather than silently
     /// being treated as zero.
-    pub fn score(
-        &self,
-        objective: &Objective,
-    ) -> Result<Quantity, CostModelError> {
+    pub fn score(&self, objective: &Objective) -> Result<Quantity, CostModelError> {
         let mut total = Quantity::zero();
 
         for (metric, weight) in &objective.weights {
             let estimate = self.values.get(metric).ok_or_else(|| {
-                CostModelError::MissingEstimatedMetric(
-                    metric.as_str().to_owned(),
-                )
+                CostModelError::MissingEstimatedMetric(metric.as_str().to_owned())
             })?;
 
-            let contribution = estimate
-                .expected
-                .checked_mul(weight.get())?;
+            let contribution = estimate.expected.checked_mul(weight.get())?;
 
             total = total.checked_add(contribution)?;
         }
@@ -574,18 +529,13 @@ impl CostModel for AnalyticalCostModel {
         let mut values = BTreeMap::new();
 
         for (metric, quantity) in workload.iter() {
-            let coefficient =
-                profile.coefficient(metric).ok_or_else(|| {
-                    CostModelError::MissingCoefficient(
-                        metric.as_str().to_owned(),
-                    )
-                })?;
+            let coefficient = profile
+                .coefficient(metric)
+                .ok_or_else(|| CostModelError::MissingCoefficient(metric.as_str().to_owned()))?;
 
-            let expected = quantity
-                .checked_mul(coefficient.cost_per_unit())?;
+            let expected = quantity.checked_mul(coefficient.cost_per_unit())?;
 
-            let standard_deviation = quantity
-                .checked_mul(coefficient.standard_deviation())?;
+            let standard_deviation = quantity.checked_mul(coefficient.standard_deviation())?;
 
             values.insert(
                 metric.clone(),
@@ -640,10 +590,7 @@ pub enum CostModelError {
 }
 
 impl fmt::Display for CostModelError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidMetricId => {
                 write!(formatter, "Cost metric identifier is invalid")
@@ -661,10 +608,7 @@ impl fmt::Display for CostModelError {
                 write!(formatter, "Duplicate cost metric: {metric}")
             }
             Self::MissingCoefficient(metric) => {
-                write!(
-                    formatter,
-                    "Missing cost coefficient for metric: {metric}",
-                )
+                write!(formatter, "Missing cost coefficient for metric: {metric}",)
             }
             Self::MissingEstimatedMetric(metric) => {
                 write!(
@@ -696,9 +640,7 @@ pub struct CostProfileBuilder {
 
 impl CostProfileBuilder {
     /// Creates a profile builder.
-    pub fn new(
-        version: impl Into<String>,
-    ) -> Result<Self, CostModelError> {
+    pub fn new(version: impl Into<String>) -> Result<Self, CostModelError> {
         Ok(Self {
             profile: CostProfile::new(version)?,
         })
@@ -751,17 +693,11 @@ mod tests {
         let mut workload = Workload::new();
 
         workload
-            .insert(
-                metric(metrics::COMPUTE_OPERATIONS),
-                quantity(100.0),
-            )
+            .insert(metric(metrics::COMPUTE_OPERATIONS), quantity(100.0))
             .unwrap();
 
         workload
-            .insert(
-                metric(metrics::MEMORY_BYTES),
-                quantity(2048.0),
-            )
+            .insert(metric(metrics::MEMORY_BYTES), quantity(2048.0))
             .unwrap();
 
         let profile = CostProfileBuilder::new("test-v1")
@@ -772,9 +708,7 @@ mod tests {
             .unwrap()
             .build();
 
-        let estimate = AnalyticalCostModel
-            .estimate(&workload, &profile)
-            .unwrap();
+        let estimate = AnalyticalCostModel.estimate(&workload, &profile).unwrap();
 
         assert_eq!(
             estimate
@@ -800,25 +734,16 @@ mod tests {
         let mut workload = Workload::new();
 
         workload
-            .insert(
-                metric("custom.quantum.entanglement"),
-                quantity(12.0),
-            )
+            .insert(metric("custom.quantum.entanglement"), quantity(12.0))
             .unwrap();
 
         let profile = CostProfileBuilder::new("custom-v1")
             .unwrap()
-            .coefficient(
-                "custom.quantum.entanglement",
-                2.0,
-                0.25,
-            )
+            .coefficient("custom.quantum.entanglement", 2.0, 0.25)
             .unwrap()
             .build();
 
-        let estimate = AnalyticalCostModel
-            .estimate(&workload, &profile)
-            .unwrap();
+        let estimate = AnalyticalCostModel.estimate(&workload, &profile).unwrap();
 
         assert_eq!(
             estimate
@@ -832,18 +757,12 @@ mod tests {
 
     #[test]
     fn rejects_negative_quantities() {
-        assert_eq!(
-            Quantity::new(-1.0),
-            Err(CostModelError::NegativeValue),
-        );
+        assert_eq!(Quantity::new(-1.0), Err(CostModelError::NegativeValue),);
     }
 
     #[test]
     fn rejects_nan() {
-        assert_eq!(
-            Quantity::new(f64::NAN),
-            Err(CostModelError::NonFiniteValue),
-        );
+        assert_eq!(Quantity::new(f64::NAN), Err(CostModelError::NonFiniteValue),);
     }
 
     #[test]
@@ -858,10 +777,7 @@ mod tests {
     fn rejects_negative_zero_only_by_value_semantics() {
         // IEEE-754 negative zero is numerically equal to zero and is
         // accepted as a non-negative quantity.
-        assert_eq!(
-            Quantity::new(-0.0).unwrap().get(),
-            0.0,
-        );
+        assert_eq!(Quantity::new(-0.0).unwrap().get(), 0.0,);
     }
 
     #[test]
@@ -888,9 +804,7 @@ mod tests {
     fn rejects_duplicate_workload_metrics() {
         let mut workload = Workload::new();
 
-        workload
-            .insert(metric("compute"), quantity(1.0))
-            .unwrap();
+        workload.insert(metric("compute"), quantity(1.0)).unwrap();
 
         assert!(matches!(
             workload.insert(metric("compute"), quantity(2.0)),
@@ -923,10 +837,7 @@ mod tests {
         let mut workload = Workload::new();
 
         workload
-            .insert(
-                metric(metrics::COMPUTE_OPERATIONS),
-                quantity(10.0),
-            )
+            .insert(metric(metrics::COMPUTE_OPERATIONS), quantity(10.0))
             .unwrap();
 
         let profile = CostProfileBuilder::new("v1")
@@ -935,9 +846,7 @@ mod tests {
             .unwrap()
             .build();
 
-        let estimate = AnalyticalCostModel
-            .estimate(&workload, &profile)
-            .unwrap();
+        let estimate = AnalyticalCostModel.estimate(&workload, &profile).unwrap();
 
         let mut objective = Objective::new();
 
@@ -946,10 +855,7 @@ mod tests {
             ObjectiveWeight::new(quantity(3.0)),
         );
 
-        assert_eq!(
-            estimate.score(&objective).unwrap().get(),
-            60.0,
-        );
+        assert_eq!(estimate.score(&objective).unwrap().get(), 60.0,);
     }
 
     #[test]
@@ -957,10 +863,7 @@ mod tests {
         let estimate = CostEstimate::default();
         let mut objective = Objective::new();
 
-        objective.set_weight(
-            metric("not.estimated"),
-            ObjectiveWeight::new(quantity(1.0)),
-        );
+        objective.set_weight(metric("not.estimated"), ObjectiveWeight::new(quantity(1.0)));
 
         assert_eq!(
             estimate.score(&objective),
@@ -974,20 +877,14 @@ mod tests {
     fn multiplication_overflow_is_reported_explicitly() {
         let result = quantity(f64::MAX).checked_mul(quantity(2.0));
 
-        assert_eq!(
-            result,
-            Err(CostModelError::ArithmeticOverflow),
-        );
+        assert_eq!(result, Err(CostModelError::ArithmeticOverflow),);
     }
 
     #[test]
     fn addition_overflow_is_reported_explicitly() {
         let result = quantity(f64::MAX).checked_add(quantity(f64::MAX));
 
-        assert_eq!(
-            result,
-            Err(CostModelError::ArithmeticOverflow),
-        );
+        assert_eq!(result, Err(CostModelError::ArithmeticOverflow),);
     }
 
     #[test]
@@ -1045,10 +942,7 @@ mod tests {
 
         let mut objective = Objective::new();
 
-        objective.set_weight(
-            metric("compute"),
-            ObjectiveWeight::new(quantity(2.0)),
-        );
+        objective.set_weight(metric("compute"), ObjectiveWeight::new(quantity(2.0)));
 
         assert_eq!(
             estimate.score(&objective),
@@ -1061,9 +955,7 @@ mod tests {
         let workload = Workload::new();
         let profile = CostProfile::new("v1").unwrap();
 
-        let estimate = AnalyticalCostModel
-            .estimate(&workload, &profile)
-            .unwrap();
+        let estimate = AnalyticalCostModel.estimate(&workload, &profile).unwrap();
 
         assert!(estimate.values().is_empty());
     }
@@ -1073,19 +965,14 @@ mod tests {
         let workload = Workload::new();
         let profile = CostProfile::new("2026.1").unwrap();
 
-        let estimate = AnalyticalCostModel
-            .estimate(&workload, &profile)
-            .unwrap();
+        let estimate = AnalyticalCostModel.estimate(&workload, &profile).unwrap();
 
         assert_eq!(estimate.profile_version(), "2026.1");
     }
 
     #[test]
     fn rejects_invalid_metric_identity() {
-        assert_eq!(
-            MetricId::new("  "),
-            Err(CostModelError::InvalidMetricId),
-        );
+        assert_eq!(MetricId::new("  "), Err(CostModelError::InvalidMetricId),);
 
         assert_eq!(
             MetricId::new(" metric"),

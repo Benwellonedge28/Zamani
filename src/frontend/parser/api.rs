@@ -113,20 +113,16 @@ pub trait ParserService {
     ///
     /// The source is borrowed for the duration of the call. Returned AST
     /// values must satisfy their own ownership/lifetime contract.
-    fn parse_source(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Program>;
+    fn parse_source(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Program>;
 
     /// Parse a canonical token stream as a complete program.
     ///
     /// The implementation must validate the stream's EOF convention,
     /// preserve token spans, and reject trailing non-EOF input. It must not
     /// silently reinterpret tokens from the legacy `crate::lexer` API.
-    fn parse_tokens<'src>(
+    fn parse_tokens(
         &self,
-        tokens: &[Token<'src>],
+        tokens: &[Token<'_>],
         config: &ParserConfig,
     ) -> ParseResult<Self::Program>;
 
@@ -145,21 +141,13 @@ pub trait ParserService {
     ///
     /// This recognizes type syntax only. Name resolution, type checking,
     /// target-specific widths, and semantic constraints belong downstream.
-    fn parse_type(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Type>;
+    fn parse_type(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Type>;
 
     /// Parse one item from source text.
     ///
     /// An item may be a declaration or another top-level construct permitted
     /// by the active language edition and dialect configuration.
-    fn parse_item(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Item>;
+    fn parse_item(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Item>;
 }
 
 /// Parse a complete Zamani source program.
@@ -167,11 +155,7 @@ pub trait ParserService {
 /// This free function is the preferred entry point for callers that already
 /// have a configured parser service. It deliberately does not construct a
 /// global parser or retain state between invocations.
-pub fn parse_source<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Program>
+pub fn parse_source<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Program>
 where
     P: ParserService + ?Sized,
 {
@@ -207,11 +191,7 @@ where
 }
 
 /// Parse a type expression using the configured parser service.
-pub fn parse_type<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Type>
+pub fn parse_type<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Type>
 where
     P: ParserService + ?Sized,
 {
@@ -219,11 +199,7 @@ where
 }
 
 /// Parse one item using the configured parser service.
-pub fn parse_item<P>(
-    service: &P,
-    source: &str,
-    config: &ParserConfig,
-) -> ParseResult<P::Item>
+pub fn parse_item<P>(service: &P, source: &str, config: &ParserConfig) -> ParseResult<P::Item>
 where
     P: ParserService + ?Sized,
 {
@@ -238,15 +214,81 @@ mod tests {
     // Concrete AST construction and grammar correctness are tested by the
     // parser and grammar integration suites.
 
+    /// Echoes which entry point was called and with what source.
     struct MockService;
 
-    #[derive(Debug, PartialEq, Eq)]
-    struct MockNode;
+    impl ParserService for MockService {
+        type Program = String;
+        type Expression = String;
+        type Type = String;
+        type Item = String;
 
-    // This mock's result constructors depend on the canonical ParseResult
-    // contract. Add the implementation once result.rs freezes its public
-    // constructors; do not duplicate ParseResult here.
-    //
-    // ParserService implementation tests belong in tests/api.rs, where the
-    // production service and its real configuration can be exercised.
+        fn parse_source(&self, source: &str, _: &ParserConfig) -> ParseResult<String> {
+            ParseResult::complete(format!("program:{source}"))
+        }
+
+        fn parse_tokens(&self, tokens: &[Token<'_>], _: &ParserConfig) -> ParseResult<String> {
+            ParseResult::complete(format!("tokens:{}", tokens.len()))
+        }
+
+        fn parse_expression(&self, source: &str, _: &ParserConfig) -> ParseResult<String> {
+            ParseResult::complete(format!("expression:{source}"))
+        }
+
+        fn parse_type(&self, source: &str, _: &ParserConfig) -> ParseResult<String> {
+            ParseResult::complete(format!("type:{source}"))
+        }
+
+        fn parse_item(&self, source: &str, _: &ParserConfig) -> ParseResult<String> {
+            if source.is_empty() {
+                ParseResult::failed()
+            } else {
+                ParseResult::complete(format!("item:{source}"))
+            }
+        }
+    }
+
+    #[test]
+    fn each_free_function_calls_its_service_entry_point() {
+        let config = ParserConfig::default();
+        let service = MockService;
+
+        assert_eq!(
+            parse_source(&service, "a", &config)
+                .value()
+                .map(String::as_str),
+            Some("program:a")
+        );
+        assert_eq!(
+            parse_tokens(&service, &[], &config)
+                .value()
+                .map(String::as_str),
+            Some("tokens:0")
+        );
+        assert_eq!(
+            parse_expression(&service, "1 + 2", &config)
+                .value()
+                .map(String::as_str),
+            Some("expression:1 + 2")
+        );
+        assert_eq!(
+            parse_type(&service, "i32", &config)
+                .value()
+                .map(String::as_str),
+            Some("type:i32")
+        );
+        assert_eq!(
+            parse_item(&service, "fn f() {}", &config)
+                .value()
+                .map(String::as_str),
+            Some("item:fn f() {}")
+        );
+    }
+
+    #[test]
+    fn a_service_failure_passes_through_unchanged() {
+        let result = parse_item(&MockService, "", &ParserConfig::default());
+
+        assert!(result.value().is_none());
+    }
 }

@@ -225,11 +225,7 @@ use sha2::{Digest, Sha256};
 use super::super::identity::{IrVersion, OperationId, ProgramId};
 use super::super::qubit::{PhysicalQubitId, QubitId};
 use super::super::serialization::{
-    serialize,
-    serialize_with_version,
-    IrEncode,
-    SerializationError,
-    SerializedIr,
+    serialize, serialize_with_version, IrEncode, SerializationError, SerializedIr,
 };
 
 // =============================================================================
@@ -437,17 +433,11 @@ impl fmt::Display for HashError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialization(error) => {
-                write!(
-                    formatter,
-                    "cannot hash canonical Quantum IR: {error}"
-                )
+                write!(formatter, "cannot hash canonical Quantum IR: {error}")
             }
 
             Self::Io(error) => {
-                write!(
-                    formatter,
-                    "cannot hash Quantum IR stream: {error}"
-                )
+                write!(formatter, "cannot hash Quantum IR stream: {error}")
             }
 
             Self::InvalidHexLength { length } => {
@@ -474,8 +464,7 @@ impl std::error::Error for HashError {
         match self {
             Self::Serialization(error) => Some(error),
             Self::Io(error) => Some(error),
-            Self::InvalidHexLength { .. } => None,
-            Self::InvalidHexCharacter { .. } => None,
+            Self::InvalidHexLength { .. } | Self::InvalidHexCharacter { .. } => None,
         }
     }
 }
@@ -538,6 +527,10 @@ impl IrHash {
     /// Parses a 64-character hexadecimal SHA-256 digest.
     ///
     /// Both lowercase and uppercase hexadecimal are accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] in these cases: A hexadecimal digest has the wrong number of characters; or when `hex_value` fails.
     pub fn from_hex(input: &str) -> Result<Self, HashError> {
         if input.len() != HASH_HEX_BYTES {
             return Err(HashError::InvalidHexLength {
@@ -552,10 +545,7 @@ impl IrHash {
 
         while index < HASH_BYTES {
             let high = hex_value(bytes[index * 2], index * 2)?;
-            let low = hex_value(
-                bytes[index * 2 + 1],
-                index * 2 + 1,
-            )?;
+            let low = hex_value(bytes[index * 2 + 1], index * 2 + 1)?;
 
             digest[index] = (high << 4) | low;
             index += 1;
@@ -576,12 +566,19 @@ impl IrHash {
         HASH_BYTES
     }
 
+    /// Returns whether the digest has no bytes; always `false`, since every
+    /// digest has the fixed length [`HASH_BYTES`].
+    #[must_use]
+    pub const fn is_empty(self) -> bool {
+        HASH_BYTES == 0
+    }
+
     /// Returns whether every digest byte is zero.
     ///
     /// A zero digest is not intrinsically invalid. This method is only a
     /// diagnostic helper.
     #[must_use]
-    pub fn is_zero(self) -> bool {
+    pub const fn is_zero(self) -> bool {
         let mut index = 0usize;
 
         while index < HASH_BYTES {
@@ -661,10 +658,7 @@ impl HashBuilder {
     pub fn new(domain: HashDomain) -> Self {
         let mut hasher = Sha256::new();
 
-        write_domain_header(
-            &mut hasher,
-            domain,
-        );
+        write_domain_header(&mut hasher, domain);
 
         Self { hasher }
     }
@@ -720,17 +714,17 @@ impl HashBuilder {
     ///
     /// A conversion failure is returned rather than silently truncating an
     /// oversized platform collection.
-    pub fn update_length_prefixed_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), HashError> {
-        let length = u64::try_from(bytes.len())
-            .map_err(|_| HashError::Serialization(
-                SerializationError::LengthOverflow {
-                    context: "hash length prefix",
-                    value: u64::MAX,
-                },
-            ))?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] in these cases: canonical IR serialization failed.
+    pub fn update_length_prefixed_bytes(&mut self, bytes: &[u8]) -> Result<(), HashError> {
+        let length = u64::try_from(bytes.len()).map_err(|_| {
+            HashError::Serialization(SerializationError::LengthOverflow {
+                context: "hash length prefix",
+                value: u64::MAX,
+            })
+        })?;
 
         self.update_u64(length);
         self.update(bytes);
@@ -739,10 +733,11 @@ impl HashBuilder {
     }
 
     /// Appends a canonical UTF-8 string.
-    pub fn update_str(
-        &mut self,
-        value: &str,
-    ) -> Result<(), HashError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HashError`] when the input violates this function's preconditions.
+    pub fn update_str(&mut self, value: &str) -> Result<(), HashError> {
         self.update_length_prefixed_bytes(value.as_bytes())
     }
 
@@ -763,43 +758,41 @@ impl HashBuilder {
 // =============================================================================
 
 /// Hashes an object using its canonical IR serialization.
-pub fn hash_ir<T>(
-    value: &T,
-) -> Result<IrHash, HashError>
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `serialize` or `from_bytes` fails.
+pub fn hash_ir<T>(value: &T) -> Result<IrHash, HashError>
 where
     T: IrEncode,
 {
     let serialized = serialize(value)?;
-    hash_serialized(&serialized)
+    hash_serialized(&SerializedIr::from_bytes(serialized)?)
 }
 
 /// Hashes an object using an explicitly selected semantic IR version.
-pub fn hash_ir_with_version<T>(
-    value: &T,
-    version: IrVersion,
-) -> Result<IrHash, HashError>
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `serialize_with_version` or `from_bytes` fails.
+pub fn hash_ir_with_version<T>(value: &T, version: IrVersion) -> Result<IrHash, HashError>
 where
     T: IrEncode,
 {
-    let serialized = serialize_with_version(
-        value,
-        version,
-    )?;
+    let serialized = serialize_with_version(value, version)?;
 
-    hash_serialized(&serialized)
+    hash_serialized(&SerializedIr::from_bytes(serialized)?)
 }
 
 /// Hashes an already serialized canonical IR document.
 ///
 /// The complete serialization framing is included in the digest.
-#[must_use]
-pub fn hash_serialized(
-    serialized: &SerializedIr,
-) -> Result<IrHash, HashError> {
-    Ok(hash_bytes(
-        HashDomain::Ir,
-        serialized.as_bytes(),
-    ))
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when the input violates this function's preconditions.
+pub fn hash_serialized(serialized: &SerializedIr) -> Result<IrHash, HashError> {
+    Ok(hash_bytes(HashDomain::Ir, serialized.as_bytes()))
 }
 
 /// Hashes arbitrary canonical bytes under an explicit semantic domain.
@@ -807,10 +800,7 @@ pub fn hash_serialized(
 /// The caller is responsible for ensuring that the bytes are canonical for
 /// the selected domain.
 #[must_use]
-pub fn hash_bytes(
-    domain: HashDomain,
-    bytes: &[u8],
-) -> IrHash {
+pub fn hash_bytes(domain: HashDomain, bytes: &[u8]) -> IrHash {
     let mut builder = HashBuilder::new(domain);
     builder.update(bytes);
     builder.finalize()
@@ -820,10 +810,12 @@ pub fn hash_bytes(
 ///
 /// The stream is consumed in bounded chunks so that the complete input does
 /// not need to be resident in memory.
-pub fn hash_reader<R>(
-    domain: HashDomain,
-    reader: &mut R,
-) -> Result<IrHash, HashError>
+///
+/// # Errors
+///
+/// Returns a [`HashError`] when `read` fails.
+#[allow(clippy::large_stack_arrays, reason = "fixed-size test buffer")]
+pub fn hash_reader<R>(domain: HashDomain, reader: &mut R) -> Result<IrHash, HashError>
 where
     R: Read,
 {
@@ -856,15 +848,10 @@ where
 ///
 /// The identity value is framed as a fixed-width `u64`.
 #[must_use]
-pub fn hash_qubit_id(
-    qubit: QubitId,
-) -> QubitHash {
-    let mut builder =
-        HashBuilder::new(HashDomain::LogicalQubit);
+pub fn hash_qubit_id(qubit: QubitId) -> QubitHash {
+    let mut builder = HashBuilder::new(HashDomain::LogicalQubit);
 
-    builder.update_u64(
-        qubit.index(),
-    );
+    builder.update_u64(qubit.index() as u64);
 
     builder.finalize()
 }
@@ -874,15 +861,10 @@ pub fn hash_qubit_id(
 /// The canonical identity type is
 /// `quantum::ir::qubit::PhysicalQubitId`.
 #[must_use]
-pub fn hash_physical_qubit_id(
-    qubit: PhysicalQubitId,
-) -> PhysicalQubitHash {
-    let mut builder =
-        HashBuilder::new(HashDomain::PhysicalQubit);
+pub fn hash_physical_qubit_id(qubit: PhysicalQubitId) -> PhysicalQubitHash {
+    let mut builder = HashBuilder::new(HashDomain::PhysicalQubit);
 
-    builder.update_u64(
-        qubit.index(),
-    );
+    builder.update_u64(qubit.index() as u64);
 
     builder.finalize()
 }
@@ -893,34 +875,21 @@ pub fn hash_physical_qubit_id(
 ///
 /// Use [`hash_ir`] for program content.
 #[must_use]
-pub fn hash_program_id(
-    id: ProgramId,
-) -> IrHash {
-    hash_u64_identity(
-        HashDomain::Program,
-        id.value(),
-    )
+pub fn hash_program_id(id: ProgramId) -> IrHash {
+    hash_u64_identity(HashDomain::Program, id.value())
 }
 
 /// Hashes an `OperationId` identity token.
 ///
 /// This hashes the identity token itself, not operation contents.
 #[must_use]
-pub fn hash_operation_id(
-    id: OperationId,
-) -> IrHash {
-    hash_u64_identity(
-        HashDomain::Operation,
-        id.value(),
-    )
+pub fn hash_operation_id(id: OperationId) -> IrHash {
+    hash_u64_identity(HashDomain::Operation, id.value())
 }
 
 /// Hashes an explicit stable `u64` identity under a domain.
 #[must_use]
-pub fn hash_u64_identity(
-    domain: HashDomain,
-    value: u64,
-) -> IrHash {
+pub fn hash_u64_identity(domain: HashDomain, value: u64) -> IrHash {
     let mut builder = HashBuilder::new(domain);
     builder.update_u64(value);
     builder.finalize()
@@ -932,19 +901,13 @@ pub fn hash_u64_identity(
 
 /// Compares two canonical hashes.
 #[must_use]
-pub const fn hashes_equal(
-    left: &IrHash,
-    right: &IrHash,
-) -> bool {
+pub fn hashes_equal(left: &IrHash, right: &IrHash) -> bool {
     left.0 == right.0
 }
 
 /// Returns whether two canonical hashes differ.
 #[must_use]
-pub const fn hashes_differ(
-    left: &IrHash,
-    right: &IrHash,
-) -> bool {
+pub fn hashes_differ(left: &IrHash, right: &IrHash) -> bool {
     left.0 != right.0
 }
 
@@ -999,19 +962,13 @@ impl HashMetadata {
 ///
 /// The framing is explicitly width-defined and therefore independent of host
 /// architecture.
-fn write_domain_header(
-    hasher: &mut Sha256,
-    domain: HashDomain,
-) {
-    let prefix_length =
-        u16::try_from(HASH_DOMAIN_PREFIX.len())
-            .expect("the fixed hash-domain prefix must fit in u16");
+fn write_domain_header(hasher: &mut Sha256, domain: HashDomain) {
+    let prefix_length = u16::try_from(HASH_DOMAIN_PREFIX.len())
+        .expect("the fixed hash-domain prefix must fit in u16");
 
     hasher.update(prefix_length.to_le_bytes());
     hasher.update(HASH_DOMAIN_PREFIX);
-    hasher.update(
-        HASH_SCHEMA_VERSION.to_le_bytes()
-    );
+    hasher.update(HASH_SCHEMA_VERSION.to_le_bytes());
     hasher.update([HASH_ALGORITHM.id()]);
     hasher.update(domain.id().to_le_bytes());
 }
@@ -1020,7 +977,7 @@ fn write_domain_header(
 // Hexadecimal helpers
 // =============================================================================
 
-fn hex_digit(value: u8) -> char {
+const fn hex_digit(value: u8) -> char {
     match value & 0x0f {
         0 => '0',
         1 => '1',
@@ -1041,21 +998,16 @@ fn hex_digit(value: u8) -> char {
     }
 }
 
-fn hex_value(
-    value: u8,
-    index: usize,
-) -> Result<u8, HashError> {
+const fn hex_value(value: u8, index: usize) -> Result<u8, HashError> {
     match value {
         b'0'..=b'9' => Ok(value - b'0'),
         b'a'..=b'f' => Ok(value - b'a' + 10),
         b'A'..=b'F' => Ok(value - b'A' + 10),
 
-        _ => Err(
-            HashError::InvalidHexCharacter {
-                index,
-                character: value as char,
-            }
-        ),
+        _ => Err(HashError::InvalidHexCharacter {
+            index,
+            character: value as char,
+        }),
     }
 }
 
@@ -1070,328 +1022,176 @@ mod tests {
 
     #[test]
     fn digest_has_exact_sha256_size() {
-        let hash = hash_bytes(
-            HashDomain::Raw,
-            b"zamani",
-        );
+        let hash = hash_bytes(HashDomain::Raw, b"zamani");
 
-        assert_eq!(
-            hash.len(),
-            HASH_BYTES
-        );
+        assert_eq!(hash.len(), HASH_BYTES);
 
-        assert_eq!(
-            hash.as_bytes().len(),
-            HASH_BYTES
-        );
+        assert_eq!(hash.as_bytes().len(), HASH_BYTES);
     }
 
     #[test]
     fn same_bytes_and_domain_are_deterministic() {
-        let first = hash_bytes(
-            HashDomain::Program,
-            b"zamani",
-        );
+        let first = hash_bytes(HashDomain::Program, b"zamani");
 
-        let second = hash_bytes(
-            HashDomain::Program,
-            b"zamani",
-        );
+        let second = hash_bytes(HashDomain::Program, b"zamani");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn different_bytes_change_digest() {
-        let first = hash_bytes(
-            HashDomain::Program,
-            b"zamani-a",
-        );
+        let first = hash_bytes(HashDomain::Program, b"zamani-a");
 
-        let second = hash_bytes(
-            HashDomain::Program,
-            b"zamani-b",
-        );
+        let second = hash_bytes(HashDomain::Program, b"zamani-b");
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn different_domains_are_separated() {
-        let program = hash_bytes(
-            HashDomain::Program,
-            b"same",
-        );
+        let program = hash_bytes(HashDomain::Program, b"same");
 
-        let circuit = hash_bytes(
-            HashDomain::Circuit,
-            b"same",
-        );
+        let circuit = hash_bytes(HashDomain::Circuit, b"same");
 
-        assert_ne!(
-            program,
-            circuit
-        );
+        assert_ne!(program, circuit);
     }
 
     #[test]
     fn logical_and_physical_qubits_are_separated() {
-        let logical =
-            hash_qubit_id(
-                QubitId::new(17)
-            );
+        let logical = hash_qubit_id(QubitId::new(17));
 
-        let physical =
-            hash_physical_qubit_id(
-                PhysicalQubitId::new(17)
-            );
+        let physical = hash_physical_qubit_id(PhysicalQubitId::new(17));
 
-        assert_ne!(
-            logical,
-            physical
-        );
+        assert_ne!(logical, physical);
     }
 
     #[test]
     fn different_qubit_ids_change_digest() {
-        let first =
-            hash_qubit_id(
-                QubitId::new(0)
-            );
+        let first = hash_qubit_id(QubitId::new(0));
 
-        let second =
-            hash_qubit_id(
-                QubitId::new(1)
-            );
+        let second = hash_qubit_id(QubitId::new(1));
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn incremental_hash_equals_single_update() {
-        let complete =
-            hash_bytes(
-                HashDomain::Raw,
-                b"abcdef",
-            );
+        let complete = hash_bytes(HashDomain::Raw, b"abcdef");
 
-        let mut builder =
-            HashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut builder = HashBuilder::new(HashDomain::Raw);
 
         builder.update(b"ab");
         builder.update(b"cd");
         builder.update(b"ef");
 
-        assert_eq!(
-            complete,
-            builder.finalize()
-        );
+        assert_eq!(complete, builder.finalize());
     }
 
     #[test]
     fn reader_hash_equals_byte_hash() {
-        let input =
-            b"streamed quantum ir";
+        let input = b"streamed quantum ir";
 
-        let direct =
-            hash_bytes(
-                HashDomain::Raw,
-                input,
-            );
+        let direct = hash_bytes(HashDomain::Raw, input);
 
-        let mut reader =
-            Cursor::new(input.as_slice());
+        let mut reader = Cursor::new(input.as_slice());
 
         let streamed =
-            hash_reader(
-                HashDomain::Raw,
-                &mut reader,
-            )
-            .expect("stream hashing must succeed");
+            hash_reader(HashDomain::Raw, &mut reader).expect("stream hashing must succeed");
 
-        assert_eq!(
-            direct,
-            streamed
-        );
+        assert_eq!(direct, streamed);
     }
 
     #[test]
     fn integer_encoding_is_deterministic() {
-        let mut first =
-            HashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut first = HashBuilder::new(HashDomain::Raw);
 
         first.update_u16(0x1234);
-        first.update_u32(0x12345678);
-        first.update_u64(0x123456789abcdef0);
-        first.update_u128(
-            0x123456789abcdef00123456789abcdef,
-        );
-        first.update_i64(-123456);
-        first.update_i128(-987654321);
+        first.update_u32(0x1234_5678);
+        first.update_u64(0x1234_5678_9abc_def0);
+        first.update_u128(0x1234_5678_9abc_def0_0123_4567_89ab_cdef);
+        first.update_i64(-123_456);
+        first.update_i128(-987_654_321);
 
-        let first =
-            first.finalize();
+        let first = first.finalize();
 
-        let mut second =
-            HashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut second = HashBuilder::new(HashDomain::Raw);
 
         second.update_u16(0x1234);
-        second.update_u32(0x12345678);
-        second.update_u64(0x123456789abcdef0);
-        second.update_u128(
-            0x123456789abcdef00123456789abcdef,
-        );
-        second.update_i64(-123456);
-        second.update_i128(-987654321);
+        second.update_u32(0x1234_5678);
+        second.update_u64(0x1234_5678_9abc_def0);
+        second.update_u128(0x1234_5678_9abc_def0_0123_4567_89ab_cdef);
+        second.update_i64(-123_456);
+        second.update_i128(-987_654_321);
 
-        let second =
-            second.finalize();
+        let second = second.finalize();
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn length_prefix_prevents_boundary_ambiguity() {
-        let mut first =
-            HashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut first = HashBuilder::new(HashDomain::Raw);
 
-        first
-            .update_str("ab")
-            .expect("string hashing must succeed");
+        first.update_str("ab").expect("string hashing must succeed");
 
-        first
-            .update_str("c")
-            .expect("string hashing must succeed");
+        first.update_str("c").expect("string hashing must succeed");
 
-        let first =
-            first.finalize();
+        let first = first.finalize();
 
-        let mut second =
-            HashBuilder::new(
-                HashDomain::Raw
-            );
+        let mut second = HashBuilder::new(HashDomain::Raw);
 
-        second
-            .update_str("a")
-            .expect("string hashing must succeed");
+        second.update_str("a").expect("string hashing must succeed");
 
         second
             .update_str("bc")
             .expect("string hashing must succeed");
 
-        let second =
-            second.finalize();
+        let second = second.finalize();
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn hexadecimal_round_trip_is_exact() {
-        let original =
-            hash_bytes(
-                HashDomain::Program,
-                b"round-trip",
-            );
+        let original = hash_bytes(HashDomain::Program, b"round-trip");
 
-        let encoded =
-            original.to_hex();
+        let encoded = original.to_hex();
 
-        assert_eq!(
-            encoded.len(),
-            HASH_HEX_BYTES
-        );
+        assert_eq!(encoded.len(), HASH_HEX_BYTES);
 
-        let decoded =
-            IrHash::from_hex(
-                &encoded
-            )
-            .expect("valid hexadecimal must decode");
+        let decoded = IrHash::from_hex(&encoded).expect("valid hexadecimal must decode");
 
-        assert_eq!(
-            original,
-            decoded
-        );
+        assert_eq!(original, decoded);
     }
 
     #[test]
     fn uppercase_hexadecimal_is_accepted() {
-        let original =
-            hash_bytes(
-                HashDomain::Raw,
-                b"uppercase",
-            );
+        let original = hash_bytes(HashDomain::Raw, b"uppercase");
 
-        let encoded =
-            original
-                .to_hex()
-                .to_uppercase();
+        let encoded = original.to_hex().to_uppercase();
 
-        let decoded =
-            IrHash::from_hex(
-                &encoded
-            )
-            .expect("uppercase hexadecimal must decode");
+        let decoded = IrHash::from_hex(&encoded).expect("uppercase hexadecimal must decode");
 
-        assert_eq!(
-            original,
-            decoded
-        );
+        assert_eq!(original, decoded);
     }
 
     #[test]
     fn invalid_hex_length_is_rejected() {
-        let result =
-            IrHash::from_hex("00");
+        let result = IrHash::from_hex("00");
 
         assert!(matches!(
             result,
-            Err(
-                HashError::InvalidHexLength {
-                    length: 2
-                }
-            )
+            Err(HashError::InvalidHexLength { length: 2 })
         ));
     }
 
     #[test]
     fn invalid_hex_character_is_rejected() {
-        let input =
-            "000000000000000000000000000000000000000000000000000000000000000g";
+        let input = "000000000000000000000000000000000000000000000000000000000000000g";
 
-        let result =
-            IrHash::from_hex(input);
+        let result = IrHash::from_hex(input);
 
-        assert!(matches!(
-            result,
-            Err(
-                HashError::InvalidHexCharacter {
-                    ..
-                }
-            )
-        ));
+        assert!(matches!(result, Err(HashError::InvalidHexCharacter { .. })));
     }
 
     #[test]
@@ -1424,10 +1224,7 @@ mod tests {
             let mut other = index + 1;
 
             while other < domains.len() {
-                assert_ne!(
-                    domains[index].id(),
-                    domains[other].id()
-                );
+                assert_ne!(domains[index].id(), domains[other].id());
 
                 other += 1;
             }
@@ -1438,152 +1235,81 @@ mod tests {
 
     #[test]
     fn algorithm_identifier_is_stable() {
-        assert_eq!(
-            HashAlgorithm::Sha256.id(),
-            1
-        );
+        assert_eq!(HashAlgorithm::Sha256.id(), 1);
 
-        assert_eq!(
-            HashAlgorithm::Sha256.name(),
-            "sha256"
-        );
+        assert_eq!(HashAlgorithm::Sha256.name(), "sha256");
     }
 
     #[test]
     fn domain_names_are_stable() {
-        assert_eq!(
-            HashDomain::Program.name(),
-            "program"
-        );
+        assert_eq!(HashDomain::Program.name(), "program");
 
-        assert_eq!(
-            HashDomain::LogicalQubit.name(),
-            "logical-qubit"
-        );
+        assert_eq!(HashDomain::LogicalQubit.name(), "logical-qubit");
 
-        assert_eq!(
-            HashDomain::PhysicalQubit.name(),
-            "physical-qubit"
-        );
+        assert_eq!(HashDomain::PhysicalQubit.name(), "physical-qubit");
     }
 
     #[test]
     fn display_is_lowercase_hex() {
-        let hash =
-            hash_bytes(
-                HashDomain::Raw,
-                b"display",
-            );
+        let hash = hash_bytes(HashDomain::Raw, b"display");
 
-        let display =
-            hash.to_string();
+        let display = hash.to_string();
 
-        assert_eq!(
-            display.len(),
-            HASH_HEX_BYTES
-        );
+        assert_eq!(display.len(), HASH_HEX_BYTES);
 
-        assert!(
-            display
-                .bytes()
-                .all(|byte| {
-                    matches!(
-                        byte,
-                        b'0'..=b'9'
-                            | b'a'..=b'f'
-                    )
-                })
-        );
+        assert!(display.bytes().all(|byte| {
+            matches!(
+                byte,
+                b'0'..=b'9'
+                    | b'a'..=b'f'
+            )
+        }));
     }
 
     #[test]
     fn zero_detection_is_diagnostic_only() {
-        let hash =
-            hash_bytes(
-                HashDomain::Raw,
-                b"not-zero",
-            );
+        let hash = hash_bytes(HashDomain::Raw, b"not-zero");
 
-        assert!(
-            !hash.is_zero()
-        );
+        assert!(!hash.is_zero());
     }
 
     #[test]
     fn program_identity_hashes_differ() {
-        let first =
-            hash_program_id(
-                ProgramId::new(1)
-            );
+        let first = hash_program_id(ProgramId::new(1));
 
-        let second =
-            hash_program_id(
-                ProgramId::new(2)
-            );
+        let second = hash_program_id(ProgramId::new(2));
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn operation_identity_hashes_differ() {
-        let first =
-            hash_operation_id(
-                OperationId::new(1)
-            );
+        let first = hash_operation_id(OperationId::new(1));
 
-        let second =
-            hash_operation_id(
-                OperationId::new(2)
-            );
+        let second = hash_operation_id(OperationId::new(2));
 
-        assert_ne!(
-            first,
-            second
-        );
+        assert_ne!(first, second);
     }
 
     #[test]
     fn metadata_matches_contract() {
-        let metadata =
-            HashMetadata::new(
-                HashDomain::Program
-            );
+        let metadata = HashMetadata::new(HashDomain::Program);
 
-        assert_eq!(
-            metadata.schema_version,
-            HASH_SCHEMA_VERSION
-        );
+        assert_eq!(metadata.schema_version, HASH_SCHEMA_VERSION);
 
-        assert_eq!(
-            metadata.algorithm,
-            HashAlgorithm::Sha256
-        );
+        assert_eq!(metadata.algorithm, HashAlgorithm::Sha256);
 
-        assert_eq!(
-            metadata.digest_bytes,
-            HASH_BYTES
-        );
+        assert_eq!(metadata.digest_bytes, HASH_BYTES);
 
-        assert_eq!(
-            metadata.domain,
-            HashDomain::Program
-        );
+        assert_eq!(metadata.domain, HashDomain::Program);
     }
 
     #[test]
     fn default_hash_is_exactly_zero_bytes() {
         let hash = IrHash::default();
 
-        assert!(
-            hash.is_zero()
-        );
+        assert!(hash.is_zero());
 
-        assert_eq!(
-            hash.to_bytes(),
-            [0u8; HASH_BYTES]
-        );
+        assert_eq!(hash.to_bytes(), [0u8; HASH_BYTES]);
     }
 }

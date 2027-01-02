@@ -137,7 +137,7 @@ impl PackageName {
 
     /// Return the number of segments in this qualified name.
     #[must_use]
-    pub fn segment_count(&self) -> usize {
+    pub const fn segment_count(&self) -> usize {
         self.segments.len()
     }
 
@@ -146,7 +146,7 @@ impl PackageName {
     pub fn leaf(&self) -> &str {
         // A PackageName created through `new` or validated after
         // deserialization always contains at least one segment.
-        self.segments.last().map(String::as_str).unwrap_or("")
+        self.segments.last().map_or("", String::as_str)
     }
 
     /// Return the canonical structural representation using `::`.
@@ -226,9 +226,7 @@ pub enum PackageNameError {
 impl fmt::Display for PackageNameError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                f.write_str("HDL package name must contain at least one segment")
-            }
+            Self::EmptyName => f.write_str("HDL package name must contain at least one segment"),
             Self::EmptySegment { index } => {
                 write!(f, "HDL package name segment {index} is empty")
             }
@@ -399,9 +397,7 @@ pub enum PackageBodyError {
 impl fmt::Display for PackageBodyError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyMetadataKey => {
-                f.write_str("HDL package metadata key cannot be empty")
-            }
+            Self::EmptyMetadataKey => f.write_str("HDL package metadata key cannot be empty"),
             Self::FieldAndValueShareNode { node } => {
                 write!(
                     f,
@@ -504,7 +500,7 @@ impl HdlPackage {
 
     /// Return the qualified package name.
     #[must_use]
-    pub fn name(&self) -> &PackageName {
+    pub const fn name(&self) -> &PackageName {
         &self.name
     }
 
@@ -522,15 +518,12 @@ impl HdlPackage {
 
     /// Return the number of body items.
     #[must_use]
-    pub fn body_item_count(&self) -> usize {
+    pub const fn body_item_count(&self) -> usize {
         self.body_items.len()
     }
 
     /// Iterate over metadata fields in their original relative order.
-    #[must_use]
-    pub fn metadata_fields(
-        &self,
-    ) -> impl Iterator<Item = &PackageMetadataField> + '_ {
+    pub fn metadata_fields(&self) -> impl Iterator<Item = &PackageMetadataField> + '_ {
         self.body_items.iter().filter_map(|item| match item {
             PackageBodyItem::Metadata(field) => Some(field),
             PackageBodyItem::Attribute { .. } => None,
@@ -538,7 +531,6 @@ impl HdlPackage {
     }
 
     /// Iterate over canonical attribute-node references in source order.
-    #[must_use]
     pub fn attribute_nodes(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.body_items.iter().filter_map(|item| match item {
             PackageBodyItem::Metadata(_) => None,
@@ -556,9 +548,7 @@ impl HdlPackage {
     ///
     /// Returns the first local invariant violation in deterministic body order.
     pub fn validate(&self) -> Result<(), HdlPackageError> {
-        self.name
-            .validate()
-            .map_err(HdlPackageError::InvalidName)?;
+        self.name.validate().map_err(HdlPackageError::InvalidName)?;
 
         let mut seen = BTreeSet::new();
 
@@ -660,10 +650,7 @@ mod tests {
 
         assert_eq!(name.segment_count(), 3);
         assert_eq!(name.leaf(), "hardware");
-        assert_eq!(
-            name.as_qualified_string(),
-            "org::zamani::hardware"
-        );
+        assert_eq!(name.as_qualified_string(), "org::zamani::hardware");
         assert_eq!(name.to_string(), "org::zamani::hardware");
     }
 
@@ -739,12 +726,8 @@ mod tests {
         let value_node = NodeId::new(3).unwrap();
         let attribute_node = NodeId::new(4).unwrap();
 
-        let metadata = PackageMetadataField::new(
-            field_node,
-            "version",
-            value_node,
-        )
-        .expect("metadata field should be valid");
+        let metadata = PackageMetadataField::new(field_node, "version", value_node)
+            .expect("metadata field should be valid");
 
         let items = [
             PackageBodyItem::Metadata(metadata),

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -236,7 +235,7 @@ impl AggregateTypeDescriptor {
     /// This accessor does not allocate an array or convert its dimension
     /// to a host index.
     #[must_use]
-    pub fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
+    pub const fn array_parts(&self) -> Option<(&TypeRef, &Dimension)> {
         match &self.kind {
             TypeKind::Array { element, length } => Some((element, length)),
             _ => None,
@@ -245,7 +244,7 @@ impl AggregateTypeDescriptor {
 
     /// Returns the array's element type reference, if this is an array.
     #[must_use]
-    pub fn array_element(&self) -> Option<&TypeRef> {
+    pub const fn array_element(&self) -> Option<&TypeRef> {
         match &self.kind {
             TypeKind::Array { element, .. } => Some(element),
             _ => None,
@@ -254,7 +253,7 @@ impl AggregateTypeDescriptor {
 
     /// Returns the array's canonical dimension, if this is an array.
     #[must_use]
-    pub fn array_dimension(&self) -> Option<&Dimension> {
+    pub const fn array_dimension(&self) -> Option<&Dimension> {
         match &self.kind {
             TypeKind::Array { length, .. } => Some(length),
             _ => None,
@@ -330,7 +329,7 @@ impl AggregateTypeDescriptor {
     ///
     /// This classification does not perform validation.
     #[must_use]
-    pub fn classify(kind: &TypeKind) -> Option<AggregateKind> {
+    pub const fn classify(kind: &TypeKind) -> Option<AggregateKind> {
         match kind {
             TypeKind::Tuple { .. } => Some(AggregateKind::Tuple),
             TypeKind::Array { .. } => Some(AggregateKind::Array),
@@ -369,9 +368,7 @@ impl TryFrom<TypeKind> for AggregateTypeDescriptor {
 /// or empty unions.
 fn validate_canonical_type(kind: &TypeKind) -> Result<(), AggregateTypeError> {
     let validation_name = QualifiedName::parse("zcir::AggregateValidationProbe")
-        .map_err(|error| {
-            AggregateTypeError::InvalidValidationName(error.to_string())
-        })?;
+        .map_err(|error| AggregateTypeError::InvalidValidationName(error.to_string()))?;
 
     TypeDef::new(validation_name, kind.clone())
         .map(|_| ())
@@ -398,9 +395,7 @@ pub enum AggregateTypeError {
 impl fmt::Display for AggregateTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotAggregate => {
-                f.write_str("canonical type is not an aggregate type")
-            }
+            Self::NotAggregate => f.write_str("canonical type is not an aggregate type"),
             Self::InvalidValidationName(message) => {
                 write!(f, "cannot construct aggregate validation name: {message}")
             }
@@ -424,13 +419,11 @@ impl std::error::Error for AggregateTypeError {
 mod tests {
     use crate::zuir::schema::types::QualifiedName;
     use crate::zuir::types::{
-        Dimension, FieldDef, SymbolicExpression, TypeAttribute, TypeDefError,
-        TypeKind, TypeRef, VariantDef,
+        Dimension, FieldDef, SymbolicExpression, TypeAttribute, TypeDefError, TypeKind, TypeRef,
+        VariantDef,
     };
 
-    use super::{
-        AggregateKind, AggregateTypeDescriptor, AggregateTypeError,
-    };
+    use super::{AggregateKind, AggregateTypeDescriptor, AggregateTypeError};
 
     fn name(value: &str) -> QualifiedName {
         QualifiedName::parse(value).expect("test qualified name should be valid")
@@ -454,8 +447,8 @@ mod tests {
             ],
         };
 
-        let descriptor = AggregateTypeDescriptor::new(kind.clone())
-            .expect("valid tuple should be accepted");
+        let descriptor =
+            AggregateTypeDescriptor::new(kind.clone()).expect("valid tuple should be accepted");
 
         assert_eq!(descriptor.aggregate_kind(), AggregateKind::Tuple);
         assert_eq!(descriptor.tuple_elements().map(<[_]>::len), Some(3));
@@ -468,8 +461,8 @@ mod tests {
             elements: Vec::new(),
         };
 
-        let descriptor = AggregateTypeDescriptor::new(kind)
-            .expect("canonical validator permits an empty tuple");
+        let descriptor =
+            AggregateTypeDescriptor::new(kind).expect("canonical validator permits an empty tuple");
 
         assert_eq!(descriptor.tuple_elements(), Some([].as_slice()));
     }
@@ -515,13 +508,10 @@ mod tests {
             length: Dimension::Dynamic,
         };
 
-        let descriptor = AggregateTypeDescriptor::new(kind)
-            .expect("dynamic dimensions should be accepted");
+        let descriptor =
+            AggregateTypeDescriptor::new(kind).expect("dynamic dimensions should be accepted");
 
-        assert_eq!(
-            descriptor.array_dimension(),
-            Some(&Dimension::Dynamic)
-        );
+        assert_eq!(descriptor.array_dimension(), Some(&Dimension::Dynamic));
     }
 
     #[test]
@@ -566,8 +556,8 @@ mod tests {
             fields: fields.clone(),
         };
 
-        let descriptor = AggregateTypeDescriptor::new(kind)
-            .expect("valid record should be accepted");
+        let descriptor =
+            AggregateTypeDescriptor::new(kind).expect("valid record should be accepted");
 
         assert_eq!(descriptor.record_fields(), Some(fields.as_slice()));
     }
@@ -654,10 +644,7 @@ mod tests {
 
     #[test]
     fn accepts_union_and_preserves_alternative_order() {
-        let alternatives = vec![
-            named_type("core::Integer"),
-            named_type("core::String"),
-        ];
+        let alternatives = vec![named_type("core::Integer"), named_type("core::String")];
 
         let descriptor = AggregateTypeDescriptor::new(TypeKind::Union {
             alternatives: alternatives.clone(),
@@ -772,10 +759,7 @@ mod tests {
     #[test]
     fn repeated_validation_is_deterministic() {
         let descriptor = AggregateTypeDescriptor::new(TypeKind::Tuple {
-            elements: vec![
-                named_type("core::Integer"),
-                named_type("core::Boolean"),
-            ],
+            elements: vec![named_type("core::Integer"), named_type("core::Boolean")],
         })
         .expect("valid tuple should construct");
 

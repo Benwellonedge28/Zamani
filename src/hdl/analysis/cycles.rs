@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -67,8 +66,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use crate::frontend::semantic::domains::hdl::HdlId;
 
 use super::dependencies::{
-    AnalysisStatus, DependencyAnalysisConfig, DependencyCycle, DependencyGraph,
-    IncompleteReason,
+    AnalysisStatus, DependencyAnalysisConfig, DependencyCycle, DependencyGraph, IncompleteReason,
 };
 
 /// A cyclic strongly connected component.
@@ -110,7 +108,7 @@ pub struct CycleAnalysis {
 impl CycleAnalysis {
     /// Returns true only when analysis completed and no cycles exist.
     #[must_use]
-    pub fn is_acyclic_and_complete(&self) -> bool {
+    pub const fn is_acyclic_and_complete(&self) -> bool {
         self.status.is_complete() && self.components.is_empty()
     }
 
@@ -118,13 +116,13 @@ impl CycleAnalysis {
     ///
     /// This can be true even when the overall analysis is incomplete.
     #[must_use]
-    pub fn has_cycles(&self) -> bool {
+    pub const fn has_cycles(&self) -> bool {
         !self.components.is_empty()
     }
 
     /// Returns true if all requested analysis completed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.status.is_complete()
     }
 
@@ -133,9 +131,9 @@ impl CycleAnalysis {
     /// Components whose witness could not be constructed because of a
     /// budget limit are omitted from this iterator.
     pub fn witnesses(&self) -> impl Iterator<Item = &DependencyCycle> {
-        self.components.iter().filter_map(|component| {
-            component.witness.as_ref()
-        })
+        self.components
+            .iter()
+            .filter_map(|component| component.witness.as_ref())
     }
 }
 
@@ -174,9 +172,9 @@ impl CycleAnalysis {
 /// # Examples
 ///
 /// ```
-/// use crate::frontend::semantic::domains::hdl::HdlId;
-/// use crate::hdl::analysis::cycles::analyze_cycles;
-/// use crate::hdl::analysis::dependencies::{
+/// use zamani_compiler::frontend::semantic::domains::hdl::HdlId;
+/// use zamani_compiler::hdl::analysis::cycles::analyze_cycles;
+/// use zamani_compiler::hdl::analysis::dependencies::{
 ///     DependencyAnalysisConfig, DependencyGraph,
 /// };
 ///
@@ -193,15 +191,30 @@ impl CycleAnalysis {
 /// assert!(result.has_cycles());
 /// ```
 #[must_use]
-pub fn analyze_cycles(
-    graph: &DependencyGraph,
-    config: &DependencyAnalysisConfig,
-) -> CycleAnalysis {
-    if config.max_nodes.is_some_and(|limit| graph.node_count() > limit) {
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
+pub fn analyze_cycles(graph: &DependencyGraph, config: &DependencyAnalysisConfig) -> CycleAnalysis {
+    // Pass 2: iterative DFS on the original graph to obtain finishing order.
+    // Explicit frames prevent call-stack growth with graph depth.
+    struct Frame<'a> {
+        node: &'a HdlId,
+        neighbors: Vec<&'a HdlId>,
+        next: usize,
+    }
+
+    if config
+        .max_nodes
+        .is_some_and(|limit| graph.node_count() > limit)
+    {
         return incomplete(IncompleteReason::NodeBudgetExceeded, 0);
     }
 
-    if config.max_edges.is_some_and(|limit| graph.edge_count() > limit) {
+    if config
+        .max_edges
+        .is_some_and(|limit| graph.edge_count() > limit)
+    {
         return incomplete(IncompleteReason::EdgeBudgetExceeded, 0);
     }
 
@@ -230,14 +243,6 @@ pub fn analyze_cycles(
             .insert(source.clone());
     }
 
-    // Pass 2: iterative DFS on the original graph to obtain finishing order.
-    // Explicit frames prevent call-stack growth with graph depth.
-    struct Frame<'a> {
-        node: &'a HdlId,
-        neighbors: Vec<&'a HdlId>,
-        next: usize,
-    }
-
     let mut visited = BTreeSet::<HdlId>::new();
     let mut finish_order = Vec::<HdlId>::new();
 
@@ -254,7 +259,7 @@ pub fn analyze_cycles(
 
         let neighbors = graph
             .dependencies(root)
-            .map(|items| items.collect::<Vec<_>>())
+            .map(std::iter::Iterator::collect::<Vec<_>>)
             .unwrap_or_default();
 
         let mut stack = vec![Frame {
@@ -281,14 +286,11 @@ pub fn analyze_cycles(
             if visited.insert(neighbor.clone()) {
                 let neighbors = graph
                     .dependencies(neighbor)
-                    .map(|items| items.collect::<Vec<_>>())
+                    .map(std::iter::Iterator::collect::<Vec<_>>)
                     .unwrap_or_default();
 
                 if !charge(config, &mut work) {
-                    return incomplete(
-                        IncompleteReason::WorkBudgetExceeded,
-                        work,
-                    );
+                    return incomplete(IncompleteReason::WorkBudgetExceeded, work);
                 }
 
                 stack.push(Frame {
@@ -311,11 +313,7 @@ pub fn analyze_cycles(
         }
 
         if !charge(config, &mut work) {
-            return incomplete_with(
-                components,
-                IncompleteReason::WorkBudgetExceeded,
-                work,
-            );
+            return incomplete_with(components, IncompleteReason::WorkBudgetExceeded, work);
         }
 
         assigned.insert(start.clone());
@@ -348,7 +346,7 @@ pub fn analyze_cycles(
         let cyclic = members.len() > 1
             || graph
                 .dependencies(&members[0])
-                .is_some_and(|items| items.any(|id| id == &members[0]));
+                .is_some_and(|mut items| items.any(|id| id == &members[0]));
 
         if !cyclic {
             continue;
@@ -359,22 +357,17 @@ pub fn analyze_cycles(
             WitnessResult::NotFound => {
                 // A cyclic SCC mathematically contains a cycle. This branch
                 // protects the API against inconsistent graph interfaces.
-                return incomplete_with(
-                    components,
-                    IncompleteReason::WorkBudgetExceeded,
-                    work,
-                );
+                return incomplete_with(components, IncompleteReason::WorkBudgetExceeded, work);
             }
             WitnessResult::BudgetExceeded => {
-                components.push(CyclicComponent { members, witness: None });
+                components.push(CyclicComponent {
+                    members,
+                    witness: None,
+                });
 
                 components.sort_by(|left, right| left.members.cmp(&right.members));
 
-                return incomplete_with(
-                    components,
-                    IncompleteReason::WorkBudgetExceeded,
-                    work,
-                );
+                return incomplete_with(components, IncompleteReason::WorkBudgetExceeded, work);
             }
         };
 
@@ -499,12 +492,13 @@ fn find_witness(
             return WitnessResult::NotFound;
         }
 
+        // `reverse_path` runs start, ..., first; reversed it runs
+        // first, ..., start, which already closes the cycle.
         reverse_path.reverse();
 
         let mut path = Vec::with_capacity(reverse_path.len() + 1);
         path.push(start.clone());
         path.extend(reverse_path);
-        path.push(start.clone());
 
         return WitnessResult::Found(DependencyCycle { path });
     }
@@ -512,10 +506,7 @@ fn find_witness(
     WitnessResult::NotFound
 }
 
-fn charge(
-    config: &DependencyAnalysisConfig,
-    work: &mut usize,
-) -> bool {
+fn charge(config: &DependencyAnalysisConfig, work: &mut usize) -> bool {
     if config.max_work.is_some_and(|limit| *work >= limit) {
         return false;
     }
@@ -524,14 +515,11 @@ fn charge(
     true
 }
 
-fn incomplete(
-    reason: IncompleteReason,
-    work_units: usize,
-) -> CycleAnalysis {
+const fn incomplete(reason: IncompleteReason, work_units: usize) -> CycleAnalysis {
     incomplete_with(Vec::new(), reason, work_units)
 }
 
-fn incomplete_with(
+const fn incomplete_with(
     components: Vec<CyclicComponent>,
     reason: IncompleteReason,
     work_units: usize,
@@ -564,8 +552,7 @@ mod tests {
     #[test]
     fn empty_graph_is_acyclic_and_complete() {
         let graph = DependencyGraph::new();
-        let result =
-            analyze_cycles(&graph, &DependencyAnalysisConfig::default());
+        let result = analyze_cycles(&graph, &DependencyAnalysisConfig::default());
 
         assert!(result.is_complete());
         assert!(result.is_acyclic_and_complete());
@@ -574,13 +561,9 @@ mod tests {
 
     #[test]
     fn acyclic_chain_has_no_cyclic_components() {
-        let graph = graph_with_edges(&[
-            ("output", "middle"),
-            ("middle", "input"),
-        ]);
+        let graph = graph_with_edges(&[("output", "middle"), ("middle", "input")]);
 
-        let result =
-            analyze_cycles(&graph, &DependencyAnalysisConfig::default());
+        let result = analyze_cycles(&graph, &DependencyAnalysisConfig::default());
 
         assert!(result.is_acyclic_and_complete());
         assert!(result.components.is_empty());
@@ -590,8 +573,7 @@ mod tests {
     fn detects_a_self_loop() {
         let graph = graph_with_edges(&[("signal", "signal")]);
 
-        let result =
-            analyze_cycles(&graph, &DependencyAnalysisConfig::default());
+        let result = analyze_cycles(&graph, &DependencyAnalysisConfig::default());
 
         assert!(result.is_complete());
         assert_eq!(result.components.len(), 1);
@@ -604,14 +586,9 @@ mod tests {
 
     #[test]
     fn detects_a_multi_node_cycle_with_a_closed_witness() {
-        let graph = graph_with_edges(&[
-            ("a", "b"),
-            ("b", "c"),
-            ("c", "a"),
-        ]);
+        let graph = graph_with_edges(&[("a", "b"), ("b", "c"), ("c", "a")]);
 
-        let result =
-            analyze_cycles(&graph, &DependencyAnalysisConfig::default());
+        let result = analyze_cycles(&graph, &DependencyAnalysisConfig::default());
 
         assert!(result.is_complete());
         assert_eq!(result.components.len(), 1);
@@ -635,19 +612,12 @@ mod tests {
             ("tail", "a"),
         ]);
 
-        let result =
-            analyze_cycles(&graph, &DependencyAnalysisConfig::default());
+        let result = analyze_cycles(&graph, &DependencyAnalysisConfig::default());
 
         assert!(result.is_complete());
         assert_eq!(result.components.len(), 2);
-        assert_eq!(
-            result.components[0].members,
-            vec![id("a"), id("b")]
-        );
-        assert_eq!(
-            result.components[1].members,
-            vec![id("x"), id("y")]
-        );
+        assert_eq!(result.components[0].members, vec![id("a"), id("b")]);
+        assert_eq!(result.components[1].members, vec![id("x"), id("y")]);
     }
 
     #[test]
@@ -709,21 +679,10 @@ mod tests {
 
     #[test]
     fn graph_construction_order_does_not_change_results() {
-        let first = graph_with_edges(&[
-            ("a", "b"),
-            ("b", "c"),
-            ("c", "a"),
-            ("x", "y"),
-            ("y", "x"),
-        ]);
+        let first = graph_with_edges(&[("a", "b"), ("b", "c"), ("c", "a"), ("x", "y"), ("y", "x")]);
 
-        let second = graph_with_edges(&[
-            ("y", "x"),
-            ("c", "a"),
-            ("x", "y"),
-            ("b", "c"),
-            ("a", "b"),
-        ]);
+        let second =
+            graph_with_edges(&[("y", "x"), ("c", "a"), ("x", "y"), ("b", "c"), ("a", "b")]);
 
         let config = DependencyAnalysisConfig::default();
         let left = analyze_cycles(&first, &config);

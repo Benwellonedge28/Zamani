@@ -2,7 +2,9 @@
 //!
 //! Production test suite for:
 //!
-//!     src/quantum/benchmarking/core/reproducibility.rs
+//! ```text
+//! src/quantum/benchmarking/core/reproducibility.rs
+//! ```
 //!
 //! # Purpose
 //!
@@ -146,18 +148,9 @@
 //!
 
 use super::super::core::reproducibility::{
-    BenchmarkSeed,
-    CircuitFingerprint,
-    ConfigurationFingerprint,
-    ExperimentIdentity,
-    Fingerprint,
-    GeneratorDescriptor,
-    ReproducibilityError,
-    ReproducibilityRecord,
-    ResultFingerprint,
-    FINGERPRINT_ALGORITHM,
-    FINGERPRINT_BYTES,
-    FINGERPRINT_HEX_LENGTH,
+    BenchmarkSeed, CircuitFingerprint, ConfigurationFingerprint, ExperimentIdentity, Fingerprint,
+    GeneratorDescriptor, ReproducibilityError, ReproducibilityRecord, ResultFingerprint,
+    FINGERPRINT_ALGORITHM, FINGERPRINT_BYTES, FINGERPRINT_HEX_LENGTH,
     REPRODUCIBILITY_SCHEMA_VERSION,
 };
 
@@ -196,28 +189,22 @@ const DIFFERENT_CONFIGURATION_BYTES: &[u8] =
     b"benchmark=quantum_volume;width=9;depth=8;shots=1000;confidence=0.9544997361036416";
 
 /// Stable canonical circuit representation.
-const CIRCUIT_A_BYTES: &[u8] =
-    b"circuit:v1;width=8;depth=8;gates=h,h,cx,x,cx";
+const CIRCUIT_A_BYTES: &[u8] = b"circuit:v1;width=8;depth=8;gates=h,h,cx,x,cx";
 
 /// Second stable canonical circuit representation.
-const CIRCUIT_B_BYTES: &[u8] =
-    b"circuit:v1;width=8;depth=8;gates=h,cx,h,cx,x";
+const CIRCUIT_B_BYTES: &[u8] = b"circuit:v1;width=8;depth=8;gates=h,cx,h,cx,x";
 
 /// Third circuit fixture.
-const CIRCUIT_C_BYTES: &[u8] =
-    b"circuit:v1;width=8;depth=8;gates=x,h,cx,h,cx";
+const CIRCUIT_C_BYTES: &[u8] = b"circuit:v1;width=8;depth=8;gates=x,h,cx,h,cx";
 
 /// Stable canonical result representation.
-const RESULT_BYTES: &[u8] =
-    b"result:v1;heavy_output_probability=0.71;shots=1000";
+const RESULT_BYTES: &[u8] = b"result:v1;heavy_output_probability=0.71;shots=1000";
 
 /// Second result fixture differing in a semantic measurement.
-const DIFFERENT_RESULT_BYTES: &[u8] =
-    b"result:v1;heavy_output_probability=0.72;shots=1000";
+const DIFFERENT_RESULT_BYTES: &[u8] = b"result:v1;heavy_output_probability=0.72;shots=1000";
 
 fn baseline_generator() -> GeneratorDescriptor {
-    GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION)
-        .with_rng_algorithm(RNG_ALGORITHM)
+    GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION).with_rng_algorithm(RNG_ALGORITHM)
 }
 
 fn baseline_configuration() -> ConfigurationFingerprint {
@@ -329,8 +316,11 @@ fn empty_payload_is_still_a_valid_nonzero_sha256_fingerprint() {
 fn fingerprint_display_matches_hex_representation() {
     let fingerprint = Fingerprint::from_bytes(b"zamani");
 
-    assert_eq!(format!("{}", fingerprint), fingerprint.hex());
-    assert_eq!(format!("{:?}", fingerprint), format!("Fingerprint(\"{}\")", fingerprint.hex()));
+    assert_eq!(format!("{fingerprint}"), fingerprint.hex());
+    assert_eq!(
+        format!("{fingerprint:?}"),
+        format!("Fingerprint(\"{}\")", fingerprint.hex())
+    );
 }
 
 #[test]
@@ -350,20 +340,14 @@ fn fingerprint_is_copyable_without_changing_identity() {
 fn domain_separation_prevents_cross_domain_identity_reuse() {
     let payload = b"identical semantic payload";
 
-    let configuration = Fingerprint::from_domain_and_bytes(
-        b"zamani:quantum:benchmark:configuration:v1\0",
-        payload,
-    );
+    let configuration =
+        Fingerprint::from_domain_and_bytes(b"zamani:quantum:benchmark:configuration:v1\0", payload);
 
-    let circuit = Fingerprint::from_domain_and_bytes(
-        b"zamani:quantum:benchmark:circuit:v1\0",
-        payload,
-    );
+    let circuit =
+        Fingerprint::from_domain_and_bytes(b"zamani:quantum:benchmark:circuit:v1\0", payload);
 
-    let result = Fingerprint::from_domain_and_bytes(
-        b"zamani:quantum:benchmark:result:v1\0",
-        payload,
-    );
+    let result =
+        Fingerprint::from_domain_and_bytes(b"zamani:quantum:benchmark:result:v1\0", payload);
 
     assert_ne!(configuration, circuit);
     assert_ne!(configuration, result);
@@ -374,26 +358,18 @@ fn domain_separation_prevents_cross_domain_identity_reuse() {
 fn changing_domain_changes_identity_even_when_payload_is_identical() {
     let payload = b"same";
 
-    let first =
-        Fingerprint::from_domain_and_bytes(b"domain-a", payload);
+    let first = Fingerprint::from_domain_and_bytes(b"domain-a", payload);
 
-    let second =
-        Fingerprint::from_domain_and_bytes(b"domain-b", payload);
+    let second = Fingerprint::from_domain_and_bytes(b"domain-b", payload);
 
     assert_ne!(first, second);
 }
 
 #[test]
 fn changing_payload_changes_domain_separated_identity() {
-    let first = Fingerprint::from_domain_and_bytes(
-        b"zamani:test:v1",
-        b"payload-a",
-    );
+    let first = Fingerprint::from_domain_and_bytes(b"zamani:test:v1", b"payload-a");
 
-    let second = Fingerprint::from_domain_and_bytes(
-        b"zamani:test:v1",
-        b"payload-b",
-    );
+    let second = Fingerprint::from_domain_and_bytes(b"zamani:test:v1", b"payload-b");
 
     assert_ne!(first, second);
 }
@@ -426,15 +402,9 @@ fn length_prefixing_prevents_ambiguous_string_concatenation() {
 
 #[test]
 fn domain_fingerprint_length_prefix_is_deterministic() {
-    let first = Fingerprint::from_domain_and_bytes(
-        b"zamani:test:v1",
-        b"canonical payload",
-    );
+    let first = Fingerprint::from_domain_and_bytes(b"zamani:test:v1", b"canonical payload");
 
-    let second = Fingerprint::from_domain_and_bytes(
-        b"zamani:test:v1",
-        b"canonical payload",
-    );
+    let second = Fingerprint::from_domain_and_bytes(b"zamani:test:v1", b"canonical payload");
 
     assert_eq!(first, second);
 }
@@ -450,10 +420,7 @@ fn generator_descriptor_is_valid_for_baseline_fixture() {
     assert!(generator.validate().is_ok());
     assert_eq!(generator.id, GENERATOR_ID);
     assert_eq!(generator.version, GENERATOR_VERSION);
-    assert_eq!(
-        generator.rng_algorithm.as_deref(),
-        Some(RNG_ALGORITHM)
-    );
+    assert_eq!(generator.rng_algorithm.as_deref(), Some(RNG_ALGORITHM));
 }
 
 #[test]
@@ -466,76 +433,46 @@ fn identical_generator_descriptors_have_identical_fingerprints() {
 
 #[test]
 fn generator_id_is_part_of_identity() {
-    let first = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    );
+    let first = GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION);
 
-    let second = GeneratorDescriptor::new(
-        "zamani.other-generator",
-        GENERATOR_VERSION,
-    );
+    let second = GeneratorDescriptor::new("zamani.other-generator", GENERATOR_VERSION);
 
     assert_ne!(first.fingerprint(), second.fingerprint());
 }
 
 #[test]
 fn generator_version_is_part_of_identity() {
-    let first = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "1.0.0",
-    );
+    let first = GeneratorDescriptor::new(GENERATOR_ID, "1.0.0");
 
-    let second = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "1.0.1",
-    );
+    let second = GeneratorDescriptor::new(GENERATOR_ID, "1.0.1");
 
     assert_ne!(first.fingerprint(), second.fingerprint());
 }
 
 #[test]
 fn generator_rng_algorithm_is_part_of_identity() {
-    let first = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    )
-    .with_rng_algorithm("zamani-rng-v1");
+    let first = GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION)
+        .with_rng_algorithm("zamani-rng-v1");
 
-    let second = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    )
-    .with_rng_algorithm("zamani-rng-v2");
+    let second = GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION)
+        .with_rng_algorithm("zamani-rng-v2");
 
     assert_ne!(first.fingerprint(), second.fingerprint());
 }
 
 #[test]
 fn generator_without_rng_is_distinct_from_generator_with_rng() {
-    let deterministic = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    );
+    let deterministic = GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION);
 
-    let stochastic = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    )
-    .with_rng_algorithm(RNG_ALGORITHM);
+    let stochastic =
+        GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION).with_rng_algorithm(RNG_ALGORITHM);
 
-    assert_ne!(
-        deterministic.fingerprint(),
-        stochastic.fingerprint()
-    );
+    assert_ne!(deterministic.fingerprint(), stochastic.fingerprint());
 }
 
 #[test]
 fn empty_generator_id_is_rejected() {
-    let generator = GeneratorDescriptor::new(
-        "",
-        GENERATOR_VERSION,
-    );
+    let generator = GeneratorDescriptor::new("", GENERATOR_VERSION);
 
     let result = generator.validate();
 
@@ -549,10 +486,7 @@ fn empty_generator_id_is_rejected() {
 
 #[test]
 fn empty_generator_version_is_rejected() {
-    let generator = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "",
-    );
+    let generator = GeneratorDescriptor::new(GENERATOR_ID, "");
 
     let result = generator.validate();
 
@@ -566,10 +500,7 @@ fn empty_generator_version_is_rejected() {
 
 #[test]
 fn control_character_in_generator_id_is_rejected() {
-    let generator = GeneratorDescriptor::new(
-        "zamani.qv\nmalicious",
-        GENERATOR_VERSION,
-    );
+    let generator = GeneratorDescriptor::new("zamani.qv\nmalicious", GENERATOR_VERSION);
 
     let result = generator.validate();
 
@@ -583,10 +514,7 @@ fn control_character_in_generator_id_is_rejected() {
 
 #[test]
 fn control_character_in_generator_version_is_rejected() {
-    let generator = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "1.0.0\r\nunexpected",
-    );
+    let generator = GeneratorDescriptor::new(GENERATOR_ID, "1.0.0\r\nunexpected");
 
     let result = generator.validate();
 
@@ -600,11 +528,8 @@ fn control_character_in_generator_version_is_rejected() {
 
 #[test]
 fn control_character_in_rng_algorithm_is_rejected() {
-    let generator = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        GENERATOR_VERSION,
-    )
-    .with_rng_algorithm("zamani-rng-v1\tunexpected");
+    let generator = GeneratorDescriptor::new(GENERATOR_ID, GENERATOR_VERSION)
+        .with_rng_algorithm("zamani-rng-v1\tunexpected");
 
     let result = generator.validate();
 
@@ -622,18 +547,13 @@ fn control_character_in_rng_algorithm_is_rejected() {
 
 #[test]
 fn benchmark_seed_round_trips_exactly() {
-    let values = [
-        0u64,
-        1u64,
-        42u64,
-        u64::MAX,
-    ];
+    let values = [0u64, 1u64, 42u64, u64::MAX];
 
     for value in values {
         let seed = BenchmarkSeed::new(value);
 
         assert_eq!(seed.value(), value);
-        assert_eq!(format!("{}", seed), value.to_string());
+        assert_eq!(format!("{seed}"), value.to_string());
     }
 }
 
@@ -682,10 +602,7 @@ fn experiment_identity_has_a_nonzero_fingerprint() {
     let identity = baseline_identity();
 
     assert!(!identity.fingerprint().is_zero());
-    assert_eq!(
-        identity.hex().len(),
-        FINGERPRINT_HEX_LENGTH
-    );
+    assert_eq!(identity.hex().len(), FINGERPRINT_HEX_LENGTH);
 }
 
 #[test]
@@ -744,15 +661,10 @@ fn benchmark_version_is_part_of_experiment_identity() {
 fn configuration_is_part_of_experiment_identity() {
     let generator = baseline_generator();
 
-    let first_configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            CONFIGURATION_BYTES,
-        );
+    let first_configuration = ConfigurationFingerprint::from_canonical_bytes(CONFIGURATION_BYTES);
 
     let second_configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            DIFFERENT_CONFIGURATION_BYTES,
-        );
+        ConfigurationFingerprint::from_canonical_bytes(DIFFERENT_CONFIGURATION_BYTES);
 
     let first = ExperimentIdentity::from_canonical_bytes(
         BENCHMARK_ID,
@@ -779,17 +691,11 @@ fn configuration_is_part_of_experiment_identity() {
 fn generator_is_part_of_experiment_identity() {
     let configuration = baseline_configuration();
 
-    let first_generator = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "1.0.0",
-    )
-    .with_rng_algorithm(RNG_ALGORITHM);
+    let first_generator =
+        GeneratorDescriptor::new(GENERATOR_ID, "1.0.0").with_rng_algorithm(RNG_ALGORITHM);
 
-    let second_generator = GeneratorDescriptor::new(
-        GENERATOR_ID,
-        "2.0.0",
-    )
-    .with_rng_algorithm(RNG_ALGORITHM);
+    let second_generator =
+        GeneratorDescriptor::new(GENERATOR_ID, "2.0.0").with_rng_algorithm(RNG_ALGORITHM);
 
     let first = ExperimentIdentity::from_canonical_bytes(
         BENCHMARK_ID,
@@ -902,15 +808,9 @@ fn control_character_in_benchmark_version_is_rejected() {
 
 #[test]
 fn identical_configuration_bytes_have_identical_fingerprints() {
-    let first =
-        ConfigurationFingerprint::from_canonical_bytes(
-            CONFIGURATION_BYTES,
-        );
+    let first = ConfigurationFingerprint::from_canonical_bytes(CONFIGURATION_BYTES);
 
-    let second =
-        ConfigurationFingerprint::from_canonical_bytes(
-            CONFIGURATION_BYTES,
-        );
+    let second = ConfigurationFingerprint::from_canonical_bytes(CONFIGURATION_BYTES);
 
     assert_eq!(first, second);
     assert_eq!(first.fingerprint(), second.fingerprint());
@@ -919,15 +819,9 @@ fn identical_configuration_bytes_have_identical_fingerprints() {
 
 #[test]
 fn different_configuration_bytes_have_different_fingerprints() {
-    let first =
-        ConfigurationFingerprint::from_canonical_bytes(
-            CONFIGURATION_BYTES,
-        );
+    let first = ConfigurationFingerprint::from_canonical_bytes(CONFIGURATION_BYTES);
 
-    let second =
-        ConfigurationFingerprint::from_canonical_bytes(
-            DIFFERENT_CONFIGURATION_BYTES,
-        );
+    let second = ConfigurationFingerprint::from_canonical_bytes(DIFFERENT_CONFIGURATION_BYTES);
 
     assert_ne!(first, second);
     assert_ne!(first.fingerprint(), second.fingerprint());
@@ -942,10 +836,7 @@ fn configuration_fingerprint_has_expected_size() {
         FINGERPRINT_BYTES
     );
 
-    assert_eq!(
-        configuration.hex().len(),
-        FINGERPRINT_HEX_LENGTH
-    );
+    assert_eq!(configuration.hex().len(), FINGERPRINT_HEX_LENGTH);
 }
 
 // ============================================================================
@@ -954,15 +845,9 @@ fn configuration_fingerprint_has_expected_size() {
 
 #[test]
 fn identical_circuit_bytes_have_identical_fingerprints() {
-    let first =
-        CircuitFingerprint::from_canonical_bytes(
-            CIRCUIT_A_BYTES,
-        );
+    let first = CircuitFingerprint::from_canonical_bytes(CIRCUIT_A_BYTES);
 
-    let second =
-        CircuitFingerprint::from_canonical_bytes(
-            CIRCUIT_A_BYTES,
-        );
+    let second = CircuitFingerprint::from_canonical_bytes(CIRCUIT_A_BYTES);
 
     assert_eq!(first, second);
     assert_eq!(first.fingerprint(), second.fingerprint());
@@ -971,30 +856,18 @@ fn identical_circuit_bytes_have_identical_fingerprints() {
 
 #[test]
 fn different_circuit_bytes_have_different_fingerprints() {
-    let first =
-        CircuitFingerprint::from_canonical_bytes(
-            CIRCUIT_A_BYTES,
-        );
+    let first = CircuitFingerprint::from_canonical_bytes(CIRCUIT_A_BYTES);
 
-    let second =
-        CircuitFingerprint::from_canonical_bytes(
-            CIRCUIT_B_BYTES,
-        );
+    let second = CircuitFingerprint::from_canonical_bytes(CIRCUIT_B_BYTES);
 
     assert_ne!(first, second);
 }
 
 #[test]
 fn circuit_fingerprint_is_independent_of_result_fingerprint_domain() {
-    let circuit =
-        CircuitFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let circuit = CircuitFingerprint::from_canonical_bytes(RESULT_BYTES);
 
-    let result =
-        ResultFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let result = ResultFingerprint::from_canonical_bytes(RESULT_BYTES);
 
     assert_ne!(circuit.fingerprint(), result.fingerprint());
 }
@@ -1005,15 +878,9 @@ fn circuit_fingerprint_is_independent_of_result_fingerprint_domain() {
 
 #[test]
 fn identical_result_bytes_have_identical_fingerprints() {
-    let first =
-        ResultFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let first = ResultFingerprint::from_canonical_bytes(RESULT_BYTES);
 
-    let second =
-        ResultFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let second = ResultFingerprint::from_canonical_bytes(RESULT_BYTES);
 
     assert_eq!(first, second);
     assert_eq!(first.fingerprint(), second.fingerprint());
@@ -1021,15 +888,9 @@ fn identical_result_bytes_have_identical_fingerprints() {
 
 #[test]
 fn different_result_bytes_have_different_fingerprints() {
-    let first =
-        ResultFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let first = ResultFingerprint::from_canonical_bytes(RESULT_BYTES);
 
-    let second =
-        ResultFingerprint::from_canonical_bytes(
-            DIFFERENT_RESULT_BYTES,
-        );
+    let second = ResultFingerprint::from_canonical_bytes(DIFFERENT_RESULT_BYTES);
 
     assert_ne!(first, second);
 }
@@ -1038,15 +899,9 @@ fn different_result_bytes_have_different_fingerprints() {
 fn result_fingerprint_is_fixed_size() {
     let result = baseline_result();
 
-    assert_eq!(
-        result.fingerprint().as_bytes().len(),
-        FINGERPRINT_BYTES
-    );
+    assert_eq!(result.fingerprint().as_bytes().len(), FINGERPRINT_BYTES);
 
-    assert_eq!(
-        result.hex().len(),
-        FINGERPRINT_HEX_LENGTH
-    );
+    assert_eq!(result.hex().len(), FINGERPRINT_HEX_LENGTH);
 }
 
 // ============================================================================
@@ -1057,18 +912,12 @@ fn result_fingerprint_is_fixed_size() {
 fn baseline_record_is_valid() {
     let record = baseline_record();
 
-    assert_eq!(
-        record.schema_version,
-        REPRODUCIBILITY_SCHEMA_VERSION
-    );
+    assert_eq!(record.schema_version, REPRODUCIBILITY_SCHEMA_VERSION);
 
     assert_eq!(record.circuit_count(), 3);
     assert_eq!(record.seed.value(), BASE_SEED);
     assert_eq!(record.generator.id, GENERATOR_ID);
-    assert_eq!(
-        record.generator.version,
-        GENERATOR_VERSION
-    );
+    assert_eq!(record.generator.version, GENERATOR_VERSION);
 }
 
 #[test]
@@ -1085,10 +934,7 @@ fn reproducibility_record_fingerprint_is_nonzero() {
     let record = baseline_record();
 
     assert!(!record.fingerprint().is_zero());
-    assert_eq!(
-        record.fingerprint().as_bytes().len(),
-        FINGERPRINT_BYTES
-    );
+    assert_eq!(record.fingerprint().as_bytes().len(), FINGERPRINT_BYTES);
 }
 
 #[test]
@@ -1105,10 +951,7 @@ fn circuit_count_matches_record_contents() {
     )
     .expect("identity must be valid");
 
-    let circuits = vec![
-        baseline_circuit_a(),
-        baseline_circuit_b(),
-    ];
+    let circuits = vec![baseline_circuit_a(), baseline_circuit_b()];
 
     let record = ReproducibilityRecord::new(
         experiment,
@@ -1144,10 +987,7 @@ fn empty_circuit_set_is_rejected() {
         Vec::new(),
     );
 
-    assert!(matches!(
-        result,
-        Err(ReproducibilityError::EmptyCircuitSet)
-    ));
+    assert!(matches!(result, Err(ReproducibilityError::EmptyCircuitSet)));
 }
 
 #[test]
@@ -1155,25 +995,23 @@ fn changing_one_circuit_changes_record_fingerprint() {
     let generator = baseline_generator();
     let configuration = baseline_configuration();
 
-    let first_experiment =
-        ExperimentIdentity::from_canonical_bytes(
-            BENCHMARK_ID,
-            BENCHMARK_VERSION,
-            &generator,
-            BenchmarkSeed::new(BASE_SEED),
-            &configuration.fingerprint(),
-        )
-        .expect("first identity must be valid");
+    let first_experiment = ExperimentIdentity::from_canonical_bytes(
+        BENCHMARK_ID,
+        BENCHMARK_VERSION,
+        &generator,
+        BenchmarkSeed::new(BASE_SEED),
+        &configuration.fingerprint(),
+    )
+    .expect("first identity must be valid");
 
-    let second_experiment =
-        ExperimentIdentity::from_canonical_bytes(
-            BENCHMARK_ID,
-            BENCHMARK_VERSION,
-            &generator,
-            BenchmarkSeed::new(BASE_SEED),
-            &configuration.fingerprint(),
-        )
-        .expect("second identity must be valid");
+    let second_experiment = ExperimentIdentity::from_canonical_bytes(
+        BENCHMARK_ID,
+        BENCHMARK_VERSION,
+        &generator,
+        BenchmarkSeed::new(BASE_SEED),
+        &configuration.fingerprint(),
+    )
+    .expect("second identity must be valid");
 
     let first = ReproducibilityRecord::new(
         first_experiment,
@@ -1189,20 +1027,14 @@ fn changing_one_circuit_changes_record_fingerprint() {
     .expect("first record must be valid");
 
     let replacement =
-        CircuitFingerprint::from_canonical_bytes(
-            b"circuit:v1;width=8;depth=8;gates=DIFFERENT",
-        );
+        CircuitFingerprint::from_canonical_bytes(b"circuit:v1;width=8;depth=8;gates=DIFFERENT");
 
     let second = ReproducibilityRecord::new(
         second_experiment,
         generator,
         BenchmarkSeed::new(BASE_SEED),
         configuration,
-        vec![
-            baseline_circuit_a(),
-            baseline_circuit_b(),
-            replacement,
-        ],
+        vec![baseline_circuit_a(), baseline_circuit_b(), replacement],
     )
     .expect("second record must be valid");
 
@@ -1214,25 +1046,23 @@ fn circuit_order_is_semantically_significant() {
     let generator = baseline_generator();
     let configuration = baseline_configuration();
 
-    let first_experiment =
-        ExperimentIdentity::from_canonical_bytes(
-            BENCHMARK_ID,
-            BENCHMARK_VERSION,
-            &generator,
-            BenchmarkSeed::new(BASE_SEED),
-            &configuration.fingerprint(),
-        )
-        .expect("first identity must be valid");
+    let first_experiment = ExperimentIdentity::from_canonical_bytes(
+        BENCHMARK_ID,
+        BENCHMARK_VERSION,
+        &generator,
+        BenchmarkSeed::new(BASE_SEED),
+        &configuration.fingerprint(),
+    )
+    .expect("first identity must be valid");
 
-    let second_experiment =
-        ExperimentIdentity::from_canonical_bytes(
-            BENCHMARK_ID,
-            BENCHMARK_VERSION,
-            &generator,
-            BenchmarkSeed::new(BASE_SEED),
-            &configuration.fingerprint(),
-        )
-        .expect("second identity must be valid");
+    let second_experiment = ExperimentIdentity::from_canonical_bytes(
+        BENCHMARK_ID,
+        BENCHMARK_VERSION,
+        &generator,
+        BenchmarkSeed::new(BASE_SEED),
+        &configuration.fingerprint(),
+    )
+    .expect("second identity must be valid");
 
     let first = ReproducibilityRecord::new(
         first_experiment,
@@ -1301,15 +1131,9 @@ fn experiment_identity_does_not_depend_on_execution_timestamp() {
 fn experiment_identity_does_not_include_result_data() {
     let identity = baseline_identity();
 
-    let result_a =
-        ResultFingerprint::from_canonical_bytes(
-            RESULT_BYTES,
-        );
+    let result_a = ResultFingerprint::from_canonical_bytes(RESULT_BYTES);
 
-    let result_b =
-        ResultFingerprint::from_canonical_bytes(
-            DIFFERENT_RESULT_BYTES,
-        );
+    let result_b = ResultFingerprint::from_canonical_bytes(DIFFERENT_RESULT_BYTES);
 
     assert_ne!(result_a, result_b);
 
@@ -1326,20 +1150,11 @@ fn experiment_identity_does_not_include_result_data() {
 fn configuration_circuit_and_result_domains_are_distinct() {
     let same_payload = b"same canonical payload";
 
-    let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            same_payload,
-        );
+    let configuration = ConfigurationFingerprint::from_canonical_bytes(same_payload);
 
-    let circuit =
-        CircuitFingerprint::from_canonical_bytes(
-            same_payload,
-        );
+    let circuit = CircuitFingerprint::from_canonical_bytes(same_payload);
 
-    let result =
-        ResultFingerprint::from_canonical_bytes(
-            same_payload,
-        );
+    let result = ResultFingerprint::from_canonical_bytes(same_payload);
 
     assert_ne!(configuration.fingerprint(), circuit.fingerprint());
     assert_ne!(configuration.fingerprint(), result.fingerprint());
@@ -1360,10 +1175,7 @@ fn experiment_identity_is_distinct_from_configuration_fingerprint() {
     )
     .expect("identity must be valid");
 
-    assert_ne!(
-        identity.fingerprint(),
-        configuration.fingerprint()
-    );
+    assert_ne!(identity.fingerprint(), configuration.fingerprint());
 }
 
 // ============================================================================
@@ -1379,10 +1191,7 @@ fn reproducibility_schema_version_is_explicit() {
 fn reproducibility_record_carries_schema_version() {
     let record = baseline_record();
 
-    assert_eq!(
-        record.schema_version,
-        REPRODUCIBILITY_SCHEMA_VERSION
-    );
+    assert_eq!(record.schema_version, REPRODUCIBILITY_SCHEMA_VERSION);
 }
 
 // ============================================================================
@@ -1421,17 +1230,12 @@ fn repeated_record_construction_is_stable() {
 
 #[test]
 fn unicode_identifiers_are_allowed_when_they_are_not_control_characters() {
-    let generator = GeneratorDescriptor::new(
-        "zamani.量子.بنشمار",
-        "版本-1.0",
-    );
+    let generator = GeneratorDescriptor::new("zamani.量子.بنشمار", "版本-1.0");
 
     assert!(generator.validate().is_ok());
 
     let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            b"unicode benchmark configuration",
-        );
+        ConfigurationFingerprint::from_canonical_bytes(b"unicode benchmark configuration");
 
     let identity = ExperimentIdentity::from_canonical_bytes(
         "benchmark.量子.بنشمار",
@@ -1512,18 +1316,15 @@ fn minimum_and_maximum_seed_have_distinct_identity() {
 
 #[test]
 fn qv_style_randomized_experiment_identity_contains_generator_and_seed() {
-    let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            b"qv;width=8;depth=8;circuits=100;shots=1000",
-        );
+    let configuration = ConfigurationFingerprint::from_canonical_bytes(
+        b"qv;width=8;depth=8;circuits=100;shots=1000",
+    );
 
     let generator_v1 =
-        GeneratorDescriptor::new("zamani.qv", "1.0.0")
-            .with_rng_algorithm("zamani-rng-v1");
+        GeneratorDescriptor::new("zamani.qv", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
     let generator_v2 =
-        GeneratorDescriptor::new("zamani.qv", "1.0.1")
-            .with_rng_algorithm("zamani-rng-v1");
+        GeneratorDescriptor::new("zamani.qv", "1.0.1").with_rng_algorithm("zamani-rng-v1");
 
     let identity_v1 = ExperimentIdentity::from_canonical_bytes(
         "quantum_volume",
@@ -1548,14 +1349,12 @@ fn qv_style_randomized_experiment_identity_contains_generator_and_seed() {
 
 #[test]
 fn randomized_benchmarking_style_seed_change_invalidates_experiment() {
-    let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            b"rb;qubits=2;lengths=1,2,4,8;sequences=100;shots=1000",
-        );
+    let configuration = ConfigurationFingerprint::from_canonical_bytes(
+        b"rb;qubits=2;lengths=1,2,4,8;sequences=100;shots=1000",
+    );
 
     let generator =
-        GeneratorDescriptor::new("zamani.rb.clifford", "1.0.0")
-            .with_rng_algorithm("zamani-rng-v1");
+        GeneratorDescriptor::new("zamani.rb.clifford", "1.0.0").with_rng_algorithm("zamani-rng-v1");
 
     let first = ExperimentIdentity::from_canonical_bytes(
         "randomized_benchmarking",
@@ -1580,13 +1379,11 @@ fn randomized_benchmarking_style_seed_change_invalidates_experiment() {
 
 #[test]
 fn application_benchmark_identity_can_be_deterministic_without_rng() {
-    let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            b"qaoa;problem=maxcut;nodes=8;depth=3;instance=7",
-        );
+    let configuration = ConfigurationFingerprint::from_canonical_bytes(
+        b"qaoa;problem=maxcut;nodes=8;depth=3;instance=7",
+    );
 
-    let generator =
-        GeneratorDescriptor::new("zamani.application.qaoa", "1.0.0");
+    let generator = GeneratorDescriptor::new("zamani.application.qaoa", "1.0.0");
 
     assert!(generator.validate().is_ok());
 
@@ -1613,13 +1410,11 @@ fn application_benchmark_identity_can_be_deterministic_without_rng() {
 
 #[test]
 fn qec_style_workload_can_use_the_same_reproducibility_contract() {
-    let configuration =
-        ConfigurationFingerprint::from_canonical_bytes(
-            b"surface_code;distance=7;rounds=100;decoder=minimum_weight",
-        );
+    let configuration = ConfigurationFingerprint::from_canonical_bytes(
+        b"surface_code;distance=7;rounds=100;decoder=minimum_weight",
+    );
 
-    let generator =
-        GeneratorDescriptor::new("zamani.qec.surface_code", "1.0.0");
+    let generator = GeneratorDescriptor::new("zamani.qec.surface_code", "1.0.0");
 
     let identity = ExperimentIdentity::from_canonical_bytes(
         "logical_error_rate",
@@ -1638,21 +1433,15 @@ fn qec_style_workload_can_use_the_same_reproducibility_contract() {
 
 #[test]
 fn fingerprints_can_be_exported_as_lowercase_hex() {
-    let fingerprint =
-        Fingerprint::from_bytes(b"reporting integration");
+    let fingerprint = Fingerprint::from_bytes(b"reporting integration");
 
     let hexadecimal = fingerprint.hex();
 
     assert_eq!(hexadecimal.len(), FINGERPRINT_HEX_LENGTH);
-    assert!(
-        hexadecimal
-            .chars()
-            .all(|character| character.is_ascii_hexdigit())
-    );
-    assert_eq!(
-        hexadecimal,
-        hexadecimal.to_ascii_lowercase()
-    );
+    assert!(hexadecimal
+        .chars()
+        .all(|character| character.is_ascii_hexdigit()));
+    assert_eq!(hexadecimal, hexadecimal.to_ascii_lowercase());
 }
 
 #[test]

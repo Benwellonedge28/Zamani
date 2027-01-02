@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -274,10 +273,7 @@ impl HintKey {
     /// # Errors
     ///
     /// Returns [`HintError`] when a component is malformed.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, HintError> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Result<Self, HintError> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -295,9 +291,7 @@ impl HintKey {
     /// # Errors
     ///
     /// Returns [`HintError`] when the name is malformed.
-    pub fn unqualified(
-        name: impl Into<String>,
-    ) -> Result<Self, HintError> {
+    pub fn unqualified(name: impl Into<String>) -> Result<Self, HintError> {
         let name = name.into();
 
         validate_name(&name)?;
@@ -337,21 +331,13 @@ impl HintKey {
 
     /// Checks an identity without allocating a temporary key.
     #[must_use]
-    pub fn matches(
-        &self,
-        namespace: Option<&str>,
-        name: &str,
-    ) -> bool {
-        self.namespace.as_deref() == namespace
-            && self.name == name
+    pub fn matches(&self, namespace: Option<&str>, name: &str) -> bool {
+        self.namespace.as_deref() == namespace && self.name == name
     }
 }
 
 impl fmt::Display for HintKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.namespace {
             Some(namespace) => {
                 write!(formatter, "{namespace}::{}", self.name)
@@ -364,9 +350,7 @@ impl fmt::Display for HintKey {
 impl TryFrom<(&str, &str)> for HintKey {
     type Error = HintError;
 
-    fn try_from(
-        (namespace, name): (&str, &str),
-    ) -> Result<Self, Self::Error> {
+    fn try_from((namespace, name): (&str, &str)) -> Result<Self, Self::Error> {
         Self::new(namespace, name)
     }
 }
@@ -401,28 +385,16 @@ impl HintOrigin {
     /// # Errors
     ///
     /// Returns [`HintError`] if either supplied component is malformed.
-    pub fn new(
-        system: impl Into<String>,
-        identifier: Option<String>,
-    ) -> Result<Self, HintError> {
+    pub fn new(system: impl Into<String>, identifier: Option<String>) -> Result<Self, HintError> {
         let system = system.into();
 
-        validate_text(
-            &system,
-            HintComponent::OriginSystem,
-        )?;
+        validate_text(&system, HintComponent::OriginSystem)?;
 
         if let Some(value) = &identifier {
-            validate_text(
-                value,
-                HintComponent::OriginIdentifier,
-            )?;
+            validate_text(value, HintComponent::OriginIdentifier)?;
         }
 
-        Ok(Self {
-            system,
-            identifier,
-        })
+        Ok(Self { system, identifier })
     }
 
     /// Returns the originating system.
@@ -473,10 +445,7 @@ impl<T> Hint<T> {
     ///
     /// No semantic interpretation of the payload is performed.
     #[must_use]
-    pub fn new(
-        key: HintKey,
-        payload: T,
-    ) -> Self {
+    pub fn new(key: HintKey, payload: T) -> Self {
         Self {
             key,
             payload,
@@ -496,10 +465,7 @@ impl<T> Hint<T> {
         name: impl Into<String>,
         payload: T,
     ) -> Result<Self, HintError> {
-        Ok(Self::new(
-            HintKey::new(namespace, name)?,
-            payload,
-        ))
+        Ok(Self::new(HintKey::new(namespace, name)?, payload))
     }
 
     /// Returns the hint identity.
@@ -547,16 +513,10 @@ impl<T> Hint<T> {
     ///
     /// Returns [`HintError`] if the rationale is empty,
     /// contains only whitespace, or contains control characters.
-    pub fn with_rationale(
-        mut self,
-        rationale: impl Into<String>,
-    ) -> Result<Self, HintError> {
+    pub fn with_rationale(mut self, rationale: impl Into<String>) -> Result<Self, HintError> {
         let rationale = rationale.into();
 
-        validate_text(
-            &rationale,
-            HintComponent::Rationale,
-        )?;
+        validate_text(&rationale, HintComponent::Rationale)?;
 
         self.rationale = Some(rationale);
 
@@ -574,10 +534,7 @@ impl<T> Hint<T> {
     /// Provenance does not independently establish trust,
     /// authorization, or correctness.
     #[must_use]
-    pub fn with_origin(
-        mut self,
-        origin: HintOrigin,
-    ) -> Self {
+    pub fn with_origin(mut self, origin: HintOrigin) -> Self {
         self.origin = Some(origin);
         self
     }
@@ -592,10 +549,7 @@ impl<T> Hint<T> {
 
     /// Retrieves one metadata value without allocating.
     #[must_use]
-    pub fn metadata_value(
-        &self,
-        key: &str,
-    ) -> Option<&str> {
+    pub fn metadata_value(&self, key: &str) -> Option<&str> {
         self.metadata.get(key).map(String::as_str)
     }
 
@@ -632,15 +586,9 @@ impl<T> Hint<T> {
         let key = key.into();
         let value = value.into();
 
-        validate_text(
-            &key,
-            HintComponent::MetadataKey,
-        )?;
+        validate_text(&key, HintComponent::MetadataKey)?;
 
-        validate_text(
-            &value,
-            HintComponent::MetadataValue,
-        )?;
+        validate_text(&value, HintComponent::MetadataValue)?;
 
         Ok(self.metadata.insert(key, value))
     }
@@ -659,10 +607,7 @@ impl<T> Hint<T> {
 
     /// Replaces the payload while preserving declaration metadata.
     #[must_use]
-    pub fn map_payload<U>(
-        self,
-        transform: impl FnOnce(T) -> U,
-    ) -> Hint<U> {
+    pub fn map_payload<U>(self, transform: impl FnOnce(T) -> U) -> Hint<U> {
         Hint {
             key: self.key,
             payload: transform(self.payload),
@@ -675,10 +620,7 @@ impl<T> Hint<T> {
     /// Converts a borrowed hint into a hint containing a transformed
     /// payload while preserving declaration metadata.
     #[must_use]
-    pub fn map_payload_ref<U>(
-        &self,
-        transform: impl FnOnce(&T) -> U,
-    ) -> Hint<U> {
+    pub fn map_payload_ref<U>(&self, transform: impl FnOnce(&T) -> U) -> Hint<U> {
         Hint {
             key: self.key.clone(),
             payload: transform(&self.payload),
@@ -715,9 +657,7 @@ impl<T> HintSet<T> {
     /// Creates an empty hint collection.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            hints: Vec::new(),
-        }
+        Self { hints: Vec::new() }
     }
 
     /// Creates a hint collection with an allocation capacity.
@@ -743,17 +683,13 @@ impl<T> HintSet<T> {
     ///
     /// Returns [`HintError::Allocation`] if the requested capacity
     /// cannot be reserved.
-    pub fn try_with_capacity(
-        capacity: usize,
-    ) -> Result<Self, HintError> {
+    pub fn try_with_capacity(capacity: usize) -> Result<Self, HintError> {
         let mut hints = Vec::new();
 
         hints
             .try_reserve_exact(capacity)
-            .map_err(|error| {
-                HintError::Allocation {
-                    message: error.to_string(),
-                }
+            .map_err(|error| HintError::Allocation {
+                message: error.to_string(),
             })?;
 
         Ok(Self { hints })
@@ -762,10 +698,7 @@ impl<T> HintSet<T> {
     /// Appends a hint while preserving insertion order.
     ///
     /// Duplicate identities are not discarded.
-    pub fn push(
-        &mut self,
-        hint: Hint<T>,
-    ) {
+    pub fn push(&mut self, hint: Hint<T>) {
         self.hints.push(hint);
     }
 
@@ -774,10 +707,7 @@ impl<T> HintSet<T> {
     /// # Errors
     ///
     /// Returns [`HintError::Allocation`] if the reservation fails.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), HintError> {
+    pub fn try_reserve(&mut self, additional: usize) -> Result<(), HintError> {
         self.hints
             .try_reserve(additional)
             .map_err(|error| HintError::Allocation {
@@ -792,10 +722,7 @@ impl<T> HintSet<T> {
     /// # Errors
     ///
     /// Returns [`HintError::Allocation`] if the reservation fails.
-    pub fn try_reserve_exact(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), HintError> {
+    pub fn try_reserve_exact(&mut self, additional: usize) -> Result<(), HintError> {
         self.hints
             .try_reserve_exact(additional)
             .map_err(|error| HintError::Allocation {
@@ -804,10 +731,7 @@ impl<T> HintSet<T> {
     }
 
     /// Appends all supplied hints in iteration order.
-    pub fn extend<I>(
-        &mut self,
-        hints: I,
-    )
+    pub fn extend<I>(&mut self, hints: I)
     where
         I: IntoIterator<Item = Hint<T>>,
     {
@@ -827,16 +751,12 @@ impl<T> HintSet<T> {
     }
 
     /// Returns an iterator preserving insertion order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &Hint<T>> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &Hint<T>> {
         self.hints.iter()
     }
 
     /// Returns a mutable iterator preserving insertion order.
-    pub fn iter_mut(
-        &mut self,
-    ) -> impl ExactSizeIterator<Item = &mut Hint<T>> {
+    pub fn iter_mut(&mut self) -> impl ExactSizeIterator<Item = &mut Hint<T>> {
         self.hints.iter_mut()
     }
 
@@ -847,11 +767,7 @@ impl<T> HintSet<T> {
     /// This allows duplicate declarations to remain independently
     /// accessible.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &HintKey,
-        occurrence: usize,
-    ) -> Option<&Hint<T>> {
+    pub fn get(&self, key: &HintKey, occurrence: usize) -> Option<&Hint<T>> {
         self.hints
             .iter()
             .filter(|hint| hint.key() == key)
@@ -859,24 +775,14 @@ impl<T> HintSet<T> {
     }
 
     /// Returns all hints matching an identity.
-    pub fn get_all<'a>(
-        &'a self,
-        key: &'a HintKey,
-    ) -> impl Iterator<Item = &'a Hint<T>> + 'a {
-        self.hints
-            .iter()
-            .filter(move |hint| hint.key() == key)
+    pub fn get_all<'a>(&'a self, key: &'a HintKey) -> impl Iterator<Item = &'a Hint<T>> + 'a {
+        self.hints.iter().filter(move |hint| hint.key() == key)
     }
 
     /// Checks whether an identity is present.
     #[must_use]
-    pub fn contains_key(
-        &self,
-        key: &HintKey,
-    ) -> bool {
-        self.hints
-            .iter()
-            .any(|hint| hint.key() == key)
+    pub fn contains_key(&self, key: &HintKey) -> bool {
+        self.hints.iter().any(|hint| hint.key() == key)
     }
 
     /// Removes all hints matching an identity.
@@ -884,14 +790,10 @@ impl<T> HintSet<T> {
     /// Returns the number of removed declarations.
     ///
     /// Removal preserves the relative order of remaining declarations.
-    pub fn remove_all(
-        &mut self,
-        key: &HintKey,
-    ) -> usize {
+    pub fn remove_all(&mut self, key: &HintKey) -> usize {
         let original_len = self.hints.len();
 
-        self.hints
-            .retain(|hint| hint.key() != key);
+        self.hints.retain(|hint| hint.key() != key);
 
         original_len - self.hints.len()
     }
@@ -910,12 +812,9 @@ impl<T> HintSet<T> {
     /// insertion order.
     #[must_use]
     pub fn canonicalized(&self) -> Vec<&Hint<T>> {
-        let mut ordered: Vec<&Hint<T>> =
-            self.hints.iter().collect();
+        let mut ordered: Vec<&Hint<T>> = self.hints.iter().collect();
 
-        ordered.sort_by(|left, right| {
-            left.key().cmp(right.key())
-        });
+        ordered.sort_by(|left, right| left.key().cmp(right.key()));
 
         ordered
     }
@@ -931,14 +830,10 @@ impl<T> HintSet<T> {
     /// No duplicate declarations are removed.
     #[must_use]
     pub fn duplicate_groups(&self) -> Vec<Vec<usize>> {
-        let mut indices: BTreeMap<&HintKey, Vec<usize>> =
-            BTreeMap::new();
+        let mut indices: BTreeMap<&HintKey, Vec<usize>> = BTreeMap::new();
 
         for (index, hint) in self.hints.iter().enumerate() {
-            indices
-                .entry(hint.key())
-                .or_default()
-                .push(index);
+            indices.entry(hint.key()).or_default().push(index);
         }
 
         indices
@@ -1019,10 +914,7 @@ pub enum HintComponent {
 }
 
 impl fmt::Display for HintComponent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let value = match self {
             Self::Namespace => "namespace",
             Self::Name => "name",
@@ -1084,16 +976,10 @@ pub enum HintError {
 }
 
 impl fmt::Display for HintError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyComponent { component } => {
-                write!(
-                    formatter,
-                    "hint {component} cannot be empty"
-                )
+                write!(formatter, "hint {component} cannot be empty")
             }
 
             Self::SurroundingWhitespace { component } => {
@@ -1112,10 +998,7 @@ impl fmt::Display for HintError {
             }
 
             Self::InvalidNamespace { namespace } => {
-                write!(
-                    formatter,
-                    "invalid hint namespace: {namespace:?}"
-                )
+                write!(formatter, "invalid hint namespace: {namespace:?}")
             }
 
             Self::QualifiedName { name } => {
@@ -1127,10 +1010,7 @@ impl fmt::Display for HintError {
             }
 
             Self::Allocation { message } => {
-                write!(
-                    formatter,
-                    "hint collection allocation failed: {message}"
-                )
+                write!(formatter, "hint collection allocation failed: {message}")
             }
         }
     }
@@ -1142,43 +1022,26 @@ impl Error for HintError {}
 // INTERNAL VALIDATION HELPERS
 // ============================================================================
 
-fn validate_text(
-    value: &str,
-    component: HintComponent,
-) -> Result<(), HintError> {
+fn validate_text(value: &str, component: HintComponent) -> Result<(), HintError> {
     if value.trim().is_empty() {
-        return Err(HintError::EmptyComponent {
-            component,
-        });
+        return Err(HintError::EmptyComponent { component });
     }
 
     if value.trim() != value {
-        return Err(HintError::SurroundingWhitespace {
-            component,
-        });
+        return Err(HintError::SurroundingWhitespace { component });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(HintError::ControlCharacter {
-            component,
-        });
+        return Err(HintError::ControlCharacter { component });
     }
 
     Ok(())
 }
 
-fn validate_namespace(
-    namespace: &str,
-) -> Result<(), HintError> {
-    validate_text(
-        namespace,
-        HintComponent::Namespace,
-    )?;
+fn validate_namespace(namespace: &str) -> Result<(), HintError> {
+    validate_text(namespace, HintComponent::Namespace)?;
 
-    if namespace
-        .split("::")
-        .any(str::is_empty)
-    {
+    if namespace.split("::").any(str::is_empty) {
         return Err(HintError::InvalidNamespace {
             namespace: namespace.to_owned(),
         });
@@ -1187,13 +1050,8 @@ fn validate_namespace(
     Ok(())
 }
 
-fn validate_name(
-    name: &str,
-) -> Result<(), HintError> {
-    validate_text(
-        name,
-        HintComponent::Name,
-    )?;
+fn validate_name(name: &str) -> Result<(), HintError> {
+    validate_text(name, HintComponent::Name)?;
 
     if name.contains("::") {
         return Err(HintError::QualifiedName {
@@ -1212,41 +1070,24 @@ fn validate_name(
 mod tests {
     use super::*;
 
-    fn key(
-        namespace: &str,
-        name: &str,
-    ) -> HintKey {
-        HintKey::new(namespace, name)
-            .expect("valid test identity")
+    fn key(namespace: &str, name: &str) -> HintKey {
+        HintKey::new(namespace, name).expect("valid test identity")
     }
 
     #[test]
     fn constructs_namespaced_hint() {
-        let identity = key(
-            "execution",
-            "parallelism",
-        );
+        let identity = key("execution", "parallelism");
 
-        assert_eq!(
-            identity.namespace(),
-            Some("execution")
-        );
+        assert_eq!(identity.namespace(), Some("execution"));
 
-        assert_eq!(
-            identity.name(),
-            "parallelism"
-        );
+        assert_eq!(identity.name(), "parallelism");
 
-        assert_eq!(
-            identity.qualified_name(),
-            "execution::parallelism"
-        );
+        assert_eq!(identity.qualified_name(), "execution::parallelism");
     }
 
     #[test]
     fn constructs_unqualified_hint() {
-        let identity = HintKey::unqualified("locality")
-            .expect("valid test identity");
+        let identity = HintKey::unqualified("locality").expect("valid test identity");
 
         assert_eq!(identity.namespace(), None);
         assert_eq!(identity.name(), "locality");
@@ -1255,15 +1096,9 @@ mod tests {
 
     #[test]
     fn supports_open_world_namespaces() {
-        let identity = key(
-            "future::photonic::computing",
-            "execution_strategy",
-        );
+        let identity = key("future::photonic::computing", "execution_strategy");
 
-        assert_eq!(
-            identity.namespace(),
-            Some("future::photonic::computing")
-        );
+        assert_eq!(identity.namespace(), Some("future::photonic::computing"));
     }
 
     #[test]
@@ -1314,10 +1149,7 @@ mod tests {
 
     #[test]
     fn preserves_typed_payload() {
-        let hint = Hint::new(
-            key("execution", "parallelism"),
-            128_u64,
-        );
+        let hint = Hint::new(key("execution", "parallelism"), 128_u64);
 
         assert_eq!(*hint.payload(), 128);
     }
@@ -1335,36 +1167,23 @@ mod tests {
             enabled: true,
         };
 
-        let hint = Hint::new(
-            key("future", "strategy"),
-            payload.clone(),
-        );
+        let hint = Hint::new(key("future", "strategy"), payload.clone());
 
         assert_eq!(hint.payload(), &payload);
     }
 
     #[test]
     fn supports_rationale() {
-        let hint = Hint::new(
-            key("execution", "locality"),
-            "prefer-local-data",
-        )
-        .with_rationale("Reduce communication overhead")
-        .expect("valid rationale");
+        let hint = Hint::new(key("execution", "locality"), "prefer-local-data")
+            .with_rationale("Reduce communication overhead")
+            .expect("valid rationale");
 
-        assert_eq!(
-            hint.rationale(),
-            Some("Reduce communication overhead")
-        );
+        assert_eq!(hint.rationale(), Some("Reduce communication overhead"));
     }
 
     #[test]
     fn rejects_empty_rationale() {
-        let result = Hint::new(
-            key("execution", "locality"),
-            "local",
-        )
-        .with_rationale("   ");
+        let result = Hint::new(key("execution", "locality"), "local").with_rationale("   ");
 
         assert!(matches!(
             result,
@@ -1376,51 +1195,33 @@ mod tests {
 
     #[test]
     fn supports_origin() {
-        let origin = HintOrigin::new(
-            "compiler.analysis",
-            Some("analysis-42".to_owned()),
-        )
-        .expect("valid origin");
+        let origin = HintOrigin::new("compiler.analysis", Some("analysis-42".to_owned()))
+            .expect("valid origin");
 
-        let hint = Hint::new(
-            key("execution", "locality"),
-            "local",
-        )
-        .with_origin(origin);
+        let hint = Hint::new(key("execution", "locality"), "local").with_origin(origin);
 
         assert_eq!(
-            hint.origin()
-                .and_then(HintOrigin::identifier),
+            hint.origin().and_then(HintOrigin::identifier),
             Some("analysis-42")
         );
     }
 
     #[test]
     fn supports_deterministic_metadata() {
-        let hint = Hint::new(
-            key("execution", "locality"),
-            "local",
-        )
-        .with_metadata("z", "last")
-        .expect("valid metadata")
-        .with_metadata("a", "first")
-        .expect("valid metadata");
+        let hint = Hint::new(key("execution", "locality"), "local")
+            .with_metadata("z", "last")
+            .expect("valid metadata")
+            .with_metadata("a", "first")
+            .expect("valid metadata");
 
-        let keys: Vec<&str> = hint
-            .metadata()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<&str> = hint.metadata().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["a", "z"]);
     }
 
     #[test]
     fn metadata_replacement_is_explicit() {
-        let mut hint = Hint::new(
-            key("execution", "locality"),
-            "local",
-        );
+        let mut hint = Hint::new(key("execution", "locality"), "local");
 
         assert_eq!(
             hint.insert_metadata("mode", "initial")
@@ -1434,30 +1235,18 @@ mod tests {
             Some("initial".to_owned())
         );
 
-        assert_eq!(
-            hint.metadata_value("mode"),
-            Some("updated")
-        );
+        assert_eq!(hint.metadata_value("mode"), Some("updated"));
     }
 
     #[test]
     fn preserves_duplicate_declarations() {
-        let identity = key(
-            "execution",
-            "parallelism",
-        );
+        let identity = key("execution", "parallelism");
 
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            identity.clone(),
-            "adaptive",
-        ));
+        hints.push(Hint::new(identity.clone(), "adaptive"));
 
-        hints.push(Hint::new(
-            identity,
-            "local",
-        ));
+        hints.push(Hint::new(identity, "local"));
 
         assert_eq!(hints.len(), 2);
         assert_eq!(hints.duplicate_groups(), vec![vec![0, 1]]);
@@ -1467,58 +1256,31 @@ mod tests {
     fn preserves_insertion_order() {
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            key("execution", "locality"),
-            "local",
-        ));
+        hints.push(Hint::new(key("execution", "locality"), "local"));
 
-        hints.push(Hint::new(
-            key("execution", "parallelism"),
-            "adaptive",
-        ));
+        hints.push(Hint::new(key("execution", "parallelism"), "adaptive"));
 
-        let names: Vec<&str> = hints
-            .iter()
-            .map(|hint| hint.key().name())
-            .collect();
+        let names: Vec<&str> = hints.iter().map(|hint| hint.key().name()).collect();
 
-        assert_eq!(
-            names,
-            vec!["locality", "parallelism"]
-        );
+        assert_eq!(names, vec!["locality", "parallelism"]);
     }
 
     #[test]
     fn canonicalized_view_is_deterministic() {
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            key("execution", "z"),
-            "last",
-        ));
+        hints.push(Hint::new(key("execution", "z"), "last"));
 
-        hints.push(Hint::new(
-            key("execution", "a"),
-            "first",
-        ));
+        hints.push(Hint::new(key("execution", "a"), "first"));
 
         let ordered = hints.canonicalized();
 
-        assert_eq!(
-            ordered[0].key().name(),
-            "a"
-        );
+        assert_eq!(ordered[0].key().name(), "a");
 
-        assert_eq!(
-            ordered[1].key().name(),
-            "z"
-        );
+        assert_eq!(ordered[1].key().name(), "z");
 
         // Canonicalization must not mutate insertion order.
-        assert_eq!(
-            hints.iter().next().map(|hint| hint.key().name()),
-            Some("z")
-        );
+        assert_eq!(hints.iter().next().map(|hint| hint.key().name()), Some("z"));
     }
 
     #[test]
@@ -1527,20 +1289,11 @@ mod tests {
 
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            identity.clone(),
-            "local",
-        ));
+        hints.push(Hint::new(identity.clone(), "local"));
 
-        hints.push(Hint::new(
-            identity.clone(),
-            "regional",
-        ));
+        hints.push(Hint::new(identity.clone(), "regional"));
 
-        assert_eq!(
-            hints.get(&identity, 0).map(Hint::payload),
-            Some(&"local")
-        );
+        assert_eq!(hints.get(&identity, 0).map(Hint::payload), Some(&"local"));
 
         assert_eq!(
             hints.get(&identity, 1).map(Hint::payload),
@@ -1556,20 +1309,11 @@ mod tests {
 
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            identity.clone(),
-            "local",
-        ));
+        hints.push(Hint::new(identity.clone(), "local"));
 
-        hints.push(Hint::new(
-            key("execution", "parallelism"),
-            "adaptive",
-        ));
+        hints.push(Hint::new(key("execution", "parallelism"), "adaptive"));
 
-        hints.push(Hint::new(
-            identity.clone(),
-            "regional",
-        ));
+        hints.push(Hint::new(identity.clone(), "regional"));
 
         assert_eq!(hints.remove_all(&identity), 2);
         assert_eq!(hints.len(), 1);
@@ -1579,54 +1323,35 @@ mod tests {
     fn counts_distinct_identities() {
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            key("execution", "locality"),
-            "local",
-        ));
+        hints.push(Hint::new(key("execution", "locality"), "local"));
 
-        hints.push(Hint::new(
-            key("execution", "locality"),
-            "regional",
-        ));
+        hints.push(Hint::new(key("execution", "locality"), "regional"));
 
-        hints.push(Hint::new(
-            key("execution", "parallelism"),
-            "adaptive",
-        ));
+        hints.push(Hint::new(key("execution", "parallelism"), "adaptive"));
 
         assert_eq!(hints.distinct_key_count(), 2);
     }
 
     #[test]
     fn maps_payload_without_losing_metadata() {
-        let hint = Hint::new(
-            key("execution", "locality"),
-            10_u64,
-        )
-        .with_rationale("Advisory locality")
-        .expect("valid rationale")
-        .with_metadata("source", "analysis")
-        .expect("valid metadata");
+        let hint = Hint::new(key("execution", "locality"), 10_u64)
+            .with_rationale("Advisory locality")
+            .expect("valid rationale")
+            .with_metadata("source", "analysis")
+            .expect("valid metadata");
 
         let mapped = hint.map_payload(|value| value.to_string());
 
         assert_eq!(mapped.payload(), "10");
 
-        assert_eq!(
-            mapped.rationale(),
-            Some("Advisory locality")
-        );
+        assert_eq!(mapped.rationale(), Some("Advisory locality"));
 
-        assert_eq!(
-            mapped.metadata_value("source"),
-            Some("analysis")
-        );
+        assert_eq!(mapped.metadata_value("source"), Some("analysis"));
     }
 
     #[test]
     fn fallible_collection_capacity_works() {
-        let hints = HintSet::<String>::try_with_capacity(0)
-            .expect("zero capacity is valid");
+        let hints = HintSet::<String>::try_with_capacity(0).expect("zero capacity is valid");
 
         assert!(hints.is_empty());
     }
@@ -1642,20 +1367,11 @@ mod tests {
     fn into_iterator_preserves_order() {
         let mut hints = HintSet::new();
 
-        hints.push(Hint::new(
-            key("execution", "a"),
-            1,
-        ));
+        hints.push(Hint::new(key("execution", "a"), 1));
 
-        hints.push(Hint::new(
-            key("execution", "b"),
-            2,
-        ));
+        hints.push(Hint::new(key("execution", "b"), 2));
 
-        let values: Vec<i32> = hints
-            .into_iter()
-            .map(|hint| *hint.payload())
-            .collect();
+        let values: Vec<i32> = hints.into_iter().map(|hint| *hint.payload()).collect();
 
         assert_eq!(values, vec![1, 2]);
     }
@@ -1666,14 +1382,8 @@ mod tests {
         // This test documents that construction does not evaluate
         // or enforce the supplied guidance.
 
-        let hint = Hint::new(
-            key("hardware", "accelerator"),
-            "prefer-accelerator",
-        );
+        let hint = Hint::new(key("hardware", "accelerator"), "prefer-accelerator");
 
-        assert_eq!(
-            hint.payload(),
-            &"prefer-accelerator"
-        );
+        assert_eq!(hint.payload(), &"prefer-accelerator");
     }
 }

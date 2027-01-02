@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -179,8 +178,7 @@ use std::error::Error;
 // ============================================================================
 
 /// Stable identity of the compiler backend registry integration.
-pub const COMPILER_BACKEND_REGISTRY_MODULE_NAME: &str =
-    "zamani.compiler.backends.registry";
+pub const COMPILER_BACKEND_REGISTRY_MODULE_NAME: &str = "zamani.compiler.backends.registry";
 
 /// Compiler-facing registry API version.
 ///
@@ -279,8 +277,7 @@ pub type CompilerRegistryResult<T> = Result<T, RegistryError>;
 /// Construction cannot fail. Subsequent registry operations
 /// return their canonical RegistryError where appropriate.
 #[must_use]
-pub fn new_compiler_backend_registry(
-) -> CompilerBackendRegistry {
+pub fn new_compiler_backend_registry() -> CompilerBackendRegistry {
     BackendRegistry::new()
 }
 
@@ -474,9 +471,7 @@ pub fn unregister_backend(
 /// Returns the canonical registry error as a standard error source.
 ///
 /// No error conversion or diagnostic information is lost.
-pub fn registry_error_source(
-    error: &RegistryError,
-) -> &(dyn Error + 'static) {
+pub fn registry_error_source(error: &RegistryError) -> &(dyn Error + 'static) {
     error
 }
 
@@ -506,10 +501,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.backends.registry"
-        );
+        assert_eq!(module_name(), "zamani.compiler.backends.registry");
     }
 
     #[test]
@@ -519,15 +511,9 @@ mod tests {
 
     #[test]
     fn compiler_registry_is_the_canonical_registry_type() {
-        fn accepts_canonical_registry(
-            _: &BackendRegistry,
-        ) {
-        }
+        fn accepts_canonical_registry(_: &BackendRegistry) {}
 
-        fn accepts_compiler_registry(
-            _: &CompilerBackendRegistry,
-        ) {
-        }
+        fn accepts_compiler_registry(_: &CompilerBackendRegistry) {}
 
         let registry = new_compiler_backend_registry();
 
@@ -539,14 +525,10 @@ mod tests {
     fn construction_produces_an_empty_registry() {
         let registry = new_compiler_backend_registry();
 
-        assert!(
-            backend_registry_is_empty(&registry)
-                .expect("registry inspection must succeed")
-        );
+        assert!(backend_registry_is_empty(&registry).expect("registry inspection must succeed"));
 
         assert_eq!(
-            registered_backend_count(&registry)
-                .expect("registry inspection must succeed"),
+            registered_backend_count(&registry).expect("registry inspection must succeed"),
             0
         );
     }
@@ -575,96 +557,62 @@ mod tests {
         ];
 
         for identifier in identifiers {
-            let descriptor =
-                BackendDescriptor::new(identifier, ".artifact");
+            let descriptor = BackendDescriptor::new(identifier, ".artifact");
 
-            assert_eq!(
-                descriptor.id,
-                identifier
-            );
+            assert_eq!(descriptor.id, identifier);
         }
     }
 
     #[test]
     fn descriptor_aliases_are_preserved() {
-        let descriptor = BackendDescriptor::new(
-            "vendor.accelerator",
-            ".artifact",
-        )
-        .with_alias("accelerator")
-        .with_alias("vendor.acc");
+        let descriptor = BackendDescriptor::new("vendor.accelerator", ".artifact")
+            .with_alias("accelerator")
+            .with_alias("vendor.acc");
 
         assert_eq!(
             descriptor.aliases,
-            vec![
-                "accelerator".to_owned(),
-                "vendor.acc".to_owned()
-            ]
+            vec!["accelerator".to_owned(), "vendor.acc".to_owned()]
         );
     }
 
     #[test]
     fn descriptor_metadata_is_preserved() {
-        let descriptor = BackendDescriptor::new(
-            "vendor.backend",
-            ".output",
-        )
-        .with_description("Example backend provider");
+        let descriptor = BackendDescriptor::new("vendor.backend", ".output")
+            .with_description("Example backend provider");
 
-        assert_eq!(
-            descriptor.description,
-            "Example backend provider"
-        );
+        assert_eq!(descriptor.description, "Example backend provider");
 
-        assert_eq!(
-            descriptor.file_extension,
-            ".output"
-        );
+        assert_eq!(descriptor.file_extension, ".output");
     }
 
     #[test]
     fn registry_helpers_preserve_empty_inventory() {
         let registry = new_compiler_backend_registry();
 
-        assert!(
-            registered_backends(&registry)
-                .expect("inspection must succeed")
-                .is_empty()
-        );
+        assert!(registered_backends(&registry)
+            .expect("inspection must succeed")
+            .is_empty());
 
-        assert!(
-            registered_backend_ids(&registry)
-                .expect("inspection must succeed")
-                .is_empty()
-        );
+        assert!(registered_backend_ids(&registry)
+            .expect("inspection must succeed")
+            .is_empty());
     }
 
     #[test]
     fn unknown_identifiers_are_not_registered() {
         let registry = new_compiler_backend_registry();
 
-        assert!(
-            !is_backend_registered(
-                &registry,
-                "unknown.future.backend"
-            )
-            .expect("lookup must succeed")
-        );
+        assert!(!is_backend_registered(&registry, "unknown.future.backend")
+            .expect("lookup must succeed"));
     }
 
     #[test]
     fn unknown_backend_resolution_preserves_error() {
         let registry = new_compiler_backend_registry();
 
-        let result = resolve_backend_id(
-            &registry,
-            "unknown.backend",
-        );
+        let result = resolve_backend_id(&registry, "unknown.backend");
 
-        assert!(matches!(
-            result,
-            Err(RegistryError::BackendNotFound { .. })
-        ));
+        assert!(matches!(result, Err(RegistryError::BackendNotFound { .. })));
     }
 
     #[test]
@@ -675,21 +623,13 @@ mod tests {
 
         let source = registry_error_source(&error);
 
-        assert!(
-            source.to_string().contains("missing.backend")
-        );
+        assert!(source.to_string().contains("missing.backend"));
     }
 
     #[test]
     fn compiler_and_canonical_registry_versions_are_independent() {
-        assert_ne!(
-            COMPILER_BACKEND_REGISTRY_API_VERSION,
-            0
-        );
+        assert_ne!(COMPILER_BACKEND_REGISTRY_API_VERSION, 0);
 
-        assert_ne!(
-            crate::backend::BACKEND_API_VERSION,
-            0
-        );
+        assert_ne!(crate::backend::BACKEND_API_VERSION, 0);
     }
 }

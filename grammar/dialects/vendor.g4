@@ -249,7 +249,7 @@ dialectVendorProvenanceDeclaration
  */
 
 dialectVendorCompatibilityDeclaration
-    : COMPATIBILITY WITH dialectVendorCompatibilityReferenceList SEMICOLON
+    : COMPATIBILITY_KW WITH dialectVendorCompatibilityReferenceList SEMICOLON
     ;
 
 dialectVendorCompatibilityReferenceList
@@ -334,17 +334,17 @@ dialectVendorAttributeArguments
  */
 
 dialectVendorVersionConstraint
-    : VERSION dialectVendorVersionOperator STRING
+    : VERSION_KW dialectVendorVersionOperator STRING
     ;
 
 dialectVendorVersionOperator
     : ASSIGN
-    | EQ
-    | NEQ
-    | LT
-    | LTE
-    | GT
-    | GTE
+    | EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     | CARET
     | TILDE
     ;
@@ -369,8 +369,8 @@ dialectVendorValue
     | FLOAT
     | TRUE
     | FALSE
-    | NIL
-    | NULL
+    | NONE
+    | NONE
     | dialectVendorListValue
     | dialectVendorMapValue
     ;

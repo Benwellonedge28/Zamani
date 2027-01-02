@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_debug_implementations)]
@@ -169,6 +168,33 @@ pub mod results;
 /// module.
 pub mod symbols;
 
+/// Array values: element type, extent and element storage.
+pub mod arrays;
+
+/// Table values keyed by portable constants.
+pub mod tables;
+
+/// Function values and their signatures.
+pub mod functions;
+
+/// Variable bindings and their mutability.
+pub mod variables;
+
+/// Effect values attached to operations and functions.
+pub mod effects;
+
+/// Capability values that grant or require access.
+pub mod capability;
+
+/// Proof and evidence values that justify a claim.
+pub mod proofs;
+
+/// Error values carried through the IR.
+pub mod errors;
+
+/// Backend-specific opaque values.
+pub mod backend;
+
 // =============================================================================
 // Canonical public API
 // =============================================================================
@@ -178,41 +204,23 @@ pub mod symbols;
 // -----------------------------------------------------------------------------
 
 pub use constants::{
-    ArbitraryInteger,
-    Constant,
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
-    ExactDecimal,
-    ExtensionConstant,
-    FloatBits,
+    ArbitraryInteger, Constant, ConstantValidationBudget, ConstantValidationError, ConstantValue,
+    ExactDecimal, ExtensionConstant, FloatBits,
 };
 
 // -----------------------------------------------------------------------------
 // Literals
 // -----------------------------------------------------------------------------
 
-pub use literals::{
-    Literal,
-    LiteralValidationBudget,
-    LiteralValidationError,
-    LiteralValue,
-};
+pub use literals::{Literal, LiteralValidationBudget, LiteralValidationError, LiteralValue};
 
 // -----------------------------------------------------------------------------
 // Symbols
 // -----------------------------------------------------------------------------
 
 pub use symbols::{
-    Symbol,
-    SymbolKind,
-    SymbolLinkage,
-    SymbolOrigin,
-    SymbolRef,
-    SymbolState,
-    SymbolValidationBudget,
-    SymbolValidationError,
-    SymbolVisibility,
+    Symbol, SymbolKind, SymbolLinkage, SymbolOrigin, SymbolRef, SymbolState,
+    SymbolValidationBudget, SymbolValidationError, SymbolVisibility,
 };
 
 // -----------------------------------------------------------------------------
@@ -220,22 +228,14 @@ pub use symbols::{
 // -----------------------------------------------------------------------------
 
 pub use expressions::{
-    Expression,
-    ExpressionKind,
-    ExpressionValidationBudget,
-    ExpressionValidationError,
+    Expression, ExpressionKind, ExpressionValidationBudget, ExpressionValidationError,
 };
 
 // -----------------------------------------------------------------------------
 // Operation results
 // -----------------------------------------------------------------------------
 
-pub use results::{
-    OperationResults,
-    ResultCollectionError,
-    ResultDefinition,
-    ResultIndex,
-};
+pub use results::{OperationResults, ResultCollectionError, ResultDefinition, ResultIndex};
 
 // =============================================================================
 // Integration guidance for consumers
@@ -291,10 +291,8 @@ mod tests {
 
     #[test]
     fn canonical_value_types_are_available_from_the_facade() {
-        let integer = ArbitraryInteger::new(
-            "12345678901234567890123456789012345678901234567890",
-        )
-        .expect("the arbitrary-width integer must be valid");
+        let integer = ArbitraryInteger::new("12345678901234567890123456789012345678901234567890")
+            .expect("the arbitrary-width integer must be valid");
 
         let value = ConstantValue::Integer(integer);
         let budget = ConstantValidationBudget::unlimited();
@@ -308,7 +306,8 @@ mod tests {
 
         // Literal construction requires a semantic TypeRef. This test checks
         // the exported API without inventing a type or bypassing type rules.
-        let _value: LiteralValue = value;
+        let value: LiteralValue = value;
+        assert_eq!(value, ConstantValue::Boolean(true));
     }
 
     #[test]
@@ -317,8 +316,7 @@ mod tests {
         let value = TestValueId(2);
         let ty = TestTypeId(3);
 
-        let definition =
-            ResultDefinition::new(value.clone(), owner.clone(), ty, 0);
+        let definition = ResultDefinition::new(value.clone(), owner.clone(), ty, 0);
 
         let mut results = OperationResults::new(owner);
 
@@ -333,12 +331,8 @@ mod tests {
     fn result_collection_rejects_a_definition_owned_by_another_operation() {
         let mut results = OperationResults::new(TestOperationId(1));
 
-        let definition = ResultDefinition::new(
-            TestValueId(2),
-            TestOperationId(9),
-            TestTypeId(3),
-            0,
-        );
+        let definition =
+            ResultDefinition::new(TestValueId(2), TestOperationId(9), TestTypeId(3), 0);
 
         assert_eq!(
             results.insert(definition),
@@ -352,26 +346,22 @@ mod tests {
     fn result_indices_are_logical_positions_not_hardware_registers() {
         let owner = TestOperationId(1);
 
-        let first = ResultDefinition::new(
-            TestValueId(10),
-            owner.clone(),
-            TestTypeId(20),
-            0,
-        );
+        let first = ResultDefinition::new(TestValueId(10), owner.clone(), TestTypeId(20), 0);
 
-        let second = ResultDefinition::new(
-            TestValueId(11),
-            owner.clone(),
-            TestTypeId(21),
-            1,
-        );
+        let second = ResultDefinition::new(TestValueId(11), owner.clone(), TestTypeId(21), 1);
 
         let mut results = OperationResults::new(owner);
 
         assert!(results.insert(first).is_ok());
         assert!(results.insert(second).is_ok());
 
-        assert_eq!(results.get_by_index(0).map(ResultDefinition::index), Some(0));
-        assert_eq!(results.get_by_index(1).map(ResultDefinition::index), Some(1));
+        assert_eq!(
+            results.get_by_index(0).map(ResultDefinition::index),
+            Some(0)
+        );
+        assert_eq!(
+            results.get_by_index(1).map(ResultDefinition::index),
+            Some(1)
+        );
     }
 }

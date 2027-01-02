@@ -125,20 +125,12 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::linking::symbols::{
-    LinkUnitId,
-    SymbolDefinition,
-    SymbolIndex,
-    SymbolIndexBudget,
-    SymbolLinkError,
+    LinkUnitId, SymbolDefinition, SymbolIndex, SymbolIndexBudget, SymbolLinkError,
 };
 
 use crate::zuir::ids::{ModuleId, SymbolId};
 use crate::zuir::ir::module::{ModuleError, ZuirModule};
-use crate::zuir::values::symbols::{
-    SymbolLinkage,
-    SymbolState,
-    SymbolVisibility,
-};
+use crate::zuir::values::symbols::{SymbolLinkage, SymbolState, SymbolVisibility};
 
 // ============================================================================
 // API VERSION
@@ -303,9 +295,7 @@ impl<F> ModuleComposition<F> {
             let module_name = input.module.name().as_str().to_owned();
 
             if modules.contains_key(&module_id) {
-                return Err(CompositionError::DuplicateModuleId {
-                    id: module_id,
-                });
+                return Err(CompositionError::DuplicateModuleId { id: module_id });
             }
 
             if let Some(existing_id) = names.get(&module_name) {
@@ -317,9 +307,7 @@ impl<F> ModuleComposition<F> {
             }
 
             if !unit_ids.insert(input.unit.clone()) {
-                return Err(CompositionError::DuplicateCompilationUnit {
-                    unit: input.unit,
-                });
+                return Err(CompositionError::DuplicateCompilationUnit { unit: input.unit });
             }
 
             let next_function_count = function_count
@@ -329,13 +317,11 @@ impl<F> ModuleComposition<F> {
             // Every symbol must belong to this input compilation unit.
             for definition in input.symbols {
                 if definition.unit() != &input.unit {
-                    return Err(
-                        CompositionError::SymbolUnitMismatch {
-                            expected: input.unit.clone(),
-                            actual: definition.unit().clone(),
-                            symbol: definition.id(),
-                        },
-                    );
+                    return Err(CompositionError::SymbolUnitMismatch {
+                        expected: input.unit.clone(),
+                        actual: definition.unit().clone(),
+                        symbol: definition.id(),
+                    });
                 }
 
                 symbol_index
@@ -358,20 +344,10 @@ impl<F> ModuleComposition<F> {
 
         // Validate that every declared export corresponds to a valid
         // externally linkable public definition.
-        let exported_symbols = Self::collect_and_validate_exports(
-            &modules,
-            &units,
-            &symbol_index,
-        )?;
+        let exported_symbols = Self::collect_and_validate_exports(&modules, &units, &symbol_index)?;
 
         // Validate imports against the composed exported-symbol set.
-        Self::validate_imports(
-            &modules,
-            &units,
-            &symbol_index,
-            &exported_symbols,
-            policy,
-        )?;
+        Self::validate_imports(&modules, &units, &symbol_index, &exported_symbols, policy)?;
 
         Ok(Self {
             modules,
@@ -400,46 +376,37 @@ impl<F> ModuleComposition<F> {
                 .ok_or(CompositionError::IndexCorruption)?;
 
             for symbol_id in module.exports() {
-                let definition = symbols
-                    .get(unit, symbol_id)
-                    .ok_or(
-                        CompositionError::MissingExportDefinition {
-                            module: *module_id,
-                            symbol: symbol_id,
-                        },
-                    )?;
+                let definition = symbols.get(unit, symbol_id).ok_or(
+                    CompositionError::MissingExportDefinition {
+                        module: *module_id,
+                        symbol: symbol_id,
+                    },
+                )?;
 
                 let symbol = definition.symbol();
 
                 if !matches!(
                     definition.state(),
-                    SymbolState::Defined
-                        | SymbolState::ExternallyDefined
+                    SymbolState::Defined | SymbolState::ExternallyDefined
                 ) {
-                    return Err(
-                        CompositionError::ExportIsNotDefined {
-                            module: *module_id,
-                            symbol: symbol_id,
-                        },
-                    );
+                    return Err(CompositionError::ExportIsNotDefined {
+                        module: *module_id,
+                        symbol: symbol_id,
+                    });
                 }
 
                 if symbol.visibility != SymbolVisibility::Public {
-                    return Err(
-                        CompositionError::ExportIsNotPublic {
-                            module: *module_id,
-                            symbol: symbol_id,
-                        },
-                    );
+                    return Err(CompositionError::ExportIsNotPublic {
+                        module: *module_id,
+                        symbol: symbol_id,
+                    });
                 }
 
                 if definition.linkage() == SymbolLinkage::Internal {
-                    return Err(
-                        CompositionError::ExportHasInternalLinkage {
-                            module: *module_id,
-                            symbol: symbol_id,
-                        },
-                    );
+                    return Err(CompositionError::ExportHasInternalLinkage {
+                        module: *module_id,
+                        symbol: symbol_id,
+                    });
                 }
 
                 exported.insert((unit.clone(), symbol_id));
@@ -466,34 +433,28 @@ impl<F> ModuleComposition<F> {
                 .ok_or(CompositionError::IndexCorruption)?;
 
             for imported_id in module.imports() {
-                let imported = symbols
-                    .get(importing_unit, imported_id)
-                    .ok_or(
-                        CompositionError::MissingImportDeclaration {
-                            module: *module_id,
-                            symbol: imported_id,
-                        },
-                    )?;
+                let imported = symbols.get(importing_unit, imported_id).ok_or(
+                    CompositionError::MissingImportDeclaration {
+                        module: *module_id,
+                        symbol: imported_id,
+                    },
+                )?;
 
                 if !matches!(
                     imported.state(),
                     SymbolState::Declared | SymbolState::Imported
                 ) {
-                    return Err(
-                        CompositionError::ImportHasDefinitionState {
-                            module: *module_id,
-                            symbol: imported_id,
-                        },
-                    );
+                    return Err(CompositionError::ImportHasDefinitionState {
+                        module: *module_id,
+                        symbol: imported_id,
+                    });
                 }
 
                 if imported.linkage() == SymbolLinkage::Internal {
-                    return Err(
-                        CompositionError::ImportHasInternalLinkage {
-                            module: *module_id,
-                            symbol: imported_id,
-                        },
-                    );
+                    return Err(CompositionError::ImportHasInternalLinkage {
+                        module: *module_id,
+                        symbol: imported_id,
+                    });
                 }
 
                 let imported_symbol = imported.symbol();
@@ -508,87 +469,69 @@ impl<F> ModuleComposition<F> {
                         continue;
                     }
 
-                    return Err(
-                        CompositionError::UnresolvedImport {
-                            module: *module_id,
-                            symbol: imported_id,
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::UnresolvedImport {
+                        module: *module_id,
+                        symbol: imported_id,
+                        name: imported_name,
+                    });
                 };
 
                 if provider.unit() == importing_unit {
-                    return Err(
-                        CompositionError::SelfProvidedImport {
-                            module: *module_id,
-                            symbol: imported_id,
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::SelfProvidedImport {
+                        module: *module_id,
+                        symbol: imported_id,
+                        name: imported_name,
+                    });
                 }
 
                 let provider_symbol = provider.symbol();
 
                 if provider_symbol.visibility != SymbolVisibility::Public {
-                    return Err(
-                        CompositionError::ImportProviderNotPublic {
-                            module: *module_id,
-                            symbol: imported_id,
-                            provider: provider.unit().clone(),
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::ImportProviderNotPublic {
+                        module: *module_id,
+                        symbol: imported_id,
+                        provider: provider.unit().clone(),
+                        name: imported_name,
+                    });
                 }
 
                 if provider.linkage() == SymbolLinkage::Internal {
-                    return Err(
-                        CompositionError::ImportProviderNotExternallyLinked {
-                            module: *module_id,
-                            symbol: imported_id,
-                            provider: provider.unit().clone(),
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::ImportProviderNotExternallyLinked {
+                        module: *module_id,
+                        symbol: imported_id,
+                        provider: provider.unit().clone(),
+                        name: imported_name,
+                    });
                 }
 
                 if !matches!(
                     provider.state(),
-                    SymbolState::Defined
-                        | SymbolState::ExternallyDefined
+                    SymbolState::Defined | SymbolState::ExternallyDefined
                 ) {
-                    return Err(
-                        CompositionError::ImportProviderNotDefined {
-                            module: *module_id,
-                            symbol: imported_id,
-                            provider: provider.unit().clone(),
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::ImportProviderNotDefined {
+                        module: *module_id,
+                        symbol: imported_id,
+                        provider: provider.unit().clone(),
+                        name: imported_name,
+                    });
                 }
 
-                if !exported_symbols.contains(&(
-                    provider.unit().clone(),
-                    provider.id(),
-                )) {
-                    return Err(
-                        CompositionError::ImportProviderDidNotExport {
-                            module: *module_id,
-                            symbol: imported_id,
-                            provider: provider.unit().clone(),
-                            provider_symbol: provider.id(),
-                            name: imported_name,
-                        },
-                    );
+                if !exported_symbols.contains(&(provider.unit().clone(), provider.id())) {
+                    return Err(CompositionError::ImportProviderDidNotExport {
+                        module: *module_id,
+                        symbol: imported_id,
+                        provider: provider.unit().clone(),
+                        provider_symbol: provider.id(),
+                        name: imported_name,
+                    });
                 }
 
                 if provider_symbol.kind != imported_symbol.kind {
-                    return Err(
-                        CompositionError::ImportKindMismatch {
-                            module: *module_id,
-                            symbol: imported_id,
-                            name: imported_name,
-                        },
-                    );
+                    return Err(CompositionError::ImportKindMismatch {
+                        module: *module_id,
+                        symbol: imported_id,
+                        name: imported_name,
+                    });
                 }
 
                 // Type compatibility, overload resolution, effect
@@ -651,12 +594,8 @@ impl<F> ModuleComposition<F> {
     }
 
     /// Iterate over modules in deterministic ModuleId order.
-    pub fn modules(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (ModuleId, &ZuirModule<F>)> + '_ {
-        self.modules
-            .iter()
-            .map(|(id, module)| (*id, module))
+    pub fn modules(&self) -> impl ExactSizeIterator<Item = (ModuleId, &ZuirModule<F>)> + '_ {
+        self.modules.iter().map(|(id, module)| (*id, module))
     }
 
     /// Borrow the canonical link-time symbol index.
@@ -667,9 +606,7 @@ impl<F> ModuleComposition<F> {
     /// Iterate over module-declared exported symbol identities.
     ///
     /// Each identity is scoped by its compilation unit.
-    pub fn exported_symbols(
-        &self,
-    ) -> impl Iterator<Item = (&LinkUnitId, SymbolId)> + '_ {
+    pub fn exported_symbols(&self) -> impl Iterator<Item = (&LinkUnitId, SymbolId)> + '_ {
         self.exported_symbols
             .iter()
             .map(|(unit, symbol)| (unit, *symbol))
@@ -677,12 +614,7 @@ impl<F> ModuleComposition<F> {
 
     /// Consume the composition and return its canonical modules and
     /// link-time symbol index.
-    pub fn into_parts(
-        self,
-    ) -> (
-        BTreeMap<ModuleId, ZuirModule<F>>,
-        SymbolIndex,
-    ) {
+    pub fn into_parts(self) -> (BTreeMap<ModuleId, ZuirModule<F>>, SymbolIndex) {
         (self.modules, self.symbols)
     }
 
@@ -691,18 +623,14 @@ impl<F> ModuleComposition<F> {
     /// This method is useful after deserialization or when a composition
     /// has crossed a persistence boundary.
     pub fn validate(&self) -> CompositionResult<()> {
-        if self.modules.len() != self.names.len()
-            || self.modules.len() != self.units.len()
-        {
+        if self.modules.len() != self.names.len() || self.modules.len() != self.units.len() {
             return Err(CompositionError::IndexCorruption);
         }
 
         let mut calculated_functions = 0usize;
 
         for (id, module) in &self.modules {
-            module
-                .validate()
-                .map_err(CompositionError::InvalidModule)?;
+            module.validate().map_err(CompositionError::InvalidModule)?;
 
             if module.id() != *id {
                 return Err(CompositionError::IndexCorruption);
@@ -733,11 +661,8 @@ impl<F> ModuleComposition<F> {
 
         // The exported set is derived from the canonical module export
         // declarations. Recompute it to detect inconsistent persisted state.
-        let calculated_exports = Self::collect_and_validate_exports(
-            &self.modules,
-            &self.units,
-            &self.symbols,
-        )?;
+        let calculated_exports =
+            Self::collect_and_validate_exports(&self.modules, &self.units, &self.symbols)?;
 
         if calculated_exports != self.exported_symbols {
             return Err(CompositionError::IndexCorruption);
@@ -1022,10 +947,7 @@ impl fmt::Display for CompositionError {
             }
 
             Self::ExportIsNotPublic { module, symbol } => {
-                write!(
-                    f,
-                    "module {module} exports non-public symbol {symbol}"
-                )
+                write!(f, "module {module} exports non-public symbol {symbol}")
             }
 
             Self::ExportHasInternalLinkage { module, symbol } => {
@@ -1044,10 +966,7 @@ impl fmt::Display for CompositionError {
             }
 
             Self::ImportHasDefinitionState { module, symbol } => {
-                write!(
-                    f,
-                    "module {module} import {symbol} has a definition state"
-                )
+                write!(f, "module {module} import {symbol} has a definition state")
             }
 
             Self::ImportHasInternalLinkage { module, symbol } => {
@@ -1149,13 +1068,9 @@ impl fmt::Display for CompositionError {
                 write!(f, "symbol-linking failure: {error}")
             }
 
-            Self::CounterOverflow => {
-                f.write_str("composition counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("composition counter overflow"),
 
-            Self::IndexCorruption => {
-                f.write_str("module-composition index is inconsistent")
-            }
+            Self::IndexCorruption => f.write_str("module-composition index is inconsistent"),
         }
     }
 }
@@ -1190,16 +1105,11 @@ mod tests {
     }
 
     fn module(id: u128, name: &str) -> ZuirModule<()> {
-        ZuirModule::named(module_id(id), name)
-            .expect("valid module")
+        ZuirModule::named(module_id(id), name).expect("valid module")
     }
 
     fn input(id: u128, name: &str, unit_name: &str) -> CompositionUnit<()> {
-        CompositionUnit::new(
-            unit(unit_name),
-            module(id, name),
-            std::iter::empty(),
-        )
+        CompositionUnit::new(unit(unit_name), module(id, name), std::iter::empty())
     }
 
     #[test]

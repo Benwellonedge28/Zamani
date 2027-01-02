@@ -261,28 +261,25 @@ pub mod decoder;
 pub mod encoder;
 pub mod schema;
 
+/// This module defines the low-level, deterministic, bounded serialization.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
+pub mod serialization;
+
 // ============================================================================
 // Stable public re-exports
 // ============================================================================
 
 pub use canonical::{
-    decode_document,
-    decode_document_with_limits,
-    encode_document,
-    CanonicalDocument,
-    CanonicalError,
-    DecodeLimits,
-    FORMAT_VERSION,
-    HEADER_LEN,
-    MAGIC,
+    decode_document, decode_document_with_limits, encode_document, CanonicalDocument,
+    CanonicalError, DecodeLimits, FORMAT_VERSION, HEADER_LEN, MAGIC,
 };
 
 pub use decoder::Decoder;
 
-pub use encoder::{
-    EncodeLimits,
-    Encoder,
-};
+pub use encoder::{EncodeLimits, Encoder};
 
 pub use schema::*;
 
@@ -354,6 +351,10 @@ pub type SerializationResult<T> = Result<T, SerializationError>;
 /// truncating or ignoring information.
 pub trait IrEncode {
     /// Encodes this semantic object into the canonical payload encoder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when encoding fails.
     fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()>;
 }
 
@@ -374,6 +375,10 @@ pub trait IrEncode {
 /// validation subsystem after reconstruction.
 pub trait IrDecode: Sized {
     /// Decodes one semantic object from the canonical payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when the input cannot be decoded.
     fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self>;
 }
 
@@ -411,6 +416,10 @@ impl SerializedIr {
     /// accepted.
     ///
     /// This prevents arbitrary bytes from being labelled as canonical IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode_document` fails.
     pub fn from_bytes(bytes: Vec<u8>) -> SerializationResult<Self> {
         decode_document(&bytes)?;
 
@@ -421,6 +430,10 @@ impl SerializedIr {
     ///
     /// This is useful when the caller deliberately chooses a larger or smaller
     /// deployment-specific policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode_document_with_limits` fails.
     pub fn from_bytes_with_limits(
         bytes: Vec<u8>,
         limits: DecodeLimits,
@@ -438,7 +451,7 @@ impl SerializedIr {
 
     /// Returns the serialized document size.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -447,7 +460,7 @@ impl SerializedIr {
     /// A valid canonical IR document can never be empty, so this is primarily
     /// a convenience API.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -473,9 +486,11 @@ impl AsRef<[u8]> for SerializedIr {
 /// This is the normal production entry point.
 ///
 /// The result is deterministic for a deterministic semantic object.
-pub fn serialize<T: IrEncode>(
-    value: &T,
-) -> SerializationResult<Vec<u8>> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
+pub fn serialize<T: IrEncode>(value: &T) -> SerializationResult<Vec<u8>> {
     serialize_with_version(value, crate::quantum::ir::identity::IrVersion::CURRENT)
 }
 
@@ -486,6 +501,10 @@ pub fn serialize<T: IrEncode>(
 ///
 /// This function deliberately does not inspect the semantic object because
 /// semantic ownership belongs to the implementing IR type.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `encode` fails.
 pub fn serialize_with_version<T: IrEncode>(
     value: &T,
     ir_version: crate::quantum::ir::identity::IrVersion,
@@ -504,6 +523,10 @@ pub fn serialize_with_version<T: IrEncode>(
 /// This is the preferred API for services, embedded systems, distributed
 /// workers, and other environments where allocation policy is externally
 /// controlled.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_with_limits<T: IrEncode>(
     value: &T,
     limits: EncodeLimits,
@@ -517,6 +540,10 @@ pub fn serialize_with_limits<T: IrEncode>(
 
 /// Serializes an IR object with both an explicit semantic version and explicit
 /// encoding resource policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `with_limits` or `encode` fails.
 pub fn serialize_with_version_and_limits<T: IrEncode>(
     value: &T,
     ir_version: crate::quantum::ir::identity::IrVersion,
@@ -532,9 +559,11 @@ pub fn serialize_with_version_and_limits<T: IrEncode>(
 }
 
 /// Serializes an IR object and returns an owned canonical artifact wrapper.
-pub fn serialize_artifact<T: IrEncode>(
-    value: &T,
-) -> SerializationResult<SerializedIr> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize` fails.
+pub fn serialize_artifact<T: IrEncode>(value: &T) -> SerializationResult<SerializedIr> {
     let bytes = serialize(value)?;
 
     SerializedIr::from_bytes(bytes)
@@ -542,16 +571,17 @@ pub fn serialize_artifact<T: IrEncode>(
 
 /// Serializes an IR object with an explicit encoding policy and returns an
 /// owned canonical artifact wrapper.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_limits` fails.
 pub fn serialize_artifact_with_limits<T: IrEncode>(
     value: &T,
     limits: EncodeLimits,
 ) -> SerializationResult<SerializedIr> {
     let bytes = serialize_with_limits(value, limits)?;
 
-    SerializedIr::from_bytes_with_limits(
-        bytes,
-        DecodeLimits::default(),
-    )
+    SerializedIr::from_bytes_with_limits(bytes, DecodeLimits::default())
 }
 
 // ============================================================================
@@ -562,9 +592,11 @@ pub fn serialize_artifact_with_limits<T: IrEncode>(
 /// policy.
 ///
 /// Structural validation occurs before the semantic codec is invoked.
-pub fn deserialize<T: IrDecode>(
-    document: &[u8],
-) -> SerializationResult<T> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
+pub fn deserialize<T: IrDecode>(document: &[u8]) -> SerializationResult<T> {
     deserialize_with_limits(document, DecodeLimits::default())
 }
 
@@ -573,6 +605,10 @@ pub fn deserialize<T: IrDecode>(
 ///
 /// This is the preferred entry point for large programs and resource-aware
 /// compilation services.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: unsupported semantic IR version; or when `decode_document_with_limits`, `decode` or `finish` fails.
 pub fn deserialize_with_limits<T: IrDecode>(
     document: &[u8],
     limits: DecodeLimits,
@@ -586,8 +622,7 @@ pub fn deserialize_with_limits<T: IrDecode>(
     // The public facade additionally enforces the current semantic compatibility
     // contract before invoking an object decoder.
     //
-    let current_version =
-        crate::quantum::ir::identity::IrVersion::CURRENT;
+    let current_version = crate::quantum::ir::identity::IrVersion::CURRENT;
 
     if !encoded_version.is_compatible_with(current_version) {
         return Err(SerializationError::UnsupportedIrVersion {
@@ -620,14 +655,20 @@ pub fn deserialize_with_limits<T: IrDecode>(
 /// This API is useful to storage, cache, transport, and compatibility layers
 /// that need to inspect version and payload framing without constructing a
 /// semantic IR object.
-pub fn inspect(
-    document: &[u8],
-) -> SerializationResult<CanonicalDocument<'_>> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
+pub fn inspect(document: &[u8]) -> SerializationResult<CanonicalDocument<'_>> {
     decode_document(document)
 }
 
 /// Decodes only the canonical document envelope using an explicit resource
 /// policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
 pub fn inspect_with_limits(
     document: &[u8],
     limits: DecodeLimits,
@@ -652,14 +693,20 @@ pub fn inspect_with_limits(
 /// - timing correctness;
 /// - pulse correctness;
 /// - model-specific invariants.
-pub fn validate_document(
-    document: &[u8],
-) -> SerializationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `decode_document` fails.
+pub fn validate_document(document: &[u8]) -> SerializationResult<()> {
     decode_document(document)?;
     Ok(())
 }
 
 /// Validates structural canonical serialization using an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `decode_document_with_limits` fails.
 pub fn validate_document_with_limits(
     document: &[u8],
     limits: DecodeLimits,
@@ -692,8 +739,7 @@ pub const fn magic() -> [u8; 4] {
 
 /// Returns the current semantic Quantum IR version.
 #[must_use]
-pub const fn current_ir_version(
-) -> crate::quantum::ir::identity::IrVersion {
+pub const fn current_ir_version() -> crate::quantum::ir::identity::IrVersion {
     crate::quantum::ir::identity::IrVersion::CURRENT
 }
 
@@ -706,6 +752,10 @@ mod tests {
     use super::*;
 
     #[derive(Debug, Clone, PartialEq, Eq)]
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     struct TestObject {
         version: crate::quantum::ir::identity::IrVersion,
         logical_qubit: crate::quantum::ir::qubit::QubitId,
@@ -713,10 +763,7 @@ mod tests {
     }
 
     impl IrEncode for TestObject {
-        fn encode(
-            &self,
-            encoder: &mut Encoder,
-        ) -> SerializationResult<()> {
+        fn encode(&self, encoder: &mut Encoder) -> SerializationResult<()> {
             //
             // The exact primitive methods belong to encoder.rs.
             //
@@ -733,9 +780,7 @@ mod tests {
     }
 
     impl IrDecode for TestObject {
-        fn decode(
-            decoder: &mut Decoder<'_>,
-        ) -> SerializationResult<Self> {
+        fn decode(decoder: &mut Decoder<'_>) -> SerializationResult<Self> {
             Ok(Self {
                 version: decoder.read_ir_version()?,
                 logical_qubit: decoder.read_qubit_id()?,
@@ -773,16 +818,14 @@ mod tests {
 
     #[test]
     fn serialized_artifact_exposes_exact_bytes() {
-        let artifact = SerializedIr::from_bytes(vec![
-            b'Z', b'Q', b'I', b'R',
-            1, 0,
-            1, 0,
-            0, 0,
-            0, 0,
-            0, 0, 0, 0, 0, 0, 0, 0,
-            0, 0, 0, 0,
-        ]);
+        let bytes = vec![
+            b'Z', b'Q', b'I', b'R', 1, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        ];
 
-        assert!(artifact.is_err());
+        let artifact = SerializedIr::from_bytes(bytes.clone()).expect("well-formed empty document");
+
+        assert_eq!(artifact.as_bytes(), bytes.as_slice());
+        assert_eq!(artifact.len(), bytes.len());
+        assert_eq!(artifact.into_bytes(), bytes);
     }
 }

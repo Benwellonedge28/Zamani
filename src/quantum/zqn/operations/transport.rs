@@ -678,6 +678,10 @@ pub enum TransportKind {
 
 impl TransportKind {
     /// Creates a custom transport kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_identifier` fails.
     pub fn custom(value: impl Into<String>) -> TransportResult<Self> {
         let value = validate_identifier(value.into(), "transport kind")?;
         Ok(Self::Custom(value))
@@ -685,7 +689,7 @@ impl TransportKind {
 
     /// Returns a stable semantic name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Move => "move",
             Self::Transfer => "transfer",
@@ -763,10 +767,11 @@ impl TransportResource {
     }
 
     /// Creates an opaque named transport resource.
-    pub fn named(
-        namespace: impl Into<String>,
-        id: impl Into<String>,
-    ) -> TransportResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_identifier` fails.
+    pub fn named(namespace: impl Into<String>, id: impl Into<String>) -> TransportResult<Self> {
         let namespace = validate_identifier(namespace.into(), "resource namespace")?;
         let id = validate_identifier(id.into(), "resource id")?;
 
@@ -845,7 +850,11 @@ impl TransportSegment {
     /// Source and destination may be equal because identity transport can be
     /// meaningful for calibration/characterization or an explicitly modelled
     /// zero-distance operation.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the arguments are invalid.
+    pub const fn new(
         source: TransportResource,
         destination: TransportResource,
     ) -> TransportResult<Self> {
@@ -901,6 +910,10 @@ impl TransportPath {
     /// enclosing operation.
     ///
     /// When segments are supplied, they must form a connected ordered chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when `validate_path_connectivity` fails.
     pub fn new(segments: impl Into<Vec<TransportSegment>>) -> TransportResult<Self> {
         let segments = segments.into();
 
@@ -1005,6 +1018,10 @@ impl TransportOperation {
     /// - routing optimality.
     ///
     /// Those belong to their respective subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: the transport operation violates a structural invariant; or when `validate_transport_kind` fails.
     pub fn new(
         operation_id: OperationId,
         kind: TransportKind,
@@ -1045,6 +1062,10 @@ impl TransportOperation {
 
     /// Creates a direct transport operation without intermediate path
     /// segments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] when the input violates this function's preconditions.
     pub fn direct(
         operation_id: OperationId,
         kind: TransportKind,
@@ -1172,6 +1193,10 @@ impl TransportOperation {
     ///
     /// This method is intentionally cheap: it validates semantic structure
     /// only and does not inspect hardware or resolve external registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: the transport operation violates a structural invariant; or when `validate_transport_kind` fails.
     pub fn validate(&self) -> TransportResult<()> {
         validate_transport_kind(&self.kind)?;
 
@@ -1263,7 +1288,7 @@ impl TransportOperationBuilder {
 
     /// Sets the duration.
     #[must_use]
-    pub fn duration(mut self, duration: OperationDuration) -> Self {
+    pub const fn duration(mut self, duration: OperationDuration) -> Self {
         self.duration = Some(duration);
         self
     }
@@ -1283,6 +1308,10 @@ impl TransportOperationBuilder {
     }
 
     /// Builds and validates the transport operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TransportError`] in these cases: A transport kind requires a resource relationship that was not supplied; A required source resource was not supplied; A required destination resource was not supplied; the operation has a semantically invalid duration.
     pub fn build(self) -> TransportResult<TransportOperation> {
         let kind = self.kind.ok_or(TransportError::InvalidTransportKind {
             reason: "transport kind was not supplied",
@@ -1290,9 +1319,7 @@ impl TransportOperationBuilder {
 
         let source = self.source.ok_or(TransportError::MissingSource)?;
 
-        let destination = self
-            .destination
-            .ok_or(TransportError::MissingDestination)?;
+        let destination = self.destination.ok_or(TransportError::MissingDestination)?;
 
         let path = self.path.unwrap_or_else(TransportPath::direct);
 
@@ -1300,14 +1327,8 @@ impl TransportOperationBuilder {
             reason: "transport duration was not supplied",
         })?;
 
-        let mut operation = TransportOperation::new(
-            self.operation_id,
-            kind,
-            source,
-            destination,
-            path,
-            duration,
-        )?;
+        let mut operation =
+            TransportOperation::new(self.operation_id, kind, source, destination, path, duration)?;
 
         operation.noise_model_id = self.noise_model_id;
         operation.calibration_id = self.calibration_id;
@@ -1352,11 +1373,7 @@ fn validate_identifier(value: String, field: &'static str) -> TransportResult<St
     }
 
     let valid = value.chars().all(|character| {
-        character.is_ascii_alphanumeric()
-            || matches!(
-                character,
-                '_' | '-' | '.' | ':' | '/' | '$'
-            )
+        character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.' | ':' | '/' | '$')
     });
 
     if !valid {
@@ -1405,8 +1422,8 @@ mod tests {
 
     #[test]
     fn named_resource_is_extensible() {
-        let resource = TransportResource::named("mode", "resonator_0")
-            .expect("valid named resource");
+        let resource =
+            TransportResource::named("mode", "resonator_0").expect("valid named resource");
 
         assert!(resource.is_named());
     }
@@ -1452,7 +1469,7 @@ mod tests {
         let c = TransportResource::physical_qubit(PhysicalQubitId::new(2));
 
         let path = TransportPath::new(vec![
-            TransportSegment::new(a.clone(), b.clone()).expect("valid segment"),
+            TransportSegment::new(a, b.clone()).expect("valid segment"),
             TransportSegment::new(b, c.clone()).expect("valid segment"),
         ])
         .expect("connected path");
@@ -1518,21 +1535,12 @@ mod tests {
         let duration =
             OperationDuration::from_seconds(2.0e-6).expect("finite non-negative duration");
 
-        let operation = TransportOperation::new(
-            operation_id(),
-            TransportKind::Shuttle,
-            a,
-            c,
-            path,
-            duration,
-        )
-        .expect("valid transport operation");
+        let operation =
+            TransportOperation::new(operation_id(), TransportKind::Shuttle, a, c, path, duration)
+                .expect("valid transport operation");
 
         assert_eq!(operation.segment_count(), 2);
-        assert_eq!(
-            operation.path().segments()[0].source(),
-            operation.source()
-        );
+        assert_eq!(operation.path().segments()[0].source(), operation.source());
         assert_eq!(
             operation.path().segments()[1].destination(),
             operation.destination()
@@ -1546,21 +1554,15 @@ mod tests {
         let c = TransportResource::physical_qubit(PhysicalQubitId::new(2));
 
         let path = TransportPath::new(vec![
-            TransportSegment::new(a.clone(), b.clone()).expect("valid segment"),
+            TransportSegment::new(a.clone(), b).expect("valid segment")
         ])
         .expect("valid path");
 
         let duration =
             OperationDuration::from_seconds(1.0e-6).expect("finite non-negative duration");
 
-        let result = TransportOperation::new(
-            operation_id(),
-            TransportKind::Move,
-            a,
-            c,
-            path,
-            duration,
-        );
+        let result =
+            TransportOperation::new(operation_id(), TransportKind::Move, a, c, path, duration);
 
         assert!(matches!(
             result,
@@ -1575,8 +1577,7 @@ mod tests {
         let source = TransportResource::physical_qubit(PhysicalQubitId::new(0));
         let destination = TransportResource::physical_qubit(PhysicalQubitId::new(1));
 
-        let duration =
-            OperationDuration::from_seconds(1.0e-6).expect("valid duration");
+        let duration = OperationDuration::from_seconds(1.0e-6).expect("valid duration");
 
         let noise_model = NoiseModelId::new(42);
 
@@ -1598,8 +1599,7 @@ mod tests {
         let source = TransportResource::physical_qubit(PhysicalQubitId::new(0));
         let destination = TransportResource::physical_qubit(PhysicalQubitId::new(1));
 
-        let duration =
-            OperationDuration::from_seconds(1.0e-6).expect("valid duration");
+        let duration = OperationDuration::from_seconds(1.0e-6).expect("valid duration");
 
         let calibration = CalibrationId::new(99);
 
@@ -1621,8 +1621,7 @@ mod tests {
         let source = TransportResource::logical_qubit(QubitId::new(0));
         let destination = TransportResource::logical_qubit(QubitId::new(1));
 
-        let duration =
-            OperationDuration::from_seconds(1.0e-6).expect("valid duration");
+        let duration = OperationDuration::from_seconds(1.0e-6).expect("valid duration");
 
         let operation = TransportOperationBuilder::new(operation_id())
             .kind(TransportKind::Transfer)
@@ -1641,8 +1640,7 @@ mod tests {
     fn identity_transport_is_allowed() {
         let resource = TransportResource::physical_qubit(PhysicalQubitId::new(5));
 
-        let duration =
-            OperationDuration::from_seconds(0.0).expect("zero duration is valid");
+        let duration = OperationDuration::from_seconds(0.0).expect("zero duration is valid");
 
         let operation = TransportOperation::direct(
             operation_id(),
@@ -1668,8 +1666,7 @@ mod tests {
         let source = TransportResource::logical_qubit(QubitId::new(1));
         let destination = TransportResource::logical_qubit(QubitId::new(2));
 
-        let duration =
-            OperationDuration::from_seconds(5.0e-7).expect("valid duration");
+        let duration = OperationDuration::from_seconds(5.0e-7).expect("valid duration");
 
         let first = TransportOperation::direct(
             operation_id(),

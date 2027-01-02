@@ -390,12 +390,13 @@ pub type ClassicalFeedbackResult<T> = Result<T, ClassicalFeedbackError>;
 
 /// Semantic policy describing what happens when a feedback condition is
 /// evaluated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum FeedbackExecutionPolicy {
     /// Execute the referenced operations when the condition is true.
     ///
     /// If the condition is false, the operations are not enabled by this
     /// feedback object.
+    #[default]
     ExecuteIfTrue,
 
     /// Execute the referenced operations when the condition is false.
@@ -404,12 +405,6 @@ pub enum FeedbackExecutionPolicy {
     /// as an explicit policy so a lowering pass can preserve programmer intent
     /// without mutating the predicate.
     ExecuteIfFalse,
-}
-
-impl Default for FeedbackExecutionPolicy {
-    fn default() -> Self {
-        Self::ExecuteIfTrue
-    }
 }
 
 impl FeedbackExecutionPolicy {
@@ -459,9 +454,7 @@ impl FeedbackDependency {
     /// Returns the referenced classical bit when this dependency is a
     /// classical-bit dependency.
     #[must_use]
-    pub const fn classical_bit(
-        self,
-    ) -> Option<super::super::classical::bit::ClassicalBitId> {
+    pub const fn classical_bit(self) -> Option<super::super::classical::bit::ClassicalBitId> {
         match self {
             Self::ClassicalBit(bit) => Some(bit),
             Self::Value(_) => None,
@@ -526,9 +519,7 @@ impl ClassicalFeedbackValidationLimits {
 
     /// Creates a policy with an explicit operation-reference limit.
     #[must_use]
-    pub const fn with_max_operations(
-        max_operations: usize,
-    ) -> Self {
+    pub const fn with_max_operations(max_operations: usize) -> Self {
         Self {
             max_operations: Some(max_operations),
             validate_predicate: true,
@@ -540,9 +531,7 @@ impl ClassicalFeedbackValidationLimits {
     /// This should only be used when the enclosing validation pipeline has
     /// already validated the same predicate and wants to avoid duplicate work.
     #[must_use]
-    pub const fn without_predicate_validation(
-        self,
-    ) -> Self {
+    pub const fn without_predicate_validation(self) -> Self {
         Self {
             max_operations: self.max_operations,
             validate_predicate: false,
@@ -553,6 +542,10 @@ impl ClassicalFeedbackValidationLimits {
     ///
     /// `Some(0)` is legal as a resource policy, although no non-empty feedback
     /// object can satisfy it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
     pub const fn validate(self) -> ClassicalFeedbackResult<()> {
         Ok(())
     }
@@ -628,21 +621,14 @@ pub enum ClassicalFeedbackError {
 }
 
 impl fmt::Display for ClassicalFeedbackError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingCondition => {
-                formatter.write_str(
-                    "classical feedback requires a condition",
-                )
+                formatter.write_str("classical feedback requires a condition")
             }
 
             Self::EmptyOperations => {
-                formatter.write_str(
-                    "classical feedback requires at least one operation",
-                )
+                formatter.write_str("classical feedback requires at least one operation")
             }
 
             Self::DuplicateOperation {
@@ -658,10 +644,7 @@ impl fmt::Display for ClassicalFeedbackError {
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "classical-feedback operation limit exceeded: \
@@ -670,10 +653,7 @@ impl fmt::Display for ClassicalFeedbackError {
             }
 
             Self::InvalidPredicate { reason } => {
-                write!(
-                    formatter,
-                    "invalid classical feedback predicate: {reason}"
-                )
+                write!(formatter, "invalid classical feedback predicate: {reason}")
             }
 
             Self::UnusedDependency { dependency } => {
@@ -699,10 +679,7 @@ impl fmt::Display for ClassicalFeedbackError {
             }
 
             Self::InvalidStructure { reason } => {
-                write!(
-                    formatter,
-                    "invalid classical feedback structure: {reason}"
-                )
+                write!(formatter, "invalid classical feedback structure: {reason}")
             }
         }
     }
@@ -759,6 +736,10 @@ impl ClassicalFeedback {
     /// Creates a feedback object with the default `ExecuteIfTrue` policy.
     ///
     /// The operation list must contain at least one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the arguments are invalid.
     pub fn new(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -771,6 +752,10 @@ impl ClassicalFeedback {
     }
 
     /// Creates feedback with an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; or when `validate` fails.
     pub fn with_policy(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -801,6 +786,10 @@ impl ClassicalFeedback {
     /// The predicate remains authoritative. The dependency vector is an
     /// ordered, deduplicated index of references for consumers that need
     /// efficient dependency inspection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; or when `validate` fails.
     pub fn with_dependencies(
         condition: ClassicalPredicate,
         operations: Vec<OperationId>,
@@ -855,7 +844,7 @@ impl ClassicalFeedback {
 
     /// Returns the number of controlled operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
@@ -865,7 +854,7 @@ impl ClassicalFeedback {
     /// accessor is useful for generic callers and remains robust if a future
     /// deserialization path constructs invalid state before validation.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -896,9 +885,7 @@ impl ClassicalFeedback {
     #[must_use]
     pub fn referenced_classical_bits(
         &self,
-    ) -> BTreeSet<
-        super::super::classical::bit::ClassicalBitId,
-    > {
+    ) -> BTreeSet<super::super::classical::bit::ClassicalBitId> {
         self.condition.referenced_classical_bits()
     }
 
@@ -933,19 +920,13 @@ impl ClassicalFeedback {
 
     /// Returns whether the feedback controls a particular operation.
     #[must_use]
-    pub fn controls_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn controls_operation(&self, operation: OperationId) -> bool {
         self.operations.contains(&operation)
     }
 
     /// Returns the first position of an operation reference.
     #[must_use]
-    pub fn operation_position(
-        &self,
-        operation: OperationId,
-    ) -> Option<usize> {
+    pub fn operation_position(&self, operation: OperationId) -> Option<usize> {
         self.operations
             .iter()
             .position(|candidate| *candidate == operation)
@@ -958,22 +939,21 @@ impl ClassicalFeedback {
     /// Adds an operation reference atomically.
     ///
     /// Duplicate operation references are rejected.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> ClassicalFeedbackResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: an operation reference occurs more than once.
+    pub fn add_operation(&mut self, operation: OperationId) -> ClassicalFeedbackResult<()> {
         if let Some(first_index) = self
             .operations
             .iter()
             .position(|existing| *existing == operation)
         {
-            return Err(
-                ClassicalFeedbackError::DuplicateOperation {
-                    operation,
-                    first_index,
-                    duplicate_index: self.operations.len(),
-                },
-            );
+            return Err(ClassicalFeedbackError::DuplicateOperation {
+                operation,
+                first_index,
+                duplicate_index: self.operations.len(),
+            });
         }
 
         self.operations.push(operation);
@@ -984,24 +964,21 @@ impl ClassicalFeedback {
     /// Adds several operation references atomically.
     ///
     /// If any operation is invalid or duplicated, no operation is inserted.
-    pub fn extend_operations<I>(
-        &mut self,
-        operations: I,
-    ) -> ClassicalFeedbackResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when `validate_operation_sequence` fails.
+    pub fn extend_operations<I>(&mut self, operations: I) -> ClassicalFeedbackResult<()>
     where
         I: IntoIterator<Item = OperationId>,
     {
-        let incoming: Vec<OperationId> =
-            operations.into_iter().collect();
+        let incoming: Vec<OperationId> = operations.into_iter().collect();
 
         if incoming.is_empty() {
             return Ok(());
         }
 
-        validate_operation_sequence(
-            &self.operations,
-            &incoming,
-        )?;
+        validate_operation_sequence(&self.operations, &incoming)?;
 
         self.operations.extend(incoming);
 
@@ -1012,18 +989,17 @@ impl ClassicalFeedback {
     ///
     /// Removing the last operation is rejected because an empty feedback
     /// construct has no semantic effect and is structurally invalid.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> ClassicalFeedbackResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets.
+    pub fn remove_operation(&mut self, operation: OperationId) -> ClassicalFeedbackResult<bool> {
         let Some(index) = self.operation_position(operation) else {
             return Ok(false);
         };
 
         if self.operations.len() == 1 {
-            return Err(
-                ClassicalFeedbackError::EmptyOperations,
-            );
+            return Err(ClassicalFeedbackError::EmptyOperations);
         }
 
         self.operations.remove(index);
@@ -1035,16 +1011,15 @@ impl ClassicalFeedback {
     ///
     /// The dependency index is rebuilt only after the predicate has passed
     /// validation.
-    pub fn set_condition(
-        &mut self,
-        condition: ClassicalPredicate,
-    ) -> ClassicalFeedbackResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a contained predicate failed structural validation; or when `validate` fails.
+    pub fn set_condition(&mut self, condition: ClassicalPredicate) -> ClassicalFeedbackResult<()> {
         condition
             .validate()
-            .map_err(|error| {
-                ClassicalFeedbackError::InvalidPredicate {
-                    reason: error.to_string(),
-                }
+            .map_err(|error| ClassicalFeedbackError::InvalidPredicate {
+                reason: error.to_string(),
             })?;
 
         self.condition = condition;
@@ -1054,24 +1029,22 @@ impl ClassicalFeedback {
     }
 
     /// Replaces the execution policy.
-    pub const fn set_policy(
-        &mut self,
-        policy: FeedbackExecutionPolicy,
-    ) {
+    pub const fn set_policy(&mut self, policy: FeedbackExecutionPolicy) {
         self.policy = policy;
     }
 
     /// Replaces explicit dependency metadata.
     ///
     /// The metadata is checked against the current predicate before mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when `validate_dependencies` fails.
     pub fn set_dependencies(
         &mut self,
         dependencies: Vec<FeedbackDependency>,
     ) -> ClassicalFeedbackResult<()> {
-        validate_dependencies(
-            &self.condition,
-            &dependencies,
-        )?;
+        validate_dependencies(&self.condition, &dependencies)?;
 
         self.dependencies = dependencies;
 
@@ -1082,8 +1055,7 @@ impl ClassicalFeedback {
     ///
     /// This is deterministic and does not mutate the predicate.
     pub fn rebuild_dependencies(&mut self) {
-        self.dependencies =
-            derive_dependencies(&self.condition);
+        self.dependencies = derive_dependencies(&self.condition);
     }
 
     // -------------------------------------------------------------------------
@@ -1091,15 +1063,19 @@ impl ClassicalFeedback {
     // -------------------------------------------------------------------------
 
     /// Performs default local validation.
-    pub fn validate(
-        &self,
-    ) -> ClassicalFeedbackResult<()> {
-        self.validate_with_limits(
-            &ClassicalFeedbackValidationLimits::default(),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
+    pub fn validate(&self) -> ClassicalFeedbackResult<()> {
+        self.validate_with_limits(&ClassicalFeedbackValidationLimits::default())
     }
 
     /// Performs validation under an explicit local safety policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] in these cases: a feedback object contains no operation targets; the number of operation references exceeds an explicit validation policy; A contained predicate failed structural validation; or when `validate`, `validate_unique_operations` or `validate_dependencies` fails.
     pub fn validate_with_limits(
         &self,
         limits: &ClassicalFeedbackValidationLimits,
@@ -1107,38 +1083,29 @@ impl ClassicalFeedback {
         limits.validate()?;
 
         if self.operations.is_empty() {
-            return Err(
-                ClassicalFeedbackError::EmptyOperations,
-            );
+            return Err(ClassicalFeedbackError::EmptyOperations);
         }
 
         if let Some(maximum) = limits.max_operations {
             if self.operations.len() > maximum {
-                return Err(
-                    ClassicalFeedbackError::OperationLimitExceeded {
-                        requested: self.operations.len(),
-                        maximum,
-                    },
-                );
+                return Err(ClassicalFeedbackError::OperationLimitExceeded {
+                    requested: self.operations.len(),
+                    maximum,
+                });
             }
         }
 
         validate_unique_operations(&self.operations)?;
 
         if limits.validate_predicate {
-            self.condition
-                .validate()
-                .map_err(|error| {
-                    ClassicalFeedbackError::InvalidPredicate {
-                        reason: error.to_string(),
-                    }
-                })?;
+            self.condition.validate().map_err(|error| {
+                ClassicalFeedbackError::InvalidPredicate {
+                    reason: error.to_string(),
+                }
+            })?;
         }
 
-        validate_dependencies(
-            &self.condition,
-            &self.dependencies,
-        )?;
+        validate_dependencies(&self.condition, &self.dependencies)?;
 
         Ok(())
     }
@@ -1172,10 +1139,7 @@ impl ClassicalFeedback {
 }
 
 impl fmt::Display for ClassicalFeedback {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "feedback[policy={}, operations={}, condition={:?}]",
@@ -1198,29 +1162,35 @@ impl ClassicalFeedback {
     /// ```text
     /// bit == true
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input is invalid.
     pub fn from_classical_bit(
         bit: super::super::classical::bit::ClassicalBitId,
         operation: OperationId,
     ) -> ClassicalFeedbackResult<Self> {
-        Self::new(
-            ClassicalPredicate::bit(bit),
-            vec![operation],
-        )
+        Self::new(ClassicalPredicate::bit(bit), vec![operation])
     }
 
     /// Creates feedback controlled by a classical bit with explicit polarity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input is invalid.
     pub fn from_classical_bit_value(
         bit: super::super::classical::bit::ClassicalBitId,
         value: bool,
         operation: OperationId,
     ) -> ClassicalFeedbackResult<Self> {
-        Self::new(
-            ClassicalPredicate::bit_equals(bit, value),
-            vec![operation],
-        )
+        Self::new(ClassicalPredicate::bit_equals(bit, value), vec![operation])
     }
 
     /// Creates feedback from an arbitrary predicate and one operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalFeedbackError`] when the input violates this function's preconditions.
     pub fn single_operation(
         condition: ClassicalPredicate,
         operation: OperationId,
@@ -1234,13 +1204,19 @@ impl ClassicalFeedback {
 // =============================================================================
 
 /// Validates a classical feedback object using the default policy.
-pub fn validate_classical_feedback(
-    feedback: &ClassicalFeedback,
-) -> ClassicalFeedbackResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
+pub fn validate_classical_feedback(feedback: &ClassicalFeedback) -> ClassicalFeedbackResult<()> {
     feedback.validate()
 }
 
 /// Validates a classical feedback object using an explicit policy.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] when validation finds a violated invariant.
 pub fn validate_classical_feedback_with_limits(
     feedback: &ClassicalFeedback,
     limits: &ClassicalFeedbackValidationLimits,
@@ -1251,9 +1227,11 @@ pub fn validate_classical_feedback_with_limits(
 /// Validates that an operation sequence contains no duplicates.
 ///
 /// The sequence may be arbitrarily large subject to available memory.
-pub fn validate_unique_operations(
-    operations: &[OperationId],
-) -> ClassicalFeedbackResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] in these cases: an arithmetic operation required by validation overflowed; an operation reference occurs more than once; or when `position` fails.
+pub fn validate_unique_operations(operations: &[OperationId]) -> ClassicalFeedbackResult<()> {
     let mut seen = BTreeSet::new();
 
     for (index, operation) in operations.iter().copied().enumerate() {
@@ -1261,20 +1239,15 @@ pub fn validate_unique_operations(
             let first_index = operations
                 .iter()
                 .position(|candidate| *candidate == operation)
-                .ok_or(
-                    ClassicalFeedbackError::ArithmeticOverflow {
-                        calculation:
-                            "operation duplicate lookup",
-                    },
-                )?;
+                .ok_or(ClassicalFeedbackError::ArithmeticOverflow {
+                    calculation: "operation duplicate lookup",
+                })?;
 
-            return Err(
-                ClassicalFeedbackError::DuplicateOperation {
-                    operation,
-                    first_index,
-                    duplicate_index: index,
-                },
-            );
+            return Err(ClassicalFeedbackError::DuplicateOperation {
+                operation,
+                first_index,
+                duplicate_index: index,
+            });
         }
     }
 
@@ -1283,6 +1256,10 @@ pub fn validate_unique_operations(
 
 /// Validates a prospective extension to an existing operation sequence
 /// without mutating either sequence.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalFeedbackError`] in these cases: an arithmetic operation required by validation overflowed; an operation reference occurs more than once; or when `position` fails.
 pub fn validate_operation_sequence(
     existing: &[OperationId],
     incoming: &[OperationId],
@@ -1294,20 +1271,15 @@ pub fn validate_operation_sequence(
             let first_index = existing
                 .iter()
                 .position(|candidate| *candidate == operation)
-                .ok_or(
-                    ClassicalFeedbackError::ArithmeticOverflow {
-                        calculation:
-                            "existing operation duplicate lookup",
-                    },
-                )?;
+                .ok_or(ClassicalFeedbackError::ArithmeticOverflow {
+                    calculation: "existing operation duplicate lookup",
+                })?;
 
-            return Err(
-                ClassicalFeedbackError::DuplicateOperation {
-                    operation,
-                    first_index,
-                    duplicate_index: index,
-                },
-            );
+            return Err(ClassicalFeedbackError::DuplicateOperation {
+                operation,
+                first_index,
+                duplicate_index: index,
+            });
         }
     }
 
@@ -1315,14 +1287,12 @@ pub fn validate_operation_sequence(
 
     for (offset, operation) in incoming.iter().copied().enumerate() {
         if !seen.insert(operation) {
-            let duplicate_index = base_len
-                .checked_add(offset)
-                .ok_or(
-                    ClassicalFeedbackError::ArithmeticOverflow {
-                        calculation:
-                            "operation extension index",
-                    },
-                )?;
+            let duplicate_index =
+                base_len
+                    .checked_add(offset)
+                    .ok_or(ClassicalFeedbackError::ArithmeticOverflow {
+                        calculation: "operation extension index",
+                    })?;
 
             let first_index = existing
                 .iter()
@@ -1331,19 +1301,15 @@ pub fn validate_operation_sequence(
                     incoming
                         .iter()
                         .position(|candidate| *candidate == operation)
-                        .map(|position| {
-                            base_len.saturating_add(position)
-                        })
+                        .map(|position| base_len.saturating_add(position))
                 })
                 .unwrap_or(duplicate_index);
 
-            return Err(
-                ClassicalFeedbackError::DuplicateOperation {
-                    operation,
-                    first_index,
-                    duplicate_index,
-                },
-            );
+            return Err(ClassicalFeedbackError::DuplicateOperation {
+                operation,
+                first_index,
+                duplicate_index,
+            });
         }
     }
 
@@ -1354,24 +1320,18 @@ pub fn validate_operation_sequence(
 // Dependency derivation
 // =============================================================================
 
-fn derive_dependencies(
-    predicate: &ClassicalPredicate,
-) -> Vec<FeedbackDependency> {
+fn derive_dependencies(predicate: &ClassicalPredicate) -> Vec<FeedbackDependency> {
     let mut dependencies = BTreeSet::new();
 
     for bit in predicate.referenced_classical_bits() {
-        dependencies.insert(
-            FeedbackDependency::ClassicalBit(bit),
-        );
+        dependencies.insert(FeedbackDependency::ClassicalBit(bit));
     }
 
     let mut values = BTreeSet::new();
     collect_value_ids(predicate, &mut values);
 
     for value in values {
-        dependencies.insert(
-            FeedbackDependency::Value(value),
-        );
+        dependencies.insert(FeedbackDependency::Value(value));
     }
 
     dependencies.into_iter().collect()
@@ -1383,37 +1343,27 @@ fn validate_dependencies(
 ) -> ClassicalFeedbackResult<()> {
     let mut seen = BTreeSet::new();
 
-    let referenced_bits =
-        predicate.referenced_classical_bits();
+    let referenced_bits = predicate.referenced_classical_bits();
 
-    let referenced_values =
-        collect_value_id_set(predicate);
+    let referenced_values = collect_value_id_set(predicate);
 
     for dependency in dependencies {
         if !seen.insert(*dependency) {
-            return Err(
-                ClassicalFeedbackError::DuplicateDependency {
-                    dependency: *dependency,
-                },
-            );
+            return Err(ClassicalFeedbackError::DuplicateDependency {
+                dependency: *dependency,
+            });
         }
 
         let used = match dependency {
-            FeedbackDependency::ClassicalBit(bit) => {
-                referenced_bits.contains(bit)
-            }
+            FeedbackDependency::ClassicalBit(bit) => referenced_bits.contains(bit),
 
-            FeedbackDependency::Value(value) => {
-                referenced_values.contains(value)
-            }
+            FeedbackDependency::Value(value) => referenced_values.contains(value),
         };
 
         if !used {
-            return Err(
-                ClassicalFeedbackError::UnusedDependency {
-                    dependency: *dependency,
-                },
-            );
+            return Err(ClassicalFeedbackError::UnusedDependency {
+                dependency: *dependency,
+            });
         }
     }
 
@@ -1424,27 +1374,17 @@ fn validate_dependencies(
 // Predicate value-reference traversal
 // =============================================================================
 
-fn collect_value_id_set(
-    predicate: &ClassicalPredicate,
-) -> BTreeSet<ValueId> {
+fn collect_value_id_set(predicate: &ClassicalPredicate) -> BTreeSet<ValueId> {
     let mut values = BTreeSet::new();
     collect_value_ids(predicate, &mut values);
     values
 }
 
-fn collect_value_ids(
-    predicate: &ClassicalPredicate,
-    values: &mut BTreeSet<ValueId>,
-) {
+fn collect_value_ids(predicate: &ClassicalPredicate, values: &mut BTreeSet<ValueId>) {
     match predicate {
-        ClassicalPredicate::Constant(_)
-        | ClassicalPredicate::Bit(_) => {}
+        ClassicalPredicate::Constant(_) | ClassicalPredicate::Bit(_) => {}
 
-        ClassicalPredicate::Compare {
-            left,
-            right,
-            ..
-        } => {
+        ClassicalPredicate::Compare { left, right, .. } => {
             collect_operand_value_id(left, values);
             collect_operand_value_id(right, values);
         }
@@ -1473,10 +1413,7 @@ fn collect_value_ids(
             collect_value_ids(consequent, values);
         }
 
-        ClassicalPredicate::InSet {
-            value,
-            candidates,
-        } => {
+        ClassicalPredicate::InSet { value, candidates } => {
             collect_operand_value_id(value, values);
 
             for candidate in candidates {
@@ -1515,17 +1452,10 @@ mod tests {
 
     #[test]
     fn creates_feedback_from_classical_bit() {
-        let feedback =
-            ClassicalFeedback::from_classical_bit(
-                bit(0),
-                operation(1),
-            )
+        let feedback = ClassicalFeedback::from_classical_bit(bit(0), operation(1))
             .expect("feedback should be valid");
 
-        assert_eq!(
-            feedback.operation_count(),
-            1
-        );
+        assert_eq!(feedback.operation_count(), 1);
 
         assert!(feedback.references_classical_bit(bit(0)));
         assert!(feedback.executes_on_true());
@@ -1533,12 +1463,7 @@ mod tests {
 
     #[test]
     fn explicit_false_polarity_is_preserved() {
-        let feedback =
-            ClassicalFeedback::from_classical_bit_value(
-                bit(3),
-                false,
-                operation(9),
-            )
+        let feedback = ClassicalFeedback::from_classical_bit_value(bit(3), false, operation(9))
             .expect("feedback should be valid");
 
         assert!(feedback.references_classical_bit(bit(3)));
@@ -1547,13 +1472,12 @@ mod tests {
 
     #[test]
     fn false_execution_policy_is_distinct_from_predicate_inversion() {
-        let feedback =
-            ClassicalFeedback::with_policy(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-                FeedbackExecutionPolicy::ExecuteIfFalse,
-            )
-            .expect("feedback should be valid");
+        let feedback = ClassicalFeedback::with_policy(
+            ClassicalPredicate::bit(bit(0)),
+            vec![operation(1)],
+            FeedbackExecutionPolicy::ExecuteIfFalse,
+        )
+        .expect("feedback should be valid");
 
         assert!(feedback.executes_on_false());
         assert!(!feedback.executes_on_true());
@@ -1561,120 +1485,77 @@ mod tests {
 
     #[test]
     fn duplicate_operations_are_rejected() {
-        let result =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1), operation(1)],
-            );
+        let result = ClassicalFeedback::new(
+            ClassicalPredicate::bit(bit(0)),
+            vec![operation(1), operation(1)],
+        );
 
         assert!(matches!(
             result,
-            Err(
-                ClassicalFeedbackError::DuplicateOperation {
-                    ..
-                }
-            )
+            Err(ClassicalFeedbackError::DuplicateOperation { .. })
         ));
     }
 
     #[test]
     fn empty_operation_list_is_rejected() {
-        let result =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                Vec::new(),
-            );
+        let result = ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), Vec::new());
 
         assert!(matches!(
             result,
-            Err(
-                ClassicalFeedbackError::EmptyOperations
-            )
+            Err(ClassicalFeedbackError::EmptyOperations)
         ));
     }
 
     #[test]
     fn add_operation_is_atomic_on_duplicate() {
         let mut feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-            )
-            .expect("feedback should be valid");
+            ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), vec![operation(1)])
+                .expect("feedback should be valid");
 
-        let result =
-            feedback.add_operation(operation(1));
+        let result = feedback.add_operation(operation(1));
 
         assert!(result.is_err());
-        assert_eq!(
-            feedback.operations(),
-            &[operation(1)]
-        );
+        assert_eq!(feedback.operations(), &[operation(1)]);
     }
 
     #[test]
     fn extend_operations_is_atomic() {
         let mut feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-            )
-            .expect("feedback should be valid");
+            ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), vec![operation(1)])
+                .expect("feedback should be valid");
 
-        let result =
-            feedback.extend_operations([
-                operation(2),
-                operation(1),
-                operation(3),
-            ]);
+        let result = feedback.extend_operations([operation(2), operation(1), operation(3)]);
 
         assert!(result.is_err());
 
-        assert_eq!(
-            feedback.operations(),
-            &[operation(1)]
-        );
+        assert_eq!(feedback.operations(), &[operation(1)]);
     }
 
     #[test]
     fn removing_last_operation_is_rejected() {
         let mut feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-            )
-            .expect("feedback should be valid");
+            ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), vec![operation(1)])
+                .expect("feedback should be valid");
 
-        let result =
-            feedback.remove_operation(operation(1));
+        let result = feedback.remove_operation(operation(1));
 
         assert!(matches!(
             result,
-            Err(
-                ClassicalFeedbackError::EmptyOperations
-            )
+            Err(ClassicalFeedbackError::EmptyOperations)
         ));
 
-        assert_eq!(
-            feedback.operations(),
-            &[operation(1)]
-        );
+        assert_eq!(feedback.operations(), &[operation(1)]);
     }
 
     #[test]
     fn dependency_metadata_is_derived_from_predicate() {
-        let predicate =
-            ClassicalPredicate::and(vec![
-                ClassicalPredicate::bit(bit(0)),
-                ClassicalPredicate::bit(bit(4)),
-            ])
-            .expect("predicate should be valid");
+        let predicate = ClassicalPredicate::and(vec![
+            ClassicalPredicate::bit(bit(0)),
+            ClassicalPredicate::bit(bit(4)),
+        ])
+        .expect("predicate should be valid");
 
-        let feedback =
-            ClassicalFeedback::new(
-                predicate,
-                vec![operation(10)],
-            )
+        let feedback = ClassicalFeedback::new(predicate, vec![operation(10)])
             .expect("feedback should be valid");
 
         assert_eq!(
@@ -1688,103 +1569,65 @@ mod tests {
 
     #[test]
     fn value_dependencies_are_exposed() {
-        let value =
-            ValueId::new(42);
+        let value = ValueId::new(42);
 
-        let predicate =
-            ClassicalPredicate::equal(
-                super::super::super::classical::predicate::PredicateOperand::value(value),
-                super::super::super::classical::predicate::PredicateOperand::unsigned(1),
-            )
-            .expect("predicate should be valid");
+        let predicate = ClassicalPredicate::equal(
+            super::super::super::classical::predicate::PredicateOperand::value(value),
+            super::super::super::classical::predicate::PredicateOperand::unsigned(1),
+        )
+        .expect("predicate should be valid");
 
-        let feedback =
-            ClassicalFeedback::new(
-                predicate,
-                vec![operation(7)],
-            )
+        let feedback = ClassicalFeedback::new(predicate, vec![operation(7)])
             .expect("feedback should be valid");
 
         assert!(feedback.contains_value_dependency());
-        assert!(
-            feedback
-                .referenced_values()
-                .contains(&value)
-        );
+        assert!(feedback.referenced_values().contains(&value));
     }
 
     #[test]
     fn explicit_unused_dependency_is_rejected() {
-        let result =
-            ClassicalFeedback::with_dependencies(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-                FeedbackExecutionPolicy::ExecuteIfTrue,
-                vec![
-                    FeedbackDependency::ClassicalBit(bit(1)),
-                ],
-            );
+        let result = ClassicalFeedback::with_dependencies(
+            ClassicalPredicate::bit(bit(0)),
+            vec![operation(1)],
+            FeedbackExecutionPolicy::ExecuteIfTrue,
+            vec![FeedbackDependency::ClassicalBit(bit(1))],
+        );
 
         assert!(matches!(
             result,
-            Err(
-                ClassicalFeedbackError::UnusedDependency {
-                    ..
-                }
-            )
+            Err(ClassicalFeedbackError::UnusedDependency { .. })
         ));
     }
 
     #[test]
     fn validation_limit_is_policy_not_architecture() {
-        let feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![
-                    operation(1),
-                    operation(2),
-                ],
-            )
-            .expect("feedback should be valid");
+        let feedback = ClassicalFeedback::new(
+            ClassicalPredicate::bit(bit(0)),
+            vec![operation(1), operation(2)],
+        )
+        .expect("feedback should be valid");
 
-        assert!(
-            feedback
-                .validate_with_limits(
-                    &ClassicalFeedbackValidationLimits::with_max_operations(2)
-                )
-                .is_ok()
-        );
+        assert!(feedback
+            .validate_with_limits(&ClassicalFeedbackValidationLimits::with_max_operations(2))
+            .is_ok());
 
-        assert!(
-            feedback
-                .validate_with_limits(
-                    &ClassicalFeedbackValidationLimits::with_max_operations(1)
-                )
-                .is_err()
-        );
+        assert!(feedback
+            .validate_with_limits(&ClassicalFeedbackValidationLimits::with_max_operations(1))
+            .is_err());
 
-        assert!(
-            feedback
-                .validate_with_limits(
-                    &ClassicalFeedbackValidationLimits::unrestricted()
-                )
-                .is_ok()
-        );
+        assert!(feedback
+            .validate_with_limits(&ClassicalFeedbackValidationLimits::unrestricted())
+            .is_ok());
     }
 
     #[test]
     fn condition_replacement_rebuilds_dependencies() {
         let mut feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-            )
-            .expect("feedback should be valid");
+            ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), vec![operation(1)])
+                .expect("feedback should be valid");
 
         feedback
-            .set_condition(
-                ClassicalPredicate::bit(bit(8)),
-            )
+            .set_condition(ClassicalPredicate::bit(bit(8)))
             .expect("condition replacement should succeed");
 
         assert!(!feedback.references_classical_bit(bit(0)));
@@ -1792,42 +1635,27 @@ mod tests {
 
         assert_eq!(
             feedback.dependencies(),
-            &[
-                FeedbackDependency::ClassicalBit(bit(8))
-            ]
+            &[FeedbackDependency::ClassicalBit(bit(8))]
         );
     }
 
     #[test]
     fn operation_order_is_preserved() {
-        let feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![
-                    operation(7),
-                    operation(2),
-                    operation(9),
-                ],
-            )
-            .expect("feedback should be valid");
+        let feedback = ClassicalFeedback::new(
+            ClassicalPredicate::bit(bit(0)),
+            vec![operation(7), operation(2), operation(9)],
+        )
+        .expect("feedback should be valid");
 
         assert_eq!(
             feedback.operations(),
-            &[
-                operation(7),
-                operation(2),
-                operation(9),
-            ]
+            &[operation(7), operation(2), operation(9),]
         );
     }
 
     #[test]
     fn structurally_valid_feedback_reports_true() {
-        let feedback =
-            ClassicalFeedback::new(
-                ClassicalPredicate::bit(bit(0)),
-                vec![operation(1)],
-            )
+        let feedback = ClassicalFeedback::new(ClassicalPredicate::bit(bit(0)), vec![operation(1)])
             .expect("feedback should be valid");
 
         assert!(feedback.is_structurally_valid());

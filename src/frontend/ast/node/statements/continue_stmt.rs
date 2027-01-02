@@ -455,10 +455,7 @@ impl ContinueStatement {
     ///
     /// Returns [`ContinueStatementError::InvalidNodeKind`] if `node` is not
     /// classified as `CoreNodeKind::ContinueStatement`.
-    pub fn new(
-        node: Node,
-        label: Option<NodeId>,
-    ) -> ContinueStatementResult<Self> {
+    pub fn new(node: Node, label: Option<NodeId>) -> ContinueStatementResult<Self> {
         let expected = NodeKind::core(CoreNodeKind::ContinueStatement);
 
         if node.kind() != &expected {
@@ -473,7 +470,10 @@ impl ContinueStatement {
     /// Constructs an unlabeled continue statement.
     ///
     /// This is the canonical constructor for the current Zamani grammar.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`None`] when a structural invariant does not hold.
     pub fn unlabeled(node: Node) -> ContinueStatementResult<Self> {
         Self::new(node, None)
     }
@@ -498,7 +498,7 @@ impl ContinueStatement {
     /// Returns the previous label.
     ///
     /// This operation does not perform semantic label resolution.
-    pub fn replace_label(&mut self, label: Option<NodeId>) -> Option<NodeId> {
+    pub const fn replace_label(&mut self, label: Option<NodeId>) -> Option<NodeId> {
         core::mem::replace(&mut self.label, label)
     }
 
@@ -513,7 +513,7 @@ impl ContinueStatement {
     /// Only common node metadata can be modified through [`Node`]'s public
     /// mutation API; semantic information is not stored here.
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -569,6 +569,10 @@ impl ContinueStatement {
     /// lexically contained by a loop.
     ///
     /// Those checks require the complete AST graph and semantic context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinueStatementError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> ContinueStatementResult<()> {
         let expected = NodeKind::core(CoreNodeKind::ContinueStatement);
 
@@ -603,9 +607,8 @@ impl AstNode for ContinueStatement {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::metadata::NodeMetadata;
-    use crate::frontend::ast::node::source::Span;
     use crate::frontend::ast::node::node_id::NodeId;
+    use crate::frontend::ast::node::source::Span;
 
     fn test_node() -> Node {
         Node::without_metadata(
@@ -617,8 +620,7 @@ mod tests {
 
     #[test]
     fn constructs_unlabeled_continue() {
-        let statement =
-            ContinueStatement::unlabeled(test_node()).expect("valid continue node");
+        let statement = ContinueStatement::unlabeled(test_node()).expect("valid continue node");
 
         assert_eq!(
             statement.kind(),
@@ -634,16 +636,12 @@ mod tests {
         let label = NodeId::new(2).expect("non-zero node ID");
 
         let statement =
-            ContinueStatement::new(test_node(), Some(label))
-                .expect("valid continue node");
+            ContinueStatement::new(test_node(), Some(label)).expect("valid continue node");
 
         assert_eq!(statement.label(), Some(label));
         assert!(statement.is_labeled());
         assert_eq!(statement.child_count(), 1);
-        assert_eq!(
-            statement.children().collect::<Vec<_>>(),
-            vec![label]
-        );
+        assert_eq!(statement.children().collect::<Vec<_>>(), vec![label]);
     }
 
     #[test]
@@ -664,8 +662,7 @@ mod tests {
 
     #[test]
     fn validation_accepts_canonical_kind() {
-        let statement =
-            ContinueStatement::unlabeled(test_node()).expect("valid continue node");
+        let statement = ContinueStatement::unlabeled(test_node()).expect("valid continue node");
 
         statement
             .validate_structure()
@@ -674,8 +671,7 @@ mod tests {
 
     #[test]
     fn validation_rejects_mutated_node_kind() {
-        let mut statement =
-            ContinueStatement::unlabeled(test_node()).expect("valid continue node");
+        let mut statement = ContinueStatement::unlabeled(test_node()).expect("valid continue node");
 
         statement
             .node_mut()
@@ -692,13 +688,9 @@ mod tests {
         let label = NodeId::new(9).expect("non-zero node ID");
 
         let statement =
-            ContinueStatement::new(test_node(), Some(label))
-                .expect("valid continue node");
+            ContinueStatement::new(test_node(), Some(label)).expect("valid continue node");
 
-        assert_eq!(
-            statement.child_node_ids(),
-            vec![label]
-        );
+        assert_eq!(statement.child_node_ids(), vec![label]);
     }
 
     #[test]
@@ -707,15 +699,11 @@ mod tests {
         let label_b = NodeId::new(3).expect("non-zero node ID");
 
         let mut statement =
-            ContinueStatement::new(test_node(), Some(label_a))
-                .expect("valid continue node");
+            ContinueStatement::new(test_node(), Some(label_a)).expect("valid continue node");
 
         let node_id_before = statement.id();
 
-        assert_eq!(
-            statement.replace_label(Some(label_b)),
-            Some(label_a)
-        );
+        assert_eq!(statement.replace_label(Some(label_b)), Some(label_a));
         assert_eq!(statement.label(), Some(label_b));
         assert_eq!(statement.id(), node_id_before);
     }
@@ -725,11 +713,9 @@ mod tests {
         let label = NodeId::new(2).expect("non-zero node ID");
 
         let statement =
-            ContinueStatement::new(test_node(), Some(label))
-                .expect("valid continue node");
+            ContinueStatement::new(test_node(), Some(label)).expect("valid continue node");
 
-        let encoded =
-            serde_json::to_string(&statement).expect("serialize continue statement");
+        let encoded = serde_json::to_string(&statement).expect("serialize continue statement");
 
         let decoded: ContinueStatement =
             serde_json::from_str(&encoded).expect("deserialize continue statement");
@@ -749,8 +735,7 @@ mod tests {
 
     #[test]
     fn node_identity_is_not_changed_by_clone() {
-        let statement =
-            ContinueStatement::unlabeled(test_node()).expect("valid continue node");
+        let statement = ContinueStatement::unlabeled(test_node()).expect("valid continue node");
 
         let clone = statement.clone();
 

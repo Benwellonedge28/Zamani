@@ -294,11 +294,7 @@ pub struct PatternParseError {
 
 impl fmt::Display for PatternParseError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} at token {}",
-            self.message, self.token_index
-        )
+        write!(f, "{} at token {}", self.message, self.token_index)
     }
 }
 
@@ -315,8 +311,8 @@ impl std::error::Error for PatternParseError {}
 ///
 /// Returns an error for invalid syntax, unexpected trailing tokens, or an
 /// exhausted nesting budget.
-pub fn parse_pattern<'src>(
-    tokens: &[Token<'src>],
+pub fn parse_pattern(
+    tokens: &[Token<'_>],
     config: PatternParserConfig,
 ) -> Result<PatternSyntax, PatternParseError> {
     validate_config(config)?;
@@ -355,8 +351,8 @@ pub fn parse_pattern<'src>(
 ///
 /// Returns an error for malformed syntax, an invalid start index, or an
 /// exhausted nesting budget.
-pub fn parse_pattern_prefix<'src>(
-    tokens: &[Token<'src>],
+pub fn parse_pattern_prefix(
+    tokens: &[Token<'_>],
     start: usize,
     config: PatternParserConfig,
 ) -> Result<(PatternSyntax, usize), PatternParseError> {
@@ -382,9 +378,7 @@ pub fn parse_pattern_prefix<'src>(
     Ok((pattern, parser.position))
 }
 
-fn validate_config(
-    config: PatternParserConfig,
-) -> Result<(), PatternParseError> {
+fn validate_config(config: PatternParserConfig) -> Result<(), PatternParseError> {
     if config.max_nesting == 0 {
         return Err(PatternParseError {
             kind: PatternParseErrorKind::InvalidConfiguration,
@@ -403,10 +397,8 @@ struct PatternParser<'tokens, 'src> {
     config: PatternParserConfig,
 }
 
-impl<'tokens, 'src> PatternParser<'tokens, 'src> {
-    fn parse_nested(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+impl PatternParser<'_, '_> {
+    fn parse_nested(&mut self) -> Result<PatternSyntax, PatternParseError> {
         if self.depth >= self.config.max_nesting {
             return Err(self.error(
                 PatternParseErrorKind::NestingLimitExceeded,
@@ -421,9 +413,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     /// Lowest-precedence pattern operator: `|`.
-    fn parse_or_pattern(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_or_pattern(&mut self) -> Result<PatternSyntax, PatternParseError> {
         self.skip_trivia();
         let first = self.parse_range_pattern()?;
         let start = first.tokens.start;
@@ -471,9 +461,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     ///
     /// Endpoints are parsed as pattern atoms to prevent a range from
     /// accidentally consuming an enclosing OR alternative.
-    fn parse_range_pattern(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_range_pattern(&mut self) -> Result<PatternSyntax, PatternParseError> {
         self.skip_trivia();
 
         let start_index = self.position;
@@ -486,13 +474,12 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         self.skip_trivia();
 
         if !self.at_lexeme("..") && !self.at_lexeme("..=") {
-            return match lower {
-                Some(pattern) => Ok(pattern),
-                None => Err(self.error(
+            return lower.ok_or_else(|| {
+                self.error(
                     PatternParseErrorKind::InvalidRange,
                     "expected a range endpoint or pattern",
-                )),
-            };
+                )
+            });
         }
 
         let inclusive = self.at_lexeme("..=");
@@ -515,17 +502,13 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
             return Err(PatternParseError {
                 kind: PatternParseErrorKind::InvalidRange,
                 token_index: start_index,
-                message: "an unbounded range requires a grammar-approved context"
-                    .into(),
+                message: "an unbounded range requires a grammar-approved context".into(),
             });
         }
 
         let end = upper
             .as_ref()
-            .map_or_else(
-                || self.position,
-                |pattern| pattern.tokens.end,
-            );
+            .map_or_else(|| self.position, |pattern| pattern.tokens.end);
 
         Ok(PatternSyntax {
             kind: PatternSyntaxKind::Range {
@@ -538,9 +521,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     /// Parse an atom with optional type annotation.
-    fn parse_typed_atom(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_typed_atom(&mut self) -> Result<PatternSyntax, PatternParseError> {
         let mut pattern = self.parse_binding_pattern()?;
         self.skip_trivia();
 
@@ -553,7 +534,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         self.skip_trivia();
 
         let type_start = self.position;
-        let type_end = self.scan_type_annotation_end()?;
+        let type_end = self.scan_type_annotation_end();
 
         if type_end == type_start {
             return Err(PatternParseError {
@@ -581,9 +562,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
 
     /// Scan a type annotation without pretending to implement the type
     /// grammar here. The canonical type parser remains the authority.
-    fn scan_type_annotation_end(
-        &self,
-    ) -> Result<usize, PatternParseError> {
+    fn scan_type_annotation_end(&self) -> usize {
         let mut index = self.position;
         let mut round = 0usize;
         let mut square = 0usize;
@@ -615,28 +594,27 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
             match text {
                 "(" => round = round.saturating_add(1),
                 ")" if round > 0 => round -= 1,
-                ")" => break,
                 "[" => square = square.saturating_add(1),
                 "]" if square > 0 => square -= 1,
-                "]" => break,
                 "<" => angle = angle.saturating_add(1),
                 ">" if angle > 0 => angle -= 1,
+                // `>>` closes two levels of nested type arguments.
+                ">>" if angle > 0 => angle = angle.saturating_sub(2),
                 "{" => curly = curly.saturating_add(1),
                 "}" if curly > 0 => curly -= 1,
-                "}" => break,
+                // An unmatched closer ends the annotation.
+                ")" | "]" | "}" => break,
                 _ => {}
             }
 
             index += 1;
         }
 
-        Ok(index)
+        index
     }
 
     /// Parse `name @ pattern`.
-    fn parse_binding_pattern(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_binding_pattern(&mut self) -> Result<PatternSyntax, PatternParseError> {
         let left = self.parse_atom()?;
         self.skip_trivia();
 
@@ -644,14 +622,11 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
             return Ok(left);
         }
 
-        let name = match left.kind {
-            PatternSyntaxKind::Identifier { name } => name,
-            _ => {
-                return Err(self.error(
-                    PatternParseErrorKind::InvalidPattern,
-                    "the left side of '@' must be an identifier",
-                ));
-            }
+        let PatternSyntaxKind::Identifier { name } = left.kind else {
+            return Err(self.error(
+                PatternParseErrorKind::InvalidPattern,
+                "the left side of '@' must be an identifier",
+            ));
         };
 
         let start = left.tokens.start;
@@ -670,16 +645,11 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         })
     }
 
-    fn parse_atom(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_atom(&mut self) -> Result<PatternSyntax, PatternParseError> {
         self.skip_trivia();
 
         if self.at_eof() {
-            return Err(self.error(
-                PatternParseErrorKind::UnexpectedEnd,
-                "expected a pattern",
-            ));
+            return Err(self.error(PatternParseErrorKind::UnexpectedEnd, "expected a pattern"));
         }
 
         let start = self.position;
@@ -757,9 +727,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         ))
     }
 
-    fn parse_identifier_pattern(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_identifier_pattern(&mut self) -> Result<PatternSyntax, PatternParseError> {
         let start = self.position;
         let mut path = vec![self.current_lexeme().to_owned()];
         self.advance();
@@ -807,9 +775,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         })
     }
 
-    fn parse_parenthesized_or_tuple(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_parenthesized_or_tuple(&mut self) -> Result<PatternSyntax, PatternParseError> {
         let start = self.position;
         self.expect_lexeme("(", "expected '('")?;
         self.skip_trivia();
@@ -856,9 +822,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         })
     }
 
-    fn parse_sequence(
-        &mut self,
-    ) -> Result<PatternSyntax, PatternParseError> {
+    fn parse_sequence(&mut self) -> Result<PatternSyntax, PatternParseError> {
         let start = self.position;
         self.expect_lexeme("[", "expected '['")?;
         self.skip_trivia();
@@ -981,9 +945,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
                 self.parse_nested()?
             } else {
                 PatternSyntax {
-                    kind: PatternSyntaxKind::Identifier {
-                        name: name.clone(),
-                    },
+                    kind: PatternSyntaxKind::Identifier { name: name.clone() },
                     tokens: TokenRange::new(field_start, self.position),
                 }
             };
@@ -1071,16 +1033,13 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     fn skip_trivia(&mut self) {
-        while self.position < self.tokens.len()
-            && self.tokens[self.position].kind().is_trivia()
-        {
+        while self.position < self.tokens.len() && self.tokens[self.position].kind().is_trivia() {
             self.position += 1;
         }
     }
 
     fn at_eof(&self) -> bool {
-        self.position >= self.tokens.len()
-            || self.tokens[self.position].kind() == TokenKind::Eof
+        self.position >= self.tokens.len() || self.tokens[self.position].kind() == TokenKind::Eof
     }
 
     fn current_kind(&self) -> Option<TokenKind> {
@@ -1088,10 +1047,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     fn current_lexeme(&self) -> &str {
-        self.tokens
-            .get(self.position)
-            .map(Token::lexeme)
-            .unwrap_or("")
+        self.tokens.get(self.position).map_or("", Token::lexeme)
     }
 
     fn at_lexeme(&self, expected: &str) -> bool {
@@ -1099,8 +1055,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
     }
 
     fn at_identifier_text(&self, expected: &str) -> bool {
-        self.current_kind() == Some(TokenKind::Identifier)
-            && self.current_lexeme() == expected
+        self.current_kind() == Some(TokenKind::Identifier) && self.current_lexeme() == expected
     }
 
     fn advance(&mut self) {
@@ -1124,11 +1079,7 @@ impl<'tokens, 'src> PatternParser<'tokens, 'src> {
         }
     }
 
-    fn error(
-        &self,
-        kind: PatternParseErrorKind,
-        message: impl Into<String>,
-    ) -> PatternParseError {
+    fn error(&self, kind: PatternParseErrorKind, message: impl Into<String>) -> PatternParseError {
         PatternParseError {
             kind,
             token_index: self.position,

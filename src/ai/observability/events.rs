@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -201,31 +200,13 @@ use core::fmt;
 use std::sync::{Arc, RwLock};
 
 use crate::ai::ids::{
-    AiAgentId,
-    AiArtifactId,
-    AiDatasetId,
-    AiDecisionId,
-    AiEvidenceId,
-    AiKnowledgeId,
-    AiModelId,
-    AiParameterId,
-    AiPipelineId,
-    AiTrainingRunId,
-    OperationId,
+    AiAgentId, AiArtifactId, AiDatasetId, AiDecisionId, AiEvidenceId, AiKnowledgeId, AiModelId,
+    AiParameterId, AiPipelineId, AiTrainingRunId, OperationId,
 };
 
 use crate::distributed::observability::events::{
-    DistributedEvent,
-    EventCategory,
-    EventContext,
-    EventError,
-    EventName,
-    EventOutcome,
-    EventResult,
-    EventSink as DistributedEventSink,
-    EventSubject,
-    EventTimestamp,
-    EventValue,
+    DistributedEvent, EventCategory, EventContext, EventError, EventName, EventOutcome,
+    EventResult, EventSink as DistributedEventSink, EventSubject, EventTimestamp, EventValue,
 };
 
 // ============================================================================
@@ -517,24 +498,15 @@ impl fmt::Display for AiEventError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidEventDomain { expected_prefix } => {
-                write!(
-                    f,
-                    "AI event name must begin with {expected_prefix}"
-                )
+                write!(f, "AI event name must begin with {expected_prefix}")
             }
 
-            Self::InvalidExtensionIdentity => {
-                f.write_str("invalid AI extension identity")
-            }
+            Self::InvalidExtensionIdentity => f.write_str("invalid AI extension identity"),
 
-            Self::InvalidAttributeName => {
-                f.write_str("invalid AI event attribute name")
-            }
+            Self::InvalidAttributeName => f.write_str("invalid AI event attribute name"),
 
             Self::SensitiveAttributeName => {
-                f.write_str(
-                    "potentially sensitive AI event attribute name rejected"
-                )
+                f.write_str("potentially sensitive AI event attribute name rejected")
             }
 
             Self::Distributed(error) => {
@@ -616,12 +588,8 @@ impl AiEvent {
         let name = name.into();
         let expected_prefix = domain.event_prefix();
 
-        if !name.starts_with(&expected_prefix)
-            || name.len() == expected_prefix.len()
-        {
-            return Err(AiEventError::InvalidEventDomain {
-                expected_prefix,
-            });
+        if !name.starts_with(&expected_prefix) || name.len() == expected_prefix.len() {
+            return Err(AiEventError::InvalidEventDomain { expected_prefix });
         }
 
         let name = EventName::new(name)?;
@@ -651,13 +619,7 @@ impl AiEvent {
         subject: AiEventSubject,
         outcome: EventOutcome,
     ) -> AiEventResult<Self> {
-        Self::new(
-            domain,
-            name,
-            EventTimestamp::now()?,
-            subject,
-            outcome,
-        )
+        Self::new(domain, name, EventTimestamp::now()?, subject, outcome)
     }
 
     /// Attach distributed correlation and causation context.
@@ -743,9 +705,9 @@ impl AiEvent {
 fn validate_identity(value: &str) -> AiEventResult<()> {
     if value.is_empty()
         || value.trim() != value
-        || value.chars().any(|character| {
-            character.is_control() || character.is_whitespace()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
     {
         return Err(AiEventError::InvalidExtensionIdentity);
     }
@@ -757,9 +719,9 @@ fn validate_attribute_name(value: &str) -> AiEventResult<()> {
     if value.is_empty()
         || value.trim() != value
         || !value.contains('.')
-        || value.chars().any(|character| {
-            character.is_control() || character.is_whitespace()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_control() || character.is_whitespace())
     {
         return Err(AiEventError::InvalidAttributeName);
     }
@@ -781,10 +743,10 @@ fn validate_attribute_name(value: &str) -> AiEventResult<()> {
         "raw_output",
     ];
 
-    if sensitive_names.iter().any(|sensitive| {
-        normalized == *sensitive
-            || normalized.ends_with(&format!(".{sensitive}"))
-    }) {
+    if sensitive_names
+        .iter()
+        .any(|sensitive| normalized == *sensitive || normalized.ends_with(&format!(".{sensitive}")))
+    {
         return Err(AiEventError::SensitiveAttributeName);
     }
 
@@ -880,10 +842,7 @@ impl CompositeAiEventSink {
     ///
     /// Cloned Arc ownership permits independent observer lifecycle
     /// management.
-    pub fn register(
-        &self,
-        observer: Arc<dyn AiEventSink>,
-    ) -> AiEventResult<()> {
+    pub fn register(&self, observer: Arc<dyn AiEventSink>) -> AiEventResult<()> {
         let mut observers = self
             .observers
             .write()
@@ -956,10 +915,7 @@ impl AiEventSink for CompositeAiEventSink {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use std::sync::Mutex;
 
@@ -1004,10 +960,7 @@ mod tests {
     }
 
     impl DistributedEventSink for DistributedRecordingSink {
-        fn emit(
-            &self,
-            event: &DistributedEvent,
-        ) -> EventResult<()> {
+        fn emit(&self, event: &DistributedEvent) -> EventResult<()> {
             self.names
                 .lock()
                 .map_err(|_| EventError::ObserverRegistryUnavailable)?
@@ -1057,10 +1010,7 @@ mod tests {
     fn event_subject_preserves_model_identity() {
         let event = sample_event();
 
-        assert_eq!(
-            event.subject(),
-            &AiEventSubject::Model(model_id())
-        );
+        assert_eq!(event.subject(), &AiEventSubject::Model(model_id()));
     }
 
     #[test]
@@ -1070,10 +1020,7 @@ mod tests {
 
         assert_eq!(distributed.category(), EventCategory::Domain);
         assert_eq!(distributed.name().as_str(), "ai.training.started");
-        assert_eq!(
-            distributed.outcome(),
-            EventOutcome::InProgress
-        );
+        assert_eq!(distributed.outcome(), EventOutcome::InProgress);
 
         assert!(matches!(
             distributed.subject(),
@@ -1087,10 +1034,7 @@ mod tests {
     #[test]
     fn accepts_structured_operational_attributes() {
         let event = sample_event()
-            .with_attribute(
-                "ai.training.epoch",
-                EventValue::Unsigned(10),
-            )
+            .with_attribute("ai.training.epoch", EventValue::Unsigned(10))
             .expect("valid operational attribute");
 
         assert_eq!(
@@ -1105,10 +1049,7 @@ mod tests {
     #[test]
     fn rejects_invalid_attribute_names() {
         assert!(matches!(
-            sample_event().with_attribute(
-                "invalid name",
-                EventValue::Boolean(true)
-            ),
+            sample_event().with_attribute("invalid name", EventValue::Boolean(true)),
             Err(AiEventError::InvalidAttributeName)
         ));
     }
@@ -1163,10 +1104,7 @@ mod tests {
             EventOutcome::Succeeded,
         );
 
-        assert!(matches!(
-            event,
-            Err(AiEventError::InvalidExtensionIdentity)
-        ));
+        assert!(matches!(event, Err(AiEventError::InvalidExtensionIdentity)));
     }
 
     #[test]
@@ -1189,9 +1127,7 @@ mod tests {
             .register(counter.clone())
             .expect("observer registration");
 
-        composite
-            .emit_all(&sample_event())
-            .expect("event delivery");
+        composite.emit_all(&sample_event()).expect("event delivery");
 
         assert_eq!(counter.count.load(Ordering::Relaxed), 1);
     }
@@ -1213,10 +1149,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AiEventError::ObserverFailures {
-                failures: 1,
-                ..
-            })
+            Err(AiEventError::ObserverFailures { failures: 1, .. })
         ));
 
         assert_eq!(counter.count.load(Ordering::Relaxed), 1);
@@ -1226,9 +1159,7 @@ mod tests {
     fn distributed_adapter_reuses_existing_event_sink() {
         let distributed = Arc::new(DistributedRecordingSink::default());
 
-        let adapter = DistributedEventSinkAdapter::new(
-            distributed.clone()
-        );
+        let adapter = DistributedEventSinkAdapter::new(distributed.clone());
 
         adapter
             .emit(&sample_event())
@@ -1236,10 +1167,7 @@ mod tests {
 
         let names = distributed.names.lock().unwrap();
 
-        assert_eq!(
-            names.as_slice(),
-            ["ai.training.started"]
-        );
+        assert_eq!(names.as_slice(), ["ai.training.started"]);
     }
 
     #[test]
@@ -1261,27 +1189,16 @@ mod tests {
     #[test]
     fn event_metadata_is_deterministic() {
         let first = sample_event()
-            .with_attribute(
-                "ai.training.z",
-                EventValue::Unsigned(2),
-            )
+            .with_attribute("ai.training.z", EventValue::Unsigned(2))
             .unwrap()
-            .with_attribute(
-                "ai.training.a",
-                EventValue::Unsigned(1),
-            )
+            .with_attribute("ai.training.a", EventValue::Unsigned(1))
             .unwrap();
 
-        let attributes = first
-            .as_distributed_event()
-            .attributes();
+        let attributes = first.as_distributed_event().attributes();
 
         let keys: Vec<_> = attributes.keys().map(String::as_str).collect();
 
-        assert_eq!(
-            keys,
-            ["ai.training.a", "ai.training.z"]
-        );
+        assert_eq!(keys, ["ai.training.a", "ai.training.z"]);
     }
 
     #[test]

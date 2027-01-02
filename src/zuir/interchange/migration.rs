@@ -103,6 +103,10 @@ impl MigrationDescriptor {
     ///
     /// Identical source and destination versions are rejected because an
     /// identity transformation does not need a registered migration step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: a descriptor violates the migration contract.
     pub fn new(
         format_id: FormatId,
         from_version: FormatVersion,
@@ -135,7 +139,7 @@ impl MigrationDescriptor {
 
     /// Format family to which this migration applies.
     #[must_use]
-    pub fn format_id(&self) -> &FormatId {
+    pub const fn format_id(&self) -> &FormatId {
         &self.format_id
     }
 
@@ -200,14 +204,14 @@ impl MigrationContext {
     /// A zero-step budget permits only an identity request, where source and
     /// destination versions are equal.
     #[must_use]
-    pub fn with_max_steps(mut self, max_steps: usize) -> Self {
+    pub const fn with_max_steps(mut self, max_steps: usize) -> Self {
         self.max_steps = Some(max_steps);
         self
     }
 
     /// Require all selected migration steps to declare deterministic output.
     #[must_use]
-    pub fn requiring_determinism(mut self, required: bool) -> Self {
+    pub const fn requiring_determinism(mut self, required: bool) -> Self {
         self.require_deterministic = required;
         self
     }
@@ -260,7 +264,11 @@ pub trait MigrationAdapter<T>: Send + Sync {
     /// Convert an artifact from the declared source version to the declared
     /// destination version.
     ///
-    /// The returned error is preserved as the source of MigrationError.
+    /// The returned error is preserved as the source of `MigrationError`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Box`] when the migration fails.
     fn migrate(
         &self,
         artifact: &T,
@@ -291,9 +299,7 @@ impl MigrationKey {
 #[non_exhaustive]
 pub enum MigrationError {
     /// A descriptor violates the migration contract.
-    InvalidDescriptor {
-        reason: String,
-    },
+    InvalidDescriptor { reason: String },
 
     /// A migration already exists for this exact format/version edge.
     DuplicateMigration {
@@ -335,9 +341,7 @@ pub enum MigrationError {
     ///
     /// This indicates an implementation or integration defect rather than
     /// malformed user input.
-    RegistryInvariantViolation {
-        reason: String,
-    },
+    RegistryInvariantViolation { reason: String },
 }
 
 impl fmt::Display for MigrationError {
@@ -437,7 +441,8 @@ impl<T> fmt::Debug for MigrationRegistry<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("MigrationRegistry")
             .field("registered_migration_count", &self.adapters.len())
-            .finish()
+            .field("source_version_count", &self.outgoing.len())
+            .finish_non_exhaustive()
     }
 }
 
@@ -464,6 +469,10 @@ impl<T> MigrationRegistry<T> {
     ///
     /// Duplicate format/source/destination triples are rejected. Registration
     /// order never replaces an existing adapter or influences path choice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] when registration conflicts with an existing entry.
     pub fn register<A>(&mut self, adapter: A) -> MigrationResult<()>
     where
         A: MigrationAdapter<T> + 'static,
@@ -472,6 +481,10 @@ impl<T> MigrationRegistry<T> {
     }
 
     /// Register an already shared migration adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: a descriptor violates the migration contract; a migration already exists for this exact format/version edge.
     pub fn register_shared(
         &mut self,
         adapter: Arc<dyn MigrationAdapter<T>>,
@@ -523,6 +536,10 @@ impl<T> MigrationRegistry<T> {
     ///
     /// If multiple shortest paths exist, returns `AmbiguousPath`.
     /// If `from_version == to_version`, returns an empty path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the shortest eligible path exceeds the caller's step budget; the registry's internal graph and adapter table became inconsistent; or when `resolve_path` fails.
     pub fn plan(
         &self,
         format_id: &FormatId,
@@ -571,6 +588,10 @@ impl<T> MigrationRegistry<T> {
     ///
     /// No migration is attempted when source and destination versions match.
     /// No cross-format conversion is inferred.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the registry's internal graph and adapter table became inconsistent; a registered migration adapter failed; or when `plan` or `migrate` fails.
     pub fn migrate(
         &self,
         format_id: &FormatId,
@@ -583,12 +604,7 @@ impl<T> MigrationRegistry<T> {
             return Ok(MigrationOutcome::Unchanged);
         }
 
-        let path = self.plan(
-            format_id,
-            from_version,
-            to_version,
-            context,
-        )?;
+        let path = self.plan(format_id, from_version, to_version, context)?;
 
         let mut current: Option<T> = None;
 
@@ -600,26 +616,23 @@ impl<T> MigrationRegistry<T> {
                 }
             })?;
 
-            let input = match current.as_ref() {
-                Some(intermediate) => intermediate,
-                None => artifact,
-            };
+            let input = current.as_ref().unwrap_or(artifact);
 
-            let next = adapter
-                .migrate(input, context)
-                .map_err(|source| MigrationError::AdapterFailed {
+            let next = adapter.migrate(input, context).map_err(|source| {
+                MigrationError::AdapterFailed {
                     descriptor: descriptor.clone(),
                     source,
-                })?;
+                }
+            })?;
 
             current = Some(next);
         }
 
-        current
-            .map(MigrationOutcome::Migrated)
-            .ok_or_else(|| MigrationError::RegistryInvariantViolation {
+        current.map(MigrationOutcome::Migrated).ok_or_else(|| {
+            MigrationError::RegistryInvariantViolation {
                 reason: "non-identity migration produced an empty path".to_owned(),
-            })
+            }
+        })
     }
 
     fn resolve_path(
@@ -631,8 +644,7 @@ impl<T> MigrationRegistry<T> {
     ) -> MigrationResult<Vec<MigrationKey>> {
         let mut distances: BTreeMap<FormatVersion, usize> = BTreeMap::new();
         let mut path_counts: BTreeMap<FormatVersion, u8> = BTreeMap::new();
-        let mut predecessor: BTreeMap<FormatVersion, MigrationKey> =
-            BTreeMap::new();
+        let mut predecessor: BTreeMap<FormatVersion, MigrationKey> = BTreeMap::new();
         let mut queue = VecDeque::new();
 
         distances.insert(from_version, 0);
@@ -640,11 +652,11 @@ impl<T> MigrationRegistry<T> {
         queue.push_back(from_version);
 
         while let Some(current_version) = queue.pop_front() {
-            let current_distance = *distances
-                .get(&current_version)
-                .ok_or_else(|| MigrationError::RegistryInvariantViolation {
+            let current_distance = *distances.get(&current_version).ok_or_else(|| {
+                MigrationError::RegistryInvariantViolation {
                     reason: "queued version has no recorded distance".to_owned(),
-                })?;
+                }
+            })?;
 
             if current_version == to_version {
                 // BFS guarantees that a shortest path has been found.
@@ -665,18 +677,16 @@ impl<T> MigrationRegistry<T> {
                     });
                 };
 
-                if deterministic_only
-                    && !adapter.descriptor().is_deterministic()
-                {
+                if deterministic_only && !adapter.descriptor().is_deterministic() {
                     continue;
                 }
 
                 let next_version = edge.to_version;
-                let next_distance = current_distance.checked_add(1).ok_or_else(
-                    || MigrationError::RegistryInvariantViolation {
+                let next_distance = current_distance.checked_add(1).ok_or_else(|| {
+                    MigrationError::RegistryInvariantViolation {
                         reason: "migration path length overflow".to_owned(),
-                    },
-                )?;
+                    }
+                })?;
 
                 match distances.get(&next_version).copied() {
                     None => {
@@ -689,10 +699,8 @@ impl<T> MigrationRegistry<T> {
                         queue.push_back(next_version);
                     }
                     Some(existing_distance) if existing_distance == next_distance => {
-                        let current_paths =
-                            *path_counts.get(&current_version).unwrap_or(&0);
-                        let existing_paths =
-                            *path_counts.get(&next_version).unwrap_or(&0);
+                        let current_paths = *path_counts.get(&current_version).unwrap_or(&0);
+                        let existing_paths = *path_counts.get(&next_version).unwrap_or(&0);
 
                         // Only uniqueness matters. Saturating at two avoids
                         // counting an unbounded number of equivalent routes.
@@ -766,11 +774,7 @@ mod tests {
     }
 
     impl AppendMigration {
-        fn new(
-            from: u64,
-            to: u64,
-            suffix: &'static str,
-        ) -> Self {
+        fn new(from: u64, to: u64, suffix: &'static str) -> Self {
             Self {
                 descriptor: MigrationDescriptor::new(
                     FormatId::new("zamani.zuir").expect("valid format ID"),
@@ -860,9 +864,7 @@ mod tests {
 
         assert_eq!(
             result,
-            MigrationOutcome::Migrated(
-                "artifact-two-three".to_owned()
-            )
+            MigrationOutcome::Migrated("artifact-two-three".to_owned())
         );
         assert_eq!(input, "artifact");
     }
@@ -878,10 +880,7 @@ mod tests {
             .register(AppendMigration::new(1, 2, "-b"))
             .expect_err("duplicate edge must fail");
 
-        assert!(matches!(
-            error,
-            MigrationError::DuplicateMigration { .. }
-        ));
+        assert!(matches!(error, MigrationError::DuplicateMigration { .. }));
     }
 
     #[test]
@@ -942,6 +941,10 @@ mod tests {
     }
 
     #[test]
+    #[expect(
+        clippy::items_after_statements,
+        reason = "the adapter type is local to this one test"
+    )]
     fn deterministic_policy_excludes_nondeterministic_steps() {
         let mut registry = MigrationRegistry::new();
         let descriptor = MigrationDescriptor::new(
@@ -1016,10 +1019,7 @@ mod tests {
             &MigrationContext::new(),
         );
 
-        assert!(matches!(
-            result,
-            Err(MigrationError::AdapterFailed { .. })
-        ));
+        assert!(matches!(result, Err(MigrationError::AdapterFailed { .. })));
         assert_eq!(input, "original");
     }
 
@@ -1030,8 +1030,7 @@ mod tests {
             .register(AppendMigration::new(1, 2, "-two"))
             .expect("register edge");
 
-        let other_format =
-            FormatId::new("org.example.other-ir").expect("valid format ID");
+        let other_format = FormatId::new("org.example.other-ir").expect("valid format ID");
 
         let error = registry
             .plan(

@@ -622,23 +622,13 @@ pub mod quera;
 /// implementation details.
 pub mod prelude {
     pub use super::generic::{
-        AdapterIdentity,
-        AdapterMetadata,
-        GenericAdapterError,
-        ProviderOperation,
-        ProviderTransport,
-        TransportMethod,
+        AdapterIdentity, AdapterMetadata, GenericAdapterError, ProviderOperation,
+        ProviderTransport, TransportMethod,
     };
 
     pub use super::super::backend_trait::{
-        BackendHealth,
-        BackendJob,
-        BackendJobId,
-        BackendJobState,
-        BackendJobStatus,
-        BackendProgram,
-        BackendQueueInfo,
-        QuantumBackendAdapter,
+        BackendHealth, BackendJob, BackendJobId, BackendJobState, BackendJobStatus, BackendProgram,
+        BackendQueueInfo, QuantumBackendAdapter,
     };
 }
 
@@ -653,12 +643,14 @@ pub const ADAPTERS_SCHEMA_VERSION: u16 = 1;
 
 /// Returns the canonical adapter subsystem identifier.
 #[inline]
+#[must_use]
 pub const fn subsystem_id() -> &'static str {
     ADAPTERS_SCHEMA_ID
 }
 
 /// Returns the current adapter subsystem schema version.
 #[inline]
+#[must_use]
 pub const fn schema_version() -> u16 {
     ADAPTERS_SCHEMA_VERSION
 }
@@ -669,6 +661,7 @@ pub const fn schema_version() -> u16 {
 ///
 /// Provider-specific availability still depends on compilation, configuration,
 /// credentials and the provider's current service state.
+#[must_use]
 pub fn is_builtin_adapter(adapter_id: &str) -> bool {
     matches!(
         adapter_id,
@@ -690,7 +683,8 @@ pub fn is_builtin_adapter(adapter_id: &str) -> bool {
 ///
 /// The order is stable and must not be changed casually because consumers may
 /// use it for deterministic diagnostics and documentation generation.
-pub fn builtin_adapter_ids() -> &'static [&'static str] {
+#[must_use]
+pub const fn builtin_adapter_ids() -> &'static [&'static str] {
     &[
         "generic",
         "openqasm",
@@ -712,10 +706,7 @@ mod tests {
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.hardware.adapters"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.hardware.adapters");
         assert_eq!(schema_version(), 1);
     }
 

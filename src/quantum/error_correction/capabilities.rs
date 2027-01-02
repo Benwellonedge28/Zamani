@@ -145,18 +145,7 @@ use super::limits::{LimitKind, QecLimits};
 /// security meaning once persisted in checkpoints, audit records or policy
 /// documents.
 #[repr(u16)]
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum Capability {
     /// Decode a validated QEC input.
     Decode = 1,
@@ -252,9 +241,7 @@ impl Capability {
             Self::QpuReadResults => "qec.qpu_read_results",
             Self::QpuCalibration => "qec.qpu_calibration",
             Self::QpuErrorCorrection => "qec.qpu_error_correction",
-            Self::QpuSyndromeExtraction => {
-                "qec.qpu_syndrome_extraction"
-            }
+            Self::QpuSyndromeExtraction => "qec.qpu_syndrome_extraction",
             Self::RemoteExecution => "qec.remote_execution",
         }
     }
@@ -279,9 +266,7 @@ impl Capability {
     pub const fn can_execute_hardware(self) -> bool {
         matches!(
             self,
-            Self::QpuSubmit
-                | Self::QpuErrorCorrection
-                | Self::QpuSyndromeExtraction
+            Self::QpuSubmit | Self::QpuErrorCorrection | Self::QpuSyndromeExtraction
         )
     }
 
@@ -290,21 +275,13 @@ impl Capability {
     /// `None` means the backend itself requires no additional capability
     /// beyond the operation-specific capability.
     #[must_use]
-    pub const fn required_for_backend(
-        backend: BackendKind,
-    ) -> Option<Self> {
+    pub const fn required_for_backend(backend: BackendKind) -> Option<Self> {
         match backend {
-            BackendKind::ParallelCpu => {
-                Some(Self::ParallelExecution)
-            }
+            BackendKind::ParallelCpu => Some(Self::ParallelExecution),
 
-            BackendKind::Gpu | BackendKind::Accelerator => {
-                Some(Self::UseAccelerator)
-            }
+            BackendKind::Gpu | BackendKind::Accelerator => Some(Self::UseAccelerator),
 
-            BackendKind::Distributed => {
-                Some(Self::DistributedExecution)
-            }
+            BackendKind::Distributed => Some(Self::DistributedExecution),
 
             BackendKind::Qpu => Some(Self::QpuAccess),
 
@@ -317,10 +294,7 @@ impl Capability {
 }
 
 impl fmt::Display for Capability {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
 }
@@ -337,15 +311,7 @@ impl fmt::Display for Capability {
 /// - stable iteration order;
 /// - deterministic serialization;
 /// - deterministic subset/intersection operations.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Default,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CapabilitySet {
     inner: BTreeSet<Capability>,
 }
@@ -361,9 +327,11 @@ impl CapabilitySet {
 
     /// Creates a set from capabilities.
     #[must_use]
-    pub fn from_iter<I>(
-        capabilities: I,
-    ) -> Self
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
+    pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
     {
@@ -377,9 +345,7 @@ impl CapabilitySet {
     /// The configuration booleans are requirements only. Converting them to
     /// a set does not itself grant authority.
     #[must_use]
-    pub fn from_config(
-        config: &CapabilityConfig,
-    ) -> Self {
+    pub fn from_config(config: &CapabilityConfig) -> Self {
         let mut set = Self::new();
 
         macro_rules! add {
@@ -393,89 +359,41 @@ impl CapabilitySet {
         add!(decode, Capability::Decode);
         add!(simulate, Capability::Simulate);
         add!(benchmark, Capability::Benchmark);
-        add!(
-            inspect_topology,
-            Capability::InspectTopology
-        );
-        add!(
-            allocate_memory,
-            Capability::AllocateMemory
-        );
-        add!(
-            accelerator,
-            Capability::UseAccelerator
-        );
-        add!(
-            distributed_execution,
-            Capability::DistributedExecution
-        );
-        add!(
-            streaming_syndrome,
-            Capability::StreamingSyndrome
-        );
+        add!(inspect_topology, Capability::InspectTopology);
+        add!(allocate_memory, Capability::AllocateMemory);
+        add!(accelerator, Capability::UseAccelerator);
+        add!(distributed_execution, Capability::DistributedExecution);
+        add!(streaming_syndrome, Capability::StreamingSyndrome);
         add!(checkpoint, Capability::Checkpoint);
-        add!(
-            deterministic_execution,
-            Capability::DeterministicExecution
-        );
+        add!(deterministic_execution, Capability::DeterministicExecution);
         add!(read_metrics, Capability::ReadMetrics);
-        add!(
-            emit_telemetry,
-            Capability::EmitTelemetry
-        );
-        add!(
-            parallel_execution,
-            Capability::ParallelExecution
-        );
+        add!(emit_telemetry, Capability::EmitTelemetry);
+        add!(parallel_execution, Capability::ParallelExecution);
         add!(qpu_access, Capability::QpuAccess);
         add!(qpu_inspect, Capability::QpuInspect);
         add!(qpu_submit, Capability::QpuSubmit);
-        add!(
-            qpu_read_results,
-            Capability::QpuReadResults
-        );
-        add!(
-            qpu_calibration,
-            Capability::QpuCalibration
-        );
-        add!(
-            qpu_error_correction,
-            Capability::QpuErrorCorrection
-        );
-        add!(
-            qpu_syndrome_extraction,
-            Capability::QpuSyndromeExtraction
-        );
-        add!(
-            remote_execution,
-            Capability::RemoteExecution
-        );
+        add!(qpu_read_results, Capability::QpuReadResults);
+        add!(qpu_calibration, Capability::QpuCalibration);
+        add!(qpu_error_correction, Capability::QpuErrorCorrection);
+        add!(qpu_syndrome_extraction, Capability::QpuSyndromeExtraction);
+        add!(remote_execution, Capability::RemoteExecution);
 
         set
     }
 
     /// Inserts a capability.
-    pub fn insert(
-        &mut self,
-        capability: Capability,
-    ) -> bool {
+    pub fn insert(&mut self, capability: Capability) -> bool {
         self.inner.insert(capability)
     }
 
     /// Removes a capability.
-    pub fn remove(
-        &mut self,
-        capability: Capability,
-    ) -> bool {
+    pub fn remove(&mut self, capability: Capability) -> bool {
         self.inner.remove(&capability)
     }
 
     /// Checks whether a capability exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        capability: Capability,
-    ) -> bool {
+    pub fn contains(&self, capability: Capability) -> bool {
         self.inner.contains(&capability)
     }
 
@@ -492,9 +410,7 @@ impl CapabilitySet {
     }
 
     /// Returns stable capability iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Capability> {
+    pub fn iter(&self) -> impl Iterator<Item = &Capability> {
         self.inner.iter()
     }
 
@@ -506,10 +422,7 @@ impl CapabilitySet {
 
     /// Returns whether all required capabilities are present.
     #[must_use]
-    pub fn contains_all(
-        &self,
-        required: &CapabilitySet,
-    ) -> bool {
+    pub fn contains_all(&self, required: &Self) -> bool {
         required
             .inner
             .iter()
@@ -518,16 +431,9 @@ impl CapabilitySet {
 
     /// Returns the intersection with another set.
     #[must_use]
-    pub fn intersection(
-        &self,
-        other: &CapabilitySet,
-    ) -> CapabilitySet {
-        CapabilitySet {
-            inner: self
-                .inner
-                .intersection(&other.inner)
-                .copied()
-                .collect(),
+    pub fn intersection(&self, other: &Self) -> Self {
+        Self {
+            inner: self.inner.intersection(&other.inner).copied().collect(),
         }
     }
 
@@ -537,19 +443,14 @@ impl CapabilitySet {
     ///
     /// `child = parent ∩ requested`
     #[must_use]
-    pub fn attenuate(
-        &self,
-        requested: &CapabilitySet,
-    ) -> CapabilitySet {
+    pub fn attenuate(&self, requested: &Self) -> Self {
         self.intersection(requested)
     }
 
     /// Returns whether any QPU capability is present.
     #[must_use]
     pub fn contains_qpu_capability(&self) -> bool {
-        self.inner
-            .iter()
-            .any(|capability| capability.is_qpu())
+        self.inner.iter().any(|capability| capability.is_qpu())
     }
 
     /// Returns whether any hardware-execution capability is present.
@@ -566,16 +467,7 @@ impl CapabilitySet {
 // ============================================================================
 
 /// Explicit QPU operation scope.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum QpuOperation {
     /// Inspect immutable QPU metadata.
     Inspect,
@@ -599,24 +491,14 @@ pub enum QpuOperation {
 impl QpuOperation {
     /// Returns the operation-specific capability.
     #[must_use]
-    pub const fn required_capability(
-        self,
-    ) -> Capability {
+    pub const fn required_capability(self) -> Capability {
         match self {
             Self::Inspect => Capability::QpuInspect,
-            Self::ReadCalibration => {
-                Capability::QpuCalibration
-            }
+            Self::ReadCalibration => Capability::QpuCalibration,
             Self::SubmitCircuit => Capability::QpuSubmit,
-            Self::ReadResults => {
-                Capability::QpuReadResults
-            }
-            Self::ErrorCorrection => {
-                Capability::QpuErrorCorrection
-            }
-            Self::SyndromeExtraction => {
-                Capability::QpuSyndromeExtraction
-            }
+            Self::ReadResults => Capability::QpuReadResults,
+            Self::ErrorCorrection => Capability::QpuErrorCorrection,
+            Self::SyndromeExtraction => Capability::QpuSyndromeExtraction,
         }
     }
 
@@ -627,13 +509,8 @@ impl QpuOperation {
     /// - `QpuAccess`;
     /// - its operation-specific capability.
     #[must_use]
-    pub fn required_capabilities(
-        self,
-    ) -> CapabilitySet {
-        CapabilitySet::from_iter([
-            Capability::QpuAccess,
-            self.required_capability(),
-        ])
+    pub fn required_capabilities(self) -> CapabilitySet {
+        CapabilitySet::from_iter([Capability::QpuAccess, self.required_capability()])
     }
 }
 
@@ -642,16 +519,7 @@ impl QpuOperation {
 // ============================================================================
 
 /// Standard QEC operation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum QecOperation {
     Decode,
     Simulate,
@@ -672,53 +540,29 @@ pub enum QecOperation {
 impl QecOperation {
     /// Returns the capability required by the operation.
     #[must_use]
-    pub const fn required_capability(
-        self,
-    ) -> Capability {
+    pub const fn required_capability(self) -> Capability {
         match self {
             Self::Decode => Capability::Decode,
             Self::Simulate => Capability::Simulate,
             Self::Benchmark => Capability::Benchmark,
-            Self::InspectTopology => {
-                Capability::InspectTopology
-            }
-            Self::AllocateMemory => {
-                Capability::AllocateMemory
-            }
-            Self::Stream => {
-                Capability::StreamingSyndrome
-            }
+            Self::InspectTopology => Capability::InspectTopology,
+            Self::AllocateMemory => Capability::AllocateMemory,
+            Self::Stream => Capability::StreamingSyndrome,
             Self::Checkpoint => Capability::Checkpoint,
-            Self::DeterministicExecution => {
-                Capability::DeterministicExecution
-            }
+            Self::DeterministicExecution => Capability::DeterministicExecution,
             Self::ReadMetrics => Capability::ReadMetrics,
-            Self::EmitTelemetry => {
-                Capability::EmitTelemetry
-            }
-            Self::ParallelExecution => {
-                Capability::ParallelExecution
-            }
-            Self::DistributedExecution => {
-                Capability::DistributedExecution
-            }
-            Self::UseAccelerator => {
-                Capability::UseAccelerator
-            }
-            Self::RemoteExecution => {
-                Capability::RemoteExecution
-            }
+            Self::EmitTelemetry => Capability::EmitTelemetry,
+            Self::ParallelExecution => Capability::ParallelExecution,
+            Self::DistributedExecution => Capability::DistributedExecution,
+            Self::UseAccelerator => Capability::UseAccelerator,
+            Self::RemoteExecution => Capability::RemoteExecution,
         }
     }
 
     /// Converts the operation into a capability set.
     #[must_use]
-    pub fn required_capabilities(
-        self,
-    ) -> CapabilitySet {
-        CapabilitySet::from_iter([
-            self.required_capability(),
-        ])
+    pub fn required_capabilities(self) -> CapabilitySet {
+        CapabilitySet::from_iter([self.required_capability()])
     }
 }
 
@@ -731,16 +575,7 @@ impl QecOperation {
 /// This structure is deliberately a request, not a policy.
 ///
 /// `QecLimits` remains the only production resource ceiling.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Default,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ResourceRequest {
     pub code_distance: usize,
     pub qubits: usize,
@@ -792,12 +627,22 @@ impl ResourceRequest {
         }
     }
 
+    /// Returns whether `limits` admit every part of this request.
+    ///
+    /// Fails closed: an invalid policy (for example one with a zero
+    /// ceiling) admits nothing, rather than being read as "no limit".
+    #[must_use]
+    pub fn fits_within(&self, limits: &QecLimits) -> bool {
+        limits.validate().is_ok() && self.first_violation(limits).is_none()
+    }
+
     /// Returns the first policy violation.
     #[must_use]
-    pub fn first_violation(
-        &self,
-        limits: &QecLimits,
-    ) -> Option<(LimitKind, u128, u128)> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    pub fn first_violation(&self, limits: &QecLimits) -> Option<(LimitKind, u128, u128)> {
         let checks = [
             (
                 LimitKind::CodeDistance,
@@ -836,13 +681,13 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::MemoryBytes,
-                self.memory_bytes as u128,
-                limits.max_memory_bytes as u128,
+                u128::from(self.memory_bytes),
+                u128::from(limits.max_memory_bytes),
             ),
             (
                 LimitKind::DecoderTimeNs,
-                self.decoder_time_ns as u128,
-                limits.max_decoder_time_ns as u128,
+                u128::from(self.decoder_time_ns),
+                u128::from(limits.max_decoder_time_ns),
             ),
             (
                 LimitKind::Parallelism,
@@ -851,8 +696,8 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::CheckpointSizeBytes,
-                self.checkpoint_size_bytes as u128,
-                limits.max_checkpoint_size_bytes as u128,
+                u128::from(self.checkpoint_size_bytes),
+                u128::from(limits.max_checkpoint_size_bytes),
             ),
             (
                 LimitKind::Partitions,
@@ -886,44 +731,39 @@ impl ResourceRequest {
             ),
             (
                 LimitKind::QpuShots,
-                self.qpu_shots as u128,
-                limits.max_qpu_shots as u128,
+                u128::from(self.qpu_shots),
+                u128::from(limits.max_qpu_shots),
             ),
             (
                 LimitKind::QpuCircuits,
-                self.qpu_circuits as u128,
-                limits.max_qpu_circuits as u128,
+                u128::from(self.qpu_circuits),
+                u128::from(limits.max_qpu_circuits),
             ),
             (
                 LimitKind::VerificationOperations,
-                self.verification_operations as u128,
-                limits.max_verification_operations as u128,
+                u128::from(self.verification_operations),
+                u128::from(limits.max_verification_operations),
             ),
         ];
 
         checks
             .into_iter()
-            .find(|(_, requested, maximum)| {
-                *requested > *maximum
-            })
+            .find(|(_, requested, maximum)| *requested > *maximum)
     }
 
     /// Checks the request against canonical limits.
-    pub fn validate_against(
-        &self,
-        limits: &QecLimits,
-    ) -> QecResult<()> {
-        if let Some((resource, requested, maximum)) =
-            self.first_violation(limits)
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A configured non-memory resource limit was exceeded.
+    pub fn validate_against(&self, limits: &QecLimits) -> QecResult<()> {
+        if let Some((resource, requested, maximum)) = self.first_violation(limits) {
             return Err(QecError::ResourceLimitExceeded {
                 resource: resource_to_error_kind(resource),
                 requested,
                 current: 0,
                 limit: maximum,
-                message: format!(
-                    "resource request exceeds canonical QEC limit: {resource}"
-                ),
+                message: format!("resource request exceeds canonical QEC limit: {resource}"),
             });
         }
 
@@ -931,52 +771,32 @@ impl ResourceRequest {
     }
 }
 
-fn resource_to_error_kind(
-    kind: LimitKind,
-) -> ResourceKind {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn resource_to_error_kind(kind: LimitKind) -> ResourceKind {
     match kind {
-        LimitKind::CodeDistance => {
-            ResourceKind::CodeDistance
-        }
+        LimitKind::CodeDistance => ResourceKind::CodeDistance,
         LimitKind::Qubits => ResourceKind::Qubits,
-        LimitKind::Stabilizers => {
-            ResourceKind::Stabilizers
-        }
-        LimitKind::SyndromeEvents => {
-            ResourceKind::SyndromeEvents
-        }
-        LimitKind::MeasurementRounds => {
-            ResourceKind::MeasurementRounds
-        }
+        LimitKind::Stabilizers => ResourceKind::Stabilizers,
+        LimitKind::SyndromeEvents => ResourceKind::SyndromeEvents,
+        LimitKind::MeasurementRounds => ResourceKind::MeasurementRounds,
         LimitKind::GraphNodes => ResourceKind::GraphNodes,
         LimitKind::GraphEdges => ResourceKind::GraphEdges,
         LimitKind::MemoryBytes => ResourceKind::MemoryBytes,
         LimitKind::DecoderTimeNs => ResourceKind::Time,
         LimitKind::Parallelism => ResourceKind::Parallelism,
-        LimitKind::CheckpointSizeBytes => {
-            ResourceKind::CheckpointSize
-        }
+        LimitKind::CheckpointSizeBytes => ResourceKind::CheckpointSize,
         LimitKind::Partitions => ResourceKind::Partitions,
-        LimitKind::StreamBufferEvents => {
-            ResourceKind::StreamBuffer
-        }
-        LimitKind::DecoderIterations => {
-            ResourceKind::DecoderIterations
-        }
-        LimitKind::StabilizerWeight => {
-            ResourceKind::StabilizerWeight
-        }
-        LimitKind::LogicalOperatorWeight => {
-            ResourceKind::LogicalWeight
-        }
-        LimitKind::QubitsPerPartition => {
-            ResourceKind::Qubits
-        }
+        LimitKind::StreamBufferEvents => ResourceKind::StreamBuffer,
+        LimitKind::DecoderIterations => ResourceKind::DecoderIterations,
+        LimitKind::StabilizerWeight => ResourceKind::StabilizerWeight,
+        LimitKind::LogicalOperatorWeight => ResourceKind::LogicalWeight,
+        LimitKind::QubitsPerPartition => ResourceKind::Qubits,
         LimitKind::QpuShots => ResourceKind::QpuShots,
         LimitKind::QpuCircuits => ResourceKind::QpuCircuits,
-        LimitKind::VerificationOperations => {
-            ResourceKind::Operations
-        }
+        LimitKind::VerificationOperations => ResourceKind::Operations,
     }
 }
 
@@ -988,18 +808,7 @@ fn resource_to_error_kind(
 ///
 /// This is an authorization-record identifier, not a secret and not a
 /// cryptographic credential.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct GrantId(pub u128);
 
 impl GrantId {
@@ -1012,6 +821,13 @@ impl GrantId {
         Self(value)
     }
 
+    /// Builds an identifier from its high and low 64-bit halves, so the
+    /// halves can never be confused with each other.
+    #[must_use]
+    pub const fn from_parts(high: u64, low: u64) -> Self {
+        Self(((high as u128) << 64) | low as u128)
+    }
+
     /// Returns the raw identifier.
     #[must_use]
     pub const fn value(self) -> u128 {
@@ -1020,10 +836,7 @@ impl GrantId {
 }
 
 impl fmt::Display for GrantId {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{:032x}", self.0)
     }
 }
@@ -1036,14 +849,7 @@ impl fmt::Display for GrantId {
 /// - it has not been revoked;
 /// - it has not expired;
 /// - the requested operation is contained in its capabilities.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CapabilityGrant {
     pub id: GrantId,
     pub capabilities: CapabilitySet,
@@ -1070,37 +876,32 @@ impl CapabilityGrant {
     }
 
     /// Creates a time-limited grant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the value is rejected.
     pub fn with_expiry(
         id: GrantId,
         capabilities: CapabilitySet,
         issued_at_unix_seconds: u64,
         expires_at_unix_seconds: u64,
     ) -> Result<Self, CapabilityError> {
-        if expires_at_unix_seconds
-            <= issued_at_unix_seconds
-        {
-            return Err(
-                CapabilityError::InvalidGrantLifetime,
-            );
+        if expires_at_unix_seconds <= issued_at_unix_seconds {
+            return Err(CapabilityError::InvalidGrantLifetime);
         }
 
         Ok(Self {
             id,
             capabilities,
             issued_at_unix_seconds,
-            expires_at_unix_seconds: Some(
-                expires_at_unix_seconds,
-            ),
+            expires_at_unix_seconds: Some(expires_at_unix_seconds),
             parent: None,
         })
     }
 
     /// Returns whether the grant has expired at `now`.
     #[must_use]
-    pub fn is_expired(
-        &self,
-        now_unix_seconds: u64,
-    ) -> bool {
+    pub const fn is_expired(&self, now_unix_seconds: u64) -> bool {
         match self.expires_at_unix_seconds {
             Some(expiry) => now_unix_seconds >= expiry,
             None => false,
@@ -1110,6 +911,10 @@ impl CapabilityGrant {
     /// Creates an attenuated child grant.
     ///
     /// A child can never possess a capability that the parent does not have.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
     pub fn attenuate(
         &self,
         child_id: GrantId,
@@ -1118,30 +923,19 @@ impl CapabilityGrant {
         expires_at_unix_seconds: Option<u64>,
     ) -> Result<Self, CapabilityError> {
         if self.is_expired(issued_at_unix_seconds) {
-            return Err(
-                CapabilityError::ExpiredGrant {
-                    grant_id: self.id,
-                },
-            );
+            return Err(CapabilityError::ExpiredGrant { grant_id: self.id });
         }
 
-        let capabilities =
-            self.capabilities.attenuate(requested);
+        let capabilities = self.capabilities.attenuate(requested);
 
         if let Some(expiry) = expires_at_unix_seconds {
             if expiry <= issued_at_unix_seconds {
-                return Err(
-                    CapabilityError::InvalidGrantLifetime,
-                );
+                return Err(CapabilityError::InvalidGrantLifetime);
             }
 
-            if let Some(parent_expiry) =
-                self.expires_at_unix_seconds
-            {
+            if let Some(parent_expiry) = self.expires_at_unix_seconds {
                 if expiry > parent_expiry {
-                    return Err(
-                        CapabilityError::DelegationBeyondParentExpiry,
-                    );
+                    return Err(CapabilityError::DelegationBeyondParentExpiry);
                 }
             }
         }
@@ -1150,10 +944,7 @@ impl CapabilityGrant {
             id: child_id,
             capabilities,
             issued_at_unix_seconds,
-            expires_at_unix_seconds:
-                expires_at_unix_seconds.or(
-                    self.expires_at_unix_seconds,
-                ),
+            expires_at_unix_seconds: expires_at_unix_seconds.or(self.expires_at_unix_seconds),
             parent: Some(self.id),
         })
     }
@@ -1190,24 +981,17 @@ impl CapabilityAuthority {
     ///
     /// Reusing an existing grant ID is rejected. This prevents accidental
     /// replacement of an existing authorization record.
-    pub fn register(
-        &mut self,
-        grant: CapabilityGrant,
-    ) -> Result<(), CapabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when registration conflicts with an existing entry.
+    pub fn register(&mut self, grant: CapabilityGrant) -> Result<(), CapabilityError> {
         if self.grants.contains_key(&grant.id) {
-            return Err(
-                CapabilityError::DuplicateGrant {
-                    grant_id: grant.id,
-                },
-            );
+            return Err(CapabilityError::DuplicateGrant { grant_id: grant.id });
         }
 
         if self.revoked.contains(&grant.id) {
-            return Err(
-                CapabilityError::GrantAlreadyRevoked {
-                    grant_id: grant.id,
-                },
-            );
+            return Err(CapabilityError::GrantAlreadyRevoked { grant_id: grant.id });
         }
 
         self.grants.insert(grant.id, grant);
@@ -1218,14 +1002,13 @@ impl CapabilityAuthority {
     /// Revokes a grant permanently.
     ///
     /// Revocation is monotonic: there is intentionally no un-revoke API.
-    pub fn revoke(
-        &mut self,
-        grant_id: GrantId,
-    ) -> Result<(), CapabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
+    pub fn revoke(&mut self, grant_id: GrantId) -> Result<(), CapabilityError> {
         if !self.grants.contains_key(&grant_id) {
-            return Err(
-                CapabilityError::UnknownGrant { grant_id },
-            );
+            return Err(CapabilityError::UnknownGrant { grant_id });
         }
 
         self.revoked.insert(grant_id);
@@ -1235,23 +1018,21 @@ impl CapabilityAuthority {
 
     /// Checks whether a grant has been revoked.
     #[must_use]
-    pub fn is_revoked(
-        &self,
-        grant_id: GrantId,
-    ) -> bool {
+    pub fn is_revoked(&self, grant_id: GrantId) -> bool {
         self.revoked.contains(&grant_id)
     }
 
     /// Returns a registered grant.
     #[must_use]
-    pub fn grant(
-        &self,
-        grant_id: GrantId,
-    ) -> Option<&CapabilityGrant> {
+    pub fn grant(&self, grant_id: GrantId) -> Option<&CapabilityGrant> {
         self.grants.get(&grant_id)
     }
 
     /// Authorizes a capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A required capability was not granted.
     pub fn authorize(
         &self,
         grant_id: GrantId,
@@ -1261,23 +1042,17 @@ impl CapabilityAuthority {
         let grant = self
             .grants
             .get(&grant_id)
-            .ok_or_else(|| {
-                QecError::CapabilityDenied {
-                    capability: required_names(required),
-                    operation: "authorization".to_owned(),
-                    message: format!(
-                        "unknown capability grant: {grant_id}"
-                    ),
-                }
+            .ok_or_else(|| QecError::CapabilityDenied {
+                capability: required_names(required),
+                operation: "authorization".to_owned(),
+                message: format!("unknown capability grant: {grant_id}"),
             })?;
 
         if self.revoked.contains(&grant_id) {
             return Err(QecError::CapabilityDenied {
                 capability: required_names(required),
                 operation: "authorization".to_owned(),
-                message: format!(
-                    "capability grant has been revoked: {grant_id}"
-                ),
+                message: format!("capability grant has been revoked: {grant_id}"),
             });
         }
 
@@ -1285,9 +1060,7 @@ impl CapabilityAuthority {
             return Err(QecError::CapabilityDenied {
                 capability: required_names(required),
                 operation: "authorization".to_owned(),
-                message: format!(
-                    "capability grant has expired: {grant_id}"
-                ),
+                message: format!("capability grant has expired: {grant_id}"),
             });
         }
 
@@ -1295,9 +1068,7 @@ impl CapabilityAuthority {
             return Err(QecError::CapabilityDenied {
                 capability: required_names(required),
                 operation: "authorization".to_owned(),
-                message:
-                    "required capability is not present in the grant"
-                        .to_owned(),
+                message: "required capability is not present in the grant".to_owned(),
             });
         }
 
@@ -1308,6 +1079,10 @@ impl CapabilityAuthority {
     ///
     /// Authorization does not replace runtime accounting. A later execution
     /// layer must still reserve actual resources through `resources.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `authorize` or `validate_against` fails.
     pub fn authorize_with_resources(
         &self,
         grant_id: GrantId,
@@ -1316,11 +1091,7 @@ impl CapabilityAuthority {
         limits: &QecLimits,
         now_unix_seconds: u64,
     ) -> QecResult<()> {
-        self.authorize(
-            grant_id,
-            required,
-            now_unix_seconds,
-        )?;
+        self.authorize(grant_id, required, now_unix_seconds)?;
 
         request.validate_against(limits)?;
 
@@ -1328,31 +1099,33 @@ impl CapabilityAuthority {
     }
 
     /// Authorizes a backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn authorize_backend(
         &self,
         grant_id: GrantId,
         backend: BackendKind,
         now_unix_seconds: u64,
     ) -> QecResult<()> {
-        let required =
-            Capability::required_for_backend(backend)
-                .map(|capability| {
-                    CapabilitySet::from_iter([capability])
-                })
-                .unwrap_or_else(CapabilitySet::new);
+        let required = Capability::required_for_backend(backend)
+            .map_or_else(CapabilitySet::new, |capability| {
+                CapabilitySet::from_iter([capability])
+            });
 
         if required.is_empty() {
             return Ok(());
         }
 
-        self.authorize(
-            grant_id,
-            &required,
-            now_unix_seconds,
-        )
+        self.authorize(grant_id, &required, now_unix_seconds)
     }
 
     /// Authorizes an explicit QPU operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn authorize_qpu(
         &self,
         grant_id: GrantId,
@@ -1369,6 +1142,10 @@ impl CapabilityAuthority {
     /// Delegates an attenuated grant.
     ///
     /// The parent grant must be registered and valid at delegation time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `attenuate` fails.
     pub fn delegate(
         &mut self,
         parent_id: GrantId,
@@ -1380,18 +1157,14 @@ impl CapabilityAuthority {
         let parent = self
             .grants
             .get(&parent_id)
-            .ok_or(
-                CapabilityError::UnknownGrant {
-                    grant_id: parent_id,
-                },
-            )?;
+            .ok_or(CapabilityError::UnknownGrant {
+                grant_id: parent_id,
+            })?;
 
         if self.revoked.contains(&parent_id) {
-            return Err(
-                CapabilityError::RevokedGrant {
-                    grant_id: parent_id,
-                },
-            );
+            return Err(CapabilityError::RevokedGrant {
+                grant_id: parent_id,
+            });
         }
 
         let child = parent.attenuate(
@@ -1417,9 +1190,7 @@ impl CapabilityAuthority {
     }
 }
 
-fn required_names(
-    required: &CapabilitySet,
-) -> String {
+fn required_names(required: &CapabilitySet) -> String {
     required
         .iter()
         .map(|capability| capability.name())
@@ -1432,12 +1203,7 @@ fn required_names(
 // ============================================================================
 
 /// Result of authorization preflight.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AuthorizationDecision {
     pub granted: bool,
     pub capabilities: CapabilitySet,
@@ -1446,9 +1212,7 @@ pub struct AuthorizationDecision {
 impl AuthorizationDecision {
     /// Creates an allowed decision.
     #[must_use]
-    pub fn allow(
-        capabilities: CapabilitySet,
-    ) -> Self {
+    pub const fn allow(capabilities: CapabilitySet) -> Self {
         Self {
             granted: true,
             capabilities,
@@ -1457,7 +1221,7 @@ impl AuthorizationDecision {
 
     /// Creates a denied decision.
     #[must_use]
-    pub fn deny() -> Self {
+    pub const fn deny() -> Self {
         Self {
             granted: false,
             capabilities: CapabilitySet::new(),
@@ -1476,27 +1240,24 @@ impl AuthorizationDecision {
 /// `CapabilityConfig` describes required capabilities; an authenticated
 /// execution context must still provide an authorized `CapabilityGrant`.
 #[must_use]
-pub fn requirements_from_config(
-    config: &CapabilityConfig,
-) -> CapabilitySet {
+pub fn requirements_from_config(config: &CapabilityConfig) -> CapabilitySet {
     CapabilitySet::from_config(config)
 }
 
 /// Checks whether a configuration requirement set is satisfied by a grant.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn authorize_config(
     authority: &CapabilityAuthority,
     grant_id: GrantId,
     config: &CapabilityConfig,
     now_unix_seconds: u64,
 ) -> QecResult<()> {
-    let required =
-        requirements_from_config(config);
+    let required = requirements_from_config(config);
 
-    authority.authorize(
-        grant_id,
-        &required,
-        now_unix_seconds,
-    )
+    authority.authorize(grant_id, &required, now_unix_seconds)
 }
 
 // ============================================================================
@@ -1508,6 +1269,10 @@ pub fn authorize_config(
 /// This is intentionally a small boundary helper. Deterministic tests should
 /// supply explicit timestamps to authorization functions instead of calling
 /// this function.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn current_unix_seconds() -> Result<u64, CapabilityError> {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -1524,32 +1289,17 @@ pub fn current_unix_seconds() -> Result<u64, CapabilityError> {
 /// Public operation boundaries should convert these to `QecError` where
 /// appropriate. Authorization itself already returns `QecError` for denied
 /// execution.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityError {
-    UnknownGrant {
-        grant_id: GrantId,
-    },
+    UnknownGrant { grant_id: GrantId },
 
-    DuplicateGrant {
-        grant_id: GrantId,
-    },
+    DuplicateGrant { grant_id: GrantId },
 
-    GrantAlreadyRevoked {
-        grant_id: GrantId,
-    },
+    GrantAlreadyRevoked { grant_id: GrantId },
 
-    RevokedGrant {
-        grant_id: GrantId,
-    },
+    RevokedGrant { grant_id: GrantId },
 
-    ExpiredGrant {
-        grant_id: GrantId,
-    },
+    ExpiredGrant { grant_id: GrantId },
 
     InvalidGrantLifetime,
 
@@ -1561,64 +1311,39 @@ pub enum CapabilityError {
 }
 
 impl fmt::Display for CapabilityError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownGrant { grant_id } => {
                 write!(f, "unknown capability grant: {grant_id}")
             }
 
             Self::DuplicateGrant { grant_id } => {
-                write!(
-                    f,
-                    "capability grant already exists: {grant_id}"
-                )
+                write!(f, "capability grant already exists: {grant_id}")
             }
 
             Self::GrantAlreadyRevoked { grant_id } => {
-                write!(
-                    f,
-                    "capability grant has already been revoked: {grant_id}"
-                )
+                write!(f, "capability grant has already been revoked: {grant_id}")
             }
 
             Self::RevokedGrant { grant_id } => {
-                write!(
-                    f,
-                    "capability grant has been revoked: {grant_id}"
-                )
+                write!(f, "capability grant has been revoked: {grant_id}")
             }
 
             Self::ExpiredGrant { grant_id } => {
-                write!(
-                    f,
-                    "capability grant has expired: {grant_id}"
-                )
+                write!(f, "capability grant has expired: {grant_id}")
             }
 
             Self::InvalidGrantLifetime => {
-                f.write_str(
-                    "capability grant expiration must be after issuance",
-                )
+                f.write_str("capability grant expiration must be after issuance")
             }
 
             Self::DelegationBeyondParentExpiry => {
-                f.write_str(
-                    "delegated grant cannot outlive its parent grant",
-                )
+                f.write_str("delegated grant cannot outlive its parent grant")
             }
 
-            Self::InvalidResourceRequest => {
-                f.write_str("invalid QEC resource request")
-            }
+            Self::InvalidResourceRequest => f.write_str("invalid QEC resource request"),
 
-            Self::ClockBeforeUnixEpoch => {
-                f.write_str(
-                    "system clock is before the Unix epoch",
-                )
-            }
+            Self::ClockBeforeUnixEpoch => f.write_str("system clock is before the Unix epoch"),
         }
     }
 }
@@ -1633,14 +1358,8 @@ impl std::error::Error for CapabilityError {}
 mod tests {
     use super::*;
 
-    fn grant(
-        capabilities: CapabilitySet,
-    ) -> CapabilityGrant {
-        CapabilityGrant::new(
-            GrantId::new(1),
-            capabilities,
-            100,
-        )
+    fn grant(capabilities: CapabilitySet) -> CapabilityGrant {
+        CapabilityGrant::new(GrantId::new(1), capabilities, 100)
     }
 
     #[test]
@@ -1648,23 +1367,14 @@ mod tests {
         assert_eq!(Capability::Decode.id(), 1);
         assert_eq!(Capability::QpuAccess.id(), 14);
         assert_eq!(Capability::QpuSubmit.id(), 16);
-        assert_eq!(
-            Capability::QpuReadResults.id(),
-            17
-        );
+        assert_eq!(Capability::QpuReadResults.id(), 17);
     }
 
     #[test]
     fn capability_names_are_stable() {
-        assert_eq!(
-            Capability::Decode.name(),
-            "qec.decode"
-        );
+        assert_eq!(Capability::Decode.name(), "qec.decode");
 
-        assert_eq!(
-            Capability::QpuSubmit.name(),
-            "qec.qpu_submit"
-        );
+        assert_eq!(Capability::QpuSubmit.name(), "qec.qpu_submit");
     }
 
     #[test]
@@ -1677,15 +1387,9 @@ mod tests {
 
     #[test]
     fn attenuation_cannot_escalate() {
-        let parent = CapabilitySet::from_iter([
-            Capability::Decode,
-            Capability::ReadMetrics,
-        ]);
+        let parent = CapabilitySet::from_iter([Capability::Decode, Capability::ReadMetrics]);
 
-        let requested = CapabilitySet::from_iter([
-            Capability::Decode,
-            Capability::QpuSubmit,
-        ]);
+        let requested = CapabilitySet::from_iter([Capability::Decode, Capability::QpuSubmit]);
 
         let child = parent.attenuate(&requested);
 
@@ -1696,244 +1400,142 @@ mod tests {
 
     #[test]
     fn qpu_submit_requires_access_and_submit() {
-        let required =
-            QpuOperation::SubmitCircuit
-                .required_capabilities();
+        let required = QpuOperation::SubmitCircuit.required_capabilities();
 
-        assert!(
-            required.contains(Capability::QpuAccess)
-        );
+        assert!(required.contains(Capability::QpuAccess));
 
-        assert!(
-            required.contains(Capability::QpuSubmit)
-        );
+        assert!(required.contains(Capability::QpuSubmit));
 
-        assert!(
-            !required.contains(
-                Capability::QpuReadResults
-            )
-        );
+        assert!(!required.contains(Capability::QpuReadResults));
     }
 
     #[test]
     fn qpu_read_results_is_independent_from_submit() {
-        let submit =
-            QpuOperation::SubmitCircuit
-                .required_capabilities();
+        let submit = QpuOperation::SubmitCircuit.required_capabilities();
 
-        let read =
-            QpuOperation::ReadResults
-                .required_capabilities();
+        let read = QpuOperation::ReadResults.required_capabilities();
 
-        assert!(
-            submit.contains(Capability::QpuSubmit)
-        );
+        assert!(submit.contains(Capability::QpuSubmit));
 
-        assert!(
-            !submit.contains(
-                Capability::QpuReadResults
-            )
-        );
+        assert!(!submit.contains(Capability::QpuReadResults));
 
-        assert!(
-            read.contains(
-                Capability::QpuReadResults
-            )
-        );
+        assert!(read.contains(Capability::QpuReadResults));
 
-        assert!(
-            !read.contains(Capability::QpuSubmit)
-        );
+        assert!(!read.contains(Capability::QpuSubmit));
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn configuration_conversion_preserves_requirements() {
-        let mut config =
-            CapabilityConfig::default();
+        let mut config = CapabilityConfig::default();
 
         config.qpu_access = true;
         config.qpu_submit = true;
 
-        let set =
-            CapabilitySet::from_config(&config);
+        let set = CapabilitySet::from_config(&config);
 
-        assert!(set.contains(
-            Capability::QpuAccess
-        ));
+        assert!(set.contains(Capability::QpuAccess));
 
-        assert!(set.contains(
-            Capability::QpuSubmit
-        ));
+        assert!(set.contains(Capability::QpuSubmit));
     }
 
     #[test]
     fn grant_authorization_succeeds() {
-        let capabilities =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let capabilities = CapabilitySet::from_iter([Capability::Decode]);
 
-        let mut authority =
-            CapabilityAuthority::new();
+        let mut authority = CapabilityAuthority::new();
 
         authority
             .register(grant(capabilities))
             .expect("grant registration");
 
-        let required =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let required = CapabilitySet::from_iter([Capability::Decode]);
 
-        assert!(
-            authority
-                .authorize(
-                    GrantId::new(1),
-                    &required,
-                    101,
-                )
-                .is_ok()
-        );
+        assert!(authority
+            .authorize(GrantId::new(1), &required, 101,)
+            .is_ok());
     }
 
     #[test]
     fn missing_capability_is_denied() {
-        let capabilities =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let capabilities = CapabilitySet::from_iter([Capability::Decode]);
 
-        let mut authority =
-            CapabilityAuthority::new();
+        let mut authority = CapabilityAuthority::new();
 
         authority
             .register(grant(capabilities))
             .expect("grant registration");
 
-        let required =
-            CapabilitySet::from_iter([
-                Capability::QpuSubmit,
-            ]);
+        let required = CapabilitySet::from_iter([Capability::QpuSubmit]);
 
-        assert!(
-            authority
-                .authorize(
-                    GrantId::new(1),
-                    &required,
-                    101,
-                )
-                .is_err()
-        );
+        assert!(authority
+            .authorize(GrantId::new(1), &required, 101,)
+            .is_err());
     }
 
     #[test]
     fn revoked_grant_is_denied() {
-        let capabilities =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let capabilities = CapabilitySet::from_iter([Capability::Decode]);
 
-        let mut authority =
-            CapabilityAuthority::new();
+        let mut authority = CapabilityAuthority::new();
 
         authority
             .register(grant(capabilities))
             .expect("grant registration");
 
-        authority
-            .revoke(GrantId::new(1))
-            .expect("revocation");
+        authority.revoke(GrantId::new(1)).expect("revocation");
 
-        let required =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let required = CapabilitySet::from_iter([Capability::Decode]);
 
-        assert!(
-            authority
-                .authorize(
-                    GrantId::new(1),
-                    &required,
-                    101,
-                )
-                .is_err()
-        );
+        assert!(authority
+            .authorize(GrantId::new(1), &required, 101,)
+            .is_err());
     }
 
     #[test]
     fn expired_grant_is_denied() {
-        let grant =
-            CapabilityGrant::with_expiry(
-                GrantId::new(1),
-                CapabilitySet::from_iter([
-                    Capability::Decode,
-                ]),
-                100,
-                200,
-            )
-            .expect("valid lifetime");
+        let grant = CapabilityGrant::with_expiry(
+            GrantId::new(1),
+            CapabilitySet::from_iter([Capability::Decode]),
+            100,
+            200,
+        )
+        .expect("valid lifetime");
 
-        let mut authority =
-            CapabilityAuthority::new();
+        let mut authority = CapabilityAuthority::new();
 
-        authority
-            .register(grant)
-            .expect("grant registration");
+        authority.register(grant).expect("grant registration");
 
-        let required =
-            CapabilitySet::from_iter([
-                Capability::Decode,
-            ]);
+        let required = CapabilitySet::from_iter([Capability::Decode]);
 
-        assert!(
-            authority
-                .authorize(
-                    GrantId::new(1),
-                    &required,
-                    200,
-                )
-                .is_err()
-        );
+        assert!(authority
+            .authorize(GrantId::new(1), &required, 200,)
+            .is_err());
     }
 
     #[test]
     fn delegation_is_attenuated() {
-        let parent =
-            CapabilityGrant::new(
-                GrantId::new(1),
-                CapabilitySet::from_iter([
-                    Capability::Decode,
-                    Capability::ReadMetrics,
-                ]),
-                100,
-            );
-
-        let child =
-            parent
-                .attenuate(
-                    GrantId::new(2),
-                    &CapabilitySet::from_iter([
-                        Capability::Decode,
-                        Capability::QpuSubmit,
-                    ]),
-                    101,
-                    None,
-                )
-                .expect("delegation");
-
-        assert!(
-            child
-                .capabilities
-                .contains(Capability::Decode)
+        let parent = CapabilityGrant::new(
+            GrantId::new(1),
+            CapabilitySet::from_iter([Capability::Decode, Capability::ReadMetrics]),
+            100,
         );
 
-        assert!(
-            !child
-                .capabilities
-                .contains(
-                    Capability::QpuSubmit
-                )
-        );
+        let child = parent
+            .attenuate(
+                GrantId::new(2),
+                &CapabilitySet::from_iter([Capability::Decode, Capability::QpuSubmit]),
+                101,
+                None,
+            )
+            .expect("delegation");
+
+        assert!(child.capabilities.contains(Capability::Decode));
+
+        assert!(!child.capabilities.contains(Capability::QpuSubmit));
     }
 
     #[test]
@@ -1945,34 +1547,21 @@ mod tests {
             ..ResourceRequest::empty()
         };
 
-        assert!(
-            request
-                .first_violation(&limits)
-                .is_some()
-        );
+        assert!(request.first_violation(&limits).is_some());
     }
 
     #[test]
     fn backend_requirement_is_explicit() {
         assert_eq!(
-            Capability::required_for_backend(
-                BackendKind::Qpu
-            ),
+            Capability::required_for_backend(BackendKind::Qpu),
             Some(Capability::QpuAccess)
         );
 
         assert_eq!(
-            Capability::required_for_backend(
-                BackendKind::ParallelCpu
-            ),
+            Capability::required_for_backend(BackendKind::ParallelCpu),
             Some(Capability::ParallelExecution)
         );
 
-        assert_eq!(
-            Capability::required_for_backend(
-                BackendKind::Cpu
-            ),
-            None
-        );
+        assert_eq!(Capability::required_for_backend(BackendKind::Cpu), None);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -86,6 +85,10 @@ pub struct HdlId(String);
 
 impl HdlId {
     /// Create an identifier from a non-empty, non-whitespace value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlInputError`] in these cases: an identifier was empty or contained only whitespace.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlInputError> {
         let value = value.into();
         if value.trim().is_empty() {
@@ -148,9 +151,9 @@ pub enum HdlWidth {
     /// A symbolic width parameter, constant, or resolved expression identity.
     Symbol(HdlId),
     /// A symbolic sum of widths.
-    Add(Box<HdlWidth>, Box<HdlWidth>),
+    Add(Box<Self>, Box<Self>),
     /// A symbolic product of widths.
-    Multiply(Box<HdlWidth>, Box<HdlWidth>),
+    Multiply(Box<Self>, Box<Self>),
     /// A width expression that has not yet been resolved.
     Unresolved(HdlId),
 }
@@ -161,7 +164,11 @@ impl HdlWidth {
     /// A zero width is rejected here. If the language permits zero-sized
     /// hardware objects in a particular context, that rule should be
     /// represented explicitly by the owning specification and adapter.
-    pub fn known(value: u128) -> Result<Self, HdlInputError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlInputError`] in these cases: a value required by the input contract was absent.
+    pub const fn known(value: u128) -> Result<Self, HdlInputError> {
         if value == 0 {
             return Err(HdlInputError::MissingRequiredValue(
                 "positive HDL bit width",
@@ -250,11 +257,11 @@ pub struct HdlSourceLocation {
 
 impl HdlSourceLocation {
     /// Construct a validated half-open source range.
-    pub fn new(
-        source: impl Into<String>,
-        start: u64,
-        end: u64,
-    ) -> Result<Self, HdlInputError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlInputError`] in these cases: a value required by the input contract was absent.
+    pub fn new(source: impl Into<String>, start: u64, end: u64) -> Result<Self, HdlInputError> {
         if end < start {
             return Err(HdlInputError::MissingRequiredValue(
                 "valid half-open source range",
@@ -516,12 +523,10 @@ pub struct HdlValidationResult {
 
 impl HdlValidationResult {
     fn from_diagnostics(diagnostics: Vec<HdlDiagnostic>) -> Self {
-        let has_errors = diagnostics
+        let has_errors = diagnostics.iter().any(|d| d.severity == HdlSeverity::Error);
+        let incomplete = diagnostics
             .iter()
-            .any(|d| d.severity == HdlSeverity::Error);
-        let incomplete = diagnostics.iter().any(|d| {
-            d.code == HdlDiagnosticCode::IncompleteAnalysis
-        });
+            .any(|d| d.code == HdlDiagnosticCode::IncompleteAnalysis);
 
         let status = if incomplete {
             HdlValidationStatus::Incomplete
@@ -550,6 +555,10 @@ impl HdlValidationResult {
 /// input. Operational budgets should be enforced by the calling session; if a
 /// budget prevents completion, the caller must mark the result incomplete.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
     let mut diagnostics = Vec::new();
 
@@ -746,7 +755,10 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
                         "process `{}` assigns unknown signal `{}`",
                         process.id, assignment.target
                     ),
-                    assignment.location.clone().or_else(|| process.location.clone()),
+                    assignment
+                        .location
+                        .clone()
+                        .or_else(|| process.location.clone()),
                 ));
                 continue;
             };
@@ -763,7 +775,10 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
                         "process `{}` cannot drive input signal `{}`",
                         process.id, target.name
                     ),
-                    assignment.location.clone().or_else(|| target.location.clone()),
+                    assignment
+                        .location
+                        .clone()
+                        .or_else(|| target.location.clone()),
                 ));
             }
 
@@ -780,7 +795,10 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
                             "assignment in process `{}` reads unknown signal `{read_id}`",
                             process.id
                         ),
-                        assignment.location.clone().or_else(|| process.location.clone()),
+                        assignment
+                            .location
+                            .clone()
+                            .or_else(|| process.location.clone()),
                     ));
                     continue;
                 }
@@ -796,8 +814,10 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
     }
 
     for (signal_id, signal_drivers) in &drivers {
-        let distinct_processes: BTreeSet<&HdlId> =
-            signal_drivers.iter().map(|(process_id, _)| process_id).collect();
+        let distinct_processes: BTreeSet<&HdlId> = signal_drivers
+            .iter()
+            .map(|(process_id, _)| process_id)
+            .collect();
 
         let Some(signal) = signals_by_id.get(signal_id) else {
             continue;
@@ -809,10 +829,7 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
         if distinct_processes.len() > 1 {
             let mut diagnostic = HdlDiagnostic::error(
                 HdlDiagnosticCode::MultipleDrivers,
-                format!(
-                    "signal `{}` is driven by multiple processes",
-                    signal.name
-                ),
+                format!("signal `{}` is driven by multiple processes", signal.name),
                 signal.location.clone(),
             );
             diagnostic.related = signal_drivers
@@ -823,7 +840,10 @@ pub fn validate_hdl(program: &HdlProgram) -> HdlValidationResult {
         }
     }
 
-    diagnostics.extend(find_combinational_cycles(&combinational_edges, &signals_by_id));
+    diagnostics.extend(find_combinational_cycles(
+        &combinational_edges,
+        &signals_by_id,
+    ));
 
     // A stable order independent of insertion order makes diagnostics easier
     // to compare, cache, test, and consume from IDE tooling.
@@ -899,7 +919,10 @@ fn find_combinational_cycles(
     }
     for (node, edges) in graph {
         for edge in edges {
-            reverse.entry(edge.clone()).or_default().insert(node.clone());
+            reverse
+                .entry(edge.clone())
+                .or_default()
+                .insert(node.clone());
         }
     }
 
@@ -937,8 +960,7 @@ fn find_combinational_cycles(
                 .map(|id| {
                     signals
                         .get(id)
-                        .map(|signal| signal.name.as_str())
-                        .unwrap_or(id.as_str())
+                        .map_or(id.as_str(), |signal| signal.name.as_str())
                 })
                 .collect::<Vec<_>>()
                 .join(" -> ");
@@ -967,11 +989,7 @@ mod tests {
         HdlId::new(value).expect("test identifier is valid")
     }
 
-    fn signal(
-        name: &str,
-        direction: HdlDirection,
-        value_type: HdlValueType,
-    ) -> HdlSignal {
+    fn signal(name: &str, direction: HdlDirection, value_type: HdlValueType) -> HdlSignal {
         HdlSignal {
             id: id(name),
             name: name.to_owned(),
@@ -1005,9 +1023,10 @@ mod tests {
 
         let result = validate_hdl(&program);
         assert_eq!(result.status, HdlValidationStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == HdlDiagnosticCode::InvalidWidth
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == HdlDiagnosticCode::InvalidWidth }));
     }
 
     #[test]
@@ -1037,11 +1056,7 @@ mod tests {
     #[test]
     fn input_signal_cannot_be_driven_by_a_process() {
         let program = HdlProgram {
-            signals: vec![signal(
-                "external",
-                HdlDirection::Input,
-                HdlValueType::Bit,
-            )],
+            signals: vec![signal("external", HdlDirection::Input, HdlValueType::Bit)],
             processes: vec![HdlProcess {
                 id: id("comb"),
                 kind: HdlProcessKind::Combinational,
@@ -1059,9 +1074,10 @@ mod tests {
         };
 
         let result = validate_hdl(&program);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == HdlDiagnosticCode::InvalidDirection
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == HdlDiagnosticCode::InvalidDirection }));
     }
 
     #[test]
@@ -1089,9 +1105,10 @@ mod tests {
         };
 
         let result = validate_hdl(&program);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == HdlDiagnosticCode::CombinationalCycle
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == HdlDiagnosticCode::CombinationalCycle }));
     }
 
     #[test]
@@ -1109,9 +1126,10 @@ mod tests {
         };
 
         let result = validate_hdl(&program);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == HdlDiagnosticCode::InvalidProcess
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == HdlDiagnosticCode::InvalidProcess }));
     }
 
     #[test]

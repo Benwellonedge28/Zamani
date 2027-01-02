@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -166,17 +165,18 @@ impl fmt::Display for ParticipantLabel {
 
 /// The category of text rejected by participant descriptor validation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum TextField {
+pub enum TextField {
+    /// The participant role.
     Role,
+    /// The participant label.
     Label,
+    /// A metadata key.
     MetadataKey,
+    /// A metadata value.
     MetadataValue,
 }
 
-fn validate_text(
-    value: &str,
-    field: TextField,
-) -> Result<(), ParticipantValidationError> {
+fn validate_text(value: &str, field: TextField) -> Result<(), ParticipantValidationError> {
     if value.trim().is_empty() {
         return Err(match field {
             TextField::Role => ParticipantValidationError::EmptyRole,
@@ -223,18 +223,16 @@ pub enum ParticipantValidationError {
 impl fmt::Display for ParticipantValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRole => f.write_str(
-                "participant role must not be empty or whitespace-only",
-            ),
-            Self::EmptyLabel => f.write_str(
-                "participant label must not be empty or whitespace-only",
-            ),
-            Self::EmptyMetadataKey => f.write_str(
-                "participant metadata key must not be empty or whitespace-only",
-            ),
-            Self::EmptyMetadataValue => f.write_str(
-                "participant metadata value must not be empty or whitespace-only",
-            ),
+            Self::EmptyRole => f.write_str("participant role must not be empty or whitespace-only"),
+            Self::EmptyLabel => {
+                f.write_str("participant label must not be empty or whitespace-only")
+            }
+            Self::EmptyMetadataKey => {
+                f.write_str("participant metadata key must not be empty or whitespace-only")
+            }
+            Self::EmptyMetadataValue => {
+                f.write_str("participant metadata value must not be empty or whitespace-only")
+            }
             Self::ControlCharacter { field } => {
                 write!(f, "participant {field:?} contains a control character")
             }
@@ -281,7 +279,7 @@ impl Participant {
     /// A successful construction does not register, discover, authenticate,
     /// schedule, or start the participant.
     #[must_use]
-    pub fn new(id: ParticipantId, role: ParticipantRole) -> Self {
+    pub const fn new(id: ParticipantId, role: ParticipantRole) -> Self {
         Self {
             id,
             role,
@@ -310,7 +308,7 @@ impl Participant {
 
     /// Return the participant's logical role.
     #[must_use]
-    pub fn role(&self) -> &ParticipantRole {
+    pub const fn role(&self) -> &ParticipantRole {
         &self.role
     }
 
@@ -324,7 +322,7 @@ impl Participant {
 
     /// Return the optional human-readable label.
     #[must_use]
-    pub fn label(&self) -> Option<&ParticipantLabel> {
+    pub const fn label(&self) -> Option<&ParticipantLabel> {
         self.label.as_ref()
     }
 
@@ -343,7 +341,7 @@ impl Participant {
     /// The returned map is ordered for deterministic iteration and
     /// reproducible presentation.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -521,9 +519,7 @@ mod tests {
     fn participant_clone_preserves_logical_identity() {
         let participant = Participant::with_role(test_id(), "worker")
             .expect("valid participant")
-            .with_label(
-                ParticipantLabel::new("portable-worker").expect("valid label"),
-            );
+            .with_label(ParticipantLabel::new("portable-worker").expect("valid label"));
 
         let clone = participant.clone();
 
@@ -535,16 +531,12 @@ mod tests {
     fn descriptor_serialization_round_trip() {
         let participant = Participant::with_role(test_id(), "worker")
             .expect("valid participant")
-            .with_label(
-                ParticipantLabel::new("edge-worker").expect("valid label"),
-            )
+            .with_label(ParticipantLabel::new("edge-worker").expect("valid label"))
             .with_metadata("deployment", "test")
             .expect("valid metadata");
 
-        let encoded =
-            serde_json::to_string(&participant).expect("serialize participant");
-        let decoded: Participant =
-            serde_json::from_str(&encoded).expect("deserialize participant");
+        let encoded = serde_json::to_string(&participant).expect("serialize participant");
+        let decoded: Participant = serde_json::from_str(&encoded).expect("deserialize participant");
 
         assert_eq!(decoded, participant);
     }

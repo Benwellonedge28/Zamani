@@ -71,8 +71,8 @@ use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ai::optimization::transformations::{
-    GraphEdit, GraphRevision, LegalityResult, PreservationRequirements,
-    TransformationGraph, TransformationLegality, TransformationPlan,
+    GraphEdit, GraphRevision, LegalityResult, PreservationRequirements, TransformationGraph,
+    TransformationLegality, TransformationPlan,
 };
 
 // ============================================================================
@@ -91,10 +91,7 @@ impl ObligationId {
     pub fn new(value: impl Into<String>) -> Result<Self, LegalityError> {
         let value = value.into();
 
-        if value.trim().is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.trim() != value || value.chars().any(char::is_control) {
             return Err(LegalityError::InvalidObligationIdentity);
         }
 
@@ -123,27 +120,22 @@ impl fmt::Display for ObligationId {
 /// These are open-ended identifiers rather than a closed enumeration.
 pub mod obligations {
     /// Observable program behavior must remain equivalent.
-    pub const OBSERVABLE_BEHAVIOR: &str =
-        "zamani.semantic.observable_behavior";
+    pub const OBSERVABLE_BEHAVIOR: &str = "zamani.semantic.observable_behavior";
 
     /// Canonical type and shape contracts must be preserved.
-    pub const TYPES_AND_SHAPES: &str =
-        "zamani.semantic.types_and_shapes";
+    pub const TYPES_AND_SHAPES: &str = "zamani.semantic.types_and_shapes";
 
     /// Observable effects must remain valid.
     pub const EFFECTS: &str = "zamani.semantic.effects";
 
     /// Required numerical semantics must be preserved.
-    pub const NUMERICAL_SEMANTICS: &str =
-        "zamani.ai.numerical_semantics";
+    pub const NUMERICAL_SEMANTICS: &str = "zamani.ai.numerical_semantics";
 
     /// Required effect ordering must be preserved.
-    pub const EFFECT_ORDERING: &str =
-        "zamani.semantic.effect_ordering";
+    pub const EFFECT_ORDERING: &str = "zamani.semantic.effect_ordering";
 
     /// State dependencies must remain valid.
-    pub const STATE_DEPENDENCIES: &str =
-        "zamani.semantic.state_dependencies";
+    pub const STATE_DEPENDENCIES: &str = "zamani.semantic.state_dependencies";
 
     /// Provenance obligations must be preserved.
     pub const PROVENANCE: &str = "zamani.semantic.provenance";
@@ -155,12 +147,10 @@ pub mod obligations {
     pub const DETERMINISM: &str = "zamani.semantic.determinism";
 
     /// Resource requirements must be preserved.
-    pub const RESOURCE_REQUIREMENTS: &str =
-        "zamani.semantic.resource_requirements";
+    pub const RESOURCE_REQUIREMENTS: &str = "zamani.semantic.resource_requirements";
 
     /// Reproducibility requirements must be preserved.
-    pub const REPRODUCIBILITY: &str =
-        "zamani.semantic.reproducibility";
+    pub const REPRODUCIBILITY: &str = "zamani.semantic.reproducibility";
 
     /// Differentiation semantics must be preserved when applicable.
     pub const DIFFERENTIATION: &str = "zamani.ai.differentiation";
@@ -474,10 +464,7 @@ pub fn required_obligations(
             requirements.numerical_semantics,
             obligations::NUMERICAL_SEMANTICS,
         ),
-        (
-            requirements.effect_ordering,
-            obligations::EFFECT_ORDERING,
-        ),
+        (requirements.effect_ordering, obligations::EFFECT_ORDERING),
         (
             requirements.state_dependencies,
             obligations::STATE_DEPENDENCIES,
@@ -593,66 +580,35 @@ impl fmt::Display for LegalityError {
                 formatter.write_str("Invalid legality evidence reference.")
             }
             Self::MissingEvidenceReference => {
-                formatter.write_str(
-                    "Proven evidence requires a traceable reference.",
-                )
+                formatter.write_str("Proven evidence requires a traceable reference.")
             }
-            Self::AllocationFailed => {
-                formatter.write_str("Legality validation allocation failed.")
-            }
+            Self::AllocationFailed => formatter.write_str("Legality validation allocation failed."),
             Self::DuplicateNode => {
-                formatter.write_str(
-                    "The canonical graph contains duplicate nodes.",
-                )
+                formatter.write_str("The canonical graph contains duplicate nodes.")
             }
             Self::MissingEndpoint => {
-                formatter.write_str(
-                    "A graph edge references an undeclared endpoint.",
-                )
+                formatter.write_str("A graph edge references an undeclared endpoint.")
             }
             Self::MissingEditTarget => {
-                formatter.write_str(
-                    "A graph edit references a nonexistent object.",
-                )
+                formatter.write_str("A graph edit references a nonexistent object.")
             }
             Self::DuplicateEdit => {
-                formatter.write_str(
-                    "The transformation plan contains duplicate edits.",
-                )
+                formatter.write_str("The transformation plan contains duplicate edits.")
             }
-            Self::DanglingEdge => {
-                formatter.write_str(
-                    "A removed node retains an incident edge.",
-                )
-            }
-            Self::InvalidNewEdge => {
-                formatter.write_str("A new edge has invalid endpoints.")
-            }
+            Self::DanglingEdge => formatter.write_str("A removed node retains an incident edge."),
+            Self::InvalidNewEdge => formatter.write_str("A new edge has invalid endpoints."),
             Self::InvalidAffectedNode => {
-                formatter.write_str(
-                    "A plan identifies a node outside the original graph.",
-                )
+                formatter.write_str("A plan identifies a node outside the original graph.")
             }
             Self::StalePlan => {
-                formatter.write_str(
-                    "The transformation plan uses a stale graph revision.",
-                )
+                formatter.write_str("The transformation plan uses a stale graph revision.")
             }
-            Self::EmptyPlan => {
-                formatter.write_str(
-                    "The transformation plan contains no edits.",
-                )
-            }
+            Self::EmptyPlan => formatter.write_str("The transformation plan contains no edits."),
             Self::DuplicateEvidence => {
-                formatter.write_str(
-                    "The evidence provider returned duplicate obligations.",
-                )
+                formatter.write_str("The evidence provider returned duplicate obligations.")
             }
             Self::EvidenceProviderFailure(reason) => {
-                write!(
-                    formatter,
-                    "Legality evidence provider failed: {reason}",
-                )
+                write!(formatter, "Legality evidence provider failed: {reason}",)
             }
         }
     }
@@ -709,9 +665,7 @@ where
         let source = graph.source(&edge);
         let destination = graph.destination(&edge);
 
-        if !original_nodes.contains(&source)
-            || !original_nodes.contains(&destination)
-        {
+        if !original_nodes.contains(&source) || !original_nodes.contains(&destination) {
             return Err(LegalityError::MissingEndpoint);
         }
 
@@ -725,15 +679,9 @@ where
 
     for edit in plan.edits() {
         let identity = match edit {
-            GraphEdit::RemoveNode(node) => {
-                EditIdentity::RemoveNode(node.clone())
-            }
-            GraphEdit::RemoveEdge(edge) => {
-                EditIdentity::RemoveEdge(edge.clone())
-            }
-            GraphEdit::AddEdge(edge) => {
-                EditIdentity::AddEdge(edge.clone())
-            }
+            GraphEdit::RemoveNode(node) => EditIdentity::RemoveNode(node.clone()),
+            GraphEdit::RemoveEdge(edge) => EditIdentity::RemoveEdge(edge.clone()),
+            GraphEdit::AddEdge(edge) => EditIdentity::AddEdge(edge.clone()),
         };
 
         if !identities.insert(identity) {
@@ -742,16 +690,12 @@ where
 
         match edit {
             GraphEdit::RemoveNode(node) => {
-                if !original_nodes.contains(node)
-                    || !remaining_nodes.remove(node)
-                {
+                if !original_nodes.contains(node) || !remaining_nodes.remove(node) {
                     return Err(LegalityError::MissingEditTarget);
                 }
             }
             GraphEdit::RemoveEdge(edge) => {
-                if !original_edges.contains(edge)
-                    || !remaining_edges.remove(edge)
-                {
+                if !original_edges.contains(edge) || !remaining_edges.remove(edge) {
                     return Err(LegalityError::MissingEditTarget);
                 }
             }
@@ -765,9 +709,7 @@ where
         let source = graph.source(edge);
         let destination = graph.destination(edge);
 
-        if !remaining_nodes.contains(&source)
-            || !remaining_nodes.contains(&destination)
-        {
+        if !remaining_nodes.contains(&source) || !remaining_nodes.contains(&destination) {
             return Err(LegalityError::InvalidNewEdge);
         }
 
@@ -780,9 +722,7 @@ where
         let source = graph.source(edge);
         let destination = graph.destination(edge);
 
-        if !remaining_nodes.contains(&source)
-            || !remaining_nodes.contains(&destination)
-        {
+        if !remaining_nodes.contains(&source) || !remaining_nodes.contains(&destination) {
             return Err(LegalityError::DanglingEdge);
         }
     }
@@ -842,9 +782,7 @@ impl<P> LegalityValidator<P> {
         if let Err(error) = validate_structure(graph, plan) {
             let kind = match error {
                 LegalityError::StalePlan => LegalityDiagnosticKind::StalePlan,
-                LegalityError::AllocationFailed => {
-                    LegalityDiagnosticKind::ResourceFailure
-                }
+                LegalityError::AllocationFailed => LegalityDiagnosticKind::ResourceFailure,
                 _ => LegalityDiagnosticKind::Structural,
             };
 
@@ -874,19 +812,13 @@ impl<P> LegalityValidator<P> {
             }
         };
 
-        let evidence = match self.provider.assess(
-            graph,
-            plan,
-            requirements,
-            &required,
-        ) {
+        let evidence = match self.provider.assess(graph, plan, requirements, &required) {
             Ok(evidence) => evidence,
             Err(reason) => {
                 return LegalityAssessment::new(
                     LegalityStatus::Indeterminate,
                     vec![LegalityDiagnostic {
-                        kind:
-                            LegalityDiagnosticKind::EvidenceProviderFailure,
+                        kind: LegalityDiagnosticKind::EvidenceProviderFailure,
                         obligation: None,
                         message: reason,
                     }],
@@ -913,8 +845,7 @@ fn evaluate_evidence(
     required: &BTreeSet<ObligationId>,
     evidence: Vec<LegalityEvidence>,
 ) -> LegalityAssessment {
-    let mut by_obligation =
-        BTreeMap::<ObligationId, Vec<LegalityEvidence>>::new();
+    let mut by_obligation = BTreeMap::<ObligationId, Vec<LegalityEvidence>>::new();
 
     let mut diagnostics = Vec::new();
     let mut references = BTreeSet::new();
@@ -985,8 +916,7 @@ fn evaluate_evidence(
                             illegal = true;
 
                             diagnostics.push(LegalityDiagnostic {
-                                kind:
-                                    LegalityDiagnosticKind::PreservationViolation,
+                                kind: LegalityDiagnosticKind::PreservationViolation,
                                 obligation: Some(obligation.clone()),
                                 message: format!(
                                     "Preservation was disproven for \
@@ -1000,8 +930,7 @@ fn evaluate_evidence(
                             indeterminate = true;
 
                             diagnostics.push(LegalityDiagnostic {
-                                kind:
-                                    LegalityDiagnosticKind::UnknownEvidence,
+                                kind: LegalityDiagnosticKind::UnknownEvidence,
                                 obligation: Some(obligation.clone()),
                                 message: format!(
                                     "Preservation remains unverified for \
@@ -1067,8 +996,7 @@ mod tests {
     use super::*;
 
     use crate::ai::optimization::transformations::{
-        TransformationId, TransformationPhase, TransformationPlanBuilder,
-        TransformationVersion,
+        TransformationId, TransformationPhase, TransformationPlanBuilder, TransformationVersion,
     };
 
     #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
@@ -1114,12 +1042,7 @@ mod tests {
             false
         }
 
-        fn compose_edges(
-            &self,
-            _: &Edge,
-            _: &Edge,
-            _: &Node,
-        ) -> Option<Edge> {
+        fn compose_edges(&self, _: &Edge, _: &Edge, _: &Node) -> Option<Edge> {
             None
         }
     }
@@ -1143,10 +1066,7 @@ mod tests {
                     LegalityEvidence::new(
                         obligation.clone(),
                         self.status,
-                        BTreeSet::from([format!(
-                            "test:evidence:{}",
-                            obligation.as_str(),
-                        )]),
+                        BTreeSet::from([format!("test:evidence:{}", obligation.as_str(),)]),
                         "Test verification evidence",
                     )
                     .map_err(|error| error.to_string())?,
@@ -1176,8 +1096,7 @@ mod tests {
 
     fn plan(graph: &TestGraph) -> TransformationPlan<Node, Edge> {
         let mut builder = TransformationPlanBuilder::new(
-            TransformationId::new("zamani.test.rewrite")
-                .expect("valid identity"),
+            TransformationId::new("zamani.test.rewrite").expect("valid identity"),
             TransformationVersion::new(1, 0, 0),
             graph.revision,
             TransformationPhase::GraphSimplification,
@@ -1217,11 +1136,7 @@ mod tests {
             status: ProofStatus::Proven,
         });
 
-        let result = validator.assess(
-            &graph,
-            &plan,
-            &PreservationRequirements::default(),
-        );
+        let result = validator.assess(&graph, &plan, &PreservationRequirements::default());
 
         assert_eq!(result.status(), LegalityStatus::Legal);
     }
@@ -1235,11 +1150,7 @@ mod tests {
             status: ProofStatus::Unknown,
         });
 
-        let result = validator.assess(
-            &graph,
-            &plan,
-            &PreservationRequirements::default(),
-        );
+        let result = validator.assess(&graph, &plan, &PreservationRequirements::default());
 
         assert!(result.is_indeterminate());
         assert!(!result.is_legal());
@@ -1254,11 +1165,7 @@ mod tests {
             status: ProofStatus::Disproven,
         });
 
-        let result = validator.assess(
-            &graph,
-            &plan,
-            &PreservationRequirements::default(),
-        );
+        let result = validator.assess(&graph, &plan, &PreservationRequirements::default());
 
         assert!(result.is_illegal());
     }
@@ -1282,8 +1189,7 @@ mod tests {
         let graph = graph();
 
         let mut builder = TransformationPlanBuilder::new(
-            TransformationId::new("zamani.test.remove_node")
-                .expect("valid identity"),
+            TransformationId::new("zamani.test.remove_node").expect("valid identity"),
             TransformationVersion::new(1, 0, 0),
             graph.revision,
             TransformationPhase::GraphSimplification,
@@ -1305,10 +1211,8 @@ mod tests {
 
     #[test]
     fn missing_evidence_is_indeterminate() {
-        let required = required_obligations(
-            &PreservationRequirements::default(),
-        )
-        .expect("required obligations");
+        let required = required_obligations(&PreservationRequirements::default())
+            .expect("required obligations");
 
         let assessment = evaluate_evidence(&required, Vec::new());
 
@@ -1329,34 +1233,27 @@ mod tests {
             resource_requirements: false,
         };
 
-        let required =
-            required_obligations(&requirements).expect("required obligations");
+        let required = required_obligations(&requirements).expect("required obligations");
 
         assert!(required.contains(
-            &ObligationId::new(obligations::OBSERVABLE_BEHAVIOR)
-                .expect("valid obligation"),
+            &ObligationId::new(obligations::OBSERVABLE_BEHAVIOR).expect("valid obligation"),
         ));
 
         assert!(required.contains(
-            &ObligationId::new(obligations::TYPES_AND_SHAPES)
-                .expect("valid obligation"),
+            &ObligationId::new(obligations::TYPES_AND_SHAPES).expect("valid obligation"),
         ));
     }
 
     #[test]
     fn proven_evidence_requires_a_reference() {
         let result = LegalityEvidence::new(
-            ObligationId::new(obligations::OBSERVABLE_BEHAVIOR)
-                .expect("valid obligation"),
+            ObligationId::new(obligations::OBSERVABLE_BEHAVIOR).expect("valid obligation"),
             ProofStatus::Proven,
             BTreeSet::new(),
             "No evidence",
         );
 
-        assert_eq!(
-            result,
-            Err(LegalityError::MissingEvidenceReference),
-        );
+        assert_eq!(result, Err(LegalityError::MissingEvidenceReference),);
     }
 
     #[test]
@@ -1391,39 +1288,24 @@ mod tests {
 
     #[test]
     fn standard_obligation_identities_are_extensible() {
-        let custom = ObligationId::new(
-            "zamani.extension.custom_preservation",
-        )
-        .expect("valid extension obligation");
+        let custom = ObligationId::new("zamani.extension.custom_preservation")
+            .expect("valid extension obligation");
 
-        assert_eq!(
-            custom.as_str(),
-            "zamani.extension.custom_preservation",
-        );
+        assert_eq!(custom.as_str(), "zamani.extension.custom_preservation",);
     }
 
     #[test]
     fn unexpected_evidence_makes_assessment_indeterminate() {
-        let required = required_obligations(
-            &PreservationRequirements::default(),
-        )
-        .expect("required obligations");
+        let required = required_obligations(&PreservationRequirements::default())
+            .expect("required obligations");
 
         let mut evidence = required
             .iter()
-            .map(|obligation| {
-                evidence(
-                    obligation,
-                    ProofStatus::Proven,
-                    "test:required",
-                )
-            })
+            .map(|obligation| evidence(obligation, ProofStatus::Proven, "test:required"))
             .collect::<Vec<_>>();
 
-        let unexpected = ObligationId::new(
-            "zamani.extension.unrequested_obligation",
-        )
-        .expect("valid obligation");
+        let unexpected =
+            ObligationId::new("zamani.extension.unrequested_obligation").expect("valid obligation");
 
         evidence.push(evidence(
             &unexpected,
@@ -1436,17 +1318,14 @@ mod tests {
         assert!(assessment.is_indeterminate());
         assert!(!assessment.is_legal());
         assert!(assessment.diagnostics().iter().any(|diagnostic| {
-            diagnostic.kind()
-                == LegalityDiagnosticKind::IncompleteValidation
+            diagnostic.kind() == LegalityDiagnosticKind::IncompleteValidation
         }));
     }
 
     #[test]
     fn duplicate_proven_evidence_makes_assessment_indeterminate() {
-        let required = required_obligations(
-            &PreservationRequirements::default(),
-        )
-        .expect("required obligations");
+        let required = required_obligations(&PreservationRequirements::default())
+            .expect("required obligations");
 
         let obligation = required
             .iter()
@@ -1456,16 +1335,10 @@ mod tests {
 
         let mut evidence = required
             .iter()
-            .map(|item| {
-                evidence(item, ProofStatus::Proven, "test:proven")
-            })
+            .map(|item| evidence(item, ProofStatus::Proven, "test:proven"))
             .collect::<Vec<_>>();
 
-        evidence.push(evidence(
-            &obligation,
-            ProofStatus::Proven,
-            "test:duplicate",
-        ));
+        evidence.push(evidence(&obligation, ProofStatus::Proven, "test:duplicate"));
 
         let assessment = evaluate_evidence(&required, evidence);
 
@@ -1475,10 +1348,8 @@ mod tests {
 
     #[test]
     fn duplicate_disproven_evidence_cannot_be_overwritten() {
-        let required = required_obligations(
-            &PreservationRequirements::default(),
-        )
-        .expect("required obligations");
+        let required = required_obligations(&PreservationRequirements::default())
+            .expect("required obligations");
 
         let obligation = required
             .iter()
@@ -1488,9 +1359,7 @@ mod tests {
 
         let mut evidence = required
             .iter()
-            .map(|item| {
-                evidence(item, ProofStatus::Proven, "test:proven")
-            })
+            .map(|item| evidence(item, ProofStatus::Proven, "test:proven"))
             .collect::<Vec<_>>();
 
         // The later Proven item must not overwrite the Disproven item.
@@ -1510,8 +1379,7 @@ mod tests {
         assert!(assessment.is_illegal());
         assert!(!assessment.is_legal());
         assert!(assessment.diagnostics().iter().any(|diagnostic| {
-            diagnostic.kind()
-                == LegalityDiagnosticKind::PreservationViolation
+            diagnostic.kind() == LegalityDiagnosticKind::PreservationViolation
         }));
     }
 }

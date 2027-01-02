@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -42,21 +41,16 @@
 use std::collections::BTreeSet;
 
 use crate::frontend::semantic::domains::hdl::{
-    validate_hdl, HdlAssignment, HdlClock, HdlDiagnosticCode, HdlDirection, HdlId,
-    HdlProcess, HdlProcessKind, HdlProgram, HdlReset, HdlResetBehavior,
-    HdlResetPolarity, HdlSeverity, HdlSignal, HdlSignedness, HdlSourceLocation,
-    HdlValidationStatus, HdlValueType, HdlWidth,
+    validate_hdl, HdlAssignment, HdlClock, HdlDiagnosticCode, HdlDirection, HdlId, HdlProcess,
+    HdlProcessKind, HdlProgram, HdlReset, HdlResetBehavior, HdlResetPolarity, HdlSeverity,
+    HdlSignal, HdlSignedness, HdlSourceLocation, HdlValidationStatus, HdlValueType, HdlWidth,
 };
 
 fn id(value: &str) -> HdlId {
     HdlId::new(value).expect("test identifier must be non-empty")
 }
 
-fn signal(
-    name: &str,
-    direction: HdlDirection,
-    value_type: HdlValueType,
-) -> HdlSignal {
+fn signal(name: &str, direction: HdlDirection, value_type: HdlValueType) -> HdlSignal {
     HdlSignal {
         id: id(name),
         name: name.to_owned(),
@@ -70,11 +64,7 @@ fn bit(name: &str, direction: HdlDirection) -> HdlSignal {
     signal(name, direction, HdlValueType::Bit)
 }
 
-fn vector(
-    name: &str,
-    direction: HdlDirection,
-    width: HdlWidth,
-) -> HdlSignal {
+fn vector(name: &str, direction: HdlDirection, width: HdlWidth) -> HdlSignal {
     signal(
         name,
         direction,
@@ -86,8 +76,7 @@ fn vector(
 }
 
 fn location(source: &str, start: u64, end: u64) -> HdlSourceLocation {
-    HdlSourceLocation::new(source, start, end)
-        .expect("test source range must be valid")
+    HdlSourceLocation::new(source, start, end).expect("test source range must be valid")
 }
 
 fn assignment(target: &str, reads: &[&str]) -> HdlAssignment {
@@ -99,10 +88,7 @@ fn assignment(target: &str, reads: &[&str]) -> HdlAssignment {
     }
 }
 
-fn combinational_process(
-    process_id: &str,
-    assignments: Vec<HdlAssignment>,
-) -> HdlProcess {
+fn combinational_process(process_id: &str, assignments: Vec<HdlAssignment>) -> HdlProcess {
     HdlProcess {
         id: id(process_id),
         kind: HdlProcessKind::Combinational,
@@ -133,7 +119,10 @@ fn has_code(
     result: &crate::frontend::semantic::domains::hdl::HdlValidationResult,
     code: HdlDiagnosticCode,
 ) -> bool {
-    result.diagnostics.iter().any(|diagnostic| diagnostic.code == code)
+    result
+        .diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == code)
 }
 
 #[test]
@@ -215,11 +204,7 @@ fn symbolic_width_is_preserved_without_target_resolution() {
     assert_eq!(symbolic.as_known(), None);
 
     let program = HdlProgram {
-        signals: vec![vector(
-            "payload",
-            HdlDirection::Internal,
-            symbolic.clone(),
-        )],
+        signals: vec![vector("payload", HdlDirection::Internal, symbolic.clone())],
         ..HdlProgram::default()
     };
 
@@ -304,15 +289,14 @@ fn empty_and_whitespace_only_identifiers_are_rejected() {
 
 #[test]
 fn source_locations_use_valid_half_open_ranges() {
-    let valid = HdlSourceLocation::new("design.zm", 4, 9)
-        .expect("valid half-open range");
+    let valid = HdlSourceLocation::new("design.zm", 4, 9).expect("valid half-open range");
 
     assert_eq!(valid.source, "design.zm");
     assert_eq!(valid.start, 4);
     assert_eq!(valid.end, 9);
 
-    let empty = HdlSourceLocation::new("design.zm", 9, 9)
-        .expect("empty insertion-point range is valid");
+    let empty =
+        HdlSourceLocation::new("design.zm", 9, 9).expect("empty insertion-point range is valid");
 
     assert_eq!(empty.start, empty.end);
     assert!(HdlSourceLocation::new("design.zm", 10, 9).is_err());
@@ -442,21 +426,13 @@ fn combinational_process_cannot_declare_clock_events() {
 
     assert_eq!(result.status, HdlValidationStatus::Invalid);
     assert!(has_code(&result, HdlDiagnosticCode::InvalidProcess));
-    assert!(has_code(
-        &result,
-        HdlDiagnosticCode::UnknownClockOrReset
-    ));
+    assert!(has_code(&result, HdlDiagnosticCode::UnknownClockOrReset));
 }
 
 #[test]
 fn sequential_process_requires_a_clock() {
     let program = HdlProgram {
-        processes: vec![sequential_process(
-            "missing_clock",
-            &[],
-            &[],
-            Vec::new(),
-        )],
+        processes: vec![sequential_process("missing_clock", &[], &[], Vec::new())],
         ..HdlProgram::default()
     };
 
@@ -594,10 +570,7 @@ fn process_referencing_unknown_clock_or_reset_is_diagnosed() {
     let result = validate_hdl(&program);
 
     assert_eq!(result.status, HdlValidationStatus::Invalid);
-    assert!(has_code(
-        &result,
-        HdlDiagnosticCode::UnknownClockOrReset
-    ));
+    assert!(has_code(&result, HdlDiagnosticCode::UnknownClockOrReset));
 }
 
 #[test]
@@ -609,14 +582,8 @@ fn multiple_distinct_process_drivers_are_diagnosed() {
             bit("shared_output", HdlDirection::Output),
         ],
         processes: vec![
-            combinational_process(
-                "driver_one",
-                vec![assignment("shared_output", &["left"])],
-            ),
-            combinational_process(
-                "driver_two",
-                vec![assignment("shared_output", &["right"])],
-            ),
+            combinational_process("driver_one", vec![assignment("shared_output", &["left"])]),
+            combinational_process("driver_two", vec![assignment("shared_output", &["right"])]),
         ],
         ..HdlProgram::default()
     };
@@ -647,10 +614,7 @@ fn repeated_assignments_inside_one_process_are_not_automatically_multiple_driver
 
     let result = validate_hdl(&program);
 
-    assert!(!has_code(
-        &result,
-        HdlDiagnosticCode::MultipleDrivers
-    ));
+    assert!(!has_code(&result, HdlDiagnosticCode::MultipleDrivers));
 }
 
 #[test]
@@ -670,10 +634,7 @@ fn combinational_dependency_cycle_is_diagnosed() {
     let result = validate_hdl(&program);
 
     assert_eq!(result.status, HdlValidationStatus::Invalid);
-    assert!(has_code(
-        &result,
-        HdlDiagnosticCode::CombinationalCycle
-    ));
+    assert!(has_code(&result, HdlDiagnosticCode::CombinationalCycle));
 }
 
 #[test]
@@ -690,10 +651,7 @@ fn combinational_self_dependency_is_diagnosed() {
     let result = validate_hdl(&program);
 
     assert_eq!(result.status, HdlValidationStatus::Invalid);
-    assert!(has_code(
-        &result,
-        HdlDiagnosticCode::CombinationalCycle
-    ));
+    assert!(has_code(&result, HdlDiagnosticCode::CombinationalCycle));
 }
 
 #[test]
@@ -707,10 +665,7 @@ fn sequential_feedback_is_not_added_to_the_combinational_cycle_graph() {
     };
 
     let program = HdlProgram {
-        signals: vec![
-            clock_signal,
-            bit("state", HdlDirection::Internal),
-        ],
+        signals: vec![clock_signal, bit("state", HdlDirection::Internal)],
         clocks: vec![HdlClock {
             id: id("clock_id"),
             signal: id("clock_signal"),
@@ -729,10 +684,7 @@ fn sequential_feedback_is_not_added_to_the_combinational_cycle_graph() {
     let result = validate_hdl(&program);
 
     assert_eq!(result.status, HdlValidationStatus::Valid);
-    assert!(!has_code(
-        &result,
-        HdlDiagnosticCode::CombinationalCycle
-    ));
+    assert!(!has_code(&result, HdlDiagnosticCode::CombinationalCycle));
 }
 
 #[test]

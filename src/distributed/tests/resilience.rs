@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -40,56 +39,21 @@ use std::time::Duration;
 use sha2::{Digest, Sha256};
 
 use crate::distributed::config::RetryPolicy;
-use crate::distributed::error::{
-    DeliveryState,
-    DistributedError,
-    DistributedResult,
-};
-use crate::distributed::ids::{
-    CheckpointId,
-    ExecutionContextId,
-    OperationId,
-    PlanId,
-    TaskId,
-};
+use crate::distributed::error::{DeliveryState, DistributedError, DistributedResult};
+use crate::distributed::ids::{CheckpointId, ExecutionContextId, OperationId, PlanId, TaskId};
 use crate::distributed::resilience::checkpoint::{
-    CheckpointCreateOutcome,
-    CheckpointDigest,
-    CheckpointError,
-    CheckpointManager,
-    CheckpointManifest,
-    CheckpointPayload,
-    CheckpointProviderError,
-    CheckpointRestoreTarget,
-    CheckpointSafetyEvidence,
-    CheckpointStore,
-    CheckpointStoreCapabilities,
+    CheckpointCreateOutcome, CheckpointDigest, CheckpointError, CheckpointManager,
+    CheckpointManifest, CheckpointPayload, CheckpointProviderError, CheckpointRestoreTarget,
+    CheckpointSafetyEvidence, CheckpointStore, CheckpointStoreCapabilities,
 };
 use crate::distributed::resilience::recovery::{
-    JournalWrite,
-    RecoveryAction,
-    RecoveryActionId,
-    RecoveryActionKind,
-    RecoveryActionStatus,
-    RecoveryEngine,
-    RecoveryExecutor,
-    RecoveryIncident,
-    RecoveryIncidentKind,
-    RecoveryJournal,
-    RecoveryPlan,
-    RecoveryRecord,
-    RecoveryStatus,
+    JournalWrite, RecoveryAction, RecoveryActionId, RecoveryActionKind, RecoveryActionStatus,
+    RecoveryEngine, RecoveryExecutor, RecoveryIncident, RecoveryIncidentKind, RecoveryJournal,
+    RecoveryPlan, RecoveryRecord, RecoveryStatus,
 };
 use crate::distributed::resilience::retry::{
-    PreviousAttemptState,
-    RetryCapacity,
-    RetryDecision,
-    RetryEvaluationInput,
-    RetryEvaluator,
-    RetryReconciliation,
-    RetrySafety,
-    RetrySemanticState,
-    RetryStopReason,
+    PreviousAttemptState, RetryCapacity, RetryDecision, RetryEvaluationInput, RetryEvaluator,
+    RetryReconciliation, RetrySafety, RetrySemanticState, RetryStopReason,
 };
 
 // ============================================================================
@@ -98,8 +62,7 @@ use crate::distributed::resilience::retry::{
 
 fn retry_policy(max_attempts: usize) -> RetryPolicy {
     RetryPolicy::new(
-        NonZeroUsize::new(max_attempts)
-            .expect("test retry attempts must be non-zero"),
+        NonZeroUsize::new(max_attempts).expect("test retry attempts must be non-zero"),
         Duration::from_millis(10),
         Duration::from_secs(5),
         2,
@@ -115,6 +78,10 @@ fn transport_error(delivery: DeliveryState) -> DistributedError {
     }
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "mirrors the arguments of the retry evaluation it wraps"
+)]
 fn evaluate_retry(
     policy: &RetryPolicy,
     error: &DistributedError,
@@ -353,10 +320,7 @@ fn cancellation_prevents_another_attempt() {
         RetryCapacity::available(),
     );
 
-    assert_eq!(
-        decision.stop_reason(),
-        Some(RetryStopReason::Cancelled)
-    );
+    assert_eq!(decision.stop_reason(), Some(RetryStopReason::Cancelled));
 }
 
 #[test]
@@ -597,10 +561,7 @@ struct TestPayload {
 }
 
 impl CheckpointPayload for TestPayload {
-    fn write_to(
-        &self,
-        writer: &mut dyn Write,
-    ) -> Result<(), CheckpointProviderError> {
+    fn write_to(&self, writer: &mut dyn Write) -> Result<(), CheckpointProviderError> {
         writer.write_all(&self.bytes)?;
         Ok(())
     }
@@ -637,9 +598,7 @@ impl MemoryCheckpointStore {
         }
     }
 
-    fn with_capabilities(
-        capabilities: CheckpointStoreCapabilities,
-    ) -> Self {
+    fn with_capabilities(capabilities: CheckpointStoreCapabilities) -> Self {
         Self {
             capabilities,
             records: Mutex::new(HashMap::new()),
@@ -647,10 +606,7 @@ impl MemoryCheckpointStore {
         }
     }
 
-    fn corrupt_payload(
-        &self,
-        checkpoint_id: CheckpointId,
-    ) {
+    fn corrupt_payload(&self, checkpoint_id: CheckpointId) {
         let mut records = self
             .records
             .lock()
@@ -755,10 +711,7 @@ impl CheckpointStore for MemoryCheckpointStore {
         Ok(())
     }
 
-    fn delete(
-        &self,
-        checkpoint_id: CheckpointId,
-    ) -> Result<bool, CheckpointProviderError> {
+    fn delete(&self, checkpoint_id: CheckpointId) -> Result<bool, CheckpointProviderError> {
         let mut records = self
             .records
             .lock()
@@ -776,10 +729,7 @@ struct MemoryRestoreTarget {
 }
 
 impl CheckpointRestoreTarget for MemoryRestoreTarget {
-    fn write_chunk(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), CheckpointProviderError> {
+    fn write_chunk(&mut self, bytes: &[u8]) -> Result<(), CheckpointProviderError> {
         self.staged.extend_from_slice(bytes);
         Ok(())
     }
@@ -796,20 +746,16 @@ impl CheckpointRestoreTarget for MemoryRestoreTarget {
     }
 }
 
-fn checkpoint_manifest(
-    checkpoint_sequence: u128,
-    bytes: &[u8],
-) -> CheckpointManifest {
+fn checkpoint_manifest(checkpoint_sequence: u128, bytes: &[u8]) -> CheckpointManifest {
     let digest: [u8; 32] = Sha256::digest(bytes).into();
 
-    let checkpoint_id = CheckpointId::new(0xCAFE, checkpoint_sequence)
-        .expect("checkpoint identity must be valid");
+    let checkpoint_id =
+        CheckpointId::new(0xCAFE, checkpoint_sequence).expect("checkpoint identity must be valid");
 
-    let task_id = TaskId::new(0xCAFE, 1)
-        .expect("task identity must be valid");
+    let task_id = TaskId::new(0xCAFE, 1).expect("task identity must be valid");
 
-    let execution_context_id = ExecutionContextId::new(0xCAFE, 1)
-        .expect("execution context identity must be valid");
+    let execution_context_id =
+        ExecutionContextId::new(0xCAFE, 1).expect("execution context identity must be valid");
 
     let safety = CheckpointSafetyEvidence::new(
         "classical",
@@ -841,13 +787,11 @@ fn checkpoint_manifest(
 
 #[test]
 fn checkpoint_manager_rejects_storage_without_atomic_creation() {
-    let store = MemoryCheckpointStore::with_capabilities(
-        CheckpointStoreCapabilities {
-            atomic_create: false,
-            durable_commit: true,
-            verified_restore: true,
-        },
-    );
+    let store = MemoryCheckpointStore::with_capabilities(CheckpointStoreCapabilities {
+        atomic_create: false,
+        durable_commit: true,
+        verified_restore: true,
+    });
 
     let result = CheckpointManager::new(store);
 
@@ -861,13 +805,11 @@ fn checkpoint_manager_rejects_storage_without_atomic_creation() {
 
 #[test]
 fn checkpoint_manager_rejects_storage_without_durable_commit() {
-    let store = MemoryCheckpointStore::with_capabilities(
-        CheckpointStoreCapabilities {
-            atomic_create: true,
-            durable_commit: false,
-            verified_restore: true,
-        },
-    );
+    let store = MemoryCheckpointStore::with_capabilities(CheckpointStoreCapabilities {
+        atomic_create: true,
+        durable_commit: false,
+        verified_restore: true,
+    });
 
     let result = CheckpointManager::new(store);
 
@@ -881,13 +823,11 @@ fn checkpoint_manager_rejects_storage_without_durable_commit() {
 
 #[test]
 fn checkpoint_manager_rejects_storage_without_verified_restore() {
-    let store = MemoryCheckpointStore::with_capabilities(
-        CheckpointStoreCapabilities {
-            atomic_create: true,
-            durable_commit: true,
-            verified_restore: false,
-        },
-    );
+    let store = MemoryCheckpointStore::with_capabilities(CheckpointStoreCapabilities {
+        atomic_create: true,
+        durable_commit: true,
+        verified_restore: false,
+    });
 
     let result = CheckpointManager::new(store);
 
@@ -931,9 +871,7 @@ fn checkpoint_create_and_restore_preserve_payload_and_manifest() {
 fn checkpoint_creation_is_idempotent_for_the_same_manifest() {
     let bytes = b"same logical checkpoint".to_vec();
     let manifest = checkpoint_manifest(2, &bytes);
-    let payload = TestPayload {
-        bytes: bytes.clone(),
-    };
+    let payload = TestPayload { bytes };
 
     let manager = CheckpointManager::new(MemoryCheckpointStore::new())
         .expect("test store must satisfy checkpoint guarantees");
@@ -991,26 +929,16 @@ fn restore_rejects_corrupted_payload_and_aborts_staging() {
         .expect("test store must satisfy checkpoint guarantees");
 
     manager
-        .create(
-            &manifest,
-            &TestPayload {
-                bytes: bytes.clone(),
-            },
-        )
+        .create(&manifest, &TestPayload { bytes })
         .expect("checkpoint creation must succeed");
 
-    manager
-        .store()
-        .corrupt_payload(manifest.checkpoint_id());
+    manager.store().corrupt_payload(manifest.checkpoint_id());
 
     let mut target = MemoryRestoreTarget::default();
 
     let result = manager.restore(manifest.checkpoint_id(), &mut target);
 
-    assert!(matches!(
-        result,
-        Err(CheckpointError::DigestMismatch)
-    ));
+    assert!(matches!(result, Err(CheckpointError::DigestMismatch)));
 
     assert!(target.committed.is_none());
     assert!(target.staged.is_empty());
@@ -1063,15 +991,13 @@ struct MemoryRecoveryJournal {
 }
 
 impl RecoveryJournal for MemoryRecoveryJournal {
-    fn load(
-        &self,
-        operation_id: OperationId,
-    ) -> DistributedResult<Option<RecoveryRecord>> {
-        let records = self.records.lock().map_err(|_| {
-            DistributedError::InvalidInput {
+    fn load(&self, operation_id: OperationId) -> DistributedResult<Option<RecoveryRecord>> {
+        let records = self
+            .records
+            .lock()
+            .map_err(|_| DistributedError::InvalidInput {
                 message: "test recovery journal lock poisoned".to_owned(),
-            }
-        })?;
+            })?;
 
         Ok(records.get(&operation_id).cloned())
     }
@@ -1082,11 +1008,12 @@ impl RecoveryJournal for MemoryRecoveryJournal {
         expected_revision: u64,
         record: RecoveryRecord,
     ) -> DistributedResult<JournalWrite> {
-        let mut records = self.records.lock().map_err(|_| {
-            DistributedError::InvalidInput {
+        let mut records = self
+            .records
+            .lock()
+            .map_err(|_| DistributedError::InvalidInput {
                 message: "test recovery journal lock poisoned".to_owned(),
-            }
-        })?;
+            })?;
 
         let next_revision = expected_revision.checked_add(1);
 
@@ -1123,10 +1050,7 @@ struct TestRecoveryExecutor {
 }
 
 impl TestRecoveryExecutor {
-    fn new(
-        fail_first_submission: bool,
-        fail_verification: bool,
-    ) -> Self {
+    fn new(fail_first_submission: bool, fail_verification: bool) -> Self {
         Self {
             fail_first_submission: AtomicBool::new(fail_first_submission),
             fail_verification: AtomicBool::new(fail_verification),
@@ -1175,10 +1099,7 @@ impl RecoveryExecutor for TestRecoveryExecutor {
             })?
             .push(action_id);
 
-        if self
-            .fail_first_submission
-            .swap(false, Ordering::SeqCst)
-        {
+        if self.fail_first_submission.swap(false, Ordering::SeqCst) {
             return Err(DistributedError::TransportFailed {
                 operation: "recovery-action".to_owned(),
                 delivery: DeliveryState::MayHaveExecuted,
@@ -1211,8 +1132,7 @@ impl RecoveryExecutor for TestRecoveryExecutor {
 // ============================================================================
 
 fn recovery_operation_id() -> OperationId {
-    OperationId::new(0xD157, 1)
-        .expect("test operation identity must be valid")
+    OperationId::new(0xD157, 1).expect("test operation identity must be valid")
 }
 
 fn recovery_incident(operation_id: OperationId) -> RecoveryIncident {
@@ -1225,39 +1145,34 @@ fn recovery_incident(operation_id: OperationId) -> RecoveryIncident {
     )
 }
 
-fn recovery_plan(
-    operation_id: OperationId,
-    expected_revision: u64,
-) -> RecoveryPlan {
+fn recovery_plan(operation_id: OperationId, expected_revision: u64) -> RecoveryPlan {
     RecoveryPlan::new(
         operation_id,
-        PlanId::new(0xD157, 1)
-            .expect("test plan identity must be valid"),
+        PlanId::new(0xD157, 1).expect("test plan identity must be valid"),
         1,
         expected_revision,
         17,
         23,
-        vec![
-            RecoveryAction::new(
-                RecoveryActionKind::Resume,
-                None,
-                "resume from an authoritative recoverable boundary",
-            ),
-        ],
+        vec![RecoveryAction::new(
+            RecoveryActionKind::Resume,
+            None,
+            "resume from an authoritative recoverable boundary",
+        )],
     )
     .expect("test recovery plan must be valid")
 }
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "callers share one engine, as production code does"
+)]
 fn register_recovery(
     journal: &MemoryRecoveryJournal,
     engine: &RecoveryEngine,
     operation_id: OperationId,
 ) -> RecoveryRecord {
     engine
-        .register_incident(
-            journal,
-            recovery_incident(operation_id),
-        )
+        .register_incident(journal, recovery_incident(operation_id))
         .expect("recovery incident registration must succeed")
 }
 
@@ -1274,11 +1189,7 @@ fn recovery_requires_a_validated_plan_before_execution() {
 
     register_recovery(&journal, &engine, operation_id);
 
-    let result = engine.execute_recovery(
-        &journal,
-        &executor,
-        operation_id,
-    );
+    let result = engine.execute_recovery(&journal, &executor, operation_id);
 
     assert!(result.is_err());
     assert!(executor.submitted_action_ids.lock().unwrap().is_empty());
@@ -1295,16 +1206,9 @@ fn recovery_rejects_a_stale_journal_revision() {
 
     let stale_plan = recovery_plan(operation_id, 99);
 
-    let result = engine.begin_recovery(
-        &journal,
-        &executor,
-        stale_plan,
-    );
+    let result = engine.begin_recovery(&journal, &executor, stale_plan);
 
-    assert!(matches!(
-        result,
-        Err(DistributedError::Conflict { .. })
-    ));
+    assert!(matches!(result, Err(DistributedError::Conflict { .. })));
 
     let record = journal
         .load(operation_id)
@@ -1328,10 +1232,7 @@ fn recovery_rejects_an_empty_action_plan() {
         Vec::new(),
     );
 
-    assert!(matches!(
-        result,
-        Err(DistributedError::InvalidInput { .. })
-    ));
+    assert!(matches!(result, Err(DistributedError::InvalidInput { .. })));
 }
 
 #[test]
@@ -1342,15 +1243,9 @@ fn recovery_rejects_duplicate_incident_registration() {
 
     register_recovery(&journal, &engine, operation_id);
 
-    let duplicate = engine.register_incident(
-        &journal,
-        recovery_incident(operation_id),
-    );
+    let duplicate = engine.register_incident(&journal, recovery_incident(operation_id));
 
-    assert!(matches!(
-        duplicate,
-        Err(DistributedError::Conflict { .. })
-    ));
+    assert!(matches!(duplicate, Err(DistributedError::Conflict { .. })));
 }
 
 #[test]
@@ -1360,13 +1255,9 @@ fn recovery_reconciles_interrupted_action_before_resubmission() {
     let executor = TestRecoveryExecutor::new(true, false);
     let operation_id = recovery_operation_id();
 
-    let incident_record =
-        register_recovery(&journal, &engine, operation_id);
+    let incident_record = register_recovery(&journal, &engine, operation_id);
 
-    let plan = recovery_plan(
-        operation_id,
-        incident_record.revision(),
-    );
+    let plan = recovery_plan(operation_id, incident_record.revision());
 
     let planned = engine
         .begin_recovery(&journal, &executor, plan)
@@ -1376,11 +1267,7 @@ fn recovery_reconciles_interrupted_action_before_resubmission() {
 
     // The first submission returns an error after it may have reached
     // the execution boundary. The journal must retain the Started state.
-    let first_attempt = engine.execute_recovery(
-        &journal,
-        &executor,
-        operation_id,
-    );
+    let first_attempt = engine.execute_recovery(&journal, &executor, operation_id);
 
     assert!(first_attempt.is_err());
 
@@ -1407,17 +1294,9 @@ fn recovery_reconciles_interrupted_action_before_resubmission() {
         &[RecoveryActionStatus::Completed]
     );
 
-    let submitted = executor
-        .submitted_action_ids
-        .lock()
-        .unwrap()
-        .clone();
+    let submitted = executor.submitted_action_ids.lock().unwrap().clone();
 
-    let reconciled = executor
-        .reconciled_action_ids
-        .lock()
-        .unwrap()
-        .clone();
+    let reconciled = executor.reconciled_action_ids.lock().unwrap().clone();
 
     assert_eq!(submitted.len(), 1);
     assert_eq!(reconciled.len(), 1);
@@ -1441,13 +1320,9 @@ fn recovery_does_not_mark_state_successful_when_verification_fails() {
     let executor = TestRecoveryExecutor::new(false, true);
     let operation_id = recovery_operation_id();
 
-    let incident_record =
-        register_recovery(&journal, &engine, operation_id);
+    let incident_record = register_recovery(&journal, &engine, operation_id);
 
-    let plan = recovery_plan(
-        operation_id,
-        incident_record.revision(),
-    );
+    let plan = recovery_plan(operation_id, incident_record.revision());
 
     engine
         .begin_recovery(&journal, &executor, plan)
@@ -1459,11 +1334,7 @@ fn recovery_does_not_mark_state_successful_when_verification_fails() {
 
     assert_eq!(executing.status(), RecoveryStatus::Verifying);
 
-    let verification = engine.verify_recovery(
-        &journal,
-        &executor,
-        operation_id,
-    );
+    let verification = engine.verify_recovery(&journal, &executor, operation_id);
 
     assert!(matches!(
         verification,
@@ -1488,11 +1359,7 @@ fn recovery_journal_rejects_a_stale_compare_and_swap() {
     let record = register_recovery(&journal, &engine, operation_id);
 
     let result = journal
-        .compare_and_swap(
-            operation_id,
-            1,
-            record,
-        )
+        .compare_and_swap(operation_id, 1, record)
         .expect("test journal operation must complete");
 
     assert_eq!(result, JournalWrite::RevisionConflict);
@@ -1513,8 +1380,7 @@ fn recovery_does_not_claim_success_when_an_action_outcome_is_unknown() {
     let executor = TestRecoveryExecutor::new(true, false);
     let operation_id = recovery_operation_id();
 
-    let incident_record =
-        register_recovery(&journal, &engine, operation_id);
+    let incident_record = register_recovery(&journal, &engine, operation_id);
 
     engine
         .begin_recovery(
@@ -1524,11 +1390,9 @@ fn recovery_does_not_claim_success_when_an_action_outcome_is_unknown() {
         )
         .expect("recovery plan validation must succeed");
 
-    assert!(
-        engine
-            .execute_recovery(&journal, &executor, operation_id)
-            .is_err()
-    );
+    assert!(engine
+        .execute_recovery(&journal, &executor, operation_id)
+        .is_err());
 
     let interrupted = journal
         .load(operation_id)
@@ -1577,4 +1441,3 @@ fn checkpoint_payload_size_is_not_a_language_level_limit() {
 
     assert_eq!(target.committed.as_deref(), Some(bytes.as_slice()));
 }
-

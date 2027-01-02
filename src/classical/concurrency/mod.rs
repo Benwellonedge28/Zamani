@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -122,55 +121,28 @@ pub use self::futures as asynchronization;
 ///
 /// `TaskId` is a logical identity, not a worker, thread, process, or device ID.
 pub use self::task::{
-    validate_task_graph,
-    CancellationToken,
-    DependencyKind,
-    TaskContext,
-    TaskDefinition,
-    TaskDependency,
-    TaskDescriptor,
-    TaskError,
-    TaskId,
-    TaskOptions,
-    TaskState,
+    validate_task_graph, CancellationToken, DependencyKind, TaskContext, TaskDefinition,
+    TaskDependency, TaskDescriptor, TaskError, TaskId, TaskOptions, TaskState,
 };
 
 /// Logical data-parallel domains and plans.
 ///
 /// These types describe work independently of physical worker allocation.
-pub use self::data_parallel::{
-    DataParallelHint,
-    DataParallelPlan,
-    IndexDomain,
-    PartitionGrain,
-};
+pub use self::data_parallel::{DataParallelHint, DataParallelPlan, IndexDomain, PartitionGrain};
 
 /// Determinism policy and stable logical ordering.
 ///
 /// These contracts do not themselves guarantee that arbitrary program
 /// execution is deterministic or bitwise reproducible.
 pub use self::determinism::{
-    DeterminismError,
-    DeterminismMode,
-    DeterminismPolicy,
-    NumericReproducibility,
-    ObservableOrder,
-    OrderKey,
-    OrderedEvent,
-    OrderedEvents,
+    DeterminismError, DeterminismMode, DeterminismPolicy, NumericReproducibility, ObservableOrder,
+    OrderKey, OrderedEvent, OrderedEvents,
 };
 
 /// Executor-independent future helpers and combinators.
 ///
 /// Joining futures does not spawn tasks or guarantee parallel execution.
-pub use self::futures::{
-    boxed,
-    boxed_local,
-    join_all,
-    try_join_all,
-    BoxFuture,
-    LocalBoxFuture,
-};
+pub use self::futures::{boxed, boxed_local, join_all, try_join_all, BoxFuture, LocalBoxFuture};
 
 // ---------------------------------------------------------------------------
 // Module-boundary tests
@@ -200,9 +172,8 @@ mod tests {
         let task_id = TaskId::new(1);
         let options = TaskOptions::new();
 
-        let descriptor =
-            TaskDescriptor::new(task_id, options)
-                .expect("an empty task descriptor should be valid");
+        let descriptor = TaskDescriptor::new(task_id, options)
+            .expect("an empty task descriptor should be valid");
 
         assert_eq!(descriptor.id(), task_id);
         assert_eq!(descriptor.options().dependencies().len(), 0);
@@ -210,8 +181,7 @@ mod tests {
 
     #[test]
     fn logical_data_domain_is_exposed() {
-        let domain =
-            IndexDomain::new(0, 0).expect("an empty domain should be valid");
+        let domain = IndexDomain::new(0, 0).expect("an empty domain should be valid");
 
         assert!(domain.is_empty());
         assert_eq!(domain.start(), domain.end());
@@ -221,9 +191,6 @@ mod tests {
     fn determinism_contract_types_are_exposed() {
         let policy = DeterminismPolicy::default();
 
-        assert_eq!(
-            policy.mode(),
-            DeterminismMode::Unspecified,
-        );
+        assert_eq!(policy.mode(), DeterminismMode::Unspecified,);
     }
 }

@@ -208,7 +208,7 @@
  * ============================================================================
  */
 
-parser grammar ZamaniParser;
+parser grammar ZamaniParserGrammar;
 
 options {
     tokenVocab = ZamaniLexer;
@@ -273,7 +273,8 @@ import
     Interoperability,
     Dialects,
     Macros,
-    Metaprogramming
+    Metaprogramming,
+    ZamaniParserBridges
 ;
 
 

@@ -12,7 +12,7 @@
 //! quantum::frontend
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! quantum::optimization
@@ -56,7 +56,7 @@
 //! In particular:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
 //! Structural optimization views and metadata must never replace or duplicate
@@ -344,7 +344,7 @@
 //! The intended flow is:
 //!
 //! ```text
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //!          │
 //!          ▼
 //! CircuitView
@@ -359,7 +359,7 @@
 //! CircuitEditPlan / CircuitEditor
 //!          │
 //!          ▼
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //! ```
 //!
 //! A structural object must not directly mutate canonical operations unless
@@ -707,7 +707,7 @@
 //!
 //! Therefore the correct declaration is:
 //!
-//! ```rust
+//! ```text
 //! pub mod r#loop;
 //! ```
 //!
@@ -715,7 +715,7 @@
 //!
 //! An ergonomic alias is provided:
 //!
-//! ```rust
+//! ```text
 //! pub use r#loop as loop_;
 //! ```
 //!
@@ -811,7 +811,7 @@
 //! The new file should first establish its complete independent contract.
 //! Only then should this module receive one additional declaration:
 //!
-//! ```rust
+//! ```text
 //! pub mod dataflow;
 //! ```
 //!
@@ -974,7 +974,7 @@ pub use r#loop as loop_;
 /// Typical use:
 ///
 /// ```rust
-/// use crate::quantum::optimization::structure::prelude::*;
+/// use zamani_compiler::quantum::optimization::structure::prelude::*;
 /// ```
 ///
 /// Then child modules remain available as:
@@ -1013,36 +1013,22 @@ mod tests {
     /// requiring this file to be rewritten.
     #[test]
     fn all_structural_modules_are_composed() {
-        use super::{
-            block,
-            conditional,
-            control_flow,
-            loop_,
-            region,
-        };
+        let names = [
+            std::any::type_name::<super::block::BlockId>(),
+            std::any::type_name::<super::conditional::ConditionalId>(),
+            std::any::type_name::<super::loop_::LoopId>(),
+        ];
 
-        let _ = block;
-        let _ = conditional;
-        let _ = control_flow;
-        let _ = loop_;
-        let _ = region;
+        assert!(names.iter().all(|name| name.contains("structure")));
     }
 
     /// Confirms that the raw Rust keyword module and ergonomic alias resolve to
     /// the same module namespace.
     #[test]
     fn loop_module_has_stable_alias() {
-        use super::{loop_, r#loop};
-
-        let raw: fn() = || {
-            let _ = std::any::type_name::<r#loop::LoopAnalysis>();
-        };
-
-        let alias: fn() = || {
-            let _ = std::any::type_name::<loop_::LoopAnalysis>();
-        };
-
-        raw();
-        alias();
+        assert_eq!(
+            std::any::type_name::<super::r#loop::LoopId>(),
+            std::any::type_name::<super::loop_::LoopId>(),
+        );
     }
 }

@@ -328,6 +328,7 @@ pub enum StorageKind {
 
 impl StorageKind {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -372,6 +373,7 @@ pub enum AllocationClass {
 
 impl AllocationClass {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Temporary => "temporary",
@@ -405,6 +407,7 @@ impl ProviderLabel {
     }
 
     /// Returns the label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -427,6 +430,7 @@ impl DeviceLabel {
     }
 
     /// Returns the label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -449,6 +453,7 @@ impl RepresentationLabel {
     }
 
     /// Returns the label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -471,6 +476,7 @@ impl MetricLabel {
     }
 
     /// Returns the metric name.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -537,12 +543,10 @@ impl Counter {
         loop {
             let next = current.saturating_add(amount);
 
-            match self.0.compare_exchange_weak(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -583,12 +587,10 @@ impl Peak {
         let mut current = self.0.load(Ordering::Relaxed);
 
         while value > current {
-            match self.0.compare_exchange_weak(
-                current,
-                value,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, value, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -641,7 +643,7 @@ struct Histogram {
 impl Histogram {
     fn new(mut buckets: Vec<f64>) -> Self {
         buckets.retain(|value| value.is_finite() && *value >= 0.0);
-        buckets.sort_by(|a, b| a.total_cmp(b));
+        buckets.sort_by(f64::total_cmp);
         buckets.dedup_by(|a, b| a.total_cmp(b).is_eq());
         buckets.truncate(MAX_HISTOGRAM_BUCKETS);
 
@@ -699,6 +701,10 @@ impl Histogram {
         }
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn snapshot(&self) -> HistogramSnapshot {
         let count = self.observations.get();
         let sum = f64::from_bits(self.sum_bits.load(Ordering::Relaxed));
@@ -719,9 +725,7 @@ impl Histogram {
             .buckets
             .iter()
             .enumerate()
-            .map(|(index, upper_bound)| {
-                (*upper_bound, self.bucket_counts[index].get())
-            })
+            .map(|(index, upper_bound)| (*upper_bound, self.bucket_counts[index].get()))
             .collect();
 
         HistogramSnapshot {
@@ -797,6 +801,10 @@ impl DimensionCounter {
         }
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn increment(&self, label: &str, amount: u64) {
         let label = sanitize_label(label);
 
@@ -891,8 +899,8 @@ impl Default for TelemetryConfig {
                 1_099_511_627_776.0,
             ],
             qubit_buckets: vec![
-                1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 512.0, 1_024.0,
-                4_096.0, 16_384.0, 65_536.0,
+                1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 512.0, 1_024.0, 4_096.0,
+                16_384.0, 65_536.0,
             ],
         }
     }
@@ -908,14 +916,14 @@ impl Default for TelemetryConfig {
 ///
 /// Examples:
 ///
-/// - memory_utilization_ratio;
-/// - temperature_celsius;
-/// - power_watts;
-/// - queue_depth;
-/// - available_memory_bytes;
-/// - memory_bandwidth_bytes_per_second;
-/// - device_utilization_ratio;
-/// - calibration_age_seconds.
+/// - `memory_utilization_ratio`;
+/// - `temperature_celsius`;
+/// - `power_watts`;
+/// - `queue_depth`;
+/// - `available_memory_bytes`;
+/// - `memory_bandwidth_bytes_per_second`;
+/// - `device_utilization_ratio`;
+/// - `calibration_age_seconds`.
 ///
 /// The metric is accepted only if the value is finite.
 #[derive(Debug, Clone)]
@@ -1210,6 +1218,7 @@ pub struct MemoryTelemetry {
 
 impl MemoryTelemetry {
     /// Creates a collector with the supplied configuration.
+    #[must_use]
     pub fn new(config: TelemetryConfig) -> Self {
         let record_histograms = config.record_histograms;
 
@@ -1252,7 +1261,7 @@ impl MemoryTelemetry {
         let max_providers = config.max_providers.max(1);
         let max_devices = config.max_devices.max(1);
         let max_representations = config.max_representations.max(1);
-        let max_hardware_metrics = config.max_hardware_metrics.max(1);
+        let _max_hardware_metrics = config.max_hardware_metrics.max(1);
 
         Self {
             inner: Arc::new(TelemetryInner {
@@ -1303,7 +1312,6 @@ impl MemoryTelemetry {
                 synchronization_histogram,
                 operation_duration_histogram,
                 state_qubit_histogram,
-
                 // `max_hardware_metrics` is represented through the bounded
                 // hardware map at runtime.
             }),
@@ -1311,11 +1319,13 @@ impl MemoryTelemetry {
     }
 
     /// Creates a collector with production defaults.
+    #[must_use]
     pub fn production() -> Self {
         Self::new(TelemetryConfig::default())
     }
 
     /// Returns whether collection is enabled.
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.inner.enabled.load(Ordering::Relaxed)
     }
@@ -1333,12 +1343,17 @@ impl MemoryTelemetry {
     }
 
     /// Returns monotonic elapsed time since collector creation.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn elapsed_ns(&self) -> u64 {
         self.inner
             .start
             .elapsed()
             .as_nanos()
-            .min(u64::MAX as u128) as u64
+            .min(u128::from(u64::MAX)) as u64
     }
 
     // =========================================================================
@@ -1346,12 +1361,11 @@ impl MemoryTelemetry {
     // =========================================================================
 
     /// Records a successful allocation.
-    pub fn record_allocation(
-        &self,
-        bytes: u64,
-        storage: StorageKind,
-        class: AllocationClass,
-    ) {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn record_allocation(&self, bytes: u64, storage: StorageKind, class: AllocationClass) {
         if !self.is_enabled() {
             return;
         }
@@ -1366,13 +1380,9 @@ impl MemoryTelemetry {
             .peak_allocated_bytes
             .observe(self.inner.allocated_bytes.get());
 
-        self.inner
-            .storage_bytes
-            .increment(storage.as_str(), bytes);
+        self.inner.storage_bytes.increment(storage.as_str(), bytes);
 
-        self.inner
-            .allocation_bytes
-            .increment(class.as_str(), bytes);
+        self.inner.allocation_bytes.increment(class.as_str(), bytes);
 
         if let Some(histogram) = &self.inner.allocation_histogram {
             histogram.record(bytes as f64);
@@ -1383,12 +1393,11 @@ impl MemoryTelemetry {
     ///
     /// The current allocation gauge is saturating and therefore cannot become
     /// negative even if telemetry receives an inconsistent release event.
-    pub fn record_release(
-        &self,
-        bytes: u64,
-        storage: StorageKind,
-        class: AllocationClass,
-    ) {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn record_release(&self, bytes: u64, storage: StorageKind, class: AllocationClass) {
         if !self.is_enabled() {
             return;
         }
@@ -1400,13 +1409,9 @@ impl MemoryTelemetry {
             .allocated_bytes
             .set(current.saturating_sub(bytes));
 
-        self.inner
-            .storage_bytes
-            .increment(storage.as_str(), 0);
+        self.inner.storage_bytes.increment(storage.as_str(), 0);
 
-        self.inner
-            .allocation_bytes
-            .increment(class.as_str(), 0);
+        self.inner.allocation_bytes.increment(class.as_str(), 0);
 
         if let Some(histogram) = &self.inner.release_histogram {
             histogram.record(bytes as f64);
@@ -1436,9 +1441,7 @@ impl MemoryTelemetry {
 
         let current = self.inner.reserved_bytes.get();
 
-        self.inner
-            .reserved_bytes
-            .set(current.saturating_sub(bytes));
+        self.inner.reserved_bytes.set(current.saturating_sub(bytes));
     }
 
     /// Records an allocation failure.
@@ -1495,22 +1498,21 @@ impl MemoryTelemetry {
     ///
     /// `representation` may be any current or future representation:
     ///
-    /// - state_vector;
-    /// - density_matrix;
+    /// - `state_vector`;
+    /// - `density_matrix`;
     /// - stabilizer;
     /// - sparse;
     /// - mps;
-    /// - backend_native;
+    /// - `backend_native`;
     /// - photonic;
-    /// - continuous_variable;
+    /// - `continuous_variable`;
     /// - annealing;
     /// - custom.
-    pub fn record_state_memory(
-        &self,
-        representation: impl AsRef<str>,
-        bytes: u64,
-        qubits: u64,
-    ) {
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn record_state_memory(&self, representation: impl AsRef<str>, bytes: u64, qubits: u64) {
         if !self.is_enabled() {
             return;
         }
@@ -1539,11 +1541,7 @@ impl MemoryTelemetry {
     /// This does not imply that the provider is a simulator. For a real QPU,
     /// the backend adapter may report provider-managed memory or queue/resource
     /// metrics without exposing quantum state.
-    pub fn record_provider_memory(
-        &self,
-        provider: impl AsRef<str>,
-        bytes: u64,
-    ) {
+    pub fn record_provider_memory(&self, provider: impl AsRef<str>, bytes: u64) {
         if !self.is_enabled() {
             return;
         }
@@ -1554,9 +1552,7 @@ impl MemoryTelemetry {
             .provider_bytes
             .increment(provider.as_str(), bytes);
 
-        self.inner
-            .provider_events
-            .increment(provider.as_str(), 1);
+        self.inner.provider_events.increment(provider.as_str(), 1);
     }
 
     /// Records a provider/backend event without fabricating memory usage.
@@ -1564,9 +1560,7 @@ impl MemoryTelemetry {
         if self.is_enabled() {
             let provider = ProviderLabel::new(provider);
 
-            self.inner
-                .provider_events
-                .increment(provider.as_str(), 1);
+            self.inner.provider_events.increment(provider.as_str(), 1);
         }
     }
 
@@ -1575,6 +1569,10 @@ impl MemoryTelemetry {
     // =========================================================================
 
     /// Records state/memory migration.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn record_migration(&self, bytes: u64) {
         if !self.is_enabled() {
             return;
@@ -1592,6 +1590,10 @@ impl MemoryTelemetry {
     // =========================================================================
 
     /// Records synchronization between memory domains.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn record_synchronization(&self, bytes: u64) {
         if !self.is_enabled() {
             return;
@@ -1638,6 +1640,10 @@ impl MemoryTelemetry {
     // =========================================================================
 
     /// Records an operation duration in nanoseconds.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn record_operation_duration_ns(&self, duration_ns: u64) {
         if !self.is_enabled() || !self.inner.config.record_histograms {
             return;
@@ -1652,6 +1658,7 @@ impl MemoryTelemetry {
     ///
     /// Dropping the returned timer does not automatically record anything.
     /// Call `finish()` explicitly so recording is deterministic.
+    #[must_use]
     pub fn start_timer(&self) -> TelemetryTimer {
         TelemetryTimer {
             telemetry: self.clone(),
@@ -1716,13 +1723,7 @@ impl MemoryTelemetry {
             return;
         }
 
-        values.insert(
-            key,
-            (
-                value,
-                sanitize_label(unit.as_ref()),
-            ),
-        );
+        values.insert(key, (value, sanitize_label(unit.as_ref())));
     }
 
     /// Records a complete generic hardware observation object.
@@ -1845,21 +1846,25 @@ impl MemoryTelemetry {
     }
 
     /// Returns current allocated bytes.
+    #[must_use]
     pub fn allocated_bytes(&self) -> u64 {
         self.inner.allocated_bytes.get()
     }
 
     /// Returns current reserved bytes.
+    #[must_use]
     pub fn reserved_bytes(&self) -> u64 {
         self.inner.reserved_bytes.get()
     }
 
     /// Returns peak allocated bytes.
+    #[must_use]
     pub fn peak_allocated_bytes(&self) -> u64 {
         self.inner.peak_allocated_bytes.get()
     }
 
     /// Returns peak reserved bytes.
+    #[must_use]
     pub fn peak_reserved_bytes(&self) -> u64 {
         self.inner.peak_reserved_bytes.get()
     }
@@ -1870,6 +1875,7 @@ impl MemoryTelemetry {
     /// The method returns the replacement collector rather than mutating the
     /// existing shared collector. This avoids races between readers and
     /// writers and keeps snapshots internally coherent.
+    #[must_use]
     pub fn replacement(&self) -> Self {
         Self::new(self.inner.config.clone())
     }
@@ -1888,12 +1894,13 @@ pub struct TelemetryTimer {
 
 impl TelemetryTimer {
     /// Completes the timer and records its duration.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn finish(self) -> u64 {
-        let duration_ns = self
-            .started
-            .elapsed()
-            .as_nanos()
-            .min(u64::MAX as u128) as u64;
+        let duration_ns = self.started.elapsed().as_nanos().min(u128::from(u64::MAX)) as u64;
 
         self.telemetry.record_operation_duration_ns(duration_ns);
 
@@ -1946,72 +1953,55 @@ impl MemoryTelemetry {
 /// These are semantic names, not exporter-specific names.
 pub mod metric_names {
     /// Current allocated bytes.
-    pub const MEMORY_ALLOCATED_BYTES: &str =
-        "zamani.quantum.memory.allocated_bytes";
+    pub const MEMORY_ALLOCATED_BYTES: &str = "zamani.quantum.memory.allocated_bytes";
 
     /// Current reserved bytes.
-    pub const MEMORY_RESERVED_BYTES: &str =
-        "zamani.quantum.memory.reserved_bytes";
+    pub const MEMORY_RESERVED_BYTES: &str = "zamani.quantum.memory.reserved_bytes";
 
     /// Peak allocated bytes.
-    pub const MEMORY_PEAK_ALLOCATED_BYTES: &str =
-        "zamani.quantum.memory.peak_allocated_bytes";
+    pub const MEMORY_PEAK_ALLOCATED_BYTES: &str = "zamani.quantum.memory.peak_allocated_bytes";
 
     /// Peak reserved bytes.
-    pub const MEMORY_PEAK_RESERVED_BYTES: &str =
-        "zamani.quantum.memory.peak_reserved_bytes";
+    pub const MEMORY_PEAK_RESERVED_BYTES: &str = "zamani.quantum.memory.peak_reserved_bytes";
 
     /// Allocation count.
-    pub const ALLOCATIONS_TOTAL: &str =
-        "zamani.quantum.memory.allocations_total";
+    pub const ALLOCATIONS_TOTAL: &str = "zamani.quantum.memory.allocations_total";
 
     /// Release count.
-    pub const RELEASES_TOTAL: &str =
-        "zamani.quantum.memory.releases_total";
+    pub const RELEASES_TOTAL: &str = "zamani.quantum.memory.releases_total";
 
     /// Allocation failure count.
-    pub const ALLOCATION_FAILURES_TOTAL: &str =
-        "zamani.quantum.memory.allocation_failures_total";
+    pub const ALLOCATION_FAILURES_TOTAL: &str = "zamani.quantum.memory.allocation_failures_total";
 
     /// Budget violation count.
-    pub const BUDGET_VIOLATIONS_TOTAL: &str =
-        "zamani.quantum.memory.budget_violations_total";
+    pub const BUDGET_VIOLATIONS_TOTAL: &str = "zamani.quantum.memory.budget_violations_total";
 
     /// Limit violation count.
-    pub const LIMIT_VIOLATIONS_TOTAL: &str =
-        "zamani.quantum.memory.limit_violations_total";
+    pub const LIMIT_VIOLATIONS_TOTAL: &str = "zamani.quantum.memory.limit_violations_total";
 
     /// Migration count.
-    pub const MIGRATIONS_TOTAL: &str =
-        "zamani.quantum.memory.migrations_total";
+    pub const MIGRATIONS_TOTAL: &str = "zamani.quantum.memory.migrations_total";
 
     /// Synchronization count.
-    pub const SYNCHRONIZATIONS_TOTAL: &str =
-        "zamani.quantum.memory.synchronizations_total";
+    pub const SYNCHRONIZATIONS_TOTAL: &str = "zamani.quantum.memory.synchronizations_total";
 
     /// Compaction count.
-    pub const COMPACTIONS_TOTAL: &str =
-        "zamani.quantum.memory.compactions_total";
+    pub const COMPACTIONS_TOTAL: &str = "zamani.quantum.memory.compactions_total";
 
     /// Cache hit count.
-    pub const CACHE_HITS_TOTAL: &str =
-        "zamani.quantum.memory.cache_hits_total";
+    pub const CACHE_HITS_TOTAL: &str = "zamani.quantum.memory.cache_hits_total";
 
     /// Cache miss count.
-    pub const CACHE_MISSES_TOTAL: &str =
-        "zamani.quantum.memory.cache_misses_total";
+    pub const CACHE_MISSES_TOTAL: &str = "zamani.quantum.memory.cache_misses_total";
 
     /// Allocation size histogram.
-    pub const ALLOCATION_SIZE_BYTES: &str =
-        "zamani.quantum.memory.allocation_size_bytes";
+    pub const ALLOCATION_SIZE_BYTES: &str = "zamani.quantum.memory.allocation_size_bytes";
 
     /// Operation duration histogram.
-    pub const OPERATION_DURATION_NS: &str =
-        "zamani.quantum.memory.operation_duration_ns";
+    pub const OPERATION_DURATION_NS: &str = "zamani.quantum.memory.operation_duration_ns";
 
     /// State qubit-count histogram.
-    pub const STATE_QUBITS: &str =
-        "zamani.quantum.memory.state_qubits";
+    pub const STATE_QUBITS: &str = "zamani.quantum.memory.state_qubits";
 }
 
 // =============================================================================
@@ -2036,20 +2026,12 @@ mod tests {
     fn allocation_and_release_are_accounted() {
         let telemetry = MemoryTelemetry::production();
 
-        telemetry.record_allocation(
-            1_024,
-            StorageKind::Host,
-            AllocationClass::State,
-        );
+        telemetry.record_allocation(1_024, StorageKind::Host, AllocationClass::State);
 
         assert_eq!(telemetry.allocated_bytes(), 1_024);
         assert_eq!(telemetry.peak_allocated_bytes(), 1_024);
 
-        telemetry.record_release(
-            512,
-            StorageKind::Host,
-            AllocationClass::State,
-        );
+        telemetry.record_release(512, StorageKind::Host, AllocationClass::State);
 
         assert_eq!(telemetry.allocated_bytes(), 512);
         assert_eq!(telemetry.peak_allocated_bytes(), 1_024);
@@ -2070,11 +2052,7 @@ mod tests {
     fn state_representation_is_extensible() {
         let telemetry = MemoryTelemetry::production();
 
-        telemetry.record_state_memory(
-            "future_quantum_representation",
-            8_192,
-            32,
-        );
+        telemetry.record_state_memory("future_quantum_representation", 8_192, 32);
 
         let snapshot = telemetry.snapshot();
 
@@ -2091,10 +2069,7 @@ mod tests {
     fn provider_names_are_generic() {
         let telemetry = MemoryTelemetry::production();
 
-        telemetry.record_provider_memory(
-            "future-qpu-provider",
-            4_096,
-        );
+        telemetry.record_provider_memory("future-qpu-provider", 4_096);
 
         let snapshot = telemetry.snapshot();
 
@@ -2195,13 +2170,7 @@ mod tests {
             .cloned()
             .collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec![
-                String::from("a"),
-                String::from("z")
-            ]
-        );
+        assert_eq!(keys, vec![String::from("a"), String::from("z")]);
     }
 
     #[test]
@@ -2210,11 +2179,7 @@ mod tests {
 
         telemetry.disable();
 
-        telemetry.record_allocation(
-            1_024,
-            StorageKind::Host,
-            AllocationClass::State,
-        );
+        telemetry.record_allocation(1_024, StorageKind::Host, AllocationClass::State);
 
         assert_eq!(telemetry.allocated_bytes(), 0);
     }
@@ -2224,11 +2189,7 @@ mod tests {
         let telemetry = MemoryTelemetry::production();
         let clone = telemetry.clone();
 
-        clone.record_allocation(
-            512,
-            StorageKind::Host,
-            AllocationClass::Temporary,
-        );
+        clone.record_allocation(512, StorageKind::Host, AllocationClass::Temporary);
 
         assert_eq!(telemetry.allocated_bytes(), 512);
     }
@@ -2237,11 +2198,7 @@ mod tests {
     fn release_cannot_underflow() {
         let telemetry = MemoryTelemetry::production();
 
-        telemetry.record_release(
-            10_000,
-            StorageKind::Host,
-            AllocationClass::Temporary,
-        );
+        telemetry.record_release(10_000, StorageKind::Host, AllocationClass::Temporary);
 
         assert_eq!(telemetry.allocated_bytes(), 0);
     }

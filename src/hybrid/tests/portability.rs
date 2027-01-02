@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Hybrid portability contract tests for Zamani.
@@ -35,12 +34,8 @@
 //! hardware capacity, or resource requirements.
 
 use crate::compiler::hybrid_pipeline::{
-    ClassicalTarget,
-    HybridCompilationProfile,
-    HybridPipelineError,
-    HybridPipelineOrchestrator,
-    QuantumTarget,
-    SynchronizationMode,
+    ClassicalTarget, HybridCompilationProfile, HybridPipelineError, HybridPipelineOrchestrator,
+    QuantumTarget, SynchronizationMode,
 };
 
 /// Create an orchestrator using the existing public compiler API.
@@ -142,9 +137,7 @@ fn changing_targets_does_not_change_the_declared_synchronization_semantics() {
         );
 
         assert!(
-            artifact
-                .manifest
-                .contains("synchronization=barrier"),
+            artifact.manifest.contains("synchronization=barrier"),
             "the artifact must retain the declared synchronization contract"
         );
 
@@ -187,20 +180,17 @@ fn target_changes_are_explicit_in_artifact_metadata() {
     .expect("second target should synthesize");
 
     assert_ne!(
-        first.classical_target,
-        second.classical_target,
+        first.classical_target, second.classical_target,
         "the artifacts must identify their different classical targets"
     );
 
     assert_ne!(
-        first.quantum_target,
-        second.quantum_target,
+        first.quantum_target, second.quantum_target,
         "the artifacts must identify their different quantum targets"
     );
 
     assert_ne!(
-        first.manifest,
-        second.manifest,
+        first.manifest, second.manifest,
         "target-specific artifact metadata must not be hidden"
     );
 
@@ -263,17 +253,13 @@ fn custom_target_identifiers_use_the_existing_extensible_target_api() {
     assert_eq!(artifact.classical_target, custom_classical);
     assert_eq!(artifact.quantum_target, custom_quantum);
 
-    assert!(
-        artifact
-            .manifest
-            .contains(&format!("classical_target={custom_classical}"))
-    );
+    assert!(artifact
+        .manifest
+        .contains(&format!("classical_target={custom_classical}")));
 
-    assert!(
-        artifact
-            .manifest
-            .contains(&format!("quantum_target={custom_quantum}"))
-    );
+    assert!(artifact
+        .manifest
+        .contains(&format!("quantum_target={custom_quantum}")));
 }
 
 #[test]
@@ -283,30 +269,19 @@ fn target_family_identifiers_have_stable_public_names() {
     assert_eq!(ClassicalTarget::RiscV64.as_str(), "riscv64");
     assert_eq!(ClassicalTarget::Wasm32.as_str(), "wasm32");
     assert_eq!(ClassicalTarget::Wasm64.as_str(), "wasm64");
-    assert_eq!(
-        ClassicalTarget::ZamaniPortable.as_str(),
-        "zamani-portable"
-    );
+    assert_eq!(ClassicalTarget::ZamaniPortable.as_str(), "zamani-portable");
 
     assert_eq!(QuantumTarget::OpenQasm3.as_str(), "openqasm3");
     assert_eq!(QuantumTarget::Qir.as_str(), "qir");
     assert_eq!(QuantumTarget::IonTrap.as_str(), "ion-trap");
-    assert_eq!(
-        QuantumTarget::Superconducting.as_str(),
-        "superconducting"
-    );
+    assert_eq!(QuantumTarget::Superconducting.as_str(), "superconducting");
     assert_eq!(QuantumTarget::NeutralAtom.as_str(), "neutral-atom");
     assert_eq!(QuantumTarget::Photonic.as_str(), "photonic");
 }
 
 #[test]
 fn invalid_profile_is_reported_instead_of_becoming_a_valid_artifact() {
-    let result = HybridCompilationProfile::new(
-        "",
-        "x86_64",
-        "qir",
-        "invalid profile",
-    );
+    let result = HybridCompilationProfile::new("", "x86_64", "qir", "invalid profile");
 
     assert!(
         result.is_err(),
@@ -358,8 +333,7 @@ fn compilation_bytes_match_the_canonical_manifest() {
     );
 
     assert_eq!(
-        std::str::from_utf8(&bytes)
-            .expect("hybrid artifact must be UTF-8"),
+        std::str::from_utf8(&bytes).expect("hybrid artifact must be UTF-8"),
         artifact.manifest
     );
 
@@ -370,18 +344,15 @@ fn compilation_bytes_match_the_canonical_manifest() {
 fn hybrid_grammar_and_normative_specification_are_present() {
     // Paths are relative to src/hybrid/tests/portability.rs.
     const SPEC: &str = include_str!("../../../grammar/spec/hybrid.md");
-    const GRAMMAR_README: &str =
-        include_str!("../../../grammar/hybrid/README.md");
-    const HYBRID_GRAMMAR: &str =
-        include_str!("../../../grammar/hybrid/hybrid.g4");
+    const GRAMMAR_README: &str = include_str!("../../../grammar/hybrid/README.md");
+    const HYBRID_GRAMMAR: &str = include_str!("../../../grammar/hybrid/hybrid.g4");
     const CLASSICAL_QUANTUM_GRAMMAR: &str =
         include_str!("../../../grammar/hybrid/classical-quantum.g4");
     const QUANTUM_CLASSICAL_CONTROL_GRAMMAR: &str =
         include_str!("../../../grammar/hybrid/quantum-classical-control.g4");
     const ACCELERATOR_GRAMMAR: &str =
         include_str!("../../../grammar/hybrid/accelerator-interoperability.g4");
-    const RESOURCE_GRAMMAR: &str =
-        include_str!("../../../grammar/hybrid/hybrid-resources.g4");
+    const RESOURCE_GRAMMAR: &str = include_str!("../../../grammar/hybrid/hybrid-resources.g4");
 
     assert!(
         SPEC.contains("POCO-REAF")
@@ -425,8 +396,7 @@ fn hybrid_grammar_and_normative_specification_are_present() {
 #[test]
 fn normative_specification_distinguishes_portability_from_universal_feasibility() {
     const SPEC: &str = include_str!("../../../grammar/spec/hybrid.md");
-    const GRAMMAR_README: &str =
-        include_str!("../../../grammar/hybrid/README.md");
+    const GRAMMAR_README: &str = include_str!("../../../grammar/hybrid/README.md");
 
     assert!(
         SPEC.contains("available resources")
@@ -436,7 +406,8 @@ fn normative_specification_distinguishes_portability_from_universal_feasibility(
 
     assert!(
         GRAMMAR_README.contains("does not promise that every target can execute every program")
-            || GRAMMAR_README.contains("does not mean that physical machines have infinite resources"),
+            || GRAMMAR_README
+                .contains("does not mean that physical machines have infinite resources"),
         "POCO-REAF must not be interpreted as a promise of impossible execution"
     );
 }

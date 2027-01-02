@@ -1119,10 +1119,10 @@ import QualifiedNames;
 * Arbitrarily many specifiers subject only to implementation resources.
 * 
 * A trailing comma is accepted for formatter-friendly and generated source.
-  /
+  */
   exportSpecifierList
   : exportSpecifier
-  (COMMA exportSpecifier)
+  (COMMA exportSpecifier)*
   COMMA?
   ;
 

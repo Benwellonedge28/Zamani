@@ -537,6 +537,12 @@
  * ============================================================================
  */
 
+parser grammar ParallelExecution;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 parallelExecutionConstruct
     : parallelExecutionRegion
     | parallelExecutionExpression
@@ -750,7 +756,7 @@ parallelExecutionPropertyBlock
 parallelExecutionPropertyEntry
     : qualifiedName
       parallelExecutionPropertyAssignment
-      SEMI
+      SEMICOLON
     ;
 
 

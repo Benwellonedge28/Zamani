@@ -26,27 +26,29 @@
 //!
 //! The responsibility boundary is:
 //!
-//!     detection
-//!         |
-//!         v
-//!     root_cause
-//!         |
-//!         +----> causal hypotheses
-//!         |
-//!         v
-//!     localization / correlation / confidence
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         v
-//!     adaptation / recovery
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! detection
+//!     |
+//!     v
+//! root_cause
+//!     |
+//!     +----> causal hypotheses
+//!     |
+//!     v
+//! localization / correlation / confidence
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     v
+//! adaptation / recovery
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! =============================================================================
 //! Integration contract
@@ -54,45 +56,51 @@
 //!
 //! This module consumes:
 //!
-//!     crate::quantum::resilience::detection::detector
-//!     crate::quantum::resilience::diagnosis::diagnostician
-//!     crate::quantum::resilience::errors
+//! ```text
+//! crate::quantum::resilience::detection::detector
+//! crate::quantum::resilience::diagnosis::diagnostician
+//! crate::quantum::resilience::errors
+//! ```
 //!
 //! It integrates into the existing diagnostician through:
 //!
-//!     DiagnosisContributor
+//! ```text
+//! DiagnosisContributor
+//! ```
 //!
 //! Therefore `Diagnostician` does not need to know the concrete root-cause
 //! implementation.
 //!
 //! Existing responsibilities remain elsewhere:
 //!
-//!     quantum::zqn
-//!         canonical quantum fault/noise semantics
+//! ```text
+//! quantum::zqn
+//!     canonical quantum fault/noise semantics
 //!
-//!     quantum::ir::qubit
-//!         canonical QubitId / PhysicalQubitId
+//! quantum::ir::qubit
+//!     canonical QubitId / PhysicalQubitId
 //!
-//!     diagnosis/localization.rs
-//!         resource localization
+//! diagnosis/localization.rs
+//!     resource localization
 //!
-//!     diagnosis/correlation.rs
-//!         generalized evidence correlation
+//! diagnosis/correlation.rs
+//!     generalized evidence correlation
 //!
-//!     diagnosis/confidence.rs
-//!         higher-level confidence interpretation
+//! diagnosis/confidence.rs
+//!     higher-level confidence interpretation
 //!
-//!     policy/
-//!         permitted actions and thresholds
+//! policy/
+//!     permitted actions and thresholds
 //!
-//!     planning/
-//!         recovery/adaptation plan generation
+//! planning/
+//!     recovery/adaptation plan generation
 //!
-//!     recovery/
-//!         recovery execution
+//! recovery/
+//!     recovery execution
 //!
-//!     verification/
-//!         post-recovery correctness verification
+//! verification/
+//!     post-recovery correctness verification
+//! ```
 //!
 //! =============================================================================
 //! Canonical quantum identity
@@ -105,14 +113,18 @@
 //!
 //! When localization information becomes available, localization.rs MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! directly.
 //!
 //! This separation is necessary because:
 //!
-//!     logical identity != physical identity != fault identity
+//! ```text
+//! logical identity != physical identity != fault identity
+//! ```
 //!
 //! =============================================================================
 //! ZQN ownership
@@ -122,13 +134,15 @@
 //!
 //! This file does not define:
 //!
-//!     Leakage
-//!     Erasure
-//!     Loss
-//!     CorrelatedFault
-//!     PauliFault
-//!     NoiseChannel
-//!     FaultLocation
+//! ```text
+//! Leakage
+//! Erasure
+//! Loss
+//! CorrelatedFault
+//! PauliFault
+//! NoiseChannel
+//! FaultLocation
+//! ```
 //!
 //! as replacement resilience types.
 //!
@@ -143,13 +157,15 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_FAULTS
-//!     MAX_SIGNALS
-//!     MAX_BACKENDS
-//!     MAX_INCIDENTS
-//!     MAX_DETECTORS
-//!     RETRY_COUNT
+//! ```text
+//! MAX_QUBITS
+//! MAX_FAULTS
+//! MAX_SIGNALS
+//! MAX_BACKENDS
+//! MAX_INCIDENTS
+//! MAX_DETECTORS
+//! RETRY_COUNT
+//! ```
 //!
 //! Root-cause processing is based on dynamically sized collections supplied by
 //! the caller.
@@ -157,7 +173,9 @@
 //! The implementation does not perform an all-pairs comparison of signals.
 //! Classification grouping is:
 //!
-//!     O(S log S)
+//! ```text
+//! O(S log S)
+//! ```
 //!
 //! where S is the number of unique actionable detection signals supplied to
 //! this contributor.
@@ -197,11 +215,15 @@
 //!
 //! Therefore the built-in rules deliberately emit:
 //!
-//!     CausalRelation::Correlated
+//! ```text
+//! CausalRelation::Correlated
+//! ```
 //!
 //! rather than:
 //!
-//!     CausalRelation::Direct
+//! ```text
+//! CausalRelation::Direct
+//! ```
 //!
 //! unless a future explicitly registered causal rule proves a stronger
 //! relationship.
@@ -236,18 +258,12 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionSignal,
-    SignalId,
+    DetectionClassification, DetectionSignal, SignalId,
 };
 
 use crate::quantum::resilience::diagnosis::diagnostician::{
-    ContributorIdentity,
-    DiagnosisCategory,
-    DiagnosisConfidence,
-    DiagnosisFinding,
-    DiagnosisRequest,
-    EvidenceReference,
+    ContributorIdentity, DiagnosisCategory, DiagnosisConfidence, DiagnosisFinding,
+    DiagnosisRequest, EvidenceReference,
 };
 
 use crate::quantum::resilience::errors::ResilienceResult;
@@ -257,8 +273,7 @@ use crate::quantum::resilience::errors::ResilienceResult;
 // =============================================================================
 
 /// Stable schema identifier.
-pub const ROOT_CAUSE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.root_cause";
+pub const ROOT_CAUSE_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.root_cause";
 
 /// Semantic version of this contract.
 pub const ROOT_CAUSE_SCHEMA_VERSION: u16 = 1;
@@ -307,7 +322,7 @@ pub enum RootCauseKind {
 impl RootCauseKind {
     /// Returns the stable machine-readable identifier.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::HardwareDegradation => "hardware_degradation",
             Self::HardwareFault => "hardware_fault",
@@ -324,6 +339,10 @@ impl RootCauseKind {
     /// Maps a root-cause hypothesis into the existing generic diagnosis
     /// category.
     #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn diagnosis_category(&self) -> DiagnosisCategory {
         match self {
             Self::HardwareDegradation => DiagnosisCategory::Hardware,
@@ -342,9 +361,7 @@ impl RootCauseKind {
 
             Self::Unknown => DiagnosisCategory::Unknown,
 
-            Self::External(value) => {
-                DiagnosisCategory::External(value.clone())
-            }
+            Self::External(value) => DiagnosisCategory::External(value.clone()),
         }
     }
 }
@@ -416,8 +433,7 @@ impl RootCauseHypothesis {
         evidence: impl IntoIterator<Item = EvidenceReference>,
         explanation: impl Into<String>,
     ) -> Self {
-        let mut evidence: Vec<EvidenceReference> =
-            evidence.into_iter().collect();
+        let mut evidence: Vec<EvidenceReference> = evidence.into_iter().collect();
 
         evidence.sort();
         evidence.dedup();
@@ -433,7 +449,7 @@ impl RootCauseHypothesis {
 
     /// Returns the root-cause category.
     #[must_use]
-    pub fn kind(&self) -> &RootCauseKind {
+    pub const fn kind(&self) -> &RootCauseKind {
         &self.kind
     }
 
@@ -477,7 +493,7 @@ pub struct RootCauseAnalysis {
 }
 
 impl RootCauseAnalysis {
-    fn new(
+    const fn new(
         hypotheses: Vec<RootCauseHypothesis>,
         examined_signals: usize,
         supported_signals: usize,
@@ -509,7 +525,7 @@ impl RootCauseAnalysis {
 
     /// Returns whether at least one root-cause hypothesis was generated.
     #[must_use]
-    pub fn is_conclusive(&self) -> bool {
+    pub const fn is_conclusive(&self) -> bool {
         !self.hypotheses.is_empty()
     }
 }
@@ -601,29 +617,32 @@ pub struct RootCauseAnalyzer {
 
 impl RootCauseAnalyzer {
     /// Creates a root-cause analyzer using conservative defaults.
-    pub fn new(
-        version: impl Into<String>,
-    ) -> ResilienceResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub fn new(version: impl Into<String>) -> ResilienceResult<Self> {
         Self::with_config(version, RootCauseConfig::default())
     }
 
     /// Creates an analyzer with explicit structural configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the value is rejected.
     pub fn with_config(
         version: impl Into<String>,
         config: RootCauseConfig,
     ) -> ResilienceResult<Self> {
         Ok(Self {
-            identity: ContributorIdentity::new(
-                "zamani.root-cause",
-                version,
-            )?,
+            identity: ContributorIdentity::new("zamani.root-cause", version)?,
             config,
         })
     }
 
     /// Returns the contributor identity.
     #[must_use]
-    pub fn identity(&self) -> &ContributorIdentity {
+    pub const fn identity(&self) -> &ContributorIdentity {
         &self.identity
     }
 
@@ -642,25 +661,22 @@ impl RootCauseAnalyzer {
     /// - hardware;
     /// - QEC;
     /// - runtime state.
-    pub fn analyze(
-        &self,
-        request: &DiagnosisRequest,
-    ) -> RootCauseAnalysis {
+    #[must_use]
+    pub fn analyze(&self, request: &DiagnosisRequest) -> RootCauseAnalysis {
         let signals = unique_actionable_signals(request);
 
         if signals.is_empty() {
-            let hypotheses =
-                if self.config.emit_unknown_when_inconclusive() {
-                    vec![RootCauseHypothesis::new(
+            let hypotheses = if self.config.emit_unknown_when_inconclusive() {
+                vec![RootCauseHypothesis::new(
                         RootCauseKind::Unknown,
                         CausalRelation::Unknown,
                         DiagnosisConfidence::zero(),
                         std::iter::empty::<EvidenceReference>(),
                         "No actionable detection signal was available; no causal hypothesis was established.",
                     )]
-                } else {
-                    Vec::new()
-                };
+            } else {
+                Vec::new()
+            };
 
             return RootCauseAnalysis::new(hypotheses, 0, 0);
         }
@@ -668,60 +684,44 @@ impl RootCauseAnalyzer {
         let grouped = group_by_classification(&signals);
         let mut hypotheses = Vec::new();
 
-        if let Some(hypothesis) =
-            hardware_degradation_hypothesis(&grouped)
-        {
+        if let Some(hypothesis) = hardware_degradation_hypothesis(&grouped) {
             hypotheses.push(hypothesis);
         }
 
-        if let Some(hypothesis) =
-            hardware_fault_hypothesis(&grouped)
-        {
+        if let Some(hypothesis) = hardware_fault_hypothesis(&grouped) {
             hypotheses.push(hypothesis);
         }
 
-        if let Some(hypothesis) =
-            hardware_anomaly_hypothesis(&grouped)
-        {
+        if let Some(hypothesis) = hardware_anomaly_hypothesis(&grouped) {
             hypotheses.push(hypothesis);
         }
 
-        if let Some(hypothesis) =
-            resource_availability_hypothesis(&grouped)
-        {
+        if let Some(hypothesis) = resource_availability_hypothesis(&grouped) {
             hypotheses.push(hypothesis);
         }
 
-        if let Some(hypothesis) =
-            execution_infrastructure_hypothesis(&grouped)
-        {
+        if let Some(hypothesis) = execution_infrastructure_hypothesis(&grouped) {
             hypotheses.push(hypothesis);
         }
 
         if self.config.emit_qec_upstream() {
-            if let Some(hypothesis) =
-                qec_upstream_hypothesis(&grouped)
-            {
+            if let Some(hypothesis) = qec_upstream_hypothesis(&grouped) {
                 hypotheses.push(hypothesis);
             }
         }
 
         if self.config.emit_correlated_faults() {
-            if let Some(hypothesis) =
-                correlated_fault_hypothesis(&grouped)
-            {
+            if let Some(hypothesis) = correlated_fault_hypothesis(&grouped) {
                 hypotheses.push(hypothesis);
             }
         }
 
-        if hypotheses.is_empty()
-            && self.config.emit_unknown_when_inconclusive()
-        {
+        if hypotheses.is_empty() && self.config.emit_unknown_when_inconclusive() {
             hypotheses.push(RootCauseHypothesis::new(
                 RootCauseKind::Unknown,
                 CausalRelation::Unknown,
                 mean_signal_confidence(&signals),
-                evidence_for_signals(&signals),
+                evidence_for_signals(&signals.iter().collect::<Vec<_>>()),
                 "The supplied evidence did not satisfy any registered root-cause rule; no causal conclusion is asserted.",
             ));
         }
@@ -734,16 +734,12 @@ impl RootCauseAnalyzer {
                 hypothesis
                     .evidence()
                     .iter()
-                    .map(|evidence| evidence.signal_id())
+                    .map(super::diagnostician::EvidenceReference::signal_id)
             })
             .collect::<BTreeSet<_>>()
             .len();
 
-        RootCauseAnalysis::new(
-            hypotheses,
-            signals.len(),
-            supported_signals,
-        )
+        RootCauseAnalysis::new(hypotheses, signals.len(), supported_signals)
     }
 }
 
@@ -758,10 +754,7 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
         &self.identity
     }
 
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>> {
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>> {
         let analysis = self.analyze(request);
 
         let findings = analysis
@@ -793,22 +786,18 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
 // Signal normalization
 // =============================================================================
 
-/// Deduplicates signals by canonical SignalId.
+/// Deduplicates signals by canonical `SignalId`.
 ///
 /// If duplicate IDs occur, the first occurrence is retained. The existing
 /// `DiagnosisRequest` already provides deterministic output ordering, so this
 /// produces deterministic replay behavior.
-fn unique_actionable_signals(
-    request: &DiagnosisRequest,
-) -> Vec<DetectionSignal> {
+fn unique_actionable_signals(request: &DiagnosisRequest) -> Vec<DetectionSignal> {
     let mut by_id = BTreeMap::<SignalId, DetectionSignal>::new();
 
     for output in request.outputs() {
         for signal in output.signals() {
             if signal.is_actionable_candidate() {
-                by_id
-                    .entry(signal.id())
-                    .or_insert_with(|| signal.clone());
+                by_id.entry(signal.id()).or_insert_with(|| signal.clone());
             }
         }
     }
@@ -822,13 +811,8 @@ fn unique_actionable_signals(
 /// remains independent of machine size.
 fn group_by_classification(
     signals: &[DetectionSignal],
-) -> BTreeMap<
-    DetectionClassification,
-    Vec<&DetectionSignal>,
-> {
-    let mut grouped:
-        BTreeMap<DetectionClassification, Vec<&DetectionSignal>> =
-        BTreeMap::new();
+) -> BTreeMap<DetectionClassification, Vec<&DetectionSignal>> {
+    let mut grouped: BTreeMap<DetectionClassification, Vec<&DetectionSignal>> = BTreeMap::new();
 
     for signal in signals {
         grouped
@@ -842,10 +826,7 @@ fn group_by_classification(
 
 /// Returns all signals for one classification.
 fn signals_for<'a>(
-    grouped: &'a BTreeMap<
-        DetectionClassification,
-        Vec<&'a DetectionSignal>,
-    >,
+    grouped: &'a BTreeMap<DetectionClassification, Vec<&'a DetectionSignal>>,
     classification: DetectionClassification,
 ) -> &'a [&'a DetectionSignal] {
     match grouped.get(&classification) {
@@ -857,16 +838,12 @@ fn signals_for<'a>(
 /// Converts detection signals into diagnosis evidence references.
 ///
 /// Invalid evidence conversion is intentionally ignored here because the
-/// existing DetectionSignal contract already validates normalized confidence.
+/// existing `DetectionSignal` contract already validates normalized confidence.
 /// The diagnostician independently validates the final finding contract.
-fn evidence_for_signals(
-    signals: &[&DetectionSignal],
-) -> Vec<EvidenceReference> {
+fn evidence_for_signals(signals: &[&DetectionSignal]) -> Vec<EvidenceReference> {
     signals
         .iter()
-        .filter_map(|signal| {
-            EvidenceReference::from_signal(signal).ok()
-        })
+        .filter_map(|signal| EvidenceReference::from_signal(signal).ok())
         .collect()
 }
 
@@ -881,9 +858,11 @@ fn evidence_for_signals(
 /// It is only the confidence inherited from the supporting detection signals.
 ///
 /// No hard-coded confidence threshold is applied.
-fn mean_signal_confidence(
-    signals: &[DetectionSignal],
-) -> DiagnosisConfidence {
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+fn mean_signal_confidence(signals: &[DetectionSignal]) -> DiagnosisConfidence {
     if signals.is_empty() {
         return DiagnosisConfidence::zero();
     }
@@ -894,8 +873,7 @@ fn mean_signal_confidence(
     for signal in signals {
         count += 1.0;
 
-        mean +=
-            (signal.confidence().value() - mean) / count;
+        mean += (signal.confidence().value() - mean) / count;
     }
 
     match DiagnosisConfidence::new(mean) {
@@ -910,6 +888,10 @@ fn mean_signal_confidence(
 /// detector confidence from each required evidence class.
 ///
 /// This avoids allowing one strong signal to hide an absent/weak second class.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn combined_confidence(
     left: &[&DetectionSignal],
     right: &[&DetectionSignal],
@@ -917,20 +899,16 @@ fn combined_confidence(
     let mut best_left = 0.0_f64;
 
     for signal in left {
-        best_left =
-            best_left.max(signal.confidence().value());
+        best_left = best_left.max(signal.confidence().value());
     }
 
     let mut best_right = 0.0_f64;
 
     for signal in right {
-        best_right =
-            best_right.max(signal.confidence().value());
+        best_right = best_right.max(signal.confidence().value());
     }
 
-    match DiagnosisConfidence::new(
-        best_left.min(best_right),
-    ) {
+    match DiagnosisConfidence::new(best_left.min(best_right)) {
         Ok(value) => value,
         Err(_) => DiagnosisConfidence::zero(),
     }
@@ -944,32 +922,15 @@ fn combined_confidence(
 ///
 /// This supports hardware degradation as a candidate explanation.
 fn hardware_degradation_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let hardware =
-        signals_for(
-            grouped,
-            DetectionClassification::HardwareSignal,
-        );
+    let hardware = signals_for(grouped, DetectionClassification::HardwareSignal);
 
-    let degradation =
-        signals_for(
-            grouped,
-            DetectionClassification::Degradation,
-        );
+    let degradation = signals_for(grouped, DetectionClassification::Degradation);
 
-    let unavailable =
-        signals_for(
-            grouped,
-            DetectionClassification::Unavailability,
-        );
+    let unavailable = signals_for(grouped, DetectionClassification::Unavailability);
 
-    if hardware.is_empty()
-        || (degradation.is_empty() && unavailable.is_empty())
-    {
+    if hardware.is_empty() || (degradation.is_empty() && unavailable.is_empty()) {
         return None;
     }
 
@@ -990,22 +951,11 @@ fn hardware_degradation_hypothesis(
 
 /// Hardware signal + explicit fault signal.
 fn hardware_fault_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let hardware =
-        signals_for(
-            grouped,
-            DetectionClassification::HardwareSignal,
-        );
+    let hardware = signals_for(grouped, DetectionClassification::HardwareSignal);
 
-    let faults =
-        signals_for(
-            grouped,
-            DetectionClassification::Fault,
-        );
+    let faults = signals_for(grouped, DetectionClassification::Fault);
 
     if hardware.is_empty() || faults.is_empty() {
         return None;
@@ -1025,22 +975,11 @@ fn hardware_fault_hypothesis(
 
 /// Hardware signal + anomaly signal.
 fn hardware_anomaly_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let hardware =
-        signals_for(
-            grouped,
-            DetectionClassification::HardwareSignal,
-        );
+    let hardware = signals_for(grouped, DetectionClassification::HardwareSignal);
 
-    let anomalies =
-        signals_for(
-            grouped,
-            DetectionClassification::Anomaly,
-        );
+    let anomalies = signals_for(grouped, DetectionClassification::Anomaly);
 
     if hardware.is_empty() || anomalies.is_empty() {
         return None;
@@ -1060,22 +999,11 @@ fn hardware_anomaly_hypothesis(
 
 /// Resource unavailability + execution failure.
 fn resource_availability_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let unavailable =
-        signals_for(
-            grouped,
-            DetectionClassification::Unavailability,
-        );
+    let unavailable = signals_for(grouped, DetectionClassification::Unavailability);
 
-    let execution =
-        signals_for(
-            grouped,
-            DetectionClassification::ExecutionFailure,
-        );
+    let execution = signals_for(grouped, DetectionClassification::ExecutionFailure);
 
     if unavailable.is_empty() || execution.is_empty() {
         return None;
@@ -1095,22 +1023,11 @@ fn resource_availability_hypothesis(
 
 /// Timeout + execution failure.
 fn execution_infrastructure_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let timeout =
-        signals_for(
-            grouped,
-            DetectionClassification::Timeout,
-        );
+    let timeout = signals_for(grouped, DetectionClassification::Timeout);
 
-    let execution =
-        signals_for(
-            grouped,
-            DetectionClassification::ExecutionFailure,
-        );
+    let execution = signals_for(grouped, DetectionClassification::ExecutionFailure);
 
     if timeout.is_empty() || execution.is_empty() {
         return None;
@@ -1133,38 +1050,19 @@ fn execution_infrastructure_hypothesis(
 /// The implementation deliberately does not state that QEC caused the fault.
 /// QEC is treated as an observation of downstream pressure.
 fn qec_upstream_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let qec =
-        signals_for(
-            grouped,
-            DetectionClassification::QecSignal,
-        );
+    let qec = signals_for(grouped, DetectionClassification::QecSignal);
 
     if qec.is_empty() {
         return None;
     }
 
-    let fault =
-        signals_for(
-            grouped,
-            DetectionClassification::Fault,
-        );
+    let fault = signals_for(grouped, DetectionClassification::Fault);
 
-    let hardware =
-        signals_for(
-            grouped,
-            DetectionClassification::HardwareSignal,
-        );
+    let hardware = signals_for(grouped, DetectionClassification::HardwareSignal);
 
-    let degradation =
-        signals_for(
-            grouped,
-            DetectionClassification::Degradation,
-        );
+    let degradation = signals_for(grouped, DetectionClassification::Degradation);
 
     let mut upstream = Vec::new();
 
@@ -1193,16 +1091,9 @@ fn qec_upstream_hypothesis(
 /// This does not claim that one fault caused another. It identifies a
 /// correlated-fault candidate for downstream correlation/localization.
 fn correlated_fault_hypothesis(
-    grouped: &BTreeMap<
-        DetectionClassification,
-        Vec<&DetectionSignal>,
-    >,
+    grouped: &BTreeMap<DetectionClassification, Vec<&DetectionSignal>>,
 ) -> Option<RootCauseHypothesis> {
-    let faults =
-        signals_for(
-            grouped,
-            DetectionClassification::Fault,
-        );
+    let faults = signals_for(grouped, DetectionClassification::Fault);
 
     if faults.len() < 2 {
         return None;
@@ -1228,24 +1119,14 @@ fn correlated_fault_hypothesis(
 // Deterministic output
 // =============================================================================
 
-fn canonicalize_hypotheses(
-    hypotheses: &mut Vec<RootCauseHypothesis>,
-) {
+fn canonicalize_hypotheses(hypotheses: &mut Vec<RootCauseHypothesis>) {
     hypotheses.sort_by(|left, right| {
         left.kind
             .cmp(&right.kind)
-            .then_with(|| {
-                left.relation.cmp(&right.relation)
-            })
-            .then_with(|| {
-                right.confidence.cmp(&left.confidence)
-            })
-            .then_with(|| {
-                left.evidence.cmp(&right.evidence)
-            })
-            .then_with(|| {
-                left.explanation.cmp(&right.explanation)
-            })
+            .then_with(|| left.relation.cmp(&right.relation))
+            .then_with(|| right.confidence.cmp(&left.confidence))
+            .then_with(|| left.evidence.cmp(&right.evidence))
+            .then_with(|| left.explanation.cmp(&right.explanation))
     });
 
     hypotheses.dedup();
@@ -1262,10 +1143,7 @@ mod tests {
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionConfidence,
-        DetectionMetadata,
-        DetectionOutput,
-        DetectionSequence,
+        DetectionConfidence, DetectionMetadata, DetectionOutput, DetectionSequence,
         DetectorIdentity,
     };
 
@@ -1288,9 +1166,7 @@ mod tests {
         ))
     }
 
-    fn make_request(
-        signals: Vec<DetectionSignal>,
-    ) -> Option<DiagnosisRequest> {
+    fn make_request(signals: Vec<DetectionSignal>) -> Option<DiagnosisRequest> {
         let metadata = DetectionMetadata::new(
             DetectorIdentity::new("test", "1").ok()?,
             sequence(),
@@ -1307,194 +1183,123 @@ mod tests {
     }
 
     #[test]
-    fn hardware_degradation_is_correlated_not_direct() {
+    fn hardware_degradation_is_correlated_not_direct() -> Result<(), &'static str> {
         let raw = vec![
-            make_signal(
-                1,
-                DetectionClassification::HardwareSignal,
-                0.9,
-            ),
-            make_signal(
-                2,
-                DetectionClassification::Degradation,
-                0.8,
-            ),
+            make_signal(1, DetectionClassification::HardwareSignal, 0.9),
+            make_signal(2, DetectionClassification::Degradation, 0.8),
         ];
 
         assert!(raw.iter().all(Option::is_some));
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) =
-            RootCauseAnalyzer::new("1").ok()
-        else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
-        assert!(
-            result.hypotheses().iter().any(
-                |hypothesis| {
-                    hypothesis.kind()
-                        == &RootCauseKind::HardwareDegradation
-                        && hypothesis.relation()
-                            == CausalRelation::Correlated
-                }
-            )
-        );
+        assert!(result.hypotheses().iter().any(|hypothesis| {
+            hypothesis.kind() == &RootCauseKind::HardwareDegradation
+                && hypothesis.relation() == CausalRelation::Correlated
+        }));
+
+        Ok(())
     }
 
     #[test]
-    fn duplicate_signal_ids_do_not_double_count() {
+    fn duplicate_signal_ids_do_not_double_count() -> Result<(), &'static str> {
         let raw = vec![
-            make_signal(
-                1,
-                DetectionClassification::Fault,
-                0.8,
-            ),
-            make_signal(
-                1,
-                DetectionClassification::Fault,
-                0.8,
-            ),
-            make_signal(
-                2,
-                DetectionClassification::Fault,
-                0.7,
-            ),
+            make_signal(1, DetectionClassification::Fault, 0.8),
+            make_signal(1, DetectionClassification::Fault, 0.8),
+            make_signal(2, DetectionClassification::Fault, 0.7),
         ];
 
         assert!(raw.iter().all(Option::is_some));
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) =
-            RootCauseAnalyzer::new("1").ok()
-        else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
-        let hypothesis =
-            result.hypotheses().iter().find(
-                |hypothesis| {
-                    hypothesis.kind()
-                        == &RootCauseKind::CorrelatedPhysicalFault
-                },
-            );
+        let hypothesis = result
+            .hypotheses()
+            .iter()
+            .find(|hypothesis| hypothesis.kind() == &RootCauseKind::CorrelatedPhysicalFault);
 
         assert!(hypothesis.is_some());
         assert_eq!(result.examined_signals(), 2);
+
+        Ok(())
     }
 
     #[test]
-    fn no_supported_pattern_does_not_invent_root_cause() {
-        let Some(signal) =
-            make_signal(
-                1,
-                DetectionClassification::Anomaly,
-                0.7,
-            )
-        else {
-            assert!(false);
-            return;
-        };
+    fn no_supported_pattern_does_not_invent_root_cause() -> Result<(), &'static str> {
+        let signal = make_signal(1, DetectionClassification::Anomaly, 0.7)
+            .ok_or("test fixture `signal` must build")?;
 
-        let Some(request) =
-            make_request(vec![signal])
-        else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(vec![signal]).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) =
-            RootCauseAnalyzer::new("1").ok()
-        else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
         assert!(result.hypotheses().is_empty());
         assert!(!result.is_conclusive());
+
+        Ok(())
     }
 
     #[test]
-    fn qec_requires_upstream_candidate() {
+    fn qec_requires_upstream_candidate() -> Result<(), &'static str> {
         let raw = vec![
-            make_signal(
-                1,
-                DetectionClassification::QecSignal,
-                0.9,
-            ),
-            make_signal(
-                2,
-                DetectionClassification::Fault,
-                0.8,
-            ),
+            make_signal(1, DetectionClassification::QecSignal, 0.9),
+            make_signal(2, DetectionClassification::Fault, 0.8),
         ];
 
         assert!(raw.iter().all(Option::is_some));
 
         let signals = raw.into_iter().flatten().collect();
 
-        let Some(request) = make_request(signals) else {
-            assert!(false);
-            return;
-        };
+        let request = make_request(signals).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) =
-            RootCauseAnalyzer::new("1").ok()
-        else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
-        assert!(
-            result.hypotheses().iter().any(
-                |hypothesis| {
-                    hypothesis.kind()
-                        == &RootCauseKind::QecUpstreamCondition
-                }
-            )
-        );
+        assert!(result
+            .hypotheses()
+            .iter()
+            .any(|hypothesis| { hypothesis.kind() == &RootCauseKind::QecUpstreamCondition }));
+
+        Ok(())
     }
 
     #[test]
-    fn empty_input_does_not_invent_failure() {
-        let Some(request) = make_request(Vec::new()) else {
-            assert!(false);
-            return;
-        };
+    fn empty_input_does_not_invent_failure() -> Result<(), &'static str> {
+        let request = make_request(Vec::new()).ok_or("test fixture `request` must build")?;
 
-        let Some(analyzer) =
-            RootCauseAnalyzer::new("1").ok()
-        else {
-            assert!(false);
-            return;
-        };
+        let analyzer = RootCauseAnalyzer::new("1")
+            .ok()
+            .ok_or("test fixture `analyzer` must build")?;
 
         let result = analyzer.analyze(&request);
 
         assert!(result.hypotheses().is_empty());
         assert_eq!(result.examined_signals(), 0);
         assert_eq!(result.supported_signals(), 0);
+
+        Ok(())
     }
 }

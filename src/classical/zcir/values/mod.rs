@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -177,30 +176,18 @@ pub use crate::zuir::values::constants::FloatBits;
 #[cfg(test)]
 mod tests {
     use super::{
-        aggregate,
-        float,
-        integer,
-        symbolic,
-        ArbitraryInteger,
-        Constant,
-        ConstantValue,
-        ConstantValidationBudget,
-        ConstantValidationError,
-        ExactDecimal,
-        ExtensionConstant,
-        FloatBits,
+        aggregate, float, integer, symbolic, ArbitraryInteger, Constant, ConstantValidationBudget,
+        ConstantValidationError, ConstantValue, ExactDecimal, ExtensionConstant, FloatBits,
     };
 
     #[test]
     fn canonical_types_are_available_from_the_facade() {
-        let integer: ArbitraryInteger =
-            ArbitraryInteger::new("42").expect("canonical integer");
+        let integer: ArbitraryInteger = ArbitraryInteger::new("42").expect("canonical integer");
 
         assert_eq!(integer.as_str(), "42");
 
         let float: FloatBits =
-            FloatBits::new("org.zamani.float.example", "1")
-                .expect("valid local float encoding");
+            FloatBits::new("org.zamani.float.example", "1").expect("valid local float encoding");
 
         assert_eq!(float.bits_hex, "1");
 
@@ -212,13 +199,8 @@ mod tests {
 
         assert_eq!(decimal.coefficient.as_str(), "125");
 
-        let extension = ExtensionConstant::new(
-            "org.example",
-            "value",
-            "1",
-            "a0",
-        )
-        .expect("valid extension representation");
+        let extension = ExtensionConstant::new("org.example", "value", "1", "a0")
+            .expect("valid extension representation");
 
         assert_eq!(extension.namespace, "org.example");
 
@@ -229,53 +211,35 @@ mod tests {
 
     #[test]
     fn integer_adapter_uses_the_canonical_value_model() {
-        let integer = integer::from_canonical_decimal("123")
-            .expect("valid canonical integer");
+        let integer = integer::from_canonical_decimal("123").expect("valid canonical integer");
 
         let value: ConstantValue = integer::into_constant_value(integer);
 
-        assert!(matches!(
-            value,
-            ConstantValue::Integer(_)
-        ));
+        assert!(matches!(value, ConstantValue::Integer(_)));
     }
 
     #[test]
     fn float_adapter_uses_the_canonical_value_model() {
-        let float = float::from_bit_pattern(
-            "org.zamani.float.example",
-            "1",
-        )
-        .expect("valid local float representation");
+        let float = float::from_bit_pattern("org.zamani.float.example", "1")
+            .expect("valid local float representation");
 
         let value: ConstantValue = float::into_constant_value(float);
 
-        assert!(matches!(
-            value,
-            ConstantValue::Float(_)
-        ));
+        assert!(matches!(value, ConstantValue::Float(_)));
     }
 
     #[test]
     fn aggregate_adapter_uses_the_canonical_value_model() {
-        let value = aggregate::sequence(Vec::new())
-            .expect("valid empty sequence");
+        let value = aggregate::sequence(Vec::new()).expect("valid empty sequence");
 
-        assert!(matches!(
-            value,
-            ConstantValue::Sequence(_)
-        ));
+        assert!(matches!(value, ConstantValue::Sequence(_)));
     }
 
     #[test]
     fn symbolic_adapter_uses_the_canonical_value_model() {
-        let value = symbolic::symbolic_value("x + y")
-            .expect("valid symbolic payload");
+        let value = symbolic::symbolic_value("x + y").expect("valid symbolic payload");
 
-        assert!(matches!(
-            value,
-            ConstantValue::Symbolic { .. }
-        ));
+        assert!(matches!(value, ConstantValue::Symbolic { .. }));
     }
 
     #[test]

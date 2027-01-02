@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -89,48 +88,24 @@ macro_rules! assert_same_type {
 
 #[test]
 fn zcir_block_is_the_canonical_zuir_block_type() {
-    assert_same_type!(
-        zuir::ir::ZuirBlock,
-        ir::ZuirBlock
-    );
+    assert_same_type!(zuir::ir::ZuirBlock, ir::ZuirBlock);
 
-    assert_same_type!(
-        zuir::ids::BlockId,
-        ir::BlockId
-    );
+    assert_same_type!(zuir::ids::BlockId, ir::BlockId);
 }
 
 #[test]
 fn zcir_operation_and_value_identities_are_canonical() {
-    assert_same_type!(
-        zuir::ids::OperationId,
-        ir::OperationId
-    );
+    assert_same_type!(zuir::ids::OperationId, ir::OperationId);
 
-    assert_same_type!(
-        zuir::ids::ValueId,
-        ir::ValueId
-    );
+    assert_same_type!(zuir::ids::ValueId, ir::ValueId);
 
-    assert_same_type!(
-        zuir::ids::FunctionId,
-        ir::FunctionId
-    );
+    assert_same_type!(zuir::ids::FunctionId, ir::FunctionId);
 
-    assert_same_type!(
-        zuir::ids::RegionId,
-        ir::RegionId
-    );
+    assert_same_type!(zuir::ids::RegionId, ir::RegionId);
 
-    assert_same_type!(
-        zuir::ids::ModuleId,
-        ir::ModuleId
-    );
+    assert_same_type!(zuir::ids::ModuleId, ir::ModuleId);
 
-    assert_same_type!(
-        zuir::ids::ProgramId,
-        ir::ProgramId
-    );
+    assert_same_type!(zuir::ids::ProgramId, ir::ProgramId);
 }
 
 #[test]
@@ -158,50 +133,37 @@ fn zcir_facade_uses_canonical_full_verification_types() {
 
 #[test]
 fn zcir_verification_entry_points_match_the_canonical_api() {
-    let _: fn(
-        &verify::FullVerificationInput<'_>,
-    ) -> verify::FullVerificationReport = verify::verify_full;
+    let _: fn(&verify::FullVerificationInput<'_>) -> verify::FullVerificationReport =
+        verify::verify_full;
 
-    let _: fn(
-        &verify::StructuralInput<'_>,
-    ) -> zuir::verify::structural::StructuralReport =
+    let _: fn(&verify::StructuralInput<'_>) -> zuir::verify::structural::StructuralReport =
         verify::verify_structural;
 
-    let _: fn(
-        &verify::ControlFlowInput<'_>,
-    ) -> zuir::verify::control_flow::ControlFlowReport =
+    let _: fn(&verify::ControlFlowInput<'_>) -> zuir::verify::control_flow::ControlFlowReport =
         verify::verify_control_flow;
 
-    let _: fn(
-        &verify::DominanceInput<'_>,
-    ) -> zuir::verify::dominance::DominanceReport =
+    let _: fn(&verify::DominanceInput<'_>) -> zuir::verify::dominance::DominanceReport =
         verify::verify_dominance;
 
-    let _: fn(
-        &verify::TypeVerificationInput<'_>,
-    ) -> zuir::verify::types::TypeVerificationReport =
+    let _: fn(&verify::TypeVerificationInput<'_>) -> zuir::verify::types::TypeVerificationReport =
         verify::verify_types;
 
     let _: fn(
         &verify::EffectVerificationInput<'_>,
-    ) -> zuir::verify::effects::EffectVerificationReport =
-        verify::verify_effects;
+    ) -> zuir::verify::effects::EffectVerificationReport = verify::verify_effects;
 
     let _: fn(
         &verify::OwnershipVerificationInput<'_>,
-    ) -> zuir::verify::ownership::OwnershipVerificationReport =
-        verify::verify_ownership;
+    ) -> zuir::verify::ownership::OwnershipVerificationReport = verify::verify_ownership;
 
     let _: fn(
         &[verify::ResourceIntentEntry<'_>],
-    ) -> zuir::verify::resources::ResourceVerificationReport =
-        verify::verify_resources;
+    ) -> zuir::verify::resources::ResourceVerificationReport = verify::verify_resources;
 }
 
 #[test]
 fn newly_constructed_block_preserves_its_canonical_identity() {
-    let id = zuir::ids::BlockId::new(1)
-        .expect("nonzero test block identity");
+    let id = zuir::ids::BlockId::new(1).expect("nonzero test block identity");
 
     let block = ir::ZuirBlock::new(id);
 
@@ -217,8 +179,7 @@ fn newly_constructed_block_preserves_its_canonical_identity() {
 
 #[test]
 fn identity_adapter_preserves_the_original_block() {
-    let id = zuir::ids::BlockId::new(2)
-        .expect("nonzero test block identity");
+    let id = zuir::ids::BlockId::new(2).expect("nonzero test block identity");
 
     let block = ir::ZuirBlock::new(id);
     let converted = to_zuir::to_zuir(block);
@@ -234,8 +195,7 @@ fn identity_adapter_preserves_the_original_block() {
 
 #[test]
 fn borrowed_identity_adapter_does_not_replace_the_entity() {
-    let id = zuir::ids::BlockId::new(3)
-        .expect("nonzero test block identity");
+    let id = zuir::ids::BlockId::new(3).expect("nonzero test block identity");
 
     let block = ir::ZuirBlock::new(id);
     let borrowed = to_zuir::as_zuir(&block);
@@ -246,8 +206,7 @@ fn borrowed_identity_adapter_does_not_replace_the_entity() {
 
 #[test]
 fn mutable_identity_adapter_preserves_the_entity_identity() {
-    let id = zuir::ids::BlockId::new(4)
-        .expect("nonzero test block identity");
+    let id = zuir::ids::BlockId::new(4).expect("nonzero test block identity");
 
     let mut block = ir::ZuirBlock::new(id);
 
@@ -265,11 +224,9 @@ fn mutable_identity_adapter_preserves_the_entity_identity() {
 
 #[test]
 fn duplicate_operation_references_are_rejected() {
-    let block_id = zuir::ids::BlockId::new(5)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(5).expect("nonzero test block identity");
 
-    let operation_id = zuir::ids::OperationId::new(10)
-        .expect("nonzero test operation identity");
+    let operation_id = zuir::ids::OperationId::new(10).expect("nonzero test operation identity");
 
     let mut block = ir::ZuirBlock::new(block_id);
 
@@ -290,11 +247,9 @@ fn duplicate_operation_references_are_rejected() {
 
 #[test]
 fn invalid_operation_insertion_position_is_rejected() {
-    let block_id = zuir::ids::BlockId::new(6)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(6).expect("nonzero test block identity");
 
-    let operation_id = zuir::ids::OperationId::new(11)
-        .expect("nonzero test operation identity");
+    let operation_id = zuir::ids::OperationId::new(11).expect("nonzero test operation identity");
 
     let mut block = ir::ZuirBlock::new(block_id);
 
@@ -330,8 +285,7 @@ fn invalid_module_names_are_rejected() {
     }
 
     assert!(
-        ModuleName::new("classical_numeric")
-            .is_ok(),
+        ModuleName::new("classical_numeric").is_ok(),
         "a valid module name must be accepted"
     );
 }
@@ -364,11 +318,9 @@ fn invalid_dialect_names_are_rejected() {
 
 #[test]
 fn block_serialization_is_deterministic() {
-    let block_id = zuir::ids::BlockId::new(7)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(7).expect("nonzero test block identity");
 
-    let operation_id = zuir::ids::OperationId::new(12)
-        .expect("nonzero test operation identity");
+    let operation_id = zuir::ids::OperationId::new(12).expect("nonzero test operation identity");
 
     let mut block = ir::ZuirBlock::new(block_id);
 
@@ -376,11 +328,9 @@ fn block_serialization_is_deterministic() {
         .insert_operation(0, operation_id)
         .expect("test operation reference must be accepted");
 
-    let first = serde_json::to_string(&block)
-        .expect("block serialization must succeed");
+    let first = serde_json::to_string(&block).expect("block serialization must succeed");
 
-    let second = serde_json::to_string(&block)
-        .expect("repeated block serialization must succeed");
+    let second = serde_json::to_string(&block).expect("repeated block serialization must succeed");
 
     assert_eq!(
         first, second,
@@ -390,16 +340,12 @@ fn block_serialization_is_deterministic() {
 
 #[test]
 fn block_serialization_round_trip_preserves_identity_and_contents() {
-    let block_id = zuir::ids::BlockId::new(8)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(8).expect("nonzero test block identity");
 
     let operation_ids = [
-        zuir::ids::OperationId::new(20)
-            .expect("nonzero operation identity"),
-        zuir::ids::OperationId::new(21)
-            .expect("nonzero operation identity"),
-        zuir::ids::OperationId::new(22)
-            .expect("nonzero operation identity"),
+        zuir::ids::OperationId::new(20).expect("nonzero operation identity"),
+        zuir::ids::OperationId::new(21).expect("nonzero operation identity"),
+        zuir::ids::OperationId::new(22).expect("nonzero operation identity"),
     ];
 
     let mut original = ir::ZuirBlock::new(block_id);
@@ -410,11 +356,10 @@ fn block_serialization_round_trip_preserves_identity_and_contents() {
             .expect("unique operation reference must be accepted");
     }
 
-    let encoded = serde_json::to_string(&original)
-        .expect("block serialization must succeed");
+    let encoded = serde_json::to_string(&original).expect("block serialization must succeed");
 
-    let decoded: ir::ZuirBlock = serde_json::from_str(&encoded)
-        .expect("valid serialized block must deserialize");
+    let decoded: ir::ZuirBlock =
+        serde_json::from_str(&encoded).expect("valid serialized block must deserialize");
 
     assert_eq!(decoded.id(), original.id());
     assert_eq!(decoded.operations(), original.operations());
@@ -432,8 +377,7 @@ fn collection_growth_has_no_small_fixed_semantic_ceiling() {
     // chosen for test practicality and is not a ZCIR operation limit.
     const TEST_OPERATION_BUDGET: usize = 2_048;
 
-    let block_id = zuir::ids::BlockId::new(9)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(9).expect("nonzero test block identity");
 
     let mut block = ir::ZuirBlock::new(block_id);
 
@@ -472,8 +416,7 @@ fn collection_growth_has_no_small_fixed_semantic_ceiling() {
 
 #[test]
 fn zero_workload_does_not_require_a_special_hardware_assumption() {
-    let block_id = zuir::ids::BlockId::new(10)
-        .expect("nonzero test block identity");
+    let block_id = zuir::ids::BlockId::new(10).expect("nonzero test block identity");
 
     let block = ir::ZuirBlock::new(block_id);
 
@@ -491,17 +434,12 @@ fn verification_reports_are_not_replaced_by_boolean_shortcuts() {
     // A clean local block check is not a substitute for whole-program
     // verification. This test pins the report-based public API so callers
     // can distinguish validity, incompleteness, and invalidity.
-    let _: fn(
-        &verify::FullVerificationInput<'_>,
-    ) -> verify::FullVerificationReport = verify::verify_full;
+    let _: fn(&verify::FullVerificationInput<'_>) -> verify::FullVerificationReport =
+        verify::verify_full;
 
-    let _: fn(
-        &verify::StructuralInput<'_>,
-    ) -> zuir::verify::structural::StructuralReport =
+    let _: fn(&verify::StructuralInput<'_>) -> zuir::verify::structural::StructuralReport =
         verify::verify_structural;
 
-    let _: fn(
-        &verify::TypeVerificationInput<'_>,
-    ) -> zuir::verify::types::TypeVerificationReport =
+    let _: fn(&verify::TypeVerificationInput<'_>) -> zuir::verify::types::TypeVerificationReport =
         verify::verify_types;
 }

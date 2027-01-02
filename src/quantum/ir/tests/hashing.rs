@@ -849,7 +849,7 @@ fn repeated_streaming_hashes_are_deterministic(
 // =============================================================================
 
 #[test]
-fn_hash_builder_matches_direct_hash() {
+fn hash_builder_matches_direct_hash() {
     let payload = deterministic_bytes(LARGE_FIXTURE_SIZE);
 
     let direct = hash_bytes(
@@ -1469,7 +1469,7 @@ fn high_identity_values_remain_valid_hash_inputs() {
 // =============================================================================
 
 #[test]
-fn_hashing_facade_exposes_the_canonical_algorithm() {
+fn hashing_facade_exposes_the_canonical_algorithm() {
     assert_eq!(
         crate::quantum::ir::hashing::algorithm(),
         HASH_ALGORITHM,

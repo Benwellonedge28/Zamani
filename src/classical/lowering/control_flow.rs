@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -109,12 +108,20 @@ pub trait ControlFlowLoweringSink {
     ///
     /// The condition must retain its resolved meaning. The optional `else`
     /// target must not be replaced with an invented destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_branch_plan(&mut self, plan: &BranchPlan) -> ClassicalResult<()>;
 
     /// Emits a conditional chain, preserving arm order and fallback behavior.
     ///
     /// Implementations must not reorder arms unless a separate, valid
     /// semantic transformation has proved that reordering is legal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_branch_chain(&mut self, plan: &BranchChain) -> ClassicalResult<()>;
 
     /// Emits a validated while-loop or for-loop plan.
@@ -123,6 +130,10 @@ pub trait ControlFlowLoweringSink {
     /// associated condition or iterable/binding references. Any required
     /// latch, iterator-advance, or condition-evaluation blocks must be
     /// created through the canonical builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     fn emit_loop_plan(&mut self, plan: &LoopPlan) -> ClassicalResult<()>;
 
     /// Emits the control-flow associations for one canonical function.
@@ -130,10 +141,11 @@ pub trait ControlFlowLoweringSink {
     /// The function, entry, and return-block references must remain canonical
     /// identifiers. This method does not replace function-signature
     /// validation or canonical terminator verification.
-    fn emit_function_flow(
-        &mut self,
-        plan: &FunctionControlFlowPlan,
-    ) -> ClassicalResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
+    fn emit_function_flow(&mut self, plan: &FunctionControlFlowPlan) -> ClassicalResult<()>;
 }
 
 /// A control-flow lowering orchestrator.
@@ -153,7 +165,11 @@ where
 {
     /// Creates a lowering orchestrator around a canonical-IR adapter.
     #[must_use]
-    pub fn new(sink: S, options: ControlFlowLoweringOptions) -> Self {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub const fn new(sink: S, options: ControlFlowLoweringOptions) -> Self {
         Self {
             sink,
             work_budget: options.work_budget,
@@ -183,7 +199,7 @@ where
     ///
     /// Direct sink access is useful for adapter-specific operations. Callers
     /// remain responsible for preserving the sink's transaction contract.
-    pub fn sink_mut(&mut self) -> &mut S {
+    pub const fn sink_mut(&mut self) -> &mut S {
         &mut self.sink
     }
 
@@ -198,6 +214,10 @@ where
     /// Work is charged before the adapter is called. If the adapter fails,
     /// the attempted work remains charged, but the sink must remain
     /// unchanged as required by [`ControlFlowLoweringSink`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
     pub fn lower_branch(&mut self, plan: &BranchPlan) -> ClassicalResult<()> {
         self.charge_work(1)?;
         self.sink.emit_branch_plan(plan)
@@ -207,16 +227,16 @@ where
     ///
     /// The entire chain is passed as one transaction so a sink can preserve
     /// source ordering and avoid partial emission on failure.
-    pub fn lower_branch_chain(
-        &mut self,
-        plan: &BranchChain,
-    ) -> ClassicalResult<()> {
-        let work = u64::try_from(plan.arm_count()).map_err(|_| {
-            ClassicalError::RepresentationFailure {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
+    pub fn lower_branch_chain(&mut self, plan: &BranchChain) -> ClassicalResult<()> {
+        let work =
+            u64::try_from(plan.arm_count()).map_err(|_| ClassicalError::RepresentationFailure {
                 message: "conditional arm count cannot be represented by the lowering work counter"
                     .to_owned(),
-            }
-        })?;
+            })?;
 
         self.charge_work(work)?;
         self.sink.emit_branch_chain(plan)
@@ -226,6 +246,10 @@ where
     ///
     /// This validation does not prove that blocks or values exist in the
     /// destination IR. The canonical verifier must establish those facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `validate_loop_plan` or `charge_work` fails.
     pub fn lower_loop(&mut self, plan: &LoopPlan) -> ClassicalResult<()> {
         validate_loop_plan(plan)?;
         self.charge_work(1)?;
@@ -237,10 +261,11 @@ where
     /// The cost includes one unit for the function plan and one for every
     /// registered return block. Return blocks are owned by the plan and are
     /// inspected in its deterministic identity order by the sink.
-    pub fn lower_function_flow(
-        &mut self,
-        plan: &FunctionControlFlowPlan,
-    ) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when `charge_work` fails.
+    pub fn lower_function_flow(&mut self, plan: &FunctionControlFlowPlan) -> ClassicalResult<()> {
         let return_count = u64::try_from(plan.return_block_count()).map_err(|_| {
             ClassicalError::RepresentationFailure {
                 message: "return-block count cannot be represented by the lowering work counter"
@@ -248,11 +273,12 @@ where
             }
         })?;
 
-        let work = return_count.checked_add(1).ok_or_else(|| {
-            ClassicalError::RepresentationFailure {
-                message: "function lowering work count overflowed".to_owned(),
-            }
-        })?;
+        let work =
+            return_count
+                .checked_add(1)
+                .ok_or_else(|| ClassicalError::RepresentationFailure {
+                    message: "function lowering work count overflowed".to_owned(),
+                })?;
 
         self.charge_work(work)?;
         self.sink.emit_function_flow(plan)
@@ -327,10 +353,7 @@ mod tests {
             Ok(())
         }
 
-        fn emit_function_flow(
-            &mut self,
-            _plan: &FunctionControlFlowPlan,
-        ) -> ClassicalResult<()> {
+        fn emit_function_flow(&mut self, _plan: &FunctionControlFlowPlan) -> ClassicalResult<()> {
             self.maybe_fail()?;
             self.functions += 1;
             Ok(())
@@ -356,10 +379,7 @@ mod tests {
     #[test]
     fn branch_is_forwarded_and_work_is_charged() {
         let sink = RecordingSink::default();
-        let mut lowerer = ControlFlowLowerer::new(
-            sink,
-            ControlFlowLoweringOptions::default(),
-        );
+        let mut lowerer = ControlFlowLowerer::new(sink, ControlFlowLoweringOptions::default());
 
         let plan = BranchPlan::new(value(1), block(2), Some(block(3)));
         lowerer.lower_branch(&plan).expect("branch lowering");
@@ -371,10 +391,7 @@ mod tests {
     #[test]
     fn conditional_chain_preserves_all_arms_for_the_sink() {
         let sink = RecordingSink::default();
-        let mut lowerer = ControlFlowLowerer::new(
-            sink,
-            ControlFlowLoweringOptions::default(),
-        );
+        let mut lowerer = ControlFlowLowerer::new(sink, ControlFlowLoweringOptions::default());
 
         let chain = BranchChain::new(
             vec![
@@ -386,9 +403,7 @@ mod tests {
         )
         .expect("non-empty chain");
 
-        lowerer
-            .lower_branch_chain(&chain)
-            .expect("chain lowering");
+        lowerer.lower_branch_chain(&chain).expect("chain lowering");
 
         assert_eq!(lowerer.charged_work(), 3);
         assert_eq!(lowerer.sink().chains, 1);
@@ -397,10 +412,7 @@ mod tests {
     #[test]
     fn while_loop_is_forwarded() {
         let sink = RecordingSink::default();
-        let mut lowerer = ControlFlowLowerer::new(
-            sink,
-            ControlFlowLoweringOptions::default(),
-        );
+        let mut lowerer = ControlFlowLowerer::new(sink, ControlFlowLoweringOptions::default());
 
         let plan = LoopPlan::while_loop(value(1), block(2), block(3), block(4));
         lowerer.lower_loop(&plan).expect("loop lowering");
@@ -412,18 +424,9 @@ mod tests {
     #[test]
     fn for_loop_is_forwarded_without_assuming_iterable_storage() {
         let sink = RecordingSink::default();
-        let mut lowerer = ControlFlowLowerer::new(
-            sink,
-            ControlFlowLoweringOptions::default(),
-        );
+        let mut lowerer = ControlFlowLowerer::new(sink, ControlFlowLoweringOptions::default());
 
-        let plan = LoopPlan::for_loop(
-            value(1),
-            symbol(2),
-            block(3),
-            block(4),
-            block(5),
-        );
+        let plan = LoopPlan::for_loop(value(1), symbol(2), block(3), block(4), block(5));
 
         lowerer.lower_loop(&plan).expect("loop lowering");
 
@@ -433,10 +436,7 @@ mod tests {
     #[test]
     fn function_flow_cost_accounts_for_return_blocks() {
         let sink = RecordingSink::default();
-        let mut lowerer = ControlFlowLowerer::new(
-            sink,
-            ControlFlowLoweringOptions::default(),
-        );
+        let mut lowerer = ControlFlowLowerer::new(sink, ControlFlowLoweringOptions::default());
 
         let plan = FunctionControlFlowPlan::with_return_blocks(
             function(1),

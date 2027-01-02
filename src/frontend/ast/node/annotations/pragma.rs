@@ -264,10 +264,7 @@ impl fmt::Display for PragmaError {
             }
 
             Self::InvalidQualifiedName { value } => {
-                write!(
-                    formatter,
-                    "invalid pragma qualified name `{value}`"
-                )
+                write!(formatter, "invalid pragma qualified name `{value}`")
             }
 
             Self::InvalidPayload { reason } => {
@@ -282,10 +279,7 @@ impl fmt::Display for PragmaError {
             }
 
             Self::InvalidSpanOrdering => {
-                write!(
-                    formatter,
-                    "pragma source spans have invalid ordering"
-                )
+                write!(formatter, "pragma source spans have invalid ordering")
             }
         }
     }
@@ -309,18 +303,7 @@ impl std::error::Error for PragmaError {}
 /// ```
 ///
 /// The AST does not assign semantics to any namespace.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PragmaNamespace {
     value: String,
 }
@@ -340,6 +323,10 @@ impl PragmaNamespace {
     /// Creates a namespace after structural validation.
     ///
     /// The namespace is source data. This method does not consult a registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(value: impl Into<String>) -> PragmaResult<Self> {
         let value = value.into();
 
@@ -360,7 +347,7 @@ impl PragmaNamespace {
 
     /// Returns whether the namespace is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.value.is_empty()
     }
 }
@@ -376,23 +363,17 @@ impl fmt::Display for PragmaNamespace {
 /// A name is intentionally represented as source text rather than as an enum.
 /// This prevents adding a new pragma from requiring modification of the
 /// native AST.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PragmaName {
     value: String,
 }
 
 impl PragmaName {
     /// Creates a validated pragma name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(value: impl Into<String>) -> PragmaResult<Self> {
         let value = value.into();
 
@@ -426,17 +407,7 @@ impl fmt::Display for PragmaName {
 ///
 /// Later semantic layers may parse an argument according to the resolved
 /// pragma definition.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct PragmaArgument {
     span: SourceSpan,
     value: String,
@@ -492,16 +463,7 @@ impl PragmaArgument {
 ///
 /// The parser may choose to preserve a richer lexical form later. The
 /// semantic layer decides whether a payload has meaning.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct PragmaPayload {
     arguments: Vec<PragmaArgument>,
 }
@@ -517,7 +479,7 @@ impl PragmaPayload {
 
     /// Creates a payload from already parsed arguments.
     #[must_use]
-    pub fn new(arguments: Vec<PragmaArgument>) -> Self {
+    pub const fn new(arguments: Vec<PragmaArgument>) -> Self {
         Self { arguments }
     }
 
@@ -529,13 +491,13 @@ impl PragmaPayload {
 
     /// Returns the number of arguments.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether the payload has no arguments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -558,6 +520,15 @@ impl PragmaPayload {
     }
 }
 
+impl<'a> IntoIterator for &'a PragmaPayload {
+    type Item = &'a PragmaArgument;
+    type IntoIter = std::slice::Iter<'a, PragmaArgument>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 /// A complete source-level pragma.
 ///
 /// # Representation
@@ -575,15 +546,7 @@ impl PragmaPayload {
 ///
 /// It does not contain a resolved semantic ID, backend ID, target device,
 /// resource allocation, or executable callback.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct Pragma {
     /// Complete source span covering the pragma.
     span: SourceSpan,
@@ -610,6 +573,10 @@ impl Pragma {
     /// The parser should use this constructor when the grammar treats the
     /// terminator as part of the surrounding statement or when no distinct
     /// terminator token exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn new(
         span: SourceSpan,
         namespace: PragmaNamespace,
@@ -629,6 +596,10 @@ impl Pragma {
     }
 
     /// Creates a pragma with a separately tracked terminator span.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn with_terminator(
         span: SourceSpan,
         namespace: PragmaNamespace,
@@ -656,19 +627,19 @@ impl Pragma {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &PragmaNamespace {
+    pub const fn namespace(&self) -> &PragmaNamespace {
         &self.namespace
     }
 
     /// Returns the pragma name.
     #[must_use]
-    pub fn name(&self) -> &PragmaName {
+    pub const fn name(&self) -> &PragmaName {
         &self.name
     }
 
     /// Returns the payload.
     #[must_use]
-    pub fn payload(&self) -> &PragmaPayload {
+    pub const fn payload(&self) -> &PragmaPayload {
         &self.payload
     }
 
@@ -680,7 +651,7 @@ impl Pragma {
 
     /// Returns whether the pragma has a namespace.
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -694,11 +665,7 @@ impl Pragma {
             self.name.as_str().to_owned()
         } else {
             let mut result =
-                String::with_capacity(
-                    self.namespace.as_str().len()
-                        + 1
-                        + self.name.as_str().len(),
-                );
+                String::with_capacity(self.namespace.as_str().len() + 1 + self.name.as_str().len());
 
             result.push_str(self.namespace.as_str());
             result.push('.');
@@ -714,6 +681,10 @@ impl Pragma {
     ///
     /// It is therefore safe to call during parsing, AST validation,
     /// deserialization validation, fuzzing, and tooling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PragmaError`] when a structural invariant does not hold.
     pub fn validate(&self) -> PragmaResult<()> {
         if self.name.as_str().is_empty() {
             return Err(PragmaError::EmptyField { field: "name" });
@@ -739,15 +710,13 @@ impl Pragma {
             }
         }
 
-        for argument in self.payload.iter() {
+        for argument in &self.payload {
             if argument.span().source() != source {
                 return Err(PragmaError::SourceMismatch);
             }
 
-            if argument.span().start().as_raw()
-                < self.span.start().as_raw()
-                || argument.span().end().as_raw()
-                    > self.span.end().as_raw()
+            if argument.span().start().as_raw() < self.span.start().as_raw()
+                || argument.span().end().as_raw() > self.span.end().as_raw()
             {
                 return Err(PragmaError::InvalidSpanOrdering);
             }
@@ -757,15 +726,13 @@ impl Pragma {
     }
 
     /// Returns an iterator over the source payload arguments.
-    pub fn arguments(
-        &self,
-    ) -> std::slice::Iter<'_, PragmaArgument> {
+    pub fn arguments(&self) -> std::slice::Iter<'_, PragmaArgument> {
         self.payload.iter()
     }
 
     /// Returns the number of payload arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.payload.len()
     }
 }
@@ -832,24 +799,20 @@ fn validate_qualified_name(value: &str) -> PragmaResult<()> {
 
         let mut characters = component.chars();
 
-        let first = characters.next().ok_or_else(|| {
-            PragmaError::InvalidQualifiedName {
+        let first = characters
+            .next()
+            .ok_or_else(|| PragmaError::InvalidQualifiedName {
                 value: value.to_owned(),
-            }
-        })?;
+            })?;
 
-        if !(first == '_'
-            || first.is_ascii_alphabetic())
-        {
+        if !(first == '_' || first.is_ascii_alphabetic()) {
             return Err(PragmaError::InvalidQualifiedName {
                 value: value.to_owned(),
             });
         }
 
         for character in characters {
-            if !(character == '_'
-                || character.is_ascii_alphanumeric())
-            {
+            if !(character == '_' || character.is_ascii_alphanumeric()) {
                 return Err(PragmaError::InvalidQualifiedName {
                     value: value.to_owned(),
                 });
@@ -866,9 +829,7 @@ mod tests {
 
     fn span(start: usize, end: usize) -> SourceSpan {
         SourceSpan::from_usize(
-            crate::frontend::ast::node::source::span::SourceId::from_raw(
-                1,
-            ),
+            crate::frontend::ast::node::source::span::SourceId::from_raw(1),
             start,
             end,
         )
@@ -877,8 +838,7 @@ mod tests {
 
     #[test]
     fn empty_namespace_is_valid() {
-        let namespace = PragmaNamespace::new("")
-            .expect("empty namespace is allowed");
+        let namespace = PragmaNamespace::new("").expect("empty namespace is allowed");
 
         assert!(namespace.is_empty());
         assert_eq!(namespace.as_str(), "");
@@ -886,45 +846,29 @@ mod tests {
 
     #[test]
     fn qualified_namespace_is_preserved() {
-        let namespace =
-            PragmaNamespace::new("quantum.compiler")
-                .expect("namespace must be valid");
+        let namespace = PragmaNamespace::new("quantum.compiler").expect("namespace must be valid");
 
         assert_eq!(namespace.as_str(), "quantum.compiler");
     }
 
     #[test]
     fn pragma_name_is_preserved() {
-        let name =
-            PragmaName::new("optimize")
-                .expect("pragma name must be valid");
+        let name = PragmaName::new("optimize").expect("pragma name must be valid");
 
         assert_eq!(name.as_str(), "optimize");
     }
 
     #[test]
     fn qualified_names_are_extensible() {
-        let name =
-            PragmaName::new("future.domain.directive")
-                .expect("future namespaces must remain representable");
+        let name = PragmaName::new("future.domain.directive")
+            .expect("future namespaces must remain representable");
 
-        assert_eq!(
-            name.as_str(),
-            "future.domain.directive"
-        );
+        assert_eq!(name.as_str(), "future.domain.directive");
     }
 
     #[test]
     fn invalid_qualified_names_are_rejected() {
-        for value in [
-            "",
-            ".foo",
-            "foo.",
-            "foo..bar",
-            "foo bar",
-            "1foo",
-            "foo/bar",
-        ] {
+        for value in ["", ".foo", "foo.", "foo..bar", "foo bar", "1foo", "foo/bar"] {
             assert!(
                 PragmaName::new(value).is_err(),
                 "expected `{value}` to be rejected"
@@ -937,84 +881,47 @@ mod tests {
         let mut payload = PragmaPayload::empty();
 
         for index in 0..10_000usize {
-            payload.push(PragmaArgument::new(
-                span(index, index),
-                index.to_string(),
-            ));
+            payload.push(PragmaArgument::new(span(index, index), index.to_string()));
         }
 
         assert_eq!(payload.len(), 10_000);
-        assert_eq!(
-            payload.arguments()[9_999].value(),
-            "9999"
-        );
+        assert_eq!(payload.arguments()[9_999].value(), "9999");
     }
 
     #[test]
     fn pragma_round_trip_through_serde() {
-        let namespace =
-            PragmaNamespace::new("quantum.compiler")
-                .expect("namespace");
+        let namespace = PragmaNamespace::new("quantum.compiler").expect("namespace");
 
-        let name =
-            PragmaName::new("directive")
-                .expect("name");
+        let name = PragmaName::new("directive").expect("name");
 
         let payload = PragmaPayload::new(vec![
             PragmaArgument::new(span(10, 14), "q[0]"),
             PragmaArgument::new(span(15, 19), "q[1]"),
         ]);
 
-        let pragma =
-            Pragma::new(
-                span(0, 20),
-                namespace,
-                name,
-                payload,
-            )
-            .expect("pragma");
+        let pragma = Pragma::new(span(0, 20), namespace, name, payload).expect("pragma");
 
-        let encoded =
-            serde_json::to_string(&pragma)
-                .expect("serialization");
+        let encoded = serde_json::to_string(&pragma).expect("serialization");
 
-        let decoded: Pragma =
-            serde_json::from_str(&encoded)
-                .expect("deserialization");
+        let decoded: Pragma = serde_json::from_str(&encoded).expect("deserialization");
 
         assert_eq!(pragma, decoded);
-        assert_eq!(
-            decoded.qualified_name(),
-            "quantum.compiler.directive"
-        );
+        assert_eq!(decoded.qualified_name(), "quantum.compiler.directive");
     }
 
     #[test]
     fn pragma_validation_never_executes_payload() {
-        let namespace =
-            PragmaNamespace::new("test")
-                .expect("namespace");
+        let namespace = PragmaNamespace::new("test").expect("namespace");
 
-        let name =
-            PragmaName::new("payload")
-                .expect("name");
+        let name = PragmaName::new("payload").expect("name");
 
-        let payload =
-            PragmaPayload::new(vec![
-                PragmaArgument::new(
-                    span(0, 1),
-                    "execute(\"rm -rf /\")",
-                ),
-            ]);
+        let payload = PragmaPayload::new(vec![PragmaArgument::new(
+            span(0, 1),
+            "execute(\"rm -rf /\")",
+        )]);
 
         let pragma =
-            Pragma::new(
-                span(0, 30),
-                namespace,
-                name,
-                payload,
-            )
-            .expect("pragma must remain data");
+            Pragma::new(span(0, 30), namespace, name, payload).expect("pragma must remain data");
 
         assert_eq!(
             pragma.arguments().next().expect("argument").value(),
@@ -1024,143 +931,80 @@ mod tests {
 
     #[test]
     fn source_spans_must_belong_to_same_source() {
-        let namespace =
-            PragmaNamespace::new("test")
-                .expect("namespace");
+        let namespace = PragmaNamespace::new("test").expect("namespace");
 
-        let name =
-            PragmaName::new("directive")
-                .expect("name");
+        let name = PragmaName::new("directive").expect("name");
 
-        let different_source =
-            SourceSpan::from_usize(
-                crate::frontend::ast::node::source::span::SourceId::from_raw(
-                    2,
-                ),
-                2,
-                3,
-            )
-            .expect("span");
+        let different_source = SourceSpan::from_usize(
+            crate::frontend::ast::node::source::span::SourceId::from_raw(2),
+            2,
+            3,
+        )
+        .expect("span");
 
-        let payload =
-            PragmaPayload::new(vec![
-                PragmaArgument::new(
-                    different_source,
-                    "x",
-                ),
-            ]);
+        let payload = PragmaPayload::new(vec![PragmaArgument::new(different_source, "x")]);
 
-        let result =
-            Pragma::new(
-                span(0, 4),
-                namespace,
-                name,
-                payload,
-            );
+        let result = Pragma::new(span(0, 4), namespace, name, payload);
 
-        assert_eq!(
-            result,
-            Err(PragmaError::SourceMismatch)
-        );
+        assert_eq!(result, Err(PragmaError::SourceMismatch));
     }
 
     #[test]
-    fn_argument_spans_must_be_inside_pragma_span() {
-        let namespace =
-            PragmaNamespace::new("test")
-                .expect("namespace");
+    fn argument_spans_must_be_inside_pragma_span() {
+        let namespace = PragmaNamespace::new("test").expect("namespace");
 
-        let name =
-            PragmaName::new("directive")
-                .expect("name");
+        let name = PragmaName::new("directive").expect("name");
 
-        let payload =
-            PragmaPayload::new(vec![
-                PragmaArgument::new(
-                    span(10, 12),
-                    "outside",
-                ),
-            ]);
+        let payload = PragmaPayload::new(vec![PragmaArgument::new(span(10, 12), "outside")]);
 
-        let result =
-            Pragma::new(
-                span(0, 5),
-                namespace,
-                name,
-                payload,
-            );
+        let result = Pragma::new(span(0, 5), namespace, name, payload);
 
-        assert_eq!(
-            result,
-            Err(PragmaError::InvalidSpanOrdering)
-        );
+        assert_eq!(result, Err(PragmaError::InvalidSpanOrdering));
     }
 
     #[test]
     fn terminator_span_must_be_inside_complete_span() {
-        let namespace =
-            PragmaNamespace::new("test")
-                .expect("namespace");
+        let namespace = PragmaNamespace::new("test").expect("namespace");
 
-        let name =
-            PragmaName::new("directive")
-                .expect("name");
+        let name = PragmaName::new("directive").expect("name");
 
-        let result =
-            Pragma::with_terminator(
-                span(0, 5),
-                namespace,
-                name,
-                PragmaPayload::empty(),
-                span(5, 6),
-            );
-
-        assert_eq!(
-            result,
-            Err(PragmaError::InvalidSpanOrdering)
+        let result = Pragma::with_terminator(
+            span(0, 5),
+            namespace,
+            name,
+            PragmaPayload::empty(),
+            span(5, 6),
         );
+
+        assert_eq!(result, Err(PragmaError::InvalidSpanOrdering));
     }
 
     #[test]
     fn empty_payload_is_valid() {
-        let pragma =
-            Pragma::new(
-                span(0, 5),
-                PragmaNamespace::empty(),
-                PragmaName::new("once")
-                    .expect("name"),
-                PragmaPayload::empty(),
-            )
-            .expect("pragma");
+        let pragma = Pragma::new(
+            span(0, 5),
+            PragmaNamespace::empty(),
+            PragmaName::new("once").expect("name"),
+            PragmaPayload::empty(),
+        )
+        .expect("pragma");
 
         assert!(pragma.payload().is_empty());
-        assert_eq!(
-            pragma.qualified_name(),
-            "once"
-        );
+        assert_eq!(pragma.qualified_name(), "once");
     }
 
     #[test]
     fn qualified_name_is_deterministic() {
-        let pragma =
-            Pragma::new(
-                span(0, 5),
-                PragmaNamespace::new("a.b")
-                    .expect("namespace"),
-                PragmaName::new("c")
-                    .expect("name"),
-                PragmaPayload::empty(),
-            )
-            .expect("pragma");
+        let pragma = Pragma::new(
+            span(0, 5),
+            PragmaNamespace::new("a.b").expect("namespace"),
+            PragmaName::new("c").expect("name"),
+            PragmaPayload::empty(),
+        )
+        .expect("pragma");
 
-        assert_eq!(
-            pragma.qualified_name(),
-            "a.b.c"
-        );
+        assert_eq!(pragma.qualified_name(), "a.b.c");
 
-        assert_eq!(
-            pragma.qualified_name(),
-            "a.b.c"
-        );
+        assert_eq!(pragma.qualified_name(), "a.b.c");
     }
 }

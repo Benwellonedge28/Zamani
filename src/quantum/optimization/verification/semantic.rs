@@ -42,7 +42,7 @@
 //!
 //! It deliberately does NOT implement a second quantum simulator or a second
 //! circuit-equivalence engine. The canonical optimizer equivalence subsystem
-//! (`super::equivalence`) owns those algorithms.
+//! (`super::super::equivalence`) owns those algorithms.
 //!
 //! This separation is intentional:
 //!
@@ -123,7 +123,9 @@
 //! For ordinary quantum algorithms, two unitary circuits may be physically
 //! equivalent when:
 //!
-//!     U = exp(i * phi) V
+//! ```text
+//! U = exp(i * phi) V
+//! ```
 //!
 //! even though their matrices are not byte-for-byte identical.
 //!
@@ -169,7 +171,7 @@
 //!
 //! This file depends only on:
 //!
-//! - the canonical `QuantumCircuit`;
+//! - the canonical `GateCircuit`;
 //! - the existing optimizer equivalence contract.
 //!
 //! It does NOT depend on:
@@ -265,19 +267,12 @@
 
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
-use super::equivalence::{
-    verify as verify_equivalence,
-    EquivalenceConfig,
-    EquivalenceError,
-    EquivalenceLimits,
-    EquivalenceMethod,
-    EquivalenceReport,
-    EquivalenceTolerance,
-    EquivalenceVerdict,
-    InconclusiveReason,
-    UnitaryRelation,
+use super::super::equivalence::{
+    verify as verify_equivalence, EquivalenceConfig, EquivalenceError, EquivalenceLimits,
+    EquivalenceMethod, EquivalenceReport, EquivalenceTolerance, EquivalenceVerdict,
+    InconclusiveReason, UnitaryRelation,
 };
 
 // ============================================================================
@@ -285,8 +280,7 @@ use super::equivalence::{
 // ============================================================================
 
 /// Stable identifier for this verification subsystem.
-pub const SEMANTIC_VERIFICATION_ID: &str =
-    "quantum.optimization.verification.semantic";
+pub const SEMANTIC_VERIFICATION_ID: &str = "quantum.optimization.verification.semantic";
 
 /// Semantic verification API contract version.
 ///
@@ -300,10 +294,10 @@ pub const SEMANTIC_VERIFICATION_VERSION: u32 = 1;
 
 /// Re-export the equivalence method so callers can configure semantic
 /// verification without depending directly on the implementation module.
-pub use super::equivalence::EquivalenceMethod as SemanticEquivalenceMethod;
+pub use super::super::equivalence::EquivalenceMethod as SemanticEquivalenceMethod;
 
 /// Re-export the unitary relation used by semantic verification.
-pub use super::equivalence::UnitaryRelation as SemanticUnitaryRelation;
+pub use super::super::equivalence::UnitaryRelation as SemanticUnitaryRelation;
 
 // ============================================================================
 // Semantic verification policy
@@ -432,20 +426,14 @@ impl SemanticVerificationPolicy {
 
     /// Returns a policy using a different equivalence configuration.
     #[must_use]
-    pub const fn with_equivalence_config(
-        mut self,
-        config: EquivalenceConfig,
-    ) -> Self {
+    pub const fn with_equivalence_config(mut self, config: EquivalenceConfig) -> Self {
         self.equivalence = config;
         self
     }
 
     /// Returns a policy with an explicit proof requirement.
     #[must_use]
-    pub const fn with_required_proof(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_required_proof(mut self, required: bool) -> Self {
         self.require_proof = required;
         self
     }
@@ -506,7 +494,7 @@ impl SemanticVerificationReport {
     /// is intentionally conservative and returns `None` when the report does
     /// not expose a specific reason.
     #[must_use]
-    pub fn inconclusive_reason(&self) -> Option<&InconclusiveReason> {
+    pub const fn inconclusive_reason(&self) -> Option<&InconclusiveReason> {
         self.equivalence.inconclusive_reason.as_ref()
     }
 }
@@ -537,27 +525,19 @@ impl fmt::Display for SemanticVerificationError {
                 write!(f, "semantic verification could not execute: {error}")
             }
 
-            Self::NotProven(report) => {
-                match report.verdict {
-                    EquivalenceVerdict::NotEquivalent => {
-                        f.write_str(
-                            "semantic verification proved the circuits are not equivalent",
-                        )
-                    }
-
-                    EquivalenceVerdict::Inconclusive => {
-                        f.write_str(
-                            "semantic verification could not prove equivalence",
-                        )
-                    }
-
-                    EquivalenceVerdict::Equivalent => {
-                        f.write_str(
-                            "semantic verification unexpectedly returned a non-success state",
-                        )
-                    }
+            Self::NotProven(report) => match report.verdict {
+                EquivalenceVerdict::NotEquivalent => {
+                    f.write_str("semantic verification proved the circuits are not equivalent")
                 }
-            }
+
+                EquivalenceVerdict::Inconclusive => {
+                    f.write_str("semantic verification could not prove equivalence")
+                }
+
+                EquivalenceVerdict::Equivalent => {
+                    f.write_str("semantic verification unexpectedly returned a non-success state")
+                }
+            },
         }
     }
 }
@@ -586,9 +566,13 @@ impl From<EquivalenceError> for SemanticVerificationError {
 ///
 /// A valid but inconclusive semantic verification is returned as a normal
 /// `SemanticVerificationReport`.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_optimization(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     verify_with_policy(
         original,
@@ -602,16 +586,20 @@ pub fn verify_optimization(
 /// The two input circuits are never mutated.
 ///
 /// The canonical equivalence subsystem performs the actual semantic proof.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when `verify_equivalence` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_with_policy(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     policy: SemanticVerificationPolicy,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    let equivalence = verify_equivalence(
-        original,
-        optimized,
-        policy.equivalence_config(),
-    )?;
+    let equivalence = verify_equivalence(original, optimized, policy.equivalence_config())?;
 
     let verdict = equivalence.verdict;
 
@@ -627,16 +615,20 @@ pub fn verify_with_policy(
 ///
 /// This function is useful for compiler infrastructure that already owns
 /// `EquivalenceConfig`.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when `verify_equivalence` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: EquivalenceConfig,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    let equivalence = verify_equivalence(
-        original,
-        optimized,
-        config,
-    )?;
+    let equivalence = verify_equivalence(original, optimized, config)?;
 
     let verdict = equivalence.verdict;
 
@@ -662,31 +654,39 @@ pub fn verify_with_config(
 ///
 /// This is the preferred API for an optimizer pipeline that must not accept
 /// an unverified transformation.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_optimization(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    prove_with_policy(
-        original,
-        optimized,
-        SemanticVerificationPolicy::strict(),
-    )
+    prove_with_policy(original, optimized, SemanticVerificationPolicy::strict())
 }
 
 /// Proves semantic equivalence using an explicit policy.
 ///
 /// Regardless of the policy's `require_proof` flag, this function is strict:
 /// only `Equivalent` succeeds.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] in these cases: verification completed but did not prove equivalence; or when `verify_with_policy` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_with_policy(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     policy: SemanticVerificationPolicy,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    let report = verify_with_policy(
-        original,
-        optimized,
-        policy,
-    )?;
+    let report = verify_with_policy(original, optimized, policy)?;
 
     if report.is_equivalent() {
         Ok(report)
@@ -698,16 +698,20 @@ pub fn prove_with_policy(
 /// Proves equivalence using an explicit equivalence configuration.
 ///
 /// This is the low-level strict compiler API.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] in these cases: verification completed but did not prove equivalence; or when `verify_with_config` fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_with_config(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
     config: EquivalenceConfig,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    let report = verify_with_config(
-        original,
-        optimized,
-        config,
-    )?;
+    let report = verify_with_config(original, optimized, config)?;
 
     if report.is_equivalent() {
         Ok(report)
@@ -726,9 +730,17 @@ pub fn prove_with_config(
 /// that it requires the canonical representations to match exactly, but it
 /// does not prove that different representations have the same quantum
 /// semantics.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when verification fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_structural(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     verify_with_policy(
         original,
@@ -738,9 +750,17 @@ pub fn verify_structural(
 }
 
 /// Proves exact structural identity.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_structural(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     prove_with_policy(
         original,
@@ -750,9 +770,17 @@ pub fn prove_structural(
 }
 
 /// Performs exact unitary verification where global phase is significant.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when verification fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_exact_unitary(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     verify_with_policy(
         original,
@@ -762,9 +790,17 @@ pub fn verify_exact_unitary(
 }
 
 /// Proves exact unitary equivalence where global phase is significant.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_exact_unitary(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     prove_with_policy(
         original,
@@ -774,9 +810,17 @@ pub fn prove_exact_unitary(
 }
 
 /// Performs unitary verification while ignoring a circuit-wide global phase.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when verification fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_unitary_up_to_global_phase(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     verify_with_policy(
         original,
@@ -786,9 +830,17 @@ pub fn verify_unitary_up_to_global_phase(
 }
 
 /// Proves unitary equivalence while ignoring a circuit-wide global phase.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_unitary_up_to_global_phase(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
     prove_with_policy(
         original,
@@ -808,14 +860,12 @@ pub fn prove_unitary_up_to_global_phase(
 /// This helper is intentionally conservative and should not be used when the
 /// caller needs diagnostics. Use `verify_optimization` instead in that case.
 #[must_use]
-pub fn is_equivalent(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
-) -> bool {
-    match verify_optimization(
-        original,
-        optimized,
-    ) {
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+pub fn is_equivalent(original: &GateCircuit, optimized: &GateCircuit) -> bool {
+    match verify_optimization(original, optimized) {
         Ok(report) => report.is_equivalent(),
         Err(_) => false,
     }
@@ -825,14 +875,12 @@ pub fn is_equivalent(
 ///
 /// Errors and inconclusive results both return `false`.
 #[must_use]
-pub fn is_not_equivalent(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
-) -> bool {
-    match verify_optimization(
-        original,
-        optimized,
-    ) {
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+pub fn is_not_equivalent(original: &GateCircuit, optimized: &GateCircuit) -> bool {
+    match verify_optimization(original, optimized) {
         Ok(report) => report.is_not_equivalent(),
         Err(_) => false,
     }
@@ -872,27 +920,37 @@ pub fn is_not_equivalent(
 ///
 /// The function itself does not decide whether an inconclusive result should
 /// abort the pipeline. That policy belongs to `pipeline.rs` / `config.rs`.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when verification fails.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn verify_transformation(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    verify_optimization(
-        original,
-        optimized,
-    )
+    verify_optimization(original, optimized)
 }
 
 /// Strict transformation verification.
 ///
 /// The transformation is accepted only if semantic equivalence is proven.
+///
+/// # Errors
+///
+/// Returns a [`SemanticVerificationError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn prove_transformation(
-    original: &QuantumCircuit,
-    optimized: &QuantumCircuit,
+    original: &GateCircuit,
+    optimized: &GateCircuit,
 ) -> Result<SemanticVerificationReport, SemanticVerificationError> {
-    prove_optimization(
-        original,
-        optimized,
-    )
+    prove_optimization(original, optimized)
 }
 
 // ============================================================================
@@ -942,8 +1000,7 @@ mod tests {
 
     #[test]
     fn global_phase_policy_is_explicit() {
-        let policy =
-            SemanticVerificationPolicy::unitary_up_to_global_phase();
+        let policy = SemanticVerificationPolicy::unitary_up_to_global_phase();
 
         assert!(matches!(
             policy.equivalence_config().method,
@@ -960,32 +1017,19 @@ mod tests {
             "quantum.optimization.verification.semantic"
         );
 
-        assert_eq!(
-            SEMANTIC_VERIFICATION_VERSION,
-            1
-        );
+        assert_eq!(SEMANTIC_VERIFICATION_VERSION, 1);
     }
 
     #[test]
     fn verdict_helpers_are_conservative() {
-        assert!(
-            EquivalenceVerdict::Equivalent.is_equivalent()
-        );
+        assert!(EquivalenceVerdict::Equivalent.is_equivalent());
 
-        assert!(
-            !EquivalenceVerdict::Inconclusive.is_equivalent()
-        );
+        assert!(!EquivalenceVerdict::Inconclusive.is_equivalent());
 
-        assert!(
-            EquivalenceVerdict::NotEquivalent.is_not_equivalent()
-        );
+        assert!(EquivalenceVerdict::NotEquivalent.is_not_equivalent());
 
-        assert!(
-            !EquivalenceVerdict::Inconclusive.is_not_equivalent()
-        );
+        assert!(!EquivalenceVerdict::Inconclusive.is_not_equivalent());
 
-        assert!(
-            EquivalenceVerdict::Inconclusive.is_inconclusive()
-        );
+        assert!(EquivalenceVerdict::Inconclusive.is_inconclusive());
     }
 }

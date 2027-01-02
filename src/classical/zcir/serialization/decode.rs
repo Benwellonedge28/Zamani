@@ -145,12 +145,9 @@
 //! This file deliberately implements no independent decoding algorithm.
 
 pub use crate::zuir::serialization::decode::{
-    decode as decode_document,
-    decode_from_reader as decode_document_from_reader,
+    decode as decode_document, decode_from_reader as decode_document_from_reader,
     decode_from_reader_with_options as decode_document_from_reader_with_options,
-    decode_with_options as decode_document_with_options,
-    DecodeError,
-    DecodeOptions,
+    decode_with_options as decode_document_with_options, DecodeError, DecodeOptions,
     DecodedDocument,
 };
 
@@ -161,10 +158,8 @@ mod tests {
     use std::io::Cursor;
 
     use crate::zuir::serialization::encode::{
-        encode as encode_document,
-        encode_with_options as encode_document_with_options,
-        EncodeError,
-        EncodeOptions,
+        encode as encode_document, encode_with_options as encode_document_with_options,
+        EncodeError, EncodeOptions,
     };
 
     fn classical_payload() -> Value {
@@ -193,8 +188,7 @@ mod tests {
     fn decodes_a_document_created_by_the_canonical_encoder() {
         let payload = classical_payload();
 
-        let encoded =
-            encode_document(&payload).expect("canonical encoding should succeed");
+        let encoded = encode_document(&payload).expect("canonical encoding should succeed");
 
         let decoded = decode_document(encoded.as_bytes())
             .expect("the canonical decoder should accept its encoder's output");
@@ -206,16 +200,15 @@ mod tests {
     fn reader_and_slice_entry_points_agree() {
         let payload = classical_payload();
 
-        let encoded =
-            encode_document(&payload).expect("encoding should succeed");
+        let encoded = encode_document(&payload).expect("encoding should succeed");
 
-        let from_slice = decode_document(encoded.as_bytes())
-            .expect("slice decoding should succeed");
+        let from_slice =
+            decode_document(encoded.as_bytes()).expect("slice decoding should succeed");
 
         let mut reader = Cursor::new(encoded.as_bytes());
 
-        let from_reader = decode_document_from_reader(&mut reader)
-            .expect("reader decoding should succeed");
+        let from_reader =
+            decode_document_from_reader(&mut reader).expect("reader decoding should succeed");
 
         assert_eq!(from_slice, from_reader);
     }
@@ -224,17 +217,12 @@ mod tests {
     fn configured_input_budget_accepts_exact_document_size() {
         let payload = classical_payload();
 
-        let encoded =
-            encode_document(&payload).expect("encoding should succeed");
+        let encoded = encode_document(&payload).expect("encoding should succeed");
 
-        let exact_limit = DecodeOptions::default()
-            .with_max_input_bytes(Some(encoded.len()));
+        let exact_limit = DecodeOptions::default().with_max_input_bytes(Some(encoded.len()));
 
-        let decoded = decode_document_with_options(
-            encoded.as_bytes(),
-            &exact_limit,
-        )
-        .expect("an input exactly at the configured limit should succeed");
+        let decoded = decode_document_with_options(encoded.as_bytes(), &exact_limit)
+            .expect("an input exactly at the configured limit should succeed");
 
         assert_eq!(decoded.payload(), &payload);
     }
@@ -243,16 +231,13 @@ mod tests {
     fn configured_input_budget_rejects_one_byte_too_small() {
         let payload = classical_payload();
 
-        let encoded =
-            encode_document(&payload).expect("encoding should succeed");
+        let encoded = encode_document(&payload).expect("encoding should succeed");
 
         let limit = encoded.len().saturating_sub(1);
 
-        let options =
-            DecodeOptions::default().with_max_input_bytes(Some(limit));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(limit));
 
-        let result =
-            decode_document_with_options(encoded.as_bytes(), &options);
+        let result = decode_document_with_options(encoded.as_bytes(), &options);
 
         assert!(matches!(
             result,
@@ -265,20 +250,15 @@ mod tests {
     fn configured_reader_budget_is_enforced() {
         let payload = classical_payload();
 
-        let encoded =
-            encode_document(&payload).expect("encoding should succeed");
+        let encoded = encode_document(&payload).expect("encoding should succeed");
 
         let limit = encoded.len().saturating_sub(1);
 
-        let options =
-            DecodeOptions::default().with_max_input_bytes(Some(limit));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(limit));
 
         let mut reader = Cursor::new(encoded.as_bytes());
 
-        let result = decode_document_from_reader_with_options(
-            &mut reader,
-            &options,
-        );
+        let result = decode_document_from_reader_with_options(&mut reader, &options);
 
         assert!(matches!(
             result,
@@ -305,11 +285,9 @@ mod tests {
     fn output_budget_error_from_the_encoder_remains_structured() {
         let payload = classical_payload();
 
-        let options =
-            EncodeOptions::default().with_max_output_bytes(Some(0));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(0));
 
-        let result =
-            encode_document_with_options(&payload, &options);
+        let result = encode_document_with_options(&payload, &options);
 
         assert!(matches!(
             result,
@@ -329,11 +307,9 @@ mod tests {
             ]
         });
 
-        let encoded =
-            encode_document(&payload).expect("JSON payload should encode");
+        let encoded = encode_document(&payload).expect("JSON payload should encode");
 
-        let decoded = decode_document(encoded.as_bytes())
-            .expect("valid envelope should decode");
+        let decoded = decode_document(encoded.as_bytes()).expect("valid envelope should decode");
 
         // This test intentionally checks only transport round-tripping.
         // Operation registration and semantic validity belong to the

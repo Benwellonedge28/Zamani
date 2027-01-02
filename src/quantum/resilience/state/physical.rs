@@ -11,8 +11,10 @@
 //!
 //! It answers:
 //!
-//!     "What operational lifecycle state does resilience currently believe
-//!      this physical resource is in?"
+//! ```text
+//! "What operational lifecycle state does resilience currently believe
+//!  this physical resource is in?"
+//! ```
 //!
 //! It does NOT answer:
 //!
@@ -37,13 +39,17 @@
 //!
 //! Physical resource identity MUST use:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module intentionally does not define another `PhysicalQubitId`.
 //!
 //! Logical identity is a different type:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This module does not use integer equality between those domains and does
 //! not infer a logical-to-physical mapping from numeric identifiers.
@@ -101,9 +107,11 @@
 //!
 //! Batch transitions are transactional:
 //!
-//!     all requested transitions succeed
-//!         OR
-//!     the complete previous state is restored.
+//! ```text
+//! all requested transitions succeed
+//!     OR
+//! the complete previous state is restored.
+//! ```
 //!
 //! No partial successful batch is exposed to callers.
 //!
@@ -139,40 +147,56 @@
 //!
 //! `state/mod.rs` should expose:
 //!
-//!     pub mod physical;
+//! ```text
+//! pub mod physical;
+//! ```
 //!
 //! Consumers should import the types from this module rather than duplicating
 //! physical-resource state definitions.
 //!
 //! Hardware HAL integration:
 //!
-//!     hardware -> observations/capabilities -> resilience controller
-//!     resilience state -> lifecycle decisions
+//! ```text
+//! hardware -> observations/capabilities -> resilience controller
+//! resilience state -> lifecycle decisions
+//! ```
 //!
 //! Routing integration:
 //!
-//!     routing owns logical -> physical mapping.
+//! ```text
+//! routing owns logical -> physical mapping.
+//! ```
 //!
 //! Coordination integration:
 //!
-//!     coordination owns leases/ownership.
+//! ```text
+//! coordination owns leases/ownership.
+//! ```
 //!
 //! Health integration:
 //!
-//!     model::health owns health semantics.
+//! ```text
+//! model::health owns health semantics.
+//! ```
 //!
 //! Recovery integration:
 //!
-//!     recovery/* requests transitions through this state store.
+//! ```text
+//! recovery/* requests transitions through this state store.
+//! ```
 //!
 //! Verification integration:
 //!
-//!     verification/* validates that a resource state used by an execution is
-//!     still acceptable before accepting the result.
+//! ```text
+//! verification/* validates that a resource state used by an execution is
+//! still acceptable before accepting the result.
+//! ```
 //!
 //! Persistence integration:
 //!
-//!     state/persistence.rs and checkpoint/* own persistence.
+//! ```text
+//! state/persistence.rs and checkpoint/* own persistence.
+//! ```
 //!
 //! This module intentionally exposes deterministic snapshots so those layers
 //! can persist the state without requiring this module to know the storage
@@ -393,25 +417,18 @@ impl PhysicalQubitStatus {
                     | Self::Retired
             ),
 
-            Self::RecoveryRequired => matches!(
-                target,
-                Self::Recovering | Self::Quarantined | Self::Retired
-            ),
+            Self::RecoveryRequired => {
+                matches!(target, Self::Recovering | Self::Quarantined | Self::Retired)
+            }
 
             Self::Recovering => matches!(
                 target,
-                Self::Verifying
-                    | Self::RecoveryRequired
-                    | Self::Quarantined
-                    | Self::Retired
+                Self::Verifying | Self::RecoveryRequired | Self::Quarantined | Self::Retired
             ),
 
             Self::Verifying => matches!(
                 target,
-                Self::Available
-                    | Self::RecoveryRequired
-                    | Self::Quarantined
-                    | Self::Retired
+                Self::Available | Self::RecoveryRequired | Self::Quarantined | Self::Retired
             ),
 
             Self::Quarantined => {
@@ -498,10 +515,7 @@ impl PhysicalQubitState {
         self.status.is_isolated()
     }
 
-    fn transition_to(
-        &mut self,
-        target: PhysicalQubitStatus,
-    ) -> Result<(), PhysicalStateError> {
+    fn transition_to(&mut self, target: PhysicalQubitStatus) -> Result<(), PhysicalStateError> {
         if self.status == target {
             return Ok(());
         }
@@ -513,9 +527,10 @@ impl PhysicalQubitState {
             });
         }
 
-        let next_generation = self.generation.checked_add(1).ok_or(
-            PhysicalStateError::GenerationOverflow,
-        )?;
+        let next_generation = self
+            .generation
+            .checked_add(1)
+            .ok_or(PhysicalStateError::GenerationOverflow)?;
 
         self.status = target;
         self.generation = next_generation;
@@ -626,17 +641,12 @@ impl PhysicalStateSnapshot {
 
     /// Looks up one resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: PhysicalQubitId,
-    ) -> Option<PhysicalQubitState> {
+    pub fn get(&self, resource: PhysicalQubitId) -> Option<PhysicalQubitState> {
         self.resources.get(&resource).copied()
     }
 
     /// Iterates deterministically by `PhysicalQubitId`.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
         self.resources.iter().map(|(id, state)| (*id, *state))
     }
 }
@@ -675,7 +685,7 @@ pub struct PhysicalStateStore {
 impl PhysicalStateStore {
     /// Creates an empty physical-resource state store.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             revision: 0,
             resources: BTreeMap::new(),
@@ -688,7 +698,7 @@ impl PhysicalStateStore {
     /// machine-size limit. `BTreeMap` does not expose a stable capacity API,
     /// so the store starts empty and grows according to actual demand.
     #[must_use]
-    pub fn with_capacity(_capacity: usize) -> Self {
+    pub const fn with_capacity(_capacity: usize) -> Self {
         Self::new()
     }
 
@@ -720,17 +730,12 @@ impl PhysicalStateStore {
 
     /// Returns the current state of a resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: PhysicalQubitId,
-    ) -> Option<PhysicalQubitState> {
+    pub fn get(&self, resource: PhysicalQubitId) -> Option<PhysicalQubitState> {
         self.resources.get(&resource).copied()
     }
 
     /// Returns an immutable deterministic iterator over all tracked resources.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (PhysicalQubitId, PhysicalQubitState)> + '_ {
         self.resources.iter().map(|(id, state)| (*id, *state))
     }
 
@@ -741,10 +746,11 @@ impl PhysicalStateStore {
     /// Registration is separate from hardware discovery. The caller should
     /// only register resources that have already been established as valid by
     /// the hardware/discovery layer.
-    pub fn register(
-        &mut self,
-        resource: PhysicalQubitId,
-    ) -> Result<(), PhysicalStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: resource was registered more than once; or when `bump_revision` fails.
+    pub fn register(&mut self, resource: PhysicalQubitId) -> Result<(), PhysicalStateError> {
         if self.resources.contains_key(&resource) {
             return Err(PhysicalStateError::AlreadyRegistered { resource });
         }
@@ -760,19 +766,18 @@ impl PhysicalStateStore {
     ///
     /// Duplicate IDs within the input are rejected and the store remains
     /// unchanged if any registration fails.
-    pub fn register_many<I>(
-        &mut self,
-        resources: I,
-    ) -> Result<(), PhysicalStateError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: resource was registered more than once; the store-wide revision would overflow.
+    pub fn register_many<I>(&mut self, resources: I) -> Result<(), PhysicalStateError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
     {
         let mut added = Vec::new();
 
         for resource in resources {
-            if self.resources.contains_key(&resource)
-                || added.iter().any(|existing| *existing == resource)
-            {
+            if self.resources.contains_key(&resource) || added.contains(&resource) {
                 for id in added.into_iter().rev() {
                     self.resources.remove(&id);
                 }
@@ -785,9 +790,8 @@ impl PhysicalStateStore {
         }
 
         if !added.is_empty() {
-            let count = u64::try_from(added.len()).map_err(|_| {
-                PhysicalStateError::RevisionOverflow
-            })?;
+            let count =
+                u64::try_from(added.len()).map_err(|_| PhysicalStateError::RevisionOverflow)?;
 
             self.revision = self
                 .revision
@@ -801,6 +805,10 @@ impl PhysicalStateStore {
     /// Transitions one resource to a new lifecycle state.
     ///
     /// Returns a transition record suitable for telemetry/history.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: operation referenced an unknown resource; the store-wide revision would overflow; or when `get_mut` or `transition_to` fails.
     pub fn transition(
         &mut self,
         resource: PhysicalQubitId,
@@ -852,6 +860,10 @@ impl PhysicalStateStore {
     ///
     /// The returned transition records are ordered exactly as the caller's
     /// input sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: operation referenced an unknown resource.
     pub fn transition_many<I>(
         &mut self,
         transitions: I,
@@ -864,12 +876,9 @@ impl PhysicalStateStore {
         let mut records = Vec::new();
 
         for (resource, target) in transitions {
-            let previous = match self.resources.get(&resource).copied() {
-                Some(state) => state,
-                None => {
-                    self.rollback(&journal, original_revision);
-                    return Err(PhysicalStateError::NotRegistered { resource });
-                }
+            let Some(previous) = self.resources.get(&resource).copied() else {
+                self.rollback(&journal, original_revision);
+                return Err(PhysicalStateError::NotRegistered { resource });
             };
 
             match self.transition(resource, target) {
@@ -894,6 +903,10 @@ impl PhysicalStateStore {
     ///
     /// This is a semantic convenience wrapper. It does not bypass transition
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn mark_available(
         &mut self,
         resource: PhysicalQubitId,
@@ -902,6 +915,10 @@ impl PhysicalStateStore {
     }
 
     /// Marks a resource as reserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when capacity is exhausted.
     pub fn reserve(
         &mut self,
         resource: PhysicalQubitId,
@@ -910,6 +927,10 @@ impl PhysicalStateStore {
     }
 
     /// Marks a resource as actively executing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn activate(
         &mut self,
         resource: PhysicalQubitId,
@@ -918,6 +939,10 @@ impl PhysicalStateStore {
     }
 
     /// Marks a resource as requiring recovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn require_recovery(
         &mut self,
         resource: PhysicalQubitId,
@@ -926,6 +951,10 @@ impl PhysicalStateStore {
     }
 
     /// Starts resource recovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn start_recovery(
         &mut self,
         resource: PhysicalQubitId,
@@ -934,6 +963,10 @@ impl PhysicalStateStore {
     }
 
     /// Moves a recovered resource into verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn begin_verification(
         &mut self,
         resource: PhysicalQubitId,
@@ -942,6 +975,10 @@ impl PhysicalStateStore {
     }
 
     /// Quarantines a resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn quarantine(
         &mut self,
         resource: PhysicalQubitId,
@@ -950,6 +987,10 @@ impl PhysicalStateStore {
     }
 
     /// Retires a resource permanently.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
     pub fn retire(
         &mut self,
         resource: PhysicalQubitId,
@@ -963,6 +1004,10 @@ impl PhysicalStateStore {
     ///
     /// This prevents callers from using removal as a shortcut for recovery,
     /// which would otherwise destroy lifecycle history.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: operation referenced an unknown resource; a resource cannot be removed until it is retired; or when `bump_revision` fails.
     pub fn remove_retired(
         &mut self,
         resource: PhysicalQubitId,
@@ -991,6 +1036,7 @@ impl PhysicalStateStore {
     ///
     /// This is an O(n) query over tracked resources. The state store does not
     /// maintain a second mutable index, avoiding index consistency hazards.
+    #[must_use]
     pub fn allocatable_count(&self) -> usize {
         self.resources
             .values()
@@ -1001,9 +1047,7 @@ impl PhysicalStateStore {
     /// Returns whether at least one resource is currently allocatable.
     #[must_use]
     pub fn has_allocatable_resource(&self) -> bool {
-        self.resources
-            .values()
-            .any(|state| state.is_allocatable())
+        self.resources.values().any(|state| state.is_allocatable())
     }
 
     /// Creates a deterministic snapshot.
@@ -1021,10 +1065,11 @@ impl PhysicalStateStore {
     /// construction performed by this module. The operation is still
     /// transactional from the caller's perspective because replacement occurs
     /// only after the snapshot has been moved into the store.
-    pub fn restore(
-        &mut self,
-        snapshot: PhysicalStateSnapshot,
-    ) -> Result<(), PhysicalStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when the input violates this function's preconditions.
+    pub fn restore(&mut self, snapshot: PhysicalStateSnapshot) -> Result<(), PhysicalStateError> {
         self.resources = snapshot.resources;
         self.revision = snapshot.revision;
 
@@ -1036,6 +1081,10 @@ impl PhysicalStateStore {
     ///
     /// This provides optimistic concurrency control without introducing locks
     /// or global synchronization into this low-level state component.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] in these cases: optimistic concurrency check failed.
     pub fn restore_if_revision(
         &mut self,
         expected_revision: u64,
@@ -1056,6 +1105,10 @@ impl PhysicalStateStore {
     /// This is intentionally cheap relative to external hardware validation.
     /// Hardware correctness remains the responsibility of the HAL and
     /// verification layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalStateError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), PhysicalStateError> {
         // BTreeMap itself guarantees unique keys. The explicit loop provides a
         // stable place for future invariants without changing the public API.
@@ -1111,14 +1164,10 @@ impl Default for PhysicalStateStore {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PhysicalStateError {
     /// Resource was registered more than once.
-    AlreadyRegistered {
-        resource: PhysicalQubitId,
-    },
+    AlreadyRegistered { resource: PhysicalQubitId },
 
     /// Operation referenced an unknown resource.
-    NotRegistered {
-        resource: PhysicalQubitId,
-    },
+    NotRegistered { resource: PhysicalQubitId },
 
     /// Requested lifecycle transition is not allowed.
     InvalidTransition {
@@ -1133,10 +1182,7 @@ pub enum PhysicalStateError {
     RevisionOverflow,
 
     /// Optimistic concurrency check failed.
-    RevisionMismatch {
-        expected: u64,
-        actual: u64,
-    },
+    RevisionMismatch { expected: u64, actual: u64 },
 
     /// A resource cannot be removed until it is retired.
     RemovalRequiresRetired {
@@ -1149,7 +1195,10 @@ impl fmt::Display for PhysicalStateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AlreadyRegistered { resource } => {
-                write!(formatter, "physical resource {resource} is already registered")
+                write!(
+                    formatter,
+                    "physical resource {resource} is already registered"
+                )
             }
 
             Self::NotRegistered { resource } => {
@@ -1359,9 +1408,7 @@ mod tests {
 
         store.register(id).expect("registration must succeed");
 
-        store
-            .quarantine(id)
-            .expect("quarantine must succeed");
+        store.quarantine(id).expect("quarantine must succeed");
 
         let error = store
             .mark_available(id)
@@ -1396,7 +1443,11 @@ mod tests {
         store.register(id).expect("registration must succeed");
         store.retire(id).expect("retirement must succeed");
 
-        assert!(store.get(id).expect("resource must exist").status().is_terminal());
+        assert!(store
+            .get(id)
+            .expect("resource must exist")
+            .status()
+            .is_terminal());
 
         let error = store
             .transition(id, PhysicalQubitStatus::Available)
@@ -1544,7 +1595,9 @@ mod tests {
     fn optimistic_restore_rejects_stale_revision() {
         let mut store = PhysicalStateStore::new();
 
-        store.register(physical(1)).expect("registration must succeed");
+        store
+            .register(physical(1))
+            .expect("registration must succeed");
 
         let snapshot = store.snapshot();
 
@@ -1613,9 +1666,7 @@ mod tests {
         store
             .require_recovery(id)
             .expect("recovery requirement must succeed");
-        store
-            .start_recovery(id)
-            .expect("recovery must start");
+        store.start_recovery(id).expect("recovery must start");
         store
             .begin_verification(id)
             .expect("verification must start");

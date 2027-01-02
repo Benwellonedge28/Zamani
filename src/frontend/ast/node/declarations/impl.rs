@@ -568,10 +568,8 @@ impl fmt::Display for ImplementationDeclarationError {
                 referenced,
             } => write!(
                 formatter,
-                "implementation declaration {} cannot use itself ({}) as \
-                 its self type",
-                declaration,
-                referenced
+                "implementation declaration {declaration} cannot use itself ({referenced}) as \
+                 its self type"
             ),
 
             Self::TraitTargetSelfReference {
@@ -579,10 +577,8 @@ impl fmt::Display for ImplementationDeclarationError {
                 referenced,
             } => write!(
                 formatter,
-                "implementation declaration {} cannot use itself ({}) as \
-                 its trait target",
-                declaration,
-                referenced
+                "implementation declaration {declaration} cannot use itself ({referenced}) as \
+                 its trait target"
             ),
 
             Self::GenericParameterSelfReference {
@@ -590,10 +586,8 @@ impl fmt::Display for ImplementationDeclarationError {
                 referenced,
             } => write!(
                 formatter,
-                "implementation declaration {} cannot use itself ({}) as a \
-                 generic parameter",
-                declaration,
-                referenced
+                "implementation declaration {declaration} cannot use itself ({referenced}) as a \
+                 generic parameter"
             ),
 
             Self::ConstraintSelfReference {
@@ -601,10 +595,8 @@ impl fmt::Display for ImplementationDeclarationError {
                 referenced,
             } => write!(
                 formatter,
-                "implementation declaration {} cannot use itself ({}) as a \
-                 constraint",
-                declaration,
-                referenced
+                "implementation declaration {declaration} cannot use itself ({referenced}) as a \
+                 constraint"
             ),
 
             Self::MemberSelfReference {
@@ -612,10 +604,8 @@ impl fmt::Display for ImplementationDeclarationError {
                 referenced,
             } => write!(
                 formatter,
-                "implementation declaration {} cannot use itself ({}) as a \
-                 member",
-                declaration,
-                referenced
+                "implementation declaration {declaration} cannot use itself ({referenced}) as a \
+                 member"
             ),
         }
     }
@@ -655,6 +645,10 @@ impl ImplementationDeclaration {
     /// # Errors
     ///
     /// Returns an error when the declaration would directly reference itself.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "one argument per field of the node"
+    )]
     pub fn new(
         id: NodeId,
         span: Span,
@@ -687,6 +681,10 @@ impl ImplementationDeclaration {
     /// Creates an implementation declaration with default metadata.
     ///
     /// The caller must still provide the node identity and source span.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImplementationDeclarationError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -711,7 +709,7 @@ impl ImplementationDeclaration {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -719,35 +717,35 @@ impl ImplementationDeclaration {
     ///
     /// This is intended for controlled source-level AST transformations.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the implementation declaration's stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the declaration's canonical source-level node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the declaration's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -755,7 +753,7 @@ impl ImplementationDeclaration {
     ///
     /// Semantic information must not be stored in metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -771,34 +769,31 @@ impl ImplementationDeclaration {
     /// Structural validation should be performed after modifying the
     /// collection.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
     /// Replaces the generic-parameter references.
     ///
     /// Returns the previous collection.
-    pub fn replace_generic_parameters(
+    pub const fn replace_generic_parameters(
         &mut self,
         generic_parameters: Vec<NodeId>,
     ) -> Vec<NodeId> {
-        core::mem::replace(
-            &mut self.generic_parameters,
-            generic_parameters,
-        )
+        core::mem::replace(&mut self.generic_parameters, generic_parameters)
     }
 
     /// Returns the number of generic parameters.
     #[inline]
     #[must_use]
-    pub fn generic_parameter_count(&self) -> usize {
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether the implementation is generic.
     #[inline]
     #[must_use]
-    pub fn is_generic(&self) -> bool {
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
@@ -811,7 +806,7 @@ impl ImplementationDeclaration {
     /// validates its actual meaning.
     #[inline]
     #[must_use]
-    pub fn trait_target(&self) -> Option<NodeId> {
+    pub const fn trait_target(&self) -> Option<NodeId> {
         self.trait_target
     }
 
@@ -820,45 +815,44 @@ impl ImplementationDeclaration {
     /// Returns the previous target.
     ///
     /// The declaration cannot directly reference itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImplementationDeclarationError`] in these cases: the trait target directly points to the implementation declaration itself.
     pub fn replace_trait_target(
         &mut self,
         trait_target: Option<NodeId>,
     ) -> Result<Option<NodeId>, ImplementationDeclarationError> {
         if let Some(target) = trait_target {
             if target == self.id() {
-                return Err(
-                    ImplementationDeclarationError::TraitTargetSelfReference {
-                        declaration: self.id(),
-                        referenced: target,
-                    },
-                );
+                return Err(ImplementationDeclarationError::TraitTargetSelfReference {
+                    declaration: self.id(),
+                    referenced: target,
+                });
             }
         }
 
-        Ok(core::mem::replace(
-            &mut self.trait_target,
-            trait_target,
-        ))
+        Ok(core::mem::replace(&mut self.trait_target, trait_target))
     }
 
     /// Returns `true` when this is an inherent implementation.
     #[inline]
     #[must_use]
-    pub fn is_inherent(&self) -> bool {
+    pub const fn is_inherent(&self) -> bool {
         self.trait_target.is_none()
     }
 
     /// Returns `true` when this is a trait implementation.
     #[inline]
     #[must_use]
-    pub fn is_trait_implementation(&self) -> bool {
+    pub const fn is_trait_implementation(&self) -> bool {
         self.trait_target.is_some()
     }
 
     /// Returns the canonical AST node representing the implemented/self type.
     #[inline]
     #[must_use]
-    pub fn self_type(&self) -> NodeId {
+    pub const fn self_type(&self) -> NodeId {
         self.self_type
     }
 
@@ -868,17 +862,19 @@ impl ImplementationDeclaration {
     ///
     /// The implementation declaration cannot directly use itself as its own
     /// self type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImplementationDeclarationError`] in these cases: the implementation's self-type reference points to the implementation declaration itself.
     pub fn replace_self_type(
         &mut self,
         self_type: NodeId,
     ) -> Result<NodeId, ImplementationDeclarationError> {
         if self_type == self.id() {
-            return Err(
-                ImplementationDeclarationError::SelfTypeSelfReference {
-                    declaration: self.id(),
-                    referenced: self_type,
-                },
-            );
+            return Err(ImplementationDeclarationError::SelfTypeSelfReference {
+                declaration: self.id(),
+                referenced: self_type,
+            });
         }
 
         Ok(core::mem::replace(&mut self.self_type, self_type))
@@ -896,31 +892,28 @@ impl ImplementationDeclaration {
     /// Structural validation should be performed after modifying the
     /// collection.
     #[inline]
-    pub fn constraints_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn constraints_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.constraints
     }
 
     /// Replaces the constraint references.
     ///
     /// Returns the previous collection.
-    pub fn replace_constraints(
-        &mut self,
-        constraints: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub const fn replace_constraints(&mut self, constraints: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.constraints, constraints)
     }
 
     /// Returns the number of constraints.
     #[inline]
     #[must_use]
-    pub fn constraint_count(&self) -> usize {
+    pub const fn constraint_count(&self) -> usize {
         self.constraints.len()
     }
 
     /// Returns whether this implementation has explicit constraints.
     #[inline]
     #[must_use]
-    pub fn is_constrained(&self) -> bool {
+    pub const fn is_constrained(&self) -> bool {
         !self.constraints.is_empty()
     }
 
@@ -936,28 +929,28 @@ impl ImplementationDeclaration {
     /// Structural validation should be performed after modifying the
     /// collection.
     #[inline]
-    pub fn members_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn members_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.members
     }
 
     /// Replaces the implementation members.
     ///
     /// Returns the previous collection.
-    pub fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
+    pub const fn replace_members(&mut self, members: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.members, members)
     }
 
     /// Returns the number of implementation members.
     #[inline]
     #[must_use]
-    pub fn member_count(&self) -> usize {
+    pub const fn member_count(&self) -> usize {
         self.members.len()
     }
 
     /// Returns whether the implementation contains no members.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.members.is_empty()
     }
 
@@ -981,35 +974,33 @@ impl ImplementationDeclaration {
     ///
     /// Consequently it cannot and should not verify that child IDs exist.
     /// That responsibility belongs to AST graph validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImplementationDeclarationError`] in these cases: the supplied AST node has the wrong core node kind; the implementation's self-type reference points to the implementation declaration itself; the trait target directly points to the implementation declaration itself; a generic parameter directly points to the implementation declaration itself; a constraint directly points to the implementation declaration itself; a member directly points to the implementation declaration itself.
     pub fn validate_local(&self) -> Result<(), ImplementationDeclarationError> {
         if self.node.kind().as_core() != Some(CoreNodeKind::Implementation) {
-            return Err(
-                ImplementationDeclarationError::InvalidNodeKind {
-                    expected: CoreNodeKind::Implementation,
-                    actual: self.node.kind().clone(),
-                },
-            );
+            return Err(ImplementationDeclarationError::InvalidNodeKind {
+                expected: CoreNodeKind::Implementation,
+                actual: self.node.kind().clone(),
+            });
         }
 
         let declaration_id = self.id();
 
         if self.self_type == declaration_id {
-            return Err(
-                ImplementationDeclarationError::SelfTypeSelfReference {
-                    declaration: declaration_id,
-                    referenced: self.self_type,
-                },
-            );
+            return Err(ImplementationDeclarationError::SelfTypeSelfReference {
+                declaration: declaration_id,
+                referenced: self.self_type,
+            });
         }
 
         if let Some(trait_target) = self.trait_target {
             if trait_target == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::TraitTargetSelfReference {
-                        declaration: declaration_id,
-                        referenced: trait_target,
-                    },
-                );
+                return Err(ImplementationDeclarationError::TraitTargetSelfReference {
+                    declaration: declaration_id,
+                    referenced: trait_target,
+                });
             }
         }
 
@@ -1026,23 +1017,19 @@ impl ImplementationDeclaration {
 
         for &constraint in &self.constraints {
             if constraint == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::ConstraintSelfReference {
-                        declaration: declaration_id,
-                        referenced: constraint,
-                    },
-                );
+                return Err(ImplementationDeclarationError::ConstraintSelfReference {
+                    declaration: declaration_id,
+                    referenced: constraint,
+                });
             }
         }
 
         for &member in &self.members {
             if member == declaration_id {
-                return Err(
-                    ImplementationDeclarationError::MemberSelfReference {
-                        declaration: declaration_id,
-                        referenced: member,
-                    },
-                );
+                return Err(ImplementationDeclarationError::MemberSelfReference {
+                    declaration: declaration_id,
+                    referenced: member,
+                });
             }
         }
 
@@ -1146,7 +1133,8 @@ impl ImplementationDeclaration {
     /// The description deliberately excludes metadata and complete child
     /// contents so diagnostics cannot accidentally expand arbitrarily large
     /// AST payloads.
-    pub fn diagnostic_summary(&self) -> ImplementationDiagnosticSummary {
+    #[must_use]
+    pub const fn diagnostic_summary(&self) -> ImplementationDiagnosticSummary {
         ImplementationDiagnosticSummary {
             id: self.id(),
             self_type: self.self_type,
@@ -1154,7 +1142,7 @@ impl ImplementationDeclaration {
             generic_parameter_count: self.generic_parameter_count(),
             constraint_count: self.constraint_count(),
             member_count: self.member_count(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 }
@@ -1198,14 +1186,13 @@ pub struct ImplementationDiagnosticSummary {
 
 impl fmt::Display for ImplementationDiagnosticSummary {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        if self.trait_target.is_some() {
+        if let Some(trait_target) = self.trait_target {
             write!(
                 formatter,
                 "implementation {}: trait target {}, self type {}, \
                  {} generic parameters, {} constraints, {} members at {}",
                 self.id,
-                self.trait_target
-                    .expect("trait target checked above"),
+                trait_target,
                 self.self_type,
                 self.generic_parameter_count,
                 self.constraint_count,
@@ -1427,16 +1414,7 @@ mod tests {
 
         assert_eq!(
             implementation.referenced_nodes(),
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6),
-                id(7),
-                id(8),
-                id(9),
-            ]
+            vec![id(2), id(3), id(4), id(5), id(6), id(7), id(8), id(9),]
         );
     }
 
@@ -1483,13 +1461,9 @@ mod tests {
 
     #[test]
     fn supports_large_reference_collections_without_language_level_limit() {
-        let generic_parameters: Vec<NodeId> = (2..=128)
-            .map(id)
-            .collect();
+        let generic_parameters: Vec<NodeId> = (2..=128).map(id).collect();
 
-        let members: Vec<NodeId> = (129..=256)
-            .map(id)
-            .collect();
+        let members: Vec<NodeId> = (129..=256).map(id).collect();
 
         let implementation = ImplementationDeclaration::new(
             id(1),

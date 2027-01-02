@@ -1,5 +1,3 @@
-
-```rust
 //! # Zamani Hybrid Computing — Canonical Errors
 //!
 //! Path: `src/hybrid/errors.rs`
@@ -501,10 +499,7 @@ impl HybridError {
     /// budget. This constructor does not establish a default or universal
     /// limit.
     #[must_use]
-    pub fn budget_exhausted(
-        budget_name: impl Into<String>,
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn budget_exhausted(budget_name: impl Into<String>, detail: impl Into<String>) -> Self {
         let budget_name = budget_name.into();
         let detail = detail.into();
 
@@ -637,10 +632,7 @@ mod tests {
             }
         }
 
-        assert_eq!(
-            HybridErrorCode::InvalidRepresentation.as_str(),
-            "HYB001"
-        );
+        assert_eq!(HybridErrorCode::InvalidRepresentation.as_str(), "HYB001");
         assert_eq!(
             HybridErrorCode::InternalInvariantViolation.as_str(),
             "HYB036"
@@ -752,4 +744,3 @@ mod tests {
         assert!(standard_error.to_string().contains("test failure"));
     }
 }
-```

@@ -129,10 +129,7 @@ use crate::zuir::version::DialectVersion;
 pub enum InterfaceError {
     /// A qualified name or declaration contains invalid data.
     #[error("invalid interface declaration `{name}`: {reason}")]
-    InvalidDeclaration {
-        name: String,
-        reason: String,
-    },
+    InvalidDeclaration { name: String, reason: String },
 
     /// An interface cannot require itself.
     #[error("interface `{0}` cannot require itself")]
@@ -143,18 +140,11 @@ pub enum InterfaceError {
     DuplicateRequirement(String),
 
     /// The provider implements a different interface from the required one.
-    #[error(
-        "interface mismatch: required `{required}`, provided `{provided}`"
-    )]
-    InterfaceMismatch {
-        required: String,
-        provided: String,
-    },
+    #[error("interface mismatch: required `{required}`, provided `{provided}`")]
+    InterfaceMismatch { required: String, provided: String },
 
     /// The provided interface version does not satisfy the requirement.
-    #[error(
-        "interface `{interface}` version {actual} does not satisfy {requirement}"
-    )]
+    #[error("interface `{interface}` version {actual} does not satisfy {requirement}")]
     VersionMismatch {
         interface: String,
         actual: DialectVersion,
@@ -223,7 +213,11 @@ impl InterfaceVersionRequirement {
     /// Dialect versions use numeric components, so all variants are
     /// structurally valid. Compatibility is evaluated when an actual
     /// provided version and policy are available.
-    pub fn validate(self) -> Result<(), InterfaceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), InterfaceError> {
         Ok(())
     }
 }
@@ -258,16 +252,19 @@ pub struct InterfaceRequirement {
 
 impl InterfaceRequirement {
     /// Construct a validated interface requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: a qualified name or declaration contains invalid data; or when `validate` fails.
     pub fn new(
         name: QualifiedName,
         version: InterfaceVersionRequirement,
     ) -> Result<Self, InterfaceError> {
-        name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        name.validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         version.validate()?;
 
@@ -276,7 +273,7 @@ impl InterfaceRequirement {
 
     /// Return the required interface's qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -287,30 +284,38 @@ impl InterfaceRequirement {
     }
 
     /// Validate the requirement, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: a qualified name or declaration contains invalid data; or when `validate` fails.
     pub fn validate(&self) -> Result<(), InterfaceError> {
-        self.name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        self.name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         self.version.validate()
     }
 
     /// Check the provided name and version against this requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: a qualified name or declaration contains invalid data; the provider implements a different interface from the required one; the provided interface version does not satisfy the requirement; or when `validate` fails.
     pub fn check(
         &self,
         provided_name: &QualifiedName,
         provided_version: DialectVersion,
     ) -> Result<(), InterfaceError> {
         self.validate()?;
-        provided_name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        provided_name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: provided_name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if &self.name != provided_name {
             return Err(InterfaceError::InterfaceMismatch {
@@ -350,16 +355,16 @@ pub struct InterfaceDefinition {
 
 impl InterfaceDefinition {
     /// Construct an interface definition.
-    pub fn new(
-        name: QualifiedName,
-        version: DialectVersion,
-    ) -> Result<Self, InterfaceError> {
-        name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: a qualified name or declaration contains invalid data; or when `validate` fails.
+    pub fn new(name: QualifiedName, version: DialectVersion) -> Result<Self, InterfaceError> {
+        name.validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Self {
             name,
@@ -378,7 +383,7 @@ impl InterfaceDefinition {
 
     /// Return the interface's qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -412,6 +417,10 @@ impl InterfaceDefinition {
     /// Duplicate requirements are rejected rather than silently replaced.
     /// A dependency cycle spanning multiple definitions must be detected by
     /// the registry or a higher-level interface-graph validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: an interface cannot require itself; an interface requirement was already declared; or when `validate` fails.
     pub fn require_interface(
         &mut self,
         requirement: InterfaceRequirement,
@@ -439,13 +448,17 @@ impl InterfaceDefinition {
     ///
     /// This method does not resolve dependencies against a registry or prove
     /// that the required interfaces are installed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] in these cases: a qualified name or declaration contains invalid data; an interface cannot require itself; or when `validate` fails.
     pub fn validate(&self) -> Result<(), InterfaceError> {
-        self.name.validate().map_err(|error| {
-            InterfaceError::InvalidDeclaration {
+        self.name
+            .validate()
+            .map_err(|error| InterfaceError::InvalidDeclaration {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if let Some(description) = &self.description {
             if description.trim().is_empty() {
@@ -457,12 +470,11 @@ impl InterfaceDefinition {
         }
 
         for (name, version) in &self.required_interfaces {
-            name.validate().map_err(|error| {
-                InterfaceError::InvalidDeclaration {
+            name.validate()
+                .map_err(|error| InterfaceError::InvalidDeclaration {
                     name: name.canonical_string(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
 
             version.validate()?;
 
@@ -505,6 +517,10 @@ pub trait ImplementsInterface: Send + Sync {
     fn implementation_name(&self) -> &QualifiedName;
 
     /// Validate implementation-specific invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InterfaceError`] when validation finds a violated invariant.
     fn validate_interface_contract(&self) -> Result<(), InterfaceError>;
 }
 
@@ -513,6 +529,10 @@ pub trait ImplementsInterface: Send + Sync {
 /// This checks identity, version, and implementation-local invariants.
 /// It does not establish trust for externally loaded code, prove that a
 /// target supports the interface, or verify whole-program semantics.
+///
+/// # Errors
+///
+/// Returns an [`InterfaceError`] in these cases: the implementation failed its own contract validation; or when `check` or `validate` fails.
 pub fn validate_implementation<I: ImplementsInterface + ?Sized>(
     requirement: &InterfaceRequirement,
     implementation: &I,
@@ -556,10 +576,9 @@ mod tests {
 
     #[test]
     fn constructs_and_validates_interface_definition() {
-        let definition =
-            InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
-                .expect("definition should be valid")
-                .with_description("Declares an operation with no observable effects.");
+        let definition = InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
+            .expect("definition should be valid")
+            .with_description("Declares an operation with no observable effects.");
 
         assert_eq!(definition.name().canonical_string(), "core::Pure");
         assert_eq!(definition.version(), version(1, 0, 0));
@@ -624,9 +643,8 @@ mod tests {
 
     #[test]
     fn rejects_self_requirements() {
-        let mut definition =
-            InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
-                .expect("definition should be valid");
+        let mut definition = InterfaceDefinition::new(qname("core::Pure"), version(1, 0, 0))
+            .expect("definition should be valid");
 
         let requirement = InterfaceRequirement::new(
             qname("core::Pure"),

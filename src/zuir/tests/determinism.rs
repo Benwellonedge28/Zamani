@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -96,26 +95,14 @@ use std::io::{self, Write};
 use serde_json::{Map, Value};
 
 use crate::zuir::fingerprint::stable_hash::{
-    fingerprint,
-    Fingerprint,
-    FingerprintError,
-    StableHashBuilder,
+    fingerprint, Fingerprint, FingerprintError, StableHashBuilder,
 };
-use crate::zuir::pass::contracts::{
-    PassDescriptor,
-    PassErrorKind,
-    PassId,
-    PassVersion,
-};
+use crate::zuir::pass::contracts::{PassDescriptor, PassErrorKind, PassId, PassVersion};
 use crate::zuir::pass::determinism::{
-    assess_pipeline_determinism,
-    validate_pass_determinism,
-    DeterminismPolicy,
+    assess_pipeline_determinism, validate_pass_determinism, DeterminismPolicy,
 };
 use crate::zuir::serialization::canonical::{
-    write_canonical_json,
-    CanonicalError,
-    CanonicalOptions,
+    write_canonical_json, CanonicalError, CanonicalOptions,
 };
 
 /// Construct a JSON object by inserting members in the caller's order.
@@ -137,11 +124,7 @@ fn object_from_entries(entries: &[(&str, Value)]) -> Value {
 fn canonical_bytes(value: &Value) -> Result<Vec<u8>, CanonicalError> {
     let mut output = Vec::new();
 
-    write_canonical_json(
-        value,
-        &mut output,
-        CanonicalOptions::unbounded(),
-    )?;
+    write_canonical_json(value, &mut output, CanonicalOptions::unbounded())?;
 
     Ok(output)
 }
@@ -150,12 +133,8 @@ fn canonical_bytes(value: &Value) -> Result<Vec<u8>, CanonicalError> {
 ///
 /// All descriptors use the real pass-contract constructor and validation
 /// rules; no production pass metadata is duplicated.
-fn pass_descriptor(
-    qualified_id: &str,
-    deterministic: bool,
-) -> PassDescriptor {
-    let id = PassId::new(qualified_id)
-        .expect("test fixture must use a valid qualified pass ID");
+fn pass_descriptor(qualified_id: &str, deterministic: bool) -> PassDescriptor {
+    let id = PassId::new(qualified_id).expect("test fixture must use a valid qualified pass ID");
 
     let mut descriptor = PassDescriptor::new(
         id,
@@ -197,15 +176,12 @@ fn canonical_serialization_is_repeatable() {
         "verified": true
     });
 
-    let first = canonical_bytes(&value)
-        .expect("first canonical serialization must succeed");
+    let first = canonical_bytes(&value).expect("first canonical serialization must succeed");
 
-    let second = canonical_bytes(&value)
-        .expect("second canonical serialization must succeed");
+    let second = canonical_bytes(&value).expect("second canonical serialization must succeed");
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "identical values and options must produce identical bytes"
     );
 }
@@ -255,11 +231,9 @@ fn canonical_serialization_emits_compact_json() {
         "b": [true, false, null]
     });
 
-    let bytes = canonical_bytes(&value)
-        .expect("compact canonical serialization must succeed");
+    let bytes = canonical_bytes(&value).expect("compact canonical serialization must succeed");
 
-    let text = std::str::from_utf8(&bytes)
-        .expect("canonical JSON must be valid UTF-8");
+    let text = std::str::from_utf8(&bytes).expect("canonical JSON must be valid UTF-8");
 
     assert_eq!(text, r#"{"a":1,"b":[true,false,null]}"#);
     assert!(
@@ -272,19 +246,17 @@ fn canonical_serialization_emits_compact_json() {
 fn canonical_serialization_escapes_control_characters_and_quotes() {
     let value = Value::String("quote=\" slash=\\ newline=\n tab=\t".into());
 
-    let bytes = canonical_bytes(&value)
-        .expect("escaped string must serialize");
+    let bytes = canonical_bytes(&value).expect("escaped string must serialize");
 
-    let decoded: Value = serde_json::from_slice(&bytes)
-        .expect("canonical output must remain valid JSON");
+    let decoded: Value =
+        serde_json::from_slice(&bytes).expect("canonical output must remain valid JSON");
 
     assert_eq!(
         decoded, value,
         "JSON escaping must preserve the original string value"
     );
 
-    let text = std::str::from_utf8(&bytes)
-        .expect("serialized string must be valid UTF-8");
+    let text = std::str::from_utf8(&bytes).expect("serialized string must be valid UTF-8");
 
     assert!(
         text.contains("\\\""),
@@ -294,14 +266,8 @@ fn canonical_serialization_escapes_control_characters_and_quotes() {
         text.contains("\\\\"),
         "embedded backslashes must be escaped"
     );
-    assert!(
-        text.contains("\\n"),
-        "newline characters must be escaped"
-    );
-    assert!(
-        text.contains("\\t"),
-        "tab characters must be escaped"
-    );
+    assert!(text.contains("\\n"), "newline characters must be escaped");
+    assert!(text.contains("\\t"), "tab characters must be escaped");
 }
 
 #[test]
@@ -310,11 +276,9 @@ fn canonical_serialization_preserves_non_ascii_unicode() {
         "unicode": "Zamani — квантовый — 量子 — 🌍"
     });
 
-    let bytes = canonical_bytes(&value)
-        .expect("Unicode content must serialize");
+    let bytes = canonical_bytes(&value).expect("Unicode content must serialize");
 
-    let decoded: Value = serde_json::from_slice(&bytes)
-        .expect("Unicode output must be valid JSON");
+    let decoded: Value = serde_json::from_slice(&bytes).expect("Unicode output must be valid JSON");
 
     assert_eq!(decoded, value);
     assert!(
@@ -340,8 +304,7 @@ fn canonical_serialization_reports_output_budget_exhaustion() {
     let result = write_canonical_json(
         &value,
         &mut output,
-        CanonicalOptions::unbounded()
-            .with_max_output_bytes(Some(4)),
+        CanonicalOptions::unbounded().with_max_output_bytes(Some(4)),
     );
 
     assert!(
@@ -362,15 +325,11 @@ fn canonical_serialization_reports_node_budget_exhaustion() {
     let result = write_canonical_json(
         &value,
         &mut output,
-        CanonicalOptions::unbounded()
-            .with_max_nodes(Some(2)),
+        CanonicalOptions::unbounded().with_max_nodes(Some(2)),
     );
 
     assert!(
-        matches!(
-            result,
-            Err(CanonicalError::NodeLimitExceeded { limit: 2 })
-        ),
+        matches!(result, Err(CanonicalError::NodeLimitExceeded { limit: 2 })),
         "the node budget must be enforced explicitly"
     );
 }
@@ -390,8 +349,7 @@ fn canonical_serialization_reports_depth_budget_exhaustion() {
     let result = write_canonical_json(
         &value,
         &mut output,
-        CanonicalOptions::unbounded()
-            .with_max_depth(Some(1)),
+        CanonicalOptions::unbounded().with_max_depth(Some(1)),
     );
 
     assert!(
@@ -422,11 +380,7 @@ fn canonical_serialization_reports_writer_failures() {
 
     let value = serde_json::json!({"value": 1});
 
-    let result = write_canonical_json(
-        &value,
-        &mut FailingWriter,
-        CanonicalOptions::unbounded(),
-    );
+    let result = write_canonical_json(&value, &mut FailingWriter, CanonicalOptions::unbounded());
 
     assert!(
         matches!(result, Err(CanonicalError::Io(_))),
@@ -443,12 +397,8 @@ fn canonical_report_matches_successful_output() {
 
     let mut output = Vec::new();
 
-    let report = write_canonical_json(
-        &value,
-        &mut output,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical rendering must succeed");
+    let report = write_canonical_json(&value, &mut output, CanonicalOptions::unbounded())
+        .expect("canonical rendering must succeed");
 
     assert_eq!(
         report.output_bytes,
@@ -475,11 +425,11 @@ fn canonical_report_matches_successful_output() {
 fn stable_fingerprint_is_repeatable() {
     let value = "canonical ZUIR semantic content";
 
-    let first = fingerprint("zuir.program.semantic", value)
-        .expect("first fingerprint must succeed");
+    let first =
+        fingerprint("zuir.program.semantic", value).expect("first fingerprint must succeed");
 
-    let second = fingerprint("zuir.program.semantic", value)
-        .expect("second fingerprint must succeed");
+    let second =
+        fingerprint("zuir.program.semantic", value).expect("second fingerprint must succeed");
 
     assert_eq!(
         first, second,
@@ -491,11 +441,10 @@ fn stable_fingerprint_is_repeatable() {
 fn stable_fingerprint_changes_when_domain_changes() {
     let value = "same payload";
 
-    let semantic = fingerprint("zuir.program.semantic", value)
-        .expect("semantic fingerprint must succeed");
+    let semantic =
+        fingerprint("zuir.program.semantic", value).expect("semantic fingerprint must succeed");
 
-    let cache = fingerprint("zuir.cache.codegen", value)
-        .expect("cache fingerprint must succeed");
+    let cache = fingerprint("zuir.cache.codegen", value).expect("cache fingerprint must succeed");
 
     assert_ne!(
         semantic, cache,
@@ -505,17 +454,11 @@ fn stable_fingerprint_changes_when_domain_changes() {
 
 #[test]
 fn stable_fingerprint_changes_when_field_value_changes() {
-    let first = digest_with_fields(
-        "zuir.operation.semantic",
-        &[("operation", "compute")],
-    )
-    .expect("first fingerprint must succeed");
+    let first = digest_with_fields("zuir.operation.semantic", &[("operation", "compute")])
+        .expect("first fingerprint must succeed");
 
-    let second = digest_with_fields(
-        "zuir.operation.semantic",
-        &[("operation", "measure")],
-    )
-    .expect("second fingerprint must succeed");
+    let second = digest_with_fields("zuir.operation.semantic", &[("operation", "measure")])
+        .expect("second fingerprint must succeed");
 
     assert_ne!(
         first, second,
@@ -545,17 +488,11 @@ fn stable_fingerprint_changes_when_field_order_changes() {
 
 #[test]
 fn stable_fingerprint_distinguishes_concatenation_ambiguities() {
-    let first = digest_with_fields(
-        "zuir.test.framing",
-        &[("left", "ab"), ("right", "c")],
-    )
-    .expect("first framed fingerprint must succeed");
+    let first = digest_with_fields("zuir.test.framing", &[("left", "ab"), ("right", "c")])
+        .expect("first framed fingerprint must succeed");
 
-    let second = digest_with_fields(
-        "zuir.test.framing",
-        &[("left", "a"), ("right", "bc")],
-    )
-    .expect("second framed fingerprint must succeed");
+    let second = digest_with_fields("zuir.test.framing", &[("left", "a"), ("right", "bc")])
+        .expect("second framed fingerprint must succeed");
 
     assert_ne!(
         first, second,
@@ -585,8 +522,8 @@ fn stable_fingerprint_rejects_control_characters_in_domain() {
 
 #[test]
 fn stable_fingerprint_rejects_empty_field_names() {
-    let mut builder = StableHashBuilder::new("zuir.test.fields")
-        .expect("valid domain must be accepted");
+    let mut builder =
+        StableHashBuilder::new("zuir.test.fields").expect("valid domain must be accepted");
 
     let result = builder.field_str("", "value");
 
@@ -598,19 +535,17 @@ fn stable_fingerprint_rejects_empty_field_names() {
 
 #[test]
 fn stable_fingerprint_uses_fixed_size_digest_representation() {
-    let digest = fingerprint(
-        "zuir.program.semantic",
-        "portable computation",
-    )
-    .expect("fingerprint must succeed");
+    let digest = fingerprint("zuir.program.semantic", "portable computation")
+        .expect("fingerprint must succeed");
 
     assert_eq!(digest.as_bytes().len(), 32);
     assert_eq!(digest.to_hex().len(), 64);
     assert_eq!(digest.to_string().len(), 64);
     assert!(
-        digest.to_hex().bytes().all(|byte| {
-            byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
-        }),
+        digest
+            .to_hex()
+            .bytes()
+            .all(|byte| { byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte) }),
         "hexadecimal fingerprints must use lowercase hexadecimal"
     );
 }
@@ -631,11 +566,11 @@ fn ordered_string_maps_have_repeatable_fingerprints() {
     .into_iter()
     .collect();
 
-    let first_digest = fingerprint("zuir.test.map", &first)
-        .expect("first map fingerprint must succeed");
+    let first_digest =
+        fingerprint("zuir.test.map", &first).expect("first map fingerprint must succeed");
 
-    let second_digest = fingerprint("zuir.test.map", &second)
-        .expect("second map fingerprint must succeed");
+    let second_digest =
+        fingerprint("zuir.test.map", &second).expect("second map fingerprint must succeed");
 
     assert_eq!(
         first_digest, second_digest,
@@ -656,13 +591,7 @@ fn default_policy_allows_nondeterministic_passes() {
 
     let pass = pass_descriptor("core.example", false);
 
-    assert!(
-        validate_pass_determinism(
-            &pass,
-            DeterminismPolicy::AllowNondeterministic
-        )
-        .is_ok()
-    );
+    assert!(validate_pass_determinism(&pass, DeterminismPolicy::AllowNondeterministic).is_ok());
 }
 
 #[test]
@@ -670,11 +599,7 @@ fn strict_policy_accepts_a_deterministic_pass() {
     let pass = pass_descriptor("core.canonicalize", true);
 
     assert!(
-        validate_pass_determinism(
-            &pass,
-            DeterminismPolicy::RequireDeclaredDeterminism
-        )
-        .is_ok()
+        validate_pass_determinism(&pass, DeterminismPolicy::RequireDeclaredDeterminism).is_ok()
     );
 }
 
@@ -682,19 +607,12 @@ fn strict_policy_accepts_a_deterministic_pass() {
 fn strict_policy_rejects_a_nondeterministic_pass() {
     let pass = pass_descriptor("experimental.parallel_search", false);
 
-    let result = validate_pass_determinism(
-        &pass,
-        DeterminismPolicy::RequireDeclaredDeterminism,
-    );
+    let result = validate_pass_determinism(&pass, DeterminismPolicy::RequireDeclaredDeterminism);
 
-    let error = result.expect_err(
-        "strict determinism policy must reject a pass that disclaims determinism"
-    );
+    let error = result
+        .expect_err("strict determinism policy must reject a pass that disclaims determinism");
 
-    assert_eq!(
-        error.kind,
-        PassErrorKind::NondeterministicPassRejected
-    );
+    assert_eq!(error.kind, PassErrorKind::NondeterministicPassRejected);
     assert_eq!(
         error.pass.as_ref().map(PassId::as_str),
         Some("experimental.parallel_search")
@@ -738,14 +656,10 @@ fn strict_pipeline_assessment_rejects_first_nondeterministic_pass() {
         DeterminismPolicy::RequireDeclaredDeterminism,
     );
 
-    let error = result.expect_err(
-        "strict assessment must reject a pipeline containing a nondeterministic pass"
-    );
+    let error = result
+        .expect_err("strict assessment must reject a pipeline containing a nondeterministic pass");
 
-    assert_eq!(
-        error.kind,
-        PassErrorKind::NondeterministicPassRejected
-    );
+    assert_eq!(error.kind, PassErrorKind::NondeterministicPassRejected);
 
     assert_eq!(
         error.pass.as_ref().map(PassId::as_str),
@@ -772,11 +686,8 @@ fn pass_determinism_validation_does_not_mutate_the_descriptor() {
     let pass = pass_descriptor("core.canonicalize", true);
     let before = pass.clone();
 
-    validate_pass_determinism(
-        &pass,
-        DeterminismPolicy::RequireDeclaredDeterminism,
-    )
-    .expect("deterministic descriptor must pass");
+    validate_pass_determinism(&pass, DeterminismPolicy::RequireDeclaredDeterminism)
+        .expect("deterministic descriptor must pass");
 
     assert_eq!(
         pass, before,
@@ -790,11 +701,9 @@ fn pipeline_assessment_does_not_reorder_descriptors() {
     let b = pass_descriptor("core.beta", true);
     let c = pass_descriptor("core.gamma", true);
 
-    let assessment = assess_pipeline_determinism(
-        [&c, &a, &b],
-        DeterminismPolicy::AllowNondeterministic,
-    )
-    .expect("assessment must succeed");
+    let assessment =
+        assess_pipeline_determinism([&c, &a, &b], DeterminismPolicy::AllowNondeterministic)
+            .expect("assessment must succeed");
 
     assert_eq!(assessment.pass_count, 3);
     assert!(
@@ -824,25 +733,17 @@ fn canonical_bytes_can_be_fingerprinted_repeatably() {
         }
     });
 
-    let first_bytes = canonical_bytes(&value)
-        .expect("first serialization must succeed");
+    let first_bytes = canonical_bytes(&value).expect("first serialization must succeed");
 
-    let second_bytes = canonical_bytes(&value)
-        .expect("second serialization must succeed");
+    let second_bytes = canonical_bytes(&value).expect("second serialization must succeed");
 
     assert_eq!(first_bytes, second_bytes);
 
-    let first = fingerprint(
-        "zuir.test.canonical-artifact",
-        first_bytes.as_slice(),
-    )
-    .expect("first artifact fingerprint must succeed");
+    let first = fingerprint("zuir.test.canonical-artifact", first_bytes.as_slice())
+        .expect("first artifact fingerprint must succeed");
 
-    let second = fingerprint(
-        "zuir.test.canonical-artifact",
-        second_bytes.as_slice(),
-    )
-    .expect("second artifact fingerprint must succeed");
+    let second = fingerprint("zuir.test.canonical-artifact", second_bytes.as_slice())
+        .expect("second artifact fingerprint must succeed");
 
     assert_eq!(
         first, second,
@@ -862,23 +763,15 @@ fn canonical_artifact_fingerprint_changes_when_semantic_payload_changes() {
         "operation": "measure"
     });
 
-    let first_bytes = canonical_bytes(&first)
-        .expect("first artifact must serialize");
+    let first_bytes = canonical_bytes(&first).expect("first artifact must serialize");
 
-    let second_bytes = canonical_bytes(&second)
-        .expect("second artifact must serialize");
+    let second_bytes = canonical_bytes(&second).expect("second artifact must serialize");
 
-    let first_digest = fingerprint(
-        "zuir.test.canonical-artifact",
-        first_bytes.as_slice(),
-    )
-    .expect("first artifact fingerprint must succeed");
+    let first_digest = fingerprint("zuir.test.canonical-artifact", first_bytes.as_slice())
+        .expect("first artifact fingerprint must succeed");
 
-    let second_digest = fingerprint(
-        "zuir.test.canonical-artifact",
-        second_bytes.as_slice(),
-    )
-    .expect("second artifact fingerprint must succeed");
+    let second_digest = fingerprint("zuir.test.canonical-artifact", second_bytes.as_slice())
+        .expect("second artifact fingerprint must succeed");
 
     assert_ne!(
         first_digest, second_digest,

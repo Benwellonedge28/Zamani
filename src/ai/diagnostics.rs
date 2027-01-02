@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -141,14 +140,8 @@ use std::fmt;
 use crate::frontend::ast::node::source::span::Span;
 
 use crate::frontend::semantic::diagnostics::{
-    Diagnostic,
-    DiagnosticCategory,
-    DiagnosticCode,
-    DiagnosticPhase,
-    DiagnosticSeverity,
-    DiagnosticValue,
-    FixIt,
-    RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticPhase, DiagnosticSeverity,
+    DiagnosticValue, FixIt, RecoveryClassification,
 };
 
 /// Canonical diagnostic representation used by the AI subsystem.
@@ -213,9 +206,7 @@ impl AiDiagnosticCode {
     ///
     /// The spelling is preserved exactly. No normalization or truncation
     /// occurs.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, AiDiagnosticCodeError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, AiDiagnosticCodeError> {
         let value = value.into();
 
         let condition = value
@@ -228,23 +219,16 @@ impl AiDiagnosticCode {
 
         let mut bytes = condition.bytes();
 
-        let first = bytes
-            .next()
-            .ok_or(AiDiagnosticCodeError::EmptyCondition)?;
+        let first = bytes.next().ok_or(AiDiagnosticCodeError::EmptyCondition)?;
 
         if !first.is_ascii_uppercase() {
             return Err(AiDiagnosticCodeError::InvalidConditionStart);
         }
 
         for byte in bytes {
-            if !(byte.is_ascii_uppercase()
-                || byte.is_ascii_digit()
-                || byte == b'_'
-                || byte == b'-')
+            if !(byte.is_ascii_uppercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-')
             {
-                return Err(
-                    AiDiagnosticCodeError::InvalidCharacter(byte)
-                );
+                return Err(AiDiagnosticCodeError::InvalidCharacter(byte));
             }
         }
 
@@ -259,10 +243,7 @@ impl AiDiagnosticCode {
 }
 
 impl fmt::Display for AiDiagnosticCode {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -284,34 +265,21 @@ pub enum AiDiagnosticCodeError {
 }
 
 impl fmt::Display for AiDiagnosticCodeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPrefix => {
-                formatter.write_str(
-                    "AI diagnostic code must begin with ZMN-AI-"
-                )
+                formatter.write_str("AI diagnostic code must begin with ZMN-AI-")
             }
 
             Self::EmptyCondition => {
-                formatter.write_str(
-                    "AI diagnostic code must contain a condition"
-                )
+                formatter.write_str("AI diagnostic code must contain a condition")
             }
 
-            Self::InvalidConditionStart => {
-                formatter.write_str(
-                    "AI diagnostic condition must begin with an uppercase ASCII letter"
-                )
-            }
+            Self::InvalidConditionStart => formatter
+                .write_str("AI diagnostic condition must begin with an uppercase ASCII letter"),
 
             Self::InvalidCharacter(byte) => {
-                write!(
-                    formatter,
-                    "invalid byte in AI diagnostic code: {byte:#04x}"
-                )
+                write!(formatter, "invalid byte in AI diagnostic code: {byte:#04x}")
             }
         }
     }
@@ -403,31 +371,18 @@ pub enum AiEntityReferenceError {
 }
 
 impl fmt::Display for AiEntityReferenceError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyKind => {
-                formatter.write_str("AI entity kind must not be empty")
-            }
+            Self::EmptyKind => formatter.write_str("AI entity kind must not be empty"),
 
             Self::InvalidKind => {
-                formatter.write_str(
-                    "AI entity kind contains invalid control characters"
-                )
+                formatter.write_str("AI entity kind contains invalid control characters")
             }
 
-            Self::EmptyIdentity => {
-                formatter.write_str(
-                    "AI entity identity must not be empty"
-                )
-            }
+            Self::EmptyIdentity => formatter.write_str("AI entity identity must not be empty"),
 
             Self::InvalidIdentity => {
-                formatter.write_str(
-                    "AI entity identity contains invalid control characters"
-                )
+                formatter.write_str("AI entity identity contains invalid control characters")
             }
         }
     }
@@ -566,11 +521,7 @@ pub struct AiRelatedLocation {
 impl AiRelatedLocation {
     /// Construct a related source location.
     #[must_use]
-    pub fn new(
-        role: AiRelatedLocationRole,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(role: AiRelatedLocationRole, span: Span, message: impl Into<String>) -> Self {
         Self {
             role,
             span,
@@ -620,45 +571,28 @@ pub enum AiDiagnosticBuildError {
 }
 
 impl fmt::Display for AiDiagnosticBuildError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyMessage => {
-                formatter.write_str(
-                    "AI diagnostic message must not be empty"
-                )
-            }
+            Self::EmptyMessage => formatter.write_str("AI diagnostic message must not be empty"),
 
             Self::EmptyRelatedLocationMessage => {
-                formatter.write_str(
-                    "AI related location must have an explanatory message"
-                )
+                formatter.write_str("AI related location must have an explanatory message")
             }
 
             Self::InvalidModelReference => {
-                formatter.write_str(
-                    "AI model reference must identify a model"
-                )
+                formatter.write_str("AI model reference must identify a model")
             }
 
             Self::InvalidOperationReference => {
-                formatter.write_str(
-                    "AI operation reference must identify an operation"
-                )
+                formatter.write_str("AI operation reference must identify an operation")
             }
 
             Self::InvalidMachineDataKey => {
-                formatter.write_str(
-                    "AI machine-data key is empty, invalid or reserved"
-                )
+                formatter.write_str("AI machine-data key is empty, invalid or reserved")
             }
 
             Self::EmptyProvenance => {
-                formatter.write_str(
-                    "AI diagnostic provenance must not be empty"
-                )
+                formatter.write_str("AI diagnostic provenance must not be empty")
             }
         }
     }
@@ -762,30 +696,21 @@ impl AiDiagnosticBuilder {
 
     /// Set the diagnostic origin.
     #[must_use]
-    pub fn with_origin(
-        mut self,
-        origin: AiDiagnosticOrigin,
-    ) -> Self {
+    pub fn with_origin(mut self, origin: AiDiagnosticOrigin) -> Self {
         self.origin = origin;
         self
     }
 
     /// Set diagnostic applicability.
     #[must_use]
-    pub fn with_applicability(
-        mut self,
-        applicability: AiDiagnosticApplicability,
-    ) -> Self {
+    pub fn with_applicability(mut self, applicability: AiDiagnosticApplicability) -> Self {
         self.applicability = applicability;
         self
     }
 
     /// Attach an AI entity reference.
     #[must_use]
-    pub fn with_entity(
-        mut self,
-        entity: AiEntityReference,
-    ) -> Self {
+    pub fn with_entity(mut self, entity: AiEntityReference) -> Self {
         self.entity = Some(entity);
         self
     }
@@ -793,14 +718,9 @@ impl AiDiagnosticBuilder {
     /// Attach the model associated with the diagnostic.
     ///
     /// The supplied reference must have the entity kind `model`.
-    pub fn with_model(
-        mut self,
-        model: AiEntityReference,
-    ) -> Result<Self, AiDiagnosticBuildError> {
+    pub fn with_model(mut self, model: AiEntityReference) -> Result<Self, AiDiagnosticBuildError> {
         if model.kind() != "model" {
-            return Err(
-                AiDiagnosticBuildError::InvalidModelReference
-            );
+            return Err(AiDiagnosticBuildError::InvalidModelReference);
         }
 
         self.model = Some(model);
@@ -815,9 +735,7 @@ impl AiDiagnosticBuilder {
         operation: AiEntityReference,
     ) -> Result<Self, AiDiagnosticBuildError> {
         if operation.kind() != "operation" {
-            return Err(
-                AiDiagnosticBuildError::InvalidOperationReference
-            );
+            return Err(AiDiagnosticBuildError::InvalidOperationReference);
         }
 
         self.operation = Some(operation);
@@ -828,30 +746,21 @@ impl AiDiagnosticBuilder {
     ///
     /// Related locations retain insertion order.
     #[must_use]
-    pub fn with_related_location(
-        mut self,
-        location: AiRelatedLocation,
-    ) -> Self {
+    pub fn with_related_location(mut self, location: AiRelatedLocation) -> Self {
         self.related_locations.push(location);
         self
     }
 
     /// Append an explanatory note.
     #[must_use]
-    pub fn with_note(
-        mut self,
-        note: impl Into<String>,
-    ) -> Self {
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
         self.notes.push(note.into());
         self
     }
 
     /// Attach remediation guidance.
     #[must_use]
-    pub fn with_help(
-        mut self,
-        help: impl Into<String>,
-    ) -> Self {
+    pub fn with_help(mut self, help: impl Into<String>) -> Self {
         self.help = Some(help.into());
         self
     }
@@ -887,9 +796,7 @@ impl AiDiagnosticBuilder {
     ) -> Result<Self, AiDiagnosticBuildError> {
         let provenance = provenance.into();
 
-        if provenance.trim().is_empty()
-            || provenance.chars().any(char::is_control)
-        {
+        if provenance.trim().is_empty() || provenance.chars().any(char::is_control) {
             return Err(AiDiagnosticBuildError::EmptyProvenance);
         }
 
@@ -899,20 +806,14 @@ impl AiDiagnosticBuilder {
 
     /// Add a related diagnostic code to the causal chain.
     #[must_use]
-    pub fn with_cause(
-        mut self,
-        cause: AiDiagnosticCode,
-    ) -> Self {
+    pub fn with_cause(mut self, cause: AiDiagnosticCode) -> Self {
         self.causes.push(cause);
         self
     }
 
     /// Set the producer's recovery assessment.
     #[must_use]
-    pub fn with_recovery(
-        mut self,
-        recovery: RecoveryClassification,
-    ) -> Self {
+    pub fn with_recovery(mut self, recovery: RecoveryClassification) -> Self {
         self.recovery = recovery;
         self
     }
@@ -928,13 +829,8 @@ impl AiDiagnosticBuilder {
     ) -> Result<Self, AiDiagnosticBuildError> {
         let key = key.into();
 
-        if key.trim().is_empty()
-            || key.chars().any(char::is_control)
-            || key.starts_with("ai.")
-        {
-            return Err(
-                AiDiagnosticBuildError::InvalidMachineDataKey
-            );
+        if key.trim().is_empty() || key.chars().any(char::is_control) || key.starts_with("ai.") {
+            return Err(AiDiagnosticBuildError::InvalidMachineDataKey);
         }
 
         self.machine_data.insert(key, value);
@@ -947,19 +843,17 @@ impl AiDiagnosticBuilder {
     /// The resulting object is the repository's existing Diagnostic type.
     ///
     /// AI metadata is preserved through namespaced structured fields.
-    pub fn build(
-        self,
-    ) -> Result<AiDiagnostic, AiDiagnosticBuildError> {
+    pub fn build(self) -> Result<AiDiagnostic, AiDiagnosticBuildError> {
         if self.message.trim().is_empty() {
             return Err(AiDiagnosticBuildError::EmptyMessage);
         }
 
-        if self.related_locations.iter().any(
-            |location| location.message().trim().is_empty()
-        ) {
-            return Err(
-                AiDiagnosticBuildError::EmptyRelatedLocationMessage
-            );
+        if self
+            .related_locations
+            .iter()
+            .any(|location| location.message().trim().is_empty())
+        {
+            return Err(AiDiagnosticBuildError::EmptyRelatedLocationMessage);
         }
 
         let mut diagnostic = Diagnostic::new(
@@ -974,103 +868,58 @@ impl AiDiagnosticBuilder {
         .with_metadata("ai.domain", "AI")
         .with_metadata("ai.code_namespace", AI_DIAGNOSTIC_PREFIX)
         .with_metadata("ai.origin", self.origin.as_str())
-        .with_metadata(
-            "ai.applicability",
-            self.applicability.as_str(),
-        );
+        .with_metadata("ai.applicability", self.applicability.as_str());
 
         // Preserve the AI entity identity.
         if let Some(entity) = &self.entity {
             diagnostic = diagnostic
-                .with_metadata(
-                    "ai.entity.kind",
-                    entity.kind().to_owned(),
-                )
-                .with_metadata(
-                    "ai.entity.identity",
-                    entity.identity().to_owned(),
-                );
+                .with_metadata("ai.entity.kind", entity.kind().to_owned())
+                .with_metadata("ai.entity.identity", entity.identity().to_owned());
         }
 
         // Preserve model identity independently of display text.
         if let Some(model) = &self.model {
             diagnostic = diagnostic
-                .with_metadata(
-                    "ai.model.kind",
-                    model.kind().to_owned(),
-                )
-                .with_metadata(
-                    "ai.model.identity",
-                    model.identity().to_owned(),
-                );
+                .with_metadata("ai.model.kind", model.kind().to_owned())
+                .with_metadata("ai.model.identity", model.identity().to_owned());
         }
 
         // Preserve operation identity independently of display text.
         if let Some(operation) = &self.operation {
             diagnostic = diagnostic
-                .with_metadata(
-                    "ai.operation.kind",
-                    operation.kind().to_owned(),
-                )
-                .with_metadata(
-                    "ai.operation.identity",
-                    operation.identity().to_owned(),
-                );
+                .with_metadata("ai.operation.kind", operation.kind().to_owned())
+                .with_metadata("ai.operation.identity", operation.identity().to_owned());
         }
 
         // Preserve a stable semantic identity for downstream tooling.
-        let mut identity_parts = vec![
-            self.code.as_str().to_owned()
-        ];
+        let mut identity_parts = vec![self.code.as_str().to_owned()];
 
         if let Some(entity) = &self.entity {
-            identity_parts.push(format!(
-                "entity:{}:{}",
-                entity.kind(),
-                entity.identity()
-            ));
+            identity_parts.push(format!("entity:{}:{}", entity.kind(), entity.identity()));
         }
 
         if let Some(model) = &self.model {
-            identity_parts.push(format!(
-                "model:{}",
-                model.identity()
-            ));
+            identity_parts.push(format!("model:{}", model.identity()));
         }
 
         if let Some(operation) = &self.operation {
-            identity_parts.push(format!(
-                "operation:{}",
-                operation.identity()
-            ));
+            identity_parts.push(format!("operation:{}", operation.identity()));
         }
 
-        diagnostic = diagnostic.with_metadata(
-            "ai.semantic_identity",
-            identity_parts.join("|"),
-        );
+        diagnostic = diagnostic.with_metadata("ai.semantic_identity", identity_parts.join("|"));
 
         // Preserve expected and actual information structurally.
         if let Some(expected) = self.expected {
-            diagnostic = diagnostic.with_metadata(
-                "ai.expected",
-                expected,
-            );
+            diagnostic = diagnostic.with_metadata("ai.expected", expected);
         }
 
         if let Some(actual) = self.actual {
-            diagnostic = diagnostic.with_metadata(
-                "ai.actual",
-                actual,
-            );
+            diagnostic = diagnostic.with_metadata("ai.actual", actual);
         }
 
         // Preserve provenance references.
         if let Some(provenance) = self.provenance {
-            diagnostic = diagnostic.with_metadata(
-                "ai.provenance",
-                provenance,
-            );
+            diagnostic = diagnostic.with_metadata("ai.provenance", provenance);
         }
 
         // Preserve causal diagnostic relationships.
@@ -1078,79 +927,49 @@ impl AiDiagnosticBuilder {
             let causes = DiagnosticValue::Sequence(
                 self.causes
                     .iter()
-                    .map(|cause| {
-                        DiagnosticValue::Text(
-                            cause.as_str().to_owned()
-                        )
-                    })
+                    .map(|cause| DiagnosticValue::Text(cause.as_str().to_owned()))
                     .collect(),
             );
 
-            diagnostic = diagnostic.with_metadata_value(
-                "ai.cause_codes",
-                causes,
-            );
+            diagnostic = diagnostic.with_metadata_value("ai.cause_codes", causes);
         }
 
         // Preserve related source locations in the canonical label API
         // and in role-aware machine-readable metadata.
         if !self.related_locations.is_empty() {
-            let mut related_data = Vec::with_capacity(
-                self.related_locations.len()
-            );
+            let mut related_data = Vec::with_capacity(self.related_locations.len());
 
             for location in &self.related_locations {
-                diagnostic = diagnostic.with_label(
-                    location.span(),
-                    location.message(),
-                );
+                diagnostic = diagnostic.with_label(location.span(), location.message());
 
                 let mut fields = BTreeMap::new();
 
                 fields.insert(
                     "role".to_owned(),
-                    DiagnosticValue::Text(
-                        location.role().as_str().to_owned()
-                    ),
+                    DiagnosticValue::Text(location.role().as_str().to_owned()),
                 );
 
                 fields.insert(
                     "message".to_owned(),
-                    DiagnosticValue::Text(
-                        location.message().to_owned()
-                    ),
+                    DiagnosticValue::Text(location.message().to_owned()),
                 );
 
                 fields.insert(
                     "source_id".to_owned(),
-                    DiagnosticValue::Unsigned(
-                        u128::from(
-                            location.span().source().as_raw()
-                        )
-                    ),
+                    DiagnosticValue::Unsigned(u128::from(location.span().source().as_raw())),
                 );
 
                 fields.insert(
                     "start_byte".to_owned(),
-                    DiagnosticValue::Unsigned(
-                        u128::from(
-                            location.span().start_raw()
-                        )
-                    ),
+                    DiagnosticValue::Unsigned(u128::from(location.span().start_raw())),
                 );
 
                 fields.insert(
                     "end_byte".to_owned(),
-                    DiagnosticValue::Unsigned(
-                        u128::from(
-                            location.span().end_raw()
-                        )
-                    ),
+                    DiagnosticValue::Unsigned(u128::from(location.span().end_raw())),
                 );
 
-                related_data.push(
-                    DiagnosticValue::Object(fields)
-                );
+                related_data.push(DiagnosticValue::Object(fields));
             }
 
             diagnostic = diagnostic.with_metadata_value(
@@ -1176,10 +995,7 @@ impl AiDiagnosticBuilder {
 
         // Preserve extension-specific machine data.
         for (key, value) in self.machine_data {
-            diagnostic = diagnostic.with_metadata_value(
-                format!("ai.custom.{key}"),
-                value,
-            );
+            diagnostic = diagnostic.with_metadata_value(format!("ai.custom.{key}"), value);
         }
 
         Ok(diagnostic)
@@ -1195,11 +1011,7 @@ pub fn error(
     message: impl Into<String>,
     span: Option<Span>,
 ) -> Result<AiDiagnostic, AiDiagnosticCodeError> {
-    let mut builder = AiDiagnosticBuilder::try_new(
-        code,
-        DiagnosticSeverity::Error,
-        message,
-    )?;
+    let mut builder = AiDiagnosticBuilder::try_new(code, DiagnosticSeverity::Error, message)?;
 
     if let Some(span) = span {
         builder = builder.with_span(span);
@@ -1228,11 +1040,7 @@ pub fn recoverable_error(
     message: impl Into<String>,
     span: Option<Span>,
 ) -> Result<AiDiagnostic, AiDiagnosticCodeError> {
-    let mut builder = AiDiagnosticBuilder::try_new(
-        code,
-        DiagnosticSeverity::Error,
-        message,
-    )?;
+    let mut builder = AiDiagnosticBuilder::try_new(code, DiagnosticSeverity::Error, message)?;
 
     if let Some(span) = span {
         builder = builder.with_span(span);
@@ -1254,11 +1062,7 @@ pub fn warning(
     message: impl Into<String>,
     span: Option<Span>,
 ) -> Result<AiDiagnostic, AiDiagnosticCodeError> {
-    let mut builder = AiDiagnosticBuilder::try_new(
-        code,
-        DiagnosticSeverity::Warning,
-        message,
-    )?;
+    let mut builder = AiDiagnosticBuilder::try_new(code, DiagnosticSeverity::Warning, message)?;
 
     if let Some(span) = span {
         builder = builder.with_span(span);
@@ -1288,16 +1092,11 @@ mod tests {
     }
 
     fn model_reference() -> AiEntityReference {
-        AiEntityReference::new("model", "model.encoder")
-            .expect("valid model reference")
+        AiEntityReference::new("model", "model.encoder").expect("valid model reference")
     }
 
     fn operation_reference() -> AiEntityReference {
-        AiEntityReference::new(
-            "operation",
-            "operation.forward",
-        )
-        .expect("valid operation reference")
+        AiEntityReference::new("operation", "operation.forward").expect("valid operation reference")
     }
 
     #[test]
@@ -1337,13 +1136,9 @@ mod tests {
 
     #[test]
     fn invalid_code_characters_are_rejected() {
-        assert!(AiDiagnosticCode::new(
-            "ZMN-AI-invalid-model"
-        ).is_err());
+        assert!(AiDiagnosticCode::new("ZMN-AI-invalid-model").is_err());
 
-        assert!(AiDiagnosticCode::new(
-            "ZMN-AI-MODEL INVALID"
-        ).is_err());
+        assert!(AiDiagnosticCode::new("ZMN-AI-MODEL INVALID").is_err());
     }
 
     #[test]
@@ -1370,8 +1165,7 @@ mod tests {
     #[test]
     fn model_reference_requires_model_kind() {
         let result = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "invalid model",
         )
@@ -1379,17 +1173,14 @@ mod tests {
 
         assert_eq!(
             result.err(),
-            Some(
-                AiDiagnosticBuildError::InvalidModelReference
-            )
+            Some(AiDiagnosticBuildError::InvalidModelReference)
         );
     }
 
     #[test]
     fn operation_reference_requires_operation_kind() {
         let result = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::INFERENCE_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::INFERENCE_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "invalid inference operation",
         )
@@ -1397,17 +1188,14 @@ mod tests {
 
         assert_eq!(
             result.err(),
-            Some(
-                AiDiagnosticBuildError::InvalidOperationReference
-            )
+            Some(AiDiagnosticBuildError::InvalidOperationReference)
         );
     }
 
     #[test]
     fn diagnostic_uses_canonical_representation() {
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "AI model declaration is invalid",
         )
@@ -1417,44 +1205,26 @@ mod tests {
         .build()
         .expect("valid diagnostic");
 
-        assert_eq!(
-            diagnostic.code().as_str(),
-            codes::MODEL_INVALID
-        );
+        assert_eq!(diagnostic.code().as_str(), codes::MODEL_INVALID);
 
-        assert_eq!(
-            diagnostic.phase(),
-            &DiagnosticPhase::DomainAnalysis
-        );
+        assert_eq!(diagnostic.phase(), &DiagnosticPhase::DomainAnalysis);
 
-        assert_eq!(
-            diagnostic.category(),
-            &DiagnosticCategory::Domain
-        );
+        assert_eq!(diagnostic.category(), &DiagnosticCategory::Domain);
 
-        assert_eq!(
-            diagnostic.severity(),
-            DiagnosticSeverity::Error
-        );
+        assert_eq!(diagnostic.severity(), DiagnosticSeverity::Error);
 
-        assert_eq!(
-            diagnostic.primary_span(),
-            Some(test_span(10, 20))
-        );
+        assert_eq!(diagnostic.primary_span(), Some(test_span(10, 20)));
 
         assert_eq!(
             diagnostic.metadata_value("ai.model.identity"),
-            Some(&DiagnosticValue::Text(
-                "model.encoder".to_owned()
-            ))
+            Some(&DiagnosticValue::Text("model.encoder".to_owned()))
         );
     }
 
     #[test]
     fn model_and_operation_metadata_are_preserved() {
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::INFERENCE_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::INFERENCE_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "inference operation is invalid",
         )
@@ -1467,16 +1237,12 @@ mod tests {
 
         assert_eq!(
             diagnostic.metadata_value("ai.model.identity"),
-            Some(&DiagnosticValue::Text(
-                "model.encoder".to_owned()
-            ))
+            Some(&DiagnosticValue::Text("model.encoder".to_owned()))
         );
 
         assert_eq!(
             diagnostic.metadata_value("ai.operation.identity"),
-            Some(&DiagnosticValue::Text(
-                "operation.forward".to_owned()
-            ))
+            Some(&DiagnosticValue::Text("operation.forward".to_owned()))
         );
     }
 
@@ -1489,8 +1255,7 @@ mod tests {
         );
 
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "model reference is invalid",
         )
@@ -1500,21 +1265,15 @@ mod tests {
 
         assert_eq!(diagnostic.labels().len(), 1);
 
-        assert_eq!(
-            diagnostic.labels()[0].message(),
-            "model definition is here"
-        );
+        assert_eq!(diagnostic.labels()[0].message(), "model definition is here");
 
-        assert!(
-            diagnostic.metadata_value("ai.related_locations").is_some()
-        );
+        assert!(diagnostic.metadata_value("ai.related_locations").is_some());
     }
 
     #[test]
     fn expected_and_actual_values_are_structured() {
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::SHAPE_MISMATCH)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::SHAPE_MISMATCH).expect("valid code"),
             DiagnosticSeverity::Error,
             "tensor shapes are incompatible",
         )
@@ -1543,8 +1302,7 @@ mod tests {
     #[test]
     fn recovery_is_explicit() {
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "invalid model",
         )
@@ -1552,10 +1310,7 @@ mod tests {
         .build()
         .expect("valid diagnostic");
 
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Recoverable
-        );
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Recoverable);
 
         assert!(diagnostic.is_error());
     }
@@ -1563,23 +1318,17 @@ mod tests {
     #[test]
     fn custom_machine_data_is_namespaced() {
         let diagnostic = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Information,
             "model information",
         )
-        .with_machine_data(
-            "model.version",
-            DiagnosticValue::Text("1.0".to_owned()),
-        )
+        .with_machine_data("model.version", DiagnosticValue::Text("1.0".to_owned()))
         .expect("valid machine data")
         .build()
         .expect("valid diagnostic");
 
         assert_eq!(
-            diagnostic.metadata_value(
-                "ai.custom.model.version"
-            ),
+            diagnostic.metadata_value("ai.custom.model.version"),
             Some(&DiagnosticValue::Text("1.0".to_owned()))
         );
     }
@@ -1587,8 +1336,7 @@ mod tests {
     #[test]
     fn reserved_machine_data_cannot_be_overwritten() {
         let result = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             "invalid model",
         )
@@ -1599,26 +1347,20 @@ mod tests {
 
         assert_eq!(
             result.err(),
-            Some(
-                AiDiagnosticBuildError::InvalidMachineDataKey
-            )
+            Some(AiDiagnosticBuildError::InvalidMachineDataKey)
         );
     }
 
     #[test]
     fn empty_messages_are_rejected() {
         let result = AiDiagnosticBuilder::new(
-            AiDiagnosticCode::new(codes::MODEL_INVALID)
-                .expect("valid code"),
+            AiDiagnosticCode::new(codes::MODEL_INVALID).expect("valid code"),
             DiagnosticSeverity::Error,
             " ",
         )
         .build();
 
-        assert_eq!(
-            result.err(),
-            Some(AiDiagnosticBuildError::EmptyMessage)
-        );
+        assert_eq!(result.err(), Some(AiDiagnosticBuildError::EmptyMessage));
     }
 
     #[test]
@@ -1630,10 +1372,7 @@ mod tests {
         )
         .expect("valid diagnostic");
 
-        assert_eq!(
-            diagnostic.severity(),
-            DiagnosticSeverity::Warning
-        );
+        assert_eq!(diagnostic.severity(), DiagnosticSeverity::Warning);
 
         assert!(!diagnostic.is_error());
     }
@@ -1647,7 +1386,6 @@ mod tests {
                 Some(test_span(20, 30)),
             )
             .expect("valid diagnostic"),
-
             error(
                 codes::INFERENCE_INVALID,
                 "invalid inference",
@@ -1656,13 +1394,8 @@ mod tests {
             .expect("valid diagnostic"),
         ];
 
-        crate::frontend::semantic::diagnostics::sort_diagnostics(
-            &mut diagnostics
-        );
+        crate::frontend::semantic::diagnostics::sort_diagnostics(&mut diagnostics);
 
-        assert_eq!(
-            diagnostics[0].primary_span(),
-            Some(test_span(2, 5))
-        );
+        assert_eq!(diagnostics[0].primary_span(), Some(test_span(2, 5)));
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -108,26 +107,13 @@
 //! as instructions, or perform filesystem, network or process operations.
 
 use core::fmt;
-use serde::ser::{
-    Serialize,
-    SerializeMap,
-    SerializeSeq,
-    SerializeStruct,
-    Serializer,
-};
+use serde::ser::{Serialize, SerializeMap, SerializeSeq, SerializeStruct, Serializer};
 use std::io::Write;
 
-use crate::compiler::diagnostics::aggregation::{
-    AggregatedDiagnostics,
-    AggregationStatus,
-};
+use crate::compiler::diagnostics::aggregation::{AggregatedDiagnostics, AggregationStatus};
 
 use crate::frontend::semantic::diagnostics::{
-    Diagnostic,
-    DiagnosticSeverity,
-    DiagnosticValue,
-    FixIt,
-    FixItEdit,
+    Diagnostic, DiagnosticSeverity, DiagnosticValue, FixIt, FixItEdit,
 };
 
 use crate::frontend::ast::node::source::span::Span;
@@ -207,9 +193,7 @@ impl ReportSummary {
     ///
     /// This method does not mutate the aggregate or alter diagnostic order.
     #[must_use]
-    pub fn from_aggregate(
-        aggregate: &AggregatedDiagnostics,
-    ) -> Self {
+    pub fn from_aggregate(aggregate: &AggregatedDiagnostics) -> Self {
         let statistics = aggregate.statistics();
 
         let mut summary = Self {
@@ -350,9 +334,7 @@ pub struct DiagnosticReport<'a> {
 impl<'a> DiagnosticReport<'a> {
     /// Create a report view over a finalized aggregate.
     #[must_use]
-    pub const fn new(
-        aggregate: &'a AggregatedDiagnostics,
-    ) -> Self {
+    pub const fn new(aggregate: &'a AggregatedDiagnostics) -> Self {
         Self { aggregate }
     }
 
@@ -410,15 +392,11 @@ impl<'a> DiagnosticReport<'a> {
     /// If serialization fails, the writer may contain a partial JSON
     /// document. The caller must discard or otherwise mark that output
     /// as incomplete.
-    pub fn write_json<W>(
-        &self,
-        writer: W,
-    ) -> Result<(), ReportError>
+    pub fn write_json<W>(&self, writer: W) -> Result<(), ReportError>
     where
         W: Write,
     {
-        serde_json::to_writer(writer, self)
-            .map_err(ReportError::Serialization)
+        serde_json::to_writer(writer, self).map_err(ReportError::Serialization)
     }
 
     /// Serialize directly to a borrowed writer.
@@ -427,15 +405,11 @@ impl<'a> DiagnosticReport<'a> {
     /// of the writer after the operation.
     ///
     /// No complete intermediate JSON string is constructed.
-    pub fn write_json_to<W>(
-        &self,
-        writer: &mut W,
-    ) -> Result<(), ReportError>
+    pub fn write_json_to<W>(&self, writer: &mut W) -> Result<(), ReportError>
     where
         W: Write + ?Sized,
     {
-        serde_json::to_writer(writer, self)
-            .map_err(ReportError::Serialization)
+        serde_json::to_writer(writer, self).map_err(ReportError::Serialization)
     }
 
     /// Serialize into an owned JSON string.
@@ -443,8 +417,7 @@ impl<'a> DiagnosticReport<'a> {
     /// This allocates memory proportional to the resulting document.
     /// Prefer `write_json` or `write_json_to` for large reports.
     pub fn to_json_string(&self) -> Result<String, ReportError> {
-        serde_json::to_string(self)
-            .map_err(ReportError::Serialization)
+        serde_json::to_string(self).map_err(ReportError::Serialization)
     }
 }
 
@@ -459,9 +432,7 @@ pub enum ReportError {
 impl ReportError {
     /// Return the underlying JSON serialization error.
     #[must_use]
-    pub const fn serialization_error(
-        &self,
-    ) -> &serde_json::Error {
+    pub const fn serialization_error(&self) -> &serde_json::Error {
         match self {
             Self::Serialization(error) => error,
         }
@@ -477,25 +448,17 @@ impl ReportError {
 }
 
 impl fmt::Display for ReportError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialization(error) => {
-                write!(
-                    formatter,
-                    "diagnostic report serialization failed: {error}"
-                )
+                write!(formatter, "diagnostic report serialization failed: {error}")
             }
         }
     }
 }
 
 impl std::error::Error for ReportError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Serialization(error) => Some(error),
         }
@@ -507,56 +470,32 @@ impl std::error::Error for ReportError {
 // -----------------------------------------------------------------------------
 
 impl Serialize for DiagnosticReport<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let summary = self.summary();
 
-        let mut state = serializer.serialize_struct(
-            "DiagnosticReport",
-            4,
-        )?;
+        let mut state = serializer.serialize_struct("DiagnosticReport", 4)?;
 
-        state.serialize_field(
-            "schema_version",
-            DIAGNOSTIC_REPORT_SCHEMA,
-        )?;
+        state.serialize_field("schema_version", DIAGNOSTIC_REPORT_SCHEMA)?;
 
-        state.serialize_field(
-            "status",
-            self.status().as_str(),
-        )?;
+        state.serialize_field("status", self.status().as_str())?;
 
-        state.serialize_field(
-            "summary",
-            &summary,
-        )?;
+        state.serialize_field("summary", &summary)?;
 
-        state.serialize_field(
-            "diagnostics",
-            &DiagnosticsRef(self.diagnostics()),
-        )?;
+        state.serialize_field("diagnostics", &DiagnosticsRef(self.diagnostics()))?;
 
         state.end()
     }
 }
 
 impl Serialize for ReportSummary {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut state = serializer.serialize_struct(
-            "DiagnosticReportSummary",
-            13,
-        )?;
+        let mut state = serializer.serialize_struct("DiagnosticReportSummary", 13)?;
 
         state.serialize_field("submitted", &self.submitted)?;
         state.serialize_field("retained", &self.retained)?;
@@ -572,10 +511,7 @@ impl Serialize for ReportSummary {
         state.serialize_field("unclassified", &self.unclassified)?;
 
         state.serialize_field("has_errors", &self.has_errors())?;
-        state.serialize_field(
-            "has_fatal_errors",
-            &self.has_fatal_errors(),
-        )?;
+        state.serialize_field("has_fatal_errors", &self.has_fatal_errors())?;
 
         state.end()
     }
@@ -608,10 +544,7 @@ impl From<Span> for SpanRecord {
 struct OptionalSpan(Option<Span>);
 
 impl Serialize for OptionalSpan {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
@@ -626,21 +559,14 @@ impl Serialize for OptionalSpan {
 struct DiagnosticsRef<'a>(&'a [Diagnostic]);
 
 impl Serialize for DiagnosticsRef<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut sequence = serializer.serialize_seq(
-            Some(self.0.len()),
-        )?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for diagnostic in self.0 {
-            sequence.serialize_element(
-                &DiagnosticRecord(diagnostic),
-            )?;
+            sequence.serialize_element(&DiagnosticRecord(diagnostic))?;
         }
 
         sequence.end()
@@ -651,103 +577,52 @@ impl Serialize for DiagnosticsRef<'_> {
 struct DiagnosticRecord<'a>(&'a Diagnostic);
 
 impl Serialize for DiagnosticRecord<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let diagnostic = self.0;
 
         // Twelve fields are serialized below.
-        let mut state = serializer.serialize_struct(
-            "Diagnostic",
-            12,
-        )?;
+        let mut state = serializer.serialize_struct("Diagnostic", 12)?;
 
-        state.serialize_field(
-            "code",
-            diagnostic.code().as_str(),
-        )?;
+        state.serialize_field("code", diagnostic.code().as_str())?;
 
-        state.serialize_field(
-            "severity",
-            diagnostic.severity().as_str(),
-        )?;
+        state.serialize_field("severity", diagnostic.severity().as_str())?;
 
-        state.serialize_field(
-            "category",
-            diagnostic.category().as_str(),
-        )?;
+        state.serialize_field("category", diagnostic.category().as_str())?;
 
-        state.serialize_field(
-            "phase",
-            diagnostic.phase().as_str(),
-        )?;
+        state.serialize_field("phase", diagnostic.phase().as_str())?;
 
-        state.serialize_field(
-            "message",
-            diagnostic.message(),
-        )?;
+        state.serialize_field("message", diagnostic.message())?;
 
-        state.serialize_field(
-            "primary_span",
-            &OptionalSpan(diagnostic.primary_span()),
-        )?;
+        state.serialize_field("primary_span", &OptionalSpan(diagnostic.primary_span()))?;
 
-        state.serialize_field(
-            "labels",
-            &LabelsRef(diagnostic.labels()),
-        )?;
+        state.serialize_field("labels", &LabelsRef(diagnostic.labels()))?;
 
-        state.serialize_field(
-            "notes",
-            diagnostic.notes(),
-        )?;
+        state.serialize_field("notes", diagnostic.notes())?;
 
-        state.serialize_field(
-            "help",
-            &diagnostic.help(),
-        )?;
+        state.serialize_field("help", &diagnostic.help())?;
 
-        state.serialize_field(
-            "fixes",
-            &FixesRef(diagnostic.fixes()),
-        )?;
+        state.serialize_field("fixes", &FixesRef(diagnostic.fixes()))?;
 
-        state.serialize_field(
-            "recovery",
-            diagnostic.recovery().as_str(),
-        )?;
+        state.serialize_field("recovery", diagnostic.recovery().as_str())?;
 
-        state.serialize_field(
-            "metadata",
-            diagnostic.metadata(),
-        )?;
+        state.serialize_field("metadata", diagnostic.metadata())?;
 
         state.end()
     }
 }
 
 /// Borrowed view of secondary diagnostic labels.
-struct LabelsRef<'a>(
-    &'a [
-        crate::frontend::semantic::diagnostics::diagnostic::DiagnosticLabel
-    ],
-);
+struct LabelsRef<'a>(&'a [crate::frontend::semantic::diagnostics::diagnostic::DiagnosticLabel]);
 
 impl Serialize for LabelsRef<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut sequence = serializer.serialize_seq(
-            Some(self.0.len()),
-        )?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for label in self.0 {
             sequence.serialize_element(&LabelRecord {
@@ -770,16 +645,11 @@ struct LabelRecord<'a> {
 struct FixesRef<'a>(&'a [FixIt]);
 
 impl Serialize for FixesRef<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut sequence = serializer.serialize_seq(
-            Some(self.0.len()),
-        )?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for fix in self.0 {
             sequence.serialize_element(&FixRecord(fix))?;
@@ -793,26 +663,17 @@ impl Serialize for FixesRef<'_> {
 struct FixRecord<'a>(&'a FixIt);
 
 impl Serialize for FixRecord<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         let fix = self.0;
 
-        let mut state = serializer.serialize_struct(
-            "FixIt",
-            3,
-        )?;
+        let mut state = serializer.serialize_struct("FixIt", 3)?;
 
         state.serialize_field("title", fix.title())?;
         state.serialize_field("is_safe", &fix.is_safe())?;
-        state.serialize_field(
-            "edits",
-            &FixEditsRef(fix.edits()),
-        )?;
+        state.serialize_field("edits", &FixEditsRef(fix.edits()))?;
 
         state.end()
     }
@@ -822,16 +683,11 @@ impl Serialize for FixRecord<'_> {
 struct FixEditsRef<'a>(&'a [FixItEdit]);
 
 impl Serialize for FixEditsRef<'_> {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
-        let mut sequence = serializer.serialize_seq(
-            Some(self.0.len()),
-        )?;
+        let mut sequence = serializer.serialize_seq(Some(self.0.len()))?;
 
         for edit in self.0 {
             sequence.serialize_element(&EditRecord {
@@ -855,36 +711,23 @@ struct EditRecord<'a> {
 // -----------------------------------------------------------------------------
 
 impl Serialize for DiagnosticValue {
-    fn serialize<S>(
-        &self,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         match self {
             Self::Null => serializer.serialize_none(),
 
-            Self::Boolean(value) => {
-                serializer.serialize_bool(*value)
-            }
+            Self::Boolean(value) => serializer.serialize_bool(*value),
 
-            Self::Integer(value) => {
-                serializer.serialize_i128(*value)
-            }
+            Self::Integer(value) => serializer.serialize_i128(*value),
 
-            Self::Unsigned(value) => {
-                serializer.serialize_u128(*value)
-            }
+            Self::Unsigned(value) => serializer.serialize_u128(*value),
 
-            Self::Text(value) => {
-                serializer.serialize_str(value)
-            }
+            Self::Text(value) => serializer.serialize_str(value),
 
             Self::Sequence(values) => {
-                let mut sequence = serializer.serialize_seq(
-                    Some(values.len()),
-                )?;
+                let mut sequence = serializer.serialize_seq(Some(values.len()))?;
 
                 for value in values {
                     sequence.serialize_element(value)?;
@@ -894,9 +737,7 @@ impl Serialize for DiagnosticValue {
             }
 
             Self::Object(values) => {
-                let mut map = serializer.serialize_map(
-                    Some(values.len()),
-                )?;
+                let mut map = serializer.serialize_map(Some(values.len()))?;
 
                 // DiagnosticValue::Object uses BTreeMap, so this iteration
                 // has deterministic key order.
@@ -926,17 +767,10 @@ impl Serialize for DiagnosticValue {
 mod tests {
     use super::*;
 
-    use crate::compiler::diagnostics::aggregation::{
-        AggregationPolicy,
-        DiagnosticAggregator,
-    };
+    use crate::compiler::diagnostics::aggregation::{AggregationPolicy, DiagnosticAggregator};
 
     use crate::frontend::semantic::diagnostics::{
-        Diagnostic,
-        DiagnosticCategory,
-        DiagnosticPhase,
-        DiagnosticSeverity,
-        DiagnosticValue,
+        Diagnostic, DiagnosticCategory, DiagnosticPhase, DiagnosticSeverity, DiagnosticValue,
     };
 
     use std::io;
@@ -950,26 +784,14 @@ mod tests {
             "incompatible types",
             None,
         )
-        .with_note(
-            "the expression has an incompatible type",
-        )
-        .with_help(
-            "provide a compatible value",
-        )
-        .with_metadata(
-            "expected",
-            DiagnosticValue::Text("Int".to_owned()),
-        )
-        .with_metadata(
-            "actual",
-            DiagnosticValue::Text("Float".to_owned()),
-        )
+        .with_note("the expression has an incompatible type")
+        .with_help("provide a compatible value")
+        .with_metadata("expected", DiagnosticValue::Text("Int".to_owned()))
+        .with_metadata("actual", DiagnosticValue::Text("Float".to_owned()))
     }
 
     fn sample_report() -> AggregatedDiagnostics {
-        let mut aggregator = DiagnosticAggregator::new(
-            AggregationPolicy::unlimited(),
-        );
+        let mut aggregator = DiagnosticAggregator::new(AggregationPolicy::unlimited());
 
         aggregator
             .push(sample_diagnostic())
@@ -983,18 +805,12 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let json = report
-            .to_json_string()
-            .expect("report should serialize");
+        let json = report.to_json_string().expect("report should serialize");
 
         let parsed: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("report should be valid JSON");
+            serde_json::from_str(&json).expect("report should be valid JSON");
 
-        assert_eq!(
-            parsed["schema_version"],
-            DIAGNOSTIC_REPORT_SCHEMA,
-        );
+        assert_eq!(parsed["schema_version"], DIAGNOSTIC_REPORT_SCHEMA,);
     }
 
     #[test]
@@ -1002,35 +818,20 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let json = report
-            .to_json_string()
-            .expect("report should serialize");
+        let json = report.to_json_string().expect("report should serialize");
 
         let parsed: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("report should be valid JSON");
+            serde_json::from_str(&json).expect("report should be valid JSON");
 
         let diagnostic = &parsed["diagnostics"][0];
 
-        assert_eq!(
-            diagnostic["code"],
-            "ZMN-TYPE-MISMATCH",
-        );
+        assert_eq!(diagnostic["code"], "ZMN-TYPE-MISMATCH",);
 
-        assert_eq!(
-            diagnostic["phase"],
-            "type_analysis",
-        );
+        assert_eq!(diagnostic["phase"], "type_analysis",);
 
-        assert_eq!(
-            diagnostic["severity"],
-            "error",
-        );
+        assert_eq!(diagnostic["severity"], "error",);
 
-        assert_eq!(
-            diagnostic["message"],
-            "incompatible types",
-        );
+        assert_eq!(diagnostic["message"], "incompatible types",);
     }
 
     #[test]
@@ -1038,13 +839,10 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let json = report
-            .to_json_string()
-            .expect("report should serialize");
+        let json = report.to_json_string().expect("report should serialize");
 
         let parsed: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("report should be valid JSON");
+            serde_json::from_str(&json).expect("report should be valid JSON");
 
         let metadata = &parsed["diagnostics"][0]["metadata"];
 
@@ -1074,13 +872,10 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let json = report
-            .to_json_string()
-            .expect("report should serialize");
+        let json = report.to_json_string().expect("report should serialize");
 
         let parsed: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("report should be valid JSON");
+            serde_json::from_str(&json).expect("report should be valid JSON");
 
         let summary = &parsed["summary"];
 
@@ -1091,8 +886,7 @@ mod tests {
     #[test]
     fn report_preserves_incomplete_aggregation() {
         let policy = AggregationPolicy::with_limit(
-            core::num::NonZeroUsize::new(1)
-                .expect("one is non-zero"),
+            core::num::NonZeroUsize::new(1).expect("one is non-zero"),
         );
 
         let mut aggregator = DiagnosticAggregator::new(policy);
@@ -1115,28 +909,18 @@ mod tests {
         let aggregate = aggregator.finish();
         let report = DiagnosticReport::new(&aggregate);
 
-        assert_eq!(
-            report.status(),
-            ReportStatus::Incomplete,
-        );
+        assert_eq!(report.status(), ReportStatus::Incomplete,);
 
         let json = report
             .to_json_string()
             .expect("incomplete report should still serialize");
 
         let parsed: serde_json::Value =
-            serde_json::from_str(&json)
-                .expect("report should be valid JSON");
+            serde_json::from_str(&json).expect("report should be valid JSON");
 
-        assert_eq!(
-            parsed["status"],
-            "incomplete",
-        );
+        assert_eq!(parsed["status"], "incomplete",);
 
-        assert_eq!(
-            parsed["summary"]["dropped"],
-            1,
-        );
+        assert_eq!(parsed["summary"]["dropped"], 1,);
     }
 
     #[test]
@@ -1151,13 +935,9 @@ mod tests {
             .expect("writer serialization should succeed");
 
         let parsed: serde_json::Value =
-            serde_json::from_slice(&output)
-                .expect("output should be valid JSON");
+            serde_json::from_slice(&output).expect("output should be valid JSON");
 
-        assert_eq!(
-            parsed["schema_version"],
-            DIAGNOSTIC_REPORT_SCHEMA,
-        );
+        assert_eq!(parsed["schema_version"], DIAGNOSTIC_REPORT_SCHEMA,);
     }
 
     #[test]
@@ -1174,22 +954,15 @@ mod tests {
         assert!(!output.is_empty());
 
         let parsed: serde_json::Value =
-            serde_json::from_slice(&output)
-                .expect("output should be valid JSON");
+            serde_json::from_slice(&output).expect("output should be valid JSON");
 
-        assert_eq!(
-            parsed["status"],
-            "complete",
-        );
+        assert_eq!(parsed["status"], "complete",);
     }
 
     struct FailingWriter;
 
     impl Write for FailingWriter {
-        fn write(
-            &mut self,
-            _buffer: &[u8],
-        ) -> io::Result<usize> {
+        fn write(&mut self, _buffer: &[u8]) -> io::Result<usize> {
             Err(io::Error::new(
                 io::ErrorKind::BrokenPipe,
                 "simulated writer failure",
@@ -1218,13 +991,9 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let first = report
-            .to_json_string()
-            .expect("first serialization");
+        let first = report.to_json_string().expect("first serialization");
 
-        let second = report
-            .to_json_string()
-            .expect("second serialization");
+        let second = report.to_json_string().expect("second serialization");
 
         assert_eq!(first, second);
     }
@@ -1234,13 +1003,9 @@ mod tests {
         let aggregate = sample_report();
         let report = DiagnosticReport::new(&aggregate);
 
-        let json = report
-            .to_json_string()
-            .expect("report should serialize");
+        let json = report.to_json_string().expect("report should serialize");
 
-        let expected_position = json
-            .find("\"actual\"")
-            .expect("actual key should exist");
+        let expected_position = json.find("\"actual\"").expect("actual key should exist");
 
         let later_position = json
             .find("\"expected\"")

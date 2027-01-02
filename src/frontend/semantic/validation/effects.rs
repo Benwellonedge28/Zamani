@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -154,7 +153,7 @@ impl<'a> EffectValidationRequest<'a> {
     /// Declaration compatibility and authorization are opt-in. The default
     /// checking policy is strict: unmatched inferred effects are rejected.
     #[must_use]
-    pub fn new(actual: &'a EffectRow) -> Self {
+    pub const fn new(actual: &'a EffectRow) -> Self {
         Self {
             actual,
             declared: None,
@@ -189,10 +188,7 @@ impl<'a> EffectValidationRequest<'a> {
     /// Widening is disabled by default. It must only be enabled when the
     /// language contract and preceding generic-effect checks permit it.
     #[must_use]
-    pub const fn with_checking_policy(
-        mut self,
-        policy: EffectCheckingPolicy,
-    ) -> Self {
+    pub const fn with_checking_policy(mut self, policy: EffectCheckingPolicy) -> Self {
         self.checking_policy = policy;
         self
     }
@@ -234,7 +230,7 @@ pub struct EffectValidationReport {
 }
 
 impl EffectValidationReport {
-    fn new(
+    const fn new(
         declaration: Option<EffectCheckReport>,
         authorization: Option<EffectAuthorizationReport>,
     ) -> Self {
@@ -246,13 +242,13 @@ impl EffectValidationReport {
 
     /// Returns the declaration-compatibility report, if requested.
     #[must_use]
-    pub fn declaration_report(&self) -> Option<&EffectCheckReport> {
+    pub const fn declaration_report(&self) -> Option<&EffectCheckReport> {
         self.declaration.as_ref()
     }
 
     /// Returns the authorization report, if requested.
     #[must_use]
-    pub fn authorization_report(&self) -> Option<&EffectAuthorizationReport> {
+    pub const fn authorization_report(&self) -> Option<&EffectAuthorizationReport> {
         self.authorization.as_ref()
     }
 
@@ -359,9 +355,7 @@ impl fmt::Display for EffectValidationError {
 impl Error for EffectValidationError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::InvalidActualRow(error) | Self::InvalidDeclaredRow(error) => {
-                Some(error)
-            }
+            Self::InvalidActualRow(error) | Self::InvalidDeclaredRow(error) => Some(error),
             Self::DeclarationCheck(error) => Some(error),
             Self::Authorization(error) => Some(error),
         }
@@ -418,16 +412,17 @@ pub fn validate_effects(
         None => None,
     };
 
-    Ok(EffectValidationReport::new(
-        declaration,
-        authorization,
-    ))
+    Ok(EffectValidationReport::new(declaration, authorization))
 }
 
 /// Validates declaration compatibility with exact effect identity.
 ///
 /// This convenience function uses the strict default compatibility policy.
 /// It does not perform authorization.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] when it breaks one of its structural invariants.
 pub fn validate_effect_declaration(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -440,6 +435,10 @@ pub fn validate_effect_declaration(
 /// A relation provider must be based on validated semantic relationships.
 /// Namespace prefixes or naming conventions must not be treated as implicit
 /// subtyping.
+///
+/// # Errors
+///
+/// Returns an [`EffectCheckingError`] when it breaks one of its structural invariants.
 pub fn validate_effect_declaration_with<R>(
     actual: &EffectRow,
     declared: &EffectRow,
@@ -459,14 +458,11 @@ mod tests {
     use crate::frontend::semantic::effects::authorization::{
         AuthorizationDecision, AuthorizationRule,
     };
-    use crate::frontend::semantic::effects::model::{
-        EffectInstance, EffectRow, EffectVariable,
-    };
+    use crate::frontend::semantic::effects::model::{EffectInstance, EffectRow, EffectVariable};
 
     fn effect(namespace: &str, name: &str) -> EffectInstance {
         EffectInstance::simple(
-            EffectKind::new(namespace, name)
-                .expect("test effect kind must be structurally valid"),
+            EffectKind::new(namespace, name).expect("test effect kind must be structurally valid"),
         )
     }
 
@@ -476,10 +472,11 @@ mod tests {
 
     fn allow_policy(effect: &EffectInstance) -> EffectAuthorizationPolicy {
         let mut policy = EffectAuthorizationPolicy::new();
-        let rule = AuthorizationRule::allow(
+        let rule = AuthorizationRule::new(
+            AuthorizationDecision::Allow,
             "test-policy",
             None,
-            Some("explicitly allowed by test policy"),
+            Some("explicitly allowed by test policy".to_owned()),
         )
         .expect("test authorization rule must be valid");
 
@@ -509,10 +506,9 @@ mod tests {
         let actual = row(vec![effect("quantum", "measurement")]);
         let declared = EffectRow::empty();
 
-        let report = validate_effects(
-            EffectValidationRequest::new(&actual).with_declaration(&declared),
-        )
-        .expect("valid rows should produce a compatibility report");
+        let report =
+            validate_effects(EffectValidationRequest::new(&actual).with_declaration(&declared))
+                .expect("valid rows should produce a compatibility report");
 
         assert_eq!(report.declaration_is_compatible(), Some(false));
         assert!(!report.all_requested_checks_passed());
@@ -524,10 +520,9 @@ mod tests {
         let actual = row(vec![io.clone()]);
         let declared = row(vec![io]);
 
-        let report = validate_effects(
-            EffectValidationRequest::new(&actual).with_declaration(&declared),
-        )
-        .expect("valid matching rows should be checked");
+        let report =
+            validate_effects(EffectValidationRequest::new(&actual).with_declaration(&declared))
+                .expect("valid matching rows should be checked");
 
         assert_eq!(report.declaration_is_compatible(), Some(true));
         assert_eq!(report.is_authorized(), None);
@@ -539,10 +534,9 @@ mod tests {
         let actual = row(vec![measurement.clone()]);
         let policy = allow_policy(&measurement);
 
-        let report = validate_effects(
-            EffectValidationRequest::new(&actual).with_authorization(&policy),
-        )
-        .expect("valid row and policy should be evaluated");
+        let report =
+            validate_effects(EffectValidationRequest::new(&actual).with_authorization(&policy))
+                .expect("valid row and policy should be evaluated");
 
         assert!(!report.declaration_was_checked());
         assert_eq!(report.is_authorized(), Some(true));
@@ -554,10 +548,9 @@ mod tests {
         let actual = row(vec![measurement]);
         let policy = EffectAuthorizationPolicy::new();
 
-        let report = validate_effects(
-            EffectValidationRequest::new(&actual).with_authorization(&policy),
-        )
-        .expect("default-deny policy should return a decision report");
+        let report =
+            validate_effects(EffectValidationRequest::new(&actual).with_authorization(&policy))
+                .expect("default-deny policy should return a decision report");
 
         assert_eq!(report.is_authorized(), Some(false));
         assert!(!report.all_requested_checks_passed());
@@ -565,25 +558,21 @@ mod tests {
 
     #[test]
     fn unresolved_variables_are_not_silently_authorized() {
-        let variable = EffectVariable::new("e")
-            .expect("test effect variable must be valid");
+        let variable = EffectVariable::new("e").expect("test effect variable must be valid");
         let actual = EffectRow::new(Vec::new(), vec![variable])
             .expect("open test row must be structurally valid");
         let policy = EffectAuthorizationPolicy::new();
 
-        let report = validate_effects(
-            EffectValidationRequest::new(&actual).with_authorization(&policy),
-        )
-        .expect("open row must yield an unresolved authorization report");
+        let report =
+            validate_effects(EffectValidationRequest::new(&actual).with_authorization(&policy))
+                .expect("open row must yield an unresolved authorization report");
 
         assert_eq!(report.is_authorized(), Some(false));
         assert!(!report.all_requested_checks_passed());
-        assert!(
-            report
-                .authorization_report()
-                .expect("authorization was requested")
-                .has_unresolved_variables()
-        );
+        assert!(report
+            .authorization_report()
+            .expect("authorization was requested")
+            .has_unresolved_variables());
     }
 
     #[test]

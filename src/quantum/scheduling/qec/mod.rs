@@ -396,6 +396,12 @@ pub mod interface;
 /// requirements.
 pub mod syndrome;
 
+/// This module defines the scheduler-independent representation of quantum.
+pub mod rounds;
+
+/// This module defines the scheduling-side representation of stabilizer.
+pub mod stabilizer;
+
 // ============================================================================
 // Explicit stable re-exports
 // ============================================================================
@@ -405,22 +411,9 @@ pub mod syndrome;
 // ---------------------------------------------------------------------------
 
 pub use interface::{
-    AncillaPreparation,
-    ClassicalDependency,
-    FeedbackRequirement,
-    QecDependency,
-    QecDependencyKind,
-    QecOperationId,
-    QecOperationKind,
-    QecPhase,
-    QecQubit,
-    QecRoundId,
-    QecSchedulingError,
-    QecSchedulingRequest,
-    QecSchedulingResult,
+    AncillaPreparation, FeedbackRequirement, QecDependency, QecDependencyKind, QecOperation,
+    QecOperationId, QecOperationKind, QecPhase, QecQubit, QecRoundId, QecSchedulingRequest,
     QecSynchronization,
-    QecTimingRequirement,
-    QecOperation,
 };
 
 // ---------------------------------------------------------------------------
@@ -430,17 +423,9 @@ pub use interface::{
 pub use syndrome::{
     AncillaPreparation as SyndromeAncillaPreparation,
     ClassicalDependency as SyndromeClassicalDependency,
-    FeedbackRequirement as SyndromeFeedbackRequirement,
-    SyndromeBasis,
-    SyndromeCheckId,
-    SyndromeFeedback,
-    SyndromeMeasurementMode,
-    SyndromeQubit,
-    SyndromeQubitRole,
-    SyndromeResult,
-    SyndromeRound,
-    SyndromeSchedulingError,
-    SyndromeSchedulingPlan,
+    FeedbackRequirement as SyndromeFeedbackRequirement, SyndromeBasis, SyndromeCheckId,
+    SyndromeFeedback, SyndromeMeasurementMode, SyndromeQubit, SyndromeQubitRole, SyndromeResult,
+    SyndromeRound, SyndromeSchedulingError,
 };
 
 // ============================================================================
@@ -485,6 +470,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn module_boundary_is_explicitly_empty_of_global_scheduler_state() {
         // This test intentionally documents an architectural invariant rather
         // than testing implementation state. The QEC module exposes contracts

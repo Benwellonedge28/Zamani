@@ -1,5 +1,3 @@
-"src/frontend/lexer/tests/quantum.rs"
-
 #![forbid(unsafe_code)]
 
 //! Production conformance tests for Zamani quantum-literal recognition.
@@ -51,12 +49,8 @@
 use super::super::config::ResourceLimit;
 use super::super::cursor::{Cursor, CursorPosition};
 use super::super::quantum::{
-    scan_quantum_literal,
-    scan_quantum_literal_with_limit,
-    QuantumLiteral,
-    QuantumLiteralError,
-    QuantumLiteralErrorKind,
-    QuantumStateSymbol,
+    scan_quantum_literal, scan_quantum_literal_with_limit, QuantumLiteral, QuantumLiteralError,
+    QuantumLiteralErrorKind, QuantumStateSymbol,
 };
 
 /// Assert that a complete source string is recognized as the expected
@@ -65,18 +59,16 @@ fn assert_literal(source: &str, expected: QuantumStateSymbol) {
     let mut cursor = Cursor::new(source);
 
     let literal = scan_quantum_literal(&mut cursor)
-        .unwrap_or_else(|error| {
-            panic!("valid quantum literal {source:?} failed: {error}")
-        })
-        .unwrap_or_else(|| {
-            panic!("expected quantum literal recognition for {source:?}")
-        });
+        .unwrap_or_else(|error| panic!("valid quantum literal {source:?} failed: {error}"))
+        .unwrap_or_else(|| panic!("expected quantum literal recognition for {source:?}"));
 
     assert_eq!(literal.symbol(), expected);
     assert_eq!(literal.byte_range(), 0..source.len());
     assert_eq!(literal.byte_len(), source.len());
     assert_eq!(
-        literal.spelling(&cursor).expect("source range must be valid"),
+        literal
+            .spelling(&cursor)
+            .expect("source range must be valid"),
         source
     );
     assert!(cursor.is_eof());
@@ -114,7 +106,9 @@ fn assert_literal_prefix(
 
     assert_eq!(literal.symbol(), expected_symbol);
     assert_eq!(
-        literal.spelling(&cursor).expect("source range must be valid"),
+        literal
+            .spelling(&cursor)
+            .expect("source range must be valid"),
         expected_spelling
     );
     assert_eq!(cursor.remaining(), remaining);
@@ -208,54 +202,31 @@ fn rejects_unsupported_state_symbols_without_consuming_input() {
 #[test]
 fn rejects_malformed_delimiters_without_consuming_input() {
     for source in [
-        "",
-        "|",
-        "||",
-        "|0",
-        "|1",
-        "|+",
-        "|-",
-        "|0>",
-        "|1>",
-        "|+>",
-        "|->",
-        "0⟩",
-        "1⟩",
-        "⟨0|",
-        "⟨1|",
-        "<0|",
-        "|0⟩>",
-        "||0⟩",
+        "", "|", "||", "|0", "|1", "|+", "|-", "|0>", "|1>", "|+>", "|->", "0⟩", "1⟩", "⟨0|",
+        "⟨1|", "<0|", "||0⟩",
     ] {
         assert_not_literal_without_consumption(source);
     }
+
+    // `|0⟩>` starts with a whole literal, so the recognizer takes `|0⟩` and
+    // leaves the `>` for the next token.
+    let mut cursor = Cursor::new("|0⟩>");
+    scan_quantum_literal(&mut cursor)
+        .expect("a valid prefix is not a recognizer error")
+        .expect("the `|0⟩` prefix is a literal");
+    assert_eq!(cursor.remaining(), ">");
 }
 
 #[test]
 fn rejects_whitespace_inside_the_canonical_literal() {
-    for source in [
-        "| 0⟩",
-        "|0 ⟩",
-        "| 1⟩",
-        "|+ ⟩",
-        "|- ⟩",
-        "|0\t⟩",
-        "|0\n⟩",
-    ] {
+    for source in ["| 0⟩", "|0 ⟩", "| 1⟩", "|+ ⟩", "|- ⟩", "|0\t⟩", "|0\n⟩"] {
         assert_not_literal_without_consumption(source);
     }
 }
 
 #[test]
 fn rejects_ascii_lookalikes_for_the_unicode_ket_delimiter() {
-    for source in [
-        "|0>",
-        "|1>",
-        "|+>",
-        "|->",
-        "|0}",
-        "|0]",
-    ] {
+    for source in ["|0>", "|1>", "|+>", "|->", "|0}", "|0]"] {
         assert_not_literal_without_consumption(source);
     }
 }
@@ -266,8 +237,8 @@ fn rejects_noncanonical_unicode_variants() {
     // Visually similar characters must not be silently normalized.
     for source in [
         "|0〉", // U+3009, right angle bracket
-        "|0❯", // U+276F, heavy right-pointing angle quotation mark
-        "|0›", // U+203A, single right-pointing angle quotation mark
+        "|0❯",  // U+276F, heavy right-pointing angle quotation mark
+        "|0›",  // U+203A, single right-pointing angle quotation mark
     ] {
         assert_not_literal_without_consumption(source);
     }
@@ -281,13 +252,7 @@ fn does_not_treat_a_general_bra_as_a_compact_ket_literal() {
 
 #[test]
 fn does_not_consume_a_valid_looking_prefix_of_malformed_notation() {
-    for source in [
-        "|00⟩",
-        "|01⟩",
-        "|0>",
-        "|0x",
-        "|+ ",
-    ] {
+    for source in ["|00⟩", "|01⟩", "|0>", "|0x", "|+ "] {
         let mut cursor = Cursor::new(source);
         let before = cursor.position();
 
@@ -306,33 +271,13 @@ fn does_not_consume_a_valid_looking_prefix_of_malformed_notation() {
 
 #[test]
 fn successful_recognition_consumes_exactly_one_literal() {
-    assert_literal_prefix(
-        "|0⟩ + value",
-        "|0⟩",
-        QuantumStateSymbol::Zero,
-        " + value",
-    );
+    assert_literal_prefix("|0⟩ + value", "|0⟩", QuantumStateSymbol::Zero, " + value");
 
-    assert_literal_prefix(
-        "|1⟩; next",
-        "|1⟩",
-        QuantumStateSymbol::One,
-        "; next",
-    );
+    assert_literal_prefix("|1⟩; next", "|1⟩", QuantumStateSymbol::One, "; next");
 
-    assert_literal_prefix(
-        "|+⟩\nnext",
-        "|+⟩",
-        QuantumStateSymbol::Plus,
-        "\nnext",
-    );
+    assert_literal_prefix("|+⟩\nnext", "|+⟩", QuantumStateSymbol::Plus, "\nnext");
 
-    assert_literal_prefix(
-        "|-⟩,next",
-        "|-⟩",
-        QuantumStateSymbol::Minus,
-        ",next",
-    );
+    assert_literal_prefix("|-⟩,next", "|-⟩", QuantumStateSymbol::Minus, ",next");
 }
 
 #[test]
@@ -417,14 +362,8 @@ fn byte_ranges_are_half_open_and_start_at_the_current_cursor() {
         .expect("literal should be recognized");
 
     assert_eq!(literal.start().byte_offset(), start);
-    assert_eq!(
-        literal.end().byte_offset(),
-        start + "|0⟩".len()
-    );
-    assert_eq!(
-        literal.byte_range(),
-        start..start + "|0⟩".len()
-    );
+    assert_eq!(literal.end().byte_offset(), start + "|0⟩".len());
+    assert_eq!(literal.byte_range(), start..start + "|0⟩".len());
     assert_eq!(
         literal.spelling(&cursor).expect("valid source range"),
         "|0⟩"
@@ -472,10 +411,7 @@ fn positions_after_unicode_prefixes_remain_utf8_correct() {
 
     assert_eq!(literal.symbol(), QuantumStateSymbol::Plus);
     assert_eq!(literal.start(), start);
-    assert_eq!(
-        literal.end().byte_offset(),
-        "λ |+⟩".len()
-    );
+    assert_eq!(literal.end().byte_offset(), "λ |+⟩".len());
     assert_eq!(cursor.remaining(), "");
 }
 
@@ -498,12 +434,9 @@ fn unlimited_budget_accepts_every_canonical_literal() {
     for source in ["|0⟩", "|1⟩", "|+⟩", "|-⟩"] {
         let mut cursor = Cursor::new(source);
 
-        let literal = scan_quantum_literal_with_limit(
-            &mut cursor,
-            ResourceLimit::Unlimited,
-        )
-        .expect("unlimited budget should accept a valid literal")
-        .expect("canonical literal should be recognized");
+        let literal = scan_quantum_literal_with_limit(&mut cursor, ResourceLimit::Unlimited)
+            .expect("unlimited budget should accept a valid literal")
+            .expect("canonical literal should be recognized");
 
         assert_eq!(literal.byte_len(), source.len());
         assert!(cursor.is_eof());
@@ -514,8 +447,7 @@ fn unlimited_budget_accepts_every_canonical_literal() {
 fn exact_byte_budget_accepts_the_literal() {
     for source in ["|0⟩", "|1⟩", "|+⟩", "|-⟩"] {
         let mut cursor = Cursor::new(source);
-        let budget = ResourceLimit::at_most(source.len())
-            .expect("literal byte length is nonzero");
+        let budget = ResourceLimit::at_most(source.len()).expect("literal byte length is nonzero");
 
         let literal = scan_quantum_literal_with_limit(&mut cursor, budget)
             .expect("exact budget should accept the literal")
@@ -536,10 +468,7 @@ fn budget_one_byte_below_literal_length_is_reported() {
         let error = scan_quantum_literal_with_limit(&mut cursor, budget)
             .expect_err("undersized budget must be reported");
 
-        assert_eq!(
-            error.kind(),
-            QuantumLiteralErrorKind::ByteBudgetExceeded
-        );
+        assert_eq!(error.kind(), QuantumLiteralErrorKind::ByteBudgetExceeded);
         assert_eq!(error.byte_range(), 0..source.len());
 
         // The recognizer's documented contract consumes the recognized
@@ -552,8 +481,7 @@ fn budget_one_byte_below_literal_length_is_reported() {
 fn budget_failure_has_consistent_source_positions() {
     let source = "|+⟩";
     let mut cursor = Cursor::new(source);
-    let budget = ResourceLimit::at_most(1)
-        .expect("positive budget is valid");
+    let budget = ResourceLimit::at_most(1).expect("positive budget is valid");
 
     let error = scan_quantum_literal_with_limit(&mut cursor, budget)
         .expect_err("literal must exceed the budget");
@@ -604,16 +532,10 @@ fn byte_budget_error_has_a_stable_kind_and_display_message() {
     let source = "|0⟩";
     let mut cursor = Cursor::new(source);
 
-    let error = scan_quantum_literal_with_limit(
-        &mut cursor,
-        ResourceLimit::at_most(1).unwrap(),
-    )
-    .expect_err("budget must be exceeded");
+    let error = scan_quantum_literal_with_limit(&mut cursor, ResourceLimit::at_most(1).unwrap())
+        .expect_err("budget must be exceeded");
 
-    assert_eq!(
-        error.kind(),
-        QuantumLiteralErrorKind::ByteBudgetExceeded
-    );
+    assert_eq!(error.kind(), QuantumLiteralErrorKind::ByteBudgetExceeded);
     assert!(
         error.to_string().contains("byte budget"),
         "display message should explain the resource-policy failure"
@@ -624,11 +546,8 @@ fn byte_budget_error_has_a_stable_kind_and_display_message() {
 fn unrecognized_input_is_not_reported_as_a_budget_error() {
     let mut cursor = Cursor::new("|2⟩");
 
-    let result = scan_quantum_literal_with_limit(
-        &mut cursor,
-        ResourceLimit::at_most(1).unwrap(),
-    )
-    .expect("unrecognized input should not be a budget error");
+    let result = scan_quantum_literal_with_limit(&mut cursor, ResourceLimit::at_most(1).unwrap())
+        .expect("unrecognized input should not be a budget error");
 
     assert!(result.is_none());
     assert_eq!(cursor.byte_offset(), 0);
@@ -754,6 +673,7 @@ fn many_adjacent_literals_can_be_scanned_without_a_fixed_count_limit() {
 fn mixed_literal_stream_is_repeatable() {
     let source = "|0⟩|1⟩|+⟩|-⟩|1⟩|0⟩";
 
+    #[allow(clippy::items_after_statements, reason = "a helper local to this test")]
     fn scan_all(source: &str) -> Vec<(QuantumStateSymbol, std::ops::Range<usize>)> {
         let mut cursor = Cursor::new(source);
         let mut results = Vec::new();
@@ -790,9 +710,5 @@ fn literal_error_types_implement_standard_error_contracts() {
 fn quantum_literal_result_contract(
     literal: QuantumLiteral,
 ) -> (QuantumStateSymbol, std::ops::Range<usize>, usize) {
-    (
-        literal.symbol(),
-        literal.byte_range(),
-        literal.byte_len(),
-    )
+    (literal.symbol(), literal.byte_range(), literal.byte_len())
 }

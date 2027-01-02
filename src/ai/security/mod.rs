@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -308,16 +307,8 @@ pub mod audit;
 // ============================================================================
 
 pub use identity::{
-    AiEntityRef,
-    AiExecutionRef,
-    AiIdentityAssociation,
-    AiIdentityCategory,
-    AiIdentityError,
-    AiIdentityRef,
-    AiIdentityResult,
-    AiPrincipalRef,
-    AiPrincipalSubject,
-    ExternalSubjectId,
+    AiEntityRef, AiExecutionRef, AiIdentityAssociation, AiIdentityCategory, AiIdentityError,
+    AiIdentityRef, AiIdentityResult, AiPrincipalRef, AiPrincipalSubject, ExternalSubjectId,
     IdentityAuthority,
 };
 
@@ -326,10 +317,7 @@ pub use identity::{
 // ============================================================================
 
 pub use authorization::{
-    AiAuthorizationAction,
-    AiAuthorizationRequest,
-    AiAuthorizationResult,
-    AiAuthorizationService,
+    AiAuthorizationAction, AiAuthorizationRequest, AiAuthorizationResult, AiAuthorizationService,
 };
 
 // ============================================================================
@@ -337,15 +325,9 @@ pub use authorization::{
 // ============================================================================
 
 pub use policies::{
-    AiSecurityPolicyBinding,
-    AiSecurityPolicyBindingId,
-    AiSecurityPolicyError,
-    AiSecurityPolicyReference,
-    AiSecurityPolicyResult,
-    AiSecurityPolicyScope,
-    AiSecurityPolicySet,
-    AiSecurityPolicySubject,
-    AiSecurityPolicyTarget,
+    AiSecurityPolicyBinding, AiSecurityPolicyBindingId, AiSecurityPolicyError,
+    AiSecurityPolicyReference, AiSecurityPolicyResult, AiSecurityPolicyScope, AiSecurityPolicySet,
+    AiSecurityPolicySubject, AiSecurityPolicyTarget,
 };
 
 // ============================================================================
@@ -353,14 +335,8 @@ pub use policies::{
 // ============================================================================
 
 pub use isolation::{
-    AiIsolationBoundary,
-    AiIsolationBoundaryId,
-    AiIsolationControlId,
-    AiIsolationDisposition,
-    AiIsolationError,
-    AiIsolationPlan,
-    AiIsolationRequirement,
-    AiIsolationResult,
+    AiIsolationBoundary, AiIsolationBoundaryId, AiIsolationControlId, AiIsolationDisposition,
+    AiIsolationError, AiIsolationPlan, AiIsolationRequirement, AiIsolationResult,
     AiIsolationSubject,
 };
 
@@ -369,17 +345,9 @@ pub use isolation::{
 // ============================================================================
 
 pub use integrity::{
-    refresh_artifact_digest,
-    verify_artifact,
-    AiArtifactIntegrityProvider,
-    AiContentDigest,
-    AiIntegrityError,
-    AiIntegrityEvidence,
-    AiIntegrityPolicy,
-    AiIntegrityResult,
-    AiIntegrityService,
-    BackendArtifactIntegrityProvider,
-    BACKEND_SHA256_ALGORITHM,
+    refresh_artifact_digest, verify_artifact, AiArtifactIntegrityProvider, AiContentDigest,
+    AiIntegrityError, AiIntegrityEvidence, AiIntegrityPolicy, AiIntegrityResult,
+    AiIntegrityService, BackendArtifactIntegrityProvider, BACKEND_SHA256_ALGORITHM,
 };
 
 // ============================================================================
@@ -387,20 +355,8 @@ pub use integrity::{
 // ============================================================================
 
 pub use audit::{
-    AiAuditCategory,
-    AiAuditDecision,
-    AiAuditDurability,
-    AiAuditError,
-    AiAuditEvent,
-    AiAuditEventId,
-    AiAuditFieldName,
-    AiAuditFieldValue,
-    AiAuditOutcome,
-    AiAuditReceipt,
-    AiAuditResult,
-    AiAuditService,
-    AiAuditSink,
-    AiAuditSourceRef,
-    AiAuditTimestamp,
+    AiAuditCategory, AiAuditDecision, AiAuditDurability, AiAuditError, AiAuditEvent,
+    AiAuditEventId, AiAuditFieldName, AiAuditFieldValue, AiAuditOutcome, AiAuditReceipt,
+    AiAuditResult, AiAuditService, AiAuditSink, AiAuditSourceRef, AiAuditTimestamp,
     AI_AUDIT_SCHEMA_VERSION,
 };

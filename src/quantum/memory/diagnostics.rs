@@ -282,8 +282,7 @@ use super::types::{ByteCount, QubitCount};
 // =============================================================================
 
 /// Stable identifier for the diagnostics schema.
-pub const MEMORY_DIAGNOSTICS_SCHEMA_ID: &str =
-    "zamani.quantum.memory.diagnostics";
+pub const MEMORY_DIAGNOSTICS_SCHEMA_ID: &str = "zamani.quantum.memory.diagnostics";
 
 /// Semantic version of the diagnostics schema.
 pub const MEMORY_DIAGNOSTICS_SCHEMA_VERSION: u16 = 1;
@@ -341,6 +340,7 @@ pub enum DiagnosticStorageKind {
 
 impl DiagnosticStorageKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -388,6 +388,7 @@ pub enum DiagnosticAllocationClass {
 
 impl DiagnosticAllocationClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Temporary => "temporary",
@@ -421,6 +422,7 @@ impl StateRepresentationLabel {
     }
 
     /// Returns the machine-readable label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -447,6 +449,7 @@ impl ProviderLabel {
     }
 
     /// Returns the provider label.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -484,12 +487,26 @@ impl Counter {
         loop {
             let next = current.saturating_add(amount);
 
-            match self.0.compare_exchange_weak(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
+                Ok(_) => return,
+                Err(observed) => current = observed,
+            }
+        }
+    }
+
+    fn subtract_saturating(&self, amount: u64) {
+        let mut current = self.0.load(Ordering::Relaxed);
+
+        loop {
+            let next = current.saturating_sub(amount);
+
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -520,12 +537,10 @@ impl ByteCounter {
         loop {
             let next = current.saturating_add(amount);
 
-            match self.0.compare_exchange_weak(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -538,12 +553,10 @@ impl ByteCounter {
         loop {
             let next = current.saturating_sub(amount);
 
-            match self.0.compare_exchange_weak(
-                current,
-                next,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, next, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -572,12 +585,10 @@ impl PeakCounter {
         let mut current = self.0.load(Ordering::Relaxed);
 
         while value > current {
-            match self.0.compare_exchange_weak(
-                current,
-                value,
-                Ordering::Relaxed,
-                Ordering::Relaxed,
-            ) {
+            match self
+                .0
+                .compare_exchange_weak(current, value, Ordering::Relaxed, Ordering::Relaxed)
+            {
                 Ok(_) => return,
                 Err(observed) => current = observed,
             }
@@ -631,24 +642,20 @@ impl MutableDimensionStatistics {
 
         self.peak_bytes = self.peak_bytes.max(self.current_bytes);
 
-        self.allocated_bytes_total =
-            self.allocated_bytes_total.saturating_add(bytes);
+        self.allocated_bytes_total = self.allocated_bytes_total.saturating_add(bytes);
 
-        self.allocation_count =
-            self.allocation_count.saturating_add(1);
+        self.allocation_count = self.allocation_count.saturating_add(1);
     }
 
-    fn release(&mut self, bytes: u64) {
+    const fn release(&mut self, bytes: u64) {
         self.current_bytes = self.current_bytes.saturating_sub(bytes);
 
-        self.released_bytes_total =
-            self.released_bytes_total.saturating_add(bytes);
+        self.released_bytes_total = self.released_bytes_total.saturating_add(bytes);
 
-        self.release_count =
-            self.release_count.saturating_add(1);
+        self.release_count = self.release_count.saturating_add(1);
     }
 
-    fn snapshot(&self) -> DimensionStatistics {
+    const fn snapshot(&self) -> DimensionStatistics {
         DimensionStatistics {
             current_bytes: self.current_bytes,
             peak_bytes: self.peak_bytes,
@@ -691,6 +698,7 @@ impl MemoryPressure {
     ///
     /// Values outside that range are clamped rather than rejected because
     /// diagnostics must remain non-failing.
+    #[must_use]
     pub fn from_ratio(ratio: f64) -> Self {
         if !ratio.is_finite() {
             return Self::Unknown;
@@ -710,6 +718,7 @@ impl MemoryPressure {
     }
 
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -746,6 +755,7 @@ pub enum DiagnosticsHealth {
 
 impl DiagnosticsHealth {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Healthy => "healthy",
@@ -1024,6 +1034,7 @@ impl Default for MemoryDiagnostics {
 
 impl MemoryDiagnostics {
     /// Creates a diagnostics collector with default bounded dimensions.
+    #[must_use]
     pub fn new() -> Self {
         Self::with_max_dimension_entries(DEFAULT_MAX_DIMENSION_ENTRIES)
     }
@@ -1032,6 +1043,7 @@ impl MemoryDiagnostics {
     /// dynamic dimension.
     ///
     /// A zero capacity is accepted and means dynamic dimensions are disabled.
+    #[must_use]
     pub fn with_max_dimension_entries(max_dimension_entries: usize) -> Self {
         Self {
             inner: Arc::new(DiagnosticsInner {
@@ -1104,6 +1116,7 @@ impl MemoryDiagnostics {
     }
 
     /// Returns whether collection is enabled.
+    #[must_use]
     pub fn is_enabled(&self) -> bool {
         self.inner.enabled.load(Ordering::Acquire)
     }
@@ -1113,20 +1126,15 @@ impl MemoryDiagnostics {
     /// This does not repair underlying application/resource state. It only
     /// acknowledges the diagnostic condition.
     pub fn acknowledge_health(&self) {
-        self.inner
-            .health_degraded
-            .store(false, Ordering::Release);
+        self.inner.health_degraded.store(false, Ordering::Release);
     }
 
     /// Returns the current diagnostics health.
+    #[must_use]
     pub fn health(&self) -> DiagnosticsHealth {
         if !self.is_enabled() {
             DiagnosticsHealth::Disabled
-        } else if self
-            .inner
-            .health_degraded
-            .load(Ordering::Acquire)
-        {
+        } else if self.inner.health_degraded.load(Ordering::Acquire) {
             DiagnosticsHealth::Degraded
         } else {
             DiagnosticsHealth::Healthy
@@ -1154,7 +1162,9 @@ impl MemoryDiagnostics {
         let bytes = bytes.get();
 
         self.inner.total_current.add(bytes);
-        self.inner.total_peak.observe(self.inner.total_current.load());
+        self.inner
+            .total_peak
+            .observe(self.inner.total_current.load());
 
         self.inner.total_allocated.add(bytes);
         self.inner.live_allocations.increment();
@@ -1185,8 +1195,7 @@ impl MemoryDiagnostics {
                     .checkpoint_peak
                     .observe(self.inner.checkpoint_current.load());
             }
-            DiagnosticAllocationClass::Metadata
-            | DiagnosticAllocationClass::Other => {}
+            DiagnosticAllocationClass::Metadata | DiagnosticAllocationClass::Other => {}
         }
 
         if storage == DiagnosticStorageKind::Device
@@ -1235,9 +1244,7 @@ impl MemoryDiagnostics {
         let current_before = self.inner.total_current.load();
 
         if bytes > current_before {
-            self.inner
-                .health_degraded
-                .store(true, Ordering::Release);
+            self.inner.health_degraded.store(true, Ordering::Release);
         }
 
         self.inner.total_current.subtract_saturating(bytes);
@@ -1251,9 +1258,7 @@ impl MemoryDiagnostics {
                 let current = self.inner.state_current.load();
 
                 if bytes > current {
-                    self.inner
-                        .health_degraded
-                        .store(true, Ordering::Release);
+                    self.inner.health_degraded.store(true, Ordering::Release);
                 }
 
                 self.inner.state_current.subtract_saturating(bytes);
@@ -1267,8 +1272,7 @@ impl MemoryDiagnostics {
             DiagnosticAllocationClass::Checkpoint => {
                 self.inner.checkpoint_current.subtract_saturating(bytes);
             }
-            DiagnosticAllocationClass::Metadata
-            | DiagnosticAllocationClass::Other => {}
+            DiagnosticAllocationClass::Metadata | DiagnosticAllocationClass::Other => {}
         }
 
         if storage == DiagnosticStorageKind::Device
@@ -1279,17 +1283,9 @@ impl MemoryDiagnostics {
             self.inner.provider_current.subtract_saturating(bytes);
         }
 
-        self.record_dimension_release(
-            &self.inner.by_storage,
-            storage.as_str(),
-            bytes,
-        );
+        self.record_dimension_release(&self.inner.by_storage, storage.as_str(), bytes);
 
-        self.record_dimension_release(
-            &self.inner.by_allocation_class,
-            class.as_str(),
-            bytes,
-        );
+        self.record_dimension_release(&self.inner.by_allocation_class, class.as_str(), bytes);
     }
 
     /// Records an allocation failure.
@@ -1469,9 +1465,7 @@ impl MemoryDiagnostics {
 
         self.inner.invariant_violations.increment();
 
-        self.inner
-            .health_degraded
-            .store(true, Ordering::Release);
+        self.inner.health_degraded.store(true, Ordering::Release);
     }
 
     // =========================================================================
@@ -1529,11 +1523,7 @@ impl MemoryDiagnostics {
 
         let key = format!("{dimension}={value}");
 
-        self.record_dimension_release(
-            &self.inner.custom_dimensions,
-            &key,
-            bytes.get(),
-        );
+        self.record_dimension_release(&self.inner.custom_dimensions, &key, bytes.get());
     }
 
     // =========================================================================
@@ -1541,6 +1531,7 @@ impl MemoryDiagnostics {
     // =========================================================================
 
     /// Returns a point-in-time counter snapshot.
+    #[must_use]
     pub fn counters(&self) -> DiagnosticsCounters {
         DiagnosticsCounters {
             allocations: self.inner.allocations.load(),
@@ -1561,36 +1552,43 @@ impl MemoryDiagnostics {
     }
 
     /// Returns the total current memory attributed to diagnostics.
+    #[must_use]
     pub fn current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.total_current.load())
     }
 
     /// Returns the peak total memory attributed to diagnostics.
+    #[must_use]
     pub fn peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.total_peak.load())
     }
 
     /// Returns current quantum-state memory.
+    #[must_use]
     pub fn state_current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.state_current.load())
     }
 
     /// Returns peak quantum-state memory.
+    #[must_use]
     pub fn state_peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.state_peak.load())
     }
 
     /// Returns the current provider/device memory attributed to diagnostics.
+    #[must_use]
     pub fn provider_current_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.provider_current.load())
     }
 
     /// Returns peak provider/device memory.
+    #[must_use]
     pub fn provider_peak_bytes(&self) -> ByteCount {
         ByteCount::new(self.inner.provider_peak.load())
     }
 
     /// Returns the current number of logically live allocation events.
+    #[must_use]
     pub fn live_allocations(&self) -> u64 {
         self.inner.live_allocations.load()
     }
@@ -1598,6 +1596,11 @@ impl MemoryDiagnostics {
     /// Returns the cache hit ratio.
     ///
     /// If no cache accesses have been recorded, returns `None`.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn cache_hit_ratio(&self) -> Option<f64> {
         let hits = self.inner.cache_hits.load();
         let misses = self.inner.cache_misses.load();
@@ -1617,14 +1620,17 @@ impl MemoryDiagnostics {
     /// Classifies memory pressure using a caller-provided capacity.
     ///
     /// This method never queries OS, GPU or QPU APIs.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn memory_pressure(&self, capacity: Option<ByteCount>) -> MemoryPressure {
         match capacity {
             Some(capacity) if capacity.get() > 0 => {
                 let current = self.current_bytes().get();
 
-                MemoryPressure::from_ratio(
-                    current as f64 / capacity.get() as f64,
-                )
+                MemoryPressure::from_ratio(current as f64 / capacity.get() as f64)
             }
             _ => MemoryPressure::Unknown,
         }
@@ -1638,15 +1644,13 @@ impl MemoryDiagnostics {
     ///
     /// Dynamic maps are copied under short-lived mutex guards. No lock is held
     /// while constructing the complete snapshot.
+    #[must_use]
     pub fn snapshot(&self) -> MemoryDiagnosticsSnapshot {
         let by_storage = snapshot_dimension(&self.inner.by_storage);
-        let by_allocation_class =
-            snapshot_dimension(&self.inner.by_allocation_class);
-        let by_representation =
-            snapshot_dimension(&self.inner.by_representation);
+        let by_allocation_class = snapshot_dimension(&self.inner.by_allocation_class);
+        let by_representation = snapshot_dimension(&self.inner.by_representation);
         let by_provider = snapshot_dimension(&self.inner.by_provider);
-        let custom_dimensions =
-            snapshot_dimension(&self.inner.custom_dimensions);
+        let custom_dimensions = snapshot_dimension(&self.inner.custom_dimensions);
 
         MemoryDiagnosticsSnapshot {
             schema_id: MEMORY_DIAGNOSTICS_SCHEMA_ID,
@@ -1701,9 +1705,7 @@ impl MemoryDiagnostics {
         capacity: usize,
     ) {
         let Ok(mut map) = map.lock() else {
-            self.inner
-                .health_degraded
-                .store(true, Ordering::Release);
+            self.inner.health_degraded.store(true, Ordering::Release);
             return;
         };
 
@@ -1730,18 +1732,14 @@ impl MemoryDiagnostics {
         bytes: u64,
     ) {
         let Ok(mut map) = map.lock() else {
-            self.inner
-                .health_degraded
-                .store(true, Ordering::Release);
+            self.inner.health_degraded.store(true, Ordering::Release);
             return;
         };
 
         if let Some(statistics) = map.get_mut(key) {
             statistics.release(bytes);
         } else {
-            self.inner
-                .health_degraded
-                .store(true, Ordering::Release);
+            self.inner.health_degraded.store(true, Ordering::Release);
         }
     }
 }
@@ -1761,6 +1759,7 @@ impl MemoryDiagnostics {
 ///
 /// This is not a secret detector. Callers remain responsible for not supplying
 /// credentials or sensitive data.
+#[must_use]
 pub fn sanitize_label(value: &str) -> String {
     value
         .chars()
@@ -1877,11 +1876,7 @@ mod tests {
     fn representation_labels_are_bounded() {
         let diagnostics = MemoryDiagnostics::new();
 
-        diagnostics.record_state_memory(
-            "state_vector",
-            ByteCount::new(128),
-            QubitCount::new(3),
-        );
+        diagnostics.record_state_memory("state_vector", ByteCount::new(128), QubitCount::new(3));
 
         let snapshot = diagnostics.snapshot();
 
@@ -1898,17 +1893,9 @@ mod tests {
     fn custom_dimension_is_bounded() {
         let diagnostics = MemoryDiagnostics::with_max_dimension_entries(1);
 
-        diagnostics.record_custom_allocation(
-            "workload",
-            "first",
-            ByteCount::new(10),
-        );
+        diagnostics.record_custom_allocation("workload", "first", ByteCount::new(10));
 
-        diagnostics.record_custom_allocation(
-            "workload",
-            "second",
-            ByteCount::new(20),
-        );
+        diagnostics.record_custom_allocation("workload", "second", ByteCount::new(20));
 
         let snapshot = diagnostics.snapshot();
 
@@ -1940,25 +1927,13 @@ mod tests {
 
     #[test]
     fn pressure_thresholds_are_stable() {
-        assert_eq!(
-            MemoryPressure::from_ratio(0.10),
-            MemoryPressure::Normal
-        );
+        assert_eq!(MemoryPressure::from_ratio(0.10), MemoryPressure::Normal);
 
-        assert_eq!(
-            MemoryPressure::from_ratio(0.50),
-            MemoryPressure::Elevated
-        );
+        assert_eq!(MemoryPressure::from_ratio(0.50), MemoryPressure::Elevated);
 
-        assert_eq!(
-            MemoryPressure::from_ratio(0.75),
-            MemoryPressure::High
-        );
+        assert_eq!(MemoryPressure::from_ratio(0.75), MemoryPressure::High);
 
-        assert_eq!(
-            MemoryPressure::from_ratio(0.90),
-            MemoryPressure::Critical
-        );
+        assert_eq!(MemoryPressure::from_ratio(0.90), MemoryPressure::Critical);
 
         assert_eq!(
             MemoryPressure::from_ratio(f64::NAN),
@@ -1976,10 +1951,7 @@ mod tests {
             DiagnosticAllocationClass::Temporary,
         );
 
-        assert_eq!(
-            diagnostics.health(),
-            DiagnosticsHealth::Degraded
-        );
+        assert_eq!(diagnostics.health(), DiagnosticsHealth::Degraded);
 
         assert_eq!(diagnostics.current_bytes().get(), 0);
     }
@@ -1990,15 +1962,9 @@ mod tests {
 
         diagnostics.record_invariant_violation();
 
-        assert_eq!(
-            diagnostics.health(),
-            DiagnosticsHealth::Degraded
-        );
+        assert_eq!(diagnostics.health(), DiagnosticsHealth::Degraded);
 
-        assert_eq!(
-            diagnostics.counters().invariant_violations,
-            1
-        );
+        assert_eq!(diagnostics.counters().invariant_violations, 1);
     }
 
     #[test]
@@ -2015,10 +1981,7 @@ mod tests {
 
         assert_eq!(diagnostics.current_bytes().get(), 0);
         assert_eq!(diagnostics.counters().allocations, 0);
-        assert_eq!(
-            diagnostics.health(),
-            DiagnosticsHealth::Disabled
-        );
+        assert_eq!(diagnostics.health(), DiagnosticsHealth::Disabled);
     }
 
     #[test]
@@ -2082,14 +2045,8 @@ mod tests {
         let diagnostics = MemoryDiagnostics::new();
         let snapshot = diagnostics.snapshot();
 
-        assert_eq!(
-            snapshot.schema_id,
-            MEMORY_DIAGNOSTICS_SCHEMA_ID
-        );
+        assert_eq!(snapshot.schema_id, MEMORY_DIAGNOSTICS_SCHEMA_ID);
 
-        assert_eq!(
-            snapshot.schema_version,
-            MEMORY_DIAGNOSTICS_SCHEMA_VERSION
-        );
+        assert_eq!(snapshot.schema_version, MEMORY_DIAGNOSTICS_SCHEMA_VERSION);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -165,17 +164,10 @@
 use crate::stdlib::context::OperationContext;
 
 use crate::stdlib::provider::{
-    Provider,
-    ProviderDescriptor,
-    ProviderId,
-    ProviderLifecycle,
-    ProviderStatus,
+    Provider, ProviderDescriptor, ProviderId, ProviderLifecycle, ProviderStatus,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::platforms::host::HostEnvironment;
 
@@ -253,7 +245,6 @@ const COMPONENT: &str = "zur.platforms.provider";
 ///
 /// Unknown information must remain unknown rather than being guessed.
 pub trait PlatformProvider: ProviderLifecycle {
-
     /// Obtains an immutable description of the host environment.
     ///
     /// The returned HostEnvironment is owned by the canonical
@@ -322,7 +313,6 @@ pub trait PlatformProvider: ProviderLifecycle {
 /// remain with their respective authorities.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlatformObservation {
-
     /// Identity of the provider that supplied the observation.
     provider_id: ProviderId,
 
@@ -331,7 +321,6 @@ pub struct PlatformObservation {
 }
 
 impl PlatformObservation {
-
     /// Creates a platform observation from an explicit provider
     /// identity and an existing host-environment description.
     ///
@@ -341,10 +330,7 @@ impl PlatformObservation {
     /// It is public to support independently implemented platform
     /// adapters and integration tests.
     #[must_use]
-    pub fn new(
-        provider_id: ProviderId,
-        environment: HostEnvironment,
-    ) -> Self {
+    pub fn new(provider_id: ProviderId, environment: HostEnvironment) -> Self {
         Self {
             provider_id,
             environment,
@@ -415,40 +401,27 @@ pub async fn observe_platform(
     provider: &dyn PlatformProvider,
     context: &OperationContext,
 ) -> ZurResult<PlatformObservation> {
-
     if context.is_cancelled() {
         return Err(
-            ZurError::cancelled(
-                "platform observation cancelled before execution",
-            )
-            .with_component(COMPONENT)
-            .with_operation("observe_platform"),
+            ZurError::cancelled("platform observation cancelled before execution")
+                .with_component(COMPONENT)
+                .with_operation("observe_platform"),
         );
     }
 
-    let environment = provider
-        .observe_host_environment(context)
-        .await?;
+    let environment = provider.observe_host_environment(context).await?;
 
     if context.is_cancelled() {
         return Err(
-            ZurError::cancelled(
-                "platform observation cancelled before completion",
-            )
-            .with_component(COMPONENT)
-            .with_operation("observe_platform"),
+            ZurError::cancelled("platform observation cancelled before completion")
+                .with_component(COMPONENT)
+                .with_operation("observe_platform"),
         );
     }
 
-    let provider_id = provider
-        .descriptor()
-        .id()
-        .clone();
+    let provider_id = provider.descriptor().id().clone();
 
-    Ok(PlatformObservation::new(
-        provider_id,
-        environment,
-    ))
+    Ok(PlatformObservation::new(provider_id, environment))
 }
 
 // =============================================================================
@@ -461,9 +434,7 @@ pub async fn observe_platform(
 ///
 /// It does not create a platform-specific provider descriptor.
 #[must_use]
-pub fn platform_provider_descriptor(
-    provider: &dyn PlatformProvider,
-) -> &ProviderDescriptor {
+pub fn platform_provider_descriptor(provider: &dyn PlatformProvider) -> &ProviderDescriptor {
     provider.descriptor()
 }
 
@@ -471,9 +442,7 @@ pub fn platform_provider_descriptor(
 ///
 /// Provider identity remains owned by stdlib/provider.rs.
 #[must_use]
-pub fn platform_provider_id(
-    provider: &dyn PlatformProvider,
-) -> &ProviderId {
+pub fn platform_provider_id(provider: &dyn PlatformProvider) -> &ProviderId {
     provider.descriptor().id()
 }
 
@@ -482,9 +451,7 @@ pub fn platform_provider_id(
 /// Provider status is not proof of hardware availability,
 /// resource reservation or execution feasibility.
 #[must_use]
-pub fn platform_provider_status(
-    provider: &dyn PlatformProvider,
-) -> ProviderStatus {
+pub fn platform_provider_status(provider: &dyn PlatformProvider) -> ProviderStatus {
     provider.status()
 }
 
@@ -497,22 +464,15 @@ mod tests {
 
     use super::*;
 
-    use crate::zur::platforms::host::{
-        HostPlatformDescriptor,
-    };
+    use crate::zur::platforms::host::HostPlatformDescriptor;
 
     fn provider_id() -> ProviderId {
-        ProviderId::new(
-            "org.zamani.test.platform",
-        )
-        .expect("test provider identity must be valid")
+        ProviderId::new("org.zamani.test.platform").expect("test provider identity must be valid")
     }
 
     fn host_environment() -> HostEnvironment {
-        let platform = HostPlatformDescriptor::from_id(
-            "org.example.test-platform",
-        )
-        .expect("platform identity must be valid");
+        let platform = HostPlatformDescriptor::from_id("org.example.test-platform")
+            .expect("platform identity must be valid");
 
         HostEnvironment::builder(platform)
             .build()
@@ -521,43 +481,25 @@ mod tests {
 
     #[test]
     fn observation_preserves_provider_identity() {
-
         let identity = provider_id();
 
-        let observation = PlatformObservation::new(
-            identity.clone(),
-            host_environment(),
-        );
+        let observation = PlatformObservation::new(identity.clone(), host_environment());
 
-        assert_eq!(
-            observation.provider_id(),
-            &identity,
-        );
+        assert_eq!(observation.provider_id(), &identity,);
     }
 
     #[test]
     fn observation_preserves_host_environment() {
-
         let environment = host_environment();
 
-        let observation = PlatformObservation::new(
-            provider_id(),
-            environment.clone(),
-        );
+        let observation = PlatformObservation::new(provider_id(), environment.clone());
 
-        assert_eq!(
-            observation.environment(),
-            &environment,
-        );
+        assert_eq!(observation.environment(), &environment,);
     }
 
     #[test]
     fn observation_can_be_consumed() {
-
-        let observation = PlatformObservation::new(
-            provider_id(),
-            host_environment(),
-        );
+        let observation = PlatformObservation::new(provider_id(), host_environment());
 
         let environment = observation.into_environment();
 
@@ -569,36 +511,20 @@ mod tests {
 
     #[test]
     fn platform_observation_supports_open_world_provider_ids() {
+        let identity = ProviderId::new("future.photonics.platform.integration")
+            .expect("future provider identities must be accepted");
 
-        let identity = ProviderId::new(
-            "future.photonics.platform.integration",
-        )
-        .expect("future provider identities must be accepted");
+        let observation = PlatformObservation::new(identity.clone(), host_environment());
 
-        let observation = PlatformObservation::new(
-            identity.clone(),
-            host_environment(),
-        );
-
-        assert_eq!(
-            observation.provider_id(),
-            &identity,
-        );
+        assert_eq!(observation.provider_id(), &identity,);
     }
 
     #[test]
     fn platform_observation_is_cloneable() {
-
-        let observation = PlatformObservation::new(
-            provider_id(),
-            host_environment(),
-        );
+        let observation = PlatformObservation::new(provider_id(), host_environment());
 
         let cloned = observation.clone();
 
-        assert_eq!(
-            observation,
-            cloned,
-        );
+        assert_eq!(observation, cloned,);
     }
 }

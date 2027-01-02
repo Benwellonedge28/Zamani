@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -96,14 +95,9 @@ use core::fmt;
 use std::collections::BTreeSet;
 use std::error::Error;
 
-use crate::ai::ids::{
-    AiModelId,
-    AiParameterId,
-};
+use crate::ai::ids::{AiModelId, AiParameterId};
 
-use crate::ai::model::parameters::{
-    ModelParameters,
-};
+use crate::ai::model::parameters::ModelParameters;
 
 use crate::ai::version::AiModelSchemaVersion;
 
@@ -111,10 +105,7 @@ use crate::ai::version::AiModelSchemaVersion;
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), TransferError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), TransferError> {
     if value.trim().is_empty() {
         return Err(TransferError::EmptyText { field });
     }
@@ -126,32 +117,20 @@ fn validate_text(
     Ok(())
 }
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), TransferError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), TransferError> {
     validate_text(field, value)?;
 
-    if value
-        .split('.')
-        .any(|segment| {
-            segment.is_empty()
-                || !segment.chars().enumerate().all(
-                    |(index, character)| {
-                        character == '_'
-                            || character.is_alphanumeric()
-                                && (index > 0
-                                    || !character.is_numeric())
-                    },
-                )
-        })
-    {
-        return Err(
-            TransferError::InvalidIdentifier {
-                field,
-                value: value.to_owned(),
-            },
-        );
+    if value.split('.').any(|segment| {
+        segment.is_empty()
+            || !segment.chars().enumerate().all(|(index, character)| {
+                character == '_'
+                    || character.is_alphanumeric() && (index > 0 || !character.is_numeric())
+            })
+    }) {
+        return Err(TransferError::InvalidIdentifier {
+            field,
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
@@ -179,10 +158,7 @@ pub struct TransferModelRef {
 impl TransferModelRef {
     /// Creates a versioned model reference.
     #[must_use]
-    pub const fn new(
-        model_id: AiModelId,
-        schema_version: AiModelSchemaVersion,
-    ) -> Self {
+    pub const fn new(model_id: AiModelId, schema_version: AiModelSchemaVersion) -> Self {
         Self {
             model_id,
             schema_version,
@@ -218,15 +194,10 @@ pub struct TransferStrategy(String);
 
 impl TransferStrategy {
     /// Creates a validated strategy identity.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, TransferError> {
+    pub fn new(identifier: impl Into<String>) -> Result<Self, TransferError> {
         let identifier = identifier.into();
 
-        validate_identifier(
-            "transfer strategy",
-            &identifier,
-        )?;
+        validate_identifier("transfer strategy", &identifier)?;
 
         Ok(Self(identifier))
     }
@@ -239,10 +210,7 @@ impl TransferStrategy {
 }
 
 impl fmt::Display for TransferStrategy {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -259,15 +227,10 @@ pub struct TransferArtifactKind(String);
 
 impl TransferArtifactKind {
     /// Creates a validated artifact classification.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, TransferError> {
+    pub fn new(identifier: impl Into<String>) -> Result<Self, TransferError> {
         let identifier = identifier.into();
 
-        validate_identifier(
-            "transfer artifact kind",
-            &identifier,
-        )?;
+        validate_identifier("transfer artifact kind", &identifier)?;
 
         Ok(Self(identifier))
     }
@@ -318,10 +281,7 @@ impl TransferArtifactRef {
     ) -> Result<Self, TransferError> {
         let identity = identity.into();
 
-        validate_text(
-            "transfer artifact identity",
-            &identity,
-        )?;
+        validate_text("transfer artifact identity", &identity)?;
 
         Ok(Self {
             kind,
@@ -332,16 +292,10 @@ impl TransferArtifactRef {
     }
 
     /// Attaches an artifact revision.
-    pub fn with_revision(
-        mut self,
-        revision: impl Into<String>,
-    ) -> Result<Self, TransferError> {
+    pub fn with_revision(mut self, revision: impl Into<String>) -> Result<Self, TransferError> {
         let revision = revision.into();
 
-        validate_text(
-            "artifact revision",
-            &revision,
-        )?;
+        validate_text("artifact revision", &revision)?;
 
         self.revision = Some(revision);
 
@@ -390,10 +344,7 @@ pub struct TransferParameterMapping {
 impl TransferParameterMapping {
     /// Creates an identity-preserving parameter mapping.
     #[must_use]
-    pub const fn new(
-        source: AiParameterId,
-        target: AiParameterId,
-    ) -> Self {
+    pub const fn new(source: AiParameterId, target: AiParameterId) -> Self {
         Self {
             source,
             target,
@@ -409,10 +360,7 @@ impl TransferParameterMapping {
     ) -> Result<Self, TransferError> {
         let identifier = identifier.into();
 
-        validate_identifier(
-            "parameter transformation",
-            &identifier,
-        )?;
+        validate_identifier("parameter transformation", &identifier)?;
 
         self.transformation = Some(identifier);
 
@@ -421,10 +369,7 @@ impl TransferParameterMapping {
 
     /// Sets the intended target parameter disposition.
     #[must_use]
-    pub fn with_disposition(
-        mut self,
-        disposition: TransferDisposition,
-    ) -> Self {
+    pub fn with_disposition(mut self, disposition: TransferDisposition) -> Self {
         self.disposition = disposition;
         self
     }
@@ -495,17 +440,11 @@ impl TransferLineage {
         ];
 
         for reference in references.into_iter().flatten() {
-            validate_text(
-                "provenance reference",
-                reference,
-            )?;
+            validate_text("provenance reference", reference)?;
         }
 
         for reference in &self.additional_references {
-            validate_text(
-                "additional provenance reference",
-                reference,
-            )?;
+            validate_text("additional provenance reference", reference)?;
         }
 
         Ok(())
@@ -561,10 +500,8 @@ impl TransferPlan {
             strategy,
             parameter_mappings: Vec::new(),
             artifacts: Vec::new(),
-            unmapped_target_policy:
-                UnmappedTargetPolicy::Reject,
-            unmapped_source_policy:
-                UnmappedSourcePolicy::Ignore,
+            unmapped_target_policy: UnmappedTargetPolicy::Reject,
+            unmapped_source_policy: UnmappedSourcePolicy::Ignore,
             lineage: TransferLineage::default(),
         }
     }
@@ -573,50 +510,35 @@ impl TransferPlan {
     ///
     /// Duplicate target mappings are rejected during validation.
     #[must_use]
-    pub fn with_parameter_mapping(
-        mut self,
-        mapping: TransferParameterMapping,
-    ) -> Self {
+    pub fn with_parameter_mapping(mut self, mapping: TransferParameterMapping) -> Self {
         self.parameter_mappings.push(mapping);
         self
     }
 
     /// Adds a transferable artifact.
     #[must_use]
-    pub fn with_artifact(
-        mut self,
-        artifact: TransferArtifactRef,
-    ) -> Self {
+    pub fn with_artifact(mut self, artifact: TransferArtifactRef) -> Self {
         self.artifacts.push(artifact);
         self
     }
 
     /// Sets the unmapped target parameter policy.
     #[must_use]
-    pub fn with_unmapped_target_policy(
-        mut self,
-        policy: UnmappedTargetPolicy,
-    ) -> Self {
+    pub fn with_unmapped_target_policy(mut self, policy: UnmappedTargetPolicy) -> Self {
         self.unmapped_target_policy = policy;
         self
     }
 
     /// Sets the unmapped source parameter policy.
     #[must_use]
-    pub fn with_unmapped_source_policy(
-        mut self,
-        policy: UnmappedSourcePolicy,
-    ) -> Self {
+    pub fn with_unmapped_source_policy(mut self, policy: UnmappedSourcePolicy) -> Self {
         self.unmapped_source_policy = policy;
         self
     }
 
     /// Attaches transfer lineage.
     #[must_use]
-    pub fn with_lineage(
-        mut self,
-        lineage: TransferLineage,
-    ) -> Self {
+    pub fn with_lineage(mut self, lineage: TransferLineage) -> Self {
         self.lineage = lineage;
         self
     }
@@ -643,8 +565,7 @@ impl TransferPlan {
         self.lineage.validate()?;
 
         if self.source.model_id == self.target.model_id
-            && self.source.schema_version
-                != self.target.schema_version
+            && self.source.schema_version != self.target.schema_version
         {
             // Cross-version self-adaptation is permitted.
             // Compatibility must be established by the canonical
@@ -656,57 +577,30 @@ impl TransferPlan {
 
         for mapping in &self.parameter_mappings {
             if !mapped_targets.insert(mapping.target) {
-                return Err(
-                    TransferError::DuplicateTargetMapping(
-                        mapping.target,
-                    ),
-                );
+                return Err(TransferError::DuplicateTargetMapping(mapping.target));
             }
 
             let source = source_parameters
                 .as_slice()
                 .iter()
-                .find(|parameter| {
-                    parameter.id == mapping.source
-                })
-                .ok_or(
-                    TransferError::UnknownSourceParameter(
-                        mapping.source,
-                    ),
-                )?;
+                .find(|parameter| parameter.id == mapping.source)
+                .ok_or(TransferError::UnknownSourceParameter(mapping.source))?;
 
             let target = target_parameters
                 .as_slice()
                 .iter()
-                .find(|parameter| {
-                    parameter.id == mapping.target
-                })
-                .ok_or(
-                    TransferError::UnknownTargetParameter(
-                        mapping.target,
-                    ),
-                )?;
+                .find(|parameter| parameter.id == mapping.target)
+                .ok_or(TransferError::UnknownTargetParameter(mapping.target))?;
 
-            if source.ty != target.ty
-                && mapping.transformation.is_none()
-            {
-                return Err(
-                    TransferError::IncompatibleParameterTypes {
-                        source: mapping.source,
-                        target: mapping.target,
-                    },
-                );
+            if source.ty != target.ty && mapping.transformation.is_none() {
+                return Err(TransferError::IncompatibleParameterTypes {
+                    source: mapping.source,
+                    target: mapping.target,
+                });
             }
 
-            if mapping.disposition
-                == TransferDisposition::FineTune
-                && !target.trainable
-            {
-                return Err(
-                    TransferError::TargetParameterNotTrainable(
-                        mapping.target,
-                    ),
-                );
+            if mapping.disposition == TransferDisposition::FineTune && !target.trainable {
+                return Err(TransferError::TargetParameterNotTrainable(mapping.target));
             }
 
             mapped_sources.insert(mapping.source);
@@ -714,53 +608,41 @@ impl TransferPlan {
 
         for artifact in &self.artifacts {
             if artifact.source_model != self.source.model_id {
-                return Err(
-                    TransferError::ArtifactSourceMismatch {
-                        expected: self.source.model_id,
-                        actual: artifact.source_model,
-                    },
-                );
+                return Err(TransferError::ArtifactSourceMismatch {
+                    expected: self.source.model_id,
+                    actual: artifact.source_model,
+                });
             }
         }
 
         let unmapped_source: Vec<_> = source_parameters
             .as_slice()
             .iter()
-            .filter(|parameter| {
-                !mapped_sources.contains(&parameter.id)
-            })
+            .filter(|parameter| !mapped_sources.contains(&parameter.id))
             .map(|parameter| parameter.id)
             .collect();
 
         let unmapped_target: Vec<_> = target_parameters
             .as_slice()
             .iter()
-            .filter(|parameter| {
-                !mapped_targets.contains(&parameter.id)
-            })
+            .filter(|parameter| !mapped_targets.contains(&parameter.id))
             .map(|parameter| parameter.id)
             .collect();
 
-        if self.unmapped_source_policy
-            == UnmappedSourcePolicy::Reject
+        if self.unmapped_source_policy == UnmappedSourcePolicy::Reject
             && !unmapped_source.is_empty()
         {
-            return Err(
-                TransferError::UnmappedSourceParameters {
-                    count: unmapped_source.len(),
-                },
-            );
+            return Err(TransferError::UnmappedSourceParameters {
+                count: unmapped_source.len(),
+            });
         }
 
-        if self.unmapped_target_policy
-            == UnmappedTargetPolicy::Reject
+        if self.unmapped_target_policy == UnmappedTargetPolicy::Reject
             && !unmapped_target.is_empty()
         {
-            return Err(
-                TransferError::UnmappedTargetParameters {
-                    count: unmapped_target.len(),
-                },
-            );
+            return Err(TransferError::UnmappedTargetParameters {
+                count: unmapped_target.len(),
+            });
         }
 
         Ok(TransferValidationReport {
@@ -881,54 +763,33 @@ pub enum TransferError {
 }
 
 impl fmt::Display for TransferError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyText { field } => {
                 write!(formatter, "{field} cannot be empty")
             }
 
             Self::ControlCharacter { field } => {
-                write!(
-                    formatter,
-                    "{field} contains control characters"
-                )
+                write!(formatter, "{field} contains control characters")
             }
 
             Self::InvalidIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field} identifier: {value}"
-                )
+                write!(formatter, "invalid {field} identifier: {value}")
             }
 
             Self::UnknownSourceParameter(id) => {
-                write!(
-                    formatter,
-                    "unknown source parameter: {id}"
-                )
+                write!(formatter, "unknown source parameter: {id}")
             }
 
             Self::UnknownTargetParameter(id) => {
-                write!(
-                    formatter,
-                    "unknown target parameter: {id}"
-                )
+                write!(formatter, "unknown target parameter: {id}")
             }
 
             Self::DuplicateTargetMapping(id) => {
-                write!(
-                    formatter,
-                    "duplicate target parameter mapping: {id}"
-                )
+                write!(formatter, "duplicate target parameter mapping: {id}")
             }
 
-            Self::IncompatibleParameterTypes {
-                source,
-                target,
-            } => {
+            Self::IncompatibleParameterTypes { source, target } => {
                 write!(
                     formatter,
                     "incompatible parameter types: {source} -> {target}"
@@ -936,16 +797,10 @@ impl fmt::Display for TransferError {
             }
 
             Self::TargetParameterNotTrainable(id) => {
-                write!(
-                    formatter,
-                    "target parameter is not trainable: {id}"
-                )
+                write!(formatter, "target parameter is not trainable: {id}")
             }
 
-            Self::ArtifactSourceMismatch {
-                expected,
-                actual,
-            } => {
+            Self::ArtifactSourceMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "artifact source mismatch: expected {expected}, got {actual}"
@@ -953,17 +808,11 @@ impl fmt::Display for TransferError {
             }
 
             Self::UnmappedSourceParameters { count } => {
-                write!(
-                    formatter,
-                    "{count} source parameters are unmapped"
-                )
+                write!(formatter, "{count} source parameters are unmapped")
             }
 
             Self::UnmappedTargetParameters { count } => {
-                write!(
-                    formatter,
-                    "{count} target parameters are unmapped"
-                )
+                write!(formatter, "{count} target parameters are unmapped")
             }
         }
     }
@@ -981,15 +830,10 @@ mod tests {
 
     #[test]
     fn strategy_identifiers_are_open_world() {
-        let strategy = TransferStrategy::new(
-            "vendor.extension.domain_adaptation",
-        )
-        .expect("valid strategy");
+        let strategy =
+            TransferStrategy::new("vendor.extension.domain_adaptation").expect("valid strategy");
 
-        assert_eq!(
-            strategy.as_str(),
-            "vendor.extension.domain_adaptation"
-        );
+        assert_eq!(strategy.as_str(), "vendor.extension.domain_adaptation");
     }
 
     #[test]
@@ -1010,14 +854,10 @@ mod tests {
 
     #[test]
     fn artifact_revision_is_preserved() {
-        let model = AiModelId::new(1)
-            .expect("valid model ID");
+        let model = AiModelId::new(1).expect("valid model ID");
 
         let artifact = TransferArtifactRef::new(
-            TransferArtifactKind::new(
-                "ai.representation",
-            )
-            .expect("valid artifact kind"),
+            TransferArtifactKind::new("ai.representation").expect("valid artifact kind"),
             "representation.encoder",
             model,
         )
@@ -1025,10 +865,7 @@ mod tests {
         .with_revision("revision-2")
         .expect("valid revision");
 
-        assert_eq!(
-            artifact.revision.as_deref(),
-            Some("revision-2")
-        );
+        assert_eq!(artifact.revision.as_deref(), Some("revision-2"));
     }
 
     #[test]
@@ -1039,9 +876,7 @@ mod tests {
             dataset_provenance: Some("dataset-lineage".into()),
             artifact_provenance: None,
             parent_transfer: None,
-            additional_references: vec![
-                "external-lineage".into(),
-            ],
+            additional_references: vec!["external-lineage".into()],
         };
 
         assert!(lineage.validate().is_ok());
@@ -1059,47 +894,30 @@ mod tests {
 
     #[test]
     fn parameter_mapping_defaults_to_preserving_target() {
-        let source = AiParameterId::new(1)
-            .expect("valid source parameter");
+        let source = AiParameterId::new(1).expect("valid source parameter");
 
-        let target = AiParameterId::new(2)
-            .expect("valid target parameter");
+        let target = AiParameterId::new(2).expect("valid target parameter");
 
-        let mapping = TransferParameterMapping::new(
-            source,
-            target,
-        );
+        let mapping = TransferParameterMapping::new(source, target);
 
-        assert_eq!(
-            mapping.disposition,
-            TransferDisposition::PreserveTarget
-        );
+        assert_eq!(mapping.disposition, TransferDisposition::PreserveTarget);
 
         assert!(mapping.transformation.is_none());
     }
 
     #[test]
     fn mapping_transformation_is_extensible() {
-        let source = AiParameterId::new(1)
-            .expect("valid source parameter");
+        let source = AiParameterId::new(1).expect("valid source parameter");
 
-        let target = AiParameterId::new(2)
-            .expect("valid target parameter");
+        let target = AiParameterId::new(2).expect("valid target parameter");
 
-        let mapping = TransferParameterMapping::new(
-            source,
-            target,
-        )
-        .with_transformation(
-            "vendor.extension.parameter_projection",
-        )
-        .expect("valid transformation");
+        let mapping = TransferParameterMapping::new(source, target)
+            .with_transformation("vendor.extension.parameter_projection")
+            .expect("valid transformation");
 
         assert_eq!(
             mapping.transformation.as_deref(),
-            Some(
-                "vendor.extension.parameter_projection"
-            )
+            Some("vendor.extension.parameter_projection")
         );
     }
 
@@ -1121,12 +939,8 @@ mod tests {
         let report = TransferValidationReport {
             mapping_count: 1,
             artifact_count: 0,
-            unmapped_source: vec![
-                AiParameterId::new(3).unwrap(),
-            ],
-            unmapped_target: vec![
-                AiParameterId::new(4).unwrap(),
-            ],
+            unmapped_source: vec![AiParameterId::new(3).unwrap()],
+            unmapped_target: vec![AiParameterId::new(4).unwrap()],
         };
 
         assert!(!report.has_complete_source_mapping());

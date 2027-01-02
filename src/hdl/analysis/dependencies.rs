@@ -67,9 +67,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlId, HdlProcessKind, HdlProgram,
-};
+use crate::frontend::semantic::domains::hdl::{HdlId, HdlProcessKind, HdlProgram};
 
 /// Operational budgets for dependency graph construction and traversal.
 ///
@@ -120,7 +118,7 @@ pub enum AnalysisStatus {
 impl AnalysisStatus {
     /// Returns true only when the requested analysis completed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         matches!(self, Self::Complete)
     }
 }
@@ -153,10 +151,7 @@ impl DependencyGraph {
     /// newly inserted and false if the edge already existed.
     pub fn add_edge(&mut self, source: HdlId, dependency: HdlId) -> bool {
         self.edges.entry(dependency.clone()).or_default();
-        self.edges
-            .entry(source)
-            .or_default()
-            .insert(dependency)
+        self.edges.entry(source).or_default().insert(dependency)
     }
 
     /// Returns the number of distinct graph nodes.
@@ -181,10 +176,8 @@ impl DependencyGraph {
     ///
     /// An unknown node returns `None`. A known node without dependencies
     /// returns `Some` with an empty iterator.
-    pub fn dependencies(
-        &self,
-        id: &HdlId,
-    ) -> Option<impl Iterator<Item = &HdlId>> {
+    #[must_use]
+    pub fn dependencies(&self, id: &HdlId) -> Option<impl Iterator<Item = &HdlId>> {
         self.edges.get(id).map(|dependencies| dependencies.iter())
     }
 
@@ -195,11 +188,11 @@ impl DependencyGraph {
 
     /// Returns all edges in deterministic order.
     pub fn edges(&self) -> impl Iterator<Item = (&HdlId, &HdlId)> {
-        self.edges
-            .iter()
-            .flat_map(|(source, dependencies)| {
-                dependencies.iter().map(move |dependency| (source, dependency))
-            })
+        self.edges.iter().flat_map(|(source, dependencies)| {
+            dependencies
+                .iter()
+                .map(move |dependency| (source, dependency))
+        })
     }
 }
 
@@ -236,7 +229,7 @@ impl DependencyAnalysis {
     /// `false` does not necessarily mean a cycle exists: the analysis may
     /// instead be incomplete.
     #[must_use]
-    pub fn is_acyclic_and_complete(&self) -> bool {
+    pub const fn is_acyclic_and_complete(&self) -> bool {
         self.status.is_complete() && self.cycles.is_empty()
     }
 }
@@ -251,9 +244,7 @@ pub enum DependencyGraphError {
 impl fmt::Display for DependencyGraphError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidCycleWitness => {
-                f.write_str("invalid dependency cycle witness")
-            }
+            Self::InvalidCycleWitness => f.write_str("invalid dependency cycle witness"),
         }
     }
 }
@@ -306,11 +297,7 @@ pub fn analyze_dependencies(
 
         for assignment in &process.assignments {
             if budget_reached(config.max_work, work) {
-                return incomplete(
-                    graph,
-                    Vec::new(),
-                    IncompleteReason::WorkBudgetExceeded,
-                );
+                return incomplete(graph, Vec::new(), IncompleteReason::WorkBudgetExceeded);
             }
             work = work.saturating_add(1);
 
@@ -321,19 +308,10 @@ pub fn analyze_dependencies(
                 .filter(|read| !graph.edges.contains_key(*read))
                 .collect::<BTreeSet<_>>();
 
-            let additional_nodes = usize::from(new_source)
-                .saturating_add(missing_targets.len());
+            let additional_nodes = usize::from(new_source).saturating_add(missing_targets.len());
 
-            if limit_would_be_exceeded(
-                config.max_nodes,
-                graph.node_count(),
-                additional_nodes,
-            ) {
-                return incomplete(
-                    graph,
-                    Vec::new(),
-                    IncompleteReason::NodeBudgetExceeded,
-                );
+            if limit_would_be_exceeded(config.max_nodes, graph.node_count(), additional_nodes) {
+                return incomplete(graph, Vec::new(), IncompleteReason::NodeBudgetExceeded);
             }
 
             let new_edges = assignment
@@ -347,16 +325,8 @@ pub fn analyze_dependencies(
                 })
                 .count();
 
-            if limit_would_be_exceeded(
-                config.max_edges,
-                graph.edge_count(),
-                new_edges,
-            ) {
-                return incomplete(
-                    graph,
-                    Vec::new(),
-                    IncompleteReason::EdgeBudgetExceeded,
-                );
+            if limit_would_be_exceeded(config.max_edges, graph.edge_count(), new_edges) {
+                return incomplete(graph, Vec::new(), IncompleteReason::EdgeBudgetExceeded);
             }
 
             graph.add_node(assignment.target.clone());
@@ -379,21 +349,15 @@ fn limit_reached(limit: Option<usize>, current: usize) -> bool {
     limit.is_some_and(|maximum| current >= maximum)
 }
 
-fn limit_would_be_exceeded(
-    limit: Option<usize>,
-    current: usize,
-    additional: usize,
-) -> bool {
-    limit.is_some_and(|maximum| {
-        additional > maximum.saturating_sub(current)
-    })
+fn limit_would_be_exceeded(limit: Option<usize>, current: usize, additional: usize) -> bool {
+    limit.is_some_and(|maximum| additional > maximum.saturating_sub(current))
 }
 
 fn budget_reached(limit: Option<usize>, work: usize) -> bool {
     limit.is_some_and(|maximum| work >= maximum)
 }
 
-fn incomplete(
+const fn incomplete(
     graph: DependencyGraph,
     cycles: Vec<DependencyCycle>,
     reason: IncompleteReason,
@@ -474,9 +438,7 @@ fn find_cycles(
             if budget_reached(config.max_work, *work) {
                 return (
                     cycles.into_iter().collect(),
-                    AnalysisStatus::Incomplete(
-                        IncompleteReason::WorkBudgetExceeded,
-                    ),
+                    AnalysisStatus::Incomplete(IncompleteReason::WorkBudgetExceeded),
                 );
             }
             *work = work.saturating_add(1);
@@ -495,8 +457,7 @@ fn find_cycles(
                 }
                 None => {
                     colors.insert(dependency.clone(), Color::Gray);
-                    active_positions
-                        .insert(dependency.clone(), active_path.len());
+                    active_positions.insert(dependency.clone(), active_path.len());
                     active_path.push(dependency.clone());
 
                     let dependencies = graph
@@ -548,10 +509,7 @@ mod tests {
         }
     }
 
-    fn combinational_process(
-        process_id: &str,
-        assignments: Vec<HdlAssignment>,
-    ) -> HdlProcess {
+    fn combinational_process(process_id: &str, assignments: Vec<HdlAssignment>) -> HdlProcess {
         HdlProcess {
             id: id(process_id),
             kind: HdlProcessKind::Combinational,
@@ -562,10 +520,7 @@ mod tests {
         }
     }
 
-    fn program(
-        signal_ids: &[&str],
-        processes: Vec<HdlProcess>,
-    ) -> HdlProgram {
+    fn program(signal_ids: &[&str], processes: Vec<HdlProcess>) -> HdlProgram {
         HdlProgram {
             signals: signal_ids.iter().map(|value| signal(value)).collect(),
             clocks: Vec::new(),
@@ -576,10 +531,8 @@ mod tests {
 
     #[test]
     fn empty_program_is_complete_and_acyclic() {
-        let result = analyze_dependencies(
-            &HdlProgram::default(),
-            &DependencyAnalysisConfig::default(),
-        );
+        let result =
+            analyze_dependencies(&HdlProgram::default(), &DependencyAnalysisConfig::default());
 
         assert!(result.status.is_complete());
         assert!(result.graph.is_empty());
@@ -603,19 +556,18 @@ mod tests {
     fn builds_edges_in_target_to_dependency_direction() {
         let input = program(
             &["a", "b"],
-            vec![combinational_process(
-                "p",
-                vec![assignment("a", &["b"])],
-            )],
+            vec![combinational_process("p", vec![assignment("a", &["b"])])],
         );
 
-        let result =
-            analyze_dependencies(&input, &DependencyAnalysisConfig::default());
+        let result = analyze_dependencies(&input, &DependencyAnalysisConfig::default());
 
         assert!(result.status.is_complete());
         assert_eq!(result.graph.edge_count(), 1);
         assert_eq!(
-            result.graph.dependencies(&id("a")).map(Iterator::collect),
+            result
+                .graph
+                .dependencies(&id("a"))
+                .map(|items| items.cloned().collect()),
             Some(vec![id("b")])
         );
         assert!(result.cycles.is_empty());
@@ -625,14 +577,10 @@ mod tests {
     fn detects_a_self_dependency() {
         let input = program(
             &["a"],
-            vec![combinational_process(
-                "p",
-                vec![assignment("a", &["a"])],
-            )],
+            vec![combinational_process("p", vec![assignment("a", &["a"])])],
         );
 
-        let result =
-            analyze_dependencies(&input, &DependencyAnalysisConfig::default());
+        let result = analyze_dependencies(&input, &DependencyAnalysisConfig::default());
 
         assert_eq!(
             result.cycles,
@@ -656,8 +604,7 @@ mod tests {
             )],
         );
 
-        let result =
-            analyze_dependencies(&input, &DependencyAnalysisConfig::default());
+        let result = analyze_dependencies(&input, &DependencyAnalysisConfig::default());
 
         assert!(result.status.is_complete());
         assert_eq!(result.cycles.len(), 1);
@@ -669,16 +616,12 @@ mod tests {
 
     #[test]
     fn excludes_sequential_process_dependencies() {
-        let mut sequential = combinational_process(
-            "clocked",
-            vec![assignment("a", &["a"])],
-        );
+        let mut sequential = combinational_process("clocked", vec![assignment("a", &["a"])]);
         sequential.kind = HdlProcessKind::Sequential;
         sequential.clocks.push(id("clk"));
 
         let input = program(&["a"], vec![sequential]);
-        let result =
-            analyze_dependencies(&input, &DependencyAnalysisConfig::default());
+        let result = analyze_dependencies(&input, &DependencyAnalysisConfig::default());
 
         assert!(result.status.is_complete());
         assert!(result.cycles.is_empty());
@@ -695,8 +638,7 @@ mod tests {
             )],
         );
 
-        let result =
-            analyze_dependencies(&input, &DependencyAnalysisConfig::default());
+        let result = analyze_dependencies(&input, &DependencyAnalysisConfig::default());
 
         assert_eq!(result.graph.node_count(), 2);
         assert_eq!(result.graph.edge_count(), 1);
@@ -723,10 +665,7 @@ mod tests {
     fn edge_budget_exhaustion_is_explicit() {
         let input = program(
             &["a", "b"],
-            vec![combinational_process(
-                "p",
-                vec![assignment("a", &["b"])],
-            )],
+            vec![combinational_process("p", vec![assignment("a", &["b"])])],
         );
         let config = DependencyAnalysisConfig {
             max_edges: Some(0),
@@ -765,27 +704,19 @@ mod tests {
             &["c", "b", "a"],
             vec![combinational_process(
                 "p",
-                vec![
-                    assignment("a", &["c", "b"]),
-                    assignment("b", &["c"]),
-                ],
+                vec![assignment("a", &["c", "b"]), assignment("b", &["c"])],
             )],
         );
         let second = program(
             &["a", "b", "c"],
             vec![combinational_process(
                 "p",
-                vec![
-                    assignment("b", &["c"]),
-                    assignment("a", &["b", "c"]),
-                ],
+                vec![assignment("b", &["c"]), assignment("a", &["b", "c"])],
             )],
         );
 
-        let left =
-            analyze_dependencies(&first, &DependencyAnalysisConfig::default());
-        let right =
-            analyze_dependencies(&second, &DependencyAnalysisConfig::default());
+        let left = analyze_dependencies(&first, &DependencyAnalysisConfig::default());
+        let right = analyze_dependencies(&second, &DependencyAnalysisConfig::default());
 
         assert_eq!(left, right);
     }

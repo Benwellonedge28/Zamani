@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -87,7 +86,7 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::semantic::domains::hdl::{HdlId, HdlWidth};
+use crate::frontend::semantic::domains::hdl::HdlWidth;
 use crate::hdl::types::packed::PackedLayout;
 use crate::zuir::types::Dimension;
 
@@ -153,10 +152,10 @@ pub enum LayoutExtentExpr {
     Packed(Box<PackedLayout>),
 
     /// The sum of two extents.
-    Add(Box<LayoutExtentExpr>, Box<LayoutExtentExpr>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extents.
-    Multiply(Box<LayoutExtentExpr>, Box<LayoutExtentExpr>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// The extent depends on a value that is dynamic at runtime.
     Dynamic,
@@ -235,9 +234,11 @@ impl LayoutExtent {
     ///
     /// This is not a successful resolution result. Callers must not treat it
     /// as zero, unlimited, or feasible for a target.
-    pub fn unresolved(
-        reason: impl Into<String>,
-    ) -> Result<Self, HdlLayoutError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlLayoutError`] in these cases: an unresolved layout was constructed without an explanation.
+    pub fn unresolved(reason: impl Into<String>) -> Result<Self, HdlLayoutError> {
         let reason = reason.into();
         if reason.trim().is_empty() {
             return Err(HdlLayoutError::EmptyReason);
@@ -392,6 +393,10 @@ impl HdlTypeLayout {
     ///
     /// Returns an error if both extents are concrete and their product
     /// overflows `u128`.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "layouts compose by value like the extents they are built from"
+    )]
     pub fn array(
         element_extent: LayoutExtent,
         dimension: Dimension,
@@ -409,7 +414,7 @@ impl HdlTypeLayout {
     ///
     /// This method does not decide field order, padding, alignment, or ABI.
     #[must_use]
-    pub fn aggregate(bit_extent: LayoutExtent) -> Self {
+    pub const fn aggregate(bit_extent: LayoutExtent) -> Self {
         Self {
             kind: HdlLayoutKind::Aggregate,
             bit_extent: Some(bit_extent),
@@ -439,9 +444,7 @@ impl HdlTypeLayout {
     /// # Errors
     ///
     /// Returns an error if `reason` is empty or whitespace-only.
-    pub fn unresolved(
-        reason: impl Into<String>,
-    ) -> Result<Self, HdlLayoutError> {
+    pub fn unresolved(reason: impl Into<String>) -> Result<Self, HdlLayoutError> {
         Ok(Self {
             kind: HdlLayoutKind::Unresolved,
             bit_extent: Some(LayoutExtent::unresolved(reason)?),
@@ -572,8 +575,7 @@ mod tests {
 
     #[test]
     fn concrete_width_is_preserved() {
-        let layout = HdlTypeLayout::bit_vector(HdlWidth::Known(17))
-            .expect("valid width");
+        let layout = HdlTypeLayout::bit_vector(HdlWidth::Known(17)).expect("valid width");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -584,8 +586,8 @@ mod tests {
     #[test]
     fn symbolic_width_remains_symbolic() {
         let id = HdlId::new("WIDTH").expect("valid identifier");
-        let layout = HdlTypeLayout::bit_vector(HdlWidth::Symbol(id))
-            .expect("symbolic width is valid");
+        let layout =
+            HdlTypeLayout::bit_vector(HdlWidth::Symbol(id)).expect("symbolic width is valid");
 
         assert_eq!(layout.kind(), HdlLayoutKind::BitVector);
         assert_eq!(
@@ -604,10 +606,8 @@ mod tests {
 
     #[test]
     fn concrete_addition_checks_overflow() {
-        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX))
-            .expect("valid width");
-        let right = LayoutExtent::from_width(HdlWidth::Known(1))
-            .expect("valid width");
+        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX)).expect("valid width");
+        let right = LayoutExtent::from_width(HdlWidth::Known(1)).expect("valid width");
 
         assert_eq!(
             left.checked_add(&right),
@@ -617,8 +617,7 @@ mod tests {
 
     #[test]
     fn concrete_multiplication_checks_overflow() {
-        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX))
-            .expect("valid width");
+        let left = LayoutExtent::from_width(HdlWidth::Known(u128::MAX)).expect("valid width");
         let right = LayoutExtent::from_dimension(Dimension::Known(2));
 
         assert_eq!(
@@ -629,10 +628,8 @@ mod tests {
 
     #[test]
     fn zero_length_array_has_zero_extent() {
-        let element =
-            LayoutExtent::from_width(HdlWidth::Known(32)).expect("valid width");
-        let layout =
-            HdlTypeLayout::array(element, Dimension::Known(0)).expect("valid array");
+        let element = LayoutExtent::from_width(HdlWidth::Known(32)).expect("valid width");
+        let layout = HdlTypeLayout::array(element, Dimension::Known(0)).expect("valid array");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -642,10 +639,8 @@ mod tests {
 
     #[test]
     fn dynamic_array_dimension_stays_dynamic() {
-        let element =
-            LayoutExtent::from_width(HdlWidth::Known(8)).expect("valid width");
-        let layout =
-            HdlTypeLayout::array(element, Dimension::Dynamic).expect("valid array");
+        let element = LayoutExtent::from_width(HdlWidth::Known(8)).expect("valid width");
+        let layout = HdlTypeLayout::array(element, Dimension::Dynamic).expect("valid array");
 
         assert_eq!(
             layout.bit_extent().and_then(LayoutExtent::known_value),
@@ -688,8 +683,6 @@ mod tests {
             Err(HdlLayoutError::EmptyReason)
         );
 
-        assert!(
-            HdlTypeLayout::unresolved("type parameter is not resolved").is_ok()
-        );
+        assert!(HdlTypeLayout::unresolved("type parameter is not resolved").is_ok());
     }
 }

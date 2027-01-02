@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -198,7 +197,7 @@ use std::collections::BTreeMap;
 /// Examples:
 ///
 /// - `classical::numeric::positive`
-— `quantum::logical_qubits::minimum`
+/// — `quantum::logical_qubits::minimum`
 /// - `hdl::timing::clock_period`
 /// - `distributed::communication::latency`
 /// - `resource::memory::capacity`
@@ -238,17 +237,12 @@ impl ConstraintKey {
 
         validate_namespace(&namespace)?;
 
-        validate_component(
-            &name,
-            ConstraintComponent::Name,
-        )?;
+        validate_component(&name, ConstraintComponent::Name)?;
 
         if name.contains("::") {
             return Err(ConstraintError::InvalidName {
                 name,
-                reason:
-                    "constraint name must be one namespace component"
-                        .to_owned(),
+                reason: "constraint name must be one namespace component".to_owned(),
             });
         }
 
@@ -269,23 +263,17 @@ impl ConstraintKey {
     /// # Errors
     ///
     /// Returns [`ConstraintError`] if the name is malformed.
-    pub fn unqualified(
-        name: impl Into<String>,
-    ) -> Result<Self, ConstraintError> {
+    pub fn unqualified(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
-        validate_component(
-            &name,
-            ConstraintComponent::Name,
-        )?;
+        validate_component(&name, ConstraintComponent::Name)?;
 
         if name.contains("::") {
             return Err(ConstraintError::InvalidName {
                 name,
-                reason:
-                    "unqualified constraint name must not contain \
+                reason: "unqualified constraint name must not contain \
                      a namespace separator"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -310,19 +298,13 @@ impl ConstraintKey {
     /// # Errors
     ///
     /// Returns [`ConstraintError`] if the identity is malformed.
-    pub fn from_qualified_name(
-        value: impl AsRef<str>,
-    ) -> Result<Self, ConstraintError> {
+    pub fn from_qualified_name(value: impl AsRef<str>) -> Result<Self, ConstraintError> {
         let value = value.as_ref();
 
         match value.rsplit_once("::") {
-            Some((namespace, name)) => {
-                Self::new(namespace, name)
-            }
+            Some((namespace, name)) => Self::new(namespace, name),
 
-            None => {
-                Self::unqualified(value)
-            }
+            None => Self::unqualified(value),
         }
     }
 
@@ -360,33 +342,19 @@ impl ConstraintKey {
 
     /// Checks an identity without allocating a temporary key.
     #[must_use]
-    pub fn matches(
-        &self,
-        namespace: Option<&str>,
-        name: &str,
-    ) -> bool {
-        self.namespace() == namespace
-            && self.name == name
+    pub fn matches(&self, namespace: Option<&str>, name: &str) -> bool {
+        self.namespace() == namespace && self.name == name
     }
 }
 
 impl fmt::Display for ConstraintKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.namespace {
             Some(namespace) => {
-                write!(
-                    formatter,
-                    "{namespace}::{}",
-                    self.name
-                )
+                write!(formatter, "{namespace}::{}", self.name)
             }
 
-            None => {
-                formatter.write_str(&self.name)
-            }
+            None => formatter.write_str(&self.name),
         }
     }
 }
@@ -394,9 +362,7 @@ impl fmt::Display for ConstraintKey {
 impl TryFrom<&str> for ConstraintKey {
     type Error = ConstraintError;
 
-    fn try_from(
-        value: &str,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: &str) -> Result<Self, Self::Error> {
         Self::from_qualified_name(value)
     }
 }
@@ -404,9 +370,7 @@ impl TryFrom<&str> for ConstraintKey {
 impl TryFrom<String> for ConstraintKey {
     type Error = ConstraintError;
 
-    fn try_from(
-        value: String,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: String) -> Result<Self, Self::Error> {
         Self::from_qualified_name(value)
     }
 }
@@ -426,16 +390,7 @@ impl TryFrom<String> for ConstraintKey {
 /// canonical source-location or semantic-provenance authorities.
 ///
 /// A source range uses an inclusive start byte and exclusive end byte.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct ConstraintOrigin {
     source_id: Option<String>,
     node_id: Option<String>,
@@ -459,20 +414,14 @@ impl ConstraintOrigin {
 
     /// Sets an opaque source identifier.
     #[must_use]
-    pub fn with_source_id(
-        mut self,
-        source_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_source_id(mut self, source_id: impl Into<String>) -> Self {
         self.source_id = Some(source_id.into());
         self
     }
 
     /// Sets an opaque AST or semantic node identifier.
     #[must_use]
-    pub fn with_node_id(
-        mut self,
-        node_id: impl Into<String>,
-    ) -> Self {
+    pub fn with_node_id(mut self, node_id: impl Into<String>) -> Self {
         self.node_id = Some(node_id.into());
         self
     }
@@ -486,10 +435,7 @@ impl ConstraintOrigin {
     /// - `resource.semantic`
     /// - `policy.adapter`
     #[must_use]
-    pub fn with_producer(
-        mut self,
-        producer: impl Into<String>,
-    ) -> Self {
+    pub fn with_producer(mut self, producer: impl Into<String>) -> Self {
         self.producer = Some(producer.into());
         self
     }
@@ -508,12 +454,10 @@ impl ConstraintOrigin {
         end_byte: u64,
     ) -> Result<Self, ConstraintError> {
         if end_byte < start_byte {
-            return Err(
-                ConstraintError::InvalidSourceRange {
-                    start: start_byte,
-                    end: end_byte,
-                },
-            );
+            return Err(ConstraintError::InvalidSourceRange {
+                start: start_byte,
+                end: end_byte,
+            });
         }
 
         self.start_byte = Some(start_byte);
@@ -536,13 +480,9 @@ impl ConstraintOrigin {
 
     /// Returns the source byte range.
     #[must_use]
-    pub const fn source_range(
-        &self,
-    ) -> Option<(u64, u64)> {
+    pub const fn source_range(&self) -> Option<(u64, u64)> {
         match (self.start_byte, self.end_byte) {
-            (Some(start), Some(end)) => {
-                Some((start, end))
-            }
+            (Some(start), Some(end)) => Some((start, end)),
 
             _ => None,
         }
@@ -565,16 +505,9 @@ impl ConstraintOrigin {
 
             (None, None) => Ok(()),
 
-            (Some(start), Some(end)) => {
-                Err(ConstraintError::InvalidSourceRange {
-                    start,
-                    end,
-                })
-            }
+            (Some(start), Some(end)) => Err(ConstraintError::InvalidSourceRange { start, end }),
 
-            _ => {
-                Err(ConstraintError::IncompleteSourceRange)
-            }
+            _ => Err(ConstraintError::IncompleteSourceRange),
         }
     }
 }
@@ -628,10 +561,7 @@ impl<T> Constraint<T> {
 
     /// Creates a named constraint.
     #[must_use]
-    pub fn named(
-        key: ConstraintKey,
-        predicate: T,
-    ) -> Self {
+    pub fn named(key: ConstraintKey, predicate: T) -> Self {
         Self {
             key: Some(key),
             predicate,
@@ -650,10 +580,7 @@ impl<T> Constraint<T> {
         name: impl Into<String>,
         predicate: T,
     ) -> Result<Self, ConstraintError> {
-        Ok(Self::named(
-            ConstraintKey::new(namespace, name)?,
-            predicate,
-        ))
+        Ok(Self::named(ConstraintKey::new(namespace, name)?, predicate))
     }
 
     /// Returns the optional constraint identity.
@@ -678,10 +605,7 @@ impl<T> Constraint<T> {
     }
 
     /// Replaces the semantic payload.
-    pub fn set_predicate(
-        &mut self,
-        predicate: T,
-    ) {
+    pub fn set_predicate(&mut self, predicate: T) {
         self.predicate = predicate;
     }
 
@@ -705,10 +629,7 @@ impl<T> Constraint<T> {
     ///
     /// Returns [`ConstraintError::EmptyRationale`] for empty or whitespace-only
     /// rationale.
-    pub fn with_rationale(
-        mut self,
-        rationale: impl Into<String>,
-    ) -> Result<Self, ConstraintError> {
+    pub fn with_rationale(mut self, rationale: impl Into<String>) -> Result<Self, ConstraintError> {
         let rationale = rationale.into();
 
         validate_rationale(&rationale)?;
@@ -729,10 +650,7 @@ impl<T> Constraint<T> {
     /// # Errors
     ///
     /// Returns an error if the provenance is invalid.
-    pub fn with_origin(
-        mut self,
-        origin: ConstraintOrigin,
-    ) -> Result<Self, ConstraintError> {
+    pub fn with_origin(mut self, origin: ConstraintOrigin) -> Result<Self, ConstraintError> {
         origin.validate()?;
 
         self.origin = origin;
@@ -756,28 +674,13 @@ impl<T> Constraint<T> {
 
     /// Returns the semantic payload and metadata without interpreting them.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        Option<ConstraintKey>,
-        T,
-        Option<String>,
-        ConstraintOrigin,
-    ) {
-        (
-            self.key,
-            self.predicate,
-            self.rationale,
-            self.origin,
-        )
+    pub fn into_parts(self) -> (Option<ConstraintKey>, T, Option<String>, ConstraintOrigin) {
+        (self.key, self.predicate, self.rationale, self.origin)
     }
 }
 
 impl<T> fmt::Display for Constraint<T> {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.key {
             Some(key) => key.fmt(formatter),
 
@@ -839,28 +742,20 @@ impl<T> ConstraintSet<T> {
     ///
     /// Insertion order and duplicates are preserved.
     #[must_use]
-    pub fn from_constraints(
-        constraints: impl IntoIterator<Item = Constraint<T>>,
-    ) -> Self {
+    pub fn from_constraints(constraints: impl IntoIterator<Item = Constraint<T>>) -> Self {
         Self {
             constraints: constraints.into_iter().collect(),
         }
     }
 
     /// Adds a constraint declaration.
-    pub fn push(
-        &mut self,
-        constraint: Constraint<T>,
-    ) {
+    pub fn push(&mut self, constraint: Constraint<T>) {
         self.constraints.push(constraint);
     }
 
     /// Adds a declaration and returns the updated collection.
     #[must_use]
-    pub fn with(
-        mut self,
-        constraint: Constraint<T>,
-    ) -> Self {
+    pub fn with(mut self, constraint: Constraint<T>) -> Self {
         self.push(constraint);
         self
     }
@@ -868,18 +763,12 @@ impl<T> ConstraintSet<T> {
     /// Appends another collection.
     ///
     /// Existing order and duplicate declarations are preserved.
-    pub fn extend(
-        &mut self,
-        other: Self,
-    ) {
+    pub fn extend(&mut self, other: Self) {
         self.constraints.extend(other.constraints);
     }
 
     /// Appends declarations from an iterator.
-    pub fn extend_from(
-        &mut self,
-        constraints: impl IntoIterator<Item = Constraint<T>>,
-    ) {
+    pub fn extend_from(&mut self, constraints: impl IntoIterator<Item = Constraint<T>>) {
         self.constraints.extend(constraints);
     }
 
@@ -896,26 +785,18 @@ impl<T> ConstraintSet<T> {
     }
 
     /// Returns declarations in insertion order.
-    pub fn iter(
-        &self,
-    ) -> core::slice::Iter<'_, Constraint<T>> {
+    pub fn iter(&self) -> core::slice::Iter<'_, Constraint<T>> {
         self.constraints.iter()
     }
 
     /// Returns a declaration by insertion-order index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<&Constraint<T>> {
+    pub fn get(&self, index: usize) -> Option<&Constraint<T>> {
         self.constraints.get(index)
     }
 
     /// Returns mutable access to a declaration by index.
-    pub fn get_mut(
-        &mut self,
-        index: usize,
-    ) -> Option<&mut Constraint<T>> {
+    pub fn get_mut(&mut self, index: usize) -> Option<&mut Constraint<T>> {
         self.constraints.get_mut(index)
     }
 
@@ -928,14 +809,9 @@ impl<T> ConstraintSet<T> {
         &'a self,
         namespace: &'a str,
     ) -> impl Iterator<Item = &'a Constraint<T>> + 'a {
-        self.constraints
-            .iter()
-            .filter(move |constraint| {
-                constraint
-                    .key()
-                    .and_then(ConstraintKey::namespace)
-                    == Some(namespace)
-            })
+        self.constraints.iter().filter(move |constraint| {
+            constraint.key().and_then(ConstraintKey::namespace) == Some(namespace)
+        })
     }
 
     /// Returns declarations matching an identity.
@@ -947,22 +823,17 @@ impl<T> ConstraintSet<T> {
     ) -> impl Iterator<Item = &'a Constraint<T>> + 'a {
         self.constraints
             .iter()
-            .filter(move |constraint| {
-                constraint.key() == Some(key)
-            })
+            .filter(move |constraint| constraint.key() == Some(key))
     }
 
     /// Returns whether a named declaration exists.
     ///
     /// Presence does not establish that its predicate is satisfied.
     #[must_use]
-    pub fn contains(
-        &self,
-        key: &ConstraintKey,
-    ) -> bool {
-        self.constraints.iter().any(
-            |constraint| constraint.key() == Some(key),
-        )
+    pub fn contains(&self, key: &ConstraintKey) -> bool {
+        self.constraints
+            .iter()
+            .any(|constraint| constraint.key() == Some(key))
     }
 
     /// Returns the number of named declarations.
@@ -1003,9 +874,7 @@ impl<T> ConstraintSet<T> {
     /// module cannot assume that arbitrary semantic payloads have a
     /// canonical serialization or ordering.
     #[must_use]
-    pub fn canonicalized(
-        &self,
-    ) -> Vec<&Constraint<T>> {
+    pub fn canonicalized(&self) -> Vec<&Constraint<T>> {
         let mut named = Vec::new();
         let mut anonymous = Vec::new();
 
@@ -1020,12 +889,8 @@ impl<T> ConstraintSet<T> {
         named.sort_by(|left, right| {
             left.key()
                 .cmp(&right.key())
-                .then_with(|| {
-                    left.rationale().cmp(&right.rationale())
-                })
-                .then_with(|| {
-                    left.origin().cmp(right.origin())
-                })
+                .then_with(|| left.rationale().cmp(&right.rationale()))
+                .then_with(|| left.origin().cmp(right.origin()))
         });
 
         named.extend(anonymous);
@@ -1042,22 +907,12 @@ impl<T> ConstraintSet<T> {
     /// Duplicate reporting does not establish semantic equivalence,
     /// redundancy, or contradiction.
     #[must_use]
-    pub fn duplicate_groups(
-        &self,
-    ) -> Vec<(ConstraintKey, Vec<usize>)> {
-        let mut groups: BTreeMap<
-            ConstraintKey,
-            Vec<usize>,
-        > = BTreeMap::new();
+    pub fn duplicate_groups(&self) -> Vec<(ConstraintKey, Vec<usize>)> {
+        let mut groups: BTreeMap<ConstraintKey, Vec<usize>> = BTreeMap::new();
 
-        for (index, constraint) in
-            self.constraints.iter().enumerate()
-        {
+        for (index, constraint) in self.constraints.iter().enumerate() {
             if let Some(key) = constraint.key() {
-                groups
-                    .entry(key.clone())
-                    .or_default()
-                    .push(index);
+                groups.entry(key.clone()).or_default().push(index);
             }
         }
 
@@ -1072,10 +927,7 @@ impl<T> ConstraintSet<T> {
     /// This is structural filtering only. It does not evaluate semantic
     /// constraint predicates.
     #[must_use]
-    pub fn filter(
-        &self,
-        mut predicate: impl FnMut(&Constraint<T>) -> bool,
-    ) -> Vec<&Constraint<T>> {
+    pub fn filter(&self, mut predicate: impl FnMut(&Constraint<T>) -> bool) -> Vec<&Constraint<T>> {
         self.constraints
             .iter()
             .filter(|constraint| predicate(constraint))
@@ -1106,16 +958,7 @@ impl<'a, T> IntoIterator for &'a ConstraintSet<T> {
 // ============================================================================
 
 /// Identifies the component that failed constraint validation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub enum ConstraintComponent {
     /// Constraint namespace.
     Namespace,
@@ -1137,10 +980,7 @@ pub enum ConstraintComponent {
 }
 
 impl fmt::Display for ConstraintComponent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Namespace => formatter.write_str("namespace"),
             Self::Name => formatter.write_str("name"),
@@ -1168,53 +1008,35 @@ impl fmt::Display for ConstraintComponent {
 #[non_exhaustive]
 pub enum ConstraintError {
     /// A required component was empty or whitespace-only.
-    EmptyComponent {
-        component: ConstraintComponent,
-    },
+    EmptyComponent { component: ConstraintComponent },
 
     /// A component contained leading or trailing whitespace.
-    SurroundingWhitespace {
-        component: ConstraintComponent,
-    },
+    SurroundingWhitespace { component: ConstraintComponent },
 
     /// A component contained a control character.
-    ControlCharacter {
-        component: ConstraintComponent,
-    },
+    ControlCharacter { component: ConstraintComponent },
 
     /// A namespace contained an empty segment.
     EmptyNamespaceSegment,
 
     /// A constraint name contained invalid namespace syntax.
-    InvalidName {
-        name: String,
-        reason: String,
-    },
+    InvalidName { name: String, reason: String },
 
     /// Explanatory rationale was empty.
     EmptyRationale,
 
     /// A source range ended before it started.
-    InvalidSourceRange {
-        start: u64,
-        end: u64,
-    },
+    InvalidSourceRange { start: u64, end: u64 },
 
     /// Only one endpoint of a source range was supplied.
     IncompleteSourceRange,
 }
 
 impl fmt::Display for ConstraintError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyComponent { component } => {
-                write!(
-                    formatter,
-                    "constraint {component} must not be empty"
-                )
+                write!(formatter, "constraint {component} must not be empty")
             }
 
             Self::SurroundingWhitespace { component } => {
@@ -1234,23 +1056,14 @@ impl fmt::Display for ConstraintError {
             }
 
             Self::EmptyNamespaceSegment => {
-                formatter.write_str(
-                    "constraint namespace contains an empty segment",
-                )
+                formatter.write_str("constraint namespace contains an empty segment")
             }
 
             Self::InvalidName { name, reason } => {
-                write!(
-                    formatter,
-                    "invalid constraint name '{name}': {reason}"
-                )
+                write!(formatter, "invalid constraint name '{name}': {reason}")
             }
 
-            Self::EmptyRationale => {
-                formatter.write_str(
-                    "constraint rationale must not be empty",
-                )
-            }
+            Self::EmptyRationale => formatter.write_str("constraint rationale must not be empty"),
 
             Self::InvalidSourceRange { start, end } => {
                 write!(
@@ -1260,12 +1073,10 @@ impl fmt::Display for ConstraintError {
                 )
             }
 
-            Self::IncompleteSourceRange => {
-                formatter.write_str(
-                    "constraint source range must have \
+            Self::IncompleteSourceRange => formatter.write_str(
+                "constraint source range must have \
                      both start and end positions",
-                )
-            }
+            ),
         }
     }
 }
@@ -1276,64 +1087,34 @@ impl std::error::Error for ConstraintError {}
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_component(
-    value: &str,
-    component: ConstraintComponent,
-) -> Result<(), ConstraintError> {
+fn validate_component(value: &str, component: ConstraintComponent) -> Result<(), ConstraintError> {
     if value.trim().is_empty() {
-        return Err(
-            ConstraintError::EmptyComponent {
-                component,
-            },
-        );
+        return Err(ConstraintError::EmptyComponent { component });
     }
 
     if value.trim() != value {
-        return Err(
-            ConstraintError::SurroundingWhitespace {
-                component,
-            },
-        );
+        return Err(ConstraintError::SurroundingWhitespace { component });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            ConstraintError::ControlCharacter {
-                component,
-            },
-        );
+        return Err(ConstraintError::ControlCharacter { component });
     }
 
     Ok(())
 }
 
-fn validate_namespace(
-    namespace: &str,
-) -> Result<(), ConstraintError> {
-    validate_component(
-        namespace,
-        ConstraintComponent::Namespace,
-    )?;
+fn validate_namespace(namespace: &str) -> Result<(), ConstraintError> {
+    validate_component(namespace, ConstraintComponent::Namespace)?;
 
-    if namespace
-        .split("::")
-        .any(str::is_empty)
-    {
-        return Err(
-            ConstraintError::EmptyNamespaceSegment,
-        );
+    if namespace.split("::").any(str::is_empty) {
+        return Err(ConstraintError::EmptyNamespaceSegment);
     }
 
     Ok(())
 }
 
-fn validate_rationale(
-    rationale: &str,
-) -> Result<(), ConstraintError> {
-    validate_component(
-        rationale,
-        ConstraintComponent::Rationale,
-    )
+fn validate_rationale(rationale: &str) -> Result<(), ConstraintError> {
+    validate_component(rationale, ConstraintComponent::Rationale)
 }
 
 // ============================================================================
@@ -1346,29 +1127,18 @@ mod tests {
 
     #[test]
     fn creates_namespaced_constraint_key() {
-        let key = ConstraintKey::new(
-            "quantum::logical_qubits",
-            "minimum",
-        )
-        .expect("valid identity");
+        let key = ConstraintKey::new("quantum::logical_qubits", "minimum").expect("valid identity");
 
-        assert_eq!(
-            key.qualified_name(),
-            "quantum::logical_qubits::minimum"
-        );
+        assert_eq!(key.qualified_name(), "quantum::logical_qubits::minimum");
 
-        assert_eq!(
-            key.namespace(),
-            Some("quantum::logical_qubits")
-        );
+        assert_eq!(key.namespace(), Some("quantum::logical_qubits"));
 
         assert_eq!(key.name(), "minimum");
     }
 
     #[test]
     fn creates_unqualified_constraint_key() {
-        let key = ConstraintKey::unqualified("latency")
-            .expect("valid identity");
+        let key = ConstraintKey::unqualified("latency").expect("valid identity");
 
         assert_eq!(key.namespace(), None);
         assert_eq!(key.name(), "latency");
@@ -1377,15 +1147,10 @@ mod tests {
 
     #[test]
     fn parses_qualified_identity() {
-        let key = ConstraintKey::from_qualified_name(
-            "future::architecture::property",
-        )
-        .expect("valid identity");
+        let key = ConstraintKey::from_qualified_name("future::architecture::property")
+            .expect("valid identity");
 
-        assert_eq!(
-            key.namespace(),
-            Some("future::architecture")
-        );
+        assert_eq!(key.namespace(), Some("future::architecture"));
 
         assert_eq!(key.name(), "property");
     }
@@ -1403,10 +1168,7 @@ mod tests {
     #[test]
     fn rejects_empty_namespace_segments() {
         assert!(matches!(
-            ConstraintKey::new(
-                "quantum::::hardware",
-                "minimum"
-            ),
+            ConstraintKey::new("quantum::::hardware", "minimum"),
             Err(ConstraintError::EmptyNamespaceSegment)
         ));
     }
@@ -1434,18 +1196,14 @@ mod tests {
     #[test]
     fn rejects_qualified_name_as_unqualified_name() {
         assert!(matches!(
-            ConstraintKey::unqualified(
-                "quantum::fidelity"
-            ),
+            ConstraintKey::unqualified("quantum::fidelity"),
             Err(ConstraintError::InvalidName { .. })
         ));
     }
 
     #[test]
     fn creates_anonymous_constraint() {
-        let constraint = Constraint::new(
-            "value >= minimum",
-        );
+        let constraint = Constraint::new("value >= minimum");
 
         assert!(!constraint.is_named());
         assert_eq!(constraint.predicate(), &"value >= minimum");
@@ -1453,16 +1211,9 @@ mod tests {
 
     #[test]
     fn creates_named_constraint() {
-        let key = ConstraintKey::new(
-            "classical::numeric",
-            "positive",
-        )
-        .expect("valid identity");
+        let key = ConstraintKey::new("classical::numeric", "positive").expect("valid identity");
 
-        let constraint = Constraint::named(
-            key.clone(),
-            "value > 0",
-        );
+        let constraint = Constraint::named(key.clone(), "value > 0");
 
         assert!(constraint.is_named());
         assert_eq!(constraint.key(), Some(&key));
@@ -1471,9 +1222,7 @@ mod tests {
     #[test]
     fn rationale_is_validated() {
         let constraint = Constraint::new("value > 0")
-            .with_rationale(
-                "The value must remain positive",
-            )
+            .with_rationale("The value must remain positive")
             .expect("valid rationale");
 
         assert_eq!(
@@ -1482,8 +1231,7 @@ mod tests {
         );
 
         assert!(matches!(
-            Constraint::new("value > 0")
-                .with_rationale("   "),
+            Constraint::new("value > 0").with_rationale("   "),
             Err(ConstraintError::EmptyRationale)
         ));
     }
@@ -1497,18 +1245,11 @@ mod tests {
             .with_source_range(10, 25)
             .expect("valid range");
 
-        assert_eq!(
-            origin.source_range(),
-            Some((10, 25))
-        );
+        assert_eq!(origin.source_range(), Some((10, 25)));
 
         assert!(matches!(
-            ConstraintOrigin::new()
-                .with_source_range(25, 10),
-            Err(ConstraintError::InvalidSourceRange {
-                start: 25,
-                end: 10
-            })
+            ConstraintOrigin::new().with_source_range(25, 10),
+            Err(ConstraintError::InvalidSourceRange { start: 25, end: 10 })
         ));
     }
 
@@ -1527,50 +1268,30 @@ mod tests {
 
     #[test]
     fn set_preserves_insertion_order_and_duplicates() {
-        let key = ConstraintKey::unqualified("minimum")
-            .expect("valid identity");
+        let key = ConstraintKey::unqualified("minimum").expect("valid identity");
 
-        let first = Constraint::named(
-            key.clone(),
-            "value >= 10",
-        );
+        let first = Constraint::named(key.clone(), "value >= 10");
 
-        let second = Constraint::named(
-            key,
-            "value >= 20",
-        );
+        let second = Constraint::named(key, "value >= 20");
 
-        let set = ConstraintSet::from_constraints([
-            first,
-            Constraint::new("other condition"),
-            second,
-        ]);
+        let set =
+            ConstraintSet::from_constraints([first, Constraint::new("other condition"), second]);
 
         assert_eq!(set.len(), 3);
         assert_eq!(set.named_len(), 2);
         assert_eq!(set.anonymous_len(), 1);
 
-        assert_eq!(
-            set.get(1).expect("entry").predicate(),
-            &"other condition"
-        );
+        assert_eq!(set.get(1).expect("entry").predicate(), &"other condition");
     }
 
     #[test]
     fn duplicate_groups_preserve_original_indices() {
-        let key = ConstraintKey::unqualified("capacity")
-            .expect("valid identity");
+        let key = ConstraintKey::unqualified("capacity").expect("valid identity");
 
         let set = ConstraintSet::from_constraints([
-            Constraint::named(
-                key.clone(),
-                "memory >= required",
-            ),
+            Constraint::named(key.clone(), "memory >= required"),
             Constraint::new("independent condition"),
-            Constraint::named(
-                key.clone(),
-                "memory <= budget",
-            ),
+            Constraint::named(key.clone(), "memory <= budget"),
         ]);
 
         let duplicates = set.duplicate_groups();
@@ -1584,93 +1305,51 @@ mod tests {
     fn namespace_filter_preserves_order() {
         let set = ConstraintSet::from_constraints([
             Constraint::named(
-                ConstraintKey::new(
-                    "quantum",
-                    "fidelity",
-                )
-                .expect("valid key"),
+                ConstraintKey::new("quantum", "fidelity").expect("valid key"),
                 "fidelity >= minimum",
             ),
             Constraint::named(
-                ConstraintKey::new(
-                    "classical",
-                    "precision",
-                )
-                .expect("valid key"),
+                ConstraintKey::new("classical", "precision").expect("valid key"),
                 "precision >= required",
             ),
             Constraint::named(
-                ConstraintKey::new(
-                    "quantum",
-                    "logical_qubits",
-                )
-                .expect("valid key"),
+                ConstraintKey::new("quantum", "logical_qubits").expect("valid key"),
                 "logical_qubits >= required",
             ),
         ]);
 
-        let quantum: Vec<_> = set
-            .for_namespace("quantum")
-            .collect();
+        let quantum: Vec<_> = set.for_namespace("quantum").collect();
 
         assert_eq!(quantum.len(), 2);
 
-        assert_eq!(
-            quantum[0].key().expect("named").name(),
-            "fidelity"
-        );
+        assert_eq!(quantum[0].key().expect("named").name(), "fidelity");
 
-        assert_eq!(
-            quantum[1].key().expect("named").name(),
-            "logical_qubits"
-        );
+        assert_eq!(quantum[1].key().expect("named").name(), "logical_qubits");
     }
 
     #[test]
     fn canonicalized_view_is_deterministic() {
         let set = ConstraintSet::from_constraints([
-            Constraint::named(
-                ConstraintKey::unqualified("zeta")
-                    .expect("valid key"),
-                "z",
-            ),
-            Constraint::named(
-                ConstraintKey::unqualified("alpha")
-                    .expect("valid key"),
-                "a",
-            ),
+            Constraint::named(ConstraintKey::unqualified("zeta").expect("valid key"), "z"),
+            Constraint::named(ConstraintKey::unqualified("alpha").expect("valid key"), "a"),
             Constraint::new("anonymous"),
         ]);
 
         let ordered = set.canonicalized();
 
-        assert_eq!(
-            ordered[0].key().expect("named").name(),
-            "alpha"
-        );
+        assert_eq!(ordered[0].key().expect("named").name(), "alpha");
 
-        assert_eq!(
-            ordered[1].key().expect("named").name(),
-            "zeta"
-        );
+        assert_eq!(ordered[1].key().expect("named").name(), "zeta");
 
         assert!(!ordered[2].is_named());
     }
 
     #[test]
     fn contains_checks_identity_not_satisfaction() {
-        let key = ConstraintKey::new(
-            "resource::memory",
-            "capacity",
-        )
-        .expect("valid key");
+        let key = ConstraintKey::new("resource::memory", "capacity").expect("valid key");
 
-        let set = ConstraintSet::from_constraints([
-            Constraint::named(
-                key.clone(),
-                "memory >= required",
-            ),
-        ]);
+        let set =
+            ConstraintSet::from_constraints([Constraint::named(key.clone(), "memory >= required")]);
 
         assert!(set.contains(&key));
     }
@@ -1690,16 +1369,12 @@ mod tests {
 
         let constraint = Constraint::new(predicate.clone());
 
-        assert_eq!(
-            constraint.predicate(),
-            &predicate
-        );
+        assert_eq!(constraint.predicate(), &predicate);
     }
 
     #[test]
     fn empty_set_is_valid() {
-        let set: ConstraintSet<String> =
-            ConstraintSet::new();
+        let set: ConstraintSet<String> = ConstraintSet::new();
 
         assert!(set.is_empty());
         assert_eq!(set.len(), 0);
@@ -1712,17 +1387,12 @@ mod tests {
 
         first.push(Constraint::new("first"));
 
-        let second = ConstraintSet::from_constraints([
-            Constraint::new("second"),
-            Constraint::new("third"),
-        ]);
+        let second =
+            ConstraintSet::from_constraints([Constraint::new("second"), Constraint::new("third")]);
 
         first.extend(second);
 
         assert_eq!(first.len(), 3);
-        assert_eq!(
-            first.get(2).expect("third").predicate(),
-            &"third"
-        );
+        assert_eq!(first.get(2).expect("third").predicate(), &"third");
     }
 }

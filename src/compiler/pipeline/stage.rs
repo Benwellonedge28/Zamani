@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -188,21 +187,12 @@ pub enum StageIdError {
 }
 
 impl fmt::Display for StageIdError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                formatter.write_str(
-                    "stage identifier cannot be empty",
-                )
-            }
+            Self::Empty => formatter.write_str("stage identifier cannot be empty"),
 
             Self::InvalidControlCharacter => {
-                formatter.write_str(
-                    "stage identifier cannot contain control characters",
-                )
+                formatter.write_str("stage identifier cannot contain control characters")
             }
         }
     }
@@ -212,9 +202,7 @@ impl Error for StageIdError {}
 
 impl StageId {
     /// Creates a validated logical stage identifier.
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> Result<Self, StageIdError> {
+    pub fn new(value: impl Into<Arc<str>>) -> Result<Self, StageIdError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -222,9 +210,7 @@ impl StageId {
         }
 
         if value.chars().any(char::is_control) {
-            return Err(
-                StageIdError::InvalidControlCharacter,
-            );
+            return Err(StageIdError::InvalidControlCharacter);
         }
 
         Ok(Self(value))
@@ -244,10 +230,7 @@ impl StageId {
 }
 
 impl fmt::Display for StageId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -358,11 +341,9 @@ impl StageDescriptor {
         validate_descriptor_text(&version, "version")?;
 
         if description.chars().any(char::is_control) {
-            return Err(
-                StageDescriptorError::InvalidText {
-                    field: "description",
-                },
-            );
+            return Err(StageDescriptorError::InvalidText {
+                field: "description",
+            });
         }
 
         Ok(Self {
@@ -380,10 +361,7 @@ impl StageDescriptor {
 
     /// Associates a standard compilation phase.
     #[must_use]
-    pub fn with_phase(
-        mut self,
-        phase: CompilationPhase,
-    ) -> Self {
+    pub fn with_phase(mut self, phase: CompilationPhase) -> Self {
         self.phase = Some(phase);
         self
     }
@@ -394,25 +372,18 @@ impl StageDescriptor {
     /// can consume its output.
     ///
     /// The dependency must be registered in the active pipeline.
-    pub fn with_dependency(
-        mut self,
-        dependency: StageId,
-    ) -> Result<Self, StageDescriptorError> {
+    pub fn with_dependency(mut self, dependency: StageId) -> Result<Self, StageDescriptorError> {
         if dependency == self.id {
-            return Err(
-                StageDescriptorError::SelfDependency {
-                    stage: self.id.clone(),
-                },
-            );
+            return Err(StageDescriptorError::SelfDependency {
+                stage: self.id.clone(),
+            });
         }
 
         if self.dependencies.contains(&dependency) {
-            return Err(
-                StageDescriptorError::DuplicateDependency {
-                    stage: self.id.clone(),
-                    dependency,
-                },
-            );
+            return Err(StageDescriptorError::DuplicateDependency {
+                stage: self.id.clone(),
+                dependency,
+            });
         }
 
         self.dependencies.push(dependency);
@@ -440,20 +411,14 @@ impl StageDescriptor {
 
     /// Declares the actual determinism guarantee.
     #[must_use]
-    pub fn with_determinism(
-        mut self,
-        determinism: StageDeterminism,
-    ) -> Self {
+    pub fn with_determinism(mut self, determinism: StageDeterminism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Declares the concurrency guarantee.
     #[must_use]
-    pub fn with_concurrency(
-        mut self,
-        concurrency: StageConcurrency,
-    ) -> Self {
+    pub fn with_concurrency(mut self, concurrency: StageConcurrency) -> Self {
         self.concurrency = concurrency;
         self
     }
@@ -465,10 +430,7 @@ impl StageDescriptor {
     /// Explicit budget accounting remains the responsibility of
     /// the executing stage.
     #[must_use]
-    pub fn with_budget_dimension(
-        mut self,
-        dimension: BudgetDimension,
-    ) -> Self {
+    pub fn with_budget_dimension(mut self, dimension: BudgetDimension) -> Self {
         self.budget_dimension = Some(dimension);
         self
     }
@@ -537,31 +499,25 @@ impl StageDescriptor {
         validate_descriptor_text(&self.version, "version")?;
 
         if self.description.chars().any(char::is_control) {
-            return Err(
-                StageDescriptorError::InvalidText {
-                    field: "description",
-                },
-            );
+            return Err(StageDescriptorError::InvalidText {
+                field: "description",
+            });
         }
 
         for dependency in &self.dependencies {
             if dependency == &self.id {
-                return Err(
-                    StageDescriptorError::SelfDependency {
-                        stage: self.id.clone(),
-                    },
-                );
+                return Err(StageDescriptorError::SelfDependency {
+                    stage: self.id.clone(),
+                });
             }
         }
 
         for pair in self.dependencies.windows(2) {
             if pair[0] == pair[1] {
-                return Err(
-                    StageDescriptorError::DuplicateDependency {
-                        stage: self.id.clone(),
-                        dependency: pair[0].clone(),
-                    },
-                );
+                return Err(StageDescriptorError::DuplicateDependency {
+                    stage: self.id.clone(),
+                    dependency: pair[0].clone(),
+                });
             }
         }
 
@@ -573,24 +529,13 @@ impl StageDescriptor {
 // DESCRIPTOR VALIDATION
 // ============================================================================
 
-fn validate_descriptor_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), StageDescriptorError> {
+fn validate_descriptor_text(value: &str, field: &'static str) -> Result<(), StageDescriptorError> {
     if value.trim().is_empty() {
-        return Err(
-            StageDescriptorError::EmptyText {
-                field,
-            },
-        );
+        return Err(StageDescriptorError::EmptyText { field });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            StageDescriptorError::InvalidText {
-                field,
-            },
-        );
+        return Err(StageDescriptorError::InvalidText { field });
     }
 
     Ok(())
@@ -600,35 +545,20 @@ fn validate_descriptor_text(
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum StageDescriptorError {
-    EmptyText {
-        field: &'static str,
-    },
+    EmptyText { field: &'static str },
 
-    InvalidText {
-        field: &'static str,
-    },
+    InvalidText { field: &'static str },
 
-    SelfDependency {
-        stage: StageId,
-    },
+    SelfDependency { stage: StageId },
 
-    DuplicateDependency {
-        stage: StageId,
-        dependency: StageId,
-    },
+    DuplicateDependency { stage: StageId, dependency: StageId },
 }
 
 impl fmt::Display for StageDescriptorError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyText { field } => {
-                write!(
-                    formatter,
-                    "stage descriptor {field} cannot be empty"
-                )
+                write!(formatter, "stage descriptor {field} cannot be empty")
             }
 
             Self::InvalidText { field } => {
@@ -639,16 +569,10 @@ impl fmt::Display for StageDescriptorError {
             }
 
             Self::SelfDependency { stage } => {
-                write!(
-                    formatter,
-                    "stage {stage} cannot depend on itself"
-                )
+                write!(formatter, "stage {stage} cannot depend on itself")
             }
 
-            Self::DuplicateDependency {
-                stage,
-                dependency,
-            } => {
+            Self::DuplicateDependency { stage, dependency } => {
                 write!(
                     formatter,
                     "stage {stage} declares duplicate dependency {dependency}"
@@ -679,9 +603,7 @@ impl StageInput {
     /// Creates an empty input.
     #[must_use]
     pub const fn empty() -> Self {
-        Self {
-            payload: None,
-        }
+        Self { payload: None }
     }
 
     /// Creates an input containing a typed value.
@@ -708,18 +630,13 @@ impl StageInput {
 
     /// Returns a shared reference-counted payload.
     #[must_use]
-    pub fn shared_payload(
-        &self,
-    ) -> Option<Arc<dyn Any + Send + Sync>> {
+    pub fn shared_payload(&self) -> Option<Arc<dyn Any + Send + Sync>> {
         self.payload.as_ref().map(Arc::clone)
     }
 }
 
 impl fmt::Debug for StageInput {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("StageInput")
             .field("has_payload", &self.payload.is_some())
@@ -757,9 +674,7 @@ impl StageOutput {
     /// Creates an empty successful output.
     #[must_use]
     pub const fn empty() -> Self {
-        Self {
-            payload: None,
-        }
+        Self { payload: None }
     }
 
     /// Creates an output containing a typed value.
@@ -786,18 +701,13 @@ impl StageOutput {
 
     /// Returns a shared reference-counted payload.
     #[must_use]
-    pub fn shared_payload(
-        &self,
-    ) -> Option<Arc<dyn Any + Send + Sync>> {
+    pub fn shared_payload(&self) -> Option<Arc<dyn Any + Send + Sync>> {
         self.payload.as_ref().map(Arc::clone)
     }
 }
 
 impl fmt::Debug for StageOutput {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("StageOutput")
             .field("has_payload", &self.payload.is_some())
@@ -824,39 +734,29 @@ pub enum StageDecision {
     /// Explicitly skip the stage.
     ///
     /// A skipped stage is not a completed stage.
-    Skip {
-        reason: Arc<str>,
-    },
+    Skip { reason: Arc<str> },
 }
 
 impl StageDecision {
     /// Creates a validated skip decision.
-    pub fn skip(
-        reason: impl Into<Arc<str>>,
-    ) -> Result<Self, StageError> {
+    pub fn skip(reason: impl Into<Arc<str>>) -> Result<Self, StageError> {
         let reason = reason.into();
 
         if reason.trim().is_empty() {
-            return Err(
-                StageError::new(
-                    StageErrorKind::InvalidDecision,
-                    "a skipped stage must provide a non-empty reason",
-                ),
-            );
+            return Err(StageError::new(
+                StageErrorKind::InvalidDecision,
+                "a skipped stage must provide a non-empty reason",
+            ));
         }
 
         if reason.chars().any(char::is_control) {
-            return Err(
-                StageError::new(
-                    StageErrorKind::InvalidDecision,
-                    "a skip reason cannot contain control characters",
-                ),
-            );
+            return Err(StageError::new(
+                StageErrorKind::InvalidDecision,
+                "a skip reason cannot contain control characters",
+            ));
         }
 
-        Ok(Self::Skip {
-            reason,
-        })
+        Ok(Self::Skip { reason })
     }
 
     /// Returns whether the stage should execute.
@@ -890,10 +790,7 @@ pub struct StageExecutionContext<'a> {
 impl<'a> StageExecutionContext<'a> {
     /// Creates an execution context.
     #[must_use]
-    pub fn new(
-        compilation: &'a CompilationContext,
-        descriptor: &'a StageDescriptor,
-    ) -> Self {
+    pub fn new(compilation: &'a CompilationContext, descriptor: &'a StageDescriptor) -> Self {
         Self {
             compilation,
             descriptor,
@@ -928,12 +825,7 @@ impl<'a> StageExecutionContext<'a> {
     pub fn check_cancelled(&self) -> Result<(), StageError> {
         self.compilation
             .check_cancelled()
-            .map_err(|error| {
-                StageError::new(
-                    StageErrorKind::Cancelled,
-                    error.to_string(),
-                )
-            })
+            .map_err(|error| StageError::new(StageErrorKind::Cancelled, error.to_string()))
     }
 
     /// Accounts for explicitly measured compiler work.
@@ -962,15 +854,10 @@ impl<'a> StageExecutionContext<'a> {
                         StageErrorKind::BudgetExceeded
                     }
 
-                    _ => {
-                        StageErrorKind::ExecutionContext
-                    }
+                    _ => StageErrorKind::ExecutionContext,
                 };
 
-                StageError::new(
-                    kind,
-                    error.to_string(),
-                )
+                StageError::new(kind, error.to_string())
             })
     }
 
@@ -980,25 +867,15 @@ impl<'a> StageExecutionContext<'a> {
     /// Returns an explicit error if no default dimension was declared.
     ///
     /// Use consume_budget when accounting across multiple dimensions.
-    pub fn consume_declared_budget(
-        &self,
-        amount: u128,
-    ) -> Result<u128, StageError> {
-        let dimension = self
-            .descriptor
-            .budget_dimension()
-            .cloned()
-            .ok_or_else(|| {
-                StageError::new(
-                    StageErrorKind::MissingBudgetDimension,
-                    "stage has no declared default budget dimension",
-                )
-            })?;
+    pub fn consume_declared_budget(&self, amount: u128) -> Result<u128, StageError> {
+        let dimension = self.descriptor.budget_dimension().cloned().ok_or_else(|| {
+            StageError::new(
+                StageErrorKind::MissingBudgetDimension,
+                "stage has no declared default budget dimension",
+            )
+        })?;
 
-        self.consume_budget(
-            dimension,
-            amount,
-        )
+        self.consume_budget(dimension, amount)
     }
 }
 
@@ -1060,10 +937,7 @@ pub struct StageError {
 
 impl StageError {
     /// Creates a non-retryable stage error.
-    pub fn new(
-        kind: StageErrorKind,
-        message: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn new(kind: StageErrorKind, message: impl Into<Arc<str>>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -1077,10 +951,7 @@ impl StageError {
     ///
     /// pipeline::recovery must independently determine whether replay
     /// is safe and permitted.
-    pub fn retryable(
-        kind: StageErrorKind,
-        message: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn retryable(kind: StageErrorKind, message: impl Into<Arc<str>>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -1108,15 +979,11 @@ impl StageError {
 }
 
 impl fmt::Display for StageError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "compiler stage failed ({:?}): {}",
-            self.kind,
-            self.message,
+            self.kind, self.message,
         )
     }
 }
@@ -1137,9 +1004,7 @@ pub enum StageOutcome {
     Completed(StageOutput),
 
     /// Stage deliberately skipped execution.
-    Skipped {
-        reason: Arc<str>,
-    },
+    Skipped { reason: Arc<str> },
 }
 
 // ============================================================================
@@ -1162,10 +1027,7 @@ impl<'a> StageExecution<'a> {
         input: StageInput,
     ) -> Self {
         Self {
-            context: StageExecutionContext::new(
-                compilation,
-                descriptor,
-            ),
+            context: StageExecutionContext::new(compilation, descriptor),
             input,
         }
     }
@@ -1240,10 +1102,7 @@ pub trait Stage: Send + Sync {
     /// Dependency validation and output delivery belong to the executor.
     ///
     /// This method performs only the work owned by this stage.
-    fn execute(
-        &self,
-        execution: &StageExecution<'_>,
-    ) -> Result<StageOutput, StageError>;
+    fn execute(&self, execution: &StageExecution<'_>) -> Result<StageOutput, StageError>;
 
     /// Performs a complete cooperative stage invocation.
     ///
@@ -1268,52 +1127,31 @@ pub trait Stage: Send + Sync {
 
         // Validate immutable metadata at the invocation boundary.
         descriptor.validate().map_err(|error| {
-            StageError::new(
-                StageErrorKind::InternalInvariant,
-                error.to_string(),
-            )
+            StageError::new(StageErrorKind::InternalInvariant, error.to_string())
         })?;
 
         // Check cancellation before evaluating applicability.
         compilation
             .check_cancelled()
-            .map_err(|error| {
-                StageError::new(
-                    StageErrorKind::Cancelled,
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| StageError::new(StageErrorKind::Cancelled, error.to_string()))?;
 
-        let execution = StageExecution::new(
-            compilation,
-            descriptor,
-            input,
-        );
+        let execution = StageExecution::new(compilation, descriptor, input);
 
-        let decision = self.should_execute(
-            execution.context(),
-            execution.input(),
-        )?;
+        let decision = self.should_execute(execution.context(), execution.input())?;
 
         // Cancellation may occur during applicability evaluation.
         execution.context().check_cancelled()?;
 
         match decision {
             StageDecision::Skip { reason } => {
-                if reason.trim().is_empty()
-                    || reason.chars().any(char::is_control)
-                {
-                    return Err(
-                        StageError::new(
-                            StageErrorKind::InvalidDecision,
-                            "stage returned an invalid skip reason",
-                        ),
-                    );
+                if reason.trim().is_empty() || reason.chars().any(char::is_control) {
+                    return Err(StageError::new(
+                        StageErrorKind::InvalidDecision,
+                        "stage returned an invalid skip reason",
+                    ));
                 }
 
-                Ok(StageOutcome::Skipped {
-                    reason,
-                })
+                Ok(StageOutcome::Skipped { reason })
             }
 
             StageDecision::Run => {
@@ -1352,10 +1190,7 @@ mod tests {
     }
 
     impl TestStage {
-        fn new(
-            id: &str,
-            should_skip: bool,
-        ) -> Self {
+        fn new(id: &str, should_skip: bool) -> Self {
             Self {
                 descriptor: StageDescriptor::new(
                     StageId::new(id).expect("valid stage ID"),
@@ -1380,31 +1215,21 @@ mod tests {
             _input: &StageInput,
         ) -> Result<StageDecision, StageError> {
             if self.should_skip {
-                StageDecision::skip(
-                    "not required by this test program",
-                )
+                StageDecision::skip("not required by this test program")
             } else {
                 Ok(StageDecision::Run)
             }
         }
 
-        fn execute(
-            &self,
-            execution: &StageExecution<'_>,
-        ) -> Result<StageOutput, StageError> {
+        fn execute(&self, execution: &StageExecution<'_>) -> Result<StageOutput, StageError> {
             execution.context().check_cancelled()?;
 
-            Ok(StageOutput::new(
-                String::from("completed"),
-            ))
+            Ok(StageOutput::new(String::from("completed")))
         }
     }
 
     fn context() -> CompilationContext {
-        CompilationContext::new(
-            CompilerConfig::default(),
-        )
-        .expect("valid test configuration")
+        CompilationContext::new(CompilerConfig::default()).expect("valid test configuration")
     }
 
     fn id(value: &str) -> StageId {
@@ -1417,10 +1242,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_identifiers() {
-        assert!(matches!(
-            StageId::new(""),
-            Err(StageIdError::Empty)
-        ));
+        assert!(matches!(StageId::new(""), Err(StageIdError::Empty)));
     }
 
     #[test]
@@ -1433,9 +1255,7 @@ mod tests {
 
     #[test]
     fn supports_future_extension_identifiers() {
-        let identifier = id(
-            "zamani.extension.future_computing.specialization",
-        );
+        let identifier = id("zamani.extension.future_computing.specialization");
 
         assert_eq!(
             identifier.as_str(),
@@ -1458,30 +1278,16 @@ mod tests {
     #[test]
     fn rejects_empty_stage_names() {
         assert!(matches!(
-            StageDescriptor::new(
-                id("test.stage"),
-                "",
-                "1",
-                "",
-            ),
-            Err(StageDescriptorError::EmptyText {
-                field: "name"
-            })
+            StageDescriptor::new(id("test.stage"), "", "1", "",),
+            Err(StageDescriptorError::EmptyText { field: "name" })
         ));
     }
 
     #[test]
     fn rejects_empty_versions() {
         assert!(matches!(
-            StageDescriptor::new(
-                id("test.stage"),
-                "Test",
-                "",
-                "",
-            ),
-            Err(StageDescriptorError::EmptyText {
-                field: "version"
-            })
+            StageDescriptor::new(id("test.stage"), "Test", "", "",),
+            Err(StageDescriptorError::EmptyText { field: "version" })
         ));
     }
 
@@ -1489,13 +1295,8 @@ mod tests {
     fn rejects_self_dependencies() {
         let identifier = id("test.stage");
 
-        let descriptor = StageDescriptor::new(
-            identifier.clone(),
-            "Test",
-            "1",
-            "",
-        )
-        .expect("valid descriptor");
+        let descriptor =
+            StageDescriptor::new(identifier.clone(), "Test", "1", "").expect("valid descriptor");
 
         assert!(matches!(
             descriptor.with_dependency(identifier),
@@ -1507,15 +1308,11 @@ mod tests {
     fn rejects_duplicate_dependencies() {
         let dependency = id("frontend.parse");
 
-        let descriptor = StageDescriptor::new(
-            id("semantic.analysis"),
-            "Semantic analysis",
-            "1",
-            "",
-        )
-        .expect("valid descriptor")
-        .with_dependency(dependency.clone())
-        .expect("first dependency");
+        let descriptor =
+            StageDescriptor::new(id("semantic.analysis"), "Semantic analysis", "1", "")
+                .expect("valid descriptor")
+                .with_dependency(dependency.clone())
+                .expect("first dependency");
 
         assert!(matches!(
             descriptor.with_dependency(dependency),
@@ -1525,19 +1322,11 @@ mod tests {
 
     #[test]
     fn dependency_metadata_is_deterministic() {
-        let descriptor = StageDescriptor::new(
-            id("semantic.analysis"),
-            "Semantic analysis",
-            "1",
-            "",
-        )
-        .expect("valid descriptor")
-        .with_dependencies([
-            id("z.stage"),
-            id("a.stage"),
-            id("m.stage"),
-        ])
-        .expect("valid dependencies");
+        let descriptor =
+            StageDescriptor::new(id("semantic.analysis"), "Semantic analysis", "1", "")
+                .expect("valid descriptor")
+                .with_dependencies([id("z.stage"), id("a.stage"), id("m.stage")])
+                .expect("valid dependencies");
 
         assert_eq!(
             descriptor.dependencies(),
@@ -1558,20 +1347,11 @@ mod tests {
         .with_determinism(StageDeterminism::Deterministic)
         .with_concurrency(StageConcurrency::Concurrent);
 
-        assert_eq!(
-            descriptor.phase(),
-            Some(CompilationPhase::IrVerification),
-        );
+        assert_eq!(descriptor.phase(), Some(CompilationPhase::IrVerification),);
 
-        assert_eq!(
-            descriptor.determinism(),
-            StageDeterminism::Deterministic,
-        );
+        assert_eq!(descriptor.determinism(), StageDeterminism::Deterministic,);
 
-        assert_eq!(
-            descriptor.concurrency(),
-            StageConcurrency::Concurrent,
-        );
+        assert_eq!(descriptor.concurrency(), StageConcurrency::Concurrent,);
 
         assert!(descriptor.validate().is_ok());
     }
@@ -1582,9 +1362,7 @@ mod tests {
 
     #[test]
     fn input_supports_typed_payloads() {
-        let input = StageInput::new(
-            String::from("portable IR"),
-        );
+        let input = StageInput::new(String::from("portable IR"));
 
         assert_eq!(
             input.downcast_ref::<String>().map(String::as_str),
@@ -1598,10 +1376,7 @@ mod tests {
     fn output_supports_typed_payloads() {
         let output = StageOutput::new(42_u64);
 
-        assert_eq!(
-            output.downcast_ref::<u64>(),
-            Some(&42_u64),
-        );
+        assert_eq!(output.downcast_ref::<u64>(), Some(&42_u64),);
     }
 
     #[test]
@@ -1630,48 +1405,26 @@ mod tests {
     fn stage_can_consume_shared_budget() {
         let compilation = context();
 
-        let dimension = BudgetDimension::new(
-            "compiler_stage_work",
-            "units",
-        )
-        .expect("valid dimension");
+        let dimension =
+            BudgetDimension::new("compiler_stage_work", "units").expect("valid dimension");
 
-        let descriptor = StageDescriptor::new(
-            id("test.budget"),
-            "Budget test",
-            "1",
-            "",
-        )
-        .expect("valid descriptor")
-        .with_budget_dimension(dimension.clone());
+        let descriptor = StageDescriptor::new(id("test.budget"), "Budget test", "1", "")
+            .expect("valid descriptor")
+            .with_budget_dimension(dimension.clone());
 
-        let execution = StageExecutionContext::new(
-            &compilation,
-            &descriptor,
-        );
+        let execution = StageExecutionContext::new(&compilation, &descriptor);
 
-        assert_eq!(
-            execution.consume_declared_budget(1).expect("budget"),
-            1,
-        );
+        assert_eq!(execution.consume_declared_budget(1).expect("budget"), 1,);
     }
 
     #[test]
     fn missing_default_budget_dimension_is_explicit() {
         let compilation = context();
 
-        let descriptor = StageDescriptor::new(
-            id("test.budget"),
-            "Budget test",
-            "1",
-            "",
-        )
-        .expect("valid descriptor");
+        let descriptor = StageDescriptor::new(id("test.budget"), "Budget test", "1", "")
+            .expect("valid descriptor");
 
-        let execution = StageExecutionContext::new(
-            &compilation,
-            &descriptor,
-        );
+        let execution = StageExecutionContext::new(&compilation, &descriptor);
 
         assert_eq!(
             execution
@@ -1690,10 +1443,7 @@ mod tests {
     fn stage_executes_successfully() {
         let compilation = context();
 
-        let stage = TestStage::new(
-            "test.execution",
-            false,
-        );
+        let stage = TestStage::new("test.execution", false);
 
         match stage
             .run(&compilation, StageInput::empty())
@@ -1716,10 +1466,7 @@ mod tests {
     fn stage_can_be_conditionally_skipped() {
         let compilation = context();
 
-        let stage = TestStage::new(
-            "test.optional",
-            true,
-        );
+        let stage = TestStage::new("test.optional", true);
 
         assert!(matches!(
             stage.run(&compilation, StageInput::empty()),
@@ -1731,9 +1478,7 @@ mod tests {
     fn invalid_skip_decision_is_rejected() {
         assert!(StageDecision::skip("").is_err());
 
-        assert!(StageDecision::skip(
-            "not applicable",
-        ).is_ok());
+        assert!(StageDecision::skip("not applicable",).is_ok());
     }
 
     // ------------------------------------------------------------------------
@@ -1746,10 +1491,7 @@ mod tests {
 
         compilation.cancellation_token().cancel();
 
-        let stage = TestStage::new(
-            "test.cancelled",
-            false,
-        );
+        let stage = TestStage::new("test.cancelled", false);
 
         assert_eq!(
             stage
@@ -1766,25 +1508,16 @@ mod tests {
 
     #[test]
     fn retryability_remains_advisory() {
-        let error = StageError::retryable(
-            StageErrorKind::Execution,
-            "temporary provider failure",
-        );
+        let error = StageError::retryable(StageErrorKind::Execution, "temporary provider failure");
 
         assert!(error.is_retryable());
 
-        assert_eq!(
-            error.kind(),
-            StageErrorKind::Execution,
-        );
+        assert_eq!(error.kind(), StageErrorKind::Execution,);
     }
 
     #[test]
     fn error_display_preserves_classification() {
-        let error = StageError::new(
-            StageErrorKind::InvalidInput,
-            "unexpected representation",
-        );
+        let error = StageError::new(StageErrorKind::InvalidInput, "unexpected representation");
 
         assert_eq!(
             error.to_string(),

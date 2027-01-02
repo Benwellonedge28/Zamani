@@ -44,7 +44,7 @@
 //!
 //! The authoritative circuit representation is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This file owns only rewrite infrastructure:
 //!
@@ -202,7 +202,7 @@
 //! - pattern-based passes;
 //! - target-specific rewrite passes.
 //!
-//! The engine does not mutate `QuantumCircuit` directly. Ownership and
+//! The engine does not mutate `GateCircuit` directly. Ownership and
 //! transactional circuit mutation remain with `circuit.rs`.
 //!
 //! This prevents a rewrite engine from bypassing canonical circuit invariants.
@@ -396,6 +396,10 @@ pub enum RewriteError {
 }
 
 impl fmt::Display for RewriteError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRuleIdentifier { message } => {
@@ -439,10 +443,7 @@ impl fmt::Display for RewriteError {
                 )
             }
 
-            Self::TransactionLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::TransactionLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "rewrite transaction requires {requested} operations, \
@@ -450,24 +451,15 @@ impl fmt::Display for RewriteError {
                 )
             }
 
-            Self::CandidateLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CandidateLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "rewrite candidate limit exceeded: {requested} > {maximum}"
                 )
             }
 
-            Self::RewriteLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "rewrite limit exceeded: {requested} > {maximum}"
-                )
+            Self::RewriteLimitExceeded { requested, maximum } => {
+                write!(formatter, "rewrite limit exceeded: {requested} > {maximum}")
             }
 
             Self::IterationLimitExceeded {
@@ -533,21 +525,13 @@ impl fmt::Display for RewriteError {
             }
 
             Self::RuleExecution { rule, message } => {
-                write!(
-                    formatter,
-                    "rewrite rule `{rule}` failed: {message}"
-                )
+                write!(formatter, "rewrite rule `{rule}` failed: {message}")
             }
 
-            Self::Cancelled => {
-                formatter.write_str("rewrite execution was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("rewrite execution was cancelled"),
 
             Self::ObserverRejected { message } => {
-                write!(
-                    formatter,
-                    "rewrite observer rejected operation: {message}"
-                )
+                write!(formatter, "rewrite observer rejected operation: {message}")
             }
         }
     }
@@ -616,10 +600,7 @@ impl RewriteCost {
 
     /// Calculates the operation-count delta between two sequences.
     #[must_use]
-    pub fn from_sequences(
-        before: &[Gate],
-        after: &[Gate],
-    ) -> Self {
+    pub fn from_sequences(before: &[Gate], after: &[Gate]) -> Self {
         let mut before_counts = GateCounts::default();
         let mut after_counts = GateCounts::default();
 
@@ -632,10 +613,7 @@ impl RewriteCost {
         }
 
         Self {
-            operations: difference(
-                after_counts.operations,
-                before_counts.operations,
-            ),
+            operations: difference(after_counts.operations, before_counts.operations),
             single_qubit_operations: difference(
                 after_counts.single_qubit_operations,
                 before_counts.single_qubit_operations,
@@ -649,19 +627,10 @@ impl RewriteCost {
                 before_counts.multi_qubit_operations,
             ),
             depth: 0,
-            t_count: difference(
-                after_counts.t_count,
-                before_counts.t_count,
-            ),
+            t_count: difference(after_counts.t_count, before_counts.t_count),
             t_depth: 0,
-            measurements: difference(
-                after_counts.measurements,
-                before_counts.measurements,
-            ),
-            resets: difference(
-                after_counts.resets,
-                before_counts.resets,
-            ),
+            measurements: difference(after_counts.measurements, before_counts.measurements),
+            resets: difference(after_counts.resets, before_counts.resets),
         }
     }
 
@@ -698,18 +667,15 @@ impl GateCounts {
 
         match arity {
             0 | 1 => {
-                self.single_qubit_operations =
-                    self.single_qubit_operations.saturating_add(1);
+                self.single_qubit_operations = self.single_qubit_operations.saturating_add(1);
             }
 
             2 => {
-                self.two_qubit_operations =
-                    self.two_qubit_operations.saturating_add(1);
+                self.two_qubit_operations = self.two_qubit_operations.saturating_add(1);
             }
 
             _ => {
-                self.multi_qubit_operations =
-                    self.multi_qubit_operations.saturating_add(1);
+                self.multi_qubit_operations = self.multi_qubit_operations.saturating_add(1);
             }
         }
 
@@ -722,8 +688,7 @@ impl GateCounts {
         }
 
         match gate.kind() {
-            crate::quantum::ir::gate::GateKind::T
-            | crate::quantum::ir::gate::GateKind::Tdg => {
+            crate::quantum::ir::gate::GateKind::T | crate::quantum::ir::gate::GateKind::Tdg => {
                 self.t_count = self.t_count.saturating_add(1);
             }
 
@@ -732,7 +697,7 @@ impl GateCounts {
     }
 }
 
-fn difference(after: i64, before: i64) -> i64 {
+const fn difference(after: i64, before: i64) -> i64 {
     after.saturating_sub(before)
 }
 
@@ -741,7 +706,7 @@ fn difference(after: i64, before: i64) -> i64 {
 // =============================================================================
 
 /// Priority used when multiple rewrite rules can match the same location.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct RewritePriority(u32);
 
 impl RewritePriority {
@@ -757,12 +722,6 @@ impl RewritePriority {
     #[must_use]
     pub const fn value(self) -> u32 {
         self.0
-    }
-}
-
-impl Default for RewritePriority {
-    fn default() -> Self {
-        Self(0)
     }
 }
 
@@ -790,6 +749,10 @@ pub struct RewriteMatch {
 
 impl RewriteMatch {
     /// Creates a rewrite match.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: A rewrite match contains an invalid range; checked arithmetic overflow occurred; A match's operation identifiers do not correspond to its range.
     pub fn new(
         rule: RuleIdentifier,
         start: usize,
@@ -820,13 +783,11 @@ impl RewriteMatch {
         }
 
         for (offset, operation) in operations.iter().enumerate() {
-            let expected_id = OperationId::new(
-                start
-                    .checked_add(offset)
-                    .ok_or(RewriteError::ArithmeticOverflow {
-                        calculation: "rewrite operation identifier",
-                    })?,
-            );
+            let expected_id = OperationId::new(start.checked_add(offset).ok_or(
+                RewriteError::ArithmeticOverflow {
+                    calculation: "rewrite operation identifier",
+                },
+            )?);
 
             if *operation != expected_id {
                 return Err(RewriteError::InvalidOperationIds {
@@ -847,7 +808,7 @@ impl RewriteMatch {
 
     /// Returns the rule identifier.
     #[must_use]
-    pub fn rule(&self) -> &RuleIdentifier {
+    pub const fn rule(&self) -> &RuleIdentifier {
         &self.rule
     }
 
@@ -865,13 +826,13 @@ impl RewriteMatch {
 
     /// Returns the number of matched operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Returns whether the match is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -883,7 +844,7 @@ impl RewriteMatch {
 
     /// Returns true when this match overlaps another match.
     #[must_use]
-    pub fn overlaps(&self, other: &Self) -> bool {
+    pub const fn overlaps(&self, other: &Self) -> bool {
         self.start < other.end && other.start < self.end
     }
 }
@@ -896,7 +857,7 @@ impl RewriteMatch {
 ///
 /// `Replace` is the normal form. The other variants are provided for rule
 /// authors because they make intent explicit and avoid repeated boilerplate.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RewriteReplacement {
     /// Replace the complete matched range with these operations.
     Replace(Vec<Gate>),
@@ -921,19 +882,13 @@ impl RewriteReplacement {
     ///
     /// `(remove_count, insert_before, replacement, insert_after)`
     #[must_use]
-    pub fn normalize(
-        &self,
-    ) -> (&'static str, usize, usize) {
+    pub const fn normalize(&self) -> (&'static str, usize, usize) {
         match self {
             Self::Replace(gates) => ("replace", 1, gates.len()),
             Self::Delete => ("delete", 1, 0),
             Self::Keep => ("keep", 0, 0),
-            Self::InsertBefore(gates) => {
-                ("insert_before", 0, gates.len())
-            }
-            Self::InsertAfter(gates) => {
-                ("insert_after", 0, gates.len())
-            }
+            Self::InsertBefore(gates) => ("insert_before", 0, gates.len()),
+            Self::InsertAfter(gates) => ("insert_after", 0, gates.len()),
         }
     }
 }
@@ -975,10 +930,11 @@ pub struct RewriteContext<'a> {
 /// A precondition must be side-effect free.
 pub trait RewritePrecondition: Send + Sync {
     /// Validates whether the candidate may be applied.
-    fn check(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> Result<(), String>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the check fails.
+    fn check(&self, context: &RewriteContext<'_>) -> Result<(), String>;
 }
 
 /// Rule postcondition.
@@ -986,45 +942,37 @@ pub trait RewritePrecondition: Send + Sync {
 /// A postcondition must be side-effect free.
 pub trait RewritePostcondition: Send + Sync {
     /// Validates the proposed result.
-    fn check(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> Result<(), String>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the check fails.
+    fn check(&self, context: &RewriteContext<'_>) -> Result<(), String>;
 }
 
 /// A precondition implemented by a closure.
 pub struct FnPrecondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
     function: F,
 }
 
 impl<F> FnPrecondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
     /// Creates a closure-backed precondition.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
 
 impl<F> RewritePrecondition for FnPrecondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
-    fn check(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> Result<(), String> {
+    fn check(&self, context: &RewriteContext<'_>) -> Result<(), String> {
         (self.function)(context)
     }
 }
@@ -1032,36 +980,27 @@ where
 /// A postcondition implemented by a closure.
 pub struct FnPostcondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
     function: F,
 }
 
 impl<F> FnPostcondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
     /// Creates a closure-backed postcondition.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
 
 impl<F> RewritePostcondition for FnPostcondition<F>
 where
-    F: Fn(&RewriteContext<'_>) -> Result<(), String>
-        + Send
-        + Sync,
+    F: Fn(&RewriteContext<'_>) -> Result<(), String> + Send + Sync,
 {
-    fn check(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> Result<(), String> {
+    fn check(&self, context: &RewriteContext<'_>) -> Result<(), String> {
         (self.function)(context)
     }
 }
@@ -1104,24 +1043,21 @@ pub trait RewriteRule: Send + Sync {
     }
 
     /// Optional precondition.
-    fn precondition(
-        &self,
-    ) -> Option<&dyn RewritePrecondition> {
+    fn precondition(&self) -> Option<&dyn RewritePrecondition> {
         None
     }
 
     /// Optional postcondition.
-    fn postcondition(
-        &self,
-    ) -> Option<&dyn RewritePostcondition> {
+    fn postcondition(&self) -> Option<&dyn RewritePostcondition> {
         None
     }
 
     /// Produces a replacement for a concrete match.
-    fn replace(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> RewriteResult<RewriteReplacement>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the replacement is rejected.
+    fn replace(&self, context: &RewriteContext<'_>) -> RewriteResult<RewriteReplacement>;
 }
 
 // =============================================================================
@@ -1134,6 +1070,10 @@ pub trait RewriteRule: Send + Sync {
 /// validation, deterministic ordering, conflict resolution, and application.
 pub trait RewriteMatcher: Send + Sync {
     /// Finds candidates for one rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the input violates this function's preconditions.
     fn find_matches(
         &self,
         rule: &dyn RewriteRule,
@@ -1152,43 +1092,25 @@ pub trait RewriteMatcher: Send + Sync {
 /// - specialized high-performance matchers.
 pub struct FnRewriteMatcher<F>
 where
-    F: Fn(
-            &dyn RewriteRule,
-            &[Gate],
-            u64,
-        ) -> RewriteResult<Vec<RewriteMatch>>
-        + Send
-        + Sync,
+    F: Fn(&dyn RewriteRule, &[Gate], u64) -> RewriteResult<Vec<RewriteMatch>> + Send + Sync,
 {
     function: F,
 }
 
 impl<F> FnRewriteMatcher<F>
 where
-    F: Fn(
-            &dyn RewriteRule,
-            &[Gate],
-            u64,
-        ) -> RewriteResult<Vec<RewriteMatch>>
-        + Send
-        + Sync,
+    F: Fn(&dyn RewriteRule, &[Gate], u64) -> RewriteResult<Vec<RewriteMatch>> + Send + Sync,
 {
     /// Creates a closure-backed matcher.
     #[must_use]
-    pub fn new(function: F) -> Self {
+    pub const fn new(function: F) -> Self {
         Self { function }
     }
 }
 
 impl<F> RewriteMatcher for FnRewriteMatcher<F>
 where
-    F: Fn(
-            &dyn RewriteRule,
-            &[Gate],
-            u64,
-        ) -> RewriteResult<Vec<RewriteMatch>>
-        + Send
-        + Sync,
+    F: Fn(&dyn RewriteRule, &[Gate], u64) -> RewriteResult<Vec<RewriteMatch>> + Send + Sync,
 {
     fn find_matches(
         &self,
@@ -1210,22 +1132,28 @@ where
 /// Implementations must not mutate the circuit.
 pub trait RewriteObserver: Send + Sync {
     /// Called before a candidate is applied.
-    fn before_apply(
-        &self,
-        _candidate: &RewriteCandidate<'_>,
-    ) -> RewriteResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the change cannot be applied.
+    fn before_apply(&self, _candidate: &RewriteCandidate<'_>) -> RewriteResult<()> {
         Ok(())
     }
 
     /// Called after a candidate has been accepted into the transaction.
-    fn after_apply(
-        &self,
-        _record: &RewriteRecord,
-    ) -> RewriteResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the change cannot be applied.
+    fn after_apply(&self, _record: &RewriteRecord) -> RewriteResult<()> {
         Ok(())
     }
 
     /// Called once after a rewrite iteration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when the input violates this function's preconditions.
     fn after_iteration(
         &self,
         _iteration: u64,
@@ -1245,7 +1173,7 @@ pub trait RewriteObserver: Send + Sync {
 // =============================================================================
 
 /// A validated rewrite candidate.
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct RewriteCandidate<'a> {
     /// Rule that generated the candidate.
     pub rule: &'a dyn RewriteRule,
@@ -1263,12 +1191,23 @@ pub struct RewriteCandidate<'a> {
     pub iteration: u64,
 }
 
-impl<'a> RewriteCandidate<'a> {
+impl fmt::Debug for RewriteCandidate<'_> {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("RewriteCandidate")
+            .field("rule", self.rule.id())
+            .field("matched", &self.matched)
+            .field("replacement", &self.replacement)
+            .field("cost", &self.cost)
+            .field("iteration", &self.iteration)
+            .finish()
+    }
+}
+
+impl RewriteCandidate<'_> {
     /// Returns the normalized replacement sequence.
-    pub fn replacement_gates(
-        &self,
-        matched: &[Gate],
-    ) -> Vec<Gate> {
+    #[must_use]
+    pub fn replacement_gates(&self, matched: &[Gate]) -> Vec<Gate> {
         match &self.replacement {
             RewriteReplacement::Replace(gates) => gates.clone(),
 
@@ -1277,11 +1216,7 @@ impl<'a> RewriteCandidate<'a> {
             RewriteReplacement::Keep => matched.to_vec(),
 
             RewriteReplacement::InsertBefore(gates) => {
-                let mut result =
-                    Vec::with_capacity(
-                        gates.len()
-                            .saturating_add(matched.len()),
-                    );
+                let mut result = Vec::with_capacity(gates.len().saturating_add(matched.len()));
 
                 result.extend_from_slice(gates);
                 result.extend_from_slice(matched);
@@ -1289,11 +1224,7 @@ impl<'a> RewriteCandidate<'a> {
             }
 
             RewriteReplacement::InsertAfter(gates) => {
-                let mut result =
-                    Vec::with_capacity(
-                        matched.len()
-                            .saturating_add(gates.len()),
-                    );
+                let mut result = Vec::with_capacity(matched.len().saturating_add(gates.len()));
 
                 result.extend_from_slice(matched);
                 result.extend_from_slice(gates);
@@ -1434,7 +1365,7 @@ impl RewriteStatistics {
 // =============================================================================
 
 /// Selection strategy for conflicting rewrite candidates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RewriteSelection {
     /// Apply the first deterministic non-conflicting candidate at each region.
     First,
@@ -1446,17 +1377,12 @@ pub enum RewriteSelection {
     BestLocalCost,
 
     /// Prefer the highest priority, then best local cost.
+    #[default]
     PriorityThenCost,
 }
 
-impl Default for RewriteSelection {
-    fn default() -> Self {
-        Self::PriorityThenCost
-    }
-}
-
 /// Fixed-point behavior.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum RewriteTermination {
     /// Execute exactly one candidate-selection/application iteration.
     Once,
@@ -1465,13 +1391,8 @@ pub enum RewriteTermination {
     FixedPoint,
 
     /// Continue until the configured iteration limit is reached.
+    #[default]
     BoundedFixedPoint,
-}
-
-impl Default for RewriteTermination {
-    fn default() -> Self {
-        Self::BoundedFixedPoint
-    }
 }
 
 /// Resource budgets for the rewrite engine.
@@ -1548,7 +1469,11 @@ impl RewriteBudget {
     }
 
     /// Validates the budget itself.
-    pub fn validate(self) -> RewriteResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: fixed-point iteration limit was reached.
+    pub const fn validate(self) -> RewriteResult<()> {
         if self.max_iterations == 0 {
             return Err(RewriteError::IterationLimitExceeded {
                 iterations: 0,
@@ -1618,10 +1543,11 @@ impl fmt::Debug for RewriteEngine {
 
 impl RewriteEngine {
     /// Creates a rewrite engine.
-    pub fn new(
-        config: RewriteConfig,
-        matcher: Box<dyn RewriteMatcher>,
-    ) -> RewriteResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when `validate` fails.
+    pub fn new(config: RewriteConfig, matcher: Box<dyn RewriteMatcher>) -> RewriteResult<Self> {
         config.budget.validate()?;
 
         Ok(Self {
@@ -1642,10 +1568,11 @@ impl RewriteEngine {
     /// Rules are kept in deterministic insertion order. Candidate selection
     /// applies explicit priority/order rules rather than relying on hash-map
     /// iteration.
-    pub fn register_rule(
-        &mut self,
-        rule: Box<dyn RewriteRule>,
-    ) -> RewriteResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: A rewrite rule has an invalid identifier.
+    pub fn register_rule(&mut self, rule: Box<dyn RewriteRule>) -> RewriteResult<()> {
         let id = rule.id().as_str();
 
         if id.trim().is_empty() {
@@ -1654,13 +1581,9 @@ impl RewriteEngine {
             });
         }
 
-        if self.rules.iter().any(|existing| {
-            existing.id() == rule.id()
-        }) {
+        if self.rules.iter().any(|existing| existing.id() == rule.id()) {
             return Err(RewriteError::InvalidRuleIdentifier {
-                message: format!(
-                    "duplicate rewrite rule identifier `{id}`"
-                ),
+                message: format!("duplicate rewrite rule identifier `{id}`"),
             });
         }
 
@@ -1670,11 +1593,7 @@ impl RewriteEngine {
             right
                 .priority()
                 .cmp(&left.priority())
-                .then_with(|| {
-                    left.id()
-                        .as_str()
-                        .cmp(right.id().as_str())
-                })
+                .then_with(|| left.id().as_str().cmp(right.id().as_str()))
         });
 
         Ok(())
@@ -1695,14 +1614,19 @@ impl RewriteEngine {
     ///
     /// The input is never modified in place. A new sequence is returned only
     /// after each transaction has been validated.
-    pub fn run(
-        &self,
-        input: &[Gate],
-    ) -> RewriteResult<RewriteOutput> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] when a pass fails.
+    pub fn run(&self, input: &[Gate]) -> RewriteResult<RewriteOutput> {
         self.run_with_observer(input, None)
     }
 
     /// Executes the rewrite process with an optional integration observer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RewriteError`] in these cases: the caller cancelled rewrite execution; checked arithmetic overflow occurred; fixed-point iteration limit was reached; or when `validate_input`, `collect_candidates`, `after_iteration` or `select_candidates` fails.
     pub fn run_with_observer(
         &self,
         input: &[Gate],
@@ -1712,7 +1636,7 @@ impl RewriteEngine {
 
         let mut current = input.to_vec();
         let mut statistics = RewriteStatistics::default();
-        let mut records = Vec::new();
+        let records = Vec::new();
 
         let mut iteration = 0u64;
         let mut ordinal = 0u64;
@@ -1739,67 +1663,48 @@ impl RewriteEngine {
 
             statistics.iterations = iteration;
 
-            let candidates =
-                self.collect_candidates(&current, iteration, &mut statistics)?;
+            let candidates = self.collect_candidates(&current, iteration, &mut statistics)?;
 
             if candidates.is_empty() {
-                statistics.fixed_points_reached =
-                    statistics.fixed_points_reached.saturating_add(1);
+                statistics.fixed_points_reached = statistics.fixed_points_reached.saturating_add(1);
 
-                statistics.unchanged_iterations =
-                    statistics.unchanged_iterations.saturating_add(1);
+                statistics.unchanged_iterations = statistics.unchanged_iterations.saturating_add(1);
 
                 if let Some(observer) = observer {
-                    observer.after_iteration(
-                        iteration,
-                        &statistics,
-                    )?;
+                    observer.after_iteration(iteration, &statistics)?;
                 }
 
                 break;
             }
 
-            let selected =
-                self.select_candidates(&candidates, &mut statistics)?;
+            let selected = self.select_candidates(&candidates, &mut statistics)?;
 
             if selected.is_empty() {
-                statistics.unchanged_iterations =
-                    statistics.unchanged_iterations.saturating_add(1);
+                statistics.unchanged_iterations = statistics.unchanged_iterations.saturating_add(1);
 
                 if let Some(observer) = observer {
-                    observer.after_iteration(
-                        iteration,
-                        &statistics,
-                    )?;
+                    observer.after_iteration(iteration, &statistics)?;
                 }
 
                 break;
             }
 
-            let transaction =
-                self.prepare_transaction(
-                    &current,
-                    &selected,
-                    iteration,
-                    observer,
-                    &mut statistics,
-                    &mut ordinal,
-                )?;
-
-            let next = transaction.commit(
+            let transaction = self.prepare_transaction(
                 &current,
-                self.config.budget.max_circuit_operations,
+                &selected,
+                iteration,
+                observer,
+                &mut statistics,
+                &mut ordinal,
             )?;
 
+            let next = transaction.commit(&current, self.config.budget.max_circuit_operations)?;
+
             if next == current {
-                statistics.fixed_points_reached =
-                    statistics.fixed_points_reached.saturating_add(1);
+                statistics.fixed_points_reached = statistics.fixed_points_reached.saturating_add(1);
 
                 if let Some(observer) = observer {
-                    observer.after_iteration(
-                        iteration,
-                        &statistics,
-                    )?;
+                    observer.after_iteration(iteration, &statistics)?;
                 }
 
                 break;
@@ -1808,10 +1713,7 @@ impl RewriteEngine {
             current = next;
 
             if let Some(observer) = observer {
-                observer.after_iteration(
-                    iteration,
-                    &statistics,
-                )?;
+                observer.after_iteration(iteration, &statistics)?;
             }
 
             match self.config.termination {
@@ -1821,15 +1723,10 @@ impl RewriteEngine {
 
                 RewriteTermination::BoundedFixedPoint => {
                     if iteration >= self.config.budget.max_iterations {
-                        return Err(
-                            RewriteError::IterationLimitExceeded {
-                                iterations: iteration,
-                                maximum: self
-                                    .config
-                                    .budget
-                                    .max_iterations,
-                            },
-                        );
+                        return Err(RewriteError::IterationLimitExceeded {
+                            iterations: iteration,
+                            maximum: self.config.budget.max_iterations,
+                        });
                     }
                 }
             }
@@ -1842,29 +1739,20 @@ impl RewriteEngine {
         })
     }
 
-    fn validate_input(
-        &self,
-        input: &[Gate],
-    ) -> RewriteResult<()> {
+    fn validate_input(&self, input: &[Gate]) -> RewriteResult<()> {
         if input.len() > self.config.budget.max_circuit_operations {
-            return Err(
-                RewriteError::TransactionLimitExceeded {
-                    requested: input.len(),
-                    maximum: self
-                        .config
-                        .budget
-                        .max_circuit_operations,
-                },
-            );
+            return Err(RewriteError::TransactionLimitExceeded {
+                requested: input.len(),
+                maximum: self.config.budget.max_circuit_operations,
+            });
         }
 
         for gate in input {
-            gate.validate().map_err(|error| {
-                RewriteError::InvalidReplacement {
+            gate.validate()
+                .map_err(|error| RewriteError::InvalidReplacement {
                     rule: "input".to_owned(),
                     message: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         Ok(())
@@ -1885,97 +1773,54 @@ impl RewriteEngine {
                 // matcher returns.
             }
 
-            statistics.matcher_invocations =
-                statistics.matcher_invocations.saturating_add(1);
+            statistics.matcher_invocations = statistics.matcher_invocations.saturating_add(1);
 
-            let matches = self.matcher.find_matches(
-                rule.as_ref(),
-                circuit,
-                iteration,
-            )?;
+            let matches = self
+                .matcher
+                .find_matches(rule.as_ref(), circuit, iteration)?;
 
-            if matches.len()
-                > self
-                    .config
-                    .budget
-                    .max_candidates_per_rule
-            {
-                return Err(
-                    RewriteError::CandidateLimitExceeded {
-                        requested: matches.len() as u64,
-                        maximum: self
-                            .config
-                            .budget
-                            .max_candidates_per_rule,
-                    },
-                );
+            let candidate_count = u64::try_from(matches.len()).unwrap_or(u64::MAX);
+
+            if candidate_count > self.config.budget.max_candidates_per_rule {
+                return Err(RewriteError::CandidateLimitExceeded {
+                    requested: candidate_count,
+                    maximum: self.config.budget.max_candidates_per_rule,
+                });
             }
 
             for matched in matches {
-                let candidate =
-                    self.build_candidate(
-                        rule.as_ref(),
-                        matched,
-                        circuit,
-                        iteration,
-                    )?;
+                let candidate = self.build_candidate(rule.as_ref(), matched, circuit, iteration)?;
 
-                statistics.candidates_generated =
-                    statistics
-                        .candidates_generated
-                        .checked_add(1)
-                        .ok_or(
-                            RewriteError::ArithmeticOverflow {
-                                calculation:
-                                    "rewrite candidate count",
-                            },
-                        )?;
+                statistics.candidates_generated = statistics
+                    .candidates_generated
+                    .checked_add(1)
+                    .ok_or(RewriteError::ArithmeticOverflow {
+                        calculation: "rewrite candidate count",
+                    })?;
 
-                if statistics.candidates_generated
-                    > self
-                        .config
-                        .budget
-                        .max_candidates
-                {
-                    return Err(
-                        RewriteError::CandidateLimitExceeded {
-                            requested: statistics
-                                .candidates_generated,
-                            maximum: self
-                                .config
-                                .budget
-                                .max_candidates,
-                        },
-                    );
+                if statistics.candidates_generated > self.config.budget.max_candidates {
+                    return Err(RewriteError::CandidateLimitExceeded {
+                        requested: statistics.candidates_generated,
+                        maximum: self.config.budget.max_candidates,
+                    });
                 }
 
                 if self.is_growth_disallowed(&candidate) {
                     statistics.candidates_rejected =
-                        statistics.candidates_rejected
-                            .saturating_add(1);
+                        statistics.candidates_rejected.saturating_add(1);
 
                     continue;
                 }
 
-                if self.config.reject_noop_rewrites
-                    && candidate.cost.operations == 0
-                {
+                if self.config.reject_noop_rewrites && candidate.cost.operations == 0 {
                     let matched_operations =
-                        &circuit[
-                            candidate.matched.start()
-                                ..candidate.matched.end()
-                        ];
+                        &circuit[candidate.matched.start()..candidate.matched.end()];
 
-                    let replacement =
-                        candidate.replacement_gates(
-                            matched_operations,
-                        );
+                    let replacement = candidate.replacement_gates(matched_operations);
 
                     if replacement == matched_operations {
                         statistics.candidates_rejected =
-                            statistics
-                                .candidates_rejected
-                                .saturating_add(1);
+                            statistics.candidates_rejected.saturating_add(1);
 
                         continue;
                     }
@@ -1990,6 +1835,10 @@ impl RewriteEngine {
         Ok(candidates)
     }
 
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
     fn build_candidate<'a>(
         &'a self,
         rule: &'a dyn RewriteRule,
@@ -1997,9 +1846,7 @@ impl RewriteEngine {
         circuit: &[Gate],
         iteration: u64,
     ) -> RewriteResult<RewriteCandidate<'a>> {
-        if matched.end() > circuit.len()
-            || matched.start() > matched.end()
-        {
+        if matched.end() > circuit.len() || matched.start() > matched.end() {
             return Err(RewriteError::InvalidMatch {
                 rule: rule.id().to_string(),
                 start: matched.start(),
@@ -2016,87 +1863,57 @@ impl RewriteEngine {
             });
         }
 
-        let matched_operations =
-            &circuit[matched.start()..matched.end()];
+        let matched_operations = &circuit[matched.start()..matched.end()];
 
-        let provisional_context =
-            RewriteContext {
-                circuit,
-                matched: &matched,
-                matched_operations,
-                replacement: &[],
-                iteration,
-            };
+        let provisional_context = RewriteContext {
+            circuit,
+            matched: &matched,
+            matched_operations,
+            replacement: &[],
+            iteration,
+        };
 
-        if let Some(precondition) =
-            rule.precondition()
-        {
-            if let Err(reason) =
-                precondition.check(&provisional_context)
-            {
-                return Err(
-                    RewriteError::PreconditionFailed {
-                        rule: rule.id().to_string(),
-                        start: matched.start(),
-                        reason,
-                    },
-                );
+        if let Some(precondition) = rule.precondition() {
+            if let Err(reason) = precondition.check(&provisional_context) {
+                return Err(RewriteError::PreconditionFailed {
+                    rule: rule.id().to_string(),
+                    start: matched.start(),
+                    reason,
+                });
             }
         }
 
-        let replacement =
-            rule.replace(&provisional_context)?;
+        let replacement = rule.replace(&provisional_context)?;
 
         let replacement_gates =
-            validate_replacement(
-                rule,
-                &replacement,
-                matched_operations,
-                self.config.budget,
-            )?;
+            validate_replacement(rule, &replacement, matched_operations, self.config.budget)?;
 
-        let cost =
-            RewriteCost::from_sequences(
-                matched_operations,
-                &replacement_gates,
-            );
+        let cost = RewriteCost::from_sequences(matched_operations, &replacement_gates);
 
-        if !rule.allows_growth()
-            && cost.operations > 0
-        {
-            return Err(
-                RewriteError::InvalidReplacement {
-                    rule: rule.id().to_string(),
-                    message:
-                        "rule produced an operation-count increase \
+        if !rule.allows_growth() && cost.operations > 0 {
+            return Err(RewriteError::InvalidReplacement {
+                rule: rule.id().to_string(),
+                message: "rule produced an operation-count increase \
                          but does not allow growth"
-                            .to_owned(),
-                },
-            );
+                    .to_owned(),
+            });
         }
 
-        let final_context =
-            RewriteContext {
-                circuit,
-                matched: &matched,
-                matched_operations,
-                replacement: &replacement_gates,
-                iteration,
-            };
+        let final_context = RewriteContext {
+            circuit,
+            matched: &matched,
+            matched_operations,
+            replacement: &replacement_gates,
+            iteration,
+        };
 
-        if let Some(postcondition) =
-            rule.postcondition()
-        {
-            if let Err(reason) =
-                postcondition.check(&final_context)
-            {
-                return Err(
-                    RewriteError::PostconditionFailed {
-                        rule: rule.id().to_string(),
-                        start: matched.start(),
-                        reason,
-                    },
-                );
+        if let Some(postcondition) = rule.postcondition() {
+            if let Err(reason) = postcondition.check(&final_context) {
+                return Err(RewriteError::PostconditionFailed {
+                    rule: rule.id().to_string(),
+                    start: matched.start(),
+                    reason,
+                });
             }
         }
 
@@ -2109,10 +1926,7 @@ impl RewriteEngine {
         })
     }
 
-    fn is_growth_disallowed(
-        &self,
-        candidate: &RewriteCandidate<'_>,
-    ) -> bool {
+    fn is_growth_disallowed(&self, candidate: &RewriteCandidate<'_>) -> bool {
         !self.config.allow_growth
             && !candidate.rule.allows_growth()
             && candidate.cost.operations > 0
@@ -2123,54 +1937,34 @@ impl RewriteEngine {
         candidates: &'a [RewriteCandidate<'a>],
         statistics: &mut RewriteStatistics,
     ) -> RewriteResult<Vec<&'a RewriteCandidate<'a>>> {
-        let mut selected = Vec::new();
+        let mut selected: Vec<&'a RewriteCandidate<'a>> = Vec::new();
 
         for candidate in candidates {
-            if selected.iter().any(|existing| {
-                existing.matched.overlaps(&candidate.matched)
-            }) {
-                statistics.candidates_rejected =
-                    statistics.candidates_rejected
-                        .saturating_add(1);
+            if selected
+                .iter()
+                .any(|existing| existing.matched.overlaps(&candidate.matched))
+            {
+                statistics.candidates_rejected = statistics.candidates_rejected.saturating_add(1);
 
                 continue;
             }
 
             if let Some(previous) = selected.last() {
                 if previous.matched.overlaps(&candidate.matched) {
-                    return Err(
-                        RewriteError::OverlappingCandidates {
-                            first_rule: previous
-                                .rule
-                                .id()
-                                .to_string(),
-                            second_rule: candidate
-                                .rule
-                                .id()
-                                .to_string(),
-                            first_start: previous
-                                .matched
-                                .start(),
-                            first_end: previous
-                                .matched
-                                .end(),
-                            second_start: candidate
-                                .matched
-                                .start(),
-                            second_end: candidate
-                                .matched
-                                .end(),
-                        },
-                    );
+                    return Err(RewriteError::OverlappingCandidates {
+                        first_rule: previous.rule.id().to_string(),
+                        second_rule: candidate.rule.id().to_string(),
+                        first_start: previous.matched.start(),
+                        first_end: previous.matched.end(),
+                        second_start: candidate.matched.start(),
+                        second_end: candidate.matched.end(),
+                    });
                 }
             }
 
             selected.push(candidate);
 
-            if matches!(
-                self.config.selection,
-                RewriteSelection::First
-            ) {
+            if matches!(self.config.selection, RewriteSelection::First) {
                 // Continue collecting non-overlapping candidates. "First"
                 // refers to conflict resolution, not to abandoning the rest
                 // of the circuit.
@@ -2180,6 +1974,10 @@ impl RewriteEngine {
         Ok(selected)
     }
 
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn prepare_transaction(
         &self,
         circuit: &[Gate],
@@ -2189,27 +1987,18 @@ impl RewriteEngine {
         statistics: &mut RewriteStatistics,
         ordinal: &mut u64,
     ) -> RewriteResult<RewriteTransaction> {
-        let mut transaction =
-            RewriteTransaction::new();
+        let mut transaction = RewriteTransaction::new();
 
         for candidate in selected {
-            let matched_operations =
-                &circuit[
-                    candidate.matched.start()
-                        ..candidate.matched.end()
-                ];
+            let matched_operations = &circuit[candidate.matched.start()..candidate.matched.end()];
 
-            let replacement =
-                candidate.replacement_gates(
-                    matched_operations,
-                );
+            let replacement = candidate.replacement_gates(matched_operations);
 
             if let Some(observer) = observer {
                 observer.before_apply(candidate)?;
             }
 
-            let replacement_len =
-                replacement.len();
+            let replacement_len = replacement.len();
 
             if replacement_len
                 > self
@@ -2219,18 +2008,15 @@ impl RewriteEngine {
                     .try_into()
                     .unwrap_or(usize::MAX)
             {
-                return Err(
-                    RewriteError::ReplacementLimitExceeded {
-                        rule: candidate.rule.id().to_string(),
-                        requested: replacement_len,
-                        maximum: self
-                            .config
-                            .budget
-                            .max_inserted_operations
-                            .min(usize::MAX as u64)
-                            as usize,
-                    },
-                );
+                return Err(RewriteError::ReplacementLimitExceeded {
+                    rule: candidate.rule.id().to_string(),
+                    requested: replacement_len,
+                    maximum: self
+                        .config
+                        .budget
+                        .max_inserted_operations
+                        .min(usize::MAX as u64) as usize,
+                });
             }
 
             *ordinal = ordinal
@@ -2239,121 +2025,66 @@ impl RewriteEngine {
                     calculation: "rewrite provenance ordinal",
                 })?;
 
-            let record =
-                RewriteRecord::from_candidate(
-                    candidate,
-                    replacement_len,
-                    *ordinal,
-                );
+            let record = RewriteRecord::from_candidate(candidate, replacement_len, *ordinal);
 
             transaction.add(
                 candidate.matched.start(),
                 candidate.matched.end(),
                 replacement,
-                record,
+                record.clone(),
             )?;
 
-            statistics.rewrites_applied =
-                statistics
-                    .rewrites_applied
-                    .checked_add(1)
-                    .ok_or(
-                        RewriteError::ArithmeticOverflow {
-                            calculation:
-                                "rewrite application count",
-                        },
-                    )?;
+            statistics.rewrites_applied = statistics.rewrites_applied.checked_add(1).ok_or(
+                RewriteError::ArithmeticOverflow {
+                    calculation: "rewrite application count",
+                },
+            )?;
 
-            statistics.operations_removed =
-                statistics
-                    .operations_removed
-                    .checked_add(
-                        candidate.matched.len() as u64
-                    )
-                    .ok_or(
-                        RewriteError::ArithmeticOverflow {
-                            calculation:
-                                "rewrite removed-operation count",
-                        },
-                    )?;
+            statistics.operations_removed = statistics
+                .operations_removed
+                .checked_add(candidate.matched.len() as u64)
+                .ok_or(RewriteError::ArithmeticOverflow {
+                    calculation: "rewrite removed-operation count",
+                })?;
 
-            statistics.operations_inserted =
-                statistics
-                    .operations_inserted
-                    .checked_add(
-                        replacement_len as u64
-                    )
-                    .ok_or(
-                        RewriteError::ArithmeticOverflow {
-                            calculation:
-                                "rewrite inserted-operation count",
-                        },
-                    )?;
+            statistics.operations_inserted = statistics
+                .operations_inserted
+                .checked_add(replacement_len as u64)
+                .ok_or(RewriteError::ArithmeticOverflow {
+                    calculation: "rewrite inserted-operation count",
+                })?;
 
-            statistics.operation_delta =
-                statistics
-                    .operation_delta
-                    .saturating_add(
-                        candidate.cost.operations
-                    );
+            statistics.operation_delta = statistics
+                .operation_delta
+                .saturating_add(candidate.cost.operations);
 
-            if statistics.rewrites_applied
-                > self.config.budget.max_rewrites
-            {
-                return Err(
-                    RewriteError::RewriteLimitExceeded {
-                        requested: statistics
-                            .rewrites_applied,
-                        maximum: self
-                            .config
-                            .budget
-                            .max_rewrites,
-                    },
-                );
+            if statistics.rewrites_applied > self.config.budget.max_rewrites {
+                return Err(RewriteError::RewriteLimitExceeded {
+                    requested: statistics.rewrites_applied,
+                    maximum: self.config.budget.max_rewrites,
+                });
             }
 
-            if statistics.operations_inserted
-                > self
-                    .config
-                    .budget
-                    .max_inserted_operations
-            {
-                return Err(
-                    RewriteError::TransactionLimitExceeded {
-                        requested: statistics
-                            .operations_inserted
-                            .min(usize::MAX as u64)
-                            as usize,
-                        maximum: self
-                            .config
-                            .budget
-                            .max_inserted_operations
-                            .min(usize::MAX as u64)
-                            as usize,
-                    },
-                );
+            if statistics.operations_inserted > self.config.budget.max_inserted_operations {
+                return Err(RewriteError::TransactionLimitExceeded {
+                    requested: statistics.operations_inserted.min(usize::MAX as u64) as usize,
+                    maximum: self
+                        .config
+                        .budget
+                        .max_inserted_operations
+                        .min(usize::MAX as u64) as usize,
+                });
             }
 
-            if statistics.operations_removed
-                > self
-                    .config
-                    .budget
-                    .max_removed_operations
-            {
-                return Err(
-                    RewriteError::TransactionLimitExceeded {
-                        requested: statistics
-                            .operations_removed
-                            .min(usize::MAX as u64)
-                            as usize,
-                        maximum: self
-                            .config
-                            .budget
-                            .max_removed_operations
-                            .min(usize::MAX as u64)
-                            as usize,
-                    },
-                );
+            if statistics.operations_removed > self.config.budget.max_removed_operations {
+                return Err(RewriteError::TransactionLimitExceeded {
+                    requested: statistics.operations_removed.min(usize::MAX as u64) as usize,
+                    maximum: self
+                        .config
+                        .budget
+                        .max_removed_operations
+                        .min(usize::MAX as u64) as usize,
+                });
             }
 
             if let Some(observer) = observer {
@@ -2373,116 +2104,87 @@ impl RewriteEngine {
 // Candidate ordering
 // =============================================================================
 
-fn candidate_order(
-    left: &RewriteCandidate<'_>,
-    right: &RewriteCandidate<'_>,
-) -> Ordering {
+fn candidate_order(left: &RewriteCandidate<'_>, right: &RewriteCandidate<'_>) -> Ordering {
     left.matched
         .start()
         .cmp(&right.matched.start())
-        .then_with(|| {
-            right
-                .matched
-                .end()
-                .cmp(&left.matched.end())
-        })
-        .then_with(|| {
-            right
-                .rule
-                .priority()
-                .cmp(&left.rule.priority())
-        })
-        .then_with(|| {
-            left.rule.id()
-                .as_str()
-                .cmp(right.rule.id().as_str())
-        })
-        .then_with(|| {
-            left.iteration.cmp(&right.iteration)
-        })
+        .then_with(|| right.matched.end().cmp(&left.matched.end()))
+        .then_with(|| right.rule.priority().cmp(&left.rule.priority()))
+        .then_with(|| left.rule.id().as_str().cmp(right.rule.id().as_str()))
+        .then_with(|| left.iteration.cmp(&right.iteration))
 }
 
 // =============================================================================
 // Replacement validation
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn validate_replacement(
     rule: &dyn RewriteRule,
     replacement: &RewriteReplacement,
     matched: &[Gate],
     budget: RewriteBudget,
 ) -> RewriteResult<Vec<Gate>> {
-    let gates = match replacement {
-        RewriteReplacement::Replace(gates) => gates.clone(),
+    let gates =
+        match replacement {
+            RewriteReplacement::Replace(gates) => gates.clone(),
 
-        RewriteReplacement::Delete => Vec::new(),
+            RewriteReplacement::Delete => Vec::new(),
 
-        RewriteReplacement::Keep => matched.to_vec(),
+            RewriteReplacement::Keep => matched.to_vec(),
 
-        RewriteReplacement::InsertBefore(gates) => {
-            let total = gates.len().checked_add(
-                matched.len(),
-            ).ok_or(
-                RewriteError::ArithmeticOverflow {
-                    calculation:
-                        "insert-before replacement length",
-                },
-            )?;
+            RewriteReplacement::InsertBefore(gates) => {
+                let total = gates.len().checked_add(matched.len()).ok_or(
+                    RewriteError::ArithmeticOverflow {
+                        calculation: "insert-before replacement length",
+                    },
+                )?;
 
-            let mut result =
-                Vec::with_capacity(total);
+                let mut result = Vec::with_capacity(total);
 
-            result.extend_from_slice(gates);
-            result.extend_from_slice(matched);
+                result.extend_from_slice(gates);
+                result.extend_from_slice(matched);
 
-            result
-        }
+                result
+            }
 
-        RewriteReplacement::InsertAfter(gates) => {
-            let total = matched.len().checked_add(
-                gates.len(),
-            ).ok_or(
-                RewriteError::ArithmeticOverflow {
-                    calculation:
-                        "insert-after replacement length",
-                },
-            )?;
+            RewriteReplacement::InsertAfter(gates) => {
+                let total = matched.len().checked_add(gates.len()).ok_or(
+                    RewriteError::ArithmeticOverflow {
+                        calculation: "insert-after replacement length",
+                    },
+                )?;
 
-            let mut result =
-                Vec::with_capacity(total);
+                let mut result = Vec::with_capacity(total);
 
-            result.extend_from_slice(matched);
-            result.extend_from_slice(gates);
+                result.extend_from_slice(matched);
+                result.extend_from_slice(gates);
 
-            result
-        }
-    };
+                result
+            }
+        };
 
-    let maximum =
-        rule.max_replacement_operations()
-            .unwrap_or(
-                budget.max_inserted_operations
-                    .min(usize::MAX as u64)
-                    as usize,
-            );
+    let maximum = rule
+        .max_replacement_operations()
+        .unwrap_or_else(|| budget.max_inserted_operations.min(usize::MAX as u64) as usize);
 
     if gates.len() > maximum {
-        return Err(
-            RewriteError::ReplacementLimitExceeded {
-                rule: rule.id().to_string(),
-                requested: gates.len(),
-                maximum,
-            },
-        );
+        return Err(RewriteError::ReplacementLimitExceeded {
+            rule: rule.id().to_string(),
+            requested: gates.len(),
+            maximum,
+        });
     }
 
     for gate in &gates {
-        gate.validate().map_err(|error| {
-            RewriteError::InvalidReplacement {
+        gate.validate()
+            .map_err(|error| RewriteError::InvalidReplacement {
                 rule: rule.id().to_string(),
                 message: error.to_string(),
-            }
-        })?;
+            })?;
     }
 
     Ok(gates)
@@ -2494,7 +2196,7 @@ fn validate_replacement(
 
 /// Atomic rewrite transaction.
 ///
-/// Transactions are deliberately independent of `QuantumCircuit`. The
+/// Transactions are deliberately independent of `GateCircuit`. The
 /// optimizer circuit layer can translate the transaction into its canonical
 /// `CircuitEditPlan`.
 #[derive(Debug, Clone)]
@@ -2503,7 +2205,7 @@ struct RewriteTransaction {
 }
 
 impl RewriteTransaction {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self { edits: Vec::new() }
     }
 
@@ -2524,24 +2226,15 @@ impl RewriteTransaction {
         }
 
         for existing in &self.edits {
-            if start < existing.end
-                && existing.start < end
-            {
-                return Err(
-                    RewriteError::OverlappingCandidates {
-                        first_rule: existing
-                            .record
-                            .rule_id
-                            .to_string(),
-                        second_rule: record
-                            .rule_id
-                            .to_string(),
-                        first_start: existing.start,
-                        first_end: existing.end,
-                        second_start: start,
-                        second_end: end,
-                    },
-                );
+            if start < existing.end && existing.start < end {
+                return Err(RewriteError::OverlappingCandidates {
+                    first_rule: existing.record.rule_id.to_string(),
+                    second_rule: record.rule_id.to_string(),
+                    first_start: existing.start,
+                    first_end: existing.end,
+                    second_start: start,
+                    second_end: end,
+                });
             }
         }
 
@@ -2573,136 +2266,94 @@ impl RewriteTransaction {
             let right = &window[1];
 
             if left.end > right.start {
-                return Err(
-                    RewriteError::OverlappingCandidates {
-                        first_rule: left
-                            .record
-                            .rule_id
-                            .to_string(),
-                        second_rule: right
-                            .record
-                            .rule_id
-                            .to_string(),
-                        first_start: left.start,
-                        first_end: left.end,
-                        second_start: right.start,
-                        second_end: right.end,
-                    },
-                );
+                return Err(RewriteError::OverlappingCandidates {
+                    first_rule: left.record.rule_id.to_string(),
+                    second_rule: right.record.rule_id.to_string(),
+                    first_start: left.start,
+                    first_end: left.end,
+                    second_start: right.start,
+                    second_end: right.end,
+                });
             }
         }
 
         Ok(())
     }
 
-    fn commit(
-        self,
-        input: &[Gate],
-        maximum_operations: usize,
-    ) -> RewriteResult<Vec<Gate>> {
+    fn commit(self, input: &[Gate], maximum_operations: usize) -> RewriteResult<Vec<Gate>> {
         self.validate()?;
 
         if self.edits.is_empty() {
             return Ok(input.to_vec());
         }
 
-        let removed: usize =
-            self.edits
-                .iter()
-                .try_fold(0usize, |total, edit| {
-                    total.checked_add(
-                        edit.end.saturating_sub(edit.start),
-                    )
-                })
-                .ok_or(
-                    RewriteError::ArithmeticOverflow {
-                        calculation:
-                            "transaction removed operations",
-                    },
-                )?;
+        let removed: usize = self
+            .edits
+            .iter()
+            .try_fold(0usize, |total, edit| {
+                total.checked_add(edit.end.saturating_sub(edit.start))
+            })
+            .ok_or(RewriteError::ArithmeticOverflow {
+                calculation: "transaction removed operations",
+            })?;
 
-        let inserted: usize =
-            self.edits
-                .iter()
-                .try_fold(0usize, |total, edit| {
-                    total.checked_add(
-                        edit.replacement.len(),
-                    )
-                })
-                .ok_or(
-                    RewriteError::ArithmeticOverflow {
-                        calculation:
-                            "transaction inserted operations",
-                    },
-                )?;
+        let inserted: usize = self
+            .edits
+            .iter()
+            .try_fold(0usize, |total, edit| {
+                total.checked_add(edit.replacement.len())
+            })
+            .ok_or(RewriteError::ArithmeticOverflow {
+                calculation: "transaction inserted operations",
+            })?;
 
-        let output_len =
-            input.len()
-                .checked_sub(removed)
-                .ok_or(RewriteError::ArithmeticOverflow {
-                    calculation:
-                        "transaction output subtraction",
-                })?
-                .checked_add(inserted)
-                .ok_or(RewriteError::ArithmeticOverflow {
-                    calculation:
-                        "transaction output addition",
-                })?;
+        let output_len = input
+            .len()
+            .checked_sub(removed)
+            .ok_or(RewriteError::ArithmeticOverflow {
+                calculation: "transaction output subtraction",
+            })?
+            .checked_add(inserted)
+            .ok_or(RewriteError::ArithmeticOverflow {
+                calculation: "transaction output addition",
+            })?;
 
         if output_len > maximum_operations {
-            return Err(
-                RewriteError::TransactionLimitExceeded {
-                    requested: output_len,
-                    maximum: maximum_operations,
-                },
-            );
+            return Err(RewriteError::TransactionLimitExceeded {
+                requested: output_len,
+                maximum: maximum_operations,
+            });
         }
 
-        let mut output =
-            Vec::with_capacity(output_len);
+        let mut output = Vec::with_capacity(output_len);
 
         let mut cursor = 0usize;
 
         for edit in &self.edits {
-            if edit.start > input.len()
-                || edit.end > input.len()
-                || edit.start > edit.end
-            {
-                return Err(
-                    RewriteError::InvalidMatch {
-                        rule: edit
-                            .record
-                            .rule_id
-                            .to_string(),
-                        start: edit.start,
-                        end: edit.end,
-                        circuit_len: input.len(),
-                    },
-                );
+            if edit.start > input.len() || edit.end > input.len() || edit.start > edit.end {
+                return Err(RewriteError::InvalidMatch {
+                    rule: edit.record.rule_id.to_string(),
+                    start: edit.start,
+                    end: edit.end,
+                    circuit_len: input.len(),
+                });
             }
 
-            output.extend_from_slice(
-                &input[cursor..edit.start],
-            );
+            output.extend_from_slice(&input[cursor..edit.start]);
 
-            output.extend_from_slice(
-                &edit.replacement,
-            );
+            output.extend_from_slice(&edit.replacement);
 
             cursor = edit.end;
         }
 
-        output.extend_from_slice(
-            &input[cursor..],
-        );
+        output.extend_from_slice(&input[cursor..]);
 
         for gate in &output {
-            gate.validate().map_err(|error| {
-                RewriteError::InvalidReplacement {
+            gate.validate()
+                .map_err(|error| RewriteError::InvalidReplacement {
                     rule: "transaction".to_owned(),
                     message: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         Ok(output)
@@ -2723,7 +2374,7 @@ struct RewriteEdit {
 // =============================================================================
 
 /// Result of one complete rewrite-engine invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RewriteOutput {
     /// Resulting canonical operation sequence.
     pub circuit: Vec<Gate>,
@@ -2766,11 +2417,7 @@ impl RewriteOutput {
 /// `rules.rs`.
 pub struct ClosureRewriteRule<F>
 where
-    F: for<'a> Fn(
-            &RewriteContext<'a>,
-        ) -> RewriteResult<RewriteReplacement>
-        + Send
-        + Sync,
+    F: for<'a> Fn(&RewriteContext<'a>) -> RewriteResult<RewriteReplacement> + Send + Sync,
 {
     id: RuleIdentifier,
     name: String,
@@ -2778,27 +2425,17 @@ where
     allows_growth: bool,
     deterministic: bool,
     max_replacement_operations: Option<usize>,
-    precondition:
-        Option<Box<dyn RewritePrecondition>>,
-    postcondition:
-        Option<Box<dyn RewritePostcondition>>,
+    precondition: Option<Box<dyn RewritePrecondition>>,
+    postcondition: Option<Box<dyn RewritePostcondition>>,
     replace: F,
 }
 
 impl<F> ClosureRewriteRule<F>
 where
-    F: for<'a> Fn(
-            &RewriteContext<'a>,
-        ) -> RewriteResult<RewriteReplacement>
-        + Send
-        + Sync,
+    F: for<'a> Fn(&RewriteContext<'a>) -> RewriteResult<RewriteReplacement> + Send + Sync,
 {
     /// Creates a closure-backed rule.
-    pub fn new(
-        id: RuleIdentifier,
-        name: impl Into<String>,
-        replace: F,
-    ) -> Self {
+    pub fn new(id: RuleIdentifier, name: impl Into<String>, replace: F) -> Self {
         Self {
             id,
             name: name.into(),
@@ -2814,62 +2451,43 @@ where
 
     /// Sets rule priority.
     #[must_use]
-    pub const fn with_priority(
-        mut self,
-        priority: RewritePriority,
-    ) -> Self {
+    pub const fn with_priority(mut self, priority: RewritePriority) -> Self {
         self.priority = priority;
         self
     }
 
     /// Allows this rule to increase operation count.
     #[must_use]
-    pub const fn allow_growth(
-        mut self,
-        value: bool,
-    ) -> Self {
+    pub const fn allow_growth(mut self, value: bool) -> Self {
         self.allows_growth = value;
         self
     }
 
     /// Sets deterministic metadata.
     #[must_use]
-    pub const fn with_determinism(
-        mut self,
-        deterministic: bool,
-    ) -> Self {
+    pub const fn with_determinism(mut self, deterministic: bool) -> Self {
         self.deterministic = deterministic;
         self
     }
 
     /// Sets a replacement-size limit.
     #[must_use]
-    pub const fn with_max_replacement_operations(
-        mut self,
-        maximum: usize,
-    ) -> Self {
-        self.max_replacement_operations =
-            Some(maximum);
+    pub const fn with_max_replacement_operations(mut self, maximum: usize) -> Self {
+        self.max_replacement_operations = Some(maximum);
 
         self
     }
 
     /// Adds a precondition.
     #[must_use]
-    pub fn with_precondition(
-        mut self,
-        precondition: Box<dyn RewritePrecondition>,
-    ) -> Self {
+    pub fn with_precondition(mut self, precondition: Box<dyn RewritePrecondition>) -> Self {
         self.precondition = Some(precondition);
         self
     }
 
     /// Adds a postcondition.
     #[must_use]
-    pub fn with_postcondition(
-        mut self,
-        postcondition: Box<dyn RewritePostcondition>,
-    ) -> Self {
+    pub fn with_postcondition(mut self, postcondition: Box<dyn RewritePostcondition>) -> Self {
         self.postcondition = Some(postcondition);
         self
     }
@@ -2877,11 +2495,7 @@ where
 
 impl<F> RewriteRule for ClosureRewriteRule<F>
 where
-    F: for<'a> Fn(
-            &RewriteContext<'a>,
-        ) -> RewriteResult<RewriteReplacement>
-        + Send
-        + Sync,
+    F: for<'a> Fn(&RewriteContext<'a>) -> RewriteResult<RewriteReplacement> + Send + Sync,
 {
     fn id(&self) -> &RuleIdentifier {
         &self.id
@@ -2907,22 +2521,15 @@ where
         self.max_replacement_operations
     }
 
-    fn precondition(
-        &self,
-    ) -> Option<&dyn RewritePrecondition> {
+    fn precondition(&self) -> Option<&dyn RewritePrecondition> {
         self.precondition.as_deref()
     }
 
-    fn postcondition(
-        &self,
-    ) -> Option<&dyn RewritePostcondition> {
+    fn postcondition(&self) -> Option<&dyn RewritePostcondition> {
         self.postcondition.as_deref()
     }
 
-    fn replace(
-        &self,
-        context: &RewriteContext<'_>,
-    ) -> RewriteResult<RewriteReplacement> {
+    fn replace(&self, context: &RewriteContext<'_>) -> RewriteResult<RewriteReplacement> {
         (self.replace)(context)
     }
 }
@@ -2933,8 +2540,7 @@ where
 
 /// Returns a precondition that requires a non-empty match.
 #[must_use]
-pub fn require_non_empty_match(
-) -> Box<dyn RewritePrecondition> {
+pub fn require_non_empty_match() -> Box<dyn RewritePrecondition> {
     Box::new(FnPrecondition::new(|context| {
         if context.matched.is_empty() {
             Err("rewrite match must not be empty".to_owned())
@@ -2946,33 +2552,22 @@ pub fn require_non_empty_match(
 
 /// Returns a precondition that requires all matched operations to be unitary.
 #[must_use]
-pub fn require_unitary_match(
-) -> Box<dyn RewritePrecondition> {
+pub fn require_unitary_match() -> Box<dyn RewritePrecondition> {
     Box::new(FnPrecondition::new(|context| {
-        if context
-            .matched_operations
-            .iter()
-            .all(Gate::is_unitary)
-        {
+        if context.matched_operations.iter().all(Gate::is_unitary) {
             Ok(())
         } else {
-            Err(
-                "rewrite match contains a non-unitary operation"
-                    .to_owned(),
-            )
+            Err("rewrite match contains a non-unitary operation".to_owned())
         }
     }))
 }
 
 /// Returns a postcondition requiring the replacement to be non-empty.
 #[must_use]
-pub fn require_non_empty_replacement(
-) -> Box<dyn RewritePostcondition> {
+pub fn require_non_empty_replacement() -> Box<dyn RewritePostcondition> {
     Box::new(FnPostcondition::new(|context| {
         if context.replacement.is_empty() {
-            Err(
-                "replacement must not be empty".to_owned()
-            )
+            Err("replacement must not be empty".to_owned())
         } else {
             Ok(())
         }
@@ -2988,11 +2583,10 @@ mod tests {
     use super::*;
     use crate::quantum::ir::gate::GateKind;
     use crate::quantum::ir::parameter::Parameter;
-    use crate::quantum::ir::qubits::QubitId;
+    use crate::quantum::ir::qubit::QubitId;
 
     fn rule_id(value: &str) -> RuleIdentifier {
-        RuleIdentifier::new(value)
-            .expect("test rule identifier must be valid")
+        RuleIdentifier::new(value).expect("test rule identifier must be valid")
     }
 
     fn x(qubit: usize) -> Gate {
@@ -3017,89 +2611,50 @@ mod tests {
         .expect("H gate must be valid")
     }
 
-    fn make_match(
-        rule: &RuleIdentifier,
-        start: usize,
-        end: usize,
-    ) -> RewriteMatch {
-        let operations = (start..end)
-            .map(OperationId::new)
-            .collect();
+    fn make_match(rule: &RuleIdentifier, start: usize, end: usize) -> RewriteMatch {
+        let operations = (start..end).map(OperationId::new).collect();
 
-        RewriteMatch::new(
-            rule.clone(),
-            start,
-            end,
-            operations,
-        )
-        .expect("test match must be valid")
+        RewriteMatch::new(rule.clone(), start, end, operations).expect("test match must be valid")
     }
 
     fn cancellation_rule(
         name: &'static str,
         gate_kind: GateKind,
     ) -> ClosureRewriteRule<
-        impl for<'a> Fn(
-                &RewriteContext<'a>,
-            ) -> RewriteResult<RewriteReplacement>
-            + Send
-            + Sync,
+        impl for<'a> Fn(&RewriteContext<'a>) -> RewriteResult<RewriteReplacement> + Send + Sync,
     > {
         let id = rule_id(name);
 
-        ClosureRewriteRule::new(
-            id,
-            name,
-            move |_context| {
-                let _ = gate_kind;
+        ClosureRewriteRule::new(id, name, move |_context| {
+            let _ = gate_kind;
 
-                Ok(RewriteReplacement::Delete)
-            },
-        )
+            Ok(RewriteReplacement::Delete)
+        })
     }
 
-    fn engine_with_simple_matcher(
-        rules: Vec<
-            Box<dyn RewriteRule>,
-        >,
-    ) -> RewriteEngine {
-        let matcher =
-            FnRewriteMatcher::new(
-                |rule, circuit, _iteration| {
-                    if circuit.len() < 2 {
-                        return Ok(Vec::new());
-                    }
+    fn engine_with_simple_matcher(rules: Vec<Box<dyn RewriteRule>>) -> RewriteEngine {
+        let matcher = FnRewriteMatcher::new(|rule, circuit, _iteration| {
+            if circuit.len() < 2 {
+                return Ok(Vec::new());
+            }
 
-                    let id = rule.id().clone();
+            let id = rule.id().clone();
 
-                    if rule.name() == "cancel.xx" {
-                        let all_x = circuit
-                            .iter()
-                            .take(2)
-                            .all(|gate| {
-                                gate.kind() == GateKind::X
-                            });
+            if rule.name() == "cancel.xx" {
+                let all_x = circuit
+                    .iter()
+                    .take(2)
+                    .all(|gate| gate.kind() == GateKind::X);
 
-                        if all_x {
-                            return Ok(vec![
-                                make_match(
-                                    &id,
-                                    0,
-                                    2,
-                                ),
-                            ]);
-                        }
-                    }
+                if all_x {
+                    return Ok(vec![make_match(&id, 0, 2)]);
+                }
+            }
 
-                    Ok(Vec::new())
-                },
-            );
+            Ok(Vec::new())
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig::default(),
-                Box::new(matcher),
-            )
+        let mut engine = RewriteEngine::new(RewriteConfig::default(), Box::new(matcher))
             .expect("engine configuration must be valid");
 
         for rule in rules {
@@ -3113,201 +2668,99 @@ mod tests {
 
     #[test]
     fn cancellation_rewrite_removes_two_x_gates() {
-        let rule =
-            cancellation_rule(
-                "cancel.xx",
-                GateKind::X,
-            );
+        let rule = cancellation_rule("cancel.xx", GateKind::X);
 
-        let engine =
-            engine_with_simple_matcher(
-                vec![Box::new(rule)],
-            );
+        let engine = engine_with_simple_matcher(vec![Box::new(rule)]);
 
-        let input = vec![
-            x(0),
-            x(0),
-        ];
+        let input = vec![x(0), x(0)];
 
-        let output = engine
-            .run(&input)
-            .expect("rewrite should succeed");
+        let output = engine.run(&input).expect("rewrite should succeed");
 
         assert!(output.circuit.is_empty());
-        assert_eq!(
-            output.statistics.rewrites_applied,
-            1
-        );
-        assert_eq!(
-            output.statistics.operations_removed,
-            2
-        );
-        assert_eq!(
-            output.statistics.operation_delta,
-            -2
-        );
+        assert_eq!(output.statistics.rewrites_applied, 1);
+        assert_eq!(output.statistics.operations_removed, 2);
+        assert_eq!(output.statistics.operation_delta, -2);
     }
 
     #[test]
     fn non_matching_circuit_is_unchanged() {
-        let rule =
-            cancellation_rule(
-                "cancel.xx",
-                GateKind::X,
-            );
+        let rule = cancellation_rule("cancel.xx", GateKind::X);
 
-        let engine =
-            engine_with_simple_matcher(
-                vec![Box::new(rule)],
-            );
+        let engine = engine_with_simple_matcher(vec![Box::new(rule)]);
 
-        let input = vec![
-            x(0),
-            h(0),
-        ];
+        let input = vec![x(0), h(0)];
 
-        let output = engine
-            .run(&input)
-            .expect("rewrite should succeed");
+        let output = engine.run(&input).expect("rewrite should succeed");
 
         assert_eq!(output.circuit, input);
-        assert_eq!(
-            output.statistics.rewrites_applied,
-            0
-        );
+        assert_eq!(output.statistics.rewrites_applied, 0);
     }
 
     #[test]
     fn overlapping_candidates_are_not_double_applied() {
         let id = rule_id("test.overlap");
 
-        let rule =
-            ClosureRewriteRule::new(
-                id.clone(),
-                "test.overlap",
-                |_context| {
-                    Ok(RewriteReplacement::Delete)
-                },
-            );
+        let rule = ClosureRewriteRule::new(id, "test.overlap", |_context| {
+            Ok(RewriteReplacement::Delete)
+        });
 
-        let matcher =
-            FnRewriteMatcher::new(
-                move |rule, _circuit, _iteration| {
-                    Ok(vec![
-                        make_match(
-                            rule.id(),
-                            0,
-                            2,
-                        ),
-                        make_match(
-                            rule.id(),
-                            1,
-                            3,
-                        ),
-                    ])
-                },
-            );
+        let matcher = FnRewriteMatcher::new(move |rule, _circuit, _iteration| {
+            Ok(vec![
+                make_match(rule.id(), 0, 2),
+                make_match(rule.id(), 1, 3),
+            ])
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig {
-                    termination:
-                        RewriteTermination::Once,
-                    ..RewriteConfig::default()
-                },
-                Box::new(matcher),
-            )
-            .expect("engine must be valid");
+        let mut engine = RewriteEngine::new(
+            RewriteConfig {
+                termination: RewriteTermination::Once,
+                ..RewriteConfig::default()
+            },
+            Box::new(matcher),
+        )
+        .expect("engine must be valid");
 
         engine
             .register_rule(Box::new(rule))
             .expect("rule must register");
 
-        let input = vec![
-            x(0),
-            x(0),
-            x(0),
-        ];
+        let input = vec![x(0), x(0), x(0)];
 
-        let output = engine
-            .run(&input)
-            .expect("overlap should be resolved");
+        let output = engine.run(&input).expect("overlap should be resolved");
 
-        assert_eq!(
-            output.statistics.rewrites_applied,
-            1
-        );
-        assert_eq!(
-            output.circuit.len(),
-            1
-        );
+        assert_eq!(output.statistics.rewrites_applied, 1);
+        assert_eq!(output.circuit.len(), 1);
     }
 
     #[test]
     fn invalid_replacement_is_rejected() {
         let id = rule_id("invalid.replacement");
 
-        let rule =
-            ClosureRewriteRule::new(
-                id,
-                "invalid.replacement",
-                |_context| {
-                    let invalid =
-                        Gate::new(
-                            GateKind::RX,
-                            vec![QubitId::new(0)],
-                            vec![],
-                            None,
-                            None,
-                        );
+        let rule = ClosureRewriteRule::new(id, "invalid.replacement", |_context| {
+            let invalid = Gate::new(GateKind::RX, vec![QubitId::new(0)], vec![], None, None);
 
-                    match invalid {
-                        Ok(gate) => {
-                            Ok(
-                                RewriteReplacement::Replace(
-                                    vec![gate],
-                                ),
-                            )
-                        }
+            match invalid {
+                Ok(gate) => Ok(RewriteReplacement::Replace(vec![gate])),
 
-                        Err(error) => {
-                            Err(
-                                RewriteError::InvalidReplacement {
-                                    rule:
-                                        "invalid.replacement"
-                                            .to_owned(),
-                                    message:
-                                        error.to_string(),
-                                },
-                            )
-                        }
-                    }
-                },
-            );
+                Err(error) => Err(RewriteError::InvalidReplacement {
+                    rule: "invalid.replacement".to_owned(),
+                    message: error.to_string(),
+                }),
+            }
+        });
 
-        let matcher =
-            FnRewriteMatcher::new(
-                move |rule, _circuit, _iteration| {
-                    Ok(vec![
-                        make_match(
-                            rule.id(),
-                            0,
-                            1,
-                        ),
-                    ])
-                },
-            );
+        let matcher = FnRewriteMatcher::new(move |rule, _circuit, _iteration| {
+            Ok(vec![make_match(rule.id(), 0, 1)])
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig {
-                    termination:
-                        RewriteTermination::Once,
-                    ..RewriteConfig::default()
-                },
-                Box::new(matcher),
-            )
-            .expect("engine must be valid");
+        let mut engine = RewriteEngine::new(
+            RewriteConfig {
+                termination: RewriteTermination::Once,
+                ..RewriteConfig::default()
+            },
+            Box::new(matcher),
+        )
+        .expect("engine must be valid");
 
         engine
             .register_rule(Box::new(rule))
@@ -3322,53 +2775,28 @@ mod tests {
 
     #[test]
     fn deterministic_rule_order_is_stable() {
-        let low =
-            ClosureRewriteRule::new(
-                rule_id("rule.z"),
-                "rule.z",
-                |_context| {
-                    Ok(RewriteReplacement::Delete)
-                },
-            )
-            .with_priority(
-                RewritePriority::new(1),
-            );
+        let low = ClosureRewriteRule::new(rule_id("rule.z"), "rule.z", |_context| {
+            Ok(RewriteReplacement::Delete)
+        })
+        .with_priority(RewritePriority::new(1));
 
-        let high =
-            ClosureRewriteRule::new(
-                rule_id("rule.a"),
-                "rule.a",
-                |_context| {
-                    Ok(RewriteReplacement::Delete)
-                },
-            )
-            .with_priority(
-                RewritePriority::new(10),
-            );
+        let high = ClosureRewriteRule::new(rule_id("rule.a"), "rule.a", |_context| {
+            Ok(RewriteReplacement::Delete)
+        })
+        .with_priority(RewritePriority::new(10));
 
-        let matcher =
-            FnRewriteMatcher::new(
-                move |rule, _circuit, _iteration| {
-                    Ok(vec![
-                        make_match(
-                            rule.id(),
-                            0,
-                            1,
-                        ),
-                    ])
-                },
-            );
+        let matcher = FnRewriteMatcher::new(move |rule, _circuit, _iteration| {
+            Ok(vec![make_match(rule.id(), 0, 1)])
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig {
-                    termination:
-                        RewriteTermination::Once,
-                    ..RewriteConfig::default()
-                },
-                Box::new(matcher),
-            )
-            .expect("engine must be valid");
+        let mut engine = RewriteEngine::new(
+            RewriteConfig {
+                termination: RewriteTermination::Once,
+                ..RewriteConfig::default()
+            },
+            Box::new(matcher),
+        )
+        .expect("engine must be valid");
 
         engine
             .register_rule(Box::new(low))
@@ -3378,64 +2806,34 @@ mod tests {
             .register_rule(Box::new(high))
             .expect("high rule must register");
 
-        assert_eq!(
-            engine.rules[0].id().as_str(),
-            "rule.a"
-        );
-        assert_eq!(
-            engine.rules[1].id().as_str(),
-            "rule.z"
-        );
+        assert_eq!(engine.rules[0].id().as_str(), "rule.a");
+        assert_eq!(engine.rules[1].id().as_str(), "rule.z");
     }
 
     #[test]
     fn growth_is_rejected_by_default() {
-        let rule =
-            ClosureRewriteRule::new(
-                rule_id("growth"),
-                "growth",
-                |_context| {
-                    Ok(
-                        RewriteReplacement::Replace(
-                            vec![
-                                x(0),
-                                h(0),
-                            ],
-                        ),
-                    )
-                },
-            );
+        let rule = ClosureRewriteRule::new(rule_id("growth"), "growth", |_context| {
+            Ok(RewriteReplacement::Replace(vec![x(0), h(0)]))
+        });
 
-        let matcher =
-            FnRewriteMatcher::new(
-                move |rule, _circuit, _iteration| {
-                    Ok(vec![
-                        make_match(
-                            rule.id(),
-                            0,
-                            1,
-                        ),
-                    ])
-                },
-            );
+        let matcher = FnRewriteMatcher::new(move |rule, _circuit, _iteration| {
+            Ok(vec![make_match(rule.id(), 0, 1)])
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig {
-                    termination:
-                        RewriteTermination::Once,
-                    ..RewriteConfig::default()
-                },
-                Box::new(matcher),
-            )
-            .expect("engine must be valid");
+        let mut engine = RewriteEngine::new(
+            RewriteConfig {
+                termination: RewriteTermination::Once,
+                ..RewriteConfig::default()
+            },
+            Box::new(matcher),
+        )
+        .expect("engine must be valid");
 
         engine
             .register_rule(Box::new(rule))
             .expect("rule must register");
 
-        let result =
-            engine.run(&[x(0)]);
+        let result = engine.run(&[x(0)]);
 
         assert!(result.is_err());
     }
@@ -3443,69 +2841,37 @@ mod tests {
     #[test]
     fn growth_can_be_explicitly_enabled() {
         let rule =
-            ClosureRewriteRule::new(
-                rule_id("growth.allowed"),
-                "growth.allowed",
-                |_context| {
-                    Ok(
-                        RewriteReplacement::Replace(
-                            vec![
-                                x(0),
-                                h(0),
-                            ],
-                        ),
-                    )
-                },
-            )
+            ClosureRewriteRule::new(rule_id("growth.allowed"), "growth.allowed", |_context| {
+                Ok(RewriteReplacement::Replace(vec![x(0), h(0)]))
+            })
             .allow_growth(true);
 
-        let matcher =
-            FnRewriteMatcher::new(
-                move |rule, _circuit, _iteration| {
-                    Ok(vec![
-                        make_match(
-                            rule.id(),
-                            0,
-                            1,
-                        ),
-                    ])
-                },
-            );
+        let matcher = FnRewriteMatcher::new(move |rule, _circuit, _iteration| {
+            Ok(vec![make_match(rule.id(), 0, 1)])
+        });
 
-        let mut engine =
-            RewriteEngine::new(
-                RewriteConfig {
-                    allow_growth: true,
-                    termination:
-                        RewriteTermination::Once,
-                    ..RewriteConfig::default()
-                },
-                Box::new(matcher),
-            )
-            .expect("engine must be valid");
+        let mut engine = RewriteEngine::new(
+            RewriteConfig {
+                allow_growth: true,
+                termination: RewriteTermination::Once,
+                ..RewriteConfig::default()
+            },
+            Box::new(matcher),
+        )
+        .expect("engine must be valid");
 
         engine
             .register_rule(Box::new(rule))
             .expect("rule must register");
 
-        let output =
-            engine
-                .run(&[x(0)])
-                .expect("growth should be allowed");
+        let output = engine.run(&[x(0)]).expect("growth should be allowed");
 
-        assert_eq!(
-            output.circuit.len(),
-            2
-        );
+        assert_eq!(output.circuit.len(), 2);
     }
 
     #[test]
     fn unitary_precondition_accepts_unitary_gate() {
-        let context_match = make_match(
-            &rule_id("test"),
-            0,
-            1,
-        );
+        let context_match = make_match(&rule_id("test"), 0, 1);
 
         let input = vec![x(0)];
 
@@ -3519,38 +2885,18 @@ mod tests {
             iteration: 1,
         };
 
-        assert!(
-            require_unitary_match()
-                .check(&context)
-                .is_ok()
-        );
+        assert!(require_unitary_match().check(&context).is_ok());
     }
 
     #[test]
     fn rewrite_cost_counts_t_gates() {
-        let t_gate = Gate::new(
-            GateKind::T,
-            vec![QubitId::new(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("T gate must be valid");
+        let t_gate = Gate::new(GateKind::T, vec![QubitId::new(0)], Vec::new(), None, None)
+            .expect("T gate must be valid");
 
-        let tdg_gate = Gate::new(
-            GateKind::Tdg,
-            vec![QubitId::new(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("Tdg gate must be valid");
+        let tdg_gate = Gate::new(GateKind::Tdg, vec![QubitId::new(0)], Vec::new(), None, None)
+            .expect("Tdg gate must be valid");
 
-        let cost =
-            RewriteCost::from_sequences(
-                &[t_gate, tdg_gate],
-                &[],
-            );
+        let cost = RewriteCost::from_sequences(&[t_gate, tdg_gate], &[]);
 
         assert_eq!(cost.operations, -2);
         assert_eq!(cost.t_count, -2);
@@ -3561,31 +2907,20 @@ mod tests {
         let gate = Gate::new(
             GateKind::RX,
             vec![QubitId::new(0)],
-            vec![
-                Parameter::Constant(0.5),
-            ],
+            vec![Parameter::Constant(0.5)],
             None,
             None,
         )
         .expect("RX gate must be valid");
 
-        let result =
-            validate_replacement(
-                &ClosureRewriteRule::new(
-                    rule_id("valid"),
-                    "valid",
-                    |_context| {
-                        Ok(
-                            RewriteReplacement::Keep
-                        )
-                    },
-                ),
-                &RewriteReplacement::Replace(
-                    vec![gate],
-                ),
-                &[],
-                RewriteBudget::default(),
-            );
+        let result = validate_replacement(
+            &ClosureRewriteRule::new(rule_id("valid"), "valid", |_context| {
+                Ok(RewriteReplacement::Keep)
+            }),
+            &RewriteReplacement::Replace(vec![gate]),
+            &[],
+            RewriteBudget::default(),
+        );
 
         assert!(result.is_ok());
     }

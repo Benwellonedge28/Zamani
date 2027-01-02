@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -307,14 +306,8 @@ pub enum AiDataInputError {
 impl fmt::Display for AiDataInputError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRole => {
-                f.write_str("AI data role cannot be empty")
-            }
-            Self::InvalidRole => {
-                f.write_str(
-                    "AI data role cannot contain control characters",
-                )
-            }
+            Self::EmptyRole => f.write_str("AI data role cannot be empty"),
+            Self::InvalidRole => f.write_str("AI data role cannot contain control characters"),
         }
     }
 }
@@ -346,15 +339,9 @@ pub struct AiDataBinding<Source, Schema, Provenance> {
     provenance: Option<Provenance>,
 }
 
-impl<Source, Schema, Provenance>
-    AiDataBinding<Source, Schema, Provenance>
-{
+impl<Source, Schema, Provenance> AiDataBinding<Source, Schema, Provenance> {
     /// Creates an AI data binding.
-    pub fn new(
-        source: Source,
-        role: AiDataRole,
-        access: AiDataAccessIntent,
-    ) -> Self {
+    pub fn new(source: Source, role: AiDataRole, access: AiDataAccessIntent) -> Self {
         Self {
             source,
             role,
@@ -369,10 +356,7 @@ impl<Source, Schema, Provenance>
     /// This stores a reference only.
     /// Schema interpretation and compatibility checking belong to
     /// the canonical schema subsystem.
-    pub fn with_expected_schema(
-        mut self,
-        schema: Schema,
-    ) -> Self {
+    pub fn with_expected_schema(mut self, schema: Schema) -> Self {
         self.expected_schema = Some(schema);
         self
     }
@@ -380,10 +364,7 @@ impl<Source, Schema, Provenance>
     /// Associates a canonical provenance reference.
     ///
     /// This does not create or store provenance records.
-    pub fn with_provenance(
-        mut self,
-        provenance: Provenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: Provenance) -> Self {
         self.provenance = Some(provenance);
         self
     }
@@ -431,9 +412,7 @@ pub struct AiDataPlan<Source, Schema, Provenance> {
     bindings: Vec<AiDataBinding<Source, Schema, Provenance>>,
 }
 
-impl<Source, Schema, Provenance>
-    Default for AiDataPlan<Source, Schema, Provenance>
-{
+impl<Source, Schema, Provenance> Default for AiDataPlan<Source, Schema, Provenance> {
     fn default() -> Self {
         Self {
             bindings: Vec::new(),
@@ -441,9 +420,7 @@ impl<Source, Schema, Provenance>
     }
 }
 
-impl<Source, Schema, Provenance>
-    AiDataPlan<Source, Schema, Provenance>
-{
+impl<Source, Schema, Provenance> AiDataPlan<Source, Schema, Provenance> {
     /// Creates an empty AI data dependency plan.
     pub fn new() -> Self {
         Self::default()
@@ -452,10 +429,7 @@ impl<Source, Schema, Provenance>
     /// Adds a data dependency.
     ///
     /// This operation does not inspect or access the underlying resource.
-    pub fn add(
-        &mut self,
-        binding: AiDataBinding<Source, Schema, Provenance>,
-    ) {
+    pub fn add(&mut self, binding: AiDataBinding<Source, Schema, Provenance>) {
         self.bindings.push(binding);
     }
 
@@ -470,16 +444,12 @@ impl<Source, Schema, Provenance>
     }
 
     /// Borrows the dependency collection.
-    pub fn bindings(
-        &self,
-    ) -> &[AiDataBinding<Source, Schema, Provenance>] {
+    pub fn bindings(&self) -> &[AiDataBinding<Source, Schema, Provenance>] {
         &self.bindings
     }
 
     /// Consumes the plan and returns its dependencies.
-    pub fn into_bindings(
-        self,
-    ) -> Vec<AiDataBinding<Source, Schema, Provenance>> {
+    pub fn into_bindings(self) -> Vec<AiDataBinding<Source, Schema, Provenance>> {
         self.bindings
     }
 }
@@ -501,16 +471,10 @@ pub enum AiDataCheck {
     Satisfied,
 
     /// The condition was checked and found invalid.
-    Rejected {
-        code: String,
-        message: String,
-    },
+    Rejected { code: String, message: String },
 
     /// The condition could not be established.
-    Inconclusive {
-        code: String,
-        message: String,
-    },
+    Inconclusive { code: String, message: String },
 }
 
 impl AiDataCheck {
@@ -518,20 +482,14 @@ impl AiDataCheck {
         Self::Satisfied
     }
 
-    pub fn rejected(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn rejected(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::Rejected {
             code: code.into(),
             message: message.into(),
         }
     }
 
-    pub fn inconclusive(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn inconclusive(code: impl Into<String>, message: impl Into<String>) -> Self {
         Self::Inconclusive {
             code: code.into(),
             message: message.into(),
@@ -564,35 +522,21 @@ pub trait AiDataServices {
 
     /// Validates that the referenced canonical data source exists and
     /// is resolvable in the current semantic environment.
-    fn check_source(
-        &self,
-        source: &Self::Source,
-    ) -> AiDataCheck;
+    fn check_source(&self, source: &Self::Source) -> AiDataCheck;
 
     /// Validates the compatibility of an expected schema with the
     /// referenced data resource.
-    fn check_schema(
-        &self,
-        source: &Self::Source,
-        expected: &Self::Schema,
-    ) -> AiDataCheck;
+    fn check_schema(&self, source: &Self::Source, expected: &Self::Schema) -> AiDataCheck;
 
     /// Validates the requested access intention.
     ///
     /// Authorization and effect enforcement remain owned by their
     /// canonical subsystems.
-    fn check_access(
-        &self,
-        source: &Self::Source,
-        access: &AiDataAccessIntent,
-    ) -> AiDataCheck;
+    fn check_access(&self, source: &Self::Source, access: &AiDataAccessIntent) -> AiDataCheck;
 
     /// Validates a supplied provenance reference.
-    fn check_provenance(
-        &self,
-        source: &Self::Source,
-        provenance: &Self::Provenance,
-    ) -> AiDataCheck;
+    fn check_provenance(&self, source: &Self::Source, provenance: &Self::Provenance)
+        -> AiDataCheck;
 
     /// Validates the complete binding against applicable data policies.
     ///
@@ -603,11 +547,7 @@ pub trait AiDataServices {
     /// has not supplied an explicit provenance reference.
     fn check_policy(
         &self,
-        binding: &AiDataBinding<
-            Self::Source,
-            Self::Schema,
-            Self::Provenance,
-        >,
+        binding: &AiDataBinding<Self::Source, Self::Schema, Self::Provenance>,
     ) -> AiDataCheck;
 }
 
@@ -680,24 +620,19 @@ impl AiDataValidationReport {
 
     /// Returns whether any dependency was definitively rejected.
     pub fn has_errors(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.kind == AiDataIssueKind::Rejected
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.kind == AiDataIssueKind::Rejected)
     }
 
     /// Returns whether any validation remains inconclusive.
     pub fn has_inconclusive_results(&self) -> bool {
-        self.issues.iter().any(|issue| {
-            issue.kind == AiDataIssueKind::Inconclusive
-        })
+        self.issues
+            .iter()
+            .any(|issue| issue.kind == AiDataIssueKind::Inconclusive)
     }
 
-    fn record(
-        &mut self,
-        binding_index: usize,
-        stage: AiDataValidationStage,
-        check: AiDataCheck,
-    ) {
+    fn record(&mut self, binding_index: usize, stage: AiDataValidationStage, check: AiDataCheck) {
         match check {
             AiDataCheck::Satisfied => {}
 
@@ -730,9 +665,7 @@ impl AiDataValidationReport {
 // Validation orchestration
 // =============================================================================
 
-impl<Source, Schema, Provenance>
-    AiDataPlan<Source, Schema, Provenance>
-{
+impl<Source, Schema, Provenance> AiDataPlan<Source, Schema, Provenance> {
     /// Validates every declared AI data dependency.
     ///
     /// This method:
@@ -751,16 +684,9 @@ impl<Source, Schema, Provenance>
     /// It does not guarantee physical execution feasibility.
     ///
     /// The returned report preserves declaration order.
-    pub fn validate<Services>(
-        &self,
-        services: &Services,
-    ) -> AiDataValidationReport
+    pub fn validate<Services>(&self, services: &Services) -> AiDataValidationReport
     where
-        Services: AiDataServices<
-            Source = Source,
-            Schema = Schema,
-            Provenance = Provenance,
-        >,
+        Services: AiDataServices<Source = Source, Schema = Schema, Provenance = Provenance>,
     {
         let mut report = AiDataValidationReport::new();
 
@@ -775,30 +701,21 @@ impl<Source, Schema, Provenance>
                 report.record(
                     index,
                     AiDataValidationStage::Schema,
-                    services.check_schema(
-                        binding.source(),
-                        schema,
-                    ),
+                    services.check_schema(binding.source(), schema),
                 );
             }
 
             report.record(
                 index,
                 AiDataValidationStage::Access,
-                services.check_access(
-                    binding.source(),
-                    binding.access(),
-                ),
+                services.check_access(binding.source(), binding.access()),
             );
 
             if let Some(provenance) = binding.provenance() {
                 report.record(
                     index,
                     AiDataValidationStage::Provenance,
-                    services.check_provenance(
-                        binding.source(),
-                        provenance,
-                    ),
+                    services.check_provenance(binding.source(), provenance),
                 );
             }
 
@@ -828,53 +745,29 @@ mod tests {
         type Schema = String;
         type Provenance = String;
 
-        fn check_source(
-            &self,
-            source: &Self::Source,
-        ) -> AiDataCheck {
+        fn check_source(&self, source: &Self::Source) -> AiDataCheck {
             if source.is_empty() {
-                AiDataCheck::rejected(
-                    "DATA001",
-                    "empty source reference",
-                )
+                AiDataCheck::rejected("DATA001", "empty source reference")
             } else {
                 AiDataCheck::satisfied()
             }
         }
 
-        fn check_schema(
-            &self,
-            _: &Self::Source,
-            expected: &Self::Schema,
-        ) -> AiDataCheck {
+        fn check_schema(&self, _: &Self::Source, expected: &Self::Schema) -> AiDataCheck {
             if expected.is_empty() {
-                AiDataCheck::rejected(
-                    "DATA002",
-                    "empty schema reference",
-                )
+                AiDataCheck::rejected("DATA002", "empty schema reference")
             } else {
                 AiDataCheck::satisfied()
             }
         }
 
-        fn check_access(
-            &self,
-            _: &Self::Source,
-            _: &AiDataAccessIntent,
-        ) -> AiDataCheck {
+        fn check_access(&self, _: &Self::Source, _: &AiDataAccessIntent) -> AiDataCheck {
             AiDataCheck::satisfied()
         }
 
-        fn check_provenance(
-            &self,
-            _: &Self::Source,
-            provenance: &Self::Provenance,
-        ) -> AiDataCheck {
+        fn check_provenance(&self, _: &Self::Source, provenance: &Self::Provenance) -> AiDataCheck {
             if provenance.is_empty() {
-                AiDataCheck::rejected(
-                    "DATA003",
-                    "empty provenance reference",
-                )
+                AiDataCheck::rejected("DATA003", "empty provenance reference")
             } else {
                 AiDataCheck::satisfied()
             }
@@ -882,11 +775,7 @@ mod tests {
 
         fn check_policy(
             &self,
-            _: &AiDataBinding<
-                Self::Source,
-                Self::Schema,
-                Self::Provenance,
-            >,
+            _: &AiDataBinding<Self::Source, Self::Schema, Self::Provenance>,
         ) -> AiDataCheck {
             AiDataCheck::satisfied()
         }
@@ -894,10 +783,7 @@ mod tests {
 
     #[test]
     fn role_rejects_empty_values() {
-        assert_eq!(
-            AiDataRole::new(""),
-            Err(AiDataInputError::EmptyRole),
-        );
+        assert_eq!(AiDataRole::new(""), Err(AiDataInputError::EmptyRole),);
     }
 
     #[test]
@@ -910,15 +796,9 @@ mod tests {
 
     #[test]
     fn custom_roles_are_supported() {
-        let role = AiDataRole::new(
-            "scientific.observation",
-        )
-        .expect("valid custom role");
+        let role = AiDataRole::new("scientific.observation").expect("valid custom role");
 
-        assert_eq!(
-            role.as_str(),
-            "scientific.observation",
-        );
+        assert_eq!(role.as_str(), "scientific.observation",);
     }
 
     #[test]
@@ -950,10 +830,7 @@ mod tests {
         .with_expected_schema("schema.reference".to_owned())
         .with_provenance("provenance.reference".to_owned());
 
-        assert_eq!(
-            binding.source(),
-            "dataset.reference",
-        );
+        assert_eq!(binding.source(), "dataset.reference",);
 
         assert_eq!(
             binding.expected_schema().map(String::as_str),
@@ -999,10 +876,7 @@ mod tests {
         assert!(report.has_errors());
         assert!(!report.is_valid());
 
-        assert_eq!(
-            report.issues()[0].code,
-            "DATA001",
-        );
+        assert_eq!(report.issues()[0].code, "DATA001",);
     }
 
     #[test]
@@ -1020,10 +894,7 @@ mod tests {
         let report = plan.validate(&TestDataServices);
 
         assert!(report.has_errors());
-        assert_eq!(
-            report.issues()[0].stage,
-            AiDataValidationStage::Schema,
-        );
+        assert_eq!(report.issues()[0].stage, AiDataValidationStage::Schema,);
     }
 
     #[test]
@@ -1035,54 +906,31 @@ mod tests {
             type Schema = String;
             type Provenance = String;
 
-            fn check_source(
-                &self,
-                _: &Self::Source,
-            ) -> AiDataCheck {
-                AiDataCheck::inconclusive(
-                    "DATA004",
-                    "source resolution is unavailable",
-                )
+            fn check_source(&self, _: &Self::Source) -> AiDataCheck {
+                AiDataCheck::inconclusive("DATA004", "source resolution is unavailable")
             }
 
-            fn check_schema(
-                &self,
-                _: &Self::Source,
-                _: &Self::Schema,
-            ) -> AiDataCheck {
+            fn check_schema(&self, _: &Self::Source, _: &Self::Schema) -> AiDataCheck {
                 AiDataCheck::satisfied()
             }
 
-            fn check_access(
-                &self,
-                _: &Self::Source,
-                _: &AiDataAccessIntent,
-            ) -> AiDataCheck {
+            fn check_access(&self, _: &Self::Source, _: &AiDataAccessIntent) -> AiDataCheck {
                 AiDataCheck::satisfied()
             }
 
-            fn check_provenance(
-                &self,
-                _: &Self::Source,
-                _: &Self::Provenance,
-            ) -> AiDataCheck {
+            fn check_provenance(&self, _: &Self::Source, _: &Self::Provenance) -> AiDataCheck {
                 AiDataCheck::satisfied()
             }
 
             fn check_policy(
                 &self,
-                _: &AiDataBinding<
-                    Self::Source,
-                    Self::Schema,
-                    Self::Provenance,
-                >,
+                _: &AiDataBinding<Self::Source, Self::Schema, Self::Provenance>,
             ) -> AiDataCheck {
                 AiDataCheck::satisfied()
             }
         }
 
-        let mut plan =
-            AiDataPlan::<String, String, String>::new();
+        let mut plan = AiDataPlan::<String, String, String>::new();
 
         plan.add(AiDataBinding::new(
             "unresolved".to_owned(),
@@ -1099,8 +947,7 @@ mod tests {
 
     #[test]
     fn multiple_dependencies_preserve_declaration_order() {
-        let mut plan =
-            AiDataPlan::<String, String, String>::new();
+        let mut plan = AiDataPlan::<String, String, String>::new();
 
         for index in 0..100 {
             plan.add(AiDataBinding::new(
@@ -1116,15 +963,9 @@ mod tests {
 
         assert!(report.is_valid());
 
-        assert_eq!(
-            plan.bindings()[0].source(),
-            "dataset.0",
-        );
+        assert_eq!(plan.bindings()[0].source(), "dataset.0",);
 
-        assert_eq!(
-            plan.bindings()[99].source(),
-            "dataset.99",
-        );
+        assert_eq!(plan.bindings()[99].source(), "dataset.99",);
     }
 
     #[test]
@@ -1135,10 +976,7 @@ mod tests {
             AiDataAccessIntent::Streaming,
         );
 
-        assert_eq!(
-            binding.access(),
-            &AiDataAccessIntent::Streaming,
-        );
+        assert_eq!(binding.access(), &AiDataAccessIntent::Streaming,);
     }
 
     #[test]
@@ -1146,16 +984,12 @@ mod tests {
         let binding = AiDataBinding::<String, String, String>::new(
             "source.reference".to_owned(),
             AiDataRole::feature(),
-            AiDataAccessIntent::Custom(
-                "specialized.incremental.snapshot".to_owned(),
-            ),
+            AiDataAccessIntent::Custom("specialized.incremental.snapshot".to_owned()),
         );
 
         assert_eq!(
             binding.access(),
-            &AiDataAccessIntent::Custom(
-                "specialized.incremental.snapshot".to_owned(),
-            ),
+            &AiDataAccessIntent::Custom("specialized.incremental.snapshot".to_owned(),),
         );
     }
 }

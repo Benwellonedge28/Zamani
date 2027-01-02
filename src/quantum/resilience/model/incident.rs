@@ -10,26 +10,28 @@
 //!
 //! Architectural ownership:
 //!
-//!     quantum::zqn::fault
-//!         owns canonical realized quantum-fault semantics.
+//! ```text
+//! quantum::zqn::fault
+//!     owns canonical realized quantum-fault semantics.
 //!
-//!     quantum::resilience::model::fault
-//!         adapts canonical faults into the resilience fault contract.
+//! quantum::resilience::model::fault
+//!     adapts canonical faults into the resilience fault contract.
 //!
-//!     quantum::resilience::model::incident
-//!         groups resilience faults into an incident.
+//! quantum::resilience::model::incident
+//!     groups resilience faults into an incident.
 //!
-//!     quantum::resilience::diagnosis
-//!         determines what the incident means.
+//! quantum::resilience::diagnosis
+//!     determines what the incident means.
 //!
-//!     quantum::resilience::policy
-//!         determines what is permitted.
+//! quantum::resilience::policy
+//!     determines what is permitted.
 //!
-//!     quantum::resilience::planning
-//!         determines what should be done.
+//! quantum::resilience::planning
+//!     determines what should be done.
 //!
-//!     quantum::resilience::recovery
-//!         executes an approved recovery.
+//! quantum::resilience::recovery
+//!     executes an approved recovery.
+//! ```
 //!
 //! This module deliberately does NOT perform diagnosis, recovery,
 //! mitigation, verification, scheduling, routing, QEC, hardware control,
@@ -373,13 +375,13 @@ impl Incident {
     /// This is a property of the materialized incident, not a system-wide
     /// limit.
     #[must_use]
-    pub fn fault_count(&self) -> usize {
+    pub const fn fault_count(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns whether the incident contains no faults.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
@@ -478,7 +480,7 @@ impl Incident {
 
     /// Consumes the incident and returns its identity.
     #[must_use]
-    pub const fn into_id(self) -> IncidentId {
+    pub fn into_id(self) -> IncidentId {
         self.id
     }
 
@@ -506,11 +508,7 @@ impl Incident {
     /// actionability are separate concepts.
     #[must_use]
     pub fn is_structurally_valid(&self) -> bool {
-        self.id.value() != 0
-            && self
-                .faults
-                .windows(2)
-                .all(|window| window[0] <= window[1])
+        self.id.value() != 0 && self.faults.windows(2).all(|window| window[0] <= window[1])
     }
 
     /// Returns whether the incident has at least one actionable fault.
@@ -518,7 +516,7 @@ impl Incident {
     /// This is deliberately weaker than saying that recovery is possible.
     /// Recovery feasibility belongs to diagnosis/policy/planning.
     #[must_use]
-    pub fn is_actionable(&self) -> bool {
+    pub const fn is_actionable(&self) -> bool {
         !self.faults.is_empty()
     }
 
@@ -637,13 +635,13 @@ impl IncidentBuilder {
 
     /// Returns the number of faults currently accumulated.
     #[must_use]
-    pub fn fault_count(&self) -> usize {
+    pub const fn fault_count(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns whether no faults have been accumulated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
@@ -754,10 +752,7 @@ impl CorrelatedIncident {
     /// Creates a correlated incident.
     #[must_use]
     pub const fn new(incident: Incident, grouping: IncidentGrouping) -> Self {
-        Self {
-            incident,
-            grouping,
-        }
+        Self { incident, grouping }
     }
 
     /// Returns the underlying incident.
@@ -841,10 +836,7 @@ mod tests {
     fn grouping_is_explicit() {
         let grouping = IncidentGrouping::new(IncidentCorrelation::Explicit);
 
-        assert_eq!(
-            grouping.correlation(),
-            IncidentCorrelation::Explicit
-        );
+        assert_eq!(grouping.correlation(), IncidentCorrelation::Explicit);
         assert_eq!(grouping.correlation().to_string(), "explicit");
     }
 

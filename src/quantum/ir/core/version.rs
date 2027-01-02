@@ -351,11 +351,7 @@ impl IrVersion {
     /// - compatible capability addition -> increment minor;
     /// - contract-preserving correction -> increment patch;
     /// - breaking semantic/structural change -> increment major.
-    pub const CURRENT: Self = Self::new(
-        CURRENT_IR_MAJOR,
-        CURRENT_IR_MINOR,
-        CURRENT_IR_PATCH,
-    );
+    pub const CURRENT: Self = Self::new(CURRENT_IR_MAJOR, CURRENT_IR_MINOR, CURRENT_IR_PATCH);
 
     // =========================================================================
     // Construction
@@ -370,11 +366,7 @@ impl IrVersion {
     ///
     /// Compatibility must be checked explicitly.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -417,9 +409,7 @@ impl IrVersion {
     /// Returns `true` when both versions are exactly equal.
     #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Alias for [`Self::is_exact`].
@@ -442,13 +432,13 @@ impl IrVersion {
 
     /// Returns `true` when this version is older than `other`.
     #[must_use]
-    pub const fn is_older_than(self, other: Self) -> bool {
+    pub fn is_older_than(self, other: Self) -> bool {
         self < other
     }
 
     /// Returns `true` when this version is newer than `other`.
     #[must_use]
-    pub const fn is_newer_than(self, other: Self) -> bool {
+    pub fn is_newer_than(self, other: Self) -> bool {
         self > other
     }
 
@@ -458,13 +448,13 @@ impl IrVersion {
 
     /// Returns whether this version is older than the current stable version.
     #[must_use]
-    pub const fn is_older_than_current(self) -> bool {
+    pub fn is_older_than_current(self) -> bool {
         self < Self::CURRENT
     }
 
     /// Returns whether this version is newer than the current stable version.
     #[must_use]
-    pub const fn is_newer_than_current(self) -> bool {
+    pub fn is_newer_than_current(self) -> bool {
         self > Self::CURRENT
     }
 
@@ -489,18 +479,10 @@ impl IrVersion {
     ///
     /// `consumer` is the version implemented by the consuming component.
     #[must_use]
-    pub const fn is_supported_by(
-        self,
-        consumer: Self,
-    ) -> bool {
+    pub const fn is_supported_by(self, consumer: Self) -> bool {
         self.major == consumer.major
-            && (
-                self.minor < consumer.minor
-                || (
-                    self.minor == consumer.minor
-                    && self.patch <= consumer.patch
-                )
-            )
+            && (self.minor < consumer.minor
+                || (self.minor == consumer.minor && self.patch <= consumer.patch))
     }
 
     /// Determines whether this version is supported by the current
@@ -513,10 +495,7 @@ impl IrVersion {
     /// Determines the compatibility relationship between this version and a
     /// consumer version.
     #[must_use]
-    pub const fn compatibility_with(
-        self,
-        consumer: Self,
-    ) -> VersionCompatibility {
+    pub fn compatibility_with(self, consumer: Self) -> VersionCompatibility {
         if self.is_exact(consumer) {
             VersionCompatibility::Exact
         } else if self.major != consumer.major {
@@ -535,9 +514,7 @@ impl IrVersion {
     /// Determines the compatibility relationship with the current IR
     /// implementation.
     #[must_use]
-    pub const fn compatibility_with_current(
-        self,
-    ) -> VersionCompatibility {
+    pub fn compatibility_with_current(self) -> VersionCompatibility {
         self.compatibility_with(Self::CURRENT)
     }
 
@@ -546,10 +523,7 @@ impl IrVersion {
     /// This function reports whether the version relationship crosses a
     /// compatibility boundary. It does not perform migration.
     #[must_use]
-    pub const fn requires_migration_to(
-        self,
-        consumer: Self,
-    ) -> bool {
+    pub const fn requires_migration_to(self, consumer: Self) -> bool {
         !self.is_supported_by(consumer)
     }
 
@@ -567,28 +541,19 @@ impl IrVersion {
     ///
     /// This is useful for tests and compatibility tooling.
     #[must_use]
-    pub const fn with_major(
-        self,
-        major: u16,
-    ) -> Self {
+    pub const fn with_major(self, major: u16) -> Self {
         Self::new(major, self.minor, self.patch)
     }
 
     /// Returns a new version with the specified minor component.
     #[must_use]
-    pub const fn with_minor(
-        self,
-        minor: u16,
-    ) -> Self {
+    pub const fn with_minor(self, minor: u16) -> Self {
         Self::new(self.major, minor, self.patch)
     }
 
     /// Returns a new version with the specified patch component.
     #[must_use]
-    pub const fn with_patch(
-        self,
-        patch: u16,
-    ) -> Self {
+    pub const fn with_patch(self, patch: u16) -> Self {
         Self::new(self.major, self.minor, patch)
     }
 }
@@ -604,17 +569,8 @@ impl Default for IrVersion {
 // =============================================================================
 
 impl fmt::Display for IrVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -654,10 +610,7 @@ pub enum IrVersionError {
 }
 
 impl fmt::Display for IrVersionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidComponentCount { count } => {
                 write!(
@@ -667,10 +620,7 @@ impl fmt::Display for IrVersionError {
             }
 
             Self::EmptyComponent { index } => {
-                write!(
-                    formatter,
-                    "invalid IR version: component {index} is empty"
-                )
+                write!(formatter, "invalid IR version: component {index} is empty")
             }
 
             Self::InvalidComponent { index, value } => {
@@ -725,9 +675,7 @@ impl FromStr for IrVersion {
     ///  1.0.0
     /// 1.0.0
     /// ```
-    fn from_str(
-        input: &str,
-    ) -> Result<Self, Self::Err> {
+    fn from_str(input: &str) -> Result<Self, Self::Err> {
         if input.trim() != input {
             return Err(IrVersionError::SurroundingWhitespace);
         }
@@ -758,11 +706,7 @@ impl FromStr for IrVersion {
             };
         }
 
-        Ok(Self::new(
-            values[0],
-            values[1],
-            values[2],
-        ))
+        Ok(Self::new(values[0], values[1], values[2]))
     }
 }
 
@@ -798,10 +742,7 @@ impl VersionCompatibility {
     /// Returns whether the compatibility relationship is accepted.
     #[must_use]
     pub const fn is_supported(self) -> bool {
-        matches!(
-            self,
-            Self::Exact | Self::OlderCompatible
-        )
+        matches!(self, Self::Exact | Self::OlderCompatible)
     }
 
     /// Returns whether explicit migration is required.
@@ -809,9 +750,7 @@ impl VersionCompatibility {
     pub const fn requires_migration(self) -> bool {
         matches!(
             self,
-            Self::MajorMismatch
-                | Self::FutureMinor
-                | Self::FuturePatch
+            Self::MajorMismatch | Self::FutureMinor | Self::FuturePatch
         )
     }
 
@@ -847,10 +786,7 @@ impl VersionCompatibility {
 }
 
 impl fmt::Display for VersionCompatibility {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exact => {
                 write!(formatter, "exact")
@@ -887,27 +823,21 @@ pub const fn current_ir_version() -> IrVersion {
 
 /// Returns whether an IR version is supported by the current implementation.
 #[must_use]
-pub const fn is_supported_ir_version(
-    version: IrVersion,
-) -> bool {
+pub const fn is_supported_ir_version(version: IrVersion) -> bool {
     version.is_supported_by_current()
 }
 
 /// Returns the compatibility relationship between an IR version and the
 /// current implementation.
 #[must_use]
-pub const fn ir_version_compatibility(
-    version: IrVersion,
-) -> VersionCompatibility {
+pub fn ir_version_compatibility(version: IrVersion) -> VersionCompatibility {
     version.compatibility_with_current()
 }
 
 /// Returns whether an IR version requires migration before being consumed by
 /// the current implementation.
 #[must_use]
-pub const fn ir_version_requires_migration(
-    version: IrVersion,
-) -> bool {
+pub const fn ir_version_requires_migration(version: IrVersion) -> bool {
     version.requires_migration_to_current()
 }
 
@@ -934,10 +864,7 @@ mod tests {
 
     #[test]
     fn default_is_current() {
-        assert_eq!(
-            IrVersion::default(),
-            IrVersion::CURRENT
-        );
+        assert_eq!(IrVersion::default(), IrVersion::CURRENT);
     }
 
     #[test]
@@ -964,20 +891,11 @@ mod tests {
 
     #[test]
     fn ordering_is_semantic_version_order() {
-        assert!(
-            IrVersion::new(1, 0, 0)
-                < IrVersion::new(1, 0, 1)
-        );
+        assert!(IrVersion::new(1, 0, 0) < IrVersion::new(1, 0, 1));
 
-        assert!(
-            IrVersion::new(1, 0, 1)
-                < IrVersion::new(1, 1, 0)
-        );
+        assert!(IrVersion::new(1, 0, 1) < IrVersion::new(1, 1, 0));
 
-        assert!(
-            IrVersion::new(1, 1, 0)
-                < IrVersion::new(2, 0, 0)
-        );
+        assert!(IrVersion::new(1, 1, 0) < IrVersion::new(2, 0, 0));
     }
 
     // =========================================================================
@@ -998,11 +916,7 @@ mod tests {
 
     #[test]
     fn older_patch_is_supported() {
-        let version = IrVersion::new(
-            CURRENT_IR_MAJOR,
-            CURRENT_IR_MINOR,
-            0,
-        );
+        let version = IrVersion::new(CURRENT_IR_MAJOR, CURRENT_IR_MINOR, 0);
 
         assert!(version.is_supported_by_current());
     }
@@ -1071,14 +985,9 @@ mod tests {
 
     #[test]
     fn parses_canonical_version() {
-        let parsed = "1.2.3"
-            .parse::<IrVersion>()
-            .expect("valid version");
+        let parsed = "1.2.3".parse::<IrVersion>().expect("valid version");
 
-        assert_eq!(
-            parsed,
-            IrVersion::new(1, 2, 3)
-        );
+        assert_eq!(parsed, IrVersion::new(1, 2, 3));
     }
 
     #[test]
@@ -1087,74 +996,39 @@ mod tests {
             .parse::<IrVersion>()
             .expect("valid maximum u16 components");
 
-        assert_eq!(
-            parsed,
-            IrVersion::new(
-                u16::MAX,
-                u16::MAX,
-                u16::MAX
-            )
-        );
+        assert_eq!(parsed, IrVersion::new(u16::MAX, u16::MAX, u16::MAX));
     }
 
     #[test]
     fn rejects_missing_components() {
-        assert!(
-            "1.0"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("1.0".parse::<IrVersion>().is_err());
     }
 
     #[test]
     fn rejects_extra_components() {
-        assert!(
-            "1.0.0.1"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("1.0.0.1".parse::<IrVersion>().is_err());
     }
 
     #[test]
     fn rejects_non_numeric_components() {
-        assert!(
-            "1.x.0"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("1.x.0".parse::<IrVersion>().is_err());
     }
 
     #[test]
     fn rejects_empty_components() {
-        assert!(
-            "1..0"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("1..0".parse::<IrVersion>().is_err());
     }
 
     #[test]
     fn rejects_surrounding_whitespace() {
-        assert!(
-            " 1.0.0"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!(" 1.0.0".parse::<IrVersion>().is_err());
 
-        assert!(
-            "1.0.0 "
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("1.0.0 ".parse::<IrVersion>().is_err());
     }
 
     #[test]
     fn rejects_overflowing_components() {
-        assert!(
-            "65536.0.0"
-                .parse::<IrVersion>()
-                .is_err()
-        );
+        assert!("65536.0.0".parse::<IrVersion>().is_err());
     }
 
     // =========================================================================
@@ -1165,10 +1039,7 @@ mod tests {
     fn display_is_canonical() {
         let version = IrVersion::new(12, 34, 56);
 
-        assert_eq!(
-            version.to_string(),
-            "12.34.56"
-        );
+        assert_eq!(version.to_string(), "12.34.56");
     }
 
     #[test]
@@ -1190,27 +1061,18 @@ mod tests {
 
     #[test]
     fn current_version_helper_is_correct() {
-        assert_eq!(
-            current_ir_version(),
-            IrVersion::CURRENT
-        );
+        assert_eq!(current_ir_version(), IrVersion::CURRENT);
     }
 
     #[test]
     fn current_support_helper_is_correct() {
-        assert!(
-            is_supported_ir_version(
-                IrVersion::CURRENT
-            )
-        );
+        assert!(is_supported_ir_version(IrVersion::CURRENT));
     }
 
     #[test]
     fn compatibility_helper_is_correct() {
         assert_eq!(
-            ir_version_compatibility(
-                IrVersion::CURRENT
-            ),
+            ir_version_compatibility(IrVersion::CURRENT),
             VersionCompatibility::Exact
         );
     }
@@ -1221,26 +1083,13 @@ mod tests {
 
     #[test]
     fn version_has_no_quantum_resource_semantics() {
-        let version = IrVersion::new(
-            u16::MAX,
-            u16::MAX,
-            u16::MAX,
-        );
+        let version = IrVersion::new(u16::MAX, u16::MAX, u16::MAX);
 
-        assert_eq!(
-            version.major(),
-            u16::MAX
-        );
+        assert_eq!(version.major(), u16::MAX);
 
-        assert_eq!(
-            version.minor(),
-            u16::MAX
-        );
+        assert_eq!(version.minor(), u16::MAX);
 
-        assert_eq!(
-            version.patch(),
-            u16::MAX
-        );
+        assert_eq!(version.patch(), u16::MAX);
     }
 
     // =========================================================================
@@ -1271,19 +1120,10 @@ mod tests {
     fn version_modifiers_preserve_other_components() {
         let version = IrVersion::new(1, 2, 3);
 
-        assert_eq!(
-            version.with_major(4),
-            IrVersion::new(4, 2, 3)
-        );
+        assert_eq!(version.with_major(4), IrVersion::new(4, 2, 3));
 
-        assert_eq!(
-            version.with_minor(5),
-            IrVersion::new(1, 5, 3)
-        );
+        assert_eq!(version.with_minor(5), IrVersion::new(1, 5, 3));
 
-        assert_eq!(
-            version.with_patch(6),
-            IrVersion::new(1, 2, 6)
-        );
+        assert_eq!(version.with_patch(6), IrVersion::new(1, 2, 6));
     }
 }

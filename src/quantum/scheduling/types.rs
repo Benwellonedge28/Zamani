@@ -64,7 +64,7 @@
 //! `OperationId`, or `ResourceId`.
 //!
 //! The repository explicitly establishes `quantum::ir::qubit` as the
-//! authoritative logical/physical qubit identity boundary. 
+//! authoritative logical/physical qubit identity boundary.
 //!
 //! # Universal-program principle
 //!
@@ -519,6 +519,9 @@ impl Duration {
     /// Zero duration.
     pub const ZERO: Self = Self(0);
 
+    /// One attosecond, the smallest positive duration.
+    pub const ONE: Self = Self(1);
+
     /// Creates a non-negative duration.
     #[must_use]
     pub const fn new(value: u128) -> Self {
@@ -615,10 +618,7 @@ impl TimeInterval {
     ///
     /// Returns `None` when the end point would overflow.
     #[must_use]
-    pub const fn from_duration(
-        start: TimePoint,
-        duration: Duration,
-    ) -> Option<Self> {
+    pub const fn from_duration(start: TimePoint, duration: Duration) -> Option<Self> {
         match start.checked_add(duration) {
             Some(end) => Some(Self { start, end }),
             None => None,
@@ -654,8 +654,7 @@ impl TimeInterval {
     /// Intervals that merely touch at an endpoint do not overlap.
     #[must_use]
     pub const fn overlaps(self, other: Self) -> bool {
-        self.start.value() < other.end.value()
-            && other.start.value() < self.end.value()
+        self.start.value() < other.end.value() && other.start.value() < self.end.value()
     }
 
     /// Returns whether this interval is completely before `other`.
@@ -674,19 +673,13 @@ impl TimeInterval {
     /// semantics.
     #[must_use]
     pub const fn contains(self, point: TimePoint) -> bool {
-        self.start.value() <= point.value()
-            && point.value() < self.end.value()
+        self.start.value() <= point.value() && point.value() < self.end.value()
     }
 }
 
 impl fmt::Display for TimeInterval {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "[{}, {})",
-            self.start,
-            self.end
-        )
+        write!(formatter, "[{}, {})", self.start, self.end)
     }
 }
 
@@ -1237,7 +1230,8 @@ impl DependencyRef {
     ///
     /// Self-dependencies are rejected because they cannot represent a useful
     /// strict scheduling relationship.
-    pub const fn new(
+    #[must_use]
+    pub fn new(
         id: DependencyId,
         from: OperationRef,
         to: OperationRef,
@@ -1246,12 +1240,7 @@ impl DependencyRef {
         if from.id() == to.id() {
             None
         } else {
-            Some(Self {
-                id,
-                from,
-                to,
-                kind,
-            })
+            Some(Self { id, from, to, kind })
         }
     }
 
@@ -1432,9 +1421,10 @@ impl ReservationRef {
 /// This is scheduler bookkeeping.
 ///
 /// It is not an execution state of a quantum processor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ScheduleState {
     /// Scheduling has been created but planning has not started.
+    #[default]
     Created,
 
     /// Dependency/resource analysis is in progress.
@@ -1466,10 +1456,7 @@ impl ScheduleState {
     pub const fn has_schedule(self) -> bool {
         matches!(
             self,
-            Self::Planned
-                | Self::Verified
-                | Self::Optimized
-                | Self::Finalized
+            Self::Planned | Self::Verified | Self::Optimized | Self::Finalized
         )
     }
 
@@ -1485,12 +1472,6 @@ impl ScheduleState {
     #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Finalized | Self::Cancelled)
-    }
-}
-
-impl Default for ScheduleState {
-    fn default() -> Self {
-        Self::Created
     }
 }
 
@@ -1547,10 +1528,7 @@ impl SchedulingPhase {
     pub const fn may_modify_schedule(self) -> bool {
         matches!(
             self,
-            Self::Planning
-                | Self::Alignment
-                | Self::Transformation
-                | Self::Optimization
+            Self::Planning | Self::Alignment | Self::Transformation | Self::Optimization
         )
     }
 }
@@ -1573,10 +1551,7 @@ pub struct OperationTiming {
 impl OperationTiming {
     /// Creates an operation timing assignment.
     #[must_use]
-    pub const fn new(
-        operation: OperationRef,
-        interval: TimeInterval,
-    ) -> Self {
+    pub const fn new(operation: OperationRef, interval: TimeInterval) -> Self {
         Self {
             operation,
             interval,
@@ -1640,10 +1615,7 @@ pub struct ScheduleMetadata {
 impl ScheduleMetadata {
     /// Creates initial metadata.
     #[must_use]
-    pub const fn new(
-        session: SchedulerSessionId,
-        epoch: EpochId,
-    ) -> Self {
+    pub const fn new(session: SchedulerSessionId, epoch: EpochId) -> Self {
         Self {
             session,
             epoch,
@@ -1845,10 +1817,7 @@ mod tests {
 
         assert_eq!(schedule.value(), 42);
         assert_eq!(dependency.value(), 42);
-        assert_ne!(
-            format!("{schedule}"),
-            format!("{dependency}")
-        );
+        assert_ne!(format!("{schedule}"), format!("{dependency}"));
     }
 
     #[test]
@@ -1876,17 +1845,11 @@ mod tests {
 
     #[test]
     fn adjacent_intervals_do_not_overlap() {
-        let first = TimeInterval::new(
-            TimePoint::new(0),
-            TimePoint::new(10),
-        )
-        .expect("valid interval");
+        let first =
+            TimeInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid interval");
 
-        let second = TimeInterval::new(
-            TimePoint::new(10),
-            TimePoint::new(20),
-        )
-        .expect("valid interval");
+        let second =
+            TimeInterval::new(TimePoint::new(10), TimePoint::new(20)).expect("valid interval");
 
         assert!(!first.overlaps(second));
         assert!(first.is_before(second));
@@ -1894,39 +1857,27 @@ mod tests {
     }
 
     #[test]
-    fn_overlapping_intervals_are_detected() {
-        let first = TimeInterval::new(
-            TimePoint::new(0),
-            TimePoint::new(10),
-        )
-        .expect("valid interval");
+    fn overlapping_intervals_are_detected() {
+        let first =
+            TimeInterval::new(TimePoint::new(0), TimePoint::new(10)).expect("valid interval");
 
-        let second = TimeInterval::new(
-            TimePoint::new(9),
-            TimePoint::new(20),
-        )
-        .expect("valid interval");
+        let second =
+            TimeInterval::new(TimePoint::new(9), TimePoint::new(20)).expect("valid interval");
 
         assert!(first.overlaps(second));
     }
 
     #[test]
     fn invalid_interval_is_rejected() {
-        let interval = TimeInterval::new(
-            TimePoint::new(10),
-            TimePoint::new(9),
-        );
+        let interval = TimeInterval::new(TimePoint::new(10), TimePoint::new(9));
 
         assert!(interval.is_none());
     }
 
     #[test]
     fn zero_duration_interval_is_valid() {
-        let interval = TimeInterval::new(
-            TimePoint::new(10),
-            TimePoint::new(10),
-        )
-        .expect("zero-duration interval is valid");
+        let interval = TimeInterval::new(TimePoint::new(10), TimePoint::new(10))
+            .expect("zero-duration interval is valid");
 
         assert!(interval.is_empty());
         assert_eq!(interval.duration(), Duration::ZERO);
@@ -1937,9 +1888,7 @@ mod tests {
         let start = TimePoint::new(10);
         let duration = Duration::new(5);
 
-        let interval =
-            TimeInterval::from_duration(start, duration)
-                .expect("valid interval");
+        let interval = TimeInterval::from_duration(start, duration).expect("valid interval");
 
         assert_eq!(interval.start(), TimePoint::new(10));
         assert_eq!(interval.end(), TimePoint::new(15));
@@ -1951,10 +1900,7 @@ mod tests {
         let start = TimePoint::new(u128::MAX);
         let duration = Duration::ONE;
 
-        assert!(
-            TimeInterval::from_duration(start, duration)
-                .is_none()
-        );
+        assert!(TimeInterval::from_duration(start, duration).is_none());
     }
 
     #[test]
@@ -1985,23 +1931,16 @@ mod tests {
 
         assert_eq!(dependency.from(), first);
         assert_eq!(dependency.to(), second);
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::QuantumData
-        );
+        assert_eq!(dependency.kind(), DependencyKind::QuantumData);
     }
 
     #[test]
     fn canonical_qubit_types_are_used_without_redefinition() {
         let logical = LogicalQubitRef::new(QubitId::new(7));
-        let physical =
-            PhysicalQubitRef::new(PhysicalQubitId::new(11));
+        let physical = PhysicalQubitRef::new(PhysicalQubitId::new(11));
 
         assert_eq!(logical.id(), QubitId::new(7));
-        assert_eq!(
-            physical.id(),
-            PhysicalQubitId::new(11)
-        );
+        assert_eq!(physical.id(), PhysicalQubitId::new(11));
     }
 
     #[test]
@@ -2040,17 +1979,12 @@ mod tests {
 
     #[test]
     fn resource_reservation_retains_foundational_identity() {
-        let operation =
-            OperationRef::new(OperationId::new(5));
+        let operation = OperationRef::new(OperationId::new(5));
 
-        let resource =
-            ResourceRef::new(ResourceId::new(9));
+        let resource = ResourceRef::new(ResourceId::new(9));
 
-        let interval = TimeInterval::new(
-            TimePoint::new(100),
-            TimePoint::new(150),
-        )
-        .expect("valid interval");
+        let interval =
+            TimeInterval::new(TimePoint::new(100), TimePoint::new(150)).expect("valid interval");
 
         let reservation = ReservationRef::new(
             ReservationId::new(77),
@@ -2060,17 +1994,11 @@ mod tests {
             ResourceAmount::ONE,
         );
 
-        assert_eq!(
-            reservation.id(),
-            ReservationId::new(77)
-        );
+        assert_eq!(reservation.id(), ReservationId::new(77));
         assert_eq!(reservation.operation(), operation);
         assert_eq!(reservation.resource(), resource);
         assert_eq!(reservation.interval(), interval);
-        assert_eq!(
-            reservation.amount(),
-            ResourceAmount::ONE
-        );
+        assert_eq!(reservation.amount(), ResourceAmount::ONE);
     }
 
     #[test]
@@ -2078,10 +2006,7 @@ mod tests {
         let positive = ObjectiveValue::new(10);
         let negative = ObjectiveValue::new(-3);
 
-        assert_eq!(
-            positive.checked_add(negative),
-            Some(ObjectiveValue::new(7))
-        );
+        assert_eq!(positive.checked_add(negative), Some(ObjectiveValue::new(7)));
     }
 
     #[test]

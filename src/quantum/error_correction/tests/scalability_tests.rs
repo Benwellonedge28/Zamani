@@ -34,11 +34,15 @@
 //!
 //! Recommended CI:
 //!
-//!     cargo test
+//! ```text
+//! cargo test
+//! ```
 //!
 //! Extended scalability:
 //!
-//!     cargo test -- --ignored scalability
+//! ```text
+//! cargo test -- --ignored scalability
+//! ```
 //!
 //! Production benchmark environments should additionally record:
 //!
@@ -61,22 +65,10 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
 use super::super::backend::{
-    BackendCapabilities,
-    BackendConfig,
-    BackendExecutionRequest,
-    BackendKind,
-    BackendResourceLimits,
-    BackendResourceUsage,
-    BackendStatus,
-    BackendTopology,
-    DeterminismPolicy,
-    QecWorkload,
-    QpuInfo,
+    BackendCapabilities, BackendError, BackendKind, BackendMetadata, BackendResourceLimits,
+    BackendStatus, BackendTopology, DeterminismPolicy, QecWorkload,
 };
-use super::super::surface_code::{
-    Coordinate,
-    SurfaceCode,
-};
+use super::super::surface_code::{Coordinate, SurfaceCode};
 
 // ============================================================================
 // Test policy
@@ -92,9 +84,7 @@ const CI_MAX_DISTANCE: usize = 15;
 const CI_DISTANCES: &[usize] = &[3, 5, 7, 9, 11, 13, 15];
 
 /// Distances used by extended/ignored tests.
-const EXTENDED_DISTANCES: &[usize] = &[
-    3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 25, 31, 41, 51,
-];
+const EXTENDED_DISTANCES: &[usize] = &[3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 25, 31, 41, 51];
 
 /// Maximum number of samples used by benchmark-style tests.
 const MAX_BENCHMARK_SAMPLES: usize = 14;
@@ -103,8 +93,7 @@ const MAX_BENCHMARK_SAMPLES: usize = 14;
 ///
 /// This is not a performance SLA. It prevents a pathological regression from
 /// hanging CI indefinitely.
-const CI_CONSTRUCTION_TIMEOUT: Duration =
-    Duration::from_secs(10);
+const CI_CONSTRUCTION_TIMEOUT: Duration = Duration::from_secs(10);
 
 // ============================================================================
 // Measurement model
@@ -147,9 +136,7 @@ impl ScalingMeasurement {
 fn build_code(distance: usize) -> SurfaceCode {
     let started = Instant::now();
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        SurfaceCode::new(distance)
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| SurfaceCode::new(distance)));
 
     let elapsed = started.elapsed();
 
@@ -163,15 +150,12 @@ fn build_code(distance: usize) -> SurfaceCode {
         Ok(Ok(code)) => code,
 
         Ok(Err(error)) => {
-            panic!(
-                "valid odd surface-code distance {distance} was rejected: {error:?}"
-            );
+            panic!("valid odd surface-code distance {distance} was rejected: {error:?}");
         }
 
-        Err(_) => {
-            panic!(
-                "surface-code construction panicked at distance {distance}"
-            );
+        Err(payload) => {
+            let _ = payload;
+            panic!("surface-code construction panicked at distance {distance}");
         }
     }
 }
@@ -201,10 +185,7 @@ fn expected_stabilizers(distance: usize) -> usize {
         .expect("invalid surface-code size")
 }
 
-fn assert_surface_code_shape(
-    code: &SurfaceCode,
-    distance: usize,
-) {
+fn assert_surface_code_shape(code: &SurfaceCode, distance: usize) {
     assert_eq!(
         code.distance(),
         distance,
@@ -230,9 +211,7 @@ fn assert_surface_code_shape(
     );
 }
 
-fn workload_for_distance(
-    distance: usize,
-) -> QecWorkload {
+fn workload_for_distance(distance: usize) -> QecWorkload {
     let qubits = expected_qubits(distance);
     let stabilizers = expected_stabilizers(distance);
 
@@ -267,50 +246,117 @@ fn workload_for_distance(
         distributable: true,
         cancellable: true,
     }
-    .with_operation("syndrome_generation")
-    .with_operation("decode")
-    .with_operation("pauli_frame")
+    .operation("syndrome_generation")
+    .operation("decode")
+    .operation("pauli_frame")
 }
 
-fn qpu_workload_for_distance(
-    distance: usize,
-) -> QecWorkload {
-    let mut workload =
-        workload_for_distance(distance);
+fn qpu_workload_for_distance(distance: usize) -> QecWorkload {
+    let mut workload = workload_for_distance(distance);
 
     workload.requires_qpu = true;
     workload.requires_calibration = true;
-    workload
-        .operations
-        .insert("measurement".to_string());
+    workload.operations.insert("measurement".to_string());
     workload
         .operations
         .insert("mid_circuit_measurement".to_string());
-    workload
-        .operations
-        .insert("reset".to_string());
-    workload
-        .operations
-        .insert("classical_control".to_string());
+    workload.operations.insert("reset".to_string());
+    workload.operations.insert("classical_control".to_string());
 
     workload
 }
 
-fn test_qpu_info(
-    qubits: usize,
-) -> QpuInfo {
-    let mut topology =
-        BackendTopology::new(qubits)
-            .expect("positive QPU topology size");
+/// A synthetic QPU described with the backend's own types: identity and
+/// calibration in [`BackendMetadata`], connectivity in [`BackendTopology`]
+/// and native operations in [`BackendCapabilities`].
+struct TestQpu {
+    metadata: BackendMetadata,
+    topology: BackendTopology,
+    capabilities: BackendCapabilities,
+    available_qubits: usize,
+}
 
-    /*
-     * Build a sparse nearest-neighbour topology.
+impl TestQpu {
+    fn validate(&self) -> Result<(), BackendError> {
+        self.topology.validate()?;
 
-     * This deliberately avoids a dense O(N²) edge representation.
-     *
-     * The QEC subsystem must be able to represent large physical systems
-     * without assuming all-to-all connectivity.
-     */
+        if self.available_qubits != self.topology.qubit_count {
+            return Err(BackendError::Unsupported(
+                "available qubits must match the topology",
+            ));
+        }
+
+        Ok(())
+    }
+
+    fn calibration_version(&self) -> Option<&str> {
+        self.metadata
+            .properties
+            .get("calibration_version")
+            .map(String::as_str)
+    }
+}
+
+fn qpu_capabilities() -> BackendCapabilities {
+    BackendCapabilities {
+        qec_execution: true,
+        syndrome_generation: true,
+        decoding: true,
+        simulation: false,
+        pauli_frame: true,
+        streaming: true,
+        partitioning: true,
+        distributed: true,
+        acceleration: true,
+        checkpointing: true,
+        cancellation: true,
+        deterministic_execution: false,
+        physical_qpu: true,
+        calibration: true,
+        mid_circuit_measurement: true,
+        reset: true,
+        measurement: true,
+        dynamic_circuits: true,
+        classical_control: true,
+        native_operations: [
+            "x",
+            "z",
+            "h",
+            "cx",
+            "measure",
+            "measurement",
+            "reset",
+            "mid_circuit_measurement",
+            "classical_control",
+            "syndrome_generation",
+            "decode",
+            "pauli_frame",
+        ]
+        .into_iter()
+        .map(str::to_owned)
+        .collect(),
+    }
+}
+
+/// A deterministic software backend with every scaling feature.
+fn software_capabilities() -> BackendCapabilities {
+    BackendCapabilities {
+        simulation: true,
+        deterministic_execution: true,
+        physical_qpu: false,
+        calibration: false,
+        mid_circuit_measurement: false,
+        dynamic_circuits: false,
+        classical_control: false,
+        ..qpu_capabilities()
+    }
+}
+
+fn test_qpu_info(qubits: usize) -> TestQpu {
+    let mut topology = BackendTopology::new(qubits).expect("positive QPU topology size");
+
+    // A sparse nearest-neighbour line: the QEC subsystem must represent
+    // large physical systems without assuming all-to-all connectivity.
     if qubits > 1 {
         for index in 0..(qubits - 1) {
             topology
@@ -319,35 +365,23 @@ fn test_qpu_info(
         }
     }
 
-    let supported_native_operations =
-        [
-            "x",
-            "z",
-            "h",
-            "cx",
-            "measure",
-            "reset",
-            "mid_circuit_measurement",
-            "classical_control",
-        ]
-        .into_iter()
-        .map(str::to_owned)
-        .collect();
+    let mut metadata = BackendMetadata::new(
+        "test-qpu-scaling-device",
+        "abstract-qpu",
+        "zamani-test-provider",
+        "1",
+        BackendKind::Qpu,
+    )
+    .expect("valid backend identity");
 
-    QpuInfo {
-        device_id: "test-qpu-scaling-device".to_owned(),
-        provider: "zamani-test-provider".to_owned(),
-        architecture: "abstract-qpu".to_owned(),
-        calibration_id: Some(
-            "test-calibration-1".to_owned()
-        ),
-        calibration_version: Some(
-            "1".to_owned()
-        ),
-        queue_depth: Some(0),
-        available_qubits: qubits,
-        supported_native_operations,
+    metadata.insert_property("calibration_id", "test-calibration-1");
+    metadata.insert_property("calibration_version", "1");
+
+    TestQpu {
+        metadata,
         topology,
+        capabilities: qpu_capabilities(),
+        available_qubits: qubits,
     }
 }
 
@@ -356,14 +390,21 @@ fn test_qpu_info(
 // ============================================================================
 
 #[test]
+fn ci_distances_stay_within_the_ci_bound() {
+    assert!(CI_DISTANCES
+        .iter()
+        .all(|&distance| distance <= CI_MAX_DISTANCE));
+    assert!(EXTENDED_DISTANCES
+        .iter()
+        .any(|&distance| distance > CI_MAX_DISTANCE));
+}
+
+#[test]
 fn surface_code_scales_quadratically_in_data_qubits() {
     for &distance in CI_DISTANCES {
         let code = build_code(distance);
 
-        assert_surface_code_shape(
-            &code,
-            distance,
-        );
+        assert_surface_code_shape(&code, distance);
     }
 }
 
@@ -382,12 +423,7 @@ fn surface_code_stabilizers_scale_with_qubit_count() {
 
 #[test]
 fn scaling_measurements_are_monotonic() {
-    let measurements: Vec<_> =
-        CI_DISTANCES
-            .iter()
-            .copied()
-            .map(measure)
-            .collect();
+    let measurements: Vec<_> = CI_DISTANCES.iter().copied().map(measure).collect();
 
     for window in measurements.windows(2) {
         let previous = window[0];
@@ -428,28 +464,18 @@ fn topology_coordinates_remain_bounded_at_scale() {
         ];
 
         for coordinate in samples {
-            let qubit = code
-                .qubit_at(coordinate)
-                .expect("valid coordinate");
+            let qubit = code.qubit_at(coordinate).expect("valid coordinate");
 
-            let returned =
-                qubit.coordinate();
+            let returned = qubit.coordinate();
 
             assert_eq!(
-                returned,
-                coordinate,
+                returned, coordinate,
                 "coordinate mapping changed at distance {distance}"
             );
 
-            assert!(
-                returned.row() < distance,
-                "row escaped code boundary"
-            );
+            assert!(returned.row() < distance, "row escaped code boundary");
 
-            assert!(
-                returned.column() < distance,
-                "column escaped code boundary"
-            );
+            assert!(returned.column() < distance, "column escaped code boundary");
         }
     }
 }
@@ -460,8 +486,7 @@ fn all_surface_code_qubits_have_valid_coordinates() {
         let code = build_code(distance);
 
         for qubit in code.data_qubits() {
-            let coordinate =
-                qubit.coordinate();
+            let coordinate = qubit.coordinate();
 
             assert!(
                 coordinate.row() < distance,
@@ -473,9 +498,9 @@ fn all_surface_code_qubits_have_valid_coordinates() {
                 "invalid column at distance {distance}"
             );
 
-            let recovered =
-                code.qubit_at(coordinate)
-                    .expect("coordinate must map back to qubit");
+            let recovered = code
+                .qubit_at(coordinate)
+                .expect("coordinate must map back to qubit");
 
             assert_eq!(
                 recovered.index(),
@@ -493,166 +518,72 @@ fn all_surface_code_qubits_have_valid_coordinates() {
 #[test]
 fn workload_resource_model_scales_without_overflow() {
     for &distance in CI_DISTANCES {
-        let workload =
-            workload_for_distance(distance);
+        let workload = workload_for_distance(distance);
 
-        assert_eq!(
-            workload.qubits,
-            expected_qubits(distance)
-        );
+        assert_eq!(workload.qubits, expected_qubits(distance));
 
-        assert_eq!(
-            workload.stabilizers,
-            expected_stabilizers(distance)
-        );
+        assert_eq!(workload.stabilizers, expected_stabilizers(distance));
 
-        assert!(
-            workload.syndrome_events
-                >= workload.stabilizers
-        );
+        assert!(workload.syndrome_events >= workload.stabilizers);
 
-        assert!(
-            workload.graph_nodes
-                >= workload.syndrome_events
-        );
+        assert!(workload.graph_nodes >= workload.syndrome_events);
 
-        assert!(
-            workload.graph_edges
-                >= workload.graph_nodes
-        );
+        assert!(workload.graph_edges >= workload.graph_nodes);
 
-        assert!(
-            workload.memory_bytes > 0
-        );
+        assert!(workload.memory_bytes > 0);
     }
 }
 
 #[test]
 fn resource_accounting_accepts_valid_scaling_measurements() {
     for &distance in CI_DISTANCES {
-        let workload =
-            workload_for_distance(distance);
+        let workload = workload_for_distance(distance);
 
-        let usage =
-            BackendResourceUsage {
-                allocated_memory_bytes:
-                    workload.memory_bytes,
-                peak_memory_bytes:
-                    workload.memory_bytes,
-                cpu_time: Duration::from_millis(1),
-                wall_time: Duration::from_millis(1),
-                qubits: workload.qubits,
-                stabilizers: workload.stabilizers,
-                syndrome_events:
-                    workload.syndrome_events,
-                graph_nodes:
-                    workload.graph_nodes,
-                graph_edges:
-                    workload.graph_edges,
-                rounds: workload.rounds,
-                decoder_iterations:
-                    workload.syndrome_events,
-                parallel_workers:
-                    workload.parallelism,
-                shots: workload.shots,
-            };
+        let limits = BackendResourceLimits {
+            max_qubits: Some(workload.qubits),
+            max_stabilizers: Some(workload.stabilizers),
+            max_syndrome_events: Some(workload.syndrome_events),
+            max_graph_nodes: Some(workload.graph_nodes),
+            max_graph_edges: Some(workload.graph_edges),
+            max_rounds: Some(workload.rounds),
+            max_parallelism: Some(workload.parallelism),
+            max_memory_bytes: Some(workload.memory_bytes),
+            max_shots: Some(workload.shots),
+            max_checkpoint_bytes: None,
+        };
 
-        let limits =
-            BackendResourceLimits {
-                max_qubits:
-                    Some(workload.qubits),
-                max_stabilizers:
-                    Some(workload.stabilizers),
-                max_syndrome_events:
-                    Some(workload.syndrome_events),
-                max_graph_nodes:
-                    Some(workload.graph_nodes),
-                max_graph_edges:
-                    Some(workload.graph_edges),
-                max_rounds:
-                    Some(workload.rounds),
-                max_parallelism:
-                    Some(workload.parallelism),
-                max_memory_bytes:
-                    Some(workload.memory_bytes),
-                max_wall_time:
-                    Some(Duration::from_secs(1)),
-                max_cpu_time:
-                    Some(Duration::from_secs(1)),
-                max_shots:
-                    Some(workload.shots),
-                max_checkpoint_bytes: None,
-            };
+        limits.validate().expect("valid resource limits");
 
         limits
-            .validate()
-            .expect("valid resource limits");
-
-        usage
-            .validate_against(&limits)
-            .expect(
-                "measurement must fit exactly within configured limits"
-            );
+            .validate_workload(&workload)
+            .expect("a workload must fit exactly within limits set to its own size");
     }
 }
 
 #[test]
 fn resource_limits_reject_scaling_overruns() {
-    let workload =
-        workload_for_distance(15);
+    let workload = workload_for_distance(15);
 
-    let usage =
-        BackendResourceUsage {
-            qubits: workload.qubits + 1,
-            stabilizers: workload.stabilizers,
-            syndrome_events:
-                workload.syndrome_events,
-            graph_nodes:
-                workload.graph_nodes,
-            graph_edges:
-                workload.graph_edges,
-            rounds: workload.rounds,
-            parallel_workers:
-                workload.parallelism,
-            shots: workload.shots,
-            allocated_memory_bytes:
-                workload.memory_bytes,
-            peak_memory_bytes:
-                workload.memory_bytes,
-            cpu_time: Duration::from_millis(1),
-            wall_time: Duration::from_millis(1),
-            decoder_iterations: 1,
-        };
+    let mut oversized = workload.clone();
+    oversized.qubits += 1;
 
-    let limits =
-        BackendResourceLimits {
-            max_qubits:
-                Some(workload.qubits),
-            max_stabilizers:
-                Some(workload.stabilizers),
-            max_syndrome_events:
-                Some(workload.syndrome_events),
-            max_graph_nodes:
-                Some(workload.graph_nodes),
-            max_graph_edges:
-                Some(workload.graph_edges),
-            max_rounds:
-                Some(workload.rounds),
-            max_parallelism:
-                Some(workload.parallelism),
-            max_memory_bytes:
-                Some(workload.memory_bytes),
-            max_wall_time:
-                Some(Duration::from_secs(1)),
-            max_cpu_time:
-                Some(Duration::from_secs(1)),
-            max_shots:
-                Some(workload.shots),
-            max_checkpoint_bytes: None,
-        };
+    let limits = BackendResourceLimits {
+        max_qubits: Some(workload.qubits),
+        max_stabilizers: Some(workload.stabilizers),
+        max_syndrome_events: Some(workload.syndrome_events),
+        max_graph_nodes: Some(workload.graph_nodes),
+        max_graph_edges: Some(workload.graph_edges),
+        max_rounds: Some(workload.rounds),
+        max_parallelism: Some(workload.parallelism),
+        max_memory_bytes: Some(workload.memory_bytes),
+        max_shots: Some(workload.shots),
+        max_checkpoint_bytes: None,
+    };
+
+    assert!(limits.validate_workload(&workload).is_ok());
 
     assert!(
-        usage.validate_against(&limits).is_err(),
+        limits.validate_workload(&oversized).is_err(),
         "resource overrun must fail deterministically"
     );
 }
@@ -663,50 +594,36 @@ fn resource_limits_reject_scaling_overruns() {
 
 #[test]
 fn unlimited_resource_policy_does_not_mean_infinite_memory() {
-    let limits =
-        BackendResourceLimits::unlimited();
+    let limits = BackendResourceLimits::unlimited();
 
-    assert!(
-        limits.validate().is_ok()
-    );
+    assert!(limits.validate().is_ok());
 
     /*
      * The policy means that this layer does not impose a numerical limit.
      * It must never be interpreted as an instruction to allocate infinite
      * memory or accept usize::MAX-sized allocations.
      */
-    assert!(
-        limits.max_memory_bytes.is_none()
-    );
+    assert!(limits.max_memory_bytes.is_none());
 
-    assert!(
-        limits.max_qubits.is_none()
-    );
+    assert!(limits.max_qubits.is_none());
 
-    assert!(
-        limits.max_graph_nodes.is_none()
-    );
+    assert!(limits.max_graph_nodes.is_none());
 }
 
 #[test]
 fn usize_extreme_values_are_not_used_as_allocation_requests() {
     /*
-     * This test is intentionally arithmetic-only.
+    * This test is intentionally arithmetic-only.
 
-     * Production code must perform checked arithmetic before allocating.
-     * The presence of a huge requested logical size must not itself cause
-     * a vector allocation.
-     */
-    let distance =
-        usize::MAX;
+    * Production code must perform checked arithmetic before allocating.
+    * The presence of a huge requested logical size must not itself cause
+    * a vector allocation.
+    */
+    let distance = usize::MAX;
 
-    let square =
-        distance.checked_mul(distance);
+    let square = distance.checked_mul(distance);
 
-    assert!(
-        square.is_none(),
-        "usize::MAX² must be detected as overflow"
-    );
+    assert!(square.is_none(), "usize::MAX² must be detected as overflow");
 }
 
 // ============================================================================
@@ -716,28 +633,15 @@ fn usize_extreme_values_are_not_used_as_allocation_requests() {
 #[test]
 fn supported_scaling_inputs_do_not_panic() {
     for &distance in CI_DISTANCES {
-        let result =
-            catch_unwind(
-                AssertUnwindSafe(|| {
-                    SurfaceCode::new(distance)
-                }),
-            );
+        let result = catch_unwind(AssertUnwindSafe(|| SurfaceCode::new(distance)));
 
-        assert!(
-            result.is_ok(),
-            "distance {distance} caused a panic"
-        );
+        assert!(result.is_ok(), "distance {distance} caused a panic");
     }
 }
 
 #[test]
 fn invalid_even_distance_fails_without_panic() {
-    let result =
-        catch_unwind(
-            AssertUnwindSafe(|| {
-                SurfaceCode::new(4)
-            }),
-        );
+    let result = catch_unwind(AssertUnwindSafe(|| SurfaceCode::new(4)));
 
     assert!(
         result.is_ok(),
@@ -753,17 +657,9 @@ fn invalid_even_distance_fails_without_panic() {
 #[test]
 fn invalid_tiny_distance_fails_without_panic() {
     for distance in [0usize, 1usize, 2usize] {
-        let result =
-            catch_unwind(
-                AssertUnwindSafe(|| {
-                    SurfaceCode::new(distance)
-                }),
-            );
+        let result = catch_unwind(AssertUnwindSafe(|| SurfaceCode::new(distance)));
 
-        assert!(
-            result.is_ok(),
-            "distance {distance} caused a panic"
-        );
+        assert!(result.is_ok(), "distance {distance} caused a panic");
 
         assert!(
             result.expect("panic already checked").is_err(),
@@ -790,58 +686,45 @@ fn backend_kinds_cover_scalable_execution_classes() {
     ];
 
     for kind in kinds {
-        assert!(
-            kind.is_software()
-                || kind.is_physical_qpu()
-        );
+        assert!(kind.is_software() || kind.is_physical_qpu());
     }
 
-    assert!(
-        BackendKind::Qpu.is_physical_qpu()
-    );
+    assert!(BackendKind::Qpu.is_physical_qpu());
 
-    assert!(
-        BackendKind::Qpu.may_be_remote()
-    );
+    assert!(BackendKind::Qpu.may_be_remote());
 
-    assert!(
-        BackendKind::Distributed.may_be_remote()
-    );
+    assert!(BackendKind::Distributed.may_be_remote());
 }
 
 #[test]
 fn deterministic_configuration_is_explicit() {
-    let config =
-        BackendConfig {
-            determinism:
-                DeterminismPolicy::Strict,
-            limits:
-                BackendResourceLimits::unlimited(),
-            max_retries: 0,
-            allow_degraded: false,
-            allow_fallback: false,
-            require_explicit_qpu_capability:
-                true,
-        };
+    // Determinism is a policy the caller states; a backend that cannot
+    // guarantee it is rejected rather than silently used.
+    let workload = workload_for_distance(7);
 
-    assert!(
-        config.validate().is_ok()
-    );
+    assert_eq!(DeterminismPolicy::default(), DeterminismPolicy::Require);
 
-    assert_eq!(
-        config.determinism,
-        DeterminismPolicy::Strict
-    );
+    assert!(software_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .is_ok());
 
-    assert!(
-        config.require_explicit_qpu_capability
-    );
+    let nondeterministic = BackendCapabilities {
+        deterministic_execution: false,
+        ..software_capabilities()
+    };
+
+    assert!(nondeterministic
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .is_err());
+
+    assert!(nondeterministic
+        .validate_workload(&workload, DeterminismPolicy::Allow)
+        .is_ok());
 }
 
 #[test]
 fn scalable_workload_expresses_streaming_partitioning_and_distribution() {
-    let workload =
-        workload_for_distance(15);
+    let workload = workload_for_distance(15);
 
     assert!(
         workload.streaming,
@@ -875,220 +758,142 @@ fn scalable_workload_expresses_streaming_partitioning_and_distribution() {
 
 #[test]
 fn qpu_backend_is_explicitly_separated_from_software_backends() {
-    assert!(
-        BackendKind::Qpu.is_physical_qpu()
-    );
+    assert!(BackendKind::Qpu.is_physical_qpu());
 
-    assert!(
-        !BackendKind::Qpu.is_software()
-    );
+    assert!(!BackendKind::Qpu.is_software());
 
-    assert!(
-        BackendKind::Cpu.is_software()
-    );
+    assert!(BackendKind::Cpu.is_software());
 
-    assert!(
-        !BackendKind::Cpu.is_physical_qpu()
-    );
+    assert!(!BackendKind::Cpu.is_physical_qpu());
 }
 
 #[test]
 fn qpu_topology_scales_sparse_not_dense() {
     for &distance in &[3usize, 5, 7, 9] {
-        let qubits =
-            expected_qubits(distance);
+        let qubits = expected_qubits(distance);
 
-        let qpu =
-            test_qpu_info(qubits);
+        let qpu = test_qpu_info(qubits);
 
         qpu.validate()
             .expect("synthetic QPU metadata must validate");
 
         /*
-         * A line topology has N-1 edges, not N² edges.
+        * A line topology has N-1 edges, not N² edges.
 
-         * This verifies that the test's physical topology model does not
-         * accidentally require dense connectivity as the system grows.
-         */
-        assert_eq!(
-            qpu.topology.edges.len(),
-            qubits.saturating_sub(1)
-        );
+        * This verifies that the test's physical topology model does not
+        * accidentally require dense connectivity as the system grows.
+        */
+        assert_eq!(qpu.topology.edges.len(), qubits.saturating_sub(1));
 
-        assert_eq!(
-            qpu.available_qubits,
-            qubits
-        );
+        assert_eq!(qpu.available_qubits, qubits);
     }
 }
 
 #[test]
 fn qpu_workload_requires_explicit_physical_capability() {
-    let workload =
-        qpu_workload_for_distance(7);
+    let workload = qpu_workload_for_distance(7);
 
-    assert!(
-        workload.requires_qpu
-    );
+    assert!(workload.requires_qpu);
 
-    assert!(
-        workload.requires_calibration
-    );
+    assert!(workload.requires_calibration);
 
-    assert!(
-        workload.requires_operation("measurement")
-    );
+    assert!(workload.requires_operation("measurement"));
 
-    assert!(
-        workload.requires_operation(
-            "mid_circuit_measurement"
-        )
-    );
+    assert!(workload.requires_operation("mid_circuit_measurement"));
 
-    assert!(
-        workload.requires_operation("reset")
-    );
+    assert!(workload.requires_operation("reset"));
 
-    assert!(
-        workload.requires_operation(
-            "classical_control"
-        )
-    );
+    assert!(workload.requires_operation("classical_control"));
 
-    let config =
-        BackendConfig {
-            determinism:
-                DeterminismPolicy::Strict,
-            limits:
-                BackendResourceLimits::unlimited(),
-            max_retries: 0,
-            allow_degraded: false,
-            allow_fallback: false,
-            require_explicit_qpu_capability:
-                true,
-        };
+    // A software backend must refuse a workload that needs a physical
+    // QPU; a QPU backend with the capabilities accepts it.
+    assert!(matches!(
+        software_capabilities().validate_workload(&workload, DeterminismPolicy::Allow),
+        Err(BackendError::Unsupported(_))
+    ));
 
-    let request =
-        BackendExecutionRequest::new(
-            workload,
-            config,
-        )
-        .expect(
-            "valid QPU workload request envelope"
-        );
-
-    assert!(
-        request.workload.requires_qpu
-    );
-
-    assert!(
-        request
-            .config
-            .require_explicit_qpu_capability
-    );
+    assert!(qpu_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Allow)
+        .is_ok());
 }
 
 #[test]
 fn qpu_metadata_requires_valid_identity_and_topology() {
-    let qpu =
-        test_qpu_info(
-            expected_qubits(7)
-        );
+    let qpu = test_qpu_info(expected_qubits(7));
 
-    assert!(
-        qpu.validate().is_ok()
-    );
+    assert!(qpu.validate().is_ok());
 
-    assert!(
-        !qpu.device_id.is_empty()
-    );
+    assert!(!qpu.metadata.id.is_empty());
 
-    assert!(
-        !qpu.provider.is_empty()
-    );
+    assert!(!qpu.metadata.provider.is_empty());
 
-    assert!(
-        !qpu.architecture.is_empty()
-    );
+    assert!(!qpu.metadata.name.is_empty());
 
-    assert!(
-        qpu.calibration_id.is_some()
-    );
+    assert_eq!(qpu.metadata.kind, BackendKind::Qpu);
 
-    assert!(
-        qpu.calibration_version.is_some()
-    );
+    assert_eq!(qpu.metadata.status, BackendStatus::Available);
+
+    assert!(qpu.metadata.properties.contains_key("calibration_id"));
+
+    assert!(qpu.calibration_version().is_some());
+
+    assert!(qpu
+        .capabilities
+        .supports_operation("mid_circuit_measurement"));
+
+    // An empty identity is rejected.
+    assert!(BackendMetadata::new(" ", "n", "p", "1", BackendKind::Qpu).is_err());
 }
 
 #[test]
 fn qpu_capabilities_are_explicit() {
-    let capabilities =
-        BackendCapabilities {
-            qec_execution: true,
-            syndrome_generation: true,
-            decoding: true,
-            simulation: false,
-            pauli_frame: true,
-            streaming: true,
-            partitioning: true,
-            distributed: true,
-            acceleration: true,
-            checkpointing: true,
-            cancellation: true,
-            deterministic_execution: false,
-            physical_qpu: true,
-            calibration: true,
-            mid_circuit_measurement: true,
-            reset: true,
-            measurement: true,
-            dynamic_circuits: true,
-            classical_control: true,
-            native_operations:
-                BTreeSet::from([
-                    "x".to_owned(),
-                    "z".to_owned(),
-                    "h".to_owned(),
-                    "cx".to_owned(),
-                    "measure".to_owned(),
-                    "reset".to_owned(),
-                ]),
-        };
+    let capabilities = BackendCapabilities {
+        qec_execution: true,
+        syndrome_generation: true,
+        decoding: true,
+        simulation: false,
+        pauli_frame: true,
+        streaming: true,
+        partitioning: true,
+        distributed: true,
+        acceleration: true,
+        checkpointing: true,
+        cancellation: true,
+        deterministic_execution: false,
+        physical_qpu: true,
+        calibration: true,
+        mid_circuit_measurement: true,
+        reset: true,
+        measurement: true,
+        dynamic_circuits: true,
+        classical_control: true,
+        native_operations: BTreeSet::from([
+            "x".to_owned(),
+            "z".to_owned(),
+            "h".to_owned(),
+            "cx".to_owned(),
+            "measure".to_owned(),
+            "reset".to_owned(),
+        ]),
+    };
 
-    assert!(
-        capabilities.qec_execution
-    );
+    assert!(capabilities.qec_execution);
 
-    assert!(
-        capabilities.decoding
-    );
+    assert!(capabilities.decoding);
 
-    assert!(
-        capabilities.physical_qpu
-    );
+    assert!(capabilities.physical_qpu);
 
-    assert!(
-        capabilities.calibration
-    );
+    assert!(capabilities.calibration);
 
-    assert!(
-        capabilities.mid_circuit_measurement
-    );
+    assert!(capabilities.mid_circuit_measurement);
 
-    assert!(
-        capabilities.measurement
-    );
+    assert!(capabilities.measurement);
 
-    assert!(
-        capabilities.reset
-    );
+    assert!(capabilities.reset);
 
-    assert!(
-        capabilities.classical_control
-    );
+    assert!(capabilities.classical_control);
 
-    assert!(
-        capabilities.supports_operation("CX")
-    );
+    assert!(capabilities.supports_operation("CX"));
 }
 
 // ============================================================================
@@ -1099,65 +904,27 @@ fn qpu_capabilities_are_explicit() {
 fn qpu_resource_limits_prevent_oversized_workloads() {
     let distance = 9usize;
 
-    let workload =
-        qpu_workload_for_distance(distance);
+    let workload = qpu_workload_for_distance(distance);
 
-    let limits =
-        BackendResourceLimits {
-            max_qubits:
-                Some(workload.qubits - 1),
-            max_stabilizers:
-                Some(workload.stabilizers),
-            max_syndrome_events:
-                Some(workload.syndrome_events),
-            max_graph_nodes:
-                Some(workload.graph_nodes),
-            max_graph_edges:
-                Some(workload.graph_edges),
-            max_rounds:
-                Some(workload.rounds),
-            max_parallelism:
-                Some(workload.parallelism),
-            max_memory_bytes:
-                Some(workload.memory_bytes),
-            max_wall_time:
-                Some(Duration::from_secs(30)),
-            max_cpu_time:
-                Some(Duration::from_secs(30)),
-            max_shots:
-                Some(workload.shots),
-            max_checkpoint_bytes: None,
-        };
+    let limits = BackendResourceLimits {
+        max_qubits: Some(workload.qubits - 1),
+        max_stabilizers: Some(workload.stabilizers),
+        max_syndrome_events: Some(workload.syndrome_events),
+        max_graph_nodes: Some(workload.graph_nodes),
+        max_graph_edges: Some(workload.graph_edges),
+        max_rounds: Some(workload.rounds),
+        max_parallelism: Some(workload.parallelism),
+        max_memory_bytes: Some(workload.memory_bytes),
+        max_shots: Some(workload.shots),
+        max_checkpoint_bytes: None,
+    };
 
     limits
         .validate()
         .expect("resource policy itself must be valid");
 
-    let usage =
-        BackendResourceUsage {
-            qubits: workload.qubits,
-            stabilizers: workload.stabilizers,
-            syndrome_events:
-                workload.syndrome_events,
-            graph_nodes:
-                workload.graph_nodes,
-            graph_edges:
-                workload.graph_edges,
-            rounds: workload.rounds,
-            parallel_workers:
-                workload.parallelism,
-            shots: workload.shots,
-            allocated_memory_bytes:
-                workload.memory_bytes,
-            peak_memory_bytes:
-                workload.memory_bytes,
-            cpu_time: Duration::from_millis(1),
-            wall_time: Duration::from_millis(1),
-            decoder_iterations: 1,
-        };
-
     assert!(
-        usage.validate_against(&limits).is_err(),
+        limits.validate_workload(&workload).is_err(),
         "QPU workload exceeding available qubits must be rejected"
     );
 }
@@ -1168,15 +935,12 @@ fn qpu_resource_limits_prevent_oversized_workloads() {
 
 #[test]
 fn identical_scaling_workloads_have_identical_descriptions() {
-    let a =
-        workload_for_distance(11);
+    let a = workload_for_distance(11);
 
-    let b =
-        workload_for_distance(11);
+    let b = workload_for_distance(11);
 
     assert_eq!(
-        a,
-        b,
+        a, b,
         "identical QEC scaling workloads must have stable descriptions"
     );
 }
@@ -1184,46 +948,22 @@ fn identical_scaling_workloads_have_identical_descriptions() {
 #[test]
 fn repeated_surface_code_construction_is_structurally_identical() {
     for &distance in &[3usize, 5, 7, 9, 11] {
-        let first =
-            build_code(distance);
+        let first = build_code(distance);
 
-        let second =
-            build_code(distance);
+        let second = build_code(distance);
 
-        assert_eq!(
-            first.distance(),
-            second.distance()
-        );
+        assert_eq!(first.distance(), second.distance());
 
-        assert_eq!(
-            first.num_data_qubits(),
-            second.num_data_qubits()
-        );
+        assert_eq!(first.num_data_qubits(), second.num_data_qubits());
 
-        assert_eq!(
-            first.num_stabilizers(),
-            second.num_stabilizers()
-        );
+        assert_eq!(first.num_stabilizers(), second.num_stabilizers());
 
-        assert_eq!(
-            first.num_logical_qubits(),
-            second.num_logical_qubits()
-        );
+        assert_eq!(first.num_logical_qubits(), second.num_logical_qubits());
 
-        for (a, b) in first
-            .data_qubits()
-            .iter()
-            .zip(second.data_qubits())
-        {
-            assert_eq!(
-                a.index(),
-                b.index()
-            );
+        for (a, b) in first.data_qubits().iter().zip(second.data_qubits()) {
+            assert_eq!(a.index(), b.index());
 
-            assert_eq!(
-                a.coordinate(),
-                b.coordinate()
-            );
+            assert_eq!(a.coordinate(), b.coordinate());
         }
     }
 }
@@ -1234,38 +974,25 @@ fn repeated_surface_code_construction_is_structurally_identical() {
 
 #[test]
 fn qubit_growth_matches_square_law() {
-    let mut previous =
-        measure(3);
+    let mut previous = measure(3);
 
-    for &distance in
-        &[5usize, 7, 9, 11, 13, 15]
-    {
-        let current =
-            measure(distance);
+    for &distance in &[5usize, 7, 9, 11, 13, 15] {
+        let current = measure(distance);
 
-        let expected_ratio =
-            (distance as f64 / previous.distance as f64)
-                .powi(2);
+        let expected_ratio = (distance as f64 / previous.distance as f64).powi(2);
 
-        let actual_ratio =
-            current.qubit_growth_ratio(previous);
+        let actual_ratio = current.qubit_growth_ratio(previous);
 
         /*
          * Exact integer counts are tested elsewhere. This ratio check catches
          * future implementations that accidentally become linear, cubic, or
          * otherwise structurally incorrect.
          */
-        let relative_error =
-            (actual_ratio - expected_ratio)
-                .abs()
-                / expected_ratio;
+        let relative_error = (actual_ratio - expected_ratio).abs() / expected_ratio;
 
         assert!(
             relative_error < 1e-12,
-            "unexpected qubit scaling: d={} ratio={} expected={}",
-            distance,
-            actual_ratio,
-            expected_ratio
+            "unexpected qubit scaling: d={distance} ratio={actual_ratio} expected={expected_ratio}"
         );
 
         previous = current;
@@ -1274,24 +1001,14 @@ fn qubit_growth_matches_square_law() {
 
 #[test]
 fn stabilizer_growth_tracks_qubit_growth() {
-    let mut previous =
-        measure(3);
+    let mut previous = measure(3);
 
-    for &distance in
-        &[5usize, 7, 9, 11, 13, 15]
-    {
-        let current =
-            measure(distance);
+    for &distance in &[5usize, 7, 9, 11, 13, 15] {
+        let current = measure(distance);
 
-        let ratio =
-            current.stabilizer_growth_ratio(
-                previous
-            );
+        let ratio = current.stabilizer_growth_ratio(previous);
 
-        assert!(
-            ratio > 1.0,
-            "stabilizer count must grow with distance"
-        );
+        assert!(ratio > 1.0, "stabilizer count must grow with distance");
 
         previous = current;
     }
@@ -1303,54 +1020,31 @@ fn stabilizer_growth_tracks_qubit_growth() {
 
 #[test]
 fn scaling_measurements_are_recordable_without_unbounded_storage() {
-    let mut measurements =
-        Vec::with_capacity(
-            MAX_BENCHMARK_SAMPLES
-        );
+    let mut measurements = Vec::with_capacity(MAX_BENCHMARK_SAMPLES);
 
-    for &distance in
-        CI_DISTANCES.iter()
-    {
-        if measurements.len()
-            >= MAX_BENCHMARK_SAMPLES
-        {
+    for &distance in CI_DISTANCES {
+        if measurements.len() >= MAX_BENCHMARK_SAMPLES {
             break;
         }
 
-        measurements.push(
-            measure(distance)
-        );
+        measurements.push(measure(distance));
     }
 
-    assert!(
-        !measurements.is_empty()
-    );
+    assert!(!measurements.is_empty());
 
     /*
      * We deliberately retain only one compact measurement per distance.
      * Production benchmarking must not accumulate complete syndrome histories
      * merely to measure scaling.
      */
-    assert!(
-        measurements.len()
-            <= MAX_BENCHMARK_SAMPLES
-    );
+    assert!(measurements.len() <= MAX_BENCHMARK_SAMPLES);
 
     for measurement in measurements {
-        assert!(
-            measurement.construction_time
-                <= CI_CONSTRUCTION_TIMEOUT
-        );
+        assert!(measurement.construction_time <= CI_CONSTRUCTION_TIMEOUT);
 
-        assert_eq!(
-            measurement.qubits,
-            measurement.expected_qubits()
-        );
+        assert_eq!(measurement.qubits, measurement.expected_qubits());
 
-        assert_eq!(
-            measurement.stabilizers,
-            measurement.expected_stabilizers()
-        );
+        assert_eq!(measurement.stabilizers, measurement.expected_stabilizers());
     }
 }
 
@@ -1361,27 +1055,15 @@ fn scaling_measurements_are_recordable_without_unbounded_storage() {
 #[test]
 #[ignore = "extended scalability benchmark"]
 fn extended_surface_code_scalability() {
-    for &distance in
-        EXTENDED_DISTANCES
-    {
-        let started =
-            Instant::now();
+    for &distance in EXTENDED_DISTANCES {
+        let started = Instant::now();
 
-        let code =
-            SurfaceCode::new(distance)
-                .unwrap_or_else(|error| {
-                    panic!(
-                        "distance {distance} failed: {error:?}"
-                    )
-                });
+        let code = SurfaceCode::new(distance)
+            .unwrap_or_else(|error| panic!("distance {distance} failed: {error:?}"));
 
-        let elapsed =
-            started.elapsed();
+        let elapsed = started.elapsed();
 
-        assert_surface_code_shape(
-            &code,
-            distance
-        );
+        assert_surface_code_shape(&code, distance);
 
         eprintln!(
             "QEC_SCALE distance={} qubits={} stabilizers={} construction_ms={}",
@@ -1396,75 +1078,28 @@ fn extended_surface_code_scalability() {
 #[test]
 #[ignore = "extended resource scaling benchmark"]
 fn extended_resource_accounting_scalability() {
-    for &distance in
-        EXTENDED_DISTANCES
-    {
-        let workload =
-            workload_for_distance(distance);
+    for &distance in EXTENDED_DISTANCES {
+        let workload = workload_for_distance(distance);
 
-        let usage =
-            BackendResourceUsage {
-                allocated_memory_bytes:
-                    workload.memory_bytes,
-                peak_memory_bytes:
-                    workload.memory_bytes,
-                cpu_time: Duration::from_millis(1),
-                wall_time: Duration::from_millis(1),
-                qubits: workload.qubits,
-                stabilizers:
-                    workload.stabilizers,
-                syndrome_events:
-                    workload.syndrome_events,
-                graph_nodes:
-                    workload.graph_nodes,
-                graph_edges:
-                    workload.graph_edges,
-                rounds:
-                    workload.rounds,
-                decoder_iterations:
-                    workload.syndrome_events,
-                parallel_workers:
-                    workload.parallelism,
-                shots:
-                    workload.shots,
-            };
+        let limits = BackendResourceLimits {
+            max_qubits: Some(workload.qubits),
+            max_stabilizers: Some(workload.stabilizers),
+            max_syndrome_events: Some(workload.syndrome_events),
+            max_graph_nodes: Some(workload.graph_nodes),
+            max_graph_edges: Some(workload.graph_edges),
+            max_rounds: Some(workload.rounds),
+            max_parallelism: Some(workload.parallelism),
+            max_memory_bytes: Some(workload.memory_bytes),
+            max_shots: Some(workload.shots),
+            max_checkpoint_bytes: None,
+        };
 
-        let limits =
-            BackendResourceLimits {
-                max_qubits:
-                    Some(workload.qubits),
-                max_stabilizers:
-                    Some(workload.stabilizers),
-                max_syndrome_events:
-                    Some(workload.syndrome_events),
-                max_graph_nodes:
-                    Some(workload.graph_nodes),
-                max_graph_edges:
-                    Some(workload.graph_edges),
-                max_rounds:
-                    Some(workload.rounds),
-                max_parallelism:
-                    Some(workload.parallelism),
-                max_memory_bytes:
-                    Some(workload.memory_bytes),
-                max_wall_time:
-                    Some(Duration::from_secs(60)),
-                max_cpu_time:
-                    Some(Duration::from_secs(60)),
-                max_shots:
-                    Some(workload.shots),
-                max_checkpoint_bytes:
-                    None,
-            };
-
-        usage
-            .validate_against(&limits)
-            .unwrap_or_else(|error| {
-                panic!(
-                    "resource accounting failed at distance {distance}: \
+        limits.validate_workload(&workload).unwrap_or_else(|error| {
+            panic!(
+                "resource accounting failed at distance {distance}: \
                      {error:?}"
-                )
-            });
+            )
+        });
 
         eprintln!(
             "QEC_RESOURCE distance={} qubits={} stabilizers={} \
@@ -1485,33 +1120,20 @@ fn extended_resource_accounting_scalability() {
 #[test]
 #[ignore = "extended QPU contract benchmark"]
 fn extended_qpu_scalability_contract() {
-    for &distance in
-        &[3usize, 5, 7, 9, 11, 13, 15]
-    {
-        let qubits =
-            expected_qubits(distance);
+    for &distance in &[3usize, 5, 7, 9, 11, 13, 15] {
+        let qubits = expected_qubits(distance);
 
-        let qpu =
-            test_qpu_info(qubits);
+        let qpu = test_qpu_info(qubits);
 
-        qpu.validate()
-            .expect("synthetic QPU must remain valid");
+        qpu.validate().expect("synthetic QPU must remain valid");
 
-        let workload =
-            qpu_workload_for_distance(distance);
+        let workload = qpu_workload_for_distance(distance);
 
-        assert!(
-            workload.requires_qpu
-        );
+        assert!(workload.requires_qpu);
 
-        assert!(
-            workload.requires_calibration
-        );
+        assert!(workload.requires_calibration);
 
-        assert!(
-            qpu.available_qubits
-                >= workload.qubits
-        );
+        assert!(qpu.available_qubits >= workload.qubits);
 
         eprintln!(
             "QPU_QEC_SCALE distance={} logical_qubits={} \
@@ -1521,7 +1143,7 @@ fn extended_qpu_scalability_contract() {
             workload.qubits,
             qpu.available_qubits,
             qpu.topology.edges.len(),
-            qpu.calibration_version
+            qpu.calibration_version()
         );
     }
 }
@@ -1532,24 +1154,16 @@ fn extended_qpu_scalability_contract() {
 
 #[test]
 fn qpu_topology_does_not_require_all_to_all_connectivity() {
-    let qubits =
-        expected_qubits(15);
+    let qubits = expected_qubits(15);
 
-    let qpu =
-        test_qpu_info(qubits);
+    let qpu = test_qpu_info(qubits);
 
-    let dense_edges =
-        qubits
-            .checked_mul(
-                qubits.saturating_sub(1)
-            )
-            .expect(
-                "dense edge calculation overflowed"
-            )
-            / 2;
+    let dense_edges = qubits
+        .checked_mul(qubits.saturating_sub(1))
+        .expect("dense edge calculation overflowed")
+        / 2;
 
-    let sparse_edges =
-        qpu.topology.edges.len();
+    let sparse_edges = qpu.topology.edges.len();
 
     assert!(
         sparse_edges < dense_edges,
@@ -1563,44 +1177,22 @@ fn qpu_topology_does_not_require_all_to_all_connectivity() {
 
 #[test]
 fn resource_estimates_are_monotonic() {
-    let mut previous =
-        workload_for_distance(3);
+    let mut previous = workload_for_distance(3);
 
-    for &distance in
-        &[5usize, 7, 9, 11, 13, 15]
-    {
-        let current =
-            workload_for_distance(distance);
+    for &distance in &[5usize, 7, 9, 11, 13, 15] {
+        let current = workload_for_distance(distance);
 
-        assert!(
-            current.qubits
-                > previous.qubits
-        );
+        assert!(current.qubits > previous.qubits);
 
-        assert!(
-            current.stabilizers
-                > previous.stabilizers
-        );
+        assert!(current.stabilizers > previous.stabilizers);
 
-        assert!(
-            current.syndrome_events
-                > previous.syndrome_events
-        );
+        assert!(current.syndrome_events > previous.syndrome_events);
 
-        assert!(
-            current.graph_nodes
-                > previous.graph_nodes
-        );
+        assert!(current.graph_nodes > previous.graph_nodes);
 
-        assert!(
-            current.graph_edges
-                > previous.graph_edges
-        );
+        assert!(current.graph_edges > previous.graph_edges);
 
-        assert!(
-            current.memory_bytes
-                > previous.memory_bytes
-        );
+        assert!(current.memory_bytes > previous.memory_bytes);
 
         previous = current;
     }
@@ -1617,8 +1209,7 @@ fn production_scalability_contract_is_explicit() {
      * executable assertions rather than relying on a comment alone.
      */
 
-    let workload =
-        workload_for_distance(15);
+    let workload = workload_for_distance(15);
 
     assert!(workload.streaming);
     assert!(workload.partitionable);
@@ -1626,31 +1217,15 @@ fn production_scalability_contract_is_explicit() {
     assert!(workload.cancellable);
     assert!(workload.requires_determinism);
 
-    let config =
-        BackendConfig {
-            determinism:
-                DeterminismPolicy::Strict,
-            limits:
-                BackendResourceLimits::unlimited(),
-            max_retries: 0,
-            allow_degraded: false,
-            allow_fallback: false,
-            require_explicit_qpu_capability:
-                true,
-        };
+    workload
+        .validate()
+        .expect("production QEC workload must be well formed");
 
-    let request =
-        BackendExecutionRequest::new(
-            workload,
-            config,
-        )
-        .expect(
-            "production QEC workload must form a valid request"
-        );
+    software_capabilities()
+        .validate_workload(&workload, DeterminismPolicy::Strict)
+        .expect("a deterministic software backend must accept it");
 
-    assert!(
-        request
-            .config
-            .require_explicit_qpu_capability
-    );
+    BackendResourceLimits::unlimited()
+        .validate_workload(&workload)
+        .expect("no numerical limit applies under the unlimited policy");
 }

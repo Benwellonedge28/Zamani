@@ -93,35 +93,22 @@ pub type QecResult<T> = Result<T, QecError>;
 #[derive(Debug, Clone, PartialEq)]
 pub enum QecError {
     /// Generic malformed or invalid caller input.
-    InvalidInput {
-        message: String,
-    },
+    InvalidInput { message: String },
 
     /// Invalid surface-code or QEC topology.
-    InvalidTopology {
-        message: String,
-    },
+    InvalidTopology { message: String },
 
     /// Invalid stabilizer definition or algebraic state.
-    InvalidStabilizer {
-        message: String,
-    },
+    InvalidStabilizer { message: String },
 
     /// Invalid syndrome or detection-event data.
-    InvalidSyndrome {
-        message: String,
-    },
+    InvalidSyndrome { message: String },
 
     /// Invalid decoding graph.
-    InvalidGraph {
-        message: String,
-    },
+    InvalidGraph { message: String },
 
     /// Probability outside the valid mathematical domain.
-    InvalidProbability {
-        probability: f64,
-        message: String,
-    },
+    InvalidProbability { probability: f64, message: String },
 
     /// A configured non-memory resource limit was exceeded.
     ResourceLimitExceeded {
@@ -148,9 +135,7 @@ pub enum QecError {
     },
 
     /// Cooperative cancellation was requested.
-    CancellationRequested {
-        message: String,
-    },
+    CancellationRequested { message: String },
 
     /// A required capability was not granted.
     CapabilityDenied {
@@ -172,10 +157,7 @@ pub enum QecError {
     },
 
     /// A requested feature or configuration is unsupported.
-    UnsupportedConfiguration {
-        feature: String,
-        message: String,
-    },
+    UnsupportedConfiguration { feature: String, message: String },
 
     /// A version/schema compatibility check failed.
     VersionMismatch {
@@ -186,25 +168,16 @@ pub enum QecError {
     },
 
     /// A checkpoint was structurally invalid.
-    CheckpointInvalid {
-        message: String,
-    },
+    CheckpointInvalid { message: String },
 
     /// A checkpoint failed integrity validation.
-    CheckpointCorrupt {
-        message: String,
-    },
+    CheckpointCorrupt { message: String },
 
     /// A cache entry failed validation.
-    CacheInvalid {
-        message: String,
-    },
+    CacheInvalid { message: String },
 
     /// A classical backend failed.
-    BackendFailure {
-        backend: String,
-        message: String,
-    },
+    BackendFailure { backend: String, message: String },
 
     /// A QPU operation failed.
     QpuFailure {
@@ -216,10 +189,7 @@ pub enum QecError {
     /// An internal invariant was violated.
     ///
     /// This represents a software defect, not normal malformed input.
-    InternalInvariantViolation {
-        invariant: String,
-        message: String,
-    },
+    InternalInvariantViolation { invariant: String, message: String },
 }
 
 // ============================================================================
@@ -260,6 +230,7 @@ pub enum ResourceKind {
 
 impl ResourceKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CodeDistance => "code_distance",
@@ -303,7 +274,7 @@ impl fmt::Display for ResourceKind {
 /// Decoder responsible for a decoding failure.
 ///
 /// This is descriptive classification, not decoder authorization.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DecoderKind {
     SurfaceCode,
     Mwpm,
@@ -319,6 +290,7 @@ pub enum DecoderKind {
 
 impl DecoderKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SurfaceCode => "surface_code",
@@ -377,6 +349,7 @@ pub enum NumericalOperation {
 
 impl NumericalOperation {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ProbabilityValidation => "probability_validation",
@@ -446,6 +419,7 @@ pub enum QecErrorKind {
 
 impl QecErrorKind {
     /// Stable machine-readable category.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidInput => "invalid_input",
@@ -507,6 +481,7 @@ pub enum QecErrorSeverity {
 
 impl QecErrorSeverity {
     /// Stable machine-readable severity.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Input => "input",
@@ -566,10 +541,7 @@ impl QecError {
     }
 
     /// Creates an invalid-probability error.
-    pub fn invalid_probability(
-        probability: f64,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_probability(probability: f64, message: impl Into<String>) -> Self {
         Self::InvalidProbability {
             probability,
             message: message.into(),
@@ -609,11 +581,7 @@ impl QecError {
     }
 
     /// Creates a time-limit failure.
-    pub fn time_limit(
-        elapsed_nanos: u64,
-        limit_nanos: u64,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn time_limit(elapsed_nanos: u64, limit_nanos: u64, message: impl Into<String>) -> Self {
         Self::TimeLimitExceeded {
             elapsed_nanos,
             limit_nanos,
@@ -642,10 +610,7 @@ impl QecError {
     }
 
     /// Creates a decoder failure.
-    pub fn decoder_failure(
-        decoder: DecoderKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn decoder_failure(decoder: DecoderKind, message: impl Into<String>) -> Self {
         Self::DecoderFailure {
             decoder,
             message: message.into(),
@@ -653,10 +618,7 @@ impl QecError {
     }
 
     /// Creates a numerical failure.
-    pub fn numerical_failure(
-        operation: NumericalOperation,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn numerical_failure(operation: NumericalOperation, message: impl Into<String>) -> Self {
         Self::NumericalFailure {
             operation,
             message: message.into(),
@@ -664,10 +626,7 @@ impl QecError {
     }
 
     /// Creates an unsupported-configuration failure.
-    pub fn unsupported(
-        feature: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported(feature: impl Into<String>, message: impl Into<String>) -> Self {
         Self::UnsupportedConfiguration {
             feature: feature.into(),
             message: message.into(),
@@ -711,10 +670,7 @@ impl QecError {
     }
 
     /// Creates a classical backend failure.
-    pub fn backend_failure(
-        backend: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn backend_failure(backend: impl Into<String>, message: impl Into<String>) -> Self {
         Self::BackendFailure {
             backend: backend.into(),
             message: message.into(),
@@ -735,10 +691,7 @@ impl QecError {
     }
 
     /// Creates an internal invariant failure.
-    pub fn invariant(
-        invariant: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invariant(invariant: impl Into<String>, message: impl Into<String>) -> Self {
         Self::InternalInvariantViolation {
             invariant: invariant.into(),
             message: message.into(),
@@ -749,7 +702,48 @@ impl QecError {
     // Classification
     // ========================================================================
 
+    /// Returns whether the error describes bad input from the caller:
+    /// an invalid object, topology, stabilizer, syndrome, graph or
+    /// probability.
+    #[must_use]
+    pub const fn is_input_error(&self) -> bool {
+        matches!(
+            self.kind(),
+            QecErrorKind::InvalidInput
+                | QecErrorKind::InvalidTopology
+                | QecErrorKind::InvalidStabilizer
+                | QecErrorKind::InvalidSyndrome
+                | QecErrorKind::InvalidGraph
+                | QecErrorKind::InvalidProbability
+        )
+    }
+
+    /// Returns whether the error is a resource, memory or time limit.
+    #[must_use]
+    pub const fn is_resource_error(&self) -> bool {
+        matches!(
+            self.kind(),
+            QecErrorKind::ResourceLimitExceeded
+                | QecErrorKind::MemoryLimitExceeded
+                | QecErrorKind::TimeLimitExceeded
+        )
+    }
+
+    /// Returns whether the operation was cancelled by request.
+    #[must_use]
+    pub const fn is_cancellation(&self) -> bool {
+        matches!(self.kind(), QecErrorKind::CancellationRequested)
+    }
+
+    /// Returns whether an internal invariant was violated: a bug, not the
+    /// caller's fault.
+    #[must_use]
+    pub const fn is_internal(&self) -> bool {
+        matches!(self.kind(), QecErrorKind::InternalInvariantViolation)
+    }
+
     /// Returns the stable high-level error category.
+    #[must_use]
     pub const fn kind(&self) -> QecErrorKind {
         match self {
             Self::InvalidInput { .. } => QecErrorKind::InvalidInput,
@@ -758,40 +752,32 @@ impl QecError {
             Self::InvalidSyndrome { .. } => QecErrorKind::InvalidSyndrome,
             Self::InvalidGraph { .. } => QecErrorKind::InvalidGraph,
             Self::InvalidProbability { .. } => QecErrorKind::InvalidProbability,
-            Self::ResourceLimitExceeded { .. } => {
-                QecErrorKind::ResourceLimitExceeded
-            }
-            Self::MemoryLimitExceeded { .. } => {
-                QecErrorKind::MemoryLimitExceeded
-            }
+            Self::ResourceLimitExceeded { .. } => QecErrorKind::ResourceLimitExceeded,
+            Self::MemoryLimitExceeded { .. } => QecErrorKind::MemoryLimitExceeded,
             Self::TimeLimitExceeded { .. } => QecErrorKind::TimeLimitExceeded,
-            Self::CancellationRequested { .. } => {
-                QecErrorKind::CancellationRequested
-            }
+            Self::CancellationRequested { .. } => QecErrorKind::CancellationRequested,
             Self::CapabilityDenied { .. } => QecErrorKind::CapabilityDenied,
             Self::DecoderFailure { .. } => QecErrorKind::DecoderFailure,
             Self::NumericalFailure { .. } => QecErrorKind::NumericalFailure,
-            Self::UnsupportedConfiguration { .. } => {
-                QecErrorKind::UnsupportedConfiguration
-            }
+            Self::UnsupportedConfiguration { .. } => QecErrorKind::UnsupportedConfiguration,
             Self::VersionMismatch { .. } => QecErrorKind::VersionMismatch,
             Self::CheckpointInvalid { .. } => QecErrorKind::CheckpointInvalid,
             Self::CheckpointCorrupt { .. } => QecErrorKind::CheckpointCorrupt,
             Self::CacheInvalid { .. } => QecErrorKind::CacheInvalid,
             Self::BackendFailure { .. } => QecErrorKind::BackendFailure,
             Self::QpuFailure { .. } => QecErrorKind::QpuFailure,
-            Self::InternalInvariantViolation { .. } => {
-                QecErrorKind::InternalInvariantViolation
-            }
+            Self::InternalInvariantViolation { .. } => QecErrorKind::InternalInvariantViolation,
         }
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> &'static str {
         self.kind().as_str()
     }
 
     /// Returns the operational severity.
+    #[must_use]
     pub const fn severity(&self) -> QecErrorSeverity {
         match self {
             Self::InvalidInput { .. }
@@ -805,16 +791,13 @@ impl QecError {
             | Self::MemoryLimitExceeded { .. }
             | Self::TimeLimitExceeded { .. } => QecErrorSeverity::Resource,
 
-            Self::CancellationRequested { .. } => {
-                QecErrorSeverity::Cancellation
+            Self::CancellationRequested { .. } => QecErrorSeverity::Cancellation,
+
+            Self::UnsupportedConfiguration { .. } | Self::VersionMismatch { .. } => {
+                QecErrorSeverity::Configuration
             }
 
-            Self::UnsupportedConfiguration { .. }
-            | Self::VersionMismatch { .. } => QecErrorSeverity::Configuration,
-
-            Self::InternalInvariantViolation { .. } => {
-                QecErrorSeverity::Internal
-            }
+            Self::InternalInvariantViolation { .. } => QecErrorSeverity::Internal,
 
             Self::CapabilityDenied { .. }
             | Self::DecoderFailure { .. }
@@ -828,6 +811,7 @@ impl QecError {
     }
 
     /// Returns the decoder involved in the error, when applicable.
+    #[must_use]
     pub const fn decoder(&self) -> Option<DecoderKind> {
         match self {
             Self::DecoderFailure { decoder, .. } => Some(*decoder),
@@ -836,6 +820,7 @@ impl QecError {
     }
 
     /// Returns the resource involved in the error, when applicable.
+    #[must_use]
     pub const fn resource(&self) -> Option<ResourceKind> {
         match self {
             Self::ResourceLimitExceeded { resource, .. } => Some(*resource),
@@ -846,6 +831,7 @@ impl QecError {
     }
 
     /// Returns the numerical operation involved in the error, when applicable.
+    #[must_use]
     pub const fn numerical_operation(&self) -> Option<NumericalOperation> {
         match self {
             Self::NumericalFailure { operation, .. } => Some(*operation),
@@ -854,6 +840,7 @@ impl QecError {
     }
 
     /// Returns whether this failure is caused by resource exhaustion.
+    #[must_use]
     pub const fn is_resource_failure(&self) -> bool {
         matches!(
             self,
@@ -864,11 +851,13 @@ impl QecError {
     }
 
     /// Returns whether this failure is cancellation.
+    #[must_use]
     pub const fn is_cancelled(&self) -> bool {
         matches!(self, Self::CancellationRequested { .. })
     }
 
     /// Returns whether this failure indicates invalid caller input.
+    #[must_use]
     pub const fn is_input_failure(&self) -> bool {
         matches!(
             self,
@@ -882,11 +871,17 @@ impl QecError {
     }
 
     /// Returns whether this failure indicates an internal programming defect.
+    #[must_use]
     pub const fn is_internal_failure(&self) -> bool {
         matches!(self, Self::InternalInvariantViolation { .. })
     }
 
     /// Returns the primary diagnostic message.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn message(&self) -> &str {
         match self {
             Self::InvalidInput { message }
@@ -926,6 +921,7 @@ impl QecError {
     }
 
     /// Returns the capability name for a capability failure.
+    #[must_use]
     pub fn capability(&self) -> Option<&str> {
         match self {
             Self::CapabilityDenied { capability, .. } => Some(capability),
@@ -934,24 +930,29 @@ impl QecError {
     }
 
     /// Returns the operation for a capability or QPU failure.
+    #[must_use]
     pub fn operation(&self) -> Option<&str> {
         match self {
-            Self::CapabilityDenied { operation, .. }
-            | Self::QpuFailure { operation, .. } => Some(operation),
+            Self::CapabilityDenied { operation, .. } | Self::QpuFailure { operation, .. } => {
+                Some(operation)
+            }
             _ => None,
         }
     }
 
     /// Returns the backend name for a backend/QPU failure.
+    #[must_use]
     pub fn backend(&self) -> Option<&str> {
         match self {
-            Self::BackendFailure { backend, .. }
-            | Self::QpuFailure { backend, .. } => Some(backend),
+            Self::BackendFailure { backend, .. } | Self::QpuFailure { backend, .. } => {
+                Some(backend)
+            }
             _ => None,
         }
     }
 
     /// Returns the expected version for a version mismatch.
+    #[must_use]
     pub fn expected_version(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { expected, .. } => Some(expected),
@@ -960,6 +961,7 @@ impl QecError {
     }
 
     /// Returns the actual version for a version mismatch.
+    #[must_use]
     pub fn actual_version(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { actual, .. } => Some(actual),
@@ -968,6 +970,7 @@ impl QecError {
     }
 
     /// Returns the component for a version mismatch.
+    #[must_use]
     pub fn component(&self) -> Option<&str> {
         match self {
             Self::VersionMismatch { component, .. } => Some(component),
@@ -976,6 +979,7 @@ impl QecError {
     }
 
     /// Returns the requested resource amount for resource failures.
+    #[must_use]
     pub fn requested_resource(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { requested, .. } => Some(*requested),
@@ -987,29 +991,28 @@ impl QecError {
     }
 
     /// Returns the current resource usage for resource failures.
+    #[must_use]
     pub fn current_resource(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { current, .. } => Some(*current),
-            Self::MemoryLimitExceeded { current_bytes, .. } => {
-                Some(u128::from(*current_bytes))
-            }
+            Self::MemoryLimitExceeded { current_bytes, .. } => Some(u128::from(*current_bytes)),
             _ => None,
         }
     }
 
     /// Returns the configured resource limit for resource failures.
+    #[must_use]
     pub fn resource_limit_value(&self) -> Option<u128> {
         match self {
             Self::ResourceLimitExceeded { limit, .. } => Some(*limit),
-            Self::MemoryLimitExceeded { limit_bytes, .. } => {
-                Some(u128::from(*limit_bytes))
-            }
+            Self::MemoryLimitExceeded { limit_bytes, .. } => Some(u128::from(*limit_bytes)),
             _ => None,
         }
     }
 
     /// Returns the elapsed duration for a time-limit failure.
-    pub fn elapsed(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn elapsed(&self) -> Option<Duration> {
         match self {
             Self::TimeLimitExceeded { elapsed_nanos, .. } => {
                 Some(Duration::from_nanos(*elapsed_nanos))
@@ -1019,11 +1022,10 @@ impl QecError {
     }
 
     /// Returns the configured time limit for a time-limit failure.
-    pub fn time_limit_duration(&self) -> Option<Duration> {
+    #[must_use]
+    pub const fn time_limit_duration(&self) -> Option<Duration> {
         match self {
-            Self::TimeLimitExceeded { limit_nanos, .. } => {
-                Some(Duration::from_nanos(*limit_nanos))
-            }
+            Self::TimeLimitExceeded { limit_nanos, .. } => Some(Duration::from_nanos(*limit_nanos)),
             _ => None,
         }
     }
@@ -1034,6 +1036,14 @@ impl QecError {
 // ============================================================================
 
 impl fmt::Display for QecError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput { message } => {
@@ -1130,34 +1140,15 @@ impl fmt::Display for QecError {
             ),
 
             Self::DecoderFailure { decoder, message } => {
-                write!(
-                    f,
-                    "[{}] decoder={}: {}",
-                    self.code(),
-                    decoder,
-                    message
-                )
+                write!(f, "[{}] decoder={}: {}", self.code(), decoder, message)
             }
 
-            Self::NumericalFailure {
-                operation,
-                message,
-            } => write!(
-                f,
-                "[{}] operation={}: {}",
-                self.code(),
-                operation,
-                message
-            ),
+            Self::NumericalFailure { operation, message } => {
+                write!(f, "[{}] operation={}: {}", self.code(), operation, message)
+            }
 
             Self::UnsupportedConfiguration { feature, message } => {
-                write!(
-                    f,
-                    "[{}] feature={}: {}",
-                    self.code(),
-                    feature,
-                    message
-                )
+                write!(f, "[{}] feature={}: {}", self.code(), feature, message)
             }
 
             Self::VersionMismatch {
@@ -1188,13 +1179,7 @@ impl fmt::Display for QecError {
             }
 
             Self::BackendFailure { backend, message } => {
-                write!(
-                    f,
-                    "[{}] backend={}: {}",
-                    self.code(),
-                    backend,
-                    message
-                )
+                write!(f, "[{}] backend={}: {}", self.code(), backend, message)
             }
 
             Self::QpuFailure {
@@ -1210,16 +1195,9 @@ impl fmt::Display for QecError {
                 message
             ),
 
-            Self::InternalInvariantViolation {
-                invariant,
-                message,
-            } => write!(
-                f,
-                "[{}] invariant={}: {}",
-                self.code(),
-                invariant,
-                message
-            ),
+            Self::InternalInvariantViolation { invariant, message } => {
+                write!(f, "[{}] invariant={}: {}", self.code(), invariant, message)
+            }
         }
     }
 }
@@ -1235,74 +1213,51 @@ impl Error for QecError {}
 ///
 /// `arithmetic.rs` intentionally remains independent from `errors.rs`.
 /// This conversion belongs here, at the integration boundary.
-impl From<crate::quantum::error_correction::arithmetic::ArithmeticError>
-    for QecError
-{
-    fn from(
-        error: crate::quantum::error_correction::arithmetic::ArithmeticError,
-    ) -> Self {
+impl From<crate::quantum::error_correction::arithmetic::ArithmeticError> for QecError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    fn from(error: crate::quantum::error_correction::arithmetic::ArithmeticError) -> Self {
         use crate::quantum::error_correction::arithmetic::ArithmeticError;
 
         let operation = match error {
             ArithmeticError::IntegerOverflow
             | ArithmeticError::IntegerUnderflow
-            | ArithmeticError::IntegerMultiplicationOverflow => {
-                NumericalOperation::Addition
-            }
+            | ArithmeticError::IntegerMultiplicationOverflow => NumericalOperation::Addition,
 
-            ArithmeticError::DivisionByZero
-            | ArithmeticError::InvalidDenominator => {
+            ArithmeticError::DivisionByZero | ArithmeticError::InvalidDenominator => {
                 NumericalOperation::Division
             }
 
-            ArithmeticError::AbsoluteValueOverflow => {
-                NumericalOperation::IntegerConversion
-            }
+            ArithmeticError::AbsoluteValueOverflow => NumericalOperation::IntegerConversion,
 
             ArithmeticError::NaN
             | ArithmeticError::Infinite
             | ArithmeticError::NonFinite
-            | ArithmeticError::NumericalOverflow => {
-                NumericalOperation::FloatingPointConversion
-            }
+            | ArithmeticError::NumericalOverflow => NumericalOperation::FloatingPointConversion,
 
-            ArithmeticError::InvalidProbability
-            | ArithmeticError::NegativeProbability => {
+            ArithmeticError::InvalidProbability | ArithmeticError::NegativeProbability => {
                 NumericalOperation::ProbabilityValidation
             }
 
-            ArithmeticError::LogarithmOfZero
-            | ArithmeticError::LogarithmOfNegative => {
+            ArithmeticError::LogarithmOfZero | ArithmeticError::LogarithmOfNegative => {
                 NumericalOperation::LogProbability
             }
 
-            ArithmeticError::NegativeWeight => {
-                NumericalOperation::WeightCalculation
-            }
+            ArithmeticError::NegativeWeight => NumericalOperation::WeightCalculation,
 
-            ArithmeticError::InvalidDistance => {
-                NumericalOperation::DistanceCalculation
-            }
+            ArithmeticError::InvalidDistance => NumericalOperation::DistanceCalculation,
 
-            ArithmeticError::LimitExceeded => {
-                NumericalOperation::MemorySizeCalculation
-            }
+            ArithmeticError::LimitExceeded => NumericalOperation::MemorySizeCalculation,
 
-            ArithmeticError::ConversionOverflow => {
-                NumericalOperation::IntegerConversion
-            }
+            ArithmeticError::ConversionOverflow => NumericalOperation::IntegerConversion,
 
-            ArithmeticError::ExponentiationOverflow => {
-                NumericalOperation::Exponentiation
-            }
+            ArithmeticError::ExponentiationOverflow => NumericalOperation::Exponentiation,
 
-            ArithmeticError::CombinationOverflow => {
-                NumericalOperation::Combination
-            }
+            ArithmeticError::CombinationOverflow => NumericalOperation::Combination,
 
-            ArithmeticError::InvalidOperation => {
-                NumericalOperation::Custom
-            }
+            ArithmeticError::InvalidOperation => NumericalOperation::Custom,
         };
 
         Self::numerical_failure(operation, error.to_string())
@@ -1315,10 +1270,7 @@ impl From<crate::quantum::error_correction::arithmetic::ArithmeticError>
 
 impl From<std::num::TryFromIntError> for QecError {
     fn from(error: std::num::TryFromIntError) -> Self {
-        Self::numerical_failure(
-            NumericalOperation::IntegerConversion,
-            error.to_string(),
-        )
+        Self::numerical_failure(NumericalOperation::IntegerConversion, error.to_string())
     }
 }
 
@@ -1376,14 +1328,10 @@ mod tests {
 
     #[test]
     fn memory_errors_are_resource_failures() {
-        let error =
-            QecError::memory_limit(2048, 4096, 4096, "memory denied");
+        let error = QecError::memory_limit(2048, 4096, 4096, "memory denied");
 
         assert!(error.is_resource_failure());
-        assert_eq!(
-            error.resource(),
-            Some(ResourceKind::MemoryBytes)
-        );
+        assert_eq!(error.resource(), Some(ResourceKind::MemoryBytes));
         assert_eq!(error.requested_resource(), Some(2048));
     }
 
@@ -1392,74 +1340,44 @@ mod tests {
         let error = QecError::cancelled("deadline reached");
 
         assert!(error.is_cancelled());
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::CancellationRequested
-        );
-        assert_eq!(
-            error.severity(),
-            QecErrorSeverity::Cancellation
-        );
+        assert_eq!(error.kind(), QecErrorKind::CancellationRequested);
+        assert_eq!(error.severity(), QecErrorSeverity::Cancellation);
     }
 
     #[test]
     fn decoder_metadata_is_available() {
-        let error =
-            QecError::decoder_failure(DecoderKind::Mwpm, "matching failed");
+        let error = QecError::decoder_failure(DecoderKind::Mwpm, "matching failed");
 
         assert_eq!(error.decoder(), Some(DecoderKind::Mwpm));
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::DecoderFailure
-        );
+        assert_eq!(error.kind(), QecErrorKind::DecoderFailure);
     }
 
     #[test]
     fn numerical_metadata_is_available() {
-        let error = QecError::numerical_failure(
-            NumericalOperation::Combination,
-            "overflow",
-        );
+        let error = QecError::numerical_failure(NumericalOperation::Combination, "overflow");
 
         assert_eq!(
             error.numerical_operation(),
             Some(NumericalOperation::Combination)
         );
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::NumericalFailure
-        );
+        assert_eq!(error.kind(), QecErrorKind::NumericalFailure);
     }
 
     #[test]
     fn capability_failure_is_explicit() {
-        let error = QecError::capability_denied(
-            "qpu_submit",
-            "submit_circuit",
-            "capability not granted",
-        );
+        let error =
+            QecError::capability_denied("qpu_submit", "submit_circuit", "capability not granted");
 
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::CapabilityDenied
-        );
+        assert_eq!(error.kind(), QecErrorKind::CapabilityDenied);
         assert_eq!(error.capability(), Some("qpu_submit"));
         assert_eq!(error.operation(), Some("submit_circuit"));
     }
 
     #[test]
     fn version_mismatch_exposes_versions() {
-        let error = QecError::version_mismatch(
-            "checkpoint",
-            "2.1",
-            "1.0",
-            "schema mismatch",
-        );
+        let error = QecError::version_mismatch("checkpoint", "2.1", "1.0", "schema mismatch");
 
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::VersionMismatch
-        );
+        assert_eq!(error.kind(), QecErrorKind::VersionMismatch);
         assert_eq!(error.component(), Some("checkpoint"));
         assert_eq!(error.expected_version(), Some("2.1"));
         assert_eq!(error.actual_version(), Some("1.0"));
@@ -1467,11 +1385,7 @@ mod tests {
 
     #[test]
     fn qpu_failure_does_not_expose_credentials() {
-        let error = QecError::qpu_failure(
-            "backend-a",
-            "submit",
-            "submission rejected",
-        );
+        let error = QecError::qpu_failure("backend-a", "submit", "submission rejected");
 
         let rendered = error.to_string();
 
@@ -1485,14 +1399,10 @@ mod tests {
 
     #[test]
     fn internal_invariant_is_classified_as_internal() {
-        let error =
-            QecError::invariant("decoder state", "unreachable state");
+        let error = QecError::invariant("decoder state", "unreachable state");
 
         assert!(error.is_internal_failure());
-        assert_eq!(
-            error.severity(),
-            QecErrorSeverity::Internal
-        );
+        assert_eq!(error.severity(), QecErrorSeverity::Internal);
     }
 
     #[test]
@@ -1501,10 +1411,7 @@ mod tests {
 
         let error: QecError = ArithmeticError::CombinationOverflow.into();
 
-        assert_eq!(
-            error.kind(),
-            QecErrorKind::NumericalFailure
-        );
+        assert_eq!(error.kind(), QecErrorKind::NumericalFailure);
         assert_eq!(
             error.numerical_operation(),
             Some(NumericalOperation::Combination)
@@ -1522,35 +1429,20 @@ mod tests {
 
     #[test]
     fn resource_kind_identifiers_are_stable() {
-        assert_eq!(
-            ResourceKind::GraphNodes.as_str(),
-            "graph_nodes"
-        );
-        assert_eq!(
-            ResourceKind::MemoryBytes.as_str(),
-            "memory_bytes"
-        );
-        assert_eq!(
-            ResourceKind::QpuShots.as_str(),
-            "qpu_shots"
-        );
+        assert_eq!(ResourceKind::GraphNodes.as_str(), "graph_nodes");
+        assert_eq!(ResourceKind::MemoryBytes.as_str(), "memory_bytes");
+        assert_eq!(ResourceKind::QpuShots.as_str(), "qpu_shots");
     }
 
     #[test]
     fn decoder_kind_identifiers_are_stable() {
         assert_eq!(DecoderKind::Mwpm.as_str(), "mwpm");
-        assert_eq!(
-            DecoderKind::UnionFind.as_str(),
-            "union_find"
-        );
+        assert_eq!(DecoderKind::UnionFind.as_str(), "union_find");
     }
 
     #[test]
     fn numerical_operation_identifiers_are_stable() {
-        assert_eq!(
-            NumericalOperation::Combination.as_str(),
-            "combination"
-        );
+        assert_eq!(NumericalOperation::Combination.as_str(), "combination");
         assert_eq!(
             NumericalOperation::MemorySizeCalculation.as_str(),
             "memory_size_calculation"
@@ -1559,17 +1451,10 @@ mod tests {
 
     #[test]
     fn time_limit_round_trip_is_safe() {
-        let error =
-            QecError::time_limit(5_000_000, 10_000_000, "deadline");
+        let error = QecError::time_limit(5_000_000, 10_000_000, "deadline");
 
-        assert_eq!(
-            error.elapsed(),
-            Some(Duration::from_nanos(5_000_000))
-        );
+        assert_eq!(error.elapsed(), Some(Duration::from_millis(5)));
 
-        assert_eq!(
-            error.time_limit_duration(),
-            Some(Duration::from_nanos(10_000_000))
-        );
+        assert_eq!(error.time_limit_duration(), Some(Duration::from_millis(10)));
     }
 }

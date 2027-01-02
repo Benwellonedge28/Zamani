@@ -1,12 +1,12 @@
 //! Zamani Quantum Optimization — Critical-Path Analysis
 //!
 //! Production-grade critical-path analysis over the canonical Zamani
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! # Architectural position
 //!
 //! ```text
-//!                  quantum::ir::QuantumCircuit
+//!                  quantum::ir::GateCircuit
 //!                             │
 //!                             ▼
 //!                 optimization::analysis
@@ -128,9 +128,9 @@
 //! The authoritative representations remain:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! `CircuitView` is used only as the optimizer's immutable access layer.
@@ -448,28 +448,18 @@
 
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
-use super::super::circuit::{
-    CircuitView,
-    OperationId,
-};
-use super::super::limits::{
-    OptimizationLimits,
-    OptimizationLimitsError,
-};
-use super::dependency::{
-    DependencyAnalysisError,
-    DependencyGraph,
-};
+use super::super::circuit::{CircuitView, OperationId};
+use super::super::limits::{OptimizationLimits, OptimizationLimitsError};
+use super::dependency::{DependencyAnalysisError, DependencyGraph};
 
 // ============================================================================
 // Public identifiers
 // ============================================================================
 
 /// Stable identifier for this analysis implementation.
-pub const CRITICAL_PATH_ANALYSIS_ID: &str =
-    "quantum.optimization.analysis.critical_path";
+pub const CRITICAL_PATH_ANALYSIS_ID: &str = "quantum.optimization.analysis.critical_path";
 
 /// Semantic version of the critical-path analysis contract.
 ///
@@ -557,10 +547,7 @@ pub enum CriticalPathAnalysisError {
 }
 
 impl fmt::Display for CriticalPathAnalysisError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCircuit { message } => {
                 write!(
@@ -600,10 +587,7 @@ impl fmt::Display for CriticalPathAnalysisError {
                 )
             }
 
-            Self::AnalysisWorkLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::AnalysisWorkLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "critical-path analysis work limit exceeded: \
@@ -641,16 +625,11 @@ impl fmt::Display for CriticalPathAnalysisError {
             }
 
             Self::InvalidCriticalPath { message } => {
-                write!(
-                    formatter,
-                    "invalid critical path: {message}"
-                )
+                write!(formatter, "invalid critical path: {message}")
             }
 
             Self::CycleDetected => {
-                formatter.write_str(
-                    "critical-path dependency graph contains a cycle",
-                )
+                formatter.write_str("critical-path dependency graph contains a cycle")
             }
         }
     }
@@ -658,16 +637,10 @@ impl fmt::Display for CriticalPathAnalysisError {
 
 impl std::error::Error for CriticalPathAnalysisError {}
 
-impl From<DependencyAnalysisError>
-    for CriticalPathAnalysisError
-{
-    fn from(
-        error: DependencyAnalysisError,
-    ) -> Self {
+impl From<DependencyAnalysisError> for CriticalPathAnalysisError {
+    fn from(error: DependencyAnalysisError) -> Self {
         match error {
-            DependencyAnalysisError::CycleDetected => {
-                Self::CycleDetected
-            }
+            DependencyAnalysisError::CycleDetected => Self::CycleDetected,
 
             other => Self::DependencyAnalysis {
                 message: other.to_string(),
@@ -676,35 +649,20 @@ impl From<DependencyAnalysisError>
     }
 }
 
-impl From<OptimizationLimitsError>
-    for CriticalPathAnalysisError
-{
-    fn from(
-        error: OptimizationLimitsError,
-    ) -> Self {
+impl From<OptimizationLimitsError> for CriticalPathAnalysisError {
+    fn from(error: OptimizationLimitsError) -> Self {
         match error {
             OptimizationLimitsError::ResourceExceeded {
                 resource: "analysis_steps",
                 requested,
                 maximum,
-            } => {
-                Self::AnalysisWorkLimitExceeded {
-                    requested,
-                    maximum,
-                }
-            }
+            } => Self::AnalysisWorkLimitExceeded { requested, maximum },
 
-            OptimizationLimitsError::ArithmeticOverflow {
-                resource,
-            } => {
-                Self::ArithmeticOverflow {
-                    calculation: resource,
-                }
-            }
+            OptimizationLimitsError::ArithmeticOverflow { resource } => Self::ArithmeticOverflow {
+                calculation: resource,
+            },
 
-            OptimizationLimitsError::ArithmeticMultiplicationOverflow {
-                resource,
-            } => {
+            OptimizationLimitsError::ArithmeticMultiplicationOverflow { resource } => {
                 Self::ArithmeticOverflow {
                     calculation: resource,
                 }
@@ -737,7 +695,7 @@ pub struct OperationCriticalPathInfo {
 }
 
 impl OperationCriticalPathInfo {
-    fn new(
+    const fn new(
         operation: OperationId,
         weight: u64,
         distance: u64,
@@ -771,9 +729,7 @@ impl OperationCriticalPathInfo {
 
     /// Returns the predecessor selected for the maximum path.
     #[must_use]
-    pub const fn critical_predecessor(
-        self,
-    ) -> Option<OperationId> {
+    pub const fn critical_predecessor(self) -> Option<OperationId> {
         self.critical_predecessor
     }
 }
@@ -817,40 +773,42 @@ impl CriticalPathAnalysis {
     /// weights.
     ///
     /// Each operation has weight `1`.
-    pub fn analyze(
-        circuit: &QuantumCircuit,
-    ) -> Result<Self, CriticalPathAnalysisError> {
-        Self::analyze_with_limits(
-            circuit,
-            &OptimizationLimits::production(),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
+    pub fn analyze(circuit: &GateCircuit) -> Result<Self, CriticalPathAnalysisError> {
+        Self::analyze_with_limits(circuit, &OptimizationLimits::production())
     }
 
     /// Analyze a circuit using explicit optimizer limits and unit weights.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: the canonical circuit is invalid; or when `validate` fails.
     pub fn analyze_with_limits(
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         limits: &OptimizationLimits,
     ) -> Result<Self, CriticalPathAnalysisError> {
         circuit
             .validate()
-            .map_err(|error| {
-                CriticalPathAnalysisError::InvalidCircuit {
-                    message: error.to_string(),
-                }
+            .map_err(|error| CriticalPathAnalysisError::InvalidCircuit {
+                message: error.to_string(),
             })?;
 
         let view = CircuitView::from_validated(circuit);
 
-        Self::analyze_view(
-            &view,
-            limits,
-        )
+        Self::analyze_view(&view, limits)
     }
 
     /// Analyze an already validated circuit view using unit weights.
     ///
     /// This is the preferred pipeline API when another stage has already
     /// validated the canonical circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `reserve_exact` fails.
     pub fn analyze_view(
         view: &CircuitView<'_>,
         limits: &OptimizationLimits,
@@ -865,15 +823,9 @@ impl CriticalPathAnalysis {
             "critical-path operation weights",
         )?;
 
-        for _ in 0..operation_count {
-            weights.push(1);
-        }
+        weights.resize(operation_count, 1);
 
-        Self::analyze_view_with_weights(
-            view,
-            &weights,
-            limits,
-        )
+        Self::analyze_view_with_weights(view, &weights, limits)
     }
 
     /// Analyze an already validated circuit view with explicit operation
@@ -882,23 +834,18 @@ impl CriticalPathAnalysis {
     /// The weight at index `i` belongs to `OperationId::new(i)`.
     ///
     /// A zero weight is legal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `analyze_view` fails.
     pub fn analyze_view_with_weights(
         view: &CircuitView<'_>,
         weights: &[u64],
         limits: &OptimizationLimits,
     ) -> Result<Self, CriticalPathAnalysisError> {
-        let graph =
-            DependencyGraph::analyze_view(
-                view,
-                limits,
-            )?;
+        let graph = DependencyGraph::analyze_view(view, limits)?;
 
-        Self::analyze_with_graph_and_weights(
-            view,
-            &graph,
-            weights,
-            limits,
-        )
+        Self::analyze_with_graph_and_weights(view, &graph, weights, limits)
     }
 
     /// Analyze a circuit using an already constructed dependency graph and
@@ -912,39 +859,39 @@ impl CriticalPathAnalysis {
     /// Because `OperationId` values are invocation-local, callers must never
     /// combine a graph from one circuit snapshot with a different circuit
     /// snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: the dependency graph is invalid or unavailable; the number of supplied operation weights does not match the circuit; the supplied dependency graph contains a cycle; an operation ID is outside the analyzed circuit; A reconstructed path is internally inconsistent; or when `validate`, `topological_order`, `reserve_exact` or `add_work` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn analyze_with_graph_and_weights(
         view: &CircuitView<'_>,
         graph: &DependencyGraph,
         weights: &[u64],
         limits: &OptimizationLimits,
     ) -> Result<Self, CriticalPathAnalysisError> {
-        limits.validate().map_err(
-            CriticalPathAnalysisError::from,
-        )?;
+        limits.validate().map_err(CriticalPathAnalysisError::from)?;
 
         let operation_count = view.len();
 
-        if graph.operation_count()
-            != operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::DependencyAnalysis {
-                    message:
-                        "dependency graph operation count does not match circuit view"
-                            .to_owned(),
-                },
-            );
+        if graph.operation_count() != operation_count {
+            return Err(CriticalPathAnalysisError::DependencyAnalysis {
+                message: "dependency graph operation count does not match circuit view".to_owned(),
+            });
         }
 
-        if weights.len()
-            != operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::WeightCountMismatch {
-                    operation_count,
-                    weight_count: weights.len(),
-                },
-            );
+        if weights.len() != operation_count {
+            return Err(CriticalPathAnalysisError::WeightCountMismatch {
+                operation_count,
+                weight_count: weights.len(),
+            });
         }
 
         if operation_count == 0 {
@@ -967,15 +914,10 @@ impl CriticalPathAnalysis {
          * implementation rather than assuming that canonical operation order
          * is sufficient. This makes a corrupted dependency graph fail closed.
          */
-        let topological_order =
-            graph.topological_order()?;
+        let topological_order = graph.topological_order()?;
 
-        if topological_order.len()
-            != operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::CycleDetected,
-            );
+        if topological_order.len() != operation_count {
+            return Err(CriticalPathAnalysisError::CycleDetected);
         }
 
         /*
@@ -984,17 +926,11 @@ impl CriticalPathAnalysis {
          * The implementation deliberately avoids Vec<Option<u64>> for the
          * distance state because every operation receives a concrete distance.
          */
-        let mut distances =
-            Vec::<u64>::new();
+        let mut distances = Vec::<u64>::new();
 
-        let mut critical_predecessors =
-            Vec::<Option<OperationId>>::new();
+        let mut critical_predecessors = Vec::<Option<OperationId>>::new();
 
-        reserve_exact(
-            &mut distances,
-            operation_count,
-            "critical-path distances",
-        )?;
+        reserve_exact(&mut distances, operation_count, "critical-path distances")?;
 
         reserve_exact(
             &mut critical_predecessors,
@@ -1023,114 +959,72 @@ impl CriticalPathAnalysis {
          */
         let mut work_units = 0u64;
 
-        for operation in
-            topological_order.iter().copied()
-        {
-            add_work(
-                &mut work_units,
-                1,
-                limits.max_analysis_steps(),
-            )?;
+        for operation in topological_order.iter().copied() {
+            add_work(&mut work_units, 1, limits.max_analysis_steps())?;
 
-            let index =
-                operation.index();
+            let index = operation.index();
 
             if index >= operation_count {
-                return Err(
-                    CriticalPathAnalysisError::OperationOutOfRange {
-                        operation,
-                        operation_count,
-                    },
-                );
+                return Err(CriticalPathAnalysisError::OperationOutOfRange {
+                    operation,
+                    operation_count,
+                });
             }
 
-            let mut best_predecessor =
-                None::<OperationId>;
+            let mut best_predecessor = None::<OperationId>;
 
-            let mut best_predecessor_distance =
-                0u64;
+            let mut best_predecessor_distance = 0u64;
 
-            for link in
-                graph.predecessors(operation)?
-            {
-                add_work(
-                    &mut work_units,
-                    1,
-                    limits.max_analysis_steps(),
-                )?;
+            for link in graph.predecessors(operation)? {
+                add_work(&mut work_units, 1, limits.max_analysis_steps())?;
 
-                let predecessor =
-                    link.operation();
+                let predecessor = link.operation();
 
-                let predecessor_index =
-                    predecessor.index();
+                let predecessor_index = predecessor.index();
 
-                if predecessor_index
-                    >= operation_count
-                {
-                    return Err(
-                        CriticalPathAnalysisError::InvalidCriticalPath {
-                            message:
-                                "dependency predecessor is outside operation range",
-                        },
-                    );
+                if predecessor_index >= operation_count {
+                    return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                        message: "dependency predecessor is outside operation range",
+                    });
                 }
 
-                let predecessor_distance =
-                    distances[predecessor_index];
+                let predecessor_distance = distances[predecessor_index];
 
                 match best_predecessor {
                     None => {
-                        best_predecessor =
-                            Some(predecessor);
+                        best_predecessor = Some(predecessor);
 
-                        best_predecessor_distance =
-                            predecessor_distance;
+                        best_predecessor_distance = predecessor_distance;
+                    }
+
+                    Some(_) if predecessor_distance > best_predecessor_distance => {
+                        best_predecessor = Some(predecessor);
+
+                        best_predecessor_distance = predecessor_distance;
                     }
 
                     Some(current_best)
-                        if predecessor_distance
-                            > best_predecessor_distance =>
+                        if predecessor_distance == best_predecessor_distance
+                            && predecessor < current_best =>
                     {
-                        best_predecessor =
-                            Some(predecessor);
-
-                        best_predecessor_distance =
-                            predecessor_distance;
-                    }
-
-                    Some(current_best)
-                        if predecessor_distance
-                            == best_predecessor_distance
-                            && predecessor
-                                < current_best =>
-                    {
-                        best_predecessor =
-                            Some(predecessor);
+                        best_predecessor = Some(predecessor);
                     }
 
                     _ => {}
                 }
             }
 
-            let own_weight =
-                weights[index];
+            let own_weight = weights[index];
 
-            let distance =
-                best_predecessor_distance
-                    .checked_add(own_weight)
-                    .ok_or(
-                        CriticalPathAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "critical-path accumulated weight",
-                        },
-                    )?;
+            let distance = best_predecessor_distance.checked_add(own_weight).ok_or(
+                CriticalPathAnalysisError::ArithmeticOverflow {
+                    calculation: "critical-path accumulated weight",
+                },
+            )?;
 
-            distances[index] =
-                distance;
+            distances[index] = distance;
 
-            critical_predecessors[index] =
-                best_predecessor;
+            critical_predecessors[index] = best_predecessor;
         }
 
         /*
@@ -1139,33 +1033,21 @@ impl CriticalPathAnalysis {
          * Deterministic tie-break:
          * smallest OperationId.
          */
-        let mut critical_end =
-            OperationId::new(0);
+        let mut critical_end = OperationId::new(0);
 
-        let mut critical_weight =
-            distances[0];
+        let mut critical_weight = distances[0];
 
         for index in 1..operation_count {
-            add_work(
-                &mut work_units,
-                1,
-                limits.max_analysis_steps(),
-            )?;
+            add_work(&mut work_units, 1, limits.max_analysis_steps())?;
 
-            let candidate =
-                OperationId::new(index);
+            let candidate = OperationId::new(index);
 
-            let candidate_weight =
-                distances[index];
+            let candidate_weight = distances[index];
 
-            if candidate_weight
-                > critical_weight
-            {
-                critical_weight =
-                    candidate_weight;
+            if candidate_weight > critical_weight {
+                critical_weight = candidate_weight;
 
-                critical_end =
-                    candidate;
+                critical_end = candidate;
             }
         }
 
@@ -1177,8 +1059,7 @@ impl CriticalPathAnalysis {
          * visited. We still explicitly guard against malformed predecessor
          * chains rather than trusting the graph blindly.
          */
-        let mut reversed_path =
-            Vec::<OperationId>::new();
+        let mut reversed_path = Vec::<OperationId>::new();
 
         reserve_exact(
             &mut reversed_path,
@@ -1186,48 +1067,28 @@ impl CriticalPathAnalysis {
             "critical-path reconstruction",
         )?;
 
-        let mut current =
-            Some(critical_end);
+        let mut current = Some(critical_end);
 
-        let mut reconstruction_steps =
-            0usize;
+        let mut reconstruction_steps = 0usize;
 
-        while let Some(operation) =
-            current
-        {
-            add_work(
-                &mut work_units,
-                1,
-                limits.max_analysis_steps(),
+        while let Some(operation) = current {
+            add_work(&mut work_units, 1, limits.max_analysis_steps())?;
+
+            reconstruction_steps = reconstruction_steps.checked_add(1).ok_or(
+                CriticalPathAnalysisError::ArithmeticOverflow {
+                    calculation: "critical-path reconstruction steps",
+                },
             )?;
 
-            reconstruction_steps =
-                reconstruction_steps
-                    .checked_add(1)
-                    .ok_or(
-                        CriticalPathAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "critical-path reconstruction steps",
-                        },
-                    )?;
-
-            if reconstruction_steps
-                > operation_count
-            {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "critical predecessor chain exceeds operation count",
-                    },
-                );
+            if reconstruction_steps > operation_count {
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message: "critical predecessor chain exceeds operation count",
+                });
             }
 
             reversed_path.push(operation);
 
-            current =
-                critical_predecessors[
-                    operation.index()
-                ];
+            current = critical_predecessors[operation.index()];
         }
 
         /*
@@ -1266,17 +1127,13 @@ impl CriticalPathAnalysis {
 
     /// Returns the number of operations in the analyzed circuit.
     #[must_use]
-    pub const fn operation_count(
-        &self,
-    ) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operation_count
     }
 
     /// Returns the number of dependency edges used by the analysis.
     #[must_use]
-    pub const fn edge_count(
-        &self,
-    ) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edge_count
     }
 
@@ -1285,17 +1142,13 @@ impl CriticalPathAnalysis {
     /// With unit operation weights this is the number of operations on the
     /// critical path.
     #[must_use]
-    pub const fn critical_path_weight(
-        &self,
-    ) -> u64 {
+    pub const fn critical_path_weight(&self) -> u64 {
         self.critical_path_weight
     }
 
     /// Returns the number of operations on the critical path.
     #[must_use]
-    pub fn critical_path_operation_count(
-        &self,
-    ) -> usize {
+    pub const fn critical_path_operation_count(&self) -> usize {
         self.critical_path.len()
     }
 
@@ -1304,18 +1157,14 @@ impl CriticalPathAnalysis {
     /// The returned vector is owned by the analysis result and therefore
     /// remains valid independently of the original circuit.
     #[must_use]
-    pub fn critical_path(
-        &self,
-    ) -> &[OperationId] {
+    pub fn critical_path(&self) -> &[OperationId] {
         &self.critical_path
     }
 
     /// Returns true when the circuit contains no operations on its critical
     /// path.
     #[must_use]
-    pub fn critical_path_is_empty(
-        &self,
-    ) -> bool {
+    pub const fn critical_path_is_empty(&self) -> bool {
         self.critical_path.is_empty()
     }
 
@@ -1324,51 +1173,57 @@ impl CriticalPathAnalysis {
     // ========================================================================
 
     /// Returns the weight assigned to an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_weight(
         &self,
         operation: OperationId,
     ) -> Result<u64, CriticalPathAnalysisError> {
-        let index =
-            self.checked_operation(operation)?;
+        let index = self.checked_operation(operation)?;
 
         Ok(self.operation_weights[index])
     }
 
     /// Returns the longest weighted dependency path ending at an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_distance(
         &self,
         operation: OperationId,
     ) -> Result<u64, CriticalPathAnalysisError> {
-        let index =
-            self.checked_operation(operation)?;
+        let index = self.checked_operation(operation)?;
 
         Ok(self.operation_distances[index])
     }
 
     /// Returns the selected critical predecessor for an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn critical_predecessor(
         &self,
         operation: OperationId,
-    ) -> Result<
-        Option<OperationId>,
-        CriticalPathAnalysisError,
-    > {
-        let index =
-            self.checked_operation(operation)?;
+    ) -> Result<Option<OperationId>, CriticalPathAnalysisError> {
+        let index = self.checked_operation(operation)?;
 
         Ok(self.critical_predecessors[index])
     }
 
     /// Returns the complete per-operation critical-path information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] when `checked_operation` fails.
     pub fn operation_info(
         &self,
         operation: OperationId,
-    ) -> Result<
-        OperationCriticalPathInfo,
-        CriticalPathAnalysisError,
-    > {
-        let index =
-            self.checked_operation(operation)?;
+    ) -> Result<OperationCriticalPathInfo, CriticalPathAnalysisError> {
+        let index = self.checked_operation(operation)?;
 
         Ok(OperationCriticalPathInfo::new(
             operation,
@@ -1380,28 +1235,19 @@ impl CriticalPathAnalysis {
 
     /// Returns whether an operation belongs to the selected critical path.
     #[must_use]
-    pub fn is_on_critical_path(
-        &self,
-        operation: OperationId,
-    ) -> bool {
-        self.critical_path
-            .binary_search(&operation)
-            .is_ok()
+    pub fn is_on_critical_path(&self, operation: OperationId) -> bool {
+        self.critical_path.binary_search(&operation).is_ok()
     }
 
     /// Returns the operation index of the first critical-path operation.
     #[must_use]
-    pub fn critical_path_start(
-        &self,
-    ) -> Option<OperationId> {
+    pub fn critical_path_start(&self) -> Option<OperationId> {
         self.critical_path.first().copied()
     }
 
     /// Returns the operation index of the final critical-path operation.
     #[must_use]
-    pub fn critical_path_end(
-        &self,
-    ) -> Option<OperationId> {
+    pub fn critical_path_end(&self) -> Option<OperationId> {
         self.critical_path.last().copied()
     }
 
@@ -1409,9 +1255,7 @@ impl CriticalPathAnalysis {
     ///
     /// The returned slice is indexed by `OperationId::index()`.
     #[must_use]
-    pub fn operation_weights(
-        &self,
-    ) -> &[u64] {
+    pub fn operation_weights(&self) -> &[u64] {
         &self.operation_weights
     }
 
@@ -1419,9 +1263,7 @@ impl CriticalPathAnalysis {
     ///
     /// The returned slice is indexed by `OperationId::index()`.
     #[must_use]
-    pub fn operation_distances(
-        &self,
-    ) -> &[u64] {
+    pub fn operation_distances(&self) -> &[u64] {
         &self.operation_distances
     }
 
@@ -1429,9 +1271,7 @@ impl CriticalPathAnalysis {
     ///
     /// The returned slice is indexed by `OperationId::index()`.
     #[must_use]
-    pub fn critical_predecessors(
-        &self,
-    ) -> &[Option<OperationId>] {
+    pub fn critical_predecessors(&self) -> &[Option<OperationId>] {
         &self.critical_predecessors
     }
 
@@ -1444,94 +1284,57 @@ impl CriticalPathAnalysis {
     /// This method does not require the original circuit or dependency graph.
     /// It verifies all invariants that can be established from the stored
     /// result alone.
-    pub fn validate(
-        &self,
-    ) -> Result<(), CriticalPathAnalysisError> {
-        if self.operation_weights.len()
-            != self.operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::InvalidCriticalPath {
-                    message:
-                        "operation weight array length mismatch",
-                },
-            );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CriticalPathAnalysisError`] in these cases: A reconstructed path is internally inconsistent; checked arithmetic overflowed.
+    pub fn validate(&self) -> Result<(), CriticalPathAnalysisError> {
+        if self.operation_weights.len() != self.operation_count {
+            return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                message: "operation weight array length mismatch",
+            });
         }
 
-        if self.operation_distances.len()
-            != self.operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::InvalidCriticalPath {
-                    message:
-                        "operation distance array length mismatch",
-                },
-            );
+        if self.operation_distances.len() != self.operation_count {
+            return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                message: "operation distance array length mismatch",
+            });
         }
 
-        if self.critical_predecessors.len()
-            != self.operation_count
-        {
-            return Err(
-                CriticalPathAnalysisError::InvalidCriticalPath {
-                    message:
-                        "critical predecessor array length mismatch",
-                },
-            );
+        if self.critical_predecessors.len() != self.operation_count {
+            return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                message: "critical predecessor array length mismatch",
+            });
         }
 
         for index in 0..self.operation_count {
-            if let Some(predecessor) =
-                self.critical_predecessors[index]
-            {
-                if predecessor.index()
-                    >= self.operation_count
-                {
-                    return Err(
-                        CriticalPathAnalysisError::InvalidCriticalPath {
-                            message:
-                                "critical predecessor is outside operation range",
-                        },
-                    );
+            if let Some(predecessor) = self.critical_predecessors[index] {
+                if predecessor.index() >= self.operation_count {
+                    return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                        message: "critical predecessor is outside operation range",
+                    });
                 }
 
-                if predecessor.index()
-                    >= index
-                {
-                    return Err(
-                        CriticalPathAnalysisError::InvalidCriticalPath {
-                            message:
-                                "critical predecessor is not earlier than its operation",
-                        },
-                    );
+                if predecessor.index() >= index {
+                    return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                        message: "critical predecessor is not earlier than its operation",
+                    });
                 }
             }
 
-            let weight =
-                self.operation_weights[index];
+            let weight = self.operation_weights[index];
 
-            let predecessor_distance =
-                self.critical_predecessors[index]
-                    .map(|predecessor| {
-                        self.operation_distances[
-                            predecessor.index()
-                        ]
-                    })
-                    .unwrap_or(0);
+            let predecessor_distance = self.critical_predecessors[index].map_or(0, |predecessor| {
+                self.operation_distances[predecessor.index()]
+            });
 
-            let expected =
-                predecessor_distance
-                    .checked_add(weight)
-                    .ok_or(
-                        CriticalPathAnalysisError::ArithmeticOverflow {
-                            calculation:
-                                "critical-path result validation distance",
-                        },
-                    )?;
+            let expected = predecessor_distance.checked_add(weight).ok_or(
+                CriticalPathAnalysisError::ArithmeticOverflow {
+                    calculation: "critical-path result validation distance",
+                },
+            )?;
 
-            if self.operation_distances[index]
-                != expected
-            {
+            if self.operation_distances[index] != expected {
                 return Err(
                     CriticalPathAnalysisError::InvalidCriticalPath {
                         message:
@@ -1542,51 +1345,32 @@ impl CriticalPathAnalysis {
         }
 
         if self.critical_path.is_empty() {
-            if self.operation_count != 0
-                && self.critical_path_weight != 0
-            {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "non-empty critical-path weight has an empty path",
-                    },
-                );
+            if self.operation_count != 0 && self.critical_path_weight != 0 {
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message: "non-empty critical-path weight has an empty path",
+                });
             }
 
             return Ok(());
         }
 
-        for window in
-            self.critical_path.windows(2)
-        {
-            let predecessor =
-                window[0];
+        for window in self.critical_path.windows(2) {
+            let predecessor = window[0];
 
-            let successor =
-                window[1];
+            let successor = window[1];
 
-            if predecessor.index()
-                >= self.operation_count
-                || successor.index()
-                    >= self.operation_count
+            if predecessor.index() >= self.operation_count
+                || successor.index() >= self.operation_count
             {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "critical path contains an out-of-range operation",
-                    },
-                );
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message: "critical path contains an out-of-range operation",
+                });
             }
 
-            if predecessor.index()
-                >= successor.index()
-            {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "critical path is not in deterministic operation order",
-                    },
-                );
+            if predecessor.index() >= successor.index() {
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message: "critical path is not in deterministic operation order",
+                });
             }
         }
 
@@ -1597,21 +1381,17 @@ impl CriticalPathAnalysis {
     // Internal helpers
     // ========================================================================
 
-    fn checked_operation(
+    const fn checked_operation(
         &self,
         operation: OperationId,
     ) -> Result<usize, CriticalPathAnalysisError> {
-        let index =
-            operation.index();
+        let index = operation.index();
 
         if index >= self.operation_count {
-            return Err(
-                CriticalPathAnalysisError::OperationOutOfRange {
-                    operation,
-                    operation_count:
-                        self.operation_count,
-                },
-            );
+            return Err(CriticalPathAnalysisError::OperationOutOfRange {
+                operation,
+                operation_count: self.operation_count,
+            });
         }
 
         Ok(index)
@@ -1623,34 +1403,37 @@ impl CriticalPathAnalysis {
 // ============================================================================
 
 /// Computes the unit-weight critical path for a circuit.
-pub fn analyze(
-    circuit: &QuantumCircuit,
-) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
+pub fn analyze(circuit: &GateCircuit) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
     CriticalPathAnalysis::analyze(circuit)
 }
 
 /// Computes the unit-weight critical path using explicit optimizer limits.
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
 pub fn analyze_with_limits(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     limits: &OptimizationLimits,
 ) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
-    CriticalPathAnalysis::analyze_with_limits(
-        circuit,
-        limits,
-    )
+    CriticalPathAnalysis::analyze_with_limits(circuit, limits)
 }
 
 /// Computes a weighted critical path from a validated optimizer view.
+///
+/// # Errors
+///
+/// Returns a [`CriticalPathAnalysisError`] when the analysis input is invalid.
 pub fn analyze_with_weights(
     view: &CircuitView<'_>,
     weights: &[u64],
     limits: &OptimizationLimits,
 ) -> Result<CriticalPathAnalysis, CriticalPathAnalysisError> {
-    CriticalPathAnalysis::analyze_view_with_weights(
-        view,
-        weights,
-        limits,
-    )
+    CriticalPathAnalysis::analyze_view_with_weights(view, weights, limits)
 }
 
 // ============================================================================
@@ -1674,11 +1457,9 @@ fn reserve_exact<T>(
 ) -> Result<(), CriticalPathAnalysisError> {
     vector
         .try_reserve_exact(additional)
-        .map_err(|_| {
-            CriticalPathAnalysisError::AllocationFailure {
-                collection,
-                requested: additional,
-            }
+        .map_err(|_| CriticalPathAnalysisError::AllocationFailure {
+            collection,
+            requested: additional,
         })
 }
 
@@ -1694,20 +1475,12 @@ fn add_work(
 ) -> Result<(), CriticalPathAnalysisError> {
     let requested =
         work.checked_add(additional)
-            .ok_or(
-                CriticalPathAnalysisError::ArithmeticOverflow {
-                    calculation:
-                        "critical-path analysis work counter",
-                },
-            )?;
+            .ok_or(CriticalPathAnalysisError::ArithmeticOverflow {
+                calculation: "critical-path analysis work counter",
+            })?;
 
     if requested > maximum {
-        return Err(
-            CriticalPathAnalysisError::AnalysisWorkLimitExceeded {
-                requested,
-                maximum,
-            },
-        );
+        return Err(CriticalPathAnalysisError::AnalysisWorkLimitExceeded { requested, maximum });
     }
 
     *work = requested;
@@ -1734,103 +1507,61 @@ fn validate_reconstructed_path(
 ) -> Result<(), CriticalPathAnalysisError> {
     if path.is_empty() {
         if expected_weight != 0 {
-            return Err(
-                CriticalPathAnalysisError::InvalidCriticalPath {
-                    message:
-                        "empty reconstructed path has non-zero weight",
-                },
-            );
+            return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                message: "empty reconstructed path has non-zero weight",
+            });
         }
 
         return Ok(());
     }
 
-    let mut accumulated =
-        0u64;
+    let mut accumulated = 0u64;
 
     for index in 0..path.len() {
-        add_work(
-            work,
-            1,
-            maximum_work,
-        )?;
+        add_work(work, 1, maximum_work)?;
 
-        let operation =
-            path[index];
+        let operation = path[index];
 
-        let operation_index =
-            operation.index();
+        let operation_index = operation.index();
 
-        if operation_index
-            >= weights.len()
-        {
-            return Err(
-                CriticalPathAnalysisError::InvalidCriticalPath {
-                    message:
-                        "reconstructed path contains an out-of-range operation",
-                },
-            );
+        if operation_index >= weights.len() {
+            return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                message: "reconstructed path contains an out-of-range operation",
+            });
         }
 
-        accumulated =
-            accumulated
-                .checked_add(
-                    weights[operation_index],
-                )
-                .ok_or(
-                    CriticalPathAnalysisError::ArithmeticOverflow {
-                        calculation:
-                            "reconstructed critical-path weight",
-                    },
-                )?;
+        accumulated = accumulated.checked_add(weights[operation_index]).ok_or(
+            CriticalPathAnalysisError::ArithmeticOverflow {
+                calculation: "reconstructed critical-path weight",
+            },
+        )?;
 
         if index > 0 {
-            let predecessor =
-                path[index - 1];
+            let predecessor = path[index - 1];
 
-            if predecessor.index()
-                >= operation_index
-            {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "critical path operations are not strictly ordered",
-                    },
-                );
+            if predecessor.index() >= operation_index {
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message: "critical path operations are not strictly ordered",
+                });
             }
 
-            add_work(
-                work,
-                1,
-                maximum_work,
-            )?;
+            add_work(work, 1, maximum_work)?;
 
-            let dependency =
-                graph.has_dependency(
-                    predecessor,
-                    operation,
-                )?;
+            let dependency = graph.has_dependency(predecessor, operation)?;
 
             if !dependency {
-                return Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        message:
-                            "adjacent critical-path operations are not connected by a dependency edge",
-                    },
-                );
+                return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+                    message:
+                        "adjacent critical-path operations are not connected by a dependency edge",
+                });
             }
         }
     }
 
-    if accumulated
-        != expected_weight
-    {
-        return Err(
-            CriticalPathAnalysisError::InvalidCriticalPath {
-                message:
-                    "reconstructed critical-path weight does not match reported weight",
-            },
-        );
+    if accumulated != expected_weight {
+        return Err(CriticalPathAnalysisError::InvalidCriticalPath {
+            message: "reconstructed critical-path weight does not match reported weight",
+        });
     }
 
     Ok(())
@@ -1856,292 +1587,157 @@ mod tests {
     fn empty_weighted_analysis_has_zero_critical_path() {
         /*
          * The test is deliberately expressed through the result structure
-         * because constructing an empty QuantumCircuit is an IR-owned concern.
+         * because constructing an empty GateCircuit is an IR-owned concern.
          *
          * The production invariant being tested is:
          *
          *     empty graph => zero path weight => empty path.
          */
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 0,
-                edge_count: 0,
-                operation_weights:
-                    Vec::new(),
-                operation_distances:
-                    Vec::new(),
-                critical_predecessors:
-                    Vec::new(),
-                critical_path:
-                    Vec::new(),
-                critical_path_weight: 0,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 0,
+            edge_count: 0,
+            operation_weights: Vec::new(),
+            operation_distances: Vec::new(),
+            critical_predecessors: Vec::new(),
+            critical_path: Vec::new(),
+            critical_path_weight: 0,
+        };
 
-        assert_eq!(
-            analysis.operation_count(),
-            0
-        );
+        assert_eq!(analysis.operation_count(), 0);
 
-        assert_eq!(
-            analysis.critical_path_weight(),
-            0
-        );
+        assert_eq!(analysis.critical_path_weight(), 0);
 
-        assert_eq!(
-            analysis.critical_path_operation_count(),
-            0
-        );
+        assert_eq!(analysis.critical_path_operation_count(), 0);
 
-        assert!(
-            analysis
-                .critical_path_is_empty()
-        );
+        assert!(analysis.critical_path_is_empty());
 
-        assert!(
-            analysis.validate().is_ok()
-        );
+        assert!(analysis.validate().is_ok());
     }
 
     #[test]
     fn operation_info_reports_stored_values() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 2,
-                edge_count: 1,
-                operation_weights:
-                    vec![2, 5],
-                operation_distances:
-                    vec![2, 7],
-                critical_predecessors:
-                    vec![
-                        None,
-                        Some(OperationId::new(0)),
-                    ],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                        OperationId::new(1),
-                    ],
-                critical_path_weight: 7,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 2,
+            edge_count: 1,
+            operation_weights: vec![2, 5],
+            operation_distances: vec![2, 7],
+            critical_predecessors: vec![None, Some(OperationId::new(0))],
+            critical_path: vec![OperationId::new(0), OperationId::new(1)],
+            critical_path_weight: 7,
+        };
 
-        let info =
-            analysis
-                .operation_info(
-                    OperationId::new(1),
-                )
-                .expect(
-                    "operation must exist",
-                );
+        let info = analysis
+            .operation_info(OperationId::new(1))
+            .expect("operation must exist");
 
-        assert_eq!(
-            info.operation(),
-            OperationId::new(1)
-        );
+        assert_eq!(info.operation(), OperationId::new(1));
 
-        assert_eq!(
-            info.weight(),
-            5
-        );
+        assert_eq!(info.weight(), 5);
 
-        assert_eq!(
-            info.distance(),
-            7
-        );
+        assert_eq!(info.distance(), 7);
 
-        assert_eq!(
-            info.critical_predecessor(),
-            Some(OperationId::new(0))
-        );
+        assert_eq!(info.critical_predecessor(), Some(OperationId::new(0)));
     }
 
     #[test]
     fn result_validation_accepts_valid_chain() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 3,
-                edge_count: 2,
-                operation_weights:
-                    vec![1, 2, 3],
-                operation_distances:
-                    vec![1, 3, 6],
-                critical_predecessors:
-                    vec![
-                        None,
-                        Some(OperationId::new(0)),
-                        Some(OperationId::new(1)),
-                    ],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                        OperationId::new(1),
-                        OperationId::new(2),
-                    ],
-                critical_path_weight: 6,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 3,
+            edge_count: 2,
+            operation_weights: vec![1, 2, 3],
+            operation_distances: vec![1, 3, 6],
+            critical_predecessors: vec![None, Some(OperationId::new(0)), Some(OperationId::new(1))],
+            critical_path: vec![
+                OperationId::new(0),
+                OperationId::new(1),
+                OperationId::new(2),
+            ],
+            critical_path_weight: 6,
+        };
 
-        assert!(
-            analysis.validate().is_ok()
-        );
+        assert!(analysis.validate().is_ok());
     }
 
     #[test]
     fn result_validation_rejects_forward_predecessor() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 2,
-                edge_count: 1,
-                operation_weights:
-                    vec![1, 1],
-                operation_distances:
-                    vec![1, 2],
-                critical_predecessors:
-                    vec![
-                        Some(OperationId::new(1)),
-                        None,
-                    ],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                        OperationId::new(1),
-                    ],
-                critical_path_weight: 2,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 2,
+            edge_count: 1,
+            operation_weights: vec![1, 1],
+            operation_distances: vec![1, 2],
+            critical_predecessors: vec![Some(OperationId::new(1)), None],
+            critical_path: vec![OperationId::new(0), OperationId::new(1)],
+            critical_path_weight: 2,
+        };
 
-        assert!(
-            matches!(
-                analysis.validate(),
-                Err(
-                    CriticalPathAnalysisError::InvalidCriticalPath {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            analysis.validate(),
+            Err(CriticalPathAnalysisError::InvalidCriticalPath { .. })
+        ));
     }
 
     #[test]
     fn zero_weight_operations_are_valid() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 2,
-                edge_count: 1,
-                operation_weights:
-                    vec![0, 0],
-                operation_distances:
-                    vec![0, 0],
-                critical_predecessors:
-                    vec![
-                        None,
-                        Some(OperationId::new(0)),
-                    ],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                        OperationId::new(1),
-                    ],
-                critical_path_weight: 0,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 2,
+            edge_count: 1,
+            operation_weights: vec![0, 0],
+            operation_distances: vec![0, 0],
+            critical_predecessors: vec![None, Some(OperationId::new(0))],
+            critical_path: vec![OperationId::new(0), OperationId::new(1)],
+            critical_path_weight: 0,
+        };
 
-        assert!(
-            analysis.validate().is_ok()
-        );
+        assert!(analysis.validate().is_ok());
 
-        assert_eq!(
-            analysis.critical_path_weight(),
-            0
-        );
+        assert_eq!(analysis.critical_path_weight(), 0);
 
-        assert_eq!(
-            analysis.critical_path_operation_count(),
-            2
-        );
+        assert_eq!(analysis.critical_path_operation_count(), 2);
     }
 
     #[test]
     fn operation_range_is_checked() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 1,
-                edge_count: 0,
-                operation_weights:
-                    vec![1],
-                operation_distances:
-                    vec![1],
-                critical_predecessors:
-                    vec![None],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                    ],
-                critical_path_weight: 1,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 1,
+            edge_count: 0,
+            operation_weights: vec![1],
+            operation_distances: vec![1],
+            critical_predecessors: vec![None],
+            critical_path: vec![OperationId::new(0)],
+            critical_path_weight: 1,
+        };
 
-        let result =
-            analysis.operation_weight(
-                OperationId::new(1),
-            );
+        let result = analysis.operation_weight(OperationId::new(1));
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    CriticalPathAnalysisError::OperationOutOfRange {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(CriticalPathAnalysisError::OperationOutOfRange { .. })
+        ));
     }
 
     #[test]
     fn critical_path_membership_is_deterministic() {
-        let analysis =
-            CriticalPathAnalysis {
-                operation_count: 3,
-                edge_count: 2,
-                operation_weights:
-                    vec![1, 1, 1],
-                operation_distances:
-                    vec![1, 2, 3],
-                critical_predecessors:
-                    vec![
-                        None,
-                        Some(OperationId::new(0)),
-                        Some(OperationId::new(1)),
-                    ],
-                critical_path:
-                    vec![
-                        OperationId::new(0),
-                        OperationId::new(1),
-                        OperationId::new(2),
-                    ],
-                critical_path_weight: 3,
-            };
+        let analysis = CriticalPathAnalysis {
+            operation_count: 3,
+            edge_count: 2,
+            operation_weights: vec![1, 1, 1],
+            operation_distances: vec![1, 2, 3],
+            critical_predecessors: vec![None, Some(OperationId::new(0)), Some(OperationId::new(1))],
+            critical_path: vec![
+                OperationId::new(0),
+                OperationId::new(1),
+                OperationId::new(2),
+            ],
+            critical_path_weight: 3,
+        };
 
-        assert!(
-            analysis.is_on_critical_path(
-                OperationId::new(0)
-            )
-        );
+        assert!(analysis.is_on_critical_path(OperationId::new(0)));
 
-        assert!(
-            analysis.is_on_critical_path(
-                OperationId::new(1)
-            )
-        );
+        assert!(analysis.is_on_critical_path(OperationId::new(1)));
 
-        assert!(
-            analysis.is_on_critical_path(
-                OperationId::new(2)
-            )
-        );
+        assert!(analysis.is_on_critical_path(OperationId::new(2)));
 
-        assert!(
-            !analysis.is_on_critical_path(
-                OperationId::new(3)
-            )
-        );
+        assert!(!analysis.is_on_critical_path(OperationId::new(3)));
     }
 
     #[test]
@@ -2155,11 +1751,8 @@ mod tests {
          *
          * into zero.
          */
-        let overflow =
-            u64::MAX.checked_add(1);
+        let overflow = u64::MAX.checked_add(1);
 
-        assert!(
-            overflow.is_none()
-        );
+        assert!(overflow.is_none());
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -127,24 +126,14 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::distributed::execution::executor::{
-    DistributedExecutor,
-    ExecutionControl,
-    ExecutionFailure,
-    ExecutionReport,
-    ExecutablePlan,
+    DistributedExecutor, ExecutablePlan, ExecutionControl, ExecutionFailure, ExecutionReport,
 };
 
 use crate::distributed::error::DistributedResult;
 
-use crate::zur::contracts::execution::{
-    ExecutionPlanReference,
-    ExecutionRequest,
-};
+use crate::zur::contracts::execution::{ExecutionPlanReference, ExecutionRequest};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -154,8 +143,7 @@ use crate::zur::error::{
 pub const COMPONENT: &str = "zur.distributed.adapter";
 
 /// Adapter contract identity.
-pub const ADAPTER_CONTRACT_ID: &str =
-    "zamani.zur.distributed.adapter";
+pub const ADAPTER_CONTRACT_ID: &str = "zamani.zur.distributed.adapter";
 
 /// Adapter contract major version.
 pub const ADAPTER_CONTRACT_MAJOR: u16 = 1;
@@ -233,10 +221,7 @@ where
     ///
     /// The returned plan must be the exact authoritative plan
     /// identified by the supplied reference.
-    fn resolve(
-        &self,
-        reference: &ExecutionPlanReference,
-    ) -> ZurResult<Arc<P>>;
+    fn resolve(&self, reference: &ExecutionPlanReference) -> ZurResult<Arc<P>>;
 }
 
 // ============================================================================
@@ -290,8 +275,7 @@ where
     resolver: Arc<R>,
 }
 
-impl<P, W, O, R> fmt::Debug
-    for DistributedExecutionAdapter<P, W, O, R>
+impl<P, W, O, R> fmt::Debug for DistributedExecutionAdapter<P, W, O, R>
 where
     P: ExecutablePlan<Work = W> + 'static,
     W: Send + Sync + 'static,
@@ -339,14 +323,8 @@ where
     /// Invalid dependencies must be rejected by their owning
     /// constructors before being supplied here.
     #[must_use]
-    pub fn new(
-        executor: DistributedExecutor<W, O>,
-        resolver: Arc<R>,
-    ) -> Self {
-        Self {
-            executor,
-            resolver,
-        }
+    pub fn new(executor: DistributedExecutor<W, O>, resolver: Arc<R>) -> Self {
+        Self { executor, resolver }
     }
 
     /// Returns the adapter contract identity.
@@ -378,16 +356,12 @@ where
     /// # Errors
     ///
     /// Returns the original resolution error.
-    pub fn resolve_plan(
-        &self,
-        reference: &ExecutionPlanReference,
-    ) -> ZurResult<Arc<P>> {
-        self.resolver
-            .resolve(reference)
-            .map_err(|error| {
-                error.with_component(COMPONENT)
-                    .with_operation("resolve_distributed_plan")
-            })
+    pub fn resolve_plan(&self, reference: &ExecutionPlanReference) -> ZurResult<Arc<P>> {
+        self.resolver.resolve(reference).map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("resolve_distributed_plan")
+        })
     }
 
     /// Executes a previously resolved authoritative distributed plan.
@@ -429,10 +403,7 @@ where
         &self,
         plan: &P,
         control: &ExecutionControl,
-    ) -> Result<
-        ExecutionReport<O>,
-        ExecutionFailure<O>,
-    > {
+    ) -> Result<ExecutionReport<O>, ExecutionFailure<O>> {
         self.executor.execute(plan, control)
     }
 
@@ -481,15 +452,10 @@ where
         &self,
         request: &ExecutionRequest<'_>,
         control: &ExecutionControl,
-    ) -> ZurResult<
-        Result<ExecutionReport<O>, ExecutionFailure<O>>,
-    > {
+    ) -> ZurResult<Result<ExecutionReport<O>, ExecutionFailure<O>>> {
         let plan = self.resolve_plan(request.plan())?;
 
-        let execution = self.execute_resolved(
-            plan.as_ref(),
-            control,
-        );
+        let execution = self.execute_resolved(plan.as_ref(), control);
 
         Ok(execution)
     }
@@ -508,15 +474,10 @@ where
         &self,
         reference: &ExecutionPlanReference,
         control: &ExecutionControl,
-    ) -> ZurResult<
-        Result<ExecutionReport<O>, ExecutionFailure<O>>,
-    > {
+    ) -> ZurResult<Result<ExecutionReport<O>, ExecutionFailure<O>>> {
         let plan = self.resolve_plan(reference)?;
 
-        Ok(self.execute_resolved(
-            plan.as_ref(),
-            control,
-        ))
+        Ok(self.execute_resolved(plan.as_ref(), control))
     }
 }
 
@@ -536,9 +497,7 @@ pub type DistributedAdapterResult<T> = ZurResult<T>;
 ///
 /// Prefer returning `ExecutionFailure` directly whenever partial
 /// execution results must remain available.
-pub fn adapt_distributed_error(
-    error: crate::distributed::error::DistributedError,
-) -> ZurError {
+pub fn adapt_distributed_error(error: crate::distributed::error::DistributedError) -> ZurError {
     let kind = match error.kind() {
         crate::distributed::error::DistributedErrorKind::InvalidInput
         | crate::distributed::error::DistributedErrorKind::InvalidConfiguration
@@ -586,15 +545,11 @@ pub fn adapt_distributed_error(
 
     let source = error;
 
-    ZurError::with_code(
-        kind,
-        "zur.distributed.execution.failed",
-        message,
-    )
-    .expect("the adapter error code is a reviewed constant")
-    .with_source(source)
-    .with_component(COMPONENT)
-    .with_operation("distributed_execution")
+    ZurError::with_code(kind, "zur.distributed.execution.failed", message)
+        .expect("the adapter error code is a reviewed constant")
+        .with_source(source)
+        .with_component(COMPONENT)
+        .with_operation("distributed_execution")
 }
 
 // ============================================================================
@@ -619,8 +574,7 @@ pub mod invariants {
         "Submission or provider selection is not execution completion.";
 
     /// Partial execution must retain its completed task results.
-    pub const PARTIAL_RESULTS_REQUIRED: &str =
-        "Execution failures preserve their partial reports.";
+    pub const PARTIAL_RESULTS_REQUIRED: &str = "Execution failures preserve their partial reports.";
 
     /// Distributed planning remains independently authoritative.
     pub const PLANNING_AUTHORITY_PRESERVED: &str =
@@ -639,8 +593,7 @@ pub mod invariants {
         "Future computational domains integrate through existing contracts.";
 
     /// Safe Rust is mandatory.
-    pub const SAFE_RUST_ONLY: &str =
-        "Unsafe Rust is prohibited.";
+    pub const SAFE_RUST_ONLY: &str = "Unsafe Rust is prohibited.";
 }
 
 // ============================================================================

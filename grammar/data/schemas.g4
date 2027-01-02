@@ -508,7 +508,7 @@ schemaFieldModifier
     | REQUIRED
     | NULLABLE
     | IMMUTABLE
-    | MUTABLE
+    | MUTABLE_KW
     | TRANSIENT
     | SENSITIVE
     | DEPRECATED
@@ -553,7 +553,7 @@ schemaKey
 
 schemaKeyModifier
     : PRIMARY
-    | UNIQUE
+    | UNIQUE_KW
     | ALTERNATE
     | NATURAL
     | CANDIDATE
@@ -714,7 +714,7 @@ schemaRelationOptions
 
 schemaPartition
     : attribute*
-      PARTITION
+      PARTITION_KW
       schemaPartitionStrategy
       schemaPartitionOptions?
       SEMICOLON
@@ -723,7 +723,7 @@ schemaPartition
 schemaPartitionStrategy
     : BY
       expression
-    | RANGE
+    | RANGE_KW
       expression
     | HASH
       expression
@@ -800,7 +800,7 @@ schemaEvolution
     ;
 
 schemaEvolutionVersion
-    : VERSION
+    : VERSION_KW
       expression
     ;
 
@@ -827,7 +827,7 @@ schemaAddField
     ;
 
 schemaRemoveField
-    : REMOVE
+    : REMOVE_KW
       FIELD
       identifier
       SEMICOLON
@@ -837,7 +837,7 @@ schemaRenameField
     : RENAME
       FIELD
       identifier
-      TO
+      TO_KW
       identifier
       SEMICOLON
     ;
@@ -868,7 +868,7 @@ schemaAddConstraint
     ;
 
 schemaRemoveConstraint
-    : REMOVE
+    : REMOVE_KW
       CONSTRAINT
       identifier
       SEMICOLON
@@ -884,7 +884,7 @@ schemaAddType
     ;
 
 schemaRemoveType
-    : REMOVE
+    : REMOVE_KW
       TYPE
       identifier
       SEMICOLON

@@ -45,13 +45,15 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     policy/*
-//!     planning/feasibility.rs
-//!     planning/ranking.rs
-//!     planning/plan.rs
-//!     recovery/*
-//!     adaptation/*
-//!     verification/*
+//! ```text
+//! policy/*
+//! planning/feasibility.rs
+//! planning/ranking.rs
+//! planning/plan.rs
+//! recovery/*
+//! adaptation/*
+//! verification/*
+//! ```
 //!
 //! # Core architectural rule
 //!
@@ -81,10 +83,12 @@
 //!
 //! It must never contain assumptions such as:
 //!
-//!     MAX_QUBITS = 127
-//!     MAX_SHOTS = 1_000_000
-//!     MAX_BACKENDS = 10
-//!     RETRY_COST = 3
+//! ```text
+//! MAX_QUBITS = 127
+//! MAX_SHOTS = 1_000_000
+//! MAX_BACKENDS = 10
+//! RETRY_COST = 3
+//! ```
 //!
 //! Quantum-resource quantities are represented using caller-supplied values.
 //!
@@ -119,14 +123,16 @@
 //!
 //! Estimated cost is NOT the same as measured outcome.
 //!
-//!     CostEstimate
-//!         = prediction / planning information
+//! ```text
+//! CostEstimate
+//!     = prediction / planning information
 //!
-//!     Execution telemetry
-//!         = observed information
+//! Execution telemetry
+//!     = observed information
 //!
-//!     Verification
-//!         = acceptance information
+//! Verification
+//!     = acceptance information
+//! ```
 //!
 //! A planner must never treat an estimate as proof that an execution will
 //! succeed.
@@ -135,30 +141,34 @@
 //!
 //! Upstream:
 //!
-//!     planning/action.rs
-//!     planning/feasibility.rs
-//!     policy/objectives.rs
-//!     policy/budgets.rs
-//!     model/capability.rs
-//!     model/resource.rs
-//!     diagnosis/*
-//!     hardware HAL
-//!     routing
-//!     scheduling
-//!     optimization
-//!     QEC
-//!     benchmarking
+//! ```text
+//! planning/action.rs
+//! planning/feasibility.rs
+//! policy/objectives.rs
+//! policy/budgets.rs
+//! model/capability.rs
+//! model/resource.rs
+//! diagnosis/*
+//! hardware HAL
+//! routing
+//! scheduling
+//! optimization
+//! QEC
+//! benchmarking
+//! ```
 //!
 //! Downstream:
 //!
-//!     planning/ranking.rs
-//!     planning/plan.rs
-//!     planning/planner_state.rs
-//!     planning/planner.rs
-//!     adaptation/*
-//!     recovery/*
-//!     mitigation/*
-//!     verification/*
+//! ```text
+//! planning/ranking.rs
+//! planning/plan.rs
+//! planning/planner_state.rs
+//! planning/planner.rs
+//! adaptation/*
+//! recovery/*
+//! mitigation/*
+//! verification/*
+//! ```
 //!
 //! # Canonical quantum identity
 //!
@@ -167,11 +177,15 @@
 //! If an integration requires explicit quantum-resource identity, callers
 //! must use the canonical repository types, including:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and, where available in the repository contract:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Cost itself remains resource-identity-neutral because a cost estimate
 //! should not require a particular hardware representation.
@@ -239,7 +253,9 @@ const DECIMAL_FACTOR: i128 = 1_000_000;
 ///
 /// The value is represented as:
 ///
-///     units / 1_000_000
+/// ```text
+/// units / 1_000_000
+/// ```
 ///
 /// This avoids NaN, infinity, and platform-dependent floating-point ordering.
 ///
@@ -293,6 +309,7 @@ impl DecimalValue {
     }
 
     /// Adds two values with overflow checking.
+    #[must_use]
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match self.units.checked_add(other.units) {
             Some(units) => Some(Self { units }),
@@ -301,6 +318,7 @@ impl DecimalValue {
     }
 
     /// Subtracts two values with overflow checking.
+    #[must_use]
     pub const fn checked_sub(self, other: Self) -> Option<Self> {
         match self.units.checked_sub(other.units) {
             Some(units) => Some(Self { units }),
@@ -312,9 +330,12 @@ impl DecimalValue {
     ///
     /// The calculation is:
     ///
-    ///     (a * b) / DECIMAL_FACTOR
+    /// ```text
+    /// (a * b) / DECIMAL_FACTOR
+    /// ```
     ///
     /// with checked intermediate arithmetic.
+    #[must_use]
     pub const fn checked_mul(self, other: Self) -> Option<Self> {
         match self.units.checked_mul(other.units) {
             Some(product) => Some(Self {
@@ -325,6 +346,7 @@ impl DecimalValue {
     }
 
     /// Divides two values and preserves the fixed-point scale.
+    #[must_use]
     pub const fn checked_div(self, other: Self) -> Option<Self> {
         if other.units == 0 {
             return None;
@@ -339,6 +361,7 @@ impl DecimalValue {
     }
 
     /// Returns the absolute value with overflow checking.
+    #[must_use]
     pub const fn checked_abs(self) -> Option<Self> {
         match self.units.checked_abs() {
             Some(units) => Some(Self { units }),
@@ -500,14 +523,18 @@ impl CostDimension {
 /// contract. This allows different hardware and execution providers to use
 /// their native measurement systems while resilience ranking remains
 /// provider-independent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, PartialOrd, Ord)]
 pub struct CostValue {
     value: DecimalValue,
 }
 
 impl CostValue {
     /// Creates a non-negative cost value.
-    pub fn new(value: DecimalValue) -> CostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A negative cost was supplied.
+    pub const fn new(value: DecimalValue) -> CostResult<Self> {
         if value.is_negative() {
             return Err(CostError::NegativeCost);
         }
@@ -524,6 +551,14 @@ impl CostValue {
     }
 
     /// Creates a cost from a non-negative integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A negative cost was supplied.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_integer(value: i128) -> CostResult<Self> {
         if value < 0 {
             return Err(CostError::NegativeCost);
@@ -533,6 +568,14 @@ impl CostValue {
     }
 
     /// Creates a cost from fixed-point units.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the input is invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_scaled_units(units: i128) -> CostResult<Self> {
         Self::new(DecimalValue::from_scaled_units(units))
     }
@@ -550,6 +593,10 @@ impl CostValue {
     }
 
     /// Adds costs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: arithmetic could not be represented safely.
     pub fn checked_add(self, other: Self) -> CostResult<Self> {
         let value = self
             .value
@@ -562,6 +609,10 @@ impl CostValue {
     }
 
     /// Multiplies a cost by a non-negative factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A negative multiplier was supplied; arithmetic could not be represented safely.
     pub fn checked_mul(self, factor: DecimalValue) -> CostResult<Self> {
         if factor.is_negative() {
             return Err(CostError::NegativeMultiplier);
@@ -589,12 +640,14 @@ impl CostValue {
 ///
 /// It deliberately avoids:
 ///
-///     f64
-///     NaN
-///     infinity
-///     provider-specific currencies
-///     provider-specific resource identifiers
-///     fixed machine dimensions
+/// ```text
+/// f64
+/// NaN
+/// infinity
+/// provider-specific currencies
+/// provider-specific resource identifiers
+/// fixed machine dimensions
+/// ```
 ///
 /// The representation contains one optional value per semantic dimension.
 /// Missing dimensions mean that the estimator has no value for that
@@ -604,11 +657,15 @@ impl CostValue {
 ///
 /// `None` means:
 ///
-///     unknown / not estimated
+/// ```text
+/// unknown / not estimated
+/// ```
 ///
 /// `Some(0)` means:
 ///
-///     explicitly estimated to have no additional cost
+/// ```text
+/// explicitly estimated to have no additional cost
+/// ```
 ///
 /// A ranking policy must decide how unknown dimensions are treated.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -626,17 +683,11 @@ impl CostVector {
     /// Creates an empty cost vector.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            values: [None; 14],
-        }
+        Self { values: [None; 14] }
     }
 
     /// Associates a cost with a dimension.
-    pub fn set(
-        &mut self,
-        dimension: CostDimension,
-        value: CostValue,
-    ) {
+    pub const fn set(&mut self, dimension: CostDimension, value: CostValue) {
         self.values[dimension as usize] = Some(value);
     }
 
@@ -647,7 +698,7 @@ impl CostVector {
     }
 
     /// Removes a dimension.
-    pub fn clear(&mut self, dimension: CostDimension) {
+    pub const fn clear(&mut self, dimension: CostDimension) {
         self.values[dimension as usize] = None;
     }
 
@@ -666,24 +717,20 @@ impl CostVector {
     /// Returns whether every semantic dimension has an estimate.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        self.values.iter().all(|value| value.is_some())
+        self.values.iter().all(std::option::Option::is_some)
     }
 
     /// Returns whether no dimensions are present.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.values.iter().all(|value| value.is_none())
+        self.values.iter().all(std::option::Option::is_none)
     }
 
     /// Iterates over known dimensions in stable order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (CostDimension, CostValue)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (CostDimension, CostValue)> + '_ {
         CostDimension::all()
             .into_iter()
-            .filter_map(|dimension| {
-                self.get(dimension).map(|value| (dimension, value))
-            })
+            .filter_map(|dimension| self.get(dimension).map(|value| (dimension, value)))
     }
 
     /// Adds two cost vectors dimension by dimension.
@@ -693,15 +740,16 @@ impl CostVector {
     ///
     /// This is intentional: unknown + known is not safely equivalent to
     /// known.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(&self, other: &Self) -> CostResult<Self> {
         let mut result = Self::new();
 
         for dimension in CostDimension::all() {
-            match (self.get(dimension), other.get(dimension)) {
-                (Some(left), Some(right)) => {
-                    result.set(dimension, left.checked_add(right)?);
-                }
-                _ => {}
+            if let (Some(left), Some(right)) = (self.get(dimension), other.get(dimension)) {
+                result.set(dimension, left.checked_add(right)?);
             }
         }
 
@@ -714,6 +762,10 @@ impl CostVector {
     ///
     /// It must NOT be used as a universal ranking function because different
     /// dimensions have different semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the input violates this function's preconditions.
     pub fn checked_sum_known(&self) -> CostResult<CostValue> {
         let mut result = CostValue::zero();
 
@@ -744,7 +796,11 @@ pub struct CostWeight {
 
 impl CostWeight {
     /// Creates a non-negative weight.
-    pub fn new(value: DecimalValue) -> CostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A negative weight was supplied.
+    pub const fn new(value: DecimalValue) -> CostResult<Self> {
         if value.is_negative() {
             return Err(CostError::NegativeWeight);
         }
@@ -814,11 +870,7 @@ impl CostObjective {
     }
 
     /// Sets the weight for a dimension.
-    pub fn set_weight(
-        &mut self,
-        dimension: CostDimension,
-        weight: CostWeight,
-    ) {
+    pub const fn set_weight(&mut self, dimension: CostDimension, weight: CostWeight) {
         self.weights[dimension as usize] = weight;
     }
 
@@ -829,7 +881,7 @@ impl CostObjective {
     }
 
     /// Configures whether missing dimensions cause scalarization to fail.
-    pub fn set_reject_unknown(&mut self, reject_unknown: bool) {
+    pub const fn set_reject_unknown(&mut self, reject_unknown: bool) {
         self.reject_unknown = reject_unknown;
     }
 
@@ -845,6 +897,10 @@ impl CostObjective {
     ///
     /// If a participating dimension is unknown and `reject_unknown` is true,
     /// an error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: an unknown dimension was required for scalarization.
     pub fn score(&self, vector: &CostVector) -> CostResult<CostValue> {
         let mut score = CostValue::zero();
 
@@ -858,9 +914,7 @@ impl CostObjective {
             let value = match vector.get(dimension) {
                 Some(value) => value,
                 None if self.reject_unknown => {
-                    return Err(CostError::UnknownDimension {
-                        dimension,
-                    });
+                    return Err(CostError::UnknownDimension { dimension });
                 }
                 None => continue,
             };
@@ -882,9 +936,10 @@ impl CostObjective {
 ///
 /// Cost confidence is distinct from diagnosis confidence and verification
 /// confidence. It describes confidence in the numerical estimate itself.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum CostConfidence {
     /// No meaningful estimate is available.
+    #[default]
     Unknown,
 
     /// Estimate has weak evidence.
@@ -911,12 +966,6 @@ impl CostConfidence {
             Self::High => "high",
             Self::Confirmed => "confirmed",
         }
-    }
-}
-
-impl Default for CostConfidence {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -1011,7 +1060,7 @@ impl CostEstimate {
 
     /// Creates an estimate from a cost vector.
     #[must_use]
-    pub fn new(vector: CostVector) -> Self {
+    pub const fn new(vector: CostVector) -> Self {
         Self {
             vector,
             confidence: CostConfidence::Unknown,
@@ -1034,7 +1083,8 @@ impl CostEstimate {
     }
 
     /// Sets confidence.
-    pub fn with_confidence(mut self, confidence: CostConfidence) -> Self {
+    #[must_use]
+    pub const fn with_confidence(mut self, confidence: CostConfidence) -> Self {
         self.confidence = confidence;
         self
     }
@@ -1046,7 +1096,8 @@ impl CostEstimate {
     }
 
     /// Sets source.
-    pub fn with_source(mut self, source: CostSource) -> Self {
+    #[must_use]
+    pub const fn with_source(mut self, source: CostSource) -> Self {
         self.source = source;
         self
     }
@@ -1058,7 +1109,8 @@ impl CostEstimate {
     }
 
     /// Sets the estimate bound.
-    pub fn with_bound(mut self, bound: CostBound) -> Self {
+    #[must_use]
+    pub const fn with_bound(mut self, bound: CostBound) -> Self {
         self.bound = bound;
         self
     }
@@ -1066,10 +1118,11 @@ impl CostEstimate {
     /// Sets a stable estimator identifier.
     ///
     /// The identifier must be non-empty.
-    pub fn with_estimator_id(
-        mut self,
-        estimator_id: impl Into<String>,
-    ) -> CostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: an estimator identifier is invalid.
+    pub fn with_estimator_id(mut self, estimator_id: impl Into<String>) -> CostResult<Self> {
         let id = estimator_id.into();
 
         if id.trim().is_empty() {
@@ -1096,6 +1149,10 @@ impl CostEstimate {
     ///
     /// Metadata is retained only when it can be combined without pretending
     /// to have stronger evidence than actually exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(&self, other: &Self) -> CostResult<Self> {
         let vector = self.vector.checked_add(&other.vector)?;
 
@@ -1178,10 +1235,11 @@ pub struct ActionCost {
 
 impl ActionCost {
     /// Creates an action cost.
-    pub fn new(
-        action_id: impl Into<String>,
-        estimate: CostEstimate,
-    ) -> CostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when `validate_identifier` fails.
+    pub fn new(action_id: impl Into<String>, estimate: CostEstimate) -> CostResult<Self> {
         let action_id = action_id.into();
 
         validate_identifier(&action_id)?;
@@ -1236,7 +1294,7 @@ pub struct PlanCost {
 impl PlanCost {
     /// Creates an empty plan cost.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             total: CostEstimate::unknown(),
             actions: Vec::new(),
@@ -1245,7 +1303,7 @@ impl PlanCost {
 
     /// Creates a plan cost from an aggregate estimate.
     #[must_use]
-    pub fn from_total(total: CostEstimate) -> Self {
+    pub const fn from_total(total: CostEstimate) -> Self {
         Self {
             total,
             actions: Vec::new(),
@@ -1253,6 +1311,10 @@ impl PlanCost {
     }
 
     /// Adds an action cost and recomputes the aggregate estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, action_cost: ActionCost) -> CostResult<()> {
         let next_total = if self.actions.is_empty() && !self.total.is_known() {
             action_cost.estimate().clone()
@@ -1280,21 +1342,22 @@ impl PlanCost {
 
     /// Returns the number of action estimates.
     #[must_use]
-    pub fn action_count(&self) -> usize {
+    pub const fn action_count(&self) -> usize {
         self.actions.len()
     }
 
     /// Returns whether the plan has no action estimates.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.actions.is_empty()
     }
 
     /// Calculates a policy-specific scalar score.
-    pub fn score(
-        &self,
-        objective: &CostObjective,
-    ) -> CostResult<CostValue> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the input violates this function's preconditions.
+    pub fn score(&self, objective: &CostObjective) -> CostResult<CostValue> {
         objective.score(self.total.vector())
     }
 }
@@ -1338,22 +1401,16 @@ pub enum CostRelation {
 ///
 /// This function does not invent values for unknown dimensions.
 #[must_use]
-pub fn pareto_compare(
-    left: &CostVector,
-    right: &CostVector,
-) -> CostRelation {
+pub fn pareto_compare(left: &CostVector, right: &CostVector) -> CostRelation {
     let mut comparable = false;
     let mut left_better = false;
     let mut right_better = false;
 
     for dimension in CostDimension::all() {
-        let (left_value, right_value) =
-            match (left.get(dimension), right.get(dimension)) {
-                (Some(left_value), Some(right_value)) => {
-                    (left_value, right_value)
-                }
-                _ => continue,
-            };
+        let (Some(left_value), Some(right_value)) = (left.get(dimension), right.get(dimension))
+        else {
+            continue;
+        };
 
         comparable = true;
 
@@ -1392,18 +1449,16 @@ pub struct CostRange {
 
 impl CostRange {
     /// Creates a range.
-    pub fn new(
-        minimum: CostValue,
-        maximum: CostValue,
-    ) -> CostResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] in these cases: A range has minimum greater than maximum.
+    pub fn new(minimum: CostValue, maximum: CostValue) -> CostResult<Self> {
         if minimum > maximum {
             return Err(CostError::InvalidRange);
         }
 
-        Ok(Self {
-            minimum,
-            maximum,
-        })
+        Ok(Self { minimum, maximum })
     }
 
     /// Returns the minimum.
@@ -1438,14 +1493,8 @@ pub struct CostBudget {
 impl CostBudget {
     /// Creates a budget.
     #[must_use]
-    pub const fn new(
-        dimension: CostDimension,
-        maximum: CostValue,
-    ) -> Self {
-        Self {
-            dimension,
-            maximum,
-        }
+    pub const fn new(dimension: CostDimension, maximum: CostValue) -> Self {
+        Self { dimension, maximum }
     }
 
     /// Returns the dimension.
@@ -1497,13 +1546,15 @@ pub enum BudgetResult {
 ///
 /// Integrations can construct it from:
 ///
-///     quantum::hardware
-///     quantum::routing
-///     quantum::scheduling
-///     quantum::optimization
-///     quantum::qec
-///     quantum::benchmarking
-///     resilience::state
+/// ```text
+/// quantum::hardware
+/// quantum::routing
+/// quantum::scheduling
+/// quantum::optimization
+/// quantum::qec
+/// quantum::benchmarking
+/// resilience::state
+/// ```
 ///
 /// The actual resource quantities remain caller supplied.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -1578,136 +1629,106 @@ impl CostContext {
     }
 
     /// Sets affected operation count.
-    pub fn with_affected_operations(
-        mut self,
-        value: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_affected_operations(mut self, value: u64) -> Self {
         self.affected_operations = Some(value);
         self
     }
 
     /// Sets additional shots.
-    pub fn with_additional_shots(
-        mut self,
-        value: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_additional_shots(mut self, value: u64) -> Self {
         self.additional_shots = Some(value);
         self
     }
 
     /// Sets additional qubits/resources.
-    pub fn with_additional_qubits(
-        mut self,
-        value: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_additional_qubits(mut self, value: u64) -> Self {
         self.additional_qubits = Some(value);
         self
     }
 
     /// Sets additional time.
-    pub fn with_additional_time(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_additional_time(mut self, value: CostValue) -> Self {
         self.additional_time = Some(value);
         self
     }
 
     /// Sets compilation work.
-    pub fn with_compilation_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_compilation_work(mut self, value: CostValue) -> Self {
         self.compilation_work = Some(value);
         self
     }
 
     /// Sets routing work.
-    pub fn with_routing_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_routing_work(mut self, value: CostValue) -> Self {
         self.routing_work = Some(value);
         self
     }
 
     /// Sets scheduling work.
-    pub fn with_scheduling_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_scheduling_work(mut self, value: CostValue) -> Self {
         self.scheduling_work = Some(value);
         self
     }
 
     /// Sets QEC work.
-    pub fn with_qec_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_qec_work(mut self, value: CostValue) -> Self {
         self.qec_work = Some(value);
         self
     }
 
     /// Sets mitigation work.
-    pub fn with_mitigation_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_mitigation_work(mut self, value: CostValue) -> Self {
         self.mitigation_work = Some(value);
         self
     }
 
     /// Sets migration work.
-    pub fn with_migration_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_migration_work(mut self, value: CostValue) -> Self {
         self.migration_work = Some(value);
         self
     }
 
     /// Sets verification work.
-    pub fn with_verification_work(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_verification_work(mut self, value: CostValue) -> Self {
         self.verification_work = Some(value);
         self
     }
 
     /// Sets energy.
-    pub fn with_energy(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_energy(mut self, value: CostValue) -> Self {
         self.energy = Some(value);
         self
     }
 
     /// Sets financial/resource expenditure.
-    pub fn with_financial(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_financial(mut self, value: CostValue) -> Self {
         self.financial = Some(value);
         self
     }
 
     /// Sets logical-error probability contribution.
-    pub fn with_logical_error_probability(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_logical_error_probability(mut self, value: CostValue) -> Self {
         self.logical_error_probability = Some(value);
         self
     }
 
     /// Sets resource pressure.
-    pub fn with_resource_pressure(
-        mut self,
-        value: CostValue,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_resource_pressure(mut self, value: CostValue) -> Self {
         self.resource_pressure = Some(value);
         self
     }
@@ -1831,11 +1852,11 @@ pub trait CostEstimator {
     ///
     /// `action_id` is a stable semantic identifier from
     /// `planning/action.rs`.
-    fn estimate(
-        &self,
-        action_id: &str,
-        context: &CostContext,
-    ) -> CostResult<CostEstimate>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CostError`] when the input violates this function's preconditions.
+    fn estimate(&self, action_id: &str, context: &CostContext) -> CostResult<CostEstimate>;
 }
 
 // =============================================================================
@@ -1868,11 +1889,7 @@ impl CostEstimator for ContextCostEstimator {
         "context"
     }
 
-    fn estimate(
-        &self,
-        action_id: &str,
-        context: &CostContext,
-    ) -> CostResult<CostEstimate> {
+    fn estimate(&self, action_id: &str, context: &CostContext) -> CostResult<CostEstimate> {
         validate_identifier(action_id)?;
 
         let mut vector = CostVector::new();
@@ -1900,10 +1917,7 @@ impl CostEstimator for ContextCostEstimator {
         }
 
         if let Some(value) = context.logical_error_probability() {
-            vector.set(
-                CostDimension::LogicalErrorProbability,
-                value,
-            );
+            vector.set(CostDimension::LogicalErrorProbability, value);
         }
 
         if let Some(value) = context.financial() {
@@ -1977,13 +1991,13 @@ impl<E> CompositeCostEstimator<E> {
 
     /// Returns the number of estimators.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.estimators.len()
     }
 
     /// Returns whether no estimators are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.estimators.is_empty()
     }
 
@@ -1999,11 +2013,7 @@ impl<E: CostEstimator> CostEstimator for CompositeCostEstimator<E> {
         "composite"
     }
 
-    fn estimate(
-        &self,
-        action_id: &str,
-        context: &CostContext,
-    ) -> CostResult<CostEstimate> {
+    fn estimate(&self, action_id: &str, context: &CostContext) -> CostResult<CostEstimate> {
         validate_identifier(action_id)?;
 
         let mut aggregate: Option<CostEstimate> = None;
@@ -2078,10 +2088,7 @@ impl fmt::Display for CostError {
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    formatter,
-                    "cost arithmetic overflow during {operation}"
-                )
+                write!(formatter, "cost arithmetic overflow during {operation}")
             }
 
             Self::UnknownDimension { dimension } => {
@@ -2158,23 +2165,14 @@ mod tests {
         let vector = CostVector::new();
 
         assert!(!vector.contains(CostDimension::Time));
-        assert_eq!(
-            vector.get(CostDimension::Time),
-            None
-        );
+        assert_eq!(vector.get(CostDimension::Time), None);
 
         let mut explicit = CostVector::new();
 
-        explicit.set(
-            CostDimension::Time,
-            CostValue::zero(),
-        );
+        explicit.set(CostDimension::Time, CostValue::zero());
 
         assert!(explicit.contains(CostDimension::Time));
-        assert_eq!(
-            explicit.get(CostDimension::Time),
-            Some(CostValue::zero())
-        );
+        assert_eq!(explicit.get(CostDimension::Time), Some(CostValue::zero()));
     }
 
     #[test]
@@ -2198,22 +2196,18 @@ mod tests {
             CostValue::from_integer(10).expect("valid cost"),
         );
 
-        let result = left
-            .checked_add(&right)
-            .expect("addition must succeed");
+        let result = left.checked_add(&right).expect("addition must succeed");
 
         assert_eq!(
-            result.get(CostDimension::Time)
+            result
+                .get(CostDimension::Time)
                 .expect("time must be known")
                 .value()
                 .scaled_units(),
             5 * DECIMAL_FACTOR
         );
 
-        assert_eq!(
-            result.get(CostDimension::Shots),
-            None
-        );
+        assert_eq!(result.get(CostDimension::Shots), None);
     }
 
     #[test]
@@ -2227,19 +2221,11 @@ mod tests {
 
         let mut objective = CostObjective::new();
 
-        objective.set_weight(
-            CostDimension::Time,
-            CostWeight::one(),
-        );
+        objective.set_weight(CostDimension::Time, CostWeight::one());
 
-        let score = objective
-            .score(&vector)
-            .expect("score must succeed");
+        let score = objective.score(&vector).expect("score must succeed");
 
-        assert_eq!(
-            score.scaled_units(),
-            10 * DECIMAL_FACTOR
-        );
+        assert_eq!(score.scaled_units(), 10 * DECIMAL_FACTOR);
     }
 
     #[test]
@@ -2248,10 +2234,7 @@ mod tests {
 
         let mut objective = CostObjective::new();
 
-        objective.set_weight(
-            CostDimension::Time,
-            CostWeight::one(),
-        );
+        objective.set_weight(CostDimension::Time, CostWeight::one());
 
         assert_eq!(
             objective.score(&vector),
@@ -2267,17 +2250,12 @@ mod tests {
 
         let mut objective = CostObjective::new();
 
-        objective.set_weight(
-            CostDimension::Time,
-            CostWeight::one(),
-        );
+        objective.set_weight(CostDimension::Time, CostWeight::one());
 
         objective.set_reject_unknown(false);
 
         assert_eq!(
-            objective
-                .score(&vector)
-                .expect("score must succeed"),
+            objective.score(&vector).expect("score must succeed"),
             CostValue::zero()
         );
     }
@@ -2287,16 +2265,12 @@ mod tests {
         let mut left = CostVector::new();
         let mut right = CostVector::new();
 
-        let value =
-            CostValue::from_integer(5).expect("valid cost");
+        let value = CostValue::from_integer(5).expect("valid cost");
 
         left.set(CostDimension::Time, value);
         right.set(CostDimension::Time, value);
 
-        assert_eq!(
-            pareto_compare(&left, &right),
-            CostRelation::Equal
-        );
+        assert_eq!(pareto_compare(&left, &right), CostRelation::Equal);
     }
 
     #[test]
@@ -2314,10 +2288,7 @@ mod tests {
             CostValue::from_integer(5).expect("valid cost"),
         );
 
-        assert_eq!(
-            pareto_compare(&left, &right),
-            CostRelation::Dominates
-        );
+        assert_eq!(pareto_compare(&left, &right), CostRelation::Dominates);
     }
 
     #[test]
@@ -2345,19 +2316,14 @@ mod tests {
             CostValue::from_integer(2).expect("valid cost"),
         );
 
-        assert_eq!(
-            pareto_compare(&left, &right),
-            CostRelation::Tradeoff
-        );
+        assert_eq!(pareto_compare(&left, &right), CostRelation::Tradeoff);
     }
 
     #[test]
     fn range_rejects_reversed_bounds() {
-        let minimum =
-            CostValue::from_integer(10).expect("valid cost");
+        let minimum = CostValue::from_integer(10).expect("valid cost");
 
-        let maximum =
-            CostValue::from_integer(2).expect("valid cost");
+        let maximum = CostValue::from_integer(2).expect("valid cost");
 
         assert_eq!(
             CostRange::new(minimum, maximum),
@@ -2367,11 +2333,9 @@ mod tests {
 
     #[test]
     fn budget_checks_known_value() {
-        let maximum =
-            CostValue::from_integer(10).expect("valid cost");
+        let maximum = CostValue::from_integer(10).expect("valid cost");
 
-        let value =
-            CostValue::from_integer(5).expect("valid cost");
+        let value = CostValue::from_integer(5).expect("valid cost");
 
         let mut vector = CostVector::new();
 
@@ -2379,29 +2343,20 @@ mod tests {
 
         let estimate = CostEstimate::new(vector);
 
-        let budget =
-            CostBudget::new(CostDimension::Time, maximum);
+        let budget = CostBudget::new(CostDimension::Time, maximum);
 
-        assert_eq!(
-            budget.check(&estimate),
-            BudgetResult::Within
-        );
+        assert_eq!(budget.check(&estimate), BudgetResult::Within);
     }
 
     #[test]
     fn budget_reports_unknown_dimension() {
-        let maximum =
-            CostValue::from_integer(10).expect("valid cost");
+        let maximum = CostValue::from_integer(10).expect("valid cost");
 
-        let budget =
-            CostBudget::new(CostDimension::Time, maximum);
+        let budget = CostBudget::new(CostDimension::Time, maximum);
 
         let estimate = CostEstimate::unknown();
 
-        assert_eq!(
-            budget.check(&estimate),
-            BudgetResult::Unknown
-        );
+        assert_eq!(budget.check(&estimate), BudgetResult::Unknown);
     }
 
     #[test]
@@ -2416,36 +2371,18 @@ mod tests {
             .estimate("retry", &context)
             .expect("estimate must succeed");
 
-        assert!(
-            estimate
-                .vector()
-                .contains(CostDimension::Qubits)
-        );
+        assert!(estimate.vector().contains(CostDimension::Qubits));
 
-        assert!(
-            estimate
-                .vector()
-                .contains(CostDimension::Shots)
-        );
+        assert!(estimate.vector().contains(CostDimension::Shots));
 
-        assert!(
-            !estimate
-                .vector()
-                .contains(CostDimension::Time)
-        );
+        assert!(!estimate.vector().contains(CostDimension::Time));
     }
 
     #[test]
     fn action_cost_rejects_empty_identifier() {
-        let result = ActionCost::new(
-            "",
-            CostEstimate::unknown(),
-        );
+        let result = ActionCost::new("", CostEstimate::unknown());
 
-        assert_eq!(
-            result,
-            Err(CostError::InvalidActionIdentifier)
-        );
+        assert_eq!(result, Err(CostError::InvalidActionIdentifier));
     }
 
     #[test]
@@ -2455,8 +2392,7 @@ mod tests {
 
             vector.set(
                 CostDimension::Time,
-                CostValue::from_integer(2)
-                    .expect("valid cost"),
+                CostValue::from_integer(2).expect("valid cost"),
             );
 
             vector
@@ -2467,34 +2403,23 @@ mod tests {
 
             vector.set(
                 CostDimension::Time,
-                CostValue::from_integer(3)
-                    .expect("valid cost"),
+                CostValue::from_integer(3).expect("valid cost"),
             );
 
             vector
         };
 
-        let first = ActionCost::new(
-            "retry",
-            CostEstimate::new(first_vector),
-        )
-        .expect("valid action cost");
+        let first =
+            ActionCost::new("retry", CostEstimate::new(first_vector)).expect("valid action cost");
 
-        let second = ActionCost::new(
-            "verify",
-            CostEstimate::new(second_vector),
-        )
-        .expect("valid action cost");
+        let second =
+            ActionCost::new("verify", CostEstimate::new(second_vector)).expect("valid action cost");
 
         let mut plan_cost = PlanCost::new();
 
-        plan_cost
-            .push(first)
-            .expect("first action cost");
+        plan_cost.push(first).expect("first action cost");
 
-        plan_cost
-            .push(second)
-            .expect("second action cost");
+        plan_cost.push(second).expect("second action cost");
 
         let total = plan_cost
             .total()
@@ -2502,9 +2427,6 @@ mod tests {
             .get(CostDimension::Time)
             .expect("time must be present");
 
-        assert_eq!(
-            total.scaled_units(),
-            5 * DECIMAL_FACTOR
-        );
+        assert_eq!(total.scaled_units(), 5 * DECIMAL_FACTOR);
     }
 }

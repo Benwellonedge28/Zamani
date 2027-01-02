@@ -180,21 +180,11 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use super::verifier::{
-    VerificationConfidence,
-    VerificationDecision,
-    VerificationPolicy,
-    VerificationRequest,
-    VerificationStage,
-    VerificationStageResult,
-    VerificationState,
-    VerificationViolation,
+    VerificationConfidence, VerificationDecision, VerificationPolicy, VerificationRequest,
+    VerificationStage, VerificationStageResult, VerificationState, VerificationViolation,
     VerificationViolationKind,
 };
 
@@ -203,8 +193,7 @@ use super::verifier::{
 // =============================================================================
 
 /// Stable schema identifier for the acceptance contract.
-pub const ACCEPTANCE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.verification.acceptance";
+pub const ACCEPTANCE_SCHEMA_ID: &str = "zamani.quantum.resilience.verification.acceptance";
 
 /// Current semantic version of the acceptance contract.
 pub const ACCEPTANCE_SCHEMA_VERSION: u32 = 1;
@@ -219,6 +208,10 @@ const CODE_FAILED_STAGE: &str = "QR-VER-ACCEPT-003";
 const CODE_INDETERMINATE_STAGE: &str = "QR-VER-ACCEPT-004";
 const CODE_NOT_REQUIRED_STAGE: &str = "QR-VER-ACCEPT-005";
 const CODE_CONFIDENCE_INSUFFICIENT: &str = "QR-VER-ACCEPT-006";
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const CODE_EXISTING_VIOLATION: &str = "QR-VER-ACCEPT-007";
 const CODE_STAGE_CONTRACT: &str = "QR-VER-ACCEPT-008";
 
@@ -232,9 +225,10 @@ const CODE_STAGE_CONTRACT: &str = "QR-VER-ACCEPT-008";
 ///
 /// `Degraded` is intentionally explicit. It must never be inferred merely
 /// because verification is incomplete.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum AcceptanceMode {
     /// All mandatory verification requirements must pass.
+    #[default]
     Strict,
 
     /// Explicitly permits a policy-defined degraded acceptance path.
@@ -253,12 +247,6 @@ impl AcceptanceMode {
             Self::Strict => "strict",
             Self::Degraded => "degraded",
         }
-    }
-}
-
-impl Default for AcceptanceMode {
-    fn default() -> Self {
-        Self::Strict
     }
 }
 
@@ -302,16 +290,12 @@ impl AcceptanceReason {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::AllMandatoryRequirementsPassed => {
-                "all_mandatory_requirements_passed"
-            }
+            Self::AllMandatoryRequirementsPassed => "all_mandatory_requirements_passed",
             Self::RecoveryCycleRequired => "recovery_cycle_required",
             Self::VerificationIndeterminate => "verification_indeterminate",
             Self::VerificationRejected => "verification_rejected",
             Self::ConfidenceInsufficient => "confidence_insufficient",
-            Self::VerificationContractViolation => {
-                "verification_contract_violation"
-            }
+            Self::VerificationContractViolation => "verification_contract_violation",
             Self::InvalidAcceptanceState => "invalid_acceptance_state",
         }
     }
@@ -480,6 +464,18 @@ impl AcceptanceEvaluator {
     /// the verification orchestrator.
     ///
     /// This function is deterministic and contains no machine-specific logic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_inputs` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn evaluate(
         &self,
         request: &VerificationRequest,
@@ -490,11 +486,7 @@ impl AcceptanceEvaluator {
         stages: &[VerificationStageResult],
         violations: &[VerificationViolation],
     ) -> ResilienceResult<AcceptanceOutcome> {
-        self.validate_inputs(
-            request,
-            required_confidence,
-            stages,
-        )?;
+        self.validate_inputs(request, required_confidence, stages)?;
 
         let mut blocking_violations = Vec::new();
 
@@ -508,23 +500,13 @@ impl AcceptanceEvaluator {
         // Validate mandatory stage completeness.
         // ---------------------------------------------------------------------
 
-        self.validate_stage_completeness(
-            request,
-            policy,
-            stages,
-            &mut blocking_violations,
-        );
+        self.validate_stage_completeness(request, policy, stages, &mut blocking_violations);
 
         // ---------------------------------------------------------------------
         // Validate stage states.
         // ---------------------------------------------------------------------
 
-        self.validate_stage_states(
-            request,
-            policy,
-            stages,
-            &mut blocking_violations,
-        );
+        self.validate_stage_states(request, policy, stages, &mut blocking_violations);
 
         // ---------------------------------------------------------------------
         // Validate aggregate state.
@@ -575,10 +557,11 @@ impl AcceptanceEvaluator {
         }
 
         // A successful acceptance path requires an explicitly passed overall
-        // state. "NotRequired" is never sufficient as an overall state.
+        // state. "NotRequired" is never sufficient as an overall state, and
+        // it is rejected, as every other decision point in this module does.
         if overall_state != VerificationState::Passed {
             return Ok(AcceptanceOutcome::new(
-                VerificationDecision::Escalate,
+                VerificationDecision::Reject,
                 AcceptanceReason::InvalidAcceptanceState,
                 overall_confidence,
                 vec![VerificationViolation::new(
@@ -633,6 +616,7 @@ impl AcceptanceEvaluator {
     ///
     /// This function is useful when the verifier has already validated stage
     /// completeness and only needs the final decision.
+    #[must_use]
     pub fn decide(
         &self,
         request: &VerificationRequest,
@@ -674,8 +658,12 @@ impl AcceptanceEvaluator {
     // Input validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_inputs(
-        &self,
+        self,
         request: &VerificationRequest,
         required_confidence: VerificationConfidence,
         stages: &[VerificationStageResult],
@@ -713,8 +701,12 @@ impl AcceptanceEvaluator {
     // Stage completeness
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_stage_completeness(
-        &self,
+        self,
         request: &VerificationRequest,
         policy: VerificationPolicy,
         stages: &[VerificationStageResult],
@@ -722,7 +714,7 @@ impl AcceptanceEvaluator {
     ) {
         let expected = required_stages(request, policy);
 
-        for stage in expected {
+        for &stage in &expected {
             let count = stages
                 .iter()
                 .filter(|candidate| candidate.stage() == stage)
@@ -751,11 +743,13 @@ impl AcceptanceEvaluator {
             }
         }
 
-        // Any unknown stage cannot be silently ignored. This protects the
-        // acceptance boundary if future stages are added without updating the
-        // acceptance contract.
+        // A stage the policy does not require may still be reported, as
+        // `NotRequired` evidence; `validate_stage_states` rejects any other
+        // evidence for it. Acceptance itself is decided here and can never
+        // arrive as a stage, so that one is always a contract violation.
         for stage in stages {
-            if !expected.contains(&stage.stage()) {
+            if !expected.contains(&stage.stage()) && stage.stage() == VerificationStage::Acceptance
+            {
                 violations.push(VerificationViolation::new(
                     VerificationStage::Acceptance,
                     VerificationViolationKind::VerifierContractViolation,
@@ -773,8 +767,12 @@ impl AcceptanceEvaluator {
     // Stage-state validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_stage_states(
-        &self,
+        self,
         _request: &VerificationRequest,
         policy: VerificationPolicy,
         stages: &[VerificationStageResult],
@@ -860,8 +858,12 @@ impl AcceptanceEvaluator {
     // Blocked decision
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn decision_for_blocked_verification(
-        &self,
+        self,
         request: &VerificationRequest,
         state: VerificationState,
         confidence: VerificationConfidence,
@@ -878,9 +880,7 @@ impl AcceptanceEvaluator {
             AcceptanceReason::VerificationContractViolation
         } else if !confidence.meets(request.required_confidence()) {
             AcceptanceReason::ConfidenceInsufficient
-        } else if request.recovery_or_adaptation_performed()
-            && state == VerificationState::Failed
-        {
+        } else if request.recovery_or_adaptation_performed() && state == VerificationState::Failed {
             AcceptanceReason::RecoveryCycleRequired
         } else {
             AcceptanceReason::VerificationRejected
@@ -897,21 +897,26 @@ impl AcceptanceEvaluator {
                 }
             }
 
+            VerificationState::Passed
+                if violations.iter().all(|violation| {
+                    violation.kind() == VerificationViolationKind::ConfidenceInsufficient
+                }) =>
+            {
+                // Everything passed but confidence fell short: more evidence
+                // may settle it, so hand it on rather than reject the result.
+                VerificationDecision::Escalate
+            }
+
             VerificationState::Passed => {
-                // Any violation while the aggregate state says "Passed" is a
-                // contract contradiction. Fail closed.
+                // Any other violation while the aggregate state says "Passed"
+                // is a contract contradiction. Fail closed.
                 VerificationDecision::Reject
             }
 
             VerificationState::NotRequired => VerificationDecision::Reject,
         };
 
-        AcceptanceOutcome::new(
-            decision,
-            reason,
-            confidence,
-            violations,
-        )
+        AcceptanceOutcome::new(decision, reason, confidence, violations)
     }
 }
 
@@ -960,9 +965,7 @@ fn required_stages(
         stages.push(VerificationStage::Confidence);
     }
 
-    if policy.recovery_integrity()
-        && request.recovery_or_adaptation_performed()
-    {
+    if policy.recovery_integrity() && request.recovery_or_adaptation_performed() {
         stages.push(VerificationStage::RecoveryIntegrity);
     }
 
@@ -973,45 +976,25 @@ fn required_stages(
 // Violation mapping
 // =============================================================================
 
-fn violation_kind_for_stage(
-    stage: VerificationStage,
-) -> VerificationViolationKind {
+const fn violation_kind_for_stage(stage: VerificationStage) -> VerificationViolationKind {
     match stage {
-        VerificationStage::Execution => {
-            VerificationViolationKind::ExecutionFailure
-        }
+        VerificationStage::Execution => VerificationViolationKind::ExecutionFailure,
 
-        VerificationStage::ResourceIdentity => {
-            VerificationViolationKind::ResourceIdentityMismatch
-        }
+        VerificationStage::ResourceIdentity => VerificationViolationKind::ResourceIdentityMismatch,
 
-        VerificationStage::Invariants => {
-            VerificationViolationKind::InvariantFailure
-        }
+        VerificationStage::Invariants => VerificationViolationKind::InvariantFailure,
 
-        VerificationStage::Semantic => {
-            VerificationViolationKind::SemanticMismatch
-        }
+        VerificationStage::Semantic => VerificationViolationKind::SemanticMismatch,
 
-        VerificationStage::Result => {
-            VerificationViolationKind::ResultInvalid
-        }
+        VerificationStage::Result => VerificationViolationKind::ResultInvalid,
 
-        VerificationStage::Provenance => {
-            VerificationViolationKind::ProvenanceInvalid
-        }
+        VerificationStage::Provenance => VerificationViolationKind::ProvenanceInvalid,
 
-        VerificationStage::Confidence => {
-            VerificationViolationKind::ConfidenceInsufficient
-        }
+        VerificationStage::Confidence => VerificationViolationKind::ConfidenceInsufficient,
 
-        VerificationStage::RecoveryIntegrity => {
-            VerificationViolationKind::RecoveryIntegrityFailure
-        }
+        VerificationStage::RecoveryIntegrity => VerificationViolationKind::RecoveryIntegrityFailure,
 
-        VerificationStage::Acceptance => {
-            VerificationViolationKind::VerifierContractViolation
-        }
+        VerificationStage::Acceptance => VerificationViolationKind::VerifierContractViolation,
     }
 }
 
@@ -1038,11 +1021,8 @@ mod tests {
             .expect("valid execution identity")
     }
 
-    fn fingerprint(
-        value: &str,
-    ) -> super::super::verifier::SemanticFingerprint {
-        super::super::verifier::SemanticFingerprint::new(value)
-            .expect("valid semantic fingerprint")
+    fn fingerprint(value: &str) -> super::super::verifier::SemanticFingerprint {
+        super::super::verifier::SemanticFingerprint::new(value).expect("valid semantic fingerprint")
     }
 
     fn request() -> VerificationRequest {
@@ -1055,11 +1035,10 @@ mod tests {
         .with_execution_success()
     }
 
-    fn passing_stage(
-        stage: VerificationStage,
-    ) -> VerificationStageResult {
-        VerificationStageResult::from_evidence_for_tests(
+    fn passing_stage(stage: VerificationStage) -> VerificationStageResult {
+        VerificationStageResult::for_tests(
             stage,
+            "test.acceptance",
             VerificationState::Passed,
             VerificationConfidence::certain(),
         )
@@ -1095,10 +1074,7 @@ mod tests {
             )
             .expect("acceptance evaluation should succeed");
 
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Accept
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Accept);
 
         assert!(outcome.accepted());
         assert!(outcome.blocking_violations().is_empty());
@@ -1111,9 +1087,7 @@ mod tests {
 
         let mut stages = strict_stages();
 
-        stages.retain(|stage| {
-            stage.stage() != VerificationStage::Semantic
-        });
+        stages.retain(|stage| stage.stage() != VerificationStage::Semantic);
 
         let outcome = evaluator
             .evaluate(
@@ -1128,14 +1102,12 @@ mod tests {
             .expect("acceptance evaluation should produce a decision");
 
         assert!(!outcome.accepted());
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Reject
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Reject);
 
-        assert!(outcome.blocking_violations().iter().any(|violation| {
-            violation.code() == CODE_MISSING_STAGE
-        }));
+        assert!(outcome
+            .blocking_violations()
+            .iter()
+            .any(|violation| { violation.code() == CODE_MISSING_STAGE }));
     }
 
     #[test]
@@ -1145,17 +1117,14 @@ mod tests {
 
         let mut stages = strict_stages();
 
-        stages.retain(|stage| {
-            stage.stage() != VerificationStage::Result
-        });
+        stages.retain(|stage| stage.stage() != VerificationStage::Result);
 
-        stages.push(
-            VerificationStageResult::from_evidence_for_tests(
-                VerificationStage::Result,
-                VerificationState::Failed,
-                VerificationConfidence::certain(),
-            ),
-        );
+        stages.push(VerificationStageResult::for_tests(
+            VerificationStage::Result,
+            "test.acceptance",
+            VerificationState::Failed,
+            VerificationConfidence::certain(),
+        ));
 
         let outcome = evaluator
             .evaluate(
@@ -1170,32 +1139,25 @@ mod tests {
             .expect("acceptance evaluation should succeed");
 
         assert!(!outcome.accepted());
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Reject
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Reject);
     }
 
     #[test]
     fn failed_verification_after_recovery_requests_repeat() {
         let evaluator = AcceptanceEvaluator::strict();
 
-        let request = request()
-            .with_recovery_or_adaptation();
+        let request = request().with_recovery_or_adaptation();
 
         let mut stages = strict_stages();
 
-        stages.retain(|stage| {
-            stage.stage() != VerificationStage::Result
-        });
+        stages.retain(|stage| stage.stage() != VerificationStage::Result);
 
-        stages.push(
-            VerificationStageResult::from_evidence_for_tests(
-                VerificationStage::Result,
-                VerificationState::Failed,
-                VerificationConfidence::certain(),
-            ),
-        );
+        stages.push(VerificationStageResult::for_tests(
+            VerificationStage::Result,
+            "test.acceptance",
+            VerificationState::Failed,
+            VerificationConfidence::certain(),
+        ));
 
         let outcome = evaluator
             .evaluate(
@@ -1209,10 +1171,7 @@ mod tests {
             )
             .expect("acceptance evaluation should succeed");
 
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Repeat
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Repeat);
 
         assert!(outcome.requires_repeat());
         assert!(!outcome.accepted());
@@ -1225,17 +1184,14 @@ mod tests {
 
         let mut stages = strict_stages();
 
-        stages.retain(|stage| {
-            stage.stage() != VerificationStage::Semantic
-        });
+        stages.retain(|stage| stage.stage() != VerificationStage::Semantic);
 
-        stages.push(
-            VerificationStageResult::from_evidence_for_tests(
-                VerificationStage::Semantic,
-                VerificationState::Indeterminate,
-                VerificationConfidence::none(),
-            ),
-        );
+        stages.push(VerificationStageResult::for_tests(
+            VerificationStage::Semantic,
+            "test.acceptance",
+            VerificationState::Indeterminate,
+            VerificationConfidence::none(),
+        ));
 
         let outcome = evaluator
             .evaluate(
@@ -1249,10 +1205,7 @@ mod tests {
             )
             .expect("acceptance evaluation should succeed");
 
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Escalate
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Escalate);
 
         assert!(outcome.requires_escalation());
         assert!(!outcome.accepted());
@@ -1265,11 +1218,9 @@ mod tests {
 
         let stages = strict_stages();
 
-        let required = VerificationConfidence::from_basis_points(9_000)
-            .expect("valid confidence");
+        let required = VerificationConfidence::from_basis_points(9_000).expect("valid confidence");
 
-        let actual = VerificationConfidence::from_basis_points(8_999)
-            .expect("valid confidence");
+        let actual = VerificationConfidence::from_basis_points(8_999).expect("valid confidence");
 
         let outcome = evaluator
             .evaluate(
@@ -1284,10 +1235,7 @@ mod tests {
             .expect("acceptance evaluation should succeed");
 
         assert!(!outcome.accepted());
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Escalate
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Escalate);
     }
 
     #[test]
@@ -1316,10 +1264,7 @@ mod tests {
             .expect("acceptance evaluation should succeed");
 
         assert!(!outcome.accepted());
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Reject
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Reject);
     }
 
     #[test]
@@ -1374,10 +1319,7 @@ mod tests {
             .expect("acceptance evaluation should succeed");
 
         assert!(!outcome.accepted());
-        assert_eq!(
-            outcome.decision(),
-            VerificationDecision::Reject
-        );
+        assert_eq!(outcome.decision(), VerificationDecision::Reject);
     }
 
     #[test]
@@ -1393,13 +1335,15 @@ mod tests {
             passing_stage(VerificationStage::Invariants),
             passing_stage(VerificationStage::Semantic),
             passing_stage(VerificationStage::Result),
-            VerificationStageResult::from_evidence_for_tests(
+            VerificationStageResult::for_tests(
                 VerificationStage::Provenance,
+                "test.acceptance",
                 VerificationState::NotRequired,
                 VerificationConfidence::certain(),
             ),
-            VerificationStageResult::from_evidence_for_tests(
+            VerificationStageResult::for_tests(
                 VerificationStage::Confidence,
+                "test.acceptance",
                 VerificationState::NotRequired,
                 VerificationConfidence::certain(),
             ),
@@ -1424,8 +1368,7 @@ mod tests {
     fn recovery_integrity_is_required_only_after_recovery() {
         let evaluator = AcceptanceEvaluator::strict();
 
-        let request = request()
-            .with_recovery_or_adaptation();
+        let request = request().with_recovery_or_adaptation();
 
         let stages = strict_stages();
 
@@ -1454,65 +1397,5 @@ mod tests {
 // Test-only construction support
 // =============================================================================
 //
-// `VerificationStageResult` intentionally keeps its constructor private in
-// verifier.rs. Tests in this module need deterministic stage fixtures without
-// exposing an unsafe/public construction path.
-//
-// The production implementation below is compiled only for tests.
-
-#[cfg(test)]
-trait VerificationStageResultTestExt {
-    fn from_evidence_for_tests(
-        stage: VerificationStage,
-        state: VerificationState,
-        confidence: VerificationConfidence,
-    ) -> Self;
-}
-
-#[cfg(test)]
-impl VerificationStageResultTestExt for VerificationStageResult {
-    fn from_evidence_for_tests(
-        stage: VerificationStage,
-        state: VerificationState,
-        confidence: VerificationConfidence,
-    ) -> Self {
-        // This extension point intentionally cannot construct the private
-        // fields of verifier.rs from another module. The actual repository
-        // integration should therefore expose a crate-visible constructor
-        // such as:
-        //
-        // pub(crate) fn from_evidence_for_acceptance(...)
-        //
-        // in verifier.rs.
-        //
-        // Keeping this explicit is preferable to using unsafe reflection or
-        // duplicating VerificationStageResult.
-        //
-        // The implementation is supplied through the verifier module's
-        // crate-level test constructor in the integration patch described
-        // below.
-        VerificationStageResult::from_evidence_for_acceptance(
-            stage,
-            "test.acceptance",
-            VerificationStateEvidence::new(state, confidence),
-        )
-    }
-}
-
-/// Test-only representation used by the crate-visible verifier constructor.
-#[cfg(test)]
-#[derive(Debug, Clone, Copy)]
-struct VerificationStateEvidence {
-    state: VerificationState,
-    confidence: VerificationConfidence,
-}
-
-#[cfg(test)]
-impl VerificationStateEvidence {
-    const fn new(
-        state: VerificationState,
-        confidence: VerificationConfidence,
-    ) -> Self {
-        Self { state, confidence }
-    }
-}
+// `VerificationStageResult` keeps its fields private to verifier.rs, which
+// offers a test-only `for_tests` constructor for fixtures like these.

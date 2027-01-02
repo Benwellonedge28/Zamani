@@ -15,8 +15,10 @@
 //!
 //! Backend selection answers:
 //!
-//!     "Which already-discovered execution environment is valid for this
-//!      computation under the current policy and capability state?"
+//! ```text
+//! "Which already-discovered execution environment is valid for this
+//!  computation under the current policy and capability state?"
+//! ```
 //!
 //! It does NOT implement provider discovery, hardware capability modelling,
 //! routing, scheduling, compilation, optimization, QEC, execution, or policy.
@@ -71,11 +73,15 @@
 //!
 //! The canonical action for changing execution environment is:
 //!
-//!     crate::quantum::resilience::planning::action::ActionKind::Migrate
+//! ```text
+//! crate::quantum::resilience::planning::action::ActionKind::Migrate
+//! ```
 //!
 //! with:
 //!
-//!     ActionPayload::Migrate { scope, target }
+//! ```text
+//! ActionPayload::Migrate { scope, target }
+//! ```
 //!
 //! Backend selection is the target-validation/selection mechanism behind that
 //! action. Migration/execution of state remains owned by the recovery/runtime
@@ -91,15 +97,21 @@
 //! Hardware identity, capabilities, topology, calibration, status and device
 //! registration remain owned by:
 //!
-//!     crate::quantum::hardware
+//! ```text
+//! crate::quantum::hardware
+//! ```
 //!
 //! In particular, the authoritative registry is:
 //!
-//!     crate::quantum::hardware::device_registry
+//! ```text
+//! crate::quantum::hardware::device_registry
+//! ```
 //!
 //! and workload/backend compatibility is owned by:
 //!
-//!     crate::quantum::hardware::compatibility
+//! ```text
+//! crate::quantum::hardware::compatibility
+//! ```
 //!
 //! This file intentionally does not duplicate those structures.
 //!
@@ -140,11 +152,13 @@
 //!
 //! These are deliberately separate concerns:
 //!
-//!     backend selection
-//!         -> identify a compatible target
+//! ```text
+//! backend selection
+//!     -> identify a compatible target
 //!
-//!     migration
-//!         -> move/continue execution on that target
+//! migration
+//!     -> move/continue execution on that target
+//! ```
 //!
 //! The selected target must be compatible before migration is authorized.
 //! Migration may additionally require:
@@ -168,11 +182,13 @@
 //!
 //! A target change can require a composed adaptation such as:
 //!
-//!     Migrate
-//!       -> Recompile
-//!       -> Remap/Reroute
-//!       -> Reschedule
-//!       -> Verify
+//! ```text
+//! Migrate
+//!   -> Recompile
+//!   -> Remap/Reroute
+//!   -> Reschedule
+//!   -> Verify
+//! ```
 //!
 //! This adapter only establishes the target-selection boundary. It must not
 //! silently perform the other adaptations.
@@ -220,19 +236,21 @@
 //!
 //! Selection follows the generic adaptation lifecycle:
 //!
-//!     Preflight
-//!         |
-//!         v
-//!     Prepare
-//!         |
-//!         v
-//!     selected-target candidate
-//!         |
-//!         v
-//!     Commit
-//!         |
-//!         v
-//!     Verify
+//! ```text
+//! Preflight
+//!     |
+//!     v
+//! Prepare
+//!     |
+//!     v
+//! selected-target candidate
+//!     |
+//!     v
+//! Commit
+//!     |
+//!     v
+//! Verify
+//! ```
 //!
 //! Preparation must not mutate the authoritative execution environment.
 //!
@@ -265,7 +283,9 @@
 //! If a concrete hardware/compatibility integration needs qubit identities it
 //! MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and never a resilience-local replacement.
 //!
@@ -324,28 +344,13 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::resilience::adaptation::adapter::{
-    AdaptationAdapter,
-    AdaptationCandidate,
-    AdaptationCapabilities,
-    AdaptationOperation,
-    AdaptationRequest,
-    AdaptationResult,
-    AdaptationStatus,
-    AdapterId,
-    AdapterVersion,
+    AdaptationAdapter, AdaptationCandidate, AdaptationCapabilities, AdaptationOperation,
+    AdaptationRequest, AdaptationResult, AdaptationStatus, AdapterId, AdapterVersion,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
-use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    ActionPayload,
-    ResourceId,
-};
+use crate::quantum::resilience::planning::action::{ActionKind, ActionPayload, ResourceId};
 
 // ============================================================================
 // Stable schema identity
@@ -363,8 +368,7 @@ pub const BACKEND_SELECTION_ADAPTER_ID: &str =
     "zamani.quantum.resilience.adaptation.backend_selection";
 
 /// Semantic implementation version of the adapter.
-pub const BACKEND_SELECTION_ADAPTER_VERSION: AdapterVersion =
-    AdapterVersion::new(1, 0, 0);
+pub const BACKEND_SELECTION_ADAPTER_VERSION: AdapterVersion = AdapterVersion::new(1, 0, 0);
 
 // ============================================================================
 // Supported action
@@ -387,11 +391,15 @@ pub struct BackendCandidateId(String);
 
 impl BackendCandidateId {
     /// Creates a validated opaque candidate identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidIdentifier,
             ));
         }
@@ -427,6 +435,10 @@ impl fmt::Display for BackendCandidateId {
 /// These describe the service boundary, not the hardware. Hardware
 /// capabilities remain authoritative in `quantum::hardware`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BackendSelectionCapabilities {
     preflight: bool,
     prepare: bool,
@@ -439,6 +451,10 @@ pub struct BackendSelectionCapabilities {
 impl BackendSelectionCapabilities {
     /// Creates service capabilities.
     #[must_use]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     pub const fn new(
         preflight: bool,
         prepare: bool,
@@ -518,13 +534,13 @@ pub struct BackendTarget {
 impl BackendTarget {
     /// Creates a target reference from a canonical resource ID.
     #[must_use]
-    pub fn new(resource_id: ResourceId) -> Self {
+    pub const fn new(resource_id: ResourceId) -> Self {
         Self { resource_id }
     }
 
     /// Returns the canonical target resource ID.
     #[must_use]
-    pub fn resource_id(&self) -> &ResourceId {
+    pub const fn resource_id(&self) -> &ResourceId {
         &self.resource_id
     }
 
@@ -563,9 +579,17 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     fn capabilities(&self) -> BackendSelectionCapabilities;
 
     /// Performs non-mutating validation of the migration/selection request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()>;
 
     /// Prepares a target-selection candidate without making it authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn prepare(
         &self,
         request: &AdaptationRequest,
@@ -577,6 +601,10 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     /// Returns `true` only if the target selection was actually committed.
     /// The service must revalidate the target against the current authoritative
     /// registry/capability state before committing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &AdaptationRequest,
@@ -587,6 +615,10 @@ pub trait BackendSelectionService: Send + Sync + fmt::Debug {
     /// Verifies the service-local target-selection result.
     ///
     /// This is not a replacement for final semantic verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when verification fails.
     fn verify(
         &self,
         request: &AdaptationRequest,
@@ -630,12 +662,20 @@ where
     S: BackendSelectionService,
 {
     /// Creates an adapter around an authoritative selection service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(selector: Arc<S>) -> ResilienceResult<Self> {
         let id = AdapterId::new(BACKEND_SELECTION_ADAPTER_ID)?;
         Ok(Self { id, selector })
     }
 
     /// Creates an adapter from an owned selection service.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input is invalid.
     pub fn from_selector(selector: S) -> ResilienceResult<Self> {
         Self::new(Arc::new(selector))
     }
@@ -648,7 +688,7 @@ where
 
     /// Returns the shared selection-service handle.
     #[must_use]
-    pub fn selector_handle(&self) -> &Arc<S> {
+    pub const fn selector_handle(&self) -> &Arc<S> {
         &self.selector
     }
 
@@ -659,39 +699,33 @@ where
     }
 
     /// Extracts and validates the canonical migration target.
-    fn target_from_request(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<BackendTarget> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn target_from_request(&self, request: &AdaptationRequest) -> ResilienceResult<BackendTarget> {
         match request.action_payload() {
-            ActionPayload::Migrate { target, .. } => {
-                Ok(BackendTarget::new(target.clone()))
-            }
-            _ => Err(ResilienceError::new(
+            ActionPayload::Migrate { target, .. } => Ok(BackendTarget::new(target.clone())),
+            _ => Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             )),
         }
     }
 
     /// Validates the generic request and backend-selection service contract.
-    fn validate_request(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn validate_request(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         request.validate()?;
 
         if request.action_kind() != ActionKind::Migrate {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         let capabilities = self.selector.capabilities();
 
-        if request.deterministic_required()
-            && !capabilities.deterministic()
-        {
-            return Err(ResilienceError::new(
+        if request.deterministic_required() && !capabilities.deterministic() {
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::CompatibilityFailure,
             ));
         }
@@ -700,7 +734,7 @@ where
             || !capabilities.supports_prepare()
             || !capabilities.supports_commit()
         {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::BackendSelectionFailed,
             ));
         }
@@ -708,7 +742,7 @@ where
         let target = self.target_from_request(request)?;
 
         if target.as_str().is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidIdentifier,
             ));
         }
@@ -724,27 +758,23 @@ where
         candidate: &AdaptationCandidate,
     ) -> ResilienceResult<BackendCandidateId> {
         if candidate.adapter() != &self.id {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         if candidate.action() != ActionKind::Migrate {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
 
         if candidate.generation() != request.generation() {
-            return Err(ResilienceError::new(
-                ResilienceErrorCode::PlanStale,
-            ));
+            return Err(ResilienceError::from_code(ResilienceErrorCode::PlanStale));
         }
 
-        if candidate.semantic_revision()
-            != request.semantic_revision()
-        {
-            return Err(ResilienceError::new(
+        if candidate.semantic_revision() != request.semantic_revision() {
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::SemanticAdaptationViolation,
             ));
         }
@@ -768,10 +798,7 @@ where
     }
 
     /// Prepares a backend-selection candidate.
-    fn prepare_selection(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<AdaptationResult> {
+    fn prepare_selection(&self, request: &AdaptationRequest) -> ResilienceResult<AdaptationResult> {
         self.validate_request(request)?;
 
         let target = self.target_from_request(request)?;
@@ -780,16 +807,14 @@ where
         let candidate_id = self.selector.prepare(request, &target)?;
         let candidate = self.make_candidate(request, candidate_id)?;
 
-        Ok(
-            AdaptationResult::new(
-                self.id.clone(),
-                ActionKind::Migrate,
-                AdaptationStatus::Prepared,
-                request.generation().clone(),
-                request.semantic_revision().clone(),
-            )
-            .with_candidate(candidate),
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Migrate,
+            AdaptationStatus::Prepared,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate))
     }
 
     /// Commits a prepared backend-selection candidate.
@@ -803,35 +828,27 @@ where
         let target = self.target_from_request(request)?;
         let candidate_id = self.validate_candidate(request, candidate)?;
 
-        let committed = self.selector.commit(
-            request,
-            &target,
-            &candidate_id,
-        )?;
+        let committed = self.selector.commit(request, &target, &candidate_id)?;
 
         if !committed {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Migrate,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Migrate,
-                AdaptationStatus::CommittedPendingVerification,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Migrate,
+            AdaptationStatus::CommittedPendingVerification,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 
     /// Verifies a committed backend-selection candidate.
@@ -845,35 +862,27 @@ where
         let target = self.target_from_request(request)?;
         let candidate_id = self.validate_candidate(request, candidate)?;
 
-        let verified = self.selector.verify(
-            request,
-            &target,
-            &candidate_id,
-        )?;
+        let verified = self.selector.verify(request, &target, &candidate_id)?;
 
         if !verified {
-            return Ok(
-                AdaptationResult::new(
-                    self.id.clone(),
-                    ActionKind::Migrate,
-                    AdaptationStatus::Rejected,
-                    request.generation().clone(),
-                    request.semantic_revision().clone(),
-                )
-                .with_candidate(candidate.clone()),
-            );
-        }
-
-        Ok(
-            AdaptationResult::new(
+            return Ok(AdaptationResult::new(
                 self.id.clone(),
                 ActionKind::Migrate,
-                AdaptationStatus::Committed,
+                AdaptationStatus::Rejected,
                 request.generation().clone(),
                 request.semantic_revision().clone(),
             )
-            .with_candidate(candidate.clone()),
+            .with_candidate(candidate.clone()));
+        }
+
+        Ok(AdaptationResult::new(
+            self.id.clone(),
+            ActionKind::Migrate,
+            AdaptationStatus::Committed,
+            request.generation().clone(),
+            request.semantic_revision().clone(),
         )
+        .with_candidate(candidate.clone()))
     }
 }
 
@@ -912,10 +921,7 @@ where
         &SUPPORTED_ACTIONS
     }
 
-    fn preflight(
-        &self,
-        request: &AdaptationRequest,
-    ) -> ResilienceResult<()> {
+    fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
         self.validate_request(request)?;
         self.selector.preflight(request)
     }
@@ -929,28 +935,20 @@ where
             AdaptationOperation::Preflight => {
                 self.preflight(request)?;
 
-                Ok(
-                    AdaptationResult::new(
-                        self.id.clone(),
-                        ActionKind::Migrate,
-                        AdaptationStatus::Prepared,
-                        request.generation().clone(),
-                        request.semantic_revision().clone(),
-                    ),
-                )
+                Ok(AdaptationResult::new(
+                    self.id.clone(),
+                    ActionKind::Migrate,
+                    AdaptationStatus::Prepared,
+                    request.generation().clone(),
+                    request.semantic_revision().clone(),
+                ))
             }
 
-            AdaptationOperation::Prepare => {
-                self.prepare_selection(request)
-            }
+            AdaptationOperation::Prepare => self.prepare_selection(request),
 
-            AdaptationOperation::Commit { candidate } => {
-                self.commit_selection(request, candidate)
-            }
+            AdaptationOperation::Commit { candidate } => self.commit_selection(request, candidate),
 
-            AdaptationOperation::Verify { candidate } => {
-                self.verify_selection(request, candidate)
-            }
+            AdaptationOperation::Verify { candidate } => self.verify_selection(request, candidate),
         }
     }
 }
@@ -960,8 +958,7 @@ where
 // ============================================================================
 
 /// Thread-safe shared backend-selection adapter handle.
-pub type BackendSelectionAdapterHandle<S> =
-    Arc<BackendSelectionAdapter<S>>;
+pub type BackendSelectionAdapterHandle<S> = Arc<BackendSelectionAdapter<S>>;
 
 // ============================================================================
 // Tests
@@ -972,17 +969,11 @@ mod tests {
     use super::*;
 
     use crate::quantum::resilience::adaptation::adapter::{
-        AdaptationOperation,
-        AdaptationRequest,
-        ExecutionGeneration,
-        SemanticRevision,
+        AdaptationOperation, AdaptationRequest, ExecutionGeneration, SemanticRevision,
     };
 
     use crate::quantum::resilience::planning::action::{
-        ActionPayload,
-        ActionScope,
-        RecoveryAction,
-        ResourceId,
+        ActionId, ActionReason, ActionScope, RecoveryAction, ResourceId,
     };
 
     #[derive(Debug, Default)]
@@ -990,22 +981,12 @@ mod tests {
 
     impl BackendSelectionService for TestBackendSelectionService {
         fn capabilities(&self) -> BackendSelectionCapabilities {
-            BackendSelectionCapabilities::new(
-                true,
-                true,
-                true,
-                true,
-                true,
-                true,
-            )
+            BackendSelectionCapabilities::new(true, true, true, true, true, true)
         }
 
-        fn preflight(
-            &self,
-            request: &AdaptationRequest,
-        ) -> ResilienceResult<()> {
+        fn preflight(&self, request: &AdaptationRequest) -> ResilienceResult<()> {
             if request.action_kind() != ActionKind::Migrate {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InvalidArgument,
                 ));
             }
@@ -1018,10 +999,7 @@ mod tests {
             _request: &AdaptationRequest,
             target: &BackendTarget,
         ) -> ResilienceResult<BackendCandidateId> {
-            BackendCandidateId::new(format!(
-                "candidate:{}",
-                target.as_str()
-            ))
+            BackendCandidateId::new(format!("candidate:{}", target.as_str()))
         }
 
         fn commit(
@@ -1044,45 +1022,35 @@ mod tests {
     }
 
     fn migration_request() -> AdaptationRequest {
-        let target = ResourceId::new("target-environment")
-            .expect("test target must be valid");
+        let target = ResourceId::new("target-environment").expect("test target must be valid");
 
-        let action = RecoveryAction::new(
-            ActionKind::Migrate,
-            ActionPayload::Migrate {
-                scope: ActionScope::Execution,
-                target,
-            },
-        );
+        let action = RecoveryAction::migrate(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::ExecutionEnvironmentUnavailable,
+            ActionScope::Execution,
+            target,
+        )
+        .expect("valid test action");
 
         AdaptationRequest::new(
             action,
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         )
     }
 
     #[test]
     fn adapter_supports_only_migration() {
-        let adapter = BackendSelectionAdapter::from_selector(
-            TestBackendSelectionService,
-        )
-        .expect("adapter construction must succeed");
+        let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
+            .expect("adapter construction must succeed");
 
-        assert_eq!(
-            adapter.supported_actions(),
-            &[ActionKind::Migrate]
-        );
+        assert_eq!(adapter.supported_actions(), &[ActionKind::Migrate]);
     }
 
     #[test]
     fn prepare_commit_verify_are_transactional() {
-        let adapter = BackendSelectionAdapter::from_selector(
-            TestBackendSelectionService,
-        )
-        .expect("adapter construction must succeed");
+        let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
+            .expect("adapter construction must succeed");
 
         let request = migration_request();
 
@@ -1090,9 +1058,7 @@ mod tests {
             .execute(&AdaptationOperation::Prepare, &request)
             .expect("prepare must succeed");
 
-        let candidate = prepared
-            .candidate()
-            .expect("prepare must return candidate");
+        let candidate = prepared.candidate().expect("prepare must return candidate");
 
         let committed = adapter
             .execute(
@@ -1117,18 +1083,13 @@ mod tests {
             )
             .expect("verification must succeed");
 
-        assert_eq!(
-            verified.status(),
-            AdaptationStatus::Committed
-        );
+        assert_eq!(verified.status(), AdaptationStatus::Committed);
     }
 
     #[test]
     fn stale_generation_is_rejected() {
-        let adapter = BackendSelectionAdapter::from_selector(
-            TestBackendSelectionService,
-        )
-        .expect("adapter construction must succeed");
+        let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
+            .expect("adapter construction must succeed");
 
         let request = migration_request();
 
@@ -1136,96 +1097,69 @@ mod tests {
             .execute(&AdaptationOperation::Prepare, &request)
             .expect("prepare must succeed");
 
-        let candidate = prepared
-            .candidate()
-            .expect("candidate must exist")
-            .clone();
+        let candidate = prepared.candidate().expect("candidate must exist").clone();
 
         let stale_request = {
-            let target = ResourceId::new("target-environment")
-                .expect("test target must be valid");
+            let target = ResourceId::new("target-environment").expect("test target must be valid");
 
-            let action = RecoveryAction::new(
-                ActionKind::Migrate,
-                ActionPayload::Migrate {
-                    scope: ActionScope::Execution,
-                    target,
-                },
-            );
+            let action = RecoveryAction::migrate(
+                ActionId::new(1).expect("valid action id"),
+                ActionReason::ExecutionEnvironmentUnavailable,
+                ActionScope::Execution,
+                target,
+            )
+            .expect("valid test action");
 
             AdaptationRequest::new(
                 action,
-                ExecutionGeneration::new("generation-2")
-                    .expect("test generation must be valid"),
-                SemanticRevision::new("semantic-1")
-                    .expect("test semantic revision must be valid"),
+                ExecutionGeneration::new("generation-2").expect("test generation must be valid"),
+                SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
             )
         };
 
-        let result = adapter.execute(
-            &AdaptationOperation::Commit { candidate },
-            &stale_request,
-        );
+        let result = adapter.execute(&AdaptationOperation::Commit { candidate }, &stale_request);
 
         assert!(result.is_err());
         assert_eq!(
-            result
-                .expect_err("stale generation must fail")
-                .code(),
+            result.expect_err("stale generation must fail").code(),
             ResilienceErrorCode::PlanStale
         );
     }
 
     #[test]
     fn wrong_action_is_rejected() {
-        let adapter = BackendSelectionAdapter::from_selector(
-            TestBackendSelectionService,
-        )
-        .expect("adapter construction must succeed");
+        let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
+            .expect("adapter construction must succeed");
 
-        let action = RecoveryAction::new(
-            ActionKind::Reoptimize,
-            ActionPayload::Reoptimize {
-                scope: ActionScope::Execution,
-            },
-        );
+        let action = RecoveryAction::reoptimize(
+            ActionId::new(1).expect("valid action id"),
+            ActionReason::CompilationInvalid,
+            ActionScope::Execution,
+        )
+        .expect("valid test action");
 
         let request = AdaptationRequest::new(
             action,
-            ExecutionGeneration::new("generation-1")
-                .expect("test generation must be valid"),
-            SemanticRevision::new("semantic-1")
-                .expect("test semantic revision must be valid"),
+            ExecutionGeneration::new("generation-1").expect("test generation must be valid"),
+            SemanticRevision::new("semantic-1").expect("test semantic revision must be valid"),
         );
 
         let result = adapter.preflight(&request);
 
         assert!(result.is_err());
         assert_eq!(
-            result
-                .expect_err("wrong action must fail")
-                .code(),
+            result.expect_err("wrong action must fail").code(),
             ResilienceErrorCode::InvalidArgument
         );
     }
 
     #[test]
     fn deterministic_selection_is_reported() {
-        let adapter = BackendSelectionAdapter::from_selector(
-            TestBackendSelectionService,
-        )
-        .expect("adapter construction must succeed");
+        let adapter = BackendSelectionAdapter::from_selector(TestBackendSelectionService)
+            .expect("adapter construction must succeed");
 
-        assert!(
-            adapter
-                .selection_capabilities()
-                .deterministic()
-        );
+        assert!(adapter.selection_capabilities().deterministic());
 
-        assert!(
-            adapter
-                .capabilities()
-                .deterministic()
-        );
+        assert!(adapter.capabilities().deterministic());
     }
 }

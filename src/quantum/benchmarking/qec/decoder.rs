@@ -189,24 +189,12 @@
 use core::fmt;
 use std::time::{Duration, Instant};
 
-use super::super::error_correction::decoder::{
-    DecodeContext,
-    DecodeInput,
-    Decoder,
+use crate::quantum::error_correction::decoder::{DecodeContext, DecodeInput, Decoder};
+use crate::quantum::error_correction::decoder_result::{
+    Correction, DecodeResourceUsage, DecodeResult, DecodeTermination, DecoderId,
 };
-use super::super::error_correction::decoder_result::{
-    Correction,
-    DecodeResourceUsage,
-    DecodeResult,
-    DecodeTermination,
-    DecoderId,
-};
-use super::super::error_correction::errors::{
-    DecoderKind,
-    QecError,
-    QecResult,
-};
-use super::super::error_correction::stabilizer::Syndrome;
+use crate::quantum::error_correction::errors::DecoderKind;
+use crate::quantum::error_correction::stabilizer::Syndrome;
 
 /* ========================================================================= */
 /* Public constants                                                          */
@@ -248,28 +236,16 @@ pub enum DecoderBenchmarkError {
     EmptyWorkload,
 
     /// The benchmark workload exceeded its safety bound.
-    WorkloadLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    WorkloadLimitExceeded { requested: usize, maximum: usize },
 
     /// Warm-up workload exceeded its safety bound.
-    WarmupLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    WarmupLimitExceeded { requested: usize, maximum: usize },
 
     /// A label was too large.
-    LabelTooLong {
-        bytes: usize,
-        maximum: usize,
-    },
+    LabelTooLong { bytes: usize, maximum: usize },
 
     /// Benchmark case identity is invalid.
-    InvalidCase {
-        index: usize,
-        message: String,
-    },
+    InvalidCase { index: usize, message: String },
 
     /// Latency statistics could not be calculated.
     InvalidLatencyData,
@@ -278,94 +254,71 @@ pub enum DecoderBenchmarkError {
     AggregateOverflow,
 
     /// A decoder returned an invalid successful result.
-    InvalidDecoderResult {
-        index: usize,
-        message: String,
-    },
+    InvalidDecoderResult { index: usize, message: String },
 
     /// The benchmark was configured inconsistently.
-    InvalidConfiguration {
-        message: String,
-    },
+    InvalidConfiguration { message: String },
 }
 
 impl fmt::Display for DecoderBenchmarkError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyWorkload => {
-                formatter.write_str(
-                    "QEC decoder benchmark requires at least one measured case",
+                formatter.write_str("QEC decoder benchmark requires at least one measured case")
+            }
+
+            Self::WorkloadLimitExceeded { requested, maximum } => {
+                write!(
+                    formatter,
+                    "QEC decoder benchmark workload contains {requested} cases; \
+                     maximum is {maximum}"
                 )
             }
 
-            Self::WorkloadLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::WarmupLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
-                    "QEC decoder benchmark workload contains {} cases; \
-                     maximum is {}",
-                    requested, maximum
-                )
-            }
-
-            Self::WarmupLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "QEC decoder benchmark contains {} warm-up cases; \
-                     maximum is {}",
-                    requested, maximum
+                    "QEC decoder benchmark contains {requested} warm-up cases; \
+                     maximum is {maximum}"
                 )
             }
 
             Self::LabelTooLong { bytes, maximum } => {
                 write!(
                     formatter,
-                    "benchmark case label is {} bytes; maximum is {}",
-                    bytes, maximum
+                    "benchmark case label is {bytes} bytes; maximum is {maximum}"
                 )
             }
 
             Self::InvalidCase { index, message } => {
                 write!(
                     formatter,
-                    "invalid decoder benchmark case {}: {}",
-                    index, message
+                    "invalid decoder benchmark case {index}: {message}"
                 )
             }
 
-            Self::InvalidLatencyData => {
-                formatter.write_str(
-                    "latency statistics cannot be calculated from the \
+            Self::InvalidLatencyData => formatter.write_str(
+                "latency statistics cannot be calculated from the \
                      supplied benchmark observations",
-                )
-            }
+            ),
 
-            Self::AggregateOverflow => {
-                formatter.write_str(
-                    "decoder benchmark aggregate would overflow its \
+            Self::AggregateOverflow => formatter.write_str(
+                "decoder benchmark aggregate would overflow its \
                      numeric representation",
-                )
-            }
+            ),
 
             Self::InvalidDecoderResult { index, message } => {
                 write!(
                     formatter,
                     "decoder returned an invalid result for benchmark \
-                     case {}: {}",
-                    index, message
+                     case {index}: {message}"
                 )
             }
 
             Self::InvalidConfiguration { message } => {
                 write!(
                     formatter,
-                    "invalid QEC decoder benchmark configuration: {}",
-                    message
+                    "invalid QEC decoder benchmark configuration: {message}"
                 )
             }
         }
@@ -375,8 +328,7 @@ impl fmt::Display for DecoderBenchmarkError {
 impl std::error::Error for DecoderBenchmarkError {}
 
 /// Result type for this module.
-pub type DecoderBenchmarkResult<T> =
-    Result<T, DecoderBenchmarkError>;
+pub type DecoderBenchmarkResult<T> = Result<T, DecoderBenchmarkError>;
 
 /* ========================================================================= */
 /* Oracle mode                                                               */
@@ -397,6 +349,7 @@ pub enum OracleMode {
 
 impl OracleMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ExactCorrection => "exact_correction",
@@ -405,6 +358,7 @@ impl OracleMode {
     }
 
     /// Returns whether the mode provides an explicit correction oracle.
+    #[must_use]
     pub const fn has_oracle(self) -> bool {
         matches!(self, Self::ExactCorrection)
     }
@@ -457,14 +411,16 @@ impl Default for DecoderBenchmarkConfig {
 
 impl DecoderBenchmarkConfig {
     /// Validates benchmark configuration.
-    pub fn validate(&self) -> DecoderBenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: warm-up workload exceeded its safety bound.
+    pub const fn validate(&self) -> DecoderBenchmarkResult<()> {
         if self.warmup_runs > MAX_WARMUP_CASES {
-            return Err(
-                DecoderBenchmarkError::WarmupLimitExceeded {
-                    requested: self.warmup_runs,
-                    maximum: MAX_WARMUP_CASES,
-                },
-            );
+            return Err(DecoderBenchmarkError::WarmupLimitExceeded {
+                requested: self.warmup_runs,
+                maximum: MAX_WARMUP_CASES,
+            });
         }
 
         Ok(())
@@ -493,27 +449,32 @@ pub struct DecoderBenchmarkCase {
 
 impl DecoderBenchmarkCase {
     /// Creates a case without an exact correction oracle.
-    pub fn new(
-        id: u64,
-        syndrome: Syndrome,
-    ) -> DecoderBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when the arguments are invalid.
+    pub fn new(id: u64, syndrome: Syndrome) -> DecoderBenchmarkResult<Self> {
         Self::with_oracle(id, syndrome, None)
     }
 
     /// Creates a case with an exact correction oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when the value is rejected.
     pub fn with_expected_correction(
         id: u64,
         syndrome: Syndrome,
         expected_correction: Correction,
     ) -> DecoderBenchmarkResult<Self> {
-        Self::with_oracle(
-            id,
-            syndrome,
-            Some(expected_correction),
-        )
+        Self::with_oracle(id, syndrome, Some(expected_correction))
     }
 
     /// Creates a case with an optional oracle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: benchmark case identity is invalid.
     pub fn with_oracle(
         id: u64,
         syndrome: Syndrome,
@@ -529,15 +490,12 @@ impl DecoderBenchmarkCase {
              * verification layers remain authoritative for topology.
              */
             if correction.num_qubits() == 0 {
-                return Err(
-                    DecoderBenchmarkError::InvalidCase {
-                        index: 0,
-                        message:
-                            "expected correction must contain at least one \
+                return Err(DecoderBenchmarkError::InvalidCase {
+                    index: 0,
+                    message: "expected correction must contain at least one \
                              physical qubit"
-                                .to_owned(),
-                    },
-                );
+                        .to_owned(),
+                });
             }
         }
 
@@ -550,19 +508,18 @@ impl DecoderBenchmarkCase {
     }
 
     /// Attaches a label to this case.
-    pub fn with_label(
-        mut self,
-        label: impl Into<String>,
-    ) -> DecoderBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: A label was too large.
+    pub fn with_label(mut self, label: impl Into<String>) -> DecoderBenchmarkResult<Self> {
         let label = label.into();
 
         if label.len() > MAX_LABEL_BYTES {
-            return Err(
-                DecoderBenchmarkError::LabelTooLong {
-                    bytes: label.len(),
-                    maximum: MAX_LABEL_BYTES,
-                },
-            );
+            return Err(DecoderBenchmarkError::LabelTooLong {
+                bytes: label.len(),
+                maximum: MAX_LABEL_BYTES,
+            });
         }
 
         self.label = Some(label);
@@ -583,13 +540,13 @@ impl DecoderBenchmarkCase {
 
     /// Returns the syndrome.
     #[must_use]
-    pub fn syndrome(&self) -> &Syndrome {
+    pub const fn syndrome(&self) -> &Syndrome {
         &self.syndrome
     }
 
     /// Returns the expected correction, when present.
     #[must_use]
-    pub fn expected_correction(&self) -> Option<&Correction> {
+    pub const fn expected_correction(&self) -> Option<&Correction> {
         self.expected_correction.as_ref()
     }
 
@@ -628,20 +585,13 @@ impl CaseOutcome {
     /// Returns true if this case is considered a successful decode.
     #[must_use]
     pub const fn is_success(self) -> bool {
-        matches!(
-            self,
-            Self::Correct
-                | Self::SuccessfulWithoutOracle
-        )
+        matches!(self, Self::Correct | Self::SuccessfulWithoutOracle)
     }
 
     /// Returns true when correctness was explicitly established.
     #[must_use]
     pub const fn correctness_known(self) -> bool {
-        matches!(
-            self,
-            Self::Correct | Self::Incorrect
-        )
+        matches!(self, Self::Correct | Self::Incorrect)
     }
 }
 
@@ -703,7 +653,7 @@ impl DecoderCaseObservation {
 
     /// Returns latency in nanoseconds.
     #[must_use]
-    pub fn latency_nanos(&self) -> u128 {
+    pub const fn latency_nanos(&self) -> u128 {
         self.latency.as_nanos()
     }
 }
@@ -713,7 +663,7 @@ impl DecoderCaseObservation {
 /* ========================================================================= */
 
 /// Deterministic latency statistics.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct LatencyStatistics {
     /// Number of latency observations.
     pub samples: usize,
@@ -739,19 +689,16 @@ pub struct LatencyStatistics {
 
 impl LatencyStatistics {
     /// Calculates statistics from durations.
-    pub fn calculate(
-        observations: &[Duration],
-    ) -> DecoderBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] in these cases: latency statistics could not be calculated; an aggregate would overflow; or when `first`, `last`, `try_fold` or `percentile_nearest_rank` fails.
+    pub fn calculate(observations: &[Duration]) -> DecoderBenchmarkResult<Self> {
         if observations.is_empty() {
-            return Err(
-                DecoderBenchmarkError::InvalidLatencyData,
-            );
+            return Err(DecoderBenchmarkError::InvalidLatencyData);
         }
 
-        let mut values: Vec<u128> = observations
-            .iter()
-            .map(Duration::as_nanos)
-            .collect();
+        let mut values: Vec<u128> = observations.iter().map(Duration::as_nanos).collect();
 
         values.sort_unstable();
 
@@ -881,20 +828,15 @@ impl DecoderBenchmarkResultData {
     ///
     /// No threshold is assumed by this method. The caller supplies the
     /// scientific acceptance criterion.
-    pub fn passes_correctness_threshold(
-        &self,
-        minimum_correctness: f64,
-    ) -> bool {
+    #[must_use]
+    pub fn passes_correctness_threshold(&self, minimum_correctness: f64) -> bool {
         self.correctness_rate
-            .map(|rate| rate >= minimum_correctness)
-            .unwrap_or(false)
+            .is_some_and(|rate| rate >= minimum_correctness)
     }
 
     /// Returns whether the benchmark passed a requested latency budget.
-    pub fn passes_latency_budget(
-        &self,
-        maximum_latency: Duration,
-    ) -> bool {
+    #[must_use]
+    pub fn passes_latency_budget(&self, maximum_latency: Duration) -> bool {
         self.latency.p99 <= maximum_latency
     }
 
@@ -920,9 +862,11 @@ pub struct DecoderBenchmark {
 
 impl DecoderBenchmark {
     /// Creates a validated benchmark runner.
-    pub fn new(
-        config: DecoderBenchmarkConfig,
-    ) -> DecoderBenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate` fails.
+    pub fn new(config: DecoderBenchmarkConfig) -> DecoderBenchmarkResult<Self> {
         config.validate()?;
 
         Ok(Self { config })
@@ -940,6 +884,10 @@ impl DecoderBenchmark {
     ///
     /// Warm-up executions occur before measured executions and are excluded
     /// from all statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate_cases`, `run_warmup` or `run_case` fails.
     pub fn run<D: Decoder>(
         &self,
         decoder: &D,
@@ -948,36 +896,27 @@ impl DecoderBenchmark {
     ) -> DecoderBenchmarkResult<DecoderBenchmarkResultData> {
         self.validate_cases(cases)?;
 
-        self.run_warmup(
-            decoder,
-            context,
-            cases,
-        )?;
+        self.run_warmup(decoder, context, cases)?;
 
-        let mut observations =
-            Vec::with_capacity(cases.len());
+        let mut observations = Vec::with_capacity(cases.len());
 
         for (index, case) in cases.iter().enumerate() {
-            let observation = self.run_case(
-                decoder,
-                context,
-                case,
-                index,
-            )?;
+            let observation = self.run_case(decoder, context, case, index)?;
 
             observations.push(observation);
         }
 
-        self.aggregate(
-            decoder,
-            observations,
-        )
+        self.aggregate(decoder, observations)
     }
 
     /// Executes only the warm-up phase.
     ///
     /// This method is public so callers can explicitly warm a decoder before
     /// another benchmark family without creating a measured result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DecoderBenchmarkError`] when `validate_cases` fails.
     pub fn warmup<D: Decoder>(
         &self,
         decoder: &D,
@@ -986,44 +925,30 @@ impl DecoderBenchmark {
     ) -> DecoderBenchmarkResult<()> {
         self.validate_cases(cases)?;
 
-        self.run_warmup(
-            decoder,
-            context,
-            cases,
-        )
+        self.run_warmup(decoder, context, cases)
     }
 
-    fn validate_cases(
-        &self,
-        cases: &[DecoderBenchmarkCase],
-    ) -> DecoderBenchmarkResult<()> {
+    fn validate_cases(&self, cases: &[DecoderBenchmarkCase]) -> DecoderBenchmarkResult<()> {
         if cases.is_empty() {
-            return Err(
-                DecoderBenchmarkError::EmptyWorkload,
-            );
+            return Err(DecoderBenchmarkError::EmptyWorkload);
         }
 
         if cases.len() > MAX_BENCHMARK_CASES {
-            return Err(
-                DecoderBenchmarkError::WorkloadLimitExceeded {
-                    requested: cases.len(),
-                    maximum: MAX_BENCHMARK_CASES,
-                },
-            );
+            return Err(DecoderBenchmarkError::WorkloadLimitExceeded {
+                requested: cases.len(),
+                maximum: MAX_BENCHMARK_CASES,
+            });
         }
 
         if self.config.oracle_mode == OracleMode::ExactCorrection {
             for (index, case) in cases.iter().enumerate() {
                 if case.expected_correction.is_none() {
-                    return Err(
-                        DecoderBenchmarkError::InvalidCase {
-                            index,
-                            message:
-                                "ExactCorrection mode requires an expected \
+                    return Err(DecoderBenchmarkError::InvalidCase {
+                        index,
+                        message: "ExactCorrection mode requires an expected \
                                  correction for every benchmark case"
-                                    .to_owned(),
-                        },
-                    );
+                            .to_owned(),
+                    });
                 }
             }
         }
@@ -1042,9 +967,7 @@ impl DecoderBenchmark {
         }
 
         if cases.is_empty() {
-            return Err(
-                DecoderBenchmarkError::EmptyWorkload,
-            );
+            return Err(DecoderBenchmarkError::EmptyWorkload);
         }
 
         /*
@@ -1055,29 +978,23 @@ impl DecoderBenchmark {
          * We cycle deterministically through the supplied workload.
          */
         for warmup_index in 0..self.config.warmup_runs {
-            let case_index =
-                warmup_index % cases.len();
+            let case_index = warmup_index % cases.len();
 
             let case = &cases[case_index];
             let input = case.input();
 
-            match decoder.decode_with_context(
-                &input,
-                context,
-            ) {
+            match decoder.decode_with_context(&input, context) {
                 Ok(_) => {}
 
                 Err(error) => {
                     if self.config.fail_fast {
-                        return Err(
-                            DecoderBenchmarkError::InvalidCase {
-                                index: case_index,
-                                message: format!(
-                                    "warm-up decoder execution failed: \
+                        return Err(DecoderBenchmarkError::InvalidCase {
+                            index: case_index,
+                            message: format!(
+                                "warm-up decoder execution failed: \
                                      {error}"
-                                ),
-                            },
-                        );
+                            ),
+                        });
                     }
                 }
             }
@@ -1103,35 +1020,19 @@ impl DecoderBenchmark {
          */
         let start = Instant::now();
 
-        let result =
-            decoder.decode_with_context(
-                &input,
-                context,
-            );
+        let result = decoder.decode_with_context(&input, context);
 
         let latency = start.elapsed();
 
         match result {
-            Ok(result) => {
-                self.observe_success(
-                    decoder,
-                    case,
-                    index,
-                    result,
-                    latency,
-                )
-            }
+            Ok(result) => self.observe_success(decoder, case, index, result, latency),
 
             Err(error) => {
                 if self.config.fail_fast {
-                    return Err(
-                        DecoderBenchmarkError::InvalidCase {
-                            index,
-                            message: format!(
-                                "decoder execution failed: {error}"
-                            ),
-                        },
-                    );
+                    return Err(DecoderBenchmarkError::InvalidCase {
+                        index,
+                        message: format!("decoder execution failed: {error}"),
+                    });
                 }
 
                 Ok(DecoderCaseObservation {
@@ -1153,6 +1054,10 @@ impl DecoderBenchmark {
         }
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn observe_success<D: Decoder>(
         &self,
         decoder: &D,
@@ -1170,16 +1075,14 @@ impl DecoderBenchmark {
          */
         if !result.termination().is_success() {
             if self.config.fail_fast {
-                return Err(
-                    DecoderBenchmarkError::InvalidDecoderResult {
-                        index,
-                        message: format!(
-                            "successful result contained non-success \
+                return Err(DecoderBenchmarkError::InvalidDecoderResult {
+                    index,
+                    message: format!(
+                        "successful result contained non-success \
                              termination {:?}",
-                            result.termination()
-                        ),
-                    },
-                );
+                        result.termination()
+                    ),
+                });
             }
 
             return Ok(DecoderCaseObservation {
@@ -1190,25 +1093,17 @@ impl DecoderBenchmark {
                 latency,
                 outcome: CaseOutcome::InvalidTermination,
                 termination: Some(result.termination()),
-                correction_weight: Some(
-                    result.correction_weight(),
-                ),
+                correction_weight: Some(result.correction_weight()),
                 iterations: Some(result.iterations()),
-                resources: Some(*result.resources()),
+                resources: Some(result.resources()),
                 decoder_id: decoder.id(),
                 decoder_kind: decoder.kind(),
                 had_decoder_error: false,
             });
         }
 
-        let outcome = match (
-            self.config.oracle_mode,
-            case.expected_correction.as_ref(),
-        ) {
-            (
-                OracleMode::ExactCorrection,
-                Some(expected),
-            ) => {
+        let outcome = match (self.config.oracle_mode, case.expected_correction.as_ref()) {
+            (OracleMode::ExactCorrection, Some(expected)) => {
                 if result.correction() == expected {
                     CaseOutcome::Correct
                 } else {
@@ -1216,44 +1111,30 @@ impl DecoderBenchmark {
                 }
             }
 
-            (
-                OracleMode::SuccessOnly,
-                _
-            ) => CaseOutcome::SuccessfulWithoutOracle,
+            (OracleMode::SuccessOnly, _) => CaseOutcome::SuccessfulWithoutOracle,
 
-            (
-                OracleMode::ExactCorrection,
-                None,
-            ) => {
+            (OracleMode::ExactCorrection, None) => {
                 /*
                  * This should already have been rejected by
                  * validate_cases(). Keep the defensive branch so this
                  * invariant cannot silently disappear if validation changes.
                  */
-                return Err(
-                    DecoderBenchmarkError::InvalidCase {
-                        index,
-                        message:
-                            "exact-correction benchmark case has no \
+                return Err(DecoderBenchmarkError::InvalidCase {
+                    index,
+                    message: "exact-correction benchmark case has no \
                              expected correction"
-                                .to_owned(),
-                    },
-                );
+                        .to_owned(),
+                });
             }
         };
 
-        if outcome == CaseOutcome::Incorrect
-            && !self.config.continue_on_incorrect
-        {
-            return Err(
-                DecoderBenchmarkError::InvalidDecoderResult {
-                    index,
-                    message:
-                        "decoder produced a correction that did not match \
+        if outcome == CaseOutcome::Incorrect && !self.config.continue_on_incorrect {
+            return Err(DecoderBenchmarkError::InvalidDecoderResult {
+                index,
+                message: "decoder produced a correction that did not match \
                          the benchmark oracle"
-                            .to_owned(),
-                },
-            );
+                    .to_owned(),
+            });
         }
 
         Ok(DecoderCaseObservation {
@@ -1264,26 +1145,30 @@ impl DecoderBenchmark {
             latency,
             outcome,
             termination: Some(result.termination()),
-            correction_weight: Some(
-                result.correction_weight(),
-            ),
+            correction_weight: Some(result.correction_weight()),
             iterations: Some(result.iterations()),
-            resources: Some(*result.resources()),
+            resources: Some(result.resources()),
             decoder_id: decoder.id(),
             decoder_kind: decoder.kind(),
             had_decoder_error: false,
         })
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn aggregate<D: Decoder>(
         &self,
         decoder: &D,
         observations: Vec<DecoderCaseObservation>,
     ) -> DecoderBenchmarkResult<DecoderBenchmarkResultData> {
         if observations.is_empty() {
-            return Err(
-                DecoderBenchmarkError::EmptyWorkload,
-            );
+            return Err(DecoderBenchmarkError::EmptyWorkload);
         }
 
         let mut successful_cases = 0usize;
@@ -1299,220 +1184,126 @@ impl DecoderBenchmark {
         let mut correction_weight_total = 0u64;
         let mut correction_weight_samples = 0usize;
 
-        let mut resources =
-            DecodeResourceUsage::new();
+        let mut resources = DecodeResourceUsage::new();
 
-        let mut latency_values =
-            Vec::with_capacity(observations.len());
+        let mut latency_values = Vec::with_capacity(observations.len());
 
         for observation in &observations {
             latency_values.push(observation.latency);
 
             match observation.outcome {
                 CaseOutcome::Correct => {
-                    successful_cases =
-                        successful_cases
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    successful_cases = successful_cases
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                    correct_cases =
-                        correct_cases
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    correct_cases = correct_cases
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
 
                 CaseOutcome::Incorrect => {
-                    successful_cases =
-                        successful_cases
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    successful_cases = successful_cases
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                    incorrect_cases =
-                        incorrect_cases
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    incorrect_cases = incorrect_cases
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
 
                 CaseOutcome::SuccessfulWithoutOracle => {
-                    successful_cases =
-                        successful_cases
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    successful_cases = successful_cases
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                    successful_without_oracle =
-                        successful_without_oracle
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    successful_without_oracle = successful_without_oracle
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
 
                 CaseOutcome::DecoderError => {
-                    decoder_errors =
-                        decoder_errors
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    decoder_errors = decoder_errors
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
 
                 CaseOutcome::InvalidTermination => {
-                    invalid_terminations =
-                        invalid_terminations
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                    invalid_terminations = invalid_terminations
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
             }
 
-            if let Some(iterations) =
-                observation.iterations
-            {
-                total_iterations =
-                    total_iterations
-                        .checked_add(iterations)
-                        .ok_or(
-                            DecoderBenchmarkError::
-                                AggregateOverflow,
-                        )?;
+            if let Some(iterations) = observation.iterations {
+                total_iterations = total_iterations
+                    .checked_add(iterations)
+                    .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                if observation
-                    .outcome
-                    .is_success()
-                {
-                    iteration_samples =
-                        iteration_samples
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                if observation.outcome.is_success() {
+                    iteration_samples = iteration_samples
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
             }
 
-            if let Some(weight) =
-                observation.correction_weight
-            {
-                correction_weight_total =
-                    correction_weight_total
-                        .checked_add(weight as u64)
-                        .ok_or(
-                            DecoderBenchmarkError::
-                                AggregateOverflow,
-                        )?;
+            if let Some(weight) = observation.correction_weight {
+                correction_weight_total = correction_weight_total
+                    .checked_add(weight as u64)
+                    .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                if observation
-                    .outcome
-                    .is_success()
-                {
-                    correction_weight_samples =
-                        correction_weight_samples
-                            .checked_add(1)
-                            .ok_or(
-                                DecoderBenchmarkError::
-                                    AggregateOverflow,
-                            )?;
+                if observation.outcome.is_success() {
+                    correction_weight_samples = correction_weight_samples
+                        .checked_add(1)
+                        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
                 }
             }
 
-            if let Some(usage) =
-                observation.resources
-            {
-                add_resource_usage(
-                    &mut resources,
-                    &usage,
-                )?;
+            if let Some(usage) = observation.resources {
+                add_resource_usage(&mut resources, &usage)?;
             }
         }
 
-        let latency =
-            LatencyStatistics::calculate(
-                &latency_values,
-            )?;
+        let latency = LatencyStatistics::calculate(&latency_values)?;
 
-        let total_cases =
-            observations.len();
+        let total_cases = observations.len();
 
-        let success_rate =
-            successful_cases as f64
-                / total_cases as f64;
+        let success_rate = successful_cases as f64 / total_cases as f64;
 
-        let correctness_complete =
-            self.config.oracle_mode
-                == OracleMode::ExactCorrection;
+        let correctness_complete = self.config.oracle_mode == OracleMode::ExactCorrection;
 
-        let correctness_rate =
-            if correctness_complete {
-                let denominator =
-                    correct_cases
-                        .checked_add(incorrect_cases)
-                        .ok_or(
-                            DecoderBenchmarkError::
-                                AggregateOverflow,
-                        )?;
+        let correctness_rate = if correctness_complete {
+            let denominator = correct_cases
+                .checked_add(incorrect_cases)
+                .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-                if denominator == 0 {
-                    None
-                } else {
-                    Some(
-                        correct_cases as f64
-                            / denominator as f64,
-                    )
-                }
-            } else {
-                None
-            };
-
-        let mean_iterations =
-            if iteration_samples == 0 {
+            if denominator == 0 {
                 None
             } else {
-                Some(
-                    total_iterations as f64
-                        / iteration_samples as f64,
-                )
-            };
+                Some(correct_cases as f64 / denominator as f64)
+            }
+        } else {
+            None
+        };
 
-        let mean_correction_weight =
-            if correction_weight_samples == 0 {
-                None
-            } else {
-                Some(
-                    correction_weight_total as f64
-                        / correction_weight_samples
-                            as f64,
-                )
-            };
+        let mean_iterations = if iteration_samples == 0 {
+            None
+        } else {
+            Some(total_iterations as f64 / iteration_samples as f64)
+        };
 
-        let mut warnings =
-            Vec::new();
+        let mean_correction_weight = if correction_weight_samples == 0 {
+            None
+        } else {
+            Some(correction_weight_total as f64 / correction_weight_samples as f64)
+        };
+
+        let mut warnings = Vec::new();
 
         if decoder_errors > 0 {
             push_warning(
                 &mut warnings,
-                format!(
-                    "{} decoder execution(s) failed",
-                    decoder_errors
-                ),
+                format!("{decoder_errors} decoder execution(s) failed"),
             );
         }
 
@@ -1520,16 +1311,13 @@ impl DecoderBenchmark {
             push_warning(
                 &mut warnings,
                 format!(
-                    "{} decoder result(s) had invalid \
-                     termination classifications",
-                    invalid_terminations
+                    "{invalid_terminations} decoder result(s) had invalid \
+                     termination classifications"
                 ),
             );
         }
 
-        if self.config.oracle_mode
-            == OracleMode::SuccessOnly
-        {
+        if self.config.oracle_mode == OracleMode::SuccessOnly {
             push_warning(
                 &mut warnings,
                 "correctness was not established because \
@@ -1542,38 +1330,28 @@ impl DecoderBenchmark {
             push_warning(
                 &mut warnings,
                 format!(
-                    "{} case(s) failed the supplied correction \
-                     oracle",
-                    incorrect_cases
+                    "{incorrect_cases} case(s) failed the supplied correction \
+                     oracle"
                 ),
             );
         }
 
         Ok(DecoderBenchmarkResultData {
-            benchmark_id:
-                QEC_DECODER_BENCHMARK_ID,
+            benchmark_id: QEC_DECODER_BENCHMARK_ID,
 
-            benchmark_version:
-                QEC_DECODER_BENCHMARK_VERSION,
+            benchmark_version: QEC_DECODER_BENCHMARK_VERSION,
 
-            decoder_id:
-                decoder.id(),
+            decoder_id: decoder.id(),
 
-            decoder_name:
-                decoder.name().to_owned(),
+            decoder_name: decoder.name().to_owned(),
 
-            decoder_kind:
-                decoder.kind(),
+            decoder_kind: decoder.kind(),
 
-            algorithm_version:
-                decoder.algorithm_version()
-                    .to_owned(),
+            algorithm_version: decoder.algorithm_version().to_owned(),
 
-            oracle_mode:
-                self.config.oracle_mode,
+            oracle_mode: self.config.oracle_mode,
 
-            warmup_runs:
-                self.config.warmup_runs,
+            warmup_runs: self.config.warmup_runs,
 
             total_cases,
 
@@ -1620,81 +1398,39 @@ fn add_resource_usage(
     target: &mut DecodeResourceUsage,
     source: &DecodeResourceUsage,
 ) -> DecoderBenchmarkResult<()> {
-    target.peak_memory_bytes =
-        target
-            .peak_memory_bytes
-            .max(source.peak_memory_bytes);
+    target.peak_memory_bytes = target.peak_memory_bytes.max(source.peak_memory_bytes);
 
-    target.decoder_iterations =
-        target
-            .decoder_iterations
-            .checked_add(
-                source.decoder_iterations,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.decoder_iterations = target
+        .decoder_iterations
+        .checked_add(source.decoder_iterations)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-    target.graph_nodes =
-        target
-            .graph_nodes
-            .checked_add(
-                source.graph_nodes,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.graph_nodes = target
+        .graph_nodes
+        .checked_add(source.graph_nodes)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-    target.graph_edges =
-        target
-            .graph_edges
-            .checked_add(
-                source.graph_edges,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.graph_edges = target
+        .graph_edges
+        .checked_add(source.graph_edges)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-    target.syndrome_events =
-        target
-            .syndrome_events
-            .checked_add(
-                source.syndrome_events,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.syndrome_events = target
+        .syndrome_events
+        .checked_add(source.syndrome_events)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-    target.workers =
-        target
-            .workers
-            .max(source.workers);
+    target.workers = target.workers.max(source.workers);
 
-    target.verification_operations =
-        target
-            .verification_operations
-            .checked_add(
-                source.verification_operations,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.verification_operations = target
+        .verification_operations
+        .checked_add(source.verification_operations)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
-    target.qpu_shots =
-        target
-            .qpu_shots
-            .checked_add(
-                source.qpu_shots,
-            )
-            .ok_or(
-                DecoderBenchmarkError::
-                    AggregateOverflow,
-            )?;
+    target.qpu_shots = target
+        .qpu_shots
+        .checked_add(source.qpu_shots)
+        .ok_or(DecoderBenchmarkError::AggregateOverflow)?;
 
     Ok(())
 }
@@ -1706,19 +1442,21 @@ fn add_resource_usage(
 /// Calculates a nearest-rank percentile.
 ///
 /// `p` must lie in `(0, 1]`.
-fn percentile_nearest_rank(
-    sorted: &[u128],
-    p: f64,
-) -> DecoderBenchmarkResult<u128> {
-    if sorted.is_empty()
-        || !p.is_finite()
-        || p <= 0.0
-        || p > 1.0
-    {
-        return Err(
-            DecoderBenchmarkError::
-                InvalidLatencyData,
-        );
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn percentile_nearest_rank(sorted: &[u128], p: f64) -> DecoderBenchmarkResult<u128> {
+    if sorted.is_empty() || !p.is_finite() || p <= 0.0 || p > 1.0 {
+        return Err(DecoderBenchmarkError::InvalidLatencyData);
     }
 
     /*
@@ -1732,63 +1470,44 @@ fn percentile_nearest_rank(
      * position. The actual selected latency remains an exact integer number
      * of nanoseconds.
      */
-    let rank_float =
-        p * sorted.len() as f64;
+    let rank_float = p * sorted.len() as f64;
 
-    let rank =
-        rank_float.ceil() as usize;
+    let rank = rank_float.ceil() as usize;
 
-    let rank =
-        rank.max(1).min(sorted.len());
+    let rank = rank.max(1).min(sorted.len());
 
     sorted
         .get(rank - 1)
         .copied()
-        .ok_or(
-            DecoderBenchmarkError::
-                InvalidLatencyData,
-        )
+        .ok_or(DecoderBenchmarkError::InvalidLatencyData)
 }
 
 /* ========================================================================= */
 /* Duration conversion                                                       */
 /* ========================================================================= */
 
-fn duration_from_nanos(
-    nanos: u128,
-) -> DecoderBenchmarkResult<Duration> {
-    let seconds =
-        nanos / 1_000_000_000u128;
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn duration_from_nanos(nanos: u128) -> DecoderBenchmarkResult<Duration> {
+    let seconds = nanos / 1_000_000_000u128;
 
-    let subsecond =
-        nanos % 1_000_000_000u128;
+    let subsecond = nanos % 1_000_000_000u128;
 
-    if seconds
-        > u64::MAX as u128
-    {
-        return Err(
-            DecoderBenchmarkError::
-                AggregateOverflow,
-        );
+    if seconds > u128::from(u64::MAX) {
+        return Err(DecoderBenchmarkError::AggregateOverflow);
     }
 
-    Ok(Duration::new(
-        seconds as u64,
-        subsecond as u32,
-    ))
+    Ok(Duration::new(seconds as u64, subsecond as u32))
 }
 
 /* ========================================================================= */
 /* Warnings                                                                  */
 /* ========================================================================= */
 
-fn push_warning(
-    warnings: &mut Vec<String>,
-    warning: String,
-) {
-    if warnings.len()
-        < MAX_WARNINGS
-    {
+fn push_warning(warnings: &mut Vec<String>, warning: String) {
+    if warnings.len() < MAX_WARNINGS {
         warnings.push(warning);
     }
 }
@@ -1798,40 +1517,34 @@ fn push_warning(
 /* ========================================================================= */
 
 /// Runs a decoder benchmark using default configuration.
+///
+/// # Errors
+///
+/// Returns a [`DecoderBenchmarkError`] when the input violates this function's preconditions.
 pub fn benchmark_decoder<D: Decoder>(
     decoder: &D,
     context: &DecodeContext<'_>,
     cases: &[DecoderBenchmarkCase],
 ) -> DecoderBenchmarkResult<DecoderBenchmarkResultData> {
-    DecoderBenchmark::new(
-        DecoderBenchmarkConfig::default(),
-    )?
-    .run(
-        decoder,
-        context,
-        cases,
-    )
+    DecoderBenchmark::new(DecoderBenchmarkConfig::default())?.run(decoder, context, cases)
 }
 
 /// Runs an exact-correction decoder benchmark.
+///
+/// # Errors
+///
+/// Returns a [`DecoderBenchmarkError`] when the input violates this function's preconditions.
 pub fn benchmark_decoder_with_oracle<D: Decoder>(
     decoder: &D,
     context: &DecodeContext<'_>,
     cases: &[DecoderBenchmarkCase],
 ) -> DecoderBenchmarkResult<DecoderBenchmarkResultData> {
-    let config =
-        DecoderBenchmarkConfig {
-            oracle_mode:
-                OracleMode::ExactCorrection,
-            ..DecoderBenchmarkConfig::default()
-        };
+    let config = DecoderBenchmarkConfig {
+        oracle_mode: OracleMode::ExactCorrection,
+        ..DecoderBenchmarkConfig::default()
+    };
 
-    DecoderBenchmark::new(config)?
-        .run(
-            decoder,
-            context,
-            cases,
-        )
+    DecoderBenchmark::new(config)?.run(decoder, context, cases)
 }
 
 /* ========================================================================= */
@@ -1844,61 +1557,34 @@ mod tests {
 
     #[test]
     fn default_configuration_is_valid() {
-        let config =
-            DecoderBenchmarkConfig::default();
+        let config = DecoderBenchmarkConfig::default();
 
-        assert!(
-            config.validate().is_ok()
-        );
+        assert!(config.validate().is_ok());
     }
 
     #[test]
     fn oracle_modes_have_stable_identifiers() {
-        assert_eq!(
-            OracleMode::ExactCorrection.as_str(),
-            "exact_correction"
-        );
+        assert_eq!(OracleMode::ExactCorrection.as_str(), "exact_correction");
 
-        assert_eq!(
-            OracleMode::SuccessOnly.as_str(),
-            "success_only"
-        );
+        assert_eq!(OracleMode::SuccessOnly.as_str(), "success_only");
     }
 
     #[test]
     fn percentile_nearest_rank_is_deterministic() {
-        let values = [
-            10u128,
-            20u128,
-            30u128,
-            40u128,
-            50u128,
-        ];
+        let values = [10u128, 20u128, 30u128, 40u128, 50u128];
 
         assert_eq!(
-            percentile_nearest_rank(
-                &values,
-                0.50,
-            )
-            .expect("p50 must exist"),
+            percentile_nearest_rank(&values, 0.50,).expect("p50 must exist"),
             30
         );
 
         assert_eq!(
-            percentile_nearest_rank(
-                &values,
-                0.95,
-            )
-            .expect("p95 must exist"),
+            percentile_nearest_rank(&values, 0.95,).expect("p95 must exist"),
             50
         );
 
         assert_eq!(
-            percentile_nearest_rank(
-                &values,
-                0.99,
-            )
-            .expect("p99 must exist"),
+            percentile_nearest_rank(&values, 0.99,).expect("p99 must exist"),
             50
         );
     }
@@ -1914,170 +1600,87 @@ mod tests {
         ];
 
         let statistics =
-            LatencyStatistics::calculate(
-                &observations,
-            )
-            .expect(
-                "latency statistics must be valid",
-            );
+            LatencyStatistics::calculate(&observations).expect("latency statistics must be valid");
 
-        assert_eq!(
-            statistics.samples,
-            5
-        );
+        assert_eq!(statistics.samples, 5);
 
-        assert_eq!(
-            statistics.minimum,
-            Duration::from_nanos(10)
-        );
+        assert_eq!(statistics.minimum, Duration::from_nanos(10));
 
-        assert_eq!(
-            statistics.mean,
-            Duration::from_nanos(30)
-        );
+        assert_eq!(statistics.mean, Duration::from_nanos(30));
 
-        assert_eq!(
-            statistics.p50,
-            Duration::from_nanos(30)
-        );
+        assert_eq!(statistics.p50, Duration::from_nanos(30));
 
-        assert_eq!(
-            statistics.p95,
-            Duration::from_nanos(50)
-        );
+        assert_eq!(statistics.p95, Duration::from_nanos(50));
 
-        assert_eq!(
-            statistics.p99,
-            Duration::from_nanos(50)
-        );
+        assert_eq!(statistics.p99, Duration::from_nanos(50));
 
-        assert_eq!(
-            statistics.maximum,
-            Duration::from_nanos(50)
-        );
+        assert_eq!(statistics.maximum, Duration::from_nanos(50));
     }
 
     #[test]
     fn empty_latency_data_is_rejected() {
         assert_eq!(
-            LatencyStatistics::calculate(&[])
-                .unwrap_err(),
-            DecoderBenchmarkError::
-                InvalidLatencyData
+            LatencyStatistics::calculate(&[]).unwrap_err(),
+            DecoderBenchmarkError::InvalidLatencyData
         );
     }
 
     #[test]
     fn duration_conversion_preserves_nanoseconds() {
-        let duration =
-            duration_from_nanos(
-                1_500_000_123,
-            )
-            .expect(
-                "duration must be representable",
-            );
+        let duration = duration_from_nanos(1_500_000_123).expect("duration must be representable");
 
-        assert_eq!(
-            duration,
-            Duration::new(
-                1,
-                500_000_123,
-            )
-        );
+        assert_eq!(duration, Duration::new(1, 500_000_123,));
     }
 
     #[test]
     fn resource_aggregation_sums_additive_fields() {
-        let mut target =
-            DecodeResourceUsage::new();
+        let mut target = DecodeResourceUsage::new();
 
-        let source =
-            DecodeResourceUsage {
-                peak_memory_bytes: 100,
-                decoder_iterations: 10,
-                graph_nodes: 20,
-                graph_edges: 30,
-                syndrome_events: 4,
-                workers: 2,
-                verification_operations: 5,
-                qpu_shots: 100,
-            };
+        let source = DecodeResourceUsage {
+            peak_memory_bytes: 100,
+            decoder_iterations: 10,
+            graph_nodes: 20,
+            graph_edges: 30,
+            syndrome_events: 4,
+            workers: 2,
+            verification_operations: 5,
+            qpu_shots: 100,
+        };
 
-        add_resource_usage(
-            &mut target,
-            &source,
-        )
-        .expect(
-            "resource aggregation must succeed",
-        );
+        add_resource_usage(&mut target, &source).expect("resource aggregation must succeed");
 
-        assert_eq!(
-            target.peak_memory_bytes,
-            100
-        );
+        assert_eq!(target.peak_memory_bytes, 100);
 
-        assert_eq!(
-            target.decoder_iterations,
-            10
-        );
+        assert_eq!(target.decoder_iterations, 10);
 
-        assert_eq!(
-            target.graph_nodes,
-            20
-        );
+        assert_eq!(target.graph_nodes, 20);
 
-        assert_eq!(
-            target.graph_edges,
-            30
-        );
+        assert_eq!(target.graph_edges, 30);
 
-        assert_eq!(
-            target.syndrome_events,
-            4
-        );
+        assert_eq!(target.syndrome_events, 4);
 
-        assert_eq!(
-            target.workers,
-            2
-        );
+        assert_eq!(target.workers, 2);
 
-        assert_eq!(
-            target.verification_operations,
-            5
-        );
+        assert_eq!(target.verification_operations, 5);
 
-        assert_eq!(
-            target.qpu_shots,
-            100
-        );
+        assert_eq!(target.qpu_shots, 100);
     }
 
     #[test]
     fn resource_peak_memory_uses_maximum() {
-        let mut target =
-            DecodeResourceUsage {
-                peak_memory_bytes: 500,
-                ..DecodeResourceUsage::new()
-            };
+        let mut target = DecodeResourceUsage {
+            peak_memory_bytes: 500,
+            ..DecodeResourceUsage::new()
+        };
 
-        let source =
-            DecodeResourceUsage {
-                peak_memory_bytes: 100,
-                ..DecodeResourceUsage::new()
-            };
+        let source = DecodeResourceUsage {
+            peak_memory_bytes: 100,
+            ..DecodeResourceUsage::new()
+        };
 
-        add_resource_usage(
-            &mut target,
-            &source,
-        )
-        .expect(
-            "resource aggregation must succeed",
-        );
+        add_resource_usage(&mut target, &source).expect("resource aggregation must succeed");
 
-        assert_eq!(
-            target.peak_memory_bytes,
-            500
-        );
+        assert_eq!(target.peak_memory_bytes, 500);
     }
 
     #[test]
@@ -2088,9 +1691,6 @@ mod tests {
          * syndrome construction. This test only verifies benchmark API
          * constants and configuration behavior.
          */
-        assert_eq!(
-            QEC_DECODER_BENCHMARK_ID,
-            "qec.decoder"
-        );
+        assert_eq!(QEC_DECODER_BENCHMARK_ID, "qec.decoder");
     }
 }

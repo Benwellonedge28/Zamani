@@ -599,6 +599,15 @@
  * and classification may be computed from compile-time semantic information.
  */
 
+parser grammar CompileArtifacts;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Core,
+       Expressions;
+
 compileArtifactSpecification
     : expression
     | compileArtifactPropertyBlock
@@ -658,7 +667,7 @@ compileArtifactProperty
     : compileArtifactPropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -768,7 +777,7 @@ compileArtifactPropertyName
  */
 
 compileArtifactRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
@@ -791,7 +800,7 @@ compileArtifactRequirement
  */
 
 compileArtifactConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
@@ -807,7 +816,7 @@ compileArtifactConstraint
  */
 
 compileArtifactPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
@@ -822,7 +831,7 @@ compileArtifactPreference
  */
 
 compileArtifactHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;
 
 
@@ -1704,14 +1713,7 @@ compileArtifactEntry
  * ============================================================================
  */
 
-parser grammar CompileArtifacts;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Core,
-       Expressions;
 
 
 /*
@@ -1757,7 +1759,7 @@ compileArtifactProperty
     : compileArtifactPropertyName
       (COLON | ASSIGN)
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1794,20 +1796,20 @@ compileArtifactEntry
 
 
 compileArtifactRequirement
-    : REQUIRES expression SEMI?
+    : REQUIRES expression SEMICOLON?
     ;
 
 
 compileArtifactConstraint
-    : CONSTRAINT expression SEMI?
+    : CONSTRAINT expression SEMICOLON?
     ;
 
 
 compileArtifactPreference
-    : PREFER expression SEMI?
+    : PREFER expression SEMICOLON?
     ;
 
 
 compileArtifactHint
-    : HINT expression SEMI?
+    : HINT expression SEMICOLON?
     ;

@@ -133,7 +133,7 @@ impl WhitespaceScan {
 /// this function aligned with the Unicode whitespace definition adopted by
 /// the language specification and ANTLR grammar.
 #[must_use]
-pub fn is_whitespace(ch: char) -> bool {
+pub const fn is_whitespace(ch: char) -> bool {
     ch.is_whitespace()
 }
 
@@ -274,8 +274,7 @@ mod tests {
             source.push('x');
 
             let mut cursor = Cursor::new(&source);
-            let result =
-                scan_whitespace(&mut cursor).expect("line separator expected");
+            let result = scan_whitespace(&mut cursor).expect("line separator expected");
 
             assert_eq!(result.scalar_count, 1);
             assert_eq!(cursor.remaining(), "x");

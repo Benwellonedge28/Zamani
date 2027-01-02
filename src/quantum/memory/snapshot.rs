@@ -76,7 +76,7 @@
 //! - IBM QPUs;
 //! - Google Quantum hardware;
 //! - Quantinuum;
-//! - IonQ;
+//! - `IonQ`;
 //! - Rigetti;
 //! - IQM;
 //! - D-Wave;
@@ -211,6 +211,7 @@ impl SnapshotFormatVersion {
     };
 
     /// Creates a format version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16) -> Self {
         Self { major, minor }
     }
@@ -219,11 +220,13 @@ impl SnapshotFormatVersion {
     ///
     /// Older major versions may be accepted only when explicitly declared
     /// compatible. Newer major versions are always rejected.
+    #[must_use]
     pub const fn is_supported_major(self) -> bool {
         self.major <= MAX_SUPPORTED_MAJOR_VERSION
     }
 
     /// Returns whether this version is the current version.
+    #[must_use]
     pub const fn is_current(self) -> bool {
         self.major == Self::CURRENT.major && self.minor == Self::CURRENT.minor
     }
@@ -271,20 +274,17 @@ pub enum StateRepresentation {
     ///
     /// `provider` identifies the provider using a stable logical name, never
     /// a pointer or process-local address.
-    BackendNative {
-        provider: String,
-    },
+    BackendNative { provider: String },
 
     /// A representation supplied by an extension module.
     ///
     /// The extension name must be stable and versioned by the provider.
-    Extension {
-        name: String,
-    },
+    Extension { name: String },
 }
 
 impl StateRepresentation {
     /// Returns a stable representation identifier.
+    #[must_use]
     pub fn identifier(&self) -> String {
         match self {
             Self::StateVector => "state-vector".to_owned(),
@@ -300,6 +300,7 @@ impl StateRepresentation {
     }
 
     /// Returns true when the representation requires a provider to restore.
+    #[must_use]
     pub const fn is_backend_native(&self) -> bool {
         matches!(self, Self::BackendNative { .. })
     }
@@ -336,6 +337,7 @@ pub enum SnapshotStorageLocation {
 
 impl SnapshotStorageLocation {
     /// Returns a stable identifier.
+    #[must_use]
     pub fn identifier(&self) -> String {
         match self {
             Self::Host => "host".to_owned(),
@@ -385,6 +387,7 @@ pub enum SnapshotEndianness {
 
 impl SnapshotEndianness {
     /// Returns the host's actual byte order.
+    #[must_use]
     pub const fn host() -> Self {
         if cfg!(target_endian = "little") {
             Self::Little
@@ -394,6 +397,7 @@ impl SnapshotEndianness {
     }
 
     /// Returns true when this declaration is portable and explicit.
+    #[must_use]
     pub const fn is_explicit(self) -> bool {
         !matches!(self, Self::Native)
     }
@@ -413,20 +417,15 @@ pub enum SnapshotPayloadEncoding {
     Raw,
 
     /// A serialization format identified by a stable name and version.
-    Named {
-        name: String,
-        version: String,
-    },
+    Named { name: String, version: String },
 
     /// Provider-defined encoding.
-    ProviderDefined {
-        provider: String,
-        version: String,
-    },
+    ProviderDefined { provider: String, version: String },
 }
 
 impl SnapshotPayloadEncoding {
     /// Returns a stable human-readable identifier.
+    #[must_use]
     pub fn identifier(&self) -> String {
         match self {
             Self::Raw => "raw".to_owned(),
@@ -457,10 +456,7 @@ pub enum SnapshotIntegrityAlgorithm {
     Sha512,
 
     /// Provider-defined integrity mechanism.
-    ProviderDefined {
-        provider: String,
-        algorithm: String,
-    },
+    ProviderDefined { provider: String, algorithm: String },
 }
 
 /// Integrity information for a snapshot.
@@ -478,6 +474,10 @@ pub struct SnapshotIntegrity {
 
 impl SnapshotIntegrity {
     /// Creates an integrity descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn new(
         algorithm: SnapshotIntegrityAlgorithm,
         digest: Vec<u8>,
@@ -488,6 +488,10 @@ impl SnapshotIntegrity {
     }
 
     /// Validates the digest length for algorithms with fixed digest sizes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), MemoryError> {
         match &self.algorithm {
             SnapshotIntegrityAlgorithm::None => {
@@ -531,7 +535,7 @@ impl SnapshotIntegrity {
 // =============================================================================
 
 /// Immutable descriptive metadata attached to a snapshot.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct SnapshotMetadata {
     /// Optional user/application description.
     pub description: Option<String>,
@@ -557,34 +561,21 @@ pub struct SnapshotMetadata {
     pub provider_version: Option<String>,
 }
 
-impl Default for SnapshotMetadata {
-    fn default() -> Self {
-        Self {
-            description: None,
-            labels: Vec::new(),
-            zamani_version: None,
-            program_identity: None,
-            execution_identity: None,
-            provider: None,
-            provider_version: None,
-        }
-    }
-}
-
 impl SnapshotMetadata {
     /// Creates empty metadata.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Validates metadata without allocating additional resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_string_length` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if let Some(description) = &self.description {
-            validate_string_length(
-                description,
-                MAX_DESCRIPTION_LENGTH,
-                "snapshot description",
-            )?;
+            validate_string_length(description, MAX_DESCRIPTION_LENGTH, "snapshot description")?;
         }
 
         if self.labels.len() > MAX_LABELS {
@@ -666,6 +657,10 @@ pub struct SnapshotHeader {
 
 impl SnapshotHeader {
     /// Validates the complete header.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_representation`, `validate_storage_location`, `validate_payload_encoding` or `validate` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         if self.magic != SNAPSHOT_MAGIC {
             return Err(MemoryError::validation(
@@ -720,14 +715,13 @@ pub struct SnapshotPayload {
 
 impl SnapshotPayload {
     /// Creates a payload after checking its declared maximum size.
-    pub fn new(
-        bytes: Vec<u8>,
-        max_size: ByteCount,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
+    pub fn new(bytes: Vec<u8>, max_size: ByteCount) -> Result<Self, MemoryError> {
         let actual = u64::try_from(bytes.len()).map_err(|_| {
-            MemoryError::arithmetic_overflow(
-                "snapshot payload length cannot be represented safely",
-            )
+            MemoryError::arithmetic_overflow("snapshot payload length cannot be represented safely")
         })?;
 
         if actual > max_size.get() {
@@ -744,16 +738,19 @@ impl SnapshotPayload {
     }
 
     /// Returns the exact payload size.
-    pub fn size(&self) -> ByteCount {
+    #[must_use]
+    pub const fn size(&self) -> ByteCount {
         ByteCount::new(self.bytes.len() as u64)
     }
 
     /// Returns whether the payload is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
     /// Returns a read-only view of the payload.
+    #[must_use]
     pub fn as_bytes(&self) -> &[u8] {
         &self.bytes
     }
@@ -780,36 +777,49 @@ pub struct QuantumSnapshot {
 
 impl QuantumSnapshot {
     /// Constructs and validates a complete snapshot.
-    pub fn new(
-        header: SnapshotHeader,
-        payload: SnapshotPayload,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
+    pub fn new(header: SnapshotHeader, payload: SnapshotPayload) -> Result<Self, MemoryError> {
         let snapshot = Self { header, payload };
         snapshot.validate()?;
         Ok(snapshot)
     }
 
     /// Returns the snapshot identity.
+    #[must_use]
     pub const fn id(&self) -> SnapshotId {
         self.header.snapshot_id
     }
 
     /// Returns the represented qubit count.
+    #[must_use]
     pub const fn qubit_count(&self) -> QubitCount {
         self.header.qubit_count
     }
 
     /// Returns the state representation.
+    #[must_use]
     pub const fn representation(&self) -> &StateRepresentation {
         &self.header.representation
     }
 
     /// Returns the payload size.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn payload_size(&self) -> ByteCount {
         self.payload.size()
     }
 
     /// Validates header/payload consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), MemoryError> {
         self.header.validate()?;
 
@@ -831,10 +841,11 @@ impl QuantumSnapshot {
     }
 
     /// Validates the snapshot against an explicit policy.
-    pub fn validate_with(
-        &self,
-        policy: &SnapshotValidationPolicy,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `validate_header` or `validate_payload` fails.
+    pub fn validate_with(&self, policy: &SnapshotValidationPolicy) -> Result<(), MemoryError> {
         self.validate()?;
 
         policy.validate_header(&self.header)?;
@@ -844,6 +855,7 @@ impl QuantumSnapshot {
     }
 
     /// Returns a read-only payload view.
+    #[must_use]
     pub fn payload_bytes(&self) -> &[u8] {
         self.payload.as_bytes()
     }
@@ -860,6 +872,10 @@ impl QuantumSnapshot {
 ///
 /// The policy does not allocate memory.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SnapshotValidationPolicy {
     /// Maximum accepted payload size.
     pub max_payload_bytes: ByteCount,
@@ -899,6 +915,7 @@ impl Default for SnapshotValidationPolicy {
 
 impl SnapshotValidationPolicy {
     /// Creates a conservative policy suitable for portable persistence.
+    #[must_use]
     pub fn portable() -> Self {
         Self {
             allow_backend_native: false,
@@ -911,10 +928,11 @@ impl SnapshotValidationPolicy {
     }
 
     /// Validates a snapshot header.
-    pub fn validate_header(
-        &self,
-        header: &SnapshotHeader,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    pub fn validate_header(&self, header: &SnapshotHeader) -> Result<(), MemoryError> {
         if header.qubit_count.get() > self.max_qubits.get() {
             return Err(MemoryError::resource_limit(
                 MemoryErrorCode::MemoryLimitExceeded,
@@ -937,9 +955,7 @@ impl SnapshotValidationPolicy {
             ));
         }
 
-        if header.representation.is_backend_native()
-            && !self.allow_backend_native
-        {
+        if header.representation.is_backend_native() && !self.allow_backend_native {
             return Err(MemoryError::unsupported(
                 MemoryErrorCode::UnsupportedRepresentation,
                 "backend-native snapshots are disabled by the validation policy",
@@ -957,10 +973,8 @@ impl SnapshotValidationPolicy {
             ));
         }
 
-        if matches!(
-            header.storage_location,
-            SnapshotStorageLocation::Custom(_)
-        ) && !self.allow_custom_storage_location
+        if matches!(header.storage_location, SnapshotStorageLocation::Custom(_))
+            && !self.allow_custom_storage_location
         {
             return Err(MemoryError::unsupported(
                 MemoryErrorCode::UnsupportedStorageLocation,
@@ -976,10 +990,7 @@ impl SnapshotValidationPolicy {
         }
 
         if self.require_integrity
-            && matches!(
-                header.integrity.algorithm,
-                SnapshotIntegrityAlgorithm::None
-            )
+            && matches!(header.integrity.algorithm, SnapshotIntegrityAlgorithm::None)
         {
             return Err(MemoryError::validation(
                 MemoryErrorCode::IntegrityError,
@@ -991,10 +1002,11 @@ impl SnapshotValidationPolicy {
     }
 
     /// Validates payload size without interpreting its contents.
-    pub fn validate_payload(
-        &self,
-        payload: &SnapshotPayload,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    pub fn validate_payload(&self, payload: &SnapshotPayload) -> Result<(), MemoryError> {
         if payload.size().get() > self.max_payload_bytes.get() {
             return Err(MemoryError::resource_limit(
                 MemoryErrorCode::MemoryLimitExceeded,
@@ -1015,6 +1027,10 @@ impl SnapshotValidationPolicy {
 /// Restoration is intentionally separate from validation. A snapshot can be
 /// valid but still unsuitable for a particular execution environment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SnapshotRestorePolicy {
     /// Whether representation conversion is allowed during restore.
     pub allow_representation_conversion: bool,
@@ -1046,6 +1062,7 @@ impl Default for SnapshotRestorePolicy {
 
 impl SnapshotRestorePolicy {
     /// Strict policy for deterministic restore.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             allow_representation_conversion: false,
@@ -1057,6 +1074,7 @@ impl SnapshotRestorePolicy {
     }
 
     /// Returns whether a representation change is permitted.
+    #[must_use]
     pub const fn permits_representation_conversion(&self) -> bool {
         self.allow_representation_conversion
     }
@@ -1084,6 +1102,7 @@ pub struct SnapshotBuilder {
 
 impl SnapshotBuilder {
     /// Creates a builder using current snapshot-format defaults.
+    #[must_use]
     pub fn new(
         snapshot_id: SnapshotId,
         qubit_count: QubitCount,
@@ -1107,54 +1126,59 @@ impl SnapshotBuilder {
     }
 
     /// Sets the storage location.
-    pub fn storage_location(
-        mut self,
-        value: SnapshotStorageLocation,
-    ) -> Self {
+    #[must_use]
+    pub fn storage_location(mut self, value: SnapshotStorageLocation) -> Self {
         self.storage_location = value;
         self
     }
 
     /// Sets the scalar precision.
-    pub fn precision(mut self, value: SnapshotPrecision) -> Self {
+    #[must_use]
+    pub const fn precision(mut self, value: SnapshotPrecision) -> Self {
         self.precision = value;
         self
     }
 
     /// Sets the payload byte order.
-    pub fn endianness(mut self, value: SnapshotEndianness) -> Self {
+    #[must_use]
+    pub const fn endianness(mut self, value: SnapshotEndianness) -> Self {
         self.endianness = value;
         self
     }
 
     /// Sets the payload encoding.
-    pub fn payload_encoding(
-        mut self,
-        value: SnapshotPayloadEncoding,
-    ) -> Self {
+    #[must_use]
+    pub fn payload_encoding(mut self, value: SnapshotPayloadEncoding) -> Self {
         self.payload_encoding = value;
         self
     }
 
     /// Sets integrity metadata.
+    #[must_use]
     pub fn integrity(mut self, value: SnapshotIntegrity) -> Self {
         self.integrity = value;
         self
     }
 
     /// Sets descriptive metadata.
+    #[must_use]
     pub fn metadata(mut self, value: SnapshotMetadata) -> Self {
         self.metadata = value;
         self
     }
 
     /// Sets the construction-time payload limit.
-    pub fn max_payload_bytes(mut self, value: ByteCount) -> Self {
+    #[must_use]
+    pub const fn max_payload_bytes(mut self, value: ByteCount) -> Self {
         self.max_payload_bytes = value;
         self
     }
 
     /// Builds a validated immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the built value is invalid.
     pub fn build(self, bytes: Vec<u8>) -> Result<QuantumSnapshot, MemoryError> {
         let payload = SnapshotPayload::new(bytes, self.max_payload_bytes)?;
 
@@ -1194,12 +1218,17 @@ pub trait SnapshotProvider {
     type State;
 
     /// Captures an immutable snapshot.
-    fn snapshot(
-        &self,
-        state: &Self::State,
-    ) -> Result<QuantumSnapshot, MemoryError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    fn snapshot(&self, state: &Self::State) -> Result<QuantumSnapshot, MemoryError>;
 
     /// Validates whether this provider can restore the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn can_restore(
         &self,
         snapshot: &QuantumSnapshot,
@@ -1209,6 +1238,10 @@ pub trait SnapshotProvider {
     /// Restores the snapshot into provider-owned state.
     ///
     /// The provider owns interpretation of the opaque payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn restore(
         &self,
         snapshot: &QuantumSnapshot,
@@ -1220,11 +1253,7 @@ pub trait SnapshotProvider {
 // Validation helpers
 // =============================================================================
 
-fn validate_string_length(
-    value: &str,
-    max: usize,
-    field: &str,
-) -> Result<(), MemoryError> {
+fn validate_string_length(value: &str, max: usize, field: &str) -> Result<(), MemoryError> {
     if value.len() > max {
         return Err(MemoryError::validation(
             MemoryErrorCode::InvalidSnapshot,
@@ -1242,9 +1271,7 @@ fn validate_string_length(
     Ok(())
 }
 
-fn validate_representation(
-    representation: &StateRepresentation,
-) -> Result<(), MemoryError> {
+fn validate_representation(representation: &StateRepresentation) -> Result<(), MemoryError> {
     match representation {
         StateRepresentation::BackendNative { provider } => {
             validate_string_length(
@@ -1255,11 +1282,7 @@ fn validate_representation(
         }
 
         StateRepresentation::Extension { name } => {
-            validate_string_length(
-                name,
-                MAX_IDENTIFIER_LENGTH,
-                "extension representation name",
-            )?;
+            validate_string_length(name, MAX_IDENTIFIER_LENGTH, "extension representation name")?;
         }
 
         _ => {}
@@ -1268,9 +1291,7 @@ fn validate_representation(
     Ok(())
 }
 
-fn validate_storage_location(
-    location: &SnapshotStorageLocation,
-) -> Result<(), MemoryError> {
+fn validate_storage_location(location: &SnapshotStorageLocation) -> Result<(), MemoryError> {
     if let SnapshotStorageLocation::Custom(value) = location {
         validate_string_length(
             value,
@@ -1282,41 +1303,24 @@ fn validate_storage_location(
     Ok(())
 }
 
-fn validate_payload_encoding(
-    encoding: &SnapshotPayloadEncoding,
-) -> Result<(), MemoryError> {
+fn validate_payload_encoding(encoding: &SnapshotPayloadEncoding) -> Result<(), MemoryError> {
     match encoding {
         SnapshotPayloadEncoding::Raw => {}
 
         SnapshotPayloadEncoding::Named { name, version } => {
-            validate_string_length(
-                name,
-                MAX_IDENTIFIER_LENGTH,
-                "snapshot encoding name",
-            )?;
+            validate_string_length(name, MAX_IDENTIFIER_LENGTH, "snapshot encoding name")?;
 
-            validate_string_length(
-                version,
-                MAX_IDENTIFIER_LENGTH,
-                "snapshot encoding version",
-            )?;
+            validate_string_length(version, MAX_IDENTIFIER_LENGTH, "snapshot encoding version")?;
         }
 
-        SnapshotPayloadEncoding::ProviderDefined {
-            provider,
-            version,
-        } => {
+        SnapshotPayloadEncoding::ProviderDefined { provider, version } => {
             validate_string_length(
                 provider,
                 MAX_IDENTIFIER_LENGTH,
                 "snapshot encoding provider",
             )?;
 
-            validate_string_length(
-                version,
-                MAX_IDENTIFIER_LENGTH,
-                "snapshot encoding version",
-            )?;
+            validate_string_length(version, MAX_IDENTIFIER_LENGTH, "snapshot encoding version")?;
         }
     }
 
@@ -1405,30 +1409,21 @@ mod tests {
 
     #[test]
     fn sha256_requires_32_bytes() {
-        let result = SnapshotIntegrity::new(
-            SnapshotIntegrityAlgorithm::Sha256,
-            vec![0; 31],
-        );
+        let result = SnapshotIntegrity::new(SnapshotIntegrityAlgorithm::Sha256, vec![0; 31]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn sha512_requires_64_bytes() {
-        let result = SnapshotIntegrity::new(
-            SnapshotIntegrityAlgorithm::Sha512,
-            vec![0; 63],
-        );
+        let result = SnapshotIntegrity::new(SnapshotIntegrityAlgorithm::Sha512, vec![0; 63]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn none_integrity_requires_empty_digest() {
-        let result = SnapshotIntegrity::new(
-            SnapshotIntegrityAlgorithm::None,
-            vec![0],
-        );
+        let result = SnapshotIntegrity::new(SnapshotIntegrityAlgorithm::None, vec![0]);
 
         assert!(result.is_err());
     }
@@ -1443,36 +1438,30 @@ mod tests {
             },
         )
         .integrity(
-            SnapshotIntegrity::new(
-                SnapshotIntegrityAlgorithm::Sha256,
-                vec![0; 32],
-            )
-            .expect("valid integrity"),
+            SnapshotIntegrity::new(SnapshotIntegrityAlgorithm::Sha256, vec![0; 32])
+                .expect("valid integrity"),
         )
         .build(vec![1])
         .expect("snapshot construction should succeed");
 
-        assert!(
-            snapshot
-                .validate_with(&SnapshotValidationPolicy::portable())
-                .is_err()
-        );
+        assert!(snapshot
+            .validate_with(&SnapshotValidationPolicy::portable())
+            .is_err());
     }
 
     #[test]
     fn payload_limit_is_enforced() {
-        let result = SnapshotPayload::new(
-            vec![1, 2, 3, 4],
-            ByteCount::new(3),
-        );
+        let result = SnapshotPayload::new(vec![1, 2, 3, 4], ByteCount::new(3));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn metadata_limits_are_enforced() {
-        let mut metadata = SnapshotMetadata::default();
-        metadata.description = Some("x".repeat(MAX_DESCRIPTION_LENGTH + 1));
+        let metadata = SnapshotMetadata {
+            description: Some("x".repeat(MAX_DESCRIPTION_LENGTH + 1)),
+            ..SnapshotMetadata::default()
+        };
 
         assert!(metadata.validate().is_err());
     }
@@ -1483,10 +1472,7 @@ mod tests {
             provider: "zamani-qpu".to_owned(),
         };
 
-        assert_eq!(
-            representation.identifier(),
-            "backend-native:zamani-qpu"
-        );
+        assert_eq!(representation.identifier(), "backend-native:zamani-qpu");
     }
 
     #[test]

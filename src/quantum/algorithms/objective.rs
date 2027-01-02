@@ -126,11 +126,7 @@
 use std::fmt;
 
 use super::error::{AlgorithmError, Result};
-use super::types::{
-    ExecutionConfig,
-    ObjectiveValue,
-    ParameterVector,
-};
+use super::types::{ExecutionConfig, ObjectiveValue, ParameterVector};
 
 // ============================================================================
 // Objective direction
@@ -144,9 +140,10 @@ use super::types::{
 ///
 /// Algorithms such as maximization-oriented search may explicitly request
 /// `Maximize`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ObjectiveDirection {
     /// Lower objective values are better.
+    #[default]
     Minimize,
 
     /// Higher objective values are better.
@@ -166,11 +163,7 @@ impl ObjectiveDirection {
     /// Returns whether the supplied candidate is better than the current
     /// value under this optimization direction.
     #[must_use]
-    pub fn is_better(
-        self,
-        candidate: ObjectiveValue,
-        current: ObjectiveValue,
-    ) -> bool {
+    pub fn is_better(self, candidate: ObjectiveValue, current: ObjectiveValue) -> bool {
         match self {
             Self::Minimize => candidate.get() < current.get(),
             Self::Maximize => candidate.get() > current.get(),
@@ -181,11 +174,7 @@ impl ObjectiveDirection {
     ///
     /// Positive values mean the candidate is better.
     #[must_use]
-    pub fn improvement(
-        self,
-        candidate: ObjectiveValue,
-        current: ObjectiveValue,
-    ) -> f64 {
+    pub fn improvement(self, candidate: ObjectiveValue, current: ObjectiveValue) -> f64 {
         match self {
             Self::Minimize => current.get() - candidate.get(),
             Self::Maximize => candidate.get() - current.get(),
@@ -193,17 +182,8 @@ impl ObjectiveDirection {
     }
 }
 
-impl Default for ObjectiveDirection {
-    fn default() -> Self {
-        Self::Minimize
-    }
-}
-
 impl fmt::Display for ObjectiveDirection {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
 }
@@ -252,10 +232,7 @@ impl ObjectiveKind {
 }
 
 impl fmt::Display for ObjectiveKind {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
 }
@@ -295,16 +272,16 @@ pub struct ObjectiveEvaluation {
 
 impl ObjectiveEvaluation {
     /// Creates a classical objective evaluation.
-    pub fn classical(
-        value: ObjectiveValue,
-        evaluation_index: u64,
-    ) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
+    pub fn classical(value: ObjectiveValue, evaluation_index: u64) -> Result<Self> {
         if evaluation_index == 0 {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "objective evaluation index must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "objective",
+                "objective evaluation index must be greater than zero",
+            ));
         }
 
         Ok(Self {
@@ -318,6 +295,10 @@ impl ObjectiveEvaluation {
     }
 
     /// Creates a quantum objective evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     pub fn quantum(
         value: ObjectiveValue,
         evaluation_index: u64,
@@ -326,28 +307,25 @@ impl ObjectiveEvaluation {
         deterministic: bool,
     ) -> Result<Self> {
         if evaluation_index == 0 {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "objective evaluation index must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "objective",
+                "objective evaluation index must be greater than zero",
+            ));
         }
 
         if circuit_executions == 0 {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "quantum objective evaluation must execute at least one circuit",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "objective",
+                "quantum objective evaluation must execute at least one circuit",
+            ));
         }
 
         if let Some(shots) = shots {
             if shots == 0 {
-                return Err(
-                    AlgorithmError::invalid_input(
-                        "objective evaluation shots must be greater than zero",
-                    ),
-                );
+                return Err(AlgorithmError::invalid_input(
+                    "objective",
+                    "objective evaluation shots must be greater than zero",
+                ));
             }
         }
 
@@ -362,19 +340,13 @@ impl ObjectiveEvaluation {
     }
 
     /// Adds an uncertainty estimate.
-    pub fn with_uncertainty(
-        mut self,
-        uncertainty: f64,
-    ) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the value is rejected.
+    pub fn with_uncertainty(mut self, uncertainty: f64) -> Result<Self> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
-            return Err(
-                AlgorithmError::non_finite_value(
-                    "objective uncertainty",
-                    None,
-                    uncertainty,
-                    "objective uncertainty must be finite and non-negative",
-                ),
-            );
+            return Err(uncertainty_error(uncertainty));
         }
 
         self.uncertainty = Some(uncertainty);
@@ -389,49 +361,37 @@ impl ObjectiveEvaluation {
     }
 
     /// Validates the complete evaluation record.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<()> {
         if self.evaluation_index == 0 {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "objective_evaluation_index_nonzero",
-                    "objective evaluation index cannot be zero",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "objective_evaluation_index_nonzero",
+                "objective evaluation index cannot be zero",
+            ));
         }
 
-        if self.circuit_executions == 0
-            && self.shots.is_some()
-        {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "shots_require_execution",
-                    "shot accounting cannot exist without circuit execution",
-                ),
-            );
+        if self.circuit_executions == 0 && self.shots.is_some() {
+            return Err(AlgorithmError::internal_invariant(
+                "shots_require_execution",
+                "shot accounting cannot exist without circuit execution",
+            ));
         }
 
         if let Some(shots) = self.shots {
             if shots == 0 {
-                return Err(
-                    AlgorithmError::invalid_input(
-                        "objective evaluation shots must be greater than zero",
-                    ),
-                );
+                return Err(AlgorithmError::invalid_input(
+                    "objective",
+                    "objective evaluation shots must be greater than zero",
+                ));
             }
         }
 
         if let Some(uncertainty) = self.uncertainty {
-            if !uncertainty.is_finite()
-                || uncertainty < 0.0
-            {
-                return Err(
-                    AlgorithmError::non_finite_value(
-                        "objective uncertainty",
-                        None,
-                        uncertainty,
-                        "objective uncertainty must be finite and non-negative",
-                    ),
-                );
+            if !uncertainty.is_finite() || uncertainty < 0.0 {
+                return Err(uncertainty_error(uncertainty));
             }
         }
 
@@ -472,21 +432,19 @@ impl ObjectiveStatistics {
     }
 
     /// Records an objective evaluation.
-    pub fn record(
-        &mut self,
-        evaluation: &ObjectiveEvaluation,
-    ) -> Result<()> {
-        self.evaluations = self
-            .evaluations
-            .checked_add(1)
-            .ok_or_else(|| {
-                AlgorithmError::resource_limit_exceeded(
-                    super::error::AlgorithmResource::ObjectiveEvaluations,
-                    u128::MAX,
-                    u128::MAX,
-                    "objective evaluation counter overflowed",
-                )
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the record is rejected.
+    pub fn record(&mut self, evaluation: &ObjectiveEvaluation) -> Result<()> {
+        self.evaluations = self.evaluations.checked_add(1).ok_or_else(|| {
+            AlgorithmError::resource_limit_exceeded(
+                super::error::AlgorithmResource::ObjectiveEvaluations,
+                u128::MAX,
+                u128::MAX,
+                "objective evaluation counter overflowed",
+            )
+        })?;
 
         self.circuit_executions = self
             .circuit_executions
@@ -501,24 +459,21 @@ impl ObjectiveStatistics {
             })?;
 
         if let Some(shots) = evaluation.shots {
-            self.shots = self
-                .shots
-                .checked_add(shots)
-                .ok_or_else(|| {
-                    AlgorithmError::resource_limit_exceeded(
-                        super::error::AlgorithmResource::Shots,
-                        u128::MAX,
-                        u128::MAX,
-                        "objective shot counter overflowed",
-                    )
-                })?;
+            self.shots = self.shots.checked_add(shots).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    super::error::AlgorithmResource::Shots,
+                    u128::MAX,
+                    u128::MAX,
+                    "objective shot counter overflowed",
+                )
+            })?;
         }
 
         Ok(())
     }
 
     /// Resets accounting.
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         *self = Self::new();
     }
 }
@@ -540,10 +495,11 @@ impl ObjectiveStatistics {
 /// optimization.
 pub trait Objective {
     /// Evaluates the objective for a concrete parameter vector.
-    fn evaluate(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveEvaluation>;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
+    fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation>;
 
     /// Returns the optimization direction.
     #[must_use]
@@ -571,10 +527,11 @@ pub trait Objective {
     /// This is intentionally provided as a convenience method so optimizers
     /// can remain concise without discarding the richer evaluation contract
     /// from the primary `evaluate` method.
-    fn evaluate_value(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveValue> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `evaluate` or `validate` fails.
+    fn evaluate_value(&mut self, parameters: &ParameterVector) -> Result<ObjectiveValue> {
         let evaluation = self.evaluate(parameters)?;
         evaluation.validate()?;
         Ok(evaluation.value)
@@ -587,12 +544,7 @@ pub trait Objective {
 
 /// Function signature for a classical objective.
 pub type ClassicalObjectiveFunction =
-    Box<
-        dyn FnMut(
-                &ParameterVector,
-            ) -> Result<ObjectiveValue>
-            + Send,
-    >;
+    Box<dyn FnMut(&ParameterVector) -> Result<ObjectiveValue> + Send>;
 
 /// Backend-independent classical objective adapter.
 ///
@@ -610,10 +562,7 @@ pub struct ClassicalObjective {
 }
 
 impl fmt::Debug for ClassicalObjective {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ClassicalObjective")
             .field("direction", &self.direction)
             .field("statistics", &self.evaluations)
@@ -623,15 +572,9 @@ impl fmt::Debug for ClassicalObjective {
 
 impl ClassicalObjective {
     /// Creates a minimization objective from a callable.
-    pub fn new<F>(
-        function: F,
-    ) -> Self
+    pub fn new<F>(function: F) -> Self
     where
-        F: FnMut(
-                &ParameterVector,
-            ) -> Result<ObjectiveValue>
-            + Send
-            + 'static,
+        F: FnMut(&ParameterVector) -> Result<ObjectiveValue> + Send + 'static,
     {
         Self {
             function: Box::new(function),
@@ -641,16 +584,9 @@ impl ClassicalObjective {
     }
 
     /// Creates a classical objective with an explicit direction.
-    pub fn with_direction<F>(
-        function: F,
-        direction: ObjectiveDirection,
-    ) -> Self
+    pub fn with_direction<F>(function: F, direction: ObjectiveDirection) -> Self
     where
-        F: FnMut(
-                &ParameterVector,
-            ) -> Result<ObjectiveValue>
-            + Send
-            + 'static,
+        F: FnMut(&ParameterVector) -> Result<ObjectiveValue> + Send + 'static,
     {
         Self {
             function: Box::new(function),
@@ -661,54 +597,33 @@ impl ClassicalObjective {
 
     /// Returns the objective direction.
     #[must_use]
-    pub const fn objective_direction(
-        &self,
-    ) -> ObjectiveDirection {
+    pub const fn objective_direction(&self) -> ObjectiveDirection {
         self.direction
     }
 }
 
 impl Objective for ClassicalObjective {
-    fn evaluate(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveEvaluation> {
+    fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
         parameters.validate()?;
 
-        let evaluation_index = self
-            .evaluations
-            .evaluations
-            .checked_add(1)
-            .ok_or_else(|| {
-                AlgorithmError::resource_limit_exceeded(
-                    super::error::AlgorithmResource::ObjectiveEvaluations,
-                    u128::MAX,
-                    u128::MAX,
-                    "objective evaluation counter overflowed",
-                )
-            })?;
+        let evaluation_index = self.evaluations.evaluations.checked_add(1).ok_or_else(|| {
+            AlgorithmError::resource_limit_exceeded(
+                super::error::AlgorithmResource::ObjectiveEvaluations,
+                u128::MAX,
+                u128::MAX,
+                "objective evaluation counter overflowed",
+            )
+        })?;
 
-        let value = (self.function)(parameters)
-            .map_err(|error| {
-                AlgorithmError::objective_evaluation_failed(
-                    Some(evaluation_index),
-                    error.to_string(),
-                )
-            })?;
+        let value = (self.function)(parameters).map_err(|error| {
+            AlgorithmError::objective_evaluation_failed(Some(evaluation_index), error.to_string())
+        })?;
 
-        let value = ObjectiveValue::new(value.get())
-            .map_err(|error| {
-                AlgorithmError::objective_evaluation_failed(
-                    Some(evaluation_index),
-                    error.to_string(),
-                )
-            })?;
+        let value = ObjectiveValue::new(value.get()).map_err(|error| {
+            AlgorithmError::objective_evaluation_failed(Some(evaluation_index), error.to_string())
+        })?;
 
-        let evaluation =
-            ObjectiveEvaluation::classical(
-                value,
-                evaluation_index,
-            )?;
+        let evaluation = ObjectiveEvaluation::classical(value, evaluation_index)?;
 
         self.evaluations.record(&evaluation)?;
 
@@ -761,6 +676,10 @@ impl Objective for ClassicalObjective {
 /// while keeping hardware knowledge out of the objective subsystem.
 pub trait QuantumObjective {
     /// Evaluates the quantum objective using the supplied executor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn evaluate_quantum(
         &mut self,
         parameters: &ParameterVector,
@@ -814,10 +733,7 @@ where
     E: fmt::Debug,
     F: fmt::Debug,
 {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExecutorObjective")
             .field("executor", &self.executor)
             .field("evaluator", &self.evaluator)
@@ -830,10 +746,7 @@ where
 
 impl<E, F> ExecutorObjective<E, F> {
     /// Creates an executor-owned objective adapter.
-    pub fn new(
-        executor: E,
-        evaluator: F,
-    ) -> Self {
+    pub const fn new(executor: E, evaluator: F) -> Self {
         Self {
             executor,
             evaluator,
@@ -845,36 +758,26 @@ impl<E, F> ExecutorObjective<E, F> {
 
     /// Sets the optimization direction.
     #[must_use]
-    pub fn with_direction(
-        mut self,
-        direction: ObjectiveDirection,
-    ) -> Self {
+    pub const fn with_direction(mut self, direction: ObjectiveDirection) -> Self {
         self.direction = direction;
         self
     }
 
     /// Sets the objective kind.
     #[must_use]
-    pub fn with_kind(
-        mut self,
-        kind: ObjectiveKind,
-    ) -> Self {
+    pub const fn with_kind(mut self, kind: ObjectiveKind) -> Self {
         self.kind = kind;
         self
     }
 
     /// Returns a mutable reference to the executor.
-    pub fn executor_mut(
-        &mut self,
-    ) -> &mut E {
+    pub const fn executor_mut(&mut self) -> &mut E {
         &mut self.executor
     }
 
     /// Returns immutable objective statistics.
     #[must_use]
-    pub fn statistics_ref(
-        &self,
-    ) -> &ObjectiveStatistics {
+    pub const fn statistics_ref(&self) -> &ObjectiveStatistics {
         &self.evaluations
     }
 }
@@ -888,24 +791,20 @@ impl<E, F> ExecutorObjective<E, F> {
 ///
 /// It is responsible for constructing the appropriate logical circuit and
 /// performing execution through `super::execution::execute`.
-pub type QuantumObjectiveFunction =
-    Box<
-        dyn FnMut(
-                &ParameterVector,
-                &mut dyn super::execution::QuantumExecutor,
-            ) -> Result<ObjectiveEvaluation>
-            + Send,
-    >;
+pub type QuantumObjectiveFunction = Box<
+    dyn FnMut(
+            &ParameterVector,
+            &mut dyn super::execution::QuantumExecutor,
+        ) -> Result<ObjectiveEvaluation>
+        + Send,
+>;
 
 impl<E> ExecutorObjective<E, QuantumObjectiveFunction>
 where
     E: super::execution::QuantumExecutor,
 {
     /// Creates an executor-owned quantum objective from a callable.
-    pub fn from_function<F>(
-        executor: E,
-        function: F,
-    ) -> Self
+    pub fn from_function<F>(executor: E, function: F) -> Self
     where
         F: FnMut(
                 &ParameterVector,
@@ -914,55 +813,35 @@ where
             + Send
             + 'static,
     {
-        Self::new(
-            executor,
-            Box::new(function),
-        )
+        Self::new(executor, Box::new(function))
     }
 }
 
-impl<E> Objective
-    for ExecutorObjective<E, QuantumObjectiveFunction>
+impl<E> Objective for ExecutorObjective<E, QuantumObjectiveFunction>
 where
     E: super::execution::QuantumExecutor,
 {
-    fn evaluate(
-        &mut self,
-        parameters: &ParameterVector,
-    ) -> Result<ObjectiveEvaluation> {
+    fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
         parameters.validate()?;
 
-        let evaluation_index = self
-            .evaluations
-            .evaluations
-            .checked_add(1)
-            .ok_or_else(|| {
-                AlgorithmError::resource_limit_exceeded(
-                    super::error::AlgorithmResource::ObjectiveEvaluations,
-                    u128::MAX,
-                    u128::MAX,
-                    "objective evaluation counter overflowed",
-                )
-            })?;
-
-        let mut evaluation =
-            (self.evaluator)(
-                parameters,
-                &mut self.executor,
+        let evaluation_index = self.evaluations.evaluations.checked_add(1).ok_or_else(|| {
+            AlgorithmError::resource_limit_exceeded(
+                super::error::AlgorithmResource::ObjectiveEvaluations,
+                u128::MAX,
+                u128::MAX,
+                "objective evaluation counter overflowed",
             )
-            .map_err(|error| {
-                AlgorithmError::objective_evaluation_failed(
-                    Some(evaluation_index),
-                    error.to_string(),
-                )
-            })?;
+        })?;
+
+        let mut evaluation = (self.evaluator)(parameters, &mut self.executor).map_err(|error| {
+            AlgorithmError::objective_evaluation_failed(Some(evaluation_index), error.to_string())
+        })?;
 
         /*
          * The evaluator is responsible for producing the actual execution
          * metadata, but the adapter owns the canonical evaluation index.
          */
-        evaluation.evaluation_index =
-            evaluation_index;
+        evaluation.evaluation_index = evaluation_index;
 
         evaluation.validate()?;
 
@@ -993,16 +872,20 @@ where
 // ============================================================================
 
 /// Validates a parameter vector before objective evaluation.
-pub fn validate_parameters(
-    parameters: &ParameterVector,
-) -> Result<()> {
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when validation finds a violated invariant.
+pub fn validate_parameters(parameters: &ParameterVector) -> Result<()> {
     parameters.validate()
 }
 
 /// Validates an objective evaluation.
-pub fn validate_evaluation(
-    evaluation: &ObjectiveEvaluation,
-) -> Result<()> {
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when validation finds a violated invariant.
+pub fn validate_evaluation(evaluation: &ObjectiveEvaluation) -> Result<()> {
     evaluation.validate()
 }
 
@@ -1010,33 +893,31 @@ pub fn validate_evaluation(
 ///
 /// This provides a single guard that the future optimizer can reuse instead
 /// of implementing objective-evaluation limits independently.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
 pub fn evaluate_with_limit(
     objective: &mut dyn Objective,
     parameters: &ParameterVector,
     max_evaluations: u64,
 ) -> Result<ObjectiveEvaluation> {
     if max_evaluations == 0 {
-        return Err(
-            AlgorithmError::invalid_configuration(
-                "max_objective_evaluations",
-                "maximum objective evaluations must be greater than zero",
-            ),
-        );
+        return Err(AlgorithmError::invalid_configuration(
+            "max_objective_evaluations",
+            "maximum objective evaluations must be greater than zero",
+        ));
     }
 
-    let current =
-        objective.statistics().evaluations;
+    let current = objective.statistics().evaluations;
 
     if current >= max_evaluations {
-        return Err(
-            AlgorithmError::resource_limit_exceeded(
-                super::error::AlgorithmResource::ObjectiveEvaluations,
-                u128::from(current)
-                    .saturating_add(1),
-                u128::from(max_evaluations),
-                "objective evaluation limit exceeded",
-            ),
-        );
+        return Err(AlgorithmError::resource_limit_exceeded(
+            super::error::AlgorithmResource::ObjectiveEvaluations,
+            u128::from(current).saturating_add(1),
+            u128::from(max_evaluations),
+            "objective evaluation limit exceeded",
+        ));
     }
 
     objective.evaluate(parameters)
@@ -1063,40 +944,46 @@ pub fn improvement(
     candidate: ObjectiveValue,
     current: ObjectiveValue,
 ) -> f64 {
-    direction.improvement(
-        candidate,
-        current,
-    )
+    direction.improvement(candidate, current)
 }
 
 /// Returns whether an objective improvement satisfies a tolerance.
 ///
+/// The error for an uncertainty that is not a finite, non-negative number.
+fn uncertainty_error(uncertainty: f64) -> AlgorithmError {
+    if uncertainty.is_finite() {
+        AlgorithmError::invalid_parameter(
+            "objective_uncertainty",
+            format!("objective uncertainty must be non-negative, got {uncertainty}"),
+        )
+    } else {
+        AlgorithmError::non_finite_value("objective_uncertainty", uncertainty)
+    }
+}
+
 /// The tolerance must be finite and non-negative.
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
 pub fn improvement_meets_tolerance(
     direction: ObjectiveDirection,
     candidate: ObjectiveValue,
     current: ObjectiveValue,
     tolerance: f64,
 ) -> Result<bool> {
-    if !tolerance.is_finite()
-        || tolerance < 0.0
-    {
-        return Err(
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        return Err(if tolerance.is_finite() {
             AlgorithmError::invalid_parameter(
-                None,
-                Some(tolerance),
-                "objective tolerance must be finite and non-negative",
-            ),
-        );
+                "objective_tolerance",
+                format!("objective tolerance must be non-negative, got {tolerance}"),
+            )
+        } else {
+            AlgorithmError::non_finite_value("objective_tolerance", tolerance)
+        });
     }
 
-    Ok(
-        improvement(
-            direction,
-            candidate,
-            current,
-        ) >= tolerance,
-    )
+    Ok(improvement(direction, candidate, current) >= tolerance)
 }
 
 // ============================================================================
@@ -1107,9 +994,11 @@ pub fn improvement_meets_tolerance(
 ///
 /// Objective-specific policy is intentionally limited here to invariants
 /// common to all objectives. Backend/device policy remains in `execution.rs`.
-pub fn validate_execution_config(
-    config: &ExecutionConfig,
-) -> Result<()> {
+///
+/// # Errors
+///
+/// Returns an [`AlgorithmError`] when validation finds a violated invariant.
+pub fn validate_execution_config(config: &ExecutionConfig) -> Result<()> {
     config.validate()
 }
 
@@ -1118,141 +1007,82 @@ pub fn validate_execution_config(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     #[test]
     fn direction_comparison_is_correct() {
-        let low =
-            ObjectiveValue::new(1.0)
-                .expect("finite value");
+        let low = ObjectiveValue::new(1.0).expect("finite value");
 
-        let high =
-            ObjectiveValue::new(2.0)
-                .expect("finite value");
+        let high = ObjectiveValue::new(2.0).expect("finite value");
 
-        assert!(
-            ObjectiveDirection::Minimize
-                .is_better(low, high)
-        );
+        assert!(ObjectiveDirection::Minimize.is_better(low, high));
 
-        assert!(
-            ObjectiveDirection::Maximize
-                .is_better(high, low)
-        );
+        assert!(ObjectiveDirection::Maximize.is_better(high, low));
 
-        assert!(
-            !ObjectiveDirection::Minimize
-                .is_better(high, low)
-        );
+        assert!(!ObjectiveDirection::Minimize.is_better(high, low));
     }
 
     #[test]
     fn improvement_is_direction_aware() {
-        let current =
-            ObjectiveValue::new(5.0)
-                .expect("finite value");
+        let current = ObjectiveValue::new(5.0).expect("finite value");
 
-        let candidate =
-            ObjectiveValue::new(3.0)
-                .expect("finite value");
+        let candidate = ObjectiveValue::new(3.0).expect("finite value");
 
         assert_eq!(
-            ObjectiveDirection::Minimize
-                .improvement(
-                    candidate,
-                    current,
-                ),
+            ObjectiveDirection::Minimize.improvement(candidate, current,),
             2.0
         );
 
         assert_eq!(
-            ObjectiveDirection::Maximize
-                .improvement(
-                    candidate,
-                    current,
-                ),
+            ObjectiveDirection::Maximize.improvement(candidate, current,),
             -2.0
         );
     }
 
     #[test]
     fn classical_objective_validates_parameters() {
-        let mut objective =
-            ClassicalObjective::new(
-                |parameters| {
-                    parameters
-                        .require_non_empty()?;
+        let mut objective = ClassicalObjective::new(|parameters| {
+            parameters.require_non_empty()?;
 
-                    let x =
-                        parameters
-                            .get(0)
-                            .ok_or_else(|| {
-                                AlgorithmError::invalid_parameter(
-                                    Some(0),
-                                    None,
-                                    "missing parameter",
-                                )
-                            })?;
+            let x = parameters.get(0).ok_or_else(|| {
+                AlgorithmError::invalid_parameter("parameter[0]", "missing parameter")
+            })?;
 
-                    ObjectiveValue::new(
-                        (x - 2.0).powi(2),
-                    )
-                },
-            );
+            ObjectiveValue::new((x - 2.0).powi(2))
+        });
 
-        let parameters =
-            ParameterVector::new(
-                vec![0.0],
-            )
-            .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![0.0]).expect("valid parameters");
 
-        let evaluation =
-            objective
-                .evaluate(&parameters)
-                .expect("evaluation succeeds");
+        let evaluation = objective
+            .evaluate(&parameters)
+            .expect("evaluation succeeds");
 
-        assert_eq!(
-            evaluation.value.get(),
-            4.0
-        );
+        assert_eq!(evaluation.value.get(), 4.0);
 
-        assert_eq!(
-            evaluation.evaluation_index,
-            1
-        );
+        assert_eq!(evaluation.evaluation_index, 1);
 
-        assert_eq!(
-            objective.statistics().evaluations,
-            1
-        );
+        assert_eq!(objective.statistics().evaluations, 1);
     }
 
     #[test]
     fn classical_objective_rejects_objective_errors() {
-        let mut objective =
-            ClassicalObjective::new(
-                |_parameters| {
-                    Err(
-                        AlgorithmError::invalid_input(
-                            "intentional failure",
-                        ),
-                    )
-                },
-            );
+        let mut objective = ClassicalObjective::new(|_parameters| {
+            Err(AlgorithmError::invalid_input(
+                "objective",
+                "intentional failure",
+            ))
+        });
 
-        let parameters =
-            ParameterVector::new(
-                vec![0.0],
-            )
-            .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![0.0]).expect("valid parameters");
 
-        let error =
-            objective
-                .evaluate(&parameters)
-                .expect_err(
-                    "evaluation must fail",
-                );
+        let error = objective
+            .evaluate(&parameters)
+            .expect_err("evaluation must fail");
 
         assert_eq!(
             error.kind(),
@@ -1262,111 +1092,44 @@ mod tests {
 
     #[test]
     fn objective_evaluation_rejects_zero_index() {
-        let value =
-            ObjectiveValue::new(1.0)
-                .expect("finite value");
+        let value = ObjectiveValue::new(1.0).expect("finite value");
 
-        assert!(
-            ObjectiveEvaluation::classical(
-                value,
-                0,
-            )
-            .is_err()
-        );
+        assert!(ObjectiveEvaluation::classical(value, 0,).is_err());
     }
 
     #[test]
     fn quantum_evaluation_requires_execution() {
-        let value =
-            ObjectiveValue::new(1.0)
-                .expect("finite value");
+        let value = ObjectiveValue::new(1.0).expect("finite value");
 
-        assert!(
-            ObjectiveEvaluation::quantum(
-                value,
-                1,
-                0,
-                None,
-                true,
-            )
-            .is_err()
-        );
+        assert!(ObjectiveEvaluation::quantum(value, 1, 0, None, true,).is_err());
     }
 
     #[test]
     fn uncertainty_must_be_non_negative_and_finite() {
-        let value =
-            ObjectiveValue::new(1.0)
-                .expect("finite value");
+        let value = ObjectiveValue::new(1.0).expect("finite value");
 
-        let evaluation =
-            ObjectiveEvaluation::classical(
-                value,
-                1,
-            )
-            .expect("valid evaluation");
+        let evaluation = ObjectiveEvaluation::classical(value, 1).expect("valid evaluation");
 
-        assert!(
-            evaluation
-                .clone()
-                .with_uncertainty(
-                    f64::NAN,
-                )
-                .is_err()
-        );
+        assert!(evaluation.clone().with_uncertainty(f64::NAN,).is_err());
 
-        assert!(
-            evaluation
-                .with_uncertainty(-1.0)
-                .is_err()
-        );
+        assert!(evaluation.with_uncertainty(-1.0).is_err());
 
-        assert!(
-            ObjectiveEvaluation::classical(
-                value,
-                1,
-            )
+        assert!(ObjectiveEvaluation::classical(value, 1,)
             .expect("valid evaluation")
             .with_uncertainty(0.1)
-            .is_ok()
-        );
+            .is_ok());
     }
 
     #[test]
     fn evaluation_limit_is_enforced() {
-        let mut objective =
-            ClassicalObjective::new(
-                |_parameters| {
-                    ObjectiveValue::new(
-                        1.0,
-                    )
-                },
-            );
+        let mut objective = ClassicalObjective::new(|_parameters| ObjectiveValue::new(1.0));
 
-        let parameters =
-            ParameterVector::new(
-                vec![0.0],
-            )
-            .expect("valid parameters");
+        let parameters = ParameterVector::new(vec![0.0]).expect("valid parameters");
 
-        evaluate_with_limit(
-            &mut objective,
-            &parameters,
-            1,
-        )
-        .expect(
-            "first evaluation succeeds",
-        );
+        evaluate_with_limit(&mut objective, &parameters, 1).expect("first evaluation succeeds");
 
-        let error =
-            evaluate_with_limit(
-                &mut objective,
-                &parameters,
-                1,
-            )
-            .expect_err(
-                "second evaluation exceeds limit",
-            );
+        let error = evaluate_with_limit(&mut objective, &parameters, 1)
+            .expect_err("second evaluation exceeds limit");
 
         assert_eq!(
             error.kind(),
@@ -1376,32 +1139,21 @@ mod tests {
 
     #[test]
     fn objective_tolerance_is_validated() {
-        let current =
-            ObjectiveValue::new(2.0)
-                .expect("finite value");
+        let current = ObjectiveValue::new(2.0).expect("finite value");
 
-        let candidate =
-            ObjectiveValue::new(1.0)
-                .expect("finite value");
+        let candidate = ObjectiveValue::new(1.0).expect("finite value");
 
         assert!(
-            improvement_meets_tolerance(
-                ObjectiveDirection::Minimize,
-                candidate,
-                current,
-                0.5,
-            )
-            .expect("valid tolerance")
+            improvement_meets_tolerance(ObjectiveDirection::Minimize, candidate, current, 0.5,)
+                .expect("valid tolerance")
         );
 
-        assert!(
-            improvement_meets_tolerance(
-                ObjectiveDirection::Minimize,
-                candidate,
-                current,
-                f64::NAN,
-            )
-            .is_err()
-        );
+        assert!(improvement_meets_tolerance(
+            ObjectiveDirection::Minimize,
+            candidate,
+            current,
+            f64::NAN,
+        )
+        .is_err());
     }
 }

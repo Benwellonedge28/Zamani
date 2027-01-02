@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -165,10 +164,7 @@ impl<E: fmt::Display> fmt::Display for ToZuirError<E> {
                 )
             }
             Self::Conversion { source } => {
-                write!(
-                    formatter,
-                    "HDLIR-to-ZUIR conversion failed: {source}"
-                )
+                write!(formatter, "HDLIR-to-ZUIR conversion failed: {source}")
             }
         }
     }
@@ -177,8 +173,7 @@ impl<E: fmt::Display> fmt::Display for ToZuirError<E> {
 impl<E: Error + 'static> Error for ToZuirError<E> {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
-            Self::InvalidDesign { source } => Some(source),
-            Self::InvalidPorts { source } => Some(source),
+            Self::InvalidDesign { source } | Self::InvalidPorts { source } => Some(source),
             Self::Conversion { source } => Some(source),
         }
     }
@@ -266,8 +261,10 @@ where
 /// This helper is intentionally not a semantic conversion operation. It is
 /// provided only for callers that need to propagate an HDLIR validation
 /// failure through an existing `HdlirResult` boundary.
-pub fn validate_design<M: DesignModule>(
-    design: &HdlirDesign<M>,
-) -> HdlirResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`HdlirError`] when validation finds a violated invariant.
+pub fn validate_design<M: DesignModule>(design: &HdlirDesign<M>) -> HdlirResult<()> {
     design.validate_structure()
 }

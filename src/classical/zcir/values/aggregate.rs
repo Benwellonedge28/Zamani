@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -104,9 +103,7 @@
 use std::collections::BTreeMap;
 
 use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 // =============================================================================
@@ -119,12 +116,10 @@ use crate::zuir::values::constants::{
 pub use crate::zuir::values::constants::ConstantValue as ZcirAggregateValue;
 
 /// Canonical structural-validation budget for aggregate values.
-pub use crate::zuir::values::constants::ConstantValidationBudget
-    as ZcirAggregateValidationBudget;
+pub use crate::zuir::values::constants::ConstantValidationBudget as ZcirAggregateValidationBudget;
 
 /// Canonical structural-validation errors.
-pub use crate::zuir::values::constants::ConstantValidationError
-    as ZcirAggregateValidationError;
+pub use crate::zuir::values::constants::ConstantValidationError as ZcirAggregateValidationError;
 
 // =============================================================================
 // Construction
@@ -143,9 +138,7 @@ pub use crate::zuir::values::constants::ConstantValidationError
 ///
 /// Returns a canonical validation error if any element or nested value has
 /// an invalid representation.
-pub fn sequence(
-    elements: Vec<ConstantValue>,
-) -> Result<ConstantValue, ConstantValidationError> {
+pub fn sequence(elements: Vec<ConstantValue>) -> Result<ConstantValue, ConstantValidationError> {
     sequence_with_budget(elements, &ConstantValidationBudget::unlimited())
 }
 
@@ -153,6 +146,10 @@ pub fn sequence(
 ///
 /// The budget limits canonical validation work. It does not limit memory
 /// already used to create `elements`.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn sequence_with_budget(
     elements: Vec<ConstantValue>,
     budget: &ConstantValidationBudget,
@@ -171,6 +168,10 @@ pub fn sequence_with_budget(
 ///
 /// This constructor validates the representation, not conformance to a
 /// semantic record type.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when the record is rejected.
 pub fn record(
     fields: BTreeMap<String, ConstantValue>,
 ) -> Result<ConstantValue, ConstantValidationError> {
@@ -178,6 +179,10 @@ pub fn record(
 }
 
 /// Construct and validate a record under an explicit operational budget.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn record_with_budget(
     fields: BTreeMap<String, ConstantValue>,
     budget: &ConstantValidationBudget,
@@ -191,18 +196,22 @@ pub fn record_with_budget(
 ///
 /// `name` must satisfy the canonical nonempty variant-name rule. Whether the
 /// variant is declared by a particular semantic type is checked elsewhere.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when the input violates this function's preconditions.
 pub fn variant(
     name: impl Into<String>,
     fields: Vec<ConstantValue>,
 ) -> Result<ConstantValue, ConstantValidationError> {
-    variant_with_budget(
-        name,
-        fields,
-        &ConstantValidationBudget::unlimited(),
-    )
+    variant_with_budget(name, fields, &ConstantValidationBudget::unlimited())
 }
 
 /// Construct and validate a named variant under an explicit budget.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
 pub fn variant_with_budget(
     name: impl Into<String>,
     fields: Vec<ConstantValue>,
@@ -225,7 +234,7 @@ pub fn variant_with_budget(
 /// Returns `None` when `value` is not a sequence. This function does not
 /// clone the sequence or validate the elements.
 #[must_use]
-pub fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
+pub const fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
     match value {
         ConstantValue::Sequence(elements) => Some(elements.as_slice()),
         _ => None,
@@ -237,9 +246,7 @@ pub fn as_sequence(value: &ConstantValue) -> Option<&[ConstantValue]> {
 /// Returns `None` when `value` is not a record. The returned map retains its
 /// canonical ordered-key representation.
 #[must_use]
-pub fn as_record(
-    value: &ConstantValue,
-) -> Option<&BTreeMap<String, ConstantValue>> {
+pub const fn as_record(value: &ConstantValue) -> Option<&BTreeMap<String, ConstantValue>> {
     match value {
         ConstantValue::Record(fields) => Some(fields),
         _ => None,
@@ -251,13 +258,9 @@ pub fn as_record(
 /// Returns `None` when `value` is not a variant. The variant name is not
 /// resolved against a semantic type here.
 #[must_use]
-pub fn as_variant(
-    value: &ConstantValue,
-) -> Option<(&str, &[ConstantValue])> {
+pub const fn as_variant(value: &ConstantValue) -> Option<(&str, &[ConstantValue])> {
     match value {
-        ConstantValue::Variant { name, fields } => {
-            Some((name.as_str(), fields.as_slice()))
-        }
+        ConstantValue::Variant { name, fields } => Some((name.as_str(), fields.as_slice())),
         _ => None,
     }
 }
@@ -281,9 +284,7 @@ pub fn into_sequence(value: ConstantValue) -> Option<Vec<ConstantValue>> {
 ///
 /// Returns `None` when `value` is not a record.
 #[must_use]
-pub fn into_record(
-    value: ConstantValue,
-) -> Option<BTreeMap<String, ConstantValue>> {
+pub fn into_record(value: ConstantValue) -> Option<BTreeMap<String, ConstantValue>> {
     match value {
         ConstantValue::Record(fields) => Some(fields),
         _ => None,
@@ -294,9 +295,7 @@ pub fn into_record(
 ///
 /// Returns `None` when `value` is not a variant.
 #[must_use]
-pub fn into_variant(
-    value: ConstantValue,
-) -> Option<(String, Vec<ConstantValue>)> {
+pub fn into_variant(value: ConstantValue) -> Option<(String, Vec<ConstantValue>)> {
     match value {
         ConstantValue::Variant { name, fields } => Some((name, fields)),
         _ => None,
@@ -313,9 +312,11 @@ pub fn into_variant(
 /// delegates their validation to the canonical ZUIR implementation.
 /// Callers needing to require a sequence must first use [`as_sequence`] or
 /// construct one through [`sequence`].
-pub fn validate_aggregate(
-    value: &ConstantValue,
-) -> Result<(), ConstantValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
+pub fn validate_aggregate(value: &ConstantValue) -> Result<(), ConstantValidationError> {
     value.validate()
 }
 
@@ -323,6 +324,10 @@ pub fn validate_aggregate(
 ///
 /// This function forwards the supplied budget unchanged to the canonical
 /// validator. It does not silently replace or relax the caller's policy.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_aggregate_with_budget(
     value: &ConstantValue,
     budget: &ConstantValidationBudget,
@@ -373,11 +378,8 @@ mod tests {
         ])
         .expect("valid inner sequence");
 
-        let outer = sequence(vec![
-            ConstantValue::String("nested".to_owned()),
-            inner,
-        ])
-        .expect("valid outer sequence");
+        let outer = sequence(vec![ConstantValue::String("nested".to_owned()), inner])
+            .expect("valid outer sequence");
 
         assert!(validate_aggregate(&outer).is_ok());
     }
@@ -416,9 +418,7 @@ mod tests {
             bits_hex: "NOT_HEX".to_owned(),
         };
 
-        let nested = ConstantValue::Sequence(vec![
-            ConstantValue::Float(invalid_float),
-        ]);
+        let nested = ConstantValue::Sequence(vec![ConstantValue::Float(invalid_float)]);
 
         assert_eq!(
             validate_aggregate(&nested),
@@ -433,11 +433,9 @@ mod tests {
             ConstantValue::String("payload".to_owned()),
         ];
 
-        let value =
-            variant("SomeValue", fields.clone()).expect("valid variant");
+        let value = variant("SomeValue", fields.clone()).expect("valid variant");
 
-        let (name, borrowed_fields) =
-            as_variant(&value).expect("variant value");
+        let (name, borrowed_fields) = as_variant(&value).expect("variant value");
 
         assert_eq!(name, "SomeValue");
         assert_eq!(borrowed_fields, fields.as_slice());
@@ -470,8 +468,7 @@ mod tests {
 
     #[test]
     fn forwards_node_budget_exhaustion() {
-        let value = sequence(vec![ConstantValue::Boolean(true)])
-            .expect("valid sequence");
+        let value = sequence(vec![ConstantValue::Boolean(true)]).expect("valid sequence");
 
         let budget = ConstantValidationBudget::new(Some(1), None);
 
@@ -483,10 +480,8 @@ mod tests {
 
     #[test]
     fn forwards_text_budget_exhaustion() {
-        let value = sequence(vec![
-            ConstantValue::String("a longer value".to_owned()),
-        ])
-        .expect("valid sequence");
+        let value = sequence(vec![ConstantValue::String("a longer value".to_owned())])
+            .expect("valid sequence");
 
         let budget = ConstantValidationBudget::new(None, Some(2));
 
@@ -524,11 +519,9 @@ mod tests {
 
         let original = record(fields).expect("valid record");
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialize aggregate");
+        let encoded = serde_json::to_string(&original).expect("serialize aggregate");
 
-        let decoded: ConstantValue =
-            serde_json::from_str(&encoded).expect("deserialize aggregate");
+        let decoded: ConstantValue = serde_json::from_str(&encoded).expect("deserialize aggregate");
 
         assert_eq!(decoded, original);
         assert!(validate_aggregate(&decoded).is_ok());
@@ -536,15 +529,9 @@ mod tests {
 
     #[test]
     fn repeated_validation_is_deterministic() {
-        let value = sequence(vec![
-            ConstantValue::Boolean(true),
-            integer("42"),
-        ])
-        .expect("valid sequence");
+        let value =
+            sequence(vec![ConstantValue::Boolean(true), integer("42")]).expect("valid sequence");
 
-        assert_eq!(
-            validate_aggregate(&value),
-            validate_aggregate(&value)
-        );
+        assert_eq!(validate_aggregate(&value), validate_aggregate(&value));
     }
 }

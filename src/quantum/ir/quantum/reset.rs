@@ -8,7 +8,9 @@
 //!
 //! This module answers:
 //!
-//!     "What quantum reset does the program semantically request?"
+//! ```text
+//! "What quantum reset does the program semantically request?"
+//! ```
 //!
 //! It does NOT answer:
 //!
@@ -54,7 +56,9 @@
 //!
 //! Canonical quantum reset means:
 //!
-//!     target subsystem -> computational ground state |0>
+//! ```text
+//! target subsystem -> computational ground state |0>
+//! ```
 //!
 //! At the semantic level, for a target density operator `rho`, the logical
 //! postcondition is equivalent to preparation of the target in |0>.
@@ -77,7 +81,9 @@
 //!
 //! `Reset` owns the canonical semantic operation:
 //!
-//!     reset q -> |0>
+//! ```text
+//! reset q -> |0>
+//! ```
 //!
 //! Arbitrary state preparation belongs to the initialization/state-preparation
 //! layer.
@@ -87,12 +93,14 @@
 //!
 //! If a future IR operation needs to prepare:
 //!
-//!     |1>
-//!     |+>
-//!     arbitrary |psi>
-//!     encoded logical state
-//!     stabilizer state
-//!     multi-qubit entangled state
+//! ```text
+//! |1>
+//! |+>
+//! arbitrary |psi>
+//! encoded logical state
+//! stabilizer state
+//! multi-qubit entangled state
+//! ```
 //!
 //! it should use the appropriate initialization/preparation model rather than
 //! changing the meaning of canonical reset.
@@ -103,7 +111,9 @@
 //!
 //! Reset targets MUST use the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This file intentionally does NOT define another qubit identifier.
 //!
@@ -117,11 +127,15 @@
 //!
 //! The semantic model supports:
 //!
-//!     reset q0
+//! ```text
+//! reset q0
+//! ```
 //!
 //! and:
 //!
-//!     reset q0, q1, q2, ...
+//! ```text
+//! reset q0, q1, q2, ...
+//! ```
 //!
 //! without imposing a fixed maximum.
 //!
@@ -142,7 +156,9 @@
 //!
 //! Canonical target order is separately available through:
 //!
-//!     canonical_targets()
+//! ```text
+//! canonical_targets()
+//! ```
 //!
 //! which returns logical qubits in deterministic `QubitId` order.
 //!
@@ -183,7 +199,9 @@
 //!
 //! The semantic serialization identity is:
 //!
-//!     zamani.quantum.ir.quantum.reset
+//! ```text
+//! zamani.quantum.ir.quantum.reset
+//! ```
 //!
 //! Schema versioning is explicit.
 //!
@@ -224,12 +242,14 @@
 //!
 //! Examples that belong downstream:
 //!
-//!     NativeReset
-//!     ActiveResetPulse
-//!     ResetCalibration
-//!     ResetChannel
-//!     ResetLatency
-//!     ReadoutBasedReset
+//! ```text
+//! NativeReset
+//! ActiveResetPulse
+//! ResetCalibration
+//! ResetChannel
+//! ResetLatency
+//! ReadoutBasedReset
+//! ```
 //!
 //! Those belong to target/hardware/pulse/backend dialects.
 //!
@@ -403,16 +423,11 @@ impl fmt::Display for ResetError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyTargets => {
-                formatter.write_str(
-                    "reset requires at least one logical qubit target",
-                )
+                formatter.write_str("reset requires at least one logical qubit target")
             }
 
             Self::DuplicateTarget { qubit } => {
-                write!(
-                    formatter,
-                    "reset contains duplicate logical qubit {qubit}"
-                )
+                write!(formatter, "reset contains duplicate logical qubit {qubit}")
             }
 
             Self::TargetOutOfRange {
@@ -426,10 +441,7 @@ impl fmt::Display for ResetError {
             }
 
             Self::InvalidStructure { message } => {
-                write!(
-                    formatter,
-                    "invalid reset structure: {message}"
-                )
+                write!(formatter, "invalid reset structure: {message}")
             }
         }
     }
@@ -448,16 +460,11 @@ impl std::error::Error for ResetError {}
 /// This enum deliberately contains only the semantic state of canonical reset.
 /// Arbitrary state preparation belongs to the initialization/state-preparation
 /// layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResetState {
     /// Prepare the target logical qubit in computational ground state `|0⟩`.
+    #[default]
     Zero,
-}
-
-impl Default for ResetState {
-    fn default() -> Self {
-        Self::Zero
-    }
 }
 
 impl ResetState {
@@ -496,10 +503,11 @@ impl fmt::Display for ResetState {
 /// not support that requested implementation strategy.
 ///
 /// Canonical semantic meaning remains unchanged.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResetMethod {
     /// Allow the target compiler/backend to choose any implementation that
     /// satisfies the canonical reset postcondition.
+    #[default]
     Automatic,
 
     /// Request a target-native reset operation when supported.
@@ -510,12 +518,6 @@ pub enum ResetMethod {
 
     /// Request explicit state re-preparation.
     StatePreparation,
-}
-
-impl Default for ResetMethod {
-    fn default() -> Self {
-        Self::Automatic
-    }
 }
 
 impl ResetMethod {
@@ -700,7 +702,11 @@ impl ResetTarget {
     ///
     /// `logical_qubits` is a policy/program namespace size supplied by the
     /// caller. It is not a machine-size constant.
-    pub fn validate(self, logical_qubits: usize) -> ResetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when validation finds a violated invariant.
+    pub const fn validate(self, logical_qubits: usize) -> ResetResult<()> {
         if self.qubit.index() >= logical_qubits {
             return Err(ResetError::TargetOutOfRange {
                 qubit: self.qubit,
@@ -746,8 +752,8 @@ impl fmt::Display for ResetTarget {
 /// Single target:
 ///
 /// ```
-/// # use crate::quantum::ir::qubit::QubitId;
-/// # use crate::quantum::ir::quantum::reset::Reset;
+/// # use zamani_compiler::quantum::ir::qubit::QubitId;
+/// # use zamani_compiler::quantum::ir::quantum::reset::Reset;
 /// let reset = Reset::single(QubitId::new(0)).unwrap();
 /// assert_eq!(reset.len(), 1);
 /// ```
@@ -755,8 +761,8 @@ impl fmt::Display for ResetTarget {
 /// Batch target:
 ///
 /// ```
-/// # use crate::quantum::ir::qubit::QubitId;
-/// # use crate::quantum::ir::quantum::reset::Reset;
+/// # use zamani_compiler::quantum::ir::qubit::QubitId;
+/// # use zamani_compiler::quantum::ir::quantum::reset::Reset;
 /// let reset = Reset::many(vec![
 ///     QubitId::new(0),
 ///     QubitId::new(4),
@@ -778,6 +784,10 @@ impl Reset {
     ///
     /// This is the most direct constructor and corresponds to the ordinary
     /// semantic `reset q` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
     pub fn single(qubit: QubitId) -> ResetResult<Self> {
         Self::with_targets(vec![qubit])
     }
@@ -785,35 +795,46 @@ impl Reset {
     /// Creates a batch reset using the canonical computational reset policy.
     ///
     /// Duplicate targets are rejected rather than silently removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
     pub fn many(targets: Vec<QubitId>) -> ResetResult<Self> {
         Self::with_targets(targets)
     }
 
     /// Creates a reset with explicit policy.
-    pub fn with_policy(
-        qubit: QubitId,
-        policy: ResetPolicy,
-    ) -> ResetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the value is rejected.
+    pub fn with_policy(qubit: QubitId, policy: ResetPolicy) -> ResetResult<Self> {
         Self::with_targets_and_policy(vec![qubit], policy)
     }
 
     /// Creates a batch reset with explicit policy.
-    pub fn many_with_policy(
-        targets: Vec<QubitId>,
-        policy: ResetPolicy,
-    ) -> ResetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the input violates this function's preconditions.
+    pub fn many_with_policy(targets: Vec<QubitId>, policy: ResetPolicy) -> ResetResult<Self> {
         Self::with_targets_and_policy(targets, policy)
     }
 
     /// Creates a reset from a vector of canonical logical targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the value is rejected.
     pub fn with_targets(targets: Vec<QubitId>) -> ResetResult<Self> {
-        Self::with_targets_and_policy(
-            targets,
-            ResetPolicy::canonical(),
-        )
+        Self::with_targets_and_policy(targets, ResetPolicy::canonical())
     }
 
     /// Creates a reset from a vector of targets and an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when `validate_target_slice` fails.
     pub fn with_targets_and_policy(
         targets: Vec<QubitId>,
         policy: ResetPolicy,
@@ -825,7 +846,7 @@ impl Reset {
 
     /// Returns the number of logical reset targets.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.targets.len()
     }
 
@@ -834,7 +855,7 @@ impl Reset {
     /// Valid `Reset` values are never empty. This method exists for generic
     /// collection-oriented APIs and defensive callers.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.targets.is_empty()
     }
 
@@ -856,13 +877,13 @@ impl Reset {
 
     /// Returns whether this is exactly one target.
     #[must_use]
-    pub fn is_single_target(&self) -> bool {
+    pub const fn is_single_target(&self) -> bool {
         self.targets.len() == 1
     }
 
     /// Returns whether this reset targets multiple logical qubits.
     #[must_use]
-    pub fn is_batch(&self) -> bool {
+    pub const fn is_batch(&self) -> bool {
         self.targets.len() > 1
     }
 
@@ -922,10 +943,11 @@ impl Reset {
     ///
     /// The namespace size belongs to the caller. This module does not define
     /// a maximum number of logical qubits.
-    pub fn validate_namespace(
-        &self,
-        logical_qubits: usize,
-    ) -> ResetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when `validate` fails.
+    pub fn validate_namespace(&self, logical_qubits: usize) -> ResetResult<()> {
         self.validate()?;
 
         for qubit in &self.targets {
@@ -941,6 +963,10 @@ impl Reset {
     }
 
     /// Validates local semantic invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when `validate_target_slice` fails.
     pub fn validate(&self) -> ResetResult<()> {
         Self::validate_target_slice(&self.targets)?;
 
@@ -980,6 +1006,14 @@ impl Reset {
     ///
     /// The iterator is materialized exactly once because the IR owns its
     /// semantic operands.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when the input is invalid.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(targets: I) -> ResetResult<Self>
     where
         I: IntoIterator<Item = QubitId>,
@@ -996,9 +1030,7 @@ impl Reset {
     ///
     /// This allocates a temporary vector because canonical ordering must not
     /// mutate the semantic source representation.
-    pub fn iter_canonical(
-        &self,
-    ) -> impl Iterator<Item = QubitId> {
+    pub fn iter_canonical(&self) -> impl Iterator<Item = QubitId> {
         self.canonical_targets().into_iter()
     }
 
@@ -1006,9 +1038,11 @@ impl Reset {
     ///
     /// This is useful to frontends and other IR builders that need preflight
     /// validation before constructing the final operation.
-    pub fn validate_targets(
-        targets: &[QubitId],
-    ) -> ResetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResetError`] when validation finds a violated invariant.
+    pub fn validate_targets(targets: &[QubitId]) -> ResetResult<()> {
         Self::validate_target_slice(targets)
     }
 
@@ -1028,9 +1062,7 @@ impl Reset {
 
     /// Returns the number of distinct logical targets in a target slice.
     #[must_use]
-    pub fn distinct_target_count(
-        targets: &[QubitId],
-    ) -> usize {
+    pub fn distinct_target_count(targets: &[QubitId]) -> usize {
         let mut seen = BTreeSet::new();
 
         for target in targets {
@@ -1040,9 +1072,7 @@ impl Reset {
         seen.len()
     }
 
-    fn validate_target_slice(
-        targets: &[QubitId],
-    ) -> ResetResult<()> {
+    fn validate_target_slice(targets: &[QubitId]) -> ResetResult<()> {
         if targets.is_empty() {
             return Err(ResetError::EmptyTargets);
         }
@@ -1051,9 +1081,7 @@ impl Reset {
 
         for target in targets {
             if !seen.insert(*target) {
-                return Err(ResetError::DuplicateTarget {
-                    qubit: *target,
-                });
+                return Err(ResetError::DuplicateTarget { qubit: *target });
             }
         }
 
@@ -1085,7 +1113,7 @@ impl From<Reset> for Vec<QubitId> {
 
 impl fmt::Display for Reset {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter.write_str("reset ");
+        formatter.write_str("reset ")?;
 
         for (index, qubit) in self.targets.iter().enumerate() {
             if index != 0 {
@@ -1107,6 +1135,10 @@ impl fmt::Display for Reset {
 ///
 /// This convenience function is intentionally equivalent to
 /// `Reset::single(qubit)`.
+///
+/// # Errors
+///
+/// Returns a [`ResetError`] when the input violates this function's preconditions.
 pub fn reset(qubit: QubitId) -> ResetResult<Reset> {
     Reset::single(qubit)
 }
@@ -1115,25 +1147,29 @@ pub fn reset(qubit: QubitId) -> ResetResult<Reset> {
 ///
 /// This convenience function is intentionally equivalent to
 /// `Reset::many(targets)`.
-pub fn reset_many(
-    targets: Vec<QubitId>,
-) -> ResetResult<Reset> {
+///
+/// # Errors
+///
+/// Returns a [`ResetError`] when the input violates this function's preconditions.
+pub fn reset_many(targets: Vec<QubitId>) -> ResetResult<Reset> {
     Reset::many(targets)
 }
 
 /// Validates a canonical reset target against a logical namespace.
-pub fn validate_target(
-    qubit: QubitId,
-    logical_qubits: usize,
-) -> ResetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ResetError`] when validation finds a violated invariant.
+pub const fn validate_target(qubit: QubitId, logical_qubits: usize) -> ResetResult<()> {
     ResetTarget::new(qubit).validate(logical_qubits)
 }
 
 /// Validates a complete reset against a logical namespace.
-pub fn validate_reset(
-    reset: &Reset,
-    logical_qubits: usize,
-) -> ResetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ResetError`] when validation finds a violated invariant.
+pub fn validate_reset(reset: &Reset, logical_qubits: usize) -> ResetResult<()> {
     reset.validate_namespace(logical_qubits)
 }
 
@@ -1147,42 +1183,26 @@ mod tests {
 
     #[test]
     fn single_reset_is_canonical() {
-        let reset = Reset::single(QubitId::new(7))
-            .expect("single reset must be valid");
+        let reset = Reset::single(QubitId::new(7)).expect("single reset must be valid");
 
         assert_eq!(reset.len(), 1);
         assert!(reset.is_single_target());
         assert!(!reset.is_batch());
-        assert_eq!(
-            reset.first_target(),
-            QubitId::new(7)
-        );
-        assert_eq!(
-            reset.state(),
-            ResetState::Zero
-        );
-        assert_eq!(
-            reset.method(),
-            ResetMethod::Automatic
-        );
+        assert_eq!(reset.first_target(), QubitId::new(7));
+        assert_eq!(reset.state(), ResetState::Zero);
+        assert_eq!(reset.method(), ResetMethod::Automatic);
     }
 
     #[test]
     fn empty_reset_is_rejected() {
         let result = Reset::many(Vec::new());
 
-        assert_eq!(
-            result,
-            Err(ResetError::EmptyTargets)
-        );
+        assert_eq!(result, Err(ResetError::EmptyTargets));
     }
 
     #[test]
     fn duplicate_targets_are_rejected() {
-        let result = Reset::many(vec![
-            QubitId::new(1),
-            QubitId::new(1),
-        ]);
+        let result = Reset::many(vec![QubitId::new(1), QubitId::new(1)]);
 
         assert_eq!(
             result,
@@ -1194,21 +1214,13 @@ mod tests {
 
     #[test]
     fn duplicate_detection_is_non_mutating() {
-        let targets = vec![
-            QubitId::new(1),
-            QubitId::new(4),
-            QubitId::new(1),
-        ];
+        let targets = vec![QubitId::new(1), QubitId::new(4), QubitId::new(1)];
 
         assert!(Reset::contains_duplicates(&targets));
 
         assert_eq!(
             targets,
-            vec![
-                QubitId::new(1),
-                QubitId::new(4),
-                QubitId::new(1),
-            ]
+            vec![QubitId::new(1), QubitId::new(4), QubitId::new(1),]
         );
     }
 
@@ -1221,87 +1233,53 @@ mod tests {
             QubitId::new(8),
         ];
 
-        assert_eq!(
-            Reset::distinct_target_count(&targets),
-            3
-        );
+        assert_eq!(Reset::distinct_target_count(&targets), 3);
     }
 
     #[test]
     fn source_order_is_preserved() {
-        let reset = Reset::many(vec![
-            QubitId::new(9),
-            QubitId::new(2),
-            QubitId::new(5),
-        ])
-        .expect("targets are unique");
+        let reset = Reset::many(vec![QubitId::new(9), QubitId::new(2), QubitId::new(5)])
+            .expect("targets are unique");
 
         assert_eq!(
             reset.targets(),
-            &[
-                QubitId::new(9),
-                QubitId::new(2),
-                QubitId::new(5),
-            ]
+            &[QubitId::new(9), QubitId::new(2), QubitId::new(5),]
         );
     }
 
     #[test]
     fn canonical_order_is_deterministic() {
-        let reset = Reset::many(vec![
-            QubitId::new(9),
-            QubitId::new(2),
-            QubitId::new(5),
-        ])
-        .expect("targets are unique");
+        let reset = Reset::many(vec![QubitId::new(9), QubitId::new(2), QubitId::new(5)])
+            .expect("targets are unique");
 
         assert_eq!(
             reset.canonical_targets(),
-            vec![
-                QubitId::new(2),
-                QubitId::new(5),
-                QubitId::new(9),
-            ]
+            vec![QubitId::new(2), QubitId::new(5), QubitId::new(9),]
         );
     }
 
     #[test]
     fn canonical_target_equivalence_ignores_source_order() {
-        let left = Reset::many(vec![
-            QubitId::new(1),
-            QubitId::new(7),
-            QubitId::new(3),
-        ])
-        .expect("targets are unique");
+        let left = Reset::many(vec![QubitId::new(1), QubitId::new(7), QubitId::new(3)])
+            .expect("targets are unique");
 
-        let right = Reset::many(vec![
-            QubitId::new(3),
-            QubitId::new(1),
-            QubitId::new(7),
-        ])
-        .expect("targets are unique");
+        let right = Reset::many(vec![QubitId::new(3), QubitId::new(1), QubitId::new(7)])
+            .expect("targets are unique");
 
         assert!(left.targets_equivalent(&right));
     }
 
     #[test]
     fn namespace_validation_accepts_valid_targets() {
-        let reset = Reset::many(vec![
-            QubitId::new(0),
-            QubitId::new(3),
-            QubitId::new(9),
-        ])
-        .expect("targets are unique");
+        let reset = Reset::many(vec![QubitId::new(0), QubitId::new(3), QubitId::new(9)])
+            .expect("targets are unique");
 
-        assert!(
-            reset.validate_namespace(10).is_ok()
-        );
+        assert!(reset.validate_namespace(10).is_ok());
     }
 
     #[test]
     fn namespace_validation_rejects_out_of_range_target() {
-        let reset = Reset::single(QubitId::new(10))
-            .expect("construction itself is valid");
+        let reset = Reset::single(QubitId::new(10)).expect("construction itself is valid");
 
         assert_eq!(
             reset.validate_namespace(10),
@@ -1316,9 +1294,7 @@ mod tests {
     fn target_validation_is_namespace_relative() {
         let target = ResetTarget::new(QubitId::new(4));
 
-        assert!(
-            target.validate(5).is_ok()
-        );
+        assert!(target.validate(5).is_ok());
 
         assert_eq!(
             target.validate(4),
@@ -1333,45 +1309,25 @@ mod tests {
     fn reset_policy_defaults_to_provider_neutral() {
         let policy = ResetPolicy::canonical();
 
-        assert_eq!(
-            policy.state(),
-            ResetState::Zero
-        );
-        assert_eq!(
-            policy.method(),
-            ResetMethod::Automatic
-        );
-        assert!(
-            policy.allows_equivalent_implementation()
-        );
-        assert!(
-            policy.allows_idempotent_noop()
-        );
+        assert_eq!(policy.state(), ResetState::Zero);
+        assert_eq!(policy.method(), ResetMethod::Automatic);
+        assert!(policy.allows_equivalent_implementation());
+        assert!(policy.allows_idempotent_noop());
     }
 
     #[test]
     fn reset_policy_can_request_native_execution() {
-        let policy = ResetPolicy::canonical()
-            .native()
-            .exact_method();
+        let policy = ResetPolicy::canonical().native().exact_method();
 
-        assert_eq!(
-            policy.method(),
-            ResetMethod::Native
-        );
-        assert!(
-            !policy.allows_equivalent_implementation()
-        );
+        assert_eq!(policy.method(), ResetMethod::Native);
+        assert!(!policy.allows_equivalent_implementation());
     }
 
     #[test]
     fn reset_policy_can_require_execution() {
-        let policy = ResetPolicy::canonical()
-            .require_execution();
+        let policy = ResetPolicy::canonical().require_execution();
 
-        assert!(
-            !policy.allows_idempotent_noop()
-        );
+        assert!(!policy.allows_idempotent_noop());
     }
 
     #[test]
@@ -1380,165 +1336,99 @@ mod tests {
             .measurement_conditional()
             .require_execution();
 
-        let reset = Reset::with_policy(
-            QubitId::new(3),
-            policy,
-        )
-        .expect("valid reset");
+        let reset = Reset::with_policy(QubitId::new(3), policy).expect("valid reset");
 
-        assert_eq!(
-            reset.method(),
-            ResetMethod::MeasurementConditional
-        );
+        assert_eq!(reset.method(), ResetMethod::MeasurementConditional);
 
-        assert!(
-            !reset.allows_idempotent_noop()
-        );
+        assert!(!reset.allows_idempotent_noop());
     }
 
     #[test]
     fn iterator_constructor_is_supported() {
-        let reset = Reset::from_iter(
-            (0usize..4usize).map(QubitId::new),
-        )
-        .expect("unique iterator targets");
+        let reset =
+            Reset::from_iter((0usize..4usize).map(QubitId::new)).expect("unique iterator targets");
 
         assert_eq!(reset.len(), 4);
     }
 
     #[test]
     fn single_target_conversion_is_supported() {
-        let reset = Reset::single(QubitId::new(12))
-            .expect("valid reset");
+        let reset = Reset::single(QubitId::new(12)).expect("valid reset");
 
-        assert_eq!(
-            reset.single_target(),
-            Some(QubitId::new(12))
-        );
+        assert_eq!(reset.single_target(), Some(QubitId::new(12)));
     }
 
     #[test]
     fn batch_has_no_single_target() {
-        let reset = Reset::many(vec![
-            QubitId::new(1),
-            QubitId::new(2),
-        ])
-        .expect("valid batch");
+        let reset = Reset::many(vec![QubitId::new(1), QubitId::new(2)]).expect("valid batch");
 
-        assert_eq!(
-            reset.single_target(),
-            None
-        );
+        assert_eq!(reset.single_target(), None);
     }
 
     #[test]
     fn conversion_to_targets_preserves_order() {
-        let reset = Reset::many(vec![
-            QubitId::new(8),
-            QubitId::new(2),
-            QubitId::new(5),
-        ])
-        .expect("valid reset");
+        let reset = Reset::many(vec![QubitId::new(8), QubitId::new(2), QubitId::new(5)])
+            .expect("valid reset");
 
         let targets: Vec<QubitId> = reset.into();
 
         assert_eq!(
             targets,
-            vec![
-                QubitId::new(8),
-                QubitId::new(2),
-                QubitId::new(5),
-            ]
+            vec![QubitId::new(8), QubitId::new(2), QubitId::new(5),]
         );
     }
 
     #[test]
     fn display_is_deterministic() {
-        let reset = Reset::many(vec![
-            QubitId::new(2),
-            QubitId::new(5),
-        ])
-        .expect("valid reset");
+        let reset = Reset::many(vec![QubitId::new(2), QubitId::new(5)]).expect("valid reset");
 
-        assert_eq!(
-            reset.to_string(),
-            "reset q2, q5"
-        );
+        assert_eq!(reset.to_string(), "reset q2, q5");
     }
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            RESET_SCHEMA_ID,
-            "zamani.quantum.ir.quantum.reset"
-        );
+        assert_eq!(RESET_SCHEMA_ID, "zamani.quantum.ir.quantum.reset");
 
-        assert_eq!(
-            RESET_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(RESET_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn reset_state_is_only_canonical_zero() {
-        assert!(
-            ResetState::Zero.is_zero()
-        );
+        assert!(ResetState::Zero.is_zero());
 
-        assert_eq!(
-            ResetState::Zero.as_str(),
-            "zero"
-        );
+        assert_eq!(ResetState::Zero.as_str(), "zero");
     }
 
     #[test]
     fn reset_methods_have_stable_names() {
-        assert_eq!(
-            ResetMethod::Automatic.as_str(),
-            "automatic"
-        );
+        assert_eq!(ResetMethod::Automatic.as_str(), "automatic");
 
-        assert_eq!(
-            ResetMethod::Native.as_str(),
-            "native"
-        );
+        assert_eq!(ResetMethod::Native.as_str(), "native");
 
         assert_eq!(
             ResetMethod::MeasurementConditional.as_str(),
             "measurement_conditional"
         );
 
-        assert_eq!(
-            ResetMethod::StatePreparation.as_str(),
-            "state_preparation"
-        );
+        assert_eq!(ResetMethod::StatePreparation.as_str(), "state_preparation");
     }
 
     #[test]
     fn reset_target_converts_to_qubit_id() {
-        let target =
-            ResetTarget::new(QubitId::new(42));
+        let target = ResetTarget::new(QubitId::new(42));
 
         let qubit: QubitId = target.into();
 
-        assert_eq!(
-            qubit,
-            QubitId::new(42)
-        );
+        assert_eq!(qubit, QubitId::new(42));
     }
 
     #[test]
     fn reset_can_scale_by_data_without_semantic_ceiling() {
         let count = 10_000usize;
 
-        let reset = Reset::from_iter(
-            (0..count).map(QubitId::new),
-        )
-        .expect("generated targets are unique");
+        let reset =
+            Reset::from_iter((0..count).map(QubitId::new)).expect("generated targets are unique");
 
-        assert_eq!(
-            reset.len(),
-            count
-        );
+        assert_eq!(reset.len(), count);
     }
 }

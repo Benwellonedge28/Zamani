@@ -129,12 +129,7 @@
 use std::fmt;
 use std::str::FromStr;
 
-use super::random::{
-    BenchmarkSeed,
-    RandomError,
-    RandomSource,
-    RandomStream,
-};
+use super::random::{BenchmarkSeed, RandomError, RandomSource, RandomStream};
 
 // =============================================================================
 // Public constants
@@ -147,8 +142,7 @@ pub const PAULI_API_VERSION: u32 = 1;
 ///
 /// This identifier belongs in benchmark provenance when Pauli generation
 /// affects a reproducible experiment.
-pub const PAULI_CONVENTION_ID: &str =
-    "pauli-i-x-y-z-symplectic-phase-v1";
+pub const PAULI_CONVENTION_ID: &str = "pauli-i-x-y-z-symplectic-phase-v1";
 
 /// Number of possible single-qubit Pauli operators.
 pub const SINGLE_QUBIT_PAULI_COUNT: usize = 4;
@@ -164,24 +158,16 @@ pub const PAULI_PHASE_COUNT: usize = 4;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PauliError {
     /// A Pauli word was requested with an invalid length.
-    InvalidLength {
-        length: usize,
-    },
+    InvalidLength { length: usize },
 
     /// A Pauli index was outside the valid range.
-    InvalidIndex {
-        index: usize,
-    },
+    InvalidIndex { index: usize },
 
     /// Textual Pauli syntax was malformed.
-    InvalidText {
-        reason: String,
-    },
+    InvalidText { reason: String },
 
     /// A phase value was invalid.
-    InvalidPhase {
-        phase: u8,
-    },
+    InvalidPhase { phase: u8 },
 
     /// Random generation failed.
     Random(RandomError),
@@ -195,10 +181,7 @@ impl fmt::Display for PauliError {
             }
 
             Self::InvalidIndex { index } => {
-                write!(
-                    f,
-                    "invalid Pauli index {index}; expected 0..4"
-                )
+                write!(f, "invalid Pauli index {index}; expected 0..4")
             }
 
             Self::InvalidText { reason } => {
@@ -206,17 +189,11 @@ impl fmt::Display for PauliError {
             }
 
             Self::InvalidPhase { phase } => {
-                write!(
-                    f,
-                    "invalid Pauli phase {phase}; expected 0..4"
-                )
+                write!(f, "invalid Pauli phase {phase}; expected 0..4")
             }
 
             Self::Random(error) => {
-                write!(
-                    f,
-                    "Pauli random generation failed: {error}"
-                )
+                write!(f, "Pauli random generation failed: {error}")
             }
         }
     }
@@ -238,16 +215,7 @@ pub type PauliResult<T> = Result<T, PauliError>;
 // =============================================================================
 
 /// The four single-qubit Pauli operators.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Pauli {
     /// Identity.
     I,
@@ -264,6 +232,7 @@ pub enum Pauli {
 
 impl Pauli {
     /// Returns the canonical single-character representation.
+    #[must_use]
     pub const fn symbol(self) -> char {
         match self {
             Self::I => 'I',
@@ -281,6 +250,7 @@ impl Pauli {
     /// Y = 2
     /// Z = 3
     /// ```
+    #[must_use]
     pub const fn index(self) -> usize {
         match self {
             Self::I => 0,
@@ -291,6 +261,7 @@ impl Pauli {
     }
 
     /// Converts the canonical integer encoding into a Pauli.
+    #[must_use]
     pub const fn from_index(index: usize) -> Option<Self> {
         match index {
             0 => Some(Self::I),
@@ -309,6 +280,7 @@ impl Pauli {
     /// Y = (1, 1)
     /// Z = (0, 1)
     /// ```
+    #[must_use]
     pub const fn symplectic_bits(self) -> (bool, bool) {
         match self {
             Self::I => (false, false),
@@ -319,10 +291,8 @@ impl Pauli {
     }
 
     /// Constructs a Pauli from `(x, z)` symplectic bits.
-    pub const fn from_symplectic_bits(
-        x: bool,
-        z: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_symplectic_bits(x: bool, z: bool) -> Self {
         match (x, z) {
             (false, false) => Self::I,
             (true, false) => Self::X,
@@ -332,11 +302,13 @@ impl Pauli {
     }
 
     /// Returns whether this Pauli is identity.
+    #[must_use]
     pub const fn is_identity(self) -> bool {
         matches!(self, Self::I)
     }
 
     /// Returns the single-qubit Pauli weight.
+    #[must_use]
     pub const fn weight(self) -> usize {
         if self.is_identity() {
             0
@@ -348,11 +320,13 @@ impl Pauli {
     /// Every Pauli is Hermitian and therefore its own inverse up to phase.
     ///
     /// At the single-qubit operator level, this returns the same Pauli factor.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         self
     }
 
     /// Returns whether two single-qubit Paulis commute.
+    #[must_use]
     pub const fn commutes_with(self, other: Self) -> bool {
         let (x1, z1) = self.symplectic_bits();
         let (x2, z2) = other.symplectic_bits();
@@ -369,80 +343,55 @@ impl Pauli {
     ///
     /// The returned phase is required because Pauli multiplication is
     /// non-commutative.
-    pub const fn multiply(
-        self,
-        other: Self,
-    ) -> (PauliPhase, Self) {
+    #[must_use]
+    pub const fn multiply(self, other: Self) -> (PauliPhase, Self) {
         match (self, other) {
-            (Self::I, p) | (p, Self::I) => {
-                (PauliPhase::One, p)
-            }
+            (Self::I, p) | (p, Self::I) => (PauliPhase::One, p),
 
-            (Self::X, Self::X)
-            | (Self::Y, Self::Y)
-            | (Self::Z, Self::Z) => {
+            (Self::X, Self::X) | (Self::Y, Self::Y) | (Self::Z, Self::Z) => {
                 (PauliPhase::One, Self::I)
             }
 
-            (Self::X, Self::Y) => {
-                (PauliPhase::PlusI, Self::Z)
-            }
+            (Self::X, Self::Y) => (PauliPhase::PlusI, Self::Z),
 
-            (Self::Y, Self::X) => {
-                (PauliPhase::MinusI, Self::Z)
-            }
+            (Self::Y, Self::X) => (PauliPhase::MinusI, Self::Z),
 
-            (Self::Y, Self::Z) => {
-                (PauliPhase::PlusI, Self::X)
-            }
+            (Self::Y, Self::Z) => (PauliPhase::PlusI, Self::X),
 
-            (Self::Z, Self::Y) => {
-                (PauliPhase::MinusI, Self::X)
-            }
+            (Self::Z, Self::Y) => (PauliPhase::MinusI, Self::X),
 
-            (Self::Z, Self::X) => {
-                (PauliPhase::PlusI, Self::Y)
-            }
+            (Self::Z, Self::X) => (PauliPhase::PlusI, Self::Y),
 
-            (Self::X, Self::Z) => {
-                (PauliPhase::MinusI, Self::Y)
-            }
+            (Self::X, Self::Z) => (PauliPhase::MinusI, Self::Y),
         }
     }
 
     /// Samples a uniformly distributed Pauli from `I`, `X`, `Y`, `Z`.
-    pub fn random<R: RandomSource + ?Sized>(
-        rng: &mut R,
-    ) -> PauliResult<Self> {
-        let index = rng.range_usize(
-            0,
-            SINGLE_QUBIT_PAULI_COUNT,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli index was outside the valid range; or when `range_usize` fails.
+    pub fn random<R: RandomSource + ?Sized>(rng: &mut R) -> PauliResult<Self> {
+        let index = rng.range_usize(0, SINGLE_QUBIT_PAULI_COUNT)?;
 
-        Self::from_index(index)
-            .ok_or(PauliError::InvalidIndex { index })
+        Self::from_index(index).ok_or(PauliError::InvalidIndex { index })
     }
 
     /// Samples a uniformly distributed non-identity Pauli from
     /// `X`, `Y`, `Z`.
-    pub fn random_non_identity<R: RandomSource + ?Sized>(
-        rng: &mut R,
-    ) -> PauliResult<Self> {
-        let index = rng.range_usize(
-            1,
-            SINGLE_QUBIT_PAULI_COUNT,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli index was outside the valid range; or when `range_usize` fails.
+    pub fn random_non_identity<R: RandomSource + ?Sized>(rng: &mut R) -> PauliResult<Self> {
+        let index = rng.range_usize(1, SINGLE_QUBIT_PAULI_COUNT)?;
 
-        Self::from_index(index)
-            .ok_or(PauliError::InvalidIndex { index })
+        Self::from_index(index).ok_or(PauliError::InvalidIndex { index })
     }
 }
 
 impl fmt::Display for Pauli {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.symbol().to_string())
     }
 }
@@ -458,9 +407,7 @@ impl FromStr for Pauli {
             "Z" | "z" => Ok(Self::Z),
 
             _ => Err(PauliError::InvalidText {
-                reason: format!(
-                    "expected I, X, Y, or Z; got {value:?}"
-                ),
+                reason: format!("expected I, X, Y, or Z; got {value:?}"),
             }),
         }
     }
@@ -480,16 +427,7 @@ impl FromStr for Pauli {
 /// MinusOne = -1
 /// MinusI   = -i
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum PauliPhase {
     /// `1`.
     One,
@@ -506,6 +444,7 @@ pub enum PauliPhase {
 
 impl PauliPhase {
     /// Returns the exponent `k` in `i^k`.
+    #[must_use]
     pub const fn exponent(self) -> u8 {
         match self {
             Self::One => 0,
@@ -516,9 +455,8 @@ impl PauliPhase {
     }
 
     /// Constructs a phase from an exponent modulo four.
-    pub const fn from_exponent(
-        exponent: u8,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_exponent(exponent: u8) -> Self {
         match exponent & 3 {
             0 => Self::One,
             1 => Self::PlusI,
@@ -528,6 +466,7 @@ impl PauliPhase {
     }
 
     /// Returns the multiplicative inverse phase.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         match self {
             Self::One => Self::One,
@@ -538,16 +477,13 @@ impl PauliPhase {
     }
 
     /// Multiplies two phases.
-    pub const fn multiply(
-        self,
-        other: Self,
-    ) -> Self {
-        Self::from_exponent(
-            self.exponent() + other.exponent(),
-        )
+    #[must_use]
+    pub const fn multiply(self, other: Self) -> Self {
+        Self::from_exponent(self.exponent() + other.exponent())
     }
 
     /// Returns `(real, imaginary)`.
+    #[must_use]
     pub const fn complex(self) -> (f64, f64) {
         match self {
             Self::One => (1.0, 0.0),
@@ -558,16 +494,14 @@ impl PauliPhase {
     }
 
     /// Returns whether this is the identity phase.
+    #[must_use]
     pub const fn is_identity(self) -> bool {
         matches!(self, Self::One)
     }
 }
 
 impl fmt::Display for PauliPhase {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::One => "1",
             Self::PlusI => "i",
@@ -601,62 +535,61 @@ pub struct SymplecticPauli {
 
 impl SymplecticPauli {
     /// Constructs a symplectic Pauli from explicit X/Z bit vectors.
-    pub fn new(
-        x: Vec<bool>,
-        z: Vec<bool>,
-    ) -> PauliResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length.
+    pub fn new(x: Vec<bool>, z: Vec<bool>) -> PauliResult<Self> {
         if x.len() != z.len() {
-            return Err(PauliError::InvalidLength {
-                length: x.len(),
-            });
+            return Err(PauliError::InvalidLength { length: x.len() });
         }
 
         Ok(Self { x, z })
     }
 
     /// Returns the number of represented qubits.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.x.len()
     }
 
     /// Returns whether this representation is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.x.is_empty()
     }
 
     /// Returns X bits.
+    #[must_use]
     pub fn x_bits(&self) -> &[bool] {
         &self.x
     }
 
     /// Returns Z bits.
+    #[must_use]
     pub fn z_bits(&self) -> &[bool] {
         &self.z
     }
 
     /// Returns one Pauli factor.
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<Pauli> {
+    #[must_use]
+    pub fn get(&self, index: usize) -> Option<Pauli> {
         if index >= self.len() {
             return None;
         }
 
-        Some(Pauli::from_symplectic_bits(
-            self.x[index],
-            self.z[index],
-        ))
+        Some(Pauli::from_symplectic_bits(self.x[index], self.z[index]))
     }
 
     /// Calculates the binary symplectic product.
     ///
     /// `false` means commute.
     /// `true` means anticommute.
-    pub fn symplectic_product(
-        &self,
-        other: &Self,
-    ) -> PauliResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length.
+    pub fn symplectic_product(&self, other: &Self) -> PauliResult<bool> {
         if self.len() != other.len() {
             return Err(PauliError::InvalidLength {
                 length: other.len(),
@@ -674,25 +607,21 @@ impl SymplecticPauli {
     }
 
     /// Tests whether two symplectic Paulis commute.
-    pub fn commutes_with(
-        &self,
-        other: &Self,
-    ) -> PauliResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when `symplectic_product` fails.
+    pub fn commutes_with(&self, other: &Self) -> PauliResult<bool> {
         Ok(!self.symplectic_product(other)?)
     }
 
     /// Converts the representation into a phase-free Pauli word.
+    #[must_use]
     pub fn to_pauli_word(&self) -> PauliWord {
-        let mut factors =
-            Vec::with_capacity(self.len());
+        let mut factors = Vec::with_capacity(self.len());
 
         for index in 0..self.len() {
-            factors.push(
-                Pauli::from_symplectic_bits(
-                    self.x[index],
-                    self.z[index],
-                ),
-            );
+            factors.push(Pauli::from_symplectic_bits(self.x[index], self.z[index]));
         }
 
         // Lengths are already guaranteed equal by this type.
@@ -722,27 +651,29 @@ pub struct PauliWord {
 
 impl PauliWord {
     /// Creates a phase-free Pauli word.
-    pub fn new(
-        factors: Vec<Pauli>,
-    ) -> PauliResult<Self> {
-        Self::with_phase(
-            factors,
-            PauliPhase::One,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the arguments are invalid.
+    pub const fn new(factors: Vec<Pauli>) -> PauliResult<Self> {
+        Self::with_phase(factors, PauliPhase::One)
     }
 
     /// Creates a Pauli word with an explicit phase.
-    pub fn with_phase(
-        factors: Vec<Pauli>,
-        phase: PauliPhase,
-    ) -> PauliResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the value is rejected.
+    pub const fn with_phase(factors: Vec<Pauli>, phase: PauliPhase) -> PauliResult<Self> {
         Ok(Self { factors, phase })
     }
 
     /// Creates an identity operator on `qubits` qubits.
-    pub fn identity(
-        qubits: usize,
-    ) -> PauliResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the input violates this function's preconditions.
+    pub fn identity(qubits: usize) -> PauliResult<Self> {
         Ok(Self {
             factors: vec![Pauli::I; qubits],
             phase: PauliPhase::One,
@@ -750,58 +681,62 @@ impl PauliWord {
     }
 
     /// Returns the number of qubits.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.factors.len()
     }
 
     /// Returns whether this word has zero factors.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.factors.is_empty()
     }
 
     /// Returns the global phase.
+    #[must_use]
     pub const fn phase(&self) -> PauliPhase {
         self.phase
     }
 
     /// Returns the phase exponent.
+    #[must_use]
     pub const fn phase_exponent(&self) -> u8 {
         self.phase.exponent()
     }
 
     /// Returns all Pauli factors.
+    #[must_use]
     pub fn factors(&self) -> &[Pauli] {
         &self.factors
     }
 
     /// Returns one factor.
-    pub fn get(
-        &self,
-        index: usize,
-    ) -> Option<Pauli> {
+    #[must_use]
+    pub fn get(&self, index: usize) -> Option<Pauli> {
         self.factors.get(index).copied()
     }
 
     /// Returns the number of non-identity factors.
+    #[must_use]
     pub fn weight(&self) -> usize {
-        self.factors
-            .iter()
-            .map(|pauli| pauli.weight())
-            .sum()
+        self.factors.iter().map(|pauli| pauli.weight()).sum()
     }
 
     /// Returns whether the word is exactly the identity.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.phase.is_identity() && self.weight() == 0
     }
 
     /// Returns whether the Pauli factor is identity regardless of global
     /// phase.
+    #[must_use]
     pub fn is_identity_up_to_phase(&self) -> bool {
         self.weight() == 0
     }
 
     /// Returns a copy with global phase removed.
+    #[must_use]
     pub fn phase_ignored(&self) -> Self {
         Self {
             factors: self.factors.clone(),
@@ -810,6 +745,7 @@ impl PauliWord {
     }
 
     /// Returns the exact inverse.
+    #[must_use]
     pub fn inverse(&self) -> Self {
         Self {
             factors: self.factors.clone(),
@@ -818,16 +754,14 @@ impl PauliWord {
     }
 
     /// Converts to phase-free symplectic representation.
+    #[must_use]
     pub fn symplectic(&self) -> SymplecticPauli {
-        let mut x =
-            Vec::with_capacity(self.len());
+        let mut x = Vec::with_capacity(self.len());
 
-        let mut z =
-            Vec::with_capacity(self.len());
+        let mut z = Vec::with_capacity(self.len());
 
         for factor in &self.factors {
-            let (x_bit, z_bit) =
-                factor.symplectic_bits();
+            let (x_bit, z_bit) = factor.symplectic_bits();
 
             x.push(x_bit);
             z.push(z_bit);
@@ -837,35 +771,32 @@ impl PauliWord {
     }
 
     /// Tests whether two Pauli words commute.
-    pub fn commutes_with(
-        &self,
-        other: &Self,
-    ) -> PauliResult<bool> {
-        self.symplectic()
-            .commutes_with(&other.symplectic())
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the value is rejected.
+    pub fn commutes_with(&self, other: &Self) -> PauliResult<bool> {
+        self.symplectic().commutes_with(&other.symplectic())
     }
 
     /// Multiplies two Pauli words exactly, including phase.
-    pub fn multiply(
-        &self,
-        other: &Self,
-    ) -> PauliResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length.
+    pub fn multiply(&self, other: &Self) -> PauliResult<Self> {
         if self.len() != other.len() {
             return Err(PauliError::InvalidLength {
                 length: other.len(),
             });
         }
 
-        let mut factors =
-            Vec::with_capacity(self.len());
+        let mut factors = Vec::with_capacity(self.len());
 
-        let mut phase =
-            self.phase.multiply(other.phase);
+        let mut phase = self.phase.multiply(other.phase);
 
         for index in 0..self.len() {
-            let (local_phase, local_pauli) =
-                self.factors[index]
-                    .multiply(other.factors[index]);
+            let (local_phase, local_pauli) = self.factors[index].multiply(other.factors[index]);
 
             phase = phase.multiply(local_phase);
             factors.push(local_pauli);
@@ -877,12 +808,9 @@ impl PauliWord {
     /// Forms the tensor product.
     ///
     /// This is concatenation of tensor factors, not matrix multiplication.
-    pub fn tensor(
-        &self,
-        other: &Self,
-    ) -> Self {
-        let mut factors =
-            Vec::with_capacity(self.len() + other.len());
+    #[must_use]
+    pub fn tensor(&self, other: &Self) -> Self {
+        let mut factors = Vec::with_capacity(self.len() + other.len());
 
         factors.extend_from_slice(&self.factors);
         factors.extend_from_slice(&other.factors);
@@ -894,19 +822,16 @@ impl PauliWord {
     }
 
     /// Returns a copy with one factor replaced.
-    pub fn with_factor(
-        &self,
-        index: usize,
-        factor: Pauli,
-    ) -> PauliResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli index was outside the valid range.
+    pub fn with_factor(&self, index: usize, factor: Pauli) -> PauliResult<Self> {
         if index >= self.len() {
-            return Err(PauliError::InvalidIndex {
-                index,
-            });
+            return Err(PauliError::InvalidIndex { index });
         }
 
-        let mut factors =
-            self.factors.clone();
+        let mut factors = self.factors.clone();
 
         factors[index] = factor;
 
@@ -920,12 +845,12 @@ impl PauliWord {
     /// qubit.
     ///
     /// Each factor is independently sampled from `I/X/Y/Z`.
-    pub fn random<R: RandomSource + ?Sized>(
-        qubits: usize,
-        rng: &mut R,
-    ) -> PauliResult<Self> {
-        let mut factors =
-            Vec::with_capacity(qubits);
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when `random` fails.
+    pub fn random<R: RandomSource + ?Sized>(qubits: usize, rng: &mut R) -> PauliResult<Self> {
+        let mut factors = Vec::with_capacity(qubits);
 
         for _ in 0..qubits {
             factors.push(Pauli::random(rng)?);
@@ -938,19 +863,18 @@ impl PauliWord {
     /// probability and otherwise uniformly sampled from X/Y/Z.
     ///
     /// `identity_probability` must be finite and in `[0, 1]`.
-    pub fn random_with_identity_probability<
-        R: RandomSource + ?Sized,
-    >(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when `validate_probability`, `next_f64` or `random_non_identity` fails.
+    pub fn random_with_identity_probability<R: RandomSource + ?Sized>(
         qubits: usize,
         identity_probability: f64,
         rng: &mut R,
     ) -> PauliResult<Self> {
-        validate_probability(
-            identity_probability,
-        )?;
+        validate_probability(identity_probability)?;
 
-        let mut factors =
-            Vec::with_capacity(qubits);
+        let mut factors = Vec::with_capacity(qubits);
 
         for _ in 0..qubits {
             let selector = rng.next_f64()?;
@@ -958,9 +882,7 @@ impl PauliWord {
             if selector < identity_probability {
                 factors.push(Pauli::I);
             } else {
-                factors.push(
-                    Pauli::random_non_identity(rng)?,
-                );
+                factors.push(Pauli::random_non_identity(rng)?);
             }
         }
 
@@ -974,27 +896,25 @@ impl PauliWord {
     /// This method deliberately does **not** claim uniformity over all
     /// non-identity Pauli words. For an exactly uniform distribution over
     /// non-identity words, use `random_uniform_non_identity`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length; or when `range_usize`, `random_non_identity` or `random` fails.
     pub fn random_non_identity<R: RandomSource + ?Sized>(
         qubits: usize,
         rng: &mut R,
     ) -> PauliResult<Self> {
         if qubits == 0 {
-            return Err(PauliError::InvalidLength {
-                length: 0,
-            });
+            return Err(PauliError::InvalidLength { length: 0 });
         }
 
-        let mandatory =
-            rng.range_usize(0, qubits)?;
+        let mandatory = rng.range_usize(0, qubits)?;
 
-        let mut factors =
-            Vec::with_capacity(qubits);
+        let mut factors = Vec::with_capacity(qubits);
 
         for index in 0..qubits {
             if index == mandatory {
-                factors.push(
-                    Pauli::random_non_identity(rng)?,
-                );
+                factors.push(Pauli::random_non_identity(rng)?);
             } else {
                 factors.push(Pauli::random(rng)?);
             }
@@ -1010,23 +930,20 @@ impl PauliWord {
     ///
     /// Rejection sampling is used. For ordinary benchmark widths the
     /// expected number of attempts is very close to one.
-    pub fn random_uniform_non_identity<
-        R: RandomSource + ?Sized,
-    >(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length; or when `random` fails.
+    pub fn random_uniform_non_identity<R: RandomSource + ?Sized>(
         qubits: usize,
         rng: &mut R,
     ) -> PauliResult<Self> {
         if qubits == 0 {
-            return Err(PauliError::InvalidLength {
-                length: 0,
-            });
+            return Err(PauliError::InvalidLength { length: 0 });
         }
 
         loop {
-            let word = Self::random(
-                qubits,
-                rng,
-            )?;
+            let word = Self::random(qubits, rng)?;
 
             if !word.is_identity_up_to_phase() {
                 return Ok(word);
@@ -1039,37 +956,33 @@ impl PauliWord {
     /// Every subset of positions of the requested weight is sampled
     /// uniformly, and each selected position receives an independent
     /// uniformly sampled X/Y/Z factor.
-    pub fn random_exact_weight<
-        R: RandomSource + ?Sized,
-    >(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length; or when `range_usize` or `random_non_identity` fails.
+    pub fn random_exact_weight<R: RandomSource + ?Sized>(
         qubits: usize,
         weight: usize,
         rng: &mut R,
     ) -> PauliResult<Self> {
         if weight > qubits {
-            return Err(PauliError::InvalidLength {
-                length: weight,
-            });
+            return Err(PauliError::InvalidLength { length: weight });
         }
 
-        let mut factors =
-            vec![Pauli::I; qubits];
+        let mut factors = vec![Pauli::I; qubits];
 
         if weight == 0 {
             return Self::new(factors);
         }
 
-        let mut positions: Vec<usize> =
-            (0..qubits).collect();
+        let mut positions: Vec<usize> = (0..qubits).collect();
 
         for index in 0..weight {
-            let selected =
-                rng.range_usize(index, qubits)?;
+            let selected = rng.range_usize(index, qubits)?;
 
             positions.swap(index, selected);
 
-            factors[positions[index]] =
-                Pauli::random_non_identity(rng)?;
+            factors[positions[index]] = Pauli::random_non_identity(rng)?;
         }
 
         Self::new(factors)
@@ -1077,26 +990,23 @@ impl PauliWord {
 
     /// Generates a random Pauli acting non-trivially on exactly one random
     /// qubit.
-    pub fn random_single_site<
-        R: RandomSource + ?Sized,
-    >(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] in these cases: A Pauli word was requested with an invalid length; or when `range_usize`, `random_non_identity` or `identity` fails.
+    pub fn random_single_site<R: RandomSource + ?Sized>(
         qubits: usize,
         rng: &mut R,
     ) -> PauliResult<Self> {
         if qubits == 0 {
-            return Err(PauliError::InvalidLength {
-                length: 0,
-            });
+            return Err(PauliError::InvalidLength { length: 0 });
         }
 
-        let index =
-            rng.range_usize(0, qubits)?;
+        let index = rng.range_usize(0, qubits)?;
 
-        let factor =
-            Pauli::random_non_identity(rng)?;
+        let factor = Pauli::random_non_identity(rng)?;
 
-        let mut word =
-            Self::identity(qubits)?;
+        let mut word = Self::identity(qubits)?;
 
         word.factors[index] = factor;
 
@@ -1106,30 +1016,21 @@ impl PauliWord {
     /// Deterministic convenience constructor for tests and fixtures.
     ///
     /// This uses the same canonical RNG as all other benchmark generation.
-    pub fn random_with_seed(
-        qubits: usize,
-        seed: u64,
-    ) -> PauliResult<Self> {
-        let benchmark_seed =
-            BenchmarkSeed::from_u64(seed);
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PauliError`] when the input violates this function's preconditions.
+    pub fn random_with_seed(qubits: usize, seed: u64) -> PauliResult<Self> {
+        let benchmark_seed = BenchmarkSeed::from_u64(seed);
 
-        let mut stream =
-            RandomStream::from_seed(
-                benchmark_seed,
-            );
+        let mut stream = RandomStream::from_seed(benchmark_seed);
 
-        Self::random(
-            qubits,
-            &mut stream,
-        )
+        Self::random(qubits, &mut stream)
     }
 }
 
 impl fmt::Display for PauliWord {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.phase.is_identity() {
             write!(f, "{} ", self.phase)?;
         }
@@ -1145,50 +1046,47 @@ impl fmt::Display for PauliWord {
 impl FromStr for PauliWord {
     type Err = PauliError;
 
-    fn from_str(
-        value: &str,
-    ) -> Result<Self, Self::Err> {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    fn from_str(value: &str) -> Result<Self, Self::Err> {
         let trimmed = value.trim();
 
         if trimmed.is_empty() {
             return Err(PauliError::InvalidText {
-                reason:
-                    "Pauli word cannot be empty"
-                        .to_string(),
+                reason: "Pauli word cannot be empty".to_string(),
             });
         }
 
-        let (phase, body) =
-            if let Some(rest) =
-                trimmed.strip_prefix("-i ")
-            {
-                (PauliPhase::MinusI, rest)
-            } else if let Some(rest) =
-                trimmed.strip_prefix("i ")
-            {
-                (PauliPhase::PlusI, rest)
-            } else if let Some(rest) =
-                trimmed.strip_prefix("-1 ")
-            {
-                (PauliPhase::MinusOne, rest)
-            } else if let Some(rest) =
-                trimmed.strip_prefix("1 ")
-            {
-                (PauliPhase::One, rest)
-            } else {
-                (PauliPhase::One, trimmed)
-            };
+        let (phase, body) = trimmed.strip_prefix("-i ").map_or_else(
+            || {
+                trimmed.strip_prefix("i ").map_or_else(
+                    || {
+                        trimmed.strip_prefix("-1 ").map_or_else(
+                            || {
+                                if let Some(rest) = trimmed.strip_prefix("1 ") {
+                                    (PauliPhase::One, rest)
+                                } else {
+                                    (PauliPhase::One, trimmed)
+                                }
+                            },
+                            |rest| (PauliPhase::MinusOne, rest),
+                        )
+                    },
+                    |rest| (PauliPhase::PlusI, rest),
+                )
+            },
+            |rest| (PauliPhase::MinusI, rest),
+        );
 
         if body.is_empty() {
             return Err(PauliError::InvalidText {
-                reason:
-                    "Pauli word has no factors"
-                        .to_string(),
+                reason: "Pauli word has no factors".to_string(),
             });
         }
 
-        let mut factors =
-            Vec::with_capacity(body.len());
+        let mut factors = Vec::with_capacity(body.len());
 
         for character in body.chars() {
             let factor = match character {
@@ -1198,23 +1096,16 @@ impl FromStr for PauliWord {
                 'Z' | 'z' => Pauli::Z,
 
                 _ => {
-                    return Err(
-                        PauliError::InvalidText {
-                            reason: format!(
-                                "invalid Pauli factor {character:?}"
-                            ),
-                        },
-                    );
+                    return Err(PauliError::InvalidText {
+                        reason: format!("invalid Pauli factor {character:?}"),
+                    });
                 }
             };
 
             factors.push(factor);
         }
 
-        Self::with_phase(
-            factors,
-            phase,
-        )
+        Self::with_phase(factors, phase)
     }
 }
 
@@ -1229,15 +1120,9 @@ impl FromStr for PauliWord {
 /// ```text
 /// I, X, Y, Z
 /// ```
-pub const fn single_qubit_basis()
-    -> [Pauli; SINGLE_QUBIT_PAULI_COUNT]
-{
-    [
-        Pauli::I,
-        Pauli::X,
-        Pauli::Y,
-        Pauli::Z,
-    ]
+#[must_use]
+pub const fn single_qubit_basis() -> [Pauli; SINGLE_QUBIT_PAULI_COUNT] {
+    [Pauli::I, Pauli::X, Pauli::Y, Pauli::Z]
 }
 
 /// Returns the canonical non-identity Pauli basis.
@@ -1247,14 +1132,9 @@ pub const fn single_qubit_basis()
 /// ```text
 /// X, Y, Z
 /// ```
-pub const fn non_identity_single_qubit_basis()
-    -> [Pauli; 3]
-{
-    [
-        Pauli::X,
-        Pauli::Y,
-        Pauli::Z,
-    ]
+#[must_use]
+pub const fn non_identity_single_qubit_basis() -> [Pauli; 3] {
+    [Pauli::X, Pauli::Y, Pauli::Z]
 }
 
 // =============================================================================
@@ -1262,54 +1142,50 @@ pub const fn non_identity_single_qubit_basis()
 // =============================================================================
 
 /// Samples a uniformly random single-qubit Pauli twirl.
-pub fn random_single_qubit_twirl<
-    R: RandomSource + ?Sized,
->(
-    rng: &mut R,
-) -> PauliResult<Pauli> {
+///
+/// # Errors
+///
+/// Returns a [`PauliError`] when the input violates this function's preconditions.
+pub fn random_single_qubit_twirl<R: RandomSource + ?Sized>(rng: &mut R) -> PauliResult<Pauli> {
     Pauli::random(rng)
 }
 
 /// Samples an independent random Pauli from I/X/Y/Z on every qubit.
-pub fn random_pauli_twirl<
-    R: RandomSource + ?Sized,
->(
+///
+/// # Errors
+///
+/// Returns a [`PauliError`] when the input violates this function's preconditions.
+pub fn random_pauli_twirl<R: RandomSource + ?Sized>(
     qubits: usize,
     rng: &mut R,
 ) -> PauliResult<PauliWord> {
-    PauliWord::random(
-        qubits,
-        rng,
-    )
+    PauliWord::random(qubits, rng)
 }
 
 /// Samples a Pauli word with exactly one non-identity factor per qubit.
 ///
 /// Therefore every factor is X/Y/Z.
-pub fn random_non_identity_twirl<
-    R: RandomSource + ?Sized,
->(
+///
+/// # Errors
+///
+/// Returns a [`PauliError`] when the input violates this function's preconditions.
+pub fn random_non_identity_twirl<R: RandomSource + ?Sized>(
     qubits: usize,
     rng: &mut R,
 ) -> PauliResult<PauliWord> {
-    PauliWord::random_exact_weight(
-        qubits,
-        qubits,
-        rng,
-    )
+    PauliWord::random_exact_weight(qubits, qubits, rng)
 }
 
 /// Samples a uniformly random non-identity Pauli word.
-pub fn random_uniform_non_identity_twirl<
-    R: RandomSource + ?Sized,
->(
+///
+/// # Errors
+///
+/// Returns a [`PauliError`] when the input violates this function's preconditions.
+pub fn random_uniform_non_identity_twirl<R: RandomSource + ?Sized>(
     qubits: usize,
     rng: &mut R,
 ) -> PauliResult<PauliWord> {
-    PauliWord::random_uniform_non_identity(
-        qubits,
-        rng,
-    )
+    PauliWord::random_uniform_non_identity(qubits, rng)
 }
 
 // =============================================================================
@@ -1317,16 +1193,10 @@ pub fn random_uniform_non_identity_twirl<
 // =============================================================================
 
 /// Validates a probability used by randomized benchmark generation.
-fn validate_probability(
-    value: f64,
-) -> PauliResult<()> {
-    if !value.is_finite()
-        || !(0.0..=1.0).contains(&value)
-    {
+fn validate_probability(value: f64) -> PauliResult<()> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
         return Err(PauliError::InvalidText {
-            reason: format!(
-                "probability must be finite and in [0, 1], got {value}"
-            ),
+            reason: format!("probability must be finite and in [0, 1], got {value}"),
         });
     }
 
@@ -1339,278 +1209,146 @@ fn validate_probability(
 
 #[cfg(test)]
 mod tests {
+    use super::super::random::{BenchmarkSeed, RandomStream};
     use super::*;
-    use super::super::random::{
-        BenchmarkSeed,
-        RandomStream,
-    };
 
     fn stream() -> RandomStream {
-        RandomStream::from_seed(
-            BenchmarkSeed::from_u64(
-                0x5A4D_4E49,
-            ),
-        )
+        RandomStream::from_seed(BenchmarkSeed::from_u64(0x5A4D_4E49))
     }
 
     #[test]
     fn single_qubit_index_round_trip() {
         for index in 0..SINGLE_QUBIT_PAULI_COUNT {
-            let pauli =
-                Pauli::from_index(index)
-                    .expect("valid Pauli index");
+            let pauli = Pauli::from_index(index).expect("valid Pauli index");
 
-            assert_eq!(
-                pauli.index(),
-                index
-            );
+            assert_eq!(pauli.index(), index);
         }
     }
 
     #[test]
     fn single_qubit_multiplication_is_phase_aware() {
-        assert_eq!(
-            Pauli::X.multiply(Pauli::Y),
-            (
-                PauliPhase::PlusI,
-                Pauli::Z
-            )
-        );
+        assert_eq!(Pauli::X.multiply(Pauli::Y), (PauliPhase::PlusI, Pauli::Z));
 
-        assert_eq!(
-            Pauli::Y.multiply(Pauli::X),
-            (
-                PauliPhase::MinusI,
-                Pauli::Z
-            )
-        );
+        assert_eq!(Pauli::Y.multiply(Pauli::X), (PauliPhase::MinusI, Pauli::Z));
 
-        assert_eq!(
-            Pauli::X.multiply(Pauli::X),
-            (
-                PauliPhase::One,
-                Pauli::I
-            )
-        );
+        assert_eq!(Pauli::X.multiply(Pauli::X), (PauliPhase::One, Pauli::I));
     }
 
     #[test]
     fn phase_multiplication_is_mod_four() {
         assert_eq!(
-            PauliPhase::PlusI
-                .multiply(PauliPhase::PlusI),
+            PauliPhase::PlusI.multiply(PauliPhase::PlusI),
             PauliPhase::MinusOne
         );
 
         assert_eq!(
-            PauliPhase::MinusI
-                .multiply(PauliPhase::MinusI),
+            PauliPhase::MinusI.multiply(PauliPhase::MinusI),
             PauliPhase::MinusOne
         );
     }
 
     #[test]
     fn phase_inverse_is_correct() {
-        assert_eq!(
-            PauliPhase::PlusI.inverse(),
-            PauliPhase::MinusI
-        );
+        assert_eq!(PauliPhase::PlusI.inverse(), PauliPhase::MinusI);
 
-        assert_eq!(
-            PauliPhase::MinusI.inverse(),
-            PauliPhase::PlusI
-        );
+        assert_eq!(PauliPhase::MinusI.inverse(), PauliPhase::PlusI);
 
-        assert_eq!(
-            PauliPhase::MinusOne.inverse(),
-            PauliPhase::MinusOne
-        );
+        assert_eq!(PauliPhase::MinusOne.inverse(), PauliPhase::MinusOne);
     }
 
     #[test]
     fn symplectic_bits_round_trip() {
         for pauli in single_qubit_basis() {
-            let (x, z) =
-                pauli.symplectic_bits();
+            let (x, z) = pauli.symplectic_bits();
 
-            assert_eq!(
-                Pauli::from_symplectic_bits(x, z),
-                pauli
-            );
+            assert_eq!(Pauli::from_symplectic_bits(x, z), pauli);
         }
     }
 
     #[test]
     fn pauli_word_has_correct_weight() {
         let word =
-            PauliWord::new(vec![
-                Pauli::I,
-                Pauli::X,
-                Pauli::Y,
-                Pauli::Z,
-            ])
-            .expect("valid word");
+            PauliWord::new(vec![Pauli::I, Pauli::X, Pauli::Y, Pauli::Z]).expect("valid word");
 
-        assert_eq!(
-            word.weight(),
-            3
-        );
+        assert_eq!(word.weight(), 3);
 
         assert!(!word.is_identity());
-        assert!(
-            !word.is_identity_up_to_phase()
-        );
+        assert!(!word.is_identity_up_to_phase());
     }
 
     #[test]
     fn identity_word_is_detected() {
-        let word =
-            PauliWord::identity(8)
-                .expect("valid identity");
+        let word = PauliWord::identity(8).expect("valid identity");
 
         assert!(word.is_identity());
-        assert!(
-            word.is_identity_up_to_phase()
-        );
-        assert_eq!(
-            word.weight(),
-            0
-        );
+        assert!(word.is_identity_up_to_phase());
+        assert_eq!(word.weight(), 0);
     }
 
     #[test]
     fn commuting_and_anticommuting_words_are_detected() {
-        let x =
-            PauliWord::new(vec![Pauli::X])
-                .expect("valid");
+        let x = PauliWord::new(vec![Pauli::X]).expect("valid");
 
-        let z =
-            PauliWord::new(vec![Pauli::Z])
-                .expect("valid");
+        let z = PauliWord::new(vec![Pauli::Z]).expect("valid");
 
-        assert!(
-            !x.commutes_with(&z)
-                .expect("same width")
-        );
+        assert!(!x.commutes_with(&z).expect("same width"));
 
-        let xx =
-            PauliWord::new(vec![
-                Pauli::X,
-                Pauli::X,
-            ])
-            .expect("valid");
+        let xx = PauliWord::new(vec![Pauli::X, Pauli::X]).expect("valid");
 
-        let zz =
-            PauliWord::new(vec![
-                Pauli::Z,
-                Pauli::Z,
-            ])
-            .expect("valid");
+        let zz = PauliWord::new(vec![Pauli::Z, Pauli::Z]).expect("valid");
 
-        assert!(
-            xx.commutes_with(&zz)
-                .expect("same width")
-        );
+        assert!(xx.commutes_with(&zz).expect("same width"));
     }
 
     #[test]
     fn word_multiplication_tracks_global_phase() {
-        let x =
-            PauliWord::new(vec![Pauli::X])
-                .expect("valid");
+        let x = PauliWord::new(vec![Pauli::X]).expect("valid");
 
-        let y =
-            PauliWord::new(vec![Pauli::Y])
-                .expect("valid");
+        let y = PauliWord::new(vec![Pauli::Y]).expect("valid");
 
-        let result =
-            x.multiply(&y)
-                .expect("same width");
+        let result = x.multiply(&y).expect("same width");
 
-        assert_eq!(
-            result.get(0),
-            Some(Pauli::Z)
-        );
+        assert_eq!(result.get(0), Some(Pauli::Z));
 
-        assert_eq!(
-            result.phase(),
-            PauliPhase::PlusI
-        );
+        assert_eq!(result.phase(), PauliPhase::PlusI);
     }
 
     #[test]
     fn word_multiplication_is_non_commutative_when_phase_is_retained() {
-        let x =
-            PauliWord::new(vec![Pauli::X])
-                .expect("valid");
+        let x = PauliWord::new(vec![Pauli::X]).expect("valid");
 
-        let y =
-            PauliWord::new(vec![Pauli::Y])
-                .expect("valid");
+        let y = PauliWord::new(vec![Pauli::Y]).expect("valid");
 
-        let xy =
-            x.multiply(&y)
-                .expect("same width");
+        let xy = x.multiply(&y).expect("same width");
 
-        let yx =
-            y.multiply(&x)
-                .expect("same width");
+        let yx = y.multiply(&x).expect("same width");
 
-        assert_ne!(
-            xy.phase(),
-            yx.phase()
-        );
+        assert_ne!(xy.phase(), yx.phase());
 
-        assert_eq!(
-            xy.get(0),
-            yx.get(0)
-        );
+        assert_eq!(xy.get(0), yx.get(0));
     }
 
     #[test]
     fn inverse_multiplies_to_identity() {
-        let word =
-            PauliWord::with_phase(
-                vec![
-                    Pauli::X,
-                    Pauli::Y,
-                    Pauli::Z,
-                ],
-                PauliPhase::PlusI,
-            )
+        let word = PauliWord::with_phase(vec![Pauli::X, Pauli::Y, Pauli::Z], PauliPhase::PlusI)
             .expect("valid");
 
-        let result =
-            word.multiply(
-                &word.inverse()
-            )
-            .expect("same width");
+        let result = word.multiply(&word.inverse()).expect("same width");
 
         assert!(result.is_identity());
     }
 
     #[test]
     fn tensor_product_preserves_order() {
-        let x =
-            PauliWord::new(vec![Pauli::X])
-                .expect("valid");
+        let x = PauliWord::new(vec![Pauli::X]).expect("valid");
 
-        let y =
-            PauliWord::new(vec![Pauli::Y])
-                .expect("valid");
+        let y = PauliWord::new(vec![Pauli::Y]).expect("valid");
 
-        let result =
-            x.tensor(&y);
+        let result = x.tensor(&y);
 
-        assert_eq!(
-            result.factors(),
-            &[Pauli::X, Pauli::Y]
-        );
+        assert_eq!(result.factors(), &[Pauli::X, Pauli::Y]);
 
-        assert_eq!(
-            result.phase(),
-            PauliPhase::One
-        );
+        assert_eq!(result.phase(), PauliPhase::One);
     }
 
     #[test]
@@ -1618,20 +1356,10 @@ mod tests {
         let mut rng = stream();
 
         for weight in 0..=8 {
-            let word =
-                PauliWord::random_exact_weight(
-                    8,
-                    weight,
-                    &mut rng,
-                )
-                .expect(
-                    "valid exact-weight generation"
-                );
+            let word = PauliWord::random_exact_weight(8, weight, &mut rng)
+                .expect("valid exact-weight generation");
 
-            assert_eq!(
-                word.weight(),
-                weight
-            );
+            assert_eq!(word.weight(), weight);
         }
     }
 
@@ -1640,18 +1368,10 @@ mod tests {
         let mut rng = stream();
 
         for _ in 0..128 {
-            let word =
-                PauliWord::random_non_identity(
-                    12,
-                    &mut rng,
-                )
-                .expect(
-                    "valid non-identity generation"
-                );
+            let word = PauliWord::random_non_identity(12, &mut rng)
+                .expect("valid non-identity generation");
 
-            assert!(
-                !word.is_identity_up_to_phase()
-            );
+            assert!(!word.is_identity_up_to_phase());
         }
     }
 
@@ -1660,18 +1380,10 @@ mod tests {
         let mut rng = stream();
 
         for _ in 0..128 {
-            let word =
-                PauliWord::random_uniform_non_identity(
-                    12,
-                    &mut rng,
-                )
-                .expect(
-                    "valid uniform non-identity generation"
-                );
+            let word = PauliWord::random_uniform_non_identity(12, &mut rng)
+                .expect("valid uniform non-identity generation");
 
-            assert!(
-                !word.is_identity_up_to_phase()
-            );
+            assert!(!word.is_identity_up_to_phase());
         }
     }
 
@@ -1681,257 +1393,121 @@ mod tests {
         let mut right = stream();
 
         for _ in 0..32 {
-            let first =
-                PauliWord::random(
-                    16,
-                    &mut left,
-                )
-                .expect("left generation");
+            let first = PauliWord::random(16, &mut left).expect("left generation");
 
-            let second =
-                PauliWord::random(
-                    16,
-                    &mut right,
-                )
-                .expect("right generation");
+            let second = PauliWord::random(16, &mut right).expect("right generation");
 
-            assert_eq!(
-                first,
-                second
-            );
+            assert_eq!(first, second);
         }
     }
 
     #[test]
     fn deterministic_seed_convenience_is_reproducible() {
-        let first =
-            PauliWord::random_with_seed(
-                10,
-                42,
-            )
-            .expect("first");
+        let first = PauliWord::random_with_seed(10, 42).expect("first");
 
-        let second =
-            PauliWord::random_with_seed(
-                10,
-                42,
-            )
-            .expect("second");
+        let second = PauliWord::random_with_seed(10, 42).expect("second");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn random_single_site_has_exactly_one_non_identity_factor() {
         let mut rng = stream();
 
-        let word =
-            PauliWord::random_single_site(
-                20,
-                &mut rng,
-            )
-            .expect("valid");
+        let word = PauliWord::random_single_site(20, &mut rng).expect("valid");
 
-        assert_eq!(
-            word.weight(),
-            1
-        );
+        assert_eq!(word.weight(), 1);
     }
 
     #[test]
     fn random_identity_probability_zero_has_no_identity_factors() {
         let mut rng = stream();
 
-        let word =
-            PauliWord::random_with_identity_probability(
-                32,
-                0.0,
-                &mut rng,
-            )
-            .expect("valid");
+        let word = PauliWord::random_with_identity_probability(32, 0.0, &mut rng).expect("valid");
 
-        assert_eq!(
-            word.weight(),
-            32
-        );
+        assert_eq!(word.weight(), 32);
     }
 
     #[test]
     fn random_identity_probability_one_is_identity() {
         let mut rng = stream();
 
-        let word =
-            PauliWord::random_with_identity_probability(
-                32,
-                1.0,
-                &mut rng,
-            )
-            .expect("valid");
+        let word = PauliWord::random_with_identity_probability(32, 1.0, &mut rng).expect("valid");
 
-        assert_eq!(
-            word.weight(),
-            0
-        );
+        assert_eq!(word.weight(), 0);
     }
 
     #[test]
     fn probability_validation_rejects_invalid_values() {
         let mut rng = stream();
 
-        assert!(
-            PauliWord::random_with_identity_probability(
-                4,
-                f64::NAN,
-                &mut rng,
-            )
-            .is_err()
-        );
+        assert!(PauliWord::random_with_identity_probability(4, f64::NAN, &mut rng,).is_err());
 
-        assert!(
-            PauliWord::random_with_identity_probability(
-                4,
-                f64::INFINITY,
-                &mut rng,
-            )
-            .is_err()
-        );
+        assert!(PauliWord::random_with_identity_probability(4, f64::INFINITY, &mut rng,).is_err());
 
-        assert!(
-            PauliWord::random_with_identity_probability(
-                4,
-                -0.1,
-                &mut rng,
-            )
-            .is_err()
-        );
+        assert!(PauliWord::random_with_identity_probability(4, -0.1, &mut rng,).is_err());
 
-        assert!(
-            PauliWord::random_with_identity_probability(
-                4,
-                1.1,
-                &mut rng,
-            )
-            .is_err()
-        );
+        assert!(PauliWord::random_with_identity_probability(4, 1.1, &mut rng,).is_err());
     }
 
     #[test]
     fn mismatched_widths_are_rejected() {
-        let x =
-            PauliWord::new(vec![Pauli::X])
-                .expect("valid");
+        let x = PauliWord::new(vec![Pauli::X]).expect("valid");
 
-        let xx =
-            PauliWord::new(vec![
-                Pauli::X,
-                Pauli::X,
-            ])
-            .expect("valid");
+        let xx = PauliWord::new(vec![Pauli::X, Pauli::X]).expect("valid");
 
-        assert!(
-            x.multiply(&xx).is_err()
-        );
+        assert!(x.multiply(&xx).is_err());
 
-        assert!(
-            x.commutes_with(&xx).is_err()
-        );
+        assert!(x.commutes_with(&xx).is_err());
     }
 
     #[test]
     fn parser_round_trip() {
-        let word =
-            PauliWord::with_phase(
-                vec![
-                    Pauli::X,
-                    Pauli::Y,
-                    Pauli::Z,
-                ],
-                PauliPhase::MinusI,
-            )
+        let word = PauliWord::with_phase(vec![Pauli::X, Pauli::Y, Pauli::Z], PauliPhase::MinusI)
             .expect("valid");
 
-        let text =
-            word.to_string();
+        let text = word.to_string();
 
-        let parsed: PauliWord =
-            text.parse()
-                .expect(
-                    "valid Pauli representation"
-                );
+        let parsed: PauliWord = text.parse().expect("valid Pauli representation");
 
-        assert_eq!(
-            parsed,
-            word
-        );
+        assert_eq!(parsed, word);
     }
 
     #[test]
     fn parser_rejects_empty_word() {
-        let result =
-            "".parse::<PauliWord>();
+        let result = "".parse::<PauliWord>();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn parser_rejects_invalid_factor() {
-        let result =
-            "A".parse::<PauliWord>();
+        let result = "A".parse::<PauliWord>();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn symplectic_conversion_preserves_factors() {
-        let original =
-            PauliWord::new(vec![
-                Pauli::I,
-                Pauli::X,
-                Pauli::Y,
-                Pauli::Z,
-            ])
-            .expect("valid");
+        let original = PauliWord::new(vec![Pauli::I, Pauli::X, Pauli::Y, Pauli::Z]).expect("valid");
 
-        let symplectic =
-            original.symplectic();
+        let symplectic = original.symplectic();
 
-        let recovered =
-            symplectic.to_pauli_word();
+        let recovered = symplectic.to_pauli_word();
 
-        assert_eq!(
-            recovered,
-            original.phase_ignored()
-        );
+        assert_eq!(recovered, original.phase_ignored());
     }
 
     #[test]
     fn symplectic_commutation_matches_pauli_commutation() {
-        let left =
-            PauliWord::new(vec![
-                Pauli::X,
-                Pauli::Y,
-                Pauli::I,
-            ])
-            .expect("valid");
+        let left = PauliWord::new(vec![Pauli::X, Pauli::Y, Pauli::I]).expect("valid");
 
-        let right =
-            PauliWord::new(vec![
-                Pauli::Z,
-                Pauli::Y,
-                Pauli::X,
-            ])
-            .expect("valid");
+        let right = PauliWord::new(vec![Pauli::Z, Pauli::Y, Pauli::X]).expect("valid");
 
         assert_eq!(
-            left.commutes_with(&right)
-                .expect("same width"),
+            left.commutes_with(&right).expect("same width"),
             left.symplectic()
-                .commutes_with(
-                    &right.symplectic()
-                )
+                .commutes_with(&right.symplectic())
                 .expect("same width")
         );
     }

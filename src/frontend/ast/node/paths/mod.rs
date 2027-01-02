@@ -201,7 +201,7 @@
 //!
 //! ## Separation from external quantum languages
 //!
-//! OpenQASM, QIR, Quil, Q#, vendor formats, and future quantum formats are
+//! `OpenQASM`, QIR, Quil, Q#, vendor formats, and future quantum formats are
 //! external representations. They must not redefine this module.
 //!
 //! Their frontends may parse into their own format-specific ASTs and then
@@ -247,13 +247,13 @@
 //!
 //! In particular, consumers should eventually use:
 //!
-//! ```rust
+//! ```text
 //! use super::paths::{Path, PathSegment};
 //! ```
 //!
 //! or the fully qualified equivalent:
 //!
-//! ```rust
+//! ```text
 //! use crate::frontend::ast::node::paths::{Path, PathSegment};
 //! ```
 //!
@@ -501,6 +501,8 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+/// Export declarations: what a module makes visible, under which names.
+pub mod export;
 mod import;
 mod path;
 mod segment;
@@ -511,7 +513,12 @@ mod segment;
 
 pub use import::*;
 pub use path::*;
-pub use segment::*;
+// `segment.rs` defines a span-carrying segment. `path.rs` has its own
+// lighter `PathSegment` used by `Path`, so the spanned one is exported under
+// a distinct name rather than colliding with it.
+pub use segment::{
+    PathSegment as SpannedPathSegment, PathSegmentError, PATH_SEGMENT_SCHEMA_VERSION,
+};
 
 // =============================================================================
 // Compile-time integration tests
@@ -542,12 +549,13 @@ mod tests {
         // These imports intentionally verify that the public API is available
         // through the stable aggregation boundary without depending on private
         // implementation details in downstream code.
-        use super::path::Path;
-        use super::segment::PathSegment;
+        use super::path::{Path, PathSegment};
+        use super::SpannedPathSegment;
 
-        let segment = PathSegment::from_str("example");
+        let segment = PathSegment::from("example");
         let path = Path::single(segment);
 
         assert_eq!(path.len(), 1);
+        let _ = core::mem::size_of::<SpannedPathSegment>();
     }
 }

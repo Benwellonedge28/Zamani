@@ -98,14 +98,10 @@ pub enum TimingConstraintError {
     },
 
     /// An operation starts outside its permitted start window.
-    StartWindowViolation {
-        start: TimePoint,
-    },
+    StartWindowViolation { start: TimePoint },
 
     /// An operation finishes outside its permitted finish window.
-    FinishWindowViolation {
-        finish: TimePoint,
-    },
+    FinishWindowViolation { finish: TimePoint },
 }
 
 impl fmt::Display for TimingConstraintError {
@@ -117,9 +113,7 @@ impl fmt::Display for TimingConstraintError {
             Self::TimeOverflow => {
                 formatter.write_str("time arithmetic overflowed the canonical time representation")
             }
-            Self::Unsatisfiable => {
-                formatter.write_str("temporal constraints are unsatisfiable")
-            }
+            Self::Unsatisfiable => formatter.write_str("temporal constraints are unsatisfiable"),
             Self::DurationViolation { .. } => {
                 formatter.write_str("operation duration violates the temporal duration constraint")
             }
@@ -163,10 +157,7 @@ impl DurationConstraint {
     ) -> Result<Self, TimingConstraintError> {
         if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
             if minimum > maximum {
-                return Err(TimingConstraintError::InvalidDurationBounds {
-                    minimum,
-                    maximum,
-                });
+                return Err(TimingConstraintError::InvalidDurationBounds { minimum, maximum });
             }
         }
 
@@ -303,11 +294,7 @@ impl TemporalConstraint {
     /// `TimeWindow`. Cross-window feasibility depends on operation duration,
     /// so it is intentionally checked when a concrete duration is supplied.
     #[must_use]
-    pub const fn new(
-        start: TimeWindow,
-        finish: TimeWindow,
-        duration: DurationConstraint,
-    ) -> Self {
+    pub const fn new(start: TimeWindow, finish: TimeWindow, duration: DurationConstraint) -> Self {
         Self {
             start,
             finish,
@@ -375,10 +362,8 @@ impl TemporalConstraint {
 
     /// Returns true if the temporal constraint contains no restrictions.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
-        self.start.is_unbounded()
-            && self.finish.is_unbounded()
-            && self.duration.is_unbounded()
+    pub const fn is_unbounded(&self) -> bool {
+        self.start.is_unbounded() && self.finish.is_unbounded() && self.duration.is_unbounded()
     }
 
     /// Returns true when a concrete operation placement satisfies all
@@ -389,6 +374,10 @@ impl TemporalConstraint {
     /// `start + duration = finish`
     ///
     /// using checked canonical IR arithmetic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: an operation's actual duration violates its duration constraint; an operation starts outside its permitted start window; A placement would require time arithmetic outside the canonical `TimePoint` representation; an operation finishes outside its permitted finish window; or when `checked_add_duration` fails.
     pub fn allows(
         &self,
         start: TimePoint,
@@ -408,7 +397,7 @@ impl TemporalConstraint {
 
         let finish = start
             .checked_add_duration(duration)
-            .ok_or(TimingConstraintError::TimeOverflow)?;
+            .map_err(|_| TimingConstraintError::TimeOverflow)?;
 
         if !self.finish.contains(finish) {
             return Err(TimingConstraintError::FinishWindowViolation { finish });
@@ -418,6 +407,10 @@ impl TemporalConstraint {
     }
 
     /// Returns the finish time for a proposed operation placement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] in these cases: A placement would require time arithmetic outside the canonical `TimePoint` representation.
     pub fn finish_time(
         &self,
         start: TimePoint,
@@ -425,7 +418,7 @@ impl TemporalConstraint {
     ) -> Result<TimePoint, TimingConstraintError> {
         start
             .checked_add_duration(duration)
-            .ok_or(TimingConstraintError::TimeOverflow)
+            .map_err(|_| TimingConstraintError::TimeOverflow)
     }
 
     /// Intersects this constraint with another constraint.
@@ -451,10 +444,11 @@ impl TemporalConstraint {
     ///
     /// This performs an exact temporal feasibility check without selecting a
     /// schedule.
-    pub fn is_feasible_for(
-        &self,
-        duration: Duration,
-    ) -> Result<bool, TimingConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
+    pub fn is_feasible_for(&self, duration: Duration) -> Result<bool, TimingConstraintError> {
         if !self.duration.contains(duration) {
             return Ok(false);
         }
@@ -485,9 +479,7 @@ impl TemporalConstraint {
         let mut candidate = self.start;
 
         if let Some(earliest_finish) = self.finish.earliest() {
-            if let Some(earliest_start) =
-                earliest_finish.checked_sub_duration(duration)
-            {
+            if let Ok(earliest_start) = earliest_finish.checked_sub_duration(duration) {
                 let shifted = TimeWindow::at_or_after(earliest_start);
 
                 candidate = match candidate.intersect(&shifted) {
@@ -498,9 +490,8 @@ impl TemporalConstraint {
         }
 
         if let Some(latest_finish) = self.finish.latest() {
-            let latest_start = match latest_finish.checked_sub_duration(duration) {
-                Some(value) => value,
-                None => return Ok(false),
+            let Some(latest_start) = latest_finish.checked_sub_duration(duration).ok() else {
+                return Ok(false);
             };
 
             let shifted = TimeWindow::at_or_before(latest_start);
@@ -522,6 +513,10 @@ impl TemporalConstraint {
     /// start interval before attempting resource reservation.
     ///
     /// `None` means that no start time can satisfy all temporal constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn admissible_start_window(
         &self,
         duration: Duration,
@@ -533,12 +528,8 @@ impl TemporalConstraint {
         let mut candidate = self.start;
 
         if let Some(earliest_finish) = self.finish.earliest() {
-            if let Some(earliest_start) =
-                earliest_finish.checked_sub_duration(duration)
-            {
-                candidate = match candidate.intersect(
-                    &TimeWindow::at_or_after(earliest_start),
-                ) {
+            if let Ok(earliest_start) = earliest_finish.checked_sub_duration(duration) {
+                candidate = match candidate.intersect(&TimeWindow::at_or_after(earliest_start)) {
                     Some(value) => value,
                     None => return Ok(None),
                 };
@@ -546,14 +537,11 @@ impl TemporalConstraint {
         }
 
         if let Some(latest_finish) = self.finish.latest() {
-            let latest_start = match latest_finish.checked_sub_duration(duration) {
-                Some(value) => value,
-                None => return Ok(None),
+            let Some(latest_start) = latest_finish.checked_sub_duration(duration).ok() else {
+                return Ok(None);
             };
 
-            candidate = match candidate.intersect(
-                &TimeWindow::at_or_before(latest_start),
-            ) {
+            candidate = match candidate.intersect(&TimeWindow::at_or_before(latest_start)) {
                 Some(value) => value,
                 None => return Ok(None),
             };
@@ -615,10 +603,7 @@ impl ConstraintSet {
     /// the accumulated set unsatisfiable, the original set remains
     /// unchanged and `None` is returned.
     #[must_use]
-    pub fn intersect(
-        &self,
-        constraint: &TemporalConstraint,
-    ) -> Option<Self> {
+    pub fn intersect(&self, constraint: &TemporalConstraint) -> Option<Self> {
         self.temporal
             .intersect(constraint)
             .map(|temporal| Self { temporal })
@@ -626,11 +611,15 @@ impl ConstraintSet {
 
     /// Returns true when no constraints have been accumulated.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.temporal.is_unbounded()
     }
 
     /// Checks a concrete placement against all accumulated constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn allows(
         &self,
         start: TimePoint,
@@ -641,15 +630,20 @@ impl ConstraintSet {
 
     /// Determines whether at least one placement exists for the supplied
     /// duration.
-    pub fn is_feasible_for(
-        &self,
-        duration: Duration,
-    ) -> Result<bool, TimingConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
+    pub fn is_feasible_for(&self, duration: Duration) -> Result<bool, TimingConstraintError> {
         self.temporal.is_feasible_for(duration)
     }
 
     /// Calculates the complete admissible start window for the supplied
     /// duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingConstraintError`] when the input violates this function's preconditions.
     pub fn admissible_start_window(
         &self,
         duration: Duration,
@@ -696,10 +690,7 @@ mod tests {
 
     #[test]
     fn duration_bounds_are_validated() {
-        let result = DurationConstraint::new(
-            Some(duration(20)),
-            Some(duration(10)),
-        );
+        let result = DurationConstraint::new(Some(duration(20)), Some(duration(10)));
 
         assert!(matches!(
             result,
@@ -710,12 +701,10 @@ mod tests {
     #[test]
     fn duration_constraints_intersect() {
         let first =
-            DurationConstraint::new(Some(duration(10)), Some(duration(30)))
-                .expect("valid bounds");
+            DurationConstraint::new(Some(duration(10)), Some(duration(30))).expect("valid bounds");
 
         let second =
-            DurationConstraint::new(Some(duration(20)), Some(duration(40)))
-                .expect("valid bounds");
+            DurationConstraint::new(Some(duration(20)), Some(duration(40))).expect("valid bounds");
 
         let intersection = first
             .intersect(&second)
@@ -728,35 +717,22 @@ mod tests {
     #[test]
     fn incompatible_duration_constraints_have_no_intersection() {
         let first =
-            DurationConstraint::new(Some(duration(0)), Some(duration(10)))
-                .expect("valid bounds");
+            DurationConstraint::new(Some(duration(0)), Some(duration(10))).expect("valid bounds");
 
         let second =
-            DurationConstraint::new(Some(duration(20)), Some(duration(30)))
-                .expect("valid bounds");
+            DurationConstraint::new(Some(duration(20)), Some(duration(30))).expect("valid bounds");
 
         assert!(first.intersect(&second).is_none());
     }
 
     #[test]
     fn temporal_constraint_accepts_valid_placement() {
-        let start = TimeWindow::from(
-            Some(time(100)),
-            Some(time(200)),
-        )
-        .expect("valid window");
+        let start = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
-        let finish = TimeWindow::from(
-            Some(time(150)),
-            Some(time(300)),
-        )
-        .expect("valid window");
+        let finish = TimeWindow::new(Some(time(150)), Some(time(300))).expect("valid window");
 
-        let temporal = TemporalConstraint::new(
-            start,
-            finish,
-            DurationConstraint::exact(duration(50)),
-        );
+        let temporal =
+            TemporalConstraint::new(start, finish, DurationConstraint::exact(duration(50)));
 
         assert!(temporal.allows(time(100), duration(50)).is_ok());
         assert!(temporal.allows(time(200), duration(50)).is_ok());
@@ -764,11 +740,7 @@ mod tests {
 
     #[test]
     fn temporal_constraint_rejects_invalid_start() {
-        let start = TimeWindow::from(
-            Some(time(100)),
-            Some(time(200)),
-        )
-        .expect("valid window");
+        let start = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
         let temporal = TemporalConstraint::from_start_window(start);
 
@@ -780,11 +752,7 @@ mod tests {
 
     #[test]
     fn temporal_constraint_rejects_invalid_finish() {
-        let finish = TimeWindow::from(
-            Some(time(100)),
-            Some(time(200)),
-        )
-        .expect("valid window");
+        let finish = TimeWindow::new(Some(time(100)), Some(time(200))).expect("valid window");
 
         let temporal = TemporalConstraint::from_finish_window(finish);
 
@@ -796,23 +764,12 @@ mod tests {
 
     #[test]
     fn admissible_start_window_combines_start_and_finish_windows() {
-        let start = TimeWindow::from(
-            Some(time(0)),
-            Some(time(200)),
-        )
-        .expect("valid window");
+        let start = TimeWindow::new(Some(time(0)), Some(time(200))).expect("valid window");
 
-        let finish = TimeWindow::from(
-            Some(time(100)),
-            Some(time(300)),
-        )
-        .expect("valid window");
+        let finish = TimeWindow::new(Some(time(100)), Some(time(300))).expect("valid window");
 
-        let temporal = TemporalConstraint::new(
-            start,
-            finish,
-            DurationConstraint::exact(duration(50)),
-        );
+        let temporal =
+            TemporalConstraint::new(start, finish, DurationConstraint::exact(duration(50)));
 
         let admissible = temporal
             .admissible_start_window(duration(50))
@@ -838,40 +795,27 @@ mod tests {
 
     #[test]
     fn constraint_sets_intersect_transactionally() {
-        let first = TemporalConstraint::from_start_window(
-            TimeWindow::at_or_after(time(100)),
-        );
+        let first = TemporalConstraint::from_start_window(TimeWindow::at_or_after(time(100)));
 
-        let second = TemporalConstraint::from_start_window(
-            TimeWindow::at_or_before(time(200)),
-        );
+        let second = TemporalConstraint::from_start_window(TimeWindow::at_or_before(time(200)));
 
         let set = ConstraintSet::from_temporal(first);
 
-        let combined = set
-            .intersect(&second)
-            .expect("constraints should overlap");
+        let combined = set.intersect(&second).expect("constraints should overlap");
 
         assert_eq!(
             combined.temporal().start_window().earliest(),
             Some(time(100))
         );
 
-        assert_eq!(
-            combined.temporal().start_window().latest(),
-            Some(time(200))
-        );
+        assert_eq!(combined.temporal().start_window().latest(), Some(time(200)));
     }
 
     #[test]
     fn contradictory_windows_have_no_intersection() {
-        let first = TemporalConstraint::from_start_window(
-            TimeWindow::at_or_after(time(200)),
-        );
+        let first = TemporalConstraint::from_start_window(TimeWindow::at_or_after(time(200)));
 
-        let second = TemporalConstraint::from_start_window(
-            TimeWindow::at_or_before(time(100)),
-        );
+        let second = TemporalConstraint::from_start_window(TimeWindow::at_or_before(time(100)));
 
         let set = ConstraintSet::from_temporal(first);
 
@@ -880,9 +824,7 @@ mod tests {
 
     #[test]
     fn zero_duration_is_supported() {
-        let temporal = TemporalConstraint::from_duration(
-            DurationConstraint::exact(duration(0)),
-        );
+        let temporal = TemporalConstraint::from_duration(DurationConstraint::exact(duration(0)));
 
         assert!(temporal.allows(time(100), duration(0)).is_ok());
     }

@@ -360,9 +360,9 @@
 //!
 //! # Examples
 //!
-//! ```
-//! use crate::quantum::zqn::probability::probability::Probability;
-//! use crate::quantum::zqn::probability::continuous::{
+//! ```text
+//! use zamani_compiler::quantum::zqn::probability::probability::Probability;
+//! use zamani_compiler::quantum::zqn::probability::continuous::{
 //!     ContinuousDistribution, Exponential, LogNormal, Normal, Uniform,
 //! };
 //!
@@ -426,6 +426,10 @@ impl Support {
     ///
     /// Infinite bounds are permitted because they are meaningful for
     /// mathematical support.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] in these cases: a parameter was `NaN` or infinite; a pair of support boundaries was invalid.
     pub const fn new(lower: f64, upper: f64) -> Result<Self, ContinuousDistributionError> {
         if lower.is_nan() || upper.is_nan() {
             return Err(ContinuousDistributionError::NonFiniteParameter {
@@ -514,7 +518,10 @@ impl fmt::Display for ContinuousDistributionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteParameter { name, value } => {
-                write!(formatter, "continuous distribution parameter `{name}` must be finite, got {value}")
+                write!(
+                    formatter,
+                    "continuous distribution parameter `{name}` must be finite, got {value}"
+                )
             }
             Self::InvalidParameter {
                 name,
@@ -576,17 +583,29 @@ pub type ContinuousResult<T> = Result<T, ContinuousDistributionError>;
 /// Sampling is intentionally absent from this trait. The ZQN sampling layer
 /// owns deterministic RNG policy and may use this trait's CDF/inverse-CDF
 /// capabilities when appropriate.
-pub trait ContinuousDistribution: Clone + Send + Sync + 'static {
+pub trait ContinuousDistribution: Send + Sync + 'static {
     /// Probability-density function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `cdf` fails.
     fn pdf(&self, x: f64) -> ContinuousResult<f64>;
 
     /// Cumulative-distribution function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `cdf` fails.
     fn cdf(&self, x: f64) -> ContinuousResult<Probability>;
 
     /// Survival function.
     ///
     /// The default implementation computes `1 - CDF` through the canonical
     /// `Probability::complement` operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `cdf` fails.
     fn survival(&self, x: f64) -> ContinuousResult<Probability> {
         Ok(self.cdf(x)?.complement())
     }
@@ -612,10 +631,7 @@ pub trait ContinuousDistribution: Clone + Send + Sync + 'static {
 }
 
 /// Validates a finite scalar parameter.
-fn finite_parameter(
-    name: &'static str,
-    value: f64,
-) -> ContinuousResult<f64> {
+const fn finite_parameter(name: &'static str, value: f64) -> ContinuousResult<f64> {
     if !value.is_finite() {
         return Err(ContinuousDistributionError::NonFiniteParameter { name, value });
     }
@@ -624,10 +640,7 @@ fn finite_parameter(
 }
 
 /// Validates a strictly positive finite scalar parameter.
-fn positive_parameter(
-    name: &'static str,
-    value: f64,
-) -> ContinuousResult<f64> {
+fn positive_parameter(name: &'static str, value: f64) -> ContinuousResult<f64> {
     finite_parameter(name, value)?;
 
     if value <= 0.0 {
@@ -646,10 +659,15 @@ fn positive_parameter(
 /// The implementation accepts tiny floating-point excursions caused by
 /// approximation and rounds them to the mathematical endpoint. Larger
 /// violations are treated as numerical failures rather than silently clamped.
-fn cdf_probability(
-    operation: &'static str,
-    value: f64,
-) -> ContinuousResult<Probability> {
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+#[allow(
+    clippy::manual_clamp,
+    reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+)]
+fn cdf_probability(operation: &'static str, value: f64) -> ContinuousResult<Probability> {
     if !value.is_finite() {
         return Err(ContinuousDistributionError::NumericalFailure {
             operation,
@@ -659,11 +677,8 @@ fn cdf_probability(
 
     const NUMERICAL_TOLERANCE: f64 = 16.0 * f64::EPSILON;
 
-    if value < -NUMERICAL_TOLERANCE || value > 1.0 + NUMERICAL_TOLERANCE {
-        return Err(ContinuousDistributionError::ProbabilityFailure {
-            operation,
-            value,
-        });
+    if !(-NUMERICAL_TOLERANCE..=1.0 + NUMERICAL_TOLERANCE).contains(&value) {
+        return Err(ContinuousDistributionError::ProbabilityFailure { operation, value });
     }
 
     let normalized = if value < 0.0 {
@@ -674,11 +689,9 @@ fn cdf_probability(
         value
     };
 
-    Probability::new(normalized).map_err(|_| {
-        ContinuousDistributionError::ProbabilityFailure {
-            operation,
-            value: normalized,
-        }
+    Probability::new(normalized).map_err(|_| ContinuousDistributionError::ProbabilityFailure {
+        operation,
+        value: normalized,
     })
 }
 
@@ -687,16 +700,22 @@ fn cdf_probability(
 /// ```text
 /// φ(x) = exp(-x² / 2) / sqrt(2π)
 /// ```
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn standard_normal_pdf(x: f64) -> ContinuousResult<f64> {
     finite_parameter("x", x)?;
 
     // For sufficiently large |x| the exact density underflows to zero in
     // f64. Returning zero is mathematically consistent with the representable
     // numerical domain and avoids an unnecessary overflow.
-    const LOG_MIN_SUBNORMAL: f64 = -744.4400719213812;
+    const LOG_MIN_SUBNORMAL: f64 = -744.440_071_921_381_2;
 
-    let log_density = -0.5 * x * x - 0.5 * std::f64::consts::LN_2
-        - 0.5 * std::f64::consts::PI.ln();
+    let log_density = 0.5f64.mul_add(
+        -std::f64::consts::PI.ln(),
+        0.5f64.mul_add(-std::f64::consts::LN_2, -0.5 * x * x),
+    );
 
     if log_density < LOG_MIN_SUBNORMAL {
         return Ok(0.0);
@@ -747,16 +766,21 @@ fn standard_normal_cdf(x: f64) -> ContinuousResult<f64> {
     // b5 = 1.330274429
     //
     // The approximation is applied to x >= 0.
-    let p = 0.2316419_f64;
-    let b1 = 0.319381530_f64;
-    let b2 = -0.356563782_f64;
-    let b3 = 1.781477937_f64;
-    let b4 = -1.821255978_f64;
-    let b5 = 1.330274429_f64;
+    let p = 0.231_641_9_f64;
+    let b1 = 0.319_381_530_f64;
+    let b2 = -0.356_563_782_f64;
+    let b3 = 1.781_477_937_f64;
+    let b4 = -1.821_255_978_f64;
+    let b5 = 1.330_274_429_f64;
 
-    let t = 1.0 / (1.0 + p * x);
+    let t = 1.0 / p.mul_add(x, 1.0);
 
-    let polynomial = (((((b5 * t + b4) * t) + b3) * t + b2) * t + b1) * t;
+    let polynomial = b5
+        .mul_add(t, b4)
+        .mul_add(t, b3)
+        .mul_add(t, b2)
+        .mul_add(t, b1)
+        * t;
 
     let density = standard_normal_pdf(x)?;
     let tail = density * polynomial;
@@ -793,6 +817,10 @@ pub struct Normal {
 
 impl Normal {
     /// Constructs a normal distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `finite_parameter` or `positive_parameter` fails.
     pub fn new(mean: f64, standard_deviation: f64) -> ContinuousResult<Self> {
         finite_parameter("mean", mean)?;
         positive_parameter("standard_deviation", standard_deviation)?;
@@ -868,14 +896,12 @@ impl ContinuousDistribution for Normal {
                         value: 0.0,
                     }
                 }),
-                Some(std::cmp::Ordering::Greater) => {
-                    Probability::new(1.0).map_err(|_| {
-                        ContinuousDistributionError::ProbabilityFailure {
-                            operation: "normal_cdf_upper_tail",
-                            value: 1.0,
-                        }
-                    })
-                }
+                Some(std::cmp::Ordering::Greater) => Probability::new(1.0).map_err(|_| {
+                    ContinuousDistributionError::ProbabilityFailure {
+                        operation: "normal_cdf_upper_tail",
+                        value: 1.0,
+                    }
+                }),
                 _ => Probability::new(0.5).map_err(|_| {
                     ContinuousDistributionError::ProbabilityFailure {
                         operation: "normal_cdf_center",
@@ -930,6 +956,10 @@ pub struct LogNormal {
 
 impl LogNormal {
     /// Constructs a log-normal distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `finite_parameter` or `positive_parameter` fails.
     pub fn new(log_mean: f64, log_standard_deviation: f64) -> ContinuousResult<Self> {
         finite_parameter("log_mean", log_mean)?;
         positive_parameter("log_standard_deviation", log_standard_deviation)?;
@@ -991,13 +1021,11 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        let standardized =
-            (log_x - self.log_mean) / self.log_standard_deviation;
+        let standardized = (log_x - self.log_mean) / self.log_standard_deviation;
 
         let standard_density = standard_normal_pdf(standardized)?;
 
-        let result = standard_density
-            / (x * self.log_standard_deviation);
+        let result = standard_density / (x * self.log_standard_deviation);
 
         if !result.is_finite() {
             // Underflow to zero is mathematically acceptable for an extremely
@@ -1027,8 +1055,7 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        let standardized =
-            (x.ln() - self.log_mean) / self.log_standard_deviation;
+        let standardized = (x.ln() - self.log_mean) / self.log_standard_deviation;
 
         if !standardized.is_finite() {
             return Err(ContinuousDistributionError::NumericalFailure {
@@ -1037,32 +1064,25 @@ impl ContinuousDistribution for LogNormal {
             });
         }
 
-        cdf_probability(
-            "log_normal_cdf",
-            standard_normal_cdf(standardized)?,
-        )
+        cdf_probability("log_normal_cdf", standard_normal_cdf(standardized)?)
     }
 
     fn support(&self) -> Support {
-        Support::new(0.0, POSITIVE_INFINITY)
-            .expect("log-normal support is mathematically valid")
+        Support::new(0.0, POSITIVE_INFINITY).expect("log-normal support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
-        let sigma_squared =
-            self.log_standard_deviation * self.log_standard_deviation;
+        let sigma_squared = self.log_standard_deviation * self.log_standard_deviation;
 
-        (self.log_mean + 0.5 * sigma_squared).exp()
+        0.5f64.mul_add(sigma_squared, self.log_mean).exp()
     }
 
     fn variance(&self) -> f64 {
-        let sigma_squared =
-            self.log_standard_deviation * self.log_standard_deviation;
+        let sigma_squared = self.log_standard_deviation * self.log_standard_deviation;
 
         let exponential = sigma_squared.exp();
 
-        (exponential - 1.0)
-            * (2.0 * self.log_mean + sigma_squared).exp()
+        (exponential - 1.0) * 2.0f64.mul_add(self.log_mean, sigma_squared).exp()
     }
 }
 
@@ -1094,6 +1114,10 @@ pub struct Uniform {
 impl Uniform {
     /// Constructs a uniform distribution over `(lower, upper)` mathematically
     /// represented by its closed support boundaries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] in these cases: a parameter was finite but outside its mathematical domain; or when `finite_parameter` fails.
     pub fn new(lower: f64, upper: f64) -> ContinuousResult<Self> {
         finite_parameter("lower", lower)?;
         finite_parameter("upper", upper)?;
@@ -1176,14 +1200,13 @@ impl ContinuousDistribution for Uniform {
     }
 
     fn support(&self) -> Support {
-        Support::new(self.lower, self.upper)
-            .expect("uniform support is mathematically valid")
+        Support::new(self.lower, self.upper).expect("uniform support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
         // Written this way instead of `(a + b) / 2` to reduce overflow risk
         // for large finite bounds.
-        self.lower + (self.upper - self.lower) * 0.5
+        (self.upper - self.lower).mul_add(0.5, self.lower)
     }
 
     fn variance(&self) -> f64 {
@@ -1222,6 +1245,10 @@ pub struct Exponential {
 
 impl Exponential {
     /// Constructs an exponential distribution with the supplied rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContinuousDistributionError`] when `positive_parameter` fails.
     pub fn new(rate: f64) -> ContinuousResult<Self> {
         positive_parameter("rate", rate)?;
 
@@ -1327,8 +1354,7 @@ impl ContinuousDistribution for Exponential {
     }
 
     fn support(&self) -> Support {
-        Support::new(0.0, POSITIVE_INFINITY)
-            .expect("exponential support is mathematically valid")
+        Support::new(0.0, POSITIVE_INFINITY).expect("exponential support is mathematically valid")
     }
 
     fn mean(&self) -> f64 {
@@ -1348,7 +1374,8 @@ impl ContinuousDistribution for Exponential {
 /// ```text
 /// N(0, 1)
 /// ```
-pub fn standard_normal() -> Normal {
+#[must_use]
+pub const fn standard_normal() -> Normal {
     // These constants satisfy Normal's constructor invariants.
     Normal {
         mean: 0.0,
@@ -1360,16 +1387,28 @@ pub fn standard_normal() -> Normal {
 ///
 /// This is useful to callers that need the canonical Gaussian density without
 /// allocating a `Normal` value.
+///
+/// # Errors
+///
+/// Returns a [`ContinuousDistributionError`] when the input violates this function's preconditions.
 pub fn standard_normal_density(x: f64) -> ContinuousResult<f64> {
     standard_normal_pdf(x)
 }
 
 /// Returns the standard-normal CDF as a canonical ZQN probability.
+///
+/// # Errors
+///
+/// Returns a [`ContinuousDistributionError`] when `standard_normal_cdf` fails.
 pub fn standard_normal_probability(x: f64) -> ContinuousResult<Probability> {
     cdf_probability("standard_normal_cdf", standard_normal_cdf(x)?)
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1396,15 +1435,11 @@ mod tests {
 
         approximately_equal(
             distribution.pdf(0.0).unwrap(),
-            0.3989422804014327,
+            0.398_942_280_401_432_7,
             1.0e-12,
         );
 
-        approximately_equal(
-            distribution.cdf(0.0).unwrap().value(),
-            0.5,
-            1.0e-7,
-        );
+        approximately_equal(distribution.cdf(0.0).unwrap().value(), 0.5, 1.0e-7);
 
         approximately_equal(distribution.mean(), 0.0, f64::EPSILON);
         approximately_equal(distribution.variance(), 1.0, f64::EPSILON);
@@ -1414,16 +1449,16 @@ mod tests {
     fn normal_cdf_is_monotonic() {
         let distribution = standard_normal();
 
-        let a = distribution.cdf(-2.0).unwrap().value();
-        let b = distribution.cdf(-1.0).unwrap().value();
-        let c = distribution.cdf(0.0).unwrap().value();
-        let d = distribution.cdf(1.0).unwrap().value();
-        let e = distribution.cdf(2.0).unwrap().value();
+        let at_minus_two = distribution.cdf(-2.0).unwrap().value();
+        let at_minus_one = distribution.cdf(-1.0).unwrap().value();
+        let at_zero = distribution.cdf(0.0).unwrap().value();
+        let at_one = distribution.cdf(1.0).unwrap().value();
+        let at_two = distribution.cdf(2.0).unwrap().value();
 
-        assert!(a < b);
-        assert!(b < c);
-        assert!(c < d);
-        assert!(d < e);
+        assert!(at_minus_two < at_minus_one);
+        assert!(at_minus_one < at_zero);
+        assert!(at_zero < at_one);
+        assert!(at_one < at_two);
     }
 
     #[test]
@@ -1479,7 +1514,8 @@ mod tests {
         approximately_equal(distribution.mean(), (0.5_f64).exp(), 1.0e-14);
         approximately_equal(
             distribution.variance(),
-            (2.0_f64.exp() - 1.0) * 2.0_f64.exp(),
+            // (exp(sigma^2) - 1) * exp(2 mu + sigma^2) with mu = 0, sigma = 1.
+            1.0_f64.exp_m1() * 1.0_f64.exp(),
             1.0e-12,
         );
         approximately_equal(distribution.median(), 1.0, f64::EPSILON);
@@ -1500,11 +1536,7 @@ mod tests {
         let distribution = Uniform::new(0.0, 10.0).unwrap();
 
         approximately_equal(distribution.pdf(5.0).unwrap(), 0.1, f64::EPSILON);
-        approximately_equal(
-            distribution.cdf(5.0).unwrap().value(),
-            0.5,
-            f64::EPSILON,
-        );
+        approximately_equal(distribution.cdf(5.0).unwrap().value(), 0.5, f64::EPSILON);
         approximately_equal(distribution.mean(), 5.0, f64::EPSILON);
         approximately_equal(distribution.variance(), 100.0 / 12.0, 1.0e-14);
     }

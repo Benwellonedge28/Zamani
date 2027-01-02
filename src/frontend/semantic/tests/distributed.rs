@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -63,29 +62,11 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::semantic::domains::distributed::{
-    validate_distributed,
-    Communication,
-    ConsistencyModel,
-    ContextStatus,
-    DeliverySemantics,
-    Dependency,
-    DependencyKind,
-    DistributedId,
-    DistributedProgram,
-    DistributedRequirement,
-    DistributedSemanticContext,
-    DistributedValidationReport,
-    Endpoint,
-    FailureHandling,
-    FailurePolicy,
-    OrderingSemantics,
-    Participant,
-    ParticipantRole,
-    QualifiedId,
-    Severity,
-    SourceOrigin,
-    SymbolicExpr,
-    SymbolicValue,
+    validate_distributed, Communication, ConsistencyModel, ContextStatus, DeliverySemantics,
+    Dependency, DependencyKind, DistributedId, DistributedProgram, DistributedRequirement,
+    DistributedSemanticContext, DistributedValidationReport, Endpoint, FailureHandling,
+    FailurePolicy, OrderingSemantics, Participant, ParticipantRole, QualifiedId, Severity,
+    SourceOrigin, SymbolicExpr, SymbolicValue,
 };
 
 // ---------------------------------------------------------------------------
@@ -181,9 +162,7 @@ impl DistributedSemanticContext for UnknownCustomCyclePolicy {
         match dependency.kind {
             DependencyKind::Custom => None,
             DependencyKind::Feedback => Some(false),
-            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => {
-                Some(true)
-            }
+            DependencyKind::Data | DependencyKind::Control | DependencyKind::Ordering => Some(true),
         }
     }
 }
@@ -558,35 +537,24 @@ fn duplicate_dependency_edges_do_not_create_a_false_cycle() {
 
 #[test]
 fn symbolic_expression_keeps_unknown_values_symbolic() {
-    let expression = SymbolicExpr::add(
-        SymbolicExpr::known(4),
-        SymbolicExpr::symbol(id("worker_count")),
-    );
+    let expression = SymbolicExpr::known(4) + SymbolicExpr::symbol(id("worker_count"));
 
     assert_eq!(expression.evaluate(), SymbolicValue::Symbolic);
 }
 
 #[test]
 fn known_symbolic_expression_can_be_evaluated() {
-    let expression = SymbolicExpr::multiply(
-        SymbolicExpr::known(12),
-        SymbolicExpr::known(9),
-    );
+    let expression = SymbolicExpr::multiply(SymbolicExpr::known(12), SymbolicExpr::known(9));
 
     assert_eq!(expression.evaluate(), SymbolicValue::Known(108));
 }
 
 #[test]
 fn checked_symbolic_arithmetic_reports_overflow() {
-    let addition = SymbolicExpr::add(
-        SymbolicExpr::known(u128::MAX),
-        SymbolicExpr::known(1),
-    );
+    let addition = SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1);
 
-    let multiplication = SymbolicExpr::multiply(
-        SymbolicExpr::known(u128::MAX),
-        SymbolicExpr::known(2),
-    );
+    let multiplication =
+        SymbolicExpr::multiply(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(2));
 
     assert_eq!(addition.evaluate(), SymbolicValue::Overflow);
     assert_eq!(multiplication.evaluate(), SymbolicValue::Overflow);
@@ -616,10 +584,7 @@ fn overflowing_participant_cardinality_is_reported() {
     let program = DistributedProgram {
         participants: vec![participant_with_cardinality(
             "worker-pool",
-            SymbolicExpr::add(
-                SymbolicExpr::known(u128::MAX),
-                SymbolicExpr::known(1),
-            ),
+            SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1),
         )],
         ..DistributedProgram::default()
     };
@@ -635,10 +600,7 @@ fn overflowing_required_resource_quantity_is_reported() {
     let program = DistributedProgram {
         requirements: vec![requirement(
             "memory.bytes",
-            SymbolicExpr::multiply(
-                SymbolicExpr::known(u128::MAX),
-                SymbolicExpr::known(2),
-            ),
+            SymbolicExpr::multiply(SymbolicExpr::known(u128::MAX), SymbolicExpr::known(2)),
         )],
         ..DistributedProgram::default()
     };
@@ -682,10 +644,7 @@ fn retry_overflow_is_rejected() {
         failure_handling: vec![FailureHandling {
             subject: id("worker"),
             policy: FailurePolicy::Retry {
-                attempts: SymbolicExpr::add(
-                    SymbolicExpr::known(u128::MAX),
-                    SymbolicExpr::known(1),
-                ),
+                attempts: (SymbolicExpr::known(u128::MAX) + SymbolicExpr::known(1)),
             },
             required_capabilities: BTreeSet::new(),
             effects: BTreeSet::new(),
@@ -883,11 +842,7 @@ fn many_communications_keep_diagnostics_deterministic() {
 
     let participants = vec![participant("source"), participant("destination")];
     let communications: Vec<_> = (0..communication_count)
-        .map(|index| communication(
-            &format!("flow-{index}"),
-            "source",
-            "destination",
-        ))
+        .map(|index| communication(&format!("flow-{index}"), "source", "destination"))
         .collect();
 
     let program = DistributedProgram {
@@ -1005,6 +960,6 @@ fn canonical_parser_composition_root_exists() {
     let parser_root = include_str!("../../../../grammar/antlr/ZamaniParser.g4");
     let grammar_root = include_str!("../../../../grammar/Zamani.g4");
 
-    assert!(parser_root.contains("parser grammar ZamaniParser;"));
+    assert!(parser_root.contains("parser grammar ZamaniParserGrammar;"));
     assert!(grammar_root.contains("grammar/Zamani.g4"));
 }

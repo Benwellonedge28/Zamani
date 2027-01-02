@@ -684,7 +684,7 @@ securityDomainDeclaration
       qualifiedName
       genericParameters?
       securityDomainBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 

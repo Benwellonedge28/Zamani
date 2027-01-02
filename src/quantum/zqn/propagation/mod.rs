@@ -882,7 +882,7 @@
 //!
 //! A declaration such as:
 //!
-//! ```rust
+//! ```text
 //! pub mod future_module;
 //! ```
 //!
@@ -990,6 +990,15 @@
 pub mod error_budget;
 pub mod sensitivity;
 pub mod uncertainty;
+
+/// src/quantum/zqn/propagation/accumulation.rs.
+pub mod accumulation;
+
+/// src/quantum/zqn/propagation/bounds.rs.
+pub mod bounds;
+
+/// This module owns backend-independent fidelity and fidelity-derived.
+pub mod fidelity;
 
 // -----------------------------------------------------------------------------
 // Public namespace documentation

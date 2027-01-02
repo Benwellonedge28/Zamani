@@ -9,30 +9,32 @@
 //!
 //! Architectural ownership:
 //!
-//!     resilience::checkpoint::*
-//!         owns checkpoint representation, storage, manifests, integrity and
-//!         compatibility semantics.
+//! ```text
+//! resilience::checkpoint::*
+//!     owns checkpoint representation, storage, manifests, integrity and
+//!     compatibility semantics.
 //!
-//!     resilience::recovery::checkpoint
-//!         owns recovery orchestration involving checkpoints.
+//! resilience::recovery::checkpoint
+//!     owns recovery orchestration involving checkpoints.
 //!
-//!     resilience::recovery::resume
-//!         owns continuation after a successfully restored checkpoint.
+//! resilience::recovery::resume
+//!     owns continuation after a successfully restored checkpoint.
 //!
-//!     resilience::recovery::rollback
-//!         owns rollback policy/orchestration.
+//! resilience::recovery::rollback
+//!     owns rollback policy/orchestration.
 //!
-//!     resilience::verification::*
-//!         owns semantic/result acceptance.
+//! resilience::verification::*
+//!     owns semantic/result acceptance.
 //!
-//!     quantum::ir
-//!         owns canonical quantum program representation.
+//! quantum::ir
+//!     owns canonical quantum program representation.
 //!
-//!     quantum::ir::qubit
-//!         owns canonical qubit identity.
+//! quantum::ir::qubit
+//!     owns canonical qubit identity.
 //!
-//!     quantum::hardware
-//!         owns hardware/device capabilities and execution mechanics.
+//! quantum::hardware
+//!     owns hardware/device capabilities and execution mechanics.
+//! ```
 //!
 //! This module deliberately does NOT:
 //!
@@ -77,10 +79,12 @@
 //!
 //! There is no:
 //!
-//!     MAX_QUBITS
-//!     MAX_CHECKPOINTS
-//!     MAX_RESTORE_ATTEMPTS
-//!     MAX_DEVICES
+//! ```text
+//! MAX_QUBITS
+//! MAX_CHECKPOINTS
+//! MAX_RESTORE_ATTEMPTS
+//! MAX_DEVICES
+//! ```
 //!
 //! and no provider-specific branch.
 //!
@@ -102,37 +106,39 @@
 //!
 //! The recovery operation is:
 //!
-//!     checkpoint reference
-//!             |
-//!             v
-//!     load metadata
-//!             |
-//!             v
-//!     validate identity
-//!             |
-//!             v
-//!     validate integrity
-//!             |
-//!             v
-//!     validate compatibility
-//!             |
-//!             v
-//!     validate recovery policy
-//!             |
-//!             v
-//!     validate target capabilities
-//!             |
-//!             v
-//!     acquire recovery ownership
-//!             |
-//!             v
-//!     restore
-//!             |
-//!             v
-//!     verify restored state
-//!             |
-//!             v
-//!     return restoration outcome
+//! ```text
+//! checkpoint reference
+//!         |
+//!         v
+//! load metadata
+//!         |
+//!         v
+//! validate identity
+//!         |
+//!         v
+//! validate integrity
+//!         |
+//!         v
+//! validate compatibility
+//!         |
+//!         v
+//! validate recovery policy
+//!         |
+//!         v
+//! validate target capabilities
+//!         |
+//!         v
+//! acquire recovery ownership
+//!         |
+//!         v
+//! restore
+//!         |
+//!         v
+//! verify restored state
+//!         |
+//!         v
+//! return restoration outcome
+//! ```
 //!
 //! The verification step is mandatory for an accepted restoration.
 //!
@@ -140,18 +146,20 @@
 //!
 //! This file is intentionally designed to integrate with:
 //!
-//!     quantum::resilience::checkpoint
-//!     quantum::resilience::verification
-//!     quantum::resilience::state
-//!     quantum::resilience::policy
-//!     quantum::resilience::planning
-//!     quantum::resilience::telemetry
-//!     quantum::resilience::history
-//!     quantum::resilience::errors
-//!     quantum::resilience::model
-//!     quantum::resilience::recovery::recoverer
-//!     quantum::resilience::recovery::resume
-//!     quantum::resilience::recovery::rollback
+//! ```text
+//! quantum::resilience::checkpoint
+//! quantum::resilience::verification
+//! quantum::resilience::state
+//! quantum::resilience::policy
+//! quantum::resilience::planning
+//! quantum::resilience::telemetry
+//! quantum::resilience::history
+//! quantum::resilience::errors
+//! quantum::resilience::model
+//! quantum::resilience::recovery::recoverer
+//! quantum::resilience::recovery::resume
+//! quantum::resilience::recovery::rollback
+//! ```
 //!
 //! The concrete subsystem types are intentionally injected through traits.
 //! This keeps this file independently implementable and prevents it from
@@ -185,8 +193,7 @@ use crate::quantum::ir::qubit::QubitId;
 // ============================================================================
 
 /// Stable identifier for this recovery-facing checkpoint contract.
-pub const RECOVERY_CHECKPOINT_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.recovery.checkpoint";
+pub const RECOVERY_CHECKPOINT_SCHEMA_ID: &str = "zamani.quantum.resilience.recovery.checkpoint";
 
 /// Semantic version of this recovery-facing contract.
 pub const RECOVERY_CHECKPOINT_SCHEMA_VERSION: u16 = 1;
@@ -208,6 +215,10 @@ impl CheckpointId {
     ///
     /// Empty identifiers are rejected because an empty value cannot provide
     /// stable recovery provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid stable identifier.
     pub fn new(value: impl Into<String>) -> Result<Self, CheckpointRecoveryError> {
         let value = value.into();
 
@@ -248,6 +259,10 @@ pub struct ExecutionId(String);
 
 impl ExecutionId {
     /// Creates an execution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid stable identifier.
     pub fn new(value: impl Into<String>) -> Result<Self, CheckpointRecoveryError> {
         let value = value.into();
 
@@ -282,6 +297,10 @@ pub struct ProgramIdentity(String);
 
 impl ProgramIdentity {
     /// Creates a program identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid stable identifier.
     pub fn new(value: impl Into<String>) -> Result<Self, CheckpointRecoveryError> {
         let value = value.into();
 
@@ -444,6 +463,10 @@ pub struct CheckpointMetadata {
 
 impl CheckpointMetadata {
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid checkpoint metadata; restoration was not authorized by the checkpoint producer; checkpoint state cannot safely be restored.
     pub fn validate(&self) -> Result<(), CheckpointRecoveryError> {
         if self.ir_schema_version.trim().is_empty() {
             return Err(CheckpointRecoveryError::InvalidMetadata {
@@ -495,6 +518,10 @@ impl CheckpointMetadata {
 
 /// Target compatibility information supplied by the hardware/runtime layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RestoreTarget {
     /// Stable target identity.
     pub target_id: String,
@@ -523,11 +550,13 @@ pub struct RestoreTarget {
 
 impl RestoreTarget {
     /// Validates basic target information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid target description; target cannot restore checkpoints.
     pub fn validate(&self) -> Result<(), CheckpointRecoveryError> {
         if self.target_id.trim().is_empty() {
-            return Err(CheckpointRecoveryError::InvalidTarget {
-                field: "target_id",
-            });
+            return Err(CheckpointRecoveryError::InvalidTarget { field: "target_id" });
         }
 
         if self.ir_schema_version.trim().is_empty() {
@@ -565,6 +594,10 @@ impl RestoreTarget {
 /// This structure intentionally contains no implementation of policy. It is a
 /// snapshot of the authorization relevant to one checkpoint restoration.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CheckpointRecoveryPolicy {
     /// Whether checkpoint restoration is allowed.
     pub restoration_allowed: bool,
@@ -589,7 +622,11 @@ pub struct CheckpointRecoveryPolicy {
 
 impl CheckpointRecoveryPolicy {
     /// Validates policy consistency.
-    pub fn validate(&self) -> Result<(), CheckpointRecoveryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: recovery policy rejected restoration.
+    pub const fn validate(&self) -> Result<(), CheckpointRecoveryError> {
         if !self.restoration_allowed {
             return Err(CheckpointRecoveryError::PolicyRejected);
         }
@@ -636,6 +673,10 @@ pub struct CheckpointRecoveryRequest {
 
 impl CheckpointRecoveryRequest {
     /// Performs request validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: invalid stable identifier; or when `validate` fails.
     pub fn validate(&self) -> Result<(), CheckpointRecoveryError> {
         if self.recovery_operation_id.trim().is_empty() {
             return Err(CheckpointRecoveryError::InvalidIdentifier {
@@ -660,6 +701,10 @@ impl CheckpointRecoveryRequest {
 /// inspected before any destructive or expensive restore operation occurs.
 pub trait CheckpointMetadataProvider: Send + Sync {
     /// Loads immutable checkpoint metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when the input violates this function's preconditions.
     fn metadata(
         &self,
         checkpoint_id: &CheckpointId,
@@ -672,6 +717,10 @@ pub trait CheckpointMetadataProvider: Send + Sync {
 /// adapter, not to this recovery coordinator.
 pub trait CheckpointIntegrityVerifier: Send + Sync {
     /// Verifies that checkpoint contents match the declared integrity data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when verification fails.
     fn verify_integrity(
         &self,
         metadata: &CheckpointMetadata,
@@ -681,6 +730,10 @@ pub trait CheckpointIntegrityVerifier: Send + Sync {
 /// Checks checkpoint compatibility with the current execution target.
 pub trait CheckpointCompatibilityValidator: Send + Sync {
     /// Validates checkpoint against the target and request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when validation finds a violated invariant.
     fn validate_compatibility(
         &self,
         metadata: &CheckpointMetadata,
@@ -697,6 +750,10 @@ pub trait CheckpointRestorer: Send + Sync {
     type Restored: Send + Sync + 'static;
 
     /// Restores a validated checkpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when the input violates this function's preconditions.
     fn restore(
         &self,
         metadata: &CheckpointMetadata,
@@ -710,6 +767,10 @@ pub trait CheckpointRestorer: Send + Sync {
 /// therefore returns a structured verification result instead of `bool`.
 pub trait CheckpointRestoreVerifier<R>: Send + Sync {
     /// Verifies a restored execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when verification fails.
     fn verify(
         &self,
         metadata: &CheckpointMetadata,
@@ -733,6 +794,10 @@ pub trait CheckpointRecoveryObserver: Send + Sync {
 
 /// Result of post-restore verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RestoreVerification {
     /// Whether semantic verification succeeded.
     pub semantic_valid: bool,
@@ -757,15 +822,16 @@ impl RestoreVerification {
     /// Returns whether every mandatory acceptance dimension passed.
     #[must_use]
     pub const fn accepted(&self) -> bool {
-        self.semantic_valid
-            && self.capability_valid
-            && self.provenance_valid
-            && self.security_valid
+        self.semantic_valid && self.capability_valid && self.provenance_valid && self.security_valid
     }
 
     /// Validates that a verification fingerprint is present when required by
     /// deterministic mode.
-    pub fn validate(&self, deterministic: bool) -> Result<(), CheckpointRecoveryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] in these cases: deterministic mode requires a verification fingerprint.
+    pub const fn validate(&self, deterministic: bool) -> Result<(), CheckpointRecoveryError> {
         if deterministic && self.verification_fingerprint.is_none() {
             return Err(CheckpointRecoveryError::VerificationFingerprintMissing);
         }
@@ -1009,7 +1075,7 @@ where
 {
     /// Creates a fully configured coordinator.
     #[must_use]
-    pub fn with_observer_and_cancellation(
+    pub const fn with_observer_and_cancellation(
         metadata_provider: Arc<M>,
         integrity_verifier: Arc<I>,
         compatibility_validator: Arc<C>,
@@ -1048,27 +1114,23 @@ where
     ///
     /// No external lock is held across calls into storage, runtime or
     /// verification implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointRecoveryError`] when `validate`, `check_cancelled`, `metadata` or `validate_identity` fails.
     pub fn restore(
         &self,
         request: &CheckpointRecoveryRequest,
     ) -> Result<CheckpointRecoveryOutcome<R::Restored>, CheckpointRecoveryError> {
         request.validate()?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Prepared,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Prepared, None);
 
         self.check_cancelled(request)?;
 
         let metadata = self.metadata_provider.metadata(&request.checkpoint_id)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::MetadataLoaded,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::MetadataLoaded, None);
 
         metadata.validate()?;
 
@@ -1079,11 +1141,7 @@ where
 
         self.integrity_verifier.verify_integrity(&metadata)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::IntegrityVerified,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::IntegrityVerified, None);
 
         self.compatibility_validator
             .validate_compatibility(&metadata, request)?;
@@ -1099,23 +1157,13 @@ where
 
         self.check_cancelled(request)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Restoring,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Restoring, None);
 
         let restored = self.restorer.restore(&metadata, request)?;
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Verifying,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Verifying, None);
 
-        let verification = self
-            .verifier
-            .verify(&metadata, request, &restored)?;
+        let verification = self.verifier.verify(&metadata, request, &restored)?;
 
         verification.validate(request.deterministic)?;
 
@@ -1125,11 +1173,7 @@ where
                 .clone()
                 .unwrap_or_else(|| "restored state failed acceptance verification".to_owned());
 
-            self.emit(
-                request,
-                CheckpointRecoveryState::Rejected,
-                Some(reason.clone()),
-            );
+            self.emit(request, CheckpointRecoveryState::Rejected, Some(reason));
 
             return Ok(CheckpointRecoveryOutcome {
                 status: CheckpointRecoveryStatus::Rejected,
@@ -1145,11 +1189,7 @@ where
             });
         }
 
-        self.emit(
-            request,
-            CheckpointRecoveryState::Accepted,
-            None,
-        );
+        self.emit(request, CheckpointRecoveryState::Accepted, None);
 
         Ok(CheckpointRecoveryOutcome {
             status: CheckpointRecoveryStatus::Accepted,
@@ -1165,6 +1205,10 @@ where
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_identity(
         &self,
         metadata: &CheckpointMetadata,
@@ -1181,6 +1225,10 @@ where
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_age(
         &self,
         metadata: &CheckpointMetadata,
@@ -1197,16 +1245,17 @@ where
             .map_err(|_| CheckpointRecoveryError::ClockError)?;
 
         if age > maximum_age {
-            return Err(CheckpointRecoveryError::CheckpointTooOld {
-                age,
-                maximum_age,
-            });
+            return Err(CheckpointRecoveryError::CheckpointTooOld { age, maximum_age });
         }
 
         Ok(())
     }
 
-    fn validate_boundary_policy(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn validate_boundary_policy(
         &self,
         metadata: &CheckpointMetadata,
         policy: &CheckpointRecoveryPolicy,
@@ -1222,9 +1271,7 @@ where
                 Err(CheckpointRecoveryError::PolicyRejected)
             }
 
-            CheckpointBoundary::MeasurementBoundary
-                if !policy.measurement_restore_allowed =>
-            {
+            CheckpointBoundary::MeasurementBoundary if !policy.measurement_restore_allowed => {
                 Err(CheckpointRecoveryError::PolicyRejected)
             }
 
@@ -1232,15 +1279,17 @@ where
         }
     }
 
-    fn validate_target_support(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn validate_target_support(
         &self,
         metadata: &CheckpointMetadata,
         target: &RestoreTarget,
     ) -> Result<(), CheckpointRecoveryError> {
         match metadata.boundary {
-            CheckpointBoundary::ProviderSupportedSnapshot
-                if !target.snapshot_restore_supported =>
-            {
+            CheckpointBoundary::ProviderSupportedSnapshot if !target.snapshot_restore_supported => {
                 Err(CheckpointRecoveryError::TargetBoundaryUnsupported {
                     boundary: metadata.boundary,
                 })
@@ -1252,9 +1301,7 @@ where
                 })
             }
 
-            CheckpointBoundary::MeasurementBoundary
-                if !target.measurement_restore_supported =>
-            {
+            CheckpointBoundary::MeasurementBoundary if !target.measurement_restore_supported => {
                 Err(CheckpointRecoveryError::TargetBoundaryUnsupported {
                     boundary: metadata.boundary,
                 })
@@ -1430,7 +1477,10 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::TargetBoundaryUnsupported { boundary } => {
-                write!(formatter, "target does not support checkpoint boundary: {boundary:?}")
+                write!(
+                    formatter,
+                    "target does not support checkpoint boundary: {boundary:?}"
+                )
             }
 
             Self::ExecutionIdentityMismatch => {
@@ -1441,10 +1491,7 @@ impl fmt::Display for CheckpointRecoveryError {
                 formatter.write_str("checkpoint program identity does not match recovery request")
             }
 
-            Self::CheckpointTooOld {
-                age,
-                maximum_age,
-            } => {
+            Self::CheckpointTooOld { age, maximum_age } => {
                 write!(
                     formatter,
                     "checkpoint is too old: age={age:?}, maximum_age={maximum_age:?}"
@@ -1456,11 +1503,17 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::IntegrityFailure(message) => {
-                write!(formatter, "checkpoint integrity verification failed: {message}")
+                write!(
+                    formatter,
+                    "checkpoint integrity verification failed: {message}"
+                )
             }
 
             Self::CompatibilityFailure(message) => {
-                write!(formatter, "checkpoint compatibility verification failed: {message}")
+                write!(
+                    formatter,
+                    "checkpoint compatibility verification failed: {message}"
+                )
             }
 
             Self::StorageFailure(message) => {
@@ -1472,18 +1525,16 @@ impl fmt::Display for CheckpointRecoveryError {
             }
 
             Self::VerificationFailure(message) => {
-                write!(formatter, "checkpoint restore verification failed: {message}")
-            }
-
-            Self::VerificationFingerprintMissing => {
-                formatter.write_str(
-                    "deterministic checkpoint recovery requires a verification fingerprint",
+                write!(
+                    formatter,
+                    "checkpoint restore verification failed: {message}"
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("checkpoint recovery was cancelled")
-            }
+            Self::VerificationFingerprintMissing => formatter
+                .write_str("deterministic checkpoint recovery requires a verification fingerprint"),
+
+            Self::Cancelled => formatter.write_str("checkpoint recovery was cancelled"),
         }
     }
 }
@@ -1666,10 +1717,7 @@ mod tests {
         let result = coordinator.restore(&request()).expect("restore succeeds");
 
         assert!(result.accepted());
-        assert_eq!(
-            result.final_state,
-            CheckpointRecoveryState::Accepted
-        );
+        assert_eq!(result.final_state, CheckpointRecoveryState::Accepted);
         assert_eq!(
             result.restored.as_deref(),
             Some(&"restored-execution".to_owned())
@@ -1687,20 +1735,20 @@ mod tests {
         );
 
         let mut request = request();
-        request.execution_id =
-            ExecutionId::new("execution:different").expect("valid execution id");
+        request.execution_id = ExecutionId::new("execution:different").expect("valid execution id");
 
         let error = coordinator
             .restore(&request)
             .expect_err("identity mismatch must fail");
 
-        assert_eq!(
-            error,
-            CheckpointRecoveryError::ExecutionIdentityMismatch
-        );
+        assert_eq!(error, CheckpointRecoveryError::ExecutionIdentityMismatch);
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn rejects_unauthorized_checkpoint() {
         let mut checkpoint = metadata();
         checkpoint.restoration_authorized = false;
@@ -1730,10 +1778,7 @@ mod tests {
             .restore(&request())
             .expect_err("unauthorized restore must fail");
 
-        assert_eq!(
-            error,
-            CheckpointRecoveryError::RestorationNotAuthorized
-        );
+        assert_eq!(error, CheckpointRecoveryError::RestorationNotAuthorized);
 
         let _ = &mut checkpoint;
     }
@@ -1790,6 +1835,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     fn rejects_unrestorable_unknown_state() {
         let mut checkpoint = metadata();
         checkpoint.state_kind = CheckpointStateKind::Unknown;
@@ -1862,14 +1911,8 @@ mod tests {
             .expect("verification rejection is a valid recovery outcome");
 
         assert!(!result.accepted());
-        assert_eq!(
-            result.status,
-            CheckpointRecoveryStatus::Rejected
-        );
-        assert_eq!(
-            result.final_state,
-            CheckpointRecoveryState::Rejected
-        );
+        assert_eq!(result.status, CheckpointRecoveryStatus::Rejected);
+        assert_eq!(result.final_state, CheckpointRecoveryState::Rejected);
     }
 
     #[test]
@@ -1894,11 +1937,7 @@ mod tests {
     #[test]
     fn resource_scaling_does_not_depend_on_fixed_qubit_count() {
         let request = CheckpointRecoveryRequest {
-            affected_logical_qubits: vec![
-                QubitId::from(0_u64),
-                QubitId::from(1_u64),
-                QubitId::from(10_000_u64),
-            ],
+            affected_logical_qubits: vec![QubitId::new(0), QubitId::new(1), QubitId::new(10_000)],
             ..request()
         };
 

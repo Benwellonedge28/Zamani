@@ -85,7 +85,7 @@
 //! # Provider-neutral hardware rule
 //!
 //! The allocator does NOT assume CUDA, HIP, Metal, Vulkan, IBM, Google,
-//! Quantinuum, IonQ, Rigetti, Pasqal, D-Wave, neutral-atom hardware,
+//! Quantinuum, `IonQ`, Rigetti, Pasqal, D-Wave, neutral-atom hardware,
 //! photonic hardware, superconducting hardware, trapped-ion hardware, or any
 //! other vendor or technology.
 //!
@@ -215,7 +215,6 @@
 //!
 //! New provider technologies should implement `MemoryProvider`; they should
 //! not require changes to `MemoryAllocator` itself.
-+
 #![deny(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -236,8 +235,7 @@ use super::types::{AllocationId, ByteCount, MemoryId};
 // =============================================================================
 
 /// Stable allocator schema identifier.
-pub const MEMORY_ALLOCATOR_SCHEMA_ID: &str =
-    "zamani.quantum.memory.allocator";
+pub const MEMORY_ALLOCATOR_SCHEMA_ID: &str = "zamani.quantum.memory.allocator";
 
 /// Semantic version of the allocator contract.
 pub const MEMORY_ALLOCATOR_SCHEMA_VERSION: u16 = 1;
@@ -298,6 +296,7 @@ pub enum MemoryLocation {
 
 impl MemoryLocation {
     /// Returns the stable storage-location category.
+    #[must_use]
     pub const fn kind(&self) -> MemoryLocationKind {
         match self {
             Self::Host => MemoryLocationKind::Host,
@@ -310,21 +309,25 @@ impl MemoryLocation {
     }
 
     /// Returns whether this is host-resident memory.
+    #[must_use]
     pub const fn is_host(&self) -> bool {
         matches!(self, Self::Host | Self::PinnedHost)
     }
 
     /// Returns whether this is accelerator/device memory.
+    #[must_use]
     pub const fn is_device(&self) -> bool {
         matches!(self, Self::Device { .. } | Self::Unified { .. })
     }
 
     /// Returns whether this is distributed memory.
+    #[must_use]
     pub const fn is_distributed(&self) -> bool {
         matches!(self, Self::Distributed { .. })
     }
 
     /// Returns whether this is backend-native memory.
+    #[must_use]
     pub const fn is_backend_native(&self) -> bool {
         matches!(self, Self::BackendNative { .. })
     }
@@ -375,6 +378,7 @@ pub enum MemoryLocationKind {
 
 impl MemoryLocationKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Host => "host",
@@ -418,6 +422,7 @@ pub enum AllocationClass {
 
 impl AllocationClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Temporary => "temporary",
@@ -429,11 +434,13 @@ impl AllocationClass {
     }
 
     /// Returns whether this allocation should count as state memory.
+    #[must_use]
     pub const fn is_state(self) -> bool {
         matches!(self, Self::State)
     }
 
     /// Returns whether this allocation is intended to be short-lived.
+    #[must_use]
     pub const fn is_temporary(self) -> bool {
         matches!(self, Self::Temporary)
     }
@@ -508,6 +515,10 @@ pub trait MemoryProvider: Send + Sync + 'static {
     ///
     /// The allocator has already performed policy/accounting checks before
     /// calling this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn allocate(&self, bytes: u64) -> Result<Box<dyn ProviderAllocation>, MemoryError>;
 
     /// Provider-level availability description.
@@ -533,6 +544,7 @@ pub enum ProviderAvailability {
 
 impl ProviderAvailability {
     /// Returns true if allocation may be attempted.
+    #[must_use]
     pub const fn is_available(self) -> bool {
         matches!(self, Self::Available | Self::Constrained)
     }
@@ -552,6 +564,7 @@ pub struct HostMemoryProvider;
 
 impl HostMemoryProvider {
     /// Creates a host-memory provider.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -588,7 +601,7 @@ impl ProviderAllocation for HostAllocation {
 }
 
 impl MemoryProvider for HostMemoryProvider {
-    fn provider_id(&self) -> &str {
+    fn provider_id(&self) -> &'static str {
         "zamani.host"
     }
 
@@ -597,20 +610,13 @@ impl MemoryProvider for HostMemoryProvider {
     }
 
     fn can_allocate(&self, bytes: u64) -> bool {
-        usize::try_from(bytes)
-            .map(|value| value <= isize::MAX as usize)
-            .unwrap_or(false)
+        usize::try_from(bytes).is_ok_and(|value| isize::try_from(value).is_ok())
     }
 
-    fn allocate(
-        &self,
-        bytes: u64,
-    ) -> Result<Box<dyn ProviderAllocation>, MemoryError> {
-        let length = usize::try_from(bytes).map_err(|_| {
-            MemoryError::AllocationFailed {
-                requested_bytes: bytes,
-                available_bytes: 0,
-            }
+    fn allocate(&self, bytes: u64) -> Result<Box<dyn ProviderAllocation>, MemoryError> {
+        let length = usize::try_from(bytes).map_err(|_| MemoryError::AllocationFailed {
+            requested_bytes: bytes,
+            available_bytes: 0,
         })?;
 
         // Rust's Vec allocation is safe. No raw pointer is exposed.
@@ -656,11 +662,8 @@ pub struct AllocationRequest {
 
 impl AllocationRequest {
     /// Creates an ordinary allocation request.
-    pub fn new(
-        bytes: ByteCount,
-        location: MemoryLocation,
-        class: AllocationClass,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(bytes: ByteCount, location: MemoryLocation, class: AllocationClass) -> Self {
         Self {
             bytes,
             location,
@@ -688,12 +691,14 @@ impl AllocationRequest {
     /// Adds a safe diagnostic label.
     ///
     /// The allocator does not interpret this string as a provider identifier.
+    #[must_use]
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
     /// Returns the requested bytes.
+    #[must_use]
     pub const fn byte_count(&self) -> u64 {
         self.bytes.get()
     }
@@ -757,24 +762,22 @@ pub struct AllocationAccounting {
 
 impl AllocationAccounting {
     /// Current total bytes across all tracked storage domains.
+    #[must_use]
     pub const fn total_bytes(&self) -> u64 {
         self.host_bytes
             .saturating_add(self.device_bytes)
             .saturating_add(self.distributed_bytes)
     }
 
-    fn reserve(
-        &mut self,
-        request: &AllocationRequest,
-    ) -> Result<(), MemoryError> {
+    fn reserve(&mut self, request: &AllocationRequest) -> Result<(), MemoryError> {
         let bytes = request.byte_count();
 
-        self.allocations = self
-            .allocations
-            .checked_add(1)
-            .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                operation: "allocation-count increment".to_owned(),
-            })?;
+        self.allocations =
+            self.allocations
+                .checked_add(1)
+                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                    operation: "allocation-count increment".to_owned(),
+                })?;
 
         match request.location {
             MemoryLocation::Host => {
@@ -790,8 +793,7 @@ impl AllocationAccounting {
                             .temporary_host_bytes
                             .checked_add(bytes)
                             .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                                operation: "temporary-host-byte accounting"
-                                    .to_owned(),
+                                operation: "temporary-host-byte accounting".to_owned(),
                             })?;
                     }
                     AllocationClass::Persistent
@@ -802,8 +804,7 @@ impl AllocationAccounting {
                             .persistent_host_bytes
                             .checked_add(bytes)
                             .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                                operation: "persistent-host-byte accounting"
-                                    .to_owned(),
+                                operation: "persistent-host-byte accounting".to_owned(),
                             })?;
                     }
                 }
@@ -816,16 +817,15 @@ impl AllocationAccounting {
                     }
                 })?;
 
-                self.pinned_host_bytes = self
-                    .pinned_host_bytes
-                    .checked_add(bytes)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                        operation: "pinned-host byte accounting".to_owned(),
+                self.pinned_host_bytes =
+                    self.pinned_host_bytes.checked_add(bytes).ok_or_else(|| {
+                        MemoryError::ArithmeticOverflow {
+                            operation: "pinned-host byte accounting".to_owned(),
+                        }
                     })?;
             }
 
-            MemoryLocation::Device { .. }
-            | MemoryLocation::Unified { .. } => {
+            MemoryLocation::Device { .. } | MemoryLocation::Unified { .. } => {
                 self.device_bytes = self.device_bytes.checked_add(bytes).ok_or_else(|| {
                     MemoryError::ArithmeticOverflow {
                         operation: "device-byte accounting".to_owned(),
@@ -843,11 +843,11 @@ impl AllocationAccounting {
             }
 
             MemoryLocation::Distributed { .. } => {
-                self.distributed_bytes = self
-                    .distributed_bytes
-                    .checked_add(bytes)
-                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                        operation: "distributed-byte accounting".to_owned(),
+                self.distributed_bytes =
+                    self.distributed_bytes.checked_add(bytes).ok_or_else(|| {
+                        MemoryError::ArithmeticOverflow {
+                            operation: "distributed-byte accounting".to_owned(),
+                        }
                     })?;
             }
 
@@ -860,12 +860,11 @@ impl AllocationAccounting {
         }
 
         if request.class.is_state() {
-            self.state_bytes = self
-                .state_bytes
-                .checked_add(bytes)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+            self.state_bytes = self.state_bytes.checked_add(bytes).ok_or_else(|| {
+                MemoryError::ArithmeticOverflow {
                     operation: "state-byte accounting".to_owned(),
-                })?;
+                }
+            })?;
 
             self.state_elements = self
                 .state_elements
@@ -880,18 +879,15 @@ impl AllocationAccounting {
         Ok(())
     }
 
-    fn release(
-        &mut self,
-        request: &AllocationRequest,
-    ) -> Result<(), MemoryError> {
+    fn release(&mut self, request: &AllocationRequest) -> Result<(), MemoryError> {
         let bytes = request.byte_count();
 
-        self.allocations = self
-            .allocations
-            .checked_sub(1)
-            .ok_or_else(|| MemoryError::InvariantViolation {
-                reason: "allocation accounting underflow".to_owned(),
-            })?;
+        self.allocations =
+            self.allocations
+                .checked_sub(1)
+                .ok_or_else(|| MemoryError::InvariantViolation {
+                    reason: "allocation accounting underflow".to_owned(),
+                })?;
 
         match request.location {
             MemoryLocation::Host => {
@@ -907,8 +903,7 @@ impl AllocationAccounting {
                             .temporary_host_bytes
                             .checked_sub(bytes)
                             .ok_or_else(|| MemoryError::InvariantViolation {
-                                reason: "temporary-host accounting underflow"
-                                    .to_owned(),
+                                reason: "temporary-host accounting underflow".to_owned(),
                             })?;
                     }
                     AllocationClass::Persistent
@@ -919,8 +914,7 @@ impl AllocationAccounting {
                             .persistent_host_bytes
                             .checked_sub(bytes)
                             .ok_or_else(|| MemoryError::InvariantViolation {
-                                reason: "persistent-host accounting underflow"
-                                    .to_owned(),
+                                reason: "persistent-host accounting underflow".to_owned(),
                             })?;
                     }
                 }
@@ -929,21 +923,19 @@ impl AllocationAccounting {
             MemoryLocation::PinnedHost => {
                 self.host_bytes = self.host_bytes.checked_sub(bytes).ok_or_else(|| {
                     MemoryError::InvariantViolation {
-                        reason: "pinned-host host-byte accounting underflow"
-                            .to_owned(),
+                        reason: "pinned-host host-byte accounting underflow".to_owned(),
                     }
                 })?;
 
-                self.pinned_host_bytes = self
-                    .pinned_host_bytes
-                    .checked_sub(bytes)
-                    .ok_or_else(|| MemoryError::InvariantViolation {
-                        reason: "pinned-host accounting underflow".to_owned(),
+                self.pinned_host_bytes =
+                    self.pinned_host_bytes.checked_sub(bytes).ok_or_else(|| {
+                        MemoryError::InvariantViolation {
+                            reason: "pinned-host accounting underflow".to_owned(),
+                        }
                     })?;
             }
 
-            MemoryLocation::Device { .. }
-            | MemoryLocation::Unified { .. } => {
+            MemoryLocation::Device { .. } | MemoryLocation::Unified { .. } => {
                 self.device_bytes = self.device_bytes.checked_sub(bytes).ok_or_else(|| {
                     MemoryError::InvariantViolation {
                         reason: "device-byte accounting underflow".to_owned(),
@@ -955,18 +947,17 @@ impl AllocationAccounting {
                         .temporary_device_bytes
                         .checked_sub(bytes)
                         .ok_or_else(|| MemoryError::InvariantViolation {
-                            reason: "temporary-device accounting underflow"
-                                .to_owned(),
+                            reason: "temporary-device accounting underflow".to_owned(),
                         })?;
                 }
             }
 
             MemoryLocation::Distributed { .. } => {
-                self.distributed_bytes = self
-                    .distributed_bytes
-                    .checked_sub(bytes)
-                    .ok_or_else(|| MemoryError::InvariantViolation {
-                        reason: "distributed-byte accounting underflow".to_owned(),
+                self.distributed_bytes =
+                    self.distributed_bytes.checked_sub(bytes).ok_or_else(|| {
+                        MemoryError::InvariantViolation {
+                            reason: "distributed-byte accounting underflow".to_owned(),
+                        }
                     })?;
             }
 
@@ -991,7 +982,7 @@ impl AllocationAccounting {
         Ok(())
     }
 
-    fn update_peaks(&mut self) {
+    const fn update_peaks(&mut self) {
         let total = self.total_bytes();
 
         if self.host_bytes > self.peak_host_bytes {
@@ -1033,7 +1024,7 @@ impl fmt::Debug for AllocationRecord {
             .field("memory_id", &self.memory_id)
             .field("request", &self.request)
             .field("provider_id", &self.provider_id)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -1079,22 +1070,27 @@ impl fmt::Debug for MemoryAllocation {
 
 impl MemoryAllocation {
     /// Returns the allocation identity.
+    #[must_use]
     pub fn id(&self) -> AllocationId {
         self.record
             .as_ref()
-            .map(|record| record.id)
-            .unwrap_or_else(|| AllocationId::new(0))
+            .map_or_else(|| AllocationId::new(0), |record| record.id)
     }
 
     /// Returns the memory-domain identity.
+    #[must_use]
     pub fn memory_id(&self) -> MemoryId {
         self.record
             .as_ref()
-            .map(|record| record.memory_id)
-            .unwrap_or_else(|| MemoryId::new(0))
+            .map_or_else(|| MemoryId::new(0), |record| record.memory_id)
     }
 
     /// Returns the allocation request.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn request(&self) -> &AllocationRequest {
         match self.record.as_ref() {
             Some(record) => &record.request,
@@ -1112,6 +1108,7 @@ impl MemoryAllocation {
     }
 
     /// Returns the provider identifier.
+    #[must_use]
     pub fn provider_id(&self) -> &str {
         match self.record.as_ref() {
             Some(record) => &record.provider_id,
@@ -1123,6 +1120,7 @@ impl MemoryAllocation {
     ///
     /// The provider allocation remains opaque and cannot expose raw addresses
     /// through this API.
+    #[must_use]
     pub fn provider_allocation(&self) -> Option<&dyn ProviderAllocation> {
         self.record
             .as_ref()
@@ -1130,15 +1128,16 @@ impl MemoryAllocation {
     }
 
     /// Returns the requested byte count.
+    #[must_use]
     pub fn byte_len(&self) -> u64 {
         self.record
             .as_ref()
-            .map(|record| record.request.byte_count())
-            .unwrap_or(0)
+            .map_or(0, |record| record.request.byte_count())
     }
 
     /// Returns whether the handle still owns an allocation.
-    pub fn is_live(&self) -> bool {
+    #[must_use]
+    pub const fn is_live(&self) -> bool {
         self.record.is_some()
     }
 
@@ -1177,18 +1176,14 @@ pub struct MemoryAllocator {
 
 impl fmt::Debug for MemoryAllocator {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let provider_count = self
-            .providers
-            .lock()
-            .map(|providers| providers.len())
-            .unwrap_or(0);
+        let provider_count = self.providers.lock().map_or(0, |providers| providers.len());
 
         formatter
             .debug_struct("MemoryAllocator")
             .field("memory_id", &self.inner.memory_id)
             .field("limits", &self.inner.limits)
             .field("provider_count", &provider_count)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -1196,20 +1191,17 @@ impl MemoryAllocator {
     /// Creates an allocator with the supplied memory limits and no providers.
     ///
     /// The host provider can be added with `with_host_provider()`.
-    pub fn new(
-        memory_id: MemoryId,
-        limits: MemoryLimits,
-    ) -> Result<Self, MemoryError> {
-        limits.validate().map_err(|error| MemoryError::InvalidArgument {
-            reason: error.to_string(),
-        })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
+    pub fn new(memory_id: MemoryId, limits: MemoryLimits) -> Result<Self, MemoryError> {
+        limits
+            .validate()
+            .map_err(|error| MemoryError::invalid_argument(error.to_string()))?;
 
-        if memory_id.get() == 0 {
-            return Err(MemoryError::InvalidIdentifier {
-                kind: "memory-id".to_owned(),
-                identifier: "0".to_owned(),
-                context: None,
-            });
+        if memory_id.value() == 0 {
+            return Err(MemoryError::invalid_identifier("memory-id `0`"));
         }
 
         Ok(Self {
@@ -1224,17 +1216,23 @@ impl MemoryAllocator {
     }
 
     /// Creates an allocator using the production memory policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn production(memory_id: MemoryId) -> Result<Self, MemoryError> {
         Self::new(memory_id, MemoryLimits::production())
     }
 
     /// Returns this allocator's memory-domain identity.
-    pub const fn memory_id(&self) -> MemoryId {
+    #[must_use]
+    pub fn memory_id(&self) -> MemoryId {
         self.inner.memory_id
     }
 
     /// Returns the immutable memory policy.
-    pub const fn limits(&self) -> MemoryLimits {
+    #[must_use]
+    pub fn limits(&self) -> MemoryLimits {
         self.inner.limits
     }
 
@@ -1243,24 +1241,28 @@ impl MemoryAllocator {
     /// Replacement is permitted only when no live allocation currently uses
     /// that location. This prevents a provider implementation from being
     /// replaced underneath a live allocation.
-    pub fn register_provider(
-        &self,
-        provider: Arc<dyn MemoryProvider>,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn register_provider(&self, provider: Arc<dyn MemoryProvider>) -> Result<(), MemoryError> {
         let location = provider.location();
 
         if provider.provider_id().is_empty() {
-            return Err(MemoryError::InvalidArgument {
-                reason: "memory provider identifier cannot be empty".to_owned(),
-            });
+            return Err(MemoryError::invalid_argument(
+                "memory provider identifier cannot be empty".to_owned(),
+            ));
         }
 
         if let MemoryLocation::BackendNative { provider: name } = &location {
             if name.is_empty() {
-                return Err(MemoryError::InvalidArgument {
-                    reason: "backend-native provider namespace cannot be empty"
-                        .to_owned(),
-                });
+                return Err(MemoryError::invalid_argument(
+                    "backend-native provider namespace cannot be empty".to_owned(),
+                ));
             }
         }
 
@@ -1290,31 +1292,49 @@ impl MemoryAllocator {
     }
 
     /// Registers the standard host provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `register_provider` fails.
     pub fn with_host_provider(self) -> Result<Self, MemoryError> {
         self.register_provider(Arc::new(HostMemoryProvider::new()))?;
         Ok(self)
     }
 
     /// Returns whether a provider exists for the requested location.
-    pub fn has_provider(
-        &self,
-        location: &MemoryLocation,
-    ) -> Result<bool, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
+    pub fn has_provider(&self, location: &MemoryLocation) -> Result<bool, MemoryError> {
         let providers = lock_state(&self.providers)?;
         Ok(providers.contains_key(location))
     }
 
     /// Returns the number of registered providers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn provider_count(&self) -> Result<usize, MemoryError> {
         let providers = lock_state(&self.providers)?;
         Ok(providers.len())
     }
 
     /// Allocates memory after checking all applicable resource limits.
-    pub fn allocate(
-        &self,
-        request: AllocationRequest,
-    ) -> Result<MemoryAllocation, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] in these cases: the underlying allocator rejected a fallible allocation request; or when `validate_request`, `lock_state`, `build_requirement` or `check_requirement` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn allocate(&self, request: AllocationRequest) -> Result<MemoryAllocation, MemoryError> {
         validate_request(&request)?;
 
         let provider = {
@@ -1349,27 +1369,26 @@ impl MemoryAllocator {
         state.reserve(&request)?;
         drop(state);
 
-        let provider_allocation =
-            match provider.allocate(request.byte_count()) {
-                Ok(allocation) => allocation,
-                Err(error) => {
-                    let mut rollback = lock_state(&self.inner.state)?;
+        let provider_allocation = match provider.allocate(request.byte_count()) {
+            Ok(allocation) => allocation,
+            Err(error) => {
+                let mut rollback = lock_state(&self.inner.state)?;
 
-                    let rollback_result = rollback.release(&request);
+                let rollback_result = rollback.release(&request);
 
-                    if let Err(rollback_error) = rollback_result {
-                        return Err(MemoryError::InvariantViolation {
-                            reason: format!(
-                                "provider allocation failed with `{error}`, \
+                if let Err(rollback_error) = rollback_result {
+                    return Err(MemoryError::InvariantViolation {
+                        reason: format!(
+                            "provider allocation failed with `{error}`, \
                                  and accounting rollback failed with \
                                  `{rollback_error}`"
-                            ),
-                        });
-                    }
-
-                    return Err(error);
+                        ),
+                    });
                 }
-            };
+
+                return Err(error);
+            }
+        };
 
         if provider_allocation.byte_len() != request.byte_count() {
             let actual = provider_allocation.byte_len();
@@ -1416,6 +1435,7 @@ impl MemoryAllocator {
             }
 
             return Err(MemoryError::BackendRejected {
+                backend: provider.provider_id().to_string(),
                 reason: format!(
                     "provider `{}` returned storage location `{actual_location}` \
                      instead of requested `{}`",
@@ -1456,19 +1476,23 @@ impl MemoryAllocator {
     ///
     /// This convenience method is intentionally limited to host memory.
     /// Device/QPU allocations must use an explicitly registered provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn allocate_host(
         &self,
         bytes: ByteCount,
         class: AllocationClass,
     ) -> Result<MemoryAllocation, MemoryError> {
-        self.allocate(AllocationRequest::new(
-            bytes,
-            MemoryLocation::Host,
-            class,
-        ))
+        self.allocate(AllocationRequest::new(bytes, MemoryLocation::Host, class))
     }
 
     /// Allocates quantum-state memory.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn allocate_state(
         &self,
         bytes: ByteCount,
@@ -1484,30 +1508,50 @@ impl MemoryAllocator {
     }
 
     /// Returns a snapshot of current allocation accounting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn accounting(&self) -> Result<AllocationAccounting, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(*state)
     }
 
     /// Returns the current number of live allocations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn allocation_count(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(state.allocations)
     }
 
     /// Returns current total tracked bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn allocated_bytes(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(state.total_bytes())
     }
 
     /// Returns the peak total tracked bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn peak_allocated_bytes(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(state.peak_total_bytes)
     }
 
     /// Returns the remaining host bytes under the configured hard host limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn remaining_host_bytes(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(self
@@ -1518,6 +1562,10 @@ impl MemoryAllocator {
     }
 
     /// Returns the remaining device bytes under the configured device limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn remaining_device_bytes(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(self
@@ -1529,6 +1577,10 @@ impl MemoryAllocator {
 
     /// Returns the remaining distributed bytes under the configured
     /// distributed-memory limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `lock_state` fails.
     pub fn remaining_distributed_bytes(&self) -> Result<u64, MemoryError> {
         let state = lock_state(&self.inner.state)?;
         Ok(self
@@ -1545,48 +1597,49 @@ impl MemoryAllocator {
 
 fn validate_request(request: &AllocationRequest) -> Result<(), MemoryError> {
     if request.bytes.get() == 0 {
-        return Err(MemoryError::InvalidArgument {
-            reason: "zero-byte allocations are not permitted".to_owned(),
-        });
+        return Err(MemoryError::invalid_argument(
+            "zero-byte allocations are not permitted".to_owned(),
+        ));
     }
 
     if request.location.is_backend_native() {
         if let MemoryLocation::BackendNative { provider } = &request.location {
             if provider.is_empty() {
-                return Err(MemoryError::InvalidArgument {
-                    reason: "backend-native provider namespace cannot be empty"
-                        .to_owned(),
-                });
+                return Err(MemoryError::invalid_argument(
+                    "backend-native provider namespace cannot be empty".to_owned(),
+                ));
             }
         }
     }
 
-    if request.class.is_state()
-        && request.state_elements == 0
-        && request.qubits != 0
-    {
-        return Err(MemoryError::InvalidArgument {
-            reason: "state allocations with a non-zero qubit count must also \
+    if request.class.is_state() && request.state_elements == 0 && request.qubits != 0 {
+        return Err(MemoryError::invalid_argument(
+            "state allocations with a non-zero qubit count must also \
                      declare state_elements"
                 .to_owned(),
-        });
+        ));
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn build_requirement(
     accounting: &AllocationAccounting,
     request: &AllocationRequest,
 ) -> Result<MemoryRequirement, MemoryError> {
     let bytes = request.byte_count();
 
-    let next_allocations = accounting
-        .allocations
-        .checked_add(1)
-        .ok_or_else(|| MemoryError::ArithmeticOverflow {
-            operation: "allocation-count requirement".to_owned(),
-        })?;
+    let next_allocations =
+        accounting
+            .allocations
+            .checked_add(1)
+            .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                operation: "allocation-count requirement".to_owned(),
+            })?;
 
     let next_state_elements = accounting
         .state_elements
@@ -1597,11 +1650,7 @@ fn build_requirement(
 
     let next_state_bytes = accounting
         .state_bytes
-        .checked_add(if request.class.is_state() {
-            bytes
-        } else {
-            0
-        })
+        .checked_add(if request.class.is_state() { bytes } else { 0 })
         .ok_or_else(|| MemoryError::ArithmeticOverflow {
             operation: "state-byte requirement".to_owned(),
         })?;
@@ -1614,48 +1663,41 @@ fn build_requirement(
 
     match request.location {
         MemoryLocation::Host => {
-            let host = accounting
-                .host_bytes
-                .checked_add(bytes)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+            let host = accounting.host_bytes.checked_add(bytes).ok_or_else(|| {
+                MemoryError::ArithmeticOverflow {
                     operation: "host-byte requirement".to_owned(),
-                })?;
+                }
+            })?;
 
             requirement = requirement.with_host_bytes(host);
 
-            match request.class {
-                AllocationClass::Temporary => {
-                    let temporary = accounting
-                        .temporary_host_bytes
-                        .checked_add(bytes)
-                        .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                            operation: "temporary-host requirement".to_owned(),
-                        })?;
+            if matches!(request.class, AllocationClass::Temporary) {
+                let temporary = accounting
+                    .temporary_host_bytes
+                    .checked_add(bytes)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                        operation: "temporary-host requirement".to_owned(),
+                    })?;
 
-                    requirement =
-                        requirement.with_temporary_host_bytes(temporary);
-                }
-                _ => {
-                    let persistent = accounting
-                        .persistent_host_bytes
-                        .checked_add(bytes)
-                        .ok_or_else(|| MemoryError::ArithmeticOverflow {
-                            operation: "persistent-host requirement".to_owned(),
-                        })?;
+                requirement = requirement.with_temporary_host_bytes(temporary);
+            } else {
+                let persistent = accounting
+                    .persistent_host_bytes
+                    .checked_add(bytes)
+                    .ok_or_else(|| MemoryError::ArithmeticOverflow {
+                        operation: "persistent-host requirement".to_owned(),
+                    })?;
 
-                    requirement =
-                        requirement.with_persistent_host_bytes(persistent);
-                }
+                requirement = requirement.with_persistent_host_bytes(persistent);
             }
         }
 
         MemoryLocation::PinnedHost => {
-            let host = accounting
-                .host_bytes
-                .checked_add(bytes)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+            let host = accounting.host_bytes.checked_add(bytes).ok_or_else(|| {
+                MemoryError::ArithmeticOverflow {
                     operation: "pinned-host requirement".to_owned(),
-                })?;
+                }
+            })?;
 
             let pinned = accounting
                 .pinned_host_bytes
@@ -1669,14 +1711,12 @@ fn build_requirement(
                 .with_pinned_host_bytes(pinned);
         }
 
-        MemoryLocation::Device { .. }
-        | MemoryLocation::Unified { .. } => {
-            let device = accounting
-                .device_bytes
-                .checked_add(bytes)
-                .ok_or_else(|| MemoryError::ArithmeticOverflow {
+        MemoryLocation::Device { .. } | MemoryLocation::Unified { .. } => {
+            let device = accounting.device_bytes.checked_add(bytes).ok_or_else(|| {
+                MemoryError::ArithmeticOverflow {
                     operation: "device-byte requirement".to_owned(),
-                })?;
+                }
+            })?;
 
             requirement = requirement.with_device_bytes(device);
 
@@ -1688,8 +1728,7 @@ fn build_requirement(
                         operation: "temporary-device requirement".to_owned(),
                     })?;
 
-                requirement =
-                    requirement.with_temporary_device_bytes(temporary);
+                requirement = requirement.with_temporary_device_bytes(temporary);
             }
         }
 
@@ -1730,9 +1769,7 @@ fn build_requirement(
     Ok(requirement)
 }
 
-fn limit_violation_to_error(
-    violation: MemoryLimitViolation,
-) -> MemoryError {
+fn limit_violation_to_error(violation: MemoryLimitViolation) -> MemoryError {
     MemoryError::MemoryLimitExceeded {
         limit: violation.kind().to_string(),
         requested_bytes: violation.requested(),
@@ -1740,9 +1777,7 @@ fn limit_violation_to_error(
     }
 }
 
-fn lock_state<T>(
-    mutex: &Mutex<T>,
-) -> Result<MutexGuard<'_, T>, MemoryError> {
+fn lock_state<T>(mutex: &Mutex<T>) -> Result<MutexGuard<'_, T>, MemoryError> {
     mutex.lock().map_err(|_| MemoryError::ConcurrencyConflict {
         reason: "memory allocator state lock is poisoned".to_owned(),
     })
@@ -1775,10 +1810,7 @@ mod tests {
         assert!(allocation.is_live());
         assert_eq!(allocation.byte_len(), 4096);
         assert_eq!(allocation.provider_id(), "zamani.host");
-        assert_eq!(
-            allocator.allocated_bytes().expect("accounting"),
-            4096
-        );
+        assert_eq!(allocator.allocated_bytes().expect("accounting"), 4096);
     }
 
     #[test]
@@ -1790,20 +1822,11 @@ mod tests {
                 .allocate_host(ByteCount::new(1024), AllocationClass::Temporary)
                 .expect("allocation should succeed");
 
-            assert_eq!(
-                allocator.allocated_bytes().expect("accounting"),
-                1024
-            );
+            assert_eq!(allocator.allocated_bytes().expect("accounting"), 1024);
         }
 
-        assert_eq!(
-            allocator.allocated_bytes().expect("accounting"),
-            0
-        );
-        assert_eq!(
-            allocator.allocation_count().expect("accounting"),
-            0
-        );
+        assert_eq!(allocator.allocated_bytes().expect("accounting"), 0);
+        assert_eq!(allocator.allocation_count().expect("accounting"), 0);
     }
 
     #[test]
@@ -1816,25 +1839,16 @@ mod tests {
 
         allocation.release();
 
-        assert_eq!(
-            allocator.allocated_bytes().expect("accounting"),
-            0
-        );
+        assert_eq!(allocator.allocated_bytes().expect("accounting"), 0);
     }
 
     #[test]
     fn zero_byte_allocations_are_rejected() {
         let allocator = allocator();
 
-        let result = allocator.allocate_host(
-            ByteCount::ZERO,
-            AllocationClass::Temporary,
-        );
+        let result = allocator.allocate_host(ByteCount::ZERO, AllocationClass::Temporary);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidArgument { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidArgument { .. })));
     }
 
     #[test]
@@ -1857,26 +1871,19 @@ mod tests {
     fn allocation_limit_is_checked_before_provider_allocation() {
         let limits = MemoryLimits::deny_all();
 
-        let allocator =
-            MemoryAllocator::new(MemoryId::new(FIRST_MEMORY_ID), limits)
-                .expect("deny-all limits must be valid")
-                .with_host_provider()
-                .expect("provider registration");
+        let allocator = MemoryAllocator::new(MemoryId::new(FIRST_MEMORY_ID), limits)
+            .expect("deny-all limits must be valid")
+            .with_host_provider()
+            .expect("provider registration");
 
-        let result = allocator.allocate_host(
-            ByteCount::new(1),
-            AllocationClass::Temporary,
-        );
+        let result = allocator.allocate_host(ByteCount::new(1), AllocationClass::Temporary);
 
         assert!(matches!(
             result,
             Err(MemoryError::MemoryLimitExceeded { .. })
         ));
 
-        assert_eq!(
-            allocator.allocated_bytes().expect("accounting"),
-            0
-        );
+        assert_eq!(allocator.allocated_bytes().expect("accounting"), 0);
     }
 
     #[test]
@@ -1884,12 +1891,7 @@ mod tests {
         let allocator = allocator();
 
         let allocation = allocator
-            .allocate_state(
-                ByteCount::new(16 * 1024),
-                MemoryLocation::Host,
-                10,
-                1024,
-            )
+            .allocate_state(ByteCount::new(16 * 1024), MemoryLocation::Host, 10, 1024)
             .expect("state allocation should succeed");
 
         let accounting = allocator.accounting().expect("accounting");
@@ -1913,7 +1915,7 @@ mod tests {
             .allocate_host(ByteCount::new(1), AllocationClass::Temporary)
             .expect("allocation should succeed");
 
-        assert_ne!(allocation.id().get(), 0);
+        assert_ne!(allocation.id().value(), 0);
     }
 
     #[test]
@@ -1936,20 +1938,11 @@ mod tests {
                 .allocate_host(ByteCount::new(2048), AllocationClass::Temporary)
                 .expect("allocation");
 
-            assert_eq!(
-                allocator.peak_allocated_bytes().expect("peak"),
-                2048
-            );
+            assert_eq!(allocator.peak_allocated_bytes().expect("peak"), 2048);
         }
 
-        assert_eq!(
-            allocator.allocated_bytes().expect("current"),
-            0
-        );
+        assert_eq!(allocator.allocated_bytes().expect("current"), 0);
 
-        assert_eq!(
-            allocator.peak_allocated_bytes().expect("peak"),
-            2048
-        );
+        assert_eq!(allocator.peak_allocated_bytes().expect("peak"), 2048);
     }
 }

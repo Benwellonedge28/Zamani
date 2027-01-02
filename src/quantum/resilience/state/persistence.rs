@@ -208,6 +208,10 @@ impl StateNamespace {
     /// Creates a namespace.
     ///
     /// The namespace must not be empty or contain control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: namespace was invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, PersistenceError> {
         let value = value.into();
 
@@ -265,13 +269,13 @@ pub struct StateKey {
 impl StateKey {
     /// Creates a state key.
     #[must_use]
-    pub fn new(namespace: StateNamespace, id: PersistenceId) -> Self {
+    pub const fn new(namespace: StateNamespace, id: PersistenceId) -> Self {
         Self { namespace, id }
     }
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &StateNamespace {
+    pub const fn namespace(&self) -> &StateNamespace {
         &self.namespace
     }
 
@@ -327,6 +331,10 @@ pub struct IntegrityAlgorithm(String);
 
 impl IntegrityAlgorithm {
     /// Creates an integrity algorithm identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: integrity metadata was invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, PersistenceError> {
         let value = value.into();
 
@@ -364,6 +372,10 @@ impl IntegrityMetadata {
     ///
     /// The digest is copied so the persisted representation remains owned by
     /// the state object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: integrity metadata was invalid.
     pub fn new(
         algorithm: IntegrityAlgorithm,
         digest: impl Into<Vec<u8>>,
@@ -381,7 +393,7 @@ impl IntegrityMetadata {
 
     /// Returns the digest algorithm.
     #[must_use]
-    pub fn algorithm(&self) -> &IntegrityAlgorithm {
+    pub const fn algorithm(&self) -> &IntegrityAlgorithm {
         &self.algorithm
     }
 
@@ -410,6 +422,10 @@ impl PersistedState {
     ///
     /// The revision supplied here is normally obtained from a prior read.
     /// The store assigns the next revision during a successful write.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: a persisted payload may not be empty.
     pub fn new(
         key: StateKey,
         revision: PersistenceRevision,
@@ -434,7 +450,7 @@ impl PersistedState {
 
     /// Returns the state key.
     #[must_use]
-    pub fn key(&self) -> &StateKey {
+    pub const fn key(&self) -> &StateKey {
         &self.key
     }
 
@@ -458,7 +474,7 @@ impl PersistedState {
 
     /// Returns optional integrity metadata.
     #[must_use]
-    pub fn integrity(&self) -> Option<&IntegrityMetadata> {
+    pub const fn integrity(&self) -> Option<&IntegrityMetadata> {
         self.integrity.as_ref()
     }
 
@@ -468,7 +484,7 @@ impl PersistedState {
         self.payload
     }
 
-    fn with_revision(mut self, revision: PersistenceRevision) -> Self {
+    const fn with_revision(mut self, revision: PersistenceRevision) -> Self {
         self.revision = revision;
         self
     }
@@ -485,7 +501,7 @@ pub struct PersistReceipt {
 impl PersistReceipt {
     /// Returns the persisted key.
     #[must_use]
-    pub fn key(&self) -> &StateKey {
+    pub const fn key(&self) -> &StateKey {
         &self.key
     }
 
@@ -523,7 +539,7 @@ impl StateMetadata {
 
     /// Returns the key.
     #[must_use]
-    pub fn key(&self) -> &StateKey {
+    pub const fn key(&self) -> &StateKey {
         &self.key
     }
 
@@ -616,9 +632,7 @@ impl fmt::Display for PersistenceError {
             Self::DeletionRejected(key) => {
                 write!(formatter, "deletion rejected for persisted state: {key}")
             }
-            Self::Synchronization => {
-                formatter.write_str("persistence synchronization failed")
-            }
+            Self::Synchronization => formatter.write_str("persistence synchronization failed"),
             Self::Unavailable(message) => {
                 write!(formatter, "persistence backend unavailable: {message}")
             }
@@ -657,6 +671,10 @@ impl fmt::Display for StateKey {
 /// logical operation. Partial state must never be observable through `load`.
 pub trait StatePersistence: Send + Sync {
     /// Loads one state object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when the input violates this function's preconditions.
     fn load(&self, key: &StateKey) -> Result<Option<PersistedState>, PersistenceError>;
 
     /// Stores a new or replacement state object.
@@ -668,6 +686,10 @@ pub trait StatePersistence: Send + Sync {
     /// - a non-zero revision means that exact revision must currently exist.
     ///
     /// A successful operation receives the next revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when the input violates this function's preconditions.
     fn store(&self, state: PersistedState) -> Result<PersistReceipt, PersistenceError>;
 
     /// Deletes a state object only if the caller still observes the supplied
@@ -675,6 +697,10 @@ pub trait StatePersistence: Send + Sync {
     ///
     /// Implementations may additionally require higher-level lifecycle checks
     /// before allowing deletion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when the input violates this function's preconditions.
     fn delete(
         &self,
         key: &StateKey,
@@ -685,10 +711,11 @@ pub trait StatePersistence: Send + Sync {
     ///
     /// Results must be deterministic. Implementations should avoid loading
     /// payloads for this operation.
-    fn list(
-        &self,
-        namespace: &StateNamespace,
-    ) -> Result<Vec<StateMetadata>, PersistenceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when the input violates this function's preconditions.
+    fn list(&self, namespace: &StateNamespace) -> Result<Vec<StateMetadata>, PersistenceError>;
 }
 
 /// Shared persistence handle used by resilience controllers and state owners.
@@ -721,6 +748,10 @@ impl InMemoryStatePersistence {
     }
 
     /// Returns the number of stored objects.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: internal synchronization failed; or when `read` fails.
     pub fn len(&self) -> Result<usize, PersistenceError> {
         let guard = self
             .objects
@@ -731,6 +762,10 @@ impl InMemoryStatePersistence {
     }
 
     /// Returns whether the store contains no objects.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when `len` fails.
     pub fn is_empty(&self) -> Result<bool, PersistenceError> {
         Ok(self.len()? == 0)
     }
@@ -740,6 +775,14 @@ impl InMemoryStatePersistence {
     /// This operation is intentionally named as a test/development primitive.
     /// Production controllers should not expose an equivalent destructive
     /// operation without explicit lifecycle authorization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: internal synchronization failed; or when `write` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn clear(&self) -> Result<(), PersistenceError> {
         let mut guard = self
             .objects
@@ -761,6 +804,10 @@ impl StatePersistence for InMemoryStatePersistence {
         Ok(guard.get(key).cloned())
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn store(&self, state: PersistedState) -> Result<PersistReceipt, PersistenceError> {
         let mut guard = self
             .objects
@@ -796,9 +843,8 @@ impl StatePersistence for InMemoryStatePersistence {
             }
         };
 
-        let previous_revision = current
-            .map(PersistedState::revision)
-            .unwrap_or(PersistenceRevision::INITIAL);
+        let previous_revision =
+            current.map_or(PersistenceRevision::INITIAL, PersistedState::revision);
 
         let key = state.key.clone();
 
@@ -811,6 +857,10 @@ impl StatePersistence for InMemoryStatePersistence {
         })
     }
 
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     fn delete(
         &self,
         key: &StateKey,
@@ -837,10 +887,7 @@ impl StatePersistence for InMemoryStatePersistence {
         Ok(())
     }
 
-    fn list(
-        &self,
-        namespace: &StateNamespace,
-    ) -> Result<Vec<StateMetadata>, PersistenceError> {
+    fn list(&self, namespace: &StateNamespace) -> Result<Vec<StateMetadata>, PersistenceError> {
         let guard = self
             .objects
             .read()
@@ -869,7 +916,7 @@ pub struct StateTransaction {
 impl StateTransaction {
     /// Starts a transaction from an existing state object.
     #[must_use]
-    pub fn from_existing(state: PersistedState) -> Self {
+    pub const fn from_existing(state: PersistedState) -> Self {
         Self {
             original: state,
             replacement: None,
@@ -878,12 +925,16 @@ impl StateTransaction {
 
     /// Returns the original state.
     #[must_use]
-    pub fn original(&self) -> &PersistedState {
+    pub const fn original(&self) -> &PersistedState {
         &self.original
     }
 
     /// Stages a replacement payload using the original revision as the
     /// optimistic-concurrency expectation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] when the replacement is rejected.
     pub fn replace(
         &mut self,
         schema: SchemaVersion,
@@ -904,11 +955,15 @@ impl StateTransaction {
 
     /// Returns whether a replacement has been staged.
     #[must_use]
-    pub fn is_dirty(&self) -> bool {
+    pub const fn is_dirty(&self) -> bool {
         self.replacement.is_some()
     }
 
     /// Commits the staged replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PersistenceError`] in these cases: storage backend rejected an operation.
     pub fn commit(
         self,
         persistence: &dyn StatePersistence,
@@ -925,6 +980,10 @@ impl StateTransaction {
 ///
 /// This helper keeps the common read-modify-write pattern explicit and avoids
 /// silently converting concurrent modifications into last-writer-wins writes.
+///
+/// # Errors
+///
+/// Returns a [`PersistenceError`] in these cases: requested state object does not exist; or when `load` fails.
 pub fn begin_transaction(
     persistence: &dyn StatePersistence,
     key: &StateKey,
@@ -940,6 +999,10 @@ pub fn begin_transaction(
 ///
 /// The object must not already exist. This function makes the creation
 /// expectation explicit instead of using an unconditional overwrite.
+///
+/// # Errors
+///
+/// Returns a [`PersistenceError`] when the arguments are invalid.
 pub fn create(
     persistence: &dyn StatePersistence,
     key: StateKey,
@@ -963,6 +1026,10 @@ pub fn create(
 /// This is the preferred operation for state/machine.rs,
 /// state/execution.rs, state/logical.rs, state/physical.rs and
 /// state/recovery.rs after they have serialized a new snapshot.
+///
+/// # Errors
+///
+/// Returns a [`PersistenceError`] when the replacement is rejected.
 pub fn replace(
     persistence: &dyn StatePersistence,
     current: &PersistedState,
@@ -984,6 +1051,10 @@ pub fn replace(
 /// Deletes an object only when the caller has the current revision.
 ///
 /// This function deliberately does not provide a force-delete operation.
+///
+/// # Errors
+///
+/// Returns a [`PersistenceError`] when the input violates this function's preconditions.
 pub fn delete(
     persistence: &dyn StatePersistence,
     current: &PersistedState,
@@ -1099,14 +1170,8 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        let receipt = replace(
-            &store,
-            &current,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("replacement succeeds");
+        let receipt = replace(&store, &current, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("replacement succeeds");
 
         assert_eq!(receipt.revision(), PersistenceRevision::from_u64(2));
 
@@ -1138,22 +1203,10 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("first replacement succeeds");
+        replace(&store, &stale, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("first replacement succeeds");
 
-        let result = replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 2),
-            payload(3),
-            None,
-        );
+        let result = replace(&store, &stale, SchemaVersion::new(1, 2), payload(3), None);
 
         assert!(matches!(
             result,
@@ -1179,8 +1232,7 @@ mod tests {
         )
         .expect("creation succeeds");
 
-        let mut transaction =
-            begin_transaction(&store, &object_key).expect("transaction begins");
+        let mut transaction = begin_transaction(&store, &object_key).expect("transaction begins");
 
         assert!(!transaction.is_dirty());
 
@@ -1216,12 +1268,7 @@ mod tests {
 
         delete(&store, &current).expect("delete succeeds");
 
-        assert!(
-            store
-                .load(&object_key)
-                .expect("load succeeds")
-                .is_none()
-        );
+        assert!(store.load(&object_key).expect("load succeeds").is_none());
     }
 
     #[test]
@@ -1243,14 +1290,8 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &stale,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("replacement succeeds");
+        replace(&store, &stale, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("replacement succeeds");
 
         let result = delete(&store, &stale);
 
@@ -1263,40 +1304,19 @@ mod tests {
 
         let first = StateKey::new(namespace(), PersistenceId::from_u128(1));
         let second = StateKey::new(namespace(), PersistenceId::from_u128(2));
-        let other_namespace =
-            StateNamespace::new("other.state").expect("valid namespace");
+        let other_namespace = StateNamespace::new("other.state").expect("valid namespace");
         let third = StateKey::new(other_namespace, PersistenceId::from_u128(3));
 
-        create(
-            &store,
-            second.clone(),
-            SchemaVersion::new(1, 0),
-            payload(2),
-            None,
-        )
-        .expect("creation succeeds");
+        create(&store, second, SchemaVersion::new(1, 0), payload(2), None)
+            .expect("creation succeeds");
 
-        create(
-            &store,
-            first.clone(),
-            SchemaVersion::new(1, 0),
-            payload(1),
-            None,
-        )
-        .expect("creation succeeds");
+        create(&store, first, SchemaVersion::new(1, 0), payload(1), None)
+            .expect("creation succeeds");
 
-        create(
-            &store,
-            third,
-            SchemaVersion::new(1, 0),
-            payload(3),
-            None,
-        )
-        .expect("creation succeeds");
+        create(&store, third, SchemaVersion::new(1, 0), payload(3), None)
+            .expect("creation succeeds");
 
-        let entries = store
-            .list(&namespace())
-            .expect("listing succeeds");
+        let entries = store.list(&namespace()).expect("listing succeeds");
 
         assert_eq!(entries.len(), 2);
         assert_eq!(entries[0].key().id(), PersistenceId::from_u128(1));
@@ -1320,8 +1340,7 @@ mod tests {
 
     #[test]
     fn integrity_metadata_requires_a_digest() {
-        let algorithm =
-            IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
+        let algorithm = IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
 
         let result = IntegrityMetadata::new(algorithm, Vec::<u8>::new());
 
@@ -1334,11 +1353,9 @@ mod tests {
     #[test]
     fn integrity_metadata_is_preserved() {
         let store = InMemoryStatePersistence::new();
-        let algorithm =
-            IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
+        let algorithm = IntegrityAlgorithm::new("test-digest").expect("valid algorithm");
 
-        let integrity =
-            IntegrityMetadata::new(algorithm, vec![1, 2, 3]).expect("valid integrity");
+        let integrity = IntegrityMetadata::new(algorithm, vec![1, 2, 3]).expect("valid integrity");
 
         let object_key = key(1);
 
@@ -1384,22 +1401,10 @@ mod tests {
             .expect("load succeeds")
             .expect("object exists");
 
-        replace(
-            &store,
-            &first,
-            SchemaVersion::new(1, 1),
-            payload(2),
-            None,
-        )
-        .expect("first writer succeeds");
+        replace(&store, &first, SchemaVersion::new(1, 1), payload(2), None)
+            .expect("first writer succeeds");
 
-        let result = replace(
-            &store,
-            &second,
-            SchemaVersion::new(1, 2),
-            payload(3),
-            None,
-        );
+        let result = replace(&store, &second, SchemaVersion::new(1, 2), payload(3), None);
 
         assert!(matches!(result, Err(PersistenceError::Conflict { .. })));
     }
@@ -1408,9 +1413,6 @@ mod tests {
     fn persistence_id_display_is_fixed_width_hex() {
         let id = PersistenceId::from_u128(0xab);
 
-        assert_eq!(
-            id.to_string(),
-            "000000000000000000000000000000ab"
-        );
+        assert_eq!(id.to_string(), "000000000000000000000000000000ab");
     }
 }

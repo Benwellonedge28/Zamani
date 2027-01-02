@@ -880,7 +880,7 @@ fn expectation_rejects_out_of_range_qubit() {
 // =============================================================================
 
 #[test]
-fn_raw_shots_are_normalized_into_a_histogram() {
+fn raw_shots_are_normalized_into_a_histogram() {
     let request =
         MeasurementRequest::new(vec![q(0)], nz(10))
             .expect("valid request");
@@ -906,7 +906,7 @@ fn_raw_shots_are_normalized_into_a_histogram() {
 // =============================================================================
 
 #[test]
-fn_z_basis_requires_z_capability() {
+fn z_basis_requires_z_capability() {
     let request =
         MeasurementRequest::new(vec![q(0)], nz(1))
             .expect("valid request");
@@ -925,7 +925,7 @@ fn_z_basis_requires_z_capability() {
 }
 
 #[test]
-fn_x_basis_requires_x_capability() {
+fn x_basis_requires_x_capability() {
     let mut request =
         MeasurementRequest::new(vec![q(0)], nz(1))
             .expect("valid request");
@@ -948,7 +948,7 @@ fn_x_basis_requires_x_capability() {
 }
 
 #[test]
-fn_y_basis_requires_y_capability() {
+fn y_basis_requires_y_capability() {
     let mut request =
         MeasurementRequest::new(vec![q(0)], nz(1))
             .expect("valid request");
@@ -971,7 +971,7 @@ fn_y_basis_requires_y_capability() {
 }
 
 #[test]
-fn_arbitrary_projective_measurement_requires_explicit_capability() {
+fn arbitrary_projective_measurement_requires_explicit_capability() {
     let mut request =
         MeasurementRequest::new(vec![q(0)], nz(1))
             .expect("valid request");
@@ -997,7 +997,7 @@ fn_arbitrary_projective_measurement_requires_explicit_capability() {
 }
 
 #[test]
-fn_provider_defined_measurement_requires_provider_defined_capability() {
+fn provider_defined_measurement_requires_provider_defined_capability() {
     let mut request =
         MeasurementRequest::new(vec![q(0)], nz(1))
             .expect("valid request");

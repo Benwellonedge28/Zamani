@@ -808,6 +808,17 @@
  * This is the public rule consumed by policy.g4.
  */
 
+parser grammar ProvenancePolicy;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import
+    QualifiedNames,
+    Expressions
+;
+
 provenancePolicySpec
     : LBRACE
       provenancePolicyBody
@@ -1846,16 +1857,7 @@ provenancePolicyValueList
  * ============================================================================
  */
  
-parser grammar ProvenancePolicy;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import
-    QualifiedNames,
-    Expressions
-;
 
 
 /*

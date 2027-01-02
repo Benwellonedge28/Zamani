@@ -911,7 +911,7 @@ import
     Blocks,
     Modifiers,
     Visibility,
-    Generics
+    Generic
     ;
 
 

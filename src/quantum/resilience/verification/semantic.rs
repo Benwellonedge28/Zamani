@@ -7,16 +7,20 @@
 //!
 //! Its responsibility is to answer one question:
 //!
-//!     Did adaptation/recovery change WHAT the Zamani program means?
+//! ```text
+//! Did adaptation/recovery change WHAT the Zamani program means?
+//! ```
 //!
 //! It deliberately does not answer:
 //!
-//!     Which physical qubits were used?
-//!     When was an operation executed?
-//!     Which route was selected?
-//!     Which provider executed the program?
-//!     Which pulse implementation was selected?
-//!     Which QEC decoder was used?
+//! ```text
+//! Which physical qubits were used?
+//! When was an operation executed?
+//! Which route was selected?
+//! Which provider executed the program?
+//! Which pulse implementation was selected?
+//! Which QEC decoder was used?
+//! ```
 //!
 //! Those concerns belong to their owning subsystems.
 //!
@@ -24,15 +28,21 @@
 //!
 //! The authoritative quantum IR remains:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! Logical qubit identity is always:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Operation identity is always the canonical:
 //!
-//!     crate::quantum::ir::core::identity::OperationId
+//! ```text
+//! crate::quantum::ir::core::identity::OperationId
+//! ```
 //!
 //! This module does not define replacement quantum IR types.
 //!
@@ -56,7 +66,9 @@
 //! For N operations, Q quantum references, C classical references, P
 //! parameters, and D dependency references, comparison is approximately:
 //!
-//!     O(N + Q + C + P + D)
+//! ```text
+//! O(N + Q + C + P + D)
+//! ```
 //!
 //! plus the cost of caller-provided containers.
 //!
@@ -66,11 +78,15 @@
 //!
 //! A valid adaptation may transform:
 //!
-//!     logical q0 -> physical q17
+//! ```text
+//! logical q0 -> physical q17
+//! ```
 //!
 //! without changing:
 //!
-//!     X(q0)
+//! ```text
+//! X(q0)
+//! ```
 //!
 //! Therefore physical qubit IDs must never be inserted into the semantic
 //! fingerprint merely because routing changed.
@@ -82,9 +98,11 @@
 //!
 //! Example:
 //!
-//!     measure(q0) -> c0
-//!     if c0 == 1:
-//!         X(q1)
+//! ```text
+//! measure(q0) -> c0
+//! if c0 == 1:
+//!     X(q1)
+//! ```
 //!
 //! The verifier checks preservation of the condition, but does not implement
 //! classical control itself.
@@ -133,23 +151,25 @@
 //!
 //! The intended flow is:
 //!
-//!     canonical IR
-//!         |
-//!         v
-//!     semantic adapter
-//!         |
-//!         +----------------------+
-//!         |                      |
-//!         v                      v
-//!     source view            adapted view
-//!         |                      |
-//!         +----------+-----------+
-//!                    |
-//!                    v
-//!             SemanticVerifier
-//!                    |
-//!                    v
-//!              verification
+//! ```text
+//! canonical IR
+//!     |
+//!     v
+//! semantic adapter
+//!     |
+//!     +----------------------+
+//!     |                      |
+//!     v                      v
+//! source view            adapted view
+//!     |                      |
+//!     +----------+-----------+
+//!                |
+//!                v
+//!         SemanticVerifier
+//!                |
+//!                v
+//!          verification
+//! ```
 //!
 //! `routing`, `scheduling`, `hardware`, `QEC`, `optimization`, and runtime
 //! implementations can evolve independently as long as their adapters
@@ -393,6 +413,10 @@ pub struct SemanticOperation {
 impl SemanticOperation {
     /// Creates a semantic operation fingerprint.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         operation_id: OperationId,
         kind: impl Into<String>,
@@ -431,7 +455,7 @@ impl SemanticOperation {
 
     /// Returns the canonical operation identity.
     #[must_use]
-    pub fn operation_id(&self) -> OperationId {
+    pub const fn operation_id(&self) -> OperationId {
         self.operation_id
     }
 
@@ -461,7 +485,7 @@ impl SemanticOperation {
 
     /// Returns the dynamic control condition.
     #[must_use]
-    pub fn condition(&self) -> Option<&SemanticCondition> {
+    pub const fn condition(&self) -> Option<&SemanticCondition> {
         self.condition.as_ref()
     }
 
@@ -497,7 +521,7 @@ pub struct SemanticProgram {
 impl SemanticProgram {
     /// Creates a semantic program view.
     #[must_use]
-    pub fn new(operations: Vec<SemanticOperation>) -> Self {
+    pub const fn new(operations: Vec<SemanticOperation>) -> Self {
         Self { operations }
     }
 
@@ -515,13 +539,13 @@ impl SemanticProgram {
 
     /// Returns the operation count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether there are no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -534,25 +558,16 @@ impl SemanticProgram {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SemanticViolation {
     /// Source and adapted operation counts differ.
-    OperationCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    OperationCountMismatch { expected: usize, actual: usize },
 
     /// An operation identity occurs more than once.
-    DuplicateOperationId {
-        operation_id: OperationId,
-    },
+    DuplicateOperationId { operation_id: OperationId },
 
     /// A source operation does not exist in the adapted program.
-    MissingOperation {
-        operation_id: OperationId,
-    },
+    MissingOperation { operation_id: OperationId },
 
     /// An adapted operation does not exist in the source program.
-    UnexpectedOperation {
-        operation_id: OperationId,
-    },
+    UnexpectedOperation { operation_id: OperationId },
 
     /// Operation kind changed.
     KindMismatch {
@@ -618,9 +633,7 @@ pub enum SemanticViolation {
     },
 
     /// The configured diagnostic capacity was reached.
-    DiagnosticLimitReached {
-        limit: usize,
-    },
+    DiagnosticLimitReached { limit: usize },
 }
 
 impl fmt::Display for SemanticViolation {
@@ -699,7 +712,7 @@ pub struct SemanticVerificationReport {
 }
 
 impl SemanticVerificationReport {
-    fn new(compared_operations: usize) -> Self {
+    const fn new(compared_operations: usize) -> Self {
         Self {
             valid: true,
             compared_operations,
@@ -710,13 +723,13 @@ impl SemanticVerificationReport {
 
     /// Returns whether semantic equivalence was established.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.valid
     }
 
     /// Returns the number of source operations considered.
     #[must_use]
-    pub fn compared_operations(&self) -> usize {
+    pub const fn compared_operations(&self) -> usize {
         self.compared_operations
     }
 
@@ -728,7 +741,7 @@ impl SemanticVerificationReport {
 
     /// Returns whether diagnostic collection was truncated.
     #[must_use]
-    pub fn diagnostics_truncated(&self) -> bool {
+    pub const fn diagnostics_truncated(&self) -> bool {
         self.diagnostics_truncated
     }
 
@@ -774,16 +787,16 @@ impl SemanticVerifier {
     ) -> SemanticVerificationReport {
         let mut report = SemanticVerificationReport::new(expected.len());
 
-        if expected.len() != actual.len() {
-            if !self.push(
+        if expected.len() != actual.len()
+            && !self.push(
                 &mut report,
                 SemanticViolation::OperationCountMismatch {
                     expected: expected.len(),
                     actual: actual.len(),
                 },
-            ) {
-                return report;
-            }
+            )
+        {
+            return report;
         }
 
         if self.config.require_operation_identity {
@@ -805,14 +818,12 @@ impl SemanticVerifier {
         actual: &SemanticProgram,
         report: &mut SemanticVerificationReport,
     ) {
-        let Some(expected_index) =
-            Self::build_index(expected, self.config.max_diagnostics, report)
+        let Some(expected_index) = Self::build_index(expected, self.config.max_diagnostics, report)
         else {
             return;
         };
 
-        let Some(actual_index) =
-            Self::build_index(actual, self.config.max_diagnostics, report)
+        let Some(actual_index) = Self::build_index(actual, self.config.max_diagnostics, report)
         else {
             return;
         };
@@ -820,11 +831,7 @@ impl SemanticVerifier {
         for (operation_id, expected_operation) in &expected_index {
             match actual_index.get(operation_id) {
                 Some(actual_operation) => {
-                    self.compare_operation(
-                        expected_operation,
-                        actual_operation,
-                        report,
-                    );
+                    self.compare_operation(expected_operation, actual_operation, report);
 
                     if self.should_stop(report) {
                         return;
@@ -909,6 +916,10 @@ impl SemanticVerifier {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn compare_operation(
         &self,
         expected: &SemanticOperation,
@@ -1013,17 +1024,17 @@ impl SemanticVerifier {
             expected_dependencies.sort();
             actual_dependencies.sort();
 
-            if expected_dependencies != actual_dependencies
-                && !self.push(
+            if expected_dependencies != actual_dependencies {
+                // This is the last check, so whether the report is full no
+                // longer changes what happens next.
+                self.push(
                     report,
                     SemanticViolation::DependencyMismatch {
                         operation_id: expected.operation_id,
                         expected: expected.dependencies.clone(),
                         actual: actual.dependencies.clone(),
                     },
-                )
-            {
-                return;
+                );
             }
         }
     }
@@ -1049,9 +1060,7 @@ impl SemanticVerifier {
                     _ => {
                         report
                             .diagnostics
-                            .push(SemanticViolation::DuplicateOperationId {
-                                operation_id,
-                            });
+                            .push(SemanticViolation::DuplicateOperationId { operation_id });
                     }
                 }
             }
@@ -1060,11 +1069,7 @@ impl SemanticVerifier {
         Some(index)
     }
 
-    fn push(
-        &self,
-        report: &mut SemanticVerificationReport,
-        violation: SemanticViolation,
-    ) -> bool {
+    fn push(&self, report: &mut SemanticVerificationReport, violation: SemanticViolation) -> bool {
         report.valid = false;
 
         if self.config.fail_fast {
@@ -1084,7 +1089,7 @@ impl SemanticVerifier {
         }
     }
 
-    fn should_stop(&self, report: &SemanticVerificationReport) -> bool {
+    const fn should_stop(&self, report: &SemanticVerificationReport) -> bool {
         self.config.fail_fast || report.diagnostics_truncated
     }
 }
@@ -1126,19 +1131,11 @@ pub fn verify_semantics_with_config(
 mod tests {
     use super::*;
 
-    fn operation(
-        id: usize,
-        kind: &str,
-        qubits: &[usize],
-    ) -> SemanticOperation {
+    fn operation(id: u64, kind: &str, qubits: &[usize]) -> SemanticOperation {
         SemanticOperation::new(
             OperationId::new(id),
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             Vec::new(),
             None,
@@ -1150,8 +1147,7 @@ mod tests {
 
     #[test]
     fn empty_programs_are_equal() {
-        let report =
-            verify_semantics(&SemanticProgram::empty(), &SemanticProgram::empty());
+        let report = verify_semantics(&SemanticProgram::empty(), &SemanticProgram::empty());
 
         assert!(report.is_valid());
         assert!(report.diagnostics().is_empty());
@@ -1159,66 +1155,49 @@ mod tests {
 
     #[test]
     fn identical_programs_are_equal() {
-        let expected =
-            SemanticProgram::new(vec![operation(0, "x", &[0])]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
-        let actual =
-            SemanticProgram::new(vec![operation(0, "x", &[0])]);
+        let actual = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
         assert!(verify_semantics(&expected, &actual).is_valid());
     }
 
     #[test]
     fn logical_qubit_changes_are_rejected() {
-        let expected =
-            SemanticProgram::new(vec![operation(0, "x", &[0])]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
-        let actual =
-            SemanticProgram::new(vec![operation(0, "x", &[1])]);
+        let actual = SemanticProgram::new(vec![operation(0, "x", &[1])]);
 
         let report = verify_semantics(&expected, &actual);
 
         assert!(!report.is_valid());
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::QubitOperandsMismatch { .. }
-            )
+            matches!(diagnostic, SemanticViolation::QubitOperandsMismatch { .. })
         }));
     }
 
     #[test]
     fn operation_kind_changes_are_rejected() {
-        let expected =
-            SemanticProgram::new(vec![operation(0, "x", &[0])]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
-        let actual =
-            SemanticProgram::new(vec![operation(0, "h", &[0])]);
+        let actual = SemanticProgram::new(vec![operation(0, "h", &[0])]);
 
         let report = verify_semantics(&expected, &actual);
 
         assert!(!report.is_valid());
 
-        assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::KindMismatch { .. }
-            )
-        }));
+        assert!(report
+            .diagnostics()
+            .iter()
+            .any(|diagnostic| { matches!(diagnostic, SemanticViolation::KindMismatch { .. }) }));
     }
 
     #[test]
     fn independent_operations_may_be_reordered() {
-        let expected = SemanticProgram::new(vec![
-            operation(0, "x", &[0]),
-            operation(1, "h", &[1]),
-        ]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0]), operation(1, "h", &[1])]);
 
-        let actual = SemanticProgram::new(vec![
-            operation(1, "h", &[1]),
-            operation(0, "x", &[0]),
-        ]);
+        let actual = SemanticProgram::new(vec![operation(1, "h", &[1]), operation(0, "x", &[0])]);
 
         let report = verify_semantics(&expected, &actual);
 
@@ -1227,166 +1206,132 @@ mod tests {
 
     #[test]
     fn sequence_order_can_be_required() {
-        let expected = SemanticProgram::new(vec![
-            operation(0, "x", &[0]),
-            operation(1, "h", &[1]),
-        ]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0]), operation(1, "h", &[1])]);
 
-        let actual = SemanticProgram::new(vec![
-            operation(1, "h", &[1]),
-            operation(0, "x", &[0]),
-        ]);
+        let actual = SemanticProgram::new(vec![operation(1, "h", &[1]), operation(0, "x", &[0])]);
 
         let config = SemanticVerificationConfig {
             require_sequence_order: true,
             ..SemanticVerificationConfig::default()
         };
 
-        let report =
-            verify_semantics_with_config(&expected, &actual, config);
+        let report = verify_semantics_with_config(&expected, &actual, config);
 
         assert!(!report.is_valid());
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::SequenceOrderMismatch { .. }
-            )
+            matches!(diagnostic, SemanticViolation::SequenceOrderMismatch { .. })
         }));
     }
 
     #[test]
     fn duplicate_operation_ids_are_rejected() {
-        let program = SemanticProgram::new(vec![
-            operation(0, "x", &[0]),
-            operation(0, "h", &[0]),
-        ]);
+        let program = SemanticProgram::new(vec![operation(0, "x", &[0]), operation(0, "h", &[0])]);
 
         let report = verify_semantics(&program, &program);
 
         assert!(!report.is_valid());
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::DuplicateOperationId { .. }
-            )
+            matches!(diagnostic, SemanticViolation::DuplicateOperationId { .. })
         }));
     }
 
     #[test]
     fn parameter_changes_are_rejected() {
-        let expected = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "rx",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                Vec::new(),
-                None,
-                vec![SemanticParameter::real("0.5")],
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let expected = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "rx",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            Vec::new(),
+            None,
+            vec![SemanticParameter::real("0.5")],
+            Vec::new(),
+            Vec::new(),
+        )]);
 
-        let actual = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "rx",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                Vec::new(),
-                None,
-                vec![SemanticParameter::real("0.6")],
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let actual = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "rx",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            Vec::new(),
+            None,
+            vec![SemanticParameter::real("0.6")],
+            Vec::new(),
+            Vec::new(),
+        )]);
 
         let report = verify_semantics(&expected, &actual);
 
         assert!(!report.is_valid());
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::ParameterMismatch { .. }
-            )
+            matches!(diagnostic, SemanticViolation::ParameterMismatch { .. })
         }));
     }
 
     #[test]
     fn conditions_are_semantic() {
-        let expected = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "x",
-                vec![QubitId::new(0)],
-                vec![ClassicalValueId::new("c0")],
-                Vec::new(),
-                Some(SemanticCondition::new("c0 == 1")),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let expected = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "x",
+            vec![QubitId::new(0)],
+            vec![ClassicalValueId::new("c0")],
+            Vec::new(),
+            Some(SemanticCondition::new("c0 == 1")),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )]);
 
-        let actual = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "x",
-                vec![QubitId::new(0)],
-                vec![ClassicalValueId::new("c0")],
-                Vec::new(),
-                Some(SemanticCondition::new("c0 == 0")),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let actual = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "x",
+            vec![QubitId::new(0)],
+            vec![ClassicalValueId::new("c0")],
+            Vec::new(),
+            Some(SemanticCondition::new("c0 == 0")),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )]);
 
         let report = verify_semantics(&expected, &actual);
 
         assert!(!report.is_valid());
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            matches!(
-                diagnostic,
-                SemanticViolation::ConditionMismatch { .. }
-            )
+            matches!(diagnostic, SemanticViolation::ConditionMismatch { .. })
         }));
     }
 
     #[test]
     fn classical_outputs_are_semantic() {
-        let expected = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "measure",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                vec![ClassicalValueId::new("c0")],
-                None,
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let expected = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "measure",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            vec![ClassicalValueId::new("c0")],
+            None,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )]);
 
-        let actual = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(0),
-                "measure",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                vec![ClassicalValueId::new("c1")],
-                None,
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-            ),
-        ]);
+        let actual = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(0),
+            "measure",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            vec![ClassicalValueId::new("c1")],
+            None,
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+        )]);
 
         let report = verify_semantics(&expected, &actual);
 
@@ -1402,33 +1347,29 @@ mod tests {
 
     #[test]
     fn dependencies_are_semantic_but_order_is_not() {
-        let expected = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(1),
-                "x",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                Vec::new(),
-                None,
-                Vec::new(),
-                Vec::new(),
-                vec![OperationId::new(0), OperationId::new(2)],
-            ),
-        ]);
+        let expected = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(1),
+            "x",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            Vec::new(),
+            None,
+            Vec::new(),
+            Vec::new(),
+            vec![OperationId::new(0), OperationId::new(2)],
+        )]);
 
-        let actual = SemanticProgram::new(vec![
-            SemanticOperation::new(
-                OperationId::new(1),
-                "x",
-                vec![QubitId::new(0)],
-                Vec::new(),
-                Vec::new(),
-                None,
-                Vec::new(),
-                Vec::new(),
-                vec![OperationId::new(2), OperationId::new(0)],
-            ),
-        ]);
+        let actual = SemanticProgram::new(vec![SemanticOperation::new(
+            OperationId::new(1),
+            "x",
+            vec![QubitId::new(0)],
+            Vec::new(),
+            Vec::new(),
+            None,
+            Vec::new(),
+            Vec::new(),
+            vec![OperationId::new(2), OperationId::new(0)],
+        )]);
 
         let report = verify_semantics(&expected, &actual);
 
@@ -1437,21 +1378,16 @@ mod tests {
 
     #[test]
     fn fail_fast_limits_diagnostics() {
-        let expected = SemanticProgram::new(vec![
-            operation(0, "x", &[0]),
-        ]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
-        let actual = SemanticProgram::new(vec![
-            operation(0, "h", &[1]),
-        ]);
+        let actual = SemanticProgram::new(vec![operation(0, "h", &[1])]);
 
         let config = SemanticVerificationConfig {
             fail_fast: true,
             ..SemanticVerificationConfig::default()
         };
 
-        let report =
-            verify_semantics_with_config(&expected, &actual, config);
+        let report = verify_semantics_with_config(&expected, &actual, config);
 
         assert!(!report.is_valid());
         assert_eq!(report.diagnostics().len(), 1);
@@ -1459,21 +1395,16 @@ mod tests {
 
     #[test]
     fn bounded_diagnostics_do_not_create_unbounded_storage() {
-        let expected = SemanticProgram::new(vec![
-            operation(0, "x", &[0]),
-        ]);
+        let expected = SemanticProgram::new(vec![operation(0, "x", &[0])]);
 
-        let actual = SemanticProgram::new(vec![
-            operation(0, "h", &[1]),
-        ]);
+        let actual = SemanticProgram::new(vec![operation(0, "h", &[1])]);
 
         let config = SemanticVerificationConfig {
             max_diagnostics: Some(1),
             ..SemanticVerificationConfig::default()
         };
 
-        let report =
-            verify_semantics_with_config(&expected, &actual, config);
+        let report = verify_semantics_with_config(&expected, &actual, config);
 
         assert!(!report.is_valid());
         assert_eq!(report.diagnostics().len(), 1);
@@ -1485,10 +1416,7 @@ mod tests {
             OperationId::new(0),
             "cx",
             vec![QubitId::new(1), QubitId::new(0)],
-            vec![
-                ClassicalValueId::new("c1"),
-                ClassicalValueId::new("c0"),
-            ],
+            vec![ClassicalValueId::new("c1"), ClassicalValueId::new("c0")],
             Vec::new(),
             None,
             vec![
@@ -1504,14 +1432,8 @@ mod tests {
 
         operation.canonicalize();
 
-        assert_eq!(
-            operation.qubits(),
-            &[QubitId::new(1), QubitId::new(0)]
-        );
+        assert_eq!(operation.qubits(), &[QubitId::new(1), QubitId::new(0)]);
 
-        assert_eq!(
-            operation.classical_inputs()[0].as_str(),
-            "c0"
-        );
+        assert_eq!(operation.classical_inputs()[0].as_str(), "c0");
     }
 }

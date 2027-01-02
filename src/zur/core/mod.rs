@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -207,7 +206,6 @@
 //! The crate root must subsequently expose `zur` consistently with
 //! the repository's runtime migration plan.
 
-
 // ============================================================================
 // CORE MODULES
 // ============================================================================
@@ -253,7 +251,6 @@ pub mod service_manager;
 /// It does not own their underlying implementations.
 pub mod builder;
 
-
 // ============================================================================
 // FOUNDATIONAL PUBLIC RE-EXPORTS
 // ============================================================================
@@ -266,7 +263,6 @@ pub use context::RuntimeContext;
 /// Builder for an immutable runtime context.
 pub use context::RuntimeContextBuilder;
 
-
 // Runtime lifecycle
 
 /// Runtime-instance lifecycle coordinator.
@@ -274,7 +270,6 @@ pub use lifecycle::RuntimeLifecycle;
 
 /// Runtime-instance lifecycle state.
 pub use lifecycle::RuntimeState;
-
 
 // Service registry
 
@@ -286,7 +281,6 @@ pub use service_registry::ResolvedServiceGraph;
 
 /// Authoritative declarative runtime service registry.
 pub use service_registry::ServiceRegistry;
-
 
 // Service manager
 
@@ -304,7 +298,6 @@ pub use service_manager::ServiceLease;
 
 /// Runtime service activation and lifecycle coordinator.
 pub use service_manager::ServiceManager;
-
 
 // Runtime composition
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani frontend — source-level effect syntax.
@@ -183,7 +182,7 @@ impl EffectSet {
 
     /// Whether the source explicitly contains an empty effect set.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.references.is_empty()
     }
 }
@@ -203,7 +202,7 @@ pub struct EffectDeclaration {
 impl EffectDeclaration {
     /// Declared effect name.
     #[must_use]
-    pub fn name(&self) -> &EffectReference {
+    pub const fn name(&self) -> &EffectReference {
         &self.name
     }
 
@@ -254,11 +253,7 @@ pub struct EffectParseLimits {
 impl EffectParseLimits {
     /// Construct explicit caller-supplied budgets.
     #[must_use]
-    pub const fn new(
-        max_tokens: usize,
-        max_references: usize,
-        max_nesting: usize,
-    ) -> Self {
+    pub const fn new(max_tokens: usize, max_references: usize, max_nesting: usize) -> Self {
         Self {
             max_tokens,
             max_references,
@@ -396,8 +391,12 @@ impl std::error::Error for EffectParseError {}
 /// segments is accepted according to the lexer's token channels.
 ///
 /// This function does not require the reference to consume the entire stream.
-pub fn parse_effect_reference<'src>(
-    tokens: &[Token<'src>],
+///
+/// # Errors
+///
+/// Returns an [`EffectParseError`] when the tokens at the cursor do not form an effect reference or exceed the configured budget.
+pub fn parse_effect_reference(
+    tokens: &[Token<'_>],
     start: usize,
     limits: EffectParseLimits,
 ) -> Result<(EffectReference, usize), EffectParseError> {
@@ -410,8 +409,12 @@ pub fn parse_effect_reference<'src>(
 ///
 /// The empty set `{}` and a trailing comma are valid. Duplicate references
 /// are preserved because normalization belongs to semantic analysis.
-pub fn parse_effect_set<'src>(
-    tokens: &[Token<'src>],
+///
+/// # Errors
+///
+/// Returns an [`EffectParseError`] when the effect set is malformed, unclosed or exceeds the configured budget.
+pub fn parse_effect_set(
+    tokens: &[Token<'_>],
     start: usize,
     limits: EffectParseLimits,
 ) -> Result<(EffectSet, usize), EffectParseError> {
@@ -434,8 +437,18 @@ pub fn parse_effect_set<'src>(
 ///
 /// This function intentionally preserves the original token sequence instead
 /// of attempting to parse types or operation bodies a second time.
-pub fn parse_effect_declaration<'src>(
-    tokens: &[Token<'src>],
+///
+/// # Errors
+///
+/// Returns an [`EffectParseError`] when the declaration has no name, is not
+/// terminated, its delimiters do not balance, or it exceeds the configured
+/// budget.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+)]
+pub fn parse_effect_declaration(
+    tokens: &[Token<'_>],
     start: usize,
     limits: EffectParseLimits,
 ) -> Result<(EffectDeclaration, usize), EffectParseError> {
@@ -465,22 +478,19 @@ pub fn parse_effect_declaration<'src>(
     let mut body_range = None;
     let mut stack: Vec<TokenKind> = Vec::new();
     let mut saw_body = false;
-    let mut end_index = parser.position;
+    let end_index;
     let mut has_terminator = false;
 
     loop {
         parser.skip_trivia();
 
         let index = parser.position;
-        let token = match parser.peek_significant()? {
-            Some(token) => token,
-            None => {
-                return Err(parser.error_at(
-                    EffectParseErrorKind::UnexpectedEnd,
-                    "effect declaration is not terminated",
-                    index,
-                ));
-            }
+        let Some(token) = parser.peek_significant()? else {
+            return Err(parser.error_at(
+                EffectParseErrorKind::UnexpectedEnd,
+                "effect declaration is not terminated",
+                index,
+            ));
         };
 
         if token.kind() == TokenKind::Eof {
@@ -548,7 +558,6 @@ pub fn parse_effect_declaration<'src>(
         }
 
         parser.advance_significant()?;
-        end_index = parser.position;
     }
 
     if end_index <= declaration_start {
@@ -563,14 +572,13 @@ pub fn parse_effect_declaration<'src>(
 
     let declaration = EffectDeclaration {
         name,
-        token_range: TokenRange::new(declaration_start, end_index)
-            .ok_or_else(|| {
-                parser.error_at(
-                    EffectParseErrorKind::InvalidSpan,
-                    "invalid effect declaration token range",
-                    declaration_start,
-                )
-            })?,
+        token_range: TokenRange::new(declaration_start, end_index).ok_or_else(|| {
+            parser.error_at(
+                EffectParseErrorKind::InvalidSpan,
+                "invalid effect declaration token range",
+                declaration_start,
+            )
+        })?,
         span,
         body_range,
         has_terminator,
@@ -668,16 +676,12 @@ impl<'tokens, 'src> EffectParser<'tokens, 'src> {
     }
 
     fn skip_trivia(&mut self) {
-        while self
-            .tokens
-            .get(self.position)
-            .is_some_and(|token| {
-                matches!(
-                    token.channel(),
-                    TokenChannel::Trivia | TokenChannel::Documentation
-                )
-            })
-        {
+        while self.tokens.get(self.position).is_some_and(|token| {
+            matches!(
+                token.channel(),
+                TokenChannel::Trivia | TokenChannel::Documentation
+            )
+        }) {
             self.position += 1;
         }
     }
@@ -932,11 +936,7 @@ impl<'tokens, 'src> EffectParser<'tokens, 'src> {
         })
     }
 
-    fn compose_span(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<Span, EffectParseError> {
+    fn compose_span(&self, start: usize, end: usize) -> Result<Span, EffectParseError> {
         let first = self.tokens.get(start).ok_or_else(|| {
             self.error_at(
                 EffectParseErrorKind::InvalidSpan,
@@ -979,8 +979,8 @@ impl<'tokens, 'src> EffectParser<'tokens, 'src> {
 /// This helper is deliberately lexical and does not interpret nested syntax.
 /// The declaration scanner calls it only after the outer body has been
 /// identified. It returns a token index, not a source offset.
-fn body_start_index<'src>(
-    tokens: &[Token<'src>],
+fn body_start_index(
+    tokens: &[Token<'_>],
     declaration_start: usize,
     closing_brace_index: usize,
 ) -> usize {

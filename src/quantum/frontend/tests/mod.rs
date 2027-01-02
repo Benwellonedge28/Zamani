@@ -513,7 +513,7 @@
 //!
 //! This is important because `frontend/mod.rs` explicitly defines concrete
 //! formats as independently removable adapters and the generic contracts as
-//! their extension point. 
+//! their extension point.
 //!
 //! # Production completion criterion
 //!
@@ -533,7 +533,6 @@
 
 #![cfg(test)]
 
-
 // =============================================================================
 // Layer 1 — shared frontend infrastructure
 // =============================================================================
@@ -548,7 +547,6 @@ pub mod limits;
 /// Structured diagnostic and diagnostic-budget contract tests.
 pub mod diagnostics;
 
-
 // =============================================================================
 // Layer 2 — generic frontend public contracts
 // =============================================================================
@@ -558,7 +556,6 @@ pub mod contracts;
 
 /// Format identity, version, compatibility, and capability contract tests.
 pub mod capabilities;
-
 
 // =============================================================================
 // Layer 3 — OpenQASM lexical and syntactic contracts
@@ -570,14 +567,12 @@ pub mod openqasm_lexer;
 /// OpenQASM grammar/parser conformance tests.
 pub mod openqasm_parser;
 
-
 // =============================================================================
 // Layer 4 — OpenQASM semantic contracts
 // =============================================================================
 
 /// OpenQASM semantic validation and type/scope/resource tests.
 pub mod openqasm_validation;
-
 
 // =============================================================================
 // Layer 5 — OpenQASM import/export contracts
@@ -589,17 +584,11 @@ pub mod openqasm_import;
 /// Canonical Quantum IR → OpenQASM export tests.
 pub mod openqasm_export;
 
-
 // =============================================================================
 // Layer 6 — semantic round-trip contracts
 // =============================================================================
 
-// The repository currently contains this filename with one trailing whitespace
-// character. Keep the explicit path until the repository filename is normalized
-// to `openqasm_roundtrip.rs`.
-#[path = "openqasm_roundtrip.rs "]
 pub mod openqasm_roundtrip;
-
 
 // =============================================================================
 // Layer 7 — malformed input and resource-exhaustion security contracts
@@ -610,7 +599,6 @@ pub mod malformed_inputs;
 
 /// Resource exhaustion and frontend-limit enforcement tests.
 pub mod resource_exhaustion;
-
 
 // =============================================================================
 // Test-suite architectural boundary

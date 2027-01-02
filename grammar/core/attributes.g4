@@ -1572,10 +1572,10 @@ attributeValue
  * The parser does not assign semantic types or machine representations.
  */
 attributeScalarValue
-    : INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHARACTER_LITERAL
+    : INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
     | TRUE
     | FALSE
     ;
@@ -1691,7 +1691,7 @@ attributeMapEntry
  */
 attributeMapKey
     : identifier
-    | STRING_LITERAL
+    | STRING
     ;
 
 

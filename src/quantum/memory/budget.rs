@@ -27,15 +27,21 @@
 //!
 //! `limits.rs` answers:
 //!
-//!     "What is this memory domain allowed to consume?"
+//! ```text
+//! "What is this memory domain allowed to consume?"
+//! ```
 //!
 //! `budget.rs` answers:
 //!
-//!     "How much of that allowance has already been reserved?"
+//! ```text
+//! "How much of that allowance has already been reserved?"
+//! ```
 //!
 //! `allocator.rs` answers:
 //!
-//!     "Can the requested provider actually allocate it?"
+//! ```text
+//! "Can the requested provider actually allocate it?"
+//! ```
 //!
 //! These responsibilities must remain separate.
 //!
@@ -87,17 +93,17 @@
 //! - Metal;
 //! - Vulkan;
 //! - SYCL;
-//! - OpenCL;
+//! - `OpenCL`;
 //! - NVIDIA;
 //! - AMD;
 //! - Apple;
 //! - IBM;
 //! - Google;
-//! - IonQ;
+//! - `IonQ`;
 //! - Rigetti;
 //! - Quantinuum;
 //! - Pasqal;
-//! - QuEra;
+//! - `QuEra`;
 //! - D-Wave;
 //! - photonic hardware;
 //! - superconducting hardware;
@@ -250,12 +256,14 @@
 //!     (BudgetResource::HostBytes, 8 * 1024 * 1024 * 1024),
 //!     (BudgetResource::StateBytes, 4 * 1024 * 1024 * 1024),
 //!     (BudgetResource::Allocations, 10_000),
-//! ]);
+//! ])
+//! .expect("each resource is configured once");
 //!
 //! let request = BudgetRequest::new()
 //!     .with(BudgetResource::HostBytes, 1024 * 1024)
-//!     .with(BudgetResource::StateBytes, 1024 * 1024)
-//!     .with(BudgetResource::Allocations, 1);
+//!     .and_then(|request| request.with(BudgetResource::StateBytes, 1024 * 1024))
+//!     .and_then(|request| request.with(BudgetResource::Allocations, 1))
+//!     .expect("request amounts fit");
 //!
 //! let reservation = budget.reserve(request).expect("reservation fits");
 //!
@@ -375,6 +383,7 @@ pub enum BudgetResource {
 
 impl BudgetResource {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::HostBytes => "host_bytes",
@@ -406,6 +415,7 @@ impl BudgetResource {
     }
 
     /// Returns whether this dimension represents bytes.
+    #[must_use]
     pub const fn is_byte_resource(self) -> bool {
         matches!(
             self,
@@ -447,16 +457,19 @@ impl BudgetAmount {
     pub const ZERO: Self = Self(0);
 
     /// Creates an amount.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying quantity.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -465,6 +478,7 @@ impl BudgetAmount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -501,11 +515,13 @@ pub struct BudgetLimit {
 
 impl BudgetLimit {
     /// Creates a finite resource limit.
+    #[must_use]
     pub const fn new(capacity: u64) -> Self {
         Self { capacity }
     }
 
     /// Returns the configured capacity.
+    #[must_use]
     pub const fn capacity(self) -> u64 {
         self.capacity
     }
@@ -531,6 +547,7 @@ pub struct BudgetRequest {
 
 impl BudgetRequest {
     /// Creates an empty request.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -538,6 +555,10 @@ impl BudgetRequest {
     /// Adds resource units to the request.
     ///
     /// Returns an error if the combined amount overflows `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetRequestError`] when `add` fails.
     pub fn with(
         mut self,
         resource: BudgetResource,
@@ -548,11 +569,11 @@ impl BudgetRequest {
     }
 
     /// Adds resource units to an existing request.
-    pub fn add(
-        &mut self,
-        resource: BudgetResource,
-        amount: u64,
-    ) -> Result<(), BudgetRequestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetRequestError`] in these cases: adding amounts for one resource overflowed `u64`.
+    pub fn add(&mut self, resource: BudgetResource, amount: u64) -> Result<(), BudgetRequestError> {
         let current = self.amounts.get(&resource).copied().unwrap_or(0);
 
         let combined = current
@@ -564,34 +585,41 @@ impl BudgetRequest {
     }
 
     /// Adds one unit to a resource.
-    pub fn add_one(
-        &mut self,
-        resource: BudgetResource,
-    ) -> Result<(), BudgetRequestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetRequestError`] when the item cannot be added, for example because it is already present.
+    pub fn add_one(&mut self, resource: BudgetResource) -> Result<(), BudgetRequestError> {
         self.add(resource, 1)
     }
 
     /// Returns the requested amount for a resource.
+    #[must_use]
     pub fn get(&self, resource: BudgetResource) -> u64 {
         self.amounts.get(&resource).copied().unwrap_or(0)
     }
 
     /// Returns true when the request has no resource requirements.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.amounts.is_empty()
     }
 
     /// Returns the number of resource dimensions in this request.
+    #[must_use]
     pub fn resource_count(&self) -> usize {
         self.amounts.len()
     }
 
     /// Returns all resource requirements in deterministic order.
     pub fn iter(&self) -> impl Iterator<Item = (BudgetResource, u64)> + '_ {
-        self.amounts.iter().map(|(&resource, &amount)| (resource, amount))
+        self.amounts
+            .iter()
+            .map(|(&resource, &amount)| (resource, amount))
     }
 
     /// Returns the request as a deterministic vector.
+    #[must_use]
     pub fn to_vec(&self) -> Vec<(BudgetResource, u64)> {
         self.iter().collect()
     }
@@ -713,9 +741,7 @@ impl fmt::Display for BudgetError {
                 )
             }
 
-            Self::SynchronizationFailure => {
-                formatter.write_str("budget synchronization failure")
-            }
+            Self::SynchronizationFailure => formatter.write_str("budget synchronization failure"),
         }
     }
 }
@@ -742,6 +768,11 @@ impl BudgetResourceSnapshot {
     /// Returns utilization as a fraction in `[0, 1]`.
     ///
     /// A zero-capacity budget reports `0.0` when unused and `1.0` when used.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn utilization(self) -> f64 {
         if self.capacity == 0 {
             if self.used == 0 {
@@ -755,6 +786,7 @@ impl BudgetResourceSnapshot {
     }
 
     /// Returns whether the resource is exhausted.
+    #[must_use]
     pub const fn is_exhausted(self) -> bool {
         self.used == self.capacity
     }
@@ -778,15 +810,14 @@ pub struct BudgetSnapshot {
 
 impl BudgetSnapshot {
     /// Returns all resources in deterministic order.
+    #[must_use]
     pub fn resources(&self) -> &[BudgetResourceSnapshot] {
         &self.resources
     }
 
     /// Returns the snapshot for one resource, if configured.
-    pub fn resource(
-        &self,
-        resource: BudgetResource,
-    ) -> Option<BudgetResourceSnapshot> {
+    #[must_use]
+    pub fn resource(&self, resource: BudgetResource) -> Option<BudgetResourceSnapshot> {
         self.resources
             .iter()
             .copied()
@@ -829,6 +860,10 @@ impl MemoryBudget {
     /// Creates a budget from a deterministic list of finite resource limits.
     ///
     /// Duplicate resources are rejected rather than silently overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetConfigError`] in these cases: A resource was configured more than once.
     pub fn new<I, R>(name: impl Into<String>, limits: I) -> Result<Self, BudgetConfigError>
     where
         I: IntoIterator<Item = (R, u64)>,
@@ -868,6 +903,7 @@ impl MemoryBudget {
     }
 
     /// Returns the budget's stable human-readable name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -878,6 +914,14 @@ impl MemoryBudget {
     ///
     /// Configuration should normally be completed before the budget is shared
     /// across execution threads.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetConfigError`] in these cases: A resource was configured more than once; or when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn with_limit(
         &self,
         resource: BudgetResource,
@@ -889,9 +933,7 @@ impl MemoryBudget {
             return Err(BudgetConfigError::DuplicateResource { resource });
         }
 
-        state
-            .limits
-            .insert(resource, BudgetLimit::new(capacity));
+        state.limits.insert(resource, BudgetLimit::new(capacity));
 
         Ok(())
     }
@@ -899,10 +941,11 @@ impl MemoryBudget {
     /// Returns the configured capacity of a resource.
     ///
     /// `None` means the resource is not configured by this budget.
-    pub fn capacity(
-        &self,
-        resource: BudgetResource,
-    ) -> Result<Option<u64>, BudgetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `lock` fails.
+    pub fn capacity(&self, resource: BudgetResource) -> Result<Option<u64>, BudgetError> {
         let state = self.lock()?;
         Ok(state.limits.get(&resource).map(|limit| limit.capacity()))
     }
@@ -910,6 +953,11 @@ impl MemoryBudget {
     /// Returns current usage of a resource.
     ///
     /// An unconfigured resource reports zero usage.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn used(&self, resource: BudgetResource) -> u64 {
         match self.state.lock() {
             Ok(state) => state.used.get(&resource).copied().unwrap_or(0),
@@ -920,14 +968,18 @@ impl MemoryBudget {
     /// Returns remaining capacity.
     ///
     /// An unconfigured resource has no capacity and therefore reports zero.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn available(&self, resource: BudgetResource) -> u64 {
         match self.state.lock() {
             Ok(state) => {
                 let capacity = state
                     .limits
                     .get(&resource)
-                    .map(BudgetLimit::capacity)
-                    .unwrap_or(0);
+                    .map_or(0, |limit| limit.capacity());
 
                 let used = state.used.get(&resource).copied().unwrap_or(0);
 
@@ -938,6 +990,14 @@ impl MemoryBudget {
     }
 
     /// Returns a complete immutable accounting snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `lock` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn snapshot(&self) -> Result<BudgetSnapshot, BudgetError> {
         let state = self.lock()?;
 
@@ -969,6 +1029,10 @@ impl MemoryBudget {
     /// Checks whether a request would fit without changing accounting.
     ///
     /// This operation is atomic across all dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `lock` fails.
     pub fn check(&self, request: &BudgetRequest) -> Result<(), BudgetError> {
         let state = self.lock()?;
         Self::check_locked(&state, request)
@@ -977,10 +1041,15 @@ impl MemoryBudget {
     /// Atomically reserves all resources in a request.
     ///
     /// On failure, **no resource is modified**.
-    pub fn reserve(
-        &self,
-        request: BudgetRequest,
-    ) -> Result<BudgetReservation, BudgetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: existing accounting was corrupted or inconsistent; or when `lock` or `check_locked` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn reserve(&self, request: BudgetRequest) -> Result<BudgetReservation, BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_locked(&state, &request)?;
@@ -1006,10 +1075,15 @@ impl MemoryBudget {
     ///
     /// This is useful for cumulative accounting where usage is deliberately
     /// retained until an explicit release.
-    pub fn consume(
-        &self,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: existing accounting was corrupted or inconsistent; or when `lock` or `check_locked` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn consume(&self, request: &BudgetRequest) -> Result<(), BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_locked(&state, request)?;
@@ -1032,10 +1106,15 @@ impl MemoryBudget {
     /// Every resource must have enough current usage for the release.
     ///
     /// The release is atomic: if one dimension fails, no dimension is changed.
-    pub fn release(
-        &self,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] in these cases: release attempted to return more units than were reserved; or when `lock` or `check_release_locked` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn release(&self, request: &BudgetRequest) -> Result<(), BudgetError> {
         let mut state = self.lock()?;
 
         Self::check_release_locked(&state, request)?;
@@ -1043,13 +1122,14 @@ impl MemoryBudget {
         for (resource, amount) in request.iter() {
             let current = state.used.get(&resource).copied().unwrap_or(0);
 
-            let new_value = current
-                .checked_sub(amount)
-                .ok_or(BudgetError::ReleaseExceedsUsage {
-                    resource,
-                    used: current,
-                    release: amount,
-                })?;
+            let new_value =
+                current
+                    .checked_sub(amount)
+                    .ok_or(BudgetError::ReleaseExceedsUsage {
+                        resource,
+                        used: current,
+                        release: amount,
+                    })?;
 
             if new_value == 0 {
                 state.used.remove(&resource);
@@ -1062,6 +1142,11 @@ impl MemoryBudget {
     }
 
     /// Returns true when no resource currently has any usage.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn is_empty(&self) -> bool {
         match self.state.lock() {
             Ok(state) => state.used.values().all(|value| *value == 0),
@@ -1070,6 +1155,11 @@ impl MemoryBudget {
     }
 
     /// Returns the number of configured resource dimensions.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn resource_count(&self) -> usize {
         match self.state.lock() {
             Ok(state) => state.limits.len(),
@@ -1078,10 +1168,7 @@ impl MemoryBudget {
     }
 
     /// Checks all request dimensions while holding the accounting lock.
-    fn check_locked(
-        state: &BudgetState,
-        request: &BudgetRequest,
-    ) -> Result<(), BudgetError> {
+    fn check_locked(state: &BudgetState, request: &BudgetRequest) -> Result<(), BudgetError> {
         for (resource, requested) in request.iter() {
             let limit = match state.limits.get(&resource) {
                 Some(limit) => limit.capacity(),
@@ -1168,11 +1255,13 @@ pub struct BudgetReservation {
 
 impl BudgetReservation {
     /// Returns the original reservation request.
-    pub fn request(&self) -> &BudgetRequest {
+    #[must_use]
+    pub const fn request(&self) -> &BudgetRequest {
         &self.request
     }
 
     /// Returns whether this reservation is still active.
+    #[must_use]
     pub const fn is_active(&self) -> bool {
         self.active
     }
@@ -1191,6 +1280,10 @@ impl BudgetReservation {
     /// Explicitly releases the reservation.
     ///
     /// On success the reservation becomes inactive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetError`] when `release` fails.
     pub fn release(mut self) -> Result<(), BudgetError> {
         if !self.active {
             return Ok(());
@@ -1232,6 +1325,10 @@ pub enum BudgetConfigError {
         /// Duplicate resource.
         resource: BudgetResource,
     },
+
+    /// The budget's accounting state could not be locked because another
+    /// thread panicked while holding it.
+    SynchronizationFailure,
 }
 
 impl fmt::Display for BudgetConfigError {
@@ -1243,7 +1340,18 @@ impl fmt::Display for BudgetConfigError {
                     "resource `{resource}` was configured more than once"
                 )
             }
+            Self::SynchronizationFailure => {
+                formatter.write_str("budget accounting state is unavailable after a panic")
+            }
         }
+    }
+}
+
+impl From<BudgetError> for BudgetConfigError {
+    fn from(_: BudgetError) -> Self {
+        // `lock()` is the only fallible step in configuration, and it only
+        // fails with a synchronization failure.
+        Self::SynchronizationFailure
     }
 }
 
@@ -1272,72 +1380,89 @@ impl MemoryBudgetBuilder {
     ///
     /// Replacement is explicit and deterministic, which makes this builder
     /// convenient for applying policy overrides.
+    #[must_use]
     pub fn limit(mut self, resource: BudgetResource, capacity: u64) -> Self {
         self.limits.insert(resource, capacity);
         self
     }
 
     /// Adds a byte-oriented host limit.
+    #[must_use]
     pub fn host_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::HostBytes, bytes)
     }
 
     /// Adds a device limit.
+    #[must_use]
     pub fn device_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::DeviceBytes, bytes)
     }
 
     /// Adds a distributed-memory limit.
+    #[must_use]
     pub fn distributed_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::DistributedBytes, bytes)
     }
 
     /// Adds a state-memory limit.
+    #[must_use]
     pub fn state_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::StateBytes, bytes)
     }
 
     /// Adds a state-element limit.
+    #[must_use]
     pub fn state_elements(self, elements: u64) -> Self {
         self.limit(BudgetResource::StateElements, elements)
     }
 
     /// Adds an allocation-count limit.
+    #[must_use]
     pub fn allocations(self, count: u64) -> Self {
         self.limit(BudgetResource::Allocations, count)
     }
 
     /// Adds a qubit-count limit.
+    #[must_use]
     pub fn qubits(self, count: u64) -> Self {
         self.limit(BudgetResource::Qubits, count)
     }
 
     /// Adds a classical-bit limit.
+    #[must_use]
     pub fn classical_bits(self, count: u64) -> Self {
         self.limit(BudgetResource::ClassicalBits, count)
     }
 
     /// Adds a temporary-state limit.
+    #[must_use]
     pub fn temporary_state_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::TemporaryStateBytes, bytes)
     }
 
     /// Adds a snapshot limit.
+    #[must_use]
     pub fn snapshot_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::SnapshotBytes, bytes)
     }
 
     /// Adds a checkpoint limit.
+    #[must_use]
     pub fn checkpoint_bytes(self, bytes: u64) -> Self {
         self.limit(BudgetResource::CheckpointBytes, bytes)
     }
 
     /// Adds a tensor-network bond-dimension limit.
+    #[must_use]
     pub fn bond_dimension(self, dimension: u64) -> Self {
         self.limit(BudgetResource::BondDimension, dimension)
     }
 
     /// Builds the shared budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BudgetConfigError`] when the built value is invalid.
     pub fn build(self) -> Result<MemoryBudget, BudgetConfigError> {
         MemoryBudget::new(self.name, self.limits)
     }
@@ -1347,6 +1472,10 @@ impl MemoryBudgetBuilder {
 ///
 /// This does not perform accounting itself. It creates a composable request
 /// that callers can submit to `MemoryBudget::reserve`.
+///
+/// # Errors
+///
+/// Returns a [`BudgetRequestError`] when `with` fails.
 pub fn temporary_host_state_request(
     bytes: u64,
     state_elements: u64,
@@ -1361,6 +1490,10 @@ pub fn temporary_host_state_request(
 }
 
 /// Convenience helper for a persistent host-state allocation.
+///
+/// # Errors
+///
+/// Returns a [`BudgetRequestError`] when `with` fails.
 pub fn persistent_host_state_request(
     bytes: u64,
     state_elements: u64,
@@ -1375,6 +1508,10 @@ pub fn persistent_host_state_request(
 }
 
 /// Convenience helper for a temporary device-state allocation.
+///
+/// # Errors
+///
+/// Returns a [`BudgetRequestError`] when `with` fails.
 pub fn temporary_device_state_request(
     bytes: u64,
     state_elements: u64,
@@ -1389,6 +1526,10 @@ pub fn temporary_device_state_request(
 }
 
 /// Convenience helper for a unified-memory state allocation.
+///
+/// # Errors
+///
+/// Returns a [`BudgetRequestError`] when `with` fails.
 pub fn unified_state_request(
     bytes: u64,
     state_elements: u64,
@@ -1401,6 +1542,10 @@ pub fn unified_state_request(
 }
 
 /// Convenience helper for distributed state.
+///
+/// # Errors
+///
+/// Returns a [`BudgetRequestError`] when `with` fails.
 pub fn distributed_state_request(
     bytes: u64,
     partitions: u64,
@@ -1415,6 +1560,10 @@ pub fn distributed_state_request(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "the compared values are exactly representable, so exact equality is the intended check"
+)]
 mod tests {
     use super::*;
 
@@ -1554,11 +1703,8 @@ mod tests {
 
     #[test]
     fn zero_capacity_resource_is_valid_but_rejects_positive_request() {
-        let budget = MemoryBudget::new(
-            "zero",
-            [(BudgetResource::DeviceBytes, 0)],
-        )
-        .expect("valid configuration");
+        let budget = MemoryBudget::new("zero", [(BudgetResource::DeviceBytes, 0)])
+            .expect("valid configuration");
 
         let request = BudgetRequest::new()
             .with(BudgetResource::DeviceBytes, 1)
@@ -1615,36 +1761,22 @@ mod tests {
 
     #[test]
     fn standard_device_request_contains_required_dimensions() {
-        let request =
-            temporary_device_state_request(1024, 64).expect("request");
+        let request = temporary_device_state_request(1024, 64).expect("request");
 
         assert_eq!(request.get(BudgetResource::DeviceBytes), 1024);
-        assert_eq!(
-            request.get(BudgetResource::TemporaryDeviceBytes),
-            1024
-        );
+        assert_eq!(request.get(BudgetResource::TemporaryDeviceBytes), 1024);
         assert_eq!(request.get(BudgetResource::StateBytes), 1024);
-        assert_eq!(
-            request.get(BudgetResource::TemporaryStateBytes),
-            1024
-        );
+        assert_eq!(request.get(BudgetResource::TemporaryStateBytes), 1024);
         assert_eq!(request.get(BudgetResource::StateElements), 64);
         assert_eq!(request.get(BudgetResource::Allocations), 1);
     }
 
     #[test]
     fn distributed_request_tracks_partitions() {
-        let request =
-            distributed_state_request(4096, 8, 1024).expect("request");
+        let request = distributed_state_request(4096, 8, 1024).expect("request");
 
-        assert_eq!(
-            request.get(BudgetResource::DistributedBytes),
-            4096
-        );
-        assert_eq!(
-            request.get(BudgetResource::DistributedPartitions),
-            8
-        );
+        assert_eq!(request.get(BudgetResource::DistributedBytes), 4096);
+        assert_eq!(request.get(BudgetResource::DistributedPartitions), 8);
         assert_eq!(request.get(BudgetResource::StateElements), 1024);
     }
 
@@ -1673,11 +1805,7 @@ mod tests {
         use std::thread;
 
         let budget = Arc::new(
-            MemoryBudget::new(
-                "concurrent",
-                [(BudgetResource::Allocations, 100)],
-            )
-            .expect("budget"),
+            MemoryBudget::new("concurrent", [(BudgetResource::Allocations, 100)]).expect("budget"),
         );
 
         let mut handles = Vec::new();
@@ -1699,17 +1827,11 @@ mod tests {
             .map(|handle| handle.join().expect("thread"))
             .collect::<Vec<_>>();
 
-        assert_eq!(
-            budget.used(BudgetResource::Allocations),
-            100
-        );
+        assert_eq!(budget.used(BudgetResource::Allocations), 100);
 
         drop(reservations);
 
-        assert_eq!(
-            budget.used(BudgetResource::Allocations),
-            0
-        );
+        assert_eq!(budget.used(BudgetResource::Allocations), 0);
     }
 
     #[test]

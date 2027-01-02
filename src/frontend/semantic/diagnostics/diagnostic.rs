@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Structured semantic diagnostics for the native Zamani frontend.
@@ -336,14 +335,14 @@ pub enum DiagnosticValue {
     Integer(i128),
     Unsigned(u128),
     Text(String),
-    Sequence(Vec<DiagnosticValue>),
-    Object(BTreeMap<String, DiagnosticValue>),
+    Sequence(Vec<Self>),
+    Object(BTreeMap<String, Self>),
 }
 
 impl DiagnosticValue {
     /// Construct an ordered metadata object.
     #[must_use]
-    pub fn object() -> Self {
+    pub const fn object() -> Self {
         Self::Object(BTreeMap::new())
     }
 
@@ -352,11 +351,7 @@ impl DiagnosticValue {
     /// Returns the previous value when the key was already present. For a
     /// non-object value, the method returns the supplied value unchanged and
     /// does not silently convert the metadata shape.
-    pub fn insert(
-        &mut self,
-        key: impl Into<String>,
-        value: DiagnosticValue,
-    ) -> Option<DiagnosticValue> {
+    pub fn insert(&mut self, key: impl Into<String>, value: Self) -> Option<Self> {
         match self {
             Self::Object(entries) => entries.insert(key.into(), value),
             _ => None,
@@ -365,7 +360,7 @@ impl DiagnosticValue {
 
     /// Get an object field.
     #[must_use]
-    pub fn get(&self, key: &str) -> Option<&DiagnosticValue> {
+    pub fn get(&self, key: &str) -> Option<&Self> {
         match self {
             Self::Object(entries) => entries.get(key),
             _ => None,
@@ -486,11 +481,7 @@ pub struct FixIt {
 impl FixIt {
     /// Construct a fix-it from an ordered set of edits.
     #[must_use]
-    pub fn new(
-        title: impl Into<String>,
-        edits: Vec<FixItEdit>,
-        is_safe: bool,
-    ) -> Self {
+    pub fn new(title: impl Into<String>, edits: Vec<FixItEdit>, is_safe: bool) -> Self {
         Self {
             title: title.into(),
             edits,
@@ -518,7 +509,7 @@ impl FixIt {
 
     /// Whether this fix contains at least one edit.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.edits.is_empty()
     }
 }
@@ -556,16 +547,16 @@ impl Diagnostic {
     pub fn new(
         code: impl Into<DiagnosticCode>,
         phase: DiagnosticPhase,
-        category: DiagnosticCategory,
-        severity: DiagnosticSeverity,
+        category: impl Into<DiagnosticCategory>,
+        severity: impl Into<DiagnosticSeverity>,
         message: impl Into<String>,
         primary_span: Option<Span>,
     ) -> Self {
         Self {
             code: code.into(),
             phase,
-            category,
-            severity,
+            category: category.into(),
+            severity: severity.into(),
             message: message.into(),
             primary_span,
             labels: Vec::new(),
@@ -579,7 +570,7 @@ impl Diagnostic {
 
     /// Return the stable machine-readable code.
     #[must_use]
-    pub fn code(&self) -> &DiagnosticCode {
+    pub const fn code(&self) -> &DiagnosticCode {
         &self.code
     }
 
@@ -648,7 +639,7 @@ impl Diagnostic {
 
     /// Return the ordered machine-readable metadata map.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, DiagnosticValue> {
+    pub const fn metadata(&self) -> &BTreeMap<String, DiagnosticValue> {
         &self.metadata
     }
 
@@ -681,11 +672,7 @@ impl Diagnostic {
 
     /// Attach a secondary source label.
     #[must_use]
-    pub fn with_label(
-        mut self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_label(mut self, span: Span, message: impl Into<String>) -> Self {
         self.labels.push(DiagnosticLabel::new(span, message));
         self
     }
@@ -713,10 +700,7 @@ impl Diagnostic {
 
     /// Set the producer's recovery assessment.
     #[must_use]
-    pub const fn with_recovery(
-        mut self,
-        recovery: RecoveryClassification,
-    ) -> Self {
+    pub const fn with_recovery(mut self, recovery: RecoveryClassification) -> Self {
         self.recovery = recovery;
         self
     }
@@ -737,11 +721,7 @@ impl Diagnostic {
 
     /// Insert an already structured metadata value.
     #[must_use]
-    pub fn with_metadata_value(
-        mut self,
-        key: impl Into<String>,
-        value: DiagnosticValue,
-    ) -> Self {
+    pub fn with_metadata_value(mut self, key: impl Into<String>, value: DiagnosticValue) -> Self {
         self.metadata.insert(key.into(), value);
         self
     }
@@ -774,23 +754,20 @@ impl Diagnostic {
     }
 }
 
-fn diagnostic_ordering_key(
-    diagnostic: &Diagnostic,
-) -> (
+/// Fields compared, in order, when sorting diagnostics deterministically.
+type DiagnosticOrderingKey<'a> = (
     Option<(u64, u64, u64)>,
-    &DiagnosticPhase,
+    &'a DiagnosticPhase,
     DiagnosticSeverity,
-    &DiagnosticCode,
-    &DiagnosticCategory,
-    &str,
-) {
-    let source_location = diagnostic.primary_span.map(|span| {
-        (
-            span.source().as_raw(),
-            span.start_raw(),
-            span.end_raw(),
-        )
-    });
+    &'a DiagnosticCode,
+    &'a DiagnosticCategory,
+    &'a str,
+);
+
+fn diagnostic_ordering_key(diagnostic: &Diagnostic) -> DiagnosticOrderingKey<'_> {
+    let source_location = diagnostic
+        .primary_span
+        .map(|span| (span.source().as_raw(), span.start_raw(), span.end_raw()));
 
     (
         source_location,
@@ -837,13 +814,7 @@ pub fn deduplicate_diagnostics(diagnostics: &mut Vec<Diagnostic>) {
 
 impl fmt::Display for Diagnostic {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}[{}]: {}",
-            self.severity,
-            self.code,
-            self.message
-        )?;
+        write!(f, "{}[{}]: {}", self.severity, self.code, self.message)?;
 
         if let Some(help) = &self.help {
             write!(f, "\n  help: {help}")?;
@@ -870,21 +841,17 @@ mod tests {
     use super::*;
 
     fn span(start: u64, end: u64) -> Span {
-        use crate::frontend::ast::node::source::span::SourceOffset;
-        use crate::frontend::ast::node::source::source_id::SourceId;
+        use crate::frontend::ast::node::source::span::{SourceId, SourceOffset};
 
         Span::new(
             SourceId::from_raw(1),
             SourceOffset::from_raw(start),
             SourceOffset::from_raw(end),
         )
+        .expect("test spans are ordered")
     }
 
-    fn diagnostic(
-        code: &str,
-        severity: DiagnosticSeverity,
-        location: Option<Span>,
-    ) -> Diagnostic {
+    fn diagnostic(code: &str, severity: DiagnosticSeverity, location: Option<Span>) -> Diagnostic {
         Diagnostic::new(
             code,
             DiagnosticPhase::TypeAnalysis,

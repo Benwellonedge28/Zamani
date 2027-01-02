@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -19,7 +18,7 @@
 //! `crate::zuir::ids` exclusively owns general-purpose ZUIR identifiers,
 //! their nonzero-value invariant, allocation, and exhaustion behavior.
 //!
-//! `crate::source_map` owns the legacy source-location representation.
+//! `crate::classical::source_map` owns the legacy source-location representation.
 //! `crate::zuir::source_map` owns ZUIR source provenance and its associations.
 //! `crate::quantum::ir` owns quantum-domain identities.
 //! `crate::quantum::ir::classical::bit::ClassicalBitId` remains the canonical
@@ -119,22 +118,8 @@
 /// implementation. These are the same Rust types, not ZCIR-specific
 /// wrappers or aliases with independent identity semantics.
 pub use crate::zuir::ids::{
-    BlockId,
-    DialectId,
-    ExtensionId,
-    FunctionId,
-    IdAllocator,
-    IdSpaceExhausted,
-    InvalidIdValue,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SourceId,
-    SymbolId,
-    TypeId,
-    TypedId,
-    ValueId,
+    BlockId, DialectId, ExtensionId, FunctionId, IdAllocator, IdSpaceExhausted, InvalidIdValue,
+    ModuleId, OperationId, ProgramId, RegionId, SourceId, SymbolId, TypeId, TypedId, ValueId,
 };
 
 #[cfg(test)]

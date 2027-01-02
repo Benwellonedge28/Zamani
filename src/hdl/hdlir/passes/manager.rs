@@ -104,12 +104,11 @@ use std::fmt;
 use crate::hdl::hdlir::config::{BudgetKind, HdlirConfig};
 use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::passes::contracts::{
-    AnalysisRequirement, ConditionStrength, ContractCondition, PassContract,
+    AnalysisRequirement, ConditionStrength, ContractCondition, PassContract, PreservationGuarantee,
     SemanticGuarantee,
 };
 use crate::hdl::hdlir::passes::preservation::{
-    PreservationChecker, PreservationEvidenceProvider, PreservationGuarantee,
-    PreservationReport,
+    PreservationChecker, PreservationEvidenceProvider, PreservationReport,
 };
 
 // =============================================================================
@@ -229,11 +228,7 @@ pub trait AnalysisCoordinator<I> {
     /// # Errors
     ///
     /// Returns an error if a required analysis cannot be prepared.
-    fn prepare(
-        &mut self,
-        requirements: &[AnalysisRequirement],
-        ir: &I,
-    ) -> HdlirResult<()>;
+    fn prepare(&mut self, requirements: &[AnalysisRequirement], ir: &I) -> HdlirResult<()>;
 
     /// Invalidate analysis results made stale by an accepted transformation.
     ///
@@ -246,9 +241,7 @@ pub trait AnalysisCoordinator<I> {
     /// Returns an error if invalidation cannot be completed safely.
     fn invalidate(
         &mut self,
-        keys: &std::collections::BTreeSet<
-            crate::hdl::hdlir::passes::contracts::ContractKey,
-        >,
+        keys: &std::collections::BTreeSet<crate::hdl::hdlir::passes::contracts::ContractKey>,
     ) -> HdlirResult<()>;
 }
 
@@ -359,12 +352,6 @@ impl<I> PassExecutionReport<I> {
     }
 }
 
-/// Result of evaluating a single condition collection.
-#[derive(Default)]
-struct ConditionSummary {
-    diagnostics: Vec<ConditionDiagnostic>,
-}
-
 // =============================================================================
 // Manager
 // =============================================================================
@@ -384,7 +371,7 @@ pub struct PassManager {
 impl PassManager {
     /// Create a pass manager with the supplied operational configuration.
     #[must_use]
-    pub fn new(config: HdlirConfig) -> Self {
+    pub const fn new(config: HdlirConfig) -> Self {
         Self {
             config,
             applications: 0,
@@ -416,10 +403,7 @@ impl PassManager {
     /// guarantees. Duplicate declarations are harmless and are deduplicated
     /// by the preservation checker.
     #[must_use]
-    pub fn require_preservation(
-        mut self,
-        guarantee: PreservationGuarantee,
-    ) -> Self {
+    pub fn require_preservation(mut self, guarantee: PreservationGuarantee) -> Self {
         self.required_preservation.push(guarantee);
         self
     }
@@ -481,7 +465,7 @@ impl PassManager {
         analyses.prepare(contract.required_analyses(), input)?;
 
         let mut diagnostics = Vec::new();
-        self.evaluate_conditions(
+        Self::evaluate_conditions(
             contract.preconditions(),
             ConditionStage::Precondition,
             input,
@@ -491,7 +475,7 @@ impl PassManager {
 
         let candidate = pass.execute(input, context)?;
 
-        self.evaluate_conditions(
+        Self::evaluate_conditions(
             contract.postconditions(),
             ConditionStage::Postcondition,
             &candidate,
@@ -499,9 +483,7 @@ impl PassManager {
             &mut diagnostics,
         )?;
 
-        if let SemanticGuarantee::RefinesUnderProof(key) =
-            contract.semantic_guarantee()
-        {
+        if let SemanticGuarantee::RefinesUnderProof(key) = contract.semantic_guarantee() {
             evaluator.verify_refinement(key, &before, &candidate)?;
         }
 
@@ -562,7 +544,6 @@ impl PassManager {
     }
 
     fn evaluate_conditions<I, E>(
-        &self,
         conditions: &[ContractCondition],
         stage: ConditionStage,
         ir: &I,
@@ -600,8 +581,7 @@ impl PassManager {
 fn condition_failure(diagnostic: &ConditionDiagnostic) -> HdlirError {
     let detail = match &diagnostic.result {
         ConditionResult::Satisfied => {
-            "internal error: satisfied condition was treated as a failure"
-                .to_owned()
+            "internal error: satisfied condition was treated as a failure".to_owned()
         }
         ConditionResult::Unsatisfied { detail } => detail.clone(),
         ConditionResult::Inconclusive { detail } => {

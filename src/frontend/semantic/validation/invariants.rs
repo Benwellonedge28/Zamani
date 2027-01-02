@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,15 +92,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::frontend::semantic::contracts::model::{
-    Contract, ContractKind, ContractObligation, ObligationId, ObligationOrigin,
-    VerificationOutcome,
-};
 use crate::frontend::ast::node::NodeId;
+use crate::frontend::semantic::contracts::model::{
+    Contract, ContractKind, ContractObligation, ObligationId, ObligationOrigin, VerificationOutcome,
+};
 
 /// Stable architectural name of this validator.
-pub const SEMANTIC_INVARIANTS_NAME: &str =
-    "zamani.frontend.semantic.validation.invariants";
+pub const SEMANTIC_INVARIANTS_NAME: &str = "zamani.frontend.semantic.validation.invariants";
 
 /// Version of this validator's report schema.
 ///
@@ -278,19 +275,19 @@ impl InvariantReport {
     ///
     /// This does not mean that all verification obligations are proven.
     #[must_use]
-    pub fn is_consistent(&self) -> bool {
+    pub const fn is_consistent(&self) -> bool {
         self.violations.is_empty()
     }
 
     /// Return whether any structural invariant failed.
     #[must_use]
-    pub fn has_violations(&self) -> bool {
+    pub const fn has_violations(&self) -> bool {
         !self.violations.is_empty()
     }
 
     /// Return the number of structural violations.
     #[must_use]
-    pub fn violation_count(&self) -> usize {
+    pub const fn violation_count(&self) -> usize {
         self.violations.len()
     }
 
@@ -355,6 +352,7 @@ impl InvariantReport {
 ///
 /// This is not an infinite-resource guarantee. The function introduces no
 /// domain-specific or hardware-capacity limit.
+#[must_use]
 pub fn validate_semantic_invariants(
     contracts: &[Contract],
     obligations: &[ContractObligation],
@@ -366,10 +364,7 @@ pub fn validate_semantic_invariants(
     // checks. The canonical contract model owns the actual clause values.
     let mut contract_nodes = BTreeSet::new();
     let mut clause_nodes = BTreeSet::new();
-    let mut clauses_by_owner: BTreeMap<
-        (NodeId, NodeId),
-        (NodeId, ContractKind),
-    > = BTreeMap::new();
+    let mut clauses_by_owner: BTreeMap<(NodeId, NodeId), (NodeId, ContractKind)> = BTreeMap::new();
 
     for contract in contracts {
         let contract_node = contract.source_node();
@@ -402,24 +397,19 @@ pub fn validate_semantic_invariants(
             // diagnostics depend on which duplicate was processed last.
             clauses_by_owner
                 .entry((contract_node, clause_node))
-                .or_insert_with(|| {
-                    (clause.condition().node_id(), clause.kind().clone())
-                });
+                .or_insert_with(|| (clause.condition().node_id(), clause.kind().clone()));
         }
     }
 
     let mut obligation_ids = BTreeSet::new();
 
     for obligation in obligations {
-        report.obligations_checked =
-            report.obligations_checked.saturating_add(1);
+        report.obligations_checked = report.obligations_checked.saturating_add(1);
 
         if obligation.outcome().is_proven() {
-            report.proven_obligations =
-                report.proven_obligations.saturating_add(1);
+            report.proven_obligations = report.proven_obligations.saturating_add(1);
         } else {
-            report.unproven_obligations =
-                report.unproven_obligations.saturating_add(1);
+            report.unproven_obligations = report.unproven_obligations.saturating_add(1);
         }
 
         let obligation_id = obligation.id();
@@ -450,8 +440,7 @@ pub fn validate_semantic_invariants(
             continue;
         }
 
-        let Some((condition_node, kind)) =
-            clauses_by_owner.get(&(contract_node, clause_node))
+        let Some((condition_node, kind)) = clauses_by_owner.get(&(contract_node, clause_node))
         else {
             report.push(InvariantViolation::new(
                 InvariantViolationCode::UnknownClauseReference,
@@ -505,12 +494,7 @@ fn origin_matches_kind(origin: ObligationOrigin, kind: &ContractKind) -> bool {
         }
         ContractKind::Assertion => origin == ObligationOrigin::Assertion,
         ContractKind::Extension(_) => origin == ObligationOrigin::Extension,
-        ContractKind::FailureCondition => {
-            origin == ObligationOrigin::SemanticRule
-        }
-        // ContractKind is non-exhaustive. A future core kind must not be
-        // accepted by accident until its origin semantics are specified.
-        _ => false,
+        ContractKind::FailureCondition => origin == ObligationOrigin::SemanticRule,
     }
 }
 
@@ -519,7 +503,7 @@ fn origin_matches_kind(origin: ObligationOrigin, kind: &ContractKind) -> bool {
 /// This helper intentionally does not infer proof from absence of a
 /// counterexample, completion of analysis, or a successful structural check.
 #[must_use]
-pub fn outcome_is_proven(outcome: &VerificationOutcome) -> bool {
+pub const fn outcome_is_proven(outcome: &VerificationOutcome) -> bool {
     matches!(outcome, VerificationOutcome::Proven { .. })
 }
 
@@ -542,7 +526,9 @@ mod tests {
         let unique: BTreeSet<_> = codes.iter().map(|code| code.as_str()).collect();
 
         assert_eq!(unique.len(), codes.len());
-        assert!(codes.iter().all(|code| code.as_str().starts_with("SEM-INV-")));
+        assert!(codes
+            .iter()
+            .all(|code| code.as_str().starts_with("SEM-INV-")));
     }
 
     #[test]

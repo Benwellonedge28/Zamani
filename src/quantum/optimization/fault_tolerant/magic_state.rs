@@ -348,20 +348,13 @@ pub type MagicStateResult<T> = Result<T, MagicStateError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MagicStateError {
     /// A probability has an invalid denominator or numerator.
-    InvalidProbability {
-        numerator: u128,
-        denominator: u128,
-    },
+    InvalidProbability { numerator: u128, denominator: u128 },
 
     /// Arithmetic would overflow `u128`.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// A required resource quantity is zero.
-    ZeroResource {
-        resource: &'static str,
-    },
+    ZeroResource { resource: &'static str },
 
     /// A factory has no useful output.
     ZeroFactoryOutput,
@@ -379,9 +372,7 @@ pub enum MagicStateError {
     InvalidParallelism,
 
     /// A distillation chain contains an invalid level.
-    InvalidDistillationLevel {
-        level: usize,
-    },
+    InvalidDistillationLevel { level: usize },
 
     /// The requested demand cannot be represented.
     DemandOverflow,
@@ -402,24 +393,16 @@ pub enum MagicStateError {
     DuplicateFactoryId,
 
     /// A requested magic-state kind is not supplied.
-    UnsupportedStateKind {
-        kind: MagicStateKind,
-    },
+    UnsupportedStateKind { kind: MagicStateKind },
 
     /// A requested factory does not exist.
-    UnknownFactory {
-        id: String,
-    },
+    UnknownFactory { id: String },
 
     /// A configuration is internally inconsistent.
-    InvalidConfiguration {
-        message: &'static str,
-    },
+    InvalidConfiguration { message: &'static str },
 
     /// A resource model cannot satisfy a requested condition.
-    Infeasible {
-        reason: &'static str,
-    },
+    Infeasible { reason: &'static str },
 }
 
 impl fmt::Display for MagicStateError {
@@ -446,9 +429,7 @@ impl fmt::Display for MagicStateError {
                 f.write_str("magic-state factory must produce at least one state")
             }
 
-            Self::InvalidFactoryInputs => {
-                f.write_str("magic-state factory input count is invalid")
-            }
+            Self::InvalidFactoryInputs => f.write_str("magic-state factory input count is invalid"),
 
             Self::InvalidFactoryOutputs => {
                 f.write_str("magic-state factory output count is invalid")
@@ -466,9 +447,7 @@ impl fmt::Display for MagicStateError {
                 write!(f, "invalid distillation level {level}")
             }
 
-            Self::DemandOverflow => {
-                f.write_str("magic-state demand exceeds representable range")
-            }
+            Self::DemandOverflow => f.write_str("magic-state demand exceeds representable range"),
 
             Self::FactoryCountOverflow => {
                 f.write_str("required factory count exceeds representable range")
@@ -478,13 +457,9 @@ impl fmt::Display for MagicStateError {
                 f.write_str("factory throughput exceeds representable range")
             }
 
-            Self::EmptyFactorySet => {
-                f.write_str("magic-state factory set must not be empty")
-            }
+            Self::EmptyFactorySet => f.write_str("magic-state factory set must not be empty"),
 
-            Self::EmptyFactoryId => {
-                f.write_str("magic-state factory identifier must not be empty")
-            }
+            Self::EmptyFactoryId => f.write_str("magic-state factory identifier must not be empty"),
 
             Self::DuplicateFactoryId => {
                 f.write_str("magic-state factory identifier must be unique")
@@ -548,10 +523,11 @@ impl Probability {
     };
 
     /// Constructs a probability after validating its bounds.
-    pub const fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A probability has an invalid denominator or numerator.
+    pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 || numerator > denominator {
             return Err(MagicStateError::InvalidProbability {
                 numerator,
@@ -590,33 +566,40 @@ impl Probability {
     }
 
     /// Returns the complement probability.
-    pub fn complement(self) -> MagicStateResult<Self> {
-        Self::new(
-            self.denominator - self.numerator,
-            self.denominator,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when the input violates this function's preconditions.
+    pub const fn complement(self) -> MagicStateResult<Self> {
+        Self::new(self.denominator - self.numerator, self.denominator)
     }
 
     /// Multiplies two probabilities exactly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
     pub fn multiply(self, other: Self) -> MagicStateResult<Self> {
-        let numerator = self
-            .numerator
-            .checked_mul(other.numerator)
-            .ok_or(MagicStateError::ArithmeticOverflow {
+        let numerator = self.numerator.checked_mul(other.numerator).ok_or(
+            MagicStateError::ArithmeticOverflow {
                 operation: "probability numerator multiplication",
-            })?;
+            },
+        )?;
 
-        let denominator = self
-            .denominator
-            .checked_mul(other.denominator)
-            .ok_or(MagicStateError::ArithmeticOverflow {
+        let denominator = self.denominator.checked_mul(other.denominator).ok_or(
+            MagicStateError::ArithmeticOverflow {
                 operation: "probability denominator multiplication",
-            })?;
+            },
+        )?;
 
         Self::new(numerator, denominator)
     }
 
     /// Raises a probability to an unsigned integer power.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when `multiply` fails.
     pub fn pow(self, exponent: u32) -> MagicStateResult<Self> {
         let mut result = Self::ONE;
         let mut base = self;
@@ -638,7 +621,8 @@ impl Probability {
     }
 
     /// Returns a reduced rational representation.
-    pub fn normalized(self) -> Self {
+    #[must_use]
+    pub const fn normalized(self) -> Self {
         if self.numerator == 0 {
             return Self::ZERO;
         }
@@ -664,12 +648,7 @@ impl fmt::Display for Probability {
             return write!(f, "{}", normalized.numerator);
         }
 
-        write!(
-            f,
-            "{}/{}",
-            normalized.numerator,
-            normalized.denominator
-        )
+        write!(f, "{}/{}", normalized.numerator, normalized.denominator)
     }
 }
 
@@ -701,7 +680,7 @@ pub enum MagicStateKind {
 impl MagicStateKind {
     /// Returns the canonical stable identifier.
     #[must_use]
-    pub fn identifier(&self) -> &str {
+    pub const fn identifier(&self) -> &str {
         match self {
             Self::T => "T",
             Self::H => "H",
@@ -737,14 +716,9 @@ pub struct MagicStateDemand {
 
 impl MagicStateDemand {
     /// Creates a demand from explicit resource counts.
-    pub const fn new(
-        t_states: u128,
-        h_states: u128,
-    ) -> Self {
-        Self {
-            t_states,
-            h_states,
-        }
+    #[must_use]
+    pub const fn new(t_states: u128, h_states: u128) -> Self {
+        Self { t_states, h_states }
     }
 
     /// Creates demand from a T-family count.
@@ -763,16 +737,13 @@ impl MagicStateDemand {
     }
 
     /// Creates demand from separate T and Tdg counts.
-    #[must_use]
-    pub const fn from_t_and_tdg(
-        t_count: u128,
-        tdg_count: u128,
-    ) -> MagicStateResult<Self> {
-        let total = match t_count.checked_add(tdg_count) {
-            Some(value) => value,
-            None => {
-                return Err(MagicStateError::DemandOverflow);
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
+    pub const fn from_t_and_tdg(t_count: u128, tdg_count: u128) -> MagicStateResult<Self> {
+        let Some(total) = t_count.checked_add(tdg_count) else {
+            return Err(MagicStateError::DemandOverflow);
         };
 
         Ok(Self::from_t_count(total))
@@ -791,6 +762,10 @@ impl MagicStateDemand {
     }
 
     /// Returns total logical magic-state demand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub fn total_states(self) -> MagicStateResult<u128> {
         self.t_states
             .checked_add(self.h_states)
@@ -804,10 +779,11 @@ impl MagicStateDemand {
     }
 
     /// Adds another demand.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
+    pub fn checked_add(self, other: Self) -> MagicStateResult<Self> {
         Ok(Self {
             t_states: self
                 .t_states
@@ -867,6 +843,14 @@ pub struct MagicStateFactory {
 
 impl MagicStateFactory {
     /// Creates a validated factory description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory identifier is empty; A factory has an invalid number of input states; A factory has no useful output; A factory has a zero or invalid production interval; A factory has an invalid parallelism value.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: impl Into<String>,
         input_kind: MagicStateKind,
@@ -961,9 +945,11 @@ impl MagicStateFactory {
 
     /// Returns the expected successful output per factory attempt as a rational
     /// quantity.
-    pub fn expected_output_per_attempt(
-        &self,
-    ) -> MagicStateResult<ProbabilityAmount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
+    pub fn expected_output_per_attempt(&self) -> MagicStateResult<ProbabilityAmount> {
         ProbabilityAmount::new(
             self.output_states
                 .checked_mul(self.success_probability.numerator())
@@ -978,9 +964,11 @@ impl MagicStateFactory {
     /// parallel instances, ignoring stochastic yield.
     ///
     /// This is a structural upper bound.
-    pub fn peak_output_rate(
-        &self,
-    ) -> MagicStateResult<Rate> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A throughput calculation cannot be represented.
+    pub fn peak_output_rate(&self) -> MagicStateResult<Rate> {
         let numerator = self
             .output_states
             .checked_mul(self.parallelism)
@@ -990,9 +978,11 @@ impl MagicStateFactory {
     }
 
     /// Returns the expected output rate accounting for success probability.
-    pub fn expected_output_rate(
-        &self,
-    ) -> MagicStateResult<ProbabilityRate> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A throughput calculation cannot be represented.
+    pub fn expected_output_rate(&self) -> MagicStateResult<ProbabilityRate> {
         let numerator = self
             .output_states
             .checked_mul(self.parallelism)
@@ -1025,10 +1015,11 @@ pub struct ProbabilityAmount {
 
 impl ProbabilityAmount {
     /// Creates a rational amount.
-    pub const fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A probability has an invalid denominator or numerator.
+    pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidProbability {
                 numerator,
@@ -1076,10 +1067,11 @@ pub struct Rate {
 
 impl Rate {
     /// Creates a positive rate.
-    pub const fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has no useful output; A factory has a zero or invalid production interval.
+    pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if numerator == 0 {
             return Err(MagicStateError::ZeroFactoryOutput);
         }
@@ -1118,10 +1110,11 @@ pub struct ProbabilityRate {
 
 impl ProbabilityRate {
     /// Creates an expected rate.
-    pub const fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has a zero or invalid production interval.
+    pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidProductionTime);
         }
@@ -1170,10 +1163,11 @@ impl MagicStateFactorySet {
     }
 
     /// Adds a factory while enforcing unique identifiers.
-    pub fn push(
-        &mut self,
-        factory: MagicStateFactory,
-    ) -> MagicStateResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory identifier occurs more than once.
+    pub fn push(&mut self, factory: MagicStateFactory) -> MagicStateResult<()> {
         if self
             .factories
             .iter()
@@ -1189,13 +1183,13 @@ impl MagicStateFactorySet {
 
     /// Returns the number of configured factories.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.factories.len()
     }
 
     /// Returns whether no factories are configured.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.factories.is_empty()
     }
 
@@ -1216,10 +1210,7 @@ impl MagicStateFactorySet {
     /// The first matching factory is returned. Policy-based selection belongs
     /// to `MagicStateResourceModel`.
     #[must_use]
-    pub fn find_output(
-        &self,
-        kind: &MagicStateKind,
-    ) -> Option<&MagicStateFactory> {
+    pub fn find_output(&self, kind: &MagicStateKind) -> Option<&MagicStateFactory> {
         self.factories
             .iter()
             .find(|factory| factory.output_kind() == kind)
@@ -1248,6 +1239,10 @@ pub struct DistillationStage {
 
 impl DistillationStage {
     /// Creates a validated distillation stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A factory has an invalid number of input states; A factory has an invalid number of output states.
     pub fn new(
         level: usize,
         input_kind: MagicStateKind,
@@ -1338,6 +1333,10 @@ pub struct MagicStateResourceModel {
 
 impl MagicStateResourceModel {
     /// Creates a model using one magic state per logical T-family operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A supplied factory set is empty.
     pub fn new(
         demand: MagicStateDemand,
         factories: MagicStateFactorySet,
@@ -1356,10 +1355,11 @@ impl MagicStateResourceModel {
     }
 
     /// Sets the logical states consumed by each output-level operation.
-    pub fn with_states_per_output(
-        mut self,
-        states_per_output: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A required resource quantity is zero.
+    pub fn with_states_per_output(mut self, states_per_output: u128) -> MagicStateResult<Self> {
         if states_per_output == 0 {
             return Err(MagicStateError::ZeroResource {
                 resource: "states_per_output",
@@ -1372,10 +1372,11 @@ impl MagicStateResourceModel {
     }
 
     /// Adds a distillation stage.
-    pub fn with_distillation_stage(
-        mut self,
-        stage: DistillationStage,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent.
+    pub fn with_distillation_stage(mut self, stage: DistillationStage) -> MagicStateResult<Self> {
         if let Some(previous) = self.distillation.last() {
             if stage.level() <= previous.level() {
                 return Err(MagicStateError::InvalidConfiguration {
@@ -1397,10 +1398,7 @@ impl MagicStateResourceModel {
 
     /// Sets the desired logical buffer capacity.
     #[must_use]
-    pub fn with_buffer_capacity(
-        mut self,
-        buffer_capacity: u128,
-    ) -> Self {
+    pub const fn with_buffer_capacity(mut self, buffer_capacity: u128) -> Self {
         self.buffer_capacity = buffer_capacity;
         self
     }
@@ -1413,7 +1411,7 @@ impl MagicStateResourceModel {
 
     /// Returns the configured factories.
     #[must_use]
-    pub fn factories(&self) -> &MagicStateFactorySet {
+    pub const fn factories(&self) -> &MagicStateFactorySet {
         &self.factories
     }
 
@@ -1433,6 +1431,10 @@ impl MagicStateResourceModel {
     ///
     /// This accounts only for logical demand and the configured
     /// `states_per_output`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: the requested demand cannot be represented.
     pub fn required_t_state_inputs(&self) -> MagicStateResult<u128> {
         self.demand
             .t_states()
@@ -1445,9 +1447,11 @@ impl MagicStateResourceModel {
     ///
     /// The lower bound ignores stochastic failures and therefore cannot
     /// underestimate the number of *successful* output states required.
-    pub fn required_successful_outputs(
-        &self,
-    ) -> MagicStateResult<u128> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] when the input violates this function's preconditions.
+    pub fn required_successful_outputs(&self) -> MagicStateResult<u128> {
         self.required_t_state_inputs()
     }
 
@@ -1462,16 +1466,17 @@ impl MagicStateResourceModel {
     /// ```
     ///
     /// The calculation remains exact by using rational arithmetic.
-    pub fn expected_attempts(
-        &self,
-        factory_id: &str,
-    ) -> MagicStateResult<u128> {
-        let factory = self
-            .factories
-            .get(factory_id)
-            .ok_or_else(|| MagicStateError::UnknownFactory {
-                id: factory_id.to_owned(),
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; A resource model cannot satisfy a requested condition; the requested number of factories cannot be represented; or when `required_successful_outputs` fails.
+    pub fn expected_attempts(&self, factory_id: &str) -> MagicStateResult<u128> {
+        let factory =
+            self.factories
+                .get(factory_id)
+                .ok_or_else(|| MagicStateError::UnknownFactory {
+                    id: factory_id.to_owned(),
+                })?;
 
         let required = self.required_successful_outputs()?;
 
@@ -1486,8 +1491,7 @@ impl MagicStateResourceModel {
                 operation: "expected factory output numerator",
             })?;
 
-        let expected_denominator =
-            factory.success_probability().denominator();
+        let expected_denominator = factory.success_probability().denominator();
 
         if expected_numerator == 0 {
             return Err(MagicStateError::Infeasible {
@@ -1506,16 +1510,17 @@ impl MagicStateResourceModel {
     ///
     /// This ignores failed attempts and therefore represents the absolute
     /// optimistic lower bound.
-    pub fn optimistic_attempts(
-        &self,
-        factory_id: &str,
-    ) -> MagicStateResult<u128> {
-        let factory = self
-            .factories
-            .get(factory_id)
-            .ok_or_else(|| MagicStateError::UnknownFactory {
-                id: factory_id.to_owned(),
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; or when `required_successful_outputs` fails.
+    pub fn optimistic_attempts(&self, factory_id: &str) -> MagicStateResult<u128> {
+        let factory =
+            self.factories
+                .get(factory_id)
+                .ok_or_else(|| MagicStateError::UnknownFactory {
+                    id: factory_id.to_owned(),
+                })?;
 
         let required = self.required_successful_outputs()?;
 
@@ -1523,24 +1528,22 @@ impl MagicStateResourceModel {
             return Ok(0);
         }
 
-        Ok(ceil_div(
-            required,
-            factory.output_states(),
-        ))
+        Ok(ceil_div(required, factory.output_states()))
     }
 
     /// Returns the number of input states consumed by the selected factory
     /// under the expected-attempt model.
-    pub fn expected_input_states(
-        &self,
-        factory_id: &str,
-    ) -> MagicStateResult<u128> {
-        let factory = self
-            .factories
-            .get(factory_id)
-            .ok_or_else(|| MagicStateError::UnknownFactory {
-                id: factory_id.to_owned(),
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; or when `expected_attempts` fails.
+    pub fn expected_input_states(&self, factory_id: &str) -> MagicStateResult<u128> {
+        let factory =
+            self.factories
+                .get(factory_id)
+                .ok_or_else(|| MagicStateError::UnknownFactory {
+                    id: factory_id.to_owned(),
+                })?;
 
         let attempts = self.expected_attempts(factory_id)?;
 
@@ -1564,6 +1567,10 @@ impl MagicStateResourceModel {
     /// -------------------------------------------------
     /// production_time
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent; A requested factory does not exist; A resource model cannot satisfy a requested condition; A throughput calculation cannot be represented; the requested number of factories cannot be represented.
     pub fn required_parallel_factories_for_rate(
         &self,
         factory_id: &str,
@@ -1580,12 +1587,12 @@ impl MagicStateResourceModel {
             return Ok(0);
         }
 
-        let factory = self
-            .factories
-            .get(factory_id)
-            .ok_or_else(|| MagicStateError::UnknownFactory {
-                id: factory_id.to_owned(),
-            })?;
+        let factory =
+            self.factories
+                .get(factory_id)
+                .ok_or_else(|| MagicStateError::UnknownFactory {
+                    id: factory_id.to_owned(),
+                })?;
 
         let success_numerator = factory.success_probability().numerator();
 
@@ -1602,9 +1609,7 @@ impl MagicStateResourceModel {
 
         let per_instance_denominator = factory
             .production_time()
-            .checked_mul(
-                factory.success_probability().denominator(),
-            )
+            .checked_mul(factory.success_probability().denominator())
             .ok_or(MagicStateError::ThroughputOverflow)?;
 
         let required_numerator = demand_numerator
@@ -1619,42 +1624,34 @@ impl MagicStateResourceModel {
             return Err(MagicStateError::FactoryCountOverflow);
         }
 
-        Ok(ceil_div(
-            required_numerator,
-            required_denominator,
-        ))
+        Ok(ceil_div(required_numerator, required_denominator))
     }
 
     /// Produces a complete immutable resource estimate using one selected
     /// factory.
-    pub fn estimate(
-        &self,
-        factory_id: &str,
-    ) -> MagicStateResult<MagicStateResourceEstimate> {
-        let factory = self
-            .factories
-            .get(factory_id)
-            .ok_or_else(|| MagicStateError::UnknownFactory {
-                id: factory_id.to_owned(),
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A requested factory does not exist; arithmetic would overflow `u128`; or when `required_successful_outputs`, `optimistic_attempts`, `expected_attempts` or `expected_input_states` fails.
+    pub fn estimate(&self, factory_id: &str) -> MagicStateResult<MagicStateResourceEstimate> {
+        let factory =
+            self.factories
+                .get(factory_id)
+                .ok_or_else(|| MagicStateError::UnknownFactory {
+                    id: factory_id.to_owned(),
+                })?;
 
-        let successful_outputs =
-            self.required_successful_outputs()?;
+        let successful_outputs = self.required_successful_outputs()?;
 
-        let optimistic_attempts =
-            self.optimistic_attempts(factory_id)?;
+        let optimistic_attempts = self.optimistic_attempts(factory_id)?;
 
-        let expected_attempts =
-            self.expected_attempts(factory_id)?;
+        let expected_attempts = self.expected_attempts(factory_id)?;
 
-        let expected_inputs =
-            self.expected_input_states(factory_id)?;
+        let expected_inputs = self.expected_input_states(factory_id)?;
 
-        let peak_rate =
-            factory.peak_output_rate()?;
+        let peak_rate = factory.peak_output_rate()?;
 
-        let expected_rate =
-            factory.expected_output_rate()?;
+        let expected_rate = factory.expected_output_rate()?;
 
         let expected_time_numerator = expected_attempts
             .checked_mul(factory.production_time())
@@ -1662,15 +1659,10 @@ impl MagicStateResourceModel {
                 operation: "expected factory production time",
             })?;
 
-        let total_parallelism =
-            factory.parallelism();
+        let total_parallelism = factory.parallelism();
 
-        let factories_needed = self
-            .required_parallel_factories_for_rate(
-                factory_id,
-                successful_outputs,
-                1,
-            )?;
+        let factories_needed =
+            self.required_parallel_factories_for_rate(factory_id, successful_outputs, 1)?;
 
         Ok(MagicStateResourceEstimate {
             factory_id: factory.id().to_owned(),
@@ -1819,7 +1811,7 @@ impl MagicStateResourceEstimate {
     /// Returns whether the configured factory parallelism is sufficient for
     /// the calculated minimum.
     #[must_use]
-    pub fn configured_parallelism_is_sufficient(&self) -> bool {
+    pub const fn configured_parallelism_is_sufficient(&self) -> bool {
         self.factory_parallelism >= self.minimum_parallel_factories
     }
 }
@@ -1841,10 +1833,11 @@ pub struct MagicStateDemandRate {
 
 impl MagicStateDemandRate {
     /// Creates a demand rate.
-    pub const fn new(
-        numerator: u128,
-        denominator: u128,
-    ) -> MagicStateResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: A configuration is internally inconsistent.
+    pub const fn new(numerator: u128, denominator: u128) -> MagicStateResult<Self> {
         if denominator == 0 {
             return Err(MagicStateError::InvalidConfiguration {
                 message: "demand-rate denominator must be non-zero",
@@ -1858,6 +1851,7 @@ impl MagicStateDemandRate {
     }
 
     /// Zero demand rate.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             numerator: 0,
@@ -1904,6 +1898,10 @@ pub struct MagicStateBurstAnalysis {
 
 impl MagicStateBurstAnalysis {
     /// Analyze a finite demand burst.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`.
     pub fn analyze(
         demand: u128,
         initial_buffer: u128,
@@ -1924,10 +1922,7 @@ impl MagicStateBurstAnalysis {
             });
         }
 
-        let required_attempts = ceil_div(
-            remaining_demand,
-            factory.output_states(),
-        );
+        let required_attempts = ceil_div(remaining_demand, factory.output_states());
 
         let produced = required_attempts
             .checked_mul(factory.output_states())
@@ -2003,6 +1998,10 @@ impl MagicStateBurstAnalysis {
 /// This function is deliberately independent of `t_count.rs` concrete result
 /// types so this module does not need to be rewritten if T-count's result
 /// structure evolves.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] when the input violates this function's preconditions.
 pub const fn demand_from_t_family_counts(
     t_count: u128,
     tdg_count: u128,
@@ -2012,9 +2011,7 @@ pub const fn demand_from_t_family_counts(
 
 /// Converts a T-family count into standard T-state demand.
 #[must_use]
-pub const fn demand_from_t_family_count(
-    t_family_count: u128,
-) -> MagicStateDemand {
+pub const fn demand_from_t_family_count(t_family_count: u128) -> MagicStateDemand {
     MagicStateDemand::from_t_count(t_family_count)
 }
 
@@ -2038,6 +2035,10 @@ pub const fn demand_from_t_family_count(
 /// This is an analytical expectation/lower-bound model. It does not claim to
 /// model finite-shot tail probabilities, queueing, correlated failures, or
 /// adaptive factory scheduling.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] in these cases: arithmetic would overflow `u128`; A resource model cannot satisfy a requested condition.
 pub fn estimate_distillation_inputs(
     output_demand: u128,
     stages: &[DistillationStage],
@@ -2056,8 +2057,7 @@ pub fn estimate_distillation_inputs(
                 operation: "distillation expected output numerator",
             })?;
 
-        let expected_output_denominator =
-            stage.success_probability().denominator();
+        let expected_output_denominator = stage.success_probability().denominator();
 
         if expected_output_numerator == 0 {
             return Err(MagicStateError::Infeasible {
@@ -2071,16 +2071,13 @@ pub fn estimate_distillation_inputs(
                 operation: "distillation attempt numerator",
             })?;
 
-        let attempts = ceil_div(
-            attempts_numerator,
-            expected_output_numerator,
-        );
+        let attempts = ceil_div(attempts_numerator, expected_output_numerator);
 
-        required_outputs = attempts
-            .checked_mul(stage.input_states())
-            .ok_or(MagicStateError::ArithmeticOverflow {
+        required_outputs = attempts.checked_mul(stage.input_states()).ok_or(
+            MagicStateError::ArithmeticOverflow {
                 operation: "distillation input-state expansion",
-            })?;
+            },
+        )?;
     }
 
     Ok(required_outputs)
@@ -2095,6 +2092,10 @@ pub fn estimate_distillation_inputs(
 ///
 /// This helper is useful when a compiler has already selected the number of
 /// parallel factory instances.
+///
+/// # Errors
+///
+/// Returns a [`MagicStateError`] in these cases: A required resource quantity is zero; the requested number of factories cannot be represented; arithmetic would overflow `u128`.
 pub fn aggregate_factory_attempts(
     required_outputs: u128,
     factory: &MagicStateFactory,
@@ -2118,11 +2119,11 @@ pub fn aggregate_factory_attempts(
             .ok_or(MagicStateError::FactoryCountOverflow)?,
     );
 
-    attempts_per_instance
-        .checked_mul(factory_instances)
-        .ok_or(MagicStateError::ArithmeticOverflow {
+    attempts_per_instance.checked_mul(factory_instances).ok_or(
+        MagicStateError::ArithmeticOverflow {
             operation: "aggregate factory attempts",
-        })
+        },
+    )
 }
 
 // =============================================================================
@@ -2132,10 +2133,7 @@ pub fn aggregate_factory_attempts(
 /// Greatest common divisor using the Euclidean algorithm.
 ///
 /// Iterative implementation avoids recursion for very large integers.
-const fn gcd(
-    mut a: u128,
-    mut b: u128,
-) -> u128 {
+const fn gcd(mut a: u128, mut b: u128) -> u128 {
     while b != 0 {
         let remainder = a % b;
         a = b;
@@ -2148,10 +2146,7 @@ const fn gcd(
 /// Ceiling division.
 ///
 /// The caller must provide a non-zero denominator.
-const fn ceil_div(
-    numerator: u128,
-    denominator: u128,
-) -> u128 {
+const fn ceil_div(numerator: u128, denominator: u128) -> u128 {
     if numerator == 0 {
         return 0;
     }
@@ -2192,8 +2187,7 @@ mod tests {
 
     #[test]
     fn probability_normalizes() {
-        let probability =
-            Probability::new(2, 4).expect("valid probability");
+        let probability = Probability::new(2, 4).expect("valid probability");
 
         assert_eq!(
             probability.normalized(),
@@ -2203,8 +2197,7 @@ mod tests {
 
     #[test]
     fn probability_complement_is_exact() {
-        let probability =
-            Probability::new(1, 4).expect("valid probability");
+        let probability = Probability::new(1, 4).expect("valid probability");
 
         assert_eq!(
             probability.complement().expect("valid complement"),
@@ -2214,11 +2207,9 @@ mod tests {
 
     #[test]
     fn probability_multiplication_is_exact() {
-        let a =
-            Probability::new(1, 2).expect("valid probability");
+        let a = Probability::new(1, 2).expect("valid probability");
 
-        let b =
-            Probability::new(2, 3).expect("valid probability");
+        let b = Probability::new(2, 3).expect("valid probability");
 
         assert_eq!(
             a.multiply(b).expect("valid multiplication").normalized(),
@@ -2232,53 +2223,44 @@ mod tests {
 
         assert_eq!(demand.t_states(), 100);
         assert_eq!(demand.h_states(), 0);
-        assert_eq!(
-            demand.total_states().expect("no overflow"),
-            100
-        );
+        assert_eq!(demand.total_states().expect("no overflow"), 100);
     }
 
     #[test]
     fn t_and_tdg_are_both_magic_state_demands() {
-        let demand =
-            MagicStateDemand::from_t_and_tdg(17, 23)
-                .expect("no overflow");
+        let demand = MagicStateDemand::from_t_and_tdg(17, 23).expect("no overflow");
 
         assert_eq!(demand.t_states(), 40);
     }
 
     #[test]
     fn factory_validates_zero_output() {
-        assert!(
-            MagicStateFactory::new(
-                "bad",
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                0,
-                Probability::ONE,
-                10,
-                1,
-            )
-            .is_err()
-        );
+        assert!(MagicStateFactory::new(
+            "bad",
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            0,
+            Probability::ONE,
+            10,
+            1,
+        )
+        .is_err());
     }
 
     #[test]
     fn factory_expected_output_is_exact() {
-        let factory =
-            MagicStateFactory::new(
-                "probabilistic",
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::new(1, 2)
-                    .expect("valid probability"),
-                10,
-                1,
-            )
-            .expect("valid factory");
+        let factory = MagicStateFactory::new(
+            "probabilistic",
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::new(1, 2).expect("valid probability"),
+            10,
+            1,
+        )
+        .expect("valid factory");
 
         let output = factory
             .expected_output_per_attempt()
@@ -2292,8 +2274,7 @@ mod tests {
     fn factory_peak_rate_is_exact() {
         let factory = t_factory();
 
-        let rate =
-            factory.peak_output_rate().expect("valid rate");
+        let rate = factory.peak_output_rate().expect("valid rate");
 
         assert_eq!(rate.numerator(), 1);
         assert_eq!(rate.denominator(), 10);
@@ -2308,9 +2289,7 @@ mod tests {
         set.push(factory.clone())
             .expect("first factory insertion succeeds");
 
-        assert!(
-            set.push(factory).is_err()
-        );
+        assert!(set.push(factory).is_err());
     }
 
     #[test]
@@ -2319,127 +2298,77 @@ mod tests {
 
         let mut factories = MagicStateFactorySet::new();
 
-        factories
-            .push(factory)
-            .expect("factory insertion succeeds");
+        factories.push(factory).expect("factory insertion succeeds");
 
-        let model = MagicStateResourceModel::new(
-            MagicStateDemand::from_t_count(100),
-            factories,
-        )
-        .expect("valid model");
+        let model = MagicStateResourceModel::new(MagicStateDemand::from_t_count(100), factories)
+            .expect("valid model");
 
-        let estimate =
-            model.estimate("t_factory")
-                .expect("valid estimate");
+        let estimate = model.estimate("t_factory").expect("valid estimate");
 
-        assert_eq!(
-            estimate.successful_output_states(),
-            100
-        );
+        assert_eq!(estimate.successful_output_states(), 100);
 
-        assert_eq!(
-            estimate.optimistic_attempts(),
-            100
-        );
+        assert_eq!(estimate.optimistic_attempts(), 100);
 
-        assert_eq!(
-            estimate.expected_attempts(),
-            100
-        );
+        assert_eq!(estimate.expected_attempts(), 100);
 
-        assert_eq!(
-            estimate.expected_input_states(),
-            1500
-        );
+        assert_eq!(estimate.expected_input_states(), 1500);
 
-        assert_eq!(
-            estimate.optimistic_production_time(),
-            1000
-        );
+        assert_eq!(estimate.optimistic_production_time(), 1000);
     }
 
     #[test]
     fn probabilistic_factory_requires_more_expected_attempts() {
-        let factory =
-            MagicStateFactory::new(
-                "probabilistic",
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::new(1, 2)
-                    .expect("valid probability"),
-                10,
-                1,
-            )
-            .expect("valid factory");
+        let factory = MagicStateFactory::new(
+            "probabilistic",
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::new(1, 2).expect("valid probability"),
+            10,
+            1,
+        )
+        .expect("valid factory");
 
         let mut factories = MagicStateFactorySet::new();
 
-        factories
-            .push(factory)
-            .expect("factory insertion succeeds");
+        factories.push(factory).expect("factory insertion succeeds");
 
-        let model = MagicStateResourceModel::new(
-            MagicStateDemand::from_t_count(100),
-            factories,
-        )
-        .expect("valid model");
+        let model = MagicStateResourceModel::new(MagicStateDemand::from_t_count(100), factories)
+            .expect("valid model");
 
-        let estimate =
-            model.estimate("probabilistic")
-                .expect("valid estimate");
+        let estimate = model.estimate("probabilistic").expect("valid estimate");
 
-        assert_eq!(
-            estimate.optimistic_attempts(),
-            100
-        );
+        assert_eq!(estimate.optimistic_attempts(), 100);
 
-        assert_eq!(
-            estimate.expected_attempts(),
-            200
-        );
+        assert_eq!(estimate.expected_attempts(), 200);
 
-        assert_eq!(
-            estimate.expected_input_states(),
-            3000
-        );
+        assert_eq!(estimate.expected_input_states(), 3000);
     }
 
     #[test]
     fn rate_factory_parallelism_is_calculated() {
-        let factory =
-            MagicStateFactory::new(
-                "rate",
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::ONE,
-                10,
-                1,
-            )
-            .expect("valid factory");
+        let factory = MagicStateFactory::new(
+            "rate",
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::ONE,
+            10,
+            1,
+        )
+        .expect("valid factory");
 
         let mut factories = MagicStateFactorySet::new();
 
-        factories
-            .push(factory)
-            .expect("factory insertion succeeds");
+        factories.push(factory).expect("factory insertion succeeds");
 
-        let model = MagicStateResourceModel::new(
-            MagicStateDemand::from_t_count(1),
-            factories,
-        )
-        .expect("valid model");
+        let model = MagicStateResourceModel::new(MagicStateDemand::from_t_count(1), factories)
+            .expect("valid model");
 
         let required = model
-            .required_parallel_factories_for_rate(
-                "rate",
-                1,
-                1,
-            )
+            .required_parallel_factories_for_rate("rate", 1, 1)
             .expect("valid rate");
 
         assert_eq!(required, 10);
@@ -2450,12 +2379,7 @@ mod tests {
         let factory = t_factory();
 
         let result =
-            MagicStateBurstAnalysis::analyze(
-                100,
-                100,
-                &factory,
-            )
-            .expect("valid burst analysis");
+            MagicStateBurstAnalysis::analyze(100, 100, &factory).expect("valid burst analysis");
 
         assert!(result.buffer_satisfies_demand());
         assert_eq!(result.required_attempts(), 0);
@@ -2466,12 +2390,7 @@ mod tests {
         let factory = t_factory();
 
         let result =
-            MagicStateBurstAnalysis::analyze(
-                100,
-                20,
-                &factory,
-            )
-            .expect("valid burst analysis");
+            MagicStateBurstAnalysis::analyze(100, 20, &factory).expect("valid burst analysis");
 
         assert!(!result.buffer_satisfies_demand());
         assert_eq!(result.remaining_demand(), 80);
@@ -2480,127 +2399,98 @@ mod tests {
 
     #[test]
     fn distillation_chain_expands_demand() {
-        let stage =
-            DistillationStage::new(
-                1,
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::ONE,
-            )
-            .expect("valid stage");
+        let stage = DistillationStage::new(
+            1,
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::ONE,
+        )
+        .expect("valid stage");
 
-        let required =
-            estimate_distillation_inputs(
-                100,
-                &[stage],
-            )
-            .expect("valid estimate");
+        let required = estimate_distillation_inputs(100, &[stage]).expect("valid estimate");
 
         assert_eq!(required, 1500);
     }
 
     #[test]
     fn probabilistic_distillation_is_conservative() {
-        let stage =
-            DistillationStage::new(
-                1,
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::new(1, 2)
-                    .expect("valid probability"),
-            )
-            .expect("valid stage");
+        let stage = DistillationStage::new(
+            1,
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::new(1, 2).expect("valid probability"),
+        )
+        .expect("valid stage");
 
-        let required =
-            estimate_distillation_inputs(
-                100,
-                &[stage],
-            )
-            .expect("valid estimate");
+        let required = estimate_distillation_inputs(100, &[stage]).expect("valid estimate");
 
         assert_eq!(required, 3000);
     }
 
     #[test]
     fn multiple_distillation_levels_are_applied_backwards() {
-        let first =
-            DistillationStage::new(
-                1,
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::ONE,
-            )
-            .expect("valid stage");
+        let first = DistillationStage::new(
+            1,
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::ONE,
+        )
+        .expect("valid stage");
 
-        let second =
-            DistillationStage::new(
-                2,
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::ONE,
-            )
-            .expect("valid stage");
+        let second = DistillationStage::new(
+            2,
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::ONE,
+        )
+        .expect("valid stage");
 
-        let required =
-            estimate_distillation_inputs(
-                1,
-                &[first, second],
-            )
-            .expect("valid estimate");
+        let required = estimate_distillation_inputs(1, &[first, second]).expect("valid estimate");
 
         assert_eq!(required, 225);
     }
 
     #[test]
     fn zero_demand_requires_zero_inputs() {
-        let stage =
-            DistillationStage::new(
-                1,
-                MagicStateKind::T,
-                MagicStateKind::T,
-                15,
-                1,
-                Probability::ONE,
-            )
-            .expect("valid stage");
+        let stage = DistillationStage::new(
+            1,
+            MagicStateKind::T,
+            MagicStateKind::T,
+            15,
+            1,
+            Probability::ONE,
+        )
+        .expect("valid stage");
 
         assert_eq!(
-            estimate_distillation_inputs(
-                0,
-                &[stage],
-            )
-            .expect("valid estimate"),
+            estimate_distillation_inputs(0, &[stage],).expect("valid estimate"),
             0
         );
     }
 
     #[test]
     fn custom_state_kinds_are_supported() {
-        let factory =
-            MagicStateFactory::new(
-                "custom",
-                MagicStateKind::Custom("input".into()),
-                MagicStateKind::Custom("output".into()),
-                3,
-                1,
-                Probability::ONE,
-                10,
-                1,
-            )
-            .expect("valid custom factory");
+        let factory = MagicStateFactory::new(
+            "custom",
+            MagicStateKind::Custom("input".into()),
+            MagicStateKind::Custom("output".into()),
+            3,
+            1,
+            Probability::ONE,
+            10,
+            1,
+        )
+        .expect("valid custom factory");
 
-        assert_eq!(
-            factory.output_kind().identifier(),
-            "output"
-        );
+        assert_eq!(factory.output_kind().identifier(), "output");
     }
 
     #[test]

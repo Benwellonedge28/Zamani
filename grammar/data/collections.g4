@@ -402,9 +402,15 @@ dataCollectionDeclaration
     : collectionDeclaration
     ;
 
+/*
+ * Pipelines (`source |> stage`) and pairs (`key => value`) extend a
+ * collection expression on the right. They used to be alternatives of
+ * collectionPrimaryExpression, which made the rule left-recursive.
+ */
 collectionExpression
     : collectionPrimaryExpression
       collectionPostfix*
+      collectionPipelineStage*
     ;
 
 collectionStatement
@@ -459,10 +465,10 @@ collectionDeclaration
     ;
 
 collectionVisibility
-    : PUBLIC_KW
-    | PRIVATE_KW
-    | INTERNAL_KW
-    | PROTECTED_KW
+    : PUBLIC
+    | PRIVATE
+    | INTERNAL
+    | PROTECTED
     ;
 
 collectionName
@@ -627,7 +633,7 @@ collectionModifier
     | UNIQUE_KW
     | MULTISET_KW
     | MUTABLE_KW
-    | IMMUTABLE_KW
+    | IMMUTABLE
     | PERSISTENT_KW
     | EPHEMERAL_KW
     | LAZY_KW
@@ -683,13 +689,13 @@ collectionDeclarationMember
  */
 
 collectionRequirementClause
-    : REQUIRES_KW
+    : REQUIRES
       collectionCondition
       ';'
     ;
 
 collectionConstraintClause
-    : CONSTRAINT_KW
+    : CONSTRAINT
       collectionConstraintName?
       '('
       collectionCondition
@@ -713,21 +719,21 @@ collectionCondition
  */
 
 collectionResourceClause
-    : RESOURCE_KW
+    : RESOURCE
       IDENTIFIER
       collectionAssignment?
       ';'
     ;
 
 collectionCapabilityClause
-    : CAPABILITY_KW
+    : CAPABILITY
       IDENTIFIER
       collectionAssignment?
       ';'
     ;
 
 collectionPreferenceClause
-    : PREFER_KW
+    : PREFER
       collectionExpression
       ';'
     ;
@@ -739,31 +745,31 @@ collectionPlacementClause
     ;
 
 collectionPerformanceClause
-    : PERFORMANCE_KW
+    : PERFORMANCE
       collectionExpression
       ';'
     ;
 
 collectionLatencyClause
-    : LATENCY_KW
+    : LATENCY
       collectionExpression
       ';'
     ;
 
 collectionEnergyClause
-    : ENERGY_KW
+    : ENERGY
       collectionExpression
       ';'
     ;
 
 collectionReliabilityClause
-    : RELIABILITY_KW
+    : RELIABILITY
       collectionExpression
       ';'
     ;
 
 collectionPortabilityClause
-    : PORTABILITY_KW
+    : PORTABILITY
       collectionExpression
       ';'
     ;
@@ -781,13 +787,13 @@ collectionCompatibilityClause
     ;
 
 collectionProvenanceClause
-    : PROVENANCE_KW
+    : PROVENANCE
       collectionExpression
       ';'
     ;
 
 collectionValidationClause
-    : VALIDATE_KW
+    : VALIDATE
       collectionExpression
       ';'
     ;
@@ -851,11 +857,9 @@ collectionPrimaryExpression
     | collectionTransformExpression
     | collectionComprehension
     | collectionRangeExpression
-    | collectionPipeline
     | collectionParallelExpression
     | collectionSetLiteral
     | collectionMapLiteral
-    | collectionPairLiteral
     | '(' collectionExpression ')'
     ;
 
@@ -1009,12 +1013,18 @@ collectionRangeExpression
       ')'
     ;
 
+/*
+ * Two or three arguments: start, end and an optional step. ANTLR has no
+ * `{1,2}` repetition count, so the optional third argument is spelled out.
+ */
 collectionRangeArguments
     : collectionRangeArgument
+      ','
+      collectionRangeArgument
       (
           ','
           collectionRangeArgument
-      ){1,2}
+      )?
     ;
 
 collectionRangeArgument
@@ -1068,7 +1078,7 @@ collectionArgument
  */
 
 collectionMapExpression
-    : MAP_KW
+    : MAP
       '('
       collectionExpression
       ','
@@ -1084,7 +1094,7 @@ collectionMapExpression
  */
 
 collectionFilterExpression
-    : FILTER_KW
+    : FILTER
       '('
       collectionExpression
       ','
@@ -1116,7 +1126,7 @@ collectionFlatMapExpression
  */
 
 collectionReduceExpression
-    : REDUCE_KW
+    : REDUCE
       '('
       collectionExpression
       ','
@@ -1168,10 +1178,10 @@ collectionScanExpression
  */
 
 collectionGroupExpression
-    : GROUP_KW
+    : GROUP
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionExpressionList
       ')'
     ;
@@ -1200,7 +1210,7 @@ collectionPartitionExpression
     : PARTITION_KW
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionExpressionList
       ')'
     ;
@@ -1216,7 +1226,7 @@ collectionSortExpression
     : SORT_KW
       '('
       collectionExpression
-      BY_KW
+      BY
       collectionSortKeyList
       ')'
     ;
@@ -1264,7 +1274,7 @@ collectionProjectExpression
     : PROJECT_KW
       '('
       collectionExpression
-      SELECT_KW
+      SELECT
       collectionProjectionList
       ')'
     ;
@@ -1280,7 +1290,7 @@ collectionProjectionList
 collectionProjection
     : collectionExpression
       (
-          AS_KW
+          AS
           IDENTIFIER
       )?
     ;
@@ -1296,7 +1306,7 @@ collectionJoinExpression
     : JOIN_KW
       '('
       collectionExpression
-      WITH_KW
+      WITH
       collectionExpression
       ON_KW
       collectionJoinCondition
@@ -1343,7 +1353,7 @@ collectionAggregateExpression
     ;
 
 collectionAggregateGrouping
-    : BY_KW
+    : BY
       collectionExpressionList
     ;
 
@@ -1410,7 +1420,7 @@ collectionWindowSpecification
  */
 
 collectionUnionExpression
-    : UNION_KW
+    : UNION
       '('
       collectionExpressionList
       ')'
@@ -1593,14 +1603,14 @@ collectionComprehensionProjection
     ;
 
 collectionComprehensionGenerator
-    : FOR_KW
+    : FOR
       IDENTIFIER
-      IN_KW
+      IN
       collectionExpression
     ;
 
 collectionComprehensionGuard
-    : IF_KW
+    : IF
       collectionExpression
     ;
 
@@ -1687,7 +1697,7 @@ collectionPipelineOperation
  */
 
 collectionParallelExpression
-    : PARALLEL_KW
+    : PARALLEL
       '('
       collectionExpression
       ')'
@@ -1738,15 +1748,15 @@ collectionAppendStatement
 collectionRemoveStatement
     : REMOVE_KW
       collectionExpression
-      FROM_KW
+      FROM
       collectionReference
       ';'
     ;
 
 collectionUpdateStatement
-    : UPDATE_KW
+    : UPDATE
       collectionReference
-      WHERE_KW
+      WHERE
       collectionExpression
       SET_KW
       collectionUpdateList
@@ -1811,9 +1821,9 @@ collectionMaterializeStatement
  */
 
 collectionIteration
-    : FOR_KW
+    : FOR
       IDENTIFIER
-      IN_KW
+      IN
       collectionExpression
       collectionBlock
     ;
@@ -1837,14 +1847,14 @@ collectionStatementOrExpression
  */
 
 collectionResourceStatement
-    : RESOURCE_KW
+    : RESOURCE
       IDENTIFIER
       collectionAssignment?
       ';'
     ;
 
 collectionCapabilityStatement
-    : CAPABILITY_KW
+    : CAPABILITY
       IDENTIFIER
       collectionAssignment?
       ';'
@@ -1888,17 +1898,12 @@ collectionCapabilityStatement
  */
 
 COLLECTION_KW      : 'collection'      ;
-PUBLIC_KW          : 'public'          ;
-PRIVATE_KW         : 'private'         ;
-INTERNAL_KW        : 'internal'        ;
-PROTECTED_KW       : 'protected'       ;
 
 ORDERED_KW         : 'ordered'         ;
 UNORDERED_KW       : 'unordered'       ;
 UNIQUE_KW          : 'unique'          ;
 MULTISET_KW        : 'multiset'       ;
 MUTABLE_KW         : 'mutable'        ;
-IMMUTABLE_KW       : 'immutable'       ;
 PERSISTENT_KW      : 'persistent'      ;
 EPHEMERAL_KW       : 'ephemeral'       ;
 LAZY_KW            : 'lazy'            ;
@@ -1909,38 +1914,20 @@ VERSIONED_KW       : 'versioned'       ;
 REPLAYABLE_KW      : 'replayable'      ;
 NON_REPLAYABLE_KW  : 'non_replayable' ;
 
-REQUIRES_KW        : 'requires'        ;
-CONSTRAINT_KW      : 'constraint'      ;
-RESOURCE_KW        : 'resource'        ;
-CAPABILITY_KW      : 'capability'      ;
-PREFER_KW          : 'prefer'          ;
 PLACEMENT_KW       : 'placement'       ;
-PERFORMANCE_KW     : 'performance'     ;
-LATENCY_KW         : 'latency'         ;
-ENERGY_KW          : 'energy'          ;
-RELIABILITY_KW     : 'reliability'     ;
-PORTABILITY_KW     : 'portability'     ;
 VERSION_KW         : 'version'         ;
 COMPATIBILITY_KW   : 'compatibility'   ;
-PROVENANCE_KW      : 'provenance'      ;
-VALIDATE_KW        : 'validate'        ;
 ATTRIBUTE_KW       : 'attribute'       ;
 
 RANGE_KW           : 'range'           ;
-MAP_KW             : 'map'             ;
-FILTER_KW          : 'filter'          ;
 FLAT_MAP_KW        : 'flat_map'        ;
-REDUCE_KW           : 'reduce'          ;
 FOLD_KW             : 'fold'            ;
 SCAN_KW             : 'scan'            ;
-GROUP_KW            : 'group'           ;
 PARTITION_KW        : 'partition'       ;
 SORT_KW             : 'sort'            ;
 DISTINCT_KW         : 'distinct'        ;
 PROJECT_KW          : 'project'         ;
-SELECT_KW           : 'select'          ;
 JOIN_KW             : 'join'            ;
-WITH_KW             : 'with'            ;
 ON_KW               : 'on'              ;
 INNER_KW            : 'inner'           ;
 LEFT_KW             : 'left'            ;
@@ -1957,7 +1944,6 @@ SLIDING_KW          : 'sliding'         ;
 SESSION_KW          : 'session'         ;
 COUNT_KW            : 'count'           ;
 CUSTOM_KW           : 'custom'          ;
-UNION_KW            : 'union'           ;
 DIFFERENCE_KW       : 'difference'      ;
 INTERSECTION_KW     : 'intersection'   ;
 CONCAT_KW           : 'concat'          ;
@@ -1971,18 +1957,11 @@ MATERIALIZE_KW      : 'materialize'     ;
 CHECKPOINTED_KW     : 'checkpointed'    ;
 COLLECT_KW          : 'collect'         ;
 TRANSFORM_KW        : 'transform'       ;
-FOR_KW              : 'for'             ;
-IN_KW               : 'in'              ;
-IF_KW               : 'if'              ;
-PARALLEL_KW         : 'parallel'        ;
 INSERT_KW           : 'insert'          ;
 INTO_KW             : 'into'            ;
 APPEND_KW           : 'append'          ;
 TO_KW               : 'to'             ;
 REMOVE_KW           : 'remove'          ;
-FROM_KW             : 'from'           ;
-UPDATE_KW            : 'update'         ;
-WHERE_KW             : 'where'          ;
 SET_KW               : 'set'            ;
 CLEAR_KW             : 'clear'          ;
 CONSUME_KW           : 'consume'        ;

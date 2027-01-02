@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -115,11 +114,7 @@ impl HybridConfig {
     ///
     /// An absent limit never causes a budget-exhaustion error. It does not
     /// guarantee that the operating system or allocator can satisfy a request.
-    pub fn check_budget(
-        &self,
-        kind: BudgetKind,
-        observed: u128,
-    ) -> Result<(), HybridError> {
+    pub fn check_budget(&self, kind: BudgetKind, observed: u128) -> Result<(), HybridError> {
         let Some(limit) = self.budget_limit(kind) else {
             return Ok(());
         };
@@ -130,9 +125,7 @@ impl HybridConfig {
 
         Err(HybridError::budget_exhausted(
             kind.as_str(),
-            format!(
-                "observed {observed}; configured limit is {limit}"
-            ),
+            format!("observed {observed}; configured limit is {limit}"),
         ))
     }
 }
@@ -141,9 +134,7 @@ impl HybridConfig {
 ///
 /// These limits concern work performed by the implementation. They are not
 /// universal limits on the expressiveness of Zamani or on hardware capacity.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum BudgetKind {
@@ -366,9 +357,7 @@ impl Default for DeterminismPolicy {
 }
 
 /// Handling policy for optional fields unknown to the current implementation.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum UnknownOptionalFieldPolicy {
     /// Preserve unknown optional fields when the interchange representation
@@ -409,9 +398,7 @@ impl Default for SerializationPolicy {
 /// Version identity and the actual compatibility decision belong to
 /// `version.rs`; migration implementations belong to the compatibility and
 /// interchange layers. This enum states the configured policy only.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
 pub enum OlderArtifactPolicy {
     /// Reject an older artifact unless a compatible migration is explicitly
@@ -486,10 +473,7 @@ mod tests {
         };
 
         assert_eq!(config.check_budget(BudgetKind::GraphNodes, 0), Ok(()));
-        assert_eq!(
-            config.check_budget(BudgetKind::GraphNodes, 100),
-            Ok(())
-        );
+        assert_eq!(config.check_budget(BudgetKind::GraphNodes, 100), Ok(()));
     }
 
     #[test]
@@ -522,10 +506,7 @@ mod tests {
             ..HybridConfig::default()
         };
 
-        assert_eq!(
-            config.check_budget(BudgetKind::PlanningSteps, 0),
-            Ok(())
-        );
+        assert_eq!(config.check_budget(BudgetKind::PlanningSteps, 0), Ok(()));
 
         let error = config
             .check_budget(BudgetKind::PlanningSteps, 1)
@@ -571,8 +552,7 @@ mod tests {
             ..HybridConfig::default()
         };
 
-        let encoded =
-            serde_json::to_string(&config).expect("configuration serializes");
+        let encoded = serde_json::to_string(&config).expect("configuration serializes");
         let decoded: HybridConfig =
             serde_json::from_str(&encoded).expect("configuration deserializes");
 
@@ -581,8 +561,7 @@ mod tests {
 
     #[test]
     fn omitted_fields_receive_defaults() {
-        let config: HybridConfig =
-            serde_json::from_str("{}").expect("empty config is valid");
+        let config: HybridConfig = serde_json::from_str("{}").expect("empty config is valid");
 
         assert_eq!(config, HybridConfig::default());
         assert!(config.budgets.is_unbounded());

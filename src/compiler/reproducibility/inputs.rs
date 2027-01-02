@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -148,19 +147,12 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::incremental::fingerprints::{
-    fingerprint_input_content,
-    CompilationFingerprintError,
+    fingerprint_input_content, CompilationFingerprintError,
 };
 
-use crate::compiler::reproducibility::environment::{
-    CompilationEnvironment,
-};
+use crate::compiler::reproducibility::environment::CompilationEnvironment;
 
-use crate::zuir::fingerprint::stable_hash::{
-    Fingerprint,
-    FingerprintError,
-    StableHashBuilder,
-};
+use crate::zuir::fingerprint::stable_hash::{Fingerprint, FingerprintError, StableHashBuilder};
 
 // ============================================================================
 // VERSIONING
@@ -187,12 +179,10 @@ pub const COMPILATION_INPUTS_API_VERSION: u16 = 1;
 pub const COMPILATION_INPUTS_SCHEMA_VERSION: u32 = 1;
 
 /// Canonical fingerprint domain for complete compilation inputs.
-pub const COMPILATION_INPUTS_FINGERPRINT_DOMAIN: &str =
-    "zamani.compiler.reproducibility.inputs.v1";
+pub const COMPILATION_INPUTS_FINGERPRINT_DOMAIN: &str = "zamani.compiler.reproducibility.inputs.v1";
 
 /// Canonical fingerprint domain for one source unit.
-pub const SOURCE_UNIT_FINGERPRINT_DOMAIN: &str =
-    "zamani.compiler.reproducibility.source-unit.v1";
+pub const SOURCE_UNIT_FINGERPRINT_DOMAIN: &str = "zamani.compiler.reproducibility.source-unit.v1";
 
 // ============================================================================
 // INPUT CATEGORIES
@@ -227,9 +217,7 @@ pub struct InputCategory(String);
 
 impl InputCategory {
     /// Construct a validated input category.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, CompilationInputsError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, CompilationInputsError> {
         let value = value.into();
 
         validate_identifier(&value, "input category")?;
@@ -245,10 +233,7 @@ impl InputCategory {
 }
 
 impl fmt::Display for InputCategory {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -278,9 +263,7 @@ pub struct InputIdentifier(String);
 
 impl InputIdentifier {
     /// Construct a validated logical input identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, CompilationInputsError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, CompilationInputsError> {
         let value = value.into();
 
         validate_identifier(&value, "input identifier")?;
@@ -296,10 +279,7 @@ impl InputIdentifier {
 }
 
 impl fmt::Display for InputIdentifier {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -337,8 +317,7 @@ impl SourceUnit {
         identifier: InputIdentifier,
         source: &[u8],
     ) -> Result<Self, CompilationInputsError> {
-        let content_fingerprint =
-            fingerprint_input_content(source)?;
+        let content_fingerprint = fingerprint_input_content(source)?;
 
         Ok(Self {
             identifier,
@@ -473,17 +452,12 @@ impl SourceInput {
 
     /// Retrieve a source unit by logical identity.
     #[must_use]
-    pub fn get(
-        &self,
-        identifier: &InputIdentifier,
-    ) -> Option<&SourceUnit> {
+    pub fn get(&self, identifier: &InputIdentifier) -> Option<&SourceUnit> {
         self.sources.get(identifier)
     }
 
     /// Iterate source units in deterministic logical-identifier order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&InputIdentifier, &SourceUnit)> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&InputIdentifier, &SourceUnit)> {
         self.sources.iter()
     }
 }
@@ -531,16 +505,10 @@ pub enum CompilationInputsError {
 }
 
 impl fmt::Display for CompilationInputsError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { description } => {
-                write!(
-                    formatter,
-                    "invalid compilation input {description}"
-                )
+                write!(formatter, "invalid compilation input {description}")
             }
 
             Self::DuplicateSource { identifier } => {
@@ -561,10 +529,7 @@ impl fmt::Display for CompilationInputsError {
             }
 
             Self::CountOverflow { collection } => {
-                write!(
-                    formatter,
-                    "compilation input {collection} count overflowed"
-                )
+                write!(formatter, "compilation input {collection} count overflowed")
             }
 
             Self::Fingerprinting(error) => {
@@ -575,10 +540,7 @@ impl fmt::Display for CompilationInputsError {
             }
 
             Self::ContentFingerprinting(error) => {
-                write!(
-                    formatter,
-                    "source content fingerprinting failed: {error}"
-                )
+                write!(formatter, "source content fingerprinting failed: {error}")
             }
         }
     }
@@ -615,15 +577,11 @@ fn validate_identifier(
     description: &'static str,
 ) -> Result<(), CompilationInputsError> {
     if value.trim().is_empty() {
-        return Err(CompilationInputsError::InvalidIdentifier {
-            description,
-        });
+        return Err(CompilationInputsError::InvalidIdentifier { description });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(CompilationInputsError::InvalidIdentifier {
-            description,
-        });
+        return Err(CompilationInputsError::InvalidIdentifier { description });
     }
 
     Ok(())
@@ -725,9 +683,8 @@ impl CompilationInputs {
     /// Iterate named inputs in deterministic category and identifier order.
     pub fn iter(
         &self,
-    ) -> impl ExactSizeIterator<
-        Item = (&(InputCategory, InputIdentifier), &FingerprintedInput),
-    > {
+    ) -> impl ExactSizeIterator<Item = (&(InputCategory, InputIdentifier), &FingerprintedInput)>
+    {
         self.inputs.iter()
     }
 
@@ -736,10 +693,7 @@ impl CompilationInputs {
     /// This compares fingerprints. It does not prove semantic equivalence
     /// of arbitrary source programs.
     #[must_use]
-    pub fn has_same_identity(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn has_same_identity(&self, other: &Self) -> bool {
         self.fingerprint == other.fingerprint
     }
 }
@@ -771,9 +725,7 @@ impl CompilationInputsBuilder {
     /// The environment must already have been constructed and validated
     /// by the reproducibility environment authority.
     #[must_use]
-    pub fn new(
-        environment: CompilationEnvironment,
-    ) -> Self {
+    pub fn new(environment: CompilationEnvironment) -> Self {
         Self {
             environment,
             sources: BTreeMap::new(),
@@ -791,10 +743,7 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         source: &[u8],
     ) -> Result<&mut Self, CompilationInputsError> {
-        let source_unit = SourceUnit::from_bytes(
-            identifier,
-            source,
-        )?;
+        let source_unit = SourceUnit::from_bytes(identifier, source)?;
 
         self.add_source_unit(source_unit)
     }
@@ -846,10 +795,7 @@ impl CompilationInputsBuilder {
         &mut self,
         input: FingerprintedInput,
     ) -> Result<&mut Self, CompilationInputsError> {
-        let key = (
-            input.category.clone(),
-            input.identifier.clone(),
-        );
+        let key = (input.category.clone(), input.identifier.clone());
 
         if self.inputs.contains_key(&key) {
             return Err(CompilationInputsError::DuplicateInput {
@@ -872,13 +818,11 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         fingerprint: Fingerprint,
     ) -> Result<&mut Self, CompilationInputsError> {
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                InputCategory::new("dependency")?,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(
+            InputCategory::new("dependency")?,
+            identifier,
+            fingerprint,
+        ))
     }
 
     /// Register a compiler configuration fingerprint.
@@ -891,13 +835,11 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         fingerprint: Fingerprint,
     ) -> Result<&mut Self, CompilationInputsError> {
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                InputCategory::new("configuration")?,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(
+            InputCategory::new("configuration")?,
+            identifier,
+            fingerprint,
+        ))
     }
 
     /// Register a semantic-context fingerprint.
@@ -909,13 +851,11 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         fingerprint: Fingerprint,
     ) -> Result<&mut Self, CompilationInputsError> {
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                InputCategory::new("semantic-context")?,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(
+            InputCategory::new("semantic-context")?,
+            identifier,
+            fingerprint,
+        ))
     }
 
     /// Register a canonical universal IR fingerprint.
@@ -926,13 +866,11 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         fingerprint: Fingerprint,
     ) -> Result<&mut Self, CompilationInputsError> {
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                InputCategory::new("universal-ir")?,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(
+            InputCategory::new("universal-ir")?,
+            identifier,
+            fingerprint,
+        ))
     }
 
     /// Register a domain-specific IR fingerprint.
@@ -952,13 +890,7 @@ impl CompilationInputsBuilder {
     ) -> Result<&mut Self, CompilationInputsError> {
         let category = InputCategory::new(domain)?;
 
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                category,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(category, identifier, fingerprint))
     }
 
     /// Register a compiler or provider component fingerprint.
@@ -970,13 +902,11 @@ impl CompilationInputsBuilder {
         identifier: InputIdentifier,
         fingerprint: Fingerprint,
     ) -> Result<&mut Self, CompilationInputsError> {
-        self.add_fingerprinted_input(
-            FingerprintedInput::new(
-                InputCategory::new("compiler-component")?,
-                identifier,
-                fingerprint,
-            ),
-        )
+        self.add_fingerprinted_input(FingerprintedInput::new(
+            InputCategory::new("compiler-component")?,
+            identifier,
+            fingerprint,
+        ))
     }
 
     /// Construct the immutable complete compilation-input identity.
@@ -986,11 +916,8 @@ impl CompilationInputsBuilder {
     ///
     /// All counts are checked before encoding.
     pub fn build(self) -> Result<CompilationInputs, CompilationInputsError> {
-        let fingerprint = fingerprint_compilation_inputs(
-            &self.environment,
-            &self.sources,
-            &self.inputs,
-        )?;
+        let fingerprint =
+            fingerprint_compilation_inputs(&self.environment, &self.sources, &self.inputs)?;
 
         Ok(CompilationInputs {
             environment: self.environment,
@@ -1013,15 +940,8 @@ impl CompilationInputsBuilder {
 ///
 /// It only rejects a value that cannot be represented by the fingerprint
 /// protocol's explicitly defined unsigned count field.
-fn canonical_count(
-    count: usize,
-    collection: &'static str,
-) -> Result<u64, CompilationInputsError> {
-    u64::try_from(count).map_err(|_| {
-        CompilationInputsError::CountOverflow {
-            collection,
-        }
-    })
+fn canonical_count(count: usize, collection: &'static str) -> Result<u64, CompilationInputsError> {
+    u64::try_from(count).map_err(|_| CompilationInputsError::CountOverflow { collection })
 }
 
 /// Construct the complete canonical compilation-input fingerprint.
@@ -1037,72 +957,34 @@ fn canonical_count(
 fn fingerprint_compilation_inputs(
     environment: &CompilationEnvironment,
     sources: &BTreeMap<InputIdentifier, SourceUnit>,
-    inputs: &BTreeMap<
-        (InputCategory, InputIdentifier),
-        FingerprintedInput,
-    >,
+    inputs: &BTreeMap<(InputCategory, InputIdentifier), FingerprintedInput>,
 ) -> Result<Fingerprint, CompilationInputsError> {
-    let source_count = canonical_count(
-        sources.len(),
-        "source",
-    )?;
+    let source_count = canonical_count(sources.len(), "source")?;
 
-    let input_count = canonical_count(
-        inputs.len(),
-        "named input",
-    )?;
+    let input_count = canonical_count(inputs.len(), "named input")?;
 
-    let mut builder = StableHashBuilder::new(
-        COMPILATION_INPUTS_FINGERPRINT_DOMAIN,
-    )?;
+    let mut builder = StableHashBuilder::new(COMPILATION_INPUTS_FINGERPRINT_DOMAIN)?;
 
-    builder.field_u32(
-        "schema_version",
-        COMPILATION_INPUTS_SCHEMA_VERSION,
-    )?;
+    builder.field_u32("schema_version", COMPILATION_INPUTS_SCHEMA_VERSION)?;
 
-    builder.field_fingerprint(
-        "environment_fingerprint",
-        environment.fingerprint(),
-    )?;
+    builder.field_fingerprint("environment_fingerprint", environment.fingerprint())?;
 
-    builder.field_u64(
-        "source_count",
-        source_count,
-    )?;
+    builder.field_u64("source_count", source_count)?;
 
     for (identifier, source) in sources {
-        builder.field_str(
-            "source_identifier",
-            identifier.as_str(),
-        )?;
+        builder.field_str("source_identifier", identifier.as_str())?;
 
-        builder.field_fingerprint(
-            "source_content_fingerprint",
-            source.content_fingerprint(),
-        )?;
+        builder.field_fingerprint("source_content_fingerprint", source.content_fingerprint())?;
     }
 
-    builder.field_u64(
-        "named_input_count",
-        input_count,
-    )?;
+    builder.field_u64("named_input_count", input_count)?;
 
     for ((category, identifier), input) in inputs {
-        builder.field_str(
-            "input_category",
-            category.as_str(),
-        )?;
+        builder.field_str("input_category", category.as_str())?;
 
-        builder.field_str(
-            "input_identifier",
-            identifier.as_str(),
-        )?;
+        builder.field_str("input_identifier", identifier.as_str())?;
 
-        builder.field_fingerprint(
-            "input_fingerprint",
-            input.fingerprint(),
-        )?;
+        builder.field_fingerprint("input_fingerprint", input.fingerprint())?;
     }
 
     Ok(builder.finish())
@@ -1131,13 +1013,11 @@ mod tests {
     }
 
     fn identifier(value: &str) -> InputIdentifier {
-        InputIdentifier::new(value)
-            .expect("test identifier must be valid")
+        InputIdentifier::new(value).expect("test identifier must be valid")
     }
 
     fn category(value: &str) -> InputCategory {
-        InputCategory::new(value)
-            .expect("test category must be valid")
+        InputCategory::new(value).expect("test category must be valid")
     }
 
     #[test]
@@ -1153,57 +1033,35 @@ mod tests {
 
     #[test]
     fn source_content_fingerprint_is_deterministic() {
-        let first = SourceUnit::from_bytes(
-            identifier("module:main"),
-            b"fn main() {}",
-        )
-        .expect("source must fingerprint");
+        let first = SourceUnit::from_bytes(identifier("module:main"), b"fn main() {}")
+            .expect("source must fingerprint");
 
-        let second = SourceUnit::from_bytes(
-            identifier("module:main"),
-            b"fn main() {}",
-        )
-        .expect("source must fingerprint");
+        let second = SourceUnit::from_bytes(identifier("module:main"), b"fn main() {}")
+            .expect("source must fingerprint");
 
-        assert_eq!(
-            first.content_fingerprint(),
-            second.content_fingerprint(),
-        );
+        assert_eq!(first.content_fingerprint(), second.content_fingerprint(),);
     }
 
     #[test]
     fn different_source_contents_produce_different_fingerprints() {
-        let first = SourceUnit::from_bytes(
-            identifier("module:main"),
-            b"fn main() {}",
-        )
-        .expect("source must fingerprint");
+        let first = SourceUnit::from_bytes(identifier("module:main"), b"fn main() {}")
+            .expect("source must fingerprint");
 
-        let second = SourceUnit::from_bytes(
-            identifier("module:main"),
-            b"fn main() { return; }",
-        )
-        .expect("source must fingerprint");
+        let second = SourceUnit::from_bytes(identifier("module:main"), b"fn main() { return; }")
+            .expect("source must fingerprint");
 
-        assert_ne!(
-            first.content_fingerprint(),
-            second.content_fingerprint(),
-        );
+        assert_ne!(first.content_fingerprint(), second.content_fingerprint(),);
     }
 
     #[test]
     fn duplicate_sources_are_rejected() {
-        let mut builder =
-            CompilationInputsBuilder::new(test_environment());
+        let mut builder = CompilationInputsBuilder::new(test_environment());
 
         builder
             .add_source(identifier("module:main"), b"fn main() {}")
             .expect("first source must be accepted");
 
-        let result = builder.add_source(
-            identifier("module:main"),
-            b"fn other() {}",
-        );
+        let result = builder.add_source(identifier("module:main"), b"fn other() {}");
 
         assert!(matches!(
             result,
@@ -1213,20 +1071,13 @@ mod tests {
 
     #[test]
     fn duplicate_named_inputs_are_rejected() {
-        let mut builder =
-            CompilationInputsBuilder::new(test_environment());
+        let mut builder = CompilationInputsBuilder::new(test_environment());
 
         builder
-            .add_dependency(
-                identifier("package:math"),
-                test_fingerprint(4),
-            )
+            .add_dependency(identifier("package:math"), test_fingerprint(4))
             .expect("first dependency must be accepted");
 
-        let result = builder.add_dependency(
-            identifier("package:math"),
-            test_fingerprint(5),
-        );
+        let result = builder.add_dependency(identifier("package:math"), test_fingerprint(5));
 
         assert!(matches!(
             result,
@@ -1236,8 +1087,7 @@ mod tests {
 
     #[test]
     fn insertion_order_does_not_change_complete_identity() {
-        let mut first =
-            CompilationInputsBuilder::new(test_environment());
+        let mut first = CompilationInputsBuilder::new(test_environment());
 
         first
             .add_source(identifier("module:a"), b"source a")
@@ -1248,29 +1098,19 @@ mod tests {
             .expect("source b");
 
         first
-            .add_dependency(
-                identifier("package:alpha"),
-                test_fingerprint(10),
-            )
+            .add_dependency(identifier("package:alpha"), test_fingerprint(10))
             .expect("dependency alpha");
 
         first
-            .add_dependency(
-                identifier("package:beta"),
-                test_fingerprint(11),
-            )
+            .add_dependency(identifier("package:beta"), test_fingerprint(11))
             .expect("dependency beta");
 
         let first = first.build().expect("first input set");
 
-        let mut second =
-            CompilationInputsBuilder::new(test_environment());
+        let mut second = CompilationInputsBuilder::new(test_environment());
 
         second
-            .add_dependency(
-                identifier("package:beta"),
-                test_fingerprint(11),
-            )
+            .add_dependency(identifier("package:beta"), test_fingerprint(11))
             .expect("dependency beta");
 
         second
@@ -1278,10 +1118,7 @@ mod tests {
             .expect("source b");
 
         second
-            .add_dependency(
-                identifier("package:alpha"),
-                test_fingerprint(10),
-            )
+            .add_dependency(identifier("package:alpha"), test_fingerprint(10))
             .expect("dependency alpha");
 
         second
@@ -1290,16 +1127,12 @@ mod tests {
 
         let second = second.build().expect("second input set");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn environment_changes_change_complete_identity() {
-        let mut first =
-            CompilationInputsBuilder::new(test_environment());
+        let mut first = CompilationInputsBuilder::new(test_environment());
 
         first
             .add_source(identifier("module:main"), b"fn main() {}")
@@ -1315,8 +1148,7 @@ mod tests {
         .build()
         .expect("other environment");
 
-        let mut second =
-            CompilationInputsBuilder::new(other_environment);
+        let mut second = CompilationInputsBuilder::new(other_environment);
 
         second
             .add_source(identifier("module:main"), b"fn main() {}")
@@ -1324,16 +1156,12 @@ mod tests {
 
         let second = second.build().expect("second input set");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn source_identity_changes_complete_identity() {
-        let mut first =
-            CompilationInputsBuilder::new(test_environment());
+        let mut first = CompilationInputsBuilder::new(test_environment());
 
         first
             .add_source(identifier("module:a"), b"same bytes")
@@ -1341,8 +1169,7 @@ mod tests {
 
         let first = first.build().expect("first input set");
 
-        let mut second =
-            CompilationInputsBuilder::new(test_environment());
+        let mut second = CompilationInputsBuilder::new(test_environment());
 
         second
             .add_source(identifier("module:b"), b"same bytes")
@@ -1350,48 +1177,33 @@ mod tests {
 
         let second = second.build().expect("second input set");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn named_input_fingerprint_changes_complete_identity() {
-        let mut first =
-            CompilationInputsBuilder::new(test_environment());
+        let mut first = CompilationInputsBuilder::new(test_environment());
 
         first
-            .add_dependency(
-                identifier("package:math"),
-                test_fingerprint(31),
-            )
+            .add_dependency(identifier("package:math"), test_fingerprint(31))
             .expect("dependency");
 
         let first = first.build().expect("first input set");
 
-        let mut second =
-            CompilationInputsBuilder::new(test_environment());
+        let mut second = CompilationInputsBuilder::new(test_environment());
 
         second
-            .add_dependency(
-                identifier("package:math"),
-                test_fingerprint(32),
-            )
+            .add_dependency(identifier("package:math"), test_fingerprint(32))
             .expect("dependency");
 
         let second = second.build().expect("second input set");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn domain_ir_inputs_remain_extensible() {
-        let mut builder =
-            CompilationInputsBuilder::new(test_environment());
+        let mut builder = CompilationInputsBuilder::new(test_environment());
 
         builder
             .add_domain_ir(
@@ -1408,8 +1220,7 @@ mod tests {
 
     #[test]
     fn source_collection_is_deterministically_ordered() {
-        let mut builder =
-            CompilationInputsBuilder::new(test_environment());
+        let mut builder = CompilationInputsBuilder::new(test_environment());
 
         builder
             .add_source(identifier("module:z"), b"z")
@@ -1427,10 +1238,7 @@ mod tests {
             .map(|(identifier, _)| identifier.as_str())
             .collect();
 
-        assert_eq!(
-            identifiers,
-            vec!["module:a", "module:z"],
-        );
+        assert_eq!(identifiers, vec!["module:a", "module:z"],);
     }
 
     #[test]
@@ -1445,8 +1253,7 @@ mod tests {
 
     #[test]
     fn complete_identity_is_stable_across_repeated_builds() {
-        let mut first =
-            CompilationInputsBuilder::new(test_environment());
+        let mut first = CompilationInputsBuilder::new(test_environment());
 
         first
             .add_source(identifier("module:main"), b"fn main() {}")
@@ -1454,8 +1261,7 @@ mod tests {
 
         let first = first.build().expect("first build");
 
-        let mut second =
-            CompilationInputsBuilder::new(test_environment());
+        let mut second = CompilationInputsBuilder::new(test_environment());
 
         second
             .add_source(identifier("module:main"), b"fn main() {}")

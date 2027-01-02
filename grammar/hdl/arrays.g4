@@ -1277,7 +1277,7 @@
  * ============================================================================
  */
 
-parser grammar Arrays;
+parser grammar HdlArrays;
 
 options {
     tokenVocab = ZamaniLexer;

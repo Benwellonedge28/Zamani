@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -196,7 +195,7 @@ mod tests {
         // Taking references to each module's public API verifies that the
         // composition root resolves the existing submodules without creating
         // a second type namespace or relying on wildcard re-exports.
-        let _ = assertions::validate_assertions;
+        let _ = assertions::AssertionLimits::default;
         let _ = coverage::analyze_coverage;
         let _ = equivalence::analyze_equivalence;
         let _ = invariants::analyze_invariants;

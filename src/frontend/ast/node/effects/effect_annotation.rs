@@ -149,7 +149,7 @@
 //! - ZUIR;
 //! - quantum IR;
 //! - QIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - MLIR;
 //! - LLVM;
 //! - hardware;
@@ -340,15 +340,7 @@ impl EffectAnnotation {
         namespace: impl Into<String>,
         name: impl Into<String>,
     ) -> Result<Self, EffectAnnotationError> {
-        Self::new_with_arguments(
-            id,
-            span,
-            metadata,
-            namespace,
-            name,
-            None,
-            Vec::new(),
-        )
+        Self::new_with_arguments(id, span, metadata, namespace, name, None, Vec::new())
     }
 
     /// Creates an effect annotation with an optional value and argument list.
@@ -357,6 +349,10 @@ impl EffectAnnotation {
     ///
     /// The supplied `NodeId`s are not dereferenced or resolved here. Existence
     /// and child-kind relationships are validated by the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn new_with_arguments(
         id: NodeId,
         span: Span,
@@ -379,12 +375,7 @@ impl EffectAnnotation {
         }
 
         Ok(Self {
-            node: Node::new(
-                id,
-                effect_annotation_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, effect_annotation_node_kind(), span, metadata),
             namespace,
             name,
             value,
@@ -393,6 +384,10 @@ impl EffectAnnotation {
     }
 
     /// Creates an annotation with a single source-level value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn with_value(
         id: NodeId,
         span: Span,
@@ -443,21 +438,21 @@ impl EffectAnnotation {
     /// Returns the number of annotation arguments.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns `true` when this annotation has no arguments.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns `true` when this annotation has a source-level value.
     #[inline]
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -467,8 +462,7 @@ impl EffectAnnotation {
     /// It is not a backend instruction identifier.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -502,20 +496,18 @@ impl EffectAnnotation {
     }
 
     /// Replaces the argument list and returns the previous list.
-    pub fn replace_arguments(
-        &mut self,
-        arguments: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         core::mem::replace(&mut self.arguments, arguments)
     }
 
     /// Replaces the annotation's source-level value.
     ///
     /// An empty value is rejected.
-    pub fn set_value(
-        &mut self,
-        value: Option<String>,
-    ) -> Result<(), EffectAnnotationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] in these cases: annotation value was supplied but empty.
+    pub fn set_value(&mut self, value: Option<String>) -> Result<(), EffectAnnotationError> {
         if let Some(value) = value.as_deref() {
             if value.is_empty() {
                 return Err(EffectAnnotationError::EmptyValue);
@@ -546,6 +538,10 @@ impl EffectAnnotation {
     /// This method intentionally does not inspect referenced child nodes.
     /// Cross-node validation belongs to the AST structural validation layer,
     /// where the canonical AST store is available.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] in these cases: annotation value was supplied but empty; the embedded node has the wrong AST classification.
     pub fn validate(&self) -> Result<(), EffectAnnotationError> {
         validate_component(&self.namespace, "namespace")?;
         validate_component(&self.name, "name")?;
@@ -617,6 +613,10 @@ pub struct EffectAnnotationIdentity {
 
 impl EffectAnnotationIdentity {
     /// Creates an annotation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -647,8 +647,7 @@ impl EffectAnnotationIdentity {
     /// Returns the stable qualified identity.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -660,12 +659,7 @@ impl EffectAnnotationIdentity {
 
 impl fmt::Display for EffectAnnotationIdentity {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}:{}", self.namespace, self.name)
     }
 }
 
@@ -695,43 +689,29 @@ impl fmt::Display for EffectAnnotationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyNamespace => {
-                formatter.write_str(
-                    "effect annotation namespace must not be empty",
-                )
+                formatter.write_str("effect annotation namespace must not be empty")
             }
 
-            Self::EmptyName => {
-                formatter.write_str(
-                    "effect annotation name must not be empty",
-                )
-            }
+            Self::EmptyName => formatter.write_str("effect annotation name must not be empty"),
 
             Self::InvalidNamespaceCharacter(character) => {
                 write!(
                     formatter,
-                    "effect annotation namespace contains forbidden character {:?}",
-                    character
+                    "effect annotation namespace contains forbidden character {character:?}"
                 )
             }
 
             Self::InvalidNameCharacter(character) => {
                 write!(
                     formatter,
-                    "effect annotation name contains forbidden character {:?}",
-                    character
+                    "effect annotation name contains forbidden character {character:?}"
                 )
             }
 
-            Self::EmptyValue => {
-                formatter.write_str(
-                    "effect annotation value must not be empty",
-                )
-            }
+            Self::EmptyValue => formatter.write_str("effect annotation value must not be empty"),
 
             Self::InvalidNodeKind => {
-                formatter.write_str(
-                    "effect annotation contains an invalid AST node kind",
-                )
+                formatter.write_str("effect annotation contains an invalid AST node kind")
             }
         }
     }
@@ -747,10 +727,7 @@ impl std::error::Error for EffectAnnotationError {}
 /// `/`, `\`, `:`, whitespace, and control characters are rejected because they
 /// would make the qualified `namespace:name` identity ambiguous or unsuitable
 /// for deterministic tooling.
-fn validate_component(
-    value: &str,
-    component: &'static str,
-) -> Result<(), EffectAnnotationError> {
+fn validate_component(value: &str, component: &'static str) -> Result<(), EffectAnnotationError> {
     if value.is_empty() {
         return Err(match component {
             "namespace" => EffectAnnotationError::EmptyNamespace,
@@ -764,9 +741,7 @@ fn validate_component(
             || matches!(character, '/' | '\\' | ':')
         {
             return Err(match component {
-                "namespace" => {
-                    EffectAnnotationError::InvalidNamespaceCharacter(character)
-                }
+                "namespace" => EffectAnnotationError::InvalidNamespaceCharacter(character),
                 _ => EffectAnnotationError::InvalidNameCharacter(character),
             });
         }
@@ -805,16 +780,10 @@ mod tests {
 
         assert_eq!(annotation.namespace(), "zamani");
         assert_eq!(annotation.name(), "deterministic");
-        assert_eq!(
-            annotation.qualified_name(),
-            "zamani:deterministic"
-        );
+        assert_eq!(annotation.qualified_name(), "zamani:deterministic");
         assert!(annotation.value().is_none());
         assert!(annotation.arguments().is_empty());
-        assert_eq!(
-            annotation.kind(),
-            &NodeKind::Core(CoreNodeKind::Annotation)
-        );
+        assert_eq!(annotation.kind(), &NodeKind::Core(CoreNodeKind::Annotation));
     }
 
     #[test]
@@ -829,10 +798,7 @@ mod tests {
         )
         .expect("valid annotation");
 
-        assert_eq!(
-            annotation.value(),
-            Some("source-level-value")
-        );
+        assert_eq!(annotation.value(), Some("source-level-value"));
     }
 
     #[test]
@@ -864,10 +830,7 @@ mod tests {
             "annotation",
         );
 
-        assert_eq!(
-            result,
-            Err(EffectAnnotationError::EmptyNamespace)
-        );
+        assert_eq!(result, Err(EffectAnnotationError::EmptyNamespace));
     }
 
     #[test]
@@ -880,10 +843,7 @@ mod tests {
             "",
         );
 
-        assert_eq!(
-            result,
-            Err(EffectAnnotationError::EmptyName)
-        );
+        assert_eq!(result, Err(EffectAnnotationError::EmptyName));
     }
 
     #[test]
@@ -913,10 +873,7 @@ mod tests {
             "",
         );
 
-        assert_eq!(
-            result,
-            Err(EffectAnnotationError::EmptyValue)
-        );
+        assert_eq!(result, Err(EffectAnnotationError::EmptyValue));
     }
 
     #[test]
@@ -936,10 +893,7 @@ mod tests {
 
         assert_eq!(identity.namespace(), "zamani");
         assert_eq!(identity.name(), "deterministic");
-        assert_eq!(
-            identity.qualified_name(),
-            "zamani:deterministic"
-        );
+        assert_eq!(identity.qualified_name(), "zamani:deterministic");
     }
 
     #[test]
@@ -976,9 +930,6 @@ mod tests {
         )
         .expect("valid annotation");
 
-        assert_eq!(
-            annotation.to_string(),
-            "zamani:mode=source"
-        );
+        assert_eq!(annotation.to_string(), "zamani:mode=source");
     }
 }

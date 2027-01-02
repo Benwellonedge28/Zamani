@@ -743,7 +743,7 @@ wasmParameter
 
 
 wasmReturnClause
-    : ARROW
+    : THIN_ARROW
       wasmResultTypes
     ;
 
@@ -1128,9 +1128,9 @@ wasmElementValue
 
 
 wasmElementList
-    : LBRACK
+    : LBRACKET
       expression*
-      RBRACK
+      RBRACKET
     ;
 
 

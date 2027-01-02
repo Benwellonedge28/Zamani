@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -320,7 +319,6 @@
 //!
 //! Implementation details remain inside their respective child modules.
 
-
 // ============================================================================
 // COMPONENT IDENTIFICATION
 // ============================================================================
@@ -333,16 +331,15 @@ pub const COMPONENT: &str = "zur.io";
 /// This version identifies the public composition contract.
 ///
 /// It is NOT:
-//!
-//! - The Zamani language version.
-//! - The Cargo package version.
-//! - The runtime ABI version.
-//! - The standard-library API version.
-//! - A device-provider version.
-//! - A filesystem-provider version.
-//! - A network-protocol version.
+///
+/// - The Zamani language version.
+/// - The Cargo package version.
+/// - The runtime ABI version.
+/// - The standard-library API version.
+/// - A device-provider version.
+/// - A filesystem-provider version.
+/// - A network-protocol version.
 pub const API_VERSION: &str = "1.0.0";
-
 
 // ============================================================================
 // CHILD MODULES
@@ -382,7 +379,6 @@ pub mod devices;
 /// Does not implement an executor or transport.
 pub mod operations;
 
-
 // ============================================================================
 // PUBLIC HOST I/O API
 // ============================================================================
@@ -392,7 +388,6 @@ pub mod operations;
 /// This is the ZUR integration adapter over the existing
 /// standard-library console and filesystem APIs.
 pub use host::HostIo;
-
 
 // ============================================================================
 // PUBLIC STREAM API
@@ -434,7 +429,6 @@ pub use streams::AsyncTransferStats;
 /// Canonical synchronous incremental stream-copy operation.
 pub use streams::copy_sync_stream;
 
-
 // ============================================================================
 // PUBLIC DEVICE API
 // ============================================================================
@@ -471,7 +465,6 @@ pub use devices::ZurDeviceProvider;
 /// Canonical device-provider identity.
 pub use devices::ZurDeviceProviderId;
 
-
 // ============================================================================
 // PUBLIC OPERATION API
 // ============================================================================
@@ -493,7 +486,6 @@ pub use operations::OperationHandle;
 
 /// Explicitly constructed I/O operation registry.
 pub use operations::IoOperationRegistry;
-
 
 // ============================================================================
 // SUBSYSTEM DESCRIPTOR
@@ -549,7 +541,6 @@ impl IoSubsystemDescriptor {
     }
 }
 
-
 // ============================================================================
 // PUBLIC DESCRIPTOR ACCESS
 // ============================================================================
@@ -561,7 +552,6 @@ impl IoSubsystemDescriptor {
 pub const fn descriptor() -> IoSubsystemDescriptor {
     IoSubsystemDescriptor::current()
 }
-
 
 // ============================================================================
 // SUBSYSTEM METADATA
@@ -579,7 +569,6 @@ pub const fn api_version() -> &'static str {
     API_VERSION
 }
 
-
 // ============================================================================
 // ARCHITECTURAL TESTS
 // ============================================================================
@@ -594,18 +583,12 @@ mod tests {
 
     #[test]
     fn component_identifier_is_stable() {
-        assert_eq!(
-            component_name(),
-            "zur.io",
-        );
+        assert_eq!(component_name(), "zur.io",);
     }
 
     #[test]
     fn api_version_is_available() {
-        assert_eq!(
-            api_version(),
-            API_VERSION,
-        );
+        assert_eq!(api_version(), API_VERSION,);
     }
 
     #[test]
@@ -626,41 +609,28 @@ mod tests {
     fn descriptor_identifies_the_subsystem() {
         let value = descriptor();
 
-        assert_eq!(
-            value.component,
-            COMPONENT,
-        );
+        assert_eq!(value.component, COMPONENT,);
 
-        assert_eq!(
-            value.api_version,
-            API_VERSION,
-        );
+        assert_eq!(value.api_version, API_VERSION,);
     }
 
     #[test]
     fn descriptor_is_target_independent() {
         let value = descriptor();
 
-        assert!(
-            !value.hardware_target_required,
-        );
+        assert!(!value.hardware_target_required,);
     }
 
     #[test]
     fn descriptor_requires_no_global_initialization() {
         let value = descriptor();
 
-        assert!(
-            !value.global_initialization_required,
-        );
+        assert!(!value.global_initialization_required,);
     }
 
     #[test]
     fn descriptor_is_deterministic() {
-        assert_eq!(
-            descriptor(),
-            IoSubsystemDescriptor::current(),
-        );
+        assert_eq!(descriptor(), IoSubsystemDescriptor::current(),);
     }
 
     // ------------------------------------------------------------------------
@@ -669,25 +639,13 @@ mod tests {
 
     #[test]
     fn all_io_components_are_composed() {
-        assert_eq!(
-            host::COMPONENT,
-            "zur.io.host",
-        );
+        assert_eq!(host::COMPONENT, "zur.io.host",);
 
-        assert_eq!(
-            streams::COMPONENT,
-            "zur.io.streams",
-        );
+        assert_eq!(streams::COMPONENT, "zur.io.streams",);
 
-        assert_eq!(
-            devices::COMPONENT,
-            "zur.io.devices",
-        );
+        assert_eq!(devices::COMPONENT, "zur.io.devices",);
 
-        assert_eq!(
-            operations::COMPONENT,
-            "zur.io.operations",
-        );
+        assert_eq!(operations::COMPONENT, "zur.io.operations",);
     }
 
     #[test]

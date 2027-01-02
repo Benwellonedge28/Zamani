@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -114,13 +113,8 @@ use std::error::Error;
 use std::fmt;
 
 pub use crate::zuir::values::capability::{
-    CapabilityRef,
-    CapabilityRequirement,
-    CapabilityValidationBudget,
-    CapabilityValidationError,
-    CapabilityValue,
-    CapabilityVersion,
-    CapabilityVersionConstraint,
+    CapabilityRef, CapabilityRequirement, CapabilityValidationBudget, CapabilityValidationError,
+    CapabilityValue, CapabilityVersion, CapabilityVersionConstraint,
 };
 
 /// Result type for ZCIR capability collection operations.
@@ -193,7 +187,7 @@ impl ZcirCapabilityRequirements {
     /// This constructor preserves the supplied order and duplicates.
     /// Call `validate` before trusting externally supplied entries.
     #[must_use]
-    pub fn from_entries(entries: Vec<CapabilityRequirement>) -> Self {
+    pub const fn from_entries(entries: Vec<CapabilityRequirement>) -> Self {
         Self { entries }
     }
 
@@ -204,13 +198,13 @@ impl ZcirCapabilityRequirements {
 
     /// Return the number of requirement entries.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Return whether the collection contains no entries.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -238,6 +232,10 @@ impl ZcirCapabilityRequirements {
     /// This checks local structure only. It does not establish that a
     /// capability is registered, supported, authorized, or feasible on any
     /// target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate(&self) -> ZcirCapabilitiesResult<()> {
         self.validate_with(&ZcirCapabilitiesValidationBudget::unlimited())
     }
@@ -246,6 +244,10 @@ impl ZcirCapabilityRequirements {
     ///
     /// On failure, the error identifies the first failing entry in stable
     /// insertion order. No entries are removed or rewritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_with` fails.
     pub fn validate_with(
         &self,
         budget: &ZcirCapabilitiesValidationBudget,
@@ -262,22 +264,17 @@ impl ZcirCapabilityRequirements {
         for (index, requirement) in self.entries.iter().enumerate() {
             requirement
                 .validate_with(&budget.per_requirement)
-                .map_err(|source| {
-                    ZcirCapabilitiesError::InvalidRequirement {
-                        index,
-                        source,
-                    }
-                })?;
+                .map_err(|source| ZcirCapabilitiesError::InvalidRequirement { index, source })?;
         }
 
         Ok(())
     }
 
     /// Iterate over requirements in insertion order.
+    #[must_use]
     pub fn iter(
         &self,
-    ) -> impl ExactSizeIterator<Item = &CapabilityRequirement> + DoubleEndedIterator
-    {
+    ) -> impl ExactSizeIterator<Item = &CapabilityRequirement> + DoubleEndedIterator {
         self.entries.iter()
     }
 }
@@ -357,9 +354,7 @@ mod tests {
     use super::*;
 
     fn requirement(name: &str) -> CapabilityRequirement {
-        CapabilityRequirement::new(
-            CapabilityRef::parse(name).expect("valid capability name"),
-        )
+        CapabilityRequirement::new(CapabilityRef::parse(name).expect("valid capability name"))
     }
 
     #[test]
@@ -378,12 +373,11 @@ mod tests {
         let second = requirement("future::classical::vector_execution");
         let third = requirement("zamani::classical::integer");
 
-        let requirements =
-            ZcirCapabilityRequirements::from_entries(vec![
-                first.clone(),
-                second.clone(),
-                third.clone(),
-            ]);
+        let requirements = ZcirCapabilityRequirements::from_entries(vec![
+            first.clone(),
+            second.clone(),
+            third.clone(),
+        ]);
 
         assert_eq!(requirements.len(), 3);
         assert_eq!(requirements.as_slice()[0], first);
@@ -401,16 +395,13 @@ mod tests {
 
     #[test]
     fn enforces_only_an_explicit_collection_budget() {
-        let requirements =
-            ZcirCapabilityRequirements::from_entries(vec![
-                requirement("zamani::classical::integer"),
-                requirement("zamani::classical::control_flow"),
-            ]);
+        let requirements = ZcirCapabilityRequirements::from_entries(vec![
+            requirement("zamani::classical::integer"),
+            requirement("zamani::classical::control_flow"),
+        ]);
 
-        let budget = ZcirCapabilitiesValidationBudget::bounded(
-            1,
-            CapabilityValidationBudget::unlimited(),
-        );
+        let budget =
+            ZcirCapabilitiesValidationBudget::bounded(1, CapabilityValidationBudget::unlimited());
 
         assert!(matches!(
             requirements.validate_with(&budget),
@@ -425,9 +416,9 @@ mod tests {
 
     #[test]
     fn append_preserves_both_input_orders() {
-        let mut left = ZcirCapabilityRequirements::from_entries(vec![
-            requirement("zamani::classical::integer"),
-        ]);
+        let mut left = ZcirCapabilityRequirements::from_entries(vec![requirement(
+            "zamani::classical::integer",
+        )]);
         let mut right = ZcirCapabilityRequirements::from_entries(vec![
             requirement("zamani::classical::control_flow"),
             requirement("future::classical::vector_execution"),
@@ -454,39 +445,29 @@ mod tests {
     #[test]
     fn rejects_invalid_requirement_property_values() {
         let mut item = requirement("zamani::classical::integer");
-        item.properties.insert(
-            String::new(),
-            CapabilityValue::Boolean(true),
-        );
+        item.properties
+            .insert(String::new(), CapabilityValue::Boolean(true));
 
-        let requirements =
-            ZcirCapabilityRequirements::from_entries(vec![item]);
+        let requirements = ZcirCapabilityRequirements::from_entries(vec![item]);
 
         assert!(matches!(
             requirements.validate(),
-            Err(ZcirCapabilitiesError::InvalidRequirement {
-                index: 0,
-                ..
-            })
+            Err(ZcirCapabilitiesError::InvalidRequirement { index: 0, .. })
         ));
     }
 
     #[test]
     fn empty_explicit_budget_accepts_only_empty_collection() {
-        let budget = ZcirCapabilitiesValidationBudget::bounded(
-            0,
-            CapabilityValidationBudget::unlimited(),
-        );
+        let budget =
+            ZcirCapabilitiesValidationBudget::bounded(0, CapabilityValidationBudget::unlimited());
 
-        assert!(
-            ZcirCapabilityRequirements::new()
-                .validate_with(&budget)
-                .is_ok()
-        );
+        assert!(ZcirCapabilityRequirements::new()
+            .validate_with(&budget)
+            .is_ok());
 
-        let nonempty = ZcirCapabilityRequirements::from_entries(vec![
-            requirement("zamani::classical::integer"),
-        ]);
+        let nonempty = ZcirCapabilityRequirements::from_entries(vec![requirement(
+            "zamani::classical::integer",
+        )]);
 
         assert!(nonempty.validate_with(&budget).is_err());
     }

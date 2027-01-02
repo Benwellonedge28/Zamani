@@ -45,10 +45,9 @@
 
 use core::fmt;
 
-use super::expression::Expression;
-use super::value::ClassicalValue;
+use super::expression::{ClassicalExpression, ExpressionLiteral};
 use crate::quantum::ir::core::identity::ValueId;
-use crate::quantum::ir::core::types::Type;
+use crate::quantum::ir::core::types::IrType;
 
 /// Stable identifier for a classical assignment.
 ///
@@ -60,12 +59,14 @@ pub struct AssignmentId(pub u64);
 impl AssignmentId {
     /// Creates an assignment identifier from its stable numeric value.
     #[inline]
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying stable numeric value.
     #[inline]
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -93,12 +94,14 @@ pub struct AssignmentTarget {
 impl AssignmentTarget {
     /// Creates an assignment target from a canonical IR value identifier.
     #[inline]
+    #[must_use]
     pub const fn new(value: ValueId) -> Self {
         Self { value }
     }
 
     /// Returns the canonical value identifier represented by this target.
     #[inline]
+    #[must_use]
     pub const fn value_id(self) -> ValueId {
         self.value
     }
@@ -119,12 +122,12 @@ impl AssignmentTarget {
 /// kept alongside the assignment so validation and serialization do not need
 /// to infer the destination type from an implementation-specific runtime
 /// representation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Assignment {
     id: AssignmentId,
     target: AssignmentTarget,
-    value_type: Type,
-    expression: Expression,
+    value_type: IrType,
+    expression: ClassicalExpression,
 }
 
 impl Assignment {
@@ -132,11 +135,12 @@ impl Assignment {
     ///
     /// No expression evaluation is performed.
     #[inline]
+    #[must_use]
     pub const fn new(
         id: AssignmentId,
         target: AssignmentTarget,
-        value_type: Type,
-        expression: Expression,
+        value_type: IrType,
+        expression: ClassicalExpression,
     ) -> Self {
         Self {
             id,
@@ -146,48 +150,55 @@ impl Assignment {
         }
     }
 
-    /// Creates an assignment from an already materialized classical value.
-    ///
-    /// This constructor intentionally delegates conversion to
-    /// [`Expression::value`] so the expression representation remains the
-    /// single source of truth.
+    /// Creates an assignment of a literal value.
     #[inline]
-    pub fn from_value(
+    #[must_use]
+    pub const fn from_literal(
         id: AssignmentId,
         target: AssignmentTarget,
-        value_type: Type,
-        value: ClassicalValue,
+        value_type: IrType,
+        literal: ExpressionLiteral,
     ) -> Self {
-        Self::new(id, target, value_type, Expression::value(value))
+        Self::new(
+            id,
+            target,
+            value_type,
+            ClassicalExpression::Literal(literal),
+        )
     }
 
     /// Returns the stable assignment identifier.
     #[inline]
+    #[must_use]
     pub const fn id(&self) -> AssignmentId {
         self.id
     }
 
     /// Returns the assignment destination.
     #[inline]
+    #[must_use]
     pub const fn target(&self) -> AssignmentTarget {
         self.target
     }
 
     /// Returns the destination's canonical value identifier.
     #[inline]
+    #[must_use]
     pub const fn target_value_id(&self) -> ValueId {
         self.target.value_id()
     }
 
     /// Returns the semantic destination type.
     #[inline]
-    pub const fn value_type(&self) -> &Type {
+    #[must_use]
+    pub const fn value_type(&self) -> &IrType {
         &self.value_type
     }
 
     /// Returns the assigned expression.
     #[inline]
-    pub const fn expression(&self) -> &Expression {
+    #[must_use]
+    pub const fn expression(&self) -> &ClassicalExpression {
         &self.expression
     }
 
@@ -196,7 +207,7 @@ impl Assignment {
     /// Mutation is intentionally explicit. Callers are responsible for
     /// re-running validation after modifying an assignment.
     #[inline]
-    pub fn expression_mut(&mut self) -> &mut Expression {
+    pub const fn expression_mut(&mut self) -> &mut ClassicalExpression {
         &mut self.expression
     }
 
@@ -204,15 +215,17 @@ impl Assignment {
     ///
     /// This is a structural query only; it does not evaluate expressions.
     #[inline]
-    pub fn is_constant(&self) -> bool {
-        self.expression.is_constant()
+    #[must_use]
+    pub const fn is_constant(&self) -> bool {
+        matches!(self.expression, ClassicalExpression::Literal(_))
     }
 
     /// Replaces the assigned expression.
     ///
     /// The assignment identifier, target, and destination type remain stable.
     #[inline]
-    pub fn with_expression(mut self, expression: Expression) -> Self {
+    #[must_use]
+    pub fn with_expression(mut self, expression: ClassicalExpression) -> Self {
         self.expression = expression;
         self
     }
@@ -222,7 +235,8 @@ impl Assignment {
     /// This does not perform type checking. Validation belongs to the
     /// canonical validation subsystem.
     #[inline]
-    pub fn with_value_type(mut self, value_type: Type) -> Self {
+    #[must_use]
+    pub fn with_value_type(mut self, value_type: IrType) -> Self {
         self.value_type = value_type;
         self
     }
@@ -233,7 +247,8 @@ impl Assignment {
     /// value remapping, or lowering. It does not update any external use-def
     /// chains; those belong to the program/analysis layers.
     #[inline]
-    pub fn with_target(mut self, target: AssignmentTarget) -> Self {
+    #[must_use]
+    pub const fn with_target(mut self, target: AssignmentTarget) -> Self {
         self.target = target;
         self
     }
@@ -243,20 +258,16 @@ impl Assignment {
     ///
     /// Non-semantic compiler metadata must not be added here.
     #[inline]
-    pub fn semantic_parts(
+    #[must_use]
+    pub const fn semantic_parts(
         &self,
     ) -> (
         AssignmentId,
         AssignmentTarget,
-        &Type,
-        &Expression,
+        &IrType,
+        &ClassicalExpression,
     ) {
-        (
-            self.id,
-            self.target,
-            &self.value_type,
-            &self.expression,
-        )
+        (self.id, self.target, &self.value_type, &self.expression)
     }
 }
 
@@ -309,18 +320,20 @@ impl std::error::Error for AssignmentError {}
 ///
 /// Keeping local validation here makes this file independently complete while
 /// preventing it from acquiring dependencies on higher-level IR structures.
+///
+/// # Errors
+///
+/// Returns an [`AssignmentError`] in these cases: the assignment identifier is reserved/invalid; the destination value identifier is invalid; the assignment expression is structurally invalid.
 pub fn validate_assignment(assignment: &Assignment) -> Result<(), AssignmentError> {
     if assignment.id.get() == 0 {
         return Err(AssignmentError::InvalidId(assignment.id));
     }
 
-    if assignment.target.value_id().get() == 0 {
-        return Err(AssignmentError::InvalidTarget(
-            assignment.target.value_id(),
-        ));
+    if assignment.target.value_id().value() == 0 {
+        return Err(AssignmentError::InvalidTarget(assignment.target.value_id()));
     }
 
-    if !assignment.expression.is_valid() {
+    if assignment.expression.validate().is_err() {
         return Err(AssignmentError::InvalidExpression);
     }
 
@@ -353,20 +366,15 @@ mod tests {
         let value_id = ValueId::new(2);
         let target = AssignmentTarget::new(value_id);
 
-        let expression = Expression::value(ClassicalValue::Boolean(true));
+        let expression = ClassicalExpression::bool(true);
 
-        let assignment = Assignment::new(
-            id,
-            target,
-            Type::Boolean,
-            expression.clone(),
-        );
+        let assignment = Assignment::new(id, target, IrType::Bool, expression.clone());
 
         assert_eq!(assignment.id(), id);
         assert_eq!(assignment.target(), target);
         assert_eq!(assignment.target_value_id(), value_id);
         assert_eq!(assignment.expression(), &expression);
-        assert_eq!(assignment.value_type(), &Type::Boolean);
+        assert_eq!(assignment.value_type(), &IrType::Bool);
     }
 
     #[test]
@@ -374,16 +382,11 @@ mod tests {
         let id = AssignmentId::new(1);
         let target = AssignmentTarget::new(ValueId::new(2));
 
-        let first = Expression::value(ClassicalValue::Boolean(false));
+        let first = ClassicalExpression::bool(false);
 
-        let assignment = Assignment::new(
-            id,
-            target,
-            Type::Boolean,
-            first,
-        );
+        let assignment = Assignment::new(id, target, IrType::Bool, first);
 
-        let second = Expression::value(ClassicalValue::Boolean(true));
+        let second = ClassicalExpression::bool(true);
 
         let rewritten = assignment.with_expression(second.clone());
 
@@ -397,8 +400,8 @@ mod tests {
         let assignment = Assignment::new(
             AssignmentId::new(0),
             AssignmentTarget::new(ValueId::new(1)),
-            Type::Boolean,
-            Expression::value(ClassicalValue::Boolean(true)),
+            IrType::Bool,
+            ClassicalExpression::bool(true),
         );
 
         assert_eq!(
@@ -412,8 +415,8 @@ mod tests {
         let assignment = Assignment::new(
             AssignmentId::new(1),
             AssignmentTarget::new(ValueId::new(0)),
-            Type::Boolean,
-            Expression::value(ClassicalValue::Boolean(true)),
+            IrType::Bool,
+            ClassicalExpression::bool(true),
         );
 
         assert_eq!(
@@ -427,8 +430,8 @@ mod tests {
         let assignment = Assignment::new(
             AssignmentId::new(1),
             AssignmentTarget::new(ValueId::new(2)),
-            Type::Boolean,
-            Expression::value(ClassicalValue::Boolean(true)),
+            IrType::Bool,
+            ClassicalExpression::bool(true),
         );
 
         assert!(assignment.is_constant());

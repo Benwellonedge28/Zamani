@@ -157,11 +157,11 @@ pub mod templates;
 
 pub use cancellation::CancellationPass;
 pub use commutation::CommutationPass;
-pub use gate_fusion::GateFusionPass;
+pub use gate_fusion::GateFusion as GateFusionPass;
 pub use identity::IdentityPass;
 pub use inverse::InversePass;
 pub use peephole::PeepholePass;
-pub use rotation::RotationPass;
+pub use rotation::RotationFusion as RotationPass;
 pub use templates::TemplatePass;
 
 // -----------------------------------------------------------------------------
@@ -205,6 +205,7 @@ pub enum LocalPassId {
 
 impl LocalPassId {
     /// Returns the stable serialized identifier for this local pass.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Identity => "local.identity",
@@ -222,6 +223,7 @@ impl LocalPassId {
     ///
     /// The ordering is a safe default, not a requirement that every optimizer
     /// must use exactly this sequence.
+    #[must_use]
     pub const fn all() -> &'static [Self] {
         &[
             Self::Identity,
@@ -267,6 +269,11 @@ impl LocalOptimizationStrategy {
     ///
     /// The returned sequence contains stable pass identifiers rather than
     /// concrete pass objects. Pass construction belongs to the pass registry.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn pass_order(self) -> &'static [LocalPassId] {
         match self {
             Self::Conservative => &[
@@ -318,6 +325,7 @@ impl LocalOptimizationStrategy {
 /// - embedded environments;
 /// - sandboxed compilation;
 /// - future dynamically selected optimization configurations.
+#[must_use]
 pub const fn builtin_pass_ids() -> &'static [LocalPassId] {
     LocalPassId::all()
 }
@@ -425,11 +433,7 @@ impl LocalOptimizationPass for TemplatePass {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        builtin_pass_ids,
-        LocalOptimizationStrategy,
-        LocalPassId,
-    };
+    use super::{builtin_pass_ids, LocalOptimizationStrategy, LocalPassId};
 
     #[test]
     fn every_builtin_pass_has_a_stable_id() {
@@ -490,37 +494,13 @@ mod tests {
 
     #[test]
     fn pass_ids_are_stable() {
-        assert_eq!(
-            LocalPassId::Identity.as_str(),
-            "local.identity"
-        );
-        assert_eq!(
-            LocalPassId::Inverse.as_str(),
-            "local.inverse"
-        );
-        assert_eq!(
-            LocalPassId::Cancellation.as_str(),
-            "local.cancellation"
-        );
-        assert_eq!(
-            LocalPassId::Rotation.as_str(),
-            "local.rotation"
-        );
-        assert_eq!(
-            LocalPassId::Commutation.as_str(),
-            "local.commutation"
-        );
-        assert_eq!(
-            LocalPassId::Peephole.as_str(),
-            "local.peephole"
-        );
-        assert_eq!(
-            LocalPassId::Templates.as_str(),
-            "local.templates"
-        );
-        assert_eq!(
-            LocalPassId::GateFusion.as_str(),
-            "local.gate_fusion"
-        );
+        assert_eq!(LocalPassId::Identity.as_str(), "local.identity");
+        assert_eq!(LocalPassId::Inverse.as_str(), "local.inverse");
+        assert_eq!(LocalPassId::Cancellation.as_str(), "local.cancellation");
+        assert_eq!(LocalPassId::Rotation.as_str(), "local.rotation");
+        assert_eq!(LocalPassId::Commutation.as_str(), "local.commutation");
+        assert_eq!(LocalPassId::Peephole.as_str(), "local.peephole");
+        assert_eq!(LocalPassId::Templates.as_str(), "local.templates");
+        assert_eq!(LocalPassId::GateFusion.as_str(), "local.gate_fusion");
     }
 }

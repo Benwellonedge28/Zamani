@@ -167,7 +167,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - vendor macro systems;
 //! - hardware instruction macros.
 //!
@@ -205,7 +205,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - compiler execution services.
 //!
 //! ## Structural validation boundary
@@ -658,23 +658,14 @@ impl fmt::Display for MacroExpressionError {
                 )
             }
 
-            Self::EmptyName => {
-                formatter.write_str(
-                    "macro expression must have a non-empty name",
-                )
-            }
+            Self::EmptyName => formatter.write_str("macro expression must have a non-empty name"),
 
             Self::InvalidName => {
-                formatter.write_str(
-                    "macro expression name contains an invalid NUL character",
-                )
+                formatter.write_str("macro expression name contains an invalid NUL character")
             }
 
-            Self::SelfReferentialArgument => {
-                formatter.write_str(
-                    "macro expression cannot directly reference itself as an argument",
-                )
-            }
+            Self::SelfReferentialArgument => formatter
+                .write_str("macro expression cannot directly reference itself as an argument"),
         }
     }
 }
@@ -697,9 +688,9 @@ pub struct MacroExpression {
     node: Node,
 
     /// Source-level macro name.
-///
-/// The string is intentionally preserved rather than converted into a semantic
-/// symbol identity. Name resolution belongs to semantic analysis.
+    ///
+    /// The string is intentionally preserved rather than converted into a semantic
+    /// symbol identity. Name resolution belongs to semantic analysis.
     name: String,
 
     /// Source-order argument expression node IDs.
@@ -723,12 +714,7 @@ impl MacroExpression {
         name: impl Into<String>,
         arguments: Vec<NodeId>,
     ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Macro),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Macro), span, metadata);
 
         Self {
             node,
@@ -742,11 +728,7 @@ impl MacroExpression {
     /// The supplied node is preserved exactly. Its node kind is validated by
     /// [`Self::validate_structure`].
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        name: impl Into<String>,
-        arguments: Vec<NodeId>,
-    ) -> Self {
+    pub fn from_node(node: Node, name: impl Into<String>, arguments: Vec<NodeId>) -> Self {
         Self {
             node,
             name: name.into(),
@@ -757,47 +739,47 @@ impl MacroExpression {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns this macro invocation's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this macro invocation's metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to this macro invocation's metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -805,10 +787,7 @@ impl MacroExpression {
     ///
     /// Returns the previous metadata.
     #[inline]
-    pub fn replace_metadata(
-        &mut self,
-        metadata: NodeMetadata,
-    ) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         self.node.replace_metadata(metadata)
     }
 
@@ -824,10 +803,7 @@ impl MacroExpression {
     /// This does not perform name resolution.
     ///
     /// Returns the previous name.
-    pub fn replace_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> String {
+    pub fn replace_name(&mut self, name: impl Into<String>) -> String {
         std::mem::replace(&mut self.name, name.into())
     }
 
@@ -848,7 +824,7 @@ impl MacroExpression {
     ///
     /// Structural validation should be run after mutating the argument list.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.arguments
     }
 
@@ -856,24 +832,21 @@ impl MacroExpression {
     ///
     /// The previous list is returned.
     #[inline]
-    pub fn replace_arguments(
-        &mut self,
-        arguments: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         std::mem::replace(&mut self.arguments, arguments)
     }
 
     /// Returns the number of direct argument children.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether the invocation has no arguments.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -890,24 +863,20 @@ impl MacroExpression {
     ///
     /// No allocation or recursive traversal is performed.
     #[inline]
-    pub fn child_node_ids(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.arguments.iter().copied()
     }
 
     /// Alias for [`Self::child_node_ids`].
     #[inline]
-    pub fn children(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn children(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.child_node_ids()
     }
 
     /// Returns the number of direct AST children.
     #[inline]
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -937,9 +906,11 @@ impl MacroExpression {
     ///
     /// This method intentionally does not verify that argument IDs exist in
     /// the global AST.
-    pub fn validate_structure(
-        &self,
-    ) -> MacroExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MacroExpressionError`] when a structural invariant does not hold.
+    pub fn validate_structure(&self) -> MacroExpressionResult<()> {
         let expected = Self::expected_node_kind();
 
         if self.node.kind() != &expected {
@@ -958,9 +929,7 @@ impl MacroExpression {
 
         for argument in &self.arguments {
             if *argument == self.id() {
-                return Err(
-                    MacroExpressionError::SelfReferentialArgument,
-                );
+                return Err(MacroExpressionError::SelfReferentialArgument);
             }
         }
 
@@ -994,9 +963,7 @@ impl MacroExpression {
 
     /// Consumes the node and returns `(Node, name, arguments)`.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (Node, String, Vec<NodeId>) {
+    pub fn into_parts(self) -> (Node, String, Vec<NodeId>) {
         (self.node, self.name, self.arguments)
     }
 }
@@ -1024,11 +991,7 @@ impl fmt::Display for MacroExpression {
             "{}!(<{} argument{}>)",
             self.name,
             self.arguments.len(),
-            if self.arguments.len() == 1 {
-                ""
-            } else {
-                "s"
-            }
+            if self.arguments.len() == 1 { "" } else { "s" }
         )
     }
 }
@@ -1038,43 +1001,37 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::source_id::SourceId;
 
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
-            .expect("test NodeId must be non-zero")
+        NodeId::new(value).expect("test NodeId must be non-zero")
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 16)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            16,
+        )
+        .expect("ordered test span")
     }
 
     fn metadata() -> NodeMetadata {
         NodeMetadata::default()
     }
 
-    fn macro_expression(
-        id: u64,
-        name: &str,
-        arguments: &[u64],
-    ) -> MacroExpression {
+    fn macro_expression(id: u64, name: &str, arguments: &[u64]) -> MacroExpression {
         MacroExpression::new(
             node_id(id),
             span(),
             metadata(),
             name,
-            arguments
-                .iter()
-                .copied()
-                .map(node_id)
-                .collect(),
+            arguments.iter().copied().map(node_id).collect(),
         )
     }
 
     #[test]
     fn constructs_macro_expression() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3]);
+        let expression = macro_expression(1, "compute", &[2, 3]);
 
         assert_eq!(expression.id(), node_id(1));
         assert_eq!(expression.name(), "compute");
@@ -1083,13 +1040,9 @@ mod tests {
 
     #[test]
     fn uses_canonical_macro_node_kind() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3]);
+        let expression = macro_expression(1, "compute", &[2, 3]);
 
-        assert_eq!(
-            expression.kind(),
-            &NodeKind::core(CoreNodeKind::Macro)
-        );
+        assert_eq!(expression.kind(), &NodeKind::core(CoreNodeKind::Macro));
     }
 
     #[test]
@@ -1102,33 +1055,23 @@ mod tests {
 
     #[test]
     fn preserves_argument_order() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3, 4]);
+        let expression = macro_expression(1, "compute", &[2, 3, 4]);
 
-        let children: Vec<NodeId> =
-            expression.child_node_ids().collect();
+        let children: Vec<NodeId> = expression.child_node_ids().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3), node_id(4)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3), node_id(4)]);
     }
 
     #[test]
     fn child_count_matches_argument_count() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3, 4]);
+        let expression = macro_expression(1, "compute", &[2, 3, 4]);
 
-        assert_eq!(
-            expression.child_count(),
-            expression.argument_count()
-        );
+        assert_eq!(expression.child_count(), expression.argument_count());
     }
 
     #[test]
     fn zero_argument_macro_is_valid() {
-        let expression =
-            macro_expression(1, "initialize", &[]);
+        let expression = macro_expression(1, "initialize", &[]);
 
         assert!(expression.has_no_arguments());
         assert_eq!(expression.validate_structure(), Ok(()));
@@ -1136,8 +1079,7 @@ mod tests {
 
     #[test]
     fn repeated_argument_references_are_valid() {
-        let expression =
-            macro_expression(1, "duplicate", &[2, 2]);
+        let expression = macro_expression(1, "duplicate", &[2, 2]);
 
         assert_eq!(expression.argument_count(), 2);
         assert!(expression.is_structurally_valid());
@@ -1145,8 +1087,7 @@ mod tests {
 
     #[test]
     fn empty_name_is_rejected() {
-        let expression =
-            macro_expression(1, "", &[]);
+        let expression = macro_expression(1, "", &[]);
 
         assert_eq!(
             expression.validate_structure(),
@@ -1156,8 +1097,7 @@ mod tests {
 
     #[test]
     fn nul_name_is_rejected() {
-        let expression =
-            macro_expression(1, "compute\0macro", &[]);
+        let expression = macro_expression(1, "compute\0macro", &[]);
 
         assert_eq!(
             expression.validate_structure(),
@@ -1177,16 +1117,13 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                MacroExpressionError::SelfReferentialArgument
-            )
+            Err(MacroExpressionError::SelfReferentialArgument)
         );
     }
 
     #[test]
     fn valid_structure_passes_validation() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3]);
+        let expression = macro_expression(1, "compute", &[2, 3]);
 
         assert_eq!(expression.validate_structure(), Ok(()));
         assert!(expression.is_structurally_valid());
@@ -1194,31 +1131,20 @@ mod tests {
 
     #[test]
     fn checked_argument_access_is_safe() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3]);
+        let expression = macro_expression(1, "compute", &[2, 3]);
 
-        assert_eq!(
-            expression.argument(0),
-            Some(node_id(2))
-        );
+        assert_eq!(expression.argument(0), Some(node_id(2)));
 
-        assert_eq!(
-            expression.argument(1),
-            Some(node_id(3))
-        );
+        assert_eq!(expression.argument(1), Some(node_id(3)));
 
         assert_eq!(expression.argument(2), None);
     }
 
     #[test]
     fn empty_argument_list_is_allocation_free_for_traversal() {
-        let expression =
-            macro_expression(1, "initialize", &[]);
+        let expression = macro_expression(1, "initialize", &[]);
 
-        assert_eq!(
-            expression.child_node_ids().count(),
-            0
-        );
+        assert_eq!(expression.child_node_ids().count(), 0);
     }
 
     #[test]
@@ -1228,10 +1154,7 @@ mod tests {
             MACRO_EXPRESSION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            MacroExpression::kind_name(),
-            "zamani:macro-expression"
-        );
+        assert_eq!(MacroExpression::kind_name(), "zamani:macro-expression");
     }
 
     #[test]
@@ -1239,30 +1162,17 @@ mod tests {
         let id = node_id(u64::MAX);
         let argument = node_id(u64::MAX - 1);
 
-        let expression = MacroExpression::new(
-            id,
-            span(),
-            metadata(),
-            "large",
-            vec![argument],
-        );
+        let expression = MacroExpression::new(id, span(), metadata(), "large", vec![argument]);
 
         assert_eq!(expression.id(), id);
-        assert_eq!(
-            expression.argument(0),
-            Some(argument)
-        );
+        assert_eq!(expression.argument(0), Some(argument));
         assert!(expression.is_structurally_valid());
     }
 
     #[test]
     fn display_does_not_require_recursive_ast_traversal() {
-        let expression =
-            macro_expression(1, "compute", &[2, 3]);
+        let expression = macro_expression(1, "compute", &[2, 3]);
 
-        assert_eq!(
-            expression.to_string(),
-            "compute!(<2 arguments>)"
-        );
+        assert_eq!(expression.to_string(), "compute!(<2 arguments>)");
     }
 }

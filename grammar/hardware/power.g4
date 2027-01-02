@@ -303,8 +303,8 @@ options {
 }
 
 import
-    ZamaniExpressions,
-    ZamaniNames
+    Expressions,
+    Names
 ;
 
 
@@ -386,13 +386,13 @@ hardwarePowerAttribute
  */
 
 hardwarePowerParameterList
-    : LT
+    : LESS
       hardwarePowerParameter
       (
           COMMA
           hardwarePowerParameter
       )*
-      GT
+      GREATER
     ;
 
 hardwarePowerParameter
@@ -616,7 +616,7 @@ hardwarePowerStateKeyword
 hardwarePowerTransition
     : hardwarePowerTransitionKeyword
       hardwarePowerStateReference
-      TO
+      TO_KW
       hardwarePowerStateReference
       hardwarePowerTransitionBlock?
       SEMICOLON

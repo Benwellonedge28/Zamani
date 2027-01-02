@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -207,7 +206,7 @@ pub struct ExecutionLifecycle<K> {
 
 impl<K> Default for ExecutionLifecycle<K>
 where
-    K: Eq + Hash,
+    K: Clone + Eq + Hash + fmt::Debug,
 {
     fn default() -> Self {
         Self::new()
@@ -233,12 +232,16 @@ where
     ///
     /// An execution identifier may be registered only once in this manager.
     /// Duplicate registration is a conflict, not an implicit reset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `lock_store` fails.
     pub fn accept(&self, execution_id: K) -> DistributedResult<LifecycleEvent<K>> {
         let mut store = self.lock_store()?;
 
         if store.executions.contains_key(&execution_id) {
             return Err(DistributedError::Conflict {
-                subject: format!("execution {:?}", execution_id),
+                subject: format!("execution {execution_id:?}"),
                 message: "execution is already registered".to_owned(),
             });
         }
@@ -267,6 +270,10 @@ where
     ///
     /// Recovery code must call this only after it has established that
     /// execution may safely resume.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn start(&self, execution_id: &K) -> DistributedResult<LifecycleEvent<K>> {
         self.transition(execution_id, ExecutionState::Running)
     }
@@ -275,6 +282,10 @@ where
     ///
     /// This records lifecycle state only. It does not create a checkpoint,
     /// restore state, migrate work, or establish that recovery is possible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn begin_recovery(
         &self,
         execution_id: &K,
@@ -292,6 +303,10 @@ where
     ///
     /// Call this only after the execution provider has confirmed successful
     /// completion and the result has passed the caller's required validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn complete(&self, execution_id: &K) -> DistributedResult<LifecycleEvent<K>> {
         self.transition(execution_id, ExecutionState::Completed)
     }
@@ -302,6 +317,10 @@ where
     /// stable code and display explanation. The original error should still
     /// be propagated to the caller by the executor; this lifecycle record is
     /// not a replacement for the error object or its source chain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn fail(
         &self,
         execution_id: &K,
@@ -321,6 +340,10 @@ where
     /// A cancellation request alone is not confirmation. The caller must
     /// first obtain the appropriate acknowledgement or definitive local
     /// execution result from the responsible provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     pub fn confirm_cancelled(
         &self,
         execution_id: &K,
@@ -335,19 +358,28 @@ where
     }
 
     /// Returns the current snapshot for an execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn get(&self, execution_id: &K) -> DistributedResult<Option<ExecutionSnapshot<K>>> {
         let store = self.lock_store()?;
 
-        Ok(store.executions.get(execution_id).map(|record| {
-            ExecutionSnapshot {
+        Ok(store
+            .executions
+            .get(execution_id)
+            .map(|record| ExecutionSnapshot {
                 execution_id: execution_id.clone(),
                 state: record.state.clone(),
                 revision: record.revision,
-            }
-        }))
+            }))
     }
 
     /// Returns whether an execution is currently registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn contains(&self, execution_id: &K) -> DistributedResult<bool> {
         let store = self.lock_store()?;
         Ok(store.executions.contains_key(execution_id))
@@ -357,12 +389,20 @@ where
     ///
     /// This is an observation of current in-memory state, not a global
     /// distributed cluster count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn execution_count(&self) -> DistributedResult<usize> {
         let store = self.lock_store()?;
         Ok(store.executions.len())
     }
 
     /// Returns the number of lifecycle events waiting to be consumed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn pending_event_count(&self) -> DistributedResult<usize> {
         let store = self.lock_store()?;
         Ok(store.events.len())
@@ -378,6 +418,10 @@ where
     /// This method transfers ownership of the events to the caller. If the
     /// caller fails to persist them, it is responsible for retaining or
     /// reconciling them. This in-memory journal is not a durable event log.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn drain_events(&self) -> DistributedResult<Vec<LifecycleEvent<K>>> {
         let mut store = self.lock_store()?;
         Ok(std::mem::take(&mut store.events))
@@ -388,6 +432,10 @@ where
     /// Hash-map iteration order is intentionally unspecified. Callers that
     /// require deterministic presentation or serialization must sort by
     /// their own logical identifier contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `lock_store` fails.
     pub fn snapshots(&self) -> DistributedResult<Vec<ExecutionSnapshot<K>>> {
         let store = self.lock_store()?;
 
@@ -406,6 +454,10 @@ where
     ///
     /// Only transitions defined by `is_transition_allowed` are accepted.
     /// Terminal states are immutable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; an internal invariant was violated; or when `lock_store` or `get_mut` fails.
     pub fn transition(
         &self,
         execution_id: &K,
@@ -415,14 +467,13 @@ where
 
         let record = store.executions.get(execution_id).ok_or_else(|| {
             DistributedError::invalid_input(format!(
-                "execution {:?} has not been accepted",
-                execution_id
+                "execution {execution_id:?} has not been accepted"
             ))
         })?;
 
         if !is_transition_allowed(&record.state, &next) {
             return Err(DistributedError::Conflict {
-                subject: format!("execution {:?}", execution_id),
+                subject: format!("execution {execution_id:?}"),
                 message: format!(
                     "lifecycle transition from {} to {} is not permitted",
                     record.state.as_str(),
@@ -434,10 +485,7 @@ where
         let revision = record.revision.checked_add(1).ok_or_else(|| {
             DistributedError::InternalInvariantViolation {
                 invariant: "execution_lifecycle_revision".to_owned(),
-                message: format!(
-                    "revision counter exhausted for execution {:?}",
-                    execution_id
-                ),
+                message: format!("revision counter exhausted for execution {execution_id:?}"),
             }
         })?;
 
@@ -453,14 +501,13 @@ where
         // update is an infallible assignment.
         store.events.push(event.clone());
 
-        let record = store
-            .executions
-            .get_mut(execution_id)
-            .ok_or_else(|| DistributedError::InternalInvariantViolation {
+        let record = store.executions.get_mut(execution_id).ok_or_else(|| {
+            DistributedError::InternalInvariantViolation {
                 invariant: "execution_lifecycle_record".to_owned(),
                 message: "execution record disappeared while the lifecycle lock was held"
                     .to_owned(),
-            })?;
+            }
+        })?;
 
         record.state = next;
         record.revision = revision;
@@ -469,12 +516,12 @@ where
     }
 
     fn lock_store(&self) -> DistributedResult<MutexGuard<'_, LifecycleStore<K>>> {
-        self.store.lock().map_err(|_| {
-            DistributedError::InternalInvariantViolation {
+        self.store
+            .lock()
+            .map_err(|_| DistributedError::InternalInvariantViolation {
                 invariant: "execution_lifecycle_mutex".to_owned(),
                 message: "lifecycle state lock was poisoned".to_owned(),
-            }
-        })
+            })
     }
 }
 
@@ -502,7 +549,7 @@ where
 /// - a failed or cancelled execution cannot be silently restarted;
 /// - a recovery attempt must explicitly return to Running before completion.
 #[must_use]
-pub fn is_transition_allowed(current: &ExecutionState, next: &ExecutionState) -> bool {
+pub const fn is_transition_allowed(current: &ExecutionState, next: &ExecutionState) -> bool {
     match current {
         ExecutionState::Accepted => matches!(
             next,
@@ -635,7 +682,9 @@ mod tests {
         lifecycle.complete(&execution_id).unwrap();
 
         assert!(lifecycle.start(&execution_id).is_err());
-        assert!(lifecycle.confirm_cancelled(&execution_id, "late cancellation").is_err());
+        assert!(lifecycle
+            .confirm_cancelled(&execution_id, "late cancellation")
+            .is_err());
         assert!(lifecycle
             .begin_recovery(&execution_id, "late recovery")
             .is_err());
@@ -649,10 +698,8 @@ mod tests {
         lifecycle.accept(execution_id.clone()).unwrap();
         lifecycle.start(&execution_id).unwrap();
 
-        let failure = DistributedError::external_message(
-            "test-provider",
-            "provider execution failed",
-        );
+        let failure =
+            DistributedError::external_message("test-provider", "provider execution failed");
 
         lifecycle.fail(&execution_id, &failure).unwrap();
 
@@ -683,10 +730,7 @@ mod tests {
 
         let snapshot = lifecycle.get(&execution_id).unwrap().unwrap();
 
-        assert!(matches!(
-            snapshot.state,
-            ExecutionState::Cancelled { .. }
-        ));
+        assert!(matches!(snapshot.state, ExecutionState::Cancelled { .. }));
         assert!(snapshot.state.is_terminal());
     }
 
@@ -731,14 +775,8 @@ mod tests {
 
         lifecycle.start(&id("first")).unwrap();
 
-        assert_eq!(
-            lifecycle.get(&id("first")).unwrap().unwrap().revision,
-            1
-        );
-        assert_eq!(
-            lifecycle.get(&id("second")).unwrap().unwrap().revision,
-            0
-        );
+        assert_eq!(lifecycle.get(&id("first")).unwrap().unwrap().revision, 1);
+        assert_eq!(lifecycle.get(&id("second")).unwrap().unwrap().revision, 0);
     }
 
     #[test]

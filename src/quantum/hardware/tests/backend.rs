@@ -157,7 +157,7 @@
 //! A production hardware abstraction is not complete merely because valid
 //! backend descriptors can be constructed; invalid descriptors and unsafe
 //! execution requests must fail deterministically.
-!
+//!
 //! # Future provider adapters
 //!
 //! Provider adapters such as IBM, IonQ, AWS Braket, Rigetti, IQM, Quantinuum,

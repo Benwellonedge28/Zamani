@@ -337,19 +337,19 @@ pub enum ClassicalValue {
 impl ClassicalValue {
     /// Returns whether the value is concretely known.
     #[must_use]
-    pub fn is_known(&self) -> bool {
+    pub const fn is_known(&self) -> bool {
         !matches!(self, Self::Symbolic(_))
     }
 
     /// Returns whether the value is symbolic.
     #[must_use]
-    pub fn is_symbolic(&self) -> bool {
+    pub const fn is_symbolic(&self) -> bool {
         matches!(self, Self::Symbolic(_))
     }
 
     /// Returns a Boolean value when this is a Boolean.
     #[must_use]
-    pub fn as_bool(&self) -> Option<bool> {
+    pub const fn as_bool(&self) -> Option<bool> {
         match self {
             Self::Bool(value) => Some(*value),
             _ => None,
@@ -358,7 +358,7 @@ impl ClassicalValue {
 
     /// Returns an unsigned integer when this is an unsigned integer.
     #[must_use]
-    pub fn as_unsigned(&self) -> Option<u128> {
+    pub const fn as_unsigned(&self) -> Option<u128> {
         match self {
             Self::Unsigned(value) => Some(*value),
             _ => None,
@@ -449,6 +449,10 @@ pub enum ClassicalSignalSource {
 
 impl ClassicalSignalSource {
     /// Validates source identity consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a measurement source had no logical qubits; a logical qubit appeared more than once; a physical qubit appeared more than once.
     pub fn validate(&self) -> Result<(), ClassicalModelError> {
         match self {
             Self::Measurement {
@@ -470,10 +474,9 @@ impl ClassicalSignalSource {
                 Ok(())
             }
 
-            Self::Computation { .. }
-            | Self::Runtime
-            | Self::Communication
-            | Self::Custom(_) => Ok(()),
+            Self::Computation { .. } | Self::Runtime | Self::Communication | Self::Custom(_) => {
+                Ok(())
+            }
         }
     }
 }
@@ -497,7 +500,7 @@ pub struct ClassicalSignal {
 impl ClassicalSignal {
     /// Creates a classical signal.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ClassicalSignalId,
         source: ClassicalSignalSource,
         latency: ClassicalLatency,
@@ -519,19 +522,19 @@ impl ClassicalSignal {
 
     /// Returns the source.
     #[must_use]
-    pub fn source(&self) -> &ClassicalSignalSource {
+    pub const fn source(&self) -> &ClassicalSignalSource {
         &self.source
     }
 
     /// Returns the latency model.
     #[must_use]
-    pub fn latency(&self) -> &ClassicalLatency {
+    pub const fn latency(&self) -> &ClassicalLatency {
         &self.latency
     }
 
     /// Returns the current value, if known.
     #[must_use]
-    pub fn value(&self) -> Option<&ClassicalValue> {
+    pub const fn value(&self) -> Option<&ClassicalValue> {
         self.value.as_ref()
     }
 
@@ -547,6 +550,10 @@ impl ClassicalSignal {
     }
 
     /// Validates the signal.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a signal identifier was zero.
     pub fn validate(&self) -> Result<(), ClassicalModelError> {
         if self.id.is_zero() {
             return Err(ClassicalModelError::ZeroSignalId);
@@ -641,7 +648,7 @@ pub struct ClassicalOperation {
 impl ClassicalOperation {
     /// Creates a classical operation.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ClassicalNodeId,
         kind: ClassicalOperationKind,
         inputs: Vec<ClassicalSignalId>,
@@ -683,11 +690,15 @@ impl ClassicalOperation {
 
     /// Returns operation latency.
     #[must_use]
-    pub fn latency(&self) -> &ClassicalLatency {
+    pub const fn latency(&self) -> &ClassicalLatency {
         &self.latency
     }
 
     /// Validates the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a classical node identifier was zero; a classical operation has no output; a classical operation repeats an input signal; a classical operation repeats an output signal.
     pub fn validate(&self) -> Result<(), ClassicalModelError> {
         if self.id.value() == 0 {
             return Err(ClassicalModelError::ZeroNodeId);
@@ -776,7 +787,7 @@ pub struct Predicate {
 impl Predicate {
     /// Creates a predicate.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: PredicateId,
         operator: PredicateOperator,
         operands: Vec<PredicateOperand>,
@@ -821,7 +832,11 @@ impl Predicate {
     }
 
     /// Validates the predicate shape.
-    pub fn validate(&self) -> Result<(), ClassicalModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a predicate identifier was zero; a predicate has no operands.
+    pub const fn validate(&self) -> Result<(), ClassicalModelError> {
         if self.id.value() == 0 {
             return Err(ClassicalModelError::ZeroPredicateId);
         }
@@ -889,7 +904,7 @@ pub struct ClassicalDependency {
 impl ClassicalDependency {
     /// Creates a dependency.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         signal: ClassicalSignalId,
         predicate: Option<PredicateId>,
         required: bool,
@@ -935,7 +950,7 @@ pub struct ClassicalReadinessRequest {
 impl ClassicalReadinessRequest {
     /// Creates a readiness request.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         dependencies: Vec<ClassicalDependency>,
         predicate: Option<PredicateId>,
     ) -> Self {
@@ -970,6 +985,10 @@ impl ClassicalReadinessRequest {
     }
 
     /// Validates the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a readiness request repeats a dependency.
     pub fn validate(&self) -> Result<(), ClassicalModelError> {
         let mut signals = BTreeSet::new();
 
@@ -1007,16 +1026,15 @@ impl ClassicalState {
     }
 
     /// Inserts a classical signal.
-    pub fn insert_signal(
-        &mut self,
-        signal: ClassicalSignal,
-    ) -> Result<(), ClassicalModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a signal appeared more than once; or when `validate` fails.
+    pub fn insert_signal(&mut self, signal: ClassicalSignal) -> Result<(), ClassicalModelError> {
         signal.validate()?;
 
         if self.signals.contains_key(&signal.id()) {
-            return Err(ClassicalModelError::DuplicateSignal {
-                id: signal.id(),
-            });
+            return Err(ClassicalModelError::DuplicateSignal { id: signal.id() });
         }
 
         self.signals.insert(signal.id(), signal);
@@ -1024,6 +1042,10 @@ impl ClassicalState {
     }
 
     /// Inserts a classical operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a computation operation appeared more than once; or when `validate` fails.
     pub fn insert_operation(
         &mut self,
         operation: ClassicalOperation,
@@ -1031,9 +1053,7 @@ impl ClassicalState {
         operation.validate()?;
 
         if self.operations.contains_key(&operation.id()) {
-            return Err(ClassicalModelError::DuplicateOperation {
-                id: operation.id(),
-            });
+            return Err(ClassicalModelError::DuplicateOperation { id: operation.id() });
         }
 
         self.operations.insert(operation.id(), operation);
@@ -1041,16 +1061,15 @@ impl ClassicalState {
     }
 
     /// Inserts a predicate.
-    pub fn insert_predicate(
-        &mut self,
-        predicate: Predicate,
-    ) -> Result<(), ClassicalModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a predicate appeared more than once; or when `validate` fails.
+    pub fn insert_predicate(&mut self, predicate: Predicate) -> Result<(), ClassicalModelError> {
         predicate.validate()?;
 
         if self.predicates.contains_key(&predicate.id()) {
-            return Err(ClassicalModelError::DuplicatePredicate {
-                id: predicate.id(),
-            });
+            return Err(ClassicalModelError::DuplicatePredicate { id: predicate.id() });
         }
 
         self.predicates.insert(predicate.id(), predicate);
@@ -1058,16 +1077,15 @@ impl ClassicalState {
     }
 
     /// Inserts a runtime classical event.
-    pub fn insert_event(
-        &mut self,
-        event: ClassicalEvent,
-    ) -> Result<(), ClassicalModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a runtime event appeared more than once; or when `validate` fails.
+    pub fn insert_event(&mut self, event: ClassicalEvent) -> Result<(), ClassicalModelError> {
         event.validate()?;
 
         if self.events.contains_key(&event.id()) {
-            return Err(ClassicalModelError::DuplicateEvent {
-                id: event.id(),
-            });
+            return Err(ClassicalModelError::DuplicateEvent { id: event.id() });
         }
 
         self.events.insert(event.id(), event);
@@ -1081,10 +1099,7 @@ impl ClassicalState {
     }
 
     /// Returns a mutable signal.
-    pub fn signal_mut(
-        &mut self,
-        id: ClassicalSignalId,
-    ) -> Option<&mut ClassicalSignal> {
+    pub fn signal_mut(&mut self, id: ClassicalSignalId) -> Option<&mut ClassicalSignal> {
         self.signals.get_mut(&id)
     }
 
@@ -1107,18 +1122,20 @@ impl ClassicalState {
     }
 
     /// Returns all signals in deterministic order.
-    #[must_use]
     pub fn signals(&self) -> impl Iterator<Item = &ClassicalSignal> {
         self.signals.values()
     }
 
     /// Returns all predicates in deterministic order.
-    #[must_use]
     pub fn predicates(&self) -> impl Iterator<Item = &Predicate> {
         self.predicates.values()
     }
 
     /// Marks a signal as produced by assigning its runtime value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a referenced signal does not exist; or when `signal_mut` fails.
     pub fn publish(
         &mut self,
         id: ClassicalSignalId,
@@ -1134,10 +1151,7 @@ impl ClassicalState {
 
     /// Evaluates classical readiness for a request.
     #[must_use]
-    pub fn readiness(
-        &self,
-        request: &ClassicalReadinessRequest,
-    ) -> ClassicalReadiness {
+    pub fn readiness(&self, request: &ClassicalReadinessRequest) -> ClassicalReadiness {
         if request.validate().is_err() {
             return ClassicalReadiness::Waiting;
         }
@@ -1162,9 +1176,7 @@ impl ClassicalState {
                 PredicateEvaluation::True => ClassicalReadiness::Ready,
                 PredicateEvaluation::False => ClassicalReadiness::PredicateFalse,
                 PredicateEvaluation::Unknown => ClassicalReadiness::Waiting,
-                PredicateEvaluation::RuntimeDependent => {
-                    ClassicalReadiness::RuntimeDependent
-                }
+                PredicateEvaluation::RuntimeDependent => ClassicalReadiness::RuntimeDependent,
             }
         } else {
             ClassicalReadiness::Ready
@@ -1173,10 +1185,7 @@ impl ClassicalState {
 
     /// Evaluates a predicate using currently available concrete values.
     #[must_use]
-    pub fn evaluate_predicate(
-        &self,
-        predicate: &Predicate,
-    ) -> PredicateEvaluation {
+    pub fn evaluate_predicate(&self, predicate: &Predicate) -> PredicateEvaluation {
         evaluate_predicate(predicate, self)
     }
 
@@ -1262,7 +1271,7 @@ pub struct ClassicalEvent {
 impl ClassicalEvent {
     /// Creates a classical event.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ClassicalEventId,
         kind: ClassicalEventKind,
         produced_signals: Vec<ClassicalSignalId>,
@@ -1293,6 +1302,10 @@ impl ClassicalEvent {
     }
 
     /// Validates the event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalModelError`] in these cases: a runtime event identifier was zero; a runtime event repeats a produced signal.
     pub fn validate(&self) -> Result<(), ClassicalModelError> {
         if self.id.value() == 0 {
             return Err(ClassicalModelError::ZeroEventId);
@@ -1310,26 +1323,27 @@ impl ClassicalEvent {
 // Evaluation implementation
 // ============================================================================
 
-fn evaluate_predicate(
-    predicate: &Predicate,
-    state: &ClassicalState,
-) -> PredicateEvaluation {
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+fn evaluate_predicate(predicate: &Predicate, state: &ClassicalState) -> PredicateEvaluation {
     match predicate.operator() {
         PredicateOperator::Not => {
             if predicate.operands().len() != 1 {
                 return PredicateEvaluation::Unknown;
             }
 
-            match resolve_bool_operand(&predicate.operands()[0], state) {
-                Some(value) => {
-                    if !value {
-                        PredicateEvaluation::True
-                    } else {
+            resolve_bool_operand(&predicate.operands()[0], state).map_or(
+                PredicateEvaluation::Unknown,
+                |value| {
+                    if value {
                         PredicateEvaluation::False
+                    } else {
+                        PredicateEvaluation::True
                     }
-                }
-                None => PredicateEvaluation::Unknown,
-            }
+                },
+            )
         }
 
         PredicateOperator::And => {
@@ -1404,38 +1418,32 @@ fn evaluate_predicate(
 
             let ordering = compare_values(left, right);
 
+            // Values that cannot be compared yet (such as symbolic runtime
+            // values) leave the predicate unknown rather than false.
+            if ordering.is_none() {
+                return PredicateEvaluation::Unknown;
+            }
+
             let result = match predicate.operator() {
                 PredicateOperator::Equal => ordering == Some(std::cmp::Ordering::Equal),
 
-                PredicateOperator::NotEqual => {
-                    ordering != Some(std::cmp::Ordering::Equal)
-                }
+                PredicateOperator::NotEqual => ordering != Some(std::cmp::Ordering::Equal),
 
-                PredicateOperator::LessThan => {
-                    ordering == Some(std::cmp::Ordering::Less)
-                }
+                PredicateOperator::LessThan => ordering == Some(std::cmp::Ordering::Less),
 
                 PredicateOperator::LessOrEqual => {
                     matches!(
                         ordering,
-                        Some(
-                            std::cmp::Ordering::Less
-                                | std::cmp::Ordering::Equal
-                        )
+                        Some(std::cmp::Ordering::Less | std::cmp::Ordering::Equal)
                     )
                 }
 
-                PredicateOperator::GreaterThan => {
-                    ordering == Some(std::cmp::Ordering::Greater)
-                }
+                PredicateOperator::GreaterThan => ordering == Some(std::cmp::Ordering::Greater),
 
                 PredicateOperator::GreaterOrEqual => {
                     matches!(
                         ordering,
-                        Some(
-                            std::cmp::Ordering::Greater
-                                | std::cmp::Ordering::Equal
-                        )
+                        Some(std::cmp::Ordering::Greater | std::cmp::Ordering::Equal)
                     )
                 }
 
@@ -1451,19 +1459,17 @@ fn evaluate_predicate(
     }
 }
 
-fn resolve_bool_operand(
-    operand: &PredicateOperand,
-    state: &ClassicalState,
-) -> Option<bool> {
+fn resolve_bool_operand(operand: &PredicateOperand, state: &ClassicalState) -> Option<bool> {
     match operand {
         PredicateOperand::Value(ClassicalValue::Bool(value)) => Some(*value),
 
         PredicateOperand::Signal(id) => state.signal(*id)?.value()?.as_bool(),
 
         PredicateOperand::Predicate(id) => {
-            match state.predicate(*id).map(|predicate| {
-                state.evaluate_predicate(predicate)
-            }) {
+            match state
+                .predicate(*id)
+                .map(|predicate| state.evaluate_predicate(predicate))
+            {
                 Some(PredicateEvaluation::True) => Some(true),
                 Some(PredicateEvaluation::False) => Some(false),
                 _ => None,
@@ -1487,27 +1493,15 @@ fn resolve_value_operand<'a>(
     }
 }
 
-fn compare_values(
-    left: &ClassicalValue,
-    right: &ClassicalValue,
-) -> Option<std::cmp::Ordering> {
+fn compare_values(left: &ClassicalValue, right: &ClassicalValue) -> Option<std::cmp::Ordering> {
     match (left, right) {
         (ClassicalValue::Bool(a), ClassicalValue::Bool(b)) => Some(a.cmp(b)),
 
-        (ClassicalValue::Unsigned(a), ClassicalValue::Unsigned(b)) => {
-            Some(a.cmp(b))
-        }
+        (ClassicalValue::Unsigned(a), ClassicalValue::Unsigned(b)) => Some(a.cmp(b)),
 
-        (ClassicalValue::Signed(a), ClassicalValue::Signed(b)) => {
-            Some(a.cmp(b))
-        }
+        (ClassicalValue::Signed(a), ClassicalValue::Signed(b)) => Some(a.cmp(b)),
 
-        (ClassicalValue::Bits(a), ClassicalValue::Bits(b)) => {
-            Some(a.cmp(b))
-        }
-
-        (ClassicalValue::Symbolic(_), _)
-        | (_, ClassicalValue::Symbolic(_)) => None,
+        (ClassicalValue::Bits(a), ClassicalValue::Bits(b)) => Some(a.cmp(b)),
 
         _ => None,
     }
@@ -1616,21 +1610,13 @@ pub enum ClassicalModelError {
 impl fmt::Display for ClassicalModelError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroSignalId => {
-                formatter.write_str("classical signal identifier cannot be zero")
-            }
+            Self::ZeroSignalId => formatter.write_str("classical signal identifier cannot be zero"),
 
-            Self::ZeroNodeId => {
-                formatter.write_str("classical node identifier cannot be zero")
-            }
+            Self::ZeroNodeId => formatter.write_str("classical node identifier cannot be zero"),
 
-            Self::ZeroPredicateId => {
-                formatter.write_str("predicate identifier cannot be zero")
-            }
+            Self::ZeroPredicateId => formatter.write_str("predicate identifier cannot be zero"),
 
-            Self::ZeroEventId => {
-                formatter.write_str("classical event identifier cannot be zero")
-            }
+            Self::ZeroEventId => formatter.write_str("classical event identifier cannot be zero"),
 
             Self::MeasurementWithoutLogicalQubit => formatter.write_str(
                 "measurement classical source must reference at least one logical qubit",
@@ -1747,10 +1733,7 @@ mod tests {
             Some(PredicateId::new(1)),
         );
 
-        assert_eq!(
-            state.readiness(&request),
-            ClassicalReadiness::Ready
-        );
+        assert_eq!(state.readiness(&request), ClassicalReadiness::Ready);
     }
 
     #[test]
@@ -1766,10 +1749,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            state.readiness(&request),
-            ClassicalReadiness::Waiting
-        );
+        assert_eq!(state.readiness(&request), ClassicalReadiness::Waiting);
     }
 
     #[test]
@@ -1823,19 +1803,13 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            state.readiness(&request),
-            ClassicalReadiness::Waiting
-        );
+        assert_eq!(state.readiness(&request), ClassicalReadiness::Waiting);
 
         state
             .publish(ClassicalSignalId::new(1), ClassicalValue::Bool(true))
             .expect("publishing must succeed");
 
-        assert_eq!(
-            state.readiness(&request),
-            ClassicalReadiness::Ready
-        );
+        assert_eq!(state.readiness(&request), ClassicalReadiness::Ready);
     }
 
     #[test]
@@ -1915,10 +1889,7 @@ mod tests {
             .insert_signal(signal(1, None))
             .expect_err("duplicate must fail");
 
-        assert!(matches!(
-            error,
-            ClassicalModelError::DuplicateSignal { .. }
-        ));
+        assert!(matches!(error, ClassicalModelError::DuplicateSignal { .. }));
     }
 
     #[test]
@@ -1936,10 +1907,7 @@ mod tests {
         let event = ClassicalEvent::new(
             ClassicalEventId::new(1),
             ClassicalEventKind::MeasurementResult,
-            vec![
-                ClassicalSignalId::new(2),
-                ClassicalSignalId::new(2),
-            ],
+            vec![ClassicalSignalId::new(2), ClassicalSignalId::new(2)],
         );
 
         assert!(matches!(

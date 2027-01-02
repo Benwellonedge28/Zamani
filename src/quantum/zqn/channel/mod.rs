@@ -905,6 +905,10 @@
 ///
 /// This module owns the fundamental channel trait, channel descriptors,
 // identity, support metadata, capability metadata and channel-level errors.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod channel;
 
 // =============================================================================
@@ -965,3 +969,6 @@ pub mod generalized;
 /// Representation-independent channel composition and tensor-product
 /// composition semantics.
 pub mod composition;
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::zqn::channel::channel::QuantumChannel;

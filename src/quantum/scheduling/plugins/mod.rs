@@ -386,29 +386,20 @@ pub mod registry;
 // Re-export only the public plugin API.
 // Keep implementation modules accessible through their canonical module paths
 // as well, but make common use ergonomic from:
-//!
-//!     quantum::scheduling::plugins::*
-//!
-//! No algorithm implementation is re-exported here.
+///
+/// ```text
+/// quantum::scheduling::plugins::*
+/// ```
+///
+/// No algorithm implementation is re-exported here.
 // =============================================================================
-
 pub use registry::{
-    RegisteredSchedulerPlugin,
-    SchedulerPluginDescriptor,
-    SchedulerPluginFactory,
-    SchedulerPluginFactoryProvider,
-    SchedulerPluginId,
-    SchedulerPluginRegistry,
-    SchedulerPluginRegistryError,
-    SCHEDULER_PLUGIN_REGISTRY_API_VERSION,
+    RegisteredSchedulerPlugin, SchedulerPluginDescriptor, SchedulerPluginFactory,
+    SchedulerPluginFactoryProvider, SchedulerPluginId, SchedulerPluginRegistry,
+    SchedulerPluginRegistryError, SCHEDULER_PLUGIN_REGISTRY_API_VERSION,
 };
 
-pub use scheduler::{
-    SchedulerPlugin,
-    SchedulerPluginError,
-    SchedulerPluginMetadata,
-    SCHEDULER_PLUGIN_API_VERSION,
-};
+pub use scheduler::{SchedulerPluginError, SCHEDULER_PLUGIN_API_VERSION};
 
 // =============================================================================
 // Compatibility aliases

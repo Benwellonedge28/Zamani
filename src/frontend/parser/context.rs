@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Shared, immutable context for the Zamani parser.
@@ -162,7 +161,7 @@ where
     ///
     /// The supplied `Arc` values are retained without copying their contents.
     #[must_use]
-    pub fn new(config: Arc<C>, registry: Arc<R>, sources: Arc<S>) -> Self {
+    pub const fn new(config: Arc<C>, registry: Arc<R>, sources: Arc<S>) -> Self {
         Self {
             config,
             registry,
@@ -176,11 +175,7 @@ where
     /// values and does not already have `Arc` handles.
     #[must_use]
     pub fn from_owned(config: C, registry: R, sources: S) -> Self {
-        Self::new(
-            Arc::new(config),
-            Arc::new(registry),
-            Arc::new(sources),
-        )
+        Self::new(Arc::new(config), Arc::new(registry), Arc::new(sources))
     }
 
     /// Borrows the immutable parser configuration.
@@ -400,10 +395,7 @@ mod tests {
             context.registry_snapshot_id(),
             shared.registry_snapshot_id()
         );
-        assert_eq!(
-            context.source_snapshot_id(),
-            shared.source_snapshot_id()
-        );
+        assert_eq!(context.source_snapshot_id(), shared.source_snapshot_id());
     }
 
     #[test]

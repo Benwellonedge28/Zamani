@@ -513,24 +513,21 @@ impl fmt::Display for ExpressionError {
                 formatter.write_str("expression extension namespace is empty")
             }
 
-            Self::EmptyExtensionName => {
-                formatter.write_str("expression extension name is empty")
-            }
+            Self::EmptyExtensionName => formatter.write_str("expression extension name is empty"),
 
-            Self::EmptyOperatorNamespace => {
-                formatter.write_str("operator namespace is empty")
-            }
+            Self::EmptyOperatorNamespace => formatter.write_str("operator namespace is empty"),
 
-            Self::EmptyOperatorName => {
-                formatter.write_str("operator name is empty")
-            }
+            Self::EmptyOperatorName => formatter.write_str("operator name is empty"),
 
             Self::InvalidOperatorIdentity => {
                 formatter.write_str("operator identity is structurally invalid")
             }
 
             Self::DuplicateChild { id } => {
-                write!(formatter, "expression contains duplicate child node id: {id:?}")
+                write!(
+                    formatter,
+                    "expression contains duplicate child node id: {id:?}"
+                )
             }
 
             Self::InvalidChildReference { field } => {
@@ -569,7 +566,7 @@ impl std::error::Error for ExpressionError {}
 /// These values are **compiler safety policy**, not language or machine limits.
 ///
 /// `None` means that this particular policy imposes no limit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct ExpressionValidationPolicy {
     /// Maximum number of direct child references inspected by local validation.
     pub max_children: Option<usize>,
@@ -585,18 +582,6 @@ pub struct ExpressionValidationPolicy {
 
     /// Maximum byte length of operator names.
     pub max_operator_name_bytes: Option<usize>,
-}
-
-impl Default for ExpressionValidationPolicy {
-    fn default() -> Self {
-        Self {
-            max_children: None,
-            max_extension_namespace_bytes: None,
-            max_extension_name_bytes: None,
-            max_operator_namespace_bytes: None,
-            max_operator_name_bytes: None,
-        }
-    }
 }
 
 impl ExpressionValidationPolicy {
@@ -626,46 +611,38 @@ impl ExpressionValidationPolicy {
 
     /// Adds an extension namespace limit.
     #[must_use]
-    pub const fn with_max_extension_namespace_bytes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_extension_namespace_bytes(mut self, maximum: usize) -> Self {
         self.max_extension_namespace_bytes = Some(maximum);
         self
     }
 
     /// Adds an extension name limit.
     #[must_use]
-    pub const fn with_max_extension_name_bytes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_extension_name_bytes(mut self, maximum: usize) -> Self {
         self.max_extension_name_bytes = Some(maximum);
         self
     }
 
     /// Adds an operator namespace limit.
     #[must_use]
-    pub const fn with_max_operator_namespace_bytes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_operator_namespace_bytes(mut self, maximum: usize) -> Self {
         self.max_operator_namespace_bytes = Some(maximum);
         self
     }
 
     /// Adds an operator name limit.
     #[must_use]
-    pub const fn with_max_operator_name_bytes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_operator_name_bytes(mut self, maximum: usize) -> Self {
         self.max_operator_name_bytes = Some(maximum);
         self
     }
 
     /// Validates that policy values themselves are usable.
-    pub fn validate(self) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Some`] when a structural invariant does not hold.
+    pub const fn validate(self) -> ExpressionResult<()> {
         if matches!(self.max_children, Some(0)) {
             return Err(ExpressionError::LimitExceeded {
                 limit: "max_children",
@@ -723,17 +700,7 @@ impl ExpressionValidationPolicy {
 ///
 /// The namespace/name model prevents the AST from becoming a closed enum of
 /// every operator that Zamani may ever support.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct OperatorRef {
     /// Operator namespace.
     ///
@@ -749,10 +716,11 @@ impl OperatorRef {
     ///
     /// Empty names are rejected because an operator must have a stable
     /// source-level identity.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> ExpressionResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> ExpressionResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -768,6 +736,10 @@ impl OperatorRef {
     }
 
     /// Creates an operator in the native/default namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`name`] when a structural invariant does not hold.
     pub fn native(name: impl Into<String>) -> ExpressionResult<Self> {
         Self::new(String::new(), name)
     }
@@ -786,7 +758,7 @@ impl OperatorRef {
 
     /// Returns whether this operator belongs to the default/native namespace.
     #[must_use]
-    pub fn is_native(&self) -> bool {
+    pub const fn is_native(&self) -> bool {
         self.namespace.is_empty()
     }
 
@@ -796,8 +768,7 @@ impl OperatorRef {
         if self.namespace.is_empty() {
             self.name.clone()
         } else {
-            let mut result =
-                String::with_capacity(self.namespace.len() + 1 + self.name.len());
+            let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
             result.push_str(&self.namespace);
             result.push(':');
@@ -808,10 +779,11 @@ impl OperatorRef {
     }
 
     /// Performs local structural validation.
-    pub fn validate(
-        &self,
-        policy: ExpressionValidationPolicy,
-    ) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
+    pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         if self.name.is_empty() {
             return Err(ExpressionError::EmptyOperatorName);
         }
@@ -859,17 +831,7 @@ impl fmt::Display for OperatorRef {
 /// The AST core treats the identity as opaque.
 ///
 /// Semantic interpretation belongs to the extension registry/semantic layer.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ExpressionExtension {
     /// Extension namespace.
     namespace: String,
@@ -888,6 +850,10 @@ pub struct ExpressionExtension {
 
 impl ExpressionExtension {
     /// Creates an expression extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -932,8 +898,7 @@ impl ExpressionExtension {
     /// Returns the complete qualified extension identity.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -957,15 +922,16 @@ impl ExpressionExtension {
     /// Returns the number of structural child references owned by this
     /// extension.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.operands.len() + self.attributes.len()
     }
 
     /// Performs local structural validation.
-    pub fn validate(
-        &self,
-        policy: ExpressionValidationPolicy,
-    ) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
+    pub fn validate(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         if self.namespace.is_empty() {
             return Err(ExpressionError::EmptyExtensionNamespace);
         }
@@ -1016,7 +982,6 @@ impl ExpressionExtension {
     /// Returns extension child node IDs in deterministic source order.
     ///
     /// Operands are followed by attributes.
-    #[must_use]
     pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.operands
             .iter()
@@ -1035,15 +1000,7 @@ impl ExpressionExtension {
 ///
 /// This keeps the expression graph independent from the concrete Rust layout
 /// of other AST node types.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ExpressionKind {
     /// Reference to a source-level identifier node.
@@ -1284,21 +1241,22 @@ pub enum ExpressionKind {
 /// - metadata.
 ///
 /// [`ExpressionKind`] is authoritative for expression-specific structure.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Expression {
     /// Common AST identity and source metadata.
     node: Node,
 
     /// Source-level expression structure.
     kind: ExpressionKind,
+}
+
+/// Writes the node kind and ID, such as `zamani:unary-expression#7`. An
+/// expression refers to its children by ID, so it has no source text of its
+/// own to print.
+impl fmt::Display for Expression {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}#{}", self.node.kind(), self.node.id())
+    }
 }
 
 impl Expression {
@@ -1309,10 +1267,7 @@ impl Expression {
     /// The constructor intentionally does not allocate node identity. Identity
     /// allocation belongs to the parser/AST construction layer.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        kind: ExpressionKind,
-    ) -> Self {
+    pub const fn from_node(node: Node, kind: ExpressionKind) -> Self {
         Self { node, kind }
     }
 
@@ -1321,42 +1276,23 @@ impl Expression {
     /// The caller supplies the identity and source span because these are
     /// foundational AST concerns and must not be silently manufactured.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        kind: ExpressionKind,
-        span: Span,
-        metadata: NodeMetadata,
-    ) -> Self {
+    pub const fn new(id: NodeId, kind: ExpressionKind, span: Span, metadata: NodeMetadata) -> Self {
         let node_kind = Self::node_kind_for(&kind);
 
-        let node = Node::new(
-            id,
-            NodeKind::core(node_kind),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(node_kind), span, metadata);
 
         Self { node, kind }
     }
 
     /// Creates an expression with default metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        kind: ExpressionKind,
-        span: Span,
-    ) -> Self {
-        Self::new(
-            id,
-            kind,
-            span,
-            NodeMetadata::default(),
-        )
+    pub fn without_metadata(id: NodeId, kind: ExpressionKind, span: Span) -> Self {
+        Self::new(id, kind, span, NodeMetadata::default())
     }
 
     /// Returns the common AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -1364,37 +1300,37 @@ impl Expression {
     ///
     /// Identity, kind and source span remain controlled by [`Node`].
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns the source span by value.
     #[must_use]
-    pub fn span_owned(&self) -> Span {
+    pub const fn span_owned(&self) -> Span {
         self.node.span_owned()
     }
 
     /// Returns source-level metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns the expression structure.
     #[must_use]
-    pub fn kind(&self) -> &ExpressionKind {
+    pub const fn kind(&self) -> &ExpressionKind {
         &self.kind
     }
 
@@ -1404,7 +1340,7 @@ impl Expression {
     /// the local expression/node-kind invariant. Prefer dedicated AST
     /// transformation infrastructure for large-scale transformations.
     #[must_use]
-    pub fn kind_mut(&mut self) -> &mut ExpressionKind {
+    pub const fn kind_mut(&mut self) -> &mut ExpressionKind {
         &mut self.kind
     }
 
@@ -1423,9 +1359,7 @@ impl Expression {
     /// Returns the canonical AST node kind corresponding to an expression
     /// structure.
     #[must_use]
-    pub const fn node_kind_for(
-        kind: &ExpressionKind,
-    ) -> CoreNodeKind {
+    pub const fn node_kind_for(kind: &ExpressionKind) -> CoreNodeKind {
         match kind {
             ExpressionKind::Identifier { .. } => CoreNodeKind::Identifier,
 
@@ -1435,90 +1369,50 @@ impl Expression {
 
             ExpressionKind::Binary { .. } => CoreNodeKind::BinaryExpression,
 
-            ExpressionKind::Conditional { .. } => {
-                CoreNodeKind::ConditionalExpression
-            }
+            ExpressionKind::Conditional { .. } => CoreNodeKind::ConditionalExpression,
 
-            ExpressionKind::Block { .. } => {
-                CoreNodeKind::BlockExpression
-            }
+            ExpressionKind::Block { .. } => CoreNodeKind::BlockExpression,
 
-            ExpressionKind::Match { .. } => {
-                CoreNodeKind::MatchExpression
-            }
+            ExpressionKind::Match { .. } => CoreNodeKind::MatchExpression,
 
-            ExpressionKind::Loop { .. } => {
-                CoreNodeKind::LoopExpression
-            }
+            ExpressionKind::Loop { .. } => CoreNodeKind::LoopExpression,
 
-            ExpressionKind::Lambda { .. } => {
-                CoreNodeKind::LambdaExpression
-            }
+            ExpressionKind::Lambda { .. } => CoreNodeKind::LambdaExpression,
 
-            ExpressionKind::Call { .. } => {
+            // `?` has no node kind of its own and is classified as a call.
+            ExpressionKind::Call { .. } | ExpressionKind::Try { .. } => {
                 CoreNodeKind::CallExpression
             }
 
-            ExpressionKind::MemberAccess { .. } => {
-                CoreNodeKind::MemberAccess
-            }
+            ExpressionKind::MemberAccess { .. } => CoreNodeKind::MemberAccess,
 
-            ExpressionKind::Index { .. } => {
-                CoreNodeKind::IndexExpression
-            }
+            ExpressionKind::Index { .. } => CoreNodeKind::IndexExpression,
 
-            ExpressionKind::Range { .. } => {
-                CoreNodeKind::RangeExpression
-            }
+            ExpressionKind::Range { .. } => CoreNodeKind::RangeExpression,
 
-            ExpressionKind::Array { .. } => {
-                CoreNodeKind::ArrayExpression
-            }
+            ExpressionKind::Array { .. } => CoreNodeKind::ArrayExpression,
 
-            ExpressionKind::Tuple { .. } => {
-                CoreNodeKind::TupleExpression
-            }
+            ExpressionKind::Tuple { .. } => CoreNodeKind::TupleExpression,
 
-            ExpressionKind::Struct { .. } => {
-                CoreNodeKind::StructExpression
-            }
+            ExpressionKind::Struct { .. } => CoreNodeKind::StructExpression,
 
-            ExpressionKind::Cast { .. } => {
-                CoreNodeKind::CastExpression
-            }
+            ExpressionKind::Cast { .. } => CoreNodeKind::CastExpression,
 
-            ExpressionKind::TypeAscription { .. } => {
-                CoreNodeKind::TypeAscription
-            }
+            ExpressionKind::TypeAscription { .. } => CoreNodeKind::TypeAscription,
 
-            ExpressionKind::Assignment { .. }
-            | ExpressionKind::CompoundAssignment { .. } => {
+            ExpressionKind::Assignment { .. } | ExpressionKind::CompoundAssignment { .. } => {
                 CoreNodeKind::Assignment
             }
 
-            ExpressionKind::Try { .. } => {
-                CoreNodeKind::CallExpression
-            }
+            ExpressionKind::Await { .. } => CoreNodeKind::AwaitExpression,
 
-            ExpressionKind::Await { .. } => {
-                CoreNodeKind::AwaitExpression
-            }
+            ExpressionKind::Async { .. } => CoreNodeKind::AsyncExpression,
 
-            ExpressionKind::Async { .. } => {
-                CoreNodeKind::AsyncExpression
-            }
+            ExpressionKind::Spawn { .. } => CoreNodeKind::SpawnExpression,
 
-            ExpressionKind::Spawn { .. } => {
-                CoreNodeKind::SpawnExpression
-            }
+            ExpressionKind::Construction { .. } => CoreNodeKind::ConstructionExpression,
 
-            ExpressionKind::Construction { .. } => {
-                CoreNodeKind::ConstructionExpression
-            }
-
-            ExpressionKind::Extension(_) => {
-                CoreNodeKind::Opaque
-            }
+            ExpressionKind::Extension(_) => CoreNodeKind::Opaque,
         }
     }
 
@@ -1533,6 +1427,7 @@ impl Expression {
     /// source order
     /// ```
     #[must_use]
+    #[allow(clippy::too_many_lines, reason = "one arm per expression form")]
     pub fn child_node_ids(&self) -> Vec<NodeId> {
         match &self.kind {
             ExpressionKind::Identifier { identifier } => {
@@ -1556,9 +1451,7 @@ impl Expression {
                 then_branch,
                 else_branch,
             } => {
-                let mut children = Vec::with_capacity(
-                    2 + usize::from(else_branch.is_some()),
-                );
+                let mut children = Vec::with_capacity(2 + usize::from(else_branch.is_some()));
 
                 children.push(*condition);
                 children.push(*then_branch);
@@ -1570,14 +1463,10 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Block { statements } => {
-                statements.clone()
-            }
+            ExpressionKind::Block { statements } => statements.clone(),
 
             ExpressionKind::Match { scrutinee, arms } => {
-                let mut children = Vec::with_capacity(
-                    1usize.saturating_add(arms.len()),
-                );
+                let mut children = Vec::with_capacity(1usize.saturating_add(arms.len()));
 
                 children.push(*scrutinee);
                 children.extend(arms.iter().copied());
@@ -1585,17 +1474,12 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Loop { body } => {
+            ExpressionKind::Loop { body } | ExpressionKind::Async { body } => {
                 vec![*body]
             }
 
-            ExpressionKind::Lambda {
-                parameters,
-                body,
-            } => {
-                let mut children = Vec::with_capacity(
-                    parameters.len().saturating_add(1),
-                );
+            ExpressionKind::Lambda { parameters, body } => {
+                let mut children = Vec::with_capacity(parameters.len().saturating_add(1));
 
                 children.extend(parameters.iter().copied());
                 children.push(*body);
@@ -1603,13 +1487,8 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Call {
-                callee,
-                arguments,
-            } => {
-                let mut children = Vec::with_capacity(
-                    arguments.len().saturating_add(1),
-                );
+            ExpressionKind::Call { callee, arguments } => {
+                let mut children = Vec::with_capacity(arguments.len().saturating_add(1));
 
                 children.push(*callee);
                 children.extend(arguments.iter().copied());
@@ -1617,10 +1496,7 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::MemberAccess {
-                object,
-                member,
-            } => {
+            ExpressionKind::MemberAccess { object, member } => {
                 vec![*object, *member]
             }
 
@@ -1628,11 +1504,7 @@ impl Expression {
                 vec![*object, *index]
             }
 
-            ExpressionKind::Range {
-                start,
-                end,
-                ..
-            } => {
+            ExpressionKind::Range { start, end, .. } => {
                 let mut children =
                     Vec::with_capacity(usize::from(start.is_some()) + usize::from(end.is_some()));
 
@@ -1647,17 +1519,12 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Array { elements }
-            | ExpressionKind::Tuple { elements } => {
+            ExpressionKind::Array { elements } | ExpressionKind::Tuple { elements } => {
                 elements.clone()
             }
 
-            ExpressionKind::Struct {
-                type_name,
-                fields,
-            } => {
-                let mut children =
-                    Vec::with_capacity(fields.len().saturating_add(1));
+            ExpressionKind::Struct { type_name, fields } => {
+                let mut children = Vec::with_capacity(fields.len().saturating_add(1));
 
                 children.push(*type_name);
                 children.extend(fields.iter().copied());
@@ -1679,15 +1546,8 @@ impl Expression {
                 vec![*expression, *type_node]
             }
 
-            ExpressionKind::Assignment { target, value } => {
-                vec![*target, *value]
-            }
-
-            ExpressionKind::CompoundAssignment {
-                target,
-                value,
-                ..
-            } => {
+            ExpressionKind::Assignment { target, value }
+            | ExpressionKind::CompoundAssignment { target, value, .. } => {
                 vec![*target, *value]
             }
 
@@ -1697,17 +1557,11 @@ impl Expression {
                 vec![*expression]
             }
 
-            ExpressionKind::Async { body } => {
-                vec![*body]
-            }
-
             ExpressionKind::Construction {
                 type_name,
                 arguments,
             } => {
-                let mut children = Vec::with_capacity(
-                    arguments.len().saturating_add(1),
-                );
+                let mut children = Vec::with_capacity(arguments.len().saturating_add(1));
 
                 children.push(*type_name);
                 children.extend(arguments.iter().copied());
@@ -1715,9 +1569,7 @@ impl Expression {
                 children
             }
 
-            ExpressionKind::Extension(extension) => {
-                extension.child_node_ids().collect()
-            }
+            ExpressionKind::Extension(extension) => extension.child_node_ids().collect(),
         }
     }
 
@@ -1728,7 +1580,11 @@ impl Expression {
             ExpressionKind::Identifier { .. }
             | ExpressionKind::Literal { .. }
             | ExpressionKind::Unary { .. }
-            | ExpressionKind::Loop { .. } => 1,
+            | ExpressionKind::Loop { .. }
+            | ExpressionKind::Try { .. }
+            | ExpressionKind::Await { .. }
+            | ExpressionKind::Async { .. }
+            | ExpressionKind::Spawn { .. } => 1,
 
             ExpressionKind::Binary { .. }
             | ExpressionKind::MemberAccess { .. }
@@ -1743,48 +1599,32 @@ impl Expression {
             }
 
             ExpressionKind::Block { statements }
-            | ExpressionKind::Array { elements: statements }
-            | ExpressionKind::Tuple { elements: statements }
-            | ExpressionKind::Match { arms: statements, .. } => {
-                match &self.kind {
-                    ExpressionKind::Match { .. } => {
-                        1usize.saturating_add(statements.len())
-                    }
-
-                    _ => statements.len(),
-                }
+            | ExpressionKind::Array {
+                elements: statements,
             }
-
-            ExpressionKind::Lambda {
-                parameters,
-                ..
-            } => parameters.len().saturating_add(1),
-
-            ExpressionKind::Call {
-                arguments,
-                ..
+            | ExpressionKind::Tuple {
+                elements: statements,
             }
-            | ExpressionKind::Construction {
-                arguments,
-                ..
-            } => arguments.len().saturating_add(1),
+            | ExpressionKind::Match {
+                arms: statements, ..
+            } => match &self.kind {
+                ExpressionKind::Match { .. } => 1usize.saturating_add(statements.len()),
+
+                _ => statements.len(),
+            },
+
+            ExpressionKind::Lambda { parameters, .. } => parameters.len().saturating_add(1),
+
+            ExpressionKind::Call { arguments, .. }
+            | ExpressionKind::Construction { arguments, .. } => arguments.len().saturating_add(1),
 
             ExpressionKind::Range { start, end, .. } => {
                 usize::from(start.is_some()) + usize::from(end.is_some())
             }
 
-            ExpressionKind::Struct { fields, .. } => {
-                fields.len().saturating_add(1)
-            }
+            ExpressionKind::Struct { fields, .. } => fields.len().saturating_add(1),
 
-            ExpressionKind::Try { .. }
-            | ExpressionKind::Await { .. }
-            | ExpressionKind::Async { .. }
-            | ExpressionKind::Spawn { .. } => 1,
-
-            ExpressionKind::Extension(extension) => {
-                extension.child_count()
-            }
+            ExpressionKind::Extension(extension) => extension.child_count(),
         }
     }
 
@@ -1792,10 +1632,12 @@ impl Expression {
     ///
     /// This does not inspect the referenced nodes. The AST graph validator is
     /// responsible for validating those nodes.
-    pub fn validate_structure(
-        &self,
-        policy: ExpressionValidationPolicy,
-    ) -> ExpressionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExpressionError`] when a structural invariant does not hold.
+    #[allow(clippy::too_many_lines, reason = "one arm per expression form")]
+    pub fn validate_structure(&self, policy: ExpressionValidationPolicy) -> ExpressionResult<()> {
         policy.validate()?;
 
         let expected_kind = Self::node_kind_for(&self.kind);
@@ -1830,10 +1672,7 @@ impl Expression {
                 Self::validate_child(*literal, "literal")?;
             }
 
-            ExpressionKind::Unary {
-                operator,
-                operand,
-            } => {
+            ExpressionKind::Unary { operator, operand } => {
                 operator.validate(policy)?;
                 Self::validate_child(*operand, "operand")?;
             }
@@ -1865,30 +1704,21 @@ impl Expression {
                 Self::validate_children(statements, "statements")?;
             }
 
-            ExpressionKind::Match {
-                scrutinee,
-                arms,
-            } => {
+            ExpressionKind::Match { scrutinee, arms } => {
                 Self::validate_child(*scrutinee, "scrutinee")?;
                 Self::validate_children(arms, "arms")?;
             }
 
-            ExpressionKind::Loop { body } => {
+            ExpressionKind::Loop { body } | ExpressionKind::Async { body } => {
                 Self::validate_child(*body, "body")?;
             }
 
-            ExpressionKind::Lambda {
-                parameters,
-                body,
-            } => {
+            ExpressionKind::Lambda { parameters, body } => {
                 Self::validate_children(parameters, "parameters")?;
                 Self::validate_child(*body, "body")?;
             }
 
-            ExpressionKind::Call {
-                callee,
-                arguments,
-            } => {
+            ExpressionKind::Call { callee, arguments } => {
                 Self::validate_child(*callee, "callee")?;
                 Self::validate_children(arguments, "arguments")?;
             }
@@ -1913,15 +1743,11 @@ impl Expression {
                 }
             }
 
-            ExpressionKind::Array { elements }
-            | ExpressionKind::Tuple { elements } => {
+            ExpressionKind::Array { elements } | ExpressionKind::Tuple { elements } => {
                 Self::validate_children(elements, "elements")?;
             }
 
-            ExpressionKind::Struct {
-                type_name,
-                fields,
-            } => {
+            ExpressionKind::Struct { type_name, fields } => {
                 Self::validate_child(*type_name, "type_name")?;
                 Self::validate_children(fields, "fields")?;
             }
@@ -1963,10 +1789,6 @@ impl Expression {
                 Self::validate_child(*expression, "expression")?;
             }
 
-            ExpressionKind::Async { body } => {
-                Self::validate_child(*body, "body")?;
-            }
-
             ExpressionKind::Construction {
                 type_name,
                 arguments,
@@ -1987,10 +1809,7 @@ impl Expression {
     ///
     /// The default `NodeId` represents an absent/uninitialized identity in the
     /// repository's foundational node model, so it is rejected here.
-    fn validate_child(
-        id: NodeId,
-        field: &'static str,
-    ) -> ExpressionResult<()> {
+    fn validate_child(id: NodeId, field: &'static str) -> ExpressionResult<()> {
         if id == NodeId::default() {
             return Err(ExpressionError::InvalidChildReference { field });
         }
@@ -1999,10 +1818,7 @@ impl Expression {
     }
 
     /// Validates a sequence of child IDs without recursively traversing them.
-    fn validate_children(
-        children: &[NodeId],
-        field: &'static str,
-    ) -> ExpressionResult<()> {
+    fn validate_children(children: &[NodeId], field: &'static str) -> ExpressionResult<()> {
         let mut previous: Option<NodeId> = None;
 
         for child in children {
@@ -2030,13 +1846,13 @@ impl Expression {
 
     /// Returns whether this expression is an extension expression.
     #[must_use]
-    pub fn is_extension(&self) -> bool {
+    pub const fn is_extension(&self) -> bool {
         matches!(self.kind, ExpressionKind::Extension(_))
     }
 
     /// Returns the extension identity when this is an extension expression.
     #[must_use]
-    pub fn extension(&self) -> Option<&ExpressionExtension> {
+    pub const fn extension(&self) -> Option<&ExpressionExtension> {
         match &self.kind {
             ExpressionKind::Extension(extension) => Some(extension),
             _ => None,
@@ -2045,13 +1861,11 @@ impl Expression {
 
     /// Returns the operator when this expression directly owns one.
     #[must_use]
-    pub fn operator(&self) -> Option<&OperatorRef> {
+    pub const fn operator(&self) -> Option<&OperatorRef> {
         match &self.kind {
             ExpressionKind::Unary { operator, .. }
             | ExpressionKind::Binary { operator, .. }
-            | ExpressionKind::CompoundAssignment { operator, .. } => {
-                Some(operator)
-            }
+            | ExpressionKind::CompoundAssignment { operator, .. } => Some(operator),
 
             _ => None,
         }
@@ -2137,40 +1951,25 @@ impl ExpressionKind {
             | Self::Assignment { .. }
             | Self::CompoundAssignment { .. } => 2,
 
-            Self::Conditional { else_branch, .. } => {
-                2 + usize::from(else_branch.is_some())
-            }
+            Self::Conditional { else_branch, .. } => 2 + usize::from(else_branch.is_some()),
 
             Self::Block { statements } => statements.len(),
 
-            Self::Match { arms, .. } => {
-                1usize.saturating_add(arms.len())
-            }
+            Self::Match { arms, .. } => 1usize.saturating_add(arms.len()),
 
-            Self::Lambda {
-                parameters,
-                ..
-            } => parameters.len().saturating_add(1),
+            Self::Lambda { parameters, .. } => parameters.len().saturating_add(1),
 
-            Self::Call {
-                arguments,
-                ..
+            Self::Call { arguments, .. } | Self::Construction { arguments, .. } => {
+                arguments.len().saturating_add(1)
             }
-            | Self::Construction {
-                arguments,
-                ..
-            } => arguments.len().saturating_add(1),
 
             Self::Range { start, end, .. } => {
                 usize::from(start.is_some()) + usize::from(end.is_some())
             }
 
-            Self::Array { elements }
-            | Self::Tuple { elements } => elements.len(),
+            Self::Array { elements } | Self::Tuple { elements } => elements.len(),
 
-            Self::Struct { fields, .. } => {
-                fields.len().saturating_add(1)
-            }
+            Self::Struct { fields, .. } => fields.len().saturating_add(1),
 
             Self::Extension(extension) => extension.child_count(),
         }
@@ -2207,18 +2006,21 @@ pub struct ExpressionDiagnosticSummary {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn source_span() -> Span {
         Span::default()
     }
 
     fn valid_id(value: u64) -> NodeId {
-        NodeId::from_raw(value)
+        nid(value)
     }
 
     #[test]
     fn native_operator_is_constructible() {
-        let operator = OperatorRef::native("add")
-            .expect("native operator should be valid");
+        let operator = OperatorRef::native("add").expect("native operator should be valid");
 
         assert!(operator.is_native());
         assert_eq!(operator.name(), "add");
@@ -2227,26 +2029,17 @@ mod tests {
 
     #[test]
     fn namespaced_operator_is_deterministic() {
-        let operator = OperatorRef::new(
-            "zamani.operator",
-            "add",
-        )
-        .expect("operator should be valid");
+        let operator =
+            OperatorRef::new("zamani.operator", "add").expect("operator should be valid");
 
-        assert_eq!(
-            operator.qualified_name(),
-            "zamani.operator:add"
-        );
+        assert_eq!(operator.qualified_name(), "zamani.operator:add");
     }
 
     #[test]
     fn empty_operator_name_is_rejected() {
         let result = OperatorRef::native("");
 
-        assert_eq!(
-            result,
-            Err(ExpressionError::EmptyOperatorName)
-        );
+        assert_eq!(result, Err(ExpressionError::EmptyOperatorName));
     }
 
     #[test]
@@ -2259,10 +2052,7 @@ mod tests {
         )
         .expect("extension should be valid");
 
-        assert_eq!(
-            extension.qualified_name(),
-            "zamani.quantum:operation"
-        );
+        assert_eq!(extension.qualified_name(), "zamani.quantum:operation");
 
         assert_eq!(extension.child_count(), 2);
     }
@@ -2282,10 +2072,7 @@ mod tests {
             Some(CoreNodeKind::Identifier)
         );
 
-        assert_eq!(
-            expression.child_node_ids(),
-            vec![valid_id(2)]
-        );
+        assert_eq!(expression.child_node_ids(), vec![valid_id(2)]);
     }
 
     #[test]
@@ -2294,17 +2081,13 @@ mod tests {
             valid_id(1),
             ExpressionKind::Binary {
                 left: valid_id(2),
-                operator: OperatorRef::native("add")
-                    .expect("operator should be valid"),
+                operator: OperatorRef::native("add").expect("operator should be valid"),
                 right: valid_id(3),
             },
             source_span(),
         );
 
-        assert_eq!(
-            expression.child_node_ids(),
-            vec![valid_id(2), valid_id(3)]
-        );
+        assert_eq!(expression.child_node_ids(), vec![valid_id(2), valid_id(3)]);
 
         assert_eq!(expression.child_count(), 2);
     }
@@ -2338,23 +2121,15 @@ mod tests {
 
         assert_eq!(
             with_else.child_node_ids(),
-            vec![
-                valid_id(5),
-                valid_id(6),
-                valid_id(7)
-            ]
+            vec![valid_id(5), valid_id(6), valid_id(7)]
         );
     }
 
     #[test]
     fn extension_expression_is_not_hardware_specific() {
-        let extension = ExpressionExtension::new(
-            "zamani.quantum",
-            "operation",
-            vec![valid_id(2)],
-            Vec::new(),
-        )
-        .expect("extension should be valid");
+        let extension =
+            ExpressionExtension::new("zamani.quantum", "operation", vec![valid_id(2)], Vec::new())
+                .expect("extension should be valid");
 
         let expression = Expression::without_metadata(
             valid_id(1),
@@ -2364,7 +2139,8 @@ mod tests {
 
         assert!(expression.is_extension());
         assert_eq!(
-            expression.extension()
+            expression
+                .extension()
                 .expect("extension should exist")
                 .namespace(),
             "zamani.quantum"
@@ -2382,9 +2158,7 @@ mod tests {
         );
 
         assert_eq!(
-            expression.validate_structure(
-                ExpressionValidationPolicy::unrestricted()
-            ),
+            expression.validate_structure(ExpressionValidationPolicy::unrestricted()),
             Err(ExpressionError::InvalidChildReference {
                 field: "identifier",
             })
@@ -2403,45 +2177,28 @@ mod tests {
 
         let mut node = expression.node.clone();
 
-        node.replace_kind(
-            NodeKind::core(CoreNodeKind::Literal)
-        );
+        node.replace_kind(NodeKind::core(CoreNodeKind::Literal));
 
-        let malformed = Expression::from_node(
-            node,
-            expression.kind.clone(),
-        );
+        let malformed = Expression::from_node(node, expression.kind);
 
         assert!(matches!(
-            malformed.validate_structure(
-                ExpressionValidationPolicy::unrestricted()
-            ),
+            malformed.validate_structure(ExpressionValidationPolicy::unrestricted()),
             Err(ExpressionError::InvalidNodeKind { .. })
         ));
     }
 
     #[test]
     fn unrestricted_policy_does_not_create_ast_limits() {
-        let policy =
-            ExpressionValidationPolicy::unrestricted();
+        let policy = ExpressionValidationPolicy::unrestricted();
 
         assert_eq!(policy.max_children, None);
-        assert_eq!(
-            policy.max_extension_namespace_bytes,
-            None
-        );
-        assert_eq!(
-            policy.max_extension_name_bytes,
-            None
-        );
+        assert_eq!(policy.max_extension_namespace_bytes, None);
+        assert_eq!(policy.max_extension_name_bytes, None);
     }
 
     #[test]
     fn expression_schema_version_is_stable() {
-        assert_eq!(
-            Expression::schema_version(),
-            EXPRESSION_SCHEMA_VERSION
-        );
+        assert_eq!(Expression::schema_version(), EXPRESSION_SCHEMA_VERSION);
     }
 
     #[test]
@@ -2449,8 +2206,7 @@ mod tests {
         let expression = Expression::without_metadata(
             valid_id(1),
             ExpressionKind::Unary {
-                operator: OperatorRef::native("neg")
-                    .expect("operator should be valid"),
+                operator: OperatorRef::native("neg").expect("operator should be valid"),
                 operand: valid_id(2),
             },
             source_span(),
@@ -2459,9 +2215,6 @@ mod tests {
         let summary = expression.diagnostic_summary();
 
         assert_eq!(summary.id, valid_id(1));
-        assert_eq!(
-            summary.expression_kind,
-            "unary-expression"
-        );
+        assert_eq!(summary.expression_kind, "unary-expression");
     }
 }

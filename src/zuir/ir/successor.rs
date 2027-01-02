@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -120,7 +119,7 @@ impl Successor {
     ///
     /// This preserves the existing `block.rs` constructor API.
     #[must_use]
-    pub fn new(target: BlockId) -> Self {
+    pub const fn new(target: BlockId) -> Self {
         Self {
             target,
             arguments: Vec::new(),
@@ -132,7 +131,7 @@ impl Successor {
     /// The supplied vector is moved into the successor without cloning.
     /// Repeated values are allowed.
     #[must_use]
-    pub fn with_arguments(target: BlockId, arguments: Vec<ValueId>) -> Self {
+    pub const fn with_arguments(target: BlockId, arguments: Vec<ValueId>) -> Self {
         Self { target, arguments }
     }
 
@@ -147,10 +146,11 @@ impl Successor {
     /// This method cannot bound the time or memory consumed by an arbitrary
     /// iterator; callers handling untrusted or potentially unbounded input
     /// must enforce their own explicit resource budget.
-    pub fn try_from_iter<I>(
-        target: BlockId,
-        arguments: I,
-    ) -> SuccessorResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: reserving storage for successor arguments failed; or when `try_reserve` fails.
+    pub fn try_from_iter<I>(target: BlockId, arguments: I) -> SuccessorResult<Self>
     where
         I: IntoIterator<Item = ValueId>,
     {
@@ -195,13 +195,13 @@ impl Successor {
 
     /// Return the number of arguments passed to the destination block.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Whether this edge passes no block arguments.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -215,20 +215,18 @@ impl Successor {
     ///
     /// The caller is responsible for ensuring that the new arguments match
     /// the destination block. The full verifier remains authoritative.
-    pub fn replace_arguments(
-        &mut self,
-        arguments: Vec<ValueId>,
-    ) -> Vec<ValueId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<ValueId>) -> Vec<ValueId> {
         std::mem::replace(&mut self.arguments, arguments)
     }
 
     /// Append one argument while reporting reservation failure.
     ///
     /// This preserves the order in which arguments are appended.
-    pub fn try_push_argument(
-        &mut self,
-        argument: ValueId,
-    ) -> SuccessorResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: reserving storage for successor arguments failed; or when `try_reserve` fails.
+    pub fn try_push_argument(&mut self, argument: ValueId) -> SuccessorResult<()> {
         if self.arguments.len() == self.arguments.capacity() {
             self.arguments
                 .try_reserve(1)
@@ -243,10 +241,11 @@ impl Successor {
     ///
     /// On reservation failure, the successor's existing arguments remain
     /// unchanged. The incoming vector is consumed by this method.
-    pub fn try_extend_arguments(
-        &mut self,
-        arguments: Vec<ValueId>,
-    ) -> SuccessorResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SuccessorError`] in these cases: reserving storage for successor arguments failed; or when `try_reserve` fails.
+    pub fn try_extend_arguments(&mut self, arguments: Vec<ValueId>) -> SuccessorResult<()> {
         self.arguments
             .try_reserve(arguments.len())
             .map_err(|_| SuccessorError::AllocationFailure)?;
@@ -287,8 +286,7 @@ mod tests {
         let second = value_id(20);
         let third = value_id(30);
 
-        let successor =
-            Successor::with_arguments(target, vec![first, second, third]);
+        let successor = Successor::with_arguments(target, vec![first, second, third]);
 
         assert_eq!(successor.target(), target);
         assert_eq!(successor.arguments(), &[first, second, third]);
@@ -298,8 +296,7 @@ mod tests {
     #[test]
     fn repeated_arguments_are_permitted() {
         let value = value_id(7);
-        let successor =
-            Successor::with_arguments(block_id(3), vec![value, value]);
+        let successor = Successor::with_arguments(block_id(3), vec![value, value]);
 
         assert_eq!(successor.arguments(), &[value, value]);
     }
@@ -308,11 +305,8 @@ mod tests {
     fn iterator_constructor_preserves_order() {
         let expected = vec![value_id(4), value_id(5), value_id(6)];
 
-        let successor = Successor::try_from_iter(
-            block_id(4),
-            expected.iter().copied(),
-        )
-        .expect("small test collection should be constructible");
+        let successor = Successor::try_from_iter(block_id(4), expected.iter().copied())
+            .expect("small test collection should be constructible");
 
         assert_eq!(successor.arguments(), expected.as_slice());
     }
@@ -342,8 +336,7 @@ mod tests {
         let second = value_id(12);
         let replacement = value_id(13);
 
-        let mut successor =
-            Successor::with_arguments(block_id(6), vec![first, second]);
+        let mut successor = Successor::with_arguments(block_id(6), vec![first, second]);
 
         let old = successor.replace_arguments(vec![replacement]);
 
@@ -356,8 +349,7 @@ mod tests {
         let target = block_id(7);
         let arguments = vec![value_id(21), value_id(22)];
 
-        let successor =
-            Successor::with_arguments(target, arguments.clone());
+        let successor = Successor::with_arguments(target, arguments.clone());
 
         let (actual_target, actual_arguments) = successor.into_parts();
 

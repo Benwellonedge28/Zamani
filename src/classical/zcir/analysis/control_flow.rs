@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -153,9 +152,7 @@ impl fmt::Display for ControlFlowError {
             Self::UnknownEntryBlock(block) => {
                 write!(f, "control-flow entry block {block} is not registered")
             }
-            Self::MissingEntryBlock => {
-                f.write_str("control-flow analysis requires an entry block")
-            }
+            Self::MissingEntryBlock => f.write_str("control-flow analysis requires an entry block"),
             Self::EntryBlockAlreadySet {
                 existing,
                 attempted,
@@ -163,9 +160,7 @@ impl fmt::Display for ControlFlowError {
                 f,
                 "control-flow entry block is already {existing}; cannot replace it with {attempted}"
             ),
-            Self::EmptyGraph => {
-                f.write_str("cannot analyze an empty control-flow graph")
-            }
+            Self::EmptyGraph => f.write_str("cannot analyze an empty control-flow graph"),
         }
     }
 }
@@ -224,11 +219,7 @@ impl ControlFlowEdge {
     /// This constructor does not establish graph membership. Use
     /// `ControlFlowGraph::add_edge` to validate both endpoints.
     #[must_use]
-    pub const fn new(
-        source: BlockId,
-        destination: BlockId,
-        kind: ControlFlowEdgeKind,
-    ) -> Self {
+    pub const fn new(source: BlockId, destination: BlockId, kind: ControlFlowEdgeKind) -> Self {
         Self {
             source,
             destination,
@@ -280,6 +271,10 @@ impl ControlFlowGraph {
     ///
     /// Duplicate block identities are rejected instead of being silently
     /// merged. Adjacency sets are initialized for deterministic lookup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the item cannot be added, for example because it is already present.
     pub fn add_block(&mut self, block: BlockId) -> ControlFlowResult<()> {
         if self.blocks.contains(&block) {
             return Err(ControlFlowError::DuplicateBlock(block));
@@ -296,6 +291,10 @@ impl ControlFlowGraph {
     ///
     /// The entry must already have been registered. Reconfiguration is
     /// rejected to prevent accidental changes to the graph's interpretation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the new value is rejected.
     pub fn set_entry(&mut self, block: BlockId) -> ControlFlowResult<()> {
         if !self.blocks.contains(&block) {
             return Err(ControlFlowError::UnknownEntryBlock(block));
@@ -317,18 +316,17 @@ impl ControlFlowGraph {
     /// Parallel edges are retained. Successor and predecessor queries expose
     /// unique adjacent blocks, because reachability does not depend on the
     /// number of edges connecting the same pair.
-    pub fn add_edge(
-        &mut self,
-        edge: ControlFlowEdge,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the item cannot be added, for example because it is already present.
+    pub fn add_edge(&mut self, edge: ControlFlowEdge) -> ControlFlowResult<()> {
         if !self.blocks.contains(&edge.source) {
             return Err(ControlFlowError::UnknownSourceBlock(edge.source));
         }
 
         if !self.blocks.contains(&edge.destination) {
-            return Err(ControlFlowError::UnknownDestinationBlock(
-                edge.destination,
-            ));
+            return Err(ControlFlowError::UnknownDestinationBlock(edge.destination));
         }
 
         self.edges.push(edge);
@@ -345,11 +343,11 @@ impl ControlFlowGraph {
     }
 
     /// Register an edge without assigning a specialized category.
-    pub fn connect(
-        &mut self,
-        source: BlockId,
-        destination: BlockId,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the input violates this function's preconditions.
+    pub fn connect(&mut self, source: BlockId, destination: BlockId) -> ControlFlowResult<()> {
         self.add_edge(ControlFlowEdge::new(
             source,
             destination,
@@ -403,7 +401,7 @@ impl ControlFlowGraph {
 
     /// Number of explicit edges, including parallel edges.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
@@ -416,7 +414,11 @@ impl ControlFlowGraph {
     /// Compute reachability and reverse postorder from the entry.
     ///
     /// The traversal is iterative and does not recurse through the Rust
-    /// call stack. Its deterministic successor order comes from BTreeSet.
+    /// call stack. Its deterministic successor order comes from `BTreeSet`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the analysis input is invalid.
     pub fn analyze(&self) -> ControlFlowResult<ControlFlowAnalysis> {
         if self.blocks.is_empty() {
             return Err(ControlFlowError::EmptyGraph);
@@ -468,11 +470,7 @@ impl ControlFlowGraph {
 
         let exits = visited
             .iter()
-            .filter(|block| {
-                self.successors
-                    .get(block)
-                    .is_some_and(BTreeSet::is_empty)
-            })
+            .filter(|block| self.successors.get(block).is_some_and(BTreeSet::is_empty))
             .copied()
             .collect::<BTreeSet<_>>();
 
@@ -508,13 +506,13 @@ impl ControlFlowAnalysis {
 
     /// Return all blocks reachable from the entry.
     #[must_use]
-    pub fn reachable(&self) -> &BTreeSet<BlockId> {
+    pub const fn reachable(&self) -> &BTreeSet<BlockId> {
         &self.reachable
     }
 
     /// Return all registered blocks not reachable from the entry.
     #[must_use]
-    pub fn unreachable(&self) -> &BTreeSet<BlockId> {
+    pub const fn unreachable(&self) -> &BTreeSet<BlockId> {
         &self.unreachable
     }
 
@@ -530,7 +528,7 @@ impl ControlFlowAnalysis {
     /// that the corresponding canonical terminator is a legal return or
     /// other valid termination construct.
     #[must_use]
-    pub fn reachable_exits(&self) -> &BTreeSet<BlockId> {
+    pub const fn reachable_exits(&self) -> &BTreeSet<BlockId> {
         &self.reachable_exits
     }
 
@@ -620,10 +618,7 @@ mod tests {
             analysis.reachable(),
             &BTreeSet::from([block(1), block(2), block(3)])
         );
-        assert_eq!(
-            analysis.unreachable(),
-            &BTreeSet::from([block(4)])
-        );
+        assert_eq!(analysis.unreachable(), &BTreeSet::from([block(4)]));
         assert_eq!(analysis.reachable_count(), 3);
         assert_eq!(analysis.unreachable_count(), 1);
     }
@@ -664,14 +659,8 @@ mod tests {
             .expect("parallel edge");
 
         assert_eq!(graph.edge_count(), 2);
-        assert_eq!(
-            graph.successors(block(1)).expect("known block").len(),
-            1
-        );
-        assert_eq!(
-            graph.predecessors(block(2)).expect("known block").len(),
-            1
-        );
+        assert_eq!(graph.successors(block(1)).expect("known block").len(), 1);
+        assert_eq!(graph.predecessors(block(2)).expect("known block").len(), 1);
     }
 
     #[test]
@@ -700,10 +689,7 @@ mod tests {
         let first = graph.analyze().expect("first analysis");
         let second = graph.analyze().expect("second analysis");
 
-        assert_eq!(
-            first.reverse_postorder(),
-            second.reverse_postorder()
-        );
+        assert_eq!(first.reverse_postorder(), second.reverse_postorder());
         assert_eq!(first, second);
     }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -92,7 +91,6 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::semantic::domains::hdl::HdlWidth;
 use crate::hdl::types::integer::{IntegerSignedness, IntegerType};
 
 /// Errors produced while constructing or formatting an HDL constant.
@@ -134,7 +132,11 @@ impl fmt::Display for ConstantError {
                 write!(f, "invalid integer radix {radix}; expected 2..=36")
             }
             Self::EmptyDigits => f.write_str("integer digit sequence is empty"),
-            Self::InvalidDigit { digit, radix, index } => write!(
+            Self::InvalidDigit {
+                digit,
+                radix,
+                index,
+            } => write!(
                 f,
                 "invalid digit {digit:?} for radix {radix} at index {index}"
             ),
@@ -164,6 +166,10 @@ pub struct IntegerMagnitude {
     limbs: Vec<u32>,
 }
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "limb arithmetic keeps the low 32 bits on purpose"
+)]
 impl IntegerMagnitude {
     /// Construct a magnitude from a native unsigned integer.
     ///
@@ -194,7 +200,7 @@ impl IntegerMagnitude {
 
     /// Return whether this magnitude is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.limbs.is_empty()
     }
 
@@ -206,10 +212,11 @@ impl IntegerMagnitude {
     /// literal syntax must be handled by the caller's grammar adapter.
     ///
     /// Leading zeroes are accepted and do not affect the resulting value.
-    pub fn parse_radix(
-        digits: &str,
-        radix: u32,
-    ) -> Result<Self, ConstantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a radix was outside the supported range 2 through 36; the digit sequence was empty; a digit was not valid for the supplied radix; or when `to_digit` fails.
+    pub fn parse_radix(digits: &str, radix: u32) -> Result<Self, ConstantError> {
         if !(2..=36).contains(&radix) {
             return Err(ConstantError::InvalidRadix { radix });
         }
@@ -220,13 +227,13 @@ impl IntegerMagnitude {
         let mut result = Self::zero();
 
         for (index, character) in digits.char_indices() {
-            let digit = character.to_digit(radix).ok_or(
-                ConstantError::InvalidDigit {
+            let digit = character
+                .to_digit(radix)
+                .ok_or(ConstantError::InvalidDigit {
                     digit: character,
                     radix,
                     index,
-                },
-            )?;
+                })?;
 
             result.multiply_small(radix);
             result.add_small(digit);
@@ -257,9 +264,7 @@ impl IntegerMagnitude {
 
         match self.limbs.len().cmp(&other.limbs.len()) {
             Ordering::Equal => {
-                for (left, right) in self.limbs.iter().rev().zip(
-                    other.limbs.iter().rev(),
-                ) {
+                for (left, right) in self.limbs.iter().rev().zip(other.limbs.iter().rev()) {
                     match left.cmp(right) {
                         Ordering::Equal => {}
                         ordering => return ordering,
@@ -276,18 +281,19 @@ impl IntegerMagnitude {
     /// The returned string contains only digits and letters. It does not
     /// include a radix prefix, sign, type annotation, or source-language
     /// separator.
-    pub fn to_radix_string(
-        &self,
-        radix: u32,
-    ) -> Result<String, ConstantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a requested output radix was invalid.
+    pub fn to_radix_string(&self, radix: u32) -> Result<String, ConstantError> {
+        const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
+
         if !(2..=36).contains(&radix) {
             return Err(ConstantError::InvalidOutputRadix { radix });
         }
         if self.is_zero() {
             return Ok(String::from("0"));
         }
-
-        const DIGITS: &[u8; 36] = b"0123456789abcdefghijklmnopqrstuvwxyz";
 
         let mut work = self.clone();
         let mut output = Vec::new();
@@ -300,8 +306,7 @@ impl IntegerMagnitude {
         output.reverse();
 
         // The output bytes are exclusively ASCII digits and lowercase letters.
-        Ok(String::from_utf8(output)
-            .expect("radix formatting only emits valid ASCII"))
+        Ok(output.into_iter().map(char::from).collect())
     }
 
     fn normalize(&mut self) {
@@ -319,8 +324,7 @@ impl IntegerMagnitude {
         let mut carry = 0_u64;
 
         for limb in &mut self.limbs {
-            let product =
-                u64::from(*limb) * u64::from(multiplier) + carry;
+            let product = u64::from(*limb) * u64::from(multiplier) + carry;
             *limb = product as u32;
             carry = product >> 32;
         }
@@ -359,8 +363,7 @@ impl IntegerMagnitude {
         let mut remainder = 0_u64;
 
         for limb in self.limbs.iter_mut().rev() {
-            let dividend =
-                (remainder << 32) | u64::from(*limb);
+            let dividend = (remainder << 32) | u64::from(*limb);
             *limb = (dividend / u64::from(divisor)) as u32;
             remainder = dividend % u64::from(divisor);
         }
@@ -398,10 +401,7 @@ impl Ord for IntegerMagnitude {
 }
 
 impl PartialOrd for IntegerMagnitude {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<core::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -438,7 +438,7 @@ pub enum ConstantFit {
 impl IntegerConstant {
     /// Construct a non-negative integer constant.
     #[must_use]
-    pub fn unsigned(magnitude: IntegerMagnitude) -> Self {
+    pub const fn unsigned(magnitude: IntegerMagnitude) -> Self {
         Self {
             negative: false,
             magnitude,
@@ -450,7 +450,7 @@ impl IntegerConstant {
     ///
     /// A negative zero is normalized to zero.
     #[must_use]
-    pub fn signed(negative: bool, magnitude: IntegerMagnitude) -> Self {
+    pub const fn signed(negative: bool, magnitude: IntegerMagnitude) -> Self {
         let negative = negative && !magnitude.is_zero();
 
         Self {
@@ -461,11 +461,11 @@ impl IntegerConstant {
     }
 
     /// Parse a signed integer constant from a sign and radix digit sequence.
-    pub fn parse_radix(
-        negative: bool,
-        digits: &str,
-        radix: u32,
-    ) -> Result<Self, ConstantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when `parse_radix` fails.
+    pub fn parse_radix(negative: bool, digits: &str, radix: u32) -> Result<Self, ConstantError> {
         Ok(Self::signed(
             negative,
             IntegerMagnitude::parse_radix(digits, radix)?,
@@ -490,7 +490,7 @@ impl IntegerConstant {
 
     /// Return whether the mathematical value is zero.
     #[must_use]
-    pub fn is_zero(&self) -> bool {
+    pub const fn is_zero(&self) -> bool {
         self.magnitude.is_zero()
     }
 
@@ -534,11 +534,11 @@ impl IntegerConstant {
         }
 
         if self.magnitude.is_zero() {
-            return if !self.negative {
-                ConstantFit::Fits
-            } else {
+            return if self.negative {
                 // Negative zero is normalized by every public constructor.
                 ConstantFit::DoesNotFit
+            } else {
+                ConstantFit::Fits
             };
         }
 
@@ -557,10 +557,8 @@ impl IntegerConstant {
 
                 if self.negative {
                     // Two's-complement signed range includes -2^(width - 1).
-                    if magnitude_bits < width {
-                        ConstantFit::Fits
-                    } else if magnitude_bits == width
-                        && self.magnitude.is_power_of_two_at(width - 1)
+                    if magnitude_bits < width
+                        || (magnitude_bits == width && self.magnitude.is_power_of_two_at(width - 1))
                     {
                         ConstantFit::Fits
                     } else {
@@ -577,10 +575,11 @@ impl IntegerConstant {
     }
 
     /// Format the exact integer in radix 2 through 36.
-    pub fn to_radix_string(
-        &self,
-        radix: u32,
-    ) -> Result<String, ConstantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when `to_radix_string` fails.
+    pub fn to_radix_string(&self, radix: u32) -> Result<String, ConstantError> {
         let digits = self.magnitude.to_radix_string(radix)?;
 
         if self.negative {
@@ -629,6 +628,10 @@ impl LogicVectorConstant {
     ///
     /// An empty vector is rejected. The number of bits is determined by the
     /// supplied collection; there is no arbitrary HDL vector-size ceiling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a logic vector was constructed without any bits.
     pub fn new(bits: Vec<LogicBit>) -> Result<Self, ConstantError> {
         if bits.is_empty() {
             return Err(ConstantError::EmptyLogicVector);
@@ -648,7 +651,7 @@ impl LogicVectorConstant {
     /// This is the length of the in-memory representation, not a substitute
     /// for the canonical semantic `HdlWidth` when widths remain symbolic.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.bits.len()
     }
 
@@ -717,31 +720,23 @@ mod tests {
 
     #[test]
     fn arbitrary_magnitude_round_trips_radices() {
-        let value = IntegerMagnitude::parse_radix(
-            "123456789abcdef0123456789abcdef",
-            16,
-        )
-        .expect("valid hexadecimal digits");
+        let value = IntegerMagnitude::parse_radix("123456789abcdef0123456789abcdef", 16)
+            .expect("valid hexadecimal digits");
 
-        let hexadecimal = value
-            .to_radix_string(16)
-            .expect("valid output radix");
+        let hexadecimal = value.to_radix_string(16).expect("valid output radix");
 
         assert_eq!(hexadecimal, "123456789abcdef0123456789abcdef");
 
         let reparsed =
-            IntegerMagnitude::parse_radix(&hexadecimal, 16)
-                .expect("formatted value must parse");
+            IntegerMagnitude::parse_radix(&hexadecimal, 16).expect("formatted value must parse");
 
         assert_eq!(value, reparsed);
     }
 
     #[test]
     fn leading_zeroes_do_not_change_magnitude() {
-        let plain =
-            IntegerMagnitude::parse_radix("12345", 10).expect("valid digits");
-        let padded =
-            IntegerMagnitude::parse_radix("00012345", 10).expect("valid digits");
+        let plain = IntegerMagnitude::parse_radix("12345", 10).expect("valid digits");
+        let padded = IntegerMagnitude::parse_radix("00012345", 10).expect("valid digits");
 
         assert_eq!(plain, padded);
     }
@@ -752,78 +747,43 @@ mod tests {
 
         assert!(!zero.is_negative());
         assert!(zero.is_zero());
-        assert_eq!(
-            zero.to_radix_string(10).expect("valid radix"),
-            "0"
-        );
+        assert_eq!(zero.to_radix_string(10).expect("valid radix"), "0");
     }
 
     #[test]
     fn unsigned_type_rejects_negative_values() {
-        let value = IntegerConstant::signed(
-            true,
-            IntegerMagnitude::from_u128(1),
-        );
+        let value = IntegerConstant::signed(true, IntegerMagnitude::from_u128(1));
 
-        assert_eq!(
-            value.fits_type(&unsigned_type(8)),
-            ConstantFit::DoesNotFit
-        );
+        assert_eq!(value.fits_type(&unsigned_type(8)), ConstantFit::DoesNotFit);
     }
 
     #[test]
     fn unsigned_type_accepts_maximum_value() {
-        let value = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(255),
-        );
+        let value = IntegerConstant::unsigned(IntegerMagnitude::from_u128(255));
 
-        assert_eq!(
-            value.fits_type(&unsigned_type(8)),
-            ConstantFit::Fits
-        );
+        assert_eq!(value.fits_type(&unsigned_type(8)), ConstantFit::Fits);
     }
 
     #[test]
     fn unsigned_type_rejects_value_that_needs_an_extra_bit() {
-        let value = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(256),
-        );
+        let value = IntegerConstant::unsigned(IntegerMagnitude::from_u128(256));
 
-        assert_eq!(
-            value.fits_type(&unsigned_type(8)),
-            ConstantFit::DoesNotFit
-        );
+        assert_eq!(value.fits_type(&unsigned_type(8)), ConstantFit::DoesNotFit);
     }
 
     #[test]
     fn signed_type_accepts_positive_and_negative_boundaries() {
-        let positive_max = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(127),
-        );
-        let negative_min = IntegerConstant::signed(
-            true,
-            IntegerMagnitude::from_u128(128),
-        );
+        let positive_max = IntegerConstant::unsigned(IntegerMagnitude::from_u128(127));
+        let negative_min = IntegerConstant::signed(true, IntegerMagnitude::from_u128(128));
 
-        assert_eq!(
-            positive_max.fits_type(&signed_type(8)),
-            ConstantFit::Fits
-        );
-        assert_eq!(
-            negative_min.fits_type(&signed_type(8)),
-            ConstantFit::Fits
-        );
+        assert_eq!(positive_max.fits_type(&signed_type(8)), ConstantFit::Fits);
+        assert_eq!(negative_min.fits_type(&signed_type(8)), ConstantFit::Fits);
     }
 
     #[test]
     fn signed_type_rejects_out_of_range_boundaries() {
-        let positive_overflow = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(128),
-        );
-        let negative_overflow = IntegerConstant::signed(
-            true,
-            IntegerMagnitude::from_u128(129),
-        );
+        let positive_overflow = IntegerConstant::unsigned(IntegerMagnitude::from_u128(128));
+        let negative_overflow = IntegerConstant::signed(true, IntegerMagnitude::from_u128(129));
 
         assert_eq!(
             positive_overflow.fits_type(&signed_type(8)),
@@ -838,19 +798,11 @@ mod tests {
     #[test]
     fn one_bit_signed_range_is_checked_correctly() {
         let zero = IntegerConstant::unsigned(IntegerMagnitude::zero());
-        let negative_one = IntegerConstant::signed(
-            true,
-            IntegerMagnitude::from_u128(1),
-        );
-        let positive_one = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(1),
-        );
+        let negative_one = IntegerConstant::signed(true, IntegerMagnitude::from_u128(1));
+        let positive_one = IntegerConstant::unsigned(IntegerMagnitude::from_u128(1));
 
         assert_eq!(zero.fits_type(&signed_type(1)), ConstantFit::Fits);
-        assert_eq!(
-            negative_one.fits_type(&signed_type(1)),
-            ConstantFit::Fits
-        );
+        assert_eq!(negative_one.fits_type(&signed_type(1)), ConstantFit::Fits);
         assert_eq!(
             positive_one.fits_type(&signed_type(1)),
             ConstantFit::DoesNotFit
@@ -859,16 +811,11 @@ mod tests {
 
     #[test]
     fn attached_type_can_be_checked_without_mutating_value() {
-        let value = IntegerConstant::unsigned(
-            IntegerMagnitude::from_u128(12),
-        )
-        .with_type(unsigned_type(4));
+        let value =
+            IntegerConstant::unsigned(IntegerMagnitude::from_u128(12)).with_type(unsigned_type(4));
 
         assert_eq!(value.check_fit(), Some(ConstantFit::Fits));
-        assert_eq!(
-            value.to_radix_string(10).expect("valid radix"),
-            "12"
-        );
+        assert_eq!(value.to_radix_string(10).expect("valid radix"), "12");
     }
 
     #[test]
@@ -888,12 +835,8 @@ mod tests {
 
     #[test]
     fn fully_known_logic_vector_is_recognized() {
-        let vector = LogicVectorConstant::new(vec![
-            LogicBit::One,
-            LogicBit::Zero,
-            LogicBit::One,
-        ])
-        .expect("non-empty vector");
+        let vector = LogicVectorConstant::new(vec![LogicBit::One, LogicBit::Zero, LogicBit::One])
+            .expect("non-empty vector");
 
         assert!(vector.is_fully_known());
         assert_eq!(vector.to_binary_string(), "101");

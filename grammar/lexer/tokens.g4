@@ -128,6 +128,7 @@ lexer grammar ZamaniTokens;
 
 import
     ZamaniKeywords,
+    ZamaniContextualKeywords,
     ZamaniOperators,
     ZamaniPunctuation,
     ZamaniIdentifiers,

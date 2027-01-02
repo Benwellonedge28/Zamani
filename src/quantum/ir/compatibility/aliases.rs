@@ -81,7 +81,7 @@
 //! Historical repository code has used:
 //!
 //! ```text
-//! quantum::ir::qubits::*
+//! quantum::ir::qubit::*
 //! ```
 //!
 //! while new code must use:
@@ -214,10 +214,7 @@ pub use crate::quantum::ir::qubit as qubits;
 ///
 /// This alias is exactly the canonical type and therefore introduces no
 /// conversion or scalability restriction.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitId")]
 pub type QubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Historical compatibility alias for the canonical physical-qubit identity.
@@ -227,10 +224,7 @@ pub type QubitId = crate::quantum::ir::qubit::QubitId;
 /// ```text
 /// quantum::ir::qubit::PhysicalQubitId
 /// ```
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::PhysicalQubitId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::PhysicalQubitId")]
 pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 
 /// Historical compatibility alias for the canonical logical/physical qubit
@@ -241,10 +235,7 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 /// ```text
 /// quantum::ir::qubit::QubitRef
 /// ```
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitRef"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRef")]
 pub type QubitRef = crate::quantum::ir::qubit::QubitRef;
 
 /// Historical compatibility alias for the canonical logical qubit value.
@@ -254,10 +245,7 @@ pub type QubitRef = crate::quantum::ir::qubit::QubitRef;
 /// ```text
 /// quantum::ir::qubit::Qubit
 /// ```
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::Qubit"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::Qubit")]
 pub type Qubit = crate::quantum::ir::qubit::Qubit;
 
 /// Historical compatibility alias for canonical IR qubit bookkeeping state.
@@ -269,30 +257,21 @@ pub type Qubit = crate::quantum::ir::qubit::Qubit;
 /// ```text
 /// quantum::ir::qubit::QubitState
 /// ```
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitState"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitState")]
 pub type QubitState = crate::quantum::ir::qubit::QubitState;
 
 /// Historical compatibility alias for the canonical logical-qubit register.
 ///
 /// Register allocation/resource policy remains owned by the canonical qubit
 /// and resource-policy layers. This alias introduces no register-size limit.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitRegister"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRegister")]
 pub type QubitRegister = crate::quantum::ir::qubit::QubitRegister;
 
 /// Historical compatibility alias for the canonical logical-qubit range.
 ///
 /// A range is a semantic range representation and does not require
 /// materializing every qubit identifier.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitRange"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRange")]
 pub type QubitRange = crate::quantum::ir::qubit::QubitRange;
 
 // =============================================================================
@@ -305,49 +284,71 @@ pub type QubitRange = crate::quantum::ir::qubit::QubitRange;
 // canonical type changes incompatibly, these assignments fail to compile.
 
 #[allow(dead_code)]
-fn assert_qubit_id_is_canonical(
-    value: QubitId,
-) -> crate::quantum::ir::qubit::QubitId {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_id_is_canonical(value: QubitId) -> crate::quantum::ir::qubit::QubitId {
     value
 }
 
 #[allow(dead_code)]
-fn assert_physical_qubit_id_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_physical_qubit_id_is_canonical(
     value: PhysicalQubitId,
 ) -> crate::quantum::ir::qubit::PhysicalQubitId {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_ref_is_canonical(
-    value: QubitRef,
-) -> crate::quantum::ir::qubit::QubitRef {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_ref_is_canonical(value: QubitRef) -> crate::quantum::ir::qubit::QubitRef {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_is_canonical(
-    value: Qubit,
-) -> crate::quantum::ir::qubit::Qubit {
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_is_canonical(value: Qubit) -> crate::quantum::ir::qubit::Qubit {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_state_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_state_is_canonical(
     value: QubitState,
 ) -> crate::quantum::ir::qubit::QubitState {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_register_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_register_is_canonical(
     value: QubitRegister,
 ) -> crate::quantum::ir::qubit::QubitRegister {
     value
 }
 
 #[allow(dead_code)]
-fn assert_qubit_range_is_canonical(
+#[allow(
+    deprecated,
+    reason = "this compatibility layer defines and re-exports the deprecated names on purpose"
+)]
+const fn assert_qubit_range_is_canonical(
     value: QubitRange,
 ) -> crate::quantum::ir::qubit::QubitRange {
     value
@@ -367,15 +368,13 @@ pub const CANONICAL_QUBIT_MODULE: &str = "quantum::ir::qubit";
 pub const CANONICAL_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Canonical physical-qubit identity path.
-pub const CANONICAL_PHYSICAL_QUBIT_ID: &str =
-    "quantum::ir::qubit::PhysicalQubitId";
+pub const CANONICAL_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Historical logical-qubit identity path.
-pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubits::QubitId";
+pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Historical physical-qubit identity path.
-pub const LEGACY_PHYSICAL_QUBIT_ID: &str =
-    "quantum::ir::qubits::PhysicalQubitId";
+pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Describes a lossless source/API path mapping.
 ///
@@ -392,10 +391,8 @@ pub struct AliasMapping {
 
 impl AliasMapping {
     /// Creates a path mapping.
-    pub const fn new(
-        legacy: &'static str,
-        canonical: &'static str,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(legacy: &'static str, canonical: &'static str) -> Self {
         Self { legacy, canonical }
     }
 }
@@ -403,19 +400,13 @@ impl AliasMapping {
 /// Returns the logical-qubit identity compatibility mapping.
 #[must_use]
 pub const fn qubit_id_mapping() -> AliasMapping {
-    AliasMapping::new(
-        LEGACY_QUBIT_ID,
-        CANONICAL_QUBIT_ID,
-    )
+    AliasMapping::new(LEGACY_QUBIT_ID, CANONICAL_QUBIT_ID)
 }
 
 /// Returns the physical-qubit identity compatibility mapping.
 #[must_use]
 pub const fn physical_qubit_id_mapping() -> AliasMapping {
-    AliasMapping::new(
-        LEGACY_PHYSICAL_QUBIT_ID,
-        CANONICAL_PHYSICAL_QUBIT_ID,
-    )
+    AliasMapping::new(LEGACY_PHYSICAL_QUBIT_ID, CANONICAL_PHYSICAL_QUBIT_ID)
 }
 
 // =============================================================================
@@ -440,32 +431,26 @@ mod tests {
 
     #[test]
     fn physical_qubit_alias_is_exactly_canonical() {
-        let canonical =
-            crate::quantum::ir::qubit::PhysicalQubitId::new(23);
+        let canonical = crate::quantum::ir::qubit::PhysicalQubitId::new(23);
 
         #[allow(deprecated)]
         let compatibility: PhysicalQubitId = canonical;
 
-        let round_trip:
-            crate::quantum::ir::qubit::PhysicalQubitId =
-            compatibility;
+        let round_trip: crate::quantum::ir::qubit::PhysicalQubitId = compatibility;
 
         assert_eq!(round_trip, canonical);
     }
 
     #[test]
     fn qubit_ref_alias_is_exactly_canonical() {
-        let canonical =
-            crate::quantum::ir::qubit::QubitRef::Logical(
-                crate::quantum::ir::qubit::QubitId::new(31),
-            );
+        let canonical = crate::quantum::ir::qubit::QubitRef::Logical(
+            crate::quantum::ir::qubit::QubitId::new(31),
+        );
 
         #[allow(deprecated)]
         let compatibility: QubitRef = canonical;
 
-        let round_trip:
-            crate::quantum::ir::qubit::QubitRef =
-            compatibility;
+        let round_trip: crate::quantum::ir::qubit::QubitRef = compatibility;
 
         assert_eq!(round_trip, canonical);
     }
@@ -473,15 +458,12 @@ mod tests {
     #[test]
     fn qubit_alias_is_exactly_canonical() {
         let canonical =
-            crate::quantum::ir::qubit::Qubit::new(
-                crate::quantum::ir::qubit::QubitId::new(5),
-            );
+            crate::quantum::ir::qubit::Qubit::new(crate::quantum::ir::qubit::QubitId::new(5));
 
         #[allow(deprecated)]
-        let compatibility: Qubit = canonical;
+        let compatibility: Qubit = canonical.clone();
 
-        let round_trip: crate::quantum::ir::qubit::Qubit =
-            compatibility;
+        let round_trip: crate::quantum::ir::qubit::Qubit = compatibility;
 
         assert_eq!(round_trip.id(), canonical.id());
         assert_eq!(round_trip.state(), canonical.state());
@@ -489,15 +471,12 @@ mod tests {
 
     #[test]
     fn qubit_state_alias_is_exactly_canonical() {
-        let canonical =
-            crate::quantum::ir::qubit::QubitState::Measured;
+        let canonical = crate::quantum::ir::qubit::QubitState::Measured;
 
         #[allow(deprecated)]
         let compatibility: QubitState = canonical;
 
-        let round_trip:
-            crate::quantum::ir::qubit::QubitState =
-            compatibility;
+        let round_trip: crate::quantum::ir::qubit::QubitState = compatibility;
 
         assert_eq!(round_trip, canonical);
     }
@@ -505,23 +484,19 @@ mod tests {
     #[test]
     fn qubit_range_alias_is_exactly_canonical() {
         let canonical =
-            crate::quantum::ir::qubit::QubitRange::new(10, 100)
-                .expect("valid half-open range");
+            crate::quantum::ir::qubit::QubitRange::new(10, 100).expect("valid half-open range");
 
         #[allow(deprecated)]
         let compatibility: QubitRange = canonical;
 
-        let round_trip:
-            crate::quantum::ir::qubit::QubitRange =
-            compatibility;
+        let round_trip: crate::quantum::ir::qubit::QubitRange = compatibility;
 
         assert_eq!(round_trip, canonical);
     }
 
     #[test]
     fn module_alias_resolves_to_canonical_qubit_module() {
-        let canonical =
-            crate::quantum::ir::qubit::QubitId::new(41);
+        let canonical = crate::quantum::ir::qubit::QubitId::new(41);
 
         let through_alias: qubits::QubitId = canonical;
 
@@ -532,36 +507,23 @@ mod tests {
     fn logical_mapping_is_stable() {
         let mapping = qubit_id_mapping();
 
-        assert_eq!(
-            mapping.legacy,
-            "quantum::ir::qubits::QubitId"
-        );
-        assert_eq!(
-            mapping.canonical,
-            "quantum::ir::qubit::QubitId"
-        );
+        assert_eq!(mapping.legacy, "quantum::ir::qubit::QubitId");
+        assert_eq!(mapping.canonical, "quantum::ir::qubit::QubitId");
     }
 
     #[test]
     fn physical_mapping_is_stable() {
         let mapping = physical_qubit_id_mapping();
 
-        assert_eq!(
-            mapping.legacy,
-            "quantum::ir::qubits::PhysicalQubitId"
-        );
-        assert_eq!(
-            mapping.canonical,
-            "quantum::ir::qubit::PhysicalQubitId"
-        );
+        assert_eq!(mapping.legacy, "quantum::ir::qubit::PhysicalQubitId");
+        assert_eq!(mapping.canonical, "quantum::ir::qubit::PhysicalQubitId");
     }
 
     #[test]
     fn compatibility_does_not_change_large_identifier_values() {
         let value = usize::MAX;
 
-        let canonical =
-            crate::quantum::ir::qubit::QubitId::new(value);
+        let canonical = crate::quantum::ir::qubit::QubitId::new(value);
 
         let through_alias: qubits::QubitId = canonical;
 

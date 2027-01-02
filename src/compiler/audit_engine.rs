@@ -1,4 +1,3 @@
-
 // ============================================================================
 // Zamani Universal Compiler
 // Automated Static Audit Engine
@@ -223,21 +222,15 @@ impl AuditConfig {
     /// Validate configuration.
     pub fn validate(&self) -> Result<(), String> {
         if self.max_file_size_bytes == 0 {
-            return Err(
-                "max_file_size_bytes must be greater than zero".into(),
-            );
+            return Err("max_file_size_bytes must be greater than zero".into());
         }
 
         if self.max_directory_depth == 0 {
-            return Err(
-                "max_directory_depth must be greater than zero".into(),
-            );
+            return Err("max_directory_depth must be greater than zero".into());
         }
 
         if self.max_evidence_length == 0 {
-            return Err(
-                "max_evidence_length must be greater than zero".into(),
-            );
+            return Err("max_evidence_length must be greater than zero".into());
         }
 
         Ok(())
@@ -314,13 +307,11 @@ impl AuditSummary {
     }
 
     fn increment_directories_scanned(&mut self) {
-        self.directories_scanned =
-            self.directories_scanned.saturating_add(1);
+        self.directories_scanned = self.directories_scanned.saturating_add(1);
     }
 
     fn increment_directories_skipped(&mut self) {
-        self.directories_skipped =
-            self.directories_skipped.saturating_add(1);
+        self.directories_skipped = self.directories_skipped.saturating_add(1);
     }
 
     fn increment_entries_failed(&mut self) {
@@ -377,10 +368,7 @@ impl AuditReport {
     }
 
     /// Count findings at or above a severity.
-    pub fn count_at_or_above(
-        &self,
-        severity: AuditSeverity,
-    ) -> usize {
+    pub fn count_at_or_above(&self, severity: AuditSeverity) -> usize {
         self.findings
             .iter()
             .filter(|finding| finding.severity >= severity)
@@ -422,16 +410,12 @@ impl AuditReport {
     /// Finalize the report's ordering and counters.
     fn finalize(&mut self) {
         self.findings.sort_by(|left, right| {
-            right.severity.cmp(&left.severity)
-                .then_with(|| {
-                    left.target_module.cmp(&right.target_module)
-                })
-                .then_with(|| {
-                    left.line.cmp(&right.line)
-                })
-                .then_with(|| {
-                    left.rule_id.cmp(&right.rule_id)
-                })
+            right
+                .severity
+                .cmp(&left.severity)
+                .then_with(|| left.target_module.cmp(&right.target_module))
+                .then_with(|| left.line.cmp(&right.line))
+                .then_with(|| left.rule_id.cmp(&right.rule_id))
         });
 
         self.scan_errors.sort();
@@ -528,10 +512,7 @@ struct LexicalState {
 /// - Rust raw strings.
 ///
 /// The state is maintained across lines.
-fn mask_comments(
-    line: &str,
-    state: &mut LexicalState,
-) -> String {
+fn mask_comments(line: &str, state: &mut LexicalState) -> String {
     let characters: Vec<char> = line.chars().collect();
     let mut output = String::with_capacity(line.len());
 
@@ -586,11 +567,8 @@ fn mask_comments(
 
         // Nested block comments.
         if state.block_comment_depth != 0 {
-            if current == '/'
-                && characters.get(index + 1) == Some(&'*')
-            {
-                state.block_comment_depth =
-                    state.block_comment_depth.saturating_add(1);
+            if current == '/' && characters.get(index + 1) == Some(&'*') {
+                state.block_comment_depth = state.block_comment_depth.saturating_add(1);
 
                 output.push(' ');
                 output.push(' ');
@@ -598,9 +576,7 @@ fn mask_comments(
                 continue;
             }
 
-            if current == '*'
-                && characters.get(index + 1) == Some(&'/')
-            {
+            if current == '*' && characters.get(index + 1) == Some(&'/') {
                 state.block_comment_depth -= 1;
 
                 output.push(' ');
@@ -615,16 +591,12 @@ fn mask_comments(
         }
 
         // Single-line comment.
-        if current == '/'
-            && characters.get(index + 1) == Some(&'/')
-        {
+        if current == '/' && characters.get(index + 1) == Some(&'/') {
             break;
         }
 
         // Start of a block comment.
-        if current == '/'
-            && characters.get(index + 1) == Some(&'*')
-        {
+        if current == '/' && characters.get(index + 1) == Some(&'*') {
             state.block_comment_depth = 1;
             output.push(' ');
             output.push(' ');
@@ -655,9 +627,7 @@ fn mask_comments(
         }
 
         // Rust byte raw strings: br###"
-        if current == 'b'
-            && characters.get(index + 1) == Some(&'r')
-        {
+        if current == 'b' && characters.get(index + 1) == Some(&'r') {
             let mut cursor = index + 2;
 
             while characters.get(cursor) == Some(&'#') {
@@ -687,9 +657,7 @@ fn mask_comments(
         }
 
         // Avoid treating Rust lifetimes such as 'static as strings.
-        if current == '\''
-            && is_character_literal(&characters, index)
-        {
+        if current == '\'' && is_character_literal(&characters, index) {
             state.quote = Some('\'');
             state.escaped = false;
             output.push(current);
@@ -704,10 +672,7 @@ fn mask_comments(
     output
 }
 
-fn is_character_literal(
-    characters: &[char],
-    start: usize,
-) -> bool {
+fn is_character_literal(characters: &[char], start: usize) -> bool {
     let mut index = start + 1;
     let mut escaped = false;
 
@@ -778,10 +743,7 @@ impl ZamaniAuditEngine {
     }
 
     /// Create an engine using an explicit configuration.
-    pub fn with_config(
-        root: impl Into<PathBuf>,
-        config: AuditConfig,
-    ) -> Self {
+    pub fn with_config(root: impl Into<PathBuf>, config: AuditConfig) -> Self {
         Self {
             codebase_root: root.into(),
             config,
@@ -793,9 +755,9 @@ impl ZamaniAuditEngine {
         let mut report = AuditReport::default();
 
         if let Err(error) = self.config.validate() {
-            report.scan_errors.push(format!(
-                "invalid audit configuration: {error}"
-            ));
+            report
+                .scan_errors
+                .push(format!("invalid audit configuration: {error}"));
 
             report.finalize();
             return report;
@@ -855,16 +817,10 @@ impl ZamaniAuditEngine {
     // ITERATIVE TREE TRAVERSAL
     // ------------------------------------------------------------------------
 
-    fn scan_tree(
-        &self,
-        root: &Path,
-        report: &mut AuditReport,
-    ) {
-        let mut pending: Vec<(PathBuf, usize)> =
-            vec![(root.to_path_buf(), 0)];
+    fn scan_tree(&self, root: &Path, report: &mut AuditReport) {
+        let mut pending: Vec<(PathBuf, usize)> = vec![(root.to_path_buf(), 0)];
 
-        let mut seen_findings: HashSet<AuditFinding> =
-            HashSet::new();
+        let mut seen_findings: HashSet<AuditFinding> = HashSet::new();
 
         while let Some((directory, depth)) = pending.pop() {
             if depth > self.config.max_directory_depth {
@@ -916,10 +872,9 @@ impl ZamaniAuditEngine {
                 let metadata = match fs::symlink_metadata(&path) {
                     Ok(metadata) => metadata,
                     Err(error) => {
-                        report.scan_errors.push(format!(
-                            "failed to inspect '{}': {error}",
-                            path.display()
-                        ));
+                        report
+                            .scan_errors
+                            .push(format!("failed to inspect '{}': {error}", path.display()));
 
                         report.summary.increment_entries_failed();
                         continue;
@@ -960,13 +915,7 @@ impl ZamaniAuditEngine {
                     continue;
                 };
 
-                self.scan_file(
-                    &path,
-                    root,
-                    language,
-                    report,
-                    &mut seen_findings,
-                );
+                self.scan_file(&path, root, language, report, &mut seen_findings);
             }
         }
     }
@@ -983,19 +932,13 @@ impl ZamaniAuditEngine {
         if self.config.ignore_build_directories
             && matches!(
                 name,
-                "target"
-                    | "node_modules"
-                    | "dist"
-                    | "build"
-                    | ".cache"
-                    | "coverage"
+                "target" | "node_modules" | "dist" | "build" | ".cache" | "coverage"
             )
         {
             return true;
         }
 
-        self.config.ignore_hidden_directories
-            && name.starts_with('.')
+        self.config.ignore_hidden_directories && name.starts_with('.')
     }
 
     // ------------------------------------------------------------------------
@@ -1103,13 +1046,9 @@ impl ZamaniAuditEngine {
 
             line_number = line_number.saturating_add(1);
 
-            report.summary.lines_scanned =
-                report.summary.lines_scanned.saturating_add(1);
+            report.summary.lines_scanned = report.summary.lines_scanned.saturating_add(1);
 
-            let analysis_line = mask_comments(
-                source_line,
-                &mut lexical_state,
-            );
+            let analysis_line = mask_comments(source_line, &mut lexical_state);
 
             match language {
                 SourceLanguage::Rust => {
@@ -1150,22 +1089,15 @@ impl ZamaniAuditEngine {
             }
         }
 
-        report.summary.bytes_scanned =
-            report.summary.bytes_scanned.saturating_add(total_bytes);
+        report.summary.bytes_scanned = report.summary.bytes_scanned.saturating_add(total_bytes);
 
         report.summary.increment_files_scanned();
     }
 
-    fn record_read_error(
-        &self,
-        path: &Path,
-        error: io::Error,
-        report: &mut AuditReport,
-    ) {
-        report.scan_errors.push(format!(
-            "failed to read '{}': {error}",
-            path.display()
-        ));
+    fn record_read_error(&self, path: &Path, error: io::Error, report: &mut AuditReport) {
+        report
+            .scan_errors
+            .push(format!("failed to read '{}': {error}", path.display()));
 
         report.summary.increment_entries_failed();
     }
@@ -1194,13 +1126,7 @@ impl ZamaniAuditEngine {
 
         self.check_hardcoded_resources(path, line, source, report, seen);
 
-        self.check_unsafe_lint_suppression(
-            path,
-            line,
-            source,
-            report,
-            seen,
-        );
+        self.check_unsafe_lint_suppression(path, line, source, report, seen);
     }
 
     fn emit(
@@ -1230,10 +1156,7 @@ impl ZamaniAuditEngine {
             description,
             path.to_owned(),
             Some(line),
-            truncate_evidence(
-                evidence,
-                self.config.max_evidence_length,
-            ),
+            truncate_evidence(evidence, self.config.max_evidence_length),
             rule,
         )
     }
@@ -1279,8 +1202,8 @@ impl ZamaniAuditEngine {
         report: &mut AuditReport,
         seen: &mut HashSet<AuditFinding>,
     ) {
-        let suppression = source.contains("allow(unsafe_code)")
-            || source.contains("expect(unsafe_code)");
+        let suppression =
+            source.contains("allow(unsafe_code)") || source.contains("expect(unsafe_code)");
 
         if suppression {
             self.emit(
@@ -1311,9 +1234,7 @@ impl ZamaniAuditEngine {
         report: &mut AuditReport,
         seen: &mut HashSet<AuditFinding>,
     ) {
-        if source.contains("Command::new")
-            || source.contains("process::Command")
-        {
+        if source.contains("Command::new") || source.contains("process::Command") {
             self.emit(
                 report,
                 seen,
@@ -1411,10 +1332,7 @@ impl ZamaniAuditEngine {
         report: &mut AuditReport,
         seen: &mut HashSet<AuditFinding>,
     ) {
-        let patterns = [
-            ("md5::", "MD5"),
-            ("sha1::", "SHA-1"),
-        ];
+        let patterns = [("md5::", "MD5"), ("sha1::", "SHA-1")];
 
         for (pattern, primitive) in patterns {
             if source.contains(pattern) {
@@ -1453,8 +1371,7 @@ impl ZamaniAuditEngine {
     ) {
         let trimmed = source.trim_start();
 
-        let declaration = trimmed.starts_with("const ")
-            || trimmed.starts_with("static ");
+        let declaration = trimmed.starts_with("const ") || trimmed.starts_with("static ");
 
         if !declaration {
             return;
@@ -1530,10 +1447,9 @@ impl ZamaniAuditEngine {
 // ============================================================================
 
 fn contains_identifier(source: &str, identifier: &str) -> bool {
-    source.split(|character: char| {
-        !character.is_ascii_alphanumeric() && character != '_'
-    })
-    .any(|token| token == identifier)
+    source
+        .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+        .any(|token| token == identifier)
 }
 
 fn declaration_name(source: &str) -> Option<&str> {
@@ -1542,9 +1458,7 @@ fn declaration_name(source: &str) -> Option<&str> {
         .or_else(|| source.strip_prefix("static "))?;
 
     let name = remainder
-        .split(|character: char| {
-            !character.is_ascii_alphanumeric() && character != '_'
-        })
+        .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
         .next()?;
 
     if name.is_empty() {
@@ -1555,10 +1469,7 @@ fn declaration_name(source: &str) -> Option<&str> {
 }
 
 /// Truncate evidence without splitting Unicode characters.
-fn truncate_evidence(
-    source: &str,
-    maximum: usize,
-) -> String {
+fn truncate_evidence(source: &str, maximum: usize) -> String {
     let trimmed = source.trim();
 
     let mut characters = trimmed.chars();
@@ -1591,13 +1502,10 @@ mod tests {
                 .unwrap_or_default()
                 .as_nanos();
 
-            let path = std::env::temp_dir().join(format!(
-                "zamani-audit-{}-{timestamp}",
-                std::process::id()
-            ));
+            let path = std::env::temp_dir()
+                .join(format!("zamani-audit-{}-{timestamp}", std::process::id()));
 
-            fs::create_dir_all(&path)
-                .expect("test directory must be created");
+            fs::create_dir_all(&path).expect("test directory must be created");
 
             Self { path }
         }
@@ -1606,19 +1514,14 @@ mod tests {
             let path = self.path.join(name);
 
             if let Some(parent) = path.parent() {
-                fs::create_dir_all(parent)
-                    .expect("parent directory must be created");
+                fs::create_dir_all(parent).expect("parent directory must be created");
             }
 
-            fs::write(path, contents)
-                .expect("test source must be written");
+            fs::write(path, contents).expect("test source must be written");
         }
 
         fn engine(&self) -> ZamaniAuditEngine {
-            ZamaniAuditEngine::with_config(
-                &self.path,
-                AuditConfig::default(),
-            )
+            ZamaniAuditEngine::with_config(&self.path, AuditConfig::default())
         }
     }
 
@@ -1639,18 +1542,12 @@ mod tests {
 
     #[test]
     fn default_configuration_has_no_arbitrary_depth_limit() {
-        assert_eq!(
-            AuditConfig::default().max_directory_depth,
-            usize::MAX
-        );
+        assert_eq!(AuditConfig::default().max_directory_depth, usize::MAX);
     }
 
     #[test]
     fn default_configuration_has_no_arbitrary_file_limit() {
-        assert_eq!(
-            AuditConfig::default().max_file_size_bytes,
-            u64::MAX
-        );
+        assert_eq!(AuditConfig::default().max_file_size_bytes, u64::MAX);
     }
 
     #[test]
@@ -1703,10 +1600,7 @@ mod tests {
     fn clean_repository_is_clean() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/main.rs",
-            "fn main() { let value = 42; }\n",
-        );
+        directory.write("src/main.rs", "fn main() { let value = 42; }\n");
 
         let report = directory.engine().audit();
 
@@ -1733,10 +1627,7 @@ mod tests {
 
         assert_eq!(report.summary.high, 1);
 
-        assert_eq!(
-            report.findings[0].rule_id,
-            "ZAAE-RUST-UNSAFE-001"
-        );
+        assert_eq!(report.findings[0].rule_id, "ZAAE-RUST-UNSAFE-001");
 
         assert_eq!(report.findings[0].line, Some(2));
     }
@@ -1745,10 +1636,7 @@ mod tests {
     fn unsafe_keyword_is_detected_in_declarations() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/unsafe.rs",
-            "unsafe fn dangerous() {}\n",
-        );
+        directory.write("src/unsafe.rs", "unsafe fn dangerous() {}\n");
 
         let report = directory.engine().audit();
 
@@ -1759,19 +1647,13 @@ mod tests {
     fn unsafe_lint_suppression_is_detected() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/lib.rs",
-            "#[allow(unsafe_code)]\n",
-        );
+        directory.write("src/lib.rs", "#[allow(unsafe_code)]\n");
 
         let report = directory.engine().audit();
 
         assert_eq!(report.summary.high, 1);
 
-        assert_eq!(
-            report.findings[0].rule_id,
-            "ZAAE-RUST-UNSAFE-002"
-        );
+        assert_eq!(report.findings[0].rule_id, "ZAAE-RUST-UNSAFE-002");
     }
 
     // ------------------------------------------------------------------------
@@ -1782,10 +1664,7 @@ mod tests {
     fn dynamic_process_execution_is_detected() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/process.rs",
-            "Command::new(\"compiler\");\n",
-        );
+        directory.write("src/process.rs", "Command::new(\"compiler\");\n");
 
         let report = directory.engine().audit();
 
@@ -1796,10 +1675,7 @@ mod tests {
     fn shell_execution_is_blocking() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/process.rs",
-            "Command::new(\"sh\");\n",
-        );
+        directory.write("src/process.rs", "Command::new(\"sh\");\n");
 
         let report = directory.engine().audit();
 
@@ -1826,11 +1702,10 @@ mod tests {
 
         assert!(report.has_blocking_findings());
 
-        assert!(
-            report.findings.iter().any(|finding| {
-                finding.rule_id == "ZAAE-FFI-001"
-            })
-        );
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| { finding.rule_id == "ZAAE-FFI-001" }));
     }
 
     // ------------------------------------------------------------------------
@@ -1841,10 +1716,7 @@ mod tests {
     fn weak_crypto_is_detected() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/crypto.rs",
-            "let digest = md5::compute(data);\n",
-        );
+        directory.write("src/crypto.rs", "let digest = md5::compute(data);\n");
 
         let report = directory.engine().audit();
 
@@ -1859,19 +1731,13 @@ mod tests {
     fn hardcoded_resource_ceiling_is_detected() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/resources.rs",
-            "const MAX_QUBITS: usize = 128;\n",
-        );
+        directory.write("src/resources.rs", "const MAX_QUBITS: usize = 128;\n");
 
         let report = directory.engine().audit();
 
         assert_eq!(report.summary.high, 1);
 
-        assert_eq!(
-            report.findings[0].rule_id,
-            "ZAAE-SCALE-001"
-        );
+        assert_eq!(report.findings[0].rule_id, "ZAAE-SCALE-001");
     }
 
     #[test]
@@ -1960,10 +1826,7 @@ mod tests {
     fn string_literals_preserve_shell_detection() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/shell.rs",
-            "Command::new(\"sh\");\n",
-        );
+        directory.write("src/shell.rs", "Command::new(\"sh\");\n");
 
         let report = directory.engine().audit();
 
@@ -1978,10 +1841,7 @@ mod tests {
     fn grammar_files_are_scanned() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "grammar/Zamani.g4",
-            "grammar Zamani;\n",
-        );
+        directory.write("grammar/Zamani.g4", "grammar Zamani;\n");
 
         let report = directory.engine().audit();
 
@@ -2012,18 +1872,11 @@ mod tests {
     fn configured_file_budget_is_enforced() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/large.rs",
-            "unsafe { dangerous(); }\n",
-        );
+        directory.write("src/large.rs", "unsafe { dangerous(); }\n");
 
-        let config = AuditConfig::default()
-            .with_max_file_size(1);
+        let config = AuditConfig::default().with_max_file_size(1);
 
-        let engine = ZamaniAuditEngine::with_config(
-            &directory.path,
-            config,
-        );
+        let engine = ZamaniAuditEngine::with_config(&directory.path, config);
 
         let report = engine.audit();
 
@@ -2042,10 +1895,7 @@ mod tests {
     fn build_directories_are_skipped() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "target/generated.rs",
-            "unsafe { dangerous(); }\n",
-        );
+        directory.write("target/generated.rs", "unsafe { dangerous(); }\n");
 
         let report = directory.engine().audit();
 
@@ -2057,18 +1907,11 @@ mod tests {
     fn hidden_directory_policy_is_configurable() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            ".hidden/source.rs",
-            "unsafe { dangerous(); }\n",
-        );
+        directory.write(".hidden/source.rs", "unsafe { dangerous(); }\n");
 
-        let config = AuditConfig::default()
-            .with_hidden_directories(false);
+        let config = AuditConfig::default().with_hidden_directories(false);
 
-        let engine = ZamaniAuditEngine::with_config(
-            &directory.path,
-            config,
-        );
+        let engine = ZamaniAuditEngine::with_config(&directory.path, config);
 
         let report = engine.audit();
 
@@ -2081,15 +1924,10 @@ mod tests {
 
     #[test]
     fn missing_root_is_reported() {
-        let root = std::env::temp_dir().join(format!(
-            "zamani-audit-missing-{}",
-            std::process::id()
-        ));
+        let root =
+            std::env::temp_dir().join(format!("zamani-audit-missing-{}", std::process::id()));
 
-        let engine = ZamaniAuditEngine::with_config(
-            root,
-            AuditConfig::default(),
-        );
+        let engine = ZamaniAuditEngine::with_config(root, AuditConfig::default());
 
         let report = engine.audit();
 
@@ -2138,10 +1976,7 @@ mod tests {
             ..AuditReport::default()
         };
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
@@ -2176,37 +2011,22 @@ mod tests {
             ..AuditReport::default()
         };
 
-        assert_ne!(
-            report_a.fingerprint(),
-            report_b.fingerprint()
-        );
+        assert_ne!(report_a.fingerprint(), report_b.fingerprint());
     }
 
     #[test]
     fn findings_have_deterministic_order() {
         let directory = TestDirectory::new();
 
-        directory.write(
-            "src/b.rs",
-            "unsafe { b(); }\n",
-        );
+        directory.write("src/b.rs", "unsafe { b(); }\n");
 
-        directory.write(
-            "src/a.rs",
-            "unsafe { a(); }\n",
-        );
+        directory.write("src/a.rs", "unsafe { a(); }\n");
 
         let report = directory.engine().audit();
 
-        assert_eq!(
-            report.findings[0].target_module,
-            "src/a.rs"
-        );
+        assert_eq!(report.findings[0].target_module, "src/a.rs");
 
-        assert_eq!(
-            report.findings[1].target_module,
-            "src/b.rs"
-        );
+        assert_eq!(report.findings[1].target_module, "src/b.rs");
     }
 
     // ------------------------------------------------------------------------

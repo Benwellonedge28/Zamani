@@ -433,14 +433,14 @@ distributedTopologyTypeClause
  * Any interpretation belongs downstream.
  */
 distributedTopologyGenericParameters
-    : LESS_THAN
+    : LESS
       distributedTopologyGenericParameter
       (
           COMMA
           distributedTopologyGenericParameter
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 

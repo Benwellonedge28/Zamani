@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -70,23 +69,10 @@ use serde::{Deserialize, Serialize};
 use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::domain::composition::DomainInstance;
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
-use crate::hybrid::ids::{
-    DomainInstanceId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
-};
+use crate::hybrid::ids::{DomainInstanceId, HybridEdgeId, HybridGraphId, HybridNodeId};
 
-use super::edges::{
-    EdgeKind,
-    HybridEdge,
-    HybridEdgeSet,
-};
-use super::model::{
-    CanonicalIrRef,
-    HybridGraph,
-    HybridNode,
-};
+use super::edges::{EdgeKind, HybridEdge, HybridEdgeSet};
+use super::model::{CanonicalIrRef, HybridGraph, HybridNode};
 
 /// A resolver backed by the authoritative domain registries and canonical
 /// representations.
@@ -356,8 +342,7 @@ impl HybridGraphVerifier {
         // Build indexes once. The graph model deliberately preserves
         // declaration order; these indexes are temporary verification
         // structures and do not change canonical representation order.
-        let mut instances: BTreeMap<DomainInstanceId, &DomainInstance> =
-            BTreeMap::new();
+        let mut instances: BTreeMap<DomainInstanceId, &DomainInstance> = BTreeMap::new();
 
         for instance in graph.composition().instances() {
             if instances.insert(instance.id(), instance).is_some() {
@@ -455,26 +440,22 @@ impl HybridGraphVerifier {
             }
 
             for node in graph.nodes() {
-                let instance = instances
-                    .get(&node.domain_instance())
-                    .copied()
-                    .ok_or_else(|| {
-                        HybridError::new(
-                            HybridErrorCode::InternalInvariantViolation,
-                            format!(
-                                "validated node {} lost its domain-instance index",
-                                node.id()
-                            ),
-                        )
-                    })?;
+                let instance =
+                    instances
+                        .get(&node.domain_instance())
+                        .copied()
+                        .ok_or_else(|| {
+                            HybridError::new(
+                                HybridErrorCode::InternalInvariantViolation,
+                                format!(
+                                    "validated node {} lost its domain-instance index",
+                                    node.id()
+                                ),
+                            )
+                        })?;
 
                 resolver
-                    .validate_canonical_reference(
-                        graph,
-                        node,
-                        instance,
-                        node.operation(),
-                    )
+                    .validate_canonical_reference(graph, node, instance, node.operation())
                     .map_err(|error| {
                         error
                             .in_component("hybrid semantic verification")
@@ -562,15 +543,11 @@ impl HybridGraphVerifier {
 
                     let source_domain = source_instance
                         .domain_id()
-                        .map_err(|error| {
-                            error.in_component("hybrid graph verification")
-                        })?;
+                        .map_err(|error| error.in_component("hybrid graph verification"))?;
 
                     let target_domain = target_instance
                         .domain_id()
-                        .map_err(|error| {
-                            error.in_component("hybrid graph verification")
-                        })?;
+                        .map_err(|error| error.in_component("hybrid graph verification"))?;
 
                     if source_domain == target_domain {
                         return Err(HybridError::new(
@@ -616,10 +593,7 @@ impl HybridGraphVerifier {
                     }
 
                     if !understood {
-                        if !config
-                            .validation
-                            .preserve_unknown_optional_extensions
-                        {
+                        if !config.validation.preserve_unknown_optional_extensions {
                             return Err(HybridError::new(
                                 HybridErrorCode::UnsupportedOperation,
                                 format!(
@@ -644,39 +618,30 @@ impl HybridGraphVerifier {
                         error
                             .in_component("hybrid semantic verification")
                             .at_entity(
-                                "hybrid edge",
-                                edge.id().to_string(),
-                                "validate the edge against canonical dependency and control semantics",
-                            )
+                            "hybrid edge",
+                            edge.id().to_string(),
+                            "validate the edge against canonical dependency and control semantics",
+                        )
                     })?;
             }
 
-            report.verified_edges = report
-                .verified_edges
-                .checked_add(1)
-                .ok_or_else(|| {
-                    HybridError::new(
-                        HybridErrorCode::InvalidRepresentation,
-                        "verified-edge accounting overflowed",
-                    )
-                })?;
+            report.verified_edges = report.verified_edges.checked_add(1).ok_or_else(|| {
+                HybridError::new(
+                    HybridErrorCode::InvalidRepresentation,
+                    "verified-edge accounting overflowed",
+                )
+            })?;
         }
 
         // Canonical IDs and BTree-based temporary indexes make the report
         // deterministic for the same graph, edge set, and resolver behavior.
-        report
-            .unresolved_optional_extensions
-            .sort_unstable();
-        report
-            .unresolved_optional_extensions
-            .dedup();
+        report.unresolved_optional_extensions.sort_unstable();
+        report.unresolved_optional_extensions.dedup();
 
         if let Some(resolver) = resolver {
             resolver
                 .validate_required_dependencies(graph, edges)
-                .map_err(|error| {
-                    error.in_component("hybrid required-dependency verification")
-                })?;
+                .map_err(|error| error.in_component("hybrid required-dependency verification"))?;
 
             report.required_dependencies_checked = true;
         }

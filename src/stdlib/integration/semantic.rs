@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -148,13 +147,8 @@
 //! environment inspection, or hidden initialization.
 
 use crate::frontend::semantic::api::{
-    SemanticApiError,
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticService,
-    SemanticStatus,
-    SEMANTIC_API_VERSION,
+    SemanticApiError, SemanticDiagnostic, SemanticModelState, SemanticResult, SemanticService,
+    SemanticStatus, SEMANTIC_API_VERSION,
 };
 
 use crate::frontend::semantic::diagnostics::Diagnostic;
@@ -191,8 +185,7 @@ pub use crate::frontend::semantic::api::SemanticDiagnostic as StandardSemanticDi
 pub use crate::frontend::semantic::api::SemanticModelState as StandardSemanticModelState;
 
 /// Canonical API version.
-pub const STANDARD_SEMANTIC_API_VERSION: u16 =
-    SEMANTIC_API_VERSION;
+pub const STANDARD_SEMANTIC_API_VERSION: u16 = SEMANTIC_API_VERSION;
 
 // =============================================================================
 // CANONICAL AST INTEGRATION
@@ -211,8 +204,7 @@ pub use crate::frontend::ast::node::program::Program as SemanticInputProgram;
 ///
 /// The generic parameters are supplied by the authoritative
 /// semantic fact, obligation, and provenance subsystems.
-pub type StandardSemanticProgram<F, O = (), P = ()> =
-    SemanticProgram<F, O, P>;
+pub type StandardSemanticProgram<F, O = (), P = ()> = SemanticProgram<F, O, P>;
 
 /// Connect the canonical semantic program model to the
 /// semantic API's model-state contract.
@@ -264,10 +256,7 @@ impl SemanticDiagnostic for Diagnostic {
 /// These types remain owned by their respective semantic
 /// authorities.
 pub type CanonicalStandardSemanticResult<F, O = (), P = ()> =
-    SemanticResult<
-        SemanticProgram<F, O, P>,
-        Diagnostic,
-    >;
+    SemanticResult<SemanticProgram<F, O, P>, Diagnostic>;
 
 // =============================================================================
 // SEMANTIC OUTCOME HELPERS
@@ -277,9 +266,7 @@ pub type CanonicalStandardSemanticResult<F, O = (), P = ()> =
 ///
 /// Completion does not imply semantic validity.
 #[must_use]
-pub const fn analysis_completed(
-    status: SemanticStatus,
-) -> bool {
+pub const fn analysis_completed(status: SemanticStatus) -> bool {
     status.is_complete()
 }
 
@@ -288,9 +275,7 @@ pub const fn analysis_completed(
 /// Incomplete, aborted, and failed analyses must not be
 /// treated as successful validity certificates.
 #[must_use]
-pub const fn analysis_did_not_complete(
-    status: SemanticStatus,
-) -> bool {
+pub const fn analysis_did_not_complete(status: SemanticStatus) -> bool {
     status.is_non_complete()
 }
 
@@ -302,10 +287,7 @@ pub const fn analysis_did_not_complete(
 mod tests {
     use super::*;
 
-    use crate::frontend::semantic::api::{
-        SemanticDiagnostic,
-        SemanticModelState,
-    };
+    use crate::frontend::semantic::api::{SemanticDiagnostic, SemanticModelState};
 
     /// The canonical semantic model implements the API contract.
     fn assert_semantic_model<T: SemanticModelState>() {}
@@ -326,10 +308,7 @@ mod tests {
 
     #[test]
     fn semantic_api_version_is_preserved() {
-        assert_eq!(
-            STANDARD_SEMANTIC_API_VERSION,
-            SEMANTIC_API_VERSION,
-        );
+        assert_eq!(STANDARD_SEMANTIC_API_VERSION, SEMANTIC_API_VERSION,);
     }
 
     #[test]
@@ -358,10 +337,7 @@ mod tests {
 
     #[test]
     fn canonical_semantic_input_is_available() {
-        fn accepts_canonical_program(
-            _program: &SemanticInputProgram,
-        ) {
-        }
+        fn accepts_canonical_program(_program: &SemanticInputProgram) {}
 
         let _ = accepts_canonical_program;
     }

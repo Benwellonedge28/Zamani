@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -162,10 +161,7 @@ use crate::frontend::ast::node::domains::domain::Domain;
 
 use crate::hybrid::contract::DomainInterfaceRef;
 use crate::hybrid::domain::composition::DomainComposition;
-use crate::hybrid::ids::{
-    DomainInstanceId,
-    HybridGraphId,
-};
+use crate::hybrid::ids::{DomainInstanceId, HybridGraphId};
 use crate::hybrid::version::DomainContractVersion;
 
 use crate::stdlib::provider::ProviderId;
@@ -173,8 +169,7 @@ use crate::stdlib::provider::ProviderId;
 use crate::zur::contracts::provider::ProviderInterfaceId;
 
 use crate::zur::domains::compatibility::{
-    check_domain_provider_compatibility,
-    DomainCompatibilityReport,
+    check_domain_provider_compatibility, DomainCompatibilityReport,
 };
 
 use crate::zur::domains::descriptor::DomainDescriptor;
@@ -183,10 +178,7 @@ use crate::zur::domains::provider::DomainProvider;
 
 use crate::zur::domains::registry::DomainProviderRegistry;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::ServiceContractVersion;
 
@@ -210,17 +202,13 @@ const COMPONENT: &str = "zur.domains.composition";
 ///
 /// It must not invent domain aliases or silently change domain identity.
 pub trait HybridDomainIdentityResolver: Send + Sync {
-
     /// Resolves a hybrid domain identifier.
     ///
     /// Returns the canonical AST identity when the supplied identity
     /// is known to the resolver.
     ///
     /// An unknown domain must produce an explicit error.
-    fn resolve_domain(
-        &self,
-        hybrid_domain: &str,
-    ) -> ZurResult<Domain>;
+    fn resolve_domain(&self, hybrid_domain: &str) -> ZurResult<Domain>;
 }
 
 /// Explicit mapping between hybrid domain identifiers and canonical
@@ -236,7 +224,6 @@ pub struct DomainIdentityMap {
 }
 
 impl DomainIdentityMap {
-
     /// Creates an empty identity mapping.
     #[must_use]
     pub fn new() -> Self {
@@ -251,43 +238,28 @@ impl DomainIdentityMap {
         hybrid_domain: impl Into<String>,
         canonical_domain: Domain,
     ) -> ZurResult<()> {
-
         let hybrid_domain = hybrid_domain.into();
 
-        validate_identifier(
-            &hybrid_domain,
-            "hybrid domain identity",
-        )?;
+        validate_identifier(&hybrid_domain, "hybrid domain identity")?;
 
         canonical_domain.validate().map_err(|error| {
             composition_error(
-                ZurError::invalid_input(
-                    format!(
-                        "invalid canonical AST domain identity: {error}"
-                    ),
-                ),
+                ZurError::invalid_input(format!("invalid canonical AST domain identity: {error}")),
                 "insert_domain_identity",
             )
         })?;
 
         if self.mappings.contains_key(&hybrid_domain) {
-            return Err(
-                composition_error(
-                    ZurError::invalid_input(
-                        format!(
-                            "hybrid domain identity {hybrid_domain} \
+            return Err(composition_error(
+                ZurError::invalid_input(format!(
+                    "hybrid domain identity {hybrid_domain} \
                              is already mapped"
-                        ),
-                    ),
-                    "insert_domain_identity",
-                ),
-            );
+                )),
+                "insert_domain_identity",
+            ));
         }
 
-        self.mappings.insert(
-            hybrid_domain,
-            canonical_domain,
-        );
+        self.mappings.insert(hybrid_domain, canonical_domain);
 
         Ok(())
     }
@@ -306,26 +278,16 @@ impl DomainIdentityMap {
 }
 
 impl HybridDomainIdentityResolver for DomainIdentityMap {
-
-    fn resolve_domain(
-        &self,
-        hybrid_domain: &str,
-    ) -> ZurResult<Domain> {
-
-        self.mappings
-            .get(hybrid_domain)
-            .cloned()
-            .ok_or_else(|| {
-                composition_error(
-                    ZurError::compatibility(
-                        format!(
-                            "hybrid domain {hybrid_domain} \
+    fn resolve_domain(&self, hybrid_domain: &str) -> ZurResult<Domain> {
+        self.mappings.get(hybrid_domain).cloned().ok_or_else(|| {
+            composition_error(
+                ZurError::compatibility(format!(
+                    "hybrid domain {hybrid_domain} \
                              has no canonical AST identity mapping"
-                        ),
-                    ),
-                    "resolve_domain_identity",
-                )
-            })
+                )),
+                "resolve_domain_identity",
+            )
+        })
     }
 }
 
@@ -350,39 +312,25 @@ impl HybridDomainIdentityResolver for DomainIdentityMap {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct QualifiedDomainIdentityResolver;
 
-impl HybridDomainIdentityResolver
-    for QualifiedDomainIdentityResolver
-{
-    fn resolve_domain(
-        &self,
-        hybrid_domain: &str,
-    ) -> ZurResult<Domain> {
-
-        let Some((namespace, name)) =
-            hybrid_domain.rsplit_once('.')
-        else {
-            return Err(
-                composition_error(
-                    ZurError::invalid_input(
-                        format!(
-                            "hybrid domain {hybrid_domain} is not \
+impl HybridDomainIdentityResolver for QualifiedDomainIdentityResolver {
+    fn resolve_domain(&self, hybrid_domain: &str) -> ZurResult<Domain> {
+        let Some((namespace, name)) = hybrid_domain.rsplit_once('.') else {
+            return Err(composition_error(
+                ZurError::invalid_input(format!(
+                    "hybrid domain {hybrid_domain} is not \
                              fully qualified; supply an explicit \
                              DomainIdentityMap"
-                        ),
-                    ),
-                    "resolve_domain_identity",
-                ),
-            );
+                )),
+                "resolve_domain_identity",
+            ));
         };
 
         Domain::new(namespace, name).map_err(|error| {
             composition_error(
-                ZurError::invalid_input(
-                    format!(
-                        "cannot convert hybrid domain {hybrid_domain} \
+                ZurError::invalid_input(format!(
+                    "cannot convert hybrid domain {hybrid_domain} \
                          into canonical AST identity: {error}"
-                    ),
-                ),
+                )),
                 "resolve_domain_identity",
             )
         })
@@ -404,7 +352,6 @@ pub struct ResolvedDomainInterface {
 }
 
 impl ResolvedDomainInterface {
-
     /// Returns the canonical AST domain identity.
     #[must_use]
     pub fn domain(&self) -> &Domain {
@@ -435,23 +382,16 @@ pub fn resolve_hybrid_interface(
     reference: &DomainInterfaceRef,
     resolver: &dyn HybridDomainIdentityResolver,
 ) -> ZurResult<ResolvedDomainInterface> {
-
     reference.validate().map_err(|error| {
         composition_error(
-            ZurError::invalid_input(
-                format!("invalid hybrid interface reference: {error}"),
-            ),
+            ZurError::invalid_input(format!("invalid hybrid interface reference: {error}")),
             "resolve_hybrid_interface",
         )
     })?;
 
-    let domain = resolver.resolve_domain(
-        reference.domain(),
-    )?;
+    let domain = resolver.resolve_domain(reference.domain())?;
 
-    let interface = ProviderInterfaceId::new(
-        reference.interface().to_owned(),
-    )?;
+    let interface = ProviderInterfaceId::new(reference.interface().to_owned())?;
 
     let hybrid_version = reference.version();
 
@@ -462,11 +402,7 @@ pub fn resolve_hybrid_interface(
     )
     .map_err(|error| {
         composition_error(
-            ZurError::invalid_input(
-                format!(
-                    "cannot adapt hybrid interface version: {error}"
-                ),
-            ),
+            ZurError::invalid_input(format!("cannot adapt hybrid interface version: {error}")),
             "resolve_hybrid_interface",
         )
     })?;
@@ -496,7 +432,6 @@ pub struct HybridProviderCandidate {
 }
 
 impl HybridProviderCandidate {
-
     /// Returns the canonical provider identity.
     #[must_use]
     pub fn provider_id(&self) -> &ProviderId {
@@ -525,19 +460,11 @@ impl HybridProviderCandidate {
 }
 
 impl fmt::Debug for HybridProviderCandidate {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("HybridProviderCandidate")
             .field("provider_id", &self.provider_id)
-            .field(
-                "compatible",
-                &self.compatibility.is_compatible(),
-            )
+            .field("compatible", &self.compatibility.is_compatible())
             .finish()
     }
 }
@@ -556,7 +483,6 @@ pub struct HybridInstanceResolution {
 }
 
 impl HybridInstanceResolution {
-
     /// Returns the hybrid domain-instance identity.
     #[must_use]
     pub const fn instance_id(&self) -> DomainInstanceId {
@@ -579,9 +505,7 @@ impl HybridInstanceResolution {
 
     /// Returns compatible candidates only.
     #[must_use]
-    pub fn compatible_candidates(
-        &self,
-    ) -> impl Iterator<Item = &HybridProviderCandidate> {
+    pub fn compatible_candidates(&self) -> impl Iterator<Item = &HybridProviderCandidate> {
         self.candidates
             .iter()
             .filter(|candidate| candidate.is_compatible())
@@ -610,7 +534,6 @@ pub struct HybridCompositionResolution {
 }
 
 impl HybridCompositionResolution {
-
     /// Returns the hybrid graph identity.
     #[must_use]
     pub const fn graph_id(&self) -> HybridGraphId {
@@ -625,10 +548,7 @@ impl HybridCompositionResolution {
 
     /// Looks up an instance resolution.
     #[must_use]
-    pub fn get(
-        &self,
-        id: DomainInstanceId,
-    ) -> Option<&HybridInstanceResolution> {
+    pub fn get(&self, id: DomainInstanceId) -> Option<&HybridInstanceResolution> {
         self.instances
             .iter()
             .find(|instance| instance.instance_id == id)
@@ -665,17 +585,13 @@ pub struct HybridCompositionAdapter<'a> {
 }
 
 impl<'a> HybridCompositionAdapter<'a> {
-
     /// Creates the adapter using explicit registry and identity authorities.
     #[must_use]
     pub fn new(
         registry: &'a DomainProviderRegistry,
         resolver: &'a dyn HybridDomainIdentityResolver,
     ) -> Self {
-        Self {
-            registry,
-            resolver,
-        }
+        Self { registry, resolver }
     }
 
     /// Resolves every interface in an existing hybrid composition.
@@ -697,52 +613,38 @@ impl<'a> HybridCompositionAdapter<'a> {
         &self,
         composition: &DomainComposition,
     ) -> ZurResult<HybridCompositionResolution> {
-
         composition.validate().map_err(|error| {
             composition_error(
-                ZurError::invalid_input(
-                    format!(
-                        "hybrid composition failed structural validation: {error}"
-                    ),
-                ),
+                ZurError::invalid_input(format!(
+                    "hybrid composition failed structural validation: {error}"
+                )),
                 "resolve_hybrid_composition",
             )
         })?;
 
-        let mut resolutions =
-            Vec::with_capacity(composition.len());
+        let mut resolutions = Vec::with_capacity(composition.len());
 
         for instance in composition.instances() {
+            let interface = resolve_hybrid_interface(instance.interface(), self.resolver)?;
 
-            let interface = resolve_hybrid_interface(
-                instance.interface(),
-                self.resolver,
-            )?;
+            let providers = self
+                .registry
+                .providers_for_domain_interface(interface.domain(), interface.interface())?;
 
-            let providers =
-                self.registry.providers_for_domain_interface(
+            let mut candidates = Vec::with_capacity(providers.len());
+
+            for provider in providers {
+                let descriptor = find_matching_descriptor(
+                    provider.as_ref(),
                     interface.domain(),
                     interface.interface(),
                 )?;
 
-            let mut candidates =
-                Vec::with_capacity(providers.len());
-
-            for provider in providers {
-
-                let descriptor =
-                    find_matching_descriptor(
-                        provider.as_ref(),
-                        interface.domain(),
-                        interface.interface(),
-                    )?;
-
-                let report =
-                    check_domain_provider_compatibility(
-                        provider.descriptor(),
-                        provider.execution_contract(),
-                        descriptor,
-                    )?;
+                let report = check_domain_provider_compatibility(
+                    provider.descriptor(),
+                    provider.execution_contract(),
+                    descriptor,
+                )?;
 
                 candidates.push(HybridProviderCandidate {
                     provider_id: provider.descriptor().id().clone(),
@@ -782,13 +684,9 @@ pub struct ProviderAssignment {
 }
 
 impl ProviderAssignment {
-
     /// Creates an explicit provider assignment.
     #[must_use]
-    pub fn new(
-        instance_id: DomainInstanceId,
-        provider_id: ProviderId,
-    ) -> Self {
+    pub fn new(instance_id: DomainInstanceId, provider_id: ProviderId) -> Self {
         Self {
             instance_id,
             provider_id,
@@ -820,7 +718,6 @@ pub struct ProviderBinding {
 }
 
 impl ProviderBinding {
-
     /// Returns the hybrid instance identity.
     #[must_use]
     pub const fn instance_id(&self) -> DomainInstanceId {
@@ -847,20 +744,12 @@ impl ProviderBinding {
 }
 
 impl fmt::Debug for ProviderBinding {
-
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ProviderBinding")
             .field("instance_id", &self.instance_id)
             .field("provider_id", self.provider_id())
-            .field(
-                "compatible",
-                &self.compatibility.is_compatible(),
-            )
+            .field("compatible", &self.compatibility.is_compatible())
             .finish()
     }
 }
@@ -885,7 +774,6 @@ pub struct ProviderComposition {
 }
 
 impl ProviderComposition {
-
     /// Returns the associated hybrid graph identity.
     #[must_use]
     pub const fn graph_id(&self) -> HybridGraphId {
@@ -912,10 +800,7 @@ impl ProviderComposition {
 
     /// Looks up the binding for one hybrid domain instance.
     #[must_use]
-    pub fn get(
-        &self,
-        instance_id: DomainInstanceId,
-    ) -> Option<&ProviderBinding> {
+    pub fn get(&self, instance_id: DomainInstanceId) -> Option<&ProviderBinding> {
         self.bindings
             .iter()
             .find(|binding| binding.instance_id == instance_id)
@@ -926,12 +811,9 @@ impl ProviderComposition {
     /// The returned list is deterministically ordered.
     #[must_use]
     pub fn provider_ids(&self) -> Vec<ProviderId> {
-
         self.bindings
             .iter()
-            .map(|binding| {
-                binding.provider.descriptor().id().clone()
-            })
+            .map(|binding| binding.provider.descriptor().id().clone())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect()
@@ -956,17 +838,13 @@ pub struct ProviderCompositionBuilder<'a> {
 }
 
 impl<'a> ProviderCompositionBuilder<'a> {
-
     /// Creates a builder using existing canonical authorities.
     #[must_use]
     pub fn new(
         registry: &'a DomainProviderRegistry,
         resolver: &'a dyn HybridDomainIdentityResolver,
     ) -> Self {
-        Self {
-            registry,
-            resolver,
-        }
+        Self { registry, resolver }
     }
 
     /// Resolves an explicit set of provider assignments.
@@ -987,135 +865,97 @@ impl<'a> ProviderCompositionBuilder<'a> {
         composition: &DomainComposition,
         assignments: impl IntoIterator<Item = ProviderAssignment>,
     ) -> ZurResult<ProviderComposition> {
-
         composition.validate().map_err(|error| {
             composition_error(
-                ZurError::invalid_input(
-                    format!(
-                        "hybrid composition failed structural validation: {error}"
-                    ),
-                ),
+                ZurError::invalid_input(format!(
+                    "hybrid composition failed structural validation: {error}"
+                )),
                 "build_provider_composition",
             )
         })?;
 
-        let mut assignment_map =
-            BTreeMap::new();
+        let mut assignment_map = BTreeMap::new();
 
         for assignment in assignments {
-
             if !assignment_map.contains_key(&assignment.instance_id) {
-                assignment_map.insert(
-                    assignment.instance_id,
-                    assignment.provider_id,
-                );
+                assignment_map.insert(assignment.instance_id, assignment.provider_id);
             } else {
-                return Err(
-                    composition_error(
-                        ZurError::invalid_input(
-                            format!(
-                                "hybrid instance {} has more than one \
+                return Err(composition_error(
+                    ZurError::invalid_input(format!(
+                        "hybrid instance {} has more than one \
                                  explicit provider assignment",
-                                assignment.instance_id,
-                            ),
-                        ),
-                        "build_provider_composition",
-                    ),
-                );
+                        assignment.instance_id,
+                    )),
+                    "build_provider_composition",
+                ));
             }
         }
 
-        let known_instances: BTreeSet<_> =
-            composition
-                .instances()
-                .iter()
-                .map(|instance| instance.id())
-                .collect();
+        let known_instances: BTreeSet<_> = composition
+            .instances()
+            .iter()
+            .map(|instance| instance.id())
+            .collect();
 
         for instance_id in assignment_map.keys() {
             if !known_instances.contains(instance_id) {
-                return Err(
-                    composition_error(
-                        ZurError::invalid_input(
-                            format!(
-                                "provider assignment references unknown \
+                return Err(composition_error(
+                    ZurError::invalid_input(format!(
+                        "provider assignment references unknown \
                                  hybrid instance {instance_id}"
-                            ),
-                        ),
-                        "build_provider_composition",
-                    ),
-                );
+                    )),
+                    "build_provider_composition",
+                ));
             }
         }
 
-        let mut bindings =
-            Vec::with_capacity(composition.len());
+        let mut bindings = Vec::with_capacity(composition.len());
 
         for instance in composition.instances() {
-
-            let provider_id =
-                assignment_map
-                    .get(&instance.id())
-                    .ok_or_else(|| {
-                        composition_error(
-                            ZurError::invalid_input(
-                                format!(
-                                    "hybrid instance {} has no explicit \
+            let provider_id = assignment_map.get(&instance.id()).ok_or_else(|| {
+                composition_error(
+                    ZurError::invalid_input(format!(
+                        "hybrid instance {} has no explicit \
                                      provider assignment",
-                                    instance.id(),
-                                ),
-                            ),
-                            "build_provider_composition",
-                        )
-                    })?;
+                        instance.id(),
+                    )),
+                    "build_provider_composition",
+                )
+            })?;
 
-            let interface = resolve_hybrid_interface(
-                instance.interface(),
-                self.resolver,
+            let interface = resolve_hybrid_interface(instance.interface(), self.resolver)?;
+
+            let provider = self.registry.get(provider_id)?.ok_or_else(|| {
+                composition_error(
+                    ZurError::service_unavailable(format!(
+                        "provider {provider_id} is not \
+                                     registered in the supplied registry"
+                    )),
+                    "build_provider_composition",
+                )
+            })?;
+
+            let descriptor = find_matching_descriptor(
+                provider.as_ref(),
+                interface.domain(),
+                interface.interface(),
             )?;
 
-            let provider =
-                self.registry
-                    .get(provider_id)?
-                    .ok_or_else(|| {
-                        composition_error(
-                            ZurError::service_unavailable(
-                                format!(
-                                    "provider {provider_id} is not \
-                                     registered in the supplied registry"
-                                ),
-                            ),
-                            "build_provider_composition",
-                        )
-                    })?;
-
-            let descriptor =
-                find_matching_descriptor(
-                    provider.as_ref(),
-                    interface.domain(),
-                    interface.interface(),
-                )?;
-
-            let compatibility =
-                check_domain_provider_compatibility(
-                    provider.descriptor(),
-                    provider.execution_contract(),
-                    descriptor,
-                )?;
+            let compatibility = check_domain_provider_compatibility(
+                provider.descriptor(),
+                provider.execution_contract(),
+                descriptor,
+            )?;
 
             if !compatibility.is_compatible() {
-                return Err(
-                    composition_error(
-                        ZurError::compatibility(
-                            format!(
-                                "provider {provider_id} is not compatible \
+                return Err(composition_error(
+                    ZurError::compatibility(format!(
+                        "provider {provider_id} is not compatible \
                                  with hybrid instance {}",
-                                instance.id(),
-                            ),
-                        ),
-                        "build_provider_composition",
-                    ),
-                );
+                        instance.id(),
+                    )),
+                    "build_provider_composition",
+                ));
             }
 
             bindings.push(ProviderBinding {
@@ -1147,25 +987,21 @@ fn find_matching_descriptor<'a>(
     domain: &Domain,
     interface: &ProviderInterfaceId,
 ) -> ZurResult<&'a DomainDescriptor> {
-
     provider
         .domain_descriptors()
         .iter()
         .find(|descriptor| {
-            descriptor.domain() == domain
-                && descriptor.interfaces().contains(interface)
+            descriptor.domain() == domain && descriptor.interfaces().contains(interface)
         })
         .ok_or_else(|| {
             composition_error(
-                ZurError::compatibility(
-                    format!(
-                        "provider {} does not declare interface {} \
+                ZurError::compatibility(format!(
+                    "provider {} does not declare interface {} \
                          for domain {}",
-                        provider.descriptor().id(),
-                        interface,
-                        domain.qualified_name(),
-                    ),
-                ),
+                    provider.descriptor().id(),
+                    interface,
+                    domain.qualified_name(),
+                )),
                 "find_matching_descriptor",
             )
         })
@@ -1175,57 +1011,37 @@ fn find_matching_descriptor<'a>(
 ///
 /// This validation is used only for adapter mapping keys.
 /// Canonical AST and provider identifiers retain their own validators.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> ZurResult<()> {
-
+fn validate_identifier(value: &str, field: &'static str) -> ZurResult<()> {
     if value.is_empty() || value.trim() != value {
-        return Err(
-            composition_error(
-                ZurError::invalid_input(
-                    format!("{field} must be non-empty and trimmed"),
-                ),
-                "validate_identifier",
-            ),
-        );
+        return Err(composition_error(
+            ZurError::invalid_input(format!("{field} must be non-empty and trimmed")),
+            "validate_identifier",
+        ));
     }
 
     let valid = value.split('.').all(|segment| {
         !segment.is_empty()
-            && segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-            })
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     });
 
     if !valid {
-        return Err(
-            composition_error(
-                ZurError::invalid_input(
-                    format!(
-                        "{field} must contain valid \
+        return Err(composition_error(
+            ZurError::invalid_input(format!(
+                "{field} must contain valid \
                          dot-separated identifier segments"
-                    ),
-                ),
-                "validate_identifier",
-            ),
-        );
+            )),
+            "validate_identifier",
+        ));
     }
 
     Ok(())
 }
 
 /// Adds canonical ZUR composition diagnostics.
-fn composition_error(
-    error: ZurError,
-    operation: &'static str,
-) -> ZurError {
-
-    error
-        .with_component(COMPONENT)
-        .with_operation(operation)
+fn composition_error(error: ZurError, operation: &'static str) -> ZurError {
+    error.with_component(COMPONENT).with_operation(operation)
 }
 
 // ============================================================================
@@ -1242,67 +1058,47 @@ mod tests {
 
     #[test]
     fn identity_map_preserves_canonical_ast_identity() {
-
-        let canonical =
-            Domain::new("zamani", "classical")
-                .expect("valid domain");
+        let canonical = Domain::new("zamani", "classical").expect("valid domain");
 
         let mut map = DomainIdentityMap::new();
 
-        map.insert(
-            "classical",
-            canonical.clone(),
-        )
-        .expect("mapping should succeed");
+        map.insert("classical", canonical.clone())
+            .expect("mapping should succeed");
 
-        let resolved =
-            map.resolve_domain("classical")
-                .expect("domain should resolve");
+        let resolved = map
+            .resolve_domain("classical")
+            .expect("domain should resolve");
 
         assert_eq!(resolved, canonical);
     }
 
     #[test]
     fn identity_map_rejects_duplicate_keys() {
-
         let mut map = DomainIdentityMap::new();
 
-        let first =
-            Domain::new("zamani", "classical")
-                .expect("valid domain");
+        let first = Domain::new("zamani", "classical").expect("valid domain");
 
-        let second =
-            Domain::new("zamani", "quantum")
-                .expect("valid domain");
+        let second = Domain::new("zamani", "quantum").expect("valid domain");
 
-        map.insert("classical", first)
-            .expect("first insertion");
+        map.insert("classical", first).expect("first insertion");
 
-        assert!(
-            map.insert("classical", second).is_err()
-        );
+        assert!(map.insert("classical", second).is_err());
     }
 
     #[test]
     fn identity_map_rejects_unknown_domains() {
-
         let map = DomainIdentityMap::new();
 
-        assert!(
-            map.resolve_domain("unknown.domain").is_err()
-        );
+        assert!(map.resolve_domain("unknown.domain").is_err());
     }
 
     #[test]
     fn qualified_resolver_preserves_namespace() {
+        let resolver = QualifiedDomainIdentityResolver;
 
-        let resolver =
-            QualifiedDomainIdentityResolver;
-
-        let resolved =
-            resolver
-                .resolve_domain("zamani.quantum")
-                .expect("qualified domain");
+        let resolved = resolver
+            .resolve_domain("zamani.quantum")
+            .expect("qualified domain");
 
         assert_eq!(resolved.namespace(), "zamani");
         assert_eq!(resolved.name(), "quantum");
@@ -1310,84 +1106,47 @@ mod tests {
 
     #[test]
     fn qualified_resolver_rejects_ambiguous_names() {
+        let resolver = QualifiedDomainIdentityResolver;
 
-        let resolver =
-            QualifiedDomainIdentityResolver;
-
-        assert!(
-            resolver.resolve_domain("quantum").is_err()
-        );
+        assert!(resolver.resolve_domain("quantum").is_err());
     }
 
     #[test]
     fn hybrid_interface_conversion_preserves_version() {
+        let resolver = QualifiedDomainIdentityResolver;
 
-        let resolver =
-            QualifiedDomainIdentityResolver;
-
-        let reference =
-            DomainInterfaceRef::new(
-                "zamani.quantum",
-                "execution",
-                DomainContractVersion::new(3, 2, 1),
-            )
-            .expect("valid hybrid interface");
+        let reference = DomainInterfaceRef::new(
+            "zamani.quantum",
+            "execution",
+            DomainContractVersion::new(3, 2, 1),
+        )
+        .expect("valid hybrid interface");
 
         let resolved =
-            resolve_hybrid_interface(
-                &reference,
-                &resolver,
-            )
-            .expect("conversion should succeed");
+            resolve_hybrid_interface(&reference, &resolver).expect("conversion should succeed");
 
-        assert_eq!(
-            resolved.domain().qualified_name(),
-            "zamani.quantum"
-        );
+        assert_eq!(resolved.domain().qualified_name(), "zamani.quantum");
 
-        assert_eq!(
-            resolved.interface().as_str(),
-            "execution"
-        );
+        assert_eq!(resolved.interface().as_str(), "execution");
 
-        assert_eq!(
-            resolved.version().to_string(),
-            "3.2.1"
-        );
+        assert_eq!(resolved.version().to_string(), "3.2.1");
     }
 
     #[test]
     fn explicit_assignment_retains_provider_identity() {
+        let graph = HybridGraphId::new(1).expect("valid graph identity");
 
-        let graph =
-            HybridGraphId::new(1)
-                .expect("valid graph identity");
-
-        let instance =
-            DomainInstanceId::new(
-                graph,
-                crate::hybrid::ids::IdComponent::new(1)
-                    .expect("valid local identity"),
-            );
-
-        let provider_id =
-            ProviderId::new("example.provider")
-                .expect("valid provider identity");
-
-        let assignment =
-            ProviderAssignment::new(
-                instance,
-                provider_id.clone(),
-            );
-
-        assert_eq!(
-            assignment.provider_id(),
-            &provider_id
+        let instance = DomainInstanceId::new(
+            graph,
+            crate::hybrid::ids::IdComponent::new(1).expect("valid local identity"),
         );
 
-        assert_eq!(
-            assignment.instance_id(),
-            instance
-        );
+        let provider_id = ProviderId::new("example.provider").expect("valid provider identity");
+
+        let assignment = ProviderAssignment::new(instance, provider_id.clone());
+
+        assert_eq!(assignment.provider_id(), &provider_id);
+
+        assert_eq!(assignment.instance_id(), instance);
     }
 }

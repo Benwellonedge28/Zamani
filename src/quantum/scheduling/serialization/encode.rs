@@ -311,7 +311,7 @@ use sha2::{Digest, Sha256};
 ///
 /// The final byte is reserved as a format-family discriminator so that future
 /// scheduling serialization formats can coexist without ambiguity.
-pub const FORMAT_MAGIC: [u8; 8] = *b"ZAMSCH\0\1";
+pub const FORMAT_MAGIC: [u8; 8] = *b"ZAMSCH\0\x01";
 
 /// Current binary serialization format major version.
 ///
@@ -423,11 +423,17 @@ impl fmt::Display for EncodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialize(error) => {
-                write!(formatter, "failed to serialize scheduling document: {error}")
+                write!(
+                    formatter,
+                    "failed to serialize scheduling document: {error}"
+                )
             }
 
             Self::Json(error) => {
-                write!(formatter, "failed to encode canonical scheduling JSON: {error}")
+                write!(
+                    formatter,
+                    "failed to encode canonical scheduling JSON: {error}"
+                )
             }
 
             Self::PayloadLengthOverflow { length } => {
@@ -504,7 +510,7 @@ pub struct EncodedArtifact {
 impl EncodedArtifact {
     /// Returns the total number of bytes in the serialized artifact.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -512,7 +518,7 @@ impl EncodedArtifact {
     ///
     /// A valid framed artifact is never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -581,6 +587,10 @@ where
 ///
 /// The returned digest is exactly the digest embedded in a framed artifact
 /// produced by [`encode`].
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode_canonical_json` fails.
 pub fn canonical_payload_digest<T>(value: &T) -> Result<[u8; DIGEST_LENGTH], EncodeError>
 where
     T: Serialize,
@@ -631,6 +641,10 @@ where
 /// This function intentionally does not know the concrete scheduling schema.
 /// That prevents future schema additions from requiring modifications to the
 /// encoder.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when encoding fails.
 pub fn encode<T>(value: &T) -> Result<EncodedArtifact, EncodeError>
 where
     T: Serialize,
@@ -639,6 +653,10 @@ where
 }
 
 /// Encodes a scheduling schema value with explicit serialization options.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; the generated framing/header is internally inconsistent; or when `encode_canonical_json` or `write_header` fails.
 pub fn encode_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -663,15 +681,12 @@ where
         });
     }
 
-    let mut bytes = Vec::with_capacity(
-        HEADER_LENGTH
-            .checked_add(payload.len())
-            .ok_or_else(|| {
-                EncodeError::InvalidFrame(
-                    "header plus payload length overflowed host capacity".to_owned(),
-                )
-            })?,
-    );
+    let mut bytes =
+        Vec::with_capacity(HEADER_LENGTH.checked_add(payload.len()).ok_or_else(|| {
+            EncodeError::InvalidFrame(
+                "header plus payload length overflowed host capacity".to_owned(),
+            )
+        })?);
 
     write_header(&mut bytes, payload_length, &digest)?;
     bytes.extend_from_slice(&payload);
@@ -703,10 +718,11 @@ where
 /// canonical codec may be added behind the same schema boundary. This function
 /// intentionally does not pretend that ordinary Serde serialization is
 /// streaming.
-pub fn encode_to_writer<T, W>(
-    value: &T,
-    writer: &mut W,
-) -> Result<EncodeStatistics, EncodeError>
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; the generated framing/header is internally inconsistent; or when `encode_canonical_json`, `write_header` or `write_all` fails.
+pub fn encode_to_writer<T, W>(value: &T, writer: &mut W) -> Result<EncodeStatistics, EncodeError>
 where
     T: Serialize,
     W: Write,
@@ -726,13 +742,11 @@ where
     Ok(EncodeStatistics {
         header_length: HEADER_LENGTH,
         payload_length,
-        total_length: HEADER_LENGTH
-            .checked_add(payload.len())
-            .ok_or_else(|| {
-                EncodeError::InvalidFrame(
-                    "header plus payload length overflowed host capacity".to_owned(),
-                )
-            })?,
+        total_length: HEADER_LENGTH.checked_add(payload.len()).ok_or_else(|| {
+            EncodeError::InvalidFrame(
+                "header plus payload length overflowed host capacity".to_owned(),
+            )
+        })?,
         payload_digest: digest,
     })
 }
@@ -744,6 +758,10 @@ where
 /// Writes canonical JSON without the binary scheduling frame.
 ///
 /// This is useful when the caller already owns an outer transport envelope.
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] in these cases: the payload is larger than the length field of the binary framing; or when `encode_canonical_json` or `write_all` fails.
 pub fn encode_canonical_json_to_writer<T, W>(
     value: &T,
     writer: &mut W,
@@ -872,12 +890,7 @@ pub fn canonicalize_json_value(value: Value) -> Value {
         }
 
         Value::Array(values) => {
-            Value::Array(
-                values
-                    .into_iter()
-                    .map(canonicalize_json_value)
-                    .collect(),
-            )
+            Value::Array(values.into_iter().map(canonicalize_json_value).collect())
         }
 
         primitive => primitive,
@@ -936,6 +949,10 @@ pub fn bytes_to_lower_hex(bytes: &[u8]) -> String {
 /// Encodes a schema value and returns only the complete artifact bytes.
 ///
 /// This is a convenience wrapper around [`encode`].
+///
+/// # Errors
+///
+/// Returns an [`EncodeError`] when `encode` fails.
 pub fn encode_bytes<T>(value: &T) -> Result<Vec<u8>, EncodeError>
 where
     T: Serialize,
@@ -1006,33 +1023,29 @@ mod tests {
         let first = TestDocument {
             z: 1,
             a: 2,
-            nested: TestNested {
-                beta: 4,
-                alpha: 3,
-            },
+            nested: TestNested { beta: 4, alpha: 3 },
             values: vec![9, 2, 7],
         };
 
         let second = TestDocument {
             z: 1,
             a: 2,
-            nested: TestNested {
-                beta: 4,
-                alpha: 3,
-            },
+            nested: TestNested { beta: 4, alpha: 3 },
             values: vec![9, 2, 7],
         };
 
-        let first_bytes =
-            encode(&first).expect("first encoding").bytes;
+        let first_bytes = encode(&first).expect("first encoding").bytes;
 
-        let second_bytes =
-            encode(&second).expect("second encoding").bytes;
+        let second_bytes = encode(&second).expect("second encoding").bytes;
 
         assert_eq!(first_bytes, second_bytes);
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn header_has_expected_length() {
         let value = json!({
             "schedule": "test"
@@ -1078,27 +1091,24 @@ mod tests {
     fn digest_hex_is_lowercase() {
         let digest = [0xff_u8; DIGEST_LENGTH];
 
-        assert_eq!(
-            bytes_to_lower_hex(&digest),
-            "ff".repeat(DIGEST_LENGTH)
-        );
+        assert_eq!(bytes_to_lower_hex(&digest), "ff".repeat(DIGEST_LENGTH));
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn payload_only_encoding_has_no_header() {
         let value = json!({
             "schedule": "test"
         });
 
         let artifact =
-            encode_with_options(&value, EncodeOptions::payload_only())
-                .expect("encoding");
+            encode_with_options(&value, EncodeOptions::payload_only()).expect("encoding");
 
         assert_eq!(artifact.header_length, 0);
-        assert_eq!(
-            artifact.bytes.len(),
-            artifact.payload_length as usize
-        );
+        assert_eq!(artifact.bytes.len(), artifact.payload_length as usize);
     }
 
     #[test]
@@ -1109,28 +1119,16 @@ mod tests {
             "items": [5, 4, 3]
         });
 
-        let memory =
-            encode(&value).expect("memory encoding");
+        let memory = encode(&value).expect("memory encoding");
 
         let mut output = Vec::new();
 
-        let statistics =
-            encode_to_writer(&value, &mut output)
-                .expect("writer encoding");
+        let statistics = encode_to_writer(&value, &mut output).expect("writer encoding");
 
         assert_eq!(memory.bytes, output);
-        assert_eq!(
-            statistics.payload_digest,
-            memory.payload_digest
-        );
-        assert_eq!(
-            statistics.payload_length,
-            memory.payload_length
-        );
-        assert_eq!(
-            statistics.total_length,
-            memory.bytes.len()
-        );
+        assert_eq!(statistics.payload_digest, memory.payload_digest);
+        assert_eq!(statistics.payload_length, memory.payload_length);
+        assert_eq!(statistics.total_length, memory.bytes.len());
     }
 
     #[test]
@@ -1140,13 +1138,9 @@ mod tests {
             "a": 1
         });
 
-        let direct =
-            canonical_payload_digest(&value)
-                .expect("digest");
+        let direct = canonical_payload_digest(&value).expect("digest");
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         assert_eq!(direct, artifact.payload_digest);
     }
@@ -1157,14 +1151,9 @@ mod tests {
             "values": []
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
-        assert_eq!(
-            String::from_utf8(bytes).expect("UTF-8"),
-            r#"{"values":[]}"#
-        );
+        assert_eq!(String::from_utf8(bytes).expect("UTF-8"), r#"{"values":[]}"#);
     }
 
     #[test]
@@ -1176,9 +1165,7 @@ mod tests {
             ]
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
         assert_eq!(
             String::from_utf8(bytes).expect("UTF-8"),
@@ -1194,9 +1181,7 @@ mod tests {
             "disabled": false
         });
 
-        let bytes =
-            encode_canonical_json(&value)
-                .expect("encoding");
+        let bytes = encode_canonical_json(&value).expect("encoding");
 
         assert_eq!(
             String::from_utf8(bytes).expect("UTF-8"),
@@ -1210,9 +1195,7 @@ mod tests {
             "value": 1
         });
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         let major_start = FORMAT_MAGIC.len();
         let minor_start = major_start + 2;
@@ -1234,9 +1217,7 @@ mod tests {
             "value": 1
         });
 
-        let artifact =
-            encode(&value)
-                .expect("encoding");
+        let artifact = encode(&value).expect("encoding");
 
         let start = 12;
         let end = start + 8;

@@ -143,9 +143,7 @@ use std::num::NonZeroU64;
 pub enum QuantityError {
     /// A conversion from a `u64` to `usize` failed because the value is larger
     /// than the platform can represent.
-    PlatformOverflow {
-        value: u64,
-    },
+    PlatformOverflow { value: u64 },
 
     /// A value was required to be non-zero but zero was supplied.
     ZeroNotAllowed,
@@ -183,17 +181,7 @@ impl std::error::Error for QuantityError {}
 /// Individual physical qubits must use the canonical
 /// `quantum::ir::PhysicalQubitId`.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Default,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 #[serde(transparent)]
 pub struct QubitCount(usize);
@@ -203,26 +191,31 @@ impl QubitCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates a qubit count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -231,6 +224,7 @@ impl QubitCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -239,6 +233,7 @@ impl QubitCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -274,17 +269,7 @@ impl fmt::Display for QubitCount {
 /// This is a quantity and must not be confused with the canonical
 /// `quantum::ir::ClassicalBitId`.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Default,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 #[serde(transparent)]
 pub struct ClassicalBitCount(usize);
@@ -294,26 +279,31 @@ impl ClassicalBitCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates a classical-bit count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -322,6 +312,7 @@ impl ClassicalBitCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -330,6 +321,7 @@ impl ClassicalBitCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -373,17 +365,7 @@ impl fmt::Display for ClassicalBitCount {
 /// This type deliberately represents the count only. It does not perform
 /// exponential allocation or imply that the represented state is dense.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Default,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 #[serde(transparent)]
 pub struct AmplitudeCount(usize);
@@ -393,21 +375,25 @@ impl AmplitudeCount {
     pub const ZERO: Self = Self(0);
 
     /// Creates an amplitude count.
+    #[must_use]
     pub const fn new(value: usize) -> Self {
         Self(value)
     }
 
     /// Returns the underlying count.
+    #[must_use]
     pub const fn get(self) -> usize {
         self.0
     }
 
     /// Returns whether the count is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether the count is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
@@ -415,7 +401,8 @@ impl AmplitudeCount {
     /// Computes `2^qubits` when the result fits into `usize`.
     ///
     /// This function performs no allocation.
-    pub fn checked_for_qubits(qubits: QubitCount) -> Option<Self> {
+    #[must_use]
+    pub const fn checked_for_qubits(qubits: QubitCount) -> Option<Self> {
         if qubits.get() >= usize::BITS as usize {
             return None;
         }
@@ -424,6 +411,7 @@ impl AmplitudeCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: usize) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -446,7 +434,12 @@ impl From<AmplitudeCount> for usize {
 
 impl fmt::Display for AmplitudeCount {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "{} amplitude{}", self.0, if self.0 == 1 { "" } else { "s" })
+        write!(
+            f,
+            "{} amplitude{}",
+            self.0,
+            if self.0 == 1 { "" } else { "s" }
+        )
     }
 }
 
@@ -459,17 +452,7 @@ impl fmt::Display for AmplitudeCount {
 /// `ByteCount` is deliberately independent of a particular allocator or
 /// address space.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Default,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default, Serialize, Deserialize,
 )]
 #[serde(transparent)]
 pub struct ByteCount(u64);
@@ -494,26 +477,31 @@ impl ByteCount {
     pub const TIB: Self = Self(1024 * 1024 * 1024 * 1024);
 
     /// Creates a byte count.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the underlying byte count.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns whether this is zero bytes.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
 
     /// Returns whether this is non-zero.
+    #[must_use]
     pub const fn is_non_zero(self) -> bool {
         self.0 != 0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
         match self.0.checked_add(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -522,6 +510,7 @@ impl ByteCount {
     }
 
     /// Checked subtraction.
+    #[must_use]
     pub const fn checked_sub(self, rhs: Self) -> Option<Self> {
         match self.0.checked_sub(rhs.0) {
             Some(value) => Some(Self(value)),
@@ -530,6 +519,7 @@ impl ByteCount {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, rhs: u64) -> Option<Self> {
         match self.0.checked_mul(rhs) {
             Some(value) => Some(Self(value)),
@@ -538,27 +528,34 @@ impl ByteCount {
     }
 
     /// Converts to `usize` when representable on the current platform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QuantityError`] in these cases: a conversion from a `u64` to `usize` failed because the value is larger than the platform can represent.
     pub fn try_as_usize(self) -> Result<usize, QuantityError> {
-        usize::try_from(self.0)
-            .map_err(|_| QuantityError::PlatformOverflow { value: self.0 })
+        usize::try_from(self.0).map_err(|_| QuantityError::PlatformOverflow { value: self.0 })
     }
 
     /// Returns the whole kibibyte quantity.
+    #[must_use]
     pub const fn kibibytes(self) -> u64 {
         self.0 / 1024
     }
 
     /// Returns the whole mebibyte quantity.
+    #[must_use]
     pub const fn mebibytes(self) -> u64 {
         self.0 / (1024 * 1024)
     }
 
     /// Returns the whole gibibyte quantity.
+    #[must_use]
     pub const fn gibibytes(self) -> u64 {
         self.0 / (1024 * 1024 * 1024)
     }
 
     /// Returns the whole tebibyte quantity.
+    #[must_use]
     pub const fn tebibytes(self) -> u64 {
         self.0 / (1024 * 1024 * 1024 * 1024)
     }
@@ -592,18 +589,7 @@ impl fmt::Display for ByteCount {
 /// logical memory domain depending on the owning subsystem.
 ///
 /// It must never be interpreted as a raw pointer or process address.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct MemoryId(u64);
 
@@ -612,11 +598,13 @@ impl MemoryId {
     ///
     /// Identity allocation belongs to the owning subsystem. This constructor
     /// does not allocate or register anything.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -641,6 +629,51 @@ impl fmt::Display for MemoryId {
 }
 
 // =============================================================================
+// Quantum state identity
+// =============================================================================
+
+/// Opaque identity of a logical quantum state.
+///
+/// A `StateId` names one logical state across its representations, copies
+/// and storage locations, so coherence, synchronization and migration can
+/// check that two handles refer to the same state. It is never an address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct StateId(u64);
+
+impl StateId {
+    /// Creates a state identity.
+    #[must_use]
+    pub const fn new(value: u64) -> Self {
+        Self(value)
+    }
+
+    /// Returns the opaque numeric identity.
+    #[must_use]
+    pub const fn value(self) -> u64 {
+        self.0
+    }
+}
+
+impl From<u64> for StateId {
+    fn from(value: u64) -> Self {
+        Self::new(value)
+    }
+}
+
+impl From<StateId> for u64 {
+    fn from(id: StateId) -> Self {
+        id.value()
+    }
+}
+
+impl fmt::Display for StateId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "state{}", self.0)
+    }
+}
+
+// =============================================================================
 // Allocation identity
 // =============================================================================
 
@@ -651,28 +684,19 @@ impl fmt::Display for MemoryId {
 ///
 /// It remains valid as an identity even when an allocator migrates the
 /// underlying storage between host/device/distributed memory.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct AllocationId(u64);
 
 impl AllocationId {
     /// Creates an allocation identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -704,28 +728,19 @@ impl fmt::Display for AllocationId {
 ///
 /// Snapshot identity is independent of the snapshot payload and must not be
 /// treated as a cryptographic content hash.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct SnapshotId(u64);
 
 impl SnapshotId {
     /// Creates a snapshot identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -758,28 +773,19 @@ impl fmt::Display for SnapshotId {
 /// A checkpoint may later contain quantum state, classical state, execution
 /// position, RNG state, backend metadata, and other restart information.
 /// Those semantics belong to `checkpoint.rs`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct CheckpointId(u64);
 
 impl CheckpointId {
     /// Creates a checkpoint identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -817,28 +823,19 @@ impl fmt::Display for CheckpointId {
 /// - a remote QPU session's memory object.
 ///
 /// It deliberately carries no vendor-specific semantics.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct BackendMemoryId(u64);
 
 impl BackendMemoryId {
     /// Creates a backend-memory identity.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the opaque numeric identity.
+    #[must_use]
     pub const fn value(self) -> u64 {
         self.0
     }
@@ -874,10 +871,8 @@ impl fmt::Display for BackendMemoryId {
 ///
 /// It is intentionally located in `types.rs` because multiple later memory
 /// representations need the same primitive calculation.
-pub const fn checked_byte_size(
-    elements: usize,
-    element_size: usize,
-) -> Option<ByteCount> {
+#[must_use]
+pub const fn checked_byte_size(elements: usize, element_size: usize) -> Option<ByteCount> {
     match elements.checked_mul(element_size) {
         Some(bytes) => Some(ByteCount::new(bytes as u64)),
         None => None,
@@ -889,7 +884,8 @@ pub const fn checked_byte_size(
 ///
 /// This is representation-neutral. The caller determines whether an element
 /// is a real scalar, complex scalar, tensor element, or other representation.
-pub fn checked_amplitude_bytes(
+#[must_use]
+pub const fn checked_amplitude_bytes(
     amplitudes: AmplitudeCount,
     element_size: usize,
 ) -> Option<ByteCount> {
@@ -911,9 +907,8 @@ pub fn checked_amplitude_bytes(
 /// No memory is allocated.
 ///
 /// The operation returns `None` when `2^n` cannot be represented by `usize`.
-pub fn checked_state_vector_amplitudes(
-    qubits: QubitCount,
-) -> Option<AmplitudeCount> {
+#[must_use]
+pub const fn checked_state_vector_amplitudes(qubits: QubitCount) -> Option<AmplitudeCount> {
     AmplitudeCount::checked_for_qubits(qubits)
 }
 
@@ -930,9 +925,8 @@ pub fn checked_state_vector_amplitudes(
 ///
 /// The operation returns `None` when the result cannot be represented by
 /// `usize`.
-pub fn checked_density_matrix_elements(
-    qubits: QubitCount,
-) -> Option<AmplitudeCount> {
+#[must_use]
+pub fn checked_density_matrix_elements(qubits: QubitCount) -> Option<AmplitudeCount> {
     let amplitudes = checked_state_vector_amplitudes(qubits)?;
 
     amplitudes.checked_mul(amplitudes.get())
@@ -945,6 +939,10 @@ pub fn checked_density_matrix_elements(
 /// Converts a `u64` into a non-zero identity component.
 ///
 /// This helper is intentionally small and does not allocate.
+///
+/// # Errors
+///
+/// Returns a [`QuantityError`] in these cases: a value was required to be non-zero but zero was supplied.
 pub fn non_zero_identity(value: u64) -> Result<NonZeroU64, QuantityError> {
     NonZeroU64::new(value).ok_or(QuantityError::ZeroNotAllowed)
 }
@@ -961,9 +959,8 @@ pub fn non_zero_identity(value: u64) -> Result<NonZeroU64, QuantityError> {
 /// The memory index is only an index into a memory representation; it does not
 /// change the identity semantics of the IR qubit.
 #[inline]
-pub const fn logical_qubit_index(
-    qubit: crate::quantum::ir::QubitId,
-) -> usize {
+#[must_use]
+pub const fn logical_qubit_index(qubit: crate::quantum::ir::QubitId) -> usize {
     qubit.index()
 }
 
@@ -972,9 +969,8 @@ pub const fn logical_qubit_index(
 /// Routing and hardware remain responsible for determining whether that
 /// physical identifier is valid for a particular device.
 #[inline]
-pub const fn physical_qubit_index(
-    qubit: crate::quantum::ir::PhysicalQubitId,
-) -> usize {
+#[must_use]
+pub const fn physical_qubit_index(qubit: crate::quantum::ir::PhysicalQubitId) -> usize {
     qubit.index()
 }
 
@@ -1008,17 +1004,15 @@ mod tests {
     #[test]
     fn amplitude_count_for_zero_qubits_is_one() {
         let amplitudes =
-            checked_state_vector_amplitudes(QubitCount::ZERO)
-                .expect("2^0 must be representable");
+            checked_state_vector_amplitudes(QubitCount::ZERO).expect("2^0 must be representable");
 
         assert_eq!(amplitudes.get(), 1);
     }
 
     #[test]
     fn amplitude_count_is_exponential() {
-        let amplitudes =
-            checked_state_vector_amplitudes(QubitCount::new(10))
-                .expect("2^10 must be representable");
+        let amplitudes = checked_state_vector_amplitudes(QubitCount::new(10))
+            .expect("2^10 must be representable");
 
         assert_eq!(amplitudes.get(), 1024);
     }
@@ -1026,8 +1020,7 @@ mod tests {
     #[test]
     fn density_matrix_dimension_is_four_to_the_n() {
         let elements =
-            checked_density_matrix_elements(QubitCount::new(3))
-                .expect("4^3 must be representable");
+            checked_density_matrix_elements(QubitCount::new(3)).expect("4^3 must be representable");
 
         assert_eq!(elements.get(), 64);
     }
@@ -1036,24 +1029,19 @@ mod tests {
     fn amplitude_count_rejects_unrepresentable_shift() {
         let count = QubitCount::new(usize::BITS as usize);
 
-        assert!(
-            checked_state_vector_amplitudes(count).is_none()
-        );
+        assert!(checked_state_vector_amplitudes(count).is_none());
     }
 
     #[test]
     fn byte_arithmetic_is_checked() {
-        let size =
-            checked_byte_size(1024, 16)
-                .expect("1024 × 16 must fit");
+        let size = checked_byte_size(1024, 16).expect("1024 × 16 must fit");
 
         assert_eq!(size.get(), 16_384);
     }
 
     #[test]
     fn byte_arithmetic_rejects_overflow() {
-        let size =
-            checked_byte_size(usize::MAX, 2);
+        let size = checked_byte_size(usize::MAX, 2);
 
         assert!(size.is_none());
     }
@@ -1062,22 +1050,14 @@ mod tests {
     fn byte_count_units_are_binary() {
         assert_eq!(ByteCount::KIB.get(), 1024);
         assert_eq!(ByteCount::MIB.get(), 1024 * 1024);
-        assert_eq!(
-            ByteCount::GIB.get(),
-            1024 * 1024 * 1024
-        );
+        assert_eq!(ByteCount::GIB.get(), 1024 * 1024 * 1024);
     }
 
     #[test]
     fn byte_count_converts_to_usize_when_possible() {
         let value = ByteCount::new(4096);
 
-        assert_eq!(
-            value
-                .try_as_usize()
-                .expect("4096 fits"),
-            4096
-        );
+        assert_eq!(value.try_as_usize().expect("4096 fits"), 4096);
     }
 
     #[test]
@@ -1122,12 +1102,7 @@ mod tests {
         let a = QubitCount::new(10);
         let b = QubitCount::new(20);
 
-        assert_eq!(
-            a.checked_add(b)
-                .expect("10 + 20 must fit")
-                .get(),
-            30
-        );
+        assert_eq!(a.checked_add(b).expect("10 + 20 must fit").get(), 30);
     }
 
     #[test]
@@ -1157,17 +1132,12 @@ mod tests {
 
     #[test]
     fn zero_identity_is_rejected_when_non_zero_is_required() {
-        assert_eq!(
-            non_zero_identity(0),
-            Err(QuantityError::ZeroNotAllowed)
-        );
+        assert_eq!(non_zero_identity(0), Err(QuantityError::ZeroNotAllowed));
     }
 
     #[test]
     fn non_zero_identity_is_constructed() {
-        let identity =
-            non_zero_identity(42)
-                .expect("42 is non-zero");
+        let identity = non_zero_identity(42).expect("42 is non-zero");
 
         assert_eq!(identity.get(), 42);
     }
@@ -1179,25 +1149,13 @@ mod tests {
         let amplitudes = AmplitudeCount::new(789);
         let bytes = ByteCount::new(1000);
 
-        assert_eq!(
-            QubitCount::from(usize::from(qubits)),
-            qubits
-        );
+        assert_eq!(QubitCount::from(usize::from(qubits)), qubits);
 
-        assert_eq!(
-            ClassicalBitCount::from(usize::from(classical)),
-            classical
-        );
+        assert_eq!(ClassicalBitCount::from(usize::from(classical)), classical);
 
-        assert_eq!(
-            AmplitudeCount::from(usize::from(amplitudes)),
-            amplitudes
-        );
+        assert_eq!(AmplitudeCount::from(usize::from(amplitudes)), amplitudes);
 
-        assert_eq!(
-            ByteCount::from(u64::from(bytes)),
-            bytes
-        );
+        assert_eq!(ByteCount::from(u64::from(bytes)), bytes);
     }
 
     #[test]
@@ -1207,13 +1165,10 @@ mod tests {
         let qubits = QubitCount::new(32);
 
         let encoded =
-            serde_json::to_string(&(memory, bytes, qubits))
-                .expect("serialization must succeed");
+            serde_json::to_string(&(memory, bytes, qubits)).expect("serialization must succeed");
 
-        let decoded:
-            (MemoryId, ByteCount, QubitCount) =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+        let decoded: (MemoryId, ByteCount, QubitCount) =
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded.0, memory);
         assert_eq!(decoded.1, bytes);

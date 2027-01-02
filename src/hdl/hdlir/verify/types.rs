@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -81,22 +80,10 @@
 
 use std::collections::BTreeSet;
 
-use crate::hdl::hdlir::errors::{
-    HdlirBudgetKind,
-    HdlirError,
-    HdlirResult,
-};
-use crate::hdl::hdlir::ids::{
-    HdlirOperationId,
-    HdlirTypeId,
-    HdlirValueId,
-};
+use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
+use crate::hdl::hdlir::ids::{HdlirOperationId, HdlirTypeId, HdlirValueId};
 use crate::hdl::hdlir::ir::operations::HdlirOperation;
-use crate::hdl::hdlir::ir::values::{
-    ValueDefinition,
-    ValueRecord,
-    ValueTable,
-};
+use crate::hdl::hdlir::ir::values::{ValueDefinition, ValueRecord, ValueTable};
 
 /// Explicit operational budget for HDLIR type verification.
 ///
@@ -299,14 +286,12 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             }
         }
 
-        self.report.work_items = self
-            .report
-            .work_items
-            .checked_add(1)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
+        self.report.work_items = self.report.work_items.checked_add(1).ok_or_else(|| {
+            HdlirError::ArithmeticOverflow {
                 operation: "counting HDLIR type-verification work",
                 context: Some(operation.to_owned()),
-            })?;
+            }
+        })?;
 
         Ok(())
     }
@@ -321,14 +306,13 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
         self.type_context.validate_type(type_id)?;
 
         self.checked_types.insert(type_id);
-        self.report.distinct_types_checked = self
-            .report
-            .distinct_types_checked
-            .checked_add(1)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                operation: "counting distinct HDLIR types",
-                context: None,
-            })?;
+        self.report.distinct_types_checked =
+            self.report.distinct_types_checked.checked_add(1).ok_or(
+                HdlirError::ArithmeticOverflow {
+                    operation: "counting distinct HDLIR types",
+                    context: None,
+                },
+            )?;
 
         Ok(())
     }
@@ -340,14 +324,12 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             record.validate()?;
             self.check_type(record.type_id())?;
 
-            self.report.values_checked = self
-                .report
-                .values_checked
-                .checked_add(1)
-                .ok_or_else(|| HdlirError::ArithmeticOverflow {
+            self.report.values_checked = self.report.values_checked.checked_add(1).ok_or({
+                HdlirError::ArithmeticOverflow {
                     operation: "counting HDLIR value records",
                     context: None,
-                })?;
+                }
+            })?;
         }
 
         Ok(())
@@ -378,24 +360,23 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             for operand_id in operation.operands() {
                 self.consume_work("validating an HDLIR operation operand")?;
 
-                let record = values.get(*operand_id).ok_or_else(|| {
-                    HdlirError::MissingEntity {
+                let record = values
+                    .get(*operand_id)
+                    .ok_or_else(|| HdlirError::MissingEntity {
                         entity_kind: "HDLIR operand value",
                         identity: operand_id.to_string(),
                         scope: Some(operation.id().to_string()),
-                    }
-                })?;
+                    })?;
 
                 self.check_type(record.type_id())?;
                 operand_types.push(record.type_id());
 
-                self.report.operands_checked = self
-                    .report
-                    .operands_checked
-                    .checked_add(1)
-                    .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                        operation: "counting HDLIR operation operands",
-                        context: Some(operation.id().to_string()),
+                self.report.operands_checked =
+                    self.report.operands_checked.checked_add(1).ok_or_else(|| {
+                        HdlirError::ArithmeticOverflow {
+                            operation: "counting HDLIR operation operands",
+                            context: Some(operation.id().to_string()),
+                        }
                     })?;
             }
 
@@ -411,13 +392,13 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
                     });
                 }
 
-                let record = values.get(result.id()).ok_or_else(|| {
-                    HdlirError::MissingEntity {
+                let record = values
+                    .get(result.id())
+                    .ok_or_else(|| HdlirError::MissingEntity {
                         entity_kind: "HDLIR operation result value record",
                         identity: result.id().to_string(),
                         scope: Some(operation.id().to_string()),
-                    }
-                })?;
+                    })?;
 
                 if record.type_id() != result.type_id() {
                     return Err(HdlirError::invalid_invariant(
@@ -453,33 +434,27 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
                 self.check_type(result.type_id())?;
                 result_types.push(result.type_id());
 
-                self.report.results_checked = self
-                    .report
-                    .results_checked
-                    .checked_add(1)
-                    .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                        operation: "counting HDLIR operation results",
-                        context: Some(operation.id().to_string()),
+                self.report.results_checked =
+                    self.report.results_checked.checked_add(1).ok_or_else(|| {
+                        HdlirError::ArithmeticOverflow {
+                            operation: "counting HDLIR operation results",
+                            context: Some(operation.id().to_string()),
+                        }
                     })?;
             }
 
             // This is the semantic type-checking boundary. The context must
             // reject missing operation contracts rather than silently
             // accepting an operation whose type semantics are unknown.
-            self.type_context.verify_operation_types(
-                operation,
-                &operand_types,
-                &result_types,
-            )?;
+            self.type_context
+                .verify_operation_types(operation, &operand_types, &result_types)?;
 
-            self.report.operations_checked = self
-                .report
-                .operations_checked
-                .checked_add(1)
-                .ok_or_else(|| HdlirError::ArithmeticOverflow {
+            self.report.operations_checked = self.report.operations_checked.checked_add(1).ok_or(
+                HdlirError::ArithmeticOverflow {
                     operation: "counting HDLIR operations",
                     context: None,
-                })?;
+                },
+            )?;
         }
 
         Ok(())
@@ -496,8 +471,7 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
             operations.iter().map(HdlirOperation::id).collect();
 
         for record in values.values() {
-            let ValueDefinition::OperationResult { operation } = record.definition()
-            else {
+            let ValueDefinition::OperationResult { operation } = record.definition() else {
                 continue;
             };
 
@@ -550,10 +524,7 @@ impl<C: HdlirTypeContext> TypeVerifier<'_, C> {
 ///
 /// Returns a structured missing-entity error if the requested value does not
 /// exist.
-pub fn value_type_id(
-    values: &ValueTable,
-    value_id: HdlirValueId,
-) -> HdlirResult<HdlirTypeId> {
+pub fn value_type_id(values: &ValueTable, value_id: HdlirValueId) -> HdlirResult<HdlirTypeId> {
     values
         .get(value_id)
         .map(ValueRecord::type_id)
@@ -570,18 +541,12 @@ mod tests {
 
     #[test]
     fn unbounded_budget_does_not_encode_a_hardware_ceiling() {
-        assert_eq!(
-            TypeVerificationBudget::unbounded().max_items,
-            None
-        );
+        assert_eq!(TypeVerificationBudget::unbounded().max_items, None);
     }
 
     #[test]
     fn explicit_budget_is_preserved() {
-        assert_eq!(
-            TypeVerificationBudget::new(0).max_items,
-            Some(0)
-        );
+        assert_eq!(TypeVerificationBudget::new(0).max_items, Some(0));
         assert_eq!(
             TypeVerificationBudget::new(u128::MAX).max_items,
             Some(u128::MAX)

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -143,30 +142,14 @@ use std::error::Error;
 use std::io::{self, Read, Write};
 
 use super::artifact::{
-    Artifact,
-    ArtifactContentId,
-    ArtifactDescriptor,
-    ArtifactDigest,
-    ArtifactError,
-    ArtifactFormatId,
-    ArtifactId,
-    ArtifactKindId,
-    ArtifactMetadata,
-    ArtifactPayload,
-    ArtifactPayloadRef,
-    ArtifactProducerId,
-    ArtifactProvenance,
-    ArtifactStoreId,
-    ArtifactTargetRef,
+    Artifact, ArtifactContentId, ArtifactDescriptor, ArtifactDigest, ArtifactError,
+    ArtifactFormatId, ArtifactId, ArtifactKindId, ArtifactMetadata, ArtifactPayload,
+    ArtifactPayloadRef, ArtifactProducerId, ArtifactProvenance, ArtifactStoreId, ArtifactTargetRef,
     DigestAlgorithm,
 };
 
 use super::manifest::{
-    ArtifactDependency,
-    ArtifactManifest,
-    DependencyKind,
-    ManifestError,
-    ManifestId,
+    ArtifactDependency, ArtifactManifest, DependencyKind, ManifestError, ManifestId,
     ManifestVersion,
 };
 
@@ -175,12 +158,10 @@ use super::manifest::{
 // ============================================================================
 
 /// Stable identifier of the artifact serialization document schema.
-pub const ARTIFACT_DOCUMENT_SCHEMA_ID: &str =
-    "zamani.compiler.artifact-document";
+pub const ARTIFACT_DOCUMENT_SCHEMA_ID: &str = "zamani.compiler.artifact-document";
 
 /// Stable identifier of the manifest serialization document schema.
-pub const MANIFEST_DOCUMENT_SCHEMA_ID: &str =
-    "zamani.compiler.artifact-manifest-document";
+pub const MANIFEST_DOCUMENT_SCHEMA_ID: &str = "zamani.compiler.artifact-manifest-document";
 
 /// Current major version of this wire format.
 pub const SERIALIZATION_FORMAT_MAJOR: u32 = 1;
@@ -192,12 +173,11 @@ pub const SERIALIZATION_FORMAT_MINOR: u32 = 0;
 pub const SERIALIZATION_FORMAT_PATCH: u32 = 0;
 
 /// Current wire format version.
-pub const CURRENT_SERIALIZATION_FORMAT_VERSION: SerializationVersion =
-    SerializationVersion::new(
-        SERIALIZATION_FORMAT_MAJOR,
-        SERIALIZATION_FORMAT_MINOR,
-        SERIALIZATION_FORMAT_PATCH,
-    );
+pub const CURRENT_SERIALIZATION_FORMAT_VERSION: SerializationVersion = SerializationVersion::new(
+    SERIALIZATION_FORMAT_MAJOR,
+    SERIALIZATION_FORMAT_MINOR,
+    SERIALIZATION_FORMAT_PATCH,
+);
 
 /// Version of the artifact serialization wire contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -235,13 +215,8 @@ impl SerializationVersion {
     /// version and the writer is not newer than the reader.
     pub const fn supports(self, writer: Self) -> bool {
         self.major == writer.major
-            && (
-                writer.minor < self.minor
-                    || (
-                        writer.minor == self.minor
-                            && writer.patch <= self.patch
-                    )
-            )
+            && (writer.minor < self.minor
+                || (writer.minor == self.minor && writer.patch <= self.patch))
     }
 }
 
@@ -277,10 +252,7 @@ impl EncodeOptions {
 
     /// Sets an optional maximum encoded-document size.
     #[must_use]
-    pub const fn with_max_output_bytes(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_output_bytes(mut self, maximum: Option<usize>) -> Self {
         self.max_output_bytes = maximum;
         self
     }
@@ -325,10 +297,7 @@ impl DecodeOptions {
 
     /// Sets an optional maximum input-document size.
     #[must_use]
-    pub const fn with_max_input_bytes(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_input_bytes(mut self, maximum: Option<usize>) -> Self {
         self.max_input_bytes = maximum;
         self
     }
@@ -374,14 +343,10 @@ pub enum SerializationError {
     },
 
     /// The configured output budget was exceeded.
-    OutputBudgetExceeded {
-        limit: usize,
-    },
+    OutputBudgetExceeded { limit: usize },
 
     /// The configured input budget was exceeded.
-    InputBudgetExceeded {
-        limit: usize,
-    },
+    InputBudgetExceeded { limit: usize },
 
     /// The artifact representation is inconsistent.
     InvalidArtifact(String),
@@ -418,10 +383,7 @@ impl fmt::Display for SerializationError {
                 )
             }
             Self::WrongDocumentKind { expected, actual } => {
-                write!(
-                    f,
-                    "wrong document kind `{actual}`; expected `{expected}`"
-                )
+                write!(f, "wrong document kind `{actual}`; expected `{expected}`")
             }
             Self::UnsupportedFormatVersion { reader, writer } => {
                 write!(
@@ -459,9 +421,7 @@ impl fmt::Display for SerializationError {
             Self::Allocation(reason) => {
                 write!(f, "artifact serialization allocation failed: {reason}")
             }
-            Self::LengthOverflow => {
-                f.write_str("serialized document length overflow")
-            }
+            Self::LengthOverflow => f.write_str("serialized document length overflow"),
         }
     }
 }
@@ -529,10 +489,7 @@ impl EncodedDocument {
     /// Writes the complete staged document to a destination.
     ///
     /// A destination may still fail partway through this operation.
-    pub fn write_to<W: Write>(
-        &self,
-        destination: &mut W,
-    ) -> SerializationResult<()> {
+    pub fn write_to<W: Write>(&self, destination: &mut W) -> SerializationResult<()> {
         destination
             .write_all(&self.bytes)
             .map_err(SerializationError::Io)
@@ -642,9 +599,7 @@ impl<'a> From<&'a ArtifactProvenance> for ProvenanceWireRef<'a> {
     fn from(provenance: &'a ArtifactProvenance) -> Self {
         Self {
             producer: provenance.producer().as_str(),
-            source_fingerprint: provenance
-                .source_fingerprint()
-                .map(DigestWireRef::from),
+            source_fingerprint: provenance.source_fingerprint().map(DigestWireRef::from),
             transformations: provenance
                 .transformations()
                 .iter()
@@ -662,15 +617,11 @@ impl TryFrom<ProvenanceWire> for ArtifactProvenance {
         let mut provenance = ArtifactProvenance::new(producer);
 
         if let Some(source) = wire.source_fingerprint {
-            provenance = provenance.with_source_fingerprint(
-                ArtifactDigest::try_from(source)?,
-            );
+            provenance = provenance.with_source_fingerprint(ArtifactDigest::try_from(source)?);
         }
 
         for transformation in wire.transformations {
-            provenance = provenance.with_transformation(
-                ArtifactDigest::try_from(transformation)?,
-            );
+            provenance = provenance.with_transformation(ArtifactDigest::try_from(transformation)?);
         }
 
         Ok(provenance)
@@ -712,18 +663,14 @@ impl<'a> TryFrom<&'a ArtifactPayload> for PayloadWireRef<'a> {
 
     fn try_from(payload: &'a ArtifactPayload) -> SerializationResult<Self> {
         match payload {
-            ArtifactPayload::Inline(bytes) => {
-                Ok(Self::Inline {
-                    bytes: bytes.as_ref(),
-                })
-            }
-            ArtifactPayload::External(reference) => {
-                Ok(Self::External {
-                    store: reference.store().as_str(),
-                    content: reference.content().as_str(),
-                    expected_size_bytes: reference.expected_size_bytes(),
-                })
-            }
+            ArtifactPayload::Inline(bytes) => Ok(Self::Inline {
+                bytes: bytes.as_ref(),
+            }),
+            ArtifactPayload::External(reference) => Ok(Self::External {
+                store: reference.store().as_str(),
+                content: reference.content().as_str(),
+                expected_size_bytes: reference.expected_size_bytes(),
+            }),
         }
     }
 }
@@ -769,9 +716,7 @@ impl<'a> TryFrom<&'a Artifact> for ArtifactWireRef<'a> {
             format: artifact.format().as_str(),
             target: descriptor.target().map(|target| target.as_str()),
             metadata: descriptor.metadata().entries(),
-            provenance: ProvenanceWireRef::from(
-                descriptor.provenance(),
-            ),
+            provenance: ProvenanceWireRef::from(descriptor.provenance()),
             digest: DigestWireRef::from(artifact.digest()),
             payload: PayloadWireRef::try_from(artifact.payload())?,
         })
@@ -786,8 +731,7 @@ impl TryFrom<ArtifactWire> for Artifact {
         let kind = ArtifactKindId::new(wire.kind)?;
         let format = ArtifactFormatId::new(wire.format)?;
 
-        let provenance =
-            ArtifactProvenance::try_from(wire.provenance)?;
+        let provenance = ArtifactProvenance::try_from(wire.provenance)?;
 
         let mut metadata = ArtifactMetadata::new();
 
@@ -795,36 +739,23 @@ impl TryFrom<ArtifactWire> for Artifact {
             metadata.insert(key, value)?;
         }
 
-        let mut descriptor = ArtifactDescriptor::new(
-            id,
-            kind,
-            format,
-            provenance,
-        )
-        .with_metadata(metadata);
+        let mut descriptor =
+            ArtifactDescriptor::new(id, kind, format, provenance).with_metadata(metadata);
 
         if let Some(target) = wire.target {
-            descriptor = descriptor.with_target(
-                ArtifactTargetRef::new(target)?,
-            );
+            descriptor = descriptor.with_target(ArtifactTargetRef::new(target)?);
         }
 
         let digest = ArtifactDigest::try_from(wire.digest)?;
 
         match wire.payload {
             PayloadWire::Inline { bytes } => {
-                let artifact = Artifact::new_inline(
-                    descriptor,
-                    bytes,
-                );
+                let artifact = Artifact::new_inline(descriptor, bytes);
 
                 if artifact.digest() != &digest {
-                    return Err(
-                        SerializationError::InvalidArtifact(
-                            "inline payload does not match its declared digest"
-                                .to_owned(),
-                        ),
-                    );
+                    return Err(SerializationError::InvalidArtifact(
+                        "inline payload does not match its declared digest".to_owned(),
+                    ));
                 }
 
                 Ok(artifact)
@@ -841,12 +772,7 @@ impl TryFrom<ArtifactWire> for Artifact {
                     expected_size_bytes,
                 );
 
-                Artifact::new_external(
-                    descriptor,
-                    reference,
-                    digest,
-                )
-                .map_err(Into::into)
+                Artifact::new_external(descriptor, reference, digest).map_err(Into::into)
             }
         }
     }
@@ -918,14 +844,10 @@ impl From<ManifestVersionWire> for ManifestVersion {
     }
 }
 
-fn manifest_to_wire(
-    manifest: &ArtifactManifest,
-) -> SerializationResult<ManifestWireRef<'_>> {
+fn manifest_to_wire(manifest: &ArtifactManifest) -> SerializationResult<ManifestWireRef<'_>> {
     // A structurally invalid manifest must not be emitted as a valid
     // canonical manifest document.
-    manifest
-        .validate()
-        .map_err(SerializationError::Manifest)?;
+    manifest.validate().map_err(SerializationError::Manifest)?;
 
     let artifacts = manifest
         .artifacts()
@@ -941,10 +863,7 @@ fn manifest_to_wire(
         })
         .collect();
 
-    let roots = manifest
-        .roots()
-        .map(ArtifactId::as_str)
-        .collect();
+    let roots = manifest.roots().map(ArtifactId::as_str).collect();
 
     Ok(ManifestWireRef {
         id: manifest.id().as_str(),
@@ -957,27 +876,19 @@ fn manifest_to_wire(
     })
 }
 
-fn manifest_from_wire(
-    wire: ManifestWire,
-) -> SerializationResult<ArtifactManifest> {
+fn manifest_from_wire(wire: ManifestWire) -> SerializationResult<ArtifactManifest> {
     let id = ManifestId::new(wire.id)?;
     let version = ManifestVersion::from(wire.version);
     let provenance = ArtifactProvenance::try_from(wire.provenance)?;
 
-    let mut manifest = ArtifactManifest::with_version(
-        id,
-        version,
-        provenance,
-    );
+    let mut manifest = ArtifactManifest::with_version(id, version, provenance);
 
     for (key, value) in wire.metadata {
         manifest.metadata_mut().insert(key, value)?;
     }
 
     for artifact_wire in wire.artifacts {
-        manifest.insert_artifact(
-            Artifact::try_from(artifact_wire)?,
-        )?;
+        manifest.insert_artifact(Artifact::try_from(artifact_wire)?)?;
     }
 
     for dependency in wire.dependencies {
@@ -985,22 +896,14 @@ fn manifest_from_wire(
         let prerequisite = ArtifactId::new(dependency.prerequisite)?;
         let kind = DependencyKind::new(dependency.kind)?;
 
-        manifest.add_dependency(
-            ArtifactDependency::new(
-                dependent,
-                prerequisite,
-                kind,
-            ),
-        );
+        manifest.add_dependency(ArtifactDependency::new(dependent, prerequisite, kind));
     }
 
     for root in wire.roots {
         manifest.add_root(ArtifactId::new(root)?);
     }
 
-    manifest
-        .validate()
-        .map_err(SerializationError::Manifest)?;
+    manifest.validate().map_err(SerializationError::Manifest)?;
 
     Ok(manifest)
 }
@@ -1010,9 +913,7 @@ fn manifest_from_wire(
 // ============================================================================
 
 /// Encodes one canonical artifact.
-pub fn encode_artifact(
-    artifact: &Artifact,
-) -> SerializationResult<EncodedDocument> {
+pub fn encode_artifact(artifact: &Artifact) -> SerializationResult<EncodedDocument> {
     encode_artifact_with_options(artifact, &EncodeOptions::default())
 }
 
@@ -1042,9 +943,7 @@ pub fn encode_artifact_with_options(
 }
 
 /// Encodes one canonical manifest.
-pub fn encode_manifest(
-    manifest: &ArtifactManifest,
-) -> SerializationResult<EncodedDocument> {
+pub fn encode_manifest(manifest: &ArtifactManifest) -> SerializationResult<EncodedDocument> {
     encode_manifest_with_options(manifest, &EncodeOptions::default())
 }
 
@@ -1087,9 +986,7 @@ fn encode_value<T: Serialize>(
     value: &T,
     options: &EncodeOptions,
 ) -> SerializationResult<EncodedDocument> {
-    let mut writer = BudgetedVecWriter::new(
-        options.max_output_bytes(),
-    );
+    let mut writer = BudgetedVecWriter::new(options.max_output_bytes());
 
     let result = if options.is_pretty() {
         serde_json::to_writer_pretty(&mut writer, value)
@@ -1101,11 +998,9 @@ fn encode_value<T: Serialize>(
         Ok(()) => Ok(EncodedDocument {
             bytes: writer.into_inner(),
         }),
-        Err(error) if writer.exceeded_budget() => {
-            Err(SerializationError::OutputBudgetExceeded {
-                limit: options.max_output_bytes().unwrap_or(0),
-            })
-        }
+        Err(error) if writer.exceeded_budget() => Err(SerializationError::OutputBudgetExceeded {
+            limit: options.max_output_bytes().unwrap_or(0),
+        }),
         Err(error) => Err(SerializationError::Json(error)),
     }
 }
@@ -1143,17 +1038,13 @@ impl BudgetedVecWriter {
 
 impl Write for BudgetedVecWriter {
     fn write(&mut self, input: &[u8]) -> io::Result<usize> {
-        let new_length = self
-            .bytes
-            .len()
-            .checked_add(input.len())
-            .ok_or_else(|| {
-                self.exceeded = true;
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "serialized document length overflow",
-                )
-            })?;
+        let new_length = self.bytes.len().checked_add(input.len()).ok_or_else(|| {
+            self.exceeded = true;
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "serialized document length overflow",
+            )
+        })?;
 
         if let Some(maximum) = self.maximum {
             if new_length > maximum {
@@ -1166,13 +1057,9 @@ impl Write for BudgetedVecWriter {
             }
         }
 
-        self.bytes
-            .try_reserve(input.len())
-            .map_err(|error| {
-                io::Error::other(
-                    format!("unable to reserve output memory: {error}"),
-                )
-            })?;
+        self.bytes.try_reserve(input.len()).map_err(|error| {
+            io::Error::other(format!("unable to reserve output memory: {error}"))
+        })?;
 
         self.bytes.extend_from_slice(input);
         Ok(input.len())
@@ -1188,9 +1075,7 @@ impl Write for BudgetedVecWriter {
 // ============================================================================
 
 /// Decodes an artifact from a byte slice.
-pub fn decode_artifact(
-    input: &[u8],
-) -> SerializationResult<Artifact> {
+pub fn decode_artifact(input: &[u8]) -> SerializationResult<Artifact> {
     decode_artifact_with_options(input, &DecodeOptions::default())
 }
 
@@ -1201,8 +1086,7 @@ pub fn decode_artifact_with_options(
 ) -> SerializationResult<Artifact> {
     check_input_budget(input.len(), options)?;
 
-    let envelope: Envelope<ArtifactWire> =
-        serde_json::from_slice(input)?;
+    let envelope: Envelope<ArtifactWire> = serde_json::from_slice(input)?;
 
     validate_envelope(
         &envelope.schema_id,
@@ -1216,9 +1100,7 @@ pub fn decode_artifact_with_options(
 }
 
 /// Decodes a manifest from a byte slice.
-pub fn decode_manifest(
-    input: &[u8],
-) -> SerializationResult<ArtifactManifest> {
+pub fn decode_manifest(input: &[u8]) -> SerializationResult<ArtifactManifest> {
     decode_manifest_with_options(input, &DecodeOptions::default())
 }
 
@@ -1229,8 +1111,7 @@ pub fn decode_manifest_with_options(
 ) -> SerializationResult<ArtifactManifest> {
     check_input_budget(input.len(), options)?;
 
-    let envelope: Envelope<ManifestWire> =
-        serde_json::from_slice(input)?;
+    let envelope: Envelope<ManifestWire> = serde_json::from_slice(input)?;
 
     validate_envelope(
         &envelope.schema_id,
@@ -1286,28 +1167,19 @@ fn validate_envelope(
     }
 
     if !CURRENT_SERIALIZATION_FORMAT_VERSION.supports(writer_version) {
-        return Err(
-            SerializationError::UnsupportedFormatVersion {
-                reader: CURRENT_SERIALIZATION_FORMAT_VERSION,
-                writer: writer_version,
-            },
-        );
+        return Err(SerializationError::UnsupportedFormatVersion {
+            reader: CURRENT_SERIALIZATION_FORMAT_VERSION,
+            writer: writer_version,
+        });
     }
 
     Ok(())
 }
 
-fn check_input_budget(
-    length: usize,
-    options: &DecodeOptions,
-) -> SerializationResult<()> {
+fn check_input_budget(length: usize, options: &DecodeOptions) -> SerializationResult<()> {
     if let Some(maximum) = options.max_input_bytes() {
         if length > maximum {
-            return Err(
-                SerializationError::InputBudgetExceeded {
-                    limit: maximum,
-                },
-            );
+            return Err(SerializationError::InputBudgetExceeded { limit: maximum });
         }
     }
 
@@ -1315,17 +1187,12 @@ fn check_input_budget(
 }
 
 /// Reads a complete document while enforcing the optional input budget.
-fn read_document<R: Read>(
-    reader: &mut R,
-    options: &DecodeOptions,
-) -> SerializationResult<Vec<u8>> {
+fn read_document<R: Read>(reader: &mut R, options: &DecodeOptions) -> SerializationResult<Vec<u8>> {
     let mut bytes = Vec::new();
     let mut chunk = [0_u8; 8192];
 
     loop {
-        let count = reader
-            .read(&mut chunk)
-            .map_err(SerializationError::Io)?;
+        let count = reader.read(&mut chunk).map_err(SerializationError::Io)?;
 
         if count == 0 {
             break;
@@ -1338,17 +1205,13 @@ fn read_document<R: Read>(
 
         if let Some(maximum) = options.max_input_bytes() {
             if new_length > maximum {
-                return Err(
-                    SerializationError::InputBudgetExceeded {
-                        limit: maximum,
-                    },
-                );
+                return Err(SerializationError::InputBudgetExceeded { limit: maximum });
             }
         }
 
-        bytes.try_reserve(count).map_err(|error| {
-            SerializationError::Allocation(error.to_string())
-        })?;
+        bytes
+            .try_reserve(count)
+            .map_err(|error| SerializationError::Allocation(error.to_string()))?;
 
         bytes.extend_from_slice(&chunk[..count]);
     }
@@ -1366,15 +1229,10 @@ mod tests {
 
     fn provenance() -> ArtifactProvenance {
         ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.compiler.tests")
-                .expect("valid producer"),
+            ArtifactProducerId::new("zamani.compiler.tests").expect("valid producer"),
         )
-        .with_source_fingerprint(
-            ArtifactDigest::sha256(b"source"),
-        )
-        .with_transformation(
-            ArtifactDigest::sha256(b"transformation"),
-        )
+        .with_source_fingerprint(ArtifactDigest::sha256(b"source"))
+        .with_transformation(ArtifactDigest::sha256(b"transformation"))
     }
 
     fn sample_artifact() -> Artifact {
@@ -1384,67 +1242,47 @@ mod tests {
             .insert("domain", "classical")
             .expect("valid metadata");
 
-        metadata
-            .insert("purpose", "test")
-            .expect("valid metadata");
+        metadata.insert("purpose", "test").expect("valid metadata");
 
         let descriptor = ArtifactDescriptor::new(
-            ArtifactId::new("artifact.test")
-                .expect("valid ID"),
-            ArtifactKindId::new("portable-ir")
-                .expect("valid kind"),
-            ArtifactFormatId::new("application/x-zamani-zuir")
-                .expect("valid format"),
+            ArtifactId::new("artifact.test").expect("valid ID"),
+            ArtifactKindId::new("portable-ir").expect("valid kind"),
+            ArtifactFormatId::new("application/x-zamani-zuir").expect("valid format"),
             provenance(),
         )
         .with_metadata(metadata);
 
-        Artifact::new_inline(
-            descriptor,
-            b"canonical test payload".to_vec(),
-        )
+        Artifact::new_inline(descriptor, b"canonical test payload".to_vec())
     }
 
     fn sample_manifest() -> ArtifactManifest {
         let first = sample_artifact();
 
         let second_descriptor = ArtifactDescriptor::new(
-            ArtifactId::new("artifact.application")
-                .expect("valid ID"),
-            ArtifactKindId::new("application")
-                .expect("valid kind"),
-            ArtifactFormatId::new("application/octet-stream")
-                .expect("valid format"),
+            ArtifactId::new("artifact.application").expect("valid ID"),
+            ArtifactKindId::new("application").expect("valid kind"),
+            ArtifactFormatId::new("application/octet-stream").expect("valid format"),
             provenance(),
         );
 
-        let second = Artifact::new_inline(
-            second_descriptor,
-            b"application payload".to_vec(),
-        );
+        let second = Artifact::new_inline(second_descriptor, b"application payload".to_vec());
 
         let first_id = first.id().clone();
         let second_id = second.id().clone();
 
         let mut manifest = ArtifactManifest::new(
-            ManifestId::new("manifest.test")
-                .expect("valid manifest ID"),
+            ManifestId::new("manifest.test").expect("valid manifest ID"),
             provenance(),
         );
 
-        manifest
-            .insert_artifact(first)
-            .expect("first artifact");
+        manifest.insert_artifact(first).expect("first artifact");
 
-        manifest
-            .insert_artifact(second)
-            .expect("second artifact");
+        manifest.insert_artifact(second).expect("second artifact");
 
         manifest.add_dependency_between(
             second_id.clone(),
             first_id.clone(),
-            DependencyKind::new("link-time")
-                .expect("valid dependency kind"),
+            DependencyKind::new("link-time").expect("valid dependency kind"),
         );
 
         manifest.add_root(second_id);
@@ -1456,11 +1294,9 @@ mod tests {
     fn artifact_round_trip_preserves_fields() {
         let artifact = sample_artifact();
 
-        let encoded = encode_artifact(&artifact)
-            .expect("artifact encoding");
+        let encoded = encode_artifact(&artifact).expect("artifact encoding");
 
-        let decoded = decode_artifact(encoded.as_bytes())
-            .expect("artifact decoding");
+        let decoded = decode_artifact(encoded.as_bytes()).expect("artifact decoding");
 
         assert_eq!(decoded, artifact);
     }
@@ -1469,11 +1305,9 @@ mod tests {
     fn manifest_round_trip_preserves_fields() {
         let manifest = sample_manifest();
 
-        let encoded = encode_manifest(&manifest)
-            .expect("manifest encoding");
+        let encoded = encode_manifest(&manifest).expect("manifest encoding");
 
-        let decoded = decode_manifest(encoded.as_bytes())
-            .expect("manifest decoding");
+        let decoded = decode_manifest(encoded.as_bytes()).expect("manifest decoding");
 
         assert_eq!(decoded, manifest);
     }
@@ -1482,11 +1316,9 @@ mod tests {
     fn artifact_encoding_is_deterministic() {
         let artifact = sample_artifact();
 
-        let first = encode_artifact(&artifact)
-            .expect("first encoding");
+        let first = encode_artifact(&artifact).expect("first encoding");
 
-        let second = encode_artifact(&artifact)
-            .expect("second encoding");
+        let second = encode_artifact(&artifact).expect("second encoding");
 
         assert_eq!(first.as_bytes(), second.as_bytes());
     }
@@ -1495,11 +1327,9 @@ mod tests {
     fn manifest_encoding_is_deterministic() {
         let manifest = sample_manifest();
 
-        let first = encode_manifest(&manifest)
-            .expect("first encoding");
+        let first = encode_manifest(&manifest).expect("first encoding");
 
-        let second = encode_manifest(&manifest)
-            .expect("second encoding");
+        let second = encode_manifest(&manifest).expect("second encoding");
 
         assert_eq!(first.as_bytes(), second.as_bytes());
     }
@@ -1508,11 +1338,9 @@ mod tests {
     fn inline_payload_is_integrity_checked() {
         let artifact = sample_artifact();
 
-        let encoded = encode_artifact(&artifact)
-            .expect("encoding");
+        let encoded = encode_artifact(&artifact).expect("encoding");
 
-        let decoded = decode_artifact(encoded.as_bytes())
-            .expect("decoding");
+        let decoded = decode_artifact(encoded.as_bytes()).expect("decoding");
 
         assert!(decoded.verify_inline_payload().is_ok());
     }
@@ -1520,12 +1348,9 @@ mod tests {
     #[test]
     fn external_payload_is_preserved_without_claiming_verification() {
         let descriptor = ArtifactDescriptor::new(
-            ArtifactId::new("artifact.external")
-                .expect("valid ID"),
-            ArtifactKindId::new("large-model")
-                .expect("valid kind"),
-            ArtifactFormatId::new("application/octet-stream")
-                .expect("valid format"),
+            ArtifactId::new("artifact.external").expect("valid ID"),
+            ArtifactKindId::new("large-model").expect("valid kind"),
+            ArtifactFormatId::new("application/octet-stream").expect("valid format"),
             provenance(),
         );
 
@@ -1534,21 +1359,17 @@ mod tests {
         let artifact = Artifact::new_external(
             descriptor,
             ArtifactPayloadRef::new(
-                ArtifactStoreId::new("content-store")
-                    .expect("valid store"),
-                ArtifactContentId::new("content-address")
-                    .expect("valid content ID"),
+                ArtifactStoreId::new("content-store").expect("valid store"),
+                ArtifactContentId::new("content-address").expect("valid content ID"),
                 Some(16),
             ),
             digest,
         )
         .expect("external artifact");
 
-        let encoded = encode_artifact(&artifact)
-            .expect("encoding");
+        let encoded = encode_artifact(&artifact).expect("encoding");
 
-        let decoded = decode_artifact(encoded.as_bytes())
-            .expect("decoding");
+        let decoded = decode_artifact(encoded.as_bytes()).expect("decoding");
 
         assert!(decoded.has_external_payload());
         assert_eq!(decoded.digest(), artifact.digest());
@@ -1557,58 +1378,40 @@ mod tests {
 
     #[test]
     fn output_budget_is_enforced() {
-        let options = EncodeOptions::default()
-            .with_max_output_bytes(Some(1));
+        let options = EncodeOptions::default().with_max_output_bytes(Some(1));
 
-        let result = encode_artifact_with_options(
-            &sample_artifact(),
-            &options,
-        );
+        let result = encode_artifact_with_options(&sample_artifact(), &options);
 
         assert!(matches!(
             result,
-            Err(SerializationError::OutputBudgetExceeded {
-                limit: 1
-            })
+            Err(SerializationError::OutputBudgetExceeded { limit: 1 })
         ));
     }
 
     #[test]
     fn input_budget_is_enforced() {
-        let encoded = encode_artifact(&sample_artifact())
-            .expect("encoding");
+        let encoded = encode_artifact(&sample_artifact()).expect("encoding");
 
-        let options = DecodeOptions::default()
-            .with_max_input_bytes(Some(1));
+        let options = DecodeOptions::default().with_max_input_bytes(Some(1));
 
-        let result = decode_artifact_with_options(
-            encoded.as_bytes(),
-            &options,
-        );
+        let result = decode_artifact_with_options(encoded.as_bytes(), &options);
 
         assert!(matches!(
             result,
-            Err(SerializationError::InputBudgetExceeded {
-                limit: 1
-            })
+            Err(SerializationError::InputBudgetExceeded { limit: 1 })
         ));
     }
 
     #[test]
     fn wrong_schema_is_rejected() {
-        let encoded = encode_artifact(&sample_artifact())
-            .expect("encoding");
+        let encoded = encode_artifact(&sample_artifact()).expect("encoding");
 
         let mut value: serde_json::Value =
-            serde_json::from_slice(encoded.as_bytes())
-                .expect("JSON");
+            serde_json::from_slice(encoded.as_bytes()).expect("JSON");
 
-        value["schema_id"] = serde_json::Value::String(
-            "zamani.unknown.schema".to_owned(),
-        );
+        value["schema_id"] = serde_json::Value::String("zamani.unknown.schema".to_owned());
 
-        let bytes = serde_json::to_vec(&value)
-            .expect("JSON encoding");
+        let bytes = serde_json::to_vec(&value).expect("JSON encoding");
 
         assert!(matches!(
             decode_artifact(&bytes),
@@ -1618,17 +1421,14 @@ mod tests {
 
     #[test]
     fn unknown_envelope_fields_are_rejected() {
-        let encoded = encode_artifact(&sample_artifact())
-            .expect("encoding");
+        let encoded = encode_artifact(&sample_artifact()).expect("encoding");
 
         let mut value: serde_json::Value =
-            serde_json::from_slice(encoded.as_bytes())
-                .expect("JSON");
+            serde_json::from_slice(encoded.as_bytes()).expect("JSON");
 
         value["unrecognized"] = serde_json::json!(true);
 
-        let bytes = serde_json::to_vec(&value)
-            .expect("JSON encoding");
+        let bytes = serde_json::to_vec(&value).expect("JSON encoding");
 
         assert!(matches!(
             decode_artifact(&bytes),
@@ -1640,17 +1440,11 @@ mod tests {
     fn writer_output_matches_owned_output() {
         let artifact = sample_artifact();
 
-        let expected = encode_artifact(&artifact)
-            .expect("encoding")
-            .into_bytes();
+        let expected = encode_artifact(&artifact).expect("encoding").into_bytes();
 
         let mut destination = Vec::new();
 
-        encode_artifact_to_writer(
-            &artifact,
-            &mut destination,
-        )
-        .expect("writer encoding");
+        encode_artifact_to_writer(&artifact, &mut destination).expect("writer encoding");
 
         assert_eq!(destination, expected);
     }
@@ -1659,34 +1453,26 @@ mod tests {
     fn reader_decodes_manifest() {
         let manifest = sample_manifest();
 
-        let encoded = encode_manifest(&manifest)
-            .expect("encoding");
+        let encoded = encode_manifest(&manifest).expect("encoding");
 
         let mut reader = encoded.as_bytes();
 
-        let decoded = decode_manifest_from_reader(
-            &mut reader,
-            &DecodeOptions::default(),
-        )
-        .expect("reader decoding");
+        let decoded = decode_manifest_from_reader(&mut reader, &DecodeOptions::default())
+            .expect("reader decoding");
 
         assert_eq!(decoded, manifest);
     }
 
     #[test]
     fn unsupported_future_major_version_is_rejected() {
-        let encoded = encode_artifact(&sample_artifact())
-            .expect("encoding");
+        let encoded = encode_artifact(&sample_artifact()).expect("encoding");
 
         let mut value: serde_json::Value =
-            serde_json::from_slice(encoded.as_bytes())
-                .expect("JSON");
+            serde_json::from_slice(encoded.as_bytes()).expect("JSON");
 
-        value["format_version"]["major"] =
-            serde_json::json!(SERIALIZATION_FORMAT_MAJOR + 1);
+        value["format_version"]["major"] = serde_json::json!(SERIALIZATION_FORMAT_MAJOR + 1);
 
-        let bytes = serde_json::to_vec(&value)
-            .expect("JSON encoding");
+        let bytes = serde_json::to_vec(&value).expect("JSON encoding");
 
         assert!(matches!(
             decode_artifact(&bytes),
@@ -1698,8 +1484,7 @@ mod tests {
     fn pretty_and_compact_modes_decode_identically() {
         let artifact = sample_artifact();
 
-        let compact = encode_artifact(&artifact)
-            .expect("compact");
+        let compact = encode_artifact(&artifact).expect("compact");
 
         let pretty = encode_artifact_with_options(
             &artifact,

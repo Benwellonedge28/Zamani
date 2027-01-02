@@ -9,105 +9,117 @@
 //
 //! Architectural ownership:
 //!
-//!     manifest.rs
-//!         Owns:
-//!             - manifest identity;
-//!             - manifest schema/version;
-//!             - checkpoint-to-manifest association;
-//!             - artifact enumeration;
-//!             - artifact roles;
-//!             - artifact ordering;
-//!             - artifact cardinality;
-//!             - manifest lifecycle;
-//!             - manifest-level metadata;
-//!             - deterministic manifest validation;
-//!             - manifest construction contracts.
+//! ```text
+//! manifest.rs
+//!     Owns:
+//!         - manifest identity;
+//!         - manifest schema/version;
+//!         - checkpoint-to-manifest association;
+//!         - artifact enumeration;
+//!         - artifact roles;
+//!         - artifact ordering;
+//!         - artifact cardinality;
+//!         - manifest lifecycle;
+//!         - manifest-level metadata;
+//!         - deterministic manifest validation;
+//!         - manifest construction contracts.
 //!
-//!     checkpoint.rs
-//!         Owns:
-//!             - checkpoint identity;
-//!             - checkpoint semantic boundary;
-//!             - checkpoint state classification;
-//!             - checkpoint payload descriptors;
-//!             - resource/qubit scope;
-//!             - checkpoint lifecycle.
+//! checkpoint.rs
+//!     Owns:
+//!         - checkpoint identity;
+//!         - checkpoint semantic boundary;
+//!         - checkpoint state classification;
+//!         - checkpoint payload descriptors;
+//!         - resource/qubit scope;
+//!         - checkpoint lifecycle.
 //!
-//!     snapshot.rs
-//!         Owns:
-//!             - snapshot-specific state descriptors;
-//!             - provider/runtime snapshot metadata.
+//! snapshot.rs
+//!     Owns:
+//!         - snapshot-specific state descriptors;
+//!         - provider/runtime snapshot metadata.
 //!
-//!     storage.rs
-//!         Owns:
-//!             - physical storage;
-//!             - storage reads/writes/deletes;
-//!             - storage-provider adaptation.
+//! storage.rs
+//!     Owns:
+//!         - physical storage;
+//!         - storage reads/writes/deletes;
+//!         - storage-provider adaptation.
 //!
-//!     integrity.rs
-//!         Owns:
-//!             - digest calculation;
-//!             - signatures;
-//!             - authenticity;
-//!             - integrity verification.
+//! integrity.rs
+//!     Owns:
+//!         - digest calculation;
+//!         - signatures;
+//!         - authenticity;
+//!         - integrity verification.
 //!
-//!     compatibility.rs
-//!         Owns:
-//!             - checkpoint compatibility;
-//!             - target capability compatibility;
-//!             - schema compatibility.
+//! compatibility.rs
+//!     Owns:
+//!         - checkpoint compatibility;
+//!         - target capability compatibility;
+//!         - schema compatibility.
 //!
-//!     recovery::*
-//!         Owns:
-//!             - restore;
-//!             - rollback;
-//!             - resume;
-//!             - migration orchestration.
+//! recovery::*
+//!     Owns:
+//!         - restore;
+//!         - rollback;
+//!         - resume;
+//!         - migration orchestration.
+//! ```
 //!
 //! Important:
 //!
-//!     A manifest is metadata. It does not contain checkpoint payload bytes.
+//! ```text
+//! A manifest is metadata. It does not contain checkpoint payload bytes.
 //!
-//!     A manifest MUST NOT imply that a quantum state is restorable merely
-//!     because artifacts exist. Restoration semantics belong to checkpoint.rs,
-//!     snapshot.rs, compatibility.rs, and recovery::*.
+//! A manifest MUST NOT imply that a quantum state is restorable merely
+//! because artifacts exist. Restoration semantics belong to checkpoint.rs,
+//! snapshot.rs, compatibility.rs, and recovery::*.
+//! ```
 //!
 //! Scalability:
 //!
-//!     This module deliberately contains no:
+//! ```text
+//! This module deliberately contains no:
 //!
-//!         MAX_QUBITS
-//!         MAX_ARTIFACTS
-//!         MAX_CHECKPOINTS
-//!         MAX_DEVICES
-//!         MAX_BYTES
-//!         provider-specific limits
+//!     MAX_QUBITS
+//!     MAX_ARTIFACTS
+//!     MAX_CHECKPOINTS
+//!     MAX_DEVICES
+//!     MAX_BYTES
+//!     provider-specific limits
 //!
-//!     Collections are dynamically sized. Actual limits are imposed by the
-//!     caller, policy, resource manager, memory/storage provider, and runtime.
+//! Collections are dynamically sized. Actual limits are imposed by the
+//! caller, policy, resource manager, memory/storage provider, and runtime.
+//! ```
 //!
 //! Determinism:
 //!
-//!     Manifest validation is deterministic.
+//! ```text
+//! Manifest validation is deterministic.
 //!
-//!     Artifact sequence numbers are explicit rather than derived from
-//!     insertion order.
+//! Artifact sequence numbers are explicit rather than derived from
+//! insertion order.
 //!
-//!     Artifact identities are opaque and provider-neutral.
+//! Artifact identities are opaque and provider-neutral.
 //!
-//!     Metadata uses BTreeMap so serialized key ordering is deterministic.
+//! Metadata uses BTreeMap so serialized key ordering is deterministic.
+//! ```
 //!
 //! Security:
 //!
-//!     This module does not calculate cryptographic digests or verify
-//!     signatures. It only records references required by those layers.
+//! ```text
+//! This module does not calculate cryptographic digests or verify
+//! signatures. It only records references required by those layers.
+//! ```
 //!
 //! Rust:
 //!
-//!     - Rust 1.97 / 1.97.1
-//!     - Rust 2021
-//!     - stable Rust
-//!     - no nightly features
-//!     - no unsafe code
+//! ```text
+//! - Rust 1.97 / 1.97.1
+//! - Rust 2021
+//! - stable Rust
+//! - no nightly features
+//! - no unsafe code
+//! ```
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -119,19 +131,14 @@ use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
 
-use super::checkpoint::{
-    ArtifactId,
-    CheckpointId,
-    CheckpointTimestamp,
-};
+use super::checkpoint::{ArtifactId, CheckpointId, CheckpointTimestamp};
 
 // ============================================================================
 // Schema identity
 // ============================================================================
 
 /// Stable manifest schema namespace.
-pub const CHECKPOINT_MANIFEST_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.checkpoint.manifest";
+pub const CHECKPOINT_MANIFEST_SCHEMA_ID: &str = "zamani.quantum.resilience.checkpoint.manifest";
 
 /// Current manifest schema major version.
 ///
@@ -163,22 +170,16 @@ pub const CHECKPOINT_MANIFEST_SCHEMA_PATCH: u16 = 0;
 /// - storage implementation;
 /// - memory address;
 /// - retry count.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct ManifestId(String);
 
 impl ManifestId {
     /// Creates a validated manifest identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: identifier is empty.
     pub fn new(value: impl Into<String>) -> Result<Self, ManifestError> {
         let value = value.into();
 
@@ -215,18 +216,7 @@ impl fmt::Display for ManifestId {
 // ============================================================================
 
 /// Three-component manifest schema version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct ManifestSchemaVersion {
     /// Breaking version.
     pub major: u16,
@@ -270,18 +260,7 @@ impl ManifestSchemaVersion {
 /// Semantic role of an artifact inside a checkpoint manifest.
 ///
 /// This describes what the artifact represents, not how it is stored.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ManifestArtifactRole {
     /// Core checkpoint metadata.
     Metadata,
@@ -388,7 +367,8 @@ pub struct ManifestArtifact {
 
 impl ManifestArtifact {
     /// Creates a required artifact descriptor.
-    pub fn required(
+    #[must_use]
+    pub const fn required(
         artifact_id: ArtifactId,
         role: ManifestArtifactRole,
         sequence: u64,
@@ -405,7 +385,8 @@ impl ManifestArtifact {
     }
 
     /// Creates an optional artifact descriptor.
-    pub fn optional(
+    #[must_use]
+    pub const fn optional(
         artifact_id: ArtifactId,
         role: ManifestArtifactRole,
         sequence: u64,
@@ -437,15 +418,16 @@ impl ManifestArtifact {
 
     /// Adds the logical byte length.
     #[must_use]
-    pub fn with_logical_byte_length(
-        mut self,
-        logical_byte_length: u64,
-    ) -> Self {
+    pub const fn with_logical_byte_length(mut self, logical_byte_length: u64) -> Self {
         self.logical_byte_length = Some(logical_byte_length);
         self
     }
 
     /// Validates the artifact descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: artifact metadata is invalid.
     pub fn validate(&self) -> Result<(), ManifestError> {
         if let Some(group_id) = &self.group_id {
             if group_id.trim().is_empty() {
@@ -477,18 +459,7 @@ impl ManifestArtifact {
 ///
 /// Storage transactions are implemented elsewhere. This enum records the
 /// logical state observed by those layers.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum ManifestState {
     /// Manifest has been constructed but not committed.
     Draft,
@@ -531,7 +502,7 @@ impl ManifestState {
 pub type ManifestMetadata = BTreeMap<String, String>;
 
 /// Optional relationship between manifests.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestLineage {
     /// Parent manifest from which this manifest was derived.
     pub parent_manifest_id: Option<ManifestId>,
@@ -555,10 +526,11 @@ impl ManifestLineage {
     }
 
     /// Validates lineage.
-    pub fn validate(
-        &self,
-        manifest_id: &ManifestId,
-    ) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lineage points back to the manifest itself; lineage metadata is invalid.
+    pub fn validate(&self, manifest_id: &ManifestId) -> Result<(), ManifestError> {
         if self.parent_manifest_id.as_ref() == Some(manifest_id) {
             return Err(ManifestError::SelfReferentialLineage);
         }
@@ -589,14 +561,16 @@ impl ManifestLineage {
 ///
 /// This design allows:
 ///
-///     tiny checkpoint
-///         -> one artifact
+/// ```text
+/// tiny checkpoint
+///     -> one artifact
 ///
-///     large checkpoint
-///         -> many artifacts
+/// large checkpoint
+///     -> many artifacts
 ///
-///     distributed checkpoint
-///         -> artifacts distributed across many resources
+/// distributed checkpoint
+///     -> artifacts distributed across many resources
+/// ```
 ///
 /// without changing the manifest contract.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -643,6 +617,10 @@ impl CheckpointManifest {
     ///
     /// The artifact list is validated immediately. The returned manifest is
     /// still a draft and therefore not authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] when `validate` fails.
     pub fn new(
         manifest_id: ManifestId,
         checkpoint_id: CheckpointId,
@@ -689,10 +667,7 @@ impl CheckpointManifest {
 
     /// Finds an artifact by identity.
     #[must_use]
-    pub fn artifact(
-        &self,
-        artifact_id: &ArtifactId,
-    ) -> Option<&ManifestArtifact> {
+    pub fn artifact(&self, artifact_id: &ArtifactId) -> Option<&ManifestArtifact> {
         self.artifacts
             .iter()
             .find(|artifact| &artifact.artifact_id == artifact_id)
@@ -712,16 +687,12 @@ impl CheckpointManifest {
     }
 
     /// Returns all required artifacts lazily.
-    pub fn required_artifacts(
-        &self,
-    ) -> impl Iterator<Item = &ManifestArtifact> {
+    pub fn required_artifacts(&self) -> impl Iterator<Item = &ManifestArtifact> {
         self.artifacts.iter().filter(|artifact| artifact.required)
     }
 
     /// Returns all optional artifacts lazily.
-    pub fn optional_artifacts(
-        &self,
-    ) -> impl Iterator<Item = &ManifestArtifact> {
+    pub fn optional_artifacts(&self) -> impl Iterator<Item = &ManifestArtifact> {
         self.artifacts.iter().filter(|artifact| !artifact.required)
     }
 
@@ -755,18 +726,17 @@ impl CheckpointManifest {
     ///
     /// The manifest remains a value object; this method is intended for
     /// controlled construction before committing the manifest.
-    pub fn set_root_artifact(
-        &mut self,
-        artifact_id: ArtifactId,
-    ) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; requested root/relationship artifact does not exist.
+    pub fn set_root_artifact(&mut self, artifact_id: ArtifactId) -> Result<(), ManifestError> {
         if !self.state.is_mutable() {
             return Err(ManifestError::ImmutableManifest);
         }
 
         if self.artifact(&artifact_id).is_none() {
-            return Err(ManifestError::UnknownArtifact {
-                artifact_id,
-            });
+            return Err(ManifestError::UnknownArtifact { artifact_id });
         }
 
         self.root_artifact_id = Some(artifact_id);
@@ -775,10 +745,11 @@ impl CheckpointManifest {
     }
 
     /// Sets lineage metadata.
-    pub fn set_lineage(
-        &mut self,
-        lineage: ManifestLineage,
-    ) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; or when `validate` fails.
+    pub fn set_lineage(&mut self, lineage: ManifestLineage) -> Result<(), ManifestError> {
         if !self.state.is_mutable() {
             return Err(ManifestError::ImmutableManifest);
         }
@@ -790,6 +761,10 @@ impl CheckpointManifest {
     }
 
     /// Inserts deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest was modified after becoming immutable; metadata key is empty.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -812,6 +787,10 @@ impl CheckpointManifest {
     ///
     /// This does not perform storage I/O. The storage layer is responsible for
     /// atomic persistence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid; or when `validate` fails.
     pub fn prepare(&mut self) -> Result<(), ManifestError> {
         self.validate()?;
 
@@ -832,6 +811,10 @@ impl CheckpointManifest {
     /// The storage implementation must only call this after its persistence
     /// transaction has successfully established the manifest and required
     /// artifact references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid; or when `validate` fails.
     pub fn commit(&mut self) -> Result<(), ManifestError> {
         self.validate()?;
 
@@ -850,7 +833,11 @@ impl CheckpointManifest {
     /// Invalidates the manifest.
     ///
     /// An invalidated manifest must never be accepted as a restore source.
-    pub fn invalidate(&mut self) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid.
+    pub const fn invalidate(&mut self) -> Result<(), ManifestError> {
         if matches!(self.state, ManifestState::Invalidated) {
             return Ok(());
         }
@@ -868,7 +855,11 @@ impl CheckpointManifest {
     }
 
     /// Marks this manifest as superseded.
-    pub fn supersede(&mut self) -> Result<(), ManifestError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: lifecycle transition is invalid.
+    pub const fn supersede(&mut self) -> Result<(), ManifestError> {
         if !matches!(self.state, ManifestState::Committed) {
             return Err(ManifestError::InvalidStateTransition {
                 from: self.state,
@@ -893,6 +884,10 @@ impl CheckpointManifest {
     /// - no mutation.
     ///
     /// External verification belongs to integrity.rs and compatibility.rs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: manifest schema identifier is empty; manifest schema is unknown; major schema version is incompatible; identifier is empty; requested root/relationship artifact does not exist; or when `validate` or `validate_artifacts` fails.
     pub fn validate(&self) -> Result<(), ManifestError> {
         if self.schema_id.trim().is_empty() {
             return Err(ManifestError::InvalidSchemaId);
@@ -904,9 +899,7 @@ impl CheckpointManifest {
             });
         }
 
-        if self.schema_version.major
-            != CHECKPOINT_MANIFEST_SCHEMA_MAJOR
-        {
+        if self.schema_version.major != CHECKPOINT_MANIFEST_SCHEMA_MAJOR {
             return Err(ManifestError::IncompatibleSchemaVersion {
                 expected_major: CHECKPOINT_MANIFEST_SCHEMA_MAJOR,
                 actual_major: self.schema_version.major,
@@ -966,12 +959,8 @@ impl CheckpointManifest {
             if self
                 .artifacts
                 .iter()
-                .take_while(|candidate| {
-                    candidate.sequence <= artifact.sequence
-                })
-                .filter(|candidate| {
-                    candidate.artifact_id == artifact.artifact_id
-                })
+                .take_while(|candidate| candidate.sequence <= artifact.sequence)
+                .filter(|candidate| candidate.artifact_id == artifact.artifact_id)
                 .count()
                 > 1
             {
@@ -985,6 +974,10 @@ impl CheckpointManifest {
     }
 
     /// Creates an immutable prepared copy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] when `prepare` fails.
     pub fn into_prepared(mut self) -> Result<Self, ManifestError> {
         self.prepare()?;
         Ok(self)
@@ -993,7 +986,7 @@ impl CheckpointManifest {
     /// Returns whether this manifest is committed and therefore eligible to
     /// enter external restore/compatibility verification.
     #[must_use]
-    pub fn is_committed(&self) -> bool {
+    pub const fn is_committed(&self) -> bool {
         self.state.is_authoritative()
     }
 }
@@ -1040,7 +1033,7 @@ impl CheckpointManifestBuilder {
 
     /// Sets the creation timestamp.
     #[must_use]
-    pub fn created_at(mut self, value: CheckpointTimestamp) -> Self {
+    pub const fn created_at(mut self, value: CheckpointTimestamp) -> Self {
         self.created_at = Some(value);
         self
     }
@@ -1053,10 +1046,8 @@ impl CheckpointManifestBuilder {
     }
 
     /// Adds many artifacts.
-    pub fn artifacts(
-        mut self,
-        artifacts: impl IntoIterator<Item = ManifestArtifact>,
-    ) -> Self {
+    #[must_use]
+    pub fn artifacts(mut self, artifacts: impl IntoIterator<Item = ManifestArtifact>) -> Self {
         self.artifacts.extend(artifacts);
         self
     }
@@ -1077,34 +1068,28 @@ impl CheckpointManifestBuilder {
 
     /// Adds metadata.
     #[must_use]
-    pub fn metadata(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn metadata(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.metadata.insert(key.into(), value.into());
         self
     }
 
     /// Builds and validates a draft manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ManifestError`] in these cases: required field was not supplied; or when `validate` fails.
     pub fn build(self) -> Result<CheckpointManifest, ManifestError> {
-        let manifest_id = self
-            .manifest_id
-            .ok_or(ManifestError::MissingField {
-                field: "manifest_id",
-            })?;
+        let manifest_id = self.manifest_id.ok_or(ManifestError::MissingField {
+            field: "manifest_id",
+        })?;
 
-        let checkpoint_id = self
-            .checkpoint_id
-            .ok_or(ManifestError::MissingField {
-                field: "checkpoint_id",
-            })?;
+        let checkpoint_id = self.checkpoint_id.ok_or(ManifestError::MissingField {
+            field: "checkpoint_id",
+        })?;
 
-        let created_at = self
-            .created_at
-            .ok_or(ManifestError::MissingField {
-                field: "created_at",
-            })?;
+        let created_at = self.created_at.ok_or(ManifestError::MissingField {
+            field: "created_at",
+        })?;
 
         let manifest = CheckpointManifest {
             schema_id: CHECKPOINT_MANIFEST_SCHEMA_ID.to_owned(),
@@ -1179,8 +1164,7 @@ impl CheckpointManifest {
             artifact_count: self.artifacts.len() as u64,
             required_artifact_count: required,
             optional_artifact_count: optional,
-            declared_logical_byte_length:
-                self.declared_logical_byte_length(),
+            declared_logical_byte_length: self.declared_logical_byte_length(),
         }
     }
 }
@@ -1192,33 +1176,27 @@ impl CheckpointManifest {
 /// Validates a manifest without consuming it.
 ///
 /// Useful for storage, compatibility, recovery, and serialization layers.
-pub fn validate_manifest(
-    manifest: &CheckpointManifest,
-) -> Result<(), ManifestError> {
+///
+/// # Errors
+///
+/// Returns a [`ManifestError`] when validation finds a violated invariant.
+pub fn validate_manifest(manifest: &CheckpointManifest) -> Result<(), ManifestError> {
     manifest.validate()
 }
 
 /// Returns whether two manifests belong to the same logical checkpoint.
 #[must_use]
-pub fn same_checkpoint(
-    left: &CheckpointManifest,
-    right: &CheckpointManifest,
-) -> bool {
+pub fn same_checkpoint(left: &CheckpointManifest, right: &CheckpointManifest) -> bool {
     left.checkpoint_id == right.checkpoint_id
 }
 
 /// Returns whether two manifests are different versions of the same
 /// checkpoint lineage.
 #[must_use]
-pub fn same_lineage(
-    left: &CheckpointManifest,
-    right: &CheckpointManifest,
-) -> bool {
+pub fn same_lineage(left: &CheckpointManifest, right: &CheckpointManifest) -> bool {
     left.checkpoint_id == right.checkpoint_id
-        || left.lineage.parent_manifest_id.as_ref()
-            == Some(&right.manifest_id)
-        || right.lineage.parent_manifest_id.as_ref()
-            == Some(&left.manifest_id)
+        || left.lineage.parent_manifest_id.as_ref() == Some(&right.manifest_id)
+        || right.lineage.parent_manifest_id.as_ref() == Some(&left.manifest_id)
 }
 
 // ============================================================================
@@ -1322,9 +1300,7 @@ impl fmt::Display for ManifestError {
             Self::InvalidIdentifier { field } => {
                 write!(formatter, "invalid manifest identifier: {field}")
             }
-            Self::InvalidSchemaId => {
-                formatter.write_str("manifest schema identifier is empty")
-            }
+            Self::InvalidSchemaId => formatter.write_str("manifest schema identifier is empty"),
             Self::UnsupportedSchema { schema_id } => {
                 write!(formatter, "unsupported manifest schema: {schema_id}")
             }
@@ -1349,28 +1325,19 @@ impl fmt::Display for ManifestError {
                 formatter,
                 "invalid artifact sequence {sequence} for {artifact_id}"
             ),
-            Self::InvalidArtifactMetadata {
-                artifact_id,
-                field,
-            } => write!(
+            Self::InvalidArtifactMetadata { artifact_id, field } => write!(
                 formatter,
                 "invalid metadata field {field} for artifact {artifact_id}"
             ),
             Self::UnknownArtifact { artifact_id } => {
                 write!(formatter, "unknown manifest artifact: {artifact_id}")
             }
-            Self::InvalidMetadataKey => {
-                formatter.write_str("manifest metadata key is empty")
-            }
+            Self::InvalidMetadataKey => formatter.write_str("manifest metadata key is empty"),
             Self::SelfReferentialLineage => {
                 formatter.write_str("manifest lineage is self-referential")
             }
-            Self::InvalidLineage => {
-                formatter.write_str("invalid manifest lineage")
-            }
-            Self::ImmutableManifest => {
-                formatter.write_str("manifest is immutable")
-            }
+            Self::InvalidLineage => formatter.write_str("invalid manifest lineage"),
+            Self::ImmutableManifest => formatter.write_str("manifest is immutable"),
             Self::InvalidStateTransition { from, to } => write!(
                 formatter,
                 "invalid manifest state transition: {from:?} -> {to:?}"
@@ -1402,19 +1369,11 @@ mod tests {
     }
 
     fn timestamp() -> CheckpointTimestamp {
-        CheckpointTimestamp::new(1_700_000_000, 0)
-            .expect("valid timestamp")
+        CheckpointTimestamp::new(1_700_000_000, 0).expect("valid timestamp")
     }
 
-    fn artifact(
-        id: &str,
-        sequence: u64,
-    ) -> ManifestArtifact {
-        ManifestArtifact::required(
-            artifact_id(id),
-            ManifestArtifactRole::Metadata,
-            sequence,
-        )
+    fn artifact(id: &str, sequence: u64) -> ManifestArtifact {
+        ManifestArtifact::required(artifact_id(id), ManifestArtifactRole::Metadata, sequence)
     }
 
     #[test]
@@ -1445,9 +1404,7 @@ mod tests {
             .expect("builder should produce valid manifest");
 
         assert_eq!(
-            manifest.root_artifact()
-                .expect("root artifact")
-                .artifact_id,
+            manifest.root_artifact().expect("root artifact").artifact_id,
             artifact_id("artifact-1")
         );
     }
@@ -1492,13 +1449,9 @@ mod tests {
         )
         .expect("valid manifest");
 
-        let result =
-            manifest.set_root_artifact(artifact_id("does-not-exist"));
+        let result = manifest.set_root_artifact(artifact_id("does-not-exist"));
 
-        assert!(matches!(
-            result,
-            Err(ManifestError::UnknownArtifact { .. })
-        ));
+        assert!(matches!(result, Err(ManifestError::UnknownArtifact { .. })));
     }
 
     #[test]
@@ -1565,8 +1518,7 @@ mod tests {
             checkpoint_id("checkpoint-1"),
             timestamp(),
             [
-                artifact("artifact-1", 0)
-                    .with_logical_byte_length(10),
+                artifact("artifact-1", 0).with_logical_byte_length(10),
                 ManifestArtifact::optional(
                     artifact_id("artifact-2"),
                     ManifestArtifactRole::Provenance,
@@ -1582,10 +1534,7 @@ mod tests {
         assert_eq!(summary.artifact_count, 2);
         assert_eq!(summary.required_artifact_count, 1);
         assert_eq!(summary.optional_artifact_count, 1);
-        assert_eq!(
-            summary.declared_logical_byte_length,
-            Some(30)
-        );
+        assert_eq!(summary.declared_logical_byte_length, Some(30));
     }
 
     #[test]
@@ -1595,17 +1544,13 @@ mod tests {
             checkpoint_id("checkpoint-1"),
             timestamp(),
             [
-                artifact("artifact-1", 0)
-                    .with_logical_byte_length(10),
+                artifact("artifact-1", 0).with_logical_byte_length(10),
                 artifact("artifact-2", 1),
             ],
         )
         .expect("valid manifest");
 
-        assert_eq!(
-            manifest.declared_logical_byte_length(),
-            None
-        );
+        assert_eq!(manifest.declared_logical_byte_length(), None);
     }
 
     #[test]
@@ -1637,9 +1582,6 @@ mod tests {
 
         let result = manifest.insert_metadata("key", "value");
 
-        assert!(matches!(
-            result,
-            Err(ManifestError::ImmutableManifest)
-        ));
+        assert!(matches!(result, Err(ManifestError::ImmutableManifest)));
     }
 }

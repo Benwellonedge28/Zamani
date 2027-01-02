@@ -131,23 +131,12 @@
 //!
 //! No additional dependency is required by this module.
 
-use std::fmt;
 use std::time::{Duration, Instant};
 
 use super::super::core::execution::{
-    BenchmarkExecutor,
-    CancellationToken,
-    ExecutionCapabilities,
-    ExecutionError,
-    ExecutionGuard,
-    ExecutionMode,
-    ExecutionRequest,
-    ExecutionRequestId,
-    ExecutionRequirements,
-    ExecutionResponse,
-    ExecutionStatus,
-    ExecutionTiming,
-    ExecutorMetadata,
+    BenchmarkExecutor, CancellationToken, ExecutionCapabilities, ExecutionError, ExecutionGuard,
+    ExecutionMode, ExecutionRequest, ExecutionRequestId, ExecutionRequirements, ExecutionResponse,
+    ExecutionStatus, ExecutionTiming, ExecutorMetadata,
 };
 
 // =============================================================================
@@ -178,6 +167,10 @@ pub const DEFAULT_MAX_ATTEMPTS: usize = 1;
 /// what a backend can do; policy says what a benchmark invocation is willing
 /// to accept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionPolicy {
     /// Whether a partial execution response may be returned as success of the
     /// orchestration call.
@@ -214,12 +207,14 @@ impl Default for ExecutionPolicy {
 
 impl ExecutionPolicy {
     /// Policy suitable for ordinary benchmark execution.
+    #[must_use]
     pub fn benchmark_default() -> Self {
         Self::default()
     }
 
     /// Strict policy requiring complete execution.
-    pub fn strict() -> Self {
+    #[must_use]
+    pub const fn strict() -> Self {
         Self {
             allow_partial: false,
             allow_cancelled: false,
@@ -230,7 +225,8 @@ impl ExecutionPolicy {
 
     /// Policy allowing incomplete execution so that the caller can inspect
     /// partial raw observations.
-    pub fn analysis_friendly() -> Self {
+    #[must_use]
+    pub const fn analysis_friendly() -> Self {
         Self {
             allow_partial: true,
             allow_cancelled: true,
@@ -239,10 +235,11 @@ impl ExecutionPolicy {
         }
     }
 
-    fn validate_response(
-        &self,
-        response: &ExecutionResponse,
-    ) -> Result<(), ExecutionError> {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    fn validate_response(self, response: &ExecutionResponse) -> Result<(), ExecutionError> {
         match response.status {
             ExecutionStatus::Completed => {}
 
@@ -312,9 +309,11 @@ pub enum ExecutionOutcome {
 
 impl ExecutionOutcome {
     /// Creates an outcome from the canonical execution status.
-    pub fn from_status(
-        status: ExecutionStatus,
-    ) -> Result<Self, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: the response reports a status that is not final; the provider reported that execution failed.
+    pub const fn from_status(status: ExecutionStatus) -> Result<Self, ExecutionError> {
         match status {
             ExecutionStatus::Completed => Ok(Self::Completed),
             ExecutionStatus::Partial => Ok(Self::Partial),
@@ -325,19 +324,19 @@ impl ExecutionOutcome {
                 Err(ExecutionError::InvalidResponseStatus { status })
             }
 
-            ExecutionStatus::Failed => {
-                Err(ExecutionError::ProviderExecutionFailed)
-            }
+            ExecutionStatus::Failed => Err(ExecutionError::ProviderExecutionFailed),
         }
     }
 
     /// Returns whether the requested work completed fully.
-    pub fn is_complete(self) -> bool {
+    #[must_use]
+    pub const fn is_complete(self) -> bool {
         matches!(self, Self::Completed)
     }
 
     /// Returns whether useful partial raw observations may exist.
-    pub fn may_contain_observations(self) -> bool {
+    #[must_use]
+    pub const fn may_contain_observations(self) -> bool {
         matches!(self, Self::Completed | Self::Partial)
     }
 }
@@ -392,9 +391,9 @@ pub struct ExecutionReport {
 
 impl ExecutionReport {
     /// Returns the number of incomplete shots.
-    pub fn incomplete_shots(&self) -> usize {
-        self.requested_shots
-            .saturating_sub(self.completed_shots)
+    #[must_use]
+    pub const fn incomplete_shots(&self) -> usize {
+        self.requested_shots.saturating_sub(self.completed_shots)
     }
 
     /// Returns the completion ratio.
@@ -402,23 +401,35 @@ impl ExecutionReport {
     /// Returns `None` when the request had no shots. A valid
     /// `ExecutionRequest` always has at least one shot, but the method remains
     /// defensive because this is a public result type.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn completion_ratio(&self) -> Option<f64> {
         if self.requested_shots == 0 {
             return None;
         }
 
-        Some(
-            self.completed_shots as f64
-                / self.requested_shots as f64,
-        )
+        Some(self.completed_shots as f64 / self.requested_shots as f64)
     }
 
     /// Returns whether the execution completed all requested shots.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_complete(&self) -> bool {
         self.outcome.is_complete()
     }
 
     /// Returns whether the response may contain usable raw observations.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn may_contain_observations(&self) -> bool {
         self.outcome.may_contain_observations()
     }
@@ -445,7 +456,8 @@ pub struct CapabilityCheck {
 
 impl CapabilityCheck {
     /// Creates a capability check from an execution request.
-    pub fn from_request(
+    #[must_use]
+    pub const fn from_request(
         request: &ExecutionRequest,
         requirements: ExecutionRequirements,
     ) -> Self {
@@ -456,10 +468,11 @@ impl CapabilityCheck {
     }
 
     /// Validates requirements against executor capabilities.
-    pub fn validate(
-        &self,
-        capabilities: &ExecutionCapabilities,
-    ) -> Result<(), ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: the backend does not support the requested measurement mode; or when `validate` fails.
+    pub fn validate(&self, capabilities: &ExecutionCapabilities) -> Result<(), ExecutionError> {
         self.requirements.validate(capabilities)?;
 
         if !capabilities
@@ -496,16 +509,18 @@ impl CapabilityCheck {
 /// - independent of an async runtime;
 /// - independent of provider SDKs;
 /// - suitable for local simulators and remote hardware alike.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ExecutionOrchestrator;
 
 impl ExecutionOrchestrator {
     /// Creates a production execution orchestrator.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Returns the orchestration API version.
+    #[must_use]
     pub const fn version() -> u32 {
         EXECUTION_ORCHESTRATOR_VERSION
     }
@@ -530,6 +545,10 @@ impl ExecutionOrchestrator {
     /// - response validation;
     /// - outcome classification;
     /// - policy validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute<E>(
         &self,
         executor: &E,
@@ -538,14 +557,14 @@ impl ExecutionOrchestrator {
     where
         E: BenchmarkExecutor + ?Sized,
     {
-        self.execute_with_policy(
-            executor,
-            request,
-            ExecutionPolicy::benchmark_default(),
-        )
+        self.execute_with_policy(executor, request, ExecutionPolicy::benchmark_default())
     }
 
     /// Executes one request using an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate`, `validate_request_against_executor`, `check` or `execute` fails.
     pub fn execute_with_policy<E>(
         &self,
         executor: &E,
@@ -561,10 +580,7 @@ impl ExecutionOrchestrator {
 
         executor.validate(request)?;
 
-        validate_request_against_executor(
-            request,
-            executor.metadata(),
-        )?;
+        validate_request_against_executor(request, executor.metadata())?;
 
         request.cancellation.check()?;
 
@@ -574,15 +590,11 @@ impl ExecutionOrchestrator {
 
         response.validate_against(request)?;
 
-        validate_response_invariants(
-            request,
-            &response,
-        )?;
+        validate_response_invariants(request, &response)?;
 
         policy.validate_response(&response)?;
 
-        let outcome =
-            ExecutionOutcome::from_status(response.status)?;
+        let outcome = ExecutionOutcome::from_status(response.status)?;
 
         Ok(ExecutionReport {
             orchestrator_version: EXECUTION_ORCHESTRATOR_VERSION,
@@ -605,6 +617,10 @@ impl ExecutionOrchestrator {
     ///
     /// Benchmark protocols should normally use this method because it prevents
     /// unsupported work from reaching the backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute_with_requirements<E>(
         &self,
         executor: &E,
@@ -623,6 +639,10 @@ impl ExecutionOrchestrator {
     }
 
     /// Executes with explicit capability requirements and response policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` or `validate_request_against_executor` fails.
     pub fn execute_with_requirements_and_policy<E>(
         &self,
         executor: &E,
@@ -637,23 +657,13 @@ impl ExecutionOrchestrator {
 
         executor.validate(request)?;
 
-        validate_request_against_executor(
-            request,
-            executor.metadata(),
-        )?;
+        validate_request_against_executor(request, executor.metadata())?;
 
-        let capability_check =
-            CapabilityCheck::from_request(request, requirements);
+        let capability_check = CapabilityCheck::from_request(request, requirements);
 
-        capability_check.validate(
-            &executor.metadata().capabilities,
-        )?;
+        capability_check.validate(&executor.metadata().capabilities)?;
 
-        self.execute_with_policy(
-            executor,
-            request,
-            policy,
-        )
+        self.execute_with_policy(executor, request, policy)
     }
 
     // -------------------------------------------------------------------------
@@ -664,11 +674,11 @@ impl ExecutionOrchestrator {
     ///
     /// The request's cancellation token is also checked by concrete
     /// implementations as appropriate.
-    pub fn cancel<E>(
-        &self,
-        executor: &E,
-        request: &ExecutionRequest,
-    ) -> Result<(), ExecutionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
+    pub fn cancel<E>(&self, executor: &E, request: &ExecutionRequest) -> Result<(), ExecutionError>
     where
         E: BenchmarkExecutor + ?Sized,
     {
@@ -682,6 +692,10 @@ impl ExecutionOrchestrator {
     /// Returns the request cancellation token.
     ///
     /// This convenience method does not mutate execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn cancellation_token(
         &self,
         request: &ExecutionRequest,
@@ -705,6 +719,10 @@ impl ExecutionOrchestrator {
     /// - dry-run commands;
     /// - frontend diagnostics;
     /// - hardware compatibility checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn validate<E>(
         &self,
         executor: &E,
@@ -717,14 +735,15 @@ impl ExecutionOrchestrator {
 
         executor.validate(request)?;
 
-        validate_request_against_executor(
-            request,
-            executor.metadata(),
-        )
+        validate_request_against_executor(request, executor.metadata())
     }
 
     /// Validates both a request and its capability requirements without
     /// executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
     pub fn validate_with_requirements<E>(
         &self,
         executor: &E,
@@ -736,11 +755,8 @@ impl ExecutionOrchestrator {
     {
         self.validate(executor, request)?;
 
-        CapabilityCheck::from_request(
-            request,
-            requirements,
-        )
-        .validate(&executor.metadata().capabilities)
+        CapabilityCheck::from_request(request, requirements)
+            .validate(&executor.metadata().capabilities)
     }
 
     // -------------------------------------------------------------------------
@@ -751,6 +767,10 @@ impl ExecutionOrchestrator {
     ///
     /// This method is public because stored/external execution responses may
     /// need to be validated before they are handed to benchmark analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` or `validate_against` fails.
     pub fn validate_response(
         &self,
         request: &ExecutionRequest,
@@ -760,13 +780,14 @@ impl ExecutionOrchestrator {
 
         response.validate_against(request)?;
 
-        validate_response_invariants(
-            request,
-            response,
-        )
+        validate_response_invariants(request, response)
     }
 
     /// Classifies an already validated execution response.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_response` fails.
     pub fn classify_response(
         &self,
         request: &ExecutionRequest,
@@ -785,10 +806,11 @@ impl ExecutionOrchestrator {
     ///
     /// Concrete `BenchmarkExecutor` implementations can use this helper when
     /// implementing long-running execution loops.
-    pub fn guard(
-        &self,
-        request: &ExecutionRequest,
-    ) -> Result<ExecutionGuard, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate` fails.
+    pub fn guard(&self, request: &ExecutionRequest) -> Result<ExecutionGuard, ExecutionError> {
         request.validate()?;
 
         Ok(ExecutionGuard::start(
@@ -799,9 +821,12 @@ impl ExecutionOrchestrator {
 
     /// Creates timing information for a local execution that has just
     /// completed.
-    pub fn completed_timing(
-        elapsed: Duration,
-    ) -> ExecutionTiming {
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn completed_timing(elapsed: Duration) -> ExecutionTiming {
         ExecutionTiming::completed(elapsed)
     }
 }
@@ -906,25 +931,19 @@ fn validate_response_invariants(
     match response.status {
         ExecutionStatus::Completed => {
             if response.completed_shots != response.requested_shots {
-                return Err(
-                    ExecutionError::CompletedStatusWithIncompleteShots {
-                        requested: response.requested_shots,
-                        completed: response.completed_shots,
-                    },
-                );
+                return Err(ExecutionError::CompletedStatusWithIncompleteShots {
+                    requested: response.requested_shots,
+                    completed: response.completed_shots,
+                });
             }
         }
 
         ExecutionStatus::Partial => {
-            if response.completed_shots
-                >= response.requested_shots
-            {
-                return Err(
-                    ExecutionError::PartialStatusWithCompleteShots {
-                        requested: response.requested_shots,
-                        completed: response.completed_shots,
-                    },
-                );
+            if response.completed_shots >= response.requested_shots {
+                return Err(ExecutionError::PartialStatusWithCompleteShots {
+                    requested: response.requested_shots,
+                    completed: response.completed_shots,
+                });
             }
         }
 
@@ -939,9 +958,7 @@ fn validate_response_invariants(
     // Timing invariants
     // -------------------------------------------------------------------------
 
-    if response.timing.total_time.is_zero()
-        && response.status == ExecutionStatus::Completed
-    {
+    if response.timing.total_time.is_zero() && response.status == ExecutionStatus::Completed {
         return Err(ExecutionError::InvalidExecutionTiming);
     }
 
@@ -949,10 +966,7 @@ fn validate_response_invariants(
     // Observation invariants
     // -------------------------------------------------------------------------
 
-    validate_observations(
-        request,
-        response,
-    )?;
+    validate_observations(request, response)?;
 
     Ok(())
 }
@@ -964,50 +978,34 @@ fn validate_observations(
 ) -> Result<(), ExecutionError> {
     for observation in &response.observations {
         match observation {
-            super::super::core::execution::ExecutionObservation::Counts(
-                counts,
-            ) => {
-                let total = counts.values().try_fold(
-                    0usize,
-                    |acc, value| acc.checked_add(*value),
-                );
+            super::super::core::execution::ExecutionObservation::Counts(counts) => {
+                let total = counts
+                    .values()
+                    .try_fold(0usize, |acc, value| acc.checked_add(*value));
 
-                let total = total.ok_or(
-                    ExecutionError::ObservationCountOverflow,
-                )?;
+                let total = total.ok_or(ExecutionError::ObservationCountOverflow)?;
 
                 if total > response.completed_shots {
-                    return Err(
-                        ExecutionError::ObservationShotCountExceeded {
-                            completed: response.completed_shots,
-                            observed: total,
-                        },
-                    );
+                    return Err(ExecutionError::ObservationShotCountExceeded {
+                        completed: response.completed_shots,
+                        observed: total,
+                    });
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::Probabilities(
-                probabilities,
-            ) => {
+            super::super::core::execution::ExecutionObservation::Probabilities(probabilities) => {
                 let mut total = 0.0f64;
 
                 for probability in probabilities.values() {
-                    if !probability.is_finite()
-                        || *probability < 0.0
-                        || *probability > 1.0
-                    {
-                        return Err(
-                            ExecutionError::InvalidObservationProbability,
-                        );
+                    if !probability.is_finite() || *probability < 0.0 || *probability > 1.0 {
+                        return Err(ExecutionError::InvalidObservationProbability);
                     }
 
                     total += *probability;
                 }
 
                 if !total.is_finite() {
-                    return Err(
-                        ExecutionError::InvalidObservationProbability,
-                    );
+                    return Err(ExecutionError::InvalidObservationProbability);
                 }
 
                 // We intentionally do not require exactly 1.0 here.
@@ -1017,94 +1015,62 @@ fn validate_observations(
                 // whether normalization is required.
             }
 
-            super::super::core::execution::ExecutionObservation::ExpectationValues(
-                values,
-            ) => {
+            super::super::core::execution::ExecutionObservation::ExpectationValues(values) => {
                 for value in values.values() {
                     if !value.is_finite() {
-                        return Err(
-                            ExecutionError::InvalidObservationValue,
-                        );
+                        return Err(ExecutionError::InvalidObservationValue);
                     }
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::StateVector(
-                amplitudes,
-            ) => {
+            super::super::core::execution::ExecutionObservation::StateVector(amplitudes) => {
                 for (real, imaginary) in amplitudes {
-                    if !real.is_finite()
-                        || !imaginary.is_finite()
-                    {
-                        return Err(
-                            ExecutionError::InvalidObservationValue,
-                        );
+                    if !real.is_finite() || !imaginary.is_finite() {
+                        return Err(ExecutionError::InvalidObservationValue);
                     }
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::DensityMatrix(
-                entries,
-            ) => {
+            super::super::core::execution::ExecutionObservation::DensityMatrix(entries) => {
                 for (real, imaginary) in entries {
-                    if !real.is_finite()
-                        || !imaginary.is_finite()
-                    {
-                        return Err(
-                            ExecutionError::InvalidObservationValue,
-                        );
+                    if !real.is_finite() || !imaginary.is_finite() {
+                        return Err(ExecutionError::InvalidObservationValue);
                     }
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::AnalogSamples(
-                values,
-            ) => {
+            super::super::core::execution::ExecutionObservation::AnalogSamples(values) => {
                 for value in values {
                     if !value.is_finite() {
-                        return Err(
-                            ExecutionError::InvalidObservationValue,
-                        );
+                        return Err(ExecutionError::InvalidObservationValue);
                     }
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::AnnealingSamples(
-                samples,
-            ) => {
+            super::super::core::execution::ExecutionObservation::AnnealingSamples(samples) => {
                 for sample in samples {
                     if let Some(energy) = sample.energy {
                         if !energy.is_finite() {
-                            return Err(
-                                ExecutionError::InvalidObservationValue,
-                            );
+                            return Err(ExecutionError::InvalidObservationValue);
                         }
                     }
 
                     if let Some(occurrences) = sample.occurrences {
                         if occurrences == 0 {
-                            return Err(
-                                ExecutionError::InvalidObservationOccurrenceCount,
-                            );
+                            return Err(ExecutionError::InvalidObservationOccurrenceCount);
                         }
                     }
                 }
             }
 
-            super::super::core::execution::ExecutionObservation::Syndrome(
-                syndrome,
-            ) => {
+            super::super::core::execution::ExecutionObservation::Syndrome(syndrome) => {
                 if syndrome.samples.is_empty() {
-                    return Err(
-                        ExecutionError::EmptySyndromeObservation,
-                    );
+                    return Err(ExecutionError::EmptySyndromeObservation);
                 }
 
                 if let Some(rounds) = syndrome.rounds {
                     if rounds == 0 {
-                        return Err(
-                            ExecutionError::InvalidSyndromeRounds,
-                        );
+                        return Err(ExecutionError::InvalidSyndromeRounds);
                     }
                 }
             }
@@ -1114,9 +1080,7 @@ fn validate_observations(
                 payload,
             } => {
                 if format.trim().is_empty() {
-                    return Err(
-                        ExecutionError::InvalidBackendNativeFormat,
-                    );
+                    return Err(ExecutionError::InvalidBackendNativeFormat);
                 }
 
                 // Empty provider-native payloads are permitted because some
@@ -1174,13 +1138,18 @@ pub struct ExecutionPlan {
 
 impl ExecutionPlan {
     /// Returns whether the execution request has an explicit seed.
-    pub fn is_seeded(&self) -> bool {
+    #[must_use]
+    pub const fn is_seeded(&self) -> bool {
         self.deterministic_seed_requested
     }
 }
 
 impl ExecutionOrchestrator {
     /// Builds a dry-run execution plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_with_requirements` fails.
     pub fn plan<E>(
         &self,
         executor: &E,
@@ -1190,11 +1159,7 @@ impl ExecutionOrchestrator {
     where
         E: BenchmarkExecutor + ?Sized,
     {
-        self.validate_with_requirements(
-            executor,
-            request,
-            requirements,
-        )?;
+        self.validate_with_requirements(executor, request, requirements)?;
 
         Ok(ExecutionPlan {
             orchestrator_version: EXECUTION_ORCHESTRATOR_VERSION,
@@ -1216,9 +1181,8 @@ impl ExecutionOrchestrator {
 /// Converts an execution error into a stable human-readable classification.
 ///
 /// This function does not log or print.
-pub fn classify_error(
-    error: &ExecutionError,
-) -> ExecutionErrorClass {
+#[must_use]
+pub const fn classify_error(error: &ExecutionError) -> ExecutionErrorClass {
     match error {
         ExecutionError::InvalidRequestId
         | ExecutionError::InvalidBackendId
@@ -1226,9 +1190,7 @@ pub fn classify_error(
         | ExecutionError::EmptyCircuit
         | ExecutionError::InvalidShotCount
         | ExecutionError::InvalidTimeout
-        | ExecutionError::UnsupportedSchemaVersion { .. } => {
-            ExecutionErrorClass::InvalidRequest
-        }
+        | ExecutionError::UnsupportedSchemaVersion { .. } => ExecutionErrorClass::InvalidRequest,
 
         ExecutionError::BackendMismatch { .. }
         | ExecutionError::ExecutionModeMismatch { .. }
@@ -1237,13 +1199,11 @@ pub fn classify_error(
             ExecutionErrorClass::CapabilityOrCompatibility
         }
 
-        ExecutionError::Cancelled
-        | ExecutionError::CancellationRejected => {
+        ExecutionError::Cancelled | ExecutionError::CancellationRejected => {
             ExecutionErrorClass::Cancelled
         }
 
-        ExecutionError::TimedOut { .. }
-        | ExecutionError::TimeoutRejected => {
+        ExecutionError::TimedOut { .. } | ExecutionError::TimeoutRejected => {
             ExecutionErrorClass::TimedOut
         }
 
@@ -1258,9 +1218,7 @@ pub fn classify_error(
         | ExecutionError::RequestedShotMismatch { .. }
         | ExecutionError::ResponseExecutionModeMismatch { .. }
         | ExecutionError::InvalidCompletedShotCount { .. }
-        | ExecutionError::InvalidResponseStatus { .. } => {
-            ExecutionErrorClass::ResponseCorrelation
-        }
+        | ExecutionError::InvalidResponseStatus { .. } => ExecutionErrorClass::ResponseCorrelation,
 
         ExecutionError::ObservationCountOverflow
         | ExecutionError::ObservationShotCountExceeded { .. }
@@ -1271,13 +1229,9 @@ pub fn classify_error(
         | ExecutionError::InvalidSyndromeRounds
         | ExecutionError::InvalidBackendNativeFormat
         | ExecutionError::EmptyObservationSet
-        | ExecutionError::InvalidExecutionTiming => {
-            ExecutionErrorClass::InvalidResponseData
-        }
+        | ExecutionError::InvalidExecutionTiming => ExecutionErrorClass::InvalidResponseData,
 
-        ExecutionError::ProviderExecutionFailed => {
-            ExecutionErrorClass::ProviderFailure
-        }
+        ExecutionError::ProviderExecutionFailed => ExecutionErrorClass::ProviderFailure,
 
         _ => ExecutionErrorClass::Other,
     }
@@ -1326,15 +1280,8 @@ mod tests {
     use std::sync::Arc;
 
     use crate::quantum::benchmarking::core::execution::{
-        BenchmarkExecutor,
-        ExecutionBackendId,
-        ExecutionCapabilities,
-        ExecutionObservation,
-        ExecutionRequest,
-        ExecutionResponse,
-        ExecutionTiming,
-        ExecutorMetadata,
-        MeasurementMode,
+        BenchmarkExecutor, ExecutionBackendId, ExecutionCapabilities, ExecutionObservation,
+        ExecutionRequest, ExecutionResponse, ExecutionTiming, ExecutorMetadata, MeasurementMode,
     };
 
     /// Minimal deterministic executor used only for orchestration tests.
@@ -1344,12 +1291,9 @@ mod tests {
 
     impl TestExecutor {
         fn new() -> Self {
-            let backend_id =
-                ExecutionBackendId::new("test.backend")
-                    .expect("valid backend ID");
+            let backend_id = ExecutionBackendId::new("test.backend").expect("valid backend ID");
 
-            let capabilities =
-                ExecutionCapabilities::default();
+            let capabilities = ExecutionCapabilities::default();
 
             let metadata = ExecutorMetadata::new(
                 "test.executor",
@@ -1370,53 +1314,44 @@ mod tests {
             &self.metadata
         }
 
-        fn execute(
-            &self,
-            request: &ExecutionRequest,
-        ) -> Result<ExecutionResponse, ExecutionError> {
+        fn execute(&self, request: &ExecutionRequest) -> Result<ExecutionResponse, ExecutionError> {
             let mut counts = BTreeMap::new();
 
-            counts.insert(
-                "0".to_owned(),
-                request.shots.get(),
-            );
+            counts.insert("0".to_owned(), request.shots.get());
 
             ExecutionResponse::completed(
                 request,
-                vec![ExecutionObservation::Counts(
-                    counts,
-                )],
-                ExecutionTiming::completed(
-                    Duration::from_nanos(1),
-                ),
+                vec![ExecutionObservation::Counts(counts)],
+                ExecutionTiming::completed(Duration::from_nanos(1)),
             )
         }
     }
 
     fn test_request() -> ExecutionRequest {
-        // This test intentionally avoids constructing a concrete Quantum IR
-        // circuit here because the orchestration layer's behavior is tested
-        // through the canonical request contract.
+        // A one-gate circuit: the orchestration layer only needs a valid,
+        // non-empty canonical request.
         //
-        // The repository's QuantumCircuit constructor is owned by
-        // quantum::ir. Production executor integrations must construct the
-        // request through the canonical IR API.
-        //
-        // This helper is therefore only compiled when the repository's
-        // existing QuantumCircuit default constructor is available.
-        let circuit = Arc::new(
-            crate::quantum::ir::QuantumCircuit::default(),
-        );
+        let circuit = Arc::new({
+            let mut circuit = crate::quantum::ir::QuantumCircuit::new(
+                crate::quantum::ir::CircuitId::new(1),
+                1,
+                1,
+            )
+            .expect("test circuit");
+            circuit
+                .push(
+                    crate::quantum::ir::Gate::h(crate::quantum::ir::QubitId::new(0))
+                        .expect("H gate"),
+                )
+                .expect("H appends");
+            circuit
+        });
 
         ExecutionRequest::new(
-            crate::quantum::benchmarking::core::execution::ExecutionRequestId::new(
-                "test-request",
-            )
-            .expect("valid request ID"),
-            crate::quantum::benchmarking::core::execution::ExecutionBackendId::new(
-                "test.backend",
-            )
-            .expect("valid backend ID"),
+            crate::quantum::benchmarking::core::execution::ExecutionRequestId::new("test-request")
+                .expect("valid request ID"),
+            crate::quantum::benchmarking::core::execution::ExecutionBackendId::new("test.backend")
+                .expect("valid backend ID"),
             ExecutionMode::StateVectorSimulator,
             circuit,
         )
@@ -1455,10 +1390,7 @@ mod tests {
     #[test]
     fn execution_outcome_maps_completed() {
         assert_eq!(
-            ExecutionOutcome::from_status(
-                ExecutionStatus::Completed
-            )
-            .expect("completed"),
+            ExecutionOutcome::from_status(ExecutionStatus::Completed).expect("completed"),
             ExecutionOutcome::Completed
         );
     }
@@ -1466,10 +1398,7 @@ mod tests {
     #[test]
     fn execution_outcome_maps_partial() {
         assert_eq!(
-            ExecutionOutcome::from_status(
-                ExecutionStatus::Partial
-            )
-            .expect("partial"),
+            ExecutionOutcome::from_status(ExecutionStatus::Partial).expect("partial"),
             ExecutionOutcome::Partial
         );
     }
@@ -1477,10 +1406,7 @@ mod tests {
     #[test]
     fn execution_outcome_maps_cancelled() {
         assert_eq!(
-            ExecutionOutcome::from_status(
-                ExecutionStatus::Cancelled
-            )
-            .expect("cancelled"),
+            ExecutionOutcome::from_status(ExecutionStatus::Cancelled).expect("cancelled"),
             ExecutionOutcome::Cancelled
         );
     }
@@ -1488,10 +1414,7 @@ mod tests {
     #[test]
     fn execution_outcome_maps_timeout() {
         assert_eq!(
-            ExecutionOutcome::from_status(
-                ExecutionStatus::TimedOut
-            )
-            .expect("timeout"),
+            ExecutionOutcome::from_status(ExecutionStatus::TimedOut).expect("timeout"),
             ExecutionOutcome::TimedOut
         );
     }
@@ -1500,17 +1423,12 @@ mod tests {
     fn capability_check_accepts_default_count_capability() {
         let request = test_request();
 
-        let check = CapabilityCheck::from_request(
-            &request,
-            ExecutionRequirements::sampled_circuit(),
-        );
+        let check =
+            CapabilityCheck::from_request(&request, ExecutionRequirements::sampled_circuit());
 
-        let capabilities =
-            ExecutionCapabilities::default();
+        let capabilities = ExecutionCapabilities::default();
 
-        assert!(
-            check.validate(&capabilities).is_ok()
-        );
+        assert!(check.validate(&capabilities).is_ok());
     }
 
     #[test]
@@ -1520,11 +1438,7 @@ mod tests {
 
         let request = test_request();
 
-        assert!(
-            orchestrator
-                .validate(&executor, &request)
-                .is_ok()
-        );
+        assert!(orchestrator.validate(&executor, &request).is_ok());
     }
 
     #[test]
@@ -1556,19 +1470,13 @@ mod tests {
         token.cancel();
 
         assert!(token.is_cancelled());
-        assert!(matches!(
-            token.check(),
-            Err(ExecutionError::Cancelled)
-        ));
+        assert!(matches!(token.check(), Err(ExecutionError::Cancelled)));
     }
 
     #[test]
     fn error_classification_is_stable() {
         let error = ExecutionError::Cancelled;
 
-        assert_eq!(
-            classify_error(&error),
-            ExecutionErrorClass::Cancelled
-        );
+        assert_eq!(classify_error(&error), ExecutionErrorClass::Cancelled);
     }
 }

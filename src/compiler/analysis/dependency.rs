@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -152,11 +151,7 @@ use std::collections::BTreeSet;
 use std::error::Error;
 use std::fmt;
 
-use crate::compiler::context::{
-    CompilationUnitId,
-    DependencyContext,
-    DependencyGraphError,
-};
+use crate::compiler::context::{CompilationUnitId, DependencyContext, DependencyGraphError};
 
 // ============================================================================
 // API VERSION
@@ -172,8 +167,7 @@ pub const DEPENDENCY_ANALYSIS_API_VERSION: u16 = 1;
 // ============================================================================
 
 /// Result type for dependency analysis.
-pub type DependencyAnalysisResult<T> =
-    Result<T, DependencyAnalysisError>;
+pub type DependencyAnalysisResult<T> = Result<T, DependencyAnalysisError>;
 
 // ============================================================================
 // STATISTICS
@@ -249,55 +243,36 @@ pub enum DependencyAnalysisError {
     Graph(DependencyGraphError),
 
     /// A requested compilation unit does not exist.
-    UnknownCompilationUnit {
-        unit: CompilationUnitId,
-    },
+    UnknownCompilationUnit { unit: CompilationUnitId },
 
     /// A statistics counter exceeded its representational capacity.
-    CountOverflow {
-        counter: &'static str,
-    },
+    CountOverflow { counter: &'static str },
 }
 
 impl fmt::Display for DependencyAnalysisError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(error) => {
-                write!(
-                    formatter,
-                    "compiler dependency analysis failed: {error}"
-                )
+                write!(formatter, "compiler dependency analysis failed: {error}")
             }
 
             Self::UnknownCompilationUnit { unit } => {
-                write!(
-                    formatter,
-                    "unknown compilation unit `{unit}`"
-                )
+                write!(formatter, "unknown compilation unit `{unit}`")
             }
 
             Self::CountOverflow { counter } => {
-                write!(
-                    formatter,
-                    "dependency analysis counter overflow: {counter}"
-                )
+                write!(formatter, "dependency analysis counter overflow: {counter}")
             }
         }
     }
 }
 
 impl Error for DependencyAnalysisError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Graph(error) => Some(error),
 
-            Self::UnknownCompilationUnit { .. }
-            | Self::CountOverflow { .. } => None,
+            Self::UnknownCompilationUnit { .. } | Self::CountOverflow { .. } => None,
         }
     }
 }
@@ -346,64 +321,48 @@ impl DependencyAnalysis {
     ///
     /// Returns the canonical graph validation error or a statistics
     /// representation error.
-    pub fn analyze(
-        context: &DependencyContext,
-    ) -> DependencyAnalysisResult<Self> {
+    pub fn analyze(context: &DependencyContext) -> DependencyAnalysisResult<Self> {
         context.validate()?;
 
-        let compilation_order =
-            context.dependency_first_order()?;
+        let compilation_order = context.dependency_first_order()?;
 
-        let mut statistics =
-            DependencyAnalysisStatistics {
-                compilation_units: context.unit_count(),
-                relationships: context.edge_count(),
-                ..DependencyAnalysisStatistics::default()
-            };
+        let mut statistics = DependencyAnalysisStatistics {
+            compilation_units: context.unit_count(),
+            relationships: context.edge_count(),
+            ..DependencyAnalysisStatistics::default()
+        };
 
         for edge in context.edges() {
             if edge.requires_ordering() {
-                statistics.ordering_relationships =
-                    statistics
-                        .ordering_relationships
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::CountOverflow {
-                                counter: "ordering_relationships",
-                            },
-                        )?;
+                statistics.ordering_relationships = statistics
+                    .ordering_relationships
+                    .checked_add(1)
+                    .ok_or(DependencyAnalysisError::CountOverflow {
+                        counter: "ordering_relationships",
+                    })?;
             } else {
-                statistics.non_ordering_relationships =
-                    statistics
-                        .non_ordering_relationships
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::CountOverflow {
-                                counter: "non_ordering_relationships",
-                            },
-                        )?;
+                statistics.non_ordering_relationships = statistics
+                    .non_ordering_relationships
+                    .checked_add(1)
+                    .ok_or(DependencyAnalysisError::CountOverflow {
+                        counter: "non_ordering_relationships",
+                    })?;
             }
         }
 
         for unit in context.units() {
-            let dependencies = context
-                .dependencies_of(unit.id())
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
-                        unit: unit.id().clone(),
-                    }
-                })?;
+            let dependencies = context.dependencies_of(unit.id()).ok_or_else(|| {
+                DependencyAnalysisError::UnknownCompilationUnit {
+                    unit: unit.id().clone(),
+                }
+            })?;
 
             if dependencies.is_empty() {
-                statistics.independent_units =
-                    statistics
-                        .independent_units
-                        .checked_add(1)
-                        .ok_or(
-                            DependencyAnalysisError::CountOverflow {
-                                counter: "independent_units",
-                            },
-                        )?;
+                statistics.independent_units = statistics.independent_units.checked_add(1).ok_or(
+                    DependencyAnalysisError::CountOverflow {
+                        counter: "independent_units",
+                    },
+                )?;
             }
         }
 
@@ -430,17 +389,13 @@ impl DependencyAnalysis {
     ///
     /// Non-ordering relationships do not determine this ordering.
     #[must_use]
-    pub fn compilation_order(
-        &self,
-    ) -> &[CompilationUnitId] {
+    pub fn compilation_order(&self) -> &[CompilationUnitId] {
         &self.compilation_order
     }
 
     /// Return dependency analysis statistics.
     #[must_use]
-    pub const fn statistics(
-        &self,
-    ) -> &DependencyAnalysisStatistics {
+    pub const fn statistics(&self) -> &DependencyAnalysisStatistics {
         &self.statistics
     }
 
@@ -464,10 +419,7 @@ impl DependencyAnalysis {
 
     /// Return whether a compilation unit exists.
     #[must_use]
-    pub fn contains_unit(
-        &self,
-        unit: &CompilationUnitId,
-    ) -> bool {
+    pub fn contains_unit(&self, unit: &CompilationUnitId) -> bool {
         self.context.contains_unit(unit)
     }
 
@@ -486,11 +438,7 @@ impl DependencyAnalysis {
     ) -> DependencyAnalysisResult<Vec<CompilationUnitId>> {
         self.context
             .dependencies_of(unit)
-            .ok_or_else(|| {
-                DependencyAnalysisError::UnknownCompilationUnit {
-                    unit: unit.clone(),
-                }
-            })
+            .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit { unit: unit.clone() })
     }
 
     /// Return direct dependents of a unit.
@@ -502,11 +450,7 @@ impl DependencyAnalysis {
     ) -> DependencyAnalysisResult<Vec<CompilationUnitId>> {
         self.context
             .dependents_of(unit)
-            .ok_or_else(|| {
-                DependencyAnalysisError::UnknownCompilationUnit {
-                    unit: unit.clone(),
-                }
-            })
+            .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit { unit: unit.clone() })
     }
 
     /// Return direct compilation-order dependencies.
@@ -518,11 +462,7 @@ impl DependencyAnalysis {
     ) -> DependencyAnalysisResult<Vec<CompilationUnitId>> {
         self.context
             .ordering_dependencies_of(unit)
-            .ok_or_else(|| {
-                DependencyAnalysisError::UnknownCompilationUnit {
-                    unit: unit.clone(),
-                }
-            })
+            .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit { unit: unit.clone() })
     }
 
     /// Return direct compilation-order dependents.
@@ -534,11 +474,7 @@ impl DependencyAnalysis {
     ) -> DependencyAnalysisResult<Vec<CompilationUnitId>> {
         self.context
             .ordering_dependents_of(unit)
-            .ok_or_else(|| {
-                DependencyAnalysisError::UnknownCompilationUnit {
-                    unit: unit.clone(),
-                }
-            })
+            .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit { unit: unit.clone() })
     }
 
     /// Return all typed relationship kinds between two units.
@@ -550,8 +486,7 @@ impl DependencyAnalysis {
         dependent: &CompilationUnitId,
         dependency: &CompilationUnitId,
     ) -> Vec<crate::compiler::context::DependencyKind> {
-        self.context
-            .relationships_between(dependent, dependency)
+        self.context.relationships_between(dependent, dependency)
     }
 
     // ========================================================================
@@ -577,31 +512,26 @@ impl DependencyAnalysis {
         let mut pending = vec![unit.clone()];
 
         while let Some(current) = pending.pop() {
-            let dependencies = self
-                .context
-                .ordering_dependencies_of(&current)
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
+            let dependencies =
+                self.context
+                    .ordering_dependencies_of(&current)
+                    .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit {
                         unit: current.clone(),
-                    }
-                })?;
+                    })?;
 
             for dependency in dependencies {
-                if dependency != *unit
-                    && discovered.insert(dependency.clone())
-                {
+                if dependency != *unit && discovered.insert(dependency.clone()) {
                     pending.push(dependency);
                 }
             }
         }
 
-        Ok(
-            self.compilation_order
-                .iter()
-                .filter(|candidate| discovered.contains(*candidate))
-                .cloned()
-                .collect()
-        )
+        Ok(self
+            .compilation_order
+            .iter()
+            .filter(|candidate| discovered.contains(*candidate))
+            .cloned()
+            .collect())
     }
 
     /// Return every transitive compilation-order dependent.
@@ -624,28 +554,23 @@ impl DependencyAnalysis {
             let dependents = self
                 .context
                 .ordering_dependents_of(&current)
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
-                        unit: current.clone(),
-                    }
+                .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit {
+                    unit: current.clone(),
                 })?;
 
             for dependent in dependents {
-                if dependent != *unit
-                    && discovered.insert(dependent.clone())
-                {
+                if dependent != *unit && discovered.insert(dependent.clone()) {
                     pending.push(dependent);
                 }
             }
         }
 
-        Ok(
-            self.compilation_order
-                .iter()
-                .filter(|candidate| discovered.contains(*candidate))
-                .cloned()
-                .collect()
-        )
+        Ok(self
+            .compilation_order
+            .iter()
+            .filter(|candidate| discovered.contains(*candidate))
+            .cloned()
+            .collect())
     }
 
     /// Return every transitive dependency across all relationship kinds.
@@ -665,19 +590,14 @@ impl DependencyAnalysis {
         let mut pending = vec![unit.clone()];
 
         while let Some(current) = pending.pop() {
-            let dependencies = self
-                .context
-                .dependencies_of(&current)
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
-                        unit: current.clone(),
-                    }
-                })?;
+            let dependencies = self.context.dependencies_of(&current).ok_or_else(|| {
+                DependencyAnalysisError::UnknownCompilationUnit {
+                    unit: current.clone(),
+                }
+            })?;
 
             for dependency in dependencies {
-                if dependency != *unit
-                    && discovered.insert(dependency.clone())
-                {
+                if dependency != *unit && discovered.insert(dependency.clone()) {
                     pending.push(dependency);
                 }
             }
@@ -700,19 +620,14 @@ impl DependencyAnalysis {
         let mut pending = vec![unit.clone()];
 
         while let Some(current) = pending.pop() {
-            let dependents = self
-                .context
-                .dependents_of(&current)
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
-                        unit: current.clone(),
-                    }
-                })?;
+            let dependents = self.context.dependents_of(&current).ok_or_else(|| {
+                DependencyAnalysisError::UnknownCompilationUnit {
+                    unit: current.clone(),
+                }
+            })?;
 
             for dependent in dependents {
-                if dependent != *unit
-                    && discovered.insert(dependent.clone())
-                {
+                if dependent != *unit && discovered.insert(dependent.clone()) {
                     pending.push(dependent);
                 }
             }
@@ -746,14 +661,12 @@ impl DependencyAnalysis {
         let mut pending = vec![dependent.clone()];
 
         while let Some(current) = pending.pop() {
-            let dependencies = self
-                .context
-                .ordering_dependencies_of(&current)
-                .ok_or_else(|| {
-                    DependencyAnalysisError::UnknownCompilationUnit {
+            let dependencies =
+                self.context
+                    .ordering_dependencies_of(&current)
+                    .ok_or_else(|| DependencyAnalysisError::UnknownCompilationUnit {
                         unit: current.clone(),
-                    }
-                })?;
+                    })?;
 
             for candidate in dependencies {
                 if candidate == *dependency {
@@ -783,8 +696,7 @@ impl DependencyAnalysis {
             return Ok(false);
         }
 
-        let dependencies =
-            self.direct_ordering_dependencies(dependent)?;
+        let dependencies = self.direct_ordering_dependencies(dependent)?;
 
         Ok(dependencies.contains(dependency))
     }
@@ -814,16 +726,9 @@ impl DependencyAnalysis {
     }
 
     /// Ensure that a requested compilation unit exists.
-    fn ensure_unit_exists(
-        &self,
-        unit: &CompilationUnitId,
-    ) -> DependencyAnalysisResult<()> {
+    fn ensure_unit_exists(&self, unit: &CompilationUnitId) -> DependencyAnalysisResult<()> {
         if !self.context.contains_unit(unit) {
-            return Err(
-                DependencyAnalysisError::UnknownCompilationUnit {
-                    unit: unit.clone(),
-                },
-            );
+            return Err(DependencyAnalysisError::UnknownCompilationUnit { unit: unit.clone() });
         }
 
         Ok(())
@@ -839,30 +744,23 @@ mod tests {
     use super::*;
 
     use crate::compiler::context::{
-        CompilationUnit,
-        CompilationUnitKind,
-        DependencyContextBuilder,
-        DependencyKind,
+        CompilationUnit, CompilationUnitKind, DependencyContextBuilder, DependencyKind,
     };
 
     fn unit_id(value: &str) -> CompilationUnitId {
-        CompilationUnitId::new(value)
-            .expect("valid test unit identifier")
+        CompilationUnitId::new(value).expect("valid test unit identifier")
     }
 
     fn compilation_unit(value: &str) -> CompilationUnit {
         CompilationUnit::new(
             unit_id(value),
-            CompilationUnitKind::new("source")
-                .expect("valid test unit kind"),
+            CompilationUnitKind::new("source").expect("valid test unit kind"),
             value,
         )
         .expect("valid compilation unit")
     }
 
-    fn builder_with_units(
-        identifiers: &[&str],
-    ) -> DependencyContextBuilder {
+    fn builder_with_units(identifiers: &[&str]) -> DependencyContextBuilder {
         let mut builder = DependencyContextBuilder::new();
 
         for identifier in identifiers {
@@ -881,29 +779,19 @@ mod tests {
         kind: DependencyKind,
     ) {
         builder
-            .add_dependency(
-                unit_id(dependent),
-                unit_id(dependency),
-                kind,
-            )
+            .add_dependency(unit_id(dependent), unit_id(dependency), kind)
             .expect("valid test relationship");
     }
 
-    fn analyze(
-        builder: DependencyContextBuilder,
-    ) -> DependencyAnalysis {
-        let context = builder
-            .build()
-            .expect("valid test dependency context");
+    fn analyze(builder: DependencyContextBuilder) -> DependencyAnalysis {
+        let context = builder.build().expect("valid test dependency context");
 
-        DependencyAnalysis::analyze(&context)
-            .expect("valid dependency analysis")
+        DependencyAnalysis::analyze(&context).expect("valid dependency analysis")
     }
 
     #[test]
     fn empty_context_is_valid() {
-        let analysis =
-            analyze(DependencyContextBuilder::new());
+        let analysis = analyze(DependencyContextBuilder::new());
 
         assert!(analysis.is_empty());
         assert_eq!(analysis.unit_count(), 0);
@@ -912,8 +800,7 @@ mod tests {
 
     #[test]
     fn independent_units_are_deterministically_ordered() {
-        let analysis =
-            analyze(builder_with_units(&["z", "a", "m"]));
+        let analysis = analyze(builder_with_units(&["z", "a", "m"]));
 
         assert_eq!(
             analysis.compilation_order(),
@@ -923,11 +810,7 @@ mod tests {
 
     #[test]
     fn dependencies_precede_dependents() {
-        let mut builder = builder_with_units(&[
-            "application",
-            "library",
-            "foundation",
-        ]);
+        let mut builder = builder_with_units(&["application", "library", "foundation"]);
 
         add_dependency(
             &mut builder,
@@ -957,8 +840,7 @@ mod tests {
 
     #[test]
     fn direct_dependencies_are_available() {
-        let mut builder =
-            builder_with_units(&["application", "library"]);
+        let mut builder = builder_with_units(&["application", "library"]);
 
         add_dependency(
             &mut builder,
@@ -970,7 +852,8 @@ mod tests {
         let analysis = analyze(builder);
 
         assert_eq!(
-            analysis.direct_dependencies(&unit_id("application"))
+            analysis
+                .direct_dependencies(&unit_id("application"))
                 .expect("known unit"),
             vec![unit_id("library")]
         );
@@ -978,25 +861,19 @@ mod tests {
 
     #[test]
     fn transitive_dependencies_are_available() {
-        let mut builder =
-            builder_with_units(&["a", "b", "c", "d"]);
+        let mut builder = builder_with_units(&["a", "b", "c", "d"]);
 
-        add_dependency(
-            &mut builder, "a", "b", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "a", "b", DependencyKind::ModuleImport);
 
-        add_dependency(
-            &mut builder, "b", "c", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "b", "c", DependencyKind::ModuleImport);
 
-        add_dependency(
-            &mut builder, "c", "d", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "c", "d", DependencyKind::ModuleImport);
 
         let analysis = analyze(builder);
 
         assert_eq!(
-            analysis.transitive_dependencies(&unit_id("a"))
+            analysis
+                .transitive_dependencies(&unit_id("a"))
                 .expect("known unit"),
             vec![unit_id("d"), unit_id("c"), unit_id("b")]
         );
@@ -1004,21 +881,17 @@ mod tests {
 
     #[test]
     fn transitive_dependents_are_available() {
-        let mut builder =
-            builder_with_units(&["a", "b", "c"]);
+        let mut builder = builder_with_units(&["a", "b", "c"]);
 
-        add_dependency(
-            &mut builder, "b", "a", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "b", "a", DependencyKind::ModuleImport);
 
-        add_dependency(
-            &mut builder, "c", "b", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "c", "b", DependencyKind::ModuleImport);
 
         let analysis = analyze(builder);
 
         assert_eq!(
-            analysis.transitive_dependents(&unit_id("a"))
+            analysis
+                .transitive_dependents(&unit_id("a"))
                 .expect("known unit"),
             vec![unit_id("b"), unit_id("c")]
         );
@@ -1026,28 +899,22 @@ mod tests {
 
     #[test]
     fn non_ordering_relationships_do_not_impose_compile_order() {
-        let mut builder =
-            builder_with_units(&["a", "b"]);
+        let mut builder = builder_with_units(&["a", "b"]);
 
-        add_dependency(
-            &mut builder, "a", "b", DependencyKind::Feedback,
-        );
+        add_dependency(&mut builder, "a", "b", DependencyKind::Feedback);
 
         let analysis = analyze(builder);
 
-        assert!(
-            analysis.transitive_dependencies(&unit_id("a"))
-                .expect("known unit")
-                .is_empty()
-        );
+        assert!(analysis
+            .transitive_dependencies(&unit_id("a"))
+            .expect("known unit")
+            .is_empty());
+
+        assert_eq!(analysis.statistics().non_ordering_relationships, 1);
 
         assert_eq!(
-            analysis.statistics().non_ordering_relationships,
-            1
-        );
-
-        assert_eq!(
-            analysis.all_transitive_dependencies(&unit_id("a"))
+            analysis
+                .all_transitive_dependencies(&unit_id("a"))
                 .expect("known unit"),
             vec![unit_id("b")]
         );
@@ -1055,8 +922,7 @@ mod tests {
 
     #[test]
     fn hybrid_feedback_cycles_do_not_create_compile_cycles() {
-        let mut builder =
-            builder_with_units(&["classical", "quantum"]);
+        let mut builder = builder_with_units(&["classical", "quantum"]);
 
         add_dependency(
             &mut builder,
@@ -1076,32 +942,18 @@ mod tests {
 
         assert_eq!(analysis.unit_count(), 2);
         assert_eq!(analysis.relationship_count(), 2);
-        assert_eq!(
-            analysis.statistics().ordering_relationships,
-            0
-        );
+        assert_eq!(analysis.statistics().ordering_relationships, 0);
 
         assert_eq!(analysis.compilation_order().len(), 2);
     }
 
     #[test]
     fn statistics_distinguish_relationship_types() {
-        let mut builder =
-            builder_with_units(&["a", "b", "c"]);
+        let mut builder = builder_with_units(&["a", "b", "c"]);
 
-        add_dependency(
-            &mut builder,
-            "a",
-            "b",
-            DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "a", "b", DependencyKind::ModuleImport);
 
-        add_dependency(
-            &mut builder,
-            "a",
-            "c",
-            DependencyKind::DataFlow,
-        );
+        add_dependency(&mut builder, "a", "c", DependencyKind::DataFlow);
 
         let analysis = analyze(builder);
 
@@ -1119,29 +971,21 @@ mod tests {
 
     #[test]
     fn transitive_dependencies_exclude_the_starting_unit() {
-        let mut builder =
-            builder_with_units(&["a", "b"]);
+        let mut builder = builder_with_units(&["a", "b"]);
 
-        add_dependency(
-            &mut builder,
-            "a",
-            "b",
-            DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "a", "b", DependencyKind::ModuleImport);
 
         let analysis = analyze(builder);
 
-        assert!(
-            !analysis.transitive_dependencies(&unit_id("a"))
-                .expect("known unit")
-                .contains(&unit_id("a"))
-        );
+        assert!(!analysis
+            .transitive_dependencies(&unit_id("a"))
+            .expect("known unit")
+            .contains(&unit_id("a")));
     }
 
     #[test]
     fn unknown_units_are_rejected() {
-        let analysis =
-            analyze(builder_with_units(&["a"]));
+        let analysis = analyze(builder_with_units(&["a"]));
 
         assert!(matches!(
             analysis.transitive_dependencies(&unit_id("missing")),
@@ -1151,39 +995,30 @@ mod tests {
 
     #[test]
     fn direct_and_transitive_reachability_are_correct() {
-        let mut builder =
-            builder_with_units(&["a", "b", "c"]);
+        let mut builder = builder_with_units(&["a", "b", "c"]);
 
-        add_dependency(
-            &mut builder, "a", "b", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "a", "b", DependencyKind::ModuleImport);
 
-        add_dependency(
-            &mut builder, "b", "c", DependencyKind::ModuleImport,
-        );
+        add_dependency(&mut builder, "b", "c", DependencyKind::ModuleImport);
 
         let analysis = analyze(builder);
 
-        assert!(
-            analysis.directly_depends_on(&unit_id("a"), &unit_id("b"))
-                .expect("known units")
-        );
+        assert!(analysis
+            .directly_depends_on(&unit_id("a"), &unit_id("b"))
+            .expect("known units"));
 
-        assert!(
-            analysis.depends_on(&unit_id("a"), &unit_id("c"))
-                .expect("known units")
-        );
+        assert!(analysis
+            .depends_on(&unit_id("a"), &unit_id("c"))
+            .expect("known units"));
 
-        assert!(
-            !analysis.depends_on(&unit_id("c"), &unit_id("a"))
-                .expect("known units")
-        );
+        assert!(!analysis
+            .depends_on(&unit_id("c"), &unit_id("a"))
+            .expect("known units"));
     }
 
     #[test]
     fn non_ordering_relationships_are_queryable() {
-        let mut builder =
-            builder_with_units(&["classical", "quantum"]);
+        let mut builder = builder_with_units(&["classical", "quantum"]);
 
         add_dependency(
             &mut builder,
@@ -1194,25 +1029,16 @@ mod tests {
 
         let analysis = analyze(builder);
 
-        assert!(
-            analysis.has_relationship(
-                &unit_id("classical"),
-                &unit_id("quantum")
-            )
-        );
+        assert!(analysis.has_relationship(&unit_id("classical"), &unit_id("quantum")));
 
-        assert!(
-            !analysis.directly_depends_on(
-                &unit_id("classical"),
-                &unit_id("quantum")
-            ).expect("known units")
-        );
+        assert!(!analysis
+            .directly_depends_on(&unit_id("classical"), &unit_id("quantum"))
+            .expect("known units"));
     }
 
     #[test]
     fn repeated_queries_are_deterministic() {
-        let mut builder =
-            builder_with_units(&["application", "a", "b", "c"]);
+        let mut builder = builder_with_units(&["application", "a", "b", "c"]);
 
         for dependency in ["c", "a", "b"] {
             add_dependency(
@@ -1238,26 +1064,18 @@ mod tests {
 
     #[test]
     fn cloned_analysis_shares_the_same_logical_context() {
-        let analysis =
-            analyze(builder_with_units(&["a", "b"]));
+        let analysis = analyze(builder_with_units(&["a", "b"]));
 
         let cloned = analysis.clone();
 
-        assert_eq!(
-            analysis.compilation_order(),
-            cloned.compilation_order()
-        );
+        assert_eq!(analysis.compilation_order(), cloned.compilation_order());
 
-        assert_eq!(
-            analysis.statistics(),
-            cloned.statistics()
-        );
+        assert_eq!(analysis.statistics(), cloned.statistics());
     }
 
     #[test]
     fn analysis_validation_succeeds_for_valid_context() {
-        let analysis =
-            analyze(builder_with_units(&["a", "b"]));
+        let analysis = analyze(builder_with_units(&["a", "b"]));
 
         assert!(analysis.validate().is_ok());
     }

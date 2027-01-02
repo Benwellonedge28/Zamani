@@ -380,6 +380,12 @@
 * ============================================================================
   */
 
+parser grammar XmlDialect;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 options {
 tokenVocab=XMLLexer;
 }

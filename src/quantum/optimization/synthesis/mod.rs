@@ -90,7 +90,7 @@
 //!
 //! No synthesis child module is permitted to define another:
 //!
-//! - QuantumCircuit;
+//! - GateCircuit;
 //! - QuantumOperation;
 //! - QuantumGate;
 //! - Qubit;
@@ -543,10 +543,10 @@
 //! - arbitrary-gate-set synthesis.
 //!
 //! The implementation remains Zamani-owned and uses Zamani's canonical IR.
-//!
-//! -----------------------------------------------------------------------------
-//! Module declarations
-//! -----------------------------------------------------------------------------
+
+// -----------------------------------------------------------------------------
+// Module declarations
+// -----------------------------------------------------------------------------
 //
 // These declarations are deliberately kept together and explicit. They are
 // the only namespace-composition responsibility of this file.
@@ -555,11 +555,11 @@
 // limits, validation and tests.
 //
 // Adding a future synthesis domain is therefore additive:
-////
-//!     pub mod new_domain;
+//
+//     pub mod new_domain;
 //
 // No existing child module needs to be edited merely because another synthesis
-//! domain is introduced.
+// domain is introduced.
 
 #![deny(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -608,6 +608,9 @@ pub mod unitary;
 /// Potentially exponential algorithms in this module must expose explicit
 /// resource controls and failure modes.
 pub mod isometry;
+
+/// Backend-independent decomposition infrastructure for Zamani's canonical Quantum IR.
+pub mod decomposition;
 
 /// Stable synthesis-domain classification.
 ///
@@ -681,6 +684,10 @@ impl SynthesisDomain {
 /// capabilities. Concrete target capabilities belong to
 /// `optimization::targets`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SynthesisCapabilities {
     /// Whether single-qubit synthesis is available.
     pub single_qubit: bool,
@@ -811,12 +818,7 @@ pub const fn supports(domain: SynthesisDomain) -> bool {
 /// from creating public-name collisions as the subsystem grows.
 pub mod prelude {
     pub use super::{
-        domains,
-        info,
-        supports,
-        SynthesisCapabilities,
-        SynthesisDomain,
-        SynthesisInfo,
+        domains, info, supports, SynthesisCapabilities, SynthesisDomain, SynthesisInfo,
         SYNTHESIS_API_VERSION,
     };
 
@@ -837,6 +839,10 @@ mod tests {
     use super::*;
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn api_version_is_stable_and_nonzero() {
         assert!(SYNTHESIS_API_VERSION > 0);
         assert_eq!(info().api_version, SYNTHESIS_API_VERSION);

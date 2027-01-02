@@ -89,12 +89,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 
 use crate::zuir::ids::OperationId;
-use crate::zuir::ir::effects::{
-    EffectCompleteness,
-    EffectError,
-    EffectSet,
-    EffectSummary,
-};
+use crate::zuir::ir::effects::{EffectCompleteness, EffectError, EffectSet, EffectSummary};
 use crate::zuir::ir::operation::ZuirOperation;
 
 /// Result type for effect analysis.
@@ -105,9 +100,7 @@ pub type EffectAnalysisResult<T> = Result<T, EffectAnalysisError>;
 #[non_exhaustive]
 pub enum EffectAnalysisError {
     /// An operation identity occurs more than once in the supplied scope.
-    DuplicateOperation {
-        operation: OperationId,
-    },
+    DuplicateOperation { operation: OperationId },
 
     /// An operation contains an invalid effect declaration.
     InvalidOperationEffects {
@@ -116,17 +109,13 @@ pub enum EffectAnalysisError {
     },
 
     /// The declared effect contract contains an invalid effect name.
-    InvalidDeclaredEffects {
-        source: EffectError,
-    },
+    InvalidDeclaredEffects { source: EffectError },
 
     /// An observed effect is absent from the declared upper bound.
     ///
     /// This establishes a contract violation only when the supplied
     /// declaration is authoritative for the operation scope being checked.
-    UndeclaredEffect {
-        effect: String,
-    },
+    UndeclaredEffect { effect: String },
 }
 
 impl fmt::Display for EffectAnalysisError {
@@ -149,10 +138,7 @@ impl fmt::Display for EffectAnalysisError {
             }
 
             Self::InvalidDeclaredEffects { source } => {
-                write!(
-                    f,
-                    "declared effect contract is invalid: {source}"
-                )
+                write!(f, "declared effect contract is invalid: {source}")
             }
 
             Self::UndeclaredEffect { effect } => {
@@ -172,8 +158,7 @@ impl Error for EffectAnalysisError {
             Self::InvalidOperationEffects { source, .. }
             | Self::InvalidDeclaredEffects { source } => Some(source),
 
-            Self::DuplicateOperation { .. }
-            | Self::UndeclaredEffect { .. } => None,
+            Self::DuplicateOperation { .. } | Self::UndeclaredEffect { .. } => None,
         }
     }
 }
@@ -221,12 +206,12 @@ impl EffectAnalysis {
         for operation in operations {
             let operation_id = operation.id();
 
-            let effects = EffectSet::from_operation(operation).map_err(
-                |source| EffectAnalysisError::InvalidOperationEffects {
+            let effects = EffectSet::from_operation(operation).map_err(|source| {
+                EffectAnalysisError::InvalidOperationEffects {
                     operation: operation_id,
                     source,
-                },
-            )?;
+                }
+            })?;
 
             if per_operation.contains_key(&operation_id) {
                 return Err(EffectAnalysisError::DuplicateOperation {
@@ -238,19 +223,13 @@ impl EffectAnalysis {
 
             per_operation.insert(
                 operation_id,
-                EffectSummary::new(
-                    effects,
-                    EffectCompleteness::Partial,
-                ),
+                EffectSummary::new(effects, EffectCompleteness::Partial),
             );
         }
 
         Ok(Self {
             per_operation,
-            aggregate: EffectSummary::new(
-                aggregate,
-                EffectCompleteness::Partial,
-            ),
+            aggregate: EffectSummary::new(aggregate, EffectCompleteness::Partial),
         })
     }
 
@@ -271,17 +250,12 @@ impl EffectAnalysis {
 
     /// Look up an operation's effect summary.
     #[must_use]
-    pub fn summary_for(
-        &self,
-        operation: OperationId,
-    ) -> Option<&EffectSummary> {
+    pub fn summary_for(&self, operation: OperationId) -> Option<&EffectSummary> {
         self.per_operation.get(&operation)
     }
 
     /// Iterate over per-operation summaries in deterministic ID order.
-    pub fn per_operation(
-        &self,
-    ) -> impl Iterator<Item = (OperationId, &EffectSummary)> {
+    pub fn per_operation(&self) -> impl Iterator<Item = (OperationId, &EffectSummary)> {
         self.per_operation
             .iter()
             .map(|(id, summary)| (*id, summary))
@@ -306,15 +280,10 @@ impl EffectAnalysis {
     ///
     /// Returns an error if the declared set is malformed or if an observed
     /// effect is absent from the declared upper bound.
-    pub fn check_declared_upper_bound(
-        &self,
-        declared: &EffectSet,
-    ) -> EffectAnalysisResult<()> {
+    pub fn check_declared_upper_bound(&self, declared: &EffectSet) -> EffectAnalysisResult<()> {
         declared
             .validate()
-            .map_err(|source| {
-                EffectAnalysisError::InvalidDeclaredEffects { source }
-            })?;
+            .map_err(|source| EffectAnalysisError::InvalidDeclaredEffects { source })?;
 
         for effect in self.aggregate.effects().iter() {
             if !declared.contains(effect) {
@@ -334,9 +303,11 @@ impl EffectAnalysis {
 ///
 /// The result is Partial by design. It must not be used as proof of purity
 /// or as a complete function-level effect summary without further analysis.
-pub fn analyze_effects<'a, I>(
-    operations: I,
-) -> EffectAnalysisResult<EffectSummary>
+///
+/// # Errors
+///
+/// Returns an [`EffectAnalysisError`] when `analyze` fails.
+pub fn analyze_effects<'a, I>(operations: I) -> EffectAnalysisResult<EffectSummary>
 where
     I: IntoIterator<Item = &'a ZuirOperation>,
 {
@@ -349,10 +320,8 @@ mod tests {
 
     #[test]
     fn empty_scope_is_not_proven_pure() {
-        let analysis = EffectAnalysis::analyze(
-            std::iter::empty::<&ZuirOperation>(),
-        )
-        .expect("an empty operation scope should be analyzable");
+        let analysis = EffectAnalysis::analyze(std::iter::empty::<&ZuirOperation>())
+            .expect("an empty operation scope should be analyzable");
 
         assert!(analysis.is_empty());
         assert_eq!(analysis.operation_count(), 0);
@@ -375,32 +344,24 @@ mod tests {
 
     #[test]
     fn empty_scope_satisfies_empty_declared_upper_bound() {
-        let analysis = EffectAnalysis::analyze(
-            std::iter::empty::<&ZuirOperation>(),
-        )
-        .expect("an empty operation scope should be analyzable");
+        let analysis = EffectAnalysis::analyze(std::iter::empty::<&ZuirOperation>())
+            .expect("an empty operation scope should be analyzable");
 
         let declared = EffectSet::new();
 
-        assert!(
-            analysis.check_declared_upper_bound(&declared).is_ok()
-        );
+        assert!(analysis.check_declared_upper_bound(&declared).is_ok());
     }
 
     #[test]
     fn empty_scope_satisfies_nonempty_declared_upper_bound() {
         // An upper bound may permit effects that the supplied scope
         // does not declare. This is not a purity proof.
-        let analysis = EffectAnalysis::analyze(
-            std::iter::empty::<&ZuirOperation>(),
-        )
-        .expect("an empty operation scope should be analyzable");
+        let analysis = EffectAnalysis::analyze(std::iter::empty::<&ZuirOperation>())
+            .expect("an empty operation scope should be analyzable");
 
         let declared = EffectSet::new();
 
-        assert!(
-            analysis.check_declared_upper_bound(&declared).is_ok()
-        );
+        assert!(analysis.check_declared_upper_bound(&declared).is_ok());
 
         assert_eq!(
             analysis.aggregate().completeness(),
@@ -410,19 +371,14 @@ mod tests {
 
     #[test]
     fn aggregate_is_deterministic_and_explicitly_partial() {
-        let analysis = EffectAnalysis::analyze(
-            std::iter::empty::<&ZuirOperation>(),
-        )
-        .expect("an empty operation scope should be analyzable");
+        let analysis = EffectAnalysis::analyze(std::iter::empty::<&ZuirOperation>())
+            .expect("an empty operation scope should be analyzable");
 
         assert_eq!(
             analysis.aggregate().completeness(),
             EffectCompleteness::Partial,
         );
 
-        assert_eq!(
-            analysis.per_operation().count(),
-            analysis.operation_count(),
-        );
+        assert_eq!(analysis.per_operation().count(), analysis.operation_count(),);
     }
 }

@@ -591,7 +591,7 @@ tableTypeParameter
 
 tableTypeParameterBound
     : ':'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -608,7 +608,7 @@ tableTypeParameterBound
 
 tableSourceType
     : ':'
-      typeExpr
+      typeExpression
     ;
 
 
@@ -718,7 +718,7 @@ tableColumnDeclaration
       visibilityModifier?
       IDENTIFIER
       ':'
-      typeExpr
+      typeExpression
       tableColumnModifier*
       tableDefaultClause?
       tableGeneratedClause?

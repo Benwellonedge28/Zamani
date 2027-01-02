@@ -107,11 +107,9 @@
 //! The module intentionally communicates through stable IDs and plain data
 //! contracts rather than depending on downstream implementations.
 
-use std::cmp::Ordering;
-
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
-use super::parameter::NoiseParameterId;
+use crate::quantum::zqn::core::ids::NoiseParameterId;
 
 use crate::quantum::zqn::core::errors::{ZqnError, ZqnResult};
 use crate::quantum::zqn::core::ids::CalibrationId;
@@ -144,14 +142,15 @@ pub enum DriftScope {
     ///
     /// `namespace` and `key` are opaque identifiers owned by the integration
     /// layer. This allows future resource types without changing this module.
-    Named {
-        namespace: String,
-        key: String,
-    },
+    Named { namespace: String, key: String },
 }
 
 impl DriftScope {
     /// Creates a named scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_non_empty` fails.
     pub fn named(namespace: String, key: String) -> ZqnResult<Self> {
         validate_non_empty("drift scope namespace", &namespace)?;
         validate_non_empty("drift scope key", &key)?;
@@ -162,7 +161,8 @@ impl DriftScope {
     /// Returns the number of explicitly enumerated quantum resources.
     ///
     /// Returns `None` for device-wide and opaque named scopes.
-    pub fn arity(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn arity(&self) -> Option<usize> {
         match self {
             Self::DeviceWide | Self::Named { .. } => None,
             Self::LogicalQubits(resources) => Some(resources.len()),
@@ -171,21 +171,28 @@ impl DriftScope {
     }
 
     /// Returns whether this scope exactly matches another scope.
+    #[must_use]
     pub fn matches(&self, other: &Self) -> bool {
         self == other
     }
 
     /// Validates the scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_non_empty_resources`, `validate_resource_count` or `validate_non_empty` fails.
     pub fn validate(&self, limits: &DriftLimits) -> ZqnResult<()> {
         match self {
             Self::DeviceWide => Ok(()),
 
             Self::LogicalQubits(resources) => {
+                validate_non_empty_resources(resources.len())?;
                 validate_resource_count(resources.len(), limits)?;
                 validate_unique_resources(resources)
             }
 
             Self::PhysicalQubits(resources) => {
+                validate_non_empty_resources(resources.len())?;
                 validate_resource_count(resources.len(), limits)?;
                 validate_unique_resources(resources)
             }
@@ -210,23 +217,36 @@ pub struct DriftParameter {
 
 impl DriftParameter {
     /// Creates a drift parameter reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_non_empty` fails.
     pub fn new(parameter_id: NoiseParameterId, role: String) -> ZqnResult<Self> {
         validate_non_empty("drift parameter role", &role)?;
 
-        Ok(Self {
-            parameter_id,
-            role,
-        })
+        Ok(Self { parameter_id, role })
     }
 
     /// Returns the referenced calibration parameter.
-    pub fn parameter_id(&self) -> &NoiseParameterId {
+    #[must_use]
+    pub const fn parameter_id(&self) -> &NoiseParameterId {
         &self.parameter_id
     }
 
     /// Returns the semantic role of the parameter.
+    #[must_use]
     pub fn role(&self) -> &str {
         &self.role
+    }
+
+    /// Re-checks the constructor invariant (a non-empty role), for values
+    /// that arrived through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub fn validate(&self) -> ZqnResult<()> {
+        validate_non_empty("drift parameter role", &self.role)
     }
 }
 
@@ -245,6 +265,10 @@ pub struct DriftValidity {
 
 impl DriftValidity {
     /// Creates a validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(start: Option<DriftTime>, end: Option<DriftTime>) -> ZqnResult<Self> {
         if let (Some(start), Some(end)) = (start, end) {
             if start >= end {
@@ -257,7 +281,18 @@ impl DriftValidity {
         Ok(Self { start, end })
     }
 
+    /// Re-checks the constructor invariant (`start < end` when both are
+    /// bounded), for values that arrived through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    pub fn validate(&self) -> ZqnResult<()> {
+        Self::new(self.start, self.end).map(|_| ())
+    }
+
     /// Returns an unbounded validity interval.
+    #[must_use]
     pub const fn unbounded() -> Self {
         Self {
             start: None,
@@ -266,17 +301,20 @@ impl DriftValidity {
     }
 
     /// Returns the inclusive lower bound.
+    #[must_use]
     pub const fn start(&self) -> Option<DriftTime> {
         self.start
     }
 
     /// Returns the exclusive upper bound.
+    #[must_use]
     pub const fn end(&self) -> Option<DriftTime> {
         self.end
     }
 
     /// Tests whether the timestamp belongs to the interval.
-    pub fn contains(&self, timestamp: DriftTime) -> bool {
+    #[must_use]
+    pub const fn contains(&self, timestamp: DriftTime) -> bool {
         if let Some(start) = self.start {
             if timestamp < start {
                 return false;
@@ -372,17 +410,13 @@ pub enum DriftModel {
     ///
     /// The first point must be the earliest point and timestamps must be
     /// strictly increasing.
-    PiecewiseLinear {
-        points: Vec<DriftPoint>,
-    },
+    PiecewiseLinear { points: Vec<DriftPoint> },
 
     /// A user-supplied sampled drift trace.
     ///
     /// No interpolation is performed by this variant. Evaluation returns the
     /// exact sample at the requested timestamp only.
-    Sampled {
-        points: Vec<DriftPoint>,
-    },
+    Sampled { points: Vec<DriftPoint> },
 }
 
 /// A timestamp/value pair used by sampled and piecewise-linear models.
@@ -394,6 +428,10 @@ pub struct DriftPoint {
 
 impl DriftPoint {
     /// Creates a point.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_finite` fails.
     pub fn new(timestamp: DriftTime, value: f64) -> ZqnResult<Self> {
         validate_finite("drift point value", value)?;
 
@@ -401,11 +439,13 @@ impl DriftPoint {
     }
 
     /// Returns the timestamp.
+    #[must_use]
     pub const fn timestamp(&self) -> DriftTime {
         self.timestamp
     }
 
     /// Returns the value.
+    #[must_use]
     pub const fn value(&self) -> f64 {
         self.value
     }
@@ -439,6 +479,10 @@ pub enum DriftAccuracy {
 
 impl DriftAccuracy {
     /// Validates the accuracy declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_finite` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         match self {
             Self::Exact => Ok(()),
@@ -477,6 +521,10 @@ pub struct DriftValidationPolicy {
 
 impl DriftValidationPolicy {
     /// Creates a validation policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_finite` fails.
     pub fn new(
         absolute_tolerance: f64,
         require_strict_point_order: bool,
@@ -518,6 +566,7 @@ impl DriftLimits {
     ///
     /// "Unlimited" means ZQN does not impose a capacity limit. Physical
     /// memory, execution environment, and caller policy still apply.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_resources: None,
@@ -546,6 +595,14 @@ impl CalibrationDrift {
     ///
     /// Validation is explicit and uses caller-provided limits and numerical
     /// policy. No hidden capacity or numerical assumptions are introduced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         parameter: DriftParameter,
         scope: DriftScope,
@@ -575,57 +632,72 @@ impl CalibrationDrift {
     }
 
     /// Associates a calibration identity with this drift definition.
-    pub fn with_calibration_id(mut self, calibration_id: CalibrationId) -> Self {
+    #[must_use]
+    pub const fn with_calibration_id(mut self, calibration_id: CalibrationId) -> Self {
         self.calibration_id = Some(calibration_id);
         self
     }
 
     /// Returns the calibration identity if assigned.
-    pub fn calibration_id(&self) -> Option<&CalibrationId> {
+    #[must_use]
+    pub const fn calibration_id(&self) -> Option<&CalibrationId> {
         self.calibration_id.as_ref()
     }
 
     /// Returns the referenced parameter.
-    pub fn parameter(&self) -> &DriftParameter {
+    #[must_use]
+    pub const fn parameter(&self) -> &DriftParameter {
         &self.parameter
     }
 
     /// Returns the resource scope.
-    pub fn scope(&self) -> &DriftScope {
+    #[must_use]
+    pub const fn scope(&self) -> &DriftScope {
         &self.scope
     }
 
     /// Returns the reference timestamp.
+    #[must_use]
     pub const fn reference_time(&self) -> DriftTime {
         self.reference_time
     }
 
     /// Returns the drift model.
-    pub fn model(&self) -> &DriftModel {
+    #[must_use]
+    pub const fn model(&self) -> &DriftModel {
         &self.model
     }
 
     /// Returns the validity interval.
+    #[must_use]
     pub const fn validity(&self) -> DriftValidity {
         self.validity
     }
 
     /// Returns the extrapolation policy.
+    #[must_use]
     pub const fn extrapolation_policy(&self) -> ExtrapolationPolicy {
         self.extrapolation
     }
 
     /// Returns the declared accuracy.
+    #[must_use]
     pub const fn accuracy(&self) -> DriftAccuracy {
         self.accuracy
     }
 
     /// Returns the revision.
+    #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
     }
 
     /// Returns whether this drift definition is valid at a timestamp.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_valid_at(&self, timestamp: DriftTime) -> bool {
         self.validity.contains(timestamp)
     }
@@ -635,6 +707,10 @@ impl CalibrationDrift {
     /// The returned value is the value predicted by the drift model itself.
     /// Combining this result with a concrete calibrated parameter is the
     /// responsibility of the calibration layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `evaluate_model` or `validate_finite` fails.
     pub fn evaluate(
         &self,
         timestamp: DriftTime,
@@ -667,11 +743,11 @@ impl CalibrationDrift {
     }
 
     /// Validates the complete drift definition.
-    pub fn validate(
-        &self,
-        limits: &DriftLimits,
-        policy: &DriftValidationPolicy,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_model` fails.
+    pub fn validate(&self, limits: &DriftLimits, policy: &DriftValidationPolicy) -> ZqnResult<()> {
         self.parameter.validate()?;
         self.scope.validate(limits)?;
         self.validity.validate()?;
@@ -694,21 +770,25 @@ pub struct DriftEvaluation {
 
 impl DriftEvaluation {
     /// Returns the evaluation timestamp.
+    #[must_use]
     pub const fn timestamp(&self) -> DriftTime {
         self.timestamp
     }
 
     /// Returns the predicted value.
+    #[must_use]
     pub const fn value(&self) -> f64 {
         self.value
     }
 
     /// Returns the declared accuracy.
+    #[must_use]
     pub const fn accuracy(&self) -> DriftAccuracy {
         self.accuracy
     }
 
     /// Returns the calibration revision used.
+    #[must_use]
     pub const fn revision(&self) -> u64 {
         self.revision
     }
@@ -725,6 +805,7 @@ pub struct DriftSet {
 
 impl DriftSet {
     /// Creates an empty drift set.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
@@ -732,6 +813,10 @@ impl DriftSet {
     }
 
     /// Creates a drift set from entries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn from_entries(
         entries: Vec<CalibrationDrift>,
         limits: &DriftLimits,
@@ -746,6 +831,10 @@ impl DriftSet {
     ///
     /// Duplicate `(parameter, scope)` pairs are rejected. The caller must
     /// replace the previous calibration revision explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `u64_from_usize` fails.
     pub fn insert(
         &mut self,
         drift: CalibrationDrift,
@@ -794,6 +883,7 @@ impl DriftSet {
     }
 
     /// Returns all entries.
+    #[must_use]
     pub fn entries(&self) -> &[CalibrationDrift] {
         &self.entries
     }
@@ -803,6 +893,7 @@ impl DriftSet {
     /// Selection precedence is intentionally not implemented here. If multiple
     /// temporal revisions or scopes can match, the higher calibration layer
     /// must define precedence explicitly.
+    #[must_use]
     pub fn find(
         &self,
         parameter_id: &NoiseParameterId,
@@ -814,11 +905,11 @@ impl DriftSet {
     }
 
     /// Validates the complete set.
-    pub fn validate(
-        &self,
-        limits: &DriftLimits,
-        policy: &DriftValidationPolicy,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `u64_from_usize` or `validate` fails.
+    pub fn validate(&self, limits: &DriftLimits, policy: &DriftValidationPolicy) -> ZqnResult<()> {
         if let Some(limit) = limits.max_parameters {
             if u64_from_usize(self.entries.len())? > limit {
                 return Err(resource_limit(
@@ -850,6 +941,10 @@ fn same_drift_key(left: &CalibrationDrift, right: &CalibrationDrift) -> bool {
         && left.scope() == right.scope()
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_model(
     model: &DriftModel,
     limits: &DriftLimits,
@@ -916,13 +1011,9 @@ fn validate_model(
             Ok(())
         }
 
-        DriftModel::PiecewiseLinear { points } => {
-            validate_points(points, limits, policy)
-        }
+        DriftModel::PiecewiseLinear { points } => validate_points(points, limits, policy),
 
-        DriftModel::Sampled { points } => {
-            validate_points(points, limits, policy)
-        }
+        DriftModel::Sampled { points } => validate_points(points, limits, policy),
     }
 }
 
@@ -962,6 +1053,10 @@ fn validate_points(
     Ok(())
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn evaluate_model(
     model: &DriftModel,
     reference_time: DriftTime,
@@ -1014,9 +1109,7 @@ fn evaluate_model(
             evaluate_piecewise(points, timestamp, extrapolation)?
         }
 
-        DriftModel::Sampled { points } => {
-            evaluate_sampled(points, timestamp, extrapolation)?
-        }
+        DriftModel::Sampled { points } => evaluate_sampled(points, timestamp, extrapolation)?,
     };
 
     if policy.reject_non_finite_results {
@@ -1087,9 +1180,7 @@ fn evaluate_sampled(
                     ExtrapolationPolicy::Reject => Err(invalid_calibration(
                         "sampled drift timestamp precedes available samples",
                     )),
-                    ExtrapolationPolicy::Hold | ExtrapolationPolicy::Linear => {
-                        Ok(points[0].value)
-                    }
+                    ExtrapolationPolicy::Hold | ExtrapolationPolicy::Linear => Ok(points[0].value),
                 }
             } else if index == points.len() {
                 match extrapolation {
@@ -1162,11 +1253,11 @@ fn extrapolate(
     }
 }
 
-fn interpolate(
-    left: DriftPoint,
-    right: DriftPoint,
-    timestamp: DriftTime,
-) -> ZqnResult<f64> {
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+fn interpolate(left: DriftPoint, right: DriftPoint, timestamp: DriftTime) -> ZqnResult<f64> {
     let denominator = right
         .timestamp
         .checked_sub(left.timestamp)
@@ -1197,11 +1288,7 @@ fn elapsed_duration(reference: DriftTime, timestamp: DriftTime) -> ZqnResult<Dri
         .ok_or_else(|| numerical_failure("drift elapsed-time calculation overflow"))
 }
 
-fn elapsed_units(
-    reference: DriftTime,
-    timestamp: DriftTime,
-    time_unit_ns: i128,
-) -> ZqnResult<f64> {
+fn elapsed_units(reference: DriftTime, timestamp: DriftTime, time_unit_ns: i128) -> ZqnResult<f64> {
     if time_unit_ns <= 0 {
         return Err(invalid_calibration(
             "drift time unit must be greater than zero",
@@ -1212,6 +1299,10 @@ fn elapsed_units(
     ratio_i128_to_f64(elapsed, time_unit_ns)
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn phase_for_period(
     elapsed_ns: DriftDuration,
     period_ns: DriftDuration,
@@ -1236,6 +1327,10 @@ fn phase_for_period(
     Ok(result)
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn ratio_i128_to_f64(numerator: i128, denominator: i128) -> ZqnResult<f64> {
     if denominator == 0 {
         return Err(numerical_failure(
@@ -1278,10 +1373,17 @@ fn validate_finite(name: &str, value: f64) -> ZqnResult<()> {
     Ok(())
 }
 
-fn validate_resource_count<T>(
-    count: usize,
-    limits: &DriftLimits,
-) -> ZqnResult<()> {
+fn validate_non_empty_resources(count: usize) -> ZqnResult<()> {
+    if count == 0 {
+        return Err(invalid_calibration(
+            "an explicit drift scope must name at least one resource; use DeviceWide for the whole device",
+        ));
+    }
+
+    Ok(())
+}
+
+fn validate_resource_count(count: usize, limits: &DriftLimits) -> ZqnResult<()> {
     if let Some(limit) = limits.max_resources {
         if u64_from_usize(count)? > limit {
             return Err(resource_limit(
@@ -1289,8 +1391,6 @@ fn validate_resource_count<T>(
             ));
         }
     }
-
-    let _ = std::marker::PhantomData::<T>;
 
     Ok(())
 }
@@ -1313,8 +1413,7 @@ where
 }
 
 fn u64_from_usize(value: usize) -> ZqnResult<u64> {
-    u64::try_from(value)
-        .map_err(|_| numerical_failure("usize value cannot be represented as u64"))
+    u64::try_from(value).map_err(|_| numerical_failure("usize value cannot be represented as u64"))
 }
 
 fn invalid_calibration(message: impl Into<String>) -> ZqnError {
@@ -1322,16 +1421,18 @@ fn invalid_calibration(message: impl Into<String>) -> ZqnError {
 }
 
 fn resource_limit(message: impl Into<String>) -> ZqnError {
-    ZqnError::invalid_calibration(message.into())
-        .with_context("reason", "resource_limit_exceeded")
+    ZqnError::invalid_calibration(message.into()).with_context("reason", "resource_limit_exceeded")
 }
 
 fn numerical_failure(message: impl Into<String>) -> ZqnError {
-    ZqnError::invalid_calibration(message.into())
-        .with_context("reason", "numerical_failure")
+    ZqnError::invalid_calibration(message.into()).with_context("reason", "numerical_failure")
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1346,8 +1447,8 @@ mod tests {
 
     #[test]
     fn validity_interval_is_half_open() {
-        let validity = DriftValidity::new(Some(10), Some(20))
-            .expect("validity interval should be valid");
+        let validity =
+            DriftValidity::new(Some(10), Some(20)).expect("validity interval should be valid");
 
         assert!(!validity.contains(9));
         assert!(validity.contains(10));
@@ -1359,14 +1460,8 @@ mod tests {
     fn constant_model_returns_one() {
         let model = DriftModel::Constant;
 
-        let result = evaluate_model(
-            &model,
-            0,
-            100,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("constant model should evaluate");
+        let result = evaluate_model(&model, 0, 100, ExtrapolationPolicy::Reject, &policy())
+            .expect("constant model should evaluate");
 
         assert_eq!(result, 1.0);
     }
@@ -1379,23 +1474,11 @@ mod tests {
             time_unit_ns: 1,
         };
 
-        let first = evaluate_model(
-            &model,
-            0,
-            3,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("linear model should evaluate");
+        let first = evaluate_model(&model, 0, 3, ExtrapolationPolicy::Reject, &policy())
+            .expect("linear model should evaluate");
 
-        let second = evaluate_model(
-            &model,
-            0,
-            3,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("linear model should evaluate");
+        let second = evaluate_model(&model, 0, 3, ExtrapolationPolicy::Reject, &policy())
+            .expect("linear model should evaluate");
 
         assert_eq!(first, second);
         assert_eq!(first, 7.0);
@@ -1409,14 +1492,8 @@ mod tests {
             time_unit_ns: 1,
         };
 
-        let value = evaluate_model(
-            &model,
-            0,
-            2,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("relative linear model should evaluate");
+        let value = evaluate_model(&model, 0, 2, ExtrapolationPolicy::Reject, &policy())
+            .expect("relative linear model should evaluate");
 
         assert!((value - 12.0).abs() < 1.0e-12);
     }
@@ -1429,14 +1506,8 @@ mod tests {
             time_unit_ns: 1,
         };
 
-        let value = evaluate_model(
-            &model,
-            0,
-            1,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("exponential model should evaluate");
+        let value = evaluate_model(&model, 0, 1, ExtrapolationPolicy::Reject, &policy())
+            .expect("exponential model should evaluate");
 
         assert!((value - std::f64::consts::E).abs() < 1.0e-12);
     }
@@ -1450,14 +1521,8 @@ mod tests {
             phase_radians: 0.0,
         };
 
-        let value = evaluate_model(
-            &model,
-            0,
-            25,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("periodic model should evaluate");
+        let value = evaluate_model(&model, 0, 25, ExtrapolationPolicy::Reject, &policy())
+            .expect("periodic model should evaluate");
 
         assert!(value.is_finite());
         assert!((value - 1.5).abs() < 1.0e-12);
@@ -1472,14 +1537,8 @@ mod tests {
 
         let model = DriftModel::PiecewiseLinear { points };
 
-        let value = evaluate_model(
-            &model,
-            0,
-            5,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect("piecewise model should evaluate");
+        let value = evaluate_model(&model, 0, 5, ExtrapolationPolicy::Reject, &policy())
+            .expect("piecewise model should evaluate");
 
         assert!((value - 5.0).abs() < 1.0e-12);
     }
@@ -1493,14 +1552,8 @@ mod tests {
 
         let model = DriftModel::Sampled { points };
 
-        let error = evaluate_model(
-            &model,
-            0,
-            5,
-            ExtrapolationPolicy::Reject,
-            &policy(),
-        )
-        .expect_err("sampled model must reject unsampled timestamps");
+        let error = evaluate_model(&model, 0, 5, ExtrapolationPolicy::Reject, &policy())
+            .expect_err("sampled model must reject unsampled timestamps");
 
         assert!(error.to_string().contains("exact sample"));
     }
@@ -1553,27 +1606,31 @@ mod tests {
 
     #[test]
     fn drift_set_rejects_duplicate_parameter_scope_pairs() {
-        // This test intentionally uses device-wide scope and does not require
-        // construction of a concrete qubit identity.
-        //
-        // Concrete NoiseParameterId creation belongs to core::ids and is
-        // intentionally not duplicated here.
-        //
-        // The duplicate-key behavior is additionally covered structurally by
-        // `same_drift_key`.
-        assert!(same_drift_key(
-            &dummy_drift(),
-            &dummy_drift()
-        ));
+        assert!(same_drift_key(&dummy_drift(), &dummy_drift()));
+
+        let mut set = DriftSet::new();
+
+        set.insert(dummy_drift(), &limits(), &policy())
+            .expect("the first drift is accepted");
+
+        assert!(set.insert(dummy_drift(), &limits(), &policy()).is_err());
     }
 
     fn dummy_drift() -> CalibrationDrift {
-        // This helper cannot construct an opaque NoiseParameterId without
-        // coupling this module's tests to the ID implementation.
-        //
-        // Keep this test intentionally unreachable rather than manufacturing
-        // a fake ID.
-        panic!("dummy drift is only a structural test placeholder")
+        CalibrationDrift::new(
+            DriftParameter::new(NoiseParameterId::new(1), "t1".to_owned())
+                .expect("valid parameter"),
+            DriftScope::DeviceWide,
+            0,
+            DriftModel::Constant,
+            DriftValidity::unbounded(),
+            ExtrapolationPolicy::Reject,
+            DriftAccuracy::Exact,
+            1,
+            &limits(),
+            &policy(),
+        )
+        .expect("valid drift")
     }
 
     #[test]
@@ -1603,23 +1660,11 @@ mod tests {
 
         let model = DriftModel::PiecewiseLinear { points };
 
-        let before = evaluate_model(
-            &model,
-            10,
-            5,
-            ExtrapolationPolicy::Hold,
-            &policy(),
-        )
-        .expect("hold extrapolation should evaluate");
+        let before = evaluate_model(&model, 10, 5, ExtrapolationPolicy::Hold, &policy())
+            .expect("hold extrapolation should evaluate");
 
-        let after = evaluate_model(
-            &model,
-            10,
-            25,
-            ExtrapolationPolicy::Hold,
-            &policy(),
-        )
-        .expect("hold extrapolation should evaluate");
+        let after = evaluate_model(&model, 10, 25, ExtrapolationPolicy::Hold, &policy())
+            .expect("hold extrapolation should evaluate");
 
         assert_eq!(before, 2.0);
         assert_eq!(after, 4.0);
@@ -1634,23 +1679,11 @@ mod tests {
 
         let model = DriftModel::PiecewiseLinear { points };
 
-        let before = evaluate_model(
-            &model,
-            10,
-            5,
-            ExtrapolationPolicy::Linear,
-            &policy(),
-        )
-        .expect("linear extrapolation should evaluate");
+        let before = evaluate_model(&model, 10, 5, ExtrapolationPolicy::Linear, &policy())
+            .expect("linear extrapolation should evaluate");
 
-        let after = evaluate_model(
-            &model,
-            10,
-            25,
-            ExtrapolationPolicy::Linear,
-            &policy(),
-        )
-        .expect("linear extrapolation should evaluate");
+        let after = evaluate_model(&model, 10, 25, ExtrapolationPolicy::Linear, &policy())
+            .expect("linear extrapolation should evaluate");
 
         assert!((before - 1.0).abs() < 1.0e-12);
         assert!((after - 5.0).abs() < 1.0e-12);
@@ -1677,12 +1710,8 @@ mod tests {
 
     #[test]
     fn validation_policy_requires_finite_tolerance() {
-        assert!(
-            DriftValidationPolicy::new(f64::NAN, true, true).is_err()
-        );
+        assert!(DriftValidationPolicy::new(f64::NAN, true, true).is_err());
 
-        assert!(
-            DriftValidationPolicy::new(f64::INFINITY, true, true).is_err()
-        );
+        assert!(DriftValidationPolicy::new(f64::INFINITY, true, true).is_err());
     }
 }

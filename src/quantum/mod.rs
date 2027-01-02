@@ -278,7 +278,7 @@
 //!
 //! Its integration point is deliberately one module:
 //!
-//! ```rust
+//! ```text
 //! pub mod resilience;
 //! ```
 //!
@@ -671,39 +671,46 @@
 //! Backend-independent algorithm construction.
 pub mod algorithms;
 
-//! Quantum benchmarking and characterization.
+/// Quantum benchmarking and characterization.
 pub mod benchmarking;
 
-//! Quantum error correction and fault-tolerant mechanisms.
+/// Quantum error correction and fault-tolerant mechanisms.
 pub mod error_correction;
 
-//! Quantum language/external-format frontend and canonical-IR lowering.
+/// Quantum language/external-format frontend and canonical-IR lowering.
 pub mod frontend;
 
-//! Provider-neutral quantum hardware abstraction and execution contracts.
+/// Provider-neutral quantum hardware abstraction and execution contracts.
 pub mod hardware;
 
-//! Canonical, hardware-independent quantum intermediate representation.
+/// Canonical, hardware-independent quantum intermediate representation.
 pub mod ir;
 
-//! Quantum/hybrid memory and state-resource management.
+/// Quantum/hybrid memory and state-resource management.
 pub mod memory;
 
-//! Backend-independent quantum optimization.
+/// Numerical helpers shared across the quantum subsystem.
+pub mod numeric;
+
+/// Backend-independent quantum optimization.
 pub mod optimization;
 
-//! Provider-neutral quantum resilience, adaptation, recovery, mitigation,
-//! verification, and observability.
+/// Provider-neutral quantum resilience, adaptation, recovery, mitigation,
+/// verification, and observability.
 pub mod resilience;
 
-//! Logical-to-physical quantum routing.
+/// Logical-to-physical quantum routing.
 pub mod routing;
 
-//! Quantum operation scheduling and timing.
+/// Quantum operation scheduling and timing.
 pub mod scheduling;
 
-//! Canonical Zamani Quantum Noise semantics.
+/// Canonical Zamani Quantum Noise semantics.
 pub mod zqn;
+
+/// Cross-subsystem integration tests for the quantum frontend.
+#[cfg(test)]
+mod tests;
 
 // -----------------------------------------------------------------------------
 // Stable namespace prelude
@@ -726,13 +733,13 @@ pub mod zqn;
 /// Example:
 ///
 /// ```rust
-/// use crate::quantum::prelude::{ir, resilience};
+/// use zamani_compiler::quantum::prelude::{ir, resilience};
 /// ```
 ///
 /// Canonical qubit identity remains available through:
 ///
 /// ```rust
-/// use crate::quantum::ir::qubit::QubitId;
+/// use zamani_compiler::quantum::ir::qubit::QubitId;
 /// ```
 pub mod prelude {
     pub use super::algorithms;

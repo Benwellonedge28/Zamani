@@ -99,31 +99,14 @@
 //! - The tests do not introduce unsafe code or universal hardware ceilings.
 //! - Formatting, compilation, tests, and Clippy pass in the actual checkout.
 
-use crate::hdl::hdlir::config::{
-    BudgetKind,
-    HdlirConfig,
-    WorkBudget,
-};
-use crate::hdl::hdlir::ids::{
-    HdlirDesignId,
-    HdlirModuleId,
-};
+use crate::hdl::hdlir::config::{BudgetKind, HdlirConfig, WorkBudget};
+use crate::hdl::hdlir::ids::{HdlirDesignId, HdlirModuleId};
 use crate::hdl::hdlir::ir::design::HdlirDesign;
 use crate::hdl::hdlir::ir::module::HdlirModule;
-use crate::hdl::hdlir::serialization::decode::{
-    decode_artifact,
-    DecodeOptions,
-};
-use crate::hdl::hdlir::serialization::encode::{
-    encode_artifact,
-    EncodeOptions,
-};
+use crate::hdl::hdlir::serialization::decode::{decode_artifact, DecodeOptions};
+use crate::hdl::hdlir::serialization::encode::{encode_artifact, EncodeOptions};
 use crate::hdl::hdlir::serialization::format::ArtifactFormat;
-use crate::hdl::hdlir::types::bit_width::{
-    BitWidth,
-    WidthEvaluationBudget,
-    WidthEvaluationError,
-};
+use crate::hdl::hdlir::types::bit_width::{BitWidth, WidthEvaluationBudget, WidthEvaluationError};
 
 /// Construct a design containing the requested number of empty logical
 /// modules.
@@ -133,25 +116,19 @@ use crate::hdl::hdlir::types::bit_width::{
 ///
 /// Module IDs and names are deterministic for the supplied count. The count
 /// is a test workload, not a maximum supported module count.
-fn design_with_module_count(
-    module_count: usize,
-) -> HdlirDesign<HdlirModule> {
+fn design_with_module_count(module_count: usize) -> HdlirDesign<HdlirModule> {
     assert!(
         module_count > 0,
         "this helper builds a complete design with an entry module"
     );
 
-    let design_id = HdlirDesignId::new(1)
-        .expect("the test design identity must be non-zero");
+    let design_id = HdlirDesignId::new(1).expect("the test design identity must be non-zero");
 
-    let mut design = HdlirDesign::new(
-        design_id,
-        format!("scalability.design.{module_count}"),
-    )
-    .expect("the design name must be valid");
+    let mut design = HdlirDesign::new(design_id, format!("scalability.design.{module_count}"))
+        .expect("the design name must be valid");
 
-    let entry_module_id = HdlirModuleId::new(1)
-        .expect("the entry module identity must be non-zero");
+    let entry_module_id =
+        HdlirModuleId::new(1).expect("the entry module identity must be non-zero");
 
     for index in 0..module_count {
         let raw_id = u128::try_from(index)
@@ -159,14 +136,11 @@ fn design_with_module_count(
             .checked_add(1)
             .expect("test module ID arithmetic must not overflow");
 
-        let module_id = HdlirModuleId::new(raw_id)
-            .expect("generated module identity must be non-zero");
+        let module_id =
+            HdlirModuleId::new(raw_id).expect("generated module identity must be non-zero");
 
-        let module = HdlirModule::new(
-            module_id,
-            format!("module.{index}"),
-        )
-        .expect("generated module name must be valid");
+        let module = HdlirModule::new(module_id, format!("module.{index}"))
+            .expect("generated module name must be valid");
 
         design
             .insert_module(module)
@@ -238,17 +212,13 @@ fn large_numeric_module_identity_is_not_a_collection_index() {
     let module_id = HdlirModuleId::new(u128::MAX)
         .expect("the maximum non-zero u128 identity must be representable");
 
-    let design_id = HdlirDesignId::new(1)
-        .expect("the design identity must be non-zero");
+    let design_id = HdlirDesignId::new(1).expect("the design identity must be non-zero");
 
-    let mut design = HdlirDesign::new(
-        design_id,
-        "scalability.large_identity",
-    )
-    .expect("the design name must be valid");
+    let mut design = HdlirDesign::new(design_id, "scalability.large_identity")
+        .expect("the design name must be valid");
 
-    let module = HdlirModule::new(module_id, "sparse.identity")
-        .expect("the module name must be valid");
+    let module =
+        HdlirModule::new(module_id, "sparse.identity").expect("the module name must be valid");
 
     design
         .insert_module(module)
@@ -271,8 +241,7 @@ fn large_numeric_module_identity_is_not_a_collection_index() {
 
 #[test]
 fn symbolic_width_stays_symbolic_until_evaluation() {
-    let width = BitWidth::symbol("DATA_WIDTH")
-        .expect("the symbolic width name must be valid");
+    let width = BitWidth::symbol("DATA_WIDTH").expect("the symbolic width name must be valid");
 
     assert!(
         !width.is_fully_concrete(),
@@ -305,8 +274,7 @@ fn deep_symbolic_width_expression_evaluates_with_an_explicit_budget() {
         .and_then(|nodes| nodes.checked_add(1))
         .expect("the test's node budget calculation must be checked");
 
-    let mut expression = BitWidth::symbol("BASE_WIDTH")
-        .expect("the base symbol must be valid");
+    let mut expression = BitWidth::symbol("BASE_WIDTH").expect("the base symbol must be valid");
 
     for _ in 0..depth {
         expression = BitWidth::add(
@@ -321,10 +289,9 @@ fn deep_symbolic_width_expression_evaluates_with_an_explicit_budget() {
     );
 
     let evaluated = expression
-        .evaluate_with(
-            WidthEvaluationBudget::new(node_budget),
-            |name| (name == "BASE_WIDTH").then_some(8),
-        )
+        .evaluate_with(WidthEvaluationBudget::new(node_budget), |name| {
+            (name == "BASE_WIDTH").then_some(8)
+        })
         .expect("the expression must evaluate within its exact node budget");
 
     let expected = u128::try_from(depth)
@@ -338,43 +305,32 @@ fn deep_symbolic_width_expression_evaluates_with_an_explicit_budget() {
 #[test]
 fn symbolic_width_budget_exhaustion_is_not_reported_as_success() {
     let expression = BitWidth::add(
-        BitWidth::symbol("BASE_WIDTH")
-            .expect("the symbol must be valid"),
+        BitWidth::symbol("BASE_WIDTH").expect("the symbol must be valid"),
         BitWidth::known(1).expect("one is a valid width"),
     );
 
-    let result = expression.evaluate_with(
-        WidthEvaluationBudget::new(1),
-        |name| (name == "BASE_WIDTH").then_some(8),
-    );
+    let result = expression.evaluate_with(WidthEvaluationBudget::new(1), |name| {
+        (name == "BASE_WIDTH").then_some(8)
+    });
 
     assert!(
-        matches!(
-            result,
-            Err(WidthEvaluationError::BudgetExceeded { .. })
-        ),
+        matches!(result, Err(WidthEvaluationError::BudgetExceeded { .. })),
         "an expression requiring more work than allowed must fail explicitly"
     );
 }
 
 #[test]
 fn symbolic_width_arithmetic_overflow_is_explicit() {
-    let maximum = BitWidth::known(u128::MAX)
-        .expect("u128::MAX is a non-zero representable width");
+    let maximum = BitWidth::known(u128::MAX).expect("u128::MAX is a non-zero representable width");
 
-    let one = BitWidth::known(1)
-        .expect("one is a valid positive width");
+    let one = BitWidth::known(1).expect("one is a valid positive width");
 
     let expression = BitWidth::add(maximum, one);
 
-    let result =
-        expression.evaluate_concrete(WidthEvaluationBudget::new(3));
+    let result = expression.evaluate_concrete(WidthEvaluationBudget::new(3));
 
     assert!(
-        matches!(
-            result,
-            Err(WidthEvaluationError::ArithmeticOverflow { .. })
-        ),
+        matches!(result, Err(WidthEvaluationError::ArithmeticOverflow { .. })),
         "overflow must not wrap or return a false width"
     );
 }
@@ -405,16 +361,12 @@ fn explicit_entity_budget_accepts_the_limit_and_rejects_excess_work() {
         .expect("the built-in entity budget must be valid");
 
     assert!(
-        config
-            .check_budget(&BudgetKind::IrEntities, 128)
-            .is_ok(),
+        config.check_budget(&BudgetKind::IrEntities, 128).is_ok(),
         "work equal to the configured limit must be accepted"
     );
 
     assert!(
-        config
-            .check_budget(&BudgetKind::IrEntities, 129)
-            .is_err(),
+        config.check_budget(&BudgetKind::IrEntities, 129).is_err(),
         "work above the configured limit must produce an explicit failure"
     );
 }
@@ -428,24 +380,14 @@ fn progressively_larger_payloads_round_trip_without_payload_loss() {
 
     for payload_size in payload_sizes {
         let payload: Vec<u8> = (0..payload_size)
-            .map(|index| {
-                u8::try_from(index % 251)
-                    .expect("the generated byte value must fit u8")
-            })
+            .map(|index| u8::try_from(index % 251).expect("the generated byte value must fit u8"))
             .collect();
 
-        let encoded = encode_artifact(
-            &format,
-            &payload,
-            EncodeOptions::default(),
-        )
-        .expect("the artifact must encode within the default policy");
+        let encoded = encode_artifact(&format, &payload, EncodeOptions::default())
+            .expect("the artifact must encode within the default policy");
 
-        let decoded = decode_artifact(
-            &encoded,
-            &DecodeOptions::default(),
-        )
-        .expect("the encoded artifact must decode");
+        let decoded = decode_artifact(&encoded, &DecodeOptions::default())
+            .expect("the encoded artifact must decode");
 
         assert_eq!(
             decoded.payload(),
@@ -453,9 +395,13 @@ fn progressively_larger_payloads_round_trip_without_payload_loss() {
             "decoding must preserve every payload byte"
         );
 
+        // Default encoding adds a payload digest; everything else round-trips.
+        let mut envelope = decoded.format().clone();
+        assert!(envelope.integrity().is_some());
+        envelope.set_integrity(None);
+
         assert_eq!(
-            decoded.format(),
-            &format,
+            &envelope, &format,
             "the artifact envelope must survive the round trip"
         );
     }
@@ -469,8 +415,7 @@ fn encoder_rejects_payloads_that_exceed_the_callers_budget() {
     let exact_limit_result = encode_artifact(
         &format,
         payload,
-        EncodeOptions::default()
-            .with_max_payload_bytes(Some(payload.len())),
+        EncodeOptions::default().with_max_payload_bytes(Some(payload.len())),
     );
 
     assert!(
@@ -486,8 +431,7 @@ fn encoder_rejects_payloads_that_exceed_the_callers_budget() {
     let over_limit_result = encode_artifact(
         &format,
         payload,
-        EncodeOptions::default()
-            .with_max_payload_bytes(Some(smaller_limit)),
+        EncodeOptions::default().with_max_payload_bytes(Some(smaller_limit)),
     );
 
     assert!(
@@ -501,17 +445,12 @@ fn decoder_rejects_payloads_that_exceed_the_callers_budget() {
     let format = ArtifactFormat::new();
     let payload = b"payload larger than the configured budget";
 
-    let encoded = encode_artifact(
-        &format,
-        payload,
-        EncodeOptions::default(),
-    )
-    .expect("the baseline artifact must encode");
+    let encoded = encode_artifact(&format, payload, EncodeOptions::default())
+        .expect("the baseline artifact must encode");
 
     let exact_limit_result = decode_artifact(
         &encoded,
-        &DecodeOptions::default()
-            .with_max_payload_bytes(Some(payload.len())),
+        &DecodeOptions::default().with_max_payload_bytes(Some(payload.len())),
     );
 
     assert!(
@@ -526,8 +465,7 @@ fn decoder_rejects_payloads_that_exceed_the_callers_budget() {
 
     let over_limit_result = decode_artifact(
         &encoded,
-        &DecodeOptions::default()
-            .with_max_payload_bytes(Some(smaller_limit)),
+        &DecodeOptions::default().with_max_payload_bytes(Some(smaller_limit)),
     );
 
     assert!(

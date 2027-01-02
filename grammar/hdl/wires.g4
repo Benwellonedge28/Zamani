@@ -487,7 +487,7 @@ hdlWireName
  */
 hdlWireType
     : COLON
-      typeExpr
+      typeExpression
     ;
 
 
@@ -813,7 +813,7 @@ hdlWireBidirectionalConnection
 
 
 hdlWireBidirectionalOperator
-    : ARROW
+    : THIN_ARROW
     ;
 
 
@@ -835,7 +835,7 @@ hdlWireDisconnection
 
 
 hdlWireDisconnectOperator
-    : MINUS_ARROW
+    : THIN_ARROW
     ;
 
 

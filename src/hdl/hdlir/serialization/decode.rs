@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -86,15 +85,9 @@ use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Cursor, Read};
 
-use crate::hdl::hdlir::serialization::encode::{
-    FRAME_PREFIX_LEN, HDLIR_ARTIFACT_MAGIC,
-};
-use crate::hdl::hdlir::serialization::format::{
-    ArtifactFormat, FormatError, IntegrityAlgorithm,
-};
-use crate::hdl::hdlir::version::{
-    HdlirVersion, HDLIR_FORMAT_VERSION,
-};
+use crate::hdl::hdlir::serialization::encode::{FRAME_PREFIX_LEN, HDLIR_ARTIFACT_MAGIC};
+use crate::hdl::hdlir::serialization::format::{ArtifactFormat, FormatError, IntegrityAlgorithm};
+use crate::hdl::hdlir::version::{HdlirVersion, HDLIR_FORMAT_VERSION};
 
 /// Policy for decoding an HDLIR artifact.
 ///
@@ -123,7 +116,7 @@ impl DecodeOptions {
     /// Consequently, artifacts declaring required features, schemas, or
     /// dialects must be decoded with options that explicitly declare support.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             max_header_bytes: None,
             max_payload_bytes: None,
@@ -137,21 +130,21 @@ impl DecodeOptions {
 
     /// Set the maximum metadata-header size in bytes.
     #[must_use]
-    pub fn with_max_header_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_header_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_header_bytes = limit;
         self
     }
 
     /// Set the maximum payload size in bytes.
     #[must_use]
-    pub fn with_max_payload_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_payload_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_payload_bytes = limit;
         self
     }
 
     /// Set the maximum total artifact size, including framing, in bytes.
     #[must_use]
-    pub fn with_max_artifact_bytes(mut self, limit: Option<usize>) -> Self {
+    pub const fn with_max_artifact_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_artifact_bytes = limit;
         self
     }
@@ -161,10 +154,7 @@ impl DecodeOptions {
     /// When enabled, an artifact without an integrity declaration is rejected.
     /// A declared digest is verified regardless of this setting.
     #[must_use]
-    pub const fn with_required_payload_integrity(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_required_payload_integrity(mut self, required: bool) -> Self {
         self.require_payload_integrity = required;
         self
     }
@@ -174,10 +164,7 @@ impl DecodeOptions {
     /// Feature names should match the qualified identifiers used by
     /// `ArtifactFormat`. Duplicate insertion is idempotent.
     #[must_use]
-    pub fn with_supported_feature(
-        mut self,
-        feature: impl Into<String>,
-    ) -> Self {
+    pub fn with_supported_feature(mut self, feature: impl Into<String>) -> Self {
         self.supported_features.insert(feature.into());
         self
     }
@@ -187,11 +174,7 @@ impl DecodeOptions {
     /// A required artifact schema is accepted only if its declared version
     /// can be read by the supplied supported version.
     #[must_use]
-    pub fn with_supported_schema(
-        mut self,
-        name: impl Into<String>,
-        version: HdlirVersion,
-    ) -> Self {
+    pub fn with_supported_schema(mut self, name: impl Into<String>, version: HdlirVersion) -> Self {
         self.supported_schemas.insert(name.into(), version);
         self
     }
@@ -236,19 +219,19 @@ impl DecodeOptions {
 
     /// Return the explicitly supported feature identifiers.
     #[must_use]
-    pub fn supported_features(&self) -> &BTreeSet<String> {
+    pub const fn supported_features(&self) -> &BTreeSet<String> {
         &self.supported_features
     }
 
     /// Return the explicitly supported schema versions.
     #[must_use]
-    pub fn supported_schemas(&self) -> &BTreeMap<String, HdlirVersion> {
+    pub const fn supported_schemas(&self) -> &BTreeMap<String, HdlirVersion> {
         &self.supported_schemas
     }
 
     /// Return the explicitly supported dialect versions.
     #[must_use]
-    pub fn supported_dialects(&self) -> &BTreeMap<String, HdlirVersion> {
+    pub const fn supported_dialects(&self) -> &BTreeMap<String, HdlirVersion> {
         &self.supported_dialects
     }
 }
@@ -274,7 +257,7 @@ pub struct DecodedArtifact {
 impl DecodedArtifact {
     /// Return the validated artifact metadata.
     #[must_use]
-    pub fn format(&self) -> &ArtifactFormat {
+    pub const fn format(&self) -> &ArtifactFormat {
         &self.format
     }
 
@@ -390,18 +373,14 @@ pub enum DecodeError {
 impl fmt::Display for DecodeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidMagic => {
-                formatter.write_str("invalid HDLIR artifact magic")
-            }
+            Self::InvalidMagic => formatter.write_str("invalid HDLIR artifact magic"),
             Self::Truncated { section } => {
                 write!(formatter, "truncated HDLIR artifact {section}")
             }
             Self::LengthNotRepresentable { resource } => {
                 write!(formatter, "{resource} length is not representable")
             }
-            Self::SizeOverflow => {
-                formatter.write_str("HDLIR artifact size arithmetic overflowed")
-            }
+            Self::SizeOverflow => formatter.write_str("HDLIR artifact size arithmetic overflowed"),
             Self::LimitExceeded {
                 resource,
                 limit,
@@ -427,10 +406,9 @@ impl fmt::Display for DecodeError {
             Self::IncompatibleFormatVersion(error) => {
                 write!(formatter, "incompatible HDLIR format version: {error}")
             }
-            Self::UnsupportedRequiredFeature(feature) => write!(
-                formatter,
-                "unsupported required HDLIR feature: {feature}"
-            ),
+            Self::UnsupportedRequiredFeature(feature) => {
+                write!(formatter, "unsupported required HDLIR feature: {feature}")
+            }
             Self::UnsupportedRequiredDefinition {
                 kind,
                 name,
@@ -458,9 +436,7 @@ impl fmt::Display for DecodeError {
                 formatter,
                 "HDLIR payload does not match its declared {algorithm} digest"
             ),
-            Self::TrailingData => {
-                formatter.write_str("trailing bytes follow the HDLIR artifact")
-            }
+            Self::TrailingData => formatter.write_str("trailing bytes follow the HDLIR artifact"),
             Self::ReadFailed { section, source } => {
                 write!(formatter, "could not read HDLIR {section}: {source}")
             }
@@ -472,8 +448,7 @@ impl std::error::Error for DecodeError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::InvalidMetadata(error) => Some(error),
-            Self::InvalidFormat(error)
-            | Self::IncompatibleFormatVersion(error) => Some(error),
+            Self::InvalidFormat(error) | Self::IncompatibleFormatVersion(error) => Some(error),
             Self::ReadFailed { source, .. } => Some(source),
             Self::InvalidMagic
             | Self::Truncated { .. }
@@ -544,8 +519,8 @@ pub fn decode_artifact_from<R: Read>(
     read_exact_section(reader, &mut payload_length_bytes, "payload length")?;
     let payload_len_u64 = u64::from_be_bytes(payload_length_bytes);
 
-    let prefix_len_u64 = u64::try_from(FRAME_PREFIX_LEN)
-        .map_err(|_| DecodeError::LengthNotRepresentable {
+    let prefix_len_u64 =
+        u64::try_from(FRAME_PREFIX_LEN).map_err(|_| DecodeError::LengthNotRepresentable {
             resource: "frame prefix",
         })?;
 
@@ -554,32 +529,22 @@ pub fn decode_artifact_from<R: Read>(
         .and_then(|value| value.checked_add(payload_len_u64))
         .ok_or(DecodeError::SizeOverflow)?;
 
-    enforce_limit(
-        "metadata header",
-        options.max_header_bytes,
-        header_len_u64,
-    )?;
-    enforce_limit(
-        "payload",
-        options.max_payload_bytes,
-        payload_len_u64,
-    )?;
+    enforce_limit("metadata header", options.max_header_bytes, header_len_u64)?;
+    enforce_limit("payload", options.max_payload_bytes, payload_len_u64)?;
     enforce_limit(
         "complete artifact",
         options.max_artifact_bytes,
         artifact_len,
     )?;
 
-    let header_len = usize::try_from(header_len_u64).map_err(|_| {
-        DecodeError::LengthNotRepresentable {
+    let header_len =
+        usize::try_from(header_len_u64).map_err(|_| DecodeError::LengthNotRepresentable {
             resource: "metadata header",
-        }
-    })?;
-    let payload_len = usize::try_from(payload_len_u64).map_err(|_| {
-        DecodeError::LengthNotRepresentable {
+        })?;
+    let payload_len =
+        usize::try_from(payload_len_u64).map_err(|_| DecodeError::LengthNotRepresentable {
             resource: "payload",
-        }
-    })?;
+        })?;
 
     let mut header = Vec::new();
     header
@@ -619,10 +584,7 @@ pub fn decode_artifact_from<R: Read>(
     })
 }
 
-fn validate_format(
-    format: &ArtifactFormat,
-    options: &DecodeOptions,
-) -> Result<(), DecodeError> {
+fn validate_format(format: &ArtifactFormat, options: &DecodeOptions) -> Result<(), DecodeError> {
     format.validate().map_err(DecodeError::InvalidFormat)?;
 
     format
@@ -631,22 +593,12 @@ fn validate_format(
 
     for feature in format.required_features() {
         if !options.supported_features.contains(feature) {
-            return Err(DecodeError::UnsupportedRequiredFeature(
-                feature.clone(),
-            ));
+            return Err(DecodeError::UnsupportedRequiredFeature(feature.clone()));
         }
     }
 
-    validate_definitions(
-        "schema",
-        format.schemas(),
-        &options.supported_schemas,
-    )?;
-    validate_definitions(
-        "dialect",
-        format.dialects(),
-        &options.supported_dialects,
-    )?;
+    validate_definitions("schema", format.schemas(), &options.supported_schemas)?;
+    validate_definitions("dialect", format.dialects(), &options.supported_dialects)?;
 
     if options.require_payload_integrity && format.integrity().is_none() {
         return Err(DecodeError::IntegrityRequired);
@@ -716,9 +668,7 @@ fn verify_payload_integrity(
             // Compare every byte rather than returning at the first mismatch.
             // This is not an authenticity check; the digest is public metadata.
             let mut difference = 0_u8;
-            for (actual, expected) in
-                actual_hex.bytes().zip(expected_hex.bytes())
-            {
+            for (actual, expected) in actual_hex.bytes().zip(expected_hex.bytes()) {
                 difference |= actual ^ expected;
             }
 
@@ -769,16 +719,14 @@ fn read_exact_section<R: Read>(
 }
 
 /// Return true if any byte remains after the declared payload.
-fn read_one_after_payload<R: Read>(
-    reader: &mut R,
-) -> Result<bool, DecodeError> {
+fn read_one_after_payload<R: Read>(reader: &mut R) -> Result<bool, DecodeError> {
     let mut byte = [0_u8; 1];
 
     loop {
         match reader.read(&mut byte) {
             Ok(0) => return Ok(false),
             Ok(_) => return Ok(true),
-            Err(error) if error.kind() == io::ErrorKind::Interrupted => continue,
+            Err(error) if error.kind() == io::ErrorKind::Interrupted => {}
             Err(source) => {
                 return Err(DecodeError::ReadFailed {
                     section: "trailing-data check",
@@ -792,18 +740,12 @@ fn read_one_after_payload<R: Read>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hdl::hdlir::serialization::encode::{
-        encode_artifact, EncodeOptions,
-    };
+    use crate::hdl::hdlir::serialization::encode::{encode_artifact, EncodeOptions};
     use crate::hdl::hdlir::serialization::format::ArtifactFormat;
 
     fn encode(payload: &[u8]) -> Vec<u8> {
-        encode_artifact(
-            &ArtifactFormat::new(),
-            payload,
-            EncodeOptions::new(),
-        )
-        .expect("test artifact should encode")
+        encode_artifact(&ArtifactFormat::new(), payload, EncodeOptions::new())
+            .expect("test artifact should encode")
     }
 
     #[test]
@@ -811,8 +753,7 @@ mod tests {
         let payload = b"opaque test payload";
         let bytes = encode(payload);
 
-        let decoded =
-            decode_artifact(&bytes, &DecodeOptions::new()).expect("decode");
+        let decoded = decode_artifact(&bytes, &DecodeOptions::new()).expect("decode");
 
         assert_eq!(decoded.payload(), payload);
         assert_eq!(decoded.format().format_id(), "zamani.hdlir");
@@ -858,8 +799,7 @@ mod tests {
     #[test]
     fn rejects_payload_over_configured_budget() {
         let bytes = encode(b"payload");
-        let options =
-            DecodeOptions::new().with_max_payload_bytes(Some(2));
+        let options = DecodeOptions::new().with_max_payload_bytes(Some(2));
 
         assert!(matches!(
             decode_artifact(&bytes, &options),
@@ -891,8 +831,7 @@ mod tests {
         )
         .expect("test artifact should encode");
 
-        let options =
-            DecodeOptions::new().with_required_payload_integrity(true);
+        let options = DecodeOptions::new().with_required_payload_integrity(true);
 
         assert!(matches!(
             decode_artifact(&bytes, &options),
@@ -907,20 +846,15 @@ mod tests {
             .require_feature("zamani.hdlir.feature.example")
             .expect("valid feature identifier");
 
-        let bytes = encode_artifact(
-            &format,
-            b"payload",
-            EncodeOptions::new(),
-        )
-        .expect("test artifact should encode");
+        let bytes = encode_artifact(&format, b"payload", EncodeOptions::new())
+            .expect("test artifact should encode");
 
         assert!(matches!(
             decode_artifact(&bytes, &DecodeOptions::new()),
             Err(DecodeError::UnsupportedRequiredFeature(_))
         ));
 
-        let options = DecodeOptions::new()
-            .with_supported_feature("zamani.hdlir.feature.example");
+        let options = DecodeOptions::new().with_supported_feature("zamani.hdlir.feature.example");
 
         assert!(decode_artifact(&bytes, &options).is_ok());
     }
@@ -941,27 +875,19 @@ mod tests {
             )
             .expect("schema requirement should be unique");
 
-        let bytes = encode_artifact(
-            &format,
-            b"payload",
-            EncodeOptions::new(),
-        )
-        .expect("test artifact should encode");
+        let bytes = encode_artifact(&format, b"payload", EncodeOptions::new())
+            .expect("test artifact should encode");
 
         assert!(matches!(
             decode_artifact(&bytes, &DecodeOptions::new()),
-            Err(DecodeError::UnsupportedRequiredDefinition {
-                kind: "schema",
-                ..
-            })
+            Err(DecodeError::UnsupportedRequiredDefinition { kind: "schema", .. })
         ));
     }
 
     #[test]
     fn rejects_artifact_exceeding_total_size_budget() {
         let bytes = encode(b"payload");
-        let options =
-            DecodeOptions::new().with_max_artifact_bytes(Some(1));
+        let options = DecodeOptions::new().with_max_artifact_bytes(Some(1));
 
         assert!(matches!(
             decode_artifact(&bytes, &options),

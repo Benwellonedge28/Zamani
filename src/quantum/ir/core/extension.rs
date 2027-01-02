@@ -278,29 +278,11 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
+use super::super::qubit::{PhysicalQubitId, QubitId};
 use super::identity::{
-    AttributeId,
-    BlockId,
-    CapabilityId,
-    ChannelId,
-    ExtensionId,
-    FrameId,
-    FunctionId,
-    ModuleId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    PulseId,
-    RegionId,
-    ResourceId,
-    ScheduleId,
-    TypeId,
-    ValueId,
-    WaveformId,
-};
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
+    AttributeId, BlockId, CapabilityId, ChannelId, ExtensionId, FrameId, FunctionId, ModuleId,
+    OperationId, ParameterId, ProgramId, PulseId, RegionId, ResourceId, ScheduleId, TypeId,
+    ValueId, WaveformId,
 };
 
 // =============================================================================
@@ -317,16 +299,7 @@ use super::super::qubit::{
 /// - hardware version;
 /// - backend version;
 /// - calibration version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ExtensionVersion {
     major: u16,
     minor: u16,
@@ -336,11 +309,7 @@ pub struct ExtensionVersion {
 impl ExtensionVersion {
     /// Creates an extension version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -368,22 +337,14 @@ impl ExtensionVersion {
 
     /// Returns whether two versions have the same major contract.
     #[must_use]
-    pub const fn same_major(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether two versions are exactly equal.
     #[must_use]
-    pub const fn is_exactly(
-        self,
-        other: Self,
-    ) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+    pub const fn is_exactly(self, other: Self) -> bool {
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether this version can consume the other version.
@@ -394,24 +355,15 @@ impl ExtensionVersion {
     /// - producer minor <= consumer minor;
     /// - if minors match, producer patch <= consumer patch.
     #[must_use]
-    pub const fn supports(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && other.minor <= self.minor
-            && (
-                other.minor < self.minor
-                    || other.patch <= self.patch
-            )
+            && (other.minor < self.minor || other.patch <= self.patch)
     }
 
     /// Returns whether a major-version migration is required.
     #[must_use]
-    pub const fn requires_major_migration(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn requires_major_migration(self, other: Self) -> bool {
         self.major != other.major
     }
 }
@@ -423,17 +375,8 @@ impl Default for ExtensionVersion {
 }
 
 impl fmt::Display for ExtensionVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -452,31 +395,22 @@ impl fmt::Display for ExtensionVersion {
 /// hardware.vendor
 /// user.custom
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ExtensionNamespace(String);
 
 impl ExtensionNamespace {
     /// Creates a validated extension namespace.
-    pub fn new<S>(
-        namespace: S,
-    ) -> Result<Self, ExtensionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_qualified_identifier` fails.
+    pub fn new<S>(namespace: S) -> Result<Self, ExtensionError>
     where
         S: Into<String>,
     {
         let namespace = namespace.into();
 
-        validate_qualified_identifier(
-            &namespace,
-            "extension namespace",
-        )?;
+        validate_qualified_identifier(&namespace, "extension namespace")?;
 
         Ok(Self(namespace))
     }
@@ -495,10 +429,7 @@ impl ExtensionNamespace {
 }
 
 impl fmt::Display for ExtensionNamespace {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -524,31 +455,22 @@ impl AsRef<str> for ExtensionNamespace {
 /// calibration
 /// experimental
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ExtensionName(String);
 
 impl ExtensionName {
     /// Creates a validated extension name.
-    pub fn new<S>(
-        name: S,
-    ) -> Result<Self, ExtensionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_identifier` fails.
+    pub fn new<S>(name: S) -> Result<Self, ExtensionError>
     where
         S: Into<String>,
     {
         let name = name.into();
 
-        validate_identifier(
-            &name,
-            "extension name",
-        )?;
+        validate_identifier(&name, "extension name")?;
 
         Ok(Self(name))
     }
@@ -567,10 +489,7 @@ impl ExtensionName {
 }
 
 impl fmt::Display for ExtensionName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -596,15 +515,7 @@ impl AsRef<str> for ExtensionName {
 /// ```
 ///
 /// `ExtensionId` identifies one occurrence of that contract.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ExtensionKey {
     namespace: ExtensionNamespace,
     name: ExtensionName,
@@ -613,6 +524,10 @@ pub struct ExtensionKey {
 
 impl ExtensionKey {
     /// Creates a validated extension contract key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when the arguments are invalid.
     pub fn new<N, S>(
         namespace: N,
         name: S,
@@ -631,13 +546,13 @@ impl ExtensionKey {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         &self.namespace
     }
 
     /// Returns the local name.
     #[must_use]
-    pub fn name(&self) -> &ExtensionName {
+    pub const fn name(&self) -> &ExtensionName {
         &self.name
     }
 
@@ -656,26 +571,16 @@ impl ExtensionKey {
     /// ```
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        format!(
-            "{}.{}@{}",
-            self.namespace,
-            self.name,
-            self.version
-        )
+        format!("{}.{}@{}", self.namespace, self.name, self.version)
     }
 }
 
 impl fmt::Display for ExtensionKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{}.{}@{}",
-            self.namespace,
-            self.name,
-            self.version
+            self.namespace, self.name, self.version
         )
     }
 }
@@ -688,16 +593,7 @@ impl fmt::Display for ExtensionKey {
 ///
 /// Quantum identity is deliberately imported from
 /// `quantum::ir::qubit`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ExtensionTarget {
     /// Global IR/document-level extension.
     Global,
@@ -784,9 +680,7 @@ impl ExtensionTarget {
 
     /// Returns the logical qubit when this target is one.
     #[must_use]
-    pub const fn logical_qubit(
-        self,
-    ) -> Option<QubitId> {
+    pub const fn logical_qubit(self) -> Option<QubitId> {
         match self {
             Self::LogicalQubit(id) => Some(id),
             _ => None,
@@ -795,9 +689,7 @@ impl ExtensionTarget {
 
     /// Returns the physical qubit when this target is one.
     #[must_use]
-    pub const fn physical_qubit(
-        self,
-    ) -> Option<PhysicalQubitId> {
+    pub const fn physical_qubit(self) -> Option<PhysicalQubitId> {
         match self {
             Self::PhysicalQubit(id) => Some(id),
             _ => None,
@@ -806,10 +698,7 @@ impl ExtensionTarget {
 }
 
 impl fmt::Display for ExtensionTarget {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Global => formatter.write_str("global"),
 
@@ -907,15 +796,7 @@ impl fmt::Display for ExtensionTarget {
 /// core IR to understand its schema.
 ///
 /// Maps are ordered by `BTreeMap`, guaranteeing deterministic traversal.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum ExtensionValue {
     /// Explicit absence/null value.
     Null,
@@ -936,10 +817,10 @@ pub enum ExtensionValue {
     Bytes(Vec<u8>),
 
     /// Ordered sequence of extension values.
-    Array(Vec<ExtensionValue>),
+    Array(Vec<Self>),
 
     /// Deterministically ordered string-keyed object.
-    Map(BTreeMap<String, ExtensionValue>),
+    Map(BTreeMap<String, Self>),
 
     /// Reference to a canonical IR value.
     Value(ValueId),
@@ -963,7 +844,8 @@ pub enum ExtensionValue {
     ///
     /// The tag identifies the extension-defined encoding/schema.
     Opaque {
-        /// Extension-defined media/encoding tag.
+        /// Extension-defined encoding tag: a dot-separated qualified identifier
+        /// such as `vendor.format`.
         tag: String,
 
         /// Raw payload.
@@ -974,18 +856,20 @@ pub enum ExtensionValue {
 impl ExtensionValue {
     /// Creates an empty deterministic map.
     #[must_use]
-    pub fn empty_map() -> Self {
+    pub const fn empty_map() -> Self {
         Self::Map(BTreeMap::new())
     }
 
     /// Creates a deterministic map from an iterator.
     ///
     /// Duplicate keys are rejected instead of silently overwritten.
-    pub fn map<I, K>(
-        entries: I,
-    ) -> Result<Self, ExtensionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: a payload map contained the same key more than once during construction; or when `validate_map_key` fails.
+    pub fn map<I, K>(entries: I) -> Result<Self, ExtensionError>
     where
-        I: IntoIterator<Item = (K, ExtensionValue)>,
+        I: IntoIterator<Item = (K, Self)>,
         K: Into<String>,
     {
         let mut map = BTreeMap::new();
@@ -996,11 +880,7 @@ impl ExtensionValue {
             validate_map_key(&key)?;
 
             if map.insert(key.clone(), value).is_some() {
-                return Err(
-                    ExtensionError::DuplicatePayloadKey {
-                        key,
-                    },
-                );
+                return Err(ExtensionError::DuplicatePayloadKey { key });
             }
         }
 
@@ -1009,9 +889,7 @@ impl ExtensionValue {
 
     /// Returns the map when this is a map value.
     #[must_use]
-    pub fn as_map(
-        &self,
-    ) -> Option<&BTreeMap<String, ExtensionValue>> {
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(map) => Some(map),
             _ => None,
@@ -1020,9 +898,7 @@ impl ExtensionValue {
 
     /// Returns the string when this is a string value.
     #[must_use]
-    pub fn as_str(
-        &self,
-    ) -> Option<&str> {
+    pub fn as_str(&self) -> Option<&str> {
         match self {
             Self::String(value) => Some(value),
             _ => None,
@@ -1054,23 +930,19 @@ impl ExtensionValue {
     #[must_use]
     pub fn structural_depth(&self) -> usize {
         match self {
-            Self::Array(values) => {
-                values
-                    .iter()
-                    .map(Self::structural_depth)
-                    .max()
-                    .unwrap_or(0)
-                    .saturating_add(1)
-            }
+            Self::Array(values) => values
+                .iter()
+                .map(Self::structural_depth)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1),
 
-            Self::Map(values) => {
-                values
-                    .values()
-                    .map(Self::structural_depth)
-                    .max()
-                    .unwrap_or(0)
-                    .saturating_add(1)
-            }
+            Self::Map(values) => values
+                .values()
+                .map(Self::structural_depth)
+                .max()
+                .unwrap_or(0)
+                .saturating_add(1),
 
             Self::Opaque { .. }
             | Self::Null
@@ -1091,9 +963,11 @@ impl ExtensionValue {
     /// Validates this payload structurally.
     ///
     /// This does not interpret extension semantics.
-    pub fn validate(
-        &self,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_map_key`, `validate` or `validate_identifier` fails.
+    pub fn validate(&self) -> Result<(), ExtensionError> {
         match self {
             Self::Map(map) => {
                 for key in map.keys() {
@@ -1112,10 +986,7 @@ impl ExtensionValue {
             }
 
             Self::Opaque { tag, .. } => {
-                validate_identifier(
-                    tag,
-                    "opaque payload tag",
-                )?;
+                validate_qualified_identifier(tag, "opaque payload tag")?;
             }
 
             Self::Null
@@ -1222,13 +1093,7 @@ impl From<ExtensionId> for ExtensionValue {
 /// target
 /// payload
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Extension {
     id: ExtensionId,
     key: ExtensionKey,
@@ -1238,6 +1103,10 @@ pub struct Extension {
 
 impl Extension {
     /// Creates an extension occurrence.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
     pub fn new(
         id: ExtensionId,
         key: ExtensionKey,
@@ -1262,7 +1131,7 @@ impl Extension {
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
@@ -1274,7 +1143,7 @@ impl Extension {
 
     /// Returns the extension payload.
     #[must_use]
-    pub fn payload(&self) -> &ExtensionValue {
+    pub const fn payload(&self) -> &ExtensionValue {
         &self.payload
     }
 
@@ -1282,25 +1151,28 @@ impl Extension {
     ///
     /// Callers must revalidate the extension after mutation.
     #[must_use]
-    pub fn payload_mut(&mut self) -> &mut ExtensionValue {
+    pub const fn payload_mut(&mut self) -> &mut ExtensionValue {
         &mut self.payload
     }
 
     /// Replaces the payload while preserving the extension identity and
     /// contract.
-    pub fn replace_payload(
-        &mut self,
-        payload: ExtensionValue,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
+    pub fn replace_payload(&mut self, payload: ExtensionValue) -> Result<(), ExtensionError> {
         payload.validate()?;
         self.payload = payload;
         Ok(())
     }
 
     /// Validates the complete extension.
-    pub fn validate(
-        &self,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate_extension_id`, `validate_extension_key` or `validate` fails.
+    pub fn validate(&self) -> Result<(), ExtensionError> {
         validate_extension_id(self.id)?;
 
         validate_extension_key(&self.key)?;
@@ -1328,29 +1200,15 @@ impl Extension {
 /// ```
 ///
 /// are distinct extension occurrences.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 struct ExtensionInstanceKey {
     target: ExtensionTarget,
     key: ExtensionKey,
 }
 
 impl ExtensionInstanceKey {
-    fn new(
-        target: ExtensionTarget,
-        key: ExtensionKey,
-    ) -> Self {
-        Self {
-            target,
-            key,
-        }
+    const fn new(target: ExtensionTarget, key: ExtensionKey) -> Self {
+        Self { target, key }
     }
 }
 
@@ -1367,12 +1225,7 @@ impl ExtensionInstanceKey {
 ///
 /// This structure is intentionally based on ordered maps rather than hash
 /// maps, making traversal deterministic across compiler processes.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtensionSet {
     by_instance: BTreeMap<ExtensionInstanceKey, Extension>,
 }
@@ -1380,7 +1233,7 @@ pub struct ExtensionSet {
 impl ExtensionSet {
     /// Creates an empty extension set.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             by_instance: BTreeMap::new(),
         }
@@ -1404,58 +1257,38 @@ impl ExtensionSet {
     /// same target and contract key.
     ///
     /// No existing extension is silently replaced.
-    pub fn insert(
-        &mut self,
-        extension: Extension,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two extensions attempted to occupy the same target/contract slot with different semantics; or when `validate` fails.
+    pub fn insert(&mut self, extension: Extension) -> Result<(), ExtensionError> {
         extension.validate()?;
 
-        let instance_key =
-            ExtensionInstanceKey::new(
-                extension.target(),
-                extension.key().clone(),
-            );
+        let instance_key = ExtensionInstanceKey::new(extension.target(), extension.key().clone());
 
-        if self
-            .by_instance
-            .contains_key(&instance_key)
-        {
-            return Err(
-                ExtensionError::ConflictingExtension {
-                    target: extension.target(),
-                    key: extension.key().clone(),
-                },
-            );
+        if self.by_instance.contains_key(&instance_key) {
+            return Err(ExtensionError::ConflictingExtension {
+                target: extension.target(),
+                key: extension.key().clone(),
+            });
         }
 
-        self.by_instance
-            .insert(instance_key, extension);
+        self.by_instance.insert(instance_key, extension);
 
         Ok(())
     }
 
     /// Returns an extension by target and contract key.
     #[must_use]
-    pub fn get(
-        &self,
-        target: ExtensionTarget,
-        key: &ExtensionKey,
-    ) -> Option<&Extension> {
-        let instance_key =
-            ExtensionInstanceKey::new(
-                target,
-                key.clone(),
-            );
+    pub fn get(&self, target: ExtensionTarget, key: &ExtensionKey) -> Option<&Extension> {
+        let instance_key = ExtensionInstanceKey::new(target, key.clone());
 
         self.by_instance.get(&instance_key)
     }
 
     /// Returns an extension by its occurrence identity.
     #[must_use]
-    pub fn get_by_id(
-        &self,
-        id: ExtensionId,
-    ) -> Option<&Extension> {
+    pub fn get_by_id(&self, id: ExtensionId) -> Option<&Extension> {
         self.by_instance
             .values()
             .find(|extension| extension.id() == id)
@@ -1463,45 +1296,27 @@ impl ExtensionSet {
 
     /// Returns whether an extension occurrence exists.
     #[must_use]
-    pub fn contains_id(
-        &self,
-        id: ExtensionId,
-    ) -> bool {
+    pub fn contains_id(&self, id: ExtensionId) -> bool {
         self.get_by_id(id).is_some()
     }
 
     /// Removes an extension by target and contract key.
-    pub fn remove(
-        &mut self,
-        target: ExtensionTarget,
-        key: &ExtensionKey,
-    ) -> Option<Extension> {
-        let instance_key =
-            ExtensionInstanceKey::new(
-                target,
-                key.clone(),
-            );
+    pub fn remove(&mut self, target: ExtensionTarget, key: &ExtensionKey) -> Option<Extension> {
+        let instance_key = ExtensionInstanceKey::new(target, key.clone());
 
         self.by_instance.remove(&instance_key)
     }
 
     /// Returns deterministic extension iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &Extension> {
+    pub fn iter(&self) -> impl Iterator<Item = &Extension> {
         self.by_instance.values()
     }
 
     /// Returns all extensions targeting one IR entity.
-    pub fn for_target(
-        &self,
-        target: ExtensionTarget,
-    ) -> impl Iterator<Item = &Extension> {
+    pub fn for_target(&self, target: ExtensionTarget) -> impl Iterator<Item = &Extension> {
         self.by_instance
             .iter()
-            .filter(move |(instance, _)| {
-                instance.target == target
-            })
+            .filter(move |(instance, _)| instance.target == target)
             .map(|(_, extension)| extension)
     }
 
@@ -1512,39 +1327,30 @@ impl ExtensionSet {
     /// Conflicting payloads are rejected.
     ///
     /// Nothing is silently overwritten.
-    pub fn merge(
-        &mut self,
-        other: &ExtensionSet,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two extensions attempted to occupy the same target/contract slot with different semantics.
+    pub fn merge(&mut self, other: &Self) -> Result<(), ExtensionError> {
         for extension in other.iter() {
             let instance_key =
-                ExtensionInstanceKey::new(
-                    extension.target(),
-                    extension.key().clone(),
-                );
+                ExtensionInstanceKey::new(extension.target(), extension.key().clone());
 
             match self.by_instance.get(&instance_key) {
                 None => {
-                    self.by_instance.insert(
-                        instance_key,
-                        extension.clone(),
-                    );
+                    self.by_instance.insert(instance_key, extension.clone());
                 }
 
-                Some(existing)
-                    if existing == extension =>
-                {
+                Some(existing) if existing == extension => {
                     // Already present with identical
                     // semantics. Nothing to do.
                 }
 
                 Some(_) => {
-                    return Err(
-                        ExtensionError::ConflictingExtension {
-                            target: extension.target(),
-                            key: extension.key().clone(),
-                        },
-                    );
+                    return Err(ExtensionError::ConflictingExtension {
+                        target: extension.target(),
+                        key: extension.key().clone(),
+                    });
                 }
             }
         }
@@ -1553,9 +1359,11 @@ impl ExtensionSet {
     }
 
     /// Validates every extension in the set.
-    pub fn validate(
-        &self,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] when `validate` fails.
+    pub fn validate(&self) -> Result<(), ExtensionError> {
         for extension in self.iter() {
             extension.validate()?;
         }
@@ -1581,15 +1389,7 @@ impl Default for ExtensionSet {
 /// It allows a validator, serializer, dialect manager, or compatibility layer
 /// to record what contract is known without making the extension mechanism
 /// itself depend on those systems.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ExtensionDescriptor {
     key: ExtensionKey,
     description: Option<String>,
@@ -1598,9 +1398,7 @@ pub struct ExtensionDescriptor {
 impl ExtensionDescriptor {
     /// Creates a descriptor without a human-readable description.
     #[must_use]
-    pub fn new(
-        key: ExtensionKey,
-    ) -> Self {
+    pub const fn new(key: ExtensionKey) -> Self {
         Self {
             key,
             description: None,
@@ -1609,10 +1407,7 @@ impl ExtensionDescriptor {
 
     /// Creates a descriptor with a human-readable description.
     #[must_use]
-    pub fn with_description<S>(
-        key: ExtensionKey,
-        description: S,
-    ) -> Self
+    pub fn with_description<S>(key: ExtensionKey, description: S) -> Self
     where
         S: Into<String>,
     {
@@ -1624,7 +1419,7 @@ impl ExtensionDescriptor {
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
@@ -1644,12 +1439,7 @@ impl ExtensionDescriptor {
 /// This registry describes known contracts. It does not execute them.
 ///
 /// Unknown extensions do not need to be registered in order to be preserved.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExtensionRegistry {
     descriptors: BTreeMap<ExtensionKey, ExtensionDescriptor>,
 }
@@ -1657,7 +1447,7 @@ pub struct ExtensionRegistry {
 impl ExtensionRegistry {
     /// Creates an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             descriptors: BTreeMap::new(),
         }
@@ -1668,70 +1458,46 @@ impl ExtensionRegistry {
     /// Re-registering an identical descriptor is accepted.
     ///
     /// Registering the same key with a different descriptor is rejected.
-    pub fn register(
-        &mut self,
-        descriptor: ExtensionDescriptor,
-    ) -> Result<(), ExtensionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExtensionError`] in these cases: two descriptors attempted to define the same extension contract differently.
+    pub fn register(&mut self, descriptor: ExtensionDescriptor) -> Result<(), ExtensionError> {
         let key = descriptor.key().clone();
 
         match self.descriptors.get(&key) {
             None => {
-                self.descriptors.insert(
-                    key,
-                    descriptor,
-                );
+                self.descriptors.insert(key, descriptor);
                 Ok(())
             }
 
-            Some(existing)
-                if existing == &descriptor =>
-            {
-                Ok(())
-            }
+            Some(existing) if existing == &descriptor => Ok(()),
 
-            Some(_) => Err(
-                ExtensionError::ConflictingDescriptor {
-                    key,
-                },
-            ),
+            Some(_) => Err(ExtensionError::ConflictingDescriptor { key }),
         }
     }
 
     /// Returns a descriptor by contract key.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &ExtensionKey,
-    ) -> Option<&ExtensionDescriptor> {
+    pub fn get(&self, key: &ExtensionKey) -> Option<&ExtensionDescriptor> {
         self.descriptors.get(key)
     }
 
     /// Returns whether the contract is known.
     #[must_use]
-    pub fn contains(
-        &self,
-        key: &ExtensionKey,
-    ) -> bool {
+    pub fn contains(&self, key: &ExtensionKey) -> bool {
         self.descriptors.contains_key(key)
     }
 
     /// Returns whether the supplied version can be consumed by the registered
     /// descriptor's contract.
     #[must_use]
-    pub fn supports(
-        &self,
-        key: &ExtensionKey,
-    ) -> bool {
-        self.descriptors
-            .keys()
-            .any(|registered| {
-                registered.namespace()
-                    == key.namespace()
-                    && registered.name()
-                        == key.name()
-                    && registered.version()
-                        .supports(key.version())
-            })
+    pub fn supports(&self, key: &ExtensionKey) -> bool {
+        self.descriptors.keys().any(|registered| {
+            registered.namespace() == key.namespace()
+                && registered.name() == key.name()
+                && registered.version().supports(key.version())
+        })
     }
 
     /// Returns the number of registered contracts.
@@ -1747,9 +1513,7 @@ impl ExtensionRegistry {
     }
 
     /// Returns deterministic registry iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &ExtensionDescriptor> {
+    pub fn iter(&self) -> impl Iterator<Item = &ExtensionDescriptor> {
         self.descriptors.values()
     }
 }
@@ -1765,18 +1529,14 @@ impl Default for ExtensionRegistry {
 // =============================================================================
 
 /// Validates an extension key.
-pub fn validate_extension_key(
-    key: &ExtensionKey,
-) -> Result<(), ExtensionError> {
-    validate_qualified_identifier(
-        key.namespace().as_str(),
-        "extension namespace",
-    )?;
+///
+/// # Errors
+///
+/// Returns an [`ExtensionError`] when `validate_qualified_identifier` or `validate_identifier` fails.
+pub fn validate_extension_key(key: &ExtensionKey) -> Result<(), ExtensionError> {
+    validate_qualified_identifier(key.namespace().as_str(), "extension namespace")?;
 
-    validate_identifier(
-        key.name().as_str(),
-        "extension name",
-    )?;
+    validate_identifier(key.name().as_str(), "extension name")?;
 
     Ok(())
 }
@@ -1785,9 +1545,11 @@ pub fn validate_extension_key(
 ///
 /// Identity `0` is permitted because this module does not impose allocation
 /// policy. The owning identity allocator decides which values are valid.
-pub fn validate_extension_id(
-    _id: ExtensionId,
-) -> Result<(), ExtensionError> {
+///
+/// # Errors
+///
+/// Returns an [`ExtensionError`] when validation finds a violated invariant.
+pub const fn validate_extension_id(_id: ExtensionId) -> Result<(), ExtensionError> {
     Ok(())
 }
 
@@ -1808,48 +1570,30 @@ pub fn validate_extension_id(
 /// This is intentionally an ASCII structural grammar. Unicode extension
 /// namespaces can be introduced later by a versioned extension contract
 /// without changing the core semantics of extension storage.
-fn validate_identifier(
-    value: &str,
-    what: &'static str,
-) -> Result<(), ExtensionError> {
+fn validate_identifier(value: &str, what: &'static str) -> Result<(), ExtensionError> {
     if value.is_empty() {
-        return Err(
-            ExtensionError::EmptyIdentifier {
-                what,
-            },
-        );
+        return Err(ExtensionError::EmptyIdentifier { what });
     }
 
     let mut characters = value.bytes();
 
-    let first = match characters.next() {
-        Some(value) => value,
-        None => {
-            return Err(
-                ExtensionError::EmptyIdentifier {
-                    what,
-                },
-            );
-        }
+    let Some(first) = characters.next() else {
+        return Err(ExtensionError::EmptyIdentifier { what });
     };
 
     if !is_identifier_start(first) {
-        return Err(
-            ExtensionError::InvalidIdentifier {
-                what,
-                value: value.to_owned(),
-            },
-        );
+        return Err(ExtensionError::InvalidIdentifier {
+            what,
+            value: value.to_owned(),
+        });
     }
 
     for byte in characters {
         if !is_identifier_continue(byte) {
-            return Err(
-                ExtensionError::InvalidIdentifier {
-                    what,
-                    value: value.to_owned(),
-                },
-            );
+            return Err(ExtensionError::InvalidIdentifier {
+                what,
+                value: value.to_owned(),
+            });
         }
     }
 
@@ -1857,23 +1601,13 @@ fn validate_identifier(
 }
 
 /// Validates a dot-separated qualified identifier.
-fn validate_qualified_identifier(
-    value: &str,
-    what: &'static str,
-) -> Result<(), ExtensionError> {
+fn validate_qualified_identifier(value: &str, what: &'static str) -> Result<(), ExtensionError> {
     if value.is_empty() {
-        return Err(
-            ExtensionError::EmptyIdentifier {
-                what,
-            },
-        );
+        return Err(ExtensionError::EmptyIdentifier { what });
     }
 
     for segment in value.split('.') {
-        validate_identifier(
-            segment,
-            what,
-        )?;
+        validate_identifier(segment, what)?;
     }
 
     Ok(())
@@ -1882,19 +1616,12 @@ fn validate_qualified_identifier(
 /// Validates a deterministic extension payload map key.
 ///
 /// Map keys intentionally use the same identifier grammar as extension names.
-fn validate_map_key(
-    key: &str,
-) -> Result<(), ExtensionError> {
-    validate_identifier(
-        key,
-        "extension payload map key",
-    )
+fn validate_map_key(key: &str) -> Result<(), ExtensionError> {
+    validate_identifier(key, "extension payload map key")
 }
 
 #[inline]
-fn is_identifier_start(
-    byte: u8,
-) -> bool {
+const fn is_identifier_start(byte: u8) -> bool {
     matches!(
         byte,
         b'A'..=b'Z'
@@ -1904,9 +1631,7 @@ fn is_identifier_start(
 }
 
 #[inline]
-fn is_identifier_continue(
-    byte: u8,
-) -> bool {
+const fn is_identifier_continue(byte: u8) -> bool {
     matches!(
         byte,
         b'A'..=b'Z'
@@ -1934,11 +1659,8 @@ fn is_identifier_continue(
 ///
 /// Canonical cryptographic hashing belongs to `quantum::ir::hash`.
 #[must_use]
-pub fn structural_hash(
-    extension: &Extension,
-) -> u64 {
-    let mut hasher =
-        std::collections::hash_map::DefaultHasher::new();
+pub fn structural_hash(extension: &Extension) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
     extension.hash(&mut hasher);
 
@@ -1950,11 +1672,8 @@ pub fn structural_hash(
 /// Iteration order is deterministic because the underlying collection is a
 /// `BTreeMap`.
 #[must_use]
-pub fn structural_hash_set(
-    extensions: &ExtensionSet,
-) -> u64 {
-    let mut hasher =
-        std::collections::hash_map::DefaultHasher::new();
+pub fn structural_hash_set(extensions: &ExtensionSet) -> u64 {
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
     for extension in extensions.iter() {
         extension.hash(&mut hasher);
@@ -1968,12 +1687,7 @@ pub fn structural_hash_set(
 // =============================================================================
 
 /// Structural and compatibility errors produced by the extension subsystem.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExtensionError {
     /// An identifier was empty.
     EmptyIdentifier {
@@ -2015,39 +1729,21 @@ pub enum ExtensionError {
 }
 
 impl fmt::Display for ExtensionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { what } => {
-                write!(
-                    formatter,
-                    "{what} must not be empty"
-                )
+                write!(formatter, "{what} must not be empty")
             }
 
-            Self::InvalidIdentifier {
-                what,
-                value,
-            } => {
-                write!(
-                    formatter,
-                    "invalid {what} `{value}`"
-                )
+            Self::InvalidIdentifier { what, value } => {
+                write!(formatter, "invalid {what} `{value}`")
             }
 
             Self::DuplicatePayloadKey { key } => {
-                write!(
-                    formatter,
-                    "duplicate extension payload key `{key}`"
-                )
+                write!(formatter, "duplicate extension payload key `{key}`")
             }
 
-            Self::ConflictingExtension {
-                target,
-                key,
-            } => {
+            Self::ConflictingExtension { target, key } => {
                 write!(
                     formatter,
                     "conflicting extension `{key}` on target `{target}`"
@@ -2055,10 +1751,7 @@ impl fmt::Display for ExtensionError {
             }
 
             Self::ConflictingDescriptor { key } => {
-                write!(
-                    formatter,
-                    "conflicting descriptor for extension `{key}`"
-                )
+                write!(formatter, "conflicting descriptor for extension `{key}`")
             }
         }
     }
@@ -2074,605 +1767,288 @@ impl std::error::Error for ExtensionError {}
 mod tests {
     use super::*;
 
-    fn key(
-        namespace: &str,
-        name: &str,
-    ) -> ExtensionKey {
-        ExtensionKey::new(
-            namespace,
-            name,
-            ExtensionVersion::new(
-                1,
-                0,
-                0,
-            ),
-        )
-        .expect("valid extension key")
+    fn key(namespace: &str, name: &str) -> ExtensionKey {
+        ExtensionKey::new(namespace, name, ExtensionVersion::new(1, 0, 0))
+            .expect("valid extension key")
     }
 
     #[test]
     fn version_support_is_conservative() {
-        let consumer =
-            ExtensionVersion::new(
-                1,
-                2,
-                3,
-            );
+        let consumer = ExtensionVersion::new(1, 2, 3);
 
-        assert!(
-            consumer.supports(
-                ExtensionVersion::new(
-                    1,
-                    0,
-                    0,
-                )
-            )
-        );
+        assert!(consumer.supports(ExtensionVersion::new(1, 0, 0,)));
 
-        assert!(
-            consumer.supports(
-                ExtensionVersion::new(
-                    1,
-                    2,
-                    3,
-                )
-            )
-        );
+        assert!(consumer.supports(ExtensionVersion::new(1, 2, 3,)));
 
-        assert!(
-            !consumer.supports(
-                ExtensionVersion::new(
-                    1,
-                    2,
-                    4,
-                )
-            )
-        );
+        assert!(!consumer.supports(ExtensionVersion::new(1, 2, 4,)));
 
-        assert!(
-            !consumer.supports(
-                ExtensionVersion::new(
-                    1,
-                    3,
-                    0,
-                )
-            )
-        );
+        assert!(!consumer.supports(ExtensionVersion::new(1, 3, 0,)));
 
-        assert!(
-            !consumer.supports(
-                ExtensionVersion::new(
-                    2,
-                    0,
-                    0,
-                )
-            )
-        );
+        assert!(!consumer.supports(ExtensionVersion::new(2, 0, 0,)));
     }
 
     #[test]
     fn namespace_validation_is_structural() {
-        assert!(
-            ExtensionNamespace::new(
-                "hardware.vendor"
-            )
-            .is_ok()
-        );
+        assert!(ExtensionNamespace::new("hardware.vendor").is_ok());
 
-        assert!(
-            ExtensionNamespace::new(
-                "research.analog"
-            )
-            .is_ok()
-        );
+        assert!(ExtensionNamespace::new("research.analog").is_ok());
 
-        assert!(
-            ExtensionNamespace::new(
-                ""
-            )
-            .is_err()
-        );
+        assert!(ExtensionNamespace::new("").is_err());
 
-        assert!(
-            ExtensionNamespace::new(
-                ".hardware"
-            )
-            .is_err()
-        );
+        assert!(ExtensionNamespace::new(".hardware").is_err());
 
-        assert!(
-            ExtensionNamespace::new(
-                "hardware."
-            )
-            .is_err()
-        );
+        assert!(ExtensionNamespace::new("hardware.").is_err());
     }
 
     #[test]
     fn extension_name_validation_is_structural() {
-        assert!(
-            ExtensionName::new(
-                "native_operation"
-            )
-            .is_ok()
-        );
+        assert!(ExtensionName::new("native_operation").is_ok());
 
-        assert!(
-            ExtensionName::new(
-                "123native"
-            )
-            .is_err()
-        );
+        assert!(ExtensionName::new("123native").is_err());
 
-        assert!(
-            ExtensionName::new(
-                ""
-            )
-            .is_err()
-        );
+        assert!(ExtensionName::new("").is_err());
     }
 
     #[test]
     fn extension_key_is_deterministic() {
-        let key =
-            key(
-                "zamani",
-                "logical",
-            );
+        let key = key("zamani", "logical");
 
-        assert_eq!(
-            key.to_string(),
-            "zamani.logical@1.0.0"
-        );
+        assert_eq!(key.to_string(), "zamani.logical@1.0.0");
 
-        assert_eq!(
-            key.qualified_name(),
-            "zamani.logical@1.0.0"
-        );
+        assert_eq!(key.qualified_name(), "zamani.logical@1.0.0");
     }
 
     #[test]
     fn payload_maps_are_deterministic() {
-        let payload =
-            ExtensionValue::map([
-                (
-                    "z",
-                    ExtensionValue::Unsigned(2),
-                ),
-                (
-                    "a",
-                    ExtensionValue::Unsigned(1),
-                ),
-            ])
-            .expect("valid map");
+        let payload = ExtensionValue::map([
+            ("z", ExtensionValue::Unsigned(2)),
+            ("a", ExtensionValue::Unsigned(1)),
+        ])
+        .expect("valid map");
 
-        let map =
-            payload
-                .as_map()
-                .expect("map");
+        let map = payload.as_map().expect("map");
 
-        let keys: Vec<&str> =
-            map.keys()
-                .map(String::as_str)
-                .collect();
+        let keys: Vec<&str> = map.keys().map(String::as_str).collect();
 
-        assert_eq!(
-            keys,
-            vec!["a", "z"]
-        );
+        assert_eq!(keys, vec!["a", "z"]);
     }
 
     #[test]
     fn payload_map_rejects_duplicate_keys() {
-        let result =
-            ExtensionValue::map(vec![
-                (
-                    "x",
-                    ExtensionValue::Unsigned(1),
-                ),
-                (
-                    "x",
-                    ExtensionValue::Unsigned(2),
-                ),
-            ]);
+        let result = ExtensionValue::map(vec![
+            ("x", ExtensionValue::Unsigned(1)),
+            ("x", ExtensionValue::Unsigned(2)),
+        ]);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    ExtensionError::DuplicatePayloadKey {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(ExtensionError::DuplicatePayloadKey { .. })
+        ));
     }
 
     #[test]
     fn payload_validation_recurses() {
-        let payload =
-            ExtensionValue::Map(
-                BTreeMap::from([
-                    (
-                        "outer",
-                        ExtensionValue::Array(
-                            vec![
-                                ExtensionValue::Map(
-                                    BTreeMap::from([
-                                        (
-                                            "inner",
-                                            ExtensionValue::Boolean(
-                                                true,
-                                            ),
-                                        ),
-                                    ]),
-                                ),
-                            ],
-                        ),
-                    ),
-                ]),
-            );
+        let payload = ExtensionValue::Map(BTreeMap::from([(
+            "outer".to_owned(),
+            ExtensionValue::Array(vec![ExtensionValue::Map(BTreeMap::from([(
+                "inner".to_owned(),
+                ExtensionValue::Boolean(true),
+            )]))]),
+        )]));
 
-        assert!(
-            payload.validate().is_ok()
-        );
+        assert!(payload.validate().is_ok());
     }
 
     #[test]
     fn extension_can_target_logical_qubit() {
-        let extension =
-            Extension::new(
-                ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::LogicalQubit(
-                    QubitId::new(0),
-                ),
-                ExtensionValue::Boolean(
-                    true,
-                ),
-            )
-            .expect("valid extension");
+        let extension = Extension::new(
+            ExtensionId::new(1),
+            key("zamani", "logical"),
+            ExtensionTarget::LogicalQubit(QubitId::new(0)),
+            ExtensionValue::Boolean(true),
+        )
+        .expect("valid extension");
 
-        assert_eq!(
-            extension
-                .target()
-                .logical_qubit(),
-            Some(QubitId::new(0))
-        );
+        assert_eq!(extension.target().logical_qubit(), Some(QubitId::new(0)));
     }
 
     #[test]
     fn extension_can_target_physical_qubit() {
-        let extension =
-            Extension::new(
-                ExtensionId::new(2),
-                key(
-                    "hardware",
-                    "physical",
-                ),
-                ExtensionTarget::PhysicalQubit(
-                    PhysicalQubitId::new(7),
-                ),
-                ExtensionValue::String(
-                    "example".to_owned(),
-                ),
-            )
-            .expect("valid extension");
+        let extension = Extension::new(
+            ExtensionId::new(2),
+            key("hardware", "physical"),
+            ExtensionTarget::PhysicalQubit(PhysicalQubitId::new(7)),
+            ExtensionValue::String("example".to_owned()),
+        )
+        .expect("valid extension");
 
         assert_eq!(
-            extension
-                .target()
-                .physical_qubit(),
-            Some(
-                PhysicalQubitId::new(7)
-            )
+            extension.target().physical_qubit(),
+            Some(PhysicalQubitId::new(7))
         );
     }
 
     #[test]
     fn extension_set_rejects_conflicts() {
-        let mut set =
-            ExtensionSet::new();
+        let mut set = ExtensionSet::new();
 
-        let first =
-            Extension::new(
-                ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::LogicalQubit(
-                    QubitId::new(0),
-                ),
-                ExtensionValue::Boolean(
-                    true,
-                ),
-            )
-            .expect("valid extension");
+        let first = Extension::new(
+            ExtensionId::new(1),
+            key("zamani", "logical"),
+            ExtensionTarget::LogicalQubit(QubitId::new(0)),
+            ExtensionValue::Boolean(true),
+        )
+        .expect("valid extension");
 
-        let second =
-            Extension::new(
-                ExtensionId::new(2),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::LogicalQubit(
-                    QubitId::new(0),
-                ),
-                ExtensionValue::Boolean(
-                    false,
-                ),
-            )
-            .expect("valid extension");
+        let second = Extension::new(
+            ExtensionId::new(2),
+            key("zamani", "logical"),
+            ExtensionTarget::LogicalQubit(QubitId::new(0)),
+            ExtensionValue::Boolean(false),
+        )
+        .expect("valid extension");
 
-        assert!(
-            set.insert(first).is_ok()
-        );
+        assert!(set.insert(first).is_ok());
 
-        assert!(
-            matches!(
-                set.insert(second),
-                Err(
-                    ExtensionError::ConflictingExtension {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            set.insert(second),
+            Err(ExtensionError::ConflictingExtension { .. })
+        ));
     }
 
     #[test]
-    fn_same_contract_can_target_multiple_entities() {
-        let mut set =
-            ExtensionSet::new();
+    fn same_contract_can_target_multiple_entities() {
+        let mut set = ExtensionSet::new();
 
-        let first =
-            Extension::new(
-                ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::LogicalQubit(
-                    QubitId::new(0),
-                ),
-                ExtensionValue::Boolean(
-                    true,
-                ),
-            )
-            .expect("valid extension");
+        let first = Extension::new(
+            ExtensionId::new(1),
+            key("zamani", "logical"),
+            ExtensionTarget::LogicalQubit(QubitId::new(0)),
+            ExtensionValue::Boolean(true),
+        )
+        .expect("valid extension");
 
-        let second =
-            Extension::new(
-                ExtensionId::new(2),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::LogicalQubit(
-                    QubitId::new(1),
-                ),
-                ExtensionValue::Boolean(
-                    true,
-                ),
-            )
-            .expect("valid extension");
+        let second = Extension::new(
+            ExtensionId::new(2),
+            key("zamani", "logical"),
+            ExtensionTarget::LogicalQubit(QubitId::new(1)),
+            ExtensionValue::Boolean(true),
+        )
+        .expect("valid extension");
 
-        assert!(
-            set.insert(first).is_ok()
-        );
+        assert!(set.insert(first).is_ok());
 
-        assert!(
-            set.insert(second).is_ok()
-        );
+        assert!(set.insert(second).is_ok());
 
-        assert_eq!(
-            set.len(),
-            2
-        );
+        assert_eq!(set.len(), 2);
     }
 
     #[test]
     fn identical_extensions_merge_without_duplication() {
-        let extension =
-            Extension::new(
-                ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::Program(
-                    ProgramId::new(10),
-                ),
-                ExtensionValue::Null,
-            )
-            .expect("valid extension");
-
-        let mut left =
-            ExtensionSet::new();
-
-        let mut right =
-            ExtensionSet::new();
-
-        left.insert(
-            extension.clone()
+        let extension = Extension::new(
+            ExtensionId::new(1),
+            key("zamani", "logical"),
+            ExtensionTarget::Program(ProgramId::new(10)),
+            ExtensionValue::Null,
         )
-        .expect("insert");
+        .expect("valid extension");
 
-        right.insert(
-            extension
-        )
-        .expect("insert");
+        let mut left = ExtensionSet::new();
 
-        assert!(
-            left.merge(&right).is_ok()
-        );
+        let mut right = ExtensionSet::new();
 
-        assert_eq!(
-            left.len(),
-            1
-        );
+        left.insert(extension.clone()).expect("insert");
+
+        right.insert(extension).expect("insert");
+
+        assert!(left.merge(&right).is_ok());
+
+        assert_eq!(left.len(), 1);
     }
 
     #[test]
     fn conflicting_merge_is_rejected() {
-        let mut left =
-            ExtensionSet::new();
+        let mut left = ExtensionSet::new();
 
-        let mut right =
-            ExtensionSet::new();
+        let mut right = ExtensionSet::new();
 
         left.insert(
             Extension::new(
                 ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::Program(
-                    ProgramId::new(1),
-                ),
-                ExtensionValue::Boolean(
-                    true,
-                ),
+                key("zamani", "logical"),
+                ExtensionTarget::Program(ProgramId::new(1)),
+                ExtensionValue::Boolean(true),
             )
             .expect("valid extension"),
         )
         .expect("insert");
 
-        right.insert(
-            Extension::new(
-                ExtensionId::new(2),
-                key(
-                    "zamani",
-                    "logical",
-                ),
-                ExtensionTarget::Program(
-                    ProgramId::new(1),
-                ),
-                ExtensionValue::Boolean(
-                    false,
-                ),
-            )
-            .expect("valid extension"),
-        )
-        .expect("insert");
-
-        assert!(
-            matches!(
-                left.merge(&right),
-                Err(
-                    ExtensionError::ConflictingExtension {
-                        ..
-                    }
+        right
+            .insert(
+                Extension::new(
+                    ExtensionId::new(2),
+                    key("zamani", "logical"),
+                    ExtensionTarget::Program(ProgramId::new(1)),
+                    ExtensionValue::Boolean(false),
                 )
+                .expect("valid extension"),
             )
-        );
+            .expect("insert");
+
+        assert!(matches!(
+            left.merge(&right),
+            Err(ExtensionError::ConflictingExtension { .. })
+        ));
     }
 
     #[test]
     fn registry_rejects_conflicting_descriptors() {
-        let contract =
-            key(
-                "research",
-                "analog",
-            );
+        let contract = key("research", "analog");
 
-        let first =
-            ExtensionDescriptor::with_description(
-                contract.clone(),
-                "first",
-            );
+        let first = ExtensionDescriptor::with_description(contract.clone(), "first");
 
-        let second =
-            ExtensionDescriptor::with_description(
-                contract,
-                "second",
-            );
+        let second = ExtensionDescriptor::with_description(contract, "second");
 
-        let mut registry =
-            ExtensionRegistry::new();
+        let mut registry = ExtensionRegistry::new();
 
-        registry
-            .register(first)
-            .expect("first registration");
+        registry.register(first).expect("first registration");
 
-        assert!(
-            matches!(
-                registry.register(second),
-                Err(
-                    ExtensionError::ConflictingDescriptor {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            registry.register(second),
+            Err(ExtensionError::ConflictingDescriptor { .. })
+        ));
     }
 
     #[test]
     fn structural_hash_is_stable_for_equal_extensions() {
-        let first =
-            Extension::new(
-                ExtensionId::new(1),
-                key(
-                    "zamani",
-                    "test",
-                ),
-                ExtensionTarget::Program(
-                    ProgramId::new(1),
-                ),
-                ExtensionValue::Unsigned(
-                    42,
-                ),
-            )
-            .expect("valid extension");
+        let first = Extension::new(
+            ExtensionId::new(1),
+            key("zamani", "test"),
+            ExtensionTarget::Program(ProgramId::new(1)),
+            ExtensionValue::Unsigned(42),
+        )
+        .expect("valid extension");
 
-        let second =
-            first.clone();
+        let second = first.clone();
 
-        assert_eq!(
-            structural_hash(&first),
-            structural_hash(&second)
-        );
+        assert_eq!(structural_hash(&first), structural_hash(&second));
     }
 
     #[test]
     fn unknown_opaque_extensions_are_preserved_structurally() {
-        let extension =
-            Extension::new(
-                ExtensionId::new(99),
-                key(
-                    "future.architecture",
-                    "operation",
-                ),
-                ExtensionTarget::Global,
-                ExtensionValue::Opaque {
-                    tag: "future.binary".to_owned(),
-                    data: vec![
-                        0,
-                        1,
-                        2,
-                        3,
-                        4,
-                    ],
-                },
-            )
-            .expect("valid opaque extension");
+        let extension = Extension::new(
+            ExtensionId::new(99),
+            key("future.architecture", "operation"),
+            ExtensionTarget::Global,
+            ExtensionValue::Opaque {
+                tag: "future.binary".to_owned(),
+                data: vec![0, 1, 2, 3, 4],
+            },
+        )
+        .expect("valid opaque extension");
 
-        assert!(
-            extension
-                .payload()
-                .is_opaque()
-        );
+        assert!(extension.payload().is_opaque());
 
-        assert!(
-            extension
-                .validate()
-                .is_ok()
-        );
+        assert!(extension.validate().is_ok());
     }
 }

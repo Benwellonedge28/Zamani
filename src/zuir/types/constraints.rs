@@ -16,16 +16,16 @@
 //!
 //! OWNS
 //!
-//! - Constraint identities within a ConstraintSet.
+//! - Constraint identities within a `ConstraintSet`.
 //! - Constraint expressions and their validation.
 //! - Constraint collection, composition, and evaluation outcomes.
 //! - An extensible evaluator interface.
 //! - A deterministic evaluator for explicitly supplied literal facts.
-//! - Conversion that preserves the meaning of existing TypeConstraint values.
+//! - Conversion that preserves the meaning of existing `TypeConstraint` values.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
-//! - Canonical TypeId allocation, type registration, or type interning.
+//! - Canonical `TypeId` allocation, type registration, or type interning.
 //! - Type definitions or type compatibility.
 //! - Source-language expression parsing.
 //! - Generic inference or specialization policy.
@@ -36,9 +36,9 @@
 //!
 //! INTEGRATION
 //!
-//! - Uses TypeConstraint, SymbolicExpression, TypeRef, and Dimension from
+//! - Uses `TypeConstraint`, `SymbolicExpression`, `TypeRef`, and Dimension from
 //!   `types/type_def.rs`.
-//! - Uses QualifiedName from `schema/types.rs`.
+//! - Uses `QualifiedName` from `schema/types.rs`.
 //! - `types/type_def.rs` remains the owner of semantic type declarations.
 //! - `types/layout.rs` preserves symbolic dimensions and does not solve them.
 //! - `types/compatibility.rs` owns equivalence and conversion legality.
@@ -66,7 +66,7 @@
 //!
 //! FREEZE CRITERIA
 //!
-//! - Existing TypeConstraint variants are preserved without reinterpretation.
+//! - Existing `TypeConstraint` variants are preserved without reinterpretation.
 //! - Unknown extensions remain explicit.
 //! - Evaluator outcomes distinguish uncertainty from failure.
 //! - Numeric comparisons avoid fixed-width overflow.
@@ -74,13 +74,11 @@
 //! - Tests cover parsing, evaluation, aggregation, and invalid inputs.
 
 use crate::zuir::schema::types::QualifiedName;
-use crate::zuir::types::type_def::{
-    Dimension, SymbolicExpression, TypeConstraint, TypeRef,
-};
+use crate::zuir::types::type_def::{Dimension, SymbolicExpression, TypeConstraint, TypeRef};
 
 use serde::{Deserialize, Serialize};
 use std::cmp::Ordering;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 /// A stable name for a symbolic variable.
@@ -96,6 +94,10 @@ impl ConstraintVariable {
     ///
     /// This checks only the local representation invariant. Source-language
     /// name resolution and namespace authorization belong elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
@@ -136,6 +138,10 @@ impl Natural {
     ///
     /// Leading zeroes are normalized. Signs, separators, and non-decimal
     /// characters are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the input cannot be parsed.
     pub fn parse(value: &str) -> Result<Self, ConstraintError> {
         if value.is_empty() {
             return Err(ConstraintError::InvalidNatural(value.to_owned()));
@@ -179,13 +185,15 @@ impl Natural {
     }
 
     /// Validate values that may have been deserialized without parsing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `parse` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         let parsed = Self::parse(&self.0)?;
 
         if parsed.0 != self.0 {
-            return Err(ConstraintError::NonCanonicalNatural(
-                self.0.clone(),
-            ));
+            return Err(ConstraintError::NonCanonicalNatural(self.0.clone()));
         }
 
         Ok(())
@@ -234,9 +242,11 @@ pub enum ConstraintExpression {
 
 impl ConstraintExpression {
     /// Construct an opaque expression after checking its local invariants.
-    pub fn source(
-        expression: SymbolicExpression,
-    ) -> Result<Self, ConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the input violates this function's preconditions.
+    pub fn source(expression: SymbolicExpression) -> Result<Self, ConstraintError> {
         if expression.expression.trim().is_empty() {
             return Err(ConstraintError::EmptyExpression);
         }
@@ -245,17 +255,26 @@ impl ConstraintExpression {
     }
 
     /// Construct an integer literal without host-width truncation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `parse` fails.
     pub fn integer(value: &str) -> Result<Self, ConstraintError> {
         Ok(Self::Integer(Natural::parse(value)?))
     }
 
     /// Construct a symbolic variable reference.
-    pub fn variable(
-        name: impl Into<String>,
-    ) -> Result<Self, ConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when the input violates this function's preconditions.
+    pub fn variable(name: impl Into<String>) -> Result<Self, ConstraintError> {
         Ok(Self::Variable(ConstraintVariable::new(name)?))
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         match self {
             Self::Source(source) if source.expression.trim().is_empty() => {
@@ -263,9 +282,7 @@ impl ConstraintExpression {
             }
             Self::Source(_) | Self::Boolean(_) => Ok(()),
             Self::Integer(value) => value.validate(),
-            Self::Variable(variable) => {
-                ConstraintVariable::new(variable.0.clone()).map(|_| ())
-            }
+            Self::Variable(variable) => ConstraintVariable::new(variable.0.clone()).map(|_| ()),
         }
     }
 }
@@ -292,9 +309,7 @@ pub enum Relation {
 #[non_exhaustive]
 pub enum Constraint {
     /// Preserve an existing constraint from the semantic type system.
-    DeclaredTypeConstraint {
-        constraint: TypeConstraint,
-    },
+    DeclaredTypeConstraint { constraint: TypeConstraint },
 
     /// Compare two expressions using a defined relation.
     Compare {
@@ -304,9 +319,7 @@ pub enum Constraint {
     },
 
     /// Require a symbolic expression to evaluate to true.
-    Predicate {
-        expression: ConstraintExpression,
-    },
+    Predicate { expression: ConstraintExpression },
 
     /// A requirement that a type implements a named semantic contract.
     Implements {
@@ -330,11 +343,13 @@ impl Constraint {
     ///
     /// This does not resolve names, prove type equality, or evaluate opaque
     /// expressions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         match self {
-            Self::DeclaredTypeConstraint { constraint } => {
-                validate_type_constraint(constraint)
-            }
+            Self::DeclaredTypeConstraint { constraint } => validate_type_constraint(constraint),
 
             Self::Compare { left, right, .. } => {
                 left.validate()?;
@@ -345,22 +360,19 @@ impl Constraint {
 
             Self::Implements { contract, .. } => contract
                 .validate()
-                .map_err(|error| {
-                    ConstraintError::InvalidQualifiedName(error.to_string())
-                }),
+                .map_err(|error| ConstraintError::InvalidQualifiedName(error.to_string())),
 
             Self::Extension {
                 namespace,
                 name,
                 arguments,
             } => {
-                namespace.validate().map_err(|error| {
-                    ConstraintError::InvalidQualifiedName(error.to_string())
-                })?;
+                namespace
+                    .validate()
+                    .map_err(|error| ConstraintError::InvalidQualifiedName(error.to_string()))?;
 
-                name.validate().map_err(|error| {
-                    ConstraintError::InvalidQualifiedName(error.to_string())
-                })?;
+                name.validate()
+                    .map_err(|error| ConstraintError::InvalidQualifiedName(error.to_string()))?;
 
                 for argument in arguments {
                     argument.validate()?;
@@ -373,18 +385,15 @@ impl Constraint {
 }
 
 /// Validate an existing type constraint without assigning new semantics.
-fn validate_type_constraint(
-    constraint: &TypeConstraint,
-) -> Result<(), ConstraintError> {
+fn validate_type_constraint(constraint: &TypeConstraint) -> Result<(), ConstraintError> {
     match constraint {
-        TypeConstraint::Implements(name) => validate_name(name),
-
-        TypeConstraint::EqualTo(TypeRef::Named(name)) => validate_name(name),
+        TypeConstraint::Implements(name) | TypeConstraint::EqualTo(TypeRef::Named(name)) => {
+            validate_name(name)
+        }
 
         TypeConstraint::EqualTo(TypeRef::Inline(_)) => Ok(()),
 
-        TypeConstraint::IntegerWidthAtLeast(expression)
-        | TypeConstraint::Shape(expression) => {
+        TypeConstraint::IntegerWidthAtLeast(expression) | TypeConstraint::Shape(expression) => {
             ConstraintExpression::source(expression.clone()).map(|_| ())
         }
 
@@ -424,28 +433,20 @@ impl From<TypeConstraint> for Constraint {
 #[non_exhaustive]
 pub enum ConstraintOutcome {
     Satisfied,
-    Violated {
-        explanation: String,
-    },
-    Unknown {
-        explanation: String,
-    },
-    Unsupported {
-        explanation: String,
-    },
-    Incomplete {
-        explanation: String,
-    },
+    Violated { explanation: String },
+    Unknown { explanation: String },
+    Unsupported { explanation: String },
+    Incomplete { explanation: String },
 }
 
 impl ConstraintOutcome {
     #[must_use]
-    pub fn is_satisfied(&self) -> bool {
+    pub const fn is_satisfied(&self) -> bool {
         matches!(self, Self::Satisfied)
     }
 
     #[must_use]
-    pub fn is_decisive(&self) -> bool {
+    pub const fn is_decisive(&self) -> bool {
         matches!(self, Self::Satisfied | Self::Violated { .. })
     }
 }
@@ -466,6 +467,9 @@ impl ConstraintEnvironment {
         Self::default()
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn bind_integer(
         &mut self,
         variable: ConstraintVariable,
@@ -475,27 +479,17 @@ impl ConstraintEnvironment {
         Ok(self.integers.insert(variable, value))
     }
 
-    pub fn bind_boolean(
-        &mut self,
-        variable: ConstraintVariable,
-        value: bool,
-    ) -> Option<bool> {
+    pub fn bind_boolean(&mut self, variable: ConstraintVariable, value: bool) -> Option<bool> {
         self.booleans.insert(variable, value)
     }
 
     #[must_use]
-    pub fn integer(
-        &self,
-        variable: &ConstraintVariable,
-    ) -> Option<&Natural> {
+    pub fn integer(&self, variable: &ConstraintVariable) -> Option<&Natural> {
         self.integers.get(variable)
     }
 
     #[must_use]
-    pub fn boolean(
-        &self,
-        variable: &ConstraintVariable,
-    ) -> Option<bool> {
+    pub fn boolean(&self, variable: &ConstraintVariable) -> Option<bool> {
         self.booleans.get(variable).copied()
     }
 }
@@ -559,16 +553,14 @@ impl ConstraintEvaluator for LiteralConstraintEvaluator {
                             }
                         }
                     }
-                    (EvaluatedValue::Unknown(reason), _)
-                    | (_, EvaluatedValue::Unknown(reason)) => {
+                    (EvaluatedValue::Unknown(reason), _) | (_, EvaluatedValue::Unknown(reason)) => {
                         ConstraintOutcome::Unknown {
                             explanation: reason,
                         }
                     }
                     _ => ConstraintOutcome::Unsupported {
-                        explanation:
-                            "comparison operands have incompatible value categories"
-                                .to_owned(),
+                        explanation: "comparison operands have incompatible value categories"
+                            .to_owned(),
                     },
                 }
             }
@@ -576,39 +568,32 @@ impl ConstraintEvaluator for LiteralConstraintEvaluator {
             Constraint::Predicate { expression } => {
                 match evaluate_expression(expression, environment) {
                     EvaluatedValue::Boolean(value) => boolean_outcome(value),
-                    EvaluatedValue::Unknown(reason) => {
-                        ConstraintOutcome::Unknown {
-                            explanation: reason,
-                        }
-                    }
+                    EvaluatedValue::Unknown(reason) => ConstraintOutcome::Unknown {
+                        explanation: reason,
+                    },
                     EvaluatedValue::Integer(_) => ConstraintOutcome::Unsupported {
-                        explanation:
-                            "a predicate must evaluate to a Boolean value".to_owned(),
+                        explanation: "a predicate must evaluate to a Boolean value".to_owned(),
                     },
                 }
             }
 
-            Constraint::DeclaredTypeConstraint { .. } => {
-                ConstraintOutcome::Unsupported {
-                    explanation:
-                        "the literal evaluator does not interpret semantic type constraints"
-                            .to_owned(),
-                }
-            }
-
-            Constraint::Implements { .. } => ConstraintOutcome::Unsupported {
-                explanation:
-                    "type-contract satisfaction requires the semantic type registry"
-                        .to_owned(),
+            Constraint::DeclaredTypeConstraint { .. } => ConstraintOutcome::Unsupported {
+                explanation: "the literal evaluator does not interpret semantic type constraints"
+                    .to_owned(),
             },
 
-            Constraint::Extension { namespace, name, .. } => {
-                ConstraintOutcome::Unsupported {
-                    explanation: format!(
-                        "no evaluator registered for extension constraint {namespace}::{name}"
-                    ),
-                }
-            }
+            Constraint::Implements { .. } => ConstraintOutcome::Unsupported {
+                explanation: "type-contract satisfaction requires the semantic type registry"
+                    .to_owned(),
+            },
+
+            Constraint::Extension {
+                namespace, name, ..
+            } => ConstraintOutcome::Unsupported {
+                explanation: format!(
+                    "no evaluator registered for extension constraint {namespace}::{name}"
+                ),
+            },
         }
     }
 }
@@ -624,36 +609,25 @@ fn evaluate_expression(
     environment: &ConstraintEnvironment,
 ) -> EvaluatedValue {
     match expression {
-        ConstraintExpression::Integer(value) => {
-            EvaluatedValue::Integer(value.clone())
-        }
-        ConstraintExpression::Boolean(value) => {
-            EvaluatedValue::Boolean(*value)
-        }
+        ConstraintExpression::Integer(value) => EvaluatedValue::Integer(value.clone()),
+        ConstraintExpression::Boolean(value) => EvaluatedValue::Boolean(*value),
         ConstraintExpression::Variable(variable) => {
-            if let Some(value) = environment.integer(variable) {
-                EvaluatedValue::Integer(value.clone())
-            } else if let Some(value) = environment.boolean(variable) {
-                EvaluatedValue::Boolean(value)
-            } else {
-                EvaluatedValue::Unknown(format!(
-                    "no value is bound for variable `{variable}`"
-                ))
+            match (environment.integer(variable), environment.boolean(variable)) {
+                (Some(value), _) => EvaluatedValue::Integer(value.clone()),
+                (None, Some(value)) => EvaluatedValue::Boolean(value),
+                (None, None) => {
+                    EvaluatedValue::Unknown(format!("no value is bound for variable `{variable}`"))
+                }
             }
         }
-        ConstraintExpression::Source(source) => {
-            EvaluatedValue::Unknown(format!(
-                "expression `{}` requires its owning semantic evaluator",
-                source.expression
-            ))
-        }
+        ConstraintExpression::Source(source) => EvaluatedValue::Unknown(format!(
+            "expression `{}` requires its owning semantic evaluator",
+            source.expression
+        )),
     }
 }
 
-fn compare_values(
-    ordering: Ordering,
-    relation: Relation,
-) -> ConstraintOutcome {
+fn compare_values(ordering: Ordering, relation: Relation) -> ConstraintOutcome {
     let satisfied = match relation {
         Relation::Equal => ordering == Ordering::Equal,
         Relation::NotEqual => ordering != Ordering::Equal,
@@ -686,18 +660,10 @@ fn boolean_outcome(value: bool) -> ConstraintOutcome {
 #[non_exhaustive]
 pub enum ConstraintSetOutcome {
     Satisfied,
-    Violated {
-        failures: Vec<ConstraintOutcome>,
-    },
-    Unknown {
-        details: Vec<ConstraintOutcome>,
-    },
-    Unsupported {
-        details: Vec<ConstraintOutcome>,
-    },
-    Incomplete {
-        details: Vec<ConstraintOutcome>,
-    },
+    Violated { failures: Vec<ConstraintOutcome> },
+    Unknown { details: Vec<ConstraintOutcome> },
+    Unsupported { details: Vec<ConstraintOutcome> },
+    Incomplete { details: Vec<ConstraintOutcome> },
 }
 
 /// A dynamically sized collection of constraints.
@@ -715,27 +681,28 @@ impl ConstraintSet {
         Self::default()
     }
 
-    pub fn from_constraints(
-        constraints: Vec<Constraint>,
-    ) -> Result<Self, ConstraintError> {
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
+    pub fn from_constraints(constraints: Vec<Constraint>) -> Result<Self, ConstraintError> {
         let set = Self { constraints };
         set.validate()?;
         Ok(set)
     }
 
-    pub fn push(
-        &mut self,
-        constraint: Constraint,
-    ) -> Result<(), ConstraintError> {
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
+    pub fn push(&mut self, constraint: Constraint) -> Result<(), ConstraintError> {
         constraint.validate()?;
         self.constraints.push(constraint);
         Ok(())
     }
 
-    pub fn extend<I>(
-        &mut self,
-        constraints: I,
-    ) -> Result<(), ConstraintError>
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
+    pub fn extend<I>(&mut self, constraints: I) -> Result<(), ConstraintError>
     where
         I: IntoIterator<Item = Constraint>,
     {
@@ -750,6 +717,9 @@ impl ConstraintSet {
         Ok(())
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         for constraint in &self.constraints {
             constraint.validate()?;
@@ -764,12 +734,12 @@ impl ConstraintSet {
     }
 
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.constraints.is_empty()
     }
 
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.constraints.len()
     }
 
@@ -793,57 +763,51 @@ impl ConstraintSet {
     }
 }
 
-fn aggregate_outcomes(
-    outcomes: Vec<ConstraintOutcome>,
-) -> ConstraintSetOutcome {
-    if outcomes.iter().any(|outcome| {
-        matches!(outcome, ConstraintOutcome::Violated { .. })
-    }) {
+fn aggregate_outcomes(outcomes: Vec<ConstraintOutcome>) -> ConstraintSetOutcome {
+    if outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, ConstraintOutcome::Violated { .. }))
+    {
         return ConstraintSetOutcome::Violated {
             failures: outcomes
                 .into_iter()
-                .filter(|outcome| {
-                    matches!(outcome, ConstraintOutcome::Violated { .. })
-                })
+                .filter(|outcome| matches!(outcome, ConstraintOutcome::Violated { .. }))
                 .collect(),
         };
     }
 
-    if outcomes.iter().any(|outcome| {
-        matches!(outcome, ConstraintOutcome::Incomplete { .. })
-    }) {
+    if outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, ConstraintOutcome::Incomplete { .. }))
+    {
         return ConstraintSetOutcome::Incomplete {
             details: outcomes
                 .into_iter()
-                .filter(|outcome| {
-                    !matches!(outcome, ConstraintOutcome::Satisfied)
-                })
+                .filter(|outcome| !matches!(outcome, ConstraintOutcome::Satisfied))
                 .collect(),
         };
     }
 
-    if outcomes.iter().any(|outcome| {
-        matches!(outcome, ConstraintOutcome::Unsupported { .. })
-    }) {
+    if outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, ConstraintOutcome::Unsupported { .. }))
+    {
         return ConstraintSetOutcome::Unsupported {
             details: outcomes
                 .into_iter()
-                .filter(|outcome| {
-                    !matches!(outcome, ConstraintOutcome::Satisfied)
-                })
+                .filter(|outcome| !matches!(outcome, ConstraintOutcome::Satisfied))
                 .collect(),
         };
     }
 
-    if outcomes.iter().any(|outcome| {
-        matches!(outcome, ConstraintOutcome::Unknown { .. })
-    }) {
+    if outcomes
+        .iter()
+        .any(|outcome| matches!(outcome, ConstraintOutcome::Unknown { .. }))
+    {
         return ConstraintSetOutcome::Unknown {
             details: outcomes
                 .into_iter()
-                .filter(|outcome| {
-                    !matches!(outcome, ConstraintOutcome::Satisfied)
-                })
+                .filter(|outcome| !matches!(outcome, ConstraintOutcome::Satisfied))
                 .collect(),
         };
     }
@@ -892,12 +856,10 @@ impl TryFrom<&Dimension> for DimensionConstraint {
 
     fn try_from(dimension: &Dimension) -> Result<Self, Self::Error> {
         match dimension {
-            Dimension::Known(value) => {
-                Ok(Self::Known(Natural::parse(&value.to_string())?))
-            }
-            Dimension::Symbolic(expression) => Ok(Self::Symbolic(
-                ConstraintExpression::source(expression.clone())?,
-            )),
+            Dimension::Known(value) => Ok(Self::Known(Natural::parse(&value.to_string())?)),
+            Dimension::Symbolic(expression) => Ok(Self::Symbolic(ConstraintExpression::source(
+                expression.clone(),
+            )?)),
             Dimension::Dynamic => Ok(Self::Dynamic),
         }
     }
@@ -918,15 +880,11 @@ mod tests {
 
     #[test]
     fn arbitrary_width_integer_comparison_does_not_truncate() {
-        let left = Natural::parse(
-            "340282366920938463463374607431768211456",
-        )
-        .expect("large integer");
+        let left =
+            Natural::parse("340282366920938463463374607431768211456").expect("large integer");
 
-        let right = Natural::parse(
-            "340282366920938463463374607431768211455",
-        )
-        .expect("large integer");
+        let right =
+            Natural::parse("340282366920938463463374607431768211455").expect("large integer");
 
         assert_eq!(left.compare(&right), Ordering::Greater);
     }
@@ -976,8 +934,7 @@ mod tests {
             .expect("bind");
 
         let constraint = Constraint::Compare {
-            left: ConstraintExpression::variable("tensor_width")
-                .expect("variable"),
+            left: ConstraintExpression::variable("tensor_width").expect("variable"),
             relation: Relation::GreaterThanOrEqual,
             right: integer("1024"),
         };
@@ -994,8 +951,7 @@ mod tests {
         let environment = ConstraintEnvironment::new();
 
         let constraint = Constraint::Predicate {
-            expression: ConstraintExpression::variable("required_width")
-                .expect("variable"),
+            expression: ConstraintExpression::variable("required_width").expect("variable"),
         };
 
         assert!(matches!(
@@ -1010,11 +966,9 @@ mod tests {
         let environment = ConstraintEnvironment::new();
 
         let constraint = Constraint::Predicate {
-            expression: ConstraintExpression::source(
-                SymbolicExpression {
-                    expression: "required_qubits * 2".to_owned(),
-                },
-            )
+            expression: ConstraintExpression::source(SymbolicExpression {
+                expression: "required_qubits * 2".to_owned(),
+            })
             .expect("expression"),
         };
 
@@ -1030,10 +984,8 @@ mod tests {
         let environment = ConstraintEnvironment::new();
 
         let constraint = Constraint::Extension {
-            namespace: QualifiedName::parse("future::domain")
-                .expect("namespace"),
-            name: QualifiedName::parse("requires_topology")
-                .expect("constraint name"),
+            namespace: QualifiedName::parse("future::domain").expect("namespace"),
+            name: QualifiedName::parse("requires_topology").expect("constraint name"),
             arguments: Vec::new(),
         };
 
@@ -1045,11 +997,9 @@ mod tests {
 
     #[test]
     fn preserves_existing_type_constraints() {
-        let declared = TypeConstraint::IntegerWidthAtLeast(
-            SymbolicExpression {
-                expression: "minimum_width".to_owned(),
-            },
-        );
+        let declared = TypeConstraint::IntegerWidthAtLeast(SymbolicExpression {
+            expression: "minimum_width".to_owned(),
+        });
 
         let constraint = Constraint::from(declared.clone());
 
@@ -1072,15 +1022,9 @@ mod tests {
         })
         .expect("valid constraint");
 
-        let result = set.evaluate(
-            &LiteralConstraintEvaluator,
-            &ConstraintEnvironment::new(),
-        );
+        let result = set.evaluate(&LiteralConstraintEvaluator, &ConstraintEnvironment::new());
 
-        assert!(matches!(
-            result,
-            ConstraintSetOutcome::Violated { .. }
-        ));
+        assert!(matches!(result, ConstraintSetOutcome::Violated { .. }));
     }
 
     #[test]
@@ -1088,36 +1032,27 @@ mod tests {
         let mut set = ConstraintSet::new();
 
         set.push(Constraint::Predicate {
-            expression: ConstraintExpression::variable("unresolved")
-                .expect("variable"),
+            expression: ConstraintExpression::variable("unresolved").expect("variable"),
         })
         .expect("valid constraint");
 
-        let result = set.evaluate(
-            &LiteralConstraintEvaluator,
-            &ConstraintEnvironment::new(),
-        );
+        let result = set.evaluate(&LiteralConstraintEvaluator, &ConstraintEnvironment::new());
 
-        assert!(matches!(
-            result,
-            ConstraintSetOutcome::Unknown { .. }
-        ));
+        assert!(matches!(result, ConstraintSetOutcome::Unknown { .. }));
     }
 
     #[test]
     fn empty_constraint_set_is_satisfied() {
-        let result = ConstraintSet::new().evaluate(
-            &LiteralConstraintEvaluator,
-            &ConstraintEnvironment::new(),
-        );
+        let result = ConstraintSet::new()
+            .evaluate(&LiteralConstraintEvaluator, &ConstraintEnvironment::new());
 
         assert_eq!(result, ConstraintSetOutcome::Satisfied);
     }
 
     #[test]
     fn dimension_conversion_preserves_dynamic_semantics() {
-        let converted = DimensionConstraint::try_from(&Dimension::Dynamic)
-            .expect("dynamic dimension");
+        let converted =
+            DimensionConstraint::try_from(&Dimension::Dynamic).expect("dynamic dimension");
 
         assert_eq!(converted, DimensionConstraint::Dynamic);
     }

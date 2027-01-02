@@ -338,14 +338,14 @@
 ///
 /// `DomainKind` is deliberately an alias rather than a second data structure.
 /// This guarantees that `Domain` and `DomainKind` cannot diverge in:
-//!
-//! - representation;
-//! - equality;
-//! - ordering;
-//! - hashing;
-//! - validation;
-//! - textual identity;
-//! - future extensions.
+///
+/// - representation;
+/// - equality;
+/// - ordering;
+/// - hashing;
+/// - validation;
+/// - textual identity;
+/// - future extensions.
 pub type DomainKind = super::domain::Domain;
 
 /// Canonical error type for construction and validation of a [`DomainKind`].
@@ -364,12 +364,10 @@ pub type DomainKindComponent = super::domain::DomainComponent;
 ///
 /// Do not create an independent version number here. Domain identity and
 /// domain-kind identity are the same AST representation.
-pub const DOMAIN_KIND_SCHEMA_VERSION: u16 =
-    super::domain::DOMAIN_SCHEMA_VERSION;
+pub const DOMAIN_KIND_SCHEMA_VERSION: u16 = super::domain::DOMAIN_SCHEMA_VERSION;
 
 /// Stable AST kind name inherited from the canonical domain implementation.
-pub const DOMAIN_KIND_AST_NAME: &str =
-    super::domain::DOMAIN_KIND_NAME;
+pub const DOMAIN_KIND_AST_NAME: &str = super::domain::DOMAIN_KIND_NAME;
 
 /// Compile-time constructor convenience.
 ///
@@ -377,6 +375,10 @@ pub const DOMAIN_KIND_AST_NAME: &str =
 /// explicit to callers and documentation tools.
 ///
 /// It delegates completely to the canonical `Domain::new`.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn new(
     namespace: impl Into<String>,
@@ -391,6 +393,10 @@ pub fn new(
 ///
 /// This prevents parser and semantic components from acquiring independent
 /// textual identity rules.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn parse(value: &str) -> Result<DomainKind, DomainKindError> {
     parse_domain_identity(value)
@@ -400,6 +406,10 @@ pub fn parse(value: &str) -> Result<DomainKind, DomainKindError> {
 /// implementation.
 ///
 /// This performs structural validation only.
+///
+/// # Errors
+///
+/// Returns a [`DomainKindError`] when a structural invariant does not hold.
 #[inline]
 pub fn validate(kind: &DomainKind) -> Result<(), DomainKindError> {
     kind.validate()
@@ -528,18 +538,12 @@ mod tests {
 
     #[test]
     fn arbitrary_future_domains_are_supported() {
-        let kind = new(
-            "future.example",
-            "photonic-computing",
-        )
-        .expect("future domain must be representable");
+        let kind = new("future.example", "photonic-computing")
+            .expect("future domain must be representable");
 
         assert_eq!(namespace(&kind), "future.example");
         assert_eq!(name(&kind), "photonic-computing");
-        assert_eq!(
-            qualified_name(&kind),
-            "future.example.photonic-computing"
-        );
+        assert_eq!(qualified_name(&kind), "future.example.photonic-computing");
     }
 
     #[test]
@@ -575,10 +579,7 @@ mod tests {
             super::super::domain::DOMAIN_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            DOMAIN_KIND_AST_NAME,
-            super::super::domain::DOMAIN_KIND_NAME
-        );
+        assert_eq!(DOMAIN_KIND_AST_NAME, super::super::domain::DOMAIN_KIND_NAME);
     }
 
     #[test]

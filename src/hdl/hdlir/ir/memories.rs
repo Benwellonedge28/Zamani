@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -185,6 +184,10 @@ impl HdlirMemoryEndpoint {
     /// The ID types themselves prevent zero-valued identities. This method
     /// exists as a stable local-validation hook and deliberately does not
     /// resolve the endpoint against a graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when validation finds a violated invariant.
     pub fn validate_structure(self) -> HdlirResult<()> {
         match self {
             Self::Signal(id) if id.get() == 0 => Err(HdlirError::invalid_invariant(
@@ -195,12 +198,10 @@ impl HdlirMemoryEndpoint {
                 "memory.endpoint.value_id_nonzero",
                 "memory binding contains a zero value ID",
             )),
-            Self::ClockDomain(id) if id.get() == 0 => {
-                Err(HdlirError::invalid_invariant(
-                    "memory.endpoint.clock_domain_id_nonzero",
-                    "memory binding contains a zero clock-domain ID",
-                ))
-            }
+            Self::ClockDomain(id) if id.get() == 0 => Err(HdlirError::invalid_invariant(
+                "memory.endpoint.clock_domain_id_nonzero",
+                "memory binding contains a zero clock-domain ID",
+            )),
             _ => Ok(()),
         }
     }
@@ -260,7 +261,7 @@ impl HdlirMemoryPortBinding {
 
     /// Return the named endpoint bindings in deterministic key order.
     #[must_use]
-    pub fn bindings(&self) -> &BTreeMap<String, HdlirMemoryEndpoint> {
+    pub const fn bindings(&self) -> &BTreeMap<String, HdlirMemoryEndpoint> {
         &self.bindings
     }
 
@@ -376,7 +377,7 @@ impl HdlirMemoryClause {
     /// The caller must use the registered contract appropriate to this
     /// clause's category before interpreting the payload.
     #[must_use]
-    pub fn value(&self) -> &OperationAttributeValue {
+    pub const fn value(&self) -> &OperationAttributeValue {
         &self.value
     }
 
@@ -475,7 +476,7 @@ impl HdlirMemory {
 
     /// Return the authoritative logical memory type.
     #[must_use]
-    pub fn memory_type(&self) -> &MemoryType {
+    pub const fn memory_type(&self) -> &MemoryType {
         &self.memory_type
     }
 
@@ -714,14 +715,8 @@ impl HdlirMemoryTable {
 
     /// Look up a declaration by owning module and exact logical name.
     #[must_use]
-    pub fn get_by_name(
-        &self,
-        module_id: HdlirModuleId,
-        name: &str,
-    ) -> Option<&HdlirMemory> {
-        let id = self
-            .by_module_and_name
-            .get(&(module_id, name.to_owned()))?;
+    pub fn get_by_name(&self, module_id: HdlirModuleId, name: &str) -> Option<&HdlirMemory> {
+        let id = self.by_module_and_name.get(&(module_id, name.to_owned()))?;
 
         self.memories.get(id)
     }
@@ -745,14 +740,14 @@ impl HdlirMemoryTable {
     }
 
     /// Iterate over declarations in ascending memory-ID order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &HdlirMemory> {
         self.memories.values()
     }
 
     /// Iterate over `(ID, declaration)` pairs in ascending ID order.
-    pub fn iter_with_ids(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&HdlirMemoryId, &HdlirMemory)> {
+    #[must_use]
+    pub fn iter_with_ids(&self) -> impl ExactSizeIterator<Item = (&HdlirMemoryId, &HdlirMemory)> {
         self.memories.iter()
     }
 
@@ -809,10 +804,7 @@ impl HdlirMemoryTable {
                 return Err(HdlirError::MissingEntity {
                     entity_kind: "memory declaration for name index",
                     identity: id.to_string(),
-                    scope: Some(format!(
-                        "module {}, memory `{}`",
-                        name_key.0, name_key.1
-                    )),
+                    scope: Some(format!("module {}, memory `{}`", name_key.0, name_key.1)),
                 });
             };
 
@@ -846,7 +838,7 @@ impl HdlirMemoryTable {
         self.validate_structure()?;
 
         for memory in self.memories.values() {
-            memory.validate_module_reference(|module_id| module_exists(module_id))?;
+            memory.validate_module_reference(&mut module_exists)?;
         }
 
         Ok(())
@@ -939,9 +931,8 @@ mod tests {
     }
 
     fn test_memory_type() -> MemoryType {
-        let element_type = SignalType::named(
-            HdlId::new("Word").expect("test type name is non-empty"),
-        );
+        let element_type =
+            SignalType::named(HdlId::new("Word").expect("test type name is non-empty"));
 
         let port = MemoryPortType::new(
             "rw",
@@ -962,10 +953,7 @@ mod tests {
 
     fn binding(port_name: &str) -> HdlirMemoryPortBinding {
         let mut values = BTreeMap::new();
-        values.insert(
-            "data".to_owned(),
-            HdlirMemoryEndpoint::Signal(id_signal(7)),
-        );
+        values.insert("data".to_owned(), HdlirMemoryEndpoint::Signal(id_signal(7)));
         HdlirMemoryPortBinding::new(port_name, values).expect("valid binding")
     }
 
@@ -1109,7 +1097,10 @@ mod tests {
             .unwrap();
 
         assert_eq!(table.len(), 2);
-        assert_eq!(table.get_by_name(id_module(2), "buffer").unwrap().id(), id_memory(3));
+        assert_eq!(
+            table.get_by_name(id_module(2), "buffer").unwrap().id(),
+            id_memory(3)
+        );
     }
 
     #[test]
@@ -1151,19 +1142,11 @@ mod tests {
             .is_ok());
 
         assert!(table
-            .validate_endpoint_references(
-                |id| id == id_signal(7),
-                |_| false,
-                |_| false,
-            )
+            .validate_endpoint_references(|id| id == id_signal(7), |_| false, |_| false,)
             .is_ok());
 
         assert!(table
-            .validate_endpoint_references(
-                |_| false,
-                |_| false,
-                |_| false,
-            )
+            .validate_endpoint_references(|_| false, |_| false, |_| false,)
             .is_err());
     }
 
@@ -1178,7 +1161,10 @@ mod tests {
 
         let binding = HdlirMemoryPortBinding::new("rw", bindings).unwrap();
 
-        assert_eq!(binding.binding("data"), Some(HdlirMemoryEndpoint::Value(id_value(2))));
+        assert_eq!(
+            binding.binding("data"),
+            Some(HdlirMemoryEndpoint::Value(id_value(2)))
+        );
         assert_eq!(
             binding.binding("clock"),
             Some(HdlirMemoryEndpoint::ClockDomain(id_clock(3)))

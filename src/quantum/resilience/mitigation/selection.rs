@@ -97,14 +97,18 @@
 //!
 //! A strategy is executable only when its evaluation is:
 //!
-//!     Applicability::Applicable
+//! ```text
+//! Applicability::Applicable
+//! ```
 //!
 //! These states are NEVER directly executable selections:
 //!
-//!     RequiresCapabilityValidation
-//!     RequiresPolicyValidation
-//!     InsufficientInformation
-//!     NotApplicable
+//! ```text
+//! RequiresCapabilityValidation
+//! RequiresPolicyValidation
+//! InsufficientInformation
+//! NotApplicable
+//! ```
 //!
 //! They may be returned as deferred candidates for a higher-level controller,
 //! but this module will not authorize them for execution.
@@ -143,7 +147,9 @@
 //! Selection does not define a second qubit identity. Strategy scope is carried
 //! by `MitigationScope`, which uses the canonical:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! from `mitigation::strategy`.
 //!
@@ -206,17 +212,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::strategy::{
-    Applicability,
-    MitigationScope,
-    MitigationStrategy,
-    OverheadDimension,
-    OverheadLevel,
-    StrategyDescriptor,
-    StrategyEvaluation,
-    StrategyFamily,
-    StrategyId,
-    StrategyRequirement,
-    StrategySet,
+    Applicability, MitigationScope, MitigationStrategy, OverheadDimension, OverheadLevel,
+    StrategyDescriptor, StrategyEvaluation, StrategyFamily, StrategyId, StrategySet,
     StrategyVersion,
 };
 
@@ -227,8 +224,7 @@ use crate::quantum::resilience::api::request::MitigationPermission;
 // =============================================================================
 
 /// Stable schema identifier for mitigation selection.
-pub const MITIGATION_SELECTION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.mitigation.selection";
+pub const MITIGATION_SELECTION_SCHEMA_ID: &str = "zamani.quantum.resilience.mitigation.selection";
 
 /// Semantic version of the selection contract.
 pub const MITIGATION_SELECTION_SCHEMA_VERSION: u16 = 1;
@@ -238,22 +234,17 @@ pub const MITIGATION_SELECTION_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Determines how strictly the selector handles ties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SelectionMode {
     /// Select exactly one deterministic winner when at least one applicable
     /// strategy exists.
+    #[default]
     Deterministic,
 
     /// Permit an unresolved tie to be returned to the higher-level planner.
     ///
     /// No strategy is silently chosen in this mode.
     RequireExplicitTieBreak,
-}
-
-impl Default for SelectionMode {
-    fn default() -> Self {
-        Self::Deterministic
-    }
 }
 
 impl SelectionMode {
@@ -282,7 +273,7 @@ impl fmt::Display for SelectionMode {
 /// The selector never uses hardware-specific constants. Concrete overhead is
 /// represented by the strategy descriptor and target-specific planning belongs
 /// to the planner/executor.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SelectionObjective {
     /// Prefer the strategy expected to introduce the least overhead.
     ResourceEfficiency,
@@ -300,17 +291,12 @@ pub enum SelectionObjective {
     Determinism,
 
     /// Prefer strategies with the strongest declared applicability.
+    #[default]
     Applicability,
 
     /// Do not impose an objective preference; use explicit priority and stable
     /// identity ordering.
     PolicyDefined,
-}
-
-impl Default for SelectionObjective {
-    fn default() -> Self {
-        Self::Applicability
-    }
 }
 
 impl SelectionObjective {
@@ -350,6 +336,7 @@ pub struct StrategyPriority {
 
 impl StrategyPriority {
     /// Creates an explicit strategy priority.
+    #[must_use]
     pub const fn new(strategy_id: StrategyId, priority: i64) -> Self {
         Self {
             strategy_id,
@@ -377,6 +364,7 @@ pub struct FamilyPriority {
 
 impl FamilyPriority {
     /// Creates a family priority.
+    #[must_use]
     pub const fn new(family: StrategyFamily, priority: i64) -> Self {
         Self { family, priority }
     }
@@ -436,6 +424,7 @@ impl Default for SelectionConfig {
 
 impl SelectionConfig {
     /// Creates a configuration with mitigation disabled.
+    #[must_use]
     pub fn disabled() -> Self {
         Self {
             permission: MitigationPermission::Disabled,
@@ -445,6 +434,7 @@ impl SelectionConfig {
 
     /// Creates a configuration requiring mitigation when a valid strategy
     /// exists.
+    #[must_use]
     pub fn required() -> Self {
         Self {
             permission: MitigationPermission::Required,
@@ -456,6 +446,10 @@ impl SelectionConfig {
     ///
     /// Duplicate IDs are rejected because ambiguous policy configuration is
     /// unsafe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_unique_strategy_priorities` fails.
     pub fn with_strategy_priorities(
         mut self,
         priorities: impl IntoIterator<Item = StrategyPriority>,
@@ -472,6 +466,10 @@ impl SelectionConfig {
     ///
     /// Duplicate families are rejected because ambiguous policy configuration
     /// is unsafe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_unique_family_priorities` fails.
     pub fn with_family_priorities(
         mut self,
         priorities: impl IntoIterator<Item = FamilyPriority>,
@@ -485,34 +483,29 @@ impl SelectionConfig {
     }
 
     /// Sets the selection objective.
-    pub const fn with_objective(
-        mut self,
-        objective: SelectionObjective,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_objective(mut self, objective: SelectionObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Sets the selection mode.
+    #[must_use]
     pub const fn with_mode(mut self, mode: SelectionMode) -> Self {
         self.mode = mode;
         self
     }
 
     /// Sets whether explicitly authorized strategies may be considered.
-    pub const fn with_explicit_authorization(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_explicit_authorization(mut self, allowed: bool) -> Self {
         self.explicit_authorization_allowed = allowed;
         self
     }
 
     /// Sets whether deferred candidates should be retained in the result.
-    pub const fn retain_deferred_candidates(
-        mut self,
-        retain: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn retain_deferred_candidates(mut self, retain: bool) -> Self {
         self.retain_deferred_candidates = retain;
         self
     }
@@ -552,16 +545,14 @@ pub struct SelectionRequest {
 
 impl SelectionRequest {
     /// Creates a selection request.
-    pub fn new(
-        context: super::strategy::StrategyContext,
-        config: SelectionConfig,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(context: super::strategy::StrategyContext, config: SelectionConfig) -> Self {
         Self { context, config }
     }
 
     /// Returns the requested mitigation scope.
     #[must_use]
-    pub fn scope(&self) -> &MitigationScope {
+    pub const fn scope(&self) -> &MitigationScope {
         &self.context.scope
     }
 }
@@ -662,7 +653,7 @@ impl SelectionResult {
 
     /// Returns the selected strategy ID.
     #[must_use]
-    pub fn strategy_id(&self) -> Option<&StrategyId> {
+    pub const fn strategy_id(&self) -> Option<&StrategyId> {
         match self {
             Self::Selected { strategy_id, .. } => Some(strategy_id),
             _ => None,
@@ -671,7 +662,7 @@ impl SelectionResult {
 
     /// Returns the selected strategy version.
     #[must_use]
-    pub fn strategy_version(&self) -> Option<StrategyVersion> {
+    pub const fn strategy_version(&self) -> Option<StrategyVersion> {
         match self {
             Self::Selected {
                 strategy_version, ..
@@ -709,7 +700,7 @@ pub struct SelectionReport {
 impl SelectionReport {
     /// Returns whether selection produced an executable strategy.
     #[must_use]
-    pub fn is_selected(&self) -> bool {
+    pub const fn is_selected(&self) -> bool {
         self.result.is_selected()
     }
 }
@@ -728,6 +719,7 @@ pub struct MitigationSelector;
 
 impl MitigationSelector {
     /// Creates a selector.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -735,6 +727,10 @@ impl MitigationSelector {
     /// Selects a mitigation strategy from the supplied strategy set.
     ///
     /// This method never executes a strategy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] in these cases: internal invariant: selection attempted to read an empty candidate set; or when `validate_config` fails.
     pub fn select(
         &self,
         strategies: &StrategySet,
@@ -742,10 +738,7 @@ impl MitigationSelector {
     ) -> Result<SelectionReport, SelectionError> {
         validate_config(&request.config)?;
 
-        if matches!(
-            request.config.permission,
-            MitigationPermission::Disabled
-        ) {
+        if matches!(request.config.permission, MitigationPermission::Disabled) {
             return Ok(SelectionReport {
                 result: SelectionResult::Disabled,
                 evaluated_count: 0,
@@ -767,34 +760,20 @@ impl MitigationSelector {
             match evaluation.applicability {
                 Applicability::Applicable => {
                     if !request.config.explicit_authorization_allowed
-                        && strategy
-                            .descriptor()
-                            .requires_explicit_authorization
+                        && strategy.descriptor().requires_explicit_authorization
                     {
-                        deferred.push(self.build_candidate(
-                            strategy,
-                            evaluation,
-                            request,
-                        ));
+                        deferred.push(self.build_candidate(strategy, evaluation, request));
                         continue;
                     }
 
-                    applicable.push(self.build_candidate(
-                        strategy,
-                        evaluation,
-                        request,
-                    ));
+                    applicable.push(self.build_candidate(strategy, evaluation, request));
                 }
 
                 Applicability::RequiresCapabilityValidation
                 | Applicability::RequiresPolicyValidation
                 | Applicability::InsufficientInformation => {
                     if request.config.retain_deferred_candidates {
-                        deferred.push(self.build_candidate(
-                            strategy,
-                            evaluation,
-                            request,
-                        ));
+                        deferred.push(self.build_candidate(strategy, evaluation, request));
                     }
                 }
 
@@ -810,10 +789,8 @@ impl MitigationSelector {
             .saturating_sub(deferred_count);
 
         if applicable.is_empty() {
-            if matches!(
-                request.config.permission,
-                MitigationPermission::Required
-            ) && !deferred.is_empty()
+            if matches!(request.config.permission, MitigationPermission::Required)
+                && !deferred.is_empty()
             {
                 return Ok(SelectionReport {
                     result: SelectionResult::Deferred {
@@ -846,12 +823,7 @@ impl MitigationSelector {
 
         let tied = equally_ranked_candidates(&applicable);
 
-        if tied.len() > 1
-            && matches!(
-                request.config.mode,
-                SelectionMode::RequireExplicitTieBreak
-            )
-        {
+        if tied.len() > 1 && matches!(request.config.mode, SelectionMode::RequireExplicitTieBreak) {
             return Ok(SelectionReport {
                 result: SelectionResult::Ambiguous {
                     candidates: tied.into(),
@@ -885,6 +857,10 @@ impl MitigationSelector {
     /// Evaluates strategies without selecting one.
     ///
     /// Useful for diagnostics, planning previews and telemetry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SelectionError`] when `validate_config` fails.
     pub fn evaluate(
         &self,
         strategies: &StrategySet,
@@ -892,18 +868,19 @@ impl MitigationSelector {
     ) -> Result<Arc<[StrategyEvaluation]>, SelectionError> {
         validate_config(&request.config)?;
 
-        if matches!(
-            request.config.permission,
-            MitigationPermission::Disabled
-        ) {
+        if matches!(request.config.permission, MitigationPermission::Disabled) {
             return Ok(Arc::from([]));
         }
 
         Ok(strategies.evaluate_all(&request.context).into())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_candidate(
-        &self,
+        self,
         strategy: &Arc<dyn MitigationStrategy>,
         evaluation: StrategyEvaluation,
         request: &SelectionRequest,
@@ -922,10 +899,7 @@ impl MitigationSelector {
                 .config
                 .family_priority(descriptor.family)
                 .unwrap_or(0),
-            objective_score: objective_score(
-                descriptor,
-                request.config.objective,
-            ),
+            objective_score: objective_score(descriptor, request.config.objective),
             evaluation,
         }
     }
@@ -955,33 +929,14 @@ fn sort_candidates(candidates: &mut [SelectionCandidate]) {
 ///
 /// The identifier/version fallback guarantees deterministic ordering without
 /// relying on registration order.
-fn compare_candidates(
-    left: &SelectionCandidate,
-    right: &SelectionCandidate,
-) -> Ordering {
+fn compare_candidates(left: &SelectionCandidate, right: &SelectionCandidate) -> Ordering {
     applicability_rank(left.evaluation.applicability)
         .cmp(&applicability_rank(right.evaluation.applicability))
-        .then_with(|| {
-            right
-                .strategy_priority
-                .cmp(&left.strategy_priority)
-        })
-        .then_with(|| {
-            right
-                .family_priority
-                .cmp(&left.family_priority)
-        })
-        .then_with(|| {
-            right
-                .objective_score
-                .cmp(&left.objective_score)
-        })
+        .then_with(|| right.strategy_priority.cmp(&left.strategy_priority))
+        .then_with(|| right.family_priority.cmp(&left.family_priority))
+        .then_with(|| right.objective_score.cmp(&left.objective_score))
         .then_with(|| left.strategy_id.cmp(&right.strategy_id))
-        .then_with(|| {
-            right
-                .strategy_version
-                .cmp(&left.strategy_version)
-        })
+        .then_with(|| right.strategy_version.cmp(&left.strategy_version))
 }
 
 /// Returns the rank of an applicability state.
@@ -1001,9 +956,7 @@ const fn applicability_rank(applicability: Applicability) -> u8 {
 
 /// Returns candidates tied on all policy/objective dimensions before the
 /// identity fallback.
-fn equally_ranked_candidates(
-    candidates: &[SelectionCandidate],
-) -> Vec<SelectionCandidate> {
+fn equally_ranked_candidates(candidates: &[SelectionCandidate]) -> Vec<SelectionCandidate> {
     let Some(first) = candidates.first() else {
         return Vec::new();
     };
@@ -1011,8 +964,7 @@ fn equally_ranked_candidates(
     candidates
         .iter()
         .filter(|candidate| {
-            candidate.evaluation.applicability
-                == first.evaluation.applicability
+            candidate.evaluation.applicability == first.evaluation.applicability
                 && candidate.strategy_priority == first.strategy_priority
                 && candidate.family_priority == first.family_priority
                 && candidate.objective_score == first.objective_score
@@ -1031,46 +983,25 @@ fn equally_ranked_candidates(
 /// hardware-specific numerical cost. It only supplies a deterministic ordering
 /// signal.
 #[must_use]
-fn objective_score(
-    descriptor: &StrategyDescriptor,
-    objective: SelectionObjective,
-) -> i64 {
+fn objective_score(descriptor: &StrategyDescriptor, objective: SelectionObjective) -> i64 {
     match objective {
-        SelectionObjective::ResourceEfficiency => {
-            -overhead_score(descriptor)
-        }
+        SelectionObjective::ResourceEfficiency => -overhead_score(descriptor),
 
         SelectionObjective::ExecutionEfficiency => {
-            -dimension_score(
-                descriptor,
-                OverheadDimension::Time,
-            )
+            -dimension_score(descriptor, OverheadDimension::Time)
         }
 
         SelectionObjective::ClassicalEfficiency => {
-            -dimension_score(
-                descriptor,
-                OverheadDimension::ClassicalComputation,
-            )
+            -dimension_score(descriptor, OverheadDimension::ClassicalComputation)
         }
 
         SelectionObjective::VariantEfficiency => {
-            -dimension_score(
-                descriptor,
-                OverheadDimension::Variants,
-            )
+            -dimension_score(descriptor, OverheadDimension::Variants)
         }
 
-        SelectionObjective::Determinism => {
-            if descriptor.deterministic {
-                1
-            } else {
-                0
-            }
-        }
+        SelectionObjective::Determinism => i64::from(descriptor.deterministic),
 
-        SelectionObjective::Applicability
-        | SelectionObjective::PolicyDefined => 0,
+        SelectionObjective::Applicability | SelectionObjective::PolicyDefined => 0,
     }
 }
 
@@ -1101,14 +1032,11 @@ fn overhead_score(descriptor: &StrategyDescriptor) -> i64 {
 
 /// Calculates the qualitative score for one overhead dimension.
 #[must_use]
-fn dimension_score(
-    descriptor: &StrategyDescriptor,
-    dimension: OverheadDimension,
-) -> i64 {
-    descriptor
-        .overhead_for(dimension)
-        .map(overhead_level_score)
-        .unwrap_or(overhead_level_score(OverheadLevel::Unknown))
+fn dimension_score(descriptor: &StrategyDescriptor, dimension: OverheadDimension) -> i64 {
+    descriptor.overhead_for(dimension).map_or(
+        overhead_level_score(OverheadLevel::Unknown),
+        overhead_level_score,
+    )
 }
 
 // =============================================================================
@@ -1119,10 +1047,8 @@ fn validate_config(config: &SelectionConfig) -> Result<(), SelectionError> {
     validate_unique_strategy_priorities(&config.strategy_priorities)?;
     validate_unique_family_priorities(&config.family_priorities)?;
 
-    if matches!(
-        config.permission,
-        MitigationPermission::Disabled
-    ) && !config.strategy_priorities.is_empty()
+    if matches!(config.permission, MitigationPermission::Disabled)
+        && !config.strategy_priorities.is_empty()
     {
         return Err(SelectionError::DisabledPolicyWithPriorities);
     }
@@ -1147,17 +1073,13 @@ fn validate_unique_strategy_priorities(
     Ok(())
 }
 
-fn validate_unique_family_priorities(
-    priorities: &[FamilyPriority],
-) -> Result<(), SelectionError> {
+fn validate_unique_family_priorities(priorities: &[FamilyPriority]) -> Result<(), SelectionError> {
     for (index, current) in priorities.iter().enumerate() {
         if priorities[index + 1..]
             .iter()
             .any(|other| other.family == current.family)
         {
-            return Err(SelectionError::DuplicateFamilyPriority(
-                current.family,
-            ));
+            return Err(SelectionError::DuplicateFamilyPriority(current.family));
         }
     }
 
@@ -1206,15 +1128,11 @@ impl fmt::Display for SelectionError {
             }
 
             Self::DisabledPolicyWithPriorities => {
-                formatter.write_str(
-                    "mitigation is disabled but strategy priorities were supplied",
-                )
+                formatter.write_str("mitigation is disabled but strategy priorities were supplied")
             }
 
             Self::InternalEmptyCandidateSet => {
-                formatter.write_str(
-                    "mitigation selector encountered an empty candidate set",
-                )
+                formatter.write_str("mitigation selector encountered an empty candidate set")
             }
         }
     }
@@ -1229,10 +1147,9 @@ impl std::error::Error for SelectionError {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::mitigation::strategy::StrategyRequirement;
     use crate::quantum::resilience::mitigation::strategy::{
-        ExpectedOverhead,
-        StrategyContext,
-        StrategyPhase,
+        ExpectedOverhead, StrategyContext, StrategyPhase,
     };
 
     struct TestStrategy {
@@ -1248,8 +1165,7 @@ mod tests {
         ) -> Self {
             Self {
                 descriptor: StrategyDescriptor {
-                    id: StrategyId::new(id)
-                        .expect("test strategy ID must be valid"),
+                    id: StrategyId::new(id).expect("test strategy ID must be valid"),
                     version: StrategyVersion::new(1, 0, 0),
                     family,
                     phase: StrategyPhase::PostExecution,
@@ -1259,12 +1175,10 @@ mod tests {
                         StrategyRequirement::StatisticalAnalysis,
                         StrategyRequirement::Provenance,
                     ]),
-                    expected_overhead: Arc::from([
-                        ExpectedOverhead::new(
-                            OverheadDimension::Executions,
-                            overhead,
-                        ),
-                    ]),
+                    expected_overhead: Arc::from([ExpectedOverhead::new(
+                        OverheadDimension::Executions,
+                        overhead,
+                    )]),
                     deterministic,
                     requires_explicit_authorization: false,
                 },
@@ -1287,15 +1201,11 @@ mod tests {
         }
     }
 
-    fn strategy_set(
-        strategies: Vec<TestStrategy>,
-    ) -> StrategySet {
+    fn strategy_set(strategies: Vec<TestStrategy>) -> StrategySet {
         StrategySet::from_strategies(
             strategies
                 .into_iter()
-                .map(|strategy| {
-                    Arc::new(strategy) as Arc<dyn MitigationStrategy>
-                }),
+                .map(|strategy| Arc::new(strategy) as Arc<dyn MitigationStrategy>),
         )
     }
 
@@ -1308,42 +1218,25 @@ mod tests {
             OverheadLevel::Low,
         )]);
 
-        let request = SelectionRequest::new(
-            context(),
-            SelectionConfig::disabled(),
-        );
+        let request = SelectionRequest::new(context(), SelectionConfig::disabled());
 
         let report = MitigationSelector::new()
             .select(&strategies, &request)
             .expect("selection should succeed");
 
-        assert!(matches!(
-            report.result,
-            SelectionResult::Disabled
-        ));
+        assert!(matches!(report.result, SelectionResult::Disabled));
     }
 
     #[test]
     fn selects_an_applicable_strategy() {
         let strategies = strategy_set(vec![
-            TestStrategy::new(
-                "a",
-                StrategyFamily::Custom,
-                true,
-                OverheadLevel::Low,
-            ),
-            TestStrategy::new(
-                "b",
-                StrategyFamily::Custom,
-                true,
-                OverheadLevel::High,
-            ),
+            TestStrategy::new("a", StrategyFamily::Custom, true, OverheadLevel::Low),
+            TestStrategy::new("b", StrategyFamily::Custom, true, OverheadLevel::High),
         ]);
 
         let request = SelectionRequest::new(
             context(),
-            SelectionConfig::default()
-                .with_objective(SelectionObjective::ResourceEfficiency),
+            SelectionConfig::default().with_objective(SelectionObjective::ResourceEfficiency),
         );
 
         let report = MitigationSelector::new()
@@ -1359,12 +1252,7 @@ mod tests {
     #[test]
     fn explicit_strategy_priority_overrides_objective() {
         let strategies = strategy_set(vec![
-            TestStrategy::new(
-                "cheap",
-                StrategyFamily::Custom,
-                true,
-                OverheadLevel::Low,
-            ),
+            TestStrategy::new("cheap", StrategyFamily::Custom, true, OverheadLevel::Low),
             TestStrategy::new(
                 "preferred",
                 StrategyFamily::Custom,
@@ -1373,14 +1261,11 @@ mod tests {
             ),
         ]);
 
-        let preferred_id =
-            StrategyId::new("preferred").expect("valid test ID");
+        let preferred_id = StrategyId::new("preferred").expect("valid test ID");
 
         let config = SelectionConfig::default()
             .with_objective(SelectionObjective::ResourceEfficiency)
-            .with_strategy_priorities([
-                StrategyPriority::new(preferred_id, 100),
-            ])
+            .with_strategy_priorities([StrategyPriority::new(preferred_id, 100)])
             .expect("priority configuration should be valid");
 
         let request = SelectionRequest::new(context(), config);
@@ -1406,29 +1291,21 @@ mod tests {
 
         let strategies = strategy_set(vec![strategy]);
 
-        let request = SelectionRequest::new(
-            StrategyContext::default(),
-            SelectionConfig::required(),
-        );
+        let request =
+            SelectionRequest::new(StrategyContext::default(), SelectionConfig::required());
 
         let report = MitigationSelector::new()
             .select(&strategies, &request)
             .expect("selection should succeed");
 
-        assert!(matches!(
-            report.result,
-            SelectionResult::Deferred { .. }
-        ));
+        assert!(matches!(report.result, SelectionResult::Deferred { .. }));
     }
 
     #[test]
     fn required_policy_with_no_candidate_is_not_silently_accepted() {
         let strategies = StrategySet::new();
 
-        let request = SelectionRequest::new(
-            context(),
-            SelectionConfig::required(),
-        );
+        let request = SelectionRequest::new(context(), SelectionConfig::required());
 
         let report = MitigationSelector::new()
             .select(&strategies, &request)
@@ -1442,51 +1319,22 @@ mod tests {
 
     #[test]
     fn selection_is_independent_of_registration_order() {
-        let first = TestStrategy::new(
-            "a",
-            StrategyFamily::Custom,
-            true,
-            OverheadLevel::Low,
-        );
+        let first = TestStrategy::new("a", StrategyFamily::Custom, true, OverheadLevel::Low);
 
-        let second = TestStrategy::new(
-            "b",
-            StrategyFamily::Custom,
-            true,
-            OverheadLevel::Low,
-        );
+        let second = TestStrategy::new("b", StrategyFamily::Custom, true, OverheadLevel::Low);
 
-        let request = SelectionRequest::new(
-            context(),
-            SelectionConfig::default(),
-        );
+        let request = SelectionRequest::new(context(), SelectionConfig::default());
 
         let first_report = MitigationSelector::new()
-            .select(
-                &strategy_set(vec![first, second]),
-                &request,
-            )
+            .select(&strategy_set(vec![first, second]), &request)
             .expect("selection should succeed");
 
-        let first = TestStrategy::new(
-            "a",
-            StrategyFamily::Custom,
-            true,
-            OverheadLevel::Low,
-        );
+        let first = TestStrategy::new("a", StrategyFamily::Custom, true, OverheadLevel::Low);
 
-        let second = TestStrategy::new(
-            "b",
-            StrategyFamily::Custom,
-            true,
-            OverheadLevel::Low,
-        );
+        let second = TestStrategy::new("b", StrategyFamily::Custom, true, OverheadLevel::Low);
 
         let second_report = MitigationSelector::new()
-            .select(
-                &strategy_set(vec![second, first]),
-                &request,
-            )
+            .select(&strategy_set(vec![second, first]), &request)
             .expect("selection should succeed");
 
         assert_eq!(
@@ -1498,22 +1346,11 @@ mod tests {
     #[test]
     fn explicit_tie_mode_reports_ambiguity() {
         let strategies = strategy_set(vec![
-            TestStrategy::new(
-                "a",
-                StrategyFamily::Custom,
-                true,
-                OverheadLevel::Low,
-            ),
-            TestStrategy::new(
-                "b",
-                StrategyFamily::Custom,
-                true,
-                OverheadLevel::Low,
-            ),
+            TestStrategy::new("a", StrategyFamily::Custom, true, OverheadLevel::Low),
+            TestStrategy::new("b", StrategyFamily::Custom, true, OverheadLevel::Low),
         ]);
 
-        let config = SelectionConfig::default()
-            .with_mode(SelectionMode::RequireExplicitTieBreak);
+        let config = SelectionConfig::default().with_mode(SelectionMode::RequireExplicitTieBreak);
 
         let request = SelectionRequest::new(context(), config);
 
@@ -1521,22 +1358,17 @@ mod tests {
             .select(&strategies, &request)
             .expect("selection should succeed");
 
-        assert!(matches!(
-            report.result,
-            SelectionResult::Ambiguous { .. }
-        ));
+        assert!(matches!(report.result, SelectionResult::Ambiguous { .. }));
     }
 
     #[test]
     fn duplicate_strategy_priority_is_rejected() {
-        let id = StrategyId::new("same")
-            .expect("test ID must be valid");
+        let id = StrategyId::new("same").expect("test ID must be valid");
 
-        let result = SelectionConfig::default()
-            .with_strategy_priorities([
-                StrategyPriority::new(id.clone(), 1),
-                StrategyPriority::new(id, 2),
-            ]);
+        let result = SelectionConfig::default().with_strategy_priorities([
+            StrategyPriority::new(id.clone(), 1),
+            StrategyPriority::new(id, 2),
+        ]);
 
         assert!(matches!(
             result,
@@ -1561,8 +1393,7 @@ mod tests {
             ),
         ]);
 
-        let config = SelectionConfig::default()
-            .with_objective(SelectionObjective::Determinism);
+        let config = SelectionConfig::default().with_objective(SelectionObjective::Determinism);
 
         let request = SelectionRequest::new(context(), config);
 
@@ -1578,10 +1409,7 @@ mod tests {
 
     #[test]
     fn empty_strategy_set_is_safe() {
-        let request = SelectionRequest::new(
-            context(),
-            SelectionConfig::default(),
-        );
+        let request = SelectionRequest::new(context(), SelectionConfig::default());
 
         let report = MitigationSelector::new()
             .select(&StrategySet::new(), &request)

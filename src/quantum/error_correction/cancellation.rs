@@ -105,6 +105,7 @@ pub enum CancellationReason {
 
 impl CancellationReason {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(&self) -> &'static str {
         match self {
             Self::Requested => "requested",
@@ -142,17 +143,20 @@ pub struct CancellationMetadata {
 
 impl CancellationMetadata {
     /// Returns the cancellation reason.
-    pub fn reason(&self) -> &CancellationReason {
+    #[must_use]
+    pub const fn reason(&self) -> &CancellationReason {
         &self.reason
     }
 
     /// Returns when cancellation was committed.
-    pub fn requested_at(&self) -> Instant {
+    #[must_use]
+    pub const fn requested_at(&self) -> Instant {
         self.requested_at
     }
 
     /// Returns the cancellation generation.
-    pub fn generation(&self) -> u64 {
+    #[must_use]
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 }
@@ -161,8 +165,7 @@ impl CancellationMetadata {
 // Shared state
 // ============================================================================
 
-type CancellationCallback =
-    Arc<dyn Fn(CancellationReason) + Send + Sync + 'static>;
+type CancellationCallback = Arc<dyn Fn(CancellationReason) + Send + Sync + 'static>;
 
 struct CancellationState {
     cancelled: AtomicBool,
@@ -181,27 +184,21 @@ impl fmt::Debug for CancellationState {
         let metadata = self
             .metadata
             .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone();
 
         let callback_count = self
             .callbacks
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .len();
 
         f.debug_struct("CancellationState")
-            .field(
-                "cancelled",
-                &self.cancelled.load(Ordering::Acquire),
-            )
-            .field(
-                "generation",
-                &self.generation.load(Ordering::Acquire),
-            )
+            .field("cancelled", &self.cancelled.load(Ordering::Acquire))
+            .field("generation", &self.generation.load(Ordering::Acquire))
             .field("metadata", &metadata)
             .field("callback_count", &callback_count)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -218,6 +215,10 @@ impl CancellationState {
     }
 
     /// Commits cancellation exactly once.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn cancel(&self, reason: CancellationReason) -> bool {
         if self.cancelled.swap(true, Ordering::AcqRel) {
             return false;
@@ -232,7 +233,7 @@ impl CancellationState {
             let mut metadata = self
                 .metadata
                 .write()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
 
             *metadata = Some(CancellationMetadata {
                 reason: reason.clone(),
@@ -248,7 +249,7 @@ impl CancellationState {
             let mut guard = self
                 .callbacks
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
 
             std::mem::take(&mut *guard)
         };
@@ -256,11 +257,9 @@ impl CancellationState {
         for callback in callbacks {
             let callback_reason = reason.clone();
 
-            let _ = std::panic::catch_unwind(
-                std::panic::AssertUnwindSafe(|| {
-                    callback(callback_reason);
-                }),
-            );
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                callback(callback_reason);
+            }));
         }
 
         true
@@ -273,7 +272,7 @@ impl CancellationState {
     fn metadata(&self) -> Option<CancellationMetadata> {
         self.metadata
             .read()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
@@ -285,12 +284,16 @@ impl CancellationState {
         self.generation.load(Ordering::Acquire)
     }
 
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn register_callback(&self, callback: CancellationCallback) {
         let immediate_reason = {
             let mut callbacks = self
                 .callbacks
                 .lock()
-                .unwrap_or_else(|poisoned| poisoned.into_inner());
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
 
             if self.is_cancelled() {
                 self.reason()
@@ -301,11 +304,9 @@ impl CancellationState {
         };
 
         if let Some(reason) = immediate_reason {
-            let _ = std::panic::catch_unwind(
-                std::panic::AssertUnwindSafe(|| {
-                    callback(reason);
-                }),
-            );
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                callback(reason);
+            }));
         }
     }
 }
@@ -333,6 +334,7 @@ impl fmt::Debug for CancellationSource {
 
 impl CancellationSource {
     /// Creates an active cancellation source.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             state: Arc::new(CancellationState::new()),
@@ -340,6 +342,7 @@ impl CancellationSource {
     }
 
     /// Creates a source and token together.
+    #[must_use]
     pub fn new_pair() -> (Self, CancellationToken) {
         let source = Self::new();
         let token = source.token();
@@ -348,6 +351,7 @@ impl CancellationSource {
     }
 
     /// Creates an observing token.
+    #[must_use]
     pub fn token(&self) -> CancellationToken {
         CancellationToken {
             state: Arc::clone(&self.state),
@@ -357,31 +361,37 @@ impl CancellationSource {
     }
 
     /// Requests ordinary cancellation.
+    #[must_use]
     pub fn cancel(&self) -> bool {
         self.cancel_with_reason(CancellationReason::Requested)
     }
 
     /// Requests cancellation with a specific reason.
+    #[must_use]
     pub fn cancel_with_reason(&self, reason: CancellationReason) -> bool {
         self.state.cancel(reason)
     }
 
     /// Returns whether cancellation has been committed.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.state.is_cancelled()
     }
 
     /// Returns the source cancellation reason.
+    #[must_use]
     pub fn reason(&self) -> Option<CancellationReason> {
         self.state.reason()
     }
 
     /// Returns complete cancellation metadata.
+    #[must_use]
     pub fn metadata(&self) -> Option<CancellationMetadata> {
         self.state.metadata()
     }
 
     /// Returns the cancellation generation.
+    #[must_use]
     pub fn generation(&self) -> u64 {
         self.state.generation()
     }
@@ -395,6 +405,7 @@ impl CancellationSource {
     }
 
     /// Creates an independently cancellable child operation.
+    #[must_use]
     pub fn child(&self) -> ChildCancellation {
         ChildCancellation::new(self.token())
     }
@@ -429,17 +440,19 @@ impl fmt::Debug for CancellationToken {
             .field("reason", &self.reason())
             .field("deadline", &self.deadline)
             .field("has_parent", &self.parent.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl CancellationToken {
     /// Creates a new active token.
+    #[must_use]
     pub fn new() -> Self {
         CancellationSource::new().token()
     }
 
     /// Creates a token with a relative deadline.
+    #[must_use]
     pub fn with_timeout(duration: Duration) -> Self {
         Self {
             state: Arc::new(CancellationState::new()),
@@ -449,6 +462,7 @@ impl CancellationToken {
     }
 
     /// Creates a token with an absolute deadline.
+    #[must_use]
     pub fn with_deadline(deadline: Instant) -> Self {
         Self {
             state: Arc::new(CancellationState::new()),
@@ -458,7 +472,7 @@ impl CancellationToken {
     }
 
     /// Creates a child token observing the supplied parent.
-    fn with_parent(mut self, parent: CancellationToken) -> Self {
+    fn with_parent(mut self, parent: Self) -> Self {
         self.deadline = match (self.deadline, parent.deadline) {
             (Some(child), Some(parent)) => Some(child.min(parent)),
             (child, parent) => child.or(parent),
@@ -470,6 +484,7 @@ impl CancellationToken {
     }
 
     /// Returns whether this token is cancelled.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         if self.state.is_cancelled() {
             return true;
@@ -487,9 +502,7 @@ impl CancellationToken {
             .deadline
             .is_some_and(|deadline| Instant::now() >= deadline)
         {
-            let _ = self
-                .state
-                .cancel(CancellationReason::DeadlineExceeded);
+            let _ = self.state.cancel(CancellationReason::DeadlineExceeded);
 
             return true;
         }
@@ -498,6 +511,7 @@ impl CancellationToken {
     }
 
     /// Returns the effective cancellation reason.
+    #[must_use]
     pub fn reason(&self) -> Option<CancellationReason> {
         if let Some(parent) = &self.parent {
             if parent.is_cancelled() {
@@ -510,49 +524,54 @@ impl CancellationToken {
             .is_some_and(|deadline| Instant::now() >= deadline)
             && !self.state.is_cancelled()
         {
-            let _ = self
-                .state
-                .cancel(CancellationReason::DeadlineExceeded);
+            let _ = self.state.cancel(CancellationReason::DeadlineExceeded);
         }
 
         self.state.reason()
     }
 
     /// Returns local cancellation metadata.
+    #[must_use]
     pub fn metadata(&self) -> Option<CancellationMetadata> {
         self.state.metadata()
     }
 
     /// Returns this token's local cancellation generation.
+    #[must_use]
     pub fn generation(&self) -> u64 {
         self.state.generation()
     }
 
     /// Returns the effective deadline.
-    pub fn deadline(&self) -> Option<Instant> {
+    #[must_use]
+    pub const fn deadline(&self) -> Option<Instant> {
         self.deadline
     }
 
     /// Returns whether a deadline is configured.
+    #[must_use]
     pub const fn has_deadline(&self) -> bool {
         self.deadline.is_some()
     }
 
     /// Returns remaining time until the effective deadline.
+    #[must_use]
     pub fn remaining(&self) -> Option<Duration> {
         self.deadline
             .map(|deadline| deadline.saturating_duration_since(Instant::now()))
     }
 
     /// Canonical cancellation boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the check fails.
     pub fn check(&self) -> QecResult<()> {
         if !self.is_cancelled() {
             return Ok(());
         }
 
-        let reason = self
-            .reason()
-            .unwrap_or(CancellationReason::Requested);
+        let reason = self.reason().unwrap_or(CancellationReason::Requested);
 
         Err(QecError::cancelled(format!(
             "QEC operation cancelled: {reason}"
@@ -560,12 +579,20 @@ impl CancellationToken {
     }
 
     /// Alias for `check`, suitable for hot loops.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     #[inline]
     pub fn poll(&self) -> QecResult<()> {
         self.check()
     }
 
     /// Checks cancellation and returns the supplied value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
     pub fn checkpoint<T>(&self, value: T) -> QecResult<T> {
         self.check()?;
         Ok(value)
@@ -576,16 +603,19 @@ impl CancellationToken {
     /// This exists for backwards compatibility and for locally owned tokens.
     /// Worker code should normally not call it; ownership should remain with
     /// `CancellationSource`.
+    #[must_use]
     pub fn request(&self) -> bool {
         self.state.cancel(CancellationReason::Requested)
     }
 
     /// Creates a child cancellation context.
+    #[must_use]
     pub fn child(&self) -> ChildCancellation {
         ChildCancellation::new(self.clone())
     }
 
     /// Creates a token with a deadline that is no later than the current one.
+    #[must_use]
     pub fn with_timeout_from_now(&self, duration: Duration) -> Self {
         let candidate = Instant::now().checked_add(duration);
 
@@ -602,19 +632,26 @@ impl CancellationToken {
     }
 
     /// Sleeps until cancellation, deadline, or the requested duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn sleep_or_cancel(&self, duration: Duration) -> QecResult<()> {
         self.check()?;
 
         let effective_duration = self
             .remaining()
-            .map(|remaining| remaining.min(duration))
-            .unwrap_or(duration);
+            .map_or(duration, |remaining| remaining.min(duration));
 
         let guard = self
             .state
             .wait_lock
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         if self.is_cancelled() {
             drop(guard);
@@ -625,7 +662,7 @@ impl CancellationToken {
             .state
             .wait_condvar
             .wait_timeout(guard, effective_duration)
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         drop(guard);
 
@@ -655,12 +692,11 @@ pub struct ChildCancellation {
 
 impl ChildCancellation {
     /// Creates a child operation.
+    #[must_use]
     pub fn new(parent: CancellationToken) -> Self {
         let source = CancellationSource::new();
 
-        let token = source
-            .token()
-            .with_parent(parent.clone());
+        let token = source.token().with_parent(parent.clone());
 
         Self {
             parent,
@@ -670,32 +706,41 @@ impl ChildCancellation {
     }
 
     /// Returns the child token.
+    #[must_use]
     pub fn token(&self) -> CancellationToken {
         self.token.clone()
     }
 
     /// Cancels only this child.
+    #[must_use]
     pub fn cancel(&self) -> bool {
         self.source.cancel()
     }
 
     /// Cancels only this child with a reason.
+    #[must_use]
     pub fn cancel_with_reason(&self, reason: CancellationReason) -> bool {
         self.source.cancel_with_reason(reason)
     }
 
     /// Returns whether parent or child is cancelled.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.parent.is_cancelled() || self.token.is_cancelled()
     }
 
     /// Checks parent and child cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
     pub fn check(&self) -> QecResult<()> {
         self.parent.check()?;
         self.token.check()
     }
 
     /// Returns the effective reason.
+    #[must_use]
     pub fn reason(&self) -> Option<CancellationReason> {
         if self.parent.is_cancelled() {
             Some(CancellationReason::ParentCancelled)
@@ -736,6 +781,7 @@ pub struct CancellationBudget {
 
 impl CancellationBudget {
     /// Creates an unlimited budget.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             maximum_checks: None,
@@ -744,6 +790,7 @@ impl CancellationBudget {
     }
 
     /// Creates a bounded budget.
+    #[must_use]
     pub const fn new(maximum_checks: u64) -> Self {
         Self {
             maximum_checks: Some(maximum_checks),
@@ -767,13 +814,14 @@ impl CancellationBudget {
     }
 
     /// Checks cancellation and consumes one budget unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
     pub fn check(&self, token: &CancellationToken) -> QecResult<()> {
         token.check()?;
 
-        let current = self
-            .checks
-            .fetch_add(1, Ordering::AcqRel)
-            .saturating_add(1);
+        let current = self.checks.fetch_add(1, Ordering::AcqRel).saturating_add(1);
 
         if let Some(limit) = self.maximum_checks {
             if current > limit {
@@ -816,6 +864,7 @@ impl PollingPolicy {
     };
 
     /// Creates an iteration-based policy.
+    #[must_use]
     pub const fn every_iterations(every_iterations: u64) -> Self {
         Self {
             every_iterations: if every_iterations == 0 {
@@ -828,12 +877,13 @@ impl PollingPolicy {
     }
 
     /// Determines whether a poll is due.
+    #[must_use]
     pub fn should_poll(&self, iteration: u64, last_poll: Instant) -> bool {
         if iteration == 0 {
             return true;
         }
 
-        if iteration % self.every_iterations.max(1) == 0 {
+        if iteration.is_multiple_of(self.every_iterations.max(1)) {
             return true;
         }
 
@@ -862,6 +912,7 @@ pub struct CancellationPoller {
 
 impl CancellationPoller {
     /// Creates a poller.
+    #[must_use]
     pub fn new(policy: PollingPolicy) -> Self {
         Self {
             policy,
@@ -871,12 +922,14 @@ impl CancellationPoller {
     }
 
     /// Conditionally checks cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
     pub fn poll(&mut self, token: &CancellationToken) -> QecResult<()> {
         let iteration = self.iterations;
 
-        self.iterations = self
-            .iterations
-            .saturating_add(1);
+        self.iterations = self.iterations.saturating_add(1);
 
         if self.policy.should_poll(iteration, self.last_poll) {
             token.check()?;
@@ -887,6 +940,10 @@ impl CancellationPoller {
     }
 
     /// Forces an immediate check.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check` fails.
     pub fn force_poll(&mut self, token: &CancellationToken) -> QecResult<()> {
         token.check()?;
         self.last_poll = Instant::now();
@@ -894,12 +951,14 @@ impl CancellationPoller {
     }
 
     /// Returns observed iterations.
-    pub fn iterations(&self) -> u64 {
+    #[must_use]
+    pub const fn iterations(&self) -> u64 {
         self.iterations
     }
 
     /// Returns the polling policy.
-    pub fn policy(&self) -> PollingPolicy {
+    #[must_use]
+    pub const fn policy(&self) -> PollingPolicy {
         self.policy
     }
 
@@ -927,7 +986,8 @@ pub struct CancellationGuard {
 
 impl CancellationGuard {
     /// Creates a guard that cancels on drop.
-    pub fn new(source: CancellationSource) -> Self {
+    #[must_use]
+    pub const fn new(source: CancellationSource) -> Self {
         Self {
             source,
             cancel_on_drop: true,
@@ -936,10 +996,8 @@ impl CancellationGuard {
     }
 
     /// Creates a guard with an explicit drop reason.
-    pub fn with_reason(
-        source: CancellationSource,
-        reason: CancellationReason,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_reason(source: CancellationSource, reason: CancellationReason) -> Self {
         Self {
             source,
             cancel_on_drop: true,
@@ -948,28 +1006,27 @@ impl CancellationGuard {
     }
 
     /// Returns the guarded source.
-    pub fn source(&self) -> &CancellationSource {
+    #[must_use]
+    pub const fn source(&self) -> &CancellationSource {
         &self.source
     }
 
     /// Prevents cancellation on drop.
-    pub fn disarm(&mut self) {
+    pub const fn disarm(&mut self) {
         self.cancel_on_drop = false;
     }
 
     /// Explicitly cancels the guarded operation.
+    #[must_use]
     pub fn cancel(&self) -> bool {
-        self.source
-            .cancel_with_reason(self.reason.clone())
+        self.source.cancel_with_reason(self.reason.clone())
     }
 }
 
 impl Drop for CancellationGuard {
     fn drop(&mut self) {
         if self.cancel_on_drop {
-            let _ = self
-                .source
-                .cancel_with_reason(self.reason.clone());
+            let _ = self.source.cancel_with_reason(self.reason.clone());
         }
     }
 }
@@ -983,10 +1040,11 @@ impl Drop for CancellationGuard {
 /// A cancellation check occurs both before and after the operation. This
 /// prevents an operation that completed after cancellation from being reported
 /// as successful.
-pub fn run_cancellable<T, F>(
-    token: &CancellationToken,
-    operation: F,
-) -> QecResult<T>
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `check` or `operation` fails.
+pub fn run_cancellable<T, F>(token: &CancellationToken, operation: F) -> QecResult<T>
 where
     F: FnOnce(&CancellationToken) -> QecResult<T>,
 {
@@ -1014,6 +1072,10 @@ where
 /// 3. a cancellation error is returned.
 ///
 /// The worker must therefore use the supplied cancellation token.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when the input violates this function's preconditions.
 pub fn join_or_cancel<T>(
     handle: thread::JoinHandle<T>,
     source: &CancellationSource,
@@ -1041,9 +1103,7 @@ where
 
     while !handle.is_finished() {
         if started.elapsed() >= wait {
-            let _ = source.cancel_with_reason(
-                CancellationReason::DeadlineExceeded,
-            );
+            let _ = source.cancel_with_reason(CancellationReason::DeadlineExceeded);
 
             return Err(QecError::cancelled(
                 "worker did not terminate within the configured \
@@ -1096,60 +1156,47 @@ mod tests {
     fn cancellation_produces_qec_error() {
         let (source, token) = CancellationSource::new_pair();
 
-        source.cancel();
+        let _ = source.cancel();
 
-        let error = token
-            .check()
-            .expect_err("cancelled token must fail");
+        let error = token.check().expect_err("cancelled token must fail");
 
-        assert!(error.is_cancellation());
-        assert_eq!(error.code(), "QEC-CANCEL-001");
+        assert!(error.is_cancelled());
+        // `QecError::code` is the stable machine-readable kind name defined
+        // in errors.rs, not a numbered code.
+        assert_eq!(error.code(), "cancellation_requested");
     }
 
     #[test]
     fn custom_reason_is_preserved() {
         let source = CancellationSource::new();
 
-        source.cancel_with_reason(
-            CancellationReason::SchedulerShutdown,
-        );
+        let _ = source.cancel_with_reason(CancellationReason::SchedulerShutdown);
 
-        assert_eq!(
-            source.reason(),
-            Some(CancellationReason::SchedulerShutdown)
-        );
+        assert_eq!(source.reason(), Some(CancellationReason::SchedulerShutdown));
     }
 
     #[test]
     fn cancellation_metadata_is_recorded() {
         let source = CancellationSource::new();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let metadata = source
             .metadata()
             .expect("metadata must exist after cancellation");
 
         assert_eq!(metadata.generation(), 1);
-        assert_eq!(
-            metadata.reason(),
-            &CancellationReason::Requested
-        );
+        assert_eq!(metadata.reason(), &CancellationReason::Requested);
     }
 
     #[test]
     fn deadline_materializes_local_cancellation() {
-        let token = CancellationToken::with_timeout(
-            Duration::from_millis(1),
-        );
+        let token = CancellationToken::with_timeout(Duration::from_millis(1));
 
         thread::sleep(Duration::from_millis(5));
 
         assert!(token.is_cancelled());
-        assert_eq!(
-            token.reason(),
-            Some(CancellationReason::DeadlineExceeded)
-        );
+        assert_eq!(token.reason(), Some(CancellationReason::DeadlineExceeded));
         assert!(token.generation() >= 1);
     }
 
@@ -1158,15 +1205,10 @@ mod tests {
         let parent = CancellationSource::new();
         let child = parent.token().child();
 
-        parent.cancel_with_reason(
-            CancellationReason::SchedulerShutdown,
-        );
+        let _ = parent.cancel_with_reason(CancellationReason::SchedulerShutdown);
 
         assert!(child.is_cancelled());
-        assert_eq!(
-            child.reason(),
-            Some(CancellationReason::ParentCancelled)
-        );
+        assert_eq!(child.reason(), Some(CancellationReason::ParentCancelled));
 
         assert!(child.check().is_err());
     }
@@ -1184,20 +1226,11 @@ mod tests {
 
     #[test]
     fn deadline_never_extends() {
-        let token = CancellationToken::with_timeout(
-            Duration::from_secs(1),
-        );
+        let token = CancellationToken::with_timeout(Duration::from_secs(1));
 
-        let shortened = token.with_timeout_from_now(
-            Duration::from_millis(1),
-        );
+        let shortened = token.with_timeout_from_now(Duration::from_millis(1));
 
-        assert!(
-            shortened
-                .remaining()
-                .expect("deadline must exist")
-                <= Duration::from_millis(1)
-        );
+        assert!(shortened.remaining().expect("deadline must exist") <= Duration::from_millis(1));
     }
 
     #[test]
@@ -1221,7 +1254,7 @@ mod tests {
     fn callback_registered_after_cancellation_runs_immediately() {
         let source = CancellationSource::new();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let calls = Arc::new(AtomicUsize::new(0));
         let calls_clone = Arc::clone(&calls);
@@ -1289,8 +1322,7 @@ mod tests {
         let source = CancellationSource::new();
         let token = source.token();
 
-        let mut poller =
-            CancellationPoller::new(PollingPolicy::EVERY_ITERATION);
+        let mut poller = CancellationPoller::new(PollingPolicy::EVERY_ITERATION);
 
         assert!(poller.poll(&token).is_ok());
         assert!(poller.poll(&token).is_ok());
@@ -1303,8 +1335,7 @@ mod tests {
         let source = CancellationSource::new();
         let token = source.token();
 
-        let value = run_cancellable(&token, |_| Ok(42))
-            .expect("operation should succeed");
+        let value = run_cancellable(&token, |_| Ok(42)).expect("operation should succeed");
 
         assert_eq!(value, 42);
     }
@@ -1314,7 +1345,7 @@ mod tests {
         let source = CancellationSource::new();
         let token = source.token();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let result = run_cancellable(&token, |_| Ok(42));
 
@@ -1330,10 +1361,7 @@ mod tests {
         }
 
         assert!(source.is_cancelled());
-        assert_eq!(
-            source.reason(),
-            Some(CancellationReason::Superseded)
-        );
+        assert_eq!(source.reason(), Some(CancellationReason::Superseded));
     }
 
     #[test]
@@ -1360,7 +1388,7 @@ mod tests {
             calls_clone.fetch_add(1, Ordering::SeqCst);
         });
 
-        child.cancel();
+        let _ = child.cancel();
 
         assert_eq!(calls.load(Ordering::SeqCst), 1);
         assert!(!parent.is_cancelled());

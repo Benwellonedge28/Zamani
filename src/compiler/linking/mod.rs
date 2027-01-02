@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -283,11 +282,7 @@ pub mod validation;
 /// This namespace preserves the implementation ownership of composition.rs.
 pub mod composition_api {
     pub use super::composition::{
-        CompositionError,
-        CompositionPolicy,
-        CompositionResult,
-        CompositionUnit,
-        ModuleComposition,
+        CompositionError, CompositionPolicy, CompositionResult, CompositionUnit, ModuleComposition,
         COMPOSITION_API_VERSION,
     };
 }
@@ -301,13 +296,8 @@ pub mod composition_api {
 /// Canonical symbol metadata remains owned by ZUIR.
 pub mod symbol_api {
     pub use super::symbols::{
-        LinkUnitId,
-        SymbolDefinition,
-        SymbolIndex,
-        SymbolIndexBudget,
-        SymbolLinkError,
-        SymbolLinkResult,
-        LINKING_SYMBOLS_API_VERSION,
+        LinkUnitId, SymbolDefinition, SymbolIndex, SymbolIndexBudget, SymbolLinkError,
+        SymbolLinkResult, LINKING_SYMBOLS_API_VERSION,
     };
 }
 
@@ -320,20 +310,10 @@ pub mod symbol_api {
 /// Target-specific relocation encoding is deliberately excluded.
 pub mod relocation_api {
     pub use super::relocation::{
-        apply_relocation,
-        apply_relocations,
-        Relocation,
-        RelocationAddressProvider,
-        RelocationByteOrder,
-        RelocationError,
-        RelocationExpression,
-        RelocationField,
-        RelocationKindId,
-        RelocationOverflowPolicy,
-        RelocationResult,
-        RelocationSectionId,
-        RelocationSignedness,
-        RELOCATION_API_VERSION,
+        apply_relocation, apply_relocations, Relocation, RelocationAddressProvider,
+        RelocationByteOrder, RelocationError, RelocationExpression, RelocationField,
+        RelocationKindId, RelocationOverflowPolicy, RelocationResult, RelocationSectionId,
+        RelocationSignedness, RELOCATION_API_VERSION,
     };
 }
 
@@ -347,14 +327,8 @@ pub mod relocation_api {
 /// composition and relocation application.
 pub mod validation_api {
     pub use super::validation::{
-        validate_modules,
-        validate_relocations,
-        LinkValidationError,
-        LinkValidationModule,
-        LinkValidationPolicy,
-        LinkValidationReport,
-        LinkValidationResult,
-        UnresolvedImport,
+        validate_modules, validate_relocations, LinkValidationError, LinkValidationModule,
+        LinkValidationPolicy, LinkValidationReport, LinkValidationResult, UnresolvedImport,
         LINK_VALIDATION_API_VERSION,
     };
 }
@@ -399,14 +373,11 @@ mod tests {
     #[test]
     fn validation_api_exposes_module_validation() {
         let _: fn(
-            std::iter::Empty<
-                validation::LinkValidationModule<'static, ()>
-            >,
+            std::iter::Empty<validation::LinkValidationModule<'static, ()>>,
             &symbols::SymbolIndex,
             validation::LinkValidationPolicy,
-        ) -> validation::LinkValidationResult<
-            validation::LinkValidationReport
-        > = validation::validate_modules;
+        ) -> validation::LinkValidationResult<validation::LinkValidationReport> =
+            validation::validate_modules;
     }
 
     #[test]
@@ -414,7 +385,6 @@ mod tests {
         let _: fn(
             std::iter::Empty<&'static relocation::Relocation>,
             &symbols::SymbolIndex,
-        ) -> validation::LinkValidationResult<usize> =
-            validation::validate_relocations;
+        ) -> validation::LinkValidationResult<usize> = validation::validate_relocations;
     }
 }

@@ -417,7 +417,7 @@ fn zero_json_depth_limit_is_rejected() {
 }
 
 #[test]
-fn_document_limit_cannot_exceed_production_ceiling() {
+fn document_limit_cannot_exceed_production_ceiling() {
     let options = SerializationOptions {
         max_document_bytes: MAX_SERIALIZED_DOCUMENT_BYTES + 1,
         max_json_depth: DEFAULT_MAX_JSON_DEPTH,
@@ -917,7 +917,7 @@ fn serialized_metadata_contains_payload_fingerprint() {
 }
 
 #[test]
-fn_payload_fingerprint_is_not_envelope_fingerprint() {
+fn payload_fingerprint_is_not_envelope_fingerprint() {
     let value = example_document();
 
     let payload =

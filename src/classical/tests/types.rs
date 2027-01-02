@@ -741,17 +741,17 @@ fn concrete_layout_multiplication_is_checked() {
 #[test]
 fn unknown_unsized_and_symbolic_layout_states_remain_distinct() {
     let unknown = LayoutValue::Unknown;
-    let unsized = LayoutValue::Unsized;
+    let r#unsized = LayoutValue::Unsized;
     let symbolic = LayoutValue::symbolic(
         LayoutExpression::symbol("N").expect("symbol"),
     );
 
-    assert_ne!(unknown, unsized);
+    assert_ne!(unknown, r#unsized);
     assert_ne!(unknown, symbolic);
-    assert_ne!(unsized, symbolic);
+    assert_ne!(r#unsized, symbolic);
 
     assert_eq!(unknown.add(&LayoutValue::Known(1)), LayoutValue::Unknown);
-    assert_eq!(unsized.add(&LayoutValue::Known(1)), LayoutValue::Unsized);
+    assert_eq!(r#unsized.add(&LayoutValue::Known(1)), LayoutValue::Unsized);
 }
 
 #[test]
@@ -890,7 +890,7 @@ fn unsized_array_length_is_rejected() {
 
 #[test]
 fn unsized_array_element_is_rejected() {
-    let element = TypeLayout::unsized(LayoutValue::Known(1))
+    let element = TypeLayout::r#unsized(LayoutValue::Known(1))
         .expect("valid unsized element descriptor");
 
     assert_eq!(

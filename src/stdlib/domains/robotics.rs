@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -186,25 +185,13 @@ use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
-use crate::stdlib::capability::{
-    CapabilityId,
-    CapabilityStatus,
-};
+use crate::stdlib::capability::{CapabilityId, CapabilityStatus};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
-use crate::stdlib::provider::{
-    Provider,
-    ProviderFuture,
-    ProviderId,
-    ProviderStatus,
-};
+use crate::stdlib::provider::{Provider, ProviderFuture, ProviderId, ProviderStatus};
 
 // ============================================================================
 // MODULE IDENTITY
@@ -226,43 +213,26 @@ pub const CAPABILITY_STATE_READ: &str = "robotics.state.read";
 pub const CAPABILITY_MOTION_COMMAND: &str = "robotics.motion.command";
 
 /// Provider capability required for trajectory execution.
-pub const CAPABILITY_TRAJECTORY_EXECUTION: &str =
-    "robotics.trajectory.execute";
+pub const CAPABILITY_TRAJECTORY_EXECUTION: &str = "robotics.trajectory.execute";
 
 /// Provider capability required for emergency stopping.
-pub const CAPABILITY_EMERGENCY_STOP: &str =
-    "robotics.emergency_stop";
+pub const CAPABILITY_EMERGENCY_STOP: &str = "robotics.emergency_stop";
 
 // ============================================================================
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn robotics_error(
-    kind: ErrorKind,
-    operation: &'static str,
-    message: impl Into<String>,
-) -> Error {
+fn robotics_error(kind: ErrorKind, operation: &'static str, message: impl Into<String>) -> Error {
     Error::new(kind, message)
         .in_component(COMPONENT)
         .during_operation(operation)
 }
 
-fn invalid_input(
-    operation: &'static str,
-    message: impl Into<String>,
-) -> Error {
-    robotics_error(
-        ErrorKind::InvalidInput,
-        operation,
-        message,
-    )
+fn invalid_input(operation: &'static str, message: impl Into<String>) -> Error {
+    robotics_error(ErrorKind::InvalidInput, operation, message)
 }
 
-fn validate_identifier(
-    value: &str,
-    kind: &'static str,
-    operation: &'static str,
-) -> Result<()> {
+fn validate_identifier(value: &str, kind: &'static str, operation: &'static str) -> Result<()> {
     if value.is_empty() {
         return Err(invalid_input(
             operation,
@@ -287,16 +257,9 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_finite(
-    value: f64,
-    name: &'static str,
-    operation: &'static str,
-) -> Result<()> {
+fn validate_finite(value: f64, name: &'static str, operation: &'static str) -> Result<()> {
     if !value.is_finite() {
-        return Err(invalid_input(
-            operation,
-            format!("{name} must be finite"),
-        ));
+        return Err(invalid_input(operation, format!("{name} must be finite")));
     }
 
     Ok(())
@@ -324,11 +287,7 @@ macro_rules! define_identifier {
             pub fn new(value: impl Into<String>) -> Result<Self> {
                 let value = value.into();
 
-                validate_identifier(
-                    &value,
-                    stringify!($name),
-                    "validate_identifier",
-                )?;
+                validate_identifier(&value, stringify!($name), "validate_identifier")?;
 
                 Ok(Self(value))
             }
@@ -347,10 +306,7 @@ macro_rules! define_identifier {
         }
 
         impl fmt::Display for $name {
-            fn fmt(
-                &self,
-                formatter: &mut fmt::Formatter<'_>,
-            ) -> fmt::Result {
+            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
                 formatter.write_str(self.as_str())
             }
         }
@@ -373,35 +329,17 @@ macro_rules! define_identifier {
     };
 }
 
-define_identifier!(
-    RobotId,
-    "Provider-scoped identity of a robot."
-);
+define_identifier!(RobotId, "Provider-scoped identity of a robot.");
 
-define_identifier!(
-    JointId,
-    "Open-world identity of a robot joint."
-);
+define_identifier!(JointId, "Open-world identity of a robot joint.");
 
-define_identifier!(
-    FrameId,
-    "Open-world identity of a coordinate frame."
-);
+define_identifier!(FrameId, "Open-world identity of a coordinate frame.");
 
-define_identifier!(
-    SensorId,
-    "Open-world identity of a robotic sensor."
-);
+define_identifier!(SensorId, "Open-world identity of a robotic sensor.");
 
-define_identifier!(
-    ActuatorId,
-    "Open-world identity of an actuator."
-);
+define_identifier!(ActuatorId, "Open-world identity of an actuator.");
 
-define_identifier!(
-    JointKindId,
-    "Extensible identity of a joint-motion kind."
-);
+define_identifier!(JointKindId, "Extensible identity of a joint-motion kind.");
 
 // ============================================================================
 // GEOMETRY
@@ -424,11 +362,7 @@ pub struct Vector3 {
 
 impl Vector3 {
     /// Creates a validated vector.
-    pub fn new(
-        x: f64,
-        y: f64,
-        z: f64,
-    ) -> Result<Self> {
+    pub fn new(x: f64, y: f64, z: f64) -> Result<Self> {
         validate_finite(x, "x", "vector3")?;
         validate_finite(y, "y", "vector3")?;
         validate_finite(z, "z", "vector3")?;
@@ -439,10 +373,8 @@ impl Vector3 {
     /// Returns the squared Euclidean magnitude.
     #[must_use]
     pub fn magnitude_squared(self) -> f64 {
-        self.x.mul_add(
-            self.x,
-            self.y.mul_add(self.y, self.z * self.z),
-        )
+        self.x
+            .mul_add(self.x, self.y.mul_add(self.y, self.z * self.z))
     }
 }
 
@@ -468,21 +400,13 @@ impl Quaternion {
     /// Creates a normalized quaternion.
     ///
     /// The zero quaternion and non-finite components are rejected.
-    pub fn new(
-        w: f64,
-        x: f64,
-        y: f64,
-        z: f64,
-    ) -> Result<Self> {
+    pub fn new(w: f64, x: f64, y: f64, z: f64) -> Result<Self> {
         validate_finite(w, "quaternion.w", "quaternion")?;
         validate_finite(x, "quaternion.x", "quaternion")?;
         validate_finite(y, "quaternion.y", "quaternion")?;
         validate_finite(z, "quaternion.z", "quaternion")?;
 
-        let magnitude = w
-            .hypot(x)
-            .hypot(y)
-            .hypot(z);
+        let magnitude = w.hypot(x).hypot(y).hypot(z);
 
         if !magnitude.is_finite() || magnitude == 0.0 {
             return Err(invalid_input(
@@ -524,10 +448,7 @@ pub struct Pose3 {
 impl Pose3 {
     /// Creates a pose from validated components.
     #[must_use]
-    pub const fn new(
-        position: Vector3,
-        orientation: Quaternion,
-    ) -> Self {
+    pub const fn new(position: Vector3, orientation: Quaternion) -> Self {
         Self {
             position,
             orientation,
@@ -548,10 +469,7 @@ pub struct FramePose {
 impl FramePose {
     /// Creates a frame pose.
     #[must_use]
-    pub const fn new(
-        frame: FrameId,
-        pose: Pose3,
-    ) -> Self {
+    pub const fn new(frame: FrameId, pose: Pose3) -> Self {
         Self { frame, pose }
     }
 }
@@ -601,9 +519,7 @@ impl JointLimits {
             validate_finite(value, "joint limit", "joint_limits")?;
         }
 
-        if let (Some(minimum), Some(maximum)) =
-            (minimum_position, maximum_position)
-        {
+        if let (Some(minimum), Some(maximum)) = (minimum_position, maximum_position) {
             if minimum > maximum {
                 return Err(invalid_input(
                     "joint_limits",
@@ -633,10 +549,7 @@ impl JointLimits {
     }
 
     /// Validates a requested position.
-    pub fn validate_position(
-        &self,
-        position: f64,
-    ) -> Result<()> {
+    pub fn validate_position(&self, position: f64) -> Result<()> {
         validate_finite(position, "joint position", "validate_position")?;
 
         if self.minimum_position.is_some_and(|min| position < min) {
@@ -659,13 +572,13 @@ impl JointLimits {
     }
 
     /// Validates an absolute velocity.
-    pub fn validate_velocity(
-        &self,
-        velocity: f64,
-    ) -> Result<()> {
+    pub fn validate_velocity(&self, velocity: f64) -> Result<()> {
         validate_finite(velocity, "joint velocity", "validate_velocity")?;
 
-        if self.maximum_velocity.is_some_and(|max| velocity.abs() > max) {
+        if self
+            .maximum_velocity
+            .is_some_and(|max| velocity.abs() > max)
+        {
             return Err(robotics_error(
                 ErrorKind::Infeasible,
                 "validate_velocity",
@@ -677,10 +590,7 @@ impl JointLimits {
     }
 
     /// Validates an absolute effort.
-    pub fn validate_effort(
-        &self,
-        effort: f64,
-    ) -> Result<()> {
+    pub fn validate_effort(&self, effort: f64) -> Result<()> {
         validate_finite(effort, "joint effort", "validate_effort")?;
 
         if self.maximum_effort.is_some_and(|max| effort.abs() > max) {
@@ -710,16 +620,8 @@ pub struct JointSpec {
 impl JointSpec {
     /// Creates a joint specification.
     #[must_use]
-    pub const fn new(
-        id: JointId,
-        kind: JointKindId,
-        limits: JointLimits,
-    ) -> Self {
-        Self {
-            id,
-            kind,
-            limits,
-        }
+    pub const fn new(id: JointId, kind: JointKindId, limits: JointLimits) -> Self {
+        Self { id, kind, limits }
     }
 
     /// Returns the joint identity.
@@ -859,17 +761,11 @@ impl RobotState {
                     return Err(robotics_error(
                         ErrorKind::InvalidData,
                         "robot_state",
-                        format!(
-                            "{category} references undeclared joint {joint}"
-                        ),
+                        format!("{category} references undeclared joint {joint}"),
                     ));
                 }
 
-                validate_finite(
-                    *value,
-                    "robot state value",
-                    "robot_state",
-                )?;
+                validate_finite(*value, "robot state value", "robot_state")?;
             }
         }
 
@@ -929,33 +825,21 @@ impl MotionCommand {
     }
 
     /// Adds or replaces a target joint position.
-    pub fn set_position(
-        &mut self,
-        joint: JointId,
-        value: f64,
-    ) -> Result<()> {
+    pub fn set_position(&mut self, joint: JointId, value: f64) -> Result<()> {
         validate_finite(value, "target position", "set_position")?;
         self.target_positions.insert(joint, value);
         Ok(())
     }
 
     /// Adds or replaces a target joint velocity.
-    pub fn set_velocity(
-        &mut self,
-        joint: JointId,
-        value: f64,
-    ) -> Result<()> {
+    pub fn set_velocity(&mut self, joint: JointId, value: f64) -> Result<()> {
         validate_finite(value, "target velocity", "set_velocity")?;
         self.target_velocities.insert(joint, value);
         Ok(())
     }
 
     /// Adds or replaces a target joint effort.
-    pub fn set_effort(
-        &mut self,
-        joint: JointId,
-        value: f64,
-    ) -> Result<()> {
+    pub fn set_effort(&mut self, joint: JointId, value: f64) -> Result<()> {
         validate_finite(value, "target effort", "set_effort")?;
         self.target_efforts.insert(joint, value);
         Ok(())
@@ -991,10 +875,7 @@ impl MotionCommand {
     ///
     /// This is a local preflight check. It is not a guarantee that
     /// the physical device will accept or safely execute the command.
-    pub fn validate_against(
-        &self,
-        model: &RobotModel,
-    ) -> Result<()> {
+    pub fn validate_against(&self, model: &RobotModel) -> Result<()> {
         if self.is_empty() {
             return Err(invalid_input(
                 "validate_command",
@@ -1068,22 +949,12 @@ pub struct CommandReceipt {
 
 impl CommandReceipt {
     /// Constructs a provider command receipt.
-    pub fn new(
-        command_id: impl Into<String>,
-        status: CommandStatus,
-    ) -> Result<Self> {
+    pub fn new(command_id: impl Into<String>, status: CommandStatus) -> Result<Self> {
         let command_id = command_id.into();
 
-        validate_identifier(
-            &command_id,
-            "command identity",
-            "command_receipt",
-        )?;
+        validate_identifier(&command_id, "command identity", "command_receipt")?;
 
-        Ok(Self {
-            command_id,
-            status,
-        })
+        Ok(Self { command_id, status })
     }
 
     /// Returns the provider-defined command identity.
@@ -1113,10 +984,7 @@ pub struct TrajectoryPoint {
 impl TrajectoryPoint {
     /// Constructs a trajectory sample.
     #[must_use]
-    pub const fn new(
-        time_from_start: std::time::Duration,
-        state: RobotState,
-    ) -> Self {
+    pub const fn new(time_from_start: std::time::Duration, state: RobotState) -> Self {
         Self {
             time_from_start,
             state,
@@ -1152,10 +1020,7 @@ impl Trajectory {
     /// Empty trajectories are rejected.
     ///
     /// There is no arbitrary maximum number of trajectory samples.
-    pub fn new(
-        model: &RobotModel,
-        points: Vec<TrajectoryPoint>,
-    ) -> Result<Self> {
+    pub fn new(model: &RobotModel, points: Vec<TrajectoryPoint>) -> Result<Self> {
         if points.is_empty() {
             return Err(invalid_input(
                 "trajectory",
@@ -1216,10 +1081,7 @@ impl Trajectory {
     }
 
     /// Validates position, velocity and effort limits for every sample.
-    pub fn validate_against(
-        &self,
-        model: &RobotModel,
-    ) -> Result<()> {
+    pub fn validate_against(&self, model: &RobotModel) -> Result<()> {
         for point in &self.points {
             for (joint, value) in point.state.positions() {
                 let spec = model.joint(joint).ok_or_else(|| {
@@ -1289,9 +1151,7 @@ impl RobotDescriptor {
     ) -> Result<Self> {
         let display_name = display_name.into();
 
-        if display_name.trim().is_empty()
-            || display_name.chars().any(char::is_control)
-        {
+        if display_name.trim().is_empty() || display_name.chars().any(char::is_control) {
             return Err(invalid_input(
                 "robot_descriptor",
                 "display name must be non-empty and contain no control characters",
@@ -1339,10 +1199,7 @@ impl RobotDescriptor {
 
     /// Checks whether the robot declares a capability.
     #[must_use]
-    pub fn declares_capability(
-        &self,
-        capability: &CapabilityId,
-    ) -> bool {
+    pub fn declares_capability(&self, capability: &CapabilityId) -> bool {
         self.capabilities.contains(capability)
     }
 }
@@ -1375,13 +1232,11 @@ pub struct StopReceipt {
 
 impl StopReceipt {
     /// Constructs an emergency-stop result.
-    pub fn new(
-        status: StopStatus,
-        evidence: Option<String>,
-    ) -> Result<Self> {
-        if evidence.as_ref().is_some_and(|value| {
-            value.trim().is_empty() || value.chars().any(char::is_control)
-        }) {
+    pub fn new(status: StopStatus, evidence: Option<String>) -> Result<Self> {
+        if evidence
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty() || value.chars().any(char::is_control))
+        {
             return Err(invalid_input(
                 "stop_receipt",
                 "stop evidence must be non-empty and contain no control characters",
@@ -1547,20 +1402,13 @@ impl RoboticsClient {
     /// Discovers robots through the selected provider.
     ///
     /// Duplicate identities and foreign-provider descriptors are rejected.
-    pub async fn discover(
-        &self,
-        context: &OperationContext,
-    ) -> Result<Vec<RobotDescriptor>> {
+    pub async fn discover(&self, context: &OperationContext) -> Result<Vec<RobotDescriptor>> {
         context.check_cancelled()?;
 
         self.require_provider_ready("discover")?;
 
-        self.require_capability(
-            CAPABILITY_DISCOVERY,
-            None,
-            context,
-        )
-        .await?;
+        self.require_capability(CAPABILITY_DISCOVERY, None, context)
+            .await?;
 
         let mut robots = self.provider.list_robots(context).await?;
 
@@ -1579,10 +1427,7 @@ impl RoboticsClient {
                 return Err(robotics_error(
                     ErrorKind::ContractViolation,
                     "discover",
-                    format!(
-                        "provider returned duplicate robot identity: {}",
-                        robot.id()
-                    ),
+                    format!("provider returned duplicate robot identity: {}", robot.id()),
                 ));
             }
         }
@@ -1603,12 +1448,8 @@ impl RoboticsClient {
 
         self.require_provider_ready("read_state")?;
 
-        self.require_capability(
-            CAPABILITY_STATE_READ,
-            Some(robot),
-            context,
-        )
-        .await?;
+        self.require_capability(CAPABILITY_STATE_READ, Some(robot), context)
+            .await?;
 
         let state = self.provider.read_state(robot, context).await?;
 
@@ -1636,12 +1477,8 @@ impl RoboticsClient {
 
         command.validate_against(robot.model())?;
 
-        self.require_capability(
-            CAPABILITY_MOTION_COMMAND,
-            Some(robot),
-            context,
-        )
-        .await?;
+        self.require_capability(CAPABILITY_MOTION_COMMAND, Some(robot), context)
+            .await?;
 
         context.check_cancelled()?;
 
@@ -1664,12 +1501,8 @@ impl RoboticsClient {
 
         trajectory.validate_against(robot.model())?;
 
-        self.require_capability(
-            CAPABILITY_TRAJECTORY_EXECUTION,
-            Some(robot),
-            context,
-        )
-        .await?;
+        self.require_capability(CAPABILITY_TRAJECTORY_EXECUTION, Some(robot), context)
+            .await?;
 
         context.check_cancelled()?;
 
@@ -1693,31 +1526,20 @@ impl RoboticsClient {
     ) -> Result<StopReceipt> {
         self.validate_robot(robot)?;
 
-        if reason.trim().is_empty()
-            || reason.chars().any(char::is_control)
-        {
+        if reason.trim().is_empty() || reason.chars().any(char::is_control) {
             return Err(invalid_input(
                 "emergency_stop",
                 "emergency-stop reason must be non-empty and contain no control characters",
             ));
         }
 
-        self.require_capability(
-            CAPABILITY_EMERGENCY_STOP,
-            Some(robot),
-            context,
-        )
-        .await?;
+        self.require_capability(CAPABILITY_EMERGENCY_STOP, Some(robot), context)
+            .await?;
 
-        self.provider
-            .emergency_stop(robot, reason, context)
-            .await
+        self.provider.emergency_stop(robot, reason, context).await
     }
 
-    fn validate_robot(
-        &self,
-        robot: &RobotDescriptor,
-    ) -> Result<()> {
+    fn validate_robot(&self, robot: &RobotDescriptor) -> Result<()> {
         if robot.provider_id() != self.provider_id() {
             return Err(robotics_error(
                 ErrorKind::PermissionDenied,
@@ -1729,18 +1551,12 @@ impl RoboticsClient {
         Ok(())
     }
 
-    fn require_provider_ready(
-        &self,
-        operation: &'static str,
-    ) -> Result<()> {
+    fn require_provider_ready(&self, operation: &'static str) -> Result<()> {
         if !self.provider.status().may_accept_operations() {
             return Err(robotics_error(
                 ErrorKind::Provider,
                 operation,
-                format!(
-                    "robotics provider is not ready: {}",
-                    self.provider.status()
-                ),
+                format!("robotics provider is not ready: {}", self.provider.status()),
             ));
         }
 
@@ -1755,14 +1571,13 @@ impl RoboticsClient {
     ) -> Result<()> {
         context.check_cancelled()?;
 
-        let capability = CapabilityId::new(capability_name)
-            .map_err(|error| {
-                robotics_error(
-                    ErrorKind::Internal,
-                    "capability_check",
-                    format!("invalid built-in robotics capability identity: {error}"),
-                )
-            })?;
+        let capability = CapabilityId::new(capability_name).map_err(|error| {
+            robotics_error(
+                ErrorKind::Internal,
+                "capability_check",
+                format!("invalid built-in robotics capability identity: {error}"),
+            )
+        })?;
 
         if let Some(robot) = robot {
             if !robot.declares_capability(&capability) {
@@ -1778,15 +1593,10 @@ impl RoboticsClient {
             }
         }
 
-        let snapshot = self
-            .provider
-            .capability_snapshot(context)
-            .await?;
+        let snapshot = self.provider.capability_snapshot(context).await?;
 
         match snapshot.get(&capability) {
-            Some(state) if state.status() == CapabilityStatus::Available => {
-                Ok(())
-            }
+            Some(state) if state.status() == CapabilityStatus::Available => Ok(()),
 
             Some(state) => Err(robotics_error(
                 ErrorKind::CapabilityUnavailable,
@@ -1856,17 +1666,10 @@ mod tests {
         let joint = JointSpec::new(
             joint_id("joint.shoulder"),
             JointKindId::new("revolute").expect("valid kind"),
-            JointLimits::new(
-                Some(-2.0),
-                Some(2.0),
-                Some(5.0),
-                Some(20.0),
-            )
-            .expect("valid limits"),
+            JointLimits::new(Some(-2.0), Some(2.0), Some(5.0), Some(20.0)).expect("valid limits"),
         );
 
-        RobotModel::new("example.robot", [joint])
-            .expect("valid model")
+        RobotModel::new("example.robot", [joint]).expect("valid model")
     }
 
     #[test]
@@ -1877,23 +1680,17 @@ mod tests {
 
     #[test]
     fn identifiers_are_open_world() {
-        let id = RobotId::new(
-            "future.robotic.platform.specialized_unit",
-        )
-        .expect("open-world identifier");
+        let id = RobotId::new("future.robotic.platform.specialized_unit")
+            .expect("open-world identifier");
 
-        assert_eq!(
-            id.as_str(),
-            "future.robotic.platform.specialized_unit"
-        );
+        assert_eq!(id.as_str(), "future.robotic.platform.specialized_unit");
     }
 
     #[test]
     fn identifiers_do_not_have_an_arbitrary_length_limit() {
         let value = "r".repeat(100_000);
 
-        let id = RobotId::new(value.clone())
-            .expect("long identifier");
+        let id = RobotId::new(value.clone()).expect("long identifier");
 
         assert_eq!(id.as_str(), value);
     }
@@ -1913,13 +1710,7 @@ mod tests {
 
     #[test]
     fn quaternion_is_normalized() {
-        let quaternion = Quaternion::new(
-            2.0,
-            0.0,
-            0.0,
-            0.0,
-        )
-        .expect("valid quaternion");
+        let quaternion = Quaternion::new(2.0, 0.0, 0.0, 0.0).expect("valid quaternion");
 
         assert_eq!(quaternion.w, 1.0);
         assert_eq!(quaternion.x, 0.0);
@@ -1932,25 +1723,9 @@ mod tests {
 
     #[test]
     fn invalid_joint_limits_are_rejected() {
-        assert!(
-            JointLimits::new(
-                Some(2.0),
-                Some(-2.0),
-                None,
-                None,
-            )
-            .is_err()
-        );
+        assert!(JointLimits::new(Some(2.0), Some(-2.0), None, None,).is_err());
 
-        assert!(
-            JointLimits::new(
-                None,
-                None,
-                Some(-1.0),
-                None,
-            )
-            .is_err()
-        );
+        assert!(JointLimits::new(None, None, Some(-1.0), None,).is_err());
     }
 
     #[test]
@@ -1961,13 +1736,7 @@ mod tests {
             JointLimits::default(),
         );
 
-        assert!(
-            RobotModel::new(
-                "duplicate",
-                [joint.clone(), joint],
-            )
-            .is_err()
-        );
+        assert!(RobotModel::new("duplicate", [joint.clone(), joint],).is_err());
     }
 
     #[test]
@@ -1975,14 +1744,12 @@ mod tests {
         let joints = (0..10_000).map(|index| {
             JointSpec::new(
                 joint_id(&format!("joint.{index}")),
-                JointKindId::new("custom.linear")
-                    .expect("valid kind"),
+                JointKindId::new("custom.linear").expect("valid kind"),
                 JointLimits::default(),
             )
         });
 
-        let model = RobotModel::new("large.robot", joints)
-            .expect("large model");
+        let model = RobotModel::new("large.robot", joints).expect("large model");
 
         assert_eq!(model.joint_count(), 10_000);
     }
@@ -2030,14 +1797,9 @@ mod tests {
     fn command_rejects_non_finite_values() {
         let mut command = MotionCommand::new();
 
-        assert!(
-            command
-                .set_position(
-                    joint_id("joint.shoulder"),
-                    f64::NAN,
-                )
-                .is_err()
-        );
+        assert!(command
+            .set_position(joint_id("joint.shoulder"), f64::NAN,)
+            .is_err());
     }
 
     #[test]
@@ -2046,20 +1808,9 @@ mod tests {
 
         let mut positions = BTreeMap::new();
 
-        positions.insert(
-            joint_id("joint.unknown"),
-            0.0,
-        );
+        positions.insert(joint_id("joint.unknown"), 0.0);
 
-        assert!(
-            RobotState::new(
-                &model,
-                positions,
-                BTreeMap::new(),
-                BTreeMap::new(),
-            )
-            .is_err()
-        );
+        assert!(RobotState::new(&model, positions, BTreeMap::new(), BTreeMap::new(),).is_err());
     }
 
     #[test]
@@ -2069,14 +1820,8 @@ mod tests {
         let state = RobotState::default();
 
         let points = vec![
-            TrajectoryPoint::new(
-                std::time::Duration::from_millis(100),
-                state.clone(),
-            ),
-            TrajectoryPoint::new(
-                std::time::Duration::from_millis(100),
-                state,
-            ),
+            TrajectoryPoint::new(std::time::Duration::from_millis(100), state.clone()),
+            TrajectoryPoint::new(std::time::Duration::from_millis(100), state),
         ];
 
         assert!(Trajectory::new(&model, points).is_err());
@@ -2084,9 +1829,7 @@ mod tests {
 
     #[test]
     fn trajectory_rejects_empty_input() {
-        assert!(
-            Trajectory::new(&model(), Vec::new()).is_err()
-        );
+        assert!(Trajectory::new(&model(), Vec::new()).is_err());
     }
 
     #[test]
@@ -2094,23 +1837,13 @@ mod tests {
         let model = model();
 
         let points = vec![
-            TrajectoryPoint::new(
-                std::time::Duration::from_millis(10),
-                RobotState::default(),
-            ),
-            TrajectoryPoint::new(
-                std::time::Duration::from_millis(100),
-                RobotState::default(),
-            ),
+            TrajectoryPoint::new(std::time::Duration::from_millis(10), RobotState::default()),
+            TrajectoryPoint::new(std::time::Duration::from_millis(100), RobotState::default()),
         ];
 
-        let trajectory = Trajectory::new(&model, points)
-            .expect("valid trajectory");
+        let trajectory = Trajectory::new(&model, points).expect("valid trajectory");
 
-        assert_eq!(
-            trajectory.duration(),
-            std::time::Duration::from_millis(100)
-        );
+        assert_eq!(trajectory.duration(), std::time::Duration::from_millis(100));
     }
 
     #[test]
@@ -2119,23 +1852,12 @@ mod tests {
 
         let mut positions = BTreeMap::new();
 
-        positions.insert(
-            joint_id("joint.shoulder"),
-            3.0,
-        );
+        positions.insert(joint_id("joint.shoulder"), 3.0);
 
-        let state = RobotState::new(
-            &model,
-            positions,
-            BTreeMap::new(),
-            BTreeMap::new(),
-        )
-        .expect("actual readings must remain observable");
+        let state = RobotState::new(&model, positions, BTreeMap::new(), BTreeMap::new())
+            .expect("actual readings must remain observable");
 
-        assert_eq!(
-            state.position(&joint_id("joint.shoulder")),
-            Some(3.0)
-        );
+        assert_eq!(state.position(&joint_id("joint.shoulder")), Some(3.0));
     }
 
     #[test]

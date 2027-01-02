@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -138,25 +137,17 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::ai::ids::{
-    AiArtifactId,
-    AiModelId,
-};
+use crate::ai::ids::{AiArtifactId, AiModelId};
 
 use crate::ai::provenance::AiProvenanceRecord;
 
 use crate::ai::version::{
-    AiArtifactFormatVersion,
-    AiModelSchemaVersion,
-    AiSemanticVersion,
+    AiArtifactFormatVersion, AiModelSchemaVersion, AiSemanticVersion,
     INITIAL_AI_ARTIFACT_FORMAT_VERSION,
 };
 
 use crate::backend::artifact::{
-    ArtifactEncoding,
-    ArtifactPayload,
-    ArtifactValidation,
-    OutputArtifact,
+    ArtifactEncoding, ArtifactPayload, ArtifactValidation, OutputArtifact,
 };
 
 /// AI artifact classification.
@@ -187,9 +178,7 @@ impl AiArtifactKind {
     /// - Contain at least one additional namespace component.
     /// - Use lowercase ASCII letters, digits, dots, hyphens
     ///   or underscores.
-    pub fn new(
-        namespace: impl Into<String>,
-    ) -> Result<Self, AiArtifactError> {
+    pub fn new(namespace: impl Into<String>) -> Result<Self, AiArtifactError> {
         let namespace = namespace.into();
 
         if !namespace.starts_with("ai.")
@@ -201,9 +190,7 @@ impl AiArtifactKind {
                     || matches!(byte, b'.' | b'-' | b'_')
             })
         {
-            return Err(AiArtifactError::InvalidKind {
-                namespace,
-            });
+            return Err(AiArtifactError::InvalidKind { namespace });
         }
 
         Ok(Self { namespace })
@@ -265,10 +252,7 @@ impl AiArtifactKind {
 }
 
 impl fmt::Display for AiArtifactKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.namespace)
     }
 }
@@ -316,9 +300,7 @@ impl AiArtifactMetadata {
         validate_metadata_key(&key)?;
 
         if value.chars().any(char::is_control) {
-            return Err(AiArtifactError::InvalidMetadataValue {
-                key,
-            });
+            return Err(AiArtifactError::InvalidMetadataValue { key });
         }
 
         Ok(self.entries.insert(key, value))
@@ -354,9 +336,7 @@ impl AiArtifactMetadata {
             validate_metadata_key(key)?;
 
             if value.chars().any(char::is_control) {
-                return Err(AiArtifactError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(AiArtifactError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -364,18 +344,14 @@ impl AiArtifactMetadata {
     }
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> Result<(), AiArtifactError> {
+fn validate_metadata_key(key: &str) -> Result<(), AiArtifactError> {
     if key.is_empty()
         || !key.contains('.')
         || key.starts_with('.')
         || key.ends_with('.')
         || key.split('.').any(str::is_empty)
         || !key.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || matches!(byte, b'.' | b'-' | b'_')
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b'_')
         })
     {
         return Err(AiArtifactError::InvalidMetadataKey {
@@ -478,9 +454,7 @@ impl AiArtifact {
 
     /// Return the canonical backend artifact identity.
     #[must_use]
-    pub fn backend_artifact_id(
-        &self,
-    ) -> crate::backend::ids::ArtifactId {
+    pub fn backend_artifact_id(&self) -> crate::backend::ids::ArtifactId {
         self.backend_artifact.id
     }
 
@@ -504,9 +478,7 @@ impl AiArtifact {
 
     /// Return the associated model schema version.
     #[must_use]
-    pub const fn model_schema_version(
-        &self,
-    ) -> Option<AiModelSchemaVersion> {
+    pub const fn model_schema_version(&self) -> Option<AiModelSchemaVersion> {
         self.model_schema_version
     }
 
@@ -533,11 +505,7 @@ impl AiArtifact {
     /// Model existence and registry membership are verified by
     /// the model registry, not by this descriptor.
     #[must_use]
-    pub fn with_model(
-        mut self,
-        model_id: AiModelId,
-        schema_version: AiModelSchemaVersion,
-    ) -> Self {
+    pub fn with_model(mut self, model_id: AiModelId, schema_version: AiModelSchemaVersion) -> Self {
         self.model_id = Some(model_id);
         self.model_schema_version = Some(schema_version);
         self
@@ -545,20 +513,14 @@ impl AiArtifact {
 
     /// Set the AI semantic contract version.
     #[must_use]
-    pub fn with_semantic_version(
-        mut self,
-        version: AiSemanticVersion,
-    ) -> Self {
+    pub fn with_semantic_version(mut self, version: AiSemanticVersion) -> Self {
         self.semantic_version = Some(version);
         self
     }
 
     /// Set an explicitly validated AI artifact format version.
     #[must_use]
-    pub fn with_format_version(
-        mut self,
-        version: AiArtifactFormatVersion,
-    ) -> Self {
+    pub fn with_format_version(mut self, version: AiArtifactFormatVersion) -> Self {
         self.format_version = version;
         self
     }
@@ -578,10 +540,7 @@ impl AiArtifact {
     /// Provenance authenticity is not established by attaching
     /// a descriptive record.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: AiProvenanceRecord,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: AiProvenanceRecord) -> Self {
         self.provenance = Some(provenance);
         self
     }
@@ -611,9 +570,7 @@ impl AiArtifact {
     }
 
     /// Verify the backend artifact's recorded content digest.
-    pub fn verify_content_digest(
-        &self,
-    ) -> Result<(), AiArtifactError> {
+    pub fn verify_content_digest(&self) -> Result<(), AiArtifactError> {
         self.backend_artifact.verify_content_digest()?;
         Ok(())
     }
@@ -651,20 +608,12 @@ impl AiArtifact {
 
         self.backend_artifact.validate_metadata()?;
 
-        if self.model_id.is_none()
-            && self.model_schema_version.is_some()
-        {
-            return Err(
-                AiArtifactError::ModelSchemaWithoutModel,
-            );
+        if self.model_id.is_none() && self.model_schema_version.is_some() {
+            return Err(AiArtifactError::ModelSchemaWithoutModel);
         }
 
-        if self.model_id.is_some()
-            && self.model_schema_version.is_none()
-        {
-            return Err(
-                AiArtifactError::ModelWithoutSchemaVersion,
-            );
+        if self.model_id.is_some() && self.model_schema_version.is_none() {
+            return Err(AiArtifactError::ModelWithoutSchemaVersion);
         }
 
         Ok(())
@@ -699,12 +648,8 @@ impl AiArtifact {
         format: impl Into<String>,
         content: impl Into<String>,
     ) -> Result<Self, AiArtifactError> {
-        let backend = OutputArtifact::new(
-            backend_id,
-            target,
-            format,
-            ArtifactPayload::text(content),
-        )?;
+        let backend =
+            OutputArtifact::new(backend_id, target, format, ArtifactPayload::text(content))?;
 
         Self::new(id, kind, backend)
     }
@@ -720,20 +665,14 @@ impl AiArtifact {
         format: impl Into<String>,
         content: Vec<u8>,
     ) -> Result<Self, AiArtifactError> {
-        let backend = OutputArtifact::new(
-            backend_id,
-            target,
-            format,
-            ArtifactPayload::binary(content),
-        )?;
+        let backend =
+            OutputArtifact::new(backend_id, target, format, ArtifactPayload::binary(content))?;
 
         Self::new(id, kind, backend)
     }
 }
 
-fn validate_kind(
-    kind: &AiArtifactKind,
-) -> Result<(), AiArtifactError> {
+fn validate_kind(kind: &AiArtifactKind) -> Result<(), AiArtifactError> {
     AiArtifactKind::new(kind.as_str().to_owned()).map(|_| ())
 }
 
@@ -776,10 +715,7 @@ impl From<crate::backend::errors::BackendError> for AiArtifactError {
 }
 
 impl fmt::Display for AiArtifactError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidKind { namespace } => {
                 write!(
@@ -789,10 +725,7 @@ impl fmt::Display for AiArtifactError {
             }
 
             Self::InvalidMetadataKey { key } => {
-                write!(
-                    formatter,
-                    "invalid AI artifact metadata key: {key:?}"
-                )
+                write!(formatter, "invalid AI artifact metadata key: {key:?}")
             }
 
             Self::InvalidMetadataValue { key } => {
@@ -803,16 +736,11 @@ impl fmt::Display for AiArtifactError {
             }
 
             Self::ModelSchemaWithoutModel => {
-                formatter.write_str(
-                    "AI model schema version requires an associated model identity",
-                )
+                formatter.write_str("AI model schema version requires an associated model identity")
             }
 
-            Self::ModelWithoutSchemaVersion => {
-                formatter.write_str(
-                    "AI model association requires an explicit model schema version",
-                )
-            }
+            Self::ModelWithoutSchemaVersion => formatter
+                .write_str("AI model association requires an explicit model schema version"),
 
             Self::Backend(error) => error.fmt(formatter),
         }
@@ -836,10 +764,7 @@ impl Error for AiArtifactError {
 mod tests {
     use super::*;
 
-    use crate::backend::ids::{
-        ArtifactId,
-        IdNamespace,
-    };
+    use crate::backend::ids::{ArtifactId, IdNamespace};
 
     fn ai_id(value: u128) -> AiArtifactId {
         AiArtifactId::new(value).expect("valid AI artifact identity")
@@ -847,8 +772,7 @@ mod tests {
 
     fn backend_id(value: u128) -> ArtifactId {
         ArtifactId::new(
-            IdNamespace::new("zamani.ai.artifact")
-                .expect("valid namespace"),
+            IdNamespace::new("zamani.ai.artifact").expect("valid namespace"),
             value,
         )
         .expect("valid backend artifact identity")
@@ -870,10 +794,7 @@ mod tests {
     fn accepts_open_ai_artifact_namespaces() {
         assert!(AiArtifactKind::new("ai.model").is_ok());
 
-        assert!(
-            AiArtifactKind::new("ai.vendor.extension")
-                .is_ok()
-        );
+        assert!(AiArtifactKind::new("ai.vendor.extension").is_ok());
     }
 
     #[test]
@@ -894,10 +815,7 @@ mod tests {
 
         let keys: Vec<_> = metadata.entries().keys().collect();
 
-        assert_eq!(
-            keys,
-            vec!["ai.a", "ai.z"]
-        );
+        assert_eq!(keys, vec!["ai.a", "ai.z"]);
     }
 
     #[test]
@@ -913,10 +831,7 @@ mod tests {
     fn rejects_control_characters_in_metadata_values() {
         let mut metadata = AiArtifactMetadata::new();
 
-        assert!(
-            metadata.insert("ai.description", "invalid\nvalue")
-                .is_err()
-        );
+        assert!(metadata.insert("ai.description", "invalid\nvalue").is_err());
     }
 
     #[test]
@@ -949,9 +864,7 @@ mod tests {
 
         artifact.refresh_content_digest();
 
-        assert!(
-            artifact.verify_content_digest().is_ok()
-        );
+        assert!(artifact.verify_content_digest().is_ok());
     }
 
     #[test]
@@ -964,22 +877,15 @@ mod tests {
 
         backend.payload = ArtifactPayload::binary(vec![9, 9, 9]);
 
-        let tampered = AiArtifact::new(
-            ai_id(1),
-            AiArtifactKind::model(),
-            backend,
-        )
-        .expect("construction without a stale digest");
+        let tampered = AiArtifact::new(ai_id(1), AiArtifactKind::model(), backend)
+            .expect("construction without a stale digest");
 
         assert!(tampered.validate().is_err());
     }
 
     #[test]
     fn model_schema_requires_model_identity() {
-        let artifact = sample()
-            .with_format_version(
-                INITIAL_AI_ARTIFACT_FORMAT_VERSION,
-            );
+        let artifact = sample().with_format_version(INITIAL_AI_ARTIFACT_FORMAT_VERSION);
 
         assert!(artifact.validate().is_ok());
     }
@@ -990,12 +896,10 @@ mod tests {
 
         artifact.model_id = Some(AiModelId::new(7).expect("model ID"));
 
-        assert!(
-            matches!(
-                artifact.validate(),
-                Err(AiArtifactError::ModelWithoutSchemaVersion)
-            )
-        );
+        assert!(matches!(
+            artifact.validate(),
+            Err(AiArtifactError::ModelWithoutSchemaVersion)
+        ));
     }
 
     #[test]
@@ -1036,10 +940,7 @@ mod tests {
         )
         .expect("valid text artifact");
 
-        assert_eq!(
-            artifact.payload_text().expect("valid UTF-8"),
-            "Zamani AI"
-        );
+        assert_eq!(artifact.payload_text().expect("valid UTF-8"), "Zamani AI");
     }
 
     #[test]
@@ -1049,18 +950,10 @@ mod tests {
                 AiModelId::new(9).expect("model ID"),
                 AiModelSchemaVersion::new(2, 0, 0),
             )
-            .with_format_version(
-                AiArtifactFormatVersion::new(3, 0, 0),
-            );
+            .with_format_version(AiArtifactFormatVersion::new(3, 0, 0));
 
-        assert_eq!(
-            artifact.format_version().major(),
-            3
-        );
+        assert_eq!(artifact.format_version().major(), 3);
 
-        assert_eq!(
-            artifact.model_schema_version().expect("schema").major(),
-            2
-        );
+        assert_eq!(artifact.model_schema_version().expect("schema").major(), 2);
     }
 }

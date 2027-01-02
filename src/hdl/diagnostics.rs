@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -68,8 +67,8 @@
 
 use crate::frontend::ast::node::source::span::Span;
 use crate::frontend::semantic::diagnostics::{
-    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticPhase,
-    DiagnosticSeverity, RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticPhase, DiagnosticSeverity,
+    RecoveryClassification,
 };
 
 /// Canonical diagnostic record used by the HDL subsystem.
@@ -110,8 +109,7 @@ pub mod codes {
     pub const UNRESOLVED_VALUE: &str = "ZMN-HDL-UNRESOLVED-VALUE";
 
     /// A symbolic expression contains an invalid dependency cycle.
-    pub const SYMBOLIC_DEPENDENCY_CYCLE: &str =
-        "ZMN-HDL-SYMBOLIC-DEPENDENCY-CYCLE";
+    pub const SYMBOLIC_DEPENDENCY_CYCLE: &str = "ZMN-HDL-SYMBOLIC-DEPENDENCY-CYCLE";
 
     /// A module or instance hierarchy contains an invalid cycle.
     pub const HIERARCHY_CYCLE: &str = "ZMN-HDL-HIERARCHY-CYCLE";
@@ -129,57 +127,46 @@ pub mod codes {
     pub const INVALID_RESET: &str = "ZMN-HDL-INVALID-RESET";
 
     /// A clock-domain crossing cannot be proven safe.
-    pub const UNSAFE_CLOCK_DOMAIN_CROSSING: &str =
-        "ZMN-HDL-UNSAFE-CLOCK-DOMAIN-CROSSING";
+    pub const UNSAFE_CLOCK_DOMAIN_CROSSING: &str = "ZMN-HDL-UNSAFE-CLOCK-DOMAIN-CROSSING";
 
     /// A timing requirement or timing constraint is invalid.
-    pub const INVALID_TIMING_CONSTRAINT: &str =
-        "ZMN-HDL-INVALID-TIMING-CONSTRAINT";
+    pub const INVALID_TIMING_CONSTRAINT: &str = "ZMN-HDL-INVALID-TIMING-CONSTRAINT";
 
     /// A memory declaration or memory behavior is invalid.
     pub const INVALID_MEMORY: &str = "ZMN-HDL-INVALID-MEMORY";
 
     /// A verification property or assertion is invalid.
-    pub const INVALID_VERIFICATION_PROPERTY: &str =
-        "ZMN-HDL-INVALID-VERIFICATION-PROPERTY";
+    pub const INVALID_VERIFICATION_PROPERTY: &str = "ZMN-HDL-INVALID-VERIFICATION-PROPERTY";
 
     /// Verification could not establish the requested property.
-    pub const VERIFICATION_INCONCLUSIVE: &str =
-        "ZMN-HDL-VERIFICATION-INCONCLUSIVE";
+    pub const VERIFICATION_INCONCLUSIVE: &str = "ZMN-HDL-VERIFICATION-INCONCLUSIVE";
 
     /// The requested target does not offer a required capability.
-    pub const UNSUPPORTED_TARGET_CAPABILITY: &str =
-        "ZMN-HDL-UNSUPPORTED-TARGET-CAPABILITY";
+    pub const UNSUPPORTED_TARGET_CAPABILITY: &str = "ZMN-HDL-UNSUPPORTED-TARGET-CAPABILITY";
 
     /// The requested target cannot satisfy a design requirement.
     pub const TARGET_INFEASIBLE: &str = "ZMN-HDL-TARGET-INFEASIBLE";
 
     /// A target description is incomplete or invalid.
-    pub const INVALID_TARGET_DESCRIPTION: &str =
-        "ZMN-HDL-INVALID-TARGET-DESCRIPTION";
+    pub const INVALID_TARGET_DESCRIPTION: &str = "ZMN-HDL-INVALID-TARGET-DESCRIPTION";
 
     /// A requested operation is unsupported by the selected provider.
-    pub const UNSUPPORTED_REALIZATION: &str =
-        "ZMN-HDL-UNSUPPORTED-REALIZATION";
+    pub const UNSUPPORTED_REALIZATION: &str = "ZMN-HDL-UNSUPPORTED-REALIZATION";
 
     /// A configured operational budget was exhausted.
-    pub const OPERATIONAL_BUDGET_EXHAUSTED: &str =
-        "ZMN-HDL-OPERATIONAL-BUDGET-EXHAUSTED";
+    pub const OPERATIONAL_BUDGET_EXHAUSTED: &str = "ZMN-HDL-OPERATIONAL-BUDGET-EXHAUSTED";
 
     /// An analysis ended without enough information to reach a conclusion.
     pub const ANALYSIS_INCOMPLETE: &str = "ZMN-HDL-ANALYSIS-INCOMPLETE";
 
     /// An HDL interoperability conversion cannot preserve required meaning.
-    pub const INTEROPERABILITY_LOSS: &str =
-        "ZMN-HDL-INTEROPERABILITY-LOSS";
+    pub const INTEROPERABILITY_LOSS: &str = "ZMN-HDL-INTEROPERABILITY-LOSS";
 
     /// An external HDL construct is not supported by the selected importer.
-    pub const UNSUPPORTED_IMPORTED_CONSTRUCT: &str =
-        "ZMN-HDL-UNSUPPORTED-IMPORTED-CONSTRUCT";
+    pub const UNSUPPORTED_IMPORTED_CONSTRUCT: &str = "ZMN-HDL-UNSUPPORTED-IMPORTED-CONSTRUCT";
 
     /// An internal integration contract was violated.
-    pub const INTERNAL_INTEGRATION_ERROR: &str =
-        "ZMN-HDL-INTERNAL-INTEGRATION-ERROR";
+    pub const INTERNAL_INTEGRATION_ERROR: &str = "ZMN-HDL-INTERNAL-INTEGRATION-ERROR";
 }
 
 /// Construct an HDL semantic error using the canonical diagnostic model.
@@ -397,10 +384,7 @@ pub fn analysis_incomplete(
 /// necessarily a defect in the user's HDL program. Infrastructure failures
 /// should remain distinguishable from ordinary source errors.
 #[must_use]
-pub fn internal_integration_error(
-    message: impl Into<String>,
-    span: Option<Span>,
-) -> HdlDiagnostic {
+pub fn internal_integration_error(message: impl Into<String>, span: Option<Span>) -> HdlDiagnostic {
     Diagnostic::new(
         codes::INTERNAL_INTEGRATION_ERROR,
         DiagnosticPhase::DomainAnalysis,
@@ -418,20 +402,14 @@ mod tests {
 
     #[test]
     fn hdl_diagnostic_is_the_canonical_diagnostic_type() {
-        let diagnostic: HdlDiagnostic = error(
-            codes::INVALID_CONSTRUCT,
-            "invalid HDL construct",
-            None,
-        );
+        let diagnostic: HdlDiagnostic =
+            error(codes::INVALID_CONSTRUCT, "invalid HDL construct", None);
 
         assert_eq!(diagnostic.code().as_str(), codes::INVALID_CONSTRUCT);
         assert_eq!(diagnostic.phase(), &DiagnosticPhase::DomainAnalysis);
         assert_eq!(diagnostic.category(), &DiagnosticCategory::Domain);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Error);
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Undetermined
-        );
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Undetermined);
         assert!(diagnostic.primary_span().is_none());
     }
 
@@ -489,10 +467,7 @@ mod tests {
 
         assert_eq!(diagnostic.code().as_str(), codes::TARGET_INFEASIBLE);
         assert_eq!(diagnostic.phase(), &DiagnosticPhase::TargetPlanning);
-        assert_eq!(
-            diagnostic.category(),
-            &DiagnosticCategory::Portability
-        );
+        assert_eq!(diagnostic.category(), &DiagnosticCategory::Portability);
         assert_eq!(
             diagnostic.metadata_value("requirement"),
             Some(&"throughput >= requested".into())
@@ -501,21 +476,12 @@ mod tests {
 
     #[test]
     fn budget_exhaustion_is_not_reported_as_success() {
-        let diagnostic = operational_budget_exhausted(
-            "analysis work budget exhausted",
-            None,
-            "analysis_work",
-        );
+        let diagnostic =
+            operational_budget_exhausted("analysis work budget exhausted", None, "analysis_work");
 
         assert!(diagnostic.is_error());
-        assert_eq!(
-            diagnostic.category(),
-            &DiagnosticCategory::OperationalLimit
-        );
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Undetermined
-        );
+        assert_eq!(diagnostic.category(), &DiagnosticCategory::OperationalLimit);
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Undetermined);
         assert_eq!(
             diagnostic.metadata_value("budget"),
             Some(&"analysis_work".into())
@@ -530,14 +496,8 @@ mod tests {
             Some("unresolved symbolic dependency"),
         );
 
-        assert_eq!(
-            diagnostic.code().as_str(),
-            codes::ANALYSIS_INCOMPLETE
-        );
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Undetermined
-        );
+        assert_eq!(diagnostic.code().as_str(), codes::ANALYSIS_INCOMPLETE);
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Undetermined);
         assert_eq!(
             diagnostic.metadata_value("reason"),
             Some(&"unresolved symbolic dependency".into())
@@ -558,22 +518,13 @@ mod tests {
         );
 
         assert_eq!(warning.severity(), DiagnosticSeverity::Warning);
-        assert_eq!(
-            warning.recovery(),
-            RecoveryClassification::Continue
-        );
-        assert_eq!(
-            information.severity(),
-            DiagnosticSeverity::Information
-        );
+        assert_eq!(warning.recovery(), RecoveryClassification::Continue);
+        assert_eq!(information.severity(), DiagnosticSeverity::Information);
     }
 
     #[test]
     fn internal_integration_failure_is_distinct() {
-        let diagnostic = internal_integration_error(
-            "HDL adapter contract was violated",
-            None,
-        );
+        let diagnostic = internal_integration_error("HDL adapter contract was violated", None);
 
         assert_eq!(
             diagnostic.code().as_str(),
@@ -581,24 +532,13 @@ mod tests {
         );
         assert_eq!(diagnostic.category(), &DiagnosticCategory::Internal);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Fatal);
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Unrecoverable
-        );
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Unrecoverable);
     }
 
     #[test]
     fn repeated_construction_is_deterministic() {
-        let first = error(
-            codes::WIDTH_MISMATCH,
-            "connection width mismatch",
-            None,
-        );
-        let second = error(
-            codes::WIDTH_MISMATCH,
-            "connection width mismatch",
-            None,
-        );
+        let first = error(codes::WIDTH_MISMATCH, "connection width mismatch", None);
+        let second = error(codes::WIDTH_MISMATCH, "connection width mismatch", None);
 
         assert_eq!(first, second);
         assert_eq!(

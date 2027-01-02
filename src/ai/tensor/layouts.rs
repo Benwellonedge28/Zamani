@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -90,7 +89,7 @@ use std::collections::BTreeMap;
 /// Examples:
 ///
 /// - `org.zamani.tensor.layout.custom`
-—
+/// —
 ///
 /// - `org.example.tensor.layout.blocked`
 #[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
@@ -305,10 +304,7 @@ pub struct SparseLayout {
 impl SparseLayout {
     /// Construct a sparse layout.
     #[must_use]
-    pub fn new(
-        format: SparseFormat,
-        block_dimensions: Option<Vec<u128>>,
-    ) -> Self {
+    pub fn new(format: SparseFormat, block_dimensions: Option<Vec<u128>>) -> Self {
         Self {
             format,
             block_dimensions,
@@ -337,10 +333,7 @@ pub struct TiledLayout {
 impl TiledLayout {
     /// Construct a tiled layout.
     #[must_use]
-    pub fn new(
-        tile_dimensions: Vec<u128>,
-        dimension_order: Option<Vec<usize>>,
-    ) -> Self {
+    pub fn new(tile_dimensions: Vec<u128>, dimension_order: Option<Vec<usize>>) -> Self {
         Self {
             tile_dimensions,
             dimension_order,
@@ -358,14 +351,10 @@ impl TiledLayout {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum PartitionStrategy {
     /// Partition along one logical dimension.
-    AlongDimension {
-        dimension: usize,
-    },
+    AlongDimension { dimension: usize },
 
     /// Partition according to an abstract multidimensional partition shape.
-    Multidimensional {
-        partition_dimensions: Vec<u128>,
-    },
+    Multidimensional { partition_dimensions: Vec<u128> },
 
     /// Partitioning is delegated to a downstream planner.
     Deferred,
@@ -387,10 +376,7 @@ pub struct DistributedLayout {
 impl DistributedLayout {
     /// Construct a distributed logical layout.
     #[must_use]
-    pub fn new(
-        strategy: PartitionStrategy,
-        preserve_order: bool,
-    ) -> Self {
+    pub fn new(strategy: PartitionStrategy, preserve_order: bool) -> Self {
         Self {
             strategy,
             preserve_order,
@@ -417,10 +403,7 @@ pub struct LazyLayout {
 impl LazyLayout {
     /// Construct a lazy layout.
     #[must_use]
-    pub fn new(
-        preferred: Option<TensorLayoutKind>,
-        allow_reorganization: bool,
-    ) -> Self {
+    pub fn new(preferred: Option<TensorLayoutKind>, allow_reorganization: bool) -> Self {
         Self {
             preferred: preferred.map(Box::new),
             allow_reorganization,
@@ -507,9 +490,7 @@ impl TensorLayout {
     /// Construct a strided layout.
     #[must_use]
     pub fn strided(strides: Vec<StrideValue>) -> Self {
-        Self::new(TensorLayoutKind::Strided(
-            StridedLayout::new(strides),
-        ))
+        Self::new(TensorLayoutKind::Strided(StridedLayout::new(strides)))
     }
 
     /// Construct a sparse layout.
@@ -602,14 +583,10 @@ pub enum LayoutValidationIssue {
     UnknownRank,
 
     /// A symbolic stride requires semantic resolution.
-    SymbolicStride {
-        dimension: usize,
-    },
+    SymbolicStride { dimension: usize },
 
     /// An extension must validate its own payload.
-    ExtensionValidationRequired {
-        id: LayoutId,
-    },
+    ExtensionValidationRequired { id: LayoutId },
 
     /// A deferred layout needs downstream realization.
     DeferredRealization,
@@ -628,70 +605,44 @@ pub enum LayoutError {
     EmptyExtensionVersion,
 
     /// A layout's metadata rank differs from the canonical tensor rank.
-    RankMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    RankMismatch { expected: usize, actual: usize },
 
     /// A tile dimension must be non-zero.
-    ZeroTileDimension {
-        dimension: usize,
-    },
+    ZeroTileDimension { dimension: usize },
 
     /// A block dimension must be non-zero.
-    ZeroBlockDimension {
-        dimension: usize,
-    },
+    ZeroBlockDimension { dimension: usize },
 
     /// A dimension permutation contains an out-of-range index.
-    InvalidDimensionIndex {
-        dimension: usize,
-        rank: usize,
-    },
+    InvalidDimensionIndex { dimension: usize, rank: usize },
 
     /// A dimension permutation repeats an index.
-    DuplicateDimensionIndex {
-        dimension: usize,
-    },
+    DuplicateDimensionIndex { dimension: usize },
 
     /// A partition shape contains a zero dimension.
-    ZeroPartitionDimension {
-        dimension: usize,
-    },
+    ZeroPartitionDimension { dimension: usize },
 
     /// A dimension-based partition references a dimension outside rank.
-    PartitionDimensionOutOfRange {
-        dimension: usize,
-        rank: usize,
-    },
+    PartitionDimensionOutOfRange { dimension: usize, rank: usize },
 
     /// A sparse block layout requires explicit block dimensions.
     MissingBlockDimensions,
 
     /// The number of block dimensions does not match rank.
-    BlockRankMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    BlockRankMismatch { expected: usize, actual: usize },
 }
 
 impl fmt::Display for LayoutError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                formatter.write_str("layout identifier cannot be empty")
-            }
+            Self::EmptyIdentifier => formatter.write_str("layout identifier cannot be empty"),
 
             Self::InvalidIdentifier => {
-                formatter.write_str(
-                    "layout identifier cannot contain whitespace",
-                )
+                formatter.write_str("layout identifier cannot contain whitespace")
             }
 
             Self::EmptyExtensionVersion => {
-                formatter.write_str(
-                    "extension layout version cannot be empty",
-                )
+                formatter.write_str("extension layout version cannot be empty")
             }
 
             Self::RankMismatch { expected, actual } => {
@@ -702,17 +653,11 @@ impl fmt::Display for LayoutError {
             }
 
             Self::ZeroTileDimension { dimension } => {
-                write!(
-                    formatter,
-                    "tile dimension {dimension} must be non-zero"
-                )
+                write!(formatter, "tile dimension {dimension} must be non-zero")
             }
 
             Self::ZeroBlockDimension { dimension } => {
-                write!(
-                    formatter,
-                    "block dimension {dimension} must be non-zero"
-                )
+                write!(formatter, "block dimension {dimension} must be non-zero")
             }
 
             Self::InvalidDimensionIndex { dimension, rank } => {
@@ -744,9 +689,7 @@ impl fmt::Display for LayoutError {
             }
 
             Self::MissingBlockDimensions => {
-                formatter.write_str(
-                    "block sparse layout requires block dimensions",
-                )
+                formatter.write_str("block sparse layout requires block dimensions")
             }
 
             Self::BlockRankMismatch { expected, actual } => {
@@ -782,44 +725,24 @@ impl TensorLayout {
                     unresolved.push(LayoutValidationIssue::UnknownRank);
                 }
 
-                for (dimension, stride) in
-                    layout.strides.iter().enumerate()
-                {
+                for (dimension, stride) in layout.strides.iter().enumerate() {
                     if matches!(stride, StrideValue::Symbolic(_)) {
-                        unresolved.push(
-                            LayoutValidationIssue::SymbolicStride {
-                                dimension,
-                            },
-                        );
+                        unresolved.push(LayoutValidationIssue::SymbolicStride { dimension });
                     }
                 }
             }
 
             TensorLayoutKind::Sparse(layout) => {
-                if let Some(block_dimensions) =
-                    &layout.block_dimensions
-                {
-                    validate_nonzero_dimensions(
-                        block_dimensions,
-                        LayoutError::ZeroBlockDimension,
-                    )?;
+                if let Some(block_dimensions) = &layout.block_dimensions {
+                    validate_nonzero_dimensions(block_dimensions, LayoutError::ZeroBlockDimension)?;
 
                     if let Some(rank) = context.rank {
-                        validate_rank(
-                            rank,
-                            block_dimensions.len(),
-                        )?;
+                        validate_rank(rank, block_dimensions.len())?;
                     } else {
-                        unresolved.push(
-                            LayoutValidationIssue::UnknownRank,
-                        );
+                        unresolved.push(LayoutValidationIssue::UnknownRank);
                     }
-                } else if layout.format
-                    == SparseFormat::BlockSparse
-                {
-                    return Err(
-                        LayoutError::MissingBlockDimensions,
-                    );
+                } else if layout.format == SparseFormat::BlockSparse {
+                    return Err(LayoutError::MissingBlockDimensions);
                 }
             }
 
@@ -830,18 +753,13 @@ impl TensorLayout {
                 )?;
 
                 if let Some(rank) = context.rank {
-                    validate_rank(
-                        rank,
-                        layout.tile_dimensions.len(),
-                    )?;
+                    validate_rank(rank, layout.tile_dimensions.len())?;
 
                     if let Some(order) = &layout.dimension_order {
                         validate_permutation(order, rank)?;
                     }
                 } else {
-                    unresolved.push(
-                        LayoutValidationIssue::UnknownRank,
-                    );
+                    unresolved.push(LayoutValidationIssue::UnknownRank);
 
                     if let Some(order) = &layout.dimension_order {
                         validate_permutation(order, order.len())?;
@@ -849,72 +767,51 @@ impl TensorLayout {
                 }
             }
 
-            TensorLayoutKind::Distributed(layout) => {
-                match &layout.strategy {
-                    PartitionStrategy::AlongDimension {
-                        dimension,
-                    } => {
-                        if let Some(rank) = context.rank {
-                            if *dimension >= rank {
-                                return Err(
-                                    LayoutError::PartitionDimensionOutOfRange {
-                                        dimension: *dimension,
-                                        rank,
-                                    },
-                                );
-                            }
-                        } else {
-                            unresolved.push(
-                                LayoutValidationIssue::UnknownRank,
-                            );
-                        }
-                    }
-
-                    PartitionStrategy::Multidimensional {
-                        partition_dimensions,
-                    } => {
-                        validate_nonzero_dimensions(
-                            partition_dimensions,
-                            LayoutError::ZeroPartitionDimension,
-                        )?;
-
-                        if let Some(rank) = context.rank {
-                            validate_rank(
+            TensorLayoutKind::Distributed(layout) => match &layout.strategy {
+                PartitionStrategy::AlongDimension { dimension } => {
+                    if let Some(rank) = context.rank {
+                        if *dimension >= rank {
+                            return Err(LayoutError::PartitionDimensionOutOfRange {
+                                dimension: *dimension,
                                 rank,
-                                partition_dimensions.len(),
-                            )?;
-                        } else {
-                            unresolved.push(
-                                LayoutValidationIssue::UnknownRank,
-                            );
+                            });
                         }
-                    }
-
-                    PartitionStrategy::Deferred => {
-                        unresolved.push(
-                            LayoutValidationIssue::DeferredRealization,
-                        );
-                    }
-
-                    PartitionStrategy::Extension(_) => {
-                        unresolved.push(
-                            LayoutValidationIssue::DeferredRealization,
-                        );
+                    } else {
+                        unresolved.push(LayoutValidationIssue::UnknownRank);
                     }
                 }
-            }
+
+                PartitionStrategy::Multidimensional {
+                    partition_dimensions,
+                } => {
+                    validate_nonzero_dimensions(
+                        partition_dimensions,
+                        LayoutError::ZeroPartitionDimension,
+                    )?;
+
+                    if let Some(rank) = context.rank {
+                        validate_rank(rank, partition_dimensions.len())?;
+                    } else {
+                        unresolved.push(LayoutValidationIssue::UnknownRank);
+                    }
+                }
+
+                PartitionStrategy::Deferred => {
+                    unresolved.push(LayoutValidationIssue::DeferredRealization);
+                }
+
+                PartitionStrategy::Extension(_) => {
+                    unresolved.push(LayoutValidationIssue::DeferredRealization);
+                }
+            },
 
             TensorLayoutKind::Lazy(layout) => {
                 if layout.preferred.is_none() {
-                    unresolved.push(
-                        LayoutValidationIssue::DeferredRealization,
-                    );
+                    unresolved.push(LayoutValidationIssue::DeferredRealization);
                 }
 
                 if let Some(preferred) = &layout.preferred {
-                    let nested = TensorLayout::new(
-                        preferred.as_ref().clone(),
-                    );
+                    let nested = TensorLayout::new(preferred.as_ref().clone());
 
                     match nested.validate(context)? {
                         LayoutValidation::Valid => {}
@@ -927,11 +824,9 @@ impl TensorLayout {
             }
 
             TensorLayoutKind::Extension(layout) => {
-                unresolved.push(
-                    LayoutValidationIssue::ExtensionValidationRequired {
-                        id: layout.id.clone(),
-                    },
-                );
+                unresolved.push(LayoutValidationIssue::ExtensionValidationRequired {
+                    id: layout.id.clone(),
+                });
             }
         }
 
@@ -947,15 +842,9 @@ impl TensorLayout {
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_rank(
-    expected: usize,
-    actual: usize,
-) -> Result<(), LayoutError> {
+fn validate_rank(expected: usize, actual: usize) -> Result<(), LayoutError> {
     if expected != actual {
-        return Err(LayoutError::RankMismatch {
-            expected,
-            actual,
-        });
+        return Err(LayoutError::RankMismatch { expected, actual });
     }
 
     Ok(())
@@ -974,10 +863,7 @@ fn validate_nonzero_dimensions(
     Ok(())
 }
 
-fn validate_permutation(
-    order: &[usize],
-    rank: usize,
-) -> Result<(), LayoutError> {
+fn validate_permutation(order: &[usize], rank: usize) -> Result<(), LayoutError> {
     if order.len() != rank {
         return Err(LayoutError::RankMismatch {
             expected: rank,
@@ -1015,19 +901,13 @@ fn validate_permutation(
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LayoutTransformation {
     /// Reinterpret the logical dimension ordering.
-    PermuteDimensions {
-        order: Vec<usize>,
-    },
+    PermuteDimensions { order: Vec<usize> },
 
     /// Change the logical tile structure.
-    Retile {
-        tile_dimensions: Vec<u128>,
-    },
+    Retile { tile_dimensions: Vec<u128> },
 
     /// Convert to another logical layout.
-    Convert {
-        target: TensorLayout,
-    },
+    Convert { target: TensorLayout },
 
     /// Delegate layout selection to a downstream realization stage.
     ResolveLazy,
@@ -1058,23 +938,17 @@ pub enum LayoutCompatibility {
 /// This function does not claim that a particular hardware target can
 /// realize either layout.
 #[must_use]
-pub fn compare_layouts(
-    left: &TensorLayout,
-    right: &TensorLayout,
-) -> LayoutCompatibility {
+pub fn compare_layouts(left: &TensorLayout, right: &TensorLayout) -> LayoutCompatibility {
     if left == right {
         return LayoutCompatibility::Identical;
     }
 
-    if left.kind.requires_extension()
-        || right.kind.requires_extension()
-    {
+    if left.kind.requires_extension() || right.kind.requires_extension() {
         return LayoutCompatibility::Unresolved;
     }
 
     match (&left.kind, &right.kind) {
-        (TensorLayoutKind::Lazy(_), _)
-        | (_, TensorLayoutKind::Lazy(_)) => {
+        (TensorLayoutKind::Lazy(_), _) | (_, TensorLayoutKind::Lazy(_)) => {
             LayoutCompatibility::Unresolved
         }
 
@@ -1099,31 +973,22 @@ mod tests {
         assert_eq!(column_major.kind_name(), "dense");
 
         assert_eq!(
-            row_major.validate(
-                LayoutValidationContext::known_rank(3),
-            ),
+            row_major.validate(LayoutValidationContext::known_rank(3),),
             Ok(LayoutValidation::Valid),
         );
     }
 
     #[test]
     fn strided_layout_checks_rank() {
-        let layout = TensorLayout::strided(vec![
-            StrideValue::Known(8),
-            StrideValue::Known(1),
-        ]);
+        let layout = TensorLayout::strided(vec![StrideValue::Known(8), StrideValue::Known(1)]);
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(2),),
             Ok(LayoutValidation::Valid),
         );
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(3),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(3),),
             Err(LayoutError::RankMismatch {
                 expected: 3,
                 actual: 2,
@@ -1133,86 +998,55 @@ mod tests {
 
     #[test]
     fn symbolic_strides_remain_unresolved() {
-        let layout = TensorLayout::strided(vec![
-            StrideValue::Symbolic("stride_n".to_owned()),
-        ]);
+        let layout = TensorLayout::strided(vec![StrideValue::Symbolic("stride_n".to_owned())]);
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(1),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(1),),
             Ok(LayoutValidation::Unresolved(vec![
-                LayoutValidationIssue::SymbolicStride {
-                    dimension: 0,
-                },
+                LayoutValidationIssue::SymbolicStride { dimension: 0 },
             ])),
         );
     }
 
     #[test]
     fn tiled_layout_rejects_zero_tile_dimensions() {
-        let layout = TensorLayout::tiled(
-            TiledLayout::new(vec![4, 0], None),
-        );
+        let layout = TensorLayout::tiled(TiledLayout::new(vec![4, 0], None));
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
-            Err(LayoutError::ZeroTileDimension {
-                dimension: 1,
-            }),
+            layout.validate(LayoutValidationContext::known_rank(2),),
+            Err(LayoutError::ZeroTileDimension { dimension: 1 }),
         );
     }
 
     #[test]
     fn tiled_layout_rejects_duplicate_permutation_indices() {
-        let layout = TensorLayout::tiled(
-            TiledLayout::new(
-                vec![4, 8],
-                Some(vec![0, 0]),
-            ),
-        );
+        let layout = TensorLayout::tiled(TiledLayout::new(vec![4, 8], Some(vec![0, 0])));
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
-            Err(LayoutError::DuplicateDimensionIndex {
-                dimension: 0,
-            }),
+            layout.validate(LayoutValidationContext::known_rank(2),),
+            Err(LayoutError::DuplicateDimensionIndex { dimension: 0 }),
         );
     }
 
     #[test]
     fn distributed_layout_does_not_select_devices() {
-        let layout = TensorLayout::distributed(
-            DistributedLayout::new(
-                PartitionStrategy::AlongDimension {
-                    dimension: 1,
-                },
-                true,
-            ),
-        );
+        let layout = TensorLayout::distributed(DistributedLayout::new(
+            PartitionStrategy::AlongDimension { dimension: 1 },
+            true,
+        ));
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(2),),
             Ok(LayoutValidation::Valid),
         );
     }
 
     #[test]
     fn lazy_layout_is_explicitly_unresolved() {
-        let layout = TensorLayout::lazy(
-            LazyLayout::new(None, true),
-        );
+        let layout = TensorLayout::lazy(LazyLayout::new(None, true));
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(2),),
             Ok(LayoutValidation::Unresolved(vec![
                 LayoutValidationIssue::DeferredRealization,
             ])),
@@ -1221,28 +1055,18 @@ mod tests {
 
     #[test]
     fn extension_layout_is_not_silently_interpreted() {
-        let id = LayoutId::new(
-            "org.example.tensor.layout.custom",
-        )
-        .expect("valid layout identifier");
+        let id =
+            LayoutId::new("org.example.tensor.layout.custom").expect("valid layout identifier");
 
-        let extension = ExtensionLayout::new(
-            id.clone(),
-            "1",
-            BTreeMap::new(),
-        )
-        .expect("valid extension");
+        let extension =
+            ExtensionLayout::new(id.clone(), "1", BTreeMap::new()).expect("valid extension");
 
         let layout = TensorLayout::extension(extension);
 
         assert_eq!(
-            layout.validate(
-                LayoutValidationContext::known_rank(2),
-            ),
+            layout.validate(LayoutValidationContext::known_rank(2),),
             Ok(LayoutValidation::Unresolved(vec![
-                LayoutValidationIssue::ExtensionValidationRequired {
-                    id,
-                },
+                LayoutValidationIssue::ExtensionValidationRequired { id },
             ])),
         );
     }

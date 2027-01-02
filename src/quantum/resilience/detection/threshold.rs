@@ -194,10 +194,7 @@
 
 use std::fmt;
 
-use crate::quantum::resilience::errors::error::{
-    ResilienceError,
-    ResilienceErrorCode,
-};
+use crate::quantum::resilience::errors::error::{ResilienceError, ResilienceErrorCode};
 use crate::quantum::resilience::model::resource::ResourceIdentity;
 
 // ============================================================================
@@ -205,8 +202,7 @@ use crate::quantum::resilience::model::resource::ResourceIdentity;
 // ============================================================================
 
 /// Stable semantic schema identifier for threshold detection.
-pub const THRESHOLD_DETECTOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.detection.threshold";
+pub const THRESHOLD_DETECTOR_SCHEMA_ID: &str = "zamani.quantum.resilience.detection.threshold";
 
 /// Semantic schema version.
 ///
@@ -226,13 +222,15 @@ pub struct ThresholdRuleId(String);
 
 impl ThresholdRuleId {
     /// Creates a validated rule identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(Self::invalid(
-                "threshold rule identifier must not be empty",
-            ));
+            return Err(Self::invalid("threshold rule identifier must not be empty"));
         }
 
         Ok(Self(value))
@@ -251,11 +249,8 @@ impl ThresholdRuleId {
     }
 
     fn invalid(message: impl Into<String>) -> ResilienceError {
-        ResilienceError::new(
-            ResilienceErrorCode::InvalidArgument,
-            message.into(),
-        )
-        .with_operation("threshold_rule_id")
+        ResilienceError::new(ResilienceErrorCode::InvalidArgument, message.into())
+            .with_operation("threshold_rule_id")
     }
 }
 
@@ -294,6 +289,10 @@ pub struct MetricId(String);
 
 impl MetricId {
     /// Creates a validated metric identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ResilienceError> {
         let value = value.into();
 
@@ -319,11 +318,8 @@ impl MetricId {
     }
 
     fn invalid(message: impl Into<String>) -> ResilienceError {
-        ResilienceError::new(
-            ResilienceErrorCode::InvalidArgument,
-            message.into(),
-        )
-        .with_operation("threshold_metric_id")
+        ResilienceError::new(ResilienceErrorCode::InvalidArgument, message.into())
+            .with_operation("threshold_metric_id")
     }
 }
 
@@ -378,6 +374,10 @@ impl ThresholdValue {
     /// Creates a finite real value.
     ///
     /// Returns an error for NaN or infinity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn real(value: f64) -> Result<Self, ResilienceError> {
         if !value.is_finite() {
             return Err(ResilienceError::new(
@@ -411,24 +411,21 @@ impl ThresholdValue {
     /// Compares two threshold values.
     ///
     /// Different numeric domains are rejected rather than silently converted.
-    pub fn compare(
-        self,
-        other: Self,
-    ) -> Result<std::cmp::Ordering, ResilienceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    pub fn compare(self, other: Self) -> Result<std::cmp::Ordering, ResilienceError> {
         match (self, other) {
-            (Self::Unsigned(left), Self::Unsigned(right)) => {
-                Ok(left.cmp(&right))
-            }
+            (Self::Unsigned(left), Self::Unsigned(right)) => Ok(left.cmp(&right)),
             (Self::Signed(left), Self::Signed(right)) => Ok(left.cmp(&right)),
-            (Self::Real(left), Self::Real(right)) => left
-                .partial_cmp(&right)
-                .ok_or_else(|| {
-                    ResilienceError::new(
-                        ResilienceErrorCode::DetectionInconsistent,
-                        "threshold real comparison was unordered",
-                    )
-                    .with_operation("threshold_value_compare")
-                }),
+            (Self::Real(left), Self::Real(right)) => left.partial_cmp(&right).ok_or_else(|| {
+                ResilienceError::new(
+                    ResilienceErrorCode::DetectionInconsistent,
+                    "threshold real comparison was unordered",
+                )
+                .with_operation("threshold_value_compare")
+            }),
             _ => Err(ResilienceError::new(
                 ResilienceErrorCode::InvalidArgument,
                 "threshold values use incompatible numeric domains",
@@ -458,7 +455,7 @@ impl fmt::Display for ThresholdValue {
 ///
 /// Predicates are deliberately explicit so callers cannot accidentally infer
 /// whether equality is included at a boundary.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ThresholdPredicate {
     /// `value > bound`
     GreaterThan(ThresholdValue),
@@ -505,6 +502,10 @@ pub enum ThresholdPredicate {
 
 impl ThresholdPredicate {
     /// Validates predicate structure and numeric-domain compatibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `compare` fails.
     pub fn validate(&self) -> Result<(), ResilienceError> {
         match *self {
             Self::GreaterThan(_)
@@ -514,16 +515,7 @@ impl ThresholdPredicate {
             | Self::Equal(_)
             | Self::NotEqual(_) => Ok(()),
 
-            Self::Outside {
-                lower,
-                upper,
-                ..
-            }
-            | Self::Inside {
-                lower,
-                upper,
-                ..
-            } => {
+            Self::Outside { lower, upper, .. } | Self::Inside { lower, upper, .. } => {
                 let ordering = lower.compare(upper)?;
 
                 if ordering != std::cmp::Ordering::Less {
@@ -540,42 +532,31 @@ impl ThresholdPredicate {
     }
 
     /// Evaluates this predicate against a value.
-    pub fn matches(
-        &self,
-        value: ThresholdValue,
-    ) -> Result<bool, ResilienceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` or `compare` fails.
+    pub fn matches(&self, value: ThresholdValue) -> Result<bool, ResilienceError> {
         self.validate()?;
 
         match *self {
-            Self::GreaterThan(bound) => {
-                Ok(value.compare(bound)? == std::cmp::Ordering::Greater)
-            }
+            Self::GreaterThan(bound) => Ok(value.compare(bound)? == std::cmp::Ordering::Greater),
 
-            Self::GreaterThanOrEqual(bound) => {
-                Ok(matches!(
-                    value.compare(bound)?,
-                    std::cmp::Ordering::Greater | std::cmp::Ordering::Equal
-                ))
-            }
+            Self::GreaterThanOrEqual(bound) => Ok(matches!(
+                value.compare(bound)?,
+                std::cmp::Ordering::Greater | std::cmp::Ordering::Equal
+            )),
 
-            Self::LessThan(bound) => {
-                Ok(value.compare(bound)? == std::cmp::Ordering::Less)
-            }
+            Self::LessThan(bound) => Ok(value.compare(bound)? == std::cmp::Ordering::Less),
 
-            Self::LessThanOrEqual(bound) => {
-                Ok(matches!(
-                    value.compare(bound)?,
-                    std::cmp::Ordering::Less | std::cmp::Ordering::Equal
-                ))
-            }
+            Self::LessThanOrEqual(bound) => Ok(matches!(
+                value.compare(bound)?,
+                std::cmp::Ordering::Less | std::cmp::Ordering::Equal
+            )),
 
-            Self::Equal(bound) => {
-                Ok(value.compare(bound)? == std::cmp::Ordering::Equal)
-            }
+            Self::Equal(bound) => Ok(value.compare(bound)? == std::cmp::Ordering::Equal),
 
-            Self::NotEqual(bound) => {
-                Ok(value.compare(bound)? != std::cmp::Ordering::Equal)
-            }
+            Self::NotEqual(bound) => Ok(value.compare(bound)? != std::cmp::Ordering::Equal),
 
             Self::Outside {
                 lower,
@@ -605,12 +586,10 @@ impl ThresholdPredicate {
                 if inclusive {
                     Ok(matches!(
                         lower_cmp,
-                        std::cmp::Ordering::Greater
-                            | std::cmp::Ordering::Equal
+                        std::cmp::Ordering::Greater | std::cmp::Ordering::Equal
                     ) && matches!(
                         upper_cmp,
-                        std::cmp::Ordering::Less
-                            | std::cmp::Ordering::Equal
+                        std::cmp::Ordering::Less | std::cmp::Ordering::Equal
                     ))
                 } else {
                     Ok(lower_cmp == std::cmp::Ordering::Greater
@@ -695,7 +674,7 @@ pub enum ThresholdEventKind {
 /// The observation sequence is supplied by the caller. It is deliberately
 /// independent of wall-clock time so replay and deterministic testing do not
 /// depend on system clocks.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdObservation {
     /// Metric being observed.
     pub metric: MetricId,
@@ -715,11 +694,7 @@ pub struct ThresholdObservation {
 impl ThresholdObservation {
     /// Creates an observation without an explicit resource.
     #[must_use]
-    pub const fn new(
-        metric: MetricId,
-        value: ThresholdValue,
-        sequence: u64,
-    ) -> Self {
+    pub const fn new(metric: MetricId, value: ThresholdValue, sequence: u64) -> Self {
         Self {
             metric,
             value,
@@ -730,10 +705,7 @@ impl ThresholdObservation {
 
     /// Associates the observation with a canonical resource.
     #[must_use]
-    pub const fn with_resource(
-        mut self,
-        resource: ResourceIdentity,
-    ) -> Self {
+    pub const fn with_resource(mut self, resource: ResourceIdentity) -> Self {
         self.resource = Some(resource);
         self
     }
@@ -744,7 +716,7 @@ impl ThresholdObservation {
 // ============================================================================
 
 /// Complete immutable threshold configuration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdRule {
     /// Stable rule identity.
     pub id: ThresholdRuleId,
@@ -756,12 +728,12 @@ pub struct ThresholdRule {
     pub trigger: ThresholdPredicate,
 
     /// Optional predicate that clears a triggered state.
-///
-/// When absent, the trigger predicate is evaluated in the conventional
-/// single-threshold manner: a triggered state clears when the trigger is no
-/// longer satisfied.
-///
-/// A separate reset predicate enables hysteresis.
+    ///
+    /// When absent, the trigger predicate is evaluated in the conventional
+    /// single-threshold manner: a triggered state clears when the trigger is no
+    /// longer satisfied.
+    ///
+    /// A separate reset predicate enables hysteresis.
     pub reset: Option<ThresholdPredicate>,
 
     /// Controls event emission.
@@ -770,6 +742,10 @@ pub struct ThresholdRule {
 
 impl ThresholdRule {
     /// Creates a threshold rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(
         id: ThresholdRuleId,
         metric: MetricId,
@@ -787,10 +763,11 @@ impl ThresholdRule {
     }
 
     /// Sets a separate reset predicate, enabling hysteresis.
-    pub fn with_reset(
-        mut self,
-        reset: ThresholdPredicate,
-    ) -> Result<Self, ResilienceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
+    pub fn with_reset(mut self, reset: ThresholdPredicate) -> Result<Self, ResilienceError> {
         reset.validate()?;
 
         self.reset = Some(reset);
@@ -799,15 +776,16 @@ impl ThresholdRule {
 
     /// Sets the emission policy.
     #[must_use]
-    pub const fn with_emission(
-        mut self,
-        emission: ThresholdEmission,
-    ) -> Self {
+    pub const fn with_emission(mut self, emission: ThresholdEmission) -> Self {
         self.emission = emission;
         self
     }
 
     /// Validates the complete rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ResilienceError> {
         if self.id.as_str().trim().is_empty() {
             return Err(ResilienceError::new(
@@ -840,7 +818,7 @@ impl ThresholdRule {
 // ============================================================================
 
 /// Result of evaluating one observation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ThresholdEvaluation {
     /// Rule that produced this evaluation.
     pub rule_id: ThresholdRuleId,
@@ -927,6 +905,10 @@ pub struct ThresholdDetector {
 
 impl ThresholdDetector {
     /// Creates a detector from a validated rule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(rule: ThresholdRule) -> Result<Self, ResilienceError> {
         rule.validate()?;
 
@@ -959,6 +941,14 @@ impl ThresholdDetector {
     ///
     /// Returns `None` when the observation is valid but the configured
     /// emission policy says that no event should be emitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `matches` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn evaluate(
         &mut self,
         observation: ThresholdObservation,
@@ -1007,21 +997,13 @@ impl ThresholdDetector {
         };
 
         let event = match (previous_state, next_state) {
-            (ThresholdState::Clear, ThresholdState::Triggered) => {
-                ThresholdEventKind::Triggered
-            }
+            (ThresholdState::Clear, ThresholdState::Triggered) => ThresholdEventKind::Triggered,
 
-            (ThresholdState::Triggered, ThresholdState::Clear) => {
-                ThresholdEventKind::Cleared
-            }
+            (ThresholdState::Triggered, ThresholdState::Clear) => ThresholdEventKind::Cleared,
 
-            (ThresholdState::Triggered, ThresholdState::Triggered) => {
-                ThresholdEventKind::Violation
-            }
+            (ThresholdState::Triggered, ThresholdState::Triggered) => ThresholdEventKind::Violation,
 
-            (ThresholdState::Clear, ThresholdState::Clear) => {
-                ThresholdEventKind::Normal
-            }
+            (ThresholdState::Clear, ThresholdState::Clear) => ThresholdEventKind::Normal,
         };
 
         self.state = next_state;
@@ -1070,6 +1052,10 @@ impl ThresholdDetector {
     ///
     /// This is important for large telemetry streams: memory consumption does
     /// not grow with the number of observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `evaluate` fails.
     pub fn evaluate_stream<I, F>(
         &mut self,
         observations: I,
@@ -1092,7 +1078,7 @@ impl ThresholdDetector {
     ///
     /// This is an explicit lifecycle operation. It must not be confused with
     /// a threshold clear event caused by an observation.
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.state = ThresholdState::Clear;
         self.last_sequence = None;
     }
@@ -1108,13 +1094,12 @@ impl ThresholdDetector {
 
     /// Restores detector state after validating that the supplied sequence is
     /// internally consistent.
-    pub fn restore(
-        &mut self,
-        snapshot: ThresholdDetectorState,
-    ) -> Result<(), ResilienceError> {
-        if snapshot.state == ThresholdState::Clear
-            && snapshot.last_sequence.is_none()
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    pub fn restore(&mut self, snapshot: ThresholdDetectorState) -> Result<(), ResilienceError> {
+        if snapshot.state == ThresholdState::Clear && snapshot.last_sequence.is_none() {
             self.state = ThresholdState::Clear;
             self.last_sequence = None;
             return Ok(());
@@ -1248,46 +1233,29 @@ mod tests {
 
     #[test]
     fn hysteresis_prevents_boundary_flapping() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(0.95)),
-        )
-        .expect("valid rule")
-        .with_reset(at_or_below(real(0.90)))
-        .expect("valid reset");
+        let rule = ThresholdRule::new(rule_id(), metric(), at_or_above(real(0.95)))
+            .expect("valid rule")
+            .with_reset(at_or_below(real(0.90)))
+            .expect("valid reset");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         let first = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.96),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.96), 1))
             .expect("evaluation")
             .expect("transition");
 
         assert_eq!(first.event, ThresholdEventKind::Triggered);
 
         let second = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.93),
-                2,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.93), 2))
             .expect("evaluation");
 
         assert!(second.is_none());
         assert_eq!(detector.state(), ThresholdState::Triggered);
 
         let third = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.90),
-                3,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.90), 3))
             .expect("evaluation")
             .expect("clear event");
 
@@ -1297,22 +1265,13 @@ mod tests {
 
     #[test]
     fn transition_only_is_default() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         let first = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 1))
             .expect("evaluation");
 
         assert!(matches!(
@@ -1321,11 +1280,7 @@ mod tests {
         ));
 
         let second = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                2,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 2))
             .expect("evaluation");
 
         assert!(second.is_none());
@@ -1333,34 +1288,21 @@ mod tests {
 
     #[test]
     fn every_violation_emits_sustained_violations() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule")
-        .with_emission(ThresholdEmission::EveryViolation);
+        let rule = ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0)))
+            .expect("valid rule")
+            .with_emission(ThresholdEmission::EveryViolation);
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         let first = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 1))
             .expect("evaluation")
             .expect("first event");
 
         assert_eq!(first.event, ThresholdEventKind::Triggered);
 
         let second = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                2,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 2))
             .expect("evaluation")
             .expect("violation event");
 
@@ -1369,23 +1311,14 @@ mod tests {
 
     #[test]
     fn every_observation_emits_normal_samples() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule")
-        .with_emission(ThresholdEmission::EveryObservation);
+        let rule = ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0)))
+            .expect("valid rule")
+            .with_emission(ThresholdEmission::EveryObservation);
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         let evaluation = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.5),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.5), 1))
             .expect("evaluation")
             .expect("normal event");
 
@@ -1394,65 +1327,36 @@ mod tests {
 
     #[test]
     fn backward_sequences_are_rejected() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.5),
-                10,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.5), 10))
             .expect("first evaluation");
 
         let error = detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(0.5),
-                9,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(0.5), 9))
             .expect_err("backward sequence must fail");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::DetectionInconsistent
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::DetectionInconsistent);
     }
 
     #[test]
     fn wrong_metric_is_rejected() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
-        let other_metric =
-            MetricId::new("other.metric").expect("valid metric");
+        let other_metric = MetricId::new("other.metric").expect("valid metric");
 
         let error = detector
-            .evaluate(ThresholdObservation::new(
-                other_metric,
-                real(2.0),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(other_metric, real(2.0), 1))
             .expect_err("metric mismatch must fail");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidDetectionInput
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidDetectionInput);
     }
 
     #[test]
@@ -1463,45 +1367,28 @@ mod tests {
             .matches(ThresholdValue::signed(11))
             .expect_err("domains must not be silently converted");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidArgument);
     }
 
     #[test]
     fn nan_is_rejected() {
-        let error =
-            ThresholdValue::real(f64::NAN).expect_err("NaN is invalid");
+        let error = ThresholdValue::real(f64::NAN).expect_err("NaN is invalid");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidArgument);
     }
 
     #[test]
     fn positive_infinity_is_rejected() {
-        let error =
-            ThresholdValue::real(f64::INFINITY)
-                .expect_err("infinity is invalid");
+        let error = ThresholdValue::real(f64::INFINITY).expect_err("infinity is invalid");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidArgument);
     }
 
     #[test]
     fn negative_infinity_is_rejected() {
-        let error =
-            ThresholdValue::real(f64::NEG_INFINITY)
-                .expect_err("infinity is invalid");
+        let error = ThresholdValue::real(f64::NEG_INFINITY).expect_err("infinity is invalid");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidArgument);
     }
 
     #[test]
@@ -1512,28 +1399,18 @@ mod tests {
             inclusive: false,
         };
 
-        let error = predicate
-            .validate()
-            .expect_err("invalid range must fail");
+        let error = predicate.validate().expect_err("invalid range must fail");
 
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidArgument);
     }
 
     #[test]
     fn stream_processing_does_not_require_result_storage() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule")
-        .with_emission(ThresholdEmission::EveryObservation);
+        let rule = ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0)))
+            .expect("valid rule")
+            .with_emission(ThresholdEmission::EveryObservation);
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("valid detector");
+        let mut detector = ThresholdDetector::new(rule).expect("valid detector");
 
         let observations = (0_u64..10_000_u64).map(|sequence| {
             ThresholdObservation::new(
@@ -1556,28 +1433,18 @@ mod tests {
 
     #[test]
     fn snapshot_and_restore_are_deterministic() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut first =
-            ThresholdDetector::new(rule.clone()).expect("detector");
+        let mut first = ThresholdDetector::new(rule.clone()).expect("detector");
 
         first
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                42,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 42))
             .expect("evaluation");
 
         let snapshot = first.snapshot();
 
-        let mut second =
-            ThresholdDetector::new(rule).expect("detector");
+        let mut second = ThresholdDetector::new(rule).expect("detector");
 
         second.restore(snapshot).expect("restore");
 
@@ -1587,25 +1454,15 @@ mod tests {
 
     #[test]
     fn resource_identity_is_carried_without_redefinition() {
-        let resource = ResourceIdentity::logical_qubit(
-            crate::quantum::ir::qubit::QubitId::new(0),
-        );
+        let resource = ResourceIdentity::logical_qubit(crate::quantum::ir::qubit::QubitId::new(0));
 
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("detector");
+        let mut detector = ThresholdDetector::new(rule).expect("detector");
 
         let evaluation = detector
-            .evaluate(
-                ThresholdObservation::new(metric(), real(2.0), 1)
-                    .with_resource(resource),
-            )
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 1).with_resource(resource))
             .expect("evaluation")
             .expect("trigger");
 
@@ -1614,22 +1471,13 @@ mod tests {
 
     #[test]
     fn reset_returns_detector_to_initial_state() {
-        let rule = ThresholdRule::new(
-            rule_id(),
-            metric(),
-            at_or_above(real(1.0)),
-        )
-        .expect("valid rule");
+        let rule =
+            ThresholdRule::new(rule_id(), metric(), at_or_above(real(1.0))).expect("valid rule");
 
-        let mut detector =
-            ThresholdDetector::new(rule).expect("detector");
+        let mut detector = ThresholdDetector::new(rule).expect("detector");
 
         detector
-            .evaluate(ThresholdObservation::new(
-                metric(),
-                real(2.0),
-                1,
-            ))
+            .evaluate(ThresholdObservation::new(metric(), real(2.0), 1))
             .expect("evaluation");
 
         assert_eq!(detector.state(), ThresholdState::Triggered);

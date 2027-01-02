@@ -784,6 +784,17 @@
  *
  * The parser preserves which spelling was used.
  */
+parser grammar PolicyPermissions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import
+    Names,
+    Expressions
+;
+
 policyPermissionDecision
     : ALLOW
     | PERMIT
@@ -1685,16 +1696,7 @@ policyPermissionObligation
  * ============================================================================
  */
 
-parser grammar PolicyPermissions;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import
-    Names,
-    Expressions
-;
 
 
 /*

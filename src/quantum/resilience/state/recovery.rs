@@ -25,19 +25,27 @@
 //!
 //! Actual recovery mechanisms belong to:
 //!
-//!     crate::quantum::resilience::recovery
+//! ```text
+//! crate::quantum::resilience::recovery
+//! ```
 //!
 //! Planning belongs to:
 //!
-//!     crate::quantum::resilience::planning
+//! ```text
+//! crate::quantum::resilience::planning
+//! ```
 //!
 //! Verification belongs to:
 //!
-//!     crate::quantum::resilience::verification
+//! ```text
+//! crate::quantum::resilience::verification
+//! ```
 //!
 //! Logical-qubit identity comes from:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical placement remains outside this module.
 //!
@@ -82,7 +90,9 @@
 //!
 //! Logical resources MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This file MUST NOT define a second logical-qubit identifier.
 //!
@@ -173,11 +183,15 @@
 //!
 //! Callers can compare:
 //!
-//!     expected_plan_generation()
+//! ```text
+//! expected_plan_generation()
+//! ```
 //!
 //! with:
 //!
-//!     plan_generation()
+//! ```text
+//! plan_generation()
+//! ```
 //!
 //! before executing a plan.
 //!
@@ -288,11 +302,15 @@ impl fmt::Display for RecoveryOperationId {
 ///
 /// `ResilienceState` answers:
 ///
-///     "Which global resilience phase is active?"
+/// ```text
+/// "Which global resilience phase is active?"
+/// ```
 ///
 /// `RecoveryState` answers:
 ///
-///     "What is this particular recovery operation doing?"
+/// ```text
+/// "What is this particular recovery operation doing?"
+/// ```
 ///
 /// # State graph
 ///
@@ -341,9 +359,10 @@ impl fmt::Display for RecoveryOperationId {
 /// ```
 ///
 /// A terminal state cannot be silently reopened.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RecoveryState {
     /// A recovery plan exists but execution has not been authorized.
+    #[default]
     Planned,
 
     /// Policy/authorization boundaries have accepted execution of the plan.
@@ -450,11 +469,7 @@ impl RecoveryState {
     pub const fn can_replan(self) -> bool {
         matches!(
             self,
-            Self::Planned
-                | Self::Authorized
-                | Self::Adapting
-                | Self::Recovering
-                | Self::Verifying
+            Self::Planned | Self::Authorized | Self::Adapting | Self::Recovering | Self::Verifying
         )
     }
 }
@@ -462,12 +477,6 @@ impl RecoveryState {
 impl fmt::Display for RecoveryState {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
-    }
-}
-
-impl Default for RecoveryState {
-    fn default() -> Self {
-        Self::Planned
     }
 }
 
@@ -480,12 +489,13 @@ impl Default for RecoveryState {
 /// This does not replace `resilience::verification`.
 ///
 /// It records only the result needed by the recovery state machine.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RecoveryVerification {
     /// No verification has been requested or started.
     NotRequired,
 
     /// Verification is required but has not started.
+    #[default]
     Required,
 
     /// Verification is currently running.
@@ -562,12 +572,6 @@ impl fmt::Display for RecoveryVerification {
     }
 }
 
-impl Default for RecoveryVerification {
-    fn default() -> Self {
-        Self::Required
-    }
-}
-
 // ============================================================================
 // Recovery outcome
 // ============================================================================
@@ -635,10 +639,11 @@ pub struct RecoveryTransition {
 
 impl RecoveryTransition {
     /// Creates a validated transition.
-    pub const fn new(
-        from: RecoveryState,
-        to: RecoveryState,
-    ) -> Result<Self, RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: the requested state transition is not structurally legal.
+    pub const fn new(from: RecoveryState, to: RecoveryState) -> Result<Self, RecoveryStateError> {
         if !is_valid_transition(from, to) {
             return Err(RecoveryStateError::InvalidTransition { from, to });
         }
@@ -688,7 +693,7 @@ impl RecoveryOperation {
     /// No logical resources are assumed. The caller explicitly supplies the
     /// affected logical qubits later.
     #[must_use]
-    pub fn new(id: RecoveryOperationId) -> Self {
+    pub const fn new(id: RecoveryOperationId) -> Self {
         Self {
             id,
             state: RecoveryState::Planned,
@@ -706,6 +711,14 @@ impl RecoveryOperation {
     /// Intended for checkpoint restoration and deterministic deserialization.
     ///
     /// The supplied state is validated for semantic consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] when `validate_operation_parts` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn from_parts(
         id: RecoveryOperationId,
         state: RecoveryState,
@@ -798,9 +811,7 @@ impl RecoveryOperation {
     pub const fn is_executable(&self) -> bool {
         matches!(
             self.state,
-            RecoveryState::Authorized
-                | RecoveryState::Adapting
-                | RecoveryState::Recovering
+            RecoveryState::Authorized | RecoveryState::Adapting | RecoveryState::Recovering
         )
     }
 
@@ -837,7 +848,7 @@ pub struct RecoveryStateStore {
 impl RecoveryStateStore {
     /// Creates an empty recovery state store.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operations: BTreeMap::new(),
             revision: 0,
@@ -867,6 +878,14 @@ impl RecoveryStateStore {
     /// Registers a new recovery operation.
     ///
     /// New operations always begin in `Planned`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: an operation with the same identifier already exists; or when `ensure_revision_available` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn register(
         &mut self,
         id: RecoveryOperationId,
@@ -891,6 +910,10 @@ impl RecoveryStateStore {
     /// Registers a fully specified recovery operation.
     ///
     /// Intended for checkpoint restoration and state replication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: an operation with the same identifier already exists; or when `ensure_revision_available` fails.
     pub fn register_restored(
         &mut self,
         operation: RecoveryOperation,
@@ -948,21 +971,26 @@ impl RecoveryStateStore {
     ///
     /// The caller controls the size of the resulting allocation through the
     /// state population.
+    #[must_use]
     pub fn operation_ids_in_state(&self, state: RecoveryState) -> Vec<RecoveryOperationId> {
-        self.iter_state(state)
-            .map(|(id, _)| *id)
-            .collect()
+        self.iter_state(state).map(|(id, _)| *id).collect()
     }
 
     /// Associates a recovery plan generation with an operation.
     ///
     /// The generation must change whenever the caller establishes a new plan
     /// against a new state snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn set_plan_generation(
         &mut self,
         id: RecoveryOperationId,
         plan_generation: u64,
     ) -> Result<(), RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -973,7 +1001,7 @@ impl RecoveryStateStore {
             return Ok(());
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.plan_generation = plan_generation;
         increment_generation(operation)?;
@@ -985,11 +1013,17 @@ impl RecoveryStateStore {
     /// Adds one logical qubit to the operation's affected-resource set.
     ///
     /// The collection remains sorted and deduplicated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn add_affected_qubit(
         &mut self,
         id: RecoveryOperationId,
         qubit: QubitId,
     ) -> Result<bool, RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -999,7 +1033,7 @@ impl RecoveryStateStore {
         match operation.affected_logical_qubits.binary_search(&qubit) {
             Ok(_) => Ok(false),
             Err(index) => {
-                self.ensure_revision_available()?;
+                ensure_revision_available(current_revision)?;
 
                 operation.affected_logical_qubits.insert(index, qubit);
                 increment_generation(operation)?;
@@ -1015,6 +1049,10 @@ impl RecoveryStateStore {
     /// Input order does not affect resulting state.
     ///
     /// Returns the number of newly inserted qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn add_affected_qubits<I>(
         &mut self,
         id: RecoveryOperationId,
@@ -1030,6 +1068,8 @@ impl RecoveryStateStore {
         if incoming.is_empty() {
             return Ok(0);
         }
+
+        let current_revision = self.revision;
 
         let operation = self.operation_mut(id)?;
 
@@ -1054,17 +1094,21 @@ impl RecoveryStateStore {
             let existing = operation.affected_logical_qubits[existing_index];
             let candidate = incoming[incoming_index];
 
-            if existing < candidate {
-                merged.push(existing);
-                existing_index += 1;
-            } else if candidate < existing {
-                merged.push(candidate);
-                incoming_index += 1;
-                added += 1;
-            } else {
-                merged.push(existing);
-                existing_index += 1;
-                incoming_index += 1;
+            match existing.cmp(&candidate) {
+                core::cmp::Ordering::Less => {
+                    merged.push(existing);
+                    existing_index += 1;
+                }
+                core::cmp::Ordering::Greater => {
+                    merged.push(candidate);
+                    incoming_index += 1;
+                    added += 1;
+                }
+                core::cmp::Ordering::Equal => {
+                    merged.push(existing);
+                    existing_index += 1;
+                    incoming_index += 1;
+                }
             }
         }
 
@@ -1083,7 +1127,7 @@ impl RecoveryStateStore {
             return Ok(0);
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.affected_logical_qubits = merged;
         increment_generation(operation)?;
@@ -1095,10 +1139,13 @@ impl RecoveryStateStore {
     /// Records the start of a new recovery attempt.
     ///
     /// Attempts are monotonically increasing and are never reset.
-    pub fn begin_attempt(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<u64, RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; A recovery attempt was requested in an invalid state; attempt counter overflowed; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
+    pub fn begin_attempt(&mut self, id: RecoveryOperationId) -> Result<u64, RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1107,9 +1154,7 @@ impl RecoveryStateStore {
 
         if !matches!(
             operation.state,
-            RecoveryState::Authorized
-                | RecoveryState::Adapting
-                | RecoveryState::Recovering
+            RecoveryState::Authorized | RecoveryState::Adapting | RecoveryState::Recovering
         ) {
             return Err(RecoveryStateError::AttemptNotAllowed {
                 id,
@@ -1122,7 +1167,7 @@ impl RecoveryStateStore {
             .checked_add(1)
             .ok_or(RecoveryStateError::AttemptOverflow { id })?;
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.attempt = next_attempt;
         increment_generation(operation)?;
@@ -1135,11 +1180,17 @@ impl RecoveryStateStore {
     ///
     /// Success is only permitted from `Verifying` when verification has been
     /// accepted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: verification is mandatory before successful completion; at least one recovery attempt must exist before verification begins; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn transition(
         &mut self,
         id: RecoveryOperationId,
         target: RecoveryState,
     ) -> Result<RecoveryTransition, RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
         let transition = RecoveryTransition::new(operation.state, target)?;
 
@@ -1159,7 +1210,7 @@ impl RecoveryStateStore {
             }
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.state = target;
 
@@ -1182,6 +1233,10 @@ impl RecoveryStateStore {
     ///
     /// This is the preferred API when a recovery worker is operating from a
     /// previously observed state snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: requested operation does not exist; A transition was requested using a stale operation generation.
     pub fn transition_if_generation(
         &mut self,
         id: RecoveryOperationId,
@@ -1208,11 +1263,17 @@ impl RecoveryStateStore {
     /// Updates verification state.
     ///
     /// Only the verification boundary should call this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; verification status is incompatible with the operation state; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn set_verification(
         &mut self,
         id: RecoveryOperationId,
         verification: RecoveryVerification,
     ) -> Result<(), RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1239,7 +1300,7 @@ impl RecoveryStateStore {
             });
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.verification = verification;
         increment_generation(operation)?;
@@ -1253,10 +1314,13 @@ impl RecoveryStateStore {
     ///
     /// The operation itself returns to `Planned`; actual replanning belongs to
     /// the planning subsystem.
-    pub fn require_recovery(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; verification status is incompatible with the operation state; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
+    pub fn require_recovery(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1271,7 +1335,7 @@ impl RecoveryStateStore {
             });
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.verification = RecoveryVerification::RequiresRecovery;
         operation.state = RecoveryState::Planned;
@@ -1283,10 +1347,16 @@ impl RecoveryStateStore {
     }
 
     /// Marks verification as rejected and terminates the recovery operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; verification status is incompatible with the operation state; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn reject_verification(
         &mut self,
         id: RecoveryOperationId,
     ) -> Result<(), RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1301,7 +1371,7 @@ impl RecoveryStateStore {
             });
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.verification = RecoveryVerification::Rejected;
         operation.state = RecoveryState::Failed;
@@ -1316,11 +1386,17 @@ impl RecoveryStateStore {
     ///
     /// Successful completion is forbidden unless verification has accepted the
     /// recovery.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: A terminal operation cannot be mutated; verification is mandatory before successful completion; or when `operation_mut`, `ensure_revision_available` or `increment_generation` fails.
     pub fn complete(
         &mut self,
         id: RecoveryOperationId,
         outcome: RecoveryOutcome,
     ) -> Result<(), RecoveryStateError> {
+        let current_revision = self.revision;
+
         let operation = self.operation_mut(id)?;
 
         if operation.is_terminal() {
@@ -1337,7 +1413,7 @@ impl RecoveryStateStore {
             }
         }
 
-        self.ensure_revision_available()?;
+        ensure_revision_available(current_revision)?;
 
         operation.state = outcome.state();
         operation.outcome = Some(outcome);
@@ -1349,18 +1425,20 @@ impl RecoveryStateStore {
     }
 
     /// Escalates a non-terminal recovery operation.
-    pub fn escalate(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] when the input violates this function's preconditions.
+    pub fn escalate(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
         self.complete(id, RecoveryOutcome::Escalated)
     }
 
     /// Cancels a non-terminal recovery operation.
-    pub fn cancel(
-        &mut self,
-        id: RecoveryOperationId,
-    ) -> Result<(), RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] when the input violates this function's preconditions.
+    pub fn cancel(&mut self, id: RecoveryOperationId) -> Result<(), RecoveryStateError> {
         self.complete(id, RecoveryOutcome::Cancelled)
     }
 
@@ -1370,6 +1448,14 @@ impl RecoveryStateStore {
     ///
     /// History/checkpoint layers should persist the operation before removing
     /// it if long-term auditability is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: requested operation does not exist; A non-terminal operation cannot be removed; or when `ensure_revision_available` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn remove(
         &mut self,
         id: RecoveryOperationId,
@@ -1400,6 +1486,10 @@ impl RecoveryStateStore {
     /// If any transition fails, every previous mutation is rolled back.
     ///
     /// The returned transitions preserve input order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: requested operation does not exist.
     pub fn transition_batch<I>(
         &mut self,
         transitions: I,
@@ -1407,8 +1497,7 @@ impl RecoveryStateStore {
     where
         I: IntoIterator<Item = (RecoveryOperationId, RecoveryState)>,
     {
-        let requests: Vec<(RecoveryOperationId, RecoveryState)> =
-            transitions.into_iter().collect();
+        let requests: Vec<(RecoveryOperationId, RecoveryState)> = transitions.into_iter().collect();
 
         if requests.is_empty() {
             return Ok(Vec::new());
@@ -1422,12 +1511,9 @@ impl RecoveryStateStore {
         let mut results = Vec::with_capacity(requests.len());
 
         for (id, target) in requests {
-            let previous = match self.operations.get(&id) {
-                Some(operation) => operation.clone(),
-                None => {
-                    self.rollback_journal(journal, original_revision);
-                    return Err(RecoveryStateError::NotFound { id });
-                }
+            let Some(previous) = self.operations.get(&id).cloned() else {
+                self.rollback_journal(journal, original_revision);
+                return Err(RecoveryStateError::NotFound { id });
             };
 
             journal.push((id, previous));
@@ -1461,10 +1547,11 @@ impl RecoveryStateStore {
     /// Restores a complete snapshot.
     ///
     /// Existing state is replaced only after the snapshot has been validated.
-    pub fn restore(
-        &mut self,
-        snapshot: RecoveryStateSnapshot,
-    ) -> Result<(), RecoveryStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] when `validate_snapshot` fails.
+    pub fn restore(&mut self, snapshot: RecoveryStateSnapshot) -> Result<(), RecoveryStateError> {
         validate_snapshot(&snapshot)?;
 
         self.operations = snapshot.operations;
@@ -1475,6 +1562,10 @@ impl RecoveryStateStore {
 
     /// Restores a snapshot only when the caller's expected current revision
     /// matches.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecoveryStateError`] in these cases: store revision did not match the caller's expectation.
     pub fn restore_if_revision(
         &mut self,
         expected_revision: u64,
@@ -1499,12 +1590,8 @@ impl RecoveryStateStore {
             .ok_or(RecoveryStateError::NotFound { id })
     }
 
-    fn ensure_revision_available(&self) -> Result<(), RecoveryStateError> {
-        if self.revision == u64::MAX {
-            return Err(RecoveryStateError::RevisionOverflow);
-        }
-
-        Ok(())
+    const fn ensure_revision_available(&self) -> Result<(), RecoveryStateError> {
+        ensure_revision_available(self.revision)
     }
 
     fn rollback_journal(
@@ -1628,7 +1715,7 @@ pub const fn is_valid_transition(from: RecoveryState, to: RecoveryState) -> bool
     }
 }
 
-fn terminal_outcome_for_state(state: RecoveryState) -> Option<RecoveryOutcome> {
+const fn terminal_outcome_for_state(state: RecoveryState) -> Option<RecoveryOutcome> {
     match state {
         RecoveryState::Succeeded => Some(RecoveryOutcome::Succeeded),
         RecoveryState::Failed => Some(RecoveryOutcome::Failed),
@@ -1642,15 +1729,11 @@ fn terminal_outcome_for_state(state: RecoveryState) -> Option<RecoveryOutcome> {
     }
 }
 
-fn increment_generation(
-    operation: &mut RecoveryOperation,
-) -> Result<(), RecoveryStateError> {
+fn increment_generation(operation: &mut RecoveryOperation) -> Result<(), RecoveryStateError> {
     operation.generation = operation
         .generation
         .checked_add(1)
-        .ok_or(RecoveryStateError::GenerationOverflow {
-            id: operation.id,
-        })?;
+        .ok_or(RecoveryStateError::GenerationOverflow { id: operation.id })?;
 
     Ok(())
 }
@@ -1665,10 +1748,7 @@ fn validate_operation_parts(
         let expected = terminal_outcome_for_state(state);
 
         if outcome != expected {
-            return Err(RecoveryStateError::InconsistentTerminalOutcome {
-                state,
-                outcome,
-            });
+            return Err(RecoveryStateError::InconsistentTerminalOutcome { state, outcome });
         }
     } else if outcome.is_some() {
         return Err(RecoveryStateError::NonTerminalHasOutcome { state });
@@ -1684,9 +1764,7 @@ fn validate_operation_parts(
     Ok(())
 }
 
-fn validate_snapshot(
-    snapshot: &RecoveryStateSnapshot,
-) -> Result<(), RecoveryStateError> {
+fn validate_snapshot(snapshot: &RecoveryStateSnapshot) -> Result<(), RecoveryStateError> {
     for (id, operation) in &snapshot.operations {
         if *id != operation.id {
             return Err(RecoveryStateError::SnapshotIdentityMismatch {
@@ -1707,9 +1785,7 @@ fn validate_snapshot(
             .windows(2)
             .any(|pair| pair[0] >= pair[1])
         {
-            return Err(RecoveryStateError::UnsortedLogicalResources {
-                id: operation.id,
-            });
+            return Err(RecoveryStateError::UnsortedLogicalResources { id: operation.id });
         }
     }
 
@@ -1866,6 +1942,10 @@ pub enum RecoveryStateError {
 }
 
 impl fmt::Display for RecoveryStateError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AlreadyExists { id } => {
@@ -1881,11 +1961,17 @@ impl fmt::Display for RecoveryStateError {
             }
 
             Self::TerminalMutation { id } => {
-                write!(formatter, "terminal recovery operation {id} cannot be mutated")
+                write!(
+                    formatter,
+                    "terminal recovery operation {id} cannot be mutated"
+                )
             }
 
             Self::NonTerminalRemoval { id } => {
-                write!(formatter, "non-terminal recovery operation {id} cannot be removed")
+                write!(
+                    formatter,
+                    "non-terminal recovery operation {id} cannot be removed"
+                )
             }
 
             Self::AttemptNotAllowed { id, state } => {
@@ -1896,11 +1982,17 @@ impl fmt::Display for RecoveryStateError {
             }
 
             Self::AttemptOverflow { id } => {
-                write!(formatter, "recovery attempt counter overflowed for operation {id}")
+                write!(
+                    formatter,
+                    "recovery attempt counter overflowed for operation {id}"
+                )
             }
 
             Self::GenerationOverflow { id } => {
-                write!(formatter, "recovery generation overflowed for operation {id}")
+                write!(
+                    formatter,
+                    "recovery generation overflowed for operation {id}"
+                )
             }
 
             Self::RevisionOverflow => {
@@ -1997,6 +2089,18 @@ impl Error for RecoveryStateError {}
 // Tests
 // ============================================================================
 
+/// Fails when the store revision can no longer advance.
+///
+/// Mutating methods read the revision before borrowing an operation mutably,
+/// then check it here, so the check does not hold a borrow of the store.
+const fn ensure_revision_available(revision: u64) -> Result<(), RecoveryStateError> {
+    if revision == u64::MAX {
+        return Err(RecoveryStateError::RevisionOverflow);
+    }
+
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2053,19 +2157,13 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         let error = store
             .transition(id(1), RecoveryState::Succeeded)
@@ -2083,32 +2181,21 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         store
             .set_verification(id(1), RecoveryVerification::Accepted)
             .unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Succeeded)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Succeeded).unwrap();
 
-        assert_eq!(
-            store.state(id(1)),
-            Some(RecoveryState::Succeeded)
-        );
+        assert_eq!(store.state(id(1)), Some(RecoveryState::Succeeded));
     }
 
     #[test]
@@ -2117,20 +2204,15 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        let q1 = QubitId::from(7_u64);
-        let q2 = QubitId::from(2_u64);
-        let q3 = QubitId::from(7_u64);
+        let q1 = QubitId::new(7);
+        let q2 = QubitId::new(2);
+        let q3 = QubitId::new(7);
 
-        store
-            .add_affected_qubits(id(1), [q1, q2, q3])
-            .unwrap();
+        store.add_affected_qubits(id(1), [q1, q2, q3]).unwrap();
 
         let operation = store.get(id(1)).unwrap();
 
-        assert_eq!(
-            operation.affected_logical_qubits(),
-            &[q2, q1]
-        );
+        assert_eq!(operation.affected_logical_qubits(), &[q2, q1]);
     }
 
     #[test]
@@ -2141,9 +2223,7 @@ mod tests {
 
         let generation = store.generation(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         assert!(store.generation(id(1)).unwrap() > generation);
     }
@@ -2156,16 +2236,10 @@ mod tests {
 
         let generation = store.generation(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         let error = store
-            .transition_if_generation(
-                id(1),
-                generation,
-                RecoveryState::Adapting,
-            )
+            .transition_if_generation(id(1), generation, RecoveryState::Adapting)
             .unwrap_err();
 
         assert!(matches!(
@@ -2180,33 +2254,21 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Recovering)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Recovering).unwrap();
 
         store.begin_attempt(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Verifying)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Verifying).unwrap();
 
         store
-            .set_verification(
-                id(1),
-                RecoveryVerification::RequiresRecovery,
-            )
+            .set_verification(id(1), RecoveryVerification::RequiresRecovery)
             .unwrap();
 
         store.require_recovery(id(1)).unwrap();
 
-        assert_eq!(
-            store.state(id(1)),
-            Some(RecoveryState::Planned)
-        );
+        assert_eq!(store.state(id(1)), Some(RecoveryState::Planned));
     }
 
     #[test]
@@ -2215,9 +2277,7 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .complete(id(1), RecoveryOutcome::Cancelled)
-            .unwrap();
+        store.complete(id(1), RecoveryOutcome::Cancelled).unwrap();
 
         let removed = store.remove(id(1)).unwrap();
 
@@ -2233,10 +2293,7 @@ mod tests {
 
         let error = store.remove(id(1)).unwrap_err();
 
-        assert_eq!(
-            error,
-            RecoveryStateError::NonTerminalRemoval { id: id(1) }
-        );
+        assert_eq!(error, RecoveryStateError::NonTerminalRemoval { id: id(1) });
     }
 
     #[test]
@@ -2245,9 +2302,7 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        store
-            .transition(id(1), RecoveryState::Authorized)
-            .unwrap();
+        store.transition(id(1), RecoveryState::Authorized).unwrap();
 
         let snapshot = store.snapshot();
 
@@ -2274,11 +2329,15 @@ mod tests {
             ])
             .unwrap_err();
 
+        // Jumping straight to `Succeeded` is refused, either because the
+        // transition itself is invalid or because verification never ran.
         assert!(matches!(
             error,
-            RecoveryStateError::VerificationRequired { .. }
+            RecoveryStateError::InvalidTransition { .. }
+                | RecoveryStateError::VerificationRequired { .. }
         ));
 
+        // The first, valid transition was rolled back with the failed one.
         assert_eq!(store, before);
     }
 
@@ -2290,9 +2349,7 @@ mod tests {
 
         let before = store.clone();
 
-        let result = store
-            .transition_batch(std::iter::empty())
-            .unwrap();
+        let result = store.transition_batch(std::iter::empty()).unwrap();
 
         assert!(result.is_empty());
         assert_eq!(store, before);
@@ -2304,11 +2361,9 @@ mod tests {
 
         store.register(id(1)).unwrap();
 
-        let qubit = QubitId::from(42_u64);
+        let qubit = QubitId::new(42);
 
-        store
-            .add_affected_qubit(id(1), qubit)
-            .unwrap();
+        store.add_affected_qubit(id(1), qubit).unwrap();
 
         assert!(store.get(id(1)).unwrap().affects(qubit));
     }

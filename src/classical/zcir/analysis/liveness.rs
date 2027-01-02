@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -29,8 +28,10 @@
 //!
 //! For each block B:
 //!
+//! ```text
 //!     OUT[B] = union(IN[S]) for every successor S of B
 //!     IN[B]  = USE[B] union (OUT[B] - DEF[B])
+//! ```
 //!
 //! `USE[B]` must contain values used before their first definition in B.
 //! `DEF[B]` must contain values defined in B. An upstream operation scan
@@ -86,14 +87,10 @@ pub type LivenessResult<T> = Result<T, LivenessError>;
 #[non_exhaustive]
 pub enum LivenessError {
     /// A block was registered more than once.
-    DuplicateBlock {
-        block: BlockId,
-    },
+    DuplicateBlock { block: BlockId },
 
     /// A fact was added for a block that has not been registered.
-    UnknownBlock {
-        block: BlockId,
-    },
+    UnknownBlock { block: BlockId },
 
     /// An edge refers to a destination block that was not registered.
     UnknownSuccessor {
@@ -160,6 +157,10 @@ impl LivenessProblem {
     ///
     /// Duplicate registration is an error so an accidental CFG construction
     /// bug cannot silently replace previously collected facts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: the supplied block collection contains duplicate identities.
     pub fn add_block(&mut self, block: BlockId) -> LivenessResult<()> {
         if self.blocks.contains_key(&block) {
             return Err(LivenessError::DuplicateBlock { block });
@@ -175,11 +176,11 @@ impl LivenessProblem {
     /// If a value is defined earlier in the same block, it should not be
     /// recorded as a block-level upward-exposed use solely because it is
     /// used later in that block.
-    pub fn add_use(
-        &mut self,
-        block: BlockId,
-        value: ValueId,
-    ) -> LivenessResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
+    pub fn add_use(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&block)
@@ -192,11 +193,11 @@ impl LivenessProblem {
     /// Record a value defined in this block.
     ///
     /// A definition does not automatically imply that the value is live.
-    pub fn add_definition(
-        &mut self,
-        block: BlockId,
-        value: ValueId,
-    ) -> LivenessResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
+    pub fn add_definition(&mut self, block: BlockId, value: ValueId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&block)
@@ -213,11 +214,11 @@ impl LivenessProblem {
     /// different orders.
     ///
     /// Duplicate edges are idempotent for block-level liveness.
-    pub fn add_successor(
-        &mut self,
-        source: BlockId,
-        destination: BlockId,
-    ) -> LivenessResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `get_mut` fails.
+    pub fn add_successor(&mut self, source: BlockId, destination: BlockId) -> LivenessResult<()> {
         let facts = self
             .blocks
             .get_mut(&source)
@@ -247,21 +248,27 @@ impl LivenessProblem {
     /// a block's live-in set changes.
     ///
     /// An empty graph is valid and produces an empty analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when the computation fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn compute(&self) -> LivenessResult<LivenessAnalysis> {
-        let mut predecessors: BTreeMap<BlockId, BTreeSet<BlockId>> =
-            self.blocks
-                .keys()
-                .copied()
-                .map(|block| (block, BTreeSet::new()))
-                .collect();
+        let mut predecessors: BTreeMap<BlockId, BTreeSet<BlockId>> = self
+            .blocks
+            .keys()
+            .copied()
+            .map(|block| (block, BTreeSet::new()))
+            .collect();
 
         // Validate all CFG endpoints before solving. A malformed edge must
         // never be silently interpreted as a terminal path.
         for (&source, facts) in &self.blocks {
             for &destination in &facts.successors {
-                let Some(destination_predecessors) =
-                    predecessors.get_mut(&destination)
-                else {
+                let Some(destination_predecessors) = predecessors.get_mut(&destination) else {
                     return Err(LivenessError::UnknownSuccessor {
                         source,
                         destination,
@@ -283,11 +290,9 @@ impl LivenessProblem {
 
         // Reverse block order is a deterministic initial ordering. The
         // worklist algorithm remains correct regardless of this ordering.
-        let mut worklist: VecDeque<BlockId> =
-            self.blocks.keys().rev().copied().collect();
+        let mut worklist: VecDeque<BlockId> = self.blocks.keys().rev().copied().collect();
 
-        let mut queued: BTreeSet<BlockId> =
-            self.blocks.keys().copied().collect();
+        let mut queued: BTreeSet<BlockId> = self.blocks.keys().copied().collect();
 
         while let Some(block) = worklist.pop_front() {
             queued.remove(&block);
@@ -363,10 +368,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn live_in(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<ValueId>> {
+    pub fn live_in(&self, block: BlockId) -> Option<&BTreeSet<ValueId>> {
         self.live_in.get(&block)
     }
 
@@ -374,10 +376,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn live_out(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<ValueId>> {
+    pub fn live_out(&self, block: BlockId) -> Option<&BTreeSet<ValueId>> {
         self.live_out.get(&block)
     }
 
@@ -385,10 +384,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` if the block was not part of the analyzed problem.
     #[must_use]
-    pub fn predecessors(
-        &self,
-        block: BlockId,
-    ) -> Option<&BTreeSet<BlockId>> {
+    pub fn predecessors(&self, block: BlockId) -> Option<&BTreeSet<BlockId>> {
         self.predecessors.get(&block)
     }
 
@@ -396,11 +392,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` for an unknown block.
     #[must_use]
-    pub fn is_live_in(
-        &self,
-        block: BlockId,
-        value: ValueId,
-    ) -> Option<bool> {
+    pub fn is_live_in(&self, block: BlockId, value: ValueId) -> Option<bool> {
         self.live_in(block).map(|values| values.contains(&value))
     }
 
@@ -408,11 +400,7 @@ impl LivenessAnalysis {
     ///
     /// Returns `None` for an unknown block.
     #[must_use]
-    pub fn is_live_out(
-        &self,
-        block: BlockId,
-        value: ValueId,
-    ) -> Option<bool> {
+    pub fn is_live_out(&self, block: BlockId, value: ValueId) -> Option<bool> {
         self.live_out(block).map(|values| values.contains(&value))
     }
 
@@ -492,13 +480,11 @@ mod tests {
         problem.add_block(entry).unwrap();
         problem.add_successor(entry, missing).unwrap();
 
-        assert_eq!(
+        assert!(matches!(
             problem.compute(),
-            Err(LivenessError::UnknownSuccessor {
-                source: entry,
-                destination: missing,
-            })
-        );
+            Err(LivenessError::UnknownSuccessor { source, destination })
+                if source == entry && destination == missing
+        ));
     }
 
     #[test]
@@ -666,10 +652,7 @@ mod tests {
         let result = problem.compute().unwrap();
 
         assert!(result.is_live_out(first, input).unwrap());
-        assert_eq!(
-            result.predecessors(second),
-            Some(&BTreeSet::from([first]))
-        );
+        assert_eq!(result.predecessors(second), Some(&BTreeSet::from([first])));
     }
 
     #[test]
@@ -685,14 +668,15 @@ mod tests {
 
         let result = problem.compute().unwrap();
 
-        assert_eq!(
-            result.live_in(entry),
-            Some(&BTreeSet::from([used]))
-        );
+        assert_eq!(result.live_in(entry), Some(&BTreeSet::from([used])));
         assert_eq!(result.live_out(entry), Some(&BTreeSet::new()));
     }
 
     #[test]
+    #[allow(
+        clippy::many_single_char_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn insertion_order_does_not_change_the_solution() {
         let a = block(1);
         let b = block(2);
@@ -722,14 +706,8 @@ mod tests {
         let second_result = second.compute().unwrap();
 
         for block in [a, b, c] {
-            assert_eq!(
-                first_result.live_in(block),
-                second_result.live_in(block)
-            );
-            assert_eq!(
-                first_result.live_out(block),
-                second_result.live_out(block)
-            );
+            assert_eq!(first_result.live_in(block), second_result.live_in(block));
+            assert_eq!(first_result.live_out(block), second_result.live_out(block));
         }
     }
 }

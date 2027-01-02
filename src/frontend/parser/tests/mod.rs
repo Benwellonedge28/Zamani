@@ -130,6 +130,9 @@ pub enum Fixture {
 
     /// Portable resource and capability requirements.
     PocoReaf,
+
+    /// Root module declarations, nested modules and visibility.
+    Root,
 }
 
 impl Fixture {
@@ -144,6 +147,7 @@ impl Fixture {
         Self::Hybrid,
         Self::Hdl,
         Self::PocoReaf,
+        Self::Root,
     ];
 
     /// Return the canonical fixture filename.
@@ -156,6 +160,7 @@ impl Fixture {
             Self::Hybrid => "hybrid.zm",
             Self::Hdl => "hdl.zm",
             Self::PocoReaf => "poco-reaf.zm",
+            Self::Root => "root.zm",
         }
     }
 
@@ -208,9 +213,24 @@ pub fn assert_source_contains(source: &str, fragment: &str) {
     );
 }
 
-#[cfg(test)]
-mod tests {
-    use super::{Fixture, assert_non_empty_source, assert_source_contains};
+// Parser test suites. Each file owns one area of the parser's contract.
+mod api;
+mod compatibility;
+mod cursor;
+mod declarations;
+mod determinism;
+mod diagnostics;
+mod domains;
+mod expressions;
+mod fuzz;
+mod recovery;
+mod roundtrip;
+mod source_parser;
+mod stress;
+mod types;
+
+mod fixture_tests {
+    use super::{assert_non_empty_source, assert_source_contains, Fixture};
     use std::collections::HashSet;
     use std::path::Component;
 
@@ -221,8 +241,10 @@ mod tests {
 
     #[test]
     fn fixture_names_are_unique() {
-        let names: HashSet<&str> =
-            Fixture::ALL.iter().map(|fixture| fixture.file_name()).collect();
+        let names: HashSet<&str> = Fixture::ALL
+            .iter()
+            .map(|fixture| fixture.file_name())
+            .collect();
 
         assert_eq!(
             names.len(),
@@ -235,7 +257,9 @@ mod tests {
     fn fixture_names_use_the_expected_extension() {
         for fixture in Fixture::ALL {
             assert!(
-                fixture.file_name().ends_with(".zm"),
+                std::path::Path::new(fixture.file_name())
+                    .extension()
+                    .is_some_and(|extension| extension == "zm"),
                 "unexpected fixture extension: {}",
                 fixture.file_name()
             );
@@ -260,9 +284,9 @@ mod tests {
             );
 
             assert!(
-                !path.components().any(|component| {
-                    matches!(component, Component::ParentDir)
-                }),
+                !path
+                    .components()
+                    .any(|component| { matches!(component, Component::ParentDir) }),
                 "fixture path must not traverse to a parent directory"
             );
         }
@@ -281,15 +305,51 @@ mod tests {
 
     #[test]
     fn fragment_assertion_accepts_present_text() {
-        assert_source_contains(
-            "module root;",
-            "module",
-        );
+        assert_source_contains("module root;", "module");
     }
 
     #[test]
     #[should_panic(expected = "expected source to contain")]
     fn fragment_assertion_rejects_missing_text() {
         assert_source_contains("module root;", "quantum");
+    }
+
+    #[test]
+    fn every_fixture_is_readable_and_only_the_minimal_one_is_empty() {
+        for fixture in Fixture::ALL {
+            let source = fixture.read().unwrap_or_else(|error| {
+                panic!("{} must be readable: {error}", fixture.file_name())
+            });
+
+            if *fixture == Fixture::Minimal {
+                assert!(source.trim().is_empty(), "the minimal program is empty");
+            } else {
+                assert_non_empty_source(&source);
+            }
+        }
+    }
+
+    #[test]
+    fn every_fixture_file_is_in_the_manifest() {
+        let directory = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join(Fixture::relative_directory());
+        let listed: HashSet<&str> = Fixture::ALL
+            .iter()
+            .map(|fixture| fixture.file_name())
+            .collect();
+
+        for entry in std::fs::read_dir(&directory).expect("the fixture directory exists") {
+            let name = entry.expect("readable directory entry").file_name();
+            let name = name.to_string_lossy();
+            if std::path::Path::new(name.as_ref())
+                .extension()
+                .is_some_and(|extension| extension == "zm")
+            {
+                assert!(
+                    listed.contains(name.as_ref()),
+                    "{name} is not in Fixture::ALL"
+                );
+            }
+        }
     }
 }

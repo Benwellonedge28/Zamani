@@ -235,3 +235,7 @@ pub use error::{AlgorithmError, Result};
 /// These are shared across all algorithm implementations and therefore are
 /// safe to expose at the subsystem boundary.
 pub use types::{AlgorithmId, AlgorithmMetadata, AlgorithmVersion};
+
+/// Cross-algorithm determinism, integration and property tests.
+#[cfg(test)]
+mod tests;

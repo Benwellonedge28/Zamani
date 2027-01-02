@@ -473,7 +473,7 @@ networkRequestDeclaration
       networkRequestMarker
       identifier
       networkRequestBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -589,7 +589,7 @@ networkRequestProperty
     : networkRequestPropertyName
       COLON
       networkRequestPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -653,7 +653,7 @@ networkRequestNestedBlock
       LBRACE
       networkRequestNestedMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 

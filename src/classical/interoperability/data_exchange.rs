@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -171,6 +170,10 @@ impl DataExchangeIdentifier {
     ///
     /// The accepted character set remains open so future formats and
     /// providers do not require changes to a closed Rust enum.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DataExchangeResult<Self> {
         let value = value.into();
 
@@ -213,6 +216,10 @@ pub struct DataExchangeEndpoint {
 impl DataExchangeEndpoint {
     /// Creates an endpoint from symbolic schema, format, and encoding
     /// identifiers, with an optional schema/format version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `transpose` fails.
     pub fn new(
         schema: impl Into<String>,
         format: impl Into<String>,
@@ -223,37 +230,39 @@ impl DataExchangeEndpoint {
             schema: DataExchangeIdentifier::new(schema)?,
             format: DataExchangeIdentifier::new(format)?,
             encoding: DataExchangeIdentifier::new(encoding)?,
-            version: version
-                .map(DataExchangeIdentifier::new)
-                .transpose()?,
+            version: version.map(DataExchangeIdentifier::new).transpose()?,
         })
     }
 
     /// Returns the schema reference.
     #[must_use]
-    pub fn schema(&self) -> &DataExchangeIdentifier {
+    pub const fn schema(&self) -> &DataExchangeIdentifier {
         &self.schema
     }
 
     /// Returns the format identifier.
     #[must_use]
-    pub fn format(&self) -> &DataExchangeIdentifier {
+    pub const fn format(&self) -> &DataExchangeIdentifier {
         &self.format
     }
 
     /// Returns the encoding identifier.
     #[must_use]
-    pub fn encoding(&self) -> &DataExchangeIdentifier {
+    pub const fn encoding(&self) -> &DataExchangeIdentifier {
         &self.encoding
     }
 
     /// Returns the optional declared version.
     #[must_use]
-    pub fn version(&self) -> Option<&DataExchangeIdentifier> {
+    pub const fn version(&self) -> Option<&DataExchangeIdentifier> {
         self.version.as_ref()
     }
 
     /// Revalidates this endpoint at a trust boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn validate(&self) -> DataExchangeResult<()> {
         validate_identifier("endpoint.schema", &self.schema)?;
         validate_identifier("endpoint.format", &self.format)?;
@@ -357,6 +366,10 @@ impl DataExchangeContract {
     ///
     /// Data loss is rejected unless the caller explicitly chooses a different
     /// policy. Ordering is unspecified unless requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` fails.
     pub fn new(
         name: impl Into<String>,
         source: DataExchangeEndpoint,
@@ -379,31 +392,28 @@ impl DataExchangeContract {
 
     /// Sets the transfer intent.
     #[must_use]
-    pub fn with_transfer_mode(mut self, mode: TransferMode) -> Self {
+    pub const fn with_transfer_mode(mut self, mode: TransferMode) -> Self {
         self.transfer_mode = mode;
         self
     }
 
     /// Sets the ordering requirement.
     #[must_use]
-    pub fn with_ordering(mut self, ordering: OrderingGuarantee) -> Self {
+    pub const fn with_ordering(mut self, ordering: OrderingGuarantee) -> Self {
         self.ordering = ordering;
         self
     }
 
     /// Sets the conversion/data-loss policy.
     #[must_use]
-    pub fn with_data_loss_policy(mut self, policy: DataLossPolicy) -> Self {
+    pub const fn with_data_loss_policy(mut self, policy: DataLossPolicy) -> Self {
         self.data_loss_policy = policy;
         self
     }
 
     /// Sets the integrity requirement.
     #[must_use]
-    pub fn with_integrity(
-        mut self,
-        integrity: IntegrityRequirement,
-    ) -> Self {
+    pub fn with_integrity(mut self, integrity: IntegrityRequirement) -> Self {
         self.integrity = integrity;
         self
     }
@@ -414,6 +424,10 @@ impl DataExchangeContract {
     /// metadata, not executable instructions. Duplicate keys intentionally
     /// replace the previous value so the resulting contract has one
     /// unambiguous value for each key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the value is rejected.
     pub fn with_extension(
         mut self,
         key: impl Into<String>,
@@ -440,6 +454,10 @@ impl DataExchangeContract {
     /// boundary. This method validates structure only; compatibility with
     /// actual schemas, formats, versions, and target capabilities must be
     /// checked by the owning semantic/compiler/runtime subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> DataExchangeResult<()> {
         validate_identifier("contract.name", &self.name)?;
         self.source.validate()?;
@@ -470,19 +488,19 @@ impl DataExchangeContract {
 
     /// Returns the contract name.
     #[must_use]
-    pub fn name(&self) -> &DataExchangeIdentifier {
+    pub const fn name(&self) -> &DataExchangeIdentifier {
         &self.name
     }
 
     /// Returns the source endpoint.
     #[must_use]
-    pub fn source(&self) -> &DataExchangeEndpoint {
+    pub const fn source(&self) -> &DataExchangeEndpoint {
         &self.source
     }
 
     /// Returns the destination endpoint.
     #[must_use]
-    pub fn destination(&self) -> &DataExchangeEndpoint {
+    pub const fn destination(&self) -> &DataExchangeEndpoint {
         &self.destination
     }
 
@@ -506,13 +524,13 @@ impl DataExchangeContract {
 
     /// Returns the integrity requirement.
     #[must_use]
-    pub fn integrity(&self) -> &IntegrityRequirement {
+    pub const fn integrity(&self) -> &IntegrityRequirement {
         &self.integrity
     }
 
     /// Returns extension metadata in deterministic key order.
     #[must_use]
-    pub fn extensions(&self) -> &BTreeMap<DataExchangeIdentifier, String> {
+    pub const fn extensions(&self) -> &BTreeMap<DataExchangeIdentifier, String> {
         &self.extensions
     }
 
@@ -526,6 +544,10 @@ impl DataExchangeContract {
     }
 
     /// Converts local validation failure into the repository-wide error type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalError`] when validation finds a violated invariant.
     pub fn validate_classical(&self) -> Result<(), ClassicalError> {
         self.validate()
             .map_err(DataExchangeError::into_classical_error)
@@ -536,9 +558,7 @@ fn validate_identifier(
     subject: &str,
     identifier: &DataExchangeIdentifier,
 ) -> DataExchangeResult<()> {
-    if identifier.as_str().trim().is_empty()
-        || identifier.as_str().contains('\0')
-    {
+    if identifier.as_str().trim().is_empty() || identifier.as_str().contains('\0') {
         return Err(DataExchangeError::new(
             DataExchangeErrorKind::InvalidIdentifier,
             subject,
@@ -553,18 +573,9 @@ fn validate_identifier(
 mod tests {
     use super::*;
 
-    fn endpoint(
-        schema: &str,
-        format: &str,
-        encoding: &str,
-    ) -> DataExchangeEndpoint {
-        DataExchangeEndpoint::new(
-            schema,
-            format,
-            encoding,
-            None,
-        )
-        .expect("test endpoint should be valid")
+    fn endpoint(schema: &str, format: &str, encoding: &str) -> DataExchangeEndpoint {
+        DataExchangeEndpoint::new(schema, format, encoding, None)
+            .expect("test endpoint should be valid")
     }
 
     fn contract() -> DataExchangeContract {
@@ -578,13 +589,10 @@ mod tests {
 
     #[test]
     fn rejects_empty_identifiers() {
-        let error = DataExchangeIdentifier::new("  ")
-            .expect_err("blank identifier must be rejected");
+        let error =
+            DataExchangeIdentifier::new("  ").expect_err("blank identifier must be rejected");
 
-        assert_eq!(
-            error.kind(),
-            DataExchangeErrorKind::InvalidIdentifier
-        );
+        assert_eq!(error.kind(), DataExchangeErrorKind::InvalidIdentifier);
     }
 
     #[test]
@@ -597,18 +605,12 @@ mod tests {
         let value = contract();
 
         assert_eq!(value.destination().format().as_str(), "future.format");
-        assert_eq!(
-            value.destination().encoding().as_str(),
-            "future.encoding"
-        );
+        assert_eq!(value.destination().encoding().as_str(), "future.encoding");
     }
 
     #[test]
     fn defaults_to_rejecting_data_loss() {
-        assert_eq!(
-            contract().data_loss_policy(),
-            DataLossPolicy::RejectLoss
-        );
+        assert_eq!(contract().data_loss_policy(), DataLossPolicy::RejectLoss);
     }
 
     #[test]
@@ -618,10 +620,7 @@ mod tests {
             .with_ordering(OrderingGuarantee::PreserveSourceOrder);
 
         assert_eq!(value.transfer_mode(), TransferMode::Streaming);
-        assert_eq!(
-            value.ordering(),
-            OrderingGuarantee::PreserveSourceOrder
-        );
+        assert_eq!(value.ordering(), OrderingGuarantee::PreserveSourceOrder);
     }
 
     #[test]
@@ -650,8 +649,7 @@ mod tests {
         let algorithm = DataExchangeIdentifier::new("future.digest")
             .expect("algorithm identifier should be valid");
 
-        let value = contract()
-            .with_integrity(IntegrityRequirement::Digest(algorithm));
+        let value = contract().with_integrity(IntegrityRequirement::Digest(algorithm));
 
         assert!(value.validate().is_ok());
     }

@@ -207,7 +207,9 @@
 //!
 //! Canonical resilience serialization belongs under:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! A future serialization implementation may encode these structures through
 //! an explicitly versioned schema.
@@ -264,8 +266,7 @@ use std::sync::Arc;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 /// Stable semantic schema identifier for resilience telemetry events.
-pub const TELEMETRY_EVENT_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.event";
+pub const TELEMETRY_EVENT_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.event";
 
 /// Current semantic schema version.
 ///
@@ -422,6 +423,10 @@ pub struct EventId(Arc<str>);
 
 impl EventId {
     /// Creates an event identifier from an explicit producer value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventIdError`] in these cases: the supplied identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, EventIdError> {
         let value = value.into();
 
@@ -470,6 +475,10 @@ pub struct SourceId(Arc<str>);
 
 impl SourceId {
     /// Creates a source identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SourceIdError`] in these cases: the supplied identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, SourceIdError> {
         let value = value.into();
 
@@ -529,6 +538,10 @@ impl EventTimestamp {
     pub const NANOS_PER_SECOND: u32 = 1_000_000_000;
 
     /// Creates an explicit timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimestampError`] in these cases: nanosecond component was outside the canonical range.
     pub const fn new(unix_seconds: i64, nanos: u32) -> Result<Self, TimestampError> {
         if nanos >= Self::NANOS_PER_SECOND {
             return Err(TimestampError::InvalidNanoseconds);
@@ -564,12 +577,7 @@ impl EventTimestamp {
 
 impl fmt::Display for EventTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.unix_seconds,
-            self.nanos
-        )
+        write!(formatter, "{}.{:09}", self.unix_seconds, self.nanos)
     }
 }
 
@@ -621,6 +629,10 @@ pub struct CorrelationId(Arc<str>);
 
 impl CorrelationId {
     /// Creates a correlation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CorrelationIdError`] in these cases: the supplied identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, CorrelationIdError> {
         let value = value.into();
 
@@ -667,6 +679,10 @@ pub struct TraceId(Arc<str>);
 
 impl TraceId {
     /// Creates a trace identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TraceIdError`] in these cases: the supplied identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, TraceIdError> {
         let value = value.into();
 
@@ -882,21 +898,15 @@ impl ResourceScope {
     /// Qubit collections are sorted and deduplicated so deterministic
     /// comparisons do not depend on producer iteration order.
     #[must_use]
-    pub fn new<L, P, R>(
-        logical_qubits: L,
-        physical_qubits: P,
-        resources: R,
-    ) -> Self
+    pub fn new<L, P, R>(logical_qubits: L, physical_qubits: P, resources: R) -> Self
     where
         L: IntoIterator<Item = QubitId>,
         P: IntoIterator<Item = PhysicalQubitId>,
         R: IntoIterator<Item = ResourceReference>,
     {
         let mut logical: Vec<QubitId> = logical_qubits.into_iter().collect();
-        let mut physical: Vec<PhysicalQubitId> =
-            physical_qubits.into_iter().collect();
-        let mut resources: Vec<ResourceReference> =
-            resources.into_iter().collect();
+        let mut physical: Vec<PhysicalQubitId> = physical_qubits.into_iter().collect();
+        let mut resources: Vec<ResourceReference> = resources.into_iter().collect();
 
         logical.sort_unstable();
         logical.dedup();
@@ -961,6 +971,10 @@ pub struct ResourceReference {
 
 impl ResourceReference {
     /// Creates a generic resource reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceReferenceError`] in these cases: resource kind was empty; resource ID was empty.
     pub fn new(
         kind: impl Into<Arc<str>>,
         id: impl Into<Arc<str>>,
@@ -1014,7 +1028,7 @@ impl fmt::Display for ResourceReferenceError {
 impl std::error::Error for ResourceReferenceError {}
 
 /// Event payload describing execution state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ExecutionEvent {
     /// Execution was submitted.
     Submitted,
@@ -1045,7 +1059,7 @@ pub enum ExecutionEvent {
 }
 
 /// Event payload describing backend/device state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BackendStateEvent {
     /// Backend became available.
     Available,
@@ -1067,7 +1081,7 @@ pub enum BackendStateEvent {
 }
 
 /// Event payload describing resource state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourceStateEvent {
     /// Resource is usable.
     Available,
@@ -1092,7 +1106,7 @@ pub enum ResourceStateEvent {
 }
 
 /// Event payload describing calibration state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CalibrationEvent {
     /// Calibration started.
     Started,
@@ -1111,7 +1125,7 @@ pub enum CalibrationEvent {
 }
 
 /// Event payload describing capability observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityEvent {
     /// Capabilities were discovered.
     Discovered,
@@ -1151,7 +1165,7 @@ pub enum NoiseEvent {
 }
 
 /// Event payload for QEC observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QecEvent {
     /// Syndrome information was observed.
     SyndromeObserved,
@@ -1170,7 +1184,7 @@ pub enum QecEvent {
 }
 
 /// Event payload for measurement/readout observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MeasurementEvent {
     /// Measurement operation began.
     Started,
@@ -1186,7 +1200,7 @@ pub enum MeasurementEvent {
 }
 
 /// Event payload for timing observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TimingEvent {
     /// Operation or execution exceeded an expected timing budget.
     DeadlineExceeded,
@@ -1205,7 +1219,7 @@ pub enum TimingEvent {
 }
 
 /// Event payload for compiler observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompilationEvent {
     /// Compilation started.
     Started,
@@ -1221,7 +1235,7 @@ pub enum CompilationEvent {
 }
 
 /// Event payload for routing observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RoutingEvent {
     /// Routing started.
     Started,
@@ -1237,7 +1251,7 @@ pub enum RoutingEvent {
 }
 
 /// Event payload for scheduling observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SchedulingEvent {
     /// Scheduling started.
     Started,
@@ -1253,7 +1267,7 @@ pub enum SchedulingEvent {
 }
 
 /// Event payload for optimization observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OptimizationEvent {
     /// Optimization started.
     Started,
@@ -1269,7 +1283,7 @@ pub enum OptimizationEvent {
 }
 
 /// Event payload for resilience detection.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DetectionEvent {
     /// A detector observed a candidate anomaly.
     Anomaly,
@@ -1294,7 +1308,7 @@ pub enum DetectionEvent {
 }
 
 /// Event payload for diagnosis.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DiagnosisEvent {
     /// Diagnosis started.
     Started,
@@ -1310,7 +1324,7 @@ pub enum DiagnosisEvent {
 }
 
 /// Event payload for adaptation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdaptationEvent {
     /// Logical/physical remapping occurred.
     Remapped,
@@ -1335,7 +1349,7 @@ pub enum AdaptationEvent {
 }
 
 /// Event payload for recovery.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RecoveryEvent {
     /// Recovery was planned.
     Planned,
@@ -1363,7 +1377,7 @@ pub enum RecoveryEvent {
 }
 
 /// Event payload for verification.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VerificationEvent {
     /// Verification started.
     Started,
@@ -1385,7 +1399,7 @@ pub enum VerificationEvent {
 }
 
 /// Event payload for mitigation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MitigationEvent {
     /// Mitigation was selected.
     Selected,
@@ -1404,7 +1418,7 @@ pub enum MitigationEvent {
 }
 
 /// Event payload for health observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum HealthEvent {
     /// Health became healthy.
     Healthy,
@@ -1426,7 +1440,7 @@ pub enum HealthEvent {
 }
 
 /// Event payload for benchmarking.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum BenchmarkEvent {
     /// Benchmark started.
     Started,
@@ -1442,7 +1456,7 @@ pub enum BenchmarkEvent {
 }
 
 /// Event payload for security observations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SecurityEvent {
     /// Authentication succeeded.
     AuthenticationSucceeded,
@@ -1464,7 +1478,7 @@ pub enum SecurityEvent {
 }
 
 /// Event payload for generic metadata.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetadataEvent {
     /// Metadata entries.
     entries: Arc<[MetadataEntry]>,
@@ -1504,6 +1518,10 @@ pub struct MetadataEntry {
 
 impl MetadataEntry {
     /// Creates a metadata entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataEntryError`] in these cases: metadata key is empty.
     pub fn new(
         key: impl Into<Arc<str>>,
         value: impl Into<Arc<str>>,
@@ -1668,6 +1686,39 @@ impl EventPayload {
     }
 }
 
+/// A broken structural invariant of a [`TelemetryEvent`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventValidationError {
+    /// The schema identifier is not the telemetry event schema.
+    UnknownSchema,
+
+    /// The schema version is not the one this build reads.
+    UnsupportedSchemaVersion {
+        /// The version carried by the event.
+        version: u32,
+    },
+
+    /// The event names itself as its causal parent.
+    SelfParent,
+}
+
+impl fmt::Display for EventValidationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnknownSchema => formatter.write_str("telemetry event has an unknown schema"),
+            Self::UnsupportedSchemaVersion { version } => {
+                write!(
+                    formatter,
+                    "telemetry event schema version {version} is not supported"
+                )
+            }
+            Self::SelfParent => formatter.write_str("telemetry event names itself as its parent"),
+        }
+    }
+}
+
+impl std::error::Error for EventValidationError {}
+
 /// Immutable resilience telemetry event.
 ///
 /// The event contains all information required to transport an observation
@@ -1733,6 +1784,11 @@ impl TelemetryEvent {
     /// All identity and temporal information must be explicitly supplied.
     ///
     /// No hidden global state is consulted.
+    #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         id: EventId,
         timestamp: EventTimestamp,
@@ -1789,6 +1845,33 @@ impl TelemetryEvent {
         self
     }
 
+    /// Checks the event's structural invariants.
+    ///
+    /// Constructors already validate each identifier; this re-checks what a
+    /// future deserializer or alternate construction path could break: the
+    /// schema identity and the causal link.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventValidationError`] naming the broken invariant.
+    pub fn validate(&self) -> Result<(), EventValidationError> {
+        if self.schema_id.as_ref() != TELEMETRY_EVENT_SCHEMA_ID {
+            return Err(EventValidationError::UnknownSchema);
+        }
+
+        if self.schema_version != TELEMETRY_EVENT_SCHEMA_VERSION {
+            return Err(EventValidationError::UnsupportedSchemaVersion {
+                version: self.schema_version,
+            });
+        }
+
+        if self.parent_event_id.as_ref() == Some(&self.id) {
+            return Err(EventValidationError::SelfParent);
+        }
+
+        Ok(())
+    }
+
     /// Returns the schema identifier.
     #[must_use]
     pub fn schema_id(&self) -> &str {
@@ -1803,7 +1886,7 @@ impl TelemetryEvent {
 
     /// Returns the event ID.
     #[must_use]
-    pub fn id(&self) -> &EventId {
+    pub const fn id(&self) -> &EventId {
         &self.id
     }
 
@@ -1827,7 +1910,7 @@ impl TelemetryEvent {
 
     /// Returns the source ID.
     #[must_use]
-    pub fn source_id(&self) -> &SourceId {
+    pub const fn source_id(&self) -> &SourceId {
         &self.source_id
     }
 
@@ -1839,25 +1922,25 @@ impl TelemetryEvent {
 
     /// Returns the optional trace ID.
     #[must_use]
-    pub fn trace_id(&self) -> Option<&TraceId> {
+    pub const fn trace_id(&self) -> Option<&TraceId> {
         self.trace_id.as_ref()
     }
 
     /// Returns the optional correlation ID.
     #[must_use]
-    pub fn correlation_id(&self) -> Option<&CorrelationId> {
+    pub const fn correlation_id(&self) -> Option<&CorrelationId> {
         self.correlation_id.as_ref()
     }
 
     /// Returns the optional causal parent.
     #[must_use]
-    pub fn parent_event_id(&self) -> Option<&EventId> {
+    pub const fn parent_event_id(&self) -> Option<&EventId> {
         self.parent_event_id.as_ref()
     }
 
     /// Returns the event resource scope.
     #[must_use]
-    pub fn resources(&self) -> &ResourceScope {
+    pub const fn resources(&self) -> &ResourceScope {
         &self.resources
     }
 
@@ -1869,13 +1952,13 @@ impl TelemetryEvent {
 
     /// Returns event payload.
     #[must_use]
-    pub fn payload(&self) -> &EventPayload {
+    pub const fn payload(&self) -> &EventPayload {
         &self.payload
     }
 
     /// Returns event kind.
     #[must_use]
-    pub fn kind(&self) -> EventKind {
+    pub const fn kind(&self) -> EventKind {
         self.payload.kind()
     }
 
@@ -2037,7 +2120,7 @@ impl EventOrderingKey {
 
     /// Returns source.
     #[must_use]
-    pub fn source_id(&self) -> &SourceId {
+    pub const fn source_id(&self) -> &SourceId {
         &self.source_id
     }
 
@@ -2049,7 +2132,7 @@ impl EventOrderingKey {
 
     /// Returns event ID.
     #[must_use]
-    pub fn event_id(&self) -> &EventId {
+    pub const fn event_id(&self) -> &EventId {
         &self.event_id
     }
 }
@@ -2067,8 +2150,7 @@ mod tests {
     }
 
     fn timestamp(seconds: i64, nanos: u32) -> EventTimestamp {
-        EventTimestamp::new(seconds, nanos)
-            .expect("test timestamp must be valid")
+        EventTimestamp::new(seconds, nanos).expect("test timestamp must be valid")
     }
 
     #[test]
@@ -2081,39 +2163,24 @@ mod tests {
 
     #[test]
     fn event_id_rejects_empty_values() {
-        assert_eq!(
-            EventId::new(""),
-            Err(EventIdError::Empty)
-        );
+        assert_eq!(EventId::new(""), Err(EventIdError::Empty));
 
-        assert_eq!(
-            EventId::new("   "),
-            Err(EventIdError::Empty)
-        );
+        assert_eq!(EventId::new("   "), Err(EventIdError::Empty));
     }
 
     #[test]
     fn source_id_rejects_empty_values() {
-        assert_eq!(
-            SourceId::new(""),
-            Err(SourceIdError::Empty)
-        );
+        assert_eq!(SourceId::new(""), Err(SourceIdError::Empty));
     }
 
     #[test]
     fn correlation_id_rejects_empty_values() {
-        assert_eq!(
-            CorrelationId::new(""),
-            Err(CorrelationIdError::Empty)
-        );
+        assert_eq!(CorrelationId::new(""), Err(CorrelationIdError::Empty));
     }
 
     #[test]
     fn trace_id_rejects_empty_values() {
-        assert_eq!(
-            TraceId::new(""),
-            Err(TraceIdError::Empty)
-        );
+        assert_eq!(TraceId::new(""), Err(TraceIdError::Empty));
     }
 
     #[test]
@@ -2134,18 +2201,12 @@ mod tests {
 
         assert_eq!(
             scope.logical_qubits(),
-            &[
-                QubitId::from(1usize),
-                QubitId::from(4usize)
-            ]
+            &[QubitId::from(1usize), QubitId::from(4usize)]
         );
 
         assert_eq!(
             scope.physical_qubits(),
-            &[
-                PhysicalQubitId::from(2usize),
-                PhysicalQubitId::from(8usize)
-            ]
+            &[PhysicalQubitId::from(2usize), PhysicalQubitId::from(8usize)]
         );
     }
 
@@ -2183,15 +2244,9 @@ mod tests {
             EventPayload::Execution(ExecutionEvent::Started),
         );
 
-        assert_eq!(
-            event.schema_id(),
-            TELEMETRY_EVENT_SCHEMA_ID
-        );
+        assert_eq!(event.schema_id(), TELEMETRY_EVENT_SCHEMA_ID);
 
-        assert_eq!(
-            event.schema_version(),
-            TELEMETRY_EVENT_SCHEMA_VERSION
-        );
+        assert_eq!(event.schema_version(), TELEMETRY_EVENT_SCHEMA_VERSION);
 
         assert_eq!(event.kind(), EventKind::Execution);
         assert_eq!(event.severity(), EventSeverity::Warning);
@@ -2213,10 +2268,7 @@ mod tests {
         .severity(EventSeverity::Error)
         .sequence(EventSequence::new(17))
         .trace_id(TraceId::new("trace-1").expect("valid trace"))
-        .correlation_id(
-            CorrelationId::new("incident-1")
-                .expect("valid correlation"),
-        )
+        .correlation_id(CorrelationId::new("incident-1").expect("valid correlation"))
         .parent_event_id(event_id("event-1"))
         .resources(ResourceScope::new(
             [QubitId::from(3usize)],
@@ -2226,10 +2278,7 @@ mod tests {
         .build();
 
         assert_eq!(event.sequence(), Some(EventSequence::new(17)));
-        assert_eq!(
-            event.trace_id().map(TraceId::as_str),
-            Some("trace-1")
-        );
+        assert_eq!(event.trace_id().map(TraceId::as_str), Some("trace-1"));
         assert_eq!(
             event.correlation_id().map(CorrelationId::as_str),
             Some("incident-1")
@@ -2279,10 +2328,7 @@ mod tests {
             "zamani.quantum.resilience.telemetry.event"
         );
 
-        assert_eq!(
-            TELEMETRY_EVENT_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(TELEMETRY_EVENT_SCHEMA_VERSION, 1);
     }
 
     #[test]

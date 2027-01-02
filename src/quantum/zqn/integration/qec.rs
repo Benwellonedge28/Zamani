@@ -468,34 +468,28 @@ pub enum ExecutionContract {
 
 impl ExecutionContract {
     /// Validates the numerical parameters of the contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid.
     pub fn validate(self) -> QecIntegrationResult<()> {
         match self {
             Self::Exact => Ok(()),
 
             Self::Approximate { tolerance } => {
-                validate_finite_non_negative(
-                    tolerance,
-                    "approximation tolerance",
-                )
+                validate_finite_non_negative(tolerance, "approximation tolerance")
             }
 
             Self::Bounded { error_bound } => {
-                validate_finite_non_negative(
-                    error_bound,
-                    "error bound",
-                )
+                validate_finite_non_negative(error_bound, "error bound")
             }
 
             Self::Statistical { confidence } => {
-                if !confidence.is_finite()
-                    || !(0.0..=1.0).contains(&confidence)
-                {
-                    return Err(
-                        QecIntegrationError::InvalidNumericalValue {
-                            field: "confidence",
-                            value: confidence,
-                        },
-                    );
+                if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
+                    return Err(QecIntegrationError::InvalidNumericalValue {
+                        field: "confidence",
+                        value: confidence,
+                    });
                 }
 
                 Ok(())
@@ -504,17 +498,9 @@ impl ExecutionContract {
     }
 }
 
-fn validate_finite_non_negative(
-    value: f64,
-    field: &'static str,
-) -> QecIntegrationResult<()> {
+fn validate_finite_non_negative(value: f64, field: &'static str) -> QecIntegrationResult<()> {
     if !value.is_finite() || value < 0.0 {
-        return Err(
-            QecIntegrationError::InvalidNumericalValue {
-                field,
-                value,
-            },
-        );
+        return Err(QecIntegrationError::InvalidNumericalValue { field, value });
     }
 
     Ok(())
@@ -531,7 +517,7 @@ fn validate_finite_non_negative(
 /// No field is a semantic limit on quantum-system size.
 ///
 /// They are only execution-safety policies.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct QecIntegrationLimits {
     /// Maximum number of events a materializing consumer may retain.
     pub max_events: Option<u128>,
@@ -544,17 +530,6 @@ pub struct QecIntegrationLimits {
 
     /// Maximum processing steps permitted by the integration consumer.
     pub max_work: Option<u128>,
-}
-
-impl Default for QecIntegrationLimits {
-    fn default() -> Self {
-        Self {
-            max_events: None,
-            max_bytes: None,
-            max_correlated_resources: None,
-            max_work: None,
-        }
-    }
 }
 
 impl QecIntegrationLimits {
@@ -576,19 +551,18 @@ impl QecIntegrationLimits {
     }
 
     /// Checks an event-count request.
-    pub fn check_events(
-        &self,
-        requested: u128,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_events(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_events {
             if requested > maximum {
-                return Err(
-                    QecIntegrationError::ResourceLimitExceeded {
-                        resource: ResourceKind::Events,
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(QecIntegrationError::ResourceLimitExceeded {
+                    resource: ResourceKind::Events,
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -596,19 +570,18 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a byte-count request.
-    pub fn check_bytes(
-        &self,
-        requested: u128,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_bytes(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_bytes {
             if requested > maximum {
-                return Err(
-                    QecIntegrationError::ResourceLimitExceeded {
-                        resource: ResourceKind::Bytes,
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(QecIntegrationError::ResourceLimitExceeded {
+                    resource: ResourceKind::Bytes,
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -616,19 +589,18 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a correlation-domain size.
-    pub fn check_correlated_resources(
-        &self,
-        requested: u128,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_correlated_resources(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_correlated_resources {
             if requested > maximum {
-                return Err(
-                    QecIntegrationError::ResourceLimitExceeded {
-                        resource: ResourceKind::CorrelatedResources,
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(QecIntegrationError::ResourceLimitExceeded {
+                    resource: ResourceKind::CorrelatedResources,
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -636,19 +608,18 @@ impl QecIntegrationLimits {
     }
 
     /// Checks a work estimate.
-    pub fn check_work(
-        &self,
-        requested: u128,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A resource policy was exceeded.
+    pub const fn check_work(&self, requested: u128) -> QecIntegrationResult<()> {
         if let Some(maximum) = self.max_work {
             if requested > maximum {
-                return Err(
-                    QecIntegrationError::ResourceLimitExceeded {
-                        resource: ResourceKind::Work,
-                        requested,
-                        maximum,
-                    },
-                );
+                return Err(QecIntegrationError::ResourceLimitExceeded {
+                    resource: ResourceKind::Work,
+                    requested,
+                    maximum,
+                });
             }
         }
 
@@ -773,14 +744,13 @@ impl QecExecutionContext {
     /// The value is intended to provide a stable identity for deterministic
     /// partitioning, ordering, or caller-owned seed derivation.
     #[must_use]
-    pub fn event_key(
-        self,
-        operation_id: Option<OperationId>,
-        event_ordinal: u128,
-    ) -> u64 {
-        let operation = operation_id
-            .map(|id| id.value())
-            .unwrap_or(0);
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn event_key(self, operation_id: Option<OperationId>, event_ordinal: u128) -> u64 {
+        let operation =
+            operation_id.map_or(0, crate::quantum::ir::core::identity::OperationId::value);
 
         let mut value = self.master_seed;
 
@@ -802,7 +772,7 @@ impl QecExecutionContext {
 ///
 /// This is not intended as cryptography and must not be used as a security
 /// primitive.
-fn mix_u64(left: u64, right: u64) -> u64 {
+const fn mix_u64(left: u64, right: u64) -> u64 {
     let mut x = left ^ right.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     x ^= x >> 30;
@@ -863,25 +833,22 @@ impl QecFaultLocation {
     /// Creates a canonical composite location.
     ///
     /// Empty composites are rejected.
-    pub fn composite(
-        locations: impl IntoIterator<Item = Self>,
-    ) -> QecIntegrationResult<Self> {
-        let mut locations: Vec<Self> =
-            locations.into_iter().collect();
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A composite fault location was empty; A composite fault contained the same location more than once.
+    pub fn composite(locations: impl IntoIterator<Item = Self>) -> QecIntegrationResult<Self> {
+        let mut locations: Vec<Self> = locations.into_iter().collect();
 
         if locations.is_empty() {
-            return Err(
-                QecIntegrationError::EmptyCompositeLocation,
-            );
+            return Err(QecIntegrationError::EmptyCompositeLocation);
         }
 
         locations.sort();
 
         for pair in locations.windows(2) {
             if pair[0] == pair[1] {
-                return Err(
-                    QecIntegrationError::DuplicateFaultLocation,
-                );
+                return Err(QecIntegrationError::DuplicateFaultLocation);
             }
         }
 
@@ -897,9 +864,7 @@ impl QecFaultLocation {
             Self::Composite(locations) => locations
                 .iter()
                 .map(Self::cardinality)
-                .fold(0_u128, |total, value| {
-                    total.saturating_add(value)
-                }),
+                .fold(0_u128, u128::saturating_add),
 
             _ => 1,
         }
@@ -907,23 +872,16 @@ impl QecFaultLocation {
 
     /// Returns whether the location is associated with a physical qubit.
     #[must_use]
-    pub fn contains_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn contains_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         match self {
-            Self::PhysicalQubit(candidate) => *candidate == qubit,
-
-            Self::OperationPhysicalQubit {
-                qubit: candidate,
-                ..
+            Self::PhysicalQubit(candidate)
+            | Self::OperationPhysicalQubit {
+                qubit: candidate, ..
             } => *candidate == qubit,
 
             Self::Composite(locations) => locations
                 .iter()
-                .any(|location| {
-                    location.contains_physical_qubit(qubit)
-                }),
+                .any(|location| location.contains_physical_qubit(qubit)),
 
             _ => false,
         }
@@ -931,23 +889,16 @@ impl QecFaultLocation {
 
     /// Returns whether the location is associated with a logical qubit.
     #[must_use]
-    pub fn contains_logical_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn contains_logical_qubit(&self, qubit: QubitId) -> bool {
         match self {
-            Self::LogicalQubit(candidate) => *candidate == qubit,
-
-            Self::OperationLogicalQubit {
-                qubit: candidate,
-                ..
+            Self::LogicalQubit(candidate)
+            | Self::OperationLogicalQubit {
+                qubit: candidate, ..
             } => *candidate == qubit,
 
             Self::Composite(locations) => locations
                 .iter()
-                .any(|location| {
-                    location.contains_logical_qubit(qubit)
-                }),
+                .any(|location| location.contains_logical_qubit(qubit)),
 
             _ => false,
         }
@@ -1045,6 +996,14 @@ pub struct QecFaultEvent {
 
 impl QecFaultEvent {
     /// Creates a fault event.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid; or when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn new(
         event_id: u128,
         operation_id: Option<OperationId>,
@@ -1059,12 +1018,10 @@ impl QecFaultEvent {
 
         if let Some(weight) = weight {
             if !weight.is_finite() || weight < 0.0 {
-                return Err(
-                    QecIntegrationError::InvalidNumericalValue {
-                        field: "fault weight",
-                        value: weight,
-                    },
-                );
+                return Err(QecIntegrationError::InvalidNumericalValue {
+                    field: "fault weight",
+                    value: weight,
+                });
             }
         }
 
@@ -1092,15 +1049,13 @@ impl QecFaultEvent {
 
     /// Returns the associated operation identity.
     #[must_use]
-    pub const fn operation_id(
-        &self,
-    ) -> Option<OperationId> {
+    pub const fn operation_id(&self) -> Option<OperationId> {
         self.operation_id
     }
 
     /// Returns the fault location.
     #[must_use]
-    pub fn location(&self) -> &QecFaultLocation {
+    pub const fn location(&self) -> &QecFaultLocation {
         &self.location
     }
 
@@ -1112,9 +1067,7 @@ impl QecFaultEvent {
 
     /// Returns the associated time interval.
     #[must_use]
-    pub const fn interval(
-        &self,
-    ) -> Option<TimeInterval> {
+    pub const fn interval(&self) -> Option<TimeInterval> {
         self.interval
     }
 
@@ -1126,9 +1079,7 @@ impl QecFaultEvent {
 
     /// Returns the execution contract.
     #[must_use]
-    pub const fn contract(
-        &self,
-    ) -> ExecutionContract {
+    pub const fn contract(&self) -> ExecutionContract {
         self.contract
     }
 
@@ -1139,24 +1090,24 @@ impl QecFaultEvent {
     }
 
     /// Validates event invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A numerical input was invalid; A composite fault location was empty; or when `validate` fails.
     pub fn validate(&self) -> QecIntegrationResult<()> {
         self.contract.validate()?;
 
         if let Some(weight) = self.weight {
             if !weight.is_finite() || weight < 0.0 {
-                return Err(
-                    QecIntegrationError::InvalidNumericalValue {
-                        field: "fault weight",
-                        value: weight,
-                    },
-                );
+                return Err(QecIntegrationError::InvalidNumericalValue {
+                    field: "fault weight",
+                    value: weight,
+                });
             }
         }
 
         if self.location.cardinality() == 0 {
-            return Err(
-                QecIntegrationError::EmptyCompositeLocation,
-            );
+            return Err(QecIntegrationError::EmptyCompositeLocation);
         }
 
         Ok(())
@@ -1166,16 +1117,14 @@ impl QecFaultEvent {
     ///
     /// This ordering is semantic and independent of insertion order.
     #[must_use]
-    pub fn ordering_key(
-        &self,
-    ) -> FaultOrderingKey {
+    pub fn ordering_key(&self) -> FaultOrderingKey {
         FaultOrderingKey {
-            start: self.interval.map(|interval| {
-                interval.start()
-            }),
-            end: self.interval.map(|interval| {
-                interval.end()
-            }),
+            start: self
+                .interval
+                .map(crate::quantum::ir::timing::interval::TimeInterval::start),
+            end: self
+                .interval
+                .map(crate::quantum::ir::timing::interval::TimeInterval::end),
             operation_id: self.operation_id,
             event_id: self.event_id,
             ordinal: self.ordinal,
@@ -1207,20 +1156,14 @@ impl Ord for FaultOrderingKey {
         self.start
             .cmp(&other.start)
             .then_with(|| self.end.cmp(&other.end))
-            .then_with(|| {
-                self.operation_id
-                    .cmp(&other.operation_id)
-            })
+            .then_with(|| self.operation_id.cmp(&other.operation_id))
             .then_with(|| self.event_id.cmp(&other.event_id))
             .then_with(|| self.ordinal.cmp(&other.ordinal))
     }
 }
 
 impl PartialOrd for FaultOrderingKey {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<std::cmp::Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -1239,9 +1182,11 @@ pub trait QecFaultSource {
     /// Returns the next fault event.
     ///
     /// `None` means the source is exhausted.
-    fn next_fault(
-        &mut self,
-    ) -> QecIntegrationResult<Option<QecFaultEvent>>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the input violates this function's preconditions.
+    fn next_fault(&mut self) -> QecIntegrationResult<Option<QecFaultEvent>>;
 }
 
 // =============================================================================
@@ -1254,15 +1199,18 @@ pub trait QecFaultSource {
 /// about their internal decoder, code, syndrome or correction structures.
 pub trait QecFaultSink {
     /// Accepts one validated fault event.
-    fn accept_fault(
-        &mut self,
-        event: QecFaultEvent,
-    ) -> QecIntegrationResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the input violates this function's preconditions.
+    fn accept_fault(&mut self, event: QecFaultEvent) -> QecIntegrationResult<()>;
 
     /// Signals the end of a fault stream.
-    fn finish(
-        &mut self,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] when the built value is invalid.
+    fn finish(&mut self) -> QecIntegrationResult<()> {
         Ok(())
     }
 }
@@ -1288,6 +1236,10 @@ pub struct QecIntegrationContext<'a> {
 
 impl<'a> QecIntegrationContext<'a> {
     /// Creates an integration context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A configured resource policy was invalid; or when `validate` fails.
     pub fn new(
         execution: QecExecutionContext,
         limits: QecIntegrationLimits,
@@ -1297,9 +1249,7 @@ impl<'a> QecIntegrationContext<'a> {
         contract.validate()?;
 
         if !limits.is_valid() {
-            return Err(
-                QecIntegrationError::InvalidLimits,
-            );
+            return Err(QecIntegrationError::InvalidLimits);
         }
 
         Ok(Self {
@@ -1312,36 +1262,30 @@ impl<'a> QecIntegrationContext<'a> {
 
     /// Returns deterministic execution identity.
     #[must_use]
-    pub const fn execution(
-        &self,
-    ) -> QecExecutionContext {
+    pub const fn execution(&self) -> QecExecutionContext {
         self.execution
     }
 
     /// Returns resource limits.
     #[must_use]
-    pub const fn limits(
-        &self,
-    ) -> QecIntegrationLimits {
+    pub const fn limits(&self) -> QecIntegrationLimits {
         self.limits
     }
 
     /// Returns the required execution contract.
     #[must_use]
-    pub const fn contract(
-        &self,
-    ) -> ExecutionContract {
+    pub const fn contract(&self) -> ExecutionContract {
         self.contract
     }
 
     /// Checks cancellation.
-    pub fn checkpoint(
-        &self,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: an execution cancellation was requested.
+    pub fn checkpoint(&self) -> QecIntegrationResult<()> {
         if self.cancellation.is_cancelled() {
-            return Err(
-                QecIntegrationError::Cancelled,
-            );
+            return Err(QecIntegrationError::Cancelled);
         }
 
         Ok(())
@@ -1349,45 +1293,22 @@ impl<'a> QecIntegrationContext<'a> {
 
     /// Checks that a produced event satisfies the required execution
     /// contract.
-    pub fn validate_event_contract(
-        &self,
-        event: &QecFaultEvent,
-    ) -> QecIntegrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: an execution contract was invalid or unsupported; or when `validate` fails.
+    pub fn validate_event_contract(&self, event: &QecFaultEvent) -> QecIntegrationResult<()> {
         event.validate()?;
 
         match (self.contract, event.contract) {
-            (ExecutionContract::Exact, ExecutionContract::Exact) => {
-                Ok(())
-            }
-
-            (
-                ExecutionContract::Approximate { .. },
-                ExecutionContract::Exact,
-            ) => Ok(()),
-
-            (
-                ExecutionContract::Bounded { .. },
-                ExecutionContract::Exact,
-            ) => Ok(()),
-
-            (
-                ExecutionContract::Statistical { .. },
-                ExecutionContract::Exact,
-            ) => Ok(()),
+            // Exact evidence satisfies every requirement.
+            (_, ExecutionContract::Exact) => Ok(()),
 
             (required, provided) => {
-                if execution_contract_is_compatible(
-                    required,
-                    provided,
-                ) {
+                if execution_contract_is_compatible(required, provided) {
                     Ok(())
                 } else {
-                    Err(
-                        QecIntegrationError::ExecutionContractMismatch {
-                            required,
-                            provided,
-                        },
-                    )
+                    Err(QecIntegrationError::ExecutionContractMismatch { required, provided })
                 }
             }
         }
@@ -1408,9 +1329,8 @@ fn execution_contract_is_compatible(
             ExecutionContract::Approximate {
                 tolerance: provided,
             },
-        ) => provided <= required,
-
-        (
+        )
+        | (
             ExecutionContract::Bounded {
                 error_bound: required,
             },
@@ -1450,6 +1370,10 @@ impl QecFaultBridge {
     /// produces non-monotonic event identities is rejected rather than
     /// silently reordered, because silently reordering a stochastic source can
     /// change its semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A source emitted events in non-deterministic order; event arithmetic overflowed; or when `checkpoint`, `next_fault`, `validate_event_contract` or `check_events` fails.
     pub fn stream<S, T>(
         source: &mut S,
         sink: &mut T,
@@ -1465,9 +1389,8 @@ impl QecFaultBridge {
         loop {
             context.checkpoint()?;
 
-            let event = match source.next_fault()? {
-                Some(event) => event,
-                None => break,
+            let Some(event) = source.next_fault()? else {
+                break;
             };
 
             context.validate_event_contract(&event)?;
@@ -1476,17 +1399,15 @@ impl QecFaultBridge {
 
             if let Some(previous) = previous_key {
                 if key < previous {
-                    return Err(
-                        QecIntegrationError::NonDeterministicOrder,
-                    );
+                    return Err(QecIntegrationError::NonDeterministicOrder);
                 }
             }
 
             previous_key = Some(key);
 
-            count = count.checked_add(1).ok_or(
-                QecIntegrationError::ArithmeticOverflow,
-            )?;
+            count = count
+                .checked_add(1)
+                .ok_or(QecIntegrationError::ArithmeticOverflow)?;
 
             context.limits().check_events(count)?;
 
@@ -1503,6 +1424,10 @@ impl QecFaultBridge {
     /// This is intentionally an explicit materialization operation.
     ///
     /// Callers handling large or unbounded systems should prefer `stream`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecIntegrationError`] in these cases: A collection size could not be represented by the platform collection type; A source emitted events in non-deterministic order; or when `checkpoint`, `check_events`, `next_fault` or `validate_event_contract` fails.
     pub fn collect_bounded<S>(
         source: &mut S,
         context: &QecIntegrationContext<'_>,
@@ -1515,11 +1440,7 @@ impl QecFaultBridge {
         context.limits().check_events(requested)?;
 
         let capacity = usize::try_from(requested)
-            .map_err(|_| {
-                QecIntegrationError::CollectionSizeOverflow {
-                    requested,
-                }
-            })?;
+            .map_err(|_| QecIntegrationError::CollectionSizeOverflow { requested })?;
 
         let mut events = Vec::with_capacity(capacity);
 
@@ -1528,9 +1449,8 @@ impl QecFaultBridge {
         while events.len() < capacity {
             context.checkpoint()?;
 
-            let event = match source.next_fault()? {
-                Some(event) => event,
-                None => break,
+            let Some(event) = source.next_fault()? else {
+                break;
             };
 
             context.validate_event_contract(&event)?;
@@ -1539,9 +1459,7 @@ impl QecFaultBridge {
 
             if let Some(previous) = previous_key {
                 if key < previous {
-                    return Err(
-                        QecIntegrationError::NonDeterministicOrder,
-                    );
+                    return Err(QecIntegrationError::NonDeterministicOrder);
                 }
             }
 
@@ -1558,17 +1476,15 @@ impl QecFaultBridge {
 // =============================================================================
 
 /// Validates that all physical resources represented by an event are unique.
-pub fn validate_event_resource_uniqueness(
-    event: &QecFaultEvent,
-) -> QecIntegrationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`QecIntegrationError`] when `collect_resource_ids` fails.
+pub fn validate_event_resource_uniqueness(event: &QecFaultEvent) -> QecIntegrationResult<()> {
     let mut physical = BTreeSet::new();
     let mut logical = BTreeSet::new();
 
-    collect_resource_ids(
-        event.location(),
-        &mut physical,
-        &mut logical,
-    )?;
+    collect_resource_ids(event.location(), &mut physical, &mut logical)?;
 
     Ok(())
 }
@@ -1581,54 +1497,35 @@ fn collect_resource_ids(
     match location {
         QecFaultLocation::PhysicalQubit(id) => {
             if !physical.insert(*id) {
-                return Err(
-                    QecIntegrationError::DuplicateFaultLocation,
-                );
+                return Err(QecIntegrationError::DuplicateFaultLocation);
             }
         }
 
         QecFaultLocation::LogicalQubit(id) => {
             if !logical.insert(*id) {
-                return Err(
-                    QecIntegrationError::DuplicateFaultLocation,
-                );
+                return Err(QecIntegrationError::DuplicateFaultLocation);
             }
         }
 
-        QecFaultLocation::OperationPhysicalQubit {
-            qubit,
-            ..
-        } => {
+        QecFaultLocation::OperationPhysicalQubit { qubit, .. } => {
             if !physical.insert(*qubit) {
-                return Err(
-                    QecIntegrationError::DuplicateFaultLocation,
-                );
+                return Err(QecIntegrationError::DuplicateFaultLocation);
             }
         }
 
-        QecFaultLocation::OperationLogicalQubit {
-            qubit,
-            ..
-        } => {
+        QecFaultLocation::OperationLogicalQubit { qubit, .. } => {
             if !logical.insert(*qubit) {
-                return Err(
-                    QecIntegrationError::DuplicateFaultLocation,
-                );
+                return Err(QecIntegrationError::DuplicateFaultLocation);
             }
         }
 
         QecFaultLocation::Composite(locations) => {
             for child in locations {
-                collect_resource_ids(
-                    child,
-                    physical,
-                    logical,
-                )?;
+                collect_resource_ids(child, physical, logical)?;
             }
         }
 
-        QecFaultLocation::Operation(_)
-        | QecFaultLocation::Resource(_) => {}
+        QecFaultLocation::Operation(_) | QecFaultLocation::Resource(_) => {}
     }
 
     Ok(())
@@ -1707,10 +1604,7 @@ pub enum QecIntegrationError {
 }
 
 impl fmt::Display for QecIntegrationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNumericalValue {
                 field,
@@ -1815,16 +1709,11 @@ pub enum ResourceKind {
 }
 
 impl fmt::Display for ResourceKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Events => formatter.write_str("events"),
             Self::Bytes => formatter.write_str("bytes"),
-            Self::CorrelatedResources => {
-                formatter.write_str("correlated-resources")
-            }
+            Self::CorrelatedResources => formatter.write_str("correlated-resources"),
             Self::Work => formatter.write_str("work"),
         }
     }
@@ -1844,9 +1733,7 @@ mod tests {
     }
 
     impl VecFaultSource {
-        fn new(
-            events: Vec<QecFaultEvent>,
-        ) -> Self {
+        fn new(events: Vec<QecFaultEvent>) -> Self {
             Self {
                 events,
                 position: 0,
@@ -1855,9 +1742,7 @@ mod tests {
     }
 
     impl QecFaultSource for VecFaultSource {
-        fn next_fault(
-            &mut self,
-        ) -> QecIntegrationResult<Option<QecFaultEvent>> {
+        fn next_fault(&mut self) -> QecIntegrationResult<Option<QecFaultEvent>> {
             if self.position >= self.events.len() {
                 return Ok(None);
             }
@@ -1875,10 +1760,7 @@ mod tests {
     }
 
     impl QecFaultSink for VecFaultSink {
-        fn accept_fault(
-            &mut self,
-            event: QecFaultEvent,
-        ) -> QecIntegrationResult<()> {
+        fn accept_fault(&mut self, event: QecFaultEvent) -> QecIntegrationResult<()> {
             self.events.push(event);
             Ok(())
         }
@@ -1886,14 +1768,7 @@ mod tests {
 
     fn context() -> QecIntegrationContext<'static> {
         QecIntegrationContext::new(
-            QecExecutionContext::new(
-                42,
-                1,
-                2,
-                3,
-                4,
-                0,
-            ),
+            QecExecutionContext::new(42, 1, 2, 3, 4, 0),
             QecIntegrationLimits::unrestricted(),
             &NeverCancelled,
             ExecutionContract::Exact,
@@ -1901,16 +1776,11 @@ mod tests {
         .expect("valid context")
     }
 
-    fn event(
-        event_id: u128,
-        ordinal: u128,
-    ) -> QecFaultEvent {
+    fn event(event_id: u128, ordinal: u128) -> QecFaultEvent {
         QecFaultEvent::new(
             event_id,
             None,
-            QecFaultLocation::PhysicalQubit(
-                PhysicalQubitId::new(0),
-            ),
+            QecFaultLocation::PhysicalQubit(PhysicalQubitId::new(0)),
             QecFaultKind::Pauli,
             None,
             ordinal,
@@ -1922,9 +1792,7 @@ mod tests {
 
     #[test]
     fn exact_contract_is_valid() {
-        assert!(
-            ExecutionContract::Exact.validate().is_ok()
-        );
+        assert!(ExecutionContract::Exact.validate().is_ok());
     }
 
     #[test]
@@ -1939,41 +1807,28 @@ mod tests {
 
     #[test]
     fn invalid_confidence_is_rejected() {
-        let result = ExecutionContract::Statistical {
-            confidence: 2.0,
-        }
-        .validate();
+        let result = ExecutionContract::Statistical { confidence: 2.0 }.validate();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn composite_locations_are_canonical() {
-        let composite =
-            QecFaultLocation::composite([
-                QecFaultLocation::PhysicalQubit(
-                    PhysicalQubitId::new(2),
-                ),
-                QecFaultLocation::PhysicalQubit(
-                    PhysicalQubitId::new(1),
-                ),
-            ])
-            .expect("valid composite");
+        let composite = QecFaultLocation::composite([
+            QecFaultLocation::PhysicalQubit(PhysicalQubitId::new(2)),
+            QecFaultLocation::PhysicalQubit(PhysicalQubitId::new(1)),
+        ])
+        .expect("valid composite");
 
         assert_eq!(composite.cardinality(), 2);
     }
 
     #[test]
     fn duplicate_composite_location_is_rejected() {
-        let result =
-            QecFaultLocation::composite([
-                QecFaultLocation::PhysicalQubit(
-                    PhysicalQubitId::new(1),
-                ),
-                QecFaultLocation::PhysicalQubit(
-                    PhysicalQubitId::new(1),
-                ),
-            ]);
+        let result = QecFaultLocation::composite([
+            QecFaultLocation::PhysicalQubit(PhysicalQubitId::new(1)),
+            QecFaultLocation::PhysicalQubit(PhysicalQubitId::new(1)),
+        ]);
 
         assert!(matches!(
             result,
@@ -1983,48 +1838,23 @@ mod tests {
 
     #[test]
     fn deterministic_event_key_is_stable() {
-        let execution =
-            QecExecutionContext::new(
-                123,
-                1,
-                2,
-                3,
-                4,
-                5,
-            );
+        let execution = QecExecutionContext::new(123, 1, 2, 3, 4, 5);
 
-        let first = execution.event_key(
-            Some(OperationId::new(7)),
-            9,
-        );
+        let first = execution.event_key(Some(OperationId::new(7)), 9);
 
-        let second = execution.event_key(
-            Some(OperationId::new(7)),
-            9,
-        );
+        let second = execution.event_key(Some(OperationId::new(7)), 9);
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn stream_is_incremental() {
-        let mut source =
-            VecFaultSource::new(vec![
-                event(1, 0),
-                event(2, 1),
-                event(3, 2),
-            ]);
+        let mut source = VecFaultSource::new(vec![event(1, 0), event(2, 1), event(3, 2)]);
 
-        let mut sink =
-            VecFaultSink::default();
+        let mut sink = VecFaultSink::default();
 
         let count =
-            QecFaultBridge::stream(
-                &mut source,
-                &mut sink,
-                &context(),
-            )
-            .expect("stream succeeds");
+            QecFaultBridge::stream(&mut source, &mut sink, &context()).expect("stream succeeds");
 
         assert_eq!(count, 3);
         assert_eq!(sink.events.len(), 3);
@@ -2032,27 +1862,15 @@ mod tests {
 
     #[test]
     fn non_monotonic_source_is_rejected() {
-        let mut source =
-            VecFaultSource::new(vec![
-                event(2, 1),
-                event(1, 0),
-            ]);
+        let mut source = VecFaultSource::new(vec![event(2, 1), event(1, 0)]);
 
-        let mut sink =
-            VecFaultSink::default();
+        let mut sink = VecFaultSink::default();
 
-        let result =
-            QecFaultBridge::stream(
-                &mut source,
-                &mut sink,
-                &context(),
-            );
+        let result = QecFaultBridge::stream(&mut source, &mut sink, &context());
 
         assert!(matches!(
             result,
-            Err(
-                QecIntegrationError::NonDeterministicOrder
-            )
+            Err(QecIntegrationError::NonDeterministicOrder)
         ));
     }
 
@@ -2065,41 +1883,26 @@ mod tests {
 
         let cancellation = NeverCancelled;
 
-        let context =
-            QecIntegrationContext::new(
-                QecExecutionContext::new(
-                    1, 1, 1, 1, 1, 0,
-                ),
-                limits,
-                &cancellation,
-                ExecutionContract::Exact,
-            )
-            .expect("valid context");
+        let context = QecIntegrationContext::new(
+            QecExecutionContext::new(1, 1, 1, 1, 1, 0),
+            limits,
+            &cancellation,
+            ExecutionContract::Exact,
+        )
+        .expect("valid context");
 
-        let mut source =
-            VecFaultSource::new(vec![
-                event(1, 0),
-                event(2, 1),
-            ]);
+        let mut source = VecFaultSource::new(vec![event(1, 0), event(2, 1)]);
 
-        let mut sink =
-            VecFaultSink::default();
+        let mut sink = VecFaultSink::default();
 
-        let result =
-            QecFaultBridge::stream(
-                &mut source,
-                &mut sink,
-                &context,
-            );
+        let result = QecFaultBridge::stream(&mut source, &mut sink, &context);
 
         assert!(matches!(
             result,
-            Err(
-                QecIntegrationError::ResourceLimitExceeded {
-                    resource: ResourceKind::Events,
-                    ..
-                }
-            )
+            Err(QecIntegrationError::ResourceLimitExceeded {
+                resource: ResourceKind::Events,
+                ..
+            })
         ));
     }
 
@@ -2115,22 +1918,16 @@ mod tests {
 
         let cancellation = Cancelled;
 
-        let context =
-            QecIntegrationContext::new(
-                QecExecutionContext::new(
-                    1, 1, 1, 1, 1, 0,
-                ),
-                QecIntegrationLimits::unrestricted(),
-                &cancellation,
-                ExecutionContract::Exact,
-            )
-            .expect("valid context");
+        let context = QecIntegrationContext::new(
+            QecExecutionContext::new(1, 1, 1, 1, 1, 0),
+            QecIntegrationLimits::unrestricted(),
+            &cancellation,
+            ExecutionContract::Exact,
+        )
+        .expect("valid context");
 
         let result = context.checkpoint();
 
-        assert!(matches!(
-            result,
-            Err(QecIntegrationError::Cancelled)
-        ));
+        assert!(matches!(result, Err(QecIntegrationError::Cancelled)));
     }
 }

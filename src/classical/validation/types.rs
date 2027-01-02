@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -161,8 +160,7 @@
 use core::fmt;
 
 use crate::frontend::semantic::types::ty::{
-    SemanticType,
-    TypeValidationError as SemanticTypeValidationError,
+    SemanticType, TypeValidationError as SemanticTypeValidationError,
     TypeValidationPolicy as SemanticTypeValidationPolicy,
 };
 
@@ -268,14 +266,10 @@ impl fmt::Display for ClassicalTypeValidationError {
                 write!(formatter, "invalid semantic type structure: {error}")
             }
             Self::IncompleteType => {
-                formatter.write_str(
-                    "semantic type is incomplete and cannot be finalized",
-                )
+                formatter.write_str("semantic type is incomplete and cannot be finalized")
             }
             Self::ErrorRecoveryType => {
-                formatter.write_str(
-                    "semantic error-recovery type cannot establish type validity",
-                )
+                formatter.write_str("semantic error-recovery type cannot establish type validity")
             }
         }
     }
@@ -317,13 +311,8 @@ impl From<SemanticTypeValidationError> for ClassicalTypeValidationError {
 /// canonical semantic type model. It does not prove that generic bounds,
 /// traits, operation compatibility, effects, or target constraints are
 /// satisfied.
-pub fn validate_classical_type(
-    ty: &SemanticType,
-) -> Result<(), ClassicalTypeValidationError> {
-    validate_classical_type_with_config(
-        ty,
-        &ClassicalTypeValidationConfig::finalized(),
-    )
+pub fn validate_classical_type(ty: &SemanticType) -> Result<(), ClassicalTypeValidationError> {
+    validate_classical_type_with_config(ty, &ClassicalTypeValidationConfig::finalized())
 }
 
 /// Validates a canonical semantic type using an explicit policy.
@@ -375,6 +364,10 @@ pub fn validate_classical_type_with_config(
 ///
 /// This helper is useful for function signatures, generic argument lists,
 /// aggregate members, and other ordered semantic type collections.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalTypeValidationError`] when `validate_classical_type_with_config` fails.
 pub fn validate_classical_types(
     types: &[SemanticType],
     config: &ClassicalTypeValidationConfig,
@@ -394,11 +387,7 @@ pub fn validate_classical_types(
 mod tests {
     use super::*;
 
-    use crate::frontend::semantic::types::ty::{
-        IntegerSignedness,
-        IntegerWidth,
-        QualifiedName,
-    };
+    use crate::frontend::semantic::types::ty::{IntegerSignedness, IntegerWidth, QualifiedName};
 
     fn named_type(name: &str) -> SemanticType {
         SemanticType::named(QualifiedName::single(name))
@@ -446,10 +435,7 @@ mod tests {
         let ty = SemanticType::Variable(TypeVariableId(1));
         let config = ClassicalTypeValidationConfig::intermediate();
 
-        assert_eq!(
-            validate_classical_type_with_config(&ty, &config),
-            Ok(()),
-        );
+        assert_eq!(validate_classical_type_with_config(&ty, &config), Ok(()),);
     }
 
     #[test]
@@ -515,13 +501,9 @@ mod tests {
     #[test]
     fn zero_depth_budget_accepts_a_leaf_type() {
         let ty = named_type("Leaf");
-        let config = ClassicalTypeValidationConfig::finalized()
-            .with_max_depth(Some(0));
+        let config = ClassicalTypeValidationConfig::finalized().with_max_depth(Some(0));
 
-        assert_eq!(
-            validate_classical_type_with_config(&ty, &config),
-            Ok(()),
-        );
+        assert_eq!(validate_classical_type_with_config(&ty, &config), Ok(()),);
     }
 
     #[test]
@@ -531,15 +513,12 @@ mod tests {
             crate::frontend::semantic::types::ty::Cardinality::Unspecified,
         );
 
-        let config = ClassicalTypeValidationConfig::finalized()
-            .with_max_depth(Some(0));
+        let config = ClassicalTypeValidationConfig::finalized().with_max_depth(Some(0));
 
         assert!(matches!(
             validate_classical_type_with_config(&ty, &config),
             Err(ClassicalTypeValidationError::Structural(
-                SemanticTypeValidationError::TraversalBudgetExceeded {
-                    limit: 0,
-                },
+                SemanticTypeValidationError::TraversalBudgetExceeded { limit: 0 },
             )),
         ));
     }
@@ -549,10 +528,7 @@ mod tests {
         let types = vec![named_type("First"), integer_type()];
 
         assert_eq!(
-            validate_classical_types(
-                &types,
-                &ClassicalTypeValidationConfig::finalized(),
-            ),
+            validate_classical_types(&types, &ClassicalTypeValidationConfig::finalized(),),
             Ok(()),
         );
     }
@@ -560,10 +536,7 @@ mod tests {
     #[test]
     fn empty_type_list_is_valid() {
         assert_eq!(
-            validate_classical_types(
-                &[],
-                &ClassicalTypeValidationConfig::finalized(),
-            ),
+            validate_classical_types(&[], &ClassicalTypeValidationConfig::finalized(),),
             Ok(()),
         );
     }
@@ -579,10 +552,7 @@ mod tests {
         ];
 
         assert_eq!(
-            validate_classical_types(
-                &types,
-                &ClassicalTypeValidationConfig::finalized(),
-            ),
+            validate_classical_types(&types, &ClassicalTypeValidationConfig::finalized(),),
             Err(ClassicalTypeValidationError::IncompleteType),
         );
     }
@@ -590,8 +560,7 @@ mod tests {
     #[test]
     fn depth_budget_is_configuration_not_a_global_ceiling() {
         let unrestricted = ClassicalTypeValidationConfig::default();
-        let bounded =
-            ClassicalTypeValidationConfig::finalized().with_max_depth(Some(64));
+        let bounded = ClassicalTypeValidationConfig::finalized().with_max_depth(Some(64));
 
         assert_eq!(unrestricted.max_depth, None);
         assert_eq!(bounded.max_depth, Some(64));

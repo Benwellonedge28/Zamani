@@ -79,7 +79,7 @@
 //! crate::quantum::ir::Parameter
 //! ```
 //!
-//! It intentionally does not depend on `QuantumCircuit`, because operation
+//! It intentionally does not depend on `GateCircuit`, because operation
 //! semantics should remain usable for standalone gates, circuit analyses,
 //! rewrite matching, diagnostics, and future operation views.
 //!
@@ -109,12 +109,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    OperationId,
-    Parameter,
-};
+use crate::quantum::ir::{Gate, GateKind, OperationId, Parameter};
 
 // =============================================================================
 // Operation family
@@ -271,10 +266,7 @@ impl InverseKind {
     pub const fn fixed_kind(self) -> Option<GateKind> {
         match self {
             Self::Fixed(kind) => Some(kind),
-            Self::SelfInverse
-            | Self::NegateParameters
-            | Self::General
-            | Self::None => None,
+            Self::SelfInverse | Self::NegateParameters | Self::General | Self::None => None,
         }
     }
 }
@@ -298,6 +290,10 @@ impl InverseKind {
 ///
 /// Callers must not treat these properties as mutually exclusive categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OperationProperties {
     unitary: bool,
     identity: bool,
@@ -322,6 +318,10 @@ pub struct OperationProperties {
 impl OperationProperties {
     /// Creates a complete property set.
     #[allow(clippy::too_many_arguments)]
+    #[allow(
+        clippy::fn_params_excessive_bools,
+        reason = "test helper whose switches map one-to-one to the cases it builds"
+    )]
     const fn new(
         unitary: bool,
         identity: bool,
@@ -517,10 +517,7 @@ impl OptimizationSafety {
     /// rewrites.
     #[must_use]
     pub const fn allows_local_rewrite(self) -> bool {
-        matches!(
-            self,
-            Self::SafeLocal | Self::RequiresDependencyAnalysis
-        )
+        matches!(self, Self::SafeLocal | Self::RequiresDependencyAnalysis)
     }
 
     /// Returns whether the operation is a semantic boundary.
@@ -563,7 +560,6 @@ impl OperationDescriptor {
     /// Creates the descriptor for a canonical gate.
     #[must_use]
     pub fn from_gate(gate: &Gate) -> Self {
-        let kind = gate.kind();
         let properties = classify_properties(gate);
         let parameter_class = classify_parameters(gate);
         let family = classify_family(gate);
@@ -1012,7 +1008,7 @@ fn classify_properties(gate: &Gate) -> OperationProperties {
     )
 }
 
-fn classify_inverse(gate: &Gate) -> InverseKind {
+const fn classify_inverse(gate: &Gate) -> InverseKind {
     let kind = gate.kind();
 
     if !kind.is_unitary() {
@@ -1043,10 +1039,12 @@ fn classify_inverse(gate: &Gate) -> InverseKind {
         | GateKind::CRZ => InverseKind::NegateParameters,
 
         // The inverse of U2/U3 is representable as another U gate but
-        // requires parameter algebra rather than simple metadata.
-        GateKind::U2 | GateKind::U3 => InverseKind::General,
-
-        GateKind::I
+        // requires parameter algebra rather than simple metadata. The other
+        // kinds listed here are handled by the self-inverse and non-unitary
+        // checks above, or (like iSWAP) need a general inverse.
+        GateKind::U2
+        | GateKind::U3
+        | GateKind::I
         | GateKind::X
         | GateKind::Y
         | GateKind::Z
@@ -1066,6 +1064,10 @@ fn classify_inverse(gate: &Gate) -> InverseKind {
     }
 }
 
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 fn classify_safety(gate: &Gate) -> OptimizationSafety {
     let kind = gate.kind();
 
@@ -1082,10 +1084,7 @@ fn classify_safety(gate: &Gate) -> OptimizationSafety {
     }
 
     if kind.is_unitary() {
-        if is_pauli_kind(kind)
-            || kind.is_self_inverse()
-            || is_identity_kind(kind)
-        {
+        if is_pauli_kind(kind) || kind.is_self_inverse() || is_identity_kind(kind) {
             return OptimizationSafety::SafeLocal;
         }
 
@@ -1099,18 +1098,15 @@ fn classify_safety(gate: &Gate) -> OptimizationSafety {
 // Gate-family predicates
 // =============================================================================
 
-fn is_identity_kind(kind: GateKind) -> bool {
+const fn is_identity_kind(kind: GateKind) -> bool {
     matches!(kind, GateKind::I)
 }
 
-fn is_pauli_kind(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::X | GateKind::Y | GateKind::Z
-    )
+const fn is_pauli_kind(kind: GateKind) -> bool {
+    matches!(kind, GateKind::X | GateKind::Y | GateKind::Z)
 }
 
-fn is_rotation_kind(kind: GateKind) -> bool {
+const fn is_rotation_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::RX
@@ -1126,7 +1122,7 @@ fn is_rotation_kind(kind: GateKind) -> bool {
     )
 }
 
-fn is_controlled_kind(kind: GateKind) -> bool {
+const fn is_controlled_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::CX
@@ -1141,16 +1137,11 @@ fn is_controlled_kind(kind: GateKind) -> bool {
     )
 }
 
-fn is_permutation_kind(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::SWAP
-            | GateKind::ISWAP
-            | GateKind::CSWAP
-    )
+const fn is_permutation_kind(kind: GateKind) -> bool {
+    matches!(kind, GateKind::SWAP | GateKind::ISWAP | GateKind::CSWAP)
 }
 
-fn is_diagonal_kind(kind: GateKind) -> bool {
+const fn is_diagonal_kind(kind: GateKind) -> bool {
     matches!(
         kind,
         GateKind::I
@@ -1183,6 +1174,10 @@ fn is_diagonal_kind(kind: GateKind) -> bool {
 ///
 /// That matters because an optimizer must never turn an approximate numerical
 /// coincidence into an exact semantic rewrite.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn value_sensitive_clifford(gate: &Gate) -> bool {
     let kind = gate.kind();
 
@@ -1213,9 +1208,7 @@ fn value_sensitive_clifford(gate: &Gate) -> bool {
 
         // U2/U3 have multiple parameters and require a complete matrix-level
         // or symbolic-normal-form analysis. This module intentionally does not
-        // attempt that analysis.
-        GateKind::U2 | GateKind::U3 => false,
-
+        // attempt that analysis, so they fall through with every other gate.
         _ => false,
     }
 }
@@ -1231,6 +1224,10 @@ fn value_sensitive_clifford(gate: &Gate) -> bool {
 ///
 /// `rem_euclid` is stable on Rust versions predating the required Rust 1.97.1
 /// target. 4
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn is_clifford_angle(angle: f64) -> bool {
     if !angle.is_finite() {
         return false;
@@ -1490,27 +1487,15 @@ mod tests {
     use super::*;
 
     fn parameter(value: f64) -> Parameter {
-        Parameter::constant(value)
-            .expect("test parameter must be finite")
+        Parameter::constant(value).expect("test parameter must be finite")
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: usize,
-        parameters: Vec<Parameter>,
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: usize, parameters: Vec<Parameter>) -> Gate {
         let operands = (0..qubits)
             .map(crate::quantum::ir::QubitId::new)
             .collect::<Vec<_>>();
 
-        Gate::new(
-            kind,
-            operands,
-            parameters,
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+        Gate::new(kind, operands, parameters, None, None).expect("test gate must be valid")
     }
 
     #[test]
@@ -1518,10 +1503,7 @@ mod tests {
         let gate = gate(GateKind::I, 1, Vec::new());
         let descriptor = describe(&gate);
 
-        assert_eq!(
-            descriptor.family(),
-            OperationFamily::Identity
-        );
+        assert_eq!(descriptor.family(), OperationFamily::Identity);
         assert!(descriptor.properties().is_identity());
         assert!(descriptor.properties().is_unitary());
         assert!(descriptor.properties().is_self_inverse());
@@ -1532,10 +1514,7 @@ mod tests {
         let gate = gate(GateKind::X, 1, Vec::new());
         let descriptor = describe(&gate);
 
-        assert_eq!(
-            descriptor.family(),
-            OperationFamily::Pauli
-        );
+        assert_eq!(descriptor.family(), OperationFamily::Pauli);
         assert!(descriptor.properties().is_pauli());
         assert!(descriptor.properties().is_clifford());
         assert!(descriptor.properties().is_unitary());
@@ -1547,10 +1526,7 @@ mod tests {
         let gate = gate(GateKind::CX, 2, Vec::new());
         let descriptor = describe(&gate);
 
-        assert_eq!(
-            descriptor.family(),
-            OperationFamily::Controlled
-        );
+        assert_eq!(descriptor.family(), OperationFamily::Controlled);
         assert!(descriptor.properties().is_controlled());
         assert!(descriptor.properties().is_clifford());
         assert!(descriptor.properties().is_multi_qubit());
@@ -1569,43 +1545,25 @@ mod tests {
 
     #[test]
     fn rotation_parameterization_is_classified() {
-        let gate = gate(
-            GateKind::RZ,
-            1,
-            vec![parameter(0.5)],
-        );
+        let gate = gate(GateKind::RZ, 1, vec![parameter(0.5)]);
 
         let descriptor = describe(&gate);
 
-        assert_eq!(
-            descriptor.family(),
-            OperationFamily::Rotation
-        );
-        assert_eq!(
-            descriptor.parameter_class(),
-            ParameterClass::Constant
-        );
+        assert_eq!(descriptor.family(), OperationFamily::Rotation);
+        assert_eq!(descriptor.parameter_class(), ParameterClass::Constant);
         assert!(descriptor.properties().is_parameterized());
         assert!(descriptor.properties().has_constant_parameters());
     }
 
     #[test]
     fn symbolic_rotation_is_detected() {
-        let symbolic = Parameter::symbol("theta")
-            .expect("symbol should be valid");
+        let symbolic = Parameter::symbol("theta").expect("symbol should be valid");
 
-        let gate = gate(
-            GateKind::RZ,
-            1,
-            vec![symbolic],
-        );
+        let gate = gate(GateKind::RZ, 1, vec![symbolic]);
 
         let descriptor = describe(&gate);
 
-        assert_eq!(
-            descriptor.parameter_class(),
-            ParameterClass::Symbolic
-        );
+        assert_eq!(descriptor.parameter_class(), ParameterClass::Symbolic);
         assert!(descriptor.properties().is_symbolic());
     }
 
@@ -1614,90 +1572,54 @@ mod tests {
         let s = gate(GateKind::S, 1, Vec::new());
         let sdg = gate(GateKind::Sdg, 1, Vec::new());
 
-        assert_eq!(
-            inverse_kind(&s),
-            InverseKind::Fixed(GateKind::Sdg)
-        );
+        assert_eq!(inverse_kind(&s), InverseKind::Fixed(GateKind::Sdg));
 
-        assert_eq!(
-            inverse_kind(&sdg),
-            InverseKind::Fixed(GateKind::S)
-        );
+        assert_eq!(inverse_kind(&sdg), InverseKind::Fixed(GateKind::S));
     }
 
     #[test]
-    fn_t_inverse_pair_is_correct() {
+    fn t_inverse_pair_is_correct() {
         let t = gate(GateKind::T, 1, Vec::new());
         let tdg = gate(GateKind::Tdg, 1, Vec::new());
 
-        assert_eq!(
-            inverse_kind(&t),
-            InverseKind::Fixed(GateKind::Tdg)
-        );
+        assert_eq!(inverse_kind(&t), InverseKind::Fixed(GateKind::Tdg));
 
-        assert_eq!(
-            inverse_kind(&tdg),
-            InverseKind::Fixed(GateKind::T)
-        );
+        assert_eq!(inverse_kind(&tdg), InverseKind::Fixed(GateKind::T));
     }
 
     #[test]
     fn rotation_inverse_requires_parameter_negation() {
-        let gate = gate(
-            GateKind::RX,
-            1,
-            vec![parameter(0.25)],
-        );
+        let gate = gate(GateKind::RX, 1, vec![parameter(0.25)]);
 
-        assert_eq!(
-            inverse_kind(&gate),
-            InverseKind::NegateParameters
-        );
+        assert_eq!(inverse_kind(&gate), InverseKind::NegateParameters);
     }
 
     #[test]
     fn measurement_is_a_non_unitary_boundary() {
-        let gate = gate(
-            GateKind::Measure,
-            1,
-            Vec::new(),
-        );
+        let gate = Gate::measure_to(crate::quantum::ir::QubitId::new(0), 0)
+            .expect("measurement gate must be valid");
 
         let descriptor = describe(&gate);
 
         assert!(!descriptor.properties().is_unitary());
         assert!(descriptor.properties().is_measurement());
-        assert_eq!(
-            descriptor.safety(),
-            OptimizationSafety::NonUnitary
-        );
+        assert_eq!(descriptor.safety(), OptimizationSafety::NonUnitary);
     }
 
     #[test]
     fn reset_is_a_non_unitary_boundary() {
-        let gate = gate(
-            GateKind::Reset,
-            1,
-            Vec::new(),
-        );
+        let gate = gate(GateKind::Reset, 1, Vec::new());
 
         let descriptor = describe(&gate);
 
         assert!(!descriptor.properties().is_unitary());
         assert!(descriptor.properties().is_reset());
-        assert_eq!(
-            descriptor.safety(),
-            OptimizationSafety::NonUnitary
-        );
+        assert_eq!(descriptor.safety(), OptimizationSafety::NonUnitary);
     }
 
     #[test]
     fn barrier_is_a_semantic_boundary() {
-        let gate = gate(
-            GateKind::Barrier,
-            1,
-            Vec::new(),
-        );
+        let gate = gate(GateKind::Barrier, 1, Vec::new());
 
         let descriptor = describe(&gate);
 
@@ -1731,154 +1653,84 @@ mod tests {
 
     #[test]
     fn operation_names_are_stable() {
-        assert_eq!(
-            operation_name(GateKind::CX),
-            "cx"
-        );
-        assert_eq!(
-            operation_name(GateKind::RZ),
-            "rz"
-        );
-        assert_eq!(
-            operation_name(GateKind::Measure),
-            "measure"
-        );
+        assert_eq!(operation_name(GateKind::CX), "cx");
+        assert_eq!(operation_name(GateKind::RZ), "rz");
+        assert_eq!(operation_name(GateKind::Measure), "measure");
     }
 
     #[test]
     fn zero_parameter_is_recognized_exactly() {
         let parameter = parameter(0.0);
 
-        assert!(
-            is_exact_zero_parameter(&parameter)
-        );
+        assert!(is_exact_zero_parameter(&parameter));
     }
 
     #[test]
     fn nonzero_parameter_is_not_zero() {
         let parameter = parameter(0.25);
 
-        assert!(
-            !is_exact_zero_parameter(&parameter)
-        );
+        assert!(!is_exact_zero_parameter(&parameter));
     }
 
     #[test]
     fn common_clifford_angles_are_recognized() {
-        assert!(
-            is_clifford_angle(
-                std::f64::consts::FRAC_PI_2
-            )
-        );
+        assert!(is_clifford_angle(std::f64::consts::FRAC_PI_2));
 
-        assert!(
-            is_clifford_angle(
-                -std::f64::consts::FRAC_PI_2
-            )
-        );
+        assert!(is_clifford_angle(-std::f64::consts::FRAC_PI_2));
 
-        assert!(
-            is_clifford_angle(
-                std::f64::consts::FRAC_PI_4
-            )
-        );
+        assert!(is_clifford_angle(std::f64::consts::FRAC_PI_4));
     }
 
     #[test]
     fn arbitrary_angle_is_not_assumed_clifford() {
-        assert!(
-            !is_clifford_angle(0.123456789)
-        );
+        assert!(!is_clifford_angle(0.123_456_789));
     }
 
     #[test]
     fn parameter_class_none_for_non_parameterized_gate() {
         let gate = gate(GateKind::H, 1, Vec::new());
 
-        assert_eq!(
-            classify_parameters(&gate),
-            ParameterClass::None
-        );
+        assert_eq!(classify_parameters(&gate), ParameterClass::None);
     }
 
     #[test]
     fn parameter_class_constant_for_bound_gate() {
-        let gate = gate(
-            GateKind::RZ,
-            1,
-            vec![parameter(1.0)],
-        );
+        let gate = gate(GateKind::RZ, 1, vec![parameter(1.0)]);
 
-        assert_eq!(
-            classify_parameters(&gate),
-            ParameterClass::Constant
-        );
+        assert_eq!(classify_parameters(&gate), ParameterClass::Constant);
     }
 
     #[test]
     fn parameter_class_symbolic_for_symbolic_gate() {
-        let parameter = Parameter::symbol("theta")
-            .expect("symbol should be valid");
+        let parameter = Parameter::symbol("theta").expect("symbol should be valid");
 
-        let gate = gate(
-            GateKind::RZ,
-            1,
-            vec![parameter],
-        );
+        let gate = gate(GateKind::RZ, 1, vec![parameter]);
 
-        assert_eq!(
-            classify_parameters(&gate),
-            ParameterClass::Symbolic
-        );
+        assert_eq!(classify_parameters(&gate), ParameterClass::Symbolic);
     }
 
     #[test]
     fn iswap_is_permutation_family() {
-        let gate = gate(
-            GateKind::ISWAP,
-            2,
-            Vec::new(),
-        );
+        let gate = gate(GateKind::ISWAP, 2, Vec::new());
 
-        assert_eq!(
-            family(&gate),
-            OperationFamily::Permutation
-        );
-        assert!(
-            properties(&gate).is_permutation()
-        );
+        assert_eq!(family(&gate), OperationFamily::Permutation);
+        assert!(properties(&gate).is_permutation());
     }
 
     #[test]
     fn t_is_non_clifford() {
-        let gate = gate(
-            GateKind::T,
-            1,
-            Vec::new(),
-        );
+        let gate = gate(GateKind::T, 1, Vec::new());
 
-        assert!(
-            properties(&gate).is_non_clifford()
-        );
-        assert!(
-            !properties(&gate).is_clifford()
-        );
+        assert!(properties(&gate).is_non_clifford());
+        assert!(!properties(&gate).is_clifford());
     }
 
     #[test]
     fn s_is_clifford() {
-        let gate = gate(
-            GateKind::S,
-            1,
-            Vec::new(),
-        );
+        let gate = gate(GateKind::S, 1, Vec::new());
 
-        assert!(
-            properties(&gate).is_clifford()
-        );
-        assert!(
-            !properties(&gate).is_non_clifford()
-        );
+        assert!(properties(&gate).is_clifford());
+        assert!(!properties(&gate).is_non_clifford());
     }
 
     #[test]
@@ -1887,9 +1739,6 @@ mod tests {
         let descriptor = describe(&gate);
         let copied = descriptor;
 
-        assert_eq!(
-            descriptor,
-            copied
-        );
+        assert_eq!(descriptor, copied);
     }
 }

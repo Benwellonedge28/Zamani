@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -76,11 +75,7 @@
 
 use core::fmt;
 
-use crate::hdl::hdlir::types::bit_width::{
-    BitWidth,
-    WidthEvaluationBudget,
-    WidthEvaluationError,
-};
+use crate::hdl::hdlir::types::bit_width::{BitWidth, WidthEvaluationBudget, WidthEvaluationError};
 
 /// Stable identifier supplied by the caller for one width-analysis query.
 ///
@@ -95,6 +90,10 @@ impl WidthQueryId {
     ///
     /// The label is retained without normalization. Its uniqueness within
     /// an analysis batch is checked by [`WidthAnalysis::analyze`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthAnalysisError`] in these cases: a query identifier is empty.
     pub fn new(label: impl Into<String>) -> Result<Self, WidthAnalysisError> {
         let label = label.into();
 
@@ -133,7 +132,7 @@ pub struct WidthQuery {
 impl WidthQuery {
     /// Construct a width-analysis request.
     #[must_use]
-    pub fn new(id: WidthQueryId, width: BitWidth) -> Self {
+    pub const fn new(id: WidthQueryId, width: BitWidth) -> Self {
         Self { id, width }
     }
 }
@@ -170,10 +169,7 @@ impl WidthAnalysisBudget {
 
     /// Create a budget with explicit query and expression-node limits.
     #[must_use]
-    pub const fn new(
-        max_queries: Option<u64>,
-        max_expression_nodes: Option<u64>,
-    ) -> Self {
+    pub const fn new(max_queries: Option<u64>, max_expression_nodes: Option<u64>) -> Self {
         Self {
             max_queries,
             max_expression_nodes,
@@ -328,12 +324,7 @@ impl WidthAnalysisReport {
     pub fn resolved_count(&self) -> usize {
         self.results
             .iter()
-            .filter(|result| {
-                result
-                    .status
-                    .as_ref()
-                    .is_some_and(WidthStatus::is_resolved)
-            })
+            .filter(|result| result.status.as_ref().is_some_and(WidthStatus::is_resolved))
             .count()
     }
 
@@ -342,12 +333,7 @@ impl WidthAnalysisReport {
     pub fn symbolic_count(&self) -> usize {
         self.results
             .iter()
-            .filter(|result| {
-                matches!(
-                    result.status,
-                    Some(WidthStatus::Symbolic { .. })
-                )
-            })
+            .filter(|result| matches!(result.status, Some(WidthStatus::Symbolic { .. })))
             .count()
     }
 
@@ -358,12 +344,10 @@ impl WidthAnalysisReport {
     #[must_use]
     pub fn all_resolved(&self) -> bool {
         self.is_complete()
-            && self.results.iter().all(|result| {
-                result
-                    .status
-                    .as_ref()
-                    .is_some_and(WidthStatus::is_resolved)
-            })
+            && self
+                .results
+                .iter()
+                .all(|result| result.status.as_ref().is_some_and(WidthStatus::is_resolved))
     }
 
     /// Find a result by its caller-supplied identifier.
@@ -397,11 +381,12 @@ impl fmt::Display for WidthAnalysisError {
                 formatter.write_str("width-analysis query identifier cannot be empty")
             }
             Self::DuplicateQueryId { id } => {
-                write!(formatter, "duplicate width-analysis query identifier `{id}`")
+                write!(
+                    formatter,
+                    "duplicate width-analysis query identifier `{id}`"
+                )
             }
-            Self::CounterOverflow => {
-                formatter.write_str("width-analysis counter overflowed")
-            }
+            Self::CounterOverflow => formatter.write_str("width-analysis counter overflowed"),
         }
     }
 }
@@ -482,10 +467,9 @@ impl WidthAnalysis {
                 }
             }
 
-            let remaining_nodes = match budget.max_expression_nodes {
-                Some(limit) => limit.checked_sub(inspected_nodes).unwrap_or(0),
-                None => u64::MAX,
-            };
+            let remaining_nodes = budget
+                .max_expression_nodes
+                .map_or(u64::MAX, |limit| limit.saturating_sub(inspected_nodes));
 
             let node_count = match Self::count_nodes(&query.width, remaining_nodes) {
                 Ok(count) => count,
@@ -547,8 +531,8 @@ impl WidthAnalysis {
                 .checked_add(1)
                 .ok_or(WidthAnalysisError::CounterOverflow)?;
 
-            let eval_limit = usize::try_from(node_count)
-                .map_err(|_| WidthAnalysisError::CounterOverflow)?;
+            let eval_limit =
+                usize::try_from(node_count).map_err(|_| WidthAnalysisError::CounterOverflow)?;
 
             let status = Self::evaluate_status(
                 &query.width,
@@ -589,10 +573,7 @@ impl WidthAnalysis {
         Ok(())
     }
 
-    fn count_nodes(
-        width: &BitWidth,
-        limit: u64,
-    ) -> Result<u64, CountNodesError> {
+    fn count_nodes(width: &BitWidth, limit: u64) -> Result<u64, CountNodesError> {
         let mut pending = vec![width];
         let mut count = 0_u64;
 
@@ -628,12 +609,12 @@ impl WidthAnalysis {
         match width.evaluate_with(budget, |symbol| resolve(symbol)) {
             Ok(bits) => WidthStatus::Resolved { bits },
 
-            Err(WidthEvaluationError::UnboundSymbol(symbol))
-            | Err(WidthEvaluationError::UnresolvedWidth(symbol)) => {
-                WidthStatus::Symbolic {
-                    missing_symbol: symbol.to_string(),
-                }
-            }
+            Err(
+                WidthEvaluationError::UnboundSymbol(symbol)
+                | WidthEvaluationError::UnresolvedWidth(symbol),
+            ) => WidthStatus::Symbolic {
+                missing_symbol: symbol.to_string(),
+            },
 
             Err(WidthEvaluationError::ArithmeticOverflow {
                 operation,
@@ -672,14 +653,8 @@ enum CountNodesError {
 #[cfg(test)]
 mod tests {
     use super::{
-        WidthAnalysis,
-        WidthAnalysisBudget,
-        WidthAnalysisCompletion,
-        WidthAnalysisError,
-        WidthIncompleteReason,
-        WidthQuery,
-        WidthQueryId,
-        WidthStatus,
+        WidthAnalysis, WidthAnalysisBudget, WidthAnalysisCompletion, WidthAnalysisError,
+        WidthIncompleteReason, WidthQuery, WidthQueryId, WidthStatus,
     };
     use crate::hdl::hdlir::types::bit_width::BitWidth;
 
@@ -772,10 +747,7 @@ mod tests {
 
     #[test]
     fn zero_from_resolver_is_invalid() {
-        let queries = [query(
-            "bus.data",
-            BitWidth::symbol("DATA_WIDTH").unwrap(),
-        )];
+        let queries = [query("bus.data", BitWidth::symbol("DATA_WIDTH").unwrap())];
 
         let report = WidthAnalysis::new()
             .analyze(&queries, WidthAnalysisBudget::unbounded(), |_| Some(0))
@@ -789,18 +761,11 @@ mod tests {
 
     #[test]
     fn expression_budget_exhaustion_is_incomplete() {
-        let width = BitWidth::add(
-            BitWidth::known(8).unwrap(),
-            BitWidth::known(8).unwrap(),
-        );
+        let width = BitWidth::add(BitWidth::known(8).unwrap(), BitWidth::known(8).unwrap());
 
         let queries = [query("bus.data", width)];
         let report = WidthAnalysis::new()
-            .analyze(
-                &queries,
-                WidthAnalysisBudget::new(None, Some(2)),
-                |_| None,
-            )
+            .analyze(&queries, WidthAnalysisBudget::new(None, Some(2)), |_| None)
             .unwrap();
 
         assert!(!report.is_complete());
@@ -821,11 +786,7 @@ mod tests {
         ];
 
         let report = WidthAnalysis::new()
-            .analyze(
-                &queries,
-                WidthAnalysisBudget::new(Some(1), None),
-                |_| None,
-            )
+            .analyze(&queries, WidthAnalysisBudget::new(Some(1), None), |_| None)
             .unwrap();
 
         assert!(!report.is_complete());
@@ -834,9 +795,7 @@ mod tests {
         assert!(report.results[1].status.is_none());
         assert!(matches!(
             report.completion,
-            WidthAnalysisCompletion::Incomplete(
-                WidthIncompleteReason::QueryBudgetExceeded { .. }
-            )
+            WidthAnalysisCompletion::Incomplete(WidthIncompleteReason::QueryBudgetExceeded { .. })
         ));
     }
 
@@ -848,11 +807,7 @@ mod tests {
         ];
 
         assert!(matches!(
-            WidthAnalysis::new().analyze(
-                &queries,
-                WidthAnalysisBudget::unbounded(),
-                |_| None
-            ),
+            WidthAnalysis::new().analyze(&queries, WidthAnalysisBudget::unbounded(), |_| None),
             Err(WidthAnalysisError::DuplicateQueryId { .. })
         ));
     }

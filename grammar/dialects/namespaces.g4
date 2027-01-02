@@ -480,8 +480,8 @@ dialectNamespaceValue
     | FLOAT
     | TRUE
     | FALSE
-    | NIL
-    | NULL
+    | NONE
+    | NONE
     | dialectNamespaceListValue
     | dialectNamespaceMapValue
     ;

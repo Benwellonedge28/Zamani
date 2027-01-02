@@ -281,10 +281,7 @@ impl fmt::Display for FeedbackError {
                 feedback_id,
                 reason,
             } => {
-                write!(
-                    f,
-                    "conflicting feedback for `{feedback_id}`: {reason}"
-                )
+                write!(f, "conflicting feedback for `{feedback_id}`: {reason}")
             }
             Self::ModelMismatch { reason } => {
                 write!(f, "feedback model mismatch: {reason}")
@@ -316,6 +313,10 @@ pub struct FeedbackId(String);
 
 impl FeedbackId {
     /// Creates a validated feedback identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeedbackResult<Self> {
         let value = value.into();
 
@@ -349,6 +350,10 @@ pub struct ExecutionId(String);
 
 impl ExecutionId {
     /// Creates a validated execution identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeedbackResult<Self> {
         let value = value.into();
 
@@ -382,6 +387,10 @@ pub struct VerificationId(String);
 
 impl VerificationId {
     /// Creates a validated verification identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeedbackResult<Self> {
         let value = value.into();
 
@@ -415,6 +424,10 @@ pub struct PredictionId(String);
 
 impl PredictionId {
     /// Creates a validated prediction identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeedbackResult<Self> {
         let value = value.into();
 
@@ -452,6 +465,10 @@ pub struct FeedbackFingerprint(String);
 
 impl FeedbackFingerprint {
     /// Creates a validated fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeedbackResult<Self> {
         let value = value.into();
 
@@ -511,7 +528,7 @@ pub struct PredictionReference {
 impl PredictionReference {
     /// Creates a validated prediction reference.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         prediction_id: PredictionId,
         model_id: ModelId,
         model_version: ModelVersion,
@@ -650,13 +667,10 @@ pub enum OutcomeValue {
 impl OutcomeValue {
     /// Returns whether a scalar is finite.
     #[must_use]
-    pub fn is_finite(&self) -> bool {
+    pub const fn is_finite(&self) -> bool {
         match self {
             Self::Scalar(value) => value.is_finite(),
-            Self::Boolean(_)
-            | Self::Category(_)
-            | Self::Integer(_)
-            | Self::Unsigned(_) => true,
+            Self::Boolean(_) | Self::Category(_) | Self::Integer(_) | Self::Unsigned(_) => true,
         }
     }
 }
@@ -680,6 +694,10 @@ pub struct ObservedOutcome {
 
 impl ObservedOutcome {
     /// Creates an observed outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A required field is invalid.
     pub fn new<S: Into<String>>(name: S, value: OutcomeValue) -> FeedbackResult<Self> {
         let name = name.into();
 
@@ -779,7 +797,7 @@ pub struct FeedbackProvenance {
 impl FeedbackProvenance {
     /// Creates the minimum provenance required by the feedback contract.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         execution_id: ExecutionId,
         verification_id: VerificationId,
         prediction_id: PredictionId,
@@ -875,7 +893,11 @@ pub struct FeedbackRecord {
 impl FeedbackRecord {
     /// Creates a feedback record.
     #[must_use]
-    pub fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    pub const fn new(
         feedback_id: FeedbackId,
         fingerprint: FeedbackFingerprint,
         prediction: PredictionReference,
@@ -945,6 +967,10 @@ impl FeedbackRecord {
     }
 
     /// Validates the complete record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] in these cases: A feedback record is not valid for submission; A provenance requirement was not satisfied; or when `validate_unique_outcome_names` fails.
     pub fn validate(&self) -> FeedbackResult<()> {
         if self.feedback_id.as_str().trim().is_empty() {
             return Err(FeedbackError::InvalidRecord {
@@ -1068,9 +1094,17 @@ impl FeedbackBatchSubmission {
 /// The feedback core does not choose the persistence technology.
 pub trait FeedbackSink {
     /// Submit one feedback record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] when the input violates this function's preconditions.
     fn submit(&mut self, record: FeedbackRecord) -> FeedbackResult<FeedbackSubmission>;
 
     /// Returns whether a record identity is already known.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] when the input violates this function's preconditions.
     fn contains(&self, feedback_id: &FeedbackId) -> FeedbackResult<bool>;
 }
 
@@ -1249,8 +1283,7 @@ impl FeedbackSink for InMemoryFeedbackSink {
 
                 return Err(FeedbackError::Conflict {
                     feedback_id: id,
-                    reason: "same quarantined feedback ID has a different fingerprint"
-                        .to_owned(),
+                    reason: "same quarantined feedback ID has a different fingerprint".to_owned(),
                 });
             }
 
@@ -1260,8 +1293,7 @@ impl FeedbackSink for InMemoryFeedbackSink {
     }
 
     fn contains(&self, feedback_id: &FeedbackId) -> FeedbackResult<bool> {
-        Ok(self.records.contains_key(feedback_id)
-            || self.quarantined.contains_key(feedback_id))
+        Ok(self.records.contains_key(feedback_id) || self.quarantined.contains_key(feedback_id))
     }
 }
 
@@ -1306,6 +1338,10 @@ where
     }
 
     /// Submits one record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] when `validate` fails.
     pub fn submit(&mut self, record: FeedbackRecord) -> FeedbackResult<FeedbackSubmission> {
         record.validate()?;
         self.sink.submit(record)
@@ -1316,6 +1352,10 @@ where
     /// No fixed batch size is imposed. A production caller should still choose
     /// a batch size appropriate to its available resources and persistence
     /// backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeedbackError`] when the input violates this function's preconditions.
     pub fn submit_batch<I>(&mut self, records: I) -> FeedbackResult<FeedbackBatchSubmission>
     where
         I: IntoIterator<Item = FeedbackRecord>,
@@ -1456,6 +1496,10 @@ fn validate_unique_outcome_names(outcomes: &[ObservedOutcome]) -> FeedbackResult
 /// This constructor intentionally requires [`VerificationStatus::Verified`]
 /// and [`FeedbackEligibility::Eligible`] explicitly. It prevents callers from
 /// accidentally converting an unverified execution into trusted training data.
+///
+/// # Errors
+///
+/// Returns a [`FeedbackError`] when `validate` fails.
 pub fn verified_feedback(
     feedback_id: FeedbackId,
     fingerprint: FeedbackFingerprint,
@@ -1483,6 +1527,10 @@ pub fn verified_feedback(
 ///
 /// Quarantined feedback is retained for audit/review but is not trusted
 /// training data.
+///
+/// # Errors
+///
+/// Returns a [`FeedbackError`] in these cases: A feedback record is not valid for submission; or when `validate` fails.
 pub fn quarantined_feedback(
     feedback_id: FeedbackId,
     fingerprint: FeedbackFingerprint,
@@ -1549,11 +1597,7 @@ mod tests {
     }
 
     fn outcome() -> ObservedOutcome {
-        ObservedOutcome::new(
-            "failure",
-            OutcomeValue::Boolean(false),
-        )
-        .expect("valid outcome")
+        ObservedOutcome::new("failure", OutcomeValue::Boolean(false)).expect("valid outcome")
     }
 
     fn trusted_record() -> FeedbackRecord {
@@ -1572,14 +1616,8 @@ mod tests {
         let record = trusted_record();
 
         assert!(record.is_trusted());
-        assert_eq!(
-            record.verification_status,
-            VerificationStatus::Verified
-        );
-        assert_eq!(
-            record.eligibility,
-            FeedbackEligibility::Eligible
-        );
+        assert_eq!(record.verification_status, VerificationStatus::Verified);
+        assert_eq!(record.eligibility, FeedbackEligibility::Eligible);
     }
 
     #[test]
@@ -1644,10 +1682,7 @@ mod tests {
         .expect("valid pending feedback");
 
         assert!(!record.is_trusted());
-        assert_eq!(
-            record.eligibility,
-            FeedbackEligibility::PendingVerification
-        );
+        assert_eq!(record.eligibility, FeedbackEligibility::PendingVerification);
     }
 
     #[test]
@@ -1677,11 +1712,7 @@ mod tests {
         let mut record = trusted_record();
 
         record.outcomes.push(
-            ObservedOutcome::new(
-                "failure",
-                OutcomeValue::Boolean(true),
-            )
-            .expect("valid outcome"),
+            ObservedOutcome::new("failure", OutcomeValue::Boolean(true)).expect("valid outcome"),
         );
 
         assert!(matches!(
@@ -1692,15 +1723,9 @@ mod tests {
 
     #[test]
     fn non_finite_scalar_is_rejected() {
-        let result = ObservedOutcome::new(
-            "fidelity",
-            OutcomeValue::Scalar(f64::NAN),
-        );
+        let result = ObservedOutcome::new("fidelity", OutcomeValue::Scalar(f64::NAN));
 
-        assert!(matches!(
-            result,
-            Err(FeedbackError::InvalidField { .. })
-        ));
+        assert!(matches!(result, Err(FeedbackError::InvalidField { .. })));
     }
 
     #[test]
@@ -1710,10 +1735,8 @@ mod tests {
         let first = trusted_record();
 
         let mut second = trusted_record();
-        second.feedback_id =
-            FeedbackId::new("feedback-2").expect("valid feedback ID");
-        second.fingerprint =
-            FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
+        second.feedback_id = FeedbackId::new("feedback-2").expect("valid feedback ID");
+        second.fingerprint = FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
 
         let result = collector
             .submit_batch(vec![first, second])
@@ -1729,14 +1752,11 @@ mod tests {
         let first = trusted_record();
 
         let mut second = trusted_record();
-        second.feedback_id =
-            FeedbackId::new("feedback-2").expect("valid feedback ID");
-        second.fingerprint =
-            FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
+        second.feedback_id = FeedbackId::new("feedback-2").expect("valid feedback ID");
+        second.fingerprint = FeedbackFingerprint::new("sha256:second").expect("valid fingerprint");
         second.strategy_identity = Some("reroute".to_owned());
 
-        let statistics =
-            FeedbackStatistics::from_records([&first, &second]);
+        let statistics = FeedbackStatistics::from_records([&first, &second]);
 
         assert_eq!(statistics.trusted_records, 2);
         assert_eq!(statistics.verified_records, 2);
@@ -1748,8 +1768,7 @@ mod tests {
     #[test]
     fn prediction_and_provenance_must_reference_same_prediction() {
         let mut provenance = provenance();
-        provenance.prediction_id =
-            PredictionId::new("different").expect("valid ID");
+        provenance.prediction_id = PredictionId::new("different").expect("valid ID");
 
         let result = verified_feedback(
             FeedbackId::new("feedback-1").expect("valid ID"),

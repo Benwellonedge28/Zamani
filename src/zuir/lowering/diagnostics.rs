@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,9 +92,7 @@ use crate::zuir::diagnostics::{
 use crate::zuir::errors::ZuirError;
 use crate::zuir::source_map::SourceSpan;
 
-use super::context::{
-    EntityKey, EntityKind, LoweringContext, LoweringNote,
-};
+use super::context::{EntityKey, EntityKind, LoweringContext, LoweringNote};
 
 /// Canonical fallback code used for lowering-context notes.
 ///
@@ -169,6 +166,10 @@ impl From<DiagnosticBuildError> for LoweringDiagnosticError {
 /// Since `LoweringNote` does not carry severity, this conversion uses
 /// `DiagnosticSeverity::Note`. Callers must report actual failures using
 /// canonical `ZuirError` values instead of inferring severity from a message.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when the input violates this function's preconditions.
 pub fn lowering_note_to_diagnostic(
     note: &LoweringNote,
 ) -> Result<Diagnostic, LoweringDiagnosticError> {
@@ -183,6 +184,10 @@ pub fn lowering_note_to_diagnostic(
 ///
 /// The caller is responsible for validating the final diagnostic against
 /// the relevant `SourceMap` when source-map validation is required.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when `with_data` or `add_entity_metadata` fails.
 pub fn lowering_note_to_diagnostic_with_span(
     note: &LoweringNote,
     primary_span: Option<SourceSpan>,
@@ -190,7 +195,7 @@ pub fn lowering_note_to_diagnostic_with_span(
     let mut diagnostic = Diagnostic::new(
         LOWERING_NOTE_DIAGNOSTIC_CODE,
         DiagnosticSeverity::Note,
-        DiagnosticPhase::Lowering,
+        DiagnosticPhase::IrGeneration,
         note.message(),
         primary_span,
     )?;
@@ -214,7 +219,7 @@ pub fn lowering_error_to_diagnostic(
     error: &ZuirError,
     primary_span: Option<SourceSpan>,
 ) -> Diagnostic {
-    Diagnostic::from_zui_error(error, DiagnosticPhase::Lowering, primary_span)
+    Diagnostic::from_zui_error(error, DiagnosticPhase::IrGeneration, primary_span)
 }
 
 /// Convert all notes recorded in one lowering context.
@@ -225,6 +230,10 @@ pub fn lowering_error_to_diagnostic(
 ///
 /// This function does not clear or mutate the context. If one note cannot be
 /// converted, the function returns an error instead of silently dropping it.
+///
+/// # Errors
+///
+/// Returns a [`LoweringDiagnosticError`] when the input violates this function's preconditions.
 pub fn lowering_context_diagnostics(
     context: &LoweringContext,
 ) -> Result<Vec<Diagnostic>, LoweringDiagnosticError> {
@@ -268,7 +277,7 @@ fn add_entity_metadata(
 ///
 /// The category strings are diagnostic metadata, not serialized entity IDs
 /// and not a substitute for the canonical `ErrorSubject` type.
-fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
+const fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
     match kind {
         EntityKind::Program => ("program", None),
         EntityKind::Module => ("module", None),
@@ -282,25 +291,20 @@ fn entity_kind_metadata(kind: &EntityKind) -> (&'static str, Option<&str>) {
         EntityKind::Dialect => ("dialect", None),
         EntityKind::Source => ("source", None),
         EntityKind::Extension(name) => ("extension", Some(name.as_str())),
-        _ => ("unknown", None),
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::errors::{ZuirErrorKind};
+    use crate::zuir::errors::ZuirErrorKind;
     use crate::zuir::lowering::context::{
         EntityKey, EntityKind, LoweringContext, LoweringNote, LoweringPolicy,
     };
 
     fn sample_note() -> LoweringNote {
-        let entity = EntityKey::new(
-            EntityKind::Operation,
-            "test.source",
-            "operation-17",
-        )
-        .expect("valid entity key");
+        let entity = EntityKey::new(EntityKind::Operation, "test.source", "operation-17")
+            .expect("valid entity key");
 
         LoweringNote::new(
             "LOWERING-UNSUPPORTED-SEMANTICS",
@@ -312,26 +316,27 @@ mod tests {
 
     #[test]
     fn converts_note_using_canonical_diagnostic_type() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert_eq!(diagnostic.code().as_str(), LOWERING_NOTE_DIAGNOSTIC_CODE);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Note);
-        assert_eq!(diagnostic.phase(), &DiagnosticPhase::Lowering);
+        assert_eq!(diagnostic.phase(), &DiagnosticPhase::IrGeneration);
         assert_eq!(
             diagnostic.message(),
             "The destination cannot preserve this operation's semantics."
         );
         assert_eq!(
-            diagnostic.data().get(DATA_LOWERING_CODE).map(String::as_str),
+            diagnostic
+                .data()
+                .get(DATA_LOWERING_CODE)
+                .map(String::as_str),
             Some("LOWERING-UNSUPPORTED-SEMANTICS")
         );
     }
 
     #[test]
     fn preserves_entity_identity_as_structured_metadata() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert_eq!(
             diagnostic.data().get(DATA_ENTITY_KIND).map(String::as_str),
@@ -355,8 +360,7 @@ mod tests {
 
     #[test]
     fn does_not_invent_a_source_span() {
-        let diagnostic =
-            lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&sample_note()).expect("conversion succeeds");
 
         assert!(diagnostic.primary_span().is_none());
     }
@@ -371,7 +375,7 @@ mod tests {
         let diagnostic = lowering_error_to_diagnostic(&error, None);
 
         assert_eq!(diagnostic.code().as_str(), error.code().as_str());
-        assert_eq!(diagnostic.phase(), &DiagnosticPhase::Lowering);
+        assert_eq!(diagnostic.phase(), &DiagnosticPhase::IrGeneration);
         assert_eq!(diagnostic.message(), error.message());
     }
 
@@ -379,8 +383,7 @@ mod tests {
     fn converts_an_empty_context_to_an_empty_collection() {
         let context = LoweringContext::new(LoweringPolicy::default());
 
-        let diagnostics =
-            lowering_context_diagnostics(&context).expect("conversion succeeds");
+        let diagnostics = lowering_context_diagnostics(&context).expect("conversion succeeds");
 
         assert!(diagnostics.is_empty());
     }
@@ -391,12 +394,8 @@ mod tests {
 
         let first = sample_note();
 
-        let second_entity = EntityKey::new(
-            EntityKind::Value,
-            "test.source",
-            "value-9",
-        )
-        .expect("valid entity key");
+        let second_entity =
+            EntityKey::new(EntityKind::Value, "test.source", "value-9").expect("valid entity key");
 
         let second = LoweringNote::new(
             "LOWERING-CONDITIONAL",
@@ -430,14 +429,10 @@ mod tests {
         )
         .expect("valid lowering note");
 
-        let diagnostic =
-            lowering_note_to_diagnostic(&note).expect("conversion succeeds");
+        let diagnostic = lowering_note_to_diagnostic(&note).expect("conversion succeeds");
 
         assert_eq!(
-            diagnostic
-                .data()
-                .get(DATA_ENTITY_KIND)
-                .map(String::as_str),
+            diagnostic.data().get(DATA_ENTITY_KIND).map(String::as_str),
             Some("extension")
         );
         assert_eq!(

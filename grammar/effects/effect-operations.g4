@@ -1041,7 +1041,7 @@ effectOperationUse
  */
 
 performEffectOperation
-    : K_PERFORM
+    : PERFORM
       effectOperationUse
     ;
 

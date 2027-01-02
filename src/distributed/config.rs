@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -89,20 +88,12 @@ impl ExtensionKey {
     /// # Errors
     ///
     /// Returns an error if either component is invalid.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, ConfigError> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> Result<Self, ConfigError> {
         let namespace = namespace.into();
         let name = name.into();
 
-        if !is_valid_identifier_component(&namespace)
-            || !is_valid_identifier_component(&name)
-        {
-            return Err(ConfigError::InvalidExtensionKey {
-                namespace,
-                name,
-            });
+        if !is_valid_identifier_component(&namespace) || !is_valid_identifier_component(&name) {
+            return Err(ConfigError::InvalidExtensionKey { namespace, name });
         }
 
         Ok(Self { namespace, name })
@@ -275,9 +266,7 @@ impl RetryPolicy {
                 return self.max_backoff;
             }
 
-            let next_nanos = delay
-                .as_nanos()
-                .saturating_mul(u128::from(self.multiplier));
+            let next_nanos = delay.as_nanos().saturating_mul(u128::from(self.multiplier));
 
             let cap_nanos = self.max_backoff.as_nanos();
             let bounded_nanos = next_nanos.min(cap_nanos);
@@ -297,11 +286,9 @@ fn duration_from_nanos_saturating(nanos: u128) -> Duration {
     let seconds = nanos / 1_000_000_000;
     let subsecond_nanos = (nanos % 1_000_000_000) as u32;
 
-    if seconds > u128::from(u64::MAX) {
-        Duration::MAX
-    } else {
-        Duration::new(seconds as u64, subsecond_nanos)
-    }
+    u64::try_from(seconds).map_or(Duration::MAX, |seconds| {
+        Duration::new(seconds, subsecond_nanos)
+    })
 }
 
 impl Default for RetryPolicy {
@@ -325,6 +312,10 @@ impl Default for RetryPolicy {
 /// limits must be reported honestly rather than represented as if this
 /// configuration had established a universal maximum.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct ResourceBudgets {
     max_concurrent_tasks: Option<NonZeroUsize>,
     max_in_flight_operations: Option<NonZeroUsize>,
@@ -346,40 +337,28 @@ impl ResourceBudgets {
 
     /// Sets the optional maximum number of concurrently executing tasks.
     #[must_use]
-    pub fn with_max_concurrent_tasks(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_concurrent_tasks(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_concurrent_tasks = limit;
         self
     }
 
     /// Sets the optional maximum number of in-flight operations.
     #[must_use]
-    pub fn with_max_in_flight_operations(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_in_flight_operations(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_in_flight_operations = limit;
         self
     }
 
     /// Sets the optional maximum encoded message size in bytes.
     #[must_use]
-    pub fn with_max_message_bytes(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_message_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_message_bytes = limit;
         self
     }
 
     /// Sets the optional maximum aggregate in-flight byte budget.
     #[must_use]
-    pub fn with_max_in_flight_bytes(
-        mut self,
-        limit: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_in_flight_bytes(mut self, limit: Option<NonZeroUsize>) -> Self {
         self.max_in_flight_bytes = limit;
         self
     }
@@ -455,10 +434,7 @@ impl DistributedConfig {
     /// `None` means this configuration imposes no operation timeout.
     /// A runtime may still have a deadline from a caller or external policy.
     #[must_use]
-    pub fn with_operation_timeout(
-        mut self,
-        timeout: Option<Duration>,
-    ) -> Self {
+    pub const fn with_operation_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.operation_timeout = timeout;
         self
     }
@@ -467,30 +443,21 @@ impl DistributedConfig {
     ///
     /// `None` means this configuration does not set a shutdown deadline.
     #[must_use]
-    pub fn with_shutdown_timeout(
-        mut self,
-        timeout: Option<Duration>,
-    ) -> Self {
+    pub const fn with_shutdown_timeout(mut self, timeout: Option<Duration>) -> Self {
         self.shutdown_timeout = timeout;
         self
     }
 
     /// Sets the resource-budget policy.
     #[must_use]
-    pub fn with_resource_budgets(
-        mut self,
-        budgets: ResourceBudgets,
-    ) -> Self {
+    pub const fn with_resource_budgets(mut self, budgets: ResourceBudgets) -> Self {
         self.resource_budgets = budgets;
         self
     }
 
     /// Sets the retry policy.
     #[must_use]
-    pub fn with_retry_policy(
-        mut self,
-        policy: RetryPolicy,
-    ) -> Self {
+    pub const fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
         self.retry_policy = policy;
         self
     }
@@ -500,11 +467,7 @@ impl DistributedConfig {
     /// Replacement is explicit at the call site. Extension settings are
     /// ordered deterministically by their key.
     #[must_use]
-    pub fn with_extension(
-        mut self,
-        key: ExtensionKey,
-        value: ExtensionValue,
-    ) -> Self {
+    pub fn with_extension(mut self, key: ExtensionKey, value: ExtensionValue) -> Self {
         self.extensions.insert(key, value);
         self
     }
@@ -535,16 +498,13 @@ impl DistributedConfig {
 
     /// Returns all extension settings in deterministic key order.
     #[must_use]
-    pub fn extensions(&self) -> &BTreeMap<ExtensionKey, ExtensionValue> {
+    pub const fn extensions(&self) -> &BTreeMap<ExtensionKey, ExtensionValue> {
         &self.extensions
     }
 
     /// Returns one extension value, if configured.
     #[must_use]
-    pub fn extension(
-        &self,
-        key: &ExtensionKey,
-    ) -> Option<&ExtensionValue> {
+    pub fn extension(&self, key: &ExtensionKey) -> Option<&ExtensionValue> {
         self.extensions.get(key)
     }
 
@@ -564,9 +524,7 @@ impl DistributedConfig {
             return Err(ConfigError::ZeroBackoffMultiplier);
         }
 
-        if self.retry_policy.max_backoff
-            < self.retry_policy.initial_backoff
-        {
+        if self.retry_policy.max_backoff < self.retry_policy.initial_backoff {
             return Err(ConfigError::MaximumBackoffBelowInitial);
         }
 
@@ -598,14 +556,11 @@ impl fmt::Display for ConfigError {
         match self {
             Self::InvalidExtensionKey { namespace, name } => write!(
                 f,
-                "invalid distributed extension key: namespace {:?}, \
-                 name {:?}; components must be non-empty and contain \
-                 no control characters",
-                namespace, name
+                "invalid distributed extension key: namespace {namespace:?}, \
+                 name {name:?}; components must be non-empty and contain \
+                 no control characters"
             ),
-            Self::ZeroBackoffMultiplier => {
-                f.write_str("retry backoff multiplier must be positive")
-            }
+            Self::ZeroBackoffMultiplier => f.write_str("retry backoff multiplier must be positive"),
             Self::MaximumBackoffBelowInitial => f.write_str(
                 "maximum retry backoff must be greater than or equal \
                  to the initial retry backoff",
@@ -626,22 +581,10 @@ mod tests {
 
         assert_eq!(config.operation_timeout(), None);
         assert_eq!(config.shutdown_timeout(), None);
-        assert_eq!(
-            config.resource_budgets().max_concurrent_tasks(),
-            None
-        );
-        assert_eq!(
-            config.resource_budgets().max_in_flight_operations(),
-            None
-        );
-        assert_eq!(
-            config.resource_budgets().max_message_bytes(),
-            None
-        );
-        assert_eq!(
-            config.resource_budgets().max_in_flight_bytes(),
-            None
-        );
+        assert_eq!(config.resource_budgets().max_concurrent_tasks(), None);
+        assert_eq!(config.resource_budgets().max_in_flight_operations(), None);
+        assert_eq!(config.resource_budgets().max_message_bytes(), None);
+        assert_eq!(config.resource_budgets().max_in_flight_bytes(), None);
         assert!(!config.retry_policy().retries_enabled());
         assert!(config.validate().is_ok());
     }
@@ -661,12 +604,7 @@ mod tests {
         ));
 
         assert!(matches!(
-            RetryPolicy::new(
-                attempts,
-                Duration::ZERO,
-                Duration::from_secs(1),
-                0,
-            ),
+            RetryPolicy::new(attempts, Duration::ZERO, Duration::from_secs(1), 0,),
             Err(ConfigError::ZeroBackoffMultiplier)
         ));
     }
@@ -681,18 +619,9 @@ mod tests {
         )
         .expect("policy is valid");
 
-        assert_eq!(
-            policy.delay_before_retry(0),
-            Duration::from_millis(10)
-        );
-        assert_eq!(
-            policy.delay_before_retry(1),
-            Duration::from_millis(30)
-        );
-        assert_eq!(
-            policy.delay_before_retry(2),
-            Duration::from_millis(35)
-        );
+        assert_eq!(policy.delay_before_retry(0), Duration::from_millis(10));
+        assert_eq!(policy.delay_before_retry(1), Duration::from_millis(30));
+        assert_eq!(policy.delay_before_retry(2), Duration::from_millis(35));
         assert_eq!(
             policy.delay_before_retry(usize::MAX),
             Duration::from_millis(35)
@@ -717,10 +646,7 @@ mod tests {
             config.resource_budgets().max_in_flight_operations(),
             NonZeroUsize::new(4096)
         );
-        assert_eq!(
-            config.operation_timeout(),
-            Some(Duration::from_secs(30))
-        );
+        assert_eq!(config.operation_timeout(), Some(Duration::from_secs(30)));
         assert!(config.validate().is_ok());
     }
 
@@ -729,28 +655,21 @@ mod tests {
         assert!(ExtensionKey::new("   ", "setting").is_err());
         assert!(ExtensionKey::new("provider", "bad\nname").is_err());
 
-        let key = ExtensionKey::new("transport.example", "compression")
-            .expect("key is valid");
+        let key = ExtensionKey::new("transport.example", "compression").expect("key is valid");
 
-        let config = DistributedConfig::new().with_extension(
-            key.clone(),
-            ExtensionValue::text("provider-defined"),
-        );
+        let config = DistributedConfig::new()
+            .with_extension(key.clone(), ExtensionValue::text("provider-defined"));
 
         assert_eq!(
             config.extension(&key),
             Some(&ExtensionValue::text("provider-defined"))
         );
-        assert_eq!(
-            key.qualified_name(),
-            "transport.example:compression"
-        );
+        assert_eq!(key.qualified_name(), "transport.example:compression");
     }
 
     #[test]
     fn extension_replacement_is_explicit_and_stable() {
-        let key = ExtensionKey::new("runtime.example", "mode")
-            .expect("key is valid");
+        let key = ExtensionKey::new("runtime.example", "mode").expect("key is valid");
 
         let config = DistributedConfig::new()
             .with_extension(key.clone(), ExtensionValue::text("first"))

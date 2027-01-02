@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -111,6 +110,10 @@ pub struct CapabilityRef {
 
 impl CapabilityRef {
     /// Construct a capability reference from a qualified name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `validate` fails.
     pub fn new(name: QualifiedName) -> Result<Self, CapabilityValidationError> {
         name.validate()
             .map_err(CapabilityValidationError::InvalidName)?;
@@ -119,16 +122,19 @@ impl CapabilityRef {
     }
 
     /// Parse a canonical `::`-separated capability name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `parse` fails.
     pub fn parse(name: &str) -> Result<Self, CapabilityValidationError> {
-        let name = QualifiedName::parse(name)
-            .map_err(CapabilityValidationError::InvalidName)?;
+        let name = QualifiedName::parse(name).map_err(CapabilityValidationError::InvalidName)?;
 
         Self::new(name)
     }
 
     /// Borrow the canonical qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
@@ -139,6 +145,10 @@ impl CapabilityRef {
     }
 
     /// Revalidate the representation, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), CapabilityValidationError> {
         self.name
             .validate()
@@ -166,8 +176,7 @@ impl fmt::Display for CapabilityRef {
 ///
 /// These components describe version compatibility, not hardware capacity.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
-    Serialize, Deserialize,
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 pub struct CapabilityVersion {
     major: u64,
@@ -179,7 +188,11 @@ impl CapabilityVersion {
     /// Construct a version.
     #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 
     #[must_use]
@@ -209,8 +222,7 @@ impl fmt::Display for CapabilityVersion {
 /// A matching version is not proof that an implementation exists or that
 /// the implementation is compatible with a particular target.
 #[derive(
-    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash,
-    Serialize, Deserialize,
+    Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize,
 )]
 #[serde(tag = "kind", content = "value", rename_all = "snake_case")]
 pub enum CapabilityVersionConstraint {
@@ -236,15 +248,16 @@ pub enum CapabilityVersionConstraint {
 
 impl CapabilityVersionConstraint {
     /// Construct a validated inclusive interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when the input violates this function's preconditions.
     pub fn between(
         minimum: CapabilityVersion,
         maximum: CapabilityVersion,
     ) -> Result<Self, CapabilityValidationError> {
         if minimum > maximum {
-            return Err(CapabilityValidationError::InvalidVersionRange {
-                minimum,
-                maximum,
-            });
+            return Err(CapabilityValidationError::InvalidVersionRange { minimum, maximum });
         }
 
         Ok(Self::Between { minimum, maximum })
@@ -263,20 +276,20 @@ impl CapabilityVersionConstraint {
             Self::AtLeast(required) => version_at_least(version, required),
             Self::AtMost(required) => version_at_least(required, version),
             Self::Between { minimum, maximum } => {
-                version_at_least(version, minimum)
-                    && version_at_least(maximum, version)
+                version_at_least(version, minimum) && version_at_least(maximum, version)
             }
         }
     }
 
     /// Validate the constraint, including values obtained by deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when validation finds a violated invariant.
     pub fn validate(self) -> Result<(), CapabilityValidationError> {
         if let Self::Between { minimum, maximum } = self {
             if minimum > maximum {
-                return Err(CapabilityValidationError::InvalidVersionRange {
-                    minimum,
-                    maximum,
-                });
+                return Err(CapabilityValidationError::InvalidVersionRange { minimum, maximum });
             }
         }
 
@@ -284,15 +297,11 @@ impl CapabilityVersionConstraint {
     }
 }
 
-const fn version_at_least(
-    version: CapabilityVersion,
-    required: CapabilityVersion,
-) -> bool {
+const fn version_at_least(version: CapabilityVersion, required: CapabilityVersion) -> bool {
     version.major > required.major
         || (version.major == required.major
             && (version.minor > required.minor
-                || (version.minor == required.minor
-                    && version.patch >= required.patch)))
+                || (version.minor == required.minor && version.patch >= required.patch)))
 }
 
 // =============================================================================
@@ -318,10 +327,10 @@ pub enum CapabilityValue {
     Text(String),
 
     /// Ordered property values.
-    Sequence(Vec<CapabilityValue>),
+    Sequence(Vec<Self>),
 
     /// Deterministically ordered object properties.
-    Object(BTreeMap<String, CapabilityValue>),
+    Object(BTreeMap<String, Self>),
 
     /// Unresolved expression or symbolic property value.
     Symbolic(String),
@@ -353,7 +362,7 @@ pub struct CapabilityRequirement {
 impl CapabilityRequirement {
     /// Construct a requirement with no version restriction or properties.
     #[must_use]
-    pub fn new(capability: CapabilityRef) -> Self {
+    pub const fn new(capability: CapabilityRef) -> Self {
         Self {
             capability,
             version: CapabilityVersionConstraint::Any,
@@ -362,6 +371,10 @@ impl CapabilityRequirement {
     }
 
     /// Construct a requirement with a version constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `validate` fails.
     pub fn with_version(
         capability: CapabilityRef,
         version: CapabilityVersionConstraint,
@@ -378,6 +391,10 @@ impl CapabilityRequirement {
     /// Insert a property, rejecting duplicate keys.
     ///
     /// The existing value is not overwritten if the key already exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `validate_property_name` fails.
     pub fn add_property(
         &mut self,
         name: impl Into<String>,
@@ -395,6 +412,10 @@ impl CapabilityRequirement {
     }
 
     /// Insert or replace a property explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `validate_property_name` fails.
     pub fn set_property(
         &mut self,
         name: impl Into<String>,
@@ -407,11 +428,19 @@ impl CapabilityRequirement {
     }
 
     /// Validate the requirement's local representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), CapabilityValidationError> {
         self.validate_with(&CapabilityValidationBudget::unlimited())
     }
 
     /// Validate using an explicit operational budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityValidationError`] when `validate`, `visit_node`, `visit_name` or `validate_property_name` fails.
     pub fn validate_with(
         &self,
         budget: &CapabilityValidationBudget,
@@ -440,12 +469,9 @@ impl CapabilityRequirement {
                     | CapabilityValue::SignedInteger(_)
                     | CapabilityValue::UnsignedInteger(_) => {}
 
-                    CapabilityValue::Number(text)
-                    | CapabilityValue::Symbolic(text) => {
+                    CapabilityValue::Number(text) | CapabilityValue::Symbolic(text) => {
                         if text.trim().is_empty() {
-                            return Err(
-                                CapabilityValidationError::EmptyPropertyValue,
-                            );
+                            return Err(CapabilityValidationError::EmptyPropertyValue);
                         }
                         work.visit_text(text)?;
                     }
@@ -512,10 +538,7 @@ impl CapabilityValidationBudget {
 
     /// A budget with explicit node and text-byte limits.
     #[must_use]
-    pub const fn bounded(
-        max_nodes: usize,
-        max_text_bytes: usize,
-    ) -> Self {
+    pub const fn bounded(max_nodes: usize, max_text_bytes: usize) -> Self {
         Self {
             max_nodes: Some(max_nodes),
             max_text_bytes: Some(max_text_bytes),
@@ -530,7 +553,7 @@ struct ValidationWork<'a> {
 }
 
 impl<'a> ValidationWork<'a> {
-    fn new(budget: &'a CapabilityValidationBudget) -> Self {
+    const fn new(budget: &'a CapabilityValidationBudget) -> Self {
         Self {
             budget,
             nodes: 0,
@@ -551,10 +574,7 @@ impl<'a> ValidationWork<'a> {
         )
     }
 
-    fn visit_text(
-        &mut self,
-        text: &str,
-    ) -> Result<(), CapabilityValidationError> {
+    fn visit_text(&mut self, text: &str) -> Result<(), CapabilityValidationError> {
         self.text_bytes = self
             .text_bytes
             .checked_add(text.len())
@@ -567,10 +587,7 @@ impl<'a> ValidationWork<'a> {
         )
     }
 
-    fn visit_name(
-        &mut self,
-        name: &QualifiedName,
-    ) -> Result<(), CapabilityValidationError> {
+    fn visit_name(&mut self, name: &QualifiedName) -> Result<(), CapabilityValidationError> {
         for segment in name.segments() {
             self.visit_text(segment)?;
         }
@@ -579,7 +596,7 @@ impl<'a> ValidationWork<'a> {
     }
 }
 
-fn check_budget(
+const fn check_budget(
     actual: usize,
     limit: Option<usize>,
     kind: CapabilityBudgetKind,
@@ -675,9 +692,7 @@ impl fmt::Display for CapabilityValidationError {
                 )
             }
 
-            Self::EmptyPropertyName => {
-                f.write_str("capability property name must not be empty")
-            }
+            Self::EmptyPropertyName => f.write_str("capability property name must not be empty"),
 
             Self::EmptyPropertyValue => {
                 f.write_str("capability numeric or symbolic value must not be empty")
@@ -694,7 +709,11 @@ impl fmt::Display for CapabilityValidationError {
                 write!(f, "duplicate capability property `{name}`")
             }
 
-            Self::BudgetExceeded { kind, limit, actual } => {
+            Self::BudgetExceeded {
+                kind,
+                limit,
+                actual,
+            } => {
                 write!(
                     f,
                     "capability validation budget for {kind:?} exceeded: \
@@ -702,9 +721,7 @@ impl fmt::Display for CapabilityValidationError {
                 )
             }
 
-            Self::CounterOverflow => {
-                f.write_str("capability validation counter overflow")
-            }
+            Self::CounterOverflow => f.write_str("capability validation counter overflow"),
         }
     }
 }
@@ -745,32 +762,26 @@ mod tests {
         let maximum = CapabilityVersion::new(2, 0, 0);
 
         let constraint =
-            CapabilityVersionConstraint::between(minimum, maximum)
-                .expect("valid interval");
+            CapabilityVersionConstraint::between(minimum, maximum).expect("valid interval");
 
         assert!(constraint.matches(CapabilityVersion::new(1, 5, 0)));
         assert!(constraint.matches(CapabilityVersion::new(2, 0, 0)));
         assert!(!constraint.matches(CapabilityVersion::new(2, 0, 1)));
 
-        assert!(
-            CapabilityVersionConstraint::between(maximum, minimum).is_err()
-        );
+        assert!(CapabilityVersionConstraint::between(maximum, minimum).is_err());
     }
 
     #[test]
     fn rejects_duplicate_properties_without_overwriting() {
-        let mut requirement =
-            CapabilityRequirement::new(capability("compute::parallel"));
+        let mut requirement = CapabilityRequirement::new(capability("compute::parallel"));
 
         requirement
             .add_property("mode", CapabilityValue::Text("safe".into()))
             .expect("first property");
 
-        assert!(
-            requirement
-                .add_property("mode", CapabilityValue::Text("fast".into()))
-                .is_err()
-        );
+        assert!(requirement
+            .add_property("mode", CapabilityValue::Text("fast".into()))
+            .is_err());
 
         assert_eq!(
             requirement.properties.get("mode"),
@@ -780,8 +791,7 @@ mod tests {
 
     #[test]
     fn property_maps_have_deterministic_key_order() {
-        let mut requirement =
-            CapabilityRequirement::new(capability("tensor::compute"));
+        let mut requirement = CapabilityRequirement::new(capability("tensor::compute"));
 
         requirement
             .add_property("zeta", CapabilityValue::Boolean(true))
@@ -798,8 +808,7 @@ mod tests {
 
     #[test]
     fn enforces_explicit_validation_budgets() {
-        let requirement =
-            CapabilityRequirement::new(capability("quantum::measurement"));
+        let requirement = CapabilityRequirement::new(capability("quantum::measurement"));
 
         let budget = CapabilityValidationBudget::bounded(0, usize::MAX);
 
@@ -820,8 +829,7 @@ mod tests {
             value = CapabilityValue::Sequence(vec![value]);
         }
 
-        let mut requirement =
-            CapabilityRequirement::new(capability("future::nested"));
+        let mut requirement = CapabilityRequirement::new(capability("future::nested"));
 
         requirement
             .add_property("payload", value)
@@ -832,8 +840,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_symbolic_values() {
-        let mut requirement =
-            CapabilityRequirement::new(capability("compute::symbolic"));
+        let mut requirement = CapabilityRequirement::new(capability("compute::symbolic"));
 
         requirement
             .add_property("shape", CapabilityValue::Symbolic("   ".into()))
@@ -847,8 +854,7 @@ mod tests {
 
     #[test]
     fn requirements_do_not_claim_target_support() {
-        let requirement =
-            CapabilityRequirement::new(capability("future::unimplemented"));
+        let requirement = CapabilityRequirement::new(capability("future::unimplemented"));
 
         // Structural validity is independent of whether a target provides it.
         assert!(requirement.validate().is_ok());

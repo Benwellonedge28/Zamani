@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -117,10 +116,7 @@
 /// let result: Vec<_> = inclusive_scan([1_i64, 2, 3, 4], |a, b| a + b).collect();
 /// assert_eq!(result, [1, 3, 6, 10]);
 /// ```
-pub fn inclusive_scan<I, F>(
-    iterable: I,
-    combine: F,
-) -> InclusiveScan<I::IntoIter, F>
+pub fn inclusive_scan<I, F>(iterable: I, combine: F) -> InclusiveScan<I::IntoIter, F>
 where
     I: IntoIterator,
     I::Item: Clone,
@@ -271,10 +267,7 @@ where
 ///
 /// assert_eq!(result, Ok(vec![1, 3, 6]));
 /// ```
-pub fn try_inclusive_scan<I, F, E>(
-    iterable: I,
-    combine: F,
-) -> TryInclusiveScan<I::IntoIter, F>
+pub fn try_inclusive_scan<I, F, E>(iterable: I, combine: F) -> TryInclusiveScan<I::IntoIter, F>
 where
     I: IntoIterator,
     I::Item: Clone,
@@ -293,8 +286,6 @@ where
 pub struct TryInclusiveScan<I, F>
 where
     I: Iterator,
-    I::Item: Clone,
-    F: FnMut(I::Item, I::Item) -> Result<I::Item, E>,
 {
     iter: I,
     accumulator: Option<I::Item>,
@@ -341,10 +332,10 @@ where
             return (0, Some(0));
         }
 
-        let (lower, upper) = self.iter.size_hint();
+        let (_, upper) = self.iter.size_hint();
 
         // A combining error can terminate the scan before all inputs are used.
-        (0.min(lower), upper)
+        (0, upper)
     }
 }
 
@@ -358,18 +349,16 @@ mod tests {
 
     #[test]
     fn inclusive_scan_produces_prefixes() {
-        let result: Vec<_> = inclusive_scan([1_i64, 2, 3, 4], |a, b| a + b)
-            .collect();
+        let result: Vec<_> = inclusive_scan([1_i64, 2, 3, 4], |a, b| a + b).collect();
 
         assert_eq!(result, [1, 3, 6, 10]);
     }
 
     #[test]
     fn inclusive_scan_handles_empty_input() {
-        let result: Vec<i64> =
-            inclusive_scan(std::iter::empty::<i64>(), |a, b| a + b).collect();
-
-        assert!(result.is_empty());
+        assert!(inclusive_scan(std::iter::empty::<i64>(), |a, b| a + b)
+            .next()
+            .is_none());
     }
 
     #[test]
@@ -381,27 +370,23 @@ mod tests {
 
     #[test]
     fn inclusive_scan_preserves_non_associative_order() {
-        let result: Vec<_> = inclusive_scan([10_i64, 3, 2], |a, b| a - b)
-            .collect();
+        let result: Vec<_> = inclusive_scan([10_i64, 3, 2], |a, b| a - b).collect();
 
         assert_eq!(result, [10, 7, 5]);
     }
 
     #[test]
     fn exclusive_scan_yields_accumulator_before_each_item() {
-        let result: Vec<_> =
-            exclusive_scan([1_i64, 2, 3, 4], 0, |a, b| a + b).collect();
+        let result: Vec<_> = exclusive_scan([1_i64, 2, 3, 4], 0, |a, b| a + b).collect();
 
         assert_eq!(result, [0, 1, 3, 6]);
     }
 
     #[test]
     fn exclusive_scan_handles_empty_input() {
-        let result: Vec<_> =
-            exclusive_scan(std::iter::empty::<i64>(), 42, |a, b| a + b)
-                .collect();
-
-        assert!(result.is_empty());
+        assert!(exclusive_scan(std::iter::empty::<i64>(), 42, |a, b| a + b)
+            .next()
+            .is_none());
     }
 
     #[test]
@@ -413,19 +398,16 @@ mod tests {
 
     #[test]
     fn exclusive_scan_does_not_assume_identity_is_mathematical_identity() {
-        let result: Vec<_> = exclusive_scan([2_i64, 3, 4], 10, |a, b| a * b)
-            .collect();
+        let result: Vec<_> = exclusive_scan([2_i64, 3, 4], 10, |a, b| a * b).collect();
 
         assert_eq!(result, [10, 20, 60]);
     }
 
     #[test]
     fn fallible_scan_returns_prefixes_when_successful() {
-        let result: Result<Vec<_>, &str> = try_inclusive_scan(
-            [1_i32, 2, 3, 4],
-            |a, b| a.checked_add(b).ok_or("overflow"),
-        )
-        .collect();
+        let result: Result<Vec<_>, &str> =
+            try_inclusive_scan([1_i32, 2, 3, 4], |a, b| a.checked_add(b).ok_or("overflow"))
+                .collect();
 
         assert_eq!(result, Ok(vec![1, 3, 6, 10]));
     }
@@ -464,25 +446,25 @@ mod tests {
 
     #[test]
     fn scan_consumes_input_lazily() {
-        let mut produced = 0_u64;
+        let produced = core::cell::Cell::new(0_u64);
 
         let source = std::iter::from_fn(|| {
-            if produced == 5 {
+            if produced.get() == 5 {
                 return None;
             }
 
-            let item = produced;
-            produced += 1;
+            let item = produced.get();
+            produced.set(item + 1);
             Some(item)
         });
 
         let mut scan = inclusive_scan(source, |a, b| a + b);
 
-        assert_eq!(produced, 0);
+        assert_eq!(produced.get(), 0);
         assert_eq!(scan.next(), Some(0));
-        assert_eq!(produced, 1);
+        assert_eq!(produced.get(), 1);
         assert_eq!(scan.next(), Some(1));
-        assert_eq!(produced, 2);
+        assert_eq!(produced.get(), 2);
     }
 
     #[test]

@@ -566,7 +566,7 @@
 //!
 //! The existing `volume_estimator.rs` intentionally remains a pure
 //! mathematical/statistical component and explicitly does not generate or
-//! execute circuits. 
+//! execute circuits.
 //!
 //! The QV generator must therefore never be moved into
 //! `volume_estimator.rs`.
@@ -673,7 +673,7 @@
 //! Benchmark randomness is not cryptographic randomness. The canonical random
 //! subsystem documents this distinction and must not be used for secrets,
 //! authentication, cryptographic keys, or security nonces. The benchmark RNG
-//! exists for reproducible scientific experiments. 
+//! exists for reproducible scientific experiments.
 //!
 //! # Testing policy
 //!
@@ -847,8 +847,7 @@ pub mod prelude {
 /// Individual generators must expose their own algorithm/generator identifiers
 /// because changing QV generation, for example, must not invalidate unrelated
 /// deterministic application generators.
-pub const GENERATORS_SUBSYSTEM_ID: &str =
-    "zamani.quantum.benchmarking.generators";
+pub const GENERATORS_SUBSYSTEM_ID: &str = "zamani.quantum.benchmarking.generators";
 
 /// Public API version of the generator module boundary.
 ///
@@ -903,10 +902,7 @@ mod tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.benchmarking.generators"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.benchmarking.generators");
     }
 
     #[test]
@@ -933,11 +929,7 @@ mod tests {
 
     #[test]
     fn generator_module_inventory_contains_no_empty_identifiers() {
-        assert!(
-            module_ids()
-                .iter()
-                .all(|identifier| !identifier.is_empty())
-        );
+        assert!(module_ids().iter().all(|identifier| !identifier.is_empty()));
     }
 
     #[test]
@@ -956,27 +948,39 @@ mod tests {
     fn public_generator_boundaries_are_reachable() {
         // These references intentionally validate module wiring only. They do
         // not instantiate generator implementations or require a backend.
-        let _ = application::module_path!();
-        let _ = clifford::module_path!();
-        let _ = deterministic::module_path!();
-        let _ = mirror_circuits::module_path!();
-        let _ = pauli::module_path!();
-        let _ = qv::module_path!();
-        let _ = random::module_path!();
-        let _ = random_circuits::module_path!();
+        let names = [
+            std::any::type_name::<application::ApplicationGeneratorCapability>(),
+            std::any::type_name::<clifford::Pauli>(),
+            std::any::type_name::<deterministic::DeterministicSingleQubitGate>(),
+            std::any::type_name::<mirror_circuits::MirrorOperation>(),
+            std::any::type_name::<pauli::PauliError>(),
+            std::any::type_name::<qv::QuantumVolumeGenerationError>(),
+            std::any::type_name::<random::RandomError>(),
+            std::any::type_name::<random_circuits::RandomCircuitGeneratorError>(),
+        ];
+
+        assert!(names
+            .iter()
+            .all(|name| name.contains("benchmarking::generators")));
     }
 
     #[test]
     fn prelude_exposes_all_generator_boundaries() {
         use super::prelude::*;
 
-        let _ = application::module_path!();
-        let _ = clifford::module_path!();
-        let _ = deterministic::module_path!();
-        let _ = mirror_circuits::module_path!();
-        let _ = pauli::module_path!();
-        let _ = qv::module_path!();
-        let _ = random::module_path!();
-        let _ = random_circuits::module_path!();
+        let names = [
+            std::any::type_name::<application::ApplicationGeneratorCapability>(),
+            std::any::type_name::<clifford::Pauli>(),
+            std::any::type_name::<deterministic::DeterministicSingleQubitGate>(),
+            std::any::type_name::<mirror_circuits::MirrorOperation>(),
+            std::any::type_name::<pauli::PauliError>(),
+            std::any::type_name::<qv::QuantumVolumeGenerationError>(),
+            std::any::type_name::<random::RandomError>(),
+            std::any::type_name::<random_circuits::RandomCircuitGeneratorError>(),
+        ];
+
+        assert!(names
+            .iter()
+            .all(|name| name.contains("benchmarking::generators")));
     }
 }

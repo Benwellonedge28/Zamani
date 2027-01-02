@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Unicode-aware identifier recognition for the Zamani frontend.
@@ -76,7 +75,7 @@ use super::cursor::{Cursor, CursorPosition};
 ///
 /// Byte ranges are half-open: `start..end`.
 /// The spelling borrows directly from the original source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Identifier<'src> {
     spelling: &'src str,
     byte_range: Range<usize>,
@@ -222,9 +221,7 @@ pub fn is_identifier(spelling: &str) -> bool {
 ///
 /// Source slicing uses cursor byte offsets produced at character
 /// boundaries. No unsafe code or byte-wise UTF-8 traversal is used.
-pub fn scan_identifier<'src>(
-    cursor: &mut Cursor<'src>,
-) -> Option<Identifier<'src>> {
+pub fn scan_identifier<'src>(cursor: &mut Cursor<'src>) -> Option<Identifier<'src>> {
     let first = cursor.peek()?;
 
     if !is_identifier_start(first) {
@@ -268,13 +265,7 @@ mod tests {
     #[test]
     fn accepts_ascii_identifiers() {
         for spelling in [
-            "_",
-            "_value",
-            "value",
-            "Value",
-            "VALUE",
-            "value123",
-            "a_b_c",
+            "_", "_value", "value", "Value", "VALUE", "value123", "a_b_c",
         ] {
             assert!(
                 is_identifier(spelling),
@@ -330,7 +321,9 @@ mod tests {
 
     #[test]
     fn preserves_case_and_original_spelling() {
-        assert_ne!(is_identifier("value"), is_identifier("Value"));
+        // Both spellings are identifiers; they stay distinct because the
+        // scanner keeps case rather than folding it.
+        assert!(is_identifier("value") && is_identifier("Value"));
 
         let source = "value Value";
         let mut cursor = Cursor::new(source);
@@ -366,10 +359,7 @@ mod tests {
         let ident = scan_identifier(&mut cursor).expect("Unicode identifier");
 
         assert_eq!(ident.spelling(), "λ变量42");
-        assert_eq!(
-            &source[ident.byte_range()],
-            "λ变量42"
-        );
+        assert_eq!(&source[ident.byte_range()], "λ变量42");
         assert_eq!(cursor.peek(), Some('!'));
     }
 

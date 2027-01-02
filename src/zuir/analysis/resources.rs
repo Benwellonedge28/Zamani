@@ -116,11 +116,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::zuir::ir::resources::{
-    CapabilityIntent,
-    ResourceAssertion,
-    ResourceIntent,
-    ResourceIntentKind,
-    ResourceKey,
+    CapabilityIntent, ResourceAssertion, ResourceIntent, ResourceIntentKind, ResourceKey,
     TopologyIntent,
 };
 
@@ -205,7 +201,7 @@ impl ResourceAssertionFact {
 
     /// Borrow the canonical assertion.
     #[must_use]
-    pub fn assertion(&self) -> &ResourceAssertion {
+    pub const fn assertion(&self) -> &ResourceAssertion {
         &self.assertion
     }
 }
@@ -226,7 +222,7 @@ impl ResourceCapabilityFact {
 
     /// Borrow the canonical capability declaration.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityIntent {
+    pub const fn capability(&self) -> &CapabilityIntent {
         &self.capability
     }
 
@@ -259,7 +255,7 @@ impl ResourceTopologyFact {
 
     /// Borrow the canonical topology declaration.
     #[must_use]
-    pub fn topology(&self) -> &TopologyIntent {
+    pub const fn topology(&self) -> &TopologyIntent {
         &self.topology
     }
 
@@ -300,6 +296,10 @@ impl ResourceAnalysis {
     /// This operation indexes declarations only. It does not infer resource
     /// quantities, convert units, solve symbolic constraints, or inspect
     /// physical hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAnalysisError`] in these cases: an input intent failed its canonical validation contract; an input index exceeded the platform's index space; a collection could not reserve the requested additional capacity; or when `validate` or `try_reserve` fails.
     pub fn analyze<'a, I>(intents: I) -> ResourceAnalysisResult<Self>
     where
         I: IntoIterator<Item = &'a ResourceIntent>,
@@ -307,12 +307,12 @@ impl ResourceAnalysis {
         let mut analysis = Self::default();
 
         for (intent_index, intent) in intents.into_iter().enumerate() {
-            intent.validate().map_err(|error| {
-                ResourceAnalysisError::InvalidIntent {
+            intent
+                .validate()
+                .map_err(|error| ResourceAnalysisError::InvalidIntent {
                     intent_index,
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
 
             analysis
                 .input_intent_count
@@ -415,17 +415,13 @@ impl ResourceAnalysis {
     /// The returned indexes refer to [`Self::assertions`]. They preserve the
     /// original order of declarations for that dimension.
     #[must_use]
-    pub fn assertion_indexes_for(
-        &self,
-        dimension: &ResourceKey,
-    ) -> &[usize] {
+    pub fn assertion_indexes_for(&self, dimension: &ResourceKey) -> &[usize] {
         self.assertions_by_dimension
             .get(dimension)
             .map_or(&[], Vec::as_slice)
     }
 
     /// Iterate over assertion facts for a resource dimension.
-    #[must_use]
     pub fn assertions_for<'a>(
         &'a self,
         dimension: &'a ResourceKey,
@@ -439,16 +435,14 @@ impl ResourceAnalysis {
     ///
     /// Each vector contains indexes into [`Self::assertions`].
     #[must_use]
-    pub fn dimension_index(&self) -> &BTreeMap<ResourceKey, Vec<usize>> {
+    pub const fn dimension_index(&self) -> &BTreeMap<ResourceKey, Vec<usize>> {
         &self.assertions_by_dimension
     }
 
     /// Return whether any resource declarations were found.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.assertions.is_empty()
-            && self.capabilities.is_empty()
-            && self.topology.is_empty()
+    pub const fn is_empty(&self) -> bool {
+        self.assertions.is_empty() && self.capabilities.is_empty() && self.topology.is_empty()
     }
 
     /// Count mandatory resource assertions.
@@ -459,8 +453,7 @@ impl ResourceAnalysis {
             .filter(|fact| {
                 matches!(
                     fact.assertion.kind(),
-                    ResourceIntentKind::Requirement
-                        | ResourceIntentKind::Constraint
+                    ResourceIntentKind::Requirement | ResourceIntentKind::Constraint
                 )
             })
             .count()
@@ -471,9 +464,7 @@ impl ResourceAnalysis {
     pub fn budget_assertion_count(&self) -> usize {
         self.assertions
             .iter()
-            .filter(|fact| {
-                fact.assertion.kind() == ResourceIntentKind::Budget
-            })
+            .filter(|fact| fact.assertion.kind() == ResourceIntentKind::Budget)
             .count()
     }
 
@@ -494,12 +485,8 @@ impl ResourceAnalysis {
     /// Iterate over mandatory capability declarations.
     ///
     /// This does not query a target capability registry.
-    pub fn mandatory_capabilities(
-        &self,
-    ) -> impl Iterator<Item = &ResourceCapabilityFact> {
-        self.capabilities
-            .iter()
-            .filter(|fact| fact.is_mandatory())
+    pub fn mandatory_capabilities(&self) -> impl Iterator<Item = &ResourceCapabilityFact> {
+        self.capabilities.iter().filter(|fact| fact.is_mandatory())
     }
 
     /// Revalidate the internal index relationships.
@@ -507,6 +494,10 @@ impl ResourceAnalysis {
     /// This is useful at trust boundaries after receiving an analysis
     /// snapshot through an internal cache or future interchange adapter.
     /// It does not revalidate the original IR or prove target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAnalysisError`] in these cases: an input intent failed its canonical validation contract.
     pub fn validate(&self) -> ResourceAnalysisResult<()> {
         for (dimension, indexes) in &self.assertions_by_dimension {
             for &index in indexes {
@@ -549,11 +540,7 @@ impl ResourceAnalysis {
             }
         }
 
-        if self
-            .assertions_by_dimension
-            .values()
-            .any(Vec::is_empty)
-        {
+        if self.assertions_by_dimension.values().any(Vec::is_empty) {
             return Err(ResourceAnalysisError::InvalidIntent {
                 intent_index: 0,
                 reason: "dimension index contains an empty entry".to_owned(),
@@ -567,11 +554,7 @@ impl ResourceAnalysis {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::ir::resources::{
-        DecimalMagnitude,
-        ResourceQuantity,
-        ResourceRelation,
-    };
+    use crate::zuir::ir::resources::{DecimalMagnitude, ResourceQuantity, ResourceRelation};
 
     fn assertion(
         dimension: &str,
@@ -595,10 +578,8 @@ mod tests {
 
     #[test]
     fn empty_input_produces_empty_valid_analysis() {
-        let analysis = ResourceAnalysis::analyze(
-            std::iter::empty::<&ResourceIntent>(),
-        )
-        .expect("empty analysis");
+        let analysis = ResourceAnalysis::analyze(std::iter::empty::<&ResourceIntent>())
+            .expect("empty analysis");
 
         assert_eq!(analysis.input_intent_count(), 0);
         assert!(analysis.is_empty());
@@ -630,11 +611,9 @@ mod tests {
             .expect("add second assertion");
 
         let intents = [&first, &second];
-        let analysis =
-            ResourceAnalysis::analyze(intents).expect("resource analysis");
+        let analysis = ResourceAnalysis::analyze(intents).expect("resource analysis");
 
-        let dimension =
-            ResourceKey::new("memory.capacity").expect("valid dimension");
+        let dimension = ResourceKey::new("memory.capacity").expect("valid dimension");
         let facts: Vec<_> = analysis.assertions_for(&dimension).collect();
 
         assert_eq!(analysis.input_intent_count(), 2);
@@ -659,8 +638,7 @@ mod tests {
             ))
             .expect("add preference");
 
-        let analysis =
-            ResourceAnalysis::analyze([&intent]).expect("resource analysis");
+        let analysis = ResourceAnalysis::analyze([&intent]).expect("resource analysis");
 
         assert_eq!(analysis.mandatory_assertion_count(), 0);
         assert_eq!(analysis.advisory_assertion_count(), 1);
@@ -682,11 +660,9 @@ mod tests {
                 .expect("add assertion");
         }
 
-        let analysis =
-            ResourceAnalysis::analyze([&intent]).expect("resource analysis");
+        let analysis = ResourceAnalysis::analyze([&intent]).expect("resource analysis");
 
-        let dimension = ResourceKey::new("quantum.logical_qubits")
-            .expect("valid dimension");
+        let dimension = ResourceKey::new("quantum.logical_qubits").expect("valid dimension");
 
         assert_eq!(analysis.assertions_for(&dimension).count(), 2);
         assert!(analysis.validate().is_ok());
@@ -716,10 +692,8 @@ mod tests {
             ))
             .expect("add memory");
 
-        let first =
-            ResourceAnalysis::analyze([&intent]).expect("first analysis");
-        let second =
-            ResourceAnalysis::analyze([&intent]).expect("second analysis");
+        let first = ResourceAnalysis::analyze([&intent]).expect("first analysis");
+        let second = ResourceAnalysis::analyze([&intent]).expect("second analysis");
 
         assert_eq!(first, second);
         assert!(first.validate().is_ok());

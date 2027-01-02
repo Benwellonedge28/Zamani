@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -185,27 +184,18 @@ use crate::ai::ids::AiAgentId;
 // ============================================================================
 
 /// Result type for agent coordination operations.
-pub type AgentCoordinationResult<T> =
-    Result<T, AgentCoordinationError>;
+pub type AgentCoordinationResult<T> = Result<T, AgentCoordinationError>;
 
 // ============================================================================
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_name(
-    value: &str,
-    field: &'static str,
-) -> AgentCoordinationResult<()> {
-    if value.is_empty()
-        || value.trim() != value
-        || value.chars().any(char::is_control)
-    {
-        return Err(
-            AgentCoordinationError::InvalidName {
-                field,
-                value: value.to_owned(),
-            },
-        );
+fn validate_name(value: &str, field: &'static str) -> AgentCoordinationResult<()> {
+    if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+        return Err(AgentCoordinationError::InvalidName {
+            field,
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
@@ -220,28 +210,18 @@ fn validate_name(
 /// This can identify:
 ///
 /// - groups;
-//! - strategies;
-//! - roles;
-//! - relationship kinds;
-//! - coordination extensions.
+/// - strategies;
+/// - roles;
+/// - relationship kinds;
+/// - coordination extensions.
 ///
 /// It is not a source-language name resolver.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CoordinationName(String);
 
 impl CoordinationName {
     /// Construct a validated coordination name.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCoordinationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCoordinationResult<Self> {
         let value = value.into();
 
         validate_name(&value, "coordination name")?;
@@ -257,10 +237,7 @@ impl CoordinationName {
 }
 
 impl fmt::Display for CoordinationName {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -274,36 +251,26 @@ impl fmt::Display for CoordinationName {
 /// The referenced entity may belong to:
 ///
 /// - the semantic type system;
-//! - capabilities;
-//! - requirements;
-//! - contracts;
-//! - policies;
-//! - provenance;
-//! - planning;
-//! - communication;
-//! - hybrid computation;
-//! - distributed computation.
+/// - capabilities;
+/// - requirements;
+/// - contracts;
+/// - policies;
+/// - provenance;
+/// - planning;
+/// - communication;
+/// - hybrid computation;
+/// - distributed computation.
 ///
 /// This type does not resolve or implement the referenced entity.
 ///
 /// Resolution remains the responsibility of the canonical frontend
 /// and relevant subsystem.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CoordinationReference(String);
 
 impl CoordinationReference {
     /// Construct a semantic reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCoordinationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCoordinationResult<Self> {
         let value = value.into();
 
         validate_name(&value, "semantic reference")?;
@@ -319,10 +286,7 @@ impl CoordinationReference {
 }
 
 impl fmt::Display for CoordinationReference {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -344,12 +308,7 @@ impl fmt::Display for CoordinationReference {
 /// - `coordination::federated`
 /// - `coordination::negotiated`
 /// - `coordination::custom`
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CoordinationStrategy {
     name: CoordinationName,
 
@@ -360,9 +319,7 @@ pub struct CoordinationStrategy {
 
 impl CoordinationStrategy {
     /// Construct a coordination strategy descriptor.
-    pub fn new(
-        name: CoordinationName,
-    ) -> Self {
+    pub fn new(name: CoordinationName) -> Self {
         Self {
             name,
             version: None,
@@ -371,10 +328,7 @@ impl CoordinationStrategy {
     }
 
     /// Set the strategy version.
-    pub fn with_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> AgentCoordinationResult<Self> {
+    pub fn with_version(mut self, version: impl Into<String>) -> AgentCoordinationResult<Self> {
         let version = version.into();
 
         validate_name(&version, "strategy version")?;
@@ -399,11 +353,7 @@ impl CoordinationStrategy {
         validate_name(&name, "strategy parameter")?;
 
         if self.parameters.contains_key(&name) {
-            return Err(
-                AgentCoordinationError::DuplicateStrategyParameter {
-                    name,
-                },
-            );
+            return Err(AgentCoordinationError::DuplicateStrategyParameter { name });
         }
 
         self.parameters.insert(name, value);
@@ -430,9 +380,7 @@ impl CoordinationStrategy {
     }
 
     /// Validate strategy structure.
-    pub fn validate(
-        &self,
-    ) -> AgentCoordinationResult<()> {
+    pub fn validate(&self) -> AgentCoordinationResult<()> {
         for name in self.parameters.keys() {
             validate_name(name, "strategy parameter")?;
         }
@@ -450,12 +398,7 @@ impl CoordinationStrategy {
 /// This declares a logical requirement.
 ///
 /// It does not implement consensus or quorum algorithms.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ParticipationRequirement {
     /// Every declared participant is required.
     All,
@@ -483,22 +426,12 @@ impl Default for ParticipationRequirement {
 /// A declarative role assigned to a participating agent.
 ///
 /// Roles are open-world and are not execution privileges.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CoordinationRole(CoordinationName);
 
 impl CoordinationRole {
     /// Construct a coordination role.
-    pub fn new(
-        name: CoordinationName,
-    ) -> Self {
+    pub fn new(name: CoordinationName) -> Self {
         Self(name)
     }
 
@@ -514,16 +447,7 @@ impl CoordinationRole {
 // ============================================================================
 
 /// Whether participation is mandatory or optional.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ParticipationKind {
     /// The participant is required by the declaration.
     Required,
@@ -533,12 +457,7 @@ pub enum ParticipationKind {
 }
 
 /// A declarative agent participation record.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentParticipation {
     agent_id: AiAgentId,
 
@@ -552,9 +471,7 @@ pub struct AgentParticipation {
 impl AgentParticipation {
     /// Construct a required participant.
     #[must_use]
-    pub fn required(
-        agent_id: AiAgentId,
-    ) -> Self {
+    pub fn required(agent_id: AiAgentId) -> Self {
         Self {
             agent_id,
             role: None,
@@ -565,9 +482,7 @@ impl AgentParticipation {
 
     /// Construct an optional participant.
     #[must_use]
-    pub fn optional(
-        agent_id: AiAgentId,
-    ) -> Self {
+    pub fn optional(agent_id: AiAgentId) -> Self {
         Self {
             agent_id,
             role: None,
@@ -578,10 +493,7 @@ impl AgentParticipation {
 
     /// Assign a logical coordination role.
     #[must_use]
-    pub fn with_role(
-        mut self,
-        role: CoordinationRole,
-    ) -> Self {
+    pub fn with_role(mut self, role: CoordinationRole) -> Self {
         self.role = Some(role);
         self
     }
@@ -598,12 +510,10 @@ impl AgentParticipation {
         validate_name(&name, "participant attribute")?;
 
         if self.attributes.contains_key(&name) {
-            return Err(
-                AgentCoordinationError::DuplicateParticipantAttribute {
-                    agent_id: self.agent_id,
-                    name,
-                },
-            );
+            return Err(AgentCoordinationError::DuplicateParticipantAttribute {
+                agent_id: self.agent_id,
+                name,
+            });
         }
 
         self.attributes.insert(name, value);
@@ -641,22 +551,12 @@ impl AgentParticipation {
 // ============================================================================
 
 /// An open-world relationship classification.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct CoordinationRelationshipKind(CoordinationName);
 
 impl CoordinationRelationshipKind {
     /// Construct a relationship classification.
-    pub fn new(
-        name: CoordinationName,
-    ) -> Self {
+    pub fn new(name: CoordinationName) -> Self {
         Self(name)
     }
 
@@ -676,19 +576,14 @@ impl CoordinationRelationshipKind {
 /// Examples include:
 ///
 /// - delegation;
-//! - supervision;
-//! - collaboration;
-//! - dependency;
-//! - coordination;
-//! - synchronization.
+/// - supervision;
+/// - collaboration;
+/// - dependency;
+/// - coordination;
+/// - synchronization.
 ///
 /// This record does not execute the relationship.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentCoordinationRelationship {
     source: AiAgentId,
 
@@ -707,11 +602,7 @@ impl AgentCoordinationRelationship {
         kind: CoordinationRelationshipKind,
     ) -> AgentCoordinationResult<Self> {
         if source == target {
-            return Err(
-                AgentCoordinationError::SelfRelationship {
-                    agent_id: source,
-                },
-            );
+            return Err(AgentCoordinationError::SelfRelationship { agent_id: source });
         }
 
         Ok(Self {
@@ -724,10 +615,7 @@ impl AgentCoordinationRelationship {
 
     /// Attach a canonical semantic condition reference.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: CoordinationReference,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: CoordinationReference) -> Self {
         self.condition = Some(condition);
         self
     }
@@ -768,12 +656,7 @@ impl AgentCoordinationRelationship {
 /// An agent may participate in multiple groups.
 ///
 /// Group membership does not imply physical co-location.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AgentCoordinationGroup {
     name: CoordinationName,
 
@@ -796,10 +679,7 @@ pub struct AgentCoordinationGroup {
 
 impl AgentCoordinationGroup {
     /// Construct a coordination group.
-    pub fn new(
-        name: CoordinationName,
-        strategy: CoordinationStrategy,
-    ) -> Self {
+    pub fn new(name: CoordinationName, strategy: CoordinationStrategy) -> Self {
         Self {
             name,
             strategy,
@@ -815,10 +695,7 @@ impl AgentCoordinationGroup {
 
     /// Set the participation requirement.
     #[must_use]
-    pub fn with_participation_requirement(
-        mut self,
-        requirement: ParticipationRequirement,
-    ) -> Self {
+    pub fn with_participation_requirement(mut self, requirement: ParticipationRequirement) -> Self {
         self.participation = requirement;
         self
     }
@@ -837,57 +714,43 @@ impl AgentCoordinationGroup {
 
     /// Return the participation requirement.
     #[must_use]
-    pub fn participation_requirement(
-        &self,
-    ) -> &ParticipationRequirement {
+    pub fn participation_requirement(&self) -> &ParticipationRequirement {
         &self.participation
     }
 
     /// Return the participants in deterministic identity order.
     #[must_use]
-    pub fn participants(
-        &self,
-    ) -> &BTreeMap<AiAgentId, AgentParticipation> {
+    pub fn participants(&self) -> &BTreeMap<AiAgentId, AgentParticipation> {
         &self.participants
     }
 
     /// Return the group relationships.
     #[must_use]
-    pub fn relationships(
-        &self,
-    ) -> &[AgentCoordinationRelationship] {
+    pub fn relationships(&self) -> &[AgentCoordinationRelationship] {
         &self.relationships
     }
 
     /// Return shared semantic requirement references.
     #[must_use]
-    pub fn requirements(
-        &self,
-    ) -> &BTreeSet<CoordinationReference> {
+    pub fn requirements(&self) -> &BTreeSet<CoordinationReference> {
         &self.requirements
     }
 
     /// Return canonical capability references.
     #[must_use]
-    pub fn capabilities(
-        &self,
-    ) -> &BTreeSet<CoordinationReference> {
+    pub fn capabilities(&self) -> &BTreeSet<CoordinationReference> {
         &self.capabilities
     }
 
     /// Return policy references.
     #[must_use]
-    pub fn policies(
-        &self,
-    ) -> &BTreeSet<CoordinationReference> {
+    pub fn policies(&self) -> &BTreeSet<CoordinationReference> {
         &self.policies
     }
 
     /// Return provenance references.
     #[must_use]
-    pub fn provenance(
-        &self,
-    ) -> &BTreeSet<CoordinationReference> {
+    pub fn provenance(&self) -> &BTreeSet<CoordinationReference> {
         &self.provenance
     }
 
@@ -901,11 +764,7 @@ impl AgentCoordinationGroup {
         let id = participant.agent_id();
 
         if self.participants.contains_key(&id) {
-            return Err(
-                AgentCoordinationError::DuplicateParticipant {
-                    agent_id: id,
-                },
-            );
+            return Err(AgentCoordinationError::DuplicateParticipant { agent_id: id });
         }
 
         self.participants.insert(id, participant);
@@ -918,28 +777,19 @@ impl AgentCoordinationGroup {
     /// Relationships involving the participant are also removed.
     ///
     /// Returns the removed participant when present.
-    pub fn remove_participant(
-        &mut self,
-        agent_id: AiAgentId,
-    ) -> Option<AgentParticipation> {
+    pub fn remove_participant(&mut self, agent_id: AiAgentId) -> Option<AgentParticipation> {
         let removed = self.participants.remove(&agent_id)?;
 
-        self.relationships.retain(
-            |relationship| {
-                relationship.source() != agent_id
-                    && relationship.target() != agent_id
-            },
-        );
+        self.relationships.retain(|relationship| {
+            relationship.source() != agent_id && relationship.target() != agent_id
+        });
 
         Some(removed)
     }
 
     /// Find a participant by canonical identity.
     #[must_use]
-    pub fn find_participant(
-        &self,
-        agent_id: AiAgentId,
-    ) -> Option<&AgentParticipation> {
+    pub fn find_participant(&self, agent_id: AiAgentId) -> Option<&AgentParticipation> {
         self.participants.get(&agent_id)
     }
 
@@ -954,25 +804,15 @@ impl AgentCoordinationGroup {
         let target = relationship.target();
 
         if !self.participants.contains_key(&source) {
-            return Err(
-                AgentCoordinationError::UnknownParticipant {
-                    agent_id: source,
-                },
-            );
+            return Err(AgentCoordinationError::UnknownParticipant { agent_id: source });
         }
 
         if !self.participants.contains_key(&target) {
-            return Err(
-                AgentCoordinationError::UnknownParticipant {
-                    agent_id: target,
-                },
-            );
+            return Err(AgentCoordinationError::UnknownParticipant { agent_id: target });
         }
 
         if self.relationships.contains(&relationship) {
-            return Err(
-                AgentCoordinationError::DuplicateRelationship,
-            );
+            return Err(AgentCoordinationError::DuplicateRelationship);
         }
 
         self.relationships.push(relationship);
@@ -981,10 +821,7 @@ impl AgentCoordinationGroup {
     }
 
     /// Add a shared semantic requirement reference.
-    pub fn add_requirement(
-        &mut self,
-        reference: CoordinationReference,
-    ) {
+    pub fn add_requirement(&mut self, reference: CoordinationReference) {
         self.requirements.insert(reference);
     }
 
@@ -992,63 +829,45 @@ impl AgentCoordinationGroup {
     ///
     /// The capability must be resolved and verified by the
     /// canonical capability infrastructure.
-    pub fn add_capability(
-        &mut self,
-        reference: CoordinationReference,
-    ) {
+    pub fn add_capability(&mut self, reference: CoordinationReference) {
         self.capabilities.insert(reference);
     }
 
     /// Add a policy reference.
     ///
     /// Policy interpretation and enforcement remain external.
-    pub fn add_policy(
-        &mut self,
-        reference: CoordinationReference,
-    ) {
+    pub fn add_policy(&mut self, reference: CoordinationReference) {
         self.policies.insert(reference);
     }
 
     /// Add a provenance reference.
-    pub fn add_provenance(
-        &mut self,
-        reference: CoordinationReference,
-    ) {
+    pub fn add_provenance(&mut self, reference: CoordinationReference) {
         self.provenance.insert(reference);
     }
 
     /// Validate the complete coordination group.
-    pub fn validate(
-        &self,
-    ) -> AgentCoordinationResult<()> {
+    pub fn validate(&self) -> AgentCoordinationResult<()> {
         self.strategy.validate()?;
 
         if self.participants.is_empty() {
-            return Err(
-                AgentCoordinationError::EmptyGroup {
-                    name: self.name.clone(),
-                },
-            );
+            return Err(AgentCoordinationError::EmptyGroup {
+                name: self.name.clone(),
+            });
         }
 
         match self.participation {
-            ParticipationRequirement::All
-            | ParticipationRequirement::Any => {}
+            ParticipationRequirement::All | ParticipationRequirement::Any => {}
 
             ParticipationRequirement::AtLeast(required) => {
                 if required == 0 {
-                    return Err(
-                        AgentCoordinationError::InvalidParticipationRequirement,
-                    );
+                    return Err(AgentCoordinationError::InvalidParticipationRequirement);
                 }
 
                 if required > self.participants.len() {
-                    return Err(
-                        AgentCoordinationError::InsufficientParticipants {
-                            required,
-                            available: self.participants.len(),
-                        },
-                    );
+                    return Err(AgentCoordinationError::InsufficientParticipants {
+                        required,
+                        available: self.participants.len(),
+                    });
                 }
             }
 
@@ -1058,30 +877,20 @@ impl AgentCoordinationGroup {
         let mut relationships = BTreeSet::new();
 
         for relationship in &self.relationships {
-            if !self.participants.contains_key(
-                &relationship.source(),
-            ) {
-                return Err(
-                    AgentCoordinationError::UnknownParticipant {
-                        agent_id: relationship.source(),
-                    },
-                );
+            if !self.participants.contains_key(&relationship.source()) {
+                return Err(AgentCoordinationError::UnknownParticipant {
+                    agent_id: relationship.source(),
+                });
             }
 
-            if !self.participants.contains_key(
-                &relationship.target(),
-            ) {
-                return Err(
-                    AgentCoordinationError::UnknownParticipant {
-                        agent_id: relationship.target(),
-                    },
-                );
+            if !self.participants.contains_key(&relationship.target()) {
+                return Err(AgentCoordinationError::UnknownParticipant {
+                    agent_id: relationship.target(),
+                });
             }
 
             if !relationships.insert(relationship) {
-                return Err(
-                    AgentCoordinationError::DuplicateRelationship,
-                );
+                return Err(AgentCoordinationError::DuplicateRelationship);
             }
         }
 
@@ -1101,13 +910,7 @@ impl AgentCoordinationGroup {
 ///
 /// Actual placement, partitioning, scheduling and execution
 /// are performed by their respective infrastructure.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct AgentCoordinationPlan {
     groups: BTreeMap<CoordinationName, AgentCoordinationGroup>,
 }
@@ -1121,9 +924,7 @@ impl AgentCoordinationPlan {
 
     /// Return all coordination groups.
     #[must_use]
-    pub fn groups(
-        &self,
-    ) -> &BTreeMap<CoordinationName, AgentCoordinationGroup> {
+    pub fn groups(&self) -> &BTreeMap<CoordinationName, AgentCoordinationGroup> {
         &self.groups
     }
 
@@ -1142,20 +943,13 @@ impl AgentCoordinationPlan {
     /// Add a coordination group.
     ///
     /// The group is validated before insertion.
-    pub fn add_group(
-        &mut self,
-        group: AgentCoordinationGroup,
-    ) -> AgentCoordinationResult<()> {
+    pub fn add_group(&mut self, group: AgentCoordinationGroup) -> AgentCoordinationResult<()> {
         group.validate()?;
 
         let name = group.name().clone();
 
         if self.groups.contains_key(&name) {
-            return Err(
-                AgentCoordinationError::DuplicateGroup {
-                    name,
-                },
-            );
+            return Err(AgentCoordinationError::DuplicateGroup { name });
         }
 
         self.groups.insert(name, group);
@@ -1165,20 +959,14 @@ impl AgentCoordinationPlan {
 
     /// Find a coordination group by name.
     #[must_use]
-    pub fn find_group(
-        &self,
-        name: &CoordinationName,
-    ) -> Option<&AgentCoordinationGroup> {
+    pub fn find_group(&self, name: &CoordinationName) -> Option<&AgentCoordinationGroup> {
         self.groups.get(name)
     }
 
     /// Remove a coordination group.
     ///
     /// Returns the removed group when present.
-    pub fn remove_group(
-        &mut self,
-        name: &CoordinationName,
-    ) -> Option<AgentCoordinationGroup> {
+    pub fn remove_group(&mut self, name: &CoordinationName) -> Option<AgentCoordinationGroup> {
         self.groups.remove(name)
     }
 
@@ -1186,10 +974,7 @@ impl AgentCoordinationPlan {
     ///
     /// If any group conflicts or fails validation, the original
     /// plan remains unchanged.
-    pub fn merge(
-        &mut self,
-        other: Self,
-    ) -> AgentCoordinationResult<()> {
+    pub fn merge(&mut self, other: Self) -> AgentCoordinationResult<()> {
         let mut candidate = self.clone();
 
         for (_, group) in other.groups {
@@ -1204,9 +989,7 @@ impl AgentCoordinationPlan {
     /// Validate all coordination groups.
     ///
     /// Groups are evaluated in deterministic name order.
-    pub fn validate(
-        &self,
-    ) -> AgentCoordinationResult<()> {
+    pub fn validate(&self) -> AgentCoordinationResult<()> {
         for group in self.groups.values() {
             group.validate()?;
         }
@@ -1237,12 +1020,7 @@ impl AgentCoordinationPlan {
 // ============================================================================
 
 /// Errors produced by declarative agent coordination.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum AgentCoordinationError {
     /// An invalid name or reference was supplied.
     InvalidName {
@@ -1315,73 +1093,40 @@ pub enum AgentCoordinationError {
 }
 
 impl fmt::Display for AgentCoordinationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidName { field, value } => {
-                write!(
-                    f,
-                    "Invalid {field}: {value:?}"
-                )
+                write!(f, "Invalid {field}: {value:?}")
             }
 
             Self::DuplicateStrategyParameter { name } => {
-                write!(
-                    f,
-                    "Duplicate coordination strategy parameter: {name}"
-                )
+                write!(f, "Duplicate coordination strategy parameter: {name}")
             }
 
             Self::DuplicateParticipant { agent_id } => {
-                write!(
-                    f,
-                    "Duplicate coordination participant: {agent_id}"
-                )
+                write!(f, "Duplicate coordination participant: {agent_id}")
             }
 
-            Self::DuplicateParticipantAttribute {
-                agent_id,
-                name,
-            } => {
-                write!(
-                    f,
-                    "Duplicate attribute {name} for agent {agent_id}"
-                )
+            Self::DuplicateParticipantAttribute { agent_id, name } => {
+                write!(f, "Duplicate attribute {name} for agent {agent_id}")
             }
 
             Self::UnknownParticipant { agent_id } => {
-                write!(
-                    f,
-                    "Unknown coordination participant: {agent_id}"
-                )
+                write!(f, "Unknown coordination participant: {agent_id}")
             }
 
             Self::SelfRelationship { agent_id } => {
-                write!(
-                    f,
-                    "Self-relationship is invalid for agent {agent_id}"
-                )
+                write!(f, "Self-relationship is invalid for agent {agent_id}")
             }
 
-            Self::DuplicateRelationship => {
-                f.write_str(
-                    "Duplicate agent coordination relationship"
-                )
-            }
+            Self::DuplicateRelationship => f.write_str("Duplicate agent coordination relationship"),
 
             Self::EmptyGroup { name } => {
-                write!(
-                    f,
-                    "Coordination group {name} has no participants"
-                )
+                write!(f, "Coordination group {name} has no participants")
             }
 
             Self::InvalidParticipationRequirement => {
-                f.write_str(
-                    "Participation requirement must be greater than zero"
-                )
+                f.write_str("Participation requirement must be greater than zero")
             }
 
             Self::InsufficientParticipants {
@@ -1396,10 +1141,7 @@ impl fmt::Display for AgentCoordinationError {
             }
 
             Self::DuplicateGroup { name } => {
-                write!(
-                    f,
-                    "Duplicate coordination group: {name}"
-                )
+                write!(f, "Duplicate coordination group: {name}")
             }
         }
     }
@@ -1424,30 +1166,20 @@ mod tests {
     }
 
     fn strategy() -> CoordinationStrategy {
-        CoordinationStrategy::new(
-            name("coordination::collaborative"),
-        )
+        CoordinationStrategy::new(name("coordination::collaborative"))
     }
 
-    fn participant(
-        id: u128,
-    ) -> AgentParticipation {
+    fn participant(id: u128) -> AgentParticipation {
         AgentParticipation::required(agent(id))
     }
 
-    fn group(
-        group_name: &str,
-        participants: &[u128],
-    ) -> AgentCoordinationGroup {
-        let mut group = AgentCoordinationGroup::new(
-            name(group_name),
-            strategy(),
-        );
+    fn group(group_name: &str, participants: &[u128]) -> AgentCoordinationGroup {
+        let mut group = AgentCoordinationGroup::new(name(group_name), strategy());
 
         for id in participants {
-            group.add_participant(
-                participant(*id),
-            ).expect("participant insertion");
+            group
+                .add_participant(participant(*id))
+                .expect("participant insertion");
         }
 
         group
@@ -1457,10 +1189,7 @@ mod tests {
     fn accepts_valid_coordination_name() {
         let value = name("coordination::swarm");
 
-        assert_eq!(
-            value.as_str(),
-            "coordination::swarm"
-        );
+        assert_eq!(value.as_str(), "coordination::swarm");
     }
 
     #[test]
@@ -1476,26 +1205,20 @@ mod tests {
 
     #[test]
     fn accepts_open_world_strategies() {
-        let custom = CoordinationStrategy::new(
-            name("future::quantum_neuro_symbolic"),
-        );
+        let custom = CoordinationStrategy::new(name("future::quantum_neuro_symbolic"));
 
-        assert_eq!(
-            custom.name().as_str(),
-            "future::quantum_neuro_symbolic"
-        );
+        assert_eq!(custom.name().as_str(), "future::quantum_neuro_symbolic");
     }
 
     #[test]
     fn strategy_parameters_are_unique() {
         let mut value = strategy();
 
-        value.add_parameter("mode", "adaptive")
+        value
+            .add_parameter("mode", "adaptive")
             .expect("first parameter");
 
-        assert!(
-            value.add_parameter("mode", "static").is_err()
-        );
+        assert!(value.add_parameter("mode", "static").is_err());
 
         assert_eq!(
             value.parameters().get("mode").map(String::as_str),
@@ -1507,18 +1230,15 @@ mod tests {
     fn supports_required_and_optional_participants() {
         let mut value = group("research", &[]);
 
-        value.add_participant(
-            AgentParticipation::required(agent(1)),
-        ).expect("required participant");
+        value
+            .add_participant(AgentParticipation::required(agent(1)))
+            .expect("required participant");
 
-        value.add_participant(
-            AgentParticipation::optional(agent(2)),
-        ).expect("optional participant");
+        value
+            .add_participant(AgentParticipation::optional(agent(2)))
+            .expect("optional participant");
 
-        assert_eq!(
-            value.participants().len(),
-            2
-        );
+        assert_eq!(value.participants().len(), 2);
 
         assert_eq!(
             value.find_participant(agent(1)).unwrap().kind(),
@@ -1535,33 +1255,23 @@ mod tests {
     fn rejects_duplicate_participants() {
         let mut value = group("research", &[1]);
 
-        assert!(
-            value.add_participant(participant(1)).is_err()
-        );
+        assert!(value.add_participant(participant(1)).is_err());
     }
 
     #[test]
     fn supports_agent_roles() {
-        let role = CoordinationRole::new(
-            name("researcher"),
-        );
+        let role = CoordinationRole::new(name("researcher"));
 
         let value = participant(1).with_role(role);
 
-        assert_eq!(
-            value.role().unwrap().name().as_str(),
-            "researcher"
-        );
+        assert_eq!(value.role().unwrap().name().as_str(), "researcher");
     }
 
     #[test]
     fn supports_participant_attributes() {
         let mut value = participant(1);
 
-        value.add_attribute(
-            "domain",
-            "quantum",
-        ).expect("attribute");
+        value.add_attribute("domain", "quantum").expect("attribute");
 
         assert_eq!(
             value.attributes().get("domain"),
@@ -1573,12 +1283,11 @@ mod tests {
     fn rejects_duplicate_participant_attributes() {
         let mut value = participant(1);
 
-        value.add_attribute("domain", "classical")
+        value
+            .add_attribute("domain", "classical")
             .expect("first attribute");
 
-        assert!(
-            value.add_attribute("domain", "quantum").is_err()
-        );
+        assert!(value.add_attribute("domain", "quantum").is_err());
     }
 
     #[test]
@@ -1586,9 +1295,7 @@ mod tests {
         let result = AgentCoordinationRelationship::new(
             agent(1),
             agent(1),
-            CoordinationRelationshipKind::new(
-                name("delegation"),
-            ),
+            CoordinationRelationshipKind::new(name("delegation")),
         );
 
         assert!(matches!(
@@ -1602,9 +1309,7 @@ mod tests {
         let relationship = AgentCoordinationRelationship::new(
             agent(1),
             agent(2),
-            CoordinationRelationshipKind::new(
-                name("delegation"),
-            ),
+            CoordinationRelationshipKind::new(name("delegation")),
         );
 
         assert!(relationship.is_ok());
@@ -1617,10 +1322,9 @@ mod tests {
         let relationship = AgentCoordinationRelationship::new(
             agent(1),
             agent(2),
-            CoordinationRelationshipKind::new(
-                name("delegation"),
-            ),
-        ).expect("relationship");
+            CoordinationRelationshipKind::new(name("delegation")),
+        )
+        .expect("relationship");
 
         assert!(matches!(
             value.add_relationship(relationship),
@@ -1635,10 +1339,9 @@ mod tests {
         let relationship = AgentCoordinationRelationship::new(
             agent(1),
             agent(2),
-            CoordinationRelationshipKind::new(
-                name("supervision"),
-            ),
-        ).expect("relationship");
+            CoordinationRelationshipKind::new(name("supervision")),
+        )
+        .expect("relationship");
 
         assert!(value.add_relationship(relationship).is_err());
     }
@@ -1663,9 +1366,7 @@ mod tests {
     #[test]
     fn validates_participation_threshold() {
         let value = group("research", &[1, 2])
-            .with_participation_requirement(
-                ParticipationRequirement::AtLeast(3),
-            );
+            .with_participation_requirement(ParticipationRequirement::AtLeast(3));
 
         assert!(matches!(
             value.validate(),
@@ -1676,26 +1377,19 @@ mod tests {
     #[test]
     fn rejects_zero_participation_threshold() {
         let value = group("research", &[1])
-            .with_participation_requirement(
-                ParticipationRequirement::AtLeast(0),
-            );
+            .with_participation_requirement(ParticipationRequirement::AtLeast(0));
 
         assert!(matches!(
             value.validate(),
-            Err(
-                AgentCoordinationError::InvalidParticipationRequirement
-            )
+            Err(AgentCoordinationError::InvalidParticipationRequirement)
         ));
     }
 
     #[test]
     fn accepts_custom_participation_requirement() {
-        let value = group("research", &[1, 2])
-            .with_participation_requirement(
-                ParticipationRequirement::Custom(
-                    name("future::weighted_consensus"),
-                ),
-            );
+        let value = group("research", &[1, 2]).with_participation_requirement(
+            ParticipationRequirement::Custom(name("future::weighted_consensus")),
+        );
 
         assert!(value.validate().is_ok());
     }
@@ -1705,27 +1399,16 @@ mod tests {
         let mut value = group("hybrid", &[1, 2]);
 
         value.add_requirement(
-            CoordinationReference::new(
-                "semantic::resource_requirement",
-            ).expect("reference"),
+            CoordinationReference::new("semantic::resource_requirement").expect("reference"),
         );
 
-        value.add_capability(
-            CoordinationReference::new(
-                "quantum::computation",
-            ).expect("reference"),
-        );
+        value
+            .add_capability(CoordinationReference::new("quantum::computation").expect("reference"));
 
-        value.add_policy(
-            CoordinationReference::new(
-                "security::agent_policy",
-            ).expect("reference"),
-        );
+        value.add_policy(CoordinationReference::new("security::agent_policy").expect("reference"));
 
         value.add_provenance(
-            CoordinationReference::new(
-                "provenance::source_declaration",
-            ).expect("reference"),
+            CoordinationReference::new("provenance::source_declaration").expect("reference"),
         );
 
         assert_eq!(value.requirements().len(), 1);
@@ -1768,24 +1451,23 @@ mod tests {
         plan.add_group(group("research", &[1]))
             .expect("first group");
 
-        assert!(plan.add_group(
-            group("research", &[2])
-        ).is_err());
+        assert!(plan.add_group(group("research", &[2])).is_err());
     }
 
     #[test]
     fn removes_participant_and_relationships() {
         let mut value = group("research", &[1, 2]);
 
-        value.add_relationship(
-            AgentCoordinationRelationship::new(
-                agent(1),
-                agent(2),
-                CoordinationRelationshipKind::new(
-                    name("delegation"),
-                ),
-            ).expect("relationship"),
-        ).expect("relationship insertion");
+        value
+            .add_relationship(
+                AgentCoordinationRelationship::new(
+                    agent(1),
+                    agent(2),
+                    CoordinationRelationshipKind::new(name("delegation")),
+                )
+                .expect("relationship"),
+            )
+            .expect("relationship insertion");
 
         assert_eq!(value.relationships().len(), 1);
 
@@ -1799,11 +1481,9 @@ mod tests {
     fn plan_validation_is_deterministic() {
         let mut plan = AgentCoordinationPlan::new();
 
-        plan.add_group(group("zeta", &[1, 2]))
-            .expect("group");
+        plan.add_group(group("zeta", &[1, 2])).expect("group");
 
-        plan.add_group(group("alpha", &[3, 4]))
-            .expect("group");
+        plan.add_group(group("alpha", &[3, 4])).expect("group");
 
         assert!(plan.validate().is_ok());
 
@@ -1817,37 +1497,36 @@ mod tests {
     fn merge_is_atomic_on_conflict() {
         let mut original = AgentCoordinationPlan::new();
 
-        original.add_group(group("research", &[1]))
+        original
+            .add_group(group("research", &[1]))
             .expect("original group");
 
         let mut incoming = AgentCoordinationPlan::new();
 
-        incoming.add_group(group("verification", &[2]))
+        incoming
+            .add_group(group("verification", &[2]))
             .expect("incoming group");
 
-        incoming.add_group(group("research", &[3]))
+        incoming
+            .add_group(group("research", &[3]))
             .expect("conflicting group");
 
         assert!(original.merge(incoming).is_err());
 
         assert_eq!(original.len(), 1);
 
-        assert!(
-            original.find_group(&name("verification")).is_none()
-        );
+        assert!(original.find_group(&name("verification")).is_none());
     }
 
     #[test]
     fn merge_succeeds_without_conflicts() {
         let mut first = AgentCoordinationPlan::new();
 
-        first.add_group(group("research", &[1]))
-            .expect("group");
+        first.add_group(group("research", &[1])).expect("group");
 
         let mut second = AgentCoordinationPlan::new();
 
-        second.add_group(group("analysis", &[2]))
-            .expect("group");
+        second.add_group(group("analysis", &[2])).expect("group");
 
         first.merge(second).expect("merge");
 
@@ -1861,9 +1540,9 @@ mod tests {
 
         let mut value = group("large", &[]);
 
-        value.add_participant(
-            AgentParticipation::required(id),
-        ).expect("participant");
+        value
+            .add_participant(AgentParticipation::required(id))
+            .expect("participant");
 
         assert!(value.find_participant(id).is_some());
     }
@@ -1873,7 +1552,8 @@ mod tests {
         let mut value = group("scalable", &[]);
 
         for id in 1..=10_000_u128 {
-            value.add_participant(participant(id))
+            value
+                .add_participant(participant(id))
                 .expect("participant insertion");
         }
 

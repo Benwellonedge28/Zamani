@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -180,62 +179,37 @@ pub mod resources;
 
 // Structural validation.
 pub use self::structural::{
-    validate_structure,
-    validate_structure_with_config,
-    StructuralBudget,
-    StructuralGraph,
-    StructuralNode,
-    StructuralValidationConfig,
-    StructuralValidationError,
+    validate_structure, validate_structure_with_config, StructuralBudget, StructuralGraph,
+    StructuralNode, StructuralValidationConfig, StructuralValidationError,
     StructuralValidationStatistics,
 };
 
 // Semantic type validation.
 pub use self::types::{
-    validate_classical_type,
-    validate_classical_type_with_config,
-    validate_classical_types,
-    ClassicalTypeValidationConfig,
-    ClassicalTypeValidationError,
-    TypeValidationStage,
+    validate_classical_type, validate_classical_type_with_config, validate_classical_types,
+    ClassicalTypeValidationConfig, ClassicalTypeValidationError, TypeValidationStage,
 };
 
 // Shape validation.
 pub use self::shapes::{
-    broadcast_shapes,
-    compare_dimensions,
-    compare_shapes,
-    validate_dimension,
-    validate_shape,
-    DimensionRelation,
-    ShapeValidationError,
+    broadcast_shapes, compare_dimensions, compare_shapes, validate_dimension, validate_shape,
+    DimensionRelation, ShapeValidationError,
 };
 
 // Effect validation.
 pub use self::effects::{
-    validate_effect_contract,
-    validate_effect_contract_with,
-    validate_effect_contract_with_exact_matching,
-    validate_effect_row,
-    validate_effect_row_with_role,
-    ClassicalEffectValidationError,
-    ClassicalEffectValidationResult,
+    validate_effect_contract, validate_effect_contract_with,
+    validate_effect_contract_with_exact_matching, validate_effect_row,
+    validate_effect_row_with_role, ClassicalEffectValidationError, ClassicalEffectValidationResult,
     EffectRowRole,
 };
 
 // Resource validation.
 pub use self::resources::{
-    ensure_valid,
-    validate_resource_requirements,
-    ResourceSemanticsValidator,
-    ResourceValidationCompleteness,
-    ResourceValidationError,
-    ResourceValidationIssue,
-    ResourceValidationIssueKind,
-    ResourceValidationPolicy,
-    ResourceValidationReport,
-    ResourceValidationResult,
-    ResourceValidationSubject,
+    ensure_valid, validate_resource_requirements, ResourceSemanticsValidator,
+    ResourceValidationCompleteness, ResourceValidationError, ResourceValidationIssue,
+    ResourceValidationIssueKind, ResourceValidationPolicy, ResourceValidationReport,
+    ResourceValidationResult, ResourceValidationSubject,
 };
 
 // ---------------------------------------------------------------------------
@@ -262,9 +236,11 @@ mod tests {
         let _ = validate_effect_row;
         let _ = validate_effect_row_with_role;
         let _ = validate_effect_contract;
-        let _ = validate_effect_contract_with;
+        let _ = validate_effect_contract_with::<
+            crate::frontend::semantic::effects::checking::ExactEffectRelation,
+        >;
         let _ = validate_effect_contract_with_exact_matching;
-        let _ = validate_resource_requirements;
+        let _ = validate_resource_requirements::<dyn resources::ResourceSemanticsValidator>;
         let _ = ensure_valid;
     }
 
@@ -276,7 +252,7 @@ mod tests {
         type Id = u8;
         type Error = core::convert::Infallible;
 
-        fn get_node(
+        fn node(
             &self,
             _id: Self::Id,
         ) -> Result<Option<structural::StructuralNode<Self::Id>>, Self::Error> {

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -44,7 +43,7 @@
 //! - The documented integration boundary between type-system components.
 //! - Module-surface and integration contract tests.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - Source syntax or AST construction.
 //! - Name, import, or declaration resolution.
@@ -227,22 +226,9 @@ pub mod unification;
 ///
 /// These are resolved semantic representations, not AST syntax nodes.
 pub use self::ty::{
-    Cardinality,
-    FloatFormat,
-    FunctionParameter,
-    IntegerSignedness,
-    IntegerWidth,
-    ParameterMode,
-    PrimitiveType,
-    QualifiedName,
-    SemanticName,
-    SemanticType,
-    TypeAttribute,
-    TypeLevelValue,
-    TypeParameter,
-    TypeValidationError,
-    TypeValidationPolicy,
-    TypeVariableId,
+    Cardinality, FloatFormat, FunctionParameter, IntegerSignedness, IntegerWidth, ParameterMode,
+    PrimitiveType, QualifiedName, SemanticName, SemanticType, TypeAttribute, TypeLevelValue,
+    TypeParameter, TypeValidationError, TypeValidationPolicy, TypeVariableId,
     SEMANTIC_TYPE_SCHEMA_VERSION,
 };
 
@@ -252,26 +238,12 @@ pub use self::ty::{
 
 /// Canonical type-constraint collection and constraint status.
 pub use self::constraints::{
-    Constraint,
-    ConstraintConfig,
-    ConstraintError,
-    ConstraintId,
-    ConstraintIdAllocator,
-    ConstraintSet,
-    ConstraintStatus,
-    TypeConstraint,
-    TypeRelation,
-    UnresolvedReason,
-    ValueRelation,
+    Constraint, ConstraintConfig, ConstraintError, ConstraintId, ConstraintIdAllocator,
+    ConstraintSet, ConstraintStatus, TypeConstraint, TypeRelation, UnresolvedReason, ValueRelation,
 };
 
 /// Canonical type-unification service and its structured outcomes.
-pub use self::unification::{
-    TypeUnifier,
-    UnificationConfig,
-    UnificationError,
-    UnificationResult,
-};
+pub use self::unification::{TypeUnifier, UnificationConfig, UnificationError, UnificationResult};
 
 // =============================================================================
 // Compatibility API
@@ -283,16 +255,8 @@ pub use self::unification::{
 /// language rules establish compatibility. Unknown or error types must not
 /// be accepted as a universal compatibility shortcut.
 pub use self::compatibility::{
-    check_compatibility,
-    is_assignable,
-    types_equal,
-    ArrayLength,
-    Compatibility,
-    CompatibilityFailure,
-    CompatibilityMode,
-    CompatibilityPolicy,
-    TypeShape,
-    TypeView,
+    check_compatibility, is_assignable, types_equal, ArrayLength, Compatibility,
+    CompatibilityFailure, CompatibilityMode, CompatibilityPolicy, TypeShape, TypeView,
 };
 
 // =============================================================================
@@ -301,12 +265,7 @@ pub use self::compatibility::{
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Cardinality,
-        PrimitiveType,
-        SemanticType,
-        TypeLevelValue,
-    };
+    use super::{Cardinality, PrimitiveType, SemanticType, TypeLevelValue};
 
     /// The facade exposes the canonical type representation rather than a
     /// duplicate type enum.
@@ -314,10 +273,7 @@ mod tests {
     fn canonical_type_is_available_through_facade() {
         let ty = SemanticType::Primitive(PrimitiveType::Boolean);
 
-        assert_eq!(
-            ty,
-            SemanticType::Primitive(PrimitiveType::Boolean)
-        );
+        assert_eq!(ty, SemanticType::Primitive(PrimitiveType::Boolean));
     }
 
     /// Type-level integers retain their exact decimal representation instead
@@ -326,13 +282,9 @@ mod tests {
     fn large_type_level_integer_is_preserved() {
         let decimal = "12345678901234567890123456789012345678901234567890";
 
-        let value = TypeLevelValue::integer(decimal)
-            .expect("valid non-negative decimal integer");
+        let value = TypeLevelValue::integer(decimal).expect("valid non-negative decimal integer");
 
-        assert_eq!(
-            value,
-            TypeLevelValue::Integer(decimal.into())
-        );
+        assert_eq!(value, TypeLevelValue::Integer(decimal.into()));
     }
 
     /// Symbolic cardinalities remain symbolic until an appropriate solver
@@ -342,9 +294,6 @@ mod tests {
         let value = TypeLevelValue::Parameter("N".into());
         let cardinality = Cardinality::Symbolic(value.clone());
 
-        assert_eq!(
-            cardinality,
-            Cardinality::Symbolic(value)
-        );
+        assert_eq!(cardinality, Cardinality::Symbolic(value));
     }
 }

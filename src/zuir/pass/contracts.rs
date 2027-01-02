@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,6 +89,10 @@ impl PassId {
     /// Each dot-separated segment must be non-empty, start with an ASCII
     /// letter or digit, and contain only ASCII letters, digits, `_`, or `-`.
     /// At least one dot is required to enforce namespacing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when the arguments are invalid.
     pub fn new(name: impl Into<String>) -> Result<Self, PassError> {
         let name = name.into();
 
@@ -158,6 +161,10 @@ impl PassVersion {
 /// These fields express the pass author's declarations. They do not prove
 /// semantic preservation or replace IR verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is an independent declaration by the pass author"
+)]
 pub struct PassDescriptor {
     /// Stable, qualified identity.
     pub id: PassId,
@@ -194,11 +201,7 @@ pub struct PassDescriptor {
 impl PassDescriptor {
     /// Construct a descriptor with conservative verification defaults.
     #[must_use]
-    pub fn new(
-        id: PassId,
-        version: PassVersion,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: PassId, version: PassVersion, description: impl Into<String>) -> Self {
         Self {
             id,
             version,
@@ -217,6 +220,10 @@ impl PassDescriptor {
     /// The registry must call this before mutating its state. Domain-specific
     /// preconditions and semantic correctness remain the responsibility of
     /// the pass, verifier, and manager.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), PassError> {
         if self.description.trim().is_empty() {
             return Err(PassError::for_pass(
@@ -301,11 +308,7 @@ impl PassError {
 
     /// Create an error attributed to a specific pass.
     #[must_use]
-    pub fn for_pass(
-        kind: PassErrorKind,
-        pass: PassId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn for_pass(kind: PassErrorKind, pass: PassId, message: impl Into<String>) -> Self {
         Self {
             kind,
             pass: Some(pass),
@@ -355,7 +358,7 @@ pub struct PassOutcome {
 impl PassOutcome {
     /// Report that the IR was not changed.
     #[must_use]
-    pub fn unchanged() -> Self {
+    pub const fn unchanged() -> Self {
         Self {
             changed: false,
             preserved_analyses: BTreeSet::new(),
@@ -365,7 +368,7 @@ impl PassOutcome {
     /// Report that the IR was changed, with no explicit analysis-preservation
     /// declarations.
     #[must_use]
-    pub fn changed() -> Self {
+    pub const fn changed() -> Self {
         Self {
             changed: true,
             preserved_analyses: BTreeSet::new(),
@@ -374,10 +377,7 @@ impl PassOutcome {
 
     /// Report whether the IR changed and which analyses remain valid.
     #[must_use]
-    pub fn preserving(
-        changed: bool,
-        analyses: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn preserving(changed: bool, analyses: impl IntoIterator<Item = String>) -> Self {
         Self {
             changed,
             preserved_analyses: analyses.into_iter().collect(),
@@ -405,9 +405,7 @@ fn is_valid_id_segment(segment: &str) -> bool {
     };
 
     first.is_ascii_alphanumeric()
-        && chars.all(|ch| {
-            ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
-        })
+        && chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
 }
 
 fn is_valid_analysis_id(value: &str) -> bool {
@@ -499,11 +497,7 @@ mod tests {
 
     #[test]
     fn descriptor_rejects_blank_description() {
-        let descriptor = PassDescriptor::new(
-            id("core.example"),
-            PassVersion::new(1, 0, 0),
-            " \t ",
-        );
+        let descriptor = PassDescriptor::new(id("core.example"), PassVersion::new(1, 0, 0), " \t ");
 
         assert_eq!(
             descriptor.validate().unwrap_err().kind,
@@ -572,8 +566,8 @@ mod tests {
         assert_eq!(error.pass.as_ref(), Some(&pass_id));
         assert!(error.to_string().contains("core.canonicalize"));
 
-        let attached = PassError::new(PassErrorKind::PassFailed, "failure")
-            .with_pass_if_missing(&pass_id);
+        let attached =
+            PassError::new(PassErrorKind::PassFailed, "failure").with_pass_if_missing(&pass_id);
         assert_eq!(attached.pass, Some(pass_id));
     }
 
@@ -582,10 +576,8 @@ mod tests {
         assert!(!PassOutcome::unchanged().changed);
         assert!(PassOutcome::changed().changed);
 
-        let outcome = PassOutcome::preserving(
-            true,
-            ["core.cfg".to_owned(), "core.dominance".to_owned()],
-        );
+        let outcome =
+            PassOutcome::preserving(true, ["core.cfg".to_owned(), "core.dominance".to_owned()]);
 
         assert!(outcome.changed);
         assert_eq!(outcome.preserved_analyses.len(), 2);

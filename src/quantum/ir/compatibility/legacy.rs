@@ -65,7 +65,7 @@
 //! The repository historically contains consumers using:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! while the canonical repository path is now:
@@ -283,7 +283,7 @@
     since = "1.1.0",
     note = "use quantum::ir::qubit::QubitId; this compatibility alias will be removed in a future breaking release"
 )]
-pub type QubitId = super::super::qubit::QubitId;
+pub type QubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Historical compatibility alias for the canonical physical-qubit identity.
 ///
@@ -304,43 +304,31 @@ pub type QubitId = super::super::qubit::QubitId;
     since = "1.1.0",
     note = "use quantum::ir::qubit::PhysicalQubitId; this compatibility alias will be removed in a future breaking release"
 )]
-pub type PhysicalQubitId = super::super::qubit::PhysicalQubitId;
+pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 
 /// Historical compatibility alias for the canonical logical/physical qubit
 /// reference.
 ///
 /// New code should use `quantum::ir::qubit::QubitRef`.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitRef"
-)]
-pub type QubitRef = super::super::qubit::QubitRef;
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRef")]
+pub type QubitRef = crate::quantum::ir::qubit::QubitRef;
 
 /// Historical compatibility alias for the canonical logical qubit value.
 ///
 /// New code should use `quantum::ir::qubit::Qubit`.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::Qubit"
-)]
-pub type Qubit = super::super::qubit::Qubit;
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::Qubit")]
+pub type Qubit = crate::quantum::ir::qubit::Qubit;
 
 /// Historical compatibility alias for the canonical logical-qubit state
 /// bookkeeping type.
 ///
 /// This is compiler/IR bookkeeping and is not a quantum state-vector type.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitState"
-)]
-pub type QubitState = super::super::qubit::QubitState;
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitState")]
+pub type QubitState = crate::quantum::ir::qubit::QubitState;
 
 /// Historical compatibility alias for the canonical logical-qubit register.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::qubit::QubitRegister"
-)]
-pub type QubitRegister = super::super::qubit::QubitRegister;
+#[deprecated(since = "1.1.0", note = "use quantum::ir::qubit::QubitRegister")]
+pub type QubitRegister = crate::quantum::ir::qubit::QubitRegister;
 
 // =============================================================================
 // Gate compatibility
@@ -350,34 +338,22 @@ pub type QubitRegister = super::super::qubit::QubitRegister;
 // They do not create a legacy gate implementation.
 
 /// Historical compatibility alias for the canonical gate representation.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::gate::Gate"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::gate::Gate")]
 pub type Gate = super::super::gate::Gate;
 
 /// Historical compatibility alias for the standard gate-kind vocabulary.
 ///
 /// `GateKind` represents the standard semantic gate vocabulary. It is not the
 /// complete universe of possible Zamani quantum operations.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::gate::GateKind"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::gate::GateKind")]
 pub type GateKind = super::super::gate::GateKind;
 
 /// Historical compatibility alias for canonical gate parameters.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::gate::GateParameter"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::gate::GateParameter")]
 pub type GateParameter = super::super::gate::GateParameter;
 
 /// Historical compatibility alias for canonical gate errors.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::gate::GateError"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::gate::GateError")]
 pub type GateError = super::super::gate::GateError;
 
 // =============================================================================
@@ -388,24 +364,15 @@ pub type GateError = super::super::gate::GateError;
 ///
 /// `QuantumCircuit` is a specialized circuit representation. It is not the
 /// complete canonical quantum-program model.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::circuit::QuantumCircuit"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::circuit::QuantumCircuit")]
 pub type QuantumCircuit = super::super::circuit::QuantumCircuit;
 
 /// Historical compatibility alias for circuit errors.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::circuit::CircuitError"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::circuit::CircuitError")]
 pub type CircuitError = super::super::circuit::CircuitError;
 
 /// Historical compatibility alias for circuit metadata.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::circuit::CircuitMetadata"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::circuit::CircuitMetadata")]
 pub type CircuitMetadata = super::super::circuit::CircuitMetadata;
 
 // =============================================================================
@@ -416,10 +383,7 @@ pub type CircuitMetadata = super::super::circuit::CircuitMetadata;
 ///
 /// Parameters remain target-independent and may be resolved later by
 /// downstream compilation stages.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::parameter::Parameter"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::parameter::Parameter")]
 pub type Parameter = super::super::parameter::Parameter;
 
 // =============================================================================
@@ -427,10 +391,7 @@ pub type Parameter = super::super::parameter::Parameter;
 // =============================================================================
 
 /// Historical compatibility alias for canonical measurement semantics.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::measurement::Measurement"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::measurement::Measurement")]
 pub type Measurement = super::super::measurement::Measurement;
 
 /// Historical compatibility alias for canonical measurement bases.
@@ -464,115 +425,67 @@ pub type ClassicalBitId = super::super::measurement::ClassicalBitId;
 /// Historical compatibility alias for the canonical IR version.
 ///
 /// Compatibility code must never define a second version type.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::IrVersion"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::IrVersion")]
 pub type IrVersion = super::super::identity::IrVersion;
 
 /// Historical compatibility alias for canonical operation identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::OperationId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::OperationId")]
 pub type OperationId = super::super::identity::OperationId;
 
 /// Historical compatibility alias for canonical program identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ProgramId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ProgramId")]
 pub type ProgramId = super::super::identity::ProgramId;
 
 /// Historical compatibility alias for canonical module identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ModuleId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ModuleId")]
 pub type ModuleId = super::super::identity::ModuleId;
 
 /// Historical compatibility alias for canonical region identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::RegionId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::RegionId")]
 pub type RegionId = super::super::identity::RegionId;
 
 /// Historical compatibility alias for canonical block identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::BlockId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::BlockId")]
 pub type BlockId = super::super::identity::BlockId;
 
 /// Historical compatibility alias for canonical value identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ValueId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ValueId")]
 pub type ValueId = super::super::identity::ValueId;
 
 /// Historical compatibility alias for canonical parameter identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ParameterId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ParameterId")]
 pub type ParameterId = super::super::identity::ParameterId;
 
 /// Historical compatibility alias for canonical resource identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ResourceId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ResourceId")]
 pub type ResourceId = super::super::identity::ResourceId;
 
 /// Historical compatibility alias for canonical capability identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::CapabilityId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::CapabilityId")]
 pub type CapabilityId = super::super::identity::CapabilityId;
 
 /// Historical compatibility alias for canonical channel identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ChannelId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ChannelId")]
 pub type ChannelId = super::super::identity::ChannelId;
 
 /// Historical compatibility alias for canonical frame identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::FrameId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::FrameId")]
 pub type FrameId = super::super::identity::FrameId;
 
 /// Historical compatibility alias for canonical pulse identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::PulseId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::PulseId")]
 pub type PulseId = super::super::identity::PulseId;
 
 /// Historical compatibility alias for canonical waveform identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::WaveformId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::WaveformId")]
 pub type WaveformId = super::super::identity::WaveformId;
 
 /// Historical compatibility alias for canonical schedule identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ScheduleId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ScheduleId")]
 pub type ScheduleId = super::super::identity::ScheduleId;
 
 /// Historical compatibility alias for canonical extension identity.
-#[deprecated(
-    since = "1.1.0",
-    note = "use quantum::ir::identity::ExtensionId"
-)]
+#[deprecated(since = "1.1.0", note = "use quantum::ir::identity::ExtensionId")]
 pub type ExtensionId = super::super::identity::ExtensionId;
 
 // =============================================================================
@@ -589,15 +502,13 @@ pub const CANONICAL_QUBIT_MODULE: &str = "quantum::ir::qubit";
 pub const CANONICAL_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Canonical physical-qubit identity path.
-pub const CANONICAL_PHYSICAL_QUBIT_ID: &str =
-    "quantum::ir::qubit::PhysicalQubitId";
+pub const CANONICAL_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 /// Historical logical-qubit identity path.
-pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubits::QubitId";
+pub const LEGACY_QUBIT_ID: &str = "quantum::ir::qubit::QubitId";
 
 /// Historical physical-qubit identity path.
-pub const LEGACY_PHYSICAL_QUBIT_ID: &str =
-    "quantum::ir::qubits::PhysicalQubitId";
+pub const LEGACY_PHYSICAL_QUBIT_ID: &str = "quantum::ir::qubit::PhysicalQubitId";
 
 // =============================================================================
 // Compatibility metadata
@@ -618,33 +529,22 @@ pub struct LegacyPathMapping {
 
 impl LegacyPathMapping {
     /// Creates a compatibility mapping.
-    pub const fn new(
-        legacy: &'static str,
-        canonical: &'static str,
-    ) -> Self {
-        Self {
-            legacy,
-            canonical,
-        }
+    #[must_use]
+    pub const fn new(legacy: &'static str, canonical: &'static str) -> Self {
+        Self { legacy, canonical }
     }
 }
 
 /// Returns the canonical mapping for the historical logical-qubit identity.
 #[must_use]
 pub const fn qubit_id_mapping() -> LegacyPathMapping {
-    LegacyPathMapping::new(
-        LEGACY_QUBIT_ID,
-        CANONICAL_QUBIT_ID,
-    )
+    LegacyPathMapping::new(LEGACY_QUBIT_ID, CANONICAL_QUBIT_ID)
 }
 
 /// Returns the canonical mapping for the historical physical-qubit identity.
 #[must_use]
 pub const fn physical_qubit_id_mapping() -> LegacyPathMapping {
-    LegacyPathMapping::new(
-        LEGACY_PHYSICAL_QUBIT_ID,
-        CANONICAL_PHYSICAL_QUBIT_ID,
-    )
+    LegacyPathMapping::new(LEGACY_PHYSICAL_QUBIT_ID, CANONICAL_PHYSICAL_QUBIT_ID)
 }
 
 // =============================================================================
@@ -734,8 +634,8 @@ pub const fn legacy_physical_qubit_id_path() -> &'static str {
 #[inline]
 #[must_use]
 pub const fn canonicalize_qubit_id(
-    qubit: super::super::qubit::QubitId,
-) -> super::super::qubit::QubitId {
+    qubit: crate::quantum::ir::qubit::QubitId,
+) -> crate::quantum::ir::qubit::QubitId {
     qubit
 }
 
@@ -743,8 +643,8 @@ pub const fn canonicalize_qubit_id(
 #[inline]
 #[must_use]
 pub const fn canonicalize_physical_qubit_id(
-    qubit: super::super::qubit::PhysicalQubitId,
-) -> super::super::qubit::PhysicalQubitId {
+    qubit: crate::quantum::ir::qubit::PhysicalQubitId,
+) -> crate::quantum::ir::qubit::PhysicalQubitId {
     qubit
 }
 
@@ -758,32 +658,25 @@ mod tests {
 
     #[test]
     fn legacy_qubit_id_is_the_canonical_type() {
-        let canonical =
-            super::super::qubit::QubitId::new(17);
+        let canonical = crate::quantum::ir::qubit::QubitId::new(17);
 
-        let through_legacy =
-            canonicalize_qubit_id(canonical);
+        let through_legacy = canonicalize_qubit_id(canonical);
 
         assert_eq!(canonical, through_legacy);
     }
 
     #[test]
     fn legacy_physical_qubit_id_is_the_canonical_type() {
-        let canonical =
-            super::super::qubit::PhysicalQubitId::new(23);
+        let canonical = crate::quantum::ir::qubit::PhysicalQubitId::new(23);
 
-        let through_legacy =
-            canonicalize_physical_qubit_id(canonical);
+        let through_legacy = canonicalize_physical_qubit_id(canonical);
 
         assert_eq!(canonical, through_legacy);
     }
 
     #[test]
     fn canonical_paths_are_stable() {
-        assert_eq!(
-            canonical_qubit_id_path(),
-            "quantum::ir::qubit::QubitId"
-        );
+        assert_eq!(canonical_qubit_id_path(), "quantum::ir::qubit::QubitId");
 
         assert_eq!(
             canonical_physical_qubit_id_path(),
@@ -793,14 +686,11 @@ mod tests {
 
     #[test]
     fn legacy_paths_are_stable() {
-        assert_eq!(
-            legacy_qubit_id_path(),
-            "quantum::ir::qubits::QubitId"
-        );
+        assert_eq!(legacy_qubit_id_path(), "quantum::ir::qubit::QubitId");
 
         assert_eq!(
             legacy_physical_qubit_id_path(),
-            "quantum::ir::qubits::PhysicalQubitId"
+            "quantum::ir::qubit::PhysicalQubitId"
         );
     }
 
@@ -808,46 +698,27 @@ mod tests {
     fn qubit_mapping_points_to_canonical_identity() {
         let mapping = qubit_id_mapping();
 
-        assert_eq!(
-            mapping.legacy,
-            LEGACY_QUBIT_ID
-        );
+        assert_eq!(mapping.legacy, LEGACY_QUBIT_ID);
 
-        assert_eq!(
-            mapping.canonical,
-            CANONICAL_QUBIT_ID
-        );
+        assert_eq!(mapping.canonical, CANONICAL_QUBIT_ID);
     }
 
     #[test]
     fn physical_qubit_mapping_points_to_canonical_identity() {
-        let mapping =
-            physical_qubit_id_mapping();
+        let mapping = physical_qubit_id_mapping();
 
-        assert_eq!(
-            mapping.legacy,
-            LEGACY_PHYSICAL_QUBIT_ID
-        );
+        assert_eq!(mapping.legacy, LEGACY_PHYSICAL_QUBIT_ID);
 
-        assert_eq!(
-            mapping.canonical,
-            CANONICAL_PHYSICAL_QUBIT_ID
-        );
+        assert_eq!(mapping.canonical, CANONICAL_PHYSICAL_QUBIT_ID);
     }
 
     #[test]
     fn compatibility_kind_is_alias_based() {
-        assert_eq!(
-            compatibility_kind(),
-            CompatibilityKind::Alias
-        );
+        assert_eq!(compatibility_kind(), CompatibilityKind::Alias);
     }
 
     #[test]
     fn qubits_are_source_rename_compatibility() {
-        assert_eq!(
-            qubits_compatibility_kind(),
-            CompatibilityKind::SourceRename
-        );
+        assert_eq!(qubits_compatibility_kind(), CompatibilityKind::SourceRename);
     }
 }

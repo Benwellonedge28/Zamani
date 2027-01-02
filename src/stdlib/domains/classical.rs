@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # Zamani Standard Library — Classical Computing Facade
@@ -226,11 +225,9 @@ mod tests {
     /// and API without defining competing implementations.
     #[test]
     fn facade_uses_canonical_classical_api() {
-        let validate_configuration:
-            fn(
-                &config::ClassicalConfig,
-            ) -> canonical::error::ClassicalResult<()> =
-            api::validate_configuration;
+        let validate_configuration: fn(
+            &config::ClassicalConfig,
+        ) -> canonical::error::ClassicalResult<()> = api::validate_configuration;
 
         // Taking the function as a typed value verifies the public
         // facade paths and the canonical function signature.

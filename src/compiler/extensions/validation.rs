@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -152,29 +151,18 @@ use std::error::Error;
 use std::fmt;
 
 use super::compatibility::{
-    ExtensionCompatibilityEvaluator,
-    ExtensionCompatibilityReport,
-    ExtensionCompatibilityRequest,
+    ExtensionCompatibilityEvaluator, ExtensionCompatibilityReport, ExtensionCompatibilityRequest,
     ExtensionCompatibilityStatus,
 };
-use super::manifest::{
-    ExtensionManifest,
-    ManifestError,
-    ManifestInputBudget,
-};
-use super::provider::{
-    ProviderDescriptor,
-    ProviderId,
-    ProviderVersion,
-};
+use super::manifest::{ExtensionManifest, ManifestError, ManifestInputBudget};
+use super::provider::{ProviderDescriptor, ProviderId, ProviderVersion};
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable identity of the compiler extension validation module.
-pub const EXTENSION_VALIDATION_MODULE_NAME: &str =
-    "zamani.compiler.extensions.validation";
+pub const EXTENSION_VALIDATION_MODULE_NAME: &str = "zamani.compiler.extensions.validation";
 
 /// Public API version of this validation contract.
 ///
@@ -248,36 +236,26 @@ impl ExtensionValidationRequest {
 
     /// Returns the provider compatibility request.
     #[must_use]
-    pub fn compatibility(
-        &self,
-    ) -> &ExtensionCompatibilityRequest {
+    pub fn compatibility(&self) -> &ExtensionCompatibilityRequest {
         &self.compatibility
     }
 
     /// Returns the manifest input budget.
     #[must_use]
-    pub fn manifest_budget(
-        &self,
-    ) -> &ManifestInputBudget {
+    pub fn manifest_budget(&self) -> &ManifestInputBudget {
         &self.manifest_budget
     }
 
     /// Replaces the manifest processing budget.
     #[must_use]
-    pub fn with_manifest_budget(
-        mut self,
-        budget: ManifestInputBudget,
-    ) -> Self {
+    pub fn with_manifest_budget(mut self, budget: ManifestInputBudget) -> Self {
         self.manifest_budget = budget;
         self
     }
 
     /// Replaces the compatibility request.
     #[must_use]
-    pub fn with_compatibility(
-        mut self,
-        compatibility: ExtensionCompatibilityRequest,
-    ) -> Self {
+    pub fn with_compatibility(mut self, compatibility: ExtensionCompatibilityRequest) -> Self {
         self.compatibility = compatibility;
         self
     }
@@ -290,16 +268,7 @@ impl ExtensionValidationRequest {
 /// Overall result of extension declaration and compatibility validation.
 ///
 /// This is not a security or execution authorization decision.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum ExtensionValidationStatus {
     /// Manifest validation succeeded and all requested compatibility
@@ -364,22 +333,13 @@ pub struct ExtensionValidationReport {
 
 impl ExtensionValidationReport {
     /// Constructs a report from canonical validation results.
-    fn new(
-        descriptor: ProviderDescriptor,
-        compatibility: ExtensionCompatibilityReport,
-    ) -> Self {
+    fn new(descriptor: ProviderDescriptor, compatibility: ExtensionCompatibilityReport) -> Self {
         let status = match compatibility.status() {
-            ExtensionCompatibilityStatus::Compatible => {
-                ExtensionValidationStatus::Compatible
-            }
+            ExtensionCompatibilityStatus::Compatible => ExtensionValidationStatus::Compatible,
 
-            ExtensionCompatibilityStatus::Incompatible => {
-                ExtensionValidationStatus::Incompatible
-            }
+            ExtensionCompatibilityStatus::Incompatible => ExtensionValidationStatus::Incompatible,
 
-            ExtensionCompatibilityStatus::Indeterminate => {
-                ExtensionValidationStatus::Indeterminate
-            }
+            ExtensionCompatibilityStatus::Indeterminate => ExtensionValidationStatus::Indeterminate,
         };
 
         Self {
@@ -415,9 +375,7 @@ impl ExtensionValidationReport {
 
     /// Returns the canonical compatibility report.
     #[must_use]
-    pub fn compatibility(
-        &self,
-    ) -> &ExtensionCompatibilityReport {
+    pub fn compatibility(&self) -> &ExtensionCompatibilityReport {
         &self.compatibility
     }
 
@@ -492,16 +450,10 @@ pub enum ExtensionValidationError {
 }
 
 impl fmt::Display for ExtensionValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Manifest(error) => {
-                write!(
-                    formatter,
-                    "extension manifest validation failed: {error}"
-                )
+                write!(formatter, "extension manifest validation failed: {error}")
             }
         }
     }
@@ -522,8 +474,7 @@ impl From<ManifestError> for ExtensionValidationError {
 }
 
 /// Result type for compiler extension validation.
-pub type ExtensionValidationResult<T> =
-    Result<T, ExtensionValidationError>;
+pub type ExtensionValidationResult<T> = Result<T, ExtensionValidationError>;
 
 // ============================================================================
 // VALIDATOR
@@ -546,8 +497,7 @@ impl ExtensionValidator {
     #[must_use]
     pub const fn new() -> Self {
         Self {
-            compatibility_evaluator:
-                ExtensionCompatibilityEvaluator::new(),
+            compatibility_evaluator: ExtensionCompatibilityEvaluator::new(),
         }
     }
 
@@ -573,21 +523,15 @@ impl ExtensionValidator {
         manifest: &ExtensionManifest,
         request: &ExtensionValidationRequest,
     ) -> ExtensionValidationResult<ExtensionValidationReport> {
-        manifest.validate_with_budget(
-            request.manifest_budget(),
-        )?;
+        manifest.validate_with_budget(request.manifest_budget())?;
 
         let descriptor = manifest.to_provider_descriptor()?;
 
-        let compatibility = self.compatibility_evaluator.evaluate(
-            &descriptor,
-            request.compatibility(),
-        );
+        let compatibility = self
+            .compatibility_evaluator
+            .evaluate(&descriptor, request.compatibility());
 
-        Ok(ExtensionValidationReport::new(
-            descriptor,
-            compatibility,
-        ))
+        Ok(ExtensionValidationReport::new(descriptor, compatibility))
     }
 
     /// Validates one manifest using the current host API and the
@@ -601,8 +545,7 @@ impl ExtensionValidator {
         manifest: &ExtensionManifest,
         budget: ManifestInputBudget,
     ) -> ExtensionValidationResult<ExtensionValidationReport> {
-        let request = ExtensionValidationRequest::current()
-            .with_manifest_budget(budget);
+        let request = ExtensionValidationRequest::current().with_manifest_budget(budget);
 
         self.validate(manifest, &request)
     }
@@ -617,24 +560,16 @@ mod tests {
     use super::*;
 
     use crate::compiler::extensions::compatibility::{
-        CompatibilityFindingCode,
-        ExtensionCompatibilityRequest,
-        ExtensionCompatibilityStatus,
-        ProviderInventory,
-        ProviderInventoryCompleteness,
+        CompatibilityFindingCode, ExtensionCompatibilityRequest, ExtensionCompatibilityStatus,
+        ProviderInventory, ProviderInventoryCompleteness,
     };
 
     use crate::compiler::extensions::manifest::{
-        ExtensionManifest,
-        ManifestApiCompatibility,
-        ManifestInputBudget,
+        ExtensionManifest, ManifestApiCompatibility, ManifestInputBudget,
     };
 
     use crate::compiler::extensions::provider::{
-        api_major,
-        api_minor,
-        ProviderId,
-        ProviderVersion,
+        api_major, api_minor, ProviderId, ProviderVersion,
     };
 
     fn api() -> ManifestApiCompatibility {
@@ -668,10 +603,7 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.extensions.validation"
-        );
+        assert_eq!(module_name(), "zamani.compiler.extensions.validation");
     }
 
     #[test]
@@ -686,14 +618,8 @@ mod tests {
             .expect("manifest should be structurally valid");
 
         assert!(report.is_compatible());
-        assert_eq!(
-            report.status(),
-            ExtensionValidationStatus::Compatible
-        );
-        assert_eq!(
-            report.provider_id().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(report.status(), ExtensionValidationStatus::Compatible);
+        assert_eq!(report.provider_id().as_str(), "example.compiler");
     }
 
     #[test]
@@ -702,15 +628,9 @@ mod tests {
             .validate(&manifest(), &request())
             .expect("manifest should validate");
 
-        assert_eq!(
-            report.descriptor().id().as_str(),
-            "example.compiler"
-        );
+        assert_eq!(report.descriptor().id().as_str(), "example.compiler");
 
-        assert_eq!(
-            report.descriptor().version(),
-            ProviderVersion::new(1, 0, 0)
-        );
+        assert_eq!(report.descriptor().version(), ProviderVersion::new(1, 0, 0));
     }
 
     #[test]
@@ -723,10 +643,7 @@ mod tests {
             vec!["compiler.pass".to_owned()],
         );
 
-        let result = validator().validate(
-            &invalid,
-            &request(),
-        );
+        let result = validator().validate(&invalid, &request());
 
         assert!(result.is_err());
     }
@@ -741,10 +658,7 @@ mod tests {
             vec!["compiler.pass".to_owned()],
         );
 
-        let result = validator().validate(
-            &invalid,
-            &request(),
-        );
+        let result = validator().validate(&invalid, &request());
 
         assert!(result.is_err());
     }
@@ -759,10 +673,7 @@ mod tests {
             Vec::new(),
         );
 
-        let result = validator().validate(
-            &invalid,
-            &request(),
-        );
+        let result = validator().validate(&invalid, &request());
 
         assert!(result.is_err());
     }
@@ -774,15 +685,10 @@ mod tests {
             ..ManifestInputBudget::default()
         };
 
-        let request = ExtensionValidationRequest::new(
-            ExtensionCompatibilityRequest::current(),
-            budget,
-        );
+        let request =
+            ExtensionValidationRequest::new(ExtensionCompatibilityRequest::current(), budget);
 
-        let result = validator().validate(
-            &manifest(),
-            &request,
-        );
+        let result = validator().validate(&manifest(), &request);
 
         assert!(result.is_err());
     }
@@ -807,17 +713,16 @@ mod tests {
     fn missing_dependency_in_partial_inventory_is_indeterminate() {
         let mut dependent = manifest();
 
-        dependent.dependencies.push(
-            super::super::manifest::ManifestDependency {
+        dependent
+            .dependencies
+            .push(super::super::manifest::ManifestDependency {
                 provider_id: "example.dependency".to_owned(),
                 minimum_version: "1.0.0".to_owned(),
                 maximum_version_exclusive: None,
-            },
-        );
+            });
 
         let request = ExtensionValidationRequest::new(
-            ExtensionCompatibilityRequest::current()
-                .with_inventory(ProviderInventory::new()),
+            ExtensionCompatibilityRequest::current().with_inventory(ProviderInventory::new()),
             ManifestInputBudget::unlimited(),
         );
 
@@ -834,23 +739,20 @@ mod tests {
     fn missing_dependency_in_complete_inventory_is_incompatible() {
         let mut dependent = manifest();
 
-        dependent.dependencies.push(
-            super::super::manifest::ManifestDependency {
+        dependent
+            .dependencies
+            .push(super::super::manifest::ManifestDependency {
                 provider_id: "example.dependency".to_owned(),
                 minimum_version: "1.0.0".to_owned(),
                 maximum_version_exclusive: None,
-            },
-        );
+            });
 
-        let inventory = ProviderInventory::from_versions(
-            [],
-            ProviderInventoryCompleteness::Complete,
-        )
-        .expect("empty complete inventory is valid");
+        let inventory =
+            ProviderInventory::from_versions([], ProviderInventoryCompleteness::Complete)
+                .expect("empty complete inventory is valid");
 
         let request = ExtensionValidationRequest::new(
-            ExtensionCompatibilityRequest::current()
-                .with_inventory(inventory),
+            ExtensionCompatibilityRequest::current().with_inventory(inventory),
             ManifestInputBudget::unlimited(),
         );
 
@@ -860,34 +762,28 @@ mod tests {
 
         assert!(report.is_incompatible());
 
-        assert!(
-            report.compatibility().findings().iter().any(
-                |finding| {
-                    finding.code()
-                        == CompatibilityFindingCode::MissingDependency
-                }
-            )
-        );
+        assert!(report
+            .compatibility()
+            .findings()
+            .iter()
+            .any(|finding| { finding.code() == CompatibilityFindingCode::MissingDependency }));
     }
 
     #[test]
     fn available_dependency_with_compatible_version_is_accepted() {
         let mut dependent = manifest();
 
-        dependent.dependencies.push(
-            super::super::manifest::ManifestDependency {
+        dependent
+            .dependencies
+            .push(super::super::manifest::ManifestDependency {
                 provider_id: "example.dependency".to_owned(),
                 minimum_version: "1.0.0".to_owned(),
-                maximum_version_exclusive: Some(
-                    "2.0.0".to_owned(),
-                ),
-            },
-        );
+                maximum_version_exclusive: Some("2.0.0".to_owned()),
+            });
 
         let inventory = ProviderInventory::from_versions(
             [(
-                ProviderId::new("example.dependency")
-                    .expect("valid dependency identity"),
+                ProviderId::new("example.dependency").expect("valid dependency identity"),
                 ProviderVersion::new(1, 5, 0),
             )],
             ProviderInventoryCompleteness::Complete,
@@ -895,8 +791,7 @@ mod tests {
         .expect("valid inventory");
 
         let request = ExtensionValidationRequest::new(
-            ExtensionCompatibilityRequest::current()
-                .with_inventory(inventory),
+            ExtensionCompatibilityRequest::current().with_inventory(inventory),
             ManifestInputBudget::unlimited(),
         );
 
@@ -925,15 +820,9 @@ mod tests {
     fn current_request_uses_the_canonical_provider_api() {
         let request = ExtensionValidationRequest::current();
 
-        assert_eq!(
-            request.compatibility().host_api().major(),
-            api_major()
-        );
+        assert_eq!(request.compatibility().host_api().major(), api_major());
 
-        assert_eq!(
-            request.compatibility().host_api().minor(),
-            api_minor()
-        );
+        assert_eq!(request.compatibility().host_api().minor(), api_minor());
     }
 
     #[test]

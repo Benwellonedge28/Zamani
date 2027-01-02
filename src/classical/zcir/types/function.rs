@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -113,9 +112,7 @@ use core::fmt;
 use std::collections::BTreeSet;
 
 use crate::zuir::schema::types::QualifiedName;
-use crate::zuir::types::{
-    FunctionParameter, TypeDef, TypeDefError, TypeKind, TypeRef,
-};
+use crate::zuir::types::{FunctionParameter, TypeDef, TypeDefError, TypeKind, TypeRef};
 
 /// Validated adapter for a canonical ZUIR function type.
 ///
@@ -221,7 +218,7 @@ impl FunctionTypeDescriptor {
     /// target-specific interpretation and realization belong to downstream
     /// linkage and lowering contracts.
     #[must_use]
-    pub fn calling_convention(&self) -> Option<&QualifiedName> {
+    pub const fn calling_convention(&self) -> Option<&QualifiedName> {
         self.calling_convention.as_ref()
     }
 
@@ -230,13 +227,13 @@ impl FunctionTypeDescriptor {
     /// This is the length of the in-memory collection, not a language-level
     /// parameter limit. The return type follows Rust's collection API.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Returns the number of declared result types.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
@@ -245,7 +242,7 @@ impl FunctionTypeDescriptor {
     /// This does not imply that the function is pure, has no effects, or
     /// requires no runtime resources.
     #[must_use]
-    pub fn has_no_parameters(&self) -> bool {
+    pub const fn has_no_parameters(&self) -> bool {
         self.parameters.is_empty()
     }
 
@@ -254,7 +251,7 @@ impl FunctionTypeDescriptor {
     /// The meaning of a function with no result types is defined by the
     /// language semantics. This method does not synthesize a unit type.
     #[must_use]
-    pub fn has_no_results(&self) -> bool {
+    pub const fn has_no_results(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -265,6 +262,10 @@ impl FunctionTypeDescriptor {
     ///
     /// It does not resolve named references, infer effects, validate a
     /// function body, or establish target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionTypeError`] when `validate_parameter_names` fails.
     pub fn validate(&self) -> Result<(), FunctionTypeError> {
         self.validate_parameter_names()?;
 
@@ -303,9 +304,7 @@ impl FunctionTypeDescriptor {
         for parameter in &self.parameters {
             if let Some(name) = parameter.name.as_deref() {
                 if !names.insert(name) {
-                    return Err(FunctionTypeError::DuplicateParameterName(
-                        name.to_owned(),
-                    ));
+                    return Err(FunctionTypeError::DuplicateParameterName(name.to_owned()));
                 }
             }
         }
@@ -328,23 +327,17 @@ impl FunctionTypeDescriptor {
 /// Returns [`FunctionTypeError::NotFunction`] for a non-function type, or
 /// [`FunctionTypeError::InvalidCanonicalType`] when canonical validation
 /// rejects the signature.
-pub fn validate_function_type(
-    kind: &TypeKind,
-) -> Result<(), FunctionTypeError> {
+pub fn validate_function_type(kind: &TypeKind) -> Result<(), FunctionTypeError> {
     validate_canonical_function_type(kind)
 }
 
-fn validate_canonical_function_type(
-    kind: &TypeKind,
-) -> Result<(), FunctionTypeError> {
+fn validate_canonical_function_type(kind: &TypeKind) -> Result<(), FunctionTypeError> {
     if !matches!(kind, TypeKind::Function { .. }) {
         return Err(FunctionTypeError::NotFunction);
     }
 
     let validation_name = QualifiedName::parse("zcir::FunctionValidationProbe")
-        .map_err(|error| {
-            FunctionTypeError::InvalidValidationName(error.to_string())
-        })?;
+        .map_err(|error| FunctionTypeError::InvalidValidationName(error.to_string()))?;
 
     TypeDef::new(validation_name, kind.clone())
         .map(|_| ())
@@ -373,9 +366,7 @@ pub enum FunctionTypeError {
 impl fmt::Display for FunctionTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFunction => {
-                f.write_str("canonical type is not a function type")
-            }
+            Self::NotFunction => f.write_str("canonical type is not a function type"),
             Self::DuplicateParameterName(name) => {
                 write!(f, "duplicate function parameter name: {name:?}")
             }
@@ -445,13 +436,8 @@ mod tests {
 
     #[test]
     fn accepts_empty_parameter_and_result_lists() {
-        let descriptor = FunctionTypeDescriptor::new(
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            None,
-        )
-        .expect("empty lists are representable");
+        let descriptor = FunctionTypeDescriptor::new(Vec::new(), Vec::new(), Vec::new(), None)
+            .expect("empty lists are representable");
 
         assert!(descriptor.has_no_parameters());
         assert!(descriptor.has_no_results());
@@ -495,10 +481,7 @@ mod tests {
     #[test]
     fn preserves_multiple_results_and_effects() {
         let effects = vec![name("effects::IO"), name("effects::Network")];
-        let results = vec![
-            named_type("core::Response"),
-            named_type("core::Status"),
-        ];
+        let results = vec![named_type("core::Response"), named_type("core::Status")];
 
         let descriptor = FunctionTypeDescriptor::new(
             vec![parameter(Some("request"), named_type("core::Request"))],
@@ -592,17 +575,13 @@ mod tests {
                 },
                 parameter(None, named_type("core::Options")),
             ],
-            results: vec![
-                named_type("core::Result"),
-                named_type("core::Metadata"),
-            ],
+            results: vec![named_type("core::Result"), named_type("core::Metadata")],
             effects: vec![name("effects::IO")],
             calling_convention: Some(name("calling::Portable")),
         };
 
-        let descriptor =
-            FunctionTypeDescriptor::try_from_kind(&canonical)
-                .expect("canonical function type should be valid");
+        let descriptor = FunctionTypeDescriptor::try_from_kind(&canonical)
+            .expect("canonical function type should be valid");
 
         assert_eq!(descriptor.to_type_kind(), canonical);
         assert_eq!(descriptor.into_type_kind(), canonical);
@@ -627,10 +606,7 @@ mod tests {
     #[test]
     fn validates_canonical_function_types_directly() {
         let canonical = TypeKind::Function {
-            parameters: vec![parameter(
-                Some("input"),
-                named_type("core::Input"),
-            )],
+            parameters: vec![parameter(Some("input"), named_type("core::Input"))],
             results: vec![named_type("core::Output")],
             effects: Vec::new(),
             calling_convention: None,

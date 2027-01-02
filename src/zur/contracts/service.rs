@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -101,10 +100,7 @@ use std::fmt;
 
 use crate::zur::config::ServiceKey;
 use crate::zur::error::{ZurError, ZurResult};
-use crate::zur::version::{
-    ServiceContractVersion,
-    VersionRange,
-};
+use crate::zur::version::{ServiceContractVersion, VersionRange};
 
 // ============================================================================
 // PUBLIC IDENTITY
@@ -217,31 +213,19 @@ impl ServiceDependency {
 
     /// Creates a mandatory dependency.
     #[must_use]
-    pub fn required(
-        accepted_versions: VersionRange<ServiceContractVersion>,
-    ) -> Self {
-        Self::new(
-            accepted_versions,
-            DependencyRequirement::Required,
-        )
+    pub fn required(accepted_versions: VersionRange<ServiceContractVersion>) -> Self {
+        Self::new(accepted_versions, DependencyRequirement::Required)
     }
 
     /// Creates an optional dependency.
     #[must_use]
-    pub fn optional(
-        accepted_versions: VersionRange<ServiceContractVersion>,
-    ) -> Self {
-        Self::new(
-            accepted_versions,
-            DependencyRequirement::Optional,
-        )
+    pub fn optional(accepted_versions: VersionRange<ServiceContractVersion>) -> Self {
+        Self::new(accepted_versions, DependencyRequirement::Optional)
     }
 
     /// Returns the accepted service contract version range.
     #[must_use]
-    pub fn accepted_versions(
-        &self,
-    ) -> &VersionRange<ServiceContractVersion> {
+    pub fn accepted_versions(&self) -> &VersionRange<ServiceContractVersion> {
         &self.accepted_versions
     }
 
@@ -259,10 +243,7 @@ impl ServiceDependency {
     /// It does not establish ABI compatibility, capability
     /// compatibility, security authorization, or execution feasibility.
     #[must_use]
-    pub fn accepts_version(
-        &self,
-        supplied: &ServiceContractVersion,
-    ) -> bool {
+    pub fn accepts_version(&self, supplied: &ServiceContractVersion) -> bool {
         self.accepted_versions.contains(supplied)
     }
 }
@@ -450,10 +431,7 @@ impl ServiceDescriptor {
     /// - Explicit readiness.
     /// - Graceful shutdown.
     #[must_use]
-    pub fn new(
-        identity: ServiceId,
-        version: ServiceContractVersion,
-    ) -> Self {
+    pub fn new(identity: ServiceId, version: ServiceContractVersion) -> Self {
         Self {
             identity,
             version,
@@ -476,9 +454,7 @@ impl ServiceDescriptor {
 
     /// Returns the service lifecycle requirements.
     #[must_use]
-    pub const fn lifecycle(
-        &self,
-    ) -> &ServiceLifecycleRequirements {
+    pub const fn lifecycle(&self) -> &ServiceLifecycleRequirements {
         &self.lifecycle
     }
 
@@ -486,18 +462,13 @@ impl ServiceDescriptor {
     ///
     /// Dependencies are ordered by their canonical service identities.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> &BTreeMap<ServiceId, ServiceDependency> {
+    pub fn dependencies(&self) -> &BTreeMap<ServiceId, ServiceDependency> {
         &self.dependencies
     }
 
     /// Returns a dependency by service identity.
     #[must_use]
-    pub fn dependency(
-        &self,
-        identity: &ServiceId,
-    ) -> Option<&ServiceDependency> {
+    pub fn dependency(&self, identity: &ServiceId) -> Option<&ServiceDependency> {
         self.dependencies.get(identity)
     }
 
@@ -519,10 +490,7 @@ impl ServiceDescriptor {
     ///
     /// This replaces the previous lifecycle declaration.
     #[must_use]
-    pub fn with_lifecycle(
-        mut self,
-        lifecycle: ServiceLifecycleRequirements,
-    ) -> Self {
+    pub fn with_lifecycle(mut self, lifecycle: ServiceLifecycleRequirements) -> Self {
         self.lifecycle = lifecycle;
         self
     }
@@ -561,21 +529,17 @@ impl ServiceDescriptor {
         dependency: ServiceDependency,
     ) -> ZurResult<()> {
         if identity == self.identity {
-            return Err(service_validation_error(
-                format!(
-                    "service `{}` cannot depend on itself",
-                    self.identity
-                ),
-            ));
+            return Err(service_validation_error(format!(
+                "service `{}` cannot depend on itself",
+                self.identity
+            )));
         }
 
         if self.dependencies.contains_key(&identity) {
-            return Err(service_validation_error(
-                format!(
-                    "duplicate dependency `{identity}` in service `{}`",
-                    self.identity
-                ),
-            ));
+            return Err(service_validation_error(format!(
+                "duplicate dependency `{identity}` in service `{}`",
+                self.identity
+            )));
         }
 
         self.dependencies.insert(identity, dependency);
@@ -588,10 +552,7 @@ impl ServiceDescriptor {
     /// Returns the removed dependency when present.
     ///
     /// Removal is explicit and does not modify another descriptor.
-    pub fn remove_dependency(
-        &mut self,
-        identity: &ServiceId,
-    ) -> Option<ServiceDependency> {
+    pub fn remove_dependency(&mut self, identity: &ServiceId) -> Option<ServiceDependency> {
         self.dependencies.remove(identity)
     }
 
@@ -616,12 +577,10 @@ impl ServiceDescriptor {
     pub fn validate(&self) -> ZurResult<()> {
         for identity in self.dependencies.keys() {
             if identity == &self.identity {
-                return Err(service_validation_error(
-                    format!(
-                        "service `{}` contains a self-dependency",
-                        self.identity
-                    ),
-                ));
+                return Err(service_validation_error(format!(
+                    "service `{}` contains a self-dependency",
+                    self.identity
+                )));
             }
         }
 
@@ -634,9 +593,7 @@ impl ServiceDescriptor {
 // ============================================================================
 
 /// Constructs a structured service-contract validation error.
-fn service_validation_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn service_validation_error(message: impl Into<String>) -> ZurError {
     ZurError::invalid_input(message)
         .with_component("zur.contracts.service")
         .with_operation("validate")
@@ -651,27 +608,16 @@ mod tests {
     use super::*;
 
     fn service_key(value: &str) -> ServiceKey {
-        ServiceKey::new(value)
-            .expect("test service identity must be valid")
+        ServiceKey::new(value).expect("test service identity must be valid")
     }
 
-    fn service_version(
-        value: &str,
-    ) -> ServiceContractVersion {
-        value
-            .parse()
-            .expect("test service version must be valid")
+    fn service_version(value: &str) -> ServiceContractVersion {
+        value.parse().expect("test service version must be valid")
     }
 
-    fn version_range(
-        minimum: &str,
-        maximum: &str,
-    ) -> VersionRange<ServiceContractVersion> {
-        VersionRange::new(
-            service_version(minimum),
-            service_version(maximum),
-        )
-        .expect("test version range must be valid")
+    fn version_range(minimum: &str, maximum: &str) -> VersionRange<ServiceContractVersion> {
+        VersionRange::new(service_version(minimum), service_version(maximum))
+            .expect("test version range must be valid")
     }
 
     fn descriptor() -> ServiceDescriptor {
@@ -689,20 +635,14 @@ mod tests {
     fn service_identity_is_preserved() {
         let service = descriptor();
 
-        assert_eq!(
-            service.identity().as_str(),
-            "zamani.test.executor"
-        );
+        assert_eq!(service.identity().as_str(), "zamani.test.executor");
     }
 
     #[test]
     fn service_version_is_preserved() {
         let service = descriptor();
 
-        assert_eq!(
-            service.version().to_string(),
-            "1.0.0"
-        );
+        assert_eq!(service.version().to_string(), "1.0.0");
     }
 
     // ------------------------------------------------------------------------
@@ -713,10 +653,7 @@ mod tests {
     fn default_lifecycle_is_on_demand() {
         let service = descriptor();
 
-        assert_eq!(
-            service.lifecycle().startup(),
-            StartupRequirement::OnDemand
-        );
+        assert_eq!(service.lifecycle().startup(), StartupRequirement::OnDemand);
     }
 
     #[test]
@@ -771,97 +708,63 @@ mod tests {
 
     #[test]
     fn required_dependency_can_be_added() {
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "2.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "2.0.0"));
 
         let service = descriptor()
-            .with_dependency(
-                service_key("zamani.core.memory"),
-                dependency,
-            )
+            .with_dependency(service_key("zamani.core.memory"), dependency)
             .expect("dependency should be accepted");
 
         assert_eq!(service.dependency_count(), 1);
 
-        assert!(
-            service.has_dependencies()
-        );
+        assert!(service.has_dependencies());
     }
 
     #[test]
     fn optional_dependency_can_be_added() {
-        let dependency = ServiceDependency::optional(
-            version_range("1.0.0", "1.9.0"),
-        );
+        let dependency = ServiceDependency::optional(version_range("1.0.0", "1.9.0"));
 
         let service = descriptor()
-            .with_dependency(
-                service_key("zamani.core.observability"),
-                dependency,
-            )
+            .with_dependency(service_key("zamani.core.observability"), dependency)
             .expect("optional dependency should be accepted");
 
         let key = service_key("zamani.core.observability");
 
-        let registered = service
-            .dependency(&key)
-            .expect("dependency should exist");
+        let registered = service.dependency(&key).expect("dependency should exist");
 
-        assert!(
-            registered.requirement().is_optional()
-        );
+        assert!(registered.requirement().is_optional());
     }
 
     #[test]
     fn required_dependency_is_classified_correctly() {
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "1.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "1.0.0"));
 
-        assert!(
-            dependency.requirement().is_required()
-        );
+        assert!(dependency.requirement().is_required());
     }
 
     #[test]
     fn self_dependency_is_rejected() {
         let identity = service_key("zamani.test.executor");
 
-        let mut service = ServiceDescriptor::new(
-            identity.clone(),
-            service_version("1.0.0"),
-        );
+        let mut service = ServiceDescriptor::new(identity.clone(), service_version("1.0.0"));
 
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "1.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "1.0.0"));
 
-        assert!(
-            service.add_dependency(identity, dependency).is_err()
-        );
+        assert!(service.add_dependency(identity, dependency).is_err());
     }
 
     #[test]
     fn duplicate_dependency_is_rejected() {
         let key = service_key("zamani.core.memory");
 
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "2.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "2.0.0"));
 
         let mut service = descriptor();
 
         service
-            .add_dependency(
-                key.clone(),
-                dependency.clone(),
-            )
+            .add_dependency(key.clone(), dependency.clone())
             .expect("first dependency should be accepted");
 
-        assert!(
-            service.add_dependency(key, dependency).is_err()
-        );
+        assert!(service.add_dependency(key, dependency).is_err());
     }
 
     #[test]
@@ -869,16 +772,12 @@ mod tests {
         let service = descriptor()
             .with_dependency(
                 service_key("zamani.z.service"),
-                ServiceDependency::required(
-                    version_range("1.0.0", "1.0.0"),
-                ),
+                ServiceDependency::required(version_range("1.0.0", "1.0.0")),
             )
             .expect("dependency should be accepted")
             .with_dependency(
                 service_key("zamani.a.service"),
-                ServiceDependency::required(
-                    version_range("1.0.0", "1.0.0"),
-                ),
+                ServiceDependency::required(version_range("1.0.0", "1.0.0")),
             )
             .expect("dependency should be accepted");
 
@@ -888,13 +787,7 @@ mod tests {
             .map(ServiceKey::as_str)
             .collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                "zamani.a.service",
-                "zamani.z.service",
-            ]
-        );
+        assert_eq!(keys, vec!["zamani.a.service", "zamani.z.service",]);
     }
 
     #[test]
@@ -904,15 +797,11 @@ mod tests {
         let mut service = descriptor()
             .with_dependency(
                 key.clone(),
-                ServiceDependency::required(
-                    version_range("1.0.0", "1.0.0"),
-                ),
+                ServiceDependency::required(version_range("1.0.0", "1.0.0")),
             )
             .expect("dependency should be accepted");
 
-        assert!(
-            service.remove_dependency(&key).is_some()
-        );
+        assert!(service.remove_dependency(&key).is_some());
 
         assert_eq!(service.dependency_count(), 0);
     }
@@ -923,47 +812,25 @@ mod tests {
 
     #[test]
     fn compatible_dependency_version_is_accepted() {
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "2.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "2.0.0"));
 
-        assert!(
-            dependency.accepts_version(
-                &service_version("1.5.0")
-            )
-        );
+        assert!(dependency.accepts_version(&service_version("1.5.0")));
     }
 
     #[test]
     fn incompatible_dependency_version_is_rejected() {
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "2.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "2.0.0"));
 
-        assert!(
-            !dependency.accepts_version(
-                &service_version("3.0.0")
-            )
-        );
+        assert!(!dependency.accepts_version(&service_version("3.0.0")));
     }
 
     #[test]
     fn version_range_endpoints_are_inclusive() {
-        let dependency = ServiceDependency::required(
-            version_range("1.0.0", "2.0.0"),
-        );
+        let dependency = ServiceDependency::required(version_range("1.0.0", "2.0.0"));
 
-        assert!(
-            dependency.accepts_version(
-                &service_version("1.0.0")
-            )
-        );
+        assert!(dependency.accepts_version(&service_version("1.0.0")));
 
-        assert!(
-            dependency.accepts_version(
-                &service_version("2.0.0")
-            )
-        );
+        assert!(dependency.accepts_version(&service_version("2.0.0")));
     }
 
     // ------------------------------------------------------------------------
@@ -974,9 +841,7 @@ mod tests {
     fn empty_descriptor_is_valid() {
         let service = descriptor();
 
-        assert!(
-            service.validate().is_ok()
-        );
+        assert!(service.validate().is_ok());
     }
 
     #[test]
@@ -984,15 +849,11 @@ mod tests {
         let service = descriptor()
             .with_dependency(
                 service_key("zamani.core.memory"),
-                ServiceDependency::required(
-                    version_range("1.0.0", "2.0.0"),
-                ),
+                ServiceDependency::required(version_range("1.0.0", "2.0.0")),
             )
             .expect("dependency should be accepted");
 
-        assert!(
-            service.validate().is_ok()
-        );
+        assert!(service.validate().is_ok());
     }
 
     #[test]
@@ -1000,9 +861,7 @@ mod tests {
         let service = descriptor()
             .with_dependency(
                 service_key("zamani.core.memory"),
-                ServiceDependency::required(
-                    version_range("1.0.0", "2.0.0"),
-                ),
+                ServiceDependency::required(version_range("1.0.0", "2.0.0")),
             )
             .expect("dependency should be accepted");
 

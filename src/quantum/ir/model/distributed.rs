@@ -488,6 +488,10 @@ impl DistributedQuantity {
     }
 
     /// Checked addition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: arithmetic overflow occurred.
     pub const fn checked_add(self, rhs: Self) -> Result<Self, DistributedError> {
         match (self, rhs) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
@@ -629,6 +633,10 @@ impl QuantumLink {
     ///
     /// A self-link is rejected because distributed communication semantics
     /// require distinct endpoint domains. Local operations should remain local.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a link connects a node to itself.
     pub fn new(
         id: LinkId,
         source: NodeId,
@@ -695,21 +703,19 @@ impl QuantumLink {
 
     /// Returns whether the link connects the supplied node pair.
     #[must_use]
-    pub const fn connects(self, lhs: NodeId, rhs: NodeId) -> bool {
+    pub fn connects(self, lhs: NodeId, rhs: NodeId) -> bool {
         match self.direction {
             LinkDirection::Bidirectional => {
                 (self.source.node() == lhs && self.destination.node() == rhs)
                     || (self.source.node() == rhs && self.destination.node() == lhs)
             }
-            LinkDirection::Directed => {
-                self.source.node() == lhs && self.destination.node() == rhs
-            }
+            LinkDirection::Directed => self.source.node() == lhs && self.destination.node() == rhs,
         }
     }
 
     /// Returns whether the supplied node can be the source of a transfer.
     #[must_use]
-    pub const fn can_transfer_from(self, node: NodeId) -> bool {
+    pub fn can_transfer_from(self, node: NodeId) -> bool {
         match self.direction {
             LinkDirection::Bidirectional => {
                 self.source.node() == node || self.destination.node() == node
@@ -840,16 +846,17 @@ pub struct RemoteQubit {
 
 impl RemoteQubit {
     /// Creates a remote reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a remote reference points to the same node.
     pub fn new(
         qubit: QubitId,
         home: NodeId,
         accessed_from: NodeId,
     ) -> Result<Self, DistributedError> {
         if home == accessed_from {
-            return Err(DistributedError::RemoteReferenceIsLocal {
-                qubit,
-                node: home,
-            });
+            return Err(DistributedError::RemoteReferenceIsLocal { qubit, node: home });
         }
 
         Ok(Self {
@@ -952,6 +959,10 @@ pub struct EntanglementResource {
 
 impl EntanglementResource {
     /// Creates an entanglement requirement between two distinct nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: an entanglement resource connects a node to itself.
     pub fn new(
         id: EntanglementResourceId,
         first: NodeId,
@@ -1053,6 +1064,10 @@ pub struct ClassicalChannel {
 
 impl ClassicalChannel {
     /// Creates a classical channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a classical channel connects a node to itself.
     pub fn new(
         id: ClassicalChannelId,
         source: NodeId,
@@ -1164,7 +1179,7 @@ impl DistributedOperationKind {
     /// Returns whether this operation requires a quantum communication
     /// relationship.
     #[must_use]
-    pub fn requires_quantum_link(&self) -> bool {
+    pub const fn requires_quantum_link(&self) -> bool {
         matches!(
             self,
             Self::GenerateEntanglement
@@ -1177,7 +1192,7 @@ impl DistributedOperationKind {
 
     /// Returns whether this operation may require classical communication.
     #[must_use]
-    pub fn requires_classical_communication(&self) -> bool {
+    pub const fn requires_classical_communication(&self) -> bool {
         matches!(
             self,
             Self::Teleport
@@ -1228,7 +1243,7 @@ pub struct DistributedOperation {
 impl DistributedOperation {
     /// Creates an operation with no operands or explicit resources.
     #[must_use]
-    pub fn new(id: DistributedOperationId, kind: DistributedOperationKind) -> Self {
+    pub const fn new(id: DistributedOperationId, kind: DistributedOperationKind) -> Self {
         Self {
             id,
             kind,
@@ -1348,6 +1363,10 @@ pub struct DistributedDependency {
 
 impl DistributedDependency {
     /// Creates a dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: an operation depends on itself.
     pub fn new(
         predecessor: DistributedOperationId,
         successor: DistributedOperationId,
@@ -1410,6 +1429,10 @@ pub struct QuantumTransfer {
 
 impl QuantumTransfer {
     /// Creates a state-transfer requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a transfer source and destination are identical.
     pub fn new(
         qubit: QubitId,
         source: NodeId,
@@ -1509,6 +1532,10 @@ impl DistributedProgram {
     /// Adds a node.
     ///
     /// Duplicate identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a node identifier was already declared.
     pub fn add_node(&mut self, node: QuantumNode) -> Result<(), DistributedError> {
         let id = node.id();
 
@@ -1523,6 +1550,10 @@ impl DistributedProgram {
     /// Adds a quantum link.
     ///
     /// Both endpoints must already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a link identifier was already declared; or when `require_node` fails.
     pub fn add_link(&mut self, link: QuantumLink) -> Result<(), DistributedError> {
         let id = link.id();
 
@@ -1540,6 +1571,10 @@ impl DistributedProgram {
     /// Adds a classical channel.
     ///
     /// Both endpoints must already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a classical channel identifier was already declared; or when `require_node` fails.
     pub fn add_classical_channel(
         &mut self,
         channel: ClassicalChannel,
@@ -1560,6 +1595,10 @@ impl DistributedProgram {
     /// Adds a logical qubit.
     ///
     /// The referenced node must exist when the qubit is explicitly placed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a qubit identifier was already declared; or when `require_node` fails.
     pub fn add_qubit(&mut self, qubit: DistributedQubit) -> Result<(), DistributedError> {
         let id = qubit.qubit();
 
@@ -1578,6 +1617,10 @@ impl DistributedProgram {
     /// Adds an entanglement resource.
     ///
     /// Both endpoints must exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: an entanglement resource identifier was already declared; or when `require_node` fails.
     pub fn add_entanglement(
         &mut self,
         resource: EntanglementResource,
@@ -1601,6 +1644,10 @@ impl DistributedProgram {
     ///
     /// Referenced nodes, links, entanglement resources and channels must
     /// already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a distributed operation identifier was already declared; or when `require_node`, `validate_operand`, `require_link` or `require_entanglement` fails.
     pub fn add_operation(
         &mut self,
         operation: DistributedOperation,
@@ -1640,21 +1687,16 @@ impl DistributedProgram {
     }
 
     /// Adds an explicit operation dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `require_operation` fails.
     pub fn add_dependency(
         &mut self,
         dependency: DistributedDependency,
     ) -> Result<(), DistributedError> {
-        if !self.operations.contains_key(&dependency.predecessor()) {
-            return Err(DistributedError::UnknownOperation {
-                operation: dependency.predecessor(),
-            });
-        }
-
-        if !self.operations.contains_key(&dependency.successor()) {
-            return Err(DistributedError::UnknownOperation {
-                operation: dependency.successor(),
-            });
-        }
+        self.require_operation(dependency.predecessor())?;
+        self.require_operation(dependency.successor())?;
 
         self.dependencies.insert(dependency);
         Ok(())
@@ -1663,6 +1705,10 @@ impl DistributedProgram {
     /// Adds a quantum transfer requirement.
     ///
     /// The qubit must already exist and both nodes must already exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a transfer for a logical qubit already exists; or when `require_qubit` or `require_node` fails.
     pub fn add_transfer(&mut self, transfer: QuantumTransfer) -> Result<(), DistributedError> {
         if self.transfers.contains_key(&transfer.qubit()) {
             return Err(DistributedError::DuplicateTransfer {
@@ -1721,45 +1767,36 @@ impl DistributedProgram {
     }
 
     /// Returns nodes in deterministic identifier order.
-    #[must_use]
     pub fn nodes(&self) -> impl Iterator<Item = &QuantumNode> {
         self.nodes.values()
     }
 
     /// Returns links in deterministic identifier order.
-    #[must_use]
     pub fn links(&self) -> impl Iterator<Item = &QuantumLink> {
         self.links.values()
     }
 
     /// Returns distributed qubits in deterministic identifier order.
-    #[must_use]
     pub fn qubits(&self) -> impl Iterator<Item = &DistributedQubit> {
         self.qubits.values()
     }
 
     /// Returns entanglement resources in deterministic identifier order.
-    #[must_use]
-    pub fn entanglement_resources(
-        &self,
-    ) -> impl Iterator<Item = &EntanglementResource> {
+    pub fn entanglement_resources(&self) -> impl Iterator<Item = &EntanglementResource> {
         self.entanglement.values()
     }
 
     /// Returns operations in deterministic identifier order.
-    #[must_use]
     pub fn operations(&self) -> impl Iterator<Item = &DistributedOperation> {
         self.operations.values()
     }
 
     /// Returns classical channels in deterministic identifier order.
-    #[must_use]
     pub fn classical_channels(&self) -> impl Iterator<Item = &ClassicalChannel> {
         self.classical_channels.values()
     }
 
     /// Returns operation dependencies in deterministic order.
-    #[must_use]
     pub fn dependencies(&self) -> impl Iterator<Item = &DistributedDependency> {
         self.dependencies.iter()
     }
@@ -1795,9 +1832,7 @@ impl DistributedProgram {
     pub fn links_for_node(&self, node: NodeId) -> Vec<LinkId> {
         self.links
             .values()
-            .filter(|link| {
-                link.source().node() == node || link.destination().node() == node
-            })
+            .filter(|link| link.source().node() == node || link.destination().node() == node)
             .map(QuantumLink::id)
             .collect()
     }
@@ -1820,6 +1855,10 @@ impl DistributedProgram {
     ///
     /// It does NOT validate whether a real target hardware system supports
     /// the represented topology or operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: an entanglement resource connects a node to itself; or when `require_node`, `validate_operand`, `require_link` or `require_entanglement` fails.
     pub fn validate(&self) -> Result<(), DistributedError> {
         for link in self.links.values() {
             self.require_node(link.source().node())?;
@@ -1875,17 +1914,8 @@ impl DistributedProgram {
         }
 
         for dependency in &self.dependencies {
-            if !self.operations.contains_key(&dependency.predecessor()) {
-                return Err(DistributedError::UnknownOperation {
-                    operation: dependency.predecessor(),
-                });
-            }
-
-            if !self.operations.contains_key(&dependency.successor()) {
-                return Err(DistributedError::UnknownOperation {
-                    operation: dependency.successor(),
-                });
-            }
+            self.require_operation(dependency.predecessor())?;
+            self.require_operation(dependency.successor())?;
         }
 
         for transfer in self.transfers.values() {
@@ -1956,10 +1986,7 @@ impl DistributedProgram {
         }
     }
 
-    fn require_operation(
-        &self,
-        operation: DistributedOperationId,
-    ) -> Result<(), DistributedError> {
+    fn require_operation(&self, operation: DistributedOperationId) -> Result<(), DistributedError> {
         if self.operations.contains_key(&operation) {
             Ok(())
         } else {
@@ -1976,9 +2003,7 @@ impl DistributedProgram {
                 self.require_node(remote.accessed_from())
             }
             DistributedOperand::PhysicalQubit(_) => Ok(()),
-            DistributedOperand::Entanglement(resource) => {
-                self.require_entanglement(resource)
-            }
+            DistributedOperand::Entanglement(resource) => self.require_entanglement(resource),
             DistributedOperand::Node(node) => self.require_node(node),
             DistributedOperand::Link(link) => self.require_link(link),
             DistributedOperand::ClassicalChannel(channel) => {
@@ -2002,109 +2027,67 @@ pub enum DistributedError {
     ArithmeticOverflow,
 
     /// A node identifier was already declared.
-    DuplicateNode {
-        node: NodeId,
-    },
+    DuplicateNode { node: NodeId },
 
     /// A link identifier was already declared.
-    DuplicateLink {
-        link: LinkId,
-    },
+    DuplicateLink { link: LinkId },
 
     /// A qubit identifier was already declared.
-    DuplicateQubit {
-        qubit: QubitId,
-    },
+    DuplicateQubit { qubit: QubitId },
 
     /// An entanglement resource identifier was already declared.
-    DuplicateEntanglement {
-        resource: EntanglementResourceId,
-    },
+    DuplicateEntanglement { resource: EntanglementResourceId },
 
     /// A distributed operation identifier was already declared.
-    DuplicateOperation {
-        operation: DistributedOperationId,
-    },
+    DuplicateOperation { operation: DistributedOperationId },
 
     /// A classical channel identifier was already declared.
-    DuplicateClassicalChannel {
-        channel: ClassicalChannelId,
-    },
+    DuplicateClassicalChannel { channel: ClassicalChannelId },
 
     /// A transfer for a logical qubit already exists.
-    DuplicateTransfer {
-        qubit: QubitId,
-    },
+    DuplicateTransfer { qubit: QubitId },
 
     /// A referenced node does not exist.
-    UnknownNode {
-        node: NodeId,
-    },
+    UnknownNode { node: NodeId },
 
     /// A referenced link does not exist.
-    UnknownLink {
-        link: LinkId,
-    },
+    UnknownLink { link: LinkId },
 
     /// A referenced qubit does not exist.
-    UnknownQubit {
-        qubit: QubitId,
-    },
+    UnknownQubit { qubit: QubitId },
 
     /// A referenced entanglement resource does not exist.
-    UnknownEntanglement {
-        resource: EntanglementResourceId,
-    },
+    UnknownEntanglement { resource: EntanglementResourceId },
 
     /// A referenced operation does not exist.
-    UnknownOperation {
-        operation: DistributedOperationId,
-    },
+    UnknownOperation { operation: DistributedOperationId },
 
     /// A referenced classical channel does not exist.
-    UnknownClassicalChannel {
-        channel: ClassicalChannelId,
-    },
+    UnknownClassicalChannel { channel: ClassicalChannelId },
 
     /// A link connects a node to itself.
-    SelfLink {
-        node: NodeId,
-    },
+    SelfLink { node: NodeId },
 
     /// An entanglement resource connects a node to itself.
-    SelfEntanglement {
-        node: NodeId,
-    },
+    SelfEntanglement { node: NodeId },
 
     /// A classical channel connects a node to itself.
-    SelfClassicalChannel {
-        node: NodeId,
-    },
+    SelfClassicalChannel { node: NodeId },
 
     /// A remote reference points to the same node.
-    RemoteReferenceIsLocal {
-        qubit: QubitId,
-        node: NodeId,
-    },
+    RemoteReferenceIsLocal { qubit: QubitId, node: NodeId },
 
     /// A transfer source and destination are identical.
-    LocalTransfer {
-        qubit: QubitId,
-        node: NodeId,
-    },
+    LocalTransfer { qubit: QubitId, node: NodeId },
 
     /// An operation depends on itself.
-    SelfDependency {
-        operation: DistributedOperationId,
-    },
+    SelfDependency { operation: DistributedOperationId },
 }
 
 impl fmt::Display for DistributedError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ArithmeticOverflow => {
-                formatter.write_str("distributed IR arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("distributed IR arithmetic overflow"),
 
             Self::DuplicateNode { node } => {
                 write!(formatter, "duplicate distributed node {node}")
@@ -2159,7 +2142,10 @@ impl fmt::Display for DistributedError {
             }
 
             Self::SelfLink { node } => {
-                write!(formatter, "distributed quantum link cannot connect {node} to itself")
+                write!(
+                    formatter,
+                    "distributed quantum link cannot connect {node} to itself"
+                )
             }
 
             Self::SelfEntanglement { node } => {
@@ -2177,10 +2163,7 @@ impl fmt::Display for DistributedError {
             }
 
             Self::RemoteReferenceIsLocal { qubit, node } => {
-                write!(
-                    formatter,
-                    "remote reference for {qubit} is local to {node}"
-                )
+                write!(formatter, "remote reference for {qubit} is local to {node}")
             }
 
             Self::LocalTransfer { qubit, node } => {
@@ -2269,7 +2252,7 @@ mod tests {
         .expect("link itself is valid");
 
         assert_eq!(
-            program.add_link(link),
+            program.add_link(link.clone()),
             Err(DistributedError::UnknownNode {
                 node: NodeId::new(0)
             })
@@ -2283,9 +2266,7 @@ mod tests {
             .add_node(QuantumNode::new(NodeId::new(1)))
             .expect("node 1");
 
-        program
-            .add_link(link)
-            .expect("link should now be valid");
+        program.add_link(link).expect("link should now be valid");
     }
 
     #[test]
@@ -2293,18 +2274,12 @@ mod tests {
         let mut program = two_node_program();
 
         program
-            .add_qubit(DistributedQubit::local(
-                QubitId::new(7),
-                NodeId::new(0),
-            ))
+            .add_qubit(DistributedQubit::local(QubitId::new(7), NodeId::new(0)))
             .expect("qubit should be insertable");
 
         assert_eq!(
             program.qubit(QubitId::new(7)),
-            Some(&DistributedQubit::local(
-                QubitId::new(7),
-                NodeId::new(0)
-            ))
+            Some(&DistributedQubit::local(QubitId::new(7), NodeId::new(0)))
         );
     }
 
@@ -2332,10 +2307,7 @@ mod tests {
         )
         .expect("resource should be valid");
 
-        assert_eq!(
-            resource.endpoints(),
-            (NodeId::new(2), NodeId::new(9))
-        );
+        assert_eq!(resource.endpoints(), (NodeId::new(2), NodeId::new(9)));
     }
 
     #[test]
@@ -2343,10 +2315,7 @@ mod tests {
         let mut program = two_node_program();
 
         program
-            .add_qubit(DistributedQubit::local(
-                QubitId::new(0),
-                NodeId::new(0),
-            ))
+            .add_qubit(DistributedQubit::local(QubitId::new(0), NodeId::new(0)))
             .expect("qubit");
 
         let link = QuantumLink::new(
@@ -2397,9 +2366,7 @@ mod tests {
             DistributedOperationKind::Synchronize,
         );
 
-        program
-            .add_operation(operation)
-            .expect("operation");
+        program.add_operation(operation).expect("operation");
 
         let dependency = DistributedDependency::new(
             DistributedOperationId::new(0),
@@ -2470,30 +2437,19 @@ mod tests {
 
         let ids: Vec<NodeId> = program.nodes().map(QuantumNode::id).collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                NodeId::new(2),
-                NodeId::new(7),
-                NodeId::new(10)
-            ]
-        );
+        assert_eq!(ids, vec![NodeId::new(2), NodeId::new(7), NodeId::new(10)]);
     }
 
     #[test]
     fn unbounded_quantity_is_not_max_integer() {
         assert!(DistributedQuantity::unbounded().is_unbounded());
-        assert_eq!(
-            DistributedQuantity::unbounded().as_finite(),
-            None
-        );
+        assert_eq!(DistributedQuantity::unbounded().as_finite(), None);
     }
 
     #[test]
     fn checked_quantity_addition_rejects_overflow() {
         assert_eq!(
-            DistributedQuantity::finite(u64::MAX)
-                .checked_add(DistributedQuantity::finite(1)),
+            DistributedQuantity::finite(u64::MAX).checked_add(DistributedQuantity::finite(1)),
             Err(DistributedError::ArithmeticOverflow)
         );
     }
@@ -2508,8 +2464,7 @@ mod tests {
 
     #[test]
     fn physical_qubit_operand_is_explicit() {
-        let operand =
-            DistributedOperand::PhysicalQubit(PhysicalQubitId::new(123));
+        let operand = DistributedOperand::PhysicalQubit(PhysicalQubitId::new(123));
 
         assert_eq!(
             operand,

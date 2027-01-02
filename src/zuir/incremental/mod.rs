@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,11 +89,7 @@ pub mod invalidation;
 // ---------------------------------------------------------------------------
 
 pub use cache_keys::{
-    CacheKey,
-    CacheKeyError,
-    CacheKeyInput,
-    DependencyFingerprint,
-    CACHE_KEY_DOMAIN,
+    CacheKey, CacheKeyError, CacheKeyInput, DependencyFingerprint, CACHE_KEY_DOMAIN,
 };
 
 // ---------------------------------------------------------------------------
@@ -102,11 +97,7 @@ pub use cache_keys::{
 // ---------------------------------------------------------------------------
 
 pub use dependencies::{
-    DependencyEdge,
-    DependencyError,
-    DependencyGraph,
-    DependencyKey,
-    DependencyKind,
+    DependencyEdge, DependencyError, DependencyGraph, DependencyKey, DependencyKind,
     DependencyResult,
 };
 
@@ -115,9 +106,5 @@ pub use dependencies::{
 // ---------------------------------------------------------------------------
 
 pub use invalidation::{
-    InvalidationCause,
-    InvalidationError,
-    InvalidationPlan,
-    InvalidationPlanner,
-    InvalidationResult,
+    InvalidationCause, InvalidationError, InvalidationPlan, InvalidationPlanner, InvalidationResult,
 };

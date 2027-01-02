@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -100,9 +99,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlSignedness, HdlValueType, HdlWidth,
-};
+use crate::frontend::semantic::domains::hdl::{HdlSignedness, HdlValueType, HdlWidth};
 
 /// The signedness of an HDL integer.
 ///
@@ -135,9 +132,7 @@ impl IntegerSignedness {
     /// Returns `None` for `NotApplicable`, because that value cannot
     /// describe an integer type.
     #[must_use]
-    pub const fn from_hdl_signedness(
-        signedness: HdlSignedness,
-    ) -> Option<Self> {
+    pub const fn from_hdl_signedness(signedness: HdlSignedness) -> Option<Self> {
         match signedness {
             HdlSignedness::Signed => Some(Self::Signed),
             HdlSignedness::Unsigned => Some(Self::Unsigned),
@@ -206,23 +201,15 @@ pub enum IntegerTypeError {
 impl fmt::Display for IntegerTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroWidth => {
-                f.write_str("HDL integer width must be positive")
-            }
+            Self::ZeroWidth => f.write_str("HDL integer width must be positive"),
             Self::ZeroWidthComponent => {
-                f.write_str(
-                    "HDL integer width expression contains a zero-width component",
-                )
+                f.write_str("HDL integer width expression contains a zero-width component")
             }
             Self::NotAnIntegerType => {
-                f.write_str(
-                    "semantic type is not an HDL integer bit-vector type",
-                )
+                f.write_str("semantic type is not an HDL integer bit-vector type")
             }
             Self::SignednessNotApplicable => {
-                f.write_str(
-                    "HDL integer type requires signed or unsigned interpretation",
-                )
+                f.write_str("HDL integer type requires signed or unsigned interpretation")
             }
             Self::WidthMismatch { expected, actual } => {
                 write!(
@@ -288,10 +275,11 @@ impl IntegerType {
     /// Symbolic expressions are preserved and are not evaluated. A concrete
     /// zero width, or a zero-width component in a compound expression, is
     /// rejected.
-    pub fn new(
-        width: HdlWidth,
-        signedness: IntegerSignedness,
-    ) -> Result<Self, IntegerTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when `validate_width_expression` fails.
+    pub fn new(width: HdlWidth, signedness: IntegerSignedness) -> Result<Self, IntegerTypeError> {
         validate_width_expression(&width)?;
 
         Ok(Self { width, signedness })
@@ -301,26 +289,38 @@ impl IntegerType {
     ///
     /// The supplied width is part of this type's declaration, not a
     /// universal width limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn unsigned(width: u128) -> Result<Self, IntegerTypeError> {
         Self::new(HdlWidth::Known(width), IntegerSignedness::Unsigned)
     }
 
     /// Construct a signed integer with a concrete positive width.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
     pub fn signed(width: u128) -> Result<Self, IntegerTypeError> {
         Self::new(HdlWidth::Known(width), IntegerSignedness::Signed)
     }
 
     /// Construct an unsigned integer with a symbolic width.
-    pub fn symbolic_unsigned(
-        width: HdlWidth,
-    ) -> Result<Self, IntegerTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
+    pub fn symbolic_unsigned(width: HdlWidth) -> Result<Self, IntegerTypeError> {
         Self::new(width, IntegerSignedness::Unsigned)
     }
 
     /// Construct a signed integer with a symbolic width.
-    pub fn symbolic_signed(
-        width: HdlWidth,
-    ) -> Result<Self, IntegerTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] when the input violates this function's preconditions.
+    pub fn symbolic_signed(width: HdlWidth) -> Result<Self, IntegerTypeError> {
         Self::new(width, IntegerSignedness::Signed)
     }
 
@@ -328,29 +328,28 @@ impl IntegerType {
     ///
     /// The width and signedness are preserved. `Bit`, `Clock`, `Reset`, and
     /// `Named` types are not silently reinterpreted as integer types.
-    pub fn from_semantic_type(
-        value_type: &HdlValueType,
-    ) -> Result<Self, IntegerTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] in these cases: the canonical signedness is not applicable to integer values; the source type does not describe an integer bit vector; or when `from_hdl_signedness` fails.
+    pub fn from_semantic_type(value_type: &HdlValueType) -> Result<Self, IntegerTypeError> {
         match value_type {
             HdlValueType::BitVector { width, signedness } => {
-                let signedness =
-                    IntegerSignedness::from_hdl_signedness(*signedness)
-                        .ok_or(IntegerTypeError::SignednessNotApplicable)?;
+                let signedness = IntegerSignedness::from_hdl_signedness(*signedness)
+                    .ok_or(IntegerTypeError::SignednessNotApplicable)?;
 
                 Self::new(width.clone(), signedness)
             }
             HdlValueType::Bit
             | HdlValueType::Clock
             | HdlValueType::Reset
-            | HdlValueType::Named(_) => {
-                Err(IntegerTypeError::NotAnIntegerType)
-            }
+            | HdlValueType::Named(_) => Err(IntegerTypeError::NotAnIntegerType),
         }
     }
 
     /// Return the canonical width expression.
     #[must_use]
-    pub fn width(&self) -> &HdlWidth {
+    pub const fn width(&self) -> &HdlWidth {
         &self.width
     }
 
@@ -402,10 +401,7 @@ impl IntegerType {
     /// compatible, but different symbolic expressions are not assumed
     /// equivalent or different in their eventual numeric values.
     #[must_use]
-    pub fn compatibility_with(
-        &self,
-        other: &Self,
-    ) -> IntegerTypeCompatibility {
+    pub fn compatibility_with(&self, other: &Self) -> IntegerTypeCompatibility {
         if self.signedness != other.signedness {
             return IntegerTypeCompatibility::Incompatible;
         }
@@ -418,9 +414,7 @@ impl IntegerType {
                     IntegerTypeCompatibility::Incompatible
                 }
             }
-            (left, right) if left == right => {
-                IntegerTypeCompatibility::Compatible
-            }
+            (left, right) if left == right => IntegerTypeCompatibility::Compatible,
             _ => IntegerTypeCompatibility::Indeterminate,
         }
     }
@@ -430,10 +424,11 @@ impl IntegerType {
     /// Returns a width or signedness mismatch when incompatibility is known.
     /// Returns `WidthIndeterminate` when symbolic widths differ structurally
     /// and cannot be compared without resolving them.
-    pub fn require_compatible_with(
-        &self,
-        other: &Self,
-    ) -> Result<(), IntegerTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IntegerTypeError`] in these cases: signedness differs between two types; the available information proves that two widths differ; width compatibility cannot be proven without resolving symbolic expressions.
+    pub fn require_compatible_with(&self, other: &Self) -> Result<(), IntegerTypeError> {
         if self.signedness != other.signedness {
             return Err(IntegerTypeError::SignednessMismatch {
                 expected: self.signedness,
@@ -442,20 +437,16 @@ impl IntegerType {
         }
 
         match (&self.width, &other.width) {
-            (HdlWidth::Known(left), HdlWidth::Known(right))
-                if left != right =>
-            {
+            (HdlWidth::Known(left), HdlWidth::Known(right)) if left != right => {
                 Err(IntegerTypeError::WidthMismatch {
                     expected: self.width.clone(),
                     actual: other.width.clone(),
                 })
             }
-            (left, right) if left != right => {
-                Err(IntegerTypeError::WidthIndeterminate {
-                    expected: self.width.clone(),
-                    actual: other.width.clone(),
-                })
-            }
+            (left, right) if left != right => Err(IntegerTypeError::WidthIndeterminate {
+                expected: self.width.clone(),
+                actual: other.width.clone(),
+            }),
             _ => Ok(()),
         }
     }
@@ -466,25 +457,16 @@ impl IntegerType {
     /// whether extension preserves a value, or which overflow policy applies.
     /// Those decisions belong to the language's conversion semantics.
     #[must_use]
-    pub fn width_relation_from(
-        &self,
-        source: &Self,
-    ) -> IntegerWidthRelation {
+    pub fn width_relation_from(&self, source: &Self) -> IntegerWidthRelation {
         match (&self.width, &source.width) {
             (HdlWidth::Known(destination), HdlWidth::Known(source)) => {
                 match destination.cmp(source) {
-                    std::cmp::Ordering::Less => {
-                        IntegerWidthRelation::DestinationNarrower
-                    }
+                    std::cmp::Ordering::Less => IntegerWidthRelation::DestinationNarrower,
                     std::cmp::Ordering::Equal => IntegerWidthRelation::Equal,
-                    std::cmp::Ordering::Greater => {
-                        IntegerWidthRelation::DestinationWider
-                    }
+                    std::cmp::Ordering::Greater => IntegerWidthRelation::DestinationWider,
                 }
             }
-            (destination, source) if destination == source => {
-                IntegerWidthRelation::Equal
-            }
+            (destination, source) if destination == source => IntegerWidthRelation::Equal,
             _ => IntegerWidthRelation::Indeterminate,
         }
     }
@@ -495,9 +477,7 @@ impl IntegerType {
 /// The explicit stack avoids consuming the Rust call stack merely because a
 /// width expression is deeply nested. Allocation and execution remain subject
 /// to available resources and any caller-configured operational budget.
-fn validate_width_expression(
-    width: &HdlWidth,
-) -> Result<(), IntegerTypeError> {
+fn validate_width_expression(width: &HdlWidth) -> Result<(), IntegerTypeError> {
     let mut pending = vec![width];
 
     while let Some(current) = pending.pop() {
@@ -506,8 +486,7 @@ fn validate_width_expression(
                 return Err(IntegerTypeError::ZeroWidth);
             }
             HdlWidth::Known(_) | HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => {}
-            HdlWidth::Add(left, right)
-            | HdlWidth::Multiply(left, right) => {
+            HdlWidth::Add(left, right) | HdlWidth::Multiply(left, right) => {
                 if matches!(left.as_ref(), HdlWidth::Known(0))
                     || matches!(right.as_ref(), HdlWidth::Known(0))
                 {
@@ -551,18 +530,12 @@ mod tests {
 
     #[test]
     fn rejects_zero_width() {
-        assert_eq!(
-            IntegerType::unsigned(0),
-            Err(IntegerTypeError::ZeroWidth)
-        );
+        assert_eq!(IntegerType::unsigned(0), Err(IntegerTypeError::ZeroWidth));
     }
 
     #[test]
     fn rejects_zero_width_in_compound_expression() {
-        let width = HdlWidth::Add(
-            Box::new(HdlWidth::Known(8)),
-            Box::new(HdlWidth::Known(0)),
-        );
+        let width = HdlWidth::Add(Box::new(HdlWidth::Known(8)), Box::new(HdlWidth::Known(0)));
 
         assert_eq!(
             IntegerType::new(width, IntegerSignedness::Unsigned),
@@ -573,8 +546,7 @@ mod tests {
     #[test]
     fn preserves_symbolic_widths() {
         let width = symbolic("DATA_WIDTH");
-        let ty = IntegerType::symbolic_unsigned(width.clone())
-            .expect("symbolic width is valid");
+        let ty = IntegerType::symbolic_unsigned(width.clone()).expect("symbolic width is valid");
 
         assert_eq!(ty.width(), &width);
         assert_eq!(ty.known_width(), None);
@@ -583,13 +555,10 @@ mod tests {
 
     #[test]
     fn supports_symbolic_compound_widths() {
-        let width = HdlWidth::Multiply(
-            Box::new(symbolic("LANES")),
-            Box::new(HdlWidth::Known(8)),
-        );
+        let width = HdlWidth::Multiply(Box::new(symbolic("LANES")), Box::new(HdlWidth::Known(8)));
 
-        let ty = IntegerType::symbolic_signed(width.clone())
-            .expect("symbolic compound width is valid");
+        let ty =
+            IntegerType::symbolic_signed(width.clone()).expect("symbolic compound width is valid");
 
         assert_eq!(ty.width(), &width);
         assert!(ty.is_signed());
@@ -598,24 +567,20 @@ mod tests {
     #[test]
     fn rejects_not_applicable_signedness() {
         assert_eq!(
-            IntegerType::from_semantic_type(
-                &HdlValueType::BitVector {
-                    width: HdlWidth::Known(8),
-                    signedness: HdlSignedness::NotApplicable,
-                }
-            ),
+            IntegerType::from_semantic_type(&HdlValueType::BitVector {
+                width: HdlWidth::Known(8),
+                signedness: HdlSignedness::NotApplicable,
+            }),
             Err(IntegerTypeError::SignednessNotApplicable)
         );
     }
 
     #[test]
     fn adapts_canonical_signed_bit_vector() {
-        let ty = IntegerType::from_semantic_type(
-            &HdlValueType::BitVector {
-                width: HdlWidth::Known(128),
-                signedness: HdlSignedness::Signed,
-            },
-        )
+        let ty = IntegerType::from_semantic_type(&HdlValueType::BitVector {
+            width: HdlWidth::Known(128),
+            signedness: HdlSignedness::Signed,
+        })
         .expect("valid signed bit vector");
 
         assert_eq!(ty.known_width(), Some(128));
@@ -637,8 +602,7 @@ mod tests {
 
     #[test]
     fn identical_types_are_compatible() {
-        let left = IntegerType::symbolic_unsigned(symbol("WIDTH"))
-            .expect("valid type");
+        let left = IntegerType::symbolic_unsigned(symbolic("WIDTH")).expect("valid type");
         let right = left.clone();
 
         assert_eq!(
@@ -666,10 +630,8 @@ mod tests {
 
     #[test]
     fn symbolic_width_comparison_is_indeterminate() {
-        let left = IntegerType::symbolic_unsigned(symbol("WIDTH_A"))
-            .expect("valid type");
-        let right = IntegerType::symbolic_unsigned(symbol("WIDTH_B"))
-            .expect("valid type");
+        let left = IntegerType::symbolic_unsigned(symbolic("WIDTH_A")).expect("valid type");
+        let right = IntegerType::symbolic_unsigned(symbolic("WIDTH_B")).expect("valid type");
 
         assert_eq!(
             left.compatibility_with(&right),
@@ -719,10 +681,9 @@ mod tests {
 
     #[test]
     fn classifies_symbolic_width_relationships_conservatively() {
-        let destination = IntegerType::symbolic_unsigned(symbol("OUT_WIDTH"))
-            .expect("valid type");
-        let source = IntegerType::symbolic_unsigned(symbol("IN_WIDTH"))
-            .expect("valid type");
+        let destination =
+            IntegerType::symbolic_unsigned(symbolic("OUT_WIDTH")).expect("valid type");
+        let source = IntegerType::symbolic_unsigned(symbolic("IN_WIDTH")).expect("valid type");
 
         assert_eq!(
             destination.width_relation_from(&source),
@@ -748,8 +709,7 @@ mod tests {
 
     #[test]
     fn concrete_width_boundaries_are_preserved() {
-        let ty = IntegerType::unsigned(u128::MAX)
-            .expect("canonical width accepts u128::MAX");
+        let ty = IntegerType::unsigned(u128::MAX).expect("canonical width accepts u128::MAX");
 
         assert_eq!(ty.known_width(), Some(u128::MAX));
     }
@@ -757,9 +717,9 @@ mod tests {
     #[test]
     fn width_expression_validation_is_deterministic() {
         let width = HdlWidth::Add(
-            Box::new(symbol("A")),
+            Box::new(symbolic("A")),
             Box::new(HdlWidth::Multiply(
-                Box::new(symbol("B")),
+                Box::new(symbolic("B")),
                 Box::new(HdlWidth::Known(8)),
             )),
         );

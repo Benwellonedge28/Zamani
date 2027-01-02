@@ -1212,21 +1212,27 @@
  * ============================================================================
  */
 
-grammar AIReinforcement {
+parser grammar AIReinforcement;
 
-    import
-        ../expressions/expressions,
-        ../types/types,
-        ../core/names,
-        ../core/attributes,
-        ../core/modifiers,
-        ../core/metadata,
-        ../ai/learning,
-        ../ai/training,
-        ../ai/feedback,
-        ../ai/decisions,
-        ../ai/provenance
-    ;
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+
+
+import
+    Expressions,
+    Types,
+    Names,
+    Attributes,
+    Modifiers,
+    Metadata,
+    AILearning,
+    AITraining,
+    AIFeedback,
+    AIDecisions,
+    AIProvenance
+;
 
     /*
      * ========================================================================
@@ -1739,4 +1745,4 @@ grammar AIReinforcement {
           reinforcementOperation
           reinforcementArgumentList?
         ;
-}
+

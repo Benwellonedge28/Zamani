@@ -55,7 +55,7 @@
 //! - a runtime metadata registry;
 //! - a ZUIR representation;
 //! - a QIR representation;
-//! - an OpenQASM AST;
+//! - an `OpenQASM` AST;
 //! - an LLVM/MLIR representation.
 //!
 //! The native AST records source-level intent and structure. Interpretation
@@ -404,11 +404,11 @@
 //! quantum::ir
 //! ```
 //!
-//! ## OpenQASM and external formats
+//! ## `OpenQASM` and external formats
 //!
 //! External quantum languages must not become the native annotation model.
 //!
-//! An external format such as OpenQASM may have its own syntax tree and
+//! An external format such as `OpenQASM` may have its own syntax tree and
 //! annotation/directive representation:
 //!
 //! ```text
@@ -481,7 +481,7 @@
 //! The canonical implementation modules are public so that the module tree
 //! remains explicit:
 //!
-//! ```rust
+//! ```text
 //! annotations::annotation
 //! annotations::attribute
 //! annotations::pragma
@@ -490,7 +490,7 @@
 //!
 //! Stable commonly used types are additionally re-exported explicitly:
 //!
-//! ```rust
+//! ```text
 //! annotations::Annotation
 //! annotations::Attribute
 //! annotations::Pragma
@@ -501,7 +501,7 @@
 //!
 //! Do not use glob imports such as:
 //!
-//! ```rust
+//! ```text
 //! pub use annotation::*;
 //! ```
 //!
@@ -855,12 +855,7 @@ pub use pragma::Pragma;
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        Annotation,
-        Attribute,
-        Directive,
-        Pragma,
-    };
+    use super::{Annotation, Attribute, Directive, Pragma};
 
     /// Ensures the four canonical annotation-family types remain publicly
     /// reachable through this module.

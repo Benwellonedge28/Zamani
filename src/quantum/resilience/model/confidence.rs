@@ -341,8 +341,18 @@ use core::str::FromStr;
 /// Construction must go through [`Confidence::new`] or another constructor
 /// provided by this module so that invalid floating-point values cannot enter
 /// the model.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Confidence(f64);
+
+// Confidence values are finite and normalized on construction, so hashing
+// the bits is consistent with equality once the two zeros are folded into one.
+impl std::hash::Hash for Confidence {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        let value = if self.0 == 0.0 { 0.0_f64 } else { self.0 };
+
+        value.to_bits().hash(state);
+    }
+}
 
 impl Confidence {
     /// The mathematically lowest representable confidence.
@@ -414,6 +424,10 @@ impl Confidence {
 
     /// Returns whether this confidence is exactly one.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub const fn is_certain(self) -> bool {
         self.0 == 1.0
     }
@@ -532,14 +546,20 @@ impl Default for Confidence {
 
 impl Eq for Confidence {}
 
+impl PartialOrd for Confidence {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl Ord for Confidence {
     fn cmp(&self, other: &Self) -> core::cmp::Ordering {
-        // Both values are guaranteed finite by construction.
-        //
-        // `partial_cmp` therefore cannot return `None`. The explicit fallback
-        // makes the invariant local and keeps this implementation robust
-        // against future representation changes.
-        self.partial_cmp(other)
+        // Both values are finite by construction, so comparing the numbers
+        // never yields `None`, and it treats -0.0 and 0.0 as equal, matching
+        // `PartialEq` and `Hash`. (Calling `Self::partial_cmp` here would
+        // recurse forever, because it delegates to `cmp`.)
+        self.value()
+            .partial_cmp(&other.value())
             .unwrap_or(core::cmp::Ordering::Equal)
     }
 }
@@ -571,9 +591,8 @@ impl FromStr for Confidence {
             .parse::<f64>()
             .map_err(|_| "confidence must be a valid finite number")?;
 
-        Self::new(parsed).ok_or(
-            "confidence must be finite and within the inclusive range 0.0..=1.0",
-        )
+        Self::new(parsed)
+            .ok_or("confidence must be finite and within the inclusive range 0.0..=1.0")
     }
 }
 
@@ -639,10 +658,7 @@ impl ConfidenceRequirement {
     /// Creates an explicit observation-versus-requirement pair.
     #[must_use]
     pub const fn new(observed: Confidence, required: Confidence) -> Self {
-        Self {
-            observed,
-            required,
-        }
+        Self { observed, required }
     }
 
     /// Returns the observed confidence.
@@ -687,6 +703,10 @@ impl ConfidenceRequirement {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -730,7 +750,7 @@ mod tests {
 
     #[test]
     fn distinguishes_zero_from_unknown() {
-        let zero = Some(Confidence::zero());
+        let zero = Some(Confidence::minimum());
         let unknown: Option<Confidence> = None;
 
         assert_eq!(zero, Some(Confidence::MIN));
@@ -809,9 +829,7 @@ mod tests {
 
     #[test]
     fn parses_valid_confidence() {
-        let confidence = "0.625"
-            .parse::<Confidence>()
-            .expect("valid confidence");
+        let confidence = "0.625".parse::<Confidence>().expect("valid confidence");
 
         assert_eq!(confidence.value(), 0.625);
     }
@@ -843,13 +861,8 @@ mod tests {
         let requirement = ConfidenceRequirement::new(observed, required);
 
         assert!(!requirement.is_satisfied());
-        assert_eq!(
-            requirement
-                .deficit()
-                .expect("deficit should exist")
-                .value(),
-            0.2
-        );
+        let deficit = requirement.deficit().expect("deficit should exist").value();
+        assert!((deficit - 0.2).abs() < 1e-12, "deficit was {deficit}");
     }
 
     #[test]

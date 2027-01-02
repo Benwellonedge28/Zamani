@@ -9,14 +9,18 @@
 //!
 //! This module answers:
 //!
-//!     "Which semantic calibration definition is associated with an IR
-//!      operation/resource, what parameters does it require, what targets does
-//!      it apply to, and under what semantic validity conditions may it be
-//!      selected?"
+//! ```text
+//! "Which semantic calibration definition is associated with an IR
+//!  operation/resource, what parameters does it require, what targets does
+//!  it apply to, and under what semantic validity conditions may it be
+//!  selected?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "How does a physical device calibrate itself?"
+//! ```text
+//! "How does a physical device calibrate itself?"
+//! ```
 //!
 //! Physical calibration procedures, device control electronics, calibration
 //! databases, provider SDKs, authentication, device telemetry, laboratory
@@ -25,32 +29,34 @@
 //!
 //! Dependency direction:
 //!
-//!     Zamani source
-//!          |
-//!          v
-//!     frontend
-//!          |
-//!          v
-//!     canonical Zamani IR
-//!          |
-//!          v
-//!     pulse calibration semantics
-//!          |
-//!          +--------------------+
-//!          |                    |
-//!          v                    v
-//!     optimization          scheduling
-//!          |                    |
-//!          +---------+----------+
-//!                    |
-//!                    v
-//!                 hardware
-//!                    |
-//!                    v
-//!                  backend
-//!                    |
-//!                    v
-//!                   QPU
+//! ```text
+//! Zamani source
+//!      |
+//!      v
+//! frontend
+//!      |
+//!      v
+//! canonical Zamani IR
+//!      |
+//!      v
+//! pulse calibration semantics
+//!      |
+//!      +--------------------+
+//!      |                    |
+//!      v                    v
+//! optimization          scheduling
+//!      |                    |
+//!      +---------+----------+
+//!                |
+//!                v
+//!             hardware
+//!                |
+//!                v
+//!              backend
+//!                |
+//!                v
+//!               QPU
+//! ```
 //!
 //! ============================================================================
 //! OWNERSHIP
@@ -118,7 +124,9 @@
 //!
 //! This distinction is fundamental:
 //!
-//!     semantic capability != resource policy
+//! ```text
+//! semantic capability != resource policy
+//! ```
 //!
 //! ============================================================================
 //! QUBIT IDENTITY CONTRACT
@@ -126,11 +134,15 @@
 //!
 //! Logical qubit references use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! or, from this module:
 //!
-//!     super::super::quantum::qubit::QubitId
+//! ```text
+//! super::super::quantum::qubit::QubitId
+//! ```
 //!
 //! This module does not define another QubitId.
 //!
@@ -147,26 +159,28 @@
 //!
 //! Conceptually:
 //!
-//!     operation
-//!          |
-//!          v
-//!     calibration selector
-//!          |
-//!          v
-//!     calibration definition
-//!          |
-//!          +------------------+
-//!          |                  |
-//!          v                  v
-//!     parameter schema     target scope
-//!          |                  |
-//!          +--------+---------+
-//!                   |
-//!                   v
-//!             target lowering
-//!                   |
-//!                   v
-//!                hardware
+//! ```text
+//! operation
+//!      |
+//!      v
+//! calibration selector
+//!      |
+//!      v
+//! calibration definition
+//!      |
+//!      +------------------+
+//!      |                  |
+//!      v                  v
+//! parameter schema     target scope
+//!      |                  |
+//!      +--------+---------+
+//!               |
+//!               v
+//!         target lowering
+//!               |
+//!               v
+//!            hardware
+//! ```
 //!
 //! The canonical IR does not select a physical DAC, oscillator, laser,
 //! microwave source, control card, sample clock, or vendor API.
@@ -318,11 +332,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use super::super::core::identity::{
-    CalibrationId,
-    OperationId,
-    ResourceId,
-};
+use super::super::core::identity::{CalibrationId, OperationId, ResourceId};
 use super::super::core::parameter::Parameter;
 use super::super::quantum::qubit::QubitId;
 
@@ -331,8 +341,7 @@ use super::super::quantum::qubit::QubitId;
 // ============================================================================
 
 /// Stable semantic schema identifier for pulse calibrations.
-pub const PULSE_CALIBRATION_SCHEMA_ID: &str =
-    "zamani.quantum.ir.pulse.calibration";
+pub const PULSE_CALIBRATION_SCHEMA_ID: &str = "zamani.quantum.ir.pulse.calibration";
 
 /// Semantic schema major version.
 pub const PULSE_CALIBRATION_SCHEMA_MAJOR: u16 = 1;
@@ -407,6 +416,10 @@ impl CalibrationValidationPolicy {
 
     /// Creates a bounded validation policy.
     #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub const fn bounded(
         max_parameters: usize,
         max_targets: usize,
@@ -443,16 +456,7 @@ impl Default for CalibrationValidationPolicy {
 /// Monotonically ordered semantic revision of a calibration definition.
 ///
 /// This is not a timestamp and does not identify a hardware firmware version.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CalibrationRevision(u64);
 
 impl CalibrationRevision {
@@ -482,10 +486,7 @@ impl CalibrationRevision {
 }
 
 impl fmt::Display for CalibrationRevision {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "revision:{}", self.0)
     }
 }
@@ -499,16 +500,7 @@ impl fmt::Display for CalibrationRevision {
 /// Larger values have higher priority.
 ///
 /// Priority is semantic metadata only. It does not authorize hardware access.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CalibrationPriority(u32);
 
 impl CalibrationPriority {
@@ -542,15 +534,7 @@ impl Default for CalibrationPriority {
 ///
 /// Scope describes what the calibration applies to, not where hardware
 /// allocation occurs.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CalibrationScope {
     /// Applies to any compatible target.
     Global,
@@ -594,9 +578,7 @@ impl CalibrationScope {
     ///
     /// Duplicates are removed and identifiers are sorted.
     #[must_use]
-    pub fn qubits<I>(
-        qubits: I,
-    ) -> Self
+    pub fn qubits<I>(qubits: I) -> Self
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -617,54 +599,40 @@ impl CalibrationScope {
 
     /// Returns explicitly represented logical qubits.
     #[must_use]
-    pub fn logical_qubits(&self) -> &[QubitId] {
+    pub const fn logical_qubits(&self) -> &[QubitId] {
         match self {
-            Self::Qubit(qubit) => {
-                std::slice::from_ref(qubit)
-            }
+            Self::Qubit(qubit) => std::slice::from_ref(qubit),
 
             Self::Qubits(qubits) => qubits.as_slice(),
 
-            Self::Global
-            | Self::Resource(_)
-            | Self::Operation(_)
-            | Self::Extension(_) => &[],
+            Self::Global | Self::Resource(_) | Self::Operation(_) | Self::Extension(_) => &[],
         }
     }
 
     /// Validates structural correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a qubit scope contained no qubits; A multi-qubit scope was not canonical; an extension scope was empty.
     pub fn validate(&self) -> CalibrationResult<()> {
         match self {
-            Self::Qubit(_) => Ok(()),
-
             Self::Qubits(qubits) => {
                 if qubits.is_empty() {
-                    return Err(
-                        CalibrationError::EmptyQubitScope
-                    );
+                    return Err(CalibrationError::EmptyQubitScope);
                 }
 
-                if qubits
-                    .windows(2)
-                    .any(|pair| pair[0] >= pair[1])
-                {
-                    return Err(
-                        CalibrationError::NonCanonicalQubitScope
-                    );
+                if qubits.windows(2).any(|pair| pair[0] >= pair[1]) {
+                    return Err(CalibrationError::NonCanonicalQubitScope);
                 }
 
                 Ok(())
             }
 
-            Self::Global
-            | Self::Resource(_)
-            | Self::Operation(_) => Ok(()),
+            Self::Qubit(_) | Self::Global | Self::Resource(_) | Self::Operation(_) => Ok(()),
 
             Self::Extension(name) => {
                 if name.trim().is_empty() {
-                    return Err(
-                        CalibrationError::EmptyExtensionScope
-                    );
+                    return Err(CalibrationError::EmptyExtensionScope);
                 }
 
                 Ok(())
@@ -678,15 +646,7 @@ impl CalibrationScope {
 // ============================================================================
 
 /// Semantic selector describing which operation a calibration can implement.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CalibrationOperation {
     /// Named semantic operation.
     ///
@@ -708,18 +668,18 @@ pub enum CalibrationOperation {
 
 impl CalibrationOperation {
     /// Creates a named operation selector.
-    pub fn named<S>(
-        name: S,
-    ) -> CalibrationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: an operation name was empty.
+    pub fn named<S>(name: S) -> CalibrationResult<Self>
     where
         S: Into<String>,
     {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(
-                CalibrationError::EmptyOperationName
-            );
+            return Err(CalibrationError::EmptyOperationName);
         }
 
         Ok(Self::Named(name))
@@ -727,15 +687,13 @@ impl CalibrationOperation {
 
     /// Creates an operation identity selector.
     #[must_use]
-    pub const fn operation(
-        operation: OperationId,
-    ) -> Self {
+    pub const fn operation(operation: OperationId) -> Self {
         Self::Operation(operation)
     }
 
     /// Returns the stable operation name when present.
     #[must_use]
-    pub fn name(&self) -> Option<&str> {
+    pub const fn name(&self) -> Option<&str> {
         match self {
             Self::Named(name) => Some(name.as_str()),
             Self::Operation(_) | Self::Extension(_) => None,
@@ -743,13 +701,15 @@ impl CalibrationOperation {
     }
 
     /// Validates the selector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: an operation name was empty; an extension operation was empty.
     pub fn validate(&self) -> CalibrationResult<()> {
         match self {
             Self::Named(name) => {
                 if name.trim().is_empty() {
-                    Err(
-                        CalibrationError::EmptyOperationName
-                    )
+                    Err(CalibrationError::EmptyOperationName)
                 } else {
                     Ok(())
                 }
@@ -759,9 +719,7 @@ impl CalibrationOperation {
 
             Self::Extension(name) => {
                 if name.trim().is_empty() {
-                    Err(
-                        CalibrationError::EmptyExtensionOperation
-                    )
+                    Err(CalibrationError::EmptyExtensionOperation)
                 } else {
                     Ok(())
                 }
@@ -775,16 +733,7 @@ impl CalibrationOperation {
 // ============================================================================
 
 /// Semantic role of a calibration parameter.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CalibrationParameterRole {
     /// Amplitude/scaling parameter.
     Amplitude,
@@ -819,7 +768,7 @@ pub enum CalibrationParameterRole {
 // ============================================================================
 
 /// Schema describing one calibration parameter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationParameter {
     /// Stable semantic parameter name.
     name: String,
@@ -842,24 +791,22 @@ pub struct CalibrationParameter {
 
 impl CalibrationParameter {
     /// Creates a required calibration parameter.
-    pub fn required<S>(
-        name: S,
-        role: CalibrationParameterRole,
-    ) -> CalibrationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when the input violates this function's preconditions.
+    pub fn required<S>(name: S, role: CalibrationParameterRole) -> CalibrationResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(
-            name,
-            role,
-            true,
-            None,
-            None,
-            None,
-        )
+        Self::new(name, role, true, None, None, None)
     }
 
     /// Creates an optional calibration parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when the input violates this function's preconditions.
     pub fn optional<S>(
         name: S,
         role: CalibrationParameterRole,
@@ -868,17 +815,14 @@ impl CalibrationParameter {
     where
         S: Into<String>,
     {
-        Self::new(
-            name,
-            role,
-            false,
-            default,
-            None,
-            None,
-        )
+        Self::new(name, role, false, default, None, None)
     }
 
     /// Creates a complete parameter specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a required parameter incorrectly had a default; A parameter unit was empty; A parameter description was empty; or when `validate_identifier` fails.
     pub fn new<S>(
         name: S,
         role: CalibrationParameterRole,
@@ -892,36 +836,21 @@ impl CalibrationParameter {
     {
         let name = name.into();
 
-        validate_identifier(
-            &name,
-            CalibrationIdentifierKind::ParameterName,
-        )?;
+        validate_identifier(&name, CalibrationIdentifierKind::ParameterName)?;
 
         if required && default.is_some() {
-            return Err(
-                CalibrationError::RequiredParameterHasDefault {
-                    parameter: name,
-                },
-            );
+            return Err(CalibrationError::RequiredParameterHasDefault { parameter: name });
         }
 
         if let Some(unit) = &unit {
             if unit.trim().is_empty() {
-                return Err(
-                    CalibrationError::EmptyParameterUnit {
-                        parameter: name,
-                    },
-                );
+                return Err(CalibrationError::EmptyParameterUnit { parameter: name });
             }
         }
 
         if let Some(description) = &description {
             if description.trim().is_empty() {
-                return Err(
-                    CalibrationError::EmptyParameterDescription {
-                        parameter: name,
-                    },
-                );
+                return Err(CalibrationError::EmptyParameterDescription { parameter: name });
             }
         }
 
@@ -937,15 +866,13 @@ impl CalibrationParameter {
 
     /// Returns the parameter name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         self.name.as_str()
     }
 
     /// Returns the semantic role.
     #[must_use]
-    pub const fn role(
-        &self,
-    ) -> CalibrationParameterRole {
+    pub const fn role(&self) -> CalibrationParameterRole {
         self.role
     }
 
@@ -957,7 +884,7 @@ impl CalibrationParameter {
 
     /// Returns the optional default.
     #[must_use]
-    pub fn default(&self) -> Option<&Parameter> {
+    pub const fn default(&self) -> Option<&Parameter> {
         self.default.as_ref()
     }
 
@@ -974,18 +901,17 @@ impl CalibrationParameter {
     }
 
     /// Validates this specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a required parameter incorrectly had a default; or when `validate_identifier` fails.
     pub fn validate(&self) -> CalibrationResult<()> {
-        validate_identifier(
-            &self.name,
-            CalibrationIdentifierKind::ParameterName,
-        )?;
+        validate_identifier(&self.name, CalibrationIdentifierKind::ParameterName)?;
 
         if self.required && self.default.is_some() {
-            return Err(
-                CalibrationError::RequiredParameterHasDefault {
-                    parameter: self.name.clone(),
-                },
-            );
+            return Err(CalibrationError::RequiredParameterHasDefault {
+                parameter: self.name.clone(),
+            });
         }
 
         Ok(())
@@ -997,7 +923,7 @@ impl CalibrationParameter {
 // ============================================================================
 
 /// A concrete/symbolic value bound to a calibration parameter.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationBinding {
     parameter: String,
     value: Parameter,
@@ -1005,35 +931,30 @@ pub struct CalibrationBinding {
 
 impl CalibrationBinding {
     /// Creates a parameter binding.
-    pub fn new<S>(
-        parameter: S,
-        value: Parameter,
-    ) -> CalibrationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_identifier` fails.
+    pub fn new<S>(parameter: S, value: Parameter) -> CalibrationResult<Self>
     where
         S: Into<String>,
     {
         let parameter = parameter.into();
 
-        validate_identifier(
-            &parameter,
-            CalibrationIdentifierKind::ParameterName,
-        )?;
+        validate_identifier(&parameter, CalibrationIdentifierKind::ParameterName)?;
 
-        Ok(Self {
-            parameter,
-            value,
-        })
+        Ok(Self { parameter, value })
     }
 
     /// Returns the bound parameter name.
     #[must_use]
-    pub fn parameter(&self) -> &str {
+    pub const fn parameter(&self) -> &str {
         self.parameter.as_str()
     }
 
     /// Returns the bound parameter value.
     #[must_use]
-    pub fn value(&self) -> &Parameter {
+    pub const fn value(&self) -> &Parameter {
         &self.value
     }
 }
@@ -1108,32 +1029,20 @@ impl CalibrationValidity {
     }
 
     /// Validates the interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: revision validity interval was malformed; timestamp validity interval was malformed.
     pub fn validate(&self) -> CalibrationResult<()> {
-        if let (
-            Some(start),
-            Some(end),
-        ) = (
-            self.effective_revision,
-            self.expires_after_revision,
-        ) {
+        if let (Some(start), Some(end)) = (self.effective_revision, self.expires_after_revision) {
             if start > end {
-                return Err(
-                    CalibrationError::InvalidRevisionWindow,
-                );
+                return Err(CalibrationError::InvalidRevisionWindow);
             }
         }
 
-        if let (
-            Some(start),
-            Some(end),
-        ) = (
-            self.valid_from_unix_ns,
-            self.valid_until_unix_ns,
-        ) {
+        if let (Some(start), Some(end)) = (self.valid_from_unix_ns, self.valid_until_unix_ns) {
             if start > end {
-                return Err(
-                    CalibrationError::InvalidTimestampWindow,
-                );
+                return Err(CalibrationError::InvalidTimestampWindow);
             }
         }
 
@@ -1142,10 +1051,7 @@ impl CalibrationValidity {
 
     /// Returns whether a revision is within this validity interval.
     #[must_use]
-    pub fn accepts_revision(
-        &self,
-        revision: CalibrationRevision,
-    ) -> bool {
+    pub fn accepts_revision(&self, revision: CalibrationRevision) -> bool {
         if let Some(start) = self.effective_revision {
             if revision < start {
                 return false;
@@ -1163,10 +1069,7 @@ impl CalibrationValidity {
 
     /// Returns whether a timestamp is within this validity interval.
     #[must_use]
-    pub fn accepts_unix_ns(
-        &self,
-        timestamp: i128,
-    ) -> bool {
+    pub const fn accepts_unix_ns(&self, timestamp: i128) -> bool {
         if let Some(start) = self.valid_from_unix_ns {
             if timestamp < start {
                 return false;
@@ -1194,15 +1097,7 @@ impl Default for CalibrationValidity {
 // ============================================================================
 
 /// Semantic dependency between calibration definitions.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CalibrationDependency {
     /// This calibration requires another calibration to exist.
     Requires(CalibrationId),
@@ -1220,30 +1115,26 @@ pub enum CalibrationDependency {
 impl CalibrationDependency {
     /// Returns the referenced calibration ID when one exists.
     #[must_use]
-    pub const fn calibration_id(
-        &self,
-    ) -> Option<CalibrationId> {
+    pub const fn calibration_id(&self) -> Option<CalibrationId> {
         match self {
-            Self::Requires(id)
-            | Self::Supersedes(id)
-            | Self::DerivedFrom(id) => Some(*id),
+            Self::Requires(id) | Self::Supersedes(id) | Self::DerivedFrom(id) => Some(*id),
 
             Self::Extension(_) => None,
         }
     }
 
     /// Validates this dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: an extension dependency name was empty.
     pub fn validate(&self) -> CalibrationResult<()> {
         match self {
-            Self::Requires(_)
-            | Self::Supersedes(_)
-            | Self::DerivedFrom(_) => Ok(()),
+            Self::Requires(_) | Self::Supersedes(_) | Self::DerivedFrom(_) => Ok(()),
 
             Self::Extension(name) => {
                 if name.trim().is_empty() {
-                    Err(
-                        CalibrationError::EmptyDependencyExtension,
-                    )
+                    Err(CalibrationError::EmptyDependencyExtension)
                 } else {
                     Ok(())
                 }
@@ -1277,11 +1168,11 @@ impl CalibrationMetadata {
     /// Inserts metadata.
     ///
     /// Existing values for the same key are replaced.
-    pub fn insert<S, T>(
-        &mut self,
-        key: S,
-        value: T,
-    ) -> CalibrationResult<Option<String>>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_metadata_key` or `validate_metadata_value` fails.
+    pub fn insert<S, T>(&mut self, key: S, value: T) -> CalibrationResult<Option<String>>
     where
         S: Into<String>,
         T: Into<String>,
@@ -1297,10 +1188,7 @@ impl CalibrationMetadata {
 
     /// Returns a metadata value.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &str,
-    ) -> Option<&str> {
+    pub fn get(&self, key: &str) -> Option<&str> {
         self.entries.get(key).map(String::as_str)
     }
 
@@ -1318,50 +1206,38 @@ impl CalibrationMetadata {
 
     /// Returns deterministic metadata entries.
     #[must_use]
-    pub fn entries(
-        &self,
-    ) -> &BTreeMap<String, String> {
+    pub const fn entries(&self) -> &BTreeMap<String, String> {
         &self.entries
     }
 
     /// Validates metadata against a policy.
-    pub fn validate(
-        &self,
-        policy: &CalibrationValidationPolicy,
-    ) -> CalibrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: metadata key exceeded the configured limit; metadata value exceeded the configured limit; or when `enforce_limit`, `validate_metadata_key` or `validate_metadata_value` fails.
+    pub fn validate(&self, policy: &CalibrationValidationPolicy) -> CalibrationResult<()> {
         enforce_limit(
             self.entries.len(),
             policy.max_metadata_entries,
             CalibrationResourceKind::MetadataEntries,
         )?;
 
-        for (
-            key,
-            value,
-        ) in &self.entries {
-            if let Some(max) =
-                policy.max_metadata_key_bytes
-            {
+        for (key, value) in &self.entries {
+            if let Some(max) = policy.max_metadata_key_bytes {
                 if key.len() > max {
-                    return Err(
-                        CalibrationError::MetadataKeyTooLarge {
-                            actual: key.len(),
-                            maximum: max,
-                        },
-                    );
+                    return Err(CalibrationError::MetadataKeyTooLarge {
+                        actual: key.len(),
+                        maximum: max,
+                    });
                 }
             }
 
-            if let Some(max) =
-                policy.max_metadata_value_bytes
-            {
+            if let Some(max) = policy.max_metadata_value_bytes {
                 if value.len() > max {
-                    return Err(
-                        CalibrationError::MetadataValueTooLarge {
-                            actual: value.len(),
-                            maximum: max,
-                        },
-                    );
+                    return Err(CalibrationError::MetadataValueTooLarge {
+                        actual: value.len(),
+                        maximum: max,
+                    });
                 }
             }
 
@@ -1396,11 +1272,11 @@ impl CalibrationExtensions {
     }
 
     /// Inserts an extension attribute.
-    pub fn insert<S, T>(
-        &mut self,
-        namespace: S,
-        value: T,
-    ) -> CalibrationResult<Option<String>>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: extension name was empty; extension value was empty.
+    pub fn insert<S, T>(&mut self, namespace: S, value: T) -> CalibrationResult<Option<String>>
     where
         S: Into<String>,
         T: Into<String>,
@@ -1409,15 +1285,11 @@ impl CalibrationExtensions {
         let value = value.into();
 
         if namespace.trim().is_empty() {
-            return Err(
-                CalibrationError::EmptyExtensionName,
-            );
+            return Err(CalibrationError::EmptyExtensionName);
         }
 
         if value.trim().is_empty() {
-            return Err(
-                CalibrationError::EmptyExtensionValue,
-            );
+            return Err(CalibrationError::EmptyExtensionValue);
         }
 
         Ok(self.values.insert(namespace, value))
@@ -1425,10 +1297,7 @@ impl CalibrationExtensions {
 
     /// Returns an extension value.
     #[must_use]
-    pub fn get(
-        &self,
-        namespace: &str,
-    ) -> Option<&str> {
+    pub fn get(&self, namespace: &str) -> Option<&str> {
         self.values.get(namespace).map(String::as_str)
     }
 
@@ -1438,39 +1307,37 @@ impl CalibrationExtensions {
         self.values.len()
     }
 
+    /// Returns whether there are no extensions.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.values.is_empty()
+    }
+
     /// Returns deterministic extension attributes.
     #[must_use]
-    pub fn values(
-        &self,
-    ) -> &BTreeMap<String, String> {
+    pub const fn values(&self) -> &BTreeMap<String, String> {
         &self.values
     }
 
     /// Validates extension attributes.
-    pub fn validate(
-        &self,
-        policy: &CalibrationValidationPolicy,
-    ) -> CalibrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: extension name was empty; extension value was empty; or when `enforce_limit` fails.
+    pub fn validate(&self, policy: &CalibrationValidationPolicy) -> CalibrationResult<()> {
         enforce_limit(
             self.values.len(),
             policy.max_extensions,
             CalibrationResourceKind::Extensions,
         )?;
 
-        for (
-            namespace,
-            value,
-        ) in &self.values {
+        for (namespace, value) in &self.values {
             if namespace.trim().is_empty() {
-                return Err(
-                    CalibrationError::EmptyExtensionName,
-                );
+                return Err(CalibrationError::EmptyExtensionName);
             }
 
             if value.trim().is_empty() {
-                return Err(
-                    CalibrationError::EmptyExtensionValue,
-                );
+                return Err(CalibrationError::EmptyExtensionValue);
             }
         }
 
@@ -1488,7 +1355,7 @@ impl CalibrationExtensions {
 /// API perspective. Builders return a new value.
 ///
 /// This prevents hidden shared mutable calibration state.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationDefinition {
     id: CalibrationId,
     name: String,
@@ -1506,6 +1373,10 @@ pub struct CalibrationDefinition {
 
 impl CalibrationDefinition {
     /// Creates a minimal calibration definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_identifier` or `validate` fails.
     pub fn new<S>(
         id: CalibrationId,
         name: S,
@@ -1517,10 +1388,7 @@ impl CalibrationDefinition {
     {
         let name = name.into();
 
-        validate_identifier(
-            &name,
-            CalibrationIdentifierKind::CalibrationName,
-        )?;
+        validate_identifier(&name, CalibrationIdentifierKind::CalibrationName)?;
 
         operation.validate()?;
         scope.validate()?;
@@ -1543,135 +1411,103 @@ impl CalibrationDefinition {
 
     /// Returns the calibration identity.
     #[must_use]
-    pub const fn id(
-        &self,
-    ) -> CalibrationId {
+    pub const fn id(&self) -> CalibrationId {
         self.id
     }
 
     /// Returns the semantic name.
     #[must_use]
-    pub fn name(
-        &self,
-    ) -> &str {
+    pub const fn name(&self) -> &str {
         self.name.as_str()
     }
 
     /// Returns the revision.
     #[must_use]
-    pub const fn revision(
-        &self,
-    ) -> CalibrationRevision {
+    pub const fn revision(&self) -> CalibrationRevision {
         self.revision
     }
 
     /// Returns the priority.
     #[must_use]
-    pub const fn priority(
-        &self,
-    ) -> CalibrationPriority {
+    pub const fn priority(&self) -> CalibrationPriority {
         self.priority
     }
 
     /// Returns the operation selector.
     #[must_use]
-    pub fn operation(
-        &self,
-    ) -> &CalibrationOperation {
+    pub const fn operation(&self) -> &CalibrationOperation {
         &self.operation
     }
 
     /// Returns the calibration scope.
     #[must_use]
-    pub fn scope(
-        &self,
-    ) -> &CalibrationScope {
+    pub const fn scope(&self) -> &CalibrationScope {
         &self.scope
     }
 
     /// Returns the parameter schema.
     #[must_use]
-    pub fn parameters(
-        &self,
-    ) -> &[CalibrationParameter] {
+    pub const fn parameters(&self) -> &[CalibrationParameter] {
         self.parameters.as_slice()
     }
 
     /// Returns parameter bindings.
     #[must_use]
-    pub fn bindings(
-        &self,
-    ) -> &[CalibrationBinding] {
+    pub const fn bindings(&self) -> &[CalibrationBinding] {
         self.bindings.as_slice()
     }
 
     /// Returns validity.
     #[must_use]
-    pub const fn validity(
-        &self,
-    ) -> CalibrationValidity {
+    pub const fn validity(&self) -> CalibrationValidity {
         self.validity
     }
 
     /// Returns dependencies.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> &[CalibrationDependency] {
+    pub const fn dependencies(&self) -> &[CalibrationDependency] {
         self.dependencies.as_slice()
     }
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(
-        &self,
-    ) -> &CalibrationMetadata {
+    pub const fn metadata(&self) -> &CalibrationMetadata {
         &self.metadata
     }
 
     /// Returns extensions.
     #[must_use]
-    pub fn extensions(
-        &self,
-    ) -> &CalibrationExtensions {
+    pub const fn extensions(&self) -> &CalibrationExtensions {
         &self.extensions
     }
 
     /// Sets the calibration revision.
     #[must_use]
-    pub const fn with_revision(
-        mut self,
-        revision: CalibrationRevision,
-    ) -> Self {
+    pub const fn with_revision(mut self, revision: CalibrationRevision) -> Self {
         self.revision = revision;
         self
     }
 
     /// Sets the calibration priority.
     #[must_use]
-    pub const fn with_priority(
-        mut self,
-        priority: CalibrationPriority,
-    ) -> Self {
+    pub const fn with_priority(mut self, priority: CalibrationPriority) -> Self {
         self.priority = priority;
         self
     }
 
     /// Sets validity.
     #[must_use]
-    pub const fn with_validity(
-        mut self,
-        validity: CalibrationValidity,
-    ) -> Self {
+    pub const fn with_validity(mut self, validity: CalibrationValidity) -> Self {
         self.validity = validity;
         self
     }
 
     /// Adds a parameter specification.
-    pub fn with_parameter(
-        mut self,
-        parameter: CalibrationParameter,
-    ) -> CalibrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a parameter had a duplicate name; or when `validate` fails.
+    pub fn with_parameter(mut self, parameter: CalibrationParameter) -> CalibrationResult<Self> {
         parameter.validate()?;
 
         if self
@@ -1679,11 +1515,9 @@ impl CalibrationDefinition {
             .iter()
             .any(|existing| existing.name() == parameter.name())
         {
-            return Err(
-                CalibrationError::DuplicateParameter {
-                    parameter: parameter.name().to_owned(),
-                },
-            );
+            return Err(CalibrationError::DuplicateParameter {
+                parameter: parameter.name().to_owned(),
+            });
         }
 
         self.parameters.push(parameter);
@@ -1692,38 +1526,29 @@ impl CalibrationDefinition {
     }
 
     /// Adds a parameter binding.
-    pub fn with_binding(
-        mut self,
-        binding: CalibrationBinding,
-    ) -> CalibrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a parameter binding had a duplicate name; A binding referenced an unknown parameter.
+    pub fn with_binding(mut self, binding: CalibrationBinding) -> CalibrationResult<Self> {
         if self
             .bindings
             .iter()
-            .any(|existing| {
-                existing.parameter()
-                    == binding.parameter()
-            })
+            .any(|existing| existing.parameter() == binding.parameter())
         {
-            return Err(
-                CalibrationError::DuplicateBinding {
-                    parameter: binding.parameter().to_owned(),
-                },
-            );
+            return Err(CalibrationError::DuplicateBinding {
+                parameter: binding.parameter().to_owned(),
+            });
         }
 
         if !self
             .parameters
             .iter()
-            .any(|parameter| {
-                parameter.name()
-                    == binding.parameter()
-            })
+            .any(|parameter| parameter.name() == binding.parameter())
         {
-            return Err(
-                CalibrationError::UnknownParameterBinding {
-                    parameter: binding.parameter().to_owned(),
-                },
-            );
+            return Err(CalibrationError::UnknownParameterBinding {
+                parameter: binding.parameter().to_owned(),
+            });
         }
 
         self.bindings.push(binding);
@@ -1732,31 +1557,24 @@ impl CalibrationDefinition {
     }
 
     /// Adds a dependency.
-    pub fn with_dependency(
-        mut self,
-        dependency: CalibrationDependency,
-    ) -> CalibrationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a calibration depended upon itself; A dependency was repeated; or when `validate` fails.
+    pub fn with_dependency(mut self, dependency: CalibrationDependency) -> CalibrationResult<Self> {
         dependency.validate()?;
 
         if let CalibrationDependency::Requires(id)
         | CalibrationDependency::Supersedes(id)
-        | CalibrationDependency::DerivedFrom(id) =
-            dependency
+        | CalibrationDependency::DerivedFrom(id) = dependency
         {
             if id == self.id {
-                return Err(
-                    CalibrationError::SelfDependency,
-                );
+                return Err(CalibrationError::SelfDependency);
             }
         }
 
-        if self
-            .dependencies
-            .contains(&dependency)
-        {
-            return Err(
-                CalibrationError::DuplicateDependency,
-            );
+        if self.dependencies.contains(&dependency) {
+            return Err(CalibrationError::DuplicateDependency);
         }
 
         self.dependencies.push(dependency);
@@ -1765,11 +1583,11 @@ impl CalibrationDefinition {
     }
 
     /// Adds metadata.
-    pub fn with_metadata<S, T>(
-        mut self,
-        key: S,
-        value: T,
-    ) -> CalibrationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert` fails.
+    pub fn with_metadata<S, T>(mut self, key: S, value: T) -> CalibrationResult<Self>
     where
         S: Into<String>,
         T: Into<String>,
@@ -1779,11 +1597,11 @@ impl CalibrationDefinition {
     }
 
     /// Adds an extension attribute.
-    pub fn with_extension<S, T>(
-        mut self,
-        namespace: S,
-        value: T,
-    ) -> CalibrationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert` fails.
+    pub fn with_extension<S, T>(mut self, namespace: S, value: T) -> CalibrationResult<Self>
     where
         S: Into<String>,
         T: Into<String>,
@@ -1793,14 +1611,12 @@ impl CalibrationDefinition {
     }
 
     /// Validates this definition under an explicit policy.
-    pub fn validate(
-        &self,
-        policy: &CalibrationValidationPolicy,
-    ) -> CalibrationResult<()> {
-        validate_identifier(
-            &self.name,
-            CalibrationIdentifierKind::CalibrationName,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a parameter had a duplicate name; A parameter binding had a duplicate name; A binding referenced an unknown parameter; A required parameter was not bound; or when `validate_identifier`, `validate` or `enforce_limit` fails.
+    pub fn validate(&self, policy: &CalibrationValidationPolicy) -> CalibrationResult<()> {
+        validate_identifier(&self.name, CalibrationIdentifierKind::CalibrationName)?;
 
         self.operation.validate()?;
         self.scope.validate()?;
@@ -1832,11 +1648,9 @@ impl CalibrationDefinition {
 
         for parameter in &self.parameters {
             if !parameter_names.insert(parameter.name()) {
-                return Err(
-                    CalibrationError::DuplicateParameter {
-                        parameter: parameter.name().to_owned(),
-                    },
-                );
+                return Err(CalibrationError::DuplicateParameter {
+                    parameter: parameter.name().to_owned(),
+                });
             }
         }
 
@@ -1844,31 +1658,23 @@ impl CalibrationDefinition {
 
         for binding in &self.bindings {
             if !binding_names.insert(binding.parameter()) {
-                return Err(
-                    CalibrationError::DuplicateBinding {
-                        parameter: binding.parameter().to_owned(),
-                    },
-                );
+                return Err(CalibrationError::DuplicateBinding {
+                    parameter: binding.parameter().to_owned(),
+                });
             }
 
             if !parameter_names.contains(binding.parameter()) {
-                return Err(
-                    CalibrationError::UnknownParameterBinding {
-                        parameter: binding.parameter().to_owned(),
-                    },
-                );
+                return Err(CalibrationError::UnknownParameterBinding {
+                    parameter: binding.parameter().to_owned(),
+                });
             }
         }
 
         for parameter in &self.parameters {
-            if parameter.is_required()
-                && !binding_names.contains(parameter.name())
-            {
-                return Err(
-                    CalibrationError::MissingRequiredParameter {
-                        parameter: parameter.name().to_owned(),
-                    },
-                );
+            if parameter.is_required() && !binding_names.contains(parameter.name()) {
+                return Err(CalibrationError::MissingRequiredParameter {
+                    parameter: parameter.name().to_owned(),
+                });
             }
         }
 
@@ -1884,19 +1690,13 @@ impl CalibrationDefinition {
 
     /// Returns whether this definition is valid for a revision.
     #[must_use]
-    pub fn accepts_revision(
-        &self,
-        revision: CalibrationRevision,
-    ) -> bool {
+    pub fn accepts_revision(&self, revision: CalibrationRevision) -> bool {
         self.validity.accepts_revision(revision)
     }
 
     /// Returns whether this definition is valid for a timestamp.
     #[must_use]
-    pub fn accepts_unix_ns(
-        &self,
-        timestamp: i128,
-    ) -> bool {
+    pub const fn accepts_unix_ns(&self, timestamp: i128) -> bool {
         self.validity.accepts_unix_ns(timestamp)
     }
 }
@@ -1909,16 +1709,7 @@ impl CalibrationDefinition {
 ///
 /// This is what pulse/program operations should store when they need to refer
 /// to a calibration without embedding the full definition.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CalibrationReference {
     id: CalibrationId,
     revision: Option<CalibrationRevision>,
@@ -1927,21 +1718,13 @@ pub struct CalibrationReference {
 impl CalibrationReference {
     /// Creates an unversioned reference.
     #[must_use]
-    pub const fn new(
-        id: CalibrationId,
-    ) -> Self {
-        Self {
-            id,
-            revision: None,
-        }
+    pub const fn new(id: CalibrationId) -> Self {
+        Self { id, revision: None }
     }
 
     /// Creates a reference pinned to a revision.
     #[must_use]
-    pub const fn pinned(
-        id: CalibrationId,
-        revision: CalibrationRevision,
-    ) -> Self {
+    pub const fn pinned(id: CalibrationId, revision: CalibrationRevision) -> Self {
         Self {
             id,
             revision: Some(revision),
@@ -1950,17 +1733,13 @@ impl CalibrationReference {
 
     /// Returns the calibration ID.
     #[must_use]
-    pub const fn id(
-        self,
-    ) -> CalibrationId {
+    pub const fn id(self) -> CalibrationId {
         self.id
     }
 
     /// Returns the optional pinned revision.
     #[must_use]
-    pub const fn revision(
-        self,
-    ) -> Option<CalibrationRevision> {
+    pub const fn revision(self) -> Option<CalibrationRevision> {
         self.revision
     }
 }
@@ -1994,73 +1773,53 @@ impl CalibrationQuery {
 
     /// Restricts the query to an operation.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: CalibrationOperation,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: CalibrationOperation) -> Self {
         self.operation = Some(operation);
         self
     }
 
     /// Restricts the query to a scope.
     #[must_use]
-    pub fn with_scope(
-        mut self,
-        scope: CalibrationScope,
-    ) -> Self {
+    pub fn with_scope(mut self, scope: CalibrationScope) -> Self {
         self.scope = Some(scope);
         self
     }
 
     /// Restricts the query to a revision.
     #[must_use]
-    pub const fn with_revision(
-        mut self,
-        revision: CalibrationRevision,
-    ) -> Self {
+    pub const fn with_revision(mut self, revision: CalibrationRevision) -> Self {
         self.revision = Some(revision);
         self
     }
 
     /// Restricts the query to a timestamp.
     #[must_use]
-    pub const fn with_timestamp_unix_ns(
-        mut self,
-        timestamp: i128,
-    ) -> Self {
+    pub const fn with_timestamp_unix_ns(mut self, timestamp: i128) -> Self {
         self.timestamp_unix_ns = Some(timestamp);
         self
     }
 
     /// Returns the operation filter.
     #[must_use]
-    pub fn operation(
-        &self,
-    ) -> Option<&CalibrationOperation> {
+    pub const fn operation(&self) -> Option<&CalibrationOperation> {
         self.operation.as_ref()
     }
 
     /// Returns the scope filter.
     #[must_use]
-    pub fn scope(
-        &self,
-    ) -> Option<&CalibrationScope> {
+    pub const fn scope(&self) -> Option<&CalibrationScope> {
         self.scope.as_ref()
     }
 
     /// Returns the revision filter.
     #[must_use]
-    pub const fn revision(
-        &self,
-    ) -> Option<CalibrationRevision> {
+    pub const fn revision(&self) -> Option<CalibrationRevision> {
         self.revision
     }
 
     /// Returns the timestamp filter.
     #[must_use]
-    pub const fn timestamp_unix_ns(
-        &self,
-    ) -> Option<i128> {
+    pub const fn timestamp_unix_ns(&self) -> Option<i128> {
         self.timestamp_unix_ns
     }
 }
@@ -2079,7 +1838,7 @@ impl Default for CalibrationQuery {
 ///
 /// The registry is semantic IR state. It is not a hardware calibration
 /// database.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationRegistry {
     definitions: BTreeMap<CalibrationId, CalibrationDefinition>,
 }
@@ -2109,6 +1868,10 @@ impl CalibrationRegistry {
     ///
     /// IDs are unique. Replacing an existing definition requires explicit
     /// `replace`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a calibration identity was already registered; A policy limit was exceeded; or when `validate` fails.
     pub fn insert(
         &mut self,
         definition: CalibrationDefinition,
@@ -2116,40 +1879,32 @@ impl CalibrationRegistry {
     ) -> CalibrationResult<()> {
         definition.validate(policy)?;
 
-        if self
-            .definitions
-            .contains_key(&definition.id())
-        {
-            return Err(
-                CalibrationError::DuplicateCalibrationId {
-                    id: definition.id(),
-                },
-            );
+        if self.definitions.contains_key(&definition.id()) {
+            return Err(CalibrationError::DuplicateCalibrationId {
+                id: definition.id(),
+            });
         }
 
-        if let Some(max) =
-            policy.max_registry_entries
-        {
+        if let Some(max) = policy.max_registry_entries {
             if self.definitions.len() >= max {
-                return Err(
-                    CalibrationError::ResourceLimitExceeded {
-                        resource: CalibrationResourceKind::RegistryEntries,
-                        actual: self.definitions.len() + 1,
-                        maximum: max,
-                    },
-                );
+                return Err(CalibrationError::ResourceLimitExceeded {
+                    resource: CalibrationResourceKind::RegistryEntries,
+                    actual: self.definitions.len() + 1,
+                    maximum: max,
+                });
             }
         }
 
-        self.definitions.insert(
-            definition.id(),
-            definition,
-        );
+        self.definitions.insert(definition.id(), definition);
 
         Ok(())
     }
 
     /// Replaces an existing definition with the same identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: a calibration identity was not registered; or when `validate` fails.
     pub fn replace(
         &mut self,
         definition: CalibrationDefinition,
@@ -2157,47 +1912,29 @@ impl CalibrationRegistry {
     ) -> CalibrationResult<Option<CalibrationDefinition>> {
         definition.validate(policy)?;
 
-        if !self
-            .definitions
-            .contains_key(&definition.id())
-        {
-            return Err(
-                CalibrationError::UnknownCalibration {
-                    id: definition.id(),
-                },
-            );
+        if !self.definitions.contains_key(&definition.id()) {
+            return Err(CalibrationError::UnknownCalibration {
+                id: definition.id(),
+            });
         }
 
-        Ok(self
-            .definitions
-            .insert(
-                definition.id(),
-                definition,
-            ))
+        Ok(self.definitions.insert(definition.id(), definition))
     }
 
     /// Returns a definition by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: CalibrationId,
-    ) -> Option<&CalibrationDefinition> {
+    pub fn get(&self, id: CalibrationId) -> Option<&CalibrationDefinition> {
         self.definitions.get(&id)
     }
 
     /// Returns all definitions in deterministic identity order.
     #[must_use]
-    pub fn definitions(
-        &self,
-    ) -> &BTreeMap<CalibrationId, CalibrationDefinition> {
+    pub const fn definitions(&self) -> &BTreeMap<CalibrationId, CalibrationDefinition> {
         &self.definitions
     }
 
     /// Removes a definition.
-    pub fn remove(
-        &mut self,
-        id: CalibrationId,
-    ) -> Option<CalibrationDefinition> {
+    pub fn remove(&mut self, id: CalibrationId) -> Option<CalibrationDefinition> {
         self.definitions.remove(&id)
     }
 
@@ -2210,44 +1947,31 @@ impl CalibrationRegistry {
     /// 3. validity match;
     /// 4. highest priority;
     /// 5. highest revision;
-    /// 6. lowest CalibrationId as the deterministic final tie-breaker.
-    pub fn select(
-        &self,
-        query: &CalibrationQuery,
-    ) -> CalibrationResult<&CalibrationDefinition> {
+    /// 6. lowest `CalibrationId` as the deterministic final tie-breaker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: no calibration matched a query.
+    pub fn select(&self, query: &CalibrationQuery) -> CalibrationResult<&CalibrationDefinition> {
         let mut candidates = Vec::new();
 
         for definition in self.definitions.values() {
-            if !matches_operation(
-                definition,
-                query.operation(),
-            ) {
+            if !matches_operation(definition, query.operation()) {
                 continue;
             }
 
-            if !matches_scope(
-                definition,
-                query.scope(),
-            ) {
+            if !matches_scope(definition, query.scope()) {
                 continue;
             }
 
-            if let Some(revision) =
-                query.revision()
-            {
-                if !definition.accepts_revision(
-                    revision,
-                ) {
+            if let Some(revision) = query.revision() {
+                if !definition.accepts_revision(revision) {
                     continue;
                 }
             }
 
-            if let Some(timestamp) =
-                query.timestamp_unix_ns()
-            {
-                if !definition.accepts_unix_ns(
-                    timestamp,
-                ) {
+            if let Some(timestamp) = query.timestamp_unix_ns() {
+                if !definition.accepts_unix_ns(timestamp) {
                     continue;
                 }
             }
@@ -2257,36 +1981,21 @@ impl CalibrationRegistry {
 
         candidates
             .into_iter()
-            .max_by(
-                |left, right| {
-                    left.priority()
-                        .cmp(&right.priority())
-                        .then_with(
-                            || {
-                                left.revision()
-                                    .cmp(
-                                        &right.revision(),
-                                    )
-                            },
-                        )
-                        .then_with(
-                            || {
-                                right.id()
-                                    .cmp(&left.id())
-                            },
-                        )
-                },
-            )
-            .ok_or(
-                CalibrationError::NoMatchingCalibration,
-            )
+            .max_by(|left, right| {
+                left.priority()
+                    .cmp(&right.priority())
+                    .then_with(|| left.revision().cmp(&right.revision()))
+                    .then_with(|| right.id().cmp(&left.id()))
+            })
+            .ok_or(CalibrationError::NoMatchingCalibration)
     }
 
     /// Validates every definition in the registry.
-    pub fn validate(
-        &self,
-        policy: &CalibrationValidationPolicy,
-    ) -> CalibrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `enforce_limit`, `validate` or `validate_registry_dependencies` fails.
+    pub fn validate(&self, policy: &CalibrationValidationPolicy) -> CalibrationResult<()> {
         enforce_limit(
             self.definitions.len(),
             policy.max_registry_entries,
@@ -2297,9 +2006,7 @@ impl CalibrationRegistry {
             definition.validate(policy)?;
         }
 
-        validate_registry_dependencies(
-            self,
-        )?;
+        validate_registry_dependencies(self)?;
 
         Ok(())
     }
@@ -2315,25 +2022,19 @@ impl Default for CalibrationRegistry {
 // Registry dependency validation
 // ============================================================================
 
-fn validate_registry_dependencies(
-    registry: &CalibrationRegistry,
-) -> CalibrationResult<()> {
+fn validate_registry_dependencies(registry: &CalibrationRegistry) -> CalibrationResult<()> {
     for definition in registry.definitions.values() {
         for dependency in definition.dependencies() {
-            if let Some(id) =
-                dependency.calibration_id()
-            {
+            if let Some(id) = dependency.calibration_id() {
                 match dependency {
                     CalibrationDependency::Requires(_)
                     | CalibrationDependency::Supersedes(_)
                     | CalibrationDependency::DerivedFrom(_) => {
                         if registry.get(id).is_none() {
-                            return Err(
-                                CalibrationError::MissingDependency {
-                                    calibration: definition.id(),
-                                    dependency: id,
-                                },
-                            );
+                            return Err(CalibrationError::MissingDependency {
+                                calibration: definition.id(),
+                                dependency: id,
+                            });
                         }
                     }
 
@@ -2358,70 +2059,38 @@ fn matches_operation(
         return true;
     };
 
-    match (
-        definition.operation(),
-        query,
-    ) {
-        (
-            CalibrationOperation::Named(left),
-            CalibrationOperation::Named(right),
-        ) => left == right,
+    match (definition.operation(), query) {
+        (CalibrationOperation::Named(left), CalibrationOperation::Named(right)) => left == right,
 
-        (
-            CalibrationOperation::Operation(left),
-            CalibrationOperation::Operation(right),
-        ) => left == right,
+        (CalibrationOperation::Operation(left), CalibrationOperation::Operation(right)) => {
+            left == right
+        }
 
-        (
-            CalibrationOperation::Extension(left),
-            CalibrationOperation::Extension(right),
-        ) => left == right,
+        (CalibrationOperation::Extension(left), CalibrationOperation::Extension(right)) => {
+            left == right
+        }
 
         _ => false,
     }
 }
 
-fn matches_scope(
-    definition: &CalibrationDefinition,
-    query: Option<&CalibrationScope>,
-) -> bool {
+fn matches_scope(definition: &CalibrationDefinition, query: Option<&CalibrationScope>) -> bool {
     let Some(query) = query else {
         return true;
     };
 
-    match (
-        definition.scope(),
-        query,
-    ) {
-        (
-            CalibrationScope::Global,
-            _,
-        ) => true,
+    match (definition.scope(), query) {
+        (CalibrationScope::Global, _) => true,
 
-        (
-            CalibrationScope::Qubit(left),
-            CalibrationScope::Qubit(right),
-        ) => left == right,
+        (CalibrationScope::Qubit(left), CalibrationScope::Qubit(right)) => left == right,
 
-        (
-            CalibrationScope::Qubits(left),
-            CalibrationScope::Qubits(right),
-        ) => left == right,
+        (CalibrationScope::Qubits(left), CalibrationScope::Qubits(right)) => left == right,
 
-        (
-            CalibrationScope::Resource(left),
-            CalibrationScope::Resource(right),
-        ) => left == right,
+        (CalibrationScope::Resource(left), CalibrationScope::Resource(right)) => left == right,
 
-        (
-            CalibrationScope::Operation(left),
-            CalibrationScope::Operation(right),
-        ) => left == right,
+        (CalibrationScope::Operation(left), CalibrationScope::Operation(right)) => left == right,
 
-        (
-            CalibrationScope::Extension(left),
-            CalibrationScope::Extension(right),
-        ) => left == right,
+        (CalibrationScope::Extension(left), CalibrationScope::Extension(right)) => left == right,
 
         _ => false,
     }
@@ -2437,31 +2106,20 @@ enum CalibrationIdentifierKind {
     ParameterName,
 }
 
-fn validate_identifier(
-    value: &str,
-    kind: CalibrationIdentifierKind,
-) -> CalibrationResult<()> {
+fn validate_identifier(value: &str, kind: CalibrationIdentifierKind) -> CalibrationResult<()> {
     if value.trim().is_empty() {
         return Err(match kind {
-            CalibrationIdentifierKind::CalibrationName => {
-                CalibrationError::EmptyCalibrationName
-            }
+            CalibrationIdentifierKind::CalibrationName => CalibrationError::EmptyCalibrationName,
 
-            CalibrationIdentifierKind::ParameterName => {
-                CalibrationError::EmptyParameterName
-            }
+            CalibrationIdentifierKind::ParameterName => CalibrationError::EmptyParameterName,
         });
     }
 
     if value.contains('\0') {
         return Err(match kind {
-            CalibrationIdentifierKind::CalibrationName => {
-                CalibrationError::InvalidCalibrationName
-            }
+            CalibrationIdentifierKind::CalibrationName => CalibrationError::InvalidCalibrationName,
 
-            CalibrationIdentifierKind::ParameterName => {
-                CalibrationError::InvalidParameterName
-            }
+            CalibrationIdentifierKind::ParameterName => CalibrationError::InvalidParameterName,
         });
     }
 
@@ -2472,31 +2130,21 @@ fn validate_identifier(
 // Metadata validation
 // ============================================================================
 
-fn validate_metadata_key(
-    key: &str,
-) -> CalibrationResult<()> {
+fn validate_metadata_key(key: &str) -> CalibrationResult<()> {
     if key.trim().is_empty() {
-        return Err(
-            CalibrationError::EmptyMetadataKey,
-        );
+        return Err(CalibrationError::EmptyMetadataKey);
     }
 
     if key.contains('\0') {
-        return Err(
-            CalibrationError::InvalidMetadataKey,
-        );
+        return Err(CalibrationError::InvalidMetadataKey);
     }
 
     Ok(())
 }
 
-fn validate_metadata_value(
-    value: &str,
-) -> CalibrationResult<()> {
+fn validate_metadata_value(value: &str) -> CalibrationResult<()> {
     if value.contains('\0') {
-        return Err(
-            CalibrationError::InvalidMetadataValue,
-        );
+        return Err(CalibrationError::InvalidMetadataValue);
     }
 
     Ok(())
@@ -2506,8 +2154,9 @@ fn validate_metadata_value(
 // Policy helpers
 // ============================================================================
 
+/// Calibration resource that a limit applies to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum CalibrationResourceKind {
+pub enum CalibrationResourceKind {
     Parameters,
     Targets,
     Dependencies,
@@ -2516,20 +2165,18 @@ enum CalibrationResourceKind {
     Extensions,
 }
 
-fn enforce_limit(
+const fn enforce_limit(
     actual: usize,
     maximum: Option<usize>,
     resource: CalibrationResourceKind,
 ) -> CalibrationResult<()> {
     if let Some(maximum) = maximum {
         if actual > maximum {
-            return Err(
-                CalibrationError::ResourceLimitExceeded {
-                    resource,
-                    actual,
-                    maximum,
-                },
-            );
+            return Err(CalibrationError::ResourceLimitExceeded {
+                resource,
+                actual,
+                maximum,
+            });
         }
     }
 
@@ -2574,39 +2221,25 @@ pub enum CalibrationError {
     EmptyDependencyExtension,
 
     /// A parameter had a duplicate name.
-    DuplicateParameter {
-        parameter: String,
-    },
+    DuplicateParameter { parameter: String },
 
     /// A parameter binding had a duplicate name.
-    DuplicateBinding {
-        parameter: String,
-    },
+    DuplicateBinding { parameter: String },
 
     /// A binding referenced an unknown parameter.
-    UnknownParameterBinding {
-        parameter: String,
-    },
+    UnknownParameterBinding { parameter: String },
 
     /// A required parameter was not bound.
-    MissingRequiredParameter {
-        parameter: String,
-    },
+    MissingRequiredParameter { parameter: String },
 
     /// A required parameter incorrectly had a default.
-    RequiredParameterHasDefault {
-        parameter: String,
-    },
+    RequiredParameterHasDefault { parameter: String },
 
     /// A parameter unit was empty.
-    EmptyParameterUnit {
-        parameter: String,
-    },
+    EmptyParameterUnit { parameter: String },
 
     /// A parameter description was empty.
-    EmptyParameterDescription {
-        parameter: String,
-    },
+    EmptyParameterDescription { parameter: String },
 
     /// A dependency was repeated.
     DuplicateDependency,
@@ -2621,14 +2254,10 @@ pub enum CalibrationError {
     },
 
     /// A calibration identity was already registered.
-    DuplicateCalibrationId {
-        id: CalibrationId,
-    },
+    DuplicateCalibrationId { id: CalibrationId },
 
     /// A calibration identity was not registered.
-    UnknownCalibration {
-        id: CalibrationId,
-    },
+    UnknownCalibration { id: CalibrationId },
 
     /// No calibration matched a query.
     NoMatchingCalibration,
@@ -2649,16 +2278,10 @@ pub enum CalibrationError {
     InvalidMetadataValue,
 
     /// Metadata key exceeded the configured limit.
-    MetadataKeyTooLarge {
-        actual: usize,
-        maximum: usize,
-    },
+    MetadataKeyTooLarge { actual: usize, maximum: usize },
 
     /// Metadata value exceeded the configured limit.
-    MetadataValueTooLarge {
-        actual: usize,
-        maximum: usize,
-    },
+    MetadataValueTooLarge { actual: usize, maximum: usize },
 
     /// Extension name was empty.
     EmptyExtensionName,
@@ -2675,16 +2298,14 @@ pub enum CalibrationError {
 }
 
 impl fmt::Display for CalibrationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyCalibrationName => {
-                write!(
-                    formatter,
-                    "calibration name must not be empty"
-                )
+                write!(formatter, "calibration name must not be empty")
             }
 
             Self::InvalidCalibrationName => {
@@ -2695,10 +2316,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::EmptyParameterName => {
-                write!(
-                    formatter,
-                    "calibration parameter name must not be empty"
-                )
+                write!(formatter, "calibration parameter name must not be empty")
             }
 
             Self::InvalidParameterName => {
@@ -2709,10 +2327,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::EmptyOperationName => {
-                write!(
-                    formatter,
-                    "calibration operation name must not be empty"
-                )
+                write!(formatter, "calibration operation name must not be empty")
             }
 
             Self::EmptyExtensionOperation => {
@@ -2723,10 +2338,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::EmptyExtensionScope => {
-                write!(
-                    formatter,
-                    "calibration extension scope must not be empty"
-                )
+                write!(formatter, "calibration extension scope must not be empty")
             }
 
             Self::EmptyQubitScope => {
@@ -2750,88 +2362,55 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::DuplicateParameter {
-                parameter,
-            } => {
+            Self::DuplicateParameter { parameter } => {
+                write!(formatter, "duplicate calibration parameter `{parameter}`")
+            }
+
+            Self::DuplicateBinding { parameter } => {
+                write!(formatter, "duplicate calibration binding for `{parameter}`")
+            }
+
+            Self::UnknownParameterBinding { parameter } => {
                 write!(
                     formatter,
-                    "duplicate calibration parameter `{}`",
-                    parameter
+                    "calibration binding references unknown parameter `{parameter}`"
                 )
             }
 
-            Self::DuplicateBinding {
-                parameter,
-            } => {
+            Self::MissingRequiredParameter { parameter } => {
                 write!(
                     formatter,
-                    "duplicate calibration binding for `{}`",
-                    parameter
+                    "required calibration parameter `{parameter}` is not bound"
                 )
             }
 
-            Self::UnknownParameterBinding {
-                parameter,
-            } => {
+            Self::RequiredParameterHasDefault { parameter } => {
                 write!(
                     formatter,
-                    "calibration binding references unknown parameter `{}`",
-                    parameter
+                    "required calibration parameter `{parameter}` cannot have a default value"
                 )
             }
 
-            Self::MissingRequiredParameter {
-                parameter,
-            } => {
+            Self::EmptyParameterUnit { parameter } => {
                 write!(
                     formatter,
-                    "required calibration parameter `{}` is not bound",
-                    parameter
+                    "unit for calibration parameter `{parameter}` must not be empty"
                 )
             }
 
-            Self::RequiredParameterHasDefault {
-                parameter,
-            } => {
+            Self::EmptyParameterDescription { parameter } => {
                 write!(
                     formatter,
-                    "required calibration parameter `{}` cannot have a default value",
-                    parameter
-                )
-            }
-
-            Self::EmptyParameterUnit {
-                parameter,
-            } => {
-                write!(
-                    formatter,
-                    "unit for calibration parameter `{}` must not be empty",
-                    parameter
-                )
-            }
-
-            Self::EmptyParameterDescription {
-                parameter,
-            } => {
-                write!(
-                    formatter,
-                    "description for calibration parameter `{}` must not be empty",
-                    parameter
+                    "description for calibration parameter `{parameter}` must not be empty"
                 )
             }
 
             Self::DuplicateDependency => {
-                write!(
-                    formatter,
-                    "duplicate calibration dependency"
-                )
+                write!(formatter, "duplicate calibration dependency")
             }
 
             Self::SelfDependency => {
-                write!(
-                    formatter,
-                    "calibration cannot depend on itself"
-                )
+                write!(formatter, "calibration cannot depend on itself")
             }
 
             Self::MissingDependency {
@@ -2840,44 +2419,24 @@ impl fmt::Display for CalibrationError {
             } => {
                 write!(
                     formatter,
-                    "calibration {} references missing dependency {}",
-                    calibration,
-                    dependency
+                    "calibration {calibration} references missing dependency {dependency}"
                 )
             }
 
-            Self::DuplicateCalibrationId {
-                id,
-            } => {
-                write!(
-                    formatter,
-                    "calibration {} is already registered",
-                    id
-                )
+            Self::DuplicateCalibrationId { id } => {
+                write!(formatter, "calibration {id} is already registered")
             }
 
-            Self::UnknownCalibration {
-                id,
-            } => {
-                write!(
-                    formatter,
-                    "calibration {} is not registered",
-                    id
-                )
+            Self::UnknownCalibration { id } => {
+                write!(formatter, "calibration {id} is not registered")
             }
 
             Self::NoMatchingCalibration => {
-                write!(
-                    formatter,
-                    "no calibration matches the requested query"
-                )
+                write!(formatter, "no calibration matches the requested query")
             }
 
             Self::InvalidRevisionWindow => {
-                write!(
-                    formatter,
-                    "calibration revision validity window is invalid"
-                )
+                write!(formatter, "calibration revision validity window is invalid")
             }
 
             Self::InvalidTimestampWindow => {
@@ -2888,10 +2447,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::EmptyMetadataKey => {
-                write!(
-                    formatter,
-                    "calibration metadata key must not be empty"
-                )
+                write!(formatter, "calibration metadata key must not be empty")
             }
 
             Self::InvalidMetadataKey => {
@@ -2908,42 +2464,26 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::MetadataKeyTooLarge {
-                actual,
-                maximum,
-            } => {
+            Self::MetadataKeyTooLarge { actual, maximum } => {
                 write!(
                     formatter,
-                    "calibration metadata key is {} bytes; maximum is {}",
-                    actual,
-                    maximum
+                    "calibration metadata key is {actual} bytes; maximum is {maximum}"
                 )
             }
 
-            Self::MetadataValueTooLarge {
-                actual,
-                maximum,
-            } => {
+            Self::MetadataValueTooLarge { actual, maximum } => {
                 write!(
                     formatter,
-                    "calibration metadata value is {} bytes; maximum is {}",
-                    actual,
-                    maximum
+                    "calibration metadata value is {actual} bytes; maximum is {maximum}"
                 )
             }
 
             Self::EmptyExtensionName => {
-                write!(
-                    formatter,
-                    "calibration extension name must not be empty"
-                )
+                write!(formatter, "calibration extension name must not be empty")
             }
 
             Self::EmptyExtensionValue => {
-                write!(
-                    formatter,
-                    "calibration extension value must not be empty"
-                )
+                write!(formatter, "calibration extension value must not be empty")
             }
 
             Self::ResourceLimitExceeded {
@@ -2953,10 +2493,7 @@ impl fmt::Display for CalibrationError {
             } => {
                 write!(
                     formatter,
-                    "calibration resource {:?} contains {}; configured maximum is {}",
-                    resource,
-                    actual,
-                    maximum
+                    "calibration resource {resource:?} contains {actual}; configured maximum is {maximum}"
                 )
             }
         }
@@ -2973,704 +2510,386 @@ impl std::error::Error for CalibrationError {}
 mod tests {
     use super::*;
 
-    fn calibration_id(
-        value: u64,
-    ) -> CalibrationId {
+    fn calibration_id(value: u64) -> CalibrationId {
         CalibrationId::new(value)
     }
 
-    fn operation_id(
-        value: u64,
-    ) -> OperationId {
+    fn operation_id(value: u64) -> OperationId {
         OperationId::new(value)
     }
 
-    fn qubit_id(
-        value: u64,
-    ) -> QubitId {
-        QubitId::new(value)
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    fn qubit_id(value: u64) -> QubitId {
+        QubitId::new(value as usize)
     }
 
     #[test]
     fn unrestricted_policy_has_no_architectural_limits() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        assert_eq!(
-            policy.max_parameters,
-            None
-        );
+        assert_eq!(policy.max_parameters, None);
 
-        assert_eq!(
-            policy.max_targets,
-            None
-        );
+        assert_eq!(policy.max_targets, None);
 
-        assert_eq!(
-            policy.max_registry_entries,
-            None
-        );
+        assert_eq!(policy.max_registry_entries, None);
     }
 
     #[test]
     fn calibration_revision_is_ordered() {
-        let first =
-            CalibrationRevision::new(1);
+        let first = CalibrationRevision::new(1);
 
-        let second =
-            CalibrationRevision::new(2);
+        let second = CalibrationRevision::new(2);
 
         assert!(second > first);
-        assert_eq!(
-            first.value(),
-            1
-        );
+        assert_eq!(first.value(), 1);
     }
 
     #[test]
     fn qubit_scope_is_canonicalized() {
-        let scope =
-            CalibrationScope::qubits([
-                qubit_id(7),
-                qubit_id(2),
-                qubit_id(7),
-                qubit_id(1),
-            ]);
+        let scope = CalibrationScope::qubits([qubit_id(7), qubit_id(2), qubit_id(7), qubit_id(1)]);
 
         assert_eq!(
             scope.logical_qubits(),
-            &[
-                qubit_id(1),
-                qubit_id(2),
-                qubit_id(7),
-            ]
+            &[qubit_id(1), qubit_id(2), qubit_id(7),]
         );
     }
 
     #[test]
     fn empty_qubit_scope_is_rejected() {
-        let scope =
-            CalibrationScope::qubits(
-                std::iter::empty(),
-            );
+        let scope = CalibrationScope::qubits(std::iter::empty());
 
-        assert_eq!(
-            scope.validate(),
-            Err(
-                CalibrationError::EmptyQubitScope
-            )
-        );
+        assert_eq!(scope.validate(), Err(CalibrationError::EmptyQubitScope));
     }
 
     #[test]
     fn named_operation_requires_name() {
-        assert!(
-            CalibrationOperation::named("")
-                .is_err()
-        );
+        assert!(CalibrationOperation::named("").is_err());
     }
 
     #[test]
     fn required_parameter_cannot_have_default() {
-        let result =
-            CalibrationParameter::new(
-                "amp",
-                CalibrationParameterRole::Amplitude,
-                true,
-                None,
-                None,
-                None,
-            );
+        let result = CalibrationParameter::new(
+            "amp",
+            CalibrationParameterRole::Amplitude,
+            true,
+            None,
+            None,
+            None,
+        );
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn duplicate_parameter_is_rejected() {
-        let operation =
-            CalibrationOperation::operation(
-                operation_id(1),
-            );
+        let operation = CalibrationOperation::operation(operation_id(1));
 
         let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                operation,
-                CalibrationScope::Global,
-            )
-            .unwrap();
-
-        let parameter =
-            CalibrationParameter::required(
-                "amp",
-                CalibrationParameterRole::Amplitude,
-            )
-            .unwrap();
-
-        let definition =
-            definition
-                .with_parameter(
-                    parameter.clone(),
-                )
+            CalibrationDefinition::new(calibration_id(1), "x", operation, CalibrationScope::Global)
                 .unwrap();
 
-        let result =
-            definition.with_parameter(
-                parameter,
-            );
+        let parameter =
+            CalibrationParameter::required("amp", CalibrationParameterRole::Amplitude).unwrap();
+
+        let definition = definition.with_parameter(parameter.clone()).unwrap();
+
+        let result = definition.with_parameter(parameter);
 
         assert!(matches!(
             result,
-            Err(
-                CalibrationError::DuplicateParameter {
-                    ..
-                }
-            )
+            Err(CalibrationError::DuplicateParameter { .. })
         ));
     }
 
     #[test]
     fn unknown_binding_is_rejected() {
-        let operation =
-            CalibrationOperation::operation(
-                operation_id(1),
-            );
+        let operation = CalibrationOperation::operation(operation_id(1));
 
         let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                operation,
-                CalibrationScope::Global,
-            )
-            .unwrap();
-
-        let parameter =
-            Parameter::new_symbol("amp")
+            CalibrationDefinition::new(calibration_id(1), "x", operation, CalibrationScope::Global)
                 .unwrap();
 
-        let binding =
-            CalibrationBinding::new(
-                "unknown",
-                parameter,
-            )
-            .unwrap();
+        let parameter = Parameter::symbol("amp").unwrap();
 
-        let result =
-            definition.with_binding(
-                binding,
-            );
+        let binding = CalibrationBinding::new("unknown", parameter).unwrap();
+
+        let result = definition.with_binding(binding);
 
         assert!(matches!(
             result,
-            Err(
-                CalibrationError::UnknownParameterBinding {
-                    ..
-                }
-            )
+            Err(CalibrationError::UnknownParameterBinding { .. })
         ));
     }
 
     #[test]
     fn registry_rejects_duplicate_ids() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        let operation =
-            CalibrationOperation::operation(
-                operation_id(1),
-            );
+        let operation = CalibrationOperation::operation(operation_id(1));
 
-        let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                operation.clone(),
-                CalibrationScope::Global,
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            calibration_id(1),
+            "x",
+            operation.clone(),
+            CalibrationScope::Global,
+        )
+        .unwrap();
 
-        let mut registry =
-            CalibrationRegistry::new();
+        let mut registry = CalibrationRegistry::new();
 
-        registry
-            .insert(
-                definition,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(definition, &policy).unwrap();
 
-        let duplicate =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x2",
-                operation,
-                CalibrationScope::Global,
-            )
-            .unwrap();
+        let duplicate = CalibrationDefinition::new(
+            calibration_id(1),
+            "x2",
+            operation,
+            CalibrationScope::Global,
+        )
+        .unwrap();
 
         assert!(matches!(
-            registry.insert(
-                duplicate,
-                &policy,
-            ),
-            Err(
-                CalibrationError::DuplicateCalibrationId {
-                    ..
-                }
-            )
+            registry.insert(duplicate, &policy,),
+            Err(CalibrationError::DuplicateCalibrationId { .. })
         ));
     }
 
     #[test]
     fn registry_selects_highest_priority() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        let operation =
-            CalibrationOperation::named(
-                "x",
-            )
-            .unwrap();
+        let operation = CalibrationOperation::named("x").unwrap();
 
-        let low =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x-low",
-                operation.clone(),
-                CalibrationScope::Global,
-            )
-            .unwrap()
-            .with_priority(
-                CalibrationPriority::new(1),
-            );
+        let low = CalibrationDefinition::new(
+            calibration_id(1),
+            "x-low",
+            operation.clone(),
+            CalibrationScope::Global,
+        )
+        .unwrap()
+        .with_priority(CalibrationPriority::new(1));
 
-        let high =
-            CalibrationDefinition::new(
-                calibration_id(2),
-                "x-high",
-                operation.clone(),
-                CalibrationScope::Global,
-            )
-            .unwrap()
-            .with_priority(
-                CalibrationPriority::new(2),
-            );
+        let high = CalibrationDefinition::new(
+            calibration_id(2),
+            "x-high",
+            operation.clone(),
+            CalibrationScope::Global,
+        )
+        .unwrap()
+        .with_priority(CalibrationPriority::new(2));
 
-        let mut registry =
-            CalibrationRegistry::new();
+        let mut registry = CalibrationRegistry::new();
 
-        registry
-            .insert(
-                low,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(low, &policy).unwrap();
 
-        registry
-            .insert(
-                high,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(high, &policy).unwrap();
 
-        let query =
-            CalibrationQuery::new()
-                .with_operation(
-                    operation,
-                );
+        let query = CalibrationQuery::new().with_operation(operation);
 
-        let selected =
-            registry
-                .select(&query)
-                .unwrap();
+        let selected = registry.select(&query).unwrap();
 
-        assert_eq!(
-            selected.id(),
-            calibration_id(2)
-        );
+        assert_eq!(selected.id(), calibration_id(2));
     }
 
     #[test]
     fn pinned_reference_preserves_revision() {
-        let id =
-            calibration_id(42);
+        let id = calibration_id(42);
 
-        let revision =
-            CalibrationRevision::new(7);
+        let revision = CalibrationRevision::new(7);
 
-        let reference =
-            CalibrationReference::pinned(
-                id,
-                revision,
-            );
+        let reference = CalibrationReference::pinned(id, revision);
 
-        assert_eq!(
-            reference.id(),
-            id
-        );
+        assert_eq!(reference.id(), id);
 
-        assert_eq!(
-            reference.revision(),
-            Some(revision)
-        );
+        assert_eq!(reference.revision(), Some(revision));
     }
 
     #[test]
     fn validity_rejects_outside_revision_window() {
-        let validity =
-            CalibrationValidity::revisions(
-                Some(
-                    CalibrationRevision::new(2),
-                ),
-                Some(
-                    CalibrationRevision::new(5),
-                ),
-            );
-
-        assert!(
-            !validity.accepts_revision(
-                CalibrationRevision::new(1)
-            )
+        let validity = CalibrationValidity::revisions(
+            Some(CalibrationRevision::new(2)),
+            Some(CalibrationRevision::new(5)),
         );
 
-        assert!(
-            validity.accepts_revision(
-                CalibrationRevision::new(3)
-            )
-        );
+        assert!(!validity.accepts_revision(CalibrationRevision::new(1)));
 
-        assert!(
-            !validity.accepts_revision(
-                CalibrationRevision::new(6)
-            )
-        );
+        assert!(validity.accepts_revision(CalibrationRevision::new(3)));
+
+        assert!(!validity.accepts_revision(CalibrationRevision::new(6)));
     }
 
     #[test]
     fn metadata_is_deterministic() {
-        let mut metadata =
-            CalibrationMetadata::new();
+        let mut metadata = CalibrationMetadata::new();
 
-        metadata
-            .insert(
-                "z",
-                "last",
-            )
-            .unwrap();
+        metadata.insert("z", "last").unwrap();
 
-        metadata
-            .insert(
-                "a",
-                "first",
-            )
-            .unwrap();
+        metadata.insert("a", "first").unwrap();
 
-        let keys =
-            metadata
-                .entries()
-                .keys()
-                .cloned()
-                .collect::<Vec<_>>();
+        let keys = metadata.entries().keys().cloned().collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec![
-                "a".to_owned(),
-                "z".to_owned(),
-            ]
-        );
+        assert_eq!(keys, vec!["a".to_owned(), "z".to_owned(),]);
     }
 
     #[test]
     fn self_dependency_is_rejected() {
-        let id =
-            calibration_id(10);
+        let id = calibration_id(10);
 
-        let definition =
-            CalibrationDefinition::new(
-                id,
-                "self",
-                CalibrationOperation::operation(
-                    operation_id(1),
-                ),
-                CalibrationScope::Global,
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            id,
+            "self",
+            CalibrationOperation::operation(operation_id(1)),
+            CalibrationScope::Global,
+        )
+        .unwrap();
 
-        let result =
-            definition.with_dependency(
-                CalibrationDependency::Requires(
-                    id,
-                ),
-            );
+        let result = definition.with_dependency(CalibrationDependency::Requires(id));
 
-        assert!(matches!(
-            result,
-            Err(
-                CalibrationError::SelfDependency
-            )
-        ));
+        assert!(matches!(result, Err(CalibrationError::SelfDependency)));
     }
 
     #[test]
     fn missing_registry_dependency_is_rejected() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "dependent",
-                CalibrationOperation::operation(
-                    operation_id(1),
-                ),
-                CalibrationScope::Global,
-            )
-            .unwrap()
-            .with_dependency(
-                CalibrationDependency::Requires(
-                    calibration_id(99),
-                ),
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            calibration_id(1),
+            "dependent",
+            CalibrationOperation::operation(operation_id(1)),
+            CalibrationScope::Global,
+        )
+        .unwrap()
+        .with_dependency(CalibrationDependency::Requires(calibration_id(99)))
+        .unwrap();
 
-        let mut registry =
-            CalibrationRegistry::new();
+        let mut registry = CalibrationRegistry::new();
 
-        registry
-            .insert(
-                definition,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(definition, &policy).unwrap();
 
         assert!(matches!(
             registry.validate(&policy),
-            Err(
-                CalibrationError::MissingDependency {
-                    ..
-                }
-            )
+            Err(CalibrationError::MissingDependency { .. })
         ));
     }
 
     #[test]
     fn required_parameters_must_be_bound() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                CalibrationOperation::named(
-                    "x",
-                )
-                .unwrap(),
-                CalibrationScope::Qubit(
-                    qubit_id(0),
-                ),
-            )
-            .unwrap()
-            .with_parameter(
-                CalibrationParameter::required(
-                    "amp",
-                    CalibrationParameterRole::Amplitude,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            calibration_id(1),
+            "x",
+            CalibrationOperation::named("x").unwrap(),
+            CalibrationScope::Qubit(qubit_id(0)),
+        )
+        .unwrap()
+        .with_parameter(
+            CalibrationParameter::required("amp", CalibrationParameterRole::Amplitude).unwrap(),
+        )
+        .unwrap();
 
         assert!(matches!(
             definition.validate(&policy),
-            Err(
-                CalibrationError::MissingRequiredParameter {
-                    ..
-                }
-            )
+            Err(CalibrationError::MissingRequiredParameter { .. })
         ));
     }
 
     #[test]
     fn required_parameter_binding_validates() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
         let parameter =
-            CalibrationParameter::required(
-                "amp",
-                CalibrationParameterRole::Amplitude,
-            )
-            .unwrap();
+            CalibrationParameter::required("amp", CalibrationParameterRole::Amplitude).unwrap();
 
         let binding =
-            CalibrationBinding::new(
-                "amp",
-                Parameter::new_symbol(
-                    "drive_amplitude",
-                )
-                .unwrap(),
-            )
-            .unwrap();
+            CalibrationBinding::new("amp", Parameter::symbol("drive_amplitude").unwrap()).unwrap();
 
-        let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                CalibrationOperation::named(
-                    "x",
-                )
-                .unwrap(),
-                CalibrationScope::Qubit(
-                    qubit_id(0),
-                ),
-            )
-            .unwrap()
-            .with_parameter(
-                parameter,
-            )
-            .unwrap()
-            .with_binding(
-                binding,
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            calibration_id(1),
+            "x",
+            CalibrationOperation::named("x").unwrap(),
+            CalibrationScope::Qubit(qubit_id(0)),
+        )
+        .unwrap()
+        .with_parameter(parameter)
+        .unwrap()
+        .with_binding(binding)
+        .unwrap();
 
-        assert!(
-            definition
-                .validate(&policy)
-                .is_ok()
-        );
+        assert!(definition.validate(&policy).is_ok());
     }
 
     #[test]
     fn revision_selection_is_deterministic() {
-        let policy =
-            CalibrationValidationPolicy::unrestricted();
+        let policy = CalibrationValidationPolicy::unrestricted();
 
-        let operation =
-            CalibrationOperation::named(
-                "x",
-            )
-            .unwrap();
+        let operation = CalibrationOperation::named("x").unwrap();
 
-        let first =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "old",
-                operation.clone(),
-                CalibrationScope::Global,
-            )
-            .unwrap()
-            .with_revision(
-                CalibrationRevision::new(1),
-            );
+        let first = CalibrationDefinition::new(
+            calibration_id(1),
+            "old",
+            operation.clone(),
+            CalibrationScope::Global,
+        )
+        .unwrap()
+        .with_revision(CalibrationRevision::new(1));
 
-        let second =
-            CalibrationDefinition::new(
-                calibration_id(2),
-                "new",
-                operation.clone(),
-                CalibrationScope::Global,
-            )
-            .unwrap()
-            .with_revision(
-                CalibrationRevision::new(2),
-            );
+        let second = CalibrationDefinition::new(
+            calibration_id(2),
+            "new",
+            operation.clone(),
+            CalibrationScope::Global,
+        )
+        .unwrap()
+        .with_revision(CalibrationRevision::new(2));
 
-        let mut registry =
-            CalibrationRegistry::new();
+        let mut registry = CalibrationRegistry::new();
 
-        registry
-            .insert(
-                first,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(first, &policy).unwrap();
 
-        registry
-            .insert(
-                second,
-                &policy,
-            )
-            .unwrap();
+        registry.insert(second, &policy).unwrap();
 
-        let query =
-            CalibrationQuery::new()
-                .with_operation(
-                    operation,
-                );
+        let query = CalibrationQuery::new().with_operation(operation);
 
-        let selected =
-            registry
-                .select(&query)
-                .unwrap();
+        let selected = registry.select(&query).unwrap();
 
-        assert_eq!(
-            selected.id(),
-            calibration_id(2)
-        );
+        assert_eq!(selected.id(), calibration_id(2));
     }
 
     #[test]
     fn extension_attributes_are_preserved() {
-        let mut extensions =
-            CalibrationExtensions::new();
+        let mut extensions = CalibrationExtensions::new();
 
         extensions
-            .insert(
-                "vendor.example.calibration.mode",
-                "high_fidelity",
-            )
+            .insert("vendor.example.calibration.mode", "high_fidelity")
             .unwrap();
 
         assert_eq!(
-            extensions.get(
-                "vendor.example.calibration.mode",
-            ),
+            extensions.get("vendor.example.calibration.mode",),
             Some("high_fidelity")
         );
     }
 
     #[test]
     fn validation_policy_can_limit_resources() {
-        let policy =
-            CalibrationValidationPolicy::bounded(
-                1,
-                1,
-                1,
-                1,
-                32,
-                32,
-                1,
-                1,
-            );
+        let policy = CalibrationValidationPolicy::bounded(1, 1, 1, 1, 32, 32, 1, 1);
 
-        let definition =
-            CalibrationDefinition::new(
-                calibration_id(1),
-                "x",
-                CalibrationOperation::named(
-                    "x",
-                )
-                .unwrap(),
-                CalibrationScope::Qubits([
-                    qubit_id(0),
-                    qubit_id(1),
-                ]),
-            )
-            .unwrap();
+        let definition = CalibrationDefinition::new(
+            calibration_id(1),
+            "x",
+            CalibrationOperation::named("x").unwrap(),
+            CalibrationScope::Qubits(vec![qubit_id(0), qubit_id(1)]),
+        )
+        .unwrap();
 
         assert!(matches!(
             definition.validate(&policy),
-            Err(
-                CalibrationError::ResourceLimitExceeded {
-                    resource:
-                        CalibrationResourceKind::Targets,
-                    ..
-                }
-            )
+            Err(CalibrationError::ResourceLimitExceeded {
+                resource: CalibrationResourceKind::Targets,
+                ..
+            })
         ));
     }
 }

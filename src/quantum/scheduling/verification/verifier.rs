@@ -398,10 +398,7 @@ impl VerificationDomain {
 }
 
 impl fmt::Display for VerificationDomain {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.name())
     }
 }
@@ -432,10 +429,7 @@ impl VerificationSeverity {
 }
 
 impl fmt::Display for VerificationSeverity {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Info => formatter.write_str("info"),
             Self::Warning => formatter.write_str("warning"),
@@ -495,20 +489,14 @@ impl VerificationFinding {
 
     /// Associates an operation with the finding.
     #[must_use]
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Self {
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Self {
         self.operation = Some(operation.into());
         self
     }
 
     /// Associates a resource with the finding.
     #[must_use]
-    pub fn with_resource(
-        mut self,
-        resource: impl Into<String>,
-    ) -> Self {
+    pub fn with_resource(mut self, resource: impl Into<String>) -> Self {
         self.resource = Some(resource.into());
         self
     }
@@ -546,9 +534,7 @@ pub struct VerificationDomainReport {
 impl VerificationDomainReport {
     /// Creates a successful empty domain report.
     #[must_use]
-    pub fn success(
-        domain: VerificationDomain,
-    ) -> Self {
+    pub const fn success(domain: VerificationDomain) -> Self {
         Self {
             domain,
             valid: true,
@@ -632,10 +618,7 @@ impl VerificationStatus {
 }
 
 impl fmt::Display for VerificationStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Accepted => formatter.write_str("accepted"),
             Self::Rejected => formatter.write_str("rejected"),
@@ -650,6 +633,10 @@ impl fmt::Display for VerificationStatus {
 
 /// Configuration for unified schedule verification.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct VerificationConfig {
     /// Whether verification should stop after the first fatal finding.
     pub fail_fast: bool,
@@ -740,7 +727,7 @@ pub struct VerificationReport {
 impl VerificationReport {
     /// Creates an empty incomplete report.
     #[must_use]
-    pub fn incomplete() -> Self {
+    pub const fn incomplete() -> Self {
         Self {
             status: VerificationStatus::Incomplete,
             domains: Vec::new(),
@@ -787,13 +774,8 @@ impl VerificationReport {
 
     /// Returns the report for a particular domain.
     #[must_use]
-    pub fn domain(
-        &self,
-        domain: VerificationDomain,
-    ) -> Option<&VerificationDomainReport> {
-        self.domains
-            .iter()
-            .find(|report| report.domain == domain)
+    pub fn domain(&self, domain: VerificationDomain) -> Option<&VerificationDomainReport> {
+        self.domains.iter().find(|report| report.domain == domain)
     }
 }
 
@@ -845,10 +827,7 @@ pub enum ScheduleVerificationError {
 }
 
 impl fmt::Display for ScheduleVerificationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingRequiredDomain { domain } => {
                 write!(
@@ -857,10 +836,7 @@ impl fmt::Display for ScheduleVerificationError {
                 )
             }
 
-            Self::DomainMismatch {
-                expected,
-                observed,
-            } => {
+            Self::DomainMismatch { expected, observed } => {
                 write!(
                     formatter,
                     "verification domain mismatch: expected '{expected}', \
@@ -868,10 +844,7 @@ impl fmt::Display for ScheduleVerificationError {
                 )
             }
 
-            Self::InvalidDomainReport {
-                domain,
-                reason,
-            } => {
+            Self::InvalidDomainReport { domain, reason } => {
                 write!(
                     formatter,
                     "verification domain '{domain}' returned an invalid \
@@ -879,10 +852,7 @@ impl fmt::Display for ScheduleVerificationError {
                 )
             }
 
-            Self::ExecutionFailure {
-                domain,
-                reason,
-            } => {
+            Self::ExecutionFailure { domain, reason } => {
                 write!(
                     formatter,
                     "verification domain '{domain}' failed to execute: {reason}"
@@ -940,10 +910,11 @@ pub trait ScheduleDomainVerifier<S> {
     fn domain(&self) -> VerificationDomain;
 
     /// Verifies the supplied schedule.
-    fn verify(
-        &self,
-        schedule: &S,
-    ) -> Result<VerificationDomainReport, ScheduleVerificationError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when verification fails.
+    fn verify(&self, schedule: &S) -> Result<VerificationDomainReport, ScheduleVerificationError>;
 }
 
 // =============================================================================
@@ -958,9 +929,7 @@ pub trait ScheduleDomainVerifier<S> {
 /// It is particularly useful during incremental construction of the scheduler.
 pub struct FnDomainVerifier<S, F>
 where
-    F: Fn(
-        &S,
-    ) -> Result<VerificationDomainReport, ScheduleVerificationError>,
+    F: Fn(&S) -> Result<VerificationDomainReport, ScheduleVerificationError>,
 {
     domain: VerificationDomain,
     function: F,
@@ -969,16 +938,11 @@ where
 
 impl<S, F> FnDomainVerifier<S, F>
 where
-    F: Fn(
-        &S,
-    ) -> Result<VerificationDomainReport, ScheduleVerificationError>,
+    F: Fn(&S) -> Result<VerificationDomainReport, ScheduleVerificationError>,
 {
     /// Creates a closure-backed domain verifier.
     #[must_use]
-    pub fn new(
-        domain: VerificationDomain,
-        function: F,
-    ) -> Self {
+    pub fn new(domain: VerificationDomain, function: F) -> Self {
         Self {
             domain,
             function,
@@ -989,18 +953,13 @@ where
 
 impl<S, F> ScheduleDomainVerifier<S> for FnDomainVerifier<S, F>
 where
-    F: Fn(
-        &S,
-    ) -> Result<VerificationDomainReport, ScheduleVerificationError>,
+    F: Fn(&S) -> Result<VerificationDomainReport, ScheduleVerificationError>,
 {
     fn domain(&self) -> VerificationDomain {
         self.domain
     }
 
-    fn verify(
-        &self,
-        schedule: &S,
-    ) -> Result<VerificationDomainReport, ScheduleVerificationError> {
+    fn verify(&self, schedule: &S) -> Result<VerificationDomainReport, ScheduleVerificationError> {
         (self.function)(schedule)
     }
 }
@@ -1038,9 +997,7 @@ impl<S> ScheduleVerifier<S> {
     ///
     /// Domains must be registered before production verification.
     #[must_use]
-    pub fn new(
-        config: VerificationConfig,
-    ) -> Self {
+    pub fn new(config: VerificationConfig) -> Self {
         Self {
             config,
             domains: Vec::new(),
@@ -1062,6 +1019,10 @@ impl<S> ScheduleVerifier<S> {
     /// Registers one verification domain.
     ///
     /// Duplicate domains are rejected immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] in these cases: A duplicate verifier domain was registered.
     pub fn register(
         &mut self,
         verifier: Box<dyn ScheduleDomainVerifier<S>>,
@@ -1084,22 +1045,20 @@ impl<S> ScheduleVerifier<S> {
     }
 
     /// Registers a closure-backed verification domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when registration conflicts with an existing entry.
     pub fn register_fn<F>(
         &mut self,
         domain: VerificationDomain,
         function: F,
     ) -> Result<(), ScheduleVerificationError>
     where
-        F: Fn(
-                &S,
-            )
-                -> Result<VerificationDomainReport, ScheduleVerificationError>
-            + 'static,
+        F: Fn(&S) -> Result<VerificationDomainReport, ScheduleVerificationError> + 'static,
+        S: 'static,
     {
-        self.register(Box::new(FnDomainVerifier::new(
-            domain,
-            function,
-        )))
+        self.register(Box::new(FnDomainVerifier::new(domain, function)))
     }
 
     /// Verifies a schedule through every registered verification domain.
@@ -1111,10 +1070,11 @@ impl<S> ScheduleVerifier<S> {
     ///
     /// Otherwise all registered domains are executed, allowing callers to
     /// receive a complete diagnostic report.
-    pub fn verify(
-        &self,
-        schedule: &S,
-    ) -> Result<VerificationReport, ScheduleVerificationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] when `validate_required_domains`, `verify` or `validate_domain_report` fails.
+    pub fn verify(&self, schedule: &S) -> Result<VerificationReport, ScheduleVerificationError> {
         self.validate_required_domains()?;
 
         let mut report = VerificationReport::incomplete();
@@ -1124,28 +1084,18 @@ impl<S> ScheduleVerifier<S> {
 
             let domain_report = verifier.verify(schedule)?;
 
-            self.validate_domain_report(
-                expected_domain,
-                &domain_report,
-            )?;
+            self.validate_domain_report(expected_domain, &domain_report)?;
 
-            self.merge_domain_report(
-                &mut report,
-                domain_report,
-            );
+            self.merge_domain_report(&mut report, domain_report);
 
-            if self.config.fail_fast
-                && report.violation_count != 0
-            {
+            if self.config.fail_fast && report.violation_count != 0 {
                 break;
             }
         }
 
         report.status = if report.violation_count != 0 {
             VerificationStatus::Rejected
-        } else if self.config.require_all_standard_domains
-            && !self.has_all_standard_domains()
-        {
+        } else if self.config.require_all_standard_domains && !self.has_all_standard_domains() {
             VerificationStatus::Incomplete
         } else {
             VerificationStatus::Accepted
@@ -1158,6 +1108,10 @@ impl<S> ScheduleVerifier<S> {
     ///
     /// This is the preferred entry point immediately before hardware/runtime
     /// submission.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScheduleVerificationError`] in these cases: A domain returned an invalid report; or when `verify` fails.
     pub fn verify_for_execution(
         &self,
         schedule: &S,
@@ -1165,16 +1119,14 @@ impl<S> ScheduleVerifier<S> {
         let report = self.verify(schedule)?;
 
         if !report.is_execution_safe() {
-            return Err(
-                ScheduleVerificationError::InvalidDomainReport {
-                    domain: VerificationDomain::Structural,
-                    reason: format!(
-                        "schedule verification status is '{}'; execution \
+            return Err(ScheduleVerificationError::InvalidDomainReport {
+                domain: VerificationDomain::Structural,
+                reason: format!(
+                    "schedule verification status is '{}'; execution \
                          requires accepted verification",
-                        report.status
-                    ),
-                },
-            );
+                    report.status
+                ),
+            });
         }
 
         Ok(report)
@@ -1200,18 +1152,17 @@ impl<S> ScheduleVerifier<S> {
 
     /// Returns whether a domain is registered.
     #[must_use]
-    pub fn has_domain(
-        &self,
-        domain: VerificationDomain,
-    ) -> bool {
+    pub fn has_domain(&self, domain: VerificationDomain) -> bool {
         self.domains
             .iter()
             .any(|registered| registered.domain() == domain)
     }
 
-    fn validate_required_domains(
-        &self,
-    ) -> Result<(), ScheduleVerificationError> {
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn validate_required_domains(&self) -> Result<(), ScheduleVerificationError> {
         if !self.config.require_all_standard_domains {
             return Ok(());
         }
@@ -1226,11 +1177,7 @@ impl<S> ScheduleVerifier<S> {
 
         for domain in STANDARD {
             if !self.has_domain(domain) {
-                return Err(
-                    ScheduleVerificationError::MissingRequiredDomain {
-                        domain,
-                    },
-                );
+                return Err(ScheduleVerificationError::MissingRequiredDomain { domain });
             }
         }
 
@@ -1243,25 +1190,17 @@ impl<S> ScheduleVerifier<S> {
         report: &VerificationDomainReport,
     ) -> Result<(), ScheduleVerificationError> {
         if expected != report.domain {
-            return Err(
-                ScheduleVerificationError::DomainMismatch {
-                    expected,
-                    observed: report.domain,
-                },
-            );
+            return Err(ScheduleVerificationError::DomainMismatch {
+                expected,
+                observed: report.domain,
+            });
         }
 
-        if !self.config.allow_empty_domain_report
-            && report.items_checked == 0
-        {
-            return Err(
-                ScheduleVerificationError::InvalidDomainReport {
-                    domain: expected,
-                    reason: String::from(
-                        "empty verification report is not permitted by policy",
-                    ),
-                },
-            );
+        if !self.config.allow_empty_domain_report && report.items_checked == 0 {
+            return Err(ScheduleVerificationError::InvalidDomainReport {
+                domain: expected,
+                reason: String::from("empty verification report is not permitted by policy"),
+            });
         }
 
         let calculated_violations = report
@@ -1271,39 +1210,28 @@ impl<S> ScheduleVerifier<S> {
             .count();
 
         if calculated_violations != report.violations {
-            return Err(
-                ScheduleVerificationError::InvalidDomainReport {
-                    domain: expected,
-                    reason: format!(
-                        "reported violation count {} does not match \
+            return Err(ScheduleVerificationError::InvalidDomainReport {
+                domain: expected,
+                reason: format!(
+                    "reported violation count {} does not match \
                          normalized finding count {}",
-                        report.violations,
-                        calculated_violations
-                    ),
-                },
-            );
+                    report.violations, calculated_violations
+                ),
+            });
         }
 
         if report.valid && calculated_violations != 0 {
-            return Err(
-                ScheduleVerificationError::InvalidDomainReport {
-                    domain: expected,
-                    reason: String::from(
-                        "domain reports valid despite containing fatal findings",
-                    ),
-                },
-            );
+            return Err(ScheduleVerificationError::InvalidDomainReport {
+                domain: expected,
+                reason: String::from("domain reports valid despite containing fatal findings"),
+            });
         }
 
         if !report.valid && calculated_violations == 0 {
-            return Err(
-                ScheduleVerificationError::InvalidDomainReport {
-                    domain: expected,
-                    reason: String::from(
-                        "domain reports invalid without a fatal finding",
-                    ),
-                },
-            );
+            return Err(ScheduleVerificationError::InvalidDomainReport {
+                domain: expected,
+                reason: String::from("domain reports invalid without a fatal finding"),
+            });
         }
 
         Ok(())
@@ -1314,57 +1242,39 @@ impl<S> ScheduleVerifier<S> {
         aggregate: &mut VerificationReport,
         mut domain: VerificationDomainReport,
     ) {
-        domain.findings.retain(|finding| {
-            match finding.severity {
-                VerificationSeverity::Info => self.config.include_info,
-                VerificationSeverity::Warning => self.config.include_warnings,
-                VerificationSeverity::Error => true,
-            }
+        domain.findings.retain(|finding| match finding.severity {
+            VerificationSeverity::Info => self.config.include_info,
+            VerificationSeverity::Warning => self.config.include_warnings,
+            VerificationSeverity::Error => true,
         });
 
-        aggregate.items_checked = aggregate
-            .items_checked
-            .saturating_add(domain.items_checked);
+        aggregate.items_checked = aggregate.items_checked.saturating_add(domain.items_checked);
 
-        aggregate.violation_count = aggregate
-            .violation_count
-            .saturating_add(
-                domain
-                    .findings
-                    .iter()
-                    .filter(|finding| finding.is_failure())
-                    .count(),
-            );
+        aggregate.violation_count = aggregate.violation_count.saturating_add(
+            domain
+                .findings
+                .iter()
+                .filter(|finding| finding.is_failure())
+                .count(),
+        );
 
-        aggregate.warning_count = aggregate
-            .warning_count
-            .saturating_add(
-                domain
-                    .findings
-                    .iter()
-                    .filter(|finding| {
-                        finding.severity
-                            == VerificationSeverity::Warning
-                    })
-                    .count(),
-            );
+        aggregate.warning_count = aggregate.warning_count.saturating_add(
+            domain
+                .findings
+                .iter()
+                .filter(|finding| finding.severity == VerificationSeverity::Warning)
+                .count(),
+        );
 
-        aggregate.info_count = aggregate
-            .info_count
-            .saturating_add(
-                domain
-                    .findings
-                    .iter()
-                    .filter(|finding| {
-                        finding.severity
-                            == VerificationSeverity::Info
-                    })
-                    .count(),
-            );
+        aggregate.info_count = aggregate.info_count.saturating_add(
+            domain
+                .findings
+                .iter()
+                .filter(|finding| finding.severity == VerificationSeverity::Info)
+                .count(),
+        );
 
-        aggregate
-            .findings
-            .extend(domain.findings);
+        aggregate.findings.extend(domain.findings.iter().cloned());
 
         aggregate.domains.push(domain);
     }
@@ -1426,263 +1336,164 @@ mod tests {
         domain: VerificationDomain,
     ) -> FnDomainVerifier<
         TestSchedule,
-        impl Fn(
-            &TestSchedule,
-        ) -> Result<
-            VerificationDomainReport,
-            ScheduleVerificationError,
-        >,
+        impl Fn(&TestSchedule) -> Result<VerificationDomainReport, ScheduleVerificationError>,
     > {
-        FnDomainVerifier::new(
-            domain,
-            move |schedule: &TestSchedule| {
-                Ok(boolean_domain_report(
-                    domain,
-                    1,
-                    schedule.valid,
-                    "TEST_INVALID",
-                    "test schedule is invalid",
-                ))
-            },
-        )
+        FnDomainVerifier::new(domain, move |schedule: &TestSchedule| {
+            Ok(boolean_domain_report(
+                domain,
+                1,
+                schedule.valid,
+                "TEST_INVALID",
+                "test schedule is invalid",
+            ))
+        })
     }
 
-    fn register_standard_domains(
-        verifier: &mut ScheduleVerifier<TestSchedule>,
-    ) {
+    fn register_standard_domains(verifier: &mut ScheduleVerifier<TestSchedule>) {
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Structural,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Structural)))
             .expect("structural registration must succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Dependency,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Dependency)))
             .expect("dependency registration must succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Resource,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Resource)))
             .expect("resource registration must succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Timing,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Timing)))
             .expect("timing registration must succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Semantic,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Semantic)))
             .expect("semantic registration must succeed");
     }
 
     #[test]
     fn production_requires_all_standard_domains() {
-        let verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig::production(),
-            );
+        let verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig::production());
 
-        let result = verifier.verify(&TestSchedule {
-            valid: true,
-        });
+        let result = verifier.verify(&TestSchedule { valid: true });
 
         assert!(matches!(
             result,
-            Err(
-                ScheduleVerificationError::MissingRequiredDomain {
-                    ..
-                }
-            )
+            Err(ScheduleVerificationError::MissingRequiredDomain { .. })
         ));
     }
 
     #[test]
     fn valid_schedule_is_accepted() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig::production(),
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig::production());
 
         register_standard_domains(&mut verifier);
 
         let report = verifier
-            .verify(&TestSchedule {
-                valid: true,
-            })
+            .verify(&TestSchedule { valid: true })
             .expect("verification should execute");
 
-        assert_eq!(
-            report.status,
-            VerificationStatus::Accepted
-        );
+        assert_eq!(report.status, VerificationStatus::Accepted);
         assert!(report.is_execution_safe());
         assert_eq!(report.domains.len(), 5);
     }
 
     #[test]
     fn invalid_schedule_is_rejected() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig::production(),
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig::production());
 
         register_standard_domains(&mut verifier);
 
         let report = verifier
-            .verify(&TestSchedule {
-                valid: false,
-            })
+            .verify(&TestSchedule { valid: false })
             .expect("verification should execute");
 
-        assert_eq!(
-            report.status,
-            VerificationStatus::Rejected
-        );
+        assert_eq!(report.status, VerificationStatus::Rejected);
         assert!(!report.is_execution_safe());
         assert!(report.violation_count > 0);
     }
 
     #[test]
     fn duplicate_domains_are_rejected() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig::production(),
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig::production());
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Structural,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Structural)))
             .expect("first registration should succeed");
 
-        let result = verifier.register(Box::new(
-            successful_domain(
-                VerificationDomain::Structural,
-            ),
-        ));
+        let result = verifier.register(Box::new(successful_domain(VerificationDomain::Structural)));
 
         assert!(matches!(
             result,
-            Err(
-                ScheduleVerificationError::DuplicateDomain {
-                    domain: VerificationDomain::Structural,
-                }
-            )
+            Err(ScheduleVerificationError::DuplicateDomain {
+                domain: VerificationDomain::Structural,
+            })
         ));
     }
 
     #[test]
     fn domains_are_sorted_deterministically() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig {
-                    require_all_standard_domains: false,
-                    ..VerificationConfig::production()
-                },
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig {
+            require_all_standard_domains: false,
+            ..VerificationConfig::production()
+        });
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Semantic,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Semantic)))
             .expect("semantic registration should succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Structural,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Structural)))
             .expect("structural registration should succeed");
 
         verifier
-            .register(Box::new(successful_domain(
-                VerificationDomain::Timing,
-            )))
+            .register(Box::new(successful_domain(VerificationDomain::Timing)))
             .expect("timing registration should succeed");
 
         let report = verifier
-            .verify(&TestSchedule {
-                valid: true,
-            })
+            .verify(&TestSchedule { valid: true })
             .expect("verification should execute");
 
-        assert_eq!(
-            report.domains[0].domain,
-            VerificationDomain::Structural
-        );
-        assert_eq!(
-            report.domains[1].domain,
-            VerificationDomain::Timing
-        );
-        assert_eq!(
-            report.domains[2].domain,
-            VerificationDomain::Semantic
-        );
+        assert_eq!(report.domains[0].domain, VerificationDomain::Structural);
+        assert_eq!(report.domains[1].domain, VerificationDomain::Timing);
+        assert_eq!(report.domains[2].domain, VerificationDomain::Semantic);
     }
 
     #[test]
     fn fail_fast_stops_after_failure() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig {
-                    fail_fast: true,
-                    require_all_standard_domains: false,
-                    ..VerificationConfig::production()
-                },
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig {
+            fail_fast: true,
+            require_all_standard_domains: false,
+            ..VerificationConfig::production()
+        });
 
         register_standard_domains(&mut verifier);
 
         let report = verifier
-            .verify(&TestSchedule {
-                valid: false,
-            })
+            .verify(&TestSchedule { valid: false })
             .expect("verification should execute");
 
-        assert_eq!(
-            report.status,
-            VerificationStatus::Rejected
-        );
+        assert_eq!(report.status, VerificationStatus::Rejected);
 
         assert_eq!(report.domains.len(), 1);
-        assert_eq!(
-            report.domains[0].domain,
-            VerificationDomain::Structural
-        );
+        assert_eq!(report.domains[0].domain, VerificationDomain::Structural);
     }
 
     #[test]
     fn execution_requires_acceptance() {
-        let mut verifier =
-            ScheduleVerifier::<TestSchedule>::new(
-                VerificationConfig::production(),
-            );
+        let mut verifier = ScheduleVerifier::<TestSchedule>::new(VerificationConfig::production());
 
         register_standard_domains(&mut verifier);
 
-        let result = verifier.verify_for_execution(
-            &TestSchedule {
-                valid: false,
-            },
-        );
+        let result = verifier.verify_for_execution(&TestSchedule { valid: false });
 
         assert!(result.is_err());
     }
 
     #[test]
     fn boolean_helper_reports_success() {
-        let report = boolean_domain_report(
-            VerificationDomain::Timing,
-            10,
-            true,
-            "UNUSED",
-            "UNUSED",
-        );
+        let report =
+            boolean_domain_report(VerificationDomain::Timing, 10, true, "UNUSED", "UNUSED");
 
         assert!(report.is_valid());
         assert_eq!(report.violations, 0);
@@ -1701,9 +1512,6 @@ mod tests {
 
         assert!(!report.is_valid());
         assert_eq!(report.violations, 1);
-        assert_eq!(
-            report.findings[0].code,
-            "TIMING_INVALID"
-        );
+        assert_eq!(report.findings[0].code, "TIMING_INVALID");
     }
 }

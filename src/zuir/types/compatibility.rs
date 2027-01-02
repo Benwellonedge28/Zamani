@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -66,9 +65,8 @@
 
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::types::type_def::{
-    ConstantArgument, Dimension, FieldDef, FunctionParameter, IntegerWidth,
-    ParameterMode, SymbolicExpression, TypeArgument, TypeConstraint, TypeDef,
-    TypeKind, TypeRef, VariantDef,
+    ConstantArgument, Dimension, FieldDef, FunctionParameter, IntegerWidth, ParameterMode,
+    SymbolicExpression, TypeArgument, TypeDef, TypeKind, TypeRef, VariantDef,
 };
 
 use std::collections::BTreeSet;
@@ -129,60 +127,35 @@ impl Compatibility {
 #[non_exhaustive]
 pub enum CompatibilityReason {
     /// A named type could not be found in the supplied environment.
-    UnresolvedType {
-        name: String,
-    },
+    UnresolvedType { name: String },
 
     /// A resolved definition failed local validation.
-    InvalidTypeDefinition {
-        name: String,
-        detail: String,
-    },
+    InvalidTypeDefinition { name: String, detail: String },
 
     /// The semantic types have different nominal identities.
-    NominalIdentityMismatch {
-        left: String,
-        right: String,
-    },
+    NominalIdentityMismatch { left: String, right: String },
 
     /// Known semantic properties differ.
-    SemanticMismatch {
-        detail: String,
-    },
+    SemanticMismatch { detail: String },
 
     /// A symbolic fact would need evaluation to decide the query.
-    UnresolvedSymbolicFact {
-        detail: String,
-    },
+    UnresolvedSymbolicFact { detail: String },
 
     /// A future or extension-defined type needs an owning compatibility
     /// implementation before the relation can be established.
-    UnsupportedTypeRelation {
-        detail: String,
-    },
+    UnsupportedTypeRelation { detail: String },
 
     /// The query exhausted its explicitly supplied work budget.
-    BudgetExceeded {
-        limit: usize,
-    },
+    BudgetExceeded { limit: usize },
 
     /// The selected conversion policy has no answer for this pair.
-    ConversionPolicyUnknown {
-        source: String,
-        destination: String,
-    },
+    ConversionPolicyUnknown { source: String, destination: String },
 
     /// The selected conversion policy forbids this conversion.
-    ConversionForbidden {
-        source: String,
-        destination: String,
-    },
+    ConversionForbidden { source: String, destination: String },
 
     /// An explicit conversion is required by policy.
-    ExplicitConversionRequired {
-        source: String,
-        destination: String,
-    },
+    ExplicitConversionRequired { source: String, destination: String },
 }
 
 impl fmt::Display for CompatibilityReason {
@@ -215,10 +188,7 @@ impl fmt::Display for CompatibilityReason {
             Self::ConversionPolicyUnknown {
                 source,
                 destination,
-            } => write!(
-                f,
-                "no conversion policy for `{source}` to `{destination}`"
-            ),
+            } => write!(f, "no conversion policy for `{source}` to `{destination}`"),
             Self::ConversionForbidden {
                 source,
                 destination,
@@ -307,11 +277,7 @@ pub enum ConversionDecision {
 /// conversions between different types.
 pub trait ConversionPolicy {
     /// Classify a conversion from `source` to `destination`.
-    fn classify(
-        &self,
-        source: &TypeRef,
-        destination: &TypeRef,
-    ) -> ConversionDecision;
+    fn classify(&self, source: &TypeRef, destination: &TypeRef) -> ConversionDecision;
 }
 
 /// A policy that allows identity conversions only.
@@ -323,11 +289,7 @@ pub trait ConversionPolicy {
 pub struct IdentityOnlyConversionPolicy;
 
 impl ConversionPolicy for IdentityOnlyConversionPolicy {
-    fn classify(
-        &self,
-        _source: &TypeRef,
-        _destination: &TypeRef,
-    ) -> ConversionDecision {
+    fn classify(&self, _source: &TypeRef, _destination: &TypeRef) -> ConversionDecision {
         ConversionDecision::Explicit
     }
 }
@@ -350,10 +312,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
 
     /// Create a checker with an explicit operational budget.
     #[must_use]
-    pub fn with_budget(
-        resolver: &'a R,
-        budget: CompatibilityBudget,
-    ) -> Self {
+    pub const fn with_budget(resolver: &'a R, budget: CompatibilityBudget) -> Self {
         Self { resolver, budget }
     }
 
@@ -367,44 +326,35 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     ///
     /// Named types use nominal identity. Anonymous inline types are compared
     /// structurally, with every referenced named type resolved and validated.
-    pub fn equivalent(
-        &self,
-        left: &TypeRef,
-        right: &TypeRef,
-    ) -> Compatibility {
+    #[must_use]
+    pub fn equivalent(&self, left: &TypeRef, right: &TypeRef) -> Compatibility {
         let mut pending = vec![(left.clone(), right.clone())];
 
         // Recursive definitions are legal. Record named pairs already
         // visited to avoid repeatedly traversing recursive references.
-        let mut visited_named_pairs: BTreeSet<(QualifiedName, QualifiedName)> =
-            BTreeSet::new();
+        let mut visited_named_pairs: BTreeSet<(QualifiedName, QualifiedName)> = BTreeSet::new();
 
         let mut processed = 0usize;
 
         while let Some((left_ref, right_ref)) = pending.pop() {
             if let Some(limit) = self.budget.max_pairs {
                 if processed >= limit {
-                    return Compatibility::Unknown(
-                        CompatibilityReason::BudgetExceeded { limit },
-                    );
+                    return Compatibility::Unknown(CompatibilityReason::BudgetExceeded { limit });
                 }
             }
 
             processed = match processed.checked_add(1) {
                 Some(value) => value,
                 None => {
-                    return Compatibility::Unknown(
-                        CompatibilityReason::BudgetExceeded {
-                            limit: self.budget.max_pairs.unwrap_or(usize::MAX),
-                        },
-                    );
+                    return Compatibility::Unknown(CompatibilityReason::BudgetExceeded {
+                        limit: self.budget.max_pairs.unwrap_or(usize::MAX),
+                    });
                 }
             };
 
             // Resolve and validate even identical named references. Textual
             // equality alone is not proof that a declaration exists.
-            if let (TypeRef::Named(left_name), TypeRef::Named(right_name)) =
-                (&left_ref, &right_ref)
+            if let (TypeRef::Named(left_name), TypeRef::Named(right_name)) = (&left_ref, &right_ref)
             {
                 if left_name == right_name {
                     if let Err(reason) = self.resolve_validated(left_name) {
@@ -415,12 +365,10 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
 
                 // Named references are nominal. Structural coincidence
                 // cannot erase their distinct declared identities.
-                return Compatibility::Incompatible(
-                    CompatibilityReason::NominalIdentityMismatch {
-                        left: left_name.canonical_string(),
-                        right: right_name.canonical_string(),
-                    },
-                );
+                return Compatibility::Incompatible(CompatibilityReason::NominalIdentityMismatch {
+                    left: left_name.canonical_string(),
+                    right: right_name.canonical_string(),
+                });
             }
 
             let left_kind = match self.resolve_kind(&left_ref) {
@@ -435,14 +383,10 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
             // Once a named reference is encountered inside an inline type,
             // validate the declaration and use its nominal identity. This
             // also prevents infinite expansion of recursive named graphs.
-            if let (Some(left_name), Some(right_name)) = (
-                named_origin(&left_ref),
-                named_origin(&right_ref),
-            ) {
-                if !visited_named_pairs.insert((
-                    left_name.clone(),
-                    right_name.clone(),
-                )) {
+            if let (Some(left_name), Some(right_name)) =
+                (named_origin(&left_ref), named_origin(&right_ref))
+            {
+                if !visited_named_pairs.insert((left_name.clone(), right_name.clone())) {
                     continue;
                 }
             }
@@ -450,19 +394,14 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
             match compare_kinds(left_kind, right_kind, &mut pending) {
                 KindComparison::Equal => {}
                 KindComparison::Different(detail) => {
-                    return Compatibility::Incompatible(
-                        CompatibilityReason::SemanticMismatch { detail },
-                    );
+                    return Compatibility::Incompatible(CompatibilityReason::SemanticMismatch {
+                        detail,
+                    });
                 }
                 KindComparison::Unknown(detail) => {
-                    return Compatibility::Unknown(
-                        CompatibilityReason::UnresolvedSymbolicFact { detail },
-                    );
-                }
-                KindComparison::Unsupported(detail) => {
-                    return Compatibility::Unknown(
-                        CompatibilityReason::UnsupportedTypeRelation { detail },
-                    );
+                    return Compatibility::Unknown(CompatibilityReason::UnresolvedSymbolicFact {
+                        detail,
+                    });
                 }
             }
         }
@@ -475,11 +414,8 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     /// The default core rule accepts only established semantic equivalence.
     /// A language-specific assignment system may layer additional permitted
     /// conversions on top of this query through `ConversionPolicy`.
-    pub fn assignable(
-        &self,
-        source: &TypeRef,
-        destination: &TypeRef,
-    ) -> Compatibility {
+    #[must_use]
+    pub fn assignable(&self, source: &TypeRef, destination: &TypeRef) -> Compatibility {
         self.equivalent(source, destination)
     }
 
@@ -509,50 +445,47 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
             ConversionDecision::Identity | ConversionDecision::Implicit => {
                 Compatibility::Compatible
             }
-            ConversionDecision::Explicit => Compatibility::Incompatible(
-                CompatibilityReason::ExplicitConversionRequired {
+            ConversionDecision::Explicit => {
+                Compatibility::Incompatible(CompatibilityReason::ExplicitConversionRequired {
                     source: source_name,
                     destination: destination_name,
-                },
-            ),
-            ConversionDecision::Forbidden => Compatibility::Incompatible(
-                CompatibilityReason::ConversionForbidden {
+                })
+            }
+            ConversionDecision::Forbidden => {
+                Compatibility::Incompatible(CompatibilityReason::ConversionForbidden {
                     source: source_name,
                     destination: destination_name,
-                },
-            ),
-            ConversionDecision::Unknown => Compatibility::Unknown(
-                CompatibilityReason::ConversionPolicyUnknown {
+                })
+            }
+            ConversionDecision::Unknown => {
+                Compatibility::Unknown(CompatibilityReason::ConversionPolicyUnknown {
                     source: source_name,
                     destination: destination_name,
-                },
-            ),
+                })
+            }
         }
     }
 
-    fn resolve_validated(
-        &self,
-        name: &QualifiedName,
-    ) -> Result<&'a TypeDef, CompatibilityReason> {
-        name.validate().map_err(|error| {
-            CompatibilityReason::InvalidTypeDefinition {
+    fn resolve_validated(&self, name: &QualifiedName) -> Result<&'a TypeDef, CompatibilityReason> {
+        name.validate()
+            .map_err(|error| CompatibilityReason::InvalidTypeDefinition {
                 name: name.canonical_string(),
                 detail: error.to_string(),
-            }
-        })?;
+            })?;
 
-        let definition = self.resolver.resolve(name).ok_or_else(|| {
-            CompatibilityReason::UnresolvedType {
-                name: name.canonical_string(),
-            }
-        })?;
+        let definition =
+            self.resolver
+                .resolve(name)
+                .ok_or_else(|| CompatibilityReason::UnresolvedType {
+                    name: name.canonical_string(),
+                })?;
 
-        definition.validate().map_err(|error| {
-            CompatibilityReason::InvalidTypeDefinition {
+        definition
+            .validate()
+            .map_err(|error| CompatibilityReason::InvalidTypeDefinition {
                 name: name.canonical_string(),
                 detail: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(definition)
     }
@@ -574,7 +507,7 @@ impl<'a, R: TypeResolver + ?Sized> CompatibilityChecker<'a, R> {
     }
 }
 
-fn named_origin(reference: &TypeRef) -> Option<&QualifiedName> {
+const fn named_origin(reference: &TypeRef) -> Option<&QualifiedName> {
     match reference {
         TypeRef::Named(name) => Some(name),
         TypeRef::Inline(_) => None,
@@ -592,9 +525,9 @@ enum KindComparison {
     Equal,
     Different(String),
     Unknown(String),
-    Unsupported(String),
 }
 
+#[allow(clippy::too_many_lines, reason = "one branch per pair of type kinds")]
 fn compare_kinds(
     left: &TypeKind,
     right: &TypeKind,
@@ -665,23 +598,13 @@ fn compare_kinds(
         }
 
         (
-            K::Union {
-                alternatives: left,
-            },
+            K::Union { alternatives: left },
             K::Union {
                 alternatives: right,
             },
-        ) => compare_type_lists(
-            left,
-            right,
-            pending,
-            "union alternatives differ",
-        ),
+        ) => compare_type_lists(left, right, pending, "union alternatives differ"),
 
-        (
-            K::Reference { target: left },
-            K::Reference { target: right },
-        ) => {
+        (K::Reference { target: left }, K::Reference { target: right }) => {
             if left == right {
                 KindComparison::Equal
             } else {
@@ -689,10 +612,7 @@ fn compare_kinds(
             }
         }
 
-        (
-            K::Newtype { underlying: left },
-            K::Newtype { underlying: right },
-        ) => {
+        (K::Newtype { underlying: left }, K::Newtype { underlying: right }) => {
             // A newtype is nominal. The underlying representation does not
             // erase the distinct wrapper's identity.
             if left == right {
@@ -702,20 +622,12 @@ fn compare_kinds(
             }
         }
 
-        (
-            K::Opaque {
-                constraints: left,
-            },
-            K::Opaque {
-                constraints: right,
-            },
-        ) => {
+        (K::Opaque { constraints: left }, K::Opaque { constraints: right }) => {
             if left == right {
                 KindComparison::Equal
             } else {
                 KindComparison::Unknown(
-                    "opaque type constraints require their owning policy"
-                        .to_owned(),
+                    "opaque type constraints require their owning policy".to_owned(),
                 )
             }
         }
@@ -733,9 +645,7 @@ fn compare_kinds(
             if left_name == right_name && left_bounds == right_bounds {
                 KindComparison::Equal
             } else {
-                KindComparison::Unknown(
-                    "generic parameter identity or bounds differ".to_owned(),
-                )
+                KindComparison::Unknown("generic parameter identity or bounds differ".to_owned())
             }
         }
 
@@ -783,23 +693,14 @@ fn compare_kinds(
                 return different("function calling conventions differ");
             }
 
-            for (left_parameter, right_parameter) in
-                left_parameters.iter().zip(right_parameters)
-            {
+            for (left_parameter, right_parameter) in left_parameters.iter().zip(right_parameters) {
                 if !parameters_compatible(left_parameter, right_parameter) {
-                    return different(
-                        "function parameter modes or names differ",
-                    );
+                    return different("function parameter modes or names differ");
                 }
-                pending.push((
-                    left_parameter.ty.clone(),
-                    right_parameter.ty.clone(),
-                ));
+                pending.push((left_parameter.ty.clone(), right_parameter.ty.clone()));
             }
 
-            for (left_result, right_result) in
-                left_results.iter().zip(right_results)
-            {
+            for (left_result, right_result) in left_results.iter().zip(right_results) {
                 pending.push((left_result.clone(), right_result.clone()));
             }
 
@@ -857,65 +758,37 @@ fn compare_kinds(
     }
 }
 
-fn compare_widths(
-    left: &IntegerWidth,
-    right: &IntegerWidth,
-) -> KindComparison {
+fn compare_widths(left: &IntegerWidth, right: &IntegerWidth) -> KindComparison {
     match (left, right) {
-        (IntegerWidth::Unbounded, IntegerWidth::Unbounded) => {
-            KindComparison::Equal
-        }
-        (IntegerWidth::Fixed(left), IntegerWidth::Fixed(right))
-            if left == right =>
-        {
+        (IntegerWidth::Unbounded, IntegerWidth::Unbounded) => KindComparison::Equal,
+        (IntegerWidth::Fixed(left), IntegerWidth::Fixed(right)) if left == right => {
             KindComparison::Equal
         }
         (
-            IntegerWidth::Symbolic(SymbolicExpression {
-                expression: left,
-            }),
-            IntegerWidth::Symbolic(SymbolicExpression {
-                expression: right,
-            }),
+            IntegerWidth::Symbolic(SymbolicExpression { expression: left }),
+            IntegerWidth::Symbolic(SymbolicExpression { expression: right }),
         ) if left == right => KindComparison::Equal,
 
-        (IntegerWidth::Symbolic(_), _) | (_, IntegerWidth::Symbolic(_)) => {
-            KindComparison::Unknown(
-                "integer width requires symbolic constraint evaluation"
-                    .to_owned(),
-            )
-        }
+        (IntegerWidth::Symbolic(_), _) | (_, IntegerWidth::Symbolic(_)) => KindComparison::Unknown(
+            "integer width requires symbolic constraint evaluation".to_owned(),
+        ),
 
         _ => different("integer widths differ"),
     }
 }
 
-fn compare_dimensions(
-    left: &Dimension,
-    right: &Dimension,
-) -> KindComparison {
+fn compare_dimensions(left: &Dimension, right: &Dimension) -> KindComparison {
     match (left, right) {
-        (Dimension::Known(left), Dimension::Known(right))
-            if left == right =>
-        {
-            KindComparison::Equal
-        }
+        (Dimension::Known(left), Dimension::Known(right)) if left == right => KindComparison::Equal,
         (Dimension::Dynamic, Dimension::Dynamic) => KindComparison::Equal,
         (
-            Dimension::Symbolic(SymbolicExpression {
-                expression: left,
-            }),
-            Dimension::Symbolic(SymbolicExpression {
-                expression: right,
-            }),
+            Dimension::Symbolic(SymbolicExpression { expression: left }),
+            Dimension::Symbolic(SymbolicExpression { expression: right }),
         ) if left == right => KindComparison::Equal,
 
-        (Dimension::Symbolic(_), _) | (_, Dimension::Symbolic(_)) => {
-            KindComparison::Unknown(
-                "array dimensions require symbolic constraint evaluation"
-                    .to_owned(),
-            )
-        }
+        (Dimension::Symbolic(_), _) | (_, Dimension::Symbolic(_)) => KindComparison::Unknown(
+            "array dimensions require symbolic constraint evaluation".to_owned(),
+        ),
 
         _ => different("array dimensions differ"),
     }
@@ -948,9 +821,7 @@ fn compare_fields(
     }
 
     for (left_field, right_field) in left.iter().zip(right) {
-        if left_field.name != right_field.name
-            || left_field.attributes != right_field.attributes
-        {
+        if left_field.name != right_field.name || left_field.attributes != right_field.attributes {
             return different("record field names or attributes differ");
         }
         pending.push((left_field.ty.clone(), right_field.ty.clone()));
@@ -975,11 +846,7 @@ fn compare_variants(
             return different("sum type variant names or attributes differ");
         }
 
-        match compare_fields(
-            &left_variant.fields,
-            &right_variant.fields,
-            pending,
-        ) {
+        match compare_fields(&left_variant.fields, &right_variant.fields, pending) {
             KindComparison::Equal => {}
             other => return other,
         }
@@ -1022,18 +889,12 @@ fn compare_arguments(
                 }
             }
             (
-                TypeArgument::Symbolic(SymbolicExpression {
-                    expression: left,
-                }),
-                TypeArgument::Symbolic(SymbolicExpression {
-                    expression: right,
-                }),
+                TypeArgument::Symbolic(SymbolicExpression { expression: left }),
+                TypeArgument::Symbolic(SymbolicExpression { expression: right }),
             ) if left == right => {}
-            (TypeArgument::Symbolic(_), _)
-            | (_, TypeArgument::Symbolic(_)) => {
+            (TypeArgument::Symbolic(_), _) | (_, TypeArgument::Symbolic(_)) => {
                 return KindComparison::Unknown(
-                    "generic symbolic arguments need constraint evaluation"
-                        .to_owned(),
+                    "generic symbolic arguments need constraint evaluation".to_owned(),
                 );
             }
             _ => return different("generic argument kinds differ"),
@@ -1057,39 +918,24 @@ fn compare_domain_types(
     compare_arguments(left_arguments, right_arguments, pending)
 }
 
-fn parameters_compatible(
-    left: &FunctionParameter,
-    right: &FunctionParameter,
-) -> bool {
+fn parameters_compatible(left: &FunctionParameter, right: &FunctionParameter) -> bool {
     left.name == right.name && parameter_modes_compatible(left.mode, right.mode)
 }
 
-fn parameter_modes_compatible(
-    left: ParameterMode,
-    right: ParameterMode,
-) -> bool {
+fn parameter_modes_compatible(left: ParameterMode, right: ParameterMode) -> bool {
     left == right
 }
 
-fn constants_equal(
-    left: &ConstantArgument,
-    right: &ConstantArgument,
-) -> bool {
+fn constants_equal(left: &ConstantArgument, right: &ConstantArgument) -> bool {
     match (left, right) {
-        (ConstantArgument::Boolean(left), ConstantArgument::Boolean(right)) => {
-            left == right
-        }
+        (ConstantArgument::Boolean(left), ConstantArgument::Boolean(right)) => left == right,
         (ConstantArgument::Integer(left), ConstantArgument::Integer(right)) => {
             // Preserve literal representation here. Numeric normalization
             // belongs to the canonical constant evaluator.
             left == right
         }
-        (ConstantArgument::String(left), ConstantArgument::String(right)) => {
-            left == right
-        }
-        (ConstantArgument::Name(left), ConstantArgument::Name(right)) => {
-            left == right
-        }
+        (ConstantArgument::String(left), ConstantArgument::String(right)) => left == right,
+        (ConstantArgument::Name(left), ConstantArgument::Name(right)) => left == right,
         _ => false,
     }
 }
@@ -1144,9 +990,7 @@ mod tests {
 
         assert!(matches!(
             checker.equivalent(&named("core::Missing"), &named("core::Missing")),
-            Compatibility::Unknown(
-                CompatibilityReason::UnresolvedType { .. }
-            )
+            Compatibility::Unknown(CompatibilityReason::UnresolvedType { .. })
         ));
     }
 
@@ -1171,9 +1015,7 @@ mod tests {
         let checker = CompatibilityChecker::new(&resolver);
         assert!(matches!(
             checker.equivalent(&named("app::Left"), &named("app::Right")),
-            Compatibility::Incompatible(
-                CompatibilityReason::NominalIdentityMismatch { .. }
-            )
+            Compatibility::Incompatible(CompatibilityReason::NominalIdentityMismatch { .. })
         ));
     }
 
@@ -1183,18 +1025,12 @@ mod tests {
         let checker = CompatibilityChecker::new(&resolver);
 
         assert_eq!(
-            checker.equivalent(
-                &inline(TypeKind::Boolean),
-                &inline(TypeKind::Boolean)
-            ),
+            checker.equivalent(&inline(TypeKind::Boolean), &inline(TypeKind::Boolean)),
             Compatibility::Compatible
         );
 
         assert!(matches!(
-            checker.equivalent(
-                &inline(TypeKind::Boolean),
-                &inline(TypeKind::String)
-            ),
+            checker.equivalent(&inline(TypeKind::Boolean), &inline(TypeKind::String)),
             Compatibility::Incompatible(_)
         ));
     }
@@ -1239,9 +1075,7 @@ mod tests {
 
         assert!(matches!(
             checker.equivalent(&left, &right),
-            Compatibility::Unknown(
-                CompatibilityReason::UnresolvedSymbolicFact { .. }
-            )
+            Compatibility::Unknown(CompatibilityReason::UnresolvedSymbolicFact { .. })
         ));
     }
 
@@ -1251,10 +1085,7 @@ mod tests {
         let checker = CompatibilityChecker::new(&resolver);
 
         assert!(matches!(
-            checker.assignable(
-                &inline(TypeKind::Boolean),
-                &inline(TypeKind::String)
-            ),
+            checker.assignable(&inline(TypeKind::Boolean), &inline(TypeKind::String)),
             Compatibility::Incompatible(_)
         ));
     }
@@ -1264,11 +1095,7 @@ mod tests {
         struct PermitImplicit;
 
         impl ConversionPolicy for PermitImplicit {
-            fn classify(
-                &self,
-                _source: &TypeRef,
-                _destination: &TypeRef,
-            ) -> ConversionDecision {
+            fn classify(&self, _source: &TypeRef, _destination: &TypeRef) -> ConversionDecision {
                 ConversionDecision::Implicit
             }
         }
@@ -1289,19 +1116,11 @@ mod tests {
     #[test]
     fn work_budget_exhaustion_is_unknown_not_success() {
         let resolver = TestResolver::default();
-        let checker = CompatibilityChecker::with_budget(
-            &resolver,
-            CompatibilityBudget::limited(0),
-        );
+        let checker = CompatibilityChecker::with_budget(&resolver, CompatibilityBudget::limited(0));
 
         assert!(matches!(
-            checker.equivalent(
-                &inline(TypeKind::Boolean),
-                &inline(TypeKind::Boolean)
-            ),
-            Compatibility::Unknown(
-                CompatibilityReason::BudgetExceeded { limit: 0 }
-            )
+            checker.equivalent(&inline(TypeKind::Boolean), &inline(TypeKind::Boolean)),
+            Compatibility::Unknown(CompatibilityReason::BudgetExceeded { limit: 0 })
         ));
     }
 }

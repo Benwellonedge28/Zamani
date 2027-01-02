@@ -1249,7 +1249,7 @@ fn peak_accounting_never_decreases_when_live_allocations_are_released() {
 // =============================================================================
 
 #[test]
-fn_allocation_can_move_between_threads_without_losing_accounting() {
+fn allocation_can_move_between_threads_without_losing_accounting() {
     let allocator = production_allocator();
 
     let allocation = allocator

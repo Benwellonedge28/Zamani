@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -41,7 +40,7 @@
 //!   statistics, provider, and error contracts.
 //! - Documentation of the semantic traversal boundary.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! - AST node definitions or child relationships.
 //! - A second AST visitor protocol.
@@ -117,17 +116,11 @@
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::traversal::walk::{
-    walk as canonical_walk,
-    walk_with_config as canonical_walk_with_config,
+    walk as canonical_walk, walk_with_config as canonical_walk_with_config,
     walk_with_config_and_cancellation as canonical_walk_with_config_and_cancellation,
-    AstWalkProvider,
-    Cancellation,
-    NeverCancelled,
-    WalkConfig,
-    WalkError,
-    WalkStatistics,
+    AstWalkProvider, Cancellation, WalkConfig, WalkError, WalkStatistics,
 };
-use crate::frontend::ast::visitors::visitor::AstVisitor;
+use crate::frontend::ast::node::visitors::visitor::AstVisitor;
 
 // =============================================================================
 // Public semantic traversal contract
@@ -151,10 +144,8 @@ pub use crate::frontend::ast::node::traversal::walk::AstWalkProvider as Semantic
 /// These are aliases to the AST traversal contract, not independently
 /// implemented semantic policies.
 pub use crate::frontend::ast::node::traversal::walk::{
-    Cancellation as SemanticCancellation,
-    NeverCancelled as NeverSemanticCancellation,
-    WalkConfig as SemanticWalkConfig,
-    WalkError as SemanticWalkError,
+    Cancellation as SemanticCancellation, NeverCancelled as NeverSemanticCancellation,
+    WalkConfig as SemanticWalkConfig, WalkError as SemanticWalkError,
     WalkStatistics as SemanticWalkStatistics,
 };
 
@@ -234,6 +225,10 @@ where
 /// Operational limits do not redefine the language's semantic validity. If a
 /// configured budget is exceeded, traversal returns an error instead of
 /// reporting an incomplete walk as a complete analysis.
+///
+/// # Errors
+///
+/// Returns an error when the provider or visitor fails, the walk is cancelled, or a configured limit is reached.
 pub fn walk_with_config<P, V>(
     provider: &P,
     root: NodeId,
@@ -268,6 +263,10 @@ where
 /// A caller that needs to distinguish a complete semantic result from an
 /// incomplete result must retain the `Result` outcome and must not publish
 /// a certified-valid result after cancellation.
+///
+/// # Errors
+///
+/// Returns an error when the provider or visitor fails, the walk is cancelled, or a configured limit is reached.
 pub fn walk_with_config_and_cancellation<P, V, C>(
     provider: &P,
     root: NodeId,
@@ -280,13 +279,7 @@ where
     V: AstVisitor,
     C: Cancellation,
 {
-    canonical_walk_with_config_and_cancellation(
-        provider,
-        root,
-        visitor,
-        config,
-        cancellation,
-    )
+    canonical_walk_with_config_and_cancellation(provider, root, visitor, config, cancellation)
 }
 
 // =============================================================================
@@ -305,6 +298,10 @@ where
 /// "Unrestricted" describes this module's operational policy only. It does
 /// not imply infinite memory, infinite time, unlimited integer representation,
 /// or guaranteed completion for an infinite graph.
+///
+/// # Errors
+///
+/// Returns an error when the provider or visitor fails, the walk is cancelled, or a configured limit is reached.
 pub fn walk_unrestricted<P, V>(
     provider: &P,
     root: NodeId,
@@ -314,12 +311,7 @@ where
     P: AstWalkProvider,
     V: AstVisitor,
 {
-    canonical_walk_with_config(
-        provider,
-        root,
-        visitor,
-        WalkConfig::unrestricted(),
-    )
+    canonical_walk_with_config(provider, root, visitor, WalkConfig::unrestricted())
 }
 
 // =============================================================================
@@ -360,15 +352,29 @@ mod tests {
         assert!(config.reject_revisits);
     }
 
+    /// A provider with no nodes, standing in for any AST store.
+    struct ProviderPlaceholder;
+
+    impl crate::frontend::ast::node::traversal::children::AstChildrenProvider for ProviderPlaceholder {
+        type Error = core::convert::Infallible;
+        type Children<'a> = core::iter::Empty<NodeId>;
+
+        fn children(&self, _node_id: NodeId) -> Result<Self::Children<'_>, Self::Error> {
+            Ok(core::iter::empty())
+        }
+    }
+
+    impl SemanticNodeProvider for ProviderPlaceholder {
+        fn node(&self, _id: NodeId) -> Option<&crate::frontend::ast::node::node::Node> {
+            None
+        }
+    }
+
     #[test]
     fn semantic_surface_uses_canonical_contracts() {
         // Keep these generic function references type-checked without
         // requiring a particular AST storage implementation in this module.
-        let _provider_contract = assert_semantic_provider::<
-            crate::frontend::semantic::traversal::tests::ProviderPlaceholder
-        >;
-        let _visitor_contract = assert_semantic_visitor::<
-            crate::frontend::semantic::traversal::tests::VisitorPlaceholder
-        >;
+        assert_semantic_provider::<ProviderPlaceholder>();
+        assert_semantic_visitor::<crate::frontend::ast::node::visitors::visitor::NoopVisitor>();
     }
 }

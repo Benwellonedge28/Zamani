@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -113,25 +112,14 @@ use std::error::Error;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::ai::config::{
-    AiConfig,
-    AiConfigError,
-    AiExtensionPolicy,
-};
+use crate::ai::config::{AiConfig, AiConfigError, AiExtensionPolicy};
 
 use crate::ai::registry::AiOperationRegistry;
 
 use crate::ai::version::{
-    AiApiVersion,
-    AiArtifactFormatVersion,
-    AiModelSchemaVersion,
-    AiOperationSetVersion,
-    AiSemanticVersion,
-    INITIAL_AI_API_VERSION,
-    INITIAL_AI_ARTIFACT_FORMAT_VERSION,
-    INITIAL_AI_MODEL_SCHEMA_VERSION,
-    INITIAL_AI_OPERATION_SET_VERSION,
-    INITIAL_AI_SEMANTIC_VERSION,
+    AiApiVersion, AiArtifactFormatVersion, AiModelSchemaVersion, AiOperationSetVersion,
+    AiSemanticVersion, INITIAL_AI_API_VERSION, INITIAL_AI_ARTIFACT_FORMAT_VERSION,
+    INITIAL_AI_MODEL_SCHEMA_VERSION, INITIAL_AI_OPERATION_SET_VERSION, INITIAL_AI_SEMANTIC_VERSION,
 };
 
 use crate::frontend::semantic::domains::ai::AiSemanticContext;
@@ -219,16 +207,10 @@ pub enum AiContextError {
 }
 
 impl fmt::Display for AiContextError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration(error) => {
-                write!(
-                    formatter,
-                    "invalid AI context configuration: {error}"
-                )
+                write!(formatter, "invalid AI context configuration: {error}")
             }
         }
     }
@@ -271,8 +253,7 @@ pub struct AiContext<'services> {
 
     versions: AiVersionSet,
 
-    semantic_services:
-        Option<&'services dyn AiSemanticContext>,
+    semantic_services: Option<&'services dyn AiSemanticContext>,
 }
 
 impl<'services> AiContext<'services> {
@@ -296,12 +277,8 @@ impl<'services> AiContext<'services> {
     /// # Errors
     ///
     /// Returns an error if the configuration is invalid.
-    pub fn with_config(
-        config: AiConfig,
-    ) -> Result<Self, AiContextError> {
-        AiContextBuilder::new()
-            .config(config)
-            .build()
+    pub fn with_config(config: AiConfig) -> Result<Self, AiContextError> {
+        AiContextBuilder::new().config(config).build()
     }
 
     /// Return the immutable AI configuration.
@@ -330,9 +307,7 @@ impl<'services> AiContext<'services> {
     /// Registry modifications require constructing a new context
     /// with a newly prepared registry.
     #[must_use]
-    pub fn shared_registry(
-        &self,
-    ) -> Arc<AiOperationRegistry> {
+    pub fn shared_registry(&self) -> Arc<AiOperationRegistry> {
         Arc::clone(&self.registry)
     }
 
@@ -348,9 +323,7 @@ impl<'services> AiContext<'services> {
     ///
     /// They remain under the authority of the frontend semantic subsystem.
     #[must_use]
-    pub fn semantic_services(
-        &self,
-    ) -> Option<&'services dyn AiSemanticContext> {
+    pub fn semantic_services(&self) -> Option<&'services dyn AiSemanticContext> {
         self.semantic_services
     }
 
@@ -449,8 +422,7 @@ pub struct AiContextBuilder<'services> {
 
     versions: AiVersionSet,
 
-    semantic_services:
-        Option<&'services dyn AiSemanticContext>,
+    semantic_services: Option<&'services dyn AiSemanticContext>,
 }
 
 impl<'services> AiContextBuilder<'services> {
@@ -471,10 +443,7 @@ impl<'services> AiContextBuilder<'services> {
     ///
     /// The configuration is validated during `build`.
     #[must_use]
-    pub fn config(
-        mut self,
-        config: AiConfig,
-    ) -> Self {
+    pub fn config(mut self, config: AiConfig) -> Self {
         self.config = config;
         self
     }
@@ -486,20 +455,14 @@ impl<'services> AiContextBuilder<'services> {
     ///
     /// No additional operation is registered automatically.
     #[must_use]
-    pub fn registry(
-        mut self,
-        registry: AiOperationRegistry,
-    ) -> Self {
+    pub fn registry(mut self, registry: AiOperationRegistry) -> Self {
         self.registry = registry;
         self
     }
 
     /// Supply an explicit AI version set.
     #[must_use]
-    pub fn versions(
-        mut self,
-        versions: AiVersionSet,
-    ) -> Self {
+    pub fn versions(mut self, versions: AiVersionSet) -> Self {
         self.versions = versions;
         self
     }
@@ -511,10 +474,7 @@ impl<'services> AiContextBuilder<'services> {
     ///
     /// This does not replace the frontend semantic analyzer.
     #[must_use]
-    pub fn semantic_services(
-        mut self,
-        services: &'services dyn AiSemanticContext,
-    ) -> Self {
+    pub fn semantic_services(mut self, services: &'services dyn AiSemanticContext) -> Self {
         self.semantic_services = Some(services);
         self
     }
@@ -527,9 +487,7 @@ impl<'services> AiContextBuilder<'services> {
     /// # Errors
     ///
     /// Returns an error when configuration validation fails.
-    pub fn build(
-        self,
-    ) -> Result<AiContext<'services>, AiContextError> {
+    pub fn build(self) -> Result<AiContext<'services>, AiContextError> {
         self.config.validate()?;
 
         Ok(AiContext {
@@ -558,10 +516,7 @@ impl Default for AiContextBuilder<'_> {
 mod tests {
     use super::*;
 
-    use crate::ai::config::{
-        AiOperationalBudgets,
-        AiValidationPolicy,
-    };
+    use crate::ai::config::{AiOperationalBudgets, AiValidationPolicy};
 
     // ------------------------------------------------------------------------
     // Semantic service test implementation
@@ -615,33 +570,25 @@ mod tests {
 
     #[test]
     fn default_context_is_constructible() {
-        let context = AiContext::new()
-            .expect("default configuration must be valid");
+        let context = AiContext::new().expect("default configuration must be valid");
 
         assert!(context.registry().is_empty());
     }
 
     #[test]
     fn explicit_configuration_is_preserved() {
-        let config = AiConfig::default()
-            .with_validation(AiValidationPolicy::strict());
+        let config = AiConfig::default().with_validation(AiValidationPolicy::strict());
 
-        let context = AiContext::with_config(config.clone())
-            .expect("valid configuration");
+        let context = AiContext::with_config(config.clone()).expect("valid configuration");
 
         assert_eq!(context.config(), &config);
     }
 
     #[test]
     fn default_builder_has_initial_versions() {
-        let context = AiContextBuilder::new()
-            .build()
-            .expect("valid context");
+        let context = AiContextBuilder::new().build().expect("valid context");
 
-        assert_eq!(
-            context.versions(),
-            AiVersionSet::initial()
-        );
+        assert_eq!(context.versions(), AiVersionSet::initial());
     }
 
     #[test]
@@ -668,11 +615,8 @@ mod tests {
 
     #[test]
     fn invalid_configuration_is_rejected() {
-        let config = AiConfig::default()
-            .with_extensions(
-                AiExtensionPolicy::explicit()
-                    .with_extension(" "),
-            );
+        let config =
+            AiConfig::default().with_extensions(AiExtensionPolicy::explicit().with_extension(" "));
 
         let result = AiContext::with_config(config);
 
@@ -686,11 +630,9 @@ mod tests {
     fn operational_budgets_are_not_changed() {
         let budgets = AiOperationalBudgets::unlimited();
 
-        let config = AiConfig::default()
-            .with_budgets(budgets);
+        let config = AiConfig::default().with_budgets(budgets);
 
-        let context = AiContext::with_config(config)
-            .expect("valid configuration");
+        let context = AiContext::with_config(config).expect("valid configuration");
 
         assert!(context.has_no_explicit_budgets());
     }
@@ -698,30 +640,23 @@ mod tests {
     #[test]
     fn context_preserves_explicit_budget_configuration() {
         let budgets = AiOperationalBudgets::default()
-            .with_operation_time(
-                Some(std::time::Duration::from_secs(60))
-            );
+            .with_operation_time(Some(std::time::Duration::from_secs(60)));
 
-        let context = AiContext::with_config(
-            AiConfig::default().with_budgets(budgets)
-        )
-        .expect("valid configuration");
+        let context = AiContext::with_config(AiConfig::default().with_budgets(budgets))
+            .expect("valid configuration");
 
         assert!(!context.has_no_explicit_budgets());
     }
 
     #[test]
     fn provenance_policy_is_exposed_without_claiming_collection() {
-        let config = AiConfig::default()
-            .with_reproducibility(
-                crate::ai::config::AiReproducibilityPolicy {
-                    require_provenance: true,
-                    ..Default::default()
-                }
-            );
+        let config =
+            AiConfig::default().with_reproducibility(crate::ai::config::AiReproducibilityPolicy {
+                require_provenance: true,
+                ..Default::default()
+            });
 
-        let context = AiContext::with_config(config)
-            .expect("valid configuration");
+        let context = AiContext::with_config(config).expect("valid configuration");
 
         assert!(context.provenance_required());
     }
@@ -732,8 +667,7 @@ mod tests {
 
     #[test]
     fn context_starts_with_an_empty_registry() {
-        let context = AiContext::new()
-            .expect("valid context");
+        let context = AiContext::new().expect("valid context");
 
         assert_eq!(context.registered_operation_count(), 0);
         assert!(context.has_no_registered_operations());
@@ -753,8 +687,7 @@ mod tests {
 
     #[test]
     fn cloned_contexts_share_immutable_dependencies() {
-        let context = AiContext::new()
-            .expect("valid context");
+        let context = AiContext::new().expect("valid context");
 
         let clone = context.clone();
 
@@ -771,15 +704,11 @@ mod tests {
 
     #[test]
     fn builder_from_context_preserves_configuration() {
-        let config = AiConfig::default()
-            .with_validation(AiValidationPolicy::strict());
+        let config = AiConfig::default().with_validation(AiValidationPolicy::strict());
 
-        let context = AiContext::with_config(config.clone())
-            .expect("valid context");
+        let context = AiContext::with_config(config.clone()).expect("valid context");
 
-        let rebuilt = context.to_builder()
-            .build()
-            .expect("valid rebuilt context");
+        let rebuilt = context.to_builder().build().expect("valid rebuilt context");
 
         assert_eq!(rebuilt.config(), &config);
         assert_eq!(rebuilt.versions(), context.versions());
@@ -791,8 +720,7 @@ mod tests {
 
     #[test]
     fn semantic_services_are_optional() {
-        let context = AiContext::new()
-            .expect("valid context");
+        let context = AiContext::new().expect("valid context");
 
         assert!(context.semantic_services().is_none());
     }
@@ -815,14 +743,10 @@ mod tests {
 
     #[test]
     fn context_does_not_require_hardware_information() {
-        let context = AiContext::new()
-            .expect("valid context");
+        let context = AiContext::new().expect("valid context");
 
         assert!(context.registry().is_empty());
-        assert_eq!(
-            context.versions(),
-            AiVersionSet::initial()
-        );
+        assert_eq!(context.versions(), AiVersionSet::initial());
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -123,29 +122,20 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::hdl::hdlir::config::{BudgetKind, HdlirConfig};
 use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
 use crate::hdl::hdlir::ids::{
-    HdlirBlockId, HdlirClockDomainId, HdlirInstanceId, HdlirMemoryId,
-    HdlirModuleId, HdlirNetId, HdlirOperationId, HdlirPortId,
-    HdlirProcessId, HdlirRegionId, HdlirSignalId, HdlirTypeId,
+    HdlirBlockId, HdlirClockDomainId, HdlirInstanceId, HdlirMemoryId, HdlirModuleId, HdlirNetId,
+    HdlirOperationId, HdlirPortId, HdlirProcessId, HdlirRegionId, HdlirSignalId, HdlirTypeId,
     HdlirValueId,
 };
 use crate::hdl::hdlir::ir::blocks::HdlirBlock;
 use crate::hdl::hdlir::ir::clocks::HdlirClockDomain;
-use crate::hdl::hdlir::ir::connectivity::{
-    HdlirConnection, HdlirEndpoint,
-};
-use crate::hdl::hdlir::ir::memories::{
-    HdlirMemory, HdlirMemoryEndpoint,
-};
+use crate::hdl::hdlir::ir::connectivity::{HdlirConnection, HdlirEndpoint};
+use crate::hdl::hdlir::ir::memories::{HdlirMemory, HdlirMemoryEndpoint};
 use crate::hdl::hdlir::ir::module::HdlirModule;
-use crate::hdl::hdlir::ir::operations::{
-    HdlirOperation, OperationAttributeValue,
-};
+use crate::hdl::hdlir::ir::operations::{HdlirOperation, OperationAttributeValue};
 use crate::hdl::hdlir::ir::ports::HdlirPort;
 use crate::hdl::hdlir::ir::processes::HdlirProcess;
 use crate::hdl::hdlir::ir::regions::HdlirRegion;
-use crate::hdl::hdlir::ir::values::{
-    ValueDefinition, ValueTable,
-};
+use crate::hdl::hdlir::ir::values::{ValueDefinition, ValueTable};
 
 /// An entity participating in HDLIR dependency analysis.
 ///
@@ -326,6 +316,7 @@ impl DependencyEdge {
 ///
 /// Use empty slices for genuinely empty categories. The value table is
 /// borrowed separately because it is the canonical graph-level value table.
+#[derive(Clone, Copy)]
 pub struct DependencyAnalysisInput<'a> {
     /// Logical modules included in the analysis.
     pub modules: &'a [HdlirModule],
@@ -421,10 +412,7 @@ impl DependencyAnalysis {
     /// - Duplicate IDs are found within a supplied entity category.
     /// - Checked work accounting overflows.
     /// - A configured entity or work budget is exhausted.
-    pub fn build(
-        input: DependencyAnalysisInput<'_>,
-        config: &HdlirConfig,
-    ) -> HdlirResult<Self> {
+    pub fn build(input: DependencyAnalysisInput<'_>, config: &HdlirConfig) -> HdlirResult<Self> {
         let mut builder = DependencyBuilder::new(config);
 
         builder.add_modules(input.modules)?;
@@ -442,9 +430,8 @@ impl DependencyAnalysis {
     }
 
     /// Return all observed nodes in deterministic identity order.
-    pub fn nodes(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &DependencyNode> {
+    #[must_use]
+    pub fn nodes(&self) -> impl ExactSizeIterator<Item = &DependencyNode> {
         self.nodes.iter()
     }
 
@@ -452,6 +439,7 @@ impl DependencyAnalysis {
     ///
     /// Operand positions and edge kinds are part of edge ordering, so
     /// distinct uses of the same value are not collapsed.
+    #[must_use]
     pub fn edges(&self) -> &[DependencyEdge] {
         &self.edges
     }
@@ -460,26 +448,16 @@ impl DependencyAnalysis {
     ///
     /// An entity with no prerequisites returns an empty slice.
     #[must_use]
-    pub fn prerequisites_of(
-        &self,
-        node: DependencyNode,
-    ) -> &[DependencyEdge] {
-        self.prerequisites
-            .get(&node)
-            .map_or(&[], Vec::as_slice)
+    pub fn prerequisites_of(&self, node: DependencyNode) -> &[DependencyEdge] {
+        self.prerequisites.get(&node).map_or(&[], Vec::as_slice)
     }
 
     /// Return the direct dependents of an entity.
     ///
     /// An entity with no dependents returns an empty slice.
     #[must_use]
-    pub fn dependents_of(
-        &self,
-        node: DependencyNode,
-    ) -> &[DependencyEdge] {
-        self.dependents
-            .get(&node)
-            .map_or(&[], Vec::as_slice)
+    pub fn dependents_of(&self, node: DependencyNode) -> &[DependencyEdge] {
+        self.dependents.get(&node).map_or(&[], Vec::as_slice)
     }
 
     /// Return whether the analysis contains the specified node.
@@ -496,7 +474,7 @@ impl DependencyAnalysis {
 
     /// Return the number of direct edges.
     #[must_use]
-    pub fn edge_count(&self) -> usize {
+    pub const fn edge_count(&self) -> usize {
         self.edges.len()
     }
 
@@ -545,7 +523,7 @@ impl<'a> DependencyBuilder<'a> {
             .stats
             .work_units
             .checked_add(amount)
-            .ok_or(HdlirError::ArithmeticOverflow {
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency analysis work accounting",
                 context: Some("cumulative work units".to_owned()),
             })?;
@@ -570,7 +548,7 @@ impl<'a> DependencyBuilder<'a> {
             .stats
             .entities_observed
             .checked_add(1)
-            .ok_or(HdlirError::ArithmeticOverflow {
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency entity accounting",
                 context: Some("entity count".to_owned()),
             })?;
@@ -619,7 +597,7 @@ impl<'a> DependencyBuilder<'a> {
             .stats
             .edges_observed
             .checked_add(1)
-            .ok_or(HdlirError::ArithmeticOverflow {
+            .ok_or_else(|| HdlirError::ArithmeticOverflow {
                 operation: "HDLIR dependency edge accounting",
                 context: Some("edge count".to_owned()),
             })?;
@@ -627,10 +605,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_modules(
-        &mut self,
-        modules: &[HdlirModule],
-    ) -> HdlirResult<()> {
+    fn add_modules(&mut self, modules: &[HdlirModule]) -> HdlirResult<()> {
         for module in modules {
             self.charge_entity()?;
 
@@ -672,9 +647,7 @@ impl<'a> DependencyBuilder<'a> {
                 )?;
             }
 
-            for (position, region) in
-                module.body_regions().iter().enumerate()
-            {
+            for (position, region) in module.body_regions().iter().enumerate() {
                 self.add_edge(
                     node,
                     DependencyNode::Region(*region),
@@ -715,10 +688,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_operations(
-        &mut self,
-        operations: &[HdlirOperation],
-    ) -> HdlirResult<()> {
+    fn add_operations(&mut self, operations: &[HdlirOperation]) -> HdlirResult<()> {
         for operation in operations {
             self.charge_entity()?;
             operation.validate_structure()?;
@@ -734,9 +704,7 @@ impl<'a> DependencyBuilder<'a> {
             let node = DependencyNode::Operation(operation.id());
             self.add_node(node)?;
 
-            for (position, operand) in
-                operation.operands().iter().enumerate()
-            {
+            for (position, operand) in operation.operands().iter().enumerate() {
                 self.add_edge(
                     node,
                     DependencyNode::Value(*operand),
@@ -745,9 +713,7 @@ impl<'a> DependencyBuilder<'a> {
                 )?;
             }
 
-            for (position, result) in
-                operation.results().iter().enumerate()
-            {
+            for (position, result) in operation.results().iter().enumerate() {
                 self.add_edge(
                     DependencyNode::Value(result.id()),
                     node,
@@ -762,9 +728,7 @@ impl<'a> DependencyBuilder<'a> {
                 )?;
             }
 
-            for (position, region) in
-                operation.regions().iter().enumerate()
-            {
+            for (position, region) in operation.regions().iter().enumerate() {
                 self.add_edge(
                     node,
                     DependencyNode::Region(*region),
@@ -845,14 +809,9 @@ impl<'a> DependencyBuilder<'a> {
                         None,
                     )?;
                 }
-                ValueDefinition::External { .. }
-                | ValueDefinition::Extension { .. } => {
+                ValueDefinition::External { .. } | ValueDefinition::Extension { .. } => {
                     // External and extension-defined origins remain opaque.
                     // Their meaning must be supplied by their owning contract.
-                }
-                _ => {
-                    // ValueDefinition is non-exhaustive. Future variants
-                    // must not be silently assigned guessed semantics.
                 }
             }
         }
@@ -860,10 +819,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_regions(
-        &mut self,
-        regions: &[HdlirRegion],
-    ) -> HdlirResult<()> {
+    fn add_regions(&mut self, regions: &[HdlirRegion]) -> HdlirResult<()> {
         for region in regions {
             self.charge_entity()?;
             region.validate_structure()?;
@@ -879,9 +835,7 @@ impl<'a> DependencyBuilder<'a> {
             let node = DependencyNode::Region(region.id());
             self.add_node(node)?;
 
-            for (position, block) in
-                region.blocks().iter().enumerate()
-            {
+            for (position, block) in region.blocks().iter().enumerate() {
                 self.add_edge(
                     node,
                     DependencyNode::Block(*block),
@@ -894,10 +848,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_blocks(
-        &mut self,
-        blocks: &[HdlirBlock],
-    ) -> HdlirResult<()> {
+    fn add_blocks(&mut self, blocks: &[HdlirBlock]) -> HdlirResult<()> {
         for block in blocks {
             self.charge_entity()?;
             block.validate_structure()?;
@@ -913,9 +864,7 @@ impl<'a> DependencyBuilder<'a> {
             let node = DependencyNode::Block(block.id());
             self.add_node(node)?;
 
-            for (position, operation) in
-                block.operations().iter().enumerate()
-            {
+            for (position, operation) in block.operations().iter().enumerate() {
                 self.add_edge(
                     node,
                     DependencyNode::Operation(*operation),
@@ -924,9 +873,7 @@ impl<'a> DependencyBuilder<'a> {
                 )?;
             }
 
-            for (position, argument) in
-                block.arguments().iter().enumerate()
-            {
+            for (position, argument) in block.arguments().iter().enumerate() {
                 self.add_edge(
                     DependencyNode::Value(argument.id()),
                     node,
@@ -945,10 +892,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_connections(
-        &mut self,
-        connections: &[HdlirConnection],
-    ) -> HdlirResult<()> {
+    fn add_connections(&mut self, connections: &[HdlirConnection]) -> HdlirResult<()> {
         for connection in connections {
             self.charge_entity()?;
             connection.validate_structure()?;
@@ -982,10 +926,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_memories(
-        &mut self,
-        memories: &[HdlirMemory],
-    ) -> HdlirResult<()> {
+    fn add_memories(&mut self, memories: &[HdlirMemory]) -> HdlirResult<()> {
         for memory in memories {
             self.charge_entity()?;
             memory.validate_structure()?;
@@ -1008,12 +949,8 @@ impl<'a> DependencyBuilder<'a> {
                 None,
             )?;
 
-            for (binding_position, binding) in
-                memory.port_bindings().iter().enumerate()
-            {
-                for (endpoint_position, endpoint) in
-                    binding.bindings().values().enumerate()
-                {
+            for (binding_position, binding) in memory.port_bindings().iter().enumerate() {
+                for (endpoint_position, endpoint) in binding.bindings().values().enumerate() {
                     self.add_edge(
                         node,
                         memory_endpoint_node(*endpoint),
@@ -1035,10 +972,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_processes(
-        &mut self,
-        processes: &[HdlirProcess],
-    ) -> HdlirResult<()> {
+    fn add_processes(&mut self, processes: &[HdlirProcess]) -> HdlirResult<()> {
         for process in processes {
             self.charge_entity()?;
             process.validate_structure()?;
@@ -1074,10 +1008,7 @@ impl<'a> DependencyBuilder<'a> {
         Ok(())
     }
 
-    fn add_clock_domains(
-        &mut self,
-        clock_domains: &[HdlirClockDomain],
-    ) -> HdlirResult<()> {
+    fn add_clock_domains(&mut self, clock_domains: &[HdlirClockDomain]) -> HdlirResult<()> {
         for domain in clock_domains {
             self.charge_entity()?;
             domain.validate_structure()?;
@@ -1114,12 +1045,7 @@ impl<'a> DependencyBuilder<'a> {
     ) -> HdlirResult<()> {
         match attribute {
             OperationAttributeValue::Value(value) => {
-                self.add_edge(
-                    owner,
-                    DependencyNode::Value(*value),
-                    kind,
-                    None,
-                )?;
+                self.add_edge(owner, DependencyNode::Value(*value), kind, None)?;
             }
             OperationAttributeValue::Array(values) => {
                 for value in values {
@@ -1142,10 +1068,6 @@ impl<'a> DependencyBuilder<'a> {
             | OperationAttributeValue::ExtensionPayload { .. } => {
                 // Type references and opaque payloads are not interpreted
                 // as value dependencies. Their schemas own their semantics.
-            }
-            _ => {
-                // Keep future extension variants uninterpreted unless their
-                // contracts explicitly define dependency extraction.
             }
         }
 
@@ -1173,7 +1095,7 @@ impl<'a> DependencyBuilder<'a> {
     }
 }
 
-fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
+const fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
     match endpoint {
         HdlirEndpoint::Signal(id) => DependencyNode::Signal(id),
         HdlirEndpoint::Value(id) => DependencyNode::Value(id),
@@ -1188,15 +1110,11 @@ fn endpoint_node(endpoint: HdlirEndpoint) -> DependencyNode {
     }
 }
 
-fn memory_endpoint_node(
-    endpoint: HdlirMemoryEndpoint,
-) -> DependencyNode {
+const fn memory_endpoint_node(endpoint: HdlirMemoryEndpoint) -> DependencyNode {
     match endpoint {
         HdlirMemoryEndpoint::Signal(id) => DependencyNode::Signal(id),
         HdlirMemoryEndpoint::Value(id) => DependencyNode::Value(id),
-        HdlirMemoryEndpoint::ClockDomain(id) => {
-            DependencyNode::ClockDomain(id)
-        }
+        HdlirMemoryEndpoint::ClockDomain(id) => DependencyNode::ClockDomain(id),
     }
 }
 
@@ -1220,9 +1138,7 @@ mod tests {
             clock_domains: &[],
         };
 
-        let first =
-            DependencyAnalysis::build(input, &HdlirConfig::default())
-                .unwrap();
+        let first = DependencyAnalysis::build(input, &HdlirConfig::default()).unwrap();
 
         assert_eq!(first.node_count(), 0);
         assert_eq!(first.edge_count(), 0);
@@ -1232,21 +1148,15 @@ mod tests {
     #[test]
     fn edge_direction_is_dependent_to_prerequisite() {
         let edge = DependencyEdge {
-            dependent: DependencyNode::Operation(
-                HdlirOperationId::new(1).unwrap(),
-            ),
-            prerequisite: DependencyNode::Value(
-                HdlirValueId::new(2).unwrap(),
-            ),
+            dependent: DependencyNode::Operation(HdlirOperationId::new(1).unwrap()),
+            prerequisite: DependencyNode::Value(HdlirValueId::new(2).unwrap()),
             kind: DependencyKind::OperationOperand,
             position: Some(0),
         };
 
         assert_eq!(
             edge.dependent(),
-            DependencyNode::Operation(
-                HdlirOperationId::new(1).unwrap()
-            )
+            DependencyNode::Operation(HdlirOperationId::new(1).unwrap())
         );
         assert_eq!(
             edge.prerequisite(),
@@ -1257,12 +1167,8 @@ mod tests {
 
     #[test]
     fn typed_ids_remain_distinct_dependency_nodes() {
-        let value = DependencyNode::Value(
-            HdlirValueId::new(7).unwrap(),
-        );
-        let operation = DependencyNode::Operation(
-            HdlirOperationId::new(7).unwrap(),
-        );
+        let value = DependencyNode::Value(HdlirValueId::new(7).unwrap());
+        let operation = DependencyNode::Operation(HdlirOperationId::new(7).unwrap());
 
         assert_ne!(value, operation);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -152,10 +151,7 @@ pub struct EffectDependency {
 impl EffectDependency {
     /// Creates a dependency on another semantic node.
     #[must_use]
-    pub const fn new(
-        target: NodeId,
-        propagation: EffectPropagation,
-    ) -> Self {
+    pub const fn new(target: NodeId, propagation: EffectPropagation) -> Self {
         Self {
             target,
             propagation,
@@ -193,16 +189,10 @@ impl EffectInferenceNode {
     /// # Errors
     ///
     /// Returns an error if the supplied effect row is structurally invalid.
-    pub fn new(
-        id: NodeId,
-        local_effects: EffectRow,
-    ) -> Result<Self, EffectInferenceError> {
+    pub fn new(id: NodeId, local_effects: EffectRow) -> Result<Self, EffectInferenceError> {
         local_effects
             .validate()
-            .map_err(|source| EffectInferenceError::InvalidEffectRow {
-                node: id,
-                source,
-            })?;
+            .map_err(|source| EffectInferenceError::InvalidEffectRow { node: id, source })?;
 
         Ok(Self {
             id,
@@ -219,14 +209,13 @@ impl EffectInferenceNode {
 
     /// Returns the local effect row.
     #[must_use]
-    pub fn local_effects(&self) -> &EffectRow {
+    pub const fn local_effects(&self) -> &EffectRow {
         &self.local_effects
     }
 
     /// Returns the dependencies in deterministic order.
-    pub fn dependencies(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &EffectDependency> {
+    #[must_use]
+    pub fn dependencies(&self) -> impl ExactSizeIterator<Item = &EffectDependency> {
         self.dependencies.iter()
     }
 }
@@ -266,9 +255,8 @@ impl EffectInferenceGraph {
     }
 
     /// Iterates over registered nodes in stable identity order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&NodeId, &EffectInferenceNode)> {
+    #[must_use]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&NodeId, &EffectInferenceNode)> {
         self.nodes.iter()
     }
 
@@ -317,15 +305,11 @@ impl EffectInferenceGraph {
         let node = self
             .nodes
             .get_mut(&source)
-            .ok_or(EffectInferenceError::MissingSourceNode {
-                source,
-                target,
-            })?;
+            .ok_or(EffectInferenceError::MissingSourceNode { source, target })?;
 
-        Ok(node.dependencies.insert(EffectDependency::new(
-            target,
-            propagation,
-        )))
+        Ok(node
+            .dependencies
+            .insert(EffectDependency::new(target, propagation)))
     }
 
     /// Adds local effects to an existing node.
@@ -346,10 +330,7 @@ impl EffectInferenceGraph {
     ) -> Result<bool, EffectInferenceError> {
         effects
             .validate()
-            .map_err(|source| EffectInferenceError::InvalidEffectRow {
-                node: id,
-                source,
-            })?;
+            .map_err(|source| EffectInferenceError::InvalidEffectRow { node: id, source })?;
 
         let node = self
             .nodes
@@ -373,12 +354,9 @@ impl EffectInferenceGraph {
     /// Returns the first structural error in deterministic traversal order.
     pub fn validate(&self) -> Result<(), EffectInferenceError> {
         for (id, node) in &self.nodes {
-            node.local_effects.validate().map_err(|source| {
-                EffectInferenceError::InvalidEffectRow {
-                    node: *id,
-                    source,
-                }
-            })?;
+            node.local_effects
+                .validate()
+                .map_err(|source| EffectInferenceError::InvalidEffectRow { node: *id, source })?;
 
             for dependency in &node.dependencies {
                 if !self.nodes.contains_key(&dependency.target) {
@@ -423,9 +401,8 @@ impl EffectInferenceResult {
     }
 
     /// Iterates over inferred rows in stable node-identity order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&NodeId, &EffectRow)> {
+    #[must_use]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&NodeId, &EffectRow)> {
         self.effects.iter()
     }
 
@@ -571,12 +548,13 @@ pub fn infer_effects(
     while let Some(changed_target) = worklist.pop_front() {
         queued.remove(&changed_target);
 
-        let target_effects = inferred
-            .get(&changed_target)
-            .cloned()
-            .ok_or(EffectInferenceError::MissingNode {
-                node: changed_target,
-            })?;
+        let target_effects =
+            inferred
+                .get(&changed_target)
+                .cloned()
+                .ok_or(EffectInferenceError::MissingNode {
+                    node: changed_target,
+                })?;
 
         let dependents = match reverse.get(&changed_target) {
             Some(nodes) => nodes.iter().copied().collect::<Vec<_>>(),
@@ -614,18 +592,12 @@ mod tests {
     }
 
     fn effect(namespace: &str, name: &str) -> EffectRow {
-        let kind = EffectKind::new(namespace, name)
-            .expect("test effect identity must be valid");
+        let kind = EffectKind::new(namespace, name).expect("test effect identity must be valid");
 
-        EffectRow::closed([EffectInstance::simple(kind)])
-            .expect("test effect row must be valid")
+        EffectRow::closed([EffectInstance::simple(kind)]).expect("test effect row must be valid")
     }
 
-    fn add_node(
-        graph: &mut EffectInferenceGraph,
-        id: u64,
-        row: EffectRow,
-    ) {
+    fn add_node(graph: &mut EffectInferenceGraph, id: u64, row: EffectRow) {
         graph
             .add_node(node_id(id), row)
             .expect("test graph node must be valid");
@@ -657,19 +629,12 @@ mod tests {
         add_node(&mut graph, 2, effect("example", "write"));
 
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         let result = infer_effects(&graph).expect("graph is valid");
 
-        assert_eq!(
-            result.get(node_id(1)),
-            Some(&effect("example", "write"))
-        );
+        assert_eq!(result.get(node_id(1)), Some(&effect("example", "write")));
     }
 
     #[test]
@@ -681,19 +646,11 @@ mod tests {
         add_node(&mut graph, 3, effect("example", "read"));
 
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(3),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(3), EffectPropagation::Propagates)
             .expect("source node exists");
 
         let result = infer_effects(&graph).expect("graph is valid");
@@ -712,27 +669,15 @@ mod tests {
 
         // 1 calls 2, 2 calls 3, and 3 calls 1.
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         graph
-            .add_dependency(
-                node_id(2),
-                node_id(3),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(2), node_id(3), EffectPropagation::Propagates)
             .expect("source node exists");
 
         graph
-            .add_dependency(
-                node_id(3),
-                node_id(1),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(3), node_id(1), EffectPropagation::Propagates)
             .expect("source node exists");
 
         let result = infer_effects(&graph).expect("recursive graph is valid");
@@ -754,23 +699,13 @@ mod tests {
         add_node(&mut graph, 2, effect("example", "io"));
 
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Latent,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Latent)
             .expect("source node exists");
 
         let result = infer_effects(&graph).expect("graph is valid");
 
-        assert_eq!(
-            result.get(node_id(1)),
-            Some(&EffectRow::empty())
-        );
-        assert_eq!(
-            result.get(node_id(2)),
-            Some(&effect("example", "io"))
-        );
+        assert_eq!(result.get(node_id(1)), Some(&EffectRow::empty()));
+        assert_eq!(result.get(node_id(2)), Some(&effect("example", "io")));
     }
 
     #[test]
@@ -780,11 +715,7 @@ mod tests {
         add_node(&mut graph, 1, EffectRow::empty());
 
         graph
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         assert!(matches!(
@@ -813,22 +744,14 @@ mod tests {
         add_node(&mut first, 1, EffectRow::empty());
         add_node(&mut first, 2, effect("example", "io"));
         first
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         let mut second = EffectInferenceGraph::new();
         add_node(&mut second, 2, effect("example", "io"));
         add_node(&mut second, 1, EffectRow::empty());
         second
-            .add_dependency(
-                node_id(1),
-                node_id(2),
-                EffectPropagation::Propagates,
-            )
+            .add_dependency(node_id(1), node_id(2), EffectPropagation::Propagates)
             .expect("source node exists");
 
         assert_eq!(

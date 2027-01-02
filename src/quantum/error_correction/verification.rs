@@ -119,7 +119,7 @@ pub enum VerificationKind {
 // ============================================================================
 
 /// Controls how verification is performed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationMode {
     /// Perform the strongest exact verification permitted by the resource
     /// limits.
@@ -128,16 +128,11 @@ pub enum VerificationMode {
     /// Perform verification while respecting the supplied resource limits.
     ///
     /// This is the normal production mode.
+    #[default]
     Bounded,
 
     /// Validate only structural invariants.
     Structural,
-}
-
-impl Default for VerificationMode {
-    fn default() -> Self {
-        Self::Bounded
-    }
 }
 
 // ============================================================================
@@ -199,8 +194,7 @@ impl VerificationStatus {
     pub const fn is_disproof(self) -> bool {
         matches!(
             self,
-            Self::VerifiedNotEquivalent
-                | Self::VerifiedDetectableError
+            Self::VerifiedNotEquivalent | Self::VerifiedDetectableError
         )
     }
 
@@ -208,10 +202,7 @@ impl VerificationStatus {
     /// result because execution could not complete.
     #[must_use]
     pub const fn is_inconclusive(self) -> bool {
-        matches!(
-            self,
-            Self::ResourceLimited | Self::Cancelled
-        )
+        matches!(self, Self::ResourceLimited | Self::Cancelled)
     }
 }
 
@@ -284,7 +275,7 @@ pub struct VerificationReport {
 }
 
 impl VerificationReport {
-    fn new(
+    const fn new(
         kind: VerificationKind,
         mode: VerificationMode,
         status: VerificationStatus,
@@ -353,11 +344,7 @@ impl fmt::Display for VerificationReport {
         write!(
             f,
             "{:?}: {:?} (qubits={}, generators={}, operations={})",
-            self.kind,
-            self.status,
-            self.qubits,
-            self.generators,
-            self.operations,
+            self.kind, self.status, self.qubits, self.generators, self.operations,
         )
     }
 }
@@ -367,17 +354,12 @@ impl fmt::Display for VerificationReport {
 // ============================================================================
 
 fn validate_limits(limits: &QecLimits) -> QecResult<()> {
-    limits
-        .validate()
-        .map_err(|error| QecError::InvalidInput {
-            message: format!("invalid QEC limits: {error}"),
-        })
+    limits.validate().map_err(|error| QecError::InvalidInput {
+        message: format!("invalid QEC limits: {error}"),
+    })
 }
 
-fn validate_dimensions(
-    first: &PauliString,
-    second: &PauliString,
-) -> QecResult<()> {
+fn validate_dimensions(first: &PauliString, second: &PauliString) -> QecResult<()> {
     if first.num_qubits() != second.num_qubits() {
         return Err(QecError::InvalidInput {
             message: format!(
@@ -391,10 +373,7 @@ fn validate_dimensions(
     Ok(())
 }
 
-fn validate_group(
-    group: &StabilizerGroup,
-    limits: &QecLimits,
-) -> QecResult<()> {
+fn validate_group(group: &StabilizerGroup, limits: &QecLimits) -> QecResult<()> {
     group
         .validate_with_limits(limits)
         .map_err(|error| QecError::InvalidInput {
@@ -402,38 +381,37 @@ fn validate_group(
         })
 }
 
-fn validate_operator(
-    operator: &PauliString,
-    limits: &QecLimits,
-) -> QecResult<()> {
+fn validate_operator(operator: &PauliString, limits: &QecLimits) -> QecResult<()> {
     if operator.num_qubits() == 0 {
         return Err(QecError::InvalidInput {
-            message: "Pauli operator must contain at least one qubit"
-                .to_owned(),
+            message: "Pauli operator must contain at least one qubit".to_owned(),
         });
     }
 
     if operator.num_qubits() > limits.max_qubits {
-        return Err(QecError::ResourceLimitExceeded {
-            resource: "qubits",
-            requested: operator.num_qubits(),
-            maximum: limits.max_qubits,
-        });
+        return Err(QecError::resource_limit(
+            super::errors::ResourceKind::Qubits,
+            operator.num_qubits() as u128,
+            0,
+            limits.max_qubits as u128,
+            "Pauli operator exceeds the configured qubit limit",
+        ));
     }
 
     Ok(())
 }
 
-fn check_operation_budget(
-    operations: usize,
-    limits: &QecLimits,
-) -> QecResult<()> {
-    if operations > limits.max_operations {
-        return Err(QecError::ResourceLimitExceeded {
-            resource: "verification operations",
-            requested: operations,
-            maximum: limits.max_operations,
-        });
+fn check_operation_budget(operations: usize, limits: &QecLimits) -> QecResult<()> {
+    let requested = u64::try_from(operations).unwrap_or(u64::MAX);
+
+    if requested > limits.max_verification_operations {
+        return Err(QecError::resource_limit(
+            super::errors::ResourceKind::Operations,
+            u128::from(requested),
+            0,
+            u128::from(limits.max_verification_operations),
+            "verification exceeds the configured operation budget",
+        ));
     }
 
     Ok(())
@@ -444,18 +422,22 @@ fn check_operation_budget(
 // ============================================================================
 
 /// Verifies the structural invariants of a stabilizer group.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits`, `check_operation_budget` or `validate_group` fails.
 pub fn verify_stabilizer_group(
     group: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
     validate_limits(limits)?;
 
-    let operations = group
-        .len()
-        .checked_mul(group.len())
-        .ok_or(QecError::NumericalFailure {
-            operation: "stabilizer verification operation count",
-        })?;
+    let operations = group.len().checked_mul(group.len()).ok_or_else(|| {
+        QecError::numerical_failure(
+            super::errors::NumericalOperation::Multiplication,
+            "stabilizer verification operation count overflowed",
+        )
+    })?;
 
     check_operation_budget(operations, limits)?;
     validate_group(group, limits)?;
@@ -475,6 +457,10 @@ pub fn verify_stabilizer_group(
 // ============================================================================
 
 /// Verifies whether a Pauli operator is the phase-free identity.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits` or `validate_operator` fails.
 pub fn verify_identity(
     operator: &PauliString,
     limits: &QecLimits,
@@ -506,6 +492,10 @@ pub fn verify_identity(
 ///
 /// An operator is in the normalizer exactly when it commutes with every
 /// stabilizer generator.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `check_operation_budget` fails.
 pub fn verify_normalizer_membership(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -531,9 +521,7 @@ pub fn verify_normalizer_membership(
         if operator
             .anticommutes_with(generator.operator())
             .map_err(|error| QecError::InvalidInput {
-                message: format!(
-                    "failed normalizer verification: {error}"
-                ),
+                message: format!("failed normalizer verification: {error}"),
             })?
         {
             return Ok(NormalizerResult::NotInNormalizer);
@@ -544,22 +532,21 @@ pub fn verify_normalizer_membership(
 }
 
 /// Produces a structured normalizer verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` fails.
 pub fn verify_normalizer(
     operator: &PauliString,
     group: &StabilizerGroup,
     mode: VerificationMode,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
-    let result =
-        verify_normalizer_membership(operator, group, limits)?;
+    let result = verify_normalizer_membership(operator, group, limits)?;
 
     let status = match result {
-        NormalizerResult::InNormalizer => {
-            VerificationStatus::VerifiedNormalizer
-        }
-        NormalizerResult::NotInNormalizer => {
-            VerificationStatus::VerifiedDetectableError
-        }
+        NormalizerResult::InNormalizer => VerificationStatus::VerifiedNormalizer,
+        NormalizerResult::NotInNormalizer => VerificationStatus::VerifiedDetectableError,
     };
 
     Ok(VerificationReport::new(
@@ -588,6 +575,10 @@ pub fn verify_normalizer(
 ///
 /// The operator must first be shown to commute with the stabilizer group.
 /// A non-normalizer operator cannot be a member of the stabilizer group.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_stabilizer_membership(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -607,8 +598,13 @@ pub fn verify_stabilizer_membership(
         });
     }
 
-    let normalizer =
-        verify_normalizer_membership(operator, group, limits)?;
+    // The identity is the product of no generators, so it belongs to every
+    // stabilizer group. It cannot be appended as a generator below.
+    if operator.is_identity() {
+        return Ok(true);
+    }
+
+    let normalizer = verify_normalizer_membership(operator, group, limits)?;
 
     if !normalizer.is_in_normalizer() {
         return Ok(false);
@@ -623,25 +619,19 @@ pub fn verify_stabilizer_membership(
     // The public StabilizerGenerator constructor is used so that all
     // stabilizer invariants remain centralized in stabilizer.rs.
     //
-    let generator =
-        super::stabilizer::StabilizerGenerator::new(
-            next_verification_generator_id(group)?,
-            operator.clone(),
-        )
-        .map_err(|error| QecError::InvalidInput {
-            message: format!(
-                "unable to construct verification generator: {error}"
-            ),
-        })?;
+    let generator = super::stabilizer::StabilizerGenerator::new(
+        next_verification_generator_id(group)?,
+        operator.clone(),
+    )
+    .map_err(|error| QecError::InvalidInput {
+        message: format!("unable to construct verification generator: {error}"),
+    })?;
 
-    let base_rank =
-        group
-            .rank_with_limits(limits)
-            .map_err(|error| QecError::InvalidInput {
-                message: format!(
-                    "unable to calculate stabilizer rank: {error}"
-                ),
-            })?;
+    let base_rank = group
+        .rank_with_limits(limits)
+        .map_err(|error| QecError::InvalidInput {
+            message: format!("unable to calculate stabilizer rank: {error}"),
+        })?;
 
     let mut augmented = group.clone();
 
@@ -652,35 +642,32 @@ pub fn verify_stabilizer_membership(
     augmented
         .add_generator_with_limits(generator, limits)
         .map_err(|error| QecError::InvalidInput {
-            message: format!(
-                "unable to augment stabilizer group: {error}"
-            ),
+            message: format!("unable to augment stabilizer group: {error}"),
         })?;
 
     let augmented_rank =
         augmented
             .rank_with_limits(limits)
             .map_err(|error| QecError::InvalidInput {
-                message: format!(
-                    "unable to calculate augmented stabilizer rank: {error}"
-                ),
+                message: format!("unable to calculate augmented stabilizer rank: {error}"),
             })?;
 
     Ok(base_rank == augmented_rank)
 }
 
-fn next_verification_generator_id(
-    group: &StabilizerGroup,
-) -> QecResult<usize> {
+fn next_verification_generator_id(group: &StabilizerGroup) -> QecResult<usize> {
     group
         .generators()
         .iter()
-        .map(|generator| generator.id())
+        .map(super::stabilizer::StabilizerGenerator::id)
         .max()
         .unwrap_or(0)
         .checked_add(1)
-        .ok_or(QecError::NumericalFailure {
-            operation: "verification generator ID + 1",
+        .ok_or_else(|| {
+            QecError::numerical_failure(
+                super::errors::NumericalOperation::Addition,
+                "verification generator ID + 1 overflowed",
+            )
         })
 }
 
@@ -701,6 +688,10 @@ fn next_verification_generator_id(
 ///
 /// Since the Pauli representation is phase-free, multiplication is also
 /// phase-insensitive for the purpose of this test.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_dimensions`, `validate_operator` or `validate_group` fails.
 pub fn verify_stabilizer_equivalence(
     first: &PauliString,
     second: &PauliString,
@@ -725,20 +716,13 @@ pub fn verify_stabilizer_equivalence(
 
     check_operation_budget(2, limits)?;
 
-    let difference =
-        first
-            .multiply(second)
-            .map_err(|error| QecError::InvalidInput {
-                message: format!(
-                    "unable to calculate Pauli difference: {error}"
-                ),
-            })?;
+    let difference = first
+        .multiply(second)
+        .map_err(|error| QecError::InvalidInput {
+            message: format!("unable to calculate Pauli difference: {error}"),
+        })?;
 
-    if verify_stabilizer_membership(
-        &difference,
-        group,
-        limits,
-    )? {
+    if verify_stabilizer_membership(&difference, group, limits)? {
         Ok(EquivalenceResult::Equivalent)
     } else {
         Ok(EquivalenceResult::NotEquivalent)
@@ -746,6 +730,10 @@ pub fn verify_stabilizer_equivalence(
 }
 
 /// Produces a structured stabilizer-equivalence report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_stabilizer_equivalence` fails.
 pub fn verify_operator_pair(
     first: &PauliString,
     second: &PauliString,
@@ -753,21 +741,11 @@ pub fn verify_operator_pair(
     mode: VerificationMode,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
-    let result =
-        verify_stabilizer_equivalence(
-            first,
-            second,
-            group,
-            limits,
-        )?;
+    let result = verify_stabilizer_equivalence(first, second, group, limits)?;
 
     let status = match result {
-        EquivalenceResult::Equivalent => {
-            VerificationStatus::Verified
-        }
-        EquivalenceResult::NotEquivalent => {
-            VerificationStatus::VerifiedNotEquivalent
-        }
+        EquivalenceResult::Equivalent => VerificationStatus::Verified,
+        EquivalenceResult::NotEquivalent => VerificationStatus::VerifiedNotEquivalent,
     };
 
     Ok(VerificationReport::new(
@@ -796,6 +774,10 @@ pub fn verify_operator_pair(
 /// ```text
 /// P ∈ N(S) \\ S
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_logical_operator(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -805,37 +787,27 @@ pub fn verify_logical_operator(
     validate_operator(operator, limits)?;
     validate_group(group, limits)?;
 
-    let normalizer =
-        verify_normalizer_membership(
-            operator,
-            group,
-            limits,
-        )?;
+    let normalizer = verify_normalizer_membership(operator, group, limits)?;
 
     if !normalizer.is_in_normalizer() {
         return Ok(false);
     }
 
-    Ok(!verify_stabilizer_membership(
-        operator,
-        group,
-        limits,
-    )?)
+    Ok(!verify_stabilizer_membership(operator, group, limits)?)
 }
 
 /// Produces a logical-operator verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` or `verify_stabilizer_membership` fails.
 pub fn verify_logical_operator_report(
     operator: &PauliString,
     group: &StabilizerGroup,
     mode: VerificationMode,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
-    let normalizer =
-        verify_normalizer_membership(
-            operator,
-            group,
-            limits,
-        )?;
+    let normalizer = verify_normalizer_membership(operator, group, limits)?;
 
     if !normalizer.is_in_normalizer() {
         return Ok(VerificationReport::new(
@@ -848,12 +820,7 @@ pub fn verify_logical_operator_report(
         ));
     }
 
-    let stabilizer =
-        verify_stabilizer_membership(
-            operator,
-            group,
-            limits,
-        )?;
+    let stabilizer = verify_stabilizer_membership(operator, group, limits)?;
 
     let status = if stabilizer {
         VerificationStatus::VerifiedStabilizer
@@ -882,31 +849,33 @@ pub fn verify_logical_operator_report(
 /// supplied stabilizer group.
 ///
 /// This deliberately does not decide whether the correction is the *best*
-—optimality belongs to the decoder layer.
+/// —optimality belongs to the decoder layer.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_normalizer_membership` fails.
 pub fn verify_correction(
     correction: &PauliString,
     group: &StabilizerGroup,
     limits: &QecLimits,
 ) -> QecResult<bool> {
-    let normalizer =
-        verify_normalizer_membership(
-            correction,
-            group,
-            limits,
-        )?;
+    let normalizer = verify_normalizer_membership(correction, group, limits)?;
 
     Ok(normalizer.is_in_normalizer())
 }
 
 /// Produces a structured correction-verification report.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] when `verify_correction` fails.
 pub fn verify_correction_report(
     correction: &PauliString,
     group: &StabilizerGroup,
     mode: VerificationMode,
     limits: &QecLimits,
 ) -> QecResult<VerificationReport> {
-    let result =
-        verify_correction(correction, group, limits)?;
+    let result = verify_correction(correction, group, limits)?;
 
     let status = if result {
         VerificationStatus::Verified
@@ -952,6 +921,10 @@ pub fn verify_correction_report(
 /// outside normalizer
 ///                  -> VerifiedDetectableError
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: generic malformed or invalid caller input; or when `validate_limits`, `validate_operator`, `validate_group` or `verify_normalizer_membership` fails.
 pub fn verify_all(
     operator: &PauliString,
     group: &StabilizerGroup,
@@ -983,12 +956,7 @@ pub fn verify_all(
         ));
     }
 
-    let normalizer =
-        verify_normalizer_membership(
-            operator,
-            group,
-            limits,
-        )?;
+    let normalizer = verify_normalizer_membership(operator, group, limits)?;
 
     if !normalizer.is_in_normalizer() {
         return Ok(VerificationReport::new(
@@ -1001,12 +969,7 @@ pub fn verify_all(
         ));
     }
 
-    let stabilizer =
-        verify_stabilizer_membership(
-            operator,
-            group,
-            limits,
-        )?;
+    let stabilizer = verify_stabilizer_membership(operator, group, limits)?;
 
     let status = if stabilizer {
         VerificationStatus::VerifiedStabilizer
@@ -1037,27 +1000,19 @@ mod tests {
     }
 
     fn pauli(value: &str) -> PauliString {
-        PauliString::from_str(value)
-            .expect("test Pauli string must be valid")
+        use core::str::FromStr;
+
+        PauliString::from_str(value).expect("test Pauli string must be valid")
     }
 
     fn stabilizer_group() -> StabilizerGroup {
-        let mut group =
-            StabilizerGroup::new(2)
-                .expect("two-qubit group");
+        let mut group = StabilizerGroup::new(2).expect("two-qubit group");
 
-        let generator =
-            super::super::stabilizer::StabilizerGenerator::new(
-                0,
-                pauli("ZZ"),
-            )
+        let generator = super::super::stabilizer::StabilizerGenerator::new(0, pauli("ZZ"))
             .expect("valid generator");
 
         group
-            .add_generator_with_limits(
-                generator,
-                &limits(),
-            )
+            .add_generator_with_limits(generator, &limits())
             .expect("valid stabilizer");
 
         group
@@ -1067,70 +1022,38 @@ mod tests {
     fn identity_is_verified() {
         let identity = pauli("II");
 
-        let report =
-            verify_identity(
-                &identity,
-                &limits(),
-            )
-            .expect("identity verification");
+        let report = verify_identity(&identity, &limits()).expect("identity verification");
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::Verified
-        );
+        assert_eq!(report.status(), VerificationStatus::Verified);
     }
 
     #[test]
     fn stabilizer_group_is_verified() {
         let group = stabilizer_group();
 
-        let report =
-            verify_stabilizer_group(
-                &group,
-                &limits(),
-            )
-            .expect("group verification");
+        let report = verify_stabilizer_group(&group, &limits()).expect("group verification");
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::Verified
-        );
+        assert_eq!(report.status(), VerificationStatus::Verified);
     }
 
     #[test]
-    fn_stabilizer_is_in_normalizer() {
+    fn stabilizer_is_in_normalizer() {
         let group = stabilizer_group();
 
-        let result =
-            verify_normalizer_membership(
-                &pauli("ZZ"),
-                &group,
-                &limits(),
-            )
+        let result = verify_normalizer_membership(&pauli("ZZ"), &group, &limits())
             .expect("normalizer verification");
 
-        assert_eq!(
-            result,
-            NormalizerResult::InNormalizer
-        );
+        assert_eq!(result, NormalizerResult::InNormalizer);
     }
 
     #[test]
     fn anticommting_operator_is_not_in_normalizer() {
         let group = stabilizer_group();
 
-        let result =
-            verify_normalizer_membership(
-                &pauli("XI"),
-                &group,
-                &limits(),
-            )
+        let result = verify_normalizer_membership(&pauli("XI"), &group, &limits())
             .expect("normalizer verification");
 
-        assert_eq!(
-            result,
-            NormalizerResult::NotInNormalizer
-        );
+        assert_eq!(result, NormalizerResult::NotInNormalizer);
     }
 
     #[test]
@@ -1138,12 +1061,8 @@ mod tests {
         let group = stabilizer_group();
 
         assert!(
-            verify_stabilizer_membership(
-                &pauli("ZZ"),
-                &group,
-                &limits(),
-            )
-            .expect("membership verification")
+            verify_stabilizer_membership(&pauli("ZZ"), &group, &limits(),)
+                .expect("membership verification")
         );
     }
 
@@ -1152,12 +1071,8 @@ mod tests {
         let group = stabilizer_group();
 
         assert!(
-            verify_stabilizer_membership(
-                &pauli("II"),
-                &group,
-                &limits(),
-            )
-            .expect("membership verification")
+            verify_stabilizer_membership(&pauli("II"), &group, &limits(),)
+                .expect("membership verification")
         );
     }
 
@@ -1167,13 +1082,8 @@ mod tests {
         let operator = pauli("XX");
 
         assert_eq!(
-            verify_stabilizer_equivalence(
-                &operator,
-                &operator,
-                &group,
-                &limits(),
-            )
-            .expect("equivalence verification"),
+            verify_stabilizer_equivalence(&operator, &operator, &group, &limits(),)
+                .expect("equivalence verification"),
             EquivalenceResult::Equivalent
         );
     }
@@ -1186,13 +1096,8 @@ mod tests {
         let second = pauli("YY");
 
         assert_eq!(
-            verify_stabilizer_equivalence(
-                &first,
-                &second,
-                &group,
-                &limits(),
-            )
-            .expect("equivalence verification"),
+            verify_stabilizer_equivalence(&first, &second, &group, &limits(),)
+                .expect("equivalence verification"),
             EquivalenceResult::Equivalent
         );
     }
@@ -1202,13 +1107,8 @@ mod tests {
         let group = stabilizer_group();
 
         assert_eq!(
-            verify_stabilizer_equivalence(
-                &pauli("XI"),
-                &pauli("IX"),
-                &group,
-                &limits(),
-            )
-            .expect("equivalence verification"),
+            verify_stabilizer_equivalence(&pauli("XI"), &pauli("IX"), &group, &limits(),)
+                .expect("equivalence verification"),
             EquivalenceResult::NotEquivalent
         );
     }
@@ -1220,98 +1120,53 @@ mod tests {
         //
         // XX commutes with ZZ but is not generated by ZZ.
         //
-        assert!(
-            verify_logical_operator(
-                &pauli("XX"),
-                &group,
-                &limits(),
-            )
-            .expect("logical verification")
-        );
+        assert!(verify_logical_operator(&pauli("XX"), &group, &limits(),)
+            .expect("logical verification"));
     }
 
     #[test]
     fn detectable_error_is_not_logical() {
         let group = stabilizer_group();
 
-        assert!(
-            !verify_logical_operator(
-                &pauli("XI"),
-                &group,
-                &limits(),
-            )
-            .expect("logical verification")
-        );
+        assert!(!verify_logical_operator(&pauli("XI"), &group, &limits(),)
+            .expect("logical verification"));
     }
 
     #[test]
     fn complete_verification_classifies_stabilizer() {
         let group = stabilizer_group();
 
-        let report =
-            verify_all(
-                &pauli("ZZ"),
-                &group,
-                VerificationMode::Bounded,
-                &limits(),
-            )
+        let report = verify_all(&pauli("ZZ"), &group, VerificationMode::Bounded, &limits())
             .expect("complete verification");
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::VerifiedStabilizer
-        );
+        assert_eq!(report.status(), VerificationStatus::VerifiedStabilizer);
     }
 
     #[test]
     fn complete_verification_classifies_logical() {
         let group = stabilizer_group();
 
-        let report =
-            verify_all(
-                &pauli("XX"),
-                &group,
-                VerificationMode::Bounded,
-                &limits(),
-            )
+        let report = verify_all(&pauli("XX"), &group, VerificationMode::Bounded, &limits())
             .expect("complete verification");
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::VerifiedLogical
-        );
+        assert_eq!(report.status(), VerificationStatus::VerifiedLogical);
     }
 
     #[test]
     fn complete_verification_classifies_detectable_error() {
         let group = stabilizer_group();
 
-        let report =
-            verify_all(
-                &pauli("XI"),
-                &group,
-                VerificationMode::Bounded,
-                &limits(),
-            )
+        let report = verify_all(&pauli("XI"), &group, VerificationMode::Bounded, &limits())
             .expect("complete verification");
 
-        assert_eq!(
-            report.status(),
-            VerificationStatus::VerifiedDetectableError
-        );
+        assert_eq!(report.status(), VerificationStatus::VerifiedDetectableError);
     }
 
     #[test]
     fn mismatched_dimensions_are_rejected() {
         let group = stabilizer_group();
 
-        let result =
-            verify_stabilizer_equivalence(
-                &pauli("XX"),
-                &pauli("XXX"),
-                &group,
-                &limits(),
-            );
+        let result = verify_stabilizer_equivalence(&pauli("XX"), &pauli("XXX"), &group, &limits());
 
         assert!(result.is_err());
     }
@@ -1321,22 +1176,10 @@ mod tests {
         let group = stabilizer_group();
         let operator = pauli("XX");
 
-        let first =
-            verify_all(
-                &operator,
-                &group,
-                VerificationMode::Bounded,
-                &limits(),
-            )
+        let first = verify_all(&operator, &group, VerificationMode::Bounded, &limits())
             .expect("first verification");
 
-        let second =
-            verify_all(
-                &operator,
-                &group,
-                VerificationMode::Bounded,
-                &limits(),
-            )
+        let second = verify_all(&operator, &group, VerificationMode::Bounded, &limits())
             .expect("second verification");
 
         assert_eq!(first, second);

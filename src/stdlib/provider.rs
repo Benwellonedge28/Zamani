@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -219,19 +218,11 @@ use core::pin::Pin;
 
 use std::collections::BTreeMap;
 
-use crate::stdlib::capability::{
-    Capability,
-    CapabilityId,
-    CapabilitySnapshot,
-};
+use crate::stdlib::capability::{Capability, CapabilityId, CapabilitySnapshot};
 
 use crate::stdlib::context::OperationContext;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 use crate::stdlib::version::Version;
 
@@ -252,8 +243,7 @@ use crate::stdlib::version::Version;
 ///
 /// Providers targeting a single-threaded environment must implement
 /// their integration through a compatible runtime adapter.
-pub type ProviderFuture<'a, T> =
-    Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
+pub type ProviderFuture<'a, T> = Pin<Box<dyn Future<Output = Result<T>> + Send + 'a>>;
 
 // ============================================================================
 // COMMON VALIDATION
@@ -261,23 +251,15 @@ pub type ProviderFuture<'a, T> =
 
 const PROVIDER_COMPONENT: &str = "stdlib.provider";
 
-fn provider_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-) -> Error {
-    Error::new(kind, message)
-        .in_component(PROVIDER_COMPONENT)
+fn provider_error(kind: ErrorKind, message: impl Into<String>) -> Error {
+    Error::new(kind, message).in_component(PROVIDER_COMPONENT)
 }
 
-fn invalid_input(
-    message: impl Into<String>,
-) -> Error {
+fn invalid_input(message: impl Into<String>) -> Error {
     provider_error(ErrorKind::InvalidInput, message)
 }
 
-fn duplicate_entry(
-    message: impl Into<String>,
-) -> Error {
+fn duplicate_entry(message: impl Into<String>) -> Error {
     provider_error(ErrorKind::AlreadyExists, message)
 }
 
@@ -295,38 +277,29 @@ fn duplicate_entry(
 /// Identifiers are case-sensitive.
 ///
 /// No arbitrary maximum length or namespace depth is imposed.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<()> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<()> {
     if value.is_empty() {
-        return Err(invalid_input(
-            format!("{field} must not be empty"),
-        ));
+        return Err(invalid_input(format!("{field} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(invalid_input(
-            format!("{field} must not contain surrounding whitespace"),
-        ));
+        return Err(invalid_input(format!(
+            "{field} must not contain surrounding whitespace"
+        )));
     }
 
     let valid = value.split('.').all(|segment| {
         !segment.is_empty()
-            && segment.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || byte == b'_'
-                    || byte == b'-'
-            })
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
     });
 
     if !valid {
-        return Err(invalid_input(
-            format!(
-                "{field} must contain non-empty dot-separated \
+        return Err(invalid_input(format!(
+            "{field} must contain non-empty dot-separated \
                  ASCII identifier segments"
-            ),
-        ));
+        )));
     }
 
     Ok(())
@@ -336,20 +309,15 @@ fn validate_identifier(
 ///
 /// Unicode text is permitted. Control characters and empty values
 /// are rejected.
-fn validate_description(
-    value: &str,
-    field: &'static str,
-) -> Result<()> {
+fn validate_description(value: &str, field: &'static str) -> Result<()> {
     if value.trim().is_empty() {
-        return Err(invalid_input(
-            format!("{field} must not be empty"),
-        ));
+        return Err(invalid_input(format!("{field} must not be empty")));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(invalid_input(
-            format!("{field} must not contain control characters"),
-        ));
+        return Err(invalid_input(format!(
+            "{field} must not contain control characters"
+        )));
     }
 
     Ok(())
@@ -394,15 +362,10 @@ impl ProviderId {
     /// # Errors
     ///
     /// Returns a standard-library error for malformed identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "provider identifier",
-        )?;
+        validate_identifier(&value, "provider identifier")?;
 
         Ok(Self(value))
     }
@@ -415,10 +378,7 @@ impl ProviderId {
 }
 
 impl fmt::Display for ProviderId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -474,15 +434,10 @@ impl ProviderKind {
     /// # Errors
     ///
     /// Returns a standard-library error for malformed identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "provider kind",
-        )?;
+        validate_identifier(&value, "provider kind")?;
 
         Ok(Self(value))
     }
@@ -495,10 +450,7 @@ impl ProviderKind {
 }
 
 impl fmt::Display for ProviderKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -532,15 +484,10 @@ impl ProviderOperationId {
     /// # Errors
     ///
     /// Returns a standard-library error for malformed identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "provider operation identifier",
-        )?;
+        validate_identifier(&value, "provider operation identifier")?;
 
         Ok(Self(value))
     }
@@ -553,10 +500,7 @@ impl ProviderOperationId {
 }
 
 impl fmt::Display for ProviderOperationId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -580,15 +524,10 @@ impl ProviderContractId {
     /// # Errors
     ///
     /// Returns a standard-library error for malformed identifiers.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn new(value: impl Into<String>) -> Result<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "provider contract identifier",
-        )?;
+        validate_identifier(&value, "provider contract identifier")?;
 
         Ok(Self(value))
     }
@@ -601,10 +540,7 @@ impl ProviderContractId {
 }
 
 impl fmt::Display for ProviderContractId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -641,10 +577,7 @@ impl ProviderOperationDescriptor {
     /// # Errors
     ///
     /// Returns an error if the operation identity is invalid.
-    pub fn new(
-        id: ProviderOperationId,
-        version: Version,
-    ) -> Self {
+    pub fn new(id: ProviderOperationId, version: Version) -> Self {
         Self {
             id,
             version,
@@ -659,14 +592,8 @@ impl ProviderOperationDescriptor {
     /// # Errors
     ///
     /// Returns an error if the operation identity is malformed.
-    pub fn from_id(
-        id: impl Into<String>,
-        version: Version,
-    ) -> Result<Self> {
-        Ok(Self::new(
-            ProviderOperationId::new(id)?,
-            version,
-        ))
+    pub fn from_id(id: impl Into<String>, version: Version) -> Result<Self> {
+        Ok(Self::new(ProviderOperationId::new(id)?, version))
     }
 
     /// Sets the descriptive operation text.
@@ -674,16 +601,10 @@ impl ProviderOperationDescriptor {
     /// # Errors
     ///
     /// Returns an error for empty text or control characters.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> Result<Self> {
         let description = description.into();
 
-        validate_description(
-            &description,
-            "operation description",
-        )?;
+        validate_description(&description, "operation description")?;
 
         self.description = Some(description);
 
@@ -803,18 +724,12 @@ impl ProviderStatus {
     /// may accept operations, subject to capability and policy checks.
     #[must_use]
     pub const fn may_accept_operations(self) -> bool {
-        matches!(
-            self,
-            Self::Ready | Self::Degraded
-        )
+        matches!(self, Self::Ready | Self::Degraded)
     }
 }
 
 impl fmt::Display for ProviderStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -866,10 +781,7 @@ impl ProviderDescriptor {
     ) -> Result<Self> {
         let display_name = display_name.into();
 
-        validate_description(
-            &display_name,
-            "provider display name",
-        )?;
+        validate_description(&display_name, "provider display name")?;
 
         Ok(Self {
             id,
@@ -945,10 +857,7 @@ impl ProviderDescriptor {
 
     /// Finds a declared capability by identity.
     #[must_use]
-    pub fn capability(
-        &self,
-        id: &CapabilityId,
-    ) -> Option<&Capability> {
+    pub fn capability(&self, id: &CapabilityId) -> Option<&Capability> {
         self.capabilities
             .iter()
             .find(|capability| capability.id() == id)
@@ -956,10 +865,7 @@ impl ProviderDescriptor {
 
     /// Finds a declared operation by identity.
     #[must_use]
-    pub fn operation(
-        &self,
-        id: &ProviderOperationId,
-    ) -> Option<&ProviderOperationDescriptor> {
+    pub fn operation(&self, id: &ProviderOperationId) -> Option<&ProviderOperationDescriptor> {
         self.operations
             .iter()
             .find(|operation| operation.id() == id)
@@ -975,22 +881,17 @@ impl ProviderDescriptor {
     /// # Errors
     ///
     /// Returns an error if the capability identity is already declared.
-    pub fn insert_capability(
-        &mut self,
-        capability: Capability,
-    ) -> Result<()> {
+    pub fn insert_capability(&mut self, capability: Capability) -> Result<()> {
         if self
             .capabilities
             .iter()
             .any(|existing| existing.id() == capability.id())
         {
-            return Err(duplicate_entry(
-                format!(
-                    "provider {} already declares capability {}",
-                    self.id,
-                    capability.id()
-                ),
-            ));
+            return Err(duplicate_entry(format!(
+                "provider {} already declares capability {}",
+                self.id,
+                capability.id()
+            )));
         }
 
         self.capabilities.push(capability);
@@ -1003,10 +904,7 @@ impl ProviderDescriptor {
     /// # Errors
     ///
     /// Returns an error if the capability has not previously been declared.
-    pub fn replace_capability(
-        &mut self,
-        capability: Capability,
-    ) -> Result<()> {
+    pub fn replace_capability(&mut self, capability: Capability) -> Result<()> {
         let Some(existing) = self
             .capabilities
             .iter_mut()
@@ -1034,22 +932,17 @@ impl ProviderDescriptor {
     /// # Errors
     ///
     /// Returns an error if the operation identity already exists.
-    pub fn insert_operation(
-        &mut self,
-        operation: ProviderOperationDescriptor,
-    ) -> Result<()> {
+    pub fn insert_operation(&mut self, operation: ProviderOperationDescriptor) -> Result<()> {
         if self
             .operations
             .iter()
             .any(|existing| existing.id() == operation.id())
         {
-            return Err(duplicate_entry(
-                format!(
-                    "provider {} already declares operation {}",
-                    self.id,
-                    operation.id()
-                ),
-            ));
+            return Err(duplicate_entry(format!(
+                "provider {} already declares operation {}",
+                self.id,
+                operation.id()
+            )));
         }
 
         self.operations.push(operation);
@@ -1062,10 +955,7 @@ impl ProviderDescriptor {
     /// # Errors
     ///
     /// Returns an error if the operation has not previously been declared.
-    pub fn replace_operation(
-        &mut self,
-        operation: ProviderOperationDescriptor,
-    ) -> Result<()> {
+    pub fn replace_operation(&mut self, operation: ProviderOperationDescriptor) -> Result<()> {
         let Some(existing) = self
             .operations
             .iter_mut()
@@ -1104,22 +994,14 @@ impl ProviderDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "provider attribute key",
-        )?;
+        validate_identifier(&key, "provider attribute key")?;
 
-        validate_description(
-            &value,
-            "provider attribute value",
-        )?;
+        validate_description(&value, "provider attribute value")?;
 
         if self.attributes.contains_key(&key) {
-            return Err(duplicate_entry(
-                format!(
-                    "provider attribute {key} is already declared"
-                ),
-            ));
+            return Err(duplicate_entry(format!(
+                "provider attribute {key} is already declared"
+            )));
         }
 
         self.attributes.insert(key, value);
@@ -1140,15 +1022,9 @@ impl ProviderDescriptor {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            &key,
-            "provider attribute key",
-        )?;
+        validate_identifier(&key, "provider attribute key")?;
 
-        validate_description(
-            &value,
-            "provider attribute value",
-        )?;
+        validate_description(&value, "provider attribute value")?;
 
         let Some(existing) = self.attributes.get_mut(&key) else {
             return Err(provider_error(
@@ -1253,10 +1129,7 @@ pub trait ProviderLifecycle: Provider {
     /// return a structured error describing the current state.
     ///
     /// The operation must observe cooperative cancellation.
-    fn initialize<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ProviderFuture<'a, ()>;
+    fn initialize<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()>;
 
     /// Shuts down the provider and releases provider-owned resources.
     ///
@@ -1269,10 +1142,7 @@ pub trait ProviderLifecycle: Provider {
     /// declared shutdown contract. It does not prove that a remote
     /// device or external process has terminated unless the provider
     /// can establish that fact.
-    fn shutdown<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ProviderFuture<'a, ()>;
+    fn shutdown<'a>(&'a self, context: &'a OperationContext) -> ProviderFuture<'a, ()>;
 }
 
 // ============================================================================
@@ -1312,23 +1182,16 @@ pub fn capability_status(
 mod tests {
     use super::*;
 
-    use crate::stdlib::capability::{
-        CapabilityKind,
-        CapabilityState,
-        CapabilityStatus,
-    };
+    use crate::stdlib::capability::{CapabilityKind, CapabilityState, CapabilityStatus};
 
     fn version() -> Version {
-        Version::parse("1.0.0")
-            .expect("test version must be valid")
+        Version::parse("1.0.0").expect("test version must be valid")
     }
 
     fn provider_descriptor() -> ProviderDescriptor {
         ProviderDescriptor::new(
-            ProviderId::new("org.example.classical")
-                .expect("provider identity must be valid"),
-            ProviderKind::new("classical")
-                .expect("provider kind must be valid"),
+            ProviderId::new("org.example.classical").expect("provider identity must be valid"),
+            ProviderKind::new("classical").expect("provider kind must be valid"),
             "Example Classical Provider",
             version(),
             version(),
@@ -1338,24 +1201,17 @@ mod tests {
 
     fn capability(id: &str) -> Capability {
         Capability::new(
-            CapabilityId::new(id)
-                .expect("capability identity must be valid"),
-            CapabilityKind::new("computation")
-                .expect("capability kind must be valid"),
+            CapabilityId::new(id).expect("capability identity must be valid"),
+            CapabilityKind::new("computation").expect("capability kind must be valid"),
         )
     }
 
     #[test]
     fn provider_identity_accepts_open_world_namespaces() {
-        let id = ProviderId::new(
-            "organization.future.architecture.provider",
-        )
-        .expect("open-world identity should be accepted");
+        let id = ProviderId::new("organization.future.architecture.provider")
+            .expect("open-world identity should be accepted");
 
-        assert_eq!(
-            id.as_str(),
-            "organization.future.architecture.provider",
-        );
+        assert_eq!(id.as_str(), "organization.future.architecture.provider",);
     }
 
     #[test]
@@ -1369,50 +1225,35 @@ mod tests {
 
     #[test]
     fn provider_identity_is_case_sensitive() {
-        let lower = ProviderId::new("org.example")
-            .expect("valid identity");
+        let lower = ProviderId::new("org.example").expect("valid identity");
 
-        let upper = ProviderId::new("Org.example")
-            .expect("valid identity");
+        let upper = ProviderId::new("Org.example").expect("valid identity");
 
         assert_ne!(lower, upper);
     }
 
     #[test]
     fn provider_kind_is_open_world() {
-        let kind = ProviderKind::new(
-            "future.neuromorphic.computation",
-        )
-        .expect("future provider kinds must be representable");
+        let kind = ProviderKind::new("future.neuromorphic.computation")
+            .expect("future provider kinds must be representable");
 
-        assert_eq!(
-            kind.as_str(),
-            "future.neuromorphic.computation",
-        );
+        assert_eq!(kind.as_str(), "future.neuromorphic.computation",);
     }
 
     #[test]
     fn descriptor_preserves_separate_versions() {
         let descriptor = provider_descriptor();
 
-        assert_eq!(
-            descriptor.implementation_version().to_string(),
-            "1.0.0",
-        );
+        assert_eq!(descriptor.implementation_version().to_string(), "1.0.0",);
 
-        assert_eq!(
-            descriptor.api_version().to_string(),
-            "1.0.0",
-        );
+        assert_eq!(descriptor.api_version().to_string(), "1.0.0",);
     }
 
     #[test]
     fn descriptor_rejects_empty_display_name() {
         let result = ProviderDescriptor::new(
-            ProviderId::new("org.example")
-                .expect("valid identity"),
-            ProviderKind::new("computation")
-                .expect("valid kind"),
+            ProviderId::new("org.example").expect("valid identity"),
+            ProviderKind::new("computation").expect("valid kind"),
             "   ",
             version(),
             version(),
@@ -1424,20 +1265,15 @@ mod tests {
     #[test]
     fn descriptor_accepts_unicode_display_name() {
         let descriptor = ProviderDescriptor::new(
-            ProviderId::new("org.example")
-                .expect("valid identity"),
-            ProviderKind::new("computation")
-                .expect("valid kind"),
+            ProviderId::new("org.example").expect("valid identity"),
+            ProviderKind::new("computation").expect("valid kind"),
             "提供者 — Provider",
             version(),
             version(),
         )
         .expect("Unicode display name should be valid");
 
-        assert_eq!(
-            descriptor.display_name(),
-            "提供者 — Provider",
-        );
+        assert_eq!(descriptor.display_name(), "提供者 — Provider",);
     }
 
     #[test]
@@ -1448,8 +1284,7 @@ mod tests {
             .insert_capability(capability("classical.matrix"))
             .expect("first declaration should succeed");
 
-        let result = descriptor
-            .insert_capability(capability("classical.matrix"));
+        let result = descriptor.insert_capability(capability("classical.matrix"));
 
         assert!(result.is_err());
         assert_eq!(descriptor.capabilities().len(), 1);
@@ -1474,54 +1309,41 @@ mod tests {
     fn descriptor_rejects_replacement_of_missing_capability() {
         let mut descriptor = provider_descriptor();
 
-        assert!(
-            descriptor
-                .replace_capability(capability("quantum.measurement"))
-                .is_err()
-        );
+        assert!(descriptor
+            .replace_capability(capability("quantum.measurement"))
+            .is_err());
     }
 
     #[test]
     fn descriptor_rejects_duplicate_operation_declarations() {
         let mut descriptor = provider_descriptor();
 
-        let operation = ProviderOperationDescriptor::from_id(
-            "classical.matrix_multiplication",
-            version(),
-        )
-        .expect("operation should be valid");
+        let operation =
+            ProviderOperationDescriptor::from_id("classical.matrix_multiplication", version())
+                .expect("operation should be valid");
 
         descriptor
             .insert_operation(operation.clone())
             .expect("first operation should succeed");
 
-        assert!(
-            descriptor
-                .insert_operation(operation)
-                .is_err()
-        );
+        assert!(descriptor.insert_operation(operation).is_err());
 
         assert_eq!(descriptor.operations().len(), 1);
     }
 
     #[test]
     fn operation_descriptor_preserves_contract_identities() {
-        let operation = ProviderOperationDescriptor::from_id(
-            "quantum.circuit_execution",
-            version(),
-        )
-        .expect("operation should be valid")
-        .with_contracts(
-            ProviderContractId::new("quantum.circuit.request")
-                .expect("request contract should be valid"),
-            ProviderContractId::new("quantum.circuit.result")
-                .expect("response contract should be valid"),
-        );
+        let operation =
+            ProviderOperationDescriptor::from_id("quantum.circuit_execution", version())
+                .expect("operation should be valid")
+                .with_contracts(
+                    ProviderContractId::new("quantum.circuit.request")
+                        .expect("request contract should be valid"),
+                    ProviderContractId::new("quantum.circuit.result")
+                        .expect("response contract should be valid"),
+                );
 
-        assert_eq!(
-            operation.id().as_str(),
-            "quantum.circuit_execution",
-        );
+        assert_eq!(operation.id().as_str(), "quantum.circuit_execution",);
 
         assert_eq!(
             operation
@@ -1542,13 +1364,9 @@ mod tests {
 
     #[test]
     fn operation_descriptor_rejects_invalid_identity() {
-        assert!(
-            ProviderOperationId::new("quantum..execution").is_err()
-        );
+        assert!(ProviderOperationId::new("quantum..execution").is_err());
 
-        assert!(
-            ProviderContractId::new("contract name").is_err()
-        );
+        assert!(ProviderContractId::new("contract name").is_err());
     }
 
     #[test]
@@ -1563,11 +1381,7 @@ mod tests {
             .insert_attribute("alpha", "first")
             .expect("attribute should be valid");
 
-        let keys: Vec<&str> = descriptor
-            .attributes()
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let keys: Vec<&str> = descriptor.attributes().keys().map(String::as_str).collect();
 
         assert_eq!(keys, vec!["alpha", "zeta"]);
     }
@@ -1580,11 +1394,9 @@ mod tests {
             .insert_attribute("region", "example")
             .expect("initial attribute should succeed");
 
-        assert!(
-            descriptor
-                .insert_attribute("region", "replacement")
-                .is_err()
-        );
+        assert!(descriptor
+            .insert_attribute("region", "replacement")
+            .is_err());
     }
 
     #[test]
@@ -1599,10 +1411,7 @@ mod tests {
             .replace_attribute("region", "second")
             .expect("explicit replacement should succeed");
 
-        assert_eq!(
-            descriptor.attribute("region"),
-            Some("second"),
-        );
+        assert_eq!(descriptor.attribute("region"), Some("second"),);
     }
 
     #[test]
@@ -1620,13 +1429,10 @@ mod tests {
     fn absent_capability_remains_unknown() {
         let snapshot = CapabilitySnapshot::new();
 
-        let id = CapabilityId::new("future.computation")
-            .expect("capability identity should be valid");
+        let id =
+            CapabilityId::new("future.computation").expect("capability identity should be valid");
 
-        assert_eq!(
-            capability_status(&snapshot, &id),
-            None,
-        );
+        assert_eq!(capability_status(&snapshot, &id), None,);
     }
 
     #[test]
@@ -1642,8 +1448,8 @@ mod tests {
             ))
             .expect("capability should be unique");
 
-        let id = CapabilityId::new("classical.matrix")
-            .expect("capability identity should be valid");
+        let id =
+            CapabilityId::new("classical.matrix").expect("capability identity should be valid");
 
         assert_eq!(
             capability_status(&snapshot, &id),
@@ -1662,8 +1468,8 @@ mod tests {
             ))
             .expect("capability should be unique");
 
-        let id = CapabilityId::new("quantum.measurement")
-            .expect("capability identity should be valid");
+        let id =
+            CapabilityId::new("quantum.measurement").expect("capability identity should be valid");
 
         assert_eq!(
             capability_status(&snapshot, &id),

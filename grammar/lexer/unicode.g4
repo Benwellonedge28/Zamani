@@ -331,7 +331,7 @@
  *
  *     //
  *     /*
- *     */
+ *     * /
  *
  * belong to comments.g4.
  *

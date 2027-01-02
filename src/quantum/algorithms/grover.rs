@@ -105,24 +105,12 @@ use std::fmt;
 
 use crate::quantum::ir::QuantumCircuit;
 
-use super::error::{
-    AlgorithmError,
-    Result,
-};
+use super::error::{AlgorithmError, Result};
 use super::execution::{
-    execute,
-    ExecutionConfig,
-    ExecutionRequest,
-    ExecutionResult,
-    QuantumExecutor,
+    execute, ExecutionConfig, ExecutionRequest, ExecutionResult, QuantumExecutor,
 };
 use super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    ParameterVector,
-    Probability,
-    QubitCount,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, Probability, QubitCount,
     DEFAULT_MAX_ITERATIONS,
 };
 
@@ -131,8 +119,7 @@ use super::types::{
 // =============================================================================
 
 /// Stable Grover algorithm contract version.
-pub const GROVER_VERSION: AlgorithmVersion =
-    AlgorithmVersion::new(1, 0, 0);
+pub const GROVER_VERSION: AlgorithmVersion = AlgorithmVersion::new(1, 0, 0);
 
 // =============================================================================
 // Iteration policy
@@ -142,19 +129,14 @@ pub const GROVER_VERSION: AlgorithmVersion =
 ///
 /// The optimal iteration count depends on the search-space size and the
 /// number of marked solutions. Callers may also supply an explicit count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum GroverIterationPolicy {
     /// Calculate the standard near-optimal iteration count.
+    #[default]
     Optimal,
 
     /// Execute exactly the supplied number of Grover iterations.
     Explicit(u64),
-}
-
-impl Default for GroverIterationPolicy {
-    fn default() -> Self {
-        Self::Optimal
-    }
 }
 
 impl GroverIterationPolicy {
@@ -187,14 +169,26 @@ impl GroverIterationPolicy {
 /// Grover orchestration itself never manipulates gates.
 pub trait GroverCircuitBuilder {
     /// Returns the number of logical qubits used by the search circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn qubit_count(&self) -> Result<QubitCount>;
 
     /// Returns a stable identifier for the circuit construction.
     ///
     /// This must be an identifier, not a backend handle or credential.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn builder_id(&self) -> Result<String>;
 
     /// Validates the builder independently of a concrete backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `qubit_count` or `builder_id` fails.
     fn validate(&self) -> Result<()> {
         let _ = self.qubit_count()?;
         let _ = self.builder_id()?;
@@ -205,6 +199,10 @@ pub trait GroverCircuitBuilder {
     ///
     /// `iterations` is guaranteed by the caller to be within the configured
     /// algorithm-level resource limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the built value is invalid.
     fn build(&self, iterations: u64) -> Result<QuantumCircuit>;
 }
 
@@ -230,20 +228,11 @@ impl<B> fmt::Debug for GroverProblem<B>
 where
     B: fmt::Debug,
 {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("GroverProblem")
-            .field(
-                "search_space_size",
-                &self.search_space_size,
-            )
-            .field(
-                "solution_count",
-                &self.solution_count,
-            )
+            .field("search_space_size", &self.search_space_size)
+            .field("solution_count", &self.solution_count)
             .field("builder", &self.builder)
             .field("qubit_count", &self.qubit_count)
             .finish()
@@ -255,60 +244,52 @@ where
     B: GroverCircuitBuilder,
 {
     /// Creates and validates a Grover problem.
-    pub fn new(
-        search_space_size: u64,
-        solution_count: u64,
-        builder: B,
-    ) -> Result<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `qubit_count` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn new(search_space_size: u64, solution_count: u64, builder: B) -> Result<Self> {
         if search_space_size == 0 {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "search_space_size",
-                    "Grover search space must contain at least one state",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "search_space_size",
+                "Grover search space must contain at least one state",
+            ));
         }
 
         if solution_count == 0 {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "solution_count",
-                    "Grover requires at least one marked solution",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "solution_count",
+                "Grover requires at least one marked solution",
+            ));
         }
 
         if solution_count > search_space_size {
-            return Err(
-                AlgorithmError::dimension_mismatch(
-                    "search_space_size",
-                    search_space_size as usize,
-                    "solution_count",
-                    solution_count as usize,
-                    "number of marked solutions cannot exceed the search space",
-                ),
-            );
+            return Err(AlgorithmError::dimension_mismatch(
+                "search_space_size",
+                search_space_size as usize,
+                "solution_count",
+                solution_count as usize,
+                "number of marked solutions cannot exceed the search space",
+            ));
         }
 
         builder.validate()?;
 
         let qubit_count = builder.qubit_count()?;
 
-        let representable_states = representable_state_count(
-            qubit_count.get(),
-        );
+        let representable_states = representable_state_count(qubit_count.get());
 
         if search_space_size > representable_states {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "search_space_size",
-                    format!(
-                        "search space {} exceeds the {}-qubit logical state space",
-                        search_space_size,
-                        representable_states
-                    ),
+            return Err(AlgorithmError::invalid_configuration(
+                "search_space_size",
+                format!(
+                    "search space {search_space_size} exceeds the {representable_states}-qubit logical state space"
                 ),
-            );
+            ));
         }
 
         Ok(Self {
@@ -338,7 +319,7 @@ where
     }
 
     /// Returns the circuit builder.
-    pub fn builder(&self) -> &B {
+    pub const fn builder(&self) -> &B {
         &self.builder
     }
 
@@ -351,6 +332,22 @@ where
     ///
     /// At least one iteration is returned for a non-trivial search where the
     /// mathematical estimate would otherwise round to zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: numerical processing became unstable.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn optimal_iterations(&self) -> Result<u64> {
         let n = self.search_space_size as f64;
         let m = self.solution_count as f64;
@@ -358,33 +355,19 @@ where
         let ratio = n / m;
 
         if !ratio.is_finite() || ratio <= 0.0 {
-            return Err(
-                AlgorithmError::NumericalInstability {
-                    operation:
-                        "grover_iteration_calculation"
-                            .to_string(),
-                    message:
-                        "invalid search-space/solution ratio"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::NumericalInstability {
+                operation: "grover_iteration_calculation".to_string(),
+                message: "invalid search-space/solution ratio".to_string(),
+            });
         }
 
-        let estimate =
-            (std::f64::consts::PI / 4.0)
-                * ratio.sqrt();
+        let estimate = (std::f64::consts::PI / 4.0) * ratio.sqrt();
 
         if !estimate.is_finite() {
-            return Err(
-                AlgorithmError::NumericalInstability {
-                    operation:
-                        "grover_iteration_calculation"
-                            .to_string(),
-                    message:
-                        "Grover iteration estimate is non-finite"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::NumericalInstability {
+                operation: "grover_iteration_calculation".to_string(),
+                message: "Grover iteration estimate is non-finite".to_string(),
+            });
         }
 
         let iterations = estimate.floor() as u64;
@@ -398,7 +381,7 @@ where
 // =============================================================================
 
 /// Complete Grover execution configuration.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GroverConfig {
     /// Quantum execution policy.
     pub execution: ExecutionConfig,
@@ -419,12 +402,9 @@ pub struct GroverConfig {
 impl Default for GroverConfig {
     fn default() -> Self {
         Self {
-            execution:
-                ExecutionConfig::default(),
-            iteration_policy:
-                GroverIterationPolicy::Optimal,
-            max_iterations:
-                DEFAULT_MAX_ITERATIONS,
+            execution: ExecutionConfig::default(),
+            iteration_policy: GroverIterationPolicy::Optimal,
+            max_iterations: DEFAULT_MAX_ITERATIONS,
             measure_solution: true,
         }
     }
@@ -432,80 +412,59 @@ impl Default for GroverConfig {
 
 impl GroverConfig {
     /// Validates the complete execution configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: determinism contract was violated; or when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         self.execution.validate()?;
 
         if self.max_iterations == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "max_iterations",
-                    "maximum Grover iterations must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "max_iterations",
+                "maximum Grover iterations must be greater than zero",
+            ));
         }
 
-        if self.max_iterations
-            > DEFAULT_MAX_ITERATIONS
-        {
-            return Err(
-                AlgorithmError::resource_limit_exceeded(
-                    "iterations",
-                    self.max_iterations,
-                    DEFAULT_MAX_ITERATIONS,
-                    "Grover maximum iterations exceeds the global algorithm limit",
-                ),
-            );
+        if self.max_iterations > DEFAULT_MAX_ITERATIONS {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                "iterations",
+                self.max_iterations,
+                DEFAULT_MAX_ITERATIONS,
+                "Grover maximum iterations exceeds the global algorithm limit",
+            ));
         }
 
-        if let GroverIterationPolicy::Explicit(
-            iterations,
-        ) = self.iteration_policy
-        {
+        if let GroverIterationPolicy::Explicit(iterations) = self.iteration_policy {
             if iterations == 0 {
-                return Err(
-                    AlgorithmError::invalid_configuration(
-                        "iteration_policy",
-                        "explicit Grover iteration count must be greater than zero",
-                    ),
-                );
+                return Err(AlgorithmError::invalid_configuration(
+                    "iteration_policy",
+                    "explicit Grover iteration count must be greater than zero",
+                ));
             }
 
             if iterations > self.max_iterations {
-                return Err(
-                    AlgorithmError::resource_limit_exceeded(
-                        "iterations",
-                        iterations,
-                        self.max_iterations,
-                        "explicit Grover iteration count exceeds configured maximum",
-                    ),
-                );
+                return Err(AlgorithmError::resource_limit_exceeded(
+                    "iterations",
+                    iterations,
+                    self.max_iterations,
+                    "explicit Grover iteration count exceeds configured maximum",
+                ));
             }
         }
 
-        if self.measure_solution
-            && self.execution.shots.is_none()
-        {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "execution.shots",
-                    "Grover solution measurement requires a positive shot count",
-                ),
-            );
+        if self.measure_solution && self.execution.shots.is_none() {
+            return Err(AlgorithmError::invalid_configuration(
+                "execution.shots",
+                "Grover solution measurement requires a positive shot count",
+            ));
         }
 
-        if self.execution.deterministic
-            && self.execution.seed.is_none()
-        {
-            return Err(
-                AlgorithmError::DeterminismViolation {
-                    contract:
-                        "deterministic Grover execution"
-                            .to_string(),
-                    message:
-                        "deterministic Grover execution requires an explicit seed"
-                            .to_string(),
-                },
-            );
+        if self.execution.deterministic && self.execution.seed.is_none() {
+            return Err(AlgorithmError::DeterminismViolation {
+                contract: "deterministic Grover execution".to_string(),
+                message: "deterministic Grover execution requires an explicit seed".to_string(),
+            });
         }
 
         Ok(())
@@ -564,142 +523,87 @@ pub struct GroverResult {
 impl GroverResult {
     /// Returns whether a measured solution is available.
     #[must_use]
-    pub fn has_solution(&self) -> bool {
+    pub const fn has_solution(&self) -> bool {
         self.best_bitstring.is_some()
     }
 
     /// Validates the complete result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: internal software invariant was violated; A numerical value was non-finite.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn validate(&self) -> Result<()> {
-        if self.metadata.algorithm
-            != AlgorithmId::Grover
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_result_algorithm_identity"
-                            .to_string(),
-                    message:
-                        "Grover result metadata must identify Grover"
-                            .to_string(),
-                },
-            );
+        if self.metadata.algorithm != AlgorithmId::Grover {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_result_algorithm_identity".to_string(),
+                message: "Grover result metadata must identify Grover".to_string(),
+            });
         }
 
-        if self.metadata.version
-            != GROVER_VERSION
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_result_algorithm_version"
-                            .to_string(),
-                    message:
-                        "Grover result contains an unexpected algorithm version"
-                            .to_string(),
-                },
-            );
+        if self.metadata.version != GROVER_VERSION {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_result_algorithm_version".to_string(),
+                message: "Grover result contains an unexpected algorithm version".to_string(),
+            });
         }
 
         if self.search_space_size == 0 {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_non_empty_search_space"
-                            .to_string(),
-                    message:
-                        "Grover result cannot contain an empty search space"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_non_empty_search_space".to_string(),
+                message: "Grover result cannot contain an empty search space".to_string(),
+            });
         }
 
-        if self.solution_count == 0
-            || self.solution_count
-                > self.search_space_size
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_solution_count"
-                            .to_string(),
-                    message:
-                        "Grover result contains an invalid solution count"
-                            .to_string(),
-                },
-            );
+        if self.solution_count == 0 || self.solution_count > self.search_space_size {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_solution_count".to_string(),
+                message: "Grover result contains an invalid solution count".to_string(),
+            });
         }
 
         if self.iterations == 0 {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_iterations"
-                            .to_string(),
-                    message:
-                        "Grover result must contain at least one iteration"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_iterations".to_string(),
+                message: "Grover result must contain at least one iteration".to_string(),
+            });
         }
 
-        if let Some(probability) =
-            self.best_probability
-        {
-            if !probability.is_finite()
-                || !(0.0..=1.0)
-                    .contains(&probability)
-            {
-                return Err(
-                    AlgorithmError::NonFiniteValue {
-                        field:
-                            "best_probability"
-                                .to_string(),
-                        value: probability,
-                    },
-                );
+        if let Some(probability) = self.best_probability {
+            if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+                return Err(AlgorithmError::NonFiniteValue {
+                    field: "best_probability".to_string(),
+                    value: probability,
+                });
             }
         }
 
-        if let Some(bitstring) =
-            &self.best_bitstring
-        {
+        if let Some(bitstring) = &self.best_bitstring {
             if bitstring.is_empty() {
-                return Err(
-                    AlgorithmError::InternalInvariantViolation {
-                        invariant:
-                            "grover_non_empty_bitstring"
-                                .to_string(),
-                        message:
-                            "Grover result contains an empty bitstring"
-                                .to_string(),
-                    },
-                );
+                return Err(AlgorithmError::InternalInvariantViolation {
+                    invariant: "grover_non_empty_bitstring".to_string(),
+                    message: "Grover result contains an empty bitstring".to_string(),
+                });
             }
 
-            if bitstring.len()
-                != self.qubit_count.get() as usize
-            {
-                return Err(
-                    AlgorithmError::dimension_mismatch(
-                        "qubit_count",
-                        self.qubit_count.get() as usize,
-                        "bitstring_length",
-                        bitstring.len(),
-                        "measured Grover bitstring must contain exactly one bit per logical qubit",
-                    ),
-                );
+            if bitstring.len() != self.qubit_count.get() as usize {
+                return Err(AlgorithmError::dimension_mismatch(
+                    "qubit_count",
+                    self.qubit_count.get() as usize,
+                    "bitstring_length",
+                    bitstring.len(),
+                    "measured Grover bitstring must contain exactly one bit per logical qubit",
+                ));
             }
 
-            if !bitstring
-                .bytes()
-                .all(|byte| byte == b'0' || byte == b'1')
-            {
-                return Err(
-                    AlgorithmError::invalid_input(
-                        "best_bitstring",
-                        "Grover measurement result must contain only binary characters",
-                    ),
-                );
+            if !bitstring.bytes().all(|byte| byte == b'0' || byte == b'1') {
+                return Err(AlgorithmError::invalid_input(
+                    "best_bitstring",
+                    "Grover measurement result must contain only binary characters",
+                ));
             }
         }
 
@@ -724,71 +628,53 @@ impl Grover {
 
     /// Returns stable Grover metadata.
     #[must_use]
-    pub const fn metadata()
-        -> AlgorithmMetadata
-    {
-        AlgorithmMetadata::new(
-            AlgorithmId::Grover,
-            GROVER_VERSION,
-        )
+    pub const fn metadata() -> AlgorithmMetadata {
+        AlgorithmMetadata::new(AlgorithmId::Grover, GROVER_VERSION)
     }
 
     /// Resolves the requested iteration policy.
-    fn resolve_iterations<B>(
-        problem: &GroverProblem<B>,
-        config: &GroverConfig,
-    ) -> Result<u64>
+    fn resolve_iterations<B>(problem: &GroverProblem<B>, config: &GroverConfig) -> Result<u64>
     where
         B: GroverCircuitBuilder,
     {
-        let iterations =
-            match config.iteration_policy {
-                GroverIterationPolicy::Optimal =>
-                    problem.optimal_iterations()?,
-                GroverIterationPolicy::Explicit(
-                    iterations,
-                ) => iterations,
-            };
+        let iterations = match config.iteration_policy {
+            GroverIterationPolicy::Optimal => problem.optimal_iterations()?,
+            GroverIterationPolicy::Explicit(iterations) => iterations,
+        };
 
         if iterations == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "iterations",
-                    "Grover requires at least one iteration",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "iterations",
+                "Grover requires at least one iteration",
+            ));
         }
 
-        if iterations
-            > config.max_iterations
-        {
-            return Err(
-                AlgorithmError::resource_limit_exceeded(
-                    "iterations",
-                    iterations,
-                    config.max_iterations,
-                    "calculated Grover iteration count exceeds configured maximum",
-                ),
-            );
+        if iterations > config.max_iterations {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                "iterations",
+                iterations,
+                config.max_iterations,
+                "calculated Grover iteration count exceeds configured maximum",
+            ));
         }
 
-        if iterations
-            > DEFAULT_MAX_ITERATIONS
-        {
-            return Err(
-                AlgorithmError::resource_limit_exceeded(
-                    "iterations",
-                    iterations,
-                    DEFAULT_MAX_ITERATIONS,
-                    "Grover iteration count exceeds the global algorithm limit",
-                ),
-            );
+        if iterations > DEFAULT_MAX_ITERATIONS {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                "iterations",
+                iterations,
+                DEFAULT_MAX_ITERATIONS,
+                "Grover iteration count exceeds the global algorithm limit",
+            ));
         }
 
         Ok(iterations)
     }
 
     /// Executes Grover search and optionally measures the final state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] in these cases: internal software invariant was violated; or when `validate`, `resolve_iterations`, `qubit_count` or `build` fails.
     pub fn search<B, E>(
         &self,
         problem: &GroverProblem<B>,
@@ -801,110 +687,56 @@ impl Grover {
     {
         config.validate()?;
 
-        let iterations =
-            Self::resolve_iterations(
-                problem,
-                config,
-            )?;
+        let iterations = Self::resolve_iterations(problem, config)?;
 
         problem.builder.validate()?;
 
-        let actual_qubits =
-            problem.builder.qubit_count()?;
+        let actual_qubits = problem.builder.qubit_count()?;
 
-        if actual_qubits
-            != problem.qubit_count
-        {
-            return Err(
-                AlgorithmError::InternalInvariantViolation {
-                    invariant:
-                        "grover_problem_qubit_count"
-                            .to_string(),
-                    message:
-                        "Grover builder qubit count changed after problem validation"
-                            .to_string(),
-                },
-            );
+        if actual_qubits != problem.qubit_count {
+            return Err(AlgorithmError::InternalInvariantViolation {
+                invariant: "grover_problem_qubit_count".to_string(),
+                message: "Grover builder qubit count changed after problem validation".to_string(),
+            });
         }
 
-        let circuit =
-            problem.builder.build(iterations)?;
+        let circuit = problem.builder.build(iterations)?;
 
         if config.measure_solution {
-            let request =
-                ExecutionRequest::measurement(
-                    circuit,
-                    config.execution.clone(),
-                )?
+            let request = ExecutionRequest::measurement(circuit, config.execution.clone())?
                 .with_algorithm("grover")?
-                .with_operation(
-                    "search_measurement",
-                )?;
+                .with_operation("search_measurement")?;
 
-            let execution =
-                execute(
-                    executor,
-                    &request,
-                )?;
+            let execution = execute(executor, &request)?;
 
-            Self::build_result(
-                problem,
-                iterations,
-                execution,
-            )
+            Self::build_result(problem, iterations, execution)
         } else {
             /*
              * State-preparation mode deliberately does not invent a
              * backend-specific state representation.
              */
-            let request =
-                ExecutionRequest::state_preparation(
-                    circuit,
-                    config.execution.clone(),
-                )?
+            let request = ExecutionRequest::state_preparation(circuit, config.execution.clone())?
                 .with_algorithm("grover")?
-                .with_operation(
-                    "search_state_preparation",
-                )?;
+                .with_operation("search_state_preparation")?;
 
-            let execution =
-                execute(
-                    executor,
-                    &request,
-                )?;
+            let execution = execute(executor, &request)?;
 
-            let result =
-                GroverResult {
-                    metadata:
-                        Self::metadata(),
-                    search_space_size:
-                        problem
-                            .search_space_size,
-                    solution_count:
-                        problem.solution_count,
-                    qubit_count:
-                        problem.qubit_count,
+            let result = GroverResult {
+                metadata: Self::metadata(),
+                search_space_size: problem.search_space_size,
+                solution_count: problem.solution_count,
+                qubit_count: problem.qubit_count,
+                iterations,
+                best_bitstring: None,
+                best_probability: None,
+                statistics: GroverStatistics {
                     iterations,
-                    best_bitstring: None,
-                    best_probability: None,
-                    statistics:
-                        GroverStatistics {
-                            iterations,
-                            circuit_executions:
-                                execution
-                                    .circuit_executions(),
-                            shots:
-                                execution
-                                    .shots_executed()
-                                    .map(
-                                        |shots| {
-                                            shots
-                                                .get()
-                                        },
-                                    )
-                                    .unwrap_or(0),
-                        },
-                };
+                    circuit_executions: execution.circuit_executions(),
+                    shots: execution
+                        .shots_executed()
+                        .map_or(0, super::types::ShotCount::get),
+                },
+            };
 
             result.validate()?;
 
@@ -913,6 +745,10 @@ impl Grover {
     }
 
     /// Converts an execution result into a validated Grover result.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn build_result<B>(
         problem: &GroverProblem<B>,
         iterations: u64,
@@ -921,54 +757,24 @@ impl Grover {
     where
         B: GroverCircuitBuilder,
     {
-        let selected =
-            Self::best_measurement(
-                execution.probabilities(),
-            );
+        let selected = Self::best_measurement(execution.probabilities());
 
-        let result =
-            GroverResult {
-                metadata:
-                    Self::metadata(),
-                search_space_size:
-                    problem.search_space_size,
-                solution_count:
-                    problem.solution_count,
-                qubit_count:
-                    problem.qubit_count,
+        let result = GroverResult {
+            metadata: Self::metadata(),
+            search_space_size: problem.search_space_size,
+            solution_count: problem.solution_count,
+            qubit_count: problem.qubit_count,
+            iterations,
+            best_bitstring: selected.as_ref().map(|(state, _)| state.clone()),
+            best_probability: selected.map(|(_, probability)| probability),
+            statistics: GroverStatistics {
                 iterations,
-                best_bitstring:
-                    selected
-                        .as_ref()
-                        .map(
-                            |(state, _)| {
-                                state.clone()
-                            },
-                        ),
-                best_probability:
-                    selected
-                        .map(
-                            |(_, probability)| {
-                                probability
-                            },
-                        ),
-                statistics:
-                    GroverStatistics {
-                        iterations,
-                        circuit_executions:
-                            execution
-                                .circuit_executions(),
-                        shots:
-                            execution
-                                .shots_executed()
-                                .map(
-                                    |shots| {
-                                        shots.get()
-                                    },
-                                )
-                                .unwrap_or(0),
-                    },
-            };
+                circuit_executions: execution.circuit_executions(),
+                shots: execution
+                    .shots_executed()
+                    .map_or(0, super::types::ShotCount::get),
+            },
+        };
 
         result.validate()?;
 
@@ -981,44 +787,27 @@ impl Grover {
     /// key ordering. When two states have exactly equal probability, the
     /// lexicographically smaller bitstring wins.
     fn best_measurement(
-        probabilities:
-            &std::collections::BTreeMap<
-                String,
-                Probability,
-            >,
+        probabilities: &std::collections::BTreeMap<String, Probability>,
     ) -> Option<(String, f64)> {
         probabilities
             .iter()
             .max_by(
-                |(left_key, left_probability),
-                 (right_key, right_probability)| {
+                |(left_key, left_probability), (right_key, right_probability)| {
                     left_probability
                         .get()
-                        .partial_cmp(
-                            &right_probability.get(),
-                        )
-                        .unwrap_or(
-                            Ordering::Equal,
-                        )
+                        .partial_cmp(&right_probability.get())
+                        .unwrap_or(Ordering::Equal)
                         .then_with(|| {
                             /*
                              * Reverse the lexical comparison because `max_by`
                              * otherwise selects the lexicographically larger
                              * key on an exact probability tie.
                              */
-                            right_key
-                                .cmp(left_key)
+                            right_key.cmp(left_key)
                         })
                 },
             )
-            .map(
-                |(bitstring, probability)| {
-                    (
-                        bitstring.clone(),
-                        probability.get(),
-                    )
-                },
-            )
+            .map(|(bitstring, probability)| (bitstring.clone(), probability.get()))
     }
 }
 
@@ -1030,9 +819,7 @@ impl Grover {
 ///
 /// For 64 or more qubits, `u64::MAX` is used as the conservative representable
 /// bound because the algorithm-level search-space type itself is `u64`.
-fn representable_state_count(
-    qubits: u64,
-) -> u64 {
+const fn representable_state_count(qubits: u64) -> u64 {
     if qubits >= 64 {
         u64::MAX
     } else {
@@ -1055,28 +842,19 @@ mod tests {
     }
 
     impl GroverCircuitBuilder for TestBuilder {
-        fn qubit_count(
-            &self,
-        ) -> Result<QubitCount> {
+        fn qubit_count(&self) -> Result<QubitCount> {
             Ok(self.qubits)
         }
 
-        fn builder_id(
-            &self,
-        ) -> Result<String> {
+        fn builder_id(&self) -> Result<String> {
             Ok(self.id.to_string())
         }
 
-        fn build(
-            &self,
-            _iterations: u64,
-        ) -> Result<QuantumCircuit> {
-            Err(
-                AlgorithmError::unsupported_operation(
-                    "test_builder",
-                    "circuit construction is not required by this validation test",
-                ),
-            )
+        fn build(&self, _iterations: u64) -> Result<QuantumCircuit> {
+            Err(AlgorithmError::unsupported_operation(
+                "test_builder",
+                "circuit construction is not required by this validation test",
+            ))
         }
     }
 
@@ -1090,186 +868,114 @@ mod tests {
 
     #[test]
     fn problem_rejects_empty_search_space() {
-        let builder =
-            TestBuilder {
-                qubits:
-                    QubitCount::new(3)
-                        .expect("valid qubit count"),
-                id: "test",
-            };
+        let builder = TestBuilder {
+            qubits: QubitCount::new(3).expect("valid qubit count"),
+            id: "test",
+        };
 
-        assert!(
-            GroverProblem::new(
-                0,
-                1,
-                builder,
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(0, 1, builder,).is_err());
     }
 
     #[test]
     fn problem_rejects_zero_solutions() {
-        let builder =
-            TestBuilder {
-                qubits:
-                    QubitCount::new(3)
-                        .expect("valid qubit count"),
-                id: "test",
-            };
+        let builder = TestBuilder {
+            qubits: QubitCount::new(3).expect("valid qubit count"),
+            id: "test",
+        };
 
-        assert!(
-            GroverProblem::new(
-                8,
-                0,
-                builder,
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(8, 0, builder,).is_err());
     }
 
     #[test]
     fn problem_rejects_too_many_solutions() {
-        let builder =
-            TestBuilder {
-                qubits:
-                    QubitCount::new(3)
-                        .expect("valid qubit count"),
-                id: "test",
-            };
+        let builder = TestBuilder {
+            qubits: QubitCount::new(3).expect("valid qubit count"),
+            id: "test",
+        };
 
-        assert!(
-            GroverProblem::new(
-                8,
-                9,
-                builder,
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(8, 9, builder,).is_err());
     }
 
     #[test]
     fn problem_rejects_search_space_larger_than_qubit_space() {
-        let builder =
-            TestBuilder {
-                qubits:
-                    QubitCount::new(3)
-                        .expect("valid qubit count"),
-                id: "test",
-            };
+        let builder = TestBuilder {
+            qubits: QubitCount::new(3).expect("valid qubit count"),
+            id: "test",
+        };
 
-        assert!(
-            GroverProblem::new(
-                9,
-                1,
-                builder,
-            )
-            .is_err()
-        );
+        assert!(GroverProblem::new(9, 1, builder,).is_err());
     }
 
     #[test]
     fn optimal_iterations_for_single_solution() {
-        let builder =
-            TestBuilder {
-                qubits:
-                    QubitCount::new(2)
-                        .expect("valid qubit count"),
-                id: "test",
-            };
+        let builder = TestBuilder {
+            qubits: QubitCount::new(2).expect("valid qubit count"),
+            id: "test",
+        };
 
-        let problem =
-            GroverProblem::new(
-                4,
-                1,
-                builder,
-            )
-            .expect("valid Grover problem");
+        let problem = GroverProblem::new(4, 1, builder).expect("valid Grover problem");
 
         assert_eq!(
-            problem
-                .optimal_iterations()
-                .expect("valid iteration count"),
+            problem.optimal_iterations().expect("valid iteration count"),
             1
         );
     }
 
     #[test]
     fn explicit_zero_iterations_are_rejected() {
-        let config =
-            GroverConfig {
-                iteration_policy:
-                    GroverIterationPolicy::Explicit(
-                        0,
-                    ),
-                ..GroverConfig::default()
-            };
+        let config = GroverConfig {
+            iteration_policy: GroverIterationPolicy::Explicit(0),
+            ..GroverConfig::default()
+        };
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn explicit_iterations_cannot_exceed_limit() {
-        let config =
-            GroverConfig {
-                iteration_policy:
-                    GroverIterationPolicy::Explicit(
-                        100,
-                    ),
-                max_iterations: 10,
-                ..GroverConfig::default()
-            };
+        let config = GroverConfig {
+            iteration_policy: GroverIterationPolicy::Explicit(100),
+            max_iterations: 10,
+            ..GroverConfig::default()
+        };
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn deterministic_mode_requires_seed() {
-        let config =
-            GroverConfig {
-                execution:
-                    ExecutionConfig {
-                        deterministic: true,
-                        seed: None,
-                        ..ExecutionConfig::default()
-                    },
-                ..GroverConfig::default()
-            };
+        let config = GroverConfig {
+            execution: ExecutionConfig {
+                deterministic: true,
+                seed: None,
+                ..ExecutionConfig::default()
+            },
+            ..GroverConfig::default()
+        };
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn measurement_requires_shots() {
-        let config =
-            GroverConfig {
-                execution:
-                    ExecutionConfig {
-                        shots: None,
-                        ..ExecutionConfig::default()
-                    },
-                measure_solution: true,
-                ..GroverConfig::default()
-            };
+        let config = GroverConfig {
+            execution: ExecutionConfig {
+                shots: None,
+                ..ExecutionConfig::default()
+            },
+            measure_solution: true,
+            ..GroverConfig::default()
+        };
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn representable_state_count_is_correct() {
-        assert_eq!(
-            representable_state_count(1),
-            2
-        );
+        assert_eq!(representable_state_count(1), 2);
 
-        assert_eq!(
-            representable_state_count(3),
-            8
-        );
+        assert_eq!(representable_state_count(3), 8);
 
-        assert_eq!(
-            representable_state_count(64),
-            u64::MAX
-        );
+        assert_eq!(representable_state_count(64), u64::MAX);
     }
 }

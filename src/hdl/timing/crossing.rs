@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -74,6 +73,10 @@ impl HdlCdcPropertyName {
     ///
     /// This boundary check rejects empty names, whitespace, and control
     /// characters. It does not replace validation by the canonical lexer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlCdcModelError`] in these cases: a source-level name is malformed.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlCdcModelError> {
         let value = value.into();
 
@@ -174,11 +177,7 @@ pub struct HdlCdcProperty {
 impl HdlCdcProperty {
     /// Creates a property referencing its canonical AST value expression.
     #[must_use]
-    pub const fn new(
-        node_id: NodeId,
-        name: HdlCdcPropertyName,
-        value_expression: NodeId,
-    ) -> Self {
+    pub const fn new(node_id: NodeId, name: HdlCdcPropertyName, value_expression: NodeId) -> Self {
         Self {
             node_id,
             name,
@@ -194,7 +193,7 @@ impl HdlCdcProperty {
 
     /// Returns the property name.
     #[must_use]
-    pub fn name(&self) -> &HdlCdcPropertyName {
+    pub const fn name(&self) -> &HdlCdcPropertyName {
         &self.name
     }
 
@@ -231,6 +230,10 @@ impl HdlClockDomainCrossing {
     ///
     /// This constructor does not resolve endpoints, validate protocol
     /// semantics, or establish crossing safety.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlCdcModelError`] in these cases: the declaration node was reused as a property item node; a property item node occurs more than once in one declaration.
     pub fn new(
         source_node: NodeId,
         payload_expressions: Vec<NodeId>,
@@ -240,11 +243,9 @@ impl HdlClockDomainCrossing {
 
         for property in &properties {
             if property.node_id() == source_node {
-                return Err(
-                    HdlCdcModelError::DeclarationNodeReusedAsProperty {
-                        node: source_node,
-                    },
-                );
+                return Err(HdlCdcModelError::DeclarationNodeReusedAsProperty {
+                    node: source_node,
+                });
             }
 
             if !property_nodes.insert(property.node_id()) {
@@ -408,7 +409,7 @@ impl ResolvedCdcCrossing {
 
     /// Returns the declared mitigation evidence.
     #[must_use]
-    pub fn mitigation(&self) -> &CdcMitigation {
+    pub const fn mitigation(&self) -> &CdcMitigation {
         &self.mitigation
     }
 }
@@ -548,13 +549,13 @@ where
 /// Lazily classifies crossings without collecting all findings.
 ///
 /// The caller can stream results and apply an explicit operational budget.
-pub fn analyze_crossings_iter<I>(
-    crossings: I,
-) -> impl Iterator<Item = CdcFinding>
+pub fn analyze_crossings_iter<I>(crossings: I) -> impl Iterator<Item = CdcFinding>
 where
     I: IntoIterator<Item = ResolvedCdcCrossing>,
 {
-    crossings.into_iter().map(|crossing| analyze_crossing(&crossing))
+    crossings
+        .into_iter()
+        .map(|crossing| analyze_crossing(&crossing))
 }
 
 /// Structural errors detected while constructing the source-level CDC model.
@@ -623,13 +624,9 @@ mod tests {
 
     #[test]
     fn property_names_support_builtin_and_extension_properties() {
-        let builtin =
-            HdlCdcPropertyName::new("from").expect("valid built-in name");
+        let builtin = HdlCdcPropertyName::new("from").expect("valid built-in name");
         assert_eq!(builtin.as_str(), "from");
-        assert_eq!(
-            builtin.standard_kind(),
-            Some(StandardCdcProperty::From)
-        );
+        assert_eq!(builtin.standard_kind(), Some(StandardCdcProperty::From));
 
         let extension = HdlCdcPropertyName::new("vendor_protocol_v2")
             .expect("unknown property names remain representable");
@@ -657,10 +654,7 @@ mod tests {
         .expect("property nodes are unique");
 
         assert_eq!(crossing.source_node(), node(1));
-        assert_eq!(
-            crossing.payload_expressions(),
-            &[node(10), node(11)]
-        );
+        assert_eq!(crossing.payload_expressions(), &[node(10), node(11)]);
         assert_eq!(crossing.properties_named("mode").count(), 2);
     }
 
@@ -721,10 +715,7 @@ mod tests {
             CdcMitigation::NoneDeclared,
         ));
 
-        assert_eq!(
-            finding.assessment(),
-            CdcAssessment::UnsafeUnmitigated
-        );
+        assert_eq!(finding.assessment(), CdcAssessment::UnsafeUnmitigated);
         assert!(!finding.is_same_domain());
     }
 
@@ -740,33 +731,19 @@ mod tests {
         ];
 
         for mitigation in mitigations {
-            let finding = analyze_crossing(&resolved(
-                Some(node(10)),
-                Some(node(11)),
-                mitigation,
-            ));
+            let finding = analyze_crossing(&resolved(Some(node(10)), Some(node(11)), mitigation));
 
-            assert_eq!(
-                finding.assessment(),
-                CdcAssessment::RequiresVerification
-            );
+            assert_eq!(finding.assessment(), CdcAssessment::RequiresVerification);
         }
     }
 
     #[test]
     fn unresolved_endpoints_remain_indeterminate() {
-        let cases = [
-            (None, None),
-            (None, Some(node(11))),
-            (Some(node(10)), None),
-        ];
+        let cases = [(None, None), (None, Some(node(11))), (Some(node(10)), None)];
 
         for (source, destination) in cases {
-            let finding = analyze_crossing(&resolved(
-                source,
-                destination,
-                CdcMitigation::NoneDeclared,
-            ));
+            let finding =
+                analyze_crossing(&resolved(source, destination, CdcMitigation::NoneDeclared));
 
             assert_eq!(finding.assessment(), CdcAssessment::Indeterminate);
         }
@@ -775,44 +752,22 @@ mod tests {
     #[test]
     fn batch_analysis_preserves_input_order() {
         let findings = analyze_crossings(vec![
-            resolved(
-                Some(node(10)),
-                Some(node(10)),
-                CdcMitigation::NoneDeclared,
-            ),
-            resolved(
-                Some(node(10)),
-                Some(node(11)),
-                CdcMitigation::NoneDeclared,
-            ),
+            resolved(Some(node(10)), Some(node(10)), CdcMitigation::NoneDeclared),
+            resolved(Some(node(10)), Some(node(11)), CdcMitigation::NoneDeclared),
             resolved(None, Some(node(12)), CdcMitigation::Handshake),
         ]);
 
         assert_eq!(findings.len(), 3);
         assert_eq!(findings[0].assessment(), CdcAssessment::SameDomain);
-        assert_eq!(
-            findings[1].assessment(),
-            CdcAssessment::UnsafeUnmitigated
-        );
-        assert_eq!(
-            findings[2].assessment(),
-            CdcAssessment::Indeterminate
-        );
+        assert_eq!(findings[1].assessment(), CdcAssessment::UnsafeUnmitigated);
+        assert_eq!(findings[2].assessment(), CdcAssessment::Indeterminate);
     }
 
     #[test]
     fn iterator_and_batch_analysis_agree() {
         let input = vec![
-            resolved(
-                Some(node(10)),
-                Some(node(11)),
-                CdcMitigation::Handshake,
-            ),
-            resolved(
-                Some(node(12)),
-                Some(node(12)),
-                CdcMitigation::NoneDeclared,
-            ),
+            resolved(Some(node(10)), Some(node(11)), CdcMitigation::Handshake),
+            resolved(Some(node(12)), Some(node(12)), CdcMitigation::NoneDeclared),
         ];
 
         let batch = analyze_crossings(input.clone());

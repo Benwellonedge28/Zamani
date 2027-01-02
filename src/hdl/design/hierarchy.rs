@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -90,11 +89,11 @@
 //!   recursion, deep hierarchy, duplicate definitions, and invalid scopes.
 
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 use crate::frontend::ast::node::node_id::NodeId;
 
-use super::instance::{HdlInstanceList, HdlModuleInstance};
+use super::instance::HdlInstanceList;
 use super::module::{HdlModule, ModuleName};
 
 /// Version of this hierarchy analysis API.
@@ -140,7 +139,7 @@ pub struct UnresolvedModuleReference {
 impl UnresolvedModuleReference {
     /// Return the qualified name of the containing module.
     #[must_use]
-    pub fn containing_module(&self) -> &ModuleName {
+    pub const fn containing_module(&self) -> &ModuleName {
         &self.containing_module
     }
 
@@ -158,7 +157,7 @@ impl UnresolvedModuleReference {
 
     /// Return the qualified name of the referenced module.
     #[must_use]
-    pub fn referenced_module(&self) -> &ModuleName {
+    pub const fn referenced_module(&self) -> &ModuleName {
         &self.referenced_module
     }
 }
@@ -222,13 +221,13 @@ impl HdlHierarchyReport {
 
     /// Return whether every supplied reference resolved to a supplied module.
     #[must_use]
-    pub fn has_unresolved_references(&self) -> bool {
+    pub const fn has_unresolved_references(&self) -> bool {
         !self.unresolved_references.is_empty()
     }
 
     /// Return whether a recursive-instantiation cycle was detected.
     #[must_use]
-    pub fn has_recursive_cycles(&self) -> bool {
+    pub const fn has_recursive_cycles(&self) -> bool {
         !self.recursive_cycles.is_empty()
     }
 
@@ -236,7 +235,7 @@ impl HdlHierarchyReport {
     ///
     /// This is false for a closed recursive component with no root.
     #[must_use]
-    pub fn all_modules_reachable(&self) -> bool {
+    pub const fn all_modules_reachable(&self) -> bool {
         self.unreachable_modules.is_empty()
     }
 }
@@ -258,17 +257,21 @@ impl HdlHierarchy {
     ///
     /// Returns [`HierarchyError`] if the supplied structural records are
     /// inconsistent or invalid.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "the hierarchy takes the instance map its caller built, as it takes the modules"
+    )]
     pub fn build(
         mut modules: Vec<HdlModule>,
         instances_by_module: BTreeMap<NodeId, HdlInstanceList>,
     ) -> Result<Self, HierarchyError> {
         for module in &modules {
-            module.validate().map_err(|error| {
-                HierarchyError::InvalidModule {
+            module
+                .validate()
+                .map_err(|error| HierarchyError::InvalidModule {
                     module: module.name().clone(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         // Sorting first makes indexes and traversal order independent of the
@@ -286,10 +289,7 @@ impl HdlHierarchy {
                 return Err(HierarchyError::DuplicateModuleName { module: name });
             }
 
-            if index_by_declaration
-                .insert(declaration, index)
-                .is_some()
-            {
+            if index_by_declaration.insert(declaration, index).is_some() {
                 return Err(HierarchyError::DuplicateModuleDeclaration {
                     declaration,
                     module: name,
@@ -319,21 +319,21 @@ impl HdlHierarchy {
 
         for (source_index, module) in modules.iter().enumerate() {
             let declaration = module.declaration_id();
-            let instance_list = instances_by_module
-                .get(&declaration)
-                .ok_or_else(|| HierarchyError::MissingInstanceScope {
+            let instance_list = instances_by_module.get(&declaration).ok_or_else(|| {
+                HierarchyError::MissingInstanceScope {
                     module: module.name().clone(),
                     declaration,
-                })?;
+                }
+            })?;
 
             for instance in instance_list.as_slice() {
-                instance.validate().map_err(|error| {
-                    HierarchyError::InvalidInstance {
+                instance
+                    .validate()
+                    .map_err(|error| HierarchyError::InvalidInstance {
                         containing_module: module.name().clone(),
                         instance_name: instance.name().to_owned(),
                         reason: error.to_string(),
-                    }
-                })?;
+                    })?;
 
                 if !module.body_members().contains(&instance.declaration_id()) {
                     return Err(HierarchyError::InstanceNotInModuleBody {
@@ -373,7 +373,7 @@ impl HdlHierarchy {
 
     /// Return the number of supplied module definitions.
     #[must_use]
-    pub fn module_count(&self) -> usize {
+    pub const fn module_count(&self) -> usize {
         self.modules.len()
     }
 
@@ -444,17 +444,15 @@ impl HdlHierarchy {
         let reachable_modules = reachable
             .iter()
             .enumerate()
-            .filter_map(|(index, reached)| {
-                reached.then(|| self.modules[index].name().clone())
-            })
+            .filter(|&(_index, reached)| *reached)
+            .map(|(index, _reached)| self.modules[index].name().clone())
             .collect();
 
         let unreachable_modules = reachable
             .iter()
             .enumerate()
-            .filter_map(|(index, reached)| {
-                (!reached).then(|| self.modules[index].name().clone())
-            })
+            .filter(|&(_index, reached)| !reached)
+            .map(|(index, _reached)| self.modules[index].name().clone())
             .collect();
 
         let recursive_cycles = self.find_cycle_witnesses();
@@ -646,8 +644,7 @@ mod tests {
     }
 
     fn span() -> Span {
-        Span::point_usize(SourceId::from_raw(1), 0)
-            .expect("test span should be representable")
+        Span::point_usize(SourceId::from_raw(1), 0).expect("test span should be representable")
     }
 
     fn module(raw: u64, name: &str, body: Vec<NodeId>) -> HdlModule {
@@ -673,16 +670,13 @@ mod tests {
         .expect("valid test instance")
     }
 
-    fn scopes(
-        entries: Vec<(u64, Vec<HdlModuleInstance>)>,
-    ) -> BTreeMap<NodeId, HdlInstanceList> {
+    fn scopes(entries: Vec<(u64, Vec<HdlModuleInstance>)>) -> BTreeMap<NodeId, HdlInstanceList> {
         entries
             .into_iter()
             .map(|(module_id, instances)| {
                 (
                     node_id(module_id),
-                    HdlInstanceList::from_instances(instances)
-                        .expect("valid instance list"),
+                    HdlInstanceList::from_instances(instances).expect("valid instance list"),
                 )
             })
             .collect()
@@ -719,7 +713,10 @@ mod tests {
 
         let hierarchy = HdlHierarchy::build(
             vec![top],
-            scopes(vec![(1, vec![instance(10, "external", "vendor::External")])]),
+            scopes(vec![(
+                1,
+                vec![instance(10, "external", "vendor::External")],
+            )]),
         )
         .expect("unknown targets are reportable, not structural build failures");
 
@@ -766,8 +763,10 @@ mod tests {
         let report = hierarchy.analyze();
 
         assert!(report.has_recursive_cycles());
-        assert_eq!(report.recursive_cycles()[0].first(),
-                   report.recursive_cycles()[0].last());
+        assert_eq!(
+            report.recursive_cycles()[0].first(),
+            report.recursive_cycles()[0].last()
+        );
     }
 
     #[test]
@@ -780,10 +779,7 @@ mod tests {
             scopes(vec![
                 (
                     1,
-                    vec![
-                        instance(10, "left", "Leaf"),
-                        instance(11, "right", "Leaf"),
-                    ],
+                    vec![instance(10, "left", "Leaf"), instance(11, "right", "Leaf")],
                 ),
                 (2, vec![]),
             ]),

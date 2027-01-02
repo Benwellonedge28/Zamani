@@ -499,7 +499,7 @@ impl TypeBounds {
 
     /// Creates bounds from an owned vector while preserving source order.
     #[must_use]
-    pub fn from_vec(bounds: Vec<TypeExpr>) -> Self {
+    pub const fn from_vec(bounds: Vec<TypeExpr>) -> Self {
         Self(bounds)
     }
 
@@ -507,6 +507,10 @@ impl TypeBounds {
     ///
     /// Source order is the iterator order.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "kept for existing callers; `FromIterator` is also implemented"
+    )]
     pub fn from_iter<I>(bounds: I) -> Self
     where
         I: IntoIterator<Item = TypeExpr>,
@@ -535,13 +539,13 @@ impl TypeBounds {
     ///
     /// This is a source-level collection size, not a machine-resource count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether there are no bounds.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
@@ -627,6 +631,10 @@ impl TypeBounds {
     /// Validates all contained type expressions with the default policy.
     ///
     /// Semantic validity as a generic constraint is intentionally not checked.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -636,10 +644,11 @@ impl TypeBounds {
     ///
     /// The policy is a compiler input and is not part of Zamani language
     /// semantics.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         for bound in &self.0 {
             bound.validate_with_policy(policy)?;
         }
@@ -769,11 +778,9 @@ mod tests {
     #[test]
     fn supports_arbitrary_generic_bound_arity() {
         let bounds = TypeBounds::from_iter(
-            [
-                "A", "B", "C", "D", "E", "F", "G", "H",
-            ]
-            .into_iter()
-            .map(named),
+            ["A", "B", "C", "D", "E", "F", "G", "H"]
+                .into_iter()
+                .map(named),
         );
 
         assert_eq!(bounds.len(), 8);
@@ -793,8 +800,7 @@ mod tests {
 
     #[test]
     fn pop_and_clear_are_structural_operations() {
-        let mut bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let mut bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
         assert_eq!(bounds.pop(), Some(named("B")));
         assert_eq!(bounds.to_source_string(), "A");
@@ -806,10 +812,7 @@ mod tests {
 
     #[test]
     fn validates_canonical_type_expressions() {
-        let bounds = TypeBounds::from_vec(vec![
-            named("Numeric"),
-            named("Serializable"),
-        ]);
+        let bounds = TypeBounds::from_vec(vec![named("Numeric"), named("Serializable")]);
 
         assert!(bounds.validate().is_ok());
     }
@@ -834,33 +837,28 @@ mod tests {
 
     #[test]
     fn borrowed_iteration_preserves_order() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B"), named("C")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B"), named("C")]);
 
-        let names: Vec<String> =
-            bounds.iter().map(TypeExpr::to_source_string).collect();
+        let names: Vec<String> = bounds.iter().map(TypeExpr::to_source_string).collect();
 
         assert_eq!(names, vec!["A", "B", "C"]);
     }
 
     #[test]
     fn display_is_deterministic() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
         assert_eq!(bounds.to_string(), "A + B");
     }
 
     #[test]
     fn serde_round_trip_preserves_structure() {
-        let bounds =
-            TypeBounds::from_vec(vec![named("A"), named("B")]);
+        let bounds = TypeBounds::from_vec(vec![named("A"), named("B")]);
 
-        let encoded = serde_json::to_string(&bounds)
-            .expect("TypeBounds should serialize");
+        let encoded = serde_json::to_string(&bounds).expect("TypeBounds should serialize");
 
-        let decoded: TypeBounds = serde_json::from_str(&encoded)
-            .expect("TypeBounds should deserialize");
+        let decoded: TypeBounds =
+            serde_json::from_str(&encoded).expect("TypeBounds should deserialize");
 
         assert_eq!(decoded, bounds);
     }

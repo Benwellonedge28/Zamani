@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -245,9 +244,7 @@ impl FuzzTargetId {
     pub fn new(value: impl Into<String>) -> Result<Self, FuzzError> {
         let value = value.into();
 
-        if value.trim().is_empty()
-            || value.chars().any(char::is_control)
-        {
+        if value.trim().is_empty() || value.chars().any(char::is_control) {
             return Err(FuzzError::InvalidConfiguration(
                 "invalid fuzz-target identity".into(),
             ));
@@ -432,11 +429,7 @@ impl FuzzInput {
     /// Interpret input as UTF-8 source text.
     pub fn as_source(&self) -> Result<&str, FuzzError> {
         std::str::from_utf8(&self.bytes)
-            .map_err(|error| {
-                FuzzError::InvalidInput(
-                    format!("input is not valid UTF-8: {error}"),
-                )
-            })
+            .map_err(|error| FuzzError::InvalidInput(format!("input is not valid UTF-8: {error}")))
     }
 }
 
@@ -494,10 +487,7 @@ pub enum TargetOutcome {
 /// compiler subsystem supports deterministic operation.
 pub trait FuzzTarget {
     /// Execute the target against one fuzz input.
-    fn execute(
-        &mut self,
-        input: &FuzzInput,
-    ) -> Result<TargetOutcome, String>;
+    fn execute(&mut self, input: &FuzzInput) -> Result<TargetOutcome, String>;
 }
 
 // ============================================================================
@@ -531,16 +521,11 @@ impl<F> FuzzTarget for SourceFuzzTarget<F>
 where
     F: FnMut(&str) -> Result<(), String>,
 {
-    fn execute(
-        &mut self,
-        input: &FuzzInput,
-    ) -> Result<TargetOutcome, String> {
+    fn execute(&mut self, input: &FuzzInput) -> Result<TargetOutcome, String> {
         let source = match input.as_source() {
             Ok(source) => source,
             Err(error) => {
-                return Ok(TargetOutcome::Rejected(
-                    error.to_string(),
-                ));
+                return Ok(TargetOutcome::Rejected(error.to_string()));
             }
         };
 
@@ -630,9 +615,7 @@ pub struct FuzzStatistics {
 
 impl FuzzStatistics {
     fn increment(value: &mut u128) -> Result<(), FuzzError> {
-        *value = value.checked_add(1).ok_or(
-            FuzzError::AccountingOverflow,
-        )?;
+        *value = value.checked_add(1).ok_or(FuzzError::AccountingOverflow)?;
 
         Ok(())
     }
@@ -725,17 +708,13 @@ impl DeterministicRng {
     }
 
     fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(
-            0x9E37_79B9_7F4A_7C15,
-        );
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
@@ -781,15 +760,13 @@ impl Mutator {
         let mut bytes = input.bytes.clone();
 
         let strategy = match self.strategy {
-            MutationStrategy::Mixed => {
-                match self.rng.next_u64() % 5 {
-                    0 => MutationStrategy::BitFlip,
-                    1 => MutationStrategy::ByteReplacement,
-                    2 => MutationStrategy::ByteInsertion,
-                    3 => MutationStrategy::ByteDeletion,
-                    _ => MutationStrategy::Duplication,
-                }
-            }
+            MutationStrategy::Mixed => match self.rng.next_u64() % 5 {
+                0 => MutationStrategy::BitFlip,
+                1 => MutationStrategy::ByteReplacement,
+                2 => MutationStrategy::ByteInsertion,
+                3 => MutationStrategy::ByteDeletion,
+                _ => MutationStrategy::Duplication,
+            },
             strategy => strategy,
         };
 
@@ -819,9 +796,10 @@ impl Mutator {
 
                 Self::check_size(new_length, max_bytes)?;
 
-                let index = self.rng.index(
-                    bytes.len().saturating_add(1),
-                ).ok_or(FuzzError::AccountingOverflow)?;
+                let index = self
+                    .rng
+                    .index(bytes.len().saturating_add(1))
+                    .ok_or(FuzzError::AccountingOverflow)?;
 
                 bytes.insert(index, self.rng.next_u64() as u8);
             }
@@ -855,10 +833,7 @@ impl Mutator {
         Ok(FuzzInput::new(bytes))
     }
 
-    fn check_size(
-        size: usize,
-        max_bytes: Option<u128>,
-    ) -> Result<(), FuzzError> {
+    fn check_size(size: usize, max_bytes: Option<u128>) -> Result<(), FuzzError> {
         if max_bytes.is_some_and(|limit| size as u128 > limit) {
             return Err(FuzzError::LimitExceeded(
                 "mutation exceeds input-byte budget".into(),
@@ -884,10 +859,7 @@ pub struct FuzzCampaign {
 
 impl FuzzCampaign {
     /// Create a validated campaign.
-    pub fn new(
-        config: FuzzConfig,
-        target: FuzzTargetId,
-    ) -> Result<Self, FuzzError> {
+    pub fn new(config: FuzzConfig, target: FuzzTargetId) -> Result<Self, FuzzError> {
         config.validate()?;
 
         Ok(Self { config, target })
@@ -917,10 +889,7 @@ impl FuzzCampaign {
     {
         let mut statistics = FuzzStatistics::default();
 
-        let mut mutator = Mutator::new(
-            self.config.seed,
-            self.config.mutation_strategy,
-        );
+        let mut mutator = Mutator::new(self.config.seed, self.config.mutation_strategy);
 
         let mut case_id = 0u128;
         let mut seed_index = 0u128;
@@ -940,10 +909,7 @@ impl FuzzCampaign {
 
             let input = FuzzInput::new(seed);
 
-            Self::check_input(
-                &input,
-                &self.config,
-            )?;
+            Self::check_input(&input, &self.config)?;
 
             let case = FuzzCase {
                 id: FuzzCaseId(case_id),
@@ -956,13 +922,7 @@ impl FuzzCampaign {
                 .checked_add(1)
                 .ok_or(FuzzError::AccountingOverflow)?;
 
-            Self::execute_case(
-                &case,
-                target,
-                &self.config,
-                &mut statistics,
-                &mut observe,
-            )?;
+            Self::execute_case(&case, target, &self.config, &mut statistics, &mut observe)?;
 
             for mutation_index in 0..self.config.mutations_per_seed {
                 if self
@@ -975,10 +935,8 @@ impl FuzzCampaign {
                     break;
                 }
 
-                let mutated = match mutator.mutate(
-                    &case.input,
-                    self.config.limits.max_input_bytes,
-                ) {
+                let mutated = match mutator.mutate(&case.input, self.config.limits.max_input_bytes)
+                {
                     Ok(input) => input,
 
                     Err(FuzzError::LimitExceeded(_)) => {
@@ -999,10 +957,7 @@ impl FuzzCampaign {
                     .checked_add(1)
                     .ok_or(FuzzError::AccountingOverflow)?;
 
-                Self::check_input(
-                    &mutated_case.input,
-                    &self.config,
-                )?;
+                Self::check_input(&mutated_case.input, &self.config)?;
 
                 Self::execute_case(
                     &mutated_case,
@@ -1030,13 +985,8 @@ impl FuzzCampaign {
         })
     }
 
-    fn check_input(
-        input: &FuzzInput,
-        config: &FuzzConfig,
-    ) -> Result<(), FuzzError> {
-        if !config.allow_non_utf8
-            && std::str::from_utf8(input.as_bytes()).is_err()
-        {
+    fn check_input(input: &FuzzInput, config: &FuzzConfig) -> Result<(), FuzzError> {
+        if !config.allow_non_utf8 && std::str::from_utf8(input.as_bytes()).is_err() {
             return Err(FuzzError::InvalidInput(
                 "non-UTF-8 input is disabled".into(),
             ));
@@ -1066,15 +1016,12 @@ impl FuzzCampaign {
         T: FuzzTarget,
         O: FnMut(&FuzzResult),
     {
-        if config
-            .limits
-            .max_total_input_bytes
-            .is_some_and(|limit| {
-                statistics.total_input_bytes
-                    .saturating_add(case.input.len() as u128)
-                    > limit
-            })
-        {
+        if config.limits.max_total_input_bytes.is_some_and(|limit| {
+            statistics
+                .total_input_bytes
+                .saturating_add(case.input.len() as u128)
+                > limit
+        }) {
             return Err(FuzzError::LimitExceeded(
                 "aggregate input-byte budget exhausted".into(),
             ));
@@ -1085,9 +1032,7 @@ impl FuzzCampaign {
         let start = Instant::now();
 
         let execution = if config.capture_panics {
-            match catch_unwind(AssertUnwindSafe(|| {
-                target.execute(&case.input)
-            })) {
+            match catch_unwind(AssertUnwindSafe(|| target.execute(&case.input))) {
                 Ok(result) => result,
                 Err(_) => {
                     let result = FuzzResult::new(
@@ -1111,30 +1056,15 @@ impl FuzzCampaign {
         let elapsed = start.elapsed();
 
         let (outcome, message) = match execution {
-            Ok(TargetOutcome::Accepted) => (
-                FuzzOutcome::Accepted,
-                "target accepted input".into(),
-            ),
+            Ok(TargetOutcome::Accepted) => (FuzzOutcome::Accepted, "target accepted input".into()),
 
-            Ok(TargetOutcome::Rejected(message)) => (
-                FuzzOutcome::Rejected,
-                message,
-            ),
+            Ok(TargetOutcome::Rejected(message)) => (FuzzOutcome::Rejected, message),
 
-            Ok(TargetOutcome::SafetyViolation(message)) => (
-                FuzzOutcome::SafetyViolation,
-                message,
-            ),
+            Ok(TargetOutcome::SafetyViolation(message)) => (FuzzOutcome::SafetyViolation, message),
 
-            Ok(TargetOutcome::InvalidResult(message)) => (
-                FuzzOutcome::InvalidResult,
-                message,
-            ),
+            Ok(TargetOutcome::InvalidResult(message)) => (FuzzOutcome::InvalidResult, message),
 
-            Err(message) => (
-                FuzzOutcome::ExecutionError,
-                message,
-            ),
+            Err(message) => (FuzzOutcome::ExecutionError, message),
         };
 
         let timed_out = config
@@ -1151,13 +1081,7 @@ impl FuzzCampaign {
                 case.input.len(),
             )
         } else {
-            FuzzResult::new(
-                case.id,
-                outcome,
-                message,
-                elapsed,
-                case.input.len(),
-            )
+            FuzzResult::new(case.id, outcome, message, elapsed, case.input.len())
         };
 
         statistics.record(&result)?;
@@ -1195,9 +1119,7 @@ impl fmt::Display for FuzzError {
                 write!(f, "fuzzing budget exceeded: {message}")
             }
 
-            Self::AccountingOverflow => {
-                f.write_str("fuzzing accounting overflow")
-            }
+            Self::AccountingOverflow => f.write_str("fuzzing accounting overflow"),
         }
     }
 }
@@ -1215,10 +1137,7 @@ mod tests {
     struct AcceptingTarget;
 
     impl FuzzTarget for AcceptingTarget {
-        fn execute(
-            &mut self,
-            _input: &FuzzInput,
-        ) -> Result<TargetOutcome, String> {
+        fn execute(&mut self, _input: &FuzzInput) -> Result<TargetOutcome, String> {
             Ok(TargetOutcome::Accepted)
         }
     }
@@ -1226,10 +1145,7 @@ mod tests {
     struct PanicTarget;
 
     impl FuzzTarget for PanicTarget {
-        fn execute(
-            &mut self,
-            _input: &FuzzInput,
-        ) -> Result<TargetOutcome, String> {
+        fn execute(&mut self, _input: &FuzzInput) -> Result<TargetOutcome, String> {
             panic!("intentional fuzzing panic");
         }
     }
@@ -1241,30 +1157,18 @@ mod tests {
 
     #[test]
     fn domain_identity_is_open_world() {
-        let domain = FuzzDomain::new("future_computing_domain")
-            .unwrap();
+        let domain = FuzzDomain::new("future_computing_domain").unwrap();
 
-        assert_eq!(
-            domain.as_str(),
-            "future_computing_domain"
-        );
+        assert_eq!(domain.as_str(), "future_computing_domain");
     }
 
     #[test]
     fn deterministic_mutation_replays() {
-        let input = FuzzInput::new(
-            b"fn main() {}".to_vec(),
-        );
+        let input = FuzzInput::new(b"fn main() {}".to_vec());
 
-        let mut first = Mutator::new(
-            42,
-            MutationStrategy::Mixed,
-        );
+        let mut first = Mutator::new(42, MutationStrategy::Mixed);
 
-        let mut second = Mutator::new(
-            42,
-            MutationStrategy::Mixed,
-        );
+        let mut second = Mutator::new(42, MutationStrategy::Mixed);
 
         for _ in 0..100 {
             assert_eq!(
@@ -1292,19 +1196,12 @@ mod tests {
 
     #[test]
     fn source_target_rejects_invalid_utf8() {
-        let mut target = SourceFuzzTarget::new(
-            FuzzTargetId::new("frontend.parser").unwrap(),
-            |_| Ok(()),
-        );
+        let mut target =
+            SourceFuzzTarget::new(FuzzTargetId::new("frontend.parser").unwrap(), |_| Ok(()));
 
-        let result = target.execute(
-            &FuzzInput::new(vec![0xff]),
-        ).unwrap();
+        let result = target.execute(&FuzzInput::new(vec![0xff])).unwrap();
 
-        assert!(matches!(
-            result,
-            TargetOutcome::Rejected(_)
-        ));
+        assert!(matches!(result, TargetOutcome::Rejected(_)));
     }
 
     #[test]
@@ -1312,20 +1209,19 @@ mod tests {
         let campaign = FuzzCampaign::new(
             FuzzConfig::default(),
             FuzzTargetId::new("test.target").unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
 
         let mut target = AcceptingTarget;
         let mut observed = 0u128;
 
-        let report = campaign.run(
-            vec![
-                b"one".to_vec(),
-                b"two".to_vec(),
-                b"three".to_vec(),
-            ],
-            &mut target,
-            |_| observed += 1,
-        ).unwrap();
+        let report = campaign
+            .run(
+                vec![b"one".to_vec(), b"two".to_vec(), b"three".to_vec()],
+                &mut target,
+                |_| observed += 1,
+            )
+            .unwrap();
 
         assert_eq!(report.statistics.generated, 3);
         assert_eq!(report.statistics.accepted, 3);
@@ -1341,18 +1237,14 @@ mod tests {
             ..FuzzConfig::default()
         };
 
-        let campaign = FuzzCampaign::new(
-            config,
-            FuzzTargetId::new("mutation.test").unwrap(),
-        ).unwrap();
+        let campaign =
+            FuzzCampaign::new(config, FuzzTargetId::new("mutation.test").unwrap()).unwrap();
 
         let mut target = AcceptingTarget;
 
-        let report = campaign.run(
-            vec![b"zamani".to_vec()],
-            &mut target,
-            |_| {},
-        ).unwrap();
+        let report = campaign
+            .run(vec![b"zamani".to_vec()], &mut target, |_| {})
+            .unwrap();
 
         assert_eq!(report.statistics.generated, 6);
         assert_eq!(report.statistics.accepted, 6);
@@ -1368,22 +1260,18 @@ mod tests {
             ..FuzzConfig::default()
         };
 
-        let campaign = FuzzCampaign::new(
-            config,
-            FuzzTargetId::new("limited.test").unwrap(),
-        ).unwrap();
+        let campaign =
+            FuzzCampaign::new(config, FuzzTargetId::new("limited.test").unwrap()).unwrap();
 
         let mut target = AcceptingTarget;
 
-        let report = campaign.run(
-            vec![
-                b"a".to_vec(),
-                b"b".to_vec(),
-                b"c".to_vec(),
-            ],
-            &mut target,
-            |_| {},
-        ).unwrap();
+        let report = campaign
+            .run(
+                vec![b"a".to_vec(), b"b".to_vec(), b"c".to_vec()],
+                &mut target,
+                |_| {},
+            )
+            .unwrap();
 
         assert_eq!(report.statistics.generated, 2);
         assert!(!report.completed);
@@ -1394,15 +1282,14 @@ mod tests {
         let campaign = FuzzCampaign::new(
             FuzzConfig::default(),
             FuzzTargetId::new("panic.test").unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
 
         let mut target = PanicTarget;
 
-        let report = campaign.run(
-            vec![b"input".to_vec()],
-            &mut target,
-            |_| {},
-        ).unwrap();
+        let report = campaign
+            .run(vec![b"input".to_vec()], &mut target, |_| {})
+            .unwrap();
 
         assert_eq!(report.statistics.panics, 1);
         assert_eq!(report.statistics.executed, 1);
@@ -1431,17 +1318,12 @@ mod tests {
             ..FuzzConfig::default()
         };
 
-        let campaign = FuzzCampaign::new(
-            config,
-            FuzzTargetId::new("input.test").unwrap(),
-        ).unwrap();
+        let campaign = FuzzCampaign::new(config, FuzzTargetId::new("input.test").unwrap()).unwrap();
 
         let mut target = AcceptingTarget;
 
-        assert!(campaign.run(
-            vec![b"larger".to_vec()],
-            &mut target,
-            |_| {},
-        ).is_err());
+        assert!(campaign
+            .run(vec![b"larger".to_vec()], &mut target, |_| {},)
+            .is_err());
     }
 }

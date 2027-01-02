@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -80,8 +79,8 @@
 
 use crate::frontend::ast::node::source::span::Span;
 use crate::frontend::semantic::diagnostics::{
-    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticPhase,
-    DiagnosticSeverity, RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticPhase, DiagnosticSeverity,
+    RecoveryClassification,
 };
 
 /// Canonical diagnostic record used by HDLIR.
@@ -113,19 +112,16 @@ pub mod codes {
     pub const INVALID_TYPE: &str = "ZMN-HDLIR-INVALID-TYPE";
 
     /// A concrete width or size cannot be represented or evaluated safely.
-    pub const WIDTH_EVALUATION_FAILED: &str =
-        "ZMN-HDLIR-WIDTH-EVALUATION-FAILED";
+    pub const WIDTH_EVALUATION_FAILED: &str = "ZMN-HDLIR-WIDTH-EVALUATION-FAILED";
 
     /// A symbolic expression cannot be evaluated with the available facts.
-    pub const UNRESOLVED_SYMBOLIC_VALUE: &str =
-        "ZMN-HDLIR-UNRESOLVED-SYMBOLIC-VALUE";
+    pub const UNRESOLVED_SYMBOLIC_VALUE: &str = "ZMN-HDLIR-UNRESOLVED-SYMBOLIC-VALUE";
 
     /// A connection references an invalid endpoint or declaration.
     pub const INVALID_CONNECTIVITY: &str = "ZMN-HDLIR-INVALID-CONNECTIVITY";
 
     /// A connection violates the applicable type or width contract.
-    pub const CONNECTIVITY_TYPE_MISMATCH: &str =
-        "ZMN-HDLIR-CONNECTIVITY-TYPE-MISMATCH";
+    pub const CONNECTIVITY_TYPE_MISMATCH: &str = "ZMN-HDLIR-CONNECTIVITY-TYPE-MISMATCH";
 
     /// The design contains an illegal driver relationship.
     pub const DRIVER_CONFLICT: &str = "ZMN-HDLIR-DRIVER-CONFLICT";
@@ -143,15 +139,13 @@ pub mod codes {
     pub const UNKNOWN_OPERATION: &str = "ZMN-HDLIR-UNKNOWN-OPERATION";
 
     /// A required operation, type, or interface definition is unavailable.
-    pub const MISSING_SCHEMA_DEFINITION: &str =
-        "ZMN-HDLIR-MISSING-SCHEMA-DEFINITION";
+    pub const MISSING_SCHEMA_DEFINITION: &str = "ZMN-HDLIR-MISSING-SCHEMA-DEFINITION";
 
     /// Schema definitions conflict or cannot be registered consistently.
     pub const SCHEMA_CONFLICT: &str = "ZMN-HDLIR-SCHEMA-CONFLICT";
 
     /// The artifact or IR schema version is incompatible with this consumer.
-    pub const INCOMPATIBLE_SCHEMA_VERSION: &str =
-        "ZMN-HDLIR-INCOMPATIBLE-SCHEMA-VERSION";
+    pub const INCOMPATIBLE_SCHEMA_VERSION: &str = "ZMN-HDLIR-INCOMPATIBLE-SCHEMA-VERSION";
 
     /// An artifact is malformed or violates its encoding contract.
     pub const MALFORMED_ARTIFACT: &str = "ZMN-HDLIR-MALFORMED-ARTIFACT";
@@ -166,42 +160,35 @@ pub mod codes {
     pub const MIGRATION_FAILED: &str = "ZMN-HDLIR-MIGRATION-FAILED";
 
     /// A requested transformation violated its declared contract.
-    pub const TRANSFORMATION_FAILED: &str =
-        "ZMN-HDLIR-TRANSFORMATION-FAILED";
+    pub const TRANSFORMATION_FAILED: &str = "ZMN-HDLIR-TRANSFORMATION-FAILED";
 
     /// A transformation's required semantic-preservation conditions were
     /// not established.
-    pub const PRESERVATION_NOT_ESTABLISHED: &str =
-        "ZMN-HDLIR-PRESERVATION-NOT-ESTABLISHED";
+    pub const PRESERVATION_NOT_ESTABLISHED: &str = "ZMN-HDLIR-PRESERVATION-NOT-ESTABLISHED";
 
     /// A requested lowering has no supported semantics-preserving mapping.
     pub const LOWERING_UNSUPPORTED: &str = "ZMN-HDLIR-LOWERING-UNSUPPORTED";
 
     /// A lowering failed to preserve the required semantic contract.
-    pub const LOWERING_SEMANTIC_LOSS: &str =
-        "ZMN-HDLIR-LOWERING-SEMANTIC-LOSS";
+    pub const LOWERING_SEMANTIC_LOSS: &str = "ZMN-HDLIR-LOWERING-SEMANTIC-LOSS";
 
     /// A requested hardware target lacks a required capability.
-    pub const UNSUPPORTED_TARGET_CAPABILITY: &str =
-        "ZMN-HDLIR-UNSUPPORTED-TARGET-CAPABILITY";
+    pub const UNSUPPORTED_TARGET_CAPABILITY: &str = "ZMN-HDLIR-UNSUPPORTED-TARGET-CAPABILITY";
 
     /// A target cannot satisfy a design requirement.
     pub const TARGET_INFEASIBLE: &str = "ZMN-HDLIR-TARGET-INFEASIBLE";
 
     /// A configured operational budget was exhausted.
-    pub const OPERATIONAL_BUDGET_EXHAUSTED: &str =
-        "ZMN-HDLIR-OPERATIONAL-BUDGET-EXHAUSTED";
+    pub const OPERATIONAL_BUDGET_EXHAUSTED: &str = "ZMN-HDLIR-OPERATIONAL-BUDGET-EXHAUSTED";
 
     /// Analysis ended without enough evidence to reach a sound conclusion.
     pub const ANALYSIS_INCOMPLETE: &str = "ZMN-HDLIR-ANALYSIS-INCOMPLETE";
 
     /// A required invariant or integration contract could not be checked.
-    pub const VERIFICATION_INCOMPLETE: &str =
-        "ZMN-HDLIR-VERIFICATION-INCOMPLETE";
+    pub const VERIFICATION_INCOMPLETE: &str = "ZMN-HDLIR-VERIFICATION-INCOMPLETE";
 
     /// An internal HDLIR integration contract was violated.
-    pub const INTERNAL_INTEGRATION_ERROR: &str =
-        "ZMN-HDLIR-INTERNAL-INTEGRATION-ERROR";
+    pub const INTERNAL_INTEGRATION_ERROR: &str = "ZMN-HDLIR-INTERNAL-INTEGRATION-ERROR";
 }
 
 /// Construct an HDLIR verification error using the canonical diagnostic type.
@@ -542,20 +529,13 @@ mod tests {
 
     #[test]
     fn error_uses_the_canonical_diagnostic_contract() {
-        let diagnostic = error(
-            codes::INVALID_STRUCTURE,
-            "Missing definition.",
-            None,
-        );
+        let diagnostic = error(codes::INVALID_STRUCTURE, "Missing definition.", None);
 
         assert_eq!(diagnostic.code().as_str(), codes::INVALID_STRUCTURE);
         assert_eq!(diagnostic.phase(), &DiagnosticPhase::IrVerification);
         assert_eq!(diagnostic.category(), &DiagnosticCategory::Domain);
         assert_eq!(diagnostic.severity(), DiagnosticSeverity::Error);
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Undetermined
-        );
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Undetermined);
         assert!(diagnostic.is_error());
         assert_eq!(diagnostic.primary_span(), None);
     }
@@ -572,15 +552,19 @@ mod tests {
         assert_eq!(diagnostic.code().as_str(), codes::UNKNOWN_OPERATION);
         assert_eq!(
             diagnostic.metadata_value("dialect"),
-            Some(&crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
-                "vendor.example".to_owned()
-            ))
+            Some(
+                &crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
+                    "vendor.example".to_owned()
+                )
+            )
         );
         assert_eq!(
             diagnostic.metadata_value("operation"),
-            Some(&crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
-                "vendor.example.custom_op".to_owned()
-            ))
+            Some(
+                &crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
+                    "vendor.example.custom_op".to_owned()
+                )
+            )
         );
     }
 
@@ -593,15 +577,14 @@ mod tests {
         );
 
         assert!(diagnostic.is_error());
-        assert_eq!(
-            diagnostic.recovery(),
-            RecoveryClassification::Undetermined
-        );
+        assert_eq!(diagnostic.recovery(), RecoveryClassification::Undetermined);
         assert_eq!(
             diagnostic.metadata_value("budget"),
-            Some(&crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
-                "verification_work".to_owned()
-            ))
+            Some(
+                &crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
+                    "verification_work".to_owned()
+                )
+            )
         );
     }
 
@@ -634,16 +617,15 @@ mod tests {
         );
 
         assert_eq!(diagnostic.phase(), &DiagnosticPhase::TargetPlanning);
-        assert_eq!(
-            diagnostic.category(),
-            &DiagnosticCategory::Portability
-        );
+        assert_eq!(diagnostic.category(), &DiagnosticCategory::Portability);
         assert_eq!(diagnostic.code().as_str(), codes::TARGET_INFEASIBLE);
         assert_eq!(
             diagnostic.metadata_value("target"),
-            Some(&crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
-                "target.example".to_owned()
-            ))
+            Some(
+                &crate::frontend::semantic::diagnostics::DiagnosticValue::Text(
+                    "target.example".to_owned()
+                )
+            )
         );
     }
 

@@ -127,11 +127,15 @@
 //!
 //! `None` means:
 //!
-//!     timing was not measured, not supplied, or unavailable.
+//! ```text
+//! timing was not measured, not supplied, or unavailable.
+//! ```
 //!
 //! `Some(Duration::ZERO)` means:
 //!
-//!     timing was explicitly measured and reported as zero.
+//! ```text
+//! timing was explicitly measured and reported as zero.
+//! ```
 //!
 //! These states are semantically different.
 //!
@@ -339,10 +343,7 @@ impl fmt::Display for TimingError {
             }
 
             Self::ConversionOverflow { source, target } => {
-                write!(
-                    f,
-                    "timing conversion overflow from {source} to {target}"
-                )
+                write!(f, "timing conversion overflow from {source} to {target}")
             }
 
             Self::ClockDomainMismatch { start, end } => {
@@ -357,17 +358,11 @@ impl fmt::Display for TimingError {
                 write!(f, "end timestamp precedes start timestamp for '{field}'")
             }
 
-            Self::MissingResolution => {
-                f.write_str("timing source resolution is missing")
-            }
+            Self::MissingResolution => f.write_str("timing source resolution is missing"),
 
-            Self::EmptyCustomUnit => {
-                f.write_str("custom timing unit identifier must not be empty")
-            }
+            Self::EmptyCustomUnit => f.write_str("custom timing unit identifier must not be empty"),
 
-            Self::EmptyCustomClock => {
-                f.write_str("custom clock identifier must not be empty")
-            }
+            Self::EmptyCustomClock => f.write_str("custom clock identifier must not be empty"),
 
             Self::InvalidRecord { reason } => {
                 write!(f, "invalid backend timing record: {reason}")
@@ -412,7 +407,8 @@ pub enum TimeUnit {
 
 impl TimeUnit {
     /// Returns a stable machine-readable name.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Seconds => "s",
             Self::Milliseconds => "ms",
@@ -426,7 +422,8 @@ impl TimeUnit {
     }
 
     /// Returns whether this unit represents an SI physical time unit.
-    pub const fn is_physical_time(self: &Self) -> bool {
+    #[must_use]
+    pub const fn is_physical_time(&self) -> bool {
         matches!(
             self,
             Self::Seconds
@@ -439,6 +436,10 @@ impl TimeUnit {
     }
 
     /// Validates the unit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A custom unit has an empty identifier.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -490,7 +491,8 @@ pub enum ClockDomain {
 
 impl ClockDomain {
     /// Returns a stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::HostMonotonic => "host_monotonic",
             Self::HostWallClock => "host_wall_clock",
@@ -504,6 +506,10 @@ impl ClockDomain {
     }
 
     /// Validates the clock domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A custom clock domain has an empty identifier.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -516,6 +522,7 @@ impl ClockDomain {
 
     /// Returns whether elapsed subtraction between two timestamps in this
     /// domain is meaningful without an additional synchronization operation.
+    #[must_use]
     pub const fn supports_elapsed_difference(&self) -> bool {
         matches!(
             self,
@@ -565,7 +572,8 @@ pub enum TimingSource {
 
 impl TimingSource {
     /// Stable source identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Host => "host",
             Self::Device => "device",
@@ -603,6 +611,10 @@ pub struct TimingResolution {
 
 impl TimingResolution {
     /// Creates a timing resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; or when `validate` fails.
     pub fn new(value: u64, unit: TimeUnit) -> Result<Self, TimingError> {
         if value == 0 {
             return Err(TimingError::InvalidValue {
@@ -642,6 +654,10 @@ pub struct RawTiming {
 
 impl RawTiming {
     /// Creates a raw timing value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
     pub fn new(
         value: u64,
         unit: TimeUnit,
@@ -661,10 +677,11 @@ impl RawTiming {
     }
 
     /// Adds source-resolution metadata.
-    pub fn with_resolution(
-        mut self,
-        resolution: TimingResolution,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
+    pub fn with_resolution(mut self, resolution: TimingResolution) -> Result<Self, TimingError> {
         resolution.unit.validate()?;
 
         self.resolution = Some(resolution);
@@ -676,38 +693,27 @@ impl RawTiming {
     ///
     /// Clock-cycle/custom units cannot be converted without additional
     /// calibration information and therefore return an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; or when `validate` fails.
     pub fn to_duration(&self) -> Result<Duration, TimingError> {
         self.unit.validate()?;
 
-        match self.unit {
-            TimeUnit::Seconds => Duration::from_secs(self.value),
+        match &self.unit {
+            TimeUnit::Seconds => Ok(Duration::from_secs(self.value)),
 
-            TimeUnit::Milliseconds => Duration::from_millis(self.value),
+            TimeUnit::Milliseconds => Ok(Duration::from_millis(self.value)),
 
-            TimeUnit::Microseconds => Duration::from_micros(self.value),
+            TimeUnit::Microseconds => Ok(Duration::from_micros(self.value)),
 
-            TimeUnit::Nanoseconds => Duration::from_nanos(self.value),
+            TimeUnit::Nanoseconds => Ok(Duration::from_nanos(self.value)),
 
-            TimeUnit::Picoseconds => {
-                // Duration has nanosecond precision. Preserve sub-nanosecond
-                // information by rounding down only after a checked conversion.
-                let nanos = self.value / 1_000;
+            // Duration has nanosecond precision, so sub-nanosecond parts are
+            // truncated toward zero.
+            TimeUnit::Picoseconds => Ok(Duration::from_nanos(self.value / 1_000)),
 
-                if nanos > u64::MAX as u64 {
-                    return Err(TimingError::ConversionOverflow {
-                        source: TimeUnit::Picoseconds,
-                        target: TimeUnit::Nanoseconds,
-                    });
-                }
-
-                Ok(Duration::from_nanos(nanos))
-            }
-
-            TimeUnit::Femtoseconds => {
-                let nanos = self.value / 1_000_000;
-
-                Ok(Duration::from_nanos(nanos))
-            }
+            TimeUnit::Femtoseconds => Ok(Duration::from_nanos(self.value / 1_000_000)),
 
             TimeUnit::Cycles => Err(TimingError::InvalidValue {
                 field: "value",
@@ -735,7 +741,11 @@ pub struct ClockFrequency {
 
 impl ClockFrequency {
     /// Creates a validated clock frequency.
-    pub fn new(hz: u64) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
+    pub const fn new(hz: u64) -> Result<Self, TimingError> {
         if hz == 0 {
             return Err(TimingError::InvalidValue {
                 field: "frequency.hz",
@@ -751,6 +761,14 @@ impl ClockFrequency {
     /// Conversion uses integer arithmetic and deliberately rounds down to
     /// nanosecond precision. The original cycle count remains available in
     /// the raw measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid; A conversion would overflow.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn cycles_to_duration(self, cycles: u64) -> Result<Duration, TimingError> {
         if self.hz == 0 {
             return Err(TimingError::InvalidValue {
@@ -762,9 +780,9 @@ impl ClockFrequency {
         let seconds = cycles / self.hz;
         let remainder = cycles % self.hz;
 
-        let nanos = ((remainder as u128) * 1_000_000_000u128) / self.hz as u128;
+        let nanos = (u128::from(remainder) * 1_000_000_000u128) / u128::from(self.hz);
 
-        if nanos > u32::MAX as u128 {
+        if nanos > u128::from(u32::MAX) {
             return Err(TimingError::ConversionOverflow {
                 source: TimeUnit::Cycles,
                 target: TimeUnit::Nanoseconds,
@@ -783,7 +801,7 @@ impl ClockFrequency {
 ///
 /// Timestamps are retained for provenance and same-clock interval calculation.
 /// They are not interchangeable with host wall-clock timestamps.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct BackendTimestamp {
     /// Timestamp value.
     pub value: u64,
@@ -797,19 +815,15 @@ pub struct BackendTimestamp {
 
 impl BackendTimestamp {
     /// Creates a backend timestamp.
-    pub fn new(
-        value: u64,
-        unit: TimeUnit,
-        clock: ClockDomain,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
+    pub fn new(value: u64, unit: TimeUnit, clock: ClockDomain) -> Result<Self, TimingError> {
         unit.validate()?;
         clock.validate()?;
 
-        Ok(Self {
-            value,
-            unit,
-            clock,
-        })
+        Ok(Self { value, unit, clock })
     }
 }
 
@@ -829,10 +843,11 @@ pub struct TimingInterval {
 
 impl TimingInterval {
     /// Creates a timing interval after validating the clock domains.
-    pub fn new(
-        start: BackendTimestamp,
-        end: BackendTimestamp,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains.
+    pub fn new(start: BackendTimestamp, end: BackendTimestamp) -> Result<Self, TimingError> {
         if start.clock != end.clock {
             return Err(TimingError::ClockDomainMismatch {
                 start: start.clock,
@@ -848,6 +863,10 @@ impl TimingInterval {
     ///
     /// Clock-cycle/custom timestamps must be normalized by the backend before
     /// this method can be used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid; A timing value was invalid; an end timestamp precedes a start timestamp.
     pub fn duration(&self) -> Result<Duration, TimingError> {
         if self.start.unit != self.end.unit {
             return Err(TimingError::InvalidRecord {
@@ -863,9 +882,7 @@ impl TimingInterval {
         }
 
         if self.end.value < self.start.value {
-            return Err(TimingError::EndBeforeStart {
-                field: "interval",
-            });
+            return Err(TimingError::EndBeforeStart { field: "interval" });
         }
 
         let delta = self.end.value - self.start.value;
@@ -947,7 +964,8 @@ pub enum TimingField {
 
 impl TimingField {
     /// Stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Queue => "queue",
             Self::Submission => "submission",
@@ -971,6 +989,10 @@ impl TimingField {
     }
 
     /// Validates a timing field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing value was invalid.
     pub fn validate(&self) -> Result<(), TimingError> {
         if let Self::Custom(value) = self {
             if value.trim().is_empty() {
@@ -1016,10 +1038,11 @@ pub struct HardwareTimingMeasurement {
 
 impl HardwareTimingMeasurement {
     /// Creates a measurement from a raw physical-time value.
-    pub fn from_raw(
-        field: TimingField,
-        raw: RawTiming,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` or `to_duration` fails.
+    pub fn from_raw(field: TimingField, raw: RawTiming) -> Result<Self, TimingError> {
         field.validate()?;
 
         let duration = raw.to_duration()?;
@@ -1033,10 +1056,11 @@ impl HardwareTimingMeasurement {
     }
 
     /// Attaches a timestamp interval.
-    pub fn with_interval(
-        mut self,
-        interval: TimingInterval,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid; or when `duration` fails.
+    pub fn with_interval(mut self, interval: TimingInterval) -> Result<Self, TimingError> {
         let interval_duration = interval.duration()?;
 
         if interval_duration != self.duration {
@@ -1095,6 +1119,10 @@ pub struct BackendTimingRecord {
 
 impl BackendTimingRecord {
     /// Creates an empty timing record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid; or when `validate` fails.
     pub fn new(
         backend_id: impl Into<String>,
         source: TimingSource,
@@ -1108,7 +1136,13 @@ impl BackendTimingRecord {
             });
         }
 
-        source.as_str();
+        if let TimingSource::Custom(label) = &source {
+            if label.trim().is_empty() {
+                return Err(TimingError::InvalidRecord {
+                    reason: "a custom timing source must be named",
+                });
+            }
+        }
 
         clock.validate()?;
 
@@ -1126,22 +1160,22 @@ impl BackendTimingRecord {
     }
 
     /// Adds a backend version.
+    #[must_use]
     pub fn with_backend_version(mut self, version: impl Into<String>) -> Self {
         self.backend_version = Some(version.into());
         self
     }
 
     /// Adds a clock frequency.
-    pub fn with_clock_frequency(
-        mut self,
-        frequency: ClockFrequency,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_clock_frequency(mut self, frequency: ClockFrequency) -> Self {
         self.clock_frequency = Some(frequency);
         self
     }
 
     /// Sets timing quality.
-    pub fn with_quality(mut self, quality: TimingQuality) -> Self {
+    #[must_use]
+    pub const fn with_quality(mut self, quality: TimingQuality) -> Self {
         self.quality = quality;
         self
     }
@@ -1150,6 +1184,10 @@ impl BackendTimingRecord {
     ///
     /// Duplicate fields are rejected. This prevents silently replacing an
     /// earlier provider measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid.
     pub fn add_measurement(
         &mut self,
         measurement: HardwareTimingMeasurement,
@@ -1182,6 +1220,10 @@ impl BackendTimingRecord {
     }
 
     /// Sets the backend-reported total.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid.
     pub fn set_backend_total(
         &mut self,
         measurement: HardwareTimingMeasurement,
@@ -1210,6 +1252,7 @@ impl BackendTimingRecord {
     }
 
     /// Finds a measurement by field.
+    #[must_use]
     pub fn get(&self, field: &TimingField) -> Option<&HardwareTimingMeasurement> {
         self.measurements
             .iter()
@@ -1217,11 +1260,13 @@ impl BackendTimingRecord {
     }
 
     /// Returns the number of timing measurements.
-    pub fn measurement_count(&self) -> usize {
+    #[must_use]
+    pub const fn measurement_count(&self) -> usize {
         self.measurements.len()
     }
 
     /// Returns whether a particular field is available.
+    #[must_use]
     pub fn contains(&self, field: &TimingField) -> bool {
         self.get(field).is_some()
     }
@@ -1230,6 +1275,7 @@ impl BackendTimingRecord {
     ///
     /// This is informational. It must not be assumed to equal
     /// `backend_total` because backend operations can overlap.
+    #[must_use]
     pub fn measured_phase_time(&self) -> Duration {
         self.measurements
             .iter()
@@ -1239,11 +1285,16 @@ impl BackendTimingRecord {
     }
 
     /// Returns whether the record has a backend total.
-    pub fn has_backend_total(&self) -> bool {
+    #[must_use]
+    pub const fn has_backend_total(&self) -> bool {
         self.backend_total.is_some()
     }
 
     /// Validates the complete record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: A timing record is structurally invalid; or when `validate` fails.
     pub fn validate(&self) -> Result<(), TimingError> {
         if self.schema_version == 0 {
             return Err(TimingError::InvalidRecord {
@@ -1321,6 +1372,7 @@ pub enum TimingQuality {
 
 impl TimingQuality {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Measured => "measured",
@@ -1343,6 +1395,11 @@ impl TimingQuality {
 /// Not every hardware timing quantity maps one-to-one to the execution timing
 /// lifecycle. For example, pulse generation may be part of backend execution
 /// rather than a distinct host lifecycle phase.
+#[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 pub const fn canonical_phase(field: &TimingField) -> Option<CanonicalTimingPhase> {
     match field {
         TimingField::Queue => Some(CanonicalTimingPhase::Queue),
@@ -1416,6 +1473,7 @@ pub enum CanonicalTimingPhase {
 
 impl CanonicalTimingPhase {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Compilation => "compilation",
@@ -1436,7 +1494,7 @@ impl CanonicalTimingPhase {
 // =============================================================================
 
 /// Normalized timing value suitable for consumption by benchmarking layers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NormalizedTiming {
     /// Canonical duration.
     pub duration: Duration,
@@ -1456,10 +1514,11 @@ pub struct NormalizedTiming {
 
 impl NormalizedTiming {
     /// Normalizes a raw physical-time timing value.
-    pub fn from_raw(
-        raw: &RawTiming,
-        quality: TimingQuality,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `to_duration` fails.
+    pub fn from_raw(raw: &RawTiming, quality: TimingQuality) -> Result<Self, TimingError> {
         Ok(Self {
             duration: raw.to_duration()?,
             source_unit: raw.unit.clone(),
@@ -1489,10 +1548,11 @@ pub struct TimingComparison {
 
 impl TimingComparison {
     /// Creates a comparison after validating compatible clock domains.
-    pub fn new(
-        left: NormalizedTiming,
-        right: NormalizedTiming,
-    ) -> Result<Self, TimingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: timestamps belong to incompatible clock domains.
+    pub fn new(left: NormalizedTiming, right: NormalizedTiming) -> Result<Self, TimingError> {
         if left.clock != right.clock {
             return Err(TimingError::ClockDomainMismatch {
                 start: left.clock,
@@ -1507,10 +1567,9 @@ impl TimingComparison {
     ///
     /// This is intended for performance reporting where a negative elapsed
     /// difference is not meaningful.
-    pub fn saturating_difference(&self) -> Duration {
-        self.left
-            .duration
-            .saturating_sub(self.right.duration)
+    #[must_use]
+    pub const fn saturating_difference(&self) -> Duration {
+        self.left.duration.saturating_sub(self.right.duration)
     }
 }
 
@@ -1521,6 +1580,10 @@ impl TimingComparison {
 /// Converts a raw physical time value into `Duration`.
 ///
 /// This is a small stable helper for backend adapters.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn normalize_duration(
     value: u64,
     unit: TimeUnit,
@@ -1533,6 +1596,10 @@ pub fn normalize_duration(
 }
 
 /// Converts clock cycles into normalized timing.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when `cycles_to_duration` fails.
 pub fn normalize_cycles(
     cycles: u64,
     frequency: ClockFrequency,
@@ -1651,43 +1718,29 @@ mod tests {
 
     #[test]
     fn cycle_conversion_is_deterministic() {
-        let frequency = ClockFrequency::new(1_000_000_000)
-            .expect("valid frequency");
+        let frequency = ClockFrequency::new(1_000_000_000).expect("valid frequency");
 
-        let duration = frequency
-            .cycles_to_duration(10)
-            .expect("valid conversion");
+        let duration = frequency.cycles_to_duration(10).expect("valid conversion");
 
         assert_eq!(duration, Duration::from_nanos(10));
     }
 
     #[test]
     fn cycle_conversion_handles_fractional_nanoseconds() {
-        let frequency =
-            ClockFrequency::new(3).expect("valid frequency");
+        let frequency = ClockFrequency::new(3).expect("valid frequency");
 
-        let duration = frequency
-            .cycles_to_duration(1)
-            .expect("valid conversion");
+        let duration = frequency.cycles_to_duration(1).expect("valid conversion");
 
         assert_eq!(duration, Duration::from_nanos(333_333_333));
     }
 
     #[test]
     fn timestamp_intervals_require_same_clock_domain() {
-        let start = BackendTimestamp::new(
-            100,
-            TimeUnit::Nanoseconds,
-            ClockDomain::DeviceMonotonic,
-        )
-        .expect("valid timestamp");
+        let start = BackendTimestamp::new(100, TimeUnit::Nanoseconds, ClockDomain::DeviceMonotonic)
+            .expect("valid timestamp");
 
-        let end = BackendTimestamp::new(
-            200,
-            TimeUnit::Nanoseconds,
-            ClockDomain::ProviderMonotonic,
-        )
-        .expect("valid timestamp");
+        let end = BackendTimestamp::new(200, TimeUnit::Nanoseconds, ClockDomain::ProviderMonotonic)
+            .expect("valid timestamp");
 
         assert!(matches!(
             TimingInterval::new(start, end),
@@ -1697,22 +1750,13 @@ mod tests {
 
     #[test]
     fn timestamp_interval_rejects_backward_time() {
-        let start = BackendTimestamp::new(
-            200,
-            TimeUnit::Nanoseconds,
-            ClockDomain::DeviceMonotonic,
-        )
-        .expect("valid timestamp");
+        let start = BackendTimestamp::new(200, TimeUnit::Nanoseconds, ClockDomain::DeviceMonotonic)
+            .expect("valid timestamp");
 
-        let end = BackendTimestamp::new(
-            100,
-            TimeUnit::Nanoseconds,
-            ClockDomain::DeviceMonotonic,
-        )
-        .expect("valid timestamp");
+        let end = BackendTimestamp::new(100, TimeUnit::Nanoseconds, ClockDomain::DeviceMonotonic)
+            .expect("valid timestamp");
 
-        let interval =
-            TimingInterval::new(start, end).expect("same clock");
+        let interval = TimingInterval::new(start, end).expect("same clock");
 
         assert!(matches!(
             interval.duration(),
@@ -1722,22 +1766,14 @@ mod tests {
 
     #[test]
     fn timestamp_interval_calculates_duration() {
-        let start = BackendTimestamp::new(
-            1_000,
-            TimeUnit::Nanoseconds,
-            ClockDomain::DeviceMonotonic,
-        )
-        .expect("valid timestamp");
+        let start =
+            BackendTimestamp::new(1_000, TimeUnit::Nanoseconds, ClockDomain::DeviceMonotonic)
+                .expect("valid timestamp");
 
-        let end = BackendTimestamp::new(
-            2_500,
-            TimeUnit::Nanoseconds,
-            ClockDomain::DeviceMonotonic,
-        )
-        .expect("valid timestamp");
+        let end = BackendTimestamp::new(2_500, TimeUnit::Nanoseconds, ClockDomain::DeviceMonotonic)
+            .expect("valid timestamp");
 
-        let interval =
-            TimingInterval::new(start, end).expect("same clock");
+        let interval = TimingInterval::new(start, end).expect("same clock");
 
         assert_eq!(
             interval.duration().expect("valid interval"),
@@ -1755,11 +1791,8 @@ mod tests {
         )
         .expect("valid timing");
 
-        let measurement = HardwareTimingMeasurement::from_raw(
-            TimingField::Execution,
-            raw.clone(),
-        )
-        .expect("valid measurement");
+        let measurement = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw.clone())
+            .expect("valid measurement");
 
         assert_eq!(measurement.raw, raw);
         assert_eq!(measurement.duration, Duration::from_micros(42));
@@ -1783,18 +1816,10 @@ mod tests {
         )
         .expect("valid timing");
 
-        let measurement_one =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw_one,
-            )
+        let measurement_one = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw_one)
             .expect("valid measurement");
 
-        let measurement_two =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw_two,
-            )
+        let measurement_two = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw_two)
             .expect("valid measurement");
 
         let mut record = BackendTimingRecord::new(
@@ -1821,11 +1846,7 @@ mod tests {
         )
         .expect("valid timing");
 
-        let measurement =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw,
-            )
+        let measurement = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw)
             .expect("valid measurement");
 
         let mut record = BackendTimingRecord::new(
@@ -1856,18 +1877,10 @@ mod tests {
         )
         .expect("valid timing");
 
-        let execution =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw_execution,
-            )
+        let execution = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw_execution)
             .expect("valid measurement");
 
-        let total =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::BackendTotal,
-                raw_total,
-            )
+        let total = HardwareTimingMeasurement::from_raw(TimingField::BackendTotal, raw_total)
             .expect("valid measurement");
 
         let mut record = BackendTimingRecord::new(
@@ -1877,19 +1890,13 @@ mod tests {
         )
         .expect("valid record");
 
-        record
-            .add_measurement(execution)
-            .expect("execution");
+        record.add_measurement(execution).expect("execution");
 
-        record
-            .set_backend_total(total)
-            .expect("total");
+        record.set_backend_total(total).expect("total");
 
         assert!(record.has_backend_total());
         assert_eq!(
-            record.backend_total
-                .expect("total exists")
-                .duration,
+            record.backend_total.expect("total exists").duration,
             Duration::from_micros(250)
         );
     }
@@ -1906,15 +1913,9 @@ mod tests {
             Some(CanonicalTimingPhase::Readout)
         );
 
-        assert_eq!(
-            canonical_phase(&TimingField::Decoding),
-            None
-        );
+        assert_eq!(canonical_phase(&TimingField::Decoding), None);
 
-        assert_eq!(
-            canonical_phase(&TimingField::BackendTotal),
-            None
-        );
+        assert_eq!(canonical_phase(&TimingField::BackendTotal), None);
     }
 
     #[test]
@@ -1926,10 +1927,7 @@ mod tests {
             ClockDomain::External,
         );
 
-        assert!(matches!(
-            result,
-            Err(TimingError::EmptyCustomUnit)
-        ));
+        assert!(matches!(result, Err(TimingError::EmptyCustomUnit)));
     }
 
     #[test]
@@ -1941,10 +1939,7 @@ mod tests {
             ClockDomain::Custom(String::new()),
         );
 
-        assert!(matches!(
-            result,
-            Err(TimingError::EmptyCustomClock)
-        ));
+        assert!(matches!(result, Err(TimingError::EmptyCustomClock)));
     }
 
     #[test]
@@ -1969,11 +1964,7 @@ mod tests {
         )
         .expect("zero is a valid measured duration");
 
-        let measurement =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw,
-            )
+        let measurement = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw)
             .expect("valid measurement");
 
         assert_eq!(measurement.duration, Duration::ZERO);
@@ -1991,10 +1982,7 @@ mod tests {
 
         assert_eq!(normalized.duration, Duration::from_nanos(100));
         assert_eq!(normalized.source, TimingSource::Provider);
-        assert_eq!(
-            normalized.clock,
-            ClockDomain::ProviderMonotonic
-        );
+        assert_eq!(normalized.clock, ClockDomain::ProviderMonotonic);
         assert_eq!(normalized.source_unit, TimeUnit::Nanoseconds);
     }
 
@@ -2002,8 +1990,7 @@ mod tests {
     fn normalized_cycle_timing_preserves_cycle_source_unit() {
         let normalized = normalize_cycles(
             100,
-            ClockFrequency::new(1_000_000_000)
-                .expect("valid frequency"),
+            ClockFrequency::new(1_000_000_000).expect("valid frequency"),
             TimingSource::Device,
             ClockDomain::DeviceMonotonic,
         )
@@ -2031,18 +2018,10 @@ mod tests {
         )
         .expect("valid timing");
 
-        let execution =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                execution_raw,
-            )
+        let execution = HardwareTimingMeasurement::from_raw(TimingField::Execution, execution_raw)
             .expect("valid measurement");
 
-        let readout =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Readout,
-                readout_raw,
-            )
+        let readout = HardwareTimingMeasurement::from_raw(TimingField::Readout, readout_raw)
             .expect("valid measurement");
 
         let mut record = BackendTimingRecord::new(
@@ -2052,18 +2031,11 @@ mod tests {
         )
         .expect("valid record");
 
-        record
-            .add_measurement(execution)
-            .expect("execution");
+        record.add_measurement(execution).expect("execution");
 
-        record
-            .add_measurement(readout)
-            .expect("readout");
+        record.add_measurement(readout).expect("readout");
 
-        assert_eq!(
-            record.measured_phase_time(),
-            Duration::from_micros(150)
-        );
+        assert_eq!(record.measured_phase_time(), Duration::from_micros(150));
     }
 
     #[test]
@@ -2076,11 +2048,7 @@ mod tests {
         )
         .expect("valid timing");
 
-        let measurement =
-            HardwareTimingMeasurement::from_raw(
-                TimingField::Execution,
-                raw,
-            )
+        let measurement = HardwareTimingMeasurement::from_raw(TimingField::Execution, raw)
             .expect("valid measurement");
 
         let mut record = BackendTimingRecord::new(
@@ -2090,9 +2058,7 @@ mod tests {
         )
         .expect("valid record");
 
-        record
-            .add_measurement(measurement)
-            .expect("measurement");
+        record.add_measurement(measurement).expect("measurement");
 
         assert!(record.validate().is_ok());
     }

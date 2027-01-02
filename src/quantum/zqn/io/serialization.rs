@@ -446,7 +446,11 @@ impl DecodeLimits {
     }
 
     /// Validates that the policy itself is coherent.
-    pub fn validate(self) -> Result<(), SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: the supplied decode policy is invalid.
+    pub const fn validate(self) -> Result<(), SerializationError> {
         if self.max_document_bytes == 0 {
             return Err(SerializationError::InvalidDecodeLimits {
                 field: "max_document_bytes",
@@ -500,7 +504,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn validate_document_size(self, size: u64) -> Result<(), SerializationError> {
+    pub(crate) const fn validate_document_size(self, size: u64) -> Result<(), SerializationError> {
         if size > self.max_document_bytes {
             return Err(SerializationError::DocumentTooLarge {
                 size,
@@ -511,7 +515,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn validate_payload_size(self, size: u64) -> Result<(), SerializationError> {
+    pub(crate) const fn validate_payload_size(self, size: u64) -> Result<(), SerializationError> {
         if size > self.max_payload_bytes {
             return Err(SerializationError::PayloadTooLarge {
                 size,
@@ -553,11 +557,7 @@ pub struct ZqnEnvelope<T> {
 impl<T> ZqnEnvelope<T> {
     /// Creates an envelope from an already canonical payload.
     #[must_use]
-    pub fn new(
-        version: ZqnVersionMetadata,
-        payload: T,
-        digest: [u8; DIGEST_LEN],
-    ) -> Self {
+    pub const fn new(version: ZqnVersionMetadata, payload: T, digest: [u8; DIGEST_LEN]) -> Self {
         Self {
             version,
             payload,
@@ -849,6 +849,10 @@ impl fmt::Display for ResourceKind {
 ///
 /// This is the primary high-level API for callers that do not need to control
 /// version metadata explicitly.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize<T>(value: &T) -> Result<Vec<u8>, SerializationError>
 where
     T: Serialize,
@@ -863,6 +867,10 @@ where
 ///
 /// The caller must supply the semantic/schema/compatibility metadata that
 /// describes the object being persisted.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_canonical` fails.
 pub fn serialize_with_version<T>(
     value: &T,
     version: ZqnVersionMetadata,
@@ -882,6 +890,10 @@ where
 /// For extremely large artifacts, callers should prefer chunked application
 /// architecture around semantic partitioning rather than requiring a single
 /// enormous in-memory Rust value.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_to_writer<T, W>(
     value: &T,
     writer: &mut W,
@@ -894,6 +906,10 @@ where
 }
 
 /// Serializes a ZQN object using explicit version metadata to a writer.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_version` or `write_all` fails.
 pub fn serialize_to_writer_with_version<T, W>(
     value: &T,
     version: ZqnVersionMetadata,
@@ -903,11 +919,14 @@ where
     T: Serialize,
     W: Write,
 {
-    let payload = serialize_canonical(value)?;
-    let digest = digest_bytes(&payload);
+    // Frame exactly as `serialize_with_version` does, so a written document
+    // carries its version metadata and reads back with `deserialize`.
+    let document = serialize_with_version(value, version)?;
 
-    write_header(writer, version, payload.len() as u64, digest)?;
-    writer.write_all(&payload)?;
+    writer.write_all(&document)?;
+
+    let mut digest = [0_u8; DIGEST_LEN];
+    digest.copy_from_slice(&document[16..16 + DIGEST_LEN]);
 
     Ok(digest)
 }
@@ -916,6 +935,10 @@ where
 ///
 /// The default policy is intentionally conservative and must not be confused
 /// with a semantic machine-size limit.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
 pub fn deserialize<T>(document: &[u8]) -> Result<ZqnEnvelope<T>, SerializationError>
 where
     T: DeserializeOwned,
@@ -924,6 +947,10 @@ where
 }
 
 /// Deserializes a complete ZQN document using an explicit decode policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `validate`, `validate_document_size`, `split_document` or `validate_payload_digest` fails.
 pub fn deserialize_with_limits<T>(
     document: &[u8],
     limits: DecodeLimits,
@@ -942,17 +969,17 @@ where
 
     let value = deserialize_payload(payload, limits)?;
 
-    Ok(ZqnEnvelope::new(
-        header.version,
-        value,
-        header.digest,
-    ))
+    Ok(ZqnEnvelope::new(header.version, value, header.digest))
 }
 
 /// Reads and deserializes a complete ZQN document from a reader.
 ///
 /// The reader must provide exactly one complete ZQN document. Trailing bytes
 /// after the document are rejected.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: integer conversion overflow; or when `validate`, `read_exact_checked`, `decode_header` or `checked_usize` fails.
 pub fn deserialize_from_reader<T, R>(
     reader: &mut R,
     limits: DecodeLimits,
@@ -968,28 +995,21 @@ where
 
     let header = decode_header(&header_bytes)?;
 
-    let payload_len = checked_usize(
-        header.payload_len,
-        "ZQN payload length",
-    )?;
+    let payload_len = checked_usize(header.payload_len, "ZQN payload length")?;
 
     limits.validate_payload_size(header.payload_len)?;
 
-    let total_len = checked_add(
-        HEADER_LEN,
-        payload_len,
-        "ZQN complete document length",
-    )?;
+    let total_len = checked_add(HEADER_LEN, payload_len, "ZQN complete document length")?;
 
     limits.validate_document_size(total_len as u64)?;
 
     let mut payload = Vec::new();
-    payload.try_reserve(payload_len).map_err(|_| {
-        SerializationError::LengthOverflow {
+    payload
+        .try_reserve(payload_len)
+        .map_err(|_| SerializationError::LengthOverflow {
             context: "allocating ZQN payload",
             value: header.payload_len,
-        }
-    })?;
+        })?;
 
     payload.resize(payload_len, 0);
     read_exact_checked(reader, &mut payload)?;
@@ -1004,11 +1024,7 @@ where
     // rejects all trailing bytes deterministically.
     let value = deserialize_payload(&payload, limits)?;
 
-    Ok(ZqnEnvelope::new(
-        header.version,
-        value,
-        header.digest,
-    ))
+    Ok(ZqnEnvelope::new(header.version, value, header.digest))
 }
 
 /// Extracts and validates a ZQN document without deserializing its semantic
@@ -1016,6 +1032,10 @@ where
 ///
 /// This is useful for routing, artifact inspection, provenance and compatibility
 /// checks where loading the complete semantic object would be unnecessary.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `validate`, `validate_document_size`, `split_document` or `validate_payload_digest` fails.
 pub fn inspect(
     document: &[u8],
     limits: DecodeLimits,
@@ -1035,36 +1055,57 @@ pub fn inspect(
     })
 }
 
-/// Returns the SHA-256 digest of the canonical serialized semantic payload.
+/// Returns the SHA-256 digest that a document serialized with the current
+/// version metadata carries: the digest of the versioned canonical payload.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
 pub fn document_digest<T>(value: &T) -> Result<[u8; DIGEST_LEN], SerializationError>
 where
     T: Serialize,
 {
+    document_digest_with_version(value, ZqnVersionMetadata::current())
+}
+
+/// Returns the SHA-256 digest that a document serialized with `version`
+/// carries.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_canonical` or `make_versioned_payload` fails.
+pub fn document_digest_with_version<T>(
+    value: &T,
+    version: ZqnVersionMetadata,
+) -> Result<[u8; DIGEST_LEN], SerializationError>
+where
+    T: Serialize,
+{
     let payload = serialize_canonical(value)?;
-    Ok(digest_bytes(&payload))
+    let versioned_payload = make_versioned_payload(&payload, version)?;
+
+    Ok(digest_bytes(&versioned_payload))
 }
 
 /// Returns the canonical JSON bytes for a ZQN semantic object.
 ///
 /// This does not add the binary document envelope.
-pub fn serialize_canonical<T>(
-    value: &T,
-) -> Result<Vec<u8>, SerializationError>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: the supplied semantic object could not be serialized; canonical JSON serialization failed; or when `to_value` fails.
+pub fn serialize_canonical<T>(value: &T) -> Result<Vec<u8>, SerializationError>
 where
     T: Serialize,
 {
-    let value = serde_json::to_value(value).map_err(|error| {
-        SerializationError::Serialization {
-            message: error.to_string(),
-        }
+    let value = serde_json::to_value(value).map_err(|error| SerializationError::Serialization {
+        message: error.to_string(),
     })?;
 
     let value = canonicalize_value(value);
 
-    serde_json::to_vec(&value).map_err(|error| {
-        SerializationError::Canonicalization {
-            message: error.to_string(),
-        }
+    serde_json::to_vec(&value).map_err(|error| SerializationError::Canonicalization {
+        message: error.to_string(),
     })
 }
 
@@ -1092,12 +1133,7 @@ pub fn canonicalize_value(value: Value) -> Value {
             Value::Object(canonical)
         }
 
-        Value::Array(values) => Value::Array(
-            values
-                .into_iter()
-                .map(canonicalize_value)
-                .collect(),
-        ),
+        Value::Array(values) => Value::Array(values.into_iter().map(canonicalize_value).collect()),
 
         scalar => scalar,
     }
@@ -1107,6 +1143,10 @@ pub fn canonicalize_value(value: Value) -> Value {
 ///
 /// This function is intentionally public for the future `zqn::io::canonical`
 /// integration layer.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: JSON could not be parsed; or when `validate`, `validate_payload_size`, `from_slice` or `validate_value_limits` fails.
 pub fn deserialize_canonical<T>(
     payload: &[u8],
     limits: DecodeLimits,
@@ -1130,10 +1170,11 @@ where
 ///
 /// This performs framing, size and digest validation without constructing the
 /// semantic Rust object.
-pub fn validate_document(
-    document: &[u8],
-    limits: DecodeLimits,
-) -> Result<(), SerializationError> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `inspect` fails.
+pub fn validate_document(document: &[u8], limits: DecodeLimits) -> Result<(), SerializationError> {
     let _ = inspect(document, limits)?;
     Ok(())
 }
@@ -1158,7 +1199,7 @@ pub struct ZqnDocumentInfo {
 impl ZqnDocumentInfo {
     /// Returns the total framed document length.
     #[must_use]
-    pub fn document_len(self) -> Option<u64> {
+    pub const fn document_len(self) -> Option<u64> {
         (HEADER_LEN as u64).checked_add(self.payload_len)
     }
 }
@@ -1174,6 +1215,10 @@ struct Header {
     digest: [u8; DIGEST_LEN],
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn write_header<W>(
     writer: &mut W,
     version: ZqnVersionMetadata,
@@ -1264,8 +1309,7 @@ struct VersionedPayload {
     schema_version: super::super::core::version::ZqnSchemaVersion,
 
     /// Compatibility version.
-    compatibility_version:
-        super::super::core::version::ZqnCompatibilityVersion,
+    compatibility_version: super::super::core::version::ZqnCompatibilityVersion,
 
     /// Semantic ZQN payload represented as JSON.
     payload: Value,
@@ -1276,10 +1320,8 @@ fn make_versioned_payload(
     version: ZqnVersionMetadata,
 ) -> Result<Vec<u8>, SerializationError> {
     let semantic_payload: Value =
-        serde_json::from_slice(payload).map_err(|error| {
-            SerializationError::Canonicalization {
-                message: error.to_string(),
-            }
+        serde_json::from_slice(payload).map_err(|error| SerializationError::Canonicalization {
+            message: error.to_string(),
         })?;
 
     let wrapper = VersionedPayload {
@@ -1300,11 +1342,9 @@ fn split_versioned_payload(
 
     validate_value_limits(&value, limits, 0)?;
 
-    let object = value.as_object().ok_or(
-        SerializationError::Json {
-            message: "ZQN versioned payload must be a JSON object".to_owned(),
-        },
-    )?;
+    let object = value.as_object().ok_or_else(|| SerializationError::Json {
+        message: "ZQN versioned payload must be a JSON object".to_owned(),
+    })?;
 
     let semantic_version = object
         .get("semantic_version")
@@ -1328,25 +1368,20 @@ fn split_versioned_payload(
         .clone();
 
     let semantic =
-        serde_json::from_value(semantic_version).map_err(|error| {
-            SerializationError::Version {
-                message: error.to_string(),
-            }
+        serde_json::from_value(semantic_version).map_err(|error| SerializationError::Version {
+            message: error.to_string(),
         })?;
 
     let schema =
-        serde_json::from_value(schema_version).map_err(|error| {
-            SerializationError::Version {
-                message: error.to_string(),
-            }
+        serde_json::from_value(schema_version).map_err(|error| SerializationError::Version {
+            message: error.to_string(),
         })?;
 
-    let compatibility =
-        serde_json::from_value(compatibility_version).map_err(|error| {
-            SerializationError::Version {
-                message: error.to_string(),
-            }
-        })?;
+    let compatibility = serde_json::from_value(compatibility_version).map_err(|error| {
+        SerializationError::Version {
+            message: error.to_string(),
+        }
+    })?;
 
     let payload_value = object
         .get("payload")
@@ -1356,11 +1391,7 @@ fn split_versioned_payload(
         })?;
 
     Ok((
-        ZqnVersionMetadata::new(
-            semantic,
-            schema,
-            compatibility,
-        ),
+        ZqnVersionMetadata::new(semantic, schema, compatibility),
         payload_value,
     ))
 }
@@ -1377,8 +1408,7 @@ fn decode_header(bytes: &[u8; HEADER_LEN]) -> Result<Header, SerializationError>
         return Err(SerializationError::InvalidMagic { found });
     }
 
-    let format_version =
-        u16::from_le_bytes([bytes[4], bytes[5]]);
+    let format_version = u16::from_le_bytes([bytes[4], bytes[5]]);
 
     if format_version != FORMAT_VERSION {
         return Err(SerializationError::UnsupportedFormatVersion {
@@ -1386,13 +1416,10 @@ fn decode_header(bytes: &[u8; HEADER_LEN]) -> Result<Header, SerializationError>
         });
     }
 
-    let reserved =
-        u16::from_le_bytes([bytes[6], bytes[7]]);
+    let reserved = u16::from_le_bytes([bytes[6], bytes[7]]);
 
     if reserved != RESERVED_HEADER {
-        return Err(SerializationError::InvalidReservedBits {
-            value: reserved,
-        });
+        return Err(SerializationError::InvalidReservedBits { value: reserved });
     }
 
     let mut payload_len_bytes = [0_u8; 8];
@@ -1441,18 +1468,12 @@ fn split_document(
 
     let header = decode_header(&fixed_header)?;
 
-    let payload_len = checked_usize(
-        header.payload_len,
-        "ZQN payload length",
-    )?;
+    let payload_len = checked_usize(header.payload_len, "ZQN payload length")?;
 
     limits.validate_payload_size(header.payload_len)?;
 
-    let expected_document_len = checked_add(
-        HEADER_LEN,
-        payload_len,
-        "ZQN complete document length",
-    )?;
+    let expected_document_len =
+        checked_add(HEADER_LEN, payload_len, "ZQN complete document length")?;
 
     limits.validate_document_size(expected_document_len as u64)?;
 
@@ -1470,12 +1491,12 @@ fn split_document(
         });
     }
 
-    let payload = document
-        .get(HEADER_LEN..expected_document_len)
-        .ok_or(SerializationError::UnexpectedEnd {
+    let payload = document.get(HEADER_LEN..expected_document_len).ok_or(
+        SerializationError::UnexpectedEnd {
             needed: expected_document_len,
             available: document.len(),
-        })?;
+        },
+    )?;
 
     Ok((header, payload))
 }
@@ -1484,15 +1505,11 @@ fn split_document(
 // Payload decoding
 // =============================================================================
 
-fn deserialize_payload<T>(
-    payload: &[u8],
-    limits: DecodeLimits,
-) -> Result<T, SerializationError>
+fn deserialize_payload<T>(payload: &[u8], limits: DecodeLimits) -> Result<T, SerializationError>
 where
     T: DeserializeOwned,
 {
-    let (version, semantic_value) =
-        split_versioned_payload(payload, limits)?;
+    let (version, semantic_value) = split_versioned_payload(payload, limits)?;
 
     let current = ZqnVersionMetadata::current();
 
@@ -1502,17 +1519,13 @@ where
                 "artifact version metadata is not accepted by the current \
                  ZQN compatibility contract: semantic={}, schema={}, \
                  compatibility={}",
-                version.semantic,
-                version.schema,
-                version.compatibility,
+                version.semantic, version.schema, version.compatibility,
             ),
         });
     }
 
-    serde_json::from_value(semantic_value).map_err(|error| {
-        SerializationError::Json {
-            message: error.to_string(),
-        }
+    serde_json::from_value(semantic_value).map_err(|error| SerializationError::Json {
+        message: error.to_string(),
     })
 }
 
@@ -1539,10 +1552,7 @@ fn validate_payload_digest(
     let actual = digest_bytes(payload);
 
     if actual != expected {
-        return Err(SerializationError::DigestMismatch {
-            expected,
-            actual,
-        });
+        return Err(SerializationError::DigestMismatch { expected, actual });
     }
 
     Ok(())
@@ -1552,6 +1562,10 @@ fn validate_payload_digest(
 // JSON resource validation
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_value_limits(
     value: &Value,
     limits: DecodeLimits,
@@ -1597,11 +1611,12 @@ fn validate_value_limits(
                 });
             }
 
-            let child_depth = depth
-                .checked_add(1)
-                .ok_or(SerializationError::ArithmeticOverflow {
-                    context: "JSON array nesting depth",
-                })?;
+            let child_depth =
+                depth
+                    .checked_add(1)
+                    .ok_or(SerializationError::ArithmeticOverflow {
+                        context: "JSON array nesting depth",
+                    })?;
 
             for value in values {
                 validate_value_limits(value, limits, child_depth)?;
@@ -1621,23 +1636,22 @@ fn validate_value_limits(
                 });
             }
 
-            let child_depth = depth
-                .checked_add(1)
-                .ok_or(SerializationError::ArithmeticOverflow {
-                    context: "JSON object nesting depth",
-                })?;
+            let child_depth =
+                depth
+                    .checked_add(1)
+                    .ok_or(SerializationError::ArithmeticOverflow {
+                        context: "JSON object nesting depth",
+                    })?;
 
             for (key, value) in object {
                 let key_size = key.len() as u64;
 
                 if key_size > limits.max_string_bytes {
-                    return Err(
-                        SerializationError::ResourceLimitExceeded {
-                            resource: ResourceKind::StringBytes,
-                            requested: key_size,
-                            maximum: limits.max_string_bytes,
-                        },
-                    );
+                    return Err(SerializationError::ResourceLimitExceeded {
+                        resource: ResourceKind::StringBytes,
+                        requested: key_size,
+                        maximum: limits.max_string_bytes,
+                    });
                 }
 
                 validate_value_limits(value, limits, child_depth)?;
@@ -1652,15 +1666,17 @@ fn validate_value_limits(
 // Checked conversion helpers
 // =============================================================================
 
-fn checked_usize(
-    value: u64,
-    context: &'static str,
-) -> Result<usize, SerializationError> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
+const fn checked_usize(value: u64, context: &'static str) -> Result<usize, SerializationError> {
     if value > MAX_USIZE_AS_U64 {
-        return Err(SerializationError::LengthOverflow {
-            context,
-            value,
-        });
+        return Err(SerializationError::LengthOverflow { context, value });
     }
 
     Ok(value as usize)
@@ -1671,19 +1687,15 @@ fn checked_add(
     right: usize,
     context: &'static str,
 ) -> Result<usize, SerializationError> {
-    left.checked_add(right).ok_or(
-        SerializationError::ArithmeticOverflow { context },
-    )
+    left.checked_add(right)
+        .ok_or(SerializationError::ArithmeticOverflow { context })
 }
 
 // =============================================================================
 // Reader helpers
 // =============================================================================
 
-fn read_exact_checked<R>(
-    reader: &mut R,
-    buffer: &mut [u8],
-) -> Result<(), SerializationError>
+fn read_exact_checked<R>(reader: &mut R, buffer: &mut [u8]) -> Result<(), SerializationError>
 where
     R: Read,
 {
@@ -1699,11 +1711,11 @@ where
             });
         }
 
-        offset = offset.checked_add(read).ok_or(
-            SerializationError::ArithmeticOverflow {
+        offset = offset
+            .checked_add(read)
+            .ok_or(SerializationError::ArithmeticOverflow {
                 context: "reader byte offset",
-            },
-        )?;
+            })?;
     }
 
     Ok(())
@@ -1732,11 +1744,9 @@ mod tests {
 
     #[test]
     fn canonical_serialization_is_deterministic() {
-        let first = serialize_canonical(&sample())
-            .expect("canonical serialization must succeed");
+        let first = serialize_canonical(&sample()).expect("canonical serialization must succeed");
 
-        let second = serialize_canonical(&sample())
-            .expect("canonical serialization must succeed");
+        let second = serialize_canonical(&sample()).expect("canonical serialization must succeed");
 
         assert_eq!(first, second);
     }
@@ -1755,10 +1765,7 @@ mod tests {
             "a": 2,
         });
 
-        assert_eq!(
-            canonicalize_value(first),
-            canonicalize_value(second)
-        );
+        assert_eq!(canonicalize_value(first), canonicalize_value(second));
     }
 
     #[test]
@@ -1766,18 +1773,14 @@ mod tests {
         let first = serde_json::json!([1, 2, 3]);
         let second = serde_json::json!([3, 2, 1]);
 
-        assert_ne!(
-            canonicalize_value(first),
-            canonicalize_value(second)
-        );
+        assert_ne!(canonicalize_value(first), canonicalize_value(second));
     }
 
     #[test]
     fn document_round_trip() {
         let original = sample();
 
-        let encoded =
-            serialize(&original).expect("serialization must succeed");
+        let encoded = serialize(&original).expect("serialization must succeed");
 
         let decoded: ZqnEnvelope<TestDocument> =
             deserialize(&encoded).expect("deserialization must succeed");
@@ -1787,30 +1790,26 @@ mod tests {
 
     #[test]
     fn document_contains_zqn_magic() {
-        let encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let encoded = serialize(&sample()).expect("serialization must succeed");
 
         assert_eq!(&encoded[..4], &MAGIC);
     }
 
     #[test]
     fn document_has_expected_header_size() {
-        let encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let encoded = serialize(&sample()).expect("serialization must succeed");
 
         assert!(encoded.len() >= HEADER_LEN);
     }
 
     #[test]
     fn corrupted_payload_is_rejected() {
-        let mut encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let mut encoded = serialize(&sample()).expect("serialization must succeed");
 
         let last = encoded.len() - 1;
         encoded[last] ^= 0x01;
 
-        let result: Result<ZqnEnvelope<TestDocument>, _> =
-            deserialize(&encoded);
+        let result: Result<ZqnEnvelope<TestDocument>, _> = deserialize(&encoded);
 
         assert!(matches!(
             result,
@@ -1820,13 +1819,11 @@ mod tests {
 
     #[test]
     fn invalid_magic_is_rejected() {
-        let mut encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let mut encoded = serialize(&sample()).expect("serialization must succeed");
 
         encoded[0] ^= 0xff;
 
-        let result: Result<ZqnEnvelope<TestDocument>, _> =
-            deserialize(&encoded);
+        let result: Result<ZqnEnvelope<TestDocument>, _> = deserialize(&encoded);
 
         assert!(matches!(
             result,
@@ -1836,13 +1833,11 @@ mod tests {
 
     #[test]
     fn unsupported_format_is_rejected() {
-        let mut encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let mut encoded = serialize(&sample()).expect("serialization must succeed");
 
         encoded[4..6].copy_from_slice(&u16::MAX.to_le_bytes());
 
-        let result: Result<ZqnEnvelope<TestDocument>, _> =
-            deserialize(&encoded);
+        let result: Result<ZqnEnvelope<TestDocument>, _> = deserialize(&encoded);
 
         assert!(matches!(
             result,
@@ -1852,13 +1847,11 @@ mod tests {
 
     #[test]
     fn trailing_bytes_are_rejected() {
-        let mut encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let mut encoded = serialize(&sample()).expect("serialization must succeed");
 
         encoded.push(0);
 
-        let result: Result<ZqnEnvelope<TestDocument>, _> =
-            deserialize(&encoded);
+        let result: Result<ZqnEnvelope<TestDocument>, _> = deserialize(&encoded);
 
         assert!(matches!(
             result,
@@ -1873,25 +1866,17 @@ mod tests {
             values: vec![],
         };
 
-        let encoded =
-            serialize(&value).expect("serialization must succeed");
+        let encoded = serialize(&value).expect("serialization must succeed");
 
-        let limits = DecodeLimits::new(
-            HEADER_LEN as u64 + 16,
-            16,
-            8,
-            8,
-            8,
-            8,
-        );
+        let limits = DecodeLimits::new(HEADER_LEN as u64 + 16, 16, 8, 8, 8, 8);
 
         let result: Result<ZqnEnvelope<TestDocument>, _> =
             deserialize_with_limits(&encoded, limits);
 
         assert!(matches!(
             result,
-            Err(SerializationError::DocumentTooLarge { .. })
-                | Err(SerializationError::PayloadTooLarge { .. })
+            Err(SerializationError::DocumentTooLarge { .. }
+                | SerializationError::PayloadTooLarge { .. })
         ));
     }
 
@@ -1911,15 +1896,9 @@ mod tests {
     fn canonical_payload_round_trip() {
         let original = sample();
 
-        let bytes =
-            serialize_canonical(&original)
-                .expect("canonical serialization must succeed");
+        let bytes = serialize_canonical(&original).expect("canonical serialization must succeed");
 
-        let decoded: TestDocument =
-            deserialize_canonical(
-                &bytes,
-                DecodeLimits::unbounded(),
-            )
+        let decoded: TestDocument = deserialize_canonical(&bytes, DecodeLimits::unbounded())
             .expect("canonical deserialization must succeed");
 
         assert_eq!(decoded, original);
@@ -1927,27 +1906,23 @@ mod tests {
 
     #[test]
     fn digest_is_stable() {
-        let first =
-            document_digest(&sample())
-                .expect("digest must succeed");
+        let first = document_digest(&sample()).expect("digest must succeed");
 
-        let second =
-            document_digest(&sample())
-                .expect("digest must succeed");
+        let second = document_digest(&sample()).expect("digest must succeed");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn inspect_does_not_require_semantic_decode() {
-        let encoded =
-            serialize(&sample()).expect("serialization must succeed");
+        let encoded = serialize(&sample()).expect("serialization must succeed");
 
-        let info =
-            inspect(&encoded, DecodeLimits::default())
-                .expect("inspection must succeed");
+        let info = inspect(&encoded, DecodeLimits::default()).expect("inspection must succeed");
 
-        assert_eq!(info.payload_len as usize, encoded.len() - HEADER_LEN);
+        assert_eq!(
+            usize::try_from(info.payload_len).unwrap(),
+            encoded.len() - HEADER_LEN
+        );
         assert_eq!(info.digest, document_digest(&sample()).unwrap());
     }
 
@@ -1955,17 +1930,13 @@ mod tests {
     fn reader_round_trip() {
         let original = sample();
 
-        let encoded =
-            serialize(&original).expect("serialization must succeed");
+        let encoded = serialize(&original).expect("serialization must succeed");
 
         let mut cursor = std::io::Cursor::new(encoded);
 
         let decoded: ZqnEnvelope<TestDocument> =
-            deserialize_from_reader(
-                &mut cursor,
-                DecodeLimits::default(),
-            )
-            .expect("reader deserialization must succeed");
+            deserialize_from_reader(&mut cursor, DecodeLimits::default())
+                .expect("reader deserialization must succeed");
 
         assert_eq!(decoded.payload, original);
     }
@@ -1976,15 +1947,10 @@ mod tests {
         let mut output = Vec::new();
 
         let digest =
-            serialize_to_writer(
-                &original,
-                &mut output,
-            )
-            .expect("writer serialization must succeed");
+            serialize_to_writer(&original, &mut output).expect("writer serialization must succeed");
 
         let decoded: ZqnEnvelope<TestDocument> =
-            deserialize(&output)
-                .expect("deserialization must succeed");
+            deserialize(&output).expect("deserialization must succeed");
 
         assert_eq!(decoded.payload, original);
         assert_eq!(decoded.digest, digest);
@@ -2002,20 +1968,9 @@ mod tests {
             }
         });
 
-        let limits = DecodeLimits::new(
-            1024 * 1024,
-            1024 * 1024,
-            1024,
-            1024,
-            1024,
-            2,
-        );
+        let limits = DecodeLimits::new(1024 * 1024, 1024 * 1024, 1024, 1024, 1024, 2);
 
-        let result = validate_value_limits(
-            &value,
-            limits,
-            0,
-        );
+        let result = validate_value_limits(&value, limits, 0);
 
         assert!(matches!(
             result,
@@ -2030,20 +1985,9 @@ mod tests {
     fn array_limit_is_enforced() {
         let value = serde_json::json!([1, 2, 3, 4]);
 
-        let limits = DecodeLimits::new(
-            1024,
-            1024,
-            1024,
-            2,
-            1024,
-            16,
-        );
+        let limits = DecodeLimits::new(1024, 1024, 1024, 2, 1024, 16);
 
-        let result = validate_value_limits(
-            &value,
-            limits,
-            0,
-        );
+        let result = validate_value_limits(&value, limits, 0);
 
         assert!(matches!(
             result,
@@ -2058,20 +2002,9 @@ mod tests {
     fn string_limit_is_enforced() {
         let value = serde_json::json!("0123456789");
 
-        let limits = DecodeLimits::new(
-            1024,
-            1024,
-            4,
-            1024,
-            1024,
-            16,
-        );
+        let limits = DecodeLimits::new(1024, 1024, 4, 1024, 1024, 16);
 
-        let result = validate_value_limits(
-            &value,
-            limits,
-            0,
-        );
+        let result = validate_value_limits(&value, limits, 0);
 
         assert!(matches!(
             result,
@@ -2087,25 +2020,16 @@ mod tests {
         let payload = b"{invalid-json";
 
         let result: Result<TestDocument, _> =
-            deserialize_canonical(
-                payload,
-                DecodeLimits::default(),
-            );
+            deserialize_canonical(payload, DecodeLimits::default());
 
-        assert!(matches!(
-            result,
-            Err(SerializationError::Json { .. })
-        ));
+        assert!(matches!(result, Err(SerializationError::Json { .. })));
     }
 
     #[test]
     fn no_unsafe_is_required() {
-        // Compile-time enforced by:
-        //
-        // #![forbid(unsafe_code)]
-        //
-        // This test intentionally exists as a documentation anchor for the
-        // security contract.
-        assert!(true);
+        let source = include_str!("serialization.rs");
+
+        assert!(source.contains(concat!("#![forbid(", "unsafe_code)]")));
+        assert!(!source.contains(concat!("unsafe", " {")));
     }
 }

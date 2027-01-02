@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -111,8 +110,7 @@ use sha2::{Digest, Sha256};
 // ============================================================================
 
 /// Stable SSBE module identity.
-pub const SSBE_MODULE_NAME: &str =
-    "zamani.compiler.ssbe";
+pub const SSBE_MODULE_NAME: &str = "zamani.compiler.ssbe";
 
 /// SSBE API version.
 ///
@@ -123,13 +121,11 @@ pub const SSBE_API_VERSION: u16 = 2;
 pub const SSBE_METADATA_SCHEMA_VERSION: u32 = 1;
 
 /// Generated metadata source format.
-pub const SSBE_SOURCE_FORMAT: &str =
-    "zamani.backend-provider-metadata.rust";
+pub const SSBE_SOURCE_FORMAT: &str = "zamani.backend-provider-metadata.rust";
 
 const TEMPORARY_FILE_PREFIX: &str = ".zamani-ssbe";
 
-static TEMPORARY_FILE_SEQUENCE: AtomicU64 =
-    AtomicU64::new(0);
+static TEMPORARY_FILE_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
 // ============================================================================
 // SUBSTRATE DEFINITION
@@ -192,20 +188,11 @@ impl SubstrateDefinition {
     /// No arbitrary metadata-length or instruction-count ceiling
     /// is imposed.
     pub fn validate(&self) -> Result<(), SsbeError> {
-        validate_text(
-            &self.name,
-            "substrate name",
-        )?;
+        validate_text(&self.name, "substrate name")?;
 
-        validate_text(
-            &self.paradigm,
-            "paradigm",
-        )?;
+        validate_text(&self.paradigm, "paradigm")?;
 
-        validate_text(
-            &self.translation_rule,
-            "translation rule",
-        )?;
+        validate_text(&self.translation_rule, "translation rule")?;
 
         if self.instruction_set.is_empty() {
             return Err(SsbeError::InvalidDefinition(
@@ -213,23 +200,17 @@ impl SubstrateDefinition {
             ));
         }
 
-        for (index, instruction) in
-            self.instruction_set.iter().enumerate()
-        {
+        for (index, instruction) in self.instruction_set.iter().enumerate() {
             if instruction.trim().is_empty() {
-                return Err(SsbeError::InvalidDefinition(
-                    format!(
-                        "instruction at index {index} cannot be empty"
-                    ),
-                ));
+                return Err(SsbeError::InvalidDefinition(format!(
+                    "instruction at index {index} cannot be empty"
+                )));
             }
 
             if instruction.chars().any(char::is_control) {
-                return Err(SsbeError::InvalidDefinition(
-                    format!(
-                        "instruction at index {index} contains control characters"
-                    ),
-                ));
+                return Err(SsbeError::InvalidDefinition(format!(
+                    "instruction at index {index} contains control characters"
+                )));
             }
         }
 
@@ -249,14 +230,9 @@ impl SubstrateDefinition {
 
         hash_field(&mut hasher, self.name.as_bytes());
         hash_field(&mut hasher, self.paradigm.as_bytes());
-        hash_field(
-            &mut hasher,
-            self.translation_rule.as_bytes(),
-        );
+        hash_field(&mut hasher, self.translation_rule.as_bytes());
 
-        hasher.update(
-            (self.instruction_set.len() as u128).to_be_bytes(),
-        );
+        hasher.update((self.instruction_set.len() as u128).to_be_bytes());
 
         for instruction in &self.instruction_set {
             hash_field(&mut hasher, instruction.as_bytes());
@@ -270,10 +246,7 @@ impl SubstrateDefinition {
     /// The filename is derived from the complete definition fingerprint,
     /// not directly from untrusted user-controlled names.
     pub fn backend_filename(&self) -> String {
-        format!(
-            "ssbe-{}.rs",
-            self.fingerprint()
-        )
+        format!("ssbe-{}.rs", self.fingerprint())
     }
 
     /// Return the stable generated metadata type name.
@@ -287,13 +260,8 @@ impl SubstrateDefinition {
 /// Hash a length-delimited field.
 ///
 /// Length delimiting prevents ambiguous concatenation of metadata fields.
-fn hash_field(
-    hasher: &mut Sha256,
-    value: &[u8],
-) {
-    hasher.update(
-        (value.len() as u128).to_be_bytes(),
-    );
+fn hash_field(hasher: &mut Sha256, value: &[u8]) {
+    hasher.update((value.len() as u128).to_be_bytes());
 
     hasher.update(value);
 }
@@ -383,16 +351,10 @@ pub enum SsbeError {
 }
 
 impl fmt::Display for SsbeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDefinition(message) => {
-                write!(
-                    formatter,
-                    "SSBE invalid substrate definition: {message}"
-                )
+                write!(formatter, "SSBE invalid substrate definition: {message}")
             }
 
             Self::InvalidOutputDirectory(path) => {
@@ -411,10 +373,7 @@ impl fmt::Display for SsbeError {
                 )
             }
 
-            Self::GeneratedSourceTooLarge {
-                size,
-                maximum,
-            } => {
+            Self::GeneratedSourceTooLarge { size, maximum } => {
                 write!(
                     formatter,
                     "Generated source size {size} exceeds configured budget {maximum}"
@@ -422,10 +381,7 @@ impl fmt::Display for SsbeError {
             }
 
             Self::Allocation { operation } => {
-                write!(
-                    formatter,
-                    "SSBE allocation failed while {operation}"
-                )
+                write!(formatter, "SSBE allocation failed while {operation}")
             }
 
             Self::Io {
@@ -440,10 +396,7 @@ impl fmt::Display for SsbeError {
                 )
             }
 
-            Self::Installation {
-                path,
-                source,
-            } => {
+            Self::Installation { path, source } => {
                 write!(
                     formatter,
                     "SSBE could not safely install '{}': {source}",
@@ -505,16 +458,13 @@ impl SourceBuilder {
         }
     }
 
-    fn push(
-        &mut self,
-        value: &str,
-    ) -> Result<(), SsbeError> {
-        let new_size = self.source.len()
-            .checked_add(value.len())
-            .ok_or(SsbeError::GeneratedSourceTooLarge {
+    fn push(&mut self, value: &str) -> Result<(), SsbeError> {
+        let new_size = self.source.len().checked_add(value.len()).ok_or(
+            SsbeError::GeneratedSourceTooLarge {
                 size: usize::MAX,
                 maximum: self.maximum,
-            })?;
+            },
+        )?;
 
         if new_size > self.maximum {
             return Err(SsbeError::GeneratedSourceTooLarge {
@@ -534,10 +484,7 @@ impl SourceBuilder {
         Ok(())
     }
 
-    fn push_rust_string(
-        &mut self,
-        value: &str,
-    ) -> Result<(), SsbeError> {
+    fn push_rust_string(&mut self, value: &str) -> Result<(), SsbeError> {
         self.push("\"")?;
 
         for character in value.chars() {
@@ -552,10 +499,7 @@ impl SourceBuilder {
                 character if character.is_control() => {
                     self.push("\\u{")?;
 
-                    let escaped = format!(
-                        "{:x}",
-                        character as u32
-                    );
+                    let escaped = format!("{:x}", character as u32);
 
                     self.push(&escaped)?;
                     self.push("}")?;
@@ -564,9 +508,7 @@ impl SourceBuilder {
                 character => {
                     let mut encoded = [0_u8; 4];
 
-                    self.push(
-                        character.encode_utf8(&mut encoded),
-                    )?;
+                    self.push(character.encode_utf8(&mut encoded))?;
                 }
             }
         }
@@ -641,39 +583,29 @@ impl SelfSynthesizingBackendEngine {
     /// The returned path is canonicalized, preventing generated
     /// filenames from being resolved through an uncanonicalized
     /// relative directory path.
-    pub fn validate_output_directory(
-        &self,
-    ) -> Result<PathBuf, SsbeError> {
+    pub fn validate_output_directory(&self) -> Result<PathBuf, SsbeError> {
         let configured = PathBuf::from(&self.output_dir);
 
         if configured.as_os_str().is_empty() {
-            return Err(
-                SsbeError::InvalidOutputDirectory(configured)
-            );
+            return Err(SsbeError::InvalidOutputDirectory(configured));
         }
 
         if configured.exists() && !configured.is_dir() {
-            return Err(
-                SsbeError::InvalidOutputDirectory(configured)
-            );
+            return Err(SsbeError::InvalidOutputDirectory(configured));
         }
 
         if !configured.exists() {
-            fs::create_dir_all(&configured).map_err(|source| {
-                SsbeError::Io {
-                    operation: "creating output directory",
-                    path: configured.clone(),
-                    source,
-                }
+            fs::create_dir_all(&configured).map_err(|source| SsbeError::Io {
+                operation: "creating output directory",
+                path: configured.clone(),
+                source,
             })?;
         }
 
-        fs::canonicalize(&configured).map_err(|source| {
-            SsbeError::Io {
-                operation: "canonicalizing output directory",
-                path: configured,
-                source,
-            }
+        fs::canonicalize(&configured).map_err(|source| SsbeError::Io {
+            operation: "canonicalizing output directory",
+            path: configured,
+            source,
         })
     }
 
@@ -694,9 +626,7 @@ impl SelfSynthesizingBackendEngine {
     ) -> Result<String, SsbeError> {
         substrate.validate()?;
 
-        let mut builder = SourceBuilder::new(
-            self.config.max_generated_source_bytes,
-        );
+        let mut builder = SourceBuilder::new(self.config.max_generated_source_bytes);
 
         builder.push(
             "// Generated by Zamani SSBE.\n\
@@ -720,9 +650,7 @@ impl SelfSynthesizingBackendEngine {
              pub const SCHEMA_VERSION: u32 = ",
         )?;
 
-        builder.push(
-            &SSBE_METADATA_SCHEMA_VERSION.to_string(),
-        )?;
+        builder.push(&SSBE_METADATA_SCHEMA_VERSION.to_string())?;
 
         builder.push(";\n\n")?;
 
@@ -731,9 +659,7 @@ impl SelfSynthesizingBackendEngine {
              pub const FINGERPRINT: &str = ",
         )?;
 
-        builder.push_rust_string(
-            &substrate.fingerprint(),
-        )?;
+        builder.push_rust_string(&substrate.fingerprint())?;
 
         builder.push(";\n\n")?;
 
@@ -742,9 +668,7 @@ impl SelfSynthesizingBackendEngine {
              pub const SUBSTRATE: &str = ",
         )?;
 
-        builder.push_rust_string(
-            &substrate.name,
-        )?;
+        builder.push_rust_string(&substrate.name)?;
 
         builder.push(";\n\n")?;
 
@@ -753,9 +677,7 @@ impl SelfSynthesizingBackendEngine {
              pub const PARADIGM: &str = ",
         )?;
 
-        builder.push_rust_string(
-            &substrate.paradigm,
-        )?;
+        builder.push_rust_string(&substrate.paradigm)?;
 
         builder.push(";\n\n")?;
 
@@ -765,9 +687,7 @@ impl SelfSynthesizingBackendEngine {
              pub const TRANSLATION_RULE: &str = ",
         )?;
 
-        builder.push_rust_string(
-            &substrate.translation_rule,
-        )?;
+        builder.push_rust_string(&substrate.translation_rule)?;
 
         builder.push(";\n\n")?;
 
@@ -796,14 +716,9 @@ impl SelfSynthesizingBackendEngine {
     /// The legacy string-path return type is retained for compatibility.
     ///
     /// Prefer `synthesize_backend_checked` for structured error handling.
-    pub fn synthesize_backend(
-        &self,
-        substrate: &SubstrateDefinition,
-    ) -> Result<String, String> {
+    pub fn synthesize_backend(&self, substrate: &SubstrateDefinition) -> Result<String, String> {
         self.synthesize_backend_checked(substrate)
-            .map(|result| {
-                result.path.to_string_lossy().into_owned()
-            })
+            .map(|result| result.path.to_string_lossy().into_owned())
             .map_err(|error| error.to_string())
     }
 
@@ -834,27 +749,17 @@ impl SelfSynthesizingBackendEngine {
 
         let output_dir = self.validate_output_directory()?;
 
-        let output_path = output_dir.join(
-            substrate.backend_filename(),
-        );
+        let output_path = output_dir.join(substrate.backend_filename());
 
         if output_path.exists() && !self.config.allow_overwrite {
             return Err(SsbeError::OutputExists(output_path));
         }
 
-        let source_digest = hex::encode(
-            Sha256::digest(source.as_bytes()),
-        );
+        let source_digest = hex::encode(Sha256::digest(source.as_bytes()));
 
-        let temporary_path = create_temporary_file(
-            &output_dir,
-            &substrate.fingerprint(),
-        )?;
+        let temporary_path = create_temporary_file(&output_dir, &substrate.fingerprint())?;
 
-        let write_result = write_and_sync(
-            &temporary_path,
-            source.as_bytes(),
-        );
+        let write_result = write_and_sync(&temporary_path, source.as_bytes());
 
         if let Err(error) = write_result {
             let _ = fs::remove_file(&temporary_path);
@@ -863,24 +768,16 @@ impl SelfSynthesizingBackendEngine {
         }
 
         let installation = if self.config.allow_overwrite {
-            fs::rename(
-                &temporary_path,
-                &output_path,
-            )
+            fs::rename(&temporary_path, &output_path)
         } else {
-            fs::hard_link(
-                &temporary_path,
-                &output_path,
-            )
+            fs::hard_link(&temporary_path, &output_path)
         };
 
         if let Err(source_error) = installation {
             let _ = fs::remove_file(&temporary_path);
 
             if source_error.kind() == io::ErrorKind::AlreadyExists {
-                return Err(
-                    SsbeError::OutputExists(output_path)
-                );
+                return Err(SsbeError::OutputExists(output_path));
             }
 
             return Err(SsbeError::Installation {
@@ -890,12 +787,10 @@ impl SelfSynthesizingBackendEngine {
         }
 
         if !self.config.allow_overwrite {
-            fs::remove_file(&temporary_path).map_err(|source| {
-                SsbeError::Io {
-                    operation: "removing installed temporary link",
-                    path: temporary_path,
-                    source,
-                }
+            fs::remove_file(&temporary_path).map_err(|source| SsbeError::Io {
+                operation: "removing installed temporary link",
+                path: temporary_path,
+                source,
             })?;
         }
 
@@ -920,24 +815,14 @@ impl SelfSynthesizingBackendEngine {
 ///
 /// Temporary files reside on the same filesystem as the destination,
 /// allowing atomic installation operations.
-fn create_temporary_file(
-    directory: &Path,
-    fingerprint: &str,
-) -> Result<PathBuf, SsbeError> {
+fn create_temporary_file(directory: &Path, fingerprint: &str) -> Result<PathBuf, SsbeError> {
     loop {
-        let sequence = TEMPORARY_FILE_SEQUENCE.fetch_add(
-            1,
-            Ordering::Relaxed,
-        );
+        let sequence = TEMPORARY_FILE_SEQUENCE.fetch_add(1, Ordering::Relaxed);
 
         let mut filename = String::new();
 
         filename
-            .try_reserve(
-                TEMPORARY_FILE_PREFIX.len()
-                    + fingerprint.len()
-                    + 64,
-            )
+            .try_reserve(TEMPORARY_FILE_PREFIX.len() + fingerprint.len() + 64)
             .map_err(|_| SsbeError::Allocation {
                 operation: "constructing temporary filename",
             })?;
@@ -947,30 +832,20 @@ fn create_temporary_file(
         filename.push_str(fingerprint);
         filename.push('-');
 
-        filename.push_str(
-            &std::process::id().to_string(),
-        );
+        filename.push_str(&std::process::id().to_string());
 
         filename.push('-');
 
-        filename.push_str(
-            &sequence.to_string(),
-        );
+        filename.push_str(&sequence.to_string());
 
         filename.push_str(".tmp");
 
         let path = directory.join(filename);
 
-        match OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
             Ok(_) => return Ok(path),
 
-            Err(error)
-                if error.kind() == io::ErrorKind::AlreadyExists =>
-            {
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 continue;
             }
 
@@ -986,10 +861,7 @@ fn create_temporary_file(
 }
 
 /// Write and synchronize generated source.
-fn write_and_sync(
-    path: &Path,
-    contents: &[u8],
-) -> Result<(), SsbeError> {
+fn write_and_sync(path: &Path, contents: &[u8]) -> Result<(), SsbeError> {
     let mut file = OpenOptions::new()
         .write(true)
         .truncate(true)
@@ -1000,20 +872,16 @@ fn write_and_sync(
             source,
         })?;
 
-    file.write_all(contents).map_err(|source| {
-        SsbeError::Io {
-            operation: "writing generated source",
-            path: path.to_path_buf(),
-            source,
-        }
+    file.write_all(contents).map_err(|source| SsbeError::Io {
+        operation: "writing generated source",
+        path: path.to_path_buf(),
+        source,
     })?;
 
-    file.sync_all().map_err(|source| {
-        SsbeError::Io {
-            operation: "synchronizing generated source",
-            path: path.to_path_buf(),
-            source,
-        }
+    file.sync_all().map_err(|source| SsbeError::Io {
+        operation: "synchronizing generated source",
+        path: path.to_path_buf(),
+        source,
     })?;
 
     Ok(())
@@ -1026,22 +894,17 @@ fn write_and_sync(
 /// Validate required textual metadata.
 ///
 /// No arbitrary maximum byte or character count is imposed.
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), SsbeError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), SsbeError> {
     if value.trim().is_empty() {
-        return Err(SsbeError::InvalidDefinition(
-            format!("{field} cannot be empty"),
-        ));
+        return Err(SsbeError::InvalidDefinition(format!(
+            "{field} cannot be empty"
+        )));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(SsbeError::InvalidDefinition(
-            format!(
-                "{field} contains prohibited control characters"
-            ),
-        ));
+        return Err(SsbeError::InvalidDefinition(format!(
+            "{field} contains prohibited control characters"
+        )));
     }
 
     Ok(())
@@ -1078,8 +941,7 @@ mod tests {
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    static TEST_DIRECTORY_SEQUENCE: AtomicU64 =
-        AtomicU64::new(0);
+    static TEST_DIRECTORY_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 
     struct TestDirectory {
         path: PathBuf,
@@ -1087,20 +949,14 @@ mod tests {
 
     impl TestDirectory {
         fn new() -> Self {
-            let sequence = TEST_DIRECTORY_SEQUENCE.fetch_add(
-                1,
-                Ordering::Relaxed,
-            );
+            let sequence = TEST_DIRECTORY_SEQUENCE.fetch_add(1, Ordering::Relaxed);
 
-            let path = std::env::temp_dir().join(
-                format!(
-                    "zamani-ssbe-test-{}-{sequence}",
-                    std::process::id()
-                ),
-            );
+            let path = std::env::temp_dir().join(format!(
+                "zamani-ssbe-test-{}-{sequence}",
+                std::process::id()
+            ));
 
-            fs::create_dir_all(&path)
-                .expect("test directory must be created");
+            fs::create_dir_all(&path).expect("test directory must be created");
 
             Self { path }
         }
@@ -1116,11 +972,7 @@ mod tests {
         SubstrateDefinition::new(
             "RISC-V CPU",
             "Classical",
-            vec![
-                "LOAD".into(),
-                "STORE".into(),
-                "ADD".into(),
-            ],
+            vec!["LOAD".into(), "STORE".into(), "ADD".into()],
             "Translate validated classical IR",
         )
         .expect("sample definition must be valid")
@@ -1136,72 +988,42 @@ mod tests {
 
     #[test]
     fn empty_name_is_rejected() {
-        let result = SubstrateDefinition::new(
-            "",
-            "Classical",
-            vec!["ADD".into()],
-            "rule",
-        );
+        let result = SubstrateDefinition::new("", "Classical", vec!["ADD".into()], "rule");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_paradigm_is_rejected() {
-        let result = SubstrateDefinition::new(
-            "CPU",
-            "",
-            vec!["ADD".into()],
-            "rule",
-        );
+        let result = SubstrateDefinition::new("CPU", "", vec!["ADD".into()], "rule");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_translation_rule_is_rejected() {
-        let result = SubstrateDefinition::new(
-            "CPU",
-            "Classical",
-            vec!["ADD".into()],
-            "",
-        );
+        let result = SubstrateDefinition::new("CPU", "Classical", vec!["ADD".into()], "");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_instruction_set_is_rejected() {
-        let result = SubstrateDefinition::new(
-            "CPU",
-            "Classical",
-            Vec::new(),
-            "rule",
-        );
+        let result = SubstrateDefinition::new("CPU", "Classical", Vec::new(), "rule");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn empty_instruction_is_rejected() {
-        let result = SubstrateDefinition::new(
-            "CPU",
-            "Classical",
-            vec!["".into()],
-            "rule",
-        );
+        let result = SubstrateDefinition::new("CPU", "Classical", vec!["".into()], "rule");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn control_characters_are_rejected() {
-        let result = SubstrateDefinition::new(
-            "CPU\n",
-            "Classical",
-            vec!["ADD".into()],
-            "rule",
-        );
+        let result = SubstrateDefinition::new("CPU\n", "Classical", vec!["ADD".into()], "rule");
 
         assert!(result.is_err());
     }
@@ -1222,22 +1044,13 @@ mod tests {
 
     #[test]
     fn instruction_count_is_not_artificially_limited() {
-        let instructions = (0..70_000)
-            .map(|index| format!("OP_{index}"))
-            .collect();
+        let instructions = (0..70_000).map(|index| format!("OP_{index}")).collect();
 
-        let definition = SubstrateDefinition::new(
-            "Large substrate",
-            "Classical",
-            instructions,
-            "rule",
-        )
-        .expect("large instruction set must be accepted");
+        let definition =
+            SubstrateDefinition::new("Large substrate", "Classical", instructions, "rule")
+                .expect("large instruction set must be accepted");
 
-        assert_eq!(
-            definition.instruction_set.len(),
-            70_000
-        );
+        assert_eq!(definition.instruction_set.len(), 70_000);
     }
 
     #[test]
@@ -1245,28 +1058,18 @@ mod tests {
         let first = sample_definition();
         let second = sample_definition();
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn fingerprint_changes_when_metadata_changes() {
         let first = sample_definition();
 
-        let second = SubstrateDefinition::new(
-            "Different CPU",
-            "Classical",
-            vec!["LOAD".into()],
-            "rule",
-        )
-        .unwrap();
+        let second =
+            SubstrateDefinition::new("Different CPU", "Classical", vec!["LOAD".into()], "rule")
+                .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
@@ -1280,23 +1083,16 @@ mod tests {
         assert!(!filename.contains('/'));
         assert!(!filename.contains('\\'));
 
-        assert_eq!(
-            filename,
-            definition.backend_filename()
-        );
+        assert_eq!(filename, definition.backend_filename());
     }
 
     #[test]
     fn generated_source_contains_metadata() {
         let definition = sample_definition();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            "generated",
-        );
+        let engine = SelfSynthesizingBackendEngine::new("generated");
 
-        let source = engine
-            .generate_backend_source(&definition)
-            .unwrap();
+        let source = engine.generate_backend_source(&definition).unwrap();
 
         assert!(source.contains("SUBSTRATE"));
         assert!(source.contains("PARADIGM"));
@@ -1309,21 +1105,13 @@ mod tests {
     fn generated_source_does_not_claim_to_implement_backend() {
         let definition = sample_definition();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            "generated",
-        );
+        let engine = SelfSynthesizingBackendEngine::new("generated");
 
-        let source = engine
-            .generate_backend_source(&definition)
-            .unwrap();
+        let source = engine.generate_backend_source(&definition).unwrap();
 
-        assert!(
-            !source.contains("impl Backend for")
-        );
+        assert!(!source.contains("impl Backend for"));
 
-        assert!(
-            !source.contains("pub fn emit_code")
-        );
+        assert!(!source.contains("pub fn emit_code"));
     }
 
     #[test]
@@ -1336,38 +1124,24 @@ mod tests {
         )
         .unwrap();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            "generated",
-        );
+        let engine = SelfSynthesizingBackendEngine::new("generated");
 
-        let source = engine
-            .generate_backend_source(&definition)
-            .unwrap();
+        let source = engine.generate_backend_source(&definition).unwrap();
 
-        assert!(
-            source.contains("Quantum \\\"Core\\\"")
-        );
+        assert!(source.contains("Quantum \\\"Core\\\""));
 
-        assert!(
-            source.contains("Apply \\\"translation\\\"")
-        );
+        assert!(source.contains("Apply \\\"translation\\\""));
     }
 
     #[test]
     fn generated_source_is_deterministic() {
         let definition = sample_definition();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            "generated",
-        );
+        let engine = SelfSynthesizingBackendEngine::new("generated");
 
-        let first = engine
-            .generate_backend_source(&definition)
-            .unwrap();
+        let first = engine.generate_backend_source(&definition).unwrap();
 
-        let second = engine
-            .generate_backend_source(&definition)
-            .unwrap();
+        let second = engine.generate_backend_source(&definition).unwrap();
 
         assert_eq!(first, second);
     }
@@ -1408,10 +1182,7 @@ mod tests {
     fn default_configuration_has_no_arbitrary_source_ceiling() {
         let config = SsbeConfig::default();
 
-        assert_eq!(
-            config.max_generated_source_bytes,
-            usize::MAX
-        );
+        assert_eq!(config.max_generated_source_bytes, usize::MAX);
 
         assert!(!config.allow_overwrite);
     }
@@ -1422,20 +1193,13 @@ mod tests {
 
         let definition = sample_definition();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            directory.path.to_str().unwrap(),
-        );
+        let engine = SelfSynthesizingBackendEngine::new(directory.path.to_str().unwrap());
 
-        let result = engine
-            .synthesize_backend_checked(&definition)
-            .unwrap();
+        let result = engine.synthesize_backend_checked(&definition).unwrap();
 
         assert!(result.path.is_file());
 
-        assert_eq!(
-            result.instruction_count,
-            definition.instruction_set.len()
-        );
+        assert_eq!(result.instruction_count, definition.instruction_set.len());
 
         assert!(result.bytes_written > 0);
 
@@ -1449,21 +1213,13 @@ mod tests {
 
         let definition = sample_definition();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            directory.path.to_str().unwrap(),
-        );
+        let engine = SelfSynthesizingBackendEngine::new(directory.path.to_str().unwrap());
 
-        engine
-            .synthesize_backend_checked(&definition)
-            .unwrap();
+        engine.synthesize_backend_checked(&definition).unwrap();
 
-        let result = engine
-            .synthesize_backend_checked(&definition);
+        let result = engine.synthesize_backend_checked(&definition);
 
-        assert!(matches!(
-            result,
-            Err(SsbeError::OutputExists(_))
-        ));
+        assert!(matches!(result, Err(SsbeError::OutputExists(_))));
     }
 
     #[test]
@@ -1481,13 +1237,9 @@ mod tests {
         )
         .unwrap();
 
-        let first = engine
-            .synthesize_backend_checked(&definition)
-            .unwrap();
+        let first = engine.synthesize_backend_checked(&definition).unwrap();
 
-        let second = engine
-            .synthesize_backend_checked(&definition)
-            .unwrap();
+        let second = engine.synthesize_backend_checked(&definition).unwrap();
 
         assert_eq!(first.path, second.path);
         assert_eq!(first.source_digest, second.source_digest);
@@ -1497,23 +1249,16 @@ mod tests {
     fn output_directory_is_canonicalized() {
         let directory = TestDirectory::new();
 
-        let engine = SelfSynthesizingBackendEngine::new(
-            directory.path.to_str().unwrap(),
-        );
+        let engine = SelfSynthesizingBackendEngine::new(directory.path.to_str().unwrap());
 
-        let canonical = engine
-            .validate_output_directory()
-            .unwrap();
+        let canonical = engine.validate_output_directory().unwrap();
 
         assert!(canonical.is_absolute());
     }
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.compiler.ssbe"
-        );
+        assert_eq!(module_name(), "zamani.compiler.ssbe");
 
         assert_eq!(api_version(), 2);
         assert_eq!(metadata_schema_version(), 1);

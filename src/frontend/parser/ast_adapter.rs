@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! AST construction adapter for the Zamani frontend parser.
@@ -51,16 +50,13 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::ast::node::{
-    validate_node, CoreNodeKind, Node, NodeId, NodeIdAllocationError,
-    NodeIdAllocator, NodeKind, NodeKindError, NodeMetadata, SourceId,
-    SourceOffset, Span, SpanError,
-};
 use crate::frontend::ast::node::expressions::expression::{
     Expression, ExpressionError, ExpressionKind, ExpressionValidationPolicy,
 };
-use crate::frontend::ast::node::statements::statement::{
-    Statement, StatementError, StatementKind,
+use crate::frontend::ast::node::statements::statement::{Statement, StatementError, StatementKind};
+use crate::frontend::ast::node::{
+    validate_node, CoreNodeKind, Node, NodeId, NodeIdAllocationError, NodeIdAllocator, NodeKind,
+    NodeKindError, NodeMetadata, SourceId, Span, SpanError,
 };
 
 /// Errors that can occur while adapting parser output into the canonical AST.
@@ -184,10 +180,7 @@ impl AstAdapter {
     /// Use this when the parser/session owns ID allocation policy or when
     /// independent AST fragments have been assigned distinct ID ranges.
     #[must_use]
-    pub const fn with_allocator(
-        source_id: SourceId,
-        ids: NodeIdAllocator,
-    ) -> Self {
+    pub const fn with_allocator(source_id: SourceId, ids: NodeIdAllocator) -> Self {
         Self { source_id, ids }
     }
 
@@ -199,7 +192,7 @@ impl AstAdapter {
 
     /// Returns the next node identity that would be allocated, if available.
     #[must_use]
-    pub fn next_node_id(&self) -> Option<NodeId> {
+    pub const fn next_node_id(&self) -> Option<NodeId> {
         self.ids.peek()
     }
 
@@ -221,22 +214,17 @@ impl AstAdapter {
     /// # Errors
     ///
     /// Returns an error if the offsets cannot be represented or if `end < start`.
-    pub fn span_from_range(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<Span, AstAdapterError> {
-        Span::from_usize(self.source_id, start, end)
-            .map_err(AstAdapterError::from)
+    pub fn span_from_range(&self, start: usize, end: usize) -> Result<Span, AstAdapterError> {
+        Span::from_usize(self.source_id, start, end).map_err(AstAdapterError::from)
     }
 
     /// Creates a zero-width canonical span, typically for an insertion point.
-    pub fn point_span(
-        &self,
-        offset: usize,
-    ) -> Result<Span, AstAdapterError> {
-        Span::point_usize(self.source_id, offset)
-            .map_err(AstAdapterError::from)
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
+    pub fn point_span(&self, offset: usize) -> Result<Span, AstAdapterError> {
+        Span::point_usize(self.source_id, offset).map_err(AstAdapterError::from)
     }
 
     /// Converts the existing lexer span to the canonical AST span.
@@ -244,6 +232,10 @@ impl AstAdapter {
     /// The lexer span stores source positions; the AST span stores a source ID
     /// and byte offsets. The source ID is supplied by this adapter because the
     /// lexer span itself is source-relative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn span_from_lexer(
         &self,
         span: &crate::frontend::lexer::span::Span,
@@ -256,6 +248,10 @@ impl AstAdapter {
     /// This is the common construction path for parser productions that use
     /// graph nodes directly. Typed expression and statement productions should
     /// normally use `build_expression` and `build_statement`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_node(
         &mut self,
         kind: NodeKind,
@@ -267,14 +263,16 @@ impl AstAdapter {
         let id = self.allocate_node_id()?;
         let node = Node::new(id, kind, span, metadata);
 
-        validate_node(&node).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(&node).map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Ok(node)
     }
 
     /// Creates a native node using the canonical core node classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn build_core_node(
         &mut self,
         kind: CoreNodeKind,
@@ -289,6 +287,10 @@ impl AstAdapter {
     /// The namespace and name identify source-level syntax, not a vendor
     /// device, physical operation, runtime handle, or backend instruction.
     /// Registration and extension-version checks belong to the parser registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] describing why the request was rejected.
     pub fn build_extension_node(
         &mut self,
         namespace: impl Into<String>,
@@ -305,6 +307,10 @@ impl AstAdapter {
     /// Child references in `kind` must refer to nodes created or managed by the
     /// same AST construction unit. This method validates local structure; it
     /// does not resolve those references against a complete AST graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_expression(
         &mut self,
         kind: ExpressionKind,
@@ -320,9 +326,8 @@ impl AstAdapter {
             .validate_structure(ExpressionValidationPolicy::unrestricted())
             .map_err(AstAdapterError::from)?;
 
-        validate_node(expression.node()).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(expression.node())
+            .map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Ok(expression)
     }
@@ -332,6 +337,10 @@ impl AstAdapter {
     /// Native statements receive their canonical core node kind. Extension
     /// statements receive a namespaced extension node kind so extension
     /// identity is preserved rather than reduced to a generic statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AstAdapterError`] in these cases: a canonical node failed its local structural validation.
     pub fn build_statement(
         &mut self,
         kind: StatementKind,
@@ -350,9 +359,7 @@ impl AstAdapter {
         let id = self.allocate_node_id()?;
         let node = Node::new(id, node_kind, span, metadata);
 
-        validate_node(&node).map_err(|error| {
-            AstAdapterError::InvalidNode(error.to_string())
-        })?;
+        validate_node(&node).map_err(|error| AstAdapterError::InvalidNode(error.to_string()))?;
 
         Statement::from_node(node, kind).map_err(AstAdapterError::from)
     }
@@ -422,19 +429,11 @@ mod tests {
         let span = adapter.span_from_range(0, 4).expect("valid span");
 
         let first = adapter
-            .build_core_node(
-                CoreNodeKind::Identifier,
-                span,
-                NodeMetadata::new(),
-            )
+            .build_core_node(CoreNodeKind::Identifier, span, NodeMetadata::new())
             .expect("first node");
 
         let second = adapter
-            .build_core_node(
-                CoreNodeKind::Literal,
-                span,
-                NodeMetadata::new(),
-            )
+            .build_core_node(CoreNodeKind::Literal, span, NodeMetadata::new())
             .expect("second node");
 
         assert_ne!(first.id(), second.id());
@@ -466,32 +465,20 @@ mod tests {
     #[test]
     fn spans_from_another_source_are_rejected() {
         let mut adapter = adapter();
-        let foreign_span = Span::from_usize(
-            SourceId::from_raw(99),
-            0,
-            1,
-        )
-        .expect("valid foreign span");
+        let foreign_span =
+            Span::from_usize(SourceId::from_raw(99), 0, 1).expect("valid foreign span");
 
-        let result = adapter.build_core_node(
-            CoreNodeKind::Identifier,
-            foreign_span,
-            NodeMetadata::new(),
-        );
+        let result =
+            adapter.build_core_node(CoreNodeKind::Identifier, foreign_span, NodeMetadata::new());
 
-        assert!(matches!(
-            result,
-            Err(AstAdapterError::InvalidNode(_))
-        ));
+        assert!(matches!(result, Err(AstAdapterError::InvalidNode(_))));
     }
 
     #[test]
     fn allocator_exposes_the_next_identity_without_consuming_it() {
         let mut adapter = adapter();
         let before = adapter.next_node_id().expect("initial identity");
-        let allocated = adapter
-            .allocate_node_id()
-            .expect("allocate identity");
+        let allocated = adapter.allocate_node_id().expect("allocate identity");
 
         assert_eq!(before, allocated);
         assert_ne!(adapter.next_node_id(), Some(allocated));

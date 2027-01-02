@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -216,25 +215,12 @@
 use std::fmt;
 
 pub use crate::frontend::semantic::capabilities::{
-    CapabilityCompatibilityError as CapabilityAnalysisError,
-    CapabilityCompatibilityRecord,
-    CapabilityCompatibilityReport,
-    CapabilityCompatibilityStatus,
-    CapabilityCompatibilitySummary,
-    CapabilityEvidence,
-    CapabilityEvidenceError,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    CapabilityEvidenceStatus,
-    CapabilityRequirement,
-    CapabilityRequirementError,
-    CapabilityRequirementRecord,
-    CapabilityRequirements,
-    CapabilityVersion,
-    CapabilityVersionConstraint,
-    EvidenceEvaluation,
-    EvidenceOrigin,
-    EvidenceSubject,
+    CapabilityCompatibilityError as CapabilityAnalysisError, CapabilityCompatibilityRecord,
+    CapabilityCompatibilityReport, CapabilityCompatibilityStatus, CapabilityCompatibilitySummary,
+    CapabilityEvidence, CapabilityEvidenceError, CapabilityEvidenceResult, CapabilityEvidenceSet,
+    CapabilityEvidenceStatus, CapabilityRequirement, CapabilityRequirementError,
+    CapabilityRequirementRecord, CapabilityRequirements, CapabilityVersion,
+    CapabilityVersionConstraint, EvidenceEvaluation, EvidenceOrigin, EvidenceSubject,
 };
 
 use crate::frontend::semantic::capabilities::evaluate_compatibility;
@@ -244,8 +230,7 @@ use crate::frontend::semantic::capabilities::evaluate_compatibility;
 // =============================================================================
 
 /// Stable architectural identity of this compiler analysis module.
-pub const CAPABILITY_ANALYSIS_MODULE_NAME: &str =
-    "zamani.compiler.analysis.capabilities";
+pub const CAPABILITY_ANALYSIS_MODULE_NAME: &str = "zamani.compiler.analysis.capabilities";
 
 /// Version of this module's compiler-facing report contract.
 ///
@@ -273,16 +258,7 @@ pub const CAPABILITY_ANALYSIS_SCHEMA_VERSION: u16 = 2;
 ///
 /// Therefore, consumers must not use this enum alone when they need to know
 /// whether further evidence is also required.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum CapabilityAnalysisDisposition {
     /// There were no capability requirements to evaluate.
@@ -382,9 +358,7 @@ impl CapabilityAnalysisReport {
     /// already evaluated canonical report without repeating semantic
     /// capability evaluation.
     #[must_use]
-    pub fn from_compatibility_report(
-        compatibility: CapabilityCompatibilityReport,
-    ) -> Self {
+    pub fn from_compatibility_report(compatibility: CapabilityCompatibilityReport) -> Self {
         let disposition = classify(&compatibility);
 
         Self {
@@ -439,35 +413,25 @@ impl CapabilityAnalysisReport {
     ///
     /// Records retain the ordering established by the canonical semantic
     /// requirement collection.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CapabilityCompatibilityRecord> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &CapabilityCompatibilityRecord> {
         self.compatibility.iter()
     }
 
     /// Iterate over requirements whose evidence establishes support.
-    pub fn satisfied(
-        &self,
-    ) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
-        self.iter().filter(|record| {
-            record.status() == CapabilityCompatibilityStatus::Satisfied
-        })
+    pub fn satisfied(&self) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
+        self.iter()
+            .filter(|record| record.status() == CapabilityCompatibilityStatus::Satisfied)
     }
 
     /// Iterate over requirements with explicit incompatible evidence.
-    pub fn incompatible(
-        &self,
-    ) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
-        self.iter().filter(|record| {
-            record.status() == CapabilityCompatibilityStatus::Incompatible
-        })
+    pub fn incompatible(&self) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
+        self.iter()
+            .filter(|record| record.status() == CapabilityCompatibilityStatus::Incompatible)
     }
 
     /// Iterate over requirements with missing, indeterminate, or conflicting
     /// evidence.
-    pub fn unresolved(
-        &self,
-    ) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
+    pub fn unresolved(&self) -> impl Iterator<Item = &CapabilityCompatibilityRecord> {
         self.iter().filter(|record| record.status().is_unresolved())
     }
 
@@ -605,8 +569,7 @@ impl CapabilityAnalysis {
         subject: &EvidenceSubject,
         evidence: &CapabilityEvidenceSet,
     ) -> Result<CapabilityAnalysisReport, CapabilityAnalysisError> {
-        let compatibility =
-            evaluate_compatibility(requirements, subject, evidence)?;
+        let compatibility = evaluate_compatibility(requirements, subject, evidence)?;
 
         Ok(CapabilityAnalysisReport::from_compatibility_report(
             compatibility,
@@ -622,8 +585,7 @@ impl CapabilityAnalysis {
         subject: &EvidenceSubject,
         evidence: &CapabilityEvidenceSet,
     ) -> Result<CapabilityAnalysisReport, CapabilityAnalysisError> {
-        let compatibility =
-            evaluate_compatibility(requirements, subject, evidence)?;
+        let compatibility = evaluate_compatibility(requirements, subject, evidence)?;
 
         Ok(CapabilityAnalysisReport::from_compatibility_report(
             compatibility,
@@ -660,11 +622,7 @@ pub fn analyze_capabilities(
     subject: &EvidenceSubject,
     evidence: &CapabilityEvidenceSet,
 ) -> Result<CapabilityAnalysisReport, CapabilityAnalysisError> {
-    CapabilityAnalysis::analyze_requirements(
-        requirements,
-        subject,
-        evidence,
-    )
+    CapabilityAnalysis::analyze_requirements(requirements, subject, evidence)
 }
 
 // =============================================================================
@@ -684,9 +642,7 @@ pub fn analyze_capabilities(
 /// The report summary independently preserves both incompatible and
 /// unresolved counts. Consumers must inspect those methods when they need
 /// the full state rather than a single aggregate label.
-fn classify(
-    report: &CapabilityCompatibilityReport,
-) -> CapabilityAnalysisDisposition {
+fn classify(report: &CapabilityCompatibilityReport) -> CapabilityAnalysisDisposition {
     let summary = report.summary();
 
     if summary.total() == 0 {
@@ -721,10 +677,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::node::source::span::{
-        SourceId,
-        Span,
-    };
+    use crate::frontend::ast::node::source::span::{SourceId, Span};
     use crate::frontend::semantic::capabilities::model::CapabilityId;
 
     fn subject() -> EvidenceSubject {
@@ -733,32 +686,19 @@ mod tests {
     }
 
     fn capability_id() -> CapabilityId {
-        CapabilityId::new(
-            "zamani.quantum",
-            "dynamic_control",
-        )
-        .expect("test capability identity must be valid")
+        CapabilityId::new("zamani.quantum", "dynamic_control")
+            .expect("test capability identity must be valid")
     }
 
     fn requirements() -> CapabilityRequirements {
-        let node_id = NodeId::new(1)
-            .expect("test node identity must be valid");
+        let node_id = NodeId::new(1).expect("test node identity must be valid");
 
-        let span = Span::from_usize(
-            SourceId::from_raw(1),
-            0,
-            1,
-        )
-        .expect("test source span must be valid");
+        let span =
+            Span::from_usize(SourceId::from_raw(1), 0, 1).expect("test source span must be valid");
 
-        let requirement =
-            CapabilityRequirement::new(capability_id());
+        let requirement = CapabilityRequirement::new(capability_id());
 
-        let record = CapabilityRequirementRecord::new(
-            node_id,
-            span,
-            requirement,
-        );
+        let record = CapabilityRequirementRecord::new(node_id, span, requirement);
 
         let mut requirements = CapabilityRequirements::new();
 
@@ -780,12 +720,7 @@ mod tests {
             status,
             None,
             BTreeMap::new(),
-            EvidenceOrigin::new(
-                "test",
-                origin,
-                None,
-            )
-            .expect("test evidence origin must be valid"),
+            EvidenceOrigin::new("test", origin, None).expect("test evidence origin must be valid"),
         )
         .expect("test capability evidence must be valid")
     }
@@ -806,12 +741,8 @@ mod tests {
         let requirements = CapabilityRequirements::new();
         let evidence = CapabilityEvidenceSet::new();
 
-        let report = analyze_capabilities(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("empty capability analysis should be valid");
+        let report = analyze_capabilities(&requirements, &subject(), &evidence)
+            .expect("empty capability analysis should be valid");
 
         assert_eq!(
             report.disposition(),
@@ -836,12 +767,8 @@ mod tests {
         let requirements = requirements();
         let evidence = CapabilityEvidenceSet::new();
 
-        let report = analyze_capabilities(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("capability analysis should succeed");
+        let report = analyze_capabilities(&requirements, &subject(), &evidence)
+            .expect("capability analysis should succeed");
 
         assert_eq!(
             report.disposition(),
@@ -868,12 +795,8 @@ mod tests {
             "test-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("supported capability evidence should be valid");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("supported capability evidence should be valid");
 
         assert_eq!(
             report.disposition(),
@@ -900,12 +823,8 @@ mod tests {
             "test-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("unsupported capability evidence should be valid");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("unsupported capability evidence should be valid");
 
         assert_eq!(
             report.disposition(),
@@ -931,12 +850,8 @@ mod tests {
             "test-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("unknown capability evidence should be valid");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("unknown capability evidence should be valid");
 
         assert_eq!(
             report.disposition(),
@@ -954,10 +869,8 @@ mod tests {
         let requirements = requirements();
         let requested_subject = subject();
 
-        let other_subject = EvidenceSubject::new(
-            "another.execution.environment",
-        )
-        .expect("other subject must be valid");
+        let other_subject = EvidenceSubject::new("another.execution.environment")
+            .expect("other subject must be valid");
 
         let evidence = evidence_set([evidence(
             &other_subject,
@@ -965,12 +878,8 @@ mod tests {
             "other-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("scoped capability analysis should succeed");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("scoped capability analysis should succeed");
 
         assert_eq!(report.subject(), requested_subject.as_str());
         assert_eq!(
@@ -999,12 +908,8 @@ mod tests {
             ),
         ]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("conflicting evidence should produce a report");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("conflicting evidence should produce a report");
 
         assert_eq!(
             report.disposition(),
@@ -1019,25 +924,15 @@ mod tests {
 
     #[test]
     fn mixed_incompatible_and_unresolved_results_preserve_both_states() {
-        let first_node = NodeId::new(1)
-            .expect("first node identity must be valid");
+        let first_node = NodeId::new(1).expect("first node identity must be valid");
 
-        let second_node = NodeId::new(2)
-            .expect("second node identity must be valid");
+        let second_node = NodeId::new(2).expect("second node identity must be valid");
 
-        let first_span = Span::from_usize(
-            SourceId::from_raw(1),
-            0,
-            1,
-        )
-        .expect("first source span must be valid");
+        let first_span =
+            Span::from_usize(SourceId::from_raw(1), 0, 1).expect("first source span must be valid");
 
-        let second_span = Span::from_usize(
-            SourceId::from_raw(1),
-            2,
-            3,
-        )
-        .expect("second source span must be valid");
+        let second_span = Span::from_usize(SourceId::from_raw(1), 2, 3)
+            .expect("second source span must be valid");
 
         let mut requirements = CapabilityRequirements::new();
 
@@ -1049,11 +944,8 @@ mod tests {
             ))
             .expect("first requirement must be valid");
 
-        let second_capability = CapabilityId::new(
-            "zamani.classical",
-            "parallel_execution",
-        )
-        .expect("second capability identity must be valid");
+        let second_capability = CapabilityId::new("zamani.classical", "parallel_execution")
+            .expect("second capability identity must be valid");
 
         requirements
             .insert_record(CapabilityRequirementRecord::new(
@@ -1071,12 +963,8 @@ mod tests {
             "test-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("mixed capability analysis should succeed");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("mixed capability analysis should succeed");
 
         assert_eq!(
             report.disposition(),
@@ -1103,18 +991,11 @@ mod tests {
         let evidence = CapabilityEvidenceSet::new();
         let requested_subject = subject();
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("capability analysis should succeed");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("capability analysis should succeed");
 
         assert_eq!(report.subject(), requested_subject.as_str());
-        assert_eq!(
-            report.compatibility().subject(),
-            requested_subject.as_str()
-        );
+        assert_eq!(report.compatibility().subject(), requested_subject.as_str());
     }
 
     #[test]
@@ -1128,25 +1009,17 @@ mod tests {
             "test-provider",
         )]);
 
-        let report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("capability analysis should succeed");
+        let report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("capability analysis should succeed");
 
-        let source_node = NodeId::new(1)
-            .expect("test node identity must be valid");
+        let source_node = NodeId::new(1).expect("test node identity must be valid");
 
         let record = report
             .get(source_node)
             .expect("source-associated result must be retained");
 
         assert_eq!(record.source_node(), source_node);
-        assert_eq!(
-            record.status(),
-            CapabilityCompatibilityStatus::Satisfied
-        );
+        assert_eq!(record.status(), CapabilityCompatibilityStatus::Satisfied);
     }
 
     #[test]
@@ -1156,19 +1029,11 @@ mod tests {
         let requested_subject = subject();
 
         let service_report = CapabilityAnalysis
-            .analyze(
-                &requirements,
-                &requested_subject,
-                &evidence,
-            )
+            .analyze(&requirements, &requested_subject, &evidence)
             .expect("service analysis should succeed");
 
-        let function_report = analyze_capabilities(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("free-function analysis should succeed");
+        let function_report = analyze_capabilities(&requirements, &requested_subject, &evidence)
+            .expect("free-function analysis should succeed");
 
         assert_eq!(service_report, function_report);
     }
@@ -1184,17 +1049,12 @@ mod tests {
             "test-provider",
         )]);
 
-        let canonical = evaluate_compatibility(
-            &requirements,
-            &requested_subject,
-            &evidence,
-        )
-        .expect("canonical evaluation should succeed");
+        let canonical = evaluate_compatibility(&requirements, &requested_subject, &evidence)
+            .expect("canonical evaluation should succeed");
 
         let expected = canonical.clone();
 
-        let report =
-            CapabilityAnalysisReport::from_compatibility_report(canonical);
+        let report = CapabilityAnalysisReport::from_compatibility_report(canonical);
 
         assert_eq!(report.compatibility(), &expected);
         assert_eq!(report.into_compatibility(), expected);

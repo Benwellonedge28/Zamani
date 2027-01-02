@@ -1368,7 +1368,7 @@ addressDeclaration
       addressKindClause?
       addressInitializer?
       addressBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1460,7 +1460,7 @@ addressProperty
       identifier
       COLON
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1483,7 +1483,7 @@ addressNestedBlock
       LBRACE
       addressMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1687,7 +1687,7 @@ addressPropertyAssignment
     : addressPropertyKey
       COLON
       addressPropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 

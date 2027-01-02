@@ -364,25 +364,16 @@ pub enum ClassicalArrayError {
 impl fmt::Display for ClassicalArrayError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyShape => {
-                formatter.write_str("classical array shape cannot be empty")
-            }
+            Self::EmptyShape => formatter.write_str("classical array shape cannot be empty"),
 
-            Self::InvalidDimension => {
-                formatter.write_str("classical array dimension is invalid")
-            }
+            Self::InvalidDimension => formatter.write_str("classical array dimension is invalid"),
 
             Self::ShapeSizeOverflow => {
-                formatter.write_str(
-                    "classical array shape size overflowed the host index type",
-                )
+                formatter.write_str("classical array shape size overflowed the host index type")
             }
 
-            Self::IndexOverflow => {
-                formatter.write_str(
-                    "classical array index calculation overflowed the host index type",
-                )
-            }
+            Self::IndexOverflow => formatter
+                .write_str("classical array index calculation overflowed the host index type"),
 
             Self::RankMismatch { expected, actual } => {
                 write!(
@@ -403,11 +394,7 @@ impl fmt::Display for ClassicalArrayError {
                 )
             }
 
-            Self::InvalidRange {
-                start,
-                end,
-                length,
-            } => {
+            Self::InvalidRange { start, end, length } => {
                 write!(
                     formatter,
                     "invalid array range {start}..{end} for dimension \
@@ -430,9 +417,7 @@ impl fmt::Display for ClassicalArrayError {
             }
 
             Self::StorageShapeMismatch => {
-                formatter.write_str(
-                    "array storage is incompatible with the declared shape",
-                )
+                formatter.write_str("array storage is incompatible with the declared shape")
             }
 
             Self::ResourceLimitExceeded { requested, limit } => {
@@ -483,10 +468,11 @@ impl ClassicalArrayIndex {
     }
 
     /// Validates this index against an array size.
-    pub fn validate(
-        self,
-        size: usize,
-    ) -> Result<(), ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: a sparse value is outside the declared shape.
+    pub const fn validate(self, size: usize) -> Result<(), ClassicalArrayError> {
         if self.0 < size {
             Ok(())
         } else {
@@ -544,9 +530,11 @@ impl ClassicalArrayShape {
     ///
     /// Empty shapes are rejected because this type represents arrays rather
     /// than scalar values.
-    pub fn new<I>(
-        dimensions: I,
-    ) -> Result<Self, ClassicalArrayError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: the array has no dimensions when at least one dimension is required; A dimension has an invalid size for the requested operation; shape multiplication overflowed `usize`.
+    pub fn new<I>(dimensions: I) -> Result<Self, ClassicalArrayError>
     where
         I: IntoIterator<Item = usize>,
     {
@@ -574,15 +562,17 @@ impl ClassicalArrayShape {
     }
 
     /// Creates a one-dimensional shape.
-    pub fn one_dimensional(
-        length: usize,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when the input violates this function's preconditions.
+    pub fn one_dimensional(length: usize) -> Result<Self, ClassicalArrayError> {
         Self::new([length])
     }
 
     /// Returns the number of dimensions.
     #[must_use]
-    pub fn rank(&self) -> usize {
+    pub const fn rank(&self) -> usize {
         self.dimensions.len()
     }
 
@@ -603,21 +593,20 @@ impl ClassicalArrayShape {
     /// Construction guarantees this calculation cannot overflow.
     #[must_use]
     pub fn size(&self) -> usize {
-        self.dimensions
-            .iter()
-            .copied()
-            .fold(1usize, |accumulator, dimension| {
-                accumulator * dimension
-            })
+        self.dimensions.iter().copied().product()
     }
 
     /// Returns whether this shape represents a one-dimensional array.
     #[must_use]
-    pub fn is_one_dimensional(&self) -> bool {
+    pub const fn is_one_dimensional(&self) -> bool {
         self.rank() == 1
     }
 
     /// Validates the shape invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: the array has no dimensions when at least one dimension is required; A dimension has an invalid size for the requested operation; shape multiplication overflowed `usize`.
     pub fn validate(&self) -> Result<(), ClassicalArrayError> {
         if self.dimensions.is_empty() {
             return Err(ClassicalArrayError::EmptyShape);
@@ -643,10 +632,11 @@ impl ClassicalArrayShape {
     /// Converts a multidimensional index into a flattened row-major index.
     ///
     /// The operation is fully checked and never wraps.
-    pub fn flatten(
-        &self,
-        indices: &[usize],
-    ) -> Result<ClassicalArrayIndex, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: the supplied index has the wrong number of dimensions; an index lies outside the array; A flattened index calculation overflowed `usize`.
+    pub fn flatten(&self, indices: &[usize]) -> Result<ClassicalArrayIndex, ClassicalArrayError> {
         if indices.len() != self.rank() {
             return Err(ClassicalArrayError::RankMismatch {
                 expected: self.rank(),
@@ -656,9 +646,7 @@ impl ClassicalArrayShape {
 
         let mut flat = 0usize;
 
-        for (axis, (&index, &dimension)) in
-            indices.iter().zip(self.dimensions.iter()).enumerate()
-        {
+        for (axis, (&index, &dimension)) in indices.iter().zip(self.dimensions.iter()).enumerate() {
             if index >= dimension {
                 return Err(ClassicalArrayError::IndexOutOfBounds {
                     dimension: axis,
@@ -680,10 +668,11 @@ impl ClassicalArrayShape {
     }
 
     /// Converts a flattened index to a multidimensional row-major index.
-    pub fn unflatten(
-        &self,
-        index: ClassicalArrayIndex,
-    ) -> Result<Vec<usize>, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` fails.
+    pub fn unflatten(&self, index: ClassicalArrayIndex) -> Result<Vec<usize>, ClassicalArrayError> {
         index.validate(self.size())?;
 
         let mut remaining = index.value();
@@ -771,10 +760,11 @@ impl ClassicalArraySlice {
     ///
     /// Bounds are checked for `start <= end`; the array-specific upper bound
     /// is checked by [`Self::validate_against`].
-    pub fn new(
-        start: usize,
-        end: usize,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: a one-dimensional range is invalid.
+    pub const fn new(start: usize, end: usize) -> Result<Self, ClassicalArrayError> {
         if start > end {
             return Err(ClassicalArrayError::InvalidRange {
                 start,
@@ -811,10 +801,11 @@ impl ClassicalArraySlice {
     }
 
     /// Validates the slice against an array dimension.
-    pub fn validate_against(
-        self,
-        length: usize,
-    ) -> Result<(), ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: a one-dimensional range is invalid.
+    pub const fn validate_against(self, length: usize) -> Result<(), ClassicalArrayError> {
         if self.end <= length {
             Ok(())
         } else {
@@ -827,10 +818,11 @@ impl ClassicalArraySlice {
     }
 
     /// Returns the corresponding Rust range after validation.
-    pub fn range(
-        self,
-        length: usize,
-    ) -> Result<Range<usize>, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate_against` fails.
+    pub fn range(self, length: usize) -> Result<Range<usize>, ClassicalArrayError> {
         self.validate_against(length)?;
         Ok(self.start..self.end)
     }
@@ -856,21 +848,13 @@ impl From<Range<usize>> for ClassicalArraySlice {
 ///
 /// A compiler or runtime may construct a different policy appropriate to its
 /// available resources.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClassicalArrayResourcePolicy {
     /// Maximum number of elements an operation may materialize.
     ///
     /// `None` means that this particular policy imposes no additional
     /// materialization limit.
     pub max_materialized_elements: Option<usize>,
-}
-
-impl Default for ClassicalArrayResourcePolicy {
-    fn default() -> Self {
-        Self {
-            max_materialized_elements: None,
-        }
-    }
 }
 
 impl ClassicalArrayResourcePolicy {
@@ -884,25 +868,21 @@ impl ClassicalArrayResourcePolicy {
 
     /// Creates a policy with an explicit materialization limit.
     #[must_use]
-    pub const fn with_max_materialized_elements(
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_materialized_elements(maximum: usize) -> Self {
         Self {
             max_materialized_elements: Some(maximum),
         }
     }
 
     /// Checks an element count against the policy.
-    pub fn check_materialization(
-        &self,
-        requested: usize,
-    ) -> Result<(), ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: a requested operation would require materializing more elements than the supplied resource policy permits.
+    pub const fn check_materialization(&self, requested: usize) -> Result<(), ClassicalArrayError> {
         if let Some(limit) = self.max_materialized_elements {
             if requested > limit {
-                return Err(ClassicalArrayError::ResourceLimitExceeded {
-                    requested,
-                    limit,
-                });
+                return Err(ClassicalArrayError::ResourceLimitExceeded { requested, limit });
             }
         }
 
@@ -931,9 +911,11 @@ pub struct ClassicalSparseArray<T> {
 
 impl<T> ClassicalSparseArray<T> {
     /// Creates an empty sparse array with the supplied shape.
-    pub fn new(
-        shape: ClassicalArrayShape,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` fails.
+    pub fn new(shape: ClassicalArrayShape) -> Result<Self, ClassicalArrayError> {
         shape.validate()?;
 
         Ok(Self {
@@ -945,6 +927,10 @@ impl<T> ClassicalSparseArray<T> {
     /// Creates a sparse array from flattened index/value pairs.
     ///
     /// Every index is checked against the declared shape.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` or `insert` fails.
     pub fn from_elements<I>(
         shape: ClassicalArrayShape,
         elements: I,
@@ -968,7 +954,7 @@ impl<T> ClassicalSparseArray<T> {
 
     /// Returns the array shape.
     #[must_use]
-    pub fn shape(&self) -> &ClassicalArrayShape {
+    pub const fn shape(&self) -> &ClassicalArrayShape {
         &self.shape
     }
 
@@ -985,6 +971,10 @@ impl<T> ClassicalSparseArray<T> {
     }
 
     /// Inserts or replaces a value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` fails.
     pub fn insert(
         &mut self,
         index: ClassicalArrayIndex,
@@ -997,36 +987,24 @@ impl<T> ClassicalSparseArray<T> {
 
     /// Returns an element by flattened index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: ClassicalArrayIndex,
-    ) -> Option<&T> {
+    pub fn get(&self, index: ClassicalArrayIndex) -> Option<&T> {
         self.elements.get(&index)
     }
 
     /// Returns a mutable element by flattened index.
     #[must_use]
-    pub fn get_mut(
-        &mut self,
-        index: ClassicalArrayIndex,
-    ) -> Option<&mut T> {
+    pub fn get_mut(&mut self, index: ClassicalArrayIndex) -> Option<&mut T> {
         self.elements.get_mut(&index)
     }
 
     /// Removes an explicitly stored element.
-    pub fn remove(
-        &mut self,
-        index: ClassicalArrayIndex,
-    ) -> Option<T> {
+    pub fn remove(&mut self, index: ClassicalArrayIndex) -> Option<T> {
         self.elements.remove(&index)
     }
 
     /// Returns whether an element is explicitly stored.
     #[must_use]
-    pub fn contains(
-        &self,
-        index: ClassicalArrayIndex,
-    ) -> bool {
+    pub fn contains(&self, index: ClassicalArrayIndex) -> bool {
         self.elements.contains_key(&index)
     }
 
@@ -1036,28 +1014,26 @@ impl<T> ClassicalSparseArray<T> {
     }
 
     /// Returns deterministic iteration over stored elements.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&ClassicalArrayIndex, &T)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&ClassicalArrayIndex, &T)> {
         self.elements.iter()
     }
 
     /// Returns deterministic mutable iteration over stored elements.
-    pub fn iter_mut(
-        &mut self,
-    ) -> impl Iterator<Item = (&ClassicalArrayIndex, &mut T)> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&ClassicalArrayIndex, &mut T)> {
         self.elements.iter_mut()
     }
 
     /// Consumes the storage and returns its deterministic map.
     #[must_use]
-    pub fn into_elements(
-        self,
-    ) -> BTreeMap<ClassicalArrayIndex, T> {
+    pub fn into_elements(self) -> BTreeMap<ClassicalArrayIndex, T> {
         self.elements
     }
 
     /// Validates all stored indices against the shape.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ClassicalArrayError> {
         self.shape.validate()?;
 
@@ -1088,6 +1064,10 @@ pub struct ClassicalDenseArray<T> {
 
 impl<T> ClassicalDenseArray<T> {
     /// Creates dense storage from an already materialized vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: an array storage representation does not agree with its shape; or when `validate` fails.
     pub fn from_vec(
         shape: ClassicalArrayShape,
         elements: Vec<T>,
@@ -1104,6 +1084,10 @@ impl<T> ClassicalDenseArray<T> {
     /// Creates dense storage by repeatedly invoking `factory`.
     ///
     /// The resource policy is checked before allocation begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: a requested operation would require materializing more elements than the supplied resource policy permits; or when `validate`, `check_materialization` or `try_reserve_exact` fails.
     pub fn try_generate<F>(
         shape: ClassicalArrayShape,
         policy: ClassicalArrayResourcePolicy,
@@ -1120,12 +1104,12 @@ impl<T> ClassicalDenseArray<T> {
 
         let mut elements = Vec::new();
 
-        elements
-            .try_reserve_exact(size)
-            .map_err(|_| ClassicalArrayError::ResourceLimitExceeded {
+        elements.try_reserve_exact(size).map_err(|_| {
+            ClassicalArrayError::ResourceLimitExceeded {
                 requested: size,
                 limit: elements.capacity(),
-            })?;
+            }
+        })?;
 
         for index in shape.indices() {
             elements.push(factory(index));
@@ -1136,37 +1120,31 @@ impl<T> ClassicalDenseArray<T> {
 
     /// Returns the shape.
     #[must_use]
-    pub fn shape(&self) -> &ClassicalArrayShape {
+    pub const fn shape(&self) -> &ClassicalArrayShape {
         &self.shape
     }
 
     /// Returns the number of elements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Returns whether the storage is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
     /// Returns an element by flattened index.
     #[must_use]
-    pub fn get(
-        &self,
-        index: ClassicalArrayIndex,
-    ) -> Option<&T> {
+    pub fn get(&self, index: ClassicalArrayIndex) -> Option<&T> {
         self.elements.get(index.value())
     }
 
     /// Returns a mutable element by flattened index.
     #[must_use]
-    pub fn get_mut(
-        &mut self,
-        index: ClassicalArrayIndex,
-    ) -> Option<&mut T> {
+    pub fn get_mut(&mut self, index: ClassicalArrayIndex) -> Option<&mut T> {
         self.elements.get_mut(index.value())
     }
 
@@ -1189,16 +1167,12 @@ impl<T> ClassicalDenseArray<T> {
     }
 
     /// Returns deterministic iteration over all elements.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &T> {
+    pub fn iter(&self) -> impl Iterator<Item = &T> {
         self.elements.iter()
     }
 
     /// Returns deterministic mutable iteration over all elements.
-    pub fn iter_mut(
-        &mut self,
-    ) -> impl Iterator<Item = &mut T> {
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut T> {
         self.elements.iter_mut()
     }
 }
@@ -1228,7 +1202,7 @@ pub enum ClassicalArrayStorage<T> {
 impl<T> ClassicalArrayStorage<T> {
     /// Returns whether concrete elements are materialized.
     #[must_use]
-    pub fn is_materialized(&self) -> bool {
+    pub const fn is_materialized(&self) -> bool {
         !matches!(self, Self::Unmaterialized)
     }
 
@@ -1244,19 +1218,19 @@ impl<T> ClassicalArrayStorage<T> {
 
     /// Returns whether storage is dense.
     #[must_use]
-    pub fn is_dense(&self) -> bool {
+    pub const fn is_dense(&self) -> bool {
         matches!(self, Self::Dense(_))
     }
 
     /// Returns whether storage is sparse.
     #[must_use]
-    pub fn is_sparse(&self) -> bool {
+    pub const fn is_sparse(&self) -> bool {
         matches!(self, Self::Sparse(_))
     }
 
     /// Returns whether storage is unmaterialized.
     #[must_use]
-    pub fn is_unmaterialized(&self) -> bool {
+    pub const fn is_unmaterialized(&self) -> bool {
         matches!(self, Self::Unmaterialized)
     }
 }
@@ -1291,9 +1265,11 @@ impl<T> ClassicalArray<T> {
     /// Creates a declaration-only array.
     ///
     /// No element allocation occurs.
-    pub fn declaration(
-        shape: ClassicalArrayShape,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `validate` fails.
+    pub fn declaration(shape: ClassicalArrayShape) -> Result<Self, ClassicalArrayError> {
         shape.validate()?;
 
         Ok(Self {
@@ -1303,9 +1279,11 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Creates an empty sparse array.
-    pub fn sparse(
-        shape: ClassicalArrayShape,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when the input violates this function's preconditions.
+    pub fn sparse(shape: ClassicalArrayShape) -> Result<Self, ClassicalArrayError> {
         let sparse = ClassicalSparseArray::new(shape.clone())?;
 
         Ok(Self {
@@ -1315,14 +1293,15 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Creates a dense array from materialized elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `from_vec` fails.
     pub fn dense(
         shape: ClassicalArrayShape,
         elements: Vec<T>,
     ) -> Result<Self, ClassicalArrayError> {
-        let dense = ClassicalDenseArray::from_vec(
-            shape.clone(),
-            elements,
-        )?;
+        let dense = ClassicalDenseArray::from_vec(shape.clone(), elements)?;
 
         Ok(Self {
             shape,
@@ -1331,6 +1310,10 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Creates a dense array using a checked resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `try_generate` fails.
     pub fn dense_generate<F>(
         shape: ClassicalArrayShape,
         policy: ClassicalArrayResourcePolicy,
@@ -1339,11 +1322,7 @@ impl<T> ClassicalArray<T> {
     where
         F: FnMut(ClassicalArrayIndex) -> T,
     {
-        let dense = ClassicalDenseArray::try_generate(
-            shape.clone(),
-            policy,
-            factory,
-        )?;
+        let dense = ClassicalDenseArray::try_generate(shape.clone(), policy, factory)?;
 
         Ok(Self {
             shape,
@@ -1352,6 +1331,10 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Creates a sparse array from explicit elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `from_elements` fails.
     pub fn sparse_from_elements<I>(
         shape: ClassicalArrayShape,
         elements: I,
@@ -1359,10 +1342,7 @@ impl<T> ClassicalArray<T> {
     where
         I: IntoIterator<Item = (ClassicalArrayIndex, T)>,
     {
-        let sparse = ClassicalSparseArray::from_elements(
-            shape.clone(),
-            elements,
-        )?;
+        let sparse = ClassicalSparseArray::from_elements(shape.clone(), elements)?;
 
         Ok(Self {
             shape,
@@ -1372,7 +1352,7 @@ impl<T> ClassicalArray<T> {
 
     /// Returns the logical shape.
     #[must_use]
-    pub fn shape(&self) -> &ClassicalArrayShape {
+    pub const fn shape(&self) -> &ClassicalArrayShape {
         &self.shape
     }
 
@@ -1393,19 +1373,19 @@ impl<T> ClassicalArray<T> {
 
     /// Returns the storage representation.
     #[must_use]
-    pub fn storage(&self) -> &ClassicalArrayStorage<T> {
+    pub const fn storage(&self) -> &ClassicalArrayStorage<T> {
         &self.storage
     }
 
     /// Returns mutable access to the storage representation.
     #[must_use]
-    pub fn storage_mut(&mut self) -> &mut ClassicalArrayStorage<T> {
+    pub const fn storage_mut(&mut self) -> &mut ClassicalArrayStorage<T> {
         &mut self.storage
     }
 
     /// Returns whether the array has materialized storage.
     #[must_use]
-    pub fn is_materialized(&self) -> bool {
+    pub const fn is_materialized(&self) -> bool {
         self.storage.is_materialized()
     }
 
@@ -1422,49 +1402,39 @@ impl<T> ClassicalArray<T> {
     ///
     /// For unmaterialized arrays, `None` is always returned.
     #[must_use]
-    pub fn get(
-        &self,
-        indices: &[usize],
-    ) -> Option<&T> {
+    pub fn get(&self, indices: &[usize]) -> Option<&T> {
         let index = self.shape.flatten(indices).ok()?;
 
         match &self.storage {
             ClassicalArrayStorage::Unmaterialized => None,
 
-            ClassicalArrayStorage::Sparse(storage) => {
-                storage.get(index)
-            }
+            ClassicalArrayStorage::Sparse(storage) => storage.get(index),
 
-            ClassicalArrayStorage::Dense(storage) => {
-                storage.get(index)
-            }
+            ClassicalArrayStorage::Dense(storage) => storage.get(index),
         }
     }
 
     /// Returns a mutable element by multidimensional index.
     #[must_use]
-    pub fn get_mut(
-        &mut self,
-        indices: &[usize],
-    ) -> Option<&mut T> {
+    pub fn get_mut(&mut self, indices: &[usize]) -> Option<&mut T> {
         let index = self.shape.flatten(indices).ok()?;
 
         match &mut self.storage {
             ClassicalArrayStorage::Unmaterialized => None,
 
-            ClassicalArrayStorage::Sparse(storage) => {
-                storage.get_mut(index)
-            }
+            ClassicalArrayStorage::Sparse(storage) => storage.get_mut(index),
 
-            ClassicalArrayStorage::Dense(storage) => {
-                storage.get_mut(index)
-            }
+            ClassicalArrayStorage::Dense(storage) => storage.get_mut(index),
         }
     }
 
     /// Inserts a value into sparse storage.
     ///
     /// This operation fails if the array is not sparse.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: an array storage representation does not agree with its shape; or when `flatten` fails.
     pub fn insert_sparse(
         &mut self,
         indices: &[usize],
@@ -1473,26 +1443,28 @@ impl<T> ClassicalArray<T> {
         let index = self.shape.flatten(indices)?;
 
         match &mut self.storage {
-            ClassicalArrayStorage::Sparse(storage) => {
-                storage.insert(index, value)
-            }
+            ClassicalArrayStorage::Sparse(storage) => storage.insert(index, value),
 
-            ClassicalArrayStorage::Unmaterialized
-            | ClassicalArrayStorage::Dense(_) => {
+            ClassicalArrayStorage::Unmaterialized | ClassicalArrayStorage::Dense(_) => {
                 Err(ClassicalArrayError::StorageShapeMismatch)
             }
         }
     }
 
     /// Returns the flattened index for a multidimensional index.
-    pub fn index_of(
-        &self,
-        indices: &[usize],
-    ) -> Result<ClassicalArrayIndex, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when the input violates this function's preconditions.
+    pub fn index_of(&self, indices: &[usize]) -> Result<ClassicalArrayIndex, ClassicalArrayError> {
         self.shape.flatten(indices)
     }
 
     /// Converts a flattened index into a multidimensional index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when the input violates this function's preconditions.
     pub fn indices_of(
         &self,
         index: ClassicalArrayIndex,
@@ -1501,6 +1473,10 @@ impl<T> ClassicalArray<T> {
     }
 
     /// Validates the complete array structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] in these cases: an array storage representation does not agree with its shape; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ClassicalArrayError> {
         self.shape.validate()?;
 
@@ -1536,23 +1512,29 @@ impl<T> ClassicalArray<T> {
 
 impl<T> ClassicalArray<T> {
     /// Creates a one-dimensional declaration.
-    pub fn one_dimensional_declaration(
-        length: usize,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `one_dimensional` fails.
+    pub fn one_dimensional_declaration(length: usize) -> Result<Self, ClassicalArrayError> {
         Self::declaration(ClassicalArrayShape::one_dimensional(length)?)
     }
 
     /// Creates a one-dimensional sparse array.
-    pub fn one_dimensional_sparse(
-        length: usize,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `one_dimensional` fails.
+    pub fn one_dimensional_sparse(length: usize) -> Result<Self, ClassicalArrayError> {
         Self::sparse(ClassicalArrayShape::one_dimensional(length)?)
     }
 
     /// Creates a one-dimensional dense array.
-    pub fn one_dimensional_dense(
-        elements: Vec<T>,
-    ) -> Result<Self, ClassicalArrayError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalArrayError`] when `one_dimensional` fails.
+    pub fn one_dimensional_dense(elements: Vec<T>) -> Result<Self, ClassicalArrayError> {
         let shape = ClassicalArrayShape::one_dimensional(elements.len())?;
 
         Self::dense(shape, elements)
@@ -1564,10 +1546,7 @@ impl<T> ClassicalArray<T> {
 // =============================================================================
 
 impl fmt::Display for ClassicalArrayShape {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("[")?;
 
         for (index, dimension) in self.dimensions.iter().enumerate() {
@@ -1583,10 +1562,7 @@ impl fmt::Display for ClassicalArrayShape {
 }
 
 impl fmt::Display for ClassicalArraySlice {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}..{}", self.start, self.end)
     }
 }
@@ -1601,8 +1577,7 @@ mod tests {
 
     #[test]
     fn one_dimensional_shape_has_correct_size() {
-        let shape = ClassicalArrayShape::one_dimensional(8)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(8).expect("valid shape");
 
         assert_eq!(shape.rank(), 1);
         assert_eq!(shape.size(), 8);
@@ -1611,8 +1586,7 @@ mod tests {
 
     #[test]
     fn multidimensional_shape_has_correct_size() {
-        let shape = ClassicalArrayShape::new([2, 3, 4])
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::new([2, 3, 4]).expect("valid shape");
 
         assert_eq!(shape.rank(), 3);
         assert_eq!(shape.size(), 24);
@@ -1620,26 +1594,20 @@ mod tests {
 
     #[test]
     fn flatten_and_unflatten_are_inverse_operations() {
-        let shape = ClassicalArrayShape::new([2, 3, 4])
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::new([2, 3, 4]).expect("valid shape");
 
-        let flat = shape
-            .flatten(&[1, 2, 3])
-            .expect("valid index");
+        let flat = shape.flatten(&[1, 2, 3]).expect("valid index");
 
         assert_eq!(flat.value(), 23);
 
-        let indices = shape
-            .unflatten(flat)
-            .expect("valid flat index");
+        let indices = shape.unflatten(flat).expect("valid flat index");
 
         assert_eq!(indices, vec![1, 2, 3]);
     }
 
     #[test]
     fn invalid_rank_is_rejected() {
-        let shape = ClassicalArrayShape::new([2, 3])
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::new([2, 3]).expect("valid shape");
 
         let result = shape.flatten(&[1]);
 
@@ -1654,8 +1622,7 @@ mod tests {
 
     #[test]
     fn invalid_index_is_rejected() {
-        let shape = ClassicalArrayShape::new([2, 3])
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::new([2, 3]).expect("valid shape");
 
         let result = shape.flatten(&[0, 3]);
 
@@ -1671,12 +1638,9 @@ mod tests {
 
     #[test]
     fn sparse_storage_is_deterministic() {
-        let shape = ClassicalArrayShape::one_dimensional(10)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(10).expect("valid shape");
 
-        let mut storage =
-            ClassicalSparseArray::<u8>::new(shape)
-                .expect("valid sparse storage");
+        let mut storage = ClassicalSparseArray::<u8>::new(shape).expect("valid sparse storage");
 
         storage
             .insert(ClassicalArrayIndex::new(7), 7)
@@ -1686,22 +1650,16 @@ mod tests {
             .insert(ClassicalArrayIndex::new(2), 2)
             .expect("valid index");
 
-        let indices: Vec<usize> = storage
-            .iter()
-            .map(|(index, _)| index.value())
-            .collect();
+        let indices: Vec<usize> = storage.iter().map(|(index, _)| index.value()).collect();
 
         assert_eq!(indices, vec![2, 7]);
     }
 
     #[test]
     fn declaration_does_not_materialize_elements() {
-        let shape = ClassicalArrayShape::new([1_000, 1_000])
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::new([1_000, 1_000]).expect("valid shape");
 
-        let array =
-            ClassicalArray::<u8>::declaration(shape)
-                .expect("valid declaration");
+        let array = ClassicalArray::<u8>::declaration(shape).expect("valid declaration");
 
         assert_eq!(array.len(), 1_000_000);
         assert_eq!(array.materialized_len(), 0);
@@ -1710,16 +1668,11 @@ mod tests {
 
     #[test]
     fn sparse_array_only_materializes_inserted_values() {
-        let shape = ClassicalArrayShape::one_dimensional(1_000_000)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(1_000_000).expect("valid shape");
 
-        let mut array =
-            ClassicalArray::<u8>::sparse(shape)
-                .expect("valid sparse array");
+        let mut array = ClassicalArray::<u8>::sparse(shape).expect("valid sparse array");
 
-        array
-            .insert_sparse(&[999_999], 1)
-            .expect("valid insertion");
+        array.insert_sparse(&[999_999], 1).expect("valid insertion");
 
         assert_eq!(array.len(), 1_000_000);
         assert_eq!(array.materialized_len(), 1);
@@ -1729,18 +1682,11 @@ mod tests {
 
     #[test]
     fn dense_generation_obeys_resource_policy() {
-        let shape = ClassicalArrayShape::one_dimensional(10)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(10).expect("valid shape");
 
-        let policy =
-            ClassicalArrayResourcePolicy::with_max_materialized_elements(5);
+        let policy = ClassicalArrayResourcePolicy::with_max_materialized_elements(5);
 
-        let result =
-            ClassicalArray::<u8>::dense_generate(
-                shape,
-                policy,
-                |_| 0,
-            );
+        let result = ClassicalArray::<u8>::dense_generate(shape, policy, |_| 0);
 
         assert!(matches!(
             result,
@@ -1753,16 +1699,14 @@ mod tests {
 
     #[test]
     fn dense_generation_is_checked_and_correct() {
-        let shape = ClassicalArrayShape::one_dimensional(4)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(4).expect("valid shape");
 
-        let array =
-            ClassicalArray::<usize>::dense_generate(
-                shape,
-                ClassicalArrayResourcePolicy::unrestricted(),
-                |index| index.value(),
-            )
-            .expect("valid dense array");
+        let array = ClassicalArray::<usize>::dense_generate(
+            shape,
+            ClassicalArrayResourcePolicy::unrestricted(),
+            super::ClassicalArrayIndex::value,
+        )
+        .expect("valid dense array");
 
         assert_eq!(array.get(&[0]), Some(&0));
         assert_eq!(array.get(&[1]), Some(&1));
@@ -1772,22 +1716,14 @@ mod tests {
 
     #[test]
     fn slice_validates_against_dimension() {
-        let slice =
-            ClassicalArraySlice::new(2, 5)
-                .expect("valid slice");
+        let slice = ClassicalArraySlice::new(2, 5).expect("valid slice");
 
-        assert_eq!(
-            slice
-                .range(10)
-                .expect("valid range"),
-            2..5
-        );
+        assert_eq!(slice.range(10).expect("valid range"), 2..5);
     }
 
     #[test]
     fn invalid_slice_is_rejected() {
-        let result =
-            ClassicalArraySlice::new(5, 2);
+        let result = ClassicalArraySlice::new(5, 2);
 
         assert_eq!(
             result,
@@ -1801,64 +1737,40 @@ mod tests {
 
     #[test]
     fn index_iterator_is_lazy() {
-        let shape = ClassicalArrayShape::one_dimensional(4)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(4).expect("valid shape");
 
-        let values: Vec<usize> = shape
-            .indices()
-            .map(ClassicalArrayIndex::value)
-            .collect();
+        let values: Vec<usize> = shape.indices().map(ClassicalArrayIndex::value).collect();
 
         assert_eq!(values, vec![0, 1, 2, 3]);
     }
 
     #[test]
     fn array_validation_accepts_matching_storage() {
-        let shape = ClassicalArrayShape::one_dimensional(3)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(3).expect("valid shape");
 
-        let array =
-            ClassicalArray::<u8>::dense(
-                shape,
-                vec![1, 2, 3],
-            )
-            .expect("valid dense array");
+        let array = ClassicalArray::<u8>::dense(shape, vec![1, 2, 3]).expect("valid dense array");
 
         assert!(array.validate().is_ok());
     }
 
     #[test]
     fn sparse_insert_rejects_out_of_bounds_index() {
-        let shape = ClassicalArrayShape::one_dimensional(4)
-            .expect("valid shape");
+        let shape = ClassicalArrayShape::one_dimensional(4).expect("valid shape");
 
-        let mut storage =
-            ClassicalSparseArray::<u8>::new(shape)
-                .expect("valid storage");
+        let mut storage = ClassicalSparseArray::<u8>::new(shape).expect("valid storage");
 
-        let result =
-            storage.insert(
-                ClassicalArrayIndex::new(4),
-                1,
-            );
+        let result = storage.insert(ClassicalArrayIndex::new(4), 1);
 
         assert!(matches!(
             result,
-            Err(ClassicalArrayError::SparseIndexOutOfBounds {
-                index: 4,
-                size: 4,
-            })
+            Err(ClassicalArrayError::SparseIndexOutOfBounds { index: 4, size: 4 })
         ));
     }
 
     #[test]
     fn zero_dimension_is_rejected() {
-        let result =
-            ClassicalArrayShape::new([4, 0, 8]);
+        let result = ClassicalArrayShape::new([4, 0, 8]);
 
-        assert_eq!(
-            result,
-            Err(ClassicalArrayError::InvalidDimension)
-        );
+        assert_eq!(result, Err(ClassicalArrayError::InvalidDimension));
     }
 }

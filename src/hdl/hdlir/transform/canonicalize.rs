@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -326,6 +325,10 @@ impl CanonicalizationContext {
     ///
     /// The implementation must use a consistent definition of an entity
     /// across repeated invocations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizationError`] in these cases: an entity counter overflowed.
     pub fn record_entity(&mut self) -> Result<(), CanonicalizationError> {
         self.entities_visited = self
             .entities_visited
@@ -338,6 +341,10 @@ impl CanonicalizationContext {
     ///
     /// Do not increment this counter for an examined entity that remains
     /// unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizationError`] in these cases: a change counter overflowed.
     pub fn record_change(&mut self) -> Result<(), CanonicalizationError> {
         self.changes_made = self
             .changes_made
@@ -363,7 +370,11 @@ impl CanonicalizationContext {
     /// This prevents an implementation from claiming less or more work than
     /// the context accounted for. It does not independently verify change
     /// counts or semantic equivalence.
-    pub fn validate_report(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalizationError`] in these cases: an implementation reported metrics inconsistent with its context; the implementation detected invalid input or an internal invariant violation that prevents safe canonicalization.
+    pub const fn validate_report(
         &self,
         report: CanonicalizationReport,
     ) -> Result<CanonicalizationReport, CanonicalizationError> {
@@ -507,8 +518,7 @@ mod tests {
 
     #[test]
     fn report_matches_accounted_work() {
-        let mut context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         context.charge_work(4).expect("unlimited budget");
         context.record_entity().expect("entity counter fits");
@@ -524,8 +534,7 @@ mod tests {
 
     #[test]
     fn inconsistent_work_report_is_rejected() {
-        let context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         let error = context
             .validate_report(CanonicalizationReport {
@@ -546,8 +555,7 @@ mod tests {
 
     #[test]
     fn changes_are_counted_only_when_explicitly_recorded() {
-        let mut context =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut context = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         context.record_entity().expect("entity counter fits");
 
@@ -557,10 +565,8 @@ mod tests {
 
     #[test]
     fn context_is_independent_per_invocation() {
-        let mut first =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
-        let second =
-            CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let mut first = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
+        let second = CanonicalizationContext::new(CanonicalizationBudget::unlimited());
 
         first.charge_work(5).expect("first context accepts work");
 

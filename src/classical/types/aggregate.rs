@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -83,8 +82,8 @@
 //! review against the normative type specification and canonical semantic
 //! type owner.
 
-use core::fmt;
 use crate::classical::types::scalar::ScalarTypeDescriptor;
+use core::fmt;
 
 /// The semantic form of an aggregate type.
 ///
@@ -150,6 +149,10 @@ impl AggregateMemberType {
     /// This checks only that the reference is non-empty and has no
     /// surrounding or embedded whitespace. Identifier grammar and name
     /// resolution belong to the canonical frontend and semantic analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
     pub fn named(name: impl Into<String>) -> Result<Self, AggregateTypeError> {
         let name = name.into();
 
@@ -165,9 +168,8 @@ impl AggregateMemberType {
     }
 
     /// Constructs a directly nested aggregate type.
-    pub fn aggregate(
-        aggregate: AggregateTypeDescriptor,
-    ) -> Self {
+    #[must_use]
+    pub fn aggregate(aggregate: AggregateTypeDescriptor) -> Self {
         Self::Aggregate(Box::new(aggregate))
     }
 }
@@ -184,6 +186,10 @@ impl AggregateField {
     ///
     /// Empty names are rejected. Full identifier validation remains the
     /// responsibility of the canonical name-resolution layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] in these cases: A record field name was empty or whitespace-only.
     pub fn named(
         name: impl Into<String>,
         ty: AggregateMemberType,
@@ -205,7 +211,8 @@ impl AggregateField {
     }
 
     /// Creates an unnamed positional element.
-    pub fn positional(ty: AggregateMemberType) -> Self {
+    #[must_use]
+    pub const fn positional(ty: AggregateMemberType) -> Self {
         Self { name: None, ty }
     }
 
@@ -231,6 +238,10 @@ pub struct AggregateVariant {
 
 impl AggregateVariant {
     /// Creates an alternative without a payload.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
     pub fn unit(name: impl Into<String>) -> Result<Self, AggregateTypeError> {
         Self::new(name, Vec::new())
     }
@@ -239,6 +250,10 @@ impl AggregateVariant {
     ///
     /// Payload fields must be consistently named or positional.
     /// Duplicate names are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when `validate_field_names` fails.
     pub fn new(
         name: impl Into<String>,
         fields: Vec<AggregateField>,
@@ -286,27 +301,33 @@ impl AggregateTypeDescriptor {
     /// Constructs a structure.
     ///
     /// Every field must have a unique name. Declaration order is preserved.
-    pub fn structure(
-        fields: Vec<AggregateField>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
+    pub fn structure(fields: Vec<AggregateField>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::Struct, fields, Vec::new())
     }
 
     /// Constructs a record.
     ///
     /// Every field must have a unique name. Declaration order is preserved.
-    pub fn record(
-        fields: Vec<AggregateField>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the record is rejected.
+    pub fn record(fields: Vec<AggregateField>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::Record, fields, Vec::new())
     }
 
     /// Constructs a positional tuple.
     ///
     /// All elements must be positional. An empty tuple is valid.
-    pub fn tuple(
-        fields: Vec<AggregateField>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
+    pub fn tuple(fields: Vec<AggregateField>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::Tuple, fields, Vec::new())
     }
 
@@ -315,16 +336,20 @@ impl AggregateTypeDescriptor {
     /// Variant names must be unique. An empty enumeration is rejected
     /// because it has no inhabitants; uninhabited-type semantics, if needed,
     /// belong to the canonical type system's `Never` representation.
-    pub fn enumeration(
-        variants: Vec<AggregateVariant>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
+    pub fn enumeration(variants: Vec<AggregateVariant>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::Enum, Vec::new(), variants)
     }
 
     /// Constructs a tagged union with named alternatives.
-    pub fn tagged_union(
-        variants: Vec<AggregateVariant>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
+    pub fn tagged_union(variants: Vec<AggregateVariant>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::TaggedUnion, Vec::new(), variants)
     }
 
@@ -332,9 +357,11 @@ impl AggregateTypeDescriptor {
     ///
     /// This records the semantic alternatives only. It does not select a
     /// C ABI layout or permit unchecked reads of inactive alternatives.
-    pub fn untagged_union(
-        variants: Vec<AggregateVariant>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
+    pub fn untagged_union(variants: Vec<AggregateVariant>) -> Result<Self, AggregateTypeError> {
         Self::new(AggregateKind::UntaggedUnion, Vec::new(), variants)
     }
 
@@ -342,9 +369,11 @@ impl AggregateTypeDescriptor {
     ///
     /// Absence/presence semantics are represented by the category itself;
     /// this is not a promise of a particular niche or memory representation.
-    pub fn optional(
-        value: AggregateMemberType,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when `named` fails.
+    pub fn optional(value: AggregateMemberType) -> Result<Self, AggregateTypeError> {
         Self::new(
             AggregateKind::Optional,
             vec![AggregateField::named("value", value)?],
@@ -356,6 +385,10 @@ impl AggregateTypeDescriptor {
     ///
     /// The two fields represent the success and error payload types,
     /// respectively. Their runtime encoding is determined downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when `named` fails.
     pub fn result(
         ok: AggregateMemberType,
         error: AggregateMemberType,
@@ -375,6 +408,10 @@ impl AggregateTypeDescriptor {
     /// The extension must provide its own normative invariants and semantic
     /// validation. This constructor enforces only the common structural
     /// invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when the input violates this function's preconditions.
     pub fn extension(
         name: impl Into<String>,
         fields: Vec<AggregateField>,
@@ -392,6 +429,10 @@ impl AggregateTypeDescriptor {
     /// Constructs and validates an aggregate descriptor.
     ///
     /// This is the shared validation boundary for all aggregate categories.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when `require_no_variants`, `require_named_fields`, `validate_field_names` or `require_positional_fields` fails.
     pub fn new(
         kind: AggregateKind,
         fields: Vec<AggregateField>,
@@ -519,6 +560,10 @@ impl AggregateTypeDescriptor {
     ///
     /// This is not a substitute for name resolution, recursive-type analysis,
     /// generic checking, or canonical semantic type checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), AggregateTypeError> {
         Self::new(
             self.kind.clone(),
@@ -536,9 +581,7 @@ fn require_no_fields(
     if fields.is_empty() {
         Ok(())
     } else {
-        Err(AggregateTypeError::UnexpectedFields {
-            kind: kind.clone(),
-        })
+        Err(AggregateTypeError::UnexpectedFields { kind: kind.clone() })
     }
 }
 
@@ -549,9 +592,7 @@ fn require_no_variants(
     if variants.is_empty() {
         Ok(())
     } else {
-        Err(AggregateTypeError::UnexpectedVariants {
-            kind: kind.clone(),
-        })
+        Err(AggregateTypeError::UnexpectedVariants { kind: kind.clone() })
     }
 }
 
@@ -571,7 +612,7 @@ fn require_positional_fields(fields: &[AggregateField]) -> Result<(), AggregateT
     }
 }
 
-fn require_variants(variants: &[AggregateVariant]) -> Result<(), AggregateTypeError> {
+const fn require_variants(variants: &[AggregateVariant]) -> Result<(), AggregateTypeError> {
     if variants.is_empty() {
         Err(AggregateTypeError::EmptyVariants)
     } else {
@@ -688,30 +729,20 @@ impl fmt::Display for AggregateTypeError {
             Self::WhitespaceInFieldName { name } => {
                 write!(f, "aggregate field name contains whitespace: {name:?}")
             }
-            Self::EmptyVariantName => {
-                f.write_str("aggregate variant name must not be empty")
-            }
+            Self::EmptyVariantName => f.write_str("aggregate variant name must not be empty"),
             Self::WhitespaceInVariantName { name } => {
                 write!(f, "aggregate variant name contains whitespace: {name:?}")
             }
-            Self::EmptyExtensionName => {
-                f.write_str("aggregate extension name must not be empty")
-            }
+            Self::EmptyExtensionName => f.write_str("aggregate extension name must not be empty"),
             Self::DuplicateField { name } => {
                 write!(f, "duplicate aggregate field name: {name}")
             }
             Self::DuplicateVariant { name } => {
                 write!(f, "duplicate aggregate variant name: {name}")
             }
-            Self::NamedFieldsRequired => {
-                f.write_str("this aggregate requires named fields")
-            }
-            Self::PositionalFieldsRequired => {
-                f.write_str("tuple elements must be positional")
-            }
-            Self::EmptyVariants => {
-                f.write_str("this aggregate requires at least one variant")
-            }
+            Self::NamedFieldsRequired => f.write_str("this aggregate requires named fields"),
+            Self::PositionalFieldsRequired => f.write_str("tuple elements must be positional"),
+            Self::EmptyVariants => f.write_str("this aggregate requires at least one variant"),
             Self::PayloadNotAllowed { kind, variant } => {
                 write!(f, "variant {variant} cannot carry a payload in {kind:?}")
             }
@@ -739,9 +770,7 @@ mod tests {
         AggregateField, AggregateKind, AggregateMemberType, AggregateTypeDescriptor,
         AggregateTypeError, AggregateVariant,
     };
-    use crate::classical::types::scalar::{
-        ScalarKind, ScalarTypeDescriptor,
-    };
+    use crate::classical::types::scalar::{ScalarKind, ScalarTypeDescriptor};
 
     fn scalar() -> AggregateMemberType {
         AggregateMemberType::Scalar(
@@ -756,11 +785,9 @@ mod tests {
 
     #[test]
     fn structure_preserves_field_order() {
-        let ty = AggregateTypeDescriptor::structure(vec![
-            named_field("first"),
-            named_field("second"),
-        ])
-        .expect("structure should be valid");
+        let ty =
+            AggregateTypeDescriptor::structure(vec![named_field("first"), named_field("second")])
+                .expect("structure should be valid");
 
         assert_eq!(ty.fields()[0].name(), Some("first"));
         assert_eq!(ty.fields()[1].name(), Some("second"));
@@ -770,10 +797,7 @@ mod tests {
     #[test]
     fn duplicate_structure_fields_are_rejected() {
         assert_eq!(
-            AggregateTypeDescriptor::structure(vec![
-                named_field("value"),
-                named_field("value"),
-            ]),
+            AggregateTypeDescriptor::structure(vec![named_field("value"), named_field("value"),]),
             Err(AggregateTypeError::DuplicateField {
                 name: "value".to_owned(),
             })
@@ -790,8 +814,7 @@ mod tests {
 
     #[test]
     fn empty_tuple_is_valid() {
-        let ty = AggregateTypeDescriptor::tuple(Vec::new())
-            .expect("unit tuple should be valid");
+        let ty = AggregateTypeDescriptor::tuple(Vec::new()).expect("unit tuple should be valid");
 
         assert!(ty.is_product());
         assert!(ty.fields().is_empty());
@@ -800,8 +823,8 @@ mod tests {
     #[test]
     fn enum_rejects_payloads() {
         let payload = AggregateField::positional(scalar());
-        let variant = AggregateVariant::new("Ready", vec![payload])
-            .expect("variant payload itself is valid");
+        let variant =
+            AggregateVariant::new("Ready", vec![payload]).expect("variant payload itself is valid");
 
         assert_eq!(
             AggregateTypeDescriptor::enumeration(vec![variant]),
@@ -814,11 +837,8 @@ mod tests {
 
     #[test]
     fn tagged_union_supports_payloads() {
-        let variant = AggregateVariant::new(
-            "Value",
-            vec![AggregateField::positional(scalar())],
-        )
-        .expect("variant should be valid");
+        let variant = AggregateVariant::new("Value", vec![AggregateField::positional(scalar())])
+            .expect("variant should be valid");
 
         let ty = AggregateTypeDescriptor::tagged_union(vec![
             AggregateVariant::unit("Empty").expect("unit variant"),
@@ -845,8 +865,7 @@ mod tests {
 
     #[test]
     fn optional_uses_one_value_member() {
-        let ty = AggregateTypeDescriptor::optional(scalar())
-            .expect("optional should be valid");
+        let ty = AggregateTypeDescriptor::optional(scalar()).expect("optional should be valid");
 
         assert_eq!(ty.kind(), &AggregateKind::Optional);
         assert!(ty.field("value").is_some());
@@ -854,8 +873,8 @@ mod tests {
 
     #[test]
     fn result_has_success_and_error_members() {
-        let ty = AggregateTypeDescriptor::result(scalar(), scalar())
-            .expect("result should be valid");
+        let ty =
+            AggregateTypeDescriptor::result(scalar(), scalar()).expect("result should be valid");
 
         assert!(ty.field("ok").is_some());
         assert!(ty.field("error").is_some());
@@ -882,18 +901,14 @@ mod tests {
 
     #[test]
     fn direct_nested_aggregate_is_supported() {
-        let nested = AggregateTypeDescriptor::tuple(vec![
-            AggregateField::positional(scalar()),
-        ])
-        .expect("nested tuple should be valid");
+        let nested = AggregateTypeDescriptor::tuple(vec![AggregateField::positional(scalar())])
+            .expect("nested tuple should be valid");
 
-        let outer = AggregateTypeDescriptor::structure(vec![
-            AggregateField::named(
-                "coordinates",
-                AggregateMemberType::aggregate(nested),
-            )
-            .expect("field should be valid"),
-        ])
+        let outer = AggregateTypeDescriptor::structure(vec![AggregateField::named(
+            "coordinates",
+            AggregateMemberType::aggregate(nested),
+        )
+        .expect("field should be valid")])
         .expect("outer structure should be valid");
 
         assert!(outer.field("coordinates").is_some());
@@ -910,19 +925,14 @@ mod tests {
 
         assert_eq!(
             ty.kind(),
-            &AggregateKind::Extension(
-                "dialect.example.aggregate".to_owned()
-            )
+            &AggregateKind::Extension("dialect.example.aggregate".to_owned())
         );
     }
 
     #[test]
     fn validation_is_repeatable() {
-        let ty = AggregateTypeDescriptor::record(vec![
-            named_field("id"),
-            named_field("payload"),
-        ])
-        .expect("record should be valid");
+        let ty = AggregateTypeDescriptor::record(vec![named_field("id"), named_field("payload")])
+            .expect("record should be valid");
 
         assert_eq!(ty.validate(), Ok(()));
         assert_eq!(ty.validate(), Ok(()));
@@ -930,17 +940,13 @@ mod tests {
 
     #[test]
     fn structurally_equal_descriptors_compare_equal() {
-        let left = AggregateTypeDescriptor::structure(vec![
-            named_field("id"),
-            named_field("payload"),
-        ])
-        .expect("left descriptor");
+        let left =
+            AggregateTypeDescriptor::structure(vec![named_field("id"), named_field("payload")])
+                .expect("left descriptor");
 
-        let right = AggregateTypeDescriptor::structure(vec![
-            named_field("id"),
-            named_field("payload"),
-        ])
-        .expect("right descriptor");
+        let right =
+            AggregateTypeDescriptor::structure(vec![named_field("id"), named_field("payload")])
+                .expect("right descriptor");
 
         assert_eq!(left, right);
     }

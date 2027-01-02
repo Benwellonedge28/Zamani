@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -139,47 +138,21 @@ pub mod target_independent;
 // Stable public entry points for consumers that do not need to name the
 // implementation submodule for common lowering operations.
 pub use aggregate::{
-    AggregateFieldPlan,
-    AggregateLoweringError,
-    AggregateLoweringObligation,
-    AggregateLoweringOptions,
-    AggregateLoweringPlan,
-    AggregateMemberPlan,
-    AggregateNodeIndex,
-    AggregateNodePlan,
-    AggregateVariantPlan,
+    AggregateFieldPlan, AggregateLoweringError, AggregateLoweringObligation,
+    AggregateLoweringOptions, AggregateLoweringPlan, AggregateMemberPlan, AggregateNodeIndex,
+    AggregateNodePlan, AggregateVariantPlan,
 };
 pub use context::{
-    CapabilityRequirement,
-    EntityKey,
-    EntityKind,
-    EntityMapping,
-    LoweringContext,
-    LoweringContextError,
-    LoweringContextResult,
-    LoweringDisposition,
-    LoweringNote,
-    LoweringPolicy,
-    ProvenanceOrigin,
-    RequirementRelation,
-    ResourceRequirement,
+    CapabilityRequirement, EntityKey, EntityKind, EntityMapping, LoweringContext,
+    LoweringContextError, LoweringContextResult, LoweringDisposition, LoweringNote, LoweringPolicy,
+    ProvenanceOrigin, RequirementRelation, ResourceRequirement,
 };
-pub use control_flow::{
-    ControlFlowLowerer,
-    ControlFlowLoweringOptions,
-    ControlFlowLoweringSink,
-};
+pub use control_flow::{ControlFlowLowerer, ControlFlowLoweringOptions, ControlFlowLoweringSink};
 pub use scalar::{
-    LoweringObligation,
-    ScalarLoweringError,
-    ScalarLoweringPlan,
+    LoweringObligation, ScalarLoweringError, ScalarLoweringPlan, ScalarLoweringResult,
     ScalarRepresentation,
-    ScalarLoweringResult,
 };
 pub use target_independent::{
-    TargetIndependentLowerer,
-    TargetIndependentLoweringError,
-    TargetIndependentPlan,
-    TargetIndependentPlanKind,
-    TargetIndependentResult,
+    TargetIndependentLowerer, TargetIndependentLoweringError, TargetIndependentPlan,
+    TargetIndependentPlanKind, TargetIndependentResult,
 };

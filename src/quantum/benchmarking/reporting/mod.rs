@@ -184,15 +184,6 @@
 #![deny(unused_must_use)]
 
 /// Complete benchmark-report model and report-level orchestration.
-///
-/// This source file currently exists in the repository with a trailing space
-/// in its filename (`report.rs `). The explicit `#[path]` is intentional and
-/// prevents this module from silently referring to a different file.
-///
-/// The filename should eventually be normalized to `report.rs`; until that
-/// repository change is made, this declaration is the exact integration
-/// contract for the current tree.
-#[path = "report.rs "]
 pub mod report;
 
 /// Deterministic presentation-level benchmark summary.
@@ -229,20 +220,13 @@ pub mod markdown;
 // Stable reporting surface
 // =============================================================================
 
-/// Common reporting result type.
+/// Canonical benchmark report.
 ///
-/// This is deliberately an alias rather than a second error hierarchy. The
-/// concrete reporting modules remain authoritative for their format-specific
-/// errors.
-///
-/// Consumers needing format-specific error handling should use the concrete
-/// module API, for example `reporting::json::*`.
-///
-/// NOTE:
-/// We intentionally do not manufacture a synthetic cross-format error type
-/// here because doing so would force every serializer to depend on this
-/// module's error model and would create an unnecessary coupling point.
-pub use report::Report;
+/// `Report` is the short name for the same type. The concrete reporting
+/// modules remain authoritative for their format-specific errors; this module
+/// does not manufacture a synthetic cross-format error type, which would force
+/// every serializer to depend on one error model.
+pub use report::{BenchmarkReport, BenchmarkReport as Report, ReportError};
 
 /// Human/machine presentation summary.
 ///
@@ -310,10 +294,7 @@ mod tests {
 
     #[test]
     fn reporting_subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "zamani.quantum.benchmarking.reporting"
-        );
+        assert_eq!(subsystem_id(), "zamani.quantum.benchmarking.reporting");
     }
 
     #[test]
@@ -322,7 +303,7 @@ mod tests {
     }
 
     #[test]
-    fn_json_is_the_canonical_interchange_format() {
+    fn json_is_the_canonical_interchange_format() {
         assert_eq!(canonical_interchange_format(), "json");
     }
 

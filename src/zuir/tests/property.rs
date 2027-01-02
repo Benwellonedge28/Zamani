@@ -46,7 +46,7 @@
 //! - Cross-input property assertions for the existing public APIs.
 //! - Regression tests for ordering, identity, and deterministic encoding.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production fingerprint or serialization implementations.
 //! - IR construction, verification, or semantic equivalence.
@@ -113,24 +113,12 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 
 use crate::zuir::fingerprint::{
-    encode_sequence,
-    encode_string_map,
-    fingerprint,
-    Fingerprint,
-    FingerprintError,
+    encode_sequence, encode_string_map, fingerprint, Fingerprint, FingerprintError,
     StableHashBuilder,
 };
-use crate::zuir::ids::{
-    BlockId,
-    FunctionId,
-    OperationId,
-    ProgramId,
-    ValueId,
-};
+use crate::zuir::ids::{BlockId, FunctionId, OperationId, ProgramId, ValueId};
 use crate::zuir::serialization::canonical::{
-    write_canonical_json,
-    CanonicalError,
-    CanonicalOptions,
+    write_canonical_json, CanonicalError, CanonicalOptions,
 };
 
 // -----------------------------------------------------------------------------
@@ -153,11 +141,7 @@ fn digest<T: crate::zuir::fingerprint::StableEncode + ?Sized>(
 fn canonical_bytes(value: &Value) -> Result<Vec<u8>, CanonicalError> {
     let mut output = Vec::new();
 
-    write_canonical_json(
-        value,
-        &mut output,
-        CanonicalOptions::unbounded(),
-    )?;
+    write_canonical_json(value, &mut output, CanonicalOptions::unbounded())?;
 
     Ok(output)
 }
@@ -180,9 +164,7 @@ fn object_from_entries(entries: &[(&str, Value)]) -> Value {
 /// The generated sequence is test data only. It does not define an IR limit,
 /// an identifier allocation policy, or a hardware capacity.
 fn generated_nonzero_values(count: usize) -> Vec<u128> {
-    (1..=count)
-        .map(|value| value as u128)
-        .collect()
+    (1..=count).map(|value| value as u128).collect()
 }
 
 // -----------------------------------------------------------------------------
@@ -214,10 +196,7 @@ fn identical_inputs_always_produce_identical_fingerprints() {
         let second = digest("zuir.property.repeatability", value)
             .expect("identical input must be fingerprintable");
 
-        assert_eq!(
-            first, second,
-            "fingerprint changed for input {value:?}"
-        );
+        assert_eq!(first, second, "fingerprint changed for input {value:?}");
     }
 }
 
@@ -231,14 +210,14 @@ fn generated_string_inputs_are_repeatable() {
         let mut value = String::new();
         let mut state = case_index.wrapping_add(1);
 
-        for _ in 0..(case_index as usize % 37) {
+        for _ in 0..usize::try_from(case_index % 37).unwrap_or_default() {
             // Deterministic test-data generation. The generator does not
             // participate in production compilation or fingerprinting.
             state = state
                 .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
 
-            let index = (state as usize) % alphabet.len();
+            let index = usize::try_from(state % alphabet.len() as u64).unwrap_or_default();
             value.push(alphabet[index]);
         }
 
@@ -256,14 +235,11 @@ fn generated_string_inputs_are_repeatable() {
 fn fingerprint_domain_separates_equal_content() {
     let value = "same semantic payload";
 
-    let classical = digest("zamani.classical.v1", value)
-        .expect("valid domain");
+    let classical = digest("zamani.classical.v1", value).expect("valid domain");
 
-    let quantum = digest("zamani.quantum.v1", value)
-        .expect("valid domain");
+    let quantum = digest("zamani.quantum.v1", value).expect("valid domain");
 
-    let hardware = digest("zamani.hdl.v1", value)
-        .expect("valid domain");
+    let hardware = digest("zamani.hdl.v1", value).expect("valid domain");
 
     assert_ne!(classical, quantum);
     assert_ne!(classical, hardware);
@@ -282,11 +258,11 @@ fn changing_content_changes_the_expected_fingerprint() {
     ];
 
     for (left, right) in cases {
-        let left_digest = digest("zuir.property.content", left)
-            .expect("left value must be fingerprintable");
+        let left_digest =
+            digest("zuir.property.content", left).expect("left value must be fingerprintable");
 
-        let right_digest = digest("zuir.property.content", right)
-            .expect("right value must be fingerprintable");
+        let right_digest =
+            digest("zuir.property.content", right).expect("right value must be fingerprintable");
 
         assert_ne!(
             left_digest, right_digest,
@@ -309,8 +285,7 @@ fn fingerprinting_rejects_invalid_domains() {
 
 #[test]
 fn fingerprint_encoding_distinguishes_field_boundaries() {
-    let mut first = StableHashBuilder::new("zuir.property.framing")
-        .expect("valid domain");
+    let mut first = StableHashBuilder::new("zuir.property.framing").expect("valid domain");
 
     first
         .field_str("left", "ab")
@@ -320,8 +295,7 @@ fn fingerprint_encoding_distinguishes_field_boundaries() {
         .field_str("right", "c")
         .expect("second field must encode");
 
-    let mut second = StableHashBuilder::new("zuir.property.framing")
-        .expect("valid domain");
+    let mut second = StableHashBuilder::new("zuir.property.framing").expect("valid domain");
 
     second
         .field_str("left", "a")
@@ -340,15 +314,13 @@ fn fingerprint_encoding_distinguishes_field_boundaries() {
 
 #[test]
 fn fingerprint_encoding_distinguishes_field_names() {
-    let mut first = StableHashBuilder::new("zuir.property.field-name")
-        .expect("valid domain");
+    let mut first = StableHashBuilder::new("zuir.property.field-name").expect("valid domain");
 
     first
         .field_str("operation", "compute")
         .expect("field must encode");
 
-    let mut second = StableHashBuilder::new("zuir.property.field-name")
-        .expect("valid domain");
+    let mut second = StableHashBuilder::new("zuir.property.field-name").expect("valid domain");
 
     second
         .field_str("description", "compute")
@@ -362,18 +334,18 @@ fn integer_fingerprints_are_repeatable_at_boundaries() {
     let cases = [
         0_u128,
         1,
-        u8::MAX as u128,
-        u32::MAX as u128,
-        u64::MAX as u128,
+        u128::from(u8::MAX),
+        u128::from(u32::MAX),
+        u128::from(u64::MAX),
         u128::MAX,
     ];
 
     for value in cases {
-        let first = digest("zuir.property.integer", &value)
-            .expect("integer must be fingerprintable");
+        let first =
+            digest("zuir.property.integer", &value).expect("integer must be fingerprintable");
 
-        let second = digest("zuir.property.integer", &value)
-            .expect("same integer must be fingerprintable");
+        let second =
+            digest("zuir.property.integer", &value).expect("same integer must be fingerprintable");
 
         assert_eq!(first, second);
     }
@@ -384,8 +356,7 @@ fn fingerprint_output_has_the_declared_digest_size() {
     use crate::zuir::fingerprint::FINGERPRINT_BYTES;
 
     for value in ["", "a", "Zamani", "quantum.measure", "未来の操作"] {
-        let result = digest("zuir.property.digest-size", value)
-            .expect("valid input");
+        let result = digest("zuir.property.digest-size", value).expect("valid input");
 
         assert_eq!(result.as_bytes().len(), FINGERPRINT_BYTES);
         assert_eq!(result.to_hex().len(), FINGERPRINT_BYTES * 2);
@@ -408,19 +379,13 @@ fn sequence_encoding_is_repeatable() {
     ];
 
     for values in cases {
-        let mut first =
-            StableHashBuilder::new("zuir.property.sequence")
-                .expect("valid domain");
+        let mut first = StableHashBuilder::new("zuir.property.sequence").expect("valid domain");
 
-        encode_sequence("items", &values, &mut first)
-            .expect("sequence must encode");
+        encode_sequence("items", &values, &mut first).expect("sequence must encode");
 
-        let mut second =
-            StableHashBuilder::new("zuir.property.sequence")
-                .expect("valid domain");
+        let mut second = StableHashBuilder::new("zuir.property.sequence").expect("valid domain");
 
-        encode_sequence("items", &values, &mut second)
-            .expect("same sequence must encode");
+        encode_sequence("items", &values, &mut second).expect("same sequence must encode");
 
         assert_eq!(first.finish(), second.finish());
     }
@@ -431,19 +396,14 @@ fn sequence_encoding_preserves_order() {
     let forward = [10_u64, 20, 30];
     let reverse = [30_u64, 20, 10];
 
-    let mut first =
-        StableHashBuilder::new("zuir.property.ordered-sequence")
-            .expect("valid domain");
+    let mut first = StableHashBuilder::new("zuir.property.ordered-sequence").expect("valid domain");
 
-    encode_sequence("operands", &forward, &mut first)
-        .expect("forward sequence must encode");
+    encode_sequence("operands", &forward, &mut first).expect("forward sequence must encode");
 
     let mut second =
-        StableHashBuilder::new("zuir.property.ordered-sequence")
-            .expect("valid domain");
+        StableHashBuilder::new("zuir.property.ordered-sequence").expect("valid domain");
 
-    encode_sequence("operands", &reverse, &mut second)
-        .expect("reverse sequence must encode");
+    encode_sequence("operands", &reverse, &mut second).expect("reverse sequence must encode");
 
     assert_ne!(
         first.finish(),
@@ -460,11 +420,9 @@ fn sequence_encoding_preserves_length_and_empty_sequences() {
 
     let encode = |values: &[u64]| {
         let mut builder =
-            StableHashBuilder::new("zuir.property.sequence-length")
-                .expect("valid domain");
+            StableHashBuilder::new("zuir.property.sequence-length").expect("valid domain");
 
-        encode_sequence("values", values, &mut builder)
-            .expect("sequence must encode");
+        encode_sequence("values", values, &mut builder).expect("sequence must encode");
 
         builder.finish()
     };
@@ -492,11 +450,9 @@ fn ordered_map_encoding_is_independent_of_insertion_order() {
 
     let encode = |values: &BTreeMap<String, u64>| {
         let mut builder =
-            StableHashBuilder::new("zuir.property.ordered-map")
-                .expect("valid domain");
+            StableHashBuilder::new("zuir.property.ordered-map").expect("valid domain");
 
-        encode_string_map("attributes", values, &mut builder)
-            .expect("map must encode");
+        encode_string_map("attributes", values, &mut builder).expect("map must encode");
 
         builder.finish()
     };
@@ -514,11 +470,9 @@ fn ordered_map_encoding_detects_value_changes() {
 
     let encode = |values: &BTreeMap<String, u64>| {
         let mut builder =
-            StableHashBuilder::new("zuir.property.map-content")
-                .expect("valid domain");
+            StableHashBuilder::new("zuir.property.map-content").expect("valid domain");
 
-        encode_string_map("attributes", values, &mut builder)
-            .expect("map must encode");
+        encode_string_map("attributes", values, &mut builder).expect("map must encode");
 
         builder.finish()
     };
@@ -533,17 +487,15 @@ fn ordered_map_encoding_detects_value_changes() {
 #[test]
 fn typed_identifiers_round_trip_nonzero_values() {
     for value in generated_nonzero_values(512) {
-        let program = ProgramId::new(value)
-            .expect("generated identifier must be nonzero");
+        let program = ProgramId::new(value).expect("generated identifier must be nonzero");
 
         assert_eq!(program.get(), value);
         assert_eq!(u128::from(program), value);
 
-        let encoded = serde_json::to_string(&program)
-            .expect("program identifier must serialize");
+        let encoded = serde_json::to_string(&program).expect("program identifier must serialize");
 
-        let decoded: ProgramId = serde_json::from_str(&encoded)
-            .expect("valid program identifier must deserialize");
+        let decoded: ProgramId =
+            serde_json::from_str(&encoded).expect("valid program identifier must deserialize");
 
         assert_eq!(decoded, program);
     }
@@ -551,11 +503,9 @@ fn typed_identifiers_round_trip_nonzero_values() {
 
 #[test]
 fn typed_identifiers_accept_the_maximum_nonzero_value() {
-    let program = ProgramId::new(u128::MAX)
-        .expect("u128::MAX is nonzero");
+    let program = ProgramId::new(u128::MAX).expect("u128::MAX is nonzero");
 
-    let value = ValueId::new(u128::MAX)
-        .expect("u128::MAX is nonzero");
+    let value = ValueId::new(u128::MAX).expect("u128::MAX is nonzero");
 
     assert_eq!(program.get(), u128::MAX);
     assert_eq!(value.get(), u128::MAX);
@@ -634,11 +584,9 @@ fn canonical_serialization_is_repeatable() {
     ];
 
     for value in values {
-        let first = canonical_bytes(&value)
-            .expect("first serialization must succeed");
+        let first = canonical_bytes(&value).expect("first serialization must succeed");
 
-        let second = canonical_bytes(&value)
-            .expect("second serialization must succeed");
+        let second = canonical_bytes(&value).expect("second serialization must succeed");
 
         assert_eq!(first, second);
     }
@@ -698,14 +646,12 @@ fn canonical_serialization_round_trips_json_values() {
     ];
 
     for value in values {
-        let bytes = canonical_bytes(&value)
-            .expect("canonical serialization must succeed");
+        let bytes = canonical_bytes(&value).expect("canonical serialization must succeed");
 
-        let text = std::str::from_utf8(&bytes)
-            .expect("canonical JSON must be valid UTF-8");
+        let text = std::str::from_utf8(&bytes).expect("canonical JSON must be valid UTF-8");
 
-        let decoded: Value = serde_json::from_str(text)
-            .expect("canonical output must be valid JSON");
+        let decoded: Value =
+            serde_json::from_str(text).expect("canonical output must be valid JSON");
 
         assert_eq!(decoded, value);
     }
@@ -717,14 +663,11 @@ fn canonical_serialization_preserves_escaped_content() {
         "text": "quote: \" slash: \\ newline:\n tab:\t null:\u{0000}"
     });
 
-    let bytes = canonical_bytes(&value)
-        .expect("control characters must be serialized safely");
+    let bytes = canonical_bytes(&value).expect("control characters must be serialized safely");
 
-    let text = std::str::from_utf8(&bytes)
-        .expect("canonical output must be UTF-8");
+    let text = std::str::from_utf8(&bytes).expect("canonical output must be UTF-8");
 
-    let decoded: Value = serde_json::from_str(text)
-        .expect("escaped canonical JSON must parse");
+    let decoded: Value = serde_json::from_str(text).expect("escaped canonical JSON must parse");
 
     assert_eq!(decoded, value);
 }
@@ -751,16 +694,14 @@ fn canonical_serialization_handles_generated_nested_values() {
             }
         });
 
-        let first = canonical_bytes(&value)
-            .expect("generated nested value must serialize");
+        let first = canonical_bytes(&value).expect("generated nested value must serialize");
 
-        let second = canonical_bytes(&value)
-            .expect("identical nested value must serialize");
+        let second = canonical_bytes(&value).expect("identical nested value must serialize");
 
         assert_eq!(first, second);
 
-        let decoded: Value = serde_json::from_slice(&first)
-            .expect("canonical bytes must be valid JSON");
+        let decoded: Value =
+            serde_json::from_slice(&first).expect("canonical bytes must be valid JSON");
 
         assert_eq!(decoded, value);
     }
@@ -784,25 +725,18 @@ fn canonical_bytes_and_fingerprints_are_repeatable_together() {
             }
         });
 
-        let bytes = canonical_bytes(&value)
-            .expect("value must serialize canonically");
+        let bytes = canonical_bytes(&value).expect("value must serialize canonically");
 
-        let first = digest(
-            "zuir.property.canonical-document",
-            bytes.as_slice(),
-        )
-        .expect("canonical bytes must be fingerprintable");
+        let first = digest("zuir.property.canonical-document", bytes.as_slice())
+            .expect("canonical bytes must be fingerprintable");
 
-        let second = digest(
-            "zuir.property.canonical-document",
-            bytes.as_slice(),
-        )
-        .expect("identical canonical bytes must be fingerprintable");
+        let second = digest("zuir.property.canonical-document", bytes.as_slice())
+            .expect("identical canonical bytes must be fingerprintable");
 
         assert_eq!(first, second);
 
-        let decoded: Value = serde_json::from_slice(&bytes)
-            .expect("canonical document must decode");
+        let decoded: Value =
+            serde_json::from_slice(&bytes).expect("canonical document must decode");
 
         assert_eq!(decoded, value);
     }
@@ -820,23 +754,15 @@ fn canonical_document_changes_are_visible_to_fingerprinting() {
         "operands": ["lhs", "rhs"]
     });
 
-    let first_bytes = canonical_bytes(&first)
-        .expect("first document must serialize");
+    let first_bytes = canonical_bytes(&first).expect("first document must serialize");
 
-    let second_bytes = canonical_bytes(&second)
-        .expect("second document must serialize");
+    let second_bytes = canonical_bytes(&second).expect("second document must serialize");
 
-    let first_fingerprint = digest(
-        "zuir.property.document",
-        first_bytes.as_slice(),
-    )
-    .expect("first document must fingerprint");
+    let first_fingerprint = digest("zuir.property.document", first_bytes.as_slice())
+        .expect("first document must fingerprint");
 
-    let second_fingerprint = digest(
-        "zuir.property.document",
-        second_bytes.as_slice(),
-    )
-    .expect("second document must fingerprint");
+    let second_fingerprint = digest("zuir.property.document", second_bytes.as_slice())
+        .expect("second document must fingerprint");
 
     assert_ne!(first_fingerprint, second_fingerprint);
 }
@@ -845,11 +771,9 @@ fn canonical_document_changes_are_visible_to_fingerprinting() {
 fn fingerprint_domains_do_not_replace_schema_versioning() {
     let content = "same canonical representation";
 
-    let version_one = digest("zuir.document.schema.v1", content)
-        .expect("valid domain");
+    let version_one = digest("zuir.document.schema.v1", content).expect("valid domain");
 
-    let version_two = digest("zuir.document.schema.v2", content)
-        .expect("valid domain");
+    let version_two = digest("zuir.document.schema.v2", content).expect("valid domain");
 
     assert_ne!(
         version_one, version_two,

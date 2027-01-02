@@ -124,7 +124,7 @@ const MAX_EXTENSION_IDENTIFIER_BYTES: usize = 16 * 1024;
 /// `NodeKind` is intentionally open-ended through [`NodeKind::Extension`].
 /// This prevents the core AST from becoming a closed enumeration of every
 /// future language or computational-domain construct.
-#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize)]
 pub enum NodeKind {
     /// A construct belonging to the native Zamani language.
     Core(CoreNodeKind),
@@ -135,7 +135,34 @@ pub enum NodeKind {
     Extension(ExtensionNodeKind),
 }
 
+/// Defaults to the parser's error-recovery kind, so a node built from
+/// `Default` is never mistaken for a real construct.
+impl Default for NodeKind {
+    fn default() -> Self {
+        Self::Core(CoreNodeKind::Error)
+    }
+}
+
 impl NodeKind {
+    /// Checks that an extension kind's identifiers are still well formed,
+    /// for example after deserialization or manual construction in tests.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`NodeKindError`] when an extension identifier is invalid.
+    pub fn validate(&self) -> Result<(), NodeKindError> {
+        match self {
+            Self::Core(_) => Ok(()),
+            Self::Extension(extension) => {
+                validate_extension_identifier(
+                    ExtensionIdentifierKind::Namespace,
+                    extension.namespace(),
+                )?;
+                validate_extension_identifier(ExtensionIdentifierKind::Name, extension.name())
+            }
+        }
+    }
+
     /// Creates a native Zamani node kind.
     #[must_use]
     pub const fn core(kind: CoreNodeKind) -> Self {
@@ -166,7 +193,7 @@ impl NodeKind {
 
     /// Returns the extension identifier when this is an extension node.
     #[must_use]
-    pub fn as_extension(&self) -> Option<&ExtensionNodeKind> {
+    pub const fn as_extension(&self) -> Option<&ExtensionNodeKind> {
         match self {
             Self::Core(_) => None,
             Self::Extension(kind) => Some(kind),
@@ -216,9 +243,8 @@ impl NodeKind {
     pub fn qualified_name(&self) -> String {
         match self {
             Self::Core(kind) => {
-                let mut result = String::with_capacity(
-                    ZAMANI_CORE_NAMESPACE.len() + 1 + kind.name().len(),
-                );
+                let mut result =
+                    String::with_capacity(ZAMANI_CORE_NAMESPACE.len() + 1 + kind.name().len());
                 result.push_str(ZAMANI_CORE_NAMESPACE);
                 result.push(':');
                 result.push_str(kind.name());
@@ -246,10 +272,7 @@ impl NodeKind {
 impl fmt::Debug for NodeKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Core(kind) => formatter
-                .debug_tuple("NodeKind::Core")
-                .field(kind)
-                .finish(),
+            Self::Core(kind) => formatter.debug_tuple("NodeKind::Core").field(kind).finish(),
 
             Self::Extension(kind) => formatter
                 .debug_tuple("NodeKind::Extension")
@@ -279,7 +302,9 @@ impl fmt::Display for NodeKind {
 /// technology does not require changing this enum.
 ///
 /// Technology-specific syntax belongs in [`ExtensionNodeKind`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 #[non_exhaustive]
 pub enum CoreNodeKind {
     /// Complete source/program root.
@@ -333,6 +358,9 @@ pub enum CoreNodeKind {
     /// Use/reference declaration.
     Use,
 
+    /// Export declaration.
+    Export,
+
     /// Generic parameter or generic declaration component.
     GenericParameter,
 
@@ -350,6 +378,9 @@ pub enum CoreNodeKind {
 
     /// Wildcard pattern.
     WildcardPattern,
+
+    /// Reference pattern (`&p`, `&mut p`).
+    ReferencePattern,
 
     /// Identifier.
     Identifier,
@@ -389,6 +420,9 @@ pub enum CoreNodeKind {
 
     /// Match expression.
     MatchExpression,
+
+    /// One arm of a match expression.
+    MatchArm,
 
     /// Loop expression.
     LoopExpression,
@@ -508,12 +542,14 @@ impl CoreNodeKind {
             Self::ExternalDeclaration => "external-declaration",
             Self::Import => "import",
             Self::Use => "use",
+            Self::Export => "export",
             Self::GenericParameter => "generic-parameter",
             Self::GenericArgument => "generic-argument",
             Self::Parameter => "parameter",
             Self::Type => "type",
             Self::Pattern => "pattern",
             Self::WildcardPattern => "wildcard-pattern",
+            Self::ReferencePattern => "reference-pattern",
             Self::Identifier => "identifier",
             Self::Literal => "literal",
             Self::UnaryExpression => "unary-expression",
@@ -527,6 +563,7 @@ impl CoreNodeKind {
             Self::ConditionalExpression => "conditional-expression",
             Self::BlockExpression => "block-expression",
             Self::MatchExpression => "match-expression",
+            Self::MatchArm => "match-arm",
             Self::LoopExpression => "loop-expression",
             Self::LambdaExpression => "lambda-expression",
             Self::AwaitExpression => "await-expression",
@@ -585,13 +622,16 @@ impl CoreNodeKind {
             | Self::ExternalDeclaration
             | Self::Import
             | Self::Use
+            | Self::Export
             | Self::GenericParameter
             | Self::GenericArgument
             | Self::Parameter => CoreNodeCategory::Declaration,
 
             Self::Type => CoreNodeCategory::Type,
 
-            Self::Pattern | Self::WildcardPattern => CoreNodeCategory::Pattern,
+            Self::Pattern | Self::WildcardPattern | Self::ReferencePattern => {
+                CoreNodeCategory::Pattern
+            }
 
             Self::Identifier | Self::Literal => CoreNodeCategory::PrimaryExpression,
 
@@ -606,6 +646,7 @@ impl CoreNodeKind {
             | Self::ConditionalExpression
             | Self::BlockExpression
             | Self::MatchExpression
+            | Self::MatchArm
             | Self::LoopExpression
             | Self::LambdaExpression
             | Self::AwaitExpression
@@ -628,10 +669,9 @@ impl CoreNodeKind {
             | Self::MatchStatement
             | Self::Statement => CoreNodeCategory::Statement,
 
-            Self::Attribute
-            | Self::Annotation
-            | Self::Directive
-            | Self::Documentation => CoreNodeCategory::Metadata,
+            Self::Attribute | Self::Annotation | Self::Directive | Self::Documentation => {
+                CoreNodeCategory::Metadata
+            }
 
             Self::Effect => CoreNodeCategory::Effect,
 
@@ -756,10 +796,29 @@ impl fmt::Display for CoreNodeKind {
 /// ```
 ///
 /// are distinct node kinds even when their names are identical.
-#[derive(Clone, Eq)]
+///
+/// Deserialization goes through [`ExtensionNodeKind::new`], so serialized
+/// data cannot carry identifiers the constructor would reject.
+#[derive(Clone, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "ExtensionNodeKindFields")]
 pub struct ExtensionNodeKind {
     namespace: String,
     name: String,
+}
+
+/// Unvalidated serialized form of [`ExtensionNodeKind`].
+#[derive(serde::Deserialize)]
+struct ExtensionNodeKindFields {
+    namespace: String,
+    name: String,
+}
+
+impl TryFrom<ExtensionNodeKindFields> for ExtensionNodeKind {
+    type Error = NodeKindError;
+
+    fn try_from(fields: ExtensionNodeKindFields) -> Result<Self, Self::Error> {
+        Self::new(fields.namespace, fields.name)
+    }
 }
 
 impl ExtensionNodeKind {
@@ -777,15 +836,9 @@ impl ExtensionNodeKind {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_extension_identifier(
-            ExtensionIdentifierKind::Namespace,
-            &namespace,
-        )?;
+        validate_extension_identifier(ExtensionIdentifierKind::Namespace, &namespace)?;
 
-        validate_extension_identifier(
-            ExtensionIdentifierKind::Name,
-            &name,
-        )?;
+        validate_extension_identifier(ExtensionIdentifierKind::Name, &name)?;
 
         Ok(Self { namespace, name })
     }
@@ -805,8 +858,7 @@ impl ExtensionNodeKind {
     /// Returns `namespace:name`.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result =
-            String::with_capacity(self.namespace.len() + 1 + self.name.len());
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
 
         result.push_str(&self.namespace);
         result.push(':');
@@ -895,9 +947,7 @@ fn validate_extension_identifier(
     value: &str,
 ) -> Result<(), NodeKindError> {
     if value.is_empty() {
-        return Err(NodeKindError::EmptyIdentifier {
-            kind: kind.label(),
-        });
+        return Err(NodeKindError::EmptyIdentifier { kind: kind.label() });
     }
 
     if value.len() > MAX_EXTENSION_IDENTIFIER_BYTES {
@@ -909,9 +959,7 @@ fn validate_extension_identifier(
 
     let mut characters = value.chars();
 
-    let first = characters
-        .next()
-        .expect("value was checked for emptiness");
+    let first = characters.next().expect("value was checked for emptiness");
 
     if !(first.is_ascii_alphabetic() || first == '_') {
         return Err(NodeKindError::InvalidFirstCharacter {
@@ -921,8 +969,8 @@ fn validate_extension_identifier(
     }
 
     for character in characters {
-        let allowed = character.is_ascii_alphanumeric()
-            || matches!(character, '_' | '-' | '.' | '/');
+        let allowed =
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.' | '/');
 
         if !allowed {
             return Err(NodeKindError::InvalidCharacter {
@@ -979,10 +1027,7 @@ impl fmt::Display for NodeKindError {
                 write!(formatter, "AST node-kind {kind} cannot be empty")
             }
 
-            Self::IdentifierTooLong {
-                kind,
-                max_bytes,
-            } => write!(
+            Self::IdentifierTooLong { kind, max_bytes } => write!(
                 formatter,
                 "AST node-kind {kind} exceeds the maximum structural \
                  length of {max_bytes} bytes"
@@ -1030,26 +1075,19 @@ mod tests {
     fn core_kind_round_trips_through_as_core() {
         let kind = NodeKind::core(CoreNodeKind::Function);
 
-        assert_eq!(
-            kind.as_core(),
-            Some(CoreNodeKind::Function)
-        );
+        assert_eq!(kind.as_core(), Some(CoreNodeKind::Function));
         assert!(kind.as_extension().is_none());
     }
 
     #[test]
     fn extension_kind_is_open_ended() {
-        let kind =
-            NodeKind::extension("quantum", "operation")
-                .expect("valid extension kind");
+        let kind = NodeKind::extension("quantum", "operation").expect("valid extension kind");
 
         assert!(kind.is_extension());
         assert!(!kind.is_core());
         assert_eq!(kind.namespace(), "quantum");
         assert_eq!(
-            kind.as_extension()
-                .expect("extension kind")
-                .name(),
+            kind.as_extension().expect("extension kind").name(),
             "operation"
         );
         assert_eq!(kind.to_string(), "quantum:operation");
@@ -1058,26 +1096,18 @@ mod tests {
 
     #[test]
     fn different_namespaces_are_different_kinds() {
-        let quantum =
-            NodeKind::extension("quantum", "operation")
-                .expect("valid extension kind");
+        let quantum = NodeKind::extension("quantum", "operation").expect("valid extension kind");
 
-        let hdl =
-            NodeKind::extension("hdl", "operation")
-                .expect("valid extension kind");
+        let hdl = NodeKind::extension("hdl", "operation").expect("valid extension kind");
 
         assert_ne!(quantum, hdl);
     }
 
     #[test]
     fn extension_equality_is_deterministic() {
-        let first =
-            NodeKind::extension("quantum", "operation")
-                .expect("valid extension kind");
+        let first = NodeKind::extension("quantum", "operation").expect("valid extension kind");
 
-        let second =
-            NodeKind::extension("quantum", "operation")
-                .expect("valid extension kind");
+        let second = NodeKind::extension("quantum", "operation").expect("valid extension kind");
 
         assert_eq!(first, second);
         assert_eq!(first.qualified_name(), second.qualified_name());
@@ -1085,13 +1115,9 @@ mod tests {
 
     #[test]
     fn extension_order_is_deterministic() {
-        let a =
-            NodeKind::extension("a", "operation")
-                .expect("valid extension kind");
+        let a = NodeKind::extension("a", "operation").expect("valid extension kind");
 
-        let b =
-            NodeKind::extension("b", "operation")
-                .expect("valid extension kind");
+        let b = NodeKind::extension("b", "operation").expect("valid extension kind");
 
         assert!(a < b);
     }
@@ -1128,9 +1154,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(NodeKindError::EmptyIdentifier {
-                kind: "namespace",
-            })
+            Err(NodeKindError::EmptyIdentifier { kind: "namespace" })
         ));
     }
 
@@ -1140,9 +1164,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(NodeKindError::EmptyIdentifier {
-                kind: "name",
-            })
+            Err(NodeKindError::EmptyIdentifier { kind: "name" })
         ));
     }
 
@@ -1161,11 +1183,7 @@ mod tests {
 
     #[test]
     fn extension_identifier_accepts_stable_namespace_characters() {
-        let result =
-            NodeKind::extension(
-                "vendor.example/quantum-v1",
-                "operation.custom",
-            );
+        let result = NodeKind::extension("vendor.example/quantum-v1", "operation.custom");
 
         assert!(result.is_ok());
     }
@@ -1203,12 +1221,14 @@ mod tests {
             CoreNodeKind::ExternalDeclaration,
             CoreNodeKind::Import,
             CoreNodeKind::Use,
+            CoreNodeKind::Export,
             CoreNodeKind::GenericParameter,
             CoreNodeKind::GenericArgument,
             CoreNodeKind::Parameter,
             CoreNodeKind::Type,
             CoreNodeKind::Pattern,
             CoreNodeKind::WildcardPattern,
+            CoreNodeKind::ReferencePattern,
             CoreNodeKind::Identifier,
             CoreNodeKind::Literal,
             CoreNodeKind::UnaryExpression,
@@ -1263,10 +1283,7 @@ mod tests {
 
     #[test]
     fn categories_are_stable() {
-        assert_eq!(
-            CoreNodeKind::Program.category(),
-            CoreNodeCategory::Program
-        );
+        assert_eq!(CoreNodeKind::Program.category(), CoreNodeCategory::Program);
 
         assert_eq!(
             CoreNodeKind::Function.category(),
@@ -1293,41 +1310,25 @@ mod tests {
             CoreNodeCategory::Resource
         );
 
-        assert_eq!(
-            CoreNodeKind::Domain.category(),
-            CoreNodeCategory::Domain
-        );
+        assert_eq!(CoreNodeKind::Domain.category(), CoreNodeCategory::Domain);
     }
 
     #[test]
     fn no_hardware_specific_kind_is_required() {
         let generic_quantum_operation =
-            NodeKind::extension("quantum", "operation")
-                .expect("valid extension kind");
+            NodeKind::extension("quantum", "operation").expect("valid extension kind");
 
-        let generic_resource =
-            NodeKind::core(CoreNodeKind::Resource);
+        let generic_resource = NodeKind::core(CoreNodeKind::Resource);
 
-        assert_eq!(
-            generic_quantum_operation.stable_id(),
-            "quantum:operation"
-        );
+        assert_eq!(generic_quantum_operation.stable_id(), "quantum:operation");
 
-        assert_eq!(
-            generic_resource.stable_id(),
-            "zamani:resource"
-        );
+        assert_eq!(generic_resource.stable_id(), "zamani:resource");
     }
 
     #[test]
     fn error_display_is_actionable() {
-        let error = NodeKindError::EmptyIdentifier {
-            kind: "namespace",
-        };
+        let error = NodeKindError::EmptyIdentifier { kind: "namespace" };
 
-        assert_eq!(
-            error.to_string(),
-            "AST node-kind namespace cannot be empty"
-        );
+        assert_eq!(error.to_string(), "AST node-kind namespace cannot be empty");
     }
 }

@@ -483,7 +483,7 @@ import Expressions;
  * execution scope established by execution.g4.
  */
 executionPlacement
-    : PLACEMENT executionPlacementSubject? executionPlacementBody
+    : PLACEMENT_KW executionPlacementSubject? executionPlacementBody
     ;
 
 

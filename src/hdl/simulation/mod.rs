@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -121,6 +120,10 @@ impl SimulationSubject {
     ///
     /// An empty reference is rejected because it cannot identify a subject.
     /// The contents otherwise remain opaque to this module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: the request is malformed or missing required information.
     pub fn new(reference: impl Into<Arc<str>>) -> Result<Self, SimulationError> {
         let reference = reference.into();
 
@@ -263,7 +266,7 @@ pub struct SimulationRequest<T> {
 impl<T> SimulationRequest<T> {
     /// Construct a simulation request.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         subject: SimulationSubject,
         stop_condition: SimulationStopCondition<T>,
         config: SimulationConfig,
@@ -408,7 +411,7 @@ impl SimulationContext {
 
     /// Return the invocation's cancellation token.
     #[must_use]
-    pub fn cancellation_token(&self) -> &CancellationToken {
+    pub const fn cancellation_token(&self) -> &CancellationToken {
         &self.cancellation
     }
 
@@ -427,6 +430,10 @@ impl SimulationContext {
     /// Check cancellation and time limits before doing more work.
     ///
     /// This method does not mutate simulation state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationStopReason`] in these cases: the caller requested cancellation; the wall-clock timeout elapsed; the configured event budget was exhausted; the configured delta-cycle budget was exhausted.
     pub fn checkpoint(&self) -> Result<(), SimulationStopReason> {
         if self.cancellation.is_cancelled() {
             return Err(SimulationStopReason::Cancelled);
@@ -466,6 +473,10 @@ impl SimulationContext {
     ///
     /// The counter is updated with checked arithmetic. Counter overflow
     /// returns an infrastructure error instead of wrapping or saturating.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: execution stopped at an operational checkpoint; a work counter cannot represent another increment; or when `checkpoint` fails.
     pub fn record_event(&mut self) -> Result<(), SimulationError> {
         self.checkpoint()
             .map_err(SimulationError::ExecutionStopped)?;
@@ -480,6 +491,10 @@ impl SimulationContext {
     }
 
     /// Record one successfully processed delta cycle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: execution stopped at an operational checkpoint; a work counter cannot represent another increment; or when `checkpoint` fails.
     pub fn record_delta_cycle(&mut self) -> Result<(), SimulationError> {
         self.checkpoint()
             .map_err(SimulationError::ExecutionStopped)?;
@@ -497,6 +512,10 @@ impl SimulationContext {
     ///
     /// A backend should call this at scheduling boundaries and during
     /// potentially long-running evaluation loops.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationStopReason`] when the check fails.
     pub fn check_work_allowed(&self) -> Result<(), SimulationStopReason> {
         self.checkpoint()
     }
@@ -541,6 +560,10 @@ impl<T> SimulationOutcome<T> {
     /// This constructor rejects stop reasons that do not represent normal
     /// completion. It does not establish semantic correctness of the
     /// simulation; that remains the engine and verification layer's duty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: the engine produced an inconsistent outcome.
     pub fn completed(
         final_time: Option<T>,
         stop_reason: SimulationStopReason,
@@ -562,7 +585,7 @@ impl<T> SimulationOutcome<T> {
 
     /// Construct an explicitly incomplete outcome.
     #[must_use]
-    pub fn incomplete(
+    pub const fn incomplete(
         final_time: Option<T>,
         stop_reason: SimulationStopReason,
         counters: SimulationCounters,
@@ -666,6 +689,10 @@ pub trait SimulationEngine {
     type Time: Clone + PartialEq + Eq;
 
     /// Execute one simulation request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when a pass fails.
     fn run(
         &mut self,
         request: &SimulationRequest<Self::Time>,
@@ -676,6 +703,18 @@ pub trait SimulationEngine {
 // =============================================================================
 // Tests
 // =============================================================================
+
+/// Simulation events and the event queue.
+pub mod events;
+
+/// The event scheduler and its position in simulated time.
+pub mod scheduler;
+
+/// Run outcomes, counters and reports.
+pub mod results;
+
+/// The engine-facing simulation interface and budgets.
+pub mod interface;
 
 #[cfg(test)]
 mod tests {
@@ -743,9 +782,7 @@ mod tests {
         let config = SimulationConfig::default().with_delta_cycle_budget(budget);
         let mut context = SimulationContext::new(config, CancellationToken::new());
 
-        context
-            .record_delta_cycle()
-            .expect("first delta cycle");
+        context.record_delta_cycle().expect("first delta cycle");
 
         assert_eq!(
             context.check_work_allowed(),
@@ -758,10 +795,7 @@ mod tests {
     #[test]
     fn cancellation_is_observed_at_checkpoint() {
         let token = CancellationToken::new();
-        let context = SimulationContext::new(
-            SimulationConfig::default(),
-            token.clone(),
-        );
+        let context = SimulationContext::new(SimulationConfig::default(), token.clone());
 
         token.cancel();
 
@@ -773,11 +807,9 @@ mod tests {
 
     #[test]
     fn zero_duration_timeout_stops_work() {
-        let config = SimulationConfig::default()
-            .with_wall_clock_timeout(Duration::ZERO);
+        let config = SimulationConfig::default().with_wall_clock_timeout(Duration::ZERO);
 
-        let context =
-            SimulationContext::new(config, CancellationToken::new());
+        let context = SimulationContext::new(config, CancellationToken::new());
 
         assert_eq!(
             context.check_work_allowed(),
@@ -840,10 +872,7 @@ mod tests {
 
     #[test]
     fn counters_start_at_zero() {
-        let context = SimulationContext::new(
-            SimulationConfig::default(),
-            CancellationToken::new(),
-        );
+        let context = SimulationContext::new(SimulationConfig::default(), CancellationToken::new());
 
         assert_eq!(context.counters().events_processed(), 0);
         assert_eq!(context.counters().delta_cycles_processed(), 0);

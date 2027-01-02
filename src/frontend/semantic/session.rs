@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -236,19 +235,13 @@ impl fmt::Display for SessionLimitKind {
 #[non_exhaustive]
 pub enum SessionError {
     /// The session is no longer accepting work.
-    SessionNotRunning {
-        status: SessionStatus,
-    },
+    SessionNotRunning { status: SessionStatus },
 
     /// A configured operational budget prevented an operation.
-    LimitExceeded {
-        kind: SessionLimitKind,
-    },
+    LimitExceeded { kind: SessionLimitKind },
 
     /// A counter cannot be incremented without overflowing its representation.
-    CounterOverflow {
-        counter: &'static str,
-    },
+    CounterOverflow { counter: &'static str },
 
     /// A scope cannot be exited because no scope is active.
     ScopeUnderflow,
@@ -257,9 +250,7 @@ pub enum SessionError {
     AllocationFailed,
 
     /// Completion was requested while analysis remained incomplete or aborted.
-    CannotComplete {
-        status: SessionStatus,
-    },
+    CannotComplete { status: SessionStatus },
 }
 
 impl fmt::Display for SessionError {
@@ -277,9 +268,7 @@ impl fmt::Display for SessionError {
             Self::ScopeUnderflow => {
                 f.write_str("cannot exit a semantic scope when no scope is active")
             }
-            Self::AllocationFailed => {
-                f.write_str("unable to reserve semantic session storage")
-            }
+            Self::AllocationFailed => f.write_str("unable to reserve semantic session storage"),
             Self::CannotComplete { status } => {
                 write!(f, "cannot complete semantic session in state {status:?}")
             }
@@ -354,6 +343,10 @@ where
     ///
     /// The caller should create the context only after its configuration and
     /// extension registry have been validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: the session-owned collection could not reserve additional storage; or when `try_reserve` fails.
     pub fn new(context: Arc<C>) -> Result<Self, SessionError> {
         let policy = context.session_policy();
 
@@ -423,7 +416,7 @@ where
     /// This is intended for debugging and orchestration inspection. Passes
     /// should normally use `schedule_work` and `next_work`.
     #[must_use]
-    pub fn pending_work(&self) -> &VecDeque<W> {
+    pub const fn pending_work(&self) -> &VecDeque<W> {
         &self.work_queue
     }
 
@@ -441,17 +434,18 @@ where
     /// Callers must define work units consistently for each pass. A failed
     /// budget check marks the session incomplete and does not increment the
     /// counter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a counter cannot be incremented without overflowing its representation; a configured operational budget prevented an operation; or when `ensure_running` fails.
     pub fn record_work(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
-        let next = match self.usage.work_units.checked_add(1) {
-            Some(value) => value,
-            None => {
-                self.mark_incomplete();
-                return Err(SessionError::CounterOverflow {
-                    counter: "work_units",
-                });
-            }
+        let Some(next) = self.usage.work_units.checked_add(1) else {
+            self.mark_incomplete();
+            return Err(SessionError::CounterOverflow {
+                counter: "work_units",
+            });
         };
 
         if self
@@ -474,6 +468,10 @@ where
     /// Scheduling consumes one work unit. If either the work budget or
     /// collection reservation fails, the session becomes incomplete so the
     /// caller cannot mistake omitted work for completed analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: the session-owned collection could not reserve additional storage; or when `ensure_running` or `record_work` fails.
     pub fn schedule_work(&mut self, item: W) -> Result<(), SessionError> {
         self.ensure_running()?;
         self.record_work()?;
@@ -491,6 +489,10 @@ where
     ///
     /// Returning `None` means only that the queue is empty. It does not
     /// transition the session to `Completed`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] when `ensure_running` fails.
     pub fn next_work(&mut self) -> Result<Option<W>, SessionError> {
         self.ensure_running()?;
         Ok(self.work_queue.pop_front())
@@ -500,17 +502,18 @@ where
     ///
     /// Scope contents and symbol lookup remain owned by `symbols/`. This
     /// method tracks nesting and enforces the configured operational budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a counter cannot be incremented without overflowing its representation; a configured operational budget prevented an operation; or when `ensure_running` fails.
     pub fn enter_scope(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
-        let next = match self.usage.scope_depth.checked_add(1) {
-            Some(value) => value,
-            None => {
-                self.mark_incomplete();
-                return Err(SessionError::CounterOverflow {
-                    counter: "scope_depth",
-                });
-            }
+        let Some(next) = self.usage.scope_depth.checked_add(1) else {
+            self.mark_incomplete();
+            return Err(SessionError::CounterOverflow {
+                counter: "scope_depth",
+            });
         };
 
         if self
@@ -532,6 +535,10 @@ where
     ///
     /// Calling this method at depth zero is an orchestration error. It does
     /// not silently saturate the counter or conceal an unbalanced scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a scope cannot be exited because no scope is active; or when `ensure_running` fails.
     pub fn exit_scope(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -552,6 +559,10 @@ where
     ///
     /// Diagnostic ordering and deduplication remain the responsibility of
     /// `diagnostics/ordering.rs` and the pipeline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: a configured operational budget prevented an operation; the session-owned collection could not reserve additional storage; or when `ensure_running` fails.
     pub fn emit_diagnostic(&mut self, diagnostic: D) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -604,6 +615,10 @@ where
     /// This does not certify semantic validity. Final semantic validation and
     /// the public result constructor must separately establish that the
     /// program has no unresolved required obligations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SessionError`] in these cases: completion was requested while analysis remained incomplete or aborted; or when `ensure_running` fails.
     pub fn complete(&mut self) -> Result<(), SessionError> {
         self.ensure_running()?;
 
@@ -617,7 +632,7 @@ where
         Ok(())
     }
 
-    fn ensure_running(&self) -> Result<(), SessionError> {
+    const fn ensure_running(&self) -> Result<(), SessionError> {
         if self.status.is_running() {
             Ok(())
         } else {
@@ -681,12 +696,13 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, u32, String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, u32, String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.schedule_work(1).expect("first work item");
-        let error = session.schedule_work(2).expect_err("second item exceeds budget");
+        let error = session
+            .schedule_work(2)
+            .expect_err("second item exceeds budget");
 
         assert_eq!(
             error,
@@ -705,9 +721,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, (), String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, (), String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session
             .emit_diagnostic("first".to_owned())
@@ -735,9 +750,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, (), String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, (), String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.enter_scope().expect("first nested scope");
         assert_eq!(session.usage().scope_depth, 1);
@@ -792,9 +806,8 @@ mod tests {
             ..SessionPolicySnapshot::unlimited()
         };
 
-        let mut session =
-            SemanticSession::<_, u32, String>::new(context(policy))
-                .expect("session construction should succeed");
+        let mut session = SemanticSession::<_, u32, String>::new(context(policy))
+            .expect("session construction should succeed");
 
         session.schedule_work(1).expect("first item");
         let _ = session.schedule_work(2);
@@ -830,16 +843,17 @@ mod tests {
         let shared = context(SessionPolicySnapshot::unlimited());
 
         let mut first =
-            SemanticSession::<_, u32, String>::new(Arc::clone(&shared))
-                .expect("first session");
+            SemanticSession::<_, u32, String>::new(Arc::clone(&shared)).expect("first session");
         let second =
-            SemanticSession::<_, u32, String>::new(Arc::clone(&shared))
-                .expect("second session");
+            SemanticSession::<_, u32, String>::new(Arc::clone(&shared)).expect("second session");
 
         first.schedule_work(99).expect("schedule first session");
 
         assert_eq!(first.pending_work().len(), 1);
         assert_eq!(second.pending_work().len(), 0);
-        assert_eq!(first.context().session_policy(), second.context().session_policy());
+        assert_eq!(
+            first.context().session_policy(),
+            second.context().session_policy()
+        );
     }
 }

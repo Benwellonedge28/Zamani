@@ -189,11 +189,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::hash::{Hash, Hasher};
 
-use super::super::core::extension::{
-    ExtensionKey,
-    ExtensionNamespace,
-    ExtensionVersion,
-};
+use super::super::core::extension::{ExtensionKey, ExtensionNamespace, ExtensionVersion};
 
 // =============================================================================
 // Dialect version
@@ -212,16 +208,7 @@ use super::super::core::extension::{
 ///
 /// A dialect version identifies the schema and semantic contract of the
 /// dialect itself.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DialectVersion {
     major: u16,
     minor: u16,
@@ -231,11 +218,7 @@ pub struct DialectVersion {
 impl DialectVersion {
     /// Creates a dialect version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -263,22 +246,14 @@ impl DialectVersion {
 
     /// Returns whether both versions have the same major contract.
     #[must_use]
-    pub const fn same_major(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
 
     /// Returns whether versions are exactly equal.
     #[must_use]
-    pub const fn is_exactly(
-        self,
-        other: Self,
-    ) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+    pub const fn is_exactly(self, other: Self) -> bool {
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether this version can consume `other`.
@@ -289,16 +264,10 @@ impl DialectVersion {
     /// - producer minor <= consumer minor;
     /// - when minors match, producer patch <= consumer patch.
     #[must_use]
-    pub const fn supports(
-        self,
-        other: Self,
-    ) -> bool {
+    pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && other.minor <= self.minor
-            && (
-                other.minor < self.minor
-                    || other.patch <= self.patch
-            )
+            && (other.minor < self.minor || other.patch <= self.patch)
     }
 }
 
@@ -309,17 +278,8 @@ impl Default for DialectVersion {
 }
 
 impl fmt::Display for DialectVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -331,31 +291,22 @@ impl fmt::Display for DialectVersion {
 ///
 /// A dialect name is a local semantic identifier. Hierarchical ownership is
 /// represented by `DialectNamespace`.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DialectName(String);
 
 impl DialectName {
     /// Creates a dialect name.
-    pub fn new<S>(
-        name: S,
-    ) -> Result<Self, DialectError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] when `validate_identifier` fails.
+    pub fn new<S>(name: S) -> Result<Self, DialectError>
     where
         S: Into<String>,
     {
         let name = name.into();
 
-        validate_identifier(
-            &name,
-            "dialect name",
-        )?;
+        validate_identifier(&name, "dialect name")?;
 
         Ok(Self(name))
     }
@@ -374,10 +325,7 @@ impl DialectName {
 }
 
 impl fmt::Display for DialectName {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -396,15 +344,7 @@ impl fmt::Display for DialectName {
 ///
 /// Version is intentionally separate from identity so multiple versions of a
 /// dialect contract can be negotiated without creating a different namespace.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DialectId {
     namespace: ExtensionNamespace,
     name: DialectName,
@@ -412,10 +352,11 @@ pub struct DialectId {
 
 impl DialectId {
     /// Creates a dialect identifier.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> Result<Self, DialectError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: namespace was invalid.
+    pub fn new<N, S>(namespace: N, name: S) -> Result<Self, DialectError>
     where
         N: Into<String>,
         S: Into<String>,
@@ -429,38 +370,26 @@ impl DialectId {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         &self.namespace
     }
 
     /// Returns the local dialect name.
     #[must_use]
-    pub fn name(&self) -> &DialectName {
+    pub const fn name(&self) -> &DialectName {
         &self.name
     }
 
     /// Returns the canonical dialect identifier.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        format!(
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+        format!("{}.{}", self.namespace, self.name)
     }
 }
 
 impl fmt::Display for DialectId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -471,16 +400,7 @@ impl fmt::Display for DialectId {
 /// Broad classification of a dialect.
 ///
 /// This is descriptive metadata, not an execution policy.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum DialectKind {
     /// Core Zamani semantic constructs.
     Core,
@@ -548,15 +468,7 @@ pub enum DialectKind {
 ///
 /// Dependencies express semantic prerequisites only. They do not imply that
 /// the dependency is executable or that a backend supports either dialect.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DialectDependency {
     dialect: DialectId,
     minimum_version: DialectVersion,
@@ -565,10 +477,7 @@ pub struct DialectDependency {
 impl DialectDependency {
     /// Creates a dialect dependency.
     #[must_use]
-    pub const fn new(
-        dialect: DialectId,
-        minimum_version: DialectVersion,
-    ) -> Self {
+    pub const fn new(dialect: DialectId, minimum_version: DialectVersion) -> Self {
         Self {
             dialect,
             minimum_version,
@@ -577,15 +486,13 @@ impl DialectDependency {
 
     /// Returns the dependent dialect.
     #[must_use]
-    pub fn dialect(&self) -> &DialectId {
+    pub const fn dialect(&self) -> &DialectId {
         &self.dialect
     }
 
     /// Returns the minimum compatible version.
     #[must_use]
-    pub const fn minimum_version(
-        &self,
-    ) -> DialectVersion {
+    pub const fn minimum_version(&self) -> DialectVersion {
         self.minimum_version
     }
 }
@@ -598,13 +505,7 @@ impl DialectDependency {
 ///
 /// This is intentionally metadata about the extension contract. The actual
 /// extension occurrence remains owned by `core::extension::Extension`.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct DialectExtension {
     key: ExtensionKey,
 }
@@ -612,36 +513,28 @@ pub struct DialectExtension {
 impl DialectExtension {
     /// Creates a dialect extension declaration.
     #[must_use]
-    pub const fn new(
-        key: ExtensionKey,
-    ) -> Self {
+    pub const fn new(key: ExtensionKey) -> Self {
         Self { key }
     }
 
     /// Returns the extension contract key.
     #[must_use]
-    pub fn key(&self) -> &ExtensionKey {
+    pub const fn key(&self) -> &ExtensionKey {
         &self.key
     }
 
     /// Returns the extension namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ExtensionNamespace {
+    pub const fn namespace(&self) -> &ExtensionNamespace {
         self.key.namespace()
     }
 
     /// Returns the extension version.
     #[must_use]
-    pub const fn version(
-        &self,
-    ) -> ExtensionVersion {
+    pub const fn version(&self) -> ExtensionVersion {
         let version = self.key.version();
 
-        ExtensionVersion::new(
-            version.major(),
-            version.minor(),
-            version.patch(),
-        )
+        ExtensionVersion::new(version.major(), version.minor(), version.patch())
     }
 }
 
@@ -652,13 +545,7 @@ impl DialectExtension {
 /// Immutable declaration of a dialect contract.
 ///
 /// A declaration contains no executable implementation.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Dialect {
     id: DialectId,
     version: DialectVersion,
@@ -670,11 +557,7 @@ pub struct Dialect {
 impl Dialect {
     /// Creates an empty dialect declaration.
     #[must_use]
-    pub fn new(
-        id: DialectId,
-        version: DialectVersion,
-        kind: DialectKind,
-    ) -> Self {
+    pub const fn new(id: DialectId, version: DialectVersion, kind: DialectKind) -> Self {
         Self {
             id,
             version,
@@ -686,39 +569,30 @@ impl Dialect {
 
     /// Returns the dialect identity.
     #[must_use]
-    pub fn id(&self) -> &DialectId {
+    pub const fn id(&self) -> &DialectId {
         &self.id
     }
 
     /// Returns the dialect version.
     #[must_use]
-    pub const fn version(
-        &self,
-    ) -> DialectVersion {
+    pub const fn version(&self) -> DialectVersion {
         self.version
     }
 
     /// Returns the dialect kind.
     #[must_use]
-    pub const fn kind(
-        &self,
-    ) -> DialectKind {
+    pub const fn kind(&self) -> DialectKind {
         self.kind
     }
 
     /// Returns dependencies in deterministic order.
     #[must_use]
-    pub fn dependencies(
-        &self,
-    ) -> &[DialectDependency] {
+    pub fn dependencies(&self) -> &[DialectDependency] {
         &self.dependencies
     }
 
     /// Returns all extension declarations.
-    #[must_use]
-    pub fn extensions(
-        &self,
-    ) -> impl Iterator<Item = &DialectExtension> {
+    pub fn extensions(&self) -> impl Iterator<Item = &DialectExtension> {
         self.extensions.values()
     }
 
@@ -731,10 +605,7 @@ impl Dialect {
     /// Adds a dialect dependency.
     ///
     /// Duplicate dependencies are retained only once.
-    pub fn add_dependency(
-        &mut self,
-        dependency: DialectDependency,
-    ) {
+    pub fn add_dependency(&mut self, dependency: DialectDependency) {
         if !self.dependencies.contains(&dependency) {
             self.dependencies.push(dependency);
             self.dependencies.sort();
@@ -744,19 +615,16 @@ impl Dialect {
     /// Adds an extension declaration.
     ///
     /// Re-registering the exact same key is idempotent.
-    pub fn add_extension(
-        &mut self,
-        extension: DialectExtension,
-    ) -> Result<(), DialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: an extension conflicts with an existing extension declaration.
+    pub fn add_extension(&mut self, extension: DialectExtension) -> Result<(), DialectError> {
         let key = extension.key().clone();
 
         match self.extensions.get(&key) {
-            Some(existing) if existing == &extension => {
-                Ok(())
-            }
-            Some(_) => Err(DialectError::ConflictingExtension {
-                key,
-            }),
+            Some(existing) if existing == &extension => Ok(()),
+            Some(_) => Err(DialectError::ConflictingExtension { key }),
             None => {
                 self.extensions.insert(key, extension);
                 Ok(())
@@ -766,35 +634,34 @@ impl Dialect {
 
     /// Returns whether this dialect can consume the supplied version.
     #[must_use]
-    pub const fn supports_version(
-        &self,
-        version: DialectVersion,
-    ) -> bool {
+    pub const fn supports_version(&self, version: DialectVersion) -> bool {
         self.version.supports(version)
     }
 
     /// Validates internal structural invariants.
-    pub fn validate(
-        &self,
-    ) -> Result<(), DialectError> {
-        if self.extensions.values().any(|extension| {
-            extension.namespace() != self.id.namespace()
-        }) {
-            return Err(
-                DialectError::ExtensionNamespaceMismatch {
-                    dialect: self.id.clone(),
-                },
-            );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: an extension belongs to a different namespace; A dialect depends upon itself.
+    pub fn validate(&self) -> Result<(), DialectError> {
+        if self
+            .extensions
+            .values()
+            .any(|extension| extension.namespace() != self.id.namespace())
+        {
+            return Err(DialectError::ExtensionNamespaceMismatch {
+                dialect: self.id.clone(),
+            });
         }
 
-        if self.dependencies.iter().any(|dependency| {
-            dependency.dialect() == &self.id
-        }) {
-            return Err(
-                DialectError::SelfDependency {
-                    dialect: self.id.clone(),
-                },
-            );
+        if self
+            .dependencies
+            .iter()
+            .any(|dependency| dependency.dialect() == &self.id)
+        {
+            return Err(DialectError::SelfDependency {
+                dialect: self.id.clone(),
+            });
         }
 
         Ok(())
@@ -841,23 +708,22 @@ impl DialectRegistry {
     /// - deterministic;
     /// - idempotent for identical declarations;
     /// - rejecting of conflicting declarations.
-    pub fn register(
-        &mut self,
-        dialect: Dialect,
-    ) -> Result<(), DialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: A dialect was registered with conflicting declarations; or when `validate` fails.
+    pub fn register(&mut self, dialect: Dialect) -> Result<(), DialectError> {
         dialect.validate()?;
 
         let id = dialect.id().clone();
 
         match self.dialects.get(&id) {
             Some(existing) if existing == &dialect => Ok(()),
-            Some(existing) => {
-                Err(DialectError::ConflictingDialect {
-                    id,
-                    existing_version: existing.version(),
-                    incoming_version: dialect.version(),
-                })
-            }
+            Some(existing) => Err(DialectError::ConflictingDialect {
+                id,
+                existing_version: existing.version(),
+                incoming_version: dialect.version(),
+            }),
             None => {
                 self.dialects.insert(id, dialect);
                 Ok(())
@@ -867,10 +733,7 @@ impl DialectRegistry {
 
     /// Returns a dialect by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &DialectId,
-    ) -> Option<&Dialect> {
+    pub fn get(&self, id: &DialectId) -> Option<&Dialect> {
         self.dialects.get(id)
     }
 
@@ -878,63 +741,46 @@ impl DialectRegistry {
     ///
     /// This is intentionally explicit. The registry does not expose global
     /// mutation or interior mutability.
-    pub fn get_mut(
-        &mut self,
-        id: &DialectId,
-    ) -> Option<&mut Dialect> {
+    pub fn get_mut(&mut self, id: &DialectId) -> Option<&mut Dialect> {
         self.dialects.get_mut(id)
     }
 
     /// Returns whether a dialect is registered.
     #[must_use]
-    pub fn contains(
-        &self,
-        id: &DialectId,
-    ) -> bool {
+    pub fn contains(&self, id: &DialectId) -> bool {
         self.dialects.contains_key(id)
     }
 
     /// Iterates over dialects in deterministic order.
-    #[must_use]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&DialectId, &Dialect)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&DialectId, &Dialect)> {
         self.dialects.iter()
     }
 
     /// Checks whether the registry can satisfy a dialect dependency.
     #[must_use]
-    pub fn satisfies(
-        &self,
-        dependency: &DialectDependency,
-    ) -> bool {
+    pub fn satisfies(&self, dependency: &DialectDependency) -> bool {
         self.get(dependency.dialect())
-            .map(|dialect| {
-                dialect.supports_version(
-                    dependency.minimum_version(),
-                )
-            })
-            .unwrap_or(false)
+            .is_some_and(|dialect| dialect.supports_version(dependency.minimum_version()))
     }
 
     /// Validates all registered dialects and their dependencies.
     ///
     /// This performs structural validation only. It does not validate hardware
     /// support.
-    pub fn validate(
-        &self,
-    ) -> Result<(), DialectError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectError`] in these cases: A required dialect is not available at a compatible version; or when `validate` fails.
+    pub fn validate(&self) -> Result<(), DialectError> {
         for dialect in self.dialects.values() {
             dialect.validate()?;
 
             for dependency in dialect.dependencies() {
                 if !self.satisfies(dependency) {
-                    return Err(
-                        DialectError::UnsatisfiedDependency {
-                            dialect: dialect.id().clone(),
-                            dependency: dependency.clone(),
-                        },
-                    );
+                    return Err(DialectError::UnsatisfiedDependency {
+                        dialect: dialect.id().clone(),
+                        dependency: dependency.clone(),
+                    });
                 }
             }
         }
@@ -968,20 +814,13 @@ impl DialectRegistry {
 // =============================================================================
 
 /// Result of resolving a dialect dependency.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DialectResolution<'a> {
     /// A compatible registered dialect was found.
     Resolved(&'a Dialect),
 
     /// The dialect is not registered.
-    Unknown {
-        id: &'a DialectId,
-    },
+    Unknown { id: &'a DialectId },
 
     /// The dialect exists but its version is incompatible.
     Incompatible {
@@ -993,26 +832,15 @@ pub enum DialectResolution<'a> {
 impl<'a> DialectResolution<'a> {
     /// Returns whether the resolution succeeded.
     #[must_use]
-    pub const fn is_resolved(
-        &self,
-    ) -> bool {
-        matches!(
-            self,
-            Self::Resolved(_)
-        )
+    pub const fn is_resolved(&self) -> bool {
+        matches!(self, Self::Resolved(_))
     }
 
     /// Returns the resolved dialect when successful.
     #[must_use]
-    pub const fn dialect(
-        &self,
-    ) -> Option<&'a Dialect> {
+    pub const fn dialect(&self) -> Option<&'a Dialect> {
         match self {
-            Self::Resolved(dialect)
-            | Self::Incompatible {
-                dialect,
-                ..
-            } => Some(dialect),
+            Self::Resolved(dialect) | Self::Incompatible { dialect, .. } => Some(dialect),
 
             Self::Unknown { .. } => None,
         }
@@ -1022,29 +850,20 @@ impl<'a> DialectResolution<'a> {
 impl DialectRegistry {
     /// Resolves a dialect dependency without mutating the registry.
     #[must_use]
-    pub fn resolve<'a>(
-        &'a self,
-        dependency: &DialectDependency,
-    ) -> DialectResolution<'a> {
+    pub fn resolve<'a>(&'a self, dependency: &'a DialectDependency) -> DialectResolution<'a> {
         match self.get(dependency.dialect()) {
             None => DialectResolution::Unknown {
                 id: dependency.dialect(),
             },
 
-            Some(dialect)
-                if dialect.supports_version(
-                    dependency.minimum_version(),
-                ) =>
-            {
+            Some(dialect) if dialect.supports_version(dependency.minimum_version()) => {
                 DialectResolution::Resolved(dialect)
             }
 
-            Some(dialect) => {
-                DialectResolution::Incompatible {
-                    dialect,
-                    required: dependency.minimum_version(),
-                }
-            }
+            Some(dialect) => DialectResolution::Incompatible {
+                dialect,
+                required: dependency.minimum_version(),
+            },
         }
     }
 }
@@ -1058,6 +877,10 @@ impl DialectRegistry {
 /// Identical declarations are retained.
 ///
 /// Conflicting declarations are rejected.
+///
+/// # Errors
+///
+/// Returns a [`DialectError`] when `register` fails.
 pub fn merge_registries(
     left: &DialectRegistry,
     right: &DialectRegistry,
@@ -1077,17 +900,10 @@ pub fn merge_registries(
 
 /// Errors produced by dialect construction, registration, validation, and
 /// resolution.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DialectError {
     /// Namespace was invalid.
-    InvalidNamespace(
-        super::super::core::extension::ExtensionError,
-    ),
+    InvalidNamespace(super::super::core::extension::ExtensionError),
 
     /// Dialect name was invalid.
     InvalidName(String),
@@ -1100,19 +916,13 @@ pub enum DialectError {
     },
 
     /// An extension conflicts with an existing extension declaration.
-    ConflictingExtension {
-        key: ExtensionKey,
-    },
+    ConflictingExtension { key: ExtensionKey },
 
     /// An extension belongs to a different namespace.
-    ExtensionNamespaceMismatch {
-        dialect: DialectId,
-    },
+    ExtensionNamespaceMismatch { dialect: DialectId },
 
     /// A dialect depends upon itself.
-    SelfDependency {
-        dialect: DialectId,
-    },
+    SelfDependency { dialect: DialectId },
 
     /// A required dialect is not available at a compatible version.
     UnsatisfiedDependency {
@@ -1122,23 +932,14 @@ pub enum DialectError {
 }
 
 impl fmt::Display for DialectError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNamespace(error) => {
-                write!(
-                    formatter,
-                    "invalid dialect namespace: {error}"
-                )
+                write!(formatter, "invalid dialect namespace: {error}")
             }
 
             Self::InvalidName(name) => {
-                write!(
-                    formatter,
-                    "invalid dialect name: {name:?}"
-                )
+                write!(formatter, "invalid dialect name: {name:?}")
             }
 
             Self::ConflictingDialect {
@@ -1155,15 +956,10 @@ impl fmt::Display for DialectError {
             }
 
             Self::ConflictingExtension { key } => {
-                write!(
-                    formatter,
-                    "conflicting extension declaration: {key}"
-                )
+                write!(formatter, "conflicting extension declaration: {key}")
             }
 
-            Self::ExtensionNamespaceMismatch {
-                dialect,
-            } => {
+            Self::ExtensionNamespaceMismatch { dialect } => {
                 write!(
                     formatter,
                     "extension namespace does not match dialect \
@@ -1172,10 +968,7 @@ impl fmt::Display for DialectError {
             }
 
             Self::SelfDependency { dialect } => {
-                write!(
-                    formatter,
-                    "dialect {dialect} cannot depend on itself"
-                )
+                write!(formatter, "dialect {dialect} cannot depend on itself")
             }
 
             Self::UnsatisfiedDependency {
@@ -1200,60 +993,42 @@ impl std::error::Error for DialectError {}
 // Identifier validation
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    kind: &str,
-) -> Result<(), DialectError> {
+fn validate_identifier(value: &str, kind: &str) -> Result<(), DialectError> {
     if value.is_empty() {
-        return Err(DialectError::InvalidName(
-            format!("{kind} must not be empty"),
-        ));
+        return Err(DialectError::InvalidName(format!(
+            "{kind} must not be empty"
+        )));
     }
 
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(character) => character,
-        None => {
-            return Err(DialectError::InvalidName(
-                format!("{kind} must not be empty"),
-            ));
-        }
+    let Some(first) = characters.next() else {
+        return Err(DialectError::InvalidName(format!(
+            "{kind} must not be empty"
+        )));
     };
 
     if !is_identifier_start(first) {
-        return Err(DialectError::InvalidName(
-            format!(
-                "{kind} must start with an ASCII letter or '_'"
-            ),
-        ));
+        return Err(DialectError::InvalidName(format!(
+            "{kind} must start with an ASCII letter or '_'"
+        )));
     }
 
-    if characters.any(|character| {
-        !is_identifier_continue(character)
-    }) {
-        return Err(DialectError::InvalidName(
-            format!(
-                "{kind} contains an invalid character"
-            ),
-        ));
+    if characters.any(|character| !is_identifier_continue(character)) {
+        return Err(DialectError::InvalidName(format!(
+            "{kind} contains an invalid character"
+        )));
     }
 
     Ok(())
 }
 
-fn is_identifier_start(
-    character: char,
-) -> bool {
-    character.is_ascii_alphabetic()
-        || character == '_'
+const fn is_identifier_start(character: char) -> bool {
+    character.is_ascii_alphabetic() || character == '_'
 }
 
-fn is_identifier_continue(
-    character: char,
-) -> bool {
-    character.is_ascii_alphanumeric()
-        || character == '_'
+const fn is_identifier_continue(character: char) -> bool {
+    character.is_ascii_alphanumeric() || character == '_'
 }
 
 // =============================================================================
@@ -1274,7 +1049,7 @@ struct StableFingerprintHasher {
 impl Default for StableFingerprintHasher {
     fn default() -> Self {
         Self {
-            state: 0xcbf29ce484222325,
+            state: 0xcbf2_9ce4_8422_2325,
         }
     }
 }
@@ -1284,15 +1059,10 @@ impl Hasher for StableFingerprintHasher {
         self.state
     }
 
-    fn write(
-        &mut self,
-        bytes: &[u8],
-    ) {
+    fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
             self.state ^= u64::from(*byte);
-            self.state = self
-                .state
-                .wrapping_mul(0x100000001b3);
+            self.state = self.state.wrapping_mul(0x0100_0000_01b3);
         }
     }
 }
@@ -1305,329 +1075,164 @@ impl Hasher for StableFingerprintHasher {
 mod tests {
     use super::*;
 
-    fn dialect(
-        namespace: &str,
-        name: &str,
-    ) -> Dialect {
+    fn dialect(namespace: &str, name: &str) -> Dialect {
         Dialect::new(
-            DialectId::new(
-                namespace,
-                name,
-            )
-            .expect("valid dialect id"),
-            DialectVersion::new(
-                1,
-                0,
-                0,
-            ),
+            DialectId::new(namespace, name).expect("valid dialect id"),
+            DialectVersion::new(1, 0, 0),
             DialectKind::Quantum,
         )
     }
 
     #[test]
     fn dialect_identifier_is_deterministic() {
-        let id = DialectId::new(
-            "zamani",
-            "quantum",
-        )
-        .expect("valid id");
+        let id = DialectId::new("zamani", "quantum").expect("valid id");
 
-        assert_eq!(
-            id.to_string(),
-            "zamani.quantum"
-        );
-        assert_eq!(
-            id.qualified_name(),
-            "zamani.quantum"
-        );
+        assert_eq!(id.to_string(), "zamani.quantum");
+        assert_eq!(id.qualified_name(), "zamani.quantum");
     }
 
     #[test]
     fn dialect_version_is_conservative() {
-        let current =
-            DialectVersion::new(1, 2, 3);
+        let current = DialectVersion::new(1, 2, 3);
 
-        assert!(
-            current.supports(
-                DialectVersion::new(1, 2, 3)
-            )
-        );
+        assert!(current.supports(DialectVersion::new(1, 2, 3)));
 
-        assert!(
-            current.supports(
-                DialectVersion::new(1, 2, 2)
-            )
-        );
+        assert!(current.supports(DialectVersion::new(1, 2, 2)));
 
-        assert!(
-            current.supports(
-                DialectVersion::new(1, 1, 99)
-            )
-        );
+        assert!(current.supports(DialectVersion::new(1, 1, 99)));
 
-        assert!(
-            !current.supports(
-                DialectVersion::new(1, 3, 0)
-            )
-        );
+        assert!(!current.supports(DialectVersion::new(1, 3, 0)));
 
-        assert!(
-            !current.supports(
-                DialectVersion::new(2, 0, 0)
-            )
-        );
+        assert!(!current.supports(DialectVersion::new(2, 0, 0)));
     }
 
     #[test]
     fn registry_registration_is_idempotent() {
-        let mut registry =
-            DialectRegistry::new();
+        let mut registry = DialectRegistry::new();
 
-        let quantum =
-            dialect("zamani", "quantum");
+        let quantum = dialect("zamani", "quantum");
 
         registry
             .register(quantum.clone())
             .expect("first registration");
 
-        registry
-            .register(quantum)
-            .expect("identical registration");
+        registry.register(quantum).expect("identical registration");
 
-        assert_eq!(
-            registry.len(),
-            1
-        );
+        assert_eq!(registry.len(), 1);
     }
 
     #[test]
     fn registry_rejects_conflicting_dialect() {
-        let mut registry =
-            DialectRegistry::new();
+        let mut registry = DialectRegistry::new();
 
         registry
-            .register(
-                dialect(
-                    "zamani",
-                    "quantum",
-                ),
-            )
+            .register(dialect("zamani", "quantum"))
             .expect("registration");
 
-        let conflicting =
-            Dialect::new(
-                DialectId::new(
-                    "zamani",
-                    "quantum",
-                )
-                .expect("valid id"),
-                DialectVersion::new(
-                    2,
-                    0,
-                    0,
-                ),
-                DialectKind::Quantum,
-            );
-
-        assert!(
-            registry
-                .register(conflicting)
-                .is_err()
+        let conflicting = Dialect::new(
+            DialectId::new("zamani", "quantum").expect("valid id"),
+            DialectVersion::new(2, 0, 0),
+            DialectKind::Quantum,
         );
+
+        assert!(registry.register(conflicting).is_err());
     }
 
     #[test]
     fn extension_must_belong_to_dialect_namespace() {
-        let mut dialect =
-            dialect(
-                "zamani",
-                "quantum",
-            );
+        let mut dialect = dialect("zamani", "quantum");
 
-        let extension =
-            DialectExtension::new(
-                ExtensionKey::new(
-                    "other",
-                    "operation",
-                    ExtensionVersion::new(
-                        1,
-                        0,
-                        0,
-                    ),
-                )
+        let extension = DialectExtension::new(
+            ExtensionKey::new("other", "operation", ExtensionVersion::new(1, 0, 0))
                 .expect("valid extension key"),
-            );
+        );
 
         dialect
             .add_extension(extension)
             .expect("declaration itself is valid");
 
-        assert!(
-            matches!(
-                dialect.validate(),
-                Err(
-                    DialectError::ExtensionNamespaceMismatch {
-                        ..
-                    }
-                )
-            )
-        );
+        assert!(matches!(
+            dialect.validate(),
+            Err(DialectError::ExtensionNamespaceMismatch { .. })
+        ));
     }
 
     #[test]
     fn dependencies_are_deterministic() {
-        let base =
-            dialect(
-                "zamani",
-                "base",
-            );
+        let base = dialect("zamani", "base");
 
-        let quantum_id =
-            DialectId::new(
-                "zamani",
-                "quantum",
-            )
-            .expect("valid id");
+        let quantum_id = DialectId::new("zamani", "quantum").expect("valid id");
 
-        let mut quantum =
-            dialect(
-                "zamani",
-                "quantum",
-            );
+        let mut quantum = dialect("zamani", "quantum");
 
-        quantum.add_dependency(
-            DialectDependency::new(
-                quantum_id.clone(),
-                DialectVersion::new(
-                    1,
-                    0,
-                    0,
-                ),
-            ),
-        );
+        quantum.add_dependency(DialectDependency::new(
+            quantum_id,
+            DialectVersion::new(1, 0, 0),
+        ));
 
-        assert_eq!(
-            quantum.dependencies().len(),
-            1
-        );
+        assert_eq!(quantum.dependencies().len(), 1);
 
-        let mut registry =
-            DialectRegistry::new();
+        let mut registry = DialectRegistry::new();
 
-        registry
-            .register(base)
-            .expect("base registration");
+        registry.register(base).expect("base registration");
 
-        registry
-            .register(quantum)
-            .expect("quantum registration");
+        // A dialect that depends on itself is refused at registration.
+        assert!(matches!(
+            registry.register(quantum),
+            Err(DialectError::SelfDependency { .. })
+        ));
 
-        assert!(
-            registry.validate().is_err()
-        );
+        assert!(registry.validate().is_ok());
     }
 
     #[test]
     fn registry_fingerprint_changes_when_registry_changes() {
-        let mut registry =
-            DialectRegistry::new();
+        let mut registry = DialectRegistry::new();
 
-        let before =
-            registry.fingerprint();
+        let before = registry.fingerprint();
 
         registry
-            .register(
-                dialect(
-                    "zamani",
-                    "quantum",
-                ),
-            )
+            .register(dialect("zamani", "quantum"))
             .expect("registration");
 
-        let after =
-            registry.fingerprint();
+        let after = registry.fingerprint();
 
-        assert_ne!(
-            before,
-            after
-        );
+        assert_ne!(before, after);
     }
 
     #[test]
     fn merge_is_conservative() {
-        let mut left =
-            DialectRegistry::new();
+        let mut left = DialectRegistry::new();
 
-        left.register(
-            dialect(
-                "zamani",
-                "quantum",
-            ),
-        )
-        .expect("left registration");
+        left.register(dialect("zamani", "quantum"))
+            .expect("left registration");
 
-        let mut right =
-            DialectRegistry::new();
+        let mut right = DialectRegistry::new();
 
-        right.register(
-            dialect(
-                "zamani",
-                "pulse",
-            ),
-        )
-        .expect("right registration");
+        right
+            .register(dialect("zamani", "pulse"))
+            .expect("right registration");
 
-        let merged =
-            merge_registries(
-                &left,
-                &right,
-            )
-            .expect("merge");
+        let merged = merge_registries(&left, &right).expect("merge");
 
-        assert_eq!(
-            merged.len(),
-            2
-        );
+        assert_eq!(merged.len(), 2);
     }
 
     #[test]
     fn unknown_dialect_is_explicit() {
-        let registry =
-            DialectRegistry::new();
+        let registry = DialectRegistry::new();
 
-        let id =
-            DialectId::new(
-                "future",
-                "quantum",
-            )
-            .expect("valid id");
+        let id = DialectId::new("future", "quantum").expect("valid id");
 
-        let dependency =
-            DialectDependency::new(
-                id.clone(),
-                DialectVersion::new(
-                    1,
-                    0,
-                    0,
-                ),
-            );
+        let dependency = DialectDependency::new(id.clone(), DialectVersion::new(1, 0, 0));
 
-        match registry.resolve(
-            &dependency
-        ) {
-            DialectResolution::Unknown {
-                id: unknown,
-            } => {
-                assert_eq!(
-                    unknown,
-                    &id
-                );
+        match registry.resolve(&dependency) {
+            DialectResolution::Unknown { id: unknown } => {
+                assert_eq!(unknown, &id);
             }
 
             other => {
-                panic!(
-                    "unexpected resolution: {other:?}"
-                );
+                panic!("unexpected resolution: {other:?}");
             }
         }
     }

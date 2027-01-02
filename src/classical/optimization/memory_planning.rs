@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -107,12 +106,14 @@ impl MemorySize {
     ///
     /// Empty expressions and expressions containing control characters are
     /// rejected. No fixed expression-length ceiling is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn symbolic(expression: impl Into<String>) -> MemoryPlanningResult<Self> {
         let expression = expression.into();
 
-        if expression.trim().is_empty()
-            || expression.chars().any(char::is_control)
-        {
+        if expression.trim().is_empty() || expression.chars().any(char::is_control) {
             return Err(MemoryPlanningError::InvalidIdentifier {
                 field: "symbolic size expression",
                 value: expression,
@@ -161,6 +162,10 @@ impl MemoryObject {
     /// `alignment_bytes` must be nonzero. The planner does not assume that
     /// every architecture uses the same alignment restrictions; the
     /// downstream target adapter validates target-specific requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn new(
         id: impl Into<String>,
         size: MemorySize,
@@ -211,6 +216,10 @@ impl MemoryObject {
     /// The planner requires the relation to be recorded by both objects
     /// before it will reuse a slot. Missing or one-sided evidence therefore
     /// prevents reuse.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_identifier` fails.
     pub fn prove_disjoint_from(
         &mut self,
         other_object_id: impl Into<String>,
@@ -236,7 +245,7 @@ impl MemoryObject {
 
     /// Returns the requested size.
     #[must_use]
-    pub fn size(&self) -> &MemorySize {
+    pub const fn size(&self) -> &MemorySize {
         &self.size
     }
 
@@ -272,7 +281,7 @@ impl MemoryObject {
 
     /// Returns the explicitly recorded lifetime-disjointness relations.
     #[must_use]
-    pub fn proven_disjoint_with(&self) -> &BTreeSet<String> {
+    pub const fn proven_disjoint_with(&self) -> &BTreeSet<String> {
         &self.proven_disjoint_with
     }
 }
@@ -386,7 +395,7 @@ impl MemorySlot {
 
     /// Returns the planned size or size expression.
     #[must_use]
-    pub fn size(&self) -> &MemorySize {
+    pub const fn size(&self) -> &MemorySize {
         &self.size
     }
 
@@ -435,13 +444,13 @@ impl MemoryPlan {
 
     /// Returns the object-to-slot mapping in deterministic key order.
     #[must_use]
-    pub fn object_to_slot(&self) -> &BTreeMap<String, String> {
+    pub const fn object_to_slot(&self) -> &BTreeMap<String, String> {
         &self.object_to_slot
     }
 
     /// Returns planned slots in deterministic identifier order.
     #[must_use]
-    pub fn slots(&self) -> &BTreeMap<String, MemorySlot> {
+    pub const fn slots(&self) -> &BTreeMap<String, MemorySlot> {
         &self.slots
     }
 
@@ -622,10 +631,7 @@ impl fmt::Display for MemoryPlanningError {
 
 impl Error for MemoryPlanningError {}
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> MemoryPlanningResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> MemoryPlanningResult<()> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(MemoryPlanningError::InvalidIdentifier {
             field,
@@ -649,6 +655,22 @@ fn validate_identifier(
 /// estimated as zero.
 ///
 /// This function does not allocate storage, discover devices, or mutate IR.
+///
+/// # Errors
+///
+/// Returns an error when `validate_identifier` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn plan_memory(
     analysis_revision: impl Into<String>,
     objects: impl IntoIterator<Item = MemoryObject>,
@@ -663,7 +685,7 @@ pub fn plan_memory(
         if object.analysis_revision != analysis_revision {
             return Err(MemoryPlanningError::StaleAnalysisEvidence {
                 object_id: object.id,
-                expected_revision: analysis_revision.clone(),
+                expected_revision: analysis_revision,
                 actual_revision: object.analysis_revision,
             });
         }
@@ -671,9 +693,7 @@ pub fn plan_memory(
         let id = object.id.clone();
 
         if object_index.insert(id.clone(), object).is_some() {
-            return Err(MemoryPlanningError::DuplicateObjectId {
-                object_id: id,
-            });
+            return Err(MemoryPlanningError::DuplicateObjectId { object_id: id });
         }
     }
 
@@ -700,9 +720,10 @@ pub fn plan_memory(
                 Some(object_bytes) => slots
                     .iter()
                     .find(|(_, slot)| {
-                        slot.size.exact_bytes().is_some_and(|slot_bytes| {
-                            slot_bytes >= object_bytes
-                        }) && slot.memory_space == object.memory_space
+                        slot.size
+                            .exact_bytes()
+                            .is_some_and(|slot_bytes| slot_bytes >= object_bytes)
+                            && slot.memory_space == object.memory_space
                             && slot.allocation_class == object.allocation_class
                             && slot.alignment_bytes >= object.alignment_bytes
                             && slot.object_ids.iter().all(|prior_id| {
@@ -711,9 +732,7 @@ pub fn plan_memory(
                                 };
 
                                 object.proven_disjoint_with.contains(prior_id)
-                                    && prior
-                                        .proven_disjoint_with
-                                        .contains(&object.id)
+                                    && prior.proven_disjoint_with.contains(&object.id)
                             })
                     })
                     .map(|(slot_id, _)| slot_id.clone()),
@@ -732,10 +751,8 @@ pub fn plan_memory(
                 slot.alignment_bytes = object.alignment_bytes;
             }
 
-            if let (
-                MemorySize::Exact(slot_bytes),
-                MemorySize::Exact(object_bytes),
-            ) = (&slot.size, &object.size)
+            if let (MemorySize::Exact(slot_bytes), MemorySize::Exact(object_bytes)) =
+                (&slot.size, &object.size)
             {
                 if object_bytes > slot_bytes {
                     slot.size = MemorySize::Exact(*object_bytes);
@@ -767,11 +784,10 @@ pub fn plan_memory(
         object_to_slot.insert(object.id.clone(), slot_id);
     }
 
-    let slot_count = u128::try_from(slots.len()).map_err(|_| {
-        MemoryPlanningError::ArithmeticOverflow {
+    let slot_count =
+        u128::try_from(slots.len()).map_err(|_| MemoryPlanningError::ArithmeticOverflow {
             operation: "converting slot count",
-        }
-    })?;
+        })?;
 
     if let Some(limit_slots) = policy.max_storage_slots {
         if slot_count > limit_slots {
@@ -845,10 +861,7 @@ mod tests {
         .expect("test object should be valid")
     }
 
-    fn prove_mutual_disjointness(
-        left: &mut MemoryObject,
-        right: &mut MemoryObject,
-    ) {
+    fn prove_mutual_disjointness(left: &mut MemoryObject, right: &mut MemoryObject) {
         left.prove_disjoint_from(right.id())
             .expect("left disjointness declaration should be valid");
         right
@@ -876,17 +889,16 @@ mod tests {
         let mut b = object("b", 8);
         prove_mutual_disjointness(&mut a, &mut b);
 
-        let plan = plan_memory(
-            REVISION,
-            [b, a],
-            MemoryPlanningPolicy::new(),
-        )
-        .expect("planning should succeed");
+        let plan = plan_memory(REVISION, [b, a], MemoryPlanningPolicy::new())
+            .expect("planning should succeed");
 
         assert_eq!(plan.slots().len(), 1);
         assert_eq!(plan.object_to_slot()["a"], plan.object_to_slot()["b"]);
         assert_eq!(plan.known_reserved_bytes(), 16);
-        assert_eq!(plan.slot_for("a").expect("slot exists").object_ids().len(), 2);
+        assert_eq!(
+            plan.slot_for("a").expect("slot exists").object_ids().len(),
+            2
+        );
     }
 
     #[test]
@@ -897,12 +909,8 @@ mod tests {
         a.prove_disjoint_from("b")
             .expect("reference should be accepted");
 
-        let plan = plan_memory(
-            REVISION,
-            [a, b],
-            MemoryPlanningPolicy::new(),
-        )
-        .expect("planning should conservatively succeed");
+        let plan = plan_memory(REVISION, [a, b], MemoryPlanningPolicy::new())
+            .expect("planning should conservatively succeed");
 
         assert_eq!(plan.slots().len(), 2);
     }
@@ -924,12 +932,8 @@ mod tests {
         let mut a = a;
         prove_mutual_disjointness(&mut a, &mut b);
 
-        let plan = plan_memory(
-            REVISION,
-            [a, b],
-            MemoryPlanningPolicy::new(),
-        )
-        .expect("planning should succeed");
+        let plan = plan_memory(REVISION, [a, b], MemoryPlanningPolicy::new())
+            .expect("planning should succeed");
 
         assert_eq!(plan.slots().len(), 2);
     }
@@ -951,12 +955,8 @@ mod tests {
         let mut a = a;
         prove_mutual_disjointness(&mut a, &mut b);
 
-        let plan = plan_memory(
-            REVISION,
-            [a, b],
-            MemoryPlanningPolicy::new(),
-        )
-        .expect("planning should succeed");
+        let plan = plan_memory(REVISION, [a, b], MemoryPlanningPolicy::new())
+            .expect("planning should succeed");
 
         assert_eq!(plan.slots().len(), 2);
     }
@@ -984,10 +984,7 @@ mod tests {
 
         assert_eq!(plan.known_reserved_bytes(), 0);
         assert_eq!(plan.unknown_size_slots(), 1);
-        assert_eq!(
-            plan.budget_assessment(),
-            MemoryBudgetAssessment::Unresolved
-        );
+        assert_eq!(plan.budget_assessment(), MemoryBudgetAssessment::Unresolved);
     }
 
     #[test]
@@ -1044,11 +1041,7 @@ mod tests {
         a.prove_disjoint_from("missing")
             .expect("identifier syntax is valid");
 
-        let result = plan_memory(
-            REVISION,
-            [a],
-            MemoryPlanningPolicy::new(),
-        );
+        let result = plan_memory(REVISION, [a], MemoryPlanningPolicy::new());
 
         assert!(matches!(
             result,
@@ -1090,12 +1083,8 @@ mod tests {
 
     #[test]
     fn zero_sized_objects_are_valid() {
-        let plan = plan_memory(
-            REVISION,
-            [object("empty", 0)],
-            MemoryPlanningPolicy::new(),
-        )
-        .expect("zero-sized object should be valid");
+        let plan = plan_memory(REVISION, [object("empty", 0)], MemoryPlanningPolicy::new())
+            .expect("zero-sized object should be valid");
 
         assert_eq!(plan.known_reserved_bytes(), 0);
         assert!(plan.all_sizes_known());

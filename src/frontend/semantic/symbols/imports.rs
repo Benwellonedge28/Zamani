@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -77,7 +76,7 @@ use std::error::Error;
 
 use super::resolution::{QualifiedLookup, QualifiedPathResolver};
 use super::scopes::{ScopeId, ScopeTree};
-use super::table::{SymbolNamespace, SymbolRecord, SymbolTable};
+use super::table::{SymbolNamespace, SymbolTable};
 
 /// A canonical module identity expressed as parsed path segments.
 ///
@@ -92,6 +91,10 @@ impl ModulePath {
     ///
     /// Empty paths and empty or whitespace-only segments are rejected.
     /// Segment spelling is otherwise preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: a module path contains no segments; a path segment is empty or whitespace-only.
     pub fn new<I, S>(segments: I) -> Result<Self, ImportError>
     where
         I: IntoIterator<Item = S>,
@@ -124,7 +127,7 @@ impl ModulePath {
     #[must_use]
     pub fn name(&self) -> &str {
         // This is safe because `new` rejects an empty segment list.
-        self.0.last().map(String::as_str).unwrap_or("")
+        self.0.last().map_or("", String::as_str)
     }
 
     /// Return the parent module path, if this is not a top-level module.
@@ -138,6 +141,10 @@ impl ModulePath {
     }
 
     /// Return a child module path.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: a path segment is empty or whitespace-only.
     pub fn child(&self, segment: impl Into<String>) -> Result<Self, ImportError> {
         let segment = segment.into();
 
@@ -155,8 +162,7 @@ impl ModulePath {
     /// Return whether this path is a strict prefix of `other`.
     #[must_use]
     pub fn is_ancestor_of(&self, other: &Self) -> bool {
-        self.0.len() < other.0.len()
-            && other.0.starts_with(&self.0)
+        self.0.len() < other.0.len() && other.0.starts_with(&self.0)
     }
 }
 
@@ -237,6 +243,10 @@ impl ImportBinding {
     /// The target may be registered later, allowing forward module references
     /// during declaration collection. Target validity is checked by
     /// `validate` or `validate_against`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: an import alias is empty or whitespace-only; an imported symbol name is empty or whitespace-only.
     pub fn new(
         source: ModulePath,
         local_name: impl Into<String>,
@@ -361,7 +371,7 @@ impl<Id> Default for ImportResolver<Id> {
 impl<Id> ImportResolver<Id> {
     /// Create an empty module/import registry for one analysis context.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             modules: BTreeMap::new(),
             scope_to_module: BTreeMap::new(),
@@ -392,10 +402,11 @@ impl<Id> ImportResolver<Id> {
     ///
     /// Parent-module existence is checked during final validation so modules
     /// may be collected in any source or traversal order.
-    pub fn register_module(
-        &mut self,
-        record: ModuleRecord,
-    ) -> Result<(), ImportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: the same module path was registered more than once; a canonical scope was assigned to more than one module.
+    pub fn register_module(&mut self, record: ModuleRecord) -> Result<(), ImportError> {
         if self.modules.contains_key(&record.path) {
             return Err(ImportError::DuplicateModule {
                 module: record.path,
@@ -419,6 +430,10 @@ impl<Id> ImportResolver<Id> {
     /// The declaration identity must already exist in the canonical symbol
     /// table when `validate_against` is called. A name can be exported only
     /// once per module and namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: an exported symbol name is empty or whitespace-only; an import or export refers to a module that has not been registered; two declarations use the same exported name and namespace.
     pub fn add_export(
         &mut self,
         module: ModulePath,
@@ -466,10 +481,11 @@ impl<Id> ImportResolver<Id> {
     /// choosing an import based on insertion order. Language-specific rules
     /// for legal alias shadowing against local declarations remain the
     /// responsibility of declaration collection and name resolution.
-    pub fn add_import(
-        &mut self,
-        binding: ImportBinding,
-    ) -> Result<(), ImportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: an import or export refers to a module that has not been registered; two imports in one module use the same local alias.
+    pub fn add_import(&mut self, binding: ImportBinding) -> Result<(), ImportError> {
         if !self.modules.contains_key(&binding.source) {
             return Err(ImportError::UnknownModule {
                 module: binding.source,
@@ -514,6 +530,7 @@ impl<Id> ImportResolver<Id> {
     /// Ordinary lexical declarations should be checked by the canonical
     /// lexical resolver first, according to the language's shadowing rules.
     /// This method does not search local declarations or parent scopes.
+    #[must_use]
     pub fn resolve_unqualified(
         &self,
         module: &ModulePath,
@@ -521,12 +538,9 @@ impl<Id> ImportResolver<Id> {
         namespace: &SymbolNamespace,
     ) -> ImportLookup<Id>
     where
-        Id: Clone,
+        Id: Clone + PartialEq,
     {
-        let Some(binding) = self
-            .imports
-            .get(&(module.clone(), local_name.to_owned()))
-        else {
+        let Some(binding) = self.imports.get(&(module.clone(), local_name.to_owned())) else {
             return ImportLookup::NotFound;
         };
 
@@ -537,12 +551,8 @@ impl<Id> ImportResolver<Id> {
                 name,
                 namespace: target_namespace,
             } if target_namespace == namespace => {
-                match self.find_export(
-                    target_module,
-                    name,
-                    target_namespace,
-                    &mut BTreeSet::new(),
-                ) {
+                match self.find_export(target_module, name, target_namespace, &mut BTreeSet::new())
+                {
                     ExportSearch::Found(id) => ImportLookup::Resolved(id),
                     ExportSearch::Missing => ImportLookup::NotFound,
                     ExportSearch::Ambiguous => ImportLookup::Ambiguous,
@@ -557,6 +567,10 @@ impl<Id> ImportResolver<Id> {
     ///
     /// Call this after declaration, module, import, and export collection has
     /// finished. An error means the registry must not be treated as complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: a registered module refers to a scope absent from the scope tree; a child module's parent was not registered; an export refers to an unknown declaration identity; an import or export refers to a module that has not been registered; export metadata does not match its canonical symbol record; an import refers to a module that was never registered; an import refers to a symbol that is not exported; an imported name resolves to multiple re-export candidates.
     pub fn validate_against<T>(
         &self,
         scopes: &ScopeTree,
@@ -584,18 +598,19 @@ impl<Id> ImportResolver<Id> {
         }
 
         for export in self.exports.values() {
-            let symbol = symbols
-                .get(&export.symbol_id)
-                .ok_or_else(|| ImportError::UnknownExportedSymbol {
+            let symbol = symbols.get(&export.symbol_id).ok_or_else(|| {
+                ImportError::UnknownExportedSymbol {
                     module: export.module.clone(),
                     name: export.name.clone(),
-                })?;
-
-            let module = self.modules.get(&export.module).ok_or_else(|| {
-                ImportError::UnknownModule {
-                    module: export.module.clone(),
                 }
             })?;
+
+            let module =
+                self.modules
+                    .get(&export.module)
+                    .ok_or_else(|| ImportError::UnknownModule {
+                        module: export.module.clone(),
+                    })?;
 
             if symbol.scope() != &module.scope
                 || symbol.name() != export.name
@@ -622,12 +637,7 @@ impl<Id> ImportResolver<Id> {
                     module,
                     name,
                     namespace,
-                } => match self.find_export(
-                    module,
-                    name,
-                    namespace,
-                    &mut BTreeSet::new(),
-                ) {
+                } => match self.find_export(module, name, namespace, &mut BTreeSet::new()) {
                     ExportSearch::Found(_) => {}
                     ExportSearch::Missing => {
                         return Err(ImportError::UnknownImportedSymbol {
@@ -651,7 +661,9 @@ impl<Id> ImportResolver<Id> {
     }
 
     fn module_for_scope_chain(&self, chain: &[ScopeId]) -> Option<&ModulePath> {
-        chain.iter().find_map(|scope| self.scope_to_module.get(scope))
+        chain
+            .iter()
+            .find_map(|scope| self.scope_to_module.get(scope))
     }
 
     fn find_export(
@@ -662,7 +674,7 @@ impl<Id> ImportResolver<Id> {
         visited: &mut BTreeSet<(ModulePath, SymbolNamespace, String)>,
     ) -> ExportSearch<Id>
     where
-        Id: Clone,
+        Id: Clone + PartialEq,
     {
         let key = (module.clone(), namespace.clone(), name.to_owned());
 
@@ -671,33 +683,36 @@ impl<Id> ImportResolver<Id> {
             return ExportSearch::Missing;
         }
 
-        if let Some(export) = self.exports.get(&key) {
-            return ExportSearch::Found(export.symbol_id.clone());
-        }
+        let direct = self
+            .exports
+            .get(&key)
+            .map(|export| export.symbol_id.clone());
 
         // Re-exported symbol imports expose the imported declaration under
         // their local alias. The declaration's original identity is retained.
-        let Some(binding) = self
+        let reexported = self
             .imports
             .get(&(module.clone(), name.to_owned()))
             .filter(|binding| binding.reexport)
-        else {
-            return ExportSearch::Missing;
-        };
+            .map_or(ExportSearch::Missing, |binding| match &binding.target {
+                ImportTarget::Symbol {
+                    module: target_module,
+                    name: target_name,
+                    namespace: target_namespace,
+                } if target_namespace == namespace => {
+                    self.find_export(target_module, target_name, target_namespace, visited)
+                }
+                ImportTarget::Module(_) | ImportTarget::Symbol { .. } => ExportSearch::Missing,
+            });
 
-        match &binding.target {
-            ImportTarget::Module(_) => ExportSearch::Missing,
-            ImportTarget::Symbol {
-                module: target_module,
-                name: target_name,
-                namespace: target_namespace,
-            } if target_namespace == namespace => self.find_export(
-                target_module,
-                target_name,
-                target_namespace,
-                visited,
-            ),
-            ImportTarget::Symbol { .. } => ExportSearch::Missing,
+        // A module that both declares an export and re-exports another
+        // declaration under the same name exposes two candidates. That is
+        // ambiguous unless both lead to the same declaration.
+        match (direct, reexported) {
+            (Some(id), ExportSearch::Missing) => ExportSearch::Found(id),
+            (Some(id), ExportSearch::Found(other)) if id == other => ExportSearch::Found(id),
+            (Some(_), ExportSearch::Found(_) | ExportSearch::Ambiguous) => ExportSearch::Ambiguous,
+            (None, search) => search,
         }
     }
 
@@ -709,7 +724,7 @@ impl<Id> ImportResolver<Id> {
         namespace: &SymbolNamespace,
     ) -> QualifiedLookup<Id>
     where
-        Id: Clone,
+        Id: Clone + PartialEq,
     {
         let mut current = module.clone();
 
@@ -724,12 +739,7 @@ impl<Id> ImportResolver<Id> {
             current = next;
         }
 
-        match self.find_export(
-            &current,
-            final_name,
-            namespace,
-            &mut BTreeSet::new(),
-        ) {
+        match self.find_export(&current, final_name, namespace, &mut BTreeSet::new()) {
             ExportSearch::Found(id) => QualifiedLookup::Resolved(id),
             ExportSearch::Missing => QualifiedLookup::NotFound,
             ExportSearch::Ambiguous => QualifiedLookup::Ambiguous,
@@ -770,15 +780,12 @@ where
         // Import aliases take precedence for qualified lookup. This method
         // handles only paths with at least two segments; unqualified imports
         // are queried through `resolve_unqualified`.
-        if let Some(binding) = self
-            .imports
-            .get(&(current_module.clone(), first.clone()))
-        {
+        if let Some(binding) = self.imports.get(&(current_module.clone(), first.clone())) {
             if let ImportTarget::Module(target_module) = &binding.target {
                 return self.resolve_from_module(
                     target_module,
                     &segments[1..segments.len() - 1],
-                    segments.last().map(String::as_str).unwrap_or(""),
+                    segments.last().map_or("", String::as_str),
                     reference.namespace(),
                 );
             }
@@ -788,7 +795,7 @@ where
         }
 
         let module_segments = &segments[..segments.len() - 1];
-        let final_name = segments.last().map(String::as_str).unwrap_or("");
+        let final_name = segments.last().map_or("", String::as_str);
 
         // First interpret the path relative to the containing module.
         let relative = self.resolve_from_module(
@@ -805,9 +812,8 @@ where
         // Also support a fully qualified path beginning at a registered
         // top-level module. The root path is represented by the first module
         // segment, not by an empty ModulePath.
-        let absolute_module = match ModulePath::new(module_segments.iter().cloned()) {
-            Ok(path) => path,
-            Err(_) => return QualifiedLookup::NotFound,
+        let Ok(absolute_module) = ModulePath::new(module_segments.iter().cloned()) else {
+            return QualifiedLookup::NotFound;
         };
 
         if self.modules.contains_key(&absolute_module) {
@@ -834,7 +840,10 @@ pub enum ImportError {
     /// A module path contains no segments.
     EmptyModulePath,
     /// A path segment is empty or whitespace-only.
-    EmptyPathSegment { index: usize },
+    EmptyPathSegment {
+        /// Position of the empty segment in the path.
+        index: usize,
+    },
     /// An import alias is empty or whitespace-only.
     EmptyImportAlias,
     /// An imported symbol name is empty or whitespace-only.
@@ -842,44 +851,89 @@ pub enum ImportError {
     /// An exported symbol name is empty or whitespace-only.
     EmptyExportName,
     /// The same module path was registered more than once.
-    DuplicateModule { module: ModulePath },
+    DuplicateModule {
+        /// The module registered twice.
+        module: ModulePath,
+    },
     /// A canonical scope was assigned to more than one module.
-    ScopeAlreadyAssigned { scope: ScopeId },
+    ScopeAlreadyAssigned {
+        /// The scope assigned twice.
+        scope: ScopeId,
+    },
     /// An import or export refers to a module that has not been registered.
-    UnknownModule { module: ModulePath },
+    UnknownModule {
+        /// The unregistered module.
+        module: ModulePath,
+    },
     /// A child module's parent was not registered.
     MissingParentModule {
+        /// The child module.
         module: ModulePath,
+        /// The parent that was not registered.
         parent: ModulePath,
     },
     /// Two imports in one module use the same local alias.
-    DuplicateImportAlias { module: ModulePath, alias: String },
+    DuplicateImportAlias {
+        /// The importing module.
+        module: ModulePath,
+        /// The alias used twice.
+        alias: String,
+    },
     /// Two declarations use the same exported name and namespace.
     DuplicateExport {
+        /// The exporting module.
         module: ModulePath,
+        /// The namespace of the clashing exports.
         namespace: SymbolNamespace,
+        /// The exported name used twice.
         name: String,
     },
     /// A registered module refers to a scope absent from the scope tree.
-    UnknownScope { module: ModulePath, scope: ScopeId },
+    UnknownScope {
+        /// The module that names the scope.
+        module: ModulePath,
+        /// The scope missing from the scope tree.
+        scope: ScopeId,
+    },
     /// An import refers to a module that was never registered.
-    UnknownImportTarget { source: ModulePath, target: ModulePath },
+    UnknownImportTarget {
+        /// The importing module.
+        source: ModulePath,
+        /// The module it tries to import from.
+        target: ModulePath,
+    },
     /// An import refers to a symbol that is not exported.
     UnknownImportedSymbol {
+        /// The importing module.
         source: ModulePath,
+        /// The module the symbol was expected in.
         module: ModulePath,
+        /// The symbol name.
         name: String,
     },
     /// An imported name resolves to multiple re-export candidates.
     AmbiguousImportedSymbol {
+        /// The importing module.
         source: ModulePath,
+        /// The module whose re-exports clash.
         module: ModulePath,
+        /// The ambiguous symbol name.
         name: String,
     },
     /// An export refers to an unknown declaration identity.
-    UnknownExportedSymbol { module: ModulePath, name: String },
+    UnknownExportedSymbol {
+        /// The exporting module.
+        module: ModulePath,
+        /// The exported name.
+        name: String,
+    },
     /// Export metadata does not match its canonical symbol record.
-    ExportDoesNotMatchSymbol { module: ModulePath, name: String },
+    ExportDoesNotMatchSymbol {
+        /// The exporting module.
+        module: ModulePath,
+        /// The exported name.
+        name: String,
+    },
 }
 
 impl fmt::Display for ImportError {
@@ -902,12 +956,22 @@ impl fmt::Display for ImportError {
                 write!(f, "module `{module}` is not registered")
             }
             Self::MissingParentModule { module, parent } => {
-                write!(f, "parent module `{parent}` of `{module}` is not registered")
+                write!(
+                    f,
+                    "parent module `{parent}` of `{module}` is not registered"
+                )
             }
             Self::DuplicateImportAlias { module, alias } => {
-                write!(f, "import alias `{alias}` is duplicated in module `{module}`")
+                write!(
+                    f,
+                    "import alias `{alias}` is duplicated in module `{module}`"
+                )
             }
-            Self::DuplicateExport { module, namespace, name } => {
+            Self::DuplicateExport {
+                module,
+                namespace,
+                name,
+            } => {
                 write!(
                     f,
                     "export `{name}` in namespace `{namespace}` is duplicated in `{module}`"
@@ -919,17 +983,37 @@ impl fmt::Display for ImportError {
             Self::UnknownImportTarget { source, target } => {
                 write!(f, "module `{source}` imports unknown module `{target}`")
             }
-            Self::UnknownImportedSymbol { source, module, name } => {
-                write!(f, "module `{source}` imports `{name}` which is not exported by `{module}`")
+            Self::UnknownImportedSymbol {
+                source,
+                module,
+                name,
+            } => {
+                write!(
+                    f,
+                    "module `{source}` imports `{name}` which is not exported by `{module}`"
+                )
             }
-            Self::AmbiguousImportedSymbol { source, module, name } => {
-                write!(f, "import `{name}` in `{source}` is ambiguous in `{module}`")
+            Self::AmbiguousImportedSymbol {
+                source,
+                module,
+                name,
+            } => {
+                write!(
+                    f,
+                    "import `{name}` in `{source}` is ambiguous in `{module}`"
+                )
             }
             Self::UnknownExportedSymbol { module, name } => {
-                write!(f, "export `{name}` in `{module}` refers to an unknown symbol")
+                write!(
+                    f,
+                    "export `{name}` in `{module}` refers to an unknown symbol"
+                )
             }
             Self::ExportDoesNotMatchSymbol { module, name } => {
-                write!(f, "export metadata for `{name}` in `{module}` does not match its symbol")
+                write!(
+                    f,
+                    "export metadata for `{name}` in `{module}` does not match its symbol"
+                )
             }
         }
     }
@@ -947,10 +1031,7 @@ mod tests {
 
         assert_eq!(path.to_string(), "math::linear");
         assert_eq!(path.name(), "linear");
-        assert_eq!(
-            path.parent().expect("parent exists").to_string(),
-            "math"
-        );
+        assert_eq!(path.parent().expect("parent exists").to_string(), "math");
     }
 
     #[test]

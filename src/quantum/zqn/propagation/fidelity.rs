@@ -388,8 +388,7 @@ use crate::quantum::memory::complex::Complex64;
 // =============================================================================
 
 /// Stable semantic identifier for this module.
-pub const FIDELITY_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.propagation.fidelity";
+pub const FIDELITY_SCHEMA_ID: &str = "zamani.quantum.zqn.propagation.fidelity";
 
 /// Semantic version of this module's public mathematical contract.
 pub const FIDELITY_SCHEMA_VERSION: u16 = 1;
@@ -463,6 +462,10 @@ pub struct FidelityResult {
 
 impl FidelityResult {
     /// Constructs a validated fidelity result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FidelityError`] in these cases: A supplied numerical value is non-finite; A fidelity value is outside its mathematical range; or when `validate_tolerance` fails.
     pub fn new(
         value: f64,
         definition: FidelityDefinition,
@@ -477,10 +480,7 @@ impl FidelityResult {
         }
 
         if value < -tolerance || value > 1.0 + tolerance {
-            return Err(FidelityError::OutOfRange {
-                value,
-                tolerance,
-            });
+            return Err(FidelityError::OutOfRange { value, tolerance });
         }
 
         Ok(Self {
@@ -492,18 +492,21 @@ impl FidelityResult {
 
     /// Returns the numerical fidelity.
     #[inline]
+    #[must_use]
     pub const fn value(self) -> f64 {
         self.value
     }
 
     /// Returns the mathematical definition used.
     #[inline]
+    #[must_use]
     pub const fn definition(self) -> FidelityDefinition {
         self.definition
     }
 
     /// Returns the numerical tolerance used for validation.
     #[inline]
+    #[must_use]
     pub const fn tolerance(self) -> f64 {
         self.tolerance
     }
@@ -513,6 +516,7 @@ impl FidelityResult {
     /// The value is clamped only within the result's already validated
     /// numerical tolerance.
     #[inline]
+    #[must_use]
     pub fn infidelity(self) -> f64 {
         let result = 1.0 - self.value;
         if result.abs() <= self.tolerance {
@@ -531,7 +535,7 @@ impl FidelityResult {
 ///
 /// These limits constrain implementation work only. They do not describe a
 /// maximum quantum-machine size.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct FidelityLimits {
     /// Maximum number of matrix elements allowed in one dense matrix.
     ///
@@ -544,17 +548,9 @@ pub struct FidelityLimits {
     pub max_jacobi_sweeps: Option<u64>,
 }
 
-impl Default for FidelityLimits {
-    fn default() -> Self {
-        Self {
-            max_matrix_elements: None,
-            max_jacobi_sweeps: None,
-        }
-    }
-}
-
 impl FidelityLimits {
     /// Creates unrestricted fidelity limits.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_matrix_elements: None,
@@ -563,12 +559,14 @@ impl FidelityLimits {
     }
 
     /// Sets a maximum dense-matrix element count.
+    #[must_use]
     pub const fn with_max_matrix_elements(mut self, value: u128) -> Self {
         self.max_matrix_elements = Some(value);
         self
     }
 
     /// Sets a maximum Jacobi sweep count.
+    #[must_use]
     pub const fn with_max_jacobi_sweeps(mut self, value: u64) -> Self {
         self.max_jacobi_sweeps = Some(value);
         self
@@ -758,6 +756,10 @@ pub enum FidelityError {
 }
 
 impl fmt::Display for FidelityError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFiniteValue { context } => {
@@ -889,7 +891,10 @@ impl fmt::Display for FidelityError {
                 )
             }
             Self::ConvergenceLimitExceeded { sweeps } => {
-                write!(f, "eigendecomposition convergence limit exceeded after {sweeps} sweeps")
+                write!(
+                    f,
+                    "eigendecomposition convergence limit exceeded after {sweeps} sweeps"
+                )
             }
             Self::NumericalFailure { operation } => {
                 write!(f, "non-finite intermediate result during {operation}")
@@ -909,18 +914,22 @@ impl std::error::Error for FidelityError {}
 /// ```text
 /// F = |<psi|phi>|²
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] when the input violates this function's preconditions.
 pub fn pure_state_fidelity(
     left: &[Complex64],
     right: &[Complex64],
 ) -> Result<FidelityResult, FidelityError> {
-    pure_state_fidelity_with_tolerance(
-        left,
-        right,
-        DEFAULT_NORMALIZATION_TOLERANCE,
-    )
+    pure_state_fidelity_with_tolerance(left, right, DEFAULT_NORMALIZATION_TOLERANCE)
 }
 
 /// Calculates pure-state fidelity with an explicit normalization tolerance.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: state-vector dimensions differ; or when `validate_tolerance`, `validate_state_vector`, `checked_complex_mul` or `checked_complex_add` fails.
 pub fn pure_state_fidelity_with_tolerance(
     left: &[Complex64],
     right: &[Complex64],
@@ -937,7 +946,7 @@ pub fn pure_state_fidelity_with_tolerance(
         });
     }
 
-    let mut overlap = Complex64::zero();
+    let mut overlap = Complex64::ZERO;
 
     for index in 0..left.len() {
         let product = checked_complex_mul(
@@ -946,20 +955,12 @@ pub fn pure_state_fidelity_with_tolerance(
             "pure-state inner product",
         )?;
 
-        overlap = checked_complex_add(
-            overlap,
-            product,
-            "pure-state inner product accumulation",
-        )?;
+        overlap = checked_complex_add(overlap, product, "pure-state inner product accumulation")?;
     }
 
     let value = overlap.norm_squared();
 
-    FidelityResult::new(
-        value,
-        FidelityDefinition::PureStateOverlap,
-        tolerance,
-    )
+    FidelityResult::new(value, FidelityDefinition::PureStateOverlap, tolerance)
 }
 
 /// Calculates fidelity between a normalized pure state and a density matrix.
@@ -967,6 +968,10 @@ pub fn pure_state_fidelity_with_tolerance(
 /// ```text
 /// F(|psi>, rho) = <psi|rho|psi>
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] when the input violates this function's preconditions.
 pub fn pure_state_density_fidelity(
     state: &[Complex64],
     density_matrix: &[Complex64],
@@ -982,6 +987,10 @@ pub fn pure_state_density_fidelity(
 }
 
 /// Calculates pure-state/density-matrix fidelity with explicit policies.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: state-vector dimensions differ; an intermediate numerical operation became non-finite; or when `validate_tolerance`, `validate_state_vector`, `checked_square_dimension_from_slice` or `validate_density_matrix` fails.
 pub fn pure_state_density_fidelity_with_options(
     state: &[Complex64],
     density_matrix: &[Complex64],
@@ -996,11 +1005,7 @@ pub fn pure_state_density_fidelity_with_options(
 
     validate_state_vector(state, state_tolerance)?;
 
-    let dimension = checked_square_dimension_from_slice(
-        density_matrix,
-        limits,
-        "density matrix",
-    )?;
+    let dimension = checked_square_dimension_from_slice(density_matrix, limits, "density matrix")?;
 
     if state.len() != dimension {
         return Err(FidelityError::StateDimensionMismatch {
@@ -1017,25 +1022,18 @@ pub fn pure_state_density_fidelity_with_options(
         limits,
     )?;
 
-    let mut expectation = Complex64::zero();
+    let mut expectation = Complex64::ZERO;
 
     for row in 0..dimension {
-        let mut row_sum = Complex64::zero();
+        let mut row_sum = Complex64::ZERO;
 
         for column in 0..dimension {
             let rho = density_matrix[row * dimension + column];
 
-            let product = checked_complex_mul(
-                rho,
-                state[column],
-                "pure-state/density multiplication",
-            )?;
+            let product =
+                checked_complex_mul(rho, state[column], "pure-state/density multiplication")?;
 
-            row_sum = checked_complex_add(
-                row_sum,
-                product,
-                "pure-state/density row accumulation",
-            )?;
+            row_sum = checked_complex_add(row_sum, product, "pure-state/density row accumulation")?;
         }
 
         let contribution = checked_complex_mul(
@@ -1077,15 +1075,15 @@ pub fn pure_state_density_fidelity_with_options(
 ///
 /// The calculation uses deterministic Hermitian eigendecomposition and does
 /// not depend on a vendor numerical library.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] when the input violates this function's preconditions.
 pub fn density_matrix_fidelity(
     left: &[Complex64],
     right: &[Complex64],
 ) -> Result<FidelityResult, FidelityError> {
-    density_matrix_fidelity_with_options(
-        left,
-        right,
-        &FidelityOptions::default(),
-    )
+    density_matrix_fidelity_with_options(left, right, &FidelityOptions::default())
 }
 
 /// Options for mixed-state fidelity.
@@ -1117,6 +1115,7 @@ impl Default for FidelityOptions {
 
 impl FidelityOptions {
     /// Creates options with all standard defaults.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             tolerance: DEFAULT_FIDELITY_TOLERANCE,
@@ -1128,6 +1127,10 @@ impl FidelityOptions {
 }
 
 /// Calculates mixed-state fidelity with explicit numerical/resource policy.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: matrix dimensions differ; density matrix is not positive semidefinite; an intermediate numerical operation became non-finite; or when `validate_tolerance`, `checked_square_dimension_from_slice`, `validate_density_matrix` or `positive_square_root` fails.
 pub fn density_matrix_fidelity_with_options(
     left: &[Complex64],
     right: &[Complex64],
@@ -1167,13 +1170,7 @@ pub fn density_matrix_fidelity_with_options(
     )?;
 
     // sqrt(rho)
-    let (_, sqrt_left) = hermitian_spectral_decomposition(
-        left,
-        left_dimension,
-        options.tolerance,
-        options.positivity_tolerance,
-        &options.limits,
-    )?;
+    let sqrt_left = positive_square_root(left, left_dimension, options)?;
 
     // A = sqrt(rho) sigma sqrt(rho)
     let temporary = matrix_multiply(
@@ -1212,11 +1209,7 @@ pub fn density_matrix_fidelity_with_options(
             });
         }
 
-        let nonnegative = if eigenvalue < 0.0 {
-            0.0
-        } else {
-            eigenvalue
-        };
+        let nonnegative = if eigenvalue < 0.0 { 0.0 } else { eigenvalue };
 
         root_trace += nonnegative.sqrt();
 
@@ -1246,18 +1239,22 @@ pub fn density_matrix_fidelity_with_options(
 /// ```text
 /// F(p,q) = [sum_i sqrt(p_i q_i)]²
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] when the input violates this function's preconditions.
 pub fn classical_distribution_fidelity(
     left: &[f64],
     right: &[f64],
 ) -> Result<FidelityResult, FidelityError> {
-    classical_distribution_fidelity_with_tolerance(
-        left,
-        right,
-        DEFAULT_DISTRIBUTION_TOLERANCE,
-    )
+    classical_distribution_fidelity_with_tolerance(left, right, DEFAULT_DISTRIBUTION_TOLERANCE)
 }
 
 /// Calculates classical distribution fidelity with explicit tolerance.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: distribution lengths differ; an intermediate numerical operation became non-finite; or when `validate_tolerance` or `validate_distribution` fails.
 pub fn classical_distribution_fidelity_with_tolerance(
     left: &[f64],
     right: &[f64],
@@ -1317,6 +1314,10 @@ pub fn classical_distribution_fidelity_with_tolerance(
 ///
 /// This function deliberately does not normalize arbitrary Choi matrices
 /// because Choi normalization conventions differ across channel APIs.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] when `density_matrix_fidelity` fails.
 pub fn process_fidelity_from_normalized_choi(
     left: &[Complex64],
     right: &[Complex64],
@@ -1336,6 +1337,18 @@ pub fn process_fidelity_from_normalized_choi(
 /// ```text
 /// F_avg = (d F_process + 1) / (d + 1)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: average-gate-fidelity dimension is invalid; A supplied numerical value is non-finite; A fidelity value is outside its mathematical range; an intermediate numerical operation became non-finite; or when `validate_tolerance` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn average_gate_fidelity(
     process_fidelity: f64,
     hilbert_dimension: usize,
@@ -1352,9 +1365,7 @@ pub fn average_gate_fidelity(
         });
     }
 
-    if process_fidelity < -DEFAULT_RANGE_TOLERANCE
-        || process_fidelity > 1.0 + DEFAULT_RANGE_TOLERANCE
-    {
+    if !(-DEFAULT_RANGE_TOLERANCE..=1.0 + DEFAULT_RANGE_TOLERANCE).contains(&process_fidelity) {
         return Err(FidelityError::OutOfRange {
             value: process_fidelity,
             tolerance: DEFAULT_RANGE_TOLERANCE,
@@ -1382,6 +1393,10 @@ pub fn average_gate_fidelity(
 
 /// Calculates normalized Choi/process fidelity and then average gate
 /// fidelity for a `d`-dimensional channel.
+///
+/// # Errors
+///
+/// Returns a [`FidelityError`] in these cases: average-gate-fidelity dimension is invalid; process fidelity dimension does not match the declared Hilbert-space dimension; or when `checked_square` or `process_fidelity_from_normalized_choi` fails.
 pub fn average_gate_fidelity_from_normalized_choi(
     left_choi: &[Complex64],
     right_choi: &[Complex64],
@@ -1402,25 +1417,16 @@ pub fn average_gate_fidelity_from_normalized_choi(
         });
     }
 
-    let process = process_fidelity_from_normalized_choi(
-        left_choi,
-        right_choi,
-    )?;
+    let process = process_fidelity_from_normalized_choi(left_choi, right_choi)?;
 
-    average_gate_fidelity(
-        process.value(),
-        hilbert_dimension,
-    )
+    average_gate_fidelity(process.value(), hilbert_dimension)
 }
 
 // =============================================================================
 // Validation
 // =============================================================================
 
-fn validate_state_vector(
-    state: &[Complex64],
-    tolerance: f64,
-) -> Result<(), FidelityError> {
+fn validate_state_vector(state: &[Complex64], tolerance: f64) -> Result<(), FidelityError> {
     if state.is_empty() {
         return Err(FidelityError::EmptyStateVector);
     }
@@ -1455,10 +1461,7 @@ fn validate_state_vector(
     Ok(())
 }
 
-fn validate_distribution(
-    distribution: &[f64],
-    tolerance: f64,
-) -> Result<(), FidelityError> {
+fn validate_distribution(distribution: &[f64], tolerance: f64) -> Result<(), FidelityError> {
     if distribution.is_empty() {
         return Err(FidelityError::EmptyDistribution);
     }
@@ -1491,10 +1494,7 @@ fn validate_distribution(
     }
 
     if (sum - 1.0).abs() > tolerance {
-        return Err(FidelityError::DistributionNotNormalized {
-            sum,
-            tolerance,
-        });
+        return Err(FidelityError::DistributionNotNormalized { sum, tolerance });
     }
 
     Ok(())
@@ -1557,7 +1557,7 @@ fn validate_density_matrix(
         });
     }
 
-    let mut trace = Complex64::zero();
+    let mut trace = Complex64::ZERO;
 
     for index in 0..dimension {
         trace = checked_complex_add(
@@ -1643,6 +1643,57 @@ fn validate_density_matrix(
 /// ```
 ///
 /// Jacobi rotations are applied in deterministic lexicographic `(p,q)` order.
+/// The positive square root `V diag(sqrt(lambda)) V^dagger` of a positive
+/// semidefinite Hermitian matrix, from its spectral decomposition.
+fn positive_square_root(
+    input: &[Complex64],
+    dimension: usize,
+    options: &FidelityOptions,
+) -> Result<Vec<Complex64>, FidelityError> {
+    let (eigenvalues, vectors) = hermitian_spectral_decomposition(
+        input,
+        dimension,
+        options.tolerance,
+        options.positivity_tolerance,
+        &options.limits,
+    )?;
+
+    let mut root = try_zero_matrix(dimension, &options.limits, "matrix square root")?;
+
+    for (column, eigenvalue) in eigenvalues.iter().enumerate() {
+        if *eigenvalue < -options.positivity_tolerance {
+            return Err(FidelityError::NotPositiveSemidefinite {
+                minimum_eigenvalue: *eigenvalue,
+                tolerance: options.positivity_tolerance,
+            });
+        }
+
+        let weight = eigenvalue.max(0.0).sqrt();
+
+        if weight == 0.0 {
+            continue;
+        }
+
+        for row in 0..dimension {
+            let left = vectors[row * dimension + column] * weight;
+
+            for other in 0..dimension {
+                let right = vectors[other * dimension + column].conjugate();
+
+                root[row * dimension + other] += left * right;
+            }
+        }
+    }
+
+    if root.iter().any(|value| !value.is_finite()) {
+        return Err(FidelityError::NumericalFailure {
+            operation: "matrix square root reconstruction",
+        });
+    }
+
+    Ok(root)
+}
+
 fn hermitian_spectral_decomposition(
     input: &[Complex64],
     dimension: usize,
@@ -1674,14 +1725,10 @@ fn hermitian_spectral_decomposition(
     }
 
     let mut matrix = try_clone_matrix(input, "eigendecomposition matrix")?;
-    let mut vectors = try_zero_matrix(
-        dimension,
-        limits,
-        "eigendecomposition eigenvectors",
-    )?;
+    let mut vectors = try_zero_matrix(dimension, limits, "eigendecomposition eigenvectors")?;
 
     for index in 0..dimension {
-        vectors[index * dimension + index] = Complex64::one();
+        vectors[index * dimension + index] = Complex64::ONE;
     }
 
     let mut sweeps = 0_u64;
@@ -1691,8 +1738,7 @@ fn hermitian_spectral_decomposition(
 
         for p in 0..dimension {
             for q in (p + 1)..dimension {
-                let magnitude =
-                    matrix[p * dimension + q].norm_squared().sqrt();
+                let magnitude = matrix[p * dimension + q].norm_squared().sqrt();
 
                 if magnitude > maximum_off_diagonal {
                     maximum_off_diagonal = magnitude;
@@ -1706,22 +1752,13 @@ fn hermitian_spectral_decomposition(
 
         if let Some(maximum_sweeps) = limits.max_jacobi_sweeps {
             if sweeps >= maximum_sweeps {
-                return Err(FidelityError::ConvergenceLimitExceeded {
-                    sweeps,
-                });
+                return Err(FidelityError::ConvergenceLimitExceeded { sweeps });
             }
         }
 
         for p in 0..dimension {
             for q in (p + 1)..dimension {
-                jacobi_rotate(
-                    &mut matrix,
-                    &mut vectors,
-                    dimension,
-                    p,
-                    q,
-                    tolerance,
-                )?;
+                jacobi_rotate(&mut matrix, &mut vectors, dimension, p, q, tolerance)?;
             }
         }
 
@@ -1731,9 +1768,7 @@ fn hermitian_spectral_decomposition(
         // imposing a semantic matrix-size limit. An explicit caller limit is
         // preferred for untrusted inputs.
         if sweeps == u64::MAX {
-            return Err(FidelityError::ConvergenceLimitExceeded {
-                sweeps,
-            });
+            return Err(FidelityError::ConvergenceLimitExceeded { sweeps });
         }
     }
 
@@ -1776,6 +1811,18 @@ fn hermitian_spectral_decomposition(
 ///
 /// where `U` consists of a phase transformation followed by a real Jacobi
 /// rotation in the selected `(p,q)` plane.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn jacobi_rotate(
     matrix: &mut [Complex64],
     vectors: &mut [Complex64],
@@ -1786,7 +1833,7 @@ fn jacobi_rotate(
 ) -> Result<(), FidelityError> {
     let pivot = matrix[p * dimension + q];
 
-    let magnitude = pivot.norm();
+    let magnitude = pivot.magnitude();
 
     if magnitude <= tolerance {
         return Ok(());
@@ -1812,8 +1859,7 @@ fn jacobi_rotate(
 
         let kq = matrix[k * dimension + q];
 
-        matrix[k * dimension + q] =
-            checked_complex_mul(kq, phase_factor, "Jacobi phase column")?;
+        matrix[k * dimension + q] = checked_complex_mul(kq, phase_factor, "Jacobi phase column")?;
     }
 
     let app = matrix[p * dimension + p].real();
@@ -1880,18 +1926,11 @@ fn jacobi_rotate(
     }
 
     for k in 0..dimension {
-        let phase_q =
-            checked_complex_mul(phase_factor, old_vq[k], "Jacobi eigenvector phase")?;
+        let phase_q = checked_complex_mul(phase_factor, old_vq[k], "Jacobi eigenvector phase")?;
 
-        let new_p = scale_complex(
-            old_vp[k] * c - phase_q * s,
-            1.0,
-        );
+        let new_p = scale_complex(old_vp[k] * c - phase_q * s, 1.0);
 
-        let new_q = scale_complex(
-            old_vp[k] * s + phase_q * c,
-            1.0,
-        );
+        let new_q = scale_complex(old_vp[k] * s + phase_q * c, 1.0);
 
         vectors[k * dimension + p] = new_p;
         vectors[k * dimension + q] = new_q;
@@ -1901,22 +1940,19 @@ fn jacobi_rotate(
     //
     // First transform columns p/q.
     for k in 0..dimension {
-        let phase_q =
-            checked_complex_mul(phase_factor, q_column[k], "Jacobi matrix phase")?;
+        let phase_q = checked_complex_mul(phase_factor, q_column[k], "Jacobi matrix phase")?;
 
-        matrix[k * dimension + p] =
-            checked_complex_add(
-                scale_complex(p_column[k], c),
-                scale_complex(phase_q, -s),
-                "Jacobi matrix p-column",
-            )?;
+        matrix[k * dimension + p] = checked_complex_add(
+            scale_complex(p_column[k], c),
+            scale_complex(phase_q, -s),
+            "Jacobi matrix p-column",
+        )?;
 
-        matrix[k * dimension + q] =
-            checked_complex_add(
-                scale_complex(p_column[k], s),
-                scale_complex(phase_q, c),
-                "Jacobi matrix q-column",
-            )?;
+        matrix[k * dimension + q] = checked_complex_add(
+            scale_complex(p_column[k], s),
+            scale_complex(phase_q, c),
+            "Jacobi matrix q-column",
+        )?;
     }
 
     // Then transform rows p/q.
@@ -1941,42 +1977,33 @@ fn jacobi_rotate(
     }
 
     for k in 0..dimension {
-        let phase_row_q = checked_complex_mul(
-            phase_factor.conjugate(),
-            row_q[k],
-            "Jacobi row phase",
+        let phase_row_q =
+            checked_complex_mul(phase_factor.conjugate(), row_q[k], "Jacobi row phase")?;
+
+        matrix[p * dimension + k] = checked_complex_add(
+            scale_complex(row_p[k], c),
+            scale_complex(phase_row_q, -s),
+            "Jacobi p-row",
         )?;
 
-        matrix[p * dimension + k] =
-            checked_complex_add(
-                scale_complex(row_p[k], c),
-                scale_complex(phase_row_q, -s),
-                "Jacobi p-row",
-            )?;
-
-        matrix[q * dimension + k] =
-            checked_complex_add(
-                scale_complex(row_p[k], s),
-                scale_complex(phase_row_q, c),
-                "Jacobi q-row",
-            )?;
+        matrix[q * dimension + k] = checked_complex_add(
+            scale_complex(row_p[k], s),
+            scale_complex(phase_row_q, c),
+            "Jacobi q-row",
+        )?;
     }
 
     // Force the mathematically known Hermitian diagonal values to real.
-    let new_app =
-        c * c * app - 2.0 * c * s * apq + s * s * aqq;
+    let new_app = c * c * app - 2.0 * c * s * apq + s * s * aqq;
 
-    let new_aqq =
-        s * s * app + 2.0 * c * s * apq + c * c * aqq;
+    let new_aqq = s * s * app + 2.0 * c * s * apq + c * c * aqq;
 
-    matrix[p * dimension + p] =
-        Complex64::new(new_app, 0.0);
+    matrix[p * dimension + p] = Complex64::new(new_app, 0.0);
 
-    matrix[q * dimension + q] =
-        Complex64::new(new_aqq, 0.0);
+    matrix[q * dimension + q] = Complex64::new(new_aqq, 0.0);
 
-    matrix[p * dimension + q] = Complex64::zero();
-    matrix[q * dimension + p] = Complex64::zero();
+    matrix[p * dimension + q] = Complex64::ZERO;
+    matrix[q * dimension + p] = Complex64::ZERO;
 
     // Re-Hermitianize only the entries mathematically related by conjugation.
     // This removes accumulated roundoff without changing the declared
@@ -2021,15 +2048,11 @@ fn matrix_multiply(
         "matrix multiplication result",
     )?;
 
-    let mut result = try_zero_matrix(
-        dimension,
-        limits,
-        "matrix multiplication result",
-    )?;
+    let mut result = try_zero_matrix(dimension, limits, "matrix multiplication result")?;
 
     for row in 0..dimension {
         for column in 0..dimension {
-            let mut sum = Complex64::zero();
+            let mut sum = Complex64::ZERO;
 
             for inner in 0..dimension {
                 let product = checked_complex_mul(
@@ -2038,11 +2061,7 @@ fn matrix_multiply(
                     operation,
                 )?;
 
-                sum = checked_complex_add(
-                    sum,
-                    product,
-                    operation,
-                )?;
+                sum = checked_complex_add(sum, product, operation)?;
             }
 
             result[row * dimension + column] = sum;
@@ -2075,13 +2094,11 @@ fn checked_square_dimension_from_slice(
 
     let length = matrix.len();
 
-    let dimension = integer_sqrt_exact(length).ok_or(
-        FidelityError::MatrixLengthMismatch {
-            rows: length,
-            columns: length,
-            actual: length,
-        },
-    )?;
+    let dimension = integer_sqrt_exact(length).ok_or(FidelityError::MatrixLengthMismatch {
+        rows: length,
+        columns: length,
+        actual: length,
+    })?;
 
     let elements = checked_square(dimension)?;
 
@@ -2093,11 +2110,7 @@ fn checked_square_dimension_from_slice(
         });
     }
 
-    check_resource_limit(
-        elements as u128,
-        limits.max_matrix_elements,
-        context,
-    )?;
+    check_resource_limit(elements as u128, limits.max_matrix_elements, context)?;
 
     Ok(dimension)
 }
@@ -2109,21 +2122,15 @@ fn try_zero_matrix(
 ) -> Result<Vec<Complex64>, FidelityError> {
     let elements = checked_square(dimension)?;
 
-    check_resource_limit(
-        elements as u128,
-        limits.max_matrix_elements,
-        operation,
-    )?;
+    check_resource_limit(elements as u128, limits.max_matrix_elements, operation)?;
 
     let mut result = Vec::new();
 
     result
         .try_reserve_exact(elements)
-        .map_err(|_| FidelityError::NumericalFailure {
-            operation,
-        })?;
+        .map_err(|_| FidelityError::NumericalFailure { operation })?;
 
-    result.resize(elements, Complex64::zero());
+    result.resize(elements, Complex64::ZERO);
 
     Ok(result)
 }
@@ -2136,9 +2143,7 @@ fn try_clone_matrix(
 
     result
         .try_reserve_exact(source.len())
-        .map_err(|_| FidelityError::NumericalFailure {
-            operation,
-        })?;
+        .map_err(|_| FidelityError::NumericalFailure { operation })?;
 
     result.extend_from_slice(source);
 
@@ -2157,7 +2162,7 @@ fn validate_tolerance(value: f64) -> Result<(), FidelityError> {
     Ok(())
 }
 
-fn check_resource_limit(
+const fn check_resource_limit(
     requested: u128,
     maximum: Option<u128>,
     resource: &'static str,
@@ -2204,10 +2209,7 @@ fn checked_complex_mul(
 }
 
 fn scale_complex(value: Complex64, factor: f64) -> Complex64 {
-    Complex64::new(
-        value.real() * factor,
-        value.imaginary() * factor,
-    )
+    Complex64::new(value.real() * factor, value.imaginary() * factor)
 }
 
 fn complex_distance(left: Complex64, right: Complex64) -> f64 {
@@ -2216,10 +2218,7 @@ fn complex_distance(left: Complex64, right: Complex64) -> f64 {
     difference.norm_squared().sqrt()
 }
 
-fn clamp_near_unit_interval(
-    value: f64,
-    tolerance: f64,
-) -> f64 {
+fn clamp_near_unit_interval(value: f64, tolerance: f64) -> f64 {
     if value < 0.0 && value >= -tolerance {
         0.0
     } else if value > 1.0 && value <= 1.0 + tolerance {
@@ -2274,7 +2273,7 @@ mod tests {
     use super::*;
 
     fn c(real: f64, imaginary: f64) -> Complex64 {
-        Complex64::new(real, imaginary)
+        Complex64 { real, imaginary }
     }
 
     fn options() -> FidelityOptions {
@@ -2282,8 +2281,7 @@ mod tests {
             tolerance: 1.0e-9,
             hermiticity_tolerance: 1.0e-9,
             positivity_tolerance: 1.0e-9,
-            limits: FidelityLimits::unlimited()
-                .with_max_jacobi_sweeps(100_000),
+            limits: FidelityLimits::unlimited().with_max_jacobi_sweeps(100_000),
         }
     }
 
@@ -2291,42 +2289,30 @@ mod tests {
     fn identical_pure_states_have_unit_fidelity() {
         let zero = [c(1.0, 0.0), c(0.0, 0.0)];
 
-        let result =
-            pure_state_fidelity(&zero, &zero).expect("valid state");
+        let result = pure_state_fidelity(&zero, &zero).expect("valid state");
 
-        assert_eq!(
-            result.definition(),
-            FidelityDefinition::PureStateOverlap
-        );
+        assert_eq!(result.definition(), FidelityDefinition::PureStateOverlap);
 
         assert!((result.value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
-    fn_orthogonal_pure_states_have_zero_fidelity() {
+    fn orthogonal_pure_states_have_zero_fidelity() {
         let zero = [c(1.0, 0.0), c(0.0, 0.0)];
         let one = [c(0.0, 0.0), c(1.0, 0.0)];
 
-        let result =
-            pure_state_fidelity(&zero, &one).expect("valid states");
+        let result = pure_state_fidelity(&zero, &one).expect("valid states");
 
         assert!(result.value().abs() < 1.0e-12);
     }
 
     #[test]
-    fn_global_phase_does_not_change_pure_state_fidelity() {
-        let state = [
-            c(1.0 / 2.0_f64.sqrt(), 0.0),
-            c(0.0, 1.0 / 2.0_f64.sqrt()),
-        ];
+    fn global_phase_does_not_change_pure_state_fidelity() {
+        let state = [c(1.0 / 2.0_f64.sqrt(), 0.0), c(0.0, 1.0 / 2.0_f64.sqrt())];
 
-        let phase = [
-            c(0.0, 1.0 / 2.0_f64.sqrt()),
-            c(-1.0 / 2.0_f64.sqrt(), 0.0),
-        ];
+        let phase = [c(0.0, 1.0 / 2.0_f64.sqrt()), c(-1.0 / 2.0_f64.sqrt(), 0.0)];
 
-        let result =
-            pure_state_fidelity(&state, &phase).expect("valid states");
+        let result = pure_state_fidelity(&state, &phase).expect("valid states");
 
         assert!((result.value() - 1.0).abs() < 1.0e-9);
     }
@@ -2335,12 +2321,7 @@ mod tests {
     fn pure_state_against_matching_density_matrix_is_one() {
         let state = [c(1.0, 0.0), c(0.0, 0.0)];
 
-        let density = [
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-        ];
+        let density = [c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)];
 
         let result = pure_state_density_fidelity_with_options(
             &state,
@@ -2359,12 +2340,7 @@ mod tests {
     fn pure_state_against_orthogonal_density_matrix_is_zero() {
         let state = [c(1.0, 0.0), c(0.0, 0.0)];
 
-        let density = [
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(1.0, 0.0),
-        ];
+        let density = [c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)];
 
         let result = pure_state_density_fidelity_with_options(
             &state,
@@ -2383,12 +2359,7 @@ mod tests {
     fn maximally_mixed_qubit_has_half_fidelity_with_zero() {
         let zero = [c(1.0, 0.0), c(0.0, 0.0)];
 
-        let mixed = [
-            c(0.5, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.5, 0.0),
-        ];
+        let mixed = [c(0.5, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.5, 0.0)];
 
         let result = pure_state_density_fidelity_with_options(
             &zero,
@@ -2405,19 +2376,9 @@ mod tests {
 
     #[test]
     fn identical_mixed_states_have_unit_fidelity() {
-        let mixed = [
-            c(0.5, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.5, 0.0),
-        ];
+        let mixed = [c(0.5, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.5, 0.0)];
 
-        let result =
-            density_matrix_fidelity_with_options(
-                &mixed,
-                &mixed,
-                &options(),
-            )
+        let result = density_matrix_fidelity_with_options(&mixed, &mixed, &options())
             .expect("valid mixed state");
 
         assert!((result.value() - 1.0).abs() < 1.0e-8);
@@ -2425,26 +2386,11 @@ mod tests {
 
     #[test]
     fn orthogonal_pure_density_matrices_have_zero_fidelity() {
-        let zero = [
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-        ];
+        let zero = [c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)];
 
-        let one = [
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(1.0, 0.0),
-        ];
+        let one = [c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)];
 
-        let result =
-            density_matrix_fidelity_with_options(
-                &zero,
-                &one,
-                &options(),
-            )
+        let result = density_matrix_fidelity_with_options(&zero, &one, &options())
             .expect("valid pure density matrices");
 
         assert!(result.value().abs() < 1.0e-8);
@@ -2454,9 +2400,7 @@ mod tests {
     fn classical_identical_distribution_has_unit_fidelity() {
         let p = [0.25, 0.25, 0.5];
 
-        let result =
-            classical_distribution_fidelity(&p, &p)
-                .expect("valid distributions");
+        let result = classical_distribution_fidelity(&p, &p).expect("valid distributions");
 
         assert!((result.value() - 1.0).abs() < 1.0e-12);
     }
@@ -2466,27 +2410,21 @@ mod tests {
         let p = [1.0, 0.0];
         let q = [0.0, 1.0];
 
-        let result =
-            classical_distribution_fidelity(&p, &q)
-                .expect("valid distributions");
+        let result = classical_distribution_fidelity(&p, &q).expect("valid distributions");
 
         assert!(result.value().abs() < 1.0e-12);
     }
 
     #[test]
     fn average_gate_fidelity_identity_is_one() {
-        let result =
-            average_gate_fidelity(1.0, 2)
-                .expect("valid process fidelity");
+        let result = average_gate_fidelity(1.0, 2).expect("valid process fidelity");
 
         assert!((result.value() - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn average_gate_fidelity_zero_process_fidelity_is_valid() {
-        let result =
-            average_gate_fidelity(0.0, 2)
-                .expect("valid process fidelity");
+        let result = average_gate_fidelity(0.0, 2).expect("valid process fidelity");
 
         assert!((result.value() - 1.0 / 3.0).abs() < 1.0e-12);
     }
@@ -2495,8 +2433,7 @@ mod tests {
     fn invalid_state_normalization_is_rejected() {
         let state = [c(2.0, 0.0), c(0.0, 0.0)];
 
-        let result =
-            pure_state_fidelity(&state, &state);
+        let result = pure_state_fidelity(&state, &state);
 
         assert!(matches!(
             result,
@@ -2508,30 +2445,16 @@ mod tests {
     fn nonfinite_values_are_rejected() {
         let state = [c(f64::NAN, 0.0)];
 
-        let result =
-            pure_state_fidelity(&state, &state);
+        let result = pure_state_fidelity(&state, &state);
 
-        assert!(matches!(
-            result,
-            Err(FidelityError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(FidelityError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn invalid_density_matrix_is_rejected() {
-        let invalid = [
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(-0.1, 0.0),
-        ];
+        let invalid = [c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(-0.1, 0.0)];
 
-        let result =
-            density_matrix_fidelity_with_options(
-                &invalid,
-                &invalid,
-                &options(),
-            );
+        let result = density_matrix_fidelity_with_options(&invalid, &invalid, &options());
 
         assert!(result.is_err());
     }
@@ -2539,15 +2462,9 @@ mod tests {
     #[test]
     fn dimension_mismatch_is_rejected() {
         let left = [c(1.0, 0.0), c(0.0, 0.0)];
-        let right = [
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-        ];
+        let right = [c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(0.0, 0.0)];
 
-        let result =
-            pure_state_fidelity(&left, &right);
+        let result = pure_state_fidelity(&left, &right);
 
         assert!(matches!(
             result,
@@ -2557,26 +2474,18 @@ mod tests {
 
     #[test]
     fn resource_limit_is_enforced_explicitly() {
-        let density = [
-            c(1.0, 0.0),
-            c(0.0, 0.0),
-            c(0.0, 0.0),
-            c(1.0, 0.0),
-        ];
+        let density = [c(1.0, 0.0), c(0.0, 0.0), c(0.0, 0.0), c(1.0, 0.0)];
 
-        let limits =
-            FidelityLimits::unlimited()
-                .with_max_matrix_elements(2);
+        let limits = FidelityLimits::unlimited().with_max_matrix_elements(2);
 
-        let result =
-            density_matrix_fidelity_with_options(
-                &density,
-                &density,
-                &FidelityOptions {
-                    limits,
-                    ..options()
-                },
-            );
+        let result = density_matrix_fidelity_with_options(
+            &density,
+            &density,
+            &FidelityOptions {
+                limits,
+                ..options()
+            },
+        );
 
         assert!(matches!(
             result,
@@ -2593,23 +2502,16 @@ mod tests {
         let elements = dimension * dimension;
 
         let mut matrix = Vec::new();
-        matrix
-            .try_reserve_exact(elements)
-            .expect("test allocation");
+        matrix.try_reserve_exact(elements).expect("test allocation");
 
         matrix.resize(elements, c(0.0, 0.0));
 
         for index in 0..dimension {
             matrix[index * dimension + index] =
-                c(1.0 / dimension as f64, 0.0);
+                c(1.0 / f64::from(u32::try_from(dimension).unwrap()), 0.0);
         }
 
-        let result =
-            density_matrix_fidelity_with_options(
-                &matrix,
-                &matrix,
-                &options(),
-            )
+        let result = density_matrix_fidelity_with_options(&matrix, &matrix, &options())
             .expect("valid arbitrary-dimensional state");
 
         assert!((result.value() - 1.0).abs() < 1.0e-8);
@@ -2617,41 +2519,21 @@ mod tests {
 
     #[test]
     fn fidelity_is_symmetric_for_pure_states() {
-        let left = [
-            c(1.0 / 2.0_f64.sqrt(), 0.0),
-            c(0.0, 1.0 / 2.0_f64.sqrt()),
-        ];
+        let left = [c(1.0 / 2.0_f64.sqrt(), 0.0), c(0.0, 1.0 / 2.0_f64.sqrt())];
 
-        let right = [
-            c(1.0 / 2.0_f64.sqrt(), 0.0),
-            c(1.0 / 2.0_f64.sqrt(), 0.0),
-        ];
+        let right = [c(1.0 / 2.0_f64.sqrt(), 0.0), c(1.0 / 2.0_f64.sqrt(), 0.0)];
 
-        let forward =
-            pure_state_fidelity(&left, &right)
-                .expect("valid states");
+        let forward = pure_state_fidelity(&left, &right).expect("valid states");
 
-        let reverse =
-            pure_state_fidelity(&right, &left)
-                .expect("valid states");
+        let reverse = pure_state_fidelity(&right, &left).expect("valid states");
 
-        assert!(
-            (forward.value() - reverse.value()).abs()
-                < 1.0e-12
-        );
+        assert!((forward.value() - reverse.value()).abs() < 1.0e-12);
     }
 
     #[test]
     fn fidelity_result_rejects_values_outside_domain() {
-        let result = FidelityResult::new(
-            1.5,
-            FidelityDefinition::PureStateOverlap,
-            1.0e-10,
-        );
+        let result = FidelityResult::new(1.5, FidelityDefinition::PureStateOverlap, 1.0e-10);
 
-        assert!(matches!(
-            result,
-            Err(FidelityError::OutOfRange { .. })
-        ));
+        assert!(matches!(result, Err(FidelityError::OutOfRange { .. })));
     }
 }

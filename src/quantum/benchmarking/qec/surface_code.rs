@@ -100,10 +100,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use crate::quantum::error_correction::surface_code::{
-    Boundary,
-    SurfaceCode,
-    SurfaceCodeError,
-    StabilizerKind,
+    StabilizerKind, SurfaceCode, SurfaceCodeError,
 };
 
 /// Stable benchmark identifier.
@@ -130,11 +127,19 @@ pub struct SurfaceCodeBenchmarkConfig {
 
 impl SurfaceCodeBenchmarkConfig {
     /// Creates a configuration using the default benchmark policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] when the arguments are invalid.
     pub fn new(distance: usize) -> Result<Self, SurfaceCodeBenchmarkError> {
         Self::with_max_distance(distance, DEFAULT_MAX_DISTANCE)
     }
 
     /// Creates a configuration with an explicit maximum distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: requested distance exceeds benchmark policy; or when `validate_distance` or `validate_max_distance` fails.
     pub fn with_max_distance(
         distance: usize,
         max_distance: usize,
@@ -224,6 +229,10 @@ impl StabilizerWeightDistribution {
 /// This is intentionally not a logical-error-rate result. A logical error
 /// rate requires noisy execution, syndrome observations, and decoder output.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SurfaceCodeBenchmarkResult {
     schema_version: u32,
     benchmark_id: &'static str,
@@ -324,7 +333,7 @@ impl SurfaceCodeBenchmarkResult {
 
     /// Returns the stabilizer-weight distribution.
     #[must_use]
-    pub fn weight_distribution(&self) -> &StabilizerWeightDistribution {
+    pub const fn weight_distribution(&self) -> &StabilizerWeightDistribution {
         &self.weight_distribution
     }
 
@@ -394,30 +403,19 @@ impl SurfaceCodeBenchmarkResult {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SurfaceCodeBenchmarkError {
     /// Requested distance is not a valid rotated-planar distance.
-    InvalidDistance {
-        distance: usize,
-    },
+    InvalidDistance { distance: usize },
 
     /// Requested distance exceeds benchmark policy.
-    DistanceExceedsPolicy {
-        distance: usize,
-        maximum: usize,
-    },
+    DistanceExceedsPolicy { distance: usize, maximum: usize },
 
     /// Configured maximum itself is invalid.
-    InvalidMaximumDistance {
-        maximum: usize,
-    },
+    InvalidMaximumDistance { maximum: usize },
 
     /// Canonical QEC construction or validation failed.
-    CanonicalQec {
-        message: String,
-    },
+    CanonicalQec { message: String },
 
     /// Canonical QEC model violated the benchmark contract.
-    InvariantViolation {
-        message: String,
-    },
+    InvariantViolation { message: String },
 
     /// Deterministic fingerprint construction failed.
     FingerprintFailure,
@@ -432,10 +430,7 @@ impl fmt::Display for SurfaceCodeBenchmarkError {
                  distance must be odd and >= 3"
             ),
 
-            Self::DistanceExceedsPolicy {
-                distance,
-                maximum,
-            } => write!(
+            Self::DistanceExceedsPolicy { distance, maximum } => write!(
                 formatter,
                 "surface-code benchmark distance {distance} exceeds \
                  configured maximum {maximum}"
@@ -447,10 +442,9 @@ impl fmt::Display for SurfaceCodeBenchmarkError {
                  maximum must be odd and >= 3"
             ),
 
-            Self::CanonicalQec { message } => write!(
-                formatter,
-                "canonical QEC surface-code failure: {message}"
-            ),
+            Self::CanonicalQec { message } => {
+                write!(formatter, "canonical QEC surface-code failure: {message}")
+            }
 
             Self::InvariantViolation { message } => write!(
                 formatter,
@@ -475,6 +469,16 @@ impl From<SurfaceCodeError> for SurfaceCodeBenchmarkError {
     }
 }
 
+impl From<crate::quantum::error_correction::stabilizer::StabilizerError>
+    for SurfaceCodeBenchmarkError
+{
+    fn from(error: crate::quantum::error_correction::stabilizer::StabilizerError) -> Self {
+        Self::CanonicalQec {
+            message: error.to_string(),
+        }
+    }
+}
+
 /// Deterministic structural surface-code benchmark.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SurfaceCodeBenchmark {
@@ -483,9 +487,11 @@ pub struct SurfaceCodeBenchmark {
 
 impl SurfaceCodeBenchmark {
     /// Creates a validated benchmark.
-    pub fn new(
-        config: SurfaceCodeBenchmarkConfig,
-    ) -> Result<Self, SurfaceCodeBenchmarkError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: requested distance exceeds benchmark policy; or when `validate_distance` or `validate_max_distance` fails.
+    pub fn new(config: SurfaceCodeBenchmarkConfig) -> Result<Self, SurfaceCodeBenchmarkError> {
         validate_distance(config.distance)?;
         validate_max_distance(config.max_distance)?;
 
@@ -508,6 +514,14 @@ impl SurfaceCodeBenchmark {
     /// Executes the structural benchmark.
     ///
     /// No hardware, simulator, RNG, filesystem, network, or clock is used.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SurfaceCodeBenchmarkError`] in these cases: canonical QEC model violated the benchmark contract; deterministic fingerprint construction failed; or when `validate_logical_operators`, `validate`, `checked_square` or `stabilizers_commute` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn run(self) -> Result<SurfaceCodeBenchmarkResult, SurfaceCodeBenchmarkError> {
         let code = SurfaceCode::new(self.config.distance)?;
 
@@ -523,71 +537,51 @@ impl SurfaceCodeBenchmark {
 
         let expected_qubits = checked_square(self.config.distance)?;
 
-        let expected_stabilizers = expected_qubits
-            .checked_sub(1)
-            .ok_or_else(|| SurfaceCodeBenchmarkError::InvariantViolation {
+        let expected_stabilizers = expected_qubits.checked_sub(1).ok_or_else(|| {
+            SurfaceCodeBenchmarkError::InvariantViolation {
                 message: "distance squared must be at least one".to_string(),
-            })?;
+            }
+        })?;
 
-        let resource_formula_valid =
-            physical_data_qubits == expected_qubits
-                && stabilizers == expected_stabilizers
-                && logical_qubits == 1;
+        let resource_formula_valid = physical_data_qubits == expected_qubits
+            && stabilizers == expected_stabilizers
+            && logical_qubits == 1;
 
         if !resource_formula_valid {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
                 message: format!(
-                    "expected d²={} data qubits, d²-1={} stabilizers, \
-                     and 1 logical qubit; observed {}, {}, {}",
-                    expected_qubits,
-                    expected_stabilizers,
-                    physical_data_qubits,
-                    stabilizers,
-                    logical_qubits
+                    "expected d²={expected_qubits} data qubits, d²-1={expected_stabilizers} stabilizers, \
+                     and 1 logical qubit; observed {physical_data_qubits}, {stabilizers}, {logical_qubits}"
                 ),
             });
         }
 
-        let weight_distribution =
-            StabilizerWeightDistribution::from_code(&code);
+        let weight_distribution = StabilizerWeightDistribution::from_code(&code);
 
         if weight_distribution.total() != stabilizers {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "stabilizer weight distribution does not account for \
+                message: "stabilizer weight distribution does not account for \
                      every stabilizer"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
-        let (
-            x_stabilizers,
-            z_stabilizers,
-            boundary_stabilizers,
-            bulk_stabilizers,
-        ) = classify_stabilizers(&code);
+        let (x_stabilizers, z_stabilizers, boundary_stabilizers, bulk_stabilizers) =
+            classify_stabilizers(&code);
 
-        if x_stabilizers
-            .checked_add(z_stabilizers)
-            != Some(stabilizers)
-        {
+        if x_stabilizers.checked_add(z_stabilizers) != Some(stabilizers) {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "X/Z stabilizer partition does not account for every \
+                message: "X/Z stabilizer partition does not account for every \
                      stabilizer"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
-        if boundary_stabilizers
-            .checked_add(bulk_stabilizers)
-            != Some(stabilizers)
-        {
+        if boundary_stabilizers.checked_add(bulk_stabilizers) != Some(stabilizers) {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "boundary/bulk stabilizer partition does not account \
+                message: "boundary/bulk stabilizer partition does not account \
                      for every stabilizer"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
@@ -595,10 +589,9 @@ impl SurfaceCodeBenchmark {
 
         if !stabilizers_commute {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "canonical surface-code stabilizers do not mutually \
+                message: "canonical surface-code stabilizers do not mutually \
                      commute"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
@@ -606,8 +599,7 @@ impl SurfaceCodeBenchmark {
         let logical_z_weight = code.logical_z().weight();
 
         let logical_distance_matches_requested =
-            logical_x_weight == self.config.distance
-                && logical_z_weight == self.config.distance;
+            logical_x_weight == self.config.distance && logical_z_weight == self.config.distance;
 
         if !logical_distance_matches_requested {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
@@ -619,21 +611,18 @@ impl SurfaceCodeBenchmark {
             });
         }
 
-        let logical_operators_valid =
-            validate_logical_pair(&code)?;
+        let logical_operators_valid = validate_logical_pair(&code)?;
 
         if !logical_operators_valid {
             return Err(SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "canonical logical X/Z operators failed logical \
+                message: "canonical logical X/Z operators failed logical \
                      commutation invariants"
-                        .to_string(),
+                    .to_string(),
             });
         }
 
-        let fingerprint =
-            fingerprint(&code, self.config.max_distance)
-                .ok_or(SurfaceCodeBenchmarkError::FingerprintFailure)?;
+        let fingerprint = fingerprint(&code, self.config.max_distance)
+            .ok_or(SurfaceCodeBenchmarkError::FingerprintFailure)?;
 
         Ok(SurfaceCodeBenchmarkResult {
             schema_version: SCHEMA_VERSION,
@@ -668,51 +657,31 @@ impl SurfaceCodeBenchmark {
     }
 }
 
-fn validate_distance(
-    distance: usize,
-) -> Result<(), SurfaceCodeBenchmarkError> {
-    if distance < MIN_DISTANCE || distance % 2 == 0 {
-        return Err(
-            SurfaceCodeBenchmarkError::InvalidDistance {
-                distance,
-            },
-        );
+const fn validate_distance(distance: usize) -> Result<(), SurfaceCodeBenchmarkError> {
+    if distance < MIN_DISTANCE || distance.is_multiple_of(2) {
+        return Err(SurfaceCodeBenchmarkError::InvalidDistance { distance });
     }
 
     Ok(())
 }
 
-fn validate_max_distance(
-    maximum: usize,
-) -> Result<(), SurfaceCodeBenchmarkError> {
-    if maximum < MIN_DISTANCE || maximum % 2 == 0 {
-        return Err(
-            SurfaceCodeBenchmarkError::InvalidMaximumDistance {
-                maximum,
-            },
-        );
+const fn validate_max_distance(maximum: usize) -> Result<(), SurfaceCodeBenchmarkError> {
+    if maximum < MIN_DISTANCE || maximum.is_multiple_of(2) {
+        return Err(SurfaceCodeBenchmarkError::InvalidMaximumDistance { maximum });
     }
 
     Ok(())
 }
 
-fn checked_square(
-    value: usize,
-) -> Result<usize, SurfaceCodeBenchmarkError> {
+fn checked_square(value: usize) -> Result<usize, SurfaceCodeBenchmarkError> {
     value
         .checked_mul(value)
-        .ok_or_else(|| {
-            SurfaceCodeBenchmarkError::InvariantViolation {
-                message:
-                    "surface-code distance squared overflowed usize"
-                        .to_string(),
-            }
+        .ok_or_else(|| SurfaceCodeBenchmarkError::InvariantViolation {
+            message: "surface-code distance squared overflowed usize".to_string(),
         })
 }
 
-fn classify_stabilizers(
-    code: &SurfaceCode,
-) -> (usize, usize, usize, usize) {
+fn classify_stabilizers(code: &SurfaceCode) -> (usize, usize, usize, usize) {
     let mut x_stabilizers = 0usize;
     let mut z_stabilizers = 0usize;
     let mut boundary_stabilizers = 0usize;
@@ -733,9 +702,7 @@ fn classify_stabilizers(
         }
     }
 
-    let bulk_stabilizers = code
-        .num_stabilizers()
-        .saturating_sub(boundary_stabilizers);
+    let bulk_stabilizers = code.num_stabilizers().saturating_sub(boundary_stabilizers);
 
     (
         x_stabilizers,
@@ -745,28 +712,24 @@ fn classify_stabilizers(
     )
 }
 
-fn stabilizers_commute(
-    code: &SurfaceCode,
-) -> Result<bool, SurfaceCodeBenchmarkError> {
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
+fn stabilizers_commute(code: &SurfaceCode) -> Result<bool, SurfaceCodeBenchmarkError> {
     let stabilizers = code.stabilizers();
 
     for first_index in 0..stabilizers.len() {
         let first = &stabilizers[first_index];
 
-        let first_operator =
-            first.pauli_string(code.num_data_qubits())?;
+        let first_operator = first.pauli_string(code.num_data_qubits())?;
 
-        for second_index in
-            (first_index + 1)..stabilizers.len()
-        {
+        for second_index in (first_index + 1)..stabilizers.len() {
             let second = &stabilizers[second_index];
 
-            let second_operator =
-                second.pauli_string(code.num_data_qubits())?;
+            let second_operator = second.pauli_string(code.num_data_qubits())?;
 
-            if !first_operator
-                .commutes_with(&second_operator)?
-            {
+            if !first_operator.commutes_with(&second_operator)? {
                 return Ok(false);
             }
         }
@@ -775,15 +738,11 @@ fn stabilizers_commute(
     Ok(true)
 }
 
-fn validate_logical_pair(
-    code: &SurfaceCode,
-) -> Result<bool, SurfaceCodeBenchmarkError> {
+fn validate_logical_pair(code: &SurfaceCode) -> Result<bool, SurfaceCodeBenchmarkError> {
     let logical_x = code.logical_x().operator();
     let logical_z = code.logical_z().operator();
 
-    if logical_x.is_identity()
-        || logical_z.is_identity()
-    {
+    if logical_x.is_identity() || logical_z.is_identity() {
         return Ok(false);
     }
 
@@ -792,8 +751,7 @@ fn validate_logical_pair(
     }
 
     for stabilizer in code.stabilizers() {
-        let operator =
-            stabilizer.pauli_string(code.num_data_qubits())?;
+        let operator = stabilizer.pauli_string(code.num_data_qubits())?;
 
         if !logical_x.commutes_with(&operator)? {
             return Ok(false);
@@ -812,33 +770,33 @@ fn validate_logical_pair(
 /// This is deliberately local rather than depending on a hashing crate.
 /// The result is suitable for benchmark identity/grouping, but NOT for
 /// authenticity, signatures, or security-sensitive integrity verification.
-fn fingerprint(
-    code: &SurfaceCode,
-    max_distance: usize,
-) -> Option<String> {
-    let mut hash = 0xcbf29ce484222325u64;
+fn fingerprint(code: &SurfaceCode, max_distance: usize) -> Option<String> {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
-    fn feed(
-        hash: &mut u64,
-        byte: u8,
-    ) {
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn feed(hash: &mut u64, byte: u8) {
         *hash ^= u64::from(byte);
-        *hash = hash.wrapping_mul(0x100000001b3);
+        *hash = hash.wrapping_mul(0x0100_0000_01b3);
     }
 
-    fn feed_usize(
-        hash: &mut u64,
-        value: usize,
-    ) {
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn feed_usize(hash: &mut u64, value: usize) {
         for byte in value.to_le_bytes() {
             feed(hash, byte);
         }
     }
 
-    fn feed_str(
-        hash: &mut u64,
-        value: &str,
-    ) {
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn feed_str(hash: &mut u64, value: &str) {
         for byte in value.as_bytes() {
             feed(hash, *byte);
         }
@@ -852,40 +810,24 @@ fn fingerprint(
     feed_usize(&mut hash, max_distance);
 
     for qubit in code.data_qubits() {
-        feed_usize(
-            &mut hash,
-            qubit.index().index(),
-        );
+        feed_usize(&mut hash, qubit.index().index());
 
-        feed_usize(
-            &mut hash,
-            qubit.coordinate().row(),
-        );
+        feed_usize(&mut hash, qubit.coordinate().row());
 
-        feed_usize(
-            &mut hash,
-            qubit.coordinate().column(),
-        );
+        feed_usize(&mut hash, qubit.coordinate().column());
     }
 
     for stabilizer in code.stabilizers() {
-        feed_usize(
-            &mut hash,
-            stabilizer.id(),
-        );
+        feed_usize(&mut hash, stabilizer.id());
 
         let kind = stabilizer.kind().to_string();
         feed_str(&mut hash, &kind);
 
         match stabilizer.boundary() {
             Some(boundary) => {
-                let boundary_string =
-                    boundary.to_string();
+                let boundary_string = boundary.to_string();
 
-                feed_str(
-                    &mut hash,
-                    &boundary_string,
-                );
+                feed_str(&mut hash, &boundary_string);
             }
 
             None => {
@@ -894,34 +836,17 @@ fn fingerprint(
         }
 
         for qubit in stabilizer.support() {
-            feed_usize(
-                &mut hash,
-                qubit.index(),
-            );
+            feed_usize(&mut hash, qubit.index());
         }
     }
 
-    feed_str(
-        &mut hash,
-        &code.logical_x()
-            .operator()
-            .to_string(),
-    );
+    feed_str(&mut hash, &code.logical_x().operator().to_string());
 
-    feed_str(
-        &mut hash,
-        &code.logical_z()
-            .operator()
-            .to_string(),
-    );
+    feed_str(&mut hash, &code.logical_z().operator().to_string());
 
     let mut result = String::new();
 
-    write!(
-        &mut result,
-        "{hash:016x}"
-    )
-    .ok()?;
+    write!(&mut result, "{hash:016x}").ok()?;
 
     Some(result)
 }
@@ -929,302 +854,177 @@ fn fingerprint(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::error_correction::surface_code::Boundary;
 
     #[test]
     fn rejects_even_distance() {
-        let result =
-            SurfaceCodeBenchmarkConfig::new(4);
+        let result = SurfaceCodeBenchmarkConfig::new(4);
 
         assert!(matches!(
             result,
-            Err(
-                SurfaceCodeBenchmarkError::InvalidDistance {
-                    distance: 4
-                }
-            )
+            Err(SurfaceCodeBenchmarkError::InvalidDistance { distance: 4 })
         ));
     }
 
     #[test]
     fn rejects_distance_below_three() {
-        let result =
-            SurfaceCodeBenchmarkConfig::new(1);
+        let result = SurfaceCodeBenchmarkConfig::new(1);
 
         assert!(matches!(
             result,
-            Err(
-                SurfaceCodeBenchmarkError::InvalidDistance {
-                    distance: 1
-                }
-            )
+            Err(SurfaceCodeBenchmarkError::InvalidDistance { distance: 1 })
         ));
     }
 
     #[test]
     fn rejects_distance_above_policy() {
-        let result =
-            SurfaceCodeBenchmarkConfig::with_max_distance(
-                7,
-                5,
-            );
+        let result = SurfaceCodeBenchmarkConfig::with_max_distance(7, 5);
 
         assert!(matches!(
             result,
-            Err(
-                SurfaceCodeBenchmarkError::DistanceExceedsPolicy {
-                    distance: 7,
-                    maximum: 5
-                }
-            )
+            Err(SurfaceCodeBenchmarkError::DistanceExceedsPolicy {
+                distance: 7,
+                maximum: 5
+            })
         ));
     }
 
     #[test]
     fn rejects_even_maximum_distance() {
-        let result =
-            SurfaceCodeBenchmarkConfig::with_max_distance(
-                3,
-                4,
-            );
+        let result = SurfaceCodeBenchmarkConfig::with_max_distance(3, 4);
 
         assert!(matches!(
             result,
-            Err(
-                SurfaceCodeBenchmarkError::InvalidMaximumDistance {
-                    maximum: 4
-                }
-            )
+            Err(SurfaceCodeBenchmarkError::InvalidMaximumDistance { maximum: 4 })
         ));
     }
 
     #[test]
     fn distance_three_has_canonical_resources() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(3)
-                .expect("distance 3 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(3).expect("distance 3 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let result =
-            benchmark.run()
-                .expect("canonical distance-3 code");
+        let result = benchmark.run().expect("canonical distance-3 code");
 
         assert!(result.passed());
 
-        assert_eq!(
-            result.physical_data_qubits(),
-            9
-        );
+        assert_eq!(result.physical_data_qubits(), 9);
 
-        assert_eq!(
-            result.stabilizers(),
-            8
-        );
+        assert_eq!(result.stabilizers(), 8);
 
-        assert_eq!(
-            result.logical_qubits(),
-            1
-        );
+        assert_eq!(result.logical_qubits(), 1);
 
-        assert_eq!(
-            result.logical_x_weight(),
-            3
-        );
+        assert_eq!(result.logical_x_weight(), 3);
 
-        assert_eq!(
-            result.logical_z_weight(),
-            3
-        );
+        assert_eq!(result.logical_z_weight(), 3);
 
-        assert_eq!(
-            result.weight_distribution().total(),
-            8
-        );
+        assert_eq!(result.weight_distribution().total(), 8);
 
         assert!(!result.fingerprint().is_empty());
     }
 
     #[test]
     fn distance_five_has_canonical_resources() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(5)
-                .expect("distance 5 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(5).expect("distance 5 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let result =
-            benchmark.run()
-                .expect("canonical distance-5 code");
+        let result = benchmark.run().expect("canonical distance-5 code");
 
         assert!(result.passed());
 
-        assert_eq!(
-            result.physical_data_qubits(),
-            25
-        );
+        assert_eq!(result.physical_data_qubits(), 25);
 
-        assert_eq!(
-            result.stabilizers(),
-            24
-        );
+        assert_eq!(result.stabilizers(), 24);
 
-        assert_eq!(
-            result.logical_qubits(),
-            1
-        );
+        assert_eq!(result.logical_qubits(), 1);
 
-        assert_eq!(
-            result.logical_x_weight(),
-            5
-        );
+        assert_eq!(result.logical_x_weight(), 5);
 
-        assert_eq!(
-            result.logical_z_weight(),
-            5
-        );
+        assert_eq!(result.logical_z_weight(), 5);
 
-        assert_eq!(
-            result.weight_distribution().total(),
-            24
-        );
+        assert_eq!(result.weight_distribution().total(), 24);
     }
 
     #[test]
     fn benchmark_is_deterministic() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(7)
-                .expect("distance 7 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(7).expect("distance 7 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let first =
-            benchmark.run()
-                .expect("first run");
+        let first = benchmark.run().expect("first run");
 
-        let second =
-            benchmark.run()
-                .expect("second run");
+        let second = benchmark.run().expect("second run");
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn stabilizer_distribution_accounts_for_all_generators() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(3)
-                .expect("distance 3 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(3).expect("distance 3 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let result =
-            benchmark.run()
-                .expect("canonical code");
+        let result = benchmark.run().expect("canonical code");
 
-        let entries =
-            result.weight_distribution().entries();
+        let entries = result.weight_distribution().entries();
 
-        let total: usize =
-            entries
-                .iter()
-                .map(|(_, count)| *count)
-                .sum();
+        let total: usize = entries.iter().map(|(_, count)| *count).sum();
 
-        assert_eq!(
-            total,
-            result.stabilizers()
-        );
+        assert_eq!(total, result.stabilizers());
 
-        assert_eq!(
-            result.weight_distribution().count(0),
-            0
-        );
+        assert_eq!(result.weight_distribution().count(0), 0);
     }
 
     #[test]
     fn boundary_and_bulk_partition_is_complete() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(5)
-                .expect("distance 5 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(5).expect("distance 5 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let result =
-            benchmark.run()
-                .expect("canonical code");
+        let result = benchmark.run().expect("canonical code");
 
-        assert!(
-            result.boundary_stabilizers()
-                <= result.stabilizers()
-        );
+        assert!(result.boundary_stabilizers() <= result.stabilizers());
 
-        assert!(
-            result.bulk_stabilizers()
-                <= result.stabilizers()
-        );
+        assert!(result.bulk_stabilizers() <= result.stabilizers());
 
         assert_eq!(
-            result.boundary_stabilizers()
-                + result.bulk_stabilizers(),
+            result.boundary_stabilizers() + result.bulk_stabilizers(),
             result.stabilizers()
         );
     }
 
     #[test]
     fn x_and_z_partition_is_complete() {
-        let config =
-            SurfaceCodeBenchmarkConfig::new(5)
-                .expect("distance 5 is valid");
+        let config = SurfaceCodeBenchmarkConfig::new(5).expect("distance 5 is valid");
 
         let benchmark =
-            SurfaceCodeBenchmark::new(config)
-                .expect("benchmark configuration is valid");
+            SurfaceCodeBenchmark::new(config).expect("benchmark configuration is valid");
 
-        let result =
-            benchmark.run()
-                .expect("canonical code");
+        let result = benchmark.run().expect("canonical code");
 
         assert_eq!(
-            result.x_stabilizers()
-                + result.z_stabilizers(),
+            result.x_stabilizers() + result.z_stabilizers(),
             result.stabilizers()
         );
     }
 
     #[test]
     fn benchmark_constants_are_sane() {
-        assert_eq!(
-            BENCHMARK_ID,
-            "qec.surface_code"
-        );
+        assert_eq!(BENCHMARK_ID, "qec.surface_code");
 
-        assert_eq!(
-            MIN_DISTANCE,
-            3
-        );
+        assert_eq!(MIN_DISTANCE, 3);
 
-        assert_eq!(
-            DEFAULT_MAX_DISTANCE % 2,
-            1
-        );
+        assert_eq!(DEFAULT_MAX_DISTANCE % 2, 1);
 
-        assert!(
-            DEFAULT_MAX_DISTANCE
-                >= MIN_DISTANCE
-        );
+        const { assert!(DEFAULT_MAX_DISTANCE >= MIN_DISTANCE) };
     }
 
     #[test]
@@ -1236,9 +1036,6 @@ mod tests {
             Boundary::Right,
         ];
 
-        assert_eq!(
-            boundaries.len(),
-            4
-        );
+        assert_eq!(boundaries.len(), 4);
     }
 }

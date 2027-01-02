@@ -388,6 +388,10 @@ pub struct QubitSlice {
 
 impl QubitSlice {
     /// Creates a selection containing every qubit in canonical order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn all(source_qubits: QubitCount) -> Result<Self, MemoryError> {
         let count = source_qubits.get();
 
@@ -406,6 +410,7 @@ impl QubitSlice {
     /// - tracing out an entire state;
     /// - constructing zero-dimensional subsystem descriptors;
     /// - validating complete projection/discard plans.
+    #[must_use]
     pub const fn empty(source_qubits: QubitCount) -> Self {
         Self {
             source_qubits,
@@ -416,10 +421,11 @@ impl QubitSlice {
     /// Creates a validated ordered selection from logical qubit identifiers.
     ///
     /// The supplied order is preserved.
-    pub fn try_new(
-        source_qubits: QubitCount,
-        selected: Vec<QubitId>,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_selection` fails.
+    pub fn try_new(source_qubits: QubitCount, selected: Vec<QubitId>) -> Result<Self, MemoryError> {
         validate_selection(source_qubits, &selected)?;
 
         Ok(Self {
@@ -429,10 +435,11 @@ impl QubitSlice {
     }
 
     /// Creates a validated selection from a slice of logical qubit IDs.
-    pub fn from_ids(
-        source_qubits: QubitCount,
-        selected: &[QubitId],
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input is invalid.
+    pub fn from_ids(source_qubits: QubitCount, selected: &[QubitId]) -> Result<Self, MemoryError> {
         Self::try_new(source_qubits, selected.to_vec())
     }
 
@@ -443,6 +450,10 @@ impl QubitSlice {
     /// ```text
     /// 1..4 -> q1, q2, q3
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn range(
         source_qubits: QubitCount,
         range: std::ops::Range<usize>,
@@ -468,10 +479,11 @@ impl QubitSlice {
     }
 
     /// Creates a single-qubit selection.
-    pub fn single(
-        source_qubits: QubitCount,
-        qubit: QubitId,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn single(source_qubits: QubitCount, qubit: QubitId) -> Result<Self, MemoryError> {
         Self::try_new(source_qubits, vec![qubit])
     }
 
@@ -483,13 +495,13 @@ impl QubitSlice {
 
     /// Returns the number of selected qubits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.selected.len()
     }
 
     /// Returns whether no qubits are selected.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.selected.is_empty()
     }
 
@@ -508,7 +520,9 @@ impl QubitSlice {
     /// Returns the subsystem position of a selected logical qubit.
     #[must_use]
     pub fn position_of(&self, qubit: QubitId) -> Option<usize> {
-        self.selected.iter().position(|candidate| *candidate == qubit)
+        self.selected
+            .iter()
+            .position(|candidate| *candidate == qubit)
     }
 
     /// Returns whether the logical qubit is selected.
@@ -526,12 +540,17 @@ impl QubitSlice {
     /// ```
     ///
     /// with selected qubits removed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     pub fn complement(&self) -> Result<Self, MemoryError> {
-        let mut selected = Vec::with_capacity(
-            self.source_qubits
-                .get()
-                .saturating_sub(self.selected.len()),
-        );
+        let mut selected =
+            Vec::with_capacity(self.source_qubits.get().saturating_sub(self.selected.len()));
 
         let mut selected_bitmap = vec![false; self.source_qubits.get()];
 
@@ -553,10 +572,7 @@ impl QubitSlice {
     /// The order is preserved.
     #[must_use]
     pub fn indices(&self) -> Vec<usize> {
-        self.selected
-            .iter()
-            .map(|qubit| qubit.index())
-            .collect()
+        self.selected.iter().map(|qubit| qubit.index()).collect()
     }
 
     /// Returns the storage positions occupied by the selected logical qubits
@@ -564,10 +580,11 @@ impl QubitSlice {
     ///
     /// This does not perform a copy or allocation of quantum state. It only
     /// resolves logical identities to storage positions.
-    pub fn storage_positions(
-        &self,
-        layout: &MemoryLayout,
-    ) -> Result<Vec<usize>, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn storage_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         if layout.num_qubits() != self.source_qubits.get() {
             return Err(invalid_slice(format!(
                 "layout contains {} qubits but slice source contains {} qubits",
@@ -592,10 +609,11 @@ impl QubitSlice {
 
     /// Returns the basis-index bit positions corresponding to the selected
     /// qubits under the supplied layout.
-    pub fn bit_positions(
-        &self,
-        layout: &MemoryLayout,
-    ) -> Result<Vec<usize>, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn bit_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         if layout.num_qubits() != self.source_qubits.get() {
             return Err(invalid_slice(format!(
                 "layout contains {} qubits but slice source contains {} qubits",
@@ -623,10 +641,11 @@ impl QubitSlice {
     ///
     /// This is useful when a tensor/state representation needs an explicit
     /// output ordering.
-    pub fn reorder(
-        &self,
-        order: &[QubitId],
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn reorder(&self, order: &[QubitId]) -> Result<Self, MemoryError> {
         if order.len() != self.selected.len() {
             return Err(invalid_slice(format!(
                 "reorder length {} does not match selected-qubit count {}",
@@ -660,18 +679,26 @@ impl QubitSlice {
 
     /// Returns whether this selection contains all source qubits.
     #[must_use]
-    pub fn is_full(&self) -> bool {
+    pub const fn is_full(&self) -> bool {
         self.selected.len() == self.source_qubits.get()
     }
 
     /// Returns whether this selection is a strict subset of the source.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_partial(&self) -> bool {
         !self.is_full() && !self.is_empty()
     }
 
     /// Returns whether this selection is empty.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn selects_none(&self) -> bool {
         self.is_empty()
     }
@@ -703,50 +730,58 @@ pub struct SlicePlan {
 
 impl SlicePlan {
     /// Creates a view plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn view(selection: QubitSlice) -> Result<Self, MemoryError> {
         Self::new(selection, SliceOperation::View, Vec::new())
     }
 
     /// Creates a copy plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn copy(selection: QubitSlice) -> Result<Self, MemoryError> {
         Self::new(selection, SliceOperation::Copy, Vec::new())
     }
 
     /// Creates a partial-trace plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn partial_trace(selection: QubitSlice) -> Result<Self, MemoryError> {
-        Self::new(
-            selection,
-            SliceOperation::PartialTrace,
-            Vec::new(),
-        )
+        Self::new(selection, SliceOperation::PartialTrace, Vec::new())
     }
 
     /// Creates a projection plan.
     ///
     /// Every discarded qubit must have exactly one computational-basis
     /// assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn projection(
         selection: QubitSlice,
         assignments: Vec<BasisAssignment>,
     ) -> Result<Self, MemoryError> {
-        Self::new(
-            selection,
-            SliceOperation::Projection,
-            assignments,
-        )
+        Self::new(selection, SliceOperation::Projection, assignments)
     }
 
     /// Creates a fully validated plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_operation` fails.
     pub fn new(
         selection: QubitSlice,
         operation: SliceOperation,
         projection: Vec<BasisAssignment>,
     ) -> Result<Self, MemoryError> {
-        validate_operation(
-            &selection,
-            operation,
-            &projection,
-        )?;
+        validate_operation(&selection, operation, &projection)?;
 
         Ok(Self {
             selection,
@@ -776,18 +811,30 @@ impl SlicePlan {
     }
 
     /// Returns the discarded subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn discarded(&self) -> Result<QubitSlice, MemoryError> {
         self.selection.complement()
     }
 
     /// Returns the number of retained qubits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn retained_qubits(&self) -> QubitCount {
         QubitCount::new(self.selection.len())
     }
 
     /// Returns the number of discarded qubits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn discarded_qubits(&self) -> QubitCount {
         QubitCount::new(
             self.selection
@@ -799,17 +846,29 @@ impl SlicePlan {
 
     /// Returns whether the operation retains every source qubit.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn retains_all_qubits(&self) -> bool {
         self.selection.is_full()
     }
 
     /// Returns whether the operation discards at least one qubit.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn discards_qubits(&self) -> bool {
         !self.selection.is_full()
     }
 
     /// Returns the source-to-storage positions for retained qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn retained_storage_positions(
         &self,
         layout: &MemoryLayout,
@@ -818,14 +877,19 @@ impl SlicePlan {
     }
 
     /// Returns the source-to-basis-bit positions for retained qubits.
-    pub fn retained_bit_positions(
-        &self,
-        layout: &MemoryLayout,
-    ) -> Result<Vec<usize>, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn retained_bit_positions(&self, layout: &MemoryLayout) -> Result<Vec<usize>, MemoryError> {
         self.selection.bit_positions(layout)
     }
 
     /// Returns the source-to-storage positions for discarded qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `discarded` fails.
     pub fn discarded_storage_positions(
         &self,
         layout: &MemoryLayout,
@@ -834,6 +898,10 @@ impl SlicePlan {
     }
 
     /// Returns the source-to-basis-bit positions for discarded qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `discarded` fails.
     pub fn discarded_bit_positions(
         &self,
         layout: &MemoryLayout,
@@ -848,15 +916,12 @@ impl SlicePlan {
         self.projection
             .iter()
             .find(|assignment| assignment.qubit() == qubit)
-            .map(BasisAssignment::value)
+            .map(|assignment| assignment.value())
     }
 
     /// Returns the assignment for a discarded qubit as a typed object.
     #[must_use]
-    pub fn projection_assignment(
-        &self,
-        qubit: QubitId,
-    ) -> Option<BasisAssignment> {
+    pub fn projection_assignment(&self, qubit: QubitId) -> Option<BasisAssignment> {
         self.projection
             .iter()
             .find(|assignment| assignment.qubit() == qubit)
@@ -873,10 +938,11 @@ impl SlicePlan {
     ///
     /// This checks that the layout describes the same logical source
     /// namespace. It does not inspect or modify quantum state.
-    pub fn validate_layout(
-        &self,
-        layout: &MemoryLayout,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `retained_storage_positions` or `discarded_storage_positions` fails.
+    pub fn validate_layout(&self, layout: &MemoryLayout) -> Result<(), MemoryError> {
         if layout.num_qubits() != self.selection.source_qubits().get() {
             return Err(invalid_slice(format!(
                 "slice source has {} qubits but layout has {}",
@@ -898,10 +964,7 @@ impl SlicePlan {
 // =============================================================================
 
 /// Validates a raw ordered selection.
-fn validate_selection(
-    source_qubits: QubitCount,
-    selected: &[QubitId],
-) -> Result<(), MemoryError> {
+fn validate_selection(source_qubits: QubitCount, selected: &[QubitId]) -> Result<(), MemoryError> {
     let source_count = source_qubits.get();
 
     for &qubit in selected {
@@ -1034,20 +1097,14 @@ fn invalid_slice(reason: impl Into<String>) -> MemoryError {
 mod tests {
     use super::*;
 
-    use crate::quantum::memory::layout::{
-        BitOrder,
-        MemoryLayout,
-        QubitOrder,
-        StorageLayout,
-    };
+    use crate::quantum::memory::layout::{BitOrder, MemoryLayout, QubitOrder, StorageLayout};
 
     fn q(index: usize) -> QubitId {
         QubitId::new(index)
     }
 
     fn layout(num_qubits: usize) -> MemoryLayout {
-        let order = QubitOrder::identity(num_qubits)
-            .expect("identity order must be valid");
+        let order = QubitOrder::identity(num_qubits).expect("identity order must be valid");
 
         MemoryLayout::try_new(
             num_qubits,
@@ -1060,8 +1117,7 @@ mod tests {
 
     #[test]
     fn empty_selection_is_valid() {
-        let slice =
-            QubitSlice::empty(QubitCount::new(4));
+        let slice = QubitSlice::empty(QubitCount::new(4));
 
         assert!(slice.is_empty());
         assert_eq!(slice.source_qubits().get(), 4);
@@ -1070,30 +1126,19 @@ mod tests {
 
     #[test]
     fn all_selection_is_canonical() {
-        let slice =
-            QubitSlice::all(QubitCount::new(4))
-                .expect("all selection must succeed");
+        let slice = QubitSlice::all(QubitCount::new(4)).expect("all selection must succeed");
 
         assert!(slice.is_full());
         assert!(slice.is_identity());
-        assert_eq!(
-            slice.as_slice(),
-            &[q(0), q(1), q(2), q(3)]
-        );
+        assert_eq!(slice.as_slice(), &[q(0), q(1), q(2), q(3)]);
     }
 
     #[test]
     fn ordered_selection_is_preserved() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(3), q(1)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(3), q(1)])
+            .expect("selection must be valid");
 
-        assert_eq!(
-            slice.as_slice(),
-            &[q(3), q(1)]
-        );
+        assert_eq!(slice.as_slice(), &[q(3), q(1)]);
 
         assert_eq!(slice.position_of(q(3)), Some(0));
         assert_eq!(slice.position_of(q(1)), Some(1));
@@ -1101,96 +1146,53 @@ mod tests {
 
     #[test]
     fn duplicate_selection_is_rejected() {
-        let result = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(1), q(1)],
-        );
+        let result = QubitSlice::from_ids(QubitCount::new(4), &[q(1), q(1)]);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn out_of_range_selection_is_rejected() {
-        let result = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(4)],
-        );
+        let result = QubitSlice::from_ids(QubitCount::new(4), &[q(4)]);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn range_selection_is_correct() {
-        let slice = QubitSlice::range(
-            QubitCount::new(5),
-            1..4,
-        )
-        .expect("range must be valid");
+        let slice = QubitSlice::range(QubitCount::new(5), 1..4).expect("range must be valid");
 
-        assert_eq!(
-            slice.as_slice(),
-            &[q(1), q(2), q(3)]
-        );
+        assert_eq!(slice.as_slice(), &[q(1), q(2), q(3)]);
     }
 
     #[test]
     fn invalid_range_is_rejected() {
-        let result = QubitSlice::range(
-            QubitCount::new(5),
-            4..7,
-        );
+        let result = QubitSlice::range(QubitCount::new(5), 4..7);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn complement_is_canonical() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(5),
-            &[q(4), q(1)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(5), &[q(4), q(1)])
+            .expect("selection must be valid");
 
-        let complement =
-            slice.complement()
-                .expect("complement must succeed");
+        let complement = slice.complement().expect("complement must succeed");
 
-        assert_eq!(
-            complement.as_slice(),
-            &[q(0), q(2), q(3)]
-        );
+        assert_eq!(complement.as_slice(), &[q(0), q(2), q(3)]);
     }
 
     #[test]
     fn storage_positions_follow_layout() {
-        let order = QubitOrder::try_from_logical_order(
-            4,
-            vec![q(2), q(0), q(3), q(1)],
-        )
-        .expect("order must be valid");
+        let order = QubitOrder::try_from_logical_order(4, vec![q(2), q(0), q(3), q(1)])
+            .expect("order must be valid");
 
-        let layout = MemoryLayout::try_new(
-            4,
-            BitOrder::LittleEndian,
-            StorageLayout::Permuted,
-            order,
-        )
-        .expect("layout must be valid");
+        let layout =
+            MemoryLayout::try_new(4, BitOrder::LittleEndian, StorageLayout::Permuted, order)
+                .expect("layout must be valid");
 
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(3), q(1)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(3), q(1)])
+            .expect("selection must be valid");
 
         let positions = slice
             .storage_positions(&layout)
@@ -1208,11 +1210,8 @@ mod tests {
     fn bit_positions_follow_layout() {
         let layout = layout(4);
 
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(2), q(3)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(2), q(3)])
+            .expect("selection must be valid");
 
         let bits = slice
             .bit_positions(&layout)
@@ -1223,54 +1222,34 @@ mod tests {
 
     #[test]
     fn reorder_preserves_membership_and_changes_order() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(3), q(1), q(0)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(3), q(1), q(0)])
+            .expect("selection must be valid");
 
         let reordered = slice
             .reorder(&[q(0), q(3), q(1)])
             .expect("reorder must be valid");
 
-        assert_eq!(
-            reordered.as_slice(),
-            &[q(0), q(3), q(1)]
-        );
+        assert_eq!(reordered.as_slice(), &[q(0), q(3), q(1)]);
     }
 
     #[test]
     fn reorder_rejects_missing_qubit() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(1)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(1)])
+            .expect("selection must be valid");
 
         let result = slice.reorder(&[q(0), q(2)]);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn view_plan_has_no_projection_assignments() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(2)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(2)])
+            .expect("selection must be valid");
 
-        let plan =
-            SlicePlan::view(slice)
-                .expect("view plan must be valid");
+        let plan = SlicePlan::view(slice).expect("view plan must be valid");
 
-        assert_eq!(
-            plan.operation(),
-            SliceOperation::View
-        );
+        assert_eq!(plan.operation(), SliceOperation::View);
         assert!(plan.projection_assignments().is_empty());
         assert_eq!(plan.retained_qubits().get(), 2);
         assert_eq!(plan.discarded_qubits().get(), 2);
@@ -1278,62 +1257,34 @@ mod tests {
 
     #[test]
     fn copy_plan_is_not_partial_trace() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(2)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(2)])
+            .expect("selection must be valid");
 
-        let copy =
-            SlicePlan::copy(slice.clone())
-                .expect("copy plan must be valid");
+        let copy = SlicePlan::copy(slice.clone()).expect("copy plan must be valid");
 
-        let trace =
-            SlicePlan::partial_trace(slice)
-                .expect("trace plan must be valid");
+        let trace = SlicePlan::partial_trace(slice).expect("trace plan must be valid");
 
-        assert_eq!(
-            copy.operation(),
-            SliceOperation::Copy
-        );
+        assert_eq!(copy.operation(), SliceOperation::Copy);
 
-        assert_eq!(
-            trace.operation(),
-            SliceOperation::PartialTrace
-        );
+        assert_eq!(trace.operation(), SliceOperation::PartialTrace);
 
-        assert_ne!(
-            copy.operation(),
-            trace.operation()
-        );
+        assert_ne!(copy.operation(), trace.operation());
     }
 
     #[test]
     fn projection_requires_all_discarded_qubits() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(3),
-            &[q(0)],
-        )
-        .expect("selection must be valid");
+        let slice =
+            QubitSlice::from_ids(QubitCount::new(3), &[q(0)]).expect("selection must be valid");
 
-        let result = SlicePlan::projection(
-            slice,
-            vec![BasisAssignment::zero(q(1))],
-        );
+        let result = SlicePlan::projection(slice, vec![BasisAssignment::zero(q(1))]);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn projection_requires_discarded_qubits_only() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(3),
-            &[q(0)],
-        )
-        .expect("selection must be valid");
+        let slice =
+            QubitSlice::from_ids(QubitCount::new(3), &[q(0)]).expect("selection must be valid");
 
         let result = SlicePlan::projection(
             slice,
@@ -1344,140 +1295,86 @@ mod tests {
             ],
         );
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn projection_accepts_complete_assignment() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(3),
-            &[q(0)],
-        )
-        .expect("selection must be valid");
+        let slice =
+            QubitSlice::from_ids(QubitCount::new(3), &[q(0)]).expect("selection must be valid");
 
         let plan = SlicePlan::projection(
             slice,
-            vec![
-                BasisAssignment::one(q(1)),
-                BasisAssignment::zero(q(2)),
-            ],
+            vec![BasisAssignment::one(q(1)), BasisAssignment::zero(q(2))],
         )
         .expect("complete projection must be valid");
 
-        assert_eq!(
-            plan.projection_value(q(1)),
-            Some(true)
-        );
+        assert_eq!(plan.projection_value(q(1)), Some(true));
 
-        assert_eq!(
-            plan.projection_value(q(2)),
-            Some(false)
-        );
+        assert_eq!(plan.projection_value(q(2)), Some(false));
 
-        assert_eq!(
-            plan.projection_value(q(0)),
-            None
-        );
+        assert_eq!(plan.projection_value(q(0)), None);
     }
 
     #[test]
     fn projection_assignments_are_deterministic() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(3)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(3)])
+            .expect("selection must be valid");
 
         let plan = SlicePlan::projection(
             slice,
-            vec![
-                BasisAssignment::one(q(1)),
-                BasisAssignment::zero(q(2)),
-            ],
+            vec![BasisAssignment::one(q(1)), BasisAssignment::zero(q(2))],
         )
         .expect("projection must be valid");
 
         assert_eq!(
             plan.projection_assignments(),
-            &[
-                BasisAssignment::one(q(1)),
-                BasisAssignment::zero(q(2))
-            ]
+            &[BasisAssignment::one(q(1)), BasisAssignment::zero(q(2))]
         );
     }
 
     #[test]
     fn partial_trace_has_no_projection_assignments() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(1), q(3)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(1), q(3)])
+            .expect("selection must be valid");
 
-        let plan =
-            SlicePlan::partial_trace(slice)
-                .expect("partial trace must be valid");
+        let plan = SlicePlan::partial_trace(slice).expect("partial trace must be valid");
 
-        assert_eq!(
-            plan.operation(),
-            SliceOperation::PartialTrace
-        );
+        assert_eq!(plan.operation(), SliceOperation::PartialTrace);
 
         assert!(plan.projection_assignments().is_empty());
     }
 
     #[test]
     fn layout_validation_rejects_wrong_source_size() {
-        let slice = QubitSlice::from_ids(
-            QubitCount::new(4),
-            &[q(0), q(2)],
-        )
-        .expect("selection must be valid");
+        let slice = QubitSlice::from_ids(QubitCount::new(4), &[q(0), q(2)])
+            .expect("selection must be valid");
 
-        let plan =
-            SlicePlan::view(slice)
-                .expect("plan must be valid");
+        let plan = SlicePlan::view(slice).expect("plan must be valid");
 
         let wrong_layout = layout(3);
 
-        let result =
-            plan.validate_layout(&wrong_layout);
+        let result = plan.validate_layout(&wrong_layout);
 
-        assert!(matches!(
-            result,
-            Err(MemoryError::InvalidSlice { .. })
-        ));
+        assert!(matches!(result, Err(MemoryError::InvalidSlice { .. })));
     }
 
     #[test]
     fn full_selection_has_empty_complement() {
-        let slice =
-            QubitSlice::all(QubitCount::new(4))
-                .expect("all selection must succeed");
+        let slice = QubitSlice::all(QubitCount::new(4)).expect("all selection must succeed");
 
-        let complement =
-            slice.complement()
-                .expect("complement must succeed");
+        let complement = slice.complement().expect("complement must succeed");
 
         assert!(complement.is_empty());
     }
 
     #[test]
     fn empty_selection_has_full_complement() {
-        let slice =
-            QubitSlice::empty(QubitCount::new(4));
+        let slice = QubitSlice::empty(QubitCount::new(4));
 
-        let complement =
-            slice.complement()
-                .expect("complement must succeed");
+        let complement = slice.complement().expect("complement must succeed");
 
-        assert_eq!(
-            complement.as_slice(),
-            &[q(0), q(1), q(2), q(3)]
-        );
+        assert_eq!(complement.as_slice(), &[q(0), q(1), q(2), q(3)]);
     }
 
     #[test]
@@ -1492,16 +1389,10 @@ mod tests {
 
         assert!(SliceOperation::Projection.is_reduction());
         assert!(SliceOperation::Projection.requires_owned_output());
-        assert!(
-            SliceOperation::Projection
-                .requires_projection_assignments()
-        );
+        assert!(SliceOperation::Projection.requires_projection_assignments());
 
         assert!(SliceOperation::PartialTrace.is_reduction());
         assert!(SliceOperation::PartialTrace.requires_owned_output());
-        assert!(
-            !SliceOperation::PartialTrace
-                .requires_projection_assignments()
-        );
+        assert!(!SliceOperation::PartialTrace.requires_projection_assignments());
     }
 }

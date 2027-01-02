@@ -157,7 +157,7 @@
 //!
 //! Existing characterization modules already follow this boundary. The
 //! observation layer explicitly states that it must not define `QubitId` or
-//! `PhysicalQubitId`, and instead uses the canonical definitions. 
+//! `PhysicalQubitId`, and instead uses the canonical definitions.
 //!
 //! Therefore this module deliberately does not define or re-export any
 //! alternative qubit identity.
@@ -556,12 +556,12 @@
 // access protocol-specific contracts without forcing this composition root to
 // duplicate their APIs.
 
+pub mod estimator;
 pub mod experiment;
 pub mod observation;
 pub mod process_characterization;
 pub mod protocol;
 pub mod randomized_benchmarking;
-pub mod estimator;
 pub mod tomography;
 pub mod uncertainty;
 
@@ -588,46 +588,15 @@ pub mod uncertainty;
 
 pub use experiment::CharacterizationExperiment;
 pub use observation::{
-    DiscreteOutcome,
-    ObservedResource,
-    ObservationScope,
-    ObservationTiming,
-    OutcomeCount,
+    DiscreteOutcome, ObservationScope, ObservationTiming, ObservedResource, OutcomeCount,
     OutcomeHistogram,
 };
 
-pub use process_characterization::{
-    CharacterizationMethod,
-    CharacterizationProcess,
-    ProcessCharacterization,
-    ProcessCharacterizationError,
-};
+pub use process_characterization::ProcessCharacterizationError;
 
 pub use protocol::{
-    CharacterizationObjective,
-    CharacterizationRequirements,
-    CharacterizationScope,
-    ProtocolDescriptor,
-    ProtocolError,
-    ProtocolId,
-    ProtocolVersion,
-};
-
-pub use randomized_benchmarking::{
-    // Keep protocol-specific APIs in their owning module unless they are
-    // explicitly designated stable by randomized_benchmarking.rs.
-};
-
-pub use estimator::{
-    // Estimator-specific implementations remain module-qualified.
-};
-
-pub use tomography::{
-    // Tomography-specific implementations remain module-qualified.
-};
-
-pub use uncertainty::{
-    // Uncertainty-specific implementations remain module-qualified.
+    CharacterizationObjective, CharacterizationRequirements, CharacterizationScope,
+    ProtocolDescriptor, ProtocolError, ProtocolId, ProtocolVersion,
 };
 
 // -----------------------------------------------------------------------------

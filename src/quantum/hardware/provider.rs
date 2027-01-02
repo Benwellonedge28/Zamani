@@ -286,19 +286,14 @@ use std::str::FromStr;
 
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use super::identity::{
-    IdentityError,
-    IdentityNamespace,
-    QualifiedIdentity,
-};
+use super::identity::{IdentityError, QualifiedIdentity};
 
 // =============================================================================
 // Schema
 // =============================================================================
 
 /// Stable schema identifier.
-pub const PROVIDER_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.provider";
+pub const PROVIDER_SCHEMA_ID: &str = "zamani.quantum.hardware.provider";
 
 /// Semantic schema version.
 ///
@@ -400,6 +395,7 @@ pub enum ProviderKind {
 
 impl ProviderKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Cloud => "cloud",
@@ -414,6 +410,7 @@ impl ProviderKind {
 
     /// Returns true when the provider normally requires remote service
     /// communication.
+    #[must_use]
     pub const fn is_remote(self) -> bool {
         matches!(
             self,
@@ -422,6 +419,7 @@ impl ProviderKind {
     }
 
     /// Returns true when the provider can be hosted locally.
+    #[must_use]
     pub const fn is_local(self) -> bool {
         matches!(self, Self::Local | Self::SelfHosted)
     }
@@ -468,6 +466,7 @@ pub enum ProviderStatus {
 
 impl ProviderStatus {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -484,14 +483,13 @@ impl ProviderStatus {
     ///
     /// This is only a status indication. Authentication, authorization and
     /// backend compatibility must still be checked independently.
+    #[must_use]
     pub const fn is_reachable(self) -> bool {
-        matches!(
-            self,
-            Self::Available | Self::Degraded
-        )
+        matches!(self, Self::Available | Self::Degraded)
     }
 
     /// Returns whether the provider is permanently retired.
+    #[must_use]
     pub const fn is_retired(self) -> bool {
         matches!(self, Self::Retired)
     }
@@ -537,74 +535,86 @@ pub struct TechnologyId(String);
 
 impl TechnologyId {
     /// Creates a validated technology identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
-        validate_identifier(
-            "technology",
-            &value,
-            128,
-        )?;
+        validate_identifier("technology", &value, 128)?;
 
         Ok(Self(value))
     }
 
     /// Superconducting quantum technology.
+    #[must_use]
     pub fn superconducting() -> Self {
         Self("superconducting".to_owned())
     }
 
     /// Trapped-ion quantum technology.
+    #[must_use]
     pub fn trapped_ion() -> Self {
         Self("trapped_ion".to_owned())
     }
 
     /// Neutral-atom quantum technology.
+    #[must_use]
     pub fn neutral_atom() -> Self {
         Self("neutral_atom".to_owned())
     }
 
     /// Photonic quantum technology.
+    #[must_use]
     pub fn photonic() -> Self {
         Self("photonic".to_owned())
     }
 
     /// Spin/semiconductor quantum technology.
+    #[must_use]
     pub fn spin() -> Self {
         Self("spin".to_owned())
     }
 
     /// Topological quantum technology.
+    #[must_use]
     pub fn topological() -> Self {
         Self("topological".to_owned())
     }
 
     /// Quantum annealing technology.
+    #[must_use]
     pub fn annealing() -> Self {
         Self("annealing".to_owned())
     }
 
     /// Analog quantum computing technology.
+    #[must_use]
     pub fn analog() -> Self {
         Self("analog".to_owned())
     }
 
     /// Distributed quantum computing technology.
+    #[must_use]
     pub fn distributed() -> Self {
         Self("distributed".to_owned())
     }
 
     /// Bosonic quantum computing technology.
+    #[must_use]
     pub fn bosonic() -> Self {
         Self("bosonic".to_owned())
     }
 
     /// Continuous-variable technology.
+    #[must_use]
     pub fn continuous_variable() -> Self {
         Self("continuous_variable".to_owned())
     }
 
     /// Return the canonical identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -670,64 +680,74 @@ pub struct ExecutionModelId(String);
 
 impl ExecutionModelId {
     /// Creates a validated execution-model identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
-        validate_identifier(
-            "execution model",
-            &value,
-            128,
-        )?;
+        validate_identifier("execution model", &value, 128)?;
 
         Ok(Self(value))
     }
 
     /// Gate-model execution.
+    #[must_use]
     pub fn gate_model() -> Self {
         Self("gate_model".to_owned())
     }
 
     /// Dynamic-circuit execution.
+    #[must_use]
     pub fn dynamic_circuit() -> Self {
         Self("dynamic_circuit".to_owned())
     }
 
     /// Pulse-level execution.
+    #[must_use]
     pub fn pulse() -> Self {
         Self("pulse".to_owned())
     }
 
     /// Analog execution.
+    #[must_use]
     pub fn analog() -> Self {
         Self("analog".to_owned())
     }
 
     /// Annealing execution.
+    #[must_use]
     pub fn annealing() -> Self {
         Self("annealing".to_owned())
     }
 
     /// Sampling-oriented execution.
+    #[must_use]
     pub fn sampling() -> Self {
         Self("sampling".to_owned())
     }
 
     /// Logical/fault-tolerant execution.
+    #[must_use]
     pub fn logical() -> Self {
         Self("logical".to_owned())
     }
 
     /// Distributed execution.
+    #[must_use]
     pub fn distributed() -> Self {
         Self("distributed".to_owned())
     }
 
     /// Hybrid classical/quantum execution.
+    #[must_use]
     pub fn hybrid() -> Self {
         Self("hybrid".to_owned())
     }
 
     /// Returns the canonical identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -777,39 +797,44 @@ pub struct FormatId(String);
 
 impl FormatId {
     /// Creates a validated format identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
-        validate_identifier(
-            "format",
-            &value,
-            128,
-        )?;
+        validate_identifier("format", &value, 128)?;
 
         Ok(Self(value))
     }
 
     /// Zamani canonical Quantum IR.
+    #[must_use]
     pub fn zamani_ir() -> Self {
         Self("zamani-ir".to_owned())
     }
 
-    /// OpenQASM 3.
+    /// `OpenQASM` 3.
+    #[must_use]
     pub fn openqasm_3() -> Self {
         Self("openqasm-3".to_owned())
     }
 
     /// QIR.
+    #[must_use]
     pub fn qir() -> Self {
         Self("qir".to_owned())
     }
 
     /// Provider-native representation.
+    #[must_use]
     pub fn provider_native() -> Self {
         Self("provider-native".to_owned())
     }
 
     /// Returns the canonical identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -859,6 +884,10 @@ pub struct ProviderApiVersion(String);
 
 impl ProviderApiVersion {
     /// Creates a validated API-version identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_version` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
@@ -868,6 +897,7 @@ impl ProviderApiVersion {
     }
 
     /// Returns the canonical API-version string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -930,6 +960,10 @@ pub struct EndpointReference(String);
 
 impl EndpointReference {
     /// Creates a validated endpoint reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_endpoint` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, ProviderError> {
         let value = value.into();
 
@@ -939,6 +973,7 @@ impl EndpointReference {
     }
 
     /// Returns the endpoint reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -989,6 +1024,10 @@ impl<'de> Deserialize<'de> for EndpointReference {
 /// This structure describes capabilities that apply to the provider/service
 /// boundary or that are useful during provider discovery.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ProviderCapabilities {
     /// Provider exposes quantum hardware.
     pub physical_quantum_hardware: bool,
@@ -1084,20 +1123,20 @@ impl Default for ProviderCapabilities {
 
 impl ProviderCapabilities {
     /// Creates a conservative provider capability profile.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds a stable provider feature.
-    pub fn with_feature(
-        mut self,
-        feature: impl Into<String>,
-    ) -> Result<Self, ProviderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit; or when `normalize_identifier` fails.
+    pub fn with_feature(mut self, feature: impl Into<String>) -> Result<Self, ProviderError> {
         let feature = normalize_identifier(&feature.into())?;
 
-        if self.features.len() >= MAX_PROVIDER_FEATURES
-            && !self.features.contains(&feature)
-        {
+        if self.features.len() >= MAX_PROVIDER_FEATURES && !self.features.contains(&feature) {
             return Err(ProviderError::CollectionLimitExceeded {
                 field: "features",
                 maximum: MAX_PROVIDER_FEATURES,
@@ -1110,14 +1149,17 @@ impl ProviderCapabilities {
     }
 
     /// Adds an experimental provider feature.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit; or when `normalize_identifier` fails.
     pub fn with_experimental_feature(
         mut self,
         feature: impl Into<String>,
     ) -> Result<Self, ProviderError> {
         let feature = normalize_identifier(&feature.into())?;
 
-        if self.experimental_features.len()
-            >= MAX_PROVIDER_FEATURES
+        if self.experimental_features.len() >= MAX_PROVIDER_FEATURES
             && !self.experimental_features.contains(&feature)
         {
             return Err(ProviderError::CollectionLimitExceeded {
@@ -1132,15 +1174,14 @@ impl ProviderCapabilities {
     }
 
     /// Returns whether a stable feature is advertised.
+    #[must_use]
     pub fn supports_feature(&self, feature: &str) -> bool {
         self.features.contains(feature)
     }
 
     /// Returns whether an experimental feature is advertised.
-    pub fn supports_experimental_feature(
-        &self,
-        feature: &str,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_experimental_feature(&self, feature: &str) -> bool {
         self.experimental_features.contains(feature)
     }
 }
@@ -1178,14 +1219,14 @@ pub struct ProviderMetadata {
 
 impl ProviderMetadata {
     /// Creates validated provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_text` fails.
     pub fn new(name: impl Into<String>) -> Result<Self, ProviderError> {
         let name = name.into();
 
-        validate_text(
-            "provider name",
-            &name,
-            MAX_PROVIDER_NAME_LENGTH,
-        )?;
+        validate_text("provider name", &name, MAX_PROVIDER_NAME_LENGTH)?;
 
         Ok(Self {
             name,
@@ -1199,6 +1240,10 @@ impl ProviderMetadata {
     }
 
     /// Sets the human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_text` fails.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -1217,10 +1262,11 @@ impl ProviderMetadata {
     }
 
     /// Sets a public provider reference.
-    pub fn with_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> Result<Self, ProviderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] when `validate_reference` fails.
+    pub fn with_reference(mut self, reference: impl Into<String>) -> Result<Self, ProviderError> {
         let reference = reference.into();
 
         validate_reference(&reference)?;
@@ -1231,6 +1277,10 @@ impl ProviderMetadata {
     }
 
     /// Sets the adapter version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: field exceeds its maximum permitted length; or when `validate_version` fails.
     pub fn with_adapter_version(
         mut self,
         version: impl Into<String>,
@@ -1239,9 +1289,7 @@ impl ProviderMetadata {
 
         validate_version(&version)?;
 
-        if version.chars().count()
-            > MAX_PROVIDER_ADAPTER_VERSION_LENGTH
-        {
+        if version.chars().count() > MAX_PROVIDER_ADAPTER_VERSION_LENGTH {
             return Err(ProviderError::TooLong {
                 field: "adapter version",
                 maximum: MAX_PROVIDER_ADAPTER_VERSION_LENGTH,
@@ -1254,10 +1302,11 @@ impl ProviderMetadata {
     }
 
     /// Adds a provider API version.
-    pub fn with_api_version(
-        mut self,
-        version: ProviderApiVersion,
-    ) -> Result<Self, ProviderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit.
+    pub fn with_api_version(mut self, version: ProviderApiVersion) -> Result<Self, ProviderError> {
         if self.api_versions.len() >= MAX_PROVIDER_API_VERSIONS
             && !self.api_versions.contains(&version)
         {
@@ -1273,13 +1322,12 @@ impl ProviderMetadata {
     }
 
     /// Adds a provider endpoint reference.
-    pub fn with_endpoint(
-        mut self,
-        endpoint: EndpointReference,
-    ) -> Result<Self, ProviderError> {
-        if self.endpoints.len() >= MAX_PROVIDER_ENDPOINTS
-            && !self.endpoints.contains(&endpoint)
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit.
+    pub fn with_endpoint(mut self, endpoint: EndpointReference) -> Result<Self, ProviderError> {
+        if self.endpoints.len() >= MAX_PROVIDER_ENDPOINTS && !self.endpoints.contains(&endpoint) {
             return Err(ProviderError::CollectionLimitExceeded {
                 field: "endpoints",
                 maximum: MAX_PROVIDER_ENDPOINTS,
@@ -1292,6 +1340,10 @@ impl ProviderMetadata {
     }
 
     /// Adds safe provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit; or when `validate_identifier` or `validate_metadata_value` fails.
     pub fn with_property(
         mut self,
         key: impl Into<String>,
@@ -1300,11 +1352,7 @@ impl ProviderMetadata {
         let key = key.into();
         let value = value.into();
 
-        validate_identifier(
-            "metadata key",
-            &key,
-            MAX_PROVIDER_METADATA_KEY_LENGTH,
-        )?;
+        validate_identifier("metadata key", &key, MAX_PROVIDER_METADATA_KEY_LENGTH)?;
 
         validate_metadata_value(&value)?;
 
@@ -1323,12 +1371,12 @@ impl ProviderMetadata {
     }
 
     /// Validates the entire metadata object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit; or when `validate_text`, `validate_reference`, `validate_version` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ProviderError> {
-        validate_text(
-            "provider name",
-            &self.name,
-            MAX_PROVIDER_NAME_LENGTH,
-        )?;
+        validate_text("provider name", &self.name, MAX_PROVIDER_NAME_LENGTH)?;
 
         if let Some(description) = &self.description {
             validate_text(
@@ -1368,11 +1416,7 @@ impl ProviderMetadata {
         }
 
         for (key, value) in &self.properties {
-            validate_identifier(
-                "metadata key",
-                key,
-                MAX_PROVIDER_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("metadata key", key, MAX_PROVIDER_METADATA_KEY_LENGTH)?;
 
             validate_metadata_value(value)?;
         }
@@ -1424,6 +1468,10 @@ impl ProviderDescriptor {
     /// Creates a provider descriptor.
     ///
     /// The provider identity must use the canonical `provider` namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: provider identity uses a namespace other than `provider`; or when `validate` fails.
     pub fn new(
         id: ProviderId,
         kind: ProviderKind,
@@ -1457,28 +1505,33 @@ impl ProviderDescriptor {
     /// provider://ibm
     /// provider://ionq
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: canonical identity construction failed; or when `from_str` fails.
     pub fn from_str_id(
         value: &str,
         kind: ProviderKind,
         metadata: ProviderMetadata,
     ) -> Result<Self, ProviderError> {
-        let id = QualifiedIdentity::from_str(value)
-            .map_err(ProviderError::Identity)?;
+        let id = QualifiedIdentity::from_str(value).map_err(ProviderError::Identity)?;
 
         Self::new(id, kind, metadata)
     }
 
     /// Sets the provider status.
-    pub fn with_status(mut self, status: ProviderStatus) -> Self {
+    #[must_use]
+    pub const fn with_status(mut self, status: ProviderStatus) -> Self {
         self.status = status;
         self
     }
 
     /// Adds a physical technology.
-    pub fn with_technology(
-        mut self,
-        technology: TechnologyId,
-    ) -> Result<Self, ProviderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit.
+    pub fn with_technology(mut self, technology: TechnologyId) -> Result<Self, ProviderError> {
         if self.technologies.len() >= MAX_PROVIDER_TECHNOLOGIES
             && !self.technologies.contains(&technology)
         {
@@ -1494,12 +1547,12 @@ impl ProviderDescriptor {
     }
 
     /// Adds an execution model.
-    pub fn with_execution_model(
-        mut self,
-        model: ExecutionModelId,
-    ) -> Result<Self, ProviderError> {
-        if self.execution_models.len()
-            >= MAX_PROVIDER_EXECUTION_MODELS
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit.
+    pub fn with_execution_model(mut self, model: ExecutionModelId) -> Result<Self, ProviderError> {
+        if self.execution_models.len() >= MAX_PROVIDER_EXECUTION_MODELS
             && !self.execution_models.contains(&model)
         {
             return Err(ProviderError::CollectionLimitExceeded {
@@ -1514,10 +1567,11 @@ impl ProviderDescriptor {
     }
 
     /// Adds an interoperability format.
-    pub fn with_format(
-        mut self,
-        format: FormatId,
-    ) -> Result<Self, ProviderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: collection exceeds its safety limit.
+    pub fn with_format(mut self, format: FormatId) -> Result<Self, ProviderError> {
         if self.supported_formats.len() >= MAX_PROVIDER_FORMATS
             && !self.supported_formats.contains(&format)
         {
@@ -1533,68 +1587,67 @@ impl ProviderDescriptor {
     }
 
     /// Replaces the provider capability declaration.
-    pub fn with_capabilities(
-        mut self,
-        capabilities: ProviderCapabilities,
-    ) -> Self {
+    #[must_use]
+    pub fn with_capabilities(mut self, capabilities: ProviderCapabilities) -> Self {
         self.capabilities = capabilities;
         self
     }
 
     /// Returns the provider identifier.
-    pub fn id(&self) -> &ProviderId {
+    #[must_use]
+    pub const fn id(&self) -> &ProviderId {
         &self.id
     }
 
     /// Returns the provider's human-readable name.
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.metadata.name
     }
 
     /// Returns whether a technology is advertised.
-    pub fn supports_technology(
-        &self,
-        technology: &TechnologyId,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_technology(&self, technology: &TechnologyId) -> bool {
         self.technologies.contains(technology)
     }
 
     /// Returns whether an execution model is advertised.
-    pub fn supports_execution_model(
-        &self,
-        model: &ExecutionModelId,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_execution_model(&self, model: &ExecutionModelId) -> bool {
         self.execution_models.contains(model)
     }
 
     /// Returns whether an interoperability format is advertised.
+    #[must_use]
     pub fn supports_format(&self, format: &FormatId) -> bool {
         self.supported_formats.contains(format)
     }
 
     /// Returns whether a provider feature is advertised.
+    #[must_use]
     pub fn supports_feature(&self, feature: &str) -> bool {
         self.capabilities.supports_feature(feature)
     }
 
     /// Returns whether an experimental feature is advertised.
-    pub fn supports_experimental_feature(
-        &self,
-        feature: &str,
-    ) -> bool {
-        self.capabilities
-            .supports_experimental_feature(feature)
+    #[must_use]
+    pub fn supports_experimental_feature(&self, feature: &str) -> bool {
+        self.capabilities.supports_experimental_feature(feature)
     }
 
     /// Returns whether the provider is currently usable at provider level.
     ///
     /// This does NOT guarantee that any particular backend is usable.
+    #[must_use]
     pub fn is_usable(&self) -> bool {
-        self.status.is_reachable()
-            && self.status != ProviderStatus::Retired
+        self.status.is_reachable() && self.status != ProviderStatus::Retired
     }
 
     /// Performs complete descriptor validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProviderError`] in these cases: provider identity uses a namespace other than `provider`; collection exceeds its safety limit; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ProviderError> {
         if self.id.namespace().as_str() != "provider" {
             return Err(ProviderError::InvalidProviderNamespace {
@@ -1611,9 +1664,7 @@ impl ProviderDescriptor {
             });
         }
 
-        if self.execution_models.len()
-            > MAX_PROVIDER_EXECUTION_MODELS
-        {
+        if self.execution_models.len() > MAX_PROVIDER_EXECUTION_MODELS {
             return Err(ProviderError::CollectionLimitExceeded {
                 field: "execution_models",
                 maximum: MAX_PROVIDER_EXECUTION_MODELS,
@@ -1627,18 +1678,14 @@ impl ProviderDescriptor {
             });
         }
 
-        if self.capabilities.features.len()
-            > MAX_PROVIDER_FEATURES
-        {
+        if self.capabilities.features.len() > MAX_PROVIDER_FEATURES {
             return Err(ProviderError::CollectionLimitExceeded {
                 field: "features",
                 maximum: MAX_PROVIDER_FEATURES,
             });
         }
 
-        if self.capabilities.experimental_features.len()
-            > MAX_PROVIDER_FEATURES
-        {
+        if self.capabilities.experimental_features.len() > MAX_PROVIDER_FEATURES {
             return Err(ProviderError::CollectionLimitExceeded {
                 field: "experimental_features",
                 maximum: MAX_PROVIDER_FEATURES,
@@ -1654,6 +1701,11 @@ impl ProviderDescriptor {
     /// It is suitable as input to an external cryptographic hash function.
     ///
     /// This method does NOT claim to be a cryptographic fingerprint by itself.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn canonical_representation(&self) -> String {
         let mut output = String::new();
 
@@ -1727,139 +1779,101 @@ impl ProviderDescriptor {
 
         output.push('|');
 
-        output.push_str(
-            if self.capabilities.physical_quantum_hardware {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.simulators {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.emulators {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.asynchronous_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.synchronous_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.job_cancellation {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.queue_information {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.calibration_data {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.topology_information {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.batch_submission {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.result_streaming {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.dynamic_circuits {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.pulse_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.analog_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.annealing {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.logical_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.distributed_execution {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.cost_information {
-                "1"
-            } else {
-                "0"
-            },
-        );
-        output.push_str(
-            if self.capabilities.health_information {
-                "1"
-            } else {
-                "0"
-            },
-        );
+        output.push_str(if self.capabilities.physical_quantum_hardware {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.simulators {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.emulators {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.asynchronous_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.synchronous_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.job_cancellation {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.queue_information {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.calibration_data {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.topology_information {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.batch_submission {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.result_streaming {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.dynamic_circuits {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.pulse_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.analog_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.annealing {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.logical_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.distributed_execution {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.cost_information {
+            "1"
+        } else {
+            "0"
+        });
+        output.push_str(if self.capabilities.health_information {
+            "1"
+        } else {
+            "0"
+        });
 
         output.push('|');
 
@@ -1892,6 +1906,7 @@ impl ProviderDescriptor {
     /// This is useful for in-process equality/caching diagnostics.
     ///
     /// It must NOT be used as a security hash or authentication primitive.
+    #[must_use]
     pub fn fingerprint(&self) -> u64 {
         use std::hash::{Hash, Hasher};
 
@@ -1914,25 +1929,16 @@ pub enum ProviderError {
     Identity(IdentityError),
 
     /// Provider identity uses a namespace other than `provider`.
-    InvalidProviderNamespace {
-        namespace: String,
-    },
+    InvalidProviderNamespace { namespace: String },
 
     /// Required text is empty or whitespace-only.
-    Empty {
-        field: &'static str,
-    },
+    Empty { field: &'static str },
 
     /// Text contains leading/trailing whitespace.
-    SurroundingWhitespace {
-        field: &'static str,
-    },
+    SurroundingWhitespace { field: &'static str },
 
     /// Field exceeds its maximum permitted length.
-    TooLong {
-        field: &'static str,
-        maximum: usize,
-    },
+    TooLong { field: &'static str, maximum: usize },
 
     /// Identifier contains an unsupported character.
     InvalidCharacter {
@@ -1941,33 +1947,22 @@ pub enum ProviderError {
     },
 
     /// A version string is invalid.
-    InvalidVersion {
-        value: String,
-    },
+    InvalidVersion { value: String },
 
     /// Endpoint reference is invalid.
-    InvalidEndpoint {
-        value: String,
-    },
+    InvalidEndpoint { value: String },
 
     /// Endpoint contains an embedded credential.
     EndpointContainsSecret,
 
     /// Metadata contains a credential or other sensitive material.
-    SensitiveMetadata {
-        field: String,
-    },
+    SensitiveMetadata { field: String },
 
     /// Collection exceeds its safety limit.
-    CollectionLimitExceeded {
-        field: &'static str,
-        maximum: usize,
-    },
+    CollectionLimitExceeded { field: &'static str, maximum: usize },
 
     /// Provider descriptor violates a semantic invariant.
-    InvalidDescriptor {
-        message: String,
-    },
+    InvalidDescriptor { message: String },
 }
 
 impl fmt::Display for ProviderError {
@@ -1981,59 +1976,38 @@ impl fmt::Display for ProviderError {
                 write!(
                     formatter,
                     "provider identity must use the \
-                     'provider' namespace; got '{}'",
-                    namespace
+                     'provider' namespace; got '{namespace}'"
                 )
             }
 
             Self::Empty { field } => {
-                write!(
-                    formatter,
-                    "{} cannot be empty",
-                    field
-                )
+                write!(formatter, "{field} cannot be empty")
             }
 
             Self::SurroundingWhitespace { field } => {
                 write!(
                     formatter,
-                    "{} cannot contain leading or trailing whitespace",
-                    field
+                    "{field} cannot contain leading or trailing whitespace"
                 )
             }
 
             Self::TooLong { field, maximum } => {
-                write!(
-                    formatter,
-                    "{} exceeds maximum length of {}",
-                    field,
-                    maximum
-                )
+                write!(formatter, "{field} exceeds maximum length of {maximum}")
             }
 
             Self::InvalidCharacter { field, character } => {
                 write!(
                     formatter,
-                    "{} contains invalid character {:?}",
-                    field,
-                    character
+                    "{field} contains invalid character {character:?}"
                 )
             }
 
             Self::InvalidVersion { value } => {
-                write!(
-                    formatter,
-                    "invalid provider version '{}'",
-                    value
-                )
+                write!(formatter, "invalid provider version '{value}'")
             }
 
             Self::InvalidEndpoint { value } => {
-                write!(
-                    formatter,
-                    "invalid provider endpoint '{}'",
-                    value
-                )
+                write!(formatter, "invalid provider endpoint '{value}'")
             }
 
             Self::EndpointContainsSecret => {
@@ -2047,30 +2021,20 @@ impl fmt::Display for ProviderError {
             Self::SensitiveMetadata { field } => {
                 write!(
                     formatter,
-                    "provider metadata field '{}' appears to contain \
-                     sensitive credential material",
-                    field
+                    "provider metadata field '{field}' appears to contain \
+                     sensitive credential material"
                 )
             }
 
-            Self::CollectionLimitExceeded {
-                field,
-                maximum,
-            } => {
+            Self::CollectionLimitExceeded { field, maximum } => {
                 write!(
                     formatter,
-                    "{} exceeds maximum collection size of {}",
-                    field,
-                    maximum
+                    "{field} exceeds maximum collection size of {maximum}"
                 )
             }
 
             Self::InvalidDescriptor { message } => {
-                write!(
-                    formatter,
-                    "invalid provider descriptor: {}",
-                    message
-                )
+                write!(formatter, "invalid provider descriptor: {message}")
             }
         }
     }
@@ -2089,11 +2053,7 @@ impl From<IdentityError> for ProviderError {
 // =============================================================================
 
 /// Validates general human-readable text.
-fn validate_text(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> Result<(), ProviderError> {
+fn validate_text(field: &'static str, value: &str, maximum: usize) -> Result<(), ProviderError> {
     if value.trim().is_empty() {
         return Err(ProviderError::Empty { field });
     }
@@ -2128,16 +2088,8 @@ fn validate_identifier(
     }
 
     for character in value.chars() {
-        if !character.is_ascii_alphanumeric()
-            && !matches!(
-                character,
-                '_' | '-' | '.' | ':' | '/'
-            )
-        {
-            return Err(ProviderError::InvalidCharacter {
-                field,
-                character,
-            });
+        if !character.is_ascii_alphanumeric() && !matches!(character, '_' | '-' | '.' | ':' | '/') {
+            return Err(ProviderError::InvalidCharacter { field, character });
         }
     }
 
@@ -2148,9 +2100,7 @@ fn validate_identifier(
 ///
 /// Normalization is intentionally conservative: only surrounding validation
 /// is performed. Case is preserved because provider APIs may distinguish it.
-fn normalize_identifier(
-    value: &str,
-) -> Result<String, ProviderError> {
+fn normalize_identifier(value: &str) -> Result<String, ProviderError> {
     validate_identifier("identifier", value, 128)?;
     Ok(value.to_owned())
 }
@@ -2164,9 +2114,7 @@ fn validate_version(value: &str) -> Result<(), ProviderError> {
     }
 
     if value.trim() != value {
-        return Err(ProviderError::SurroundingWhitespace {
-            field: "version",
-        });
+        return Err(ProviderError::SurroundingWhitespace { field: "version" });
     }
 
     if value.chars().count() > MAX_PROVIDER_API_VERSION_LENGTH {
@@ -2177,12 +2125,7 @@ fn validate_version(value: &str) -> Result<(), ProviderError> {
     }
 
     for character in value.chars() {
-        if !character.is_ascii_alphanumeric()
-            && !matches!(
-                character,
-                '.' | '-' | '+' | '_' | '/'
-            )
-        {
+        if !character.is_ascii_alphanumeric() && !matches!(character, '.' | '-' | '+' | '_' | '/') {
             return Err(ProviderError::InvalidCharacter {
                 field: "version",
                 character,
@@ -2195,11 +2138,7 @@ fn validate_version(value: &str) -> Result<(), ProviderError> {
 
 /// Validate a public/reference field.
 fn validate_reference(value: &str) -> Result<(), ProviderError> {
-    validate_text(
-        "provider reference",
-        value,
-        MAX_PROVIDER_REFERENCE_LENGTH,
-    )?;
+    validate_text("provider reference", value, MAX_PROVIDER_REFERENCE_LENGTH)?;
 
     if contains_secret_marker(value) {
         return Err(ProviderError::SensitiveMetadata {
@@ -2216,21 +2155,16 @@ fn validate_reference(value: &str) -> Result<(), ProviderError> {
 /// owns URL semantics. This layer only enforces safety and basic structural
 /// validity.
 fn validate_endpoint(value: &str) -> Result<(), ProviderError> {
-    validate_text(
-        "endpoint",
-        value,
-        MAX_PROVIDER_REFERENCE_LENGTH,
-    )
-    .map_err(|error| match error {
-        ProviderError::Empty { .. }
-        | ProviderError::SurroundingWhitespace { .. }
-        | ProviderError::TooLong { .. } => {
-            ProviderError::InvalidEndpoint {
+    validate_text("endpoint", value, MAX_PROVIDER_REFERENCE_LENGTH).map_err(
+        |error| match error {
+            ProviderError::Empty { .. }
+            | ProviderError::SurroundingWhitespace { .. }
+            | ProviderError::TooLong { .. } => ProviderError::InvalidEndpoint {
                 value: value.to_owned(),
-            }
-        }
-        other => other,
-    })?;
+            },
+            other => other,
+        },
+    )?;
 
     if value.contains('\n') || value.contains('\r') {
         return Err(ProviderError::InvalidEndpoint {
@@ -2246,19 +2180,24 @@ fn validate_endpoint(value: &str) -> Result<(), ProviderError> {
     //
     // We deliberately do not parse arbitrary URLs here. The transport layer
     // owns URL semantics.
-    if !value.contains("://") {
+    let Some((_, rest)) = value.split_once("://") else {
         return Err(ProviderError::InvalidEndpoint {
             value: value.to_owned(),
         });
+    };
+
+    // `user:password@host` puts credentials in the authority part.
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+
+    if authority.contains('@') {
+        return Err(ProviderError::EndpointContainsSecret);
     }
 
     Ok(())
 }
 
 /// Validates metadata values and rejects obvious credential material.
-fn validate_metadata_value(
-    value: &str,
-) -> Result<(), ProviderError> {
+fn validate_metadata_value(value: &str) -> Result<(), ProviderError> {
     if value.chars().count() > MAX_PROVIDER_METADATA_VALUE_LENGTH {
         return Err(ProviderError::TooLong {
             field: "metadata value",
@@ -2268,8 +2207,7 @@ fn validate_metadata_value(
 
     if value.contains('\0') {
         return Err(ProviderError::InvalidDescriptor {
-            message: "metadata values cannot contain NUL characters"
-                .to_owned(),
+            message: "metadata values cannot contain NUL characters".to_owned(),
         });
     }
 
@@ -2280,6 +2218,10 @@ fn validate_metadata_value(
 ///
 /// This is deliberately conservative and is only defence-in-depth. It does
 /// not claim to be a complete secret scanner.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
 
@@ -2371,6 +2313,7 @@ pub struct ProviderDescriptorWire {
 
 impl ProviderDescriptor {
     /// Convert into the explicit serialization representation.
+    #[must_use]
     pub fn to_wire(&self) -> ProviderDescriptorWire {
         ProviderDescriptorWire {
             schema: PROVIDER_SCHEMA_ID.to_owned(),
@@ -2409,12 +2352,7 @@ impl ProviderDescriptor {
                 .iter()
                 .map(|format| format.as_str().to_owned())
                 .collect(),
-            features: self
-                .capabilities
-                .features
-                .iter()
-                .cloned()
-                .collect(),
+            features: self.capabilities.features.iter().cloned().collect(),
             experimental_features: self
                 .capabilities
                 .experimental_features
@@ -2435,28 +2373,19 @@ mod tests {
     use super::*;
 
     fn provider_id(value: &str) -> ProviderId {
-        QualifiedIdentity::with_namespace("provider", value)
-            .expect("valid provider identity")
+        QualifiedIdentity::with_namespace("provider", value).expect("valid provider identity")
     }
 
     fn metadata() -> ProviderMetadata {
-        ProviderMetadata::new("Example Quantum")
-            .expect("valid provider metadata")
+        ProviderMetadata::new("Example Quantum").expect("valid provider metadata")
     }
 
     #[test]
     fn provider_identity_requires_provider_namespace() {
-        let id = QualifiedIdentity::with_namespace(
-            "local",
-            "example",
-        )
-        .expect("valid generic identity");
+        let id =
+            QualifiedIdentity::with_namespace("local", "example").expect("valid generic identity");
 
-        let result = ProviderDescriptor::new(
-            id,
-            ProviderKind::Local,
-            metadata(),
-        );
+        let result = ProviderDescriptor::new(id, ProviderKind::Local, metadata());
 
         assert!(matches!(
             result,
@@ -2466,43 +2395,25 @@ mod tests {
 
     #[test]
     fn provider_descriptor_is_constructible() {
-        let descriptor = ProviderDescriptor::new(
-            provider_id("example"),
-            ProviderKind::Cloud,
-            metadata(),
-        )
-        .expect("descriptor should be valid");
+        let descriptor =
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("descriptor should be valid");
 
         assert_eq!(descriptor.name(), "Example Quantum");
-        assert_eq!(
-            descriptor.id().namespace().as_str(),
-            "provider"
-        );
-        assert_eq!(
-            descriptor.id().value(),
-            "example"
-        );
+        assert_eq!(descriptor.id().namespace().as_str(), "provider");
+        assert_eq!(descriptor.id().value(), "example");
     }
 
     #[test]
     fn technology_identifiers_are_deterministic() {
-        assert_eq!(
-            TechnologyId::superconducting().as_str(),
-            "superconducting"
-        );
+        assert_eq!(TechnologyId::superconducting().as_str(), "superconducting");
 
-        assert_eq!(
-            TechnologyId::trapped_ion().as_str(),
-            "trapped_ion"
-        );
+        assert_eq!(TechnologyId::trapped_ion().as_str(), "trapped_ion");
     }
 
     #[test]
     fn execution_models_are_distinct() {
-        assert_ne!(
-            ExecutionModelId::gate_model(),
-            ExecutionModelId::analog()
-        );
+        assert_ne!(ExecutionModelId::gate_model(), ExecutionModelId::analog());
 
         assert_eq!(
             ExecutionModelId::dynamic_circuit().as_str(),
@@ -2512,10 +2423,7 @@ mod tests {
 
     #[test]
     fn formats_are_distinct() {
-        assert_ne!(
-            FormatId::openqasm_3(),
-            FormatId::qir()
-        );
+        assert_ne!(FormatId::openqasm_3(), FormatId::qir());
     }
 
     #[test]
@@ -2530,58 +2438,45 @@ mod tests {
 
     #[test]
     fn experimental_features_are_separate() {
-        let capabilities =
-            ProviderCapabilities::new()
-                .with_experimental_feature("experimental-x")
-                .expect("feature should be accepted");
+        let capabilities = ProviderCapabilities::new()
+            .with_experimental_feature("experimental-x")
+            .expect("feature should be accepted");
 
         assert!(!capabilities.supports_feature("experimental-x"));
-        assert!(
-            capabilities
-                .supports_experimental_feature("experimental-x")
-        );
+        assert!(capabilities.supports_experimental_feature("experimental-x"));
     }
 
     #[test]
     fn endpoint_rejects_embedded_credentials() {
-        let result = EndpointReference::new(
-            "https://user:password@example.com",
-        );
+        let result = EndpointReference::new("https://user:password@example.com");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn endpoint_rejects_bearer_tokens() {
-        let result = EndpointReference::new(
-            "https://example.com?token=secret",
-        );
+        let result = EndpointReference::new("https://example.com?token=secret");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn endpoint_requires_scheme() {
-        let result = EndpointReference::new(
-            "api.example.com/v1",
-        );
+        let result = EndpointReference::new("api.example.com/v1");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn metadata_rejects_secret_markers() {
-        let result = metadata().with_reference(
-            "https://example.com?api_key=secret",
-        );
+        let result = metadata().with_reference("https://example.com?api_key=secret");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn provider_metadata_limits_are_enforced() {
-        let too_long =
-            "x".repeat(MAX_PROVIDER_NAME_LENGTH + 1);
+        let too_long = "x".repeat(MAX_PROVIDER_NAME_LENGTH + 1);
 
         let result = ProviderMetadata::new(too_long);
 
@@ -2590,72 +2485,39 @@ mod tests {
 
     #[test]
     fn provider_feature_is_added_deterministically() {
-        let capabilities =
-            ProviderCapabilities::new()
-                .with_feature("dynamic-circuits")
-                .expect("feature should be accepted");
+        let capabilities = ProviderCapabilities::new()
+            .with_feature("dynamic-circuits")
+            .expect("feature should be accepted");
 
-        assert!(
-            capabilities.supports_feature(
-                "dynamic-circuits"
-            )
-        );
+        assert!(capabilities.supports_feature("dynamic-circuits"));
     }
 
     #[test]
     fn provider_descriptor_support_queries_work() {
         let descriptor =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata(),
-            )
-            .expect("valid descriptor")
-            .with_technology(
-                TechnologyId::superconducting(),
-            )
-            .expect("technology")
-            .with_execution_model(
-                ExecutionModelId::gate_model(),
-            )
-            .expect("execution model")
-            .with_format(
-                FormatId::openqasm_3(),
-            )
-            .expect("format");
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("valid descriptor")
+                .with_technology(TechnologyId::superconducting())
+                .expect("technology")
+                .with_execution_model(ExecutionModelId::gate_model())
+                .expect("execution model")
+                .with_format(FormatId::openqasm_3())
+                .expect("format");
 
-        assert!(
-            descriptor.supports_technology(
-                &TechnologyId::superconducting()
-            )
-        );
+        assert!(descriptor.supports_technology(&TechnologyId::superconducting()));
 
-        assert!(
-            descriptor.supports_execution_model(
-                &ExecutionModelId::gate_model()
-            )
-        );
+        assert!(descriptor.supports_execution_model(&ExecutionModelId::gate_model()));
 
-        assert!(
-            descriptor.supports_format(
-                &FormatId::openqasm_3()
-            )
-        );
+        assert!(descriptor.supports_format(&FormatId::openqasm_3()));
     }
 
     #[test]
     fn provider_status_is_independent_from_backend_status() {
-        assert!(
-            ProviderStatus::Available.is_reachable()
-        );
+        assert!(ProviderStatus::Available.is_reachable());
 
-        assert!(
-            !ProviderStatus::Retired.is_reachable()
-        );
+        assert!(!ProviderStatus::Retired.is_reachable());
 
-        assert!(
-            ProviderStatus::Retired.is_retired()
-        );
+        assert!(ProviderStatus::Retired.is_retired());
     }
 
     #[test]
@@ -2667,92 +2529,53 @@ mod tests {
     #[test]
     fn canonical_representation_is_deterministic() {
         let first =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata(),
-            )
-            .expect("valid descriptor")
-            .with_technology(
-                TechnologyId::superconducting(),
-            )
-            .expect("technology")
-            .with_technology(
-                TechnologyId::trapped_ion(),
-            )
-            .expect("technology")
-            .with_format(
-                FormatId::qir(),
-            )
-            .expect("format");
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("valid descriptor")
+                .with_technology(TechnologyId::superconducting())
+                .expect("technology")
+                .with_technology(TechnologyId::trapped_ion())
+                .expect("technology")
+                .with_format(FormatId::qir())
+                .expect("format");
 
         let second =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata(),
-            )
-            .expect("valid descriptor")
-            .with_technology(
-                TechnologyId::trapped_ion(),
-            )
-            .expect("technology")
-            .with_technology(
-                TechnologyId::superconducting(),
-            )
-            .expect("technology")
-            .with_format(
-                FormatId::qir(),
-            )
-            .expect("format");
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("valid descriptor")
+                .with_technology(TechnologyId::trapped_ion())
+                .expect("technology")
+                .with_technology(TechnologyId::superconducting())
+                .expect("technology")
+                .with_format(FormatId::qir())
+                .expect("format");
 
         assert_eq!(
             first.canonical_representation(),
             second.canonical_representation()
         );
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn provider_wire_representation_is_stable() {
         let descriptor =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata(),
-            )
-            .expect("valid descriptor");
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("valid descriptor");
 
         let wire = descriptor.to_wire();
 
-        assert_eq!(
-            wire.schema,
-            PROVIDER_SCHEMA_ID
-        );
+        assert_eq!(wire.schema, PROVIDER_SCHEMA_ID);
 
-        assert_eq!(
-            wire.schema_version,
-            PROVIDER_SCHEMA_VERSION
-        );
+        assert_eq!(wire.schema_version, PROVIDER_SCHEMA_VERSION);
     }
 
     #[test]
     fn descriptor_validation_succeeds_for_valid_provider() {
         let descriptor =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata(),
-            )
-            .expect("valid descriptor");
+            ProviderDescriptor::new(provider_id("example"), ProviderKind::Cloud, metadata())
+                .expect("valid descriptor");
 
-        descriptor
-            .validate()
-            .expect("descriptor should validate");
+        descriptor.validate().expect("descriptor should validate");
     }
 
     #[test]
@@ -2761,30 +2584,23 @@ mod tests {
 
         let encoded = id.as_str();
 
-        let decoded =
-            QualifiedIdentity::from_str(&encoded)
-                .expect("identity should parse");
+        let decoded = QualifiedIdentity::from_str(&encoded).expect("identity should parse");
 
         assert_eq!(id, decoded);
     }
 
     #[test]
     fn no_secret_is_present_in_canonical_metadata() {
-        let descriptor =
-            ProviderDescriptor::new(
-                provider_id("example"),
-                ProviderKind::Cloud,
-                metadata()
-                    .with_property(
-                        "region",
-                        "global",
-                    )
-                    .expect("safe property"),
-            )
-            .expect("valid descriptor");
+        let descriptor = ProviderDescriptor::new(
+            provider_id("example"),
+            ProviderKind::Cloud,
+            metadata()
+                .with_property("region", "global")
+                .expect("safe property"),
+        )
+        .expect("valid descriptor");
 
-        let canonical =
-            descriptor.canonical_representation();
+        let canonical = descriptor.canonical_representation();
 
         assert!(!canonical.contains("password"));
         assert!(!canonical.contains("api_key"));

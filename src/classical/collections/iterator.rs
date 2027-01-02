@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -183,6 +182,10 @@ pub trait ClassicalIteratorExt: Iterator {
     /// Time is O(n) for n yielded elements, excluding the cost of producing
     /// each item. Amortized vector growth is O(n) total; actual allocation
     /// behavior depends on the allocator and requested element layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalIteratorError`] when `try_reserve` fails.
     fn try_collect_vec(self) -> Result<Vec<Self::Item>, ClassicalIteratorError>
     where
         Self: Sized,
@@ -192,12 +195,12 @@ pub trait ClassicalIteratorExt: Iterator {
 
         let mut collected = Vec::new();
 
-        collected
-            .try_reserve(lower_bound)
-            .map_err(|_| ClassicalIteratorError::AllocationFailed {
+        collected.try_reserve(lower_bound).map_err(|_| {
+            ClassicalIteratorError::AllocationFailed {
                 requested_additional: lower_bound,
                 items_collected: 0,
-            })?;
+            }
+        })?;
 
         for item in iterator.by_ref() {
             collected
@@ -224,9 +227,11 @@ impl<I> ClassicalIteratorExt for I where I: Iterator {}
 /// surrounding scope is undesirable.
 ///
 /// See [`ClassicalIteratorExt::try_collect_vec`] for full failure semantics.
-pub fn try_collect_vec<I>(
-    iterator: I,
-) -> Result<Vec<I::Item>, ClassicalIteratorError>
+///
+/// # Errors
+///
+/// Returns a [`ClassicalIteratorError`] when the conversion fails.
+pub fn try_collect_vec<I>(iterator: I) -> Result<Vec<I::Item>, ClassicalIteratorError>
 where
     I: IntoIterator,
 {
@@ -290,8 +295,7 @@ mod tests {
 
     #[test]
     fn free_function_uses_the_same_contract() {
-        let result = try_collect_vec(["a", "b", "c"])
-            .expect("collection should succeed");
+        let result = try_collect_vec(["a", "b", "c"]).expect("collection should succeed");
 
         assert_eq!(result, vec!["a", "b", "c"]);
     }

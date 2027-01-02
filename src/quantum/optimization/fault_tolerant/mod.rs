@@ -88,10 +88,10 @@
 //! canonical Zamani Quantum IR.
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! ```
 //!
-//! No fault-tolerant module may introduce a second `QuantumCircuit`,
+//! No fault-tolerant module may introduce a second `GateCircuit`,
 //! `QuantumGate`, `QuantumOperation`, `QubitId`, or equivalent private circuit
 //! representation.
 //!
@@ -548,6 +548,12 @@ pub mod t_depth;
 /// This module models resource requirements and does not execute QPU work.
 pub mod magic_state;
 
+/// Exact optimization for circuits expressed in the Clifford+T gate set.
+pub mod clifford_t;
+
+/// Production-grade logical resource accounting for quantum circuits.
+pub mod logical_cost;
+
 // =============================================================================
 // Stable public re-exports
 // =============================================================================
@@ -562,8 +568,7 @@ pub use t_gate_reduction::TGateReductionPass;
 ///
 /// This alias keeps the subsystem's public API convenient without duplicating
 /// the identifier value in multiple implementation files.
-pub const T_GATE_REDUCTION_PASS_ID: &str =
-    t_gate_reduction::PASS_ID;
+pub const T_GATE_REDUCTION_PASS_ID: &str = t_gate_reduction::PASS_ID;
 
 // =============================================================================
 // Subsystem metadata
@@ -615,20 +620,16 @@ pub const fn subsystem_name() -> &'static str {
 /// recompile against a new exhaustive enum variant.
 pub mod capabilities {
     /// Exact local T/Tdg power reduction.
-    pub const T_GATE_REDUCTION: &str =
-        "fault_tolerant.t_gate_reduction";
+    pub const T_GATE_REDUCTION: &str = "fault_tolerant.t_gate_reduction";
 
     /// Structural T-count analysis.
-    pub const T_COUNT_ANALYSIS: &str =
-        "fault_tolerant.t_count_analysis";
+    pub const T_COUNT_ANALYSIS: &str = "fault_tolerant.t_count_analysis";
 
     /// Logical T-depth analysis.
-    pub const T_DEPTH_ANALYSIS: &str =
-        "fault_tolerant.t_depth_analysis";
+    pub const T_DEPTH_ANALYSIS: &str = "fault_tolerant.t_depth_analysis";
 
     /// Magic-state resource analysis.
-    pub const MAGIC_STATE_ANALYSIS: &str =
-        "fault_tolerant.magic_state_analysis";
+    pub const MAGIC_STATE_ANALYSIS: &str = "fault_tolerant.magic_state_analysis";
 
     /// Returns the currently implemented capability identifiers.
     ///
@@ -693,58 +694,37 @@ mod tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            subsystem_id(),
-            "quantum.optimization.fault_tolerant"
-        );
+        assert_eq!(subsystem_id(), "quantum.optimization.fault_tolerant");
 
-        assert_eq!(
-            subsystem_name(),
-            "Fault-Tolerant Quantum Optimization"
-        );
+        assert_eq!(subsystem_name(), "Fault-Tolerant Quantum Optimization");
 
         assert_eq!(subsystem_schema_version(), 1);
     }
 
     #[test]
     fn implemented_modules_are_exposed() {
-        assert_eq!(
-            T_GATE_REDUCTION_PASS_ID,
-            "fault_tolerant.t_gate_reduction"
-        );
+        assert_eq!(T_GATE_REDUCTION_PASS_ID, "fault_tolerant.t_gate_reduction");
 
-        assert!(
-            capabilities::implemented()
-                .contains(&capabilities::T_GATE_REDUCTION)
-        );
+        assert!(capabilities::implemented().contains(&capabilities::T_GATE_REDUCTION));
 
-        assert!(
-            capabilities::implemented()
-                .contains(&capabilities::T_COUNT_ANALYSIS)
-        );
+        assert!(capabilities::implemented().contains(&capabilities::T_COUNT_ANALYSIS));
 
-        assert!(
-            capabilities::implemented()
-                .contains(&capabilities::T_DEPTH_ANALYSIS)
-        );
+        assert!(capabilities::implemented().contains(&capabilities::T_DEPTH_ANALYSIS));
 
-        assert!(
-            capabilities::implemented()
-                .contains(&capabilities::MAGIC_STATE_ANALYSIS)
-        );
+        assert!(capabilities::implemented().contains(&capabilities::MAGIC_STATE_ANALYSIS));
     }
 
     #[test]
     fn architectural_invariants_are_enabled() {
-        assert!(invariants::CANONICAL_IR_ONLY);
-        assert!(invariants::UNSAFE_CODE_FORBIDDEN);
-        assert!(invariants::NO_HARDWARE_IO);
-        assert!(invariants::NO_ROUTING_OWNERSHIP);
-        assert!(invariants::NO_PHYSICAL_SCHEDULING);
-        assert!(invariants::NO_QEC_CODE_OWNERSHIP);
-        assert!(invariants::NO_BENCHMARKING_DEPENDENCY);
-        assert!(invariants::NO_ARTIFICIAL_CIRCUIT_SIZE_LIMIT);
-        assert!(invariants::CURRENT_COMPONENTS_DETERMINISTIC);
-        assert!(invariants::NO_GLOBAL_MUTABLE_STATE);
+        const { assert!(invariants::CANONICAL_IR_ONLY) };
+        const { assert!(invariants::UNSAFE_CODE_FORBIDDEN) };
+        const { assert!(invariants::NO_HARDWARE_IO) };
+        const { assert!(invariants::NO_ROUTING_OWNERSHIP) };
+        const { assert!(invariants::NO_PHYSICAL_SCHEDULING) };
+        const { assert!(invariants::NO_QEC_CODE_OWNERSHIP) };
+        const { assert!(invariants::NO_BENCHMARKING_DEPENDENCY) };
+        const { assert!(invariants::NO_ARTIFICIAL_CIRCUIT_SIZE_LIMIT) };
+        const { assert!(invariants::CURRENT_COMPONENTS_DETERMINISTIC) };
+        const { assert!(invariants::NO_GLOBAL_MUTABLE_STATE) };
     }
 }

@@ -653,17 +653,10 @@
 use std::fmt;
 
 use crate::quantum::ir::scheduling::ScheduledOperation;
-use crate::quantum::ir::timing::{
-    Duration,
-    TimeInterval,
-    TimePoint,
-};
+use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
 
 use super::super::timing::alignment::{
-    AlignmentError,
-    AlignmentKind,
-    AlignmentMode,
-    AlignmentRule,
+    AlignmentError, AlignmentKind, AlignmentMode, AlignmentRule,
 };
 
 // =============================================================================
@@ -671,8 +664,7 @@ use super::super::timing::alignment::{
 // =============================================================================
 
 /// Result returned by alignment transformations.
-pub type AlignmentTransformResult<T> =
-    Result<T, AlignmentTransformError>;
+pub type AlignmentTransformResult<T> = Result<T, AlignmentTransformError>;
 
 // =============================================================================
 // Transformation errors
@@ -751,10 +743,7 @@ pub enum AlignmentTransformError {
 }
 
 impl fmt::Display for AlignmentTransformError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Alignment { source } => {
                 write!(
@@ -926,7 +915,7 @@ pub struct AlignedOperation {
 
 impl AlignedOperation {
     /// Creates a transformation result.
-    fn new(
+    const fn new(
         operation: ScheduledOperation,
         original_start: TimePoint,
         original_end: TimePoint,
@@ -942,7 +931,7 @@ impl AlignedOperation {
 
     /// Returns the transformed scheduled operation.
     #[must_use]
-    pub fn operation(&self) -> &ScheduledOperation {
+    pub const fn operation(&self) -> &ScheduledOperation {
         &self.operation
     }
 
@@ -972,41 +961,38 @@ impl AlignedOperation {
 
     /// Returns the transformed start.
     #[must_use]
-    pub fn start(&self) -> TimePoint {
+    pub const fn start(&self) -> TimePoint {
         self.operation.start()
     }
 
     /// Returns the transformed end.
     #[must_use]
-    pub fn end(&self) -> TimePoint {
+    pub const fn end(&self) -> TimePoint {
         self.operation.end()
     }
 
     /// Returns the transformed duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.operation.duration()
     }
 
     /// Returns whether the operation moved in time.
     #[must_use]
     pub fn changed(&self) -> bool {
-        self.start() != self.original_start
-            || self.end() != self.original_end
+        self.start() != self.original_start || self.end() != self.original_end
     }
 
     /// Returns whether the transformation moved the operation forward.
     #[must_use]
     pub fn moved_forward(&self) -> bool {
-        self.start() > self.original_start
-            || self.end() > self.original_end
+        self.start() > self.original_start || self.end() > self.original_end
     }
 
     /// Returns whether the transformation moved the operation backward.
     #[must_use]
     pub fn moved_backward(&self) -> bool {
-        self.start() < self.original_start
-            || self.end() < self.original_end
+        self.start() < self.original_start || self.end() < self.original_end
     }
 
     /// Returns the absolute forward movement when the operation moved forward.
@@ -1082,10 +1068,7 @@ impl AlignmentTransformConfig {
 
     /// Configures preservation of already aligned operations.
     #[must_use]
-    pub const fn with_preserve_already_aligned(
-        mut self,
-        preserve: bool,
-    ) -> Self {
+    pub const fn with_preserve_already_aligned(mut self, preserve: bool) -> Self {
         self.preserve_already_aligned = preserve;
         self
     }
@@ -1097,14 +1080,14 @@ impl AlignmentTransformConfig {
 
 /// Result of transforming a collection of scheduled operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AlignmentTransformResult {
+pub struct AlignmentTransformReport {
     operations: Vec<ScheduledOperation>,
     statistics: AlignmentTransformStatistics,
 }
 
-impl AlignmentTransformResult {
+impl AlignmentTransformReport {
     /// Creates a collection result.
-    fn new(
+    const fn new(
         operations: Vec<ScheduledOperation>,
         statistics: AlignmentTransformStatistics,
     ) -> Self {
@@ -1135,13 +1118,13 @@ impl AlignmentTransformResult {
 
     /// Returns the number of transformed operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether no operations were transformed.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -1172,9 +1155,7 @@ impl AlignmentTransformer {
 
     /// Creates a transformer using an explicit configuration.
     #[must_use]
-    pub const fn with_config(
-        config: AlignmentTransformConfig,
-    ) -> Self {
+    pub const fn with_config(config: AlignmentTransformConfig) -> Self {
         Self { config }
     }
 
@@ -1205,8 +1186,7 @@ impl AlignmentTransformer {
         let original_end = operation.end();
         let original_duration = operation.duration();
 
-        let transformed_interval =
-            self.transform_interval(operation, rule)?;
+        let transformed_interval = self.transform_interval(operation, rule)?;
 
         if transformed_interval.start() == original_start
             && transformed_interval.end() == original_end
@@ -1232,13 +1212,11 @@ impl AlignmentTransformer {
 
         // A transformation is never allowed to change semantic duration.
         if transformed.duration() != original_duration {
-            return Err(
-                AlignmentTransformError::DurationWouldChange {
-                    operation: operation.operation_id(),
-                    duration: original_duration,
-                    kind: rule.kind(),
-                },
-            );
+            return Err(AlignmentTransformError::DurationWouldChange {
+                operation: operation.operation_id(),
+                duration: original_duration,
+                kind: rule.kind(),
+            });
         }
 
         Ok(AlignedOperation::new(
@@ -1257,11 +1235,15 @@ impl AlignmentTransformer {
     /// unused machine resources.
     ///
     /// Whole-schedule dependency/resource validation remains downstream.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentTransformError`] in these cases: A checked temporal calculation overflowed; or when `transform` fails.
     pub fn transform_operations<I>(
         &self,
         operations: I,
         rule: &AlignmentRule,
-    ) -> AlignmentTransformResult
+    ) -> AlignmentTransformResult<AlignmentTransformReport>
     where
         I: IntoIterator<Item = ScheduledOperation>,
     {
@@ -1269,54 +1251,36 @@ impl AlignmentTransformer {
         let mut statistics = AlignmentTransformStatistics::new();
 
         for operation in operations {
-            statistics.operations_inspected =
-                statistics.operations_inspected.saturating_add(1);
+            statistics.operations_inspected = statistics.operations_inspected.saturating_add(1);
 
             let aligned = self.transform(&operation, rule)?;
 
             if aligned.changed() {
-                statistics.operations_changed =
-                    statistics.operations_changed.saturating_add(1);
+                statistics.operations_changed = statistics.operations_changed.saturating_add(1);
 
-                statistics.forward_shift_attoseconds =
-                    statistics
-                        .forward_shift_attoseconds
-                        .checked_add(
-                            aligned.forward_shift_attoseconds(),
-                        )
-                        .ok_or(
-                            AlignmentTransformError::ArithmeticOverflow {
-                                operation: operation.operation_id(),
-                                operation_kind:
-                                    "aggregate forward shift",
-                            },
-                        )?;
+                statistics.forward_shift_attoseconds = statistics
+                    .forward_shift_attoseconds
+                    .checked_add(aligned.forward_shift_attoseconds())
+                    .ok_or_else(|| AlignmentTransformError::ArithmeticOverflow {
+                        operation: operation.operation_id(),
+                        operation_kind: "aggregate forward shift",
+                    })?;
 
-                statistics.backward_shift_attoseconds =
-                    statistics
-                        .backward_shift_attoseconds
-                        .checked_add(
-                            aligned.backward_shift_attoseconds(),
-                        )
-                        .ok_or(
-                            AlignmentTransformError::ArithmeticOverflow {
-                                operation: operation.operation_id(),
-                                operation_kind:
-                                    "aggregate backward shift",
-                            },
-                        )?;
+                statistics.backward_shift_attoseconds = statistics
+                    .backward_shift_attoseconds
+                    .checked_add(aligned.backward_shift_attoseconds())
+                    .ok_or_else(|| AlignmentTransformError::ArithmeticOverflow {
+                        operation: operation.operation_id(),
+                        operation_kind: "aggregate backward shift",
+                    })?;
             } else {
-                statistics.operations_unchanged =
-                    statistics.operations_unchanged.saturating_add(1);
+                statistics.operations_unchanged = statistics.operations_unchanged.saturating_add(1);
             }
 
             output.push(aligned.into_operation());
         }
 
-        Ok(AlignmentTransformResult::new(
-            output,
-            statistics,
-        ))
+        Ok(AlignmentTransformReport::new(output, statistics))
     }
 
     // =========================================================================
@@ -1324,7 +1288,7 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn transform_interval(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
     ) -> AlignmentTransformResult<TimeInterval> {
@@ -1344,42 +1308,18 @@ impl AlignmentTransformer {
             }
 
             AlignmentKind::Start => {
-                let start = self.align_boundary(
-                    operation.operation_id(),
-                    operation.start(),
-                    rule,
-                    "start",
-                )?;
+                let start = Self::align_boundary(operation.start(), rule)?;
 
-                self.interval_from_start(
-                    operation.operation_id(),
-                    start,
-                    operation.duration(),
-                )
+                self.interval_from_start(operation.operation_id(), start, operation.duration())
             }
 
             AlignmentKind::End => {
-                let end = self.align_boundary(
-                    operation.operation_id(),
-                    operation.end(),
-                    rule,
-                    "end",
-                )?;
+                let end = Self::align_boundary(operation.end(), rule)?;
 
-                self.interval_from_end(
-                    operation.operation_id(),
-                    end,
-                    operation.duration(),
-                )
+                self.interval_from_end(operation.operation_id(), end, operation.duration())
             }
 
-            AlignmentKind::StartAndEnd => {
-                self.transform_start_and_end(
-                    operation,
-                    rule,
-                    mode,
-                )
-            }
+            AlignmentKind::StartAndEnd => self.transform_start_and_end(operation, rule, mode),
         }
     }
 
@@ -1387,8 +1327,12 @@ impl AlignmentTransformer {
     // Duration validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_duration(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
     ) -> AlignmentTransformResult<()> {
@@ -1397,13 +1341,11 @@ impl AlignmentTransformer {
         if rule.is_aligned_attoseconds(duration.attoseconds())? {
             Ok(())
         } else {
-            Err(
-                AlignmentTransformError::DurationWouldChange {
-                    operation: operation.operation_id(),
-                    duration,
-                    kind: rule.kind(),
-                },
-            )
+            Err(AlignmentTransformError::DurationWouldChange {
+                operation: operation.operation_id(),
+                duration,
+                kind: rule.kind(),
+            })
         }
     }
 
@@ -1412,102 +1354,74 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn align_boundary(
-        &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
         point: TimePoint,
         rule: &AlignmentRule,
-        operation_kind: &'static str,
     ) -> AlignmentTransformResult<TimePoint> {
-        let aligned_attoseconds =
-            rule.align_attoseconds(point.attoseconds())?;
+        let aligned_attoseconds = rule.align_attoseconds(point.attoseconds())?;
 
-        TimePoint::from_attoseconds(aligned_attoseconds).ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation,
-                operation_kind,
-            },
-        )
+        Ok(TimePoint::from_attoseconds(aligned_attoseconds))
     }
 
     // =========================================================================
     // Start-based interval construction
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn interval_from_start(
-        &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        self,
+        operation: crate::quantum::ir::core::identity::OperationId,
         start: TimePoint,
         duration: Duration,
     ) -> AlignmentTransformResult<TimeInterval> {
-        let end_attoseconds =
-            start.attoseconds()
-                .checked_add(duration.attoseconds())
-                .ok_or(
-                    AlignmentTransformError::ArithmeticOverflow {
-                        operation,
-                        operation_kind: "start + duration",
-                    },
-                )?;
-
-        let end = TimePoint::from_attoseconds(
-            end_attoseconds,
-        )
-        .ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
+        let end_attoseconds = start
+            .attoseconds()
+            .checked_add(duration.attoseconds())
+            .ok_or(AlignmentTransformError::ArithmeticOverflow {
                 operation,
-                operation_kind: "construct end time",
-            },
-        )?;
+                operation_kind: "start + duration",
+            })?;
 
-        TimeInterval::new(start, end).map_err(
-            |_| AlignmentTransformError::InvalidInterval {
-                operation,
-                start,
-                end,
-            },
-        )
+        let end = TimePoint::from_attoseconds(end_attoseconds);
+
+        TimeInterval::new(start, end).map_err(|_| AlignmentTransformError::InvalidInterval {
+            operation,
+            start,
+            end,
+        })
     }
 
     // =========================================================================
     // End-based interval construction
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn interval_from_end(
-        &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        self,
+        operation: crate::quantum::ir::core::identity::OperationId,
         end: TimePoint,
         duration: Duration,
     ) -> AlignmentTransformResult<TimeInterval> {
-        let start_attoseconds =
-            end.attoseconds()
-                .checked_sub(duration.attoseconds())
-                .ok_or(
-                    AlignmentTransformError::ArithmeticOverflow {
-                        operation,
-                        operation_kind: "end - duration",
-                    },
-                )?;
-
-        let start = TimePoint::from_attoseconds(
-            start_attoseconds,
-        )
-        .ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
+        let start_attoseconds = end
+            .attoseconds()
+            .checked_sub(duration.attoseconds())
+            .ok_or(AlignmentTransformError::ArithmeticOverflow {
                 operation,
-                operation_kind: "construct start time",
-            },
-        )?;
+                operation_kind: "end - duration",
+            })?;
 
-        TimeInterval::new(start, end).map_err(
-            |_| AlignmentTransformError::InvalidInterval {
-                operation,
-                start,
-                end,
-            },
-        )
+        let start = TimePoint::from_attoseconds(start_attoseconds);
+
+        TimeInterval::new(start, end).map_err(|_| AlignmentTransformError::InvalidInterval {
+            operation,
+            start,
+            end,
+        })
     }
 
     // =========================================================================
@@ -1515,20 +1429,14 @@ impl AlignmentTransformer {
     // =========================================================================
 
     fn transform_start_and_end(
-        &self,
+        self,
         operation: &ScheduledOperation,
         rule: &AlignmentRule,
         mode: AlignmentMode,
     ) -> AlignmentTransformResult<TimeInterval> {
-        let start_aligned =
-            rule.is_aligned_attoseconds(
-                operation.start().attoseconds(),
-            )?;
+        let start_aligned = rule.is_aligned_attoseconds(operation.start().attoseconds())?;
 
-        let end_aligned =
-            rule.is_aligned_attoseconds(
-                operation.end().attoseconds(),
-            )?;
+        let end_aligned = rule.is_aligned_attoseconds(operation.end().attoseconds())?;
 
         if start_aligned && end_aligned {
             return Ok(operation.interval());
@@ -1541,41 +1449,23 @@ impl AlignmentTransformer {
          * We first choose the aligned start according to the requested mode
          * and then reconstruct the end from the original duration.
          */
-        let duration_aligned =
-            rule.is_aligned_attoseconds(
-                operation.duration().attoseconds(),
-            )?;
+        let duration_aligned = rule.is_aligned_attoseconds(operation.duration().attoseconds())?;
 
         if !duration_aligned {
-            return Err(
-                AlignmentTransformError::StartAndEndIncompatible {
-                    operation: operation.operation_id(),
-                    start: operation.start(),
-                    end: operation.end(),
-                    duration: operation.duration(),
-                },
-            );
+            return Err(AlignmentTransformError::StartAndEndIncompatible {
+                operation: operation.operation_id(),
+                start: operation.start(),
+                end: operation.end(),
+                duration: operation.duration(),
+            });
         }
 
-        let aligned_start = rule.align_attoseconds(
-            operation.start().attoseconds(),
-        )?;
+        let aligned_start = rule.align_attoseconds(operation.start().attoseconds())?;
 
-        let start = TimePoint::from_attoseconds(
-            aligned_start,
-        )
-        .ok_or(
-            AlignmentTransformError::ArithmeticOverflow {
-                operation: operation.operation_id(),
-                operation_kind: "construct aligned start",
-            },
-        )?;
+        let start = TimePoint::from_attoseconds(aligned_start);
 
-        let interval = self.interval_from_start(
-            operation.operation_id(),
-            start,
-            operation.duration(),
-        )?;
+        let interval =
+            self.interval_from_start(operation.operation_id(), start, operation.duration())?;
 
         /*
          * Duration compatibility guarantees that if the selected start is on
@@ -1584,20 +1474,15 @@ impl AlignmentTransformer {
          * We still verify explicitly. This makes the invariant executable
          * rather than relying solely on algebraic reasoning.
          */
-        let resulting_end_aligned =
-            rule.is_aligned_attoseconds(
-                interval.end().attoseconds(),
-            )?;
+        let resulting_end_aligned = rule.is_aligned_attoseconds(interval.end().attoseconds())?;
 
         if !resulting_end_aligned {
-            return Err(
-                AlignmentTransformError::StartAndEndIncompatible {
-                    operation: operation.operation_id(),
-                    start: operation.start(),
-                    end: operation.end(),
-                    duration: operation.duration(),
-                },
-            );
+            return Err(AlignmentTransformError::StartAndEndIncompatible {
+                operation: operation.operation_id(),
+                start: operation.start(),
+                end: operation.end(),
+                duration: operation.duration(),
+            });
         }
 
         /*
@@ -1623,6 +1508,10 @@ impl AlignmentTransformer {
 ///
 /// This is the simplest integration point for planners and transformation
 /// pipelines that operate one operation at a time.
+///
+/// # Errors
+///
+/// Returns an [`AlignmentTransformError`] when the input violates this function's preconditions.
 pub fn align_operation(
     operation: &ScheduledOperation,
     rule: &AlignmentRule,
@@ -1633,15 +1522,18 @@ pub fn align_operation(
 /// Applies an alignment rule to a collection of scheduled operations.
 ///
 /// The input order is preserved.
+///
+/// # Errors
+///
+/// Returns an [`AlignmentTransformError`] when the input violates this function's preconditions.
 pub fn align_operations<I>(
     operations: I,
     rule: &AlignmentRule,
-) -> AlignmentTransformResult
+) -> AlignmentTransformResult<AlignmentTransformReport>
 where
     I: IntoIterator<Item = ScheduledOperation>,
 {
-    AlignmentTransformer::new()
-        .transform_operations(operations, rule)
+    AlignmentTransformer::new().transform_operations(operations, rule)
 }
 
 // =============================================================================
@@ -1653,28 +1545,14 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::core::identity::OperationId;
-    use crate::quantum::ir::scheduling::{
-        ScheduleResource,
-        ScheduledOperation,
-    };
-    use crate::quantum::ir::timing::{
-        Duration,
-        TimeInterval,
-        TimePoint,
-    };
+    use crate::quantum::ir::scheduling::{ScheduleResource, ScheduledOperation};
+    use crate::quantum::ir::timing::{Duration, TimeInterval, TimePoint};
     use crate::quantum::scheduling::timing::alignment::{
-        AlignmentDomain,
-        AlignmentKind,
-        AlignmentMode,
-        AlignmentRule,
+        AlignmentDomain, AlignmentKind, AlignmentMode, AlignmentRule,
     };
     use crate::quantum::scheduling::timing::resolution::TimingResolution;
 
-    fn operation(
-        id: u64,
-        start: u128,
-        end: u128,
-    ) -> ScheduledOperation {
+    fn operation(id: u64, start: u128, end: u128) -> ScheduledOperation {
         let interval = TimeInterval::new(
             TimePoint::from_attoseconds(start),
             TimePoint::from_attoseconds(end),
@@ -1690,14 +1568,10 @@ mod tests {
     }
 
     fn grid(value: u128) -> TimingResolution {
-        TimingResolution::attoseconds(value)
-            .expect("test resolution must be positive")
+        TimingResolution::attoseconds(value).expect("test resolution must be positive")
     }
 
-    fn start_rule(
-        grid_size: u128,
-        mode: AlignmentMode,
-    ) -> AlignmentRule {
+    fn start_rule(grid_size: u128, mode: AlignmentMode) -> AlignmentRule {
         AlignmentRule::new(
             AlignmentDomain::Operation,
             AlignmentKind::Start,
@@ -1706,10 +1580,7 @@ mod tests {
         )
     }
 
-    fn end_rule(
-        grid_size: u128,
-        mode: AlignmentMode,
-    ) -> AlignmentRule {
+    fn end_rule(grid_size: u128, mode: AlignmentMode) -> AlignmentRule {
         AlignmentRule::new(
             AlignmentDomain::Operation,
             AlignmentKind::End,
@@ -1718,10 +1589,7 @@ mod tests {
         )
     }
 
-    fn both_rule(
-        grid_size: u128,
-        mode: AlignmentMode,
-    ) -> AlignmentRule {
+    fn both_rule(grid_size: u128, mode: AlignmentMode) -> AlignmentRule {
         AlignmentRule::new(
             AlignmentDomain::Operation,
             AlignmentKind::StartAndEnd,
@@ -1735,9 +1603,7 @@ mod tests {
         let op = operation(1, 20, 30);
         let rule = start_rule(10, AlignmentMode::Strict);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("aligned operation must succeed");
+        let result = align_operation(&op, &rule).expect("aligned operation must succeed");
 
         assert_eq!(result.start(), TimePoint::from_attoseconds(20));
         assert_eq!(result.end(), TimePoint::from_attoseconds(30));
@@ -1760,22 +1626,11 @@ mod tests {
         let op = operation(1, 23, 33);
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("ceil alignment must succeed");
+        let result = align_operation(&op, &rule).expect("ceil alignment must succeed");
 
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(40)
-        );
-        assert_eq!(
-            result.duration(),
-            Duration::from_attoseconds(10)
-        );
+        assert_eq!(result.start(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.end(), TimePoint::from_attoseconds(40));
+        assert_eq!(result.duration(), Duration::from_attoseconds(10));
     }
 
     #[test]
@@ -1783,22 +1638,11 @@ mod tests {
         let op = operation(1, 23, 33);
         let rule = start_rule(10, AlignmentMode::Floor);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("floor alignment must succeed");
+        let result = align_operation(&op, &rule).expect("floor alignment must succeed");
 
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(20)
-        );
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.duration(),
-            Duration::from_attoseconds(10)
-        );
+        assert_eq!(result.start(), TimePoint::from_attoseconds(20));
+        assert_eq!(result.end(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.duration(), Duration::from_attoseconds(10));
     }
 
     #[test]
@@ -1806,23 +1650,15 @@ mod tests {
         let op = operation(1, 25, 35);
         let rule = start_rule(10, AlignmentMode::Nearest);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("nearest alignment must succeed");
+        let result = align_operation(&op, &rule).expect("nearest alignment must succeed");
 
         /*
          * The canonical alignment rule resolves exact ties deterministically.
          * The transformation delegates to that implementation rather than
          * duplicating tie-breaking policy.
          */
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(40)
-        );
+        assert_eq!(result.start(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.end(), TimePoint::from_attoseconds(40));
     }
 
     #[test]
@@ -1830,22 +1666,11 @@ mod tests {
         let op = operation(1, 23, 33);
         let rule = end_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("end alignment must succeed");
+        let result = align_operation(&op, &rule).expect("end alignment must succeed");
 
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(40)
-        );
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.duration(),
-            Duration::from_attoseconds(10)
-        );
+        assert_eq!(result.end(), TimePoint::from_attoseconds(40));
+        assert_eq!(result.start(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.duration(), Duration::from_attoseconds(10));
     }
 
     #[test]
@@ -1859,9 +1684,7 @@ mod tests {
             AlignmentMode::Strict,
         );
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("aligned duration must succeed");
+        let result = align_operation(&op, &rule).expect("aligned duration must succeed");
 
         assert_eq!(result.start(), op.start());
         assert_eq!(result.end(), op.end());
@@ -1890,22 +1713,11 @@ mod tests {
 
         let rule = both_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("compatible interval must succeed");
+        let result = align_operation(&op, &rule).expect("compatible interval must succeed");
 
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(40)
-        );
-        assert_eq!(
-            result.duration(),
-            Duration::from_attoseconds(10)
-        );
+        assert_eq!(result.start(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.end(), TimePoint::from_attoseconds(40));
+        assert_eq!(result.duration(), Duration::from_attoseconds(10));
     }
 
     #[test]
@@ -1923,13 +1735,9 @@ mod tests {
     fn none_alignment_is_identity() {
         let op = operation(1, 23, 30);
 
-        let rule = AlignmentRule::none(
-            AlignmentDomain::Operation,
-        );
+        let rule = AlignmentRule::none(AlignmentDomain::Operation);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("none alignment must succeed");
+        let result = align_operation(&op, &rule).expect("none alignment must succeed");
 
         assert_eq!(result.start(), op.start());
         assert_eq!(result.end(), op.end());
@@ -1941,14 +1749,9 @@ mod tests {
         let op = operation(42, 23, 33);
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("alignment must succeed");
+        let result = align_operation(&op, &rule).expect("alignment must succeed");
 
-        assert_eq!(
-            result.operation().operation_id(),
-            OperationId::new(42)
-        );
+        assert_eq!(result.operation().operation_id(), OperationId::new(42));
     }
 
     #[test]
@@ -1956,14 +1759,9 @@ mod tests {
         let op = operation(42, 23, 33);
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("alignment must succeed");
+        let result = align_operation(&op, &rule).expect("alignment must succeed");
 
-        assert_eq!(
-            result.operation().resources(),
-            op.resources()
-        );
+        assert_eq!(result.operation().resources(), op.resources());
     }
 
     #[test]
@@ -1973,21 +1771,11 @@ mod tests {
 
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operations(
-                [first.clone(), second.clone()],
-                &rule,
-            )
+        let result = align_operations([first.clone(), second.clone()], &rule)
             .expect("collection alignment must succeed");
 
-        assert_eq!(
-            result.operations()[0].operation_id(),
-            first.operation_id()
-        );
-        assert_eq!(
-            result.operations()[1].operation_id(),
-            second.operation_id()
-        );
+        assert_eq!(result.operations()[0].operation_id(), first.operation_id());
+        assert_eq!(result.operations()[1].operation_id(), second.operation_id());
     }
 
     #[test]
@@ -1997,24 +1785,13 @@ mod tests {
 
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operations([first, second], &rule)
-                .expect("alignment must succeed");
+        let result = align_operations([first, second], &rule).expect("alignment must succeed");
 
         let statistics = result.statistics();
 
-        assert_eq!(
-            statistics.operations_inspected(),
-            2
-        );
-        assert_eq!(
-            statistics.operations_changed(),
-            1
-        );
-        assert_eq!(
-            statistics.operations_unchanged(),
-            1
-        );
+        assert_eq!(statistics.operations_inspected(), 2);
+        assert_eq!(statistics.operations_changed(), 1);
+        assert_eq!(statistics.operations_unchanged(), 1);
     }
 
     #[test]
@@ -2022,18 +1799,10 @@ mod tests {
         let op = operation(1, 23, 23);
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("zero-duration operation can be aligned");
+        let result = align_operation(&op, &rule).expect("zero-duration operation can be aligned");
 
-        assert_eq!(
-            result.start(),
-            TimePoint::from_attoseconds(30)
-        );
-        assert_eq!(
-            result.end(),
-            TimePoint::from_attoseconds(30)
-        );
+        assert_eq!(result.start(), TimePoint::from_attoseconds(30));
+        assert_eq!(result.end(), TimePoint::from_attoseconds(30));
         assert_eq!(result.duration(), Duration::ZERO);
     }
 
@@ -2046,13 +1815,8 @@ mod tests {
         let op = operation(7, 13, 23);
         let rule = start_rule(10, AlignmentMode::Ceil);
 
-        let result =
-            align_operation(&op, &rule)
-                .expect("alignment must succeed");
+        let result = align_operation(&op, &rule).expect("alignment must succeed");
 
-        assert_eq!(
-            result.operation().resources(),
-            op.resources()
-        );
+        assert_eq!(result.operation().resources(), op.resources());
     }
 }

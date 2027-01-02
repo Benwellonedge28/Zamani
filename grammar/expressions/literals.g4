@@ -760,13 +760,13 @@ options {
  * rather than reproducing this token list.
  */
 literalExpression
-    : INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | CHAR_LITERAL
-    | BOOLEAN_LITERAL
-    | NIL_LITERAL
+    : INTEGER
+    | INTEGER
+    | FLOAT
+    | STRING
+    | CHAR
+    | ( TRUE | FALSE )
+    | NONE
     | QUANTUM_LITERAL
     | COMPLEX_LITERAL
     | DURATION_LITERAL

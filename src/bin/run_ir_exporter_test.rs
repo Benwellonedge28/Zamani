@@ -1,4 +1,7 @@
-use zamani_compiler::{compiler, compiler_types::{CompilerConfig, CompilationTarget}};
+use zamani_compiler::{
+    compiler,
+    compiler_types::{CompilationTarget, CompilerConfig},
+};
 
 fn main() {
     let mut config = CompilerConfig::default();

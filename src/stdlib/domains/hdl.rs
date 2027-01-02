@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -489,10 +488,7 @@ mod tests {
     #[test]
     fn standard_library_api_version_is_nonzero() {
         assert_ne!(domain_api_version(), 0);
-        assert_eq!(
-            domain_api_version(),
-            HDL_STDLIB_DOMAIN_API_VERSION
-        );
+        assert_eq!(domain_api_version(), HDL_STDLIB_DOMAIN_API_VERSION);
     }
 
     #[test]
@@ -503,10 +499,7 @@ mod tests {
 
         accepts_canonical_api(&standard_library_api);
 
-        assert_eq!(
-            standard_library_api.name(),
-            crate::hdl::api::api_name()
-        );
+        assert_eq!(standard_library_api.name(), crate::hdl::api::api_name());
 
         assert_eq!(
             standard_library_api.schema_version(),
@@ -516,9 +509,7 @@ mod tests {
 
     #[test]
     fn standard_library_program_is_the_canonical_semantic_program() {
-        fn accepts_canonical_program(
-            _: &crate::frontend::semantic::domains::hdl::HdlProgram
-        ) {}
+        fn accepts_canonical_program(_: &crate::frontend::semantic::domains::hdl::HdlProgram) {}
 
         let program = HdlProgram::default();
 
@@ -530,13 +521,9 @@ mod tests {
         let program = HdlProgram::default();
 
         let standard_library_result = validate(&program);
-        let canonical_result =
-            crate::frontend::semantic::domains::hdl::validate_hdl(&program);
+        let canonical_result = crate::frontend::semantic::domains::hdl::validate_hdl(&program);
 
-        assert_eq!(
-            standard_library_result,
-            canonical_result
-        );
+        assert_eq!(standard_library_result, canonical_result);
     }
 
     #[test]
@@ -545,8 +532,7 @@ mod tests {
 
         let result = api().validate(&program);
 
-        let canonical =
-            crate::frontend::semantic::domains::hdl::validate_hdl(&program);
+        let canonical = crate::frontend::semantic::domains::hdl::validate_hdl(&program);
 
         assert_eq!(result.status, canonical.status);
         assert_eq!(result.complete, canonical.complete);
@@ -557,19 +543,14 @@ mod tests {
     fn parser_limits_are_the_canonical_parser_limits() {
         let limits = HdlParserLimits::default();
 
-        fn accepts_canonical_limits(
-            _: &crate::frontend::parser::domains::hdl::HdlParserLimits
-        ) {}
+        fn accepts_canonical_limits(_: &crate::frontend::parser::domains::hdl::HdlParserLimits) {}
 
         accepts_canonical_limits(&limits);
     }
 
     #[test]
     fn canonical_hdlir_is_exposed_without_a_second_ir() {
-        fn accepts_canonical_hdlir(
-            _: &crate::hdl::hdlir::version::HdlIrVersion
-        ) {
-        }
+        fn accepts_canonical_hdlir(_: &crate::hdl::hdlir::version::HdlIrVersion) {}
 
         // The namespace itself is the canonical HDLIR module.
         let _canonical_module = crate::hdl::hdlir::version::HDLIR_VERSION;

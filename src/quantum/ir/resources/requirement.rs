@@ -184,15 +184,10 @@
 
 use std::fmt;
 
-use super::resource::{
-    ResourceCapacity,
-    ResourceError,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceRange,
-    ResourceScope,
-};
 use super::super::qubit::QubitId;
+use super::resource::{
+    ResourceCapacity, ResourceError, ResourceKind, ResourceQuantity, ResourceRange, ResourceScope,
+};
 
 // =============================================================================
 // Requirement identity
@@ -236,9 +231,10 @@ impl fmt::Display for ResourceRequirementId {
 // =============================================================================
 
 /// Semantic relationship between a requirement and the available capacity.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RequirementMode {
     /// The resource must exist and satisfy the specified range.
+    #[default]
     Required,
 
     /// The resource is useful but not mandatory for the semantic program.
@@ -250,12 +246,6 @@ pub enum RequirementMode {
     /// The resource is required only when the corresponding semantic feature
     /// is selected during lowering.
     Conditional,
-}
-
-impl Default for RequirementMode {
-    fn default() -> Self {
-        Self::Required
-    }
 }
 
 impl RequirementMode {
@@ -302,9 +292,10 @@ impl fmt::Display for RequirementMode {
 ///
 /// This identifies why the requirement exists without coupling the IR to a
 /// particular compiler pass implementation.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RequirementOrigin {
     /// Declared explicitly by the Zamani program.
+    #[default]
     Program,
 
     /// Implied by a semantic operation.
@@ -335,14 +326,12 @@ pub enum RequirementOrigin {
     Custom(String),
 }
 
-impl Default for RequirementOrigin {
-    fn default() -> Self {
-        Self::Program
-    }
-}
-
 impl RequirementOrigin {
     /// Creates a custom origin.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: requirement origin is empty.
     pub fn custom(value: impl Into<String>) -> Result<Self, RequirementError> {
         let value = value.into();
 
@@ -388,11 +377,7 @@ pub struct ResourceRequirement {
 impl ResourceRequirement {
     /// Creates a required exact global resource requirement.
     #[must_use]
-    pub fn exact(
-        id: ResourceRequirementId,
-        kind: ResourceKind,
-        amount: u64,
-    ) -> Self {
+    pub const fn exact(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
         Self {
             id,
             kind,
@@ -406,11 +391,7 @@ impl ResourceRequirement {
 
     /// Creates a required minimum global resource requirement.
     #[must_use]
-    pub fn at_least(
-        id: ResourceRequirementId,
-        kind: ResourceKind,
-        amount: u64,
-    ) -> Self {
+    pub const fn at_least(id: ResourceRequirementId, kind: ResourceKind, amount: u64) -> Self {
         Self {
             id,
             kind,
@@ -423,6 +404,10 @@ impl ResourceRequirement {
     }
 
     /// Creates a finite bounded global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `between` fails.
     pub fn between(
         id: ResourceRequirementId,
         kind: ResourceKind,
@@ -442,7 +427,7 @@ impl ResourceRequirement {
 
     /// Creates a requirement from an existing resource range.
     #[must_use]
-    pub fn from_range(
+    pub const fn from_range(
         id: ResourceRequirementId,
         kind: ResourceKind,
         range: ResourceRange,
@@ -466,7 +451,7 @@ impl ResourceRequirement {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -478,7 +463,7 @@ impl ResourceRequirement {
 
     /// Returns the semantic scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -490,7 +475,7 @@ impl ResourceRequirement {
 
     /// Returns the requirement origin.
     #[must_use]
-    pub fn origin(&self) -> &RequirementOrigin {
+    pub const fn origin(&self) -> &RequirementOrigin {
         &self.origin
     }
 
@@ -509,7 +494,7 @@ impl ResourceRequirement {
 
     /// Associates this requirement with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ResourceScope::LogicalQubit(qubit);
         self
     }
@@ -569,7 +554,7 @@ impl ResourceRequirement {
 
     /// Checks a finite capacity against this requirement.
     #[must_use]
-    pub fn accepts(&self, capacity: u64) -> bool {
+    pub const fn accepts(&self, capacity: u64) -> bool {
         self.range.accepts(capacity)
     }
 
@@ -593,6 +578,10 @@ impl ResourceRequirement {
     }
 
     /// Validates the local semantic invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: requirement label is empty; requirement origin is empty; requirement scope is empty.
     pub fn validate(&self) -> Result<(), RequirementError> {
         if let Some(label) = self.label() {
             if label.trim().is_empty() {
@@ -663,9 +652,7 @@ impl RequirementSatisfaction {
     pub const fn is_satisfied(&self) -> bool {
         matches!(
             self,
-            Self::Satisfied
-                | Self::OptionalUnavailable
-                | Self::ConditionalInactive
+            Self::Satisfied | Self::OptionalUnavailable | Self::ConditionalInactive
         )
     }
 
@@ -717,7 +704,7 @@ impl ResourceRequirements {
     ///
     /// The supplied order is preserved.
     #[must_use]
-    pub fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
+    pub const fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
         Self { requirements }
     }
 
@@ -725,10 +712,11 @@ impl ResourceRequirements {
     ///
     /// Duplicate requirement IDs are rejected because IDs are stable semantic
     /// identities within this collection.
-    pub fn add(
-        &mut self,
-        requirement: ResourceRequirement,
-    ) -> Result<(), RequirementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: two requirements use the same stable identity; or when `validate` fails.
+    pub fn add(&mut self, requirement: ResourceRequirement) -> Result<(), RequirementError> {
         requirement.validate()?;
 
         if self.contains_id(requirement.id()) {
@@ -740,6 +728,10 @@ impl ResourceRequirements {
     }
 
     /// Adds an exact required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when the input violates this function's preconditions.
     pub fn require_exact(
         &mut self,
         id: ResourceRequirementId,
@@ -750,6 +742,10 @@ impl ResourceRequirements {
     }
 
     /// Adds a minimum required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when the input violates this function's preconditions.
     pub fn require_at_least(
         &mut self,
         id: ResourceRequirementId,
@@ -760,6 +756,10 @@ impl ResourceRequirements {
     }
 
     /// Adds a bounded required global resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `between` fails.
     pub fn require_between(
         &mut self,
         id: ResourceRequirementId,
@@ -767,19 +767,15 @@ impl ResourceRequirements {
         minimum: u64,
         maximum: u64,
     ) -> Result<(), RequirementError> {
-        self.add(ResourceRequirement::between(
-            id,
-            kind,
-            minimum,
-            maximum,
-        )?)
+        self.add(ResourceRequirement::between(id, kind, minimum, maximum)?)
     }
 
     /// Adds an arbitrary requirement.
-    pub fn push(
-        &mut self,
-        requirement: ResourceRequirement,
-    ) -> Result<(), RequirementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when capacity is exhausted or the item is rejected.
+    pub fn push(&mut self, requirement: ResourceRequirement) -> Result<(), RequirementError> {
         self.add(requirement)
     }
 
@@ -791,25 +787,27 @@ impl ResourceRequirements {
 
     /// Returns the number of requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
     /// Returns an iterator over requirements.
-    pub fn iter(&self) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn iter(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements.iter()
     }
 
     /// Finds a requirement by stable identifier.
     #[must_use]
     pub fn get(&self, id: ResourceRequirementId) -> Option<&ResourceRequirement> {
-        self.requirements.iter().find(|requirement| requirement.id() == id)
+        self.requirements
+            .iter()
+            .find(|requirement| requirement.id() == id)
     }
 
     /// Returns whether an ID already exists.
@@ -819,48 +817,42 @@ impl ResourceRequirements {
     }
 
     /// Returns requirements for one resource kind.
-    pub fn for_kind(
-        &self,
-        kind: &ResourceKind,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn for_kind<'s>(
+        &'s self,
+        kind: &'s ResourceKind,
+    ) -> impl Iterator<Item = &'s ResourceRequirement> + 's {
         self.requirements
             .iter()
             .filter(move |requirement| requirement.kind() == kind)
     }
 
     /// Returns requirements for one kind and scope.
-    pub fn for_kind_and_scope(
-        &self,
-        kind: &ResourceKind,
-        scope: &ResourceScope,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
-        self.requirements.iter().filter(move |requirement| {
-            requirement.kind() == kind && requirement.scope() == scope
-        })
+    pub fn for_kind_and_scope<'s>(
+        &'s self,
+        kind: &'s ResourceKind,
+        scope: &'s ResourceScope,
+    ) -> impl Iterator<Item = &'s ResourceRequirement> + 's {
+        self.requirements
+            .iter()
+            .filter(move |requirement| requirement.kind() == kind && requirement.scope() == scope)
     }
 
     /// Returns all hard requirements.
-    pub fn required(
-        &self,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn required(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_required())
     }
 
     /// Returns all optional requirements.
-    pub fn optional(
-        &self,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn optional(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_optional())
     }
 
     /// Returns all conditional requirements.
-    pub fn conditional(
-        &self,
-    ) -> impl Iterator<Item = &ResourceRequirement> {
+    pub fn conditional(&self) -> impl Iterator<Item = &ResourceRequirement> + '_ {
         self.requirements
             .iter()
             .filter(|requirement| requirement.mode().is_conditional())
@@ -870,10 +862,11 @@ impl ResourceRequirements {
     ///
     /// Requirement identities remain independent and are checked for
     /// collisions.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> Result<(), RequirementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: two requirements use the same stable identity; requirement collection allocation failed; or when `try_reserve` fails.
+    pub fn merge(&mut self, other: &Self) -> Result<(), RequirementError> {
         for requirement in &other.requirements {
             if self.contains_id(requirement.id()) {
                 return Err(RequirementError::DuplicateId(requirement.id()));
@@ -884,8 +877,7 @@ impl ResourceRequirements {
             .try_reserve(other.requirements.len())
             .map_err(|_| RequirementError::AllocationFailure)?;
 
-        self.requirements
-            .extend(other.requirements.iter().cloned());
+        self.requirements.extend(other.requirements.iter().cloned());
 
         Ok(())
     }
@@ -896,6 +888,10 @@ impl ResourceRequirements {
     ///
     /// Optional and inactive conditional requirements do not increase the hard
     /// minimum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] in these cases: underlying resource-model error.
     pub fn minimum_required(
         &self,
         kind: &ResourceKind,
@@ -920,19 +916,19 @@ impl ResourceRequirements {
     ///
     /// The caller supplies capacities explicitly; this function performs no
     /// hardware discovery.
-    pub fn evaluate(
-        &self,
-        capacities: &[ResourceCapacity],
-    ) -> Vec<RequirementEvaluation> {
+    #[must_use]
+    pub fn evaluate(&self, capacities: &[ResourceCapacity]) -> Vec<RequirementEvaluation> {
         self.requirements
             .iter()
-            .map(|requirement| {
-                RequirementEvaluation::evaluate(requirement, capacities)
-            })
+            .map(|requirement| RequirementEvaluation::evaluate(requirement, capacities))
             .collect()
     }
 
     /// Validates every requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RequirementError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), RequirementError> {
         for requirement in &self.requirements {
             requirement.validate()?;
@@ -956,10 +952,7 @@ pub struct RequirementEvaluation {
 impl RequirementEvaluation {
     /// Evaluates a requirement against explicitly supplied capacities.
     #[must_use]
-    pub fn evaluate(
-        requirement: &ResourceRequirement,
-        capacities: &[ResourceCapacity],
-    ) -> Self {
+    pub fn evaluate(requirement: &ResourceRequirement, capacities: &[ResourceCapacity]) -> Self {
         if requirement.mode().is_conditional() {
             return Self {
                 requirement_id: requirement.id(),
@@ -968,8 +961,7 @@ impl RequirementEvaluation {
         }
 
         let matching = capacities.iter().find(|capacity| {
-            capacity.kind() == requirement.kind()
-                && capacity.scope() == requirement.scope()
+            capacity.kind() == requirement.kind() && capacity.scope() == requirement.scope()
         });
 
         let result = match matching {
@@ -984,9 +976,7 @@ impl RequirementEvaluation {
                         }
                     } else {
                         match requirement.maximum() {
-                            ResourceQuantity::Finite(maximum)
-                                if value > maximum =>
-                            {
+                            ResourceQuantity::Finite(maximum) if value > maximum => {
                                 RequirementSatisfaction::ExceedsMaximum {
                                     maximum,
                                     available: value,
@@ -1022,7 +1012,7 @@ impl RequirementEvaluation {
 
     /// Returns the evaluation result.
     #[must_use]
-    pub fn result(&self) -> &RequirementSatisfaction {
+    pub const fn result(&self) -> &RequirementSatisfaction {
         &self.result
     }
 
@@ -1074,22 +1064,14 @@ impl fmt::Display for RequirementError {
                 write!(formatter, "duplicate resource requirement id: {id}")
             }
 
-            Self::EmptyLabel => {
-                formatter.write_str("resource requirement label cannot be empty")
-            }
+            Self::EmptyLabel => formatter.write_str("resource requirement label cannot be empty"),
 
-            Self::EmptyOrigin => {
-                formatter.write_str("resource requirement origin cannot be empty")
-            }
+            Self::EmptyOrigin => formatter.write_str("resource requirement origin cannot be empty"),
 
-            Self::EmptyScope => {
-                formatter.write_str("resource requirement scope cannot be empty")
-            }
+            Self::EmptyScope => formatter.write_str("resource requirement scope cannot be empty"),
 
             Self::AllocationFailure => {
-                formatter.write_str(
-                    "resource requirement collection allocation failed",
-                )
+                formatter.write_str("resource requirement collection allocation failed")
             }
         }
     }
@@ -1117,11 +1099,7 @@ mod tests {
 
     #[test]
     fn exact_requirement_accepts_exact_capacity() {
-        let requirement = ResourceRequirement::exact(
-            id(1),
-            ResourceKind::logical_qubits(),
-            8,
-        );
+        let requirement = ResourceRequirement::exact(id(1), ResourceKind::logical_qubits(), 8);
 
         assert!(requirement.accepts(8));
         assert!(!requirement.accepts(7));
@@ -1130,11 +1108,8 @@ mod tests {
 
     #[test]
     fn minimum_requirement_scales_without_architectural_limit() {
-        let requirement = ResourceRequirement::at_least(
-            id(1),
-            ResourceKind::logical_qubits(),
-            1_000_000,
-        );
+        let requirement =
+            ResourceRequirement::at_least(id(1), ResourceKind::logical_qubits(), 1_000_000);
 
         assert!(requirement.accepts(1_000_000));
         assert!(requirement.accepts(u64::MAX));
@@ -1142,11 +1117,8 @@ mod tests {
 
     #[test]
     fn unbounded_range_is_not_numeric_maximum() {
-        let requirement = ResourceRequirement::at_least(
-            id(1),
-            ResourceKind::logical_qubits(),
-            u64::MAX,
-        );
+        let requirement =
+            ResourceRequirement::at_least(id(1), ResourceKind::logical_qubits(), u64::MAX);
 
         assert!(requirement.is_unbounded());
         assert!(requirement.accepts(u64::MAX));
@@ -1156,27 +1128,15 @@ mod tests {
     fn logical_qubit_scope_uses_canonical_qubit_id() {
         let qubit = QubitId::new(17);
 
-        let requirement = ResourceRequirement::exact(
-            id(1),
-            ResourceKind::logical_qubits(),
-            1,
-        )
-        .for_logical_qubit(qubit);
+        let requirement = ResourceRequirement::exact(id(1), ResourceKind::logical_qubits(), 1)
+            .for_logical_qubit(qubit);
 
-        assert_eq!(
-            requirement.scope().logical_qubit_id(),
-            Some(qubit)
-        );
+        assert_eq!(requirement.scope().logical_qubit_id(), Some(qubit));
     }
 
     #[test]
     fn optional_requirement_can_be_missing() {
-        let requirement = ResourceRequirement::exact(
-            id(1),
-            ResourceKind::channels(),
-            1,
-        )
-        .optional();
+        let requirement = ResourceRequirement::exact(id(1), ResourceKind::channels(), 1).optional();
 
         let collection = ResourceRequirements::from_vec(vec![requirement]);
 
@@ -1193,11 +1153,7 @@ mod tests {
 
     #[test]
     fn required_missing_resource_is_failure() {
-        let requirement = ResourceRequirement::exact(
-            id(1),
-            ResourceKind::logical_qubits(),
-            8,
-        );
+        let requirement = ResourceRequirement::exact(id(1), ResourceKind::logical_qubits(), 8);
 
         let collection = ResourceRequirements::from_vec(vec![requirement]);
 
@@ -1216,46 +1172,28 @@ mod tests {
 
     #[test]
     fn finite_capacity_satisfies_requirement() {
-        let requirement = ResourceRequirement::at_least(
-            id(1),
-            ResourceKind::logical_qubits(),
-            8,
-        );
+        let requirement = ResourceRequirement::at_least(id(1), ResourceKind::logical_qubits(), 8);
 
-        let capacity = ResourceCapacity::finite(
-            ResourceKind::logical_qubits(),
-            16,
-        );
+        let capacity = ResourceCapacity::finite(ResourceKind::logical_qubits(), 16);
 
         assert!(requirement.satisfies(&capacity));
     }
 
     #[test]
     fn unbounded_capacity_satisfies_requirement() {
-        let requirement = ResourceRequirement::at_least(
-            id(1),
-            ResourceKind::logical_qubits(),
-            u64::MAX,
-        );
+        let requirement =
+            ResourceRequirement::at_least(id(1), ResourceKind::logical_qubits(), u64::MAX);
 
-        let capacity =
-            ResourceCapacity::unbounded(ResourceKind::logical_qubits());
+        let capacity = ResourceCapacity::unbounded(ResourceKind::logical_qubits());
 
         assert!(requirement.satisfies(&capacity));
     }
 
     #[test]
     fn mismatched_kind_is_rejected() {
-        let requirement = ResourceRequirement::exact(
-            id(1),
-            ResourceKind::logical_qubits(),
-            8,
-        );
+        let requirement = ResourceRequirement::exact(id(1), ResourceKind::logical_qubits(), 8);
 
-        let capacity = ResourceCapacity::finite(
-            ResourceKind::physical_qubits(),
-            8,
-        );
+        let capacity = ResourceCapacity::finite(ResourceKind::physical_qubits(), 8);
 
         assert!(!requirement.satisfies(&capacity));
     }
@@ -1272,18 +1210,13 @@ mod tests {
             ))
             .expect("first requirement should succeed");
 
-        let result = requirements.add(
-            ResourceRequirement::exact(
-                id(1),
-                ResourceKind::classical_bits(),
-                1,
-            ),
-        );
+        let result = requirements.add(ResourceRequirement::exact(
+            id(1),
+            ResourceKind::classical_bits(),
+            1,
+        ));
 
-        assert_eq!(
-            result,
-            Err(RequirementError::DuplicateId(id(1)))
-        );
+        assert_eq!(result, Err(RequirementError::DuplicateId(id(1))));
     }
 
     #[test]
@@ -1306,10 +1239,8 @@ mod tests {
             ))
             .expect("second requirement should succeed");
 
-        let result = requirements.minimum_required(
-            &ResourceKind::logical_qubits(),
-            &ResourceScope::Global,
-        );
+        let result =
+            requirements.minimum_required(&ResourceKind::logical_qubits(), &ResourceScope::Global);
 
         assert_eq!(
             result,
@@ -1326,9 +1257,7 @@ mod tests {
 
         assert_eq!(
             origin,
-            RequirementOrigin::Custom(
-                String::from("future_quantum_model")
-            )
+            RequirementOrigin::Custom(String::from("future_quantum_model"))
         );
     }
 
@@ -1352,14 +1281,8 @@ mod tests {
             ))
             .expect("requirement should succeed");
 
-        assert_eq!(
-            requirements.as_slice()[0].id(),
-            id(2)
-        );
+        assert_eq!(requirements.as_slice()[0].id(), id(2));
 
-        assert_eq!(
-            requirements.as_slice()[1].id(),
-            id(1)
-        );
+        assert_eq!(requirements.as_slice()[1].id(), id(1));
     }
 }

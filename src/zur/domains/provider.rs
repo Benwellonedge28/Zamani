@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -196,18 +195,12 @@
 use crate::stdlib::provider::ProviderDescriptor;
 
 use crate::zur::contracts::provider::{
-    validate_provider_contract,
-    ExecutionProvider,
-    ProviderContract,
-    ProviderInterfaceId,
+    validate_provider_contract, ExecutionProvider, ProviderContract, ProviderInterfaceId,
 };
 
 use crate::zur::domains::descriptor::DomainDescriptor;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTIFICATION
@@ -280,41 +273,29 @@ pub fn validate_domain_provider_contract(
     provider_contract: &ProviderContract,
     domains: &[DomainDescriptor],
 ) -> ZurResult<()> {
-
     if provider_descriptor != provider_contract.descriptor() {
-        return Err(
-            ZurError::compatibility(
-                "standard-library provider descriptor and ZUR \
+        return Err(ZurError::compatibility(
+            "standard-library provider descriptor and ZUR \
                  execution-provider descriptor do not agree",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_domain_provider_contract")
-            .with_provider(
-                provider_descriptor.id().to_string(),
-            ),
-        );
+        )
+        .with_component(COMPONENT)
+        .with_operation("validate_domain_provider_contract")
+        .with_provider(provider_descriptor.id().to_string()));
     }
 
-    validate_provider_contract(provider_contract)
-        .map_err(|error| {
-            error
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider_contract")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                )
-        })?;
+    validate_provider_contract(provider_contract).map_err(|error| {
+        error
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider_contract")
+            .with_provider(provider_descriptor.id().to_string())
+    })?;
 
     if domains.is_empty() {
         return Err(
-            ZurError::invalid_input(
-                "a domain provider must declare at least one domain",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_domain_provider_contract")
-            .with_provider(
-                provider_descriptor.id().to_string(),
-            ),
+            ZurError::invalid_input("a domain provider must declare at least one domain")
+                .with_component(COMPONENT)
+                .with_operation("validate_domain_provider_contract")
+                .with_provider(provider_descriptor.id().to_string()),
         );
     }
 
@@ -323,22 +304,18 @@ pub fn validate_domain_provider_contract(
     //
     // Collect identities once so that validation is not dependent
     // on the provider's interface declaration order.
-    let implemented_interfaces =
-        provider_contract
-            .interfaces()
-            .iter()
-            .map(|interface| interface.id().clone())
-            .collect::<std::collections::BTreeSet<_>>();
+    let implemented_interfaces = provider_contract
+        .interfaces()
+        .iter()
+        .map(|interface| interface.id().clone())
+        .collect::<std::collections::BTreeSet<_>>();
 
     for (index, domain) in domains.iter().enumerate() {
-
         domain.validate().map_err(|error| {
             error
                 .with_component(COMPONENT)
                 .with_operation("validate_domain_provider_contract")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                )
+                .with_provider(provider_descriptor.id().to_string())
         })?;
 
         // A provider may implement multiple domains, but the same
@@ -347,21 +324,15 @@ pub fn validate_domain_provider_contract(
             .iter()
             .any(|previous| previous.domain() == domain.domain())
         {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "domain {} is declared more than once \
+            return Err(ZurError::invalid_input(format!(
+                "domain {} is declared more than once \
                          by provider {}",
-                        domain.domain().qualified_name(),
-                        provider_descriptor.id(),
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider_contract")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                ),
-            );
+                domain.domain().qualified_name(),
+                provider_descriptor.id(),
+            ))
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider_contract")
+            .with_provider(provider_descriptor.id().to_string()));
         }
 
         // DomainDescriptor owns the list of interfaces associated
@@ -372,30 +343,21 @@ pub fn validate_domain_provider_contract(
         //
         // A valid provider/domain relationship requires at least
         // one matching interface.
-        let has_implemented_interface =
-            domain
-                .interfaces()
-                .iter()
-                .any(|interface| {
-                    implemented_interfaces.contains(interface)
-                });
+        let has_implemented_interface = domain
+            .interfaces()
+            .iter()
+            .any(|interface| implemented_interfaces.contains(interface));
 
         if !has_implemented_interface {
-            return Err(
-                ZurError::compatibility(
-                    format!(
-                        "provider {} does not implement any \
+            return Err(ZurError::compatibility(format!(
+                "provider {} does not implement any \
                          interface declared by domain {}",
-                        provider_descriptor.id(),
-                        domain.domain().qualified_name(),
-                    ),
-                )
-                .with_component(COMPONENT)
-                .with_operation("validate_domain_provider_contract")
-                .with_provider(
-                    provider_descriptor.id().to_string(),
-                ),
-            );
+                provider_descriptor.id(),
+                domain.domain().qualified_name(),
+            ))
+            .with_component(COMPONENT)
+            .with_operation("validate_domain_provider_contract")
+            .with_provider(provider_descriptor.id().to_string()));
         }
     }
 
@@ -479,7 +441,6 @@ pub fn validate_domain_provider_contract(
 /// The canonical lifecycle manager coordinates initialization,
 /// dependencies, admission, readiness and shutdown.
 pub trait DomainProvider: ExecutionProvider {
-
     /// Returns the canonical descriptors of the computational
     /// domains implemented by this provider.
     ///
@@ -517,7 +478,6 @@ pub trait DomainProvider: ExecutionProvider {
     /// Returns a structured error when the domain descriptors
     /// and canonical provider execution contract disagree.
     fn validate_domain_integration(&self) -> ZurResult<()> {
-
         validate_domain_provider_contract(
             self.descriptor(),
             self.execution_contract(),
@@ -537,7 +497,6 @@ pub trait DomainProvider: ExecutionProvider {
         &self,
         domain: &crate::frontend::ast::node::domains::domain::Domain,
     ) -> bool {
-
         self.domain_descriptors()
             .iter()
             .any(|descriptor| descriptor.domain() == domain)
@@ -557,7 +516,6 @@ pub trait DomainProvider: ExecutionProvider {
         domain: &crate::frontend::ast::node::domains::domain::Domain,
         interface: &ProviderInterfaceId,
     ) -> bool {
-
         self.domain_descriptors()
             .iter()
             .filter(|descriptor| descriptor.domain() == domain)
@@ -567,9 +525,7 @@ pub trait DomainProvider: ExecutionProvider {
                         .execution_contract()
                         .interfaces()
                         .iter()
-                        .any(|implemented| {
-                            implemented.id() == interface
-                        })
+                        .any(|implemented| implemented.id() == interface)
             })
     }
 }
@@ -591,10 +547,7 @@ pub trait DomainProvider: ExecutionProvider {
 /// # Errors
 ///
 /// Returns the canonical structured validation error.
-pub fn validate_domain_descriptor(
-    descriptor: &DomainDescriptor,
-) -> ZurResult<()> {
-
+pub fn validate_domain_descriptor(descriptor: &DomainDescriptor) -> ZurResult<()> {
     descriptor.validate().map_err(|error| {
         error
             .with_component(COMPONENT)
@@ -622,40 +575,30 @@ pub fn validate_domain_interface_implementation(
     domain: &DomainDescriptor,
     provider: &ProviderContract,
 ) -> ZurResult<()> {
-
     validate_domain_descriptor(domain)?;
 
     validate_provider_contract(provider)?;
 
-    let implemented =
-        provider
-            .interfaces()
-            .iter()
-            .map(|interface| interface.id())
-            .collect::<std::collections::BTreeSet<_>>();
+    let implemented = provider
+        .interfaces()
+        .iter()
+        .map(|interface| interface.id())
+        .collect::<std::collections::BTreeSet<_>>();
 
     if !domain
         .interfaces()
         .iter()
         .any(|interface| implemented.contains(interface))
     {
-        return Err(
-            ZurError::compatibility(
-                format!(
-                    "provider {} does not implement an interface \
+        return Err(ZurError::compatibility(format!(
+            "provider {} does not implement an interface \
                      declared by domain {}",
-                    provider.provider_id(),
-                    domain.domain().qualified_name(),
-                ),
-            )
-            .with_component(COMPONENT)
-            .with_operation(
-                "validate_domain_interface_implementation",
-            )
-            .with_provider(
-                provider.provider_id().to_string(),
-            ),
-        );
+            provider.provider_id(),
+            domain.domain().qualified_name(),
+        ))
+        .with_component(COMPONENT)
+        .with_operation("validate_domain_interface_implementation")
+        .with_provider(provider.provider_id().to_string()));
     }
 
     Ok(())
@@ -672,37 +615,21 @@ mod tests {
 
     use crate::frontend::ast::node::domains::domain::Domain;
 
-    use crate::zur::contracts::provider::{
-        ProviderInterfaceId,
-    };
+    use crate::zur::contracts::provider::ProviderInterfaceId;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        Version,
-    };
+    use crate::zur::version::{ServiceContractVersion, Version};
 
-    fn domain_descriptor(
-        namespace: &str,
-        name: &str,
-        interface_name: &str,
-    ) -> DomainDescriptor {
-
+    fn domain_descriptor(namespace: &str, name: &str, interface_name: &str) -> DomainDescriptor {
         let mut descriptor = DomainDescriptor::new(
-            Domain::new(namespace, name)
-                .expect("test domain must be valid"),
-
-            ServiceContractVersion::new(
-                Version::new(1, 0, 0),
-            ),
-
+            Domain::new(namespace, name).expect("test domain must be valid"),
+            ServiceContractVersion::new(Version::new(1, 0, 0)),
             format!("{name} test domain"),
         )
         .expect("test descriptor must be valid");
 
         descriptor
             .insert_interface(
-                ProviderInterfaceId::new(interface_name)
-                    .expect("test interface must be valid"),
+                ProviderInterfaceId::new(interface_name).expect("test interface must be valid"),
             )
             .expect("test interface must be unique");
 
@@ -711,110 +638,53 @@ mod tests {
 
     #[test]
     fn validates_individual_domain_descriptors() {
+        let descriptor = domain_descriptor("zamani", "classical", "zamani.classical.execution");
 
-        let descriptor = domain_descriptor(
-            "zamani",
-            "classical",
-            "zamani.classical.execution",
-        );
-
-        assert!(
-            validate_domain_descriptor(&descriptor).is_ok()
-        );
+        assert!(validate_domain_descriptor(&descriptor).is_ok());
     }
 
     #[test]
     fn accepts_open_world_domain_namespaces() {
+        let descriptor = domain_descriptor("future", "photonics", "future.photonics.execution");
 
-        let descriptor = domain_descriptor(
-            "future",
-            "photonics",
-            "future.photonics.execution",
-        );
-
-        assert_eq!(
-            descriptor.domain().qualified_name(),
-            "future.photonics",
-        );
+        assert_eq!(descriptor.domain().qualified_name(), "future.photonics",);
     }
 
     #[test]
     fn supports_multiple_independent_domain_descriptors() {
-
         let domains = vec![
-            domain_descriptor(
-                "zamani",
-                "classical",
-                "zamani.classical.execution",
-            ),
-
-            domain_descriptor(
-                "zamani",
-                "quantum",
-                "zamani.quantum.execution",
-            ),
-
-            domain_descriptor(
-                "future",
-                "photonics",
-                "future.photonics.execution",
-            ),
+            domain_descriptor("zamani", "classical", "zamani.classical.execution"),
+            domain_descriptor("zamani", "quantum", "zamani.quantum.execution"),
+            domain_descriptor("future", "photonics", "future.photonics.execution"),
         ];
 
         assert_eq!(domains.len(), 3);
 
-        assert_ne!(
-            domains[0].domain(),
-            domains[1].domain(),
-        );
+        assert_ne!(domains[0].domain(), domains[1].domain(),);
 
-        assert_ne!(
-            domains[1].domain(),
-            domains[2].domain(),
-        );
+        assert_ne!(domains[1].domain(), domains[2].domain(),);
     }
 
     #[test]
     fn domain_descriptors_preserve_interface_identity() {
+        let descriptor = domain_descriptor("zamani", "quantum", "zamani.quantum.execution");
 
-        let descriptor = domain_descriptor(
-            "zamani",
-            "quantum",
-            "zamani.quantum.execution",
-        );
+        let interface = ProviderInterfaceId::new("zamani.quantum.execution").unwrap();
 
-        let interface = ProviderInterfaceId::new(
-            "zamani.quantum.execution",
-        )
-        .unwrap();
-
-        assert!(
-            descriptor.supports_interface(&interface)
-        );
+        assert!(descriptor.supports_interface(&interface));
     }
 
     #[test]
     fn domain_interface_lookup_is_exact() {
+        let descriptor = domain_descriptor("zamani", "classical", "zamani.classical.execution");
 
-        let descriptor = domain_descriptor(
-            "zamani",
-            "classical",
-            "zamani.classical.execution",
-        );
+        let different_interface = ProviderInterfaceId::new("zamani.quantum.execution").unwrap();
 
-        let different_interface = ProviderInterfaceId::new(
-            "zamani.quantum.execution",
-        )
-        .unwrap();
-
-        assert!(
-            !descriptor.supports_interface(&different_interface)
-        );
+        assert!(!descriptor.supports_interface(&different_interface));
     }
 
     #[test]
     fn future_domain_identity_is_not_a_closed_enum() {
-
         let descriptor = domain_descriptor(
             "future",
             "new_architecture",

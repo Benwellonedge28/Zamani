@@ -354,6 +354,7 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Constructs a schema version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -365,6 +366,7 @@ impl SchemaVersion {
     /// Returns whether two versions have the same compatibility domain.
     ///
     /// A major-version mismatch is potentially breaking.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -374,6 +376,7 @@ impl SchemaVersion {
     ///
     /// This deliberately performs only the conservative major-version check.
     /// Decoder policy must perform any additional minor/feature checks.
+    #[must_use]
     pub const fn potentially_compatible_with(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -387,13 +390,7 @@ impl Default for SchemaVersion {
 
 impl fmt::Display for SchemaVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -422,10 +419,8 @@ pub enum SchemaCompatibility {
 
 impl SchemaCompatibility {
     /// Classifies two schema versions.
-    pub const fn classify(
-        supported: SchemaVersion,
-        encountered: SchemaVersion,
-    ) -> Self {
+    #[must_use]
+    pub const fn classify(supported: SchemaVersion, encountered: SchemaVersion) -> Self {
         if supported.major != encountered.major {
             return Self::IncompatibleMajor;
         }
@@ -437,9 +432,7 @@ impl SchemaCompatibility {
             return Self::Exact;
         }
 
-        if supported.major == encountered.major
-            && supported.minor == encountered.minor
-        {
+        if supported.major == encountered.major && supported.minor == encountered.minor {
             return Self::PatchDifference;
         }
 
@@ -452,6 +445,7 @@ impl SchemaCompatibility {
 
     /// Returns whether this classification is structurally compatible without
     /// requiring a major-version migration.
+    #[must_use]
     pub const fn same_major(self) -> bool {
         !matches!(self, Self::IncompatibleMajor)
     }
@@ -471,11 +465,13 @@ pub struct SerializedId(pub u64);
 
 impl SerializedId {
     /// Constructs an ID representation.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the stable numeric representation.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -539,6 +535,7 @@ pub struct SerializedTime {
 
 impl SerializedTime {
     /// Constructs a serialized time value.
+    #[must_use]
     pub const fn new(value: i128, unit: TimeUnit) -> Self {
         Self { value, unit }
     }
@@ -589,6 +586,7 @@ pub struct SerializedTimeInterval {
 
 impl SerializedTimeInterval {
     /// Constructs an interval.
+    #[must_use]
     pub const fn new(start: SerializedTime, end: SerializedTime) -> Self {
         Self { start, end }
     }
@@ -946,8 +944,8 @@ pub struct SerializedCondition {
     pub dependencies: Vec<SerializedClassicalDependencyId>,
 
     /// Opaque expression representation.
-///
-/// The canonical classical expression remains owned by the canonical IR.
+    ///
+    /// The canonical classical expression remains owned by the canonical IR.
     pub expression: String,
 }
 
@@ -1110,9 +1108,9 @@ pub struct SerializedObjectiveWeight {
     pub name: String,
 
     /// Fixed-point representation.
-///
-/// The scale is supplied explicitly so no floating-point serialization is
-/// required for deterministic persistence.
+    ///
+    /// The scale is supplied explicitly so no floating-point serialization is
+    /// required for deterministic persistence.
     pub numerator: i128,
 
     /// Positive scale denominator.
@@ -1279,7 +1277,7 @@ pub struct SerializedKeyValue {
 /// `None` means that this particular limit was not imposed by the caller.
 ///
 /// The schema never supplies an implicit maximum.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub struct SchemaDecodeLimits {
     /// Maximum number of operations the caller is willing to materialize.
     pub max_operations: Option<u64>,
@@ -1306,21 +1304,6 @@ pub struct SchemaDecodeLimits {
     pub max_string_bytes: Option<u64>,
 }
 
-impl Default for SchemaDecodeLimits {
-    fn default() -> Self {
-        Self {
-            max_operations: None,
-            max_dependencies: None,
-            max_reservations: None,
-            max_resources: None,
-            max_logical_qubits: None,
-            max_physical_qubits: None,
-            max_metadata_entries: None,
-            max_string_bytes: None,
-        }
-    }
-}
-
 // =============================================================================
 // Validation error vocabulary
 // =============================================================================
@@ -1341,56 +1324,34 @@ pub enum SchemaValidationError {
     InvalidVersion,
 
     /// Required string was empty.
-    EmptyRequiredField {
-        field: &'static str,
-    },
+    EmptyRequiredField { field: &'static str },
 
     /// Required identifier was invalid for the consuming contract.
-    InvalidIdentifier {
-        field: &'static str,
-        value: u64,
-    },
+    InvalidIdentifier { field: &'static str, value: u64 },
 
     /// Invalid time interval.
-    InvalidInterval {
-        field: &'static str,
-    },
+    InvalidInterval { field: &'static str },
 
     /// End precedes start.
-    EndBeforeStart {
-        field: &'static str,
-    },
+    EndBeforeStart { field: &'static str },
 
     /// Zero denominator.
-    ZeroDenominator {
-        field: &'static str,
-    },
+    ZeroDenominator { field: &'static str },
 
     /// Invalid objective weight.
-    InvalidObjectiveWeight {
-        field: &'static str,
-    },
+    InvalidObjectiveWeight { field: &'static str },
 
     /// Cross-reference points at a nonexistent operation.
-    MissingOperationReference {
-        operation_id: SerializedOperationId,
-    },
+    MissingOperationReference { operation_id: SerializedOperationId },
 
     /// Cross-reference points at a nonexistent resource.
-    MissingResourceReference {
-        resource_id: SerializedResourceId,
-    },
+    MissingResourceReference { resource_id: SerializedResourceId },
 
     /// Duplicate semantic identity where uniqueness is required.
-    DuplicateIdentity {
-        id: SerializedId,
-    },
+    DuplicateIdentity { id: SerializedId },
 
     /// A caller-provided decode limit was exceeded.
-    DecodeLimitExceeded {
-        field: &'static str,
-        limit: u64,
-    },
+    DecodeLimitExceeded { field: &'static str, limit: u64 },
 }
 
 impl fmt::Display for SchemaValidationError {
@@ -1401,8 +1362,7 @@ impl fmt::Display for SchemaValidationError {
                 encountered,
             } => write!(
                 formatter,
-                "unsupported scheduling schema major version: supported {}, encountered {}",
-                supported, encountered
+                "unsupported scheduling schema major version: supported {supported}, encountered {encountered}"
             ),
 
             Self::InvalidVersion => {
@@ -1459,8 +1419,7 @@ impl fmt::Display for SchemaValidationError {
             Self::DecodeLimitExceeded { field, limit } => {
                 write!(
                     formatter,
-                    "schema decode limit exceeded for `{field}`: {}",
-                    limit
+                    "schema decode limit exceeded for `{field}`: {limit}"
                 )
             }
         }
@@ -1478,17 +1437,17 @@ impl SerializedTimeInterval {
     ///
     /// This method intentionally does not perform unit conversion. Unit
     /// normalization belongs to the timing subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: invalid time interval; end precedes start.
     pub fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.start.unit != self.end.unit {
-            return Err(SchemaValidationError::InvalidInterval {
-                field: "interval",
-            });
+            return Err(SchemaValidationError::InvalidInterval { field: "interval" });
         }
 
         if self.end.value < self.start.value {
-            return Err(SchemaValidationError::EndBeforeStart {
-                field: "interval",
-            });
+            return Err(SchemaValidationError::EndBeforeStart { field: "interval" });
         }
 
         Ok(())
@@ -1497,7 +1456,11 @@ impl SerializedTimeInterval {
 
 impl SerializedObjectiveWeight {
     /// Validates an objective weight.
-    pub fn validate(&self) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: zero denominator.
+    pub const fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.denominator == 0 {
             return Err(SchemaValidationError::ZeroDenominator {
                 field: "objective.weight.denominator",
@@ -1510,7 +1473,11 @@ impl SerializedObjectiveWeight {
 
 impl SerializedTimingResolution {
     /// Validates the rational timing resolution representation.
-    pub fn validate(&self) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: zero denominator; invalid time interval.
+    pub const fn validate(&self) -> Result<(), SchemaValidationError> {
         if self.denominator == 0 {
             return Err(SchemaValidationError::ZeroDenominator {
                 field: "timing.resolution.denominator",
@@ -1533,6 +1500,10 @@ impl SchedulingDocument {
     ///
     /// This is deliberately structural validation only. Full schedule
     /// verification belongs to `scheduling::verification`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] in these cases: unsupported major schema version; required string was empty; invalid time interval; end precedes start; or when `validate` fails.
     pub fn validate_schema(&self) -> Result<(), SchemaValidationError> {
         if self.schema.major != SCHEDULING_SCHEMA_MAJOR {
             return Err(SchemaValidationError::UnsupportedMajorVersion {
@@ -1547,7 +1518,7 @@ impl SchedulingDocument {
             });
         }
 
-        if let Some(resolution) = self.schedule.timing.resolution {
+        if let Some(resolution) = &self.schedule.timing.resolution {
             resolution.validate()?;
         }
 
@@ -1577,15 +1548,11 @@ impl SchedulingDocument {
             if operation.start.unit != operation.duration.unit
                 || operation.end.unit != operation.start.unit
             {
-                return Err(SchemaValidationError::InvalidInterval {
-                    field: "operation",
-                });
+                return Err(SchemaValidationError::InvalidInterval { field: "operation" });
             }
 
             if operation.end.value < operation.start.value {
-                return Err(SchemaValidationError::EndBeforeStart {
-                    field: "operation",
-                });
+                return Err(SchemaValidationError::EndBeforeStart { field: "operation" });
             }
         }
 
@@ -1601,11 +1568,7 @@ impl SchedulingDocument {
     }
 
     fn objective_weights(&self) -> Vec<&SerializedObjectiveWeight> {
-        self.schedule
-            .objective
-            .weights
-            .iter()
-            .collect()
+        self.schedule.objective.weights.iter().collect()
     }
 }
 
@@ -1615,30 +1578,49 @@ impl SchedulingDocument {
 
 impl SchemaDecodeLimits {
     /// Checks an operation count against the caller's explicit limit.
-    pub fn check_operations(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn check_operations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("operations", count, self.max_operations)
     }
 
     /// Checks a dependency count.
-    pub fn check_dependencies(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn check_dependencies(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("dependencies", count, self.max_dependencies)
     }
 
     /// Checks a reservation count.
-    pub fn check_reservations(
-        &self,
-        count: usize,
-    ) -> Result<(), SchemaValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaValidationError`] when the check fails.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn check_reservations(&self, count: usize) -> Result<(), SchemaValidationError> {
         self.check_count("reservations", count, self.max_reservations)
     }
 
-    fn check_count(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn check_count(
         &self,
         field: &'static str,
         count: usize,
@@ -1646,10 +1628,7 @@ impl SchemaDecodeLimits {
     ) -> Result<(), SchemaValidationError> {
         if let Some(limit) = limit {
             if (count as u64) > limit {
-                return Err(SchemaValidationError::DecodeLimitExceeded {
-                    field,
-                    limit,
-                });
+                return Err(SchemaValidationError::DecodeLimitExceeded { field, limit });
             }
         }
 
@@ -2016,3 +1995,10 @@ const _: () = {
 // =============================================================================
 // End of schema contract
 // =============================================================================
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::scheduling::serialization::encode::DIGEST_LENGTH;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_MAGIC;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_VERSION_MAJOR;
+pub use crate::quantum::scheduling::serialization::encode::FORMAT_VERSION_MINOR;
+pub use crate::quantum::scheduling::serialization::encode::HEADER_LENGTH;

@@ -282,7 +282,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM AST;
+//! - `OpenQASM` AST;
 //! - routing;
 //! - scheduling;
 //! - optimization;
@@ -500,13 +500,13 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
+use crate::frontend::ast::node::source::Span;
 use crate::frontend::ast::node::{
     metadata::NodeMetadata,
     node::Node,
     node_id::NodeId,
     node_kind::{CoreNodeKind, NodeKind},
 };
-use crate::frontend::ast::source::Span;
 
 /// Stable logical schema identifier for this node contract.
 ///
@@ -587,13 +587,9 @@ impl fmt::Display for LambdaExpressionError {
                 )
             }
 
-            Self::InvalidNodeId => {
-                formatter.write_str("lambda expression has invalid node id")
-            }
+            Self::InvalidNodeId => formatter.write_str("lambda expression has invalid node id"),
 
-            Self::MissingBody => {
-                formatter.write_str("lambda expression requires a body")
-            }
+            Self::MissingBody => formatter.write_str("lambda expression requires a body"),
 
             Self::InvalidParameterReference { index, id } => {
                 write!(
@@ -617,10 +613,7 @@ impl fmt::Display for LambdaExpressionError {
             }
 
             Self::InvalidBodyReference { id } => {
-                write!(
-                    formatter,
-                    "lambda body has invalid node reference {id:?}"
-                )
+                write!(formatter, "lambda body has invalid node reference {id:?}")
             }
 
             Self::LimitExceeded {
@@ -707,6 +700,10 @@ impl LambdaExpression {
     /// - resolve capabilities;
     /// - allocate resources;
     /// - select hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
     pub fn try_new(
         id: NodeId,
         span: Span,
@@ -725,6 +722,10 @@ impl LambdaExpression {
     }
 
     /// Construct a lambda expression with source metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
     pub fn try_new_with_metadata(
         id: NodeId,
         span: Span,
@@ -748,7 +749,10 @@ impl LambdaExpression {
     /// This constructor does not rewrite the supplied node's classification.
     /// Structural validation therefore remains responsible for detecting a
     /// mismatched node kind.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
     pub fn from_node(
         node: Node,
         parameters: Vec<NodeId>,
@@ -769,7 +773,7 @@ impl LambdaExpression {
 
     /// Return the common AST node header.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -777,25 +781,25 @@ impl LambdaExpression {
     ///
     /// Only source-level node information should be changed through this
     /// interface. Semantic information must remain outside the AST.
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Return this node's stable AST identity.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Return the complete source span of the lambda.
     #[must_use]
-    pub fn span(&self) -> Span {
-        self.node.span()
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Return the node metadata, if present.
     #[must_use]
-    pub fn metadata(&self) -> Option<&NodeMetadata> {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -805,7 +809,7 @@ impl LambdaExpression {
     }
 
     /// Remove and return node metadata.
-    pub fn take_metadata(&mut self) -> Option<NodeMetadata> {
+    pub fn take_metadata(&mut self) -> NodeMetadata {
         self.node.take_metadata()
     }
 
@@ -823,7 +827,7 @@ impl LambdaExpression {
 
     /// Return the number of parameters.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
@@ -854,40 +858,35 @@ impl LambdaExpression {
     /// Replace the complete parameter reference sequence.
     ///
     /// The new sequence is validated before it replaces the existing one.
-    pub fn set_parameters(
-        &mut self,
-        parameters: Vec<NodeId>,
-    ) -> Result<(), LambdaExpressionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
+    pub fn set_parameters(&mut self, parameters: Vec<NodeId>) -> Result<(), LambdaExpressionError> {
         Self::validate_parameters(&parameters)?;
         self.parameters = parameters;
         Ok(())
     }
 
     /// Replace the optional explicit return-type reference.
-    pub fn set_return_type(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
+    pub const fn set_return_type(
         &mut self,
         return_type: Option<NodeId>,
     ) -> Result<(), LambdaExpressionError> {
-        if let Some(id) = return_type {
-            if id.is_invalid() {
-                return Err(LambdaExpressionError::InvalidReturnTypeReference {
-                    id,
-                });
-            }
-        }
-
         self.return_type = return_type;
         Ok(())
     }
 
     /// Replace the body reference.
-    pub fn set_body(&mut self, body: NodeId) -> Result<(), LambdaExpressionError> {
-        if body.is_invalid() {
-            return Err(LambdaExpressionError::InvalidBodyReference {
-                id: body,
-            });
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
+    pub const fn set_body(&mut self, body: NodeId) -> Result<(), LambdaExpressionError> {
         self.body = body;
         Ok(())
     }
@@ -896,17 +895,11 @@ impl LambdaExpression {
     ///
     /// The caller remains responsible for ensuring that the referenced node
     /// is a valid parameter/declaration node in the AST graph.
-    pub fn push_parameter(
-        &mut self,
-        parameter: NodeId,
-    ) -> Result<(), LambdaExpressionError> {
-        if parameter.is_invalid() {
-            return Err(LambdaExpressionError::InvalidParameterReference {
-                index: self.parameters.len(),
-                id: parameter,
-            });
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] in these cases: the same parameter node was referenced more than once.
+    pub fn push_parameter(&mut self, parameter: NodeId) -> Result<(), LambdaExpressionError> {
         if self.parameters.contains(&parameter) {
             return Err(LambdaExpressionError::DuplicateParameter {
                 index: self.parameters.len(),
@@ -948,14 +941,12 @@ impl LambdaExpression {
     /// Return the number of direct AST children.
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.parameters.len()
-            + usize::from(self.return_type.is_some())
-            + 1
+        self.parameters.len() + usize::from(self.return_type.is_some()) + 1
     }
 
     /// Returns whether this lambda has no parameters.
     #[must_use]
-    pub fn is_parameterless(&self) -> bool {
+    pub const fn is_parameterless(&self) -> bool {
         self.parameters.is_empty()
     }
 
@@ -987,18 +978,22 @@ impl LambdaExpression {
 
     /// Consume the node and return the body reference.
     #[must_use]
-    pub const fn into_body(self) -> NodeId {
+    pub fn into_body(self) -> NodeId {
         self.body
     }
 
     /// Consume the node and return the optional return-type reference.
     #[must_use]
-    pub const fn into_return_type(self) -> Option<NodeId> {
+    pub fn into_return_type(self) -> Option<NodeId> {
         self.return_type
     }
 
     /// Validate intrinsic structural invariants without applying a resource
     /// limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> Result<(), LambdaExpressionError> {
         self.validate_structure_with_policy(LambdaValidationPolicy::unlimited())
     }
@@ -1008,14 +1003,14 @@ impl LambdaExpression {
     /// This method does not inspect the referenced nodes because that requires
     /// access to the owning AST graph. Graph-level validation belongs to the
     /// aggregate AST validation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LambdaExpressionError`] in these cases: the lambda node was constructed with the wrong AST node kind; a caller supplied a collection larger than its configured safety policy permits.
     pub fn validate_structure_with_policy(
         &self,
         policy: LambdaValidationPolicy,
     ) -> Result<(), LambdaExpressionError> {
-        if self.id().is_invalid() {
-            return Err(LambdaExpressionError::InvalidNodeId);
-        }
-
         if self.node_kind() != NodeKind::core(CoreNodeKind::LambdaExpression) {
             return Err(LambdaExpressionError::InvalidNodeKind {
                 actual: self.node_kind(),
@@ -1034,22 +1029,6 @@ impl LambdaExpression {
 
         Self::validate_parameters(&self.parameters)?;
 
-        if let Some(return_type) = self.return_type {
-            if return_type.is_invalid() {
-                return Err(
-                    LambdaExpressionError::InvalidReturnTypeReference {
-                        id: return_type,
-                    },
-                );
-            }
-        }
-
-        if self.body.is_invalid() {
-            return Err(LambdaExpressionError::InvalidBodyReference {
-                id: self.body,
-            });
-        }
-
         Ok(())
     }
 
@@ -1062,17 +1041,8 @@ impl LambdaExpression {
     ///
     /// It does not verify that the referenced node is actually a parameter.
     /// That requires access to the owning AST graph.
-    fn validate_parameters(
-        parameters: &[NodeId],
-    ) -> Result<(), LambdaExpressionError> {
+    fn validate_parameters(parameters: &[NodeId]) -> Result<(), LambdaExpressionError> {
         for (index, parameter) in parameters.iter().copied().enumerate() {
-            if parameter.is_invalid() {
-                return Err(LambdaExpressionError::InvalidParameterReference {
-                    index,
-                    id: parameter,
-                });
-            }
-
             if parameters[..index].contains(&parameter) {
                 return Err(LambdaExpressionError::DuplicateParameter {
                     index,
@@ -1088,7 +1058,7 @@ impl LambdaExpression {
     ///
     /// This does not include semantic type information or backend details.
     #[must_use]
-    pub fn source_summary(&self) -> LambdaSourceSummary {
+    pub const fn source_summary(&self) -> LambdaSourceSummary {
         LambdaSourceSummary {
             parameter_count: self.parameters.len(),
             has_explicit_return_type: self.return_type.is_some(),
@@ -1140,21 +1110,28 @@ mod tests {
 
     use crate::frontend::ast::node::metadata::NodeMetadata;
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 10)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            10,
+        )
+        .expect("ordered test span")
     }
 
     fn id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     #[test]
     fn constructs_parameterless_lambda() {
-        let expression =
-            LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
-                .expect("valid lambda");
+        let expression = LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
+            .expect("valid lambda");
 
         assert_eq!(expression.id(), id(1));
         assert_eq!(expression.parameter_count(), 0);
@@ -1169,14 +1146,9 @@ mod tests {
 
     #[test]
     fn constructs_lambda_with_parameters() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3), id(4)],
-            None,
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3), id(4)], None, id(5))
+                .expect("valid lambda");
 
         assert_eq!(expression.parameter_count(), 3);
         assert_eq!(expression.parameters(), &[id(2), id(3), id(4)]);
@@ -1187,14 +1159,9 @@ mod tests {
 
     #[test]
     fn preserves_parameter_order() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(9), id(4), id(7)],
-            None,
-            id(10),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(9), id(4), id(7)], None, id(10))
+                .expect("valid lambda");
 
         assert_eq!(
             expression.child_node_ids(),
@@ -1204,14 +1171,9 @@ mod tests {
 
     #[test]
     fn preserves_explicit_return_type_order() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3)],
-            Some(id(4)),
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3)], Some(id(4)), id(5))
+                .expect("valid lambda");
 
         assert_eq!(
             expression.child_node_ids(),
@@ -1221,60 +1183,22 @@ mod tests {
 
     #[test]
     fn counts_children_correctly() {
-        let without_return_type = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3)],
-            None,
-            id(4),
-        )
-        .expect("valid lambda");
+        let without_return_type =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3)], None, id(4))
+                .expect("valid lambda");
 
         assert_eq!(without_return_type.child_count(), 3);
 
-        let with_return_type = LambdaExpression::try_new(
-            id(5),
-            span(),
-            vec![id(6), id(7)],
-            Some(id(8)),
-            id(9),
-        )
-        .expect("valid lambda");
+        let with_return_type =
+            LambdaExpression::try_new(id(5), span(), vec![id(6), id(7)], Some(id(8)), id(9))
+                .expect("valid lambda");
 
         assert_eq!(with_return_type.child_count(), 4);
     }
 
     #[test]
-    fn rejects_invalid_body() {
-        let result =
-            LambdaExpression::try_new(id(1), span(), Vec::new(), None, NodeId::INVALID);
-
-        assert_eq!(
-            result,
-            Err(LambdaExpressionError::InvalidBodyReference {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_parameter() {
-        let result =
-            LambdaExpression::try_new(id(1), span(), vec![NodeId::INVALID], None, id(2));
-
-        assert_eq!(
-            result,
-            Err(LambdaExpressionError::InvalidParameterReference {
-                index: 0,
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
     fn rejects_duplicate_parameters() {
-        let result =
-            LambdaExpression::try_new(id(1), span(), vec![id(2), id(2)], None, id(3));
+        let result = LambdaExpression::try_new(id(1), span(), vec![id(2), id(2)], None, id(3));
 
         assert_eq!(
             result,
@@ -1286,68 +1210,26 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_return_type_reference() {
-        let result = LambdaExpression::try_new(
-            id(1),
-            span(),
-            Vec::new(),
-            Some(NodeId::INVALID),
-            id(2),
-        );
-
-        assert_eq!(
-            result,
-            Err(LambdaExpressionError::InvalidReturnTypeReference {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_node_id() {
-        let result =
-            LambdaExpression::try_new(NodeId::INVALID, span(), Vec::new(), None, id(2));
-
-        assert_eq!(
-            result,
-            Err(LambdaExpressionError::InvalidNodeId)
-        );
-    }
-
-    #[test]
     fn validates_unlimited_policy() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3), id(4)],
-            None,
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3), id(4)], None, id(5))
+                .expect("valid lambda");
 
         assert_eq!(
-            expression.validate_structure_with_policy(
-                LambdaValidationPolicy::unlimited()
-            ),
+            expression.validate_structure_with_policy(LambdaValidationPolicy::unlimited()),
             Ok(())
         );
     }
 
     #[test]
     fn validates_caller_supplied_parameter_limit() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3), id(4)],
-            None,
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3), id(4)], None, id(5))
+                .expect("valid lambda");
 
         assert_eq!(
-            expression.validate_structure_with_policy(
-                LambdaValidationPolicy::with_max_parameters(2)
-            ),
+            expression
+                .validate_structure_with_policy(LambdaValidationPolicy::with_max_parameters(2)),
             Err(LambdaExpressionError::LimitExceeded {
                 limit: "lambda_parameters",
                 actual: 3,
@@ -1360,10 +1242,13 @@ mod tests {
     fn metadata_is_preserved() {
         let mut metadata = NodeMetadata::new();
 
-        metadata.insert(
-            "test",
-            crate::frontend::ast::node::metadata::MetadataValue::Boolean(true),
-        );
+        metadata
+            .insert_named(
+                "zamani",
+                "test",
+                crate::frontend::ast::node::metadata::MetadataValue::Boolean(true),
+            )
+            .expect("valid metadata key");
 
         let expression = LambdaExpression::try_new_with_metadata(
             id(1),
@@ -1375,14 +1260,13 @@ mod tests {
         )
         .expect("valid lambda");
 
-        assert_eq!(expression.metadata(), Some(&metadata));
+        assert_eq!(expression.metadata(), &metadata);
     }
 
     #[test]
     fn setter_preserves_valid_structure() {
-        let mut expression =
-            LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
-                .expect("valid lambda");
+        let mut expression = LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
+            .expect("valid lambda");
 
         expression
             .set_parameters(vec![id(3), id(4)])
@@ -1401,9 +1285,8 @@ mod tests {
 
     #[test]
     fn push_parameter_preserves_order() {
-        let mut expression =
-            LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
-                .expect("valid lambda");
+        let mut expression = LambdaExpression::try_new(id(1), span(), Vec::new(), None, id(2))
+            .expect("valid lambda");
 
         expression.push_parameter(id(3)).expect("valid parameter");
         expression.push_parameter(id(4)).expect("valid parameter");
@@ -1413,9 +1296,8 @@ mod tests {
 
     #[test]
     fn push_parameter_rejects_duplicate() {
-        let mut expression =
-            LambdaExpression::try_new(id(1), span(), vec![id(3)], None, id(2))
-                .expect("valid lambda");
+        let mut expression = LambdaExpression::try_new(id(1), span(), vec![id(3)], None, id(2))
+            .expect("valid lambda");
 
         assert_eq!(
             expression.push_parameter(id(3)),
@@ -1428,14 +1310,9 @@ mod tests {
 
     #[test]
     fn source_summary_is_deterministic() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3)],
-            Some(id(4)),
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3)], Some(id(4)), id(5))
+                .expect("valid lambda");
 
         assert_eq!(
             expression.source_summary(),
@@ -1449,37 +1326,24 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_lambda() {
-        let expression = LambdaExpression::try_new(
-            id(1),
-            span(),
-            vec![id(2), id(3)],
-            Some(id(4)),
-            id(5),
-        )
-        .expect("valid lambda");
+        let expression =
+            LambdaExpression::try_new(id(1), span(), vec![id(2), id(3)], Some(id(4)), id(5))
+                .expect("valid lambda");
 
-        let encoded =
-            serde_json::to_string(&expression).expect("serialize lambda");
+        let encoded = serde_json::to_string(&expression).expect("serialize lambda");
 
-        let decoded: LambdaExpression =
-            serde_json::from_str(&encoded).expect("deserialize lambda");
+        let decoded: LambdaExpression = serde_json::from_str(&encoded).expect("deserialize lambda");
 
         assert_eq!(expression, decoded);
     }
 
     #[test]
     fn supports_large_parameter_vectors_without_fixed_ast_capacity() {
-        let parameters: Vec<NodeId> =
-            (1..=10_000).map(NodeId::new).collect();
+        let parameters: Vec<NodeId> = (1..=10_000).map(nid).collect();
 
-        let expression = LambdaExpression::try_new(
-            id(20_000),
-            span(),
-            parameters.clone(),
-            None,
-            id(20_001),
-        )
-        .expect("large lambda");
+        let expression =
+            LambdaExpression::try_new(id(20_000), span(), parameters.clone(), None, id(20_001))
+                .expect("large lambda");
 
         assert_eq!(expression.parameter_count(), 10_000);
         assert_eq!(expression.parameters(), parameters.as_slice());

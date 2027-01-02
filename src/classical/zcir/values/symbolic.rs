@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -121,9 +120,7 @@
 //! - Passes module and repository integration tests.
 
 use crate::zuir::values::constants::{
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 /// Construct a canonical symbolic constant.
@@ -142,10 +139,7 @@ use crate::zuir::values::constants::{
 pub fn symbolic_value(
     expression: impl Into<String>,
 ) -> Result<ConstantValue, ConstantValidationError> {
-    symbolic_value_with_budget(
-        expression,
-        &ConstantValidationBudget::unlimited(),
-    )
+    symbolic_value_with_budget(expression, &ConstantValidationBudget::unlimited())
 }
 
 /// Construct a canonical symbolic constant under an explicit budget.
@@ -179,7 +173,7 @@ pub fn symbolic_value_with_budget(
 ///
 /// Returns `None` for every non-symbolic constant variant.
 #[must_use]
-pub fn as_symbolic(value: &ConstantValue) -> Option<&str> {
+pub const fn as_symbolic(value: &ConstantValue) -> Option<&str> {
     match value {
         ConstantValue::Symbolic { expression } => Some(expression.as_str()),
         _ => None,
@@ -204,7 +198,7 @@ pub fn into_symbolic(value: ConstantValue) -> Option<String> {
 /// This is a representation check only. It does not validate the payload
 /// or establish that the expression is meaningful.
 #[must_use]
-pub fn is_symbolic(value: &ConstantValue) -> bool {
+pub const fn is_symbolic(value: &ConstantValue) -> bool {
     matches!(value, ConstantValue::Symbolic { .. })
 }
 
@@ -220,6 +214,10 @@ pub fn is_symbolic(value: &ConstantValue) -> bool {
 ///
 /// For a constructor that guarantees a symbolic root, use
 /// [`symbolic_value`] instead.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_symbolic_representation(
     value: &ConstantValue,
 ) -> Result<(), ConstantValidationError> {
@@ -234,6 +232,10 @@ pub fn validate_symbolic_representation(
 /// The function does not require the root value to be symbolic; nested
 /// symbolic values inside aggregates are validated by the canonical
 /// validator as well.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_symbolic_representation_with_budget(
     value: &ConstantValue,
     budget: &ConstantValidationBudget,
@@ -244,19 +246,12 @@ pub fn validate_symbolic_representation_with_budget(
 #[cfg(test)]
 mod tests {
     use super::{
-        as_symbolic,
-        into_symbolic,
-        is_symbolic,
-        symbolic_value,
-        symbolic_value_with_budget,
-        validate_symbolic_representation,
-        validate_symbolic_representation_with_budget,
+        as_symbolic, into_symbolic, is_symbolic, symbolic_value, symbolic_value_with_budget,
+        validate_symbolic_representation, validate_symbolic_representation_with_budget,
     };
 
     use crate::zuir::values::constants::{
-        ConstantValidationBudget,
-        ConstantValidationError,
-        ConstantValue,
+        ConstantValidationBudget, ConstantValidationError, ConstantValue,
     };
 
     #[test]
@@ -322,8 +317,7 @@ mod tests {
     #[test]
     fn budget_accepts_payload_within_limits() {
         let budget = ConstantValidationBudget::new(Some(1), Some(3));
-        let value =
-            symbolic_value_with_budget("x+y", &budget).expect("within budget");
+        let value = symbolic_value_with_budget("x+y", &budget).expect("within budget");
 
         assert_eq!(as_symbolic(&value), Some("x+y"));
     }
@@ -341,10 +335,7 @@ mod tests {
     fn consuming_accessor_returns_expression_text() {
         let value = symbolic_value("compute(input)").expect("valid symbolic value");
 
-        assert_eq!(
-            into_symbolic(value),
-            Some("compute(input)".to_owned())
-        );
+        assert_eq!(into_symbolic(value), Some("compute(input)".to_owned()));
     }
 
     #[test]
@@ -392,11 +383,9 @@ mod tests {
 
     #[test]
     fn canonical_serialization_round_trips_symbolic_value() {
-        let original =
-            symbolic_value("f(argument)").expect("valid symbolic value");
+        let original = symbolic_value("f(argument)").expect("valid symbolic value");
 
-        let encoded =
-            serde_json::to_string(&original).expect("serialize canonical value");
+        let encoded = serde_json::to_string(&original).expect("serialize canonical value");
 
         let decoded: ConstantValue =
             serde_json::from_str(&encoded).expect("deserialize canonical value");

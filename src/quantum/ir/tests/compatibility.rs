@@ -1364,7 +1364,7 @@ fn zero_nesting_limit_is_rejected_as_invalid_policy() {
 }
 
 #[test]
-fn_payload_limit_cannot_exceed_document_limit() {
+fn payload_limit_cannot_exceed_document_limit() {
     let limits =
         DecodeLimits::new(
             10,

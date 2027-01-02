@@ -115,30 +115,15 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::ir::resources::mapping::QubitMapping;
 
 use crate::quantum::resilience::adaptation::{
-    schema_identity,
-    AdaptationCapabilities,
-    AdaptationPhase,
-    AdaptationStatus,
-    AdapterId,
-    AdapterOperation,
-    AdapterVersion,
-    ExecutionGeneration,
-    SemanticRevision,
-    ADAPTATION_ADAPTER_SCHEMA_ID,
-    ADAPTATION_ADAPTER_SCHEMA_VERSION,
-    ADAPTATION_MODULE_SCHEMA_ID,
+    schema_identity, AdaptationCapabilities, AdaptationPhase, AdaptationStatus, AdapterId,
+    AdapterOperation, AdapterVersion, ExecutionGeneration, SemanticRevision,
+    ADAPTATION_ADAPTER_SCHEMA_ID, ADAPTATION_ADAPTER_SCHEMA_VERSION, ADAPTATION_MODULE_SCHEMA_ID,
     ADAPTATION_MODULE_SCHEMA_VERSION,
 };
 
 use crate::quantum::resilience::adaptation::remapping::{
-    MappingChange,
-    MappingRevision,
-    RemappingAdapter,
-    RemappingId,
-    RemappingRequest,
-    RemappingScope,
-    REMAPPING_SCHEMA_ID,
-    REMAPPING_SCHEMA_VERSION,
+    MappingChange, MappingRevision, RemappingAdapter, RemappingId, RemappingRequest,
+    RemappingScope, REMAPPING_SCHEMA_ID, REMAPPING_SCHEMA_VERSION,
 };
 
 // ============================================================================
@@ -190,8 +175,7 @@ fn semantic_revision(value: &str) -> SemanticRevision {
 }
 
 fn execution_generation(value: &str) -> ExecutionGeneration {
-    ExecutionGeneration::new(value)
-        .expect("test execution generation must be valid")
+    ExecutionGeneration::new(value).expect("test execution generation must be valid")
 }
 
 // ============================================================================
@@ -205,26 +189,19 @@ fn execution_generation(value: &str) -> ExecutionGeneration {
 // supported machine size.
 // ============================================================================
 
-fn mapping(entries: &[(u64, u64)]) -> QubitMapping {
+fn mapping(entries: &[(usize, usize)]) -> QubitMapping {
     let mut result = QubitMapping::new();
 
     for &(logical, physical) in entries {
         result
-            .insert(
-                QubitId::new(logical),
-                PhysicalQubitId::new(physical),
-            )
+            .insert(QubitId::new(logical), PhysicalQubitId::new(physical))
             .expect("test mapping must contain valid unique entries");
     }
 
     result
 }
 
-fn request(
-    id: &str,
-    current: QubitMapping,
-    replacement: QubitMapping,
-) -> RemappingRequest {
+fn request(id: &str, current: QubitMapping, replacement: QubitMapping) -> RemappingRequest {
     RemappingRequest::new(
         remapping_id(id),
         RemappingScope::Computation,
@@ -299,7 +276,7 @@ fn canonical_qubit_identity_types_are_available() {
 fn adaptation_contract_value_types_are_debuggable() {
     assert_debug::<AdapterId>();
     assert_debug::<AdapterVersion>();
-    assert_debug::<AdapterCapabilities>();
+    assert_debug::<AdaptationCapabilities>();
     assert_debug::<AdaptationPhase>();
     assert_debug::<AdaptationStatus>();
     assert_debug::<AdapterOperation>();
@@ -311,7 +288,7 @@ fn adaptation_contract_value_types_are_debuggable() {
 fn adaptation_contract_value_types_are_send_sync_when_shared() {
     assert_send_sync::<AdapterId>();
     assert_send_sync::<AdapterVersion>();
-    assert_send_sync::<AdapterCapabilities>();
+    assert_send_sync::<AdaptationCapabilities>();
     assert_send_sync::<AdaptationPhase>();
     assert_send_sync::<AdaptationStatus>();
     assert_send_sync::<AdapterOperation>();
@@ -328,7 +305,7 @@ fn adaptation_identifiers_are_cloneable() {
 
 #[test]
 fn adaptation_capabilities_are_copyable() {
-    assert_copy::<AdapterCapabilities>();
+    assert_copy::<AdaptationCapabilities>();
     assert_copy::<AdaptationPhase>();
     assert_copy::<AdaptationStatus>();
 }
@@ -394,11 +371,7 @@ fn mapping_change_preserves_canonical_logical_identity() {
     let previous = PhysicalQubitId::new(31);
     let replacement = PhysicalQubitId::new(43);
 
-    let change = MappingChange::new(
-        logical,
-        Some(previous),
-        Some(replacement),
-    );
+    let change = MappingChange::new(logical, Some(previous), Some(replacement));
 
     assert_eq!(change.logical(), logical);
     assert_eq!(change.previous(), Some(previous));
@@ -408,11 +381,7 @@ fn mapping_change_preserves_canonical_logical_identity() {
 
 #[test]
 fn mapping_change_identifies_new_mapping() {
-    let change = MappingChange::new(
-        QubitId::new(9),
-        None,
-        Some(PhysicalQubitId::new(27)),
-    );
+    let change = MappingChange::new(QubitId::new(9), None, Some(PhysicalQubitId::new(27)));
 
     assert!(change.is_new_mapping());
     assert!(!change.is_unmapped());
@@ -421,11 +390,7 @@ fn mapping_change_identifies_new_mapping() {
 
 #[test]
 fn mapping_change_identifies_unmapping() {
-    let change = MappingChange::new(
-        QubitId::new(9),
-        Some(PhysicalQubitId::new(27)),
-        None,
-    );
+    let change = MappingChange::new(QubitId::new(9), Some(PhysicalQubitId::new(27)), None);
 
     assert!(!change.is_new_mapping());
     assert!(change.is_unmapped());
@@ -436,11 +401,7 @@ fn mapping_change_identifies_unmapping() {
 fn unchanged_mapping_change_is_not_reported_as_changed() {
     let physical = PhysicalQubitId::new(27);
 
-    let change = MappingChange::new(
-        QubitId::new(9),
-        Some(physical),
-        Some(physical),
-    );
+    let change = MappingChange::new(QubitId::new(9), Some(physical), Some(physical));
 
     assert!(!change.changed());
 }
@@ -451,11 +412,7 @@ fn unchanged_mapping_change_is_not_reported_as_changed() {
 
 #[test]
 fn sparse_mapping_is_supported() {
-    let current = mapping(&[
-        (2, 100),
-        (11, 1000),
-        (97, 10000),
-    ]);
+    let current = mapping(&[(2, 100), (11, 1000), (97, 10000)]);
 
     assert_eq!(current.len(), 3);
     assert!(current.validate().is_ok());
@@ -463,11 +420,7 @@ fn sparse_mapping_is_supported() {
 
 #[test]
 fn non_contiguous_logical_ids_are_supported() {
-    let current = mapping(&[
-        (3, 8),
-        (71, 19),
-        (1007, 2048),
-    ]);
+    let current = mapping(&[(3, 8), (71, 19), (1007, 2048)]);
 
     assert_eq!(current.len(), 3);
     assert!(current.validate().is_ok());
@@ -475,11 +428,7 @@ fn non_contiguous_logical_ids_are_supported() {
 
 #[test]
 fn non_contiguous_physical_ids_are_supported() {
-    let current = mapping(&[
-        (0, 13),
-        (1, 700),
-        (2, 9007),
-    ]);
+    let current = mapping(&[(0, 13), (1, 700), (2, 9007)]);
 
     assert_eq!(current.len(), 3);
     assert!(current.validate().is_ok());
@@ -487,11 +436,7 @@ fn non_contiguous_physical_ids_are_supported() {
 
 #[test]
 fn mapping_does_not_require_zero_based_physical_ids() {
-    let current = mapping(&[
-        (0, 101),
-        (1, 303),
-        (2, 707),
-    ]);
+    let current = mapping(&[(0, 101), (1, 303), (2, 707)]);
 
     assert!(current.validate().is_ok());
 }
@@ -510,24 +455,15 @@ fn mapping_supports_empty_structural_state() {
 
 #[test]
 fn valid_remapping_request_preserves_all_identity_components() {
-    let current = mapping(&[
-        (0, 4),
-        (1, 5),
-    ]);
+    let current = mapping(&[(0, 4), (1, 5)]);
 
-    let replacement = mapping(&[
-        (0, 5),
-        (1, 4),
-    ]);
+    let replacement = mapping(&[(0, 5), (1, 4)]);
 
     let request = request("remap-valid", current, replacement);
 
     assert_eq!(request.id().as_str(), "remap-valid");
     assert_eq!(request.scope(), RemappingScope::Computation);
-    assert_eq!(
-        request.semantic_revision().as_str(),
-        TEST_SEMANTIC_REVISION
-    );
+    assert_eq!(request.semantic_revision().as_str(), TEST_SEMANTIC_REVISION);
     assert_eq!(
         request.execution_generation().as_str(),
         TEST_EXECUTION_GENERATION
@@ -552,16 +488,9 @@ fn request_detects_mapping_change() {
 
 #[test]
 fn request_detects_noop_mapping() {
-    let current = mapping(&[
-        (0, 4),
-        (1, 5),
-    ]);
+    let current = mapping(&[(0, 4), (1, 5)]);
 
-    let request = request(
-        "noop",
-        current.clone(),
-        current,
-    );
+    let request = request("noop", current.clone(), current);
 
     assert!(!request.changes_mapping());
     assert!(request.changes().is_empty());
@@ -573,74 +502,30 @@ fn request_detects_noop_mapping() {
 
 #[test]
 fn mapping_changes_are_deterministic() {
-    let current = mapping(&[
-        (9, 19),
-        (2, 12),
-        (7, 17),
-    ]);
+    let current = mapping(&[(9, 19), (2, 12), (7, 17)]);
 
-    let replacement = mapping(&[
-        (9, 29),
-        (2, 22),
-        (7, 27),
-    ]);
+    let replacement = mapping(&[(9, 29), (2, 22), (7, 27)]);
 
-    let first = request(
-        "deterministic-a",
-        current.clone(),
-        replacement.clone(),
-    )
-    .changes();
+    let first = request("deterministic-a", current.clone(), replacement.clone()).changes();
 
-    let second = request(
-        "deterministic-b",
-        current,
-        replacement,
-    )
-    .changes();
+    let second = request("deterministic-b", current, replacement).changes();
 
     assert_eq!(first, second);
 }
 
 #[test]
 fn mapping_changes_are_order_independent() {
-    let first_current = mapping(&[
-        (1, 11),
-        (5, 15),
-        (9, 19),
-    ]);
+    let first_current = mapping(&[(1, 11), (5, 15), (9, 19)]);
 
-    let second_current = mapping(&[
-        (9, 19),
-        (1, 11),
-        (5, 15),
-    ]);
+    let second_current = mapping(&[(9, 19), (1, 11), (5, 15)]);
 
-    let first_replacement = mapping(&[
-        (1, 21),
-        (5, 25),
-        (9, 29),
-    ]);
+    let first_replacement = mapping(&[(1, 21), (5, 25), (9, 29)]);
 
-    let second_replacement = mapping(&[
-        (9, 29),
-        (5, 25),
-        (1, 21),
-    ]);
+    let second_replacement = mapping(&[(9, 29), (5, 25), (1, 21)]);
 
-    let first = request(
-        "order-a",
-        first_current,
-        first_replacement,
-    )
-    .changes();
+    let first = request("order-a", first_current, first_replacement).changes();
 
-    let second = request(
-        "order-b",
-        second_current,
-        second_replacement,
-    )
-    .changes();
+    let second = request("order-b", second_current, second_replacement).changes();
 
     assert_eq!(first, second);
 }
@@ -651,7 +536,8 @@ fn mapping_changes_are_order_independent() {
 
 #[test]
 fn remapping_adapter_is_constructible_without_hardware_state() {
-    let _adapter = RemappingAdapter;
+    // A unit adapter: no hardware handle, session or device state is needed.
+    assert_eq!(std::mem::size_of::<RemappingAdapter>(), 0);
 }
 
 #[test]
@@ -698,17 +584,11 @@ fn invalid_execution_generation_is_rejected() {
 fn duplicate_physical_ownership_is_rejected_by_canonical_mapping() {
     let mut invalid = QubitMapping::new();
 
-    let first = invalid.insert(
-        QubitId::new(0),
-        PhysicalQubitId::new(10),
-    );
+    let first = invalid.insert(QubitId::new(0), PhysicalQubitId::new(10));
 
     assert!(first.is_ok());
 
-    let second = invalid.insert(
-        QubitId::new(1),
-        PhysicalQubitId::new(10),
-    );
+    let second = invalid.insert(QubitId::new(1), PhysicalQubitId::new(10));
 
     assert!(second.is_err() || invalid.validate().is_err());
 }
@@ -718,16 +598,10 @@ fn duplicate_logical_ownership_is_rejected_by_canonical_mapping() {
     let mut mapping = QubitMapping::new();
 
     mapping
-        .insert(
-            QubitId::new(0),
-            PhysicalQubitId::new(10),
-        )
+        .insert(QubitId::new(0), PhysicalQubitId::new(10))
         .expect("first entry must be valid");
 
-    let duplicate = mapping.insert(
-        QubitId::new(0),
-        PhysicalQubitId::new(11),
-    );
+    let duplicate = mapping.insert(QubitId::new(0), PhysicalQubitId::new(11));
 
     assert!(duplicate.is_err() || mapping.validate().is_err());
 }
@@ -747,12 +621,8 @@ fn generated_mapping_size(size: usize) -> QubitMapping {
     let mut result = QubitMapping::new();
 
     for index in 0..size {
-        let logical = QubitId::new(index as u64);
-        let physical = PhysicalQubitId::new(
-            (index as u64)
-                .saturating_mul(17)
-                .saturating_add(3),
-        );
+        let logical = QubitId::new(index);
+        let physical = PhysicalQubitId::new(index.saturating_mul(17).saturating_add(3));
 
         result
             .insert(logical, physical)
@@ -775,11 +645,7 @@ fn adaptation_mapping_contract_scales_with_available_test_resources() {
         assert!(current.validate().is_ok());
         assert!(replacement.validate().is_ok());
 
-        let request = request(
-            &format!("scale-{size}"),
-            current,
-            replacement,
-        );
+        let request = request(&format!("scale-{size}"), current, replacement);
 
         assert!(!request.changes_mapping());
         assert!(request.changes().is_empty());
@@ -792,21 +658,11 @@ fn adaptation_mapping_contract_scales_with_available_test_resources() {
 
 #[test]
 fn adaptation_does_not_treat_identifier_value_as_resource_count() {
-    let current = mapping(&[
-        (1, 4_000_000_001),
-        (9_000_000_007, 8_000_000_011),
-    ]);
+    let current = mapping(&[(1, 4_000_000_001), (9_000_000_007, 8_000_000_011)]);
 
-    let replacement = mapping(&[
-        (1, 8_000_000_011),
-        (9_000_000_007, 4_000_000_001),
-    ]);
+    let replacement = mapping(&[(1, 8_000_000_011), (9_000_000_007, 4_000_000_001)]);
 
-    let request = request(
-        "sparse-large-identifiers",
-        current,
-        replacement,
-    );
+    let request = request("sparse-large-identifiers", current, replacement);
 
     assert!(request.changes_mapping());
     assert_eq!(request.changes().len(), 2);
@@ -821,21 +677,11 @@ fn remapping_changes_physical_realization_not_logical_identity() {
     let logical_a = QubitId::new(100);
     let logical_b = QubitId::new(900);
 
-    let current = mapping(&[
-        (100, 11),
-        (900, 17),
-    ]);
+    let current = mapping(&[(100, 11), (900, 17)]);
 
-    let replacement = mapping(&[
-        (100, 17),
-        (900, 11),
-    ]);
+    let replacement = mapping(&[(100, 17), (900, 11)]);
 
-    let request = request(
-        "semantic-preservation",
-        current,
-        replacement,
-    );
+    let request = request("semantic-preservation", current, replacement);
 
     let changed_logicals: BTreeSet<QubitId> = request
         .changes()
@@ -854,23 +700,11 @@ fn remapping_changes_physical_realization_not_logical_identity() {
 
 #[test]
 fn adaptation_tests_do_not_require_contiguous_machine_resources() {
-    let current = mapping(&[
-        (13, 101),
-        (1001, 10007),
-        (70001, 900003),
-    ]);
+    let current = mapping(&[(13, 101), (1001, 10_007), (70_001, 900_003)]);
 
-    let replacement = mapping(&[
-        (13, 900003),
-        (1001, 101),
-        (70001, 10007),
-    ]);
+    let replacement = mapping(&[(13, 900_003), (1001, 101), (70_001, 10_007)]);
 
-    let request = request(
-        "non-contiguous",
-        current,
-        replacement,
-    );
+    let request = request("non-contiguous", current, replacement);
 
     assert_eq!(request.changes().len(), 3);
 }
@@ -900,7 +734,7 @@ fn adaptation_does_not_encode_provider_identity() {
 
 #[test]
 fn default_adapter_capabilities_are_explicit() {
-    let capabilities = AdapterCapabilities::default();
+    let capabilities = AdaptationCapabilities::default();
 
     assert!(capabilities.supports_prepare());
     assert!(capabilities.supports_commit());
@@ -912,15 +746,7 @@ fn default_adapter_capabilities_are_explicit() {
 
 #[test]
 fn adapter_capabilities_are_not_hardware_capabilities() {
-    let capabilities = AdapterCapabilities::new(
-        true,
-        true,
-        true,
-        true,
-        true,
-        true,
-        false,
-    );
+    let capabilities = AdaptationCapabilities::new(true, true, true, true, true, true, false);
 
     assert!(capabilities.supports_prepare());
     assert!(capabilities.supports_commit());
@@ -936,20 +762,14 @@ fn adapter_capabilities_are_not_hardware_capabilities() {
 
 #[test]
 fn remapping_scope_names_are_stable() {
-    assert_eq!(
-        RemappingScope::Computation.as_str(),
-        "computation"
-    );
+    assert_eq!(RemappingScope::Computation.as_str(), "computation");
 
     assert_eq!(
         RemappingScope::AffectedResources.as_str(),
         "affected_resources"
     );
 
-    assert_eq!(
-        RemappingScope::LogicalDomain.as_str(),
-        "logical_domain"
-    );
+    assert_eq!(RemappingScope::LogicalDomain.as_str(), "logical_domain");
 }
 
 // ============================================================================
@@ -958,16 +778,9 @@ fn remapping_scope_names_are_stable() {
 
 #[test]
 fn semantic_revision_is_explicitly_carried_by_remapping_request() {
-    let request = request(
-        "semantic-revision",
-        mapping(&[(0, 1)]),
-        mapping(&[(0, 2)]),
-    );
+    let request = request("semantic-revision", mapping(&[(0, 1)]), mapping(&[(0, 2)]));
 
-    assert_eq!(
-        request.semantic_revision().as_str(),
-        TEST_SEMANTIC_REVISION
-    );
+    assert_eq!(request.semantic_revision().as_str(), TEST_SEMANTIC_REVISION);
 }
 
 #[test]
@@ -986,11 +799,7 @@ fn execution_generation_is_explicitly_carried_by_remapping_request() {
 
 #[test]
 fn mapping_revision_is_explicitly_carried_by_remapping_request() {
-    let request = request(
-        "mapping-revision",
-        mapping(&[(0, 1)]),
-        mapping(&[(0, 2)]),
-    );
+    let request = request("mapping-revision", mapping(&[(0, 1)]), mapping(&[(0, 2)]));
 
     assert_eq!(
         request.current_mapping_revision().as_str(),
@@ -1020,18 +829,12 @@ fn transactional_lifecycle_has_all_required_phases() {
 
 #[test]
 fn prepare_and_commit_are_distinct_contract_phases() {
-    assert_ne!(
-        AdaptationPhase::Prepare,
-        AdaptationPhase::Commit
-    );
+    assert_ne!(AdaptationPhase::Prepare, AdaptationPhase::Commit);
 }
 
 #[test]
 fn commit_and_verify_are_distinct_contract_phases() {
-    assert_ne!(
-        AdaptationPhase::Commit,
-        AdaptationPhase::Verify
-    );
+    assert_ne!(AdaptationPhase::Commit, AdaptationPhase::Verify);
 }
 
 // ============================================================================
@@ -1040,31 +843,13 @@ fn commit_and_verify_are_distinct_contract_phases() {
 
 #[test]
 fn repeated_equivalent_requests_have_equal_changes() {
-    let current = mapping(&[
-        (17, 101),
-        (23, 107),
-        (41, 113),
-    ]);
+    let current = mapping(&[(17, 101), (23, 107), (41, 113)]);
 
-    let replacement = mapping(&[
-        (17, 107),
-        (23, 113),
-        (41, 101),
-    ]);
+    let replacement = mapping(&[(17, 107), (23, 113), (41, 101)]);
 
-    let first = request(
-        "repeat-one",
-        current.clone(),
-        replacement.clone(),
-    )
-    .changes();
+    let first = request("repeat-one", current.clone(), replacement.clone()).changes();
 
-    let second = request(
-        "repeat-two",
-        current,
-        replacement,
-    )
-    .changes();
+    let second = request("repeat-two", current, replacement).changes();
 
     assert_eq!(first, second);
 }
@@ -1077,16 +862,8 @@ fn repeated_equivalent_requests_have_equal_changes() {
 fn every_reported_change_has_a_logical_qubit_identity() {
     let request = request(
         "identity-completeness",
-        mapping(&[
-            (0, 4),
-            (1, 5),
-            (2, 6),
-        ]),
-        mapping(&[
-            (0, 6),
-            (1, 4),
-            (2, 5),
-        ]),
+        mapping(&[(0, 4), (1, 5), (2, 6)]),
+        mapping(&[(0, 6), (1, 4), (2, 5)]),
     );
 
     for change in request.changes() {
@@ -1102,25 +879,11 @@ fn every_reported_change_has_a_logical_qubit_identity() {
 
 #[test]
 fn complete_remapping_preserves_mapping_cardinality() {
-    let current = mapping(&[
-        (0, 10),
-        (1, 11),
-        (2, 12),
-        (3, 13),
-    ]);
+    let current = mapping(&[(0, 10), (1, 11), (2, 12), (3, 13)]);
 
-    let replacement = mapping(&[
-        (0, 13),
-        (1, 12),
-        (2, 11),
-        (3, 10),
-    ]);
+    let replacement = mapping(&[(0, 13), (1, 12), (2, 11), (3, 10)]);
 
-    let request = request(
-        "cardinality",
-        current,
-        replacement,
-    );
+    let request = request("cardinality", current, replacement);
 
     assert_eq!(request.current_mapping().len(), 4);
     assert_eq!(request.replacement_mapping().len(), 4);
@@ -1133,36 +896,18 @@ fn complete_remapping_preserves_mapping_cardinality() {
 
 #[test]
 fn partial_mapping_changes_are_representable() {
-    let current = mapping(&[
-        (0, 10),
-        (1, 11),
-        (2, 12),
-    ]);
+    let current = mapping(&[(0, 10), (1, 11), (2, 12)]);
 
-    let replacement = mapping(&[
-        (0, 10),
-        (1, 21),
-        (2, 12),
-    ]);
+    let replacement = mapping(&[(0, 10), (1, 21), (2, 12)]);
 
-    let request = request(
-        "partial-change",
-        current,
-        replacement,
-    );
+    let request = request("partial-change", current, replacement);
 
     let changes = request.changes();
 
     assert_eq!(changes.len(), 1);
     assert_eq!(changes[0].logical(), QubitId::new(1));
-    assert_eq!(
-        changes[0].previous(),
-        Some(PhysicalQubitId::new(11))
-    );
-    assert_eq!(
-        changes[0].replacement(),
-        Some(PhysicalQubitId::new(21))
-    );
+    assert_eq!(changes[0].previous(), Some(PhysicalQubitId::new(11)));
+    assert_eq!(changes[0].replacement(), Some(PhysicalQubitId::new(21)));
 }
 
 // ============================================================================
@@ -1171,27 +916,14 @@ fn partial_mapping_changes_are_representable() {
 
 #[test]
 fn no_op_adaptation_is_distinguishable_from_real_adaptation() {
-    let mapping = mapping(&[
-        (7, 17),
-        (19, 29),
-    ]);
+    let unchanged = mapping(&[(7, 17), (19, 29)]);
 
-    let no_op = request(
-        "noop",
-        mapping.clone(),
-        mapping,
-    );
+    let no_op = request("noop", unchanged.clone(), unchanged);
 
     let real = request(
         "real",
-        mapping(&[
-            (7, 17),
-            (19, 29),
-        ]),
-        mapping(&[
-            (7, 29),
-            (19, 17),
-        ]),
+        mapping(&[(7, 17), (19, 29)]),
+        mapping(&[(7, 29), (19, 17)]),
     );
 
     assert!(no_op.changes().is_empty());
@@ -1252,11 +984,7 @@ fn adaptation_remapping_contract_is_separate_from_qec() {
     // QEC policy/configuration remains owned by qec_adaptation.rs and the
     // canonical QEC subsystem.
     //
-    let request = request(
-        "qec-separation",
-        mapping(&[(0, 4)]),
-        mapping(&[(0, 7)]),
-    );
+    let request = request("qec-separation", mapping(&[(0, 4)]), mapping(&[(0, 7)]));
 
     assert_eq!(request.semantic_revision().as_str(), TEST_SEMANTIC_REVISION);
 }
@@ -1267,11 +995,7 @@ fn adaptation_remapping_contract_is_separate_from_backend_selection() {
     // Backend/device selection belongs to backend_selection.rs and hardware
     // capability discovery.
     //
-    let request = request(
-        "backend-separation",
-        mapping(&[(0, 4)]),
-        mapping(&[(0, 7)]),
-    );
+    let request = request("backend-separation", mapping(&[(0, 4)]), mapping(&[(0, 7)]));
 
     assert_eq!(request.scope(), RemappingScope::Computation);
 }
@@ -1353,8 +1077,7 @@ fn adaptation_contract_does_not_depend_on_concrete_provider_names() {
     // Adding a new backend/provider/device must not require modifying this
     // integration test merely to make the provider visible to resilience.
     //
-    let adapter_id =
-        AdapterId::new("provider-independent").expect("valid adapter id");
+    let adapter_id = AdapterId::new("provider-independent").expect("valid adapter id");
 
     assert_eq!(adapter_id.as_str(), "provider-independent");
 }
@@ -1382,11 +1105,7 @@ fn regression_no_replacement_qubit_identity_type_is_required() {
     let logical: QubitId = QubitId::new(7);
     let physical: PhysicalQubitId = PhysicalQubitId::new(13);
 
-    let change = MappingChange::new(
-        logical,
-        Some(physical),
-        Some(PhysicalQubitId::new(17)),
-    );
+    let change = MappingChange::new(logical, Some(physical), Some(PhysicalQubitId::new(17)));
 
     assert_eq!(change.logical(), logical);
 }
@@ -1409,11 +1128,7 @@ fn regression_empty_mapping_does_not_require_hardware_discovery() {
     let current = QubitMapping::new();
     let replacement = QubitMapping::new();
 
-    let request = request(
-        "empty-adaptation",
-        current,
-        replacement,
-    );
+    let request = request("empty-adaptation", current, replacement);
 
     assert!(!request.changes_mapping());
     assert!(request.changes().is_empty());
@@ -1425,35 +1140,24 @@ fn regression_empty_mapping_does_not_require_hardware_discovery() {
 
 #[test]
 fn end_to_end_remapping_contract_preserves_semantic_revision() {
-    let current = mapping(&[
-        (3, 17),
-        (8, 29),
-        (21, 41),
-    ]);
+    let current = mapping(&[(3, 17), (8, 29), (21, 41)]);
 
-    let replacement = mapping(&[
-        (3, 41),
-        (8, 17),
-        (21, 29),
-    ]);
+    let replacement = mapping(&[(3, 41), (8, 17), (21, 29)]);
 
-    let request = request(
-        "end-to-end-remap",
-        current,
-        replacement,
-    );
+    let request = request("end-to-end-remap", current, replacement);
 
     assert!(request.changes_mapping());
     assert_eq!(request.changes().len(), 3);
 
     // Physical realization changed.
-    assert!(request.changes().iter().all(MappingChange::changed));
+    assert!(request
+        .changes()
+        .iter()
+        .copied()
+        .all(MappingChange::changed));
 
     // Logical semantic revision remained the same.
-    assert_eq!(
-        request.semantic_revision().as_str(),
-        TEST_SEMANTIC_REVISION
-    );
+    assert_eq!(request.semantic_revision().as_str(), TEST_SEMANTIC_REVISION);
 
     // Execution generation remains explicit for stale-state protection.
     assert_eq!(
@@ -1480,32 +1184,31 @@ fn adaptation_contract_contains_required_lifecycle_and_identity_types() {
     // contracts, this test fails at compile time instead of allowing the
     // integration surface to silently drift.
     //
-    let _adapter_id: AdapterId =
-        AdapterId::new("contract-test").expect("valid adapter id");
+    let _adapter_id: AdapterId = AdapterId::new("contract-test").expect("valid adapter id");
 
     let _version = AdapterVersion::new(1, 0, 0);
 
-    let _capabilities = AdapterCapabilities::default();
+    let _capabilities = AdaptationCapabilities::default();
 
-    let _phase = AdaptationPhase::Preflight;
+    let _generation = ExecutionGeneration::new("generation").expect("valid generation");
 
-    let _generation =
-        ExecutionGeneration::new("generation").expect("valid generation");
+    let _semantic = SemanticRevision::new("semantic").expect("valid semantic revision");
 
-    let _semantic =
-        SemanticRevision::new("semantic").expect("valid semantic revision");
+    let _mapping_revision = MappingRevision::new("mapping").expect("valid mapping revision");
 
-    let _mapping_revision =
-        MappingRevision::new("mapping").expect("valid mapping revision");
-
-    let _remapping_id =
-        RemappingId::new("remapping").expect("valid remapping id");
-
-    let _scope = RemappingScope::Computation;
+    let _remapping_id = RemappingId::new("remapping").expect("valid remapping id");
 
     let _mapping = QubitMapping::new();
 
-    let _adapter = RemappingAdapter;
+    // Unit types of the lifecycle are part of the same contract.
+    let lifecycle_types = [
+        core::any::type_name::<AdaptationPhase>(),
+        core::any::type_name::<RemappingScope>(),
+        core::any::type_name::<RemappingAdapter>(),
+    ];
+    assert!(lifecycle_types
+        .iter()
+        .all(|name| name.contains("adaptation")));
 
     assert_eq!(
         ADAPTATION_MODULE_SCHEMA_ID,

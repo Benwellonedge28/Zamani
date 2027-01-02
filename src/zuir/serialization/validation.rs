@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -107,11 +106,11 @@
 use core::fmt;
 use std::error::Error;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::zuir::serialization::schema::{
-    CompatibilityPolicy, FieldCardinality, SchemaDescriptor, SchemaError,
-    SchemaId, SchemaKind, SchemaValidationLimits, UnknownFieldPolicy, WireKind,
+    FieldCardinality, SchemaDescriptor, SchemaError, SchemaId, SchemaKind, SchemaValidationLimits,
+    UnknownFieldPolicy, WireKind,
 };
 
 /// Configurable operational budgets for schema and payload validation.
@@ -197,10 +196,7 @@ impl ValidationLimits {
 
     /// Returns a copy with a different aggregate collection-entry budget.
     #[must_use]
-    pub const fn with_max_collection_entries(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_collection_entries(mut self, limit: usize) -> Self {
         self.max_collection_entries = limit;
         self
     }
@@ -214,10 +210,7 @@ impl ValidationLimits {
 
     /// Returns a copy with a different aggregate string-byte budget.
     #[must_use]
-    pub const fn with_max_total_string_bytes(
-        mut self,
-        limit: usize,
-    ) -> Self {
+    pub const fn with_max_total_string_bytes(mut self, limit: usize) -> Self {
         self.max_total_string_bytes = limit;
         self
     }
@@ -316,9 +309,7 @@ pub enum ValidationError {
     },
 
     /// A required field is absent.
-    MissingRequiredField {
-        field: String,
-    },
+    MissingRequiredField { field: String },
 
     /// A field's representation does not match its declared wire kind.
     WrongWireKind {
@@ -328,21 +319,14 @@ pub enum ValidationError {
     },
 
     /// A repeated field must be represented as an array.
-    RepeatedFieldMustBeArray {
-        path: ValuePath,
-    },
+    RepeatedFieldMustBeArray { path: ValuePath },
 
     /// A field not declared by the schema was encountered.
-    UnknownField {
-        path: ValuePath,
-    },
+    UnknownField { path: ValuePath },
 
     /// A schema field declared with `WireKind::SchemaId` contains an
     /// invalid schema identifier.
-    InvalidSchemaId {
-        path: ValuePath,
-        reason: String,
-    },
+    InvalidSchemaId { path: ValuePath, reason: String },
 
     /// A structural counter exceeded its configured budget.
     BudgetExceeded {
@@ -359,16 +343,10 @@ pub enum ValidationError {
 
     /// A schema compatibility policy requires an explicit migration or
     /// negotiation rather than direct validation.
-    CompatibilityRequiresMigration {
-        reader: String,
-        writer: String,
-    },
+    CompatibilityRequiresMigration { reader: String, writer: String },
 
     /// The selected policy requires external compatibility negotiation.
-    CompatibilityNegotiationRequired {
-        reader: String,
-        writer: String,
-    },
+    CompatibilityNegotiationRequired { reader: String, writer: String },
 }
 
 impl fmt::Display for ValidationError {
@@ -407,10 +385,7 @@ impl fmt::Display for ValidationError {
                 write!(f, "unknown field at {path}")
             }
             Self::InvalidSchemaId { path, reason } => {
-                write!(
-                    f,
-                    "invalid schema identifier at {path}: {reason}"
-                )
+                write!(f, "invalid schema identifier at {path}: {reason}")
             }
             Self::BudgetExceeded {
                 resource,
@@ -423,10 +398,7 @@ impl fmt::Display for ValidationError {
                 )
             }
             Self::CounterOverflow { resource, path } => {
-                write!(
-                    f,
-                    "validation counter overflow for {resource} at {path}"
-                )
+                write!(f, "validation counter overflow for {resource} at {path}")
             }
             Self::CompatibilityRequiresMigration { reader, writer } => {
                 write!(
@@ -456,19 +428,25 @@ impl Error for ValidationError {
 }
 
 /// Validates the structure of a schema descriptor using explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: the schema descriptor itself is invalid.
 pub fn validate_schema(
     schema: &SchemaDescriptor,
     limits: &ValidationLimits,
 ) -> Result<(), ValidationError> {
     schema
-        .validate_with_limits(&SchemaValidationLimits::new(
-            limits.max_schema_fields,
-        ))
+        .validate_with_limits(&SchemaValidationLimits::new(limits.max_schema_fields))
         .map_err(ValidationError::InvalidSchema)
 }
 
 /// Checks whether a reader schema's compatibility policy accepts a writer
 /// schema version without an implicit migration.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] in these cases: a schema compatibility policy requires an explicit migration or negotiation rather than direct validation; the selected policy requires external compatibility negotiation; the schema descriptor itself is invalid.
 pub fn validate_schema_compatibility(
     reader: &SchemaDescriptor,
     writer_version: crate::zuir::serialization::schema::SchemaVersion,
@@ -498,6 +476,10 @@ pub fn validate_schema_compatibility(
 ///
 /// `WireKind` describes the expected JSON representation, not the full
 /// semantic type of a ZUIR value.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when `validate_schema`, `validate_root_kind`, `validate_declared_fields` or `validate_json_budget` fails.
 pub fn validate_payload(
     payload: &Value,
     schema: &SchemaDescriptor,
@@ -505,13 +487,19 @@ pub fn validate_payload(
 ) -> Result<ValidationReport, ValidationError> {
     validate_schema(schema, limits)?;
     validate_root_kind(payload, schema.kind())?;
-    validate_declared_fields(payload, schema)?;
-    validate_json_budget(payload, limits)
+    let unknown_fields = validate_declared_fields(payload, schema)?;
+    let mut report = validate_json_budget(payload, limits)?;
+    report.unknown_fields = unknown_fields;
+    Ok(report)
 }
 
 /// Validates a payload with the default unbounded validation-layer budgets.
 ///
 /// Use `validate_payload` with explicit limits when handling untrusted input.
+///
+/// # Errors
+///
+/// Returns a [`ValidationError`] when validation finds a violated invariant.
 pub fn validate_payload_unbounded(
     payload: &Value,
     schema: &SchemaDescriptor,
@@ -519,10 +507,7 @@ pub fn validate_payload_unbounded(
     validate_payload(payload, schema, &ValidationLimits::unbounded())
 }
 
-fn validate_root_kind(
-    payload: &Value,
-    kind: SchemaKind,
-) -> Result<(), ValidationError> {
+fn validate_root_kind(payload: &Value, kind: SchemaKind) -> Result<(), ValidationError> {
     match kind {
         SchemaKind::Document | SchemaKind::Payload | SchemaKind::Object => {
             if !payload.is_object() {
@@ -542,14 +527,16 @@ fn validate_root_kind(
     Ok(())
 }
 
+/// Checks declared fields and returns how many top-level fields the schema
+/// does not declare and its policy accepted.
 fn validate_declared_fields(
     payload: &Value,
     schema: &SchemaDescriptor,
-) -> Result<(), ValidationError> {
+) -> Result<usize, ValidationError> {
     let Some(object) = payload.as_object() else {
         // Non-object roots are permitted only for schema kinds whose
         // contract does not require an object root.
-        return Ok(());
+        return Ok(0);
     };
 
     for field in schema.fields() {
@@ -561,20 +548,14 @@ fn validate_declared_fields(
                     field: field.name.clone(),
                 });
             }
-            None => continue,
+            None => {}
             Some(value) if field.cardinality == FieldCardinality::Repeated => {
                 let Some(values) = value.as_array() else {
-                    return Err(ValidationError::RepeatedFieldMustBeArray {
-                        path,
-                    });
+                    return Err(ValidationError::RepeatedFieldMustBeArray { path });
                 };
 
                 for (index, element) in values.iter().enumerate() {
-                    validate_wire_kind(
-                        element,
-                        field.wire_kind,
-                        path.child_index(index),
-                    )?;
+                    validate_wire_kind(element, field.wire_kind, path.child_index(index))?;
                 }
             }
             Some(value) => {
@@ -582,6 +563,8 @@ fn validate_declared_fields(
             }
         }
     }
+
+    let mut unknown_fields = 0usize;
 
     for key in object.keys() {
         if schema.field_by_name(key).is_some() {
@@ -597,11 +580,12 @@ fn validate_declared_fields(
             UnknownFieldPolicy::Skip | UnknownFieldPolicy::Preserve => {
                 // The original payload is retained by the caller. This
                 // validator does not remove or rewrite unknown data.
+                unknown_fields += 1;
             }
         }
     }
 
-    Ok(())
+    Ok(unknown_fields)
 }
 
 fn validate_wire_kind(
@@ -636,13 +620,9 @@ fn validate_wire_kind(
         WireKind::I64 => value.as_i64().is_some(),
 
         WireKind::F32 => value.as_f64().is_some_and(|number| {
-            number.is_finite()
-                && number >= f32::MIN as f64
-                && number <= f32::MAX as f64
+            number.is_finite() && number >= f64::from(f32::MIN) && number <= f64::from(f32::MAX)
         }),
-        WireKind::F64 => value
-            .as_f64()
-            .is_some_and(|number| number.is_finite()),
+        WireKind::F64 => value.as_f64().is_some_and(f64::is_finite),
 
         WireKind::String => value.is_string(),
 
@@ -658,18 +638,15 @@ fn validate_wire_kind(
         WireKind::Sequence => value.is_array(),
         WireKind::Map | WireKind::Object => value.is_object(),
 
-        WireKind::SchemaId => match value.as_str() {
-            Some(text) => SchemaId::new(text.to_owned()).is_ok(),
-            None => false,
-        },
+        WireKind::SchemaId => value
+            .as_str()
+            .is_some_and(|text| SchemaId::new(text.to_owned()).is_ok()),
 
         // Identity encodings are format-specific. Accept JSON integers or
         // strings here; the concrete typed-ID deserializer must validate
         // the actual representation and range.
         WireKind::Identity => {
-            value.as_u64().is_some()
-                || value.as_i64().is_some()
-                || value.as_str().is_some()
+            value.as_u64().is_some() || value.as_i64().is_some() || value.as_str().is_some()
         }
 
         // Extension and expression payloads are opaque at this layer.
@@ -680,13 +657,15 @@ fn validate_wire_kind(
     if matches {
         Ok(())
     } else if expected == WireKind::SchemaId {
-        let reason = match value.as_str() {
-            Some(text) => SchemaId::new(text.to_owned())
-                .err()
-                .map(|error| error.to_string())
-                .unwrap_or_else(|| "invalid schema identifier".to_owned()),
-            None => "expected a string".to_owned(),
-        };
+        let reason = value.as_str().map_or_else(
+            || "expected a string".to_owned(),
+            |text| {
+                SchemaId::new(text.to_owned()).err().map_or_else(
+                    || "invalid schema identifier".to_owned(),
+                    |error| error.to_string(),
+                )
+            },
+        );
 
         Err(ValidationError::InvalidSchemaId { path, reason })
     } else {
@@ -698,7 +677,7 @@ fn validate_wire_kind(
     }
 }
 
-fn json_kind(value: &Value) -> &'static str {
+const fn json_kind(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
         Value::Bool(_) => "boolean",
@@ -754,12 +733,7 @@ fn validate_json_budget(
                 add_string_bytes(value, &current.path, limits, &mut report)?;
             }
             Value::Array(values) => {
-                add_collection_entries(
-                    values.len(),
-                    &current.path,
-                    limits,
-                    &mut report,
-                )?;
+                add_collection_entries(values.len(), &current.path, limits, &mut report)?;
 
                 for (index, value) in values.iter().enumerate().rev() {
                     pending.push(PendingValue {
@@ -775,21 +749,11 @@ fn validate_json_budget(
                 }
             }
             Value::Object(values) => {
-                add_collection_entries(
-                    values.len(),
-                    &current.path,
-                    limits,
-                    &mut report,
-                )?;
+                add_collection_entries(values.len(), &current.path, limits, &mut report)?;
 
                 for (key, value) in values.iter().rev() {
                     let child_path = current.path.child_key(key);
-                    add_string_bytes(
-                        key,
-                        &child_path,
-                        limits,
-                        &mut report,
-                    )?;
+                    add_string_bytes(key, &child_path, limits, &mut report)?;
 
                     pending.push(PendingValue {
                         value,
@@ -815,12 +779,12 @@ fn checked_increment(
     limit: usize,
     path: &ValuePath,
 ) -> Result<usize, ValidationError> {
-    let next = current.checked_add(1).ok_or_else(|| {
-        ValidationError::CounterOverflow {
+    let next = current
+        .checked_add(1)
+        .ok_or_else(|| ValidationError::CounterOverflow {
             resource,
             path: path.clone(),
-        }
-    })?;
+        })?;
 
     if next > limit {
         return Err(ValidationError::BudgetExceeded {
@@ -875,13 +839,12 @@ fn add_string_bytes(
         });
     }
 
-    let next = report
-        .string_bytes
-        .checked_add(length)
-        .ok_or_else(|| ValidationError::CounterOverflow {
+    let next = report.string_bytes.checked_add(length).ok_or_else(|| {
+        ValidationError::CounterOverflow {
             resource: "aggregate-string-bytes",
             path: path.clone(),
-        })?;
+        }
+    })?;
 
     if next > limits.max_total_string_bytes {
         return Err(ValidationError::BudgetExceeded {
@@ -898,9 +861,8 @@ fn add_string_bytes(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::serialization::schema::{
-        FieldDescriptor, FieldId, SchemaVersion,
-    };
+    use crate::zuir::serialization::schema::CompatibilityPolicy;
+    use crate::zuir::serialization::schema::{FieldDescriptor, FieldId, SchemaVersion};
 
     fn test_schema(
         fields: Vec<FieldDescriptor>,
@@ -938,18 +900,8 @@ mod tests {
     fn validates_a_valid_payload() {
         let schema = test_schema(
             vec![
-                field(
-                    1,
-                    "name",
-                    WireKind::String,
-                    FieldCardinality::Required,
-                ),
-                field(
-                    2,
-                    "enabled",
-                    WireKind::Bool,
-                    FieldCardinality::Optional,
-                ),
+                field(1, "name", WireKind::String, FieldCardinality::Required),
+                field(2, "enabled", WireKind::Bool, FieldCardinality::Optional),
             ],
             UnknownFieldPolicy::Reject,
         );
@@ -959,12 +911,8 @@ mod tests {
             "enabled": true
         });
 
-        let report = validate_payload(
-            &payload,
-            &schema,
-            &ValidationLimits::unbounded(),
-        )
-        .expect("payload should validate");
+        let report = validate_payload(&payload, &schema, &ValidationLimits::unbounded())
+            .expect("payload should validate");
 
         assert!(report.nodes_visited >= 3);
         assert_eq!(report.unknown_fields, 0);
@@ -1014,12 +962,8 @@ mod tests {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
         let payload = serde_json::json!({"future_extension": {"x": 1}});
 
-        validate_payload(
-            &payload,
-            &schema,
-            &ValidationLimits::unbounded(),
-        )
-        .expect("preserved unknown field should pass structural validation");
+        validate_payload(&payload, &schema, &ValidationLimits::unbounded())
+            .expect("preserved unknown field should pass structural validation");
 
         assert_eq!(payload["future_extension"]["x"], 1);
     }
@@ -1098,12 +1042,8 @@ mod tests {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
         let limits = ValidationLimits::unbounded().with_max_nodes(2);
 
-        let error = validate_payload(
-            &serde_json::json!({"a": [1, 2]}),
-            &schema,
-            &limits,
-        )
-        .expect_err("payload exceeds the node budget");
+        let error = validate_payload(&serde_json::json!({"a": [1, 2]}), &schema, &limits)
+            .expect_err("payload exceeds the node budget");
 
         assert!(matches!(
             error,
@@ -1119,12 +1059,8 @@ mod tests {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
         let limits = ValidationLimits::unbounded().with_max_depth(1);
 
-        let error = validate_payload(
-            &serde_json::json!({"a": {"b": 1}}),
-            &schema,
-            &limits,
-        )
-        .expect_err("payload exceeds the depth budget");
+        let error = validate_payload(&serde_json::json!({"a": {"b": 1}}), &schema, &limits)
+            .expect_err("payload exceeds the depth budget");
 
         assert!(matches!(
             error,
@@ -1140,12 +1076,8 @@ mod tests {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
         let limits = ValidationLimits::unbounded().with_max_string_bytes(3);
 
-        let error = validate_payload(
-            &serde_json::json!({"name": "long"}),
-            &schema,
-            &limits,
-        )
-        .expect_err("string exceeds its byte budget");
+        let error = validate_payload(&serde_json::json!({"name": "long"}), &schema, &limits)
+            .expect_err("string exceeds its byte budget");
 
         assert!(matches!(error, ValidationError::BudgetExceeded { .. }));
     }
@@ -1153,15 +1085,10 @@ mod tests {
     #[test]
     fn enforces_collection_entry_budget() {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
-        let limits =
-            ValidationLimits::unbounded().with_max_collection_entries(1);
+        let limits = ValidationLimits::unbounded().with_max_collection_entries(1);
 
-        let error = validate_payload(
-            &serde_json::json!({"a": 1, "b": 2}),
-            &schema,
-            &limits,
-        )
-        .expect_err("object exceeds the collection-entry budget");
+        let error = validate_payload(&serde_json::json!({"a": 1, "b": 2}), &schema, &limits)
+            .expect_err("object exceeds the collection-entry budget");
 
         assert!(matches!(
             error,
@@ -1205,17 +1132,10 @@ mod tests {
     fn rejects_a_non_object_payload_schema_root() {
         let schema = test_schema(vec![], UnknownFieldPolicy::Reject);
 
-        let error = validate_payload(
-            &Value::Null,
-            &schema,
-            &ValidationLimits::unbounded(),
-        )
-        .expect_err("payload schema requires an object");
+        let error = validate_payload(&Value::Null, &schema, &ValidationLimits::unbounded())
+            .expect_err("payload schema requires an object");
 
-        assert!(matches!(
-            error,
-            ValidationError::InvalidRootKind { .. }
-        ));
+        assert!(matches!(error, ValidationError::InvalidRootKind { .. }));
     }
 
     #[test]
@@ -1223,12 +1143,8 @@ mod tests {
         let schema = test_schema(vec![], UnknownFieldPolicy::Preserve);
         let payload = serde_json::json!({"values": [1, 2, 3]});
 
-        let report = validate_payload(
-            &payload,
-            &schema,
-            &ValidationLimits::unbounded(),
-        )
-        .expect("payload should validate");
+        let report = validate_payload(&payload, &schema, &ValidationLimits::unbounded())
+            .expect("payload should validate");
 
         assert_eq!(report.nodes_visited, 5);
         assert_eq!(report.collection_entries, 4);

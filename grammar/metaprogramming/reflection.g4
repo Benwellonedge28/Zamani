@@ -1542,7 +1542,7 @@ tokenVocab = ZamaniLexer;
 
 import
 Names,
-Type
+Types
 ;
 
 /*
@@ -1655,116 +1655,125 @@ reflectionSelector
 reflectionSelector
 : identifier
 ;
-::
 
-Required integration corrections
-
-The file above is deliberately not accompanied by fake "reflectionDeclarationCore" or "reflectionStatementCore" rules. Those should be removed from "grammar/metaprogramming/metaprogramming.g4".
-
-The metaprogramming composition should instead have this reflection section:
-
-reflectionExpression
-    : reflectionExpressionCore
-    ;
-
-and:
-
-metaprogrammingExpression
-    : macroExpression
-    | compileTimeExpression
-    | generationExpression
-    | reflectionExpression
-    | specializationExpression
-    ;
-
-The following must not remain:
-
-reflectionDeclaration
-    : reflectionDeclarationCore
-    ;
-
-reflectionStatement
-    : reflectionStatementCore
-    ;
-
-because the production "reflection.g4" intentionally does not own declaration or statement syntax.
-
-Required lexical integration
-
-The repository currently has "REFLECTION" and "REFLECTIVE", but the production syntax requested by this grammar is:
-
-reflect(...)
-
-Therefore the canonical lexical vocabulary needs one new token:
-
-REFLECT : 'reflect' ;
-
-It belongs in the canonical keyword/token hierarchy, not in "reflection.g4" and not in "grammar/antlr/ZamaniLexer.g4".
-
-The important distinction is:
-
-reflection       -> effect/semantic vocabulary
-reflect          -> source-language reflection operator
-reflective       -> existing lexical vocabulary, if retained
-
-Those should not be conflated.
-
-Why I changed the existing design
-
-The most important correction is that "reflection.g4" is now genuinely a leaf feature grammar:
-
-Reflection
-   │
-   ├── Names
-   │    └── qualifiedName
-   │
-   └── Type
-        └── typeExpression
-
-rather than trying to become a miniature language of its own.
-
-The semantic pipeline is consequently:
-
-reflect(...)
-      │
-      ▼
-Reflection parse structure
-      │
-      ▼
-domain-neutral AST
-      │
-      ▼
-semantic reflection
-      │
-      ├── name/type resolution
-      ├── visibility
-      ├── effects
-      ├── capabilities
-      ├── resources
-      ├── policies
-      └── provenance
-      │
-      ▼
-canonical semantic model
-      │
-      ├── classical
-      ├── quantum
-      ├── HDL
-      ├── hardware
-      ├── AI/data
-      ├── distributed
-      └── future domains
-
-That means adding a future quantum construct, accelerator, tensor type, HDL entity, AI model, distributed service, or hardware capability does not require reopening this grammar. The new domain only needs to expose its metadata through the semantic reflection system.
-
-Also, this preserves the important distinction between:
-
-reflection
-
-and:
-
-introspection
-
-so a program cannot accidentally become machine-dependent merely because it uses reflection.
-
-One important caveat: the repository's existing ANTLR tree and the hand-written Rust frontend are not yet perfectly unified. In particular, "src/parser.rs" is a separate recursive-descent/Pratt parser with its own AST vocabulary. Therefore this grammar can be production-ready as the ANTLR grammar component, but full repository production readiness still requires the parser-to-AST adapter to recognize "ReflectionExpr" consistently with this contract. That should be treated as the next integration task rather than contaminating "reflection.g4" with Rust-specific behavior.
+/*
+ * ============================================================================
+ * AUTHORING NOTES (not grammar source)
+ * ============================================================================
+ *
+ * The text below was found after the last rule of this file. It is kept as
+ * a comment so the integration notes are not lost and ANTLR can process the
+ * grammar.
+ *
+ * Required integration corrections
+ *
+ * The file above is deliberately not accompanied by fake "reflectionDeclarationCore" or "reflectionStatementCore" rules. Those should be removed from "grammar/metaprogramming/metaprogramming.g4".
+ *
+ * The metaprogramming composition should instead have this reflection section:
+ *
+ * reflectionExpression
+ *     : reflectionExpressionCore
+ *     ;
+ *
+ * and:
+ *
+ * metaprogrammingExpression
+ *     : macroExpression
+ *     | compileTimeExpression
+ *     | generationExpression
+ *     | reflectionExpression
+ *     | specializationExpression
+ *     ;
+ *
+ * The following must not remain:
+ *
+ * reflectionDeclaration
+ *     : reflectionDeclarationCore
+ *     ;
+ *
+ * reflectionStatement
+ *     : reflectionStatementCore
+ *     ;
+ *
+ * because the production "reflection.g4" intentionally does not own declaration or statement syntax.
+ *
+ * Required lexical integration
+ *
+ * The repository currently has "REFLECTION" and "REFLECTIVE", but the production syntax requested by this grammar is:
+ *
+ * reflect(...)
+ *
+ * Therefore the canonical lexical vocabulary needs one new token:
+ *
+ * REFLECT : 'reflect' ;
+ *
+ * It belongs in the canonical keyword/token hierarchy, not in "reflection.g4" and not in "grammar/antlr/ZamaniLexer.g4".
+ *
+ * The important distinction is:
+ *
+ * reflection       -> effect/semantic vocabulary
+ * reflect          -> source-language reflection operator
+ * reflective       -> existing lexical vocabulary, if retained
+ *
+ * Those should not be conflated.
+ *
+ * Why I changed the existing design
+ *
+ * The most important correction is that "reflection.g4" is now genuinely a leaf feature grammar:
+ *
+ * Reflection
+ *    │
+ *    ├── Names
+ *    │    └── qualifiedName
+ *    │
+ *    └── Type
+ *         └── typeExpression
+ *
+ * rather than trying to become a miniature language of its own.
+ *
+ * The semantic pipeline is consequently:
+ *
+ * reflect(...)
+ *       │
+ *       ▼
+ * Reflection parse structure
+ *       │
+ *       ▼
+ * domain-neutral AST
+ *       │
+ *       ▼
+ * semantic reflection
+ *       │
+ *       ├── name/type resolution
+ *       ├── visibility
+ *       ├── effects
+ *       ├── capabilities
+ *       ├── resources
+ *       ├── policies
+ *       └── provenance
+ *       │
+ *       ▼
+ * canonical semantic model
+ *       │
+ *       ├── classical
+ *       ├── quantum
+ *       ├── HDL
+ *       ├── hardware
+ *       ├── AI/data
+ *       ├── distributed
+ *       └── future domains
+ *
+ * That means adding a future quantum construct, accelerator, tensor type, HDL entity, AI model, distributed service, or hardware capability does not require reopening this grammar. The new domain only needs to expose its metadata through the semantic reflection system.
+ *
+ * Also, this preserves the important distinction between:
+ *
+ * reflection
+ *
+ * and:
+ *
+ * introspection
+ *
+ * so a program cannot accidentally become machine-dependent merely because it uses reflection.
+ *
+ * One important caveat: the repository's existing ANTLR tree and the hand-written Rust frontend are not yet perfectly unified. In particular, "src/parser.rs" is a separate recursive-descent/Pratt parser with its own AST vocabulary. Therefore this grammar can be production-ready as the ANTLR grammar component, but full repository production readiness still requires the parser-to-AST adapter to recognize "ReflectionExpr" consistently with this contract. That should be treated as the next integration task rather than contaminating "reflection.g4" with Rust-specific behavior.
+ */

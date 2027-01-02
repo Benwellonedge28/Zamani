@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -68,26 +67,12 @@ use core::fmt;
 use serde::de::{self, Deserialize, Deserializer, IgnoredAny, MapAccess, Visitor};
 use serde::Serialize;
 
-use crate::hybrid::config::{
-    BudgetKind,
-    HybridConfig,
-    OlderArtifactPolicy,
-};
-use crate::hybrid::errors::{
-    HybridError,
-    HybridErrorCode,
-};
-use crate::hybrid::interchange::schema::{
-    HybridDocument,
-    HYBRID_DOCUMENT_KIND,
-};
+use crate::hybrid::config::{BudgetKind, HybridConfig, OlderArtifactPolicy};
+use crate::hybrid::errors::{HybridError, HybridErrorCode};
+use crate::hybrid::interchange::schema::{HybridDocument, HYBRID_DOCUMENT_KIND};
 use crate::hybrid::version::{
-    check_hybrid_format_compatibility,
-    check_hybrid_schema_compatibility,
-    is_compatible_without_migration,
-    is_future_version,
-    HybridFormatVersion,
-    HybridSchemaVersion,
+    check_hybrid_format_compatibility, check_hybrid_schema_compatibility,
+    is_compatible_without_migration, is_future_version, HybridFormatVersion, HybridSchemaVersion,
 };
 
 const COMPONENT: &str = "hybrid.interchange.decode";
@@ -130,10 +115,7 @@ const COMPONENT: &str = "hybrid.interchange.decode";
 /// are represented inside the decoded document. Applications accepting
 /// untrusted input should set a decoded-byte budget to bound this initial
 /// allocation and parsing stage.
-pub fn decode(
-    bytes: &[u8],
-    config: &HybridConfig,
-) -> Result<HybridDocument, HybridError> {
+pub fn decode(bytes: &[u8], config: &HybridConfig) -> Result<HybridDocument, HybridError> {
     config
         .check_budget(BudgetKind::DecodedBytes, bytes.len() as u128)
         .map_err(|error| error.in_component(COMPONENT))?;
@@ -145,13 +127,11 @@ pub fn decode(
     let header = read_header(bytes)?;
 
     if header.kind != HYBRID_DOCUMENT_KIND {
-        return Err(
-            HybridError::malformed_input(format!(
-                "unrecognized hybrid document kind `{}`",
-                header.kind
-            ))
-            .in_component(COMPONENT),
-        );
+        return Err(HybridError::malformed_input(format!(
+            "unrecognized hybrid document kind `{}`",
+            header.kind
+        ))
+        .in_component(COMPONENT));
     }
 
     check_format_version(header.format_version)?;
@@ -161,14 +141,10 @@ pub fn decode(
     // reject unknown fields and invalid field representations.
     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
 
-    let document = HybridDocument::deserialize(&mut deserializer).map_err(
-        |error| {
-            HybridError::decoding_failure(format!(
-                "could not deserialize hybrid document: {error}"
-            ))
+    let document = HybridDocument::deserialize(&mut deserializer).map_err(|error| {
+        HybridError::decoding_failure(format!("could not deserialize hybrid document: {error}"))
             .in_component(COMPONENT)
-        },
-    )?;
+    })?;
 
     deserializer.end().map_err(|error| {
         HybridError::malformed_input(format!(
@@ -180,10 +156,8 @@ pub fn decode(
     check_document_budgets(&document, config)?;
 
     document.validate().map_err(|error| {
-        HybridError::invalid_representation(format!(
-            "hybrid schema validation failed: {error}"
-        ))
-        .in_component(COMPONENT)
+        HybridError::invalid_representation(format!("hybrid schema validation failed: {error}"))
+            .in_component(COMPONENT)
     })?;
 
     Ok(document)
@@ -237,17 +211,13 @@ impl<'de> Visitor<'de> for HeaderVisitor {
                 }
                 "format_version" => {
                     if format_version.is_some() {
-                        return Err(de::Error::duplicate_field(
-                            "format_version",
-                        ));
+                        return Err(de::Error::duplicate_field("format_version"));
                     }
                     format_version = Some(map.next_value()?);
                 }
                 "schema_version" => {
                     if schema_version.is_some() {
-                        return Err(de::Error::duplicate_field(
-                            "schema_version",
-                        ));
+                        return Err(de::Error::duplicate_field("schema_version"));
                     }
                     schema_version = Some(map.next_value()?);
                 }
@@ -276,28 +246,22 @@ impl<'de> Visitor<'de> for HeaderVisitor {
 fn read_header(bytes: &[u8]) -> Result<DocumentHeader, HybridError> {
     let mut deserializer = serde_json::Deserializer::from_slice(bytes);
 
-    let header = DocumentHeader::deserialize(&mut deserializer).map_err(
-        |error| {
-            HybridError::malformed_input(format!(
-                "invalid hybrid document header or JSON payload: {error}"
-            ))
-            .in_component(COMPONENT)
-        },
-    )?;
-
-    deserializer.end().map_err(|error| {
+    let header = DocumentHeader::deserialize(&mut deserializer).map_err(|error| {
         HybridError::malformed_input(format!(
-            "invalid trailing JSON data: {error}"
+            "invalid hybrid document header or JSON payload: {error}"
         ))
         .in_component(COMPONENT)
+    })?;
+
+    deserializer.end().map_err(|error| {
+        HybridError::malformed_input(format!("invalid trailing JSON data: {error}"))
+            .in_component(COMPONENT)
     })?;
 
     Ok(header)
 }
 
-fn check_format_version(
-    supplied: HybridFormatVersion,
-) -> Result<(), HybridError> {
+fn check_format_version(supplied: HybridFormatVersion) -> Result<(), HybridError> {
     let decision = check_hybrid_format_compatibility(supplied);
 
     if is_compatible_without_migration(decision) {
@@ -305,25 +269,21 @@ fn check_format_version(
     }
 
     if is_future_version(decision) {
-        return Err(
-            HybridError::unsupported_version(format!(
-                "hybrid format version {supplied} is newer than the \
+        return Err(HybridError::unsupported_version(format!(
+            "hybrid format version {supplied} is newer than the \
                  format supported by this implementation"
-            ))
-            .in_component(COMPONENT),
-        );
+        ))
+        .in_component(COMPONENT));
     }
 
-    Err(
-        HybridError::new(
-            HybridErrorCode::MigrationRequired,
-            format!(
-                "hybrid format version {supplied} is not directly \
+    Err(HybridError::new(
+        HybridErrorCode::MigrationRequired,
+        format!(
+            "hybrid format version {supplied} is not directly \
                  compatible; an explicit format migration is required"
-            ),
-        )
-        .in_component(COMPONENT),
+        ),
     )
+    .in_component(COMPONENT))
 }
 
 fn check_schema_version(
@@ -337,39 +297,32 @@ fn check_schema_version(
     }
 
     if is_future_version(decision) {
-        return Err(
-            HybridError::unsupported_version(format!(
-                "hybrid schema version {supplied} is newer than the \
+        return Err(HybridError::unsupported_version(format!(
+            "hybrid schema version {supplied} is newer than the \
                  schema supported by this implementation"
-            ))
-            .in_component(COMPONENT),
-        );
+        ))
+        .in_component(COMPONENT));
     }
 
     match config.compatibility.older_artifacts {
-        OlderArtifactPolicy::Reject => Err(
-            HybridError::unsupported_version(format!(
-                "older hybrid schema version {supplied} is rejected \
+        OlderArtifactPolicy::Reject => Err(HybridError::unsupported_version(format!(
+            "older hybrid schema version {supplied} is rejected \
                  by the configured compatibility policy"
-            ))
-            .in_component(COMPONENT),
-        ),
-        OlderArtifactPolicy::RequireMigration
-        | OlderArtifactPolicy::AllowIfCompatible => {
+        ))
+        .in_component(COMPONENT)),
+        OlderArtifactPolicy::RequireMigration | OlderArtifactPolicy::AllowIfCompatible => {
             // The current version policy certifies exact compatibility
             // only. AllowIfCompatible cannot override that decision and
             // does not implement a migration by itself.
-            Err(
-                HybridError::new(
-                    HybridErrorCode::MigrationRequired,
-                    format!(
-                        "hybrid schema version {supplied} requires an \
+            Err(HybridError::new(
+                HybridErrorCode::MigrationRequired,
+                format!(
+                    "hybrid schema version {supplied} requires an \
                          explicitly implemented migration; the current \
                          compatibility policy does not certify direct reading"
-                    ),
-                )
-                .in_component(COMPONENT),
+                ),
             )
+            .in_component(COMPONENT))
         }
     }
 }
@@ -430,14 +383,10 @@ fn estimate_validation_work(document: &HybridDocument) -> u128 {
     work = work.saturating_add(composition.nodes.len() as u128);
     work = work.saturating_add(composition.edges.len() as u128);
     work = work.saturating_add(composition.values.len() as u128);
-    work = work.saturating_add(
-        composition.synchronization.len() as u128,
-    );
+    work = work.saturating_add(composition.synchronization.len() as u128);
     work = work.saturating_add(document.declarations.len() as u128);
     work = work.saturating_add(document.extensions.len() as u128);
-    work = work.saturating_add(
-        document.metadata.attributes.len() as u128,
-    );
+    work = work.saturating_add(document.metadata.attributes.len() as u128);
 
     for domain in &composition.domains {
         work = work.saturating_add(domain.metadata.len() as u128);
@@ -467,10 +416,7 @@ mod tests {
     use super::*;
 
     use crate::hybrid::ids::HybridGraphId;
-    use crate::hybrid::interchange::schema::{
-        DocumentMetadata,
-        HybridComposition,
-    };
+    use crate::hybrid::interchange::schema::{DocumentMetadata, HybridComposition};
 
     fn empty_document() -> HybridDocument {
         let graph_id = HybridGraphId::new(1).expect("valid graph ID");
@@ -499,31 +445,25 @@ mod tests {
     #[test]
     fn decodes_a_valid_document() {
         let document = empty_document();
-        let bytes =
-            serde_json::to_vec(&document).expect("serialize fixture");
+        let bytes = serde_json::to_vec(&document).expect("serialize fixture");
 
-        let decoded = decode(&bytes, &HybridConfig::default())
-            .expect("decode valid document");
+        let decoded = decode(&bytes, &HybridConfig::default()).expect("decode valid document");
 
         assert_eq!(decoded, document);
     }
 
     #[test]
     fn rejects_empty_input() {
-        let error = decode(&[], &HybridConfig::default())
-            .expect_err("empty input is not a document");
+        let error =
+            decode(&[], &HybridConfig::default()).expect_err("empty input is not a document");
 
-        assert!(
-            error.to_string().contains("header")
-                || error.to_string().contains("JSON")
-        );
+        assert!(error.to_string().contains("header") || error.to_string().contains("JSON"));
     }
 
     #[test]
     fn rejects_trailing_non_json_data() {
         let document = empty_document();
-        let mut bytes =
-            serde_json::to_vec(&document).expect("serialize fixture");
+        let mut bytes = serde_json::to_vec(&document).expect("serialize fixture");
         bytes.extend_from_slice(b" trailing");
 
         assert!(decode(&bytes, &HybridConfig::default()).is_err());
@@ -531,8 +471,7 @@ mod tests {
 
     #[test]
     fn rejects_wrong_document_kind() {
-        let mut value = serde_json::to_value(empty_document())
-            .expect("convert fixture");
+        let mut value = serde_json::to_value(empty_document()).expect("convert fixture");
         value["kind"] = serde_json::Value::String("other".to_owned());
 
         let bytes = serde_json::to_vec(&value).expect("serialize value");
@@ -546,8 +485,7 @@ mod tests {
         let mut config = HybridConfig::default();
         config.budgets.max_decoded_bytes = Some(1);
 
-        let error = decode(bytes, &config)
-            .expect_err("input exceeds the explicit budget");
+        let error = decode(bytes, &config).expect_err("input exceeds the explicit budget");
 
         assert!(error.to_string().contains("budget"));
     }
@@ -555,8 +493,7 @@ mod tests {
     #[test]
     fn enforces_graph_budgets() {
         let document = empty_document();
-        let bytes =
-            serde_json::to_vec(&document).expect("serialize fixture");
+        let bytes = serde_json::to_vec(&document).expect("serialize fixture");
 
         let mut config = HybridConfig::default();
         config.budgets.max_graph_nodes = Some(0);
@@ -569,22 +506,16 @@ mod tests {
     #[test]
     fn rejects_duplicate_header_fields() {
         let document = empty_document();
-        let json =
-            serde_json::to_string(&document).expect("serialize fixture");
+        let json = serde_json::to_string(&document).expect("serialize fixture");
 
-        let duplicate = json.replacen(
-            "{",
-            r#"{"kind":"zamani.hybrid","#,
-            1,
-        );
+        let duplicate = json.replacen("{", r#"{"kind":"zamani.hybrid","#, 1);
 
         assert!(decode(duplicate.as_bytes(), &HybridConfig::default()).is_err());
     }
 
     #[test]
     fn rejects_unknown_document_fields_under_current_schema() {
-        let mut value = serde_json::to_value(empty_document())
-            .expect("convert fixture");
+        let mut value = serde_json::to_value(empty_document()).expect("convert fixture");
         value["unexpected"] = serde_json::Value::Bool(true);
 
         let bytes = serde_json::to_vec(&value).expect("serialize value");

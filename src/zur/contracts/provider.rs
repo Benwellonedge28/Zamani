@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -118,28 +117,15 @@ use std::collections::BTreeSet;
 use crate::stdlib::context::OperationContext;
 
 use crate::stdlib::provider::{
-    Provider as CommonProvider,
-    ProviderDescriptor,
-    ProviderFuture,
-    ProviderId,
-    ProviderLifecycle,
-    ProviderOperationDescriptor,
-    ProviderOperationId,
-    ProviderStatus,
+    Provider as CommonProvider, ProviderDescriptor, ProviderFuture, ProviderId, ProviderLifecycle,
+    ProviderOperationDescriptor, ProviderOperationId, ProviderStatus,
 };
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
 use crate::zur::ids::SessionId;
 
-use crate::zur::version::{
-    ServiceContractVersion,
-    VersionRange,
-};
+use crate::zur::version::{ServiceContractVersion, VersionRange};
 
 // ============================================================================
 // ASYNCHRONOUS EXECUTION CONTRACT
@@ -154,8 +140,7 @@ use crate::zur::version::{
 ///
 /// Providers requiring single-threaded execution must expose an
 /// appropriate compatible adapter.
-pub type ZurProviderFuture<'a, T> =
-    Pin<Box<dyn Future<Output = ZurResult<T>> + Send + 'a>>;
+pub type ZurProviderFuture<'a, T> = Pin<Box<dyn Future<Output = ZurResult<T>> + Send + 'a>>;
 
 // ============================================================================
 // VALIDATION
@@ -202,47 +187,38 @@ pub enum ProviderContractValidationError {
 impl fmt::Display for ProviderContractValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
-            Self::EmptyIdentifier =>
-                "provider contract identifier cannot be empty",
+            Self::EmptyIdentifier => "provider contract identifier cannot be empty",
 
-            Self::InvalidIdentifier =>
-                "provider contract identifier contains invalid characters",
+            Self::InvalidIdentifier => "provider contract identifier contains invalid characters",
 
-            Self::EmptyNamespaceSegment =>
-                "provider contract identifier contains an empty segment",
+            Self::EmptyNamespaceSegment => "provider contract identifier contains an empty segment",
 
-            Self::SurroundingWhitespace =>
-                "provider contract identifier contains surrounding whitespace",
+            Self::SurroundingWhitespace => {
+                "provider contract identifier contains surrounding whitespace"
+            }
 
-            Self::EmptyDescription =>
-                "provider contract description cannot be empty",
+            Self::EmptyDescription => "provider contract description cannot be empty",
 
-            Self::InvalidDescription =>
-                "provider contract description contains control characters",
+            Self::InvalidDescription => "provider contract description contains control characters",
 
-            Self::DuplicateInterface =>
-                "provider contract contains a duplicate interface",
+            Self::DuplicateInterface => "provider contract contains a duplicate interface",
 
-            Self::DuplicateEvidence =>
-                "provider contract contains duplicate capability evidence",
+            Self::DuplicateEvidence => "provider contract contains duplicate capability evidence",
 
-            Self::DuplicateResourceRequirement =>
-                "provider contract contains a duplicate resource requirement",
+            Self::DuplicateResourceRequirement => {
+                "provider contract contains a duplicate resource requirement"
+            }
 
-            Self::MissingInvocationMode =>
-                "provider interface must declare an invocation mode",
+            Self::MissingInvocationMode => "provider interface must declare an invocation mode",
 
-            Self::InvalidVersionRange =>
-                "provider interface has an invalid version range",
+            Self::InvalidVersionRange => "provider interface has an invalid version range",
         })
     }
 }
 
 impl std::error::Error for ProviderContractValidationError {}
 
-fn contract_error(
-    error: ProviderContractValidationError,
-) -> ZurError {
+fn contract_error(error: ProviderContractValidationError) -> ZurError {
     ZurError::with_code(
         ErrorKind::Validation,
         "zur.provider.contract.invalid",
@@ -272,11 +248,10 @@ fn validate_identifier(value: &str) -> ZurResult<()> {
             ));
         }
 
-        if !segment.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || byte == b'-'
-                || byte == b'_'
-        }) {
+        if !segment
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
+        {
             return Err(contract_error(
                 ProviderContractValidationError::InvalidIdentifier,
             ));
@@ -386,14 +361,11 @@ pub enum ProviderInvocationMode {
 pub struct ProviderInterface {
     id: ProviderInterfaceId,
 
-    accepted_versions:
-        VersionRange<ServiceContractVersion>,
+    accepted_versions: VersionRange<ServiceContractVersion>,
 
-    invocation_modes:
-        BTreeSet<ProviderInvocationMode>,
+    invocation_modes: BTreeSet<ProviderInvocationMode>,
 
-    operations:
-        Vec<ProviderOperationDescriptor>,
+    operations: Vec<ProviderOperationDescriptor>,
 
     description: Option<String>,
 }
@@ -407,8 +379,7 @@ impl ProviderInterface {
         accepted_versions: VersionRange<ServiceContractVersion>,
         invocation_modes: impl IntoIterator<Item = ProviderInvocationMode>,
     ) -> ZurResult<Self> {
-        let invocation_modes: BTreeSet<_> =
-            invocation_modes.into_iter().collect();
+        let invocation_modes: BTreeSet<_> = invocation_modes.into_iter().collect();
 
         if invocation_modes.is_empty() {
             return Err(contract_error(
@@ -433,17 +404,13 @@ impl ProviderInterface {
 
     /// Returns the accepted interface versions.
     #[must_use]
-    pub fn accepted_versions(
-        &self,
-    ) -> &VersionRange<ServiceContractVersion> {
+    pub fn accepted_versions(&self) -> &VersionRange<ServiceContractVersion> {
         &self.accepted_versions
     }
 
     /// Returns supported invocation modes.
     #[must_use]
-    pub fn invocation_modes(
-        &self,
-    ) -> &BTreeSet<ProviderInvocationMode> {
+    pub fn invocation_modes(&self) -> &BTreeSet<ProviderInvocationMode> {
         &self.invocation_modes
     }
 
@@ -462,22 +429,17 @@ impl ProviderInterface {
     /// Adds an operation declaration.
     ///
     /// Duplicate operation identities are rejected.
-    pub fn insert_operation(
-        &mut self,
-        operation: ProviderOperationDescriptor,
-    ) -> ZurResult<()> {
-        if self.operations.iter().any(
-            |existing| existing.id() == operation.id()
-        ) {
-            return Err(
-                ZurError::invalid_input(
-                    format!(
-                        "operation {} is already declared",
-                        operation.id()
-                    ),
-                )
-                .with_component("zur.contracts.provider"),
-            );
+    pub fn insert_operation(&mut self, operation: ProviderOperationDescriptor) -> ZurResult<()> {
+        if self
+            .operations
+            .iter()
+            .any(|existing| existing.id() == operation.id())
+        {
+            return Err(ZurError::invalid_input(format!(
+                "operation {} is already declared",
+                operation.id()
+            ))
+            .with_component("zur.contracts.provider"));
         }
 
         self.operations.push(operation);
@@ -486,10 +448,7 @@ impl ProviderInterface {
     }
 
     /// Adds descriptive interface metadata.
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> ZurResult<Self> {
         let description = description.into();
 
         validate_description(&description)?;
@@ -501,10 +460,7 @@ impl ProviderInterface {
 
     /// Checks whether the interface declares an invocation mode.
     #[must_use]
-    pub fn supports(
-        &self,
-        mode: ProviderInvocationMode,
-    ) -> bool {
+    pub fn supports(&self, mode: ProviderInvocationMode) -> bool {
         self.invocation_modes.contains(&mode)
     }
 }
@@ -528,20 +484,14 @@ pub struct CapabilityEvidenceRef {
 
 impl CapabilityEvidenceRef {
     /// Constructs a reference to an externally owned evidence record.
-    pub fn new(
-        authority: impl Into<String>,
-        record: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(authority: impl Into<String>, record: impl Into<String>) -> ZurResult<Self> {
         let authority = authority.into();
         let record = record.into();
 
         validate_identifier(&authority)?;
         validate_identifier(&record)?;
 
-        Ok(Self {
-            authority,
-            record,
-        })
+        Ok(Self { authority, record })
     }
 
     /// Returns the evidence authority identity.
@@ -575,10 +525,7 @@ pub struct ResourceRequirementRef {
 
 impl ResourceRequirementRef {
     /// Creates a reference to an externally owned resource requirement.
-    pub fn new(
-        authority: impl Into<String>,
-        requirement: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(authority: impl Into<String>, requirement: impl Into<String>) -> ZurResult<Self> {
         let authority = authority.into();
         let requirement = requirement.into();
 
@@ -684,28 +631,21 @@ impl ProviderContract {
 
     /// Finds an interface by identity.
     #[must_use]
-    pub fn interface(
-        &self,
-        id: &ProviderInterfaceId,
-    ) -> Option<&ProviderInterface> {
-        self.interfaces.iter().find(
-            |interface| interface.id() == id
-        )
+    pub fn interface(&self, id: &ProviderInterfaceId) -> Option<&ProviderInterface> {
+        self.interfaces
+            .iter()
+            .find(|interface| interface.id() == id)
     }
 
     /// Returns capability evidence references.
     #[must_use]
-    pub fn capability_evidence(
-        &self,
-    ) -> &[CapabilityEvidenceRef] {
+    pub fn capability_evidence(&self) -> &[CapabilityEvidenceRef] {
         &self.capability_evidence
     }
 
     /// Returns resource requirement references.
     #[must_use]
-    pub fn resource_requirements(
-        &self,
-    ) -> &[ResourceRequirementRef] {
+    pub fn resource_requirements(&self) -> &[ResourceRequirementRef] {
         &self.resource_requirements
     }
 
@@ -760,14 +700,10 @@ impl ProviderContract {
 /// serialization and interchange contracts instead.
 pub trait ProviderPayload: Any + Send + Sync {
     /// Returns the canonical payload contract identity.
-    fn contract_id(
-        &self,
-    ) -> &crate::stdlib::provider::ProviderContractId;
+    fn contract_id(&self) -> &crate::stdlib::provider::ProviderContractId;
 
     /// Returns the payload schema version.
-    fn schema_version(
-        &self,
-    ) -> &crate::stdlib::version::Version;
+    fn schema_version(&self) -> &crate::stdlib::version::Version;
 
     /// Returns the payload as Any for safe type inspection.
     fn as_any(&self) -> &dyn Any;
@@ -791,14 +727,8 @@ pub struct ProviderOperationRequest<'a> {
 impl<'a> ProviderOperationRequest<'a> {
     /// Constructs an operation request.
     #[must_use]
-    pub fn new(
-        operation: &'a ProviderOperationId,
-        request: &'a dyn ProviderPayload,
-    ) -> Self {
-        Self {
-            operation,
-            request,
-        }
+    pub fn new(operation: &'a ProviderOperationId, request: &'a dyn ProviderPayload) -> Self {
+        Self { operation, request }
     }
 
     /// Returns the operation identity.
@@ -836,10 +766,7 @@ pub struct ProviderOperationResponse {
 impl ProviderOperationResponse {
     /// Constructs an operation response.
     #[must_use]
-    pub fn new(
-        operation: ProviderOperationId,
-        response: Box<dyn ProviderPayload>,
-    ) -> Self {
+    pub fn new(operation: ProviderOperationId, response: Box<dyn ProviderPayload>) -> Self {
         Self {
             operation,
             response,
@@ -867,9 +794,7 @@ impl ProviderOperationResponse {
     /// Consumes the response and attempts a typed downcast.
     ///
     /// Returns the original response if its type does not match.
-    pub fn into_payload<T: ProviderPayload>(
-        self,
-    ) -> Result<Box<T>, Self> {
+    pub fn into_payload<T: ProviderPayload>(self) -> Result<Box<T>, Self> {
         if !self.response.as_any().is::<T>() {
             return Err(self);
         }
@@ -883,9 +808,7 @@ impl ProviderOperationResponse {
 
         match payload.downcast::<T>() {
             Ok(value) => Ok(value),
-            Err(_) => unreachable!(
-                "payload type was validated before downcasting"
-            ),
+            Err(_) => unreachable!("payload type was validated before downcasting"),
         }
         .map_err(|_| {
             // This branch is unreachable because the type was
@@ -904,15 +827,11 @@ impl ProviderOperationResponse {
 struct UnreachablePayload;
 
 impl ProviderPayload for UnreachablePayload {
-    fn contract_id(
-        &self,
-    ) -> &crate::stdlib::provider::ProviderContractId {
+    fn contract_id(&self) -> &crate::stdlib::provider::ProviderContractId {
         unreachable!("internal defensive payload")
     }
 
-    fn schema_version(
-        &self,
-    ) -> &crate::stdlib::version::Version {
+    fn schema_version(&self) -> &crate::stdlib::version::Version {
         unreachable!("internal defensive payload")
     }
 
@@ -958,10 +877,7 @@ impl ProviderStreamItem {
     ///
     /// The sequence is represented as a string to avoid imposing
     /// a fixed-width numeric ceiling.
-    pub fn new(
-        sequence: impl Into<String>,
-        payload: Box<dyn ProviderPayload>,
-    ) -> ZurResult<Self> {
+    pub fn new(sequence: impl Into<String>, payload: Box<dyn ProviderPayload>) -> ZurResult<Self> {
         let sequence = sequence.into();
 
         if sequence.is_empty()
@@ -969,17 +885,12 @@ impl ProviderStreamItem {
             || (sequence.len() > 1 && sequence.starts_with('0'))
         {
             return Err(
-                ZurError::invalid_input(
-                    "stream sequence must be canonical decimal",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::invalid_input("stream sequence must be canonical decimal")
+                    .with_component("zur.contracts.provider"),
             );
         }
 
-        Ok(Self {
-            sequence,
-            payload,
-        })
+        Ok(Self { sequence, payload })
     }
 
     /// Returns the stream sequence.
@@ -1080,10 +991,7 @@ impl ProviderSubmission {
     /// Returns whether the provider explicitly accepted the submission.
     #[must_use]
     pub fn was_accepted(&self) -> bool {
-        matches!(
-            self.status,
-            ProviderSubmissionStatus::Accepted
-        )
+        matches!(self.status, ProviderSubmissionStatus::Accepted)
     }
 }
 
@@ -1157,10 +1065,7 @@ impl ProviderExecutionOutcome {
     /// Returns whether the provider explicitly reports completion.
     #[must_use]
     pub const fn is_completed(&self) -> bool {
-        matches!(
-            self.status,
-            ProviderExecutionStatus::Completed
-        )
+        matches!(self.status, ProviderExecutionStatus::Completed)
     }
 }
 
@@ -1213,9 +1118,7 @@ pub trait ProviderSession: Send + Sync {
 /// All operations must observe cancellation through OperationContext.
 ///
 /// Implementations must propagate actual failures.
-pub trait ExecutionProvider:
-    ProviderLifecycle + Send + Sync
-{
+pub trait ExecutionProvider: ProviderLifecycle + Send + Sync {
     /// Returns the complete ZUR provider contract.
     ///
     /// The contract must remain stable throughout the provider
@@ -1256,10 +1159,8 @@ pub trait ExecutionProvider:
 
         Box::pin(async {
             Err(
-                ZurError::unsupported(
-                    "provider does not support asynchronous submission",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::unsupported("provider does not support asynchronous submission")
+                    .with_component("zur.contracts.provider"),
             )
         })
     }
@@ -1279,10 +1180,8 @@ pub trait ExecutionProvider:
 
         Box::pin(async {
             Err(
-                ZurError::unsupported(
-                    "provider does not support streaming execution",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::unsupported("provider does not support streaming execution")
+                    .with_component("zur.contracts.provider"),
             )
         })
     }
@@ -1302,10 +1201,8 @@ pub trait ExecutionProvider:
 
         Box::pin(async {
             Err(
-                ZurError::unsupported(
-                    "provider does not support execution sessions",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::unsupported("provider does not support execution sessions")
+                    .with_component("zur.contracts.provider"),
             )
         })
     }
@@ -1323,10 +1220,8 @@ pub trait ExecutionProvider:
 
         Box::pin(async {
             Err(
-                ZurError::unsupported(
-                    "provider does not support session invocation",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::unsupported("provider does not support session invocation")
+                    .with_component("zur.contracts.provider"),
             )
         })
     }
@@ -1347,10 +1242,8 @@ pub trait ExecutionProvider:
 
         Box::pin(async {
             Err(
-                ZurError::unsupported(
-                    "provider does not support session closure",
-                )
-                .with_component("zur.contracts.provider"),
+                ZurError::unsupported("provider does not support session closure")
+                    .with_component("zur.contracts.provider"),
             )
         })
     }
@@ -1400,9 +1293,7 @@ pub trait ProviderCancellation: ExecutionProvider {
 /// - Security authorization.
 ///
 /// Those checks belong to their respective authorities.
-pub fn validate_provider_contract(
-    contract: &ProviderContract,
-) -> ZurResult<()> {
+pub fn validate_provider_contract(contract: &ProviderContract) -> ZurResult<()> {
     let mut interface_ids = BTreeSet::new();
 
     for interface in contract.interfaces() {
@@ -1506,41 +1397,25 @@ impl ProviderAdmissionEvidence {
 mod tests {
     use super::*;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        Version,
-        VersionRange,
-    };
+    use crate::zur::version::{ServiceContractVersion, Version, VersionRange};
 
     fn version() -> Version {
         Version::parse("1.0.0").unwrap()
     }
 
     fn service_version() -> ServiceContractVersion {
-        ServiceContractVersion::new(
-            version()
-        )
+        ServiceContractVersion::new(version())
     }
 
     fn version_range() -> VersionRange<ServiceContractVersion> {
-        VersionRange::new(
-            service_version(),
-            service_version(),
-        )
-        .unwrap()
+        VersionRange::new(service_version(), service_version()).unwrap()
     }
 
     #[test]
     fn interface_identity_is_open_world() {
-        let id = ProviderInterfaceId::new(
-            "future.photonics.execution",
-        )
-        .unwrap();
+        let id = ProviderInterfaceId::new("future.photonics.execution").unwrap();
 
-        assert_eq!(
-            id.as_str(),
-            "future.photonics.execution",
-        );
+        assert_eq!(id.as_str(), "future.photonics.execution",);
     }
 
     #[test]
@@ -1555,10 +1430,7 @@ mod tests {
     #[test]
     fn interface_requires_an_invocation_mode() {
         let result = ProviderInterface::new(
-            ProviderInterfaceId::new(
-                "example.execution",
-            )
-            .unwrap(),
+            ProviderInterfaceId::new("example.execution").unwrap(),
             version_range(),
             [],
         );
@@ -1569,10 +1441,7 @@ mod tests {
     #[test]
     fn interface_supports_multiple_invocation_modes() {
         let interface = ProviderInterface::new(
-            ProviderInterfaceId::new(
-                "example.execution",
-            )
-            .unwrap(),
+            ProviderInterfaceId::new("example.execution").unwrap(),
             version_range(),
             [
                 ProviderInvocationMode::Synchronous,
@@ -1583,91 +1452,58 @@ mod tests {
         )
         .unwrap();
 
-        assert!(
-            interface.supports(
-                ProviderInvocationMode::Streaming
-            )
-        );
+        assert!(interface.supports(ProviderInvocationMode::Streaming));
 
-        assert!(
-            interface.supports(
-                ProviderInvocationMode::Session
-            )
-        );
+        assert!(interface.supports(ProviderInvocationMode::Session));
     }
 
     #[test]
     fn capability_evidence_is_an_external_reference() {
-        let reference = CapabilityEvidenceRef::new(
-            "frontend.semantic.capabilities",
-            "evidence.snapshot",
-        )
-        .unwrap();
+        let reference =
+            CapabilityEvidenceRef::new("frontend.semantic.capabilities", "evidence.snapshot")
+                .unwrap();
 
-        assert_eq!(
-            reference.authority(),
-            "frontend.semantic.capabilities",
-        );
+        assert_eq!(reference.authority(), "frontend.semantic.capabilities",);
     }
 
     #[test]
     fn resource_requirement_is_not_a_reservation() {
-        let reference = ResourceRequirementRef::new(
-            "frontend.semantic.resources",
-            "resource.memory",
-        )
-        .unwrap();
+        let reference =
+            ResourceRequirementRef::new("frontend.semantic.resources", "resource.memory").unwrap();
 
-        assert_eq!(
-            reference.requirement(),
-            "resource.memory",
-        );
+        assert_eq!(reference.requirement(), "resource.memory",);
     }
 
     #[test]
     fn submission_does_not_mean_completion() {
         let submission = ProviderSubmission::new(
-            ProviderId::new("example.provider")
-                .unwrap(),
-            ProviderOperationId::new(
-                "classical.compute",
-            )
-            .unwrap(),
+            ProviderId::new("example.provider").unwrap(),
+            ProviderOperationId::new("classical.compute").unwrap(),
             ProviderSubmissionStatus::Accepted,
             None,
         );
 
         assert!(submission.is_ok());
 
-        assert!(
-            !matches!(
-                ProviderExecutionStatus::Failed,
-                ProviderExecutionStatus::Completed
-            )
-        );
+        assert!(!matches!(
+            ProviderExecutionStatus::Failed,
+            ProviderExecutionStatus::Completed
+        ));
     }
 
     #[test]
     fn execution_status_requires_explicit_completion() {
         let completed = ProviderExecutionOutcome::new(
-            ProviderId::new("example.provider")
-                .unwrap(),
-            ProviderOperationId::new(
-                "classical.compute",
-            )
-            .unwrap(),
+            ProviderId::new("example.provider").unwrap(),
+            ProviderOperationId::new("classical.compute").unwrap(),
             ProviderExecutionStatus::Completed,
         );
 
         assert!(completed.is_completed());
 
         let partial = ProviderExecutionOutcome::new(
-            ProviderId::new("example.provider")
-                .unwrap(),
-            ProviderOperationId::new(
-                "classical.compute",
-            )
-            .unwrap(),
+            ProviderId::new("example.provider").unwrap(),
+            ProviderOperationId::new("classical.compute").unwrap(),
             ProviderExecutionStatus::PartiallyCompleted,
         );
 
@@ -1682,15 +1518,11 @@ mod tests {
         }
 
         impl ProviderPayload for TestPayload {
-            fn contract_id(
-                &self,
-            ) -> &crate::stdlib::provider::ProviderContractId {
+            fn contract_id(&self) -> &crate::stdlib::provider::ProviderContractId {
                 &self.contract
             }
 
-            fn schema_version(
-                &self,
-            ) -> &Version {
+            fn schema_version(&self) -> &Version {
                 &self.schema
             }
 
@@ -1700,43 +1532,21 @@ mod tests {
         }
 
         let payload = Box::new(TestPayload {
-            contract:
-                crate::stdlib::provider::ProviderContractId::new(
-                    "example.result",
-                )
-                .unwrap(),
+            contract: crate::stdlib::provider::ProviderContractId::new("example.result").unwrap(),
             schema: version(),
         });
 
-        let item = ProviderStreamItem::new(
-            "184467440737095516160000000000000000000",
-            payload,
-        )
-        .unwrap();
+        let item =
+            ProviderStreamItem::new("184467440737095516160000000000000000000", payload).unwrap();
 
-        assert_eq!(
-            item.sequence(),
-            "184467440737095516160000000000000000000",
-        );
+        assert_eq!(item.sequence(), "184467440737095516160000000000000000000",);
     }
 
     #[test]
     fn stream_sequence_rejects_noncanonical_values() {
-        assert!(
-            ProviderStreamItem::new(
-                "",
-                Box::new(TestEmptyPayload::new()),
-            )
-            .is_err()
-        );
+        assert!(ProviderStreamItem::new("", Box::new(TestEmptyPayload::new()),).is_err());
 
-        assert!(
-            ProviderStreamItem::new(
-                "01",
-                Box::new(TestEmptyPayload::new()),
-            )
-            .is_err()
-        );
+        assert!(ProviderStreamItem::new("01", Box::new(TestEmptyPayload::new()),).is_err());
     }
 
     struct TestEmptyPayload {
@@ -1747,10 +1557,7 @@ mod tests {
     impl TestEmptyPayload {
         fn new() -> Self {
             Self {
-                contract:
-                    crate::stdlib::provider::ProviderContractId::new(
-                        "example.payload",
-                    )
+                contract: crate::stdlib::provider::ProviderContractId::new("example.payload")
                     .unwrap(),
                 schema: version(),
             }
@@ -1758,9 +1565,7 @@ mod tests {
     }
 
     impl ProviderPayload for TestEmptyPayload {
-        fn contract_id(
-            &self,
-        ) -> &crate::stdlib::provider::ProviderContractId {
+        fn contract_id(&self) -> &crate::stdlib::provider::ProviderContractId {
             &self.contract
         }
 

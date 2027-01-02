@@ -7,7 +7,9 @@
 //!
 //! Production conformance and regression tests for:
 //!
-//!     quantum::hardware::instruction_set
+//! ```text
+//! quantum::hardware::instruction_set
+//! ```
 //!
 //! This test module verifies the complete provider-independent instruction
 //! contract without depending on any concrete provider, backend, topology,

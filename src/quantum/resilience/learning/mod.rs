@@ -136,7 +136,7 @@
 //!
 //! When `feedback.rs` is implemented, adding it should require only:
 //!
-//! ```rust
+//! ```text
 //! pub mod feedback;
 //! ```
 //!
@@ -448,6 +448,9 @@ pub mod predictor;
 /// authoritative subsystems.
 pub mod strategy;
 
+/// `src/quantum/resilience/learning/feedback.rs`.
+pub mod feedback;
+
 // =============================================================================
 // Stable public re-exports
 // =============================================================================
@@ -460,61 +463,25 @@ pub mod strategy;
 // predictable.
 
 pub use features::{
-    FeatureContext,
-    FeatureDefinition,
-    FeatureError,
-    FeatureExtractor,
-    FeatureId,
-    FeatureResult,
-    FeatureSchema,
-    FeatureSchemaId,
-    FeatureSchemaVersion,
-    FeatureType,
-    FeatureValue,
-    FeatureVector,
+    FeatureContext, FeatureDefinition, FeatureError, FeatureExtractor, FeatureId, FeatureResult,
+    FeatureSchema, FeatureSchemaId, FeatureSchemaVersion, FeatureType, FeatureValue, FeatureVector,
 };
 
 pub use model::{
-    ModelCapabilities,
-    ModelCompatibility,
-    ModelError,
-    ModelHandle,
-    ModelId,
-    ModelKind,
-    ModelMetadata,
-    ModelRequirements,
-    ModelResult,
-    ModelSchemaId,
-    ModelState,
-    ModelVersion,
-    Prediction,
-    PredictionContext,
-    PredictionInput,
-    PredictionModel,
-    PredictionOutput,
-    PredictionTarget,
-    PredictionTask,
+    ModelCapabilities, ModelCompatibility, ModelError, ModelHandle, ModelId, ModelKind,
+    ModelMetadata, ModelRequirements, ModelResult, ModelSchemaId, ModelState, ModelVersion,
+    Prediction, PredictionContext, PredictionInput, PredictionModel, PredictionOutput,
+    PredictionTarget, PredictionTask,
 };
 
 pub use predictor::{
-    PredictionBatchResult,
-    PredictionRequest,
-    PredictionResult,
-    Predictor,
-    PredictorError,
+    PredictionBatchResult, PredictionRequest, PredictionResult, Predictor, PredictorError,
     PredictorResult,
 };
 
 pub use strategy::{
-    EvidenceTrust,
-    Probability,
-    ProbabilityError,
-    StrategyDescriptor,
-    StrategyId,
-    StrategyIdError,
-    StrategyKind,
-    Utility,
-    UtilityError,
+    EvidenceTrust, Probability, ProbabilityError, StrategyDescriptor, StrategyId, StrategyIdError,
+    StrategyKind, Utility, UtilityError,
 };
 
 // =============================================================================
@@ -522,6 +489,10 @@ pub use strategy::{
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 

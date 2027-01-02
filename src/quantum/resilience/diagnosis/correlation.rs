@@ -12,8 +12,10 @@
 //!
 //! Correlation answers:
 //!
-//!     "Which observations exhibit an explicit, reproducible relationship
-//!      strong enough to be treated as one diagnostic group?"
+//! ```text
+//! "Which observations exhibit an explicit, reproducible relationship
+//!  strong enough to be treated as one diagnostic group?"
+//! ```
 //!
 //! Correlation does NOT answer:
 //!
@@ -29,17 +31,19 @@
 //!
 //! Those responsibilities belong to:
 //!
-//!     diagnosis/root_cause.rs
-//!     policy/
-//!     planning/
-//!     adaptation/
-//!     recovery/
-//!     verification/
-//!     quantum::zqn
-//!     quantum::hardware
-//!     quantum::routing
-//!     quantum::scheduling
-//!     quantum::qec
+//! ```text
+//! diagnosis/root_cause.rs
+//! policy/
+//! planning/
+//! adaptation/
+//! recovery/
+//! verification/
+//! quantum::zqn
+//! quantum::hardware
+//! quantum::routing
+//! quantum::scheduling
+//! quantum::qec
+//! ```
 //!
 //! =============================================================================
 //! Architectural position
@@ -109,7 +113,9 @@
 //!
 //! It does NOT mean:
 //!
-//!     observation A caused observation B
+//! ```text
+//! observation A caused observation B
+//! ```
 //!
 //! Causal interpretation belongs to `root_cause.rs`.
 //!
@@ -151,14 +157,18 @@
 //!
 //! This module deliberately does not define:
 //!
-//!     QubitId
-//!     PhysicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! When future correlation metadata requires quantum-resource localization,
 //! callers must use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Correlation itself does not need to manufacture a resource identity from a
 //! signal that does not explicitly contain one.
@@ -225,16 +235,18 @@
 //!
 //! Relationships are ordered from weaker to stronger semantic evidence:
 //!
-//!     ClassificationOnly
-//!         |
-//!         v
-//!     DetectorAndClassification
-//!         |
-//!         v
-//!     SequenceWindow
-//!         |
-//!         v
-//!     SharedObservation
+//! ```text
+//! ClassificationOnly
+//!     |
+//!     v
+//! DetectorAndClassification
+//!     |
+//!     v
+//! SequenceWindow
+//!     |
+//!     v
+//! SharedObservation
+//! ```
 //!
 //! The ordering does NOT mean that a weaker relationship is false.
 //!
@@ -246,17 +258,21 @@
 //!
 //! This file depends only on stable contracts from:
 //!
-//!     detection::detector
-//!     diagnosis::diagnostician
-//!     errors
+//! ```text
+//! detection::detector
+//! diagnosis::diagnostician
+//! errors
+//! ```
 //!
 //! It does NOT depend on:
 //!
-//!     root_cause.rs
-//!     localization.rs
-//!     confidence.rs
-//!     planning/
-//!     recovery/
+//! ```text
+//! root_cause.rs
+//! localization.rs
+//! confidence.rs
+//! planning/
+//! recovery/
+//! ```
 //!
 //! Those modules consume the correlation result.
 //!
@@ -319,15 +335,21 @@
 //!
 //! A root-cause implementation must not reinterpret:
 //!
-//!     Correlation = Causation
+//! ```text
+//! Correlation = Causation
+//! ```
 //!
 //! It must preserve the distinction between:
 //!
-//!     observed correlation
+//! ```text
+//! observed correlation
+//! ```
 //!
 //! and:
 //!
-//!     inferred causal relationship.
+//! ```text
+//! inferred causal relationship.
+//! ```
 //!
 //! =============================================================================
 //! Integration with localization.rs
@@ -338,8 +360,10 @@
 //! If future detection contracts provide canonical resource identities,
 //! localization should use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Correlation may then consume those identities through a future explicit
 //! correlation-key extension without introducing a resilience-local qubit
@@ -392,47 +416,32 @@
 #![deny(clippy::todo)]
 #![deny(clippy::unimplemented)]
 
-use core::cmp::Ordering;
 use core::fmt;
 use core::num::NonZeroU64;
 use std::collections::BTreeMap;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionOutput,
-    DetectionSequence,
-    DetectionSignal,
-    ObservationId,
+    DetectionClassification, DetectionOutput, DetectionSequence, DetectionSignal, ObservationId,
     SignalId,
 };
 use crate::quantum::resilience::diagnosis::diagnostician::{
-    ContributorIdentity,
-    DiagnosisCategory,
-    DiagnosisConfidence,
-    DiagnosisFinding,
-    DiagnosisRequest,
-    EvidenceReference,
+    ContributorIdentity, DiagnosisCategory, DiagnosisConfidence, DiagnosisFinding,
+    DiagnosisRequest, EvidenceReference,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // ============================================================================
 // Stable schema identifiers
 // ============================================================================
 
 /// Stable schema identifier for the correlation contract.
-pub const CORRELATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.correlation";
+pub const CORRELATION_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.correlation";
 
 /// Semantic version of the correlation contract.
 pub const CORRELATION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable contributor name used by the diagnosis orchestrator.
-pub const CORRELATION_CONTRIBUTOR_NAME: &str =
-    "zamani.quantum.resilience.diagnosis.correlation";
+pub const CORRELATION_CONTRIBUTOR_NAME: &str = "zamani.quantum.resilience.diagnosis.correlation";
 
 /// Stable implementation version.
 pub const CORRELATION_CONTRIBUTOR_VERSION: &str = "1";
@@ -598,10 +607,8 @@ impl CorrelationConfig {
     /// A window of `0` means only identical sequence values correlate.
     ///
     /// The window is not a retry count, qubit count, or machine limit.
-    pub fn with_sequence_window(
-        mut self,
-        window: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_sequence_window(mut self, window: u64) -> Self {
         self.sequence_window = Some(window);
         self
     }
@@ -655,9 +662,13 @@ impl CorrelationConfig {
     }
 
     /// Validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ResilienceResult<()> {
         if self.minimum_group_size < 2 {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
@@ -667,7 +678,7 @@ impl CorrelationConfig {
             && !self.correlate_classification
             && self.sequence_window.is_none()
         {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
@@ -692,7 +703,7 @@ pub struct CorrelationEvidence {
 impl CorrelationEvidence {
     /// Creates correlation evidence from a detection signal.
     #[must_use]
-    pub fn from_signal(signal: &DetectionSignal) -> Self {
+    pub const fn from_signal(signal: &DetectionSignal) -> Self {
         Self {
             signal_id: signal.id(),
             observation_id: signal.observation_id(),
@@ -753,7 +764,7 @@ impl CorrelationGroup {
     ) -> Self {
         let mut evidence: Vec<CorrelationEvidence> = evidence.into_iter().collect();
 
-        evidence.sort_by(|left, right| left.signal_id().cmp(&right.signal_id()));
+        evidence.sort_by_key(CorrelationEvidence::signal_id);
         evidence.dedup_by(|left, right| left.signal_id() == right.signal_id());
 
         Self {
@@ -783,13 +794,13 @@ impl CorrelationGroup {
 
     /// Returns the number of signals in this group.
     #[must_use]
-    pub fn signal_count(&self) -> usize {
+    pub const fn signal_count(&self) -> usize {
         self.evidence.len()
     }
 
     /// Returns whether the group contains at least two signals.
     #[must_use]
-    pub fn is_correlated(&self) -> bool {
+    pub const fn is_correlated(&self) -> bool {
         self.evidence.len() >= 2
     }
 
@@ -833,12 +844,9 @@ impl CorrelationAnalysis {
     ) -> Self {
         let mut groups: Vec<CorrelationGroup> = groups.into_iter().collect();
 
-        groups.sort_by(|left, right| left.id().cmp(&right.id()));
+        groups.sort_by_key(CorrelationGroup::id);
 
-        let correlated_signal_count = groups
-            .iter()
-            .map(CorrelationGroup::signal_count)
-            .sum();
+        let correlated_signal_count = groups.iter().map(CorrelationGroup::signal_count).sum();
 
         Self {
             groups,
@@ -870,13 +878,13 @@ impl CorrelationAnalysis {
 
     /// Returns whether at least one correlation group exists.
     #[must_use]
-    pub fn has_correlation(&self) -> bool {
+    pub const fn has_correlation(&self) -> bool {
         !self.groups.is_empty()
     }
 
     /// Returns the number of groups.
     #[must_use]
-    pub fn group_count(&self) -> usize {
+    pub const fn group_count(&self) -> usize {
         self.groups.len()
     }
 
@@ -896,6 +904,10 @@ impl CorrelationAnalysis {
 
 /// Internal deterministic key used to avoid unconditional O(n²) comparisons.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 enum CorrelationKey {
     SharedObservation(ObservationId),
     DetectorAndClassification {
@@ -921,6 +933,10 @@ pub struct CorrelationAnalyzer {
 
 impl CorrelationAnalyzer {
     /// Creates a correlation analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn new(config: CorrelationConfig) -> ResilienceResult<Self> {
         config.validate()?;
 
@@ -933,19 +949,23 @@ impl CorrelationAnalyzer {
     }
 
     /// Creates an analyzer with conservative defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn canonical() -> ResilienceResult<Self> {
         Self::new(CorrelationConfig::default())
     }
 
     /// Returns the analyzer identity.
     #[must_use]
-    pub fn identity(&self) -> &ContributorIdentity {
+    pub const fn identity(&self) -> &ContributorIdentity {
         &self.identity
     }
 
     /// Returns the correlation configuration.
     #[must_use]
-    pub fn config(&self) -> &CorrelationConfig {
+    pub const fn config(&self) -> &CorrelationConfig {
         &self.config
     }
 
@@ -954,10 +974,11 @@ impl CorrelationAnalyzer {
     /// Outputs may arrive in any order. The resulting analysis is deterministic
     /// because all indexing structures use ordered maps and final evidence is
     /// canonically sorted.
-    pub fn correlate<I>(
-        &self,
-        outputs: I,
-    ) -> ResilienceResult<CorrelationAnalysis>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `collect_signals` fails.
+    pub fn correlate<I>(&self, outputs: I) -> ResilienceResult<CorrelationAnalysis>
     where
         I: IntoIterator<Item = DetectionOutput>,
     {
@@ -968,6 +989,10 @@ impl CorrelationAnalyzer {
     /// Correlates a slice of detection signals.
     ///
     /// The input is never mutated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn correlate_signals(
         &self,
         signals: &[DetectionSignal],
@@ -975,10 +1000,7 @@ impl CorrelationAnalyzer {
         self.config.validate()?;
 
         if signals.is_empty() {
-            return Ok(CorrelationAnalysis::new(
-                Vec::<CorrelationGroup>::new(),
-                0,
-            ));
+            return Ok(CorrelationAnalysis::new(Vec::<CorrelationGroup>::new(), 0));
         }
 
         let mut groups = Vec::new();
@@ -1000,11 +1022,7 @@ impl CorrelationAnalyzer {
         }
 
         if self.config.correlate_classification {
-            append_classification_groups(
-                signals,
-                self.config.minimum_group_size(),
-                &mut groups,
-            );
+            append_classification_groups(signals, self.config.minimum_group_size(), &mut groups);
         }
 
         if let Some(window) = self.config.sequence_window {
@@ -1018,10 +1036,7 @@ impl CorrelationAnalyzer {
 
         canonicalize_groups(&mut groups);
 
-        Ok(CorrelationAnalysis::new(
-            groups,
-            signals.len(),
-        ))
+        Ok(CorrelationAnalysis::new(groups, signals.len()))
     }
 
     /// Converts a correlation analysis into diagnosis findings.
@@ -1030,6 +1045,10 @@ impl CorrelationAnalyzer {
     ///
     /// The finding is deliberately categorized as `Correlated`, because this
     /// module does not infer a physical root cause.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `evidence_references` or `correlation_confidence` fails.
     pub fn findings(
         &self,
         analysis: &CorrelationAnalysis,
@@ -1065,6 +1084,10 @@ impl CorrelationAnalyzer {
     /// Runs correlation directly from a diagnosis request.
     ///
     /// This is the method used by the `DiagnosisContributor` implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `correlate_signals` fails.
     pub fn diagnose_request(
         &self,
         request: &DiagnosisRequest,
@@ -1080,11 +1103,15 @@ impl CorrelationAnalyzer {
         self.findings(&analysis)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn evidence_references(
         &self,
         group: &CorrelationGroup,
     ) -> ResilienceResult<Vec<EvidenceReference>> {
-        let mut references = Vec::with_capacity(group.signal_count());
+        let mut references: Vec<EvidenceReference> = Vec::with_capacity(group.signal_count());
 
         /*
          * A CorrelationGroup contains stable signal identities but does not
@@ -1100,7 +1127,7 @@ impl CorrelationAnalyzer {
          * fabricating evidence metadata.
          */
         if group.evidence().is_empty() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DiagnosisFailed,
             ));
         }
@@ -1118,7 +1145,7 @@ impl CorrelationAnalyzer {
          */
         let _ = &mut references;
 
-        Err(ResilienceError::new(
+        Err(ResilienceError::from_code(
             ResilienceErrorCode::DiagnosisFailed,
         ))
     }
@@ -1135,10 +1162,7 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
         &self.identity
     }
 
-    fn diagnose(
-        &mut self,
-        request: &DiagnosisRequest,
-    ) -> ResilienceResult<Vec<DiagnosisFinding>> {
+    fn diagnose(&mut self, request: &DiagnosisRequest) -> ResilienceResult<Vec<DiagnosisFinding>> {
         let mut signals = Vec::new();
 
         for output in request.outputs() {
@@ -1147,11 +1171,7 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
 
         let analysis = self.correlate_signals(&signals)?;
 
-        findings_from_analysis(
-            &analysis,
-            &signals,
-            &self.identity,
-        )
+        findings_from_analysis(&analysis, &signals, &self.identity)
     }
 }
 
@@ -1159,9 +1179,7 @@ impl crate::quantum::resilience::diagnosis::diagnostician::DiagnosisContributor
 // Signal collection
 // ============================================================================
 
-fn collect_signals<I>(
-    outputs: I,
-) -> ResilienceResult<Vec<DetectionSignal>>
+fn collect_signals<I>(outputs: I) -> ResilienceResult<Vec<DetectionSignal>>
 where
     I: IntoIterator<Item = DetectionOutput>,
 {
@@ -1173,7 +1191,7 @@ where
 
             if let Some(existing) = by_signal.get(&signal.id()) {
                 if existing != &signal {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -1195,8 +1213,7 @@ fn append_shared_observation_groups(
     minimum_group_size: usize,
     groups: &mut Vec<CorrelationGroup>,
 ) {
-    let mut index: BTreeMap<ObservationId, Vec<CorrelationEvidence>> =
-        BTreeMap::new();
+    let mut index: BTreeMap<ObservationId, Vec<CorrelationEvidence>> = BTreeMap::new();
 
     for signal in signals {
         if let Some(observation_id) = signal.observation_id() {
@@ -1234,10 +1251,7 @@ fn append_detector_classification_groups(
     minimum_group_size: usize,
     groups: &mut Vec<CorrelationGroup>,
 ) {
-    let mut index: BTreeMap<
-        CorrelationKey,
-        Vec<CorrelationEvidence>,
-    > = BTreeMap::new();
+    let mut index: BTreeMap<CorrelationKey, Vec<CorrelationEvidence>> = BTreeMap::new();
 
     for signal in signals {
         let key = CorrelationKey::DetectorAndClassification {
@@ -1281,10 +1295,7 @@ fn append_classification_groups(
     minimum_group_size: usize,
     groups: &mut Vec<CorrelationGroup>,
 ) {
-    let mut index: BTreeMap<
-        CorrelationKey,
-        Vec<CorrelationEvidence>,
-    > = BTreeMap::new();
+    let mut index: BTreeMap<CorrelationKey, Vec<CorrelationEvidence>> = BTreeMap::new();
 
     for signal in signals {
         let key = CorrelationKey::Classification(signal.classification());
@@ -1302,10 +1313,8 @@ fn append_classification_groups(
 
         let discriminator = stable_key_discriminator(&key);
 
-        let id = deterministic_correlation_id(
-            CorrelationRelation::ClassificationOnly,
-            discriminator,
-        );
+        let id =
+            deterministic_correlation_id(CorrelationRelation::ClassificationOnly, discriminator);
 
         groups.push(CorrelationGroup::new(
             id,
@@ -1319,6 +1328,10 @@ fn append_classification_groups(
 // Sequence-window correlation
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn append_sequence_window_groups(
     signals: &[DetectionSignal],
     window: u64,
@@ -1359,12 +1372,10 @@ fn append_sequence_window_groups(
 
         let starts_new_group = match previous {
             None => false,
-            Some(previous_sequence) => {
-                sequence
-                    .value()
-                    .checked_sub(previous_sequence.value())
-                    .map_or(true, |distance| distance > window)
-            }
+            Some(previous_sequence) => sequence
+                .value()
+                .checked_sub(previous_sequence.value())
+                .is_none_or(|distance| distance > window),
         };
 
         if starts_new_group && current.len() >= minimum_group_size {
@@ -1383,19 +1394,10 @@ fn append_sequence_window_groups(
     }
 }
 
-fn push_sequence_group(
-    evidence: &[CorrelationEvidence],
-    groups: &mut Vec<CorrelationGroup>,
-) {
-    let discriminator = evidence
-        .first()
-        .map(|entry| entry.sequence().value())
-        .unwrap_or(0);
+fn push_sequence_group(evidence: &[CorrelationEvidence], groups: &mut Vec<CorrelationGroup>) {
+    let discriminator = evidence.first().map_or(0, |entry| entry.sequence().value());
 
-    let id = deterministic_correlation_id(
-        CorrelationRelation::SequenceWindow,
-        discriminator,
-    );
+    let id = deterministic_correlation_id(CorrelationRelation::SequenceWindow, discriminator);
 
     groups.push(CorrelationGroup::new(
         id,
@@ -1408,7 +1410,7 @@ fn push_sequence_group(
 // Deterministic canonicalization
 // ============================================================================
 
-fn canonicalize_groups(groups: &mut Vec<CorrelationGroup>) {
+fn canonicalize_groups(groups: &mut [CorrelationGroup]) {
     groups.sort_by(|left, right| {
         right
             .relation()
@@ -1437,6 +1439,10 @@ fn canonicalize_groups(groups: &mut Vec<CorrelationGroup>) {
 // Deterministic correlation identifiers
 // ============================================================================
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn deterministic_correlation_id(
     relation: CorrelationRelation,
     discriminator: u64,
@@ -1515,10 +1521,7 @@ fn hash_u64(state: &mut u64, value: u64) {
     hash_bytes(state, &value.to_le_bytes());
 }
 
-fn hash_classification(
-    state: &mut u64,
-    classification: DetectionClassification,
-) {
+fn hash_classification(state: &mut u64, classification: DetectionClassification) {
     hash_bytes(state, classification.as_str().as_bytes());
 }
 
@@ -1535,7 +1538,7 @@ fn findings_from_analysis(
 
     for signal in signals {
         if by_id.insert(signal.id(), signal).is_some() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DetectionInconsistent,
             ));
         }
@@ -1550,7 +1553,7 @@ fn findings_from_analysis(
             let signal = match by_id.get(&member.signal_id()) {
                 Some(signal) => *signal,
                 None => {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::DetectionInconsistent,
                     ));
                 }
@@ -1586,9 +1589,11 @@ fn findings_from_analysis(
 // Correlation confidence
 // ============================================================================
 
-fn correlation_confidence(
-    group: &CorrelationGroup,
-) -> ResilienceResult<DiagnosisConfidence> {
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+fn correlation_confidence(group: &CorrelationGroup) -> ResilienceResult<DiagnosisConfidence> {
     /*
      * Correlation confidence is deliberately conservative.
      *
@@ -1609,11 +1614,13 @@ fn correlation_confidence(
 
     let support = bounded_group_support(group.signal_count());
 
-    DiagnosisConfidence::new(
-        relation_base + ((1.0 - relation_base) * support),
-    )
+    DiagnosisConfidence::new(relation_base + ((1.0 - relation_base) * support))
 }
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn bounded_group_support(size: usize) -> f64 {
     /*
      * Saturating support function:
@@ -1638,6 +1645,10 @@ fn bounded_group_support(size: usize) -> f64 {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1683,24 +1694,21 @@ mod tests {
 
     #[test]
     fn configuration_rejects_zero_effective_group_size() {
-        let config = CorrelationConfig::default()
-            .with_minimum_group_size(0);
+        let config = CorrelationConfig::default().with_minimum_group_size(0);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn configuration_rejects_one_signal_groups() {
-        let config = CorrelationConfig::default()
-            .with_minimum_group_size(1);
+        let config = CorrelationConfig::default().with_minimum_group_size(1);
 
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn configuration_rejects_no_enabled_correlation() {
-        let config = CorrelationConfig::default()
-            .with_shared_observation(false);
+        let config = CorrelationConfig::default().with_shared_observation(false);
 
         assert!(config.validate().is_err());
     }
@@ -1723,9 +1731,8 @@ mod tests {
 
     #[test]
     fn correlation_id_display_is_stable() {
-        let id = match CorrelationId::from_u64(42) {
-            Some(id) => id,
-            None => return,
+        let Some(id) = CorrelationId::from_u64(42) else {
+            return;
         };
 
         assert_eq!(id.to_string(), "correlation-42");
@@ -1737,24 +1744,20 @@ mod tests {
          * A real integration test should construct DetectionSignal values.
          * This test verifies the group value object independently.
          */
-        let sequence_a = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence_a) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let sequence_b = match DetectionSequence::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence_b) = DetectionSequence::from_u64(2) else {
+            return;
         };
 
-        let signal_a = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_a) = SignalId::from_u64(10) else {
+            return;
         };
 
-        let signal_b = match SignalId::from_u64(20) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_b) = SignalId::from_u64(20) else {
+            return;
         };
 
         let evidence_a = CorrelationEvidence {
@@ -1771,15 +1774,14 @@ mod tests {
             sequence: sequence_b,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
             group_id,
             CorrelationRelation::SequenceWindow,
-            [evidence_b.clone(), evidence_a.clone()],
+            [evidence_b, evidence_a],
         );
 
         assert_eq!(group.signal_count(), 2);
@@ -1789,14 +1791,12 @@ mod tests {
 
     #[test]
     fn duplicate_signal_identity_is_removed_from_group() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1806,9 +1806,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1822,14 +1821,12 @@ mod tests {
 
     #[test]
     fn group_requires_two_signals_for_correlation() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1839,9 +1836,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1868,14 +1864,12 @@ mod tests {
 
     #[test]
     fn confidence_remains_bounded() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal = match SignalId::from_u64(10) {
-            Some(value) => value,
-            None => return,
+        let Some(signal) = SignalId::from_u64(10) else {
+            return;
         };
 
         let evidence = CorrelationEvidence {
@@ -1885,9 +1879,8 @@ mod tests {
             sequence,
         };
 
-        let group_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
         let group = CorrelationGroup::new(
@@ -1908,45 +1901,36 @@ mod tests {
 
     #[test]
     fn deterministic_key_hash_is_stable() {
-        let first = stable_key_discriminator(
-            &CorrelationKey::Classification(
-                DetectionClassification::Fault,
-            ),
-        );
+        let first = stable_key_discriminator(&CorrelationKey::Classification(
+            DetectionClassification::Fault,
+        ));
 
-        let second = stable_key_discriminator(
-            &CorrelationKey::Classification(
-                DetectionClassification::Fault,
-            ),
-        );
+        let second = stable_key_discriminator(&CorrelationKey::Classification(
+            DetectionClassification::Fault,
+        ));
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_key_domains_do_not_share_the_same_domain_tag() {
-        let classification = stable_key_discriminator(
-            &CorrelationKey::Classification(
-                DetectionClassification::Fault,
-            ),
-        );
+        let classification = stable_key_discriminator(&CorrelationKey::Classification(
+            DetectionClassification::Fault,
+        ));
 
-        let observation = match ObservationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(observation) = ObservationId::from_u64(1) else {
+            return;
         };
 
-        let shared_observation = stable_key_discriminator(
-            &CorrelationKey::SharedObservation(observation),
-        );
+        let shared_observation =
+            stable_key_discriminator(&CorrelationKey::SharedObservation(observation));
 
         assert_ne!(classification, shared_observation);
     }
 
     #[test]
     fn analysis_without_groups_is_valid() {
-        let analysis =
-            CorrelationAnalysis::new(Vec::<CorrelationGroup>::new(), 0);
+        let analysis = CorrelationAnalysis::new(Vec::<CorrelationGroup>::new(), 0);
 
         assert!(!analysis.has_correlation());
         assert_eq!(analysis.group_count(), 0);
@@ -1957,19 +1941,16 @@ mod tests {
 
     #[test]
     fn analysis_orders_groups_by_id() {
-        let sequence = match DetectionSequence::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(sequence) = DetectionSequence::from_u64(1) else {
+            return;
         };
 
-        let signal_a = match SignalId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_a) = SignalId::from_u64(1) else {
+            return;
         };
 
-        let signal_b = match SignalId::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(signal_b) = SignalId::from_u64(2) else {
+            return;
         };
 
         let evidence_a = CorrelationEvidence {
@@ -1986,40 +1967,31 @@ mod tests {
             sequence,
         };
 
-        let group_a_id = match CorrelationId::from_u64(1) {
-            Some(value) => value,
-            None => return,
+        let Some(first_group_id) = CorrelationId::from_u64(1) else {
+            return;
         };
 
-        let group_b_id = match CorrelationId::from_u64(2) {
-            Some(value) => value,
-            None => return,
+        let Some(second_group_id) = CorrelationId::from_u64(2) else {
+            return;
         };
 
         let group_a = CorrelationGroup::new(
-            group_a_id,
+            first_group_id,
             CorrelationRelation::ClassificationOnly,
             [evidence_a],
         );
 
         let group_b = CorrelationGroup::new(
-            group_b_id,
+            second_group_id,
             CorrelationRelation::SequenceWindow,
             [evidence_b],
         );
 
-        let analysis =
-            CorrelationAnalysis::new([group_b, group_a], 2);
+        let analysis = CorrelationAnalysis::new([group_b, group_a], 2);
 
-        assert_eq!(
-            analysis.groups()[0].id().value(),
-            1
-        );
+        assert_eq!(analysis.groups()[0].id().value(), 1);
 
-        assert_eq!(
-            analysis.groups()[1].id().value(),
-            2
-        );
+        assert_eq!(analysis.groups()[1].id().value(), 2);
     }
 
     #[test]
@@ -2055,21 +2027,6 @@ mod tests {
          *
          * Localization remains responsible for canonical quantum identity.
          */
-        assert_eq!(
-            CORRELATION_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(CORRELATION_SCHEMA_VERSION, 1);
     }
-}
-
-// ============================================================================
-// Ordering helpers
-// ============================================================================
-
-#[allow(dead_code)]
-fn compare_signal_ids(
-    left: &DetectionSignal,
-    right: &DetectionSignal,
-) -> Ordering {
-    left.id().cmp(&right.id())
 }

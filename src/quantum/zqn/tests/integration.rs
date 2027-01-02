@@ -337,7 +337,7 @@ fn canonical_physical_qubit_identity_crosses_zqn_boundary_unchanged() {
 }
 
 #[test]
-fn_equal_numeric_indices_do_not_merge_logical_and_physical_domains() {
+fn equal_numeric_indices_do_not_merge_logical_and_physical_domains() {
     let logical_resource = logical_resource(logical(5));
     let physical_resource = physical_resource(physical(5));
 

@@ -116,18 +116,9 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use super::cancellation::{
-    CancellationReason,
-    CancellationSource,
-    CancellationToken,
-};
+use super::cancellation::{CancellationReason, CancellationSource, CancellationToken};
 use super::configuration::QecConfig;
-use super::errors::{
-    NumericalOperation,
-    QecError,
-    QecResult,
-    ResourceKind,
-};
+use super::errors::{NumericalOperation, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 
 /// Canonical scheduler result type.
@@ -151,16 +142,7 @@ pub const MAX_QUEUE_DEPTH: usize = 1_000_000;
 // ============================================================================
 
 /// Scheduler-local job identifier.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct JobId(u64);
 
 impl JobId {
@@ -178,16 +160,7 @@ impl JobId {
 }
 
 /// Scheduler worker identifier.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct WorkerId(u64);
 
 impl WorkerId {
@@ -265,20 +238,14 @@ impl ExecutionMode {
     pub const fn requires_parallelism(self) -> bool {
         matches!(
             self,
-            Self::MultiThread
-                | Self::MultiProcess
-                | Self::Distributed
-                | Self::Accelerated
+            Self::MultiThread | Self::MultiProcess | Self::Distributed | Self::Accelerated
         )
     }
 
     /// Whether distributed execution authority is required.
     #[must_use]
     pub const fn requires_distributed_capability(self) -> bool {
-        matches!(
-            self,
-            Self::MultiProcess | Self::Distributed
-        )
+        matches!(self, Self::MultiProcess | Self::Distributed)
     }
 
     /// Whether accelerator authority is required.
@@ -318,16 +285,14 @@ impl Deadline {
     /// Returns whether the deadline has expired.
     #[must_use]
     pub fn expired(self) -> bool {
-        self.0
-            .map_or(false, |deadline| Instant::now() >= deadline)
+        self.0.is_some_and(|deadline| Instant::now() >= deadline)
     }
 
     /// Returns remaining time.
     #[must_use]
     pub fn remaining(self) -> Option<Duration> {
-        self.0.map(|deadline| {
-            deadline.saturating_duration_since(Instant::now())
-        })
+        self.0
+            .map(|deadline| deadline.saturating_duration_since(Instant::now()))
     }
 
     /// Returns the underlying absolute deadline.
@@ -373,16 +338,17 @@ impl ResourceRequest {
     }
 
     /// Validates this request against the canonical QEC limits.
-    pub fn validate_against(
-        &self,
-        limits: &QecLimits,
-    ) -> SchedulerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when validation finds a violated invariant.
+    pub fn validate_against(&self, limits: &QecLimits) -> SchedulerResult<()> {
         if self.memory_bytes > limits.max_memory_bytes {
             return Err(resource_error(
                 ResourceKind::MemoryBytes,
-                self.memory_bytes as u128,
+                u128::from(self.memory_bytes),
                 0,
-                limits.max_memory_bytes as u128,
+                u128::from(limits.max_memory_bytes),
                 "scheduler memory request exceeds QecLimits",
             ));
         }
@@ -397,9 +363,7 @@ impl ResourceRequest {
             ));
         }
 
-        if self.decoder_iterations
-            > limits.max_decoder_iterations
-        {
+        if self.decoder_iterations > limits.max_decoder_iterations {
             return Err(resource_error(
                 ResourceKind::DecoderIterations,
                 self.decoder_iterations as u128,
@@ -437,53 +401,33 @@ pub struct ReservationSnapshot {
 }
 
 impl ReservationSnapshot {
-    fn try_add(
-        self,
-        request: ResourceRequest,
-        limits: &QecLimits,
-    ) -> SchedulerResult<Self> {
+    fn try_add(self, request: ResourceRequest, limits: &QecLimits) -> SchedulerResult<Self> {
         let memory = self
             .memory_bytes
             .checked_add(request.memory_bytes)
-            .ok_or_else(|| {
-                numerical_error(
-                    "scheduler memory reservation overflow",
-                )
-            })?;
+            .ok_or_else(|| numerical_error("scheduler memory reservation overflow"))?;
 
         let workers = self
             .parallel_workers
             .checked_add(request.parallel_workers)
-            .ok_or_else(|| {
-                numerical_error(
-                    "scheduler worker reservation overflow",
-                )
-            })?;
+            .ok_or_else(|| numerical_error("scheduler worker reservation overflow"))?;
 
         let iterations = self
             .decoder_iterations
             .checked_add(request.decoder_iterations)
-            .ok_or_else(|| {
-                numerical_error(
-                    "scheduler iteration reservation overflow",
-                )
-            })?;
+            .ok_or_else(|| numerical_error("scheduler iteration reservation overflow"))?;
 
         let partitions = self
             .partitions
             .checked_add(request.partitions)
-            .ok_or_else(|| {
-                numerical_error(
-                    "scheduler partition reservation overflow",
-                )
-            })?;
+            .ok_or_else(|| numerical_error("scheduler partition reservation overflow"))?;
 
         if memory > limits.max_memory_bytes {
             return Err(resource_error(
                 ResourceKind::MemoryBytes,
-                memory as u128,
+                u128::from(memory),
                 0,
-                limits.max_memory_bytes as u128,
+                u128::from(limits.max_memory_bytes),
                 "aggregate scheduler reservation exceeds memory limit",
             ));
         }
@@ -526,11 +470,9 @@ impl ReservationSnapshot {
         })
     }
 
-    fn subtract(self, request: ResourceRequest) -> Self {
+    const fn subtract(self, request: ResourceRequest) -> Self {
         Self {
-            memory_bytes: self
-                .memory_bytes
-                .saturating_sub(request.memory_bytes),
+            memory_bytes: self.memory_bytes.saturating_sub(request.memory_bytes),
 
             parallel_workers: self
                 .parallel_workers
@@ -540,9 +482,7 @@ impl ReservationSnapshot {
                 .decoder_iterations
                 .saturating_sub(request.decoder_iterations),
 
-            partitions: self
-                .partitions
-                .saturating_sub(request.partitions),
+            partitions: self.partitions.saturating_sub(request.partitions),
         }
     }
 }
@@ -555,18 +495,18 @@ impl ReservationSnapshot {
 /// Implementations must make `reserve` atomic and must release exactly once.
 pub trait ResourceAccounting: Send + Sync {
     /// Atomically reserves resources for an admitted job.
-    fn reserve(
-        &self,
-        job_id: JobId,
-        request: ResourceRequest,
-    ) -> SchedulerResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when capacity is exhausted.
+    fn reserve(&self, job_id: JobId, request: ResourceRequest) -> SchedulerResult<()>;
 
     /// Releases a previous reservation exactly once.
-    fn release(
-        &self,
-        job_id: JobId,
-        request: ResourceRequest,
-    ) -> SchedulerResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
+    fn release(&self, job_id: JobId, request: ResourceRequest) -> SchedulerResult<()>;
 }
 
 /// No-op resource adapter for isolated tests.
@@ -576,19 +516,11 @@ pub trait ResourceAccounting: Send + Sync {
 pub struct NoopResourceAccounting;
 
 impl ResourceAccounting for NoopResourceAccounting {
-    fn reserve(
-        &self,
-        _job_id: JobId,
-        _request: ResourceRequest,
-    ) -> SchedulerResult<()> {
+    fn reserve(&self, _job_id: JobId, _request: ResourceRequest) -> SchedulerResult<()> {
         Ok(())
     }
 
-    fn release(
-        &self,
-        _job_id: JobId,
-        _request: ResourceRequest,
-    ) -> SchedulerResult<()> {
+    fn release(&self, _job_id: JobId, _request: ResourceRequest) -> SchedulerResult<()> {
         Ok(())
     }
 }
@@ -601,6 +533,10 @@ impl ResourceAccounting for NoopResourceAccounting {
 ///
 /// This structure describes requirements only. It does not grant authority.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CapabilityRequirement {
     pub decode: bool,
     pub simulate: bool,
@@ -651,26 +587,15 @@ impl CapabilityRequirement {
                     | JobKind::Qpu
             ),
 
-            simulate: matches!(
-                kind,
-                JobKind::Simulation
-                    | JobKind::ThresholdBenchmark
-            ),
+            simulate: matches!(kind, JobKind::Simulation | JobKind::ThresholdBenchmark),
 
-            benchmark: matches!(
-                kind,
-                JobKind::ThresholdBenchmark
-            ),
+            benchmark: matches!(kind, JobKind::ThresholdBenchmark),
 
-            distributed_execution:
-                mode.requires_distributed_capability(),
+            distributed_execution: mode.requires_distributed_capability(),
 
             accelerator: mode.requires_accelerator(),
 
-            streaming: matches!(
-                kind,
-                JobKind::Streaming
-            ),
+            streaming: matches!(kind, JobKind::Streaming),
 
             checkpoint: checkpointable,
 
@@ -686,11 +611,8 @@ impl CapabilityRequirement {
 /// Capability authorization boundary.
 ///
 /// `capabilities.rs` owns the actual authority implementation.
-pub type CapabilityAuthorizer = Arc<
-    dyn Fn(CapabilityRequirement) -> SchedulerResult<()>
-        + Send
-        + Sync,
->;
+pub type CapabilityAuthorizer =
+    Arc<dyn Fn(CapabilityRequirement) -> SchedulerResult<()> + Send + Sync>;
 
 fn allow_all_capabilities() -> CapabilityAuthorizer {
     Arc::new(|_| Ok(()))
@@ -723,11 +645,7 @@ impl JobState {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Failed
-                | Self::Cancelled
-                | Self::Rejected
-                | Self::TimedOut
+            Self::Completed | Self::Failed | Self::Cancelled | Self::Rejected | Self::TimedOut
         )
     }
 }
@@ -752,86 +670,54 @@ pub struct JobSpec {
 
 impl JobSpec {
     /// Validates the job specification before admission.
-    pub fn validate(
-        &self,
-        limits: &QecLimits,
-    ) -> SchedulerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate_against` fails.
+    pub fn validate(&self, limits: &QecLimits) -> SchedulerResult<()> {
         self.resources.validate_against(limits)?;
 
         if self.max_retries > MAX_RETRY_COUNT {
             return Err(QecError::InvalidInput {
-                message:
-                    "max_retries exceeds scheduler safety bound"
-                        .into(),
+                message: "max_retries exceeds scheduler safety bound".into(),
             });
         }
 
-        if self.mode.requires_parallelism()
-            && self.resources.parallel_workers == 0
-        {
+        if self.mode.requires_parallelism() && self.resources.parallel_workers == 0 {
             return Err(QecError::InvalidInput {
-                message:
-                    "parallel execution requires at least one worker reservation"
-                        .into(),
+                message: "parallel execution requires at least one worker reservation".into(),
             });
         }
 
-        if matches!(
-            self.mode,
-            ExecutionMode::SingleThread
-        ) && self.resources.parallel_workers > 1
-        {
+        if matches!(self.mode, ExecutionMode::SingleThread) && self.resources.parallel_workers > 1 {
             return Err(QecError::InvalidInput {
-                message:
-                    "single-thread execution cannot reserve multiple workers"
-                        .into(),
+                message: "single-thread execution cannot reserve multiple workers".into(),
             });
         }
 
-        if self.checkpointable
-            && !self.capabilities.checkpoint
-        {
-            return Err(capability_error(
-                "checkpoint",
-                "checkpointable job",
-            ));
+        if self.checkpointable && !self.capabilities.checkpoint {
+            return Err(capability_error("checkpoint", "checkpointable job"));
         }
 
-        if self.deterministic
-            && !self.capabilities.deterministic
-        {
+        if self.deterministic && !self.capabilities.deterministic {
             return Err(capability_error(
                 "deterministic_execution",
                 "deterministic job",
             ));
         }
 
-        if self.mode.requires_accelerator()
-            && !self.capabilities.accelerator
-        {
-            return Err(capability_error(
-                "accelerator",
-                "accelerated job",
-            ));
+        if self.mode.requires_accelerator() && !self.capabilities.accelerator {
+            return Err(capability_error("accelerator", "accelerated job"));
         }
 
-        if self.mode.requires_distributed_capability()
-            && !self.capabilities.distributed_execution
-        {
-            return Err(capability_error(
-                "distributed_execution",
-                "distributed job",
-            ));
+        if self.mode.requires_distributed_capability() && !self.capabilities.distributed_execution {
+            return Err(capability_error("distributed_execution", "distributed job"));
         }
 
         if self.mode.requires_qpu()
-            && (!self.capabilities.qpu_submit
-                || !self.capabilities.qpu_read_results)
+            && (!self.capabilities.qpu_submit || !self.capabilities.qpu_read_results)
         {
-            return Err(capability_error(
-                "qpu_submit/qpu_read_results",
-                "QPU job",
-            ));
+            return Err(capability_error("qpu_submit/qpu_read_results", "QPU job"));
         }
 
         Ok(())
@@ -867,6 +753,10 @@ pub struct ExecutionContext {
 
 impl ExecutionContext {
     /// Checks cancellation and deadline before expensive work.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `check` fails.
     pub fn check(&self) -> SchedulerResult<()> {
         self.cancellation.check()?;
 
@@ -874,9 +764,7 @@ impl ExecutionContext {
             return Err(QecError::TimeLimitExceeded {
                 elapsed_nanos: 0,
                 limit_nanos: 0,
-                message:
-                    "scheduler job deadline expired"
-                        .into(),
+                message: "scheduler job deadline expired".into(),
             });
         }
 
@@ -888,10 +776,10 @@ impl ExecutionContext {
 ///
 /// The scheduler does not interpret the executor's domain-specific result.
 pub trait JobExecutor: Send + Sync + 'static {
-    fn execute(
-        &self,
-        context: ExecutionContext,
-    ) -> SchedulerResult<JobOutput>;
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
+    fn execute(&self, context: ExecutionContext) -> SchedulerResult<JobOutput>;
 }
 
 // ============================================================================
@@ -916,10 +804,7 @@ impl Ord for QueueEntry {
 }
 
 impl PartialOrd for QueueEntry {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -945,10 +830,7 @@ struct JobRecord {
 }
 
 impl fmt::Debug for JobRecord {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("JobRecord")
             .field("state", &self.state)
             .field("attempts", &self.attempts)
@@ -959,7 +841,7 @@ impl fmt::Debug for JobRecord {
             .field("submitted_at", &self.submitted_at)
             .field("started_at", &self.started_at)
             .field("completed_at", &self.completed_at)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -1010,14 +892,11 @@ pub struct Scheduler {
 }
 
 impl fmt::Debug for Scheduler {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        let inner =
-            self.inner.lock().unwrap_or_else(
-                |poisoned| poisoned.into_inner(),
-            );
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let inner = self
+            .inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
 
         f.debug_struct("Scheduler")
             .field("limits", &inner.limits)
@@ -1025,22 +904,22 @@ impl fmt::Debug for Scheduler {
             .field("jobs", &inner.jobs.len())
             .field("reservations", &inner.reservations)
             .field("workers", &inner.workers.len())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl Scheduler {
     /// Creates a scheduler from canonical QEC limits.
-    pub fn new(
-        limits: QecLimits,
-    ) -> SchedulerResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate` fails.
+    pub fn new(limits: QecLimits) -> SchedulerResult<Self> {
         limits
             .validate()
-            .map_err(|error| {
-                QecError::UnsupportedConfiguration {
-                    feature: "qec_limits".into(),
-                    message: error.to_string(),
-                }
+            .map_err(|error| QecError::UnsupportedConfiguration {
+                feature: "qec_limits".into(),
+                message: error.to_string(),
             })?;
 
         Ok(Self::with_components(
@@ -1051,18 +930,16 @@ impl Scheduler {
     }
 
     /// Creates a scheduler from the canonical QEC configuration.
-    pub fn from_config(
-        config: &QecConfig,
-    ) -> SchedulerResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate` fails.
+    pub fn from_config(config: &QecConfig) -> SchedulerResult<Self> {
         config
             .validate()
-            .map_err(|error| {
-                QecError::UnsupportedConfiguration {
-                    feature:
-                        "qec_scheduler_configuration"
-                            .into(),
-                    message: error.to_string(),
-                }
+            .map_err(|error| QecError::UnsupportedConfiguration {
+                feature: "qec_scheduler_configuration".into(),
+                message: error.to_string(),
             })?;
 
         Self::new(config.limits)
@@ -1077,18 +954,15 @@ impl Scheduler {
         accounting: Arc<dyn ResourceAccounting>,
     ) -> Self {
         Self {
-            inner: Arc::new(Mutex::new(
-                SchedulerInner {
-                    limits,
-                    queue: BinaryHeap::new(),
-                    jobs: BTreeMap::new(),
-                    reservations:
-                        ReservationSnapshot::default(),
-                    next_job_id: 0,
-                    next_sequence: 0,
-                    workers: BTreeMap::new(),
-                },
-            )),
+            inner: Arc::new(Mutex::new(SchedulerInner {
+                limits,
+                queue: BinaryHeap::new(),
+                jobs: BTreeMap::new(),
+                reservations: ReservationSnapshot::default(),
+                next_job_id: 0,
+                next_sequence: 0,
+                workers: BTreeMap::new(),
+            })),
             authorizer,
             accounting,
         }
@@ -1101,10 +975,15 @@ impl Scheduler {
     /// Registers an available worker.
     ///
     /// Registration is idempotent.
-    pub fn register_worker(
-        &self,
-        worker_id: WorkerId,
-    ) -> SchedulerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn register_worker(&self, worker_id: WorkerId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
         inner.workers.insert(worker_id, true);
         Ok(())
@@ -1113,10 +992,15 @@ impl Scheduler {
     /// Removes a worker from future scheduling.
     ///
     /// Existing work is not forcefully terminated.
-    pub fn unregister_worker(
-        &self,
-        worker_id: WorkerId,
-    ) -> SchedulerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn unregister_worker(&self, worker_id: WorkerId) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
         inner.workers.remove(&worker_id);
         Ok(())
@@ -1143,11 +1027,19 @@ impl Scheduler {
     ///     ↓
     /// queue
     /// ```
-    pub fn submit(
-        &self,
-        spec: JobSpec,
-        executor: Arc<dyn JobExecutor>,
-    ) -> SchedulerResult<JobId> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `validate`, `try_add` or `reserve` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn submit(&self, spec: JobSpec, executor: Arc<dyn JobExecutor>) -> SchedulerResult<JobId> {
         let mut inner = lock_inner(&self.inner)?;
 
         if inner.queue.len() >= MAX_QUEUE_DEPTH {
@@ -1168,54 +1060,33 @@ impl Scheduler {
             return Err(QecError::TimeLimitExceeded {
                 elapsed_nanos: 0,
                 limit_nanos: 0,
-                message:
-                    "job deadline already expired"
-                        .into(),
+                message: "job deadline already expired".into(),
             });
         }
 
-        let new_reservation =
-            inner
-                .reservations
-                .try_add(
-                    spec.resources,
-                    &inner.limits,
-                )?;
+        let new_reservation = inner.reservations.try_add(spec.resources, &inner.limits)?;
 
-        let job_id =
-            JobId(inner.next_job_id);
+        let job_id = JobId(inner.next_job_id);
 
-        inner.next_job_id =
-            inner
-                .next_job_id
-                .checked_add(1)
-                .ok_or_else(|| {
-                    numerical_error(
-                        "scheduler job identifier overflow",
-                    )
-                })?;
+        inner.next_job_id = inner
+            .next_job_id
+            .checked_add(1)
+            .ok_or_else(|| numerical_error("scheduler job identifier overflow"))?;
 
         let sequence = inner.next_sequence;
 
-        inner.next_sequence =
-            inner
-                .next_sequence
-                .checked_add(1)
-                .ok_or_else(|| {
-                    numerical_error(
-                        "scheduler sequence overflow",
-                    )
-                })?;
+        inner.next_sequence = inner
+            .next_sequence
+            .checked_add(1)
+            .ok_or_else(|| numerical_error("scheduler sequence overflow"))?;
 
         /*
          * External resource accounting occurs before the scheduler commits
          * its own reservation.
          */
-        self.accounting
-            .reserve(job_id, spec.resources)?;
+        self.accounting.reserve(job_id, spec.resources)?;
 
-        let cancellation =
-            CancellationSource::new();
+        let cancellation = CancellationSource::new();
 
         let job = JobRecord {
             spec: spec.clone(),
@@ -1251,11 +1122,15 @@ impl Scheduler {
     // ------------------------------------------------------------------------
 
     /// Cancels a job cooperatively.
-    pub fn cancel(
-        &self,
-        job_id: JobId,
-        reason: CancellationReason,
-    ) -> SchedulerResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn cancel(&self, job_id: JobId, reason: CancellationReason) -> SchedulerResult<()> {
         let mut inner = lock_inner(&self.inner)?;
 
         let terminal = inner
@@ -1275,50 +1150,36 @@ impl Scheduler {
                 .get_mut(&job_id)
                 .ok_or_else(|| unknown_job(job_id))?;
 
-            job.cancellation
-                .cancel_with_reason(reason);
+            let _ = job.cancellation.cancel_with_reason(reason);
 
             if matches!(
                 job.state,
-                JobState::Admitted
-                    | JobState::Validating
-                    | JobState::Paused
-                    | JobState::Resuming
+                JobState::Admitted | JobState::Validating | JobState::Paused | JobState::Resuming
             ) {
                 job.state = JobState::Cancelled;
-                job.completed_at =
-                    Some(Instant::now());
+                job.completed_at = Some(Instant::now());
             }
         }
 
         let should_release = inner
             .jobs
             .get(&job_id)
-            .map_or(false, |job| {
-                job.state == JobState::Cancelled
-                    && job.reservation_accounted
-            });
+            .is_some_and(|job| job.state == JobState::Cancelled && job.reservation_accounted);
 
         if should_release {
-            release_job_resources(
-                &self.accounting,
-                &mut inner,
-                job_id,
-            )?;
+            release_job_resources(&self.accounting, &mut inner, job_id)?;
         }
 
         Ok(())
     }
 
     /// Ordinary user-requested cancellation.
-    pub fn cancel_requested(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<()> {
-        self.cancel(
-            job_id,
-            CancellationReason::Requested,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when the input violates this function's preconditions.
+    pub fn cancel_requested(&self, job_id: JobId) -> SchedulerResult<()> {
+        self.cancel(job_id, CancellationReason::Requested)
     }
 
     // ------------------------------------------------------------------------
@@ -1328,221 +1189,145 @@ impl Scheduler {
     /// Runs the next eligible job on a registered worker.
     ///
     /// The executor runs completely outside the scheduler mutex.
-    pub fn run_next(
-        &self,
-        worker_id: WorkerId,
-    ) -> SchedulerResult<Option<JobId>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn run_next(&self, worker_id: WorkerId) -> SchedulerResult<Option<JobId>> {
         let selected = {
             let mut inner = lock_inner(&self.inner)?;
 
-            if !inner
-                .workers
-                .get(&worker_id)
-                .copied()
-                .unwrap_or(false)
-            {
-                return Err(
-                    QecError::BackendFailure {
-                        backend:
-                            "scheduler".into(),
-                        message: format!(
-                            "worker {:?} is not registered",
-                            worker_id
-                        ),
-                    },
-                );
+            if !inner.workers.get(&worker_id).copied().unwrap_or(false) {
+                return Err(QecError::BackendFailure {
+                    backend: "scheduler".into(),
+                    message: format!("worker {worker_id:?} is not registered"),
+                });
             }
 
-            let mut deferred =
-                Vec::new();
+            let mut deferred = Vec::new();
 
-            let selected_entry =
-                loop {
-                    let Some(entry) =
-                        inner.queue.pop()
-                    else {
-                        break None;
-                    };
-
-                    let eligible =
-                        inner
-                            .jobs
-                            .get(&entry.job_id)
-                            .map_or(
-                                false,
-                                |job| {
-                                    matches!(
-                                        job.state,
-                                        JobState::Admitted
-                                            | JobState::Resuming
-                                    )
-                                },
-                            );
-
-                    if eligible {
-                        break Some(entry);
-                    }
-
-                    deferred.push(entry);
+            let selected_entry = loop {
+                let Some(entry) = inner.queue.pop() else {
+                    break None;
                 };
+
+                let eligible = inner.jobs.get(&entry.job_id).is_some_and(|job| {
+                    matches!(job.state, JobState::Admitted | JobState::Resuming)
+                });
+
+                if eligible {
+                    break Some(entry);
+                }
+
+                deferred.push(entry);
+            };
 
             for entry in deferred {
                 inner.queue.push(entry);
             }
 
-            let Some(entry) = selected_entry
-            else {
+            let Some(entry) = selected_entry else {
                 return Ok(None);
             };
 
             /*
              * Cancellation/deadline checks occur before taking a worker lease.
              */
-            let pre_cancelled =
-                inner
-                    .jobs
-                    .get(&entry.job_id)
-                    .map_or(false, |job| {
-                        job.cancellation.is_cancelled()
-                    });
+            let pre_cancelled = inner
+                .jobs
+                .get(&entry.job_id)
+                .is_some_and(|job| job.cancellation.is_cancelled());
 
-            let pre_expired =
-                inner
-                    .jobs
-                    .get(&entry.job_id)
-                    .map_or(false, |job| {
-                        job.spec.deadline.expired()
-                    });
+            let pre_expired = inner
+                .jobs
+                .get(&entry.job_id)
+                .is_some_and(|job| job.spec.deadline.expired());
 
-            if pre_cancelled
-                || pre_expired
-            {
-                let state =
-                    if pre_expired {
-                        JobState::TimedOut
-                    } else {
-                        JobState::Cancelled
-                    };
+            if pre_cancelled || pre_expired {
+                let state = if pre_expired {
+                    JobState::TimedOut
+                } else {
+                    JobState::Cancelled
+                };
 
                 {
                     let job = inner
                         .jobs
                         .get_mut(&entry.job_id)
-                        .ok_or_else(|| {
-                            unknown_job(entry.job_id)
-                        })?;
+                        .ok_or_else(|| unknown_job(entry.job_id))?;
 
                     job.state = state;
-                    job.completed_at =
-                        Some(Instant::now());
+                    job.completed_at = Some(Instant::now());
                 }
 
-                release_job_resources(
-                    &self.accounting,
-                    &mut inner,
-                    entry.job_id,
-                )?;
+                release_job_resources(&self.accounting, &mut inner, entry.job_id)?;
 
                 return Ok(Some(entry.job_id));
             }
 
-            let (
-                executor,
-                context,
-            ) = {
+            let (executor, context) = {
                 let job = inner
                     .jobs
                     .get_mut(&entry.job_id)
-                    .ok_or_else(|| {
-                        unknown_job(entry.job_id)
-                    })?;
+                    .ok_or_else(|| unknown_job(entry.job_id))?;
 
-                let attempt =
-                    job.attempts;
+                let attempt = job.attempts;
 
-                job.attempts =
-                    job.attempts
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            numerical_error(
-                                "scheduler attempt overflow",
-                            )
-                        })?;
+                job.attempts = job
+                    .attempts
+                    .checked_add(1)
+                    .ok_or_else(|| numerical_error("scheduler attempt overflow"))?;
 
-                job.state =
-                    JobState::Running;
+                job.state = JobState::Running;
 
-                job.worker =
-                    Some(worker_id);
+                job.worker = Some(worker_id);
 
-                if job.started_at.is_none()
-                {
-                    job.started_at =
-                        Some(Instant::now());
+                if job.started_at.is_none() {
+                    job.started_at = Some(Instant::now());
                 }
 
-                let context =
-                    ExecutionContext {
-                        job_id: entry.job_id,
-                        worker_id,
-                        mode: job.spec.mode,
-                        resources:
-                            job.spec.resources,
-                        deadline:
-                            job.spec.deadline,
-                        cancellation:
-                            job.cancellation
-                                .token(),
-                        deterministic:
-                            job.spec
-                                .deterministic,
-                        attempt,
-                    };
+                let context = ExecutionContext {
+                    job_id: entry.job_id,
+                    worker_id,
+                    mode: job.spec.mode,
+                    resources: job.spec.resources,
+                    deadline: job.spec.deadline,
+                    cancellation: job.cancellation.token(),
+                    deterministic: job.spec.deterministic,
+                    attempt,
+                };
 
-                (
-                    Arc::clone(&job.executor),
-                    context,
-                )
+                (Arc::clone(&job.executor), context)
             };
 
-            inner
-                .workers
-                .insert(worker_id, false);
+            inner.workers.insert(worker_id, false);
 
-            (
-                entry.job_id,
-                executor,
-                context,
-            )
+            (entry.job_id, executor, context)
         };
 
-        let (
-            job_id,
-            executor,
-            context,
-        ) = selected;
+        let (job_id, executor, context) = selected;
 
         /*
          * The executor is completely outside the scheduler lock.
          */
-        let execution_result =
-            context
-                .check()
-                .and_then(|_| {
-                    executor.execute(
-                        context.clone(),
-                    )
-                });
+        let execution_result = context
+            .check()
+            .and_then(|()| executor.execute(context.clone()));
 
-        let mut inner =
-            lock_inner(&self.inner)?;
+        let mut inner = lock_inner(&self.inner)?;
 
         /*
          * Worker becomes available again regardless of execution result.
          */
-        inner
-            .workers
-            .insert(worker_id, true);
+        inner.workers.insert(worker_id, true);
 
         match execution_result {
             Ok(output) => {
@@ -1550,183 +1335,97 @@ impl Scheduler {
                     let job = inner
                         .jobs
                         .get_mut(&job_id)
-                        .ok_or_else(|| {
-                            unknown_job(job_id)
-                        })?;
+                        .ok_or_else(|| unknown_job(job_id))?;
 
-                    job.output =
-                        Some(output);
+                    job.output = Some(output);
 
-                    job.last_error =
-                        None;
+                    job.last_error = None;
 
                     job.worker = None;
 
-                    job.state =
-                        JobState::Completed;
+                    job.state = JobState::Completed;
 
-                    job.completed_at =
-                        Some(Instant::now());
+                    job.completed_at = Some(Instant::now());
                 }
 
-                release_job_resources(
-                    &self.accounting,
-                    &mut inner,
-                    job_id,
-                )?;
+                release_job_resources(&self.accounting, &mut inner, job_id)?;
             }
 
             Err(error) => {
-                let (
-                    cancelled,
-                    timed_out,
-                    retry,
-                    priority,
-                ) = {
+                let (cancelled, timed_out, retry, priority) = {
                     let job = inner
                         .jobs
                         .get_mut(&job_id)
-                        .ok_or_else(|| {
-                            unknown_job(job_id)
-                        })?;
+                        .ok_or_else(|| unknown_job(job_id))?;
 
-                    job.last_error =
-                        Some(error.clone());
+                    job.last_error = Some(error.clone());
 
                     job.worker = None;
 
-                    let timed_out =
-                        matches!(
-                            error,
-                            QecError::TimeLimitExceeded {
-                                ..
-                            }
-                        );
+                    let timed_out = matches!(error, QecError::TimeLimitExceeded { .. });
 
-                    let cancelled =
-                        matches!(
-                            error,
-                            QecError::CancellationRequested {
-                                ..
-                            }
-                        ) || job
-                            .cancellation
-                            .is_cancelled();
+                    let cancelled = matches!(error, QecError::CancellationRequested { .. })
+                        || job.cancellation.is_cancelled();
 
-                    let retry =
-                        !cancelled
-                            && !timed_out
-                            && job.attempts
-                                <= job
-                                    .spec
-                                    .max_retries;
+                    let retry = !cancelled && !timed_out && job.attempts <= job.spec.max_retries;
 
-                    (
-                        cancelled,
-                        timed_out,
-                        retry,
-                        job.spec.priority,
-                    )
+                    (cancelled, timed_out, retry, job.spec.priority)
                 };
 
-                if cancelled
-                    || timed_out
-                {
+                if cancelled || timed_out {
                     {
                         let job = inner
                             .jobs
                             .get_mut(&job_id)
-                            .ok_or_else(
-                                || {
-                                    unknown_job(
-                                        job_id,
-                                    )
-                                },
-                            )?;
+                            .ok_or_else(|| unknown_job(job_id))?;
 
-                        job.state =
-                            if timed_out {
-                                JobState::TimedOut
-                            } else {
-                                JobState::Cancelled
-                            };
+                        job.state = if timed_out {
+                            JobState::TimedOut
+                        } else {
+                            JobState::Cancelled
+                        };
 
-                        job.completed_at =
-                            Some(Instant::now());
+                        job.completed_at = Some(Instant::now());
                     }
 
-                    release_job_resources(
-                        &self.accounting,
-                        &mut inner,
-                        job_id,
-                    )?;
+                    release_job_resources(&self.accounting, &mut inner, job_id)?;
                 } else if retry {
-                    let sequence =
-                        inner
-                            .next_sequence
-                            .checked_add(1)
-                            .ok_or_else(
-                                || {
-                                    numerical_error(
-                                        "scheduler retry sequence overflow",
-                                    )
-                                },
-                            )?;
+                    let sequence = inner
+                        .next_sequence
+                        .checked_add(1)
+                        .ok_or_else(|| numerical_error("scheduler retry sequence overflow"))?;
 
-                    inner.next_sequence =
-                        sequence;
+                    inner.next_sequence = sequence;
 
                     {
                         let job = inner
                             .jobs
                             .get_mut(&job_id)
-                            .ok_or_else(
-                                || {
-                                    unknown_job(
-                                        job_id,
-                                    )
-                                },
-                            )?;
+                            .ok_or_else(|| unknown_job(job_id))?;
 
-                        job.state =
-                            JobState::Admitted;
+                        job.state = JobState::Admitted;
 
-                        job.queue_sequence =
-                            sequence;
+                        job.queue_sequence = sequence;
                     }
 
-                    inner.queue.push(
-                        QueueEntry {
-                            priority,
-                            sequence,
-                            job_id,
-                        },
-                    );
+                    inner.queue.push(QueueEntry {
+                        priority,
+                        sequence,
+                        job_id,
+                    });
                 } else {
                     {
                         let job = inner
                             .jobs
                             .get_mut(&job_id)
-                            .ok_or_else(
-                                || {
-                                    unknown_job(
-                                        job_id,
-                                    )
-                                },
-                            )?;
+                            .ok_or_else(|| unknown_job(job_id))?;
 
-                        job.state =
-                            JobState::Failed;
+                        job.state = JobState::Failed;
 
-                        job.completed_at =
-                            Some(Instant::now);
+                        job.completed_at = Some(Instant::now());
                     }
 
-                    release_job_resources(
-                        &self.accounting,
-                        &mut inner,
-                        job_id,
-                    )?;
+                    release_job_resources(&self.accounting, &mut inner, job_id)?;
                 }
             }
         }
@@ -1739,16 +1438,18 @@ impl Scheduler {
     // ------------------------------------------------------------------------
 
     /// Returns a stable public job-status snapshot.
-    pub fn status(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<JobStatus> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn status(&self, job_id: JobId) -> SchedulerResult<JobStatus> {
         let inner = lock_inner(&self.inner)?;
 
-        let job = inner
-            .jobs
-            .get(&job_id)
-            .ok_or_else(|| unknown_job(job_id))?;
+        let job = inner.jobs.get(&job_id).ok_or_else(|| unknown_job(job_id))?;
 
         Ok(JobStatus {
             job_id,
@@ -1756,10 +1457,7 @@ impl Scheduler {
             attempts: job.attempts,
             worker: job.worker,
             output: job.output.clone(),
-            last_error: job
-                .last_error
-                .as_ref()
-                .map(ToString::to_string),
+            last_error: job.last_error.as_ref().map(ToString::to_string),
             submitted_at: job.submitted_at,
             started_at: job.started_at,
             completed_at: job.completed_at,
@@ -1770,16 +1468,18 @@ impl Scheduler {
     ///
     /// Executors should use this token rather than creating a second
     /// cancellation mechanism.
-    pub fn cancellation_token(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<CancellationToken> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn cancellation_token(&self, job_id: JobId) -> SchedulerResult<CancellationToken> {
         let inner = lock_inner(&self.inner)?;
 
-        let job = inner
-            .jobs
-            .get(&job_id)
-            .ok_or_else(|| unknown_job(job_id))?;
+        let job = inner.jobs.get(&job_id).ok_or_else(|| unknown_job(job_id))?;
 
         Ok(job.cancellation.token())
     }
@@ -1791,12 +1491,16 @@ impl Scheduler {
     /// Marks a running job as checkpointing.
     ///
     /// Serialization remains owned by `checkpoint.rs`.
-    pub fn begin_checkpoint(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<()> {
-        let mut inner =
-            lock_inner(&self.inner)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn begin_checkpoint(&self, job_id: JobId) -> SchedulerResult<()> {
+        let mut inner = lock_inner(&self.inner)?;
 
         let job = inner
             .jobs
@@ -1804,49 +1508,40 @@ impl Scheduler {
             .ok_or_else(|| unknown_job(job_id))?;
 
         if job.state != JobState::Running {
-            return Err(invalid_transition(
-                job.state,
-                JobState::Checkpointing,
-            ));
+            return Err(invalid_transition(job.state, JobState::Checkpointing));
         }
 
         if !job.spec.checkpointable {
-            return Err(capability_error(
-                "checkpoint",
-                "begin_checkpoint",
-            ));
+            return Err(capability_error("checkpoint", "begin_checkpoint"));
         }
 
-        job.state =
-            JobState::Checkpointing;
+        job.state = JobState::Checkpointing;
 
         Ok(())
     }
 
     /// Moves a successfully checkpointed job to paused state.
-    pub fn pause_after_checkpoint(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<()> {
-        let mut inner =
-            lock_inner(&self.inner)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner` or `get_mut` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn pause_after_checkpoint(&self, job_id: JobId) -> SchedulerResult<()> {
+        let mut inner = lock_inner(&self.inner)?;
 
         let job = inner
             .jobs
             .get_mut(&job_id)
             .ok_or_else(|| unknown_job(job_id))?;
 
-        if job.state
-            != JobState::Checkpointing
-        {
-            return Err(invalid_transition(
-                job.state,
-                JobState::Paused,
-            ));
+        if job.state != JobState::Checkpointing {
+            return Err(invalid_transition(job.state, JobState::Paused));
         }
 
-        job.state =
-            JobState::Paused;
+        job.state = JobState::Paused;
 
         job.worker = None;
 
@@ -1854,43 +1549,31 @@ impl Scheduler {
     }
 
     /// Requeues a paused job.
-    pub fn resume(
-        &self,
-        job_id: JobId,
-    ) -> SchedulerResult<()> {
-        let mut inner =
-            lock_inner(&self.inner)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `lock_inner`, `get_mut` or `release_job_resources` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn resume(&self, job_id: JobId) -> SchedulerResult<()> {
+        let mut inner = lock_inner(&self.inner)?;
 
-        let (
-            priority,
-            deadline_expired,
-        ) = {
-            let job = inner
-                .jobs
-                .get(&job_id)
-                .ok_or_else(|| unknown_job(job_id))?;
+        let (priority, deadline_expired) = {
+            let job = inner.jobs.get(&job_id).ok_or_else(|| unknown_job(job_id))?;
 
             if job.state != JobState::Paused {
-                return Err(invalid_transition(
-                    job.state,
-                    JobState::Resuming,
-                ));
+                return Err(invalid_transition(job.state, JobState::Resuming));
             }
 
             if job.cancellation.is_cancelled() {
-                return Err(
-                    QecError::CancellationRequested {
-                        message:
-                            "cannot resume a cancelled job"
-                                .into(),
-                    },
-                );
+                return Err(QecError::CancellationRequested {
+                    message: "cannot resume a cancelled job".into(),
+                });
             }
 
-            (
-                job.spec.priority,
-                job.spec.deadline.expired(),
-            )
+            (job.spec.priority, job.spec.deadline.expired())
         };
 
         if deadline_expired {
@@ -1898,37 +1581,23 @@ impl Scheduler {
                 let job = inner
                     .jobs
                     .get_mut(&job_id)
-                    .ok_or_else(|| {
-                        unknown_job(job_id)
-                    })?;
+                    .ok_or_else(|| unknown_job(job_id))?;
 
-                job.state =
-                    JobState::TimedOut;
+                job.state = JobState::TimedOut;
 
-                job.completed_at =
-                    Some(Instant::now());
+                job.completed_at = Some(Instant::now());
             }
 
-            release_job_resources(
-                &self.accounting,
-                &mut inner,
-                job_id,
-            )?;
+            release_job_resources(&self.accounting, &mut inner, job_id)?;
 
             return Ok(());
         }
 
-        let sequence =
-            inner.next_sequence;
+        let sequence = inner.next_sequence;
 
-        inner.next_sequence =
-            sequence
-                .checked_add(1)
-                .ok_or_else(|| {
-                    numerical_error(
-                        "scheduler resume sequence overflow",
-                    )
-                })?;
+        inner.next_sequence = sequence
+            .checked_add(1)
+            .ok_or_else(|| numerical_error("scheduler resume sequence overflow"))?;
 
         {
             let job = inner
@@ -1936,20 +1605,16 @@ impl Scheduler {
                 .get_mut(&job_id)
                 .ok_or_else(|| unknown_job(job_id))?;
 
-            job.state =
-                JobState::Resuming;
+            job.state = JobState::Resuming;
 
-            job.queue_sequence =
-                sequence;
+            job.queue_sequence = sequence;
         }
 
-        inner.queue.push(
-            QueueEntry {
-                priority,
-                sequence,
-                job_id,
-            },
-        );
+        inner.queue.push(QueueEntry {
+            priority,
+            sequence,
+            job_id,
+        });
 
         Ok(())
     }
@@ -1960,14 +1625,10 @@ impl Scheduler {
 
     /// Returns the scheduler's current aggregate reservation.
     #[must_use]
-    pub fn reservation_snapshot(
-        &self,
-    ) -> ReservationSnapshot {
+    pub fn reservation_snapshot(&self) -> ReservationSnapshot {
         self.inner
             .lock()
-            .unwrap_or_else(
-                |poisoned| poisoned.into_inner(),
-            )
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .reservations
     }
 
@@ -1976,9 +1637,7 @@ impl Scheduler {
     pub fn job_count(&self) -> usize {
         self.inner
             .lock()
-            .unwrap_or_else(
-                |poisoned| poisoned.into_inner(),
-            )
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .jobs
             .len()
     }
@@ -1988,9 +1647,7 @@ impl Scheduler {
     pub fn queue_depth(&self) -> usize {
         self.inner
             .lock()
-            .unwrap_or_else(
-                |poisoned| poisoned.into_inner(),
-            )
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
             .queue
             .len()
     }
@@ -2002,18 +1659,13 @@ impl Scheduler {
 
 fn lock_inner(
     inner: &Arc<Mutex<SchedulerInner>>,
-) -> SchedulerResult<
-    std::sync::MutexGuard<'_, SchedulerInner>,
-> {
-    inner.lock().map_err(|_| {
-        QecError::InternalInvariantViolation {
-            invariant:
-                "scheduler mutex integrity".into(),
-            message:
-                "scheduler state mutex was poisoned"
-                    .into(),
-        }
-    })
+) -> SchedulerResult<std::sync::MutexGuard<'_, SchedulerInner>> {
+    inner
+        .lock()
+        .map_err(|_| QecError::InternalInvariantViolation {
+            invariant: "scheduler mutex integrity".into(),
+            message: "scheduler state mutex was poisoned".into(),
+        })
 }
 
 fn release_job_resources(
@@ -2022,10 +1674,7 @@ fn release_job_resources(
     job_id: JobId,
 ) -> SchedulerResult<()> {
     let request = {
-        let job = inner
-            .jobs
-            .get(&job_id)
-            .ok_or_else(|| unknown_job(job_id))?;
+        let job = inner.jobs.get(&job_id).ok_or_else(|| unknown_job(job_id))?;
 
         if !job.reservation_accounted {
             return Ok(());
@@ -2036,12 +1685,9 @@ fn release_job_resources(
 
     accounting.release(job_id, request)?;
 
-    inner.reservations =
-        inner.reservations.subtract(request);
+    inner.reservations = inner.reservations.subtract(request);
 
-    if let Some(job) =
-        inner.jobs.get_mut(&job_id)
-    {
+    if let Some(job) = inner.jobs.get_mut(&job_id) {
         job.reservation_accounted = false;
     }
 
@@ -2050,43 +1696,27 @@ fn release_job_resources(
 
 fn unknown_job(job_id: JobId) -> QecError {
     QecError::InvalidInput {
-        message: format!(
-            "unknown scheduler job id {}",
-            job_id.get()
-        ),
+        message: format!("unknown scheduler job id {}", job_id.get()),
     }
 }
 
-fn invalid_transition(
-    from: JobState,
-    to: JobState,
-) -> QecError {
+fn invalid_transition(from: JobState, to: JobState) -> QecError {
     QecError::InvalidInput {
-        message: format!(
-            "invalid scheduler state transition: {from:?} -> {to:?}"
-        ),
+        message: format!("invalid scheduler state transition: {from:?} -> {to:?}"),
     }
 }
 
-fn capability_error(
-    capability: &str,
-    operation: &str,
-) -> QecError {
+fn capability_error(capability: &str, operation: &str) -> QecError {
     QecError::CapabilityDenied {
         capability: capability.into(),
         operation: operation.into(),
-        message: format!(
-            "capability {capability} is required for {operation}"
-        ),
+        message: format!("capability {capability} is required for {operation}"),
     }
 }
 
-fn numerical_error(
-    message: &str,
-) -> QecError {
+fn numerical_error(message: &str) -> QecError {
     QecError::NumericalFailure {
-        operation:
-            NumericalOperation::Accumulation,
+        operation: NumericalOperation::Accumulation,
         message: message.into(),
     }
 }
@@ -2118,16 +1748,12 @@ mod tests {
     struct SuccessfulExecutor;
 
     impl JobExecutor for SuccessfulExecutor {
-        fn execute(
-            &self,
-            context: ExecutionContext,
-        ) -> SchedulerResult<JobOutput> {
+        fn execute(&self, context: ExecutionContext) -> SchedulerResult<JobOutput> {
             context.check()?;
 
             Ok(JobOutput {
                 payload: vec![1, 2, 3],
-                fingerprint:
-                    Some("successful-test".into()),
+                fingerprint: Some("successful-test".into()),
             })
         }
     }
@@ -2135,22 +1761,15 @@ mod tests {
     struct FailingExecutor;
 
     impl JobExecutor for FailingExecutor {
-        fn execute(
-            &self,
-            _context: ExecutionContext,
-        ) -> SchedulerResult<JobOutput> {
+        fn execute(&self, _context: ExecutionContext) -> SchedulerResult<JobOutput> {
             Err(QecError::BackendFailure {
                 backend: "scheduler-test".into(),
-                message:
-                    "intentional test failure"
-                        .into(),
+                message: "intentional test failure".into(),
             })
         }
     }
 
-    fn spec(
-        priority: Priority,
-    ) -> JobSpec {
+    fn spec(priority: Priority) -> JobSpec {
         JobSpec {
             kind: JobKind::Decode,
             priority,
@@ -2161,49 +1780,29 @@ mod tests {
                 decoder_iterations: 1,
                 partitions: 1,
             },
-            mode:
-                ExecutionMode::SingleThread,
+            mode: ExecutionMode::SingleThread,
             deterministic: false,
             checkpointable: false,
-            capabilities:
-                CapabilityRequirement {
-                    decode: true,
-                    ..CapabilityRequirement::none()
-                },
+            capabilities: CapabilityRequirement {
+                decode: true,
+                ..CapabilityRequirement::none()
+            },
             max_retries: 0,
         }
     }
 
     #[test]
     fn higher_priority_runs_first() {
-        let scheduler =
-            Scheduler::new(
-                QecLimits::default(),
-            )
-            .expect("valid limits");
+        let scheduler = Scheduler::new(QecLimits::default()).expect("valid limits");
 
-        scheduler
-            .register_worker(
-                WorkerId::new(1),
-            )
-            .expect("worker");
+        scheduler.register_worker(WorkerId::new(1)).expect("worker");
 
         let low = scheduler
-            .submit(
-                spec(Priority::Low),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::Low), Arc::new(SuccessfulExecutor))
             .expect("low");
 
         let high = scheduler
-            .submit(
-                spec(Priority::High),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::High), Arc::new(SuccessfulExecutor))
             .expect("high");
 
         let ran = scheduler
@@ -2214,47 +1813,24 @@ mod tests {
         assert_eq!(ran, high);
 
         assert_eq!(
-            scheduler
-                .status(low)
-                .expect("status")
-                .state,
+            scheduler.status(low).expect("status").state,
             JobState::Admitted
         );
     }
 
     #[test]
     fn successful_execution_releases_reservation() {
-        let scheduler =
-            Scheduler::new(
-                QecLimits::default(),
-            )
-            .expect("valid limits");
+        let scheduler = Scheduler::new(QecLimits::default()).expect("valid limits");
 
-        scheduler
-            .register_worker(
-                WorkerId::new(1),
-            )
-            .expect("worker");
+        scheduler.register_worker(WorkerId::new(1)).expect("worker");
 
         let id = scheduler
-            .submit(
-                spec(Priority::Normal),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::Normal), Arc::new(SuccessfulExecutor))
             .expect("submit");
 
-        assert_eq!(
-            scheduler
-                .reservation_snapshot()
-                .memory_bytes,
-            1024
-        );
+        assert_eq!(scheduler.reservation_snapshot().memory_bytes, 1024);
 
-        scheduler
-            .run_next(WorkerId::new(1))
-            .expect("run");
+        scheduler.run_next(WorkerId::new(1)).expect("run");
 
         assert_eq!(
             scheduler.reservation_snapshot(),
@@ -2262,46 +1838,25 @@ mod tests {
         );
 
         assert_eq!(
-            scheduler
-                .status(id)
-                .expect("status")
-                .state,
+            scheduler.status(id).expect("status").state,
             JobState::Completed
         );
     }
 
     #[test]
     fn failure_without_retry_is_terminal() {
-        let scheduler =
-            Scheduler::new(
-                QecLimits::default(),
-            )
-            .expect("valid limits");
+        let scheduler = Scheduler::new(QecLimits::default()).expect("valid limits");
 
-        scheduler
-            .register_worker(
-                WorkerId::new(1),
-            )
-            .expect("worker");
+        scheduler.register_worker(WorkerId::new(1)).expect("worker");
 
         let id = scheduler
-            .submit(
-                spec(Priority::Normal),
-                Arc::new(
-                    FailingExecutor,
-                ),
-            )
+            .submit(spec(Priority::Normal), Arc::new(FailingExecutor))
             .expect("submit");
 
-        scheduler
-            .run_next(WorkerId::new(1))
-            .expect("run");
+        scheduler.run_next(WorkerId::new(1)).expect("run");
 
         assert_eq!(
-            scheduler
-                .status(id)
-                .expect("status")
-                .state,
+            scheduler.status(id).expect("status").state,
             JobState::Failed
         );
 
@@ -2313,36 +1868,18 @@ mod tests {
 
     #[test]
     fn cancellation_is_cooperative() {
-        let scheduler =
-            Scheduler::new(
-                QecLimits::default(),
-            )
-            .expect("valid limits");
+        let scheduler = Scheduler::new(QecLimits::default()).expect("valid limits");
 
-        scheduler
-            .register_worker(
-                WorkerId::new(1),
-            )
-            .expect("worker");
+        scheduler.register_worker(WorkerId::new(1)).expect("worker");
 
         let id = scheduler
-            .submit(
-                spec(Priority::Normal),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::Normal), Arc::new(SuccessfulExecutor))
             .expect("submit");
 
-        scheduler
-            .cancel_requested(id)
-            .expect("cancel");
+        scheduler.cancel_requested(id).expect("cancel");
 
         assert_eq!(
-            scheduler
-                .status(id)
-                .expect("status")
-                .state,
+            scheduler.status(id).expect("status").state,
             JobState::Cancelled
         );
 
@@ -2354,41 +1891,21 @@ mod tests {
 
     #[test]
     fn deterministic_fifo_for_equal_priority() {
-        let scheduler =
-            Scheduler::new(
-                QecLimits::default(),
-            )
-            .expect("valid limits");
+        let scheduler = Scheduler::new(QecLimits::default()).expect("valid limits");
 
-        scheduler
-            .register_worker(
-                WorkerId::new(1),
-            )
-            .expect("worker");
+        scheduler.register_worker(WorkerId::new(1)).expect("worker");
 
         let first = scheduler
-            .submit(
-                spec(Priority::Normal),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::Normal), Arc::new(SuccessfulExecutor))
             .expect("first");
 
         let second = scheduler
-            .submit(
-                spec(Priority::Normal),
-                Arc::new(
-                    SuccessfulExecutor,
-                ),
-            )
+            .submit(spec(Priority::Normal), Arc::new(SuccessfulExecutor))
             .expect("second");
 
         assert_eq!(
             scheduler
-                .run_next(
-                    WorkerId::new(1)
-                )
+                .run_next(WorkerId::new(1))
                 .expect("run")
                 .expect("job"),
             first
@@ -2396,9 +1913,7 @@ mod tests {
 
         assert_eq!(
             scheduler
-                .run_next(
-                    WorkerId::new(1)
-                )
+                .run_next(WorkerId::new(1))
                 .expect("run")
                 .expect("job"),
             second

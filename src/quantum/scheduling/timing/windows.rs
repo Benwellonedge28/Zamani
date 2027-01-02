@@ -256,10 +256,7 @@
 
 use std::fmt;
 
-use crate::quantum::ir::timing::{
-    Duration,
-    TimePoint,
-};
+use crate::quantum::ir::timing::{Duration, TimePoint};
 
 // =============================================================================
 // Errors
@@ -318,15 +315,11 @@ impl fmt::Display for WindowError {
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "scheduling-window temporal arithmetic overflow",
-                )
+                formatter.write_str("scheduling-window temporal arithmetic overflow")
             }
 
             Self::InvalidPlacement => {
-                formatter.write_str(
-                    "candidate scheduling placement cannot be represented",
-                )
+                formatter.write_str("candidate scheduling placement cannot be represented")
             }
 
             Self::FinishConstraintViolation { start, finish } => {
@@ -405,6 +398,7 @@ impl TimeWindow {
     }
 
     /// Creates a window with no lower bound and a finite upper bound.
+    #[must_use]
     pub const fn at_most(latest: TimePoint) -> Self {
         Self {
             earliest: None,
@@ -413,6 +407,7 @@ impl TimeWindow {
     }
 
     /// Creates a window with a finite lower bound and no upper bound.
+    #[must_use]
     pub const fn at_least(earliest: TimePoint) -> Self {
         Self {
             earliest: Some(earliest),
@@ -421,6 +416,7 @@ impl TimeWindow {
     }
 
     /// Creates a window containing exactly one time point.
+    #[must_use]
     pub const fn exact(point: TimePoint) -> Self {
         Self {
             earliest: Some(point),
@@ -431,10 +427,11 @@ impl TimeWindow {
     /// Creates a bounded inclusive time window.
     ///
     /// Returns an error when `earliest > latest`.
-    pub fn new(
-        earliest: Option<TimePoint>,
-        latest: Option<TimePoint>,
-    ) -> WindowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: the lower bound is later than the upper bound.
+    pub fn new(earliest: Option<TimePoint>, latest: Option<TimePoint>) -> WindowResult<Self> {
         if let (Some(earliest), Some(latest)) = (earliest, latest) {
             if earliest > latest {
                 return Err(WindowError::InvalidBounds {
@@ -444,17 +441,15 @@ impl TimeWindow {
             }
         }
 
-        Ok(Self {
-            earliest,
-            latest,
-        })
+        Ok(Self { earliest, latest })
     }
 
     /// Creates a bounded window from two concrete points.
-    pub fn between(
-        earliest: TimePoint,
-        latest: TimePoint,
-    ) -> WindowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] when the input violates this function's preconditions.
+    pub fn between(earliest: TimePoint, latest: TimePoint) -> WindowResult<Self> {
         Self::new(Some(earliest), Some(latest))
     }
 
@@ -474,11 +469,44 @@ impl TimeWindow {
         self.latest
     }
 
+    /// Returns the window of times at or after `earliest`; the same as
+    /// [`TimeWindow::at_least`].
+    #[must_use]
+    pub const fn at_or_after(earliest: TimePoint) -> Self {
+        Self::at_least(earliest)
+    }
+
+    /// Returns the window of times at or before `latest`; the same as
+    /// [`TimeWindow::at_most`].
+    #[must_use]
+    pub const fn at_or_before(latest: TimePoint) -> Self {
+        Self::at_most(latest)
+    }
+
+    /// Returns the times both windows accept, or `None` when they share no
+    /// time.
+    #[must_use]
+    pub fn intersect(&self, other: &Self) -> Option<Self> {
+        let earliest = max_earliest(self.earliest, other.earliest);
+        let latest = min_latest(self.latest, other.latest);
+
+        let window = Self { earliest, latest };
+        if window.is_empty() {
+            None
+        } else {
+            Some(window)
+        }
+    }
+
+    /// Returns whether no time satisfies the window.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        matches!((self.earliest, self.latest), (Some(earliest), Some(latest)) if earliest > latest)
+    }
+
     /// Returns both bounds.
     #[must_use]
-    pub const fn bounds(
-        self,
-    ) -> (Option<TimePoint>, Option<TimePoint>) {
+    pub const fn bounds(self) -> (Option<TimePoint>, Option<TimePoint>) {
         (self.earliest, self.latest)
     }
 
@@ -502,7 +530,7 @@ impl TimeWindow {
 
     /// Returns whether the window represents exactly one point.
     #[must_use]
-    pub const fn is_exact(self) -> bool {
+    pub fn is_exact(self) -> bool {
         match (self.earliest, self.latest) {
             (Some(earliest), Some(latest)) => earliest == latest,
             _ => false,
@@ -512,7 +540,7 @@ impl TimeWindow {
     /// Returns whether the window contains a finite range with distinct
     /// endpoints.
     #[must_use]
-    pub const fn is_bounded_range(self) -> bool {
+    pub fn is_bounded_range(self) -> bool {
         match (self.earliest, self.latest) {
             (Some(earliest), Some(latest)) => earliest < latest,
             _ => false,
@@ -594,6 +622,7 @@ impl TimeWindow {
     /// Returns the intersection of two windows.
     ///
     /// Returns `None` when no admissible point exists.
+    #[must_use]
     pub fn intersection(self, other: Self) -> Option<Self> {
         let earliest = match (self.earliest, other.earliest) {
             (Some(a), Some(b)) => Some(a.max(b)),
@@ -609,10 +638,7 @@ impl TimeWindow {
 
         match (earliest, latest) {
             (Some(earliest), Some(latest)) if earliest > latest => None,
-            _ => Some(Self {
-                earliest,
-                latest,
-            }),
+            _ => Some(Self { earliest, latest }),
         }
     }
 
@@ -623,10 +649,11 @@ impl TimeWindow {
     /// Shifts the complete window forward by a non-negative duration.
     ///
     /// Unbounded sides remain unbounded.
-    pub fn checked_shift_forward(
-        self,
-        duration: Duration,
-    ) -> WindowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain; or when `checked_add_duration` fails.
+    pub fn checked_shift_forward(self, duration: Duration) -> WindowResult<Self> {
         let earliest = match self.earliest {
             Some(point) => Some(
                 point
@@ -645,20 +672,18 @@ impl TimeWindow {
             None => None,
         };
 
-        Ok(Self {
-            earliest,
-            latest,
-        })
+        Ok(Self { earliest, latest })
     }
 
     /// Shifts the complete window backward by a non-negative duration.
     ///
     /// The operation fails when a finite boundary would move before the
     /// canonical time origin.
-    pub fn checked_shift_backward(
-        self,
-        duration: Duration,
-    ) -> WindowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain; or when `checked_sub_duration` fails.
+    pub fn checked_shift_backward(self, duration: Duration) -> WindowResult<Self> {
         let earliest = match self.earliest {
             Some(point) => Some(
                 point
@@ -677,10 +702,7 @@ impl TimeWindow {
             None => None,
         };
 
-        Ok(Self {
-            earliest,
-            latest,
-        })
+        Ok(Self { earliest, latest })
     }
 
     // =========================================================================
@@ -723,6 +745,7 @@ impl TimeWindow {
     ///
     /// This operation cannot create an invalid window; an impossible
     /// intersection is represented by `None`.
+    #[must_use]
     pub fn with_earliest(self, earliest: TimePoint) -> Option<Self> {
         self.intersection(Self::at_least(earliest))
     }
@@ -730,6 +753,7 @@ impl TimeWindow {
     /// Returns a window narrowed by a latest-point requirement.
     ///
     /// An impossible intersection returns `None`.
+    #[must_use]
     pub fn with_latest(self, latest: TimePoint) -> Option<Self> {
         self.intersection(Self::at_most(latest))
     }
@@ -737,6 +761,7 @@ impl TimeWindow {
     /// Returns a window narrowed to a single exact point.
     ///
     /// Returns `None` if the point is outside this window.
+    #[must_use]
     pub fn with_exact(self, point: TimePoint) -> Option<Self> {
         if self.contains(point) {
             Some(Self::exact(point))
@@ -790,10 +815,7 @@ impl ExecutionWindow {
 
     /// Creates an execution window from independent start and finish windows.
     #[must_use]
-    pub const fn new(
-        start: TimeWindow,
-        finish: TimeWindow,
-    ) -> Self {
+    pub const fn new(start: TimeWindow, finish: TimeWindow) -> Self {
         Self { start, finish }
     }
 
@@ -808,9 +830,7 @@ impl ExecutionWindow {
 
     /// Creates an execution window constraining only the start point.
     #[must_use]
-    pub const fn from_start_window(
-        start: TimeWindow,
-    ) -> Self {
+    pub const fn from_start_window(start: TimeWindow) -> Self {
         Self {
             start,
             finish: TimeWindow::unbounded(),
@@ -819,9 +839,7 @@ impl ExecutionWindow {
 
     /// Creates an execution window constraining only the finish point.
     #[must_use]
-    pub const fn from_finish_window(
-        finish: TimeWindow,
-    ) -> Self {
+    pub const fn from_finish_window(finish: TimeWindow) -> Self {
         Self {
             start: TimeWindow::unbounded(),
             finish,
@@ -836,21 +854,19 @@ impl ExecutionWindow {
     /// - latest finish.
     ///
     /// Any argument may be `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] when the input is invalid.
     pub fn from_bounds(
         earliest_start: Option<TimePoint>,
         latest_start: Option<TimePoint>,
         earliest_finish: Option<TimePoint>,
         latest_finish: Option<TimePoint>,
     ) -> WindowResult<Self> {
-        let start = TimeWindow::new(
-            earliest_start,
-            latest_start,
-        )?;
+        let start = TimeWindow::new(earliest_start, latest_start)?;
 
-        let finish = TimeWindow::new(
-            earliest_finish,
-            latest_finish,
-        )?;
+        let finish = TimeWindow::new(earliest_finish, latest_finish)?;
 
         Ok(Self { start, finish })
     }
@@ -860,6 +876,10 @@ impl ExecutionWindow {
     /// `release` is the earliest permitted start.
     ///
     /// `deadline` is the latest permitted finish.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: the lower bound is later than the upper bound.
     pub fn release_deadline(
         release: Option<TimePoint>,
         deadline: Option<TimePoint>,
@@ -941,11 +961,11 @@ impl ExecutionWindow {
     ///
     /// Resource occupancy remains half-open; the finish point itself is not
     /// occupied by the operation.
-    pub fn allows_placement(
-        self,
-        start: TimePoint,
-        duration: Duration,
-    ) -> WindowResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain; or when `checked_add_duration` fails.
+    pub fn allows_placement(self, start: TimePoint, duration: Duration) -> WindowResult<bool> {
         let finish = start
             .checked_add_duration(duration)
             .map_err(|_| WindowError::ArithmeticOverflow)?;
@@ -956,11 +976,11 @@ impl ExecutionWindow {
     /// Requires a candidate placement to satisfy this window.
     ///
     /// Returns `Ok(())` on success and a structured error otherwise.
-    pub fn validate_placement(
-        self,
-        start: TimePoint,
-        duration: Duration,
-    ) -> WindowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain; the requested duration cannot be represented from the supplied start point; A finish window cannot be satisfied by the supplied start and duration; or when `checked_add_duration` fails.
+    pub fn validate_placement(self, start: TimePoint, duration: Duration) -> WindowResult<()> {
         let finish = start
             .checked_add_duration(duration)
             .map_err(|_| WindowError::ArithmeticOverflow)?;
@@ -970,10 +990,7 @@ impl ExecutionWindow {
         }
 
         if !self.finish.contains(finish) {
-            return Err(WindowError::FinishConstraintViolation {
-                start,
-                finish,
-            });
+            return Err(WindowError::FinishConstraintViolation { start, finish });
         }
 
         Ok(())
@@ -1012,10 +1029,11 @@ impl ExecutionWindow {
     /// ```
     ///
     /// The result is intersected with the original start window.
-    pub fn start_window_for_duration(
-        self,
-        duration: Duration,
-    ) -> WindowResult<Option<TimeWindow>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain; or when `checked_sub_duration` fails.
+    pub fn start_window_for_duration(self, duration: Duration) -> WindowResult<Option<TimeWindow>> {
         let finish_derived = {
             let earliest = match self.finish.earliest() {
                 Some(point) => Some(
@@ -1043,6 +1061,10 @@ impl ExecutionWindow {
 
     /// Returns the earliest possible start for the supplied duration, if one
     /// exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] when `start_window_for_duration` fails.
     pub fn earliest_start_for_duration(
         self,
         duration: Duration,
@@ -1054,10 +1076,11 @@ impl ExecutionWindow {
 
     /// Returns the latest possible start for the supplied duration, if one
     /// exists.
-    pub fn latest_start_for_duration(
-        self,
-        duration: Duration,
-    ) -> WindowResult<Option<TimePoint>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] when `start_window_for_duration` fails.
+    pub fn latest_start_for_duration(self, duration: Duration) -> WindowResult<Option<TimePoint>> {
         Ok(self
             .start_window_for_duration(duration)?
             .and_then(TimeWindow::latest))
@@ -1065,10 +1088,11 @@ impl ExecutionWindow {
 
     /// Returns whether the supplied duration can fit into the complete
     /// execution window at some start point.
-    pub fn can_fit_duration(
-        self,
-        duration: Duration,
-    ) -> WindowResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WindowError`] when `start_window_for_duration` fails.
+    pub fn can_fit_duration(self, duration: Duration) -> WindowResult<bool> {
         Ok(self.start_window_for_duration(duration)?.is_some())
     }
 
@@ -1082,10 +1106,8 @@ impl ExecutionWindow {
     /// independently.
     ///
     /// Returns `None` if either intersection is impossible.
-    pub fn intersection(
-        self,
-        other: Self,
-    ) -> Option<Self> {
+    #[must_use]
+    pub fn intersection(self, other: Self) -> Option<Self> {
         Some(Self {
             start: self.start.intersection(other.start)?,
             finish: self.finish.intersection(other.finish)?,
@@ -1099,8 +1121,7 @@ impl ExecutionWindow {
     /// two windows. Use `can_fit_duration` for that stronger condition.
     #[must_use]
     pub fn intersects(self, other: Self) -> bool {
-        self.start.intersects(other.start)
-            && self.finish.intersects(other.finish)
+        self.start.intersects(other.start) && self.finish.intersects(other.finish)
     }
 }
 
@@ -1112,18 +1133,14 @@ impl ExecutionWindow {
 // without exposing redundant public constructors.
 
 impl TimeWindow {
-    const fn at_least_or_unbounded(
-        point: Option<TimePoint>,
-    ) -> Self {
+    const fn at_least_or_unbounded(point: Option<TimePoint>) -> Self {
         Self {
             earliest: point,
             latest: None,
         }
     }
 
-    const fn at_most_or_unbounded(
-        point: Option<TimePoint>,
-    ) -> Self {
+    const fn at_most_or_unbounded(point: Option<TimePoint>) -> Self {
         Self {
             earliest: None,
             latest: point,
@@ -1144,6 +1161,10 @@ impl TimeWindow {
 /// ```
 ///
 /// but uses checked canonical timing arithmetic.
+///
+/// # Errors
+///
+/// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain.
 pub fn latest_start_from_deadline(
     deadline: TimePoint,
     duration: Duration,
@@ -1160,10 +1181,11 @@ pub fn latest_start_from_deadline(
 /// ```text
 /// earliest_finish = release + duration
 /// ```
-pub fn earliest_finish_from_start(
-    start: TimePoint,
-    duration: Duration,
-) -> WindowResult<TimePoint> {
+///
+/// # Errors
+///
+/// Returns a [`WindowError`] in these cases: checked temporal arithmetic overflowed the canonical `u128` domain.
+pub fn earliest_finish_from_start(start: TimePoint, duration: Duration) -> WindowResult<TimePoint> {
     start
         .checked_add_duration(duration)
         .map_err(|_| WindowError::ArithmeticOverflow)
@@ -1173,10 +1195,7 @@ pub fn earliest_finish_from_start(
 ///
 /// This helper is useful to higher-level constraint composition code.
 #[must_use]
-pub fn max_earliest(
-    first: Option<TimePoint>,
-    second: Option<TimePoint>,
-) -> Option<TimePoint> {
+pub fn max_earliest(first: Option<TimePoint>, second: Option<TimePoint>) -> Option<TimePoint> {
     match (first, second) {
         (Some(a), Some(b)) => Some(a.max(b)),
         (Some(a), None) | (None, Some(a)) => Some(a),
@@ -1188,10 +1207,7 @@ pub fn max_earliest(
 ///
 /// This helper is useful to higher-level constraint composition code.
 #[must_use]
-pub fn min_latest(
-    first: Option<TimePoint>,
-    second: Option<TimePoint>,
-) -> Option<TimePoint> {
+pub fn min_latest(first: Option<TimePoint>, second: Option<TimePoint>) -> Option<TimePoint> {
     match (first, second) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (Some(a), None) | (None, Some(a)) => Some(a),
@@ -1209,15 +1225,11 @@ mod tests {
     use crate::quantum::ir::timing::TimePoint;
 
     fn ns(value: u128) -> TimePoint {
-        TimePoint::from_attoseconds(
-            value * 1_000_000_000,
-        )
+        TimePoint::from_attoseconds(value * 1_000_000_000)
     }
 
     fn duration_ns(value: u128) -> Duration {
-        Duration::from_attoseconds(
-            value * 1_000_000_000,
-        )
+        Duration::from_attoseconds(value * 1_000_000_000)
     }
 
     #[test]
@@ -1239,8 +1251,7 @@ mod tests {
 
     #[test]
     fn bounded_window_is_inclusive() {
-        let window = TimeWindow::between(ns(10), ns(20))
-            .expect("valid window");
+        let window = TimeWindow::between(ns(10), ns(20)).expect("valid window");
 
         assert!(window.contains(ns(10)));
         assert!(window.contains(ns(15)));
@@ -1253,23 +1264,16 @@ mod tests {
     fn invalid_bounds_are_rejected() {
         let result = TimeWindow::between(ns(20), ns(10));
 
-        assert!(matches!(
-            result,
-            Err(WindowError::InvalidBounds { .. })
-        ));
+        assert!(matches!(result, Err(WindowError::InvalidBounds { .. })));
     }
 
     #[test]
     fn intersection_uses_max_lower_and_min_upper_bounds() {
-        let first = TimeWindow::between(ns(10), ns(30))
-            .expect("valid window");
+        let first = TimeWindow::between(ns(10), ns(30)).expect("valid window");
 
-        let second = TimeWindow::between(ns(20), ns(40))
-            .expect("valid window");
+        let second = TimeWindow::between(ns(20), ns(40)).expect("valid window");
 
-        let intersection = first
-            .intersection(second)
-            .expect("windows intersect");
+        let intersection = first.intersection(second).expect("windows intersect");
 
         assert_eq!(intersection.earliest(), Some(ns(20)));
         assert_eq!(intersection.latest(), Some(ns(30)));
@@ -1277,11 +1281,9 @@ mod tests {
 
     #[test]
     fn adjacent_point_windows_intersect_at_boundary() {
-        let first = TimeWindow::between(ns(10), ns(20))
-            .expect("valid window");
+        let first = TimeWindow::between(ns(10), ns(20)).expect("valid window");
 
-        let second = TimeWindow::between(ns(20), ns(30))
-            .expect("valid window");
+        let second = TimeWindow::between(ns(20), ns(30)).expect("valid window");
 
         assert!(first.intersects(second));
 
@@ -1294,8 +1296,7 @@ mod tests {
 
     #[test]
     fn shifted_window_preserves_width() {
-        let window = TimeWindow::between(ns(10), ns(20))
-            .expect("valid window");
+        let window = TimeWindow::between(ns(10), ns(20)).expect("valid window");
 
         let shifted = window
             .checked_shift_forward(duration_ns(5))
@@ -1307,10 +1308,7 @@ mod tests {
 
     #[test]
     fn start_only_execution_window_checks_start() {
-        let execution =
-            ExecutionWindow::from_start_window(
-                TimeWindow::at_least(ns(10)),
-            );
+        let execution = ExecutionWindow::from_start_window(TimeWindow::at_least(ns(10)));
 
         assert!(execution.allows_start(ns(10)));
         assert!(execution.allows_start(ns(100)));
@@ -1319,10 +1317,7 @@ mod tests {
 
     #[test]
     fn finish_only_execution_window_checks_finish() {
-        let execution =
-            ExecutionWindow::from_finish_window(
-                TimeWindow::at_most(ns(100)),
-            );
+        let execution = ExecutionWindow::from_finish_window(TimeWindow::at_most(ns(100)));
 
         assert!(execution.allows_finish(ns(99)));
         assert!(execution.allows_finish(ns(100)));
@@ -1331,13 +1326,9 @@ mod tests {
 
     #[test]
     fn placement_checks_start_and_finish() {
-        let execution = ExecutionWindow::from_bounds(
-            Some(ns(10)),
-            Some(ns(20)),
-            Some(ns(20)),
-            Some(ns(40)),
-        )
-        .expect("valid bounds");
+        let execution =
+            ExecutionWindow::from_bounds(Some(ns(10)), Some(ns(20)), Some(ns(20)), Some(ns(40)))
+                .expect("valid bounds");
 
         assert!(execution
             .allows_placement(ns(10), duration_ns(10))
@@ -1354,11 +1345,7 @@ mod tests {
 
     #[test]
     fn deadline_is_converted_to_latest_start() {
-        let execution =
-            ExecutionWindow::release_deadline(
-                Some(ns(10)),
-                Some(ns(100)),
-            )
+        let execution = ExecutionWindow::release_deadline(Some(ns(10)), Some(ns(100)))
             .expect("valid release/deadline");
 
         let duration = duration_ns(30);
@@ -1372,57 +1359,40 @@ mod tests {
 
     #[test]
     fn release_and_deadline_can_make_duration_impossible() {
-        let execution =
-            ExecutionWindow::release_deadline(
-                Some(ns(100)),
-                Some(ns(110)),
-            )
+        let execution = ExecutionWindow::release_deadline(Some(ns(100)), Some(ns(110)))
             .expect("valid release/deadline");
 
         let duration = duration_ns(20);
 
-        assert!(
-            !execution
-                .can_fit_duration(duration)
-                .expect("calculation succeeds")
-        );
+        assert!(!execution
+            .can_fit_duration(duration)
+            .expect("calculation succeeds"));
     }
 
     #[test]
     fn earliest_finish_is_start_plus_duration() {
-        let finish = earliest_finish_from_start(
-            ns(10),
-            duration_ns(25),
-        )
-        .expect("addition succeeds");
+        let finish =
+            earliest_finish_from_start(ns(10), duration_ns(25)).expect("addition succeeds");
 
         assert_eq!(finish, ns(35));
     }
 
     #[test]
     fn latest_start_is_deadline_minus_duration() {
-        let start = latest_start_from_deadline(
-            ns(100),
-            duration_ns(25),
-        )
-        .expect("subtraction succeeds");
+        let start =
+            latest_start_from_deadline(ns(100), duration_ns(25)).expect("subtraction succeeds");
 
         assert_eq!(start, ns(75));
     }
 
     #[test]
     fn zero_duration_can_fit_at_boundary() {
-        let execution = ExecutionWindow::release_deadline(
-            Some(ns(10)),
-            Some(ns(10)),
-        )
-        .expect("valid window");
+        let execution =
+            ExecutionWindow::release_deadline(Some(ns(10)), Some(ns(10))).expect("valid window");
 
-        assert!(
-            execution
-                .can_fit_duration(Duration::ZERO)
-                .expect("calculation succeeds")
-        );
+        assert!(execution
+            .can_fit_duration(Duration::ZERO)
+            .expect("calculation succeeds"));
     }
 
     #[test]
@@ -1432,10 +1402,7 @@ mod tests {
 
         let result = earliest_finish_from_start(start, duration);
 
-        assert_eq!(
-            result,
-            Err(WindowError::ArithmeticOverflow)
-        );
+        assert_eq!(result, Err(WindowError::ArithmeticOverflow));
     }
 
     #[test]
@@ -1443,21 +1410,16 @@ mod tests {
         let deadline = ns(10);
         let duration = duration_ns(20);
 
-        let result =
-            latest_start_from_deadline(deadline, duration);
+        let result = latest_start_from_deadline(deadline, duration);
 
-        assert_eq!(
-            result,
-            Err(WindowError::ArithmeticOverflow)
-        );
+        assert_eq!(result, Err(WindowError::ArithmeticOverflow));
     }
 
     #[test]
     fn containment_is_correct_for_unbounded_windows() {
         let unbounded = TimeWindow::unbounded();
 
-        let bounded = TimeWindow::between(ns(10), ns(20))
-            .expect("valid window");
+        let bounded = TimeWindow::between(ns(10), ns(20)).expect("valid window");
 
         assert!(unbounded.contains_window(bounded));
         assert!(!bounded.contains_window(unbounded));
@@ -1465,40 +1427,21 @@ mod tests {
 
     #[test]
     fn exact_window_can_be_narrowed() {
-        let window = TimeWindow::between(ns(10), ns(20))
-            .expect("valid window");
+        let window = TimeWindow::between(ns(10), ns(20)).expect("valid window");
 
-        assert_eq!(
-            window.with_exact(ns(15)),
-            Some(TimeWindow::exact(ns(15)))
-        );
+        assert_eq!(window.with_exact(ns(15)), Some(TimeWindow::exact(ns(15))));
 
-        assert_eq!(
-            window.with_exact(ns(25)),
-            None
-        );
+        assert_eq!(window.with_exact(ns(25)), None);
     }
 
     #[test]
     fn helper_bound_intersections_are_deterministic() {
-        assert_eq!(
-            max_earliest(Some(ns(10)), Some(ns(20))),
-            Some(ns(20))
-        );
+        assert_eq!(max_earliest(Some(ns(10)), Some(ns(20))), Some(ns(20)));
 
-        assert_eq!(
-            min_latest(Some(ns(10)), Some(ns(20))),
-            Some(ns(10))
-        );
+        assert_eq!(min_latest(Some(ns(10)), Some(ns(20))), Some(ns(10)));
 
-        assert_eq!(
-            max_earliest(Some(ns(10)), None),
-            Some(ns(10))
-        );
+        assert_eq!(max_earliest(Some(ns(10)), None), Some(ns(10)));
 
-        assert_eq!(
-            min_latest(None, Some(ns(20))),
-            Some(ns(20))
-        );
+        assert_eq!(min_latest(None, Some(ns(20))), Some(ns(20)));
     }
 }

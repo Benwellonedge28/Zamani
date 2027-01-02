@@ -417,6 +417,15 @@
  * ============================================================================
  */
 
+parser grammar Deduction;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Types,
+       Expressions;
+
 deductionConstruct
     : deductionDeclaration
     | deductionInvocation
@@ -485,9 +494,9 @@ deductionDeclaration
 
 
 deductionDeclarationParameters
-    : LEFT_PAREN
+    : LPAREN
       deductionParameterList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -531,9 +540,9 @@ deductionDeclarationType
 
 deductionInvocation
     : deductionIntroducer
-      LEFT_PAREN
+      LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
       SEMICOLON?
     ;
 
@@ -618,9 +627,9 @@ deductionStructuredStatement
 
 deductionExpression
     : deductionIntroducer
-      LEFT_PAREN
+      LPAREN
       deductionExpressionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -940,9 +949,9 @@ deductionExplanationClause
 
 deductionExplanationPayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -962,9 +971,9 @@ deductionProvenanceClause
 
 deductionProvenancePayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -1003,9 +1012,9 @@ deductionMetadataName
 
 
 deductionMetadataPayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | COLON
       typeExpression
     | ASSIGN
@@ -1048,9 +1057,9 @@ deductionDirectiveName
 
 
 deductionDirectivePayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | COLON
       typeExpression
     | ASSIGN
@@ -1090,9 +1099,9 @@ deductionModifierName
 
 
 deductionModifierPayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | ASSIGN
       expression
     | COLON
@@ -1241,9 +1250,9 @@ deductionContextName
 
 deductionContextPayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -1304,9 +1313,9 @@ deductionDerivation
  */
 
 deductionArgumentGroup
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -2518,14 +2527,7 @@ deductionSourceTarget
  * ============================================================================
  */
  
-parser grammar Deduction;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Types,
-       Expressions;
 
 
 /* ============================================================================
@@ -2563,9 +2565,9 @@ deductionDeclaration
 
 
 deductionDeclarationParameters
-    : LEFT_PAREN
+    : LPAREN
       deductionParameterList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -2601,9 +2603,9 @@ deductionBody
 
 deductionInvocation
     : deductionIntroducer
-      LEFT_PAREN
+      LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
       SEMICOLON?
     ;
 
@@ -2633,9 +2635,9 @@ deductionNamedArgument
 
 deductionExpression
     : deductionIntroducer
-      LEFT_PAREN
+      LPAREN
       deductionExpressionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -2874,9 +2876,9 @@ deductionExplanationClause
 
 deductionExplanationPayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -2893,9 +2895,9 @@ deductionProvenanceClause
 
 deductionProvenancePayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -2917,9 +2919,9 @@ deductionMetadataName
 
 
 deductionMetadataPayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | COLON
       typeExpression
     | ASSIGN
@@ -2945,9 +2947,9 @@ deductionDirectiveName
 
 
 deductionDirectivePayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | COLON
       typeExpression
     | ASSIGN
@@ -2979,9 +2981,9 @@ deductionModifierName
 
 
 deductionModifierPayload
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     | ASSIGN
       expression
     | COLON
@@ -3088,9 +3090,9 @@ deductionContextName
 
 deductionContextPayload
     : expression
-    | LEFT_PAREN
+    | LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -3115,9 +3117,9 @@ deductionDerivation
 
 
 deductionArgumentGroup
-    : LEFT_PAREN
+    : LPAREN
       deductionArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 

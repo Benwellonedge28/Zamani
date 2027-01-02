@@ -10,7 +10,7 @@
 //! - quantum hardware;
 //! - quantum gates;
 //! - QIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - MLIR;
 //! - LLVM;
 //! - CPUs, GPUs, TPUs, FPGAs or QPUs;
@@ -166,10 +166,32 @@ pub const EXTERNAL_METADATA_NAMESPACE: &str = "tool";
 /// extensions to introduce metadata without modifying the AST core.
 ///
 /// The key is immutable after construction.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
+///
+/// A key serializes as its canonical `namespace:name` string, so it can be a
+/// map key in formats such as JSON. Neither component may contain `:`, so
+/// the string splits back unambiguously, and deserialization goes through
+/// [`MetadataKey::new`].
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct MetadataKey {
     namespace: String,
     name: String,
+}
+
+impl Serialize for MetadataKey {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.canonical_name())
+    }
+}
+
+impl<'de> Deserialize<'de> for MetadataKey {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        let (namespace, name) = text.split_once(':').ok_or_else(|| {
+            serde::de::Error::custom(format!("metadata key `{text}` has no `:` separator"))
+        })?;
+
+        Self::new(namespace, name).map_err(serde::de::Error::custom)
+    }
 }
 
 impl MetadataKey {
@@ -184,6 +206,10 @@ impl MetadataKey {
     /// No case folding or Unicode normalization is performed. The caller's
     /// exact spelling is preserved so metadata identity remains deterministic
     /// and lossless.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataKeyError`] when a component is empty or contains whitespace, a control character, `/`, `\\` or `:`.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -199,12 +225,14 @@ impl MetadataKey {
 
     /// Returns the metadata namespace.
     #[inline]
+    #[must_use]
     pub fn namespace(&self) -> &str {
         &self.namespace
     }
 
     /// Returns the metadata name.
     #[inline]
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -219,6 +247,7 @@ impl MetadataKey {
     ///
     /// This allocates a `String`. Call `namespace()` and `name()` when allocation
     /// is unnecessary.
+    #[must_use]
     pub fn canonical_name(&self) -> String {
         let mut result = String::with_capacity(
             self.namespace
@@ -265,17 +294,14 @@ pub enum MetadataKeyError {
 impl fmt::Display for MetadataKeyError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyNamespace => {
-                formatter.write_str("metadata namespace must not be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("metadata namespace must not be empty"),
             Self::EmptyName => formatter.write_str("metadata name must not be empty"),
             Self::InvalidCharacter {
                 component,
                 character,
             } => write!(
                 formatter,
-                "metadata {} contains forbidden character {:?}",
-                component, character
+                "metadata {component} contains forbidden character {character:?}"
             ),
         }
     }
@@ -283,10 +309,7 @@ impl fmt::Display for MetadataKeyError {
 
 impl std::error::Error for MetadataKeyError {}
 
-fn validate_component(
-    component: &'static str,
-    value: &str,
-) -> Result<(), MetadataKeyError> {
+fn validate_component(component: &'static str, value: &str) -> Result<(), MetadataKeyError> {
     if value.is_empty() {
         return Err(match component {
             "namespace" => MetadataKeyError::EmptyNamespace,
@@ -321,7 +344,7 @@ fn validate_component(
 ///
 /// Tools requiring exact floating-point information should store its canonical
 /// textual representation as `Text`.
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub enum MetadataValue {
     /// Explicit absence of a value.
     Null,
@@ -356,24 +379,28 @@ impl MetadataValue {
 
     /// Creates a metadata list.
     #[inline]
-    pub fn list(values: Vec<Self>) -> Self {
+    #[must_use]
+    pub const fn list(values: Vec<Self>) -> Self {
         Self::List(values)
     }
 
     /// Creates a metadata object.
     #[inline]
-    pub fn map(values: BTreeMap<String, Self>) -> Self {
+    #[must_use]
+    pub const fn map(values: BTreeMap<String, Self>) -> Self {
         Self::Map(values)
     }
 
     /// Returns true when this value is `Null`.
     #[inline]
-    pub fn is_null(&self) -> bool {
+    #[must_use]
+    pub const fn is_null(&self) -> bool {
         matches!(self, Self::Null)
     }
 
     /// Returns the contained string, if this is textual metadata.
     #[inline]
+    #[must_use]
     pub fn as_text(&self) -> Option<&str> {
         match self {
             Self::Text(value) => Some(value),
@@ -383,7 +410,8 @@ impl MetadataValue {
 
     /// Returns the contained integer, if this is integer metadata.
     #[inline]
-    pub fn as_integer(&self) -> Option<i64> {
+    #[must_use]
+    pub const fn as_integer(&self) -> Option<i64> {
         match self {
             Self::Integer(value) => Some(*value),
             _ => None,
@@ -392,7 +420,8 @@ impl MetadataValue {
 
     /// Returns the contained boolean, if this is boolean metadata.
     #[inline]
-    pub fn as_boolean(&self) -> Option<bool> {
+    #[must_use]
+    pub const fn as_boolean(&self) -> Option<bool> {
         match self {
             Self::Boolean(value) => Some(*value),
             _ => None,
@@ -401,6 +430,7 @@ impl MetadataValue {
 
     /// Returns the contained list, if this is list metadata.
     #[inline]
+    #[must_use]
     pub fn as_list(&self) -> Option<&[Self]> {
         match self {
             Self::List(values) => Some(values),
@@ -410,7 +440,8 @@ impl MetadataValue {
 
     /// Returns the contained map, if this is object metadata.
     #[inline]
-    pub fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
+    #[must_use]
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(values) => Some(values),
             _ => None,
@@ -453,7 +484,11 @@ impl From<&str> for MetadataValue {
 ///
 /// Additional information that cannot be represented by these flags belongs in
 /// namespaced `MetadataKey`/`MetadataValue` entries.
-#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag is independent and serialized by name"
+)]
 pub struct MetadataFlags {
     /// Node was generated rather than directly parsed from user source.
     generated: bool,
@@ -474,6 +509,7 @@ pub struct MetadataFlags {
 impl MetadataFlags {
     /// Creates empty flags.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             generated: false,
@@ -486,36 +522,42 @@ impl MetadataFlags {
 
     /// Returns whether the node is generated.
     #[inline]
+    #[must_use]
     pub const fn generated(self) -> bool {
         self.generated
     }
 
     /// Returns whether the node was transformed.
     #[inline]
+    #[must_use]
     pub const fn transformed(self) -> bool {
         self.transformed
     }
 
     /// Returns whether the node was imported.
     #[inline]
+    #[must_use]
     pub const fn imported(self) -> bool {
         self.imported
     }
 
     /// Returns whether the node was recovered from malformed source.
     #[inline]
+    #[must_use]
     pub const fn recovered(self) -> bool {
         self.recovered
     }
 
     /// Returns whether documentation is attached.
     #[inline]
+    #[must_use]
     pub const fn documented(self) -> bool {
         self.documented
     }
 
     /// Sets the generated flag.
     #[inline]
+    #[must_use]
     pub const fn with_generated(mut self, value: bool) -> Self {
         self.generated = value;
         self
@@ -523,6 +565,7 @@ impl MetadataFlags {
 
     /// Sets the transformed flag.
     #[inline]
+    #[must_use]
     pub const fn with_transformed(mut self, value: bool) -> Self {
         self.transformed = value;
         self
@@ -530,6 +573,7 @@ impl MetadataFlags {
 
     /// Sets the imported flag.
     #[inline]
+    #[must_use]
     pub const fn with_imported(mut self, value: bool) -> Self {
         self.imported = value;
         self
@@ -537,6 +581,7 @@ impl MetadataFlags {
 
     /// Sets the recovered flag.
     #[inline]
+    #[must_use]
     pub const fn with_recovered(mut self, value: bool) -> Self {
         self.recovered = value;
         self
@@ -544,6 +589,7 @@ impl MetadataFlags {
 
     /// Sets the documented flag.
     #[inline]
+    #[must_use]
     pub const fn with_documented(mut self, value: bool) -> Self {
         self.documented = value;
         self
@@ -554,7 +600,7 @@ impl MetadataFlags {
 ///
 /// Documentation remains source/tooling data. It is not interpreted as a
 /// semantic annotation by this module.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct Documentation {
     /// Optional short summary.
     summary: Option<String>,
@@ -566,6 +612,7 @@ pub struct Documentation {
 impl Documentation {
     /// Creates empty documentation.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             summary: None,
@@ -582,10 +629,7 @@ impl Documentation {
     }
 
     /// Creates documentation containing summary and body.
-    pub fn new_with_body(
-        summary: impl Into<String>,
-        body: impl Into<String>,
-    ) -> Self {
+    pub fn new_with_body(summary: impl Into<String>, body: impl Into<String>) -> Self {
         Self {
             summary: Some(summary.into()),
             body: Some(body.into()),
@@ -594,19 +638,22 @@ impl Documentation {
 
     /// Returns the summary, if present.
     #[inline]
+    #[must_use]
     pub fn summary_text(&self) -> Option<&str> {
         self.summary.as_deref()
     }
 
     /// Returns the body, if present.
     #[inline]
+    #[must_use]
     pub fn body(&self) -> Option<&str> {
         self.body.as_deref()
     }
 
     /// Returns true when no documentation is stored.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.summary.is_none() && self.body.is_none()
     }
 
@@ -622,13 +669,13 @@ impl Documentation {
 
     /// Removes the summary and returns it.
     #[inline]
-    pub fn take_summary(&mut self) -> Option<String> {
+    pub const fn take_summary(&mut self) -> Option<String> {
         self.summary.take()
     }
 
     /// Removes the body and returns it.
     #[inline]
-    pub fn take_body(&mut self) -> Option<String> {
+    pub const fn take_body(&mut self) -> Option<String> {
         self.body.take()
     }
 }
@@ -640,7 +687,7 @@ impl Documentation {
 ///
 /// This separation prevents metadata from becoming a second, competing node
 /// identity/source-location system.
-#[derive(Clone, Debug, Default, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct NodeMetadata {
     /// Metadata schema version.
     schema_version: u16,
@@ -658,10 +705,65 @@ pub struct NodeMetadata {
     entries: BTreeMap<MetadataKey, MetadataValue>,
 }
 
+/// The default is [`NodeMetadata::new`], so it carries the current schema
+/// version rather than zero.
+impl Default for NodeMetadata {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Errors reported by [`NodeMetadata::validate`].
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MetadataValidationError {
+    /// The metadata was written under a schema version this build does not
+    /// read.
+    UnsupportedSchemaVersion {
+        /// Version found in the metadata.
+        found: u16,
+        /// Version this build reads.
+        expected: u16,
+    },
+}
+
+impl fmt::Display for MetadataValidationError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::UnsupportedSchemaVersion { found, expected } => write!(
+                formatter,
+                "metadata schema version {found} is not supported (expected {expected})"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MetadataValidationError {}
+
 impl NodeMetadata {
+    /// Checks that the metadata uses the schema version this build reads.
+    ///
+    /// Keys need no check here: they are validated whenever one is built or
+    /// deserialized.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`MetadataValidationError::UnsupportedSchemaVersion`] when
+    /// the stored version differs from [`NODE_METADATA_SCHEMA_VERSION`].
+    pub const fn validate(&self) -> Result<(), MetadataValidationError> {
+        if self.schema_version != NODE_METADATA_SCHEMA_VERSION {
+            return Err(MetadataValidationError::UnsupportedSchemaVersion {
+                found: self.schema_version,
+                expected: NODE_METADATA_SCHEMA_VERSION,
+            });
+        }
+
+        Ok(())
+    }
+
     /// Creates empty metadata using the current metadata schema version.
     #[inline]
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             schema_version: NODE_METADATA_SCHEMA_VERSION,
             flags: MetadataFlags::new(),
@@ -672,37 +774,40 @@ impl NodeMetadata {
 
     /// Returns the metadata schema version.
     #[inline]
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         self.schema_version
     }
 
     /// Returns metadata flags.
     #[inline]
+    #[must_use]
     pub const fn flags(&self) -> MetadataFlags {
         self.flags
     }
 
     /// Returns mutable metadata flags.
     #[inline]
-    pub fn flags_mut(&mut self) -> &mut MetadataFlags {
+    pub const fn flags_mut(&mut self) -> &mut MetadataFlags {
         &mut self.flags
     }
 
     /// Replaces metadata flags.
     #[inline]
-    pub fn set_flags(&mut self, flags: MetadataFlags) {
+    pub const fn set_flags(&mut self, flags: MetadataFlags) {
         self.flags = flags;
     }
 
     /// Returns documentation.
     #[inline]
-    pub fn documentation(&self) -> Option<&Documentation> {
+    #[must_use]
+    pub const fn documentation(&self) -> Option<&Documentation> {
         self.documentation.as_ref()
     }
 
     /// Returns mutable documentation.
     #[inline]
-    pub fn documentation_mut(&mut self) -> Option<&mut Documentation> {
+    pub const fn documentation_mut(&mut self) -> Option<&mut Documentation> {
         self.documentation.as_mut()
     }
 
@@ -714,7 +819,7 @@ impl NodeMetadata {
     }
 
     /// Removes and returns documentation.
-    pub fn take_documentation(&mut self) -> Option<Documentation> {
+    pub const fn take_documentation(&mut self) -> Option<Documentation> {
         let documentation = self.documentation.take();
 
         if documentation.is_some() {
@@ -726,21 +831,21 @@ impl NodeMetadata {
 
     /// Returns the number of arbitrary metadata entries.
     #[inline]
+    #[must_use]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns true if no arbitrary metadata entries exist.
     #[inline]
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
     /// Returns an iterator over metadata entries in deterministic key order.
     #[inline]
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
         self.entries.iter()
     }
 
@@ -760,6 +865,10 @@ impl NodeMetadata {
     /// Inserts metadata using namespace and name components.
     ///
     /// This is the preferred convenience API for parser/tool integrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataKeyError`] when the namespace or name is not a valid key component.
     pub fn insert_named(
         &mut self,
         namespace: impl Into<String>,
@@ -772,11 +881,16 @@ impl NodeMetadata {
 
     /// Gets metadata by key.
     #[inline]
+    #[must_use]
     pub fn get(&self, key: &MetadataKey) -> Option<&MetadataValue> {
         self.entries.get(key)
     }
 
     /// Gets metadata using namespace and name components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataKeyError`] when the namespace or name is not a valid key component.
     pub fn get_named(
         &self,
         namespace: &str,
@@ -793,6 +907,10 @@ impl NodeMetadata {
     }
 
     /// Removes metadata using namespace and name components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataKeyError`] when the namespace or name is not a valid key component.
     pub fn remove_named(
         &mut self,
         namespace: &str,
@@ -841,10 +959,12 @@ impl NodeMetadata {
             self.documentation = Some(documentation.clone());
         }
 
-        self.entries
-            .extend(other.entries.iter().map(|(key, value)| {
-                (key.clone(), value.clone())
-            }));
+        self.entries.extend(
+            other
+                .entries
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone())),
+        );
     }
 
     /// Consumes another metadata object and merges it without requiring a
@@ -866,15 +986,14 @@ impl NodeMetadata {
     /// Returns a deterministic iterator suitable for serialization, hashing
     /// and snapshot testing.
     #[inline]
-    pub fn ordered_entries(
-        &self,
-    ) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
+    pub fn ordered_entries(&self) -> impl Iterator<Item = (&MetadataKey, &MetadataValue)> {
         self.entries.iter()
     }
 
     /// Returns whether this metadata contains anything that needs to be
     /// serialized beyond the schema version.
     #[inline]
+    #[must_use]
     pub fn has_content(&self) -> bool {
         !self.entries.is_empty()
             || self.documentation.is_some()
@@ -898,10 +1017,7 @@ mod tests {
     fn empty_metadata_uses_current_schema() {
         let metadata = NodeMetadata::new();
 
-        assert_eq!(
-            metadata.schema_version(),
-            NODE_METADATA_SCHEMA_VERSION
-        );
+        assert_eq!(metadata.schema_version(), NODE_METADATA_SCHEMA_VERSION);
         assert_eq!(metadata.len(), 0);
         assert!(metadata.documentation().is_none());
         assert!(!metadata.has_content());
@@ -950,13 +1066,9 @@ mod tests {
     fn metadata_entries_are_deterministically_ordered() {
         let mut metadata = NodeMetadata::new();
 
-        metadata
-            .insert_named("z", "last", "3")
-            .expect("valid key");
+        metadata.insert_named("z", "last", "3").expect("valid key");
 
-        metadata
-            .insert_named("a", "first", "1")
-            .expect("valid key");
+        metadata.insert_named("a", "first", "1").expect("valid key");
 
         metadata
             .insert_named("m", "middle", "2")
@@ -991,10 +1103,7 @@ mod tests {
             .insert_named("zamani", "key", "second")
             .expect("valid key");
 
-        assert_eq!(
-            second,
-            Some(MetadataValue::Text("first".to_owned()))
-        );
+        assert_eq!(second, Some(MetadataValue::Text("first".to_owned())));
 
         let value = metadata
             .get_named("zamani", "key")
@@ -1082,14 +1191,10 @@ mod tests {
     #[test]
     fn merge_combines_structural_flags() {
         let mut first = NodeMetadata::new();
-        first.set_flags(
-            MetadataFlags::new().with_generated(true),
-        );
+        first.set_flags(MetadataFlags::new().with_generated(true));
 
         let mut second = NodeMetadata::new();
-        second.set_flags(
-            MetadataFlags::new().with_imported(true),
-        );
+        second.set_flags(MetadataFlags::new().with_imported(true));
 
         first.merge(&second);
 
@@ -1101,15 +1206,9 @@ mod tests {
     fn nested_metadata_values_are_supported() {
         let mut object = BTreeMap::new();
 
-        object.insert(
-            "kind".to_owned(),
-            MetadataValue::Text("example".to_owned()),
-        );
+        object.insert("kind".to_owned(), MetadataValue::Text("example".to_owned()));
 
-        object.insert(
-            "enabled".to_owned(),
-            MetadataValue::Boolean(true),
-        );
+        object.insert("enabled".to_owned(), MetadataValue::Boolean(true));
 
         object.insert(
             "items".to_owned(),
@@ -1139,10 +1238,7 @@ mod tests {
                 .with_transformed(true),
         );
 
-        metadata.set_documentation(Documentation::new_with_body(
-            "Summary",
-            "Body",
-        ));
+        metadata.set_documentation(Documentation::new_with_body("Summary", "Body"));
 
         metadata
             .insert_named("zamani", "purpose", "testing")
@@ -1152,11 +1248,9 @@ mod tests {
             .insert_named("tool", "enabled", true)
             .expect("valid key");
 
-        let encoded =
-            serde_json::to_string(&metadata).expect("serialize metadata");
+        let encoded = serde_json::to_string(&metadata).expect("serialize metadata");
 
-        let decoded: NodeMetadata =
-            serde_json::from_str(&encoded).expect("deserialize metadata");
+        let decoded: NodeMetadata = serde_json::from_str(&encoded).expect("deserialize metadata");
 
         assert_eq!(decoded, metadata);
     }
@@ -1164,26 +1258,16 @@ mod tests {
     #[test]
     fn serialization_is_deterministic_for_equivalent_maps() {
         let mut first = NodeMetadata::new();
-        first
-            .insert_named("b", "second", "2")
-            .expect("valid key");
-        first
-            .insert_named("a", "first", "1")
-            .expect("valid key");
+        first.insert_named("b", "second", "2").expect("valid key");
+        first.insert_named("a", "first", "1").expect("valid key");
 
         let mut second = NodeMetadata::new();
-        second
-            .insert_named("a", "first", "1")
-            .expect("valid key");
-        second
-            .insert_named("b", "second", "2")
-            .expect("valid key");
+        second.insert_named("a", "first", "1").expect("valid key");
+        second.insert_named("b", "second", "2").expect("valid key");
 
-        let first_json =
-            serde_json::to_string(&first).expect("serialize first");
+        let first_json = serde_json::to_string(&first).expect("serialize first");
 
-        let second_json =
-            serde_json::to_string(&second).expect("serialize second");
+        let second_json = serde_json::to_string(&second).expect("serialize second");
 
         assert_eq!(first_json, second_json);
     }
@@ -1209,13 +1293,7 @@ mod tests {
             .map(|(key, _)| key.canonical_name())
             .collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                "tool:a".to_owned(),
-                "tool:z".to_owned(),
-            ]
-        );
+        assert_eq!(keys, vec!["tool:a".to_owned(), "tool:z".to_owned(),]);
     }
 
     #[test]

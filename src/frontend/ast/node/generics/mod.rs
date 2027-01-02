@@ -221,7 +221,7 @@
 //!
 //! The repository's canonical type layer already defines `TypeExpr` and
 //! `TypeBounds`; generic bounds should remain expressed through those types.
-//! 
+//!
 //!
 //! # Generic parameter
 //!
@@ -756,9 +756,7 @@ mod tests {
         use crate::frontend::ast::node::types::type_expr::TypeExpr;
 
         let bound: Bound = TypeExpr::Identifier(
-            crate::frontend::ast::node::types::type_expr::TypePath::single(
-                "QuantumResource",
-            ),
+            crate::frontend::ast::node::types::type_expr::TypePath::single("QuantumResource"),
         );
 
         assert_eq!(bound.to_source_string(), "QuantumResource");
@@ -779,10 +777,7 @@ mod tests {
 
     #[test]
     fn boundary_is_source_level_and_target_independent() {
-        assert_eq!(
-            GenericAstBoundary::name(),
-            "zamani.frontend.ast.generics"
-        );
+        assert_eq!(GenericAstBoundary::name(), "zamani.frontend.ast.generics");
         assert!(GenericAstBoundary::is_source_level());
         assert!(GenericAstBoundary::is_target_independent());
         assert!(!GenericAstBoundary::has_fixed_machine_size());

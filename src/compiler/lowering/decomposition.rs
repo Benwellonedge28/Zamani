@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -214,16 +213,9 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::zuir::lowering::context::{
-    EntityKey,
-    LoweringContext,
-    LoweringContextError,
-};
+use crate::zuir::lowering::context::{EntityKey, LoweringContext, LoweringContextError};
 
-use crate::zuir::lowering::legality::{
-    LegalityReport,
-    LegalityStatus,
-};
+use crate::zuir::lowering::legality::{LegalityReport, LegalityStatus};
 
 // =============================================================================
 // API VERSION
@@ -233,7 +225,7 @@ use crate::zuir::lowering::legality::{
 ///
 /// This version is independent of the Zamani language version, grammar
 /// version, semantic-model version, ZUIR version, domain IR versions,
-//! and backend ABI versions.
+/// and backend ABI versions.
 pub const DECOMPOSITION_API_VERSION: u16 = 1;
 
 // =============================================================================
@@ -241,8 +233,7 @@ pub const DECOMPOSITION_API_VERSION: u16 = 1;
 // =============================================================================
 
 /// Result alias for compiler decomposition orchestration.
-pub type DecompositionResult<T, E, V> =
-    Result<T, DecompositionError<E, V>>;
+pub type DecompositionResult<T, E, V> = Result<T, DecompositionError<E, V>>;
 
 /// Describes the semantic-preservation contract claimed by a provider.
 ///
@@ -490,9 +481,7 @@ pub enum DecompositionError<E, V> {
     Context(LoweringContextError),
 }
 
-impl<E: fmt::Display, V: fmt::Display> fmt::Display
-    for DecompositionError<E, V>
-{
+impl<E: fmt::Display, V: fmt::Display> fmt::Display for DecompositionError<E, V> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotExpansionRequired { diagnostic_code } => {
@@ -502,11 +491,8 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
                 )
             }
 
-            Self::InvalidStrategyIdentifier => {
-                formatter.write_str(
-                    "decomposition provider has an empty or malformed strategy identifier",
-                )
-            }
+            Self::InvalidStrategyIdentifier => formatter
+                .write_str("decomposition provider has an empty or malformed strategy identifier"),
 
             Self::StrategyMismatch {
                 requested,
@@ -518,11 +504,9 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
                 )
             }
 
-            Self::InvalidPreservationContract => {
-                formatter.write_str(
-                    "decomposition provider returned an invalid semantic-preservation contract",
-                )
-            }
+            Self::InvalidPreservationContract => formatter.write_str(
+                "decomposition provider returned an invalid semantic-preservation contract",
+            ),
 
             Self::DestinationKindMismatch {
                 source,
@@ -535,10 +519,7 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
             }
 
             Self::Provider(error) => {
-                write!(
-                    formatter,
-                    "domain decomposition provider failed: {error}"
-                )
+                write!(formatter, "domain decomposition provider failed: {error}")
             }
 
             Self::Verification(error) => {
@@ -549,10 +530,7 @@ impl<E: fmt::Display, V: fmt::Display> fmt::Display
             }
 
             Self::Context(error) => {
-                write!(
-                    formatter,
-                    "decomposition lowering context failed: {error}"
-                )
+                write!(formatter, "decomposition lowering context failed: {error}")
             }
         }
     }
@@ -675,12 +653,7 @@ pub fn decompose_expansion_with<P, Verify, VerifyError>(
 ) -> DecompositionResult<DecompositionOutcome<P::Artifact>, P::Error, VerifyError>
 where
     P: DecompositionProvider,
-    Verify: FnOnce(
-        &LegalityReport,
-        &EntityKey,
-        &P::Artifact,
-        &str,
-    ) -> Result<(), VerifyError>,
+    Verify: FnOnce(&LegalityReport, &EntityKey, &P::Artifact, &str) -> Result<(), VerifyError>,
     VerifyError: Error + 'static,
 {
     // Expansion is a distinct legality decision. Directly legal,
@@ -688,11 +661,9 @@ where
     let requested_strategy = match &legality.status {
         LegalityStatus::ExpansionRequired { strategy } => strategy,
         _ => {
-            return Err(
-                DecompositionError::NotExpansionRequired {
-                    diagnostic_code: legality.diagnostic_code,
-                },
-            );
+            return Err(DecompositionError::NotExpansionRequired {
+                diagnostic_code: legality.diagnostic_code,
+            });
         }
     };
 
@@ -818,13 +789,9 @@ mod tests {
 
     #[test]
     fn preservation_contract_keeps_its_identifier() {
-        let contract =
-            PreservationContract::new("quantum.exact-equivalence.v1");
+        let contract = PreservationContract::new("quantum.exact-equivalence.v1");
 
-        assert_eq!(
-            contract.identifier,
-            "quantum.exact-equivalence.v1"
-        );
+        assert_eq!(contract.identifier, "quantum.exact-equivalence.v1");
     }
 
     #[test]
@@ -835,16 +802,10 @@ mod tests {
             PreservationContract::new("domain.exact.v1"),
         );
 
-        assert_eq!(
-            output.artifact,
-            vec!["operation.a", "operation.b"]
-        );
+        assert_eq!(output.artifact, vec!["operation.a", "operation.b"]);
 
         assert!(output.destinations.is_empty());
 
-        assert_eq!(
-            output.preservation.identifier,
-            "domain.exact.v1"
-        );
+        assert_eq!(output.preservation.identifier, "domain.exact.v1");
     }
 }

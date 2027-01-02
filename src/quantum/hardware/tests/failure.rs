@@ -330,7 +330,7 @@ fn unknown_permanence_fails_closed() {
 }
 
 #[test]
-fn_known_transient_failure_kinds_are_classified_as_transient() {
+fn known_transient_failure_kinds_are_classified_as_transient() {
     let transient = [
         FailureKind::BackendUnavailable,
         FailureKind::QueueUnavailable,
@@ -518,7 +518,7 @@ fn retry_decision_identifiers_are_stable() {
 }
 
 #[test]
-fn_retry_decision_semantics_are_consistent() {
+fn retry_decision_semantics_are_consistent() {
     assert!(RetryDecision::Retry.is_retry());
     assert!(RetryDecision::Retry.may_retry());
 

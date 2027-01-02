@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Public API contract tests for the Zamani frontend parser.
@@ -12,7 +11,7 @@
 //! Verify that the public parser API:
 //! - forwards source, canonical tokens, and configuration unchanged;
 //! - exposes all documented parsing entry points;
-//! - preserves the complete ParseResult contract;
+//! - preserves the complete `ParseResult` contract;
 //! - does not silently convert recovered, incomplete, or failed outcomes
 //!   into successful parses;
 //! - retains token-consumption information;
@@ -20,7 +19,7 @@
 //!
 //! # Scope
 //!
-//! These tests use a deterministic mock ParserService. They verify the
+//! These tests use a deterministic mock `ParserService`. They verify the
 //! API boundary, not grammar correctness or the implementation of the
 //! production parser. Grammar behavior belongs in parser/grammar tests;
 //! real lexer-to-parser integration belongs in integration tests.
@@ -31,7 +30,7 @@
 //! must in turn be registered by `src/frontend/parser/mod.rs` under
 //! `#[cfg(test)]`. The public API is owned by `super::super::api`.
 //!
-//! These tests use the canonical lexer Token, TokenKind, CursorPosition,
+//! These tests use the canonical lexer Token, `TokenKind`, `CursorPosition`,
 //! and Span types. They do not define replacement token or span models.
 //!
 //! # Scalability and safety
@@ -47,23 +46,11 @@ use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token::Token;
 use crate::frontend::lexer::token_kind::TokenKind;
 
-use super::super::api::{
-    self,
-    ParserService,
-};
+use super::super::api::{self, ParserService};
 use super::super::config::{
-    CompatibilityMode,
-    ExtensionPolicy,
-    LanguageVersion,
-    ParseMode,
-    ParserConfig,
-    ParserLimits,
+    CompatibilityMode, ExtensionPolicy, LanguageVersion, ParseMode, ParserConfig, ParserLimits,
 };
-use super::super::result::{
-    ParseResult,
-    ParseStatus,
-    TokenConsumption,
-};
+use super::super::result::{ParseResult, ParseStatus, TokenConsumption};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct MockProgram(&'static str);
@@ -99,6 +86,10 @@ impl TokenSnapshot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::enum_variant_names,
+    reason = "each variant is named for the ParserService method it records"
+)]
 enum ApiCall {
     ParseSource {
         source: String,
@@ -147,11 +138,7 @@ impl ParserService for MockService {
     type Type = MockType;
     type Item = MockItem;
 
-    fn parse_source(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Program> {
+    fn parse_source(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Program> {
         self.calls.borrow_mut().push(ApiCall::ParseSource {
             source: source.to_owned(),
             config: config.clone(),
@@ -160,9 +147,9 @@ impl ParserService for MockService {
         ParseResult::complete(MockProgram("program"))
     }
 
-    fn parse_tokens<'src>(
+    fn parse_tokens(
         &self,
-        tokens: &[Token<'src>],
+        tokens: &[Token<'_>],
         config: &ParserConfig,
     ) -> ParseResult<Self::Program> {
         self.calls.borrow_mut().push(ApiCall::ParseTokens {
@@ -170,9 +157,8 @@ impl ParserService for MockService {
             config: config.clone(),
         });
 
-        ParseResult::complete(MockProgram("token-program")).with_consumption(
-            TokenConsumption::new(tokens.len(), Some(0)),
-        )
+        ParseResult::complete(MockProgram("token-program"))
+            .with_consumption(TokenConsumption::new(tokens.len(), Some(0)))
     }
 
     fn parse_expression(
@@ -188,11 +174,7 @@ impl ParserService for MockService {
         ParseResult::complete(MockExpression("expression"))
     }
 
-    fn parse_type(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Type> {
+    fn parse_type(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Type> {
         self.calls.borrow_mut().push(ApiCall::ParseType {
             source: source.to_owned(),
             config: config.clone(),
@@ -201,11 +183,7 @@ impl ParserService for MockService {
         ParseResult::complete(MockType("type"))
     }
 
-    fn parse_item(
-        &self,
-        source: &str,
-        config: &ParserConfig,
-    ) -> ParseResult<Self::Item> {
+    fn parse_item(&self, source: &str, config: &ParserConfig) -> ParseResult<Self::Item> {
         self.calls.borrow_mut().push(ApiCall::ParseItem {
             source: source.to_owned(),
             config: config.clone(),
@@ -224,7 +202,7 @@ fn sample_config() -> ParserConfig {
         .with_compatibility(CompatibilityMode::Versioned)
 }
 
-fn sample_tokens<'src>(source: &'src str) -> Vec<Token<'src>> {
+fn sample_tokens(source: &str) -> Vec<Token<'_>> {
     let identifier_end = source.len().min(5);
     let identifier = &source[..identifier_end];
 
@@ -233,16 +211,11 @@ fn sample_tokens<'src>(source: &'src str) -> Vec<Token<'src>> {
         CursorPosition::new(identifier_end, 1, identifier_end + 1),
     );
 
-    let eof_position =
-        CursorPosition::new(source.len(), 1, source.chars().count() + 1);
+    let eof_position = CursorPosition::new(source.len(), 1, source.chars().count() + 1);
     let eof_span = Span::at(eof_position);
 
     vec![
-        Token::borrowed(
-            TokenKind::Identifier,
-            identifier,
-            identifier_span,
-        ),
+        Token::borrowed(TokenKind::Identifier, identifier, identifier_span),
         Token::synthetic(TokenKind::Eof, eof_span),
     ]
 }
@@ -459,7 +432,7 @@ fn token_consumption_distinguishes_full_and_partial_consumption() {
 #[test]
 fn configuration_validation_rejects_invalid_extension_identifiers() {
     let mut config = ParserConfig::default();
-    config.enabled_extensions.insert("".to_owned());
+    config.enabled_extensions.insert(String::new());
 
     assert!(
         config.validate().is_err(),

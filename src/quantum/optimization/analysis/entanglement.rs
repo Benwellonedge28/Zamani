@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //! optimization::analysis::entanglement
@@ -85,7 +85,7 @@
 //! The canonical representation remains:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::QubitId
 //! ```
@@ -247,7 +247,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{Gate, QuantumCircuit, QubitId};
+use crate::quantum::ir::QubitId;
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Public semantic classification
@@ -330,16 +332,10 @@ impl fmt::Display for EntanglementAnalysisError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidCircuit { message } => {
-                write!(
-                    formatter,
-                    "invalid quantum circuit: {message}"
-                )
+                write!(formatter, "invalid quantum circuit: {message}")
             }
 
-            Self::InvalidQubit {
-                qubit,
-                qubit_count,
-            } => {
+            Self::InvalidQubit { qubit, qubit_count } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside circuit namespace of \
@@ -354,10 +350,7 @@ impl fmt::Display for EntanglementAnalysisError {
                 )
             }
 
-            Self::ResultLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ResultLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "entanglement analysis result limit exceeded: \
@@ -429,20 +422,14 @@ impl EntanglementAnalysisConfig {
 
     /// Sets the maximum number of materialized qubits.
     #[must_use]
-    pub const fn with_max_materialized_qubits(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_materialized_qubits(mut self, maximum: usize) -> Self {
         self.max_materialized_qubits = maximum;
         self
     }
 
     /// Sets the maximum number of materialized components.
     #[must_use]
-    pub const fn with_max_materialized_components(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_materialized_components(mut self, maximum: usize) -> Self {
         self.max_materialized_components = maximum;
         self
     }
@@ -489,7 +476,11 @@ pub struct EntanglementComponent {
 
 impl EntanglementComponent {
     /// Creates an empty component.
-    fn new(id: usize) -> Self {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn new(id: usize) -> Self {
         Self {
             id,
             qubits: Vec::new(),
@@ -511,7 +502,7 @@ impl EntanglementComponent {
 
     /// Returns the number of logical qubits in the component.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
 
@@ -524,7 +515,7 @@ impl EntanglementComponent {
 
     /// Returns whether this component contains more than one qubit.
     #[must_use]
-    pub fn is_multi_qubit(&self) -> bool {
+    pub const fn is_multi_qubit(&self) -> bool {
         self.qubits.len() > 1
     }
 }
@@ -585,10 +576,7 @@ impl QubitEntanglementInfo {
     ///
     /// The caller must supply the other qubit's component identifier.
     #[must_use]
-    pub const fn relation_to(
-        self,
-        other_component_id: usize,
-    ) -> PotentialEntanglement {
+    pub const fn relation_to(self, other_component_id: usize) -> PotentialEntanglement {
         if self.component_id == other_component_id {
             PotentialEntanglement::PotentiallyCorrelated
         } else {
@@ -698,7 +686,11 @@ impl DisjointSet {
         }
     }
 
-    fn len(&self) -> usize {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    const fn len(&self) -> usize {
         self.parent.len()
     }
 
@@ -741,15 +733,14 @@ impl DisjointSet {
         let first_rank = self.rank[first_root];
         let second_rank = self.rank[second_root];
 
-        if first_rank < second_rank {
-            self.parent[first_root] = second_root;
-        } else if first_rank > second_rank {
-            self.parent[second_root] = first_root;
-        } else {
-            self.parent[second_root] = first_root;
+        match first_rank.cmp(&second_rank) {
+            std::cmp::Ordering::Less => self.parent[first_root] = second_root,
+            std::cmp::Ordering::Greater => self.parent[second_root] = first_root,
+            std::cmp::Ordering::Equal => {
+                self.parent[second_root] = first_root;
 
-            self.rank[first_root] = self.rank[first_root]
-                .saturating_add(1);
+                self.rank[first_root] = self.rank[first_root].saturating_add(1);
+            }
         }
     }
 }
@@ -784,9 +775,7 @@ impl EntanglementAnalysis {
 
     /// Creates an analyzer with explicit configuration.
     #[must_use]
-    pub const fn with_config(
-        config: EntanglementAnalysisConfig,
-    ) -> Self {
+    pub const fn with_config(config: EntanglementAnalysisConfig) -> Self {
         Self { config }
     }
 
@@ -800,9 +789,13 @@ impl EntanglementAnalysis {
     ///
     /// This is the preferred API when optimizing extremely large circuits
     /// because it does not retain component membership lists.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate` or `qubit_index` fails.
     pub fn summarize(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<EntanglementSummary, EntanglementAnalysisError> {
         circuit
             .validate()
@@ -824,14 +817,11 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            multi_qubit_operation_count = multi_qubit_operation_count
-                .checked_add(1)
-                .ok_or(
-                    EntanglementAnalysisError::ArithmeticOverflow {
-                        calculation:
-                            "multi-qubit operation count",
-                    },
-                )?;
+            multi_qubit_operation_count = multi_qubit_operation_count.checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "multi-qubit operation count",
+                },
+            )?;
 
             if qubits.len() > maximum_interaction_width {
                 maximum_interaction_width = qubits.len();
@@ -851,13 +841,11 @@ impl EntanglementAnalysis {
         for qubit in 0..qubit_count {
             let root = dsu.find_read_only(qubit);
 
-            component_sizes[root] = component_sizes[root]
-                .checked_add(1)
-                .ok_or(
-                    EntanglementAnalysisError::ArithmeticOverflow {
-                        calculation: "component size",
-                    },
-                )?;
+            component_sizes[root] = component_sizes[root].checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "component size",
+                },
+            )?;
         }
 
         let mut component_count = 0usize;
@@ -869,24 +857,18 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            component_count = component_count
-                .checked_add(1)
-                .ok_or(
-                    EntanglementAnalysisError::ArithmeticOverflow {
-                        calculation: "component count",
-                    },
-                )?;
+            component_count = component_count.checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "component count",
+                },
+            )?;
 
             if size > 1 {
-                multi_qubit_component_count =
-                    multi_qubit_component_count
-                        .checked_add(1)
-                        .ok_or(
-                            EntanglementAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "multi-qubit component count",
-                            },
-                        )?;
+                multi_qubit_component_count = multi_qubit_component_count.checked_add(1).ok_or(
+                    EntanglementAnalysisError::ArithmeticOverflow {
+                        calculation: "multi-qubit component count",
+                    },
+                )?;
             }
 
             if size > largest_component_size {
@@ -908,9 +890,13 @@ impl EntanglementAnalysis {
     ///
     /// This API materializes component membership and is therefore protected by
     /// `max_materialized_qubits` and `max_materialized_components`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; the requested materialized result exceeds the configured result limit; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
     ) -> Result<Vec<EntanglementComponent>, EntanglementAnalysisError> {
         circuit
             .validate()
@@ -921,12 +907,10 @@ impl EntanglementAnalysis {
         let qubit_count = circuit.num_qubits();
 
         if qubit_count > self.config.max_materialized_qubits {
-            return Err(
-                EntanglementAnalysisError::ResultLimitExceeded {
-                    requested: qubit_count,
-                    maximum: self.config.max_materialized_qubits,
-                },
-            );
+            return Err(EntanglementAnalysisError::ResultLimitExceeded {
+                requested: qubit_count,
+                maximum: self.config.max_materialized_qubits,
+            });
         }
 
         let mut dsu = DisjointSet::new(qubit_count);
@@ -965,14 +949,11 @@ impl EntanglementAnalysis {
             let first = qubit_index(qubits[0], qubit_count)?;
             let root = dsu.find_read_only(first);
 
-            interaction_counts[root] =
-                interaction_counts[root]
-                    .checked_add(1)
-                    .ok_or(
-                        EntanglementAnalysisError::ArithmeticOverflow {
-                            calculation: "component interaction count",
-                        },
-                    )?;
+            interaction_counts[root] = interaction_counts[root].checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "component interaction count",
+                },
+            )?;
         }
 
         let mut component_sizes = vec![0usize; qubit_count];
@@ -980,14 +961,11 @@ impl EntanglementAnalysis {
         for qubit in 0..qubit_count {
             let root = dsu.find_read_only(qubit);
 
-            component_sizes[root] =
-                component_sizes[root]
-                    .checked_add(1)
-                    .ok_or(
-                        EntanglementAnalysisError::ArithmeticOverflow {
-                            calculation: "component size",
-                        },
-                    )?;
+            component_sizes[root] = component_sizes[root].checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "component size",
+                },
+            )?;
         }
 
         let mut components = Vec::<EntanglementComponent>::new();
@@ -1003,32 +981,18 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            if components.len()
-                >= self.config.max_materialized_components
-            {
-                return Err(
-                    EntanglementAnalysisError::ResultLimitExceeded {
-                        requested: components
-                            .len()
-                            .checked_add(1)
-                            .ok_or(
-                                EntanglementAnalysisError::ArithmeticOverflow {
-                                    calculation:
-                                        "materialized component count",
-                                },
-                            )?,
-                        maximum: self
-                            .config
-                            .max_materialized_components,
-                    },
-                );
+            if components.len() >= self.config.max_materialized_components {
+                return Err(EntanglementAnalysisError::ResultLimitExceeded {
+                    requested: components.len().checked_add(1).ok_or(
+                        EntanglementAnalysisError::ArithmeticOverflow {
+                            calculation: "materialized component count",
+                        },
+                    )?,
+                    maximum: self.config.max_materialized_components,
+                });
             }
 
-            let component_id = smallest_qubit_in_component(
-                &dsu,
-                root,
-                qubit_count,
-            )?;
+            let component_id = smallest_qubit_in_component(&dsu, root, qubit_count)?;
 
             components.push(EntanglementComponent {
                 id: component_id,
@@ -1046,20 +1010,13 @@ impl EntanglementAnalysis {
         for qubit in 0..qubit_count {
             let root = dsu.find_read_only(qubit);
 
-            let component_id =
-                smallest_qubit_in_component(
-                    &dsu,
-                    root,
-                    qubit_count,
-                )?;
+            let component_id = smallest_qubit_in_component(&dsu, root, qubit_count)?;
 
             if let Some(component) = components
                 .iter_mut()
                 .find(|component| component.id == component_id)
             {
-                component.qubits.push(
-                    QubitId::new(qubit),
-                );
+                component.qubits.push(QubitId::new(qubit));
             }
         }
 
@@ -1077,9 +1034,13 @@ impl EntanglementAnalysis {
     ///
     /// This API is intended for large circuits where retaining all component
     /// vectors would be unnecessary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn analyze_into<F>(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         mut sink: F,
     ) -> Result<(), EntanglementAnalysisError>
     where
@@ -1121,14 +1082,11 @@ impl EntanglementAnalysis {
         for qubit in 0..qubit_count {
             let root = dsu.find_read_only(qubit);
 
-            component_sizes[root] =
-                component_sizes[root]
-                    .checked_add(1)
-                    .ok_or(
-                        EntanglementAnalysisError::ArithmeticOverflow {
-                            calculation: "component size",
-                        },
-                    )?;
+            component_sizes[root] = component_sizes[root].checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "component size",
+                },
+            )?;
         }
 
         for gate in circuit.operations() {
@@ -1141,14 +1099,11 @@ impl EntanglementAnalysis {
             let first = qubit_index(qubits[0], qubit_count)?;
             let root = dsu.find_read_only(first);
 
-            interaction_counts[root] =
-                interaction_counts[root]
-                    .checked_add(1)
-                    .ok_or(
-                        EntanglementAnalysisError::ArithmeticOverflow {
-                            calculation: "interaction count",
-                        },
-                    )?;
+            interaction_counts[root] = interaction_counts[root].checked_add(1).ok_or(
+                EntanglementAnalysisError::ArithmeticOverflow {
+                    calculation: "interaction count",
+                },
+            )?;
         }
 
         for qubit in 0..qubit_count {
@@ -1160,16 +1115,9 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            let component_id =
-                smallest_qubit_in_component(
-                    &dsu,
-                    qubit,
-                    qubit_count,
-                )?;
+            let component_id = smallest_qubit_in_component(&dsu, qubit, qubit_count)?;
 
-            let mut members = Vec::with_capacity(
-                component_sizes[qubit],
-            );
+            let mut members = Vec::with_capacity(component_sizes[qubit]);
 
             for candidate in 0..qubit_count {
                 if dsu.find_read_only(candidate) == qubit {
@@ -1195,10 +1143,13 @@ impl EntanglementAnalysis {
     ///
     /// This uses the same potential-interaction semantics as the complete
     /// analysis.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; or when `validate` or `qubit_index` fails.
     pub fn relationship(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         first: QubitId,
         second: QubitId,
     ) -> Result<PotentialEntanglement, EntanglementAnalysisError> {
@@ -1226,8 +1177,7 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            let first_operand =
-                qubit_index(qubits[0], qubit_count)?;
+            let first_operand = qubit_index(qubits[0], qubit_count)?;
 
             for qubit in &qubits[1..] {
                 let operand = qubit_index(*qubit, qubit_count)?;
@@ -1250,9 +1200,13 @@ impl EntanglementAnalysis {
     ///
     /// This performs the same connectivity analysis but returns only the
     /// requested qubit's result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EntanglementAnalysisError`] in these cases: the supplied circuit could not be validated; A checked arithmetic operation overflowed; or when `validate`, `qubit_index` or `smallest_qubit_in_component` fails.
     pub fn qubit_info(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         qubit: QubitId,
     ) -> Result<QubitEntanglementInfo, EntanglementAnalysisError> {
         circuit
@@ -1273,12 +1227,10 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            let first =
-                qubit_index(qubits[0], qubit_count)?;
+            let first = qubit_index(qubits[0], qubit_count)?;
 
             for operand in &qubits[1..] {
-                let index =
-                    qubit_index(*operand, qubit_count)?;
+                let index = qubit_index(*operand, qubit_count)?;
 
                 dsu.union(first, index);
             }
@@ -1290,15 +1242,11 @@ impl EntanglementAnalysis {
 
         for candidate in 0..qubit_count {
             if dsu.find_read_only(candidate) == root {
-                component_size =
-                    component_size
-                        .checked_add(1)
-                        .ok_or(
-                            EntanglementAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "qubit component size",
-                            },
-                        )?;
+                component_size = component_size.checked_add(1).ok_or(
+                    EntanglementAnalysisError::ArithmeticOverflow {
+                        calculation: "qubit component size",
+                    },
+                )?;
             }
         }
 
@@ -1311,29 +1259,20 @@ impl EntanglementAnalysis {
                 continue;
             }
 
-            let first =
-                qubit_index(qubits[0], qubit_count)?;
+            let first = qubit_index(qubits[0], qubit_count)?;
 
             if dsu.find_read_only(first) == root {
-                interaction_count =
-                    interaction_count
-                        .checked_add(1)
-                        .ok_or(
-                            EntanglementAnalysisError::ArithmeticOverflow {
-                                calculation:
-                                    "qubit interaction count",
-                            },
-                        )?;
+                interaction_count = interaction_count.checked_add(1).ok_or(
+                    EntanglementAnalysisError::ArithmeticOverflow {
+                        calculation: "qubit interaction count",
+                    },
+                )?;
             }
         }
 
         Ok(QubitEntanglementInfo {
             qubit,
-            component_id: smallest_qubit_in_component(
-                &dsu,
-                root,
-                qubit_count,
-            )?,
+            component_id: smallest_qubit_in_component(&dsu, root, qubit_count)?,
             component_size,
             interaction_count,
         })
@@ -1345,28 +1284,37 @@ impl EntanglementAnalysis {
 // ============================================================================
 
 /// Performs production-default potential-entanglement analysis.
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the analysis input is invalid.
 pub fn analyze(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
 ) -> Result<Vec<EntanglementComponent>, EntanglementAnalysisError> {
     EntanglementAnalysis::new().analyze(circuit)
 }
 
 /// Produces a compact production-default summary.
-pub fn summarize(
-    circuit: &QuantumCircuit,
-) -> Result<EntanglementSummary, EntanglementAnalysisError> {
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
+pub fn summarize(circuit: &GateCircuit) -> Result<EntanglementSummary, EntanglementAnalysisError> {
     EntanglementAnalysis::new().summarize(circuit)
 }
 
 /// Determines the conservative potential-correlation relationship between
 /// two logical qubits.
+///
+/// # Errors
+///
+/// Returns an [`EntanglementAnalysisError`] when the input violates this function's preconditions.
 pub fn relationship(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     first: QubitId,
     second: QubitId,
 ) -> Result<PotentialEntanglement, EntanglementAnalysisError> {
-    EntanglementAnalysis::new()
-        .relationship(circuit, first, second)
+    EntanglementAnalysis::new().relationship(circuit, first, second)
 }
 
 // ============================================================================
@@ -1378,19 +1326,17 @@ pub fn relationship(
 /// The canonical IR exposes logical qubit identities separately from the
 /// optimizer's internal indexing representation. This helper keeps that
 /// conversion at one boundary.
-fn qubit_index(
+const fn qubit_index(
     qubit: QubitId,
     qubit_count: usize,
 ) -> Result<usize, EntanglementAnalysisError> {
     let index = qubit.index();
 
     if index >= qubit_count {
-        return Err(
-            EntanglementAnalysisError::InvalidQubit {
-                qubit: index,
-                qubit_count,
-            },
-        );
+        return Err(EntanglementAnalysisError::InvalidQubit {
+            qubit: index,
+            qubit_count,
+        });
     }
 
     Ok(index)
@@ -1411,11 +1357,9 @@ fn smallest_qubit_in_component(
         }
     }
 
-    Err(
-        EntanglementAnalysisError::ArithmeticOverflow {
-            calculation: "component root discovery",
-        },
-    )
+    Err(EntanglementAnalysisError::ArithmeticOverflow {
+        calculation: "component root discovery",
+    })
 }
 
 // ============================================================================
@@ -1444,85 +1388,51 @@ mod tests {
         dsu.union(0, 1);
         dsu.union(1, 2);
 
-        assert_eq!(
-            dsu.find_read_only(0),
-            dsu.find_read_only(2)
-        );
+        assert_eq!(dsu.find_read_only(0), dsu.find_read_only(2));
 
-        assert_ne!(
-            dsu.find_read_only(0),
-            dsu.find_read_only(3)
-        );
+        assert_ne!(dsu.find_read_only(0), dsu.find_read_only(3));
     }
 
     #[test]
     fn potential_entanglement_semantics_are_conservative() {
-        assert!(
-            PotentialEntanglement::Separate
-                .permits_separability()
-        );
+        assert!(PotentialEntanglement::Separate.permits_separability());
 
-        assert!(
-            PotentialEntanglement::PotentiallyCorrelated
-                .may_be_correlated()
-        );
+        assert!(PotentialEntanglement::PotentiallyCorrelated.may_be_correlated());
     }
 
     #[test]
     fn config_defaults_are_bounded_for_materialization() {
         let config = EntanglementAnalysisConfig::new();
 
-        assert_eq!(
-            config.max_materialized_qubits(),
-            1_000_000
-        );
+        assert_eq!(config.max_materialized_qubits(), 1_000_000);
 
-        assert_eq!(
-            config.max_materialized_components(),
-            1_000_000
-        );
+        assert_eq!(config.max_materialized_components(), 1_000_000);
     }
 
     #[test]
     fn unlimited_configuration_does_not_change_core_semantics() {
-        let config =
-            EntanglementAnalysisConfig::unlimited_materialization();
+        let config = EntanglementAnalysisConfig::unlimited_materialization();
 
-        assert_eq!(
-            config.max_materialized_qubits(),
-            usize::MAX
-        );
+        assert_eq!(config.max_materialized_qubits(), usize::MAX);
 
-        assert_eq!(
-            config.max_materialized_components(),
-            usize::MAX
-        );
+        assert_eq!(config.max_materialized_components(), usize::MAX);
     }
 
     #[test]
     fn qubit_index_rejects_out_of_range_values() {
-        let result = qubit_index(
-            QubitId::new(3),
-            3,
-        );
+        let result = qubit_index(QubitId::new(3), 3);
 
         assert!(matches!(
             result,
-            Err(
-                EntanglementAnalysisError::InvalidQubit {
-                    qubit: 3,
-                    qubit_count: 3
-                }
-            )
+            Err(EntanglementAnalysisError::InvalidQubit {
+                qubit: 3,
+                qubit_count: 3
+            })
         ));
     }
 
     #[test]
     fn qubit_index_accepts_valid_values() {
-        assert_eq!(
-            qubit_index(QubitId::new(2), 3)
-                .expect("valid qubit"),
-            2
-        );
+        assert_eq!(qubit_index(QubitId::new(2), 3).expect("valid qubit"), 2);
     }
 }

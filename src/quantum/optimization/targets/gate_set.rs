@@ -388,6 +388,10 @@ pub enum GateSetError {
 }
 
 impl fmt::Display for GateSetError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyOperationId => {
@@ -403,10 +407,7 @@ impl fmt::Display for GateSetError {
             }
 
             Self::InvalidOperationId { value } => {
-                write!(
-                    formatter,
-                    "invalid gate-set operation identifier `{value}`"
-                )
+                write!(formatter, "invalid gate-set operation identifier `{value}`")
             }
 
             Self::OperationNameTooLong { maximum, actual } => {
@@ -429,10 +430,7 @@ impl fmt::Display for GateSetError {
             }
 
             Self::DuplicateAlias { alias } => {
-                write!(
-                    formatter,
-                    "gate-set alias `{alias}` is already assigned"
-                )
+                write!(formatter, "gate-set alias `{alias}` is already assigned")
             }
 
             Self::TooManyOperations { maximum, actual } => {
@@ -520,10 +518,7 @@ impl fmt::Display for GateSetError {
             }
 
             Self::InvalidMetadata { key } => {
-                write!(
-                    formatter,
-                    "invalid gate-set metadata key `{key}`"
-                )
+                write!(formatter, "invalid gate-set metadata key `{key}`")
             }
 
             Self::InvalidGateSet { message } => {
@@ -551,21 +546,15 @@ impl std::error::Error for GateSetError {}
 /// neutral_atom.global_rydberg
 /// logical.magic_state_injection
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct OperationId(String);
 
 impl OperationId {
     /// Creates a validated operation identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an operation identifier is empty; an identifier exceeds the configured maximum; an identifier contains unsupported characters.
     pub fn new(value: impl Into<String>) -> GateSetResult<Self> {
         let value = value.into();
 
@@ -588,6 +577,7 @@ impl OperationId {
     }
 
     /// Creates the canonical identifier for an IR gate kind.
+    #[must_use]
     pub fn from_gate_kind(kind: GateKind) -> Self {
         Self(format!("builtin.{}", gate_kind_name(kind)))
     }
@@ -621,8 +611,7 @@ impl OperationId {
     pub fn local_name(&self) -> &str {
         self.0
             .rsplit_once('.')
-            .map(|(_, name)| name)
-            .unwrap_or(self.as_str())
+            .map_or(self.as_str(), |(_, name)| name)
     }
 }
 
@@ -646,17 +635,7 @@ impl fmt::Display for OperationId {
 ///
 /// This allows the optimizer to work with the canonical IR while still
 /// supporting future/custom operations.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum OperationRef {
     /// Canonical operation from `quantum::ir::GateKind`.
     Builtin(GateKind),
@@ -677,7 +656,7 @@ impl OperationRef {
 
     /// Returns the built-in gate kind when applicable.
     #[must_use]
-    pub fn gate_kind(&self) -> Option<GateKind> {
+    pub const fn gate_kind(&self) -> Option<GateKind> {
         match self {
             Self::Builtin(kind) => Some(*kind),
             Self::Custom(_) => None,
@@ -686,7 +665,7 @@ impl OperationRef {
 
     /// Returns whether this operation is a canonical IR operation.
     #[must_use]
-    pub fn is_builtin(&self) -> bool {
+    pub const fn is_builtin(&self) -> bool {
         matches!(self, Self::Builtin(_))
     }
 }
@@ -728,6 +707,10 @@ impl Arity {
     }
 
     /// Creates a bounded arity range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an operation has an invalid arity range.
     pub fn range(minimum: usize, maximum: usize) -> GateSetResult<Self> {
         if minimum > maximum {
             return Err(GateSetError::InvalidArity {
@@ -856,6 +839,10 @@ impl OperationSemantics {
 
 /// Declarative capabilities/properties of a target operation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct OperationCapabilities {
     /// Whether the operation is exactly supported by the target.
     pub exact: bool,
@@ -1040,6 +1027,10 @@ impl GateCost {
     }
 
     /// Validates all present numeric costs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an operation has an invalid cost.
     pub fn validate(&self, operation: &str) -> GateSetResult<()> {
         let fields = [
             ("generic", self.generic),
@@ -1073,14 +1064,12 @@ impl GateCost {
     /// Returns the preferred scalar cost.
     #[must_use]
     pub fn scalar_or_one(&self) -> f64 {
-        self.generic
-            .or(self.gate_count)
-            .unwrap_or(1.0)
+        self.generic.or(self.gate_count).unwrap_or(1.0)
     }
 
     /// Returns a cost component by metric name.
     #[must_use]
-    pub fn metric(&self, metric: CostMetric) -> Option<f64> {
+    pub const fn metric(&self, metric: CostMetric) -> Option<f64> {
         match metric {
             CostMetric::Generic => self.generic,
             CostMetric::GateCount => self.gate_count,
@@ -1161,16 +1150,20 @@ pub struct TargetOperation {
 
 impl TargetOperation {
     /// Creates a target operation from a canonical IR gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `validate` fails.
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     pub fn builtin(kind: GateKind) -> GateSetResult<Self> {
         let operation = OperationRef::Builtin(kind);
 
         let arity = match kind.operand_count() {
-            crate::quantum::ir::gate::OperandCount::Exact(value) => {
-                Arity::exact(value)
-            }
-            crate::quantum::ir::gate::OperandCount::AtLeast(value) => {
-                Arity::at_least(value)
-            }
+            crate::quantum::ir::gate::OperandCount::Exact(value) => Arity::exact(value),
+            crate::quantum::ir::gate::OperandCount::AtLeast(value) => Arity::at_least(value),
         };
 
         let parameters = ParameterPolicy::Exact(kind.parameter_count());
@@ -1245,9 +1238,7 @@ impl TargetOperation {
             metadata: BTreeMap::new(),
         };
 
-        result
-            .aliases
-            .insert(gate_kind_name(kind).to_owned());
+        result.aliases.insert(gate_kind_name(kind).to_owned());
 
         result.validate()?;
 
@@ -1255,6 +1246,10 @@ impl TargetOperation {
     }
 
     /// Creates a custom target operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an operation has incompatible properties; an operation name is too long; or when `validate` fails.
     pub fn custom(
         id: OperationId,
         name: impl Into<String>,
@@ -1305,19 +1300,19 @@ impl TargetOperation {
 
     /// Returns the stable operation ID.
     #[must_use]
-    pub fn id(&self) -> &OperationId {
+    pub const fn id(&self) -> &OperationId {
         &self.id
     }
 
     /// Returns the canonical operation reference.
     #[must_use]
-    pub fn operation(&self) -> &OperationRef {
+    pub const fn operation(&self) -> &OperationRef {
         &self.operation
     }
 
     /// Returns the built-in IR gate kind, if applicable.
     #[must_use]
-    pub fn gate_kind(&self) -> Option<GateKind> {
+    pub const fn gate_kind(&self) -> Option<GateKind> {
         self.operation.gate_kind()
     }
 
@@ -1359,36 +1354,39 @@ impl TargetOperation {
 
     /// Returns aliases in deterministic order.
     #[must_use]
-    pub fn aliases(&self) -> &BTreeSet<String> {
+    pub const fn aliases(&self) -> &BTreeSet<String> {
         &self.aliases
     }
 
     /// Returns metadata in deterministic order.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
     /// Adds an alias.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `add_alias` fails.
     pub fn with_alias(mut self, alias: impl Into<String>) -> GateSetResult<Self> {
         self.add_alias(alias)?;
         Ok(self)
     }
 
     /// Adds an alias in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an alias is invalid; too many aliases were supplied.
     pub fn add_alias(&mut self, alias: impl Into<String>) -> GateSetResult<()> {
         let alias = alias.into();
 
-        if alias.is_empty()
-            || alias.len() > MAX_ALIAS_LENGTH
-            || !is_valid_identifier(&alias)
-        {
+        if alias.is_empty() || alias.len() > MAX_ALIAS_LENGTH || !is_valid_identifier(&alias) {
             return Err(GateSetError::InvalidAlias { alias });
         }
 
-        if self.aliases.len() >= MAX_ALIASES_PER_OPERATION
-            && !self.aliases.contains(&alias)
-        {
+        if self.aliases.len() >= MAX_ALIASES_PER_OPERATION && !self.aliases.contains(&alias) {
             return Err(GateSetError::TooManyAliases {
                 maximum: MAX_ALIASES_PER_OPERATION,
                 actual: self.aliases.len() + 1,
@@ -1400,6 +1398,10 @@ impl TargetOperation {
     }
 
     /// Sets operation cost.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `validate` fails.
     pub fn with_cost(mut self, cost: GateCost) -> GateSetResult<Self> {
         cost.validate(self.id.as_str())?;
         self.cost = cost;
@@ -1407,16 +1409,21 @@ impl TargetOperation {
     }
 
     /// Sets operation capabilities.
-    pub fn with_capabilities(
-        mut self,
-        capabilities: OperationCapabilities,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `validate` fails.
+    pub fn with_capabilities(mut self, capabilities: OperationCapabilities) -> GateSetResult<Self> {
         self.capabilities = capabilities;
         self.validate()?;
         Ok(self)
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `add_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1427,6 +1434,10 @@ impl TargetOperation {
     }
 
     /// Adds metadata in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: A metadata property is invalid.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1439,9 +1450,7 @@ impl TargetOperation {
             return Err(GateSetError::InvalidMetadata { key });
         }
 
-        if self.metadata.len() >= DEFAULT_MAX_METADATA
-            && !self.metadata.contains_key(&key)
-        {
+        if self.metadata.len() >= DEFAULT_MAX_METADATA && !self.metadata.contains_key(&key) {
             return Err(GateSetError::InvalidMetadata { key });
         }
 
@@ -1451,35 +1460,39 @@ impl TargetOperation {
 
     /// Returns whether this operation accepts a given arity.
     #[must_use]
-    pub fn accepts_arity(&self, arity: usize) -> bool {
+    pub const fn accepts_arity(&self, arity: usize) -> bool {
         self.arity.accepts(arity)
     }
 
     /// Returns whether this operation accepts a parameter count.
     #[must_use]
-    pub fn accepts_parameter_count(&self, count: usize) -> bool {
+    pub const fn accepts_parameter_count(&self, count: usize) -> bool {
         self.parameters.accepts(count)
     }
 
     /// Returns whether this operation is native.
     #[must_use]
-    pub fn is_native(&self) -> bool {
+    pub const fn is_native(&self) -> bool {
         self.capabilities.native
     }
 
     /// Returns whether this operation is exact.
     #[must_use]
-    pub fn is_exact(&self) -> bool {
+    pub const fn is_exact(&self) -> bool {
         self.capabilities.exact
     }
 
     /// Returns whether this operation can be decomposed.
     #[must_use]
-    pub fn is_decomposable(&self) -> bool {
+    pub const fn is_decomposable(&self) -> bool {
         self.capabilities.decomposable
     }
 
     /// Validates this operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: an operation identifier is empty; an operation has incompatible properties; an operation name is too long; an operation has an invalid arity range; an operation has an invalid parameter count; or when `validate` fails.
     pub fn validate(&self) -> GateSetResult<()> {
         if self.id.as_str().is_empty() {
             return Err(GateSetError::EmptyOperationId);
@@ -1520,27 +1533,21 @@ impl TargetOperation {
 
         self.cost.validate(self.id.as_str())?;
 
-        if self.semantics.is_unitary()
-            && !self.capabilities.unitary_region
-        {
+        if self.semantics.is_unitary() && !self.capabilities.unitary_region {
             return Err(GateSetError::InvalidOperationProperties {
                 operation: self.id.to_string(),
                 reason: "unitary operation must permit unitary-region use",
             });
         }
 
-        if self.semantics.is_non_unitary()
-            && self.capabilities.unitary_region
-        {
+        if self.semantics.is_non_unitary() && self.capabilities.unitary_region {
             return Err(GateSetError::InvalidOperationProperties {
                 operation: self.id.to_string(),
                 reason: "non-unitary operation cannot be marked as valid in a unitary region",
             });
         }
 
-        if self.capabilities.self_inverse
-            && !self.semantics.is_unitary()
-        {
+        if self.capabilities.self_inverse && !self.semantics.is_unitary() {
             return Err(GateSetError::InvalidOperationProperties {
                 operation: self.id.to_string(),
                 reason: "only unitary operations can be self-inverse",
@@ -1548,10 +1555,7 @@ impl TargetOperation {
         }
 
         for alias in &self.aliases {
-            if alias.is_empty()
-                || alias.len() > MAX_ALIAS_LENGTH
-                || !is_valid_identifier(alias)
-            {
+            if alias.is_empty() || alias.len() > MAX_ALIAS_LENGTH || !is_valid_identifier(alias) {
                 return Err(GateSetError::InvalidAlias {
                     alias: alias.clone(),
                 });
@@ -1673,6 +1677,10 @@ impl TargetGateSet {
     }
 
     /// Sets gate-set limits before construction is complete.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: the gate set is semantically inconsistent.
     pub fn with_limits(mut self, limits: GateSetLimits) -> GateSetResult<Self> {
         if limits.max_operations == 0 {
             return Err(GateSetError::InvalidGateSet {
@@ -1688,8 +1696,7 @@ impl TargetGateSet {
 
         if limits.max_metadata_per_operation == 0 {
             return Err(GateSetError::InvalidGateSet {
-                message: "max_metadata_per_operation must be greater than zero"
-                    .to_owned(),
+                message: "max_metadata_per_operation must be greater than zero".to_owned(),
             });
         }
 
@@ -1698,6 +1705,10 @@ impl TargetGateSet {
     }
 
     /// Adds an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: too many operations were supplied; two operations resolve to the same canonical identity; an alias is already used by another operation; too many aliases were supplied; or when `validate` fails.
     pub fn insert(&mut self, operation: TargetOperation) -> GateSetResult<()> {
         operation.validate()?;
 
@@ -1725,9 +1736,7 @@ impl TargetGateSet {
                 }
             }
 
-            if self.aliases.len() >= self.limits.max_aliases
-                && !self.aliases.contains_key(alias)
-            {
+            if self.aliases.len() >= self.limits.max_aliases && !self.aliases.contains_key(alias) {
                 return Err(GateSetError::TooManyAliases {
                     maximum: self.limits.max_aliases,
                     actual: self.aliases.len() + 1,
@@ -1751,15 +1760,20 @@ impl TargetGateSet {
     }
 
     /// Inserts a canonical IR gate using its default target metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `builtin` fails.
     pub fn insert_builtin(&mut self, kind: GateKind) -> GateSetResult<()> {
         self.insert(TargetOperation::builtin(kind)?)
     }
 
     /// Inserts a canonical IR gate and marks it native.
-    pub fn insert_native_builtin(
-        &mut self,
-        kind: GateKind,
-    ) -> GateSetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `builtin` or `insert` fails.
+    pub fn insert_native_builtin(&mut self, kind: GateKind) -> GateSetResult<()> {
         let operation = TargetOperation::builtin(kind)?;
         let id = operation.id().clone();
 
@@ -1770,10 +1784,11 @@ impl TargetGateSet {
     }
 
     /// Marks an existing operation as native.
-    pub fn mark_native(
-        &mut self,
-        operation: impl AsRef<str>,
-    ) -> GateSetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: A native operation is not present in the gate set; or when `resolve_id` fails.
+    pub fn mark_native(&mut self, operation: impl AsRef<str>) -> GateSetResult<()> {
         let id = self.resolve_id(operation.as_ref()).ok_or_else(|| {
             GateSetError::NativeOperationMissing {
                 operation: operation.as_ref().to_owned(),
@@ -1785,10 +1800,11 @@ impl TargetGateSet {
     }
 
     /// Marks an existing operation as required.
-    pub fn mark_required(
-        &mut self,
-        operation: impl AsRef<str>,
-    ) -> GateSetResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: required operation is not present; or when `resolve_id` fails.
+    pub fn mark_required(&mut self, operation: impl AsRef<str>) -> GateSetResult<()> {
         let id = self.resolve_id(operation.as_ref()).ok_or_else(|| {
             GateSetError::MissingRequiredOperation {
                 operation: operation.as_ref().to_owned(),
@@ -1813,19 +1829,19 @@ impl TargetGateSet {
 
     /// Returns all operations in deterministic order.
     #[must_use]
-    pub fn operations(&self) -> &BTreeMap<OperationId, TargetOperation> {
+    pub const fn operations(&self) -> &BTreeMap<OperationId, TargetOperation> {
         &self.operations
     }
 
     /// Returns all native operation IDs.
     #[must_use]
-    pub fn native_operations(&self) -> &BTreeSet<OperationId> {
+    pub const fn native_operations(&self) -> &BTreeSet<OperationId> {
         &self.native
     }
 
     /// Returns all required operation IDs.
     #[must_use]
-    pub fn required_operations(&self) -> &BTreeSet<OperationId> {
+    pub const fn required_operations(&self) -> &BTreeSet<OperationId> {
         &self.required
     }
 
@@ -1843,20 +1859,14 @@ impl TargetGateSet {
 
     /// Returns an operation by ID or alias.
     #[must_use]
-    pub fn operation(
-        &self,
-        value: impl AsRef<str>,
-    ) -> Option<&TargetOperation> {
+    pub fn operation(&self, value: impl AsRef<str>) -> Option<&TargetOperation> {
         let id = self.resolve_id(value.as_ref())?;
         self.operations.get(&id)
     }
 
     /// Returns an operation by canonical gate kind.
     #[must_use]
-    pub fn builtin_operation(
-        &self,
-        kind: GateKind,
-    ) -> Option<&TargetOperation> {
+    pub fn builtin_operation(&self, kind: GateKind) -> Option<&TargetOperation> {
         let id = OperationId::from_gate_kind(kind);
         self.operations.get(&id)
     }
@@ -1877,8 +1887,7 @@ impl TargetGateSet {
     #[must_use]
     pub fn is_native(&self, value: impl AsRef<str>) -> bool {
         self.resolve_id(value.as_ref())
-            .map(|id| self.native.contains(&id))
-            .unwrap_or(false)
+            .is_some_and(|id| self.native.contains(&id))
     }
 
     /// Returns whether a canonical gate kind is native.
@@ -1892,8 +1901,7 @@ impl TargetGateSet {
     #[must_use]
     pub fn is_required(&self, value: impl AsRef<str>) -> bool {
         self.resolve_id(value.as_ref())
-            .map(|id| self.required.contains(&id))
-            .unwrap_or(false)
+            .is_some_and(|id| self.required.contains(&id))
     }
 
     /// Returns whether a canonical gate kind is required.
@@ -1905,51 +1913,33 @@ impl TargetGateSet {
 
     /// Checks whether a target operation accepts an arity.
     #[must_use]
-    pub fn accepts_arity(
-        &self,
-        value: impl AsRef<str>,
-        arity: usize,
-    ) -> bool {
+    pub fn accepts_arity(&self, value: impl AsRef<str>, arity: usize) -> bool {
         self.operation(value)
-            .map(|operation| operation.accepts_arity(arity))
-            .unwrap_or(false)
+            .is_some_and(|operation| operation.accepts_arity(arity))
     }
 
     /// Checks whether a target operation accepts a parameter count.
     #[must_use]
-    pub fn accepts_parameter_count(
-        &self,
-        value: impl AsRef<str>,
-        parameter_count: usize,
-    ) -> bool {
+    pub fn accepts_parameter_count(&self, value: impl AsRef<str>, parameter_count: usize) -> bool {
         self.operation(value)
-            .map(|operation| {
-                operation.accepts_parameter_count(parameter_count)
-            })
-            .unwrap_or(false)
+            .is_some_and(|operation| operation.accepts_parameter_count(parameter_count))
     }
 
     /// Returns the cost of an operation.
     #[must_use]
-    pub fn cost(
-        &self,
-        value: impl AsRef<str>,
-    ) -> Option<GateCost> {
-        self.operation(value).map(|operation| operation.cost())
+    pub fn cost(&self, value: impl AsRef<str>) -> Option<GateCost> {
+        self.operation(value).map(TargetOperation::cost)
     }
 
     /// Returns the requested cost metric.
     #[must_use]
-    pub fn cost_metric(
-        &self,
-        value: impl AsRef<str>,
-        metric: CostMetric,
-    ) -> Option<f64> {
+    pub fn cost_metric(&self, value: impl AsRef<str>, metric: CostMetric) -> Option<f64> {
         self.operation(value)
             .and_then(|operation| operation.cost().metric(metric))
     }
 
     /// Returns all operations with the supplied semantics.
+    #[must_use]
     pub fn operations_with_semantics(
         &self,
         semantics: OperationSemantics,
@@ -1961,6 +1951,7 @@ impl TargetGateSet {
     }
 
     /// Returns all native operations.
+    #[must_use]
     pub fn native_operation_descriptors(&self) -> Vec<&TargetOperation> {
         self.native
             .iter()
@@ -1969,9 +1960,8 @@ impl TargetGateSet {
     }
 
     /// Returns all non-native supported operations.
-    pub fn non_native_operation_descriptors(
-        &self,
-    ) -> Vec<&TargetOperation> {
+    #[must_use]
+    pub fn non_native_operation_descriptors(&self) -> Vec<&TargetOperation> {
         self.operations
             .values()
             .filter(|operation| !self.native.contains(operation.id()))
@@ -1987,6 +1977,10 @@ impl TargetGateSet {
     }
 
     /// Validates the entire gate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] in these cases: the gate set is semantically inconsistent; too many operations were supplied; an alias is already used by another operation; too many aliases were supplied; A native operation is not present in the gate set; or when `validate` fails.
     pub fn validate(&self) -> GateSetResult<()> {
         if self.schema_id != GATE_SET_SCHEMA_ID {
             return Err(GateSetError::InvalidGateSet {
@@ -2147,57 +2141,70 @@ impl TargetGateSetBuilder {
     }
 
     /// Sets limits.
-    pub fn with_limits(
-        mut self,
-        limits: GateSetLimits,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `with_limits` fails.
+    pub fn with_limits(mut self, limits: GateSetLimits) -> GateSetResult<Self> {
         self.gate_set = self.gate_set.with_limits(limits)?;
         Ok(self)
     }
 
     /// Adds a canonical gate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_builtin` fails.
     pub fn builtin(mut self, kind: GateKind) -> GateSetResult<Self> {
         self.gate_set.insert_builtin(kind)?;
         Ok(self)
     }
 
     /// Adds a native canonical gate.
-    pub fn native_builtin(
-        mut self,
-        kind: GateKind,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_native_builtin` fails.
+    pub fn native_builtin(mut self, kind: GateKind) -> GateSetResult<Self> {
         self.gate_set.insert_native_builtin(kind)?;
         Ok(self)
     }
 
     /// Adds an operation.
-    pub fn operation(
-        mut self,
-        operation: TargetOperation,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert` fails.
+    pub fn operation(mut self, operation: TargetOperation) -> GateSetResult<Self> {
         self.gate_set.insert(operation)?;
         Ok(self)
     }
 
     /// Marks an operation native.
-    pub fn mark_native(
-        mut self,
-        operation: impl AsRef<str>,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `mark_native` fails.
+    pub fn mark_native(mut self, operation: impl AsRef<str>) -> GateSetResult<Self> {
         self.gate_set.mark_native(operation)?;
         Ok(self)
     }
 
     /// Marks an operation required.
-    pub fn mark_required(
-        mut self,
-        operation: impl AsRef<str>,
-    ) -> GateSetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `mark_required` fails.
+    pub fn mark_required(mut self, operation: impl AsRef<str>) -> GateSetResult<Self> {
         self.gate_set.mark_required(operation)?;
         Ok(self)
     }
 
     /// Finalizes and validates the gate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `validate` fails.
     pub fn build(self) -> GateSetResult<TargetGateSet> {
         self.gate_set.validate()?;
         Ok(self.gate_set)
@@ -2220,9 +2227,13 @@ impl Default for TargetGateSetBuilder {
 /// singletons. Every caller receives an independent immutable-after-build
 /// value.
 pub mod standard {
-    use super::*;
+    use super::{all_current_gate_kinds, GateKind, GateSetResult, TargetGateSet};
 
     /// Identity-only basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `builtin` fails.
     pub fn identity() -> GateSetResult<TargetGateSet> {
         TargetGateSet::builder()
             .named("identity")
@@ -2231,6 +2242,10 @@ pub mod standard {
     }
 
     /// Clifford basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_native_builtin` or `validate` fails.
     pub fn clifford() -> GateSetResult<TargetGateSet> {
         let mut set = TargetGateSet::named("clifford");
 
@@ -2255,6 +2270,10 @@ pub mod standard {
     }
 
     /// Standard Clifford+T basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `clifford`, `insert_native_builtin` or `validate` fails.
     pub fn clifford_t() -> GateSetResult<TargetGateSet> {
         let mut set = clifford()?;
         set.name = Some("clifford_t".to_owned());
@@ -2267,6 +2286,10 @@ pub mod standard {
     }
 
     /// Clifford+T plus RZ.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `clifford_t`, `insert_native_builtin` or `validate` fails.
     pub fn clifford_t_plus_rz() -> GateSetResult<TargetGateSet> {
         let mut set = clifford_t()?;
         set.name = Some("clifford_t_plus_rz".to_owned());
@@ -2278,6 +2301,10 @@ pub mod standard {
     }
 
     /// Common rotation plus CNOT basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_native_builtin` or `validate` fails.
     pub fn rotations_plus_cx() -> GateSetResult<TargetGateSet> {
         let mut set = TargetGateSet::named("rotations_plus_cx");
 
@@ -2299,13 +2326,17 @@ pub mod standard {
     ///
     /// This is an optimization profile, not a claim about any particular
     /// physical device.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_native_builtin` or `validate` fails.
     pub fn superconducting() -> GateSetResult<TargetGateSet> {
         let mut set = TargetGateSet::named("superconducting");
 
         for gate in [
             GateKind::I,
             GateKind::X,
-            GateKind::SX,
+            GateKind::V,
             GateKind::RZ,
             GateKind::ECR,
         ] {
@@ -2325,6 +2356,10 @@ pub mod standard {
     }
 
     /// Generic universal single/two-qubit basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_native_builtin` or `validate` fails.
     pub fn generic_universal() -> GateSetResult<TargetGateSet> {
         let mut set = TargetGateSet::named("generic_universal");
 
@@ -2346,6 +2381,10 @@ pub mod standard {
     ///
     /// This is useful for simulators and generic logical compilation where
     /// decomposition into a restricted basis is not desired.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GateSetError`] when `insert_builtin` or `validate` fails.
     pub fn all_current_ir_gates() -> GateSetResult<TargetGateSet> {
         let mut set = TargetGateSet::named("all_current_ir_gates");
 
@@ -2407,7 +2446,7 @@ pub fn all_current_gate_kinds() -> Vec<GateKind> {
 
 /// Returns the stable textual name of a canonical IR gate.
 #[must_use]
-pub fn gate_kind_name(kind: GateKind) -> &'static str {
+pub const fn gate_kind_name(kind: GateKind) -> &'static str {
     match kind {
         GateKind::I => "i",
         GateKind::X => "x",
@@ -2481,9 +2520,11 @@ pub fn is_valid_identifier(value: &str) -> bool {
 }
 
 /// Validates that every required operation exists.
-pub fn validate_required_operations(
-    gate_set: &TargetGateSet,
-) -> GateSetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`GateSetError`] in these cases: required operation is not present.
+pub fn validate_required_operations(gate_set: &TargetGateSet) -> GateSetResult<()> {
     for id in gate_set.required_operations() {
         if !gate_set.operations.contains_key(id) {
             return Err(GateSetError::MissingRequiredOperation {
@@ -2496,9 +2537,11 @@ pub fn validate_required_operations(
 }
 
 /// Validates that every native operation exists.
-pub fn validate_native_operations(
-    gate_set: &TargetGateSet,
-) -> GateSetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`GateSetError`] in these cases: A native operation is not present in the gate set.
+pub fn validate_native_operations(gate_set: &TargetGateSet) -> GateSetResult<()> {
     for id in gate_set.native_operations() {
         if !gate_set.operations.contains_key(id) {
             return Err(GateSetError::NativeOperationMissing {
@@ -2523,7 +2566,7 @@ struct StableHasher(u64);
 
 impl Default for StableHasher {
     fn default() -> Self {
-        Self(0xcbf29ce484222325)
+        Self(0xcbf2_9ce4_8422_2325)
     }
 }
 
@@ -2535,9 +2578,7 @@ impl Hasher for StableHasher {
     fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
             self.0 ^= u64::from(*byte);
-            self.0 = self
-                .0
-                .wrapping_mul(0x100000001b3);
+            self.0 = self.0.wrapping_mul(0x0100_0000_01b3);
         }
     }
 }
@@ -2594,38 +2635,23 @@ mod tests {
 
     #[test]
     fn builtin_operation_uses_canonical_ir() {
-        let operation =
-            TargetOperation::builtin(GateKind::RZ).expect("valid gate");
+        let operation = TargetOperation::builtin(GateKind::RZ).expect("valid gate");
 
-        assert_eq!(
-            operation.id().as_str(),
-            "builtin.rz"
-        );
+        assert_eq!(operation.id().as_str(), "builtin.rz");
 
-        assert_eq!(
-            operation.gate_kind(),
-            Some(GateKind::RZ)
-        );
+        assert_eq!(operation.gate_kind(), Some(GateKind::RZ));
 
-        assert_eq!(
-            operation.arity(),
-            Arity::exact(1)
-        );
+        assert_eq!(operation.arity(), Arity::exact(1));
 
-        assert_eq!(
-            operation.parameter_policy(),
-            ParameterPolicy::Exact(1)
-        );
+        assert_eq!(operation.parameter_policy(), ParameterPolicy::Exact(1));
     }
 
     #[test]
     fn builtin_gate_set_supports_lookup_by_kind() {
         let mut set = TargetGateSet::new();
 
-        set.insert_native_builtin(GateKind::X)
-            .expect("insert X");
-        set.insert_native_builtin(GateKind::CX)
-            .expect("insert CX");
+        set.insert_native_builtin(GateKind::X).expect("insert X");
+        set.insert_native_builtin(GateKind::CX).expect("insert CX");
 
         assert!(set.contains_gate_kind(GateKind::X));
         assert!(set.contains_gate_kind(GateKind::CX));
@@ -2654,8 +2680,7 @@ mod tests {
 
     #[test]
     fn arity_is_checked() {
-        let operation =
-            TargetOperation::builtin(GateKind::CX).expect("valid gate");
+        let operation = TargetOperation::builtin(GateKind::CX).expect("valid gate");
 
         assert!(operation.accepts_arity(2));
         assert!(!operation.accepts_arity(1));
@@ -2664,8 +2689,7 @@ mod tests {
 
     #[test]
     fn parameter_count_is_checked() {
-        let operation =
-            TargetOperation::builtin(GateKind::U3).expect("valid gate");
+        let operation = TargetOperation::builtin(GateKind::U3).expect("valid gate");
 
         assert!(operation.accepts_parameter_count(3));
         assert!(!operation.accepts_parameter_count(2));
@@ -2676,11 +2700,9 @@ mod tests {
     fn native_and_required_sets_are_tracked() {
         let mut set = TargetGateSet::new();
 
-        set.insert_native_builtin(GateKind::RZ)
-            .expect("insert RZ");
+        set.insert_native_builtin(GateKind::RZ).expect("insert RZ");
 
-        set.mark_required("builtin.rz")
-            .expect("mark required");
+        set.mark_required("builtin.rz").expect("mark required");
 
         assert!(set.is_native("builtin.rz"));
         assert!(set.is_required("builtin.rz"));
@@ -2689,9 +2711,7 @@ mod tests {
     #[test]
     fn fingerprints_are_deterministic() {
         let mut first = TargetGateSet::new();
-        first
-            .insert_native_builtin(GateKind::X)
-            .expect("insert X");
+        first.insert_native_builtin(GateKind::X).expect("insert X");
         first
             .insert_native_builtin(GateKind::CX)
             .expect("insert CX");
@@ -2700,17 +2720,14 @@ mod tests {
         second
             .insert_native_builtin(GateKind::CX)
             .expect("insert CX");
-        second
-            .insert_native_builtin(GateKind::X)
-            .expect("insert X");
+        second.insert_native_builtin(GateKind::X).expect("insert X");
 
         assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn standard_clifford_t_is_valid() {
-        let set = standard::clifford_t()
-            .expect("standard Clifford+T set");
+        let set = standard::clifford_t().expect("standard Clifford+T set");
 
         assert!(set.contains_gate_kind(GateKind::H));
         assert!(set.contains_gate_kind(GateKind::CX));
@@ -2722,8 +2739,7 @@ mod tests {
 
     #[test]
     fn standard_rotations_plus_cx_is_valid() {
-        let set = standard::rotations_plus_cx()
-            .expect("rotation/CX gate set");
+        let set = standard::rotations_plus_cx().expect("rotation/CX gate set");
 
         assert!(set.contains_gate_kind(GateKind::RX));
         assert!(set.contains_gate_kind(GateKind::RY));
@@ -2735,13 +2751,9 @@ mod tests {
 
     #[test]
     fn all_current_gate_kinds_are_constructible() {
-        let set = standard::all_current_ir_gates()
-            .expect("all current gate kinds");
+        let set = standard::all_current_ir_gates().expect("all current gate kinds");
 
-        assert_eq!(
-            set.len(),
-            all_current_gate_kinds().len()
-        );
+        assert_eq!(set.len(), all_current_gate_kinds().len());
 
         for gate in all_current_gate_kinds() {
             assert!(set.contains_gate_kind(gate));
@@ -2770,9 +2782,7 @@ mod tests {
 
     #[test]
     fn custom_operation_is_supported() {
-        let id =
-            OperationId::new("custom.native_entangler")
-                .expect("valid ID");
+        let id = OperationId::new("custom.native_entangler").expect("valid ID");
 
         let operation = TargetOperation::custom(
             id,
@@ -2787,8 +2797,7 @@ mod tests {
 
         let mut set = TargetGateSet::new();
 
-        set.insert(operation)
-            .expect("insert custom operation");
+        set.insert(operation).expect("insert custom operation");
 
         assert!(set.contains("custom.native_entangler"));
         assert!(set.contains("native_entangler"));

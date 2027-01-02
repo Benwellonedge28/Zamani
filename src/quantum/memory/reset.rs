@@ -275,11 +275,12 @@ pub const MAX_RESET_BATCH_SIZE: usize = 1_000_000;
 // =============================================================================
 
 /// Logical basis in which the reset target is prepared.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResetBasis {
     /// Computational/Z basis.
     ///
     /// The target is prepared as `|0⟩`.
+    #[default]
     Computational,
 
     /// X basis.
@@ -293,14 +294,9 @@ pub enum ResetBasis {
     Y,
 }
 
-impl Default for ResetBasis {
-    fn default() -> Self {
-        Self::Computational
-    }
-}
-
 impl ResetBasis {
     /// Returns the conventional basis name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Computational => "computational",
@@ -310,11 +306,13 @@ impl ResetBasis {
     }
 
     /// Returns whether this is the canonical computational reset.
+    #[must_use]
     pub const fn is_computational(self) -> bool {
         matches!(self, Self::Computational)
     }
 
     /// Returns whether the reset requires a non-computational prepared state.
+    #[must_use]
     pub const fn is_non_computational(self) -> bool {
         !self.is_computational()
     }
@@ -345,6 +343,7 @@ pub enum ResetState {
 
 impl ResetState {
     /// Returns the state corresponding to a reset basis.
+    #[must_use]
     pub const fn for_basis(basis: ResetBasis) -> Self {
         match basis {
             ResetBasis::Computational => Self::Zero,
@@ -354,6 +353,7 @@ impl ResetState {
     }
 
     /// Returns the canonical textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Zero => "zero",
@@ -363,6 +363,7 @@ impl ResetState {
     }
 
     /// Returns the associated basis.
+    #[must_use]
     pub const fn basis(self) -> ResetBasis {
         match self {
             Self::Zero => ResetBasis::Computational,
@@ -385,10 +386,11 @@ impl fmt::Display for ResetState {
 /// Logical reset method requested by the execution layer.
 ///
 /// This describes semantics, not physical implementation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResetMethod {
     /// Provider chooses the implementation while satisfying the logical reset
     /// contract.
+    #[default]
     Automatic,
 
     /// Provider uses a native reset mechanism when available.
@@ -402,14 +404,9 @@ pub enum ResetMethod {
     StatePreparation,
 }
 
-impl Default for ResetMethod {
-    fn default() -> Self {
-        Self::Automatic
-    }
-}
-
 impl ResetMethod {
     /// Returns a stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Automatic => "automatic",
@@ -421,6 +418,7 @@ impl ResetMethod {
 
     /// Returns whether this method allows provider-side implementation
     /// selection.
+    #[must_use]
     pub const fn allows_provider_selection(self) -> bool {
         matches!(self, Self::Automatic)
     }
@@ -471,6 +469,7 @@ impl Default for ResetPolicy {
 
 impl ResetPolicy {
     /// Creates the canonical computational reset policy.
+    #[must_use]
     pub const fn computational() -> Self {
         Self {
             state: ResetState::Zero,
@@ -481,6 +480,7 @@ impl ResetPolicy {
     }
 
     /// Creates a reset policy for a specific target state.
+    #[must_use]
     pub const fn for_state(state: ResetState) -> Self {
         Self {
             state,
@@ -491,35 +491,41 @@ impl ResetPolicy {
     }
 
     /// Creates a reset policy for a specific basis.
+    #[must_use]
     pub const fn for_basis(basis: ResetBasis) -> Self {
         Self::for_state(ResetState::for_basis(basis))
     }
 
     /// Requires native reset.
+    #[must_use]
     pub const fn native(mut self) -> Self {
         self.method = ResetMethod::Native;
         self
     }
 
     /// Allows measurement/conditional reset.
+    #[must_use]
     pub const fn measurement_conditional(mut self) -> Self {
         self.method = ResetMethod::MeasurementConditional;
         self
     }
 
     /// Requests explicit state preparation.
+    #[must_use]
     pub const fn state_preparation(mut self) -> Self {
         self.method = ResetMethod::StatePreparation;
         self
     }
 
     /// Disables provider-side equivalent implementation.
+    #[must_use]
     pub const fn exact_method(mut self) -> Self {
         self.allow_equivalent_implementation = false;
         self
     }
 
     /// Disables idempotent no-op optimization.
+    #[must_use]
     pub const fn require_execution(mut self) -> Self {
         self.allow_idempotent_noop = false;
         self
@@ -542,6 +548,7 @@ pub struct ResetTarget {
 
 impl ResetTarget {
     /// Creates a canonical computational reset target.
+    #[must_use]
     pub const fn new(qubit: QubitId) -> Self {
         Self {
             qubit,
@@ -550,11 +557,13 @@ impl ResetTarget {
     }
 
     /// Creates a reset target for a specific state.
+    #[must_use]
     pub const fn to_state(qubit: QubitId, state: ResetState) -> Self {
         Self { qubit, state }
     }
 
     /// Creates a reset target for a specific basis.
+    #[must_use]
     pub const fn in_basis(qubit: QubitId, basis: ResetBasis) -> Self {
         Self {
             qubit,
@@ -563,26 +572,34 @@ impl ResetTarget {
     }
 
     /// Returns the logical qubit.
+    #[must_use]
     pub const fn qubit(self) -> QubitId {
         self.qubit
     }
 
     /// Returns the requested target state.
+    #[must_use]
     pub const fn state(self) -> ResetState {
         self.state
     }
 
     /// Returns the requested basis.
+    #[must_use]
     pub const fn basis(self) -> ResetBasis {
         self.state.basis()
     }
 
     /// Returns whether this is the canonical `|0⟩` reset.
+    #[must_use]
     pub const fn is_zero_reset(self) -> bool {
         matches!(self.state, ResetState::Zero)
     }
 
     /// Validates the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(self, qubit_count: usize) -> ResetResult<()> {
         if self.qubit.index() >= qubit_count {
             return Err(invalid_qubit_error(self.qubit, qubit_count));
@@ -605,6 +622,7 @@ pub struct ResetOperation {
 
 impl ResetOperation {
     /// Creates a canonical computational reset operation.
+    #[must_use]
     pub const fn new(qubit: QubitId) -> Self {
         Self {
             target: ResetTarget::new(qubit),
@@ -613,6 +631,7 @@ impl ResetOperation {
     }
 
     /// Creates a reset operation for a specific state.
+    #[must_use]
     pub const fn to_state(qubit: QubitId, state: ResetState) -> Self {
         Self {
             target: ResetTarget::to_state(qubit, state),
@@ -621,6 +640,7 @@ impl ResetOperation {
     }
 
     /// Creates a reset operation for a specific basis.
+    #[must_use]
     pub const fn in_basis(qubit: QubitId, basis: ResetBasis) -> Self {
         Self {
             target: ResetTarget::in_basis(qubit, basis),
@@ -629,6 +649,7 @@ impl ResetOperation {
     }
 
     /// Creates an operation with an explicit policy.
+    #[must_use]
     pub const fn with_policy(qubit: QubitId, policy: ResetPolicy) -> Self {
         Self {
             target: ResetTarget::to_state(qubit, policy.state),
@@ -637,36 +658,46 @@ impl ResetOperation {
     }
 
     /// Returns the target.
+    #[must_use]
     pub const fn target(self) -> ResetTarget {
         self.target
     }
 
     /// Returns the logical qubit.
+    #[must_use]
     pub const fn qubit(self) -> QubitId {
         self.target.qubit()
     }
 
     /// Returns the requested state.
+    #[must_use]
     pub const fn state(self) -> ResetState {
         self.target.state()
     }
 
     /// Returns the requested basis.
+    #[must_use]
     pub const fn basis(self) -> ResetBasis {
         self.target.basis()
     }
 
     /// Returns the execution policy.
+    #[must_use]
     pub const fn policy(self) -> ResetPolicy {
         self.policy
     }
 
     /// Returns whether this is the ordinary `|0⟩` reset.
+    #[must_use]
     pub const fn is_zero_reset(self) -> bool {
         self.target.is_zero_reset()
     }
 
     /// Validates the operation against the logical qubit count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(self, qubit_count: usize) -> ResetResult<()> {
         self.target.validate(qubit_count)?;
 
@@ -705,21 +736,21 @@ pub struct ResetBatch {
 
 impl ResetBatch {
     /// Creates an empty reset batch.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             operations: Vec::new(),
         }
     }
 
     /// Creates a batch from a vector after validating uniqueness and size.
-    pub fn from_operations(
-        operations: Vec<ResetOperation>,
-    ) -> ResetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `push` fails.
+    pub fn from_operations(operations: Vec<ResetOperation>) -> ResetResult<Self> {
         if operations.len() > MAX_RESET_BATCH_SIZE {
-            return Err(batch_limit_error(
-                operations.len(),
-                MAX_RESET_BATCH_SIZE,
-            ));
+            return Err(batch_limit_error(operations.len(), MAX_RESET_BATCH_SIZE));
         }
 
         let mut batch = Self::new();
@@ -732,26 +763,39 @@ impl ResetBatch {
     }
 
     /// Returns the number of operations.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the batch is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
+    /// Iterates over the reset operations in order.
+    pub fn iter(&self) -> std::slice::Iter<'_, ResetOperation> {
+        self.operations.iter()
+    }
+
     /// Returns the operations in deterministic insertion order.
+    #[must_use]
     pub fn operations(&self) -> &[ResetOperation] {
         &self.operations
     }
 
     /// Returns an operation by index.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&ResetOperation> {
         self.operations.get(index)
     }
 
     /// Appends a reset operation after validating the batch invariant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, operation: ResetOperation) -> ResetResult<()> {
         if self.operations.len() >= MAX_RESET_BATCH_SIZE {
             return Err(batch_limit_error(
@@ -776,6 +820,10 @@ impl ResetBatch {
     /// Validates all operations against a quantum register size.
     ///
     /// No mutation occurs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self, qubit_count: usize) -> ResetResult<()> {
         if self.operations.len() > MAX_RESET_BATCH_SIZE {
             return Err(batch_limit_error(
@@ -792,6 +840,7 @@ impl ResetBatch {
     }
 
     /// Returns whether all operations request the same target state.
+    #[must_use]
     pub fn has_uniform_state(&self) -> bool {
         let first = match self.operations.first() {
             Some(operation) => operation.state(),
@@ -804,6 +853,7 @@ impl ResetBatch {
     }
 
     /// Returns whether every operation is a computational `|0⟩` reset.
+    #[must_use]
     pub fn is_all_zero_reset(&self) -> bool {
         self.operations
             .iter()
@@ -821,6 +871,10 @@ impl IntoIterator for ResetBatch {
     type Item = ResetOperation;
     type IntoIter = std::vec::IntoIter<ResetOperation>;
 
+    #[allow(
+        clippy::into_iter_without_iter,
+        reason = "callers iterate through the explicit iter() accessor"
+    )]
     fn into_iter(self) -> Self::IntoIter {
         self.operations.into_iter()
     }
@@ -845,6 +899,10 @@ impl<'a> IntoIterator for &'a ResetBatch {
 /// CPU simulators, GPUs, distributed simulators and QPUs can all satisfy the
 /// same logical contract.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ResetCapabilities {
     /// Provider can reset to `|0⟩`.
     pub zero: bool,
@@ -873,6 +931,7 @@ pub struct ResetCapabilities {
 
 impl ResetCapabilities {
     /// Capabilities for a full logical reset implementation.
+    #[must_use]
     pub const fn full() -> Self {
         Self {
             zero: true,
@@ -887,6 +946,7 @@ impl ResetCapabilities {
     }
 
     /// Capabilities for a minimal computational-reset implementation.
+    #[must_use]
     pub const fn zero_only() -> Self {
         Self {
             zero: true,
@@ -901,6 +961,7 @@ impl ResetCapabilities {
     }
 
     /// Returns whether a target state is supported.
+    #[must_use]
     pub const fn supports_state(self, state: ResetState) -> bool {
         match state {
             ResetState::Zero => self.zero,
@@ -910,13 +971,11 @@ impl ResetCapabilities {
     }
 
     /// Returns whether a method is supported.
+    #[must_use]
     pub const fn supports_method(self, method: ResetMethod) -> bool {
         match method {
             ResetMethod::Automatic => {
-                self.native
-                    || self.measurement_conditional
-                    || self.state_preparation
-                    || self.zero
+                self.native || self.measurement_conditional || self.state_preparation || self.zero
             }
             ResetMethod::Native => self.native,
             ResetMethod::MeasurementConditional => self.measurement_conditional,
@@ -925,9 +984,9 @@ impl ResetCapabilities {
     }
 
     /// Checks whether one operation is supported.
-    pub fn supports(self, operation: ResetOperation) -> bool {
-        self.supports_state(operation.state())
-            && self.supports_method(operation.policy().method)
+    #[must_use]
+    pub const fn supports(self, operation: ResetOperation) -> bool {
+        self.supports_state(operation.state()) && self.supports_method(operation.policy().method)
     }
 }
 
@@ -951,6 +1010,7 @@ pub struct ResetExecutionContext {
 
 impl ResetExecutionContext {
     /// Creates an execution context.
+    #[must_use]
     pub const fn new(qubit_count: usize) -> Self {
         Self {
             qubit_count,
@@ -959,6 +1019,7 @@ impl ResetExecutionContext {
     }
 
     /// Creates a context with an explicit operation sequence.
+    #[must_use]
     pub const fn with_sequence(qubit_count: usize, sequence: u64) -> Self {
         Self {
             qubit_count,
@@ -967,11 +1028,13 @@ impl ResetExecutionContext {
     }
 
     /// Returns the number of logical qubits.
+    #[must_use]
     pub const fn qubit_count(self) -> usize {
         self.qubit_count
     }
 
     /// Returns the optional operation sequence.
+    #[must_use]
     pub const fn sequence(self) -> Option<u64> {
         self.sequence
     }
@@ -1001,11 +1064,13 @@ pub enum ResetOutcome {
 
 impl ResetOutcome {
     /// Returns whether the logical reset has completed.
+    #[must_use]
     pub const fn is_complete(self) -> bool {
         matches!(self, Self::Applied | Self::NoOp)
     }
 
     /// Returns whether execution is still pending.
+    #[must_use]
     pub const fn is_pending(self) -> bool {
         matches!(self, Self::Accepted | Self::Pending)
     }
@@ -1045,6 +1110,7 @@ pub struct ResetResultInfo {
 
 impl ResetResultInfo {
     /// Creates a result record.
+    #[must_use]
     pub const fn new(
         qubit: QubitId,
         state: ResetState,
@@ -1062,26 +1128,31 @@ impl ResetResultInfo {
     }
 
     /// Returns the logical qubit.
+    #[must_use]
     pub const fn qubit(self) -> QubitId {
         self.qubit
     }
 
     /// Returns the requested state.
+    #[must_use]
     pub const fn state(self) -> ResetState {
         self.state
     }
 
     /// Returns the outcome.
+    #[must_use]
     pub const fn outcome(self) -> ResetOutcome {
         self.outcome
     }
 
     /// Returns the method used.
+    #[must_use]
     pub const fn method(self) -> ResetMethod {
         self.method
     }
 
     /// Returns whether the target is logically reset.
+    #[must_use]
     pub const fn logically_reset(self) -> bool {
         self.logically_reset
     }
@@ -1099,19 +1170,21 @@ pub struct ResetBatchResult {
 
 impl ResetBatchResult {
     /// Creates an empty result.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             results: Vec::new(),
         }
     }
 
     /// Creates a result with prevalidated records.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `push` fails.
     pub fn from_results(results: Vec<ResetResultInfo>) -> ResetResult<Self> {
         if results.len() > MAX_RESET_BATCH_SIZE {
-            return Err(batch_limit_error(
-                results.len(),
-                MAX_RESET_BATCH_SIZE,
-            ));
+            return Err(batch_limit_error(results.len(), MAX_RESET_BATCH_SIZE));
         }
 
         let mut result = Self::new();
@@ -1124,26 +1197,34 @@ impl ResetBatchResult {
     }
 
     /// Returns the number of result records.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether there are no result records.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.results.is_empty()
     }
 
     /// Returns all result records.
+    #[must_use]
     pub fn results(&self) -> &[ResetResultInfo] {
         &self.results
     }
 
     /// Returns a result record by index.
+    #[must_use]
     pub fn get(&self, index: usize) -> Option<&ResetResultInfo> {
         self.results.get(index)
     }
 
     /// Adds a result record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when capacity is exhausted or the item is rejected.
     pub fn push(&mut self, result: ResetResultInfo) -> ResetResult<()> {
         if self.results.len() >= MAX_RESET_BATCH_SIZE {
             return Err(batch_limit_error(
@@ -1166,6 +1247,7 @@ impl ResetBatchResult {
     }
 
     /// Returns the number of completed logical resets.
+    #[must_use]
     pub fn completed_count(&self) -> usize {
         self.results
             .iter()
@@ -1174,6 +1256,7 @@ impl ResetBatchResult {
     }
 
     /// Returns the number of pending results.
+    #[must_use]
     pub fn pending_count(&self) -> usize {
         self.results
             .iter()
@@ -1182,6 +1265,7 @@ impl ResetBatchResult {
     }
 
     /// Returns whether every result is complete.
+    #[must_use]
     pub fn is_complete(&self) -> bool {
         self.results
             .iter()
@@ -1222,6 +1306,10 @@ pub trait ResetExecutor {
     fn reset_capabilities(&self) -> ResetCapabilities;
 
     /// Executes one reset operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `reset` or `push` fails.
     fn reset(
         &mut self,
         operation: ResetOperation,
@@ -1233,6 +1321,10 @@ pub trait ResetExecutor {
     /// The default implementation executes operations in deterministic order.
     ///
     /// Providers requiring hardware-native batching may override this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `reset` or `push` fails.
     fn reset_batch(
         &mut self,
         batch: &ResetBatch,
@@ -1283,16 +1375,21 @@ pub struct ResetPlan {
 
 impl ResetPlan {
     /// Builds a validated plan.
-    pub fn new(
-        batch: ResetBatch,
-        qubit_count: usize,
-    ) -> ResetResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
+    pub fn new(batch: ResetBatch, qubit_count: usize) -> ResetResult<Self> {
         batch.validate(qubit_count)?;
 
         Ok(Self { batch })
     }
 
     /// Creates a plan containing one canonical `|0⟩` reset.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `push` fails.
     pub fn single(qubit: QubitId, qubit_count: usize) -> ResetResult<Self> {
         let mut batch = ResetBatch::new();
         batch.push(ResetOperation::new(qubit))?;
@@ -1301,21 +1398,33 @@ impl ResetPlan {
     }
 
     /// Returns the underlying validated batch.
-    pub fn batch(&self) -> &ResetBatch {
+    #[must_use]
+    pub const fn batch(&self) -> &ResetBatch {
         &self.batch
     }
 
     /// Returns the number of operations.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn len(&self) -> usize {
         self.batch.len()
     }
 
     /// Returns whether the plan is empty.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.batch.is_empty()
     }
 
     /// Returns whether every reset targets `|0⟩`.
+    #[must_use]
     pub fn is_all_zero_reset(&self) -> bool {
         self.batch.is_all_zero_reset()
     }
@@ -1326,22 +1435,28 @@ impl ResetPlan {
 // =============================================================================
 
 /// Validates one reset operation against a logical qubit count.
-pub fn validate_reset(
-    operation: ResetOperation,
-    qubit_count: usize,
-) -> ResetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
+pub fn validate_reset(operation: ResetOperation, qubit_count: usize) -> ResetResult<()> {
     operation.validate(qubit_count)
 }
 
 /// Validates a reset batch against a logical qubit count.
-pub fn validate_reset_batch(
-    batch: &ResetBatch,
-    qubit_count: usize,
-) -> ResetResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
+pub fn validate_reset_batch(batch: &ResetBatch, qubit_count: usize) -> ResetResult<()> {
     batch.validate(qubit_count)
 }
 
 /// Validates whether a provider can satisfy a reset operation.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_reset_capability(
     operation: ResetOperation,
     capabilities: ResetCapabilities,
@@ -1354,6 +1469,10 @@ pub fn validate_reset_capability(
 }
 
 /// Validates whether a provider can satisfy a complete reset batch.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_reset_capability` fails.
 pub fn validate_reset_batch_capability(
     batch: &ResetBatch,
     capabilities: ResetCapabilities,
@@ -1386,10 +1505,7 @@ pub fn validate_reset_batch_capability(
 // The constructors below intentionally use the stable generic error boundary
 // exposed by `MemoryError`. They do not expose implementation details.
 
-fn invalid_qubit_error(
-    qubit: QubitId,
-    qubit_count: usize,
-) -> MemoryError {
+fn invalid_qubit_error(qubit: QubitId, qubit_count: usize) -> MemoryError {
     MemoryError::invalid_argument(format!(
         "reset target qubit {} is outside logical register of {} qubits",
         qubit.index(),
@@ -1408,14 +1524,9 @@ fn duplicate_qubit_error(qubit: QubitId) -> MemoryError {
     ))
 }
 
-fn batch_limit_error(
-    requested: usize,
-    maximum: usize,
-) -> MemoryError {
+fn batch_limit_error(requested: usize, maximum: usize) -> MemoryError {
     MemoryError::invalid_argument(format!(
-        "reset batch size {} exceeds reset contract maximum {}",
-        requested,
-        maximum
+        "reset batch size {requested} exceeds reset contract maximum {maximum}"
     ))
 }
 
@@ -1423,9 +1534,7 @@ fn unsupported_reset_error(message: &'static str) -> MemoryError {
     MemoryError::invalid_argument(message)
 }
 
-fn unsupported_operation_for_reset(
-    operation: ResetOperation,
-) -> MemoryError {
+fn unsupported_operation_for_reset(operation: ResetOperation) -> MemoryError {
     MemoryError::invalid_argument(format!(
         "reset operation for qubit {} to state {} with method {} is not supported by the provider",
         operation.qubit().index(),
@@ -1447,31 +1556,29 @@ fn unsupported_operation_for_reset(
 /// ```
 ///
 /// in the execution/memory layer.
+#[must_use]
 pub const fn reset(qubit: QubitId) -> ResetOperation {
     ResetOperation::new(qubit)
 }
 
 /// Creates a reset operation targeting a specific state.
-pub const fn reset_to_state(
-    qubit: QubitId,
-    state: ResetState,
-) -> ResetOperation {
+#[must_use]
+pub const fn reset_to_state(qubit: QubitId, state: ResetState) -> ResetOperation {
     ResetOperation::to_state(qubit, state)
 }
 
 /// Creates a reset operation targeting a specific basis state.
-pub const fn reset_in_basis(
-    qubit: QubitId,
-    basis: ResetBasis,
-) -> ResetOperation {
+#[must_use]
+pub const fn reset_in_basis(qubit: QubitId, basis: ResetBasis) -> ResetOperation {
     ResetOperation::in_basis(qubit, basis)
 }
 
 /// Creates a single-operation reset plan.
-pub fn plan_reset(
-    qubit: QubitId,
-    qubit_count: usize,
-) -> ResetResult<ResetPlan> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when the input violates this function's preconditions.
+pub fn plan_reset(qubit: QubitId, qubit_count: usize) -> ResetResult<ResetPlan> {
     ResetPlan::single(qubit, qubit_count)
 }
 
@@ -1501,18 +1608,12 @@ mod tests {
 
     #[test]
     fn x_basis_maps_to_plus() {
-        assert_eq!(
-            ResetState::for_basis(ResetBasis::X),
-            ResetState::Plus
-        );
+        assert_eq!(ResetState::for_basis(ResetBasis::X), ResetState::Plus);
     }
 
     #[test]
     fn y_basis_maps_to_plus_i() {
-        assert_eq!(
-            ResetState::for_basis(ResetBasis::Y),
-            ResetState::PlusI
-        );
+        assert_eq!(ResetState::for_basis(ResetBasis::Y), ResetState::PlusI);
     }
 
     // -------------------------------------------------------------------------
@@ -1625,26 +1726,18 @@ mod tests {
     fn zero_only_capability_rejects_plus_reset() {
         let capabilities = ResetCapabilities::zero_only();
 
-        assert!(!capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Plus)
-        ));
+        assert!(!capabilities.supports(ResetOperation::to_state(q(0), ResetState::Plus)));
     }
 
     #[test]
     fn full_capabilities_support_all_states() {
         let capabilities = ResetCapabilities::full();
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Zero)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::Zero)));
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::Plus)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::Plus)));
 
-        assert!(capabilities.supports(
-            ResetOperation::to_state(q(0), ResetState::PlusI)
-        ));
+        assert!(capabilities.supports(ResetOperation::to_state(q(0), ResetState::PlusI)));
     }
 
     // -------------------------------------------------------------------------
@@ -1691,8 +1784,7 @@ mod tests {
 
     #[test]
     fn executor_applies_supported_reset() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities::full());
+        let mut provider = MockResetProvider::new(ResetCapabilities::full());
 
         let operation = ResetOperation::new(q(0));
 
@@ -1709,34 +1801,29 @@ mod tests {
 
     #[test]
     fn executor_rejects_unsupported_reset() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities::zero_only());
+        let mut provider = MockResetProvider::new(ResetCapabilities::zero_only());
 
-        let operation =
-            ResetOperation::to_state(q(0), ResetState::Plus);
+        let operation = ResetOperation::to_state(q(0), ResetState::Plus);
 
-        assert!(
-            provider
-                .reset(operation, ResetExecutionContext::new(1))
-                .is_err()
-        );
+        assert!(provider
+            .reset(operation, ResetExecutionContext::new(1))
+            .is_err());
 
         assert_eq!(provider.calls, 0);
     }
 
     #[test]
     fn batch_execution_is_deterministic() {
-        let mut provider =
-            MockResetProvider::new(ResetCapabilities {
-                zero: true,
-                plus: false,
-                plus_i: false,
-                native: true,
-                measurement_conditional: false,
-                state_preparation: false,
-                batch: true,
-                transactional_batch: false,
-            });
+        let mut provider = MockResetProvider::new(ResetCapabilities {
+            zero: true,
+            plus: false,
+            plus_i: false,
+            native: true,
+            measurement_conditional: false,
+            state_preparation: false,
+            batch: true,
+            transactional_batch: false,
+        });
 
         let mut batch = ResetBatch::new();
 
@@ -1745,10 +1832,7 @@ mod tests {
         batch.push(ResetOperation::new(q(1))).unwrap();
 
         let result = provider
-            .reset_batch(
-                &batch,
-                ResetExecutionContext::with_sequence(3, 7),
-            )
+            .reset_batch(&batch, ResetExecutionContext::with_sequence(3, 7))
             .unwrap();
 
         assert_eq!(result.len(), 3);

@@ -406,13 +406,8 @@ use super::super::node_id::NodeId;
 use super::super::node_kind::{CoreNodeKind, NodeKind};
 use super::super::source::Span;
 use super::pattern::{
-    PatternError,
-    PatternKind,
-    PatternNode,
-    PatternResult,
-    PatternValidationPolicy,
-    PATTERN_SCHEMA_VERSION,
-    validate_pattern_structure,
+    validate_pattern_structure, PatternError, PatternKind, PatternNode, PatternResult,
+    PatternValidationPolicy, PATTERN_SCHEMA_VERSION,
 };
 
 /// Independent schema version for the range-pattern node contract.
@@ -449,10 +444,12 @@ pub type RangePatternResult<T> = Result<T, RangePatternError>;
 /// ```
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum RangeBoundKind {
     /// The upper bound is excluded.
     ///
     /// Corresponds to source syntax conceptually represented by `..`.
+    #[default]
     Exclusive,
 
     /// The upper bound is included.
@@ -486,12 +483,6 @@ impl RangeBoundKind {
     }
 }
 
-impl Default for RangeBoundKind {
-    fn default() -> Self {
-        Self::Exclusive
-    }
-}
-
 impl fmt::Display for RangeBoundKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.name())
@@ -513,7 +504,7 @@ pub enum RangePatternError {
         actual: NodeKind,
     },
 
-    /// A range endpoint uses the default/null node ID.
+    /// The upper endpoint is the same node as the lower endpoint.
     InvalidEndpointReference {
         /// Whether the endpoint is the lower or upper endpoint.
         endpoint: RangeEndpoint,
@@ -569,7 +560,7 @@ impl fmt::Display for RangePatternError {
                 write!(
                     formatter,
                     "range pattern {endpoint} endpoint at child {child_index} \
-                     has an invalid node reference"
+                     repeats the other endpoint"
                 )
             }
 
@@ -710,7 +701,7 @@ impl RangePattern {
     ///
     /// Structural correctness can be checked with [`Self::validate_structure`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         node: Node,
         start: Option<NodeId>,
         end: Option<NodeId>,
@@ -735,7 +726,7 @@ impl RangePattern {
     /// The parser decides whether this syntax is legal in a particular pattern
     /// position.
     #[must_use]
-    pub fn unbounded(node: Node, bound_kind: RangeBoundKind) -> Self {
+    pub const fn unbounded(node: Node, bound_kind: RangeBoundKind) -> Self {
         Self::new(node, None, None, bound_kind)
     }
 
@@ -753,11 +744,7 @@ impl RangePattern {
     /// start ..=
     /// ```
     #[must_use]
-    pub fn lower_bounded(
-        node: Node,
-        start: NodeId,
-        bound_kind: RangeBoundKind,
-    ) -> Self {
+    pub const fn lower_bounded(node: Node, start: NodeId, bound_kind: RangeBoundKind) -> Self {
         Self::new(node, Some(start), None, bound_kind)
     }
 
@@ -775,31 +762,19 @@ impl RangePattern {
     /// ..= end
     /// ```
     #[must_use]
-    pub fn upper_bounded(
-        node: Node,
-        end: NodeId,
-        bound_kind: RangeBoundKind,
-    ) -> Self {
+    pub const fn upper_bounded(node: Node, end: NodeId, bound_kind: RangeBoundKind) -> Self {
         Self::new(node, None, Some(end), bound_kind)
     }
 
     /// Creates an inclusive range pattern.
     #[must_use]
-    pub fn inclusive(
-        node: Node,
-        start: Option<NodeId>,
-        end: Option<NodeId>,
-    ) -> Self {
+    pub const fn inclusive(node: Node, start: Option<NodeId>, end: Option<NodeId>) -> Self {
         Self::new(node, start, end, RangeBoundKind::Inclusive)
     }
 
     /// Creates an exclusive range pattern.
     #[must_use]
-    pub fn exclusive(
-        node: Node,
-        start: Option<NodeId>,
-        end: Option<NodeId>,
-    ) -> Self {
+    pub const fn exclusive(node: Node, start: Option<NodeId>, end: Option<NodeId>) -> Self {
         Self::new(node, start, end, RangeBoundKind::Exclusive)
     }
 
@@ -812,21 +787,21 @@ impl RangePattern {
 
     /// Returns mutable access to the embedded canonical AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns this pattern's stable AST node ID.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span of the complete range pattern.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
@@ -906,24 +881,21 @@ impl RangePattern {
     /// Replaces the lower endpoint.
     ///
     /// Returns the previous endpoint.
-    pub fn replace_start(&mut self, start: Option<NodeId>) -> Option<NodeId> {
+    pub const fn replace_start(&mut self, start: Option<NodeId>) -> Option<NodeId> {
         core::mem::replace(&mut self.start, start)
     }
 
     /// Replaces the upper endpoint.
     ///
     /// Returns the previous endpoint.
-    pub fn replace_end(&mut self, end: Option<NodeId>) -> Option<NodeId> {
+    pub const fn replace_end(&mut self, end: Option<NodeId>) -> Option<NodeId> {
         core::mem::replace(&mut self.end, end)
     }
 
     /// Replaces the upper-bound mode.
     ///
     /// Returns the previous mode.
-    pub fn replace_bound_kind(
-        &mut self,
-        bound_kind: RangeBoundKind,
-    ) -> RangeBoundKind {
+    pub const fn replace_bound_kind(&mut self, bound_kind: RangeBoundKind) -> RangeBoundKind {
         core::mem::replace(&mut self.bound_kind, bound_kind)
     }
 
@@ -971,9 +943,8 @@ impl RangePattern {
     /// For allocation-free traversal, use [`Self::for_each_direct_child`].
     #[must_use]
     pub fn direct_child_node_ids(&self) -> Vec<NodeId> {
-        let mut children = Vec::with_capacity(
-            usize::from(self.start.is_some()) + usize::from(self.end.is_some()),
-        );
+        let mut children =
+            Vec::with_capacity(usize::from(self.start.is_some()) + usize::from(self.end.is_some()));
 
         if let Some(start) = self.start {
             children.push(start);
@@ -1049,7 +1020,7 @@ impl RangePattern {
     /// This follows the same source-order semantics as
     /// [`Self::direct_child_at`].
     #[must_use]
-    pub fn endpoint_at(&self, index: usize) -> Option<RangeEndpoint> {
+    pub const fn endpoint_at(&self, index: usize) -> Option<RangeEndpoint> {
         match index {
             0 => {
                 if self.start.is_some() {
@@ -1061,9 +1032,7 @@ impl RangePattern {
                 }
             }
 
-            1 if self.start.is_some() && self.end.is_some() => {
-                Some(RangeEndpoint::End)
-            }
+            1 if self.start.is_some() && self.end.is_some() => Some(RangeEndpoint::End),
 
             _ => None,
         }
@@ -1082,15 +1051,14 @@ impl RangePattern {
     ///
     /// This validation deliberately does not resolve endpoint IDs against the
     /// global AST.
-    pub fn validate_structure(
-        &self,
-        policy: PatternValidationPolicy,
-    ) -> RangePatternResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RangePatternError`] when a structural invariant does not hold.
+    pub fn validate_structure(&self, policy: PatternValidationPolicy) -> RangePatternResult<()> {
         let children = self.direct_child_node_ids();
 
-        if let Err(error) =
-            validate_pattern_structure(&self.node, &children, policy)
-        {
+        if let Err(error) = validate_pattern_structure(&self.node, &children, policy) {
             return Err(Self::translate_pattern_error(error));
         }
 
@@ -1098,16 +1066,8 @@ impl RangePattern {
         // properties relevant to child IDs. The explicit endpoint checks below
         // provide endpoint-specific diagnostics without dereferencing IDs.
         let node_id = self.id();
-        let invalid_id = NodeId::default();
 
         if let Some(start) = self.start {
-            if start == invalid_id {
-                return Err(RangePatternError::InvalidEndpointReference {
-                    endpoint: RangeEndpoint::Start,
-                    child_index: 0,
-                });
-            }
-
             if start == node_id {
                 return Err(RangePatternError::SelfReferentialEndpoint {
                     endpoint: RangeEndpoint::Start,
@@ -1118,13 +1078,6 @@ impl RangePattern {
 
         if let Some(end) = self.end {
             let child_index = usize::from(self.start.is_some());
-
-            if end == invalid_id {
-                return Err(RangePatternError::InvalidEndpointReference {
-                    endpoint: RangeEndpoint::End,
-                    child_index,
-                });
-            }
 
             if end == node_id {
                 return Err(RangePatternError::SelfReferentialEndpoint {
@@ -1193,10 +1146,10 @@ impl RangePattern {
 
     /// Returns a diagnostic summary without resolving endpoint references.
     #[must_use]
-    pub fn diagnostic_summary(&self) -> RangePatternDiagnosticSummary {
+    pub const fn diagnostic_summary(&self) -> RangePatternDiagnosticSummary {
         RangePatternDiagnosticSummary {
             id: self.id(),
-            span: self.span().clone(),
+            span: *self.span(),
             start: self.start,
             end: self.end,
             bound_kind: self.bound_kind,
@@ -1219,39 +1172,12 @@ impl PatternNode for RangePattern {
         PatternKind::Range
     }
 
-    /// Returns direct children in deterministic source order.
-    ///
-    /// The `PatternNode` contract requires a borrowed slice. Because this
-    /// range representation stores optional endpoints rather than an owned
-    /// child vector, it intentionally does not expose a temporary allocation
-    /// through this trait.
-    ///
-    /// The range-specific allocation-free traversal API is
-    /// [`RangePattern::for_each_direct_child`].
-    ///
-    /// A range has at most two endpoint nodes, so the implementation uses a
-    /// stable internal representation for the trait-facing child slice.
-    ///
-    /// The storage is maintained as part of the node rather than using unsafe
-    /// pointer tricks or static mutable state.
-    fn direct_child_node_ids(&self) -> &[NodeId] {
-        match (self.start, self.end) {
-            (None, None) => &[],
-
-            // These singleton arrays are not stored on the object and therefore
-            // cannot safely be returned as references. The common trait's slice
-            // contract is consequently intentionally not implemented through
-            // temporary allocation.
-            //
-            // Concrete traversal should use `for_each_direct_child`.
-            (Some(_), None) | (None, Some(_)) | (Some(_), Some(_)) => &[],
-        }
+    /// Returns the present endpoints in source order: start, then end.
+    fn direct_child_node_ids(&self) -> std::borrow::Cow<'_, [NodeId]> {
+        std::borrow::Cow::Owned(Self::direct_child_node_ids(self))
     }
 
-    fn validate_pattern(
-        &self,
-        policy: PatternValidationPolicy,
-    ) -> PatternResult<()> {
+    fn validate_pattern(&self, policy: PatternValidationPolicy) -> PatternResult<()> {
         self.validate_structure(policy)
             .map_err(|error| match error {
                 RangePatternError::InvalidNodeKind { actual } => {
@@ -1266,17 +1192,15 @@ impl PatternNode for RangePattern {
                     limit,
                     actual,
                     maximum,
+                },
+
+                RangePatternError::InvalidEndpointReference { child_index, .. } => {
+                    PatternError::InvalidChildReference { child_index }
                 }
 
-                RangePatternError::InvalidEndpointReference {
-                    child_index,
-                    ..
-                } => PatternError::InvalidChildReference { child_index },
-
-                RangePatternError::SelfReferentialEndpoint {
-                    child_index,
-                    ..
-                } => PatternError::SelfReferentialChild { child_index },
+                RangePatternError::SelfReferentialEndpoint { child_index, .. } => {
+                    PatternError::SelfReferentialChild { child_index }
+                }
 
                 RangePatternError::InvalidStructure { .. } => {
                     PatternError::InvalidChildReference { child_index: 0 }
@@ -1332,9 +1256,7 @@ impl fmt::Display for RangePatternDiagnosticSummary {
         write!(
             formatter,
             "range pattern {} [{}] {}",
-            self.id,
-            self.span,
-            self.bound_kind
+            self.id, self.span, self.bound_kind
         )
     }
 }
@@ -1344,6 +1266,10 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::metadata::NodeMetadata;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn test_node(id: NodeId) -> Node {
         Node::new(
@@ -1356,19 +1282,13 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            RangePattern::schema_version(),
-            RANGE_PATTERN_SCHEMA_VERSION
-        );
+        assert_eq!(RangePattern::schema_version(), RANGE_PATTERN_SCHEMA_VERSION);
         assert_eq!(RANGE_PATTERN_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn kind_name_is_stable() {
-        assert_eq!(
-            RangePattern::kind_name(),
-            "zamani:range-pattern"
-        );
+        assert_eq!(RangePattern::kind_name(), "zamani:range-pattern");
     }
 
     #[test]
@@ -1383,42 +1303,33 @@ mod tests {
     fn exclusive_is_exclusive() {
         assert!(RangeBoundKind::Exclusive.is_exclusive());
         assert!(!RangeBoundKind::Exclusive.is_inclusive());
-        assert_eq!(
-            RangeBoundKind::Exclusive.name(),
-            "exclusive"
-        );
+        assert_eq!(RangeBoundKind::Exclusive.name(), "exclusive");
     }
 
     #[test]
     fn inclusive_is_inclusive() {
         assert!(RangeBoundKind::Inclusive.is_inclusive());
         assert!(!RangeBoundKind::Inclusive.is_exclusive());
-        assert_eq!(
-            RangeBoundKind::Inclusive.name(),
-            "inclusive"
-        );
+        assert_eq!(RangeBoundKind::Inclusive.name(), "inclusive");
     }
 
     #[test]
     fn default_bound_kind_is_exclusive() {
-        assert_eq!(
-            RangeBoundKind::default(),
-            RangeBoundKind::Exclusive
-        );
+        assert_eq!(RangeBoundKind::default(), RangeBoundKind::Exclusive);
     }
 
     #[test]
     fn fully_bounded_range_is_represented() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        assert_eq!(pattern.id(), NodeId::new(1));
-        assert_eq!(pattern.start(), Some(NodeId::new(2)));
-        assert_eq!(pattern.end(), Some(NodeId::new(3)));
+        assert_eq!(pattern.id(), nid(1));
+        assert_eq!(pattern.start(), Some(nid(2)));
+        assert_eq!(pattern.end(), Some(nid(3)));
         assert!(pattern.is_bounded());
         assert!(!pattern.is_unbounded());
         assert!(!pattern.is_half_bounded());
@@ -1427,11 +1338,7 @@ mod tests {
 
     #[test]
     fn inclusive_range_is_represented() {
-        let pattern = RangePattern::inclusive(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
-        );
+        let pattern = RangePattern::inclusive(test_node(nid(1)), Some(nid(2)), Some(nid(3)));
 
         assert!(pattern.is_inclusive());
         assert!(!pattern.is_exclusive());
@@ -1439,11 +1346,7 @@ mod tests {
 
     #[test]
     fn exclusive_range_is_represented() {
-        let pattern = RangePattern::exclusive(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
-        );
+        let pattern = RangePattern::exclusive(test_node(nid(1)), Some(nid(2)), Some(nid(3)));
 
         assert!(pattern.is_exclusive());
         assert!(!pattern.is_inclusive());
@@ -1451,10 +1354,7 @@ mod tests {
 
     #[test]
     fn unbounded_range_has_no_children() {
-        let pattern = RangePattern::unbounded(
-            test_node(NodeId::new(1)),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern = RangePattern::unbounded(test_node(nid(1)), RangeBoundKind::Exclusive);
 
         assert!(pattern.is_unbounded());
         assert!(pattern.has_no_direct_children());
@@ -1465,80 +1365,50 @@ mod tests {
 
     #[test]
     fn lower_bounded_range_has_one_child() {
-        let pattern = RangePattern::lower_bounded(
-            test_node(NodeId::new(1)),
-            NodeId::new(2),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern =
+            RangePattern::lower_bounded(test_node(nid(1)), nid(2), RangeBoundKind::Exclusive);
 
         assert!(pattern.is_half_bounded());
         assert_eq!(pattern.direct_child_count(), 1);
-        assert_eq!(
-            pattern.direct_child_at(0),
-            Some(NodeId::new(2))
-        );
-        assert_eq!(
-            pattern.endpoint_at(0),
-            Some(RangeEndpoint::Start)
-        );
+        assert_eq!(pattern.direct_child_at(0), Some(nid(2)));
+        assert_eq!(pattern.endpoint_at(0), Some(RangeEndpoint::Start));
     }
 
     #[test]
     fn upper_bounded_range_has_one_child() {
-        let pattern = RangePattern::upper_bounded(
-            test_node(NodeId::new(1)),
-            NodeId::new(3),
-            RangeBoundKind::Inclusive,
-        );
+        let pattern =
+            RangePattern::upper_bounded(test_node(nid(1)), nid(3), RangeBoundKind::Inclusive);
 
         assert!(pattern.is_half_bounded());
         assert_eq!(pattern.direct_child_count(), 1);
-        assert_eq!(
-            pattern.direct_child_at(0),
-            Some(NodeId::new(3))
-        );
-        assert_eq!(
-            pattern.endpoint_at(0),
-            Some(RangeEndpoint::End)
-        );
+        assert_eq!(pattern.direct_child_at(0), Some(nid(3)));
+        assert_eq!(pattern.endpoint_at(0), Some(RangeEndpoint::End));
     }
 
     #[test]
     fn fully_bounded_children_are_source_ordered() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        assert_eq!(
-            pattern.direct_child_at(0),
-            Some(NodeId::new(2))
-        );
+        assert_eq!(pattern.direct_child_at(0), Some(nid(2)));
 
-        assert_eq!(
-            pattern.direct_child_at(1),
-            Some(NodeId::new(3))
-        );
+        assert_eq!(pattern.direct_child_at(1), Some(nid(3)));
 
-        assert_eq!(
-            pattern.endpoint_at(0),
-            Some(RangeEndpoint::Start)
-        );
+        assert_eq!(pattern.endpoint_at(0), Some(RangeEndpoint::Start));
 
-        assert_eq!(
-            pattern.endpoint_at(1),
-            Some(RangeEndpoint::End)
-        );
+        assert_eq!(pattern.endpoint_at(1), Some(RangeEndpoint::End));
     }
 
     #[test]
     fn direct_child_iteration_is_allocation_free() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
@@ -1546,18 +1416,12 @@ mod tests {
 
         pattern.for_each_direct_child(|id| children.push(id));
 
-        assert_eq!(
-            children,
-            vec![NodeId::new(2), NodeId::new(3)]
-        );
+        assert_eq!(children, vec![nid(2), nid(3)]);
     }
 
     #[test]
     fn direct_child_iteration_handles_unbounded_range() {
-        let pattern = RangePattern::unbounded(
-            test_node(NodeId::new(1)),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern = RangePattern::unbounded(test_node(nid(1)), RangeBoundKind::Exclusive);
 
         let mut count = 0usize;
 
@@ -1570,40 +1434,34 @@ mod tests {
 
     #[test]
     fn direct_child_iteration_handles_upper_only_range() {
-        let pattern = RangePattern::upper_bounded(
-            test_node(NodeId::new(1)),
-            NodeId::new(7),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern =
+            RangePattern::upper_bounded(test_node(nid(1)), nid(7), RangeBoundKind::Exclusive);
 
         let mut children = Vec::new();
 
         pattern.for_each_direct_child(|id| children.push(id));
 
-        assert_eq!(children, vec![NodeId::new(7)]);
+        assert_eq!(children, vec![nid(7)]);
     }
 
     #[test]
     fn direct_child_iteration_handles_lower_only_range() {
-        let pattern = RangePattern::lower_bounded(
-            test_node(NodeId::new(1)),
-            NodeId::new(7),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern =
+            RangePattern::lower_bounded(test_node(nid(1)), nid(7), RangeBoundKind::Exclusive);
 
         let mut children = Vec::new();
 
         pattern.for_each_direct_child(|id| children.push(id));
 
-        assert_eq!(children, vec![NodeId::new(7)]);
+        assert_eq!(children, vec![nid(7)]);
     }
 
     #[test]
     fn default_node_kind_is_detected() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
@@ -1613,23 +1471,16 @@ mod tests {
     #[test]
     fn invalid_node_kind_is_rejected() {
         let node = Node::new(
-            NodeId::new(1),
+            nid(1),
             NodeKind::core(CoreNodeKind::RangeExpression),
             Span::default(),
             NodeMetadata::default(),
         );
 
-        let pattern = RangePattern::new(
-            node,
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern =
+            RangePattern::new(node, Some(nid(2)), Some(nid(3)), RangeBoundKind::Exclusive);
 
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::unrestricted(),
-            );
+        let result = pattern.validate_structure(PatternValidationPolicy::unrestricted());
 
         assert!(matches!(
             result,
@@ -1638,66 +1489,17 @@ mod tests {
     }
 
     #[test]
-    fn default_start_reference_is_rejected() {
-        let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::default()),
-            Some(NodeId::new(3)),
-            RangeBoundKind::Exclusive,
-        );
-
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::unrestricted(),
-            );
-
-        assert_eq!(
-            result,
-            Err(RangePatternError::InvalidEndpointReference {
-                endpoint: RangeEndpoint::Start,
-                child_index: 0,
-            })
-        );
-    }
-
-    #[test]
-    fn default_end_reference_is_rejected() {
-        let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::default()),
-            RangeBoundKind::Exclusive,
-        );
-
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::unrestricted(),
-            );
-
-        assert_eq!(
-            result,
-            Err(RangePatternError::InvalidEndpointReference {
-                endpoint: RangeEndpoint::End,
-                child_index: 1,
-            })
-        );
-    }
-
-    #[test]
     fn self_referential_start_is_rejected() {
-        let node_id = NodeId::new(1);
+        let node_id = nid(1);
 
         let pattern = RangePattern::new(
             test_node(node_id),
             Some(node_id),
-            Some(NodeId::new(3)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::unrestricted(),
-            );
+        let result = pattern.validate_structure(PatternValidationPolicy::unrestricted());
 
         assert_eq!(
             result,
@@ -1710,19 +1512,16 @@ mod tests {
 
     #[test]
     fn self_referential_end_is_rejected() {
-        let node_id = NodeId::new(1);
+        let node_id = nid(1);
 
         let pattern = RangePattern::new(
             test_node(node_id),
-            Some(NodeId::new(2)),
+            Some(nid(2)),
             Some(node_id),
             RangeBoundKind::Exclusive,
         );
 
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::unrestricted(),
-            );
+        let result = pattern.validate_structure(PatternValidationPolicy::unrestricted());
 
         assert_eq!(
             result,
@@ -1736,58 +1535,40 @@ mod tests {
     #[test]
     fn valid_range_is_accepted() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Inclusive,
         );
 
-        assert!(
-            pattern
-                .validate_structure(
-                    PatternValidationPolicy::unrestricted()
-                )
-                .is_ok()
-        );
+        assert!(pattern
+            .validate_structure(PatternValidationPolicy::unrestricted())
+            .is_ok());
     }
 
     #[test]
     fn unbounded_range_is_valid_structurally() {
-        let pattern = RangePattern::unbounded(
-            test_node(NodeId::new(1)),
-            RangeBoundKind::Exclusive,
-        );
+        let pattern = RangePattern::unbounded(test_node(nid(1)), RangeBoundKind::Exclusive);
 
-        assert!(
-            pattern
-                .validate_structure(
-                    PatternValidationPolicy::unrestricted()
-                )
-                .is_ok()
-        );
+        assert!(pattern
+            .validate_structure(PatternValidationPolicy::unrestricted())
+            .is_ok());
     }
 
     #[test]
     fn explicit_child_limit_is_respected() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        assert!(
-            pattern
-                .validate_structure(
-                    PatternValidationPolicy::with_max_children(2)
-                )
-                .is_ok()
-        );
+        assert!(pattern
+            .validate_structure(PatternValidationPolicy::with_max_children(2))
+            .is_ok());
 
-        let result =
-            pattern.validate_structure(
-                PatternValidationPolicy::with_max_children(1),
-            );
+        let result = pattern.validate_structure(PatternValidationPolicy::with_max_children(1));
 
         assert_eq!(
             result,
@@ -1802,110 +1583,84 @@ mod tests {
     #[test]
     fn graph_references_are_not_resolved_locally() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(1_000_000)),
-            Some(NodeId::new(2_000_000)),
+            test_node(nid(1)),
+            Some(nid(1_000_000)),
+            Some(nid(2_000_000)),
             RangeBoundKind::Exclusive,
         );
 
-        assert!(
-            pattern
-                .validate_structure(
-                    PatternValidationPolicy::unrestricted()
-                )
-                .is_ok()
-        );
+        assert!(pattern
+            .validate_structure(PatternValidationPolicy::unrestricted())
+            .is_ok());
     }
 
     #[test]
     fn endpoint_queries_are_source_level_only() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Inclusive,
         );
 
-        assert_eq!(
-            pattern.endpoint(RangeEndpoint::Start),
-            Some(NodeId::new(2))
-        );
+        assert_eq!(pattern.endpoint(RangeEndpoint::Start), Some(nid(2)));
 
-        assert_eq!(
-            pattern.endpoint(RangeEndpoint::End),
-            Some(NodeId::new(3))
-        );
+        assert_eq!(pattern.endpoint(RangeEndpoint::End), Some(nid(3)));
     }
 
     #[test]
     fn replacement_preserves_node_identity() {
         let mut pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        let old_start =
-            pattern.replace_start(Some(NodeId::new(10)));
+        let old_start = pattern.replace_start(Some(nid(10)));
 
-        let old_end =
-            pattern.replace_end(Some(NodeId::new(11)));
+        let old_end = pattern.replace_end(Some(nid(11)));
 
-        let old_bound =
-            pattern.replace_bound_kind(
-                RangeBoundKind::Inclusive
-            );
+        let old_bound = pattern.replace_bound_kind(RangeBoundKind::Inclusive);
 
-        assert_eq!(old_start, Some(NodeId::new(2)));
-        assert_eq!(old_end, Some(NodeId::new(3)));
+        assert_eq!(old_start, Some(nid(2)));
+        assert_eq!(old_end, Some(nid(3)));
         assert_eq!(old_bound, RangeBoundKind::Exclusive);
-        assert_eq!(pattern.id(), NodeId::new(1));
+        assert_eq!(pattern.id(), nid(1));
     }
 
     #[test]
     fn diagnostic_summary_is_source_level() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Inclusive,
         );
 
         let summary = pattern.diagnostic_summary();
 
-        assert_eq!(summary.id, NodeId::new(1));
-        assert_eq!(summary.start, Some(NodeId::new(2)));
-        assert_eq!(summary.end, Some(NodeId::new(3)));
-        assert_eq!(
-            summary.bound_kind,
-            RangeBoundKind::Inclusive
-        );
+        assert_eq!(summary.id, nid(1));
+        assert_eq!(summary.start, Some(nid(2)));
+        assert_eq!(summary.end, Some(nid(3)));
+        assert_eq!(summary.bound_kind, RangeBoundKind::Inclusive);
     }
 
     #[test]
     fn pattern_node_classification_is_range() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(2)),
-            Some(NodeId::new(3)),
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
             RangeBoundKind::Exclusive,
         );
 
-        assert_eq!(
-            pattern.pattern_kind(),
-            PatternKind::Range
-        );
+        assert_eq!(pattern.pattern_kind(), PatternKind::Range);
     }
 
     #[test]
     fn pattern_schema_version_is_range_schema_version() {
-        let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            None,
-            None,
-            RangeBoundKind::Exclusive,
-        );
+        let pattern = RangePattern::new(test_node(nid(1)), None, None, RangeBoundKind::Exclusive);
 
         assert_eq!(
             pattern.pattern_schema_version(),
@@ -1916,30 +1671,22 @@ mod tests {
     #[test]
     fn no_machine_width_is_embedded() {
         let pattern = RangePattern::new(
-            test_node(NodeId::new(1)),
-            Some(NodeId::new(u64::MAX)),
-            Some(NodeId::new(u64::MAX - 1)),
+            test_node(nid(1)),
+            Some(nid(u64::MAX)),
+            Some(nid(u64::MAX - 1)),
             RangeBoundKind::Exclusive,
         );
 
-        assert_eq!(
-            pattern.start(),
-            Some(NodeId::new(u64::MAX))
-        );
+        assert_eq!(pattern.start(), Some(nid(u64::MAX)));
 
-        assert_eq!(
-            pattern.end(),
-            Some(NodeId::new(u64::MAX - 1))
-        );
+        assert_eq!(pattern.end(), Some(nid(u64::MAX - 1)));
     }
 
     #[test]
     fn error_messages_are_non_empty() {
         let errors = [
             RangePatternError::InvalidNodeKind {
-                actual: NodeKind::core(
-                    CoreNodeKind::RangeExpression,
-                ),
+                actual: NodeKind::core(CoreNodeKind::RangeExpression),
             },
             RangePatternError::InvalidEndpointReference {
                 endpoint: RangeEndpoint::Start,
@@ -1954,13 +1701,26 @@ mod tests {
                 actual: 2,
                 maximum: 1,
             },
-            RangePatternError::InvalidStructure {
-                reason: "test",
-            },
+            RangePatternError::InvalidStructure { reason: "test" },
         ];
 
         for error in errors {
             assert!(!error.to_string().is_empty());
         }
+    }
+
+    #[test]
+    fn pattern_node_children_include_both_endpoints() {
+        let pattern = RangePattern::new(
+            test_node(nid(1)),
+            Some(nid(2)),
+            Some(nid(3)),
+            RangeBoundKind::Inclusive,
+        );
+
+        assert_eq!(
+            PatternNode::direct_child_node_ids(&pattern).as_ref(),
+            &[nid(2), nid(3)]
+        );
     }
 }

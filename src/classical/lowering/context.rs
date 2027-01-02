@@ -72,7 +72,7 @@
 //! - `src/classical/lowering/diagnostics.rs` should adapt `LoweringNote`
 //!   and `LoweringContextError` to canonical diagnostics and errors.
 //! - `src/classical/lowering/provenance.rs` should resolve opaque provenance
-//!   into `crate::source_map::Span` and source-map identities.
+//!   into `crate::classical::source_map::Span` and source-map identities.
 //! - Domain adapters should map source entities to destination entities
 //!   only after validating the applicable semantic contracts.
 //! - `src/zuir/lowering/` and canonical IR builders remain authoritative for
@@ -131,7 +131,7 @@ pub enum EntityKind {
 impl EntityKind {
     fn validate(&self) -> LoweringContextResult<()> {
         if let Self::Extension(name) = self {
-            validate_text(name).map_err(|_| LoweringContextError::InvalidEntityKind)?;
+            validate_text(name).map_err(|()| LoweringContextError::InvalidEntityKind)?;
         }
         Ok(())
     }
@@ -151,6 +151,10 @@ pub struct EntityKey {
 
 impl EntityKey {
     /// Constructs an entity key after validating its category and identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `validate_text` fails.
     pub fn new(
         kind: EntityKind,
         namespace: impl Into<String>,
@@ -159,8 +163,8 @@ impl EntityKey {
         kind.validate()?;
         let namespace = namespace.into();
         let value = value.into();
-        validate_text(&namespace).map_err(|_| LoweringContextError::EmptyNamespace)?;
-        validate_text(&value).map_err(|_| LoweringContextError::EmptyEntityIdentity)?;
+        validate_text(&namespace).map_err(|()| LoweringContextError::EmptyNamespace)?;
+        validate_text(&value).map_err(|()| LoweringContextError::EmptyEntityIdentity)?;
 
         Ok(Self {
             kind,
@@ -171,7 +175,7 @@ impl EntityKey {
 
     /// Returns the representation entity category.
     #[must_use]
-    pub fn kind(&self) -> &EntityKind {
+    pub const fn kind(&self) -> &EntityKind {
         &self.kind
     }
 
@@ -219,6 +223,10 @@ impl ResourceRequirement {
     ///
     /// `Supported` requires no quantity. Every numeric relation requires a
     /// non-empty symbolic quantity expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_text` or `normalize_optional_text` fails.
     pub fn new(
         dimension: impl Into<String>,
         relation: RequirementRelation,
@@ -226,7 +234,7 @@ impl ResourceRequirement {
         rationale: Option<String>,
     ) -> LoweringContextResult<Self> {
         let dimension = dimension.into();
-        validate_text(&dimension).map_err(|_| LoweringContextError::InvalidRequirement)?;
+        validate_text(&dimension).map_err(|()| LoweringContextError::InvalidRequirement)?;
 
         match (relation, quantity.as_deref()) {
             (RequirementRelation::Supported, None) => {}
@@ -234,8 +242,7 @@ impl ResourceRequirement {
                 return Err(LoweringContextError::InvalidRequirement);
             }
             (_, Some(expression)) => {
-                validate_text(expression)
-                    .map_err(|_| LoweringContextError::InvalidRequirement)?;
+                validate_text(expression).map_err(|()| LoweringContextError::InvalidRequirement)?;
             }
             (_, None) => return Err(LoweringContextError::InvalidRequirement),
         }
@@ -258,7 +265,7 @@ impl ResourceRequirement {
 
     /// Returns the required relation.
     #[must_use]
-    pub fn relation(&self) -> RequirementRelation {
+    pub const fn relation(&self) -> RequirementRelation {
         self.relation
     }
 
@@ -288,13 +295,16 @@ pub struct CapabilityRequirement {
 
 impl CapabilityRequirement {
     /// Constructs a capability requirement with a qualified identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_text` or `normalize_optional_text` fails.
     pub fn new(
         identifier: impl Into<String>,
         rationale: Option<String>,
     ) -> LoweringContextResult<Self> {
         let identifier = identifier.into();
-        validate_text(&identifier)
-            .map_err(|_| LoweringContextError::InvalidCapability)?;
+        validate_text(&identifier).map_err(|()| LoweringContextError::InvalidCapability)?;
         let rationale = normalize_optional_text(rationale)?;
 
         Ok(Self {
@@ -332,6 +342,10 @@ impl ProvenanceOrigin {
     /// Constructs a source origin with an optional half-open byte range.
     ///
     /// The end offset may equal the start offset for an empty source range.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `normalize_optional_text` fails.
     pub fn new(
         source: EntityKey,
         byte_range: Option<(u64, u64)>,
@@ -358,13 +372,13 @@ impl ProvenanceOrigin {
 
     /// Returns the source entity key.
     #[must_use]
-    pub fn source(&self) -> &EntityKey {
+    pub const fn source(&self) -> &EntityKey {
         &self.source
     }
 
     /// Returns the optional half-open byte range.
     #[must_use]
-    pub fn byte_range(&self) -> Option<(u64, u64)> {
+    pub const fn byte_range(&self) -> Option<(u64, u64)> {
         self.byte_range
     }
 
@@ -407,13 +421,13 @@ impl LoweringDisposition {
     ///
     /// The result is not a substitute for canonical legality verification.
     #[must_use]
-    pub fn permits_direct_lowering(&self) -> bool {
+    pub const fn permits_direct_lowering(&self) -> bool {
         matches!(self, Self::Legal)
     }
 
     /// Returns whether further analysis or transformation is required.
     #[must_use]
-    pub fn requires_follow_up(&self) -> bool {
+    pub const fn requires_follow_up(&self) -> bool {
         matches!(
             self,
             Self::Conditional { .. } | Self::ExpansionRequired { .. }
@@ -434,6 +448,10 @@ pub struct LoweringNote {
 
 impl LoweringNote {
     /// Constructs a note with a non-empty code and message.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_text` fails.
     pub fn new(
         code: impl Into<String>,
         message: impl Into<String>,
@@ -441,8 +459,8 @@ impl LoweringNote {
     ) -> LoweringContextResult<Self> {
         let code = code.into();
         let message = message.into();
-        validate_text(&code).map_err(|_| LoweringContextError::InvalidNote)?;
-        validate_text(&message).map_err(|_| LoweringContextError::InvalidNote)?;
+        validate_text(&code).map_err(|()| LoweringContextError::InvalidNote)?;
+        validate_text(&message).map_err(|()| LoweringContextError::InvalidNote)?;
 
         Ok(Self {
             code,
@@ -465,7 +483,7 @@ impl LoweringNote {
 
     /// Returns the optional subject entity.
     #[must_use]
-    pub fn subject(&self) -> Option<&EntityKey> {
+    pub const fn subject(&self) -> Option<&EntityKey> {
         self.subject.as_ref()
     }
 }
@@ -517,13 +535,13 @@ pub struct EntityMapping {
 impl EntityMapping {
     /// Returns the source entity.
     #[must_use]
-    pub fn source(&self) -> &EntityKey {
+    pub const fn source(&self) -> &EntityKey {
         &self.source
     }
 
     /// Returns destination entities in deterministic order.
     #[must_use]
-    pub fn destinations(&self) -> &BTreeSet<EntityKey> {
+    pub const fn destinations(&self) -> &BTreeSet<EntityKey> {
         &self.destinations
     }
 }
@@ -583,7 +601,10 @@ impl fmt::Display for LoweringContextError {
             Self::EmptyEntityIdentity => f.write_str("lowering entity identity is empty"),
             Self::InvalidEntityKind => f.write_str("lowering entity kind is invalid"),
             Self::InvalidIdentity => f.write_str("lowering identity contains a NUL character"),
-            Self::EntityKindMismatch { source, destination } => write!(
+            Self::EntityKindMismatch {
+                source,
+                destination,
+            } => write!(
                 f,
                 "lowering entity kinds differ: source {source:?}, destination {destination:?}"
             ),
@@ -596,9 +617,7 @@ impl fmt::Display for LoweringContextError {
                 f.write_str("provenance source range ends before it begins")
             }
             Self::InvalidNote => f.write_str("lowering note requires a code and message"),
-            Self::InvalidDisposition => {
-                f.write_str("lowering disposition contains invalid text")
-            }
+            Self::InvalidDisposition => f.write_str("lowering disposition contains invalid text"),
             Self::WorkBudgetExceeded {
                 consumed,
                 requested,
@@ -637,7 +656,7 @@ pub struct LoweringContext {
 impl LoweringContext {
     /// Creates an empty context with the supplied operational policy.
     #[must_use]
-    pub fn new(policy: LoweringPolicy) -> Self {
+    pub const fn new(policy: LoweringPolicy) -> Self {
         Self {
             policy,
             consumed_work: 0,
@@ -658,19 +677,19 @@ impl LoweringContext {
 
     /// Returns the immutable lowering policy.
     #[must_use]
-    pub fn policy(&self) -> &LoweringPolicy {
+    pub const fn policy(&self) -> &LoweringPolicy {
         &self.policy
     }
 
     /// Returns the amount of work explicitly charged so far.
     #[must_use]
-    pub fn consumed_work(&self) -> u64 {
+    pub const fn consumed_work(&self) -> u64 {
         self.consumed_work
     }
 
     /// Returns the optional configured work budget.
     #[must_use]
-    pub fn work_budget(&self) -> Option<u64> {
+    pub const fn work_budget(&self) -> Option<u64> {
         self.policy.work_budget
     }
 
@@ -678,6 +697,10 @@ impl LoweringContext {
     ///
     /// The context is unchanged if the charge would exceed the budget or
     /// overflow the work counter. A charge of zero is valid.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn charge_work(&mut self, amount: u64) -> LoweringContextResult<()> {
         let next = self
             .consumed_work
@@ -702,6 +725,10 @@ impl LoweringContext {
     ///
     /// Repeating the same association is idempotent. A source may map to
     /// multiple destinations, but a mapping may not change entity category.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn map_entity(
         &mut self,
         source: EntityKey,
@@ -714,10 +741,7 @@ impl LoweringContext {
             });
         }
 
-        self.mappings
-            .entry(source)
-            .or_default()
-            .insert(destination);
+        self.mappings.entry(source).or_default().insert(destination);
         Ok(())
     }
 
@@ -732,7 +756,7 @@ impl LoweringContext {
 
     /// Returns all mappings in deterministic source order.
     #[must_use]
-    pub fn mappings(&self) -> &BTreeMap<EntityKey, BTreeSet<EntityKey>> {
+    pub const fn mappings(&self) -> &BTreeMap<EntityKey, BTreeSet<EntityKey>> {
         &self.mappings
     }
 
@@ -745,7 +769,7 @@ impl LoweringContext {
 
     /// Returns symbolic resource requirements in deterministic order.
     #[must_use]
-    pub fn requirements(&self) -> &BTreeSet<ResourceRequirement> {
+    pub const fn requirements(&self) -> &BTreeSet<ResourceRequirement> {
         &self.requirements
     }
 
@@ -758,7 +782,7 @@ impl LoweringContext {
 
     /// Returns capability requirements in deterministic order.
     #[must_use]
-    pub fn capabilities(&self) -> &BTreeSet<CapabilityRequirement> {
+    pub const fn capabilities(&self) -> &BTreeSet<CapabilityRequirement> {
         &self.capabilities
     }
 
@@ -767,28 +791,19 @@ impl LoweringContext {
     /// Multiple origins are supported for inlining, expansion, fusion, and
     /// other transformations where one destination entity has several
     /// contributing source locations. Duplicate origins are idempotent.
-    pub fn add_provenance(
-        &mut self,
-        entity: EntityKey,
-        origin: ProvenanceOrigin,
-    ) {
+    pub fn add_provenance(&mut self, entity: EntityKey, origin: ProvenanceOrigin) {
         self.provenance.entry(entity).or_default().insert(origin);
     }
 
     /// Returns provenance origins for an entity, if any.
     #[must_use]
-    pub fn provenance(
-        &self,
-        entity: &EntityKey,
-    ) -> Option<&BTreeSet<ProvenanceOrigin>> {
+    pub fn provenance(&self, entity: &EntityKey) -> Option<&BTreeSet<ProvenanceOrigin>> {
         self.provenance.get(entity)
     }
 
     /// Returns all provenance associations in deterministic entity order.
     #[must_use]
-    pub fn all_provenance(
-        &self,
-    ) -> &BTreeMap<EntityKey, BTreeSet<ProvenanceOrigin>> {
+    pub const fn all_provenance(&self) -> &BTreeMap<EntityKey, BTreeSet<ProvenanceOrigin>> {
         &self.provenance
     }
 
@@ -797,6 +812,10 @@ impl LoweringContext {
     /// A later record replaces the previous record for that entity. The
     /// caller must run legality analysis before treating `Legal` as authority
     /// to emit destination IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_disposition` fails.
     pub fn set_disposition(
         &mut self,
         entity: EntityKey,
@@ -809,16 +828,13 @@ impl LoweringContext {
 
     /// Returns the recorded disposition for an entity, if present.
     #[must_use]
-    pub fn disposition(
-        &self,
-        entity: &EntityKey,
-    ) -> Option<&LoweringDisposition> {
+    pub fn disposition(&self, entity: &EntityKey) -> Option<&LoweringDisposition> {
         self.dispositions.get(entity)
     }
 
     /// Returns all recorded dispositions in deterministic entity order.
     #[must_use]
-    pub fn dispositions(&self) -> &BTreeMap<EntityKey, LoweringDisposition> {
+    pub const fn dispositions(&self) -> &BTreeMap<EntityKey, LoweringDisposition> {
         &self.dispositions
     }
 
@@ -832,7 +848,7 @@ impl LoweringContext {
 
     /// Returns lowering notes in deterministic order.
     #[must_use]
-    pub fn notes(&self) -> &BTreeSet<LoweringNote> {
+    pub const fn notes(&self) -> &BTreeSet<LoweringNote> {
         &self.notes
     }
 
@@ -843,6 +859,10 @@ impl LoweringContext {
     ///
     /// This gives atomic context bookkeeping, not atomic backend I/O or IR
     /// mutation. The closure must not perform irreversible external effects.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn transaction<T, E>(
         &mut self,
         operation: impl FnOnce(&mut Self) -> Result<T, E>,
@@ -875,15 +895,13 @@ fn validate_text(value: &str) -> Result<(), ()> {
 fn normalize_optional_text(value: Option<String>) -> LoweringContextResult<Option<String>> {
     value
         .map(|text| {
-            validate_text(&text).map_err(|_| LoweringContextError::InvalidIdentity)?;
+            validate_text(&text).map_err(|()| LoweringContextError::InvalidIdentity)?;
             Ok(text.trim().to_owned())
         })
         .transpose()
 }
 
-fn validate_disposition(
-    disposition: &LoweringDisposition,
-) -> LoweringContextResult<()> {
+fn validate_disposition(disposition: &LoweringDisposition) -> LoweringContextResult<()> {
     match disposition {
         LoweringDisposition::Legal => Ok(()),
         LoweringDisposition::Conditional { conditions } => {
@@ -891,17 +909,15 @@ fn validate_disposition(
                 return Err(LoweringContextError::InvalidDisposition);
             }
             for condition in conditions {
-                validate_text(condition)
-                    .map_err(|_| LoweringContextError::InvalidDisposition)?;
+                validate_text(condition).map_err(|()| LoweringContextError::InvalidDisposition)?;
             }
             Ok(())
         }
         LoweringDisposition::ExpansionRequired { strategy } => {
-            validate_text(strategy)
-                .map_err(|_| LoweringContextError::InvalidDisposition)
+            validate_text(strategy).map_err(|()| LoweringContextError::InvalidDisposition)
         }
         LoweringDisposition::Unsupported { reason } => {
-            validate_text(reason).map_err(|_| LoweringContextError::InvalidDisposition)
+            validate_text(reason).map_err(|()| LoweringContextError::InvalidDisposition)
         }
     }
 }
@@ -977,13 +993,9 @@ mod tests {
         .expect("valid symbolic requirement");
 
         assert_eq!(requirement.quantity(), Some("required_bytes(program_size)"));
-        assert!(ResourceRequirement::new(
-            "memory",
-            RequirementRelation::AtLeast,
-            None,
-            None,
-        )
-        .is_err());
+        assert!(
+            ResourceRequirement::new("memory", RequirementRelation::AtLeast, None, None,).is_err()
+        );
         assert!(ResourceRequirement::new(
             "memory",
             RequirementRelation::Supported,
@@ -995,11 +1007,9 @@ mod tests {
 
     #[test]
     fn capability_namespace_is_open_ended() {
-        let capability = CapabilityRequirement::new(
-            "future.accelerator.specialized_operation",
-            None,
-        )
-        .expect("future capability is valid");
+        let capability =
+            CapabilityRequirement::new("future.accelerator.specialized_operation", None)
+                .expect("future capability is valid");
 
         assert_eq!(
             capability.identifier(),
@@ -1028,10 +1038,7 @@ mod tests {
         context.add_provenance(entity.clone(), first);
         context.add_provenance(entity.clone(), second);
 
-        assert_eq!(
-            context.provenance(&entity).expect("origins exist").len(),
-            2
-        );
+        assert_eq!(context.provenance(&entity).expect("origins exist").len(), 2);
     }
 
     #[test]
@@ -1132,18 +1139,13 @@ mod tests {
         ));
 
         context
-            .set_disposition(
-                entity.clone(),
-                LoweringDisposition::Legal,
-            )
+            .set_disposition(entity.clone(), LoweringDisposition::Legal)
             .expect("valid disposition");
 
-        assert!(
-            context
-                .disposition(&entity)
-                .expect("disposition exists")
-                .permits_direct_lowering()
-        );
+        assert!(context
+            .disposition(&entity)
+            .expect("disposition exists")
+            .permits_direct_lowering());
     }
 
     #[test]
@@ -1155,8 +1157,7 @@ mod tests {
             None,
         )
         .expect("valid requirement");
-        let note = LoweringNote::new("lowering.info", "Recorded", None)
-            .expect("valid note");
+        let note = LoweringNote::new("lowering.info", "Recorded", None).expect("valid note");
 
         let mut context = LoweringContext::default();
         context.add_requirement(requirement.clone());
@@ -1182,11 +1183,7 @@ mod tests {
                 .expect("valid mapping");
         }
 
-        let ordered: Vec<&str> = context
-            .mappings()
-            .keys()
-            .map(EntityKey::value)
-            .collect();
+        let ordered: Vec<&str> = context.mappings().keys().map(EntityKey::value).collect();
 
         assert_eq!(ordered, vec!["a", "m", "z"]);
     }

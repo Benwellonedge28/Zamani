@@ -734,11 +734,7 @@ pub use volume::VOLUMETRIC_VOLUME_SCHEMA_VERSION;
 /// is stable. Specialized frontier and positioning APIs remain under their
 /// respective modules to avoid namespace collisions as the subsystem evolves.
 pub mod prelude {
-    pub use super::volume::{
-        QualityDirection,
-        QualityDomain,
-        QualitySpec,
-    };
+    pub use super::volume::{QualityDirection, QualityDomain, QualitySpec};
 }
 
 // ============================================================================
@@ -747,102 +743,58 @@ pub mod prelude {
 
 #[cfg(test)]
 mod tests {
+    use super::prelude::{QualityDirection, QualityDomain, QualitySpec};
     use super::*;
 
     #[test]
     fn canonical_modules_are_reachable() {
-        let _ = std::any::TypeId::of::<
-            volume::QualityDirection,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualityDirection>();
 
-        let _ = std::any::TypeId::of::<
-            volume::QualityDomain,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualityDomain>();
 
-        let _ = std::any::TypeId::of::<
-            volume::QualitySpec,
-        >();
+        let _ = std::any::TypeId::of::<volume::QualitySpec>();
     }
 
     #[test]
     fn canonical_benchmark_identity_is_stable() {
-        assert_eq!(
-            VOLUMETRIC_BENCHMARK_ID,
-            "volumetric"
-        );
+        assert_eq!(VOLUMETRIC_BENCHMARK_ID, "volumetric");
     }
 
     #[test]
     fn canonical_schema_version_is_nonzero() {
-        assert!(
-            VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0
-        );
+        const { assert!(VOLUMETRIC_VOLUME_SCHEMA_VERSION > 0) };
     }
 
     #[test]
     fn quality_direction_semantics_are_explicit() {
-        assert!(
-            QualityDirection::HigherIsBetter
-                .satisfies(0.95, 0.90)
-        );
+        assert!(QualityDirection::HigherIsBetter.satisfies(0.95, 0.90));
 
-        assert!(
-            QualityDirection::LowerIsBetter
-                .satisfies(0.05, 0.10)
-        );
+        assert!(QualityDirection::LowerIsBetter.satisfies(0.05, 0.10));
 
-        assert!(
-            QualityDirection::HigherIsBetter
-                .is_better(0.95, 0.90)
-        );
+        assert!(QualityDirection::HigherIsBetter.is_better(0.95, 0.90));
 
-        assert!(
-            QualityDirection::LowerIsBetter
-                .is_better(0.05, 0.10)
-        );
+        assert!(QualityDirection::LowerIsBetter.is_better(0.05, 0.10));
     }
 
     #[test]
     fn quality_domains_are_explicit() {
-        assert_eq!(
-            QualityDomain::UnitInterval.as_str(),
-            "unit_interval"
-        );
+        assert_eq!(QualityDomain::UnitInterval.as_str(), "unit_interval");
 
-        assert_eq!(
-            QualityDomain::Finite.as_str(),
-            "finite"
-        );
+        assert_eq!(QualityDomain::Finite.as_str(), "finite");
     }
 
     #[test]
     fn standard_quality_specifications_are_constructible() {
-        let fidelity =
-            QualitySpec::fidelity(0.90)
-                .expect("valid fidelity specification");
+        let fidelity = QualitySpec::fidelity(0.90).expect("valid fidelity specification");
 
-        assert_eq!(
-            fidelity.metric_id,
-            "fidelity"
-        );
+        assert_eq!(fidelity.metric_id, "fidelity");
 
-        assert_eq!(
-            fidelity.direction,
-            QualityDirection::HigherIsBetter
-        );
+        assert_eq!(fidelity.direction, QualityDirection::HigherIsBetter);
 
-        let error_rate =
-            QualitySpec::error_rate(0.10)
-                .expect("valid error-rate specification");
+        let error_rate = QualitySpec::error_rate(0.10).expect("valid error-rate specification");
 
-        assert_eq!(
-            error_rate.metric_id,
-            "error_rate"
-        );
+        assert_eq!(error_rate.metric_id, "error_rate");
 
-        assert_eq!(
-            error_rate.direction,
-            QualityDirection::LowerIsBetter
-        );
+        assert_eq!(error_rate.direction, QualityDirection::LowerIsBetter);
     }
 }

@@ -175,7 +175,7 @@
  * ============================================================================
  */
 
-grammar SystemInterfaces;
+grammar SystemInterfacesAlternative;
 
 options {
     language = Rust;

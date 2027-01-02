@@ -468,14 +468,13 @@ mod tests {
     #[test]
     fn primitive_names_round_trip() {
         let names = [
-            "unit", "bool", "i8", "i16", "i32", "i64", "i128", "isize", "u8",
-            "u16", "u32", "u64", "u128", "usize", "f32", "f64", "f128", "char",
-            "str", "String",
+            "unit", "bool", "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64",
+            "u128", "usize", "f32", "f64", "f128", "char", "str", "String",
         ];
 
         for name in names {
-            let primitive = PrimitiveType::from_name(name)
-                .expect("every canonical primitive name must parse");
+            let primitive =
+                PrimitiveType::from_name(name).expect("every canonical primitive name must parse");
 
             assert_eq!(primitive.as_str(), name);
         }
@@ -522,18 +521,9 @@ mod tests {
 
     #[test]
     fn display_is_canonical() {
-        assert_eq!(
-            PrimitiveType::Int(IntegerType::Bits64).to_string(),
-            "i64"
-        );
-        assert_eq!(
-            PrimitiveType::UInt(IntegerType::Bits64).to_string(),
-            "u64"
-        );
-        assert_eq!(
-            PrimitiveType::Float(FloatType::Bits64).to_string(),
-            "f64"
-        );
+        assert_eq!(PrimitiveType::Int(IntegerType::Bits64).to_string(), "i64");
+        assert_eq!(PrimitiveType::UInt(IntegerType::Bits64).to_string(), "u64");
+        assert_eq!(PrimitiveType::Float(FloatType::Bits64).to_string(), "f64");
         assert_eq!(PrimitiveType::Bool.to_string(), "bool");
     }
 
@@ -556,11 +546,7 @@ mod tests {
 
     #[test]
     fn floating_width_conversion_is_lossless() {
-        let widths = [
-            FloatType::Bits32,
-            FloatType::Bits64,
-            FloatType::Bits128,
-        ];
+        let widths = [FloatType::Bits32, FloatType::Bits64, FloatType::Bits128];
 
         for width in widths {
             assert_eq!(width.primitive().float_width(), Some(width));

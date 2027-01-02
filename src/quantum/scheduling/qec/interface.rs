@@ -620,6 +620,10 @@ pub struct SyndromeRequirement {
 
 impl SyndromeRequirement {
     /// Creates a syndrome requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A syndrome had no source qubits.
     pub fn new(
         id: SyndromeId,
         round: QecRoundId,
@@ -698,10 +702,7 @@ pub struct QecFeedbackRequirement {
 impl QecFeedbackRequirement {
     /// Creates a classical-feedback requirement.
     #[must_use]
-    pub const fn new(
-        producer: QecOperationId,
-        syndrome: Option<SyndromeId>,
-    ) -> Self {
+    pub const fn new(producer: QecOperationId, syndrome: Option<SyndromeId>) -> Self {
         Self {
             producer,
             consumers: Vec::new(),
@@ -755,6 +756,10 @@ pub struct QecSynchronization {
 
 impl QecSynchronization {
     /// Creates a synchronization requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A synchronization contained no operations.
     pub fn new(
         id: usize,
         phase: QecPhase,
@@ -825,6 +830,10 @@ pub struct QecOperation {
 
 impl QecOperation {
     /// Creates a QEC operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: an operation had no qubits.
     pub fn new(
         id: QecOperationId,
         round: QecRoundId,
@@ -853,13 +862,15 @@ impl QecOperation {
     ///
     /// The value is opaque to this module. The canonical IR remains the owner
     /// of its operation identity type.
-    pub fn with_source_operation(mut self, source_operation: usize) -> Self {
+    #[must_use]
+    pub const fn with_source_operation(mut self, source_operation: usize) -> Self {
         self.source_operation = Some(source_operation);
         self
     }
 
     /// Associates this operation with a syndrome.
-    pub fn with_syndrome(mut self, syndrome: SyndromeId) -> Self {
+    #[must_use]
+    pub const fn with_syndrome(mut self, syndrome: SyndromeId) -> Self {
         self.syndrome = Some(syndrome);
         self
     }
@@ -1018,10 +1029,11 @@ impl QecSchedulingRequest {
     }
 
     /// Adds an operation.
-    pub fn add_operation(
-        &mut self,
-        operation: QecOperation,
-    ) -> Result<(), QecInterfaceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: an operation was inserted more than once.
+    pub fn add_operation(&mut self, operation: QecOperation) -> Result<(), QecInterfaceError> {
         if self
             .operations
             .iter()
@@ -1037,10 +1049,11 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a dependency.
-    pub fn add_dependency(
-        &mut self,
-        dependency: QecDependency,
-    ) -> Result<(), QecInterfaceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A dependency referenced itself.
+    pub fn add_dependency(&mut self, dependency: QecDependency) -> Result<(), QecInterfaceError> {
         if dependency.predecessor() == dependency.successor() {
             return Err(QecInterfaceError::SelfDependency {
                 operation: dependency.predecessor(),
@@ -1055,8 +1068,16 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a round.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A QEC round was inserted more than once.
     pub fn add_round(&mut self, round: QecRound) -> Result<(), QecInterfaceError> {
-        if self.rounds.iter().any(|existing| existing.id() == round.id()) {
+        if self
+            .rounds
+            .iter()
+            .any(|existing| existing.id() == round.id())
+        {
             return Err(QecInterfaceError::DuplicateRound { round: round.id() });
         }
 
@@ -1065,10 +1086,11 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a syndrome requirement.
-    pub fn add_syndrome(
-        &mut self,
-        syndrome: SyndromeRequirement,
-    ) -> Result<(), QecInterfaceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A syndrome was inserted more than once.
+    pub fn add_syndrome(&mut self, syndrome: SyndromeRequirement) -> Result<(), QecInterfaceError> {
         if self
             .syndromes
             .iter()
@@ -1089,6 +1111,10 @@ impl QecSchedulingRequest {
     }
 
     /// Adds a synchronization requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A synchronization requirement was inserted more than once.
     pub fn add_synchronization(
         &mut self,
         synchronization: QecSynchronization,
@@ -1111,11 +1137,7 @@ impl QecSchedulingRequest {
     ///
     /// Metadata is descriptive and must not be used to encode hidden scheduling
     /// semantics.
-    pub fn insert_metadata(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn insert_metadata(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.metadata.insert(key.into(), value.into());
     }
 
@@ -1157,7 +1179,7 @@ impl QecSchedulingRequest {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &BTreeMap<String, String> {
+    pub const fn metadata(&self) -> &BTreeMap<String, String> {
         &self.metadata
     }
 
@@ -1166,12 +1188,19 @@ impl QecSchedulingRequest {
     /// Validation is deliberately deterministic and does not require hardware
     /// access. Target-specific validation belongs to the generic scheduler
     /// after this request has been adapted into its target context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] in these cases: A dependency referenced an unknown operation; A dependency referenced itself; an operation referenced an unknown round; an operation had no qubits; an operation contained the same qubit more than once.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> Result<(), QecInterfaceError> {
         let operation_ids: BTreeSet<QecOperationId> =
             self.operations.iter().map(QecOperation::id).collect();
 
-        let round_ids: BTreeSet<QecRoundId> =
-            self.rounds.iter().map(QecRound::id).collect();
+        let round_ids: BTreeSet<QecRoundId> = self.rounds.iter().map(QecRound::id).collect();
 
         let syndrome_ids: BTreeSet<SyndromeId> =
             self.syndromes.iter().map(SyndromeRequirement::id).collect();
@@ -1341,9 +1370,11 @@ pub trait QecSchedulingProvider {
     /// - avoid hardware timing assumptions;
     /// - avoid fixed machine-size assumptions;
     /// - return a request that passes `validate()`.
-    fn build_scheduling_request(
-        &self,
-    ) -> Result<QecSchedulingRequest, QecInterfaceError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecInterfaceError`] when the built value is invalid.
+    fn build_scheduling_request(&self) -> Result<QecSchedulingRequest, QecInterfaceError>;
 }
 
 // ============================================================================
@@ -1354,29 +1385,19 @@ pub trait QecSchedulingProvider {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QecInterfaceError {
     /// An operation was inserted more than once.
-    DuplicateOperation {
-        operation: QecOperationId,
-    },
+    DuplicateOperation { operation: QecOperationId },
 
     /// A QEC round was inserted more than once.
-    DuplicateRound {
-        round: QecRoundId,
-    },
+    DuplicateRound { round: QecRoundId },
 
     /// A syndrome was inserted more than once.
-    DuplicateSyndrome {
-        syndrome: SyndromeId,
-    },
+    DuplicateSyndrome { syndrome: SyndromeId },
 
     /// A synchronization requirement was inserted more than once.
-    DuplicateSynchronization {
-        synchronization: usize,
-    },
+    DuplicateSynchronization { synchronization: usize },
 
     /// An operation had no qubits.
-    EmptyOperationQubits {
-        operation: QecOperationId,
-    },
+    EmptyOperationQubits { operation: QecOperationId },
 
     /// An operation contained the same qubit more than once.
     DuplicateQubitInOperation {
@@ -1385,34 +1406,22 @@ pub enum QecInterfaceError {
     },
 
     /// A syndrome had no source qubits.
-    EmptySyndromeSources {
-        syndrome: SyndromeId,
-    },
+    EmptySyndromeSources { syndrome: SyndromeId },
 
     /// A synchronization contained no operations.
-    EmptySynchronization {
-        synchronization: usize,
-    },
+    EmptySynchronization { synchronization: usize },
 
     /// An operation referenced an unknown round.
-    UnknownRound {
-        round: QecRoundId,
-    },
+    UnknownRound { round: QecRoundId },
 
     /// A dependency referenced an unknown operation.
-    UnknownOperation {
-        operation: QecOperationId,
-    },
+    UnknownOperation { operation: QecOperationId },
 
     /// A dependency referenced itself.
-    SelfDependency {
-        operation: QecOperationId,
-    },
+    SelfDependency { operation: QecOperationId },
 
     /// A syndrome reference was not declared.
-    UnknownSyndrome {
-        syndrome: SyndromeId,
-    },
+    UnknownSyndrome { syndrome: SyndromeId },
 }
 
 impl fmt::Display for QecInterfaceError {
@@ -1452,10 +1461,7 @@ impl fmt::Display for QecInterfaceError {
             }
 
             Self::EmptySyndromeSources { syndrome } => {
-                write!(
-                    formatter,
-                    "syndrome {syndrome} has no source qubits"
-                )
+                write!(formatter, "syndrome {syndrome} has no source qubits")
             }
 
             Self::EmptySynchronization { synchronization } => {
@@ -1500,6 +1506,10 @@ impl Error for QecInterfaceError {}
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1507,11 +1517,7 @@ mod tests {
         QecQubit::Logical(QubitId::new(index))
     }
 
-    fn operation(
-        id: usize,
-        round: usize,
-        kind: QecOperationKind,
-    ) -> QecOperation {
+    fn operation(id: usize, round: usize, kind: QecOperationKind) -> QecOperation {
         QecOperation::new(
             QecOperationId::new(id),
             QecRoundId::new(round),
@@ -1555,11 +1561,7 @@ mod tests {
 
         for index in 0..10_000usize {
             request
-                .add_operation(operation(
-                    index,
-                    0,
-                    QecOperationKind::StabilizerInteraction,
-                ))
+                .add_operation(operation(index, 0, QecOperationKind::StabilizerInteraction))
                 .expect("unique operation must be accepted");
         }
 
@@ -1576,18 +1578,10 @@ mod tests {
             .expect("round must be accepted");
 
         request
-            .add_operation(operation(
-                0,
-                0,
-                QecOperationKind::Measurement,
-            ))
+            .add_operation(operation(0, 0, QecOperationKind::Measurement))
             .expect("first operation must be accepted");
 
-        let result = request.add_operation(operation(
-            0,
-            0,
-            QecOperationKind::Measurement,
-        ));
+        let result = request.add_operation(operation(0, 0, QecOperationKind::Measurement));
 
         assert_eq!(
             result,
@@ -1606,11 +1600,7 @@ mod tests {
             .expect("round must be accepted");
 
         request
-            .add_operation(operation(
-                0,
-                0,
-                QecOperationKind::Preparation,
-            ))
+            .add_operation(operation(0, 0, QecOperationKind::Preparation))
             .expect("operation must be accepted");
 
         let dependency = QecDependency::new(
@@ -1638,11 +1628,7 @@ mod tests {
             .expect("round must be accepted");
 
         request
-            .add_operation(operation(
-                0,
-                0,
-                QecOperationKind::Preparation,
-            ))
+            .add_operation(operation(0, 0, QecOperationKind::Preparation))
             .expect("operation must be accepted");
 
         request
@@ -1688,18 +1674,11 @@ mod tests {
 
     #[test]
     fn synchronization_requires_operations() {
-        let result = QecSynchronization::new(
-            0,
-            QecPhase::Synchronization,
-            Vec::new(),
-            None,
-        );
+        let result = QecSynchronization::new(0, QecPhase::Synchronization, Vec::new(), None);
 
         assert_eq!(
             result,
-            Err(QecInterfaceError::EmptySynchronization {
-                synchronization: 0,
-            })
+            Err(QecInterfaceError::EmptySynchronization { synchronization: 0 })
         );
     }
 
@@ -1713,11 +1692,7 @@ mod tests {
                 .expect("round must be accepted");
 
             request
-                .add_operation(operation(
-                    index,
-                    index,
-                    QecOperationKind::Measurement,
-                ))
+                .add_operation(operation(index, index, QecOperationKind::Measurement))
                 .expect("operation must be accepted");
         }
 
@@ -1743,18 +1718,16 @@ mod tests {
         struct TestProvider;
 
         impl QecSchedulingProvider for TestProvider {
-            fn build_scheduling_request(
-                &self,
-            ) -> Result<QecSchedulingRequest, QecInterfaceError> {
+            #[allow(
+                clippy::items_after_test_module,
+                reason = "kept next to the code it supports"
+            )]
+            fn build_scheduling_request(&self) -> Result<QecSchedulingRequest, QecInterfaceError> {
                 let mut request = QecSchedulingRequest::new();
 
                 request.add_round(QecRound::new(QecRoundId::new(0)))?;
 
-                request.add_operation(operation(
-                    0,
-                    0,
-                    QecOperationKind::Preparation,
-                ))?;
+                request.add_operation(operation(0, 0, QecOperationKind::Preparation))?;
 
                 request.validate()?;
 
@@ -1770,3 +1743,7 @@ mod tests {
         assert_eq!(request.operations().len(), 1);
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::scheduling::qec::syndrome::AncillaPreparation;
+pub use crate::quantum::scheduling::qec::syndrome::FeedbackRequirement;

@@ -2,23 +2,27 @@
 //!
 //! This file is the dedicated lexical conformance/security suite for:
 //!
-//!     src/quantum/frontend/formats/openqasm/lexer.rs
+//! ```text
+//! src/quantum/frontend/formats/openqasm/lexer.rs
+//! ```
 //!
 //! Architectural position:
 //!
-//!     untrusted source
-//!          │
-//!          ▼
-//!     OpenQasmLexer
-//!          │
-//!          ▼
-//!     Token stream
-//!          │
-//!          ▼
-//!     parser.rs
-//!          │
-//!          ▼
-//!     OpenQASM AST
+//! ```text
+//! untrusted source
+//!      │
+//!      ▼
+//! OpenQasmLexer
+//!      │
+//!      ▼
+//! Token stream
+//!      │
+//!      ▼
+//! parser.rs
+//!      │
+//!      ▼
+//! OpenQASM AST
+//! ```
 //!
 //! These tests intentionally test the lexer as a public production boundary.
 //! They do not test parser behavior, semantic validation, lowering, Quantum
@@ -67,14 +71,7 @@
 use std::fmt::Debug;
 
 use crate::quantum::frontend::formats::openqasm::lexer::{
-    LexError,
-    LexErrorKind,
-    LexerConfig,
-    LexerLimits,
-    OpenQasmLexer,
-    Span,
-    Token,
-    TokenKind,
+    LexError, LexErrorKind, LexerConfig, LexerLimits, OpenQasmLexer, Span, Token, TokenKind,
 };
 
 // =============================================================================
@@ -100,17 +97,12 @@ fn lex_all(source: &str) -> Result<Vec<Token<'_>>, LexError> {
     lex_all_with_config(source, config)
 }
 
-fn lex_all_with_config(
-    source: &str,
-    config: LexerConfig,
-) -> Result<Vec<Token<'_>>, LexError> {
-    let mut lexer = OpenQasmLexer::new(source, config);
+fn lex_all_with_config(source: &str, config: LexerConfig) -> Result<Vec<Token<'_>>, LexError> {
+    let mut lexer = OpenQasmLexer::with_config(source, config)?;
     let mut tokens = Vec::new();
 
     loop {
-        let token = lexer
-            .next_token()
-            .expect("lexer must expose deterministic next-token operation");
+        let token = lexer.next_token()?;
 
         tokens.push(token);
 
@@ -123,17 +115,11 @@ fn lex_all_with_config(
 }
 
 fn kinds(source: &str) -> Result<Vec<TokenKind>, LexError> {
-    Ok(lex_all(source)?
-        .into_iter()
-        .map(Token::kind)
-        .collect())
+    Ok(lex_all(source)?.into_iter().map(Token::kind).collect())
 }
 
 fn lexemes(source: &str) -> Result<Vec<&str>, LexError> {
-    Ok(lex_all(source)?
-        .into_iter()
-        .map(Token::lexeme)
-        .collect())
+    Ok(lex_all(source)?.into_iter().map(Token::lexeme).collect())
 }
 
 fn non_eof_tokens(source: &str) -> Result<Vec<Token<'_>>, LexError> {
@@ -183,9 +169,7 @@ fn assert_error_kind(source: &str, expected: LexErrorKind) {
     assert_eq!(
         error.kind(),
         expected,
-        "unexpected lexical error for source {:?}: {}",
-        source,
-        error
+        "unexpected lexical error for source {source:?}: {error}"
     );
 }
 
@@ -346,7 +330,7 @@ fn all_reserved_keywords_are_classified() {
 
     for (spelling, expected) in cases {
         let tokens = non_eof_tokens(spelling)
-            .unwrap_or_else(|error| panic!("keyword {:?} failed: {}", spelling, error));
+            .unwrap_or_else(|error| panic!("keyword {spelling:?} failed: {error}"));
 
         assert_eq!(tokens.len(), 1, "keyword must produce one token");
         assert_eq!(tokens[0].kind(), expected);
@@ -388,10 +372,7 @@ fn identifiers_preserve_exact_spelling() {
     let tokens = non_eof_tokens(source).expect("identifiers must lex");
 
     assert_eq!(
-        tokens
-            .iter()
-            .map(|token| token.kind())
-            .collect::<Vec<_>>(),
+        tokens.iter().map(|token| token.kind()).collect::<Vec<_>>(),
         vec![
             TokenKind::Identifier,
             TokenKind::Identifier,
@@ -422,14 +403,9 @@ fn unicode_identifiers_preserve_byte_spans() {
 
     assert_eq!(unicode.kind(), TokenKind::Identifier);
 
-    let start = source
-        .find("q_π")
-        .expect("source must contain q_π");
+    let start = source.find("q_π").expect("source must contain q_π");
 
-    assert_eq!(
-        unicode.span(),
-        Span::new(start, start + "q_π".len())
-    );
+    assert_eq!(unicode.span(), Span::new(start, start + "q_π".len()));
 
     let result = tokens
         .iter()
@@ -460,7 +436,7 @@ fn hardware_qubits_are_lexically_distinguished() {
 
     assert_eq!(tokens.len(), 3);
 
-    for token in tokens {
+    for token in &tokens {
         assert_eq!(token.kind(), TokenKind::HardwareQubit);
     }
 
@@ -474,8 +450,8 @@ fn hardware_qubit_index_is_not_semantically_validated_by_lexer() {
     // The lexer is not responsible for deciding whether a physical qubit
     // exists on a target device. That belongs to semantic/frontend/backend
     // validation.
-    let token = non_eof_tokens("$999999999")
-        .expect("lexically valid hardware qubit must remain lexical");
+    let token =
+        non_eof_tokens("$999999999").expect("lexically valid hardware qubit must remain lexical");
 
     assert_eq!(token[0].kind(), TokenKind::HardwareQubit);
     assert_eq!(token[0].lexeme(), "$999999999");
@@ -518,10 +494,7 @@ fn numeric_spelling_is_not_eagerly_converted_to_f64() {
         .remove(0);
 
     assert_eq!(token.kind(), TokenKind::FloatLiteral);
-    assert_eq!(
-        token.lexeme(),
-        "3.141592653589793238462643383279502884"
-    );
+    assert_eq!(token.lexeme(), "3.141592653589793238462643383279502884");
 }
 
 #[test]
@@ -653,11 +626,7 @@ fn comment_limits_are_enforced() {
 
     let source = format!("qubit q; //{}", "x".repeat(32));
 
-    assert_error_kind_with_config(
-        &source,
-        config,
-        LexErrorKind::CommentTooLarge,
-    );
+    assert_error_kind_with_config(&source, config, LexErrorKind::CommentTooLarge);
 }
 
 // =============================================================================
@@ -721,7 +690,7 @@ fn single_character_operators_are_recognized() {
 #[test]
 fn compound_operators_use_longest_match() {
     let source = concat!(
-        "++ -- ** => == != <= >= && || ",
+        "++ -- ** -> == != <= >= && || ",
         "<< >> += -= *= /= %= ",
         "&= |= ^= <<= >>= **="
     );
@@ -769,11 +738,12 @@ fn compound_operators_use_longest_match() {
 
 #[test]
 fn arrow_is_not_split_into_minus_and_greater() {
-    let tokens = non_eof_tokens("=>").expect("arrow must lex");
+    // OpenQASM's arrow is `->` (`measure q -> c;`, `def f() -> int`).
+    let tokens = non_eof_tokens("->").expect("arrow must lex");
 
     assert_eq!(tokens.len(), 1);
     assert_eq!(tokens[0].kind(), TokenKind::Arrow);
-    assert_eq!(tokens[0].lexeme(), "=>");
+    assert_eq!(tokens[0].lexeme(), "->");
 }
 
 // =============================================================================
@@ -787,10 +757,7 @@ fn gate_modifiers_are_tokenized_as_keywords() {
     let tokens = non_eof_tokens(source).expect("gate modifiers must lex");
 
     assert_eq!(
-        tokens
-            .iter()
-            .map(|token| token.kind())
-            .collect::<Vec<_>>(),
+        tokens.iter().map(|token| token.kind()).collect::<Vec<_>>(),
         vec![
             TokenKind::KwCtrl,
             TokenKind::At,
@@ -810,13 +777,13 @@ fn gate_modifiers_are_tokenized_as_keywords() {
 
 #[test]
 fn hash_is_a_distinct_lexical_token() {
-    let tokens = non_eof_tokens("#dim")
-        .expect("hash dimension syntax must lex");
+    // The OpenQASM grammar spells `#dim` as one token; a lone `#` that does
+    // not start `#dim` or `#pragma` stays a distinct Hash token.
+    let tokens = non_eof_tokens("#dim").expect("hash dimension syntax must lex");
 
-    assert_eq!(tokens[0].kind(), TokenKind::Hash);
-    assert_eq!(tokens[0].lexeme(), "#");
-    assert_eq!(tokens[1].kind(), TokenKind::KwDim);
-    assert_eq!(tokens[1].lexeme(), "dim");
+    assert_eq!(tokens.len(), 1);
+    assert_eq!(tokens[0].kind(), TokenKind::KwDim);
+    assert_eq!(tokens[0].lexeme(), "#dim");
 }
 
 #[test]
@@ -828,8 +795,7 @@ fn annotation_marker_is_not_lost() {
     assert!(
         tokens
             .iter()
-            .any(|token| token.kind() == TokenKind::Annotation
-                || token.kind() == TokenKind::At),
+            .any(|token| token.kind() == TokenKind::Annotation || token.kind() == TokenKind::At),
         "annotation marker must remain visible to downstream parsing"
     );
 }
@@ -890,8 +856,7 @@ fn every_non_eof_token_span_is_non_empty() {
     for token in tokens {
         assert!(
             !token.span().is_empty(),
-            "non-EOF token {:?} must have non-empty span",
-            token
+            "non-EOF token {token:?} must have non-empty span"
         );
 
         assert!(
@@ -952,9 +917,8 @@ fn multibyte_utf8_does_not_break_following_byte_offsets() {
         .find(|token| token.lexeme() == "bit")
         .expect("bit keyword must exist");
 
-    let expected_start = source
-        .find("bit")
-        .expect("source must contain bit");
+    // Search for the `bit` keyword on line two, not the `bit` inside `qubit`.
+    let expected_start = source.find("\nbit").expect("source must contain bit") + 1;
 
     assert_eq!(bit.span().start, expected_start);
 }
@@ -970,11 +934,7 @@ fn token_limit_is_enforced() {
 
     let source = "q0 q1 q2 q3 q4 q5";
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::TokenLimitExceeded,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::TokenLimitExceeded);
 }
 
 // =============================================================================
@@ -988,11 +948,7 @@ fn source_limit_is_enforced_before_unbounded_lexing() {
 
     let source = "qubit q; qubit r;";
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::SourceTooLarge,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::SourceTooLarge);
 }
 
 // =============================================================================
@@ -1006,11 +962,7 @@ fn identifier_limit_is_enforced() {
 
     let source = "abcdefghijk";
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::IdentifierTooLong,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::IdentifierTooLong);
 }
 
 // =============================================================================
@@ -1024,11 +976,7 @@ fn numeric_literal_limit_is_enforced() {
 
     let source = "12345678901234567890";
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::NumericLiteralTooLong,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::NumericLiteralTooLong);
 }
 
 // =============================================================================
@@ -1042,11 +990,7 @@ fn string_limit_is_enforced() {
 
     let source = r#""0123456789abcdef""#;
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::StringTooLarge,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::StringTooLarge);
 }
 
 // =============================================================================
@@ -1060,11 +1004,7 @@ fn bitstring_limit_is_enforced() {
 
     let source = "\"0101010101010101\"";
 
-    assert_error_kind_with_config(
-        source,
-        config,
-        LexErrorKind::BitstringTooLarge,
-    );
+    assert_error_kind_with_config(source, config, LexErrorKind::BitstringTooLarge);
 }
 
 // =============================================================================
@@ -1073,26 +1013,17 @@ fn bitstring_limit_is_enforced() {
 
 #[test]
 fn invalid_character_is_rejected() {
-    assert_error_kind(
-        "qubit q; \u{0000}",
-        LexErrorKind::UnexpectedCharacter,
-    );
+    assert_error_kind("qubit q; \u{0000}", LexErrorKind::UnexpectedCharacter);
 }
 
 #[test]
 fn unterminated_string_does_not_hang() {
-    assert_error_kind(
-        "\"unterminated",
-        LexErrorKind::UnterminatedString,
-    );
+    assert_error_kind("\"unterminated", LexErrorKind::UnterminatedString);
 }
 
 #[test]
 fn malformed_hardware_qubit_is_rejected() {
-    assert_error_kind(
-        "$not_a_qubit",
-        LexErrorKind::InvalidHardwareQubit,
-    );
+    assert_error_kind("$not_a_qubit", LexErrorKind::InvalidHardwareQubit);
 }
 
 // =============================================================================
@@ -1133,12 +1064,7 @@ fn lexeme_sequence_is_deterministic() {
 
 #[test]
 fn every_successful_non_eof_token_consumes_source() {
-    let source = concat!(
-        "qubit q;",
-        "bit c;",
-        "h q;",
-        "measure q -> c;"
-    );
+    let source = concat!("qubit q;", "bit c;", "h q;", "measure q -> c;");
 
     let tokens = lex_all(source).expect("source must lex");
 
@@ -1179,6 +1105,8 @@ fn eof_is_the_only_zero_width_token() {
 #[test]
 fn many_small_identifiers_remain_bounded() {
     let mut config = strict_config();
+    // Leave room for the large source so the limit under test fires first.
+    config.limits.max_source_bytes = 1 << 20;
     config.limits.max_tokens = 2_000;
 
     let source = (0..500)
@@ -1186,8 +1114,8 @@ fn many_small_identifiers_remain_bounded() {
         .collect::<Vec<_>>()
         .join(" ");
 
-    let tokens = lex_all_with_config(&source, config)
-        .expect("bounded identifier workload must succeed");
+    let tokens =
+        lex_all_with_config(&source, config).expect("bounded identifier workload must succeed");
 
     assert_eq!(tokens.last().unwrap().kind(), TokenKind::Eof);
 }
@@ -1195,29 +1123,25 @@ fn many_small_identifiers_remain_bounded() {
 #[test]
 fn very_large_identifier_is_rejected_without_unbounded_growth() {
     let mut config = strict_config();
+    // Leave room for the large source so the limit under test fires first.
+    config.limits.max_source_bytes = 1 << 20;
     config.limits.max_identifier_scalars = 32;
 
     let source = "q".repeat(100_000);
 
-    assert_error_kind_with_config(
-        &source,
-        config,
-        LexErrorKind::IdentifierTooLong,
-    );
+    assert_error_kind_with_config(&source, config, LexErrorKind::IdentifierTooLong);
 }
 
 #[test]
 fn very_large_comment_is_rejected_without_becoming_a_token() {
     let mut config = strict_config();
+    // Leave room for the large source so the limit under test fires first.
+    config.limits.max_source_bytes = 1 << 20;
     config.limits.max_comment_bytes = 32;
 
     let source = format!("qubit q; //{}", "x".repeat(100_000));
 
-    assert_error_kind_with_config(
-        &source,
-        config,
-        LexErrorKind::CommentTooLarge,
-    );
+    assert_error_kind_with_config(&source, config, LexErrorKind::CommentTooLarge);
 }
 
 // =============================================================================
@@ -1228,11 +1152,8 @@ fn very_large_comment_is_rejected_without_becoming_a_token() {
 fn default_configuration_is_usable() {
     let source = "OPENQASM 3.1;";
 
-    let tokens = lex_all_with_config(
-        source,
-        LexerConfig::default(),
-    )
-    .expect("default configuration must be valid");
+    let tokens = lex_all_with_config(source, LexerConfig::default())
+        .expect("default configuration must be valid");
 
     assert!(tokens.last().unwrap().is_eof());
 }
@@ -1315,11 +1236,8 @@ fn compound_assignment_classification_is_complete() {
 // =============================================================================
 
 #[test]
-fn_keyword_table_is_case_sensitive_and_does_not_reserve_pi_or_euler() {
-    assert_eq!(
-        TokenKind::keyword("OPENQASM"),
-        Some(TokenKind::KwOpenQasm)
-    );
+fn keyword_table_is_case_sensitive_and_does_not_reserve_pi_or_euler() {
+    assert_eq!(TokenKind::keyword("OPENQASM"), Some(TokenKind::KwOpenQasm));
 
     assert_eq!(TokenKind::keyword("openqasm"), None);
 
@@ -1334,11 +1252,7 @@ fn_keyword_table_is_case_sensitive_and_does_not_reserve_pi_or_euler() {
 // Test helpers
 // =============================================================================
 
-fn assert_error_kind_with_config(
-    source: &str,
-    config: LexerConfig,
-    expected: LexErrorKind,
-) {
+fn assert_error_kind_with_config(source: &str, config: LexerConfig, expected: LexErrorKind) {
     let result = lex_all_with_config(source, config);
 
     let error = result.expect_err("input must be rejected");
@@ -1346,9 +1260,7 @@ fn assert_error_kind_with_config(
     assert_eq!(
         error.kind(),
         expected,
-        "unexpected lexical error for source {:?}: {}",
-        source,
-        error
+        "unexpected lexical error for source {source:?}: {error}"
     );
 }
 

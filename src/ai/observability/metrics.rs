@@ -128,18 +128,8 @@ use std::num::NonZeroUsize;
 use std::sync::Arc;
 
 use crate::distributed::observability::metrics::{
-    LabelName,
-    LabelValue,
-    MetricDescriptor,
-    MetricKind,
-    MetricLabels,
-    MetricName,
-    MetricSnapshot,
-    MetricUnit,
-    MetricsConfig,
-    MetricsError,
-    MetricsRegistry,
-    MetricsResult,
+    LabelName, LabelValue, MetricDescriptor, MetricKind, MetricLabels, MetricName, MetricSnapshot,
+    MetricUnit, MetricsConfig, MetricsError, MetricsRegistry, MetricsResult,
 };
 
 // ============================================================================
@@ -177,22 +167,14 @@ impl fmt::Display for AiMetricsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidAiMetricName => {
-                f.write_str(
-                    "AI metric names must use the `ai.` namespace",
-                )
+                f.write_str("AI metric names must use the `ai.` namespace")
             }
 
-            Self::InvalidMetricUnit => {
-                f.write_str("invalid AI metric unit")
-            }
+            Self::InvalidMetricUnit => f.write_str("invalid AI metric unit"),
 
-            Self::InvalidLabelName => {
-                f.write_str("invalid AI metric label name")
-            }
+            Self::InvalidLabelName => f.write_str("invalid AI metric label name"),
 
-            Self::InvalidLabelValue => {
-                f.write_str("invalid AI metric label value")
-            }
+            Self::InvalidLabelValue => f.write_str("invalid AI metric label value"),
 
             Self::Distributed(error) => {
                 write!(f, "distributed metrics error: {error}")
@@ -240,9 +222,7 @@ impl AiMetricName {
     pub fn new(value: impl Into<String>) -> AiMetricsResult<Self> {
         let value = value.into();
 
-        if !value.starts_with("ai.")
-            || value.len() == "ai.".len()
-        {
+        if !value.starts_with("ai.") || value.len() == "ai.".len() {
             return Err(AiMetricsError::InvalidAiMetricName);
         }
 
@@ -464,9 +444,7 @@ impl AiMetricsConfig {
     /// Creates a configuration without an explicit series budget.
     #[must_use]
     pub const fn unlimited() -> Self {
-        Self {
-            max_series: None,
-        }
+        Self { max_series: None }
     }
 
     /// Creates a configuration with an explicit series budget.
@@ -509,11 +487,7 @@ pub struct AiCounter {
 impl AiCounter {
     /// Adds an amount to the counter.
     pub fn increment(&self, amount: u64) -> AiMetricsResult<u64> {
-        Ok(self.registry.increment(
-            &self.name,
-            &self.labels,
-            amount,
-        )?)
+        Ok(self.registry.increment(&self.name, &self.labels, amount)?)
     }
 
     /// Increments the counter by one.
@@ -535,11 +509,7 @@ pub struct AiGauge {
 impl AiGauge {
     /// Sets the gauge to a finite value.
     pub fn set(&self, value: f64) -> AiMetricsResult<()> {
-        Ok(self.registry.set_gauge(
-            &self.name,
-            &self.labels,
-            value,
-        )?)
+        Ok(self.registry.set_gauge(&self.name, &self.labels, value)?)
     }
 }
 
@@ -558,11 +528,7 @@ pub struct AiHistogram {
 impl AiHistogram {
     /// Records a non-negative finite observation.
     pub fn observe(&self, value: f64) -> AiMetricsResult<()> {
-        Ok(self.registry.observe(
-            &self.name,
-            &self.labels,
-            value,
-        )?)
+        Ok(self.registry.observe(&self.name, &self.labels, value)?)
     }
 }
 
@@ -592,9 +558,7 @@ impl AiMetricsRegistry {
     #[must_use]
     pub fn new(config: AiMetricsConfig) -> Self {
         Self {
-            registry: Arc::new(MetricsRegistry::new(
-                config.to_distributed(),
-            )),
+            registry: Arc::new(MetricsRegistry::new(config.to_distributed())),
         }
     }
 
@@ -604,17 +568,11 @@ impl AiMetricsRegistry {
         descriptor: AiMetricDescriptor,
         labels: AiMetricLabels,
     ) -> AiMetricsResult<AiCounter> {
-        self.register_metric(
-            descriptor,
-            labels,
-            MetricKind::Counter,
-        )?;
+        self.register_metric(descriptor, labels, MetricKind::Counter)?;
 
         Ok(AiCounter {
             registry: Arc::clone(&self.registry),
-            name: MetricName::new(
-                self.metric_name_for_handle(&descriptor_name_placeholder())?
-            )?,
+            name: MetricName::new(self.metric_name_for_handle(&descriptor_name_placeholder())?)?,
             labels: BTreeMap::new(),
         })
     }
@@ -625,17 +583,11 @@ impl AiMetricsRegistry {
         descriptor: AiMetricDescriptor,
         labels: AiMetricLabels,
     ) -> AiMetricsResult<AiGauge> {
-        self.register_metric(
-            descriptor,
-            labels,
-            MetricKind::Gauge,
-        )?;
+        self.register_metric(descriptor, labels, MetricKind::Gauge)?;
 
         Ok(AiGauge {
             registry: Arc::clone(&self.registry),
-            name: MetricName::new(
-                self.metric_name_for_handle(&descriptor_name_placeholder())?
-            )?,
+            name: MetricName::new(self.metric_name_for_handle(&descriptor_name_placeholder())?)?,
             labels: BTreeMap::new(),
         })
     }
@@ -650,11 +602,7 @@ impl AiMetricsRegistry {
         labels: AiMetricLabels,
         boundaries: Vec<f64>,
     ) -> AiMetricsResult<AiHistogram> {
-        self.register_histogram_metric(
-            descriptor,
-            labels,
-            boundaries,
-        )
+        self.register_histogram_metric(descriptor, labels, boundaries)
     }
 
     /// Returns a deterministic snapshot of the underlying registry.
@@ -690,10 +638,8 @@ impl AiMetricsRegistry {
             ));
         }
 
-        self.registry.register(
-            descriptor.to_distributed(),
-            labels.labels,
-        )?;
+        self.registry
+            .register(descriptor.to_distributed(), labels.labels)?;
 
         Ok(())
     }
@@ -728,10 +674,7 @@ impl AiMetricsRegistry {
         })
     }
 
-    fn metric_name_for_handle(
-        &self,
-        name: &str,
-    ) -> AiMetricsResult<String> {
+    fn metric_name_for_handle(&self, name: &str) -> AiMetricsResult<String> {
         if !name.starts_with("ai.") {
             return Err(AiMetricsError::InvalidAiMetricName);
         }
@@ -748,10 +691,7 @@ impl AiMetricsRegistry {
 mod tests {
     use super::*;
 
-    fn descriptor(
-        name: &str,
-        kind: MetricKind,
-    ) -> AiMetricDescriptor {
+    fn descriptor(name: &str, kind: MetricKind) -> AiMetricDescriptor {
         AiMetricDescriptor::new(
             AiMetricName::new(name).expect("valid AI metric name"),
             kind,
@@ -781,28 +721,16 @@ mod tests {
 
         let counter = registry
             .register_counter(
-                descriptor(
-                    "ai.inference.requests",
-                    MetricKind::Counter,
-                ),
+                descriptor("ai.inference.requests", MetricKind::Counter),
                 AiMetricLabels::new(),
             )
             .expect("counter registration");
 
-        assert_eq!(
-            counter.increment(2).expect("counter update"),
-            2,
-        );
+        assert_eq!(counter.increment(2).expect("counter update"), 2,);
 
-        assert_eq!(
-            counter.increment_one().expect("counter update"),
-            3,
-        );
+        assert_eq!(counter.increment_one().expect("counter update"), 3,);
 
-        assert_eq!(
-            registry.series_count().expect("series count"),
-            1,
-        );
+        assert_eq!(registry.series_count().expect("series count"), 1,);
     }
 
     #[test]
@@ -811,10 +739,7 @@ mod tests {
 
         let gauge = registry
             .register_gauge(
-                descriptor(
-                    "ai.resources.memory.usage",
-                    MetricKind::Gauge,
-                ),
+                descriptor("ai.resources.memory.usage", MetricKind::Gauge),
                 AiMetricLabels::new(),
             )
             .expect("gauge registration");
@@ -832,10 +757,7 @@ mod tests {
 
         let histogram = registry
             .register_histogram(
-                descriptor(
-                    "ai.inference.duration",
-                    MetricKind::Histogram,
-                ),
+                descriptor("ai.inference.duration", MetricKind::Histogram),
                 AiMetricLabels::new(),
                 vec![0.01, 0.1, 1.0],
             )
@@ -850,37 +772,25 @@ mod tests {
 
     #[test]
     fn metric_series_budget_is_operational_configuration() {
-        let registry = AiMetricsRegistry::new(
-            AiMetricsConfig::with_max_series(
-                NonZeroUsize::new(1).expect("nonzero"),
-            ),
-        );
+        let registry = AiMetricsRegistry::new(AiMetricsConfig::with_max_series(
+            NonZeroUsize::new(1).expect("nonzero"),
+        ));
 
         registry
             .register_counter(
-                descriptor(
-                    "ai.training.steps",
-                    MetricKind::Counter,
-                ),
+                descriptor("ai.training.steps", MetricKind::Counter),
                 AiMetricLabels::new(),
             )
             .expect("first series");
 
         let mut labels = AiMetricLabels::new();
-        labels
-            .insert("outcome", "success")
-            .expect("label");
+        labels.insert("outcome", "success").expect("label");
 
-        assert!(
-            registry
-                .register_counter(
-                    descriptor(
-                        "ai.training.steps",
-                        MetricKind::Counter,
-                    ),
-                    labels,
-                )
-                .is_err()
-        );
+        assert!(registry
+            .register_counter(
+                descriptor("ai.training.steps", MetricKind::Counter,),
+                labels,
+            )
+            .is_err());
     }
 }

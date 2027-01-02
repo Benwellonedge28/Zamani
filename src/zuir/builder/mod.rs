@@ -183,46 +183,25 @@ pub mod validation;
 //
 // These types are defined by `operation.rs`; this module does not introduce
 // another operation representation.
-pub use operation::{
-    OperationBuildError,
-    OperationBuildResult,
-    OperationBuilder,
-    RegionBinding,
-};
+pub use operation::{OperationBuildError, OperationBuildResult, OperationBuilder, RegionBinding};
 
 // Program construction.
 //
 // `ProgramBuilder<M>` uses the canonical `ZuirProgram<M>` container and
 // leaves whole-IR verification to the authoritative verification boundary.
-pub use program::{
-    ProgramBuilder,
-    ProgramBuilderError,
-    ProgramBuilderResult,
-};
+pub use program::{ProgramBuilder, ProgramBuilderError, ProgramBuilderResult};
 
 // Region construction.
 //
 // The region builder references canonical blocks and regions; it does not
 // replace their storage or global verification.
-pub use regions::{
-    RegionBuildError,
-    RegionBuildResult,
-    RegionBuilder,
-};
+pub use regions::{RegionBuildError, RegionBuildResult, RegionBuilder};
 
 // Builder-level validation.
 //
 // These exports describe local validation infrastructure, not proof that
 // a complete ZUIR program is valid.
 pub use validation::{
-    ValidationContext,
-    ValidationFrameworkError,
-    ValidationIssue,
-    ValidationMode,
-    ValidationPhase,
-    ValidationPipeline,
-    ValidationReport,
-    ValidationResult,
-    ValidationRule,
-    ValidationSeverity,
+    ValidationContext, ValidationFrameworkError, ValidationIssue, ValidationMode, ValidationPhase,
+    ValidationPipeline, ValidationReport, ValidationResult, ValidationRule, ValidationSeverity,
 };

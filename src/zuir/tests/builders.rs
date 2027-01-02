@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -44,7 +43,7 @@
 //! - Assertions about the boundary between local construction and
 //!   whole-program verification.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production builder implementation.
 //! - A second IR representation or independent operation vocabulary.
@@ -77,37 +76,14 @@ use crate::zuir::builder::operation::OperationBuilder;
 use crate::zuir::builder::program::ProgramBuilder;
 use crate::zuir::builder::regions::RegionBuilder;
 use crate::zuir::builder::validation::{
-    ValidationContext,
-    ValidationIssue,
-    ValidationMode,
-    ValidationPhase,
-    ValidationPipeline,
+    ValidationContext, ValidationIssue, ValidationMode, ValidationPhase, ValidationPipeline,
     ValidationRule,
 };
-use crate::zuir::dialect::definition::{
-    DialectExportName,
-    DialectName,
-};
-use crate::zuir::dialect::operation::{
-    EffectDeclaration,
-    OperationDefinition,
-};
-use crate::zuir::ids::{
-    BlockId,
-    FunctionId,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    ValueId,
-};
+use crate::zuir::dialect::definition::{DialectExportName, DialectName};
+use crate::zuir::dialect::operation::{EffectDeclaration, OperationDefinition};
+use crate::zuir::ids::{BlockId, FunctionId, ModuleId, OperationId, ProgramId, RegionId, ValueId};
 use crate::zuir::ir::block::ZuirBlock;
-use crate::zuir::ir::region::{
-    CaptureMode,
-    RegionIsolation,
-    RegionKind,
-    RegionOwner,
-};
+use crate::zuir::ir::region::{CaptureMode, RegionIsolation, RegionKind, RegionOwner};
 use crate::zuir::schema::types::QualifiedName;
 use crate::zuir::version::DialectVersion;
 
@@ -163,8 +139,7 @@ fn test_region_builder() -> RegionBuilder {
 fn test_operation_schema() -> OperationDefinition {
     let mut schema = OperationDefinition::new(
         DialectName::parse("test").expect("valid dialect name"),
-        DialectExportName::parse("calculate")
-            .expect("valid operation export name"),
+        DialectExportName::parse("calculate").expect("valid operation export name"),
         DialectVersion::new(1, 0, 0),
     )
     .expect("operation schema should be constructible");
@@ -173,10 +148,8 @@ fn test_operation_schema() -> OperationDefinition {
     // effect contract. The builder must not silently assume purity.
     schema
         .set_effects(
-            EffectDeclaration::known(
-                std::iter::empty::<QualifiedName>(),
-            )
-            .expect("empty effect set should be valid"),
+            EffectDeclaration::known(std::iter::empty::<QualifiedName>())
+                .expect("empty effect set should be valid"),
         )
         .expect("known effect contract should be accepted");
 
@@ -189,8 +162,8 @@ fn test_operation_schema() -> OperationDefinition {
 
 #[test]
 fn program_builder_creates_a_valid_empty_program() {
-    let builder = ProgramBuilder::<String>::new()
-        .expect("program identity allocation should succeed");
+    let builder =
+        ProgramBuilder::<String>::new().expect("program identity allocation should succeed");
 
     assert!(builder.is_empty());
     assert_eq!(builder.module_count(), 0);
@@ -261,10 +234,7 @@ fn program_module_iteration_is_deterministic() {
 
     let ids: Vec<_> = builder.modules().map(|(id, _)| id).collect();
 
-    assert_eq!(
-        ids,
-        vec![module_id(10), module_id(20), module_id(30)]
-    );
+    assert_eq!(ids, vec![module_id(10), module_id(20), module_id(30)]);
 }
 
 #[test]
@@ -277,9 +247,7 @@ fn program_builder_validates_dialect_requirements() {
         .expect("valid dialect requirement should be accepted");
 
     assert!(
-        builder
-            .require_dialect_named("quantum", version)
-            .is_err(),
+        builder.require_dialect_named("quantum", version).is_err(),
         "duplicate requirements must not be silently inserted"
     );
 
@@ -475,8 +443,7 @@ fn operation_builder_constructs_an_operation_from_a_registered_schema_contract()
 fn operation_builder_does_not_assume_unknown_effects_are_pure() {
     let schema = OperationDefinition::new(
         DialectName::parse("test").expect("valid dialect"),
-        DialectExportName::parse("unknown_effect")
-            .expect("valid operation name"),
+        DialectExportName::parse("unknown_effect").expect("valid operation name"),
         DialectVersion::new(1, 0, 0),
     )
     .expect("schema should be constructible");
@@ -500,7 +467,7 @@ struct MinimumValueRule {
 }
 
 impl ValidationRule<u64> for MinimumValueRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "tests.builders.minimum_value"
     }
 
@@ -513,20 +480,18 @@ impl ValidationRule<u64> for MinimumValueRule {
             return Ok(Vec::new());
         }
 
-        Ok(vec![
-            ValidationIssue::error(
-                "ZUIR.TEST.VALUE_BELOW_MINIMUM",
-                format!("value {input} is below {}", self.minimum),
-            )
-            .with_path(["input"]),
-        ])
+        Ok(vec![ValidationIssue::error(
+            "ZUIR.TEST.VALUE_BELOW_MINIMUM",
+            format!("value {input} is below {}", self.minimum),
+        )
+        .with_path(["input"])])
     }
 }
 
 struct WarningRule;
 
 impl ValidationRule<u64> for WarningRule {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "tests.builders.warning"
     }
 
@@ -581,10 +546,7 @@ fn validation_pipeline_preserves_rule_provenance() {
         report.issues()[0].rule(),
         Some("tests.builders.minimum_value")
     );
-    assert_eq!(
-        report.issues()[0].path(),
-        &["input".to_owned()]
-    );
+    assert_eq!(report.issues()[0].path(), &["input".to_owned()]);
 }
 
 #[test]
@@ -644,10 +606,7 @@ fn validation_pipeline_rejects_duplicate_rule_names() {
     );
 
     assert_eq!(pipeline.rule_count(), 1);
-    assert_eq!(
-        pipeline.rule_names(),
-        vec!["tests.builders.minimum_value"]
-    );
+    assert_eq!(pipeline.rule_names(), vec!["tests.builders.minimum_value"]);
 }
 
 #[test]
@@ -664,10 +623,7 @@ fn validation_pipeline_runs_rules_in_registration_order() {
 
     assert_eq!(
         pipeline.rule_names(),
-        vec![
-            "tests.builders.minimum_value",
-            "tests.builders.warning",
-        ]
+        vec!["tests.builders.minimum_value", "tests.builders.warning",]
     );
 }
 
@@ -695,10 +651,7 @@ fn dynamic_program_assembly_has_no_encoded_hardware_capacity() {
 
     for value in 1..=count {
         builder
-            .add_module(
-                module_id(value),
-                format!("logical-module-{value}"),
-            )
+            .add_module(module_id(value), format!("logical-module-{value}"))
             .expect("unique logical module should be inserted");
     }
 

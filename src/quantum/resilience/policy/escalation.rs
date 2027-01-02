@@ -10,24 +10,26 @@
 //!
 //! Architectural role:
 //!
-//!     DETECT
-//!        |
-//!        v
-//!     DIAGNOSE
-//!        |
-//!        v
-//!     POLICY
-//!        |
-//!        +------------------+
-//!        |                  |
-//!        v                  v
-//!     PLAN             ESCALATE  <--- this module
-//!        |                  |
-//!        v                  v
-//!     ADAPT / RECOVER    HUMAN / EXTERNAL AUTHORITY
-//!        |
-//!        v
-//!     VERIFY
+//! ```text
+//! DETECT
+//!    |
+//!    v
+//! DIAGNOSE
+//!    |
+//!    v
+//! POLICY
+//!    |
+//!    +------------------+
+//!    |                  |
+//!    v                  v
+//! PLAN             ESCALATE  <--- this module
+//!    |                  |
+//!    v                  v
+//! ADAPT / RECOVER    HUMAN / EXTERNAL AUTHORITY
+//!    |
+//!    v
+//! VERIFY
+//! ```
 //!
 //! This module defines WHEN resilience should stop autonomous progression and
 //! require escalation. It does not perform the escalation itself.
@@ -69,8 +71,10 @@
 //!
 //! The authoritative quantum identity types remain:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module intentionally does not import or redefine them because
 //! escalation decisions are resource-agnostic.
@@ -127,10 +131,12 @@
 //!
 //! In particular:
 //!
-//!     availability != authorization
-//!     recoverability != correctness
-//!     confidence != verification
-//!     prediction != proof
+//! ```text
+//! availability != authorization
+//! recoverability != correctness
+//! confidence != verification
+//! prediction != proof
+//! ```
 //!
 //! Escalation MUST NOT be bypassed merely because continuing would improve
 //! availability, reduce latency, reduce cost, or avoid operator involvement.
@@ -141,22 +147,26 @@
 //!
 //! This module contains no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_RECOVERY_ATTEMPTS
-//!     MAX_ESCALATIONS
-//!     DEFAULT_RETRY_COUNT
-//!     DEFAULT_FIDELITY
-//!     DEFAULT_LATENCY
-//!     DEFAULT_RESOURCE_LIMIT
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_BACKENDS
+//! MAX_RECOVERY_ATTEMPTS
+//! MAX_ESCALATIONS
+//! DEFAULT_RETRY_COUNT
+//! DEFAULT_FIDELITY
+//! DEFAULT_LATENCY
+//! DEFAULT_RESOURCE_LIMIT
+//! ```
 //!
 //! Any finite escalation threshold is explicitly supplied by policy.
 //!
 //! An optional threshold represents an unbounded/unconfigured dimension.
 //! Therefore:
 //!
-//!     None = no finite threshold imposed by this policy dimension
+//! ```text
+//! None = no finite threshold imposed by this policy dimension
+//! ```
 //!
 //! This is not an assertion that a physical machine has infinite resources.
 //! Actual resource availability is supplied by the hardware/runtime/resource
@@ -164,12 +174,14 @@
 //!
 //! The same escalation policy can therefore operate on:
 //!
-//!     one qubit
-//!     -> small QPU
-//!     -> large QPU
-//!     -> logical/fault-tolerant system
-//!     -> multiple QPUs
-//!     -> heterogeneous distributed quantum execution.
+//! ```text
+//! one qubit
+//! -> small QPU
+//! -> large QPU
+//! -> logical/fault-tolerant system
+//! -> multiple QPUs
+//! -> heterogeneous distributed quantum execution.
+//! ```
 //!
 //! ----------------------------------------------------------------------------
 //! Determinism
@@ -221,8 +233,10 @@
 //!
 //! All floating-point values are validated:
 //!
-//!     finite
-//!     0.0 <= confidence <= 1.0
+//! ```text
+//! finite
+//! 0.0 <= confidence <= 1.0
+//! ```
 //!
 //! No NaN or infinity may enter the escalation evaluator.
 //!
@@ -261,8 +275,7 @@ use std::fmt;
 // =============================================================================
 
 /// Stable schema identifier for the escalation policy contract.
-pub const RESILIENCE_ESCALATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.escalation";
+pub const RESILIENCE_ESCALATION_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.escalation";
 
 /// Semantic version of this contract.
 ///
@@ -321,19 +334,13 @@ impl fmt::Display for EscalationError {
                 write!(formatter, "{field} contains non-finite value {value}")
             }
             Self::ProbabilityOutOfRange { field, value } => {
-                write!(
-                    formatter,
-                    "{field} must be within [0, 1], received {value}"
-                )
+                write!(formatter, "{field} must be within [0, 1], received {value}")
             }
             Self::EmptyIdentifier { field } => {
                 write!(formatter, "{field} must not be empty")
             }
             Self::InvalidIdentifier { field } => {
-                write!(
-                    formatter,
-                    "{field} must not contain control characters"
-                )
+                write!(formatter, "{field} must not contain control characters")
             }
             Self::InvalidPolicy { reason } => {
                 write!(formatter, "invalid escalation policy: {reason}")
@@ -423,6 +430,7 @@ pub enum EscalationTrigger {
 
 impl EscalationTrigger {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::None => "none",
@@ -451,6 +459,7 @@ impl EscalationTrigger {
     }
 
     /// Returns whether the trigger represents a safety-critical condition.
+    #[must_use]
     pub const fn is_safety_critical(self) -> bool {
         matches!(
             self,
@@ -465,6 +474,7 @@ impl EscalationTrigger {
     }
 
     /// Returns whether the trigger is primarily evidence-related.
+    #[must_use]
     pub const fn is_evidence_related(self) -> bool {
         matches!(
             self,
@@ -488,7 +498,7 @@ impl fmt::Display for EscalationTrigger {
 // =============================================================================
 
 /// Defines how aggressively a policy escalates.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum EscalationMode {
     /// Escalation is disabled unless explicitly required by a safety invariant
     /// or caller requirement.
@@ -498,6 +508,7 @@ pub enum EscalationMode {
     Conditional,
 
     /// Any unresolved safety-critical condition requires escalation.
+    #[default]
     FailClosed,
 
     /// Every autonomous recovery boundary requires external approval.
@@ -508,6 +519,7 @@ pub enum EscalationMode {
 
 impl EscalationMode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Disabled => "disabled",
@@ -518,14 +530,9 @@ impl EscalationMode {
     }
 
     /// Returns whether safety-critical conditions must escalate.
+    #[must_use]
     pub const fn requires_safety_escalation(self) -> bool {
         matches!(self, Self::FailClosed | Self::OperatorRequired)
-    }
-}
-
-impl Default for EscalationMode {
-    fn default() -> Self {
-        Self::FailClosed
     }
 }
 
@@ -562,6 +569,10 @@ pub enum EscalationDestination {
 
 impl EscalationDestination {
     /// Creates a custom destination.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A textual identifier was empty; A textual identifier contained a control character.
     pub fn custom<S>(name: S) -> Result<Self, EscalationError>
     where
         S: Into<String>,
@@ -584,7 +595,8 @@ impl EscalationDestination {
     }
 
     /// Stable machine-readable representation.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Caller => "caller",
             Self::Operator => "operator",
@@ -612,7 +624,7 @@ impl fmt::Display for EscalationDestination {
 ///
 /// `None` means that this specific finite threshold is not imposed here.
 /// It does NOT mean that safety checks or resource constraints are ignored.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct EscalationThresholds {
     /// Minimum diagnosis confidence required for autonomous action.
     ///
@@ -643,21 +655,9 @@ pub struct EscalationThresholds {
     pub maximum_recovery_cost: Option<f64>,
 }
 
-impl Default for EscalationThresholds {
-    fn default() -> Self {
-        Self {
-            minimum_confidence: None,
-            maximum_recovery_attempts: None,
-            maximum_escalation_cycles: None,
-            maximum_consecutive_failures: None,
-            maximum_elapsed_nanos: None,
-            maximum_recovery_cost: None,
-        }
-    }
-}
-
 impl EscalationThresholds {
     /// Creates an unlimited threshold configuration.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             minimum_confidence: None,
@@ -670,6 +670,10 @@ impl EscalationThresholds {
     }
 
     /// Validates all configured thresholds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A floating-point value was NaN or infinite; A policy contains mutually incompatible settings; or when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         if let Some(value) = self.minimum_confidence {
             validate_probability("minimum_confidence", value)?;
@@ -706,6 +710,10 @@ impl EscalationThresholds {
 /// The authoritative subsystem owns the original data and supplies these facts
 /// to policy.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct EscalationContext {
     /// Whether the caller explicitly requires escalation.
     pub caller_requires_escalation: bool,
@@ -809,6 +817,10 @@ impl Default for EscalationContext {
 
 impl EscalationContext {
     /// Validates externally supplied numeric observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] in these cases: A floating-point value was NaN or infinite; A policy contains mutually incompatible settings; or when `validate_probability` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         if let Some(value) = self.diagnosis_confidence {
             validate_probability("diagnosis_confidence", value)?;
@@ -859,7 +871,8 @@ pub struct EscalationDecision {
 
 impl EscalationDecision {
     /// Creates a non-escalation decision.
-    pub fn continue_autonomously() -> Self {
+    #[must_use]
+    pub const fn continue_autonomously() -> Self {
         Self {
             escalate: false,
             trigger: EscalationTrigger::None,
@@ -870,10 +883,8 @@ impl EscalationDecision {
     }
 
     /// Creates an escalation decision.
-    pub fn escalate(
-        trigger: EscalationTrigger,
-        destination: EscalationDestination,
-    ) -> Self {
+    #[must_use]
+    pub const fn escalate(trigger: EscalationTrigger, destination: EscalationDestination) -> Self {
         Self {
             escalate: true,
             trigger,
@@ -884,11 +895,13 @@ impl EscalationDecision {
     }
 
     /// Returns whether escalation is required.
+    #[must_use]
     pub const fn requires_escalation(&self) -> bool {
         self.escalate
     }
 
     /// Returns whether autonomous continuation is allowed by this evaluator.
+    #[must_use]
     pub const fn permits_autonomous_continuation(&self) -> bool {
         self.autonomous_continuation_permitted
     }
@@ -903,6 +916,10 @@ impl EscalationDecision {
 /// This type contains only configuration. It does not execute anything and
 /// owns no external state.
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct EscalationPolicy {
     /// Escalation operating mode.
     pub mode: EscalationMode,
@@ -969,6 +986,10 @@ impl Default for EscalationPolicy {
 
 impl EscalationPolicy {
     /// Validates the complete policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), EscalationError> {
         self.thresholds.validate()?;
 
@@ -985,6 +1006,14 @@ impl EscalationPolicy {
     /// Evaluates the explicit context against this policy.
     ///
     /// Evaluation is deterministic and side-effect free.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn evaluate(
         &self,
         context: &EscalationContext,
@@ -1099,9 +1128,7 @@ impl EscalationPolicy {
         // Verification uncertainty.
         // ---------------------------------------------------------------------
 
-        if context.verification_inconclusive
-            && self.escalate_on_verification_inconclusive
-        {
+        if context.verification_inconclusive && self.escalate_on_verification_inconclusive {
             return Ok(EscalationDecision::escalate(
                 EscalationTrigger::VerificationInconclusive,
                 self.destination.clone(),
@@ -1112,9 +1139,7 @@ impl EscalationPolicy {
         // Capabilities/resources.
         // ---------------------------------------------------------------------
 
-        if context.capability_unavailable
-            && self.escalate_on_capability_unavailable
-        {
+        if context.capability_unavailable && self.escalate_on_capability_unavailable {
             return Ok(EscalationDecision::escalate(
                 EscalationTrigger::CapabilityUnavailable,
                 self.destination.clone(),
@@ -1199,8 +1224,7 @@ impl EscalationPolicy {
         // External authority availability.
         // ---------------------------------------------------------------------
 
-        if context.external_authority_unavailable
-            && self.escalate_on_external_authority_unavailable
+        if context.external_authority_unavailable && self.escalate_on_external_authority_unavailable
         {
             return Ok(EscalationDecision::escalate(
                 EscalationTrigger::ExternalAuthorityUnavailable,
@@ -1254,10 +1278,11 @@ impl EscalationPolicy {
     }
 
     /// Returns whether this policy would escalate the supplied context.
-    pub fn would_escalate(
-        &self,
-        context: &EscalationContext,
-    ) -> Result<bool, EscalationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EscalationError`] when `evaluate` fails.
+    pub fn would_escalate(&self, context: &EscalationContext) -> Result<bool, EscalationError> {
         Ok(self.evaluate(context)?.requires_escalation())
     }
 }
@@ -1345,9 +1370,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
         assert_eq!(decision.trigger, EscalationTrigger::SemanticSafety);
@@ -1368,15 +1391,10 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::InsufficientConfidence
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::InsufficientConfidence);
     }
 
     #[test]
@@ -1391,15 +1409,10 @@ mod tests {
 
         let context = EscalationContext::default();
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::InsufficientConfidence
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::InsufficientConfidence);
     }
 
     #[test]
@@ -1417,9 +1430,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(!decision.requires_escalation());
     }
@@ -1439,15 +1450,10 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::RecoveryAttemptLimit
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::RecoveryAttemptLimit);
     }
 
     #[test]
@@ -1459,9 +1465,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(!decision.requires_escalation());
     }
@@ -1475,15 +1479,10 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::ConflictingEvidence
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::ConflictingEvidence);
     }
 
     #[test]
@@ -1495,15 +1494,10 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::UntrustedEvidence
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::UntrustedEvidence);
     }
 
     #[test]
@@ -1515,15 +1509,10 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
-        assert_eq!(
-            decision.trigger,
-            EscalationTrigger::VerificationFailure
-        );
+        assert_eq!(decision.trigger, EscalationTrigger::VerificationFailure);
     }
 
     #[test]
@@ -1535,9 +1524,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
         assert_eq!(
@@ -1558,9 +1545,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
         assert_eq!(decision.trigger, EscalationTrigger::ResourceChanged);
@@ -1575,9 +1560,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(!decision.requires_escalation());
     }
@@ -1591,9 +1574,7 @@ mod tests {
 
         let context = EscalationContext::default();
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
         assert_eq!(decision.trigger, EscalationTrigger::CallerRequired);
@@ -1616,9 +1597,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(!decision.requires_escalation());
     }
@@ -1635,9 +1614,7 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let decision = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let decision = policy.evaluate(&context).expect("context must be valid");
 
         assert!(decision.requires_escalation());
     }
@@ -1732,13 +1709,9 @@ mod tests {
             ..EscalationContext::default()
         };
 
-        let first = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let first = policy.evaluate(&context).expect("context must be valid");
 
-        let second = policy
-            .evaluate(&context)
-            .expect("context must be valid");
+        let second = policy.evaluate(&context).expect("context must be valid");
 
         assert_eq!(first, second);
     }

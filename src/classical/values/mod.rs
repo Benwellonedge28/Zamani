@@ -1,5 +1,3 @@
-
-```rust
 //! Zamani — Classical Values Module
 //!
 //! Path: src/classical/values/mod.rs
@@ -151,14 +149,8 @@ pub mod integer;
 // consumers a concise import path while preserving one source of truth.
 
 pub use crate::quantum::ir::classical::value::{
-    BigInt,
-    BigUint,
-    BitVector,
-    ClassicalValue,
-    ClassicalValueError,
-    ClassicalValueKind,
-    ComplexValue,
-    FiniteFloat,
+    BigInt, BigUint, BitVector, ClassicalValue, ClassicalValueError, ClassicalValueKind,
+    ComplexValue, FiniteFloat,
 };
 
 // -------------------------------------------------------------------------
@@ -169,11 +161,7 @@ pub use crate::quantum::ir::classical::value::{
 // value module continues to own the values being compared.
 
 pub use self::comparison::{
-    compare,
-    semantic_equal,
-    ComparisonError,
-    ComparisonResult,
-    EqualityResult,
+    compare, semantic_equal, ComparisonError, ComparisonResult, EqualityResult,
 };
 
 // -------------------------------------------------------------------------
@@ -185,12 +173,7 @@ pub use self::comparison::{
 // not universal Zamani value limits.
 
 pub use self::conversion::{
-    ConversionError,
-    ConversionPolicy,
-    OverflowPolicy,
-    PrecisionPolicy,
-    RoundingMode,
-    TryConvertTo,
+    ConversionError, ConversionPolicy, OverflowPolicy, PrecisionPolicy, RoundingMode, TryConvertTo,
 };
 
 // -------------------------------------------------------------------------
@@ -201,16 +184,6 @@ pub use self::conversion::{
 // representations exposed above. Do not silently substitute one type for
 // another; the canonical IR remains authoritative.
 
-pub use self::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-    FloatFormat,
-};
+pub use self::float::{ClassicalFloat, ClassicalFloatError, FloatFormat};
 
-pub use self::integer::{
-    IntegerError,
-    IntegerValue,
-    SignedInteger,
-    UnsignedInteger,
-};
-```
+pub use self::integer::{IntegerError, IntegerValue, SignedInteger, UnsignedInteger};

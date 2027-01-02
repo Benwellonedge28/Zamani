@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -138,9 +137,7 @@ use crate::hdl::hdlir::errors::HdlirResult;
 use crate::hdl::hdlir::ids::{
     HdlirModuleId, HdlirPortId, HdlirRegionId, HdlirTypeId, HdlirValueId,
 };
-use crate::hdl::hdlir::ir::module::{
-    HdlirModule, HdlirModuleParameter,
-};
+use crate::hdl::hdlir::ir::module::{HdlirModule, HdlirModuleParameter};
 
 /// Checked builder for a logical HDLIR module.
 ///
@@ -180,10 +177,7 @@ impl ModuleBuilder {
     ///
     /// Returns a structured HDLIR error if the module name is empty or
     /// consists only of whitespace.
-    pub fn new(
-        id: HdlirModuleId,
-        name: impl Into<String>,
-    ) -> HdlirResult<Self> {
+    pub fn new(id: HdlirModuleId, name: impl Into<String>) -> HdlirResult<Self> {
         Ok(Self {
             module: HdlirModule::new(id, name)?,
         })
@@ -220,7 +214,7 @@ impl ModuleBuilder {
     /// This is the length of the underlying host collection, not a
     /// language-level parameter limit.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.module.parameter_count()
     }
 
@@ -228,7 +222,7 @@ impl ModuleBuilder {
     ///
     /// This is a host collection length, not a hardware-capacity limit.
     #[must_use]
-    pub fn port_count(&self) -> usize {
+    pub const fn port_count(&self) -> usize {
         self.module.port_count()
     }
 
@@ -236,7 +230,7 @@ impl ModuleBuilder {
     ///
     /// This is a host collection length, not a hardware-capacity limit.
     #[must_use]
-    pub fn body_region_count(&self) -> usize {
+    pub const fn body_region_count(&self) -> usize {
         self.module.body_region_count()
     }
 
@@ -245,10 +239,8 @@ impl ModuleBuilder {
     ///
     /// An empty module is permitted during incremental construction.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.parameter_count() == 0
-            && self.port_count() == 0
-            && self.body_region_count() == 0
+    pub const fn is_empty(&self) -> bool {
+        self.parameter_count() == 0 && self.port_count() == 0 && self.body_region_count() == 0
     }
 
     /// Borrow the module being constructed.
@@ -283,7 +275,7 @@ impl ModuleBuilder {
     /// No normalization, case folding, or source-level name resolution
     /// is performed.
     #[must_use]
-    pub fn parameter(&self, name: &str) -> Option<&HdlirModuleParameter> {
+    pub fn find_parameter(&self, name: &str) -> Option<&HdlirModuleParameter> {
         self.module.parameter(name)
     }
 
@@ -297,10 +289,7 @@ impl ModuleBuilder {
     /// Returns the canonical module error if the parameter name is
     /// duplicated or otherwise invalid.
     #[must_use = "handle the error or retain the returned builder"]
-    pub fn add_parameter(
-        mut self,
-        parameter: HdlirModuleParameter,
-    ) -> HdlirResult<Self> {
+    pub fn add_parameter(mut self, parameter: HdlirModuleParameter) -> HdlirResult<Self> {
         self.try_add_parameter(parameter)?;
         Ok(self)
     }
@@ -313,10 +302,7 @@ impl ModuleBuilder {
     ///
     /// Returns the canonical module error if the parameter name is
     /// duplicated or otherwise invalid.
-    pub fn try_add_parameter(
-        &mut self,
-        parameter: HdlirModuleParameter,
-    ) -> HdlirResult<&mut Self> {
+    pub fn try_add_parameter(&mut self, parameter: HdlirModuleParameter) -> HdlirResult<&mut Self> {
         self.module.add_parameter(parameter)?;
         Ok(self)
     }
@@ -342,11 +328,7 @@ impl ModuleBuilder {
         type_id: HdlirTypeId,
         default_value: Option<HdlirValueId>,
     ) -> HdlirResult<Self> {
-        self.add_parameter(HdlirModuleParameter::new(
-            name,
-            type_id,
-            default_value,
-        )?)
+        self.add_parameter(HdlirModuleParameter::new(name, type_id, default_value)?)
     }
 
     /// Construct and add a parameter declaration using a mutable builder.
@@ -364,8 +346,7 @@ impl ModuleBuilder {
         type_id: HdlirTypeId,
         default_value: Option<HdlirValueId>,
     ) -> HdlirResult<&mut Self> {
-        let parameter =
-            HdlirModuleParameter::new(name, type_id, default_value)?;
+        let parameter = HdlirModuleParameter::new(name, type_id, default_value)?;
         self.try_add_parameter(parameter)
     }
 
@@ -382,10 +363,7 @@ impl ModuleBuilder {
     ///
     /// Returns an error if the port ID is already referenced by this module.
     #[must_use = "handle the error or retain the returned builder"]
-    pub fn add_port(
-        mut self,
-        port_id: HdlirPortId,
-    ) -> HdlirResult<Self> {
+    pub fn add_port(mut self, port_id: HdlirPortId) -> HdlirResult<Self> {
         self.try_add_port(port_id)?;
         Ok(self)
     }
@@ -397,10 +375,7 @@ impl ModuleBuilder {
     /// # Errors
     ///
     /// Returns an error if the port ID is already referenced.
-    pub fn try_add_port(
-        &mut self,
-        port_id: HdlirPortId,
-    ) -> HdlirResult<&mut Self> {
+    pub fn try_add_port(&mut self, port_id: HdlirPortId) -> HdlirResult<&mut Self> {
         self.module.add_port(port_id)?;
         Ok(self)
     }
@@ -417,10 +392,7 @@ impl ModuleBuilder {
     /// Returns an error if the region ID is already referenced by this
     /// module.
     #[must_use = "handle the error or retain the returned builder"]
-    pub fn add_body_region(
-        mut self,
-        region_id: HdlirRegionId,
-    ) -> HdlirResult<Self> {
+    pub fn add_body_region(mut self, region_id: HdlirRegionId) -> HdlirResult<Self> {
         self.try_add_body_region(region_id)?;
         Ok(self)
     }
@@ -433,10 +405,7 @@ impl ModuleBuilder {
     /// # Errors
     ///
     /// Returns an error if the region ID is already referenced.
-    pub fn try_add_body_region(
-        &mut self,
-        region_id: HdlirRegionId,
-    ) -> HdlirResult<&mut Self> {
+    pub fn try_add_body_region(&mut self, region_id: HdlirRegionId) -> HdlirResult<&mut Self> {
         self.module.add_body_region(region_id)?;
         Ok(self)
     }
@@ -474,13 +443,10 @@ impl ModuleBuilder {
 mod tests {
     use super::ModuleBuilder;
     use crate::hdl::hdlir::ids::{
-        HdlirModuleId, HdlirPortId, HdlirRegionId, HdlirTypeId,
-        HdlirValueId,
+        HdlirModuleId, HdlirPortId, HdlirRegionId, HdlirTypeId, HdlirValueId,
     };
     use crate::hdl::hdlir::ir::design::DesignModule;
-    use crate::hdl::hdlir::ir::module::{
-        HdlirModule, HdlirModuleParameter,
-    };
+    use crate::hdl::hdlir::ir::module::{HdlirModule, HdlirModuleParameter};
 
     fn module_id(value: u128) -> HdlirModuleId {
         HdlirModuleId::new(value).expect("test ID must be non-zero")
@@ -503,8 +469,7 @@ mod tests {
     }
 
     fn builder() -> ModuleBuilder {
-        ModuleBuilder::new(module_id(1), "top")
-            .expect("valid module builder")
+        ModuleBuilder::new(module_id(1), "top").expect("valid module builder")
     }
 
     #[test]
@@ -538,17 +503,12 @@ mod tests {
     fn adds_parameter_and_preserves_declaration_order() {
         let module = builder()
             .add_parameter(
-                HdlirModuleParameter::new("WIDTH", type_id(1), None)
-                    .expect("valid parameter"),
+                HdlirModuleParameter::new("WIDTH", type_id(1), None).expect("valid parameter"),
             )
             .expect("first parameter is accepted")
             .add_parameter(
-                HdlirModuleParameter::new(
-                    "DEPTH",
-                    type_id(2),
-                    Some(value_id(1)),
-                )
-                .expect("valid parameter"),
+                HdlirModuleParameter::new("DEPTH", type_id(2), Some(value_id(1)))
+                    .expect("valid parameter"),
             )
             .expect("second parameter is accepted")
             .build()
@@ -574,11 +534,7 @@ mod tests {
 
         let before = builder.parameters().to_vec();
 
-        assert!(
-            builder
-                .try_parameter("WIDTH", type_id(2), None)
-                .is_err()
-        );
+        assert!(builder.try_parameter("WIDTH", type_id(2), None).is_err());
 
         assert_eq!(builder.parameters(), before.as_slice());
         assert_eq!(builder.parameter_count(), 1);
@@ -596,20 +552,16 @@ mod tests {
             .try_parameter("width", type_id(1), None)
             .expect("distinct exact name is accepted");
 
-        assert!(builder.parameter("WIDTH").is_some());
-        assert!(builder.parameter("width").is_some());
-        assert!(builder.parameter("Width").is_none());
+        assert!(builder.find_parameter("WIDTH").is_some());
+        assert!(builder.find_parameter("width").is_some());
+        assert!(builder.find_parameter("Width").is_none());
     }
 
     #[test]
     fn rejects_invalid_parameter_name() {
         let mut builder = builder();
 
-        assert!(
-            builder
-                .try_parameter(" \t ", type_id(1), None)
-                .is_err()
-        );
+        assert!(builder.try_parameter(" \t ", type_id(1), None).is_err());
 
         assert_eq!(builder.parameter_count(), 0);
     }
@@ -626,10 +578,7 @@ mod tests {
             .build()
             .expect("module builds");
 
-        assert_eq!(
-            module.ports(),
-            &[port_id(9), port_id(2), port_id(5)]
-        );
+        assert_eq!(module.ports(), &[port_id(9), port_id(2), port_id(5)]);
     }
 
     #[test]
@@ -655,10 +604,7 @@ mod tests {
             .build()
             .expect("module builds");
 
-        assert_eq!(
-            module.body_regions(),
-            &[region_id(7), region_id(3)]
-        );
+        assert_eq!(module.body_regions(), &[region_id(7), region_id(3)]);
     }
 
     #[test]
@@ -678,8 +624,7 @@ mod tests {
     fn mutable_and_consuming_apis_produce_equivalent_modules() {
         let consuming = builder()
             .add_parameter(
-                HdlirModuleParameter::new("WIDTH", type_id(1), None)
-                    .expect("valid parameter"),
+                HdlirModuleParameter::new("WIDTH", type_id(1), None).expect("valid parameter"),
             )
             .expect("parameter is accepted")
             .add_port(port_id(2))
@@ -708,11 +653,9 @@ mod tests {
 
     #[test]
     fn accepts_a_valid_existing_module() {
-        let module =
-            HdlirModule::new(module_id(1), "existing").expect("valid module");
+        let module = HdlirModule::new(module_id(1), "existing").expect("valid module");
 
-        let builder = ModuleBuilder::from_module(module)
-            .expect("valid module is accepted");
+        let builder = ModuleBuilder::from_module(module).expect("valid module is accepted");
 
         assert_eq!(builder.name(), "existing");
     }
@@ -731,11 +674,7 @@ mod tests {
 
         for index in 1_u128..=2_000 {
             builder
-                .try_parameter(
-                    format!("PARAM_{index}"),
-                    type_id(1),
-                    None,
-                )
+                .try_parameter(format!("PARAM_{index}"), type_id(1), None)
                 .expect("unique parameter is accepted");
 
             builder

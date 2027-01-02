@@ -132,7 +132,7 @@
 //! - QIR;
 //! - LLVM;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - vendor SDKs.
 //!
 //! Those concerns belong downstream.
@@ -355,13 +355,13 @@
 //!
 //! The module exposes both:
 //!
-//! ```rust
+//! ```text
 //! resources::resource::Resource
 //! ```
 //!
 //! and:
 //!
-//! ```rust
+//! ```text
 //! resources::Resource
 //! ```
 //!
@@ -381,7 +381,7 @@
 //!
 //! This module intentionally uses explicit re-exports rather than:
 //!
-//! ```rust
+//! ```text
 //! pub use resource::*;
 //! pub use resource_kind::*;
 //! pub use resource_annotation::*;
@@ -687,7 +687,7 @@ mod tests {
     #[test]
     fn public_resource_api_is_available() {
         let _ = Resource::declaration;
-        let _ = ResourceName::new;
+        let _ = ResourceName::new("resource");
         let _ = ResourceMode::Declaration;
         let _ = ResourceCardinality::unspecified;
         let _ = ResourceScope::implicit;
@@ -713,7 +713,7 @@ mod tests {
         let annotation = ResourceAnnotationId::new("zamani", "resource");
         assert!(annotation.is_ok());
 
-        let _ = ResourceAnnotationIdError::EmptyNamespace;
+        let _ = ResourceAnnotationIdError::EmptyComponent { field: "namespace" };
     }
 
     /// The node-kind constructor must remain the canonical resource kind.

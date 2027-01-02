@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -112,15 +111,24 @@ impl FeatureId {
     /// The accepted character set is ASCII letters, digits, `.`, `_`, `-`,
     /// `/`, and `:`. The identifier must start and end with an alphanumeric
     /// character. Namespaces are convention, not a closed registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an argument or required input is invalid.
     pub fn new(value: impl Into<String>) -> HdlirResult<Self> {
         let value = value.into();
 
         let valid = !value.is_empty()
-            && value.as_bytes().first().is_some_and(u8::is_ascii_alphanumeric)
-            && value.as_bytes().last().is_some_and(u8::is_ascii_alphanumeric)
+            && value
+                .as_bytes()
+                .first()
+                .is_some_and(u8::is_ascii_alphanumeric)
+            && value
+                .as_bytes()
+                .last()
+                .is_some_and(u8::is_ascii_alphanumeric)
             && value.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'.' | b'_' | b'-' | b'/' | b':')
+                byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b'/' | b':')
             });
 
         if !valid {
@@ -161,6 +169,10 @@ impl ObligationId {
     /// Construct a validated obligation identifier.
     ///
     /// Uses the same character and boundary rules as [`FeatureId`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> HdlirResult<Self> {
         FeatureId::new(value.into()).map(|feature| Self(feature.0))
     }
@@ -324,7 +336,7 @@ impl MappingContract {
     /// Create a mapping contract with explicit source, destination,
     /// direction, fidelity, and provenance policy.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source: FeatureId,
         destination: FeatureId,
         direction: MappingDirection,
@@ -358,13 +370,13 @@ impl MappingContract {
 
     /// Return the source feature identifier.
     #[must_use]
-    pub fn source(&self) -> &FeatureId {
+    pub const fn source(&self) -> &FeatureId {
         &self.source
     }
 
     /// Return the destination feature identifier.
     #[must_use]
-    pub fn destination(&self) -> &FeatureId {
+    pub const fn destination(&self) -> &FeatureId {
         &self.destination
     }
 
@@ -382,13 +394,13 @@ impl MappingContract {
 
     /// Return the required preconditions in deterministic order.
     #[must_use]
-    pub fn required_preconditions(&self) -> &BTreeSet<ObligationId> {
+    pub const fn required_preconditions(&self) -> &BTreeSet<ObligationId> {
         &self.required_preconditions
     }
 
     /// Return the required preservation obligations in deterministic order.
     #[must_use]
-    pub fn preservation_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn preservation_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.preservation_obligations
     }
 
@@ -417,6 +429,10 @@ impl MappingContract {
     /// lossless result. The fidelity itself is sufficient to prevent that
     /// claim; this method also rejects self-mappings that have not explicitly
     /// been represented as a distinct feature/version boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an invariant required by the HDLIR specification is violated.
     pub fn validate(&self) -> HdlirResult<()> {
         if self.source == self.destination {
             return Err(HdlirError::InvalidInvariant {
@@ -468,6 +484,10 @@ impl MappingCatalog {
     ///
     /// Duplicate registration returns an error and leaves the existing
     /// contract unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: an identity or named entity occurs more than once in one scope; or when `validate` fails.
     pub fn register(&mut self, contract: MappingContract) -> HdlirResult<()> {
         contract.validate()?;
         let key = contract.key();
@@ -475,7 +495,7 @@ impl MappingCatalog {
         if self.contracts.contains_key(&key) {
             return Err(HdlirError::DuplicateEntity {
                 entity_kind: "lowering_mapping_contract",
-                identity: key.clone(),
+                identity: key,
                 scope: Some("HDLIR mapping catalogue".to_owned()),
             });
         }
@@ -492,12 +512,7 @@ impl MappingCatalog {
         source: &FeatureId,
         destination: &FeatureId,
     ) -> Option<&MappingContract> {
-        let key = format!(
-            "{}:{}:{}",
-            direction,
-            source.as_str(),
-            destination.as_str()
-        );
+        let key = format!("{}:{}:{}", direction, source.as_str(), destination.as_str());
         self.contracts.get(&key)
     }
 
@@ -509,12 +524,14 @@ impl MappingCatalog {
     }
 
     /// Return the number of registered contracts as `u64`, if representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a value cannot be represented by the requested destination type.
     pub fn len(&self) -> HdlirResult<u64> {
-        u64::try_from(self.contracts.len()).map_err(|_| {
-            HdlirError::ConversionOutOfRange {
-                value: self.contracts.len().to_string(),
-                destination: "u64",
-            }
+        u64::try_from(self.contracts.len()).map_err(|_| HdlirError::ConversionOutOfRange {
+            value: self.contracts.len().to_string(),
+            destination: "u64",
         })
     }
 
@@ -547,7 +564,7 @@ impl MappingEvidence {
     /// Processing is incomplete until the adapter explicitly marks it
     /// complete after all required conversion and verification stages finish.
     #[must_use]
-    pub fn new(provenance: ProvenanceOutcome) -> Self {
+    pub const fn new(provenance: ProvenanceOutcome) -> Self {
         Self {
             preconditions: BTreeMap::new(),
             preservation: BTreeMap::new(),
@@ -562,20 +579,12 @@ impl MappingEvidence {
     ///
     /// Re-recording an obligation replaces its previous outcome. The final
     /// assessment reflects the latest recorded result.
-    pub fn record_precondition(
-        &mut self,
-        obligation: ObligationId,
-        outcome: ObligationOutcome,
-    ) {
+    pub fn record_precondition(&mut self, obligation: ObligationId, outcome: ObligationOutcome) {
         self.preconditions.insert(obligation, outcome);
     }
 
     /// Record the outcome of one preservation check.
-    pub fn record_preservation(
-        &mut self,
-        obligation: ObligationId,
-        outcome: ObligationOutcome,
-    ) {
+    pub fn record_preservation(&mut self, obligation: ObligationId, outcome: ObligationOutcome) {
         self.preservation.insert(obligation, outcome);
     }
 
@@ -595,7 +604,7 @@ impl MappingEvidence {
     ///
     /// Call this only after all required conversion and verification stages
     /// have actually completed. It does not itself prove preservation.
-    pub fn mark_processing_complete(&mut self) {
+    pub const fn mark_processing_complete(&mut self) {
         self.processing_complete = true;
     }
 
@@ -613,13 +622,13 @@ impl MappingEvidence {
 
     /// Return unsupported features in deterministic order.
     #[must_use]
-    pub fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
+    pub const fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
         &self.unsupported_features
     }
 
     /// Return explanatory notes in deterministic order.
     #[must_use]
-    pub fn notes(&self) -> &BTreeSet<String> {
+    pub const fn notes(&self) -> &BTreeSet<String> {
         &self.notes
     }
 }
@@ -664,10 +673,11 @@ impl MappingAssessment {
     /// The precedence is conservative: unsupported features, failed
     /// obligations, unresolved work, provenance failures, and forbidden
     /// fidelity prevent a lossless status.
-    pub fn assess(
-        contract: &MappingContract,
-        evidence: &MappingEvidence,
-    ) -> HdlirResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate` fails.
+    pub fn assess(contract: &MappingContract, evidence: &MappingEvidence) -> HdlirResult<Self> {
         contract.validate()?;
 
         let mut missing_preconditions = BTreeSet::new();
@@ -700,17 +710,12 @@ impl MappingAssessment {
         }
 
         let provenance_accepted = match contract.provenance_policy() {
-            ProvenancePolicy::MustPreserve => {
-                evidence.provenance == ProvenanceOutcome::Preserved
-            }
+            ProvenancePolicy::MustPreserve => evidence.provenance == ProvenanceOutcome::Preserved,
             ProvenancePolicy::PreserveOrDerive => matches!(
                 evidence.provenance,
-                ProvenanceOutcome::Preserved
-                    | ProvenanceOutcome::DerivedWithRecord
+                ProvenanceOutcome::Preserved | ProvenanceOutcome::DerivedWithRecord
             ),
-            ProvenancePolicy::NotRequired => {
-                evidence.provenance == ProvenanceOutcome::NotRequired
-            }
+            ProvenancePolicy::NotRequired => evidence.provenance == ProvenanceOutcome::NotRequired,
         };
 
         let status = if !evidence.unsupported_features.is_empty()
@@ -754,32 +759,31 @@ impl MappingAssessment {
     pub const fn is_lossless(&self) -> bool {
         matches!(
             self.status,
-            MappingAssessmentStatus::Lossless
-                | MappingAssessmentStatus::LosslessWithExtension
+            MappingAssessmentStatus::Lossless | MappingAssessmentStatus::LosslessWithExtension
         )
     }
 
     /// Return preconditions that were not established as satisfied.
     #[must_use]
-    pub fn missing_preconditions(&self) -> &BTreeSet<ObligationId> {
+    pub const fn missing_preconditions(&self) -> &BTreeSet<ObligationId> {
         &self.missing_preconditions
     }
 
     /// Return obligations that were explicitly failed.
     #[must_use]
-    pub fn failed_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn failed_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.failed_obligations
     }
 
     /// Return obligations that remain unresolved.
     #[must_use]
-    pub fn unresolved_obligations(&self) -> &BTreeSet<ObligationId> {
+    pub const fn unresolved_obligations(&self) -> &BTreeSet<ObligationId> {
         &self.unresolved_obligations
     }
 
     /// Return features that the adapter reported as unsupported.
     #[must_use]
-    pub fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
+    pub const fn unsupported_features(&self) -> &BTreeSet<FeatureId> {
         &self.unsupported_features
     }
 
@@ -816,8 +820,7 @@ mod tests {
     }
 
     fn complete_evidence() -> MappingEvidence {
-        let mut evidence =
-            MappingEvidence::new(ProvenanceOutcome::Preserved);
+        let mut evidence = MappingEvidence::new(ProvenanceOutcome::Preserved);
 
         evidence.record_precondition(
             obligation("semantic.input.validated"),
@@ -846,11 +849,9 @@ mod tests {
 
     #[test]
     fn accepts_a_complete_exact_mapping() {
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &complete_evidence(),
-        )
-        .expect("contract assessment");
+        let assessment =
+            MappingAssessment::assess(&contract(MappingFidelity::Exact), &complete_evidence())
+                .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Lossless);
         assert!(assessment.is_lossless());
@@ -862,11 +863,8 @@ mod tests {
         // Construct fresh evidence without the completion signal.
         evidence.processing_complete = false;
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.is_lossless());
@@ -875,21 +873,18 @@ mod tests {
     #[test]
     fn rejects_missing_preservation_evidence() {
         let mut evidence = complete_evidence();
-        evidence.preservation.remove(&obligation("clock.reset.preserved"));
+        evidence
+            .preservation
+            .remove(&obligation("clock.reset.preserved"));
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.is_lossless());
-        assert!(
-            assessment
-                .unresolved_obligations()
-                .contains(&obligation("clock.reset.preserved"))
-        );
+        assert!(assessment
+            .unresolved_obligations()
+            .contains(&obligation("clock.reset.preserved")));
     }
 
     #[test]
@@ -900,11 +895,8 @@ mod tests {
             ObligationOutcome::Failed,
         );
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Failed);
         assert!(!assessment.is_lossless());
@@ -915,11 +907,8 @@ mod tests {
         let mut evidence = complete_evidence();
         evidence.record_unsupported(feature("hdlir.unsupported.process"));
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Unsupported);
         assert!(!assessment.is_lossless());
@@ -927,8 +916,7 @@ mod tests {
 
     #[test]
     fn requires_recorded_provenance() {
-        let mut evidence =
-            MappingEvidence::new(ProvenanceOutcome::Unavailable);
+        let mut evidence = MappingEvidence::new(ProvenanceOutcome::Unavailable);
 
         evidence.record_precondition(
             obligation("semantic.input.validated"),
@@ -944,11 +932,8 @@ mod tests {
         );
         evidence.mark_processing_complete();
 
-        let assessment = MappingAssessment::assess(
-            &contract(MappingFidelity::Exact),
-            &evidence,
-        )
-        .expect("contract assessment");
+        let assessment = MappingAssessment::assess(&contract(MappingFidelity::Exact), &evidence)
+            .expect("contract assessment");
 
         assert_eq!(assessment.status(), MappingAssessmentStatus::Incomplete);
         assert!(!assessment.provenance_accepted());
@@ -980,11 +965,7 @@ mod tests {
         assert!(catalog.register(duplicate).is_err());
 
         let found = catalog
-            .get(
-                first.direction(),
-                first.source(),
-                first.destination(),
-            )
+            .get(first.direction(), first.source(), first.destination())
             .expect("original contract remains registered");
 
         assert_eq!(found.fidelity(), MappingFidelity::Exact);
@@ -998,7 +979,10 @@ mod tests {
             .expect("registration");
 
         let keys: Vec<_> = catalog.iter().map(|(key, _)| key).collect();
-        assert_eq!(keys, vec!["semantic_to_hdlir:semantic.hdl.register:hdlir.sequential.register"]);
+        assert_eq!(
+            keys,
+            vec!["semantic_to_hdlir:semantic.hdl.register:hdlir.sequential.register"]
+        );
     }
 
     #[test]

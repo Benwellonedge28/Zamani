@@ -158,9 +158,10 @@
 // Adaptation contracts and implementations
 // ============================================================================
 
-/// Provider-independent adaptation adapter contract, transactional lifecycle,
-/// request/result types, adapter identity/version/capabilities and common
-/// validation helpers.
+/// Provider-independent adaptation adapter contract.
+///
+/// Also holds the transactional lifecycle, request/result types, adapter
+/// identity/version/capabilities and common validation helpers.
 pub mod adapter;
 
 /// Logical-to-physical remapping adaptation.
@@ -195,26 +196,11 @@ pub mod backend_selection;
 // Do not glob-re-export concrete modules: their domain-local types intentionally
 // remain namespaced and may legitimately share conceptual names.
 pub use adapter::{
-    adaptation_failed,
-    semantic_incompatibility,
-    stale_request,
-    unsupported_operation,
-    AdaptationAdapter,
-    AdaptationAdapterHandle,
-    AdaptationAdapterSet,
-    AdaptationCandidate,
-    AdaptationCapabilities,
-    AdaptationPhase,
-    AdaptationRequest,
-    AdaptationResult,
-    AdaptationStatus,
-    AdapterId,
-    AdapterOperation,
-    AdapterVersion,
-    ExecutionGeneration,
-    SemanticRevision,
-    ADAPTATION_ADAPTER_SCHEMA_ID,
-    ADAPTATION_ADAPTER_SCHEMA_VERSION,
+    adaptation_failed, semantic_incompatibility, stale_request, unsupported_operation,
+    AdaptationAdapter, AdaptationAdapterHandle, AdaptationAdapterSet, AdaptationCandidate,
+    AdaptationCapabilities, AdaptationPhase, AdaptationRequest, AdaptationResult, AdaptationStatus,
+    AdapterId, AdapterOperation, AdapterVersion, ExecutionGeneration, SemanticRevision,
+    ADAPTATION_ADAPTER_SCHEMA_ID, ADAPTATION_ADAPTER_SCHEMA_VERSION,
 };
 
 // ============================================================================
@@ -222,8 +208,7 @@ pub use adapter::{
 // ============================================================================
 
 /// Stable schema identifier for the adaptation composition boundary.
-pub const ADAPTATION_MODULE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.adaptation";
+pub const ADAPTATION_MODULE_SCHEMA_ID: &str = "zamani.quantum.resilience.adaptation";
 
 /// Stable schema version for the adaptation composition boundary.
 ///
@@ -309,10 +294,7 @@ mod tests {
     fn schema_identity_is_stable() {
         assert_eq!(
             schema_identity(),
-            (
-                "zamani.quantum.resilience.adaptation",
-                1,
-            )
+            ("zamani.quantum.resilience.adaptation", 1,)
         );
     }
 
@@ -328,9 +310,6 @@ mod tests {
 
     #[test]
     fn module_schema_is_independent_from_adapter_schema() {
-        assert_ne!(
-            ADAPTATION_MODULE_SCHEMA_ID,
-            ADAPTATION_ADAPTER_SCHEMA_ID
-        );
+        assert_ne!(ADAPTATION_MODULE_SCHEMA_ID, ADAPTATION_ADAPTER_SCHEMA_ID);
     }
 }

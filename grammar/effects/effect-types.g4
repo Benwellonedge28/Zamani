@@ -1230,8 +1230,8 @@ effectTypeQualifier
  */
 
 effectTypeClause
-    : K_WITH
-      K_EFFECT
+    : WITH
+      EFFECT
       effectSet
     ;
 

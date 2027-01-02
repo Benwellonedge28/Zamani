@@ -156,16 +156,7 @@ pub const DECODER_RESULT_FORMAT_VERSION: u32 = 1;
 ///
 /// This identity is stable within a QEC execution environment and is suitable
 /// for checkpoints, replay records, cache keys, metrics, and result validation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DecoderId(pub usize);
 
 impl DecoderId {
@@ -189,16 +180,7 @@ impl fmt::Display for DecoderId {
 }
 
 /// Reason a decoder execution terminated.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum DecodeTermination {
     /// Decoder completed successfully.
     Completed,
@@ -220,10 +202,7 @@ impl DecodeTermination {
     /// Returns whether this termination represents successful execution.
     #[must_use]
     pub const fn is_success(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::TrivialInput
-        )
+        matches!(self, Self::Completed | Self::TrivialInput)
     }
 
     /// Returns whether execution was cancelled.
@@ -249,13 +228,7 @@ impl DecodeTermination {
 ///
 /// This is deliberately a value object. It does not mutate quantum state or
 /// Pauli-frame state.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct Correction {
     operator: PauliString,
 }
@@ -263,7 +236,7 @@ pub struct Correction {
 impl Correction {
     /// Creates a correction from a canonical Pauli operator.
     #[must_use]
-    pub fn new(operator: PauliString) -> Self {
+    pub const fn new(operator: PauliString) -> Self {
         Self { operator }
     }
 
@@ -277,13 +250,13 @@ impl Correction {
 
     /// Returns the underlying Pauli operator.
     #[must_use]
-    pub fn operator(&self) -> &PauliString {
+    pub const fn operator(&self) -> &PauliString {
         &self.operator
     }
 
     /// Returns the physical-qubit count.
     #[must_use]
-    pub fn num_qubits(&self) -> usize {
+    pub const fn num_qubits(&self) -> usize {
         self.operator.num_qubits()
     }
 
@@ -312,15 +285,7 @@ impl Correction {
 ///
 /// `ResourceManager` owns live accounting.
 /// `DecodeResourceUsage` owns the result snapshot.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    Default,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct DecodeResourceUsage {
     /// Peak memory observed during decoding.
     pub peak_memory_bytes: u64,
@@ -382,13 +347,7 @@ impl DecodeResourceUsage {
 /// Values are deterministic and suitable for checkpoint/replay identity.
 ///
 /// Secrets must never be inserted into this structure.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Default,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct DecodeMetadata {
     entries: BTreeMap<String, String>,
 }
@@ -396,7 +355,7 @@ pub struct DecodeMetadata {
 impl DecodeMetadata {
     /// Creates empty metadata.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -405,11 +364,7 @@ impl DecodeMetadata {
     /// Inserts public metadata.
     ///
     /// Keys and values must not contain credentials or other secrets.
-    pub fn insert(
-        &mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) {
+    pub fn insert(&mut self, key: impl Into<String>, value: impl Into<String>) {
         self.entries.insert(key.into(), value.into());
     }
 
@@ -421,7 +376,7 @@ impl DecodeMetadata {
 
     /// Returns deterministic metadata entries.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, String> {
+    pub const fn entries(&self) -> &BTreeMap<String, String> {
         &self.entries
     }
 
@@ -438,14 +393,10 @@ impl DecodeMetadata {
 ///
 /// `logical_equivalence.rs`, `verification.rs`, and future decoder
 /// implementations may attach deterministic proof information here.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum DecodeWitness {
     /// No witness was generated.
+    #[default]
     None,
 
     /// Decoder produced an internal matching/correction witness.
@@ -467,24 +418,13 @@ pub enum DecodeWitness {
     },
 }
 
-impl Default for DecodeWitness {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 /// Canonical result returned by every decoder.
 ///
 /// This is now the **single production result type**.
 ///
 /// MWPM, Union-Find, Identity, future hardware-aware decoders, streaming
 /// decoders, and distributed decoders must all return this representation.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DecodeResult {
     /// Decoder-result schema version.
     format_version: u32,
@@ -525,11 +465,7 @@ pub struct DecodeResult {
 impl DecodeResult {
     /// Creates a basic decoder result.
     #[must_use]
-    pub fn new(
-        decoder: DecoderId,
-        syndrome: Syndrome,
-        correction: Correction,
-    ) -> Self {
+    pub fn new(decoder: DecoderId, syndrome: Syndrome, correction: Correction) -> Self {
         let termination = if syndrome.is_trivial() {
             DecodeTermination::TrivialInput
         } else {
@@ -552,6 +488,10 @@ impl DecodeResult {
 
     /// Creates a result with explicit execution information.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_execution(
         decoder: DecoderId,
         syndrome: Syndrome,
@@ -587,13 +527,13 @@ impl DecodeResult {
 
     /// Returns the input syndrome.
     #[must_use]
-    pub fn syndrome(&self) -> &Syndrome {
+    pub const fn syndrome(&self) -> &Syndrome {
         &self.syndrome
     }
 
     /// Returns the correction.
     #[must_use]
-    pub fn correction(&self) -> &Correction {
+    pub const fn correction(&self) -> &Correction {
         &self.correction
     }
 
@@ -662,11 +602,7 @@ impl DecodeResult {
     pub const fn has_logical_failure(&self) -> bool {
         matches!(
             self.logical_outcome,
-            Some(
-                LogicalOutcome::LogicalX
-                    | LogicalOutcome::LogicalY
-                    | LogicalOutcome::LogicalZ
-            )
+            Some(LogicalOutcome::LogicalX | LogicalOutcome::LogicalY | LogicalOutcome::LogicalZ)
         )
     }
 
@@ -694,123 +630,88 @@ impl DecodeResult {
     /// This is intentionally the only semantic path for attaching a logical
     /// outcome after construction.
     #[must_use]
-    pub fn with_logical_outcome(
-        mut self,
-        outcome: LogicalOutcome,
-    ) -> Self {
+    pub const fn with_logical_outcome(mut self, outcome: LogicalOutcome) -> Self {
         self.logical_outcome = Some(outcome);
         self
     }
 
     /// Mutably attaches a logical outcome.
-    pub fn set_logical_outcome(
-        &mut self,
-        outcome: LogicalOutcome,
-    ) {
+    pub const fn set_logical_outcome(&mut self, outcome: LogicalOutcome) {
         self.logical_outcome = Some(outcome);
     }
 
     /// Attaches resource usage.
     #[must_use]
-    pub fn with_resources(
-        mut self,
-        resources: DecodeResourceUsage,
-    ) -> Self {
+    pub const fn with_resources(mut self, resources: DecodeResourceUsage) -> Self {
         self.resources = resources;
         self
     }
 
     /// Attaches public metadata.
     #[must_use]
-    pub fn with_metadata(
-        mut self,
-        metadata: DecodeMetadata,
-    ) -> Self {
+    pub fn with_metadata(mut self, metadata: DecodeMetadata) -> Self {
         self.metadata = metadata;
         self
     }
 
     /// Attaches a verification witness.
     #[must_use]
-    pub fn with_witness(
-        mut self,
-        witness: DecodeWitness,
-    ) -> Self {
+    pub fn with_witness(mut self, witness: DecodeWitness) -> Self {
         self.witness = witness;
         self
     }
 
     /// Changes the termination classification.
     #[must_use]
-    pub fn with_termination(
-        mut self,
-        termination: DecodeTermination,
-    ) -> Self {
+    pub const fn with_termination(mut self, termination: DecodeTermination) -> Self {
         self.termination = termination;
         self
     }
 
     /// Changes the iteration count.
     #[must_use]
-    pub fn with_iterations(
-        mut self,
-        iterations: u64,
-    ) -> Self {
+    pub const fn with_iterations(mut self, iterations: u64) -> Self {
         self.iterations = iterations;
         self
     }
 
     /// Validates all structural invariants that can be checked without
     /// knowing the stabilizer code.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; A decoder failed to produce a valid result.
     pub fn validate(&self) -> QecResult<()> {
-        if self.format_version
-            != DECODER_RESULT_FORMAT_VERSION
-        {
+        if self.format_version != DECODER_RESULT_FORMAT_VERSION {
             return Err(QecError::VersionMismatch {
-                component:
-                    "decoder_result".to_owned(),
-                expected:
-                    DECODER_RESULT_FORMAT_VERSION
-                        .to_string(),
-                actual:
-                    self.format_version
-                        .to_string(),
-                message:
-                    "unsupported decoder-result schema version"
-                        .to_owned(),
+                component: "decoder_result".to_owned(),
+                expected: DECODER_RESULT_FORMAT_VERSION.to_string(),
+                actual: self.format_version.to_string(),
+                message: "unsupported decoder-result schema version".to_owned(),
             });
         }
 
         if self.correction.num_qubits() == 0 {
             return Err(QecError::DecoderFailure {
                 decoder: DecoderKind::Custom,
-                message:
-                    "decoder result contains a zero-qubit correction"
-                        .to_owned(),
+                message: "decoder result contains a zero-qubit correction".to_owned(),
             });
         }
 
-        if self.is_trivial()
-            && !self.correction.is_identity()
-            && self.termination.is_success()
-        {
+        if self.is_trivial() && !self.correction.is_identity() && self.termination.is_success() {
             return Err(QecError::DecoderFailure {
                 decoder: DecoderKind::Custom,
-                message:
-                    "successful trivial-syndrome result must use identity correction"
-                        .to_owned(),
+                message: "successful trivial-syndrome result must use identity correction"
+                    .to_owned(),
             });
         }
 
-        if self.logical_outcome
-            == Some(LogicalOutcome::Identity)
-            && !self.termination.is_success()
+        if self.logical_outcome == Some(LogicalOutcome::Identity) && !self.termination.is_success()
         {
             return Err(QecError::DecoderFailure {
                 decoder: DecoderKind::Custom,
-                message:
-                    "logical identity cannot be attached to an unsuccessful decoder result"
-                        .to_owned(),
+                message: "logical identity cannot be attached to an unsuccessful decoder result"
+                    .to_owned(),
             });
         }
 
@@ -818,13 +719,12 @@ impl DecodeResult {
     }
 
     /// Validates the correction against a known physical qubit count.
-    pub fn validate_qubit_count(
-        &self,
-        expected: usize,
-    ) -> QecResult<()> {
-        if self.correction.num_qubits()
-            != expected
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result.
+    pub fn validate_qubit_count(&self, expected: usize) -> QecResult<()> {
+        if self.correction.num_qubits() != expected {
             return Err(QecError::DecoderFailure {
                 decoder: DecoderKind::Custom,
                 message: format!(
@@ -849,8 +749,7 @@ impl DecodeResult {
     /// equivalence.
     #[must_use]
     pub fn semantic_fingerprint(&self) -> u64 {
-        let mut hasher =
-            std::collections::hash_map::DefaultHasher::new();
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
 
         self.format_version.hash(&mut hasher);
         self.decoder.hash(&mut hasher);
@@ -866,62 +765,39 @@ impl DecodeResult {
 
     /// Determines whether two results have the same semantic result.
     #[must_use]
-    pub fn semantically_equal(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.semantic_fingerprint()
-            == other.semantic_fingerprint()
+    pub fn semantically_equal(&self, other: &Self) -> bool {
+        self.semantic_fingerprint() == other.semantic_fingerprint()
     }
 
     /// Converts a failed result into the canonical QEC error boundary.
     ///
     /// Successful results return `Ok(())`.
-    pub fn into_execution_result(
-        &self,
-    ) -> QecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: cooperative cancellation was requested; A configured non-memory resource limit was exceeded; A decoder failed to produce a valid result; or when `validate` fails.
+    pub fn into_execution_result(&self) -> QecResult<()> {
         self.validate()?;
 
         match self.termination {
-            DecodeTermination::Completed
-            | DecodeTermination::TrivialInput => Ok(()),
+            DecodeTermination::Completed | DecodeTermination::TrivialInput => Ok(()),
 
-            DecodeTermination::Cancelled => {
-                Err(
-                    QecError::CancellationRequested {
-                        message:
-                            "decoder execution cancelled"
-                                .to_owned(),
-                    },
-                )
-            }
+            DecodeTermination::Cancelled => Err(QecError::CancellationRequested {
+                message: "decoder execution cancelled".to_owned(),
+            }),
 
-            DecodeTermination::ResourceLimited => {
-                Err(
-                    QecError::ResourceLimitExceeded {
-                        resource:
-                            super::errors::ResourceKind::Operations,
-                        requested: 0,
-                        current: 0,
-                        limit: 0,
-                        message:
-                            "decoder execution stopped at a configured resource boundary"
-                                .to_owned(),
-                    },
-                )
-            }
+            DecodeTermination::ResourceLimited => Err(QecError::ResourceLimitExceeded {
+                resource: super::errors::ResourceKind::Operations,
+                requested: 0,
+                current: 0,
+                limit: 0,
+                message: "decoder execution stopped at a configured resource boundary".to_owned(),
+            }),
 
-            DecodeTermination::Failed => {
-                Err(
-                    QecError::DecoderFailure {
-                        decoder:
-                            DecoderKind::Custom,
-                        message:
-                            "decoder failed to produce a successful result"
-                                .to_owned(),
-                    },
-                )
-            }
+            DecodeTermination::Failed => Err(QecError::DecoderFailure {
+                decoder: DecoderKind::Custom,
+                message: "decoder failed to produce a successful result".to_owned(),
+            }),
         }
     }
 }
@@ -946,108 +822,83 @@ pub struct DecodeResultBuilder {
 impl DecodeResultBuilder {
     /// Starts a result builder.
     #[must_use]
-    pub fn new(
-        decoder: DecoderId,
-        syndrome: Syndrome,
-        correction: Correction,
-    ) -> Self {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn new(decoder: DecoderId, syndrome: Syndrome, correction: Correction) -> Self {
         Self {
             decoder,
             syndrome,
             correction,
-            termination:
-                DecodeTermination::Completed,
+            termination: DecodeTermination::Completed,
             iterations: 0,
             logical_outcome: None,
-            resources:
-                DecodeResourceUsage::new(),
-            metadata:
-                DecodeMetadata::new(),
-            witness:
-                DecodeWitness::None,
+            resources: DecodeResourceUsage::new(),
+            metadata: DecodeMetadata::new(),
+            witness: DecodeWitness::None,
         }
     }
 
     /// Sets termination.
     #[must_use]
-    pub fn termination(
-        mut self,
-        value: DecodeTermination,
-    ) -> Self {
+    pub const fn termination(mut self, value: DecodeTermination) -> Self {
         self.termination = value;
         self
     }
 
     /// Sets iteration count.
     #[must_use]
-    pub fn iterations(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn iterations(mut self, value: u64) -> Self {
         self.iterations = value;
         self
     }
 
     /// Sets logical outcome.
     #[must_use]
-    pub fn logical_outcome(
-        mut self,
-        value: LogicalOutcome,
-    ) -> Self {
+    pub const fn logical_outcome(mut self, value: LogicalOutcome) -> Self {
         self.logical_outcome = Some(value);
         self
     }
 
     /// Sets resource usage.
     #[must_use]
-    pub fn resources(
-        mut self,
-        value: DecodeResourceUsage,
-    ) -> Self {
+    pub const fn resources(mut self, value: DecodeResourceUsage) -> Self {
         self.resources = value;
         self
     }
 
     /// Sets metadata.
     #[must_use]
-    pub fn metadata(
-        mut self,
-        value: DecodeMetadata,
-    ) -> Self {
+    pub fn metadata(mut self, value: DecodeMetadata) -> Self {
         self.metadata = value;
         self
     }
 
     /// Sets witness.
     #[must_use]
-    pub fn witness(
-        mut self,
-        value: DecodeWitness,
-    ) -> Self {
+    pub fn witness(mut self, value: DecodeWitness) -> Self {
         self.witness = value;
         self
     }
 
     /// Finalizes and validates the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn build(self) -> QecResult<DecodeResult> {
         let result = DecodeResult {
-            format_version:
-                DECODER_RESULT_FORMAT_VERSION,
+            format_version: DECODER_RESULT_FORMAT_VERSION,
             decoder: self.decoder,
             syndrome: self.syndrome,
             correction: self.correction,
-            termination:
-                self.termination,
-            iterations:
-                self.iterations,
-            logical_outcome:
-                self.logical_outcome,
-            resources:
-                self.resources,
-            metadata:
-                self.metadata,
-            witness:
-                self.witness,
+            termination: self.termination,
+            iterations: self.iterations,
+            logical_outcome: self.logical_outcome,
+            resources: self.resources,
+            metadata: self.metadata,
+            witness: self.witness,
         };
 
         result.validate()?;
@@ -1058,12 +909,12 @@ impl DecodeResultBuilder {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::stabilizer::Pauli;
+    use super::*;
 
     fn syndrome(values: &[bool]) -> Syndrome {
-        Syndrome::from_bits(values.to_vec())
-            .expect("valid syndrome")
+        // `Syndrome::new` takes the bit vector directly and cannot fail.
+        Syndrome::new(values.to_vec())
     }
 
     #[test]
@@ -1074,10 +925,7 @@ mod tests {
             Correction::identity(2),
         );
 
-        assert_eq!(
-            result.termination(),
-            DecodeTermination::TrivialInput
-        );
+        assert_eq!(result.termination(), DecodeTermination::TrivialInput);
 
         assert!(result.is_success());
         assert!(result.is_trivial());
@@ -1089,17 +937,10 @@ mod tests {
         let result = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
-        assert_eq!(
-            result.termination(),
-            DecodeTermination::Completed
-        );
+        assert_eq!(result.termination(), DecodeTermination::Completed);
 
         assert!(result.is_success());
         assert!(!result.is_trivial());
@@ -1107,11 +948,7 @@ mod tests {
 
     #[test]
     fn result_rejects_zero_qubit_correction() {
-        let result = DecodeResult::new(
-            DecoderId::new(1),
-            syndrome(&[]),
-            Correction::identity(0),
-        );
+        let result = DecodeResult::new(DecoderId::new(1), syndrome(&[]), Correction::identity(0));
 
         assert!(result.validate().is_err());
     }
@@ -1121,11 +958,7 @@ mod tests {
         let result = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[false]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
         assert!(result.validate().is_err());
@@ -1136,17 +969,10 @@ mod tests {
         let result = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
-        assert_eq!(
-            result.logical_outcome(),
-            None
-        );
+        assert_eq!(result.logical_outcome(), None);
     }
 
     #[test]
@@ -1154,26 +980,13 @@ mod tests {
         let result = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         )
-        .with_logical_outcome(
-            LogicalOutcome::LogicalX,
-        );
+        .with_logical_outcome(LogicalOutcome::LogicalX);
 
-        assert_eq!(
-            result.logical_outcome(),
-            Some(
-                LogicalOutcome::LogicalX
-            )
-        );
+        assert_eq!(result.logical_outcome(), Some(LogicalOutcome::LogicalX));
 
-        assert!(
-            result.has_logical_failure()
-        );
+        assert!(result.has_logical_failure());
     }
 
     #[test]
@@ -1181,16 +994,10 @@ mod tests {
         let result = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
-        assert!(
-            result.resources().is_empty()
-        );
+        assert!(result.resources().is_empty());
     }
 
     #[test]
@@ -1198,26 +1005,15 @@ mod tests {
         let first = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
-        let second = first
-            .clone()
-            .with_resources(
-                DecodeResourceUsage {
-                    decoder_iterations: 100,
-                    ..DecodeResourceUsage::new()
-                },
-            );
+        let second = first.clone().with_resources(DecodeResourceUsage {
+            decoder_iterations: 100,
+            ..DecodeResourceUsage::new()
+        });
 
-        assert_eq!(
-            first.semantic_fingerprint(),
-            second.semantic_fingerprint()
-        );
+        assert_eq!(first.semantic_fingerprint(), second.semantic_fingerprint());
     }
 
     #[test]
@@ -1225,125 +1021,76 @@ mod tests {
         let first = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::X],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
         );
 
         let second = DecodeResult::new(
             DecoderId::new(1),
             syndrome(&[true]),
-            Correction::new(
-                PauliString::from_paulis(
-                    &[Pauli::Z],
-                ),
-            ),
+            Correction::new(PauliString::from_paulis(&[Pauli::Z])),
         );
 
-        assert_ne!(
-            first.semantic_fingerprint(),
-            second.semantic_fingerprint()
-        );
+        assert_ne!(first.semantic_fingerprint(), second.semantic_fingerprint());
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
-        let mut metadata =
-            DecodeMetadata::new();
+        let mut metadata = DecodeMetadata::new();
 
-        metadata.insert(
-            "decoder",
-            "mwpm",
-        );
+        metadata.insert("decoder", "mwpm");
 
-        metadata.insert(
-            "backend",
-            "cpu",
-        );
+        metadata.insert("backend", "cpu");
 
-        let entries =
-            metadata.entries();
+        let entries = metadata.entries();
 
-        let keys: Vec<&String> =
-            entries.keys().collect();
+        let keys: Vec<&String> = entries.keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![
-                &"backend".to_owned(),
-                &"decoder".to_owned()
-            ]
-        );
+        assert_eq!(keys, vec![&"backend".to_owned(), &"decoder".to_owned()]);
     }
 
     #[test]
     fn builder_produces_valid_result() {
-        let result =
-            DecodeResultBuilder::new(
-                DecoderId::new(7),
-                syndrome(&[true]),
-                Correction::new(
-                    PauliString::from_paulis(
-                        &[Pauli::X],
-                    ),
-                ),
-            )
-            .iterations(3)
-            .build()
-            .expect("builder should produce valid result");
+        let result = DecodeResultBuilder::new(
+            DecoderId::new(7),
+            syndrome(&[true]),
+            Correction::new(PauliString::from_paulis(&[Pauli::X])),
+        )
+        .iterations(3)
+        .build()
+        .expect("builder should produce valid result");
 
-        assert_eq!(
-            result.decoder(),
-            DecoderId::new(7)
-        );
+        assert_eq!(result.decoder(), DecoderId::new(7));
 
-        assert_eq!(
-            result.iterations(),
-            3
-        );
+        assert_eq!(result.iterations(), 3);
     }
 
     #[test]
     fn cancellation_is_not_success() {
-        let result =
-            DecodeResult::with_execution(
-                DecoderId::new(1),
-                syndrome(&[true]),
-                Correction::identity(1),
-                DecodeTermination::Cancelled,
-                1,
-            );
+        let result = DecodeResult::with_execution(
+            DecoderId::new(1),
+            syndrome(&[true]),
+            Correction::identity(1),
+            DecodeTermination::Cancelled,
+            1,
+        );
 
         assert!(!result.is_success());
         assert!(result.is_cancelled());
-        assert!(
-            result
-                .into_execution_result()
-                .is_err()
-        );
+        assert!(result.into_execution_result().is_err());
     }
 
     #[test]
     fn resource_limitation_is_not_success() {
-        let result =
-            DecodeResult::with_execution(
-                DecoderId::new(1),
-                syndrome(&[true]),
-                Correction::identity(1),
-                DecodeTermination::ResourceLimited,
-                1,
-            );
-
-        assert!(
-            result.is_resource_limited()
+        let result = DecodeResult::with_execution(
+            DecoderId::new(1),
+            syndrome(&[true]),
+            Correction::identity(1),
+            DecodeTermination::ResourceLimited,
+            1,
         );
 
-        assert!(
-            result
-                .into_execution_result()
-                .is_err()
-        );
+        assert!(result.is_resource_limited());
+
+        assert!(result.into_execution_result().is_err());
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -91,19 +90,13 @@ use std::error::Error;
 use crate::frontend::semantic::capabilities::evidence::CapabilityEvidenceResult;
 
 use super::capabilities::{
-    HybridCapabilityError,
-    HybridCapabilityView,
-    SemanticCapabilityRequirement,
+    HybridCapabilityError, HybridCapabilityView, SemanticCapabilityRequirement,
 };
-use super::constraints::{
-    HybridConstraintOutcome,
-    HybridResourceConstraintReport,
-};
+use super::constraints::{HybridConstraintOutcome, HybridResourceConstraintReport};
 use super::requirements::HybridResourceRequirements;
 
 /// Stable identity of the feasibility contract.
-pub const HYBRID_FEASIBILITY_MODULE_NAME: &str =
-    "zamani.hybrid.resources.feasibility";
+pub const HYBRID_FEASIBILITY_MODULE_NAME: &str = "zamani.hybrid.resources.feasibility";
 
 /// Version of this in-memory feasibility-report contract.
 ///
@@ -365,10 +358,7 @@ pub struct CapabilityFeasibilityAssessment {
 }
 
 impl CapabilityFeasibilityAssessment {
-    fn new(
-        capability: String,
-        evidence_result: CapabilityEvidenceResult,
-    ) -> Self {
+    fn new(capability: String, evidence_result: CapabilityEvidenceResult) -> Self {
         Self {
             capability,
             evidence_result,
@@ -412,10 +402,7 @@ impl HybridFeasibilityEvaluator {
     /// This method does not establish physical feasibility beyond the
     /// completeness and authority of the evidence supplied by its caller.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        input: HybridFeasibilityInput<'_>,
-    ) -> HybridFeasibilityReport {
+    pub fn evaluate(&self, input: HybridFeasibilityInput<'_>) -> HybridFeasibilityReport {
         let subject = input.capability_view.subject().as_str().to_owned();
         let mut findings = Vec::new();
         let mut capability_results = Vec::new();
@@ -478,8 +465,7 @@ impl HybridFeasibilityEvaluator {
             .chain(resource_report.requirements().assessments().iter())
         {
             match assessment.outcome() {
-                HybridConstraintOutcome::Satisfied
-                | HybridConstraintOutcome::NotApplicable => {}
+                HybridConstraintOutcome::Satisfied | HybridConstraintOutcome::NotApplicable => {}
 
                 HybridConstraintOutcome::Violated => {
                     if assessment.blocks_acceptance() {
@@ -610,12 +596,7 @@ impl HybridFeasibilityEvaluator {
             FeasibilityStatus::Feasible
         };
 
-        HybridFeasibilityReport::new(
-            status,
-            subject,
-            findings,
-            capability_results,
-        )
+        HybridFeasibilityReport::new(status, subject, findings, capability_results)
     }
 }
 
@@ -649,7 +630,10 @@ impl fmt::Display for HybridFeasibilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InconsistentEvidence(message) => {
-                write!(formatter, "inconsistent hybrid feasibility evidence: {message}")
+                write!(
+                    formatter,
+                    "inconsistent hybrid feasibility evidence: {message}"
+                )
             }
             Self::InvalidEvidence(message) => {
                 write!(formatter, "invalid hybrid feasibility evidence: {message}")
@@ -678,8 +662,7 @@ mod tests {
         requirements.record_failure();
 
         let capability_view = HybridCapabilityView::new(
-            EvidenceSubject::new("test-target")
-                .expect("valid evidence subject"),
+            EvidenceSubject::new("test-target").expect("valid evidence subject"),
         );
         let assessments = HybridResourceConstraintReport::new();
 
@@ -702,8 +685,7 @@ mod tests {
     fn incomplete_constraint_scope_never_proves_feasibility() {
         let requirements = HybridResourceRequirements::new();
         let capability_view = HybridCapabilityView::new(
-            EvidenceSubject::new("test-target")
-                .expect("valid evidence subject"),
+            EvidenceSubject::new("test-target").expect("valid evidence subject"),
         );
         let assessments = HybridResourceConstraintReport::new();
 
@@ -723,20 +705,15 @@ mod tests {
 
     #[test]
     fn missing_capability_evidence_never_proves_feasibility() {
-        use crate::frontend::semantic::capabilities::model::{
-            CapabilityId,
-            CapabilityRequirement,
-        };
+        use crate::frontend::semantic::capabilities::model::{CapabilityId, CapabilityRequirement};
 
         let requirements = HybridResourceRequirements::new();
         let capability_view = HybridCapabilityView::new(
-            EvidenceSubject::new("test-target")
-                .expect("valid evidence subject"),
+            EvidenceSubject::new("test-target").expect("valid evidence subject"),
         );
         let assessments = HybridResourceConstraintReport::new();
         let capability = CapabilityRequirement::new(
-            CapabilityId::new("quantum", "measurement")
-                .expect("valid capability identity"),
+            CapabilityId::new("quantum", "measurement").expect("valid capability identity"),
         );
 
         let input = HybridFeasibilityInput::new(
@@ -761,8 +738,7 @@ mod tests {
     fn complete_empty_scope_can_be_feasible_when_declared_complete() {
         let requirements = HybridResourceRequirements::new();
         let capability_view = HybridCapabilityView::new(
-            EvidenceSubject::new("test-target")
-                .expect("valid evidence subject"),
+            EvidenceSubject::new("test-target").expect("valid evidence subject"),
         );
         let assessments = HybridResourceConstraintReport::new();
 

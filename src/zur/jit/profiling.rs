@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -216,59 +215,35 @@ pub enum JitProfileError {
 }
 
 impl fmt::Display for JitProfileError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDomainIdentity => {
-                formatter.write_str(
-                    "invalid JIT profiling domain identity",
-                )
+                formatter.write_str("invalid JIT profiling domain identity")
             }
 
             Self::DomainIdentityMismatch => {
-                formatter.write_str(
-                    "JIT profiling domain identity mismatch",
-                )
+                formatter.write_str("JIT profiling domain identity mismatch")
             }
 
             Self::ProfileBudgetExceeded { maximum } => {
-                write!(
-                    formatter,
-                    "JIT profiling unit budget exceeded: {maximum}"
-                )
+                write!(formatter, "JIT profiling unit budget exceeded: {maximum}")
             }
 
-            Self::CounterOverflow => {
-                formatter.write_str(
-                    "JIT profiling counter overflow",
-                )
-            }
+            Self::CounterOverflow => formatter.write_str("JIT profiling counter overflow"),
 
             Self::SynchronizationPoisoned => {
-                formatter.write_str(
-                    "JIT profiling synchronization was poisoned",
-                )
+                formatter.write_str("JIT profiling synchronization was poisoned")
             }
 
             Self::ForeignInvocationToken => {
-                formatter.write_str(
-                    "JIT invocation token belongs to another collector",
-                )
+                formatter.write_str("JIT invocation token belongs to another collector")
             }
 
             Self::ActiveInvocations => {
-                formatter.write_str(
-                    "cannot remove a profile with active invocations",
-                )
+                formatter.write_str("cannot remove a profile with active invocations")
             }
 
-            Self::ProfileNotFound => {
-                formatter.write_str(
-                    "JIT execution profile was not found",
-                )
-            }
+            Self::ProfileNotFound => formatter.write_str("JIT execution profile was not found"),
         }
     }
 }
@@ -310,10 +285,7 @@ fn validate_domain_identity(value: &str) -> bool {
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
             return false;
         }
@@ -362,16 +334,11 @@ impl JitSamplingPolicy {
     /// `ordinal` is the one-based invocation number for its
     /// compilation unit.
     #[must_use]
-    pub const fn should_sample(
-        self,
-        ordinal: u128,
-    ) -> bool {
+    pub const fn should_sample(self, ordinal: u128) -> bool {
         match self {
             Self::EveryInvocation => true,
 
-            Self::EveryNth(interval) => {
-                ordinal % interval.get() as u128 == 0
-            }
+            Self::EveryNth(interval) => ordinal % interval.get() as u128 == 0,
         }
     }
 }
@@ -444,10 +411,7 @@ impl JitProfileConfig {
 
     /// Configures the sampling strategy.
     #[must_use]
-    pub const fn with_sampling(
-        mut self,
-        sampling: JitSamplingPolicy,
-    ) -> Self {
+    pub const fn with_sampling(mut self, sampling: JitSamplingPolicy) -> Self {
         self.sampling = sampling;
         self
     }
@@ -456,20 +420,14 @@ impl JitProfileConfig {
     ///
     /// `None` means no additional unit-count ceiling.
     #[must_use]
-    pub const fn with_max_tracked_units(
-        mut self,
-        maximum: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_tracked_units(mut self, maximum: Option<NonZeroUsize>) -> Self {
         self.max_tracked_units = maximum;
         self
     }
 
     /// Configures behavior when the profile budget is exhausted.
     #[must_use]
-    pub const fn with_overflow_policy(
-        mut self,
-        policy: ProfileOverflowPolicy,
-    ) -> Self {
+    pub const fn with_overflow_policy(mut self, policy: ProfileOverflowPolicy) -> Self {
         self.overflow_policy = policy;
         self
     }
@@ -482,17 +440,13 @@ impl JitProfileConfig {
 
     /// Returns the optional tracked-unit budget.
     #[must_use]
-    pub const fn max_tracked_units(
-        self,
-    ) -> Option<NonZeroUsize> {
+    pub const fn max_tracked_units(self) -> Option<NonZeroUsize> {
         self.max_tracked_units
     }
 
     /// Returns the configured overflow policy.
     #[must_use]
-    pub const fn overflow_policy(
-        self,
-    ) -> ProfileOverflowPolicy {
+    pub const fn overflow_policy(self) -> ProfileOverflowPolicy {
         self.overflow_policy
     }
 }
@@ -659,7 +613,8 @@ impl JitProfileCollector {
             return Err(JitProfileError::InvalidDomainIdentity);
         }
 
-        let mut state = self.state
+        let mut state = self
+            .state
             .lock()
             .map_err(|_| JitProfileError::SynchronizationPoisoned)?;
 
@@ -672,11 +627,9 @@ impl JitProfileCollector {
                 if state.profiles.len() >= maximum.get() {
                     match self.config.overflow_policy {
                         ProfileOverflowPolicy::RejectNew => {
-                            return Err(
-                                JitProfileError::ProfileBudgetExceeded {
-                                    maximum: maximum.get(),
-                                },
-                            );
+                            return Err(JitProfileError::ProfileBudgetExceeded {
+                                maximum: maximum.get(),
+                            });
                         }
 
                         ProfileOverflowPolicy::DropNew => {
@@ -703,29 +656,31 @@ impl JitProfileCollector {
                 }
             }
 
-            state.profiles.insert(
-                key.clone(),
-                UnitProfile::new(domain_identity),
-            );
+            state
+                .profiles
+                .insert(key.clone(), UnitProfile::new(domain_identity));
         }
 
-        let profile = state.profiles
+        let profile = state
+            .profiles
             .get_mut(key)
             .ok_or(JitProfileError::ProfileNotFound)?;
 
-        let next_ordinal = profile.invocations_started
+        let next_ordinal = profile
+            .invocations_started
             .checked_add(1)
             .ok_or(JitProfileError::CounterOverflow)?;
 
-        let next_in_flight = profile.invocations_in_flight
+        let next_in_flight = profile
+            .invocations_in_flight
             .checked_add(1)
             .ok_or(JitProfileError::CounterOverflow)?;
 
-        let sampled = self.config.sampling
-            .should_sample(next_ordinal);
+        let sampled = self.config.sampling.should_sample(next_ordinal);
 
         let next_sampled = if sampled {
-            profile.sampled_invocations
+            profile
+                .sampled_invocations
                 .checked_add(1)
                 .ok_or(JitProfileError::CounterOverflow)?
         } else {
@@ -771,8 +726,7 @@ impl JitProfileCollector {
             return Err(JitProfileError::ForeignInvocationToken);
         }
 
-        let elapsed_ns = token.started_at
-            .map(|started| started.elapsed().as_nanos());
+        let elapsed_ns = token.started_at.map(|started| started.elapsed().as_nanos());
 
         if !token.tracked {
             return Ok(JitProfileObservation {
@@ -788,11 +742,13 @@ impl JitProfileCollector {
             });
         }
 
-        let mut state = self.state
+        let mut state = self
+            .state
             .lock()
             .map_err(|_| JitProfileError::SynchronizationPoisoned)?;
 
-        let profile = state.profiles
+        let profile = state
+            .profiles
             .get_mut(&token.key)
             .ok_or(JitProfileError::ProfileNotFound)?;
 
@@ -800,7 +756,8 @@ impl JitProfileCollector {
             return Err(JitProfileError::CounterOverflow);
         }
 
-        let completed = profile.invocations_completed
+        let completed = profile
+            .invocations_completed
             .checked_add(1)
             .ok_or(JitProfileError::CounterOverflow)?;
 
@@ -808,9 +765,10 @@ impl JitProfileCollector {
 
         let next_succeeded = if outcome == JitInvocationOutcome::Succeeded {
             Some(
-                profile.succeeded
+                profile
+                    .succeeded
                     .checked_add(1)
-                    .ok_or(JitProfileError::CounterOverflow)?
+                    .ok_or(JitProfileError::CounterOverflow)?,
             )
         } else {
             None
@@ -818,9 +776,10 @@ impl JitProfileCollector {
 
         let next_failed = if outcome == JitInvocationOutcome::Failed {
             Some(
-                profile.failed
+                profile
+                    .failed
                     .checked_add(1)
-                    .ok_or(JitProfileError::CounterOverflow)?
+                    .ok_or(JitProfileError::CounterOverflow)?,
             )
         } else {
             None
@@ -828,9 +787,10 @@ impl JitProfileCollector {
 
         let next_cancelled = if outcome == JitInvocationOutcome::Cancelled {
             Some(
-                profile.cancelled
+                profile
+                    .cancelled
                     .checked_add(1)
-                    .ok_or(JitProfileError::CounterOverflow)?
+                    .ok_or(JitProfileError::CounterOverflow)?,
             )
         } else {
             None
@@ -838,9 +798,10 @@ impl JitProfileCollector {
 
         let next_abandoned = if outcome == JitInvocationOutcome::Abandoned {
             Some(
-                profile.abandoned
+                profile
+                    .abandoned
                     .checked_add(1)
-                    .ok_or(JitProfileError::CounterOverflow)?
+                    .ok_or(JitProfileError::CounterOverflow)?,
             )
         } else {
             None
@@ -848,11 +809,13 @@ impl JitProfileCollector {
 
         let next_timing = match elapsed_ns {
             Some(elapsed) => {
-                let count = profile.timing_samples
+                let count = profile
+                    .timing_samples
                     .checked_add(1)
                     .ok_or(JitProfileError::CounterOverflow)?;
 
-                let total = profile.total_elapsed_ns
+                let total = profile
+                    .total_elapsed_ns
                     .checked_add(elapsed)
                     .ok_or(JitProfileError::CounterOverflow)?;
 
@@ -885,21 +848,22 @@ impl JitProfileCollector {
         }
 
         if let Some((count, total)) = next_timing {
-            let elapsed = elapsed_ns
-                .ok_or(JitProfileError::CounterOverflow)?;
+            let elapsed = elapsed_ns.ok_or(JitProfileError::CounterOverflow)?;
 
             profile.timing_samples = count;
 
             profile.total_elapsed_ns = total;
 
             profile.minimum_elapsed_ns = Some(
-                profile.minimum_elapsed_ns
-                    .map_or(elapsed, |current| current.min(elapsed))
+                profile
+                    .minimum_elapsed_ns
+                    .map_or(elapsed, |current| current.min(elapsed)),
             );
 
             profile.maximum_elapsed_ns = Some(
-                profile.maximum_elapsed_ns
-                    .map_or(elapsed, |current| current.max(elapsed))
+                profile
+                    .maximum_elapsed_ns
+                    .map_or(elapsed, |current| current.max(elapsed)),
             );
         }
 
@@ -919,45 +883,43 @@ impl JitProfileCollector {
     /// Returns a deterministic snapshot of all tracked profiles.
     ///
     /// Raw invocation histories are never retained.
-    pub fn snapshot(
-        &self,
-    ) -> JitProfileResult<JitProfileSnapshot> {
-        let state = self.state
+    pub fn snapshot(&self) -> JitProfileResult<JitProfileSnapshot> {
+        let state = self
+            .state
             .lock()
             .map_err(|_| JitProfileError::SynchronizationPoisoned)?;
 
-        let profiles = state.profiles
+        let profiles = state
+            .profiles
             .iter()
-            .map(|(key, profile)| {
-                JitProfileEntrySnapshot {
-                    key: key.clone(),
+            .map(|(key, profile)| JitProfileEntrySnapshot {
+                key: key.clone(),
 
-                    domain_identity: profile.domain_identity.clone(),
+                domain_identity: profile.domain_identity.clone(),
 
-                    invocations_started: profile.invocations_started,
+                invocations_started: profile.invocations_started,
 
-                    invocations_completed: profile.invocations_completed,
+                invocations_completed: profile.invocations_completed,
 
-                    invocations_in_flight: profile.invocations_in_flight,
+                invocations_in_flight: profile.invocations_in_flight,
 
-                    succeeded: profile.succeeded,
+                succeeded: profile.succeeded,
 
-                    failed: profile.failed,
+                failed: profile.failed,
 
-                    cancelled: profile.cancelled,
+                cancelled: profile.cancelled,
 
-                    abandoned: profile.abandoned,
+                abandoned: profile.abandoned,
 
-                    sampled_invocations: profile.sampled_invocations,
+                sampled_invocations: profile.sampled_invocations,
 
-                    timing_samples: profile.timing_samples,
+                timing_samples: profile.timing_samples,
 
-                    total_elapsed_ns: profile.total_elapsed_ns,
+                total_elapsed_ns: profile.total_elapsed_ns,
 
-                    minimum_elapsed_ns: profile.minimum_elapsed_ns,
+                minimum_elapsed_ns: profile.minimum_elapsed_ns,
 
-                    maximum_elapsed_ns: profile.maximum_elapsed_ns,
-                }
+                maximum_elapsed_ns: profile.maximum_elapsed_ns,
             })
             .collect();
 
@@ -975,15 +937,14 @@ impl JitProfileCollector {
     /// Active invocations prevent removal.
     ///
     /// Removal is useful for explicit retention and lifecycle policies.
-    pub fn remove(
-        &self,
-        key: &JitCacheKey,
-    ) -> JitProfileResult<JitProfileEntrySnapshot> {
-        let mut state = self.state
+    pub fn remove(&self, key: &JitCacheKey) -> JitProfileResult<JitProfileEntrySnapshot> {
+        let mut state = self
+            .state
             .lock()
             .map_err(|_| JitProfileError::SynchronizationPoisoned)?;
 
-        let profile = state.profiles
+        let profile = state
+            .profiles
             .get(key)
             .ok_or(JitProfileError::ProfileNotFound)?;
 
@@ -991,7 +952,8 @@ impl JitProfileCollector {
             return Err(JitProfileError::ActiveInvocations);
         }
 
-        let profile = state.profiles
+        let profile = state
+            .profiles
             .remove(key)
             .ok_or(JitProfileError::ProfileNotFound)?;
 
@@ -1028,7 +990,8 @@ impl JitProfileCollector {
 
     /// Returns the number of currently tracked compilation units.
     pub fn tracked_units(&self) -> JitProfileResult<usize> {
-        let state = self.state
+        let state = self
+            .state
             .lock()
             .map_err(|_| JitProfileError::SynchronizationPoisoned)?;
 
@@ -1273,8 +1236,7 @@ impl JitProfileEntrySnapshot {
             return None;
         }
 
-        let mean = self.total_elapsed_ns as f64
-            / self.timing_samples as f64;
+        let mean = self.total_elapsed_ns as f64 / self.timing_samples as f64;
 
         mean.is_finite().then_some(mean)
     }
@@ -1340,8 +1302,7 @@ mod tests {
     use crate::zur::jit::engine::JitCacheKey;
 
     fn key(value: &str) -> JitCacheKey {
-        JitCacheKey::new(value)
-            .expect("valid JIT cache key")
+        JitCacheKey::new(value).expect("valid JIT cache key")
     }
 
     fn collector() -> JitProfileCollector {
@@ -1354,11 +1315,7 @@ mod tests {
 
         assert!(validate_domain_identity("vendor.photonics"));
 
-        assert!(
-            validate_domain_identity(
-                "future.neuromorphic.compute"
-            )
-        );
+        assert!(validate_domain_identity("future.neuromorphic.compute"));
 
         assert!(!validate_domain_identity("classical"));
 
@@ -1381,13 +1338,9 @@ mod tests {
 
         assert!(observation.recorded());
 
-        assert_eq!(
-            observation.outcome(),
-            JitInvocationOutcome::Succeeded
-        );
+        assert_eq!(observation.outcome(), JitInvocationOutcome::Succeeded);
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot succeeds");
+        let snapshot = collector.snapshot().expect("snapshot succeeds");
 
         let profile = &snapshot.profiles()[0];
 
@@ -1412,8 +1365,7 @@ mod tests {
             .finish(token, JitInvocationOutcome::Failed)
             .expect("failure is recorded");
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot succeeds");
+        let snapshot = collector.snapshot().expect("snapshot succeeds");
 
         let profile = &snapshot.profiles()[0];
 
@@ -1434,32 +1386,22 @@ mod tests {
             .finish(token, JitInvocationOutcome::Cancelled)
             .expect("cancellation is recorded");
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot succeeds");
+        let snapshot = collector.snapshot().expect("snapshot succeeds");
 
-        assert_eq!(
-            snapshot.profiles()[0].cancelled(),
-            1
-        );
+        assert_eq!(snapshot.profiles()[0].cancelled(), 1);
     }
 
     #[test]
     fn sampling_is_configurable() {
-        let config = JitProfileConfig::new()
-            .with_sampling(
-                JitSamplingPolicy::EveryNth(
-                    NonZeroU64::new(3).expect("nonzero")
-                )
-            );
+        let config = JitProfileConfig::new().with_sampling(JitSamplingPolicy::EveryNth(
+            NonZeroU64::new(3).expect("nonzero"),
+        ));
 
         let collector = JitProfileCollector::new(config);
 
         for _ in 0..6 {
             let token = collector
-                .begin(
-                    &key("sha256:sampling"),
-                    "zamani.classical",
-                )
+                .begin(&key("sha256:sampling"), "zamani.classical")
                 .expect("begin");
 
             collector
@@ -1467,8 +1409,7 @@ mod tests {
                 .expect("finish");
         }
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot");
+        let snapshot = collector.snapshot().expect("snapshot");
 
         let profile = &snapshot.profiles()[0];
 
@@ -1493,63 +1434,41 @@ mod tests {
             .finish(token, JitInvocationOutcome::Succeeded)
             .expect("finish");
 
-        assert!(
-            collector
-                .begin(&first, "zamani.quantum")
-                .is_err()
-        );
+        assert!(collector.begin(&first, "zamani.quantum").is_err());
     }
 
     #[test]
     fn rejects_new_profiles_when_budget_is_exhausted() {
-        let config = JitProfileConfig::new()
-            .with_max_tracked_units(
-                NonZeroUsize::new(1)
-            );
+        let config = JitProfileConfig::new().with_max_tracked_units(NonZeroUsize::new(1));
 
         let collector = JitProfileCollector::new(config);
 
         let token = collector
-            .begin(
-                &key("sha256:first"),
-                "zamani.classical",
-            )
+            .begin(&key("sha256:first"), "zamani.classical")
             .expect("first profile");
 
         collector
             .finish(token, JitInvocationOutcome::Succeeded)
             .expect("finish");
 
-        let result = collector.begin(
-            &key("sha256:second"),
-            "zamani.classical",
-        );
+        let result = collector.begin(&key("sha256:second"), "zamani.classical");
 
-        assert!(
-            matches!(
-                result,
-                Err(JitProfileError::ProfileBudgetExceeded { .. })
-            )
-        );
+        assert!(matches!(
+            result,
+            Err(JitProfileError::ProfileBudgetExceeded { .. })
+        ));
     }
 
     #[test]
     fn drop_new_policy_reports_unrecorded_observations() {
         let config = JitProfileConfig::new()
-            .with_max_tracked_units(
-                NonZeroUsize::new(1)
-            )
-            .with_overflow_policy(
-                ProfileOverflowPolicy::DropNew
-            );
+            .with_max_tracked_units(NonZeroUsize::new(1))
+            .with_overflow_policy(ProfileOverflowPolicy::DropNew);
 
         let collector = JitProfileCollector::new(config);
 
         let first = collector
-            .begin(
-                &key("sha256:first"),
-                "zamani.classical",
-            )
+            .begin(&key("sha256:first"), "zamani.classical")
             .expect("first profile");
 
         collector
@@ -1557,10 +1476,7 @@ mod tests {
             .expect("first finish");
 
         let second = collector
-            .begin(
-                &key("sha256:second"),
-                "zamani.classical",
-            )
+            .begin(&key("sha256:second"), "zamani.classical")
             .expect("drop-new returns an untracked token");
 
         let observation = collector
@@ -1570,7 +1486,8 @@ mod tests {
         assert!(!observation.recorded());
 
         assert_eq!(
-            collector.snapshot()
+            collector
+                .snapshot()
                 .expect("snapshot")
                 .dropped_invocations(),
             1
@@ -1587,12 +1504,10 @@ mod tests {
             .begin(&cache_key, "zamani.classical")
             .expect("begin");
 
-        assert!(
-            matches!(
-                collector.remove(&cache_key),
-                Err(JitProfileError::ActiveInvocations)
-            )
-        );
+        assert!(matches!(
+            collector.remove(&cache_key),
+            Err(JitProfileError::ActiveInvocations)
+        ));
     }
 
     #[test]
@@ -1609,9 +1524,7 @@ mod tests {
             .finish(token, JitInvocationOutcome::Succeeded)
             .expect("finish");
 
-        let removed = collector
-            .remove(&cache_key)
-            .expect("remove");
+        let removed = collector.remove(&cache_key).expect("remove");
 
         assert_eq!(removed.succeeded(), 1);
 
@@ -1624,10 +1537,7 @@ mod tests {
 
         for identity in ["sha256:z", "sha256:a", "sha256:m"] {
             let token = collector
-                .begin(
-                    &key(identity),
-                    "zamani.classical",
-                )
+                .begin(&key(identity), "zamani.classical")
                 .expect("begin");
 
             collector
@@ -1635,8 +1545,7 @@ mod tests {
                 .expect("finish");
         }
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot");
+        let snapshot = collector.snapshot().expect("snapshot");
 
         let identities: Vec<&str> = snapshot
             .profiles()
@@ -1644,14 +1553,7 @@ mod tests {
             .map(|profile| profile.key().as_str())
             .collect();
 
-        assert_eq!(
-            identities,
-            vec![
-                "sha256:a",
-                "sha256:m",
-                "sha256:z"
-            ]
-        );
+        assert_eq!(identities, vec!["sha256:a", "sha256:m", "sha256:z"]);
     }
 
     #[test]
@@ -1661,31 +1563,17 @@ mod tests {
         let second = collector();
 
         let token = first
-            .begin(
-                &key("sha256:isolation"),
-                "zamani.classical",
-            )
+            .begin(&key("sha256:isolation"), "zamani.classical")
             .expect("begin");
 
-        assert!(
-            matches!(
-                second.finish(
-                    token,
-                    JitInvocationOutcome::Succeeded
-                ),
-                Err(JitProfileError::ForeignInvocationToken)
-            )
-        );
+        assert!(matches!(
+            second.finish(token, JitInvocationOutcome::Succeeded),
+            Err(JitProfileError::ForeignInvocationToken)
+        ));
 
-        assert_eq!(
-            first.tracked_units().expect("count"),
-            1
-        );
+        assert_eq!(first.tracked_units().expect("count"), 1);
 
-        assert_eq!(
-            second.tracked_units().expect("count"),
-            0
-        );
+        assert_eq!(second.tracked_units().expect("count"), 0);
     }
 
     #[test]
@@ -1693,24 +1581,14 @@ mod tests {
         let collector = collector();
 
         let _token = collector
-            .begin(
-                &key("sha256:unfinished"),
-                "zamani.classical",
-            )
+            .begin(&key("sha256:unfinished"), "zamani.classical")
             .expect("begin");
 
-        let snapshot = collector.snapshot()
-            .expect("snapshot");
+        let snapshot = collector.snapshot().expect("snapshot");
 
-        assert_eq!(
-            snapshot.profiles()[0].invocations_in_flight(),
-            1
-        );
+        assert_eq!(snapshot.profiles()[0].invocations_in_flight(), 1);
 
-        assert_eq!(
-            snapshot.profiles()[0].invocations_completed(),
-            0
-        );
+        assert_eq!(snapshot.profiles()[0].invocations_completed(), 0);
     }
 
     #[test]

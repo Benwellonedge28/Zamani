@@ -345,9 +345,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::resilience::detection::detector::{
     DetectionSequence, ObservationId, ObservationTrust, SignalId,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError, ResilienceErrorCode, ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 use crate::quantum::resilience::model::resource::{ResourceIdentity, ResourceKind};
 
 // ============================================================================
@@ -355,8 +353,7 @@ use crate::quantum::resilience::model::resource::{ResourceIdentity, ResourceKind
 // ============================================================================
 
 /// Stable schema identifier for the localization contract.
-pub const LOCALIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.localization";
+pub const LOCALIZATION_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.localization";
 
 /// Semantic version of the localization contract.
 pub const LOCALIZATION_SCHEMA_VERSION: u16 = 1;
@@ -377,9 +374,13 @@ pub struct LocalizationConfidence(f64);
 
 impl LocalizationConfidence {
     /// Creates a validated localization confidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: f64) -> ResilienceResult<Self> {
         if !value.is_finite() || !(0.0..=1.0).contains(&value) {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::InvalidArgument,
             ));
         }
@@ -416,7 +417,7 @@ impl Eq for LocalizationConfidence {}
 
 impl PartialOrd for LocalizationConfidence {
     fn partial_cmp(&self, other: &Self) -> Option<core::cmp::Ordering> {
-        self.0.partial_cmp(&other.0)
+        Some(self.cmp(other))
     }
 }
 
@@ -466,7 +467,7 @@ pub enum LocalizationScope {
 impl LocalizationScope {
     /// Returns a stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Logical => "logical",
             Self::Physical => "physical",
@@ -594,7 +595,7 @@ impl From<ResourceIdentity> for LocalizedResource {
 ///
 /// The evidence source must explicitly provide the association. Localization
 /// never invents a physical or logical resource ID from a signal classification.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalizationEvidence {
     signal_id: SignalId,
     observation_id: Option<ObservationId>,
@@ -728,9 +729,10 @@ impl LocalizationEvidence {
 // ============================================================================
 
 /// Strategy used to combine confidence values for the same localized resource.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EvidenceAggregation {
     /// Use the strongest evidence.
+    #[default]
     Maximum,
 
     /// Use the weakest evidence.
@@ -744,12 +746,6 @@ pub enum EvidenceAggregation {
     /// If no sequence exists, insertion order is NOT used. The evidence is
     /// treated as unavailable to this aggregation mode.
     Latest,
-}
-
-impl Default for EvidenceAggregation {
-    fn default() -> Self {
-        Self::Maximum
-    }
 }
 
 // ============================================================================
@@ -828,7 +824,7 @@ impl LocalizationConfig {
 /// One normalized localization candidate.
 ///
 /// A candidate may contain evidence from multiple observations/signals.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalizationCandidate {
     resource: LocalizedResource,
     scope: LocalizationScope,
@@ -863,11 +859,7 @@ impl LocalizationCandidate {
         }
     }
 
-    fn add_evidence(
-        &mut self,
-        evidence: &LocalizationEvidence,
-        aggregation: EvidenceAggregation,
-    ) {
+    fn add_evidence(&mut self, evidence: &LocalizationEvidence, aggregation: EvidenceAggregation) {
         self.signal_ids.insert(evidence.signal_id());
 
         if let Some(id) = evidence.observation_id() {
@@ -924,13 +916,13 @@ impl LocalizationCandidate {
 
     /// Returns all contributing detection signals in deterministic order.
     #[must_use]
-    pub fn signal_ids(&self) -> &BTreeSet<SignalId> {
+    pub const fn signal_ids(&self) -> &BTreeSet<SignalId> {
         &self.signal_ids
     }
 
     /// Returns all contributing observation IDs in deterministic order.
     #[must_use]
-    pub fn observation_ids(&self) -> &BTreeSet<ObservationId> {
+    pub const fn observation_ids(&self) -> &BTreeSet<ObservationId> {
         &self.observation_ids
     }
 
@@ -955,7 +947,7 @@ impl LocalizationCandidate {
 ///
 /// The result deliberately preserves ambiguity rather than forcing one
 /// location where the evidence supports several candidates.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LocalizationResult {
     candidates: Vec<LocalizationCandidate>,
     signal_candidates: BTreeMap<SignalId, BTreeSet<LocalizedResource>>,
@@ -964,7 +956,7 @@ pub struct LocalizationResult {
 }
 
 impl LocalizationResult {
-    fn new(
+    const fn new(
         candidates: Vec<LocalizationCandidate>,
         signal_candidates: BTreeMap<SignalId, BTreeSet<LocalizedResource>>,
         unlocalized_signals: BTreeSet<SignalId>,
@@ -995,20 +987,20 @@ impl LocalizationResult {
 
     /// Returns signals that have no accepted localization evidence.
     #[must_use]
-    pub fn unlocalized_signals(&self) -> &BTreeSet<SignalId> {
+    pub const fn unlocalized_signals(&self) -> &BTreeSet<SignalId> {
         &self.unlocalized_signals
     }
 
     /// Returns signals rejected because their evidence did not satisfy the
     /// configured evidence requirements.
     #[must_use]
-    pub fn rejected_signals(&self) -> &BTreeSet<SignalId> {
+    pub const fn rejected_signals(&self) -> &BTreeSet<SignalId> {
         &self.rejected_signals
     }
 
     /// Returns whether the result contains at least one localization.
     #[must_use]
-    pub fn is_localized(&self) -> bool {
+    pub const fn is_localized(&self) -> bool {
         !self.candidates.is_empty()
     }
 
@@ -1022,7 +1014,7 @@ impl LocalizationResult {
 
     /// Returns the number of distinct localized resources.
     #[must_use]
-    pub fn candidate_count(&self) -> usize {
+    pub const fn candidate_count(&self) -> usize {
         self.candidates.len()
     }
 }
@@ -1072,10 +1064,11 @@ impl Localizer {
     /// The iterator may be backed by any collection or stream.
     ///
     /// The method performs no hardware I/O and no hidden discovery.
-    pub fn localize<I>(
-        &self,
-        evidence: I,
-    ) -> ResilienceResult<LocalizationResult>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+    pub fn localize<I>(&self, evidence: I) -> ResilienceResult<LocalizationResult>
     where
         I: IntoIterator<Item = LocalizationEvidence>,
     {
@@ -1136,6 +1129,10 @@ impl Localizer {
     }
 
     /// Localizes one evidence item.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn localize_one(
         &self,
         evidence: LocalizationEvidence,
@@ -1147,9 +1144,7 @@ impl Localizer {
     ///
     /// Ordering is deterministic and duplicates are removed.
     #[must_use]
-    pub fn physical_qubits(
-        result: &LocalizationResult,
-    ) -> BTreeSet<PhysicalQubitId> {
+    pub fn physical_qubits(result: &LocalizationResult) -> BTreeSet<PhysicalQubitId> {
         result
             .candidates()
             .iter()
@@ -1174,6 +1169,14 @@ impl Localizer {
 // Confidence aggregation
 // ============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn aggregate_confidence(
     current: LocalizationConfidence,
     incoming: LocalizationConfidence,
@@ -1205,11 +1208,9 @@ fn aggregate_confidence(
             }
 
             let previous_count = count - 1.0;
-            let value =
-                ((current.value() * previous_count) + incoming.value()) / count;
+            let value = ((current.value() * previous_count) + incoming.value()) / count;
 
-            LocalizationConfidence::new(value)
-                .unwrap_or_else(|_| LocalizationConfidence::zero())
+            LocalizationConfidence::new(value).unwrap_or_else(|_| LocalizationConfidence::zero())
         }
 
         EvidenceAggregation::Latest => {
@@ -1243,29 +1244,41 @@ pub const fn localize_resource(identity: ResourceIdentity) -> LocalizedResource 
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
     use core::num::NonZeroU64;
 
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn signal(value: u64) -> SignalId {
         SignalId::from_u64(value).unwrap_or_else(|| {
-            SignalId::from_u64(1).unwrap_or_else(|| {
-                panic!("test signal ID construction failed")
-            })
+            SignalId::from_u64(1).unwrap_or_else(|| panic!("test signal ID construction failed"))
         })
     }
 
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn confidence(value: f64) -> LocalizationConfidence {
-        LocalizationConfidence::new(value).unwrap_or_else(|_| {
-            panic!("test confidence construction failed")
-        })
+        LocalizationConfidence::new(value)
+            .unwrap_or_else(|_| panic!("test confidence construction failed"))
     }
 
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn observation(value: u64) -> ObservationId {
         ObservationId::new(
-            NonZeroU64::new(value).unwrap_or_else(|| {
-                panic!("test observation ID must be non-zero")
-            }),
+            NonZeroU64::new(value)
+                .unwrap_or_else(|| panic!("test observation ID must be non-zero")),
         )
     }
 
@@ -1292,6 +1305,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn localization_does_not_merge_equal_logical_and_physical_indices() {
         let logical = LocalizationEvidence::new(
             signal(1),
@@ -1317,6 +1334,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn multiple_resources_for_one_signal_are_preserved() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1348,6 +1369,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn maximum_aggregation_is_deterministic() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1363,9 +1388,7 @@ mod tests {
             confidence(0.9),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Maximum),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Maximum));
 
         let result = localizer
             .localize([first, second])
@@ -1375,6 +1398,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn minimum_aggregation_is_conservative() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1390,9 +1417,7 @@ mod tests {
             confidence(0.9),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Minimum),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Minimum));
 
         let result = localizer
             .localize([first, second])
@@ -1402,6 +1427,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn mean_aggregation_is_bounded() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1417,9 +1446,7 @@ mod tests {
             confidence(0.8),
         );
 
-        let localizer = Localizer::new(
-            LocalizationConfig::new(EvidenceAggregation::Mean),
-        );
+        let localizer = Localizer::new(LocalizationConfig::new(EvidenceAggregation::Mean));
 
         let result = localizer
             .localize([first, second])
@@ -1429,6 +1456,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn unverified_evidence_can_be_rejected() {
         let evidence = LocalizationEvidence::new(
             signal(1),
@@ -1452,6 +1483,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn verified_evidence_is_accepted() {
         let evidence = LocalizationEvidence::new(
             signal(1),
@@ -1475,6 +1510,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn observation_and_provenance_are_preserved_in_candidate_metadata() {
         let evidence = LocalizationEvidence::new(
             signal(9),
@@ -1484,24 +1523,22 @@ mod tests {
         )
         .with_observation_id(observation(17))
         .with_sequence(
-            DetectionSequence::from_u64(23)
-                .unwrap_or_else(|| panic!("sequence must be non-zero")),
+            DetectionSequence::from_u64(23).unwrap_or_else(|| panic!("sequence must be non-zero")),
         )
         .with_trust(ObservationTrust::Trusted)
         .with_provenance("hardware.telemetry");
 
         assert_eq!(evidence.observation_id(), Some(observation(17)));
-        assert_eq!(
-            evidence
-                .sequence()
-                .map(DetectionSequence::value),
-            Some(23)
-        );
+        assert_eq!(evidence.sequence().map(DetectionSequence::value), Some(23));
         assert_eq!(evidence.trust(), ObservationTrust::Trusted);
         assert_eq!(evidence.provenance(), Some("hardware.telemetry"));
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn physical_qubit_projection_is_deterministic() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1539,6 +1576,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn logical_qubit_projection_is_deterministic() {
         let first = LocalizationEvidence::new(
             signal(1),
@@ -1562,13 +1603,14 @@ mod tests {
 
         let collected: Vec<_> = resources.into_iter().collect();
 
-        assert_eq!(
-            collected,
-            vec![QubitId::new(2), QubitId::new(8)]
-        );
+        assert_eq!(collected, vec![QubitId::new(2), QubitId::new(8)]);
     }
 
     #[test]
+    #[allow(
+        clippy::panic,
+        reason = "tests stop at the first broken fixture with a message naming it"
+    )]
     fn localize_one_has_no_hidden_batch_assumption() {
         let evidence = LocalizationEvidence::new(
             signal(1),

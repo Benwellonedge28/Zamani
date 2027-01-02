@@ -325,7 +325,7 @@ hardwareAsicDecl
     : hardwareAsicAnnotation*
       hardwareAsicVisibility?
       hardwareAsicModifier*
-      K_ASIC
+      ASIC
       IDENTIFIER
       hardwareAsicGenericParameters?
       hardwareAsicRequirementClause?
@@ -341,21 +341,21 @@ hardwareAsicDecl
  */
 
 hardwareAsicVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 
 hardwareAsicModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -392,9 +392,9 @@ hardwareAsicAnnotationArguments
 
 hardwareAsicAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | hardwareAsicQualifiedName
     | hardwareAsicExpression
     ;
@@ -410,13 +410,13 @@ hardwareAsicAnnotationArgument
  */
 
 hardwareAsicGenericParameters
-    : LT
+    : LESS
       hardwareAsicGenericParameter
       (
           COMMA
           hardwareAsicGenericParameter
       )*
-      GT
+      GREATER
     ;
 
 
@@ -520,7 +520,7 @@ hardwareAsicTechnologyDecl
  */
 
 hardwareAsicModuleDecl
-    : K_MODULE
+    : MODULE
       IDENTIFIER
       hardwareAsicGenericParameters?
       hardwareAsicRequirementClause?
@@ -538,7 +538,7 @@ hardwareAsicModuleDecl
  */
 
 hardwareAsicInterfaceDecl
-    : K_INTERFACE
+    : INTERFACE
       IDENTIFIER
       hardwareAsicGenericParameters?
       hardwareAsicInterfaceExtends?
@@ -549,7 +549,7 @@ hardwareAsicInterfaceDecl
 
 
 hardwareAsicInterfaceExtends
-    : K_EXTENDS
+    : EXTENDS
       hardwareAsicQualifiedName
       (
           COMMA
@@ -583,9 +583,9 @@ hardwareAsicPortDecl
 
 
 hardwareAsicPortDirection
-    : K_INPUT
-    | K_OUTPUT
-    | K_INOUT
+    : INPUT
+    | OUTPUT
+    | INOUT
     ;
 
 
@@ -602,7 +602,7 @@ hardwareAsicPortType
  */
 
 hardwareAsicSignalDecl
-    : K_SIGNAL
+    : SIGNAL
       IDENTIFIER
       hardwareAsicType?
       hardwareAsicWidthClause?
@@ -618,7 +618,7 @@ hardwareAsicSignalDecl
  */
 
 hardwareAsicWireDecl
-    : K_WIRE
+    : WIRE
       IDENTIFIER
       hardwareAsicType?
       hardwareAsicWidthClause?
@@ -634,7 +634,7 @@ hardwareAsicWireDecl
  */
 
 hardwareAsicNetDecl
-    : K_NET
+    : NET
       IDENTIFIER
       hardwareAsicNetType?
       hardwareAsicWidthClause?
@@ -643,8 +643,8 @@ hardwareAsicNetDecl
 
 
 hardwareAsicNetType
-    : K_LOGIC
-    | K_BIT
+    : LOGIC
+    | BIT
     | hardwareAsicQualifiedName
     ;
 
@@ -656,7 +656,7 @@ hardwareAsicNetType
  */
 
 hardwareAsicParameterDecl
-    : K_PARAMETER
+    : PARAMETER
       IDENTIFIER
       (
           COLON
@@ -671,7 +671,7 @@ hardwareAsicParameterDecl
 
 
 hardwareAsicConstantDecl
-    : K_CONST
+    : CONST
       IDENTIFIER
       COLON
       hardwareAsicType
@@ -692,7 +692,7 @@ hardwareAsicConstantDecl
  */
 
 hardwareAsicClockDecl
-    : K_CLOCK
+    : CLOCK
       IDENTIFIER
       hardwareAsicPropertyBlock?
       SEMICOLON
@@ -706,7 +706,7 @@ hardwareAsicClockDecl
  */
 
 hardwareAsicTimingDecl
-    : K_TIMING
+    : TIMING
       IDENTIFIER?
       LBRACE
       hardwareAsicTimingItem*
@@ -715,42 +715,42 @@ hardwareAsicTimingDecl
 
 
 hardwareAsicTimingItem
-    : K_FREQUENCY
+    : FREQUENCY
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_PERIOD
+    | PERIOD
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_DELAY
+    | DELAY
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_SETUP
+    | SETUP
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_HOLD
+    | HOLD
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_DEADLINE
+    | DEADLINE
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_PHASE
+    | PHASE
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
@@ -789,7 +789,7 @@ hardwareAsicSequentialDecl
 
 
 hardwareAsicClockBinding
-    : K_CLOCK
+    : CLOCK
       hardwareAsicQualifiedName
     ;
 
@@ -801,7 +801,7 @@ hardwareAsicClockBinding
  */
 
 hardwareAsicProcessDecl
-    : K_PROCESS
+    : PROCESS
       IDENTIFIER?
       hardwareAsicSensitivityList?
       LBRACE
@@ -823,9 +823,9 @@ hardwareAsicSensitivityList
 
 hardwareAsicSensitivity
     : hardwareAsicQualifiedName
-    | K_ANY
-    | K_POSEDGE hardwareAsicQualifiedName
-    | K_NEGEDGE hardwareAsicQualifiedName
+    | ANY
+    | POSEDGE hardwareAsicQualifiedName
+    | NEGEDGE hardwareAsicQualifiedName
     ;
 
 
@@ -889,7 +889,7 @@ hardwareAsicMacroDecl
  */
 
 hardwareAsicMemoryDecl
-    : K_MEMORY
+    : MEMORY
       IDENTIFIER
       hardwareAsicMemorySpec?
       SEMICOLON
@@ -904,17 +904,17 @@ hardwareAsicMemorySpec
 
 
 hardwareAsicMemoryItem
-    : K_WIDTH
+    : WIDTH
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_DEPTH
+    | DEPTH
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       hardwareAsicExpression
       SEMICOLON
@@ -932,7 +932,7 @@ hardwareAsicMemoryItem
  */
 
 hardwareAsicPipelineDecl
-    : K_PIPELINE
+    : PIPELINE
       IDENTIFIER
       hardwareAsicPipelineBody
     ;
@@ -962,7 +962,7 @@ hardwareAsicPipelineItem
  */
 
 hardwareAsicInstanceDecl
-    : K_INSTANCE
+    : INSTANCE
       IDENTIFIER
       COLON
       hardwareAsicQualifiedName
@@ -973,13 +973,13 @@ hardwareAsicInstanceDecl
 
 
 hardwareAsicGenericArguments
-    : LT
+    : LESS
       hardwareAsicExpression
       (
           COMMA
           hardwareAsicExpression
       )*
-      GT
+      GREATER
     ;
 
 
@@ -997,9 +997,9 @@ hardwareAsicInstanceArguments
  */
 
 hardwareAsicConnectionDecl
-    : K_CONNECT
+    : CONNECT
       hardwareAsicEndpoint
-      K_TO
+      TO_KW
       hardwareAsicEndpoint
       hardwareAsicPropertyBlock?
       SEMICOLON
@@ -1030,11 +1030,11 @@ hardwareAsicEndpoint
  */
 
 hardwareAsicGenerateDecl
-    : K_GENERATE
+    : GENERATE
       IDENTIFIER?
-      K_FOR
+      FOR
       IDENTIFIER
-      K_IN
+      IN
       hardwareAsicExpression
       LBRACE
       hardwareAsicItem*
@@ -1049,7 +1049,7 @@ hardwareAsicGenerateDecl
  */
 
 hardwareAsicResourceDecl
-    : K_RESOURCE
+    : RESOURCE
       hardwareAsicQualifiedName
       hardwareAsicResourceBody?
       SEMICOLON?
@@ -1077,7 +1077,7 @@ hardwareAsicResourceItem
  */
 
 hardwareAsicCapabilityDecl
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareAsicCapabilityReference
       (
           ASSIGN
@@ -1088,7 +1088,7 @@ hardwareAsicCapabilityDecl
 
 
 hardwareAsicCapabilityClause
-    : K_PROVIDES
+    : PROVIDES
       LBRACE
       hardwareAsicCapabilityStatement*
       RBRACE
@@ -1117,14 +1117,14 @@ hardwareAsicCapabilityReference
  */
 
 hardwareAsicRequirementDecl
-    : K_REQUIRES
+    : REQUIRES
       hardwareAsicRequirementExpression
       SEMICOLON
     ;
 
 
 hardwareAsicRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       LBRACE
       hardwareAsicRequirementExpression*
       RBRACE
@@ -1148,7 +1148,7 @@ hardwareAsicRequirementExpression
  */
 
 hardwareAsicConstraintDecl
-    : K_CONSTRAINT
+    : CONSTRAINT
       IDENTIFIER?
       LBRACE
       hardwareAsicConstraintExpression*
@@ -1162,7 +1162,7 @@ hardwareAsicConstraintExpression
       hardwareAsicExpression
       SEMICOLON
 
-    | K_NOT
+    | NOT
       hardwareAsicConstraintExpression
 
     | LPAREN
@@ -1180,7 +1180,7 @@ hardwareAsicConstraintExpression
  */
 
 hardwareAsicPreferenceDecl
-    : K_PREFER
+    : PREFER
       LBRACE
       hardwareAsicPreference*
       RBRACE
@@ -1209,7 +1209,7 @@ hardwareAsicPreference
  */
 
 hardwareAsicPlacementDecl
-    : K_PLACE
+    : PLACE
       IDENTIFIER?
       LBRACE
       hardwareAsicPlacementItem*
@@ -1228,12 +1228,12 @@ hardwareAsicPlacementItem
 
 
 hardwareAsicPlacementOperator
-    : K_NEAR
-    | K_WITH
-    | K_AVOID
-    | K_GROUP
-    | K_REGION
-    | K_REQUIRE
+    : NEAR
+    | WITH
+    | AVOID
+    | GROUP
+    | REGION
+    | REQUIRE
     ;
 
 
@@ -1248,7 +1248,7 @@ hardwareAsicPlacementOperator
  */
 
 hardwareAsicTargetDecl
-    : K_TARGET
+    : TARGET
       IDENTIFIER
       hardwareAsicTargetBody?
       SEMICOLON?
@@ -1337,20 +1337,20 @@ hardwareAsicAssignment
 
 
 hardwareAsicConditional
-    : K_IF
+    : IF
       LPAREN
       hardwareAsicExpression
       RPAREN
       hardwareAsicLogicStatement
       (
-          K_ELSE
+          ELSE
           hardwareAsicLogicStatement
       )?
     ;
 
 
 hardwareAsicAssertion
-    : K_ASSERT
+    : ASSERT
       LPAREN
       hardwareAsicExpression
       RPAREN
@@ -1366,9 +1366,9 @@ hardwareAsicAssertion
 
 hardwareAsicType
     : hardwareAsicQualifiedName
-    | K_BIT
+    | BIT
       hardwareAsicWidthClause?
-    | K_LOGIC
+    | LOGIC
       hardwareAsicWidthClause?
     | hardwareAsicArrayType
     ;
@@ -1471,8 +1471,8 @@ hardwareAsicComparisonOperator
     | NOT_EQUAL
     | LESS_EQUAL
     | GREATER_EQUAL
-    | LT
-    | GT
+    | LESS
+    | GREATER
     ;
 
 
@@ -1509,7 +1509,7 @@ hardwareAsicExpression
 hardwareAsicConditionalExpression
     : hardwareAsicLogicalOrExpression
       (
-          QUESTION
+          '?'
           hardwareAsicExpression
           COLON
           hardwareAsicExpression
@@ -1578,8 +1578,8 @@ hardwareAsicRelationalExpression
     : hardwareAsicAdditiveExpression
       (
           (
-              LT
-            | GT
+              LESS
+            | GREATER
             | LESS_EQUAL
             | GREATER_EQUAL
           )
@@ -1606,7 +1606,7 @@ hardwareAsicMultiplicativeExpression
           (
               STAR
             | SLASH
-            | PERCENT
+            | MODULO
           )
           hardwareAsicUnaryExpression
       )*
@@ -1618,7 +1618,7 @@ hardwareAsicUnaryExpression
           PLUS
         | MINUS
         | TILDE
-        | EXCLAMATION
+        | '!'
       )*
       hardwareAsicPostfixExpression
     ;
@@ -1639,13 +1639,13 @@ hardwareAsicPostfixExpression
 hardwareAsicPrimaryExpression
     : IDENTIFIER
     | hardwareAsicQualifiedName
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | K_TRUE
-    | K_FALSE
-    | K_NULL
-    | K_NIL
+    | INTEGER
+    | FLOAT
+    | STRING
+    | TRUE
+    | FALSE
+    | NONE
+    | NONE
     | LPAREN
       hardwareAsicExpression
       RPAREN

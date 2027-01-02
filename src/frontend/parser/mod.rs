@@ -311,20 +311,24 @@ pub mod error;
 /// Versioned grammar-extension contracts.
 pub mod extensions;
 
-/// Shared grammar-extension dispatch.
-pub mod grammar;
-
-/// Shared language grammar productions.
+/// Shared language grammar productions and grammar-extension dispatch.
 pub mod grammar;
 
 /// Parser resource-budget enforcement.
 pub mod limits;
 
 /// Parser orchestration and token-stream integrity.
+#[allow(
+    clippy::module_inception,
+    reason = "`parser::parser` is the public path of the parser driver"
+)]
 pub mod parser;
 
 /// Canonical operator precedence and associativity.
 pub mod precedence;
+
+/// Panic-mode syntax recovery at grammar synchronization boundaries.
+pub mod recovery;
 
 /// Deterministic extension registry.
 pub mod registry;
@@ -334,6 +338,12 @@ pub mod result;
 
 /// Source identity and source-span adaptation.
 pub mod source;
+
+/// Production parser from source text to the source syntax tree.
+pub mod source_parser;
+
+/// The source syntax tree produced by the production parser.
+pub mod syntax;
 
 /// Per-invocation parser state.
 pub mod session;
@@ -353,27 +363,21 @@ pub mod validation;
 
 /// Stable parser service trait and supported entry points.
 pub use api::{
-    parse_expression,
-    parse_item,
-    parse_source,
-    parse_tokens,
-    parse_type,
-    ParserService,
+    parse_expression, parse_item, parse_source, parse_tokens, parse_type, ParserService,
 };
 
 /// Canonical parser configuration.
 pub use config::ParserConfig;
 
 /// Canonical parser engine contracts and structured token-stream errors.
-pub use parser::{
-    Parser,
-    ParserError,
-    ParserErrorKind,
-    ParserGrammar,
-};
+pub use parser::{Parser, ParserError, ParserErrorKind, ParserGrammar};
 
 /// Canonical parse outcome.
 pub use result::ParseResult;
+
+/// The production parser service and its syntax tree.
+pub use source_parser::StandardParser;
+pub use syntax::SourceFile;
 
 // =============================================================================
 // Module identity
@@ -404,6 +408,10 @@ pub const fn schema_version() -> u16 {
 // Contract tests
 // =============================================================================
 
+// Parser test suites and their shared fixtures.
+#[cfg(test)]
+mod tests;
+
 #[cfg(test)]
 mod module_contract_tests {
     use super::*;
@@ -421,12 +429,14 @@ mod module_contract_tests {
         // through the parser facade without constructing a particular AST.
         fn accepts_service<T: ParserService + ?Sized>(_: &T) {}
 
-        let _ = accepts_service::<dyn ParserService>;
+        let _ = accepts_service::<
+            dyn ParserService<Program = (), Expression = (), Type = (), Item = ()>,
+        >;
         let _ = core::mem::size_of::<ParserConfig>();
         let _ = core::mem::size_of::<ParserError>();
         let _ = core::mem::size_of::<ParserErrorKind>();
         let _ = core::mem::size_of::<ParseResult<()>>();
-        let _ = core::mem::size_of::<PARSER_MODULE_SCHEMA_VERSION>();
+        let _: u16 = PARSER_MODULE_SCHEMA_VERSION;
     }
 
     #[test]
@@ -434,9 +444,7 @@ mod module_contract_tests {
         // Their distinct module paths are intentional: common syntax belongs
         // to grammar productions; domain syntax belongs to registered
         // domain adapters.
-        let _ = core::any::type_name::<
-            fn() -> &'static str
-        >();
+        let _ = core::any::type_name::<fn() -> &'static str>();
 
         assert_eq!(module_name(), PARSER_MODULE_NAME);
     }

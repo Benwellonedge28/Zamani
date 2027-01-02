@@ -103,6 +103,10 @@ impl StatisticalDetectorId {
     ///
     /// Empty identifiers are rejected because detector identity is part of
     /// provenance and correlation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration.
     pub fn new(value: impl Into<String>) -> Result<Self, StatisticalError> {
         let value = value.into();
 
@@ -134,6 +138,10 @@ pub struct StatisticalMetricId(String);
 
 impl StatisticalMetricId {
     /// Creates a metric identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration.
     pub fn new(value: impl Into<String>) -> Result<Self, StatisticalError> {
         let value = value.into();
 
@@ -175,6 +183,10 @@ pub struct StatisticalObservation {
 
 impl StatisticalObservation {
     /// Creates a validated observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate_finite` fails.
     pub fn new(value: f64, sequence: u64) -> Result<Self, StatisticalError> {
         validate_finite(value)?;
 
@@ -268,6 +280,10 @@ pub struct StatisticalEvidence {
 /// recovery or hardware operations.
 pub trait StatisticalDetector {
     /// Processes one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when the input violates this function's preconditions.
     fn observe(
         &mut self,
         observation: StatisticalObservation,
@@ -320,6 +336,10 @@ impl RunningStatistics {
     ///
     /// Returns `None` until at least one observation exists.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn population_variance(&self) -> Option<f64> {
         if self.count == 0 {
             None
@@ -332,6 +352,10 @@ impl RunningStatistics {
     ///
     /// Returns `None` until at least two observations exist.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn sample_variance(&self) -> Option<f64> {
         if self.count < 2 {
             None
@@ -353,6 +377,14 @@ impl RunningStatistics {
     }
 
     /// Adds one observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: a bounded counter cannot represent another observation; an internal numerical operation became invalid; or when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn update(&mut self, value: f64) -> Result<(), StatisticalError> {
         validate_finite(value)?;
 
@@ -379,7 +411,7 @@ impl RunningStatistics {
         };
 
         let delta_after = value - next_mean;
-        let next_m2 = self.m2 + delta * delta_after;
+        let next_m2 = delta.mul_add(delta_after, self.m2);
 
         if !next_mean.is_finite() || !next_m2.is_finite() {
             return Err(StatisticalError::NumericFailure(
@@ -402,6 +434,10 @@ impl RunningStatistics {
     ///
     /// The current observation is not included in the calculation.
     #[must_use]
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn z_score_against_current(&self, value: f64) -> Option<f64> {
         if self.count < 2 {
             return None;
@@ -440,6 +476,10 @@ pub struct EwmaConfig {
 
 impl EwmaConfig {
     /// Creates EWMA configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration; or when `validate_finite` fails.
     pub fn new(alpha: f64) -> Result<Self, StatisticalError> {
         validate_finite(alpha)?;
 
@@ -485,6 +525,10 @@ impl Ewma {
     }
 
     /// Updates the EWMA.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: a bounded counter cannot represent another observation; an internal numerical operation became invalid; or when `validate_finite` fails.
     pub fn update(&mut self, observation: f64) -> Result<f64, StatisticalError> {
         validate_finite(observation)?;
 
@@ -496,14 +540,12 @@ impl Ewma {
             None => observation,
             Some(previous) => {
                 let delta = observation - previous;
-                previous + self.config.alpha * delta
+                self.config.alpha.mul_add(delta, previous)
             }
         };
 
         if !next.is_finite() {
-            return Err(StatisticalError::NumericFailure(
-                "EWMA became non-finite",
-            ));
+            return Err(StatisticalError::NumericFailure("EWMA became non-finite"));
         }
 
         self.value = Some(next);
@@ -558,6 +600,10 @@ pub struct CusumConfig {
 
 impl CusumConfig {
     /// Creates a validated CUSUM configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration; or when `validate_finite` fails.
     pub fn new(
         reference_mean: f64,
         allowance: f64,
@@ -641,6 +687,10 @@ impl Cusum {
     /// Once a threshold is crossed, the corresponding CUSUM accumulator is
     /// reset. This permits continued monitoring without unbounded numerical
     /// growth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: a bounded counter cannot represent another observation; an internal numerical operation became invalid; or when `validate_finite` fails.
     pub fn update(&mut self, value: f64) -> Result<CusumUpdate, StatisticalError> {
         validate_finite(value)?;
 
@@ -748,6 +798,10 @@ pub struct StandardScoreConfig {
 
 impl StandardScoreConfig {
     /// Creates standardized-score configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration; or when `validate_finite` fails.
     pub fn new(
         threshold: f64,
         minimum_samples: NonZeroU64,
@@ -783,7 +837,8 @@ pub struct StandardScoreDetector {
 
 impl StandardScoreDetector {
     /// Creates a standardized-score detector.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         detector_id: StatisticalDetectorId,
         metric_id: StatisticalMetricId,
         config: StandardScoreConfig,
@@ -812,7 +867,7 @@ impl StandardScoreDetector {
         self.active
     }
 
-    fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
+    const fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
         if let Some(previous) = self.last_sequence {
             let valid = match self.sequence_policy {
                 SequencePolicy::StrictlyIncreasing => sequence > previous,
@@ -832,6 +887,10 @@ impl StandardScoreDetector {
 }
 
 impl StatisticalDetector for StandardScoreDetector {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     fn observe(
         &mut self,
         observation: StatisticalObservation,
@@ -840,9 +899,7 @@ impl StatisticalDetector for StandardScoreDetector {
 
         let previous_active = self.active;
 
-        let score = self
-            .statistics
-            .z_score_against_current(observation.value);
+        let score = self.statistics.z_score_against_current(observation.value);
 
         let (kind, active) = match score {
             None => (StatisticalEventKind::InsufficientEvidence, false),
@@ -923,6 +980,10 @@ pub struct EwmaDetectorConfig {
 
 impl EwmaDetectorConfig {
     /// Validates EWMA detector configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration; or when `validate_finite` fails.
     pub fn validate(&self) -> Result<(), StatisticalError> {
         validate_finite(self.threshold)?;
 
@@ -955,6 +1016,10 @@ pub struct EwmaDetector {
 
 impl EwmaDetector {
     /// Creates an EWMA detector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate` fails.
     pub fn new(
         detector_id: StatisticalDetectorId,
         metric_id: StatisticalMetricId,
@@ -989,7 +1054,7 @@ impl EwmaDetector {
         self.reference
     }
 
-    fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
+    const fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
         if let Some(previous) = self.last_sequence {
             let valid = match self.sequence_policy {
                 SequencePolicy::StrictlyIncreasing => sequence > previous,
@@ -1089,6 +1154,10 @@ pub struct CusumDetectorConfig {
 
 impl CusumDetectorConfig {
     /// Validates configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: invalid detector configuration.
     pub const fn validate(&self) -> Result<(), StatisticalError> {
         if self.cusum.allowance < 0.0 {
             return Err(StatisticalError::InvalidConfiguration(
@@ -1119,6 +1188,10 @@ pub struct CusumDetector {
 
 impl CusumDetector {
     /// Creates a CUSUM detector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] when `validate` fails.
     pub fn new(
         detector_id: StatisticalDetectorId,
         metric_id: StatisticalMetricId,
@@ -1143,7 +1216,7 @@ impl CusumDetector {
         &self.cusum
     }
 
-    fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
+    const fn validate_sequence(&self, sequence: u64) -> Result<(), StatisticalError> {
         if let Some(previous) = self.last_sequence {
             let valid = match self.sequence_policy {
                 SequencePolicy::StrictlyIncreasing => sequence > previous,
@@ -1249,7 +1322,11 @@ impl ConsecutiveTracker {
     /// Adds one positive observation.
     ///
     /// Returns `true` once the configured requirement is reached.
-    pub fn positive(&mut self) -> Result<bool, StatisticalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StatisticalError`] in these cases: a bounded counter cannot represent another observation.
+    pub const fn positive(&mut self) -> Result<bool, StatisticalError> {
         match self.requirement {
             ConsecutiveRequirement::Immediate => Ok(true),
 
@@ -1338,7 +1415,7 @@ impl fmt::Display for StatisticalError {
 
 impl std::error::Error for StatisticalError {}
 
-fn validate_finite(value: f64) -> Result<(), StatisticalError> {
+const fn validate_finite(value: f64) -> Result<(), StatisticalError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1349,6 +1426,10 @@ fn validate_finite(value: f64) -> Result<(), StatisticalError> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1385,9 +1466,7 @@ mod tests {
         assert_eq!(statistics.count(), 3);
         assert!((statistics.mean() - 2.0).abs() < 1e-12);
 
-        let variance = statistics
-            .sample_variance()
-            .expect("variance should exist");
+        let variance = statistics.sample_variance().expect("variance should exist");
 
         assert!((variance - 1.0).abs() < 1e-12);
     }
@@ -1430,8 +1509,7 @@ mod tests {
 
     #[test]
     fn cusum_detects_increase() {
-        let config =
-            CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Increase).expect("valid");
+        let config = CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Increase).expect("valid");
 
         let mut cusum = Cusum::new(config);
 
@@ -1453,8 +1531,7 @@ mod tests {
 
     #[test]
     fn cusum_detects_decrease() {
-        let config =
-            CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Decrease).expect("valid");
+        let config = CusumConfig::new(0.0, 0.0, 3.0, CusumDirection::Decrease).expect("valid");
 
         let mut cusum = Cusum::new(config);
 
@@ -1478,8 +1555,7 @@ mod tests {
     fn standard_detector_requires_baseline() {
         let minimum = NonZeroU64::new(2).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(3.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(3.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1488,9 +1564,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        let first = detector
-            .observe(observation(1.0, 1))
-            .expect("valid");
+        let first = detector.observe(observation(1.0, 1)).expect("valid");
 
         assert_eq!(first.kind, StatisticalEventKind::InsufficientEvidence);
     }
@@ -1499,8 +1573,7 @@ mod tests {
     fn standard_detector_detects_outlier() {
         let minimum = NonZeroU64::new(2).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1509,17 +1582,11 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(10.0, 1))
-            .expect("valid");
+        detector.observe(observation(10.0, 1)).expect("valid");
 
-        detector
-            .observe(observation(10.0, 2))
-            .expect("valid");
+        detector.observe(observation(10.0, 2)).expect("valid");
 
-        let evidence = detector
-            .observe(observation(20.0, 3))
-            .expect("valid");
+        let evidence = detector.observe(observation(20.0, 3)).expect("valid");
 
         assert_eq!(evidence.kind, StatisticalEventKind::Anomaly);
         assert!(evidence.active);
@@ -1529,8 +1596,7 @@ mod tests {
     fn standard_detector_rejects_sequence_regression() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1539,9 +1605,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(1.0, 10))
-            .expect("valid");
+        detector.observe(observation(1.0, 10)).expect("valid");
 
         assert!(matches!(
             detector.observe(observation(1.0, 9)),
@@ -1556,8 +1620,7 @@ mod tests {
     fn non_decreasing_sequence_accepts_replay() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1566,9 +1629,7 @@ mod tests {
             SequencePolicy::NonDecreasing,
         );
 
-        detector
-            .observe(observation(1.0, 10))
-            .expect("valid");
+        detector.observe(observation(1.0, 10)).expect("valid");
 
         assert!(detector.observe(observation(1.0, 10)).is_ok());
     }
@@ -1590,9 +1651,7 @@ mod tests {
         )
         .expect("valid");
 
-        let evidence = detector
-            .observe(observation(20.0, 1))
-            .expect("valid");
+        let evidence = detector.observe(observation(20.0, 1)).expect("valid");
 
         assert_eq!(evidence.kind, StatisticalEventKind::Anomaly);
     }
@@ -1606,23 +1665,20 @@ mod tests {
             minimum_samples: NonZeroU64::new(1).expect("non-zero"),
         };
 
-        assert!(
-            EwmaDetector::new(
-                detector_id(),
-                metric_id(),
-                config,
-                SequencePolicy::StrictlyIncreasing,
-            )
-            .is_err()
-        );
+        assert!(EwmaDetector::new(
+            detector_id(),
+            metric_id(),
+            config,
+            SequencePolicy::StrictlyIncreasing,
+        )
+        .is_err());
     }
 
     #[test]
     fn consecutive_requirement_is_bounded() {
         let required = NonZeroU64::new(3).expect("non-zero");
 
-        let mut tracker =
-            ConsecutiveTracker::new(ConsecutiveRequirement::Require(required));
+        let mut tracker = ConsecutiveTracker::new(ConsecutiveRequirement::Require(required));
 
         assert!(!tracker.positive().expect("valid"));
         assert!(!tracker.positive().expect("valid"));
@@ -1637,8 +1693,7 @@ mod tests {
     fn detector_reset_is_complete() {
         let minimum = NonZeroU64::new(1).expect("non-zero");
 
-        let config =
-            StandardScoreConfig::new(2.0, minimum, true).expect("valid");
+        let config = StandardScoreConfig::new(2.0, minimum, true).expect("valid");
 
         let mut detector = StandardScoreDetector::new(
             detector_id(),
@@ -1647,9 +1702,7 @@ mod tests {
             SequencePolicy::StrictlyIncreasing,
         );
 
-        detector
-            .observe(observation(10.0, 1))
-            .expect("valid");
+        detector.observe(observation(10.0, 1)).expect("valid");
 
         detector.reset();
 
@@ -1671,8 +1724,7 @@ mod tests {
 
     #[test]
     fn metric_identity_is_preserved() {
-        let metric = StatisticalMetricId::new("quantum.logical_error_rate")
-            .expect("valid");
+        let metric = StatisticalMetricId::new("quantum.logical_error_rate").expect("valid");
 
         assert_eq!(metric.as_str(), "quantum.logical_error_rate");
         assert_eq!(metric.to_string(), "quantum.logical_error_rate");

@@ -468,10 +468,7 @@ use core::fmt;
 use serde::{Deserialize, Serialize};
 
 use super::super::types::type_expr::{
-    TypeExpr,
-    TypeExprError,
-    TypeParameterName,
-    TypeValidationPolicy,
+    TypeExpr, TypeExprError, TypeParameterName, TypeValidationPolicy,
 };
 
 /// Schema version for the standalone generic `where` clause representation.
@@ -513,7 +510,7 @@ impl WherePredicate {
     /// Structural validation must be performed before accepting the completed
     /// AST.
     #[must_use]
-    pub fn new(subject: TypeExpr) -> Self {
+    pub const fn new(subject: TypeExpr) -> Self {
         Self {
             subject,
             bounds: Vec::new(),
@@ -522,31 +519,25 @@ impl WherePredicate {
 
     /// Creates a predicate with ordered bounds.
     #[must_use]
-    pub fn with_bounds(
-        subject: TypeExpr,
-        bounds: Vec<TypeExpr>,
-    ) -> Self {
+    pub const fn with_bounds(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
         Self { subject, bounds }
     }
 
     /// Creates a predicate from canonical parts.
     #[must_use]
-    pub fn from_parts(
-        subject: TypeExpr,
-        bounds: Vec<TypeExpr>,
-    ) -> Self {
+    pub const fn from_parts(subject: TypeExpr, bounds: Vec<TypeExpr>) -> Self {
         Self { subject, bounds }
     }
 
     /// Creates a predicate whose subject is a generic parameter name.
     #[must_use]
-    pub fn for_parameter(name: TypeParameterName) -> Self {
+    pub const fn for_parameter(name: TypeParameterName) -> Self {
         Self::new(TypeExpr::GenericParameter(name))
     }
 
     /// Returns the constrained source-level type expression.
     #[must_use]
-    pub fn subject(&self) -> &TypeExpr {
+    pub const fn subject(&self) -> &TypeExpr {
         &self.subject
     }
 
@@ -570,19 +561,19 @@ impl WherePredicate {
 
     /// Returns the number of bounds.
     #[must_use]
-    pub fn bound_count(&self) -> usize {
+    pub const fn bound_count(&self) -> usize {
         self.bounds.len()
     }
 
     /// Returns whether this predicate has no explicit bounds.
     #[must_use]
-    pub fn is_unbounded(&self) -> bool {
+    pub const fn is_unbounded(&self) -> bool {
         self.bounds.is_empty()
     }
 
     /// Returns whether this predicate has at least one bound.
     #[must_use]
-    pub fn is_bounded(&self) -> bool {
+    pub const fn is_bounded(&self) -> bool {
         !self.bounds.is_empty()
     }
 
@@ -612,14 +603,14 @@ impl WherePredicate {
 
     /// Returns whether the subject is a generic parameter reference.
     #[must_use]
-    pub fn subject_is_generic_parameter(&self) -> bool {
+    pub const fn subject_is_generic_parameter(&self) -> bool {
         matches!(self.subject, TypeExpr::GenericParameter(_))
     }
 
     /// Returns the generic parameter name when the subject is a generic
     /// parameter reference.
     #[must_use]
-    pub fn parameter_name(&self) -> Option<&TypeParameterName> {
+    pub const fn parameter_name(&self) -> Option<&TypeParameterName> {
         match &self.subject {
             TypeExpr::GenericParameter(name) => Some(name),
             _ => None,
@@ -631,8 +622,7 @@ impl WherePredicate {
     /// This performs structural inspection only.
     #[must_use]
     pub fn requires_inference(&self) -> bool {
-        self.subject.requires_inference()
-            || self.bounds.iter().any(TypeExpr::requires_inference)
+        self.subject.requires_inference() || self.bounds.iter().any(TypeExpr::requires_inference)
     }
 
     /// Returns whether the predicate contains generic expressions.
@@ -640,11 +630,14 @@ impl WherePredicate {
     /// This does not resolve generic scopes.
     #[must_use]
     pub fn contains_generic_types(&self) -> bool {
-        self.subject.is_generic()
-            || self.bounds.iter().any(TypeExpr::is_generic)
+        self.subject.is_generic() || self.bounds.iter().any(TypeExpr::is_generic)
     }
 
     /// Structurally validates the predicate using the canonical default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -653,10 +646,11 @@ impl WherePredicate {
     ///
     /// Policy limits are compiler safety/resource controls and do not impose
     /// language-level machine or quantum-resource limits.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.subject.validate_with_policy(policy)?;
 
         if let Some(maximum) = policy.max_collection_items {
@@ -684,11 +678,11 @@ impl WherePredicate {
         let mut output = self.subject.to_string();
 
         if !self.bounds.is_empty() {
-            output.push_str(\": \");
+            output.push_str(": ");
 
             for (index, bound) in self.bounds.iter().enumerate() {
                 if index != 0 {
-                    output.push_str(\" + \");
+                    output.push_str(" + ");
                 }
 
                 output.push_str(&bound.to_string());
@@ -731,7 +725,7 @@ impl WhereClause {
 
     /// Creates a clause from ordered predicates.
     #[must_use]
-    pub fn from_predicates(predicates: Vec<WherePredicate>) -> Self {
+    pub const fn from_predicates(predicates: Vec<WherePredicate>) -> Self {
         Self { predicates }
     }
 
@@ -755,13 +749,13 @@ impl WhereClause {
 
     /// Returns the number of predicates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.predicates.len()
     }
 
     /// Returns whether the clause contains no predicates.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.predicates.is_empty()
     }
 
@@ -804,6 +798,10 @@ impl WhereClause {
     /// Validates the complete clause using the canonical default type policy.
     ///
     /// Validation is structural only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.validate_with_policy(&TypeValidationPolicy::default())
     }
@@ -811,10 +809,11 @@ impl WhereClause {
     /// Validates the complete clause using an explicit compiler policy.
     ///
     /// No semantic constraint resolution is performed.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] in these cases: a configured collection limit was exceeded.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         if let Some(maximum) = policy.max_collection_items {
             if self.predicates.len() > maximum {
                 return Err(TypeExprError::CollectionTooLarge {
@@ -872,7 +871,7 @@ impl WhereClause {
 
         for (index, predicate) in self.predicates.iter().enumerate() {
             if index != 0 {
-                output.push_str(\", \");
+                output.push_str(", ");
             }
 
             output.push_str(&predicate.to_source_string());
@@ -901,9 +900,9 @@ mod tests {
     }
 
     fn named(name: &str) -> TypeExpr {
-        TypeExpr::Identifier(
-            super::super::super::types::type_expr::TypePath::single(name),
-        )
+        TypeExpr::Identifier(super::super::super::types::type_expr::TypePath::single(
+            name,
+        ))
     }
 
     #[test]
@@ -923,42 +922,31 @@ mod tests {
         );
 
         assert_eq!(predicate.bound_count(), 3);
-        assert_eq!(
-            predicate.bound(0),
-            Some(&named("First"))
-        );
-        assert_eq!(
-            predicate.bound(1),
-            Some(&named("Second"))
-        );
-        assert_eq!(
-            predicate.bound(2),
-            Some(&named("Third"))
-        );
+        assert_eq!(predicate.bound(0), Some(&named("First")));
+        assert_eq!(predicate.bound(1), Some(&named("Second")));
+        assert_eq!(predicate.bound(2), Some(&named("Third")));
     }
 
     #[test]
     fn clause_preserves_predicate_order() {
-        let first = WherePredicate::with_bounds(
-            generic("T"),
-            vec![named("Numeric")],
-        );
+        let first = WherePredicate::with_bounds(generic("T"), vec![named("Numeric")]);
 
-        let second = WherePredicate::with_bounds(
-            generic("Q"),
-            vec![named("QuantumResource")],
-        );
+        let second = WherePredicate::with_bounds(generic("Q"), vec![named("QuantumResource")]);
 
         let clause = WhereClause::from_predicates(vec![first, second]);
 
         assert_eq!(clause.len(), 2);
         assert_eq!(
-            clause.predicate(0).and_then(WherePredicate::parameter_name)
+            clause
+                .predicate(0)
+                .and_then(WherePredicate::parameter_name)
                 .map(TypeParameterName::as_str),
             Some("T")
         );
         assert_eq!(
-            clause.predicate(1).and_then(WherePredicate::parameter_name)
+            clause
+                .predicate(1)
+                .and_then(WherePredicate::parameter_name)
                 .map(TypeParameterName::as_str),
             Some("Q")
         );
@@ -966,8 +954,7 @@ mod tests {
 
     #[test]
     fn parameter_constructor_creates_generic_subject() {
-        let predicate =
-            WherePredicate::for_parameter(TypeParameterName::new("T"));
+        let predicate = WherePredicate::for_parameter(TypeParameterName::new("T"));
 
         assert!(predicate.subject_is_generic_parameter());
         assert_eq!(
@@ -987,14 +974,8 @@ mod tests {
     #[test]
     fn source_formatting_is_deterministic() {
         let clause = WhereClause::from_predicates(vec![
-            WherePredicate::with_bounds(
-                generic("T"),
-                vec![named("Numeric"), named("Ordered")],
-            ),
-            WherePredicate::with_bounds(
-                generic("Q"),
-                vec![named("QuantumResource")],
-            ),
+            WherePredicate::with_bounds(generic("T"), vec![named("Numeric"), named("Ordered")]),
+            WherePredicate::with_bounds(generic("Q"), vec![named("QuantumResource")]),
         ]);
 
         assert_eq!(
@@ -1005,12 +986,10 @@ mod tests {
 
     #[test]
     fn validation_accepts_valid_structure() {
-        let clause = WhereClause::from_predicates(vec![
-            WherePredicate::with_bounds(
-                generic("T"),
-                vec![named("Numeric")],
-            ),
-        ]);
+        let clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+            generic("T"),
+            vec![named("Numeric")],
+        )]);
 
         assert!(clause.validate().is_ok());
     }
@@ -1040,10 +1019,7 @@ mod tests {
 
     #[test]
     fn no_hardware_information_is_stored() {
-        let predicate = WherePredicate::with_bounds(
-            generic("Q"),
-            vec![named("QuantumResource")],
-        );
+        let predicate = WherePredicate::with_bounds(generic("Q"), vec![named("QuantumResource")]);
 
         let clause = WhereClause::from_predicates(vec![predicate]);
 
@@ -1053,15 +1029,12 @@ mod tests {
 
     #[test]
     fn round_trip_serialization_preserves_structure() {
-        let clause = WhereClause::from_predicates(vec![
-            WherePredicate::with_bounds(
-                generic("T"),
-                vec![named("Numeric"), named("Ordered")],
-            ),
-        ]);
+        let clause = WhereClause::from_predicates(vec![WherePredicate::with_bounds(
+            generic("T"),
+            vec![named("Numeric"), named("Ordered")],
+        )]);
 
-        let encoded =
-            serde_json::to_string(&clause).expect("serialization must succeed");
+        let encoded = serde_json::to_string(&clause).expect("serialization must succeed");
 
         let decoded: WhereClause =
             serde_json::from_str(&encoded).expect("deserialization must succeed");

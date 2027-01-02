@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -183,10 +182,7 @@ impl BreakPlan {
     /// Pass `None` for an unlabelled break. Pass `Some(label)` only after the
     /// source label has been resolved by semantic analysis.
     #[must_use]
-    pub const fn new(
-        destination: BlockId,
-        label: Option<SymbolId>,
-    ) -> Self {
+    pub const fn new(destination: BlockId, label: Option<SymbolId>) -> Self {
         Self { destination, label }
     }
 
@@ -236,10 +232,7 @@ impl ContinuePlan {
     /// Pass `None` for an unlabelled continue. A label, when present, must
     /// already be resolved and valid for the source construct.
     #[must_use]
-    pub const fn new(
-        destination: BlockId,
-        label: Option<SymbolId>,
-    ) -> Self {
+    pub const fn new(destination: BlockId, label: Option<SymbolId>) -> Self {
         Self { destination, label }
     }
 
@@ -275,8 +268,11 @@ impl ContinuePlan {
 /// unreachable/trap also remain with the canonical IR and lowering layers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TerminationPlan {
+    /// Leave the function with its return plan.
     Return(ReturnPlan),
+    /// Leave the innermost matching loop.
     Break(BreakPlan),
+    /// Start the next iteration of the innermost matching loop.
     Continue(ContinuePlan),
 }
 
@@ -404,14 +400,9 @@ mod tests {
 
     #[test]
     fn termination_variants_are_distinguishable() {
-        let returned = TerminationPlan::Return(ReturnPlan::new(
-            function(1),
-            Some(value(2)),
-        ));
-        let broken =
-            TerminationPlan::Break(BreakPlan::new(block(3), None));
-        let continued =
-            TerminationPlan::Continue(ContinuePlan::new(block(4), None));
+        let returned = TerminationPlan::Return(ReturnPlan::new(function(1), Some(value(2))));
+        let broken = TerminationPlan::Break(BreakPlan::new(block(3), None));
+        let continued = TerminationPlan::Continue(ContinuePlan::new(block(4), None));
 
         assert!(returned.is_return());
         assert!(!returned.is_break());
@@ -444,12 +435,9 @@ mod tests {
         let large_block = block(u128::MAX - 2);
         let large_label = symbol(u128::MAX - 3);
 
-        let returned =
-            ReturnPlan::new(large_function, Some(large_value));
-        let broken =
-            BreakPlan::new(large_block, Some(large_label));
-        let continued =
-            ContinuePlan::new(large_block, Some(large_label));
+        let returned = ReturnPlan::new(large_function, Some(large_value));
+        let broken = BreakPlan::new(large_block, Some(large_label));
+        let continued = ContinuePlan::new(large_block, Some(large_label));
 
         assert_eq!(returned.function(), large_function);
         assert_eq!(returned.value(), Some(large_value));
@@ -460,10 +448,7 @@ mod tests {
 
     #[test]
     fn termination_plan_keeps_its_payload() {
-        let original = TerminationPlan::Continue(ContinuePlan::new(
-            block(10),
-            Some(symbol(11)),
-        ));
+        let original = TerminationPlan::Continue(ContinuePlan::new(block(10), Some(symbol(11))));
 
         let copied = original;
         assert_eq!(original, copied);

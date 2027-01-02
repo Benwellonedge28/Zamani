@@ -383,18 +383,12 @@
 //!
 //! Adding a new computational domain must not require modifying this file.
 
-use super::super::node_id::{
-    NodeId,
-    NodeIdAllocationError,
-    NodeIdAllocator,
-};
-use super::super::program::program::{
-    Program,
-    ProgramCapacityError,
-    ProgramMutationError,
-    ProgramValidationError,
-};
 use super::super::metadata::NodeMetadata;
+use super::super::node::AstNode;
+use super::super::node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator};
+use super::super::program::program::{
+    Program, ProgramCapacityError, ProgramMutationError, ProgramValidationError,
+};
 use super::super::source::Span;
 use std::fmt;
 
@@ -442,6 +436,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// This guarantees that ID allocation remains under the control of the
     /// parser/compiler session.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the root node ID cannot be allocated.
     pub fn new(
         allocator: &'a mut NodeIdAllocator,
         span: Span,
@@ -451,16 +449,17 @@ impl<'a> ProgramBuilder<'a> {
 
         let program = Program::new(root_id, span, metadata);
 
-        Ok(Self {
-            allocator,
-            program,
-        })
+        Ok(Self { allocator, program })
     }
 
     /// Creates a new program builder with default metadata.
     ///
     /// Source identity remains explicit through the supplied span and
     /// allocator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when the root node ID cannot be allocated.
     pub fn without_metadata(
         allocator: &'a mut NodeIdAllocator,
         span: Span,
@@ -478,14 +477,14 @@ impl<'a> ProgramBuilder<'a> {
     /// Returns the number of direct top-level children currently registered.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.program.child_count()
     }
 
     /// Returns whether the program currently has no direct children.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.program.is_empty()
     }
 
@@ -521,9 +520,7 @@ impl<'a> ProgramBuilder<'a> {
 
     /// Returns an iterator over children in source order.
     #[inline]
-    pub fn iter_children(
-        &self,
-    ) -> std::slice::Iter<'_, NodeId> {
+    pub fn iter_children(&self) -> std::slice::Iter<'_, NodeId> {
         self.program.iter_children()
     }
 
@@ -541,10 +538,11 @@ impl<'a> ProgramBuilder<'a> {
     /// program.
     ///
     /// Source order is preserved.
-    pub fn push_child(
-        &mut self,
-        id: NodeId,
-    ) -> Result<(), ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
+    pub fn push_child(&mut self, id: NodeId) -> Result<(), ProgramBuilderError> {
         self.program
             .push_child(id)
             .map_err(ProgramBuilderError::Mutation)
@@ -572,9 +570,11 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// Because the allocator is monotonic, this operation cannot intentionally
     /// create a duplicate ID.
-    pub fn push_new_child(
-        &mut self,
-    ) -> Result<NodeId, ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
+    pub fn push_new_child(&mut self) -> Result<NodeId, ProgramBuilderError> {
         let id = self.allocator.allocate()?;
 
         self.program
@@ -584,15 +584,29 @@ impl<'a> ProgramBuilder<'a> {
         Ok(id)
     }
 
+    /// Allocates a node ID from the builder's allocator without attaching it.
+    ///
+    /// While the builder holds the allocator, this is how callers obtain IDs
+    /// for the concrete nodes they build before attaching them with
+    /// [`Self::push_child`] or [`Self::insert_child`].
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ProgramBuilderError::Allocation`] when the allocator is
+    /// exhausted.
+    pub fn allocate_node_id(&mut self) -> Result<NodeId, ProgramBuilderError> {
+        Ok(self.allocator.allocate()?)
+    }
+
     /// Inserts an existing child ID at `index`.
     ///
     /// Existing source order is preserved except for the explicitly requested
     /// insertion point.
-    pub fn insert_child(
-        &mut self,
-        index: usize,
-        id: NodeId,
-    ) -> Result<(), ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
+    pub fn insert_child(&mut self, index: usize, id: NodeId) -> Result<(), ProgramBuilderError> {
         self.program
             .insert_child(index, id)
             .map_err(ProgramBuilderError::Mutation)
@@ -601,10 +615,11 @@ impl<'a> ProgramBuilder<'a> {
     /// Allocates a fresh child ID and inserts it at `index`.
     ///
     /// Returns the newly allocated ID.
-    pub fn insert_new_child(
-        &mut self,
-        index: usize,
-    ) -> Result<NodeId, ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: a requested program mutation violated a local program invariant.
+    pub fn insert_new_child(&mut self, index: usize) -> Result<NodeId, ProgramBuilderError> {
         let id = self.allocator.allocate()?;
 
         match self.program.insert_child(index, id) {
@@ -620,20 +635,14 @@ impl<'a> ProgramBuilder<'a> {
     /// This is intentional. Node IDs are identities, not reusable array
     /// positions.
     #[inline]
-    pub fn remove_child(
-        &mut self,
-        index: usize,
-    ) -> Option<NodeId> {
+    pub fn remove_child(&mut self, index: usize) -> Option<NodeId> {
         self.program.remove_child(index)
     }
 
     /// Removes a child by identity.
     ///
     /// The node ID is not returned to the allocator.
-    pub fn remove_child_by_id(
-        &mut self,
-        id: NodeId,
-    ) -> bool {
+    pub fn remove_child_by_id(&mut self, id: NodeId) -> bool {
         self.program.remove_child_by_id(id)
     }
 
@@ -658,10 +667,11 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// This method is intended for compiler infrastructure that wants to treat
     /// allocation failure as an explicit result.
-    pub fn try_reserve_children(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: capacity reservation could not be satisfied.
+    pub fn try_reserve_children(&mut self, additional: usize) -> Result<(), ProgramBuilderError> {
         self.program
             .try_reserve_children(additional)
             .map_err(ProgramBuilderError::Capacity)
@@ -672,7 +682,7 @@ impl<'a> ProgramBuilder<'a> {
     /// This does not allocate.
     #[inline]
     #[must_use]
-    pub fn next_node_id(&self) -> Option<NodeId> {
+    pub const fn next_node_id(&self) -> Option<NodeId> {
         self.allocator.peek()
     }
 
@@ -682,7 +692,7 @@ impl<'a> ProgramBuilder<'a> {
     /// This value is informational only.
     #[inline]
     #[must_use]
-    pub fn allocated_node_count(&self) -> u64 {
+    pub const fn allocated_node_count(&self) -> u64 {
         self.allocator.allocated_count()
     }
 
@@ -692,6 +702,10 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// Global graph validation remains the responsibility of the AST
     /// validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: final/local structural validation failed.
     pub fn validate(&self) -> Result<(), ProgramBuilderError> {
         self.program
             .validate()
@@ -704,7 +718,7 @@ impl<'a> ProgramBuilder<'a> {
     /// ownership away from the builder.
     #[inline]
     #[must_use]
-    pub fn as_program(&self) -> &Program {
+    pub const fn as_program(&self) -> &Program {
         &self.program
     }
 
@@ -714,9 +728,11 @@ impl<'a> ProgramBuilder<'a> {
     ///
     /// The allocator remains owned by the caller because the builder only
     /// borrowed it.
-    pub fn finish(
-        self,
-    ) -> Result<Program, ProgramBuilderError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramBuilderError`] when: final/local structural validation failed.
+    pub fn finish(self) -> Result<Program, ProgramBuilderError> {
         self.program
             .validate()
             .map_err(ProgramBuilderError::Validation)?;
@@ -724,6 +740,9 @@ impl<'a> ProgramBuilder<'a> {
         Ok(self.program)
     }
 }
+
+/// Result type for program-builder operations.
+pub type ProgramBuilderResult<T> = Result<T, ProgramBuilderError>;
 
 /// Errors produced by [`ProgramBuilder`].
 ///
@@ -751,10 +770,7 @@ pub enum ProgramBuilderError {
 }
 
 impl fmt::Display for ProgramBuilderError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Allocation(error) => {
                 write!(formatter, "program builder allocation failed: {error}")
@@ -763,7 +779,10 @@ impl fmt::Display for ProgramBuilderError {
                 write!(formatter, "program builder mutation failed: {error}")
             }
             Self::Capacity(error) => {
-                write!(formatter, "program builder capacity reservation failed: {error}")
+                write!(
+                    formatter,
+                    "program builder capacity reservation failed: {error}"
+                )
             }
             Self::Validation(error) => {
                 write!(formatter, "program builder validation failed: {error}")
@@ -832,93 +851,58 @@ mod tests {
     fn creates_deterministic_program_root() {
         let mut allocator = NodeIdAllocator::new();
 
-        let builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("program builder should allocate root");
+        let builder = ProgramBuilder::without_metadata(&mut allocator, test_span())
+            .expect("program builder should allocate root");
 
         assert_eq!(builder.id().get(), 1);
         assert_eq!(builder.len(), 0);
         assert!(builder.is_empty());
-        assert_eq!(
-            builder.next_node_id().map(NodeId::get),
-            Some(2)
-        );
+        assert_eq!(builder.next_node_id().map(NodeId::get), Some(2));
     }
 
     #[test]
     fn allocates_children_without_duplicate_ids() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let first = builder
-            .push_new_child()
-            .expect("first child allocation");
+        let first = builder.push_new_child().expect("first child allocation");
 
-        let second = builder
-            .push_new_child()
-            .expect("second child allocation");
+        let second = builder.push_new_child().expect("second child allocation");
 
         assert_eq!(first.get(), 2);
         assert_eq!(second.get(), 3);
 
-        assert_eq!(
-            builder.children(),
-            &[first, second]
-        );
+        assert_eq!(builder.children(), &[first, second]);
     }
 
     #[test]
     fn preserves_source_order() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let first = builder
-            .push_new_child()
-            .expect("first child");
+        let first = builder.push_new_child().expect("first child");
 
-        let second = builder
-            .push_new_child()
-            .expect("second child");
+        let second = builder.push_new_child().expect("second child");
 
-        let third = builder
-            .push_new_child()
-            .expect("third child");
+        let third = builder.push_new_child().expect("third child");
 
-        assert_eq!(
-            builder.children(),
-            &[first, second, third]
-        );
+        assert_eq!(builder.children(), &[first, second, third]);
     }
 
     #[test]
     fn rejects_duplicate_existing_child() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let child = allocator
-            .allocate()
-            .expect("child allocation");
+        let child = builder.allocate_node_id().expect("child allocation");
 
-        builder
-            .push_child(child)
-            .expect("first insertion");
+        builder.push_child(child).expect("first insertion");
 
         let result = builder.push_child(child);
 
@@ -934,11 +918,8 @@ mod tests {
     fn rejects_root_as_child() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
         let root = builder.id();
 
@@ -956,54 +937,33 @@ mod tests {
     fn supports_insertion_without_rebuilding_program() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let first = builder
-            .push_new_child()
-            .expect("first child");
+        let first = builder.push_new_child().expect("first child");
 
-        let third = builder
-            .push_new_child()
-            .expect("third child");
+        let third = builder.push_new_child().expect("third child");
 
-        let second = builder
-            .insert_new_child(1)
-            .expect("second child");
+        let second = builder.insert_new_child(1).expect("second child");
 
-        assert_eq!(
-            builder.children(),
-            &[first, second, third]
-        );
+        assert_eq!(builder.children(), &[first, second, third]);
     }
 
     #[test]
     fn removed_ids_are_not_recycled() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let first = builder
-            .push_new_child()
-            .expect("first child");
+        let first = builder.push_new_child().expect("first child");
 
-        let second = builder
-            .push_new_child()
-            .expect("second child");
+        let second = builder.push_new_child().expect("second child");
 
         assert!(builder.remove_child_by_id(first));
         assert_eq!(builder.children(), &[second]);
 
-        let third = builder
-            .push_new_child()
-            .expect("third child");
+        let third = builder.push_new_child().expect("third child");
 
         assert_ne!(first, third);
         assert_eq!(third.get(), 4);
@@ -1013,15 +973,10 @@ mod tests {
     fn finish_performs_final_validation() {
         let mut allocator = NodeIdAllocator::new();
 
-        let builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let program = builder
-            .finish()
-            .expect("valid empty program");
+        let program = builder.finish().expect("valid empty program");
 
         assert!(program.is_empty());
         assert_eq!(program.id().get(), 1);
@@ -1032,24 +987,15 @@ mod tests {
         let mut allocator = NodeIdAllocator::new();
 
         {
-            let mut builder = ProgramBuilder::without_metadata(
-                &mut allocator,
-                test_span(),
-            )
-            .expect("root allocation");
+            let mut builder = ProgramBuilder::without_metadata(&mut allocator, test_span())
+                .expect("root allocation");
 
-            builder
-                .push_new_child()
-                .expect("child allocation");
+            builder.push_new_child().expect("child allocation");
 
-            let _program = builder
-                .finish()
-                .expect("finish");
+            let _program = builder.finish().expect("finish");
         }
 
-        let next = allocator
-            .allocate()
-            .expect("allocator remains usable");
+        let next = allocator.allocate().expect("allocator remains usable");
 
         assert_eq!(next.get(), 3);
     }
@@ -1058,19 +1004,14 @@ mod tests {
     fn supports_explicitly_allocated_child_nodes() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
-        let child = allocator
-            .allocate()
+        let child = builder
+            .allocate_node_id()
             .expect("concrete node allocation");
 
-        builder
-            .push_child(child)
-            .expect("attach concrete node");
+        builder.push_child(child).expect("attach concrete node");
 
         assert_eq!(builder.first_child(), Some(child));
     }
@@ -1079,17 +1020,12 @@ mod tests {
     fn capacity_reservation_does_not_change_semantics() {
         let mut allocator = NodeIdAllocator::new();
 
-        let mut builder = ProgramBuilder::without_metadata(
-            &mut allocator,
-            test_span(),
-        )
-        .expect("root allocation");
+        let mut builder =
+            ProgramBuilder::without_metadata(&mut allocator, test_span()).expect("root allocation");
 
         builder.reserve_children(1024);
 
-        let child = builder
-            .push_new_child()
-            .expect("child allocation");
+        let child = builder.push_new_child().expect("child allocation");
 
         assert_eq!(builder.children(), &[child]);
     }

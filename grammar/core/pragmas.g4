@@ -588,12 +588,12 @@ pragmaValue
  */
 
 pragmaScalarValue
-    : INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    | STRING_LITERAL
-    | CHARACTER_LITERAL
-    | BOOLEAN_LITERAL
-    | NULL_LITERAL
+    : INTEGER
+    | INTEGER
+    | STRING
+    | CHAR
+    | ( TRUE | FALSE )
+    | NONE
     ;
 
 
@@ -698,7 +698,7 @@ pragmaObjectEntry
 
 pragmaObjectKey
     : IDENTIFIER
-    | STRING_LITERAL
+    | STRING
     ;
 
 

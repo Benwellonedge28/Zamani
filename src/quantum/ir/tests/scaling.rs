@@ -437,7 +437,7 @@ fn final_namespace_identifier_is_valid() {
 
 /// The first identifier outside the logical namespace must be rejected.
 #[test]
-fn_first_identifier_outside_namespace_is_rejected() {
+fn first_identifier_outside_namespace_is_rejected() {
     let count = 8usize;
 
     let mut circuit = circuit(

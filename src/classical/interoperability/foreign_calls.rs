@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -37,32 +36,16 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::classical::interoperability::abi::{
-    AbiContract,
-    AbiError,
-    AbiFunction,
-    AbiIdentifier,
-    AbiLinkage,
-    AbiProfile,
+    AbiContract, AbiError, AbiFunction, AbiIdentifier, AbiLinkage, AbiProfile,
 };
 
 use crate::quantum::ir::classical::extern_call::{
-    ExternalAbi,
-    ExternalCall,
-    ExternalCallArgument,
-    ExternalCallError,
-    ExternalCallResultTarget,
-    ExternalCapabilityRequirement,
-    ExternalEffect,
-    ExternalExecutionProperties,
-    ExternalLinkage,
-    ExternalNamespace,
-    ExternalSymbol,
+    ExternalAbi, ExternalCall, ExternalCallArgument, ExternalCallError, ExternalCallResultTarget,
+    ExternalCapabilityRequirement, ExternalEffect, ExternalExecutionProperties, ExternalLinkage,
+    ExternalNamespace, ExternalSymbol,
 };
 
-use crate::quantum::ir::identity::{
-    CapabilityId,
-    OperationId,
-};
+use crate::quantum::ir::identity::{CapabilityId, OperationId};
 
 /// Result type for foreign-call declaration and IR adaptation.
 pub type ForeignCallResult<T> = Result<T, ForeignCallError>;
@@ -74,14 +57,10 @@ pub type ForeignCallResult<T> = Result<T, ForeignCallError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ForeignCallError {
     /// The ABI contract or function declaration is invalid.
-    InvalidContract {
-        message: String,
-    },
+    InvalidContract { message: String },
 
     /// No function with the requested declaration name exists.
-    FunctionNotFound {
-        name: String,
-    },
+    FunctionNotFound { name: String },
 
     /// A call has fewer or more arguments than its signature permits.
     ArgumentCountMismatch {
@@ -105,21 +84,13 @@ pub enum ForeignCallError {
     },
 
     /// A declaration contains an effect the adapter cannot safely classify.
-    InvalidEffectContract {
-        function: String,
-        message: String,
-    },
+    InvalidEffectContract { function: String, message: String },
 
     /// An ABI feature cannot be faithfully represented by the chosen adapter.
-    UnsupportedAbiMapping {
-        function: String,
-        feature: String,
-    },
+    UnsupportedAbiMapping { function: String, feature: String },
 
     /// The canonical IR rejected the constructed external call.
-    IrValidationFailed {
-        message: String,
-    },
+    IrValidationFailed { message: String },
 }
 
 impl ForeignCallError {
@@ -129,24 +100,12 @@ impl ForeignCallError {
         match self {
             Self::InvalidContract { .. } => "foreign_call.invalid_contract",
             Self::FunctionNotFound { .. } => "foreign_call.function_not_found",
-            Self::ArgumentCountMismatch { .. } => {
-                "foreign_call.argument_count_mismatch"
-            }
-            Self::ResultCountMismatch { .. } => {
-                "foreign_call.result_count_mismatch"
-            }
-            Self::MissingCapabilityMapping { .. } => {
-                "foreign_call.missing_capability_mapping"
-            }
-            Self::InvalidEffectContract { .. } => {
-                "foreign_call.invalid_effect_contract"
-            }
-            Self::UnsupportedAbiMapping { .. } => {
-                "foreign_call.unsupported_abi_mapping"
-            }
-            Self::IrValidationFailed { .. } => {
-                "foreign_call.ir_validation_failed"
-            }
+            Self::ArgumentCountMismatch { .. } => "foreign_call.argument_count_mismatch",
+            Self::ResultCountMismatch { .. } => "foreign_call.result_count_mismatch",
+            Self::MissingCapabilityMapping { .. } => "foreign_call.missing_capability_mapping",
+            Self::InvalidEffectContract { .. } => "foreign_call.invalid_effect_contract",
+            Self::UnsupportedAbiMapping { .. } => "foreign_call.unsupported_abi_mapping",
+            Self::IrValidationFailed { .. } => "foreign_call.ir_validation_failed",
         }
     }
 
@@ -155,35 +114,28 @@ impl ForeignCallError {
     pub fn into_classical_error(self) -> crate::classical::error::ClassicalError {
         use crate::classical::error::ClassicalError;
 
+        let code = self.code();
+
         match self {
             Self::InvalidContract { message }
             | Self::FunctionNotFound { name: message }
             | Self::ArgumentCountMismatch {
-                function: message,
-                ..
+                function: message, ..
             }
             | Self::ResultCountMismatch {
-                function: message,
-                ..
+                function: message, ..
             }
             | Self::MissingCapabilityMapping {
-                function: message,
-                ..
+                function: message, ..
             }
             | Self::InvalidEffectContract {
-                function: message,
-                ..
+                function: message, ..
             }
             | Self::UnsupportedAbiMapping {
-                function: message,
-                ..
+                function: message, ..
             }
             | Self::IrValidationFailed { message } => {
-                ClassicalError::validation_failed(format!(
-                    "{}: {}",
-                    self.code(),
-                    message
-                ))
+                ClassicalError::validation_failed(format!("{code}: {message}"))
             }
         }
     }
@@ -282,10 +234,11 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// Finds and validates a callable declaration by its ABI function name.
     ///
     /// Contract validation is performed before exposing the binding.
-    pub fn resolve(
-        contract: &'a AbiContract,
-        function_name: &str,
-    ) -> ForeignCallResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `find` fails.
+    pub fn resolve(contract: &'a AbiContract, function_name: &str) -> ForeignCallResult<Self> {
         contract.validate()?;
 
         let function = contract
@@ -340,6 +293,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// This does not replace semantic type checking: the frontend or semantic
     /// analyzer must also prove that each operand has a compatible boundary
     /// type and representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate_arity(
         &self,
         argument_count: usize,
@@ -383,6 +340,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     ///
     /// Empty or unknown effect sets remain conservative. This adapter does
     /// not infer purity from a function name, library, or target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate_effects(&self) -> ForeignCallResult<()> {
         for effect in self.function.effects() {
             if effect.as_str().trim().is_empty() {
@@ -409,6 +370,10 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     ///
     /// This function constructs IR only. It does not resolve a symbol or call
     /// foreign code.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_effects`, `validate_arity`, `push_result` or `push_capability` fails.
     pub fn build_ir_call(
         &self,
         operation_id: OperationId,
@@ -427,8 +392,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
 
         let symbol = ExternalSymbol::new(self.function.symbol())?;
 
-        let mut call = ExternalCall::new(operation_id, symbol)?
-            .with_linkage(linkage);
+        let mut call = ExternalCall::new(operation_id, symbol)?.with_linkage(linkage);
 
         if let Some(namespace) = namespace {
             call = call.with_namespace(namespace);
@@ -454,9 +418,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
                 }
             })?;
 
-            call.push_capability(ExternalCapabilityRequirement::required(
-                capability,
-            ))?;
+            call.push_capability(ExternalCapabilityRequirement::required(capability))?;
         }
 
         call = call.with_execution(self.execution_properties());
@@ -471,6 +433,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
     /// ABI linkage is intentionally not translated here: the canonical IR
     /// distinguishes linkage categories differently. The caller supplies the
     /// corresponding explicit `ExternalLinkage` to `build_ir_call`.
+    #[must_use]
     pub fn external_abi(&self) -> ExternalAbi {
         let mut abi = ExternalAbi::new();
 
@@ -504,7 +467,7 @@ impl<'a> ForeignFunctionDeclaration<'a> {
 
             match effect {
                 Some("pure") => return ExternalExecutionProperties::pure(),
-                Some("read_only") | Some("readonly") => {
+                Some("read_only" | "readonly") => {
                     return ExternalExecutionProperties::conservative()
                         .with_effect(ExternalEffect::ReadOnly);
                 }
@@ -528,18 +491,18 @@ impl<'a> ForeignFunctionDeclaration<'a> {
             }
         }
 
-        ExternalExecutionProperties::conservative()
-            .with_effect(ExternalEffect::Unknown)
+        ExternalExecutionProperties::conservative().with_effect(ExternalEffect::Unknown)
     }
 
     /// Checks whether the declared ABI linkage has an explicit adapter.
     ///
     /// This deliberately does not equate static and dynamic linking: the
     /// canonical IR currently has no direct static-vs-dynamic distinction.
-    pub fn validate_linkage_mapping(
-        &self,
-        mapping: &ExternalLinkage,
-    ) -> ForeignCallResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
+    pub fn validate_linkage_mapping(&self, mapping: &ExternalLinkage) -> ForeignCallResult<()> {
         match self.profile.linkage() {
             AbiLinkage::Static | AbiLinkage::Dynamic => {
                 // A plain library/default linkage does not by itself preserve
@@ -619,9 +582,6 @@ mod tests {
     fn unknown_effects_are_not_assumed_pure() {
         // This invariant is exercised by declaration-level integration tests
         // after the ABI fixture constructors are wired into this module.
-        assert_eq!(
-            ExternalEffect::Unknown.may_have_side_effects(),
-            true
-        );
+        assert!(ExternalEffect::Unknown.may_have_side_effects());
     }
 }

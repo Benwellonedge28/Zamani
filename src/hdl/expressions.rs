@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -158,9 +157,7 @@ impl HdlExpressionRole {
         let namespace = namespace.into();
         let name = name.into();
 
-        if !valid_identity_component(&namespace)
-            || !valid_identity_component(&name)
-        {
+        if !valid_identity_component(&namespace) || !valid_identity_component(&name) {
             return Err(HdlExpressionError::InvalidExtensionIdentity);
         }
 
@@ -169,11 +166,9 @@ impl HdlExpressionRole {
 
     /// Return the extension namespace and role name, if this is an extension.
     #[must_use]
-    pub fn extension_identity(&self) -> Option<(&str, &str)> {
+    pub const fn extension_identity(&self) -> Option<(&str, &str)> {
         match self {
-            Self::Extension { namespace, name } => {
-                Some((namespace.as_str(), name.as_str()))
-            }
+            Self::Extension { namespace, name } => Some((namespace.as_str(), name.as_str())),
             _ => None,
         }
     }
@@ -196,19 +191,19 @@ impl HdlExpressionUse {
     /// This constructor deliberately does not attempt to resolve the node:
     /// the AST graph owns node existence and node-kind validation.
     #[must_use]
-    pub fn new(expression: NodeId, role: HdlExpressionRole) -> Self {
+    pub const fn new(expression: NodeId, role: HdlExpressionRole) -> Self {
         Self { expression, role }
     }
 
     /// Borrow the canonical AST node identity.
     #[must_use]
-    pub fn expression(&self) -> &NodeId {
+    pub const fn expression(&self) -> &NodeId {
         &self.expression
     }
 
     /// Borrow the HDL usage role.
     #[must_use]
-    pub fn role(&self) -> &HdlExpressionRole {
+    pub const fn role(&self) -> &HdlExpressionRole {
         &self.role
     }
 
@@ -257,11 +252,8 @@ mod tests {
 
     #[test]
     fn extension_role_preserves_its_identity() {
-        let role = HdlExpressionRole::extension(
-            "vendor.example.hdl",
-            "custom_timing_property",
-        )
-        .expect("valid extension identity");
+        let role = HdlExpressionRole::extension("vendor.example.hdl", "custom_timing_property")
+            .expect("valid extension identity");
 
         assert_eq!(
             role.extension_identity(),
@@ -273,31 +265,21 @@ mod tests {
     fn extension_role_rejects_empty_namespace() {
         let result = HdlExpressionRole::extension("", "custom_role");
 
-        assert_eq!(
-            result,
-            Err(HdlExpressionError::InvalidExtensionIdentity),
-        );
+        assert_eq!(result, Err(HdlExpressionError::InvalidExtensionIdentity),);
     }
 
     #[test]
     fn extension_role_rejects_whitespace_only_name() {
         let result = HdlExpressionRole::extension("example.hdl", "  ");
 
-        assert_eq!(
-            result,
-            Err(HdlExpressionError::InvalidExtensionIdentity),
-        );
+        assert_eq!(result, Err(HdlExpressionError::InvalidExtensionIdentity),);
     }
 
     #[test]
     fn extension_role_rejects_control_characters() {
-        let result =
-            HdlExpressionRole::extension("example.hdl", "custom\nrole");
+        let result = HdlExpressionRole::extension("example.hdl", "custom\nrole");
 
-        assert_eq!(
-            result,
-            Err(HdlExpressionError::InvalidExtensionIdentity),
-        );
+        assert_eq!(result, Err(HdlExpressionError::InvalidExtensionIdentity),);
     }
 
     #[test]

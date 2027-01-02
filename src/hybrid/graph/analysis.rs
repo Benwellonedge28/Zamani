@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -101,12 +100,7 @@ use crate::hybrid::domain::identity::DomainId;
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::ids::{HybridEdgeId, HybridNodeId};
 
-use super::edges::{
-    EdgeKind,
-    EdgeValidationReport,
-    HybridEdge,
-    HybridEdgeSet,
-};
+use super::edges::{EdgeKind, EdgeValidationReport, HybridEdge, HybridEdgeSet};
 use super::model::{HybridGraph, HybridNode};
 
 /// Summary statistics derived from a validated hybrid graph and edge set.
@@ -173,9 +167,7 @@ pub enum TopologicalOrder {
     /// `remaining_nodes` contains nodes that Kahn's algorithm could not
     /// remove. It may include nodes downstream of a cycle; it is not
     /// guaranteed to contain only the exact members of each cycle.
-    Cyclic {
-        remaining_nodes: Vec<HybridNodeId>,
-    },
+    Cyclic { remaining_nodes: Vec<HybridNodeId> },
 }
 
 impl TopologicalOrder {
@@ -263,11 +255,8 @@ impl<'a> HybridGraphAnalysis<'a> {
         let node_count = count_to_u128(graph.nodes().len(), "graph node count")?;
         let edge_count = count_to_u128(edges.len(), "graph edge count")?;
 
-        let initial_work = checked_count_sum(
-            node_count,
-            edge_count,
-            "initial graph-analysis work",
-        )?;
+        let initial_work =
+            checked_count_sum(node_count, edge_count, "initial graph-analysis work")?;
 
         config
             .check_budget(BudgetKind::ValidationSteps, initial_work)
@@ -281,19 +270,14 @@ impl<'a> HybridGraphAnalysis<'a> {
                 // invariant check at the index-construction boundary.
                 return Err(HybridError::new(
                     HybridErrorCode::DuplicateIdentity,
-                    format!(
-                        "duplicate node identity {} while indexing graph",
-                        node.id()
-                    ),
+                    format!("duplicate node identity {} while indexing graph", node.id()),
                 )
                 .in_component("hybrid graph analysis"));
             }
         }
 
-        let mut outgoing_by_node: BTreeMap<HybridNodeId, Vec<&HybridEdge>> =
-            BTreeMap::new();
-        let mut incoming_by_node: BTreeMap<HybridNodeId, Vec<&HybridEdge>> =
-            BTreeMap::new();
+        let mut outgoing_by_node: BTreeMap<HybridNodeId, Vec<&HybridEdge>> = BTreeMap::new();
+        let mut incoming_by_node: BTreeMap<HybridNodeId, Vec<&HybridEdge>> = BTreeMap::new();
 
         for node_id in nodes_by_id.keys().copied() {
             outgoing_by_node.insert(node_id, Vec::new());
@@ -394,10 +378,7 @@ impl<'a> HybridGraphAnalysis<'a> {
     /// when the caller must distinguish an unknown identity from a node with
     /// no outgoing edges.
     #[must_use]
-    pub fn outgoing_edges(
-        &self,
-        node: HybridNodeId,
-    ) -> impl Iterator<Item = &'a HybridEdge> + '_ {
+    pub fn outgoing_edges(&self, node: HybridNodeId) -> impl Iterator<Item = &'a HybridEdge> + '_ {
         self.outgoing_by_node
             .get(&node)
             .into_iter()
@@ -410,10 +391,7 @@ impl<'a> HybridGraphAnalysis<'a> {
     /// when the caller must distinguish an unknown identity from a node with
     /// no incoming edges.
     #[must_use]
-    pub fn incoming_edges(
-        &self,
-        node: HybridNodeId,
-    ) -> impl Iterator<Item = &'a HybridEdge> + '_ {
+    pub fn incoming_edges(&self, node: HybridNodeId) -> impl Iterator<Item = &'a HybridEdge> + '_ {
         self.incoming_by_node
             .get(&node)
             .into_iter()
@@ -522,9 +500,7 @@ impl<'a> HybridGraphAnalysis<'a> {
             in_degree.insert(
                 node_id,
                 count_to_u128(
-                    self.incoming_by_node
-                        .get(&node_id)
-                        .map_or(0, Vec::len),
+                    self.incoming_by_node.get(&node_id).map_or(0, Vec::len),
                     "node in-degree",
                 )?,
             );
@@ -559,10 +535,7 @@ impl<'a> HybridGraphAnalysis<'a> {
                 *target_degree = target_degree.checked_sub(1).ok_or_else(|| {
                     HybridError::new(
                         HybridErrorCode::InternalInvariantViolation,
-                        format!(
-                            "in-degree underflow while processing edge {}",
-                            edge.id()
-                        ),
+                        format!("in-degree underflow while processing edge {}", edge.id()),
                     )
                 })?;
 
@@ -589,9 +562,7 @@ impl<'a> HybridGraphAnalysis<'a> {
     /// Edge direction is ignored. Every graph node appears in exactly one
     /// component. Nodes inside each component and components themselves are
     /// ordered by their smallest node identity.
-    pub fn weakly_connected_components(
-        &self,
-    ) -> Result<Vec<Vec<HybridNodeId>>, HybridError> {
+    pub fn weakly_connected_components(&self) -> Result<Vec<Vec<HybridNodeId>>, HybridError> {
         let mut visited = BTreeSet::new();
         let mut components = Vec::new();
         let mut work = 0_u128;
@@ -672,16 +643,12 @@ impl<'a> HybridGraphAnalysis<'a> {
             );
 
             let in_degree = count_to_u128(
-                self.incoming_by_node
-                    .get(&node.id())
-                    .map_or(0, Vec::len),
+                self.incoming_by_node.get(&node.id()).map_or(0, Vec::len),
                 "node in-degree",
             )?;
 
             let out_degree = count_to_u128(
-                self.outgoing_by_node
-                    .get(&node.id())
-                    .map_or(0, Vec::len),
+                self.outgoing_by_node.get(&node.id()).map_or(0, Vec::len),
                 "node out-degree",
             )?;
 
@@ -689,27 +656,16 @@ impl<'a> HybridGraphAnalysis<'a> {
             maximum_out_degree = maximum_out_degree.max(out_degree);
 
             if in_degree == 0 {
-                source_node_count = checked_count_sum(
-                    source_node_count,
-                    1,
-                    "source-node count",
-                )?;
+                source_node_count = checked_count_sum(source_node_count, 1, "source-node count")?;
             }
 
             if out_degree == 0 {
-                sink_node_count = checked_count_sum(
-                    sink_node_count,
-                    1,
-                    "sink-node count",
-                )?;
+                sink_node_count = checked_count_sum(sink_node_count, 1, "sink-node count")?;
             }
 
             if in_degree == 0 && out_degree == 0 {
-                isolated_node_count = checked_count_sum(
-                    isolated_node_count,
-                    1,
-                    "isolated-node count",
-                )?;
+                isolated_node_count =
+                    checked_count_sum(isolated_node_count, 1, "isolated-node count")?;
             }
 
             work = checked_count_sum(work, 1, "summary-analysis work")?;
@@ -756,11 +712,8 @@ impl<'a> HybridGraphAnalysis<'a> {
                 .map_err(|error| error.in_component("hybrid graph analysis"))?;
 
             if source_domain != target_domain {
-                cross_domain_edge_count = checked_count_sum(
-                    cross_domain_edge_count,
-                    1,
-                    "cross-domain edge count",
-                )?;
+                cross_domain_edge_count =
+                    checked_count_sum(cross_domain_edge_count, 1, "cross-domain edge count")?;
             }
 
             if matches!(edge.kind(), EdgeKind::DomainBoundary) {
@@ -780,10 +733,7 @@ impl<'a> HybridGraphAnalysis<'a> {
         Ok(GraphAnalysisSummary {
             node_count: count_to_u128(self.nodes_by_id.len(), "node count")?,
             edge_count: count_to_u128(self.edges.len(), "edge count")?,
-            participating_domain_count: count_to_u128(
-                domains.len(),
-                "participating domain count",
-            )?,
+            participating_domain_count: count_to_u128(domains.len(), "participating domain count")?,
             cross_domain_edge_count,
             declared_domain_boundary_edge_count,
             source_node_count,
@@ -795,10 +745,7 @@ impl<'a> HybridGraphAnalysis<'a> {
         })
     }
 
-    fn require_node(
-        &self,
-        node_id: HybridNodeId,
-    ) -> Result<&'a HybridNode, HybridError> {
+    fn require_node(&self, node_id: HybridNodeId) -> Result<&'a HybridNode, HybridError> {
         self.nodes_by_id.get(&node_id).copied().ok_or_else(|| {
             HybridError::invalid_reference(format!(
                 "node {node_id} does not exist in analyzed graph {}",
@@ -824,11 +771,7 @@ fn count_to_u128(value: usize, description: &str) -> Result<u128, HybridError> {
     })
 }
 
-fn checked_count_sum(
-    left: u128,
-    right: u128,
-    description: &str,
-) -> Result<u128, HybridError> {
+fn checked_count_sum(left: u128, right: u128, description: &str) -> Result<u128, HybridError> {
     left.checked_add(right).ok_or_else(|| {
         HybridError::new(
             HybridErrorCode::InvalidRepresentation,

@@ -82,7 +82,7 @@
 //!
 //! `type_expr.rs` owns the canonical representation:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Never
 //! ```
 //!
@@ -204,7 +204,7 @@
 //!
 //! Parser recovery and syntax diagnostics remain parser responsibilities.
 //!
-//! # TypeExpr integration
+//! # `TypeExpr` integration
 //!
 //! `NeverType` is a view of [`TypeExpr::Never`].
 //!
@@ -442,7 +442,7 @@
 //!
 //! Existing code using:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Never
 //! ```
 //!
@@ -487,7 +487,7 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 ///
 /// `NeverType` has no payload because the canonical never type itself has no
 /// child type or source-level parameters.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, Serialize)]
 #[serde(transparent)]
 pub struct NeverType(TypeExpr);
 
@@ -512,7 +512,7 @@ impl NeverType {
 
     /// Consumes the façade and returns the canonical [`TypeExpr`].
     #[must_use]
-    pub const fn into_type_expr(self) -> TypeExpr {
+    pub fn into_type_expr(self) -> TypeExpr {
         self.0
     }
 
@@ -528,6 +528,10 @@ impl NeverType {
     ///
     /// `NeverType` itself has no child structure, so this delegates to the
     /// authoritative `TypeExpr` validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -536,10 +540,11 @@ impl NeverType {
     /// validation/resource policy.
     ///
     /// No language-level limit is introduced by this type.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -587,6 +592,10 @@ impl NeverType {
     /// [`TypeExpr`].
     ///
     /// Any variant other than `TypeExpr::Never` is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NeverTypeError`] in these cases: the supplied expression was not `TypeExpr::Never`.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, NeverTypeError> {
         match value {
             TypeExpr::Never => Ok(Self::new()),
@@ -601,13 +610,18 @@ impl NeverType {
     ///
     /// The supplied policy remains a compiler resource policy and does not
     /// change the language representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NeverTypeError`] in these cases: the supplied canonical never expression failed structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
     ) -> Result<Self, NeverTypeError> {
         let never = Self::try_from_type_expr(value)?;
 
-        never.validate_with_policy(policy)
+        never
+            .validate_with_policy(policy)
             .map_err(NeverTypeError::InvalidType)?;
 
         Ok(never)
@@ -618,6 +632,10 @@ impl NeverType {
     /// Since the representation is intrinsic and contains no child nodes,
     /// validation is expected to succeed unless the canonical validator itself
     /// changes its global structural rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new() -> Result<Self, TypeExprError> {
         let never = Self::new();
         never.validate()?;
@@ -625,9 +643,11 @@ impl NeverType {
     }
 
     /// Creates a validated `NeverType` using an explicit validation policy.
-    pub fn try_new_with_policy(
-        policy: &TypeValidationPolicy,
-    ) -> Result<Self, TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    pub fn try_new_with_policy(policy: &TypeValidationPolicy) -> Result<Self, TypeExprError> {
         let never = Self::new();
         never.validate_with_policy(policy)?;
         Ok(never)
@@ -648,7 +668,7 @@ impl From<NeverType> for TypeExpr {
 
 impl From<&NeverType> for TypeExpr {
     fn from(_value: &NeverType) -> Self {
-        TypeExpr::Never
+        Self::Never
     }
 }
 
@@ -800,15 +820,12 @@ mod tests {
     fn validation_with_policy_delegates_to_canonical_type_expr() {
         let policy = TypeValidationPolicy::default();
 
-        assert!(NeverType::new()
-            .validate_with_policy(&policy)
-            .is_ok());
+        assert!(NeverType::new().validate_with_policy(&policy).is_ok());
     }
 
     #[test]
     fn validated_constructor_succeeds() {
-        let never = NeverType::try_new()
-            .expect("canonical TypeExpr::Never should validate");
+        let never = NeverType::try_new().expect("canonical TypeExpr::Never should validate");
 
         assert_eq!(never.as_type_expr(), &TypeExpr::Never);
     }
@@ -870,8 +887,7 @@ mod tests {
     fn serde_round_trip_preserves_canonical_value() {
         let never = NeverType::new();
 
-        let encoded =
-            serde_json::to_value(&never).expect("NeverType must serialize");
+        let encoded = serde_json::to_value(&never).expect("NeverType must serialize");
 
         let decoded: NeverType =
             serde_json::from_value(encoded).expect("NeverType must deserialize");
@@ -884,8 +900,7 @@ mod tests {
     fn serde_rejects_non_never_type() {
         let expression = TypeExpr::Unit;
 
-        let encoded =
-            serde_json::to_value(expression).expect("TypeExpr must serialize");
+        let encoded = serde_json::to_value(expression).expect("TypeExpr must serialize");
 
         let result = serde_json::from_value::<NeverType>(encoded);
 

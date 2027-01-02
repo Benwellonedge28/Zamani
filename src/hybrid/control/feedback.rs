@@ -95,12 +95,7 @@ use crate::hybrid::config::{BudgetKind, HybridConfig};
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::graph::edges::{EdgeKind, HybridEdge, HybridEdgeSet};
 use crate::hybrid::graph::model::HybridGraph;
-use crate::hybrid::ids::{
-    CrossDomainValueId,
-    HybridEdgeId,
-    HybridGraphId,
-    HybridNodeId,
-};
+use crate::hybrid::ids::{CrossDomainValueId, HybridEdgeId, HybridGraphId, HybridNodeId};
 
 /// A single, explicitly described feedback relationship.
 ///
@@ -346,9 +341,7 @@ impl HybridFeedbackFlow {
                 ))
             })?;
 
-        if result_edge.source() != self.result_producer
-            || result_edge.target() != self.decision
-        {
+        if result_edge.source() != self.result_producer || result_edge.target() != self.decision {
             return Err(HybridError::invalid_dependency(format!(
                 "result dependency {} must connect producer {} to decision {}",
                 self.result_dependency, self.result_producer, self.decision
@@ -356,9 +349,7 @@ impl HybridFeedbackFlow {
         }
 
         match result_edge.kind() {
-            EdgeKind::Data {
-                value: Some(value),
-            } if *value == self.result_value => {}
+            EdgeKind::Data { value: Some(value) } if *value == self.result_value => {}
             EdgeKind::Data { value: Some(value) } => {
                 return Err(HybridError::invalid_dependency(format!(
                     "result dependency {} carries value {}, not declared value {}",
@@ -392,10 +383,7 @@ impl HybridFeedbackFlow {
             )));
         }
 
-        if !matches!(
-            control_edge.kind(),
-            EdgeKind::Control | EdgeKind::Feedback
-        ) {
+        if !matches!(control_edge.kind(), EdgeKind::Control | EdgeKind::Feedback) {
             return Err(HybridError::invalid_dependency(format!(
                 "control dependency {} must have Control or Feedback semantics",
                 self.control_dependency
@@ -496,30 +484,21 @@ impl HybridFeedbackFlowSet {
     }
 
     /// Iterate over flows whose result producer matches `node`.
-    pub fn produced_by(
-        &self,
-        node: HybridNodeId,
-    ) -> impl Iterator<Item = &HybridFeedbackFlow> {
+    pub fn produced_by(&self, node: HybridNodeId) -> impl Iterator<Item = &HybridFeedbackFlow> {
         self.flows
             .iter()
             .filter(move |flow| flow.result_producer() == node)
     }
 
     /// Iterate over flows whose decision node matches `node`.
-    pub fn decided_by(
-        &self,
-        node: HybridNodeId,
-    ) -> impl Iterator<Item = &HybridFeedbackFlow> {
+    pub fn decided_by(&self, node: HybridNodeId) -> impl Iterator<Item = &HybridFeedbackFlow> {
         self.flows
             .iter()
             .filter(move |flow| flow.decision() == node)
     }
 
     /// Iterate over flows that control `node`.
-    pub fn controlling(
-        &self,
-        node: HybridNodeId,
-    ) -> impl Iterator<Item = &HybridFeedbackFlow> {
+    pub fn controlling(&self, node: HybridNodeId) -> impl Iterator<Item = &HybridFeedbackFlow> {
         self.flows
             .iter()
             .filter(move |flow| flow.controlled_operation() == node)
@@ -636,12 +615,8 @@ mod tests {
     #[test]
     fn feedback_flow_rejects_an_identity_from_another_graph() {
         let allocator = IdAllocator::new();
-        let first_graph = allocator
-            .allocate_graph_id()
-            .expect("first graph ID");
-        let second_graph = allocator
-            .allocate_graph_id()
-            .expect("second graph ID");
+        let first_graph = allocator.allocate_graph_id().expect("first graph ID");
+        let second_graph = allocator.allocate_graph_id().expect("second graph ID");
 
         let producer = allocator
             .allocate_node_id(first_graph)
@@ -679,9 +654,7 @@ mod tests {
     #[test]
     fn feedback_flow_rejects_reusing_one_edge_for_two_roles() {
         let allocator = IdAllocator::new();
-        let graph_id = allocator
-            .allocate_graph_id()
-            .expect("graph ID");
+        let graph_id = allocator.allocate_graph_id().expect("graph ID");
         let producer = allocator
             .allocate_node_id(graph_id)
             .expect("producer node ID");
@@ -694,19 +667,10 @@ mod tests {
         let value = allocator
             .allocate_cross_domain_value_id(graph_id)
             .expect("value ID");
-        let edge = allocator
-            .allocate_edge_id(graph_id)
-            .expect("edge ID");
+        let edge = allocator.allocate_edge_id(graph_id).expect("edge ID");
 
         let result = HybridFeedbackFlow::new(
-            graph_id,
-            producer,
-            value,
-            decision,
-            controlled,
-            edge,
-            edge,
-            None,
+            graph_id, producer, value, decision, controlled, edge, edge, None,
         );
 
         assert!(result.is_err());

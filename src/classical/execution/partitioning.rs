@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -243,7 +242,7 @@ impl LogicalPartition {
 
     /// Return the number of member steps.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.steps.len()
     }
 
@@ -251,7 +250,7 @@ impl LogicalPartition {
     ///
     /// Partitions produced by [`partition_plan`] are never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
 }
@@ -284,7 +283,7 @@ impl PartitionedPlan {
     ///
     /// Iteration order is lexicographic by partition identifier.
     #[must_use]
-    pub fn partitions(&self) -> &BTreeMap<PartitionId, LogicalPartition> {
+    pub const fn partitions(&self) -> &BTreeMap<PartitionId, LogicalPartition> {
         &self.partitions
     }
 
@@ -302,7 +301,7 @@ impl PartitionedPlan {
 
     /// Return the partition-level dependencies in deterministic order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<PartitionDependency> {
+    pub const fn dependencies(&self) -> &BTreeSet<PartitionDependency> {
         &self.dependencies
     }
 
@@ -332,6 +331,10 @@ impl PartitionedPlan {
     ///
     /// This method validates only the partitioned view. It does not prove
     /// target feasibility, resource sufficiency, or runtime correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `topological_order` fails.
     pub fn validate(&self) -> PartitioningResult<()> {
         let mut seen_steps = BTreeSet::new();
 
@@ -351,9 +354,7 @@ impl PartitionedPlan {
 
             for step in &partition.steps {
                 if !seen_steps.insert(step.clone()) {
-                    return Err(PartitioningError::DuplicateStepMembership {
-                        step: step.clone(),
-                    });
+                    return Err(PartitioningError::DuplicateStepMembership { step: step.clone() });
                 }
 
                 match self.step_to_partition.get(step) {
@@ -377,9 +378,7 @@ impl PartitionedPlan {
             }
 
             if !seen_steps.contains(step) {
-                return Err(PartitioningError::MissingStepMembership {
-                    step: step.clone(),
-                });
+                return Err(PartitioningError::MissingStepMembership { step: step.clone() });
             }
         }
 
@@ -529,13 +528,22 @@ impl fmt::Display for PartitioningError {
                 write!(formatter, "invalid logical partition identifier `{value}`")
             }
             Self::UnknownStep { step } => {
-                write!(formatter, "partition assignment references unknown step `{step}`")
+                write!(
+                    formatter,
+                    "partition assignment references unknown step `{step}`"
+                )
             }
             Self::DuplicateAssignment { step } => {
-                write!(formatter, "step `{step}` has more than one partition assignment")
+                write!(
+                    formatter,
+                    "step `{step}` has more than one partition assignment"
+                )
             }
             Self::MissingAssignment { step } => {
-                write!(formatter, "step `{step}` has no explicit partition assignment")
+                write!(
+                    formatter,
+                    "step `{step}` has no explicit partition assignment"
+                )
             }
             Self::PartitionDependencyCycle {
                 unresolved_partitions,
@@ -568,13 +576,19 @@ impl fmt::Display for PartitioningError {
                 "step `{step}` is mapped to unknown partition `{partition}`"
             ),
             Self::MissingStepMembership { step } => {
-                write!(formatter, "mapped step `{step}` is absent from partition membership")
+                write!(
+                    formatter,
+                    "mapped step `{step}` is absent from partition membership"
+                )
             }
             Self::SelfPartitionDependency { partition } => {
                 write!(formatter, "partition `{partition}` depends on itself")
             }
             Self::UnknownDependencyPartition { partition } => {
-                write!(formatter, "dependency references unknown partition `{partition}`")
+                write!(
+                    formatter,
+                    "dependency references unknown partition `{partition}`"
+                )
             }
             Self::InconsistentTopologicalOrder => {
                 formatter.write_str("stored partition topological order is inconsistent")
@@ -609,6 +623,10 @@ impl Error for PartitioningError {
 /// Returns a structured error if the plan is invalid, an assignment is
 /// missing, duplicated, or references an unknown step, or the derived
 /// partition dependency graph is cyclic.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn partition_plan(
     plan: &ExecutionPlan,
     assignments: impl IntoIterator<Item = PartitionAssignment>,
@@ -617,8 +635,7 @@ pub fn partition_plan(
         .topological_order()
         .map_err(PartitioningError::InvalidExecutionPlan)?;
 
-    let known_steps: BTreeSet<StepId> =
-        plan.steps().iter().map(|step| step.id().clone()).collect();
+    let known_steps: BTreeSet<StepId> = plan.steps().iter().map(|step| step.id().clone()).collect();
 
     let mut step_to_partition = BTreeMap::new();
 
@@ -637,9 +654,7 @@ pub fn partition_plan(
 
     for step in &source_order {
         if !step_to_partition.contains_key(step) {
-            return Err(PartitioningError::MissingAssignment {
-                step: step.clone(),
-            });
+            return Err(PartitioningError::MissingAssignment { step: step.clone() });
         }
     }
 
@@ -683,10 +698,8 @@ pub fn partition_plan(
         }
     }
 
-    let ordered_partitions = topological_order(
-        partitions.keys().cloned().collect(),
-        &dependencies,
-    )?;
+    let ordered_partitions =
+        topological_order(partitions.keys().cloned().collect(), &dependencies)?;
 
     let result = PartitionedPlan {
         source_plan_id: plan.id().to_owned(),
@@ -715,10 +728,8 @@ fn topological_order(
         .map(|id| (id, BTreeSet::new()))
         .collect();
 
-    let mut indegree: BTreeMap<PartitionId, usize> = partition_ids
-        .into_iter()
-        .map(|id| (id, 0))
-        .collect();
+    let mut indegree: BTreeMap<PartitionId, usize> =
+        partition_ids.into_iter().map(|id| (id, 0)).collect();
 
     for dependency in dependencies {
         if dependency.prerequisite == dependency.dependent {
@@ -727,11 +738,11 @@ fn topological_order(
             });
         }
 
-        let successors = outgoing
-            .get_mut(&dependency.prerequisite)
-            .ok_or_else(|| PartitioningError::UnknownDependencyPartition {
+        let successors = outgoing.get_mut(&dependency.prerequisite).ok_or_else(|| {
+            PartitioningError::UnknownDependencyPartition {
                 partition: dependency.prerequisite.clone(),
-            })?;
+            }
+        })?;
 
         if !indegree.contains_key(&dependency.dependent) {
             return Err(PartitioningError::UnknownDependencyPartition {
@@ -805,8 +816,7 @@ mod tests {
     }
 
     fn step(id: &str) -> PlanStep {
-        PlanStep::new(step_id(id), "classical.test")
-            .expect("test operation kind should be valid")
+        PlanStep::new(step_id(id), "classical.test").expect("test operation kind should be valid")
     }
 
     fn assignment(step: &str, partition: &str) -> PartitionAssignment {
@@ -814,8 +824,7 @@ mod tests {
     }
 
     fn simple_plan() -> ExecutionPlan {
-        let mut plan =
-            ExecutionPlan::new("partition-test").expect("test plan ID should be valid");
+        let mut plan = ExecutionPlan::new("partition-test").expect("test plan ID should be valid");
 
         let first = step("a");
         let mut second = step("b");
@@ -886,10 +895,7 @@ mod tests {
         )
         .expect_err("missing assignment must not be inferred");
 
-        assert!(matches!(
-            error,
-            PartitioningError::MissingAssignment { .. }
-        ));
+        assert!(matches!(error, PartitioningError::MissingAssignment { .. }));
     }
 
     #[test]
@@ -929,8 +935,7 @@ mod tests {
 
     #[test]
     fn grouping_can_introduce_a_partition_cycle() {
-        let mut plan =
-            ExecutionPlan::new("cycle-test").expect("test plan ID should be valid");
+        let mut plan = ExecutionPlan::new("cycle-test").expect("test plan ID should be valid");
 
         plan.add_step(step("a"));
 
@@ -960,11 +965,10 @@ mod tests {
 
     #[test]
     fn empty_plan_and_empty_assignments_are_valid() {
-        let plan =
-            ExecutionPlan::new("empty-plan").expect("test plan ID should be valid");
+        let plan = ExecutionPlan::new("empty-plan").expect("test plan ID should be valid");
 
-        let result = partition_plan(&plan, [])
-            .expect("an empty plan should produce an empty partitioning");
+        let result =
+            partition_plan(&plan, []).expect("an empty plan should produce an empty partitioning");
 
         assert!(result.is_empty());
         assert!(result.topological_order().is_empty());
@@ -987,8 +991,7 @@ mod tests {
 
     #[test]
     fn member_order_follows_source_plan_topological_order() {
-        let mut plan =
-            ExecutionPlan::new("order-test").expect("test plan ID should be valid");
+        let mut plan = ExecutionPlan::new("order-test").expect("test plan ID should be valid");
 
         let mut z = step("z");
         z.depends_on(step_id("a"));
@@ -996,11 +999,8 @@ mod tests {
         plan.add_step(z);
         plan.add_step(step("a"));
 
-        let result = partition_plan(
-            &plan,
-            [assignment("z", "group"), assignment("a", "group")],
-        )
-        .expect("valid grouping should succeed");
+        let result = partition_plan(&plan, [assignment("z", "group"), assignment("a", "group")])
+            .expect("valid grouping should succeed");
 
         let member_ids: Vec<_> = result
             .partitions()
@@ -1057,8 +1057,7 @@ mod tests {
 
     #[test]
     fn supports_many_logical_partitions_without_a_semantic_ceiling() {
-        let mut plan =
-            ExecutionPlan::new("growth-test").expect("test plan ID should be valid");
+        let mut plan = ExecutionPlan::new("growth-test").expect("test plan ID should be valid");
 
         let mut assignments = Vec::new();
 
@@ -1078,6 +1077,8 @@ mod tests {
 
         assert_eq!(result.len(), 4096);
         assert_eq!(result.topological_order().len(), 4096);
-        result.validate().expect("large result should remain consistent");
+        result
+            .validate()
+            .expect("large result should remain consistent");
     }
 }

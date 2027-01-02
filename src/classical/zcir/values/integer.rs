@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -128,10 +127,7 @@
 //! - Unit tests and repository-wide integration checks pass.
 
 use crate::zuir::values::constants::{
-    ArbitraryInteger,
-    ConstantValidationBudget,
-    ConstantValidationError,
-    ConstantValue,
+    ArbitraryInteger, ConstantValidationBudget, ConstantValidationError, ConstantValue,
 };
 
 // =============================================================================
@@ -148,12 +144,10 @@ pub use crate::zuir::values::constants::ArbitraryInteger as ZcirIntegerValue;
 pub use crate::zuir::values::constants::ConstantValue as ZcirConstantValue;
 
 /// The canonical validation budget for integer constant values.
-pub use crate::zuir::values::constants::ConstantValidationBudget
-    as ZcirIntegerValidationBudget;
+pub use crate::zuir::values::constants::ConstantValidationBudget as ZcirIntegerValidationBudget;
 
 /// The canonical validation error for integer constant values.
-pub use crate::zuir::values::constants::ConstantValidationError
-    as ZcirIntegerValidationError;
+pub use crate::zuir::values::constants::ConstantValidationError as ZcirIntegerValidationError;
 
 // =============================================================================
 // Construction
@@ -189,7 +183,8 @@ pub fn zero() -> ArbitraryInteger {
 ///
 /// The returned value uses the canonical ZUIR `ConstantValue::Integer`
 /// variant. It does not introduce a ZCIR-specific value representation.
-pub fn into_constant_value(integer: ArbitraryInteger) -> ConstantValue {
+#[must_use]
+pub const fn into_constant_value(integer: ArbitraryInteger) -> ConstantValue {
     ConstantValue::Integer(integer)
 }
 
@@ -202,7 +197,7 @@ pub fn into_constant_value(integer: ArbitraryInteger) -> ConstantValue {
 /// Returns `None` for every other constant variant. This is a representation
 /// query, not a type-compatibility check.
 #[must_use]
-pub fn as_integer(value: &ConstantValue) -> Option<&ArbitraryInteger> {
+pub const fn as_integer(value: &ConstantValue) -> Option<&ArbitraryInteger> {
     match value {
         ConstantValue::Integer(integer) => Some(integer),
         _ => None,
@@ -273,9 +268,11 @@ pub fn magnitude_decimal(integer: &ArbitraryInteger) -> &str {
 ///
 /// The canonical implementation owns the accepted encoding rules. This
 /// function deliberately does not reimplement them.
-pub fn validate_integer(
-    integer: &ArbitraryInteger,
-) -> Result<(), ConstantValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
+pub fn validate_integer(integer: &ArbitraryInteger) -> Result<(), ConstantValidationError> {
     integer.validate()
 }
 
@@ -283,9 +280,11 @@ pub fn validate_integer(
 ///
 /// This delegates to the canonical constant validator. It ensures that
 /// validation follows the same rules as other ZUIR constant values.
-pub fn validate_integer_value(
-    integer: &ArbitraryInteger,
-) -> Result<(), ConstantValidationError> {
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
+pub fn validate_integer_value(integer: &ArbitraryInteger) -> Result<(), ConstantValidationError> {
     ConstantValue::Integer(integer.clone()).validate()
 }
 
@@ -295,6 +294,10 @@ pub fn validate_integer_value(
 /// encoded decimal text according to its documented budget policy.
 ///
 /// The supplied policy is passed through without modification.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when validation finds a violated invariant.
 pub fn validate_integer_value_with(
     integer: &ArbitraryInteger,
     budget: &ConstantValidationBudget,
@@ -309,6 +312,10 @@ pub fn validate_integer_value_with(
 ///
 /// This distinction prevents a wrong value variant from being misreported
 /// as a malformed integer.
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate` fails.
 pub fn validate_and_as_integer(
     value: &ConstantValue,
 ) -> Result<Option<&ArbitraryInteger>, ConstantValidationError> {
@@ -320,10 +327,14 @@ pub fn validate_and_as_integer(
 /// reference when the value is an integer.
 ///
 /// Budget exhaustion and malformed values remain canonical validation errors.
-pub fn validate_and_as_integer_with(
-    value: &ConstantValue,
+///
+/// # Errors
+///
+/// Returns a [`ConstantValidationError`] when `validate_with` fails.
+pub fn validate_and_as_integer_with<'a>(
+    value: &'a ConstantValue,
     budget: &ConstantValidationBudget,
-) -> Result<Option<&ArbitraryInteger>, ConstantValidationError> {
+) -> Result<Option<&'a ArbitraryInteger>, ConstantValidationError> {
     value.validate_with(budget)?;
     Ok(as_integer(value))
 }
@@ -395,8 +406,7 @@ mod tests {
 
     #[test]
     fn preserves_integer_when_wrapped_as_constant_value() {
-        let integer = from_canonical_decimal("-987654321")
-            .expect("valid integer");
+        let integer = from_canonical_decimal("-987654321").expect("valid integer");
 
         let value = into_constant_value(integer.clone());
 
@@ -418,8 +428,7 @@ mod tests {
 
     #[test]
     fn validates_integer_using_canonical_rules() {
-        let integer = from_canonical_decimal("123456789")
-            .expect("valid integer");
+        let integer = from_canonical_decimal("123456789").expect("valid integer");
 
         assert!(validate_integer(&integer).is_ok());
         assert!(validate_integer_value(&integer).is_ok());
@@ -427,8 +436,7 @@ mod tests {
 
     #[test]
     fn accepts_budget_sufficient_for_integer() {
-        let integer = from_canonical_decimal("123")
-            .expect("valid integer");
+        let integer = from_canonical_decimal("123").expect("valid integer");
 
         let budget = ConstantValidationBudget::new(Some(1), Some(3));
 
@@ -437,8 +445,7 @@ mod tests {
 
     #[test]
     fn reports_node_budget_exhaustion() {
-        let integer = from_canonical_decimal("1")
-            .expect("valid integer");
+        let integer = from_canonical_decimal("1").expect("valid integer");
 
         let budget = ConstantValidationBudget::new(Some(0), None);
 
@@ -450,8 +457,7 @@ mod tests {
 
     #[test]
     fn reports_text_budget_exhaustion() {
-        let integer = from_canonical_decimal("123")
-            .expect("valid integer");
+        let integer = from_canonical_decimal("123").expect("valid integer");
 
         let budget = ConstantValidationBudget::new(None, Some(2));
 
@@ -463,9 +469,7 @@ mod tests {
 
     #[test]
     fn extraction_validates_before_returning_integer() {
-        let value = ConstantValue::Integer(
-            from_canonical_decimal("456").expect("valid integer"),
-        );
+        let value = ConstantValue::Integer(from_canonical_decimal("456").expect("valid integer"));
 
         let extracted = validate_and_as_integer(&value)
             .expect("valid constant")
@@ -483,10 +487,8 @@ mod tests {
 
     #[test]
     fn repeated_validation_is_deterministic() {
-        let integer = from_canonical_decimal(
-            "1234567890123456789012345678901234567890",
-        )
-        .expect("valid arbitrary-width integer");
+        let integer = from_canonical_decimal("1234567890123456789012345678901234567890")
+            .expect("valid arbitrary-width integer");
 
         assert_eq!(validate_integer_value(&integer), Ok(()));
         assert_eq!(validate_integer_value(&integer), Ok(()));

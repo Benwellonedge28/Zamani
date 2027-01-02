@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -92,13 +91,12 @@ use std::error::Error;
 use std::fmt;
 
 use super::system_verilog::{
-    scan_system_verilog, SystemVerilogDiagnostic, SystemVerilogScanConfig,
-    SystemVerilogSeverity, SystemVerilogSourceRange, SystemVerilogUnitBoundary,
-    SystemVerilogUnitKind,
+    scan_system_verilog, SystemVerilogDiagnostic, SystemVerilogScanConfig, SystemVerilogSeverity,
+    SystemVerilogSourceRange, SystemVerilogUnitBoundary, SystemVerilogUnitKind,
 };
 use super::verilog::{
-    scan_verilog, VerilogDiagnostic, VerilogDialect, VerilogScanConfig,
-    VerilogSeverity, VerilogSourceRange,
+    scan_verilog, VerilogDiagnostic, VerilogDialect, VerilogScanConfig, VerilogSeverity,
+    VerilogSourceRange,
 };
 
 /// Source dialect selected by the caller.
@@ -110,7 +108,7 @@ pub enum ImportDialect {
     /// Verilog-family source scanned using the existing Verilog scanner.
     Verilog,
 
-    /// SystemVerilog source scanned using the existing SystemVerilog scanner.
+    /// `SystemVerilog` source scanned using the existing `SystemVerilog` scanner.
     SystemVerilog,
 }
 
@@ -146,10 +144,7 @@ impl ImportConfig {
 
     /// Create an import configuration with an explicit byte budget.
     #[must_use]
-    pub const fn with_source_budget(
-        dialect: ImportDialect,
-        max_source_bytes: usize,
-    ) -> Self {
+    pub const fn with_source_budget(dialect: ImportDialect, max_source_bytes: usize) -> Self {
         Self {
             dialect,
             max_source_bytes: Some(max_source_bytes),
@@ -162,7 +157,7 @@ impl Default for ImportConfig {
     /// Default to Verilog with no source-size budget.
     ///
     /// This default does not infer that arbitrary source is Verilog. Callers
-    /// importing SystemVerilog must select that dialect explicitly.
+    /// importing `SystemVerilog` must select that dialect explicitly.
     fn default() -> Self {
         Self::unbounded(ImportDialect::Verilog)
     }
@@ -182,22 +177,22 @@ pub enum ImportedUnitKind {
     /// A Verilog `macromodule`.
     MacroModule,
 
-    /// A SystemVerilog `interface`.
+    /// A `SystemVerilog` `interface`.
     Interface,
 
-    /// A SystemVerilog `program`.
+    /// A `SystemVerilog` `program`.
     Program,
 
-    /// A SystemVerilog `package`.
+    /// A `SystemVerilog` `package`.
     Package,
 
-    /// A SystemVerilog `checker`.
+    /// A `SystemVerilog` `checker`.
     Checker,
 
-    /// A Verilog or SystemVerilog `primitive`.
+    /// A Verilog or `SystemVerilog` `primitive`.
     Primitive,
 
-    /// A SystemVerilog `class`.
+    /// A `SystemVerilog` `class`.
     Class,
 
     /// A future or scanner-specific unit not represented above.
@@ -219,7 +214,11 @@ pub struct ImportSourceRange {
 
 impl ImportSourceRange {
     /// Construct a range, rejecting reversed endpoints.
-    pub fn new(start: usize, end: usize) -> Result<Self, ImportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: the requested range has a reversed endpoint.
+    pub const fn new(start: usize, end: usize) -> Result<Self, ImportError> {
         if end < start {
             return Err(ImportError::InvalidRange { start, end });
         }
@@ -229,19 +228,19 @@ impl ImportSourceRange {
 
     /// Return this range as a standard Rust half-open range.
     #[must_use]
-    pub fn as_range(&self) -> std::ops::Range<usize> {
+    pub const fn as_range(&self) -> std::ops::Range<usize> {
         self.start..self.end
     }
 
     /// Return the byte length of this range.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end - self.start
     }
 
     /// Return whether the range is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start == self.end
     }
 
@@ -483,16 +482,14 @@ pub enum ImportError {
     /// The Verilog scanner could not complete its scan.
     Verilog(super::verilog::VerilogError),
 
-    /// The SystemVerilog scanner could not complete its scan.
+    /// The `SystemVerilog` scanner could not complete its scan.
     SystemVerilog(super::system_verilog::SystemVerilogError),
 }
 
 impl fmt::Display for ImportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidSourceName => {
-                f.write_str("HDL import source name cannot be empty")
-            }
+            Self::InvalidSourceName => f.write_str("HDL import source name cannot be empty"),
             Self::InvalidRange { start, end } => {
                 write!(f, "invalid HDL import source range {start}..{end}")
             }
@@ -514,7 +511,7 @@ impl Error for ImportError {
     }
 }
 
-fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKind {
+const fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKind {
     match kind {
         SystemVerilogUnitKind::Module => ImportedUnitKind::Module,
         SystemVerilogUnitKind::MacroModule => ImportedUnitKind::MacroModule,
@@ -524,13 +521,10 @@ fn normalize_system_verilog_kind(kind: SystemVerilogUnitKind) -> ImportedUnitKin
         SystemVerilogUnitKind::Checker => ImportedUnitKind::Checker,
         SystemVerilogUnitKind::Primitive => ImportedUnitKind::Primitive,
         SystemVerilogUnitKind::Class => ImportedUnitKind::Class,
-        _ => ImportedUnitKind::Other,
     }
 }
 
-fn normalize_system_verilog_unit(
-    unit: &SystemVerilogUnitBoundary,
-) -> ImportedDesignUnit {
+fn normalize_system_verilog_unit(unit: &SystemVerilogUnitBoundary) -> ImportedDesignUnit {
     ImportedDesignUnit {
         kind: normalize_system_verilog_kind(unit.kind),
         name: unit.name.clone(),
@@ -541,9 +535,7 @@ fn normalize_system_verilog_unit(
     }
 }
 
-fn normalize_diagnostics(
-    mut diagnostics: Vec<ImportDiagnostic>,
-) -> Vec<ImportDiagnostic> {
+fn normalize_diagnostics(mut diagnostics: Vec<ImportDiagnostic>) -> Vec<ImportDiagnostic> {
     diagnostics.sort_by(|left, right| {
         let left_start = left.range.as_ref().map_or(usize::MAX, |range| range.start);
         let right_start = right.range.as_ref().map_or(usize::MAX, |range| range.start);
@@ -557,7 +549,7 @@ fn normalize_diagnostics(
     diagnostics
 }
 
-/// Scan externally supplied Verilog or SystemVerilog source.
+/// Scan externally supplied Verilog or `SystemVerilog` source.
 ///
 /// This function performs structural discovery only. It does not read files,
 /// access the network, expand preprocessor directives, parse complete
@@ -581,6 +573,10 @@ fn normalize_diagnostics(
 /// After inspecting the report, the caller must pass the original source to
 /// the appropriate grammar-driven parser and canonical AST adapter. A report
 /// without structural errors is not proof of valid Verilog/SystemVerilog.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the token stream with its open-unit state"
+)]
 pub fn scan_imported_source<'source>(
     source_name: impl Into<String>,
     source: &'source str,
@@ -591,92 +587,82 @@ pub fn scan_imported_source<'source>(
         return Err(ImportError::InvalidSourceName);
     }
 
-    let (units, diagnostics, has_preprocessor_directives, scan_complete) =
-        match config.dialect {
-            ImportDialect::Verilog => {
-                let scanner_config = VerilogScanConfig {
-                    dialect: VerilogDialect::Verilog,
-                    max_source_bytes: config.max_source_bytes,
-                    report_unmatched_endmodule: config.report_unmatched_end_keywords,
-                };
+    let (units, diagnostics, has_preprocessor_directives, scan_complete) = match config.dialect {
+        ImportDialect::Verilog => {
+            let scanner_config = VerilogScanConfig {
+                dialect: VerilogDialect::Verilog,
+                max_source_bytes: config.max_source_bytes,
+                report_unmatched_endmodule: config.report_unmatched_end_keywords,
+            };
 
-                let document = scan_verilog(source, &scanner_config)
-                    .map_err(ImportError::Verilog)?;
+            let document = scan_verilog(source, &scanner_config).map_err(ImportError::Verilog)?;
 
-                let units = document
-                    .modules
-                    .iter()
-                    .map(|unit| ImportedDesignUnit {
-                        kind: if unit.name.is_empty() {
-                            ImportedUnitKind::Other
-                        } else if unit
-                            .declaration_keyword
-                            .slice(source)
-                            .is_some_and(|keyword| keyword == "macromodule")
-                        {
-                            ImportedUnitKind::MacroModule
-                        } else {
-                            ImportedUnitKind::Module
-                        },
-                        name: Some(unit.name.clone()),
-                        opening_range: ImportSourceRange::from(
-                            &unit.declaration_keyword,
-                        ),
-                        name_range: Some(ImportSourceRange::from(&unit.name_range)),
-                        closing_range: unit
-                            .end_keyword
-                            .as_ref()
-                            .map(ImportSourceRange::from),
-                        full_range: unit
-                            .full_range
-                            .as_ref()
-                            .map(ImportSourceRange::from),
-                    })
-                    .collect();
+            let units = document
+                .modules
+                .iter()
+                .map(|unit| ImportedDesignUnit {
+                    kind: if unit.name.is_empty() {
+                        ImportedUnitKind::Other
+                    } else if unit
+                        .declaration_keyword
+                        .slice(source)
+                        .is_some_and(|keyword| keyword == "macromodule")
+                    {
+                        ImportedUnitKind::MacroModule
+                    } else {
+                        ImportedUnitKind::Module
+                    },
+                    name: Some(unit.name.clone()),
+                    opening_range: ImportSourceRange::from(&unit.declaration_keyword),
+                    name_range: Some(ImportSourceRange::from(&unit.name_range)),
+                    closing_range: unit.end_keyword.as_ref().map(ImportSourceRange::from),
+                    full_range: unit.full_range.as_ref().map(ImportSourceRange::from),
+                })
+                .collect();
 
-                let diagnostics = document
-                    .diagnostics
-                    .iter()
-                    .map(ImportDiagnostic::from)
-                    .collect();
+            let diagnostics = document
+                .diagnostics
+                .iter()
+                .map(ImportDiagnostic::from)
+                .collect();
 
-                (
-                    units,
-                    diagnostics,
-                    document.has_preprocessor_directives,
-                    document.scan_complete,
-                )
-            }
+            (
+                units,
+                diagnostics,
+                document.has_preprocessor_directives,
+                document.scan_complete,
+            )
+        }
 
-            ImportDialect::SystemVerilog => {
-                let scanner_config = SystemVerilogScanConfig {
-                    max_source_bytes: config.max_source_bytes,
-                    report_unmatched_end_keywords: config.report_unmatched_end_keywords,
-                };
+        ImportDialect::SystemVerilog => {
+            let scanner_config = SystemVerilogScanConfig {
+                max_source_bytes: config.max_source_bytes,
+                report_unmatched_end_keywords: config.report_unmatched_end_keywords,
+            };
 
-                let document = scan_system_verilog(source, &scanner_config)
-                    .map_err(ImportError::SystemVerilog)?;
+            let document =
+                scan_system_verilog(source, &scanner_config).map_err(ImportError::SystemVerilog)?;
 
-                let units = document
-                    .units
-                    .iter()
-                    .map(normalize_system_verilog_unit)
-                    .collect();
+            let units = document
+                .units
+                .iter()
+                .map(normalize_system_verilog_unit)
+                .collect();
 
-                let diagnostics = document
-                    .diagnostics
-                    .iter()
-                    .map(ImportDiagnostic::from)
-                    .collect();
+            let diagnostics = document
+                .diagnostics
+                .iter()
+                .map(ImportDiagnostic::from)
+                .collect();
 
-                (
-                    units,
-                    diagnostics,
-                    document.has_preprocessor_directives,
-                    document.scan_complete,
-                )
-            }
-        };
+            (
+                units,
+                diagnostics,
+                document.has_preprocessor_directives,
+                document.scan_complete,
+            )
+        }
+    };
 
     let mut diagnostics = normalize_diagnostics(diagnostics);
 
@@ -684,9 +670,9 @@ pub fn scan_imported_source<'source>(
     // status available as fields as well, avoiding the need for consumers to
     // parse diagnostic text.
     if has_preprocessor_directives
-        && !diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == ImportDiagnosticCode::PreprocessingRequired
-        })
+        && !diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == ImportDiagnosticCode::PreprocessingRequired)
     {
         diagnostics.push(ImportDiagnostic {
             code: ImportDiagnosticCode::PreprocessingRequired,
@@ -696,9 +682,10 @@ pub fn scan_imported_source<'source>(
         });
     }
 
-    if !diagnostics.iter().any(|diagnostic| {
-        diagnostic.code == ImportDiagnosticCode::ValidationIncomplete
-    }) {
+    if !diagnostics
+        .iter()
+        .any(|diagnostic| diagnostic.code == ImportDiagnosticCode::ValidationIncomplete)
+    {
         diagnostics.push(ImportDiagnostic {
             code: ImportDiagnosticCode::ValidationIncomplete,
             severity: ImportSeverity::Info,
@@ -752,9 +739,10 @@ mod tests {
             Some("module top(input wire a); endmodule")
         );
         assert!(report.scan_complete);
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == ImportDiagnosticCode::ValidationIncomplete
-        }));
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == ImportDiagnosticCode::ValidationIncomplete }));
     }
 
     #[test]
@@ -786,9 +774,10 @@ mod tests {
         .expect("scanner should report directive presence");
 
         assert!(report.requires_preprocessing());
-        assert!(report.diagnostics.iter().any(|diagnostic| {
-            diagnostic.severity == ImportSeverity::Warning
-        }));
+        assert!(report
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.severity == ImportSeverity::Warning }));
     }
 
     #[test]
@@ -803,20 +792,14 @@ mod tests {
         assert!(matches!(
             result,
             Err(ImportError::Verilog(
-                super::super::verilog::VerilogError::SourceBudgetExceeded {
-                    ..
-                }
+                super::super::verilog::VerilogError::SourceBudgetExceeded { .. }
             ))
         ));
     }
 
     #[test]
     fn rejects_empty_source_identity() {
-        let result = scan_imported_source(
-            "  ",
-            "module top; endmodule",
-            &ImportConfig::default(),
-        );
+        let result = scan_imported_source("  ", "module top; endmodule", &ImportConfig::default());
 
         assert_eq!(result, Err(ImportError::InvalidSourceName));
     }
@@ -824,12 +807,14 @@ mod tests {
     #[test]
     fn import_ranges_check_utf8_boundaries_when_slicing() {
         let source = "module café; endmodule";
-        let range = ImportSourceRange::new(7, 12)
-            .expect("range endpoints are ordered");
+        // `é` takes bytes 10 and 11, so byte 11 falls inside it.
+        let split = ImportSourceRange::new(7, 11).expect("range endpoints are ordered");
+        let whole = ImportSourceRange::new(7, 12).expect("range endpoints are ordered");
 
         // The method safely returns None when offsets do not match UTF-8
         // boundaries; it never slices the string unchecked.
-        assert!(range.slice(source).is_none());
+        assert!(split.slice(source).is_none());
+        assert_eq!(whole.slice(source), Some("café"));
     }
 
     #[test]
@@ -843,9 +828,7 @@ mod tests {
         assert!(matches!(
             result,
             Err(ImportError::Verilog(
-                super::super::verilog::VerilogError::UnterminatedBlockComment {
-                    ..
-                }
+                super::super::verilog::VerilogError::UnterminatedBlockComment { .. }
             ))
         ));
     }

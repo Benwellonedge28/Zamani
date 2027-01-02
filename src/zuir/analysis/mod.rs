@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -97,12 +96,14 @@
 //!
 //! Examples:
 //!
-//!     crate::zuir::analysis::cfg::ControlFlowGraph
-//!     crate::zuir::analysis::dominance::DominanceInfo
-//!     crate::zuir::analysis::effects::EffectAnalysis
-//!     crate::zuir::analysis::liveness::LivenessAnalysis
-//!     crate::zuir::analysis::provenance::ProvenanceAnalysis
-//!     crate::zuir::analysis::resources::ResourceAnalysis
+//! ```text
+//! crate::zuir::analysis::cfg::ControlFlowGraph
+//! crate::zuir::analysis::dominance::DominanceInfo
+//! crate::zuir::analysis::effects::EffectAnalysis
+//! crate::zuir::analysis::liveness::LivenessAnalysis
+//! crate::zuir::analysis::provenance::ProvenanceAnalysis
+//! crate::zuir::analysis::resources::ResourceAnalysis
+//! ```
 //!
 //! The exact public types and function signatures remain owned by the
 //! corresponding child modules.

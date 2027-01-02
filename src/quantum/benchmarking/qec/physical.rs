@@ -110,15 +110,19 @@
 //!
 //! For a binary physical-error observation:
 //!
-//!     error_rate = errors / opportunities
+//! ```text
+//! error_rate = errors / opportunities
+//! ```
 //!
 //! The default confidence interval is the Wilson score interval.
 //!
 //! A confidence interval is never produced when there are zero opportunities.
 //! A zero-error experiment therefore has:
 //!
-//!     point estimate = 0
-//!     interval = mathematically valid interval based on sample count
+//! ```text
+//! point estimate = 0
+//! interval = mathematically valid interval based on sample count
+//! ```
 //!
 //! rather than being treated as "no errors means no uncertainty".
 //!
@@ -261,14 +265,10 @@ pub enum PhysicalQecError {
     },
 
     /// A confidence level was outside the supported range.
-    InvalidConfidenceLevel {
-        value_bits: u64,
-    },
+    InvalidConfidenceLevel { value_bits: u64 },
 
     /// An observation contains an impossible count relationship.
-    InvalidObservation {
-        reason: &'static str,
-    },
+    InvalidObservation { reason: &'static str },
 
     /// An operation was attempted after finalization.
     Finalized,
@@ -277,21 +277,14 @@ pub enum PhysicalQecError {
     TooManyCustomErrorKinds,
 
     /// Two results cannot be merged safely.
-    IncompatibleResults {
-        reason: &'static str,
-    },
+    IncompatibleResults { reason: &'static str },
 
     /// A numerical operation would produce a non-finite result.
-    NonFiniteResult {
-        field: &'static str,
-    },
+    NonFiniteResult { field: &'static str },
 }
 
 impl fmt::Display for PhysicalQecError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidValue { field, reason } => {
                 write!(f, "invalid physical-QEC value `{field}`: {reason}")
@@ -318,9 +311,7 @@ impl fmt::Display for PhysicalQecError {
                 write!(f, "invalid physical-QEC observation: {reason}")
             }
 
-            Self::Finalized => {
-                f.write_str("physical-QEC benchmark has already been finalized")
-            }
+            Self::Finalized => f.write_str("physical-QEC benchmark has already been finalized"),
 
             Self::TooManyCustomErrorKinds => {
                 f.write_str("too many custom physical-error categories")
@@ -346,17 +337,7 @@ impl std::error::Error for PhysicalQecError {}
 /// Physical error category.
 ///
 /// The category is part of the scientific identity of an observation.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default)]
 pub enum PhysicalErrorKind {
     /// State-preparation error.
     Preparation,
@@ -392,6 +373,7 @@ pub enum PhysicalErrorKind {
     SyndromeExtraction,
 
     /// Error not otherwise classified.
+    #[default]
     Other,
 
     /// User-defined category.
@@ -400,7 +382,8 @@ pub enum PhysicalErrorKind {
 
 impl PhysicalErrorKind {
     /// Stable machine-readable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Preparation => "preparation",
             Self::SingleQubitGate => "single_qubit_gate",
@@ -419,29 +402,32 @@ impl PhysicalErrorKind {
     }
 
     /// Returns true when the category represents leakage.
+    #[must_use]
     pub const fn is_leakage(&self) -> bool {
         matches!(self, Self::Leakage)
     }
 
     /// Returns true when the category represents erasure.
+    #[must_use]
     pub const fn is_erasure(&self) -> bool {
         matches!(self, Self::Erasure)
     }
 
     /// Returns true when the category is a gate error.
+    #[must_use]
     pub const fn is_gate_error(&self) -> bool {
         matches!(
             self,
-            Self::SingleQubitGate
-                | Self::TwoQubitGate
-                | Self::MultiQubitGate
+            Self::SingleQubitGate | Self::TwoQubitGate | Self::MultiQubitGate
         )
     }
 
     /// Creates a validated custom category.
-    pub fn custom(
-        value: impl Into<String>,
-    ) -> PhysicalQecResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: A required numeric value was invalid.
+    pub fn custom(value: impl Into<String>) -> PhysicalQecResult<Self> {
         let value = value.into();
         let value = value.trim().to_owned();
 
@@ -463,17 +449,8 @@ impl PhysicalErrorKind {
     }
 }
 
-impl Default for PhysicalErrorKind {
-    fn default() -> Self {
-        Self::Other
-    }
-}
-
 impl fmt::Display for PhysicalErrorKind {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
 }
@@ -484,19 +461,11 @@ impl fmt::Display for PhysicalErrorKind {
 
 /// Pauli/error axis classification.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default,
 )]
 pub enum PhysicalErrorAxis {
     /// No Pauli axis was assigned.
+    #[default]
     None,
 
     /// X-like error.
@@ -515,31 +484,17 @@ pub enum PhysicalErrorAxis {
     Unknown,
 }
 
-impl Default for PhysicalErrorAxis {
-    fn default() -> Self {
-        Self::None
-    }
-}
-
 // ============================================================================
 // Observation basis
 // ============================================================================
 
 /// Measurement/characterization basis of an observation.
 #[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
+    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize, Default,
 )]
 pub enum PhysicalObservationBasis {
     /// Direct physical-error observation.
+    #[default]
     Direct,
 
     /// Pauli error classification.
@@ -570,12 +525,6 @@ pub enum PhysicalObservationBasis {
     Custom,
 }
 
-impl Default for PhysicalObservationBasis {
-    fn default() -> Self {
-        Self::Direct
-    }
-}
-
 // ============================================================================
 // Observation
 // ============================================================================
@@ -594,7 +543,7 @@ impl Default for PhysicalObservationBasis {
 ///
 /// No bitstrings, syndrome payloads, circuits, credentials, or raw device
 /// data are stored here.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PhysicalErrorObservation {
     /// Error category.
     pub kind: PhysicalErrorKind,
@@ -639,6 +588,10 @@ pub struct PhysicalErrorObservation {
 
 impl PhysicalErrorObservation {
     /// Creates a simple physical-error observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when `validate` fails.
     pub fn new(
         kind: PhysicalErrorKind,
         opportunities: u64,
@@ -663,6 +616,10 @@ impl PhysicalErrorObservation {
     }
 
     /// Validates the observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an observation contains an impossible count relationship; A configured collection exceeded the benchmark safety bound.
     pub fn validate(&self) -> PhysicalQecResult<()> {
         if self.errors > self.opportunities {
             return Err(PhysicalQecError::InvalidObservation {
@@ -706,7 +663,7 @@ impl PhysicalErrorObservation {
             if qubit as usize >= MAX_TRACKED_QUBITS {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "qubit",
-                    requested: qubit as u64,
+                    requested: u64::from(qubit),
                     maximum: (MAX_TRACKED_QUBITS - 1) as u64,
                 });
             }
@@ -716,7 +673,7 @@ impl PhysicalErrorObservation {
             if round as usize >= MAX_TRACKED_ROUNDS {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "round",
-                    requested: round as u64,
+                    requested: u64::from(round),
                     maximum: (MAX_TRACKED_ROUNDS - 1) as u64,
                 });
             }
@@ -746,25 +703,11 @@ impl PhysicalErrorObservation {
 ///
 /// Wilson is implemented directly in this foundation file so this benchmark
 /// does not depend on the later global statistics module.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Default)]
 pub enum ConfidenceIntervalMethod {
     /// Wilson score interval.
+    #[default]
     Wilson,
-}
-
-impl Default for ConfidenceIntervalMethod {
-    fn default() -> Self {
-        Self::Wilson
-    }
 }
 
 /// Statistical confidence interval for a binomial proportion.
@@ -794,11 +737,15 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Constructs a Wilson confidence interval.
-    pub fn wilson(
-        successes: u64,
-        trials: u64,
-        confidence_level: f64,
-    ) -> PhysicalQecResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an observation contains an impossible count relationship; A numerical operation would produce a non-finite result; or when `validate_confidence_level` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn wilson(successes: u64, trials: u64, confidence_level: f64) -> PhysicalQecResult<Self> {
         validate_confidence_level(confidence_level)?;
 
         if successes > trials {
@@ -822,8 +769,7 @@ impl ConfidenceInterval {
         let denominator = 1.0 + z2 / n;
         let centre = (p + z2 / (2.0 * n)) / denominator;
 
-        let margin_inner = (p * (1.0 - p) / n)
-            + (z2 / (4.0 * n * n));
+        let margin_inner = (p * (1.0 - p) / n) + (z2 / (4.0 * n * n));
 
         let margin = z * margin_inner.sqrt() / denominator;
 
@@ -860,6 +806,10 @@ impl ConfidenceInterval {
 
 /// Configuration for a physical QEC benchmark.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PhysicalQecConfig {
     /// Benchmark schema version.
     pub schema_version: u32,
@@ -928,6 +878,10 @@ impl Default for PhysicalQecConfig {
 
 impl PhysicalQecConfig {
     /// Validates the benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: A required numeric value was invalid; A configured collection exceeded the benchmark safety bound; or when `validate_confidence_level` fails.
     pub fn validate(&self) -> PhysicalQecResult<()> {
         if self.schema_version != PHYSICAL_QEC_BENCHMARK_VERSION {
             return Err(PhysicalQecError::InvalidValue {
@@ -991,7 +945,7 @@ impl PhysicalQecConfig {
 // ============================================================================
 
 /// Bounded aggregate counter for one error category.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct PhysicalErrorCounter {
     /// Opportunities.
     pub opportunities: u64,
@@ -1009,24 +963,13 @@ pub struct PhysicalErrorCounter {
     pub erasure_events: u64,
 }
 
-impl Default for PhysicalErrorCounter {
-    fn default() -> Self {
-        Self {
-            opportunities: 0,
-            errors: 0,
-            correlated_errors: 0,
-            leakage_events: 0,
-            erasure_events: 0,
-        }
-    }
-}
-
 impl PhysicalErrorCounter {
     /// Adds one validated observation.
-    pub fn add(
-        &mut self,
-        observation: &PhysicalErrorObservation,
-    ) -> PhysicalQecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: A required numeric value was invalid; an observation contains an impossible count relationship.
+    pub fn add(&mut self, observation: &PhysicalErrorObservation) -> PhysicalQecResult<()> {
         let opportunities = self
             .opportunities
             .checked_add(observation.opportunities)
@@ -1035,13 +978,13 @@ impl PhysicalErrorCounter {
                 reason: "counter overflow",
             })?;
 
-        let errors = self
-            .errors
-            .checked_add(observation.errors)
-            .ok_or(PhysicalQecError::InvalidValue {
-                field: "errors",
-                reason: "counter overflow",
-            })?;
+        let errors =
+            self.errors
+                .checked_add(observation.errors)
+                .ok_or(PhysicalQecError::InvalidValue {
+                    field: "errors",
+                    reason: "counter overflow",
+                })?;
 
         let correlated_errors = self
             .correlated_errors
@@ -1083,25 +1026,25 @@ impl PhysicalErrorCounter {
     }
 
     /// Merges another aggregate.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> PhysicalQecResult<()> {
-        let opportunities = self
-            .opportunities
-            .checked_add(other.opportunities)
-            .ok_or(PhysicalQecError::InvalidValue {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: A required numeric value was invalid; an observation contains an impossible count relationship.
+    pub fn merge(&mut self, other: &Self) -> PhysicalQecResult<()> {
+        let opportunities = self.opportunities.checked_add(other.opportunities).ok_or(
+            PhysicalQecError::InvalidValue {
                 field: "opportunities",
                 reason: "counter overflow",
-            })?;
+            },
+        )?;
 
-        let errors = self
-            .errors
-            .checked_add(other.errors)
-            .ok_or(PhysicalQecError::InvalidValue {
-                field: "errors",
-                reason: "counter overflow",
-            })?;
+        let errors =
+            self.errors
+                .checked_add(other.errors)
+                .ok_or(PhysicalQecError::InvalidValue {
+                    field: "errors",
+                    reason: "counter overflow",
+                })?;
 
         if errors > opportunities {
             return Err(PhysicalQecError::InvalidObservation {
@@ -1146,6 +1089,10 @@ impl PhysicalErrorCounter {
     }
 
     /// Calculates a confidence interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when `wilson` fails.
     pub fn confidence_interval(
         &self,
         confidence_level: f64,
@@ -1167,7 +1114,7 @@ impl PhysicalErrorCounter {
 // ============================================================================
 
 /// Per-qubit physical-error aggregate.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct QubitPhysicalErrorResult {
     /// Physical qubit identifier.
     pub qubit: u32,
@@ -1189,7 +1136,7 @@ impl QubitPhysicalErrorResult {
 // ============================================================================
 
 /// Per-round physical-error aggregate.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RoundPhysicalErrorResult {
     /// Round identifier.
     pub round: u32,
@@ -1211,7 +1158,7 @@ impl RoundPhysicalErrorResult {
 // ============================================================================
 
 /// Per-operation physical-error aggregate.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct OperationPhysicalErrorResult {
     /// Stable operation identifier.
     pub operation: String,
@@ -1312,7 +1259,7 @@ pub struct PhysicalQecResultData {
 impl PhysicalQecResultData {
     /// Returns whether the benchmark produced a usable primary estimate.
     #[must_use]
-    pub fn is_valid_estimate(&self) -> bool {
+    pub const fn is_valid_estimate(&self) -> bool {
         self.physical_error_rate.is_some()
             && self.statistically_sufficient
             && !self.had_invalid_observation
@@ -1355,11 +1302,8 @@ impl PhysicalQecResultData {
     #[must_use]
     pub fn worst_qubit(&self) -> Option<&QubitPhysicalErrorResult> {
         self.by_qubit.values().max_by(|a, b| {
-            compare_optional_rate(
-                a.error_rate(),
-                b.error_rate(),
-            )
-            .then_with(|| b.qubit.cmp(&a.qubit))
+            compare_optional_rate(a.error_rate(), b.error_rate())
+                .then_with(|| b.qubit.cmp(&a.qubit))
         })
     }
 }
@@ -1402,14 +1346,20 @@ pub struct PhysicalQecBenchmark {
 
 impl PhysicalQecBenchmark {
     /// Creates a benchmark using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the arguments are invalid.
     pub fn new() -> PhysicalQecResult<Self> {
         Self::with_config(PhysicalQecConfig::default())
     }
 
     /// Creates a benchmark with explicit configuration.
-    pub fn with_config(
-        config: PhysicalQecConfig,
-    ) -> PhysicalQecResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when `validate` fails.
+    pub fn with_config(config: PhysicalQecConfig) -> PhysicalQecResult<Self> {
         config.validate()?;
 
         Ok(Self {
@@ -1450,10 +1400,15 @@ impl PhysicalQecBenchmark {
     ///
     /// Validation occurs before mutation. Therefore an invalid observation
     /// cannot partially modify benchmark state.
-    pub fn observe(
-        &mut self,
-        observation: PhysicalErrorObservation,
-    ) -> PhysicalQecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an operation was attempted after finalization; A configured collection exceeded the benchmark safety bound; or when `validate`, `validate_custom_kind` or `add` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn observe(&mut self, observation: PhysicalErrorObservation) -> PhysicalQecResult<()> {
         if self.finalized {
             return Err(PhysicalQecError::Finalized);
         }
@@ -1492,11 +1447,7 @@ impl PhysicalQecBenchmark {
         axis_counter.add(&observation)?;
 
         let qubit_counter = if let Some(qubit) = observation.qubit {
-            let mut counter = self
-                .by_qubit
-                .get(&qubit)
-                .copied()
-                .unwrap_or_default();
+            let mut counter = self.by_qubit.get(&qubit).copied().unwrap_or_default();
 
             counter.add(&observation)?;
             Some((qubit, counter))
@@ -1505,11 +1456,7 @@ impl PhysicalQecBenchmark {
         };
 
         let round_counter = if let Some(round) = observation.round {
-            let mut counter = self
-                .by_round
-                .get(&round)
-                .copied()
-                .unwrap_or_default();
+            let mut counter = self.by_round.get(&round).copied().unwrap_or_default();
 
             counter.add(&observation)?;
             Some((round, counter))
@@ -1537,18 +1484,14 @@ impl PhysicalQecBenchmark {
         // Commit only after all validation/calculation succeeded.
         self.total = total;
 
-        self.by_kind
-            .insert(observation.kind.clone(), kind_counter);
+        self.by_kind.insert(observation.kind.clone(), kind_counter);
 
         if self.config.track_axes {
-            self.by_axis
-                .insert(observation.axis, axis_counter);
+            self.by_axis.insert(observation.axis, axis_counter);
         }
 
         if let Some((qubit, counter)) = qubit_counter {
-            if self.by_qubit.len() >= MAX_TRACKED_QUBITS
-                && !self.by_qubit.contains_key(&qubit)
-            {
+            if self.by_qubit.len() >= MAX_TRACKED_QUBITS && !self.by_qubit.contains_key(&qubit) {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "tracked_qubits",
                     requested: self.by_qubit.len() as u64 + 1,
@@ -1560,9 +1503,7 @@ impl PhysicalQecBenchmark {
         }
 
         if let Some((round, counter)) = round_counter {
-            if self.by_round.len() >= MAX_TRACKED_ROUNDS
-                && !self.by_round.contains_key(&round)
-            {
+            if self.by_round.len() >= MAX_TRACKED_ROUNDS && !self.by_round.contains_key(&round) {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "tracked_rounds",
                     requested: self.by_round.len() as u64 + 1,
@@ -1588,6 +1529,10 @@ impl PhysicalQecBenchmark {
     /// This is useful for streaming benchmark ingestion where one malformed
     /// backend record should be reported without silently corrupting the
     /// aggregate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an observation contains an impossible count relationship.
     pub fn observe_loss_tolerant(
         &mut self,
         observation: PhysicalErrorObservation,
@@ -1595,11 +1540,8 @@ impl PhysicalQecBenchmark {
         match self.observe(observation) {
             Ok(()) => Ok(true),
 
-            Err(
-                error @ PhysicalQecError::InvalidObservation { .. },
-            ) => {
-                self.rejected_observations =
-                    self.rejected_observations.saturating_add(1);
+            Err(error @ PhysicalQecError::InvalidObservation { .. }) => {
+                self.rejected_observations = self.rejected_observations.saturating_add(1);
 
                 self.had_invalid_observation = true;
 
@@ -1618,10 +1560,11 @@ impl PhysicalQecBenchmark {
     ///
     /// The merge operation is deterministic because all aggregates use
     /// ordered maps and integer addition.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> PhysicalQecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an operation was attempted after finalization; two results cannot be merged safely; A required numeric value was invalid; A configured collection exceeded the benchmark safety bound; or when `merge` fails.
+    pub fn merge(&mut self, other: &Self) -> PhysicalQecResult<()> {
         if self.finalized || other.finalized {
             return Err(PhysicalQecError::Finalized);
         }
@@ -1632,13 +1575,12 @@ impl PhysicalQecBenchmark {
             });
         }
 
-        let observations = self
-            .observations
-            .checked_add(other.observations)
-            .ok_or(PhysicalQecError::InvalidValue {
+        let observations = self.observations.checked_add(other.observations).ok_or(
+            PhysicalQecError::InvalidValue {
                 field: "observations",
                 reason: "observation count overflow",
-            })?;
+            },
+        )?;
 
         if observations > self.config.max_observations {
             return Err(PhysicalQecError::LimitExceeded {
@@ -1668,9 +1610,7 @@ impl PhysicalQecBenchmark {
         let mut by_qubit = self.by_qubit.clone();
 
         for (qubit, counter) in &other.by_qubit {
-            if !by_qubit.contains_key(qubit)
-                && by_qubit.len() >= MAX_TRACKED_QUBITS
-            {
+            if !by_qubit.contains_key(qubit) && by_qubit.len() >= MAX_TRACKED_QUBITS {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "tracked_qubits",
                     requested: by_qubit.len() as u64 + 1,
@@ -1685,9 +1625,7 @@ impl PhysicalQecBenchmark {
         let mut by_round = self.by_round.clone();
 
         for (round, counter) in &other.by_round {
-            if !by_round.contains_key(round)
-                && by_round.len() >= MAX_TRACKED_ROUNDS
-            {
+            if !by_round.contains_key(round) && by_round.len() >= MAX_TRACKED_ROUNDS {
                 return Err(PhysicalQecError::LimitExceeded {
                     field: "tracked_rounds",
                     requested: by_round.len() as u64 + 1,
@@ -1702,8 +1640,7 @@ impl PhysicalQecBenchmark {
         let mut by_operation = self.by_operation.clone();
 
         for (operation, counter) in &other.by_operation {
-            let entry =
-                by_operation.entry(operation.clone()).or_default();
+            let entry = by_operation.entry(operation.clone()).or_default();
 
             entry.merge(counter)?;
         }
@@ -1722,8 +1659,7 @@ impl PhysicalQecBenchmark {
             .saturating_add(other.rejected_observations);
 
         self.had_invalid_observation =
-            self.had_invalid_observation
-                || other.had_invalid_observation;
+            self.had_invalid_observation || other.had_invalid_observation;
 
         self.custom_error_kinds = self
             .by_kind
@@ -1738,9 +1674,11 @@ impl PhysicalQecBenchmark {
     ///
     /// Calling `finalize` freezes the accumulator. Further observations are
     /// rejected.
-    pub fn finalize(
-        &mut self,
-    ) -> PhysicalQecResult<PhysicalQecResultData> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] in these cases: an operation was attempted after finalization.
+    pub fn finalize(&mut self) -> PhysicalQecResult<PhysicalQecResultData> {
         if self.finalized {
             return Err(PhysicalQecError::Finalized);
         }
@@ -1753,15 +1691,19 @@ impl PhysicalQecBenchmark {
     /// Builds a result without changing finalization state.
     ///
     /// Useful for live dashboards and progress reporting.
-    pub fn snapshot(
-        &self,
-    ) -> PhysicalQecResult<PhysicalQecResultData> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the input violates this function's preconditions.
+    pub fn snapshot(&self) -> PhysicalQecResult<PhysicalQecResultData> {
         self.build_result()
     }
 
-    fn build_result(
-        &self,
-    ) -> PhysicalQecResult<PhysicalQecResultData> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn build_result(&self) -> PhysicalQecResult<PhysicalQecResultData> {
         let physical_error_rate = self.total.rate();
 
         let confidence_interval = self
@@ -1780,50 +1722,30 @@ impl PhysicalQecBenchmark {
             .copied()
             .unwrap_or_default();
 
-        let correlated_error_rate =
-            ratio(
-                self.total.correlated_errors,
-                self.total.opportunities,
-            );
+        let correlated_error_rate = ratio(self.total.correlated_errors, self.total.opportunities);
 
-        let leakage_rate =
-            ratio(
-                leakage_counter.errors,
-                leakage_counter.opportunities,
-            );
+        let leakage_rate = ratio(leakage_counter.errors, leakage_counter.opportunities);
 
-        let erasure_rate =
-            ratio(
-                erasure_counter.errors,
-                erasure_counter.opportunities,
-            );
+        let erasure_rate = ratio(erasure_counter.errors, erasure_counter.opportunities);
 
         let leakage_confidence_interval =
-            leakage_counter.confidence_interval(
-                self.config.confidence_level,
-            )?;
+            leakage_counter.confidence_interval(self.config.confidence_level)?;
 
         let erasure_confidence_interval =
-            erasure_counter.confidence_interval(
-                self.config.confidence_level,
-            )?;
+            erasure_counter.confidence_interval(self.config.confidence_level)?;
 
         let statistically_sufficient =
-            self.total.opportunities
-                >= self.config.minimum_opportunities;
+            self.total.opportunities >= self.config.minimum_opportunities;
 
         let mut warnings = Vec::new();
 
         if self.total.opportunities == 0 {
-            warnings.push(
-                "no physical-error opportunities were observed".to_owned(),
-            );
+            warnings.push("no physical-error opportunities were observed".to_owned());
         } else if !statistically_sufficient {
             warnings.push(format!(
                 "only {} physical-error opportunities were observed; \
                  configured minimum is {}",
-                self.total.opportunities,
-                self.config.minimum_opportunities,
+                self.total.opportunities, self.config.minimum_opportunities,
             ));
         }
 
@@ -1926,25 +1848,19 @@ impl PhysicalQecBenchmark {
 
             confidence_level: self.config.confidence_level,
 
-            minimum_opportunities:
-                self.config.minimum_opportunities,
+            minimum_opportunities: self.config.minimum_opportunities,
 
             statistically_sufficient,
 
-            had_invalid_observation:
-                self.had_invalid_observation,
+            had_invalid_observation: self.had_invalid_observation,
 
-            rejected_observations:
-                self.rejected_observations,
+            rejected_observations: self.rejected_observations,
 
             warnings,
         })
     }
 
-    fn validate_custom_kind(
-        &mut self,
-        kind: &PhysicalErrorKind,
-    ) -> PhysicalQecResult<()> {
+    fn validate_custom_kind(&mut self, kind: &PhysicalErrorKind) -> PhysicalQecResult<()> {
         if !matches!(kind, PhysicalErrorKind::Custom(_)) {
             return Ok(());
         }
@@ -1953,12 +1869,8 @@ impl PhysicalQecBenchmark {
             return Ok(());
         }
 
-        if self.custom_error_kinds
-            >= self.config.max_custom_error_kinds
-        {
-            return Err(
-                PhysicalQecError::TooManyCustomErrorKinds,
-            );
+        if self.custom_error_kinds >= self.config.max_custom_error_kinds {
+            return Err(PhysicalQecError::TooManyCustomErrorKinds);
         }
 
         self.custom_error_kinds += 1;
@@ -1973,20 +1885,24 @@ impl PhysicalQecBenchmark {
 
 impl PhysicalQecBenchmark {
     /// Records a standard physical error observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_error(
         &mut self,
         kind: PhysicalErrorKind,
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        self.observe(PhysicalErrorObservation::new(
-            kind,
-            opportunities,
-            errors,
-        )?)
+        self.observe(PhysicalErrorObservation::new(kind, opportunities, errors)?)
     }
 
     /// Records a per-qubit physical error observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_qubit_error(
         &mut self,
         qubit: u32,
@@ -1994,12 +1910,7 @@ impl PhysicalQecBenchmark {
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        let mut observation =
-            PhysicalErrorObservation::new(
-                kind,
-                opportunities,
-                errors,
-            )?;
+        let mut observation = PhysicalErrorObservation::new(kind, opportunities, errors)?;
 
         observation.qubit = Some(qubit);
 
@@ -2007,6 +1918,10 @@ impl PhysicalQecBenchmark {
     }
 
     /// Records a per-round physical error observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_round_error(
         &mut self,
         round: u32,
@@ -2014,12 +1929,7 @@ impl PhysicalQecBenchmark {
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        let mut observation =
-            PhysicalErrorObservation::new(
-                kind,
-                opportunities,
-                errors,
-            )?;
+        let mut observation = PhysicalErrorObservation::new(kind, opportunities, errors)?;
 
         observation.round = Some(round);
 
@@ -2027,17 +1937,20 @@ impl PhysicalQecBenchmark {
     }
 
     /// Records a leakage observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_leakage(
         &mut self,
         opportunities: u64,
         leakage_events: u64,
     ) -> PhysicalQecResult<()> {
-        let mut observation =
-            PhysicalErrorObservation::new(
-                PhysicalErrorKind::Leakage,
-                opportunities,
-                leakage_events,
-            )?;
+        let mut observation = PhysicalErrorObservation::new(
+            PhysicalErrorKind::Leakage,
+            opportunities,
+            leakage_events,
+        )?;
 
         observation.leakage_events = leakage_events;
 
@@ -2045,17 +1958,20 @@ impl PhysicalQecBenchmark {
     }
 
     /// Records an erasure observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_erasure(
         &mut self,
         opportunities: u64,
         erasure_events: u64,
     ) -> PhysicalQecResult<()> {
-        let mut observation =
-            PhysicalErrorObservation::new(
-                PhysicalErrorKind::Erasure,
-                opportunities,
-                erasure_events,
-            )?;
+        let mut observation = PhysicalErrorObservation::new(
+            PhysicalErrorKind::Erasure,
+            opportunities,
+            erasure_events,
+        )?;
 
         observation.erasure_events = erasure_events;
 
@@ -2063,42 +1979,42 @@ impl PhysicalQecBenchmark {
     }
 
     /// Records a measurement/readout observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_measurement_error(
         &mut self,
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        self.record_error(
-            PhysicalErrorKind::Measurement,
-            opportunities,
-            errors,
-        )
+        self.record_error(PhysicalErrorKind::Measurement, opportunities, errors)
     }
 
     /// Records a single-qubit gate observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_single_qubit_gate_error(
         &mut self,
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        self.record_error(
-            PhysicalErrorKind::SingleQubitGate,
-            opportunities,
-            errors,
-        )
+        self.record_error(PhysicalErrorKind::SingleQubitGate, opportunities, errors)
     }
 
     /// Records a two-qubit gate observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PhysicalQecError`] when the record is rejected.
     pub fn record_two_qubit_gate_error(
         &mut self,
         opportunities: u64,
         errors: u64,
     ) -> PhysicalQecResult<()> {
-        self.record_error(
-            PhysicalErrorKind::TwoQubitGate,
-            opportunities,
-            errors,
-        )
+        self.record_error(PhysicalErrorKind::TwoQubitGate, opportunities, errors)
     }
 }
 
@@ -2122,31 +2038,31 @@ impl PhysicalQecBenchmark {
 ///
 /// The adapter is kept behind this function so the rest of this module
 /// remains independent from the execution subsystem.
+///
+/// # Errors
+///
+/// Returns a [`PhysicalQecError`] when the input violates this function's preconditions.
 pub fn observation_from_qec_metrics(
     opportunities: u64,
     errors: u64,
 ) -> PhysicalQecResult<PhysicalErrorObservation> {
-    PhysicalErrorObservation::new(
-        PhysicalErrorKind::Other,
-        opportunities,
-        errors,
-    )
+    PhysicalErrorObservation::new(PhysicalErrorKind::Other, opportunities, errors)
 }
 
 // ============================================================================
 // Statistical helpers
 // ============================================================================
 
-fn ratio(
-    numerator: u64,
-    denominator: u64,
-) -> Option<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn ratio(numerator: u64, denominator: u64) -> Option<f64> {
     if denominator == 0 {
         return None;
     }
 
-    let value =
-        numerator as f64 / denominator as f64;
+    let value = numerator as f64 / denominator as f64;
 
     if value.is_finite() {
         Some(value.clamp(0.0, 1.0))
@@ -2155,18 +2071,13 @@ fn ratio(
     }
 }
 
-fn validate_confidence_level(
-    confidence_level: f64,
-) -> PhysicalQecResult<()> {
+fn validate_confidence_level(confidence_level: f64) -> PhysicalQecResult<()> {
     if !confidence_level.is_finite()
-        || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL)
-            .contains(&confidence_level)
+        || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&confidence_level)
     {
-        return Err(
-            PhysicalQecError::InvalidConfidenceLevel {
-                value_bits: confidence_level.to_bits(),
-            },
-        );
+        return Err(PhysicalQecError::InvalidConfidenceLevel {
+            value_bits: confidence_level.to_bits(),
+        });
     }
 
     Ok(())
@@ -2182,94 +2093,17 @@ fn validate_confidence_level(
 /// protocol-level statistical modules may later provide higher-order
 /// distribution machinery without changing this file's public result model.
 fn inverse_normal_cdf(p: f64) -> f64 {
-    const A: [f64; 6] = [
-        -3.969683028665376e1,
-        2.209460984245205e2,
-        -2.759285104469687e2,
-        1.383577518672690e2,
-        -3.066479806614716e1,
-        2.506628277459239,
-    ];
-
-    const B: [f64; 5] = [
-        -5.447609879822406e1,
-        1.615858368580409e2,
-        -1.556989798598866e2,
-        6.680131188771972e1,
-        -1.328068155288572e1,
-    ];
-
-    const C: [f64; 6] = [
-        -7.784894002430293e-3,
-        -3.223964580411365e-1,
-        -2.400758277161838,
-        -2.549732539343734,
-        4.374664141464968,
-        2.938163982698783,
-    ];
-
-    const D: [f64; 4] = [
-        7.784695709041462e-3,
-        3.224671290700398e-1,
-        2.445134137142996,
-        3.754408661907416,
-    ];
-
-    const P_LOW: f64 = 0.02425;
-    const P_HIGH: f64 = 1.0 - P_LOW;
-
-    if p < P_LOW {
-        let q = (-2.0 * p.ln()).sqrt();
-
-        return (((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
-            + C[4])
-            * q)
-            + C[5])
-            / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-                + 1.0);
-    }
-
-    if p <= P_HIGH {
-        let q = p - 0.5;
-        let r = q * q;
-
-        return (((((A[0] * r + A[1]) * r + A[2]) * r + A[3]) * r
-            + A[4])
-            * r)
-            + A[5])
-            * q
-            / (((((B[0] * r + B[1]) * r + B[2]) * r + B[3]) * r
-                + B[4])
-                * r)
-                + 1.0);
-    }
-
-    let q = (-2.0 * (1.0 - p).ln()).sqrt();
-
-    -(((((C[0] * q + C[1]) * q + C[2]) * q + C[3]) * q
-        + C[4])
-        * q)
-        + C[5])
-        / ((((D[0] * q + D[1]) * q + D[2]) * q + D[3]) * q
-            + 1.0)
+    crate::quantum::numeric::standard_normal_quantile(p)
 }
 
-fn normal_quantile_for_two_sided_confidence(
-    confidence_level: f64,
-) -> f64 {
+fn normal_quantile_for_two_sided_confidence(confidence_level: f64) -> f64 {
     let tail = (1.0 - confidence_level) / 2.0;
     inverse_normal_cdf(1.0 - tail)
 }
 
-fn compare_optional_rate(
-    left: Option<f64>,
-    right: Option<f64>,
-) -> std::cmp::Ordering {
+fn compare_optional_rate(left: Option<f64>, right: Option<f64>) -> std::cmp::Ordering {
     match (left, right) {
-        (Some(a), Some(b)) => {
-            a.partial_cmp(&b)
-                .unwrap_or(std::cmp::Ordering::Equal)
-        }
+        (Some(a), Some(b)) => a.partial_cmp(&b).unwrap_or(std::cmp::Ordering::Equal),
 
         (Some(_), None) => std::cmp::Ordering::Greater,
 
@@ -2284,6 +2118,10 @@ fn compare_optional_rate(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2296,28 +2134,15 @@ mod tests {
 
     #[test]
     fn simple_observation_calculates_error_rate() {
-        let observation =
-            PhysicalErrorObservation::new(
-                PhysicalErrorKind::TwoQubitGate,
-                1_000,
-                10,
-            )
+        let observation = PhysicalErrorObservation::new(PhysicalErrorKind::TwoQubitGate, 1_000, 10)
             .expect("valid observation");
 
-        assert_eq!(
-            observation.error_rate(),
-            Some(0.01)
-        );
+        assert_eq!(observation.error_rate(), Some(0.01));
     }
 
     #[test]
     fn errors_cannot_exceed_opportunities() {
-        let result =
-            PhysicalErrorObservation::new(
-                PhysicalErrorKind::Measurement,
-                10,
-                11,
-            );
+        let result = PhysicalErrorObservation::new(PhysicalErrorKind::Measurement, 10, 11);
 
         assert!(matches!(
             result,
@@ -2327,13 +2152,7 @@ mod tests {
 
     #[test]
     fn wilson_interval_is_bounded() {
-        let interval =
-            ConfidenceInterval::wilson(
-                10,
-                1_000,
-                0.95,
-            )
-            .expect("valid interval");
+        let interval = ConfidenceInterval::wilson(10, 1_000, 0.95).expect("valid interval");
 
         assert!(interval.lower >= 0.0);
         assert!(interval.upper <= 1.0);
@@ -2343,13 +2162,7 @@ mod tests {
 
     #[test]
     fn zero_errors_still_have_uncertainty() {
-        let interval =
-            ConfidenceInterval::wilson(
-                0,
-                1_000,
-                0.95,
-            )
-            .expect("valid interval");
+        let interval = ConfidenceInterval::wilson(0, 1_000, 0.95).expect("valid interval");
 
         assert_eq!(interval.estimate, 0.0);
         assert!(interval.upper > 0.0);
@@ -2357,9 +2170,7 @@ mod tests {
 
     #[test]
     fn benchmark_accumulates_observations() {
-        let mut benchmark =
-            PhysicalQecBenchmark::new()
-                .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::new().expect("valid benchmark");
 
         benchmark
             .record_two_qubit_gate_error(1_000, 10)
@@ -2369,107 +2180,69 @@ mod tests {
             .record_two_qubit_gate_error(2_000, 20)
             .expect("valid observation");
 
-        let result =
-            benchmark.snapshot().expect("valid snapshot");
+        let result = benchmark.snapshot().expect("valid snapshot");
 
         assert_eq!(result.observations, 2);
-        assert_eq!(
-            result.total.opportunities,
-            3_000
-        );
+        assert_eq!(result.total.opportunities, 3_000);
         assert_eq!(result.total.errors, 30);
     }
 
     #[test]
     fn physical_error_rate_is_derived_from_aggregate_counts() {
-        let mut benchmark =
-            PhysicalQecBenchmark::with_config(
-                PhysicalQecConfig {
-                    minimum_opportunities: 1,
-                    ..PhysicalQecConfig::default()
-                },
-            )
-            .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::with_config(PhysicalQecConfig {
+            minimum_opportunities: 1,
+            ..PhysicalQecConfig::default()
+        })
+        .expect("valid benchmark");
 
         benchmark
-            .record_single_qubit_gate_error(
-                10_000,
-                100,
-            )
+            .record_single_qubit_gate_error(10_000, 100)
             .expect("valid observation");
 
-        let result =
-            benchmark.finalize()
-                .expect("valid result");
+        let result = benchmark.finalize().expect("valid result");
 
-        assert_eq!(
-            result.physical_error_rate,
-            Some(0.01)
-        );
+        assert_eq!(result.physical_error_rate, Some(0.01));
 
         assert!(result.statistically_sufficient);
     }
 
     #[test]
     fn per_qubit_results_are_deterministic() {
-        let mut benchmark =
-            PhysicalQecBenchmark::new()
-                .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::new().expect("valid benchmark");
 
         benchmark
-            .record_qubit_error(
-                2,
-                PhysicalErrorKind::TwoQubitGate,
-                1_000,
-                20,
-            )
+            .record_qubit_error(2, PhysicalErrorKind::TwoQubitGate, 1_000, 20)
             .expect("valid observation");
 
         benchmark
-            .record_qubit_error(
-                1,
-                PhysicalErrorKind::TwoQubitGate,
-                1_000,
-                30,
-            )
+            .record_qubit_error(1, PhysicalErrorKind::TwoQubitGate, 1_000, 30)
             .expect("valid observation");
 
-        let result =
-            benchmark.snapshot().expect("valid snapshot");
+        let result = benchmark.snapshot().expect("valid snapshot");
 
         assert_eq!(
             result.by_qubit.keys().copied().collect::<Vec<_>>(),
             vec![1, 2]
         );
 
-        assert_eq!(
-            result.worst_qubit().map(|q| q.qubit),
-            Some(1)
-        );
+        assert_eq!(result.worst_qubit().map(|q| q.qubit), Some(1));
     }
 
     #[test]
     fn leakage_is_reported_separately() {
-        let mut benchmark =
-            PhysicalQecBenchmark::with_config(
-                PhysicalQecConfig {
-                    minimum_opportunities: 1,
-                    ..PhysicalQecConfig::default()
-                },
-            )
-            .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::with_config(PhysicalQecConfig {
+            minimum_opportunities: 1,
+            ..PhysicalQecConfig::default()
+        })
+        .expect("valid benchmark");
 
         benchmark
             .record_leakage(1_000, 5)
             .expect("valid leakage observation");
 
-        let result =
-            benchmark.snapshot().expect("valid snapshot");
+        let result = benchmark.snapshot().expect("valid snapshot");
 
-        assert_eq!(
-            result.leakage_rate,
-            Some(0.005)
-        );
+        assert_eq!(result.leakage_rate, Some(0.005));
 
         assert!(result.contains_leakage());
         assert!(!result.warnings.is_empty());
@@ -2477,59 +2250,36 @@ mod tests {
 
     #[test]
     fn erasure_is_reported_separately() {
-        let mut benchmark =
-            PhysicalQecBenchmark::with_config(
-                PhysicalQecConfig {
-                    minimum_opportunities: 1,
-                    ..PhysicalQecConfig::default()
-                },
-            )
-            .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::with_config(PhysicalQecConfig {
+            minimum_opportunities: 1,
+            ..PhysicalQecConfig::default()
+        })
+        .expect("valid benchmark");
 
         benchmark
             .record_erasure(1_000, 3)
             .expect("valid erasure observation");
 
-        let result =
-            benchmark.snapshot().expect("valid snapshot");
+        let result = benchmark.snapshot().expect("valid snapshot");
 
-        assert_eq!(
-            result.erasure_rate,
-            Some(0.003)
-        );
+        assert_eq!(result.erasure_rate, Some(0.003));
 
         assert!(result.contains_erasures());
     }
 
     #[test]
     fn finalize_prevents_further_mutation() {
-        let mut benchmark =
-            PhysicalQecBenchmark::new()
-                .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::new().expect("valid benchmark");
 
         benchmark
-            .record_error(
-                PhysicalErrorKind::Measurement,
-                100,
-                1,
-            )
+            .record_error(PhysicalErrorKind::Measurement, 100, 1)
             .expect("valid observation");
 
-        let _ =
-            benchmark.finalize()
-                .expect("valid result");
+        let _ = benchmark.finalize().expect("valid result");
 
-        let result =
-            benchmark.record_error(
-                PhysicalErrorKind::Measurement,
-                100,
-                1,
-            );
+        let result = benchmark.record_error(PhysicalErrorKind::Measurement, 100, 1);
 
-        assert!(matches!(
-            result,
-            Err(PhysicalQecError::Finalized)
-        ));
+        assert!(matches!(result, Err(PhysicalQecError::Finalized)));
     }
 
     #[test]
@@ -2539,67 +2289,38 @@ mod tests {
             ..PhysicalQecConfig::default()
         };
 
-        let mut first =
-            PhysicalQecBenchmark::with_config(
-                config.clone(),
-            )
-            .expect("valid benchmark");
+        let mut first = PhysicalQecBenchmark::with_config(config.clone()).expect("valid benchmark");
 
-        let mut second =
-            PhysicalQecBenchmark::with_config(config)
-                .expect("valid benchmark");
+        let mut second = PhysicalQecBenchmark::with_config(config).expect("valid benchmark");
 
         first
-            .record_error(
-                PhysicalErrorKind::SingleQubitGate,
-                1_000,
-                10,
-            )
+            .record_error(PhysicalErrorKind::SingleQubitGate, 1_000, 10)
             .expect("valid observation");
 
         second
-            .record_error(
-                PhysicalErrorKind::SingleQubitGate,
-                2_000,
-                20,
-            )
+            .record_error(PhysicalErrorKind::SingleQubitGate, 2_000, 20)
             .expect("valid observation");
 
-        first
-            .merge(&second)
-            .expect("merge should succeed");
+        first.merge(&second).expect("merge should succeed");
 
-        let result =
-            first.snapshot().expect("valid snapshot");
+        let result = first.snapshot().expect("valid snapshot");
 
-        assert_eq!(
-            result.total.opportunities,
-            3_000
-        );
+        assert_eq!(result.total.opportunities, 3_000);
 
-        assert_eq!(
-            result.total.errors,
-            30
-        );
+        assert_eq!(result.total.errors, 30);
     }
 
     #[test]
     fn incompatible_configurations_are_rejected() {
-        let mut first =
-            PhysicalQecBenchmark::new()
-                .expect("valid benchmark");
+        let mut first = PhysicalQecBenchmark::new().expect("valid benchmark");
 
-        let mut second =
-            PhysicalQecBenchmark::with_config(
-                PhysicalQecConfig {
-                    confidence_level: 0.99,
-                    ..PhysicalQecConfig::default()
-                },
-            )
-            .expect("valid benchmark");
+        let mut second = PhysicalQecBenchmark::with_config(PhysicalQecConfig {
+            confidence_level: 0.99,
+            ..PhysicalQecConfig::default()
+        })
+        .expect("valid benchmark");
 
-        let result =
-            first.merge(&second);
+        let result = first.merge(&second);
 
         assert!(matches!(
             result,
@@ -2618,28 +2339,17 @@ mod tests {
             ..PhysicalQecConfig::default()
         };
 
-        let mut benchmark =
-            PhysicalQecBenchmark::with_config(config)
-                .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::with_config(config).expect("valid benchmark");
 
-        let first_kind =
-            PhysicalErrorKind::custom("first")
-                .expect("valid custom kind");
+        let first_kind = PhysicalErrorKind::custom("first").expect("valid custom kind");
 
-        let second_kind =
-            PhysicalErrorKind::custom("second")
-                .expect("valid custom kind");
+        let second_kind = PhysicalErrorKind::custom("second").expect("valid custom kind");
 
         benchmark
             .record_error(first_kind, 100, 1)
             .expect("first custom kind should succeed");
 
-        let result =
-            benchmark.record_error(
-                second_kind,
-                100,
-                1,
-            );
+        let result = benchmark.record_error(second_kind, 100, 1);
 
         assert!(matches!(
             result,
@@ -2649,42 +2359,23 @@ mod tests {
 
     #[test]
     fn deterministic_map_order_is_preserved() {
-        let mut benchmark =
-            PhysicalQecBenchmark::new()
-                .expect("valid benchmark");
+        let mut benchmark = PhysicalQecBenchmark::new().expect("valid benchmark");
 
         benchmark
-            .record_qubit_error(
-                10,
-                PhysicalErrorKind::Measurement,
-                100,
-                1,
-            )
+            .record_qubit_error(10, PhysicalErrorKind::Measurement, 100, 1)
             .expect("valid observation");
 
         benchmark
-            .record_qubit_error(
-                2,
-                PhysicalErrorKind::Measurement,
-                100,
-                2,
-            )
+            .record_qubit_error(2, PhysicalErrorKind::Measurement, 100, 2)
             .expect("valid observation");
 
         benchmark
-            .record_qubit_error(
-                7,
-                PhysicalErrorKind::Measurement,
-                100,
-                3,
-            )
+            .record_qubit_error(7, PhysicalErrorKind::Measurement, 100, 3)
             .expect("valid observation");
 
-        let result =
-            benchmark.snapshot().expect("valid snapshot");
+        let result = benchmark.snapshot().expect("valid snapshot");
 
-        let ids =
-            result.by_qubit.keys().copied().collect::<Vec<_>>();
+        let ids = result.by_qubit.keys().copied().collect::<Vec<_>>();
 
         assert_eq!(ids, vec![2, 7, 10]);
     }
@@ -2692,21 +2383,11 @@ mod tests {
     #[test]
     fn observation_from_qec_metrics_is_valid() {
         let observation =
-            observation_from_qec_metrics(
-                10_000,
-                25,
-            )
-            .expect("valid metrics observation");
+            observation_from_qec_metrics(10_000, 25).expect("valid metrics observation");
 
-        assert_eq!(
-            observation.kind,
-            PhysicalErrorKind::Other
-        );
+        assert_eq!(observation.kind, PhysicalErrorKind::Other);
 
-        assert_eq!(
-            observation.opportunities,
-            10_000
-        );
+        assert_eq!(observation.opportunities, 10_000);
 
         assert_eq!(observation.errors, 25);
     }

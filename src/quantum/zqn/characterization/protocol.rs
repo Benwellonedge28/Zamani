@@ -228,20 +228,14 @@ impl fmt::Display for ProtocolError {
             Self::InvalidVersion => "invalid characterization protocol version",
             Self::InvalidConfiguration => "invalid characterization configuration",
             Self::InvalidResourceCount => "invalid characterization resource count",
-            Self::UnsupportedCapability => {
-                "required characterization capability is unsupported"
-            }
-            Self::ResourceLimitExceeded => {
-                "characterization resource limit would be exceeded"
-            }
+            Self::UnsupportedCapability => "required characterization capability is unsupported",
+            Self::ResourceLimitExceeded => "characterization resource limit would be exceeded",
             Self::IncompatibleExecutionModel => {
                 "characterization protocol is incompatible with execution model"
             }
             Self::InvalidStage => "invalid characterization protocol stage",
             Self::InvalidScope => "invalid characterization scope",
-            Self::InsufficientObservations => {
-                "characterization requires more observations"
-            }
+            Self::InsufficientObservations => "characterization requires more observations",
             Self::MissingDeterminismContract => {
                 "characterization requires an explicit determinism contract"
             }
@@ -281,6 +275,10 @@ pub struct ProtocolId(String);
 
 impl ProtocolId {
     /// Creates a protocol identifier after validating it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: the supplied protocol identifier is empty or otherwise invalid.
     pub fn new<S>(value: S) -> ProtocolResult<Self>
     where
         S: Into<String>,
@@ -296,12 +294,14 @@ impl ProtocolId {
 
     /// Returns the identifier as a string slice.
     #[inline]
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its owned representation.
     #[inline]
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -370,6 +370,7 @@ pub struct ProtocolVersion {
 
 impl ProtocolVersion {
     /// Creates a semantic version.
+    #[must_use]
     pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
@@ -379,6 +380,7 @@ impl ProtocolVersion {
     }
 
     /// Returns the initial stable contract version.
+    #[must_use]
     pub const fn contract() -> Self {
         Self::new(1, 0, 0)
     }
@@ -386,11 +388,7 @@ impl ProtocolVersion {
 
 impl fmt::Display for ProtocolVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -424,6 +422,7 @@ impl CharacterizationScope {
     /// Returns whether the scope can be constructed without a fixed
     /// compile-time resource count.
     #[inline]
+    #[must_use]
     pub const fn is_dynamic(&self) -> bool {
         !matches!(self, Self::Single | Self::Explicit)
     }
@@ -497,6 +496,10 @@ pub struct ProtocolDescriptor {
 
 impl ProtocolDescriptor {
     /// Validates descriptor invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid; the supplied protocol identifier is empty or otherwise invalid.
     pub fn validate(&self) -> ProtocolResult<()> {
         if self.name.trim().is_empty() || self.description.trim().is_empty() {
             return Err(ProtocolError::InvalidConfiguration);
@@ -521,6 +524,10 @@ impl ProtocolDescriptor {
 /// A hardware/simulator subsystem compares this structure with its own
 /// capability descriptor.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CharacterizationRequirements {
     /// Requires quantum-resource addressing.
     pub resource_addressing: bool,
@@ -563,21 +570,19 @@ pub struct CharacterizationRequirements {
 impl CharacterizationRequirements {
     /// Returns whether two requirement sets can be merged without losing a
     /// requirement.
-    pub fn union(&self, other: &Self) -> Self {
+    #[must_use]
+    pub const fn union(&self, other: &Self) -> Self {
         Self {
             resource_addressing: self.resource_addressing || other.resource_addressing,
             state_preparation: self.state_preparation || other.state_preparation,
             measurement: self.measurement || other.measurement,
             repeated_execution: self.repeated_execution || other.repeated_execution,
-            mid_circuit_measurement: self.mid_circuit_measurement
-                || other.mid_circuit_measurement,
+            mid_circuit_measurement: self.mid_circuit_measurement || other.mid_circuit_measurement,
             reset: self.reset || other.reset,
             timing: self.timing || other.timing,
             calibration: self.calibration || other.calibration,
-            simultaneous_execution: self.simultaneous_execution
-                || other.simultaneous_execution,
-            reference_probabilities: self.reference_probabilities
-                || other.reference_probabilities,
+            simultaneous_execution: self.simultaneous_execution || other.simultaneous_execution,
+            reference_probabilities: self.reference_probabilities || other.reference_probabilities,
             process_access: self.process_access || other.process_access,
             dynamic_circuits: self.dynamic_circuits || other.dynamic_circuits,
         }
@@ -622,6 +627,10 @@ pub struct CharacterizationLimits {
 
 impl CharacterizationLimits {
     /// Validates that every configured limit is positive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid.
     pub fn validate(&self) -> ProtocolResult<()> {
         for value in [
             self.max_experiments,
@@ -642,11 +651,9 @@ impl CharacterizationLimits {
 
     /// Checks a bounded value against an optional limit.
     #[inline]
+    #[must_use]
     pub fn permits(limit: Option<u64>, requested: u64) -> bool {
-        match limit {
-            Some(maximum) => requested <= maximum,
-            None => true,
-        }
+        limit.is_none_or(|maximum| requested <= maximum)
     }
 }
 
@@ -673,6 +680,10 @@ pub struct RandomnessContract {
 
 impl RandomnessContract {
     /// Creates a deterministic randomized protocol contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a deterministic execution contract is incomplete.
     pub fn deterministic<S>(domain: S) -> ProtocolResult<Self>
     where
         S: Into<String>,
@@ -691,7 +702,8 @@ impl RandomnessContract {
     }
 
     /// Creates a contract for a protocol that does not require randomness.
-    pub fn deterministic_none() -> Self {
+    #[must_use]
+    pub const fn deterministic_none() -> Self {
         Self {
             required: false,
             domain: String::new(),
@@ -719,6 +731,10 @@ pub struct WorkloadQuantity {
 
 impl WorkloadQuantity {
     /// Creates a workload quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid.
     pub fn new<S>(count: u64, semantic: S) -> ProtocolResult<Self>
     where
         S: Into<String>,
@@ -770,6 +786,10 @@ pub struct ExperimentPlan {
 
 impl ExperimentPlan {
     /// Validates plan-level invariants without generating the workload.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid; a deterministic execution contract is incomplete; or when `validate` fails.
     pub fn validate(&self) -> ProtocolResult<()> {
         self.protocol.validate()?;
         self.limits.validate()?;
@@ -795,6 +815,10 @@ impl ExperimentPlan {
 /// This prevents protocol implementations from depending on undocumented
 /// backend behavior.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ObservationRequirements {
     /// Preserve raw measurement counts/results.
     pub raw_measurements: bool,
@@ -854,6 +878,10 @@ pub struct ObservationMetadata {
 
 impl ObservationMetadata {
     /// Validates observation metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: the supplied protocol identifier is empty or otherwise invalid.
     pub fn validate(&self) -> ProtocolResult<()> {
         if self.protocol.as_str().is_empty() {
             return Err(ProtocolError::InvalidProtocolId);
@@ -892,6 +920,10 @@ pub struct AnalysisContract {
 
 impl AnalysisContract {
     /// Validates the analysis contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid.
     pub fn validate(&self) -> ProtocolResult<()> {
         if self.quantity.trim().is_empty() {
             return Err(ProtocolError::InvalidConfiguration);
@@ -967,19 +999,21 @@ pub trait CharacterizationProtocol {
     /// limits.
     ///
     /// This method must not allocate an experiment workload.
-    fn validate(
-        &self,
-        limits: &CharacterizationLimits,
-    ) -> ProtocolResult<()>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] when validation finds a violated invariant.
+    fn validate(&self, limits: &CharacterizationLimits) -> ProtocolResult<()>;
 
     /// Produces an abstract experiment plan.
     ///
     /// The plan is not a circuit and must not contain vendor-specific
     /// execution instructions.
-    fn plan(
-        &self,
-        limits: &CharacterizationLimits,
-    ) -> ProtocolResult<ExperimentPlan>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] when the input violates this function's preconditions.
+    fn plan(&self, limits: &CharacterizationLimits) -> ProtocolResult<ExperimentPlan>;
 
     /// Returns a stable description of the protocol's analysis semantics.
     ///
@@ -998,6 +1032,10 @@ pub trait CharacterizationProtocol {
 /// This function is useful for registry/discovery code and allows protocol
 /// implementations to share invariant checks without coupling the registry
 /// to concrete protocol types.
+///
+/// # Errors
+///
+/// Returns a [`ProtocolError`] in these cases: a deterministic execution contract is incomplete; or when `validate` fails.
 pub fn validate_protocol<P>(protocol: &P) -> ProtocolResult<()>
 where
     P: CharacterizationProtocol + ?Sized,
@@ -1040,6 +1078,10 @@ where
 ///
 /// This is intentionally separate from protocol requirements.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct CharacterizationCapabilities {
     /// Can address individual quantum resources.
     pub resource_addressing: bool,
@@ -1080,23 +1122,18 @@ pub struct CharacterizationCapabilities {
 
 impl CharacterizationCapabilities {
     /// Returns whether these capabilities satisfy the supplied requirements.
-    pub fn satisfies(
-        &self,
-        requirements: &CharacterizationRequirements,
-    ) -> bool {
+    #[must_use]
+    pub const fn satisfies(&self, requirements: &CharacterizationRequirements) -> bool {
         (!requirements.resource_addressing || self.resource_addressing)
             && (!requirements.state_preparation || self.state_preparation)
             && (!requirements.measurement || self.measurement)
             && (!requirements.repeated_execution || self.repeated_execution)
-            && (!requirements.mid_circuit_measurement
-                || self.mid_circuit_measurement)
+            && (!requirements.mid_circuit_measurement || self.mid_circuit_measurement)
             && (!requirements.reset || self.reset)
             && (!requirements.timing || self.timing)
             && (!requirements.calibration || self.calibration)
-            && (!requirements.simultaneous_execution
-                || self.simultaneous_execution)
-            && (!requirements.reference_probabilities
-                || self.reference_probabilities)
+            && (!requirements.simultaneous_execution || self.simultaneous_execution)
+            && (!requirements.reference_probabilities || self.reference_probabilities)
             && (!requirements.process_access || self.process_access)
             && (!requirements.dynamic_circuits || self.dynamic_circuits)
     }
@@ -1107,6 +1144,10 @@ impl CharacterizationCapabilities {
 // ============================================================================
 
 /// Validates whether an execution target can satisfy a protocol.
+///
+/// # Errors
+///
+/// Returns a [`ProtocolError`] in these cases: a required capability is not available.
 pub fn validate_capabilities<P>(
     protocol: &P,
     capabilities: &CharacterizationCapabilities,
@@ -1128,6 +1169,10 @@ where
 /// Validates a requested workload quantity against limits.
 ///
 /// This helper performs checked arithmetic and never allocates.
+///
+/// # Errors
+///
+/// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid; the requested experiment exceeds caller-provided resource limits.
 pub fn validate_workload_quantity(
     quantity: &WorkloadQuantity,
     limits: &CharacterizationLimits,
@@ -1136,10 +1181,7 @@ pub fn validate_workload_quantity(
         return Err(ProtocolError::InvalidConfiguration);
     }
 
-    if !CharacterizationLimits::permits(
-        limits.max_experiments,
-        quantity.count,
-    ) {
+    if !CharacterizationLimits::permits(limits.max_experiments, quantity.count) {
         return Err(ProtocolError::ResourceLimitExceeded);
     }
 
@@ -1152,6 +1194,10 @@ pub fn validate_workload_quantity(
 /// experiment counts without risking integer overflow.
 ///
 /// No fixed machine-size limit is introduced.
+///
+/// # Errors
+///
+/// Returns a [`ProtocolError`] in these cases: a configuration parameter is invalid; a requested resource count or workload size cannot be represented.
 pub fn checked_workload_product(values: &[u64]) -> ProtocolResult<u64> {
     let mut product = 1_u64;
 
@@ -1195,6 +1241,10 @@ pub struct ProtocolCatalogEntry {
 
 impl ProtocolCatalogEntry {
     /// Builds a registry-neutral catalog entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProtocolError`] when `validate_protocol` fails.
     pub fn from_protocol<P>(protocol: &P) -> ProtocolResult<Self>
     where
         P: CharacterizationProtocol + ?Sized,
@@ -1228,9 +1278,7 @@ mod tests {
                 objective: CharacterizationObjective::NoiseModel,
                 scope: CharacterizationScope::Generated,
                 name: String::from("Example Noise Characterization"),
-                description: String::from(
-                    "Test protocol demonstrating the ZQN contract.",
-                ),
+                description: String::from("Test protocol demonstrating the ZQN contract."),
             }
         }
 
@@ -1264,29 +1312,20 @@ mod tests {
         }
 
         fn randomness_contract(&self) -> RandomnessContract {
-            RandomnessContract::deterministic("zqn.example")
-                .expect("valid deterministic domain")
+            RandomnessContract::deterministic("zqn.example").expect("valid deterministic domain")
         }
 
-        fn validate(
-            &self,
-            limits: &CharacterizationLimits,
-        ) -> ProtocolResult<()> {
+        fn validate(&self, limits: &CharacterizationLimits) -> ProtocolResult<()> {
             limits.validate()
         }
 
-        fn plan(
-            &self,
-            limits: &CharacterizationLimits,
-        ) -> ProtocolResult<ExperimentPlan> {
+        fn plan(&self, limits: &CharacterizationLimits) -> ProtocolResult<ExperimentPlan> {
             self.validate(limits)?;
 
             let descriptor = self.descriptor();
             let requirements = self.requirements();
 
-            let quantities = vec![
-                WorkloadQuantity::new(1, "experiment")?,
-            ];
+            let quantities = vec![WorkloadQuantity::new(1, "experiment")?];
 
             let plan = ExperimentPlan {
                 protocol: descriptor,
@@ -1305,18 +1344,14 @@ mod tests {
 
     #[test]
     fn protocol_identifier_is_extensible() {
-        let id = ProtocolId::new("future.quantum.protocol")
-            .expect("identifier should be accepted");
+        let id = ProtocolId::new("future.quantum.protocol").expect("identifier should be accepted");
 
         assert_eq!(id.as_str(), "future.quantum.protocol");
     }
 
     #[test]
     fn invalid_protocol_identifier_is_rejected() {
-        assert_eq!(
-            ProtocolId::new(""),
-            Err(ProtocolError::InvalidProtocolId)
-        );
+        assert_eq!(ProtocolId::new(""), Err(ProtocolError::InvalidProtocolId));
 
         assert_eq!(
             ProtocolId::new("123-invalid"),
@@ -1326,10 +1361,7 @@ mod tests {
 
     #[test]
     fn protocol_version_is_stable() {
-        assert_eq!(
-            ProtocolVersion::contract(),
-            ProtocolVersion::new(1, 0, 0)
-        );
+        assert_eq!(ProtocolVersion::contract(), ProtocolVersion::new(1, 0, 0));
     }
 
     #[test]
@@ -1339,10 +1371,7 @@ mod tests {
             ..CharacterizationLimits::default()
         };
 
-        assert_eq!(
-            limits.validate(),
-            Err(ProtocolError::InvalidConfiguration)
-        );
+        assert_eq!(limits.validate(), Err(ProtocolError::InvalidConfiguration));
     }
 
     #[test]
@@ -1384,9 +1413,7 @@ mod tests {
             ..CharacterizationCapabilities::default()
         };
 
-        assert!(
-            validate_capabilities(&protocol, &capabilities).is_ok()
-        );
+        assert!(validate_capabilities(&protocol, &capabilities).is_ok());
     }
 
     #[test]
@@ -1416,36 +1443,20 @@ mod tests {
 
         let plan = protocol.plan(&limits).expect("valid plan");
 
-        assert_eq!(
-            plan.protocol.id.as_str(),
-            "example.noise"
-        );
+        assert_eq!(plan.protocol.id.as_str(), "example.noise");
     }
 
     #[test]
     fn catalog_entry_is_registry_neutral() {
         let protocol = ExampleProtocol;
 
-        let entry =
-            ProtocolCatalogEntry::from_protocol(&protocol)
-                .expect("valid catalog entry");
+        let entry = ProtocolCatalogEntry::from_protocol(&protocol).expect("valid catalog entry");
 
-        assert_eq!(
-            entry.descriptor.id.as_str(),
-            "example.noise"
-        );
+        assert_eq!(entry.descriptor.id.as_str(), "example.noise");
     }
 
     #[test]
     fn randomized_protocol_requires_replayability() {
-        let contract = RandomnessContract {
-            required: true,
-            domain: String::from("test"),
-            replayable: false,
-        };
-
-        let protocol = ExampleProtocol;
-
         struct NonReplayableProtocol(RandomnessContract);
 
         impl CharacterizationProtocol for NonReplayableProtocol {
@@ -1471,23 +1482,23 @@ mod tests {
             }
 
             fn randomness_contract(&self) -> RandomnessContract {
-                contract.clone()
+                self.0.clone()
             }
 
-            fn validate(
-                &self,
-                _limits: &CharacterizationLimits,
-            ) -> ProtocolResult<()> {
+            fn validate(&self, _limits: &CharacterizationLimits) -> ProtocolResult<()> {
                 Ok(())
             }
 
-            fn plan(
-                &self,
-                _limits: &CharacterizationLimits,
-            ) -> ProtocolResult<ExperimentPlan> {
+            fn plan(&self, _limits: &CharacterizationLimits) -> ProtocolResult<ExperimentPlan> {
                 Err(ProtocolError::MissingDeterminismContract)
             }
         }
+
+        let contract = RandomnessContract {
+            required: true,
+            domain: String::from("test"),
+            replayable: false,
+        };
 
         assert_eq!(
             validate_protocol(&NonReplayableProtocol(contract)),
@@ -1495,10 +1506,7 @@ mod tests {
         );
     }
 
-    fn protocol_descriptor(
-        id: &str,
-        description: &str,
-    ) -> ProtocolDescriptor {
+    fn protocol_descriptor(id: &str, description: &str) -> ProtocolDescriptor {
         ProtocolDescriptor {
             id: ProtocolId::new(id).expect("valid test ID"),
             version: ProtocolVersion::contract(),

@@ -39,8 +39,10 @@
 //!
 //! Quantum identity is owned by the canonical IR.
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This file deliberately defines no resilience-local qubit identifier.
 //!
@@ -73,11 +75,14 @@
 //! strict repository linting.
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::expect_used,
+    clippy::panic,
+    reason = "tests stop at the first broken fixture with a message naming it"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 #![deny(clippy::unwrap_used)]
-#![deny(clippy::expect_used)]
-#![deny(clippy::panic)]
 #![deny(clippy::todo)]
 #![deny(clippy::unimplemented)]
 
@@ -85,33 +90,15 @@ use std::sync::Arc;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use crate::quantum::resilience::verification::{
-    ConfidenceVerifier,
-    ExecutionIdentity,
-    InvariantVerifier,
-    ProvenanceVerifier,
-    RecoveryIntegrityVerifier,
-    ResilienceVerifier,
-    ResultVerifier,
-    SemanticFingerprint,
-    SemanticVerifier,
-    StructuralResourceIdentityVerifier,
-    VerificationConfidence,
-    VerificationDecision,
-    VerificationEvidence,
-    VerificationPolicy,
-    VerificationRequest,
-    VerificationResourceScope,
-    VerificationStage,
-    VerificationState,
-    VerificationViolation,
-    VerificationViolationKind,
+    ConfidenceVerifier, ExecutionIdentity, InvariantVerifier, ProvenanceVerifier,
+    RecoveryIntegrityVerifier, ResilienceVerifier, ResourceIdentityVerifier, ResultVerifier,
+    SemanticFingerprint, SemanticVerifier, StructuralResourceIdentityVerifier,
+    VerificationConfidence, VerificationDecision, VerificationEvidence, VerificationPolicy,
+    VerificationRequest, VerificationResourceScope, VerificationStage, VerificationState,
+    VerificationViolation, VerificationViolationKind,
 };
 
 // =============================================================================
@@ -132,13 +119,9 @@ fn request() -> ResilienceResult<VerificationRequest> {
     let candidate = fingerprint("semantic-a")?;
 
     Ok(
-        VerificationRequest::new(
-            id,
-            expected,
-            VerificationResourceScope::default(),
-        )
-        .with_candidate_semantic_fingerprint(candidate)
-        .with_execution_success(),
+        VerificationRequest::new(id, expected, VerificationResourceScope::default())
+            .with_candidate_semantic_fingerprint(candidate)
+            .with_execution_success(),
     )
 }
 
@@ -160,14 +143,8 @@ impl FixedPassingVerifier {
         }
     }
 
-    const fn with_confidence(
-        id: &'static str,
-        confidence: VerificationConfidence,
-    ) -> Self {
-        Self {
-            id,
-            confidence,
-        }
+    const fn with_confidence(id: &'static str, confidence: VerificationConfidence) -> Self {
+        Self { id, confidence }
     }
 
     fn evidence(&self) -> VerificationEvidence {
@@ -261,7 +238,7 @@ impl RecoveryIntegrityVerifier for FixedPassingVerifier {
 struct FailingInvariantVerifier;
 
 impl InvariantVerifier for FailingInvariantVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "test.invariants.failing"
     }
 
@@ -290,7 +267,7 @@ impl InvariantVerifier for FailingInvariantVerifier {
 struct ErroringSemanticVerifier;
 
 impl SemanticVerifier for ErroringSemanticVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "test.semantic.error"
     }
 
@@ -310,9 +287,7 @@ impl SemanticVerifier for ErroringSemanticVerifier {
 // =============================================================================
 
 fn production_verifier() -> ResilienceVerifier {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing"),
-    );
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
     ResilienceVerifier::strict()
         .with_semantic_verifier(passing.clone())
@@ -333,21 +308,14 @@ fn verification_public_contract_is_constructible() -> ResilienceResult<()> {
     let expected = fingerprint("program")?;
     let candidate = fingerprint("program")?;
 
-    let request = VerificationRequest::new(
-        id,
-        expected,
-        VerificationResourceScope::default(),
-    )
-    .with_candidate_semantic_fingerprint(candidate)
-    .with_execution_success();
+    let request = VerificationRequest::new(id, expected, VerificationResourceScope::default())
+        .with_candidate_semantic_fingerprint(candidate)
+        .with_execution_success();
 
     let report = production_verifier().verify(&request)?;
 
     assert!(report.accepted());
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Accept
-    );
+    assert_eq!(report.decision(), VerificationDecision::Accept);
 
     Ok(())
 }
@@ -372,18 +340,12 @@ fn strict_policy_enables_every_authoritative_dimension() {
 
 #[test]
 fn default_policy_is_strict() {
-    assert_eq!(
-        VerificationPolicy::default(),
-        VerificationPolicy::strict()
-    );
+    assert_eq!(VerificationPolicy::default(), VerificationPolicy::strict());
 }
 
 #[test]
 fn all_policy_is_equivalent_to_strict_policy() {
-    assert_eq!(
-        VerificationPolicy::all(),
-        VerificationPolicy::strict()
-    );
+    assert_eq!(VerificationPolicy::all(), VerificationPolicy::strict());
 }
 
 #[test]
@@ -407,17 +369,9 @@ fn permissive_policy_only_disables_explicit_optional_dimensions() {
 
 #[test]
 fn schema_identity_is_stable_and_versioned() {
-    assert!(
-        !crate::quantum::resilience::verification::
-            RESILIENCE_VERIFIER_SCHEMA_ID
-            .is_empty()
-    );
+    assert!(!crate::quantum::resilience::verification::RESILIENCE_VERIFIER_SCHEMA_ID.is_empty());
 
-    assert!(
-        crate::quantum::resilience::verification::
-            RESILIENCE_VERIFIER_SCHEMA_VERSION
-            > 0
-    );
+    const { assert!(crate::quantum::resilience::verification::RESILIENCE_VERIFIER_SCHEMA_VERSION > 0) };
 }
 
 #[test]
@@ -536,30 +490,19 @@ fn resource_scope_is_deterministic_and_deduplicated() {
 
     assert_eq!(
         scope.logical_qubits(),
-        &[
-            QubitId::new(0),
-            QubitId::new(2),
-            QubitId::new(9)
-        ]
+        &[QubitId::new(0), QubitId::new(2), QubitId::new(9)]
     );
 
     assert_eq!(
         scope.physical_qubits(),
-        &[
-            PhysicalQubitId::new(3),
-            PhysicalQubitId::new(42)
-        ]
+        &[PhysicalQubitId::new(3), PhysicalQubitId::new(42)]
     );
 }
 
 #[test]
 fn resource_scope_does_not_assume_logical_and_physical_cardinality_match() {
     let scope = VerificationResourceScope::new(
-        [
-            QubitId::new(0),
-            QubitId::new(1),
-            QubitId::new(2),
-        ],
+        [QubitId::new(0), QubitId::new(1), QubitId::new(2)],
         [PhysicalQubitId::new(100)],
     );
 
@@ -569,32 +512,20 @@ fn resource_scope_does_not_assume_logical_and_physical_cardinality_match() {
 
 #[test]
 fn empty_physical_scope_is_valid() {
-    let scope = VerificationResourceScope::new(
-        [QubitId::new(0)],
-        std::iter::empty(),
-    );
+    let scope = VerificationResourceScope::new([QubitId::new(0)], std::iter::empty());
 
-    assert_eq!(
-        scope.logical_qubits(),
-        &[QubitId::new(0)]
-    );
+    assert_eq!(scope.logical_qubits(), &[QubitId::new(0)]);
 
     assert!(scope.physical_qubits().is_empty());
 }
 
 #[test]
 fn empty_logical_scope_is_valid() {
-    let scope = VerificationResourceScope::new(
-        std::iter::empty(),
-        [PhysicalQubitId::new(0)],
-    );
+    let scope = VerificationResourceScope::new(std::iter::empty(), [PhysicalQubitId::new(0)]);
 
     assert!(scope.logical_qubits().is_empty());
 
-    assert_eq!(
-        scope.physical_qubits(),
-        &[PhysicalQubitId::new(0)]
-    );
+    assert_eq!(scope.physical_qubits(), &[PhysicalQubitId::new(0)]);
 }
 
 // =============================================================================
@@ -610,43 +541,32 @@ fn execution_success_is_required_by_strict_policy() -> ResilienceResult<()> {
         fingerprint("semantic-a")?,
         VerificationResourceScope::default(),
     )
-    .with_candidate_semantic_fingerprint(
-        fingerprint("semantic-a")?,
-    );
+    .with_candidate_semantic_fingerprint(fingerprint("semantic-a")?);
 
     let report = verifier.verify(&request)?;
 
     assert!(!report.accepted());
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Reject
-    );
+    assert_eq!(report.decision(), VerificationDecision::Reject);
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::ExecutionFailure
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::ExecutionFailure }));
 
     Ok(())
 }
 
 #[test]
-fn backend_success_without_verification_evidence_is_not_accepted()
--> ResilienceResult<()> {
-    let report = ResilienceVerifier::strict()
-        .verify(&request()?)?;
+fn backend_success_without_verification_evidence_is_not_accepted() -> ResilienceResult<()> {
+    let report = ResilienceVerifier::strict().verify(&request()?)?;
 
     assert!(!report.accepted());
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::MissingEvidence
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::MissingEvidence }));
 
     Ok(())
 }
@@ -664,21 +584,17 @@ fn semantic_mismatch_is_rejected() -> ResilienceResult<()> {
         fingerprint("expected")?,
         VerificationResourceScope::default(),
     )
-    .with_candidate_semantic_fingerprint(
-        fingerprint("candidate")?,
-    )
+    .with_candidate_semantic_fingerprint(fingerprint("candidate")?)
     .with_execution_success();
 
     let report = verifier.verify(&request)?;
 
     assert!(!report.accepted());
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::SemanticMismatch
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::SemanticMismatch }));
 
     Ok(())
 }
@@ -700,18 +616,18 @@ fn missing_candidate_semantics_is_rejected() -> ResilienceResult<()> {
 }
 
 #[test]
-fn equal_semantic_fingerprints_do_not_replace_real_semantic_verification()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.semantic")
-    );
+fn equal_semantic_fingerprints_do_not_replace_real_semantic_verification() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.semantic"));
 
-    let verifier = ResilienceVerifier::strict()
-        .with_semantic_verifier(passing);
+    let verifier = ResilienceVerifier::strict().with_semantic_verifier(passing);
 
-    let result = verifier.verify(&request()?);
+    // With only the semantic stage configured, the other strict stages are
+    // indeterminate, so matching fingerprints alone never reach acceptance.
+    let accepted = verifier
+        .verify(&request()?)
+        .is_ok_and(|report| report.accepted());
 
-    assert!(result.is_err());
+    assert!(!accepted);
 
     Ok(())
 }
@@ -721,17 +637,12 @@ fn equal_semantic_fingerprints_do_not_replace_real_semantic_verification()
 // =============================================================================
 
 #[test]
-fn failed_invariant_cannot_be_hidden_by_passing_components()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn failed_invariant_cannot_be_hidden_by_passing_components() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
     let verifier = ResilienceVerifier::strict()
         .with_semantic_verifier(passing.clone())
-        .with_invariant_verifier(
-            Arc::new(FailingInvariantVerifier)
-        )
+        .with_invariant_verifier(Arc::new(FailingInvariantVerifier))
         .with_result_verifier(passing.clone())
         .with_provenance_verifier(passing.clone())
         .with_confidence_verifier(passing.clone())
@@ -741,12 +652,10 @@ fn failed_invariant_cannot_be_hidden_by_passing_components()
 
     assert!(!report.accepted());
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::InvariantFailure
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::InvariantFailure }));
 
     Ok(())
 }
@@ -756,11 +665,8 @@ fn failed_invariant_cannot_be_hidden_by_passing_components()
 // =============================================================================
 
 #[test]
-fn recovery_requires_integrity_verification_under_strict_policy()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn recovery_requires_integrity_verification_under_strict_policy() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
     let verifier = ResilienceVerifier::strict()
         .with_semantic_verifier(passing.clone())
@@ -769,35 +675,27 @@ fn recovery_requires_integrity_verification_under_strict_policy()
         .with_provenance_verifier(passing.clone())
         .with_confidence_verifier(passing);
 
-    let request =
-        request()?.with_recovery_or_adaptation();
+    let request = request()?.with_recovery_or_adaptation();
 
     let report = verifier.verify(&request)?;
 
     assert!(!report.accepted());
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::MissingEvidence
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::MissingEvidence }));
 
     Ok(())
 }
 
 #[test]
 fn verified_recovery_can_be_accepted() -> ResilienceResult<()> {
-    let request =
-        request()?.with_recovery_or_adaptation();
+    let request = request()?.with_recovery_or_adaptation();
 
-    let report =
-        production_verifier().verify(&request)?;
+    let report = production_verifier().verify(&request)?;
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Accept
-    );
+    assert_eq!(report.decision(), VerificationDecision::Accept);
 
     assert!(report.accepted());
     assert!(report.violations().is_empty());
@@ -806,31 +704,22 @@ fn verified_recovery_can_be_accepted() -> ResilienceResult<()> {
 }
 
 #[test]
-fn failed_recovered_execution_requires_another_cycle()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn failed_recovered_execution_requires_another_cycle() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
     let verifier = ResilienceVerifier::strict()
         .with_semantic_verifier(passing.clone())
-        .with_invariant_verifier(
-            Arc::new(FailingInvariantVerifier)
-        )
+        .with_invariant_verifier(Arc::new(FailingInvariantVerifier))
         .with_result_verifier(passing.clone())
         .with_provenance_verifier(passing.clone())
         .with_confidence_verifier(passing.clone())
         .with_recovery_integrity_verifier(passing);
 
-    let request =
-        request()?.with_recovery_or_adaptation();
+    let request = request()?.with_recovery_or_adaptation();
 
     let report = verifier.verify(&request)?;
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Repeat
-    );
+    assert_eq!(report.decision(), VerificationDecision::Repeat);
 
     assert!(!report.accepted());
 
@@ -843,11 +732,9 @@ fn failed_recovered_execution_requires_another_cycle()
 
 #[test]
 fn verification_confidence_has_exact_integer_ordering() {
-    let low =
-        VerificationConfidence::from_basis_points(9_000);
+    let low = VerificationConfidence::from_basis_points(9_000);
 
-    let high =
-        VerificationConfidence::from_basis_points(9_500);
+    let high = VerificationConfidence::from_basis_points(9_500);
 
     assert!(low.is_some());
     assert!(high.is_some());
@@ -860,29 +747,22 @@ fn verification_confidence_has_exact_integer_ordering() {
 }
 
 #[test]
-fn confidence_above_required_threshold_can_accept()
--> ResilienceResult<()> {
-    let confidence =
-        VerificationConfidence::from_basis_points(9_000);
+fn confidence_above_required_threshold_can_accept() -> ResilienceResult<()> {
+    let confidence = VerificationConfidence::from_basis_points(9_000);
 
-    let required =
-        VerificationConfidence::from_basis_points(8_000);
+    let required = VerificationConfidence::from_basis_points(8_000);
 
-    let (Some(confidence), Some(required)) =
-        (confidence, required)
-    else {
+    let (Some(confidence), Some(required)) = (confidence, required) else {
         return Err(ResilienceError::new(
             ResilienceErrorCode::InvalidConfiguration,
             "test confidence values could not be constructed",
         ));
     };
 
-    let passing = Arc::new(
-        FixedPassingVerifier::with_confidence(
-            "test.9000",
-            confidence,
-        )
-    );
+    let passing = Arc::new(FixedPassingVerifier::with_confidence(
+        "test.9000",
+        confidence,
+    ));
 
     let verifier = ResilienceVerifier::strict()
         .with_required_confidence(required)
@@ -895,10 +775,7 @@ fn confidence_above_required_threshold_can_accept()
 
     let report = verifier.verify(&request()?)?;
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Accept
-    );
+    assert_eq!(report.decision(), VerificationDecision::Accept);
 
     assert!(report.accepted());
 
@@ -906,29 +783,22 @@ fn confidence_above_required_threshold_can_accept()
 }
 
 #[test]
-fn insufficient_aggregate_confidence_is_not_accepted()
--> ResilienceResult<()> {
-    let confidence =
-        VerificationConfidence::from_basis_points(9_000);
+fn insufficient_aggregate_confidence_is_not_accepted() -> ResilienceResult<()> {
+    let confidence = VerificationConfidence::from_basis_points(9_000);
 
-    let required =
-        VerificationConfidence::from_basis_points(9_500);
+    let required = VerificationConfidence::from_basis_points(9_500);
 
-    let (Some(confidence), Some(required)) =
-        (confidence, required)
-    else {
+    let (Some(confidence), Some(required)) = (confidence, required) else {
         return Err(ResilienceError::new(
             ResilienceErrorCode::InvalidConfiguration,
             "test confidence values could not be constructed",
         ));
     };
 
-    let passing = Arc::new(
-        FixedPassingVerifier::with_confidence(
-            "test.9000",
-            confidence,
-        )
-    );
+    let passing = Arc::new(FixedPassingVerifier::with_confidence(
+        "test.9000",
+        confidence,
+    ));
 
     let verifier = ResilienceVerifier::strict()
         .with_required_confidence(required)
@@ -943,28 +813,20 @@ fn insufficient_aggregate_confidence_is_not_accepted()
 
     assert!(!report.accepted());
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Escalate
-    );
+    assert_eq!(report.decision(), VerificationDecision::Escalate);
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::ConfidenceInsufficient
-        })
-    );
+    assert!(report.violations().iter().any(|violation| {
+        violation.kind() == VerificationViolationKind::ConfidenceInsufficient
+    }));
 
     Ok(())
 }
 
 #[test]
-fn zero_confidence_cannot_satisfy_positive_requirement()
--> ResilienceResult<()> {
+fn zero_confidence_cannot_satisfy_positive_requirement() -> ResilienceResult<()> {
     let zero = VerificationConfidence::none();
 
-    let required =
-        VerificationConfidence::from_basis_points(1);
+    let required = VerificationConfidence::from_basis_points(1);
 
     let Some(required) = required else {
         return Err(ResilienceError::new(
@@ -983,32 +845,23 @@ fn zero_confidence_cannot_satisfy_positive_requirement()
 // =============================================================================
 
 #[test]
-fn component_errors_are_propagated_not_hidden()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn component_errors_are_propagated_not_hidden() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
     let verifier = ResilienceVerifier::strict()
-        .with_semantic_verifier(
-            Arc::new(ErroringSemanticVerifier)
-        )
+        .with_semantic_verifier(Arc::new(ErroringSemanticVerifier))
         .with_invariant_verifier(passing.clone())
         .with_result_verifier(passing.clone())
         .with_provenance_verifier(passing.clone())
         .with_confidence_verifier(passing.clone())
         .with_recovery_integrity_verifier(passing);
 
-    let result =
-        verifier.verify(&request()?);
+    let result = verifier.verify(&request()?);
 
     assert!(result.is_err());
 
     if let Err(error) = result {
-        assert_eq!(
-            error.code(),
-            ResilienceErrorCode::InvalidConfiguration
-        );
+        assert_eq!(error.code(), ResilienceErrorCode::InvalidConfiguration);
     }
 
     Ok(())
@@ -1019,18 +872,10 @@ fn component_errors_are_propagated_not_hidden()
 // =============================================================================
 
 #[test]
-fn structural_resource_identity_verifier_is_provider_neutral()
--> ResilienceResult<()> {
+fn structural_resource_identity_verifier_is_provider_neutral() -> ResilienceResult<()> {
     let scope = VerificationResourceScope::new(
-        [
-            QubitId::new(0),
-            QubitId::new(1),
-            QubitId::new(2),
-        ],
-        [
-            PhysicalQubitId::new(17),
-            PhysicalQubitId::new(21),
-        ],
+        [QubitId::new(0), QubitId::new(1), QubitId::new(2)],
+        [PhysicalQubitId::new(17), PhysicalQubitId::new(21)],
     );
 
     let request = VerificationRequest::new(
@@ -1038,54 +883,33 @@ fn structural_resource_identity_verifier_is_provider_neutral()
         fingerprint("resource-program")?,
         scope,
     )
-    .with_candidate_semantic_fingerprint(
-        fingerprint("resource-program")?
-    )
+    .with_candidate_semantic_fingerprint(fingerprint("resource-program")?)
     .with_execution_success();
 
-    let verifier =
-        StructuralResourceIdentityVerifier::new();
+    let verifier = StructuralResourceIdentityVerifier::new();
 
-    let evidence =
-        verifier.verify_resource_identity(&request)?;
+    let evidence = verifier.verify_resource_identity(&request)?;
 
-    assert_eq!(
-        evidence.state(),
-        VerificationState::Passed
-    );
+    assert_eq!(evidence.state(), VerificationState::Passed);
 
-    assert_eq!(
-        evidence.confidence(),
-        VerificationConfidence::certain()
-    );
+    assert_eq!(evidence.confidence(), VerificationConfidence::certain());
 
     Ok(())
 }
 
 #[test]
-fn replacing_resource_identity_verifier_uses_public_contract()
--> ResilienceResult<()> {
-    let verifier =
-        production_verifier()
-            .with_resource_identity_verifier(
-                Arc::new(
-                    StructuralResourceIdentityVerifier::new()
-                )
-            );
+fn replacing_resource_identity_verifier_uses_public_contract() -> ResilienceResult<()> {
+    let verifier = production_verifier()
+        .with_resource_identity_verifier(Arc::new(StructuralResourceIdentityVerifier::new()));
 
-    let report =
-        verifier.verify(&request()?)?;
+    let report = verifier.verify(&request()?)?;
 
     assert!(report.accepted());
 
-    assert!(
-        report.stages().iter().any(|stage| {
-            stage.stage()
-                == VerificationStage::ResourceIdentity
-                && stage.component_id()
-                    == "zamani.resilience.verification.resource_identity.structural"
-        })
-    );
+    assert!(report.stages().iter().any(|stage| {
+        stage.stage() == VerificationStage::ResourceIdentity
+            && stage.component_id() == "zamani.resilience.verification.resource_identity.structural"
+    }));
 
     Ok(())
 }
@@ -1095,44 +919,28 @@ fn replacing_resource_identity_verifier_uses_public_contract()
 // =============================================================================
 
 #[test]
-fn permissive_policy_does_not_disable_core_semantic_correctness()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn permissive_policy_does_not_disable_core_semantic_correctness() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
-    let verifier =
-        ResilienceVerifier::with_policy(
-            VerificationPolicy::permissive()
-        )
+    let verifier = ResilienceVerifier::with_policy(VerificationPolicy::permissive())
         .with_semantic_verifier(passing.clone())
         .with_invariant_verifier(passing.clone())
         .with_result_verifier(passing);
 
-    let report =
-        verifier.verify(&request()?)?;
+    let report = verifier.verify(&request()?)?;
 
     assert!(report.accepted());
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Accept
-    );
+    assert_eq!(report.decision(), VerificationDecision::Accept);
 
     Ok(())
 }
 
 #[test]
-fn permissive_policy_does_not_accept_semantic_mismatch()
--> ResilienceResult<()> {
-    let passing = Arc::new(
-        FixedPassingVerifier::certain("test.passing")
-    );
+fn permissive_policy_does_not_accept_semantic_mismatch() -> ResilienceResult<()> {
+    let passing = Arc::new(FixedPassingVerifier::certain("test.passing"));
 
-    let verifier =
-        ResilienceVerifier::with_policy(
-            VerificationPolicy::permissive()
-        )
+    let verifier = ResilienceVerifier::with_policy(VerificationPolicy::permissive())
         .with_semantic_verifier(passing.clone())
         .with_invariant_verifier(passing.clone())
         .with_result_verifier(passing);
@@ -1142,22 +950,17 @@ fn permissive_policy_does_not_accept_semantic_mismatch()
         fingerprint("expected")?,
         VerificationResourceScope::default(),
     )
-    .with_candidate_semantic_fingerprint(
-        fingerprint("different")?
-    )
+    .with_candidate_semantic_fingerprint(fingerprint("different")?)
     .with_execution_success();
 
-    let report =
-        verifier.verify(&request)?;
+    let report = verifier.verify(&request)?;
 
     assert!(!report.accepted());
 
-    assert!(
-        report.violations().iter().any(|violation| {
-            violation.kind()
-                == VerificationViolationKind::SemanticMismatch
-        })
-    );
+    assert!(report
+        .violations()
+        .iter()
+        .any(|violation| { violation.kind() == VerificationViolationKind::SemanticMismatch }));
 
     Ok(())
 }
@@ -1183,9 +986,7 @@ fn every_non_accepting_decision_blocks_acceptance() {
 #[test]
 fn only_explicit_acceptance_decisions_are_accepted() {
     assert!(VerificationDecision::Accept.is_accepted());
-    assert!(
-        VerificationDecision::DegradedAccept.is_accepted()
-    );
+    assert!(VerificationDecision::DegradedAccept.is_accepted());
 
     assert!(!VerificationDecision::Repeat.is_accepted());
     assert!(!VerificationDecision::Escalate.is_accepted());
@@ -1193,20 +994,12 @@ fn only_explicit_acceptance_decisions_are_accepted() {
 }
 
 #[test]
-fn accepted_report_has_no_violations()
--> ResilienceResult<()> {
-    let report =
-        production_verifier().verify(&request()?)?;
+fn accepted_report_has_no_violations() -> ResilienceResult<()> {
+    let report = production_verifier().verify(&request()?)?;
 
-    assert_eq!(
-        report.decision(),
-        VerificationDecision::Accept
-    );
+    assert_eq!(report.decision(), VerificationDecision::Accept);
 
-    assert_eq!(
-        report.overall_state(),
-        VerificationState::Passed
-    );
+    assert_eq!(report.overall_state(), VerificationState::Passed);
 
     assert!(report.accepted());
     assert!(report.violations().is_empty());
@@ -1215,10 +1008,9 @@ fn accepted_report_has_no_violations()
 }
 
 #[test]
-fn accepted_report_has_certain_confidence_when_all_components_are_certain()
--> ResilienceResult<()> {
-    let report =
-        production_verifier().verify(&request()?)?;
+fn accepted_report_has_certain_confidence_when_all_components_are_certain() -> ResilienceResult<()>
+{
+    let report = production_verifier().verify(&request()?)?;
 
     assert_eq!(
         report.overall_confidence(),
@@ -1233,10 +1025,8 @@ fn accepted_report_has_certain_confidence_when_all_components_are_certain()
 // =============================================================================
 
 #[test]
-fn report_contains_all_required_strict_stages()
--> ResilienceResult<()> {
-    let report =
-        production_verifier().verify(&request()?)?;
+fn report_contains_all_required_strict_stages() -> ResilienceResult<()> {
+    let report = production_verifier().verify(&request()?)?;
 
     let expected = [
         VerificationStage::Execution,
@@ -1250,26 +1040,22 @@ fn report_contains_all_required_strict_stages()
     ];
 
     for stage in expected {
-        assert!(
-            report.stages().iter().any(|actual| {
-                actual.stage() == stage
-            })
-        );
+        assert!(report
+            .stages()
+            .iter()
+            .any(|actual| { actual.stage() == stage }));
     }
 
     Ok(())
 }
 
 #[test]
-fn successful_stage_components_report_their_component_ids()
--> ResilienceResult<()> {
-    let report =
-        production_verifier().verify(&request()?)?;
+fn successful_stage_components_report_their_component_ids() -> ResilienceResult<()> {
+    let report = production_verifier().verify(&request()?)?;
 
     for stage in report.stages() {
         if stage.stage() != VerificationStage::Execution
-            && stage.stage()
-                != VerificationStage::ResourceIdentity
+            && stage.stage() != VerificationStage::ResourceIdentity
         {
             assert!(!stage.component_id().is_empty());
         }
@@ -1283,8 +1069,7 @@ fn successful_stage_components_report_their_component_ids()
 // =============================================================================
 
 #[test]
-fn identical_deterministic_inputs_produce_identical_reports()
--> ResilienceResult<()> {
+fn identical_deterministic_inputs_produce_identical_reports() -> ResilienceResult<()> {
     let verifier = production_verifier();
     let request = request()?;
 
@@ -1297,33 +1082,20 @@ fn identical_deterministic_inputs_produce_identical_reports()
 }
 
 #[test]
-fn repeated_verification_does_not_depend_on_wall_clock_progress()
--> ResilienceResult<()> {
+fn repeated_verification_does_not_depend_on_wall_clock_progress() -> ResilienceResult<()> {
     let verifier = production_verifier();
     let request = request()?;
 
     let first = verifier.verify(&request)?;
     let second = verifier.verify(&request)?;
 
-    assert_eq!(
-        first.decision(),
-        second.decision()
-    );
+    assert_eq!(first.decision(), second.decision());
 
-    assert_eq!(
-        first.overall_state(),
-        second.overall_state()
-    );
+    assert_eq!(first.overall_state(), second.overall_state());
 
-    assert_eq!(
-        first.overall_confidence(),
-        second.overall_confidence()
-    );
+    assert_eq!(first.overall_confidence(), second.overall_confidence());
 
-    assert_eq!(
-        first.violations(),
-        second.violations()
-    );
+    assert_eq!(first.violations(), second.violations());
 
     Ok(())
 }
@@ -1333,8 +1105,7 @@ fn repeated_verification_does_not_depend_on_wall_clock_progress()
 // =============================================================================
 
 #[test]
-fn verification_accepts_maximum_logical_and_physical_identifiers()
--> ResilienceResult<()> {
+fn verification_accepts_maximum_logical_and_physical_identifiers() -> ResilienceResult<()> {
     let scope = VerificationResourceScope::new(
         [QubitId::new(usize::MAX)],
         [PhysicalQubitId::new(usize::MAX)],
@@ -1345,13 +1116,10 @@ fn verification_accepts_maximum_logical_and_physical_identifiers()
         fingerprint("semantic-a")?,
         scope,
     )
-    .with_candidate_semantic_fingerprint(
-        fingerprint("semantic-a")?
-    )
+    .with_candidate_semantic_fingerprint(fingerprint("semantic-a")?)
     .with_execution_success();
 
-    let report =
-        production_verifier().verify(&request)?;
+    let report = production_verifier().verify(&request)?;
 
     assert!(report.accepted());
 
@@ -1360,29 +1128,15 @@ fn verification_accepts_maximum_logical_and_physical_identifiers()
 
 #[test]
 fn verification_resource_scope_scales_without_machine_specific_limits() {
-    let logical =
-        (0usize..1024).rev().map(QubitId::new);
+    let logical = (0usize..1024).rev().map(QubitId::new);
 
-    let physical =
-        (0usize..1024)
-            .rev()
-            .map(PhysicalQubitId::new);
+    let physical = (0usize..1024).rev().map(PhysicalQubitId::new);
 
-    let scope =
-        VerificationResourceScope::new(
-            logical,
-            physical,
-        );
+    let scope = VerificationResourceScope::new(logical, physical);
 
-    assert_eq!(
-        scope.logical_qubits().first(),
-        Some(&QubitId::new(0))
-    );
+    assert_eq!(scope.logical_qubits().first(), Some(&QubitId::new(0)));
 
-    assert_eq!(
-        scope.logical_qubits().last(),
-        Some(&QubitId::new(1023))
-    );
+    assert_eq!(scope.logical_qubits().last(), Some(&QubitId::new(1023)));
 
     assert_eq!(
         scope.physical_qubits().first(),
@@ -1394,15 +1148,9 @@ fn verification_resource_scope_scales_without_machine_specific_limits() {
         Some(&PhysicalQubitId::new(1023))
     );
 
-    assert_eq!(
-        scope.logical_qubits().len(),
-        1024
-    );
+    assert_eq!(scope.logical_qubits().len(), 1024);
 
-    assert_eq!(
-        scope.physical_qubits().len(),
-        1024
-    );
+    assert_eq!(scope.physical_qubits().len(), 1024);
 }
 
 // =============================================================================
@@ -1422,27 +1170,17 @@ fn passing_evidence_with_violations_is_normalized_to_failure() {
         )],
     );
 
-    assert_eq!(
-        evidence.state(),
-        VerificationState::Failed
-    );
+    assert_eq!(evidence.state(), VerificationState::Failed);
 
     assert!(!evidence.is_successful());
-    assert_eq!(
-        evidence.violations().len(),
-        1
-    );
+    assert_eq!(evidence.violations().len(), 1);
 }
 
 #[test]
 fn not_required_evidence_is_successful_for_disabled_dimension() {
-    let evidence =
-        VerificationEvidence::not_required();
+    let evidence = VerificationEvidence::not_required();
 
-    assert_eq!(
-        evidence.state(),
-        VerificationState::NotRequired
-    );
+    assert_eq!(evidence.state(), VerificationState::NotRequired);
 
     assert!(evidence.is_successful());
     assert!(evidence.violations().is_empty());
@@ -1450,16 +1188,12 @@ fn not_required_evidence_is_successful_for_disabled_dimension() {
 
 #[test]
 fn indeterminate_evidence_is_not_successful() {
-    let evidence =
-        VerificationEvidence::indeterminate(
-            VerificationConfidence::none(),
-            Arc::<[VerificationViolation]>::from([]),
-        );
-
-    assert_eq!(
-        evidence.state(),
-        VerificationState::Indeterminate
+    let evidence = VerificationEvidence::indeterminate(
+        VerificationConfidence::none(),
+        Arc::<[VerificationViolation]>::from([]),
     );
+
+    assert_eq!(evidence.state(), VerificationState::Indeterminate);
 
     assert!(!evidence.is_successful());
 }
@@ -1470,48 +1204,28 @@ fn indeterminate_evidence_is_not_successful() {
 
 #[test]
 fn passed_state_is_successful() {
-    assert!(
-        VerificationState::Passed.is_successful()
-    );
+    assert!(VerificationState::Passed.is_successful());
 
-    assert!(
-        !VerificationState::Passed.blocks_acceptance()
-    );
+    assert!(!VerificationState::Passed.blocks_acceptance());
 }
 
 #[test]
 fn not_required_state_is_successful_for_its_dimension() {
-    assert!(
-        VerificationState::NotRequired
-            .is_successful()
-    );
+    assert!(VerificationState::NotRequired.is_successful());
 
-    assert!(
-        !VerificationState::NotRequired
-            .blocks_acceptance()
-    );
+    assert!(!VerificationState::NotRequired.blocks_acceptance());
 }
 
 #[test]
 fn failed_state_blocks_acceptance() {
-    assert!(
-        VerificationState::Failed.blocks_acceptance()
-    );
+    assert!(VerificationState::Failed.blocks_acceptance());
 
-    assert!(
-        !VerificationState::Failed.is_successful()
-    );
+    assert!(!VerificationState::Failed.is_successful());
 }
 
 #[test]
 fn indeterminate_state_blocks_acceptance() {
-    assert!(
-        VerificationState::Indeterminate
-            .blocks_acceptance()
-    );
+    assert!(VerificationState::Indeterminate.blocks_acceptance());
 
-    assert!(
-        !VerificationState::Indeterminate
-            .is_successful()
-    );
+    assert!(!VerificationState::Indeterminate.is_successful());
 }

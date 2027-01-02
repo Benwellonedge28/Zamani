@@ -119,11 +119,7 @@ impl EnumPattern {
     /// Graph-level structural validation is responsible for checking that the
     /// referenced nodes exist and are compatible with the pattern.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        constructor: NodeId,
-        payload: Option<NodeId>,
-    ) -> Self {
+    pub const fn from_node(node: Node, constructor: NodeId, payload: Option<NodeId>) -> Self {
         Self {
             node,
             constructor,
@@ -134,7 +130,7 @@ impl EnumPattern {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -143,7 +139,7 @@ impl EnumPattern {
     /// Changing common-node properties may invalidate structural assumptions.
     /// Call the AST structural validator after mutation.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -157,14 +153,14 @@ impl EnumPattern {
     /// Returns this pattern's stable AST node ID.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source constructor/path node.
     #[inline]
     #[must_use]
-    pub fn constructor(&self) -> NodeId {
+    pub const fn constructor(&self) -> NodeId {
         self.constructor
     }
 
@@ -173,7 +169,7 @@ impl EnumPattern {
     /// `None` represents a unit-like constructor with no payload.
     #[inline]
     #[must_use]
-    pub fn payload(&self) -> Option<NodeId> {
+    pub const fn payload(&self) -> Option<NodeId> {
         self.payload
     }
 
@@ -193,7 +189,7 @@ impl EnumPattern {
     /// Returns whether this pattern has a payload.
     #[inline]
     #[must_use]
-    pub fn has_payload(&self) -> bool {
+    pub const fn has_payload(&self) -> bool {
         self.payload.is_some()
     }
 
@@ -226,10 +222,9 @@ impl AstNode for EnumPattern {
         &self.node
     }
 
-    /// Returns the deterministic direct children of this pattern.
     #[inline]
-    fn children(&self) -> Vec<NodeId> {
-        self.children().collect()
+    fn node_mut(&mut self) -> &mut Node {
+        &mut self.node
     }
 }
 
@@ -291,6 +286,6 @@ mod tests {
     #[test]
     fn payload_is_optional() {
         let payload: Option<NodeId> = None;
-        assert!(!payload.is_some());
+        assert!(payload.is_none());
     }
 }

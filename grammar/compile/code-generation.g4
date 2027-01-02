@@ -438,7 +438,7 @@ codeGenerationOutput
 
 
 codeGenerationOutputSpecification
-    : ARROW expression
+    : THIN_ARROW expression
     | ASSIGN expression
     | LBRACE codeGenerationOutputEntry* RBRACE
     ;

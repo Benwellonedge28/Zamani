@@ -265,7 +265,7 @@
 //!
 //! ## External representations
 //!
-//! External quantum formats such as OpenQASM and QIR must not be re-exported
+//! External quantum formats such as `OpenQASM` and QIR must not be re-exported
 //! from this module.
 //!
 //! Their conversion boundary belongs elsewhere:
@@ -318,10 +318,10 @@
 //! Callers should prefer:
 //!
 //! ```rust
-//! use crate::frontend::ast::node::builders::ExpressionBuilder;
-//! use crate::frontend::ast::node::builders::ProgramBuilder;
-//! use crate::frontend::ast::node::builders::StatementBuilder;
-//! use crate::frontend::ast::node::builders::TypeBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::ExpressionBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::ProgramBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::StatementBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::TypeBuilder;
 //! ```
 //!
 //! rather than reaching into individual implementation modules unless an
@@ -568,10 +568,10 @@
 //! boundary remains valid:
 //!
 //! ```rust
-//! use crate::frontend::ast::node::builders::ExpressionBuilder;
-//! use crate::frontend::ast::node::builders::ProgramBuilder;
-//! use crate::frontend::ast::node::builders::StatementBuilder;
-//! use crate::frontend::ast::node::builders::TypeBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::ExpressionBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::ProgramBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::StatementBuilder;
+//! use zamani_compiler::frontend::ast::node::builders::TypeBuilder;
 //! ```
 //!
 //! Concrete behavioral tests belong in their respective builder modules or
@@ -671,29 +671,13 @@ pub mod type_builder;
 // Stable public API
 // -----------------------------------------------------------------------------
 
-pub use expression_builder::{
-    ExpressionBuilder,
-    ExpressionBuilderError,
-    ExpressionBuilderResult,
-};
+pub use expression_builder::{ExpressionBuilder, ExpressionBuilderError, ExpressionBuilderResult};
 
-pub use program_builder::{
-    ProgramBuilder,
-    ProgramBuilderError,
-    ProgramBuilderResult,
-};
+pub use program_builder::{ProgramBuilder, ProgramBuilderError, ProgramBuilderResult};
 
-pub use statement_builder::{
-    StatementBuilder,
-    StatementBuilderError,
-    StatementBuilderResult,
-};
+pub use statement_builder::{StatementBuilder, StatementBuilderError, StatementBuilderResult};
 
-pub use type_builder::{
-    TypeBuilder,
-    TypeBuilderError,
-    TypeBuilderResult,
-};
+pub use type_builder::{TypeBuilder, TypeBuilderError, TypeBuilderResult};
 
 // -----------------------------------------------------------------------------
 // Compile-time architectural assertions
@@ -706,6 +690,7 @@ pub use type_builder::{
 /// documentation-backed API structure.
 #[doc(hidden)]
 #[inline]
+#[must_use]
 pub const fn builder_module_is_domain_neutral() -> bool {
     true
 }

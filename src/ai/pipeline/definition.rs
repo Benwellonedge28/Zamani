@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -245,10 +244,7 @@ impl PipelineOperationRef {
         validate_identifier("operation namespace", &namespace)?;
         validate_identifier("operation name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the operation namespace.
@@ -386,10 +382,7 @@ pub struct PipelineStageDefinition {
 
 impl PipelineStageDefinition {
     /// Construct a stage definition.
-    pub fn new(
-        id: PipelineStageId,
-        operation: PipelineOperationRef,
-    ) -> Self {
+    pub fn new(id: PipelineStageId, operation: PipelineOperationRef) -> Self {
         Self {
             id,
             operation,
@@ -421,10 +414,7 @@ impl PipelineStageDefinition {
     /// Add a port declaration.
     ///
     /// Port names must be unique within this stage, independent of direction.
-    pub fn add_port(
-        &mut self,
-        port: PipelinePort,
-    ) -> Result<(), PipelineDefinitionError> {
+    pub fn add_port(&mut self, port: PipelinePort) -> Result<(), PipelineDefinitionError> {
         if self.ports.iter().any(|existing| existing.name == port.name) {
             return Err(PipelineDefinitionError::DuplicatePort {
                 stage: self.id.clone(),
@@ -581,10 +571,7 @@ pub struct PipelineDefinitionBuilder {
 
 impl PipelineDefinitionBuilder {
     /// Construct a pipeline builder.
-    pub fn new(
-        id: AiPipelineId,
-        name: impl Into<String>,
-    ) -> Result<Self, PipelineDefinitionError> {
+    pub fn new(id: AiPipelineId, name: impl Into<String>) -> Result<Self, PipelineDefinitionError> {
         let name = name.into();
 
         validate_identifier("pipeline name", &name)?;
@@ -599,10 +586,7 @@ impl PipelineDefinitionBuilder {
     }
 
     /// Set the pipeline definition version.
-    pub fn version(
-        mut self,
-        version: PipelineDefinitionVersion,
-    ) -> Self {
+    pub fn version(mut self, version: PipelineDefinitionVersion) -> Self {
         self.version = version;
         self
     }
@@ -615,9 +599,7 @@ impl PipelineDefinitionBuilder {
         stage: PipelineStageDefinition,
     ) -> Result<(), PipelineDefinitionError> {
         if self.stages.iter().any(|existing| existing.id == stage.id) {
-            return Err(PipelineDefinitionError::DuplicateStage {
-                stage: stage.id,
-            });
+            return Err(PipelineDefinitionError::DuplicateStage { stage: stage.id });
         }
 
         self.stages.push(stage);
@@ -655,14 +637,10 @@ impl PipelineDefinitionBuilder {
 pub enum PipelineDefinitionError {
     /// A required identifier or name was empty or contained a control
     /// character.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A stage identity was already declared in this pipeline.
-    DuplicateStage {
-        stage: PipelineStageId,
-    },
+    DuplicateStage { stage: PipelineStageId },
 
     /// A port identity was already declared in this stage.
     DuplicatePort {
@@ -675,7 +653,10 @@ impl fmt::Display for PipelineDefinitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field } => {
-                write!(f, "{field} must be non-empty and contain no control characters")
+                write!(
+                    f,
+                    "{field} must be non-empty and contain no control characters"
+                )
             }
 
             Self::DuplicateStage { stage } => {
@@ -694,10 +675,7 @@ impl fmt::Display for PipelineDefinitionError {
 
 impl Error for PipelineDefinitionError {}
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), PipelineDefinitionError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), PipelineDefinitionError> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(PipelineDefinitionError::InvalidIdentifier { field });
     }
@@ -718,8 +696,7 @@ mod tests {
     }
 
     fn operation() -> PipelineOperationRef {
-        PipelineOperationRef::new("zamani.ai", "transform")
-            .expect("valid operation reference")
+        PipelineOperationRef::new("zamani.ai", "transform").expect("valid operation reference")
     }
 
     fn stage(id: &str) -> PipelineStageDefinition {
@@ -728,12 +705,9 @@ mod tests {
 
     #[test]
     fn creates_definition_with_canonical_pipeline_identity() {
-        let definition = PipelineDefinitionBuilder::new(
-            pipeline_id(1),
-            "example",
-        )
-        .expect("valid pipeline")
-        .build();
+        let definition = PipelineDefinitionBuilder::new(pipeline_id(1), "example")
+            .expect("valid pipeline")
+            .build();
 
         assert_eq!(definition.id(), pipeline_id(1));
         assert_eq!(definition.name(), "example");
@@ -744,11 +718,8 @@ mod tests {
 
     #[test]
     fn preserves_stage_declaration_order() {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(2),
-            "ordered",
-        )
-        .expect("valid pipeline");
+        let mut builder =
+            PipelineDefinitionBuilder::new(pipeline_id(2), "ordered").expect("valid pipeline");
 
         builder.add_stage(stage("first")).expect("first stage");
         builder.add_stage(stage("second")).expect("second stage");
@@ -767,13 +738,12 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_stage_ids() {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(3),
-            "duplicate",
-        )
-        .expect("valid pipeline");
+        let mut builder =
+            PipelineDefinitionBuilder::new(pipeline_id(3), "duplicate").expect("valid pipeline");
 
-        builder.add_stage(stage("stage")).expect("first declaration");
+        builder
+            .add_stage(stage("stage"))
+            .expect("first declaration");
 
         let error = builder
             .add_stage(stage("stage"))
@@ -791,23 +761,14 @@ mod tests {
 
         stage
             .add_port(
-                PipelinePort::new(
-                    "input",
-                    PipelinePortDirection::Input,
-                    None,
-                )
-                .expect("valid port"),
+                PipelinePort::new("input", PipelinePortDirection::Input, None).expect("valid port"),
             )
             .expect("first port");
 
         let error = stage
             .add_port(
-                PipelinePort::new(
-                    "input",
-                    PipelinePortDirection::Output,
-                    None,
-                )
-                .expect("valid port"),
+                PipelinePort::new("input", PipelinePortDirection::Output, None)
+                    .expect("valid port"),
             )
             .expect_err("port names must be unique");
 
@@ -851,44 +812,25 @@ mod tests {
     fn rejects_empty_names() {
         assert!(PipelineStageId::new("").is_err());
 
-        assert!(
-            PipelineOperationRef::new("namespace", "")
-                .is_err()
-        );
+        assert!(PipelineOperationRef::new("namespace", "").is_err());
 
-        assert!(
-            PipelineDefinitionBuilder::new(
-                pipeline_id(4),
-                "",
-            )
-            .is_err()
-        );
+        assert!(PipelineDefinitionBuilder::new(pipeline_id(4), "",).is_err());
     }
 
     #[test]
     fn rejects_control_characters() {
         assert!(PipelineStageId::new("stage\nname").is_err());
 
-        assert!(
-            PipelineOperationRef::new(
-                "namespace",
-                "operation\0name",
-            )
-            .is_err()
-        );
+        assert!(PipelineOperationRef::new("namespace", "operation\0name",).is_err());
     }
 
     #[test]
     fn metadata_is_deterministically_ordered() {
         let mut metadata = PipelineMetadata::new();
 
-        metadata
-            .insert("z", "last")
-            .expect("metadata entry");
+        metadata.insert("z", "last").expect("metadata entry");
 
-        metadata
-            .insert("a", "first")
-            .expect("metadata entry");
+        metadata.insert("a", "first").expect("metadata entry");
 
         let keys: Vec<_> = metadata.entries().keys().map(String::as_str).collect();
 
@@ -899,10 +841,7 @@ mod tests {
     fn metadata_replacement_is_explicit() {
         let mut metadata = PipelineMetadata::new();
 
-        assert_eq!(
-            metadata.insert("key", "first").expect("first value"),
-            None,
-        );
+        assert_eq!(metadata.insert("key", "first").expect("first value"), None,);
 
         assert_eq!(
             metadata.insert("key", "second").expect("replacement"),
@@ -914,11 +853,8 @@ mod tests {
 
     #[test]
     fn stage_lookup_uses_local_identity() {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(5),
-            "lookup",
-        )
-        .expect("valid pipeline");
+        let mut builder =
+            PipelineDefinitionBuilder::new(pipeline_id(5), "lookup").expect("valid pipeline");
 
         builder.add_stage(stage("known")).expect("stage");
 
@@ -932,37 +868,25 @@ mod tests {
     fn custom_definition_version_is_preserved() {
         let version = PipelineDefinitionVersion::new(2, 4, 7);
 
-        let definition = PipelineDefinitionBuilder::new(
-            pipeline_id(6),
-            "versioned",
-        )
-        .expect("valid pipeline")
-        .version(version)
-        .build();
+        let definition = PipelineDefinitionBuilder::new(pipeline_id(6), "versioned")
+            .expect("valid pipeline")
+            .version(version)
+            .build();
 
         assert_eq!(definition.version(), version);
     }
 
     #[test]
     fn no_hardware_identity_is_part_of_the_definition() {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(7),
-            "portable",
-        )
-        .expect("valid pipeline");
+        let mut builder =
+            PipelineDefinitionBuilder::new(pipeline_id(7), "portable").expect("valid pipeline");
 
         builder.add_stage(stage("compute")).expect("stage");
 
         let definition = builder.build();
 
-        assert_eq!(
-            definition.stages()[0].operation().namespace(),
-            "zamani.ai",
-        );
+        assert_eq!(definition.stages()[0].operation().namespace(), "zamani.ai",);
 
-        assert_eq!(
-            definition.stages()[0].operation().name(),
-            "transform",
-        );
+        assert_eq!(definition.stages()[0].operation().name(), "transform",);
     }
 }

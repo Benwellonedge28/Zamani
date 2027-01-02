@@ -761,7 +761,7 @@ dataRecordField
     : visibilityModifier?
       IDENTIFIER
       COLON
-      typeExpr
+      typeExpression
       dataRecordFieldModifier*
       dataRecordDefault?
       SEMICOLON
@@ -774,7 +774,7 @@ dataRecordFieldModifier
     | IMMUTABLE
     | COMPUTED
     | INDEXED
-    | UNIQUE
+    | UNIQUE_KW
     | KEY
     ;
 
@@ -811,19 +811,19 @@ dataSequenceDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSequenceOption*
       dataInitializer?
       SEMICOLON
     ;
 
 dataSequenceOption
-    : ORDERED
-    | LAZY
-    | EAGER
-    | PERSISTENT
-    | EPHEMERAL
-    | MUTABLE
+    : ORDERED_KW
+    | LAZY_KW
+    | EAGER_KW
+    | PERSISTENT_KW
+    | EPHEMERAL_KW
+    | MUTABLE_KW
     | IMMUTABLE
     ;
 
@@ -860,7 +860,7 @@ dataSourceDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSourceEndpoint?
       dataSourceOption*
       SEMICOLON
@@ -875,8 +875,8 @@ dataSourceOption
     | READ_WRITE
     | STREAMING
     | BATCH
-    | REPLAYABLE
-    | NON_REPLAYABLE
+    | REPLAYABLE_KW
+    | NON_REPLAYABLE_KW
     ;
 
 
@@ -892,18 +892,18 @@ dataSinkDecl
       IDENTIFIER
       genericParameters?
       COLON
-      typeExpr
+      typeExpression
       dataSinkEndpoint?
       dataSinkOption*
       SEMICOLON
     ;
 
 dataSinkEndpoint
-    : TO expression
+    : TO_KW expression
     ;
 
 dataSinkOption
-    : APPEND
+    : APPEND_KW
     | REPLACE
     | UPSERT
     | STREAMING
@@ -1163,7 +1163,7 @@ dataValidationOption
 dataMovementStmt
     : MOVE
       expression
-      TO
+      TO_KW
       expression
       dataMovementOption*
       SEMICOLON
@@ -1173,7 +1173,7 @@ dataMovementOption
     : REQUIRES LPAREN expression RPAREN
     | CONSTRAINT LPAREN expression RPAREN
     | PREFERS LPAREN expression RPAREN
-    | USING expression
+    | USING_KW expression
     ;
 
 
@@ -1184,7 +1184,7 @@ dataMovementOption
  */
 
 dataMaterializationStmt
-    : MATERIALIZE
+    : MATERIALIZE_KW
       expression
       dataMaterializationOption*
       SEMICOLON
@@ -1192,7 +1192,7 @@ dataMaterializationStmt
 
 dataMaterializationOption
     : AS expression
-    | USING expression
+    | USING_KW expression
     | REQUIRES LPAREN expression RPAREN
     | CONSTRAINT LPAREN expression RPAREN
     | PREFERS LPAREN expression RPAREN
@@ -1210,7 +1210,7 @@ dataMaterializationOption
 
 dataPartitionDecl
     : visibilityModifier?
-      PARTITION
+      PARTITION_KW
       IDENTIFIER
       dataPartitionSource?
       dataPartitionStrategy?
@@ -1233,14 +1233,14 @@ dataPartitionKey
 
 dataPartitionOption
     : BALANCED
-    | ORDERED
+    | ORDERED_KW
     | STABLE
     | ADAPTIVE
     | DYNAMIC
     ;
 
 dataPartitionStmt
-    : PARTITION
+    : PARTITION_KW
       expression
       dataPartitionStatementOption*
       SEMICOLON
@@ -1249,7 +1249,7 @@ dataPartitionStmt
 dataPartitionStatementOption
     : BY expression
     | KEY expression
-    | USING expression
+    | USING_KW expression
     | REQUIRES LPAREN expression RPAREN
     | CONSTRAINT LPAREN expression RPAREN
     | PREFERS LPAREN expression RPAREN
@@ -1325,7 +1325,7 @@ dataReplicationStmt
 
 dataReplicationStatementPolicy
     : FACTOR expression
-    | USING expression
+    | USING_KW expression
     | REQUIRES LPAREN expression RPAREN
     | CONSTRAINT LPAREN expression RPAREN
     | PREFERS LPAREN expression RPAREN
@@ -1374,7 +1374,7 @@ dataContractInvariant
     ;
 
 dataContractProperty
-    : IDENTIFIER COLON typeExpr SEMICOLON
+    : IDENTIFIER COLON typeExpression SEMICOLON
     ;
 
 

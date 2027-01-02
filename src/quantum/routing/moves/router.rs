@@ -199,24 +199,13 @@
 
 use std::collections::HashMap;
 use std::fmt;
-use std::time::Duration;
 
 use crate::quantum::routing::config::RoutingConfig;
-use crate::quantum::routing::errors::{
-    RoutingError,
-    RoutingErrorContext,
-    RoutingStage,
-};
-use crate::quantum::routing::mapping::{
-    QubitMapping,
-    QubitMappingSnapshot,
-};
+use crate::quantum::routing::errors::{RoutingError, RoutingErrorContext, RoutingStage};
+use crate::quantum::routing::mapping::{QubitMapping, QubitMappingSnapshot};
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    LogicalQubitId,
-    PhysicalQubitId,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, RoutingMove, RoutingOperation,
 };
 
 // =============================================================================
@@ -309,6 +298,9 @@ pub enum MovementRequest {
 
         /// Second physical endpoint.
         b: PhysicalQubitId,
+
+        /// Gate whose interaction the bridge mediates.
+        gate: GateIdentity,
     },
 
     /// Apply a complete physical permutation.
@@ -339,7 +331,7 @@ impl MovementRequest {
 
     /// Returns the number of physical endpoints touched by this request.
     #[must_use]
-    pub fn endpoint_count(&self) -> usize {
+    pub const fn endpoint_count(&self) -> usize {
         match self {
             Self::Swap { .. } => 2,
             Self::Bridge { .. } => 3,
@@ -352,32 +344,67 @@ impl MovementRequest {
     ///
     /// This conversion does not validate topology. Validation is the
     /// responsibility of `MovementRouter`.
-    #[must_use]
-    pub fn into_routing_operation(self) -> RoutingOperation {
+    ///
+    /// A permutation is recorded as the complete logical-to-physical mapping
+    /// it produces, so the mapping in force before the movement is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a permutation cannot be applied to `mapping`.
+    pub fn into_routing_operation(
+        self,
+        mapping: &QubitMapping,
+    ) -> Result<RoutingOperation, RoutingError> {
         match self {
-            Self::Swap { a, b } => RoutingOperation::Swap { a, b },
+            Self::Swap { a, b } => Ok(RoutingOperation::Move(RoutingMove::Swap { a, b })),
 
-            Self::Bridge { a, bridge, b } => {
-                RoutingOperation::Bridge {
+            Self::Bridge { a, bridge, b, gate } => {
+                Ok(RoutingOperation::Move(RoutingMove::Bridge {
                     a,
                     bridge,
                     b,
-                }
+                    gate,
+                }))
             }
 
-            Self::Permutation { mapping } => {
-                RoutingOperation::Permutation {
-                    mapping,
-                }
+            Self::Permutation {
+                mapping: permutation,
+            } => {
+                let resulting = permuted_assignments(mapping, &permutation)?;
+
+                Ok(RoutingOperation::Move(RoutingMove::Permutation {
+                    mapping: resulting,
+                }))
             }
         }
     }
 }
 
+/// Returns the complete logical-to-physical assignment produced by applying a
+/// closed physical permutation (`source -> destination`) to `mapping`.
+fn permuted_assignments(
+    mapping: &QubitMapping,
+    permutation: &[(PhysicalQubitId, PhysicalQubitId)],
+) -> Result<Vec<(LogicalQubitId, PhysicalQubitId)>, RoutingError> {
+    let mut resulting = Vec::with_capacity(mapping.len());
+
+    for (logical, physical) in mapping.logical_to_physical() {
+        let destination = permutation
+            .iter()
+            .find_map(|&(source, destination)| (source == physical).then_some(destination))
+            .unwrap_or(physical);
+
+        resulting.push((logical, destination));
+    }
+
+    // The mapping type checks that no two logical qubits share a location.
+    QubitMapping::from_assignments(resulting.iter().copied())?;
+
+    Ok(resulting)
+}
+
 impl From<(PhysicalQubitId, PhysicalQubitId)> for MovementRequest {
-    fn from(
-        endpoints: (PhysicalQubitId, PhysicalQubitId),
-    ) -> Self {
+    fn from(endpoints: (PhysicalQubitId, PhysicalQubitId)) -> Self {
         Self::Swap {
             a: endpoints.0,
             b: endpoints.1,
@@ -411,7 +438,7 @@ pub struct MovementRecord {
 impl MovementRecord {
     /// Creates a movement record.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         index: usize,
         kind: MovementKind,
         operation: RoutingOperation,
@@ -475,40 +502,27 @@ impl MovementStatistics {
     ///
     /// Returns `None` if any counter would overflow.
     #[must_use]
-    pub const fn checked_add(
-        self,
-        other: Self,
-    ) -> Option<Self> {
+    pub fn checked_add(self, other: Self) -> Option<Self> {
         Some(Self {
-            total_movements: self
-                .total_movements
-                .checked_add(other.total_movements)?,
+            total_movements: self.total_movements.checked_add(other.total_movements)?,
 
             swaps: self.swaps.checked_add(other.swaps)?,
 
             bridges: self.bridges.checked_add(other.bridges)?,
 
-            permutations: self
-                .permutations
-                .checked_add(other.permutations)?,
+            permutations: self.permutations.checked_add(other.permutations)?,
 
             rejected: self.rejected.checked_add(other.rejected)?,
 
             committed_transactions: self
                 .committed_transactions
-                .checked_add(
-                    other.committed_transactions,
-                )?,
+                .checked_add(other.committed_transactions)?,
 
             rolled_back_transactions: self
                 .rolled_back_transactions
-                .checked_add(
-                    other.rolled_back_transactions,
-                )?,
+                .checked_add(other.rolled_back_transactions)?,
 
-            endpoint_updates: self
-                .endpoint_updates
-                .checked_add(other.endpoint_updates)?,
+            endpoint_updates: self.endpoint_updates.checked_add(other.endpoint_updates)?,
         })
     }
 }
@@ -529,8 +543,8 @@ impl MovementStatistics {
 /// operation stream.
 ///
 /// This provides a strong failure guarantee for speculative routing.
-pub struct MovementTransaction<'a> {
-    router: &'a mut MovementRouter,
+pub struct MovementTransaction<'t, 'a> {
+    router: &'t mut MovementRouter<'a>,
     mapping_snapshot: QubitMappingSnapshot,
     operations_len: usize,
     history_len: usize,
@@ -538,24 +552,23 @@ pub struct MovementTransaction<'a> {
     committed: bool,
 }
 
-impl<'a> MovementTransaction<'a> {
+impl MovementTransaction<'_, '_> {
     /// Applies a movement inside this transaction.
-    pub fn apply(
-        &mut self,
-        request: MovementRequest,
-    ) -> Result<(), RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
+    pub fn apply(&mut self, request: MovementRequest) -> Result<(), RoutingError> {
         self.router.apply_internal(request)
     }
 
     /// Returns the number of movements applied during this transaction.
     #[must_use]
-    pub fn movement_count(&self) -> usize {
+    pub const fn movement_count(&self) -> usize {
         self.router
             .statistics
             .total_movements
-            .saturating_sub(
-                self.statistics_snapshot.total_movements,
-            )
+            .saturating_sub(self.statistics_snapshot.total_movements)
     }
 
     /// Returns the current transaction output operations.
@@ -567,27 +580,28 @@ impl<'a> MovementTransaction<'a> {
     /// Commits the transaction.
     ///
     /// Once committed, the transaction no longer owns rollback responsibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_with` fails.
     pub fn commit(mut self) -> Result<(), RoutingError> {
         self.router
             .mapping
-            .validate(self.router.topology)
-            .map_err(|error| {
+            .validate_with(|physical| self.router.topology.contains(physical))
+            .inspect_err(|_| {
                 self.router.record_rejection();
-                error
             })?;
 
-        self.router.statistics.committed_transactions =
-            self.router
-                .statistics
-                .committed_transactions
-                .checked_add(1)
-                .ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "movement transaction commit counter overflow"
-                                .to_string(),
-                    }
-                })?;
+        self.router.statistics.committed_transactions = self
+            .router
+            .statistics
+            .committed_transactions
+            .checked_add(1)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant(
+                    "movement transaction commit counter overflow".to_string(),
+                )
+            })?;
 
         self.committed = true;
 
@@ -595,6 +609,10 @@ impl<'a> MovementTransaction<'a> {
     }
 
     /// Explicitly rolls back the transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `rollback_internal` fails.
     pub fn rollback(mut self) -> Result<(), RoutingError> {
         self.rollback_internal()?;
         self.committed = true;
@@ -602,44 +620,28 @@ impl<'a> MovementTransaction<'a> {
     }
 
     fn rollback_internal(&mut self) -> Result<(), RoutingError> {
-        self.router
-            .mapping
-            .restore(&self.mapping_snapshot)
-            .map_err(|error| {
-                RoutingError::InternalInvariantViolation {
-                    message: format!(
-                        "failed to restore movement transaction mapping: {error}"
-                    ),
-                }
-            })?;
+        self.router.mapping.restore(self.mapping_snapshot.clone());
 
-        self.router
-            .operations
-            .truncate(self.operations_len);
+        self.router.operations.truncate(self.operations_len);
 
         self.router.history.truncate(self.history_len);
 
-        self.router.statistics =
-            self.statistics_snapshot;
+        self.router.statistics = self.statistics_snapshot;
 
-        self.router.statistics.rolled_back_transactions =
-            self.router
-                .statistics
-                .rolled_back_transactions
-                .checked_add(1)
-                .ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "movement rollback counter overflow"
-                                .to_string(),
-                    }
-                })?;
+        self.router.statistics.rolled_back_transactions = self
+            .router
+            .statistics
+            .rolled_back_transactions
+            .checked_add(1)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant("movement rollback counter overflow".to_string())
+            })?;
 
         Ok(())
     }
 }
 
-impl Drop for MovementTransaction<'_> {
+impl Drop for MovementTransaction<'_, '_> {
     fn drop(&mut self) {
         if !self.committed {
             let _ = self.rollback_internal();
@@ -697,10 +699,10 @@ pub struct MovementRouter<'a> {
     max_transaction_operations: usize,
 
     /// Optional mapping from physical qubits to roles/availability.
-///
-/// The current topology remains the authoritative hardware resource source.
-/// This field exists only for movement-layer policy overrides and is empty by
-/// default.
+    ///
+    /// The current topology remains the authoritative hardware resource source.
+    /// This field exists only for movement-layer policy overrides and is empty by
+    /// default.
     blocked_physical: HashMap<PhysicalQubitId, bool>,
 }
 
@@ -713,6 +715,10 @@ impl<'a> MovementRouter<'a> {
     ///
     /// The supplied mapping is cloned. The caller's mapping is therefore never
     /// mutated by this object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` or `validate_with` fails.
     pub fn new(
         topology: &'a Topology,
         mapping: &QubitMapping,
@@ -720,23 +726,11 @@ impl<'a> MovementRouter<'a> {
     ) -> Result<Self, RoutingError> {
         topology.validate()?;
 
-        mapping.validate(topology)?;
+        mapping.validate_with(|physical| topology.contains(physical))?;
 
-        let max_history_entries =
-            DEFAULT_MAX_HISTORY_ENTRIES;
+        let max_history_entries = DEFAULT_MAX_HISTORY_ENTRIES;
 
-        let max_transaction_operations =
-            DEFAULT_MAX_TRANSACTION_OPERATIONS;
-
-        if config.max_operations == 0 {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "routing configuration max_operations must be greater than zero"
-                            .to_string(),
-                },
-            );
-        }
+        let max_transaction_operations = DEFAULT_MAX_TRANSACTION_OPERATIONS;
 
         Ok(Self {
             topology,
@@ -752,6 +746,10 @@ impl<'a> MovementRouter<'a> {
     }
 
     /// Creates a movement router with explicit diagnostic-history limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the value is rejected.
     pub fn with_limits(
         topology: &'a Topology,
         mapping: &QubitMapping,
@@ -760,33 +758,24 @@ impl<'a> MovementRouter<'a> {
         max_transaction_operations: usize,
     ) -> Result<Self, RoutingError> {
         if max_history_entries == 0 {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "max_history_entries must be greater than zero"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                "max_history_entries must be greater than zero".to_string(),
+            ));
         }
 
         if max_transaction_operations == 0 {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "max_transaction_operations must be greater than zero"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                "max_transaction_operations must be greater than zero".to_string(),
+            ));
         }
 
-        let mut router =
-            Self::new(topology, mapping, config)?;
+        let mut router = Self::new(topology, mapping, config)?;
 
-        router.max_history_entries =
-            max_history_entries;
+        router.max_history_entries = max_history_entries;
 
-        router.max_transaction_operations =
-            max_transaction_operations;
+        router.max_transaction_operations = max_transaction_operations;
 
         Ok(router)
     }
@@ -797,7 +786,7 @@ impl<'a> MovementRouter<'a> {
 
     /// Returns the current working mapping.
     #[must_use]
-    pub fn mapping(&self) -> &QubitMapping {
+    pub const fn mapping(&self) -> &QubitMapping {
         &self.mapping
     }
 
@@ -833,7 +822,7 @@ impl<'a> MovementRouter<'a> {
 
     /// Returns the number of committed movement operations.
     #[must_use]
-    pub fn movement_count(&self) -> usize {
+    pub const fn movement_count(&self) -> usize {
         self.statistics.total_movements
     }
 
@@ -855,6 +844,10 @@ impl<'a> MovementRouter<'a> {
     /// It is useful for dynamic routing where a physical resource becomes
     /// temporarily unavailable without requiring reconstruction of the entire
     /// topology.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `ensure_physical_exists` fails.
     pub fn set_physical_blocked(
         &mut self,
         physical: PhysicalQubitId,
@@ -863,8 +856,7 @@ impl<'a> MovementRouter<'a> {
         self.ensure_physical_exists(physical)?;
 
         if blocked {
-            self.blocked_physical
-                .insert(physical, true);
+            self.blocked_physical.insert(physical, true);
         } else {
             self.blocked_physical.remove(&physical);
         }
@@ -874,10 +866,7 @@ impl<'a> MovementRouter<'a> {
 
     /// Returns whether a physical qubit is movement-blocked.
     #[must_use]
-    pub fn is_physical_blocked(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> bool {
+    pub fn is_physical_blocked(&self, physical: PhysicalQubitId) -> bool {
         self.blocked_physical
             .get(&physical)
             .copied()
@@ -891,9 +880,7 @@ impl<'a> MovementRouter<'a> {
     /// Starts an explicit movement transaction.
     ///
     /// The transaction must be committed for its changes to survive.
-    pub fn begin_transaction(
-        &'a mut self,
-    ) -> MovementTransaction<'a> {
+    pub fn begin_transaction(&mut self) -> MovementTransaction<'_, 'a> {
         MovementTransaction {
             mapping_snapshot: self.mapping.snapshot(),
             operations_len: self.operations.len(),
@@ -908,10 +895,11 @@ impl<'a> MovementRouter<'a> {
     ///
     /// This is the normal API for algorithms that already know the selected
     /// movement.
-    pub fn apply(
-        &mut self,
-        request: MovementRequest,
-    ) -> Result<(), RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
+    pub fn apply(&mut self, request: MovementRequest) -> Result<(), RoutingError> {
         let snapshot = self.mapping.snapshot();
         let operations_len = self.operations.len();
         let history_len = self.history.len();
@@ -919,16 +907,12 @@ impl<'a> MovementRouter<'a> {
 
         match self.apply_internal(request) {
             Ok(()) => {
-                if let Err(error) =
-                    self.mapping.validate(self.topology)
+                if let Err(error) = self
+                    .mapping
+                    .validate_with(|physical| self.topology.contains(physical))
+                    .map_err(RoutingError::from)
                 {
-                    let _ = self
-                        .restore_state(
-                            &snapshot,
-                            operations_len,
-                            history_len,
-                            statistics,
-                        );
+                    let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
                     self.record_rejection();
 
@@ -939,12 +923,7 @@ impl<'a> MovementRouter<'a> {
             }
 
             Err(error) => {
-                let _ = self.restore_state(
-                    &snapshot,
-                    operations_len,
-                    history_len,
-                    statistics,
-                );
+                let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
                 self.record_rejection();
 
@@ -957,22 +936,20 @@ impl<'a> MovementRouter<'a> {
     ///
     /// If any movement fails, all earlier movements in the batch are rolled
     /// back.
-    pub fn apply_batch(
-        &mut self,
-        requests: &[MovementRequest],
-    ) -> Result<(), RoutingError> {
-        if requests.len()
-            > self.max_transaction_operations
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "movement batch contains {} operations; maximum is {}",
-                        requests.len(),
-                        self.max_transaction_operations
-                    ),
-                },
-            );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the change cannot be applied.
+    pub fn apply_batch(&mut self, requests: &[MovementRequest]) -> Result<(), RoutingError> {
+        if requests.len() > self.max_transaction_operations {
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                format!(
+                    "movement batch contains {} operations; maximum is {}",
+                    requests.len(),
+                    self.max_transaction_operations
+                ),
+            ));
         }
 
         let snapshot = self.mapping.snapshot();
@@ -981,15 +958,8 @@ impl<'a> MovementRouter<'a> {
         let statistics = self.statistics;
 
         for request in requests {
-            if let Err(error) =
-                self.apply_internal(request.clone())
-            {
-                let _ = self.restore_state(
-                    &snapshot,
-                    operations_len,
-                    history_len,
-                    statistics,
-                );
+            if let Err(error) = self.apply_internal(request.clone()) {
+                let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
                 self.record_rejection();
 
@@ -997,15 +967,12 @@ impl<'a> MovementRouter<'a> {
             }
         }
 
-        if let Err(error) =
-            self.mapping.validate(self.topology)
+        if let Err(error) = self
+            .mapping
+            .validate_with(|physical| self.topology.contains(physical))
+            .map_err(RoutingError::from)
         {
-            let _ = self.restore_state(
-                &snapshot,
-                operations_len,
-                history_len,
-                statistics,
-            );
+            let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
             self.record_rejection();
 
@@ -1013,28 +980,14 @@ impl<'a> MovementRouter<'a> {
         }
 
         self.statistics.committed_transactions =
-            match self
-                .statistics
-                .committed_transactions
-                .checked_add(1)
-            {
-                Some(value) => value,
-                None => {
-                    let _ = self.restore_state(
-                        &snapshot,
-                        operations_len,
-                        history_len,
-                        statistics,
-                    );
+            if let Some(value) = self.statistics.committed_transactions.checked_add(1) {
+                value
+            } else {
+                let _ = self.restore_state(&snapshot, operations_len, history_len, statistics);
 
-                    return Err(
-                        RoutingError::InternalInvariantViolation {
-                            message:
-                                "movement transaction counter overflow"
-                                    .to_string(),
-                        },
-                    );
-                }
+                return Err(RoutingError::internal_invariant(
+                    "movement transaction counter overflow".to_string(),
+                ));
             };
 
         Ok(())
@@ -1052,19 +1005,20 @@ impl<'a> MovementRouter<'a> {
     /// - the physical edge is usable;
     /// - neither endpoint is blocked;
     /// - the mapping remains valid after the swap.
-    pub fn swap(
-        &mut self,
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Result<(), RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    pub fn swap(&mut self, a: PhysicalQubitId, b: PhysicalQubitId) -> Result<(), RoutingError> {
         self.apply(MovementRequest::Swap { a, b })
     }
 
     /// Applies a sequence of adjacent physical SWAPs atomically.
-    pub fn swap_path(
-        &mut self,
-        path: &[PhysicalQubitId],
-    ) -> Result<(), RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    pub fn swap_path(&mut self, path: &[PhysicalQubitId]) -> Result<(), RoutingError> {
         if path.len() < 2 {
             return Ok(());
         }
@@ -1072,14 +1026,13 @@ impl<'a> MovementRouter<'a> {
         let swap_count = path.len() - 1;
 
         if swap_count > self.max_transaction_operations {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "SWAP path contains {swap_count} moves; maximum is {}",
-                        self.max_transaction_operations
-                    ),
-                },
-            );
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                format!(
+                    "SWAP path contains {swap_count} moves; maximum is {}",
+                    self.max_transaction_operations
+                ),
+            ));
         }
 
         let requests: Vec<_> = path
@@ -1101,17 +1054,18 @@ impl<'a> MovementRouter<'a> {
     ///
     /// The movement layer validates the physical geometry but does not invent
     /// a backend decomposition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn bridge(
         &mut self,
         a: PhysicalQubitId,
         bridge: PhysicalQubitId,
         b: PhysicalQubitId,
+        gate: GateIdentity,
     ) -> Result<(), RoutingError> {
-        self.apply(MovementRequest::Bridge {
-            a,
-            bridge,
-            b,
-        })
+        self.apply(MovementRequest::Bridge { a, bridge, b, gate })
     }
 
     // =========================================================================
@@ -1135,6 +1089,10 @@ impl<'a> MovementRouter<'a> {
     /// state(p1) -> p2
     /// state(p2) -> p0
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn permutation(
         &mut self,
         mapping: &[(PhysicalQubitId, PhysicalQubitId)],
@@ -1148,32 +1106,19 @@ impl<'a> MovementRouter<'a> {
     // Internal execution
     // =========================================================================
 
-    fn apply_internal(
-        &mut self,
-        request: MovementRequest,
-    ) -> Result<(), RoutingError> {
+    fn apply_internal(&mut self, request: MovementRequest) -> Result<(), RoutingError> {
         self.ensure_operation_capacity()?;
 
         match request {
-            MovementRequest::Swap { a, b } => {
-                self.apply_swap(a, b)
-            }
+            MovementRequest::Swap { a, b } => self.apply_swap(a, b),
 
-            MovementRequest::Bridge { a, bridge, b } => {
-                self.apply_bridge(a, bridge, b)
-            }
+            MovementRequest::Bridge { a, bridge, b, gate } => self.apply_bridge(a, bridge, b, gate),
 
-            MovementRequest::Permutation { mapping } => {
-                self.apply_permutation(&mapping)
-            }
+            MovementRequest::Permutation { mapping } => self.apply_permutation(&mapping),
         }
     }
 
-    fn apply_swap(
-        &mut self,
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Result<(), RoutingError> {
+    fn apply_swap(&mut self, a: PhysicalQubitId, b: PhysicalQubitId) -> Result<(), RoutingError> {
         self.ensure_distinct_physical(a, b)?;
         self.ensure_physical_exists(a)?;
         self.ensure_physical_exists(b)?;
@@ -1181,53 +1126,38 @@ impl<'a> MovementRouter<'a> {
         self.ensure_not_blocked(b)?;
 
         if !self.topology.is_adjacent(a, b) {
-            return Err(
-                self.movement_error(
-                    "SWAP endpoints are not adjacent in the target topology",
-                    Some(a),
-                    Some(b),
-                ),
-            );
+            return Err(self.movement_error(
+                "SWAP endpoints are not adjacent in the target topology",
+                Some(a),
+                Some(b),
+            ));
         }
 
         let before = self.mapping.snapshot();
 
+        self.mapping.swap_physical(a, b).map_err(|error| {
+            self.movement_error(
+                &format!("failed to apply physical SWAP to mapping: {error}"),
+                Some(a),
+                Some(b),
+            )
+        })?;
+
         self.mapping
-            .swap_physical(a, b)
+            .validate_with(|physical| self.topology.contains(physical))
             .map_err(|error| {
                 self.movement_error(
-                    &format!(
-                        "failed to apply physical SWAP to mapping: {error}"
-                    ),
+                    &format!("mapping became invalid after SWAP: {error}"),
                     Some(a),
                     Some(b),
                 )
             })?;
 
-        self.mapping
-            .validate(self.topology)
-            .map_err(|error| {
-                self.movement_error(
-                    &format!(
-                        "mapping became invalid after SWAP: {error}"
-                    ),
-                    Some(a),
-                    Some(b),
-                )
-            })?;
-
-        let operation =
-            RoutingOperation::Swap { a, b };
+        let operation = RoutingOperation::Move(RoutingMove::Swap { a, b });
 
         let after = self.mapping.snapshot();
 
-        self.record(
-            MovementKind::Swap,
-            operation,
-            before,
-            after,
-            2,
-        )?;
+        self.record(MovementKind::Swap, operation, before, after, 2)?;
 
         Ok(())
     }
@@ -1237,6 +1167,7 @@ impl<'a> MovementRouter<'a> {
         a: PhysicalQubitId,
         bridge: PhysicalQubitId,
         b: PhysicalQubitId,
+        gate: GateIdentity,
     ) -> Result<(), RoutingError> {
         self.ensure_distinct_physical(a, bridge)?;
         self.ensure_distinct_physical(bridge, b)?;
@@ -1251,23 +1182,19 @@ impl<'a> MovementRouter<'a> {
         self.ensure_not_blocked(b)?;
 
         if !self.topology.is_adjacent(a, bridge) {
-            return Err(
-                self.movement_error(
-                    "bridge first endpoint is not adjacent to the bridge qubit",
-                    Some(a),
-                    Some(bridge),
-                ),
-            );
+            return Err(self.movement_error(
+                "bridge first endpoint is not adjacent to the bridge qubit",
+                Some(a),
+                Some(bridge),
+            ));
         }
 
         if !self.topology.is_adjacent(bridge, b) {
-            return Err(
-                self.movement_error(
-                    "bridge second endpoint is not adjacent to the bridge qubit",
-                    Some(bridge),
-                    Some(b),
-                ),
-            );
+            return Err(self.movement_error(
+                "bridge second endpoint is not adjacent to the bridge qubit",
+                Some(bridge),
+                Some(b),
+            ));
         }
 
         let before = self.mapping.snapshot();
@@ -1279,40 +1206,21 @@ impl<'a> MovementRouter<'a> {
         //
         // The operation is still recorded so downstream synthesis can lower it
         // according to the target backend.
-        let operation =
-            RoutingOperation::Bridge {
-                a,
-                bridge,
-                b,
-            };
+        let operation = RoutingOperation::Move(RoutingMove::Bridge { a, bridge, b, gate });
 
         let after = self.mapping.snapshot();
 
-        self.record(
-            MovementKind::Bridge,
-            operation,
-            before,
-            after,
-            3,
-        )?;
+        self.record(MovementKind::Bridge, operation, before, after, 3)?;
 
         Ok(())
     }
 
     fn apply_permutation(
         &mut self,
-        permutation: &[
-            (PhysicalQubitId, PhysicalQubitId)
-        ],
+        permutation: &[(PhysicalQubitId, PhysicalQubitId)],
     ) -> Result<(), RoutingError> {
         if permutation.is_empty() {
-            return Err(
-                self.movement_error(
-                    "physical permutation cannot be empty",
-                    None,
-                    None,
-                ),
-            );
+            return Err(self.movement_error("physical permutation cannot be empty", None, None));
         }
 
         self.validate_permutation(permutation)?;
@@ -1322,19 +1230,16 @@ impl<'a> MovementRouter<'a> {
         self.apply_physical_permutation(permutation)?;
 
         self.mapping
-            .validate(self.topology)
+            .validate_with(|physical| self.topology.contains(physical))
             .map_err(|error| {
-                RoutingError::InternalInvariantViolation {
-                    message: format!(
-                        "mapping became invalid after physical permutation: {error}"
-                    ),
-                }
+                RoutingError::internal_invariant(format!(
+                    "mapping became invalid after physical permutation: {error}"
+                ))
             })?;
 
-        let operation =
-            RoutingOperation::Permutation {
-                mapping: permutation.to_vec(),
-            };
+        let operation = RoutingOperation::Move(RoutingMove::Permutation {
+            mapping: self.mapping.logical_to_physical(),
+        });
 
         let after = self.mapping.snapshot();
 
@@ -1355,19 +1260,11 @@ impl<'a> MovementRouter<'a> {
 
     fn validate_permutation(
         &self,
-        permutation: &[
-            (PhysicalQubitId, PhysicalQubitId)
-        ],
+        permutation: &[(PhysicalQubitId, PhysicalQubitId)],
     ) -> Result<(), RoutingError> {
-        let mut sources =
-            std::collections::HashSet::with_capacity(
-                permutation.len(),
-            );
+        let mut sources = std::collections::HashSet::with_capacity(permutation.len());
 
-        let mut destinations =
-            std::collections::HashSet::with_capacity(
-                permutation.len(),
-            );
+        let mut destinations = std::collections::HashSet::with_capacity(permutation.len());
 
         for &(source, destination) in permutation {
             self.ensure_physical_exists(source)?;
@@ -1377,44 +1274,33 @@ impl<'a> MovementRouter<'a> {
             self.ensure_not_blocked(destination)?;
 
             if source == destination {
-                return Err(
-                    self.movement_error(
-                        "permutation contains an identity movement; omit source == destination entries",
-                        Some(source),
-                        Some(destination),
-                    ),
-                );
+                return Err(self.movement_error(
+                    "permutation contains an identity movement; omit source == destination entries",
+                    Some(source),
+                    Some(destination),
+                ));
             }
 
             if !sources.insert(source) {
-                return Err(
-                    RoutingError::InvalidConfiguration {
-                        message: format!(
-                            "physical permutation contains duplicate source {source}"
-                        ),
-                    },
-                );
+                return Err(RoutingError::invalid_configuration(
+                    "move_router",
+                    format!("physical permutation contains duplicate source {source}"),
+                ));
             }
 
             if !destinations.insert(destination) {
-                return Err(
-                    RoutingError::InvalidConfiguration {
-                        message: format!(
-                            "physical permutation contains duplicate destination {destination}"
-                        ),
-                    },
-                );
+                return Err(RoutingError::invalid_configuration(
+                    "move_router",
+                    format!("physical permutation contains duplicate destination {destination}"),
+                ));
             }
         }
 
         if sources.len() != destinations.len() {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message:
-                        "physical permutation has unequal source and destination cardinality"
-                            .to_string(),
-                },
-            );
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                "physical permutation has unequal source and destination cardinality".to_string(),
+            ));
         }
 
         // A permutation must preserve the state-space cardinality of its
@@ -1428,11 +1314,9 @@ impl<'a> MovementRouter<'a> {
         for destination in &destinations {
             if !sources.contains(destination) {
                 return Err(
-                    RoutingError::InvalidConfiguration {
-                        message: format!(
+                    RoutingError::invalid_configuration("move_router", format!(
                             "physical permutation is not closed: destination {destination} is not among the sources"
-                        ),
-                    },
+                        )),
                 );
             }
         }
@@ -1442,34 +1326,32 @@ impl<'a> MovementRouter<'a> {
 
     fn apply_physical_permutation(
         &mut self,
-        permutation: &[
-            (PhysicalQubitId, PhysicalQubitId)
-        ],
+        permutation: &[(PhysicalQubitId, PhysicalQubitId)],
     ) -> Result<(), RoutingError> {
         //
         // Resolve the logical occupants first. This is essential because
         // sequentially mutating the mapping while reading the same locations
         // would otherwise make the result dependent on pair ordering.
         //
-        let mut occupants =
-            Vec::with_capacity(permutation.len());
+        let mut occupants = Vec::with_capacity(permutation.len());
 
         for &(source, _) in permutation {
-            occupants.push((
-                source,
-                self.mapping.logical_at(source),
-            ));
+            occupants.push((source, self.mapping.logical_at(source)));
         }
 
         for &(source, destination) in permutation {
+            // Empty locations take part in a permutation too; only occupied
+            // destinations have an occupant to clear.
+            if self.mapping.logical_at(destination).is_none() {
+                continue;
+            }
+
             self.mapping
                 .unassign_physical(destination)
                 .map_err(|error| {
-                    RoutingError::InternalInvariantViolation {
-                        message: format!(
-                            "failed to clear permutation destination {destination}: {error}"
-                        ),
-                    }
+                    RoutingError::internal_invariant(format!(
+                        "failed to clear permutation destination {destination}: {error}"
+                    ))
                 })?;
 
             // If the destination currently contains a logical qubit that is
@@ -1482,31 +1364,20 @@ impl<'a> MovementRouter<'a> {
             if let Some(logical) = logical {
                 let destination = permutation
                     .iter()
-                    .find_map(
-                        |&(from, to)| {
-                            if from == source {
-                                Some(to)
-                            } else {
-                                None
-                            }
-                        },
-                    )
+                    .find_map(|&(from, to)| if from == source { Some(to) } else { None })
                     .ok_or_else(|| {
-                        RoutingError::InternalInvariantViolation {
-                            message:
-                                "captured permutation source disappeared during application"
-                                    .to_string(),
-                        }
+                        RoutingError::internal_invariant(
+                            "captured permutation source disappeared during application"
+                                .to_string(),
+                        )
                     })?;
 
                 self.mapping
                     .assign(logical, destination)
                     .map_err(|error| {
-                        RoutingError::InternalInvariantViolation {
-                            message: format!(
+                        RoutingError::internal_invariant(format!(
                                 "failed to assign logical qubit {logical} to permutation destination {destination}: {error}"
-                            ),
-                        }
+                            ))
                     })?;
             }
         }
@@ -1526,149 +1397,106 @@ impl<'a> MovementRouter<'a> {
         after: QubitMappingSnapshot,
         endpoint_count: usize,
     ) -> Result<(), RoutingError> {
-        if self.history.len()
-            >= self.max_history_entries
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "movement history limit {} reached",
-                        self.max_history_entries
-                    ),
-                },
-            );
+        if self.history.len() >= self.max_history_entries {
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                format!(
+                    "movement history limit {} reached",
+                    self.max_history_entries
+                ),
+            ));
         }
 
         let index = self.history.len();
 
-        self.history.push(
-            MovementRecord::new(
-                index,
-                kind,
-                operation.clone(),
-                before,
-                after,
-            ),
-        );
+        self.history.push(MovementRecord::new(
+            index,
+            kind,
+            operation.clone(),
+            before,
+            after,
+        ));
 
         self.operations.push(operation);
 
-        self.statistics.total_movements =
-            self.statistics
-                .total_movements
-                .checked_add(1)
-                .ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "movement count overflow".to_string(),
-                    }
-                })?;
+        self.statistics.total_movements = self
+            .statistics
+            .total_movements
+            .checked_add(1)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant("movement count overflow".to_string())
+            })?;
 
         match kind {
             MovementKind::Swap => {
-                self.statistics.swaps =
-                    self.statistics.swaps
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            RoutingError::InternalInvariantViolation {
-                                message:
-                                    "SWAP count overflow".to_string(),
-                            }
-                        })?;
+                self.statistics.swaps = self.statistics.swaps.checked_add(1).ok_or_else(|| {
+                    RoutingError::internal_invariant("SWAP count overflow".to_string())
+                })?;
             }
 
             MovementKind::Bridge => {
                 self.statistics.bridges =
-                    self.statistics.bridges
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            RoutingError::InternalInvariantViolation {
-                                message:
-                                    "bridge count overflow".to_string(),
-                            }
-                        })?;
+                    self.statistics.bridges.checked_add(1).ok_or_else(|| {
+                        RoutingError::internal_invariant("bridge count overflow".to_string())
+                    })?;
             }
 
             MovementKind::Permutation => {
                 self.statistics.permutations =
-                    self.statistics.permutations
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            RoutingError::InternalInvariantViolation {
-                                message:
-                                    "permutation count overflow".to_string(),
-                            }
-                        })?;
+                    self.statistics.permutations.checked_add(1).ok_or_else(|| {
+                        RoutingError::internal_invariant("permutation count overflow".to_string())
+                    })?;
             }
         }
 
-        self.statistics.endpoint_updates =
-            self.statistics.endpoint_updates
-                .checked_add(endpoint_count)
-                .ok_or_else(|| {
-                    RoutingError::InternalInvariantViolation {
-                        message:
-                            "movement endpoint counter overflow"
-                                .to_string(),
-                    }
-                })?;
+        self.statistics.endpoint_updates = self
+            .statistics
+            .endpoint_updates
+            .checked_add(endpoint_count)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant("movement endpoint counter overflow".to_string())
+            })?;
 
         Ok(())
     }
 
-    fn record_rejection(&mut self) {
-        self.statistics.rejected =
-            self.statistics.rejected.saturating_add(1);
+    const fn record_rejection(&mut self) {
+        self.statistics.rejected = self.statistics.rejected.saturating_add(1);
     }
 
     // =========================================================================
     // Resource validation
     // =========================================================================
 
-    fn ensure_operation_capacity(
-        &self,
-    ) -> Result<(), RoutingError> {
-        if self.operations.len()
-            >= self.max_transaction_operations
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "movement operation limit {} reached",
-                        self.max_transaction_operations
-                    ),
-                },
-            );
+    fn ensure_operation_capacity(&self) -> Result<(), RoutingError> {
+        if self.operations.len() >= self.max_transaction_operations {
+            return Err(RoutingError::invalid_configuration(
+                "move_router",
+                format!(
+                    "movement operation limit {} reached",
+                    self.max_transaction_operations
+                ),
+            ));
         }
 
-        if self.operations.len()
-            >= self.config.max_operations
-        {
-            return Err(
-                RoutingError::InvalidConfiguration {
-                    message: format!(
-                        "configured routing operation limit {} reached",
-                        self.config.max_operations
-                    ),
-                },
-            );
+        // The configured movement budget bounds the number of movements this
+        // router may emit.
+        if let Some(max_movements) = self.config.limits.max_swaps {
+            if self.operations.len() >= max_movements {
+                return Err(RoutingError::swap_limit_exceeded(max_movements));
+            }
         }
 
         Ok(())
     }
 
-    fn ensure_physical_exists(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Result<(), RoutingError> {
+    fn ensure_physical_exists(&self, physical: PhysicalQubitId) -> Result<(), RoutingError> {
         if !self.topology.contains(physical) {
-            return Err(
-                self.movement_error(
-                    "physical qubit does not exist in target topology",
-                    Some(physical),
-                    None,
-                ),
-            );
+            return Err(self.movement_error(
+                "physical qubit does not exist in target topology",
+                Some(physical),
+                None,
+            ));
         }
 
         Ok(())
@@ -1680,30 +1508,23 @@ impl<'a> MovementRouter<'a> {
         b: PhysicalQubitId,
     ) -> Result<(), RoutingError> {
         if a == b {
-            return Err(
-                self.movement_error(
-                    "movement endpoints must be distinct physical qubits",
-                    Some(a),
-                    Some(b),
-                ),
-            );
+            return Err(self.movement_error(
+                "movement endpoints must be distinct physical qubits",
+                Some(a),
+                Some(b),
+            ));
         }
 
         Ok(())
     }
 
-    fn ensure_not_blocked(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Result<(), RoutingError> {
+    fn ensure_not_blocked(&self, physical: PhysicalQubitId) -> Result<(), RoutingError> {
         if self.is_physical_blocked(physical) {
-            return Err(
-                self.movement_error(
-                    "physical qubit is blocked for movement",
-                    Some(physical),
-                    None,
-                ),
-            );
+            return Err(self.movement_error(
+                "physical qubit is blocked for movement",
+                Some(physical),
+                None,
+            ));
         }
 
         Ok(())
@@ -1713,6 +1534,10 @@ impl<'a> MovementRouter<'a> {
     // Rollback
     // =========================================================================
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn restore_state(
         &mut self,
         mapping: &QubitMappingSnapshot,
@@ -1720,15 +1545,7 @@ impl<'a> MovementRouter<'a> {
         history_len: usize,
         statistics: MovementStatistics,
     ) -> Result<(), RoutingError> {
-        self.mapping
-            .restore(mapping)
-            .map_err(|error| {
-                RoutingError::InternalInvariantViolation {
-                    message: format!(
-                        "failed to restore movement-router mapping: {error}"
-                    ),
-                }
-            })?;
+        self.mapping.restore(mapping.clone());
 
         self.operations.truncate(operations_len);
         self.history.truncate(history_len);
@@ -1741,36 +1558,30 @@ impl<'a> MovementRouter<'a> {
     // Diagnostics
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn movement_error(
         &self,
         detail: &str,
         physical: Option<PhysicalQubitId>,
         second_physical: Option<PhysicalQubitId>,
     ) -> RoutingError {
-        let mut context =
-            RoutingErrorContext::new()
-                .with_stage(RoutingStage::Movement)
-                .with_detail(detail);
+        let mut context = RoutingErrorContext::new()
+            .with_stage(RoutingStage::Movement)
+            .with_detail(detail);
 
         if let Some(physical) = physical {
-            context =
-                context.with_physical_qubit(
-                    physical.index(),
-                );
+            context = context.with_physical_qubit(physical.index());
         }
 
         if let Some(physical) = second_physical {
-            context =
-                context.with_second_physical_qubit(
-                    physical.index(),
-                );
+            context = context.with_second_physical_qubit(physical.index());
         }
 
-        RoutingError::InternalInvariantViolation {
-            message: format!(
-                "movement-router failure: {detail}"
-            ),
-        }
+        RoutingError::internal_invariant(format!("movement-router failure: {detail}"))
+            .with_diagnostic_context(context)
     }
 }
 
@@ -1782,32 +1593,17 @@ impl<'a> MovementRouter<'a> {
 mod tests {
     use super::*;
 
-    use crate::quantum::routing::config::{
-        RoutingConfig,
-    };
-    use crate::quantum::routing::mapping::{
-        QubitMapping,
-    };
-    use crate::quantum::routing::topology::{
-        Topology,
-    };
-    use crate::quantum::routing::types::{
-        LogicalQubitId,
-        PhysicalQubitId,
-    };
+    use crate::quantum::routing::config::RoutingConfig;
+    use crate::quantum::routing::mapping::QubitMapping;
+    use crate::quantum::routing::topology::Topology;
+    use crate::quantum::routing::types::{LogicalQubitId, PhysicalQubitId};
 
     fn topology_line() -> Topology {
         Topology::from_edges(
             3,
-            &[
-                (
-                    PhysicalQubitId::new(0),
-                    PhysicalQubitId::new(1),
-                ),
-                (
-                    PhysicalQubitId::new(1),
-                    PhysicalQubitId::new(2),
-                ),
+            [
+                (PhysicalQubitId::new(0), PhysicalQubitId::new(1)),
+                (PhysicalQubitId::new(1), PhysicalQubitId::new(2)),
             ],
         )
         .expect("valid line topology")
@@ -1815,18 +1611,9 @@ mod tests {
 
     fn mapping_three() -> QubitMapping {
         QubitMapping::from_assignments([
-            (
-                LogicalQubitId::new(0),
-                PhysicalQubitId::new(0),
-            ),
-            (
-                LogicalQubitId::new(1),
-                PhysicalQubitId::new(1),
-            ),
-            (
-                LogicalQubitId::new(2),
-                PhysicalQubitId::new(2),
-            ),
+            (LogicalQubitId::new(0), PhysicalQubitId::new(0)),
+            (LogicalQubitId::new(1), PhysicalQubitId::new(1)),
+            (LogicalQubitId::new(2), PhysicalQubitId::new(2)),
         ])
         .expect("valid mapping")
     }
@@ -1842,35 +1629,19 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         router
-            .swap(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1),
-            )
+            .swap(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
             .expect("legal swap");
 
         assert_eq!(
-            router
-                .mapping()
-                .physical_of(
-                    LogicalQubitId::new(0)
-                ),
+            router.mapping().physical_of(LogicalQubitId::new(0)),
             Some(PhysicalQubitId::new(1))
         );
 
         assert_eq!(
-            router
-                .mapping()
-                .physical_of(
-                    LogicalQubitId::new(1)
-                ),
+            router.mapping().physical_of(LogicalQubitId::new(1)),
             Some(PhysicalQubitId::new(0))
         );
     }
@@ -1882,32 +1653,17 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         let before = router.snapshot();
 
-        assert!(
-            router
-                .swap(
-                    PhysicalQubitId::new(0),
-                    PhysicalQubitId::new(2),
-                )
-                .is_err()
-        );
+        assert!(router
+            .swap(PhysicalQubitId::new(0), PhysicalQubitId::new(2),)
+            .is_err());
 
-        assert_eq!(
-            router.snapshot(),
-            before
-        );
+        assert_eq!(router.snapshot(), before);
 
-        assert!(
-            router.operations().is_empty()
-        );
+        assert!(router.operations().is_empty());
     }
 
     #[test]
@@ -1917,12 +1673,7 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         router
             .swap_path(&[
@@ -1932,17 +1683,10 @@ mod tests {
             ])
             .expect("valid path");
 
-        assert_eq!(
-            router.movement_count(),
-            2
-        );
+        assert_eq!(router.movement_count(), 2);
 
         assert_eq!(
-            router
-                .mapping()
-                .physical_of(
-                    LogicalQubitId::new(0)
-                ),
+            router.mapping().physical_of(LogicalQubitId::new(0)),
             Some(PhysicalQubitId::new(2))
         );
     }
@@ -1954,39 +1698,26 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         let before = router.snapshot();
 
         {
-            let mut transaction =
-                router.begin_transaction();
+            let mut transaction = router.begin_transaction();
 
             transaction
-                .apply(
-                    MovementRequest::Swap {
-                        a: PhysicalQubitId::new(0),
-                        b: PhysicalQubitId::new(1),
-                    },
-                )
+                .apply(MovementRequest::Swap {
+                    a: PhysicalQubitId::new(0),
+                    b: PhysicalQubitId::new(1),
+                })
                 .expect("valid swap");
 
             // Intentionally do not commit.
         }
 
-        assert_eq!(
-            router.snapshot(),
-            before
-        );
+        assert_eq!(router.snapshot(), before);
 
-        assert!(
-            router.operations().is_empty()
-        );
+        assert!(router.operations().is_empty());
     }
 
     #[test]
@@ -1996,35 +1727,22 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         {
-            let mut transaction =
-                router.begin_transaction();
+            let mut transaction = router.begin_transaction();
 
             transaction
-                .apply(
-                    MovementRequest::Swap {
-                        a: PhysicalQubitId::new(0),
-                        b: PhysicalQubitId::new(1),
-                    },
-                )
+                .apply(MovementRequest::Swap {
+                    a: PhysicalQubitId::new(0),
+                    b: PhysicalQubitId::new(1),
+                })
                 .expect("valid swap");
 
-            transaction
-                .commit()
-                .expect("commit");
+            transaction.commit().expect("commit");
         }
 
-        assert_eq!(
-            router.movement_count(),
-            1
-        );
+        assert_eq!(router.movement_count(), 1);
     }
 
     #[test]
@@ -2034,35 +1752,19 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
         router
-            .set_physical_blocked(
-                PhysicalQubitId::new(1),
-                true,
-            )
+            .set_physical_blocked(PhysicalQubitId::new(1), true)
             .expect("valid physical qubit");
 
         let before = router.snapshot();
 
-        assert!(
-            router
-                .swap(
-                    PhysicalQubitId::new(0),
-                    PhysicalQubitId::new(1),
-                )
-                .is_err()
-        );
+        assert!(router
+            .swap(PhysicalQubitId::new(0), PhysicalQubitId::new(1),)
+            .is_err());
 
-        assert_eq!(
-            router.snapshot(),
-            before
-        );
+        assert_eq!(router.snapshot(), before);
     }
 
     #[test]
@@ -2072,17 +1774,8 @@ mod tests {
         let config = config();
 
         let mut router =
-            MovementRouter::new(
-                &topology,
-                &mapping,
-                &config,
-            )
-            .expect("router creation");
+            MovementRouter::new(&topology, &mapping, &config).expect("router creation");
 
-        assert!(
-            router
-                .permutation(&[])
-                .is_err()
-        );
+        assert!(router.permutation(&[]).is_err());
     }
 }

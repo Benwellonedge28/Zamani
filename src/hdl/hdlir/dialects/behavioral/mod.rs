@@ -222,26 +222,23 @@ pub fn verify_process_contract(
     process.validate_structure()?;
 
     match process.kind() {
-        HdlirProcessKind::Combinational | HdlirProcessKind::Sequential => {
+        HdlirProcessKind::Combinational
+        | HdlirProcessKind::Sequential
+        | HdlirProcessKind::EventDriven => {
             // Canonical process validation owns the local rules for these
-            // built-in categories. Body and graph semantics are checked by
-            // the enclosing HDLIR verifier.
-        }
-        HdlirProcessKind::EventDriven => {
-            // The canonical process model checks that an event-driven process
-            // declares at least one event. Event-source resolution is global.
+            // built-in categories, including that an event-driven process
+            // declares at least one event. Body and graph semantics, and
+            // event-source resolution, are checked by the enclosing verifier.
         }
         HdlirProcessKind::Protocol | HdlirProcessKind::Custom(_) => {
-            let verifier = extensions.ok_or_else(|| {
-                HdlirError::UnsupportedFeature {
-                    feature: DIALECT_NAME.to_owned(),
-                    operation: format!("{:?}", process.kind()),
-                    detail: Some(
-                        "protocol and custom process semantics require a \
+            let verifier = extensions.ok_or_else(|| HdlirError::UnsupportedFeature {
+                feature: DIALECT_NAME.to_owned(),
+                operation: format!("{:?}", process.kind()),
+                detail: Some(
+                    "protocol and custom process semantics require a \
                          registered, version-compatible extension verifier"
-                            .to_owned(),
-                    ),
-                }
+                        .to_owned(),
+                ),
             })?;
 
             verifier.verify_extension_process(process)?;
@@ -326,10 +323,7 @@ mod tests {
         let process = process(HdlirProcessKind::Protocol);
         let result = verify_process_contract(&process, None);
 
-        assert!(matches!(
-            result,
-            Err(HdlirError::UnsupportedFeature { .. })
-        ));
+        assert!(matches!(result, Err(HdlirError::UnsupportedFeature { .. })));
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -109,9 +108,7 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlId, HdlSourceLocation, HdlValueType, HdlWidth,
-};
+use crate::frontend::semantic::domains::hdl::{HdlId, HdlSourceLocation, HdlValueType, HdlWidth};
 
 /// Schema version of the in-memory logical signal contract.
 ///
@@ -176,6 +173,10 @@ impl HdlSignal {
     ///
     /// Returns an error if the name, type width, alias configuration,
     /// qualifier keys, or source location violates a local invariant.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a separate part of the declaration"
+    )]
     pub fn new(
         id: HdlId,
         name: impl Into<String>,
@@ -203,7 +204,7 @@ impl HdlSignal {
 
     /// Return the canonical semantic identity.
     #[must_use]
-    pub fn id(&self) -> &HdlId {
+    pub const fn id(&self) -> &HdlId {
         &self.id
     }
 
@@ -215,7 +216,7 @@ impl HdlSignal {
 
     /// Return the canonical HDL semantic value type.
     #[must_use]
-    pub fn value_type(&self) -> &HdlValueType {
+    pub const fn value_type(&self) -> &HdlValueType {
         &self.value_type
     }
 
@@ -236,13 +237,13 @@ impl HdlSignal {
     /// This is a reference to a declaration, not proof that the declaration
     /// exists or that its type is compatible.
     #[must_use]
-    pub fn alias_target(&self) -> Option<&HdlId> {
+    pub const fn alias_target(&self) -> Option<&HdlId> {
         self.alias_target.as_ref()
     }
 
     /// Return the complete qualifier map in deterministic key order.
     #[must_use]
-    pub fn qualifiers(&self) -> &BTreeMap<String, String> {
+    pub const fn qualifiers(&self) -> &BTreeMap<String, String> {
         &self.qualifiers
     }
 
@@ -254,7 +255,7 @@ impl HdlSignal {
 
     /// Return the optional source declaration location.
     #[must_use]
-    pub fn location(&self) -> Option<&HdlSourceLocation> {
+    pub const fn location(&self) -> Option<&HdlSourceLocation> {
         self.location.as_ref()
     }
 
@@ -347,9 +348,7 @@ impl HdlSignalTable {
     /// Look up a declaration by its exact source-level name.
     #[must_use]
     pub fn get_by_name(&self, name: &str) -> Option<&HdlSignal> {
-        self.by_name
-            .get(name)
-            .and_then(|id| self.by_id.get(id))
+        self.by_name.get(name).and_then(|id| self.by_id.get(id))
     }
 
     /// Iterate over declarations in deterministic identity order.
@@ -519,9 +518,7 @@ impl fmt::Display for SignalError {
                 f.write_str("HDL signal name cannot have surrounding whitespace")
             }
             Self::ZeroWidth => f.write_str("HDL signal width cannot be zero"),
-            Self::MissingAliasTarget => {
-                f.write_str("HDL alias declaration requires a target")
-            }
+            Self::MissingAliasTarget => f.write_str("HDL alias declaration requires a target"),
             Self::UnexpectedAliasTarget => {
                 f.write_str("ordinary HDL signal cannot specify an alias target")
             }
@@ -529,7 +526,10 @@ impl fmt::Display for SignalError {
                 write!(f, "HDL signal `{id}` cannot alias itself")
             }
             Self::UnknownAliasTarget { alias, target } => {
-                write!(f, "HDL alias `{alias}` references unknown signal `{target}`")
+                write!(
+                    f,
+                    "HDL alias `{alias}` references unknown signal `{target}`"
+                )
             }
             Self::AliasCycle(id) => {
                 write!(f, "HDL alias chain contains a cycle at `{id}`")
@@ -543,15 +543,11 @@ impl fmt::Display for SignalError {
             Self::InvalidQualifierKey(key) => {
                 write!(f, "invalid HDL signal qualifier key `{key}`")
             }
-            Self::EmptySourceIdentity => {
-                f.write_str("HDL signal source identity cannot be empty")
-            }
+            Self::EmptySourceIdentity => f.write_str("HDL signal source identity cannot be empty"),
             Self::InvalidSourceRange { start, end } => {
                 write!(f, "invalid HDL source range {start}..{end}")
             }
-            Self::InconsistentTable => {
-                f.write_str("HDL signal table indexes are inconsistent")
-            }
+            Self::InconsistentTable => f.write_str("HDL signal table indexes are inconsistent"),
         }
     }
 }
@@ -571,10 +567,7 @@ fn validate_name(name: &str) -> Result<(), SignalError> {
 }
 
 fn validate_qualifier_key(key: &str) -> Result<(), SignalError> {
-    if key.trim().is_empty()
-        || key.trim() != key
-        || key.chars().any(char::is_control)
-    {
+    if key.trim().is_empty() || key.trim() != key || key.chars().any(char::is_control) {
         return Err(SignalError::InvalidQualifierKey(key.to_owned()));
     }
 
@@ -598,9 +591,7 @@ fn validate_value_type(value_type: &HdlValueType) -> Result<(), SignalError> {
                 pending.push(right);
                 pending.push(left);
             }
-            HdlWidth::Known(_)
-            | HdlWidth::Symbol(_)
-            | HdlWidth::Unresolved(_) => {}
+            HdlWidth::Known(_) | HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => {}
         }
     }
 
@@ -610,19 +601,13 @@ fn validate_value_type(value_type: &HdlValueType) -> Result<(), SignalError> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::domains::hdl::{
-        HdlDirection, HdlSignedness,
-    };
+    use crate::frontend::semantic::domains::hdl::{HdlDirection, HdlSignedness};
 
     fn id(value: &str) -> HdlId {
         HdlId::new(value).expect("test identity must be valid")
     }
 
-    fn signal(
-        identity: &str,
-        name: &str,
-        value_type: HdlValueType,
-    ) -> HdlSignal {
+    fn signal(identity: &str, name: &str, value_type: HdlValueType) -> HdlSignal {
         HdlSignal::new(
             id(identity),
             name,
@@ -646,7 +631,7 @@ mod tests {
     #[test]
     fn preserves_canonical_identity_and_symbolic_width() {
         let width = HdlWidth::Symbol(id("DATA_WIDTH"));
-        let value = signal("signal:data", "data", bit_vector(width.clone()));
+        let value = signal("signal:data", "data", bit_vector(width));
 
         assert_eq!(value.id(), &id("signal:data"));
         assert_eq!(value.name(), "data");
@@ -693,10 +678,7 @@ mod tests {
 
     #[test]
     fn rejects_zero_width_even_inside_symbolic_expression() {
-        let width = HdlWidth::Add(
-            Box::new(HdlWidth::Known(4)),
-            Box::new(HdlWidth::Known(0)),
-        );
+        let width = HdlWidth::Add(Box::new(HdlWidth::Known(4)), Box::new(HdlWidth::Known(0)));
 
         assert_eq!(
             HdlSignal::new(
@@ -717,14 +699,8 @@ mod tests {
     #[test]
     fn preserves_open_ended_qualifiers() {
         let mut qualifiers = BTreeMap::new();
-        qualifiers.insert(
-            "vendor.example:retention".to_owned(),
-            "required".to_owned(),
-        );
-        qualifiers.insert(
-            "zamani:domain".to_owned(),
-            "control".to_owned(),
-        );
+        qualifiers.insert("vendor.example:retention".to_owned(), "required".to_owned());
+        qualifiers.insert("zamani:domain".to_owned(), "control".to_owned());
 
         let value = HdlSignal::new(
             id("signal:control"),
@@ -809,10 +785,9 @@ mod tests {
     fn detects_alias_cycles() {
         let mut table = HdlSignalTable::new();
 
-        for (identity, name, target) in [
-            ("signal:a", "a", "signal:b"),
-            ("signal:b", "b", "signal:a"),
-        ] {
+        for (identity, name, target) in
+            [("signal:a", "a", "signal:b"), ("signal:b", "b", "signal:a")]
+        {
             let alias = HdlSignal::new(
                 id(identity),
                 name,
@@ -868,7 +843,6 @@ mod tests {
     fn imports_existing_direction_contract_without_owning_ports() {
         // A signal is not a module port. The canonical direction type remains
         // available to consumers through the semantic module.
-        let _direction = HdlDirection::Internal;
-        let _signedness = HdlSignedness::Signed;
+        let _ = (HdlDirection::Internal, HdlSignedness::Signed);
     }
 }

@@ -167,31 +167,16 @@
 
 use crate::quantum::routing::config::VerificationLevel;
 use crate::quantum::routing::errors::{
-    RoutingError,
-    RoutingErrorContext,
-    RoutingErrorKind,
-    VerificationError,
+    RoutingError, RoutingErrorContext, RoutingErrorKind, VerificationError,
 };
-use crate::quantum::routing::mapping::{
-    MappingError,
-    QubitMapping,
-    QubitMappingSnapshot,
-};
-use crate::quantum::routing::result::{
-    RoutingResult,
-    VerificationStatus,
-    VerificationSummary,
-};
+use crate::quantum::routing::mapping::{MappingError, QubitMapping, QubitMappingSnapshot};
+use crate::quantum::routing::result::{RoutingResult, VerificationStatus, VerificationSummary};
 use crate::quantum::routing::topology::PhysicalTopology;
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, RoutingMove, RoutingOperation,
 };
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 // =============================================================================
 // Constants
@@ -270,13 +255,11 @@ pub struct RoutingVerificationInput<'a> {
 impl<'a> RoutingVerificationInput<'a> {
     /// Creates a production verification input using safe defaults.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         topology: &'a PhysicalTopology,
         initial_mapping: &'a QubitMappingSnapshot,
         final_mapping: &'a QubitMappingSnapshot,
-        original_interactions: &'a [
-            crate::quantum::routing::types::QubitInteraction
-        ],
+        original_interactions: &'a [crate::quantum::routing::types::QubitInteraction],
         operations: &'a [RoutingOperation],
         level: VerificationLevel,
     ) -> Self {
@@ -294,20 +277,14 @@ impl<'a> RoutingVerificationInput<'a> {
 
     /// Replaces the maximum operation-stream length.
     #[must_use]
-    pub const fn with_max_operations(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_operations(mut self, maximum: usize) -> Self {
         self.max_operations = maximum;
         self
     }
 
     /// Replaces the maximum accepted operation arity.
     #[must_use]
-    pub const fn with_max_arity(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_arity(mut self, maximum: usize) -> Self {
         self.max_arity = maximum;
         self
     }
@@ -414,10 +391,13 @@ impl VerificationReport {
             + self.preservation_checks
     }
 
-    /// Returns whether every recorded check passed.
+    /// Returns whether verification ran and every recorded check passed.
+    ///
+    /// A report for [`VerificationLevel::None`] records no checks; it means
+    /// verification was not requested, so it never counts as passed.
     #[must_use]
     pub const fn all_checks_passed(&self) -> bool {
-        self.passed_checks == self.total_checks()
+        !matches!(self.level, VerificationLevel::None) && self.passed_checks == self.total_checks()
     }
 
     /// Converts this detailed report into the stable result-facing summary.
@@ -452,7 +432,7 @@ impl VerificationReport {
 /// - easy parallel use for benchmark trials.
 ///
 /// The topology and routing state are supplied per verification call.
-#[derive(Debug, Clone, Copy, Default)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct RoutingVerifier;
 
 impl RoutingVerifier {
@@ -465,6 +445,10 @@ impl RoutingVerifier {
     /// Verifies a complete routing invocation.
     ///
     /// This is the primary API used by `router.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_limits`, `validate_topology`, `validate_initial_mapping` or `mapping_from_snapshot` fails.
     pub fn verify(
         &self,
         input: &RoutingVerificationInput<'_>,
@@ -493,8 +477,7 @@ impl RoutingVerifier {
         self.validate_topology(input)?;
         self.validate_initial_mapping(input)?;
 
-        let mut working_mapping =
-            Self::mapping_from_snapshot(input.initial_mapping)?;
+        let mut working_mapping = Self::mapping_from_snapshot(input.initial_mapping)?;
 
         let mut report = VerificationReport {
             level: input.level,
@@ -521,9 +504,7 @@ impl RoutingVerifier {
             self.validate_logical_input(input, &mut report)?;
         }
 
-        for (operation_index, operation) in
-            input.operations.iter().enumerate()
-        {
+        for (operation_index, operation) in input.operations.iter().enumerate() {
             report.operations_checked += 1;
 
             self.verify_operation(
@@ -535,18 +516,10 @@ impl RoutingVerifier {
             )?;
         }
 
-        self.verify_final_mapping(
-            input,
-            &working_mapping,
-            &mut report,
-        )?;
+        self.verify_final_mapping(input, &working_mapping, &mut report)?;
 
         if matches!(input.level, VerificationLevel::Strict) {
-            self.verify_strict_global_invariants(
-                input,
-                &working_mapping,
-                &mut report,
-            )?;
+            self.verify_strict_global_invariants(input, &working_mapping, &mut report)?;
         }
 
         if !report.all_checks_passed() {
@@ -554,9 +527,7 @@ impl RoutingVerifier {
                 VerificationError::InvariantViolation {
                     detail: format!(
                         "verification completed with {} failed checks",
-                        report
-                            .total_checks()
-                            .saturating_sub(report.passed_checks)
+                        report.total_checks().saturating_sub(report.passed_checks)
                     ),
                 },
                 None,
@@ -576,13 +547,15 @@ impl RoutingVerifier {
     /// The original logical interaction list must be supplied separately
     /// because `RoutingResult` intentionally stores the routed operation stream
     /// rather than retaining the complete original circuit representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when verification fails.
     pub fn verify_result(
         &self,
         result: &RoutingResult,
         topology: &PhysicalTopology,
-        original_interactions: &[
-            crate::quantum::routing::types::QubitInteraction
-        ],
+        original_interactions: &[crate::quantum::routing::types::QubitInteraction],
         level: VerificationLevel,
     ) -> Result<VerificationReport, RoutingError> {
         let input = RoutingVerificationInput::new(
@@ -601,6 +574,10 @@ impl RoutingVerifier {
     ///
     /// This is useful for performance-sensitive internal passes that already
     /// performed semantic verification elsewhere.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when verification fails.
     pub fn verify_structural(
         &self,
         topology: &PhysicalTopology,
@@ -621,6 +598,10 @@ impl RoutingVerifier {
     }
 
     /// Verifies a route at the strongest supported level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when verification fails.
     pub fn verify_strict(
         &self,
         input: &RoutingVerificationInput<'_>,
@@ -637,17 +618,17 @@ impl RoutingVerifier {
     // Input validation
     // =========================================================================
 
-    fn validate_limits(
-        &self,
-        input: &RoutingVerificationInput<'_>,
-    ) -> Result<(), RoutingError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_limits(self, input: &RoutingVerificationInput<'_>) -> Result<(), RoutingError> {
         if input.max_operations == 0 && !input.operations.is_empty() {
             return Err(Self::error(
                 VerificationError::InvariantViolation {
-                    detail:
-                        "verification operation limit is zero but operations \
+                    detail: "verification operation limit is zero but operations \
                          were supplied"
-                            .to_owned(),
+                        .to_owned(),
                 },
                 None,
                 None,
@@ -674,10 +655,9 @@ impl RoutingVerifier {
         if input.max_arity == 0 && !input.operations.is_empty() {
             return Err(Self::error(
                 VerificationError::InvariantViolation {
-                    detail:
-                        "verification arity limit is zero but operations \
+                    detail: "verification arity limit is zero but operations \
                          were supplied"
-                            .to_owned(),
+                        .to_owned(),
                 },
                 None,
                 None,
@@ -688,17 +668,13 @@ impl RoutingVerifier {
         Ok(())
     }
 
-    fn validate_topology(
-        &self,
-        input: &RoutingVerificationInput<'_>,
-    ) -> Result<(), RoutingError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_topology(self, input: &RoutingVerificationInput<'_>) -> Result<(), RoutingError> {
         input.topology.validate().map_err(|error| {
-            Self::contextualize(
-                error,
-                None,
-                None,
-                Some("topology validation failed"),
-            )
+            Self::contextualize(error, None, None, Some("topology validation failed"))
         })?;
 
         if input.topology.qubit_count() == 0 {
@@ -708,19 +684,19 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_initial_mapping(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
     ) -> Result<(), RoutingError> {
-        let mapping =
-            Self::mapping_from_snapshot(input.initial_mapping)?;
+        let mapping = Self::mapping_from_snapshot(input.initial_mapping)?;
 
-        mapping.validate().map_err(|error| {
-            Self::mapping_error(
-                error,
-                "initial mapping invariant failed",
-            )
-        })?;
+        mapping
+            .validate()
+            .map_err(|error| Self::mapping_error(error, "initial mapping invariant failed"))?;
 
         for physical in mapping.physical_qubits() {
             if !input.topology.contains(physical) {
@@ -755,8 +731,12 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_logical_input(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         report: &mut VerificationReport,
     ) -> Result<(), RoutingError> {
@@ -852,7 +832,7 @@ impl RoutingVerifier {
     // =========================================================================
 
     fn verify_operation(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         mapping: &mut QubitMapping,
         operation: &RoutingOperation,
@@ -863,13 +843,7 @@ impl RoutingVerifier {
             RoutingOperation::Move(movement) => {
                 report.movements_checked += 1;
 
-                self.verify_move(
-                    input,
-                    mapping,
-                    movement,
-                    operation_index,
-                    report,
-                )
+                self.verify_move(input, mapping, movement, operation_index, report)
             }
 
             RoutingOperation::Gate {
@@ -893,19 +867,13 @@ impl RoutingVerifier {
             RoutingOperation::Barrier { operands } => {
                 report.barriers_checked += 1;
 
-                self.verify_barrier(
-                    input,
-                    mapping,
-                    operands,
-                    operation_index,
-                    report,
-                )
+                self.verify_barrier(input, mapping, operands, operation_index, report)
             }
         }
     }
 
     fn verify_move(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         mapping: &mut QubitMapping,
         movement: &RoutingMove,
@@ -929,33 +897,18 @@ impl RoutingVerifier {
                     ));
                 }
 
-                self.require_available_physical(
-                    input.topology,
-                    *a,
-                    operation_index,
-                    None,
-                )?;
+                self.require_available_physical(input.topology, *a, operation_index, None)?;
 
-                self.require_available_physical(
-                    input.topology,
-                    *b,
-                    operation_index,
-                    None,
-                )?;
+                self.require_available_physical(input.topology, *b, operation_index, None)?;
 
                 // A semantic SWAP exchanges the states at both locations.
                 // Therefore a directed one-way physical edge is insufficient
                 // unless the hardware explicitly provides a bidirectional
                 // SWAP capability.
-                let swap_supported = input
-                    .topology
-                    .supports_gate("swap", *a, *b)
-                    && input
-                        .topology
-                        .supports_gate("swap", *b, *a);
+                let swap_supported = input.topology.supports_gate("swap", *a, *b)
+                    && input.topology.supports_gate("swap", *b, *a);
 
-                let structurally_bidirectional =
-                    input.topology.is_bidirectionally_adjacent(*a, *b);
+                let structurally_bidirectional = input.topology.is_bidirectionally_adjacent(*a, *b);
 
                 if !swap_supported && !structurally_bidirectional {
                     return Err(Self::error(
@@ -984,12 +937,7 @@ impl RoutingVerifier {
                 Ok(())
             }
 
-            RoutingMove::Bridge {
-                a,
-                bridge,
-                b,
-                gate,
-            } => {
+            RoutingMove::Bridge { a, bridge, b, gate } => {
                 report.bridges_checked += 1;
 
                 if *a == *b || *a == *bridge || *bridge == *b {
@@ -1005,12 +953,7 @@ impl RoutingVerifier {
                     ));
                 }
 
-                self.require_available_physical(
-                    input.topology,
-                    *a,
-                    operation_index,
-                    Some(gate),
-                )?;
+                self.require_available_physical(input.topology, *a, operation_index, Some(gate))?;
 
                 self.require_available_physical(
                     input.topology,
@@ -1019,12 +962,7 @@ impl RoutingVerifier {
                     Some(gate),
                 )?;
 
-                self.require_available_physical(
-                    input.topology,
-                    *b,
-                    operation_index,
-                    Some(gate),
-                )?;
+                self.require_available_physical(input.topology, *b, operation_index, Some(gate))?;
 
                 if !input.topology.is_adjacent(*a, *bridge)
                     || !input.topology.is_adjacent(*bridge, *b)
@@ -1059,27 +997,13 @@ impl RoutingVerifier {
             } => {
                 report.permutations_checked += 1;
 
-                self.verify_permutation(
-                    input,
-                    mapping,
-                    operation_index,
-                    report,
-                )?;
+                self.verify_permutation(input, permutation, operation_index, report)?;
 
-                let target =
-                    QubitMapping::from_assignments(permutation.clone())
-                        .map_err(|error| {
-                            Self::mapping_error(
-                                error,
-                                "invalid permutation mapping",
-                            )
-                        })?;
+                let target = QubitMapping::from_assignments(permutation.clone())
+                    .map_err(|error| Self::mapping_error(error, "invalid permutation mapping"))?;
 
                 target.validate().map_err(|error| {
-                    Self::mapping_error(
-                        error,
-                        "permutation mapping invariant failed",
-                    )
+                    Self::mapping_error(error, "permutation mapping invariant failed")
                 })?;
 
                 *mapping = target;
@@ -1092,8 +1016,16 @@ impl RoutingVerifier {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn verify_gate(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         mapping: &QubitMapping,
         gate: &GateIdentity,
@@ -1106,9 +1038,7 @@ impl RoutingVerifier {
 
         if arity != logical_operands.len() {
             return Err(Self::error(
-                VerificationError::GateSequenceMismatch {
-                    operation_index,
-                },
+                VerificationError::GateSequenceMismatch { operation_index },
                 None,
                 None,
                 Some(gate.name()),
@@ -1136,10 +1066,7 @@ impl RoutingVerifier {
             return Err(Self::error(
                 VerificationError::UnsupportedOperation {
                     operation_index,
-                    operation: format!(
-                        "gate `{}` has zero physical operands",
-                        gate.name()
-                    ),
+                    operation: format!("gate `{}` has zero physical operands", gate.name()),
                 },
                 None,
                 None,
@@ -1147,12 +1074,7 @@ impl RoutingVerifier {
             ));
         }
 
-        self.verify_unique_operands(
-            logical_operands,
-            physical_operands,
-            gate,
-            operation_index,
-        )?;
+        self.verify_unique_operands(logical_operands, physical_operands, gate, operation_index)?;
 
         for (position, (&logical, &physical)) in logical_operands
             .iter()
@@ -1172,9 +1094,7 @@ impl RoutingVerifier {
 
             if expected != physical {
                 return Err(Self::error(
-                    VerificationError::GateSequenceMismatch {
-                        operation_index,
-                    },
+                    VerificationError::GateSequenceMismatch { operation_index },
                     Some(logical),
                     Some(physical),
                     Some(gate.name()),
@@ -1217,10 +1137,9 @@ impl RoutingVerifier {
             if position >= physical_operands.len() {
                 return Err(Self::error(
                     VerificationError::InvariantViolation {
-                        detail:
-                            "gate operand position exceeded physical operand \
+                        detail: "gate operand position exceeded physical operand \
                              list"
-                                .to_owned(),
+                            .to_owned(),
                     },
                     Some(logical),
                     Some(physical),
@@ -1229,21 +1148,9 @@ impl RoutingVerifier {
             }
         }
 
-        self.verify_gate_shape(
-            input,
-            gate,
-            physical_operands,
-            operation_index,
-            report,
-        )?;
+        self.verify_gate_shape(input, gate, physical_operands, operation_index, report)?;
 
-        self.verify_gate_executability(
-            input,
-            gate,
-            physical_operands,
-            operation_index,
-            report,
-        )?;
+        self.verify_gate_executability(input, gate, physical_operands, operation_index, report)?;
 
         report.preservation_checks += 1;
         report.passed_checks += 1;
@@ -1251,8 +1158,12 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_gate_shape(
-        &self,
+        self,
         _input: &RoutingVerificationInput<'_>,
         gate: &GateIdentity,
         physical_operands: &[PhysicalQubitId],
@@ -1282,9 +1193,7 @@ impl RoutingVerifier {
 
         if gate.is_measurement() && physical_operands.len() != 1 {
             return Err(Self::error(
-                VerificationError::MeasurementMismatch {
-                    operation_index,
-                },
+                VerificationError::MeasurementMismatch { operation_index },
                 None,
                 None,
                 Some(gate.name()),
@@ -1294,8 +1203,7 @@ impl RoutingVerifier {
         if gate.is_reset() && physical_operands.len() != 1 {
             return Err(Self::error(
                 VerificationError::QubitSemanticsChanged {
-                    logical: "reset requires exactly one logical qubit"
-                        .to_owned(),
+                    logical: "reset requires exactly one logical qubit".to_owned(),
                 },
                 None,
                 None,
@@ -1306,8 +1214,16 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn verify_gate_executability(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         gate: &GateIdentity,
         operands: &[PhysicalQubitId],
@@ -1358,18 +1274,19 @@ impl RoutingVerifier {
             // This verifier intentionally does not invent a decomposition.
             // A future native multi-qubit topology capability can extend
             // topology.rs without changing the verifier's public API.
-            for window in operands.windows(2) {
-                let a = window[0];
-                let b = window[1];
+            // Every pair must be connected, not only neighbours in operand
+            // order: a CCX on a chain p0-p1-p2 still needs p0 and p2 to meet.
+            let pairs = operands
+                .iter()
+                .enumerate()
+                .flat_map(|(index, &a)| operands[index + 1..].iter().map(move |&b| (a, b)));
 
+            for (a, b) in pairs {
                 if !input.topology.is_adjacent(a, b) {
                     return Err(Self::error(
                         VerificationError::IllegalOperation {
                             gate: gate.name_owned(),
-                            physical_operands: operands
-                                .iter()
-                                .map(|qubit| qubit.index())
-                                .collect(),
+                            physical_operands: operands.iter().map(|qubit| qubit.index()).collect(),
                         },
                         None,
                         Some(a),
@@ -1391,10 +1308,7 @@ impl RoutingVerifier {
             return Err(Self::error(
                 VerificationError::IllegalOperation {
                     gate: gate.name_owned(),
-                    physical_operands: operands
-                        .iter()
-                        .map(|qubit| qubit.index())
-                        .collect(),
+                    physical_operands: operands.iter().map(|qubit| qubit.index()).collect(),
                 },
                 None,
                 Some(source),
@@ -1420,10 +1334,7 @@ impl RoutingVerifier {
             return Err(Self::error(
                 VerificationError::IllegalOperation {
                     gate: gate.name_owned(),
-                    physical_operands: operands
-                        .iter()
-                        .map(|qubit| qubit.index())
-                        .collect(),
+                    physical_operands: operands.iter().map(|qubit| qubit.index()).collect(),
                 },
                 None,
                 Some(source),
@@ -1438,26 +1349,13 @@ impl RoutingVerifier {
         // generic fallback.
         if input
             .topology
-            .has_explicit_gate_support(
-                gate.name(),
-                source,
-                target,
-            )
-            && !input
-                .topology
-                .supports_gate(
-                    gate.name(),
-                    source,
-                    target,
-                )
+            .has_explicit_gate_support(gate.name(), source, target)
+            && !input.topology.supports_gate(gate.name(), source, target)
         {
             return Err(Self::error(
                 VerificationError::IllegalOperation {
                     gate: gate.name_owned(),
-                    physical_operands: operands
-                        .iter()
-                        .map(|qubit| qubit.index())
-                        .collect(),
+                    physical_operands: operands.iter().map(|qubit| qubit.index()).collect(),
                 },
                 None,
                 Some(source),
@@ -1466,9 +1364,7 @@ impl RoutingVerifier {
         }
 
         // Directional gates require the exact source -> target direction.
-        if gate.is_directional()
-            && !input.topology.is_adjacent(source, target)
-        {
+        if gate.is_directional() && !input.topology.is_adjacent(source, target) {
             return Err(Self::error(
                 VerificationError::IllegalDirection {
                     gate: gate.name_owned(),
@@ -1487,8 +1383,12 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_barrier(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         mapping: &QubitMapping,
         operands: &[PhysicalQubitId],
@@ -1528,16 +1428,11 @@ impl RoutingVerifier {
                 ));
             }
 
-            if !input.topology.contains(physical)
-                || !input.topology.is_available(physical)
-            {
+            if !input.topology.contains(physical) || !input.topology.is_available(physical) {
                 return Err(Self::error(
                     VerificationError::IllegalOperation {
                         gate: "barrier".to_owned(),
-                        physical_operands: operands
-                            .iter()
-                            .map(|qubit| qubit.index())
-                            .collect(),
+                        physical_operands: operands.iter().map(|qubit| qubit.index()).collect(),
                     },
                     None,
                     Some(physical),
@@ -1571,8 +1466,16 @@ impl RoutingVerifier {
     // Permutation verification
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn verify_permutation(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         permutation: &[(LogicalQubitId, PhysicalQubitId)],
         operation_index: usize,
@@ -1581,9 +1484,7 @@ impl RoutingVerifier {
         if permutation.is_empty() {
             return Err(Self::error(
                 VerificationError::InvalidPermutation {
-                    detail:
-                        "permutation operation contains no assignments"
-                            .to_owned(),
+                    detail: "permutation operation contains no assignments".to_owned(),
                 },
                 None,
                 None,
@@ -1614,9 +1515,7 @@ impl RoutingVerifier {
             if !logicals.insert(logical) {
                 return Err(Self::error(
                     VerificationError::InvalidPermutation {
-                        detail: format!(
-                            "logical qubit {logical} occurs more than once"
-                        ),
+                        detail: format!("logical qubit {logical} occurs more than once"),
                     },
                     Some(logical),
                     Some(physical),
@@ -1627,9 +1526,7 @@ impl RoutingVerifier {
             if !physicals.insert(physical) {
                 return Err(Self::error(
                     VerificationError::InvalidPermutation {
-                        detail: format!(
-                            "physical qubit {physical} occurs more than once"
-                        ),
+                        detail: format!("physical qubit {physical} occurs more than once"),
                     },
                     Some(logical),
                     Some(physical),
@@ -1695,9 +1592,7 @@ impl RoutingVerifier {
         if logicals != initial_logicals {
             return Err(Self::error(
                 VerificationError::InvalidPermutation {
-                    detail:
-                        "permutation changes the set of logical qubits"
-                            .to_owned(),
+                    detail: "permutation changes the set of logical qubits".to_owned(),
                 },
                 None,
                 None,
@@ -1714,27 +1609,24 @@ impl RoutingVerifier {
     // Final-state verification
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_final_mapping(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         working_mapping: &QubitMapping,
         report: &mut VerificationReport,
     ) -> Result<(), RoutingError> {
         working_mapping.validate().map_err(|error| {
-            Self::mapping_error(
-                error,
-                "replayed routing mapping is internally inconsistent",
-            )
+            Self::mapping_error(error, "replayed routing mapping is internally inconsistent")
         })?;
 
-        let expected =
-            Self::mapping_from_snapshot(input.final_mapping)?;
+        let expected = Self::mapping_from_snapshot(input.final_mapping)?;
 
         expected.validate().map_err(|error| {
-            Self::mapping_error(
-                error,
-                "declared final mapping is internally inconsistent",
-            )
+            Self::mapping_error(error, "declared final mapping is internally inconsistent")
         })?;
 
         for physical in expected.physical_qubits() {
@@ -1774,9 +1666,8 @@ impl RoutingVerifier {
             return Err(Self::error(
                 VerificationError::InvalidFinalMapping {
                     detail: format!(
-                        "replayed final mapping {:?} does not equal declared \
-                         final mapping {:?}",
-                        actual, declared
+                        "replayed final mapping {actual:?} does not equal declared \
+                         final mapping {declared:?}"
                     ),
                 },
                 None,
@@ -1792,24 +1683,24 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_strict_global_invariants(
-        &self,
+        self,
         input: &RoutingVerificationInput<'_>,
         working_mapping: &QubitMapping,
         report: &mut VerificationReport,
     ) -> Result<(), RoutingError> {
         working_mapping.validate().map_err(|error| {
-            Self::mapping_error(
-                error,
-                "strict verification found invalid final mapping",
-            )
+            Self::mapping_error(error, "strict verification found invalid final mapping")
         })?;
 
         // Every mapped physical qubit must be unique. `QubitMapping` already
         // maintains a reverse index, but explicitly checking the deterministic
         // representation gives Strict verification an independent assertion.
-        let assignments =
-            working_mapping.logical_to_physical();
+        let assignments = working_mapping.logical_to_physical();
 
         let mut physicals = BTreeSet::new();
 
@@ -1870,8 +1761,12 @@ impl RoutingVerifier {
     // Operand validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn verify_unique_operands(
-        &self,
+        self,
         logical_operands: &[LogicalQubitId],
         physical_operands: &[PhysicalQubitId],
         gate: &GateIdentity,
@@ -1882,9 +1777,7 @@ impl RoutingVerifier {
         for &logical in logical_operands {
             if !logical_seen.insert(logical) {
                 return Err(Self::error(
-                    VerificationError::GateSequenceMismatch {
-                        operation_index,
-                    },
+                    VerificationError::GateSequenceMismatch { operation_index },
                     Some(logical),
                     None,
                     Some(gate.name()),
@@ -1914,8 +1807,12 @@ impl RoutingVerifier {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn require_available_physical(
-        &self,
+        self,
         topology: &PhysicalTopology,
         physical: PhysicalQubitId,
         operation_index: usize,
@@ -1924,8 +1821,7 @@ impl RoutingVerifier {
         if !topology.contains(physical) {
             return Err(Self::error(
                 VerificationError::IllegalMovement {
-                    movement: "physical qubit is absent from topology"
-                        .to_owned(),
+                    movement: "physical qubit is absent from topology".to_owned(),
                     a: physical.index(),
                     b: physical.index(),
                 },
@@ -1960,14 +1856,8 @@ impl RoutingVerifier {
     fn mapping_from_snapshot(
         snapshot: &QubitMappingSnapshot,
     ) -> Result<QubitMapping, RoutingError> {
-        QubitMapping::from_assignments(
-            snapshot.logical_to_physical(),
-        )
-        .map_err(|error| {
-            Self::mapping_error(
-                error,
-                "unable to reconstruct mapping from snapshot",
-            )
+        QubitMapping::from_assignments(snapshot.logical_to_physical()).map_err(|error| {
+            Self::mapping_error(error, "unable to reconstruct mapping from snapshot")
         })
     }
 
@@ -1975,10 +1865,11 @@ impl RoutingVerifier {
     // Error construction
     // =========================================================================
 
-    fn mapping_error(
-        error: MappingError,
-        detail: &str,
-    ) -> RoutingError {
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    fn mapping_error(error: MappingError, detail: &str) -> RoutingError {
         Self::error(
             VerificationError::InvariantViolation {
                 detail: format!("{detail}: {error}"),
@@ -1995,11 +1886,9 @@ impl RoutingVerifier {
         physical: Option<PhysicalQubitId>,
         detail: Option<&str>,
     ) -> RoutingError {
-        let mut context = error.context.clone();
+        let mut context = (*error.context).clone();
 
-        context.stage = Some(
-            crate::quantum::routing::errors::RoutingStage::Verification,
-        );
+        context.stage = Some(crate::quantum::routing::errors::RoutingStage::Verification);
 
         if let Some(index) = operation_index {
             context.operation_index = Some(index);
@@ -2023,27 +1912,21 @@ impl RoutingVerifier {
         gate: Option<&str>,
     ) -> RoutingError {
         let mut context = RoutingErrorContext::new()
-            .with_stage(
-                crate::quantum::routing::errors::RoutingStage::Verification,
-            );
+            .with_stage(crate::quantum::routing::errors::RoutingStage::Verification);
 
         if let Some(logical) = logical {
             context = context.with_logical_qubit(logical.to_string());
         }
 
         if let Some(physical) = physical {
-            context =
-                context.with_physical_qubit(physical.index());
+            context = context.with_physical_qubit(physical.index());
         }
 
         if let Some(gate) = gate {
             context = context.with_gate(gate);
         }
 
-        RoutingError::with_context(
-            RoutingErrorKind::Verification(verification),
-            context,
-        )
+        RoutingError::with_context(RoutingErrorKind::Verification(verification), context)
     }
 }
 
@@ -2055,7 +1938,11 @@ impl RoutingVerifier {
 ///
 /// `Custom` gates return `None` because their arity is determined by the
 /// canonical Quantum IR/hardware capability layer rather than guessed here.
-fn expected_gate_arity(gate: &GateIdentity) -> Option<usize> {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn expected_gate_arity(gate: &GateIdentity) -> Option<usize> {
     match gate {
         GateIdentity::Identity
         | GateIdentity::X
@@ -2099,13 +1986,15 @@ fn expected_gate_arity(gate: &GateIdentity) -> Option<usize> {
 // =============================================================================
 
 /// Verifies a routing operation stream using production-standard verification.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when verification fails.
 pub fn verify_routing(
     topology: &PhysicalTopology,
     initial_mapping: &QubitMappingSnapshot,
     final_mapping: &QubitMappingSnapshot,
-    original_interactions: &[
-        crate::quantum::routing::types::QubitInteraction
-    ],
+    original_interactions: &[crate::quantum::routing::types::QubitInteraction],
     operations: &[RoutingOperation],
 ) -> Result<VerificationReport, RoutingError> {
     let verifier = RoutingVerifier::new();
@@ -2123,13 +2012,15 @@ pub fn verify_routing(
 }
 
 /// Verifies a routing operation stream using strict verification.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when verification fails.
 pub fn verify_routing_strict(
     topology: &PhysicalTopology,
     initial_mapping: &QubitMappingSnapshot,
     final_mapping: &QubitMappingSnapshot,
-    original_interactions: &[
-        crate::quantum::routing::types::QubitInteraction
-    ],
+    original_interactions: &[crate::quantum::routing::types::QubitInteraction],
     operations: &[RoutingOperation],
 ) -> Result<VerificationReport, RoutingError> {
     let verifier = RoutingVerifier::new();
@@ -2154,40 +2045,15 @@ pub fn verify_routing_strict(
 mod tests {
     use super::*;
 
-    use crate::quantum::routing::topology::{
-        TopologyMetadata,
-    };
-    use crate::quantum::routing::types::{
-        EdgeDirection,
-        PhysicalEdge,
-    };
-    use std::collections::BTreeMap;
-
-    fn line_topology(
-        count: usize,
-    ) -> PhysicalTopology {
-        PhysicalTopology::line(count)
-            .expect("test topology must be valid")
+    fn line_topology(count: usize) -> PhysicalTopology {
+        PhysicalTopology::line(count).expect("test topology must be valid")
     }
 
-    fn mapping(
-        assignments: &[
-            (usize, usize)
-        ],
-    ) -> QubitMappingSnapshot {
-        let routing_mapping =
-            QubitMapping::from_assignments(
-                assignments
-                    .iter()
-                    .copied()
-                    .map(|(logical, physical)| {
-                        (
-                            LogicalQubitId::new(logical),
-                            PhysicalQubitId::new(physical),
-                        )
-                    }),
-            )
-            .expect("test mapping must be valid");
+    fn mapping(assignments: &[(usize, usize)]) -> QubitMappingSnapshot {
+        let routing_mapping = QubitMapping::from_assignments(assignments.iter().copied().map(
+            |(logical, physical)| (LogicalQubitId::new(logical), PhysicalQubitId::new(physical)),
+        ))
+        .expect("test mapping must be valid");
 
         routing_mapping.snapshot()
     }
@@ -2217,15 +2083,10 @@ mod tests {
         let initial = mapping(&[(0, 0), (1, 1)]);
         let final_mapping = initial.clone();
 
-        let interactions = vec![
-            crate::quantum::routing::types::QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![crate::quantum::routing::types::QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            GateIdentity::Cx,
+        )];
 
         let operations = vec![cx(0, 1, 0, 1)];
 
@@ -2248,16 +2109,12 @@ mod tests {
         let initial = mapping(&[(0, 0), (1, 1)]);
         let final_mapping = mapping(&[(0, 1), (1, 0)]);
 
-        let interactions: Vec<
-            crate::quantum::routing::types::QubitInteraction,
-        > = Vec::new();
+        let interactions: Vec<crate::quantum::routing::types::QubitInteraction> = Vec::new();
 
-        let operations = vec![
-            RoutingOperation::Move(RoutingMove::Swap {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(1),
-            }),
-        ];
+        let operations = vec![RoutingOperation::Move(RoutingMove::Swap {
+            a: PhysicalQubitId::new(0),
+            b: PhysicalQubitId::new(1),
+        })];
 
         let report = verify_routing(
             &topology,
@@ -2278,15 +2135,10 @@ mod tests {
         let initial = mapping(&[(0, 0), (1, 1)]);
         let final_mapping = initial.clone();
 
-        let interactions = vec![
-            crate::quantum::routing::types::QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![crate::quantum::routing::types::QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            GateIdentity::Cx,
+        )];
 
         let operations = vec![cx(0, 1, 1, 0)];
 
@@ -2305,36 +2157,21 @@ mod tests {
     fn rejects_illegal_direction() {
         let mut builder = PhysicalTopology::builder();
 
-        builder = builder
-            .qubit(PhysicalQubitId::new(0))
-            .expect("qubit");
-        builder = builder
-            .qubit(PhysicalQubitId::new(1))
-            .expect("qubit");
+        builder = builder.add_qubit(PhysicalQubitId::new(0)).expect("qubit");
+        builder = builder.add_qubit(PhysicalQubitId::new(1)).expect("qubit");
 
         builder = builder
-            .edge(PhysicalEdge::new(
-                PhysicalQubitId::new(0),
-                PhysicalQubitId::new(1),
-                EdgeDirection::Forward,
-            ))
+            .directed_edge(PhysicalQubitId::new(0), PhysicalQubitId::new(1))
             .expect("edge");
 
-        let topology =
-            builder.build().expect("directed topology");
+        let topology = builder.build().expect("directed topology");
 
         let initial = mapping(&[(0, 1), (1, 0)]);
         let final_mapping = initial.clone();
 
         let operations = vec![cx(0, 1, 1, 0)];
 
-        let result = verify_routing(
-            &topology,
-            &initial,
-            &final_mapping,
-            &[],
-            &operations,
-        );
+        let result = verify_routing(&topology, &initial, &final_mapping, &[], &operations);
 
         assert!(result.is_err());
     }
@@ -2347,13 +2184,7 @@ mod tests {
 
         let operations: Vec<RoutingOperation> = Vec::new();
 
-        let result = verify_routing(
-            &topology,
-            &initial,
-            &declared_final,
-            &[],
-            &operations,
-        );
+        let result = verify_routing(&topology, &initial, &declared_final, &[], &operations);
 
         assert!(result.is_err());
     }
@@ -2364,27 +2195,13 @@ mod tests {
         let initial = mapping(&[(0, 0), (1, 1)]);
         let final_mapping = initial.clone();
 
-        let operations = vec![
-            RoutingOperation::Gate {
-                gate: GateIdentity::Cx,
-                operands: vec![
-                    PhysicalQubitId::new(0),
-                    PhysicalQubitId::new(0),
-                ],
-                logical_operands: vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(0),
-                ],
-            },
-        ];
+        let operations = vec![RoutingOperation::Gate {
+            gate: GateIdentity::Cx,
+            operands: vec![PhysicalQubitId::new(0), PhysicalQubitId::new(0)],
+            logical_operands: vec![LogicalQubitId::new(0), LogicalQubitId::new(0)],
+        }];
 
-        let result = verify_routing(
-            &topology,
-            &initial,
-            &final_mapping,
-            &[],
-            &operations,
-        );
+        let result = verify_routing(&topology, &initial, &final_mapping, &[], &operations);
 
         assert!(result.is_err());
     }
@@ -2395,20 +2212,12 @@ mod tests {
         let initial = mapping(&[(0, 0), (1, 1)]);
         let final_mapping = mapping(&[(0, 2), (1, 1)]);
 
-        let operations = vec![
-            RoutingOperation::Move(RoutingMove::Swap {
-                a: PhysicalQubitId::new(0),
-                b: PhysicalQubitId::new(2),
-            }),
-        ];
+        let operations = vec![RoutingOperation::Move(RoutingMove::Swap {
+            a: PhysicalQubitId::new(0),
+            b: PhysicalQubitId::new(2),
+        })];
 
-        let result = verify_routing(
-            &topology,
-            &initial,
-            &final_mapping,
-            &[],
-            &operations,
-        );
+        let result = verify_routing(&topology, &initial, &final_mapping, &[], &operations);
 
         assert!(result.is_err());
     }
@@ -2419,15 +2228,10 @@ mod tests {
         let initial = mapping(&[(0, 0)]);
         let final_mapping = initial.clone();
 
-        let interactions = vec![
-            crate::quantum::routing::types::QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![crate::quantum::routing::types::QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            GateIdentity::Cx,
+        )];
 
         let operations: Vec<RoutingOperation> = Vec::new();
 

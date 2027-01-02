@@ -432,15 +432,15 @@ use core::str::FromStr;
 /// interpreted by the resilience subsystem.
 ///
 /// It is deliberately independent of:
-//!
-//! - fault probability;
-//! - confidence;
-//! - resource count;
-//! - recovery priority;
-//! - recovery action;
-//! - backend identity.
-//!
-//! The variants are ordered from least to most severe.
+///
+/// - fault probability;
+/// - confidence;
+/// - resource count;
+/// - recovery priority;
+/// - recovery action;
+/// - backend identity.
+///
+/// The variants are ordered from least to most severe.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Severity {
     /// Informational condition with no currently established material impact
@@ -697,9 +697,7 @@ impl FromStr for Severity {
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
         match value {
-            "informational" | "Information" | "information" => {
-                Ok(Self::Informational)
-            }
+            "informational" | "Information" | "information" => Ok(Self::Informational),
             "degraded" | "Degraded" => Ok(Self::Degraded),
             "major" | "Major" => Ok(Self::Major),
             "critical" | "Critical" => Ok(Self::Critical),
@@ -771,10 +769,7 @@ mod tests {
 
     #[test]
     fn textual_representation_is_stable() {
-        assert_eq!(
-            Severity::Informational.as_str(),
-            "informational"
-        );
+        assert_eq!(Severity::Informational.as_str(), "informational");
         assert_eq!(Severity::Degraded.as_str(), "degraded");
         assert_eq!(Severity::Major.as_str(), "major");
         assert_eq!(Severity::Critical.as_str(), "critical");
@@ -855,38 +850,20 @@ mod tests {
             Severity::Degraded
         );
 
-        assert_eq!(
-            Severity::Fatal.min(Severity::Major),
-            Severity::Major
-        );
+        assert_eq!(Severity::Fatal.min(Severity::Major), Severity::Major);
     }
 
     #[test]
     fn escalation_saturates_at_fatal() {
-        assert_eq!(
-            Severity::Informational.escalate(1),
-            Severity::Degraded
-        );
+        assert_eq!(Severity::Informational.escalate(1), Severity::Degraded);
 
-        assert_eq!(
-            Severity::Major.escalate(1),
-            Severity::Critical
-        );
+        assert_eq!(Severity::Major.escalate(1), Severity::Critical);
 
-        assert_eq!(
-            Severity::Critical.escalate(1),
-            Severity::Fatal
-        );
+        assert_eq!(Severity::Critical.escalate(1), Severity::Fatal);
 
-        assert_eq!(
-            Severity::Fatal.escalate(1),
-            Severity::Fatal
-        );
+        assert_eq!(Severity::Fatal.escalate(1), Severity::Fatal);
 
-        assert_eq!(
-            Severity::Informational.escalate(u8::MAX),
-            Severity::Fatal
-        );
+        assert_eq!(Severity::Informational.escalate(u8::MAX), Severity::Fatal);
     }
 
     #[test]
@@ -926,10 +903,7 @@ mod tests {
             Severity::Critical
         ));
 
-        assert!(Severity::same_level(
-            Severity::Major,
-            Severity::Major
-        ));
+        assert!(Severity::same_level(Severity::Major, Severity::Major));
     }
 
     #[test]
@@ -939,10 +913,7 @@ mod tests {
 
     #[test]
     fn display_is_stable() {
-        assert_eq!(
-            Severity::Critical.to_string(),
-            "critical"
-        );
+        assert_eq!(Severity::Critical.to_string(), "critical");
     }
 
     #[test]
@@ -957,8 +928,7 @@ mod tests {
 
         for severity in severities {
             let encoded: u8 = severity.into();
-            let decoded =
-                Severity::try_from(encoded).expect("valid severity rank");
+            let decoded = Severity::try_from(encoded).expect("valid severity rank");
 
             assert_eq!(decoded, severity);
         }

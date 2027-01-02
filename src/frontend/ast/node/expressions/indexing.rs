@@ -561,12 +561,7 @@ impl IndexExpression {
     /// Prefer [`Self::try_new`] when input may originate from an untrusted or
     /// partially recovered parser.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        base: NodeId,
-        index: NodeId,
-    ) -> Self {
+    pub fn new(id: NodeId, span: Span, base: NodeId, index: NodeId) -> Self {
         Self {
             node: Node::new(
                 id,
@@ -584,7 +579,7 @@ impl IndexExpression {
     /// This is the preferred constructor when the parser or AST builder has
     /// already collected source-level metadata.
     #[must_use]
-    pub fn with_metadata(
+    pub const fn with_metadata(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -607,6 +602,10 @@ impl IndexExpression {
     ///
     /// This validates only local structural invariants. It does not inspect the
     /// global AST graph or perform semantic analysis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`span`] when a structural invariant does not hold.
     pub fn try_new(
         id: NodeId,
         span: Span,
@@ -621,6 +620,10 @@ impl IndexExpression {
     }
 
     /// Checked constructor with explicit metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`span`] when a structural invariant does not hold.
     pub fn try_with_metadata(
         id: NodeId,
         span: Span,
@@ -628,8 +631,7 @@ impl IndexExpression {
         base: NodeId,
         index: NodeId,
     ) -> IndexExpressionResult<Self> {
-        let expression =
-            Self::with_metadata(id, span, metadata, base, index);
+        let expression = Self::with_metadata(id, span, metadata, base, index);
 
         expression.validate_structure()?;
 
@@ -639,7 +641,7 @@ impl IndexExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -648,41 +650,41 @@ impl IndexExpression {
     /// Only source-level common metadata can be modified through the `Node`
     /// API. Semantic state cannot be inserted here.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the canonical node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -721,7 +723,7 @@ impl IndexExpression {
     /// This is a structural AST transformation. The caller remains responsible
     /// for validating the resulting graph.
     #[inline]
-    pub fn replace_base(&mut self, base: NodeId) -> NodeId {
+    pub const fn replace_base(&mut self, base: NodeId) -> NodeId {
         core::mem::replace(&mut self.base, base)
     }
 
@@ -730,7 +732,7 @@ impl IndexExpression {
     /// This is a structural AST transformation. The caller remains responsible
     /// for validating the resulting graph.
     #[inline]
-    pub fn replace_index(&mut self, index: NodeId) -> NodeId {
+    pub const fn replace_index(&mut self, index: NodeId) -> NodeId {
         core::mem::replace(&mut self.index, index)
     }
 
@@ -763,6 +765,10 @@ impl IndexExpression {
     ///
     /// This deliberately does not inspect the AST graph because this node does
     /// not own the graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Core`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> IndexExpressionResult<()> {
         if !matches!(
             self.node.kind(),
@@ -773,34 +779,16 @@ impl IndexExpression {
             });
         }
 
-        if self.base == NodeId::INVALID {
-            return Err(IndexExpressionError::InvalidBaseReference {
-                id: self.base,
-            });
-        }
-
-        if self.index == NodeId::INVALID {
-            return Err(IndexExpressionError::InvalidIndexReference {
-                id: self.index,
-            });
-        }
-
         if self.base == self.index {
-            return Err(IndexExpressionError::DuplicateChild {
-                id: self.base,
-            });
+            return Err(IndexExpressionError::DuplicateChild { id: self.base });
         }
 
         if self.base == self.id() {
-            return Err(IndexExpressionError::SelfReference {
-                id: self.id(),
-            });
+            return Err(IndexExpressionError::SelfReference { id: self.id() });
         }
 
         if self.index == self.id() {
-            return Err(IndexExpressionError::SelfReference {
-                id: self.id(),
-            });
+            return Err(IndexExpressionError::SelfReference { id: self.id() });
         }
 
         Ok(())
@@ -879,6 +867,14 @@ impl ExactSizeIterator for IndexExpressionChildren {}
 
 impl std::iter::FusedIterator for IndexExpressionChildren {}
 
+impl IndexExpression {
+    /// Iterates over the direct children: the base, then the index.
+    #[must_use]
+    pub const fn iter(&self) -> IndexExpressionChildren {
+        IndexExpressionChildren::new(self)
+    }
+}
+
 /// Converts an indexing expression into its direct-child iterator.
 impl IntoIterator for &IndexExpression {
     type Item = NodeId;
@@ -904,13 +900,7 @@ mod tests {
 
     #[test]
     fn creates_valid_index_expression() {
-        let expression =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(3),
-            )
+        let expression = IndexExpression::try_new(node_id(1), span(), node_id(2), node_id(3))
             .expect("valid indexing expression");
 
         assert_eq!(expression.id(), node_id(1));
@@ -924,142 +914,56 @@ mod tests {
     }
 
     #[test]
-    fn rejects_invalid_base_reference() {
-        let result =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                NodeId::INVALID,
-                node_id(3),
-            );
-
-        assert_eq!(
-            result,
-            Err(IndexExpressionError::InvalidBaseReference {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_index_reference() {
-        let result =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                node_id(2),
-                NodeId::INVALID,
-            );
-
-        assert_eq!(
-            result,
-            Err(IndexExpressionError::InvalidIndexReference {
-                id: NodeId::INVALID
-            })
-        );
-    }
-
-    #[test]
     fn rejects_duplicate_children() {
-        let result =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(2),
-            );
+        let result = IndexExpression::try_new(node_id(1), span(), node_id(2), node_id(2));
 
         assert_eq!(
             result,
-            Err(IndexExpressionError::DuplicateChild {
-                id: node_id(2)
-            })
+            Err(IndexExpressionError::DuplicateChild { id: node_id(2) })
         );
     }
 
     #[test]
     fn rejects_self_reference_as_base() {
-        let result =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                node_id(1),
-                node_id(2),
-            );
+        let result = IndexExpression::try_new(node_id(1), span(), node_id(1), node_id(2));
 
         assert_eq!(
             result,
-            Err(IndexExpressionError::SelfReference {
-                id: node_id(1)
-            })
+            Err(IndexExpressionError::SelfReference { id: node_id(1) })
         );
     }
 
     #[test]
     fn rejects_self_reference_as_index() {
-        let result =
-            IndexExpression::try_new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(1),
-            );
+        let result = IndexExpression::try_new(node_id(1), span(), node_id(2), node_id(1));
 
         assert_eq!(
             result,
-            Err(IndexExpressionError::SelfReference {
-                id: node_id(1)
-            })
+            Err(IndexExpressionError::SelfReference { id: node_id(1) })
         );
     }
 
     #[test]
     fn child_order_is_source_order() {
-        let expression =
-            IndexExpression::new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(3),
-            );
+        let expression = IndexExpression::new(node_id(1), span(), node_id(2), node_id(3));
 
-        let children: Vec<NodeId> =
-            expression.children().collect();
+        let children: Vec<NodeId> = expression.children().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3)]);
     }
 
     #[test]
     fn into_iterator_is_source_order() {
-        let expression =
-            IndexExpression::new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(3),
-            );
+        let expression = IndexExpression::new(node_id(1), span(), node_id(2), node_id(3));
 
-        let children: Vec<NodeId> =
-            (&expression).into_iter().collect();
+        let children: Vec<NodeId> = (&expression).into_iter().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3)]);
     }
 
     #[test]
     fn validation_is_idempotent() {
-        let expression =
-            IndexExpression::new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(3),
-            );
+        let expression = IndexExpression::new(node_id(1), span(), node_id(2), node_id(3));
 
         assert!(expression.validate_structure().is_ok());
         assert!(expression.validate_structure().is_ok());
@@ -1075,21 +979,12 @@ mod tests {
 
     #[test]
     fn serde_round_trip_preserves_structure() {
-        let expression =
-            IndexExpression::new(
-                node_id(1),
-                span(),
-                node_id(2),
-                node_id(3),
-            );
+        let expression = IndexExpression::new(node_id(1), span(), node_id(2), node_id(3));
 
-        let encoded =
-            serde_json::to_string(&expression)
-                .expect("serialize indexing expression");
+        let encoded = serde_json::to_string(&expression).expect("serialize indexing expression");
 
         let decoded: IndexExpression =
-            serde_json::from_str(&encoded)
-                .expect("deserialize indexing expression");
+            serde_json::from_str(&encoded).expect("deserialize indexing expression");
 
         assert_eq!(decoded, expression);
     }

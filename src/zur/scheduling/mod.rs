@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -414,10 +413,7 @@ mod tests {
 
         assert!(policy.validate().is_ok());
 
-        assert_eq!(
-            policy.preemption(),
-            PreemptionPolicy::Cooperative,
-        );
+        assert_eq!(policy.preemption(), PreemptionPolicy::Cooperative,);
     }
 
     /// Ensures the local scheduler remains connected to the
@@ -435,19 +431,11 @@ mod tests {
     fn local_scheduler_configuration_is_publicly_available() {
         use std::num::NonZeroUsize;
 
-        let config = LocalSchedulerConfig::new(
-            NonZeroUsize::new(1).expect("one is nonzero"),
-        );
+        let config = LocalSchedulerConfig::new(NonZeroUsize::new(1).expect("one is nonzero"));
 
-        assert_eq!(
-            config.worker_count().get(),
-            1,
-        );
+        assert_eq!(config.worker_count().get(), 1,);
 
-        assert_eq!(
-            config.queue_capacity(),
-            None,
-        );
+        assert_eq!(config.queue_capacity(), None,);
     }
 
     /// Ensures policy defaults remain valid and do not imply
@@ -458,9 +446,6 @@ mod tests {
 
         assert!(policy.validate().is_ok());
 
-        assert_eq!(
-            policy.algorithm(),
-            &SchedulingAlgorithm::default(),
-        );
+        assert_eq!(policy.algorithm(), &SchedulingAlgorithm::default(),);
     }
 }

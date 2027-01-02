@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Numeric literal recognition for the Zamani frontend.
@@ -99,7 +98,7 @@ pub struct NumberLiteral<'src> {
 }
 
 impl<'src> NumberLiteral<'src> {
-    fn new(
+    const fn new(
         source: &'src str,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -169,7 +168,7 @@ impl<'src> NumberLiteral<'src> {
 
     /// Returns the source spelling's UTF-8 byte length.
     #[must_use]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.byte_range.end - self.byte_range.start
     }
 
@@ -220,7 +219,7 @@ pub struct NumberError {
 }
 
 impl NumberError {
-    fn new(
+    const fn new(
         kind: NumberErrorKind,
         byte_range: Range<usize>,
         start: CursorPosition,
@@ -271,8 +270,7 @@ impl NumberError {
     pub const fn is_resource_exhaustion(&self) -> bool {
         matches!(
             self.kind,
-            NumberErrorKind::DigitBudgetExceeded
-                | NumberErrorKind::CounterOverflow
+            NumberErrorKind::DigitBudgetExceeded | NumberErrorKind::CounterOverflow
         )
     }
 }
@@ -284,14 +282,10 @@ impl fmt::Display for NumberError {
                 formatter.write_str("numeric radix prefix requires at least one digit")
             }
             NumberErrorKind::InvalidDigitSeparator => {
-                formatter.write_str(
-                    "numeric separator must occur between valid digits",
-                )
+                formatter.write_str("numeric separator must occur between valid digits")
             }
             NumberErrorKind::InvalidExponent => {
-                formatter.write_str(
-                    "floating-point exponent requires decimal digits",
-                )
+                formatter.write_str("floating-point exponent requires decimal digits")
             }
             NumberErrorKind::DigitBudgetExceeded => {
                 write!(
@@ -301,12 +295,10 @@ impl fmt::Display for NumberError {
                     self.observed_digits
                 )
             }
-            NumberErrorKind::CounterOverflow => {
-                formatter.write_str(
-                    "numeric scanning counter exceeded the implementation's \
+            NumberErrorKind::CounterOverflow => formatter.write_str(
+                "numeric scanning counter exceeded the implementation's \
                      representable range",
-                )
-            }
+            ),
         }
     }
 }
@@ -346,9 +338,7 @@ impl std::error::Error for NumberError {}
 /// This recognizer recognizes valid prefixes. The scanner must diagnose
 /// malformed numeric constructs using the lexical specification and
 /// structured diagnostic/recovery policies.
-pub fn scan_number<'src>(
-    cursor: &mut Cursor<'src>,
-) -> Option<NumberLiteral<'src>> {
+pub fn scan_number<'src>(cursor: &mut Cursor<'src>) -> Option<NumberLiteral<'src>> {
     scan_number_with_limit(cursor, ResourceLimit::Unlimited)
         .ok()
         .flatten()
@@ -365,6 +355,10 @@ pub fn scan_number<'src>(
 ///
 /// A valid number returns `Ok(Some(number))`. If the cursor cannot begin a
 /// numeric literal, it returns `Ok(None)`.
+///
+/// # Errors
+///
+/// Returns a [`NumberError`] when the input starts like a number but is malformed (a misplaced separator, a prefix with no digits, a bad exponent) or uses more digits than `digit_limit`.
 pub fn scan_number_with_limit<'src>(
     cursor: &mut Cursor<'src>,
     digit_limit: ResourceLimit,
@@ -386,6 +380,10 @@ pub fn scan_number_with_limit<'src>(
     result
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one branch per literal form keeps the grammar's order visible"
+)]
 fn scan_inner<'src>(
     cursor: &mut Cursor<'src>,
     digit_limit: ResourceLimit,
@@ -393,9 +391,8 @@ fn scan_inner<'src>(
     start: CursorPosition,
     start_offset: usize,
 ) -> Result<Option<NumberLiteral<'src>>, NumberError> {
-    let first = match cursor.peek() {
-        Some(ch) => ch,
-        None => return Ok(None),
+    let Some(first) = cursor.peek() else {
+        return Ok(None);
     };
 
     // Numeric digits are deliberately ASCII in the normative grammar.
@@ -453,7 +450,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -461,7 +458,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 Some('b' | 'B') => {
                     cursor.consume();
@@ -476,7 +473,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -484,7 +481,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 Some('o' | 'O') => {
                     cursor.consume();
@@ -499,7 +496,7 @@ fn scan_inner<'src>(
                         start,
                         start_offset,
                     )?;
-                    return finish(
+                    return Ok(finish(
                         cursor,
                         source,
                         start,
@@ -507,7 +504,7 @@ fn scan_inner<'src>(
                         NumberKind::Integer,
                         radix,
                         digit_count,
-                    );
+                    ));
                 }
                 _ => {}
             }
@@ -525,9 +522,7 @@ fn scan_inner<'src>(
 
         // Do not consume the first period in a range operator. This makes
         // 1..10 and 1..=10 tokenize as integer, range operator, integer.
-        if cursor.peek() == Some('.')
-            && cursor.peek_n(1) != Some('.')
-        {
+        if cursor.peek() == Some('.') && cursor.peek_n(1) != Some('.') {
             cursor.consume();
             kind = NumberKind::Float;
             radix = None;
@@ -568,7 +563,7 @@ fn scan_inner<'src>(
         }
     }
 
-    finish(
+    Ok(finish(
         cursor,
         source,
         start,
@@ -576,7 +571,7 @@ fn scan_inner<'src>(
         kind,
         radix,
         digit_count,
-    )
+    ))
 }
 
 fn consume_required_radix_digits(
@@ -588,7 +583,22 @@ fn consume_required_radix_digits(
     start: CursorPosition,
     start_offset: usize,
 ) -> Result<(), NumberError> {
-    if !cursor.peek().is_some_and(|ch| digit_value(ch).is_some_and(|d| d < radix)) {
+    // A separator straight after the prefix (`0x_FF`) is a misplaced
+    // separator, not a missing digit run.
+    if cursor.peek() == Some('_') {
+        return Err(error_at(
+            cursor,
+            NumberErrorKind::InvalidDigitSeparator,
+            start,
+            start_offset,
+            *digit_count,
+        ));
+    }
+
+    if cursor
+        .peek()
+        .is_none_or(|ch| digit_value(ch).is_none_or(|d| d >= radix))
+    {
         return Err(error_at(
             cursor,
             NumberErrorKind::MissingRadixDigits,
@@ -643,6 +653,17 @@ fn consume_required_exponent(
 
     if cursor.peek().is_some_and(|ch| matches!(ch, '+' | '-')) {
         cursor.consume();
+    }
+
+    // `1e_2` has a misplaced separator rather than a missing exponent.
+    if cursor.peek() == Some('_') {
+        return Err(error_at(
+            cursor,
+            NumberErrorKind::InvalidDigitSeparator,
+            start,
+            start_offset,
+            *digit_count,
+        ));
     }
 
     if !cursor.peek().is_some_and(|ch| ch.is_ascii_digit()) {
@@ -731,7 +752,7 @@ fn consume_digit_sequence(
     Ok(())
 }
 
-fn finish<'src>(
+const fn finish<'src>(
     cursor: &Cursor<'src>,
     source: &'src str,
     start: CursorPosition,
@@ -739,15 +760,15 @@ fn finish<'src>(
     kind: NumberKind,
     radix: Option<IntegerRadix>,
     digit_count: usize,
-) -> Result<Option<NumberLiteral<'src>>, NumberError> {
+) -> Option<NumberLiteral<'src>> {
     let end = cursor.position();
     let end_offset = cursor.byte_offset();
 
     if end_offset == start_offset {
-        return Ok(None);
+        return None;
     }
 
-    Ok(Some(NumberLiteral::new(
+    Some(NumberLiteral::new(
         source,
         start_offset..end_offset,
         start,
@@ -755,10 +776,10 @@ fn finish<'src>(
         kind,
         radix,
         digit_count,
-    )))
+    ))
 }
 
-fn error_at(
+const fn error_at(
     cursor: &Cursor<'_>,
     kind: NumberErrorKind,
     start: CursorPosition,
@@ -844,14 +865,7 @@ mod tests {
     #[test]
     fn exponent_forms_are_recognized() {
         for source in [
-            "1e0",
-            "1E10",
-            "1e+10",
-            "1e-10",
-            "1.5e10",
-            ".5e2",
-            "1.e2",
-            "1e1_000",
+            "1e0", "1E10", "1e+10", "1e-10", "1.5e10", ".5e2", "1.e2", "1e1_000",
         ] {
             let number = scan(source).expect("expected exponent float");
             assert_eq!(number.spelling(), source);
@@ -893,11 +907,8 @@ mod tests {
     fn radix_prefix_requires_digits_and_restores_cursor() {
         for source in ["0x", "0b", "0o"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("malformed prefix");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("malformed prefix");
 
             assert_eq!(error.kind(), NumberErrorKind::MissingRadixDigits);
             assert_eq!(cursor.byte_offset(), 0);
@@ -908,11 +919,8 @@ mod tests {
     fn malformed_exponents_are_reported() {
         for source in ["1e", "1e+", "1e-"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("malformed exponent");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("malformed exponent");
 
             assert_eq!(error.kind(), NumberErrorKind::InvalidExponent);
             assert_eq!(cursor.byte_offset(), 0);
@@ -923,16 +931,10 @@ mod tests {
     fn separator_errors_are_reported() {
         for source in ["1_", "1__0", "0x_FF", "0b_10", "0o_7", "1._0"] {
             let mut cursor = Cursor::new(source);
-            let error = scan_number_with_limit(
-                &mut cursor,
-                ResourceLimit::Unlimited,
-            )
-            .expect_err("invalid separator");
+            let error = scan_number_with_limit(&mut cursor, ResourceLimit::Unlimited)
+                .expect_err("invalid separator");
 
-            assert_eq!(
-                error.kind(),
-                NumberErrorKind::InvalidDigitSeparator
-            );
+            assert_eq!(error.kind(), NumberErrorKind::InvalidDigitSeparator);
             assert_eq!(cursor.byte_offset(), 0);
         }
     }
@@ -942,8 +944,8 @@ mod tests {
         let mut cursor = Cursor::new("12345");
         let limit = ResourceLimit::at_most(3).expect("nonzero budget");
 
-        let error = scan_number_with_limit(&mut cursor, limit)
-            .expect_err("digit budget must be enforced");
+        let error =
+            scan_number_with_limit(&mut cursor, limit).expect_err("digit budget must be enforced");
 
         assert_eq!(error.kind(), NumberErrorKind::DigitBudgetExceeded);
         assert!(error.is_resource_exhaustion());

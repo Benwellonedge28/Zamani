@@ -235,7 +235,7 @@
 //! New program-layer code MUST NOT use:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! The historical `qubits` spelling may exist as a compatibility alias at the
@@ -765,6 +765,10 @@ pub mod operation;
 ///
 /// Owns program declarations, program structure, operation ownership and
 /// deterministic program-level relationships.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod program;
 
 /// Structured region representation.
@@ -776,6 +780,13 @@ pub mod region;
 ///
 /// Owns semantic values/results produced by program operations.
 pub mod result;
+
+/// Production-grade representation of structured control-flow edges.
+pub mod successor;
+
+/// Hardware-independent symbol identity, declaration, namespace, import/export, alias and
+/// lookup infrastructure for the canonical Zamani Quantum IR.
+pub mod symbol;
 
 // =============================================================================
 // Canonical operation compatibility exports
@@ -812,15 +823,8 @@ pub mod result;
 // IMPORTANT:
 // This is a re-export only. There is still exactly one OperationId type.
 
-pub use super::identity::{
-    BlockId,
-    ModuleId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    SymbolId,
-    ValueId,
+pub use crate::quantum::ir::identity::{
+    BlockId, ModuleId, OperationId, ParameterId, ProgramId, RegionId, SymbolId, ValueId,
 };
 
 // =============================================================================
@@ -835,10 +839,7 @@ pub use super::identity::{
 // The repository's canonical module is `qubit`, and the program layer must
 // preserve that naming contract.
 
-pub use super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-};
+pub use super::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Program-level public API
@@ -965,6 +966,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn program_module_does_not_define_machine_size_constants() {
         // This test intentionally has no fixed qubit-count expectation.
         //

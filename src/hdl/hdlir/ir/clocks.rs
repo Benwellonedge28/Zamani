@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -99,9 +98,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::hdl::hdlir::errors::{HdlirError, HdlirResult};
-use crate::hdl::hdlir::ids::{
-    HdlirClockDomainId, HdlirSignalId, HdlirValueId,
-};
+use crate::hdl::hdlir::ids::{HdlirClockDomainId, HdlirSignalId, HdlirValueId};
 
 /// A logical entity that may act as a clock or reset source.
 ///
@@ -125,6 +122,10 @@ impl HdlirClockSource {
     ///
     /// Typed IDs already reject zero. Existence and legal clock use require
     /// the containing graph and registered dialect definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when validation finds a violated invariant.
     pub fn validate_structure(self) -> HdlirResult<()> {
         match self {
             Self::Signal(id) if id.get() == 0 => Err(HdlirError::invalid_invariant(
@@ -190,6 +191,10 @@ impl HdlirClockReset {
     /// This constructor checks local representation invariants only. It does
     /// not establish that the source exists or that the selected reset
     /// behavior is legal for a process or target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn new(
         source: HdlirClockSource,
         polarity: HdlirResetPolarity,
@@ -331,8 +336,16 @@ impl HdlirClockDomain {
     /// Validate this record's local invariants.
     ///
     /// This method deliberately does not resolve references against a design.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when `validate_structure` fails.
     pub fn validate_structure(&self) -> HdlirResult<()> {
-        if self.name.as_ref().is_some_and(|value| value.trim().is_empty()) {
+        if self
+            .name
+            .as_ref()
+            .is_some_and(|value| value.trim().is_empty())
+        {
             return Err(HdlirError::invalid_invariant(
                 "clock_domain.name_nonempty",
                 format!("clock domain {} has an empty descriptive name", self.id),
@@ -405,10 +418,7 @@ impl HdlirClockDomains {
     /// Removal does not rewrite references from processes or child clock
     /// domains. Callers must run graph verification before accepting a
     /// modified design as valid.
-    pub fn remove(
-        &mut self,
-        id: HdlirClockDomainId,
-    ) -> Option<HdlirClockDomain> {
+    pub fn remove(&mut self, id: HdlirClockDomainId) -> Option<HdlirClockDomain> {
         self.domains.remove(&id)
     }
 
@@ -419,9 +429,7 @@ impl HdlirClockDomains {
     }
 
     /// Return domains in deterministic ascending-ID order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&HdlirClockDomainId, &HdlirClockDomain)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&HdlirClockDomainId, &HdlirClockDomain)> {
         self.domains.iter()
     }
 
@@ -446,6 +454,10 @@ impl HdlirClockDomains {
     ///
     /// The cycle check is iterative and does not consume call-stack space
     /// proportional to the clock hierarchy depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a reference cannot be resolved in its declared namespace; or when `validate_structure` fails.
     pub fn validate_structure(&self) -> HdlirResult<()> {
         for domain in self.domains.values() {
             domain.validate_structure()?;
@@ -472,6 +484,10 @@ impl HdlirClockDomains {
     /// legal as a clock or reset; the graph/dialect verifier must do that.
     ///
     /// Parent references and cycles are checked by `validate_structure`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] in these cases: a reference cannot be resolved in its declared namespace; or when `validate_structure` fails.
     pub fn validate_references<F>(&self, mut source_exists: F) -> HdlirResult<()>
     where
         F: FnMut(HdlirClockSource) -> bool,
@@ -570,11 +586,7 @@ mod tests {
         HdlirValueId::new(raw).expect("non-zero value ID")
     }
 
-    fn domain(
-        id: u128,
-        source_id: u128,
-        parent: Option<u128>,
-    ) -> HdlirClockDomain {
+    fn domain(id: u128, source_id: u128, parent: Option<u128>) -> HdlirClockDomain {
         HdlirClockDomain::new(
             domain_id(id),
             None,
@@ -607,10 +619,7 @@ mod tests {
 
         assert_eq!(clock.id(), domain_id(1));
         assert_eq!(clock.name(), Some("core_clock"));
-        assert_eq!(
-            clock.source(),
-            HdlirClockSource::Signal(signal_id(2))
-        );
+        assert_eq!(clock.source(), HdlirClockSource::Signal(signal_id(2)));
         assert_eq!(clock.active_edge(), HdlirClockEdge::Falling);
         assert_eq!(clock.reset(), Some(reset));
         assert_eq!(clock.parent(), None);
@@ -647,7 +656,9 @@ mod tests {
     #[test]
     fn collection_rejects_duplicate_domain_id_without_replacement() {
         let mut domains = HdlirClockDomains::new();
-        domains.insert(domain(1, 10, None)).expect("first insertion");
+        domains
+            .insert(domain(1, 10, None))
+            .expect("first insertion");
 
         let error = domains
             .insert(domain(1, 11, None))
@@ -656,7 +667,10 @@ mod tests {
         assert_eq!(error.code().as_str(), "hdlir.duplicate_entity");
         assert_eq!(domains.len(), 1);
         assert_eq!(
-            domains.get(domain_id(1)).expect("original remains").source(),
+            domains
+                .get(domain_id(1))
+                .expect("original remains")
+                .source(),
             HdlirClockSource::Signal(signal_id(10))
         );
     }
@@ -732,10 +746,12 @@ mod tests {
         let mut domains = HdlirClockDomains::new();
         domains.insert(clock).expect("insert clock");
 
-        assert!(domains.validate_references(|source| match source {
-            HdlirClockSource::Signal(id) => id == signal_id(11),
-            HdlirClockSource::Value(id) => id == value_id(12),
-        }).is_ok());
+        assert!(domains
+            .validate_references(|source| match source {
+                HdlirClockSource::Signal(id) => id == signal_id(11),
+                HdlirClockSource::Value(id) => id == value_id(12),
+            })
+            .is_ok());
 
         assert!(domains.validate_references(|_| false).is_err());
     }

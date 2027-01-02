@@ -114,18 +114,10 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::ast::node::resources::resource_kind::{
-    ResourceKind,
-    ResourceKindError,
-};
 use crate::frontend::ast::node::node_id::NodeId;
+use crate::frontend::ast::node::resources::resource_kind::{ResourceKind, ResourceKindError};
 use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceIntent,
-    ResourceModelError,
-    ResourceQuantity,
-    ResourceRequirement,
-    ResourceUnit,
+    ResourceConstraint, ResourceModelError, ResourceQuantity, ResourceRequirement, ResourceUnit,
 };
 
 /// Canonical resource kind used by HDL resource declarations.
@@ -175,17 +167,18 @@ pub const HDL_RESOURCE_NAMESPACE: &str = "hdl";
 /// # Examples
 ///
 /// ```
-/// use zamani::hdl::resources::hdl_resource_kind;
+/// use zamani_compiler::hdl::resources::hdl_resource_kind;
 ///
 /// let kind = hdl_resource_kind("logic-elements").unwrap();
 /// assert_eq!(kind.namespace(), "hdl");
 /// assert_eq!(kind.name(), "logic-elements");
 /// ```
 ///
-/// The example assumes the crate exposes `hdl` from its public library root.
-pub fn hdl_resource_kind(
-    name: impl Into<String>,
-) -> Result<HdlResourceKind, ResourceKindError> {
+/// # Errors
+///
+/// Returns a [`ResourceKindError`] when `name` is not a valid resource kind
+/// name.
+pub fn hdl_resource_kind(name: impl Into<String>) -> Result<HdlResourceKind, ResourceKindError> {
     ResourceKind::new(HDL_RESOURCE_NAMESPACE, name)
 }
 
@@ -234,6 +227,10 @@ impl HdlResourceEstimate {
     /// This constructor checks local invariants only. It does not evaluate
     /// symbolic quantities, convert units, validate target capacities, or
     /// allocate physical resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlResourceError`] in these cases: the supplied resource kind failed canonical validation; an estimate was created with an unspecified quantity; or when `validate` fails.
     pub fn new(
         kind: HdlResourceKind,
         quantity: HdlResourceQuantity,
@@ -241,9 +238,8 @@ impl HdlResourceEstimate {
         estimate_kind: HdlEstimateKind,
         source_node: Option<NodeId>,
     ) -> Result<Self, HdlResourceError> {
-        kind.validate().map_err(|error| {
-            HdlResourceError::InvalidResourceKind(error)
-        })?;
+        kind.validate()
+            .map_err(HdlResourceError::InvalidResourceKind)?;
 
         if matches!(quantity, ResourceQuantity::Unspecified) {
             return Err(HdlResourceError::UnspecifiedEstimateQuantity);
@@ -260,19 +256,19 @@ impl HdlResourceEstimate {
 
     /// Return the canonical resource kind.
     #[must_use]
-    pub fn kind(&self) -> &HdlResourceKind {
+    pub const fn kind(&self) -> &HdlResourceKind {
         &self.kind
     }
 
     /// Return the canonical quantity without forcing symbolic resolution.
     #[must_use]
-    pub fn quantity(&self) -> &HdlResourceQuantity {
+    pub const fn quantity(&self) -> &HdlResourceQuantity {
         &self.quantity
     }
 
     /// Return the declared unit, if one was supplied.
     #[must_use]
-    pub fn unit(&self) -> Option<&HdlResourceUnit> {
+    pub const fn unit(&self) -> Option<&HdlResourceUnit> {
         self.unit.as_ref()
     }
 
@@ -309,12 +305,10 @@ impl fmt::Display for HdlResourceError {
             Self::InvalidResourceKind(error) => {
                 write!(formatter, "invalid HDL resource kind: {error}")
             }
-            Self::UnspecifiedEstimateQuantity => {
-                formatter.write_str(
-                    "an HDL resource estimate requires a known, symbolic, \
+            Self::UnspecifiedEstimateQuantity => formatter.write_str(
+                "an HDL resource estimate requires a known, symbolic, \
                      or runtime-derived quantity",
-                )
-            }
+            ),
             Self::SharedModel(error) => {
                 write!(formatter, "shared resource-model error: {error}")
             }
@@ -388,19 +382,19 @@ impl HdlResourceProfile {
 
     /// Return the number of requirements.
     #[must_use]
-    pub fn requirement_count(&self) -> usize {
+    pub const fn requirement_count(&self) -> usize {
         self.requirements.len()
     }
 
     /// Return the number of estimates.
     #[must_use]
-    pub fn estimate_count(&self) -> usize {
+    pub const fn estimate_count(&self) -> usize {
         self.estimates.len()
     }
 
     /// Return whether the profile contains no requirements or estimates.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty() && self.estimates.is_empty()
     }
 
@@ -408,9 +402,7 @@ impl HdlResourceProfile {
     ///
     /// This operation preserves insertion order in both collections.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (Vec<HdlResourceRequirement>, Vec<HdlResourceEstimate>) {
+    pub fn into_parts(self) -> (Vec<HdlResourceRequirement>, Vec<HdlResourceEstimate>) {
         (self.requirements, self.estimates)
     }
 }
@@ -418,10 +410,10 @@ impl HdlResourceProfile {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::semantic::resources::model::ResourceIntent;
 
     fn logic_resource() -> HdlResourceKind {
-        hdl_resource_kind("logic-elements")
-            .expect("valid open-ended HDL resource kind")
+        hdl_resource_kind("logic-elements").expect("valid open-ended HDL resource kind")
     }
 
     #[test]
@@ -481,10 +473,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(HdlResourceError::UnspecifiedEstimateQuantity)
-        );
+        assert_eq!(result, Err(HdlResourceError::UnspecifiedEstimateQuantity));
     }
 
     #[test]

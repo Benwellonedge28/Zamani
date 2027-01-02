@@ -916,6 +916,10 @@ mod tests {
     //! itself.
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_namespace_is_intentionally_composed_of_explicit_adapters() {
         // If this test module compiles, the Rust module declarations above have
         // successfully established the intended integration namespace.
@@ -925,6 +929,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_does_not_define_machine_size_constants() {
         // This is intentionally a documentation-level invariant.
         //
@@ -934,6 +942,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_does_not_define_qubit_identity() {
         // Canonical QubitId and PhysicalQubitId remain owned by:
         //
@@ -944,6 +956,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn integration_boundary_contains_no_global_execution_state() {
         // There is intentionally no global RNG, calibration cache, target
         // registry, runtime handle, or mutable singleton in this module.

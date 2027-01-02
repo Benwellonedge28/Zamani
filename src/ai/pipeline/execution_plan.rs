@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -187,19 +186,13 @@
 //! - Construction and error paths have tests.
 
 use crate::ai::pipeline::definition::{
-    PipelineDefinition,
-    PipelineDefinitionVersion,
-    PipelineOperationRef,
-    PipelinePort,
+    PipelineDefinition, PipelineDefinitionVersion, PipelineOperationRef, PipelinePort,
     PipelineStageId,
 };
 
 use crate::ai::pipeline::dependencies::DependencyAnalysis;
 
-use crate::ai::pipeline::graph::{
-    PipelineEdge,
-    PipelineGraph,
-};
+use crate::ai::pipeline::graph::{PipelineEdge, PipelineGraph};
 
 use crate::ai::ids::AiPipelineId;
 
@@ -268,9 +261,7 @@ impl PipelineDependencyOrder {
     ///
     /// Returns `None` when the graph is acyclic.
     #[must_use]
-    pub fn cyclic_components(
-        &self,
-    ) -> Option<&[Vec<PipelineStageId>]> {
+    pub fn cyclic_components(&self) -> Option<&[Vec<PipelineStageId>]> {
         match self {
             Self::Acyclic { .. } => None,
             Self::Cyclic { components } => Some(components),
@@ -407,10 +398,7 @@ impl PipelineExecutionPlan {
             .map(|stage| stage.id().clone())
             .collect();
 
-        let graph_stages: BTreeSet<PipelineStageId> = graph
-            .nodes()
-            .cloned()
-            .collect();
+        let graph_stages: BTreeSet<PipelineStageId> = graph.nodes().cloned().collect();
 
         let missing_stages: Vec<PipelineStageId> = definition_stages
             .difference(&graph_stages)
@@ -423,12 +411,10 @@ impl PipelineExecutionPlan {
             .collect();
 
         if !missing_stages.is_empty() || !unexpected_stages.is_empty() {
-            return Err(
-                PipelineExecutionPlanError::StageSetMismatch {
-                    missing: missing_stages,
-                    unexpected: unexpected_stages,
-                },
-            );
+            return Err(PipelineExecutionPlanError::StageSetMismatch {
+                missing: missing_stages,
+                unexpected: unexpected_stages,
+            });
         }
 
         let dependency_analysis = DependencyAnalysis::analyze(graph);
@@ -448,40 +434,29 @@ impl PipelineExecutionPlan {
             },
 
             None => PipelineDependencyOrder::Cyclic {
-                components: dependency_analysis
-                    .cyclic_components()
-                    .to_vec(),
+                components: dependency_analysis.cyclic_components().to_vec(),
             },
         };
 
-        let stage_order: Vec<PipelineStageId> =
-            match &dependency_order {
-                PipelineDependencyOrder::Acyclic { stages } => {
-                    stages.clone()
-                }
+        let stage_order: Vec<PipelineStageId> = match &dependency_order {
+            PipelineDependencyOrder::Acyclic { stages } => stages.clone(),
 
-                PipelineDependencyOrder::Cyclic { .. } => {
-                    definition_stages.iter().cloned().collect()
-                }
-            };
+            PipelineDependencyOrder::Cyclic { .. } => definition_stages.iter().cloned().collect(),
+        };
 
         let mut stages = Vec::with_capacity(stage_order.len());
 
         for stage_id in stage_order {
-            let definition_stage = definition
-                .stage(&stage_id)
-                .ok_or_else(|| {
-                    PipelineExecutionPlanError::MissingDefinitionStage {
-                        stage: stage_id.clone(),
-                    }
-                })?;
+            let definition_stage = definition.stage(&stage_id).ok_or_else(|| {
+                PipelineExecutionPlanError::MissingDefinitionStage {
+                    stage: stage_id.clone(),
+                }
+            })?;
 
             let dependencies = dependency_analysis
                 .direct_dependencies(&stage_id)
-                .ok_or_else(|| {
-                    PipelineExecutionPlanError::MissingDependencyEntry {
-                        stage: stage_id.clone(),
-                    }
+                .ok_or_else(|| PipelineExecutionPlanError::MissingDependencyEntry {
+                    stage: stage_id.clone(),
                 })?
                 .iter()
                 .cloned()
@@ -489,10 +464,8 @@ impl PipelineExecutionPlan {
 
             let dependents = dependency_analysis
                 .direct_dependents(&stage_id)
-                .ok_or_else(|| {
-                    PipelineExecutionPlanError::MissingDependentEntry {
-                        stage: stage_id.clone(),
-                    }
+                .ok_or_else(|| PipelineExecutionPlanError::MissingDependentEntry {
+                    stage: stage_id.clone(),
                 })?
                 .iter()
                 .cloned()
@@ -605,10 +578,7 @@ impl PipelineExecutionPlan {
 
     /// Find a stage plan by its canonical local identity.
     #[must_use]
-    pub fn stage(
-        &self,
-        id: &PipelineStageId,
-    ) -> Option<&PipelineStagePlan> {
+    pub fn stage(&self, id: &PipelineStageId) -> Option<&PipelineStagePlan> {
         self.stages.iter().find(|stage| stage.id() == id)
     }
 }
@@ -670,15 +640,9 @@ pub enum PipelineExecutionPlanError {
 }
 
 impl fmt::Display for PipelineExecutionPlanError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::PipelineIdentityMismatch {
-                definition,
-                graph,
-            } => write!(
+            Self::PipelineIdentityMismatch { definition, graph } => write!(
                 formatter,
                 "pipeline identity mismatch: definition is {definition}, graph is {graph}"
             ),
@@ -732,10 +696,7 @@ mod tests {
     use super::*;
 
     use crate::ai::pipeline::definition::{
-        PipelineDefinitionBuilder,
-        PipelineOperationRef,
-        PipelineStageDefinition,
-        PipelineStageId,
+        PipelineDefinitionBuilder, PipelineOperationRef, PipelineStageDefinition, PipelineStageId,
     };
 
     use crate::ai::pipeline::graph::PipelineGraph;
@@ -749,26 +710,16 @@ mod tests {
     }
 
     fn operation(name: &str) -> PipelineOperationRef {
-        PipelineOperationRef::new("zamani.ai", name)
-            .expect("valid operation reference")
+        PipelineOperationRef::new("zamani.ai", name).expect("valid operation reference")
     }
 
     fn stage(name: &str) -> PipelineStageDefinition {
-        PipelineStageDefinition::new(
-            stage_id(name),
-            operation(name),
-        )
+        PipelineStageDefinition::new(stage_id(name), operation(name))
     }
 
-    fn definition(
-        id: u128,
-        stage_names: &[&str],
-    ) -> PipelineDefinition {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(id),
-            "test_pipeline",
-        )
-        .expect("valid pipeline definition");
+    fn definition(id: u128, stage_names: &[&str]) -> PipelineDefinition {
+        let mut builder = PipelineDefinitionBuilder::new(pipeline_id(id), "test_pipeline")
+            .expect("valid pipeline definition");
 
         for name in stage_names {
             builder
@@ -784,11 +735,8 @@ mod tests {
         let definition = definition(1, &[]);
         let graph = PipelineGraph::builder(&definition).build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("empty plan is structurally representable");
+        let plan = PipelineExecutionPlan::build(&definition, &graph)
+            .expect("empty plan is structurally representable");
 
         assert!(plan.is_empty());
         assert_eq!(plan.stage_count(), 0);
@@ -802,51 +750,31 @@ mod tests {
         let definition = definition(2, &["source"]);
         let graph = PipelineGraph::builder(&definition).build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("single-stage plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph).expect("single-stage plan");
 
         assert_eq!(plan.stage_count(), 1);
         assert_eq!(plan.stages()[0].id(), &stage_id("source"));
-        assert_eq!(
-            plan.stages()[0].operation().name(),
-            "source"
-        );
+        assert_eq!(plan.stages()[0].operation().name(), "source");
         assert!(plan.dependency_order().is_acyclic());
     }
 
     #[test]
     fn preserves_topological_dependency_order() {
-        let definition = definition(
-            3,
-            &["source", "transform", "sink"],
-        );
+        let definition = definition(3, &["source", "transform", "sink"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("source"),
-                &stage_id("transform"),
-            )
+            .add_dependency(&stage_id("source"), &stage_id("transform"))
             .expect("valid dependency");
 
         builder
-            .add_dependency(
-                &stage_id("transform"),
-                &stage_id("sink"),
-            )
+            .add_dependency(&stage_id("transform"), &stage_id("sink"))
             .expect("valid dependency");
 
         let graph = builder.build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid abstract plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph).expect("valid abstract plan");
 
         let order = plan
             .dependency_order()
@@ -855,98 +783,59 @@ mod tests {
 
         assert_eq!(
             order,
-            &[
-                stage_id("source"),
-                stage_id("transform"),
-                stage_id("sink"),
-            ]
+            &[stage_id("source"), stage_id("transform"), stage_id("sink"),]
         );
     }
 
     #[test]
     fn preserves_direct_dependencies_and_dependents() {
-        let definition = definition(
-            4,
-            &["source", "transform", "sink"],
-        );
+        let definition = definition(4, &["source", "transform", "sink"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("source"),
-                &stage_id("transform"),
-            )
+            .add_dependency(&stage_id("source"), &stage_id("transform"))
             .expect("valid dependency");
 
         builder
-            .add_dependency(
-                &stage_id("transform"),
-                &stage_id("sink"),
-            )
+            .add_dependency(&stage_id("transform"), &stage_id("sink"))
             .expect("valid dependency");
 
         let graph = builder.build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph).expect("valid plan");
 
         let transform = plan
             .stage(&stage_id("transform"))
             .expect("transform stage exists");
 
-        assert_eq!(
-            transform.dependencies(),
-            &[stage_id("source")]
-        );
+        assert_eq!(transform.dependencies(), &[stage_id("source")]);
 
-        assert_eq!(
-            transform.dependents(),
-            &[stage_id("sink")]
-        );
+        assert_eq!(transform.dependents(), &[stage_id("sink")]);
     }
 
     #[test]
     fn preserves_cycles_without_fabricating_topological_order() {
-        let definition = definition(
-            5,
-            &["first", "second"],
-        );
+        let definition = definition(5, &["first", "second"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("first"),
-                &stage_id("second"),
-            )
+            .add_dependency(&stage_id("first"), &stage_id("second"))
             .expect("valid dependency");
 
         builder
-            .add_dependency(
-                &stage_id("second"),
-                &stage_id("first"),
-            )
+            .add_dependency(&stage_id("second"), &stage_id("first"))
             .expect("valid dependency");
 
         let graph = builder.build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("cycles are representable");
+        let plan =
+            PipelineExecutionPlan::build(&definition, &graph).expect("cycles are representable");
 
         assert!(plan.has_cycles());
         assert!(plan.dependency_order().is_cyclic());
-        assert!(
-            plan.dependency_order()
-                .topological_order()
-                .is_none()
-        );
+        assert!(plan.dependency_order().topological_order().is_none());
 
         assert_eq!(
             plan.dependency_order()
@@ -963,70 +852,41 @@ mod tests {
         let other_definition = definition(7, &["source"]);
         let graph = PipelineGraph::builder(&other_definition).build();
 
-        let result = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        );
+        let result = PipelineExecutionPlan::build(&definition, &graph);
 
         assert!(matches!(
             result,
-            Err(
-                PipelineExecutionPlanError::PipelineIdentityMismatch {
-                    ..
-                }
-            )
+            Err(PipelineExecutionPlanError::PipelineIdentityMismatch { .. })
         ));
     }
 
     #[test]
     fn preserves_original_graph_edges() {
-        let definition = definition(
-            8,
-            &["source", "sink"],
-        );
+        let definition = definition(8, &["source", "sink"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("source"),
-                &stage_id("sink"),
-            )
+            .add_dependency(&stage_id("source"), &stage_id("sink"))
             .expect("valid dependency");
 
         let graph = builder.build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph).expect("valid plan");
 
-        assert_eq!(
-            plan.edge_count(),
-            graph.edge_count()
-        );
+        assert_eq!(plan.edge_count(), graph.edge_count());
 
-        assert_eq!(
-            plan.edges(),
-            &graph.edges().cloned().collect::<Vec<_>>()
-        );
+        assert_eq!(plan.edges(), &graph.edges().cloned().collect::<Vec<_>>());
     }
 
     #[test]
     fn disconnected_stages_are_preserved() {
-        let definition = definition(
-            9,
-            &["alpha", "beta", "gamma"],
-        );
+        let definition = definition(9, &["alpha", "beta", "gamma"]);
 
         let graph = PipelineGraph::builder(&definition).build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("disconnected graph is representable");
+        let plan = PipelineExecutionPlan::build(&definition, &graph)
+            .expect("disconnected graph is representable");
 
         assert_eq!(plan.stage_count(), 3);
         assert_eq!(plan.edge_count(), 0);
@@ -1034,18 +894,11 @@ mod tests {
 
     #[test]
     fn independent_stages_have_no_invented_dependencies() {
-        let definition = definition(
-            10,
-            &["alpha", "beta"],
-        );
+        let definition = definition(10, &["alpha", "beta"]);
 
         let graph = PipelineGraph::builder(&definition).build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph).expect("valid plan");
 
         for stage in plan.stages() {
             assert!(stage.dependencies().is_empty());
@@ -1058,11 +911,8 @@ mod tests {
         let definition = definition(11, &["source"]);
         let graph = PipelineGraph::builder(&definition).build();
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid structural plan");
+        let plan =
+            PipelineExecutionPlan::build(&definition, &graph).expect("valid structural plan");
 
         assert!(plan.requires_semantic_validation());
     }

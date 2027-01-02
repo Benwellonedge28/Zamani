@@ -340,40 +340,21 @@ pub mod schema;
 //
 // ============================================================================
 
-pub use decode::{
-    decode,
-    decode_with_limits,
-    DecodeError,
-    DecodeLimits,
-};
+pub use decode::{decode, decode_with_options, DecodeError, DecodeOptions, DecodedArtifact};
+
+/// Decoding policy for size and canonical-form checks.
+pub type DecodeLimits = DecodeOptions;
 
 pub use encode::{
-    encode,
-    encode_canonical_json,
-    encode_to_writer,
-    canonical_payload_digest,
-    EncodeError,
-    EncodeOptions,
-    EncodedArtifact,
+    canonical_payload_digest, encode, encode_canonical_json, encode_to_writer, EncodeError,
+    EncodeOptions, EncodedArtifact,
 };
 
 pub use schema::{
-    SchemaCompatibility,
-    SchemaVersion,
-    SerializedClassicalDependencyId,
-    SerializedDependencyId,
-    SerializedId,
-    SerializedOperationId,
-    SerializedPhysicalQubitId,
-    SerializedQubitId,
-    SerializedReservationId,
-    SerializedResourceId,
-    SerializedTime,
-    SerializedTimeInterval,
-    TimeUnit,
-    SCHEDULING_SCHEMA_MAJOR,
-    SCHEDULING_SCHEMA_MINOR,
-    SCHEDULING_SCHEMA_PATCH,
+    SchemaCompatibility, SchemaVersion, SerializedClassicalDependencyId, SerializedDependencyId,
+    SerializedId, SerializedOperationId, SerializedPhysicalQubitId, SerializedQubitId,
+    SerializedReservationId, SerializedResourceId, SerializedTime, SerializedTimeInterval,
+    TimeUnit, SCHEDULING_SCHEMA_MAJOR, SCHEDULING_SCHEMA_MINOR, SCHEDULING_SCHEMA_PATCH,
     SCHEDULING_SCHEMA_VERSION,
 };
 
@@ -485,8 +466,12 @@ impl SerializedSchedule {
     ///
     /// This is the safe default for persisted, transported, cached, or
     /// user-supplied scheduling artifacts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode` fails.
     pub fn from_bytes(bytes: Vec<u8>) -> SerializationResult<Self> {
-        decode(&bytes)?;
+        decode::<serde_json::Value>(&bytes).map_err(SerializationErrorKind::Decode)?;
 
         Ok(Self { bytes })
     }
@@ -495,11 +480,16 @@ impl SerializedSchedule {
     ///
     /// This API is intended for environments where allocation and input-size
     /// policies are deliberately controlled by the caller.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `decode_with_options` fails.
     pub fn from_bytes_with_limits(
         bytes: Vec<u8>,
         limits: DecodeLimits,
     ) -> SerializationResult<Self> {
-        decode_with_limits(&bytes, limits)?;
+        decode_with_options::<serde_json::Value>(&bytes, limits)
+            .map_err(SerializationErrorKind::Decode)?;
 
         Ok(Self { bytes })
     }
@@ -512,7 +502,7 @@ impl SerializedSchedule {
 
     /// Returns the number of serialized bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
@@ -521,7 +511,7 @@ impl SerializedSchedule {
     /// A valid canonical scheduling artifact is expected to be non-empty.
     /// This method exists as a conventional container API.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -577,14 +567,24 @@ impl AsRef<[u8]> for SerializedSchedule {
 ///      ▼
 /// Vec<u8>
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: serde::Serialize,
 {
-    encode(value).map_err(SerializationErrorKind::Encode)
+    encode(value)
+        .map(|artifact| artifact.bytes)
+        .map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes a scheduling schema value with explicit encoder options.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -592,8 +592,7 @@ pub fn serialize_with_options<T>(
 where
     T: serde::Serialize,
 {
-    encode::encode_with_options(value, options)
-        .map_err(SerializationErrorKind::Encode)
+    encode::encode_with_options(value, options).map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes canonical JSON without the binary scheduling frame.
@@ -608,14 +607,15 @@ where
 /// - schema inspection.
 ///
 /// It is not a replacement for the complete framed scheduling artifact.
-pub fn serialize_canonical_json<T>(
-    value: &T,
-) -> SerializationResult<Vec<u8>>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
+pub fn serialize_canonical_json<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: serde::Serialize,
 {
-    encode_canonical_json(value)
-        .map_err(SerializationErrorKind::Encode)
+    encode_canonical_json(value).map_err(SerializationErrorKind::Encode)
 }
 
 /// Computes the canonical payload digest.
@@ -625,14 +625,15 @@ where
 ///
 /// This makes the digest stable across transport/storage mechanisms that use
 /// the same canonical payload.
-pub fn canonical_digest<T>(
-    value: &T,
-) -> SerializationResult<[u8; 32]>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
+pub fn canonical_digest<T>(value: &T) -> SerializationResult<[u8; 32]>
 where
     T: serde::Serialize,
 {
-    canonical_payload_digest(value)
-        .map_err(SerializationErrorKind::Encode)
+    canonical_payload_digest(value).map_err(SerializationErrorKind::Encode)
 }
 
 /// Encodes directly into a caller-owned writer.
@@ -643,13 +644,17 @@ where
 /// This is important for:
 ///
 /// - large schedules;
-//! - streaming persistence;
-//! - distributed transport;
-//! - bounded-memory services;
-//! - embedded environments.
+/// - streaming persistence;
+/// - distributed transport;
+/// - bounded-memory services;
+/// - embedded environments.
 ///
 /// The implementation must never assume that the complete artifact can be
 /// held in memory merely because this facade exists.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
 pub fn serialize_to_writer<T, W>(
     value: &T,
     writer: &mut W,
@@ -658,8 +663,7 @@ where
     T: serde::Serialize,
     W: std::io::Write,
 {
-    encode_to_writer(value, writer)
-        .map_err(SerializationErrorKind::Encode)
+    encode_to_writer(value, writer).map_err(SerializationErrorKind::Encode)
 }
 
 // ============================================================================
@@ -689,13 +693,16 @@ where
 ///   ▼
 /// scheduling semantic validation
 /// ```
-pub fn deserialize<T>(
-    document: &[u8],
-) -> SerializationResult<T>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
+pub fn deserialize<T>(document: &[u8]) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
     decode(document)
+        .map(|artifact| artifact.value)
         .map_err(SerializationErrorKind::Decode)
 }
 
@@ -703,14 +710,16 @@ where
 ///
 /// This is the preferred API for services and distributed workers that must
 /// enforce deployment-specific resource budgets.
-pub fn deserialize_with_limits<T>(
-    document: &[u8],
-    limits: DecodeLimits,
-) -> SerializationResult<T>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
+pub fn deserialize_with_limits<T>(document: &[u8], limits: DecodeLimits) -> SerializationResult<T>
 where
     T: serde::de::DeserializeOwned,
 {
-    decode_with_limits(document, limits)
+    decode_with_options(document, limits)
+        .map(|artifact| artifact.value)
         .map_err(SerializationErrorKind::Decode)
 }
 
@@ -720,9 +729,11 @@ where
 
 /// Serializes a schema value and validates the resulting artifact before
 /// returning the owned wrapper.
-pub fn serialize_artifact<T>(
-    value: &T,
-) -> SerializationResult<SerializedSchedule>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize` fails.
+pub fn serialize_artifact<T>(value: &T) -> SerializationResult<SerializedSchedule>
 where
     T: serde::Serialize,
 {
@@ -733,6 +744,10 @@ where
 
 /// Serializes a schema value with explicit encoder options and validates the
 /// resulting artifact before returning the owned wrapper.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn serialize_artifact_with_options<T>(
     value: &T,
     options: EncodeOptions,
@@ -751,6 +766,10 @@ where
 /// The encoding operation itself remains governed by `EncodeOptions`; the
 /// decode limits are used to establish the resource policy under which the
 /// resulting artifact is accepted as a canonical serialized schedule.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn serialize_artifact_with_policies<T>(
     value: &T,
     encode_options: EncodeOptions,
@@ -761,10 +780,7 @@ where
 {
     let artifact = serialize_with_options(value, encode_options)?;
 
-    SerializedSchedule::from_bytes_with_limits(
-        artifact.bytes,
-        decode_limits,
-    )
+    SerializedSchedule::from_bytes_with_limits(artifact.bytes, decode_limits)
 }
 
 // ============================================================================
@@ -826,9 +842,7 @@ pub const fn serialize_qubit_id(value: u64) -> SerializedQubitId {
 ///
 /// No physical-qubit capacity is implied by this representation.
 #[must_use]
-pub const fn serialize_physical_qubit_id(
-    value: u64,
-) -> SerializedPhysicalQubitId {
+pub const fn serialize_physical_qubit_id(value: u64) -> SerializedPhysicalQubitId {
     SerializedId::new(value)
 }
 
@@ -891,19 +905,14 @@ impl ValidationLevel {
     pub const fn includes_scheduling(self) -> bool {
         matches!(
             self,
-            Self::Scheduling
-                | Self::TargetCompatible
-                | Self::ExecutionReady
+            Self::Scheduling | Self::TargetCompatible | Self::ExecutionReady
         )
     }
 
     /// Returns whether target compatibility has been reached.
     #[must_use]
     pub const fn includes_target(self) -> bool {
-        matches!(
-            self,
-            Self::TargetCompatible | Self::ExecutionReady
-        )
+        matches!(self, Self::TargetCompatible | Self::ExecutionReady)
     }
 
     /// Returns whether execution readiness has been established.

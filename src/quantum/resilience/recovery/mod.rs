@@ -9,29 +9,31 @@
 //
 //! Architectural role:
 //!
-//!     detection
-//!         |
-//!         v
-//!     diagnosis
-//!         |
-//!         v
-//!     policy
-//!         |
-//!         v
-//!     planning
-//!         |
-//!         v
-//!     recovery
-//!         |
-//!         +--> retry
-//!         +--> restart
-//!         +--> resume
-//!         +--> rollback
-//!         +--> checkpoint recovery
-//!         +--> orchestration
-//!         |
-//!         v
-//!     verification
+//! ```text
+//! detection
+//!     |
+//!     v
+//! diagnosis
+//!     |
+//!     v
+//! policy
+//!     |
+//!     v
+//! planning
+//!     |
+//!     v
+//! recovery
+//!     |
+//!     +--> retry
+//!     +--> restart
+//!     +--> resume
+//!     +--> rollback
+//!     +--> checkpoint recovery
+//!     +--> orchestration
+//!     |
+//!     v
+//! verification
+//! ```
 //!
 //! This module is the recovery namespace only. It does not own fault detection,
 //! diagnosis, policy, planning, routing, scheduling, compilation, optimization,
@@ -103,15 +105,19 @@
 //! Whenever a recovery implementation must identify a quantum resource, it
 //! MUST use the canonical quantum IR identity types exposed by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! In particular, implementations must not introduce a recovery-local QubitId.
 //!
 //! The recovery namespace therefore does not define:
 //!
-//!     QubitId
-//!     PhysicalQubitId
-//!     LogicalQubitId
+//! ```text
+//! QubitId
+//! PhysicalQubitId
+//! LogicalQubitId
+//! ```
 //!
 //! as competing identity types.
 //!
@@ -156,15 +162,17 @@
 //!
 //! Deterministic recovery is achieved by composing:
 //!
-//!     immutable RecoveryPlan
-//!         +
-//!     immutable execution context
-//!         +
-//!     explicit operational limits
-//!         +
-//!     deterministic recovery implementation
-//!         +
-//!     deterministic verification
+//! ```text
+//! immutable RecoveryPlan
+//!     +
+//! immutable execution context
+//!     +
+//! explicit operational limits
+//!     +
+//! deterministic recovery implementation
+//!     +
+//! deterministic verification
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! RECOVERY SEMANTICS
@@ -172,12 +180,14 @@
 //!
 //! Recovery mechanisms are deliberately distinct:
 //!
-//!     retry     != restart
-//!     retry     != resume
-//!     retry     != rollback
-//!     rollback  != checkpoint restore
-//!     restart   != retry policy
-//!     resume    != restoration of arbitrary quantum state
+//! ```text
+//! retry     != restart
+//! retry     != resume
+//! retry     != rollback
+//! rollback  != checkpoint restore
+//! restart   != retry policy
+//! resume    != restoration of arbitrary quantum state
+//! ```
 //!
 //! A retry may create a new physical execution.
 //!
@@ -223,8 +233,10 @@
 //!
 //! The architecture documents additional recovery capabilities such as:
 //!
-//!     migration
-//!     compensation
+//! ```text
+//! migration
+//! compensation
+//! ```
 //!
 //! These MUST NOT be declared here until their actual implementation files and
 //! contracts exist. Declaring a Rust module before its source file exists would
@@ -232,8 +244,10 @@
 //!
 //! When implemented, they should be added as:
 //!
-//!     pub mod migration;
-//!     pub mod compensation;
+//! ```text
+//! pub mod migration;
+//! pub mod compensation;
+//! ```
 //!
 //! without changing the semantics of the existing modules.
 //!
@@ -243,17 +257,19 @@
 //!
 //! Recovery consumes contracts from other resilience/quantum subsystems:
 //!
-//!     recovery
-//!        |
-//!        +--> planning
-//!        +--> policy contracts
-//!        +--> state
-//!        +--> checkpoint
-//!        +--> verification contracts
-//!        +--> coordination contracts
-//!        +--> telemetry contracts
-//!        +--> history contracts
-//!        +--> execution/HAL contracts
+//! ```text
+//! recovery
+//!    |
+//!    +--> planning
+//!    +--> policy contracts
+//!    +--> state
+//!    +--> checkpoint
+//!    +--> verification contracts
+//!    +--> coordination contracts
+//!    +--> telemetry contracts
+//!    +--> history contracts
+//!    +--> execution/HAL contracts
+//! ```
 //!
 //! Recovery must NOT make those subsystems depend on concrete recovery
 //! implementations merely to compile.
@@ -321,13 +337,15 @@
 //!
 //! Consumers should prefer:
 //!
-//!     quantum::resilience::recovery::RecoveryPlan
+//! ```text
+//! quantum::resilience::recovery::RecoveryPlan
 //!
-//!     quantum::resilience::recovery::RecoveryAction
+//! quantum::resilience::recovery::RecoveryAction
 //!
-//!     quantum::resilience::recovery::RecoveryOperationId
+//! quantum::resilience::recovery::RecoveryOperationId
 //!
-//!     quantum::resilience::recovery::ExecutionId
+//! quantum::resilience::recovery::ExecutionId
+//! ```
 //!
 //! where those contracts are intentionally exposed by this namespace.
 //!
@@ -419,6 +437,12 @@ pub mod checkpoint;
 /// freshness validation and verification.
 pub mod recoverer;
 
+/// src/quantum/resilience/recovery/compensation.rs.
+pub mod compensation;
+
+/// This module implements safe, backend-independent migration of a quantum.
+pub mod migration;
+
 // ============================================================================
 // Stable public re-exports
 // ============================================================================
@@ -434,15 +458,8 @@ pub mod recoverer;
 
 // Recovery orchestrator contracts.
 pub use recoverer::{
-    ActionOutcome,
-    ExecutionId,
-    PlanFreshness,
-    RecoveryEvent,
-    RecoveryLimits,
-    RecoveryOperationId,
-    RecoveryOutcome,
-    RecoveryState,
-    VerificationOutcome,
+    ActionOutcome, ExecutionId, PlanFreshness, RecoveryEvent, RecoveryLimits, RecoveryOperationId,
+    RecoveryOutcome, RecoveryState, VerificationOutcome,
 };
 
 // Declarative planning contracts.
@@ -450,9 +467,6 @@ pub use recoverer::{
 // These are re-exported here because recovery consumers should not need to know
 // that an immutable recovery plan originates from the planning namespace.
 // The planning subsystem remains the authoritative owner of these types.
-pub use crate::quantum::resilience::planning::action::{
-    ActionKind,
-    RecoveryAction,
-};
+pub use crate::quantum::resilience::planning::action::{ActionKind, RecoveryAction};
 
 pub use crate::quantum::resilience::planning::plan::RecoveryPlan;

@@ -384,6 +384,10 @@ pub enum StabilityError {
 }
 
 impl fmt::Display for StabilityError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyObservations => {
@@ -487,15 +491,13 @@ impl fmt::Display for StabilityError {
                  zero, got {tau}"
             ),
 
-            Self::InvalidBaseline { baseline } => write!(
-                formatter,
-                "baseline must be finite, got {baseline}"
-            ),
+            Self::InvalidBaseline { baseline } => {
+                write!(formatter, "baseline must be finite, got {baseline}")
+            }
 
-            Self::InvalidThreshold { threshold } => write!(
-                formatter,
-                "threshold must be finite, got {threshold}"
-            ),
+            Self::InvalidThreshold { threshold } => {
+                write!(formatter, "threshold must be finite, got {threshold}")
+            }
 
             Self::InvalidProbability { index, value } => write!(
                 formatter,
@@ -535,6 +537,10 @@ pub struct StabilityObservation {
 
 impl StabilityObservation {
     /// Creates a validated observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `validate_finite_timestamp` or `validate_finite_value` fails.
     pub fn new(timestamp: f64, value: f64) -> StabilityResult<Self> {
         validate_finite_timestamp(timestamp, 0)?;
         validate_finite_value(value, 0)?;
@@ -578,6 +584,7 @@ impl Default for StabilityConfig {
 
 impl StabilityConfig {
     /// Creates an explicit configuration.
+    #[must_use]
     pub const fn new(
         max_observations: usize,
         sampling_interval_tolerance: f64,
@@ -591,6 +598,10 @@ impl StabilityConfig {
     }
 
     /// Validates configuration values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: the configured observation limit is invalid; the input contained a non-finite timestamp or value.
     pub fn validate(&self) -> StabilityResult<()> {
         if self.max_observations == 0 {
             return Err(StabilityError::InvalidObservationLimit {
@@ -598,13 +609,9 @@ impl StabilityConfig {
             });
         }
 
-        if !self.sampling_interval_tolerance.is_finite()
-            || self.sampling_interval_tolerance < 0.0
-        {
+        if !self.sampling_interval_tolerance.is_finite() || self.sampling_interval_tolerance < 0.0 {
             return Err(StabilityError::InvalidObservation {
-                message:
-                    "sampling_interval_tolerance must be finite and non-negative"
-                        .to_string(),
+                message: "sampling_interval_tolerance must be finite and non-negative".to_string(),
             });
         }
 
@@ -659,6 +666,14 @@ pub struct DistributionSummary {
 
 impl DistributionSummary {
     /// Computes a numerically stable summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; arithmetic generated a non-finite value; a required variance calculation had insufficient degrees of freedom; or when `validate_series` or `checked_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_observations(
         observations: &[StabilityObservation],
         variance_kind: VarianceKind,
@@ -668,9 +683,7 @@ impl DistributionSummary {
 
         let count = observations.len();
 
-        if matches!(variance_kind, VarianceKind::Sample)
-            && count < MIN_VARIANCE_OBSERVATIONS
-        {
+        if matches!(variance_kind, VarianceKind::Sample) && count < MIN_VARIANCE_OBSERVATIONS {
             return Err(StabilityError::InsufficientObservations {
                 operation: "sample variance",
                 observations: count,
@@ -709,17 +722,11 @@ impl DistributionSummary {
 
             let delta = value - mean;
 
-            mean = checked_finite(
-                mean + delta / n as f64,
-                "online mean",
-            )?;
+            mean = checked_finite(mean + delta / n as f64, "online mean")?;
 
             let delta2 = value - mean;
 
-            m2 = checked_finite(
-                m2 + delta * delta2,
-                "online variance accumulator",
-            )?;
+            m2 = checked_finite(delta.mul_add(delta2, m2), "online variance accumulator")?;
         }
 
         let denominator = match variance_kind {
@@ -731,20 +738,11 @@ impl DistributionSummary {
             return Err(StabilityError::InsufficientVarianceDegreesOfFreedom);
         }
 
-        let variance = checked_finite(
-            m2 / denominator,
-            "variance",
-        )?;
+        let variance = checked_finite(m2 / denominator, "variance")?;
 
-        let standard_deviation = checked_finite(
-            variance.sqrt(),
-            "standard deviation",
-        )?;
+        let standard_deviation = checked_finite(variance.sqrt(), "standard deviation")?;
 
-        let range = checked_finite(
-            maximum - minimum,
-            "range",
-        )?;
+        let range = checked_finite(maximum - minimum, "range")?;
 
         Ok(Self {
             count,
@@ -791,6 +789,10 @@ pub struct EndpointDrift {
 
 impl EndpointDrift {
     /// Calculates endpoint drift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; the input contained a non-finite timestamp or value; or when `validate_series` or `checked_finite` fails.
     pub fn from_observations(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -808,50 +810,36 @@ impl EndpointDrift {
         let first = observations[0];
         let last = observations[observations.len() - 1];
 
-        let absolute_change =
-            checked_finite(last.value - first.value, "absolute endpoint change")?;
+        let absolute_change = checked_finite(last.value - first.value, "absolute endpoint change")?;
 
-        let elapsed_time =
-            checked_finite(last.timestamp - first.timestamp, "elapsed time")?;
+        let elapsed_time = checked_finite(last.timestamp - first.timestamp, "elapsed time")?;
 
         if elapsed_time <= 0.0 {
             return Err(StabilityError::InvalidObservation {
-                message: "elapsed observation time must be greater than zero"
-                    .to_string(),
+                message: "elapsed observation time must be greater than zero".to_string(),
             });
         }
 
-        let absolute_rate =
-            checked_finite(absolute_change / elapsed_time, "absolute drift rate")?;
+        let absolute_rate = checked_finite(absolute_change / elapsed_time, "absolute drift rate")?;
 
-        let (relative_change, absolute_relative_change, relative_rate) =
-            if first.value == 0.0 {
-                (None, None, None)
-            } else {
-                let relative_change =
-                    checked_finite(
-                        absolute_change / first.value,
-                        "relative endpoint change",
-                    )?;
+        let (relative_change, absolute_relative_change, relative_rate) = if first.value == 0.0 {
+            (None, None, None)
+        } else {
+            let relative_change =
+                checked_finite(absolute_change / first.value, "relative endpoint change")?;
 
-                let absolute_relative_change =
-                    checked_finite(
-                        relative_change.abs(),
-                        "absolute relative endpoint change",
-                    )?;
+            let absolute_relative_change =
+                checked_finite(relative_change.abs(), "absolute relative endpoint change")?;
 
-                let relative_rate =
-                    checked_finite(
-                        relative_change / elapsed_time,
-                        "relative drift rate",
-                    )?;
+            let relative_rate =
+                checked_finite(relative_change / elapsed_time, "relative drift rate")?;
 
-                (
-                    Some(relative_change),
-                    Some(absolute_relative_change),
-                    Some(relative_rate),
-                )
-            };
+            (
+                Some(relative_change),
+                Some(absolute_relative_change),
+                Some(relative_rate),
+            )
+        };
 
         Ok(Self {
             initial_value: first.value,
@@ -904,6 +892,22 @@ pub struct LinearTrend {
 
 impl LinearTrend {
     /// Calculates an ordinary-least-squares linear trend.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; the input contained a non-finite timestamp or value; or when `validate_series` or `checked_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the formula is correct as written"
+    )]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn from_observations(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -932,23 +936,15 @@ impl LinearTrend {
         let mut sum_y = 0.0_f64;
 
         for observation in observations {
-            let t = checked_finite(
-                observation.timestamp - t0,
-                "relative trend time",
-            )?;
+            let t = checked_finite(observation.timestamp - t0, "relative trend time")?;
 
             sum_t = checked_finite(sum_t + t, "trend sum time")?;
-            sum_y = checked_finite(
-                sum_y + observation.value,
-                "trend sum value",
-            )?;
+            sum_y = checked_finite(sum_y + observation.value, "trend sum value")?;
         }
 
-        let mean_t =
-            checked_finite(sum_t / n as f64, "trend mean time")?;
+        let mean_t = checked_finite(sum_t / n as f64, "trend mean time")?;
 
-        let mean_y =
-            checked_finite(sum_y / n as f64, "trend mean value")?;
+        let mean_y = checked_finite(sum_y / n as f64, "trend mean value")?;
 
         let mut s_tt = 0.0_f64;
         let mut s_ty = 0.0_f64;
@@ -959,38 +955,23 @@ impl LinearTrend {
             let dt = t - mean_t;
             let dy = observation.value - mean_y;
 
-            s_tt = checked_finite(
-                s_tt + dt * dt,
-                "trend time sum of squares",
-            )?;
+            s_tt = checked_finite(dt.mul_add(dt, s_tt), "trend time sum of squares")?;
 
-            s_ty = checked_finite(
-                s_ty + dt * dy,
-                "trend covariance numerator",
-            )?;
+            s_ty = checked_finite(dt.mul_add(dy, s_ty), "trend covariance numerator")?;
 
-            s_yy = checked_finite(
-                s_yy + dy * dy,
-                "trend response sum of squares",
-            )?;
+            s_yy = checked_finite(dy.mul_add(dy, s_yy), "trend response sum of squares")?;
         }
 
         if s_tt <= 0.0 {
             return Err(StabilityError::InvalidObservation {
-                message:
-                    "timestamps contain insufficient variation for a trend"
-                        .to_string(),
+                message: "timestamps contain insufficient variation for a trend".to_string(),
             });
         }
 
-        let slope =
-            checked_finite(s_ty / s_tt, "linear trend slope")?;
+        let slope = checked_finite(s_ty / s_tt, "linear trend slope")?;
 
         let intercept_relative =
-            checked_finite(
-                mean_y - slope * mean_t,
-                "linear trend intercept",
-            )?;
+            checked_finite(slope.mul_add(-mean_t, mean_y), "linear trend intercept")?;
 
         /*
          * The returned intercept uses the original timestamp coordinate.
@@ -1001,41 +982,32 @@ impl LinearTrend {
          * though the shifted representation is perfectly stable. We therefore
          * retain the shifted intercept only when conversion is finite.
          */
-        let intercept =
-            checked_finite(
-                intercept_relative - slope * t0,
-                "linear trend original-time intercept",
-            )?;
+        let intercept = checked_finite(
+            slope.mul_add(-t0, intercept_relative),
+            "linear trend original-time intercept",
+        )?;
 
-        let first_relative_time =
-            observations[0].timestamp - t0;
+        let first_relative_time = observations[0].timestamp - t0;
 
-        let final_relative_time =
-            observations[n - 1].timestamp - t0;
+        let final_relative_time = observations[n - 1].timestamp - t0;
 
-        let fitted_initial_value =
-            checked_finite(
-                intercept_relative + slope * first_relative_time,
-                "fitted initial value",
-            )?;
+        let fitted_initial_value = checked_finite(
+            slope.mul_add(first_relative_time, intercept_relative),
+            "fitted initial value",
+        )?;
 
-        let fitted_final_value =
-            checked_finite(
-                intercept_relative + slope * final_relative_time,
-                "fitted final value",
-            )?;
+        let fitted_final_value = checked_finite(
+            slope.mul_add(final_relative_time, intercept_relative),
+            "fitted final value",
+        )?;
 
-        let fitted_change =
-            checked_finite(
-                fitted_final_value - fitted_initial_value,
-                "fitted trend change",
-            )?;
+        let fitted_change = checked_finite(
+            fitted_final_value - fitted_initial_value,
+            "fitted trend change",
+        )?;
 
         let r_squared = if s_yy > 0.0 {
-            let value = checked_finite(
-                (s_ty * s_ty) / (s_tt * s_yy),
-                "trend R-squared",
-            )?;
+            let value = checked_finite((s_ty * s_ty) / (s_tt * s_yy), "trend R-squared")?;
 
             /*
              * Floating-point roundoff can produce values infinitesimally above
@@ -1082,6 +1054,14 @@ pub struct LocalChangeSummary {
 
 impl LocalChangeSummary {
     /// Calculates adjacent-observation change statistics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; or when `validate_series` or `checked_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_observations(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -1105,12 +1085,10 @@ impl LocalChangeSummary {
         let mut sum_squared_change = 0.0_f64;
 
         for index in 1..observations.len() {
-            let change =
-                checked_finite(
-                    observations[index].value
-                        - observations[index - 1].value,
-                    "adjacent change",
-                )?;
+            let change = checked_finite(
+                observations[index].value - observations[index - 1].value,
+                "adjacent change",
+            )?;
 
             if change > maximum_increase {
                 maximum_increase = change;
@@ -1132,22 +1110,20 @@ impl LocalChangeSummary {
             )?;
 
             sum_squared_change = checked_finite(
-                sum_squared_change + change * change,
+                change.mul_add(change, sum_squared_change),
                 "sum squared adjacent change",
             )?;
         }
 
-        let mean_absolute_change =
-            checked_finite(
-                sum_absolute_change / intervals as f64,
-                "mean absolute adjacent change",
-            )?;
+        let mean_absolute_change = checked_finite(
+            sum_absolute_change / intervals as f64,
+            "mean absolute adjacent change",
+        )?;
 
-        let rms_change =
-            checked_finite(
-                (sum_squared_change / intervals as f64).sqrt(),
-                "RMS adjacent change",
-            )?;
+        let rms_change = checked_finite(
+            (sum_squared_change / intervals as f64).sqrt(),
+            "RMS adjacent change",
+        )?;
 
         Ok(Self {
             intervals,
@@ -1177,6 +1153,10 @@ pub struct AutocorrelationSummary {
 
 impl AutocorrelationSummary {
     /// Calculates lag-one autocorrelation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; or when `validate_series`, `from_observations` or `checked_finite` fails.
     pub fn from_observations(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -1193,11 +1173,8 @@ impl AutocorrelationSummary {
             });
         }
 
-        let summary = DistributionSummary::from_observations(
-            observations,
-            VarianceKind::Population,
-            config,
-        )?;
+        let summary =
+            DistributionSummary::from_observations(observations, VarianceKind::Population, config)?;
 
         if summary.variance == 0.0 {
             return Ok(Self {
@@ -1215,7 +1192,7 @@ impl AutocorrelationSummary {
             let centered = observations[index].value - mean;
 
             denominator = checked_finite(
-                denominator + centered * centered,
+                centered.mul_add(centered, denominator),
                 "autocorrelation denominator",
             )?;
 
@@ -1223,7 +1200,7 @@ impl AutocorrelationSummary {
                 let previous = observations[index - 1].value - mean;
 
                 numerator = checked_finite(
-                    numerator + previous * centered,
+                    previous.mul_add(centered, numerator),
                     "autocorrelation numerator",
                 )?;
             }
@@ -1236,11 +1213,7 @@ impl AutocorrelationSummary {
             });
         }
 
-        let lag_one =
-            checked_finite(
-                numerator / denominator,
-                "lag-one autocorrelation",
-            )?;
+        let lag_one = checked_finite(numerator / denominator, "lag-one autocorrelation")?;
 
         Ok(Self {
             count: n,
@@ -1275,6 +1248,14 @@ pub struct AllanDeviation {
 impl AllanDeviation {
     /// Calculates the non-overlapping adjacent Allan deviation for an equally
     /// spaced series.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: too few observations exist for the requested operation; the supplied Allan sampling interval is invalid; a requested Allan deviation calculation requires regular sampling; or when `validate_series`, `validate_positive_interval` or `checked_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn from_observations(
         observations: &[StabilityObservation],
         tau: f64,
@@ -1294,15 +1275,12 @@ impl AllanDeviation {
             return Err(StabilityError::InvalidAllanInterval { tau });
         }
 
-        let first_interval =
-            observations[1].timestamp - observations[0].timestamp;
+        let first_interval = observations[1].timestamp - observations[0].timestamp;
 
         validate_positive_interval(first_interval, 1)?;
 
         for index in 2..observations.len() {
-            let interval =
-                observations[index].timestamp
-                    - observations[index - 1].timestamp;
+            let interval = observations[index].timestamp - observations[index - 1].timestamp;
 
             validate_positive_interval(interval, index)?;
 
@@ -1325,31 +1303,23 @@ impl AllanDeviation {
         let mut sum_squared_difference = 0.0_f64;
 
         for index in 1..observations.len() {
-            let difference =
-                checked_finite(
-                    observations[index].value
-                        - observations[index - 1].value,
-                    "Allan adjacent difference",
-                )?;
+            let difference = checked_finite(
+                observations[index].value - observations[index - 1].value,
+                "Allan adjacent difference",
+            )?;
 
             sum_squared_difference = checked_finite(
-                sum_squared_difference + difference * difference,
+                difference.mul_add(difference, sum_squared_difference),
                 "Allan squared-difference accumulator",
             )?;
         }
 
-        let variance =
-            checked_finite(
-                sum_squared_difference
-                    / (2.0 * difference_count as f64),
-                "Allan variance",
-            )?;
+        let variance = checked_finite(
+            sum_squared_difference / (2.0 * difference_count as f64),
+            "Allan variance",
+        )?;
 
-        let deviation =
-            checked_finite(
-                variance.sqrt(),
-                "Allan deviation",
-            )?;
+        let deviation = checked_finite(variance.sqrt(), "Allan deviation")?;
 
         Ok(Self {
             count: observations.len(),
@@ -1385,18 +1355,17 @@ pub struct ControlLimits {
 
 impl ControlLimits {
     /// Constructs symmetric limits around a center.
-    pub fn new(
-        center: f64,
-        standard_deviation: f64,
-        sigma: f64,
-    ) -> StabilityResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: the input contained a non-finite timestamp or value; a control-limit sigma value is invalid; or when `validate_finite_value` or `checked_finite` fails.
+    pub fn new(center: f64, standard_deviation: f64, sigma: f64) -> StabilityResult<Self> {
         validate_finite_value(center, 0)?;
         validate_finite_value(standard_deviation, 0)?;
 
         if standard_deviation < 0.0 {
             return Err(StabilityError::InvalidObservation {
-                message:
-                    "standard deviation cannot be negative".to_string(),
+                message: "standard deviation cannot be negative".to_string(),
             });
         }
 
@@ -1404,17 +1373,11 @@ impl ControlLimits {
             return Err(StabilityError::InvalidSigma { sigma });
         }
 
-        let margin =
-            checked_finite(
-                sigma * standard_deviation,
-                "control-limit margin",
-            )?;
+        let margin = checked_finite(sigma * standard_deviation, "control-limit margin")?;
 
-        let lower =
-            checked_finite(center - margin, "control lower limit")?;
+        let lower = checked_finite(center - margin, "control lower limit")?;
 
-        let upper =
-            checked_finite(center + margin, "control upper limit")?;
+        let upper = checked_finite(center + margin, "control upper limit")?;
 
         Ok(Self {
             center,
@@ -1426,13 +1389,20 @@ impl ControlLimits {
     }
 
     /// Returns whether a value lies outside the limits.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `validate_finite_value` fails.
     pub fn is_outside(&self, value: f64) -> StabilityResult<bool> {
         validate_finite_value(value, 0)?;
         Ok(value < self.lower || value > self.upper)
     }
 
     /// Counts observations outside the limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] in these cases: the input contained a non-finite timestamp or value; or when `validate_series` or `is_outside` fails.
     pub fn count_outside(
         &self,
         observations: &[StabilityObservation],
@@ -1444,12 +1414,11 @@ impl ControlLimits {
 
         for observation in observations {
             if self.is_outside(observation.value)? {
-                count = count.checked_add(1).ok_or(
-                    StabilityError::InvalidObservation {
-                        message:
-                            "control-limit count overflow".to_string(),
-                    },
-                )?;
+                count = count
+                    .checked_add(1)
+                    .ok_or_else(|| StabilityError::InvalidObservation {
+                        message: "control-limit count overflow".to_string(),
+                    })?;
             }
         }
 
@@ -1478,6 +1447,10 @@ impl MadSummary {
     /// Calculates a deterministic MAD.
     ///
     /// The implementation allocates exactly one bounded copy of the values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `validate_series` fails.
     pub fn from_observations(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -1490,7 +1463,7 @@ impl MadSummary {
             values.push(observation.value);
         }
 
-        values.sort_by(|a, b| a.total_cmp(b));
+        values.sort_by(f64::total_cmp);
 
         let median = median_sorted(&values);
 
@@ -1500,7 +1473,7 @@ impl MadSummary {
             deviations.push((value - median).abs());
         }
 
-        deviations.sort_by(|a, b| a.total_cmp(b));
+        deviations.sort_by(f64::total_cmp);
 
         let mad = median_sorted(&deviations);
 
@@ -1552,6 +1525,10 @@ pub struct StabilityAnalysis {
 
 impl StabilityAnalysis {
     /// Runs the complete generic stability analysis without Allan deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `validate`, `validate_series` or `from_observations` fails.
     pub fn analyze(
         observations: &[StabilityObservation],
         config: StabilityConfig,
@@ -1559,29 +1536,18 @@ impl StabilityAnalysis {
         config.validate()?;
         validate_series(observations, config)?;
 
-        let distribution = DistributionSummary::from_observations(
-            observations,
-            VarianceKind::Sample,
-            config,
-        )?;
+        let distribution =
+            DistributionSummary::from_observations(observations, VarianceKind::Sample, config)?;
 
-        let endpoint_drift =
-            EndpointDrift::from_observations(observations, config)?;
+        let endpoint_drift = EndpointDrift::from_observations(observations, config)?;
 
-        let linear_trend =
-            LinearTrend::from_observations(observations, config)?;
+        let linear_trend = LinearTrend::from_observations(observations, config)?;
 
-        let local_change =
-            LocalChangeSummary::from_observations(observations, config)?;
+        let local_change = LocalChangeSummary::from_observations(observations, config)?;
 
-        let autocorrelation =
-            AutocorrelationSummary::from_observations(
-                observations,
-                config,
-            )?;
+        let autocorrelation = AutocorrelationSummary::from_observations(observations, config)?;
 
-        let mad =
-            MadSummary::from_observations(observations, config)?;
+        let mad = MadSummary::from_observations(observations, config)?;
 
         Ok(Self {
             algorithm_id: STABILITY_ALGORITHM_ID.to_string(),
@@ -1597,6 +1563,10 @@ impl StabilityAnalysis {
     }
 
     /// Runs complete stability analysis and adds Allan deviation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `analyze` or `from_observations` fails.
     pub fn analyze_with_allan(
         observations: &[StabilityObservation],
         tau: f64,
@@ -1604,13 +1574,11 @@ impl StabilityAnalysis {
     ) -> StabilityResult<Self> {
         let mut result = Self::analyze(observations, config)?;
 
-        result.allan_deviation = Some(
-            AllanDeviation::from_observations(
-                observations,
-                tau,
-                config,
-            )?,
-        );
+        result.allan_deviation = Some(AllanDeviation::from_observations(
+            observations,
+            tau,
+            config,
+        )?);
 
         Ok(result)
     }
@@ -1626,14 +1594,13 @@ impl StabilityAnalysis {
     ///
     /// It is intentionally undefined for a zero mean because manufacturing a
     /// large or infinite value would be misleading.
+    #[must_use]
     pub fn coefficient_of_variation(&self) -> Option<f64> {
         if self.distribution.mean == 0.0 {
             return None;
         }
 
-        let value =
-            self.distribution.standard_deviation
-                / self.distribution.mean.abs();
+        let value = self.distribution.standard_deviation / self.distribution.mean.abs();
 
         if value.is_finite() {
             Some(value)
@@ -1643,6 +1610,10 @@ impl StabilityAnalysis {
     }
 
     /// Constructs conventional three-sigma limits around the sample mean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when the input violates this function's preconditions.
     pub fn three_sigma_limits(&self) -> StabilityResult<ControlLimits> {
         ControlLimits::new(
             self.distribution.mean,
@@ -1652,10 +1623,11 @@ impl StabilityAnalysis {
     }
 
     /// Constructs custom sigma limits around the sample mean.
-    pub fn control_limits(
-        &self,
-        sigma: f64,
-    ) -> StabilityResult<ControlLimits> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when the input violates this function's preconditions.
+    pub fn control_limits(&self, sigma: f64) -> StabilityResult<ControlLimits> {
         ControlLimits::new(
             self.distribution.mean,
             self.distribution.standard_deviation,
@@ -1664,6 +1636,14 @@ impl StabilityAnalysis {
     }
 
     /// Returns the fraction of observations outside supplied control limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StabilityError`] when `validate_series` or `count_outside` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn outside_limit_fraction(
         &self,
         observations: &[StabilityObservation],
@@ -1721,10 +1701,7 @@ fn validate_series(
 }
 
 /// Validates a finite observation value.
-fn validate_finite_value(
-    value: f64,
-    index: usize,
-) -> StabilityResult<()> {
+const fn validate_finite_value(value: f64, index: usize) -> StabilityResult<()> {
     if !value.is_finite() {
         return Err(StabilityError::NonFiniteValue { index, value });
     }
@@ -1733,25 +1710,16 @@ fn validate_finite_value(
 }
 
 /// Validates a finite timestamp.
-fn validate_finite_timestamp(
-    timestamp: f64,
-    index: usize,
-) -> StabilityResult<()> {
+const fn validate_finite_timestamp(timestamp: f64, index: usize) -> StabilityResult<()> {
     if !timestamp.is_finite() {
-        return Err(StabilityError::NonFiniteTimestamp {
-            index,
-            timestamp,
-        });
+        return Err(StabilityError::NonFiniteTimestamp { index, timestamp });
     }
 
     Ok(())
 }
 
 /// Validates a positive time interval.
-fn validate_positive_interval(
-    interval: f64,
-    index: usize,
-) -> StabilityResult<()> {
+fn validate_positive_interval(interval: f64, index: usize) -> StabilityResult<()> {
     if !interval.is_finite() {
         return Err(StabilityError::NonFiniteResult {
             operation: "time interval",
@@ -1764,20 +1732,14 @@ fn validate_positive_interval(
     }
 
     if interval < 0.0 {
-        return Err(StabilityError::NegativeTimeInterval {
-            index,
-            interval,
-        });
+        return Err(StabilityError::NegativeTimeInterval { index, interval });
     }
 
     Ok(())
 }
 
 /// Checks that a floating-point result is finite.
-fn checked_finite(
-    value: f64,
-    operation: &'static str,
-) -> StabilityResult<f64> {
+const fn checked_finite(value: f64, operation: &'static str) -> StabilityResult<f64> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -1786,20 +1748,14 @@ fn checked_finite(
 }
 
 /// Tests approximate equality for sampling intervals.
-fn approximately_equal(
-    a: f64,
-    b: f64,
-    absolute_tolerance: f64,
-    relative_tolerance: f64,
-) -> bool {
+fn approximately_equal(a: f64, b: f64, absolute_tolerance: f64, relative_tolerance: f64) -> bool {
     let difference = (a - b).abs();
 
     if difference <= absolute_tolerance {
         return true;
     }
 
-    difference
-        <= relative_tolerance * a.abs().max(b.abs())
+    difference <= relative_tolerance * a.abs().max(b.abs())
 }
 
 /// Returns the median of a non-empty sorted slice.
@@ -1808,8 +1764,8 @@ fn median_sorted(values: &[f64]) -> f64 {
 
     let middle = values.len() / 2;
 
-    if values.len() % 2 == 0 {
-        (values[middle - 1] + values[middle]) / 2.0
+    if values.len().is_multiple_of(2) {
+        f64::midpoint(values[middle - 1], values[middle])
     } else {
         values[middle]
     }
@@ -1821,6 +1777,10 @@ fn median_sorted(values: &[f64]) -> f64 {
 /// generic stability values may legitimately be outside [0, 1], while
 /// probabilities, fidelities, success probabilities and many error rates may
 /// not be.
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: a probability-like value is outside [0, 1]; or when `validate_series` fails.
 pub fn validate_probability_series(
     observations: &[StabilityObservation],
     config: StabilityConfig,
@@ -1847,15 +1807,16 @@ pub fn validate_probability_series(
 /// Lower values mean less relative dispersion.
 ///
 /// It requires a non-zero mean.
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: relative drift was requested with a zero reference; or when `from_observations` fails.
 pub fn stability_index(
     observations: &[StabilityObservation],
     config: StabilityConfig,
 ) -> StabilityResult<f64> {
-    let summary = DistributionSummary::from_observations(
-        observations,
-        VarianceKind::Sample,
-        config,
-    )?;
+    let summary =
+        DistributionSummary::from_observations(observations, VarianceKind::Sample, config)?;
 
     if summary.mean == 0.0 {
         return Err(StabilityError::UndefinedRelativeMetric {
@@ -1875,10 +1836,11 @@ pub fn stability_index(
 /// This is useful when the benchmark has an externally defined target or
 /// calibration baseline rather than using the first observation as the
 /// reference.
-pub fn relative_change_from_baseline(
-    final_value: f64,
-    baseline: f64,
-) -> StabilityResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: a measurement value is NaN or infinite; a supplied baseline is invalid; relative drift was requested with a zero reference.
+pub fn relative_change_from_baseline(final_value: f64, baseline: f64) -> StabilityResult<f64> {
     if !final_value.is_finite() {
         return Err(StabilityError::NonFiniteValue {
             index: 0,
@@ -1905,21 +1867,23 @@ pub fn relative_change_from_baseline(
 /// Calculates a baseline-relative drift rate.
 ///
 /// The returned value is relative change per timestamp unit.
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: a measurement value is NaN or infinite; a supplied baseline is invalid; the input contained a non-finite timestamp or value; or when `relative_change_from_baseline` fails.
 pub fn relative_drift_rate_from_baseline(
     initial_value: f64,
     final_value: f64,
     elapsed_time: f64,
     baseline: f64,
 ) -> StabilityResult<f64> {
-    if !initial_value.is_finite()
-        || !final_value.is_finite()
-    {
+    if !initial_value.is_finite() || !final_value.is_finite() {
         return Err(StabilityError::NonFiniteValue {
             index: 0,
-            value: if !initial_value.is_finite() {
-                initial_value
-            } else {
+            value: if initial_value.is_finite() {
                 final_value
+            } else {
+                initial_value
             },
         });
     }
@@ -1930,14 +1894,11 @@ pub fn relative_drift_rate_from_baseline(
 
     if !elapsed_time.is_finite() || elapsed_time <= 0.0 {
         return Err(StabilityError::InvalidObservation {
-            message:
-                "elapsed_time must be finite and greater than zero"
-                    .to_string(),
+            message: "elapsed_time must be finite and greater than zero".to_string(),
         });
     }
 
-    let relative_change =
-        relative_change_from_baseline(final_value, baseline)?;
+    let relative_change = relative_change_from_baseline(final_value, baseline)?;
 
     checked_finite(
         relative_change / elapsed_time,
@@ -1949,6 +1910,10 @@ pub fn relative_drift_rate_from_baseline(
 ///
 /// This is useful for protocol-level drift detection while keeping the actual
 /// policy outside this low-level metric module.
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: a supplied baseline is invalid; a threshold is invalid; the input contained a non-finite timestamp or value; or when `validate_series` fails.
 pub fn count_absolute_exceedances(
     observations: &[StabilityObservation],
     baseline: f64,
@@ -1969,12 +1934,11 @@ pub fn count_absolute_exceedances(
 
     for observation in observations {
         if (observation.value - baseline).abs() > threshold {
-            count = count.checked_add(1).ok_or(
-                StabilityError::InvalidObservation {
-                    message:
-                        "absolute exceedance count overflow".to_string(),
-                },
-            )?;
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| StabilityError::InvalidObservation {
+                    message: "absolute exceedance count overflow".to_string(),
+                })?;
         }
     }
 
@@ -1984,6 +1948,10 @@ pub fn count_absolute_exceedances(
 /// Calculates a relative threshold exceedance count.
 ///
 /// The baseline must be non-zero.
+///
+/// # Errors
+///
+/// Returns a [`StabilityError`] in these cases: a supplied baseline is invalid; relative drift was requested with a zero reference; a threshold is invalid; the input contained a non-finite timestamp or value; or when `validate_series` fails.
 pub fn count_relative_exceedances(
     observations: &[StabilityObservation],
     baseline: f64,
@@ -2002,9 +1970,7 @@ pub fn count_relative_exceedances(
         });
     }
 
-    if !relative_threshold.is_finite()
-        || relative_threshold < 0.0
-    {
+    if !relative_threshold.is_finite() || relative_threshold < 0.0 {
         return Err(StabilityError::InvalidThreshold {
             threshold: relative_threshold,
         });
@@ -2013,17 +1979,14 @@ pub fn count_relative_exceedances(
     let mut count = 0usize;
 
     for observation in observations {
-        let relative =
-            (observation.value - baseline).abs()
-                / baseline.abs();
+        let relative = (observation.value - baseline).abs() / baseline.abs();
 
         if relative > relative_threshold {
-            count = count.checked_add(1).ok_or(
-                StabilityError::InvalidObservation {
-                    message:
-                        "relative exceedance count overflow".to_string(),
-                },
-            )?;
+            count = count
+                .checked_add(1)
+                .ok_or_else(|| StabilityError::InvalidObservation {
+                    message: "relative exceedance count overflow".to_string(),
+                })?;
         }
     }
 
@@ -2031,17 +1994,22 @@ pub fn count_relative_exceedances(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn series(values: &[f64]) -> Vec<StabilityObservation> {
         values
             .iter()
             .enumerate()
-            .map(|(index, value)| {
-                StabilityObservation::new(index as f64, *value)
-                    .unwrap()
-            })
+            .map(|(index, value)| StabilityObservation::new(index as f64, *value).unwrap())
             .collect()
     }
 
@@ -2066,11 +2034,8 @@ mod tests {
     fn endpoint_drift_is_correct() {
         let observations = series(&[10.0, 12.0, 15.0]);
 
-        let result = EndpointDrift::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            EndpointDrift::from_observations(&observations, StabilityConfig::default()).unwrap();
 
         assert_eq!(result.initial_value, 10.0);
         assert_eq!(result.final_value, 15.0);
@@ -2085,11 +2050,8 @@ mod tests {
     fn zero_baseline_has_undefined_relative_change() {
         let observations = series(&[0.0, 1.0]);
 
-        let result = EndpointDrift::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            EndpointDrift::from_observations(&observations, StabilityConfig::default()).unwrap();
 
         assert_eq!(result.relative_change, None);
         assert_eq!(result.absolute_relative_change, None);
@@ -2105,11 +2067,8 @@ mod tests {
             StabilityObservation::new(3.0, 11.0).unwrap(),
         ];
 
-        let trend = LinearTrend::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let trend =
+            LinearTrend::from_observations(&observations, StabilityConfig::default()).unwrap();
 
         assert!((trend.slope - 3.0).abs() < 1.0e-12);
         assert!(trend.r_squared.unwrap() > 1.0 - 1.0e-12);
@@ -2120,11 +2079,9 @@ mod tests {
     fn local_changes_are_correct() {
         let observations = series(&[1.0, 4.0, 2.0, 5.0]);
 
-        let result = LocalChangeSummary::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            LocalChangeSummary::from_observations(&observations, StabilityConfig::default())
+                .unwrap();
 
         assert_eq!(result.maximum_increase, 3.0);
         assert_eq!(result.maximum_decrease, -2.0);
@@ -2136,11 +2093,9 @@ mod tests {
     fn autocorrelation_is_defined_for_nonconstant_series() {
         let observations = series(&[1.0, 2.0, 3.0, 4.0]);
 
-        let result = AutocorrelationSummary::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            AutocorrelationSummary::from_observations(&observations, StabilityConfig::default())
+                .unwrap();
 
         assert!(result.lag_one.is_some());
         assert!(result.lag_one.unwrap() > 0.0);
@@ -2150,11 +2105,9 @@ mod tests {
     fn autocorrelation_is_undefined_for_constant_series() {
         let observations = series(&[5.0, 5.0, 5.0]);
 
-        let result = AutocorrelationSummary::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            AutocorrelationSummary::from_observations(&observations, StabilityConfig::default())
+                .unwrap();
 
         assert_eq!(result.lag_one, None);
     }
@@ -2163,12 +2116,9 @@ mod tests {
     fn allan_deviation_is_zero_for_constant_series() {
         let observations = series(&[1.0, 1.0, 1.0, 1.0]);
 
-        let result = AllanDeviation::from_observations(
-            &observations,
-            1.0,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            AllanDeviation::from_observations(&observations, 1.0, StabilityConfig::default())
+                .unwrap();
 
         assert_eq!(result.variance, 0.0);
         assert_eq!(result.deviation, 0.0);
@@ -2179,12 +2129,9 @@ mod tests {
     fn allan_deviation_matches_definition() {
         let observations = series(&[0.0, 1.0, 0.0]);
 
-        let result = AllanDeviation::from_observations(
-            &observations,
-            1.0,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            AllanDeviation::from_observations(&observations, 1.0, StabilityConfig::default())
+                .unwrap();
 
         /*
          * Differences: +1, -1
@@ -2205,11 +2152,8 @@ mod tests {
             StabilityObservation::new(3.5, 3.0).unwrap(),
         ];
 
-        let result = AllanDeviation::from_observations(
-            &observations,
-            1.0,
-            StabilityConfig::default(),
-        );
+        let result =
+            AllanDeviation::from_observations(&observations, 1.0, StabilityConfig::default());
 
         assert!(matches!(
             result,
@@ -2219,48 +2163,32 @@ mod tests {
 
     #[test]
     fn control_limits_detect_outlier_without_removing_it() {
-        let observations = series(&[
-            10.0,
-            10.0,
-            10.0,
-            10.0,
-            20.0,
-        ]);
+        // With n points, no point can sit more than (n - 1) / sqrt(n)
+        // sample deviations from the mean, so a three-sigma outlier needs
+        // at least 11 points. Use 19 steady values and one outlier.
+        let mut values = vec![10.0; 19];
+        values.push(20.0);
+        let observations = series(&values);
 
-        let analysis = StabilityAnalysis::analyze(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let analysis =
+            StabilityAnalysis::analyze(&observations, StabilityConfig::default()).unwrap();
 
         let limits = analysis.three_sigma_limits().unwrap();
 
         let outside = limits
-            .count_outside(
-                &observations,
-                StabilityConfig::default(),
-            )
+            .count_outside(&observations, StabilityConfig::default())
             .unwrap();
 
         assert!(outside >= 1);
-        assert_eq!(analysis.observation_count, 5);
+        assert_eq!(analysis.observation_count, 20);
     }
 
     #[test]
     fn mad_handles_large_excursion() {
-        let observations = series(&[
-            1.0,
-            1.0,
-            1.0,
-            1.0,
-            100.0,
-        ]);
+        let observations = series(&[1.0, 1.0, 1.0, 1.0, 100.0]);
 
-        let result = MadSummary::from_observations(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            MadSummary::from_observations(&observations, StabilityConfig::default()).unwrap();
 
         assert_eq!(result.median, 1.0);
         assert_eq!(result.mad, 0.0);
@@ -2268,53 +2196,26 @@ mod tests {
 
     #[test]
     fn probability_validation_accepts_valid_values() {
-        let observations = series(&[
-            0.0,
-            0.25,
-            0.5,
-            0.75,
-            1.0,
-        ]);
+        let observations = series(&[0.0, 0.25, 0.5, 0.75, 1.0]);
 
-        assert!(
-            validate_probability_series(
-                &observations,
-                StabilityConfig::default(),
-            )
-            .is_ok()
-        );
+        assert!(validate_probability_series(&observations, StabilityConfig::default(),).is_ok());
     }
 
     #[test]
     fn probability_validation_rejects_invalid_values() {
-        let observations = series(&[
-            0.0,
-            0.5,
-            1.2,
-        ]);
+        let observations = series(&[0.0, 0.5, 1.2]);
 
         assert!(matches!(
-            validate_probability_series(
-                &observations,
-                StabilityConfig::default(),
-            ),
+            validate_probability_series(&observations, StabilityConfig::default(),),
             Err(StabilityError::InvalidProbability { .. })
         ));
     }
 
     #[test]
     fn stability_index_is_dimensionless() {
-        let observations = series(&[
-            9.0,
-            10.0,
-            11.0,
-        ]);
+        let observations = series(&[9.0, 10.0, 11.0]);
 
-        let index = stability_index(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let index = stability_index(&observations, StabilityConfig::default()).unwrap();
 
         assert!(index >= 0.0);
         assert!(index.is_finite());
@@ -2322,16 +2223,9 @@ mod tests {
 
     #[test]
     fn stability_index_rejects_zero_mean() {
-        let observations = series(&[
-            -1.0,
-            0.0,
-            1.0,
-        ]);
+        let observations = series(&[-1.0, 0.0, 1.0]);
 
-        let result = stability_index(
-            &observations,
-            StabilityConfig::default(),
-        );
+        let result = stability_index(&observations, StabilityConfig::default());
 
         assert!(matches!(
             result,
@@ -2341,57 +2235,36 @@ mod tests {
 
     #[test]
     fn absolute_threshold_count_is_correct() {
-        let observations = series(&[
-            10.0,
-            10.5,
-            11.0,
-            13.0,
-        ]);
+        let observations = series(&[10.0, 10.5, 11.0, 13.0]);
 
-        let count = count_absolute_exceedances(
-            &observations,
-            10.0,
-            1.0,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let count =
+            count_absolute_exceedances(&observations, 10.0, 1.0, StabilityConfig::default())
+                .unwrap();
 
         assert_eq!(count, 1);
     }
 
     #[test]
     fn relative_threshold_count_is_correct() {
-        let observations = series(&[
-            100.0,
-            101.0,
-            105.0,
-            110.0,
-        ]);
+        let observations = series(&[100.0, 101.0, 105.0, 110.0]);
 
-        let count = count_relative_exceedances(
-            &observations,
-            100.0,
-            0.05,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let count =
+            count_relative_exceedances(&observations, 100.0, 0.05, StabilityConfig::default())
+                .unwrap();
 
         assert_eq!(count, 1);
     }
 
     #[test]
     fn relative_baseline_change_is_correct() {
-        let result =
-            relative_change_from_baseline(110.0, 100.0)
-                .unwrap();
+        let result = relative_change_from_baseline(110.0, 100.0).unwrap();
 
         assert!((result - 0.10).abs() < 1.0e-12);
     }
 
     #[test]
     fn relative_baseline_change_rejects_zero_baseline() {
-        let result =
-            relative_change_from_baseline(10.0, 0.0);
+        let result = relative_change_from_baseline(10.0, 0.0);
 
         assert!(matches!(
             result,
@@ -2407,10 +2280,7 @@ mod tests {
             StabilityObservation::new(1.0, 3.0).unwrap(),
         ];
 
-        let result = StabilityAnalysis::analyze(
-            &observations,
-            StabilityConfig::default(),
-        );
+        let result = StabilityAnalysis::analyze(&observations, StabilityConfig::default());
 
         assert!(matches!(
             result,
@@ -2420,41 +2290,22 @@ mod tests {
 
     #[test]
     fn non_finite_values_are_rejected() {
-        let result =
-            StabilityObservation::new(0.0, f64::NAN);
+        let result = StabilityObservation::new(0.0, f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(StabilityError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(StabilityError::NonFiniteValue { .. })));
 
-        let result =
-            StabilityObservation::new(0.0, f64::INFINITY);
+        let result = StabilityObservation::new(0.0, f64::INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(StabilityError::NonFiniteValue { .. })
-        ));
+        assert!(matches!(result, Err(StabilityError::NonFiniteValue { .. })));
     }
 
     #[test]
     fn observation_limit_is_enforced() {
-        let observations = series(&[
-            1.0,
-            2.0,
-            3.0,
-        ]);
+        let observations = series(&[1.0, 2.0, 3.0]);
 
-        let config = StabilityConfig::new(
-            2,
-            1.0e-12,
-            1.0e-9,
-        );
+        let config = StabilityConfig::new(2, 1.0e-12, 1.0e-9);
 
-        let result = StabilityAnalysis::analyze(
-            &observations,
-            config,
-        );
+        let result = StabilityAnalysis::analyze(&observations, config);
 
         assert!(matches!(
             result,
@@ -2464,24 +2315,11 @@ mod tests {
 
     #[test]
     fn complete_analysis_contains_all_core_components() {
-        let observations = series(&[
-            1.0,
-            1.1,
-            1.05,
-            1.2,
-            1.15,
-        ]);
+        let observations = series(&[1.0, 1.1, 1.05, 1.2, 1.15]);
 
-        let result = StabilityAnalysis::analyze(
-            &observations,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result = StabilityAnalysis::analyze(&observations, StabilityConfig::default()).unwrap();
 
-        assert_eq!(
-            result.algorithm_id,
-            STABILITY_ALGORITHM_ID
-        );
+        assert_eq!(result.algorithm_id, STABILITY_ALGORITHM_ID);
 
         assert_eq!(result.observation_count, 5);
         assert!(result.distribution.mean.is_finite());
@@ -2494,29 +2332,14 @@ mod tests {
 
     #[test]
     fn complete_analysis_can_include_allan_deviation() {
-        let observations = series(&[
-            1.0,
-            1.01,
-            1.00,
-            1.02,
-            1.01,
-        ]);
+        let observations = series(&[1.0, 1.01, 1.00, 1.02, 1.01]);
 
-        let result = StabilityAnalysis::analyze_with_allan(
-            &observations,
-            1.0,
-            StabilityConfig::default(),
-        )
-        .unwrap();
+        let result =
+            StabilityAnalysis::analyze_with_allan(&observations, 1.0, StabilityConfig::default())
+                .unwrap();
 
         assert!(result.allan_deviation.is_some());
-        assert!(
-            result
-                .allan_deviation
-                .unwrap()
-                .deviation
-                .is_finite()
-        );
+        assert!(result.allan_deviation.unwrap().deviation.is_finite());
     }
 
     #[test]
@@ -2524,33 +2347,21 @@ mod tests {
         let observations = vec![
             StabilityObservation::new(0.0, 1.0).unwrap(),
             StabilityObservation::new(1.0, 2.0).unwrap(),
-            StabilityObservation::new(2.0000000001, 3.0).unwrap(),
+            StabilityObservation::new(2.000_000_000_1, 3.0).unwrap(),
         ];
 
-        let config = StabilityConfig::new(
-            DEFAULT_MAX_OBSERVATIONS,
-            1.0e-9,
-            1.0e-9,
-        );
+        let config = StabilityConfig::new(DEFAULT_MAX_OBSERVATIONS, 1.0e-9, 1.0e-9);
 
-        let result = AllanDeviation::from_observations(
-            &observations,
-            1.0,
-            config,
-        );
+        let result = AllanDeviation::from_observations(&observations, 1.0, config);
 
         assert!(result.is_ok());
     }
 
     #[test]
     fn control_limit_sigma_must_be_positive() {
-        let result =
-            ControlLimits::new(1.0, 0.1, 0.0);
+        let result = ControlLimits::new(1.0, 0.1, 0.0);
 
-        assert!(matches!(
-            result,
-            Err(StabilityError::InvalidSigma { .. })
-        ));
+        assert!(matches!(result, Err(StabilityError::InvalidSigma { .. })));
     }
 
     #[test]
@@ -2561,10 +2372,7 @@ mod tests {
             StabilityConfig::default(),
         );
 
-        assert!(matches!(
-            result,
-            Err(StabilityError::EmptyObservations)
-        ));
+        assert!(matches!(result, Err(StabilityError::EmptyObservations)));
     }
 
     #[test]

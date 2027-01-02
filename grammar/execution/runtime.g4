@@ -589,7 +589,7 @@ runtimeParameter
 ;
 
 runtimeReturnClause
-: ARROW
+: THIN_ARROW
 typeExpression
 ;
 
@@ -1011,7 +1011,7 @@ runtimeHookBody
 runtimeLifecycleTransition
 : runtimeWord
 identifier
-ARROW
+THIN_ARROW
 identifier
 ;
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Domain-scoped grammar extension catalog for Zamani.
@@ -80,12 +79,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::super::extensions::{
-    ExtensionDescriptor,
-    ExtensionError,
-    ExtensionErrorKind,
-    ExtensionId,
-    ExtensionVersion,
-    GrammarExtension,
+    ExtensionDescriptor, ExtensionError, ExtensionId, ExtensionVersion, GrammarExtension,
 };
 
 // -----------------------------------------------------------------------------
@@ -101,6 +95,10 @@ pub struct DomainId(ExtensionId);
 
 impl DomainId {
     /// Create a domain identifier such as `core.quantum` or `core.hdl`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainExtensionError`] in these cases: the canonical extension contract rejected metadata.
     pub fn new(value: impl Into<String>) -> Result<Self, DomainExtensionError> {
         ExtensionId::new(value)
             .map(Self)
@@ -155,9 +153,7 @@ pub enum DomainExtensionError {
     },
 
     /// The catalog has already been consumed by `build`.
-    BuilderConsumed {
-        domain: DomainId,
-    },
+    BuilderConsumed { domain: DomainId },
 }
 
 impl fmt::Display for DomainExtensionError {
@@ -233,7 +229,7 @@ impl<N> DomainExtension<N> {
 
     /// Return the validated descriptor snapshot.
     #[must_use]
-    pub fn descriptor(&self) -> &ExtensionDescriptor {
+    pub const fn descriptor(&self) -> &ExtensionDescriptor {
         &self.descriptor
     }
 
@@ -245,7 +241,7 @@ impl<N> DomainExtension<N> {
 
     /// Return the extension's canonical identifier.
     #[must_use]
-    pub fn id(&self) -> &ExtensionId {
+    pub const fn id(&self) -> &ExtensionId {
         self.descriptor.id()
     }
 
@@ -275,7 +271,8 @@ pub struct DomainExtensionBuilder<N> {
 
 impl<N> DomainExtensionBuilder<N> {
     /// Create an empty builder for a domain.
-    pub fn new(domain: DomainId) -> Self {
+    #[must_use]
+    pub const fn new(domain: DomainId) -> Self {
         Self {
             domain,
             extensions: BTreeMap::new(),
@@ -284,7 +281,7 @@ impl<N> DomainExtensionBuilder<N> {
 
     /// Return the domain represented by this builder.
     #[must_use]
-    pub fn domain(&self) -> &DomainId {
+    pub const fn domain(&self) -> &DomainId {
         &self.domain
     }
 
@@ -306,6 +303,10 @@ impl<N> DomainExtensionBuilder<N> {
     /// descriptor and obey the canonical extension contract.
     ///
     /// This operation does not execute the handler or probe source text.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainExtensionError`] in these cases: an extension identifier is already present in this catalog.
     pub fn register(
         &mut self,
         handler: Arc<dyn GrammarExtension<N>>,
@@ -325,10 +326,11 @@ impl<N> DomainExtensionBuilder<N> {
     }
 
     /// Register an extension by value when it is `'static`.
-    pub fn register_owned<E>(
-        &mut self,
-        handler: E,
-    ) -> Result<(), DomainExtensionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainExtensionError`] when another handler already uses the same extension ID.
+    pub fn register_owned<E>(&mut self, handler: E) -> Result<(), DomainExtensionError>
     where
         E: GrammarExtension<N> + 'static,
     {
@@ -347,6 +349,10 @@ impl<N> DomainExtensionBuilder<N> {
     /// This method does not claim that all grammar matches are unambiguous.
     /// Match ambiguity depends on actual input and is checked by the
     /// canonical grammar dispatcher.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DomainExtensionError`] in these cases: an extension does not support the parser API requested by the caller; two registered extensions explicitly declare a conflict.
     pub fn build(
         self,
         parser_api_major: u64,
@@ -373,34 +379,19 @@ impl<N> DomainExtensionBuilder<N> {
         // Inspect each unordered pair once in deterministic ID order.
         for (id, entry) in &self.extensions {
             for conflict in entry.descriptor().conflicts() {
-                if ids.contains(conflict) && id < conflict {
+                // A declaration by either side is enough, and the pair is
+                // always reported in ID order. An extension naming itself is
+                // not a conflict between two extensions.
+                if id != conflict && ids.contains(conflict) {
+                    let (first, second) = if id < conflict {
+                        (id, conflict)
+                    } else {
+                        (conflict, id)
+                    };
                     return Err(DomainExtensionError::DeclaredConflict {
                         domain: self.domain.clone(),
-                        first: id.clone(),
-                        second: conflict.clone(),
-                    });
-                }
-
-                if ids.contains(conflict) && conflict < id {
-                    let other = self
-                        .extensions
-                        .get(conflict)
-                        .expect("registered ID set and catalog keys must agree");
-
-                    if other.descriptor().conflicts_with(id) {
-                        return Err(DomainExtensionError::DeclaredConflict {
-                            domain: self.domain.clone(),
-                            first: conflict.clone(),
-                            second: id.clone(),
-                        });
-                    }
-
-                    // The pair was already checked from the smaller ID.
-                    // A one-sided declaration is still a conflict.
-                    return Err(DomainExtensionError::DeclaredConflict {
-                        domain: self.domain.clone(),
-                        first: conflict.clone(),
-                        second: id.clone(),
+                        first: first.clone(),
+                        second: second.clone(),
                     });
                 }
             }
@@ -447,7 +438,7 @@ pub struct DomainExtensionCatalog<N> {
 impl<N> DomainExtensionCatalog<N> {
     /// Domain identifier.
     #[must_use]
-    pub fn domain(&self) -> &DomainId {
+    pub const fn domain(&self) -> &DomainId {
         &self.domain
     }
 
@@ -465,17 +456,18 @@ impl<N> DomainExtensionCatalog<N> {
 
     /// Number of registered extensions.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.extensions.len()
     }
 
     /// Whether this catalog contains no extensions.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.extensions.is_empty()
     }
 
     /// Iterate in deterministic dispatch-priority order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &DomainExtension<N>> {
         self.extensions.iter()
     }
@@ -490,6 +482,7 @@ impl<N> DomainExtensionCatalog<N> {
     ///
     /// This adapter allows integration with the canonical dispatcher without
     /// introducing another parser API or another extension trait.
+    #[must_use]
     pub fn handlers(&self) -> Vec<Arc<dyn GrammarExtension<N>>> {
         self.extensions
             .iter()
@@ -505,12 +498,10 @@ impl<N> DomainExtensionCatalog<N> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::frontend::parser::extensions::ExtensionErrorKind;
 
     use crate::frontend::parser::extensions::{
-        ExtensionApiCompatibility,
-        ExtensionDescriptor,
-        ExtensionPoint,
-        ExtensionVersion,
+        ExtensionApiCompatibility, ExtensionDescriptor, ExtensionPoint, ExtensionVersion,
     };
 
     struct TestExtension {
@@ -615,15 +606,9 @@ mod tests {
             .expect("registration succeeds");
 
         let catalog = builder.build(1, 0).expect("catalog is valid");
-        let ids: Vec<_> = catalog
-            .iter()
-            .map(|entry| entry.id().as_str())
-            .collect();
+        let ids: Vec<_> = catalog.iter().map(|entry| entry.id().as_str()).collect();
 
-        assert_eq!(
-            ids,
-            ["vendor.alpha", "vendor.beta", "vendor.zeta"]
-        );
+        assert_eq!(ids, ["vendor.alpha", "vendor.beta", "vendor.zeta"]);
     }
 
     #[test]

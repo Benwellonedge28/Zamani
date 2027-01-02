@@ -275,44 +275,23 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 
 use super::generic::{
-    send_request,
-    ProviderError,
-    ProviderFailureCategory,
-    ProviderOperation,
-    ProviderRequest,
-    ProviderResponse,
-    ProviderTransport,
-    RetryClass,
-    TransportMethod,
+    send_request, ProviderError, ProviderFailureCategory, ProviderOperation, ProviderRequest,
+    ProviderResponse, ProviderTransport, TransportMethod,
 };
 
 use super::super::backend::{
-    BackendError,
-    BackendHealth,
-    BackendHealthState,
-    BackendJob,
-    BackendJobId,
-    BackendJobState,
-    BackendJobStatus,
-    BackendKind,
-    BackendQueueInfo,
-    BackendStatus,
-    ExecutionRequest,
-    ExecutionResult,
+    BackendError, BackendHealth, BackendHealthState, BackendJob, BackendJobId, BackendJobState,
+    BackendJobStatus, BackendKind, BackendQueueInfo, ExecutionRequest, ExecutionResult,
     QuantumBackend,
 };
 
 use super::super::backend_trait::{
-    BackendAdapterInfo,
-    BackendCancellation,
-    BackendProgram,
-    CancellationOutcome,
+    BackendAdapterInfo, BackendCancellation, BackendProgram, CancellationOutcome,
     QuantumBackendAdapter,
 };
 
 /// Stable adapter identifier.
-pub const AWS_BRAKET_ADAPTER_ID: &str =
-    "zamani.quantum.hardware.adapters.aws_braket";
+pub const AWS_BRAKET_ADAPTER_ID: &str = "zamani.quantum.hardware.adapters.aws_braket";
 
 /// Provider identifier.
 pub const AWS_BRAKET_PROVIDER_ID: &str = "aws-braket";
@@ -323,11 +302,10 @@ pub const AWS_BRAKET_ADAPTER_VERSION: &str = "1.0.0";
 /// Amazon Braket API version represented by this adapter.
 pub const AWS_BRAKET_API_VERSION: &str = "2021-08-04";
 
-/// Braket OpenQASM action schema.
-pub const BRAKET_OPENQASM_ACTION_SCHEMA: &str =
-    "braket.ir.openqasm.program";
+/// Braket `OpenQASM` action schema.
+pub const BRAKET_OPENQASM_ACTION_SCHEMA: &str = "braket.ir.openqasm.program";
 
-/// Braket OpenQASM action schema version.
+/// Braket `OpenQASM` action schema version.
 pub const BRAKET_OPENQASM_ACTION_VERSION: &str = "1";
 
 /// Maximum Amazon Braket client-token length.
@@ -348,7 +326,7 @@ pub const MAX_BRAKET_S3_PREFIX_LENGTH: usize = 1024;
 /// Maximum provider-native action size.
 ///
 /// This is intentionally below the generic transport's much larger payload
-/// ceiling because the Braket CreateQuantumTask action itself is limited by
+/// ceiling because the Braket `CreateQuantumTask` action itself is limited by
 /// the service.
 pub const MAX_BRAKET_ACTION_BYTES: usize = 5 * 1024 * 1024;
 
@@ -373,14 +351,14 @@ pub const MAX_BRAKET_TAG_KEY_LENGTH: usize = 128;
 /// Maximum Braket tag value length.
 pub const MAX_BRAKET_TAG_VALUE_LENGTH: usize = 256;
 
-/// OpenQASM program format identifier.
+/// `OpenQASM` program format identifier.
 pub const FORMAT_OPENQASM_30: &str = "openqasm-3.0";
 
-/// OpenQASM 3.1 program format identifier.
+/// `OpenQASM` 3.1 program format identifier.
 ///
-/// Braket's service documentation currently documents OpenQASM 3.0
+/// Braket's service documentation currently documents `OpenQASM` 3.0
 /// submission. Zamani accepts this identifier only when the caller has
-/// already lowered the program to a Braket-supported OpenQASM representation.
+/// already lowered the program to a Braket-supported `OpenQASM` representation.
 pub const FORMAT_OPENQASM_31: &str = "openqasm-3.1";
 
 /// Explicit provider-native action format.
@@ -401,7 +379,7 @@ static CLIENT_TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 ///
 /// - AWS SDK;
 /// - AWS CLI wrapper;
-/// - SigV4 HTTP;
+/// - `SigV4` HTTP;
 /// - private cloud gateway;
 /// - test fixture storage.
 ///
@@ -411,6 +389,10 @@ static CLIENT_TOKEN_COUNTER: AtomicU64 = AtomicU64::new(1);
 /// Implementations MUST NOT return secrets.
 pub trait BraketArtifactStore: Send + Sync {
     /// Retrieves a completed Braket task result.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BraketArtifactError`] when the item is not found.
     fn get_task_result(
         &self,
         bucket: &str,
@@ -446,14 +428,10 @@ pub enum BraketArtifactError {
 impl fmt::Display for BraketArtifactError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NotFound => {
-                formatter.write_str("Braket result artifact was not found")
-            }
+            Self::NotFound => formatter.write_str("Braket result artifact was not found"),
 
             Self::AccessDenied => {
-                formatter.write_str(
-                    "access to the Braket result artifact was denied",
-                )
+                formatter.write_str("access to the Braket result artifact was denied")
             }
 
             Self::Unavailable(message) => {
@@ -461,15 +439,10 @@ impl fmt::Display for BraketArtifactError {
             }
 
             Self::InvalidPayload(message) => {
-                write!(
-                    formatter,
-                    "invalid Braket result artifact: {message}"
-                )
+                write!(formatter, "invalid Braket result artifact: {message}")
             }
 
-            Self::Timeout => {
-                formatter.write_str("Braket result artifact retrieval timed out")
-            }
+            Self::Timeout => formatter.write_str("Braket result artifact retrieval timed out"),
 
             Self::Other(message) => {
                 write!(formatter, "Braket artifact retrieval failed: {message}")
@@ -508,7 +481,7 @@ pub struct AwsBraketConfig {
 
     /// Whether provider-native action submission is enabled.
     ///
-    /// OpenQASM submission remains enabled independently.
+    /// `OpenQASM` submission remains enabled independently.
     pub allow_provider_native_actions: bool,
 
     /// Whether the adapter accepts `openqasm-3.1` input.
@@ -520,6 +493,10 @@ pub struct AwsBraketConfig {
 
 impl AwsBraketConfig {
     /// Creates a conservative production configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate` fails.
     pub fn new(
         output_s3_bucket: impl Into<String>,
         output_s3_key_prefix: impl Into<String>,
@@ -541,18 +518,24 @@ impl AwsBraketConfig {
     }
 
     /// Enables provider-native Braket actions explicitly.
-    pub fn allow_provider_native_actions(mut self) -> Self {
+    #[must_use]
+    pub const fn allow_provider_native_actions(mut self) -> Self {
         self.allow_provider_native_actions = true;
         self
     }
 
-    /// Controls OpenQASM 3.1 acceptance.
-    pub fn with_openqasm_31(mut self, enabled: bool) -> Self {
+    /// Controls `OpenQASM` 3.1 acceptance.
+    #[must_use]
+    pub const fn with_openqasm_31(mut self, enabled: bool) -> Self {
         self.allow_openqasm_31 = enabled;
         self
     }
 
     /// Sets device parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_json_object` fails.
     pub fn with_device_parameters(
         mut self,
         parameters: impl Into<Vec<u8>>,
@@ -570,6 +553,10 @@ impl AwsBraketConfig {
     }
 
     /// Sets Braket experimental capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_json_object` fails.
     pub fn with_experimental_capabilities(
         mut self,
         capabilities: impl Into<Vec<u8>>,
@@ -587,23 +574,24 @@ impl AwsBraketConfig {
     }
 
     /// Sets a Braket hybrid-job token.
-    pub fn with_job_token(
-        mut self,
-        token: impl Into<String>,
-    ) -> Result<Self, BackendError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_bounded_string` fails.
+    pub fn with_job_token(mut self, token: impl Into<String>) -> Result<Self, BackendError> {
         let token = token.into();
 
-        validate_bounded_string(
-            "jobToken",
-            &token,
-            128,
-        )?;
+        validate_bounded_string("jobToken", &token, 128)?;
 
         self.job_token = Some(token);
         Ok(self)
     }
 
     /// Adds a Braket task tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_tag` fails.
     pub fn with_tag(
         mut self,
         key: impl Into<String>,
@@ -614,9 +602,7 @@ impl AwsBraketConfig {
 
         validate_tag(&key, &value)?;
 
-        if self.tags.len() >= MAX_BRAKET_TAGS
-            && !self.tags.contains_key(&key)
-        {
+        if self.tags.len() >= MAX_BRAKET_TAGS && !self.tags.contains_key(&key) {
             return Err(BackendError::MetadataLimitExceeded {
                 maximum: MAX_BRAKET_TAGS,
             });
@@ -627,6 +613,10 @@ impl AwsBraketConfig {
     }
 
     /// Validates the entire configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_s3_bucket`, `validate_s3_prefix`, `validate_json_object` or `validate_bounded_string` fails.
     pub fn validate(&self) -> Result<(), BackendError> {
         validate_s3_bucket(&self.output_s3_bucket)?;
         validate_s3_prefix(&self.output_s3_key_prefix)?;
@@ -702,6 +692,10 @@ impl AwsBraketAdapter {
     ///
     /// The caller supplies authenticated transport and result-artifact
     /// implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate`, `validate_braket_backend` or `with_provider_api_version` fails.
     pub fn new(
         backend: QuantumBackend,
         transport: Arc<dyn ProviderTransport>,
@@ -712,12 +706,9 @@ impl AwsBraketAdapter {
 
         validate_braket_backend(&backend)?;
 
-        let adapter_info = BackendAdapterInfo::new(
-            AWS_BRAKET_ADAPTER_ID,
-            AWS_BRAKET_ADAPTER_VERSION,
-            true,
-        )?
-        .with_provider_api_version(AWS_BRAKET_API_VERSION)?;
+        let adapter_info =
+            BackendAdapterInfo::new(AWS_BRAKET_ADAPTER_ID, AWS_BRAKET_ADAPTER_VERSION, true)?
+                .with_provider_api_version(AWS_BRAKET_API_VERSION)?;
 
         Ok(Self {
             backend,
@@ -729,21 +720,28 @@ impl AwsBraketAdapter {
     }
 
     /// Returns the Braket configuration.
-    pub fn config(&self) -> &AwsBraketConfig {
+    #[must_use]
+    pub const fn config(&self) -> &AwsBraketConfig {
         &self.config
     }
 
     /// Returns the configured transport.
+    #[must_use]
     pub fn transport(&self) -> &dyn ProviderTransport {
         self.transport.as_ref()
     }
 
     /// Returns the configured result artifact store.
+    #[must_use]
     pub fn artifact_store(&self) -> &dyn BraketArtifactStore {
         self.artifact_store.as_ref()
     }
 
     /// Performs a Braket-specific preflight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendError`] when `validate_structure` or `validate_braket_backend` fails.
     pub fn braket_preflight(
         &self,
         request: &ExecutionRequest,
@@ -765,8 +763,7 @@ impl AwsBraketAdapter {
             && self.backend.kind() != BackendKind::Emulator
         {
             return Err(BackendError::ExecutionUnavailable(
-                "Amazon Braket adapter requires a QPU, simulator, or emulator backend"
-                    .to_owned(),
+                "Amazon Braket adapter requires a QPU, simulator, or emulator backend".to_owned(),
             ));
         }
 
@@ -786,8 +783,7 @@ impl AwsBraketAdapter {
 
             FORMAT_BRAKET_ACTION => {
                 return Err(BackendError::ExecutionRejected(
-                    "provider-native Braket actions are disabled by configuration"
-                        .to_owned(),
+                    "provider-native Braket actions are disabled by configuration".to_owned(),
                 ));
             }
 
@@ -818,17 +814,15 @@ impl AwsBraketAdapter {
         Ok(())
     }
 
-    /// Creates the Braket action object for a Zamani OpenQASM program.
-    fn openqasm_action(
-        &self,
-        program: &BackendProgram,
-    ) -> Result<Value, BackendError> {
-        let source = std::str::from_utf8(program.bytes())
-            .map_err(|_| {
-                BackendError::ExecutionRejected(
-                    "OpenQASM payload is not valid UTF-8".to_owned(),
-                )
-            })?;
+    /// Creates the Braket action object for a Zamani `OpenQASM` program.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn openqasm_action(&self, program: &BackendProgram) -> Result<Value, BackendError> {
+        let source = std::str::from_utf8(program.bytes()).map_err(|_| {
+            BackendError::ExecutionRejected("OpenQASM payload is not valid UTF-8".to_owned())
+        })?;
 
         if source.trim().is_empty() {
             return Err(BackendError::ExecutionRejected(
@@ -850,16 +844,14 @@ impl AwsBraketAdapter {
     }
 
     /// Parses an explicit provider-native Braket action.
-    fn native_action(
-        &self,
-        program: &BackendProgram,
-    ) -> Result<Value, BackendError> {
-        let action: Value =
-            serde_json::from_slice(program.bytes()).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "invalid Amazon Braket action JSON: {error}"
-                ))
-            })?;
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn native_action(&self, program: &BackendProgram) -> Result<Value, BackendError> {
+        let action: Value = serde_json::from_slice(program.bytes()).map_err(|error| {
+            BackendError::ExecutionRejected(format!("invalid Amazon Braket action JSON: {error}"))
+        })?;
 
         if !action.is_object() {
             return Err(BackendError::ExecutionRejected(
@@ -879,13 +871,9 @@ impl AwsBraketAdapter {
         program: &BackendProgram,
     ) -> Result<ProviderRequest, BackendError> {
         let action = match program.format() {
-            FORMAT_OPENQASM_30 | FORMAT_OPENQASM_31 => {
-                self.openqasm_action(program)?
-            }
+            FORMAT_OPENQASM_30 | FORMAT_OPENQASM_31 => self.openqasm_action(program)?,
 
-            FORMAT_BRAKET_ACTION => {
-                self.native_action(program)?
-            }
+            FORMAT_BRAKET_ACTION => self.native_action(program)?,
 
             other => {
                 return Err(BackendError::ExecutionRejected(format!(
@@ -910,17 +898,12 @@ impl AwsBraketAdapter {
 
         payload.insert(
             "shots".to_owned(),
-            Value::Number(
-                serde_json::Number::from(
-                    request.workload.circuit.shots as u64
-                ),
-            ),
+            Value::Number(serde_json::Number::from(
+                request.workload.circuit.shots as u64,
+            )),
         );
 
-        payload.insert(
-            "action".to_owned(),
-            action,
-        );
+        payload.insert("action".to_owned(), action);
 
         payload.insert(
             "outputS3Bucket".to_owned(),
@@ -942,44 +925,33 @@ impl AwsBraketAdapter {
         if let Some(capabilities) = &self.config.experimental_capabilities {
             payload.insert(
                 "experimentalCapabilities".to_owned(),
-                parse_json_value(
-                    capabilities,
-                    "experimentalCapabilities",
-                )?,
+                parse_json_value(capabilities, "experimentalCapabilities")?,
             );
         }
 
         if let Some(job_token) = &self.config.job_token {
-            payload.insert(
-                "jobToken".to_owned(),
-                Value::String(job_token.clone()),
-            );
+            payload.insert("jobToken".to_owned(), Value::String(job_token.clone()));
         }
 
         if !self.config.tags.is_empty() {
             let mut tags = serde_json::Map::new();
 
             for (key, value) in &self.config.tags {
-                tags.insert(
-                    key.clone(),
-                    Value::String(value.clone()),
-                );
+                tags.insert(key.clone(), Value::String(value.clone()));
             }
 
             payload.insert("tags".to_owned(), Value::Object(tags));
         }
 
-        let body =
-            serde_json::to_vec(&Value::Object(payload)).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "failed to encode Amazon Braket CreateQuantumTask request: {error}"
-                ))
-            })?;
+        let body = serde_json::to_vec(&Value::Object(payload)).map_err(|error| {
+            BackendError::ExecutionRejected(format!(
+                "failed to encode Amazon Braket CreateQuantumTask request: {error}"
+            ))
+        })?;
 
         if body.len() > MAX_BRAKET_ACTION_BYTES {
             return Err(BackendError::ExecutionRejected(format!(
-                "Amazon Braket CreateQuantumTask payload exceeds {} bytes",
-                MAX_BRAKET_ACTION_BYTES
+                "Amazon Braket CreateQuantumTask payload exceeds {MAX_BRAKET_ACTION_BYTES} bytes"
             )));
         }
 
@@ -1001,9 +973,7 @@ impl AwsBraketAdapter {
             .header("accept", "application/json")
             .map_err(generic_error)?;
 
-        let builder = builder
-            .body(body)
-            .map_err(generic_error)?;
+        let builder = builder.body(body).map_err(generic_error)?;
 
         let builder = builder
             .idempotency_key(client_token)
@@ -1012,7 +982,11 @@ impl AwsBraketAdapter {
         builder.build().map_err(generic_error)
     }
 
-    /// Builds a GetQuantumTask request.
+    /// Builds a `GetQuantumTask` request.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn get_task_request(
         &self,
         job: &BackendJobId,
@@ -1031,6 +1005,10 @@ impl AwsBraketAdapter {
     }
 
     /// Builds a cancellation request.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn cancel_task_request(
         &self,
         job: &BackendJobId,
@@ -1058,8 +1036,7 @@ impl AwsBraketAdapter {
             return normalize_client_token(request_id);
         }
 
-        let counter =
-            CLIENT_TOKEN_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let counter = CLIENT_TOKEN_COUNTER.fetch_add(1, Ordering::Relaxed);
 
         let timestamp = SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -1076,25 +1053,22 @@ impl AwsBraketAdapter {
         hasher.update(self.backend.id().as_bytes());
         hasher.update(program.format().as_bytes());
         hasher.update(program.bytes());
-        hasher.update(
-            request.workload.circuit.shots.to_le_bytes(),
-        );
+        hasher.update(request.workload.circuit.shots.to_le_bytes());
         hasher.update(counter.to_le_bytes());
         hasher.update(timestamp.to_le_bytes());
 
         let digest = hasher.finalize();
 
-        Ok(hex::encode(digest)[..MAX_BRAKET_CLIENT_TOKEN_LENGTH]
-            .to_owned())
+        Ok(hex::encode(digest)[..MAX_BRAKET_CLIENT_TOKEN_LENGTH].to_owned())
     }
 
     /// Converts a Braket response into a normalized provider error.
-    fn provider_error(
-        &self,
-        response: &ProviderResponse,
-    ) -> BackendError {
-        let value = serde_json::from_slice::<Value>(&response.body)
-            .unwrap_or(Value::Null);
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn provider_error(&self, response: &ProviderResponse) -> BackendError {
+        let value = serde_json::from_slice::<Value>(&response.body).unwrap_or(Value::Null);
 
         let message = value
             .get("message")
@@ -1108,30 +1082,23 @@ impl AwsBraketAdapter {
             .and_then(Value::as_str)
             .or_else(|| value.get("code").and_then(Value::as_str));
 
-        let safe_message =
-            bounded_diagnostic(message, MAX_BRAKET_FAILURE_REASON_LENGTH);
+        let safe_message = bounded_diagnostic(message, MAX_BRAKET_FAILURE_REASON_LENGTH);
 
-        let code = code
-            .map(|value| {
-                bounded_diagnostic(
-                    value,
-                    MAX_BRAKET_FAILURE_REASON_LENGTH,
-                )
-            })
-            .unwrap_or_else(|| "unknown".to_owned());
+        let code = code.map_or_else(
+            || "unknown".to_owned(),
+            |value| bounded_diagnostic(value, MAX_BRAKET_FAILURE_REASON_LENGTH),
+        );
 
         match response.status_code {
             400 => BackendError::ExecutionRejected(format!(
                 "Amazon Braket rejected request: {safe_message} (code={code})"
             )),
 
-            401 => BackendError::ExecutionRejected(
-                "Amazon Braket authentication failed".to_owned(),
-            ),
+            401 => {
+                BackendError::ExecutionRejected("Amazon Braket authentication failed".to_owned())
+            }
 
-            403 => BackendError::ExecutionRejected(
-                "Amazon Braket authorization failed".to_owned(),
-            ),
+            403 => BackendError::ExecutionRejected("Amazon Braket authorization failed".to_owned()),
 
             404 => BackendError::ExecutionRejected(format!(
                 "Amazon Braket resource was not found: {safe_message}"
@@ -1155,11 +1122,8 @@ impl AwsBraketAdapter {
         }
     }
 
-    /// Sends a request and maps generic/provider failures into BackendError.
-    fn send(
-        &self,
-        request: &ProviderRequest,
-    ) -> Result<ProviderResponse, BackendError> {
+    /// Sends a request and maps generic/provider failures into `BackendError`.
+    fn send(&self, request: &ProviderRequest) -> Result<ProviderResponse, BackendError> {
         match send_request(self.transport.as_ref(), request) {
             Ok(response) if response.is_success() => Ok(response),
 
@@ -1169,40 +1133,25 @@ impl AwsBraketAdapter {
         }
     }
 
-    /// Parses GetQuantumTask metadata.
-    fn parse_task_metadata(
-        &self,
-        value: &Value,
-    ) -> Result<BraketTaskMetadata, BackendError> {
-        let arn = required_string(
-            value,
-            "quantumTaskArn",
-            MAX_BRAKET_DEVICE_ARN_LENGTH,
-        )?;
+    /// Parses `GetQuantumTask` metadata.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn parse_task_metadata(&self, value: &Value) -> Result<BraketTaskMetadata, BackendError> {
+        let arn = required_string(value, "quantumTaskArn", MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
         validate_braket_task_arn(&arn)?;
 
-        let device_arn = required_string(
-            value,
-            "deviceArn",
-            MAX_BRAKET_DEVICE_ARN_LENGTH,
-        )?;
+        let device_arn = required_string(value, "deviceArn", MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
         validate_braket_device_arn(&device_arn)?;
 
-        let status = required_string(
-            value,
-            "status",
-            MAX_BRAKET_STATUS_LENGTH,
-        )?;
+        let status = required_string(value, "status", MAX_BRAKET_STATUS_LENGTH)?;
 
         let shots = required_u64(value, "shots")?;
 
-        let output_bucket = required_string(
-            value,
-            "outputS3Bucket",
-            MAX_BRAKET_S3_BUCKET_LENGTH,
-        )?;
+        let output_bucket = required_string(value, "outputS3Bucket", MAX_BRAKET_S3_BUCKET_LENGTH)?;
 
         validate_s3_bucket(&output_bucket)?;
 
@@ -1217,12 +1166,7 @@ impl AwsBraketAdapter {
         let failure_reason = value
             .get("failureReason")
             .and_then(Value::as_str)
-            .map(|reason| {
-                bounded_diagnostic(
-                    reason,
-                    MAX_BRAKET_FAILURE_REASON_LENGTH,
-                )
-            });
+            .map(|reason| bounded_diagnostic(reason, MAX_BRAKET_FAILURE_REASON_LENGTH));
 
         let queue_info = parse_queue_info(value);
 
@@ -1232,8 +1176,7 @@ impl AwsBraketAdapter {
             status,
             shots: usize::try_from(shots).map_err(|_| {
                 BackendError::ExecutionRejected(
-                    "Braket shot count exceeds this platform's usize range"
-                        .to_owned(),
+                    "Braket shot count exceeds this platform's usize range".to_owned(),
                 )
             })?,
             output_bucket,
@@ -1244,9 +1187,7 @@ impl AwsBraketAdapter {
     }
 
     /// Normalizes a Braket task state.
-    fn normalize_task_state(
-        status: &str,
-    ) -> Result<BackendJobState, BackendError> {
+    fn normalize_task_state(status: &str) -> Result<BackendJobState, BackendError> {
         match status {
             "CREATED" => Ok(BackendJobState::Created),
             "QUEUED" => Ok(BackendJobState::Queued),
@@ -1277,62 +1218,45 @@ impl AwsBraketAdapter {
             }
         }
 
-        let job_id =
-            BackendJobId::new(metadata.arn.clone())?;
+        let job_id = BackendJobId::new(metadata.arn.clone())?;
 
-        let job = BackendJob::new(
-            job_id,
-            self.backend.id().to_owned(),
-            None,
-            state,
-        )?;
+        let job = BackendJob::new(job_id, self.backend.id().to_owned(), None, state)?;
 
         Ok(BackendJobStatus {
             job,
             provider_status: Some(metadata.status),
-            queue_position: metadata
-                .queue_info
-                .as_ref()
-                .and_then(|info| info.position),
+            queue_position: metadata.queue_info.as_ref().and_then(|info| info.position),
             estimated_wait: None,
             result_available: state == BackendJobState::Completed,
         })
     }
 
-    /// Converts a completed Braket result artifact into ExecutionResult.
+    /// Converts a completed Braket result artifact into `ExecutionResult`.
     fn normalize_result(
         &self,
         job: &BackendJobId,
         metadata: &BraketTaskMetadata,
         bytes: &[u8],
     ) -> Result<ExecutionResult, BackendError> {
-        let value: Value =
-            serde_json::from_slice(bytes).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "Amazon Braket result artifact is not valid JSON: {error}"
-                ))
-            })?;
+        let value: Value = serde_json::from_slice(bytes).map_err(|error| {
+            BackendError::ExecutionRejected(format!(
+                "Amazon Braket result artifact is not valid JSON: {error}"
+            ))
+        })?;
 
-        let mut result =
-            ExecutionResult::empty(
-                self.backend.id().to_owned(),
-                metadata.shots,
-            )?;
+        let mut result = ExecutionResult::empty(self.backend.id().to_owned(), metadata.shots)?;
 
-        result.metadata.insert(
-            "provider".to_owned(),
-            AWS_BRAKET_PROVIDER_ID.to_owned(),
-        );
+        result
+            .metadata
+            .insert("provider".to_owned(), AWS_BRAKET_PROVIDER_ID.to_owned());
 
-        result.metadata.insert(
-            "provider_task_arn".to_owned(),
-            job.as_str().to_owned(),
-        );
+        result
+            .metadata
+            .insert("provider_task_arn".to_owned(), job.as_str().to_owned());
 
-        result.metadata.insert(
-            "device_arn".to_owned(),
-            metadata.device_arn.clone(),
-        );
+        result
+            .metadata
+            .insert("device_arn".to_owned(), metadata.device_arn.clone());
 
         result.metadata.insert(
             "output_s3_bucket".to_owned(),
@@ -1352,9 +1276,7 @@ impl AwsBraketAdapter {
 
         if let Some(expectations) = extract_expectations(&value) {
             for (observable, value) in expectations {
-                result
-                    .expectation_values
-                    .insert(observable, value);
+                result.expectation_values.insert(observable, value);
             }
         }
 
@@ -1371,12 +1293,8 @@ impl AwsBraketAdapter {
         // unless the artifact contains at least one result representation.
         if result.counts.is_empty()
             && result.expectation_values.is_empty()
-            && value
-                .get("measurements")
-                .is_none()
-            && value
-                .get("measurementCounts")
-                .is_none()
+            && value.get("measurements").is_none()
+            && value.get("measurementCounts").is_none()
         {
             return Err(BackendError::ExecutionRejected(
                 "Amazon Braket result artifact contains no normalized measurement or expectation data"
@@ -1412,23 +1330,17 @@ impl QuantumBackendAdapter for AwsBraketAdapter {
     ) -> Result<BackendJob, BackendError> {
         self.braket_preflight(request, program)?;
 
-        let provider_request =
-            self.create_task_request(request, program)?;
+        let provider_request = self.create_task_request(request, program)?;
 
         let response = self.send(&provider_request)?;
 
-        let value: Value =
-            serde_json::from_slice(&response.body).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "Amazon Braket CreateQuantumTask returned invalid JSON: {error}"
-                ))
-            })?;
+        let value: Value = serde_json::from_slice(&response.body).map_err(|error| {
+            BackendError::ExecutionRejected(format!(
+                "Amazon Braket CreateQuantumTask returned invalid JSON: {error}"
+            ))
+        })?;
 
-        let arn = required_string(
-            &value,
-            "quantumTaskArn",
-            MAX_BRAKET_DEVICE_ARN_LENGTH,
-        )?;
+        let arn = required_string(&value, "quantumTaskArn", MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
         validate_braket_task_arn(&arn)?;
 
@@ -1442,27 +1354,20 @@ impl QuantumBackendAdapter for AwsBraketAdapter {
         )
     }
 
-    fn status(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<BackendJobStatus, BackendError> {
-        let request_id =
-            format!("status-{}", stable_short_hash(job.as_str()));
+    fn status(&self, job: &BackendJobId) -> Result<BackendJobStatus, BackendError> {
+        let request_id = format!("status-{}", stable_short_hash(job.as_str()));
 
-        let provider_request =
-            self.get_task_request(job, &request_id)?;
+        let provider_request = self.get_task_request(job, &request_id)?;
 
         let response = self.send(&provider_request)?;
 
-        let value: Value =
-            serde_json::from_slice(&response.body).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "Amazon Braket GetQuantumTask returned invalid JSON: {error}"
-                ))
-            })?;
+        let value: Value = serde_json::from_slice(&response.body).map_err(|error| {
+            BackendError::ExecutionRejected(format!(
+                "Amazon Braket GetQuantumTask returned invalid JSON: {error}"
+            ))
+        })?;
 
-        let metadata =
-            self.parse_task_metadata(&value)?;
+        let metadata = self.parse_task_metadata(&value)?;
 
         if metadata.device_arn != self.backend.id() {
             return Err(BackendError::ExecutionRejected(format!(
@@ -1475,61 +1380,46 @@ impl QuantumBackendAdapter for AwsBraketAdapter {
         self.normalized_status(metadata)
     }
 
-    fn result(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<ExecutionResult, BackendError> {
+    fn result(&self, job: &BackendJobId) -> Result<ExecutionResult, BackendError> {
         let status = self.status(job)?;
 
         if status.job.state != BackendJobState::Completed {
             return Err(BackendError::ExecutionUnavailable(format!(
                 "Amazon Braket task '{}' is not completed; current state is {}",
-                job,
-                status.job.state
+                job, status.job.state
             )));
         }
 
-        let request_id =
-            format!("result-{}", stable_short_hash(job.as_str()));
+        let request_id = format!("result-{}", stable_short_hash(job.as_str()));
 
-        let provider_request =
-            self.get_task_request(job, &request_id)?;
+        let provider_request = self.get_task_request(job, &request_id)?;
 
         let response = self.send(&provider_request)?;
 
-        let value: Value =
-            serde_json::from_slice(&response.body).map_err(|error| {
-                BackendError::ExecutionRejected(format!(
-                    "Amazon Braket GetQuantumTask returned invalid JSON: {error}"
-                ))
-            })?;
+        let value: Value = serde_json::from_slice(&response.body).map_err(|error| {
+            BackendError::ExecutionRejected(format!(
+                "Amazon Braket GetQuantumTask returned invalid JSON: {error}"
+            ))
+        })?;
 
-        let metadata =
-            self.parse_task_metadata(&value)?;
+        let metadata = self.parse_task_metadata(&value)?;
 
         if metadata.status != "COMPLETED" {
             return Err(BackendError::ExecutionUnavailable(format!(
                 "Amazon Braket task '{}' changed state while retrieving result: {}",
-                job,
-                metadata.status
+                job, metadata.status
             )));
         }
 
         let artifact = self
             .artifact_store
-            .get_task_result(
-                &metadata.output_bucket,
-                &metadata.output_directory,
-            )
+            .get_task_result(&metadata.output_bucket, &metadata.output_directory)
             .map_err(map_artifact_error)?;
 
         self.normalize_result(job, &metadata, &artifact)
     }
 
-    fn cancel(
-        &self,
-        job: &BackendJobId,
-    ) -> Result<BackendCancellation, BackendError> {
+    fn cancel(&self, job: &BackendJobId) -> Result<BackendCancellation, BackendError> {
         let current = self.status(job)?;
 
         if current.job.state.is_terminal() {
@@ -1539,17 +1429,13 @@ impl QuantumBackendAdapter for AwsBraketAdapter {
             });
         }
 
-        let request_id =
-            format!("cancel-{}", stable_short_hash(job.as_str()));
+        let request_id = format!("cancel-{}", stable_short_hash(job.as_str()));
 
-        let provider_request =
-            self.cancel_task_request(job, &request_id)?;
+        let provider_request = self.cancel_task_request(job, &request_id)?;
 
         let response = self.send(&provider_request)?;
 
-        if response.status_code == 200
-            || response.status_code == 202
-            || response.status_code == 204
+        if response.status_code == 200 || response.status_code == 202 || response.status_code == 204
         {
             return Ok(BackendCancellation {
                 job: job.clone(),
@@ -1606,10 +1492,7 @@ impl QuantumBackendAdapter for AwsBraketAdapter {
     }
 }
 
-impl super::super::backend_trait::ConformantQuantumBackendAdapter
-    for AwsBraketAdapter
-{
-}
+impl super::super::backend_trait::ConformantQuantumBackendAdapter for AwsBraketAdapter {}
 
 /// Internal normalized Braket task metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1624,7 +1507,7 @@ struct BraketTaskMetadata {
     queue_info: Option<BraketQueueMetadata>,
 }
 
-/// Internal queue metadata returned by GetQuantumTask.
+/// Internal queue metadata returned by `GetQuantumTask`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct BraketQueueMetadata {
     position: Option<usize>,
@@ -1654,6 +1537,10 @@ fn parse_queue_info(value: &Value) -> Option<BraketQueueMetadata> {
 /// may use either `measurementCounts` or nested result structures, so this
 /// parser intentionally supports both the canonical flat form and nested
 /// object forms.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
     let candidates = [
         value.get("measurementCounts"),
@@ -1665,9 +1552,7 @@ fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
         value
             .get("result")
             .and_then(|result| result.get("measurement_counts")),
-        value
-            .get("result")
-            .and_then(|result| result.get("counts")),
+        value.get("result").and_then(|result| result.get("counts")),
     ];
 
     for candidate in candidates.into_iter().flatten() {
@@ -1677,25 +1562,16 @@ fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
     }
 
     // Some result representations expose individual measurement shots.
-    if let Some(measurements) =
-        value.get("measurements").and_then(Value::as_array)
-    {
-        let mut counts = BTreeMap::new();
+    if let Some(measurements) = value.get("measurements").and_then(Value::as_array) {
+        let mut counts = BTreeMap::<String, usize>::new();
 
         for measurement in measurements {
-            let bits = if let Some(bits) =
-                measurement.as_array()
-            {
+            let bits = if let Some(bits) = measurement.as_array() {
                 bits.iter()
-                    .map(|bit| {
-                        bit.as_u64()
-                            .map(|value| if value == 0 { '0' } else { '1' })
-                    })
+                    .map(|bit| bit.as_u64().map(|value| if value == 0 { '0' } else { '1' }))
                     .collect::<Option<String>>()
             } else {
-                measurement
-                    .as_str()
-                    .map(ToOwned::to_owned)
+                measurement.as_str().map(ToOwned::to_owned)
             };
 
             if let Some(bits) = bits {
@@ -1715,9 +1591,7 @@ fn extract_counts(value: &Value) -> Option<BTreeMap<String, usize>> {
 }
 
 /// Parses an object containing bitstring -> count mappings.
-fn parse_count_object(
-    value: &Value,
-) -> Option<BTreeMap<String, usize>> {
+fn parse_count_object(value: &Value) -> Option<BTreeMap<String, usize>> {
     let object = value.as_object()?;
 
     let mut counts = BTreeMap::new();
@@ -1743,9 +1617,7 @@ fn parse_count_object(
 
 /// Extracts expectation values from normalized or provider-native result
 /// representations.
-fn extract_expectations(
-    value: &Value,
-) -> Option<BTreeMap<String, String>> {
+fn extract_expectations(value: &Value) -> Option<BTreeMap<String, String>> {
     let candidates = [
         value.get("expectationValues"),
         value.get("expectation_values"),
@@ -1781,9 +1653,7 @@ fn extract_expectations(
 
 /// Validates that a Braket backend descriptor actually represents an AWS
 /// Braket device.
-fn validate_braket_backend(
-    backend: &QuantumBackend,
-) -> Result<(), BackendError> {
+fn validate_braket_backend(backend: &QuantumBackend) -> Result<(), BackendError> {
     if backend.provider() != AWS_BRAKET_PROVIDER_ID
         && backend.provider() != "aws.braket"
         && backend.provider() != "amazon-braket"
@@ -1800,56 +1670,44 @@ fn validate_braket_backend(
 }
 
 /// Validates a Braket device ARN without performing network access.
-fn validate_braket_device_arn(
-    arn: &str,
-) -> Result<(), BackendError> {
-    validate_bounded_string(
-        "deviceArn",
-        arn,
-        MAX_BRAKET_DEVICE_ARN_LENGTH,
-    )?;
+fn validate_braket_device_arn(arn: &str) -> Result<(), BackendError> {
+    validate_bounded_string("deviceArn", arn, MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
     let parts: Vec<&str> = arn.split(':').collect();
 
     if parts.len() != 6 {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket device ARN must contain six ARN components"
-                .to_owned(),
+            "Amazon Braket device ARN must contain six ARN components".to_owned(),
         ));
     }
 
     if parts[0] != "arn" {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket device ARN must start with 'arn'"
-                .to_owned(),
+            "Amazon Braket device ARN must start with 'arn'".to_owned(),
         ));
     }
 
     if !parts[1].starts_with("aws") {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket device ARN has an invalid AWS partition"
-                .to_owned(),
+            "Amazon Braket device ARN has an invalid AWS partition".to_owned(),
         ));
     }
 
     if parts[2] != "braket" {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket device ARN service must be 'braket'"
-                .to_owned(),
+            "Amazon Braket device ARN service must be 'braket'".to_owned(),
         ));
     }
 
     if parts[5].is_empty() {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket device ARN resource cannot be empty"
-                .to_owned(),
+            "Amazon Braket device ARN resource cannot be empty".to_owned(),
         ));
     }
 
     if !parts[5].starts_with("device/") {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket ARN resource must start with 'device/'"
-                .to_owned(),
+            "Amazon Braket ARN resource must start with 'device/'".to_owned(),
         ));
     }
 
@@ -1857,40 +1715,26 @@ fn validate_braket_device_arn(
 }
 
 /// Validates a Braket quantum-task ARN.
-fn validate_braket_task_arn(
-    arn: &str,
-) -> Result<(), BackendError> {
-    validate_bounded_string(
-        "quantumTaskArn",
-        arn,
-        MAX_BRAKET_DEVICE_ARN_LENGTH,
-    )?;
+fn validate_braket_task_arn(arn: &str) -> Result<(), BackendError> {
+    validate_bounded_string("quantumTaskArn", arn, MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
     let parts: Vec<&str> = arn.split(':').collect();
 
     if parts.len() != 6 {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket task ARN must contain six ARN components"
-                .to_owned(),
+            "Amazon Braket task ARN must contain six ARN components".to_owned(),
         ));
     }
 
-    if parts[0] != "arn"
-        || !parts[1].starts_with("aws")
-        || parts[2] != "braket"
-    {
+    if parts[0] != "arn" || !parts[1].starts_with("aws") || parts[2] != "braket" {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket task ARN has an invalid ARN prefix"
-                .to_owned(),
+            "Amazon Braket task ARN has an invalid ARN prefix".to_owned(),
         ));
     }
 
-    if !parts[5].starts_with("quantum-task/")
-        && !parts[5].starts_with("job/")
-    {
+    if !parts[5].starts_with("quantum-task/") && !parts[5].starts_with("job/") {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket task ARN resource must be quantum-task/* or job/*"
-                .to_owned(),
+            "Amazon Braket task ARN resource must be quantum-task/* or job/*".to_owned(),
         ));
     }
 
@@ -1898,19 +1742,12 @@ fn validate_braket_task_arn(
 }
 
 /// Validates an S3 bucket name conservatively.
-fn validate_s3_bucket(
-    bucket: &str,
-) -> Result<(), BackendError> {
-    validate_bounded_string(
-        "outputS3Bucket",
-        bucket,
-        MAX_BRAKET_S3_BUCKET_LENGTH,
-    )?;
+fn validate_s3_bucket(bucket: &str) -> Result<(), BackendError> {
+    validate_bounded_string("outputS3Bucket", bucket, MAX_BRAKET_S3_BUCKET_LENGTH)?;
 
     if bucket.len() < 3 {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket S3 output bucket must contain at least three characters"
-                .to_owned(),
+            "Amazon Braket S3 output bucket must contain at least three characters".to_owned(),
         ));
     }
 
@@ -1920,32 +1757,23 @@ fn validate_s3_bucket(
         || bucket.ends_with('-')
     {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket S3 bucket name has invalid boundary characters"
-                .to_owned(),
+            "Amazon Braket S3 bucket name has invalid boundary characters".to_owned(),
         ));
     }
 
-    if bucket.contains("..")
-        || bucket.contains(".-")
-        || bucket.contains("-.")
-    {
+    if bucket.contains("..") || bucket.contains(".-") || bucket.contains("-.") {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket S3 bucket name contains an invalid sequence"
-                .to_owned(),
+            "Amazon Braket S3 bucket name contains an invalid sequence".to_owned(),
         ));
     }
 
-    if !bucket
-        .chars()
-        .all(|character| {
-            character.is_ascii_lowercase()
-                || character.is_ascii_digit()
-                || matches!(character, '.' | '-')
-        })
-    {
+    if !bucket.chars().all(|character| {
+        character.is_ascii_lowercase()
+            || character.is_ascii_digit()
+            || matches!(character, '.' | '-')
+    }) {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket S3 bucket name contains invalid characters"
-                .to_owned(),
+            "Amazon Braket S3 bucket name contains invalid characters".to_owned(),
         ));
     }
 
@@ -1953,19 +1781,10 @@ fn validate_s3_bucket(
 }
 
 /// Validates a Braket S3 output prefix/directory.
-fn validate_s3_prefix(
-    prefix: &str,
-) -> Result<(), BackendError> {
-    validate_bounded_string(
-        "outputS3KeyPrefix",
-        prefix,
-        MAX_BRAKET_S3_PREFIX_LENGTH,
-    )?;
+fn validate_s3_prefix(prefix: &str) -> Result<(), BackendError> {
+    validate_bounded_string("outputS3KeyPrefix", prefix, MAX_BRAKET_S3_PREFIX_LENGTH)?;
 
-    if prefix.contains("../")
-        || prefix == ".."
-        || prefix.starts_with('/')
-    {
+    if prefix.contains("../") || prefix == ".." || prefix.starts_with('/') {
         return Err(BackendError::ExecutionRejected(
             "Amazon Braket S3 output prefix contains forbidden path traversal or absolute-path syntax"
                 .to_owned(),
@@ -1974,8 +1793,7 @@ fn validate_s3_prefix(
 
     if prefix.contains('\0') {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket S3 output prefix contains NUL"
-                .to_owned(),
+            "Amazon Braket S3 output prefix contains NUL".to_owned(),
         ));
     }
 
@@ -1983,21 +1801,10 @@ fn validate_s3_prefix(
 }
 
 /// Validates Braket tags.
-fn validate_tag(
-    key: &str,
-    value: &str,
-) -> Result<(), BackendError> {
-    validate_bounded_string(
-        "tag.key",
-        key,
-        MAX_BRAKET_TAG_KEY_LENGTH,
-    )?;
+fn validate_tag(key: &str, value: &str) -> Result<(), BackendError> {
+    validate_bounded_string("tag.key", key, MAX_BRAKET_TAG_KEY_LENGTH)?;
 
-    validate_bounded_string(
-        "tag.value",
-        value,
-        MAX_BRAKET_TAG_VALUE_LENGTH,
-    )?;
+    validate_bounded_string("tag.value", value, MAX_BRAKET_TAG_VALUE_LENGTH)?;
 
     if key.contains("secret")
         || key.contains("token")
@@ -2031,12 +1838,9 @@ fn validate_json_object(
         )));
     }
 
-    let value: Value =
-        serde_json::from_slice(bytes).map_err(|error| {
-            BackendError::ExecutionRejected(format!(
-                "{field} is not valid JSON: {error}"
-            ))
-        })?;
+    let value: Value = serde_json::from_slice(bytes).map_err(|error| {
+        BackendError::ExecutionRejected(format!("{field} is not valid JSON: {error}"))
+    })?;
 
     if !value.is_object() {
         return Err(BackendError::ExecutionRejected(format!(
@@ -2048,25 +1852,16 @@ fn validate_json_object(
 }
 
 /// Parses a previously validated JSON value.
-fn parse_json_value(
-    bytes: &[u8],
-    field: &'static str,
-) -> Result<Value, BackendError> {
+fn parse_json_value(bytes: &[u8], field: &'static str) -> Result<Value, BackendError> {
     serde_json::from_slice(bytes).map_err(|error| {
-        BackendError::ExecutionRejected(format!(
-            "{field} is not valid JSON: {error}"
-        ))
+        BackendError::ExecutionRejected(format!("{field} is not valid JSON: {error}"))
     })
 }
 
 /// Validates a serialized Braket action.
-fn validate_serialized_action(
-    action: &Value,
-) -> Result<(), BackendError> {
+fn validate_serialized_action(action: &Value) -> Result<(), BackendError> {
     let object = action.as_object().ok_or_else(|| {
-        BackendError::ExecutionRejected(
-            "Amazon Braket action must be an object".to_owned(),
-        )
+        BackendError::ExecutionRejected("Amazon Braket action must be an object".to_owned())
     })?;
 
     let header = object
@@ -2074,42 +1869,28 @@ fn validate_serialized_action(
         .and_then(Value::as_object)
         .ok_or_else(|| {
             BackendError::ExecutionRejected(
-                "Amazon Braket action is missing braketSchemaHeader"
-                    .to_owned(),
+                "Amazon Braket action is missing braketSchemaHeader".to_owned(),
             )
         })?;
 
-    let name = header
-        .get("name")
-        .and_then(Value::as_str)
-        .ok_or_else(|| {
-            BackendError::ExecutionRejected(
-                "Amazon Braket action schema header is missing name"
-                    .to_owned(),
-            )
-        })?;
+    let name = header.get("name").and_then(Value::as_str).ok_or_else(|| {
+        BackendError::ExecutionRejected(
+            "Amazon Braket action schema header is missing name".to_owned(),
+        )
+    })?;
 
     let version = header
         .get("version")
         .and_then(Value::as_str)
         .ok_or_else(|| {
             BackendError::ExecutionRejected(
-                "Amazon Braket action schema header is missing version"
-                    .to_owned(),
+                "Amazon Braket action schema header is missing version".to_owned(),
             )
         })?;
 
-    validate_bounded_string(
-        "braketSchemaHeader.name",
-        name,
-        256,
-    )?;
+    validate_bounded_string("braketSchemaHeader.name", name, 256)?;
 
-    validate_bounded_string(
-        "braketSchemaHeader.version",
-        version,
-        64,
-    )?;
+    validate_bounded_string("braketSchemaHeader.version", version, 64)?;
 
     Ok(())
 }
@@ -2120,14 +1901,11 @@ fn required_string(
     field: &'static str,
     maximum: usize,
 ) -> Result<String, BackendError> {
-    let string = value
-        .get(field)
-        .and_then(Value::as_str)
-        .ok_or_else(|| {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket response is missing string field '{field}'"
-            ))
-        })?;
+    let string = value.get(field).and_then(Value::as_str).ok_or_else(|| {
+        BackendError::ExecutionRejected(format!(
+            "Amazon Braket response is missing string field '{field}'"
+        ))
+    })?;
 
     validate_bounded_string(field, string, maximum)?;
 
@@ -2135,18 +1913,12 @@ fn required_string(
 }
 
 /// Returns a required JSON unsigned integer.
-fn required_u64(
-    value: &Value,
-    field: &'static str,
-) -> Result<u64, BackendError> {
-    value
-        .get(field)
-        .and_then(Value::as_u64)
-        .ok_or_else(|| {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket response is missing numeric field '{field}'"
-            ))
-        })
+fn required_u64(value: &Value, field: &'static str) -> Result<u64, BackendError> {
+    value.get(field).and_then(Value::as_u64).ok_or_else(|| {
+        BackendError::ExecutionRejected(format!(
+            "Amazon Braket response is missing numeric field '{field}'"
+        ))
+    })
 }
 
 /// Validates a bounded textual value.
@@ -2160,10 +1932,7 @@ fn validate_bounded_string(
     }
 
     if value.len() > maximum {
-        return Err(BackendError::IdentifierTooLong {
-            field,
-            maximum,
-        });
+        return Err(BackendError::IdentifierTooLong { field, maximum });
     }
 
     if value.chars().any(char::is_control) {
@@ -2174,28 +1943,14 @@ fn validate_bounded_string(
 }
 
 /// Normalizes an execution request ID into a Braket-safe client token.
-fn normalize_client_token(
-    request_id: &str,
-) -> Result<String, BackendError> {
-    validate_bounded_string(
-        "request_id",
-        request_id,
-        MAX_BRAKET_CLIENT_TOKEN_LENGTH,
-    )?;
+fn normalize_client_token(request_id: &str) -> Result<String, BackendError> {
+    validate_bounded_string("request_id", request_id, MAX_BRAKET_CLIENT_TOKEN_LENGTH)?;
 
-    if !request_id
-        .chars()
-        .all(|character| {
-            character.is_ascii_alphanumeric()
-                || matches!(
-                    character,
-                    '-' | '_' | '.' | ':' | '/' | '='
-                )
-        })
-    {
+    if !request_id.chars().all(|character| {
+        character.is_ascii_alphanumeric() || matches!(character, '-' | '_' | '.' | ':' | '/' | '=')
+    }) {
         return Err(BackendError::ExecutionRejected(
-            "request_id cannot be represented safely as an Amazon Braket client token"
-                .to_owned(),
+            "request_id cannot be represented safely as an Amazon Braket client token".to_owned(),
         ));
     }
 
@@ -2206,23 +1961,12 @@ fn normalize_client_token(
 ///
 /// This deliberately rejects path separators instead of attempting to perform
 /// partial URL encoding in the provider-neutral adapter layer.
-fn url_path_segment(
-    value: &str,
-) -> Result<String, BackendError> {
-    validate_bounded_string(
-        "path_segment",
-        value,
-        MAX_BRAKET_DEVICE_ARN_LENGTH,
-    )?;
+fn url_path_segment(value: &str) -> Result<String, BackendError> {
+    validate_bounded_string("path_segment", value, MAX_BRAKET_DEVICE_ARN_LENGTH)?;
 
-    if value.contains('/')
-        || value.contains('\\')
-        || value.contains('?')
-        || value.contains('#')
-    {
+    if value.contains('/') || value.contains('\\') || value.contains('?') || value.contains('#') {
         return Err(BackendError::ExecutionRejected(
-            "Amazon Braket path identifier contains forbidden URL delimiter"
-                .to_owned(),
+            "Amazon Braket path identifier contains forbidden URL delimiter".to_owned(),
         ));
     }
 
@@ -2240,149 +1984,104 @@ fn stable_short_hash(value: &str) -> String {
 }
 
 /// Safely truncates provider diagnostics.
-fn bounded_diagnostic(
-    value: &str,
-    maximum: usize,
-) -> String {
+fn bounded_diagnostic(value: &str, maximum: usize) -> String {
     value.chars().take(maximum).collect()
 }
 
 /// Maps generic provider errors into Zamani backend errors.
-fn map_provider_error(
-    error: ProviderError,
-) -> BackendError {
-    let message =
-        bounded_diagnostic(&error.message, MAX_BRAKET_FAILURE_REASON_LENGTH);
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn map_provider_error(error: ProviderError) -> BackendError {
+    let message = bounded_diagnostic(&error.message, MAX_BRAKET_FAILURE_REASON_LENGTH);
 
     match error.category {
         ProviderFailureCategory::Authentication => {
-            BackendError::ExecutionRejected(
-                "Amazon Braket authentication failed".to_owned(),
-            )
+            BackendError::ExecutionRejected("Amazon Braket authentication failed".to_owned())
         }
 
         ProviderFailureCategory::Authorization => {
-            BackendError::ExecutionRejected(
-                "Amazon Braket authorization failed".to_owned(),
-            )
+            BackendError::ExecutionRejected("Amazon Braket authorization failed".to_owned())
         }
 
-        ProviderFailureCategory::NotFound => {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket resource was not found: {message}"
-            ))
-        }
+        ProviderFailureCategory::NotFound => BackendError::ExecutionRejected(format!(
+            "Amazon Braket resource was not found: {message}"
+        )),
 
-        ProviderFailureCategory::RateLimited => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket rate limit reached: {message}"
-            ))
-        }
+        ProviderFailureCategory::RateLimited => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket rate limit reached: {message}"
+        )),
 
-        ProviderFailureCategory::Capacity => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket capacity unavailable: {message}"
-            ))
-        }
+        ProviderFailureCategory::Capacity => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket capacity unavailable: {message}"
+        )),
 
         ProviderFailureCategory::Unavailable => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket unavailable: {message}"
-            ))
+            BackendError::ExecutionUnavailable(format!("Amazon Braket unavailable: {message}"))
         }
 
-        ProviderFailureCategory::Unsupported => {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket rejected unsupported functionality: {message}"
-            ))
-        }
+        ProviderFailureCategory::Unsupported => BackendError::ExecutionRejected(format!(
+            "Amazon Braket rejected unsupported functionality: {message}"
+        )),
 
         ProviderFailureCategory::Conflict => {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket task conflict: {message}"
-            ))
+            BackendError::ExecutionRejected(format!("Amazon Braket task conflict: {message}"))
         }
 
-        ProviderFailureCategory::Timeout => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket request timed out: {message}"
-            ))
-        }
+        ProviderFailureCategory::Timeout => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket request timed out: {message}"
+        )),
 
-        ProviderFailureCategory::InvalidResponse => {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket returned an invalid response: {message}"
-            ))
-        }
+        ProviderFailureCategory::InvalidResponse => BackendError::ExecutionRejected(format!(
+            "Amazon Braket returned an invalid response: {message}"
+        )),
 
         ProviderFailureCategory::Transport
         | ProviderFailureCategory::Execution
         | ProviderFailureCategory::Unknown
-        | ProviderFailureCategory::InvalidRequest => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket provider transport failure: {message}"
-            ))
-        }
+        | ProviderFailureCategory::InvalidRequest => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket provider transport failure: {message}"
+        )),
     }
 }
 
 /// Maps artifact-store failures into canonical backend errors.
-fn map_artifact_error(
-    error: BraketArtifactError,
-) -> BackendError {
+fn map_artifact_error(error: BraketArtifactError) -> BackendError {
     match error {
-        BraketArtifactError::NotFound => {
-            BackendError::ExecutionUnavailable(
-                "Amazon Braket result artifact is not yet available"
-                    .to_owned(),
-            )
-        }
+        BraketArtifactError::NotFound => BackendError::ExecutionUnavailable(
+            "Amazon Braket result artifact is not yet available".to_owned(),
+        ),
 
-        BraketArtifactError::AccessDenied => {
-            BackendError::ExecutionRejected(
-                "access to Amazon Braket result artifact was denied"
-                    .to_owned(),
-            )
-        }
+        BraketArtifactError::AccessDenied => BackendError::ExecutionRejected(
+            "access to Amazon Braket result artifact was denied".to_owned(),
+        ),
 
-        BraketArtifactError::Unavailable(message) => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket result storage unavailable: {message}"
-            ))
-        }
+        BraketArtifactError::Unavailable(message) => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket result storage unavailable: {message}"
+        )),
 
-        BraketArtifactError::InvalidPayload(message) => {
-            BackendError::ExecutionRejected(format!(
-                "Amazon Braket result artifact is invalid: {message}"
-            ))
-        }
+        BraketArtifactError::InvalidPayload(message) => BackendError::ExecutionRejected(format!(
+            "Amazon Braket result artifact is invalid: {message}"
+        )),
 
-        BraketArtifactError::Timeout => {
-            BackendError::ExecutionUnavailable(
-                "Amazon Braket result artifact retrieval timed out"
-                    .to_owned(),
-            )
-        }
+        BraketArtifactError::Timeout => BackendError::ExecutionUnavailable(
+            "Amazon Braket result artifact retrieval timed out".to_owned(),
+        ),
 
-        BraketArtifactError::Other(message) => {
-            BackendError::ExecutionUnavailable(format!(
-                "Amazon Braket result retrieval failed: {message}"
-            ))
-        }
+        BraketArtifactError::Other(message) => BackendError::ExecutionUnavailable(format!(
+            "Amazon Braket result retrieval failed: {message}"
+        )),
     }
 }
 
 /// Maps generic adapter construction failures.
-fn generic_error(
-    error: impl fmt::Display,
-) -> BackendError {
+fn generic_error(error: impl fmt::Display) -> BackendError {
     BackendError::ExecutionRejected(error.to_string())
 }
 
 /// Returns whether a value is a valid classical bitstring.
-fn is_valid_bitstring(
-    value: &str,
-) -> bool {
+fn is_valid_bitstring(value: &str) -> bool {
     !value.is_empty()
         && value
             .chars()
@@ -2391,112 +2090,77 @@ fn is_valid_bitstring(
 
 #[cfg(test)]
 mod tests {
+    use super::super::generic::RetryClass;
     use super::*;
 
     #[test]
     fn validates_openqasm_format_constants() {
-        assert_eq!(
-            FORMAT_OPENQASM_30,
-            "openqasm-3.0"
-        );
+        assert_eq!(FORMAT_OPENQASM_30, "openqasm-3.0");
 
-        assert_eq!(
-            FORMAT_OPENQASM_31,
-            "openqasm-3.1"
-        );
+        assert_eq!(FORMAT_OPENQASM_31, "openqasm-3.1");
     }
 
     #[test]
     fn validates_braket_device_arn() {
         assert!(
-            validate_braket_device_arn(
-                "arn:aws:braket:us-west-1::device/qpu/rigetti/Ankaa-3"
-            )
-            .is_ok()
+            validate_braket_device_arn("arn:aws:braket:us-west-1::device/qpu/rigetti/Ankaa-3")
+                .is_ok()
         );
     }
 
     #[test]
     fn validates_braket_simulator_arn() {
         assert!(
-            validate_braket_device_arn(
-                "arn:aws:braket:::device/quantum-simulator/amazon/sv1"
-            )
-            .is_ok()
+            validate_braket_device_arn("arn:aws:braket:::device/quantum-simulator/amazon/sv1")
+                .is_ok()
         );
     }
 
     #[test]
     fn rejects_non_braket_device_arn() {
-        assert!(
-            validate_braket_device_arn(
-                "arn:aws:s3:::bucket"
-            )
-            .is_err()
-        );
+        assert!(validate_braket_device_arn("arn:aws:s3:::bucket").is_err());
     }
 
     #[test]
     fn validates_task_arn() {
         assert!(
-            validate_braket_task_arn(
-                "arn:aws:braket:us-west-1:123456789012:quantum-task/123"
-            )
-            .is_ok()
+            validate_braket_task_arn("arn:aws:braket:us-west-1:123456789012:quantum-task/123")
+                .is_ok()
         );
     }
 
     #[test]
     fn rejects_task_arn_with_wrong_resource() {
         assert!(
-            validate_braket_task_arn(
-                "arn:aws:braket:us-west-1:123456789012:device/qpu/test"
-            )
-            .is_err()
+            validate_braket_task_arn("arn:aws:braket:us-west-1:123456789012:device/qpu/test")
+                .is_err()
         );
     }
 
     #[test]
     fn validates_s3_bucket() {
-        assert!(
-            validate_s3_bucket("amazon-braket-results")
-                .is_ok()
-        );
+        assert!(validate_s3_bucket("amazon-braket-results").is_ok());
     }
 
     #[test]
     fn rejects_invalid_s3_bucket() {
-        assert!(
-            validate_s3_bucket("Amazon-Braket-Results")
-                .is_err()
-        );
+        assert!(validate_s3_bucket("Amazon-Braket-Results").is_err());
     }
 
     #[test]
     fn rejects_s3_path_traversal() {
-        assert!(
-            validate_s3_prefix("../results")
-                .is_err()
-        );
+        assert!(validate_s3_prefix("../results").is_err());
 
-        assert!(
-            validate_s3_prefix("foo/../results")
-                .is_err()
-        );
+        assert!(validate_s3_prefix("foo/../results").is_err());
     }
 
     #[test]
     fn creates_openqasm_action() {
         let program =
-            BackendProgram::new(
-                FORMAT_OPENQASM_30,
-                b"OPENQASM 3;\nqubit[1] q;\n".to_vec(),
-            )
-            .expect("valid program");
+            BackendProgram::new(FORMAT_OPENQASM_30, b"OPENQASM 3;\nqubit[1] q;\n".to_vec())
+                .expect("valid program");
 
-        let source =
-            std::str::from_utf8(program.bytes())
-                .expect("utf8");
+        let source = std::str::from_utf8(program.bytes()).expect("utf8");
 
         assert!(source.contains("OPENQASM 3;"));
     }
@@ -2511,10 +2175,7 @@ mod tests {
             "source": "OPENQASM 3;"
         });
 
-        assert!(
-            validate_serialized_action(&action)
-                .is_ok()
-        );
+        assert!(validate_serialized_action(&action).is_ok());
     }
 
     #[test]
@@ -2523,10 +2184,7 @@ mod tests {
             "source": "OPENQASM 3;"
         });
 
-        assert!(
-            validate_serialized_action(&action)
-                .is_err()
-        );
+        assert!(validate_serialized_action(&action).is_err());
     }
 
     #[test]
@@ -2538,9 +2196,7 @@ mod tests {
             }
         });
 
-        let counts =
-            extract_counts(&value)
-                .expect("counts");
+        let counts = extract_counts(&value).expect("counts");
 
         assert_eq!(counts.get("000"), Some(&3));
         assert_eq!(counts.get("111"), Some(&2));
@@ -2556,9 +2212,7 @@ mod tests {
             ]
         });
 
-        let counts =
-            extract_counts(&value)
-                .expect("counts");
+        let counts = extract_counts(&value).expect("counts");
 
         assert_eq!(counts.get("000"), Some(&2));
         assert_eq!(counts.get("111"), Some(&1));
@@ -2574,74 +2228,57 @@ mod tests {
     #[test]
     fn normalizes_braket_states() {
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("CREATED")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("CREATED").expect("state"),
             BackendJobState::Created
         );
 
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("QUEUED")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("QUEUED").expect("state"),
             BackendJobState::Queued
         );
 
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("RUNNING")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("RUNNING").expect("state"),
             BackendJobState::Running
         );
 
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("COMPLETED")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("COMPLETED").expect("state"),
             BackendJobState::Completed
         );
 
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("CANCELLED")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("CANCELLED").expect("state"),
             BackendJobState::Cancelled
         );
 
         assert_eq!(
-            AwsBraketAdapter::normalize_task_state("FAILED")
-                .expect("state"),
+            AwsBraketAdapter::normalize_task_state("FAILED").expect("state"),
             BackendJobState::Failed
         );
     }
 
     #[test]
     fn unknown_state_is_not_silently_accepted() {
-        assert!(
-            AwsBraketAdapter::normalize_task_state("SOMETHING_NEW")
-                .is_err()
-        );
+        assert!(AwsBraketAdapter::normalize_task_state("SOMETHING_NEW").is_err());
     }
 
     #[test]
     fn client_token_rejects_empty_request_id() {
-        assert!(
-            normalize_client_token("")
-                .is_err()
-        );
+        assert!(normalize_client_token("").is_err());
     }
 
     #[test]
     fn client_token_rejects_oversized_request_id() {
-        let value =
-            "x".repeat(MAX_BRAKET_CLIENT_TOKEN_LENGTH + 1);
+        let value = "x".repeat(MAX_BRAKET_CLIENT_TOKEN_LENGTH + 1);
 
-        assert!(
-            normalize_client_token(&value)
-                .is_err()
-        );
+        assert!(normalize_client_token(&value).is_err());
     }
 
     #[test]
     fn client_token_accepts_safe_request_id() {
         assert_eq!(
-            normalize_client_token("zamani-run-001")
-                .expect("token"),
+            normalize_client_token("zamani-run-001").expect("token"),
             "zamani-run-001"
         );
     }
@@ -2659,24 +2296,14 @@ mod tests {
 
         assert_eq!(
             mapped,
-            BackendError::ExecutionRejected(
-                "Amazon Braket authentication failed".to_owned()
-            )
+            BackendError::ExecutionRejected("Amazon Braket authentication failed".to_owned())
         );
     }
 
     #[test]
     fn artifact_not_found_is_retryable_at_higher_layer() {
-        let mapped =
-            map_artifact_error(
-                BraketArtifactError::NotFound
-            );
+        let mapped = map_artifact_error(BraketArtifactError::NotFound);
 
-        assert!(
-            matches!(
-                mapped,
-                BackendError::ExecutionUnavailable(_)
-            )
-        );
+        assert!(matches!(mapped, BackendError::ExecutionUnavailable(_)));
     }
 }

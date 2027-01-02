@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -34,20 +33,13 @@ pub enum DominanceError {
     MissingEntry,
 
     /// The declared entry is absent from the graph.
-    InvalidEntry {
-        entry: BlockId,
-    },
+    InvalidEntry { entry: BlockId },
 
     /// An edge references a node missing from the graph's node index.
-    InvalidGraphEdge {
-        source: BlockId,
-        target: BlockId,
-    },
+    InvalidGraphEdge { source: BlockId, target: BlockId },
 
     /// A required vector reservation failed.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 
     /// The graph exceeds the index space supported by this process.
     IndexSpaceExhausted,
@@ -70,9 +62,7 @@ impl DominanceError {
 impl fmt::Display for DominanceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingEntry => {
-                f.write_str("dominance analysis requires an explicit CFG entry")
-            }
+            Self::MissingEntry => f.write_str("dominance analysis requires an explicit CFG entry"),
             Self::InvalidEntry { entry } => {
                 write!(f, "CFG entry block {entry} is absent from the graph")
             }
@@ -123,6 +113,14 @@ impl DominanceInfo {
     /// compression. Parallel CFG edges are preserved by the CFG, but are
     /// deduplicated where the dominance-frontier algorithm requires distinct
     /// predecessor blocks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DominanceError`] in these cases: the CFG has no explicitly declared entry; the declared entry is absent from the graph; the graph exceeds the index space supported by this process; an edge references a node missing from the graph's node index; or when `entry` or `reserve` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "the iterative dominator algorithm reads best as one routine"
+    )]
     pub fn compute(cfg: &ControlFlowGraph) -> DominanceResult<Self> {
         let entry = cfg.entry().ok_or(DominanceError::MissingEntry)?;
 
@@ -161,9 +159,9 @@ impl DominanceInfo {
 
             for edge in cfg.successors(source) {
                 let target = edge.target();
-                let target_index = *node_index.get(&target).ok_or(
-                    DominanceError::InvalidGraphEdge { source, target },
-                )?;
+                let target_index = *node_index
+                    .get(&target)
+                    .ok_or(DominanceError::InvalidGraphEdge { source, target })?;
 
                 successors[source_index].push(target_index);
                 predecessors[target_index].push(source_index);
@@ -224,8 +222,7 @@ impl DominanceInfo {
         )?;
         pred_dfs.push(Vec::new());
 
-        for dfs in 1..=reachable_count {
-            let node = vertex[dfs];
+        for &node in vertex.iter().take(reachable_count + 1).skip(1) {
             let mut incoming = Vec::new();
 
             for &pred_node in &predecessors[node] {
@@ -373,13 +370,13 @@ impl DominanceInfo {
 
     /// Return all blocks reachable from the entry.
     #[must_use]
-    pub fn reachable_blocks(&self) -> &BTreeSet<BlockId> {
+    pub const fn reachable_blocks(&self) -> &BTreeSet<BlockId> {
         &self.reachable
     }
 
     /// Return all blocks unreachable from the entry.
     #[must_use]
-    pub fn unreachable_blocks(&self) -> &BTreeSet<BlockId> {
+    pub const fn unreachable_blocks(&self) -> &BTreeSet<BlockId> {
         &self.unreachable
     }
 
@@ -398,7 +395,7 @@ impl DominanceInfo {
 
     /// Borrow all computed immediate dominators.
     #[must_use]
-    pub fn immediate_dominators(&self) -> &BTreeMap<BlockId, BlockId> {
+    pub const fn immediate_dominators(&self) -> &BTreeMap<BlockId, BlockId> {
         &self.immediate_dominators
     }
 
@@ -416,7 +413,7 @@ impl DominanceInfo {
 
     /// Borrow all computed dominance frontiers.
     #[must_use]
-    pub fn dominance_frontiers(&self) -> &BTreeMap<BlockId, BTreeSet<BlockId>> {
+    pub const fn dominance_frontiers(&self) -> &BTreeMap<BlockId, BTreeSet<BlockId>> {
         &self.frontiers
     }
 

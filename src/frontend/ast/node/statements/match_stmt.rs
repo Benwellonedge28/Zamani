@@ -129,8 +129,7 @@
 //! This module validates only local structural invariants:
 //!
 //! - the enclosing node has `CoreNodeKind::MatchStatement`;
-//! - the scrutinee is a non-null `NodeId`;
-//! - every arm reference is a non-null `NodeId`;
+//! - no arm is the same node as the scrutinee;
 //! - the enclosing node is not referenced as its own scrutinee;
 //! - the enclosing node is not referenced as an arm;
 //! - duplicate arm references are rejected;
@@ -220,7 +219,7 @@
 //!
 //! ## External quantum formats
 //!
-//! OpenQASM, QIR, Quil, vendor formats and other external representations must
+//! `OpenQASM`, QIR, Quil, vendor formats and other external representations must
 //! not become dependencies of this module.
 //!
 //! They must be imported into Zamani through their respective frontend/format
@@ -349,13 +348,16 @@ pub enum MatchStatementError {
         actual: NodeKind,
     },
 
-    /// The scrutinee references an invalid/null node ID.
+    /// The scrutinee reference is unusable.
+    ///
+    /// Node IDs are non-zero by construction, so local validation no longer
+    /// produces this variant; it is kept for callers that match on it.
     InvalidScrutineeReference,
 
     /// The scrutinee references the enclosing match node.
     SelfReferentialScrutinee,
 
-    /// A match arm contains an invalid/null node ID.
+    /// A match arm is the same node as the scrutinee.
     InvalidArmReference {
         /// Source-order index of the invalid arm.
         arm_index: usize,
@@ -403,21 +405,17 @@ impl fmt::Display for MatchStatementError {
             }
 
             Self::InvalidScrutineeReference => {
-                formatter.write_str(
-                    "match statement has an invalid scrutinee node reference",
-                )
+                formatter.write_str("match statement has an invalid scrutinee node reference")
             }
 
             Self::SelfReferentialScrutinee => {
-                formatter.write_str(
-                    "match statement cannot use itself as its scrutinee",
-                )
+                formatter.write_str("match statement cannot use itself as its scrutinee")
             }
 
             Self::InvalidArmReference { arm_index } => {
                 write!(
                     formatter,
-                    "match statement arm {arm_index} has an invalid node reference"
+                    "match statement arm {arm_index} is the same node as the scrutinee"
                 )
             }
 
@@ -478,7 +476,7 @@ impl MatchValidationPolicy {
         Self { max_arms: None }
     }
 
-    fn check_arms(self, count: usize) -> MatchStatementResult<()> {
+    const fn check_arms(self, count: usize) -> MatchStatementResult<()> {
         if let Some(maximum) = self.max_arms {
             if count > maximum {
                 return Err(MatchStatementError::LimitExceeded {
@@ -521,6 +519,10 @@ impl MatchStatement {
     ///
     /// This constructor performs local structural validation using the
     /// unrestricted policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatchStatementError`] when a structural invariant does not hold.
     pub fn new(
         id: NodeId,
         span: Span,
@@ -553,11 +555,7 @@ impl MatchStatement {
     /// Call [`Self::validate_structure`] and
     /// [`Self::validate_node_kind`] before treating the result as valid.
     #[must_use]
-    pub fn from_node(
-        node: Node,
-        scrutinee: NodeId,
-        arms: Vec<NodeId>,
-    ) -> Self {
+    pub const fn from_node(node: Node, scrutinee: NodeId, arms: Vec<NodeId>) -> Self {
         Self {
             node,
             scrutinee,
@@ -568,28 +566,28 @@ impl MatchStatement {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns this statement's stable AST identity.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the complete source span of the match statement.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> Span {
-        self.node.span()
+    pub const fn span(&self) -> Span {
+        self.node.span_owned()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -612,14 +610,14 @@ impl MatchStatement {
     /// Structural validation should be performed after mutation.
     #[must_use]
     #[inline]
-    pub fn arms_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn arms_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.arms
     }
 
     /// Returns the number of match arms.
     #[must_use]
     #[inline]
-    pub fn arm_count(&self) -> usize {
+    pub const fn arm_count(&self) -> usize {
         self.arms.len()
     }
 
@@ -657,16 +655,14 @@ impl MatchStatement {
     /// This is O(1).
     #[must_use]
     #[inline]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         1 + self.arms.len()
     }
 
     /// Returns an iterator over direct children without allocating a vector.
     ///
     /// The iterator preserves source/structural order.
-    pub fn children(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn children(&self) -> impl Iterator<Item = NodeId> + '_ {
         core::iter::once(self.scrutinee).chain(self.arms.iter().copied())
     }
 
@@ -676,23 +672,18 @@ impl MatchStatement {
     /// graph. That is the responsibility of graph-level validation.
     ///
     /// It also does not perform semantic analysis.
-    pub fn validate_structure(
-        &self,
-        policy: MatchValidationPolicy,
-    ) -> MatchStatementResult<()> {
-        if self.node.kind()
-            != NodeKind::Core(CoreNodeKind::MatchStatement)
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatchStatementError`] when a structural invariant does not hold.
+    pub fn validate_structure(&self, policy: MatchValidationPolicy) -> MatchStatementResult<()> {
+        if *self.node.kind() != Self::expected_node_kind() {
             return Err(MatchStatementError::InvalidNodeKind {
-                actual: self.node.kind(),
+                actual: self.node.kind_owned(),
             });
         }
 
         policy.check_arms(self.arms.len())?;
-
-        if self.scrutinee.get() == 0 {
-            return Err(MatchStatementError::InvalidScrutineeReference);
-        }
 
         if self.scrutinee == self.id() {
             return Err(MatchStatementError::SelfReferentialScrutinee);
@@ -701,16 +692,12 @@ impl MatchStatement {
         let mut seen = HashSet::with_capacity(self.arms.len());
 
         for (arm_index, arm) in self.arms.iter().copied().enumerate() {
-            if arm.get() == 0 {
-                return Err(MatchStatementError::InvalidArmReference {
-                    arm_index,
-                });
+            if arm == self.scrutinee {
+                return Err(MatchStatementError::InvalidArmReference { arm_index });
             }
 
             if arm == self.id() {
-                return Err(MatchStatementError::SelfReferentialArm {
-                    arm_index,
-                });
+                return Err(MatchStatementError::SelfReferentialArm { arm_index });
             }
 
             if !seen.insert(arm) {
@@ -733,9 +720,12 @@ impl MatchStatement {
     }
 
     /// Validates this node using the unrestricted local policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MatchStatementError`] when a structural invariant does not hold.
     pub fn validate(&self) -> MatchStatementResult<()> {
-        self.validate_structure(MatchValidationPolicy::unrestricted())?;
-        self.validate_node_kind()
+        self.validate_structure(MatchValidationPolicy::unrestricted())
     }
 
     /// Returns the canonical source-level node kind.
@@ -760,14 +750,23 @@ impl AstNode for MatchStatement {
     fn node(&self) -> &Node {
         &self.node
     }
+
+    #[inline]
+    fn node_mut(&mut self) -> &mut Node {
+        &mut self.node
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn metadata() -> NodeMetadata {
@@ -795,10 +794,7 @@ mod tests {
 
         assert_eq!(statement.id(), node_id(1));
         assert_eq!(statement.scrutinee(), node_id(2));
-        assert_eq!(
-            statement.arms(),
-            &[node_id(3), node_id(4)]
-        );
+        assert_eq!(statement.arms(), &[node_id(3), node_id(4)]);
     }
 
     #[test]
@@ -808,25 +804,15 @@ mod tests {
             Span::default(),
             metadata(),
             node_id(10),
-            vec![
-                node_id(20),
-                node_id(30),
-                node_id(40),
-            ],
+            vec![node_id(20), node_id(30), node_id(40)],
         )
         .expect("valid match statement");
 
-        let children: Vec<NodeId> =
-            statement.children().collect();
+        let children: Vec<NodeId> = statement.children().collect();
 
         assert_eq!(
             children,
-            vec![
-                node_id(10),
-                node_id(20),
-                node_id(30),
-                node_id(40),
-            ]
+            vec![node_id(10), node_id(20), node_id(30), node_id(40),]
         );
     }
 
@@ -846,36 +832,18 @@ mod tests {
     }
 
     #[test]
-    fn rejects_null_scrutinee() {
-        let result = MatchStatement::new(
-            node_id(1),
-            Span::default(),
-            metadata(),
-            node_id(0),
-            vec![node_id(2)],
-        );
-
-        assert_eq!(
-            result,
-            Err(MatchStatementError::InvalidScrutineeReference)
-        );
-    }
-
-    #[test]
-    fn rejects_null_arm_reference() {
+    fn rejects_an_arm_that_is_the_scrutinee() {
         let result = MatchStatement::new(
             node_id(1),
             Span::default(),
             metadata(),
             node_id(2),
-            vec![node_id(0)],
+            vec![node_id(2)],
         );
 
         assert_eq!(
             result,
-            Err(MatchStatementError::InvalidArmReference {
-                arm_index: 0,
-            })
+            Err(MatchStatementError::InvalidArmReference { arm_index: 0 })
         );
     }
 
@@ -889,10 +857,7 @@ mod tests {
             vec![node_id(2)],
         );
 
-        assert_eq!(
-            result,
-            Err(MatchStatementError::SelfReferentialScrutinee)
-        );
+        assert_eq!(result, Err(MatchStatementError::SelfReferentialScrutinee));
     }
 
     #[test]
@@ -907,9 +872,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(MatchStatementError::SelfReferentialArm {
-                arm_index: 0,
-            })
+            Err(MatchStatementError::SelfReferentialArm { arm_index: 0 })
         );
     }
 
@@ -965,9 +928,7 @@ mod tests {
         )
         .expect("valid match statement");
 
-        let policy = MatchValidationPolicy {
-            max_arms: Some(1),
-        };
+        let policy = MatchValidationPolicy { max_arms: Some(1) };
 
         assert_eq!(
             statement.validate_structure(policy),
@@ -981,8 +942,7 @@ mod tests {
 
     #[test]
     fn unrestricted_policy_has_no_artificial_arm_limit() {
-        let arms: Vec<NodeId> =
-            (1_u64..=128).map(node_id).collect();
+        let arms: Vec<NodeId> = (1_u64..=128).map(node_id).collect();
 
         let statement = MatchStatement::new(
             node_id(1_000),
@@ -1009,7 +969,7 @@ mod tests {
 
         assert_eq!(
             AstNode::node(&statement).kind(),
-            NodeKind::Core(CoreNodeKind::MatchStatement)
+            &NodeKind::Core(CoreNodeKind::MatchStatement)
         );
     }
 
@@ -1024,13 +984,10 @@ mod tests {
         )
         .expect("valid match statement");
 
-        let encoded =
-            serde_json::to_string(&statement)
-                .expect("serialize match statement");
+        let encoded = serde_json::to_string(&statement).expect("serialize match statement");
 
         let decoded: MatchStatement =
-            serde_json::from_str(&encoded)
-                .expect("deserialize match statement");
+            serde_json::from_str(&encoded).expect("deserialize match statement");
 
         assert_eq!(decoded, statement);
     }

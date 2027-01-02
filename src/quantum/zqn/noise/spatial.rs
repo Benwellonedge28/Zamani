@@ -513,9 +513,9 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
+use crate::quantum::zqn::core::numeric::CheckedFloat;
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fmt;
-use std::ops::RangeInclusive;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
@@ -571,6 +571,10 @@ impl SpatialResource {
     /// Creates an external resource reference.
     ///
     /// Empty external identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: resource identifier is empty.
     pub fn external<S>(identifier: S) -> Result<Self, SpatialError>
     where
         S: Into<String>,
@@ -665,6 +669,10 @@ pub struct SpatialCoordinate {
 
 impl SpatialCoordinate {
     /// Creates a coordinate from finite values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: coordinate contains NaN or infinity.
     pub fn new<I>(values: I) -> Result<Self, SpatialError>
     where
         I: IntoIterator<Item = f64>,
@@ -686,7 +694,7 @@ impl SpatialCoordinate {
 
     /// Returns the coordinate dimensionality.
     #[must_use]
-    pub fn dimension(&self) -> usize {
+    pub const fn dimension(&self) -> usize {
         self.values.len()
     }
 
@@ -698,7 +706,7 @@ impl SpatialCoordinate {
 
     /// Returns whether this coordinate has no dimensions.
     #[must_use]
-    pub fn is_zero_dimensional(&self) -> bool {
+    pub const fn is_zero_dimensional(&self) -> bool {
         self.values.is_empty()
     }
 
@@ -706,10 +714,11 @@ impl SpatialCoordinate {
     ///
     /// Returns an error when the dimensionalities differ or when the resulting
     /// distance cannot be represented as a finite `f64`.
-    pub fn euclidean_distance(
-        &self,
-        other: &Self,
-    ) -> Result<f64, SpatialError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: coordinates have different dimensionalities; numerical calculation overflowed or became non-finite.
+    pub fn euclidean_distance(&self, other: &Self) -> Result<f64, SpatialError> {
         if self.dimension() != other.dimension() {
             return Err(SpatialError::DimensionMismatch {
                 left: self.dimension(),
@@ -764,34 +773,34 @@ pub struct SpatialEdge {
 
 impl SpatialEdge {
     /// Creates an undirected edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when the input violates this function's preconditions.
     pub fn undirected(
         first: SpatialResource,
         second: SpatialResource,
     ) -> Result<Self, SpatialError> {
-        Self::new(
-            first,
-            second,
-            SpatialDirection::Undirected,
-            None,
-            None,
-        )
+        Self::new(first, second, SpatialDirection::Undirected, None, None)
     }
 
     /// Creates a directed edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when the input violates this function's preconditions.
     pub fn directed(
         source: SpatialResource,
         target: SpatialResource,
     ) -> Result<Self, SpatialError> {
-        Self::new(
-            source,
-            target,
-            SpatialDirection::Directed,
-            None,
-            None,
-        )
+        Self::new(source, target, SpatialDirection::Directed, None, None)
     }
 
     /// Creates an edge with optional spatial distance and influence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge connects a resource to itself; or when `validate_non_negative_finite` or `validate_finite` fails.
     pub fn new(
         first: SpatialResource,
         second: SpatialResource,
@@ -800,9 +809,7 @@ impl SpatialEdge {
         influence: Option<f64>,
     ) -> Result<Self, SpatialError> {
         if first == second {
-            return Err(SpatialError::SelfRelationship {
-                resource: first,
-            });
+            return Err(SpatialError::SelfRelationship { resource: first });
         }
 
         if let Some(value) = distance {
@@ -835,13 +842,13 @@ impl SpatialEdge {
 
     /// Returns the source endpoint.
     #[must_use]
-    pub fn source(&self) -> &SpatialResource {
+    pub const fn source(&self) -> &SpatialResource {
         &self.source
     }
 
     /// Returns the target endpoint.
     #[must_use]
-    pub fn target(&self) -> &SpatialResource {
+    pub const fn target(&self) -> &SpatialResource {
         &self.target
     }
 
@@ -882,10 +889,7 @@ impl SpatialEdge {
     /// `SpatialModel::outgoing_neighbors` or
     /// `SpatialModel::incoming_neighbors`.
     #[must_use]
-    pub fn opposite(
-        &self,
-        resource: &SpatialResource,
-    ) -> Option<&SpatialResource> {
+    pub fn opposite(&self, resource: &SpatialResource) -> Option<&SpatialResource> {
         if resource == &self.source {
             Some(&self.target)
         } else if resource == &self.target {
@@ -933,10 +937,7 @@ pub struct SpatialPlacement {
 impl SpatialPlacement {
     /// Creates a resource placement.
     #[must_use]
-    pub fn new(
-        resource: SpatialResource,
-        coordinate: SpatialCoordinate,
-    ) -> Self {
+    pub const fn new(resource: SpatialResource, coordinate: SpatialCoordinate) -> Self {
         Self {
             resource,
             coordinate,
@@ -945,13 +946,13 @@ impl SpatialPlacement {
 
     /// Returns the resource.
     #[must_use]
-    pub fn resource(&self) -> &SpatialResource {
+    pub const fn resource(&self) -> &SpatialResource {
         &self.resource
     }
 
     /// Returns the coordinate.
     #[must_use]
-    pub fn coordinate(&self) -> &SpatialCoordinate {
+    pub const fn coordinate(&self) -> &SpatialCoordinate {
         &self.coordinate
     }
 }
@@ -986,37 +987,32 @@ pub enum SpatialKernel {
     /// `exp(-distance / length_scale)`
     ///
     /// where `length_scale > 0`.
-    Exponential {
-        length_scale: f64,
-    },
+    Exponential { length_scale: f64 },
 
     /// Influence decreases as:
     ///
     /// `exp(-(distance / length_scale)^2)`
     ///
     /// where `length_scale > 0`.
-    Gaussian {
-        length_scale: f64,
-    },
+    Gaussian { length_scale: f64 },
 
     /// Influence follows:
     ///
     /// `1 / (1 + distance / length_scale)^power`
     ///
     /// where `length_scale > 0` and `power > 0`.
-    PowerLaw {
-        length_scale: f64,
-        power: f64,
-    },
+    PowerLaw { length_scale: f64, power: f64 },
 
     /// Constant influence independent of distance.
-    Constant {
-        value: f64,
-    },
+    Constant { value: f64 },
 }
 
 impl SpatialKernel {
     /// Creates and validates an exponential kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate_positive_finite` fails.
     pub fn exponential(length_scale: f64) -> Result<Self, SpatialError> {
         validate_positive_finite(length_scale, "length_scale")?;
 
@@ -1024,6 +1020,10 @@ impl SpatialKernel {
     }
 
     /// Creates and validates a Gaussian kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate_positive_finite` fails.
     pub fn gaussian(length_scale: f64) -> Result<Self, SpatialError> {
         validate_positive_finite(length_scale, "length_scale")?;
 
@@ -1031,10 +1031,11 @@ impl SpatialKernel {
     }
 
     /// Creates and validates a power-law kernel.
-    pub fn power_law(
-        length_scale: f64,
-        power: f64,
-    ) -> Result<Self, SpatialError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate_positive_finite` fails.
+    pub fn power_law(length_scale: f64, power: f64) -> Result<Self, SpatialError> {
         validate_positive_finite(length_scale, "length_scale")?;
         validate_positive_finite(power, "power")?;
 
@@ -1045,6 +1046,10 @@ impl SpatialKernel {
     }
 
     /// Creates and validates a constant kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate_finite` fails.
     pub fn constant(value: f64) -> Result<Self, SpatialError> {
         validate_finite(value, "value")?;
 
@@ -1052,13 +1057,15 @@ impl SpatialKernel {
     }
 
     /// Evaluates the kernel at a non-negative finite distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: numerical calculation overflowed or became non-finite; or when `validate_non_negative_finite` fails.
     pub fn evaluate(&self, distance: f64) -> Result<f64, SpatialError> {
         validate_non_negative_finite(distance, "distance")?;
 
         let value = match self {
-            Self::Exponential { length_scale } => {
-                (-distance / *length_scale).exp()
-            }
+            Self::Exponential { length_scale } => (-distance / *length_scale).exp(),
 
             Self::Gaussian { length_scale } => {
                 let normalized = distance / *length_scale;
@@ -1113,20 +1120,17 @@ impl SpatialModel {
 
     /// Returns all resources in canonical order.
     #[must_use]
-    pub fn resources(&self) -> &BTreeSet<SpatialResource> {
+    pub const fn resources(&self) -> &BTreeSet<SpatialResource> {
         &self.resources
     }
 
     /// Returns all spatial placements in canonical order.
     #[must_use]
-    pub fn placements(
-        &self,
-    ) -> &BTreeMap<SpatialResource, SpatialCoordinate> {
+    pub const fn placements(&self) -> &BTreeMap<SpatialResource, SpatialCoordinate> {
         &self.placements
     }
 
     /// Returns all edges in canonical order.
-    #[must_use]
     pub fn edges(&self) -> impl Iterator<Item = &SpatialEdge> {
         self.edges.values()
     }
@@ -1157,10 +1161,7 @@ impl SpatialModel {
 
     /// Returns a resource's coordinate when one is available.
     #[must_use]
-    pub fn coordinate(
-        &self,
-        resource: &SpatialResource,
-    ) -> Option<&SpatialCoordinate> {
+    pub fn coordinate(&self, resource: &SpatialResource) -> Option<&SpatialCoordinate> {
         self.placements.get(resource)
     }
 
@@ -1168,6 +1169,10 @@ impl SpatialModel {
     ///
     /// If the edge does not have an explicit distance but both resources have
     /// coordinates, Euclidean distance is derived.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model; or when `euclidean_distance` fails.
     pub fn distance(
         &self,
         first: &SpatialResource,
@@ -1196,9 +1201,7 @@ impl SpatialModel {
         }
 
         match (self.coordinate(first), self.coordinate(second)) {
-            (Some(first), Some(second)) => {
-                Ok(Some(first.euclidean_distance(second)?))
-            }
+            (Some(first), Some(second)) => Ok(Some(first.euclidean_distance(second)?)),
             _ => Ok(None),
         }
     }
@@ -1207,10 +1210,7 @@ impl SpatialModel {
     ///
     /// Results are returned in deterministic canonical order.
     #[must_use]
-    pub fn neighbors(
-        &self,
-        resource: &SpatialResource,
-    ) -> Vec<SpatialResource> {
+    pub fn neighbors(&self, resource: &SpatialResource) -> Vec<SpatialResource> {
         let mut result = BTreeSet::new();
 
         for edge in self.edges.values() {
@@ -1226,10 +1226,7 @@ impl SpatialModel {
     ///
     /// Undirected edges are considered outgoing in both directions.
     #[must_use]
-    pub fn outgoing_neighbors(
-        &self,
-        resource: &SpatialResource,
-    ) -> Vec<SpatialResource> {
+    pub fn outgoing_neighbors(&self, resource: &SpatialResource) -> Vec<SpatialResource> {
         let mut result = BTreeSet::new();
 
         for edge in self.edges.values() {
@@ -1255,10 +1252,7 @@ impl SpatialModel {
     ///
     /// Undirected edges are considered incoming in both directions.
     #[must_use]
-    pub fn incoming_neighbors(
-        &self,
-        resource: &SpatialResource,
-    ) -> Vec<SpatialResource> {
+    pub fn incoming_neighbors(&self, resource: &SpatialResource) -> Vec<SpatialResource> {
         let mut result = BTreeSet::new();
 
         for edge in self.edges.values() {
@@ -1284,22 +1278,13 @@ impl SpatialModel {
     ///
     /// For directed relationships, both directions are checked independently.
     #[must_use]
-    pub fn is_connected(
-        &self,
-        first: &SpatialResource,
-        second: &SpatialResource,
-    ) -> bool {
-        self.find_edge(first, second).is_some()
-            || self.find_edge(second, first).is_some()
+    pub fn is_connected(&self, first: &SpatialResource, second: &SpatialResource) -> bool {
+        self.find_edge(first, second).is_some() || self.find_edge(second, first).is_some()
     }
 
     /// Returns the direct edge from `first` to `second`, if present.
     #[must_use]
-    pub fn edge(
-        &self,
-        first: &SpatialResource,
-        second: &SpatialResource,
-    ) -> Option<&SpatialEdge> {
+    pub fn edge(&self, first: &SpatialResource, second: &SpatialResource) -> Option<&SpatialEdge> {
         self.find_edge(first, second)
     }
 
@@ -1307,10 +1292,7 @@ impl SpatialModel {
     ///
     /// This operation does not allocate or traverse beyond direct edges.
     #[must_use]
-    pub fn direct_neighborhood(
-        &self,
-        resource: &SpatialResource,
-    ) -> Vec<SpatialResource> {
+    pub fn direct_neighborhood(&self, resource: &SpatialResource) -> Vec<SpatialResource> {
         self.neighbors(resource)
     }
 
@@ -1319,6 +1301,10 @@ impl SpatialModel {
     /// The traversal is deterministic and breadth-first.
     ///
     /// `max_hops == 0` returns only the starting resource when it exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model.
     pub fn reachable_within_hops(
         &self,
         start: &SpatialResource,
@@ -1354,6 +1340,10 @@ impl SpatialModel {
     /// Computes the shortest directed hop distance.
     ///
     /// Undirected edges can be traversed in both directions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model.
     pub fn hop_distance(
         &self,
         start: &SpatialResource,
@@ -1400,9 +1390,8 @@ impl SpatialModel {
     ///
     /// Direction is ignored for component discovery because a spatial
     /// relationship still connects the two resources physically.
-    pub fn connected_components(
-        &self,
-    ) -> Vec<Vec<SpatialResource>> {
+    #[must_use]
+    pub fn connected_components(&self) -> Vec<Vec<SpatialResource>> {
         let mut remaining = self.resources.clone();
         let mut components = Vec::new();
 
@@ -1432,6 +1421,10 @@ impl SpatialModel {
     /// Evaluates the configured spatial kernel at the relationship distance.
     ///
     /// Returns `None` when there is no kernel or no determinable distance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `distance` or `evaluate` fails.
     pub fn spatial_influence(
         &self,
         first: &SpatialResource,
@@ -1449,6 +1442,10 @@ impl SpatialModel {
     }
 
     /// Validates all internal invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model; an edge connects a resource to itself; coordinate contains NaN or infinity; or when `validate_non_negative_finite`, `validate_finite` or `validate_kernel` fails.
     pub fn validate(&self) -> Result<(), SpatialError> {
         for edge in self.edges.values() {
             if !self.resources.contains(edge.source()) {
@@ -1491,11 +1488,7 @@ impl SpatialModel {
         Ok(())
     }
 
-    fn find_edge(
-        &self,
-        first: &SpatialResource,
-        second: &SpatialResource,
-    ) -> Option<&SpatialEdge> {
+    fn find_edge(&self, first: &SpatialResource, second: &SpatialResource) -> Option<&SpatialEdge> {
         let undirected_key = SpatialEdgeKey {
             source: first.clone(),
             target: second.clone(),
@@ -1536,7 +1529,7 @@ pub struct SpatialModelBuilder {
 impl SpatialModelBuilder {
     /// Creates an empty spatial-model builder.
     #[must_use]
-    pub fn new(id: SpatialModelId) -> Self {
+    pub const fn new(id: SpatialModelId) -> Self {
         Self {
             id,
             resources: BTreeSet::new(),
@@ -1550,6 +1543,10 @@ impl SpatialModelBuilder {
     ///
     /// The hints do not impose semantic limits.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn with_capacity(
         id: SpatialModelId,
         resource_capacity: usize,
@@ -1564,10 +1561,11 @@ impl SpatialModelBuilder {
     /// Adds a resource.
     ///
     /// Duplicate resources are rejected.
-    pub fn add_resource(
-        &mut self,
-        resource: SpatialResource,
-    ) -> Result<(), SpatialError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: A resource was inserted more than once.
+    pub fn add_resource(&mut self, resource: SpatialResource) -> Result<(), SpatialError> {
         if !self.resources.insert(resource.clone()) {
             return Err(SpatialError::DuplicateResource { resource });
         }
@@ -1578,10 +1576,11 @@ impl SpatialModelBuilder {
     /// Adds many resources incrementally.
     ///
     /// The first validation failure stops the operation.
-    pub fn add_resources<I>(
-        &mut self,
-        resources: I,
-    ) -> Result<(), SpatialError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `add_resource` fails.
+    pub fn add_resources<I>(&mut self, resources: I) -> Result<(), SpatialError>
     where
         I: IntoIterator<Item = SpatialResource>,
     {
@@ -1596,6 +1595,10 @@ impl SpatialModelBuilder {
     ///
     /// Replacing a coordinate is explicit and therefore does not silently
     /// alter topology semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model.
     pub fn set_coordinate(
         &mut self,
         resource: SpatialResource,
@@ -1611,6 +1614,10 @@ impl SpatialModelBuilder {
     }
 
     /// Adds an undirected edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `undirected` fails.
     pub fn add_undirected_edge(
         &mut self,
         first: SpatialResource,
@@ -1620,6 +1627,10 @@ impl SpatialModelBuilder {
     }
 
     /// Adds a directed edge.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `directed` fails.
     pub fn add_directed_edge(
         &mut self,
         source: SpatialResource,
@@ -1629,10 +1640,11 @@ impl SpatialModelBuilder {
     }
 
     /// Adds an arbitrary validated edge.
-    pub fn add_edge(
-        &mut self,
-        edge: SpatialEdge,
-    ) -> Result<(), SpatialError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] in these cases: an edge references a resource absent from the model; an edge was inserted more than once.
+    pub fn add_edge(&mut self, edge: SpatialEdge) -> Result<(), SpatialError> {
         if !self.resources.contains(edge.source()) {
             return Err(SpatialError::UnknownResource {
                 resource: edge.source().clone(),
@@ -1661,17 +1673,18 @@ impl SpatialModelBuilder {
     }
 
     /// Sets the spatial kernel.
-    pub fn set_kernel(
-        &mut self,
-        kernel: SpatialKernel,
-    ) -> Result<(), SpatialError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate_kernel` fails.
+    pub fn set_kernel(&mut self, kernel: SpatialKernel) -> Result<(), SpatialError> {
         validate_kernel(kernel)?;
         self.kernel = Some(kernel);
         Ok(())
     }
 
     /// Removes the configured kernel.
-    pub fn clear_kernel(&mut self) {
+    pub const fn clear_kernel(&mut self) {
         self.kernel = None;
     }
 
@@ -1688,12 +1701,20 @@ impl SpatialModelBuilder {
     }
 
     /// Validates the builder without consuming it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `build` fails.
     pub fn validate(&self) -> Result<(), SpatialError> {
         let model = self.clone().build()?;
         model.validate()
     }
 
     /// Consumes the builder and creates an immutable spatial model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpatialError`] when `validate` fails.
     pub fn build(self) -> Result<SpatialModel, SpatialError> {
         let model = SpatialModel {
             id: self.id,
@@ -1720,9 +1741,7 @@ pub enum SpatialError {
     EmptyExternalResourceId,
 
     /// A resource was inserted more than once.
-    DuplicateResource {
-        resource: SpatialResource,
-    },
+    DuplicateResource { resource: SpatialResource },
 
     /// An edge was inserted more than once.
     DuplicateEdge {
@@ -1732,20 +1751,13 @@ pub enum SpatialError {
     },
 
     /// An edge connects a resource to itself.
-    SelfRelationship {
-        resource: SpatialResource,
-    },
+    SelfRelationship { resource: SpatialResource },
 
     /// An edge references a resource absent from the model.
-    UnknownResource {
-        resource: SpatialResource,
-    },
+    UnknownResource { resource: SpatialResource },
 
     /// Coordinates have different dimensionalities.
-    DimensionMismatch {
-        left: usize,
-        right: usize,
-    },
+    DimensionMismatch { left: usize, right: usize },
 
     /// Coordinate contains NaN or infinity.
     NonFiniteCoordinate,
@@ -1754,21 +1766,13 @@ pub enum SpatialError {
     NumericalOverflow,
 
     /// A numerical parameter was not finite.
-    NonFiniteValue {
-        field: &'static str,
-    },
+    NonFiniteValue { field: &'static str },
 
     /// A numerical parameter was negative.
-    NegativeValue {
-        field: &'static str,
-        value: f64,
-    },
+    NegativeValue { field: &'static str, value: f64 },
 
     /// A strictly positive parameter was zero or negative.
-    NonPositiveValue {
-        field: &'static str,
-        value: f64,
-    },
+    NonPositiveValue { field: &'static str, value: f64 },
 }
 
 impl fmt::Display for SpatialError {
@@ -1836,7 +1840,7 @@ impl fmt::Display for SpatialError {
 
 impl std::error::Error for SpatialError {}
 
-fn validate_finite(value: f64, field: &'static str) -> Result<(), SpatialError> {
+const fn validate_finite(value: f64, field: &'static str) -> Result<(), SpatialError> {
     if !value.is_finite() {
         return Err(SpatialError::NonFiniteValue { field });
     }
@@ -1844,10 +1848,7 @@ fn validate_finite(value: f64, field: &'static str) -> Result<(), SpatialError> 
     Ok(())
 }
 
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> Result<(), SpatialError> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> Result<(), SpatialError> {
     validate_finite(value, field)?;
 
     if value < 0.0 {
@@ -1857,10 +1858,7 @@ fn validate_non_negative_finite(
     Ok(())
 }
 
-fn validate_positive_finite(
-    value: f64,
-    field: &'static str,
-) -> Result<(), SpatialError> {
+fn validate_positive_finite(value: f64, field: &'static str) -> Result<(), SpatialError> {
     validate_finite(value, field)?;
 
     if value <= 0.0 {
@@ -1872,8 +1870,7 @@ fn validate_positive_finite(
 
 fn validate_kernel(kernel: SpatialKernel) -> Result<(), SpatialError> {
     match kernel {
-        SpatialKernel::Exponential { length_scale }
-        | SpatialKernel::Gaussian { length_scale } => {
+        SpatialKernel::Exponential { length_scale } | SpatialKernel::Gaussian { length_scale } => {
             validate_positive_finite(length_scale, "length_scale")
         }
 
@@ -1885,13 +1882,15 @@ fn validate_kernel(kernel: SpatialKernel) -> Result<(), SpatialError> {
             validate_positive_finite(power, "power")
         }
 
-        SpatialKernel::Constant { value } => {
-            validate_finite(value, "value")
-        }
+        SpatialKernel::Constant { value } => validate_finite(value, "value"),
     }
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1954,10 +1953,7 @@ mod tests {
 
         assert!(matches!(
             a.euclidean_distance(&b),
-            Err(SpatialError::DimensionMismatch {
-                left: 1,
-                right: 2
-            })
+            Err(SpatialError::DimensionMismatch { left: 1, right: 2 })
         ));
     }
 
@@ -1973,10 +1969,8 @@ mod tests {
         let a = logical(1);
         let b = logical(2);
 
-        let first =
-            SpatialEdge::undirected(a.clone(), b.clone()).expect("valid");
-        let second =
-            SpatialEdge::undirected(b, a).expect("valid");
+        let first = SpatialEdge::undirected(a.clone(), b.clone()).expect("valid");
+        let second = SpatialEdge::undirected(b, a).expect("valid");
 
         assert_eq!(first.source(), second.source());
         assert_eq!(first.target(), second.target());
@@ -1987,10 +1981,8 @@ mod tests {
         let a = logical(1);
         let b = logical(2);
 
-        let forward =
-            SpatialEdge::directed(a.clone(), b.clone()).expect("valid");
-        let reverse =
-            SpatialEdge::directed(b, a).expect("valid");
+        let forward = SpatialEdge::directed(a.clone(), b.clone()).expect("valid");
+        let reverse = SpatialEdge::directed(b, a).expect("valid");
 
         assert_ne!(forward.source(), reverse.source());
         assert_ne!(forward.target(), reverse.target());
@@ -2059,9 +2051,7 @@ mod tests {
             .add_directed_edge(a.clone(), b.clone())
             .expect("forward edge");
 
-        builder
-            .add_directed_edge(b, a)
-            .expect("reverse edge");
+        builder.add_directed_edge(b, a).expect("reverse edge");
     }
 
     #[test]
@@ -2129,16 +2119,11 @@ mod tests {
             .add_undirected_edge(a.clone(), b.clone())
             .expect("edge");
 
-        builder
-            .add_undirected_edge(b.clone(), c.clone())
-            .expect("edge");
+        builder.add_undirected_edge(b, c.clone()).expect("edge");
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.hop_distance(&a, &c).expect("distance"),
-            Some(2)
-        );
+        assert_eq!(model.hop_distance(&a, &c).expect("distance"), Some(2));
     }
 
     #[test]
@@ -2154,10 +2139,7 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.hop_distance(&a, &b).expect("distance"),
-            None
-        );
+        assert_eq!(model.hop_distance(&a, &b).expect("distance"), None);
     }
 
     #[test]
@@ -2182,15 +2164,11 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        let one_hop = model
-            .reachable_within_hops(&a, 1)
-            .expect("traversal");
+        let one_hop = model.reachable_within_hops(&a, 1).expect("traversal");
 
         assert_eq!(one_hop, vec![a.clone(), b.clone()]);
 
-        let two_hop = model
-            .reachable_within_hops(&a, 2)
-            .expect("traversal");
+        let two_hop = model.reachable_within_hops(&a, 2).expect("traversal");
 
         assert_eq!(two_hop, vec![a, b, c]);
     }
@@ -2220,10 +2198,7 @@ mod tests {
 
         let components = model.connected_components();
 
-        assert_eq!(
-            components,
-            vec![vec![a, b], vec![c, d]]
-        );
+        assert_eq!(components, vec![vec![a, b], vec![c, d]]);
     }
 
     #[test]
@@ -2264,10 +2239,7 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.distance(&a, &b).expect("distance"),
-            Some(10.0)
-        );
+        assert_eq!(model.distance(&a, &b).expect("distance"), Some(10.0));
     }
 
     #[test]
@@ -2301,16 +2273,12 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.distance(&a, &b).expect("distance"),
-            Some(5.0)
-        );
+        assert_eq!(model.distance(&a, &b).expect("distance"), Some(5.0));
     }
 
     #[test]
     fn exponential_kernel_is_valid() {
-        let kernel =
-            SpatialKernel::exponential(2.0).expect("valid kernel");
+        let kernel = SpatialKernel::exponential(2.0).expect("valid kernel");
 
         assert_eq!(kernel.evaluate(0.0).expect("value"), 1.0);
         assert!(kernel.evaluate(2.0).expect("value") < 1.0);
@@ -2319,8 +2287,7 @@ mod tests {
 
     #[test]
     fn gaussian_kernel_is_valid() {
-        let kernel =
-            SpatialKernel::gaussian(2.0).expect("valid kernel");
+        let kernel = SpatialKernel::gaussian(2.0).expect("valid kernel");
 
         assert_eq!(kernel.evaluate(0.0).expect("value"), 1.0);
         assert!(kernel.evaluate(2.0).expect("value") < 1.0);
@@ -2328,8 +2295,7 @@ mod tests {
 
     #[test]
     fn power_law_kernel_is_valid() {
-        let kernel =
-            SpatialKernel::power_law(2.0, 2.0).expect("valid kernel");
+        let kernel = SpatialKernel::power_law(2.0, 2.0).expect("valid kernel");
 
         assert_eq!(kernel.evaluate(0.0).expect("value"), 1.0);
         assert!(kernel.evaluate(2.0).expect("value") < 1.0);
@@ -2374,10 +2340,7 @@ mod tests {
             .expect("edge");
 
         builder
-            .set_kernel(
-                SpatialKernel::exponential(1.0)
-                    .expect("kernel"),
-            )
+            .set_kernel(SpatialKernel::exponential(1.0).expect("kernel"))
             .expect("kernel");
 
         let model = builder.build().expect("model");
@@ -2402,9 +2365,7 @@ mod tests {
             .add_resources([a.clone(), b.clone()])
             .expect("resources");
 
-        builder
-            .add_undirected_edge(a, b)
-            .expect("edge");
+        builder.add_undirected_edge(a, b).expect("edge");
 
         let model = builder.build().expect("model");
 
@@ -2438,12 +2399,9 @@ mod tests {
 
     #[test]
     fn model_supports_large_identifier_values_without_machine_limits() {
-        let logical_resource =
-            SpatialResource::LogicalQubit(QubitId::new(usize::MAX));
+        let logical_resource = SpatialResource::LogicalQubit(QubitId::new(usize::MAX));
 
-        let physical_resource = SpatialResource::PhysicalQubit(
-            PhysicalQubitId::new(usize::MAX),
-        );
+        let physical_resource = SpatialResource::PhysicalQubit(PhysicalQubitId::new(usize::MAX));
 
         assert!(logical_resource.is_logical_qubit());
         assert!(physical_resource.is_physical_qubit());
@@ -2455,10 +2413,7 @@ mod tests {
         let physical_resource = physical(7);
 
         assert_ne!(logical_resource, physical_resource);
-        assert_eq!(
-            logical_resource.logical_qubit(),
-            Some(QubitId::new(7))
-        );
+        assert_eq!(logical_resource.logical_qubit(), Some(QubitId::new(7)));
         assert_eq!(
             physical_resource.physical_qubit(),
             Some(PhysicalQubitId::new(7))
@@ -2467,10 +2422,8 @@ mod tests {
 
     #[test]
     fn external_resources_are_ordered_deterministically() {
-        let a =
-            SpatialResource::external("b").expect("resource");
-        let b =
-            SpatialResource::external("a").expect("resource");
+        let a = SpatialResource::external("b").expect("resource");
+        let b = SpatialResource::external("a").expect("resource");
 
         let mut resources = BTreeSet::new();
         resources.insert(a);
@@ -2478,21 +2431,14 @@ mod tests {
 
         let ordered: Vec<_> = resources.into_iter().collect();
 
-        assert_eq!(
-            ordered[0],
-            SpatialResource::External("a".to_owned())
-        );
-        assert_eq!(
-            ordered[1],
-            SpatialResource::External("b".to_owned())
-        );
+        assert_eq!(ordered[0], SpatialResource::External("a".to_owned()));
+        assert_eq!(ordered[1], SpatialResource::External("b".to_owned()));
     }
 
     #[test]
     fn external_and_canonical_domains_do_not_collide() {
         let logical_resource = logical(1);
-        let external_resource =
-            SpatialResource::external("logical:1").expect("resource");
+        let external_resource = SpatialResource::external("logical:1").expect("resource");
 
         assert_ne!(logical_resource, external_resource);
     }
@@ -2512,9 +2458,7 @@ mod tests {
             .add_directed_edge(a.clone(), b.clone())
             .expect("directed");
 
-        builder
-            .add_undirected_edge(a, b)
-            .expect("undirected");
+        builder.add_undirected_edge(a, b).expect("undirected");
 
         assert_eq!(builder.edge_count(), 2);
     }
@@ -2526,9 +2470,7 @@ mod tests {
 
         let mut builder = SpatialModelBuilder::new(SpatialModelId::new(1));
 
-        builder
-            .add_resource(known.clone())
-            .expect("resource");
+        builder.add_resource(known.clone()).expect("resource");
 
         let model = builder.build().expect("model");
 
@@ -2572,10 +2514,7 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.connected_components(),
-            vec![vec![a], vec![b]]
-        );
+        assert_eq!(model.connected_components(), vec![vec![a], vec![b]]);
     }
 
     #[test]
@@ -2589,9 +2528,7 @@ mod tests {
             .add_resources([a.clone(), b.clone()])
             .expect("resources");
 
-        builder
-            .add_undirected_edge(a, b)
-            .expect("edge");
+        builder.add_undirected_edge(a, b).expect("edge");
 
         let model = builder.build().expect("model");
 
@@ -2626,10 +2563,7 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.spatial_influence(&a, &b).expect("query"),
-            None
-        );
+        assert_eq!(model.spatial_influence(&a, &b).expect("query"), None);
     }
 
     #[test]
@@ -2642,10 +2576,7 @@ mod tests {
 
         let model = builder.build().expect("model");
 
-        assert_eq!(
-            model.distance(&a, &a).expect("distance"),
-            Some(0.0)
-        );
+        assert_eq!(model.distance(&a, &a).expect("distance"), Some(0.0));
     }
 
     #[test]
@@ -2653,14 +2584,7 @@ mod tests {
         let a = logical(0);
         let b = logical(1);
 
-        assert!(SpatialEdge::new(
-            a,
-            b,
-            SpatialDirection::Undirected,
-            Some(-1.0),
-            None,
-        )
-        .is_err());
+        assert!(SpatialEdge::new(a, b, SpatialDirection::Undirected, Some(-1.0), None,).is_err());
     }
 
     #[test]
@@ -2668,14 +2592,9 @@ mod tests {
         let a = logical(0);
         let b = logical(1);
 
-        assert!(SpatialEdge::new(
-            a,
-            b,
-            SpatialDirection::Undirected,
-            None,
-            Some(f64::NAN),
-        )
-        .is_err());
+        assert!(
+            SpatialEdge::new(a, b, SpatialDirection::Undirected, None, Some(f64::NAN),).is_err()
+        );
     }
 
     #[test]
@@ -2685,10 +2604,7 @@ mod tests {
         let resource = logical(123);
 
         assert_eq!(id.value(), 123);
-        assert_eq!(
-            resource.logical_qubit(),
-            Some(QubitId::new(123))
-        );
+        assert_eq!(resource.logical_qubit(), Some(QubitId::new(123)));
     }
 
     #[test]
@@ -2722,17 +2638,11 @@ mod tests {
             .add_resources([d.clone(), c.clone(), b.clone(), a.clone()])
             .expect("resources");
 
-        second
-            .add_undirected_edge(b.clone(), c.clone())
-            .expect("edge");
+        second.add_undirected_edge(b.clone(), c).expect("edge");
 
-        second
-            .add_undirected_edge(a.clone(), b.clone())
-            .expect("edge");
+        second.add_undirected_edge(a.clone(), b).expect("edge");
 
-        second
-            .add_undirected_edge(a.clone(), d.clone())
-            .expect("edge");
+        second.add_undirected_edge(a.clone(), d).expect("edge");
 
         let first_model = first.build().expect("model");
         let second_model = second.build().expect("model");
@@ -2742,10 +2652,7 @@ mod tests {
             second_model.connected_components()
         );
 
-        assert_eq!(
-            first_model.neighbors(&a),
-            second_model.neighbors(&a)
-        );
+        assert_eq!(first_model.neighbors(&a), second_model.neighbors(&a));
     }
 
     #[test]
@@ -2766,13 +2673,9 @@ mod tests {
 
     #[test]
     fn model_supports_external_future_resources() {
-        let mode_a =
-            SpatialResource::external("photonic.mode.0")
-                .expect("resource");
+        let mode_a = SpatialResource::external("photonic.mode.0").expect("resource");
 
-        let mode_b =
-            SpatialResource::external("photonic.mode.1")
-                .expect("resource");
+        let mode_b = SpatialResource::external("photonic.mode.1").expect("resource");
 
         let mut builder = SpatialModelBuilder::new(SpatialModelId::new(9));
 

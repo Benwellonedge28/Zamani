@@ -1,17 +1,17 @@
 //! Zamani Quantum Optimization — Randomized Search Pass
 //!
 //! This module provides a backend-independent stochastic optimization engine
-//! over the canonical `crate::quantum::ir::QuantumCircuit`. It deliberately
+//! over the canonical `GateCircuit`. It deliberately
 //! does not define another circuit representation, does not execute circuits,
 //! and does not communicate with hardware.
 //!
 //! # Architecture
 //!
 //! ```text
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //!          │
 //!          ▼
-//! randomized candidate generator ──► candidate QuantumCircuit
+//! randomized candidate generator ──► candidate GateCircuit
 //!          │                           │
 //!          │                           ▼
 //!          │                     structural validation
@@ -23,7 +23,7 @@
 //!                              stochastic acceptance
 //!                                      │
 //!                                      ▼
-//!                              best QuantumCircuit
+//!                              best GateCircuit
 //! ```
 //!
 //! The generator and evaluator are dependency-injected through stable traits
@@ -95,25 +95,14 @@
 use std::fmt;
 use std::sync::Arc;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::limits::OptimizationResource;
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassExecutionResult,
+    PassKind, PassMetadata, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -155,7 +144,7 @@ pub const PASS_NAME: &str = "Randomized Quantum Circuit Optimization";
 /// - perform backend I/O;
 /// - mutate the supplied circuit;
 /// - change the circuit's identity or namespace;
-/// - return an invalid `QuantumCircuit`.
+/// - return an invalid `GateCircuit`.
 ///
 /// The pass still validates every returned candidate defensively.
 pub trait RandomizedCandidateGenerator: Send + Sync {
@@ -163,13 +152,17 @@ pub trait RandomizedCandidateGenerator: Send + Sync {
     ///
     /// Returning `Ok(None)` means that this particular stochastic attempt has
     /// no candidate and is not an error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn generate(
         &self,
-        current: &QuantumCircuit,
+        current: &GateCircuit,
         seed: u64,
         iteration: u64,
         candidate: u64,
-    ) -> Result<Option<QuantumCircuit>, String>;
+    ) -> Result<Option<GateCircuit>, String>;
 }
 
 // =============================================================================
@@ -201,7 +194,11 @@ pub trait RandomizedCandidateEvaluator: Send + Sync {
     ///
     /// `NaN`, positive infinity, and negative infinity are rejected by the
     /// randomized pass.
-    fn evaluate(&self, circuit: &QuantumCircuit) -> Result<f64, String>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
+    fn evaluate(&self, circuit: &GateCircuit) -> Result<f64, String>;
 }
 
 // =============================================================================
@@ -221,6 +218,10 @@ pub trait RandomizedCandidateEvaluator: Send + Sync {
 /// It is never consulted in deterministic or seeded modes.
 pub trait RandomEntropySource: Send + Sync {
     /// Returns one 64-bit entropy value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`String`] when the input violates this function's preconditions.
     fn next_u64(&self) -> Result<u64, String>;
 }
 
@@ -229,11 +230,12 @@ pub trait RandomEntropySource: Send + Sync {
 // =============================================================================
 
 /// Strategy used by the randomized optimizer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SearchStrategy {
     /// Generate independent candidates from the current best circuit.
     ///
     /// Only strict objective improvements are accepted.
+    #[default]
     BestOfCandidates,
 
     /// Generate candidates from the current incumbent.
@@ -244,12 +246,6 @@ pub enum SearchStrategy {
     /// Generate candidates from the current incumbent and permit bounded
     /// uphill moves according to simulated-annealing acceptance probability.
     SimulatedAnnealing,
-}
-
-impl Default for SearchStrategy {
-    fn default() -> Self {
-        Self::BestOfCandidates
-    }
 }
 
 impl SearchStrategy {
@@ -265,10 +261,7 @@ impl SearchStrategy {
 }
 
 impl fmt::Display for SearchStrategy {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -306,6 +299,10 @@ pub struct RandomizedConfig {
 
 impl RandomizedConfig {
     /// Creates the production default configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when the arguments are invalid.
     pub fn new() -> Result<Self, RandomizedConfigError> {
         Self::default().validate()
     }
@@ -325,60 +322,42 @@ impl RandomizedConfig {
 
     /// Sets the maximum number of iterations.
     #[must_use]
-    pub const fn with_max_iterations(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_max_iterations(mut self, value: u64) -> Self {
         self.max_iterations = value;
         self
     }
 
     /// Sets the maximum number of candidate attempts per iteration.
     #[must_use]
-    pub const fn with_candidates_per_iteration(
-        mut self,
-        value: u64,
-    ) -> Self {
+    pub const fn with_candidates_per_iteration(mut self, value: u64) -> Self {
         self.candidates_per_iteration = value;
         self
     }
 
     /// Sets the search strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        value: SearchStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, value: SearchStrategy) -> Self {
         self.strategy = value;
         self
     }
 
     /// Sets the initial simulated-annealing temperature.
     #[must_use]
-    pub const fn with_initial_temperature(
-        mut self,
-        value: f64,
-    ) -> Self {
+    pub const fn with_initial_temperature(mut self, value: f64) -> Self {
         self.initial_temperature = value;
         self
     }
 
     /// Sets the cooling rate.
     #[must_use]
-    pub const fn with_cooling_rate(
-        mut self,
-        value: f64,
-    ) -> Self {
+    pub const fn with_cooling_rate(mut self, value: f64) -> Self {
         self.cooling_rate = value;
         self
     }
 
     /// Sets the minimum simulated-annealing temperature.
     #[must_use]
-    pub const fn with_minimum_temperature(
-        mut self,
-        value: f64,
-    ) -> Self {
+    pub const fn with_minimum_temperature(mut self, value: f64) -> Self {
         self.minimum_temperature = value;
         self
     }
@@ -420,9 +399,11 @@ impl RandomizedConfig {
     }
 
     /// Validates the configuration.
-    pub fn validate(
-        self,
-    ) -> Result<Self, RandomizedConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] in these cases: A required integer was zero; A floating-point value was non-finite or outside its valid range; two numeric fields had an invalid ordering.
+    pub fn validate(self) -> Result<Self, RandomizedConfigError> {
         if self.max_iterations == 0 {
             return Err(RandomizedConfigError::Zero {
                 field: "max_iterations",
@@ -435,26 +416,19 @@ impl RandomizedConfig {
             });
         }
 
-        if !self.initial_temperature.is_finite()
-            || self.initial_temperature <= 0.0
-        {
+        if !self.initial_temperature.is_finite() || self.initial_temperature <= 0.0 {
             return Err(RandomizedConfigError::InvalidFloat {
                 field: "initial_temperature",
             });
         }
 
-        if !self.cooling_rate.is_finite()
-            || self.cooling_rate <= 0.0
-            || self.cooling_rate >= 1.0
-        {
+        if !self.cooling_rate.is_finite() || self.cooling_rate <= 0.0 || self.cooling_rate >= 1.0 {
             return Err(RandomizedConfigError::InvalidFloat {
                 field: "cooling_rate",
             });
         }
 
-        if !self.minimum_temperature.is_finite()
-            || self.minimum_temperature <= 0.0
-        {
+        if !self.minimum_temperature.is_finite() || self.minimum_temperature <= 0.0 {
             return Err(RandomizedConfigError::InvalidFloat {
                 field: "minimum_temperature",
             });
@@ -503,16 +477,10 @@ pub enum RandomizedConfigError {
 }
 
 impl fmt::Display for RandomizedConfigError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Zero { field } => {
-                write!(
-                    formatter,
-                    "{field} must be greater than zero"
-                )
+                write!(formatter, "{field} must be greater than zero")
             }
 
             Self::InvalidFloat { field } => {
@@ -523,10 +491,7 @@ impl fmt::Display for RandomizedConfigError {
             }
 
             Self::InvalidRange { field } => {
-                write!(
-                    formatter,
-                    "{field} must not exceed initial_temperature"
-                )
+                write!(formatter, "{field} must not exceed initial_temperature")
             }
         }
     }
@@ -588,10 +553,7 @@ pub struct RandomizedPass {
 }
 
 impl fmt::Debug for RandomizedPass {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RandomizedPass")
             .field("metadata", &self.metadata)
@@ -599,24 +561,32 @@ impl fmt::Debug for RandomizedPass {
             .field("has_generator", &true)
             .field("has_evaluator", &true)
             .field("has_entropy_source", &self.entropy.is_some())
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
 impl RandomizedPass {
     /// Creates a randomized pass with production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when the arguments are invalid.
     pub fn new(
         generator: Arc<dyn RandomizedCandidateGenerator>,
         evaluator: Arc<dyn RandomizedCandidateEvaluator>,
     ) -> Result<Self, RandomizedConfigError> {
-        Self::with_config(
-            RandomizedConfig::default(),
-            generator,
-            evaluator,
-        )
+        Self::with_config(RandomizedConfig::default(), generator, evaluator)
     }
 
     /// Creates a randomized pass with explicit local configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedConfigError`] when `validate` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn with_config(
         config: RandomizedConfig,
         generator: Arc<dyn RandomizedCandidateGenerator>,
@@ -625,27 +595,19 @@ impl RandomizedPass {
         let config = config.validate()?;
 
         let identifier = PassIdentifier::new(PASS_ID)
-            .expect(
-                "stochastic.randomized has a valid static identifier",
-            );
+            .expect("stochastic.randomized has a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Stochastic,
-        )
-        .expect(
-            "randomized optimizer metadata must be valid",
-        )
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::Search)
-        .with_determinism(PassDeterminism::Seeded)
-        .with_capability(PassCapability::UsesRandomness)
-        .with_capability(PassCapability::ReplacesOperations)
-        .with_capability(PassCapability::ChangesGateCount)
-        .with_capability(PassCapability::ChangesDepth)
-        .with_semantic_preservation(true)
-        .fixed_point_safe(false);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Stochastic)
+            .expect("randomized optimizer metadata must be valid")
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::Search)
+            .with_determinism(PassDeterminism::Seeded)
+            .with_capability(PassCapability::UsesRandomness)
+            .with_capability(PassCapability::ReplacesOperations)
+            .with_capability(PassCapability::ChangesGateCount)
+            .with_capability(PassCapability::ChangesDepth)
+            .with_semantic_preservation(true)
+            .with_fixed_point_safe(false);
 
         Ok(Self {
             metadata,
@@ -660,10 +622,7 @@ impl RandomizedPass {
     ///
     /// Deterministic and seeded modes never invoke this source.
     #[must_use]
-    pub fn with_entropy_source(
-        mut self,
-        entropy: Arc<dyn RandomEntropySource>,
-    ) -> Self {
+    pub fn with_entropy_source(mut self, entropy: Arc<dyn RandomEntropySource>) -> Self {
         self.entropy = Some(entropy);
         self
     }
@@ -681,10 +640,11 @@ impl RandomizedPass {
     }
 
     /// Derives the root seed for one pass invocation.
-    fn root_seed(
-        &self,
-        context: &mut OptimizationContext,
-    ) -> Result<u64, OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn root_seed(&self, context: &mut OptimizationContext) -> Result<u64, OptimizationError> {
         if context.is_deterministic() {
             context
                 .next_seed()
@@ -692,11 +652,7 @@ impl RandomizedPass {
         } else if let Some(source) = &self.entropy {
             source
                 .next_u64()
-                .map_err(|error| {
-                    internal(format!(
-                        "random entropy source failed: {error}"
-                    ))
-                })
+                .map_err(|error| internal(format!("random entropy source failed: {error}")))
         } else {
             Err(OptimizationError::invalid_configuration(
                 "optimization.determinism",
@@ -707,44 +663,30 @@ impl RandomizedPass {
 
     /// Derives a stable candidate seed from the invocation root.
     #[must_use]
-    fn derive_seed(
-        root: u64,
-        iteration: u64,
-        candidate: u64,
-    ) -> u64 {
-        splitmix64(
-            root
-                ^ splitmix64(iteration)
-                ^ splitmix64(
-                    candidate.wrapping_add(1),
-                ),
-        )
+    const fn derive_seed(root: u64, iteration: u64, candidate: u64) -> u64 {
+        splitmix64(root ^ splitmix64(iteration) ^ splitmix64(candidate.wrapping_add(1)))
     }
 
     /// Returns whether another candidate can be charged.
     #[must_use]
-    fn candidate_budget_available(
-        &self,
-        context: &OptimizationContext,
-    ) -> bool {
-        let used = context.count(
-            OptimizationResource::RewriteCandidates,
-        );
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn candidate_budget_available(&self, context: &OptimizationContext) -> bool {
+        let used = context.count(OptimizationResource::RewriteCandidates);
 
-        used < context
-            .limits()
-            .max_rewrite_candidates()
+        used < context.limits().max_rewrite_candidates()
     }
 
     /// Returns whether another stochastic iteration can be charged.
     #[must_use]
-    fn iteration_budget_available(
-        &self,
-        context: &OptimizationContext,
-    ) -> bool {
-        let used = context.count(
-            OptimizationResource::Iterations,
-        );
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn iteration_budget_available(&self, context: &OptimizationContext) -> bool {
+        let used = context.count(OptimizationResource::Iterations);
 
         used < context.limits().max_iterations()
     }
@@ -752,22 +694,25 @@ impl RandomizedPass {
     /// Returns whether another accepted stochastic transformation can be
     /// charged as a rewrite.
     #[must_use]
-    fn rewrite_budget_available(
-        &self,
-        context: &OptimizationContext,
-    ) -> bool {
-        let used = context.count(
-            OptimizationResource::Rewrites,
-        );
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn rewrite_budget_available(&self, context: &OptimizationContext) -> bool {
+        let used = context.count(OptimizationResource::Rewrites);
 
         used < context.limits().max_rewrites()
     }
 
     /// Validates the immutable circuit envelope a candidate is required to
     /// preserve.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn validate_candidate_envelope(
-        original: &QuantumCircuit,
-        candidate: &QuantumCircuit,
+        original: &GateCircuit,
+        candidate: &GateCircuit,
     ) -> Result<(), OptimizationError> {
         if candidate.id() != original.id() {
             return Err(OptimizationError::invalid_input(
@@ -783,18 +728,14 @@ impl RandomizedPass {
             ));
         }
 
-        if candidate.num_qubits()
-            != original.num_qubits()
-        {
+        if candidate.num_qubits() != original.num_qubits() {
             return Err(OptimizationError::invalid_input(
                 OptimizationStage::Rewrite,
                 "randomized candidate changed logical qubit namespace",
             ));
         }
 
-        if candidate.num_classical_bits()
-            != original.num_classical_bits()
-        {
+        if candidate.num_classical_bits() != original.num_classical_bits() {
             return Err(OptimizationError::invalid_input(
                 OptimizationStage::Rewrite,
                 "randomized candidate changed classical-bit namespace",
@@ -808,9 +749,7 @@ impl RandomizedPass {
             ));
         }
 
-        if candidate.metadata()
-            != original.metadata()
-        {
+        if candidate.metadata() != original.metadata() {
             return Err(OptimizationError::invalid_input(
                 OptimizationStage::Rewrite,
                 "randomized candidate changed canonical circuit metadata",
@@ -826,9 +765,13 @@ impl OptimizationPass for RandomizedPass {
         &self.metadata
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
         // ---------------------------------------------------------------------
@@ -837,16 +780,12 @@ impl OptimizationPass for RandomizedPass {
 
         context
             .check_cancelled()
-            .map_err(|error| {
-                internal(error.to_string())
-            })?;
+            .map_err(|error| internal(error.to_string()))?;
 
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "randomized optimization received invalid Quantum IR: {error}"
-                ),
+                format!("randomized optimization received invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -854,9 +793,7 @@ impl OptimizationPass for RandomizedPass {
         // Determinism policy
         // ---------------------------------------------------------------------
 
-        if !context.is_deterministic()
-            && self.entropy.is_none()
-        {
+        if !context.is_deterministic() && self.entropy.is_none() {
             return Err(
                 OptimizationError::invalid_configuration(
                     "optimization.determinism",
@@ -879,273 +816,165 @@ impl OptimizationPass for RandomizedPass {
         let mut incumbent = original.clone();
         let mut best = original.clone();
 
-        let mut best_score = self
-            .evaluator
-            .evaluate(&best)
-            .map_err(|error| {
-                OptimizationError::analysis_failed(
-                    None,
-                    format!(
-                        "randomized objective evaluation failed: {error}"
-                    ),
-                )
-            })?;
+        let mut best_score = self.evaluator.evaluate(&best).map_err(|error| {
+            OptimizationError::analysis_failed(
+                None,
+                format!("randomized objective evaluation failed: {error}"),
+            )
+        })?;
 
-        ensure_finite(
-            best_score,
-            "initial objective score",
-        )?;
+        ensure_finite(best_score, "initial objective score")?;
 
         let mut incumbent_score = best_score;
 
         let root_seed = self.root_seed(context)?;
 
-        let mut statistics =
-            RandomizedStatistics::default();
+        let mut statistics = RandomizedStatistics::default();
 
-        let mut temperature =
-            self.config.initial_temperature;
+        let mut temperature = self.config.initial_temperature;
 
         // ---------------------------------------------------------------------
         // Stochastic search
         // ---------------------------------------------------------------------
 
-        'iterations: for iteration
-            in 0..self.config.max_iterations
-        {
+        'iterations: for iteration in 0..self.config.max_iterations {
             context
                 .check_cancelled()
-                .map_err(|error| {
-                    internal(error.to_string())
-                })?;
+                .map_err(|error| internal(error.to_string()))?;
 
-            if !self
-                .iteration_budget_available(context)
-            {
+            if !self.iteration_budget_available(context) {
                 break 'iterations;
             }
 
             context
                 .record_iteration()
-                .map_err(|error| {
-                    internal(error.to_string())
-                })?;
+                .map_err(|error| internal(error.to_string()))?;
 
-            statistics.iterations =
-                statistics
-                    .iterations
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        internal(
-                            "randomized iteration counter overflow",
-                        )
-                    })?;
+            statistics.iterations = statistics
+                .iterations
+                .checked_add(1)
+                .ok_or_else(|| internal("randomized iteration counter overflow"))?;
 
-            for candidate_index in
-                0..self.config.candidates_per_iteration
-            {
+            for candidate_index in 0..self.config.candidates_per_iteration {
                 context
                     .check_cancelled()
-                    .map_err(|error| {
-                        internal(error.to_string())
-                    })?;
+                    .map_err(|error| internal(error.to_string()))?;
 
-                if !self
-                    .candidate_budget_available(context)
-                {
+                if !self.candidate_budget_available(context) {
                     break 'iterations;
                 }
 
                 context
                     .record_rewrite_candidate()
-                    .map_err(|error| {
-                        internal(error.to_string())
-                    })?;
+                    .map_err(|error| internal(error.to_string()))?;
 
-                statistics.candidates_generated =
-                    statistics
-                        .candidates_generated
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            internal(
-                                "candidate counter overflow",
-                            )
-                        })?;
+                statistics.candidates_generated = statistics
+                    .candidates_generated
+                    .checked_add(1)
+                    .ok_or_else(|| internal("candidate counter overflow"))?;
 
-                let seed = Self::derive_seed(
-                    root_seed,
-                    iteration,
-                    candidate_index,
-                );
+                let seed = Self::derive_seed(root_seed, iteration, candidate_index);
 
-                let base = match self.config.strategy
-                {
-                    SearchStrategy::BestOfCandidates => {
-                        &best
-                    }
+                let base = match self.config.strategy {
+                    SearchStrategy::BestOfCandidates => &best,
 
-                    SearchStrategy::RandomWalk
-                    | SearchStrategy::SimulatedAnnealing => {
-                        &incumbent
-                    }
+                    SearchStrategy::RandomWalk | SearchStrategy::SimulatedAnnealing => &incumbent,
                 };
 
-                let candidate =
-                    match self.generator.generate(
-                        base,
-                        seed,
-                        iteration,
-                        candidate_index,
-                    ) {
-                        Ok(Some(value)) => value,
+                let candidate = match self.generator.generate(
+                    base,
+                    seed,
+                    iteration,
+                    candidate_index,
+                ) {
+                    Ok(Some(value)) => value,
 
-                        Ok(None) => {
-                            statistics
-                                .candidates_rejected =
-                                statistics
-                                    .candidates_rejected
-                                    .checked_add(1)
-                                    .ok_or_else(|| {
-                                        internal(
-                                            "candidate rejection counter overflow",
-                                        )
-                                    })?;
+                    Ok(None) => {
+                        statistics.candidates_rejected = statistics
+                            .candidates_rejected
+                            .checked_add(1)
+                            .ok_or_else(|| internal("candidate rejection counter overflow"))?;
 
-                            continue;
-                        }
+                        continue;
+                    }
 
-                        Err(error) => {
-                            return Err(internal(
+                    Err(error) => {
+                        return Err(internal(
                                 format!(
                                     "randomized candidate generation failed at iteration {iteration}, candidate {candidate_index}: {error}"
                                 ),
                             ));
-                        }
-                    };
+                    }
+                };
 
                 // -------------------------------------------------------------
                 // Candidate validation
                 // -------------------------------------------------------------
 
                 if candidate.validate().is_err() {
-                    statistics.invalid_candidates =
-                        statistics
-                            .invalid_candidates
-                            .checked_add(1)
-                            .ok_or_else(|| {
-                                internal(
-                                    "invalid-candidate counter overflow",
-                                )
-                            })?;
+                    statistics.invalid_candidates = statistics
+                        .invalid_candidates
+                        .checked_add(1)
+                        .ok_or_else(|| internal("invalid-candidate counter overflow"))?;
 
                     continue;
                 }
 
-                Self::validate_candidate_envelope(
-                    &original,
-                    &candidate,
-                )?;
+                Self::validate_candidate_envelope(&original, &candidate)?;
 
-                statistics.candidates_valid =
-                    statistics
-                        .candidates_valid
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            internal(
-                                "valid-candidate counter overflow",
-                            )
-                        })?;
+                statistics.candidates_valid = statistics
+                    .candidates_valid
+                    .checked_add(1)
+                    .ok_or_else(|| internal("valid-candidate counter overflow"))?;
 
                 // -------------------------------------------------------------
                 // Candidate objective evaluation
                 // -------------------------------------------------------------
 
-                let score =
-                    match self.evaluator.evaluate(
-                        &candidate,
-                    ) {
-                        Ok(value) => value,
+                let Ok(score) = self.evaluator.evaluate(&candidate) else {
+                    statistics.evaluation_failures = statistics
+                        .evaluation_failures
+                        .checked_add(1)
+                        .ok_or_else(|| internal("evaluation-failure counter overflow"))?;
 
-                        Err(_) => {
-                            statistics.evaluation_failures =
-                                statistics
-                                    .evaluation_failures
-                                    .checked_add(1)
-                                    .ok_or_else(
-                                        || {
-                                            internal(
-                                                "evaluation-failure counter overflow",
-                                            )
-                                        },
-                                    )?;
+                    continue;
+                };
 
-                            continue;
-                        }
-                    };
-
-                ensure_finite(
-                    score,
-                    "candidate objective score",
-                )?;
+                ensure_finite(score, "candidate objective score")?;
 
                 // -------------------------------------------------------------
                 // Acceptance policy
                 // -------------------------------------------------------------
 
-                let accepted =
-                    match self.config.strategy
-                    {
-                        SearchStrategy::BestOfCandidates => {
-                            score < best_score
+                let accepted = match self.config.strategy {
+                    SearchStrategy::BestOfCandidates => score < best_score,
+
+                    SearchStrategy::RandomWalk => score < incumbent_score,
+
+                    SearchStrategy::SimulatedAnnealing => {
+                        if score < incumbent_score {
+                            true
+                        } else {
+                            let delta = score - incumbent_score;
+
+                            let effective_temperature =
+                                temperature.max(self.config.minimum_temperature);
+
+                            let probability = (-delta / effective_temperature).exp();
+
+                            let random =
+                                unit_interval(Self::derive_seed(seed, iteration, candidate_index));
+
+                            random < probability
                         }
-
-                        SearchStrategy::RandomWalk => {
-                            score < incumbent_score
-                        }
-
-                        SearchStrategy::SimulatedAnnealing => {
-                            if score < incumbent_score {
-                                true
-                            } else {
-                                let delta =
-                                    score - incumbent_score;
-
-                                let effective_temperature =
-                                    temperature.max(
-                                        self.config
-                                            .minimum_temperature,
-                                    );
-
-                                let probability =
-                                    (-delta
-                                        / effective_temperature)
-                                        .exp();
-
-                                let random =
-                                    unit_interval(
-                                        Self::derive_seed(
-                                            seed,
-                                            iteration,
-                                            candidate_index,
-                                        ),
-                                    );
-
-                                random < probability
-                            }
-                        }
-                    };
+                    }
+                };
 
                 if !accepted {
-                    statistics
-                        .candidates_rejected =
-                        statistics
-                            .candidates_rejected
-                            .checked_add(1)
-                            .ok_or_else(|| {
-                                internal(
-                                    "candidate rejection counter overflow",
-                                )
-                            })?;
+                    statistics.candidates_rejected = statistics
+                        .candidates_rejected
+                        .checked_add(1)
+                        .ok_or_else(|| internal("candidate rejection counter overflow"))?;
 
                     continue;
                 }
@@ -1154,27 +983,18 @@ impl OptimizationPass for RandomizedPass {
                 // Accepted transformation budget
                 // -------------------------------------------------------------
 
-                if !self
-                    .rewrite_budget_available(context)
-                {
+                if !self.rewrite_budget_available(context) {
                     break 'iterations;
                 }
 
                 context
                     .record_rewrite()
-                    .map_err(|error| {
-                        internal(error.to_string())
-                    })?;
+                    .map_err(|error| internal(error.to_string()))?;
 
-                statistics.candidates_accepted =
-                    statistics
-                        .candidates_accepted
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            internal(
-                                "candidate acceptance counter overflow",
-                            )
-                        })?;
+                statistics.candidates_accepted = statistics
+                    .candidates_accepted
+                    .checked_add(1)
+                    .ok_or_else(|| internal("candidate acceptance counter overflow"))?;
 
                 incumbent = candidate.clone();
                 incumbent_score = score;
@@ -1183,15 +1003,10 @@ impl OptimizationPass for RandomizedPass {
                     best = candidate;
                     best_score = score;
 
-                    statistics.best_score_updates =
-                        statistics
-                            .best_score_updates
-                            .checked_add(1)
-                            .ok_or_else(|| {
-                                internal(
-                                    "best-score update counter overflow",
-                                )
-                            })?;
+                    statistics.best_score_updates = statistics
+                        .best_score_updates
+                        .checked_add(1)
+                        .ok_or_else(|| internal("best-score update counter overflow"))?;
                 }
             }
 
@@ -1199,24 +1014,14 @@ impl OptimizationPass for RandomizedPass {
             // Temperature schedule
             // -------------------------------------------------------------
 
-            if matches!(
-                self.config.strategy,
-                SearchStrategy::SimulatedAnnealing
-            ) {
-                temperature = (
-                    temperature
-                        * self.config.cooling_rate
-                )
-                .max(
-                    self.config.minimum_temperature,
-                );
+            if matches!(self.config.strategy, SearchStrategy::SimulatedAnnealing) {
+                temperature =
+                    (temperature * self.config.cooling_rate).max(self.config.minimum_temperature);
             }
 
             // Keep the annealing incumbent aligned with the global best when
             // the global best becomes strictly better.
-            if statistics.best_score_updates > 0
-                && best_score < incumbent_score
-            {
+            if statistics.best_score_updates > 0 && best_score < incumbent_score {
                 incumbent = best.clone();
                 incumbent_score = best_score;
             }
@@ -1226,35 +1031,21 @@ impl OptimizationPass for RandomizedPass {
         // Final improvement check
         // ---------------------------------------------------------------------
 
-        let original_score =
-            self.evaluator.evaluate(circuit)
-                .map_err(|error| {
-                    OptimizationError::analysis_failed(
-                        None,
-                        format!(
-                            "final objective evaluation failed: {error}"
-                        ),
-                    )
-                })?;
+        let original_score = self.evaluator.evaluate(circuit).map_err(|error| {
+            OptimizationError::analysis_failed(
+                None,
+                format!("final objective evaluation failed: {error}"),
+            )
+        })?;
 
-        ensure_finite(
-            original_score,
-            "final original objective score",
-        )?;
+        ensure_finite(original_score, "final original objective score")?;
 
         if best_score >= original_score {
             return Ok(
-                PassOutcome::no_improvement(
-                    operations_before,
-                    operations_before,
-                )
-                .with_iterations(
-                    statistics.iterations,
-                )
-                .with_rewrites(
-                    statistics.candidates_accepted,
-                )
-                .with_message(format!(
+                PassOutcome::no_improvement(operations_before, operations_before)
+                    .with_iterations(statistics.iterations)
+                    .with_rewrites(statistics.candidates_accepted)
+                    .with_message(format!(
                     "randomized search generated {} valid candidates without an improving result",
                     statistics.candidates_valid
                 )),
@@ -1267,18 +1058,14 @@ impl OptimizationPass for RandomizedPass {
 
         context
             .check_cancelled()
-            .map_err(|error| {
-                internal(error.to_string())
-            })?;
+            .map_err(|error| internal(error.to_string()))?;
 
         *circuit = best;
 
         circuit.validate().map_err(|error| {
             OptimizationError::internal(
                 OptimizationStage::OutputValidation,
-                format!(
-                    "randomized optimization produced invalid Quantum IR: {error}"
-                ),
+                format!("randomized optimization produced invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -1287,36 +1074,19 @@ impl OptimizationPass for RandomizedPass {
             "operation count after randomized optimization",
         )?;
 
-        let operations_removed =
-            operations_before
-                .saturating_sub(operations_after);
+        let operations_removed = operations_before.saturating_sub(operations_after);
 
-        let operations_added =
-            operations_after
-                .saturating_sub(operations_before);
+        let operations_added = operations_after.saturating_sub(operations_before);
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
-            .with_operations_removed(
-                operations_removed,
-            )
-            .with_operations_added(
-                operations_added,
-            )
-            .with_rewrites(
-                statistics.candidates_accepted,
-            )
-            .with_iterations(
-                statistics.iterations,
-            )
+        Ok(PassOutcome::modified(operations_before, operations_after)
+            .with_operations_removed(operations_removed)
+            .with_operations_added(operations_added)
+            .with_rewrites(statistics.candidates_accepted)
+            .with_iterations(statistics.iterations)
             .with_message(format!(
                 "randomized search accepted {} candidates and improved the objective",
                 statistics.candidates_accepted
-            )),
-        )
+            )))
     }
 }
 
@@ -1334,67 +1104,48 @@ impl Default for RandomizedPass {
 // =============================================================================
 
 /// Converts context/internal failures into the canonical optimizer error.
-fn internal(
-    message: impl Into<String>,
-) -> OptimizationError {
-    OptimizationError::internal(
-        OptimizationStage::Rewrite,
-        message.into(),
-    )
+fn internal(message: impl Into<String>) -> OptimizationError {
+    OptimizationError::internal(OptimizationStage::Rewrite, message.into())
 }
 
 /// Requires a finite objective value.
-fn ensure_finite(
-    value: f64,
-    name: &'static str,
-) -> Result<(), OptimizationError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn ensure_finite(value: f64, name: &'static str) -> Result<(), OptimizationError> {
     if value.is_finite() {
         Ok(())
     } else {
-        Err(
-            OptimizationError::invalid_configuration(
-                name,
-                "objective scores must be finite",
-            ),
-        )
+        Err(OptimizationError::invalid_configuration(
+            name,
+            "objective scores must be finite",
+        ))
     }
 }
 
 /// Converts a platform `usize` count to the optimizer's stable `u64`
 /// accounting representation.
-fn usize_to_u64(
-    value: usize,
-    name: &'static str,
-) -> Result<u64, OptimizationError> {
-    u64::try_from(value).map_err(|_| {
-        internal(format!(
-            "{name} does not fit into u64"
-        ))
-    })
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn usize_to_u64(value: usize, name: &'static str) -> Result<u64, OptimizationError> {
+    u64::try_from(value).map_err(|_| internal(format!("{name} does not fit into u64")))
 }
 
-/// Stable SplitMix64 mixer.
+/// Stable `SplitMix64` mixer.
 ///
 /// This is deterministic search randomness only. It is not a cryptographic
 /// random-number generator.
-fn splitmix64(
-    mut value: u64,
-) -> u64 {
-    value = value.wrapping_add(
-        0x9E37_79B9_7F4A_7C15,
-    );
+const fn splitmix64(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut z = value;
 
-    z = (z ^ (z >> 30))
-        .wrapping_mul(
-            0xBF58_476D_1CE4_E5B9,
-        );
+    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    z = (z ^ (z >> 27))
-        .wrapping_mul(
-            0x94D0_49BB_1331_11EB,
-        );
+    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     z ^ (z >> 31)
 }
@@ -1403,11 +1154,12 @@ fn splitmix64(
 ///
 /// The conversion is intentionally simple and deterministic. The result is
 /// suitable for acceptance probabilities, not cryptographic use.
-fn unit_interval(
-    value: u64,
-) -> f64 {
-    const SCALE: f64 =
-        1.0 / 18_446_744_073_709_551_616.0;
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn unit_interval(value: u64) -> f64 {
+    const SCALE: f64 = 1.0 / 18_446_744_073_709_551_616.0;
 
     let sample = (value as f64) * SCALE;
 
@@ -1435,76 +1187,45 @@ mod tests {
 
         assert!(config.validate().is_ok());
         assert_eq!(config.max_iterations(), 1);
-        assert_eq!(
-            config.candidates_per_iteration(),
-            8
-        );
-        assert_eq!(
-            config.strategy(),
-            SearchStrategy::BestOfCandidates
-        );
+        assert_eq!(config.candidates_per_iteration(), 8);
+        assert_eq!(config.strategy(), SearchStrategy::BestOfCandidates);
     }
 
     #[test]
     fn invalid_configuration_is_rejected() {
-        assert!(
-            RandomizedConfig::default()
-                .with_max_iterations(0)
-                .validate()
-                .is_err()
-        );
+        assert!(RandomizedConfig::default()
+            .with_max_iterations(0)
+            .validate()
+            .is_err());
 
-        assert!(
-            RandomizedConfig::default()
-                .with_candidates_per_iteration(0)
-                .validate()
-                .is_err()
-        );
+        assert!(RandomizedConfig::default()
+            .with_candidates_per_iteration(0)
+            .validate()
+            .is_err());
 
-        assert!(
-            RandomizedConfig::default()
-                .with_cooling_rate(1.0)
-                .validate()
-                .is_err()
-        );
+        assert!(RandomizedConfig::default()
+            .with_cooling_rate(1.0)
+            .validate()
+            .is_err());
 
-        assert!(
-            RandomizedConfig::default()
-                .with_initial_temperature(f64::NAN)
-                .validate()
-                .is_err()
-        );
+        assert!(RandomizedConfig::default()
+            .with_initial_temperature(f64::NAN)
+            .validate()
+            .is_err());
 
-        assert!(
-            RandomizedConfig::default()
-                .with_minimum_temperature(2.0)
-                .validate()
-                .is_err()
-        );
+        assert!(RandomizedConfig::default()
+            .with_minimum_temperature(2.0)
+            .validate()
+            .is_err());
     }
 
     #[test]
     fn seed_derivation_is_stable() {
-        let first =
-            RandomizedPass::derive_seed(
-                7,
-                11,
-                13,
-            );
+        let first = RandomizedPass::derive_seed(7, 11, 13);
 
-        let second =
-            RandomizedPass::derive_seed(
-                7,
-                11,
-                13,
-            );
+        let second = RandomizedPass::derive_seed(7, 11, 13);
 
-        let different =
-            RandomizedPass::derive_seed(
-                7,
-                11,
-                14,
-            );
+        let different = RandomizedPass::derive_seed(7, 11, 14);
 
         assert_eq!(first, second);
         assert_ne!(first, different);
@@ -1512,12 +1233,7 @@ mod tests {
 
     #[test]
     fn unit_interval_is_bounded() {
-        let values = [
-            0_u64,
-            1_u64,
-            u64::MAX / 2,
-            u64::MAX,
-        ];
+        let values = [0_u64, 1_u64, u64::MAX / 2, u64::MAX];
 
         for value in values {
             let sample = unit_interval(value);
@@ -1534,10 +1250,7 @@ mod tests {
             "best_of_candidates"
         );
 
-        assert_eq!(
-            SearchStrategy::RandomWalk.as_str(),
-            "random_walk"
-        );
+        assert_eq!(SearchStrategy::RandomWalk.as_str(), "random_walk");
 
         assert_eq!(
             SearchStrategy::SimulatedAnnealing.as_str(),

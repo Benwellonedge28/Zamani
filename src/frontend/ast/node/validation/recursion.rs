@@ -102,14 +102,16 @@
 //! A deeply nested AST is not necessarily cyclic.
 //!
 //! ```text
-//! A → B → C → D → E → ...\n//! ```
+//! A → B → C → D → E → ...
+//! ```
 //!
 //! is finite even when it is extremely deep.
 //!
 //! A cycle is different:
 //!
 //! ```text
-//! A → B → C → A\n//! ```
+//! A → B → C → A
+//! ```
 //!
 //! A cycle is structurally invalid for the native source AST because it does
 //! not represent a finite source tree.
@@ -207,7 +209,8 @@
 //! Therefore:
 //!
 //! ```text
-//! AST depth ≠ Rust call-stack depth\n//! ```
+//! AST depth ≠ Rust call-stack depth
+//! ```
 //!
 //! This distinction is essential for very deeply nested source programs.
 //!
@@ -338,12 +341,7 @@ use core::convert::Infallible;
 
 use super::super::node_id::NodeId;
 use super::super::traversal::walk::{
-    walk_with_config,
-    AstWalkProvider,
-    WalkConfig,
-    WalkError,
-    WalkResult,
-    WalkStatistics,
+    walk_with_config, AstWalkProvider, WalkConfig, WalkError, WalkStatistics,
 };
 use super::super::visitors::visitor::NoopVisitor;
 
@@ -516,11 +514,7 @@ impl<PE: core::fmt::Display> core::fmt::Display for RecursionValidationError<PE>
     }
 }
 
-impl<PE> std::error::Error for RecursionValidationError<PE>
-where
-    PE: std::error::Error + 'static,
-{
-}
+impl<PE> std::error::Error for RecursionValidationError<PE> where PE: std::error::Error + 'static {}
 
 // ============================================================================
 // Classification helpers
@@ -540,54 +534,39 @@ impl<PE> RecursionValidationError<PE> {
     /// Returns `true` when validation failed because a structural cycle was
     /// detected.
     #[must_use]
-    pub fn is_cycle(&self) -> bool {
-        matches!(
-            self,
-            Self::Walk(WalkError::CycleDetected { .. })
-        )
+    pub const fn is_cycle(&self) -> bool {
+        matches!(self, Self::Walk(WalkError::CycleDetected { .. }))
     }
 
     /// Returns `true` when validation failed because a completed node was
     /// revisited while tree semantics were required.
     #[must_use]
-    pub fn is_revisit(&self) -> bool {
-        matches!(
-            self,
-            Self::Walk(WalkError::RevisitedNode { .. })
-        )
+    pub const fn is_revisit(&self) -> bool {
+        matches!(self, Self::Walk(WalkError::RevisitedNode { .. }))
     }
 
     /// Returns `true` when the configured operational depth budget was
     /// exceeded.
     #[must_use]
-    pub fn is_depth_limit_exceeded(&self) -> bool {
-        matches!(
-            self,
-            Self::Walk(WalkError::DepthLimitExceeded { .. })
-        )
+    pub const fn is_depth_limit_exceeded(&self) -> bool {
+        matches!(self, Self::Walk(WalkError::DepthLimitExceeded { .. }))
     }
 
     /// Returns `true` when the configured node budget was exceeded.
     #[must_use]
-    pub fn is_node_limit_exceeded(&self) -> bool {
-        matches!(
-            self,
-            Self::Walk(WalkError::NodeLimitExceeded { .. })
-        )
+    pub const fn is_node_limit_exceeded(&self) -> bool {
+        matches!(self, Self::Walk(WalkError::NodeLimitExceeded { .. }))
     }
 
     /// Returns `true` when the configured edge budget was exceeded.
     #[must_use]
-    pub fn is_edge_limit_exceeded(&self) -> bool {
-        matches!(
-            self,
-            Self::Walk(WalkError::EdgeLimitExceeded { .. })
-        )
+    pub const fn is_edge_limit_exceeded(&self) -> bool {
+        matches!(self, Self::Walk(WalkError::EdgeLimitExceeded { .. }))
     }
 
     /// Returns `true` when validation was cancelled.
     #[must_use]
-    pub fn is_cancelled(&self) -> bool {
+    pub const fn is_cancelled(&self) -> bool {
         matches!(self, Self::Walk(WalkError::Cancelled))
     }
 }
@@ -616,6 +595,10 @@ impl<PE> RecursionValidationError<PE> {
 /// inspected edges, subject to the storage/provider implementation.
 ///
 /// No recursive Rust call stack is used by the walker.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] when a structural invariant does not hold.
 pub fn validate<P>(
     provider: &P,
     root: NodeId,
@@ -633,6 +616,10 @@ where
 ///
 /// The provider remains responsible for canonical node storage and child
 /// relationships.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] in these cases: the requested root does not exist; the canonical walker reported a structural failure.
 pub fn validate_with_policy<P>(
     provider: &P,
     root: NodeId,
@@ -643,19 +630,12 @@ where
 {
     let mut visitor = NoopVisitor;
 
-    let statistics = walk_with_config(
-        provider,
-        root,
-        &mut visitor,
-        policy.to_walk_config(),
-    )
-    .map_err(|error| match error {
-        WalkError::MissingNode { id } => {
-            RecursionValidationError::MissingRoot { id }
-        }
+    let statistics = walk_with_config(provider, root, &mut visitor, policy.to_walk_config())
+        .map_err(|error| match error {
+            WalkError::MissingNode { id } => RecursionValidationError::MissingRoot { id },
 
-        other => RecursionValidationError::Walk(other),
-    })?;
+            other => RecursionValidationError::Walk(other),
+        })?;
 
     Ok(RecursionValidation::from_walk(statistics))
 }
@@ -670,6 +650,10 @@ where
 ///
 /// Prefer [`validate_with_policy`] when only recursion/depth behavior needs to
 /// be configured.
+///
+/// # Errors
+///
+/// Returns a [`RecursionValidationError`] in these cases: the requested root does not exist; the canonical walker reported a structural failure.
 pub fn validate_with_walk_config<P>(
     provider: &P,
     root: NodeId,
@@ -680,19 +664,12 @@ where
 {
     let mut visitor = NoopVisitor;
 
-    let statistics = walk_with_config(
-        provider,
-        root,
-        &mut visitor,
-        config,
-    )
-    .map_err(|error| match error {
-        WalkError::MissingNode { id } => {
-            RecursionValidationError::MissingRoot { id }
-        }
+    let statistics =
+        walk_with_config(provider, root, &mut visitor, config).map_err(|error| match error {
+            WalkError::MissingNode { id } => RecursionValidationError::MissingRoot { id },
 
-        other => RecursionValidationError::Walk(other),
-    })?;
+            other => RecursionValidationError::Walk(other),
+        })?;
 
     Ok(RecursionValidation::from_walk(statistics))
 }
@@ -706,9 +683,7 @@ where
 /// This helper is useful to higher-level structural validation without forcing
 /// that code to duplicate policy translation.
 #[must_use]
-pub const fn walk_config_for(
-    policy: RecursionPolicy,
-) -> WalkConfig {
+pub const fn walk_config_for(policy: RecursionPolicy) -> WalkConfig {
     policy.to_walk_config()
 }
 
@@ -751,8 +726,7 @@ mod tests {
 
     #[test]
     fn dag_mode_disables_completed_revisit_rejection_only() {
-        let policy = RecursionPolicy::unrestricted()
-            .reject_revisits(false);
+        let policy = RecursionPolicy::unrestricted().reject_revisits(false);
 
         assert!(!policy.rejects_revisits());
 
@@ -773,8 +747,7 @@ mod tests {
 
     #[test]
     fn walk_config_conversion_is_deterministic() {
-        let policy = RecursionPolicy::with_max_depth(7)
-            .reject_revisits(false);
+        let policy = RecursionPolicy::with_max_depth(7).reject_revisits(false);
 
         let first = policy.to_walk_config();
         let second = policy.to_walk_config();
@@ -785,11 +758,9 @@ mod tests {
     #[test]
     fn cycle_error_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::CycleDetected {
-                    id: NodeId::default(),
-                },
-            );
+            RecursionValidationError::Walk(WalkError::CycleDetected {
+                id: NodeId::default(),
+            });
 
         assert!(error.is_cycle());
         assert!(!error.is_revisit());
@@ -799,11 +770,9 @@ mod tests {
     #[test]
     fn revisit_error_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::RevisitedNode {
-                    id: NodeId::default(),
-                },
-            );
+            RecursionValidationError::Walk(WalkError::RevisitedNode {
+                id: NodeId::default(),
+            });
 
         assert!(error.is_revisit());
         assert!(!error.is_cycle());
@@ -812,12 +781,10 @@ mod tests {
     #[test]
     fn depth_error_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::DepthLimitExceeded {
-                    depth: 9,
-                    maximum: 8,
-                },
-            );
+            RecursionValidationError::Walk(WalkError::DepthLimitExceeded {
+                depth: 9,
+                maximum: 8,
+            });
 
         assert!(error.is_depth_limit_exceeded());
         assert!(!error.is_cycle());
@@ -827,12 +794,10 @@ mod tests {
     #[test]
     fn node_limit_error_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::NodeLimitExceeded {
-                    visited: 10,
-                    maximum: 9,
-                },
-            );
+            RecursionValidationError::Walk(WalkError::NodeLimitExceeded {
+                visited: 10,
+                maximum: 9,
+            });
 
         assert!(error.is_node_limit_exceeded());
     }
@@ -840,12 +805,10 @@ mod tests {
     #[test]
     fn edge_limit_error_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::EdgeLimitExceeded {
-                    visited: 10,
-                    maximum: 9,
-                },
-            );
+            RecursionValidationError::Walk(WalkError::EdgeLimitExceeded {
+                visited: 10,
+                maximum: 9,
+            });
 
         assert!(error.is_edge_limit_exceeded());
     }
@@ -853,19 +816,16 @@ mod tests {
     #[test]
     fn cancellation_is_classified() {
         let error: RecursionValidationError<()> =
-            RecursionValidationError::Walk(
-                WalkError::Cancelled,
-            );
+            RecursionValidationError::Walk(WalkError::Cancelled);
 
         assert!(error.is_cancelled());
     }
 
     #[test]
     fn missing_root_is_not_a_walk_cycle() {
-        let error: RecursionValidationError<()> =
-            RecursionValidationError::MissingRoot {
-                id: NodeId::default(),
-            };
+        let error: RecursionValidationError<()> = RecursionValidationError::MissingRoot {
+            id: NodeId::default(),
+        };
 
         assert!(!error.is_cycle());
         assert!(!error.is_revisit());

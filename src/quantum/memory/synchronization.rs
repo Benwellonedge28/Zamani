@@ -153,16 +153,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use super::coherence::{
-    CoherenceCapabilities,
-    CoherenceDomain,
-    CoherenceEpoch,
-    CoherenceGeneration,
-    CoherenceLocationId,
-    CoherenceProvider,
-    SynchronizationCompletion,
-    SynchronizationDirection,
-    SynchronizationReason,
-    SynchronizationRequest,
+    CoherenceCapabilities, CoherenceDomain, CoherenceEpoch, CoherenceGeneration,
+    CoherenceLocationId, CoherenceProvider, SynchronizationCompletion, SynchronizationDirection,
+    SynchronizationReason, SynchronizationRequest,
 };
 use super::errors::MemoryError;
 use super::types::{ByteCount, MemoryId, StateId};
@@ -172,8 +165,7 @@ use super::types::{ByteCount, MemoryId, StateId};
 // =============================================================================
 
 /// Stable schema identifier for the synchronization protocol.
-pub const SYNCHRONIZATION_SCHEMA_ID: &str =
-    "zamani.quantum.memory.synchronization";
+pub const SYNCHRONIZATION_SCHEMA_ID: &str = "zamani.quantum.memory.synchronization";
 
 /// Semantic version of the synchronization protocol.
 pub const SYNCHRONIZATION_SCHEMA_VERSION: u16 = 1;
@@ -182,25 +174,21 @@ pub const SYNCHRONIZATION_SCHEMA_VERSION: u16 = 1;
 ///
 /// This is deliberately conservative. Provider-specific adapters may enforce
 /// stricter limits.
-pub const DEFAULT_SYNCHRONIZATION_TIMEOUT: Duration =
-    Duration::from_secs(30);
+pub const DEFAULT_SYNCHRONIZATION_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Minimum legal timeout.
-pub const MIN_SYNCHRONIZATION_TIMEOUT: Duration =
-    Duration::from_millis(1);
+pub const MIN_SYNCHRONIZATION_TIMEOUT: Duration = Duration::from_millis(1);
 
 /// Maximum timeout accepted by this generic layer.
 ///
 /// A provider may impose a shorter timeout.
-pub const MAX_SYNCHRONIZATION_TIMEOUT: Duration =
-    Duration::from_secs(24 * 60 * 60);
+pub const MAX_SYNCHRONIZATION_TIMEOUT: Duration = Duration::from_hours(24);
 
 /// Maximum number of retry attempts permitted by the generic engine.
 pub const MAX_RETRY_ATTEMPTS: u32 = 16;
 
 /// Maximum amount of exponential backoff.
-pub const MAX_RETRY_BACKOFF: Duration =
-    Duration::from_secs(60);
+pub const MAX_RETRY_BACKOFF: Duration = Duration::from_mins(1);
 
 // =============================================================================
 // Result
@@ -231,11 +219,13 @@ pub enum SynchronizationMode {
 
 impl SynchronizationMode {
     /// Returns whether the operation can transfer data.
+    #[must_use]
     pub const fn may_transfer(self) -> bool {
         matches!(self, Self::Transfer | Self::Reconcile)
     }
 
     /// Returns whether a provider implementation is required.
+    #[must_use]
     pub const fn requires_provider(self) -> bool {
         matches!(self, Self::ProviderManaged)
     }
@@ -279,11 +269,13 @@ pub enum CancellationState {
 
 impl CancellationState {
     /// Returns whether work may continue.
+    #[must_use]
     pub const fn is_active(self) -> bool {
         matches!(self, Self::Active)
     }
 
     /// Returns whether cancellation was requested.
+    #[must_use]
     pub const fn is_requested(self) -> bool {
         matches!(self, Self::Requested | Self::Cancelled)
     }
@@ -311,11 +303,12 @@ impl Default for CancellationToken {
 
 impl CancellationToken {
     /// Creates an active cancellation token.
+    #[must_use]
     pub fn new() -> Self {
         Self {
-            state: Arc::new(std::sync::atomic::AtomicU8::new(
-                cancellation_to_u8(CancellationState::Active),
-            )),
+            state: Arc::new(std::sync::atomic::AtomicU8::new(cancellation_to_u8(
+                CancellationState::Active,
+            ))),
         }
     }
 
@@ -328,13 +321,13 @@ impl CancellationToken {
     }
 
     /// Returns the current state.
+    #[must_use]
     pub fn state(&self) -> CancellationState {
-        cancellation_from_u8(
-            self.state.load(std::sync::atomic::Ordering::Acquire),
-        )
+        cancellation_from_u8(self.state.load(std::sync::atomic::Ordering::Acquire))
     }
 
     /// Returns whether cancellation was requested.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.state().is_requested()
     }
@@ -350,7 +343,7 @@ impl CancellationToken {
     }
 }
 
-fn cancellation_to_u8(value: CancellationState) -> u8 {
+const fn cancellation_to_u8(value: CancellationState) -> u8 {
     match value {
         CancellationState::Active => 0,
         CancellationState::Requested => 1,
@@ -358,7 +351,7 @@ fn cancellation_to_u8(value: CancellationState) -> u8 {
     }
 }
 
-fn cancellation_from_u8(value: u8) -> CancellationState {
+const fn cancellation_from_u8(value: u8) -> CancellationState {
     match value {
         0 => CancellationState::Active,
         1 => CancellationState::Requested,
@@ -394,6 +387,7 @@ impl Default for RetryPolicy {
 
 impl RetryPolicy {
     /// Creates a no-retry policy.
+    #[must_use]
     pub const fn none() -> Self {
         Self {
             max_attempts: 1,
@@ -403,6 +397,10 @@ impl RetryPolicy {
     }
 
     /// Creates a bounded retry policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         max_attempts: u32,
         initial_backoff: Duration,
@@ -434,21 +432,25 @@ impl RetryPolicy {
     }
 
     /// Returns the maximum number of attempts.
+    #[must_use]
     pub const fn max_attempts(self) -> u32 {
         self.max_attempts
     }
 
     /// Returns the initial backoff.
+    #[must_use]
     pub const fn initial_backoff(self) -> Duration {
         self.initial_backoff
     }
 
     /// Returns the maximum backoff.
+    #[must_use]
     pub const fn max_backoff(self) -> Duration {
         self.max_backoff
     }
 
     /// Calculates the backoff for an attempt.
+    #[must_use]
     pub fn backoff_for_attempt(self, attempt: u32) -> Duration {
         if attempt <= 1 || self.initial_backoff.is_zero() {
             return self.initial_backoff;
@@ -480,6 +482,10 @@ pub struct SynchronizationTimeout(Duration);
 
 impl SynchronizationTimeout {
     /// Creates a validated timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(value: Duration) -> SynchronizationResult<Self> {
         if value < MIN_SYNCHRONIZATION_TIMEOUT {
             return Err(MemoryError::invalid_argument(
@@ -497,6 +503,7 @@ impl SynchronizationTimeout {
     }
 
     /// Returns the timeout duration.
+    #[must_use]
     pub const fn duration(self) -> Duration {
         self.0
     }
@@ -532,10 +539,11 @@ impl Default for SynchronizationPolicy {
 
 impl SynchronizationPolicy {
     /// Creates a transfer policy.
-    pub fn transfer(
-        timeout: Option<Duration>,
-        retry: RetryPolicy,
-    ) -> SynchronizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn transfer(timeout: Option<Duration>, retry: RetryPolicy) -> SynchronizationResult<Self> {
         Ok(Self {
             timeout: SynchronizationTimeout::new(
                 timeout.unwrap_or(DEFAULT_SYNCHRONIZATION_TIMEOUT),
@@ -546,6 +554,10 @@ impl SynchronizationPolicy {
     }
 
     /// Creates a provider-managed policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn provider_managed(
         timeout: Option<Duration>,
         retry: RetryPolicy,
@@ -560,10 +572,11 @@ impl SynchronizationPolicy {
     }
 
     /// Creates a reconciliation policy.
-    pub fn reconcile(
-        timeout: Option<Duration>,
-        retry: RetryPolicy,
-    ) -> SynchronizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn reconcile(timeout: Option<Duration>, retry: RetryPolicy) -> SynchronizationResult<Self> {
         Ok(Self {
             timeout: SynchronizationTimeout::new(
                 timeout.unwrap_or(DEFAULT_SYNCHRONIZATION_TIMEOUT),
@@ -574,9 +587,11 @@ impl SynchronizationPolicy {
     }
 
     /// Creates a validation-only policy.
-    pub fn validate_only(
-        timeout: Option<Duration>,
-    ) -> SynchronizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    pub fn validate_only(timeout: Option<Duration>) -> SynchronizationResult<Self> {
         Ok(Self {
             timeout: SynchronizationTimeout::new(
                 timeout.unwrap_or(DEFAULT_SYNCHRONIZATION_TIMEOUT),
@@ -587,16 +602,19 @@ impl SynchronizationPolicy {
     }
 
     /// Returns the timeout.
+    #[must_use]
     pub const fn timeout(self) -> SynchronizationTimeout {
         self.timeout
     }
 
     /// Returns the retry policy.
+    #[must_use]
     pub const fn retry(self) -> RetryPolicy {
         self.retry
     }
 
     /// Returns the synchronization mode.
+    #[must_use]
     pub const fn mode(self) -> SynchronizationMode {
         self.mode
     }
@@ -622,6 +640,7 @@ pub struct TransferReport {
 
 impl TransferReport {
     /// Creates a transfer report.
+    #[must_use]
     pub const fn new(
         bytes_transferred: ByteCount,
         operations: u64,
@@ -635,16 +654,19 @@ impl TransferReport {
     }
 
     /// Returns the transferred byte count.
+    #[must_use]
     pub const fn bytes_transferred(self) -> ByteCount {
         self.bytes_transferred
     }
 
     /// Returns the number of transfer operations.
+    #[must_use]
     pub const fn operations(self) -> u64 {
         self.operations
     }
 
     /// Returns whether the transfer was provider-managed.
+    #[must_use]
     pub const fn provider_managed(self) -> bool {
         self.provider_managed
     }
@@ -658,6 +680,10 @@ impl TransferReport {
 ///
 /// These capabilities are intentionally independent of any vendor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SynchronizationCapabilities {
     /// Supports source-to-destination transfer.
     pub source_to_destination: bool,
@@ -692,21 +718,13 @@ pub struct SynchronizationCapabilities {
 
 impl SynchronizationCapabilities {
     /// Returns whether the requested direction is supported.
-    pub const fn supports_direction(
-        self,
-        direction: SynchronizationDirection,
-    ) -> bool {
+    #[must_use]
+    pub const fn supports_direction(self, direction: SynchronizationDirection) -> bool {
         match direction {
-            SynchronizationDirection::SourceToDestination => {
-                self.source_to_destination
-            }
-            SynchronizationDirection::DestinationToSource => {
-                self.destination_to_source
-            }
+            SynchronizationDirection::SourceToDestination => self.source_to_destination,
+            SynchronizationDirection::DestinationToSource => self.destination_to_source,
             SynchronizationDirection::Bidirectional => self.bidirectional,
-            SynchronizationDirection::ProviderManaged => {
-                self.provider_managed
-            }
+            SynchronizationDirection::ProviderManaged => self.provider_managed,
         }
     }
 }
@@ -731,6 +749,7 @@ pub struct SynchronizationContext {
 
 impl SynchronizationContext {
     /// Creates a context from a validated request.
+    #[must_use]
     pub fn from_request(request: &SynchronizationRequest) -> Self {
         Self {
             state_id: request.state_id(),
@@ -744,36 +763,43 @@ impl SynchronizationContext {
     }
 
     /// Returns the state identity.
+    #[must_use]
     pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns the memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns the observed epoch.
+    #[must_use]
     pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns the observed generation.
+    #[must_use]
     pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns the source.
-    pub fn source(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn source(&self) -> &CoherenceLocationId {
         &self.source
     }
 
     /// Returns the destination.
-    pub fn destination(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn destination(&self) -> &CoherenceLocationId {
         &self.destination
     }
 
     /// Returns the reason.
+    #[must_use]
     pub const fn reason(&self) -> SynchronizationReason {
         self.reason
     }
@@ -823,6 +849,10 @@ pub trait SynchronizationTransport: Send + Sync {
     /// - avoid reporting success before the destination is coherent;
     /// - return a retry-safe error only when repeating the operation is
     ///   semantically safe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn synchronize(
         &self,
         context: &SynchronizationContext,
@@ -858,17 +888,17 @@ pub struct ProviderAdapter<P> {
 
 impl<P> ProviderAdapter<P> {
     /// Creates a provider adapter.
-    pub fn new(provider: P) -> Self {
+    pub const fn new(provider: P) -> Self {
         Self { provider }
     }
 
     /// Returns a reference to the provider.
-    pub fn provider(&self) -> &P {
+    pub const fn provider(&self) -> &P {
         &self.provider
     }
 
     /// Returns a mutable reference to the provider.
-    pub fn provider_mut(&mut self) -> &mut P {
+    pub const fn provider_mut(&mut self) -> &mut P {
         &mut self.provider
     }
 
@@ -883,6 +913,10 @@ where
     P: CoherenceProvider,
 {
     /// Executes provider-managed synchronization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn synchronize(
         &mut self,
         request: &SynchronizationRequest,
@@ -936,13 +970,11 @@ pub enum SynchronizationState {
 
 impl SynchronizationState {
     /// Returns whether the state is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Cancelled
-                | Self::TimedOut
-                | Self::Failed
+            Self::Completed | Self::Cancelled | Self::TimedOut | Self::Failed
         )
     }
 }
@@ -962,7 +994,7 @@ pub struct SynchronizationOutcome {
 }
 
 impl SynchronizationOutcome {
-    fn completed(
+    const fn completed(
         completion: SynchronizationCompletion,
         attempts: u32,
         elapsed: Duration,
@@ -977,11 +1009,11 @@ impl SynchronizationOutcome {
         }
     }
 
-    fn failed(
-        state: SynchronizationState,
-        attempts: u32,
-        elapsed: Duration,
-    ) -> Self {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn failed(state: SynchronizationState, attempts: u32, elapsed: Duration) -> Self {
         Self {
             completion: None,
             state,
@@ -992,31 +1024,37 @@ impl SynchronizationOutcome {
     }
 
     /// Returns the terminal synchronization state.
+    #[must_use]
     pub const fn state(&self) -> SynchronizationState {
         self.state
     }
 
     /// Returns whether synchronization completed.
+    #[must_use]
     pub const fn is_completed(&self) -> bool {
         matches!(self.state, SynchronizationState::Completed)
     }
 
     /// Returns completion metadata.
-    pub fn completion(&self) -> Option<&SynchronizationCompletion> {
+    #[must_use]
+    pub const fn completion(&self) -> Option<&SynchronizationCompletion> {
         self.completion.as_ref()
     }
 
     /// Returns number of attempts.
+    #[must_use]
     pub const fn attempts(&self) -> u32 {
         self.attempts
     }
 
     /// Returns elapsed time.
+    #[must_use]
     pub const fn elapsed(&self) -> Duration {
         self.elapsed
     }
 
     /// Returns transport metadata.
+    #[must_use]
     pub const fn transfer(&self) -> TransferReport {
         self.transfer
     }
@@ -1043,11 +1081,16 @@ pub struct SynchronizationEngine;
 
 impl SynchronizationEngine {
     /// Creates a synchronization engine.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Validates a synchronization request against the current domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `validate_policy_for_request` fails.
     pub fn validate(
         &self,
         domain: &CoherenceDomain,
@@ -1065,6 +1108,10 @@ impl SynchronizationEngine {
     ///
     /// The coherence domain is updated only after the transport reports
     /// successful completion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `begin_synchronization` or `complete_synchronization` fails.
     pub fn synchronize<T>(
         &self,
         domain: &mut CoherenceDomain,
@@ -1128,46 +1175,34 @@ impl SynchronizationEngine {
 
         let started = Instant::now();
 
-        let transfer = match self.execute_transport(
-            request,
-            transport,
-            policy,
-            cancellation,
-            started,
-        ) {
-            Ok(value) => value,
-            Err(error) => {
-                let _ = domain.invalidate(request.destination());
+        let transfer =
+            match self.execute_transport(request, transport, policy, cancellation, started) {
+                Ok(value) => value,
+                Err(error) => {
+                    let _ = domain.invalidate(request.destination());
 
-                return Err(error);
-            }
-        };
+                    return Err(error);
+                }
+            };
 
         if started.elapsed() > policy.timeout().duration() {
             let _ = domain.invalidate(request.destination());
 
             return Err(MemoryError::synchronization_timeout(
+                policy.timeout().duration(),
                 "synchronization exceeded its configured timeout",
             ));
         }
 
-        let generation = domain.complete_synchronization(
-            request.destination(),
-        )?;
+        let generation = domain.complete_synchronization(request.destination())?;
 
-        let completion = SynchronizationCompletion::new(
-            request,
-            generation,
-            transfer.bytes_transferred(),
-        );
+        let completion =
+            SynchronizationCompletion::new(request, generation, transfer.bytes_transferred());
 
         let elapsed = started.elapsed();
 
         Ok(SynchronizationOutcome::completed(
-            completion,
-            1,
-            elapsed,
-            transfer,
+            completion, 1, elapsed, transfer,
         ))
     }
 
@@ -1175,6 +1210,10 @@ impl SynchronizationEngine {
     ///
     /// This path is specifically for QPUs and other resources where the
     /// provider owns the actual quantum state or execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `generation`, `begin_synchronization` or `synchronize` fails.
     pub fn synchronize_provider<P>(
         &self,
         domain: &mut CoherenceDomain,
@@ -1188,9 +1227,7 @@ impl SynchronizationEngine {
     {
         self.validate(domain, request, policy)?;
 
-        if request.direction()
-            != SynchronizationDirection::ProviderManaged
-        {
+        if request.direction() != SynchronizationDirection::ProviderManaged {
             return Err(MemoryError::invalid_argument(
                 "provider synchronization requires ProviderManaged direction",
             ));
@@ -1249,6 +1286,7 @@ impl SynchronizationEngine {
             let _ = domain.invalidate(request.destination());
 
             return Err(MemoryError::synchronization_timeout(
+                policy.timeout().duration(),
                 "provider synchronization exceeded its configured timeout",
             ));
         }
@@ -1268,21 +1306,18 @@ impl SynchronizationEngine {
 
         let elapsed = started.elapsed();
 
-        let transfer = TransferReport::new(
-            completion.bytes_transferred(),
-            1,
-            true,
-        );
+        let transfer = TransferReport::new(completion.bytes_transferred(), 1, true);
 
         Ok(SynchronizationOutcome::completed(
-            completion,
-            1,
-            elapsed,
-            transfer,
+            completion, 1, elapsed, transfer,
         ))
     }
 
     /// Executes a synchronization request using a provider adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     pub fn synchronize_with_provider_adapter<P>(
         &self,
         domain: &mut CoherenceDomain,
@@ -1304,8 +1339,12 @@ impl SynchronizationEngine {
     }
 
     /// Executes synchronization with retry support.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn execute_transport<T>(
-        &self,
+        self,
         request: &SynchronizationRequest,
         transport: &T,
         policy: SynchronizationPolicy,
@@ -1330,6 +1369,7 @@ impl SynchronizationEngine {
 
             if started.elapsed() >= policy.timeout().duration() {
                 return Err(MemoryError::synchronization_timeout(
+                    policy.timeout().duration(),
                     "synchronization timeout expired before transport completed",
                 ));
             }
@@ -1339,8 +1379,8 @@ impl SynchronizationEngine {
                 .duration()
                 .saturating_sub(started.elapsed());
 
-            let timeout = SynchronizationTimeout::new(remaining)
-                .unwrap_or(policy.timeout());
+            let timeout =
+                SynchronizationTimeout::new(remaining).unwrap_or_else(|_| policy.timeout());
 
             match transport.synchronize(
                 &SynchronizationContext::from_request(request),
@@ -1375,6 +1415,7 @@ impl SynchronizationEngine {
 
                         if backoff > remaining {
                             return Err(MemoryError::synchronization_timeout(
+                                policy.timeout().duration(),
                                 "retry backoff would exceed synchronization timeout",
                             ));
                         }
@@ -1390,6 +1431,10 @@ impl SynchronizationEngine {
 
     /// Refreshes a destination from the domain's current authoritative
     /// participant using a transport.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `refresh_direction` or `find_authoritative_participant` fails.
     pub fn refresh<T>(
         &self,
         domain: &mut CoherenceDomain,
@@ -1421,13 +1466,7 @@ impl SynchronizationEngine {
             Some(policy.timeout().duration()),
         )?;
 
-        self.synchronize(
-            domain,
-            &request,
-            transport,
-            policy,
-            cancellation,
-        )
+        self.synchronize(domain, &request, transport, policy, cancellation)
     }
 }
 
@@ -1435,71 +1474,42 @@ impl SynchronizationEngine {
 // Helper functions
 // =============================================================================
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_policy_for_request(
     request: &SynchronizationRequest,
     policy: SynchronizationPolicy,
 ) -> SynchronizationResult<()> {
-    match (
-        request.direction(),
-        policy.mode(),
-    ) {
-        (
-            SynchronizationDirection::ProviderManaged,
-            SynchronizationMode::ProviderManaged,
-        ) => Ok(()),
+    match (request.direction(), policy.mode()) {
+        (SynchronizationDirection::ProviderManaged, SynchronizationMode::ProviderManaged) => Ok(()),
 
-        (
-            SynchronizationDirection::ProviderManaged,
-            _,
-        ) => Err(MemoryError::invalid_argument(
+        (SynchronizationDirection::ProviderManaged, _) => Err(MemoryError::invalid_argument(
             "ProviderManaged synchronization requires ProviderManaged policy",
         )),
 
-        (
-            _,
-            SynchronizationMode::ProviderManaged,
-        ) => Err(MemoryError::invalid_argument(
+        (_, SynchronizationMode::ProviderManaged) => Err(MemoryError::invalid_argument(
             "ProviderManaged policy requires ProviderManaged direction",
         )),
 
-        (
-            SynchronizationDirection::Bidirectional,
-            SynchronizationMode::Transfer,
-        ) => Err(MemoryError::invalid_argument(
-            "bidirectional synchronization requires Reconcile policy",
-        )),
+        (SynchronizationDirection::Bidirectional, SynchronizationMode::Transfer) => {
+            Err(MemoryError::invalid_argument(
+                "bidirectional synchronization requires Reconcile policy",
+            ))
+        }
+
+        (SynchronizationDirection::Bidirectional, SynchronizationMode::Reconcile) => Ok(()),
 
         (
-            SynchronizationDirection::Bidirectional,
-            SynchronizationMode::Reconcile,
+            SynchronizationDirection::SourceToDestination
+            | SynchronizationDirection::DestinationToSource,
+            SynchronizationMode::Transfer | SynchronizationMode::ValidateOnly,
         ) => Ok(()),
 
-        (
-            SynchronizationDirection::SourceToDestination,
-            SynchronizationMode::Transfer,
-        )
-        | (
-            SynchronizationDirection::DestinationToSource,
-            SynchronizationMode::Transfer,
-        )
-        | (
-            SynchronizationDirection::SourceToDestination,
-            SynchronizationMode::ValidateOnly,
-        )
-        | (
-            SynchronizationDirection::DestinationToSource,
-            SynchronizationMode::ValidateOnly,
-        ) => Ok(()),
+        (SynchronizationDirection::Bidirectional, SynchronizationMode::ValidateOnly) => Ok(()),
 
-        (
-            SynchronizationDirection::Bidirectional,
-            SynchronizationMode::ValidateOnly,
-        ) => Ok(()),
-
-        (
-            _,
-            SynchronizationMode::Reconcile,
-        ) => Ok(()),
+        (_, SynchronizationMode::Reconcile) => Ok(()),
     }
 }
 
@@ -1543,18 +1553,14 @@ fn find_authoritative_participant(
                 }
 
                 super::coherence::CoherenceAuthority::Shared => {
-                    participant.state()
-                        == super::coherence::CoherenceCopyState::Clean
-                        && participant.generation()
-                            == domain.generation()
+                    participant.state() == super::coherence::CoherenceCopyState::Clean
+                        && participant.generation() == domain.generation()
                 }
             }
         })
         .map(|participant| participant.id().clone())
         .ok_or_else(|| {
-            MemoryError::coherence_error(
-                "no authoritative coherence participant is available",
-            )
+            MemoryError::coherence_error("no authoritative coherence participant is available")
         })
 }
 
@@ -1571,6 +1577,7 @@ pub struct ValidationTransport;
 
 impl ValidationTransport {
     /// Creates a validation transport.
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
@@ -1607,11 +1614,7 @@ impl SynchronizationTransport for ValidationTransport {
             ));
         }
 
-        Ok(TransferReport::new(
-            ByteCount::ZERO,
-            0,
-            false,
-        ))
+        Ok(TransferReport::new(ByteCount::ZERO, 0, false))
     }
 }
 
@@ -1636,9 +1639,11 @@ pub struct SynchronizationReceipt {
 
 impl SynchronizationReceipt {
     /// Creates a receipt from a successful outcome.
-    pub fn from_outcome(
-        outcome: &SynchronizationOutcome,
-    ) -> SynchronizationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `completion` fails.
+    pub fn from_outcome(outcome: &SynchronizationOutcome) -> SynchronizationResult<Self> {
         let completion = outcome.completion().ok_or_else(|| {
             MemoryError::invalid_argument(
                 "cannot create synchronization receipt from incomplete outcome",
@@ -1657,36 +1662,43 @@ impl SynchronizationReceipt {
     }
 
     /// Returns state identity.
+    #[must_use]
     pub const fn state_id(&self) -> StateId {
         self.state_id
     }
 
     /// Returns memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> MemoryId {
         self.memory_id
     }
 
     /// Returns source.
-    pub fn source(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn source(&self) -> &CoherenceLocationId {
         &self.source
     }
 
     /// Returns destination.
-    pub fn destination(&self) -> &CoherenceLocationId {
+    #[must_use]
+    pub const fn destination(&self) -> &CoherenceLocationId {
         &self.destination
     }
 
     /// Returns generation.
+    #[must_use]
     pub const fn generation(&self) -> CoherenceGeneration {
         self.generation
     }
 
     /// Returns epoch.
+    #[must_use]
     pub const fn epoch(&self) -> CoherenceEpoch {
         self.epoch
     }
 
     /// Returns transferred bytes.
+    #[must_use]
     pub const fn bytes_transferred(&self) -> ByteCount {
         self.bytes_transferred
     }
@@ -1703,10 +1715,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     use crate::quantum::memory::coherence::{
-        CoherenceAuthority,
-        CoherenceCopyState,
-        CoherenceLocation,
-        CoherenceParticipant,
+        CoherenceAuthority, CoherenceCopyState, CoherenceLocation, CoherenceParticipant,
         ConflictPolicy,
     };
 
@@ -1759,11 +1768,7 @@ mod tests {
                 ));
             }
 
-            Ok(TransferReport::new(
-                ByteCount::new(128),
-                1,
-                false,
-            ))
+            Ok(TransferReport::new(ByteCount::new(128), 1, false))
         }
 
         fn is_retryable(&self, _error: &MemoryError) -> bool {
@@ -1772,10 +1777,7 @@ mod tests {
     }
 
     fn ids() -> (StateId, MemoryId) {
-        (
-            StateId::new(1),
-            MemoryId::new(1),
-        )
+        (StateId::new(1), MemoryId::new(1))
     }
 
     fn domain() -> CoherenceDomain {
@@ -1788,17 +1790,11 @@ mod tests {
             ConflictPolicy::Reject,
         );
 
-        let host = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Host,
-        )
-        .expect("valid host location");
+        let host =
+            CoherenceLocationId::new("test", CoherenceLocation::Host).expect("valid host location");
 
-        let device = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Device,
-        )
-        .expect("valid device location");
+        let device = CoherenceLocationId::new("test", CoherenceLocation::Device)
+            .expect("valid device location");
 
         domain
             .add_participant(CoherenceParticipant::new(
@@ -1844,17 +1840,11 @@ mod tests {
         token.cancel();
 
         assert!(token.is_cancelled());
-        assert_eq!(
-            token.state(),
-            CancellationState::Requested
-        );
+        assert_eq!(token.state(), CancellationState::Requested);
 
         token.acknowledge();
 
-        assert_eq!(
-            token.state(),
-            CancellationState::Cancelled
-        );
+        assert_eq!(token.state(), CancellationState::Cancelled);
     }
 
     #[test]
@@ -1867,16 +1857,9 @@ mod tests {
             memory_id: MemoryId::new(1),
             epoch: CoherenceEpoch::INITIAL,
             generation: CoherenceGeneration::INITIAL,
-            source: CoherenceLocationId::new(
-                "test",
-                CoherenceLocation::Host,
-            )
-            .expect("source"),
-            destination: CoherenceLocationId::new(
-                "test",
-                CoherenceLocation::Device,
-            )
-            .expect("destination"),
+            source: CoherenceLocationId::new("test", CoherenceLocation::Host).expect("source"),
+            destination: CoherenceLocationId::new("test", CoherenceLocation::Device)
+                .expect("destination"),
             reason: SynchronizationReason::Explicit,
         };
 
@@ -1897,17 +1880,10 @@ mod tests {
     fn transfer_completes_and_updates_destination() {
         let mut domain = domain();
 
-        let source = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Host,
-        )
-        .expect("source");
+        let source = CoherenceLocationId::new("test", CoherenceLocation::Host).expect("source");
 
-        let destination = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Device,
-        )
-        .expect("destination");
+        let destination =
+            CoherenceLocationId::new("test", CoherenceLocation::Device).expect("destination");
 
         let request = SynchronizationRequest::new(
             &domain,
@@ -1922,55 +1898,30 @@ mod tests {
         let transport = CountingTransport::new();
         let token = CancellationToken::new();
 
-        let policy = SynchronizationPolicy::transfer(
-            Some(Duration::from_secs(1)),
-            RetryPolicy::none(),
-        )
-        .expect("policy");
+        let policy =
+            SynchronizationPolicy::transfer(Some(Duration::from_secs(1)), RetryPolicy::none())
+                .expect("policy");
 
         let outcome = SynchronizationEngine::new()
-            .synchronize(
-                &mut domain,
-                &request,
-                &transport,
-                policy,
-                &token,
-            )
+            .synchronize(&mut domain, &request, &transport, policy, &token)
             .expect("synchronization");
 
         assert!(outcome.is_completed());
-        assert_eq!(
-            outcome.transfer().bytes_transferred(),
-            ByteCount::new(128)
-        );
+        assert_eq!(outcome.transfer().bytes_transferred(), ByteCount::new(128));
 
-        assert!(
-            domain
-                .is_current(&destination)
-                .expect("destination exists")
-        );
+        assert!(domain.is_current(&destination).expect("destination exists"));
 
-        assert_eq!(
-            transport.calls.load(Ordering::Relaxed),
-            1
-        );
+        assert_eq!(transport.calls.load(Ordering::Relaxed), 1);
     }
 
     #[test]
     fn cancellation_before_execution_does_not_touch_domain() {
         let mut domain = domain();
 
-        let source = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Host,
-        )
-        .expect("source");
+        let source = CoherenceLocationId::new("test", CoherenceLocation::Host).expect("source");
 
-        let destination = CoherenceLocationId::new(
-            "test",
-            CoherenceLocation::Device,
-        )
-        .expect("destination");
+        let destination =
+            CoherenceLocationId::new("test", CoherenceLocation::Device).expect("destination");
 
         let request = SynchronizationRequest::new(
             &domain,
@@ -1987,11 +1938,9 @@ mod tests {
 
         let transport = CountingTransport::new();
 
-        let policy = SynchronizationPolicy::transfer(
-            Some(Duration::from_secs(1)),
-            RetryPolicy::none(),
-        )
-        .expect("policy");
+        let policy =
+            SynchronizationPolicy::transfer(Some(Duration::from_secs(1)), RetryPolicy::none())
+                .expect("policy");
 
         let result = SynchronizationEngine::new().synchronize(
             &mut domain,
@@ -2007,18 +1956,15 @@ mod tests {
          * The destination must remain stale because no synchronization was
          * actually started.
          */
-        assert!(
+        assert_eq!(
             domain
                 .participant(&destination)
                 .expect("destination")
-                .state()
-                == CoherenceCopyState::Stale
+                .state(),
+            CoherenceCopyState::Stale
         );
 
-        assert_eq!(
-            transport.calls.load(Ordering::Relaxed),
-            0
-        );
+        assert_eq!(transport.calls.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -2029,33 +1975,18 @@ mod tests {
             Duration::from_millis(1),
         );
 
-        assert!(
-            SynchronizationReceipt::from_outcome(&outcome).is_err()
-        );
+        assert!(SynchronizationReceipt::from_outcome(&outcome).is_err());
     }
 
     #[test]
     fn retry_backoff_is_bounded() {
-        let policy = RetryPolicy::new(
-            4,
-            Duration::from_millis(10),
-            Duration::from_millis(20),
-        )
-        .expect("valid retry policy");
+        let policy = RetryPolicy::new(4, Duration::from_millis(10), Duration::from_millis(20))
+            .expect("valid retry policy");
 
-        assert_eq!(
-            policy.backoff_for_attempt(1),
-            Duration::from_millis(10)
-        );
+        assert_eq!(policy.backoff_for_attempt(1), Duration::from_millis(10));
 
-        assert_eq!(
-            policy.backoff_for_attempt(2),
-            Duration::from_millis(20)
-        );
+        assert_eq!(policy.backoff_for_attempt(2), Duration::from_millis(20));
 
-        assert_eq!(
-            policy.backoff_for_attempt(3),
-            Duration::from_millis(20)
-        );
+        assert_eq!(policy.backoff_for_attempt(3), Duration::from_millis(20));
     }
 }

@@ -450,53 +450,51 @@ impl Item {
     ///
     /// This is useful for parser paths where the source construct has no
     /// explicit AST metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ItemError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         kind: NodeKind,
         span: Span,
         target: NodeId,
     ) -> Result<Self, ItemError> {
-        Self::new(
-            id,
-            kind,
-            span,
-            NodeMetadata::default(),
-            target,
-        )
+        Self::new(id, kind, span, NodeMetadata::default(), target)
     }
 
     /// Returns the identity of this item entry.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the identity of the canonical concrete AST node.
     #[inline]
     #[must_use]
-    pub fn target(&self) -> NodeId {
+    pub const fn target(&self) -> NodeId {
         self.target
     }
 
     /// Returns the source-level kind of this item.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span of this item.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
@@ -509,7 +507,7 @@ impl Item {
     /// - item kind;
     /// - source span.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -519,7 +517,7 @@ impl Item {
     /// generic AST infrastructure.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -530,7 +528,7 @@ impl Item {
     ///
     /// Semantic state must never be inserted through this API.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -547,7 +545,7 @@ impl Item {
     /// This is based solely on `NodeKind`.
     #[inline]
     #[must_use]
-    pub fn is_core(&self) -> bool {
+    pub const fn is_core(&self) -> bool {
         self.kind().is_core()
     }
 
@@ -555,7 +553,7 @@ impl Item {
     /// construct.
     #[inline]
     #[must_use]
-    pub fn is_extension(&self) -> bool {
+    pub const fn is_extension(&self) -> bool {
         self.kind().is_extension()
     }
 
@@ -591,11 +589,8 @@ impl Item {
     /// Returns whether the item is a module item.
     #[inline]
     #[must_use]
-    pub fn is_module(&self) -> bool {
-        matches!(
-            self.kind().as_core(),
-            Some(CoreNodeKind::Module)
-        )
+    pub const fn is_module(&self) -> bool {
+        matches!(self.kind().as_core(), Some(CoreNodeKind::Module))
     }
 
     /// Returns whether the item is a declaration.
@@ -604,7 +599,7 @@ impl Item {
     /// maintaining a second declaration enum.
     #[inline]
     #[must_use]
-    pub fn is_declaration(&self) -> bool {
+    pub const fn is_declaration(&self) -> bool {
         matches!(
             self.kind().as_core(),
             Some(
@@ -628,7 +623,7 @@ impl Item {
     /// Returns whether the item is an import/use construct.
     #[inline]
     #[must_use]
-    pub fn is_import_like(&self) -> bool {
+    pub const fn is_import_like(&self) -> bool {
         matches!(
             self.kind().as_core(),
             Some(CoreNodeKind::Import | CoreNodeKind::Use)
@@ -638,25 +633,18 @@ impl Item {
     /// Returns whether the item is a source-level annotation/directive.
     #[inline]
     #[must_use]
-    pub fn is_annotation_like(&self) -> bool {
+    pub const fn is_annotation_like(&self) -> bool {
         matches!(
             self.kind().as_core(),
-            Some(
-                CoreNodeKind::Attribute
-                    | CoreNodeKind::Annotation
-                    | CoreNodeKind::Directive
-            )
+            Some(CoreNodeKind::Attribute | CoreNodeKind::Annotation | CoreNodeKind::Directive)
         )
     }
 
     /// Returns whether this item is a macro construct.
     #[inline]
     #[must_use]
-    pub fn is_macro(&self) -> bool {
-        matches!(
-            self.kind().as_core(),
-            Some(CoreNodeKind::Macro)
-        )
+    pub const fn is_macro(&self) -> bool {
+        matches!(self.kind().as_core(), Some(CoreNodeKind::Macro))
     }
 
     /// Validates local item invariants.
@@ -666,6 +654,10 @@ impl Item {
     /// graph.
     ///
     /// Store-wide validation belongs to the AST validation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ItemError`] in these cases: the item entry attempted to reference itself as its concrete AST node.
     pub fn validate(&self) -> Result<(), ItemError> {
         if self.id() == self.target {
             return Err(ItemError::SelfReference {
@@ -686,10 +678,7 @@ impl Item {
     /// # Errors
     ///
     /// Returns [`ItemError::SelfReference`] when `target == self.id()`.
-    pub fn replace_target(
-        &mut self,
-        target: NodeId,
-    ) -> Result<NodeId, ItemError> {
+    pub fn replace_target(&mut self, target: NodeId) -> Result<NodeId, ItemError> {
         if target == self.id() {
             return Err(ItemError::SelfReference {
                 id: self.id(),
@@ -719,19 +708,14 @@ impl Item {
             id: self.id(),
             target: self.target,
             kind: self.kind().clone(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 }
 
 impl fmt::Display for Item {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} -> node {}",
-            self.kind(),
-            self.target
-        )
+        write!(formatter, "{} -> node {}", self.kind(), self.target)
     }
 }
 
@@ -758,10 +742,7 @@ impl fmt::Display for ItemDiagnosticSummary {
         write!(
             formatter,
             "{} (item {}, target {}) at {}",
-            self.kind,
-            self.id,
-            self.target,
-            self.span
+            self.kind, self.id, self.target, self.span
         )
     }
 }
@@ -868,10 +849,7 @@ mod tests {
 
         assert_eq!(item.id(), id(1));
         assert_eq!(item.target(), id(2));
-        assert_eq!(
-            item.kind().as_core(),
-            Some(CoreNodeKind::Function)
-        );
+        assert_eq!(item.kind().as_core(), Some(CoreNodeKind::Function));
     }
 
     #[test]
@@ -886,9 +864,9 @@ mod tests {
         assert!(matches!(
             result,
             Err(ItemError::SelfReference {
-                id,
+                id: found,
                 target
-            }) if id == id(1) && target == id(1)
+            }) if found == id(1) && target == id(1)
         ));
     }
 
@@ -955,12 +933,9 @@ mod tests {
 
     #[test]
     fn import_like_classification_is_source_level() {
-        for (index, kind) in [
-            CoreNodeKind::Import,
-            CoreNodeKind::Use,
-        ]
-        .into_iter()
-        .enumerate()
+        for (index, kind) in [CoreNodeKind::Import, CoreNodeKind::Use]
+            .into_iter()
+            .enumerate()
         {
             let item = Item::without_metadata(
                 id(index as u64 + 200),
@@ -998,19 +973,11 @@ mod tests {
 
     #[test]
     fn extension_items_remain_open_ended() {
-        let kind = NodeKind::extension(
-            "example.extension",
-            "future-item",
-        )
-        .expect("extension kind should be valid");
+        let kind = NodeKind::extension("example.extension", "future-item")
+            .expect("extension kind should be valid");
 
-        let item = Item::without_metadata(
-            id(400),
-            kind,
-            Span::default(),
-            id(1400),
-        )
-        .expect("extension item should be valid");
+        let item = Item::without_metadata(id(400), kind, Span::default(), id(1400))
+            .expect("extension item should be valid");
 
         assert!(item.is_extension());
         assert!(!item.is_core());
@@ -1051,9 +1018,9 @@ mod tests {
         assert!(matches!(
             result,
             Err(ItemError::SelfReference {
-                id,
+                id: found,
                 target
-            }) if id == id(600) && target == id(600)
+            }) if found == id(600) && target == id(600)
         ));
 
         assert_eq!(item.target(), id(1600));
@@ -1073,10 +1040,7 @@ mod tests {
 
         assert_eq!(summary.id, id(700));
         assert_eq!(summary.target, id(1700));
-        assert_eq!(
-            summary.kind.as_core(),
-            Some(CoreNodeKind::Function)
-        );
+        assert_eq!(summary.kind.as_core(), Some(CoreNodeKind::Function));
     }
 
     #[test]

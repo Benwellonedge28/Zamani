@@ -314,15 +314,8 @@ use crate::quantum::ir::control::condition::Condition;
 use crate::quantum::ir::core::identity::{OperationId, ResourceId, ValueId};
 
 use super::constraint::{
-    Constraint,
-    ConstraintApplicability,
-    ConstraintContext,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintPhase,
-    ConstraintResourceClaim,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintResourceClaim, ConstraintSeverity, ConstraintViolation,
 };
 
 // ============================================================================
@@ -428,7 +421,7 @@ impl ControlDependency {
 
     /// Creates a dependency on an IR value without assigning its producer.
     #[must_use]
-    pub const fn value(
+    pub const fn on_value(
         value: ValueId,
         readiness_latency: crate::quantum::scheduling::types::Duration,
     ) -> Self {
@@ -467,9 +460,7 @@ impl ControlDependency {
 
     /// Returns target-supplied readiness latency.
     #[must_use]
-    pub const fn readiness_latency(
-        self,
-    ) -> crate::quantum::scheduling::types::Duration {
+    pub const fn readiness_latency(self) -> crate::quantum::scheduling::types::Duration {
         self.readiness_latency
     }
 
@@ -519,7 +510,7 @@ pub struct ControlDescriptor {
 impl ControlDescriptor {
     /// Creates a control descriptor.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         condition: Condition,
         dependencies: Vec<ControlDependency>,
         resource_claims: Vec<ConstraintResourceClaim>,
@@ -539,7 +530,7 @@ impl ControlDescriptor {
 
     /// Creates an unconditional control descriptor.
     #[must_use]
-    pub fn unconditional() -> Self {
+    pub const fn unconditional() -> Self {
         Self::new(
             Condition::always(),
             Vec::new(),
@@ -552,10 +543,7 @@ impl ControlDescriptor {
 
     /// Creates a conditional descriptor.
     #[must_use]
-    pub fn conditional(
-        condition: Condition,
-        dependencies: Vec<ControlDependency>,
-    ) -> Self {
+    pub const fn conditional(condition: Condition, dependencies: Vec<ControlDependency>) -> Self {
         Self::new(
             condition,
             dependencies,
@@ -586,17 +574,13 @@ impl ControlDescriptor {
 
     /// Returns logical qubits affected by the controlled operation.
     #[must_use]
-    pub fn logical_qubits(
-        &self,
-    ) -> &[crate::quantum::ir::qubit::QubitId] {
+    pub fn logical_qubits(&self) -> &[crate::quantum::ir::qubit::QubitId] {
         &self.logical_qubits
     }
 
     /// Returns physical qubits affected by the controlled operation.
     #[must_use]
-    pub fn physical_qubits(
-        &self,
-    ) -> &[crate::quantum::ir::qubit::PhysicalQubitId] {
+    pub fn physical_qubits(&self) -> &[crate::quantum::ir::qubit::PhysicalQubitId] {
         &self.physical_qubits
     }
 
@@ -620,13 +604,13 @@ impl ControlDescriptor {
 
     /// Returns whether this descriptor contains no control dependency.
     #[must_use]
-    pub fn has_no_dependencies(&self) -> bool {
+    pub const fn has_no_dependencies(&self) -> bool {
         self.dependencies.is_empty()
     }
 
     /// Returns whether the descriptor contains an explicit resource claim.
     #[must_use]
-    pub fn has_resource_claims(&self) -> bool {
+    pub const fn has_resource_claims(&self) -> bool {
         !self.resource_claims.is_empty()
     }
 
@@ -635,9 +619,11 @@ impl ControlDescriptor {
     /// This does not evaluate the condition and does not verify the producer
     /// graph. Those responsibilities belong to the IR/control-flow analysis
     /// and scheduler dependency graph.
-    pub fn validate(
-        &self,
-    ) -> Result<(), ControlDescriptorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlDescriptorError`] in these cases: A dependency has neither producer nor value identity; the same producer was declared more than once; the same value was declared more than once; the same resource was declared more than once; the same logical qubit was declared more than once.
+    pub fn validate(&self) -> Result<(), ControlDescriptorError> {
         let mut producers = BTreeSet::new();
         let mut values = BTreeSet::new();
         let mut resources = BTreeSet::new();
@@ -646,28 +632,20 @@ impl ControlDescriptor {
 
         for dependency in &self.dependencies {
             if !dependency.is_identified() {
-                return Err(
-                    ControlDescriptorError::UnidentifiedDependency,
-                );
+                return Err(ControlDescriptorError::UnidentifiedDependency);
             }
 
             if let Some(producer) = dependency.producer() {
                 if !producers.insert(producer) {
-                    return Err(
-                        ControlDescriptorError::DuplicateProducer {
-                            operation: producer,
-                        },
-                    );
+                    return Err(ControlDescriptorError::DuplicateProducer {
+                        operation: producer,
+                    });
                 }
             }
 
             if let Some(value) = dependency.value() {
                 if !values.insert(value) {
-                    return Err(
-                        ControlDescriptorError::DuplicateValue {
-                            value,
-                        },
-                    );
+                    return Err(ControlDescriptorError::DuplicateValue { value });
                 }
             }
         }
@@ -678,56 +656,34 @@ impl ControlDescriptor {
             }
 
             if !resources.insert(claim.resource()) {
-                return Err(
-                    ControlDescriptorError::DuplicateResource {
-                        resource: claim.resource(),
-                    },
-                );
+                return Err(ControlDescriptorError::DuplicateResource {
+                    resource: claim.resource(),
+                });
             }
         }
 
         for qubit in &self.logical_qubits {
             if !logical.insert(*qubit) {
-                return Err(
-                    ControlDescriptorError::DuplicateLogicalQubit {
-                        qubit: *qubit,
-                    },
-                );
+                return Err(ControlDescriptorError::DuplicateLogicalQubit { qubit: *qubit });
             }
         }
 
         for qubit in &self.physical_qubits {
             if !physical.insert(*qubit) {
-                return Err(
-                    ControlDescriptorError::DuplicatePhysicalQubit {
-                        qubit: *qubit,
-                    },
-                );
+                return Err(ControlDescriptorError::DuplicatePhysicalQubit { qubit: *qubit });
             }
         }
 
-        if self.condition.is_predicate()
-            && self.dependencies.is_empty()
-        {
-            return Err(
-                ControlDescriptorError::ConditionalWithoutDependency,
-            );
+        if self.condition.is_predicate() && self.dependencies.is_empty() {
+            return Err(ControlDescriptorError::ConditionalWithoutDependency);
         }
 
-        if self.condition.is_always()
-            && !self.dependencies.is_empty()
-        {
-            return Err(
-                ControlDescriptorError::UnconditionalWithDependencies,
-            );
+        if self.condition.is_always() && !self.dependencies.is_empty() {
+            return Err(ControlDescriptorError::UnconditionalWithDependencies);
         }
 
-        if self.condition.is_never()
-            && self.runtime_resolved
-        {
-            return Err(
-                ControlDescriptorError::NeverConditionRuntimeResolved,
-            );
+        if self.condition.is_never() && self.runtime_resolved {
+            return Err(ControlDescriptorError::NeverConditionRuntimeResolved);
         }
 
         Ok(())
@@ -789,67 +745,54 @@ impl fmt::Display for ControlDescriptorError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnidentifiedDependency => {
-                formatter.write_str(
-                    "control dependency has neither producer nor value identity",
-                )
+                formatter.write_str("control dependency has neither producer nor value identity")
             }
 
             Self::DuplicateProducer { operation } => {
                 write!(
                     formatter,
-                    "control dependency producer {} occurs more than once",
-                    operation
+                    "control dependency producer {operation} occurs more than once"
                 )
             }
 
             Self::DuplicateValue { value } => {
                 write!(
                     formatter,
-                    "control dependency value {} occurs more than once",
-                    value
+                    "control dependency value {value} occurs more than once"
                 )
             }
 
             Self::DuplicateResource { resource } => {
                 write!(
                     formatter,
-                    "control descriptor claims resource {} more than once",
-                    resource
+                    "control descriptor claims resource {resource} more than once"
                 )
             }
 
             Self::DuplicateLogicalQubit { qubit } => {
                 write!(
                     formatter,
-                    "control descriptor contains logical qubit {} more than once",
-                    qubit
+                    "control descriptor contains logical qubit {qubit} more than once"
                 )
             }
 
             Self::DuplicatePhysicalQubit { qubit } => {
                 write!(
                     formatter,
-                    "control descriptor contains physical qubit {} more than once",
-                    qubit
+                    "control descriptor contains physical qubit {qubit} more than once"
                 )
             }
 
             Self::ConditionalWithoutDependency => {
-                formatter.write_str(
-                    "conditional control has no scheduling dependency",
-                )
+                formatter.write_str("conditional control has no scheduling dependency")
             }
 
             Self::UnconditionalWithDependencies => {
-                formatter.write_str(
-                    "unconditional control contains scheduling dependencies",
-                )
+                formatter.write_str("unconditional control contains scheduling dependencies")
             }
 
             Self::NeverConditionRuntimeResolved => {
-                formatter.write_str(
-                    "a never condition cannot require runtime resolution",
-                )
+                formatter.write_str("a never condition cannot require runtime resolution")
             }
         }
     }
@@ -865,6 +808,10 @@ impl std::error::Error for ControlDescriptorError {}
 ///
 /// All limits are policy/target inputs. None are intrinsic machine limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ControlConstraintConfig {
     /// Whether conditional operations are permitted.
     allow_conditional: bool,
@@ -920,80 +867,56 @@ impl ControlConstraintConfig {
 
     /// Enables/disables conditional operations.
     #[must_use]
-    pub const fn allowing_conditional(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_conditional(mut self, allowed: bool) -> Self {
         self.allow_conditional = allowed;
         self
     }
 
     /// Enables/disables runtime-resolved control.
     #[must_use]
-    pub const fn allowing_runtime_control(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_runtime_control(mut self, allowed: bool) -> Self {
         self.allow_runtime_control = allowed;
         self
     }
 
     /// Requires explicit scheduling dependencies.
     #[must_use]
-    pub const fn requiring_explicit_dependencies(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_explicit_dependencies(mut self, required: bool) -> Self {
         self.require_explicit_dependencies = required;
         self
     }
 
     /// Requires dependency completion.
     #[must_use]
-    pub const fn requiring_dependency_completion(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_dependency_completion(mut self, required: bool) -> Self {
         self.require_dependency_completion = required;
         self
     }
 
     /// Requires at least one control resource claim.
     #[must_use]
-    pub const fn requiring_resource_claim(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_resource_claim(mut self, required: bool) -> Self {
         self.require_resource_claim = required;
         self
     }
 
     /// Sets an optional dependency-count limit.
     #[must_use]
-    pub const fn with_max_dependencies(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_dependencies(mut self, maximum: Option<usize>) -> Self {
         self.max_dependencies = maximum;
         self
     }
 
     /// Sets an optional logical-qubit limit.
     #[must_use]
-    pub const fn with_max_logical_qubits(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_logical_qubits(mut self, maximum: Option<usize>) -> Self {
         self.max_logical_qubits = maximum;
         self
     }
 
     /// Sets an optional physical-qubit limit.
     #[must_use]
-    pub const fn with_max_physical_qubits(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_physical_qubits(mut self, maximum: Option<usize>) -> Self {
         self.max_physical_qubits = maximum;
         self
     }
@@ -1132,120 +1055,79 @@ impl fmt::Display for ControlConstraintViolation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDescriptor(error) => {
-                write!(
-                    formatter,
-                    "invalid control descriptor: {}",
-                    error
-                )
+                write!(formatter, "invalid control descriptor: {error}")
             }
 
             Self::UnregisteredOperation { operation } => {
                 write!(
                     formatter,
-                    "control-dependent operation {} has no scheduling descriptor",
-                    operation
+                    "control-dependent operation {operation} has no scheduling descriptor"
                 )
             }
 
             Self::ConditionalExecutionNotAllowed => {
-                formatter.write_str(
-                    "conditional execution is not allowed by the scheduling policy",
-                )
+                formatter.write_str("conditional execution is not allowed by the scheduling policy")
             }
 
-            Self::RuntimeControlNotAllowed => {
-                formatter.write_str(
-                    "runtime-resolved control is not allowed by the scheduling policy",
-                )
-            }
+            Self::RuntimeControlNotAllowed => formatter
+                .write_str("runtime-resolved control is not allowed by the scheduling policy"),
 
             Self::DependenciesRequired => {
-                formatter.write_str(
-                    "conditional control requires explicit scheduling dependencies",
+                formatter.write_str("conditional control requires explicit scheduling dependencies")
+            }
+
+            Self::DependencyCountExceeded { actual, maximum } => {
+                write!(
+                    formatter,
+                    "control dependency count {actual} exceeds configured maximum {maximum}"
                 )
             }
 
-            Self::DependencyCountExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::LogicalQubitCountExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "control dependency count {} exceeds configured maximum {}",
-                    actual,
-                    maximum
+                    "controlled logical-qubit count {actual} exceeds configured maximum {maximum}"
                 )
             }
 
-            Self::LogicalQubitCountExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::PhysicalQubitCountExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "controlled logical-qubit count {} exceeds configured maximum {}",
-                    actual,
-                    maximum
-                )
-            }
-
-            Self::PhysicalQubitCountExceeded {
-                actual,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "controlled physical-qubit count {} exceeds configured maximum {}",
-                    actual,
-                    maximum
+                    "controlled physical-qubit count {actual} exceeds configured maximum {maximum}"
                 )
             }
 
             Self::DependencyNotReady { operation } => {
                 write!(
                     formatter,
-                    "control dependency producer {} has not completed",
-                    operation
+                    "control dependency producer {operation} has not completed"
                 )
             }
 
-            Self::DependencyReadinessOverflow { operation } => {
-                match operation {
-                    Some(operation) => write!(
-                        formatter,
-                        "control dependency readiness time for producer {} is not representable",
-                        operation
-                    ),
-                    None => formatter.write_str(
-                        "control dependency readiness time is not representable",
-                    ),
+            Self::DependencyReadinessOverflow { operation } => match operation {
+                Some(operation) => write!(
+                    formatter,
+                    "control dependency readiness time for producer {operation} is not representable"
+                ),
+                None => {
+                    formatter.write_str("control dependency readiness time is not representable")
                 }
-            }
+            },
 
             Self::ResourceUnavailable { resource } => {
-                write!(
-                    formatter,
-                    "control resource {} is unavailable",
-                    resource
-                )
+                write!(formatter, "control resource {resource} is unavailable")
             }
 
             Self::ResourceClaimRequired => {
-                formatter.write_str(
-                    "conditional control requires at least one resource claim",
-                )
+                formatter.write_str("conditional control requires at least one resource claim")
             }
 
             Self::InvalidCandidateTime => {
-                formatter.write_str(
-                    "control candidate has an unrepresentable end time",
-                )
+                formatter.write_str("control candidate has an unrepresentable end time")
             }
 
             Self::NeverExecutable => {
-                formatter.write_str(
-                    "controlled operation has a condition that can never execute",
-                )
+                formatter.write_str("controlled operation has a condition that can never execute")
             }
         }
     }
@@ -1277,17 +1159,12 @@ impl fmt::Display for ControlRegistrationError {
             Self::DuplicateOperation { operation } => {
                 write!(
                     formatter,
-                    "control operation {} is already registered",
-                    operation
+                    "control operation {operation} is already registered"
                 )
             }
 
             Self::InvalidDescriptor(error) => {
-                write!(
-                    formatter,
-                    "invalid control descriptor: {}",
-                    error
-                )
+                write!(formatter, "invalid control descriptor: {error}")
             }
         }
     }
@@ -1319,10 +1196,7 @@ pub struct ControlConstraint {
 impl ControlConstraint {
     /// Creates an empty control constraint.
     #[must_use]
-    pub fn new(
-        id: ConstraintId,
-        config: ControlConstraintConfig,
-    ) -> Self {
+    pub fn new(id: ConstraintId, config: ControlConstraintConfig) -> Self {
         Self {
             id,
             name: String::from("classical-control"),
@@ -1335,33 +1209,22 @@ impl ControlConstraint {
     /// Creates a production-default control constraint.
     #[must_use]
     pub fn production(id: ConstraintId) -> Self {
-        Self::new(
-            id,
-            ControlConstraintConfig::default(),
-        )
+        Self::new(id, ControlConstraintConfig::default())
     }
 
     /// Sets the diagnostic name.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) {
+    pub fn set_name(&mut self, name: impl Into<String>) {
         self.name = name.into();
     }
 
     /// Sets violation severity.
-    pub fn set_severity(
-        &mut self,
-        severity: ConstraintSeverity,
-    ) {
+    pub const fn set_severity(&mut self, severity: ConstraintSeverity) {
         self.severity = severity;
     }
 
     /// Returns the configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> &ControlConstraintConfig {
+    pub const fn config(&self) -> &ControlConstraintConfig {
         &self.config
     }
 
@@ -1370,6 +1233,10 @@ impl ControlConstraint {
     /// Registration is intentionally explicit. The constraint does not inspect
     /// canonical operations itself because that would couple scheduling to the
     /// current IR operation representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlRegistrationError`] in these cases: descriptor failed structural validation; operation already has a descriptor; or when `validate` fails.
     pub fn register(
         &mut self,
         operation: OperationId,
@@ -1377,16 +1244,10 @@ impl ControlConstraint {
     ) -> Result<(), ControlRegistrationError> {
         descriptor
             .validate()
-            .map_err(
-                ControlRegistrationError::InvalidDescriptor,
-            )?;
+            .map_err(ControlRegistrationError::InvalidDescriptor)?;
 
         if self.descriptors.contains_key(&operation) {
-            return Err(
-                ControlRegistrationError::DuplicateOperation {
-                    operation,
-                },
-            );
+            return Err(ControlRegistrationError::DuplicateOperation { operation });
         }
 
         self.descriptors.insert(operation, descriptor);
@@ -1398,6 +1259,10 @@ impl ControlConstraint {
     ///
     /// This is useful for incremental compilation and dynamic target
     /// specialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlRegistrationError`] in these cases: descriptor failed structural validation; or when `validate` fails.
     pub fn upsert(
         &mut self,
         operation: OperationId,
@@ -1405,9 +1270,7 @@ impl ControlConstraint {
     ) -> Result<(), ControlRegistrationError> {
         descriptor
             .validate()
-            .map_err(
-                ControlRegistrationError::InvalidDescriptor,
-            )?;
+            .map_err(ControlRegistrationError::InvalidDescriptor)?;
 
         self.descriptors.insert(operation, descriptor);
 
@@ -1416,19 +1279,13 @@ impl ControlConstraint {
 
     /// Returns a registered descriptor.
     #[must_use]
-    pub fn descriptor(
-        &self,
-        operation: OperationId,
-    ) -> Option<&ControlDescriptor> {
+    pub fn descriptor(&self, operation: OperationId) -> Option<&ControlDescriptor> {
         self.descriptors.get(&operation)
     }
 
     /// Returns whether an operation is registered.
     #[must_use]
-    pub fn contains(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn contains(&self, operation: OperationId) -> bool {
         self.descriptors.contains_key(&operation)
     }
 
@@ -1445,79 +1302,59 @@ impl ControlConstraint {
     }
 
     /// Validates a descriptor against this constraint's policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlConstraintViolation`] in these cases: descriptor is structurally invalid; conditional execution is disabled; runtime-resolved control is disabled; explicit dependency metadata is required but absent; dependency count exceeds the configured policy; or when `validate` fails.
     pub fn validate_descriptor(
         &self,
         descriptor: &ControlDescriptor,
     ) -> Result<(), ControlConstraintViolation> {
         descriptor
             .validate()
-            .map_err(
-                ControlConstraintViolation::InvalidDescriptor,
-            )?;
+            .map_err(ControlConstraintViolation::InvalidDescriptor)?;
 
         let mode = descriptor.execution_mode();
 
-        if mode.is_conditional()
-            && !self.config.allow_conditional
-        {
-            return Err(
-                ControlConstraintViolation::ConditionalExecutionNotAllowed,
-            );
+        if mode.is_conditional() && !self.config.allow_conditional {
+            return Err(ControlConstraintViolation::ConditionalExecutionNotAllowed);
         }
 
-        if descriptor.runtime_resolved
-            && !self.config.allow_runtime_control
-        {
-            return Err(
-                ControlConstraintViolation::RuntimeControlNotAllowed,
-            );
+        if descriptor.runtime_resolved && !self.config.allow_runtime_control {
+            return Err(ControlConstraintViolation::RuntimeControlNotAllowed);
         }
 
         if mode.is_conditional()
             && self.config.require_explicit_dependencies
             && descriptor.dependencies.is_empty()
         {
-            return Err(
-                ControlConstraintViolation::DependenciesRequired,
-            );
+            return Err(ControlConstraintViolation::DependenciesRequired);
         }
 
-        if let Some(maximum) =
-            self.config.max_dependencies
-        {
+        if let Some(maximum) = self.config.max_dependencies {
             if descriptor.dependencies.len() > maximum {
-                return Err(
-                    ControlConstraintViolation::DependencyCountExceeded {
-                        actual: descriptor.dependencies.len(),
-                        maximum,
-                    },
-                );
+                return Err(ControlConstraintViolation::DependencyCountExceeded {
+                    actual: descriptor.dependencies.len(),
+                    maximum,
+                });
             }
         }
 
-        if let Some(maximum) =
-            self.config.max_logical_qubits
-        {
+        if let Some(maximum) = self.config.max_logical_qubits {
             if descriptor.logical_qubits.len() > maximum {
-                return Err(
-                    ControlConstraintViolation::LogicalQubitCountExceeded {
-                        actual: descriptor.logical_qubits.len(),
-                        maximum,
-                    },
-                );
+                return Err(ControlConstraintViolation::LogicalQubitCountExceeded {
+                    actual: descriptor.logical_qubits.len(),
+                    maximum,
+                });
             }
         }
 
-        if let Some(maximum) =
-            self.config.max_physical_qubits
-        {
+        if let Some(maximum) = self.config.max_physical_qubits {
             if descriptor.physical_qubits.len() > maximum {
-                return Err(
-                    ControlConstraintViolation::PhysicalQubitCountExceeded {
-                        actual: descriptor.physical_qubits.len(),
-                        maximum,
-                    },
-                );
+                return Err(ControlConstraintViolation::PhysicalQubitCountExceeded {
+                    actual: descriptor.physical_qubits.len(),
+                    maximum,
+                });
             }
         }
 
@@ -1525,46 +1362,37 @@ impl ControlConstraint {
             && self.config.require_resource_claim
             && !descriptor.has_resource_claims()
         {
-            return Err(
-                ControlConstraintViolation::ResourceClaimRequired,
-            );
+            return Err(ControlConstraintViolation::ResourceClaimRequired);
         }
 
         Ok(())
     }
 
     /// Validates one registered operation independently of a candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlConstraintViolation`] in these cases: operation was not registered with the control constraint; or when `descriptor` fails.
     pub fn validate_operation(
         &self,
         operation: OperationId,
     ) -> Result<(), ControlConstraintViolation> {
-        let descriptor =
-            self.descriptor(operation)
-                .ok_or(
-                    ControlConstraintViolation::UnregisteredOperation {
-                        operation,
-                    },
-                )?;
+        let descriptor = self
+            .descriptor(operation)
+            .ok_or(ControlConstraintViolation::UnregisteredOperation { operation })?;
 
         self.validate_descriptor(descriptor)
     }
 
     /// Returns the semantic condition for a registered operation.
     #[must_use]
-    pub fn condition(
-        &self,
-        operation: OperationId,
-    ) -> Option<&Condition> {
-        self.descriptor(operation)
-            .map(ControlDescriptor::condition)
+    pub fn condition(&self, operation: OperationId) -> Option<&Condition> {
+        self.descriptor(operation).map(ControlDescriptor::condition)
     }
 
     /// Returns the scheduling dependencies for an operation.
     #[must_use]
-    pub fn dependencies(
-        &self,
-        operation: OperationId,
-    ) -> Option<&[ControlDependency]> {
+    pub fn dependencies(&self, operation: OperationId) -> Option<&[ControlDependency]> {
         self.descriptor(operation)
             .map(ControlDescriptor::dependencies)
     }
@@ -1574,9 +1402,7 @@ impl ControlConstraint {
     pub fn logical_qubits(
         &self,
         operation: OperationId,
-    ) -> Option<
-        &[crate::quantum::ir::qubit::QubitId],
-    > {
+    ) -> Option<&[crate::quantum::ir::qubit::QubitId]> {
         self.descriptor(operation)
             .map(ControlDescriptor::logical_qubits)
     }
@@ -1586,14 +1412,16 @@ impl ControlConstraint {
     pub fn physical_qubits(
         &self,
         operation: OperationId,
-    ) -> Option<
-        &[crate::quantum::ir::qubit::PhysicalQubitId],
-    > {
+    ) -> Option<&[crate::quantum::ir::qubit::PhysicalQubitId]> {
         self.descriptor(operation)
             .map(ControlDescriptor::physical_qubits)
     }
 
     /// Converts a specialized violation to the generic scheduling violation.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn to_constraint_violation(
         &self,
         operation: OperationId,
@@ -1609,30 +1437,19 @@ impl ControlConstraint {
         .with_operation(operation);
 
         if let Some(context) = context {
-            result = result.with_timing(
-                context.candidate().start(),
-                context.candidate().duration(),
-            );
+            result =
+                result.with_timing(context.candidate().start(), context.candidate().duration());
 
-            if let Some(qubit) =
-                context.candidate().logical_qubits().first()
-            {
-                result =
-                    result.with_logical_qubit(*qubit);
+            if let Some(qubit) = context.candidate().logical_qubits().first() {
+                result = result.with_logical_qubit(*qubit);
             }
 
-            if let Some(qubit) =
-                context.candidate().physical_qubits().first()
-            {
-                result =
-                    result.with_physical_qubit(*qubit);
+            if let Some(qubit) = context.candidate().physical_qubits().first() {
+                result = result.with_physical_qubit(*qubit);
             }
 
-            if let Some(resource) =
-                context.candidate().resource_claims().first()
-            {
-                result =
-                    result.with_resource(resource.resource());
+            if let Some(resource) = context.candidate().resource_claims().first() {
+                result = result.with_resource(resource.resource());
             }
         }
 
@@ -1657,19 +1474,11 @@ impl ControlConstraint {
         }
 
         for dependency in &descriptor.dependencies {
-            if let Some(producer) =
-                dependency.producer()
-            {
-                if !context
-                    .state()
-                    .is_operation_completed(producer)
-                {
-                    return Err(
-                        ControlConstraintViolation::
-                            DependencyNotReady {
-                                operation: producer,
-                            },
-                    );
+            if let Some(producer) = dependency.producer() {
+                if !context.state().is_operation_completed(producer) {
+                    return Err(ControlConstraintViolation::DependencyNotReady {
+                        operation: producer,
+                    });
                 }
             }
         }
@@ -1698,28 +1507,23 @@ impl ControlConstraint {
     /// ```text
     /// candidate.start >= producer.finish + readiness_latency
     /// ```
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dependency_readiness(
         &self,
         context: &ConstraintContext<'_>,
         descriptor: &ControlDescriptor,
     ) -> Result<(), ControlConstraintViolation> {
         for dependency in &descriptor.dependencies {
-            let latency =
-                dependency.readiness_latency();
+            let latency = dependency.readiness_latency();
 
-            if let Some(producer) =
-                dependency.producer()
-            {
-                if !context
-                    .state()
-                    .is_operation_completed(producer)
-                {
-                    return Err(
-                        ControlConstraintViolation::
-                            DependencyNotReady {
-                                operation: producer,
-                            },
-                    );
+            if let Some(producer) = dependency.producer() {
+                if !context.state().is_operation_completed(producer) {
+                    return Err(ControlConstraintViolation::DependencyNotReady {
+                        operation: producer,
+                    });
                 }
             }
 
@@ -1743,14 +1547,16 @@ impl ControlConstraint {
     }
 
     /// Validates candidate timing.
-    fn validate_candidate_timing(
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn validate_candidate_timing(
         &self,
         context: &ConstraintContext<'_>,
     ) -> Result<(), ControlConstraintViolation> {
         if context.candidate().checked_end().is_none() {
-            return Err(
-                ControlConstraintViolation::InvalidCandidateTime,
-            );
+            return Err(ControlConstraintViolation::InvalidCandidateTime);
         }
 
         Ok(())
@@ -1758,20 +1564,19 @@ impl ControlConstraint {
 
     /// Validates that resources claimed by the candidate are not currently
     /// unavailable.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_resources(
         &self,
         context: &ConstraintContext<'_>,
     ) -> Result<(), ControlConstraintViolation> {
         for claim in context.candidate().resource_claims() {
-            if context
-                .state()
-                .is_resource_unavailable(claim.resource())
-            {
-                return Err(
-                    ControlConstraintViolation::ResourceUnavailable {
-                        resource: claim.resource(),
-                    },
-                );
+            if context.state().is_resource_unavailable(claim.resource()) {
+                return Err(ControlConstraintViolation::ResourceUnavailable {
+                    resource: claim.resource(),
+                });
             }
         }
 
@@ -1787,13 +1592,9 @@ impl ControlConstraint {
     /// The dedicated method is provided so callers can explicitly request this
     /// diagnostic without changing normal scheduler semantics.
     #[must_use]
-    pub fn is_never_executable(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn is_never_executable(&self, operation: OperationId) -> bool {
         self.descriptor(operation)
-            .map(|descriptor| descriptor.condition.is_never())
-            .unwrap_or(false)
+            .is_some_and(|descriptor| descriptor.condition.is_never())
     }
 }
 
@@ -1814,10 +1615,7 @@ impl Constraint for ControlConstraint {
         self.severity
     }
 
-    fn applies(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> ConstraintApplicability {
+    fn applies(&self, context: &ConstraintContext<'_>) -> ConstraintApplicability {
         if self.contains(context.candidate().operation()) {
             ConstraintApplicability::Applicable
         } else {
@@ -1825,10 +1623,7 @@ impl Constraint for ControlConstraint {
         }
     }
 
-    fn supports_phase(
-        &self,
-        phase: ConstraintPhase,
-    ) -> bool {
+    fn supports_phase(&self, phase: ConstraintPhase) -> bool {
         matches!(
             phase,
             ConstraintPhase::Planning
@@ -1839,50 +1634,23 @@ impl Constraint for ControlConstraint {
         )
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
-        let operation =
-            context.candidate().operation();
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
+        let operation = context.candidate().operation();
 
-        let Some(descriptor) =
-            self.descriptor(operation)
-        else {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    ControlConstraintViolation::
-                        UnregisteredOperation {
-                            operation,
-                        },
-                    Some(context),
-                ),
-            );
+        let Some(descriptor) = self.descriptor(operation) else {
+            return Err(self.to_constraint_violation(
+                operation,
+                ControlConstraintViolation::UnregisteredOperation { operation },
+                Some(context),
+            ));
         };
 
-        if let Err(violation) =
-            self.validate_descriptor(descriptor)
-        {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    violation,
-                    Some(context),
-                ),
-            );
+        if let Err(violation) = self.validate_descriptor(descriptor) {
+            return Err(self.to_constraint_violation(operation, violation, Some(context)));
         }
 
-        if let Err(violation) =
-            self.validate_candidate_timing(context)
-        {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    violation,
-                    Some(context),
-                ),
-            );
+        if let Err(violation) = self.validate_candidate_timing(context) {
+            return Err(self.to_constraint_violation(operation, violation, Some(context)));
         }
 
         /*
@@ -1898,47 +1666,17 @@ impl Constraint for ControlConstraint {
         }
 
         if descriptor.execution_mode().is_conditional() {
-            if let Err(violation) =
-                self.validate_dependency_completion(
-                    context,
-                    descriptor,
-                )
-            {
-                return Err(
-                    self.to_constraint_violation(
-                        operation,
-                        violation,
-                        Some(context),
-                    ),
-                );
+            if let Err(violation) = self.validate_dependency_completion(context, descriptor) {
+                return Err(self.to_constraint_violation(operation, violation, Some(context)));
             }
 
-            if let Err(violation) =
-                self.validate_dependency_readiness(
-                    context,
-                    descriptor,
-                )
-            {
-                return Err(
-                    self.to_constraint_violation(
-                        operation,
-                        violation,
-                        Some(context),
-                    ),
-                );
+            if let Err(violation) = self.validate_dependency_readiness(context, descriptor) {
+                return Err(self.to_constraint_violation(operation, violation, Some(context)));
             }
         }
 
-        if let Err(violation) =
-            self.validate_resources(context)
-        {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    violation,
-                    Some(context),
-                ),
-            );
+        if let Err(violation) = self.validate_resources(context) {
+            return Err(self.to_constraint_violation(operation, violation, Some(context)));
         }
 
         Ok(())
@@ -1953,24 +1691,14 @@ impl Constraint for ControlConstraint {
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::core::identity::{
-        OperationId,
-        ResourceId,
-        ValueId,
-    };
+    use crate::quantum::ir::core::identity::{OperationId, ResourceId, ValueId};
 
     use crate::quantum::ir::control::condition::Condition;
 
-    use crate::quantum::scheduling::types::{
-        Duration,
-        TimePoint,
-    };
+    use crate::quantum::scheduling::types::{Duration, TimePoint};
 
     use super::super::constraint::{
-        ConstraintContext,
-        ConstraintPhase,
-        ConstraintState,
-        SchedulingCandidate,
+        ConstraintContext, ConstraintPhase, ConstraintState, SchedulingCandidate,
     };
 
     fn operation(value: u64) -> OperationId {
@@ -1985,19 +1713,14 @@ mod tests {
         ValueId::new(value)
     }
 
-    fn conditional_descriptor(
-        producer: OperationId,
-    ) -> ControlDescriptor {
+    fn conditional_descriptor(producer: OperationId) -> ControlDescriptor {
         ControlDescriptor::new(
             Condition::predicate(
-                crate::quantum::ir::classical::predicate::ClassicalPredicate::always(),
-            ),
-            vec![
-                ControlDependency::operation(
-                    producer,
-                    Duration::new(0),
+                crate::quantum::ir::classical::predicate::ClassicalPredicate::bit(
+                    crate::quantum::ir::classical::ClassicalBitId::new(0),
                 ),
-            ],
+            ),
+            vec![ControlDependency::operation(producer, Duration::new(0))],
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -2007,12 +1730,9 @@ mod tests {
 
     #[test]
     fn unconditional_descriptor_is_valid() {
-        let descriptor =
-            ControlDescriptor::unconditional();
+        let descriptor = ControlDescriptor::unconditional();
 
-        assert!(
-            descriptor.validate().is_ok()
-        );
+        assert!(descriptor.validate().is_ok());
 
         assert_eq!(
             descriptor.execution_mode(),
@@ -2022,101 +1742,81 @@ mod tests {
 
     #[test]
     fn conditional_descriptor_requires_dependency() {
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::predicate(
-                    crate::quantum::ir::classical::predicate::ClassicalPredicate::always(),
+        let descriptor = ControlDescriptor::new(
+            Condition::predicate(
+                crate::quantum::ir::classical::predicate::ClassicalPredicate::bit(
+                    crate::quantum::ir::classical::ClassicalBitId::new(0),
                 ),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                true,
-            );
+            ),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            true,
+        );
 
         assert_eq!(
             descriptor.validate(),
-            Err(
-                ControlDescriptorError::
-                    ConditionalWithoutDependency
-            )
+            Err(ControlDescriptorError::ConditionalWithoutDependency)
         );
     }
 
     #[test]
     fn dependency_requires_identity() {
-        let dependency =
-            ControlDependency {
-                producer: None,
-                value: None,
-                readiness_latency: Duration::new(0),
-            };
+        let dependency = ControlDependency {
+            producer: None,
+            value: None,
+            readiness_latency: Duration::new(0),
+        };
 
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::always(),
-                vec![dependency],
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                false,
-            );
+        let descriptor = ControlDescriptor::new(
+            Condition::always(),
+            vec![dependency],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            false,
+        );
 
         assert_eq!(
             descriptor.validate(),
-            Err(
-                ControlDescriptorError::
-                    UnidentifiedDependency
-            )
+            Err(ControlDescriptorError::UnidentifiedDependency)
         );
     }
 
     #[test]
     fn duplicate_producer_is_rejected() {
-        let producer =
-            operation(1);
+        let producer = operation(1);
 
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::predicate(
-                    crate::quantum::ir::classical::predicate::ClassicalPredicate::always(),
+        let descriptor = ControlDescriptor::new(
+            Condition::predicate(
+                crate::quantum::ir::classical::predicate::ClassicalPredicate::bit(
+                    crate::quantum::ir::classical::ClassicalBitId::new(0),
                 ),
-                vec![
-                    ControlDependency::operation(
-                        producer,
-                        Duration::new(0),
-                    ),
-                    ControlDependency::operation(
-                        producer,
-                        Duration::new(1),
-                    ),
-                ],
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                true,
-            );
+            ),
+            vec![
+                ControlDependency::operation(producer, Duration::new(0)),
+                ControlDependency::operation(producer, Duration::new(1)),
+            ],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            true,
+        );
 
         assert_eq!(
             descriptor.validate(),
-            Err(
-                ControlDescriptorError::
-                    DuplicateProducer {
-                        operation: producer
-                    }
-            )
+            Err(ControlDescriptorError::DuplicateProducer {
+                operation: producer
+            })
         );
     }
 
     #[test]
     fn registration_is_deterministic() {
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(1),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(1));
 
-        let descriptor =
-            ControlDescriptor::unconditional();
+        let descriptor = ControlDescriptor::unconditional();
 
         constraint
             .register(operation(7), descriptor)
@@ -2124,336 +1824,187 @@ mod tests {
 
         assert!(constraint.contains(operation(7)));
         assert_eq!(constraint.len(), 1);
-        assert!(
-            constraint
-                .descriptor(operation(7))
-                .is_some()
-        );
+        assert!(constraint.descriptor(operation(7)).is_some());
     }
 
     #[test]
     fn duplicate_registration_is_rejected() {
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(2),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(2));
 
-        let descriptor =
-            ControlDescriptor::unconditional();
+        let descriptor = ControlDescriptor::unconditional();
 
         constraint
-            .register(
-                operation(7),
-                descriptor.clone(),
-            )
+            .register(operation(7), descriptor.clone())
             .expect("first registration must succeed");
 
         assert!(matches!(
-            constraint.register(
-                operation(7),
-                descriptor,
-            ),
-            Err(
-                ControlRegistrationError::
-                    DuplicateOperation { .. }
-            )
+            constraint.register(operation(7), descriptor,),
+            Err(ControlRegistrationError::DuplicateOperation { .. })
         ));
     }
 
     #[test]
     fn completed_dependency_is_accepted() {
-        let producer =
-            operation(1);
+        let producer = operation(1);
 
-        let controlled =
-            operation(2);
+        let controlled = operation(2);
 
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(3),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(3));
 
         constraint
-            .register(
-                controlled,
-                conditional_descriptor(producer),
-            )
+            .register(controlled, conditional_descriptor(producer))
             .expect("registration must succeed");
 
-        let logical:
-            [crate::quantum::ir::qubit::QubitId; 0] =
-            [];
+        let logical: [crate::quantum::ir::qubit::QubitId; 0] = [];
 
-        let physical:
-            [crate::quantum::ir::qubit::PhysicalQubitId; 0] =
-            [];
+        let physical: [crate::quantum::ir::qubit::PhysicalQubitId; 0] = [];
 
-        let claims:
-            [ConstraintResourceClaim; 0] =
-            [];
+        let claims: [ConstraintResourceClaim; 0] = [];
 
-        let candidate =
-            SchedulingCandidate::new(
-                controlled,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(10),
-                Duration::new(1),
-            );
-
-        let reservations:
-            [super::super::constraint::ConstraintReservationView; 0] =
-            [];
-
-        let completed =
-            [producer];
-
-        let unavailable:
-            [ResourceId; 0] =
-            [];
-
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
-
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
-
-        assert!(
-            constraint.evaluate(&context).is_ok()
+        let candidate = SchedulingCandidate::new(
+            controlled,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(10),
+            Duration::new(1),
         );
+
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
+
+        let completed = [producer];
+
+        let unavailable: [ResourceId; 0] = [];
+
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
+
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
+
+        assert!(constraint.evaluate(&context).is_ok());
     }
 
     #[test]
     fn incomplete_dependency_is_rejected() {
-        let producer =
-            operation(1);
+        let producer = operation(1);
 
-        let controlled =
-            operation(2);
+        let controlled = operation(2);
 
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(4),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(4));
 
         constraint
-            .register(
-                controlled,
-                conditional_descriptor(producer),
-            )
+            .register(controlled, conditional_descriptor(producer))
             .expect("registration must succeed");
 
-        let logical:
-            [crate::quantum::ir::qubit::QubitId; 0] =
-            [];
+        let logical: [crate::quantum::ir::qubit::QubitId; 0] = [];
 
-        let physical:
-            [crate::quantum::ir::qubit::PhysicalQubitId; 0] =
-            [];
+        let physical: [crate::quantum::ir::qubit::PhysicalQubitId; 0] = [];
 
-        let claims:
-            [ConstraintResourceClaim; 0] =
-            [];
+        let claims: [ConstraintResourceClaim; 0] = [];
 
-        let candidate =
-            SchedulingCandidate::new(
-                controlled,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(10),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            controlled,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(10),
+            Duration::new(1),
+        );
 
-        let reservations:
-            [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
 
-        let completed:
-            [OperationId; 0] =
-            [];
+        let completed: [OperationId; 0] = [];
 
-        let unavailable:
-            [ResourceId; 0] =
-            [];
+        let unavailable: [ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(matches!(
             constraint.evaluate(&context),
-            Err(
-                ConstraintViolation {
-                    kind: ConstraintKind::Control,
-                    ..
-                }
-            )
+            Err(violation) if violation.kind() == ConstraintKind::Control
         ));
     }
 
     #[test]
     fn unavailable_control_resource_is_rejected() {
-        let controlled =
-            operation(3);
+        let controlled = operation(3);
 
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(5),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(5));
 
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::always(),
-                Vec::new(),
-                vec![
-                    ConstraintResourceClaim::new(
-                        resource(8),
-                        1,
-                    ),
-                ],
-                Vec::new(),
-                Vec::new(),
-                false,
-            );
+        let descriptor = ControlDescriptor::new(
+            Condition::always(),
+            Vec::new(),
+            vec![ConstraintResourceClaim::new(resource(8), 1)],
+            Vec::new(),
+            Vec::new(),
+            false,
+        );
 
         constraint
             .register(controlled, descriptor)
             .expect("registration must succeed");
 
-        let logical:
-            [crate::quantum::ir::qubit::QubitId; 0] =
-            [];
+        let logical: [crate::quantum::ir::qubit::QubitId; 0] = [];
 
-        let physical:
-            [crate::quantum::ir::qubit::PhysicalQubitId; 0] =
-            [];
+        let physical: [crate::quantum::ir::qubit::PhysicalQubitId; 0] = [];
 
-        let claims = [
-            ConstraintResourceClaim::new(
-                resource(8),
-                1,
-            ),
-        ];
+        let claims = [ConstraintResourceClaim::new(resource(8), 1)];
 
-        let candidate =
-            SchedulingCandidate::new(
-                controlled,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            controlled,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(1),
+        );
 
-        let reservations:
-            [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
 
-        let completed:
-            [OperationId; 0] =
-            [];
+        let completed: [OperationId; 0] = [];
 
-        let unavailable =
-            [resource(8)];
+        let unavailable = [resource(8)];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_err());
     }
 
     #[test]
     fn unrelated_operation_is_not_applicable() {
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(6),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(6));
 
         constraint
-            .register(
-                operation(10),
-                ControlDescriptor::unconditional(),
-            )
+            .register(operation(10), ControlDescriptor::unconditional())
             .expect("registration must succeed");
 
-        let logical:
-            [crate::quantum::ir::qubit::QubitId; 0] =
-            [];
+        let logical: [crate::quantum::ir::qubit::QubitId; 0] = [];
 
-        let physical:
-            [crate::quantum::ir::qubit::PhysicalQubitId; 0] =
-            [];
+        let physical: [crate::quantum::ir::qubit::PhysicalQubitId; 0] = [];
 
-        let claims:
-            [ConstraintResourceClaim; 0] =
-            [];
+        let claims: [ConstraintResourceClaim; 0] = [];
 
-        let candidate =
-            SchedulingCandidate::new(
-                operation(11),
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            operation(11),
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(1),
+        );
 
-        let reservations:
-            [super::super::constraint::ConstraintReservationView; 0] =
-            [];
+        let reservations: [super::super::constraint::ConstraintReservationView; 0] = [];
 
-        let completed:
-            [OperationId; 0] =
-            [];
+        let completed: [OperationId; 0] = [];
 
-        let unavailable:
-            [ResourceId; 0] =
-            [];
+        let unavailable: [ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert_eq!(
             constraint.applies(&context),
@@ -2463,38 +2014,23 @@ mod tests {
 
     #[test]
     fn canonical_qubit_types_are_used() {
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::always(),
-                Vec::new(),
-                Vec::new(),
-                vec![
-                    crate::quantum::ir::qubit::QubitId::new(
-                        0,
-                    ),
-                ],
-                vec![
-                    crate::quantum::ir::qubit::PhysicalQubitId::new(
-                        0,
-                    ),
-                ],
-                false,
-            );
-
-        assert!(
-            descriptor.validate().is_ok()
+        let descriptor = ControlDescriptor::new(
+            Condition::always(),
+            Vec::new(),
+            Vec::new(),
+            vec![crate::quantum::ir::qubit::QubitId::new(0)],
+            vec![crate::quantum::ir::qubit::PhysicalQubitId::new(0)],
+            false,
         );
+
+        assert!(descriptor.validate().is_ok());
     }
 
     #[test]
     fn never_condition_is_not_a_constraint_failure() {
-        let operation =
-            operation(20);
+        let operation = operation(20);
 
-        let mut constraint =
-            ControlConstraint::production(
-                ConstraintId::new(7),
-            );
+        let mut constraint = ControlConstraint::production(ConstraintId::new(7));
 
         constraint
             .register(
@@ -2510,59 +2046,43 @@ mod tests {
             )
             .expect("registration must succeed");
 
-        assert!(
-            constraint.is_never_executable(operation)
-        );
+        assert!(constraint.is_never_executable(operation));
     }
 
     #[test]
     fn resource_claim_requirement_is_configurable() {
-        let constraint =
-            ControlConstraint::new(
-                ConstraintId::new(8),
-                ControlConstraintConfig::default()
-                    .requiring_resource_claim(true),
-            );
-
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::always(),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                false,
-            );
-
-        assert_eq!(
-            constraint.validate_descriptor(
-                &descriptor,
-            ),
-            Ok(())
+        let constraint = ControlConstraint::new(
+            ConstraintId::new(8),
+            ControlConstraintConfig::default().requiring_resource_claim(true),
         );
+
+        let descriptor = ControlDescriptor::new(
+            Condition::always(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            false,
+        );
+
+        assert_eq!(constraint.validate_descriptor(&descriptor,), Ok(()));
     }
 
     #[test]
     fn dependency_value_identity_is_supported() {
-        let descriptor =
-            ControlDescriptor::new(
-                Condition::predicate(
-                    crate::quantum::ir::classical::predicate::ClassicalPredicate::always(),
+        let descriptor = ControlDescriptor::new(
+            Condition::predicate(
+                crate::quantum::ir::classical::predicate::ClassicalPredicate::bit(
+                    crate::quantum::ir::classical::ClassicalBitId::new(0),
                 ),
-                vec![
-                    ControlDependency::value(
-                        value(42),
-                        Duration::new(0),
-                    ),
-                ],
-                Vec::new(),
-                Vec::new(),
-                Vec::new(),
-                true,
-            );
-
-        assert!(
-            descriptor.validate().is_ok()
+            ),
+            vec![ControlDependency::on_value(value(42), Duration::new(0))],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            true,
         );
+
+        assert!(descriptor.validate().is_ok());
     }
 }

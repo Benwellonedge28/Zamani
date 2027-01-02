@@ -201,15 +201,9 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::request::{
-    ExecutionBackendId,
-    ExecutionRequestId,
-};
+use super::request::{ExecutionBackendId, ExecutionRequestId};
 
-use super::super::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use super::super::core::limits::{BenchmarkLimits, LimitError};
 
 use super::super::core::observation::Observation;
 
@@ -223,8 +217,7 @@ use super::super::core::observation::Observation;
 pub const EXECUTION_RESPONSE_SCHEMA_VERSION: u16 = 1;
 
 /// Stable schema identifier.
-pub const EXECUTION_RESPONSE_SCHEMA_ID: &str =
-    "zamani.quantum.benchmark.execution.response";
+pub const EXECUTION_RESPONSE_SCHEMA_ID: &str = "zamani.quantum.benchmark.execution.response";
 
 /// Maximum provider execution ID length.
 pub const MAX_PROVIDER_EXECUTION_ID_LENGTH: usize = 512;
@@ -264,19 +257,12 @@ pub const MAX_FINGERPRINT_LENGTH: usize = 128;
 // =============================================================================
 
 /// Lifecycle state of an execution response.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum ExecutionResponseStatus {
     /// Execution was accepted but no work has started.
+    #[default]
     Pending,
 
     /// Execution is currently running.
@@ -321,19 +307,13 @@ impl ExecutionResponseStatus {
     /// Returns whether the response contains partial work.
     #[must_use]
     pub const fn is_partial(self) -> bool {
-        matches!(
-            self,
-            Self::Running | Self::PartiallyCompleted
-        )
+        matches!(self, Self::Running | Self::PartiallyCompleted)
     }
 
     /// Returns whether execution itself encountered failure.
     #[must_use]
     pub const fn is_failure(self) -> bool {
-        matches!(
-            self,
-            Self::Failed | Self::TimedOut
-        )
+        matches!(self, Self::Failed | Self::TimedOut)
     }
 
     /// Returns whether cancellation caused termination.
@@ -343,27 +323,12 @@ impl ExecutionResponseStatus {
     }
 }
 
-impl Default for ExecutionResponseStatus {
-    fn default() -> Self {
-        Self::Pending
-    }
-}
-
 // =============================================================================
 // Diagnostic severity
 // =============================================================================
 
 /// Severity of an execution diagnostic.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ExecutionDiagnosticSeverity {
     /// Informational execution metadata.
@@ -409,6 +374,10 @@ pub struct ExecutionDiagnostic {
 
 impl ExecutionDiagnostic {
     /// Creates a validated diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate` fails.
     pub fn new(
         severity: ExecutionDiagnosticSeverity,
         code: impl Into<String>,
@@ -427,10 +396,11 @@ impl ExecutionDiagnostic {
     }
 
     /// Adds a workload/circuit scope.
-    pub fn with_scope(
-        mut self,
-        scope: impl Into<String>,
-    ) -> Result<Self, ResponseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate` fails.
+    pub fn with_scope(mut self, scope: impl Into<String>) -> Result<Self, ResponseError> {
         let scope = scope.into();
 
         if scope.trim().is_empty() {
@@ -447,12 +417,12 @@ impl ExecutionDiagnostic {
     }
 
     /// Validates the diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate_identifier` or `validate_bounded_non_empty` fails.
     pub fn validate(&self) -> Result<(), ResponseError> {
-        validate_identifier(
-            "diagnostic.code",
-            &self.code,
-            MAX_DIAGNOSTIC_CODE_LENGTH,
-        )?;
+        validate_identifier("diagnostic.code", &self.code, MAX_DIAGNOSTIC_CODE_LENGTH)?;
 
         validate_bounded_non_empty(
             "diagnostic.message",
@@ -461,11 +431,7 @@ impl ExecutionDiagnostic {
         )?;
 
         if let Some(scope) = &self.scope {
-            validate_bounded_non_empty(
-                "diagnostic.scope",
-                scope,
-                MAX_METADATA_VALUE_LENGTH,
-            )?;
+            validate_bounded_non_empty("diagnostic.scope", scope, MAX_METADATA_VALUE_LENGTH)?;
         }
 
         Ok(())
@@ -481,15 +447,7 @@ impl ExecutionDiagnostic {
 /// These fields intentionally remain separate because queue latency,
 /// compilation latency and actual quantum execution time have different
 /// meanings for benchmarking.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionTiming {
     /// Time spent waiting in a provider/backend queue.
     pub queue_time: Duration,
@@ -525,6 +483,7 @@ impl Default for ExecutionTiming {
 
 impl ExecutionTiming {
     /// Creates an empty timing record.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             queue_time: Duration::ZERO,
@@ -541,6 +500,10 @@ impl ExecutionTiming {
     /// The individual components must be non-negative by construction.
     /// `total_time` is allowed to be less than the sum of components because
     /// providers may execute some phases concurrently.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ResponseError> {
         // Duration cannot represent a negative value, so validation mainly
         // protects the total-duration arithmetic from overflow when callers
@@ -557,6 +520,10 @@ impl ExecutionTiming {
     }
 
     /// Returns the sum of the individually recorded phases.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when the input violates this function's preconditions.
     pub fn phase_sum(&self) -> Result<Duration, ResponseError> {
         self.queue_time
             .checked_add(self.submission_time)
@@ -584,8 +551,8 @@ pub struct BackendExecutionMetadata {
     ///
     /// Examples:
     /// - superconducting
-    /// - trapped_ion
-    /// - neutral_atom
+    /// - `trapped_ion`
+    /// - `neutral_atom`
     /// - photonic
     /// - simulator
     /// - annealing
@@ -611,6 +578,10 @@ pub struct BackendExecutionMetadata {
 
 impl BackendExecutionMetadata {
     /// Creates validated backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate` fails.
     pub fn new(
         provider: impl Into<String>,
         technology: impl Into<String>,
@@ -630,16 +601,16 @@ impl BackendExecutionMetadata {
     }
 
     /// Adds a backend metadata field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `insert_metadata` or `validate` fails.
     pub fn with_attribute(
         mut self,
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, ResponseError> {
-        insert_metadata(
-            &mut self.attributes,
-            key.into(),
-            value.into(),
-        )?;
+        insert_metadata(&mut self.attributes, key.into(), value.into())?;
 
         self.validate()?;
 
@@ -647,6 +618,10 @@ impl BackendExecutionMetadata {
     }
 
     /// Validates backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate_bounded_non_empty` or `validate_metadata_map` fails.
     pub fn validate(&self) -> Result<(), ResponseError> {
         validate_bounded_non_empty(
             "backend.provider",
@@ -661,11 +636,7 @@ impl BackendExecutionMetadata {
         )?;
 
         if let Some(version) = &self.version {
-            validate_bounded_non_empty(
-                "backend.version",
-                version,
-                MAX_METADATA_VALUE_LENGTH,
-            )?;
+            validate_bounded_non_empty("backend.version", version, MAX_METADATA_VALUE_LENGTH)?;
         }
 
         if let Some(calibration_id) = &self.calibration_id {
@@ -690,15 +661,7 @@ impl BackendExecutionMetadata {
 ///
 /// These values describe what happened during execution. They are not
 /// benchmark metrics.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionStatistics {
     /// Number of requested shots.
     pub requested_shots: u64,
@@ -720,7 +683,11 @@ pub struct ExecutionStatistics {
 
 impl ExecutionStatistics {
     /// Creates statistics for a request.
-    pub fn new(requested_shots: u64) -> Result<Self, ResponseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when the arguments are invalid.
+    pub const fn new(requested_shots: u64) -> Result<Self, ResponseError> {
         if requested_shots == 0 {
             return Err(ResponseError::InvalidShotCount);
         }
@@ -743,11 +710,14 @@ impl ExecutionStatistics {
     /// Returns whether execution is partial.
     #[must_use]
     pub const fn is_partial(&self) -> bool {
-        self.completed_shots > 0
-            && self.completed_shots < self.requested_shots
+        self.completed_shots > 0 && self.completed_shots < self.requested_shots
     }
 
     /// Validates the counters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ResponseError> {
         if self.requested_shots == 0 {
             return Err(ResponseError::InvalidShotCount);
@@ -855,6 +825,10 @@ pub struct ExecutionResponse {
 
 impl ExecutionResponse {
     /// Creates a response for a newly accepted request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate_without_fingerprint` fails.
     pub fn pending(
         request_id: ExecutionRequestId,
         backend_id: ExecutionBackendId,
@@ -880,12 +854,17 @@ impl ExecutionResponse {
             fingerprint: String::new(),
         };
 
-        response.validate()?;
+        // A pending response is not finalized yet, so it has no fingerprint.
+        response.validate_without_fingerprint()?;
 
         Ok(response)
     }
 
     /// Creates a completed response.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when the input violates this function's preconditions.
     pub fn completed(
         request_id: ExecutionRequestId,
         backend_id: ExecutionBackendId,
@@ -915,6 +894,10 @@ impl ExecutionResponse {
     }
 
     /// Creates a response representing partial execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when the input violates this function's preconditions.
     pub fn partially_completed(
         request_id: ExecutionRequestId,
         backend_id: ExecutionBackendId,
@@ -944,6 +927,10 @@ impl ExecutionResponse {
     }
 
     /// Creates a failed response with no observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when the input violates this function's preconditions.
     pub fn failed(
         request_id: ExecutionRequestId,
         backend_id: ExecutionBackendId,
@@ -980,15 +967,12 @@ impl ExecutionResponse {
     /// scientific acceptance criterion passed.
     #[must_use]
     pub const fn execution_succeeded(&self) -> bool {
-        matches!(
-            self.status,
-            ExecutionResponseStatus::Completed
-        )
+        matches!(self.status, ExecutionResponseStatus::Completed)
     }
 
     /// Returns whether some observations were produced.
     #[must_use]
-    pub fn has_observations(&self) -> bool {
+    pub const fn has_observations(&self) -> bool {
         !self.observations.is_empty()
     }
 
@@ -1006,26 +990,32 @@ impl ExecutionResponse {
 
     /// Returns the number of retained normalized observations.
     #[must_use]
-    pub fn observation_count(&self) -> usize {
+    pub const fn observation_count(&self) -> usize {
         self.observations.len()
+    }
+
+    /// Rejects changes to a completed response, whose fingerprint is final.
+    const fn ensure_mutable(&self) -> Result<(), ResponseError> {
+        if matches!(self.status, ExecutionResponseStatus::Completed) {
+            return Err(ResponseError::ImmutableCompletedResponse);
+        }
+
+        Ok(())
     }
 
     /// Adds a normalized observation.
     ///
     /// The response is marked as needing re-finalization after mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `ensure_mutable` or `check_observations` fails.
     pub fn push_observation(
         &mut self,
         observation: Observation,
         limits: &BenchmarkLimits,
     ) -> Result<(), ResponseError> {
-        if self.status.is_terminal()
-            && matches!(
-                self.status,
-                ExecutionResponseStatus::Completed
-            )
-        {
-            return Err(ResponseError::ImmutableCompletedResponse);
-        }
+        self.ensure_mutable()?;
 
         let next_count = self
             .observations
@@ -1041,9 +1031,7 @@ impl ExecutionResponse {
         }
 
         limits.check_observations(
-            u64::try_from(next_count).map_err(|_| {
-                ResponseError::ObservationCountOverflow
-            })?,
+            u64::try_from(next_count).map_err(|_| ResponseError::ObservationCountOverflow)?,
         )?;
 
         self.observations.push(observation);
@@ -1054,11 +1042,17 @@ impl ExecutionResponse {
     }
 
     /// Adds a structured diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `ensure_mutable`, `validate` or `check_diagnostics` fails.
     pub fn push_diagnostic(
         &mut self,
         diagnostic: ExecutionDiagnostic,
         limits: &BenchmarkLimits,
     ) -> Result<(), ResponseError> {
+        self.ensure_mutable()?;
+
         diagnostic.validate()?;
 
         let next_count = self
@@ -1084,17 +1078,19 @@ impl ExecutionResponse {
     }
 
     /// Adds response metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `ensure_mutable`, `insert_metadata` or `check_diagnostics` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
         value: impl Into<String>,
         limits: &BenchmarkLimits,
     ) -> Result<(), ResponseError> {
-        insert_metadata(
-            &mut self.metadata,
-            key.into(),
-            value.into(),
-        )?;
+        self.ensure_mutable()?;
+
+        insert_metadata(&mut self.metadata, key.into(), value.into())?;
 
         if self.metadata.len() > MAX_RESPONSE_METADATA_FIELDS {
             return Err(ResponseError::MetadataLimitExceeded {
@@ -1111,9 +1107,11 @@ impl ExecutionResponse {
     }
 
     /// Finalizes the response and calculates its deterministic fingerprint.
-    pub fn finalize(
-        &mut self,
-    ) -> Result<Self, ResponseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate_without_fingerprint`, `calculate_fingerprint` or `validate` fails.
+    pub fn finalize(&mut self) -> Result<Self, ResponseError> {
         self.validate_without_fingerprint()?;
 
         self.fingerprint = self.calculate_fingerprint()?;
@@ -1124,6 +1122,10 @@ impl ExecutionResponse {
     }
 
     /// Validates the complete response, including its fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate_without_fingerprint` or `calculate_fingerprint` fails.
     pub fn validate(&self) -> Result<(), ResponseError> {
         self.validate_without_fingerprint()?;
 
@@ -1148,9 +1150,11 @@ impl ExecutionResponse {
     ///
     /// This is useful while an executor is progressively constructing a
     /// response.
-    pub fn validate_without_fingerprint(
-        &self,
-    ) -> Result<(), ResponseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `validate`, `validate_metadata_map`, `validate_bounded_non_empty` or `validate_status_invariants` fails.
+    pub fn validate_without_fingerprint(&self) -> Result<(), ResponseError> {
         if self.schema_version != EXECUTION_RESPONSE_SCHEMA_VERSION {
             return Err(ResponseError::UnsupportedSchemaVersion {
                 version: self.schema_version,
@@ -1199,9 +1203,7 @@ impl ExecutionResponse {
 
         validate_metadata_map(&self.metadata)?;
 
-        if let Some(provider_execution_id) =
-            &self.provider_execution_id
-        {
+        if let Some(provider_execution_id) = &self.provider_execution_id {
             validate_bounded_non_empty(
                 "provider_execution_id",
                 provider_execution_id,
@@ -1229,14 +1231,15 @@ impl ExecutionResponse {
     /// Calculates the response fingerprint.
     ///
     /// The fingerprint excludes the fingerprint field itself.
-    pub fn calculate_fingerprint(
-        &self,
-    ) -> Result<String, ResponseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResponseError`] when `to_vec` fails.
+    pub fn calculate_fingerprint(&self) -> Result<String, ResponseError> {
         let material = FingerprintMaterial::from_response(self);
 
         let serialized =
-            serde_json::to_vec(&material)
-                .map_err(|_| ResponseError::FingerprintSerialization)?;
+            serde_json::to_vec(&material).map_err(|_| ResponseError::FingerprintSerialization)?;
 
         let digest = Sha256::digest(&serialized);
 
@@ -1263,9 +1266,7 @@ impl ExecutionResponse {
 
     /// Returns backend metadata, if available.
     #[must_use]
-    pub fn backend_metadata(
-        &self,
-    ) -> Option<&BackendExecutionMetadata> {
+    pub const fn backend_metadata(&self) -> Option<&BackendExecutionMetadata> {
         self.backend.as_ref()
     }
 
@@ -1275,93 +1276,67 @@ impl ExecutionResponse {
         self.timing
     }
 
-    fn validate_status_invariants(
-        &self,
-    ) -> Result<(), ResponseError> {
+    const fn validate_status_invariants(&self) -> Result<(), ResponseError> {
         match self.status {
             ExecutionResponseStatus::Pending => {
                 if self.statistics.attempts != 0 {
-                    return Err(
-                        ResponseError::InvalidPendingState,
-                    );
+                    return Err(ResponseError::InvalidPendingState);
                 }
 
                 if self.statistics.completed_shots != 0 {
-                    return Err(
-                        ResponseError::InvalidPendingState,
-                    );
+                    return Err(ResponseError::InvalidPendingState);
                 }
 
                 if !self.observations.is_empty() {
-                    return Err(
-                        ResponseError::InvalidPendingState,
-                    );
+                    return Err(ResponseError::InvalidPendingState);
                 }
             }
 
             ExecutionResponseStatus::Running => {
                 if self.statistics.attempts == 0 {
-                    return Err(
-                        ResponseError::InvalidRunningState,
-                    );
+                    return Err(ResponseError::InvalidRunningState);
                 }
             }
 
             ExecutionResponseStatus::Completed => {
                 if !self.statistics.is_complete() {
-                    return Err(
-                        ResponseError::InvalidCompletedState,
-                    );
+                    return Err(ResponseError::InvalidCompletedState);
                 }
 
                 if self.statistics.failed_shots != 0 {
-                    return Err(
-                        ResponseError::InvalidCompletedState,
-                    );
+                    return Err(ResponseError::InvalidCompletedState);
                 }
 
                 if self.statistics.attempts == 0 {
-                    return Err(
-                        ResponseError::InvalidCompletedState,
-                    );
+                    return Err(ResponseError::InvalidCompletedState);
                 }
             }
 
             ExecutionResponseStatus::PartiallyCompleted => {
                 if self.statistics.completed_shots == 0 {
-                    return Err(
-                        ResponseError::InvalidPartialState,
-                    );
+                    return Err(ResponseError::InvalidPartialState);
                 }
 
                 if self.statistics.is_complete() {
-                    return Err(
-                        ResponseError::InvalidPartialState,
-                    );
+                    return Err(ResponseError::InvalidPartialState);
                 }
             }
 
             ExecutionResponseStatus::Cancelled => {
                 if self.statistics.is_complete() {
-                    return Err(
-                        ResponseError::InvalidCancelledState,
-                    );
+                    return Err(ResponseError::InvalidCancelledState);
                 }
             }
 
             ExecutionResponseStatus::Failed => {
                 if self.statistics.is_complete() {
-                    return Err(
-                        ResponseError::InvalidFailedState,
-                    );
+                    return Err(ResponseError::InvalidFailedState);
                 }
             }
 
             ExecutionResponseStatus::TimedOut => {
                 if self.statistics.is_complete() {
-                    return Err(
-                        ResponseError::InvalidTimedOutState,
-                    );
+                    return Err(ResponseError::InvalidTimedOutState);
                 }
             }
         }
@@ -1397,16 +1372,13 @@ struct FingerprintMaterial<'a> {
 }
 
 impl<'a> FingerprintMaterial<'a> {
-    fn from_response(
-        response: &'a ExecutionResponse,
-    ) -> Self {
+    fn from_response(response: &'a ExecutionResponse) -> Self {
         Self {
             schema_version: response.schema_version,
             schema_id: response.schema_id.as_str(),
             request_id: &response.request_id,
             backend_id: &response.backend_id,
-            provider_execution_id:
-                &response.provider_execution_id,
+            provider_execution_id: &response.provider_execution_id,
             status: response.status,
             statistics: response.statistics,
             observations: &response.observations,
@@ -1515,10 +1487,11 @@ pub enum ResponseError {
 }
 
 impl fmt::Display for ResponseError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedSchemaVersion { version } => {
                 write!(
@@ -1528,57 +1501,36 @@ impl fmt::Display for ResponseError {
             }
 
             Self::InvalidSchemaId => {
-                formatter.write_str(
-                    "invalid execution-response schema identifier",
-                )
+                formatter.write_str("invalid execution-response schema identifier")
             }
 
             Self::InvalidRequestId => {
-                formatter.write_str(
-                    "execution response contains an invalid request ID",
-                )
+                formatter.write_str("execution response contains an invalid request ID")
             }
 
             Self::InvalidBackendId => {
-                formatter.write_str(
-                    "execution response contains an invalid backend ID",
-                )
+                formatter.write_str("execution response contains an invalid backend ID")
             }
 
             Self::InvalidShotCount => {
-                formatter.write_str(
-                    "execution response must contain at least one requested shot",
-                )
+                formatter.write_str("execution response must contain at least one requested shot")
             }
 
             Self::ShotCountInconsistent => {
-                formatter.write_str(
-                    "execution shot counters are inconsistent",
-                )
+                formatter.write_str("execution shot counters are inconsistent")
             }
 
-            Self::ShotCountOverflow => {
-                formatter.write_str(
-                    "execution shot counter overflowed",
-                )
-            }
+            Self::ShotCountOverflow => formatter.write_str("execution shot counter overflowed"),
 
             Self::AttemptCountInconsistent => {
-                formatter.write_str(
-                    "execution attempt counters are inconsistent",
-                )
+                formatter.write_str("execution attempt counters are inconsistent")
             }
 
             Self::ObservationCountOverflow => {
-                formatter.write_str(
-                    "execution observation count overflowed",
-                )
+                formatter.write_str("execution observation count overflowed")
             }
 
-            Self::ObservationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ObservationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "execution response contains {requested} observations; maximum is {maximum}"
@@ -1586,25 +1538,17 @@ impl fmt::Display for ResponseError {
             }
 
             Self::DiagnosticCountOverflow => {
-                formatter.write_str(
-                    "execution diagnostic count overflowed",
-                )
+                formatter.write_str("execution diagnostic count overflowed")
             }
 
-            Self::DiagnosticLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DiagnosticLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "execution response contains {requested} diagnostics; maximum is {maximum}"
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "execution response contains {requested} metadata fields; maximum is {maximum}"
@@ -1612,136 +1556,89 @@ impl fmt::Display for ResponseError {
             }
 
             Self::InvalidMetadataKey => {
-                formatter.write_str(
-                    "execution response metadata key is invalid",
-                )
+                formatter.write_str("execution response metadata key is invalid")
             }
 
             Self::InvalidMetadataValue => {
-                formatter.write_str(
-                    "execution response metadata value is invalid",
-                )
+                formatter.write_str("execution response metadata value is invalid")
             }
 
             Self::MetadataKeyTooLong => {
-                formatter.write_str(
-                    "execution response metadata key is too long",
-                )
+                formatter.write_str("execution response metadata key is too long")
             }
 
             Self::MetadataValueTooLong => {
-                formatter.write_str(
-                    "execution response metadata value is too long",
-                )
+                formatter.write_str("execution response metadata value is too long")
             }
 
             Self::TooManyMetadataFields => {
-                formatter.write_str(
-                    "execution response contains too many metadata fields",
-                )
+                formatter.write_str("execution response contains too many metadata fields")
             }
 
             Self::MetadataSizeOverflow => {
-                formatter.write_str(
-                    "execution response metadata size overflowed",
-                )
+                formatter.write_str("execution response metadata size overflowed")
             }
 
             Self::InvalidDiagnostic { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid execution diagnostic {field}: {reason}"
-                )
+                write!(formatter, "invalid execution diagnostic {field}: {reason}")
             }
 
             Self::ProviderExecutionIdTooLong => {
-                formatter.write_str(
-                    "provider execution ID is too long",
-                )
+                formatter.write_str("provider execution ID is too long")
             }
 
             Self::TimestampOrderInvalid => {
-                formatter.write_str(
-                    "execution response timestamps are out of order",
-                )
+                formatter.write_str("execution response timestamps are out of order")
             }
 
-            Self::TimingOverflow => {
-                formatter.write_str(
-                    "execution timing arithmetic overflowed",
-                )
-            }
+            Self::TimingOverflow => formatter.write_str("execution timing arithmetic overflowed"),
 
             Self::InvalidPendingState => {
-                formatter.write_str(
-                    "pending response contains execution work",
-                )
+                formatter.write_str("pending response contains execution work")
             }
 
             Self::InvalidRunningState => {
-                formatter.write_str(
-                    "running response must contain at least one attempt",
-                )
+                formatter.write_str("running response must contain at least one attempt")
             }
 
             Self::InvalidCompletedState => {
-                formatter.write_str(
-                    "completed response does not contain a complete execution",
-                )
+                formatter.write_str("completed response does not contain a complete execution")
             }
 
             Self::InvalidPartialState => {
-                formatter.write_str(
-                    "partially completed response has invalid shot counters",
-                )
+                formatter.write_str("partially completed response has invalid shot counters")
             }
 
             Self::InvalidCancelledState => {
-                formatter.write_str(
-                    "cancelled response cannot contain complete execution",
-                )
+                formatter.write_str("cancelled response cannot contain complete execution")
             }
 
             Self::InvalidFailedState => {
-                formatter.write_str(
-                    "failed response cannot contain complete execution",
-                )
+                formatter.write_str("failed response cannot contain complete execution")
             }
 
             Self::InvalidTimedOutState => {
-                formatter.write_str(
-                    "timed-out response cannot contain complete execution",
-                )
+                formatter.write_str("timed-out response cannot contain complete execution")
             }
 
             Self::MissingFingerprint => {
-                formatter.write_str(
-                    "execution response has not been finalized",
-                )
+                formatter.write_str("execution response has not been finalized")
             }
 
             Self::FingerprintTooLong => {
-                formatter.write_str(
-                    "execution response fingerprint is too long",
-                )
+                formatter.write_str("execution response fingerprint is too long")
             }
 
             Self::FingerprintMismatch => {
-                formatter.write_str(
-                    "execution response fingerprint does not match its payload",
-                )
+                formatter.write_str("execution response fingerprint does not match its payload")
             }
 
             Self::FingerprintSerialization => {
-                formatter.write_str(
-                    "execution response could not be serialized for fingerprinting",
-                )
+                formatter.write_str("execution response could not be serialized for fingerprinting")
             }
 
             Self::ImmutableCompletedResponse => {
-                formatter.write_str(
-                    "a completed execution response cannot be mutated",
-                )
+                formatter.write_str("a completed execution response cannot be mutated")
             }
 
             Self::Limit(error) => error.fmt(formatter),
@@ -1805,9 +1702,7 @@ fn validate_bounded_non_empty(
     Ok(())
 }
 
-fn validate_metadata_map(
-    metadata: &BTreeMap<String, String>,
-) -> Result<(), ResponseError> {
+fn validate_metadata_map(metadata: &BTreeMap<String, String>) -> Result<(), ResponseError> {
     if metadata.len() > MAX_RESPONSE_METADATA_FIELDS {
         return Err(ResponseError::TooManyMetadataFields);
     }
@@ -1833,9 +1728,7 @@ fn validate_metadata_map(
 
         total_bytes = total_bytes
             .checked_add(key.len())
-            .and_then(|value_size| {
-                value_size.checked_add(value.len())
-            })
+            .and_then(|value_size| value_size.checked_add(value.len()))
             .ok_or(ResponseError::MetadataSizeOverflow)?;
     }
 
@@ -1863,9 +1756,7 @@ fn insert_metadata(
         return Err(ResponseError::MetadataValueTooLong);
     }
 
-    if !metadata.contains_key(&key)
-        && metadata.len() >= MAX_RESPONSE_METADATA_FIELDS
-    {
+    if !metadata.contains_key(&key) && metadata.len() >= MAX_RESPONSE_METADATA_FIELDS {
         return Err(ResponseError::TooManyMetadataFields);
     }
 
@@ -1898,13 +1789,11 @@ mod tests {
     use super::*;
 
     fn request_id() -> ExecutionRequestId {
-        ExecutionRequestId::new("benchmark-execution-001")
-            .expect("valid request ID")
+        ExecutionRequestId::new("benchmark-execution-001").expect("valid request ID")
     }
 
     fn backend_id() -> ExecutionBackendId {
-        ExecutionBackendId::new("local.simulator")
-            .expect("valid backend ID")
+        ExecutionBackendId::new("local.simulator").expect("valid backend ID")
     }
 
     fn statistics_complete() -> ExecutionStatistics {
@@ -1959,17 +1848,10 @@ mod tests {
 
     #[test]
     fn pending_response_has_no_attempts() {
-        let response = ExecutionResponse::pending(
-            request_id(),
-            backend_id(),
-            100,
-        )
-        .expect("valid pending response");
+        let response = ExecutionResponse::pending(request_id(), backend_id(), 100)
+            .expect("valid pending response");
 
-        assert_eq!(
-            response.status,
-            ExecutionResponseStatus::Pending
-        );
+        assert_eq!(response.status, ExecutionResponseStatus::Pending);
 
         assert!(response.fingerprint.is_empty());
     }
@@ -1988,10 +1870,7 @@ mod tests {
 
         let response = result.expect("valid response");
 
-        assert_eq!(
-            response.status,
-            ExecutionResponseStatus::Completed
-        );
+        assert_eq!(response.status, ExecutionResponseStatus::Completed);
 
         assert_eq!(response.fingerprint.len(), 64);
         assert!(response.validate().is_ok());
@@ -2017,10 +1896,7 @@ mod tests {
         )
         .expect("valid response");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
@@ -2036,15 +1912,9 @@ mod tests {
 
         response
             .metadata
-            .insert(
-                "provider".to_owned(),
-                "test".to_owned(),
-            );
+            .insert("provider".to_owned(), "test".to_owned());
 
-        assert_eq!(
-            response.validate(),
-            Err(ResponseError::FingerprintMismatch)
-        );
+        assert_eq!(response.validate(), Err(ResponseError::FingerprintMismatch));
     }
 
     #[test]
@@ -2069,27 +1939,17 @@ mod tests {
 
     #[test]
     fn diagnostic_validation_rejects_empty_message() {
-        let result = ExecutionDiagnostic::new(
-            ExecutionDiagnosticSeverity::Error,
-            "EXECUTION_FAILED",
-            "",
-        );
+        let result =
+            ExecutionDiagnostic::new(ExecutionDiagnosticSeverity::Error, "EXECUTION_FAILED", "");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn backend_metadata_is_deterministic() {
-        let metadata =
-            BackendExecutionMetadata::new(
-                "zamani",
-                "simulator",
-            )
+        let metadata = BackendExecutionMetadata::new("zamani", "simulator")
             .expect("valid metadata")
-            .with_attribute(
-                "implementation",
-                "reference",
-            )
+            .with_attribute("implementation", "reference")
             .expect("valid attribute");
 
         assert_eq!(
@@ -2124,18 +1984,10 @@ mod tests {
         )
         .expect("valid diagnostic");
 
-        let response = ExecutionResponse::failed(
-            request_id(),
-            backend_id(),
-            100,
-            diagnostic,
-        )
-        .expect("valid failed response");
+        let response = ExecutionResponse::failed(request_id(), backend_id(), 100, diagnostic)
+            .expect("valid failed response");
 
-        assert_eq!(
-            response.status,
-            ExecutionResponseStatus::Failed
-        );
+        assert_eq!(response.status, ExecutionResponseStatus::Failed);
 
         assert_eq!(response.diagnostics.len(), 1);
         assert!(response.validate().is_ok());
@@ -2153,18 +2005,11 @@ mod tests {
         .expect("valid response");
 
         let result = response.push_diagnostic(
-            ExecutionDiagnostic::new(
-                ExecutionDiagnosticSeverity::Warning,
-                "TEST",
-                "test",
-            )
-            .expect("valid diagnostic"),
+            ExecutionDiagnostic::new(ExecutionDiagnosticSeverity::Warning, "TEST", "test")
+                .expect("valid diagnostic"),
             &BenchmarkLimits::default(),
         );
 
-        assert_eq!(
-            result,
-            Err(ResponseError::ImmutableCompletedResponse)
-        );
+        assert_eq!(result, Err(ResponseError::ImmutableCompletedResponse));
     }
 }

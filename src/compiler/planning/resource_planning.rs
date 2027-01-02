@@ -97,23 +97,15 @@ use std::fmt;
 use crate::compiler::configuration::target::TargetId;
 
 use crate::compiler::planning::capability_matching::{
-    CapabilityMatchReport,
-    TargetCapabilityMatch,
-    TargetMatchDisposition,
+    CapabilityMatchReport, TargetCapabilityMatch, TargetMatchDisposition,
 };
 
 use crate::frontend::semantic::resources::constraints::{
-    ExpressionValueResolution,
-    ResourceConstraintResolver,
-    ResourceValueResolution,
+    ExpressionValueResolution, ResourceConstraintResolver, ResourceValueResolution,
 };
 
 use crate::frontend::semantic::resources::model::{
-    ExactQuantity,
-    ResourceIntent,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceRequirement,
+    ExactQuantity, ResourceIntent, ResourceKind, ResourceQuantity, ResourceRequirement,
     ResourceUnit,
 };
 
@@ -122,8 +114,7 @@ use crate::frontend::semantic::resources::model::{
 // ============================================================================
 
 /// Stable architectural identity.
-pub const RESOURCE_PLANNING_MODULE_NAME: &str =
-    "zamani.compiler.planning.resource_planning";
+pub const RESOURCE_PLANNING_MODULE_NAME: &str = "zamani.compiler.planning.resource_planning";
 
 /// Resource-planning API version.
 ///
@@ -163,11 +154,7 @@ impl ResourceEvidenceSnapshot {
     where
         R: ResourceConstraintResolver + 'static,
     {
-        Self::from_boxed(
-            target_id,
-            snapshot_id,
-            Box::new(resolver),
-        )
+        Self::from_boxed(target_id, snapshot_id, Box::new(resolver))
     }
 
     /// Creates a target-bound snapshot from an existing resolver.
@@ -179,19 +166,15 @@ impl ResourceEvidenceSnapshot {
         let snapshot_id = snapshot_id.into();
 
         if snapshot_id.trim().is_empty() {
-            return Err(
-                ResourcePlanningError::InvalidSnapshotId(
-                    "snapshot identity cannot be empty".to_owned(),
-                ),
-            );
+            return Err(ResourcePlanningError::InvalidSnapshotId(
+                "snapshot identity cannot be empty".to_owned(),
+            ));
         }
 
         if snapshot_id.chars().any(char::is_control) {
-            return Err(
-                ResourcePlanningError::InvalidSnapshotId(
-                    "snapshot identity contains control characters".to_owned(),
-                ),
-            );
+            return Err(ResourcePlanningError::InvalidSnapshotId(
+                "snapshot identity contains control characters".to_owned(),
+            ));
         }
 
         Ok(Self {
@@ -267,10 +250,7 @@ pub struct ResourceEvidenceError {
 impl ResourceEvidenceError {
     /// Constructs a provider error.
     #[must_use]
-    pub fn new(
-        target: TargetId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(target: TargetId, message: impl Into<String>) -> Self {
         Self {
             target,
             message: message.into(),
@@ -279,15 +259,11 @@ impl ResourceEvidenceError {
 }
 
 impl fmt::Display for ResourceEvidenceError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
             "resource evidence failed for target `{}`: {}",
-            self.target,
-            self.message
+            self.target, self.message
         )
     }
 }
@@ -299,16 +275,7 @@ impl Error for ResourceEvidenceError {}
 // ============================================================================
 
 /// Classification of semantic resource intent.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 #[non_exhaustive]
 pub enum ResourceDemandClass {
     /// Mandatory quantitative demand.
@@ -331,12 +298,11 @@ impl ResourceDemandClass {
         match intent {
             ResourceIntent::Required => Self::Mandatory,
 
-            ResourceIntent::Preferred
-            | ResourceIntent::Hint => Self::Advisory,
+            ResourceIntent::Preferred | ResourceIntent::Hint => Self::Advisory,
 
-            ResourceIntent::Allowed
-            | ResourceIntent::Forbidden
-            | ResourceIntent::Budget => Self::Policy,
+            ResourceIntent::Allowed | ResourceIntent::Forbidden | ResourceIntent::Budget => {
+                Self::Policy
+            }
 
             _ => Self::Unknown,
         }
@@ -348,14 +314,7 @@ impl ResourceDemandClass {
 // ============================================================================
 
 /// Result of assessing one quantitative demand.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum DemandDisposition {
     /// Evidence proves sufficient capacity.
@@ -405,14 +364,7 @@ impl DemandDisposition {
 // ============================================================================
 
 /// Overall resource assessment for a target.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 #[non_exhaustive]
 pub enum TargetResourceDisposition {
     /// Capability matching did not admit the target.
@@ -447,11 +399,7 @@ impl TargetResourceDisposition {
     /// Whether mandatory resource demands are proven satisfied.
     #[must_use]
     pub const fn mandatory_demands_satisfied(self) -> bool {
-        matches!(
-            self,
-            Self::Feasible
-                | Self::FeasibleWithUnmetPreferences
-        )
+        matches!(self, Self::Feasible | Self::FeasibleWithUnmetPreferences)
     }
 
     /// Whether mandatory resource infeasibility is proven.
@@ -615,9 +563,7 @@ pub struct ResourcePolicyObligation {
 
     unit: Option<ResourceUnit>,
 
-    source_node: Option<
-        crate::frontend::ast::node::node_id::NodeId
-    >,
+    source_node: Option<crate::frontend::ast::node::node_id::NodeId>,
 
     requires_downstream_evaluation: bool,
 }
@@ -655,9 +601,7 @@ impl ResourcePolicyObligation {
 
     /// Returns original source node.
     #[must_use]
-    pub const fn source_node(
-        &self,
-    ) -> Option<crate::frontend::ast::node::node_id::NodeId> {
+    pub const fn source_node(&self) -> Option<crate::frontend::ast::node::node_id::NodeId> {
         self.source_node
     }
 
@@ -767,10 +711,7 @@ pub struct ResourcePlanningReport {
 }
 
 impl ResourcePlanningReport {
-    fn new(
-        discovery_complete: bool,
-        requirement_count: usize,
-    ) -> Self {
+    fn new(discovery_complete: bool, requirement_count: usize) -> Self {
         Self {
             targets: Vec::new(),
             discovery_complete,
@@ -785,41 +726,26 @@ impl ResourcePlanningReport {
     }
 
     /// Returns proven feasible targets.
-    pub fn feasible_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetResourcePlan> {
+    pub fn feasible_targets(&self) -> impl Iterator<Item = &TargetResourcePlan> {
         self.targets
             .iter()
             .filter(|target| target.is_resource_feasible())
     }
 
     /// Returns proven infeasible targets.
-    pub fn infeasible_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetResourcePlan> {
-        self.targets
-            .iter()
-            .filter(|target| target.is_infeasible())
+    pub fn infeasible_targets(&self) -> impl Iterator<Item = &TargetResourcePlan> {
+        self.targets.iter().filter(|target| target.is_infeasible())
     }
 
     /// Returns unresolved targets.
-    pub fn unresolved_targets(
-        &self,
-    ) -> impl Iterator<Item = &TargetResourcePlan> {
-        self.targets
-            .iter()
-            .filter(|target| target.is_unresolved())
+    pub fn unresolved_targets(&self) -> impl Iterator<Item = &TargetResourcePlan> {
+        self.targets.iter().filter(|target| target.is_unresolved())
     }
 
     /// Finds a target by identity.
     #[must_use]
-    pub fn target(
-        &self,
-        id: &TargetId,
-    ) -> Option<&TargetResourcePlan> {
-        self.targets
-            .iter()
-            .find(|target| target.target_id() == id)
+    pub fn target(&self, id: &TargetId) -> Option<&TargetResourcePlan> {
+        self.targets.iter().find(|target| target.target_id() == id)
     }
 
     /// Returns target count.
@@ -850,10 +776,7 @@ impl ResourcePlanningReport {
     /// discovery is complete.
     #[must_use]
     pub fn is_complete(&self) -> bool {
-        self.discovery_complete
-            && self.targets.iter().all(|target| {
-                !target.is_unresolved()
-            })
+        self.discovery_complete && self.targets.iter().all(|target| !target.is_unresolved())
     }
 
     /// Whether at least one target is proven resource-feasible.
@@ -897,22 +820,14 @@ impl ResourcePlanner {
             let result = if !candidate.is_eligible_for_planning() {
                 skipped_target(candidate)
             } else {
-                match evidence_provider.snapshot_for(
-                    candidate.target_id(),
-                ) {
+                match evidence_provider.snapshot_for(candidate.target_id()) {
                     Ok(Some(snapshot)) => {
-                        plan_target_with_snapshot(
-                            candidate,
-                            requirements,
-                            snapshot,
-                        )
+                        plan_target_with_snapshot(candidate, requirements, snapshot)
                     }
 
                     Ok(None) => unavailable_target(candidate),
 
-                    Err(error) => {
-                        failed_target(candidate, error)
-                    }
+                    Err(error) => failed_target(candidate, error),
                 }
             };
 
@@ -935,11 +850,7 @@ impl ResourcePlanner {
             return skipped_target(candidate);
         }
 
-        plan_target_with_snapshot(
-            candidate,
-            requirements,
-            snapshot,
-        )
+        plan_target_with_snapshot(candidate, requirements, snapshot)
     }
 
     /// Returns module identity.
@@ -973,40 +884,25 @@ fn resolve_quantity(
     resolver: &dyn ResourceConstraintResolver,
 ) -> QuantityResolution {
     match quantity {
-        ResourceQuantity::Known(value) => {
-            QuantityResolution::Known(value.clone())
-        }
+        ResourceQuantity::Known(value) => QuantityResolution::Known(value.clone()),
 
-        ResourceQuantity::Symbolic(expression) => {
-            match resolver.expression_value(*expression) {
-                Ok(ExpressionValueResolution::Known(value)) => {
-                    QuantityResolution::Known(value)
-                }
+        ResourceQuantity::Symbolic(expression) => match resolver.expression_value(*expression) {
+            Ok(ExpressionValueResolution::Known(value)) => QuantityResolution::Known(value),
 
-                Ok(ExpressionValueResolution::Symbolic)
-                | Ok(ExpressionValueResolution::Runtime) => {
-                    QuantityResolution::Unresolved
-                }
-
-                Ok(ExpressionValueResolution::Invalid(message)) => {
-                    QuantityResolution::Invalid(message)
-                }
-
-                Err(message) => {
-                    QuantityResolution::Invalid(message)
-                }
-
-                _ => QuantityResolution::Unresolved,
+            Ok(ExpressionValueResolution::Symbolic) | Ok(ExpressionValueResolution::Runtime) => {
+                QuantityResolution::Unresolved
             }
-        }
 
-        ResourceQuantity::Runtime(_) => {
-            QuantityResolution::Unresolved
-        }
+            Ok(ExpressionValueResolution::Invalid(message)) => QuantityResolution::Invalid(message),
 
-        ResourceQuantity::Unspecified => {
-            QuantityResolution::Unresolved
-        }
+            Err(message) => QuantityResolution::Invalid(message),
+
+            _ => QuantityResolution::Unresolved,
+        },
+
+        ResourceQuantity::Runtime(_) => QuantityResolution::Unresolved,
+
+        ResourceQuantity::Unspecified => QuantityResolution::Unresolved,
 
         _ => QuantityResolution::Unresolved,
     }
@@ -1044,10 +940,7 @@ struct DemandAccumulator {
 }
 
 impl DemandAccumulator {
-    fn new(
-        kind: ResourceKind,
-        unit: Option<ResourceUnit>,
-    ) -> Self {
+    fn new(kind: ResourceKind, unit: Option<ResourceUnit>) -> Self {
         Self {
             kind,
             unit,
@@ -1076,8 +969,7 @@ impl DemandAccumulator {
 
             ResourceDemandClass::Advisory => &mut self.advisory,
 
-            ResourceDemandClass::Policy
-            | ResourceDemandClass::Unknown => return,
+            ResourceDemandClass::Policy | ResourceDemandClass::Unknown => return,
         };
 
         let resolution = resolve_quantity(quantity, resolver);
@@ -1095,39 +987,33 @@ impl DemandAccumulator {
         }
 
         match resolution {
-            QuantityResolution::Known(value) => {
-                match destination.take() {
-                    Some(current) => {
-                        match add_exact_quantities(&current, &value) {
-                            Ok(total) => {
-                                *destination = Some(total);
+            QuantityResolution::Known(value) => match destination.take() {
+                Some(current) => match add_exact_quantities(&current, &value) {
+                    Ok(total) => {
+                        *destination = Some(total);
+                    }
+
+                    Err(error) => {
+                        match class {
+                            ResourceDemandClass::Mandatory => {
+                                self.mandatory_invalid = true;
                             }
 
-                            Err(error) => {
-                                match class {
-                                    ResourceDemandClass::Mandatory => {
-                                        self.mandatory_invalid = true;
-                                    }
-
-                                    ResourceDemandClass::Advisory => {
-                                        self.advisory_invalid = true;
-                                    }
-
-                                    _ => {}
-                                }
-
-                                self.invalid_messages.push(
-                                    error.to_string(),
-                                );
+                            ResourceDemandClass::Advisory => {
+                                self.advisory_invalid = true;
                             }
+
+                            _ => {}
                         }
-                    }
 
-                    None => {
-                        *destination = Some(value);
+                        self.invalid_messages.push(error.to_string());
                     }
+                },
+
+                None => {
+                    *destination = Some(value);
                 }
-            }
+            },
 
             QuantityResolution::Unresolved => {
                 match class {
@@ -1194,10 +1080,7 @@ fn plan_target_with_snapshot(
         };
     }
 
-    let mut groups: BTreeMap<
-        (String, Option<ResourceUnit>),
-        DemandAccumulator,
-    > = BTreeMap::new();
+    let mut groups: BTreeMap<(String, Option<ResourceUnit>), DemandAccumulator> = BTreeMap::new();
 
     let mut policy_obligations = Vec::new();
 
@@ -1212,24 +1095,18 @@ fn plan_target_with_snapshot(
 
         if matches!(
             class,
-            ResourceDemandClass::Policy
-                | ResourceDemandClass::Unknown
+            ResourceDemandClass::Policy | ResourceDemandClass::Unknown
         ) {
-            policy_obligations.push(
-                ResourcePolicyObligation {
-                    requirement_index: index,
-                    resource_kind: kind_name,
-                    intent,
-                    quantity: requirement.quantity().clone(),
-                    unit: requirement.unit().cloned(),
-                    source_node: requirement.source_node(),
+            policy_obligations.push(ResourcePolicyObligation {
+                requirement_index: index,
+                resource_kind: kind_name,
+                intent,
+                quantity: requirement.quantity().clone(),
+                unit: requirement.unit().cloned(),
+                source_node: requirement.source_node(),
 
-                    requires_downstream_evaluation: !matches!(
-                        intent,
-                        ResourceIntent::Allowed
-                    ),
-                },
-            );
+                requires_downstream_evaluation: !matches!(intent, ResourceIntent::Allowed),
+            });
 
             continue;
         }
@@ -1240,16 +1117,9 @@ fn plan_target_with_snapshot(
 
         let accumulator = groups
             .entry(key)
-            .or_insert_with(|| {
-                DemandAccumulator::new(kind, unit)
-            });
+            .or_insert_with(|| DemandAccumulator::new(kind, unit));
 
-        accumulator.add(
-            class,
-            requirement.quantity(),
-            index,
-            snapshot.resolver(),
-        );
+        accumulator.add(class, requirement.quantity(), index, snapshot.resolver());
     }
 
     let mut dimensions = Vec::new();
@@ -1265,48 +1135,30 @@ fn plan_target_with_snapshot(
     let mut advisory_unresolved = false;
 
     for accumulator in groups.into_values() {
-        let assessment = assess_dimension(
-            &accumulator,
-            snapshot.resolver(),
-        );
+        let assessment = assess_dimension(&accumulator, snapshot.resolver());
 
-        mandatory_insufficient |= assessment
-            .mandatory_disposition()
-            .is_insufficient();
+        mandatory_insufficient |= assessment.mandatory_disposition().is_insufficient();
 
-        mandatory_unresolved |= assessment
-            .mandatory_disposition()
-            .is_unresolved();
+        mandatory_unresolved |= assessment.mandatory_disposition().is_unresolved();
 
-        mandatory_invalid |= assessment
-            .mandatory_disposition()
-            .is_invalid();
+        mandatory_invalid |= assessment.mandatory_disposition().is_invalid();
 
-        advisory_unmet |= assessment
-            .advisory_disposition()
-            .is_insufficient();
+        advisory_unmet |= assessment.advisory_disposition().is_insufficient();
 
-        advisory_unresolved |= assessment
-            .advisory_disposition()
-            .is_unresolved();
+        advisory_unresolved |= assessment.advisory_disposition().is_unresolved();
 
         dimensions.push(assessment);
     }
 
     let requires_policy_evaluation = policy_obligations
         .iter()
-        .any(
-            ResourcePolicyObligation::requires_downstream_evaluation,
-        );
+        .any(ResourcePolicyObligation::requires_downstream_evaluation);
 
     let disposition = if mandatory_invalid {
         TargetResourceDisposition::InvalidEvidence
     } else if mandatory_insufficient {
         TargetResourceDisposition::Infeasible
-    } else if mandatory_unresolved
-        || advisory_unresolved
-        || requires_policy_evaluation
-    {
+    } else if mandatory_unresolved || advisory_unresolved || requires_policy_evaluation {
         TargetResourceDisposition::Unresolved
     } else if advisory_unmet {
         TargetResourceDisposition::FeasibleWithUnmetPreferences
@@ -1352,36 +1204,29 @@ fn assess_dimension(
 
         advisory_disposition: DemandDisposition::NotRequested,
 
-        mandatory_requirement_indices:
-            accumulator.mandatory_indices.clone(),
+        mandatory_requirement_indices: accumulator.mandatory_indices.clone(),
 
-        advisory_requirement_indices:
-            accumulator.advisory_indices.clone(),
+        advisory_requirement_indices: accumulator.advisory_indices.clone(),
 
-        unresolved_requirement_indices:
-            accumulator.unresolved_indices.clone(),
+        unresolved_requirement_indices: accumulator.unresolved_indices.clone(),
 
         explanation: String::new(),
     };
 
     if accumulator.mandatory_invalid {
-        assessment.mandatory_disposition =
-            DemandDisposition::Invalid;
+        assessment.mandatory_disposition = DemandDisposition::Invalid;
     }
 
     if accumulator.advisory_invalid {
-        assessment.advisory_disposition =
-            DemandDisposition::Invalid;
+        assessment.advisory_disposition = DemandDisposition::Invalid;
     }
 
     if accumulator.mandatory_unknown {
-        assessment.mandatory_disposition =
-            DemandDisposition::Unresolved;
+        assessment.mandatory_disposition = DemandDisposition::Unresolved;
     }
 
     if accumulator.advisory_unknown {
-        assessment.advisory_disposition =
-            DemandDisposition::Unresolved;
+        assessment.advisory_disposition = DemandDisposition::Unresolved;
     }
 
     let needs_capacity = accumulator.mandatory.is_some()
@@ -1390,8 +1235,7 @@ fn assess_dimension(
         || accumulator.advisory_unknown;
 
     if !needs_capacity {
-        assessment.explanation =
-            "no quantitative capacity demand exists".to_owned();
+        assessment.explanation = "no quantitative capacity demand exists".to_owned();
 
         return assessment;
     }
@@ -1405,60 +1249,42 @@ fn assess_dimension(
             value
         }
 
-        Ok(ResourceValueResolution::Symbolic { .. })
-        | Ok(ResourceValueResolution::Unavailable) => {
-            if accumulator.mandatory.is_some()
-                || accumulator.mandatory_unknown
-            {
-                assessment.mandatory_disposition =
-                    DemandDisposition::Unresolved;
+        Ok(ResourceValueResolution::Symbolic { .. }) | Ok(ResourceValueResolution::Unavailable) => {
+            if accumulator.mandatory.is_some() || accumulator.mandatory_unknown {
+                assessment.mandatory_disposition = DemandDisposition::Unresolved;
             }
 
-            if accumulator.advisory.is_some()
-                || accumulator.advisory_unknown
-            {
-                assessment.advisory_disposition =
-                    DemandDisposition::Unresolved;
+            if accumulator.advisory.is_some() || accumulator.advisory_unknown {
+                assessment.advisory_disposition = DemandDisposition::Unresolved;
             }
 
-            assessment.explanation =
-                "resource capacity is unavailable or symbolic; \
+            assessment.explanation = "resource capacity is unavailable or symbolic; \
                  missing evidence is not unlimited capacity"
-                    .to_owned();
+                .to_owned();
 
             return assessment;
         }
 
         Err(message) => {
-            if accumulator.mandatory.is_some()
-                || accumulator.mandatory_unknown
-            {
-                assessment.mandatory_disposition =
-                    DemandDisposition::Invalid;
+            if accumulator.mandatory.is_some() || accumulator.mandatory_unknown {
+                assessment.mandatory_disposition = DemandDisposition::Invalid;
             }
 
-            if accumulator.advisory.is_some()
-                || accumulator.advisory_unknown
-            {
-                assessment.advisory_disposition =
-                    DemandDisposition::Invalid;
+            if accumulator.advisory.is_some() || accumulator.advisory_unknown {
+                assessment.advisory_disposition = DemandDisposition::Invalid;
             }
 
-            assessment.explanation =
-                format!("resource evidence resolution failed: {message}");
+            assessment.explanation = format!("resource evidence resolution failed: {message}");
 
             return assessment;
         }
 
         _ => {
-            assessment.mandatory_disposition =
-                DemandDisposition::Invalid;
+            assessment.mandatory_disposition = DemandDisposition::Invalid;
 
-            assessment.advisory_disposition =
-                DemandDisposition::Invalid;
+            assessment.advisory_disposition = DemandDisposition::Invalid;
 
-            assessment.explanation =
-                "unsupported resource evidence state".to_owned();
+            assessment.explanation = "unsupported resource evidence state".to_owned();
 
             return assessment;
         }
@@ -1468,9 +1294,7 @@ fn assess_dimension(
     //
     // A preference must never increase or modify mandatory demand.
 
-    if !accumulator.mandatory_invalid
-        && !accumulator.mandatory_unknown
-    {
+    if !accumulator.mandatory_invalid && !accumulator.mandatory_unknown {
         if let Some(required) = &accumulator.mandatory {
             assessment.mandatory_disposition = compare_demand(
                 resolver,
@@ -1482,9 +1306,7 @@ fn assess_dimension(
         }
     }
 
-    if !accumulator.advisory_invalid
-        && !accumulator.advisory_unknown
-    {
+    if !accumulator.advisory_invalid && !accumulator.advisory_unknown {
         if let Some(preferred) = &accumulator.advisory {
             assessment.advisory_disposition = compare_demand(
                 resolver,
@@ -1500,35 +1322,23 @@ fn assess_dimension(
         assessment.mandatory_disposition,
         assessment.advisory_disposition,
     ) {
-        (DemandDisposition::Invalid, _) => {
-            "mandatory demand could not be evaluated".to_owned()
-        }
+        (DemandDisposition::Invalid, _) => "mandatory demand could not be evaluated".to_owned(),
 
         (DemandDisposition::Insufficient, _) => {
             "available capacity is below mandatory demand".to_owned()
         }
 
-        (DemandDisposition::Unresolved, _) => {
-            "mandatory demand remains unresolved".to_owned()
-        }
+        (DemandDisposition::Unresolved, _) => "mandatory demand remains unresolved".to_owned(),
 
-        (_, DemandDisposition::Invalid) => {
-            "advisory preference could not be evaluated".to_owned()
-        }
+        (_, DemandDisposition::Invalid) => "advisory preference could not be evaluated".to_owned(),
 
-        (_, DemandDisposition::Insufficient) => {
-            "mandatory demand is satisfied or unrequested, \
+        (_, DemandDisposition::Insufficient) => "mandatory demand is satisfied or unrequested, \
              but the advisory preference is unmet"
-                .to_owned()
-        }
+            .to_owned(),
 
-        (_, DemandDisposition::Unresolved) => {
-            "advisory preference remains unresolved".to_owned()
-        }
+        (_, DemandDisposition::Unresolved) => "advisory preference remains unresolved".to_owned(),
 
-        _ => {
-            "resource evidence was evaluated".to_owned()
-        }
+        _ => "resource evidence was evaluated".to_owned(),
     };
 
     assessment
@@ -1545,27 +1355,14 @@ fn compare_demand(
     available: &ExactQuantity,
     available_unit: Option<&ResourceUnit>,
 ) -> DemandDisposition {
-    match resolver.compare_quantities(
-        demand,
-        demand_unit,
-        available,
-        available_unit,
-    ) {
-        Ok(Some(Ordering::Less | Ordering::Equal)) => {
-            DemandDisposition::Satisfied
-        }
+    match resolver.compare_quantities(demand, demand_unit, available, available_unit) {
+        Ok(Some(Ordering::Less | Ordering::Equal)) => DemandDisposition::Satisfied,
 
-        Ok(Some(Ordering::Greater)) => {
-            DemandDisposition::Insufficient
-        }
+        Ok(Some(Ordering::Greater)) => DemandDisposition::Insufficient,
 
-        Ok(None) => {
-            DemandDisposition::Unresolved
-        }
+        Ok(None) => DemandDisposition::Unresolved,
 
-        Err(_) => {
-            DemandDisposition::Invalid
-        }
+        Err(_) => DemandDisposition::Invalid,
     }
 }
 
@@ -1580,11 +1377,9 @@ fn add_exact_quantities(
     left: &ExactQuantity,
     right: &ExactQuantity,
 ) -> Result<ExactQuantity, ResourcePlanningError> {
-    let (left_integer, left_fraction) =
-        split_decimal(left.as_str());
+    let (left_integer, left_fraction) = split_decimal(left.as_str());
 
-    let (right_integer, right_fraction) =
-        split_decimal(right.as_str());
+    let (right_integer, right_fraction) = split_decimal(right.as_str());
 
     let scale = left_fraction.len().max(right_fraction.len());
 
@@ -1592,36 +1387,22 @@ fn add_exact_quantities(
 
     left_scaled.push_str(left_fraction);
 
-    left_scaled.extend(
-        std::iter::repeat('0')
-            .take(scale.saturating_sub(left_fraction.len())),
-    );
+    left_scaled.extend(std::iter::repeat('0').take(scale.saturating_sub(left_fraction.len())));
 
     let mut right_scaled = right_integer.to_owned();
 
     right_scaled.push_str(right_fraction);
 
-    right_scaled.extend(
-        std::iter::repeat('0')
-            .take(scale.saturating_sub(right_fraction.len())),
-    );
+    right_scaled.extend(std::iter::repeat('0').take(scale.saturating_sub(right_fraction.len())));
 
-    let integer_sum = add_unsigned_decimal_strings(
-        &left_scaled,
-        &right_scaled,
-    )?;
+    let integer_sum = add_unsigned_decimal_strings(&left_scaled, &right_scaled)?;
 
     let combined = if scale == 0 {
         integer_sum
     } else if integer_sum.len() <= scale {
-        let mut padded = String::with_capacity(
-            scale.saturating_add(1),
-        );
+        let mut padded = String::with_capacity(scale.saturating_add(1));
 
-        padded.extend(
-            std::iter::repeat('0')
-                .take(scale + 1 - integer_sum.len()),
-        );
+        padded.extend(std::iter::repeat('0').take(scale + 1 - integer_sum.len()));
 
         padded.push_str(&integer_sum);
 
@@ -1648,9 +1429,8 @@ fn add_exact_quantities(
         }
     };
 
-    ExactQuantity::new(canonical).map_err(|error| {
-        ResourcePlanningError::Arithmetic(error.to_string())
-    })
+    ExactQuantity::new(canonical)
+        .map_err(|error| ResourcePlanningError::Arithmetic(error.to_string()))
 }
 
 fn split_decimal(value: &str) -> (&str, &str) {
@@ -1662,10 +1442,7 @@ fn split_decimal(value: &str) -> (&str, &str) {
 }
 
 /// Adds unsigned decimal integer strings.
-fn add_unsigned_decimal_strings(
-    left: &str,
-    right: &str,
-) -> Result<String, ResourcePlanningError> {
+fn add_unsigned_decimal_strings(left: &str, right: &str) -> Result<String, ResourcePlanningError> {
     let mut left_digits = left.bytes().rev();
 
     let mut right_digits = right.bytes().rev();
@@ -1679,20 +1456,13 @@ fn add_unsigned_decimal_strings(
 
         let right_digit = right_digits.next();
 
-        if left_digit.is_none()
-            && right_digit.is_none()
-            && carry == 0
-        {
+        if left_digit.is_none() && right_digit.is_none() && carry == 0 {
             break;
         }
 
-        let left_value = left_digit
-            .map(|digit| digit - b'0')
-            .unwrap_or(0);
+        let left_value = left_digit.map(|digit| digit - b'0').unwrap_or(0);
 
-        let right_value = right_digit
-            .map(|digit| digit - b'0')
-            .unwrap_or(0);
+        let right_value = right_digit.map(|digit| digit - b'0').unwrap_or(0);
 
         let sum = left_value + right_value + carry;
 
@@ -1703,25 +1473,20 @@ fn add_unsigned_decimal_strings(
 
     result.reverse();
 
-    String::from_utf8(result).map_err(|error| {
-        ResourcePlanningError::Arithmetic(error.to_string())
-    })
+    String::from_utf8(result).map_err(|error| ResourcePlanningError::Arithmetic(error.to_string()))
 }
 
 // ============================================================================
 // TARGET RESULT CONSTRUCTORS
 // ============================================================================
 
-fn skipped_target(
-    candidate: &TargetCapabilityMatch,
-) -> TargetResourcePlan {
+fn skipped_target(candidate: &TargetCapabilityMatch) -> TargetResourcePlan {
     TargetResourcePlan {
         target_id: candidate.target_id().clone(),
 
         capability_disposition: candidate.disposition(),
 
-        disposition:
-            TargetResourceDisposition::SkippedCapabilityIneligible,
+        disposition: TargetResourceDisposition::SkippedCapabilityIneligible,
 
         snapshot_id: None,
 
@@ -1733,16 +1498,13 @@ fn skipped_target(
     }
 }
 
-fn unavailable_target(
-    candidate: &TargetCapabilityMatch,
-) -> TargetResourcePlan {
+fn unavailable_target(candidate: &TargetCapabilityMatch) -> TargetResourcePlan {
     TargetResourcePlan {
         target_id: candidate.target_id().clone(),
 
         capability_disposition: candidate.disposition(),
 
-        disposition:
-            TargetResourceDisposition::EvidenceUnavailable,
+        disposition: TargetResourceDisposition::EvidenceUnavailable,
 
         snapshot_id: None,
 
@@ -1759,9 +1521,7 @@ fn failed_target(
     error: ResourceEvidenceError,
 ) -> TargetResourcePlan {
     let message = if error.target != *candidate.target_id() {
-        format!(
-            "provider reported an error for a different target: {error}"
-        )
+        format!("provider reported an error for a different target: {error}")
     } else {
         error.to_string()
     };
@@ -1771,8 +1531,7 @@ fn failed_target(
 
         capability_disposition: candidate.disposition(),
 
-        disposition:
-            TargetResourceDisposition::EvidenceFailure,
+        disposition: TargetResourceDisposition::EvidenceFailure,
 
         snapshot_id: None,
 
@@ -1794,8 +1553,7 @@ fn invalid_target(
 
         capability_disposition: candidate.disposition(),
 
-        disposition:
-            TargetResourceDisposition::InvalidEvidence,
+        disposition: TargetResourceDisposition::InvalidEvidence,
 
         snapshot_id: Some(snapshot_id),
 
@@ -1823,23 +1581,14 @@ pub enum ResourcePlanningError {
 }
 
 impl fmt::Display for ResourcePlanningError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidSnapshotId(message) => {
-                write!(
-                    f,
-                    "invalid resource snapshot identity: {message}"
-                )
+                write!(f, "invalid resource snapshot identity: {message}")
             }
 
             Self::Arithmetic(message) => {
-                write!(
-                    f,
-                    "resource arithmetic failed: {message}"
-                )
+                write!(f, "resource arithmetic failed: {message}")
             }
         }
     }
@@ -1858,8 +1607,7 @@ mod tests {
     use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
 
     use crate::frontend::semantic::resources::constraints::{
-        ExpressionValueResolution,
-        ResolvedResourceValue,
+        ExpressionValueResolution, ResolvedResourceValue,
     };
 
     struct FixedResolver {
@@ -1869,10 +1617,7 @@ mod tests {
     }
 
     impl ResourceConstraintResolver for FixedResolver {
-        fn resource_value(
-            &self,
-            kind: &ResourceKind,
-        ) -> Result<ResourceValueResolution, String> {
+        fn resource_value(&self, kind: &ResourceKind) -> Result<ResourceValueResolution, String> {
             if kind == &self.kind {
                 Ok(self.available.clone())
             } else {
@@ -1889,27 +1634,21 @@ mod tests {
     }
 
     fn kind() -> ResourceKind {
-        ResourceKind::new("compute", "worker-slots")
-            .expect("valid resource kind")
+        ResourceKind::new("compute", "worker-slots").expect("valid resource kind")
     }
 
     fn quantity(value: &str) -> ExactQuantity {
-        ExactQuantity::new(value)
-            .expect("valid exact quantity")
+        ExactQuantity::new(value).expect("valid exact quantity")
     }
 
-    fn fixed_resolver(
-        available: &str,
-    ) -> FixedResolver {
+    fn fixed_resolver(available: &str) -> FixedResolver {
         FixedResolver {
             kind: kind(),
 
-            available: ResourceValueResolution::Known(
-                ResolvedResourceValue::new(
-                    quantity(available),
-                    None,
-                ),
-            ),
+            available: ResourceValueResolution::Known(ResolvedResourceValue::new(
+                quantity(available),
+                None,
+            )),
 
             expression: ExpressionValueResolution::Symbolic,
         }
@@ -1917,14 +1656,11 @@ mod tests {
 
     #[test]
     fn exact_decimal_addition_handles_large_values() {
-        let left = quantity(
-            "999999999999999999999999999999999999999999999999.75",
-        );
+        let left = quantity("999999999999999999999999999999999999999999999999.75");
 
         let right = quantity("0.50");
 
-        let result = add_exact_quantities(&left, &right)
-            .expect("exact addition");
+        let result = add_exact_quantities(&left, &right).expect("exact addition");
 
         assert_eq!(
             result.as_str(),
@@ -1934,22 +1670,16 @@ mod tests {
 
     #[test]
     fn exact_decimal_addition_handles_fractional_carry() {
-        let result = add_exact_quantities(
-            &quantity("1.95"),
-            &quantity("0.15"),
-        )
-        .expect("exact addition");
+        let result =
+            add_exact_quantities(&quantity("1.95"), &quantity("0.15")).expect("exact addition");
 
         assert_eq!(result.as_str(), "2.1");
     }
 
     #[test]
     fn exact_decimal_addition_handles_integer_carry() {
-        let result = add_exact_quantities(
-            &quantity("999"),
-            &quantity("1"),
-        )
-        .expect("exact addition");
+        let result =
+            add_exact_quantities(&quantity("999"), &quantity("1")).expect("exact addition");
 
         assert_eq!(result.as_str(), "1000");
     }
@@ -1957,23 +1687,17 @@ mod tests {
     #[test]
     fn requirements_remain_distinct_from_preferences() {
         assert_eq!(
-            ResourceDemandClass::from_intent(
-                ResourceIntent::Required
-            ),
+            ResourceDemandClass::from_intent(ResourceIntent::Required),
             ResourceDemandClass::Mandatory,
         );
 
         assert_eq!(
-            ResourceDemandClass::from_intent(
-                ResourceIntent::Preferred
-            ),
+            ResourceDemandClass::from_intent(ResourceIntent::Preferred),
             ResourceDemandClass::Advisory,
         );
 
         assert_eq!(
-            ResourceDemandClass::from_intent(
-                ResourceIntent::Hint
-            ),
+            ResourceDemandClass::from_intent(ResourceIntent::Hint),
             ResourceDemandClass::Advisory,
         );
     }
@@ -1981,16 +1705,12 @@ mod tests {
     #[test]
     fn budgets_remain_policy_obligations() {
         assert_eq!(
-            ResourceDemandClass::from_intent(
-                ResourceIntent::Budget
-            ),
+            ResourceDemandClass::from_intent(ResourceIntent::Budget),
             ResourceDemandClass::Policy,
         );
 
         assert_eq!(
-            ResourceDemandClass::from_intent(
-                ResourceIntent::Forbidden
-            ),
+            ResourceDemandClass::from_intent(ResourceIntent::Forbidden),
             ResourceDemandClass::Policy,
         );
     }
@@ -2002,22 +1722,15 @@ mod tests {
 
             available: ResourceValueResolution::Unavailable,
 
-            expression: ExpressionValueResolution::Known(
-                quantity("128"),
-            ),
+            expression: ExpressionValueResolution::Known(quantity("128")),
         };
 
         let result = resolve_quantity(
-            &ResourceQuantity::Symbolic(
-                crate::frontend::ast::node::node_id::NodeId::new(1),
-            ),
+            &ResourceQuantity::Symbolic(crate::frontend::ast::node::node_id::NodeId::new(1)),
             &resolver,
         );
 
-        assert!(matches!(
-            result,
-            QuantityResolution::Known(_)
-        ));
+        assert!(matches!(result, QuantityResolution::Known(_)));
     }
 
     #[test]
@@ -2025,69 +1738,38 @@ mod tests {
         let resolver = fixed_resolver("100");
 
         let result = resolve_quantity(
-            &ResourceQuantity::Symbolic(
-                crate::frontend::ast::node::node_id::NodeId::new(1),
-            ),
+            &ResourceQuantity::Symbolic(crate::frontend::ast::node::node_id::NodeId::new(1)),
             &resolver,
         );
 
-        assert!(matches!(
-            result,
-            QuantityResolution::Unresolved
-        ));
+        assert!(matches!(result, QuantityResolution::Unresolved));
     }
 
     #[test]
     fn mandatory_capacity_comparison_is_exact() {
         let resolver = fixed_resolver("100");
 
-        let result = compare_demand(
-            &resolver,
-            &quantity("99.99"),
-            None,
-            &quantity("100"),
-            None,
-        );
+        let result = compare_demand(&resolver, &quantity("99.99"), None, &quantity("100"), None);
 
-        assert_eq!(
-            result,
-            DemandDisposition::Satisfied
-        );
+        assert_eq!(result, DemandDisposition::Satisfied);
     }
 
     #[test]
     fn insufficient_capacity_is_explicit() {
         let resolver = fixed_resolver("5");
 
-        let result = compare_demand(
-            &resolver,
-            &quantity("8"),
-            None,
-            &quantity("5"),
-            None,
-        );
+        let result = compare_demand(&resolver, &quantity("8"), None, &quantity("5"), None);
 
-        assert_eq!(
-            result,
-            DemandDisposition::Insufficient
-        );
+        assert_eq!(result, DemandDisposition::Insufficient);
     }
 
     #[test]
     fn unknown_unit_conversion_is_not_assumed() {
         let resolver = fixed_resolver("100");
 
-        let demand_unit = ResourceUnit::new(
-            "memory",
-            "kilobytes",
-        )
-        .expect("valid unit");
+        let demand_unit = ResourceUnit::new("memory", "kilobytes").expect("valid unit");
 
-        let available_unit = ResourceUnit::new(
-            "memory",
-            "bytes",
-        )
-        .expect("valid unit");
+        let available_unit = ResourceUnit::new("memory", "bytes").expect("valid unit");
 
         let result = compare_demand(
             &resolver,
@@ -2097,10 +1779,7 @@ mod tests {
             Some(&available_unit),
         );
 
-        assert_eq!(
-            result,
-            DemandDisposition::Unresolved
-        );
+        assert_eq!(result, DemandDisposition::Unresolved);
     }
 
     #[test]

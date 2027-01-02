@@ -1,5 +1,3 @@
-"src/frontend/lexer/tests/operators.rs"
-
 #![forbid(unsafe_code)]
 
 //! Production conformance tests for Zamani operator recognition.
@@ -18,9 +16,9 @@
 //! - grammar/grammar.md
 //!
 //! Implementation under test:
-//! - src/frontend/lexer/operator_registry.rs
-//! - src/frontend/lexer/token_kind.rs
-//! - src/frontend/lexer/token_metadata.rs
+//! - `src/frontend/lexer/operator_registry.rs`
+//! - `src/frontend/lexer/token_kind.rs`
+//! - `src/frontend/lexer/token_metadata.rs`
 //!
 //! Integration:
 //! Register this module in src/frontend/lexer/tests/mod.rs:
@@ -45,26 +43,22 @@
 //! - Safe Rust only.
 
 use super::super::operator_registry::{
-    OperatorDefinition,
-    OperatorMatch,
-    OperatorRegistry,
-    OperatorRegistryError,
+    OperatorDefinition, OperatorMatch, OperatorRegistry, OperatorRegistryError,
 };
 use super::super::token_kind::{TokenCategory, TokenKind};
 
 /// Construct a valid operator definition for a test.
 fn definition(spelling: &str, kind: TokenKind) -> OperatorDefinition {
-    OperatorDefinition::new(spelling, kind)
-        .unwrap_or_else(|error| {
-            panic!(
-                "operator definition {spelling:?} with kind {kind:?} \
+    OperatorDefinition::new(spelling, kind).unwrap_or_else(|error| {
+        panic!(
+            "operator definition {spelling:?} with kind {kind:?} \
                  should be valid: {error}"
-            )
-        })
+        )
+    })
 }
 
 /// Construct a registry containing the operator spellings currently
-/// representable by the canonical Rust TokenKind model.
+/// representable by the canonical Rust `TokenKind` model.
 ///
 /// This is intentionally not a replacement for the normative grammar
 /// catalog. The grammar contains additional spellings whose canonical token
@@ -166,8 +160,10 @@ fn every_supported_operator_kind_is_classified_as_an_operator() {
 #[test]
 fn supported_operator_catalog_has_no_duplicate_spellings() {
     let registry = supported_operator_registry();
-    let spellings: Vec<&str> =
-        registry.iter().map(|entry| entry.spelling()).collect();
+    let spellings: Vec<&str> = registry
+        .iter()
+        .map(super::super::operator_registry::OperatorDefinition::spelling)
+        .collect();
 
     let mut unique = spellings.clone();
     unique.sort_unstable();
@@ -187,14 +183,12 @@ fn every_supported_operator_matches_its_exact_spelling() {
     let registry = supported_operator_registry();
 
     for entry in registry.iter() {
-        let matched = registry
-            .match_prefix(entry.spelling())
-            .unwrap_or_else(|| {
-                panic!(
-                    "registered spelling {:?} must match itself",
-                    entry.spelling()
-                )
-            });
+        let matched = registry.match_prefix(entry.spelling()).unwrap_or_else(|| {
+            panic!(
+                "registered spelling {:?} must match itself",
+                entry.spelling()
+            )
+        });
 
         assert_eq!(matched.spelling(), entry.spelling());
         assert_eq!(matched.kind(), entry.kind());
@@ -206,9 +200,7 @@ fn every_supported_operator_matches_its_exact_spelling() {
 fn registry_lookup_returns_the_registered_definition() {
     let registry = supported_operator_registry();
 
-    let plus = registry
-        .get("+")
-        .expect("plus should be registered");
+    let plus = registry.get("+").expect("plus should be registered");
 
     assert_eq!(plus.spelling(), "+");
     assert_eq!(plus.kind(), TokenKind::Plus);
@@ -246,109 +238,50 @@ fn compound_comparison_operators_win_over_shorter_prefixes() {
         TokenKind::GreaterThanOrEqual,
     );
 
-    assert_match(
-        &registry,
-        "<=threshold",
-        "<=",
-        TokenKind::LessThanOrEqual,
-    );
+    assert_match(&registry, "<=threshold", "<=", TokenKind::LessThanOrEqual);
 
-    assert_match(
-        &registry,
-        "==value",
-        "==",
-        TokenKind::Equals,
-    );
+    assert_match(&registry, "==value", "==", TokenKind::Equals);
 
-    assert_match(
-        &registry,
-        "!=value",
-        "!=",
-        TokenKind::NotEquals,
-    );
+    assert_match(&registry, "!=value", "!=", TokenKind::NotEquals);
 }
 
 #[test]
 fn inclusive_range_wins_over_exclusive_range_and_dot_prefixes() {
     let registry = supported_operator_registry();
 
-    assert_match(
-        &registry,
-        "..=upper",
-        "..=",
-        TokenKind::RangeInclusive,
-    );
+    assert_match(&registry, "..=upper", "..=", TokenKind::RangeInclusive);
 
-    assert_match(
-        &registry,
-        "..upper",
-        "..",
-        TokenKind::Range,
-    );
+    assert_match(&registry, "..upper", "..", TokenKind::Range);
 
-    assert_match(
-        &registry,
-        ".",
-        "..",
-        TokenKind::Range,
-    );
+    // A lone `.` is punctuation, so no operator claims it.
+    assert!(registry.match_prefix(".").is_none());
 }
 
 #[test]
 fn arrows_win_over_their_single_character_prefixes() {
     let registry = supported_operator_registry();
 
-    assert_match(
-        &registry,
-        "->result",
-        "->",
-        TokenKind::ThinArrow,
-    );
+    assert_match(&registry, "->result", "->", TokenKind::ThinArrow);
 
-    assert_match(
-        &registry,
-        "=>result",
-        "=>",
-        TokenKind::FatArrow,
-    );
+    assert_match(&registry, "=>result", "=>", TokenKind::FatArrow);
 }
 
 #[test]
 fn logical_operators_win_over_single_character_prefixes() {
     let registry = supported_operator_registry();
 
-    assert_match(
-        &registry,
-        "&&condition",
-        "&&",
-        TokenKind::LogicalAnd,
-    );
+    assert_match(&registry, "&&condition", "&&", TokenKind::LogicalAnd);
 
-    assert_match(
-        &registry,
-        "||condition",
-        "||",
-        TokenKind::LogicalOr,
-    );
+    assert_match(&registry, "||condition", "||", TokenKind::LogicalOr);
 }
 
 #[test]
 fn shift_operators_win_over_comparison_prefixes() {
     let registry = supported_operator_registry();
 
-    assert_match(
-        &registry,
-        "<<value",
-        "<<",
-        TokenKind::LeftShift,
-    );
+    assert_match(&registry, "<<value", "<<", TokenKind::LeftShift);
 
-    assert_match(
-        &registry,
-        ">>value",
-        ">>",
-        TokenKind::RightShift,
-    );
+    assert_match(&registry, ">>value", ">>", TokenKind::RightShift);
 }
 
 #[test]
@@ -386,19 +319,9 @@ fn shorter_operator_is_selected_when_no_longer_registered_match_exists() {
 fn matching_does_not_require_the_entire_input_to_be_an_operator() {
     let registry = supported_operator_registry();
 
-    assert_match(
-        &registry,
-        "+operand",
-        "+",
-        TokenKind::Plus,
-    );
+    assert_match(&registry, "+operand", "+", TokenKind::Plus);
 
-    assert_match(
-        &registry,
-        ">=operand",
-        ">=",
-        TokenKind::GreaterThanOrEqual,
-    );
+    assert_match(&registry, ">=operand", ">=", TokenKind::GreaterThanOrEqual);
 
     assert_match(
         &registry,
@@ -412,13 +335,7 @@ fn matching_does_not_require_the_entire_input_to_be_an_operator() {
 fn matching_returns_none_when_no_registered_prefix_exists() {
     let registry = supported_operator_registry();
 
-    for input in [
-        "",
-        "identifier",
-        "λ",
-        "word +",
-        "word >= value",
-    ] {
+    for input in ["", "identifier", "λ", "word +", "word >= value"] {
         assert!(
             registry.match_prefix(input).is_none(),
             "unexpected operator match for {input:?}"
@@ -431,41 +348,26 @@ fn prefix_matching_is_deterministic_across_repeated_calls() {
     let registry = supported_operator_registry();
 
     let inputs = [
-        ">=",
-        ">>",
-        "..=",
-        "..",
-        "->",
-        "=>",
-        "&&",
-        "||",
-        "+=",
-        "-",
-        "!",
-        "unknown",
+        ">=", ">>", "..=", "..", "->", "=>", "&&", "||", "+=", "-", "!", "unknown",
     ];
 
     for input in inputs {
-        let first = registry
-            .match_prefix(input)
-            .map(|matched| {
+        let first = registry.match_prefix(input).map(|matched| {
+            (
+                matched.spelling().to_owned(),
+                matched.kind(),
+                matched.byte_len(),
+            )
+        });
+
+        for _ in 0..8 {
+            let repeated = registry.match_prefix(input).map(|matched| {
                 (
                     matched.spelling().to_owned(),
                     matched.kind(),
                     matched.byte_len(),
                 )
             });
-
-        for _ in 0..8 {
-            let repeated = registry
-                .match_prefix(input)
-                .map(|matched| {
-                    (
-                        matched.spelling().to_owned(),
-                        matched.kind(),
-                        matched.byte_len(),
-                    )
-                });
 
             assert_eq!(repeated, first, "unstable match for {input:?}");
         }
@@ -522,8 +424,10 @@ fn registration_order_does_not_change_maximal_munch() {
 fn iteration_uses_deterministic_spelling_order() {
     let registry = supported_operator_registry();
 
-    let spellings: Vec<&str> =
-        registry.iter().map(|entry| entry.spelling()).collect();
+    let spellings: Vec<&str> = registry
+        .iter()
+        .map(super::super::operator_registry::OperatorDefinition::spelling)
+        .collect();
 
     let mut sorted = spellings.clone();
     sorted.sort_unstable();
@@ -643,10 +547,7 @@ fn failed_batch_registration_is_atomic() {
     ]);
 
     assert!(
-        matches!(
-            result,
-            Err(OperatorRegistryError::DuplicateSpelling { .. })
-        ),
+        matches!(result, Err(OperatorRegistryError::DuplicateSpelling { .. })),
         "batch containing a duplicate must fail"
     );
 
@@ -680,12 +581,7 @@ fn failed_batch_does_not_partially_register_new_prefixes() {
     assert_eq!(registry.len(), 1);
     assert!(!registry.contains_spelling(">="));
 
-    assert_match(
-        &registry,
-        ">=value",
-        ">",
-        TokenKind::GreaterThan,
-    );
+    assert_match(&registry, ">=value", ">", TokenKind::GreaterThan);
 
     registry
         .validate()
@@ -694,8 +590,7 @@ fn failed_batch_does_not_partially_register_new_prefixes() {
 
 #[test]
 fn rejects_empty_descriptions() {
-    let result = definition("+", TokenKind::Plus)
-        .with_description("   ");
+    let result = definition("+", TokenKind::Plus).with_description("   ");
 
     assert!(matches!(
         result,
@@ -727,18 +622,13 @@ fn registry_can_accept_an_extension_using_an_existing_operator_kind() {
         .register(
             definition("⊕", TokenKind::BitXor)
                 .with_description("Example extension spelling")
-                .expect("description should be valid")
+                .expect("description should be valid"),
         )
         .expect("extension should register against an existing operator kind");
 
     assert_eq!(registry.len(), original_len + 1);
 
-    assert_match(
-        &registry,
-        "⊕value",
-        "⊕",
-        TokenKind::BitXor,
-    );
+    assert_match(&registry, "⊕value", "⊕", TokenKind::BitXor);
 }
 
 #[test]
@@ -770,19 +660,9 @@ fn longer_extension_spelling_wins_over_its_registered_prefix() {
         ])
         .expect("extension spellings should register");
 
-    assert_match(
-        &registry,
-        "⊕=value",
-        "⊕=",
-        TokenKind::PlusAssign,
-    );
+    assert_match(&registry, "⊕=value", "⊕=", TokenKind::PlusAssign);
 
-    assert_match(
-        &registry,
-        "⊕value",
-        "⊕",
-        TokenKind::BitXor,
-    );
+    assert_match(&registry, "⊕value", "⊕", TokenKind::BitXor);
 }
 
 // ---------------------------------------------------------------------------
@@ -901,22 +781,12 @@ fn long_operator_spellings_are_not_rejected_by_an_arbitrary_language_limit() {
 fn registration_and_matching_remain_consistent_after_many_extensions() {
     let mut registry = supported_operator_registry();
 
-    let spellings = [
-        "%%",
-        "%%%",
-        "&&&",
-        "||||",
-        "^^^",
-        "!!",
-        "!!!",
-    ];
+    let spellings = ["%%", "%%%", "&&&", "||||", "^^^", "!!", "!!!"];
 
     for spelling in spellings {
         registry
             .register(definition(spelling, TokenKind::BitXor))
-            .unwrap_or_else(|error| {
-                panic!("extension {spelling:?} should register: {error}")
-            });
+            .unwrap_or_else(|error| panic!("extension {spelling:?} should register: {error}"));
     }
 
     registry
@@ -940,4 +810,3 @@ fn operator_match_api_contract<'a>(
 ) -> Option<OperatorMatch<'a>> {
     registry.match_prefix(input)
 }
-

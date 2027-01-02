@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -136,23 +135,12 @@ use std::error::Error;
 
 use crate::hdl::requirements::HdlRequirements;
 use crate::hdl::resources::HdlResourceProfile;
-use crate::hdl::targets::constraints::{
-    HdlTargetConstraints,
-    HdlTargetConstraintsError,
-};
-use crate::hdl::targets::feasibility::{
-    FeasibilityStatus,
-    HdlTargetFeasibilityReport,
-};
-use crate::hdl::targets::model::{
-    HdlTargetDescription,
-    HdlTargetModelError,
-    TargetId,
-};
+use crate::hdl::targets::constraints::{HdlTargetConstraints, HdlTargetConstraintsError};
+use crate::hdl::targets::feasibility::{FeasibilityStatus, HdlTargetFeasibilityReport};
+use crate::hdl::targets::model::{HdlTargetDescription, HdlTargetModelError, TargetId};
 
 /// Stable architectural name of this module.
-pub const HDL_REALIZATION_PLAN_MODULE_NAME: &str =
-    "zamani.hdl.realization.plan";
+pub const HDL_REALIZATION_PLAN_MODULE_NAME: &str = "zamani.hdl.realization.plan";
 
 /// Version of the in-memory realization-plan contract.
 ///
@@ -164,10 +152,10 @@ pub const HDL_REALIZATION_PLAN_SCHEMA_VERSION: u16 = 1;
 ///
 /// Examples of possible namespaced identifiers include
 /// `synthesis.prepare`, `timing.analyze`, or `implementation.package`.
-//!
-//! The identifiers are descriptive contracts. This module does not maintain
-//! a closed operation registry and does not claim that any operation is
-//! supported by a particular provider.
+///
+/// The identifiers are descriptive contracts. This module does not maintain
+/// a closed operation registry and does not claim that any operation is
+/// supported by a particular provider.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct HdlRealizationOperation {
     id: String,
@@ -181,6 +169,10 @@ impl HdlRealizationOperation {
     /// The ID must be nonempty and contain no control characters. Its exact
     /// spelling is preserved. This constructor does not check whether an
     /// implementation provider supports the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationPlanError`] when `validate_text` fails.
     pub fn new(
         id: impl Into<String>,
         description: Option<String>,
@@ -237,6 +229,10 @@ impl HdlUnresolvedDecision {
     /// Both the ID and description must be nonempty and contain no control
     /// characters. `blocking` declares whether the caller considers the
     /// unresolved decision a blocker for proceeding to the next stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlRealizationPlanError`] when `validate_text` fails.
     pub fn new(
         id: impl Into<String>,
         description: impl Into<String>,
@@ -305,9 +301,7 @@ impl HdlRealizationPlan {
     ///
     /// Returns an error if the target description fails its canonical local
     /// validation.
-    pub fn new(
-        target: &HdlTargetDescription,
-    ) -> Result<Self, HdlRealizationPlanError> {
+    pub fn new(target: &HdlTargetDescription) -> Result<Self, HdlRealizationPlanError> {
         target
             .validate()
             .map_err(HdlRealizationPlanError::InvalidTarget)?;
@@ -351,16 +345,14 @@ impl HdlRealizationPlan {
     }
 
     /// Return the requested operations in deterministic identifier order.
-    pub fn operations(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlRealizationOperation> {
+    #[must_use]
+    pub fn operations(&self) -> impl ExactSizeIterator<Item = &HdlRealizationOperation> {
         self.operations.values()
     }
 
     /// Return the unresolved decisions in deterministic identifier order.
-    pub fn unresolved_decisions(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &HdlUnresolvedDecision> {
+    #[must_use]
+    pub fn unresolved_decisions(&self) -> impl ExactSizeIterator<Item = &HdlUnresolvedDecision> {
         self.unresolved_decisions.values()
     }
 
@@ -370,9 +362,7 @@ impl HdlRealizationPlan {
     /// operation. This accessor does not establish that provider state,
     /// target capabilities, or resources remain unchanged since it was made.
     #[must_use]
-    pub const fn feasibility(
-        &self,
-    ) -> Option<&HdlTargetFeasibilityReport> {
+    pub const fn feasibility(&self) -> Option<&HdlTargetFeasibilityReport> {
         self.feasibility.as_ref()
     }
 
@@ -382,7 +372,9 @@ impl HdlRealizationPlan {
     /// feasible, infeasible, or that no assessment is needed.
     #[must_use]
     pub fn feasibility_status(&self) -> Option<FeasibilityStatus> {
-        self.feasibility.as_ref().map(|report| report.status())
+        self.feasibility
+            .as_ref()
+            .map(super::super::targets::feasibility::HdlTargetFeasibilityReport::status)
     }
 
     /// Return whether the plan contains any blocking unresolved decisions.
@@ -730,10 +722,7 @@ impl Error for HdlRealizationPlanError {
 /// Exact spelling is preserved because operation IDs and decision IDs may
 /// be defined by external providers. This check is representation validation,
 /// not authentication or authorization.
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> Result<(), HdlRealizationPlanError> {
+fn validate_text(value: &str, field: &'static str) -> Result<(), HdlRealizationPlanError> {
     if value.trim().is_empty() {
         return Err(HdlRealizationPlanError::InvalidText {
             field,
@@ -767,28 +756,18 @@ mod tests {
     }
 
     fn operation(id: &str, required: bool) -> HdlRealizationOperation {
-        HdlRealizationOperation::new(
-            id,
-            Some("test operation".to_owned()),
-            required,
-        )
-        .expect("valid operation")
+        HdlRealizationOperation::new(id, Some("test operation".to_owned()), required)
+            .expect("valid operation")
     }
 
     fn decision(id: &str, blocking: bool) -> HdlUnresolvedDecision {
-        HdlUnresolvedDecision::new(
-            id,
-            "pending test decision",
-            blocking,
-        )
-        .expect("valid decision")
+        HdlUnresolvedDecision::new(id, "pending test decision", blocking).expect("valid decision")
     }
 
     #[test]
     fn new_plan_is_bound_to_the_supplied_target() {
         let target = target("test.simulator");
-        let plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         assert_eq!(plan.target_id().as_str(), "test.simulator");
         assert_eq!(plan.operation_count(), 0);
@@ -802,8 +781,7 @@ mod tests {
     fn rejects_validation_for_another_target() {
         let first = target("target.alpha");
         let second = target("target.beta");
-        let plan = HdlRealizationPlan::new(&first)
-            .expect("target is valid");
+        let plan = HdlRealizationPlan::new(&first).expect("target is valid");
 
         assert!(matches!(
             plan.validate_for(&second),
@@ -814,8 +792,7 @@ mod tests {
     #[test]
     fn identical_operation_insertion_is_idempotent() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         let entry = operation("synthesis.prepare", true);
         plan.add_operation(entry.clone()).expect("first insertion");
@@ -827,8 +804,7 @@ mod tests {
     #[test]
     fn conflicting_operation_identifier_is_rejected_atomically() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         plan.add_operation(operation("synthesis.prepare", true))
             .expect("first insertion");
@@ -845,21 +821,27 @@ mod tests {
             }
         ));
         assert_eq!(plan.operation_count(), 1);
-        assert!(plan.operations().next().expect("one operation").is_required());
+        assert!(plan
+            .operations()
+            .next()
+            .expect("one operation")
+            .is_required());
     }
 
     #[test]
     fn operations_have_deterministic_identifier_order() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         plan.add_operation(operation("z.operation", false))
             .expect("insert z");
         plan.add_operation(operation("a.operation", true))
             .expect("insert a");
 
-        let ids: Vec<_> = plan.operations().map(|entry| entry.id()).collect();
+        let ids: Vec<_> = plan
+            .operations()
+            .map(super::HdlRealizationOperation::id)
+            .collect();
 
         assert_eq!(ids, vec!["a.operation", "z.operation"]);
     }
@@ -867,8 +849,7 @@ mod tests {
     #[test]
     fn blocking_decisions_are_visible() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         plan.add_unresolved_decision(decision("provider.selection", true))
             .expect("insert blocking decision");
@@ -882,8 +863,7 @@ mod tests {
     #[test]
     fn conflicting_decision_does_not_replace_original() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         plan.add_unresolved_decision(decision("target.policy", true))
             .expect("first insertion");
@@ -915,8 +895,7 @@ mod tests {
     #[test]
     fn clearing_feasibility_does_not_change_other_plan_data() {
         let target = target("test.target");
-        let mut plan = HdlRealizationPlan::new(&target)
-            .expect("target is valid");
+        let mut plan = HdlRealizationPlan::new(&target).expect("target is valid");
 
         plan.add_operation(operation("analysis.run", true))
             .expect("operation insertion");

@@ -97,8 +97,8 @@ use std::io::{self, Read};
 use std::sync::Arc;
 
 use crate::zuir::interchange::format::{
-    negotiate_exact, FormatDescriptor, FormatError, FormatId, FormatRequirement,
-    FormatVersion, InterchangeFormat,
+    negotiate_exact, FormatDescriptor, FormatError, FormatId, FormatRequirement, FormatVersion,
+    InterchangeFormat,
 };
 
 /// Result type for interchange imports.
@@ -133,14 +133,14 @@ impl ImportContext {
     /// A value of zero permits an empty input but rejects non-empty input
     /// when the adapter attempts to read it.
     #[must_use]
-    pub fn with_max_input_bytes(mut self, limit: u64) -> Self {
+    pub const fn with_max_input_bytes(mut self, limit: u64) -> Self {
         self.max_input_bytes = Some(limit);
         self
     }
 
     /// Remove the explicit input-byte budget.
     #[must_use]
-    pub fn without_input_byte_limit(mut self) -> Self {
+    pub const fn without_input_byte_limit(mut self) -> Self {
         self.max_input_bytes = None;
         self
     }
@@ -148,10 +148,11 @@ impl ImportContext {
     /// Attach an opaque source URI for diagnostics and provenance.
     ///
     /// An empty or whitespace-only URI is rejected.
-    pub fn with_source_uri(
-        mut self,
-        uri: impl Into<String>,
-    ) -> ImportResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: an import context violates its own invariants.
+    pub fn with_source_uri(mut self, uri: impl Into<String>) -> ImportResult<Self> {
         let uri = uri.into();
 
         if uri.trim().is_empty() {
@@ -201,11 +202,11 @@ pub trait ImportAdapter<T>: InterchangeFormat + Send + Sync {
     /// The reader is budget-aware. If its configured limit is exceeded,
     /// the registry reports `InputLimitExceeded`, even if the adapter
     /// catches and suppresses the resulting I/O error.
-    fn import(
-        &self,
-        input: &mut dyn Read,
-        context: &ImportContext,
-    ) -> ImportResult<T>;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] when the input violates this function's preconditions.
+    fn import(&self, input: &mut dyn Read, context: &ImportContext) -> ImportResult<T>;
 }
 
 // =============================================================================
@@ -221,10 +222,7 @@ pub trait ImportAdapter<T>: InterchangeFormat + Send + Sync {
 /// The registry does not infer compatibility between versions. Migration
 /// belongs to interchange/migration.rs and must be explicitly requested.
 pub struct ImportRegistry<T> {
-    adapters: BTreeMap<
-        (FormatId, FormatVersion),
-        Arc<dyn ImportAdapter<T>>,
-    >,
+    adapters: BTreeMap<(FormatId, FormatVersion), Arc<dyn ImportAdapter<T>>>,
 }
 
 impl<T> Default for ImportRegistry<T> {
@@ -267,6 +265,10 @@ impl<T> ImportRegistry<T> {
     /// Ownership is shared through `Arc`, permitting safe concurrent reads
     /// when adapters themselves satisfy their declared thread-safety
     /// contracts. This registry performs no internal mutation during import.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] when registration conflicts with an existing entry.
     pub fn register<A>(&mut self, adapter: A) -> ImportResult<()>
     where
         A: ImportAdapter<T> + 'static,
@@ -278,20 +280,16 @@ impl<T> ImportRegistry<T> {
     ///
     /// This is useful when an application owns adapter instances or shares
     /// one adapter with its export subsystem.
-    pub fn register_shared(
-        &mut self,
-        adapter: Arc<dyn ImportAdapter<T>>,
-    ) -> ImportResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: format identity, version, descriptor, or capability negotiation failed; an adapter for the exact format/version is already registered; or when `validate` fails.
+    pub fn register_shared(&mut self, adapter: Arc<dyn ImportAdapter<T>>) -> ImportResult<()> {
         let descriptor = adapter.descriptor().clone();
 
-        descriptor
-            .validate()
-            .map_err(ImportError::Format)?;
+        descriptor.validate().map_err(ImportError::Format)?;
 
-        let key = (
-            descriptor.id().clone(),
-            descriptor.version(),
-        );
+        let key = (descriptor.id().clone(), descriptor.version());
 
         if self.adapters.contains_key(&key) {
             return Err(ImportError::DuplicateAdapter {
@@ -321,6 +319,10 @@ impl<T> ImportRegistry<T> {
     /// Capability requirements are checked before the adapter is invoked.
     /// The function does not try other versions, guess formats from file
     /// extensions, or silently perform migrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ImportError`] in these cases: format identity, version, descriptor, or capability negotiation failed; a registry invariant failed; the adapter consumed more input than the configured budget permits; or when `negotiate_exact` fails.
     pub fn import_exact(
         &self,
         requirement: &FormatRequirement,
@@ -329,13 +331,9 @@ impl<T> ImportRegistry<T> {
     ) -> ImportResult<T> {
         let descriptors = self.descriptors();
 
-        let selected = negotiate_exact(requirement, &descriptors)
-            .map_err(ImportError::Format)?;
+        let selected = negotiate_exact(requirement, &descriptors).map_err(ImportError::Format)?;
 
-        let key = (
-            selected.id().clone(),
-            selected.version(),
-        );
+        let key = (selected.id().clone(), selected.version());
 
         let adapter = self
             .adapters
@@ -353,15 +351,11 @@ impl<T> ImportRegistry<T> {
 
         if current.id() != &key.0 || current.version() != key.1 {
             return Err(ImportError::InternalInvariant {
-                message: "registered adapter descriptor changed after registration"
-                    .to_owned(),
+                message: "registered adapter descriptor changed after registration".to_owned(),
             });
         }
 
-        let mut budgeted = BudgetedReader::new(
-            input,
-            context.max_input_bytes(),
-        );
+        let mut budgeted = BudgetedReader::new(input, context.max_input_bytes());
 
         let result = adapter.import(&mut budgeted, context);
 
@@ -405,7 +399,7 @@ impl<'a> BudgetedReader<'a> {
         }
     }
 
-    fn limit_exceeded(&self) -> bool {
+    const fn limit_exceeded(&self) -> bool {
         self.exceeded
     }
 }
@@ -421,9 +415,7 @@ impl Read for BudgetedReader<'_> {
             self.consumed = self
                 .consumed
                 .checked_add(count as u64)
-                .ok_or_else(|| {
-                    io::Error::other("import byte counter overflow")
-                })?;
+                .ok_or_else(|| io::Error::other("import byte counter overflow"))?;
             return Ok(count);
         };
 
@@ -453,9 +445,7 @@ impl Read for BudgetedReader<'_> {
         self.consumed = self
             .consumed
             .checked_add(count as u64)
-            .ok_or_else(|| {
-                io::Error::other("import byte counter overflow")
-            })?;
+            .ok_or_else(|| io::Error::other("import byte counter overflow"))?;
 
         Ok(count)
     }
@@ -505,9 +495,7 @@ pub enum ImportError {
 
     /// A registry invariant failed. This indicates an implementation or
     /// integration defect rather than an ordinary malformed source file.
-    InternalInvariant {
-        message: String,
-    },
+    InternalInvariant { message: String },
 }
 
 impl ImportError {
@@ -527,7 +515,7 @@ impl ImportError {
 
     /// Convert a reader failure into an import error with optional provenance.
     #[must_use]
-    pub fn io(source_uri: Option<String>, source: io::Error) -> Self {
+    pub const fn io(source_uri: Option<String>, source: io::Error) -> Self {
         Self::Io { source_uri, source }
     }
 }
@@ -602,9 +590,7 @@ impl Error for ImportError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::interchange::format::{
-        CapabilityId, FormatDescriptor,
-    };
+    use crate::zuir::interchange::format::{CapabilityId, FormatDescriptor};
     use std::io::Cursor;
 
     struct TextAdapter {
@@ -618,18 +604,12 @@ mod tests {
     }
 
     impl ImportAdapter<String> for TextAdapter {
-        fn import(
-            &self,
-            input: &mut dyn Read,
-            _context: &ImportContext,
-        ) -> ImportResult<String> {
+        fn import(&self, input: &mut dyn Read, _context: &ImportContext) -> ImportResult<String> {
             let mut bytes = Vec::new();
 
             input
                 .read_to_end(&mut bytes)
-                .map_err(|error| {
-                    ImportError::io(None, error)
-                })?;
+                .map_err(|error| ImportError::io(None, error))?;
 
             String::from_utf8(bytes).map_err(|error| {
                 ImportError::adapter(
@@ -654,16 +634,14 @@ mod tests {
     }
 
     fn adapter() -> TextAdapter {
-        let descriptor =
-            FormatDescriptor::new(id("example.text"), version())
-                .with_capability(capability("encoding.text"));
+        let descriptor = FormatDescriptor::new(id("example.text"), version())
+            .with_capability(capability("encoding.text"));
 
         TextAdapter { descriptor }
     }
 
     fn requirement() -> FormatRequirement {
-        FormatRequirement::new(id("example.text"), version())
-            .requiring(capability("encoding.text"))
+        FormatRequirement::new(id("example.text"), version()).requiring(capability("encoding.text"))
     }
 
     #[test]
@@ -674,11 +652,7 @@ mod tests {
         let mut input = Cursor::new(b"hello Zamani".to_vec());
 
         let result = registry
-            .import_exact(
-                &requirement(),
-                &mut input,
-                &ImportContext::new(),
-            )
+            .import_exact(&requirement(), &mut input, &ImportContext::new())
             .expect("import succeeds");
 
         assert_eq!(result, "hello Zamani");
@@ -704,14 +678,8 @@ mod tests {
         let mut input = Cursor::new(b"data".to_vec());
 
         assert!(matches!(
-            registry.import_exact(
-                &requirement(),
-                &mut input,
-                &ImportContext::new(),
-            ),
-            Err(ImportError::Format(
-                FormatError::UnsupportedFormat { .. }
-            ))
+            registry.import_exact(&requirement(), &mut input, &ImportContext::new(),),
+            Err(ImportError::Format(FormatError::UnsupportedFormat { .. }))
         ));
     }
 
@@ -720,21 +688,14 @@ mod tests {
         let mut registry = ImportRegistry::<String>::new();
         registry.register(adapter()).expect("register adapter");
 
-        let requirement =
-            FormatRequirement::new(id("example.text"), version())
-                .requiring(capability("semantics.lossless-quantum"));
+        let requirement = FormatRequirement::new(id("example.text"), version())
+            .requiring(capability("semantics.lossless-quantum"));
 
         let mut input = Cursor::new(b"data".to_vec());
 
         assert!(matches!(
-            registry.import_exact(
-                &requirement,
-                &mut input,
-                &ImportContext::new(),
-            ),
-            Err(ImportError::Format(
-                FormatError::UnsupportedFormat { .. }
-            ))
+            registry.import_exact(&requirement, &mut input, &ImportContext::new(),),
+            Err(ImportError::Format(FormatError::UnsupportedFormat { .. }))
         ));
     }
 

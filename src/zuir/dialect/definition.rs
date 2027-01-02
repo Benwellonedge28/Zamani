@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -61,10 +60,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::zuir::schema::attributes::{
-    AttributeDefinition, AttributeError, AttributeKey, AttributeSchema,
-    UnknownAttributePolicy,
+    AttributeDefinition, AttributeError, AttributeSchema, UnknownAttributePolicy,
 };
-use crate::zuir::schema::types::{QualifiedName, SchemaType, SchemaTypeError};
+use crate::zuir::schema::types::{QualifiedName, SchemaTypeError};
 use crate::zuir::version::DialectVersion;
 
 // =============================================================================
@@ -81,19 +79,27 @@ pub struct DialectName(QualifiedName);
 
 impl DialectName {
     /// Construct a dialect name from an existing qualified name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn new(name: QualifiedName) -> Result<Self, DialectDefinitionError> {
         name.validate()?;
         Ok(Self(name))
     }
 
     /// Parse a canonical name such as `core`, `quantum`, or `vendor::dialect`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `parse` fails.
     pub fn parse(value: &str) -> Result<Self, DialectDefinitionError> {
         Self::new(QualifiedName::parse(value)?)
     }
 
     /// Return the underlying qualified name.
     #[must_use]
-    pub fn qualified_name(&self) -> &QualifiedName {
+    pub const fn qualified_name(&self) -> &QualifiedName {
         &self.0
     }
 
@@ -104,6 +110,10 @@ impl DialectName {
     }
 
     /// Revalidate invariants after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.0.validate()?;
         Ok(())
@@ -126,19 +136,27 @@ pub struct DialectExportName(QualifiedName);
 
 impl DialectExportName {
     /// Construct a validated export name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn new(name: QualifiedName) -> Result<Self, DialectDefinitionError> {
         name.validate()?;
         Ok(Self(name))
     }
 
     /// Parse a qualified export name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `parse` fails.
     pub fn parse(value: &str) -> Result<Self, DialectDefinitionError> {
         Self::new(QualifiedName::parse(value)?)
     }
 
     /// Return the qualified name.
     #[must_use]
-    pub fn qualified_name(&self) -> &QualifiedName {
+    pub const fn qualified_name(&self) -> &QualifiedName {
         &self.0
     }
 
@@ -149,6 +167,10 @@ impl DialectExportName {
     }
 
     /// Validate this export name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.0.validate()?;
         Ok(())
@@ -193,10 +215,11 @@ pub struct DialectExport {
 
 impl DialectExport {
     /// Construct an export declaration.
-    pub fn new(
-        name: DialectExportName,
-        kind: ExportKind,
-    ) -> Result<Self, DialectDefinitionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
+    pub fn new(name: DialectExportName, kind: ExportKind) -> Result<Self, DialectDefinitionError> {
         name.validate()?;
         Ok(Self {
             name,
@@ -222,7 +245,7 @@ impl DialectExport {
 
     /// Return the export name.
     #[must_use]
-    pub fn name(&self) -> &DialectExportName {
+    pub const fn name(&self) -> &DialectExportName {
         &self.name
     }
 
@@ -245,6 +268,10 @@ impl DialectExport {
     }
 
     /// Validate this declaration independently of registry state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` or `validate_optional_text` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.name.validate()?;
         validate_optional_text("schema revision", self.schema_revision.as_deref())?;
@@ -270,6 +297,10 @@ pub struct DialectDependency {
 
 impl DialectDependency {
     /// Construct a dialect dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn new(
         dialect: DialectName,
         version: VersionRequirement,
@@ -287,13 +318,13 @@ impl DialectDependency {
 
     /// Return the required dialect.
     #[must_use]
-    pub fn dialect(&self) -> &DialectName {
+    pub const fn dialect(&self) -> &DialectName {
         &self.dialect
     }
 
     /// Return the version requirement.
     #[must_use]
-    pub fn version_requirement(&self) -> &VersionRequirement {
+    pub const fn version_requirement(&self) -> &VersionRequirement {
         &self.version
     }
 
@@ -304,6 +335,10 @@ impl DialectDependency {
     }
 
     /// Validate this dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.dialect.validate()?;
         self.version.validate()
@@ -319,17 +354,9 @@ impl DialectDependency {
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum VersionRequirement {
     /// Require the exact version.
-    Exact {
-        major: u32,
-        minor: u32,
-        patch: u32,
-    },
+    Exact { major: u32, minor: u32, patch: u32 },
     /// Require the same major version and at least the stated minor/patch.
-    SameMajorAtLeast {
-        major: u32,
-        minor: u32,
-        patch: u32,
-    },
+    SameMajorAtLeast { major: u32, minor: u32, patch: u32 },
     /// Accept any version allowed by the registry's explicit policy.
     RegistryPolicy,
 }
@@ -338,17 +365,21 @@ impl VersionRequirement {
     /// Create an exact version requirement.
     #[must_use]
     pub const fn exact(major: u32, minor: u32, patch: u32) -> Self {
-        Self::Exact { major, minor, patch }
+        Self::Exact {
+            major,
+            minor,
+            patch,
+        }
     }
 
     /// Create a same-major minimum version requirement.
     #[must_use]
-    pub const fn same_major_at_least(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
-        Self::SameMajorAtLeast { major, minor, patch }
+    pub const fn same_major_at_least(major: u32, minor: u32, patch: u32) -> Self {
+        Self::SameMajorAtLeast {
+            major,
+            minor,
+            patch,
+        }
     }
 
     /// Defer compatibility to the registry's declared policy.
@@ -358,7 +389,11 @@ impl VersionRequirement {
     }
 
     /// Validate the requirement's internal representation.
-    pub fn validate(&self) -> Result<(), DialectDefinitionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), DialectDefinitionError> {
         // All numeric components are valid u32 values. Compatibility and
         // migration decisions require an installed version and belong to
         // dialect/versioning.rs or the registry.
@@ -380,6 +415,10 @@ pub struct DialectCompatibility {
 
 impl DialectCompatibility {
     /// Construct a compatibility declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn new(
         minimum_zuir_schema: VersionRequirement,
         minimum_zuir_format: VersionRequirement,
@@ -414,6 +453,10 @@ impl DialectCompatibility {
     }
 
     /// Validate this compatibility declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.minimum_zuir_schema.validate()?;
         self.minimum_zuir_format.validate()
@@ -452,7 +495,8 @@ pub struct DialectImplementation {
 
 impl DialectImplementation {
     /// Create an implementation declaration.
-    pub fn new(trust: DialectTrust) -> Self {
+    #[must_use]
+    pub const fn new(trust: DialectTrust) -> Self {
         Self {
             trust,
             lowering_interfaces: BTreeSet::new(),
@@ -461,6 +505,10 @@ impl DialectImplementation {
     }
 
     /// Declare an interface required for lowering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn require_lowering_interface(
         &mut self,
         interface: QualifiedName,
@@ -471,6 +519,10 @@ impl DialectImplementation {
     }
 
     /// Declare a required capability by qualified name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn require_capability(
         &mut self,
         capability: QualifiedName,
@@ -497,6 +549,10 @@ impl DialectImplementation {
     }
 
     /// Validate this implementation declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         for name in &self.lowering_interfaces {
             name.validate()?;
@@ -537,6 +593,10 @@ pub struct DialectDefinition {
 impl DialectDefinition {
     /// Construct an empty dialect manifest with explicit compatibility and
     /// trust policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn new(
         name: DialectName,
         version: DialectVersion,
@@ -572,6 +632,10 @@ impl DialectDefinition {
     ///
     /// The schema is validated immediately and again when the full manifest
     /// is validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn set_attribute_schema(
         &mut self,
         attributes: AttributeSchema,
@@ -584,6 +648,10 @@ impl DialectDefinition {
     /// Add an attribute definition to the dialect's schema.
     ///
     /// Duplicate keys are rejected by the canonical schema implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` or `insert` fails.
     pub fn add_attribute(
         &mut self,
         definition: AttributeDefinition,
@@ -597,10 +665,11 @@ impl DialectDefinition {
     ///
     /// Detailed operation schemas must be registered separately with the
     /// operation schema owner. This method records the dialect-level export.
-    pub fn add_export(
-        &mut self,
-        export: DialectExport,
-    ) -> Result<(), DialectDefinitionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
+    pub fn add_export(&mut self, export: DialectExport) -> Result<(), DialectDefinitionError> {
         export.validate()?;
         let key = export.name().clone();
 
@@ -616,6 +685,10 @@ impl DialectDefinition {
     ///
     /// Self-dependencies are rejected. Longer dependency cycles are detected
     /// by the registry because they require the complete dependency graph.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn add_dependency(
         &mut self,
         dependency: DialectDependency,
@@ -623,9 +696,7 @@ impl DialectDefinition {
         dependency.validate()?;
 
         if dependency.dialect() == &self.name {
-            return Err(DialectDefinitionError::SelfDependency(
-                self.name.clone(),
-            ));
+            return Err(DialectDefinitionError::SelfDependency(self.name.clone()));
         }
 
         let key = dependency.dialect().clone();
@@ -638,6 +709,10 @@ impl DialectDefinition {
     }
 
     /// Declare an interface implemented or provided by this dialect.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate` fails.
     pub fn add_interface(
         &mut self,
         interface: QualifiedName,
@@ -651,6 +726,10 @@ impl DialectDefinition {
     ///
     /// Metadata is inert. It must not be used to bypass verification,
     /// capability authorization, or semantic operation definitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate_metadata_key` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -666,7 +745,7 @@ impl DialectDefinition {
 
     /// Return the dialect name.
     #[must_use]
-    pub fn name(&self) -> &DialectName {
+    pub const fn name(&self) -> &DialectName {
         &self.name
     }
 
@@ -711,7 +790,7 @@ impl DialectDefinition {
 
     /// Return the dialect's attribute schema.
     #[must_use]
-    pub fn attribute_schema(&self) -> &AttributeSchema {
+    pub const fn attribute_schema(&self) -> &AttributeSchema {
         &self.attributes
     }
 
@@ -740,6 +819,10 @@ impl DialectDefinition {
     /// This validates local invariants only. The registry must additionally
     /// validate dependency resolution, namespace collisions, compatibility
     /// against installed dialects, and trust policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DialectDefinitionError`] when `validate`, `validate_optional_text` or `validate_metadata_key` fails.
     pub fn validate(&self) -> Result<(), DialectDefinitionError> {
         self.name.validate()?;
         validate_optional_text("description", self.description.as_deref())?;
@@ -760,9 +843,7 @@ impl DialectDefinition {
                 return Err(DialectDefinitionError::DependencyKeyMismatch);
             }
             if dependency.dialect() == &self.name {
-                return Err(DialectDefinitionError::SelfDependency(
-                    self.name.clone(),
-                ));
+                return Err(DialectDefinitionError::SelfDependency(self.name.clone()));
             }
         }
 
@@ -791,11 +872,7 @@ impl DialectDefinition {
 
     /// Return whether the manifest declares an export with the given kind.
     #[must_use]
-    pub fn has_export(
-        &self,
-        name: &DialectExportName,
-        kind: ExportKind,
-    ) -> bool {
+    pub fn has_export(&self, name: &DialectExportName, kind: ExportKind) -> bool {
         self.exports
             .get(name)
             .is_some_and(|export| export.kind() == kind)
@@ -865,15 +942,11 @@ fn validate_optional_text(
 
 fn validate_metadata_key(value: &str) -> Result<(), DialectDefinitionError> {
     if value.is_empty() || value.trim() != value {
-        return Err(DialectDefinitionError::InvalidMetadataKey(
-            value.to_owned(),
-        ));
+        return Err(DialectDefinitionError::InvalidMetadataKey(value.to_owned()));
     }
 
     if value.chars().any(char::is_control) {
-        return Err(DialectDefinitionError::InvalidMetadataKey(
-            value.to_owned(),
-        ));
+        return Err(DialectDefinitionError::InvalidMetadataKey(value.to_owned()));
     }
 
     Ok(())
@@ -920,8 +993,7 @@ mod tests {
         let mut dialect = definition("quantum");
 
         let export = DialectExport::new(
-            DialectExportName::parse("quantum::custom_operation")
-                .expect("valid export"),
+            DialectExportName::parse("quantum::custom_operation").expect("valid export"),
             ExportKind::Operation,
         )
         .expect("valid declaration");
@@ -934,19 +1006,16 @@ mod tests {
     #[test]
     fn rejects_duplicate_exports() {
         let mut dialect = definition("core");
-        let name = DialectExportName::parse("core::calculate")
-            .expect("valid export name");
+        let name = DialectExportName::parse("core::calculate").expect("valid export name");
 
         dialect
             .add_export(
-                DialectExport::new(name.clone(), ExportKind::Operation)
-                    .expect("valid declaration"),
+                DialectExport::new(name.clone(), ExportKind::Operation).expect("valid declaration"),
             )
             .expect("first export");
 
         let result = dialect.add_export(
-            DialectExport::new(name, ExportKind::Operation)
-                .expect("valid declaration"),
+            DialectExport::new(name, ExportKind::Operation).expect("valid declaration"),
         );
 
         assert!(matches!(
@@ -973,20 +1042,15 @@ mod tests {
 
     #[test]
     fn accepts_symbolic_future_capabilities() {
-        let mut implementation =
-            DialectImplementation::new(DialectTrust::HostApproved);
+        let mut implementation = DialectImplementation::new(DialectTrust::HostApproved);
 
         implementation
             .require_capability(
-                QualifiedName::parse("future::accelerator_capability")
-                    .expect("valid capability"),
+                QualifiedName::parse("future::accelerator_capability").expect("valid capability"),
             )
             .expect("valid capability declaration");
 
-        assert_eq!(
-            implementation.required_capabilities().count(),
-            1
-        );
+        assert_eq!(implementation.required_capabilities().count(), 1);
         assert!(implementation.validate().is_ok());
     }
 

@@ -64,11 +64,13 @@ use super::super::config::ParserConfig;
 /// Upper bound for generated corpus entries in the ordinary unit-test suite.
 ///
 /// This bounds test-work generation only; it is not a source-language limit.
+#[allow(dead_code, reason = "used by the parser-service contract above")]
 const DEFAULT_CORPUS_CASES: usize = 96;
 
 /// Upper bound for the generated test-input byte length.
 ///
 /// Larger inputs belong in configurable stress or coverage-guided fuzz jobs.
+#[allow(dead_code, reason = "used by the parser-service contract above")]
 const DEFAULT_INPUT_BYTES: usize = 16 * 1024;
 
 /// Reproducible seeds spanning core syntax and extension boundaries.
@@ -183,6 +185,29 @@ pub fn seed_corpus() -> Vec<String> {
     SEEDS.iter().map(|seed| (*seed).to_owned()).collect()
 }
 
+// Repeated delimiter, operator, Unicode, and comment sequences stress
+// cursor movement, recovery progress, nesting accounting, and spans.
+const FRAGMENTS: &[&str] = &[
+    "(", ")", "{", "}", "[", "]", "<", ">", "::", "=>", "->", "&&", "||", "/*", "*/", "//", "\"",
+    "'", "\\", "λ", "界", "🧪", "\0", "\u{FFFD}", "\u{200D}", "\u{202E}",
+];
+
+// Deterministic byte patterns target UTF-8 boundaries, NUL handling,
+// replacement-character handling, and long malformed token spellings.
+const BYTE_PATTERNS: &[&[u8]] = &[
+    &[0x00],
+    &[0x7F],
+    &[0x80],
+    &[0xC0, 0xAF],
+    &[0xE0, 0x80, 0x80],
+    &[0xF0, 0x80, 0x80, 0x80],
+    &[0xF4, 0x90, 0x80, 0x80],
+    b"/*/*",
+    b"([{}])",
+    b"0xFFFF",
+    b"\"\\u{11000}",
+];
+
 /// Adds deterministic, hostile variations to the seed corpus.
 ///
 /// The generated corpus is repeatable across runs and does not depend on a
@@ -198,75 +223,23 @@ pub fn seed_corpus() -> Vec<String> {
 /// The corpus generator is bounded independently of the parser's language
 /// capabilities. Increasing these test budgets must not require parser changes.
 #[must_use]
-pub fn adversarial_corpus(
-    max_cases: usize,
-    max_input_bytes: usize,
-) -> Vec<String> {
+pub fn adversarial_corpus(max_cases: usize, max_input_bytes: usize) -> Vec<String> {
     if max_cases == 0 {
         return Vec::new();
     }
 
     let input_limit = max_input_bytes;
-    let mut corpus = Vec::new();
 
-    let mut push_bounded = |candidate: String| {
-        if corpus.len() >= max_cases {
-            return;
-        }
+    // Seed inputs that fit the byte budget, in their listed order.
+    let seed_inputs: Vec<String> = SEEDS
+        .iter()
+        .filter(|seed| seed.len() <= input_limit)
+        .map(|seed| (*seed).to_owned())
+        .collect();
 
-        if candidate.len() <= input_limit {
-            corpus.push(candidate);
-        }
-    };
-
-    for seed in SEEDS {
-        if corpus.len() >= max_cases {
-            break;
-        }
-
-        push_bounded((*seed).to_owned());
-    }
-
-    if corpus.len() >= max_cases || input_limit == 0 {
-        return corpus;
-    }
-
-    // Repeated delimiter, operator, Unicode, and comment sequences stress
-    // cursor movement, recovery progress, nesting accounting, and spans.
-    const FRAGMENTS: &[&str] = &[
-        "(",
-        ")",
-        "{",
-        "}",
-        "[",
-        "]",
-        "<",
-        ">",
-        "::",
-        "=>",
-        "->",
-        "&&",
-        "||",
-        "/*",
-        "*/",
-        "//",
-        "\"",
-        "'",
-        "\\",
-        "λ",
-        "界",
-        "🧪",
-        "\0",
-        "\u{FFFD}",
-        "\u{200D}",
-        "\u{202E}",
-    ];
+    let mut fragment_inputs = Vec::new();
 
     for fragment in FRAGMENTS {
-        if corpus.len() >= max_cases {
-            break;
-        }
-
         let repetitions = input_limit / fragment.len().max(1);
         if repetitions == 0 {
             continue;
@@ -283,31 +256,13 @@ pub fn adversarial_corpus(
         }
 
         if !candidate.is_empty() {
-            push_bounded(candidate);
+            fragment_inputs.push(candidate);
         }
     }
 
-    // Deterministic byte patterns target UTF-8 boundaries, NUL handling,
-    // replacement-character handling, and long malformed token spellings.
-    const BYTE_PATTERNS: &[&[u8]] = &[
-        &[0x00],
-        &[0x7F],
-        &[0x80],
-        &[0xC0, 0xAF],
-        &[0xE0, 0x80, 0x80],
-        &[0xF0, 0x80, 0x80, 0x80],
-        &[0xF4, 0x90, 0x80, 0x80],
-        &[b'/', b'*', b'/', b'*'],
-        &[b'(', b'[', b'{', b'}', b']', b')'],
-        &[b'0', b'x', b'F', b'F', b'F', b'F'],
-        &[b'"', b'\\', b'u', b'{', b'1', b'1', b'0', b'0', b'0', b'}'],
-    ];
+    let mut byte_inputs = Vec::new();
 
     for pattern in BYTE_PATTERNS {
-        if corpus.len() >= max_cases {
-            break;
-        }
-
         if pattern.len() > input_limit {
             continue;
         }
@@ -318,8 +273,41 @@ pub fn adversarial_corpus(
             bytes.extend_from_slice(pattern);
         }
 
-        if !bytes.is_empty() {
-            push_bounded(String::from_utf8_lossy(&bytes).into_owned());
+        // Lossy decoding can grow the input (one invalid byte becomes a
+        // three-byte replacement character), so check the budget afterwards.
+        let decoded = String::from_utf8_lossy(&bytes).into_owned();
+        if !decoded.is_empty() && decoded.len() <= input_limit {
+            byte_inputs.push(decoded);
+        }
+    }
+
+    // Take one input from each family in turn, so that a small case budget
+    // still covers seeds, repeated fragments and byte mutations alike.
+    let mut corpus = Vec::with_capacity(
+        max_cases.min(seed_inputs.len() + fragment_inputs.len() + byte_inputs.len()),
+    );
+    let mut families = [
+        seed_inputs.into_iter(),
+        fragment_inputs.into_iter(),
+        byte_inputs.into_iter(),
+    ];
+
+    while corpus.len() < max_cases {
+        let mut took_any = false;
+
+        for family in &mut families {
+            if corpus.len() >= max_cases {
+                break;
+            }
+
+            if let Some(input) = family.next() {
+                corpus.push(input);
+                took_any = true;
+            }
+        }
+
+        if !took_any {
+            break;
         }
     }
 
@@ -352,17 +340,15 @@ pub fn adversarial_corpus(
 ///
 /// Replace `ConcreteParser` with the actual production implementation after
 /// that implementation and its constructor have been verified.
-pub fn assert_parser_handles_adversarial_corpus<S>(
-    service: &S,
-    config: &ParserConfig,
-)
+#[allow(
+    dead_code,
+    reason = "no production ParserService exists yet; the end-to-end source parser will run this contract"
+)]
+pub fn assert_parser_handles_adversarial_corpus<S>(service: &S, config: &ParserConfig)
 where
     S: ParserService,
 {
-    let corpus = adversarial_corpus(
-        DEFAULT_CORPUS_CASES,
-        DEFAULT_INPUT_BYTES,
-    );
+    let corpus = adversarial_corpus(DEFAULT_CORPUS_CASES, DEFAULT_INPUT_BYTES);
 
     for (case_index, source) in corpus.iter().enumerate() {
         let program_result = catch_unwind(AssertUnwindSafe(|| {
@@ -416,13 +402,16 @@ where
 /// This is a baseline isolation check. Full state-isolation verification also
 /// needs assertions on result status, diagnostics, AST equivalence, and
 /// extension-registry behavior in the concrete parser integration suite.
+#[allow(
+    dead_code,
+    reason = "no production ParserService exists yet; the end-to-end source parser will run this contract"
+)]
 pub fn assert_parser_repeated_calls_are_panic_free<S>(
     service: &S,
     config: &ParserConfig,
     source: &str,
     repetitions: usize,
-)
-where
+) where
     S: ParserService,
 {
     for iteration in 0..repetitions {
@@ -466,11 +455,7 @@ mod tests {
         let corpus = adversarial_corpus(max_cases, max_input_bytes);
 
         assert!(corpus.len() <= max_cases);
-        assert!(
-            corpus
-                .iter()
-                .all(|source| source.len() <= max_input_bytes)
-        );
+        assert!(corpus.iter().all(|source| source.len() <= max_input_bytes));
     }
 
     #[test]

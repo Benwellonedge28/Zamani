@@ -22,24 +22,24 @@
 //! Property tests should detect invariant violations without becoming an
 //! accidental denial-of-service workload themselves.
 
-#![allow(dead_code)]
-
-use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Debug;
+use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::time::{Duration, Instant};
 
-use super::super::{
-    arithmetic,
-    backend,
-    capabilities,
-    configuration,
-    deterministic,
-    limits,
-    memory,
-    resources,
-    validation,
-};
+use super::super::arithmetic::{validate_probability, Probability};
+use super::super::backend::BackendKind;
+use super::super::cancellation::{CancellationSource, CancellationToken};
+use super::super::capabilities::{Capability, CapabilitySet};
+use super::super::configuration::QecConfig;
+use super::super::deterministic::{ReproducibleRng, DEFAULT_DETERMINISTIC_SEED};
+use super::super::limits::QecLimits;
+use super::super::memory::MemoryBudget;
+use super::super::resources::ResourceManager;
+use super::super::stabilizer::{Pauli, PauliString, QubitIndex};
+use super::super::surface_code::{SurfaceCode, SurfaceStabilizer};
+use super::super::surface_coder::SurfaceCodeDecoder;
+use super::super::version::Version;
+use super::super::{api_version, ExecutionEnvironment, QEC_API_VERSION};
 
 // -----------------------------------------------------------------------------
 // Test constants
@@ -51,8 +51,6 @@ const MIN_DISTANCE: usize = 3;
 const MAX_PROPERTY_DISTANCE: usize = 15;
 
 const MAX_GENERATED_CASES: usize = 256;
-const MAX_GENERATED_ROUNDS: usize = 32;
-const MAX_GENERATED_EVENTS: usize = 4096;
 
 const MAX_PROPERTY_RUNTIME: Duration = Duration::from_secs(10);
 
@@ -62,37 +60,26 @@ const MAX_PROPERTY_RUNTIME: Duration = Duration::from_secs(10);
 
 /// Small deterministic PRNG used exclusively by this test module.
 ///
-/// This is deliberately not cryptographic. It exists to guarantee that:
-///
-///     same seed + same test
-///
-/// produces:
-///
-///     same generated cases
-///
-/// across test runs.
-#[derive(Clone, Debug)]
-struct TestRng {
+/// This is deliberately not cryptographic. It exists to guarantee that the
+/// same seed and the same test always explore the same cases.
+#[derive(Debug, Clone)]
+struct PropertyRng {
     state: u64,
 }
 
-impl TestRng {
-    fn new(seed: u64) -> Self {
-        let seed = if seed == 0 { TEST_SEED } else { seed };
-
-        Self {
-            state: seed ^ 0x9E37_79B9_7F4A_7C15,
-        }
+impl PropertyRng {
+    const fn new(seed: u64) -> Self {
+        // SplitMix64 never gets stuck, so even a zero seed is usable.
+        Self { state: seed }
     }
 
-    fn next_u64(&mut self) -> u64 {
-        // SplitMix64.
+    const fn next_u64(&mut self) -> u64 {
         self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
-        let mut z = self.state;
-        z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        z ^ (z >> 31)
+        let mut value = self.state;
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+        value ^ (value >> 31)
     }
 
     fn next_usize(&mut self, upper_exclusive: usize) -> usize {
@@ -100,97 +87,69 @@ impl TestRng {
             return 0;
         }
 
-        (self.next_u64() as usize) % upper_exclusive
+        usize::try_from(self.next_u64() % (upper_exclusive as u64)).unwrap_or(0)
     }
 
     fn next_bool(&mut self) -> bool {
         self.next_u64() & 1 == 1
     }
-
-    fn choose<T: Clone>(&mut self, values: &[T]) -> T {
-        assert!(!values.is_empty());
-        values[self.next_usize(values.len())].clone()
-    }
 }
 
-// -----------------------------------------------------------------------------
-// Generic test helpers
-// -----------------------------------------------------------------------------
-
-fn assert_no_panic<T, F>(name: &str, operation: F) -> T
+fn assert_no_panic<T, F>(operation: F) -> T
 where
-    F: FnOnce() -> T + std::panic::UnwindSafe,
+    F: FnOnce() -> T,
 {
-    match catch_unwind(operation) {
-        Ok(value) => value,
-        Err(_) => panic!("property violated: `{name}` panicked"),
-    }
+    catch_unwind(AssertUnwindSafe(operation)).expect("QEC property must not panic")
 }
 
-fn assert_deterministic<T, F>(name: &str, operation: F)
-where
-    T: Eq + Debug,
-    F: Fn() -> T,
-{
-    let first = assert_no_panic(name, || operation());
-    let second = assert_no_panic(name, || operation());
-
-    assert_eq!(
-        first, second,
-        "determinism property violated for `{name}`"
-    );
+/// Odd distances from `MIN_DISTANCE` to `MAX_PROPERTY_DISTANCE`.
+fn bounded_distance_cases() -> impl Iterator<Item = usize> {
+    (MIN_DISTANCE..=MAX_PROPERTY_DISTANCE).step_by(2)
 }
 
-fn bounded_distance_cases() -> Vec<usize> {
-    let mut distances = vec![
-        3usize, 5, 7, 9, 11, 13, 15,
-    ];
-
-    distances.retain(|d| *d <= MAX_PROPERTY_DISTANCE);
-    distances.sort_unstable();
-    distances.dedup();
-
-    distances
+fn code(distance: usize) -> SurfaceCode {
+    SurfaceCode::new(distance).expect("odd distances from 3 are valid")
 }
 
-fn assert_property_runtime(start: Instant, property_name: &str) {
+fn assert_property_runtime(started: Instant) {
     assert!(
-        start.elapsed() <= MAX_PROPERTY_RUNTIME,
-        "property `{property_name}` exceeded the test runtime budget"
+        started.elapsed() < MAX_PROPERTY_RUNTIME,
+        "property exceeded its runtime budget"
     );
 }
 
 // -----------------------------------------------------------------------------
-// Basic generator properties
+// Generator properties
 // -----------------------------------------------------------------------------
 
 #[test]
 fn property_rng_is_deterministic() {
-    let mut a = TestRng::new(TEST_SEED);
-    let mut b = TestRng::new(TEST_SEED);
+    let mut first = PropertyRng::new(TEST_SEED);
+    let mut second = PropertyRng::new(TEST_SEED);
 
     for _ in 0..MAX_GENERATED_CASES {
-        assert_eq!(a.next_u64(), b.next_u64());
+        assert_eq!(first.next_u64(), second.next_u64());
     }
 }
 
 #[test]
 fn property_rng_zero_seed_is_stable() {
-    let mut a = TestRng::new(0);
-    let mut b = TestRng::new(0);
+    let mut rng = PropertyRng::new(0);
 
-    for _ in 0..MAX_GENERATED_CASES {
-        assert_eq!(a.next_u64(), b.next_u64());
-    }
+    let values: BTreeSet<_> = (0..64).map(|_| rng.next_u64()).collect();
+
+    assert!(values.len() > 60, "a zero seed must not get stuck");
 }
 
 #[test]
 fn property_generated_distances_are_bounded() {
-    for distance in bounded_distance_cases() {
-        assert!(
-            (MIN_DISTANCE..=MAX_PROPERTY_DISTANCE).contains(&distance),
-            "generated invalid distance: {distance}"
-        );
+    let mut rng = PropertyRng::new(TEST_SEED);
+
+    for _ in 0..MAX_GENERATED_CASES {
+        let distance = MIN_DISTANCE + 2 * rng.next_usize(7);
+
+        assert!((MIN_DISTANCE..=MAX_PROPERTY_DISTANCE).contains(&distance));
+        assert_eq!(distance % 2, 1);
     }
 }
 
@@ -200,313 +159,214 @@ fn property_generated_distances_are_bounded() {
 
 #[test]
 fn property_configuration_has_explicit_resource_boundaries() {
-    let config = configuration::QecConfig::default();
+    let config = QecConfig::production();
 
-    let limits = config.limits();
+    let limits = config
+        .validated_limits()
+        .expect("the production configuration has valid limits");
 
-    assert!(
-        limits.max_code_distance() > 0,
-        "maximum code distance must be explicit"
-    );
-
-    assert!(
-        limits.max_qubits() > 0,
-        "maximum qubit count must be explicit"
-    );
-
-    assert!(
-        limits.max_stabilizers() > 0,
-        "maximum stabilizer count must be explicit"
-    );
-
-    assert!(
-        limits.max_memory_bytes() > 0,
-        "maximum memory must be explicit"
-    );
-
-    assert!(
-        limits.max_parallelism() > 0,
-        "maximum parallelism must be explicit"
-    );
+    assert!(limits.max_qubits < usize::MAX);
+    assert!(limits.max_memory_bytes < u64::MAX);
+    assert!(limits.max_decoder_time_ns < u64::MAX);
 }
 
 #[test]
 fn property_configuration_is_deterministic_by_default() {
-    let a = configuration::QecConfig::default();
-    let b = configuration::QecConfig::default();
+    let config = QecConfig::deterministic_test();
 
-    assert_eq!(
-        a.determinism(),
-        b.determinism(),
-        "default deterministic policy changed between equivalent configurations"
-    );
+    assert!(config.validate().is_ok());
+    assert!(config.requires_determinism());
+    assert_eq!(QecConfig::deterministic_test(), config);
 }
 
 #[test]
 fn property_configuration_rejects_unbounded_resource_requests() {
-    let config = configuration::QecConfig::default();
-
-    let limits = config.limits();
-
-    assert!(
-        limits.max_code_distance() != usize::MAX,
-        "production configuration must not silently advertise unlimited code distance"
-    );
+    let mut config = QecConfig::production();
+    config.limits.max_qubits = 0;
 
     assert!(
-        limits.max_memory_bytes() != usize::MAX,
-        "production configuration must not silently advertise unlimited memory"
+        config.validate().is_err(),
+        "a zero ceiling must not be read as unlimited"
     );
 }
-
-// -----------------------------------------------------------------------------
-// Arithmetic properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_probability_zero_is_handled_without_panic() {
-    let result = assert_no_panic("probability_zero", || {
-        arithmetic::probability_to_weight(0.0)
-    });
-
-    assert!(
-        result.is_err(),
-        "p = 0 must not silently create an invalid logarithmic weight"
-    );
-}
-
-#[test]
-fn property_probability_one_is_valid() {
-    let result = assert_no_panic("probability_one", || {
-        arithmetic::probability_to_weight(1.0)
-    });
-
-    assert!(
-        result.is_ok(),
-        "p = 1 should be handled according to the configured arithmetic policy"
-    );
-}
-
-#[test]
-fn property_probability_greater_than_one_is_rejected() {
-    let result = assert_no_panic("probability_above_one", || {
-        arithmetic::probability_to_weight(1.000_000_1)
-    });
-
-    assert!(
-        result.is_err(),
-        "probability > 1 must be rejected"
-    );
-}
-
-#[test]
-fn property_negative_probability_is_rejected() {
-    let result = assert_no_panic("negative_probability", || {
-        arithmetic::probability_to_weight(-0.1)
-    });
-
-    assert!(
-        result.is_err(),
-        "negative probability must be rejected"
-    );
-}
-
-#[test]
-fn property_nan_probability_is_rejected() {
-    let result = assert_no_panic("nan_probability", || {
-        arithmetic::probability_to_weight(f64::NAN)
-    });
-
-    assert!(
-        result.is_err(),
-        "NaN probability must be rejected"
-    );
-}
-
-#[test]
-fn property_infinite_probability_is_rejected() {
-    let result = assert_no_panic("infinite_probability", || {
-        arithmetic::probability_to_weight(f64::INFINITY)
-    });
-
-    assert!(
-        result.is_err(),
-        "infinite probability must be rejected"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Validation properties
-// -----------------------------------------------------------------------------
 
 #[test]
 fn property_valid_configuration_passes_validation() {
-    let config = configuration::QecConfig::default();
-
-    let result = assert_no_panic("configuration_validation", || {
-        validation::validate_configuration(&config)
-    });
-
-    assert!(
-        result.is_ok(),
-        "default QEC configuration must validate"
-    );
+    assert!(QecConfig::production().validate().is_ok());
+    assert!(QecConfig::deterministic_test().validate().is_ok());
+    assert!(QecLimits::default().validate().is_ok());
 }
 
 #[test]
 fn property_validation_never_panics_on_bounded_inputs() {
-    let start = Instant::now();
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0x0A11);
 
-    for distance in bounded_distance_cases() {
-        let config = configuration::QecConfig::for_distance(distance);
+    for _ in 0..MAX_GENERATED_CASES {
+        let limits = QecLimits {
+            max_code_distance: rng.next_usize(64),
+            max_qubits: rng.next_usize(1 << 16),
+            max_rounds: rng.next_usize(1024),
+            max_parallelism: rng.next_usize(64),
+            ..QecLimits::default()
+        };
 
-        let _ = assert_no_panic("bounded_configuration_validation", || {
-            validation::validate_configuration(&config)
-        });
+        let _ = assert_no_panic(|| limits.validate());
     }
-
-    assert_property_runtime(start, "bounded_configuration_validation");
 }
 
 // -----------------------------------------------------------------------------
-// Surface-code structural properties
+// Probability properties
+// -----------------------------------------------------------------------------
+
+#[test]
+fn property_probability_zero_is_handled_without_panic() {
+    assert!(assert_no_panic(|| validate_probability(0.0)).is_ok());
+}
+
+#[test]
+fn property_probability_one_is_valid() {
+    assert!(validate_probability(1.0).is_ok());
+    assert!(Probability::new(1.0).is_ok());
+}
+
+#[test]
+fn property_probability_greater_than_one_is_rejected() {
+    for value in [1.0 + f64::EPSILON, 1.5, 2.0, f64::MAX] {
+        assert!(validate_probability(value).is_err(), "{value} > 1");
+    }
+}
+
+#[test]
+fn property_negative_probability_is_rejected() {
+    for value in [-f64::MIN_POSITIVE, -0.5, -1.0, f64::MIN] {
+        assert!(validate_probability(value).is_err(), "{value} < 0");
+    }
+}
+
+#[test]
+fn property_nan_probability_is_rejected() {
+    assert!(validate_probability(f64::NAN).is_err());
+}
+
+#[test]
+fn property_infinite_probability_is_rejected() {
+    assert!(validate_probability(f64::INFINITY).is_err());
+    assert!(validate_probability(f64::NEG_INFINITY).is_err());
+}
+
+#[test]
+fn property_random_probabilities_in_range_are_accepted() {
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0x9E0B);
+
+    for _ in 0..MAX_GENERATED_CASES {
+        #[allow(
+            clippy::cast_precision_loss,
+            reason = "a 53-bit mantissa is plenty for a test probability"
+        )]
+        let value = (rng.next_u64() >> 11) as f64 / (1u64 << 53) as f64;
+
+        assert!(validate_probability(value).is_ok(), "{value} is in [0, 1]");
+    }
+}
+
+// -----------------------------------------------------------------------------
+// Surface-code structure properties
 // -----------------------------------------------------------------------------
 
 #[test]
 fn property_surface_code_distances_are_structurally_valid() {
+    let started = Instant::now();
+
     for distance in bounded_distance_cases() {
-        let result = assert_no_panic("surface_code_construction", || {
-            super::super::surface_code::SurfaceCode::new(distance)
-        });
+        let code = code(distance);
 
-        assert!(
-            result.is_ok(),
-            "valid surface-code distance {distance} should construct successfully"
-        );
-
-        let code = result.unwrap();
-
-        assert_eq!(
-            code.distance(),
-            distance,
-            "surface-code constructor changed the requested distance"
-        );
+        assert_eq!(code.distance(), distance);
+        assert_eq!(code.num_data_qubits(), distance * distance);
+        assert_eq!(code.num_stabilizers(), distance * distance - 1);
+        assert_eq!(code.num_logical_qubits(), 1);
+        assert!(code.validate().is_ok());
     }
+
+    assert_property_runtime(started);
 }
 
 #[test]
 fn property_surface_code_ids_are_unique() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
 
-        let Ok(code) = result else {
-            continue;
-        };
+        let ids: BTreeSet<_> = code
+            .data_qubits()
+            .iter()
+            .map(|qubit| qubit.index())
+            .collect();
 
-        let mut ids = BTreeSet::new();
-
-        for qubit in code.qubits() {
-            assert!(
-                ids.insert(qubit.id()),
-                "duplicate qubit ID detected in distance {distance}"
-            );
-        }
+        assert_eq!(ids.len(), code.num_data_qubits());
     }
 }
 
 #[test]
 fn property_surface_code_coordinates_are_unique() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
 
-        let Ok(code) = result else {
-            continue;
-        };
+        let coordinates: BTreeSet<_> = code
+            .data_qubits()
+            .iter()
+            .map(|qubit| (qubit.coordinate().row(), qubit.coordinate().column()))
+            .collect();
 
-        let mut coordinates = BTreeSet::new();
-
-        for qubit in code.qubits() {
-            assert!(
-                coordinates.insert(qubit.coordinate()),
-                "duplicate qubit coordinate detected"
-            );
-        }
+        assert_eq!(coordinates.len(), code.num_data_qubits());
     }
 }
 
 #[test]
 fn property_surface_code_qubits_are_within_declared_distance() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
 
-        let Ok(code) = result else {
-            continue;
-        };
+        for qubit in code.data_qubits() {
+            assert!(qubit.coordinate().row() < distance);
+            assert!(qubit.coordinate().column() < distance);
 
-        for qubit in code.qubits() {
-            let (x, y) = qubit.coordinate();
-
-            assert!(
-                x < distance,
-                "qubit x coordinate exceeds code boundary"
-            );
-
-            assert!(
-                y < distance,
-                "qubit y coordinate exceeds code boundary"
+            assert_eq!(
+                code.qubit_at(qubit.coordinate())
+                    .expect("listed coordinate"),
+                *qubit
             );
         }
     }
 }
 
-// -----------------------------------------------------------------------------
-// Stabilizer properties
-// -----------------------------------------------------------------------------
-
 #[test]
 fn property_stabilizer_ids_are_unique() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
 
-        let Ok(code) = result else {
-            continue;
-        };
+        let ids: BTreeSet<_> = code
+            .stabilizers()
+            .iter()
+            .map(SurfaceStabilizer::id)
+            .collect();
 
-        let mut ids = BTreeSet::new();
-
-        for stabilizer in code.stabilizers() {
-            assert!(
-                ids.insert(stabilizer.id()),
-                "duplicate stabilizer ID detected"
-            );
-        }
+        assert_eq!(ids.len(), code.num_stabilizers());
     }
 }
 
 #[test]
 fn property_stabilizer_support_contains_only_known_qubits() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let known_qubits: BTreeSet<_> =
-            code.qubits().map(|q| q.id()).collect();
+        let code = code(distance);
 
         for stabilizer in code.stabilizers() {
-            for qubit_id in stabilizer.support() {
-                assert!(
-                    known_qubits.contains(qubit_id),
-                    "stabilizer references unknown qubit"
-                );
-            }
+            assert!(
+                stabilizer
+                    .support()
+                    .iter()
+                    .all(|qubit| qubit.0 < code.num_data_qubits()),
+                "stabilizer {} touches an unknown qubit",
+                stabilizer.id()
+            );
         }
     }
 }
@@ -514,759 +374,30 @@ fn property_stabilizer_support_contains_only_known_qubits() {
 #[test]
 fn property_stabilizer_support_has_no_duplicates() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        for stabilizer in code(distance).stabilizers() {
+            let unique: BTreeSet<_> = stabilizer.support().iter().collect();
 
-        let Ok(code) = result else {
-            continue;
-        };
-
-        for stabilizer in code.stabilizers() {
-            let mut support = BTreeSet::new();
-
-            for qubit_id in stabilizer.support() {
-                assert!(
-                    support.insert(*qubit_id),
-                    "stabilizer contains duplicate qubit support"
-                );
-            }
+            assert_eq!(unique.len(), stabilizer.support().len());
+            assert!((2..=4).contains(&stabilizer.weight()));
         }
     }
 }
-
-// -----------------------------------------------------------------------------
-// Syndrome properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_identity_error_produces_trivial_syndrome() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        assert!(
-            syndrome.is_trivial(),
-            "identity/no-error state must have a trivial syndrome"
-        );
-    }
-}
-
-#[test]
-fn property_syndrome_dimensions_match_code() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        assert_eq!(
-            syndrome.len(),
-            code.stabilizer_count(),
-            "syndrome dimension does not match stabilizer count"
-        );
-    }
-}
-
-// -----------------------------------------------------------------------------
-// Decoder properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_decoder_does_not_panic_on_identity_syndrome() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        let config = configuration::QecConfig::for_distance(distance);
-
-        let _ = assert_no_panic("identity_decode", || {
-            super::super::decoder::decode(&code, &syndrome, &config)
-        });
-    }
-}
-
-#[test]
-fn property_identity_syndrome_has_no_logical_failure() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        let config = configuration::QecConfig::for_distance(distance);
-
-        let result =
-            super::super::decoder::decode(&code, &syndrome, &config);
-
-        if let Ok(decoded) = result {
-            assert!(
-                !decoded.has_logical_failure(),
-                "identity syndrome must not produce a logical failure"
-            );
-        }
-    }
-}
-
-#[test]
-fn property_identity_decode_is_deterministic() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
-
-        let Ok(code) = result else {
-            continue;
-        };
-
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        let config = configuration::QecConfig::for_distance(distance);
-
-        let first = assert_no_panic("identity_decode_first", || {
-            super::super::decoder::decode(&code, &syndrome, &config)
-        });
-
-        let second = assert_no_panic("identity_decode_second", || {
-            super::super::decoder::decode(&code, &syndrome, &config)
-        });
-
-        assert_eq!(
-            first, second,
-            "identical decoder inputs produced different results"
-        );
-    }
-}
-
-// -----------------------------------------------------------------------------
-// Resource-limit properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_resource_limits_reject_excessive_distance() {
-    let limits = limits::QecLimits::default();
-
-    let excessive_distance =
-        limits.max_code_distance().saturating_add(1);
-
-    let result =
-        limits.validate_code_distance(excessive_distance);
-
-    assert!(
-        result.is_err(),
-        "distance above the configured limit must be rejected"
-    );
-}
-
-#[test]
-fn property_resource_limits_reject_excessive_rounds() {
-    let limits = limits::QecLimits::default();
-
-    let excessive_rounds =
-        limits.max_rounds().saturating_add(1);
-
-    let result =
-        limits.validate_rounds(excessive_rounds);
-
-    assert!(
-        result.is_err(),
-        "round count above the configured limit must be rejected"
-    );
-}
-
-#[test]
-fn property_resource_limits_reject_excessive_events() {
-    let limits = limits::QecLimits::default();
-
-    let excessive_events =
-        limits.max_syndrome_events().saturating_add(1);
-
-    let result =
-        limits.validate_syndrome_events(excessive_events);
-
-    assert!(
-        result.is_err(),
-        "syndrome event count above the configured limit must be rejected"
-    );
-}
-
-#[test]
-fn property_resource_limits_reject_excessive_parallelism() {
-    let limits = limits::QecLimits::default();
-
-    let excessive_parallelism =
-        limits.max_parallelism().saturating_add(1);
-
-    let result =
-        limits.validate_parallelism(excessive_parallelism);
-
-    assert!(
-        result.is_err(),
-        "parallelism above the configured limit must be rejected"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Memory properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_memory_budget_is_explicit() {
-    let budget = memory::MemoryBudget::default();
-
-    assert!(
-        budget.limit_bytes() > 0,
-        "memory budget must have a positive bound"
-    );
-}
-
-#[test]
-fn property_memory_budget_rejects_overallocation() {
-    let budget = memory::MemoryBudget::new(1024);
-
-    let result = budget.try_reserve(1025);
-
-    assert!(
-        result.is_err(),
-        "memory budget must reject allocations above its configured limit"
-    );
-}
-
-#[test]
-fn property_memory_budget_allows_bounded_allocation() {
-    let budget = memory::MemoryBudget::new(4096);
-
-    let result = budget.try_reserve(1024);
-
-    assert!(
-        result.is_ok(),
-        "allocation below the memory budget should succeed"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Resource accounting properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_resource_accounting_never_exceeds_declared_limits() {
-    let limits = limits::QecLimits::default();
-
-    let resources = resources::ResourceTracker::new(limits.clone());
-
-    assert!(
-        resources.max_memory_bytes() <= limits.max_memory_bytes()
-    );
-
-    assert!(
-        resources.max_parallelism() <= limits.max_parallelism()
-    );
-}
-
-#[test]
-fn property_resource_counters_are_monotonic() {
-    let limits = limits::QecLimits::default();
-
-    let mut resources =
-        resources::ResourceTracker::new(limits);
-
-    let first = resources.peak_memory_bytes();
-
-    let _ = resources.record_memory_usage(1024);
-
-    let second = resources.peak_memory_bytes();
-
-    assert!(
-        second >= first,
-        "peak memory accounting must be monotonic"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Determinism properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_deterministic_configuration_produces_stable_seed() {
-    let config = configuration::QecConfig::default();
-
-    let seed_a = deterministic::derive_seed(&config, TEST_SEED);
-    let seed_b = deterministic::derive_seed(&config, TEST_SEED);
-
-    assert_eq!(
-        seed_a, seed_b,
-        "identical deterministic inputs must produce identical seeds"
-    );
-}
-
-#[test]
-fn property_deterministic_seed_changes_when_input_seed_changes() {
-    let config = configuration::QecConfig::default();
-
-    let a = deterministic::derive_seed(&config, 1);
-    let b = deterministic::derive_seed(&config, 2);
-
-    assert_ne!(
-        a, b,
-        "different explicit seeds should not collapse into the same deterministic seed"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Backend properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_all_supported_backends_have_explicit_identity() {
-    let backends = backend::Backend::supported();
-
-    assert!(
-        !backends.is_empty(),
-        "Zamani must expose at least one QEC execution backend"
-    );
-
-    let mut names = BTreeSet::new();
-
-    for backend in backends {
-        assert!(
-            names.insert(backend.name()),
-            "backend names must be unique"
-        );
-    }
-}
-
-#[test]
-fn property_qpu_is_an_explicit_backend() {
-    let backends = backend::Backend::supported();
-
-    assert!(
-        backends.iter().any(|b| b.is_qpu()),
-        "QPU must be represented as an explicit execution backend"
-    );
-}
-
-#[test]
-fn property_qpu_is_not_implicitly_selected() {
-    let config = configuration::QecConfig::default();
-
-    assert!(
-        !config.backend().is_qpu(),
-        "QPU execution must never become an implicit default"
-    );
-}
-
-#[test]
-fn property_qpu_requires_explicit_capability() {
-    let qpu_capability =
-        capabilities::QecCapability::UseQpu;
-
-    let default_capabilities =
-        capabilities::QecCapabilities::default();
-
-    assert!(
-        !default_capabilities.contains(qpu_capability),
-        "QPU access must require explicit authorization"
-    );
-}
-
-#[test]
-fn property_qpu_capability_is_distinct_from_cpu_decode() {
-    assert_ne!(
-        capabilities::QecCapability::Decode,
-        capabilities::QecCapability::UseQpu,
-        "ordinary decoding must not implicitly grant QPU access"
-    );
-}
-
-#[test]
-fn property_qpu_backend_has_resource_constraints() {
-    let qpu = backend::Backend::Qpu;
-
-    let limits = qpu.resource_requirements();
-
-    assert!(
-        limits.max_parallel_jobs() > 0,
-        "QPU backend must expose explicit concurrency requirements"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Capability isolation properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_decode_capability_does_not_grant_distributed_execution() {
-    let mut capabilities =
-        capabilities::QecCapabilities::default();
-
-    capabilities.grant(capabilities::QecCapability::Decode);
-
-    assert!(
-        !capabilities.contains(
-            capabilities::QecCapability::DistributedExecution
-        ),
-        "Decode must not implicitly grant distributed execution"
-    );
-}
-
-#[test]
-fn property_simulation_does_not_grant_qpu_access() {
-    let mut capabilities =
-        capabilities::QecCapabilities::default();
-
-    capabilities.grant(capabilities::QecCapability::Simulate);
-
-    assert!(
-        !capabilities.contains(
-            capabilities::QecCapability::UseQpu
-        ),
-        "simulation capability must not implicitly grant QPU access"
-    );
-}
-
-#[test]
-fn property_accelerator_access_is_separate_from_qpu_access() {
-    let mut capabilities =
-        capabilities::QecCapabilities::default();
-
-    capabilities.grant(
-        capabilities::QecCapability::UseAccelerator
-    );
-
-    assert!(
-        !capabilities.contains(
-            capabilities::QecCapability::UseQpu
-        ),
-        "accelerator access must not imply QPU access"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Streaming properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_streaming_has_bounded_buffer_configuration() {
-    let config = configuration::QecConfig::default();
-
-    let streaming = config.streaming();
-
-    assert!(
-        streaming.max_buffer_events() > 0,
-        "streaming must have a bounded event buffer"
-    );
-
-    assert!(
-        streaming.max_buffer_events()
-            <= config.limits().max_syndrome_events(),
-        "streaming buffer must respect global syndrome limits"
-    );
-}
-
-#[test]
-fn property_streaming_does_not_require_unbounded_history() {
-    let config = configuration::QecConfig::default();
-
-    let streaming = config.streaming();
-
-    assert!(
-        streaming.retains_full_history() == false,
-        "production streaming must not require unlimited syndrome history"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Partition properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_partitioning_has_bounded_partition_size() {
-    let config = configuration::QecConfig::default();
-
-    let partition = config.partitioning();
-
-    assert!(
-        partition.max_partition_size() > 0,
-        "partitioning requires a positive bounded partition size"
-    );
-
-    assert!(
-        partition.max_partition_size()
-            <= config.limits().max_graph_nodes(),
-        "partition size must respect graph limits"
-    );
-}
-
-#[test]
-fn property_partition_boundary_state_is_preserved() {
-    let config = configuration::QecConfig::default();
-
-    let partition = config.partitioning();
-
-    assert!(
-        partition.preserves_boundary_state(),
-        "partitioning must preserve boundary information"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Cancellation properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_cancellation_is_supported() {
-    let token =
-        super::super::cancellation::CancellationToken::new();
-
-    assert!(
-        !token.is_cancelled(),
-        "new cancellation token must begin uncancelled"
-    );
-
-    token.cancel();
-
-    assert!(
-        token.is_cancelled(),
-        "cancelled token must report cancellation"
-    );
-}
-
-#[test]
-fn property_cancellation_is_idempotent() {
-    let token =
-        super::super::cancellation::CancellationToken::new();
-
-    token.cancel();
-    token.cancel();
-    token.cancel();
-
-    assert!(
-        token.is_cancelled(),
-        "repeated cancellation must remain safe and deterministic"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Cache correctness properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_cache_miss_does_not_change_correctness() {
-    let cache =
-        super::super::cache::QecCache::new();
-
-    let key = "nonexistent-property-test-key";
-
-    assert!(
-        cache.get(key).is_none(),
-        "fresh cache must not contain arbitrary entries"
-    );
-}
-
-#[test]
-fn property_cache_can_be_discarded_without_affecting_execution() {
-    let cache =
-        super::super::cache::QecCache::new();
-
-    cache.clear();
-
-    assert!(
-        cache.is_empty(),
-        "cache clear operation must be deterministic"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Versioning properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_version_is_present() {
-    let version =
-        super::super::version::QecVersion::current();
-
-    assert!(
-        !version.algorithm_version().is_empty(),
-        "algorithm version must not be empty"
-    );
-
-    assert!(
-        !version.schema_version().is_empty(),
-        "schema version must not be empty"
-    );
-
-    assert!(
-        !version.checkpoint_schema_version().is_empty(),
-        "checkpoint schema version must not be empty"
-    );
-}
-
-#[test]
-fn property_version_is_deterministic() {
-    let a =
-        super::super::version::QecVersion::current();
-
-    let b =
-        super::super::version::QecVersion::current();
-
-    assert_eq!(
-        a, b,
-        "current QEC version must be deterministic within a build"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Malformed-input / panic-safety properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_extreme_distances_never_panic() {
-    let candidates = [
-        0usize,
-        1,
-        2,
-        3,
-        MAX_PROPERTY_DISTANCE,
-        usize::MAX,
-    ];
-
-    for distance in candidates {
-        let _ = assert_no_panic("extreme_surface_code_distance", || {
-            super::super::surface_code::SurfaceCode::new(distance)
-        });
-    }
-}
-
-#[test]
-fn property_extreme_round_counts_never_panic() {
-    let candidates = [
-        0usize,
-        1,
-        MAX_GENERATED_ROUNDS,
-        usize::MAX,
-    ];
-
-    for rounds in candidates {
-        let config =
-            configuration::QecConfig::default();
-
-        let _ = assert_no_panic("extreme_round_count", || {
-            config.limits().validate_rounds(rounds)
-        });
-    }
-}
-
-#[test]
-fn property_extreme_event_counts_never_panic() {
-    let candidates = [
-        0usize,
-        1,
-        MAX_GENERATED_EVENTS,
-        usize::MAX,
-    ];
-
-    for events in candidates {
-        let limits = limits::QecLimits::default();
-
-        let _ = assert_no_panic("extreme_event_count", || {
-            limits.validate_syndrome_events(events)
-        });
-    }
-}
-
-// -----------------------------------------------------------------------------
-// Randomized bounded property suite
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_random_bounded_configurations_remain_safe() {
-    let start = Instant::now();
-
-    let mut rng = TestRng::new(TEST_SEED);
-
-    for _ in 0..MAX_GENERATED_CASES {
-        let index =
-            rng.next_usize(bounded_distance_cases().len());
-
-        let distance =
-            bounded_distance_cases()[index];
-
-        let config =
-            configuration::QecConfig::for_distance(distance);
-
-        let result = assert_no_panic(
-            "random_bounded_configuration",
-            || validation::validate_configuration(&config),
-        );
-
-        assert!(
-            result.is_ok(),
-            "generated valid configuration failed validation: distance={distance}"
-        );
-    }
-
-    assert_property_runtime(
-        start,
-        "random_bounded_configurations",
-    );
-}
-
-#[test]
-fn property_randomized_boolean_generation_is_deterministic() {
-    let mut a = TestRng::new(TEST_SEED);
-    let mut b = TestRng::new(TEST_SEED);
-
-    for _ in 0..MAX_GENERATED_CASES {
-        assert_eq!(a.next_bool(), b.next_bool());
-    }
-}
-
-// -----------------------------------------------------------------------------
-// Mathematical stabilizer properties
-// -----------------------------------------------------------------------------
 
 #[test]
 fn property_valid_stabilizers_commute() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+    for distance in [3, 5, 7] {
+        let code = code(distance);
+        let width = code.num_data_qubits();
 
-        let Ok(code) = result else {
-            continue;
-        };
+        let operators: Vec<_> = code
+            .stabilizers()
+            .iter()
+            .map(|stabilizer| stabilizer.pauli_string(width).expect("in range"))
+            .collect();
 
-        let stabilizers: Vec<_> =
-            code.stabilizers().collect();
-
-        for i in 0..stabilizers.len() {
-            for j in (i + 1)..stabilizers.len() {
-                assert!(
-                    stabilizers[i].commutes_with(&stabilizers[j]),
-                    "valid stabilizer generators must commute"
-                );
+        for (index, first) in operators.iter().enumerate() {
+            for second in &operators[index + 1..] {
+                assert!(first.commutes_with(second).expect("same width"));
             }
         }
     }
@@ -1275,306 +406,627 @@ fn property_valid_stabilizers_commute() {
 #[test]
 fn property_logical_operators_commute_with_stabilizers() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
+        let width = code.num_data_qubits();
 
-        let Ok(code) = result else {
-            continue;
-        };
+        for stabilizer in code.stabilizers() {
+            let operator = stabilizer.pauli_string(width).expect("in range");
 
-        for logical in code.logical_operators() {
-            for stabilizer in code.stabilizers() {
-                assert!(
-                    logical.commutes_with(&stabilizer),
-                    "logical operator must commute with stabilizers"
-                );
-            }
+            assert!(code
+                .logical_x()
+                .operator()
+                .commutes_with(&operator)
+                .expect("same width"));
+            assert!(code
+                .logical_z()
+                .operator()
+                .commutes_with(&operator)
+                .expect("same width"));
         }
+
+        // The two logical operators of one logical qubit must anticommute.
+        assert!(code
+            .logical_x()
+            .operator()
+            .anticommutes_with(code.logical_z().operator())
+            .expect("same width"));
     }
 }
 
 // -----------------------------------------------------------------------------
-// Decoder correctness properties
+// Syndrome and decoding properties
 // -----------------------------------------------------------------------------
 
 #[test]
-fn property_known_identity_case_is_logically_trivial() {
+fn property_identity_error_produces_trivial_syndrome() {
     for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+        let code = code(distance);
 
-        let Ok(code) = result else {
-            continue;
-        };
+        let syndrome = code
+            .syndrome(&PauliString::identity(code.num_data_qubits()))
+            .expect("identity has a syndrome");
 
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
-
-        let config =
-            configuration::QecConfig::for_distance(distance);
-
-        let decoded =
-            super::super::decoder::decode(
-                &code,
-                &syndrome,
-                &config,
-            );
-
-        if let Ok(result) = decoded {
-            assert!(
-                result.is_logically_trivial(),
-                "identity input must decode to logical identity"
-            );
-        }
+        assert!(syndrome.is_trivial());
     }
+}
+
+#[test]
+fn property_syndrome_dimensions_match_code() {
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0x5D);
+
+    for distance in bounded_distance_cases() {
+        let code = code(distance);
+
+        let mut error = PauliString::identity(code.num_data_qubits());
+
+        let qubit = rng.next_usize(code.num_data_qubits());
+        error
+            .set_pauli(QubitIndex(qubit), Pauli::Y)
+            .expect("qubit inside the code");
+
+        let syndrome = code.syndrome(&error).expect("full-width error");
+
+        assert_eq!(syndrome.len(), code.num_stabilizers());
+        assert!(!syndrome.is_trivial(), "a single Y is always detected");
+    }
+}
+
+#[test]
+fn property_decoder_does_not_panic_on_identity_syndrome() {
+    for distance in [3, 5] {
+        let code = code(distance);
+
+        let syndrome = code
+            .syndrome(&PauliString::identity(code.num_data_qubits()))
+            .expect("identity has a syndrome");
+
+        let decoder = SurfaceCodeDecoder::new(code).expect("valid code");
+
+        assert!(assert_no_panic(|| decoder.decode_surface(&syndrome)).is_ok());
+    }
+}
+
+#[test]
+fn property_identity_syndrome_has_no_logical_failure() {
+    let code = code(3);
+
+    let syndrome = code
+        .syndrome(&PauliString::identity(code.num_data_qubits()))
+        .expect("identity has a syndrome");
+
+    let result = SurfaceCodeDecoder::new(code)
+        .expect("valid code")
+        .decode_surface(&syndrome)
+        .expect("trivial syndrome decodes");
+
+    assert!(result.is_identity_correction());
+}
+
+#[test]
+fn property_identity_decode_is_deterministic() {
+    let code = code(3);
+
+    let syndrome = code
+        .syndrome(&PauliString::identity(code.num_data_qubits()))
+        .expect("identity has a syndrome");
+
+    let decoder = SurfaceCodeDecoder::new(code).expect("valid code");
+
+    let first = decoder.decode_surface(&syndrome).expect("decodes");
+    let second = decoder.decode_surface(&syndrome).expect("decodes");
+
+    assert_eq!(first.correction(), second.correction());
 }
 
 #[test]
 fn property_decoder_output_is_validated() {
-    for distance in bounded_distance_cases() {
-        let result =
-            super::super::surface_code::SurfaceCode::new(distance);
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0xDEC0);
 
-        let Ok(code) = result else {
-            continue;
-        };
+    let code = code(3);
+    let group = code.stabilizer_group().expect("valid code");
+    let decoder = SurfaceCodeDecoder::new(code.clone()).expect("valid code");
 
-        let syndrome =
-            super::super::syndrome::Syndrome::identity(&code);
+    for _ in 0..32 {
+        let mut error = PauliString::identity(code.num_data_qubits());
 
-        let config =
-            configuration::QecConfig::for_distance(distance);
+        let pauli = [Pauli::X, Pauli::Y, Pauli::Z][rng.next_usize(3)];
+        error
+            .set_pauli(QubitIndex(rng.next_usize(code.num_data_qubits())), pauli)
+            .expect("inside the code");
 
-        let Ok(decoded) =
-            super::super::decoder::decode(
-                &code,
-                &syndrome,
-                &config,
-            )
-        else {
-            continue;
-        };
+        let syndrome = code.syndrome(&error).expect("full-width error");
 
-        assert!(
-            validation::validate_decoder_result(
-                &code,
-                &syndrome,
-                &decoded,
-            )
-            .is_ok(),
-            "decoder output must satisfy QEC invariants"
+        let result = decoder
+            .decode_surface(&syndrome)
+            .expect("single errors decode");
+
+        // Whatever correction the decoder chose, it must explain the syndrome.
+        assert_eq!(
+            group
+                .syndrome(result.correction().operator())
+                .expect("correction spans the code"),
+            syndrome
+        );
+    }
+}
+
+#[test]
+fn property_known_identity_case_is_logically_trivial() {
+    let code = code(3);
+
+    // Applying a stabilizer is the same as doing nothing: trivial syndrome.
+    let stabilizer = code.stabilizers()[0]
+        .pauli_string(code.num_data_qubits())
+        .expect("in range");
+
+    assert!(code.syndrome(&stabilizer).expect("full width").is_trivial());
+}
+
+// -----------------------------------------------------------------------------
+// Resource-limit properties
+// -----------------------------------------------------------------------------
+
+#[test]
+fn property_resource_limits_reject_excessive_distance() {
+    let limits = QecLimits {
+        max_code_distance: 5,
+        ..QecLimits::default()
+    };
+
+    assert!(SurfaceCode::new_with_limits(5, &limits).is_ok());
+    assert!(SurfaceCode::new_with_limits(7, &limits).is_err());
+}
+
+#[test]
+fn property_resource_limits_reject_excessive_rounds() {
+    let manager = ResourceManager::new(QecLimits {
+        max_rounds: 4,
+        ..QecLimits::default()
+    })
+    .expect("valid limits");
+
+    assert!(manager.record_measurement_rounds(4).is_ok());
+    assert!(manager.record_measurement_rounds(5).is_err());
+}
+
+#[test]
+fn property_resource_limits_reject_excessive_events() {
+    let manager = ResourceManager::new(QecLimits {
+        max_syndrome_events: 100,
+        ..QecLimits::default()
+    })
+    .expect("valid limits");
+
+    assert!(manager.record_syndrome_events(100).is_ok());
+    assert!(
+        manager.record_syndrome_events(1).is_err(),
+        "101 events exceed 100"
+    );
+}
+
+#[test]
+fn property_resource_limits_reject_excessive_parallelism() {
+    let limits = QecLimits {
+        max_parallelism: 0,
+        ..QecLimits::default()
+    };
+
+    assert!(limits.validate().is_err());
+    assert!(ResourceManager::new(limits).is_err());
+}
+
+#[test]
+fn property_memory_budget_is_explicit() {
+    let budget = MemoryBudget::from_qec_limits(&QecLimits::default());
+
+    assert!(budget.validate().is_ok());
+    assert!(!budget.is_unlimited());
+    assert_eq!(budget.max_bytes, QecLimits::default().max_memory_bytes);
+}
+
+#[test]
+fn property_memory_budget_rejects_overallocation() {
+    let manager = ResourceManager::new(QecLimits {
+        max_memory_bytes: 1024,
+        ..QecLimits::default()
+    })
+    .expect("valid limits");
+
+    assert!(manager.reserve_memory(1025).is_err());
+    assert!(manager.reserve_memory(u64::MAX).is_err());
+}
+
+#[test]
+fn property_memory_budget_allows_bounded_allocation() {
+    let manager = ResourceManager::new(QecLimits {
+        max_memory_bytes: 1024,
+        ..QecLimits::default()
+    })
+    .expect("valid limits");
+
+    {
+        let _reservation = manager.reserve_memory(512).expect("fits the budget");
+
+        assert_eq!(manager.available_memory(), 512);
+    }
+
+    assert_eq!(
+        manager.available_memory(),
+        1024,
+        "the reservation is released on drop"
+    );
+}
+
+#[test]
+fn property_resource_accounting_never_exceeds_declared_limits() {
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0xACC7);
+
+    let limits = QecLimits {
+        max_syndrome_events: 1_000,
+        ..QecLimits::default()
+    };
+
+    let manager = ResourceManager::new(limits).expect("valid limits");
+
+    for _ in 0..MAX_GENERATED_CASES {
+        let _ = manager.record_syndrome_events(rng.next_u64() % 64);
+
+        assert!(manager.snapshot().syndrome_events <= 1_000);
+    }
+}
+
+#[test]
+fn property_resource_counters_are_monotonic() {
+    let manager = ResourceManager::new(QecLimits::default()).expect("valid limits");
+
+    let mut previous = manager.snapshot().graph_nodes;
+
+    for count in [1u64, 5, 10, 0, 3] {
+        manager.record_graph_nodes(count).expect("small counts fit");
+
+        let current = manager.snapshot().graph_nodes;
+
+        assert!(current >= previous);
+        previous = current;
+    }
+}
+
+#[test]
+fn property_scalability_is_resource_bounded_not_infinite() {
+    assert!(SurfaceCode::new(usize::MAX).is_err());
+    assert!(SurfaceCode::new(usize::MAX - 1).is_err());
+
+    let limits = QecLimits::default();
+
+    assert!(limits.max_code_distance < usize::MAX);
+}
+
+// -----------------------------------------------------------------------------
+// Determinism properties
+// -----------------------------------------------------------------------------
+
+#[test]
+fn property_deterministic_configuration_produces_stable_seed() {
+    let mut first = ReproducibleRng::from_seed(DEFAULT_DETERMINISTIC_SEED);
+    let mut second = ReproducibleRng::from_seed(DEFAULT_DETERMINISTIC_SEED);
+
+    for _ in 0..MAX_GENERATED_CASES {
+        assert_eq!(first.next_u64(), second.next_u64());
+    }
+
+    assert_eq!(first.seed(), DEFAULT_DETERMINISTIC_SEED);
+    assert_ne!(first.state(), first.seed(), "drawing advances the state");
+
+    second.restart();
+
+    let mut fresh = ReproducibleRng::from_seed(DEFAULT_DETERMINISTIC_SEED);
+
+    for _ in 0..16 {
+        assert_eq!(
+            second.next_u64(),
+            fresh.next_u64(),
+            "restart replays the stream"
+        );
+    }
+
+    assert_eq!(
+        ReproducibleRng::from_seed(0).seed(),
+        DEFAULT_DETERMINISTIC_SEED
+    );
+}
+
+#[test]
+fn property_deterministic_seed_changes_when_input_seed_changes() {
+    let mut first = ReproducibleRng::from_seed(1);
+    let mut second = ReproducibleRng::from_seed(2);
+
+    let a: Vec<_> = (0..8).map(|_| first.next_u64()).collect();
+    let b: Vec<_> = (0..8).map(|_| second.next_u64()).collect();
+
+    assert_ne!(a, b);
+}
+
+#[test]
+fn property_randomized_boolean_generation_is_deterministic() {
+    let mut first = PropertyRng::new(TEST_SEED);
+    let mut second = PropertyRng::new(TEST_SEED);
+
+    let a: Vec<_> = (0..MAX_GENERATED_CASES)
+        .map(|_| first.next_bool())
+        .collect();
+    let b: Vec<_> = (0..MAX_GENERATED_CASES)
+        .map(|_| second.next_bool())
+        .collect();
+
+    assert_eq!(a, b);
+    assert!(a.iter().any(|&bit| bit) && a.iter().any(|&bit| !bit));
+}
+
+// -----------------------------------------------------------------------------
+// Backend and capability properties
+// -----------------------------------------------------------------------------
+
+#[test]
+fn property_all_supported_backends_have_explicit_identity() {
+    let names: BTreeSet<_> = super::super::supported_execution_environments()
+        .iter()
+        .map(|environment| environment.name())
+        .collect();
+
+    assert_eq!(
+        names.len(),
+        super::super::supported_execution_environments().len()
+    );
+    assert!(names.contains("qpu"));
+    assert!(names.contains("cpu"));
+}
+
+#[test]
+fn property_qpu_is_an_explicit_backend() {
+    assert!(ExecutionEnvironment::Qpu.is_qpu());
+    assert!(BackendKind::Qpu.is_physical_qpu());
+    assert!(!BackendKind::Qpu.is_software());
+}
+
+#[test]
+fn property_qpu_is_not_implicitly_selected() {
+    let config = QecConfig::production();
+
+    assert!(!config.requires_qpu());
+    assert_ne!(config.backend_kind(), BackendKind::Qpu);
+    assert!(!config.qpu.enabled);
+}
+
+#[test]
+fn property_qpu_requires_explicit_capability() {
+    assert!(ExecutionEnvironment::Qpu.requires_hardware_capability());
+
+    let empty = CapabilitySet::new();
+
+    assert!(!empty.contains_qpu_capability());
+    assert!(!empty.can_execute_hardware());
+}
+
+#[test]
+fn property_qpu_capability_is_distinct_from_cpu_decode() {
+    let decode_only = CapabilitySet::from_iter([Capability::Decode]);
+
+    assert!(decode_only.contains(Capability::Decode));
+    assert!(!decode_only.contains_qpu_capability());
+    assert_ne!(Capability::Decode, Capability::QpuSubmit);
+}
+
+#[test]
+fn property_decode_capability_does_not_grant_distributed_execution() {
+    let decode_only = CapabilitySet::from_iter([Capability::Decode]);
+
+    assert!(!decode_only.contains(Capability::DistributedExecution));
+}
+
+#[test]
+fn property_simulation_does_not_grant_qpu_access() {
+    let simulate = CapabilitySet::from_iter([Capability::Simulate]);
+
+    assert!(!simulate.contains(Capability::QpuAccess));
+    assert!(!simulate.contains_qpu_capability());
+}
+
+#[test]
+fn property_accelerator_access_is_separate_from_qpu_access() {
+    let accelerator = CapabilitySet::from_iter([Capability::UseAccelerator]);
+
+    assert!(accelerator.contains(Capability::UseAccelerator));
+    assert!(!accelerator.contains_qpu_capability());
+    assert!(ExecutionEnvironment::Accelerator.requires_hardware_capability());
+    assert!(!ExecutionEnvironment::Accelerator.is_qpu());
+}
+
+#[test]
+fn property_capability_attenuation_never_widens() {
+    let granted = CapabilitySet::from_iter([Capability::Decode, Capability::Simulate]);
+    let requested = CapabilitySet::from_iter([Capability::Decode, Capability::QpuSubmit]);
+
+    let attenuated = granted.attenuate(&requested);
+
+    assert!(granted.contains_all(&attenuated));
+    assert!(!attenuated.contains(Capability::QpuSubmit));
+}
+
+#[test]
+fn property_qpu_execution_requires_explicit_configuration() {
+    let config = QecConfig::production();
+
+    assert!(!config.qpu.enabled, "QPU execution is opt-in");
+}
+
+#[test]
+fn property_qpu_configuration_is_resource_bounded() {
+    let limits = QecLimits::default();
+
+    assert!(limits.max_qpu_shots < u64::MAX);
+    assert!(limits.max_qpu_circuits < u64::MAX);
+}
+
+#[test]
+fn property_backend_selection_is_explicit() {
+    let config = QecConfig::production();
+
+    assert!(config.backend_kind().is_software());
+}
+
+#[test]
+fn property_qpu_and_classical_backend_are_distinguishable() {
+    for environment in super::super::supported_execution_environments() {
+        assert_ne!(
+            environment.is_qpu(),
+            environment.is_classical() || environment.is_distributed()
         );
     }
 }
 
 // -----------------------------------------------------------------------------
-// QPU safety properties
+// Streaming and partitioning properties
 // -----------------------------------------------------------------------------
 
 #[test]
-fn property_qpu_execution_requires_explicit_configuration() {
-    let config =
-        configuration::QecConfig::default();
+fn property_streaming_has_bounded_buffer_configuration() {
+    let config = QecConfig::production();
 
-    assert!(
-        !config.qpu().enabled(),
-        "QPU execution must be explicitly enabled"
+    assert!(config.streaming.buffer_capacity_events > 0);
+    assert!(config.streaming.buffer_capacity_events < u64::MAX);
+}
+
+#[test]
+fn property_streaming_does_not_require_unbounded_history() {
+    let limits = QecLimits::default();
+
+    assert!(limits.max_stream_buffer_events < usize::MAX);
+}
+
+#[test]
+fn property_partitioning_has_bounded_partition_size() {
+    let config = QecConfig::production();
+
+    assert!(config.partitioning.max_events_per_partition < u64::MAX);
+    assert!(QecLimits::default().max_qubits_per_partition < usize::MAX);
+}
+
+// -----------------------------------------------------------------------------
+// Cancellation properties
+// -----------------------------------------------------------------------------
+
+#[test]
+fn property_cancellation_is_supported() {
+    let (source, token) = CancellationSource::new_pair();
+
+    assert!(token.check().is_ok());
+
+    assert!(source.cancel());
+
+    assert!(token.is_cancelled());
+    assert!(token.check().is_err());
+}
+
+#[test]
+fn property_cancellation_is_idempotent() {
+    let (source, token) = CancellationSource::new_pair();
+
+    assert!(source.cancel());
+    let generation = token.generation();
+
+    assert!(!source.cancel(), "a second cancel reports no change");
+
+    assert!(token.is_cancelled());
+    assert_eq!(
+        token.generation(),
+        generation,
+        "a second cancel changes nothing"
     );
 }
 
 #[test]
-fn property_qpu_configuration_is_resource_bounded() {
-    let config =
-        configuration::QecConfig::default();
+fn property_fresh_token_is_not_cancelled() {
+    assert!(!CancellationToken::new().is_cancelled());
+}
 
-    let qpu = config.qpu();
+// -----------------------------------------------------------------------------
+// Version properties
+// -----------------------------------------------------------------------------
 
-    assert!(
-        qpu.max_shots() > 0,
-        "QPU shot count must be bounded and positive"
-    );
-
-    assert!(
-        qpu.max_jobs() > 0,
-        "QPU job count must be bounded and positive"
-    );
-
-    assert!(
-        qpu.max_execution_time() > Duration::ZERO,
-        "QPU execution must have a finite timeout"
-    );
+#[test]
+fn property_version_is_present() {
+    assert!(!api_version().is_empty());
+    assert_eq!(api_version(), QEC_API_VERSION);
+    assert_ne!(Version::current(), Version::zero());
 }
 
 #[test]
-fn property_qpu_timeout_is_finite() {
-    let config =
-        configuration::QecConfig::default();
+fn property_version_is_deterministic() {
+    assert_eq!(Version::current(), Version::current());
+    assert_eq!(Version::current().packed(), Version::current().packed());
+}
 
-    let timeout =
-        config.qpu().max_execution_time();
+// -----------------------------------------------------------------------------
+// Extreme-input properties
+// -----------------------------------------------------------------------------
 
-    assert!(
-        timeout != Duration::MAX,
-        "QPU execution must never default to infinite timeout"
-    );
+#[test]
+fn property_extreme_distances_never_panic() {
+    for distance in [0, 1, 2, 4, usize::MAX / 2, usize::MAX - 1, usize::MAX] {
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
+
+        assert!(result.is_err(), "distance {distance} is rejected");
+    }
 }
 
 #[test]
-fn property_qpu_requires_capability_and_configuration() {
-    let config =
-        configuration::QecConfig::default();
+fn property_extreme_round_counts_never_panic() {
+    let manager = ResourceManager::new(QecLimits::default()).expect("valid limits");
 
-    let capabilities =
-        capabilities::QecCapabilities::default();
+    let result = assert_no_panic(|| manager.record_measurement_rounds(usize::MAX));
 
-    let authorized =
-        capabilities.contains(
-            capabilities::QecCapability::UseQpu
+    assert!(result.is_err());
+}
+
+#[test]
+fn property_extreme_event_counts_never_panic() {
+    let manager = ResourceManager::new(QecLimits::default()).expect("valid limits");
+
+    let result = assert_no_panic(|| manager.record_syndrome_events(u64::MAX));
+
+    assert!(result.is_err());
+}
+
+#[test]
+fn property_random_bounded_configurations_remain_safe() {
+    let mut rng = PropertyRng::new(TEST_SEED ^ 0xC0F6);
+
+    for _ in 0..MAX_GENERATED_CASES {
+        let distance = rng.next_usize(32);
+
+        let result = assert_no_panic(|| SurfaceCode::new(distance));
+
+        assert_eq!(
+            result.is_ok(),
+            distance >= MIN_DISTANCE && distance % 2 == 1,
+            "distance {distance}"
         );
-
-    let enabled =
-        config.qpu().enabled();
-
-    assert!(
-        !(authorized && !enabled),
-        "QPU authorization must not bypass explicit QPU configuration"
-    );
+    }
 }
 
 // -----------------------------------------------------------------------------
-// Backend consistency properties
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_backend_selection_is_explicit() {
-    let config =
-        configuration::QecConfig::default();
-
-    let backend =
-        config.backend();
-
-    assert!(
-        !backend.name().is_empty(),
-        "selected backend must have a stable identity"
-    );
-}
-
-#[test]
-fn property_qpu_and_classical_backend_are_distinguishable() {
-    let classical =
-        backend::Backend::Cpu;
-
-    let qpu =
-        backend::Backend::Qpu;
-
-    assert_ne!(
-        classical,
-        qpu,
-        "QPU must remain distinguishable from classical execution"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// No-artificial-infinity property
-// -----------------------------------------------------------------------------
-
-#[test]
-fn property_scalability_is_resource_bounded_not_infinite() {
-    let limits =
-        limits::QecLimits::default();
-
-    assert!(
-        limits.max_code_distance() < usize::MAX,
-        "production QEC must use explicit resource boundaries"
-    );
-
-    assert!(
-        limits.max_qubits() < usize::MAX,
-        "production QEC must bound qubit allocation"
-    );
-
-    assert!(
-        limits.max_graph_nodes() < usize::MAX,
-        "production QEC must bound graph allocation"
-    );
-
-    assert!(
-        limits.max_graph_edges() < usize::MAX,
-        "production QEC must bound graph edges"
-    );
-
-    assert!(
-        limits.max_syndrome_events() < usize::MAX,
-        "production QEC must bound syndrome events"
-    );
-}
-
-// -----------------------------------------------------------------------------
-// Global invariant suite
+// Global invariants
 // -----------------------------------------------------------------------------
 
 #[test]
 fn property_qec_global_invariants() {
-    let start = Instant::now();
-
-    let config =
-        configuration::QecConfig::default();
-
-    // Configuration must validate.
-    assert!(
-        validation::validate_configuration(&config).is_ok()
-    );
-
-    // Limits must be finite.
-    let limits = config.limits();
-
-    assert!(limits.max_code_distance() > 0);
-    assert!(limits.max_qubits() > 0);
-    assert!(limits.max_stabilizers() > 0);
-    assert!(limits.max_rounds() > 0);
-    assert!(limits.max_graph_nodes() > 0);
-    assert!(limits.max_graph_edges() > 0);
-    assert!(limits.max_syndrome_events() > 0);
-    assert!(limits.max_memory_bytes() > 0);
-    assert!(limits.max_parallelism() > 0);
-
-    // Deterministic mode must be stable.
-    assert_eq!(
-        deterministic::derive_seed(&config, TEST_SEED),
-        deterministic::derive_seed(&config, TEST_SEED)
-    );
-
-    // QPU must remain explicitly separated.
-    assert!(
-        !config.backend().is_qpu()
-            || config.qpu().enabled(),
-        "QPU backend cannot be selected without explicit QPU enablement"
-    );
-
-    assert_property_runtime(
-        start,
-        "qec_global_invariants",
-    );
+    assert!(super::super::self_check().is_ok());
+    assert!(QecConfig::production().validate().is_ok());
+    assert!(code(MIN_DISTANCE).validate().is_ok());
 }
-
-// -----------------------------------------------------------------------------
-// Regression guard
-// -----------------------------------------------------------------------------
 
 #[test]
 fn property_regression_guard_no_unbounded_test_generation() {
-    assert!(
-        MAX_GENERATED_CASES <= 4096,
-        "property tests themselves must remain resource bounded"
-    );
-
-    assert!(
-        MAX_GENERATED_ROUNDS <= 1024,
-        "property-test round generation must remain bounded"
-    );
-
-    assert!(
-        MAX_GENERATED_EVENTS <= 1_000_000,
-        "property-test event generation must remain bounded"
-    );
+    const { assert!(MAX_GENERATED_CASES <= 4_096) };
+    const { assert!(MAX_PROPERTY_DISTANCE <= 25) };
 }

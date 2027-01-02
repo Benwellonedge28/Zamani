@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -22,11 +21,11 @@
 //!   - grammar/expressions/expressions.g4
 //!   - grammar/expressions/conformance.md
 //!   - src/frontend/ast/node/expressions/expression.rs
-//!   - src/frontend/ast/node/node_id.rs
+//!   - `src/frontend/ast/node/node_id.rs`
 //!   - src/frontend/ast/node/source/
 //!
 //! OWNERSHIP
-//!   The frontend AST owns Expression, ExpressionKind, NodeId, source spans,
+//!   The frontend AST owns Expression, `ExpressionKind`, `NodeId`, source spans,
 //!   operator identities, extension identities, and local expression
 //!   structural validation.
 //!
@@ -34,8 +33,8 @@
 //!   It does not create a second AST, type system, semantic model, or IR.
 //!
 //! DEPENDENCIES
-//!   - crate::frontend::ast::node::expressions::expression
-//!   - crate::frontend::ast::node::node_id
+//!   - `crate::frontend::ast::node::expressions::expression`
+//!   - `crate::frontend::ast::node::node_id`
 //!   - Rust standard library
 //!
 //! DOES NOT OWN
@@ -45,7 +44,7 @@
 //!   runtime execution, or quantum compilation.
 //!
 //! TRAVERSAL CONTRACT
-//!   Traversal follows child NodeIds in canonical source/structural order.
+//!   Traversal follows child `NodeIds` in canonical source/structural order.
 //!   Nodes are visited in preorder. Shared nodes are visited once per walk.
 //!   The visited set prevents cyclic graphs from causing infinite traversal;
 //!   this does not prove that the graph is structurally valid.
@@ -75,14 +74,8 @@ use std::collections::HashSet;
 use std::fmt;
 
 pub use crate::frontend::ast::node::expressions::expression::{
-    Expression,
-    ExpressionError,
-    ExpressionExtension,
-    ExpressionKind,
-    ExpressionResult,
-    ExpressionValidationPolicy,
-    OperatorRef,
-    EXPRESSION_SCHEMA_VERSION,
+    Expression, ExpressionError, ExpressionExtension, ExpressionKind, ExpressionResult,
+    ExpressionValidationPolicy, OperatorRef, EXPRESSION_SCHEMA_VERSION,
 };
 
 pub use crate::frontend::ast::node::node_id::NodeId;
@@ -112,10 +105,7 @@ impl fmt::Display for ExpressionWalkError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingNode { id } => {
-                write!(
-                    formatter,
-                    "expression graph references missing node {id:?}"
-                )
+                write!(formatter, "expression graph references missing node {id:?}")
             }
 
             Self::InvalidExpression { id, source } => {
@@ -190,6 +180,10 @@ pub fn validate_expression(
 ///     },
 /// )?;
 /// ```
+///
+/// # Errors
+///
+/// Returns an error when `resolve` or `validate_structure` fails.
 pub fn walk_expression_graph<'a, B, Resolve, Visit>(
     root: NodeId,
     mut resolve: Resolve,
@@ -209,15 +203,11 @@ where
             continue;
         }
 
-        let expression = resolve(id)
-            .ok_or(ExpressionWalkError::MissingNode { id })?;
+        let expression = resolve(id).ok_or(ExpressionWalkError::MissingNode { id })?;
 
         expression
             .validate_structure(ExpressionValidationPolicy::unrestricted())
-            .map_err(|source| ExpressionWalkError::InvalidExpression {
-                id,
-                source,
-            })?;
+            .map_err(|source| ExpressionWalkError::InvalidExpression { id, source })?;
 
         if let ControlFlow::Break(value) = visitor(expression) {
             return Ok(ControlFlow::Break(value));

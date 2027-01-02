@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -104,10 +103,10 @@ pub enum MemoryDepth {
     Symbol(WidthSymbol),
 
     /// The sum of two extent expressions.
-    Add(Box<MemoryDepth>, Box<MemoryDepth>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extent expressions.
-    Multiply(Box<MemoryDepth>, Box<MemoryDepth>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// An extent whose definition or binding is not currently available.
     Unresolved(WidthSymbol),
@@ -119,6 +118,10 @@ impl MemoryDepth {
     /// Zero-sized dimensions are rejected by this type. If the language
     /// later defines zero-sized memories as legal, that must be introduced
     /// through an explicit specification and API change.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a concrete extent or resolved expression evaluated to zero.
     pub fn known(value: u128) -> Result<Self, MemoryDepthError> {
         NonZeroU128::new(value)
             .map(Self::Known)
@@ -126,6 +129,10 @@ impl MemoryDepth {
     }
 
     /// Construct a named symbolic extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a symbol name was empty or whitespace-only.
     pub fn symbol(name: impl Into<String>) -> Result<Self, MemoryDepthError> {
         WidthSymbol::new(name)
             .map(Self::Symbol)
@@ -133,6 +140,10 @@ impl MemoryDepth {
     }
 
     /// Construct an explicitly unresolved extent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryDepthError`] in these cases: a symbol name was empty or whitespace-only.
     pub fn unresolved(name: impl Into<String>) -> Result<Self, MemoryDepthError> {
         WidthSymbol::new(name)
             .map(Self::Unresolved)
@@ -141,6 +152,10 @@ impl MemoryDepth {
 
     /// Construct a symbolic addition without evaluating it.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a symbolic sum node; it does not add values"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
@@ -169,6 +184,10 @@ impl MemoryDepth {
     /// Evaluation uses an explicit work stack rather than recursive
     /// expression traversal. Arithmetic overflow, zero bindings, missing
     /// bindings and budget exhaustion are reported as errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `pop` fails.
     pub fn evaluate_with_budget(
         &self,
         budget: MemoryDepthBudget,
@@ -202,14 +221,11 @@ impl MemoryDepth {
                         Self::Known(value) => values.push(value.get()),
 
                         Self::Symbol(symbol) | Self::Unresolved(symbol) => {
-                            let value = resolve(symbol.as_str()).ok_or_else(|| {
-                                MemoryDepthError::UnboundSymbol(symbol.clone())
-                            })?;
+                            let value = resolve(symbol.as_str())
+                                .ok_or_else(|| MemoryDepthError::UnboundSymbol(symbol.clone()))?;
 
                             if value == 0 {
-                                return Err(MemoryDepthError::ZeroBinding(
-                                    symbol.clone(),
-                                ));
+                                return Err(MemoryDepthError::ZeroBinding(symbol.clone()));
                             }
 
                             values.push(value);
@@ -237,25 +253,26 @@ impl MemoryDepth {
                         .pop()
                         .ok_or(MemoryDepthError::InvalidEvaluationState)?;
 
-                    let result = match task {
-                        Task::Add => lhs.checked_add(rhs).ok_or(
-                            MemoryDepthError::ArithmeticOverflow {
-                                operation: MemoryDepthArithmetic::Add,
-                                lhs,
-                                rhs,
-                            },
-                        )?,
-                        Task::Multiply => lhs.checked_mul(rhs).ok_or(
-                            MemoryDepthError::ArithmeticOverflow {
-                                operation: MemoryDepthArithmetic::Multiply,
-                                lhs,
-                                rhs,
-                            },
-                        )?,
-                        Task::Visit(_) => {
-                            return Err(MemoryDepthError::InvalidEvaluationState);
-                        }
-                    };
+                    let result =
+                        match task {
+                            Task::Add => lhs.checked_add(rhs).ok_or(
+                                MemoryDepthError::ArithmeticOverflow {
+                                    operation: MemoryDepthArithmetic::Add,
+                                    lhs,
+                                    rhs,
+                                },
+                            )?,
+                            Task::Multiply => lhs.checked_mul(rhs).ok_or(
+                                MemoryDepthError::ArithmeticOverflow {
+                                    operation: MemoryDepthArithmetic::Multiply,
+                                    lhs,
+                                    rhs,
+                                },
+                            )?,
+                            Task::Visit(_) => {
+                                return Err(MemoryDepthError::InvalidEvaluationState);
+                            }
+                        };
 
                     if result == 0 {
                         return Err(MemoryDepthError::ZeroExtent);
@@ -270,9 +287,7 @@ impl MemoryDepth {
             return Err(MemoryDepthError::InvalidEvaluationState);
         }
 
-        values
-            .pop()
-            .ok_or(MemoryDepthError::InvalidEvaluationState)
+        values.pop().ok_or(MemoryDepthError::InvalidEvaluationState)
     }
 }
 
@@ -349,17 +364,16 @@ pub enum MemoryDepthError {
 impl fmt::Display for MemoryDepthError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroExtent => {
-                formatter.write_str("memory dimension extent must be positive")
-            }
-            Self::EmptySymbol => {
-                formatter.write_str("memory extent symbol cannot be empty")
-            }
+            Self::ZeroExtent => formatter.write_str("memory dimension extent must be positive"),
+            Self::EmptySymbol => formatter.write_str("memory extent symbol cannot be empty"),
             Self::UnboundSymbol(symbol) => {
                 write!(formatter, "no memory extent binding for `{symbol}`")
             }
             Self::ZeroBinding(symbol) => {
-                write!(formatter, "memory extent binding `{symbol}` resolved to zero")
+                write!(
+                    formatter,
+                    "memory extent binding `{symbol}` resolved to zero"
+                )
             }
             Self::ArithmeticOverflow {
                 operation,
@@ -440,6 +454,10 @@ impl MemoryPortClocking {
     ///
     /// An empty clock reference is rejected. Name resolution is performed by
     /// the semantic/lowering layer, not by this type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a synchronous port refers to an empty clock name.
     pub fn synchronous(
         clock: impl Into<String>,
         edge: MemoryClockEdge,
@@ -466,6 +484,10 @@ pub struct MemoryPortType {
 
 impl MemoryPortType {
     /// Construct a memory port with a name, access mode, and clocking contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a port name is empty or whitespace-only; a synchronous port refers to an empty clock name.
     pub fn new(
         name: impl Into<String>,
         access: MemoryPortAccess,
@@ -504,7 +526,7 @@ impl MemoryPortType {
 
     /// Return the clocking contract of this port.
     #[must_use]
-    pub fn clocking(&self) -> &MemoryPortClocking {
+    pub const fn clocking(&self) -> &MemoryPortClocking {
         &self.clocking
     }
 }
@@ -554,6 +576,10 @@ pub enum MemoryInitialization {
 
 impl MemoryInitialization {
     /// Construct symbolic initialization intent using a non-empty reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a symbolic initialization reference is empty.
     pub fn symbolic(reference: impl Into<String>) -> Result<Self, MemoryTypeError> {
         let reference = reference.into();
         if reference.trim().is_empty() {
@@ -585,6 +611,10 @@ impl MemoryType {
     /// The dimension list must not be empty. Port names must be unique within
     /// this memory type. No universal dimension or port-count maximum is
     /// imposed. The order of dimensions and ports is preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryTypeError`] in these cases: a memory type must declare at least one dimension; two ports have the same name in one memory type; a symbolic initialization reference is empty.
     pub fn new(
         element_type: SignalType,
         dimensions: Vec<MemoryDepth>,
@@ -601,9 +631,7 @@ impl MemoryType {
                 .iter()
                 .any(|previous| previous.name == port.name)
             {
-                return Err(MemoryTypeError::DuplicatePortName(
-                    port.name.clone(),
-                ));
+                return Err(MemoryTypeError::DuplicatePortName(port.name.clone()));
             }
         }
 
@@ -666,6 +694,10 @@ impl MemoryType {
     /// The result preserves dimensionality. It intentionally does not
     /// multiply dimensions into a total element count, because that product
     /// may overflow even when each individual dimension is representable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn evaluate_dimensions(
         &self,
         budget: MemoryDepthBudget,
@@ -673,9 +705,7 @@ impl MemoryType {
     ) -> Result<Vec<u128>, MemoryDepthError> {
         self.dimensions
             .iter()
-            .map(|dimension| {
-                dimension.evaluate_with_budget(budget, |symbol| resolve(symbol))
-            })
+            .map(|dimension| dimension.evaluate_with_budget(budget, |symbol| resolve(symbol)))
             .collect()
     }
 }
@@ -705,9 +735,7 @@ impl fmt::Display for MemoryTypeError {
             Self::MissingDimensions => {
                 formatter.write_str("a logical memory type requires at least one dimension")
             }
-            Self::EmptyPortName => {
-                formatter.write_str("memory port name cannot be empty")
-            }
+            Self::EmptyPortName => formatter.write_str("memory port name cannot be empty"),
             Self::DuplicatePortName(name) => {
                 write!(formatter, "duplicate logical memory port name `{name}`")
             }
@@ -824,10 +852,7 @@ mod tests {
             MemoryCollisionBehavior::Unspecified,
         );
 
-        assert!(matches!(
-            result,
-            Err(MemoryTypeError::DuplicatePortName(_))
-        ));
+        assert!(matches!(result, Err(MemoryTypeError::DuplicatePortName(_))));
     }
 
     #[test]

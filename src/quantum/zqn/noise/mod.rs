@@ -771,6 +771,9 @@ pub mod spatial;
 /// Represents explicitly time-dependent noise behavior.
 pub mod temporal;
 
+/// This module defines the ZQN boundary for conditional noise semantics.
+pub mod conditional;
+
 // ============================================================================
 // Public API policy
 // ============================================================================

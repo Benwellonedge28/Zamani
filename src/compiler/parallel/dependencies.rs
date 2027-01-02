@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -212,9 +211,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::compiler::context::dependency_context::{
-    CompilationUnitId,
-    DependencyContext,
-    DependencyGraphError,
+    CompilationUnitId, DependencyContext, DependencyGraphError,
 };
 
 /// Public API version of the parallel dependency-plan contract.
@@ -243,14 +240,8 @@ pub struct DependencyWave {
 
 impl DependencyWave {
     /// Creates a dependency wave internally.
-    fn new(
-        index: usize,
-        units: Vec<CompilationUnitId>,
-    ) -> Self {
-        Self {
-            index,
-            units,
-        }
+    fn new(index: usize, units: Vec<CompilationUnitId>) -> Self {
+        Self { index, units }
     }
 
     /// Returns this wave's zero-based index.
@@ -301,9 +292,7 @@ pub enum DependencyPlanError {
     Graph(DependencyGraphError),
 
     /// A compilation unit was not present in the canonical context.
-    UnknownUnit {
-        unit: CompilationUnitId,
-    },
+    UnknownUnit { unit: CompilationUnitId },
 
     /// A dependency was not encountered before its dependent unit.
     ///
@@ -317,22 +306,14 @@ pub enum DependencyPlanError {
     /// The dependency depth exceeded the host's index representation.
     ///
     /// This is a representation failure, not a universal language limit.
-    WaveIndexOverflow {
-        unit: CompilationUnitId,
-    },
+    WaveIndexOverflow { unit: CompilationUnitId },
 }
 
 impl fmt::Display for DependencyPlanError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Graph(error) => {
-                write!(
-                    formatter,
-                    "invalid compilation dependency graph: {error}"
-                )
+                write!(formatter, "invalid compilation dependency graph: {error}")
             }
 
             Self::UnknownUnit { unit } => {
@@ -342,10 +323,7 @@ impl fmt::Display for DependencyPlanError {
                 )
             }
 
-            Self::DependencyNotScheduled {
-                unit,
-                dependency,
-            } => {
+            Self::DependencyNotScheduled { unit, dependency } => {
                 write!(
                     formatter,
                     "dependency '{dependency}' was not scheduled before dependent '{unit}'"
@@ -414,68 +392,46 @@ impl DependencyPlan {
     ///
     /// This method does not independently implement another graph
     /// topological-sort algorithm.
-    pub fn from_context(
-        context: &DependencyContext,
-    ) -> Result<Self, DependencyPlanError> {
+    pub fn from_context(context: &DependencyContext) -> Result<Self, DependencyPlanError> {
         // Reuse canonical graph validation and ordering.
         let ordered_units = context.dependency_first_order()?;
 
-        let mut unit_waves =
-            BTreeMap::<CompilationUnitId, usize>::new();
+        let mut unit_waves = BTreeMap::<CompilationUnitId, usize>::new();
 
-        let mut grouped =
-            BTreeMap::<usize, Vec<CompilationUnitId>>::new();
+        let mut grouped = BTreeMap::<usize, Vec<CompilationUnitId>>::new();
 
         // Each unit's wave is one greater than the maximum wave of its
         // ordering dependencies. Units without ordering dependencies
         // belong to wave zero.
         for unit in &ordered_units {
             if !context.contains_unit(unit) {
-                return Err(
-                    DependencyPlanError::UnknownUnit {
-                        unit: unit.clone(),
-                    },
-                );
+                return Err(DependencyPlanError::UnknownUnit { unit: unit.clone() });
             }
 
             let dependencies = context
                 .ordering_dependencies_of(unit)
-                .ok_or_else(|| {
-                    DependencyPlanError::UnknownUnit {
-                        unit: unit.clone(),
-                    }
-                })?;
+                .ok_or_else(|| DependencyPlanError::UnknownUnit { unit: unit.clone() })?;
 
             let mut wave_index = 0usize;
 
             for dependency in dependencies {
-                let dependency_wave = unit_waves
-                    .get(&dependency)
-                    .copied()
-                    .ok_or_else(|| {
-                        DependencyPlanError::DependencyNotScheduled {
-                            unit: unit.clone(),
-                            dependency: dependency.clone(),
-                        }
-                    })?;
+                let dependency_wave = unit_waves.get(&dependency).copied().ok_or_else(|| {
+                    DependencyPlanError::DependencyNotScheduled {
+                        unit: unit.clone(),
+                        dependency: dependency.clone(),
+                    }
+                })?;
 
                 let next_wave = dependency_wave
                     .checked_add(1)
-                    .ok_or_else(|| {
-                        DependencyPlanError::WaveIndexOverflow {
-                            unit: unit.clone(),
-                        }
-                    })?;
+                    .ok_or_else(|| DependencyPlanError::WaveIndexOverflow { unit: unit.clone() })?;
 
                 wave_index = wave_index.max(next_wave);
             }
 
             unit_waves.insert(unit.clone(), wave_index);
 
-            grouped
-                .entry(wave_index)
-                .or_default()
-                .push(unit.clone());
+            grouped.entry(wave_index).or_default().push(unit.clone());
         }
 
         // BTreeMap ordering gives deterministic wave ordering.
@@ -483,9 +439,7 @@ impl DependencyPlan {
         // dependency-first ordering.
         let waves = grouped
             .into_iter()
-            .map(|(index, units)| {
-                DependencyWave::new(index, units)
-            })
+            .map(|(index, units)| DependencyWave::new(index, units))
             .collect();
 
         Ok(Self {
@@ -521,10 +475,7 @@ impl DependencyPlan {
     ///
     /// Returns `None` if the unit is not part of this plan.
     #[must_use]
-    pub fn wave_index(
-        &self,
-        unit: &CompilationUnitId,
-    ) -> Option<usize> {
+    pub fn wave_index(&self, unit: &CompilationUnitId) -> Option<usize> {
         self.unit_waves.get(unit).copied()
     }
 
@@ -580,9 +531,7 @@ impl DependencyPlan {
 impl TryFrom<&DependencyContext> for DependencyPlan {
     type Error = DependencyPlanError;
 
-    fn try_from(
-        context: &DependencyContext,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(context: &DependencyContext) -> Result<Self, Self::Error> {
         Self::from_context(context)
     }
 }
@@ -596,28 +545,16 @@ mod tests {
     use super::*;
 
     use crate::compiler::context::dependency_context::{
-        CompilationUnit,
-        CompilationUnitKind,
-        DependencyContextBuilder,
-        DependencyKind,
+        CompilationUnit, CompilationUnitKind, DependencyContextBuilder, DependencyKind,
     };
 
-    fn unit(
-        builder: &mut DependencyContextBuilder,
-        identifier: &str,
-    ) -> CompilationUnitId {
-        let id = CompilationUnitId::new(identifier)
-            .expect("test unit identifier must be valid");
+    fn unit(builder: &mut DependencyContextBuilder, identifier: &str) -> CompilationUnitId {
+        let id = CompilationUnitId::new(identifier).expect("test unit identifier must be valid");
 
-        let kind = CompilationUnitKind::new("module")
-            .expect("test unit kind must be valid");
+        let kind = CompilationUnitKind::new("module").expect("test unit kind must be valid");
 
-        let compilation_unit = CompilationUnit::new(
-            id.clone(),
-            kind,
-            identifier,
-        )
-        .expect("test compilation unit must be valid");
+        let compilation_unit = CompilationUnit::new(id.clone(), kind, identifier)
+            .expect("test compilation unit must be valid");
 
         builder
             .add_unit(compilation_unit)
@@ -644,8 +581,7 @@ mod tests {
     fn empty_context_produces_empty_plan() {
         let context = DependencyContext::new();
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("empty context must be valid");
+        let plan = DependencyPlan::from_context(&context).expect("empty context must be valid");
 
         assert!(plan.is_empty());
         assert_eq!(plan.unit_count(), 0);
@@ -663,21 +599,16 @@ mod tests {
         let second = unit(&mut builder, "module:second");
         let third = unit(&mut builder, "module:third");
 
-        let context = builder
-            .build()
-            .expect("independent graph must be valid");
+        let context = builder.build().expect("independent graph must be valid");
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("independent graph must produce a plan");
+        let plan =
+            DependencyPlan::from_context(&context).expect("independent graph must produce a plan");
 
         assert_eq!(plan.wave_count(), 1);
         assert_eq!(plan.maximum_wave_width(), 3);
         assert!(plan.has_parallelism());
 
-        assert_eq!(
-            plan.waves()[0].units(),
-            &[first, second, third],
-        );
+        assert_eq!(plan.waves()[0].units(), &[first, second, third],);
     }
 
     #[test]
@@ -689,73 +620,33 @@ mod tests {
         let backend = unit(&mut builder, "backend");
         let application = unit(&mut builder, "application");
 
-        add_ordering_dependency(
-            &mut builder,
-            &frontend,
-            &library,
-        );
+        add_ordering_dependency(&mut builder, &frontend, &library);
 
-        add_ordering_dependency(
-            &mut builder,
-            &backend,
-            &library,
-        );
+        add_ordering_dependency(&mut builder, &backend, &library);
 
-        add_ordering_dependency(
-            &mut builder,
-            &application,
-            &frontend,
-        );
+        add_ordering_dependency(&mut builder, &application, &frontend);
 
-        add_ordering_dependency(
-            &mut builder,
-            &application,
-            &backend,
-        );
+        add_ordering_dependency(&mut builder, &application, &backend);
 
-        let context = builder
-            .build()
-            .expect("dependency graph must be valid");
+        let context = builder.build().expect("dependency graph must be valid");
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("dependency plan must be valid");
+        let plan = DependencyPlan::from_context(&context).expect("dependency plan must be valid");
 
         assert_eq!(plan.wave_count(), 3);
 
-        assert_eq!(
-            plan.wave_index(&library),
-            Some(0),
-        );
+        assert_eq!(plan.wave_index(&library), Some(0),);
 
-        assert_eq!(
-            plan.wave_index(&frontend),
-            Some(1),
-        );
+        assert_eq!(plan.wave_index(&frontend), Some(1),);
 
-        assert_eq!(
-            plan.wave_index(&backend),
-            Some(1),
-        );
+        assert_eq!(plan.wave_index(&backend), Some(1),);
 
-        assert_eq!(
-            plan.wave_index(&application),
-            Some(2),
-        );
+        assert_eq!(plan.wave_index(&application), Some(2),);
 
-        assert_eq!(
-            plan.waves()[0].units(),
-            &[library],
-        );
+        assert_eq!(plan.waves()[0].units(), &[library],);
 
-        assert_eq!(
-            plan.waves()[1].units(),
-            &[frontend, backend],
-        );
+        assert_eq!(plan.waves()[1].units(), &[frontend, backend],);
 
-        assert_eq!(
-            plan.waves()[2].units(),
-            &[application],
-        );
+        assert_eq!(plan.waves()[2].units(), &[application],);
     }
 
     #[test]
@@ -766,19 +657,11 @@ mod tests {
         let second = unit(&mut builder, "second");
 
         builder
-            .add_dependency(
-                first.clone(),
-                second.clone(),
-                DependencyKind::DataFlow,
-            )
+            .add_dependency(first.clone(), second.clone(), DependencyKind::DataFlow)
             .expect("data-flow relationship must be valid");
 
         builder
-            .add_dependency(
-                second.clone(),
-                first.clone(),
-                DependencyKind::Feedback,
-            )
+            .add_dependency(second.clone(), first.clone(), DependencyKind::Feedback)
             .expect("feedback relationship must be valid");
 
         let context = builder
@@ -804,17 +687,9 @@ mod tests {
         let first = unit(&mut builder, "first");
         let second = unit(&mut builder, "second");
 
-        add_ordering_dependency(
-            &mut builder,
-            &first,
-            &second,
-        );
+        add_ordering_dependency(&mut builder, &first, &second);
 
-        add_ordering_dependency(
-            &mut builder,
-            &second,
-            &first,
-        );
+        add_ordering_dependency(&mut builder, &second, &first);
 
         let result = builder.build();
 
@@ -828,11 +703,9 @@ mod tests {
     fn unit_wave_lookup_rejects_unknown_units() {
         let context = DependencyContext::new();
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("empty context must be valid");
+        let plan = DependencyPlan::from_context(&context).expect("empty context must be valid");
 
-        let unknown = CompilationUnitId::new("unknown")
-            .expect("test identity must be valid");
+        let unknown = CompilationUnitId::new("unknown").expect("test identity must be valid");
 
         assert_eq!(plan.wave_index(&unknown), None);
     }
@@ -841,8 +714,7 @@ mod tests {
     fn try_from_uses_the_canonical_context() {
         let context = DependencyContext::new();
 
-        let plan = DependencyPlan::try_from(&context)
-            .expect("conversion must succeed");
+        let plan = DependencyPlan::try_from(&context).expect("conversion must succeed");
 
         assert!(plan.is_empty());
     }
@@ -853,21 +725,16 @@ mod tests {
 
         unit(&mut builder, "module");
 
-        let context = builder
-            .build()
-            .expect("test graph must be valid");
+        let context = builder.build().expect("test graph must be valid");
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("test plan must be valid");
+        let plan = DependencyPlan::from_context(&context).expect("test plan must be valid");
 
         let cloned = plan.clone();
 
         assert_eq!(cloned.unit_count(), plan.unit_count());
         assert_eq!(cloned.waves(), plan.waves());
 
-        assert!(
-            cloned.context().shared_reference_count() >= 2
-        );
+        assert!(cloned.context().shared_reference_count() >= 2);
     }
 
     #[test]

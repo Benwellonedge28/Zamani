@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -86,9 +85,7 @@
 
 use std::fmt;
 
-use crate::frontend::semantic::domains::hdl::{
-    HdlSignedness, HdlValueType, HdlWidth,
-};
+use crate::frontend::semantic::domains::hdl::{HdlSignedness, HdlValueType, HdlWidth};
 
 /// The logic-state model permitted by a logic type.
 ///
@@ -177,9 +174,7 @@ pub enum LogicTypeError {
 impl fmt::Display for LogicTypeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroWidth => {
-                f.write_str("HDL logic type width must be positive")
-            }
+            Self::ZeroWidth => f.write_str("HDL logic type width must be positive"),
             Self::InvalidWidthExpression => {
                 f.write_str("HDL logic type contains an invalid width expression")
             }
@@ -198,9 +193,7 @@ impl fmt::Display for LogicTypeError {
                 )
             }
             Self::UnsupportedSemanticType => {
-                f.write_str(
-                    "semantic type is not an ordinary HDL bit or bit vector",
-                )
+                f.write_str("semantic type is not an ordinary HDL bit or bit vector")
             }
         }
     }
@@ -231,6 +224,10 @@ impl LogicType {
     /// Symbolic widths are accepted without being evaluated. Concrete zero
     /// widths are rejected, including zero-width components within a
     /// compound width expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] when `validate_width_expression` fails.
     pub fn new(
         width: HdlWidth,
         signedness: HdlSignedness,
@@ -250,7 +247,7 @@ impl LogicType {
     /// The one-bit width is a semantic definition of this constructor, not a
     /// maximum width or a target-specific assumption.
     #[must_use]
-    pub fn bit() -> Self {
+    pub const fn bit() -> Self {
         Self {
             width: HdlWidth::Known(1),
             signedness: HdlSignedness::Unsigned,
@@ -261,7 +258,7 @@ impl LogicType {
     /// Construct an unsigned one-bit logic type using the specified
     /// logic-state model.
     #[must_use]
-    pub fn bit_with_state_model(state_model: LogicStateModel) -> Self {
+    pub const fn bit_with_state_model(state_model: LogicStateModel) -> Self {
         Self {
             width: HdlWidth::Known(1),
             signedness: HdlSignedness::Unsigned,
@@ -270,6 +267,10 @@ impl LogicType {
     }
 
     /// Construct a logic vector with the supplied width and signedness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] when the input violates this function's preconditions.
     pub fn vector(
         width: HdlWidth,
         signedness: HdlSignedness,
@@ -284,25 +285,20 @@ impl LogicType {
     /// canonical width and signedness and uses the caller-provided state
     /// model. Clock, reset, and named types are not silently reinterpreted
     /// as ordinary logic types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] in these cases: the source semantic type is not an ordinary bit or bit-vector type.
     pub fn from_semantic_type(
         value_type: &HdlValueType,
         state_model: LogicStateModel,
     ) -> Result<Self, LogicTypeError> {
         match value_type {
-            HdlValueType::Bit => {
-                Ok(Self::bit_with_state_model(state_model))
+            HdlValueType::Bit => Ok(Self::bit_with_state_model(state_model)),
+            HdlValueType::BitVector { width, signedness } => {
+                Self::new(width.clone(), *signedness, state_model)
             }
-            HdlValueType::BitVector {
-                width,
-                signedness,
-            } => Self::new(
-                width.clone(),
-                *signedness,
-                state_model,
-            ),
-            HdlValueType::Clock
-            | HdlValueType::Reset
-            | HdlValueType::Named(_) => {
+            HdlValueType::Clock | HdlValueType::Reset | HdlValueType::Named(_) => {
                 Err(LogicTypeError::UnsupportedSemanticType)
             }
         }
@@ -310,7 +306,7 @@ impl LogicType {
 
     /// Return the canonical width expression.
     #[must_use]
-    pub fn width(&self) -> &HdlWidth {
+    pub const fn width(&self) -> &HdlWidth {
         &self.width
     }
 
@@ -348,10 +344,7 @@ impl LogicType {
     /// represent more states than a two-state type, but this fact alone does
     /// not authorize a conversion that loses observable information.
     #[must_use]
-    pub fn compatibility_with(
-        &self,
-        other: &Self,
-    ) -> LogicTypeCompatibility {
+    pub fn compatibility_with(&self, other: &Self) -> LogicTypeCompatibility {
         if self.signedness != other.signedness {
             return LogicTypeCompatibility::Incompatible;
         }
@@ -368,9 +361,7 @@ impl LogicType {
                     LogicTypeCompatibility::Incompatible
                 }
             }
-            (left, right) if left == right => {
-                LogicTypeCompatibility::Compatible
-            }
+            (left, right) if left == right => LogicTypeCompatibility::Compatible,
             _ => LogicTypeCompatibility::Indeterminate,
         }
     }
@@ -380,10 +371,11 @@ impl LogicType {
     ///
     /// An unresolved symbolic comparison is reported as indeterminate rather
     /// than incorrectly accepted as proven compatible.
-    pub fn require_compatible_with(
-        &self,
-        other: &Self,
-    ) -> Result<(), LogicTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicTypeError`] in these cases: the types use different signedness interpretations; the types have different concrete widths; the width expression contains a structurally invalid concrete width.
+    pub fn require_compatible_with(&self, other: &Self) -> Result<(), LogicTypeError> {
         if self.signedness != other.signedness {
             return Err(LogicTypeError::SignednessMismatch {
                 expected: self.signedness,
@@ -392,9 +384,7 @@ impl LogicType {
         }
 
         match (&self.width, &other.width) {
-            (HdlWidth::Known(left), HdlWidth::Known(right))
-                if left != right =>
-            {
+            (HdlWidth::Known(left), HdlWidth::Known(right)) if left != right => {
                 return Err(LogicTypeError::WidthMismatch {
                     expected: self.width.clone(),
                     actual: other.width.clone(),
@@ -421,8 +411,7 @@ impl LogicType {
 fn validate_width_expression(width: &HdlWidth) -> Result<(), LogicTypeError> {
     match width {
         HdlWidth::Known(0) => Err(LogicTypeError::ZeroWidth),
-        HdlWidth::Known(_) => Ok(()),
-        HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => Ok(()),
+        HdlWidth::Known(_) | HdlWidth::Symbol(_) | HdlWidth::Unresolved(_) => Ok(()),
         HdlWidth::Add(left, right) | HdlWidth::Multiply(left, right) => {
             validate_width_expression(left)?;
             validate_width_expression(right)
@@ -471,16 +460,9 @@ mod tests {
 
     #[test]
     fn zero_width_inside_expression_is_rejected() {
-        let width = HdlWidth::Add(
-            Box::new(HdlWidth::Known(8)),
-            Box::new(HdlWidth::Known(0)),
-        );
+        let width = HdlWidth::Add(Box::new(HdlWidth::Known(8)), Box::new(HdlWidth::Known(0)));
 
-        let result = LogicType::new(
-            width,
-            HdlSignedness::Unsigned,
-            LogicStateModel::TwoState,
-        );
+        let result = LogicType::new(width, HdlSignedness::Unsigned, LogicStateModel::TwoState);
 
         assert_eq!(result, Err(LogicTypeError::ZeroWidth));
     }
@@ -595,11 +577,8 @@ mod tests {
 
     #[test]
     fn semantic_bit_type_can_be_adapted() {
-        let ty = LogicType::from_semantic_type(
-            &HdlValueType::Bit,
-            LogicStateModel::FourState,
-        )
-        .expect("bit type should be adaptable");
+        let ty = LogicType::from_semantic_type(&HdlValueType::Bit, LogicStateModel::FourState)
+            .expect("bit type should be adaptable");
 
         assert!(ty.is_concrete_bit());
         assert_eq!(ty.state_model(), LogicStateModel::FourState);
@@ -613,11 +592,8 @@ mod tests {
             signedness: HdlSignedness::Signed,
         };
 
-        let ty = LogicType::from_semantic_type(
-            &source,
-            LogicStateModel::TwoState,
-        )
-        .expect("bit vector should be adaptable");
+        let ty = LogicType::from_semantic_type(&source, LogicStateModel::TwoState)
+            .expect("bit vector should be adaptable");
 
         assert_eq!(ty.width(), &width);
         assert_eq!(ty.signedness(), HdlSignedness::Signed);
@@ -626,10 +602,7 @@ mod tests {
     #[test]
     fn clock_type_is_not_silently_converted_to_logic() {
         assert_eq!(
-            LogicType::from_semantic_type(
-                &HdlValueType::Clock,
-                LogicStateModel::TwoState,
-            ),
+            LogicType::from_semantic_type(&HdlValueType::Clock, LogicStateModel::TwoState,),
             Err(LogicTypeError::UnsupportedSemanticType)
         );
     }
@@ -637,10 +610,7 @@ mod tests {
     #[test]
     fn reset_type_is_not_silently_converted_to_logic() {
         assert_eq!(
-            LogicType::from_semantic_type(
-                &HdlValueType::Reset,
-                LogicStateModel::TwoState,
-            ),
+            LogicType::from_semantic_type(&HdlValueType::Reset, LogicStateModel::TwoState,),
             Err(LogicTypeError::UnsupportedSemanticType)
         );
     }

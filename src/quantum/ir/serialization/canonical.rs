@@ -362,7 +362,11 @@ impl DecodeLimits {
     }
 
     /// Validates that the policy itself is usable.
-    pub fn validate(self) -> Result<(), CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: decode policy is internally invalid.
+    pub const fn validate(self) -> Result<(), CanonicalError> {
         if self.max_document_bytes == 0 {
             return Err(CanonicalError::InvalidDecodeLimits {
                 field: "max_document_bytes",
@@ -402,7 +406,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn check_document_size(self, size: u64) -> Result<(), CanonicalError> {
+    const fn check_document_size(self, size: u64) -> Result<(), CanonicalError> {
         if size > self.max_document_bytes {
             return Err(CanonicalError::DocumentTooLarge {
                 size,
@@ -413,7 +417,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn check_payload_size(self, size: u64) -> Result<(), CanonicalError> {
+    const fn check_payload_size(self, size: u64) -> Result<(), CanonicalError> {
         if size > self.max_payload_bytes {
             return Err(CanonicalError::PayloadTooLarge {
                 size,
@@ -424,7 +428,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn check_field_size(
+    const fn check_field_size(
         self,
         context: &'static str,
         size: u64,
@@ -440,7 +444,7 @@ impl DecodeLimits {
         Ok(())
     }
 
-    fn check_collection_size(
+    const fn check_collection_size(
         self,
         context: &'static str,
         size: u64,
@@ -472,6 +476,13 @@ impl Default for DecodeLimits {
 /// Semantic IR validation remains the responsibility of `validation.rs`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CanonicalError {
+    /// A buffer or codec operation failed outside the wire format itself,
+    /// such as a refused allocation.
+    Codec {
+        /// What failed.
+        message: String,
+    },
+
     /// Decode policy is internally invalid.
     InvalidDecodeLimits {
         /// Name of the invalid policy field.
@@ -623,22 +634,18 @@ pub enum CanonicalError {
 impl fmt::Display for CanonicalError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Codec { message } => write!(formatter, "codec failure: {message}"),
+
             Self::InvalidDecodeLimits { field } => {
                 write!(formatter, "invalid decode limit `{field}`")
             }
 
             Self::DocumentTooLarge { size, maximum } => {
-                write!(
-                    formatter,
-                    "document size {size} exceeds maximum {maximum}"
-                )
+                write!(formatter, "document size {size} exceeds maximum {maximum}")
             }
 
             Self::PayloadTooLarge { size, maximum } => {
-                write!(
-                    formatter,
-                    "payload size {size} exceeds maximum {maximum}"
-                )
+                write!(formatter, "payload size {size} exceeds maximum {maximum}")
             }
 
             Self::FieldLimitExceeded {
@@ -663,20 +670,14 @@ impl fmt::Display for CanonicalError {
                 )
             }
 
-            Self::NestingLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::NestingLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "nesting depth {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::UnexpectedEnd {
-                needed,
-                available,
-            } => {
+            Self::UnexpectedEnd { needed, available } => {
                 write!(
                     formatter,
                     "unexpected end of canonical data: needed {needed} bytes, available {available}"
@@ -684,11 +685,7 @@ impl fmt::Display for CanonicalError {
             }
 
             Self::InvalidMagic { found } => {
-                write!(
-                    formatter,
-                    "invalid Zamani Quantum IR magic: {:02x?}",
-                    found
-                )
+                write!(formatter, "invalid Zamani Quantum IR magic: {found:02x?}")
             }
 
             Self::UnsupportedFormatVersion { version } => {
@@ -699,10 +696,7 @@ impl fmt::Display for CanonicalError {
             }
 
             Self::UnsupportedIrVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported Quantum IR version {version}"
-                )
+                write!(formatter, "unsupported Quantum IR version {version}")
             }
 
             Self::TrailingBytes { count } => {
@@ -734,22 +728,14 @@ impl fmt::Display for CanonicalError {
             }
 
             Self::InvalidBoolean { value } => {
-                write!(
-                    formatter,
-                    "invalid canonical boolean byte {value:#04x}"
-                )
+                write!(formatter, "invalid canonical boolean byte {value:#04x}")
             }
 
             Self::InvalidDiscriminant { type_name, value } => {
-                write!(
-                    formatter,
-                    "invalid {type_name} discriminant {value}"
-                )
+                write!(formatter, "invalid {type_name} discriminant {value}")
             }
 
-            Self::InvalidUtf8 => {
-                formatter.write_str("invalid UTF-8 in canonical IR")
-            }
+            Self::InvalidUtf8 => formatter.write_str("invalid UTF-8 in canonical IR"),
 
             Self::InvalidObject { message } => {
                 write!(formatter, "invalid canonical IR object: {message}")
@@ -801,7 +787,7 @@ pub fn checksum(bytes: &[u8]) -> u32 {
     let mut crc = 0xffff_ffffu32;
 
     for &byte in bytes {
-        crc ^= byte as u32;
+        crc ^= u32::from(byte);
 
         let mut bit = 0u8;
         while bit < 8 {
@@ -871,6 +857,10 @@ impl<'a> CanonicalDocument<'a> {
     /// Normally unnecessary because `decode_document()` already verifies it,
     /// but useful when callers retain the document as a long-lived borrowed
     /// value and want an explicit integrity check at a later boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: payload checksum mismatch.
     pub fn verify_checksum(self) -> Result<(), CanonicalError> {
         let actual = checksum(self.payload);
 
@@ -892,22 +882,22 @@ impl<'a> CanonicalDocument<'a> {
 ///
 /// The payload MUST already have been generated by the owning `IrEncode`
 /// implementation in canonical semantic order.
-pub fn encode_document(
-    ir_version: IrVersion,
-    payload: &[u8],
-) -> Result<Vec<u8>, CanonicalError> {
-    let payload_len = u64::try_from(payload.len()).map_err(|_| {
-        CanonicalError::LengthOverflow {
-            context: "payload",
-            value: payload.len() as u64,
-        }
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host; arithmetic overflow.
+pub fn encode_document(ir_version: IrVersion, payload: &[u8]) -> Result<Vec<u8>, CanonicalError> {
+    let payload_len = u64::try_from(payload.len()).map_err(|_| CanonicalError::LengthOverflow {
+        context: "payload",
+        value: payload.len() as u64,
     })?;
 
-    let total_len = HEADER_LEN
-        .checked_add(payload.len())
-        .ok_or(CanonicalError::ArithmeticOverflow {
-            context: "document length",
-        })?;
+    let total_len =
+        HEADER_LEN
+            .checked_add(payload.len())
+            .ok_or(CanonicalError::ArithmeticOverflow {
+                context: "document length",
+            })?;
 
     let mut output = Vec::new();
 
@@ -926,24 +916,28 @@ pub fn encode_document(
 }
 
 /// Decodes a complete canonical document using the default resource policy.
-pub fn decode_document(
-    bytes: &[u8],
-) -> Result<CanonicalDocument<'_>, CanonicalError> {
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when the input cannot be decoded.
+pub fn decode_document(bytes: &[u8]) -> Result<CanonicalDocument<'_>, CanonicalError> {
     decode_document_with_limits(bytes, DecodeLimits::default())
 }
 
 /// Decodes a canonical document with an explicit resource policy.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host; input ended before a complete field was available; wrong document magic; unsupported serialization format version; unsupported semantic IR version; or when `validate`, `check_document_size`, `check_payload_size` or `checked_usize` fails.
 pub fn decode_document_with_limits(
     bytes: &[u8],
     limits: DecodeLimits,
 ) -> Result<CanonicalDocument<'_>, CanonicalError> {
     limits.validate()?;
 
-    let document_len = u64::try_from(bytes.len()).map_err(|_| {
-        CanonicalError::LengthOverflow {
-            context: "document",
-            value: u64::MAX,
-        }
+    let document_len = u64::try_from(bytes.len()).map_err(|_| CanonicalError::LengthOverflow {
+        context: "document",
+        value: u64::MAX,
     })?;
 
     limits.check_document_size(document_len)?;
@@ -982,28 +976,19 @@ pub fn decode_document_with_limits(
     }
 
     let payload_len_u64 = u64::from_le_bytes([
-        bytes[12],
-        bytes[13],
-        bytes[14],
-        bytes[15],
-        bytes[16],
-        bytes[17],
-        bytes[18],
-        bytes[19],
+        bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18], bytes[19],
     ]);
 
     limits.check_payload_size(payload_len_u64)?;
 
-    let payload_len = checked_usize(
-        payload_len_u64,
-        "payload",
-    )?;
+    let payload_len = checked_usize(payload_len_u64, "payload")?;
 
-    let expected_document_len = HEADER_LEN
-        .checked_add(payload_len)
-        .ok_or(CanonicalError::ArithmeticOverflow {
-            context: "document length",
-        })?;
+    let expected_document_len =
+        HEADER_LEN
+            .checked_add(payload_len)
+            .ok_or(CanonicalError::ArithmeticOverflow {
+                context: "document length",
+            })?;
 
     if bytes.len() < expected_document_len {
         return Err(CanonicalError::UnexpectedEnd {
@@ -1018,12 +1003,7 @@ pub fn decode_document_with_limits(
         });
     }
 
-    let expected_checksum = u32::from_le_bytes([
-        bytes[20],
-        bytes[21],
-        bytes[22],
-        bytes[23],
-    ]);
+    let expected_checksum = u32::from_le_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
 
     let payload = &bytes[HEADER_LEN..expected_document_len];
 
@@ -1077,13 +1057,13 @@ impl CanonicalWriter {
 
     /// Returns the number of encoded bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the writer contains no bytes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -1096,7 +1076,7 @@ impl CanonicalWriter {
     ///
     /// `false = 0x00`, `true = 0x01`.
     pub fn write_bool(&mut self, value: bool) {
-        self.write_u8(if value { 1 } else { 0 });
+        self.write_u8(u8::from(value));
     }
 
     /// Appends little-endian `u16`.
@@ -1120,26 +1100,46 @@ impl CanonicalWriter {
     }
 
     /// Appends little-endian signed `i8`.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i8(&mut self, value: i8) {
         self.write_u8(value as u8);
     }
 
     /// Appends little-endian signed `i16`.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i16(&mut self, value: i16) {
         self.write_u16(value as u16);
     }
 
     /// Appends little-endian signed `i32`.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i32(&mut self, value: i32) {
         self.write_u32(value as u32);
     }
 
     /// Appends little-endian signed `i64`.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i64(&mut self, value: i64) {
         self.write_u64(value as u64);
     }
 
     /// Appends little-endian signed `i128`.
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
     pub fn write_i128(&mut self, value: i128) {
         self.write_u128(value as u128);
     }
@@ -1163,12 +1163,14 @@ impl CanonicalWriter {
     /// Writes a length-prefixed byte sequence.
     ///
     /// Length is encoded as `u64`, never `usize`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host.
     pub fn write_bytes(&mut self, bytes: &[u8]) -> Result<(), CanonicalError> {
-        let length = u64::try_from(bytes.len()).map_err(|_| {
-            CanonicalError::LengthOverflow {
-                context: "byte field",
-                value: u64::MAX,
-            }
+        let length = u64::try_from(bytes.len()).map_err(|_| CanonicalError::LengthOverflow {
+            context: "byte field",
+            value: u64::MAX,
         })?;
 
         self.write_u64(length);
@@ -1178,6 +1180,10 @@ impl CanonicalWriter {
     }
 
     /// Writes a length-prefixed UTF-8 string.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when writing fails.
     pub fn write_str(&mut self, value: &str) -> Result<(), CanonicalError> {
         self.write_bytes(value.as_bytes())
     }
@@ -1191,10 +1197,7 @@ impl CanonicalWriter {
     }
 
     /// Writes a canonical `PhysicalQubitId`.
-    pub fn write_physical_qubit_id(
-        &mut self,
-        value: PhysicalQubitId,
-    ) {
+    pub fn write_physical_qubit_id(&mut self, value: PhysicalQubitId) {
         self.write_u64(value.index() as u64);
     }
 
@@ -1236,22 +1239,25 @@ pub struct CanonicalReader<'a> {
 
 impl<'a> CanonicalReader<'a> {
     /// Creates a reader using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when the arguments are invalid.
     pub fn new(bytes: &'a [u8]) -> Result<Self, CanonicalError> {
         Self::with_limits(bytes, DecodeLimits::default())
     }
 
     /// Creates a reader using explicit decoding limits.
-    pub fn with_limits(
-        bytes: &'a [u8],
-        limits: DecodeLimits,
-    ) -> Result<Self, CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host; or when `validate` or `check_payload_size` fails.
+    pub fn with_limits(bytes: &'a [u8], limits: DecodeLimits) -> Result<Self, CanonicalError> {
         limits.validate()?;
 
-        let byte_len = u64::try_from(bytes.len()).map_err(|_| {
-            CanonicalError::LengthOverflow {
-                context: "reader payload",
-                value: u64::MAX,
-            }
+        let byte_len = u64::try_from(bytes.len()).map_err(|_| CanonicalError::LengthOverflow {
+            context: "reader payload",
+            value: u64::MAX,
         })?;
 
         limits.check_payload_size(byte_len)?;
@@ -1272,13 +1278,13 @@ impl<'a> CanonicalReader<'a> {
 
     /// Returns the number of unread bytes.
     #[must_use]
-    pub fn remaining(&self) -> usize {
+    pub const fn remaining(&self) -> usize {
         self.bytes.len() - self.offset
     }
 
     /// Returns whether the reader has reached the end.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.offset == self.bytes.len()
     }
 
@@ -1291,13 +1297,17 @@ impl<'a> CanonicalReader<'a> {
     /// Enters one recursive IR structure.
     ///
     /// The returned guard decreases the depth when dropped.
-    pub fn enter(&mut self) -> Result<NestingGuard<'_>, CanonicalError> {
-        let requested = self
-            .nesting_depth
-            .checked_add(1)
-            .ok_or(CanonicalError::ArithmeticOverflow {
-                context: "nesting depth",
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: arithmetic overflow; canonical nesting is too deep.
+    pub fn enter(&mut self) -> Result<NestingGuard<'_, 'a>, CanonicalError> {
+        let requested =
+            self.nesting_depth
+                .checked_add(1)
+                .ok_or(CanonicalError::ArithmeticOverflow {
+                    context: "nesting depth",
+                })?;
 
         if requested > self.limits.max_nesting_depth {
             return Err(CanonicalError::NestingLimitExceeded {
@@ -1333,11 +1343,19 @@ impl<'a> CanonicalReader<'a> {
     }
 
     /// Reads one byte.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `take` fails.
     pub fn read_u8(&mut self) -> Result<u8, CanonicalError> {
         Ok(self.take(1)?[0])
     }
 
     /// Reads a canonical boolean.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: boolean encoding is not canonical; or when `read_u8` fails.
     pub fn read_bool(&mut self) -> Result<bool, CanonicalError> {
         match self.read_u8()? {
             0 => Ok(false),
@@ -1347,6 +1365,10 @@ impl<'a> CanonicalReader<'a> {
     }
 
     /// Reads little-endian `u16`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `take` fails.
     pub fn read_u16(&mut self) -> Result<u16, CanonicalError> {
         let bytes = self.take(2)?;
 
@@ -1354,88 +1376,122 @@ impl<'a> CanonicalReader<'a> {
     }
 
     /// Reads little-endian `u32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `take` fails.
     pub fn read_u32(&mut self) -> Result<u32, CanonicalError> {
         let bytes = self.take(4)?;
 
-        Ok(u32::from_le_bytes([
-            bytes[0],
-            bytes[1],
-            bytes[2],
-            bytes[3],
-        ]))
+        Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
     }
 
     /// Reads little-endian `u64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `take` fails.
     pub fn read_u64(&mut self) -> Result<u64, CanonicalError> {
         let bytes = self.take(8)?;
 
         Ok(u64::from_le_bytes([
-            bytes[0],
-            bytes[1],
-            bytes[2],
-            bytes[3],
-            bytes[4],
-            bytes[5],
-            bytes[6],
-            bytes[7],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
         ]))
     }
 
     /// Reads little-endian `u128`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `take` fails.
     pub fn read_u128(&mut self) -> Result<u128, CanonicalError> {
         let bytes = self.take(16)?;
 
         Ok(u128::from_le_bytes([
-            bytes[0],
-            bytes[1],
-            bytes[2],
-            bytes[3],
-            bytes[4],
-            bytes[5],
-            bytes[6],
-            bytes[7],
-            bytes[8],
-            bytes[9],
-            bytes[10],
-            bytes[11],
-            bytes[12],
-            bytes[13],
-            bytes[14],
-            bytes[15],
+            bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11], bytes[12], bytes[13], bytes[14], bytes[15],
         ]))
     }
 
     /// Reads little-endian signed `i8`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u8` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i8(&mut self) -> Result<i8, CanonicalError> {
         Ok(self.read_u8()? as i8)
     }
 
     /// Reads little-endian signed `i16`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u16` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i16(&mut self) -> Result<i16, CanonicalError> {
         Ok(self.read_u16()? as i16)
     }
 
     /// Reads little-endian signed `i32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u32` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i32(&mut self) -> Result<i32, CanonicalError> {
         Ok(self.read_u32()? as i32)
     }
 
     /// Reads little-endian signed `i64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u64` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i64(&mut self) -> Result<i64, CanonicalError> {
         Ok(self.read_u64()? as i64)
     }
 
     /// Reads little-endian signed `i128`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u128` fails.
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub fn read_i128(&mut self) -> Result<i128, CanonicalError> {
         Ok(self.read_u128()? as i128)
     }
 
     /// Reads little-endian `f32`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u32` fails.
     pub fn read_f32(&mut self) -> Result<f32, CanonicalError> {
         Ok(f32::from_bits(self.read_u32()?))
     }
 
     /// Reads little-endian `f64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u64` fails.
     pub fn read_f64(&mut self) -> Result<f64, CanonicalError> {
         Ok(f64::from_bits(self.read_u64()?))
     }
@@ -1443,10 +1499,11 @@ impl<'a> CanonicalReader<'a> {
     /// Reads a borrowed length-prefixed byte sequence.
     ///
     /// No allocation occurs.
-    pub fn read_bytes(
-        &mut self,
-        context: &'static str,
-    ) -> Result<&'a [u8], CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u64`, `check_field_size` or `checked_usize` fails.
+    pub fn read_bytes(&mut self, context: &'static str) -> Result<&'a [u8], CanonicalError> {
         let length = self.read_u64()?;
 
         self.limits.check_field_size(context, length)?;
@@ -1459,17 +1516,21 @@ impl<'a> CanonicalReader<'a> {
     /// Reads a borrowed UTF-8 string.
     ///
     /// No allocation occurs.
-    pub fn read_str(
-        &mut self,
-        context: &'static str,
-    ) -> Result<&'a str, CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: invalid UTF-8; or when `read_bytes` fails.
+    pub fn read_str(&mut self, context: &'static str) -> Result<&'a str, CanonicalError> {
         let bytes = self.read_bytes(context)?;
 
-        std::str::from_utf8(bytes)
-            .map_err(|_| CanonicalError::InvalidUtf8)
+        std::str::from_utf8(bytes).map_err(|_| CanonicalError::InvalidUtf8)
     }
 
     /// Reads a canonical logical-qubit identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u64` fails.
     pub fn read_qubit_id(&mut self) -> Result<QubitId, CanonicalError> {
         let raw = self.read_u64()?;
 
@@ -1477,24 +1538,31 @@ impl<'a> CanonicalReader<'a> {
     }
 
     /// Reads a canonical physical-qubit identifier.
-    pub fn read_physical_qubit_id(
-        &mut self,
-    ) -> Result<PhysicalQubitId, CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when `read_u64` fails.
+    pub fn read_physical_qubit_id(&mut self) -> Result<PhysicalQubitId, CanonicalError> {
         let raw = self.read_u64()?;
 
         decode_physical_qubit_id(raw)
     }
 
     /// Reads exactly `count` bytes without interpreting them.
-    pub fn read_raw(
-        &mut self,
-        count: usize,
-    ) -> Result<&'a [u8], CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] when reading fails.
+    pub fn read_raw(&mut self, count: usize) -> Result<&'a [u8], CanonicalError> {
         self.take(count)
     }
 
     /// Requires that the complete payload has been consumed.
-    pub fn finish(self) -> Result<(), CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: canonical document has bytes after the declared payload.
+    pub const fn finish(self) -> Result<(), CanonicalError> {
         if self.offset != self.bytes.len() {
             return Err(CanonicalError::TrailingBytes {
                 count: self.bytes.len() - self.offset,
@@ -1506,13 +1574,30 @@ impl<'a> CanonicalReader<'a> {
 }
 
 /// Guard returned by [`CanonicalReader::enter`].
-pub struct NestingGuard<'a> {
-    reader: &'a mut CanonicalReader<'a>,
+///
+/// The guard borrows the reader for the nested scope and dereferences to it,
+/// so nested values are read through the guard; dropping it leaves the scope.
+pub struct NestingGuard<'r, 'a> {
+    reader: &'r mut CanonicalReader<'a>,
 }
 
-impl<'a> Drop for NestingGuard<'a> {
+impl<'a> std::ops::Deref for NestingGuard<'_, 'a> {
+    type Target = CanonicalReader<'a>;
+
+    fn deref(&self) -> &Self::Target {
+        self.reader
+    }
+}
+
+impl std::ops::DerefMut for NestingGuard<'_, '_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        self.reader
+    }
+}
+
+impl Drop for NestingGuard<'_, '_> {
     fn drop(&mut self) {
-        self.reader.nesting_depth -= 1;
+        self.reader.nesting_depth = self.reader.nesting_depth.saturating_sub(1);
     }
 }
 
@@ -1521,21 +1606,20 @@ impl<'a> Drop for NestingGuard<'a> {
 // =============================================================================
 
 /// Converts a wire `u64` length into host `usize` safely.
-pub fn checked_usize(
-    value: u64,
-    context: &'static str,
-) -> Result<usize, CanonicalError> {
-    usize::try_from(value).map_err(|_| CanonicalError::LengthOverflow {
-        context,
-        value,
-    })
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host.
+pub fn checked_usize(value: u64, context: &'static str) -> Result<usize, CanonicalError> {
+    usize::try_from(value).map_err(|_| CanonicalError::LengthOverflow { context, value })
 }
 
 /// Converts a host `usize` length into canonical wire `u64`.
-pub fn checked_u64(
-    value: usize,
-    context: &'static str,
-) -> Result<u64, CanonicalError> {
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: wire length cannot be represented by the host.
+pub fn checked_u64(value: usize, context: &'static str) -> Result<u64, CanonicalError> {
     u64::try_from(value).map_err(|_| CanonicalError::LengthOverflow {
         context,
         value: u64::MAX,
@@ -1553,13 +1637,13 @@ pub fn checked_u64(
 /// The current in-memory representation uses `usize`; the wire representation
 /// is always `u64`.
 #[must_use]
-pub fn qubit_id_wire_value(value: QubitId) -> u64 {
+pub const fn qubit_id_wire_value(value: QubitId) -> u64 {
     value.index() as u64
 }
 
 /// Encodes the canonical physical qubit identifier as its stable wire value.
 #[must_use]
-pub fn physical_qubit_id_wire_value(value: PhysicalQubitId) -> u64 {
+pub const fn physical_qubit_id_wire_value(value: PhysicalQubitId) -> u64 {
     value.index() as u64
 }
 
@@ -1567,28 +1651,28 @@ pub fn physical_qubit_id_wire_value(value: PhysicalQubitId) -> u64 {
 ///
 /// The conversion is checked because the current in-memory representation is
 /// `usize`.
-pub fn decode_qubit_id(
-    value: u64,
-) -> Result<QubitId, CanonicalError> {
-    let index = usize::try_from(value).map_err(|_| {
-        CanonicalError::QubitIdOverflow {
-            kind: "logical qubit",
-            value,
-        }
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: invalid qubit identifier for the current host representation.
+pub fn decode_qubit_id(value: u64) -> Result<QubitId, CanonicalError> {
+    let index = usize::try_from(value).map_err(|_| CanonicalError::QubitIdOverflow {
+        kind: "logical qubit",
+        value,
     })?;
 
     Ok(QubitId::new(index))
 }
 
 /// Decodes a canonical physical qubit identifier.
-pub fn decode_physical_qubit_id(
-    value: u64,
-) -> Result<PhysicalQubitId, CanonicalError> {
-    let index = usize::try_from(value).map_err(|_| {
-        CanonicalError::QubitIdOverflow {
-            kind: "physical qubit",
-            value,
-        }
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: invalid qubit identifier for the current host representation.
+pub fn decode_physical_qubit_id(value: u64) -> Result<PhysicalQubitId, CanonicalError> {
+    let index = usize::try_from(value).map_err(|_| CanonicalError::QubitIdOverflow {
+        kind: "physical qubit",
+        value,
     })?;
 
     Ok(PhysicalQubitId::new(index))
@@ -1599,17 +1683,16 @@ pub fn decode_physical_qubit_id(
 // =============================================================================
 
 /// Writes a canonical enum discriminant.
-pub fn write_discriminant(
-    writer: &mut CanonicalWriter,
-    value: u64,
-) {
+pub fn write_discriminant(writer: &mut CanonicalWriter, value: u64) {
     writer.write_u64(value);
 }
 
 /// Reads a canonical enum discriminant.
-pub fn read_discriminant(
-    reader: &mut CanonicalReader<'_>,
-) -> Result<u64, CanonicalError> {
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when reading fails.
+pub fn read_discriminant(reader: &mut CanonicalReader<'_>) -> Result<u64, CanonicalError> {
     reader.read_u64()
 }
 
@@ -1617,16 +1700,17 @@ pub fn read_discriminant(
 ///
 /// This helper is intended for closed standard enums. Extensible dialect
 /// identifiers should generally use namespace/name encoding instead.
-pub fn require_discriminant(
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: unknown discriminant.
+pub const fn require_discriminant(
     value: u64,
     type_name: &'static str,
     maximum: u64,
 ) -> Result<u64, CanonicalError> {
     if value > maximum {
-        return Err(CanonicalError::InvalidDiscriminant {
-            type_name,
-            value,
-        });
+        return Err(CanonicalError::InvalidDiscriminant { type_name, value });
     }
 
     Ok(value)
@@ -1637,6 +1721,10 @@ pub fn require_discriminant(
 // =============================================================================
 
 /// Writes a collection length using canonical `u64` representation.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `checked_u64` fails.
 pub fn write_collection_len(
     writer: &mut CanonicalWriter,
     length: usize,
@@ -1650,15 +1738,17 @@ pub fn write_collection_len(
 /// Reads and validates a collection length.
 ///
 /// This function does not allocate.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `read_u64` or `check_collection_size` fails.
 pub fn read_collection_len(
     reader: &mut CanonicalReader<'_>,
     context: &'static str,
 ) -> Result<usize, CanonicalError> {
     let length = reader.read_u64()?;
 
-    reader
-        .limits
-        .check_collection_size(context, length)?;
+    reader.limits.check_collection_size(context, length)?;
 
     checked_usize(length, context)
 }
@@ -1681,6 +1771,10 @@ pub const fn is_canonical_utf8(_value: &str) -> bool {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1702,11 +1796,9 @@ mod tests {
         let payload = b"canonical-zamani-ir";
         let version = IrVersion::CURRENT;
 
-        let bytes =
-            encode_document(version, payload).expect("encode");
+        let bytes = encode_document(version, payload).expect("encode");
 
-        let document =
-            decode_document(&bytes).expect("decode");
+        let document = decode_document(&bytes).expect("decode");
 
         assert_eq!(document.format_version(), FORMAT_VERSION);
         assert_eq!(document.ir_version(), version);
@@ -1718,9 +1810,7 @@ mod tests {
     fn document_rejects_trailing_bytes() {
         let payload = b"payload";
 
-        let mut bytes =
-            encode_document(IrVersion::CURRENT, payload)
-                .expect("encode");
+        let mut bytes = encode_document(IrVersion::CURRENT, payload).expect("encode");
 
         bytes.push(0);
 
@@ -1732,9 +1822,7 @@ mod tests {
 
     #[test]
     fn document_rejects_bad_magic() {
-        let mut bytes =
-            encode_document(IrVersion::CURRENT, b"x")
-                .expect("encode");
+        let mut bytes = encode_document(IrVersion::CURRENT, b"x").expect("encode");
 
         bytes[0] = b'X';
 
@@ -1746,9 +1834,7 @@ mod tests {
 
     #[test]
     fn document_rejects_checksum_corruption() {
-        let mut bytes =
-            encode_document(IrVersion::CURRENT, b"x")
-                .expect("encode");
+        let mut bytes = encode_document(IrVersion::CURRENT, b"x").expect("encode");
 
         let payload_index = HEADER_LEN;
         bytes[payload_index] ^= 0xff;
@@ -1771,8 +1857,7 @@ mod tests {
 
     #[test]
     fn invalid_boolean_is_rejected() {
-        let mut reader =
-            CanonicalReader::new(&[2]).expect("reader");
+        let mut reader = CanonicalReader::new(&[2]).expect("reader");
 
         assert!(matches!(
             reader.read_bool(),
@@ -1799,8 +1884,7 @@ mod tests {
 
         let bytes = writer.finish();
 
-        let mut reader =
-            CanonicalReader::new(&bytes).expect("reader");
+        let mut reader = CanonicalReader::new(&bytes).expect("reader");
 
         assert_eq!(reader.read_u8().expect("u8"), 7);
         assert_eq!(reader.read_u16().expect("u16"), 8);
@@ -1822,14 +1906,11 @@ mod tests {
     fn string_round_trip() {
         let mut writer = CanonicalWriter::new();
 
-        writer
-            .write_str("Zamani Quantum IR")
-            .expect("write");
+        writer.write_str("Zamani Quantum IR").expect("write");
 
         let bytes = writer.finish();
 
-        let mut reader =
-            CanonicalReader::new(&bytes).expect("reader");
+        let mut reader = CanonicalReader::new(&bytes).expect("reader");
 
         assert_eq!(
             reader.read_str("test-string").expect("string"),
@@ -1849,13 +1930,9 @@ mod tests {
 
         let bytes = writer.finish();
 
-        let mut reader =
-            CanonicalReader::new(&bytes).expect("reader");
+        let mut reader = CanonicalReader::new(&bytes).expect("reader");
 
-        assert_eq!(
-            reader.read_bytes("bytes").expect("read"),
-            original
-        );
+        assert_eq!(reader.read_bytes("bytes").expect("read"), original);
     }
 
     #[test]
@@ -1870,20 +1947,11 @@ mod tests {
 
         let bytes = writer.finish();
 
-        let mut reader =
-            CanonicalReader::new(&bytes).expect("reader");
+        let mut reader = CanonicalReader::new(&bytes).expect("reader");
 
-        assert_eq!(
-            reader.read_qubit_id().expect("logical"),
-            logical
-        );
+        assert_eq!(reader.read_qubit_id().expect("logical"), logical);
 
-        assert_eq!(
-            reader
-                .read_physical_qubit_id()
-                .expect("physical"),
-            physical
-        );
+        assert_eq!(reader.read_physical_qubit_id().expect("physical"), physical);
 
         reader.finish().expect("complete");
     }
@@ -1896,12 +1964,9 @@ mod tests {
 
         let bytes = writer.finish();
 
-        let limits =
-            DecodeLimits::new(1024, 1024, 1024, 10, 10);
+        let limits = DecodeLimits::new(1024, 1024, 1024, 10, 10);
 
-        let mut reader =
-            CanonicalReader::with_limits(&bytes, limits)
-                .expect("reader");
+        let mut reader = CanonicalReader::with_limits(&bytes, limits).expect("reader");
 
         assert!(matches!(
             read_collection_len(&mut reader, "test"),
@@ -1921,12 +1986,9 @@ mod tests {
 
         let bytes = writer.finish();
 
-        let limits =
-            DecodeLimits::new(1024, 1024, 10, 100, 10);
+        let limits = DecodeLimits::new(1024, 1024, 10, 100, 10);
 
-        let mut reader =
-            CanonicalReader::with_limits(&bytes, limits)
-                .expect("reader");
+        let mut reader = CanonicalReader::with_limits(&bytes, limits).expect("reader");
 
         assert!(matches!(
             reader.read_bytes("test"),
@@ -1940,16 +2002,13 @@ mod tests {
 
     #[test]
     fn nesting_limit_is_enforced() {
-        let limits =
-            DecodeLimits::new(1024, 1024, 1024, 100, 1);
+        let limits = DecodeLimits::new(1024, 1024, 1024, 100, 1);
 
-        let mut reader =
-            CanonicalReader::with_limits(&[], limits)
-                .expect("reader");
+        let mut reader = CanonicalReader::with_limits(&[], limits).expect("reader");
 
-        let first = reader.enter().expect("first");
+        let mut first = reader.enter().expect("first");
 
-        let second = reader.enter();
+        let second = first.enter().map(|_| ());
 
         assert!(matches!(
             second,
@@ -1966,19 +2025,12 @@ mod tests {
     fn checked_usize_rejects_unrepresentable_values() {
         #[cfg(target_pointer_width = "32")]
         {
-            assert!(checked_usize(
-                u64::from(u32::MAX) + 1,
-                "test"
-            )
-            .is_err());
+            assert!(checked_usize(u64::from(u32::MAX) + 1, "test").is_err());
         }
 
         #[cfg(target_pointer_width = "64")]
         {
-            assert_eq!(
-                checked_usize(42, "test").expect("convert"),
-                42
-            );
+            assert_eq!(checked_usize(42, "test").expect("convert"), 42);
         }
     }
 

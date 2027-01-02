@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -48,7 +47,8 @@
 use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::partition::{PartitionId, PartitionPlan, WorkEstimate, WorkPartition};
+pub use super::partition::WorkPartition;
+use super::partition::{PartitionId, PartitionPlan, WorkEstimate};
 
 /// A candidate execution target and its caller-owned snapshot.
 ///
@@ -122,10 +122,7 @@ impl ProjectedLoad {
         self.assigned_partitions
     }
 
-    fn with_partition(
-        self,
-        work: WorkEstimate,
-    ) -> Result<Self, PlacementError> {
+    fn with_partition(self, work: WorkEstimate) -> Result<Self, PlacementError> {
         let assigned_work = self
             .assigned_work
             .checked_add(work)
@@ -215,10 +212,7 @@ pub struct PlacementEvaluationError {
 impl PlacementEvaluationError {
     /// Constructs an evaluator error.
     #[must_use]
-    pub fn new(
-        evaluator: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(evaluator: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             evaluator: evaluator.into(),
             message: message.into(),
@@ -271,6 +265,10 @@ impl std::error::Error for PlacementEvaluationError {}
 /// `TargetAssessment::Indeterminate`.
 pub trait PlacementEvaluator<WorkId, TargetId, Snapshot> {
     /// Assesses whether one partition may be placed on one target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementEvaluationError`] when the input violates this function's preconditions.
     fn assess(
         &self,
         partition: &WorkPartition<WorkId>,
@@ -299,10 +297,7 @@ impl PlacementPolicy {
     /// This is an operational policy, not a semantic limit on the program.
     /// A value of zero is invalid for a non-empty placement request.
     #[must_use]
-    pub const fn with_max_partitions_per_target(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_partitions_per_target(mut self, limit: Option<usize>) -> Self {
         self.max_partitions_per_target = limit;
         self
     }
@@ -327,7 +322,7 @@ impl<TargetId> PlacementAssignment<TargetId> {
 
     /// Returns the selected target identifier.
     #[must_use]
-    pub fn target(&self) -> &TargetId {
+    pub const fn target(&self) -> &TargetId {
         &self.target
     }
 
@@ -404,16 +399,13 @@ impl<TargetId> PlacementPlan<TargetId> {
 
     /// Returns whether the placement result contains no assignments.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.assignments.is_empty()
     }
 
     /// Finds the target assigned to a partition.
     #[must_use]
-    pub fn target_for(
-        &self,
-        partition: PartitionId,
-    ) -> Option<&TargetId> {
+    pub fn target_for(&self, partition: PartitionId) -> Option<&TargetId> {
         self.assignments
             .iter()
             .find(|assignment| assignment.partition == partition)
@@ -460,9 +452,7 @@ impl<TargetId> PlacementPlan<TargetId> {
 
         for partition in expected {
             if !actual.contains(&partition) {
-                return Err(PlacementError::MissingPartitionAssignment {
-                    partition,
-                });
+                return Err(PlacementError::MissingPartitionAssignment { partition });
             }
         }
 
@@ -587,6 +577,10 @@ impl std::error::Error for PlacementError {}
 /// This is a deterministic greedy algorithm, not a global optimizer. It does
 /// not reserve resources. A runtime must revalidate or atomically reserve the
 /// selected resources before execution to address changing availability.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn place_partitions<WorkId, TargetId, Snapshot, Evaluator>(
     partitions: &PartitionPlan<WorkId>,
     targets: &[PlacementTarget<TargetId, Snapshot>],
@@ -614,9 +608,7 @@ where
     }
 
     let mut target_indices: Vec<usize> = (0..targets.len()).collect();
-    target_indices.sort_by(|left, right| {
-        targets[*left].id.cmp(&targets[*right].id)
-    });
+    target_indices.sort_by(|left, right| targets[*left].id.cmp(&targets[*right].id));
 
     for pair in target_indices.windows(2) {
         if targets[pair[0]].id == targets[pair[1]].id {
@@ -666,12 +658,8 @@ where
                 .map_err(PlacementError::EvaluatorFailed)?;
 
             match assessment {
-                TargetAssessment::Eligible {
-                    score,
-                    explanation,
-                } => {
-                    let projected = current_load
-                        .with_partition(partition.estimated_work())?;
+                TargetAssessment::Eligible { score, explanation } => {
+                    let projected = current_load.with_partition(partition.estimated_work())?;
 
                     // The target ID is already unique and sorted. The
                     // index is retained to access the exact supplied snapshot.
@@ -715,8 +703,7 @@ where
             }
         }
 
-        let Some((target_index, score, projected_load_after, explanation)) = best
-        else {
+        let Some((target_index, score, projected_load_after, explanation)) = best else {
             return Err(PlacementError::NoEligibleTarget {
                 partition: partition.id(),
                 reasons,
@@ -742,8 +729,10 @@ where
         .map(|assignment| assignment.target.clone())
         .collect();
 
-    let unselected_target_count =
-        targets.iter().filter(|target| !selected_targets.contains(&target.id)).count();
+    let unselected_target_count = targets
+        .iter()
+        .filter(|target| !selected_targets.contains(&target.id))
+        .count();
 
     let result = PlacementPlan {
         assignments,
@@ -759,8 +748,7 @@ where
 mod tests {
     use super::*;
     use crate::distributed::planning::partition::{
-        partition_workload, Dependency, PartitionBudget, PartitionPolicy, WorkUnit,
-        WorkloadGraph,
+        partition_workload, Dependency, PartitionBudget, PartitionPolicy, WorkUnit, WorkloadGraph,
     };
 
     #[derive(Clone, Debug)]
@@ -771,9 +759,7 @@ mod tests {
 
     struct TestEvaluator;
 
-    impl PlacementEvaluator<&'static str, &'static str, TestSnapshot>
-        for TestEvaluator
-    {
+    impl PlacementEvaluator<&'static str, &'static str, TestSnapshot> for TestEvaluator {
         fn assess(
             &self,
             _partition: &WorkPartition<&'static str>,
@@ -800,10 +786,7 @@ mod tests {
                 WorkUnit::new("b", 5, None),
                 WorkUnit::new("c", 2, None),
             ],
-            vec![
-                Dependency::new("a", "b", 1),
-                Dependency::new("b", "c", 1),
-            ],
+            vec![Dependency::new("a", "b", 1), Dependency::new("b", "c", 1)],
         );
 
         partition_workload(
@@ -842,10 +825,7 @@ mod tests {
         )
         .expect("placement should succeed");
 
-        assert_eq!(
-            result.assignments().len(),
-            partitions.partitions().len()
-        );
+        assert_eq!(result.assignments().len(), partitions.partitions().len());
         result
             .validate_against(&partitions)
             .expect("placement should be structurally valid");
@@ -870,10 +850,7 @@ mod tests {
         )
         .expect_err("no target should be eligible");
 
-        assert!(matches!(
-            error,
-            PlacementError::NoEligibleTarget { .. }
-        ));
+        assert!(matches!(error, PlacementError::NoEligibleTarget { .. }));
     }
 
     #[test]
@@ -911,9 +888,7 @@ mod tests {
     fn unknown_eligibility_is_not_accepted() {
         struct UnknownEvaluator;
 
-        impl PlacementEvaluator<&'static str, &'static str, TestSnapshot>
-            for UnknownEvaluator
-        {
+        impl PlacementEvaluator<&'static str, &'static str, TestSnapshot> for UnknownEvaluator {
             fn assess(
                 &self,
                 _partition: &WorkPartition<&'static str>,
@@ -943,36 +918,44 @@ mod tests {
         )
         .expect_err("indeterminate targets must not be selected");
 
-        assert!(matches!(
-            error,
-            PlacementError::NoEligibleTarget { .. }
-        ));
+        assert!(matches!(error, PlacementError::NoEligibleTarget { .. }));
     }
 
     #[test]
     fn empty_partition_plan_needs_no_targets() {
         let graph: WorkloadGraph<&str> = WorkloadGraph::new(Vec::new(), Vec::new());
-        let partitions = partition_workload(
-            &graph,
-            PartitionPolicy::new(),
-            PartitionBudget::unlimited(),
-        )
-        .expect("empty workload should partition");
+        let partitions =
+            partition_workload(&graph, PartitionPolicy::new(), PartitionBudget::unlimited())
+                .expect("empty workload should partition");
 
-        let result: PlacementPlan<&str> = place_partitions(
-            &partitions,
-            &[],
-            PlacementPolicy::new(),
-            &TestEvaluator,
-        )
-        .expect("empty placement should succeed");
+        let result: PlacementPlan<&str> =
+            place_partitions(&partitions, &[], PlacementPolicy::new(), &TestEvaluator)
+                .expect("empty placement should succeed");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn per_target_partition_limit_is_enforced() {
-        let partitions = test_partitions();
+        // Locality-first partitioning keeps the a-b-c chain together, so cap
+        // each partition at one unit to get three partitions.
+        let graph = WorkloadGraph::new(
+            vec![
+                WorkUnit::new("a", 9, None),
+                WorkUnit::new("b", 5, None),
+                WorkUnit::new("c", 2, None),
+            ],
+            vec![Dependency::new("a", "b", 1), Dependency::new("b", "c", 1)],
+        );
+        let partitions = partition_workload(
+            &graph,
+            PartitionPolicy::new()
+                .with_target_partition_count(Some(3))
+                .with_max_units_per_partition(Some(1)),
+            PartitionBudget::unlimited(),
+        )
+        .expect("test workload should partition");
+        assert_eq!(partitions.partitions().len(), 3);
         let targets = vec![PlacementTarget::new(
             "only-target",
             TestSnapshot {
@@ -989,9 +972,6 @@ mod tests {
         )
         .expect_err("target limit should prevent full placement");
 
-        assert!(matches!(
-            error,
-            PlacementError::NoEligibleTarget { .. }
-        ));
+        assert!(matches!(error, PlacementError::NoEligibleTarget { .. }));
     }
 }

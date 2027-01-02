@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -29,8 +28,7 @@ use crate::hdl::hdlir::ir::clocks::{
     HdlirClockDomain, HdlirClockDomains, HdlirClockEdge, HdlirClockSource,
 };
 use crate::hdl::hdlir::ir::processes::{
-    HdlirEventEdge, HdlirEventSource, HdlirProcess, HdlirProcessKind,
-    HdlirProcessTable,
+    HdlirEventEdge, HdlirEventSource, HdlirProcessKind, HdlirProcessTable,
 };
 
 /// Explicit operational budgets for one clock-analysis invocation.
@@ -192,10 +190,7 @@ pub struct ClockAnalysisFinding {
 }
 
 impl ClockAnalysisFinding {
-    fn new(
-        severity: ClockFindingSeverity,
-        kind: ClockAnalysisFindingKind,
-    ) -> Self {
+    const fn new(severity: ClockFindingSeverity, kind: ClockAnalysisFindingKind) -> Self {
         Self { severity, kind }
     }
 }
@@ -306,7 +301,7 @@ impl ClockAnalysisReport {
 
     /// Return whether the report contains any findings.
     #[must_use]
-    pub fn has_findings(&self) -> bool {
+    pub const fn has_findings(&self) -> bool {
         !self.findings.is_empty()
     }
 }
@@ -340,6 +335,10 @@ impl Default for ClockAnalysisReport {
 /// or target-capability information. It therefore cannot establish CDC
 /// safety, complete source resolution, physical feasibility, or timing closure.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_clock_relationships(
     domains: &HdlirClockDomains,
     processes: &HdlirProcessTable,
@@ -349,8 +348,7 @@ pub fn analyze_clock_relationships(
 
     // Index the domains for deterministic reference resolution and cycle
     // analysis. Domain IDs are identities, not collection indexes.
-    let mut domain_index: BTreeMap<HdlirClockDomainId, &HdlirClockDomain> =
-        BTreeMap::new();
+    let mut domain_index: BTreeMap<HdlirClockDomainId, &HdlirClockDomain> = BTreeMap::new();
 
     // Multiple domains may declare the same source. Preserve all identities;
     // do not silently select one as the canonical owner of that source.
@@ -453,11 +451,9 @@ pub fn analyze_clock_relationships(
             if let Err(reason) = tick(
                 &mut report.parent_steps_examined,
                 budget.max_parent_steps,
-                |limit, inspected| {
-                    ClockAnalysisIncompleteReason::ParentStepBudgetExceeded {
-                        limit,
-                        inspected,
-                    }
+                |limit, inspected| ClockAnalysisIncompleteReason::ParentStepBudgetExceeded {
+                    limit,
+                    inspected,
                 },
             ) {
                 report.completion = ClockAnalysisCompletion::Incomplete(reason);
@@ -482,11 +478,9 @@ pub fn analyze_clock_relationships(
         if let Err(reason) = tick(
             &mut report.processes_examined,
             budget.max_processes,
-            |limit, inspected| {
-                ClockAnalysisIncompleteReason::ProcessBudgetExceeded {
-                    limit,
-                    inspected,
-                }
+            |limit, inspected| ClockAnalysisIncompleteReason::ProcessBudgetExceeded {
+                limit,
+                inspected,
             },
         ) {
             report.completion = ClockAnalysisCompletion::Incomplete(reason);
@@ -513,43 +507,41 @@ pub fn analyze_clock_relationships(
 
         let associated_domain = process.clock_domain();
 
-        let domain = match associated_domain {
-            Some(domain_id) => match domain_index.get(&domain_id) {
-                Some(domain) => Some(*domain),
-                None => {
-                    if !record_finding(
-                        &mut report,
-                        budget,
-                        ClockAnalysisFinding::new(
-                            ClockFindingSeverity::Error,
-                            ClockAnalysisFindingKind::MissingProcessClockDomain {
-                                process: process_id,
-                                domain: domain_id,
-                            },
-                        ),
-                    ) {
-                        return report;
-                    }
-                    None
-                }
-            },
-            None => {
-                if matches!(process.kind(), HdlirProcessKind::Sequential)
-                    && !record_finding(
-                        &mut report,
-                        budget,
-                        ClockAnalysisFinding::new(
-                            ClockFindingSeverity::Info,
-                            ClockAnalysisFindingKind::SequentialProcessWithoutExplicitDomain {
-                                process: process_id,
-                            },
-                        ),
-                    )
-                {
+        let domain = if let Some(domain_id) = associated_domain {
+            if let Some(domain) = domain_index.get(&domain_id) {
+                Some(*domain)
+            } else {
+                if !record_finding(
+                    &mut report,
+                    budget,
+                    ClockAnalysisFinding::new(
+                        ClockFindingSeverity::Error,
+                        ClockAnalysisFindingKind::MissingProcessClockDomain {
+                            process: process_id,
+                            domain: domain_id,
+                        },
+                    ),
+                ) {
                     return report;
                 }
                 None
             }
+        } else {
+            if matches!(process.kind(), HdlirProcessKind::Sequential)
+                && !record_finding(
+                    &mut report,
+                    budget,
+                    ClockAnalysisFinding::new(
+                        ClockFindingSeverity::Info,
+                        ClockAnalysisFindingKind::SequentialProcessWithoutExplicitDomain {
+                            process: process_id,
+                        },
+                    ),
+                )
+            {
+                return report;
+            }
+            None
         };
 
         for (event_position, event) in process.events().iter().enumerate() {
@@ -565,14 +557,11 @@ pub fn analyze_clock_relationships(
                 return report;
             }
 
-            let event_index = match u64::try_from(event_position) {
-                Ok(index) => index,
-                Err(_) => {
-                    report.completion = ClockAnalysisCompletion::Incomplete(
-                        ClockAnalysisIncompleteReason::CounterOverflow,
-                    );
-                    return report;
-                }
+            let Ok(event_index) = u64::try_from(event_position) else {
+                report.completion = ClockAnalysisCompletion::Incomplete(
+                    ClockAnalysisIncompleteReason::CounterOverflow,
+                );
+                return report;
             };
 
             // Only compare event edges with a domain's active edge when the
@@ -649,12 +638,8 @@ fn event_matches_clock_source(
     clock_source: HdlirClockSource,
 ) -> bool {
     match (event_source, clock_source) {
-        (HdlirEventSource::Signal(event), HdlirClockSource::Signal(clock)) => {
-            event == clock
-        }
-        (HdlirEventSource::Value(event), HdlirClockSource::Value(clock)) => {
-            event == clock
-        }
+        (HdlirEventSource::Signal(event), HdlirClockSource::Signal(clock)) => event == clock,
+        (HdlirEventSource::Value(event), HdlirClockSource::Value(clock)) => event == clock,
         _ => false,
     }
 }
@@ -695,9 +680,8 @@ fn record_finding(
     }
 
     let Some(next_count) = report.findings_retained.checked_add(1) else {
-        report.completion = ClockAnalysisCompletion::Incomplete(
-            ClockAnalysisIncompleteReason::CounterOverflow,
-        );
+        report.completion =
+            ClockAnalysisCompletion::Incomplete(ClockAnalysisIncompleteReason::CounterOverflow);
         return false;
     };
 
@@ -714,19 +698,15 @@ mod tests {
     use crate::hdl::hdlir::ids::{
         HdlirClockDomainId, HdlirProcessId, HdlirRegionId, HdlirSignalId,
     };
-    use crate::hdl::hdlir::ir::clocks::{
-        HdlirClockDomain, HdlirClockSource,
-    };
+    use crate::hdl::hdlir::ir::clocks::{HdlirClockDomain, HdlirClockSource};
     use crate::hdl::hdlir::ir::processes::{
-        HdlirEventSource, HdlirProcess, HdlirProcessEvent, HdlirProcessKind,
-        HdlirProcessTable,
+        HdlirEventSource, HdlirProcess, HdlirProcessEvent, HdlirProcessKind, HdlirProcessTable,
     };
 
     #[test]
     fn reports_sequential_clock_edge_mismatch() {
         let signal = HdlirSignalId::new(10).expect("non-zero signal ID");
-        let domain_id =
-            HdlirClockDomainId::new(20).expect("non-zero clock-domain ID");
+        let domain_id = HdlirClockDomainId::new(20).expect("non-zero clock-domain ID");
 
         let domain = HdlirClockDomain::new(
             domain_id,
@@ -762,11 +742,8 @@ mod tests {
         let mut processes = HdlirProcessTable::new();
         processes.insert(process).expect("unique process");
 
-        let report = analyze_clock_relationships(
-            &domains,
-            &processes,
-            ClockAnalysisBudget::unbounded(),
-        );
+        let report =
+            analyze_clock_relationships(&domains, &processes, ClockAnalysisBudget::unbounded());
 
         assert!(report.is_complete());
         assert!(report.findings.iter().any(|finding| matches!(

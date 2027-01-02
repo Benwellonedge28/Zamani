@@ -63,7 +63,7 @@
 //! This module MUST NOT:
 //!
 //! - define another `QuantumGate`;
-//! - define another `QuantumCircuit`;
+//! - define another `GateCircuit`;
 //! - define another parameter representation;
 //! - implement a second commutation algebra;
 //! - perform routing;
@@ -80,7 +80,7 @@
 //!
 //! - `crate::quantum::ir::Gate`;
 //! - `crate::quantum::ir::GateKind`;
-//! - `crate::quantum::ir::QuantumCircuit`.
+//! - `GateCircuit`.
 //!
 //! Pairwise semantic commutation is owned by:
 //!
@@ -203,7 +203,7 @@
 //! commit by replacing the original circuit
 //! ```
 //!
-//! Because the canonical `QuantumCircuit` is `Clone`, transformation failures
+//! Because the canonical `GateCircuit` is `Clone`, transformation failures
 //! cannot leave the caller's circuit partially modified.
 //!
 //! # Integration
@@ -328,32 +328,16 @@
 #![forbid(unsafe_code)]
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
-use super::super::analysis::commutation::{
-    relation,
-    CommutationKind,
-};
+use super::super::analysis::commutation::{relation, CommutationKind};
 use super::super::context::OptimizationContext;
 use super::super::errors::{
-    OptimizationError,
-    OptimizationLocation,
-    OptimizationStage,
-    PassIdentifier,
+    OptimizationError, OptimizationLocation, OptimizationStage, PassIdentifier,
 };
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassEffects,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassMetadataError,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
+    PassExecutionPolicy, PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -379,12 +363,13 @@ pub const ALGORITHM_VERSION: &str = "1";
 // =============================================================================
 
 /// Strategy used by the commutation pass.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum CommutationStrategy {
     /// Move later operations toward exact optimization partners.
     ///
     /// This is the production default because it is directly useful to
     /// cancellation and peephole optimization.
+    #[default]
     ExposePartners,
 
     /// Do not perform a general canonical commuting sort.
@@ -393,12 +378,6 @@ pub enum CommutationStrategy {
     /// that want the pass available but disabled without removing it from a
     /// registry/pipeline.
     Disabled,
-}
-
-impl Default for CommutationStrategy {
-    fn default() -> Self {
-        Self::ExposePartners
-    }
 }
 
 /// Configuration for one commutation optimization invocation.
@@ -456,30 +435,21 @@ impl CommutationConfig {
 
     /// Sets the transformation strategy.
     #[must_use]
-    pub const fn with_strategy(
-        mut self,
-        strategy: CommutationStrategy,
-    ) -> Self {
+    pub const fn with_strategy(mut self, strategy: CommutationStrategy) -> Self {
         self.strategy = strategy;
         self
     }
 
     /// Sets the maximum backward partner search distance.
     #[must_use]
-    pub const fn with_max_search_distance(
-        mut self,
-        distance: usize,
-    ) -> Self {
+    pub const fn with_max_search_distance(mut self, distance: usize) -> Self {
         self.max_search_distance = distance;
         self
     }
 
     /// Sets the maximum number of successful movements.
     #[must_use]
-    pub const fn with_max_movements(
-        mut self,
-        movements: usize,
-    ) -> Self {
+    pub const fn with_max_movements(mut self, movements: usize) -> Self {
         self.max_movements = movements;
         self
     }
@@ -530,7 +500,9 @@ pub struct CommutationStatistics {
     /// This is currently equal to `operations_moved`, but remains separate so
     /// future implementations can distinguish discovery from application.
     pub opportunities: u64,
+}
 
+impl CommutationStatistics {
     /// Returns whether the pass changed the circuit.
     #[must_use]
     pub const fn changed(self) -> bool {
@@ -570,37 +542,35 @@ struct WorkingSequence {
 }
 
 impl WorkingSequence {
-    fn new(
-        operations: &[Gate],
-    ) -> Result<Self, OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn new(operations: &[Gate]) -> Result<Self, OptimizationError> {
         let mut gates = Vec::new();
         let mut sources = Vec::new();
 
-        gates
-            .try_reserve(operations.len())
-            .map_err(|_| {
-                OptimizationError::resource_limit(
-                    OptimizationStage::Rewrite,
-                    format!(
-                        "unable to reserve working storage for {} \
+        gates.try_reserve(operations.len()).map_err(|_| {
+            OptimizationError::resource_exhausted(
+                OptimizationStage::Rewrite,
+                format!(
+                    "unable to reserve working storage for {} \
                          quantum operations",
-                        operations.len()
-                    ),
-                )
-            })?;
+                    operations.len()
+                ),
+            )
+        })?;
 
-        sources
-            .try_reserve(operations.len())
-            .map_err(|_| {
-                OptimizationError::resource_limit(
-                    OptimizationStage::Rewrite,
-                    format!(
-                        "unable to reserve source-operation storage for {} \
+        sources.try_reserve(operations.len()).map_err(|_| {
+            OptimizationError::resource_exhausted(
+                OptimizationStage::Rewrite,
+                format!(
+                    "unable to reserve source-operation storage for {} \
                          quantum operations",
-                        operations.len()
-                    ),
-                )
-            })?;
+                    operations.len()
+                ),
+            )
+        })?;
 
         for (index, gate) in operations.iter().enumerate() {
             gates.push(gate.clone());
@@ -611,15 +581,11 @@ impl WorkingSequence {
     }
 
     #[must_use]
-    fn len(&self) -> usize {
+    const fn len(&self) -> usize {
         self.gates.len()
     }
 
-    fn move_operation(
-        &mut self,
-        from: usize,
-        to: usize,
-    ) {
+    fn move_operation(&mut self, from: usize, to: usize) {
         debug_assert!(from > to);
         debug_assert!(from < self.gates.len());
         debug_assert!(to < self.gates.len());
@@ -645,77 +611,83 @@ pub struct CommutationPass {
 
 impl CommutationPass {
     /// Constructs a production commutation pass with default configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
     pub fn new() -> Result<Self, PassMetadataError> {
         Self::with_config(CommutationConfig::default())
     }
 
     /// Constructs a commutation pass with explicit configuration.
-    pub fn with_config(
-        config: CommutationConfig,
-    ) -> Result<Self, PassMetadataError> {
-        let pass_id = PassIdentifier::from_static(PASS_ID)
-            .map_err(|error| {
-                PassMetadataError::InvalidPassIdentifier {
-                    message: error.to_string(),
-                }
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A pass identifier could not be constructed by the canonical error identifier layer; or when `from_static`, `with_description` or `validate` fails.
+    pub fn with_config(config: CommutationConfig) -> Result<Self, PassMetadataError> {
+        let pass_id = PassIdentifier::from_static(PASS_ID).map_err(|error| {
+            PassMetadataError::InvalidPassIdentifier {
+                message: error.to_string(),
+            }
+        })?;
 
-        let metadata = PassMetadata::new(
-            pass_id,
-            PASS_NAME,
-            PassKind::StructuralRewrite,
-        )?
-        .with_description(
-            "Performs exact commutation-aware local gate movement \
+        let metadata = PassMetadata::new(pass_id, PASS_NAME, PassKind::StructuralRewrite)?
+            .with_description(
+                "Performs exact commutation-aware local gate movement \
              to expose same or inverse optimization partners.",
-        )?
-        .with_scope(PassScope::LocalWindow)
-        .with_complexity(PassComplexity::Quadratic)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_capabilities([
-            PassCapability::ReordersOperations,
-            PassCapability::ChangesDepth,
-            PassCapability::ChangesGateCount,
-            PassCapability::ChangesTwoQubitCount,
-            PassCapability::UsesCommutation,
-        ])
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .requires_target(false)
-        .requires_verification(false)
-        .fixed_point_safe(true);
+            )?
+            .with_scope(PassScope::LocalWindow)
+            .with_complexity(PassComplexity::Quadratic)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_capabilities([
+                PassCapability::ReordersOperations,
+                PassCapability::ChangesDepth,
+                PassCapability::ChangesGateCount,
+                PassCapability::ChangesTwoQubitCount,
+                PassCapability::UsesCommutation,
+            ])
+            .with_semantic_preservation(true)
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
-        Ok(Self {
-            metadata,
-            config,
-        })
+        Ok(Self { metadata, config })
     }
 
     /// Returns the stable pass identifier.
+    #[must_use]
     pub const fn pass_id() -> &'static str {
         PASS_ID
     }
 
     /// Returns the stable human-readable name.
+    #[must_use]
     pub const fn pass_name() -> &'static str {
         PASS_NAME
     }
 
     /// Returns the algorithm version.
+    #[must_use]
     pub const fn algorithm_version() -> &'static str {
         ALGORITHM_VERSION
     }
 
     /// Returns the active configuration.
+    #[must_use]
     pub const fn config(&self) -> CommutationConfig {
         self.config
     }
 
     /// Creates a production pass using default settings.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the input violates this function's preconditions.
     pub fn default_pass() -> Result<Self, PassMetadataError> {
         Self::new()
     }
@@ -724,37 +696,39 @@ impl CommutationPass {
     /// optimizer context.
     ///
     /// Production pipelines should normally call `OptimizationPass::run`.
-    pub fn optimize(
-        &self,
-        circuit: &mut QuantumCircuit,
-    ) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
 
     /// Discovers the final operation permutation without mutating the
     /// canonical circuit.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn discover(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<
-        (
-            WorkingSequence,
-            CommutationStatistics,
-        ),
-        OptimizationError,
-    > {
+    ) -> Result<(WorkingSequence, CommutationStatistics), OptimizationError> {
         let operations = circuit.operations();
 
         let mut working = WorkingSequence::new(operations)?;
 
         let mut statistics = CommutationStatistics {
-            operations_inspected: checked_u64(
-                operations.len(),
-                "commutation operation count",
-            )?,
+            operations_inspected: checked_u64(operations.len(), "commutation operation count")?,
             ..CommutationStatistics::default()
         };
 
@@ -766,39 +740,30 @@ impl CommutationPass {
 
         for current_index in 1..length {
             context.check_cancelled().map_err(|error| {
-                OptimizationError::resource_limit(
+                OptimizationError::resource_exhausted(
                     OptimizationStage::Rewrite,
-                    format!(
-                        "commutation optimization cancelled: {error}"
-                    ),
+                    format!("commutation optimization cancelled: {error}"),
                 )
             })?;
 
             if statistics.operations_moved
-                >= checked_u64(
-                    self.config.max_movements,
-                    "commutation movement limit",
-                )?
+                >= checked_u64(self.config.max_movements, "commutation movement limit")?
             {
                 break;
             }
 
             // A semantic boundary cannot be moved.
-            if is_semantic_boundary(
-                &working.gates[current_index],
-            ) {
+            if is_semantic_boundary(&working.gates[current_index]) {
                 continue;
             }
 
-            let search_distance =
-                self.config.max_search_distance.min(current_index);
+            let search_distance = self.config.max_search_distance.min(current_index);
 
             if search_distance == 0 {
                 continue;
             }
 
-            let search_start =
-                current_index.saturating_sub(search_distance);
+            let search_start = current_index.saturating_sub(search_distance);
 
             let mut crossing_proven = true;
 
@@ -806,14 +771,10 @@ impl CommutationPass {
             //
             // The first valid partner is preferred. This minimizes movement
             // and makes the transformation deterministic.
-            for partner_index in
-                (search_start..current_index).rev()
-            {
-                let candidate =
-                    &working.gates[current_index];
+            for partner_index in (search_start..current_index).rev() {
+                let candidate = &working.gates[current_index];
 
-                let crossing =
-                    &working.gates[partner_index];
+                let crossing = &working.gates[partner_index];
 
                 // Boundaries stop movement irrespective of qubit overlap.
                 if is_semantic_boundary(crossing) {
@@ -822,16 +783,12 @@ impl CommutationPass {
                 }
 
                 statistics.partner_candidates_examined =
-                    statistics
-                        .partner_candidates_examined
-                        .saturating_add(1);
+                    statistics.partner_candidates_examined.saturating_add(1);
 
                 context
-                    .charge_one(
-                        super::super::limits::OptimizationResource::MatchCandidates,
-                    )
+                    .charge_one(super::super::limits::OptimizationResource::MatchCandidates)
                     .map_err(|error| {
-                        OptimizationError::resource_limit(
+                        OptimizationError::resource_exhausted(
                             OptimizationStage::Rewrite,
                             format!(
                                 "commutation partner-candidate budget \
@@ -843,28 +800,18 @@ impl CommutationPass {
                 // If this is a valid optimization partner, every operation
                 // between it and the candidate must commute with the
                 // candidate.
-                if is_optimization_partner(
-                    crossing,
-                    candidate,
-                ) {
+                if is_optimization_partner(crossing, candidate) {
                     if crossing_proven {
-                        working.move_operation(
-                            current_index,
-                            partner_index + 1,
-                        );
+                        working.move_operation(current_index, partner_index + 1);
 
-                        statistics.operations_moved =
-                            statistics.operations_moved.saturating_add(1);
+                        statistics.operations_moved = statistics.operations_moved.saturating_add(1);
 
-                        statistics.opportunities =
-                            statistics.opportunities.saturating_add(1);
+                        statistics.opportunities = statistics.opportunities.saturating_add(1);
 
                         context
-                            .charge_one(
-                                super::super::limits::OptimizationResource::Rewrites,
-                            )
+                            .charge_one(super::super::limits::OptimizationResource::Rewrites)
                             .map_err(|error| {
-                                OptimizationError::resource_limit(
+                                OptimizationError::resource_exhausted(
                                     OptimizationStage::Rewrite,
                                     format!(
                                         "commutation rewrite budget \
@@ -886,20 +833,15 @@ impl CommutationPass {
                 //
                 // `partner_index` is the current crossing operation, so if it
                 // is not the partner it must be traversable.
-                let pair_relation =
-                    relation(candidate, crossing);
+                let pair_relation = relation(candidate, crossing);
 
                 statistics.crossing_candidates_examined =
-                    statistics
-                        .crossing_candidates_examined
-                        .saturating_add(1);
+                    statistics.crossing_candidates_examined.saturating_add(1);
 
                 context
-                    .charge_one(
-                        super::super::limits::OptimizationResource::AnalysisSteps,
-                    )
+                    .charge_one(super::super::limits::OptimizationResource::AnalysisSteps)
                     .map_err(|error| {
-                        OptimizationError::resource_limit(
+                        OptimizationError::resource_exhausted(
                             OptimizationStage::Analysis,
                             format!(
                                 "commutation analysis budget accounting \
@@ -908,15 +850,12 @@ impl CommutationPass {
                         )
                     })?;
 
-                if pair_relation.kind()
-                    != CommutationKind::Commutes
-                {
+                if pair_relation.kind() != CommutationKind::Commutes {
                     crossing_proven = false;
                     break;
                 }
 
-                statistics.commutation_proofs =
-                    statistics.commutation_proofs.saturating_add(1);
+                statistics.commutation_proofs = statistics.commutation_proofs.saturating_add(1);
             }
 
             // `crossing_proven` is intentionally only used to document the
@@ -933,31 +872,39 @@ impl CommutationPass {
     /// Every source operation is replaced exactly once. The operation count,
     /// qubit count, metadata, circuit identity, IR version, and resource policy
     /// therefore remain unchanged.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn apply(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         working: WorkingSequence,
     ) -> Result<(), OptimizationError> {
         let original = circuit.operations();
 
         if original.len() != working.len() {
-            return Err(
-                invariant_error(
-                    "commutation working sequence changed operation count",
-                ),
-            );
+            return Err(invariant_error(
+                "commutation working sequence changed operation count",
+            ));
         }
 
         let mut replacements: Vec<Option<Gate>> = Vec::new();
 
-        replacements
-            .try_reserve(working.len())
-            .map_err(|_| {
-                OptimizationError::resource_limit(
-                    OptimizationStage::Rewrite,
-                    "unable to allocate commutation replacement table",
-                )
-            })?;
+        replacements.try_reserve(working.len()).map_err(|_| {
+            OptimizationError::resource_exhausted(
+                OptimizationStage::Rewrite,
+                "unable to allocate commutation replacement table",
+            )
+        })?;
 
         for _ in 0..working.len() {
             replacements.push(None);
@@ -968,66 +915,43 @@ impl CommutationPass {
 
             if source >= replacements.len() {
                 return Err(
-                    invariant_error(
-                        "commutation source operation index is invalid",
-                    )
-                    .with_location(
-                        OptimizationLocation::new()
-                            .operation(position),
-                    ),
+                    invariant_error("commutation source operation index is invalid")
+                        .with_location(OptimizationLocation::new().operation(position)),
                 );
             }
 
             if replacements[source].is_some() {
                 return Err(
-                    invariant_error(
-                        "commutation generated duplicate source operation",
-                    )
-                    .with_location(
-                        OptimizationLocation::new()
-                            .operation(position),
-                    ),
+                    invariant_error("commutation generated duplicate source operation")
+                        .with_location(OptimizationLocation::new().operation(position)),
                 );
             }
 
-            replacements[source] =
-                Some(working.gates[position].clone());
+            replacements[source] = Some(working.gates[position].clone());
         }
 
         let mut candidate = circuit.clone();
 
-        for (index, replacement) in
-            replacements.into_iter().enumerate()
-        {
+        for (index, replacement) in replacements.into_iter().enumerate() {
             let replacement = replacement.ok_or_else(|| {
                 invariant_error(
                     "commutation failed to generate a replacement for \
                      every source operation",
                 )
-                .with_location(
-                    OptimizationLocation::new()
-                        .operation(index),
-                )
+                .with_location(OptimizationLocation::new().operation(index))
             })?;
 
-            candidate
-                .replace(index, replacement)
-                .map_err(|error| {
-                    OptimizationError::invalid_rewrite(
-                        OptimizationStage::Rewrite,
-                        format!(
-                            "failed to apply commutation replacement at \
+            candidate.replace(index, replacement).map_err(|error| {
+                OptimizationError::invalid_rewrite(
+                    OptimizationStage::Rewrite,
+                    format!(
+                        "failed to apply commutation replacement at \
                              operation {index}: {error}"
-                        ),
-                    )
-                    .with_location(
-                        OptimizationLocation::new()
-                            .operation(index),
-                    )
-                    .with_rule_identifier(
-                        "commutation.exchange",
-                    )
-                })?;
+                    ),
+                )
+                .with_location(OptimizationLocation::new().operation(index))
+                .with_rule_identifier("commutation.exchange")
+            })?;
         }
 
         candidate.validate().map_err(|error| {
@@ -1057,7 +981,7 @@ impl OptimizationPass for CommutationPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         circuit.validate().map_err(|error| {
@@ -1075,17 +999,11 @@ impl OptimizationPass for CommutationPass {
             "commutation operation count before optimization",
         )?;
 
-        if circuit.is_empty()
-            || self.config.strategy == CommutationStrategy::Disabled
-        {
-            return Ok(PassOutcome::unchanged(
-                operations_before,
-                operations_before,
-            ));
+        if circuit.is_empty() || self.config.strategy == CommutationStrategy::Disabled {
+            return Ok(PassOutcome::unchanged(operations_before, operations_before));
         }
 
-        let (working, statistics) =
-            self.discover(circuit, context)?;
+        let (working, statistics) = self.discover(circuit, context)?;
 
         if !statistics.changed() {
             return Ok(PassOutcome::no_improvement(
@@ -1101,20 +1019,12 @@ impl OptimizationPass for CommutationPass {
             "commutation operation count after optimization",
         )?;
 
-        debug_assert_eq!(
-            operations_before,
-            operations_after
-        );
+        debug_assert_eq!(operations_before, operations_after);
 
-        Ok(
-            PassOutcome::changed(
-                operations_before,
-                operations_after,
-            )
+        Ok(PassOutcome::modified(operations_before, operations_after)
             .with_change(PassChange::Changed)
             .with_rewrites(statistics.operations_moved)
-            .with_iterations(1),
-        )
+            .with_iterations(1))
     }
 
     fn execution_policy(&self) -> PassExecutionPolicy {
@@ -1127,14 +1037,12 @@ impl OptimizationPass for CommutationPass {
 // =============================================================================
 
 /// Returns true when an operation is a hard local movement boundary.
-fn is_semantic_boundary(gate: &Gate) -> bool {
+const fn is_semantic_boundary(gate: &Gate) -> bool {
     let kind = gate.kind();
 
     matches!(
         kind,
-        GateKind::Measure
-            | GateKind::Reset
-            | GateKind::Barrier
+        GateKind::Measure | GateKind::Reset | GateKind::Barrier
     )
 }
 
@@ -1146,39 +1054,26 @@ fn is_semantic_boundary(gate: &Gate) -> bool {
 /// partners because blindly sorting commuting gates can destroy locality,
 /// increase compiler work, or cause repeated passes to rearrange the circuit
 /// unnecessarily.
-fn is_optimization_partner(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
-    if is_semantic_boundary(first)
-        || is_semantic_boundary(second)
-    {
+fn is_optimization_partner(first: &Gate, second: &Gate) -> bool {
+    if is_semantic_boundary(first) || is_semantic_boundary(second) {
         return false;
     }
 
     // Same exact operation class and support.
-///
-/// For parameterized rotations, this deliberately means same gate kind and
-/// same ordered qubit support. Parameter algebra/fusion remains the
-/// responsibility of the parameter/rotation optimization passes.
-    if first.kind() == second.kind()
-        && first.qubits() == second.qubits()
-    {
+    //
+    // For parameterized rotations, this deliberately means same gate kind and
+    // same ordered qubit support. Parameter algebra/fusion remains the
+    // responsibility of the parameter/rotation optimization passes.
+    if first.kind() == second.kind() && first.qubits() == second.qubits() {
         return true;
     }
 
-    fixed_inverse_pair(
-        first.kind(),
-        second.kind(),
-    ) && first.qubits() == second.qubits()
+    fixed_inverse_pair(first.kind(), second.kind()) && first.qubits() == second.qubits()
 }
 
 /// Returns true for fixed inverse gate-kind pairs whose inverse relationship
 /// is independent of parameter algebra.
-fn fixed_inverse_pair(
-    first: GateKind,
-    second: GateKind,
-) -> bool {
+const fn fixed_inverse_pair(first: GateKind, second: GateKind) -> bool {
     matches!(
         (first, second),
         (GateKind::S, GateKind::Sdg)
@@ -1194,26 +1089,20 @@ fn fixed_inverse_pair(
 // Error helpers
 // =============================================================================
 
-fn invariant_error(
-    message: &'static str,
-) -> OptimizationError {
-    OptimizationError::invalid_rewrite(
-        OptimizationStage::Rewrite,
-        message,
-    )
-    .with_rule_identifier("commutation.invariant")
+fn invariant_error(message: &'static str) -> OptimizationError {
+    OptimizationError::invalid_rewrite(OptimizationStage::Rewrite, message)
+        .with_rule_identifier("commutation.invariant")
 }
 
-fn checked_u64(
-    value: usize,
-    what: &'static str,
-) -> Result<u64, OptimizationError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn checked_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
     u64::try_from(value).map_err(|_| {
-        OptimizationError::resource_limit(
+        OptimizationError::resource_exhausted(
             OptimizationStage::Analysis,
-            format!(
-                "{what} cannot be represented as u64"
-            ),
+            format!("{what} cannot be represented as u64"),
         )
     })
 }
@@ -1225,181 +1114,103 @@ fn checked_u64(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::ir::qubit::QubitId;
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
-        Gate::new(
-            kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("test gate must be valid")
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
+        crate::quantum::optimization::test_gate(kind, qubits)
     }
 
     #[test]
     fn semantic_boundaries_are_never_movement_candidates() {
-        let measurement =
-            gate(GateKind::Measure, &[0]);
+        let measurement = gate(GateKind::Measure, &[0]);
 
-        let x =
-            gate(GateKind::X, &[0]);
+        let x = gate(GateKind::X, &[0]);
 
-        assert!(!is_optimization_partner(
-            &measurement,
-            &x,
-        ));
-        assert!(!is_optimization_partner(
-            &x,
-            &measurement,
-        ));
+        assert!(!is_optimization_partner(&measurement, &x,));
+        assert!(!is_optimization_partner(&x, &measurement,));
     }
 
     #[test]
     fn same_gate_and_support_are_partners() {
-        let first =
-            gate(GateKind::X, &[0]);
+        let first = gate(GateKind::X, &[0]);
 
-        let second =
-            gate(GateKind::X, &[0]);
+        let second = gate(GateKind::X, &[0]);
 
-        assert!(is_optimization_partner(
-            &first,
-            &second,
-        ));
+        assert!(is_optimization_partner(&first, &second,));
     }
 
     #[test]
     fn different_support_is_not_a_partner() {
-        let first =
-            gate(GateKind::X, &[0]);
+        let first = gate(GateKind::X, &[0]);
 
-        let second =
-            gate(GateKind::X, &[1]);
+        let second = gate(GateKind::X, &[1]);
 
-        assert!(!is_optimization_partner(
-            &first,
-            &second,
-        ));
+        assert!(!is_optimization_partner(&first, &second,));
     }
 
     #[test]
     fn fixed_inverse_pairs_are_partners() {
-        let first =
-            gate(GateKind::T, &[0]);
+        let first = gate(GateKind::T, &[0]);
 
-        let second =
-            gate(GateKind::Tdg, &[0]);
+        let second = gate(GateKind::Tdg, &[0]);
 
-        assert!(is_optimization_partner(
-            &first,
-            &second,
-        ));
+        assert!(is_optimization_partner(&first, &second,));
     }
 
     #[test]
     fn unrelated_gate_kinds_are_not_partners() {
-        let first =
-            gate(GateKind::H, &[0]);
+        let first = gate(GateKind::H, &[0]);
 
-        let second =
-            gate(GateKind::X, &[0]);
+        let second = gate(GateKind::X, &[0]);
 
-        assert!(!is_optimization_partner(
-            &first,
-            &second,
-        ));
+        assert!(!is_optimization_partner(&first, &second,));
     }
 
     #[test]
     fn disjoint_gates_are_proven_to_commute() {
-        let first =
-            gate(GateKind::X, &[0]);
+        let first = gate(GateKind::X, &[0]);
 
-        let second =
-            gate(GateKind::H, &[1]);
+        let second = gate(GateKind::H, &[1]);
 
-        assert_eq!(
-            relation(&first, &second).kind(),
-            CommutationKind::Commutes
-        );
+        assert_eq!(relation(&first, &second).kind(), CommutationKind::Commutes);
     }
 
     #[test]
     fn distinct_paulis_do_not_authorize_a_swap() {
-        let first =
-            gate(GateKind::X, &[0]);
+        let first = gate(GateKind::X, &[0]);
 
-        let second =
-            gate(GateKind::Z, &[0]);
+        let second = gate(GateKind::Z, &[0]);
 
-        assert_ne!(
-            relation(&first, &second).kind(),
-            CommutationKind::Commutes
-        );
+        assert_ne!(relation(&first, &second).kind(), CommutationKind::Commutes);
     }
 
     #[test]
     fn fixed_inverse_pair_requires_same_support() {
-        let first =
-            gate(GateKind::S, &[0]);
+        let first = gate(GateKind::S, &[0]);
 
-        let second =
-            gate(GateKind::Sdg, &[1]);
+        let second = gate(GateKind::Sdg, &[1]);
 
-        assert!(!is_optimization_partner(
-            &first,
-            &second,
-        ));
+        assert!(!is_optimization_partner(&first, &second,));
     }
 
     #[test]
     fn config_defaults_to_partner_exposure() {
-        let config =
-            CommutationConfig::default();
+        let config = CommutationConfig::default();
 
-        assert_eq!(
-            config.strategy(),
-            CommutationStrategy::ExposePartners
-        );
+        assert_eq!(config.strategy(), CommutationStrategy::ExposePartners);
 
-        assert_eq!(
-            config.max_search_distance(),
-            usize::MAX
-        );
+        assert_eq!(config.max_search_distance(), usize::MAX);
 
-        assert_eq!(
-            config.max_movements(),
-            usize::MAX
-        );
+        assert_eq!(config.max_movements(), usize::MAX);
     }
 
     #[test]
     fn disabled_config_has_no_work_budget() {
-        let config =
-            CommutationConfig::disabled();
+        let config = CommutationConfig::disabled();
 
-        assert_eq!(
-            config.strategy(),
-            CommutationStrategy::Disabled
-        );
+        assert_eq!(config.strategy(), CommutationStrategy::Disabled);
 
-        assert_eq!(
-            config.max_search_distance(),
-            0
-        );
+        assert_eq!(config.max_search_distance(), 0);
 
-        assert_eq!(
-            config.max_movements(),
-            0
-        );
+        assert_eq!(config.max_movements(), 0);
     }
 }

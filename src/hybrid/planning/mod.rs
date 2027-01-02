@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -131,35 +130,22 @@ pub mod portability;
 // Abstract plan API
 // -----------------------------------------------------------------------------
 
-pub use plan::{
-    HybridPlan,
-    PlanDependency,
-    PlanNode,
-};
+pub use plan::{HybridPlan, PlanDependency, PlanNode};
 
 // -----------------------------------------------------------------------------
 // Validation API
 // -----------------------------------------------------------------------------
 
-pub use validation::{
-    HybridPlanValidator,
-    PlanValidationMode,
-    PlanValidationReport,
-};
+pub use validation::{HybridPlanValidator, PlanValidationMode, PlanValidationReport};
 
 // -----------------------------------------------------------------------------
 // Planning preparation API
 // -----------------------------------------------------------------------------
 
 pub use interface::{
-    CanonicalHybridPlanningInterface,
-    HybridPlanningInterface,
-    HybridPlanningRequest,
-    PlanningReadiness,
-    PlanningValidationRequirement,
-    PreparedHybridPlanning,
-    HYBRID_PLANNING_INTERFACE_NAME,
-    HYBRID_PLANNING_INTERFACE_VERSION,
+    CanonicalHybridPlanningInterface, HybridPlanningInterface, HybridPlanningRequest,
+    PlanningReadiness, PlanningValidationRequirement, PreparedHybridPlanning,
+    HYBRID_PLANNING_INTERFACE_NAME, HYBRID_PLANNING_INTERFACE_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -167,11 +153,6 @@ pub use interface::{
 // -----------------------------------------------------------------------------
 
 pub use portability::{
-    HybridPortabilityAssessor,
-    PortabilityFinding,
-    PortabilityFindingKind,
-    PortabilityReport,
-    PortabilityStatus,
-    HYBRID_PORTABILITY_MODULE_NAME,
-    HYBRID_PORTABILITY_SCHEMA_VERSION,
+    HybridPortabilityAssessor, PortabilityFinding, PortabilityFindingKind, PortabilityReport,
+    PortabilityStatus, HYBRID_PORTABILITY_MODULE_NAME, HYBRID_PORTABILITY_SCHEMA_VERSION,
 };

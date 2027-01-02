@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -74,12 +73,7 @@ use core::fmt;
 use std::collections::HashSet;
 use std::error::Error;
 
-use crate::distributed::ids::{
-    ChannelId,
-    CorrelationId,
-    MessageId,
-    ParticipantId,
-};
+use crate::distributed::ids::{ChannelId, CorrelationId, MessageId, ParticipantId};
 
 /// A validated, open-world name for a logical communication channel.
 ///
@@ -245,7 +239,7 @@ impl CommunicationChannel {
     /// authority. This constructor does not allocate IDs or register the
     /// channel with a runtime.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: ChannelId,
         name: ChannelName,
         operation: CommunicationOperation,
@@ -269,13 +263,13 @@ impl CommunicationChannel {
 
     /// Return the channel's descriptive name.
     #[must_use]
-    pub fn name(&self) -> &ChannelName {
+    pub const fn name(&self) -> &ChannelName {
         &self.name
     }
 
     /// Return the open-world operation associated with this channel.
     #[must_use]
-    pub fn operation(&self) -> &CommunicationOperation {
+    pub const fn operation(&self) -> &CommunicationOperation {
         &self.operation
     }
 
@@ -349,7 +343,7 @@ impl CommunicationRecipients {
 
     /// Return the number of recipients represented by this value.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.participants.len()
     }
 
@@ -357,7 +351,7 @@ impl CommunicationRecipients {
     ///
     /// Values constructed successfully by [`Self::new`] are never empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.participants.is_empty()
     }
 
@@ -401,7 +395,7 @@ impl<P> CommunicationMessage<P> {
     /// if a future semantic policy explicitly forbids self-delivery. This
     /// constructor does not forbid self-delivery: local communication is a
     /// valid possible realization.
-    pub fn new(
+    pub const fn new(
         id: MessageId,
         channel: ChannelId,
         sender: ParticipantId,
@@ -441,7 +435,7 @@ impl<P> CommunicationMessage<P> {
 
     /// Return the validated logical recipients.
     #[must_use]
-    pub fn recipients(&self) -> &CommunicationRecipients {
+    pub const fn recipients(&self) -> &CommunicationRecipients {
         &self.recipients
     }
 
@@ -463,7 +457,7 @@ impl<P> CommunicationMessage<P> {
     /// remains semantically valid. Callers must preserve their canonical
     /// payload invariants.
     #[must_use]
-    pub fn payload_mut(&mut self) -> &mut P {
+    pub const fn payload_mut(&mut self) -> &mut P {
         &mut self.payload
     }
 
@@ -526,7 +520,7 @@ impl fmt::Display for CommunicationValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidText { field } => {
-                write!(f, "invalid communication {}", field)
+                write!(f, "invalid communication {field}")
             }
             Self::NoRecipients => {
                 f.write_str("a communication message requires at least one recipient")
@@ -535,7 +529,10 @@ impl fmt::Display for CommunicationValidationError {
                 write!(f, "duplicate communication recipient {participant}")
             }
             Self::SelfDeliveryForbidden(participant) => {
-                write!(f, "self-delivery is forbidden for participant {participant}")
+                write!(
+                    f,
+                    "self-delivery is forbidden for participant {participant}"
+                )
             }
         }
     }
@@ -560,10 +557,7 @@ impl From<TextField> for CommunicationTextField {
     }
 }
 
-fn validate_text(
-    value: &str,
-    field: TextField,
-) -> Result<(), CommunicationValidationError> {
+fn validate_text(value: &str, field: TextField) -> Result<(), CommunicationValidationError> {
     if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(CommunicationValidationError::InvalidText {
             field: field.into(),
@@ -590,8 +584,7 @@ mod tests {
     }
 
     fn operation() -> CommunicationOperation {
-        CommunicationOperation::new("distributed", "send")
-            .expect("valid operation name")
+        CommunicationOperation::new("distributed", "send").expect("valid operation name")
     }
 
     #[test]
@@ -606,11 +599,8 @@ mod tests {
 
     #[test]
     fn preserves_open_world_operation_names() {
-        let operation = CommunicationOperation::new(
-            "future::transport",
-            "specialized_send",
-        )
-        .expect("valid open-world operation");
+        let operation = CommunicationOperation::new("future::transport", "specialized_send")
+            .expect("valid open-world operation");
 
         assert_eq!(operation.namespace(), "future::transport");
         assert_eq!(operation.name(), "specialized_send");
@@ -660,8 +650,8 @@ mod tests {
     fn permits_multiple_distinct_recipients() {
         let first = participant_id(1);
         let second = participant_id(2);
-        let recipients = CommunicationRecipients::new([first, second])
-            .expect("distinct recipients");
+        let recipients =
+            CommunicationRecipients::new([first, second]).expect("distinct recipients");
 
         assert_eq!(recipients.len(), 2);
         assert!(recipients.contains(first));
@@ -672,8 +662,7 @@ mod tests {
     fn message_preserves_payload_and_correlation() {
         let sender = participant_id(1);
         let recipient = participant_id(2);
-        let correlation =
-            CorrelationId::new(17, 3).expect("non-zero ID components");
+        let correlation = CorrelationId::new(17, 3).expect("non-zero ID components");
 
         let message = CommunicationMessage::new(
             message_id(),

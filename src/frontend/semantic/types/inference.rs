@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -104,7 +103,10 @@ impl OperatorIdentity {
         }
     }
 
-    pub fn validate(&self) -> Result<(), InferenceErrorKind> {
+    /// # Errors
+    ///
+    /// Returns an [`InferenceErrorKind`] when it breaks one of its structural invariants.
+    pub const fn validate(&self) -> Result<(), InferenceErrorKind> {
         if self.name.is_empty() {
             return Err(InferenceErrorKind::InvalidOperator);
         }
@@ -207,9 +209,7 @@ pub enum InferenceErrorKind {
     EmptyMemberName,
     EmptyExtensionName,
     RecursiveExpressionDependency,
-    DepthBudgetExceeded {
-        maximum: usize,
-    },
+    DepthBudgetExceeded { maximum: usize },
     ConflictingExpectedTypes,
     MissingExpectedType,
     AdapterContractViolation,
@@ -227,7 +227,7 @@ pub struct InferenceError<Id, E> {
 }
 
 impl<Id, E> InferenceError<Id, E> {
-    fn new(kind: InferenceErrorKind, expression: Option<Id>) -> Self {
+    const fn new(kind: InferenceErrorKind, expression: Option<Id>) -> Self {
         Self {
             expression,
             kind,
@@ -235,7 +235,7 @@ impl<Id, E> InferenceError<Id, E> {
         }
     }
 
-    fn from_host(expression: Option<Id>, source: E) -> Self {
+    const fn from_host(expression: Option<Id>, source: E) -> Self {
         Self {
             expression,
             kind: InferenceErrorKind::AdapterContractViolation,
@@ -263,7 +263,7 @@ impl<Id: fmt::Debug, E: fmt::Debug> std::error::Error for InferenceError<Id, E> 
 /// Domain-neutral bridge to the rest of the semantic subsystem.
 ///
 /// Implement this trait in the integration layer. The associated `Type`
-/// should be the canonical type from `types::ty`, not an AST TypeExpr.
+/// should be the canonical type from `types::ty`, not an AST `TypeExpr`.
 ///
 /// The host owns all language-specific rules and must return errors for
 /// unresolved or invalid constructs rather than fabricating a successful
@@ -274,12 +274,17 @@ pub trait InferenceHost {
     type Error;
 
     /// Fetch an expression view from the canonical AST graph.
-    fn expression(
-        &self,
-        id: Self::ExprId,
-    ) -> Result<ExpressionView<Self::ExprId>, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter has no expression with this ID.
+    fn expression(&self, id: Self::ExprId) -> Result<ExpressionView<Self::ExprId>, Self::Error>;
 
     /// Resolve a source-level name/path and return its semantic type.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot resolve the name.
     fn resolve_name(
         &mut self,
         expression: Self::ExprId,
@@ -287,6 +292,10 @@ pub trait InferenceHost {
     ) -> Result<Self::Type, Self::Error>;
 
     /// Determine the semantic type of a source literal.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the literal type.
     fn literal_type(
         &mut self,
         expression: Self::ExprId,
@@ -296,6 +305,10 @@ pub trait InferenceHost {
     ) -> Result<Self::Type, Self::Error>;
 
     /// Resolve a type expression represented by a canonical AST node.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot resolve the type expression.
     fn resolve_type_expression(
         &mut self,
         type_node: Self::ExprId,
@@ -305,6 +318,10 @@ pub trait InferenceHost {
     ///
     /// The host handles overload resolution, operand constraints, domain
     /// metadata, generic substitutions, and the canonical unifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the operator type.
     fn operator_type(
         &mut self,
         expression: Self::ExprId,
@@ -317,6 +334,10 @@ pub trait InferenceHost {
     ///
     /// The host owns callability, argument arity, generic instantiation,
     /// parameter compatibility, overload resolution, and return type rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the call type.
     fn call_type(
         &mut self,
         expression: Self::ExprId,
@@ -326,6 +347,10 @@ pub trait InferenceHost {
     ) -> Result<Self::Type, Self::Error>;
 
     /// Resolve indexing semantics for a base and index type.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the index type.
     fn index_type(
         &mut self,
         expression: Self::ExprId,
@@ -335,6 +360,10 @@ pub trait InferenceHost {
     ) -> Result<Self::Type, Self::Error>;
 
     /// Resolve a member access using the canonical declaration/type services.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the member type.
     fn member_type(
         &mut self,
         expression: Self::ExprId,
@@ -344,6 +373,10 @@ pub trait InferenceHost {
     ) -> Result<Self::Type, Self::Error>;
 
     /// Construct the semantic type of a tuple from its element types.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the tuple type.
     fn tuple_type(
         &mut self,
         expression: Self::ExprId,
@@ -354,6 +387,10 @@ pub trait InferenceHost {
     /// Construct an array type while checking all element types.
     ///
     /// Array length and symbolic dimensions must be preserved by the host.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the array type.
     fn array_type(
         &mut self,
         expression: Self::ExprId,
@@ -363,6 +400,10 @@ pub trait InferenceHost {
 
     /// Check that a condition is semantically valid and return the common
     /// result type of both branches.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the conditional type.
     fn conditional_type(
         &mut self,
         expression: Self::ExprId,
@@ -376,6 +417,10 @@ pub trait InferenceHost {
     ///
     /// Unknown extensions must be rejected explicitly. A host may delegate
     /// to namespaced extension registries, which must be deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot determine the extension type.
     fn extension_type(
         &mut self,
         expression: Self::ExprId,
@@ -389,6 +434,10 @@ pub trait InferenceHost {
     ///
     /// Implement using `types::unification`. This must perform occurs checks,
     /// reject incompatible types, and preserve unresolved constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the adapter cannot unify the this request.
     fn unify(
         &mut self,
         expression: Self::ExprId,
@@ -417,7 +466,7 @@ pub struct TypeInference<'host, H: InferenceHost> {
 
 impl<'host, H: InferenceHost> TypeInference<'host, H> {
     #[must_use]
-    pub fn new(host: &'host mut H, config: InferenceConfig) -> Self {
+    pub const fn new(host: &'host mut H, config: InferenceConfig) -> Self {
         Self {
             host,
             config,
@@ -427,6 +476,10 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
     }
 
     /// Infer an expression without an expected type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InferenceError`] when the expression cannot be typed or the inference adapter fails.
     pub fn infer(
         &mut self,
         expression: H::ExprId,
@@ -439,6 +492,10 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
     /// Expected types are constraints, not permission to silently coerce an
     /// incompatible expression. The host applies the language's explicit
     /// compatibility and unification rules.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InferenceError`] when the expression cannot be typed against the expected type or the inference adapter fails.
     pub fn infer_expected(
         &mut self,
         expression: H::ExprId,
@@ -462,7 +519,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
         self.cache
     }
 
-    fn host_error(
+    const fn host_error(
         expression: H::ExprId,
         source: H::Error,
     ) -> InferenceError<H::ExprId, H::Error> {
@@ -535,6 +592,10 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
         }
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one pass over the construct; splitting it would scatter shared state"
+    )]
     fn infer_view(
         &mut self,
         expression: H::ExprId,
@@ -583,12 +644,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                 let left_type = self.infer_child(left, None, child_depth)?;
                 let right_type = self.infer_child(right, None, child_depth)?;
                 self.host
-                    .operator_type(
-                        expression,
-                        &operator,
-                        &[left_type, right_type],
-                        expected,
-                    )
+                    .operator_type(expression, &operator, &[left_type, right_type], expected)
                     .map_err(|error| Self::host_error(expression, error))?
             }
 
@@ -671,8 +727,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                     .host
                     .resolve_type_expression(type_node)
                     .map_err(|error| Self::host_error(expression, error))?;
-                let inner_type =
-                    self.infer_child(inner, Some(&declared_type), child_depth)?;
+                let inner_type = self.infer_child(inner, Some(&declared_type), child_depth)?;
                 self.host
                     .unify(expression, inner_type, &declared_type)
                     .map_err(|error| Self::host_error(expression, error))?
@@ -695,13 +750,7 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
                     operand_types.push(self.infer_child(operand, None, child_depth)?);
                 }
                 self.host
-                    .extension_type(
-                        expression,
-                        &namespace,
-                        &name,
-                        &operand_types,
-                        expected,
-                    )
+                    .extension_type(expression, &namespace, &name, &operand_types, expected)
                     .map_err(|error| Self::host_error(expression, error))?
             }
         };
@@ -718,9 +767,11 @@ impl<'host, H: InferenceHost> TypeInference<'host, H> {
 
 /// Validate that an ordered list of dependency identities contains no
 /// duplicates. Useful for AST adapters before exposing child dependencies.
-pub fn validate_unique_dependencies<Id: Ord + Copy>(
-    dependencies: &[Id],
-) -> Result<(), Id> {
+///
+/// # Errors
+///
+/// Returns an [`Id`] when it breaks one of its structural invariants.
+pub fn validate_unique_dependencies<Id: Ord + Copy>(dependencies: &[Id]) -> Result<(), Id> {
     let mut seen = BTreeSet::new();
     for dependency in dependencies {
         if !seen.insert(*dependency) {

@@ -546,9 +546,9 @@ quantumControlState
 
 
 quantumControlStateExpression
-    : LBRACK
+    : LBRACKET
       expression
-      RBRACK
+      RBRACKET
     ;
 
 

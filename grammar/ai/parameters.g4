@@ -446,7 +446,7 @@ modelParameterDeclaration
       modelParameterTypeClause?
       modelParameterDefaultClause?
       modelParameterMetadata*
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -521,7 +521,7 @@ modelParameterDefaultClause
 modelParameterMetadata
     : NANO_ANNOTATION
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -611,7 +611,7 @@ modelParameterBinding
       identifier
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -641,7 +641,7 @@ modelParameterBindingAnnotation
 modelParameterConstraint
     : modelParameterConstraintAnnotation
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -964,7 +964,7 @@ modelParameterRegion
 modelParameterAttribute
     : NANO_ANNOTATION
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1043,7 +1043,7 @@ modelParameterTypeExpression
 modelParameterExtension
     : NANO_ANNOTATION
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

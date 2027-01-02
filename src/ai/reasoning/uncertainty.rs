@@ -103,12 +103,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -116,18 +111,11 @@ use crate::frontend::ast::node::node_id::NodeId;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn uncertainty_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn uncertainty_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
-fn validate_name(
-    field: &'static str,
-    value: &str,
-) -> AiResult<()> {
+fn validate_name(field: &'static str, value: &str) -> AiResult<()> {
     if value.is_empty() || value.chars().any(char::is_control) {
         return Err(uncertainty_error(
             AiErrorKind::InvalidInput,
@@ -149,16 +137,7 @@ fn validate_name(
 ///
 /// This wrapper never stores or reconstructs an expression. The referenced
 /// node must be resolved against the AST of the current compilation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UncertaintyExpressionRef {
     node_id: NodeId,
 }
@@ -181,16 +160,7 @@ impl UncertaintyExpressionRef {
 }
 
 /// A reference to a canonical uncertainty construct.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UncertaintyConstructRef {
     node_id: NodeId,
 }
@@ -220,15 +190,7 @@ impl UncertaintyConstructRef {
 ///
 /// A name is a reference to declared semantics; it does not itself implement
 /// a numerical algorithm.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct UncertaintyName {
     namespace: String,
     name: String,
@@ -236,10 +198,7 @@ pub struct UncertaintyName {
 
 impl UncertaintyName {
     /// Construct a qualified uncertainty name.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> AiResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -270,12 +229,7 @@ impl UncertaintyName {
 
 impl fmt::Display for UncertaintyName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -287,16 +241,7 @@ impl fmt::Display for UncertaintyName {
 ///
 /// These are descriptive classifications, not an exhaustive taxonomy.
 /// Extension-defined classifications use [`UncertaintyName`].
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum UncertaintyClass {
     /// Uncertainty due to incomplete knowledge or information.
@@ -366,16 +311,7 @@ impl UncertaintyClassification {
 /// This type is deliberately separate from uncertainty classification.
 /// It describes numerical computation or representation error, not
 /// epistemic or stochastic uncertainty.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum NumericalErrorKind {
     /// Error from finite-precision representation.
@@ -425,9 +361,7 @@ impl NumericalErrorDescriptor {
 
     /// Return the associated canonical expression, if any.
     #[must_use]
-    pub const fn expression(
-        self,
-    ) -> Option<UncertaintyExpressionRef> {
+    pub const fn expression(self) -> Option<UncertaintyExpressionRef> {
         self.expression
     }
 }
@@ -437,16 +371,7 @@ impl NumericalErrorDescriptor {
 // ============================================================================
 
 /// The grammar-level form used for an uncertainty declaration.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum UncertaintyExpressionForm {
     /// Source form `uncertain(value, ...)`.
@@ -469,9 +394,7 @@ pub struct UncertaintyArgument {
 impl UncertaintyArgument {
     /// Create a positional metadata argument.
     #[must_use]
-    pub const fn positional(
-        expression: UncertaintyExpressionRef,
-    ) -> Self {
+    pub const fn positional(expression: UncertaintyExpressionRef) -> Self {
         Self {
             name: None,
             expression,
@@ -480,10 +403,7 @@ impl UncertaintyArgument {
 
     /// Create a named metadata argument.
     #[must_use]
-    pub const fn named(
-        name: UncertaintyName,
-        expression: UncertaintyExpressionRef,
-    ) -> Self {
+    pub const fn named(name: UncertaintyName, expression: UncertaintyExpressionRef) -> Self {
         Self {
             name: Some(name),
             expression,
@@ -498,9 +418,7 @@ impl UncertaintyArgument {
 
     /// Return the canonical AST expression reference.
     #[must_use]
-    pub const fn expression(
-        self,
-    ) -> UncertaintyExpressionRef {
+    pub const fn expression(self) -> UncertaintyExpressionRef {
         self.expression
     }
 }
@@ -568,16 +486,7 @@ impl UncertaintyExpression {
 // ============================================================================
 
 /// Relationship between uncertainty-bearing quantities.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum UncertaintyRelationKind {
     /// The quantities are declared independent.
@@ -803,14 +712,7 @@ impl UncertaintyValidationReport {
 }
 
 /// A structural uncertainty validation issue.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct UncertaintyValidationIssue {
     code: UncertaintyValidationCode,
     message: String,
@@ -832,23 +734,13 @@ impl UncertaintyValidationIssue {
 
     /// Return the associated uncertainty construct.
     #[must_use]
-    pub const fn source(
-        &self,
-    ) -> Option<UncertaintyConstructRef> {
+    pub const fn source(&self) -> Option<UncertaintyConstructRef> {
         self.source
     }
 }
 
 /// Stable structural issue categories.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[non_exhaustive]
 pub enum UncertaintyValidationCode {
     /// A construct identity is duplicated in the supplied validation set.
@@ -899,9 +791,7 @@ pub fn validate_expression(
             if !named_arguments.insert(name.clone()) {
                 report.issues.push(issue(
                     UncertaintyValidationCode::InvalidExpression,
-                    format!(
-                        "duplicate uncertainty metadata field `{name}`"
-                    ),
+                    format!("duplicate uncertainty metadata field `{name}`"),
                     Some(expression.source()),
                 ));
             }
@@ -923,8 +813,7 @@ pub fn validate_propagation(
     let mut report = UncertaintyValidationReport::new();
 
     report.constructs_checked = 1;
-    report.relationships_checked =
-        propagation.relationships().len();
+    report.relationships_checked = propagation.relationships().len();
 
     if propagation.inputs().is_empty() {
         report.issues.push(issue(
@@ -998,29 +887,21 @@ mod tests {
     // semantic correctness are tested by the frontend integration suite.
 
     fn name(namespace: &str, value: &str) -> UncertaintyName {
-        UncertaintyName::new(namespace, value)
-            .expect("valid uncertainty name")
+        UncertaintyName::new(namespace, value).expect("valid uncertainty name")
     }
 
     #[test]
     fn uncertainty_names_are_qualified_and_open_world() {
         let value = name("extension", "custom_propagation");
 
-        assert_eq!(
-            value.qualified(),
-            "extension.custom_propagation"
-        );
+        assert_eq!(value.qualified(), "extension.custom_propagation");
     }
 
     #[test]
     fn rejects_empty_name_components() {
-        assert!(
-            UncertaintyName::new("", "method").is_err()
-        );
+        assert!(UncertaintyName::new("", "method").is_err());
 
-        assert!(
-            UncertaintyName::new("namespace", "").is_err()
-        );
+        assert!(UncertaintyName::new("namespace", "").is_err());
     }
 
     #[test]
@@ -1034,17 +915,10 @@ mod tests {
     #[test]
     fn uncertainty_classification_preserves_extension_name() {
         let extension = name("custom", "sensor_uncertainty");
-        let classification =
-            UncertaintyClassification::extension(extension.clone());
+        let classification = UncertaintyClassification::extension(extension.clone());
 
-        assert_eq!(
-            classification.extension_name(),
-            Some(&extension)
-        );
-        assert_eq!(
-            classification.class(),
-            UncertaintyClass::Unclassified
-        );
+        assert_eq!(classification.extension_name(), Some(&extension));
+        assert_eq!(classification.class(), UncertaintyClass::Unclassified);
     }
 
     #[test]
@@ -1054,9 +928,7 @@ mod tests {
             UncertaintyExpressionRef::new(NodeId::new(1)),
         );
 
-        let second = UncertaintyArgument::positional(
-            UncertaintyExpressionRef::new(NodeId::new(2)),
-        );
+        let second = UncertaintyArgument::positional(UncertaintyExpressionRef::new(NodeId::new(2)));
 
         assert!(first.name().is_some());
         assert!(second.name().is_none());
@@ -1072,14 +944,11 @@ mod tests {
             first,
             vec![first, second],
             output,
-            Some(PropagationMethod::new(
-                name("uncertainty", "linearized"),
-            )),
+            Some(PropagationMethod::new(name("uncertainty", "linearized"))),
             Vec::new(),
         );
 
-        let report = validate_propagation(&propagation)
-            .expect("validation report");
+        let report = validate_propagation(&propagation).expect("validation report");
 
         assert!(report.is_complete());
         assert_eq!(report.constructs_checked(), 1);
@@ -1090,16 +959,9 @@ mod tests {
         let source = UncertaintyConstructRef::new(NodeId::new(1));
         let output = UncertaintyConstructRef::new(NodeId::new(2));
 
-        let propagation = UncertaintyPropagation::new(
-            source,
-            Vec::new(),
-            output,
-            None,
-            Vec::new(),
-        );
+        let propagation = UncertaintyPropagation::new(source, Vec::new(), output, None, Vec::new());
 
-        let report = validate_propagation(&propagation)
-            .expect("validation report");
+        let report = validate_propagation(&propagation).expect("validation report");
 
         assert!(!report.is_complete());
         assert_eq!(
@@ -1114,16 +976,10 @@ mod tests {
         let input = UncertaintyConstructRef::new(NodeId::new(2));
         let output = UncertaintyConstructRef::new(NodeId::new(3));
 
-        let propagation = UncertaintyPropagation::new(
-            source,
-            vec![input, input],
-            output,
-            None,
-            Vec::new(),
-        );
+        let propagation =
+            UncertaintyPropagation::new(source, vec![input, input], output, None, Vec::new());
 
-        let report = validate_propagation(&propagation)
-            .expect("validation report");
+        let report = validate_propagation(&propagation).expect("validation report");
 
         assert!(!report.is_complete());
         assert_eq!(

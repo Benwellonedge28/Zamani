@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -281,10 +280,7 @@ impl CompatibilityDimension {
     pub fn custom(value: impl Into<String>) -> Result<Self, ContractError> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
+        if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
             return Err(ContractError::InvalidIdentifier);
         }
 
@@ -408,11 +404,7 @@ impl ChangeImpact {
     pub const fn is_breaking(self) -> bool {
         matches!(
             self,
-            Self::Breaking
-                | Self::Semantic
-                | Self::DataFormat
-                | Self::Portability
-                | Self::Security
+            Self::Breaking | Self::Semantic | Self::DataFormat | Self::Portability | Self::Security
         )
     }
 }
@@ -612,10 +604,7 @@ pub struct CompatibilityGuarantee {
 impl CompatibilityGuarantee {
     /// Creates a compatibility guarantee.
     #[must_use]
-    pub fn new(
-        dimension: CompatibilityDimension,
-        policy: CompatibilityPolicy,
-    ) -> Self {
+    pub fn new(dimension: CompatibilityDimension, policy: CompatibilityPolicy) -> Self {
         Self { dimension, policy }
     }
 
@@ -633,30 +622,19 @@ impl CompatibilityGuarantee {
 
     /// Evaluates a declared change against this guarantee.
     #[must_use]
-    pub fn assess(
-        &self,
-        impact: ChangeImpact,
-    ) -> CompatibilityAssessment {
+    pub fn assess(&self, impact: ChangeImpact) -> CompatibilityAssessment {
         if !impact.is_breaking() {
             return CompatibilityAssessment::Compatible;
         }
 
         match self.policy {
-            CompatibilityPolicy::Strict => {
-                CompatibilityAssessment::Incompatible
-            }
+            CompatibilityPolicy::Strict => CompatibilityAssessment::Incompatible,
 
-            CompatibilityPolicy::Versioned => {
-                CompatibilityAssessment::MigrationRequired
-            }
+            CompatibilityPolicy::Versioned => CompatibilityAssessment::MigrationRequired,
 
-            CompatibilityPolicy::Managed => {
-                CompatibilityAssessment::MigrationRequired
-            }
+            CompatibilityPolicy::Managed => CompatibilityAssessment::MigrationRequired,
 
-            CompatibilityPolicy::Unspecified => {
-                CompatibilityAssessment::Unspecified
-            }
+            CompatibilityPolicy::Unspecified => CompatibilityAssessment::Unspecified,
         }
     }
 }
@@ -699,51 +677,33 @@ pub enum ContractError {
 impl fmt::Display for ContractError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                f.write_str("contract identifier cannot be empty")
-            }
+            Self::EmptyIdentifier => f.write_str("contract identifier cannot be empty"),
 
-            Self::InvalidIdentifier => {
-                f.write_str("contract identifier is invalid")
-            }
+            Self::InvalidIdentifier => f.write_str("contract identifier is invalid"),
 
             Self::MissingRequiredField(field) => {
                 write!(f, "missing required contract field: {field}")
             }
 
             Self::DuplicateCompatibilityDimension(dimension) => {
-                write!(
-                    f,
-                    "duplicate compatibility dimension: {dimension}"
-                )
+                write!(f, "duplicate compatibility dimension: {dimension}")
             }
 
             Self::UnknownCompatibilityDimension(dimension) => {
-                write!(
-                    f,
-                    "unknown compatibility dimension: {dimension}"
-                )
+                write!(f, "unknown compatibility dimension: {dimension}")
             }
 
-            Self::MissingDeprecationReason => {
-                f.write_str("deprecation reason cannot be empty")
-            }
+            Self::MissingDeprecationReason => f.write_str("deprecation reason cannot be empty"),
 
             Self::InvalidRemovalVersion => {
-                f.write_str(
-                    "removal version must follow the deprecation version"
-                )
+                f.write_str("removal version must follow the deprecation version")
             }
 
             Self::InvalidDeprecationState => {
-                f.write_str(
-                    "deprecation metadata conflicts with API stability"
-                )
+                f.write_str("deprecation metadata conflicts with API stability")
             }
 
-            Self::InconsistentContract => {
-                f.write_str("standard-library contract is inconsistent")
-            }
+            Self::InconsistentContract => f.write_str("standard-library contract is inconsistent"),
         }
     }
 }
@@ -765,10 +725,7 @@ pub struct ApiContract {
     id: ContractId,
     version: Version,
     stability: Stability,
-    guarantees: BTreeMap<
-        CompatibilityDimension,
-        CompatibilityPolicy,
-    >,
+    guarantees: BTreeMap<CompatibilityDimension, CompatibilityPolicy>,
     portability: PortabilityGuarantee,
     error_convention: ErrorConvention,
     deprecation: Option<Deprecation>,
@@ -778,10 +735,7 @@ pub struct ApiContract {
 impl ApiContract {
     /// Returns a builder for a new API contract.
     #[must_use]
-    pub fn builder(
-        id: ContractId,
-        version: Version,
-    ) -> ApiContractBuilder {
+    pub fn builder(id: ContractId, version: Version) -> ApiContractBuilder {
         ApiContractBuilder::new(id, version)
     }
 
@@ -823,18 +777,13 @@ impl ApiContract {
 
     /// Returns all declared compatibility guarantees.
     #[must_use]
-    pub fn guarantees(
-        &self,
-    ) -> &BTreeMap<CompatibilityDimension, CompatibilityPolicy> {
+    pub fn guarantees(&self) -> &BTreeMap<CompatibilityDimension, CompatibilityPolicy> {
         &self.guarantees
     }
 
     /// Returns one compatibility policy.
     #[must_use]
-    pub fn guarantee(
-        &self,
-        dimension: &CompatibilityDimension,
-    ) -> Option<CompatibilityPolicy> {
+    pub fn guarantee(&self, dimension: &CompatibilityDimension) -> Option<CompatibilityPolicy> {
         self.guarantees.get(dimension).copied()
     }
 
@@ -862,13 +811,7 @@ impl ApiContract {
         impact: ChangeImpact,
     ) -> CompatibilityAssessment {
         match self.guarantees.get(dimension) {
-            Some(policy) => {
-                CompatibilityGuarantee::new(
-                    dimension.clone(),
-                    *policy,
-                )
-                .assess(impact)
-            }
+            Some(policy) => CompatibilityGuarantee::new(dimension.clone(), *policy).assess(impact),
 
             None => CompatibilityAssessment::Unspecified,
         }
@@ -894,10 +837,7 @@ pub struct ApiContractBuilder {
     id: ContractId,
     version: Version,
     stability: Stability,
-    guarantees: BTreeMap<
-        CompatibilityDimension,
-        CompatibilityPolicy,
-    >,
+    guarantees: BTreeMap<CompatibilityDimension, CompatibilityPolicy>,
     portability: PortabilityGuarantee,
     error_convention: ErrorConvention,
     deprecation: Option<Deprecation>,
@@ -938,9 +878,7 @@ impl ApiContractBuilder {
         let key = dimension.to_string();
 
         if self.guarantees.contains_key(&dimension) {
-            return Err(
-                ContractError::DuplicateCompatibilityDimension(key)
-            );
+            return Err(ContractError::DuplicateCompatibilityDimension(key));
         }
 
         self.guarantees.insert(dimension, policy);
@@ -949,20 +887,14 @@ impl ApiContractBuilder {
 
     /// Sets the portability guarantee.
     #[must_use]
-    pub fn portability(
-        mut self,
-        portability: PortabilityGuarantee,
-    ) -> Self {
+    pub fn portability(mut self, portability: PortabilityGuarantee) -> Self {
         self.portability = portability;
         self
     }
 
     /// Sets the error convention.
     #[must_use]
-    pub fn error_convention(
-        mut self,
-        convention: ErrorConvention,
-    ) -> Self {
+    pub fn error_convention(mut self, convention: ErrorConvention) -> Self {
         self.error_convention = convention;
         self
     }
@@ -986,10 +918,7 @@ impl ApiContractBuilder {
     ) -> Result<&mut Self, ContractError> {
         let key = key.into();
 
-        if key.is_empty()
-            || key.trim() != key
-            || key.chars().any(char::is_control)
-        {
+        if key.is_empty() || key.trim() != key || key.chars().any(char::is_control) {
             return Err(ContractError::InvalidIdentifier);
         }
 
@@ -999,17 +928,11 @@ impl ApiContractBuilder {
 
     /// Validates and builds the API contract.
     pub fn build(self) -> Result<ApiContract, ContractError> {
-        if self.stability == Stability::Deprecated
-            && self.deprecation.is_none()
-        {
-            return Err(
-                ContractError::MissingRequiredField("deprecation")
-            );
+        if self.stability == Stability::Deprecated && self.deprecation.is_none() {
+            return Err(ContractError::MissingRequiredField("deprecation"));
         }
 
-        if self.stability != Stability::Deprecated
-            && self.deprecation.is_some()
-        {
+        if self.stability != Stability::Deprecated && self.deprecation.is_some() {
             return Err(ContractError::InvalidDeprecationState);
         }
 
@@ -1037,10 +960,7 @@ impl ApiContractBuilder {
 /// A version change must be accompanied by an explicit change-impact
 /// assessment for every relevant compatibility dimension.
 #[must_use]
-pub fn compare_contract_versions(
-    previous: &ApiContract,
-    current: &ApiContract,
-) -> Ordering {
+pub fn compare_contract_versions(previous: &ApiContract, current: &ApiContract) -> Ordering {
     current.version.precedence_cmp(&previous.version)
 }
 
@@ -1074,18 +994,12 @@ mod tests {
     fn contract_identifier_accepts_extensible_names() {
         let id = contract_id("stdlib.quantum.future_provider");
 
-        assert_eq!(
-            id.as_str(),
-            "stdlib.quantum.future_provider"
-        );
+        assert_eq!(id.as_str(), "stdlib.quantum.future_provider");
     }
 
     #[test]
     fn contract_identifier_rejects_empty_values() {
-        assert_eq!(
-            ContractId::new(""),
-            Err(ContractError::EmptyIdentifier)
-        );
+        assert_eq!(ContractId::new(""), Err(ContractError::EmptyIdentifier));
     }
 
     #[test]
@@ -1099,8 +1013,7 @@ mod tests {
     #[test]
     fn compatibility_dimension_supports_extensions() {
         let dimension =
-            CompatibilityDimension::custom("future_protocol")
-                .expect("valid custom dimension");
+            CompatibilityDimension::custom("future_protocol").expect("valid custom dimension");
 
         assert_eq!(dimension.as_str(), "future_protocol");
     }
@@ -1146,41 +1059,26 @@ mod tests {
 
     #[test]
     fn undeclared_dimension_is_unspecified() {
-        let contract = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("1.0.0"),
-        )
-        .build()
-        .expect("valid contract");
+        let contract = ApiContract::builder(contract_id("stdlib.foundation"), version("1.0.0"))
+            .build()
+            .expect("valid contract");
 
         assert_eq!(
-            contract.assess_change(
-                &CompatibilityDimension::Binary,
-                ChangeImpact::Breaking,
-            ),
+            contract.assess_change(&CompatibilityDimension::Binary, ChangeImpact::Breaking,),
             CompatibilityAssessment::Unspecified
         );
     }
 
     #[test]
     fn contract_builder_rejects_duplicate_dimensions() {
-        let mut builder = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("1.0.0"),
-        );
+        let mut builder = ApiContract::builder(contract_id("stdlib.foundation"), version("1.0.0"));
 
         builder
-            .guarantee(
-                CompatibilityDimension::Source,
-                CompatibilityPolicy::Strict,
-            )
+            .guarantee(CompatibilityDimension::Source, CompatibilityPolicy::Strict)
             .expect("first declaration");
 
         assert!(matches!(
-            builder.guarantee(
-                CompatibilityDimension::Source,
-                CompatibilityPolicy::Managed,
-            ),
+            builder.guarantee(CompatibilityDimension::Source, CompatibilityPolicy::Managed,),
             Err(ContractError::DuplicateCompatibilityDimension(_))
         ));
     }
@@ -1192,15 +1090,10 @@ mod tests {
             version("1.0.0"),
         )
         .stability(Stability::Stable)
-        .portability(
-            PortabilityGuarantee::ArchitectureIndependent,
-        );
+        .portability(PortabilityGuarantee::ArchitectureIndependent);
 
         builder
-            .guarantee(
-                CompatibilityDimension::Source,
-                CompatibilityPolicy::Strict,
-            )
+            .guarantee(CompatibilityDimension::Source, CompatibilityPolicy::Strict)
             .expect("source guarantee");
 
         builder
@@ -1212,23 +1105,16 @@ mod tests {
 
         let contract = builder.build().expect("valid contract");
 
-        assert!(contract.declares(
-            &CompatibilityDimension::Source
-        ));
+        assert!(contract.declares(&CompatibilityDimension::Source));
 
-        assert!(contract.declares(
-            &CompatibilityDimension::Behavioral
-        ));
+        assert!(contract.declares(&CompatibilityDimension::Behavioral));
     }
 
     #[test]
     fn deprecated_contract_requires_deprecation_information() {
-        let result = ApiContract::builder(
-            contract_id("stdlib.legacy"),
-            version("1.0.0"),
-        )
-        .stability(Stability::Deprecated)
-        .build();
+        let result = ApiContract::builder(contract_id("stdlib.legacy"), version("1.0.0"))
+            .stability(Stability::Deprecated)
+            .build();
 
         assert_eq!(
             result.err(),
@@ -1246,10 +1132,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result.err(),
-            Some(ContractError::InvalidRemovalVersion)
-        );
+        assert_eq!(result.err(), Some(ContractError::InvalidRemovalVersion));
     }
 
     #[test]
@@ -1263,42 +1146,24 @@ mod tests {
         )
         .expect("valid deprecation");
 
-        assert_eq!(
-            deprecation.removal_version(),
-            Some(&version("3.0.0"))
-        );
+        assert_eq!(deprecation.removal_version(), Some(&version("3.0.0")));
     }
 
     #[test]
     fn deprecated_contract_requires_consistent_state() {
-        let deprecation = Deprecation::new(
-            version("1.0.0"),
-            None,
-            None,
-            "Legacy API",
-            None,
-        )
-        .expect("valid deprecation");
+        let deprecation = Deprecation::new(version("1.0.0"), None, None, "Legacy API", None)
+            .expect("valid deprecation");
 
-        let result = ApiContract::builder(
-            contract_id("stdlib.legacy"),
-            version("1.0.0"),
-        )
-        .deprecation(deprecation)
-        .build();
+        let result = ApiContract::builder(contract_id("stdlib.legacy"), version("1.0.0"))
+            .deprecation(deprecation)
+            .build();
 
-        assert_eq!(
-            result.err(),
-            Some(ContractError::InvalidDeprecationState)
-        );
+        assert_eq!(result.err(), Some(ContractError::InvalidDeprecationState));
     }
 
     #[test]
     fn metadata_is_extensible_and_deterministic() {
-        let mut builder = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("1.0.0"),
-        );
+        let mut builder = ApiContract::builder(contract_id("stdlib.foundation"), version("1.0.0"));
 
         builder
             .metadata("owner", "foundation")
@@ -1310,32 +1175,20 @@ mod tests {
 
         let contract = builder.build().expect("valid contract");
 
-        assert_eq!(
-            contract.metadata_value("owner"),
-            Some("foundation")
-        );
+        assert_eq!(contract.metadata_value("owner"), Some("foundation"));
 
-        assert_eq!(
-            contract.metadata().len(),
-            2
-        );
+        assert_eq!(contract.metadata().len(), 2);
     }
 
     #[test]
     fn contract_version_comparison_uses_semver_precedence() {
-        let previous = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("1.0.0"),
-        )
-        .build()
-        .expect("previous contract");
+        let previous = ApiContract::builder(contract_id("stdlib.foundation"), version("1.0.0"))
+            .build()
+            .expect("previous contract");
 
-        let current = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("2.0.0"),
-        )
-        .build()
-        .expect("current contract");
+        let current = ApiContract::builder(contract_id("stdlib.foundation"), version("2.0.0"))
+            .build()
+            .expect("current contract");
 
         assert_eq!(
             compare_contract_versions(&previous, &current),
@@ -1345,18 +1198,12 @@ mod tests {
 
     #[test]
     fn contract_versions_do_not_imply_compatibility() {
-        let contract = ApiContract::builder(
-            contract_id("stdlib.foundation"),
-            version("2.0.0"),
-        )
-        .build()
-        .expect("valid contract");
+        let contract = ApiContract::builder(contract_id("stdlib.foundation"), version("2.0.0"))
+            .build()
+            .expect("valid contract");
 
         assert_eq!(
-            contract.assess_change(
-                &CompatibilityDimension::Source,
-                ChangeImpact::Breaking,
-            ),
+            contract.assess_change(&CompatibilityDimension::Source, ChangeImpact::Breaking,),
             CompatibilityAssessment::Unspecified
         );
     }
@@ -1364,22 +1211,16 @@ mod tests {
     #[test]
     fn custom_dimension_and_large_version_components_are_supported() {
         let dimension =
-            CompatibilityDimension::custom("future_execution_model")
-                .expect("valid dimension");
+            CompatibilityDimension::custom("future_execution_model").expect("valid dimension");
 
         let contract = ApiContract::builder(
             contract_id("stdlib.future"),
-            version(
-                "999999999999999999999999999999999999999999.0.0"
-            ),
+            version("999999999999999999999999999999999999999999.0.0"),
         )
         .build()
         .expect("valid contract");
 
-        assert_eq!(
-            dimension.as_str(),
-            "future_execution_model"
-        );
+        assert_eq!(dimension.as_str(), "future_execution_model");
 
         assert_eq!(
             contract.version().major(),

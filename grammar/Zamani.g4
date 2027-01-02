@@ -431,13 +431,25 @@
 * 
 * This root supplies the single complete-program entry point and therefore
 * acts as the final ANTLR composition boundary.
+*
+* GENERATED RECOGNIZER NAMES
+* 
+* ANTLR names the recognizers generated from a combined grammar after the
+* grammar: this root produces ZamaniLexer and ZamaniParser. ANTLR refuses to
+* import a grammar whose name equals a generated recognizer, so the two
+* imported boundary grammars are named ZamaniParserGrammar
+* (antlr/ZamaniParser.g4) and ZamaniLexerGrammar (antlr/ZamaniLexer.g4).
+* The public recognizers therefore keep the names ZamaniLexer and
+* ZamaniParser.
+*
+* Build with: python3 grammar/tools/build_grammar.py --antlr-jar <jar>
 * 
 * ============================================================================
   */
 
 grammar Zamani;
 
-import ZamaniParser, ZamaniLexer;
+import ZamaniParserGrammar, ZamaniLexerGrammar;
 
 /**
 

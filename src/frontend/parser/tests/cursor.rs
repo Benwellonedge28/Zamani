@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Integration-contract tests for the Zamani parser token cursor.
@@ -37,13 +36,9 @@ use crate::frontend::lexer::cursor::CursorPosition;
 use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token::{Token, TokenChannel};
 use crate::frontend::lexer::token_kind::TokenKind;
-use crate::frontend::parser::limits::{
-    ParserBudget, ParserLimitKind, ParserLimits, ResourceLimit,
-};
-use crate::frontend::parser::token_cursor::{
-    TokenCursor, TokenCursorCheckpointError,
-};
 use crate::frontend::parser::error::ParseErrorKind;
+use crate::frontend::parser::limits::{ParserBudget, ParserLimitKind, ParserLimits, ResourceLimit};
+use crate::frontend::parser::token_cursor::{TokenCursor, TokenCursorCheckpointError};
 
 use core::num::NonZeroUsize;
 
@@ -66,8 +61,7 @@ fn span(start_byte: usize, end_byte: usize) -> Span {
 fn tokens_with_trivia() -> Vec<Token<'static>> {
     vec![
         Token::borrowed(TokenKind::Identifier, "alpha", span(0, 5)),
-        Token::borrowed(TokenKind::Whitespace, " ", span(5, 6))
-            .with_channel(TokenChannel::Trivia),
+        Token::borrowed(TokenKind::Whitespace, " ", span(5, 6)).with_channel(TokenChannel::Trivia),
         Token::borrowed(TokenKind::Plus, "+", span(6, 7)),
         Token::borrowed(TokenKind::Identifier, "beta", span(7, 11)),
         Token::synthetic(TokenKind::Eof, span(11, 11)),
@@ -76,8 +70,7 @@ fn tokens_with_trivia() -> Vec<Token<'static>> {
 
 /// Assert that malformed streams are rejected as invalid token streams.
 fn assert_invalid_stream(tokens: &[Token<'_>]) {
-    let error = TokenCursor::new(tokens)
-        .expect_err("malformed token streams must be rejected");
+    let error = TokenCursor::new(tokens).expect_err("malformed token streams must be rejected");
 
     assert!(
         matches!(error.kind(), ParseErrorKind::InvalidTokenStream { .. }),
@@ -209,7 +202,9 @@ fn checkpoint_restores_position_but_not_cumulative_work() {
     assert_eq!(cursor.peek().lexeme(), "beta");
     assert_eq!(cursor.consumed_tokens(), 2);
 
-    cursor.restore(checkpoint).expect("checkpoint belongs to stream");
+    cursor
+        .restore(checkpoint)
+        .expect("checkpoint belongs to stream");
 
     assert_eq!(cursor.peek().lexeme(), "alpha");
     assert_eq!(cursor.raw_index(), 0);
@@ -246,8 +241,7 @@ fn checkpoint_from_another_token_stream_is_rejected() {
         .expect("first stream is valid")
         .checkpoint();
 
-    let mut other_cursor =
-        TokenCursor::new(&second).expect("second stream is valid");
+    let mut other_cursor = TokenCursor::new(&second).expect("second stream is valid");
 
     assert_eq!(
         other_cursor.restore(checkpoint),
@@ -306,11 +300,7 @@ fn rejects_an_empty_token_stream() {
 
 #[test]
 fn rejects_a_stream_without_eof() {
-    let tokens = vec![Token::borrowed(
-        TokenKind::Identifier,
-        "alpha",
-        span(0, 5),
-    )];
+    let tokens = vec![Token::borrowed(TokenKind::Identifier, "alpha", span(0, 5))];
 
     assert_invalid_stream(&tokens);
 }
@@ -402,8 +392,7 @@ fn documentation_tokens_remain_visible() {
 #[test]
 fn lexical_error_tokens_remain_visible() {
     let tokens = vec![
-        Token::borrowed(TokenKind::Invalid, "?", span(0, 1))
-            .with_channel(TokenChannel::Error),
+        Token::borrowed(TokenKind::Invalid, "?", span(0, 1)).with_channel(TokenChannel::Error),
         Token::synthetic(TokenKind::Eof, span(1, 1)),
     ];
 
@@ -420,23 +409,14 @@ fn utf8_spans_use_byte_offsets_without_splitting_characters() {
         Token::borrowed(
             TokenKind::Identifier,
             "λ",
-            Span::new(
-                CursorPosition::new(0, 1, 1),
-                CursorPosition::new(2, 1, 2),
-            ),
+            Span::new(CursorPosition::new(0, 1, 1), CursorPosition::new(2, 1, 2)),
         ),
         Token::borrowed(
             TokenKind::Plus,
             "+",
-            Span::new(
-                CursorPosition::new(2, 1, 2),
-                CursorPosition::new(3, 1, 3),
-            ),
+            Span::new(CursorPosition::new(2, 1, 2), CursorPosition::new(3, 1, 3)),
         ),
-        Token::synthetic(
-            TokenKind::Eof,
-            Span::at(CursorPosition::new(3, 1, 3)),
-        ),
+        Token::synthetic(TokenKind::Eof, Span::at(CursorPosition::new(3, 1, 3))),
     ];
 
     let mut cursor = TokenCursor::new(&tokens).expect("valid UTF-8 spans");
@@ -480,9 +460,7 @@ fn failed_budget_charge_does_not_advance_or_consume_budget() {
     let mut cursor = TokenCursor::new(&tokens).expect("valid token stream");
 
     let limits = ParserLimits {
-        tokens: ResourceLimit::AtMost(
-            NonZeroUsize::new(1).expect("one is non-zero"),
-        ),
+        tokens: ResourceLimit::AtMost(NonZeroUsize::new(1).expect("one is non-zero")),
         ..ParserLimits::unlimited()
     };
     let mut budget = ParserBudget::new(limits);
@@ -526,8 +504,7 @@ fn repeated_traversal_is_deterministic() {
     let second_tokens = tokens_with_trivia();
 
     let mut first = TokenCursor::new(&first_tokens).expect("valid first stream");
-    let mut second =
-        TokenCursor::new(&second_tokens).expect("valid second stream");
+    let mut second = TokenCursor::new(&second_tokens).expect("valid second stream");
 
     loop {
         let left = first.peek();

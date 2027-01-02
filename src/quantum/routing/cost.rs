@@ -187,15 +187,9 @@
 // Imports
 // =============================================================================
 
-use crate::quantum::routing::errors::{
-    CostModelError,
-    RoutingResult,
-};
+use crate::quantum::routing::errors::{CostModelError, RoutingResult};
 
-use crate::quantum::routing::types::{
-    RoutingAlgorithm,
-    RoutingObjective,
-};
+use crate::quantum::routing::types::{RoutingAlgorithm, RoutingObjective};
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -296,11 +290,19 @@ impl fmt::Display for CostUnit {
 /// semantically named constructors below.
 ///
 /// `value * scale` must be finite and representable as `u64`.
-fn fixed_point_from_f64(
-    value: f64,
-    scale: u64,
-    metric: &'static str,
-) -> RoutingResult<u64> {
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn fixed_point_from_f64(value: f64, scale: u64, metric: &'static str) -> RoutingResult<u64> {
     if !value.is_finite() {
         return Err(CostModelError::InvalidMetric {
             metric: format!("{metric}: value must be finite"),
@@ -335,10 +337,12 @@ fn fixed_point_from_f64(
 }
 
 /// Converts a probability represented as `0.0..=1.0` to parts per billion.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when `fixed_point_from_f64` fails.
 pub fn probability_to_ppb(value: f64) -> RoutingResult<u64> {
-    let result =
-        fixed_point_from_f64(value, PROBABILITY_SCALE, "probability")?;
+    let result = fixed_point_from_f64(value, PROBABILITY_SCALE, "probability")?;
 
     if result > PROBABILITY_SCALE {
         return Err(CostModelError::InvalidMetric {
@@ -351,19 +355,28 @@ pub fn probability_to_ppb(value: f64) -> RoutingResult<u64> {
 }
 
 /// Converts an error probability into parts per billion.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn error_rate_to_ppb(value: f64) -> RoutingResult<u64> {
     probability_to_ppb(value)
 }
 
 /// Converts a fidelity probability into parts per billion.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn fidelity_to_ppb(value: f64) -> RoutingResult<u64> {
     probability_to_ppb(value)
 }
 
 /// Converts a floating-point weight to fixed-point weight units.
-#[must_use]
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn weight_from_f64(value: f64) -> RoutingResult<u64> {
     fixed_point_from_f64(value, WEIGHT_SCALE, "weight")
 }
@@ -469,6 +482,10 @@ impl RoutingMetrics {
     }
 
     /// Validates all metric invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(self) -> RoutingResult<()> {
         if self.error_ppb > PROBABILITY_SCALE {
             return Err(CostModelError::InvalidMetric {
@@ -503,20 +520,11 @@ impl RoutingMetrics {
     ///
     /// Saturation is deliberately NOT used. Overflow means the candidate
     /// exceeds the representable metric domain and must be rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn checked_add(self, rhs: Self) -> RoutingResult<Self> {
-        let result = Self {
-            swap_count: self.swap_count.checked_add(rhs.swap_count),
-            movement_count: self.movement_count.checked_add(rhs.movement_count),
-            gate_count: self.gate_count.checked_add(rhs.gate_count),
-            depth: self.depth.checked_add(rhs.depth),
-            duration_ns: self.duration_ns.checked_add(rhs.duration_ns),
-            error_ppb: self.error_ppb.checked_add(rhs.error_ppb),
-            fidelity_ppb: self.fidelity_ppb.checked_add(rhs.fidelity_ppb),
-            interaction_distance: self
-                .interaction_distance
-                .checked_add(rhs.interaction_distance),
-        };
-
         let (
             Some(swap_count),
             Some(movement_count),
@@ -527,14 +535,15 @@ impl RoutingMetrics {
             Some(fidelity_ppb),
             Some(interaction_distance),
         ) = (
-            result.swap_count,
-            result.movement_count,
-            result.gate_count,
-            result.depth,
-            result.duration_ns,
-            result.error_ppb,
-            result.fidelity_ppb,
-            result.interaction_distance,
+            self.swap_count.checked_add(rhs.swap_count),
+            self.movement_count.checked_add(rhs.movement_count),
+            self.gate_count.checked_add(rhs.gate_count),
+            self.depth.checked_add(rhs.depth),
+            self.duration_ns.checked_add(rhs.duration_ns),
+            self.error_ppb.checked_add(rhs.error_ppb),
+            self.fidelity_ppb.checked_add(rhs.fidelity_ppb),
+            self.interaction_distance
+                .checked_add(rhs.interaction_distance),
         )
         else {
             return Err(CostModelError::EvaluationFailed {
@@ -561,12 +570,15 @@ impl RoutingMetrics {
 
     /// Returns the duration as `Duration`.
     #[must_use]
-    pub fn duration(self) -> Duration {
+    pub const fn duration(self) -> Duration {
         Duration::from_nanos(self.duration_ns)
     }
 
     /// Constructs metrics from floating-point error/fidelity probabilities.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `error_rate_to_ppb`, `fidelity_to_ppb` or `validate` fails.
     pub fn with_probabilities(
         swap_count: u64,
         depth: u64,
@@ -620,6 +632,10 @@ pub struct RoutingCost {
 
 impl RoutingCost {
     /// Creates a cost from raw metrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn new(metrics: RoutingMetrics) -> RoutingResult<Self> {
         metrics.validate()?;
 
@@ -630,6 +646,10 @@ impl RoutingCost {
     }
 
     /// Creates a cost with an explicit weighted score.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn with_weighted_score(
         metrics: RoutingMetrics,
         weighted_score: u128,
@@ -679,129 +699,68 @@ impl RoutingCost {
     }
 
     /// Compares two costs under a routing objective.
-    pub fn compare_for(
-        &self,
-        other: &Self,
-        objective: RoutingObjective,
-    ) -> Ordering {
+    #[must_use]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn compare_for(&self, other: &Self, objective: RoutingObjective) -> Ordering {
         match objective {
             RoutingObjective::SwapCount => self
                 .metrics
                 .swap_count
                 .cmp(&other.metrics.swap_count)
-                .then_with(|| {
-                    self.metrics
-                        .depth
-                        .cmp(&other.metrics.depth)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .duration_ns
-                        .cmp(&other.metrics.duration_ns)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .error_ppb
-                        .cmp(&other.metrics.error_ppb)
-                }),
+                .then_with(|| self.metrics.depth.cmp(&other.metrics.depth))
+                .then_with(|| self.metrics.duration_ns.cmp(&other.metrics.duration_ns))
+                .then_with(|| self.metrics.error_ppb.cmp(&other.metrics.error_ppb)),
 
             RoutingObjective::Depth => self
                 .metrics
                 .depth
                 .cmp(&other.metrics.depth)
-                .then_with(|| {
-                    self.metrics
-                        .swap_count
-                        .cmp(&other.metrics.swap_count)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .duration_ns
-                        .cmp(&other.metrics.duration_ns)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .error_ppb
-                        .cmp(&other.metrics.error_ppb)
-                }),
+                .then_with(|| self.metrics.swap_count.cmp(&other.metrics.swap_count))
+                .then_with(|| self.metrics.duration_ns.cmp(&other.metrics.duration_ns))
+                .then_with(|| self.metrics.error_ppb.cmp(&other.metrics.error_ppb)),
 
             RoutingObjective::Duration => self
                 .metrics
                 .duration_ns
                 .cmp(&other.metrics.duration_ns)
-                .then_with(|| {
-                    self.metrics
-                        .swap_count
-                        .cmp(&other.metrics.swap_count)
-                })
-                .then_with(|| {
-                    self.metrics.depth.cmp(&other.metrics.depth)
-                })
-                .then_with(|| {
-                    self.metrics.error_ppb.cmp(&other.metrics.error_ppb)
-                }),
+                .then_with(|| self.metrics.swap_count.cmp(&other.metrics.swap_count))
+                .then_with(|| self.metrics.depth.cmp(&other.metrics.depth))
+                .then_with(|| self.metrics.error_ppb.cmp(&other.metrics.error_ppb)),
 
             RoutingObjective::Error => self
                 .metrics
                 .error_ppb
                 .cmp(&other.metrics.error_ppb)
-                .then_with(|| {
-                    self.metrics
-                        .swap_count
-                        .cmp(&other.metrics.swap_count)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .duration_ns
-                        .cmp(&other.metrics.duration_ns)
-                })
-                .then_with(|| {
-                    self.metrics.depth.cmp(&other.metrics.depth)
-                }),
+                .then_with(|| self.metrics.swap_count.cmp(&other.metrics.swap_count))
+                .then_with(|| self.metrics.duration_ns.cmp(&other.metrics.duration_ns))
+                .then_with(|| self.metrics.depth.cmp(&other.metrics.depth)),
 
             RoutingObjective::Fidelity => other
                 .metrics
                 .fidelity_ppb
                 .cmp(&self.metrics.fidelity_ppb)
-                .then_with(|| {
-                    self.metrics
-                        .swap_count
-                        .cmp(&other.metrics.swap_count)
-                })
-                .then_with(|| {
-                    self.metrics
-                        .duration_ns
-                        .cmp(&other.metrics.duration_ns)
-                })
-                .then_with(|| {
-                    self.metrics.depth.cmp(&other.metrics.depth)
-                }),
+                .then_with(|| self.metrics.swap_count.cmp(&other.metrics.swap_count))
+                .then_with(|| self.metrics.duration_ns.cmp(&other.metrics.duration_ns))
+                .then_with(|| self.metrics.depth.cmp(&other.metrics.depth)),
 
-            RoutingObjective::Weighted => {
-                match (self.weighted_score, other.weighted_score) {
-                    (Some(left), Some(right)) => left
-                        .cmp(&right)
-                        .then_with(|| {
-                            self.metrics
-                                .swap_count
-                                .cmp(&other.metrics.swap_count)
-                        })
-                        .then_with(|| {
-                            self.metrics.depth.cmp(&other.metrics.depth)
-                        }),
+            RoutingObjective::Weighted => match (self.weighted_score, other.weighted_score) {
+                (Some(left), Some(right)) => left
+                    .cmp(&right)
+                    .then_with(|| self.metrics.swap_count.cmp(&other.metrics.swap_count))
+                    .then_with(|| self.metrics.depth.cmp(&other.metrics.depth)),
 
-                    (None, None) => self
-                        .metrics
-                        .swap_count
-                        .cmp(&other.metrics.swap_count)
-                        .then_with(|| {
-                            self.metrics.depth.cmp(&other.metrics.depth)
-                        }),
+                (None, None) => self
+                    .metrics
+                    .swap_count
+                    .cmp(&other.metrics.swap_count)
+                    .then_with(|| self.metrics.depth.cmp(&other.metrics.depth)),
 
-                    (None, Some(_)) => Ordering::Greater,
-                    (Some(_), None) => Ordering::Less,
-                }
-            }
+                (None, Some(_)) => Ordering::Greater,
+                (Some(_), None) => Ordering::Less,
+            },
 
             RoutingObjective::Custom(_) => {
                 // Custom objective implementations must be used through
@@ -815,16 +774,11 @@ impl RoutingCost {
     /// Returns a deterministic total order independent of the selected
     /// objective.
     #[must_use]
-    pub fn total_order(&self) -> (
-        u64,
-        u64,
-        u64,
-        u64,
-        u64,
-        u64,
-        u64,
-        u64,
-    ) {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn total_order(&self) -> (u64, u64, u64, u64, u64, u64, u64, u64) {
         (
             self.metrics.swap_count,
             self.metrics.movement_count,
@@ -840,22 +794,14 @@ impl RoutingCost {
     /// Returns whether this cost is strictly better than another cost under
     /// the requested objective.
     #[must_use]
-    pub fn better_than(
-        &self,
-        other: &Self,
-        objective: RoutingObjective,
-    ) -> bool {
+    pub fn better_than(&self, other: &Self, objective: RoutingObjective) -> bool {
         self.compare_for(other, objective) == Ordering::Less
     }
 
     /// Returns whether the two costs are equivalent under the requested
     /// objective.
     #[must_use]
-    pub fn equivalent_to(
-        &self,
-        other: &Self,
-        objective: RoutingObjective,
-    ) -> bool {
+    pub fn equivalent_to(&self, other: &Self, objective: RoutingObjective) -> bool {
         self.compare_for(other, objective) == Ordering::Equal
     }
 }
@@ -951,7 +897,10 @@ impl CostWeights {
     }
 
     /// Creates weights from floating-point values using checked conversion.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `weight_from_f64` or `validate` fails.
     pub fn from_f64(
         swap: f64,
         depth: f64,
@@ -966,9 +915,7 @@ impl CostWeights {
             duration: weight_from_f64(duration)?,
             error: weight_from_f64(error)?,
             fidelity: weight_from_f64(fidelity)?,
-            interaction_distance: weight_from_f64(
-                interaction_distance,
-            )?,
+            interaction_distance: weight_from_f64(interaction_distance)?,
         };
 
         weights.validate()?;
@@ -976,11 +923,14 @@ impl CostWeights {
     }
 
     /// Validates the weight vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(self) -> RoutingResult<()> {
         if self == Self::zero() {
             return Err(CostModelError::InvalidWeights {
-                detail: "at least one routing cost weight must be non-zero"
-                    .to_string(),
+                detail: "at least one routing cost weight must be non-zero".to_string(),
             }
             .into());
         }
@@ -997,13 +947,16 @@ impl CostWeights {
     /// ```
     ///
     /// This means higher fidelity produces lower cost.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn score(self, metrics: RoutingMetrics) -> RoutingResult<u128> {
         metrics.validate()?;
         self.validate()?;
 
         let error = u128::from(metrics.error_ppb);
-        let infidelity =
-            u128::from(PROBABILITY_SCALE - metrics.fidelity_ppb);
+        let infidelity = u128::from(PROBABILITY_SCALE - metrics.fidelity_ppb);
 
         let terms = [
             (
@@ -1011,26 +964,14 @@ impl CostWeights {
                 u128::from(metrics.swap_count),
                 "swap",
             ),
-            (
-                u128::from(self.depth),
-                u128::from(metrics.depth),
-                "depth",
-            ),
+            (u128::from(self.depth), u128::from(metrics.depth), "depth"),
             (
                 u128::from(self.duration),
                 u128::from(metrics.duration_ns),
                 "duration",
             ),
-            (
-                u128::from(self.error),
-                error,
-                "error",
-            ),
-            (
-                u128::from(self.fidelity),
-                infidelity,
-                "fidelity",
-            ),
+            (u128::from(self.error), error, "error"),
+            (u128::from(self.fidelity), infidelity, "fidelity"),
             (
                 u128::from(self.interaction_distance),
                 u128::from(metrics.interaction_distance),
@@ -1041,20 +982,19 @@ impl CostWeights {
         let mut numerator = 0u128;
 
         for (weight, metric, name) in terms {
-            let product = weight.checked_mul(metric).ok_or_else(|| {
-                CostModelError::EvaluationFailed {
-                    detail: format!(
-                        "weighted {name} cost multiplication overflowed"
-                    ),
-                }
-            })?;
+            let product =
+                weight
+                    .checked_mul(metric)
+                    .ok_or_else(|| CostModelError::EvaluationFailed {
+                        detail: format!("weighted {name} cost multiplication overflowed"),
+                    })?;
 
-            numerator = numerator.checked_add(product).ok_or_else(|| {
-                CostModelError::EvaluationFailed {
-                    detail: "weighted routing cost accumulation overflowed"
-                        .to_string(),
-                }
-            })?;
+            numerator =
+                numerator
+                    .checked_add(product)
+                    .ok_or_else(|| CostModelError::EvaluationFailed {
+                        detail: "weighted routing cost accumulation overflowed".to_string(),
+                    })?;
         }
 
         Ok(numerator / u128::from(WEIGHT_SCALE))
@@ -1109,11 +1049,7 @@ impl CostCandidate {
 
     /// Creates a candidate containing SABRE front-layer information.
     #[must_use]
-    pub const fn with_front_layer(
-        mut self,
-        distance: u64,
-        size: u64,
-    ) -> Self {
+    pub const fn with_front_layer(mut self, distance: u64, size: u64) -> Self {
         self.front_layer_distance = distance;
         self.front_layer_size = size;
         self
@@ -1121,11 +1057,7 @@ impl CostCandidate {
 
     /// Adds SABRE extended/lookahead information.
     #[must_use]
-    pub const fn with_extended_layer(
-        mut self,
-        distance: u64,
-        size: u64,
-    ) -> Self {
+    pub const fn with_extended_layer(mut self, distance: u64, size: u64) -> Self {
         self.extended_layer_distance = distance;
         self.extended_layer_size = size;
         self
@@ -1139,23 +1071,22 @@ impl CostCandidate {
     }
 
     /// Validates the candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn validate(self) -> RoutingResult<()> {
         self.metrics.validate()?;
 
-        if self.front_layer_size == 0
-            && self.front_layer_distance != 0
-        {
+        if self.front_layer_size == 0 && self.front_layer_distance != 0 {
             return Err(CostModelError::InvalidMetric {
-                metric:
-                    "front_layer_distance cannot be non-zero when front_layer_size is zero"
-                        .to_string(),
+                metric: "front_layer_distance cannot be non-zero when front_layer_size is zero"
+                    .to_string(),
             }
             .into());
         }
 
-        if self.extended_layer_size == 0
-            && self.extended_layer_distance != 0
-        {
+        if self.extended_layer_size == 0 && self.extended_layer_distance != 0 {
             return Err(CostModelError::InvalidMetric {
                 metric:
                     "extended_layer_distance cannot be non-zero when extended_layer_size is zero"
@@ -1180,9 +1111,9 @@ impl CostCandidate {
 /// This makes it possible to add:
 ///
 /// - vendor calibration models;
-//! - research heuristics;
-//! - distributed routing models;
-//! - custom Danga routing policies;
+/// - research heuristics;
+/// - distributed routing models;
+/// - custom Danga routing policies;
 /// - future hardware objectives;
 ///
 /// without changing `router.rs` or the algorithm contracts.
@@ -1191,19 +1122,20 @@ pub trait CostModel: Send + Sync {
     fn name(&self) -> &str;
 
     /// Evaluates a candidate.
-    fn evaluate(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<RoutingCost>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    fn evaluate(&self, candidate: &CostCandidate) -> RoutingResult<RoutingCost>;
 
     /// Compares two already evaluated costs.
     ///
     /// Implementations must return `Ordering::Less` when `left` is better.
-    fn compare(
-        &self,
-        left: &RoutingCost,
-        right: &RoutingCost,
-    ) -> RoutingResult<Ordering>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering>;
 
     /// Returns the primary objective.
     fn objective(&self) -> RoutingObjective;
@@ -1220,7 +1152,7 @@ pub trait CostModel: Send + Sync {
 
 /// Generic production cost model for the routing objectives declared in
 /// `types.rs`.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct ObjectiveCostModel {
     objective: RoutingObjective,
     weights: CostWeights,
@@ -1237,6 +1169,10 @@ impl ObjectiveCostModel {
     }
 
     /// Creates a weighted objective model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn weighted(weights: CostWeights) -> RoutingResult<Self> {
         weights.validate()?;
 
@@ -1248,13 +1184,13 @@ impl ObjectiveCostModel {
 
     /// Returns the objective.
     #[must_use]
-    pub const fn selected_objective(self) -> RoutingObjective {
-        self.objective
+    pub fn selected_objective(&self) -> RoutingObjective {
+        self.objective.clone()
     }
 
     /// Returns configured weights.
     #[must_use]
-    pub const fn weights(self) -> CostWeights {
+    pub const fn weights(&self) -> CostWeights {
         self.weights
     }
 }
@@ -1272,39 +1208,27 @@ impl CostModel for ObjectiveCostModel {
         }
     }
 
-    fn evaluate(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<RoutingCost> {
+    fn evaluate(&self, candidate: &CostCandidate) -> RoutingResult<RoutingCost> {
         candidate.validate()?;
 
         match self.objective {
             RoutingObjective::Weighted => {
                 let score = self.weights.score(candidate.metrics)?;
 
-                Ok(RoutingCost::with_weighted_score(
-                    candidate.metrics,
-                    score,
-                )?)
+                Ok(RoutingCost::with_weighted_score(candidate.metrics, score)?)
             }
 
-            RoutingObjective::Custom(_) => {
-                Err(CostModelError::UnsupportedModel {
-                    model: self.name().to_string(),
-                }
-                .into())
+            RoutingObjective::Custom(_) => Err(CostModelError::UnsupportedModel {
+                model: self.name().to_string(),
             }
+            .into()),
 
             _ => RoutingCost::new(candidate.metrics),
         }
     }
 
-    fn compare(
-        &self,
-        left: &RoutingCost,
-        right: &RoutingCost,
-    ) -> RoutingResult<Ordering> {
-        Ok(left.compare_for(right, self.objective))
+    fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
+        Ok(left.compare_for(right, self.objective.clone()))
     }
 
     fn objective(&self) -> RoutingObjective {
@@ -1399,6 +1323,10 @@ impl SabreHeuristicConfig {
     }
 
     /// Validates the heuristic configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(self) -> RoutingResult<()> {
         if self.weight_scale == 0 {
             return Err(CostModelError::InvalidWeights {
@@ -1414,13 +1342,10 @@ impl SabreHeuristicConfig {
             .into());
         }
 
-        if self.use_extended_set
-            && self.extended_weight == 0
-        {
+        if self.use_extended_set && self.extended_weight == 0 {
             return Err(CostModelError::InvalidWeights {
-                detail:
-                    "SABRE extended-set weight cannot be zero when lookahead is enabled"
-                        .to_string(),
+                detail: "SABRE extended-set weight cannot be zero when lookahead is enabled"
+                    .to_string(),
             }
             .into());
         }
@@ -1444,6 +1369,10 @@ pub struct SabreCostModel {
 
 impl SabreCostModel {
     /// Creates a SABRE cost model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn new(config: SabreHeuristicConfig) -> RoutingResult<Self> {
         config.validate()?;
         Ok(Self { config })
@@ -1459,10 +1388,11 @@ impl SabreCostModel {
     ///
     /// The result remains in fixed-point units and is not converted to a
     /// floating-point value.
-    pub fn heuristic_score(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<u128> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
+    pub fn heuristic_score(&self, candidate: &CostCandidate) -> RoutingResult<u128> {
         candidate.validate()?;
 
         let front = if candidate.front_layer_size == 0 {
@@ -1471,31 +1401,27 @@ impl SabreCostModel {
             u128::from(candidate.front_layer_distance)
                 .checked_mul(u128::from(self.config.front_weight))
                 .ok_or_else(|| CostModelError::EvaluationFailed {
-                    detail:
-                        "SABRE front-layer score overflowed".to_string(),
+                    detail: "SABRE front-layer score overflowed".to_string(),
                 })?
                 / u128::from(candidate.front_layer_size)
         };
 
-        let extended = if self.config.use_extended_set
-            && candidate.extended_layer_size != 0
-        {
+        let extended = if self.config.use_extended_set && candidate.extended_layer_size != 0 {
             u128::from(candidate.extended_layer_distance)
                 .checked_mul(u128::from(self.config.extended_weight))
                 .ok_or_else(|| CostModelError::EvaluationFailed {
-                    detail:
-                        "SABRE extended-set score overflowed".to_string(),
+                    detail: "SABRE extended-set score overflowed".to_string(),
                 })?
                 / u128::from(candidate.extended_layer_size)
         } else {
             0
         };
 
-        let base = front.checked_add(extended).ok_or_else(|| {
-            CostModelError::EvaluationFailed {
+        let base = front
+            .checked_add(extended)
+            .ok_or_else(|| CostModelError::EvaluationFailed {
                 detail: "SABRE heuristic score overflowed".to_string(),
-            }
-        })?;
+            })?;
 
         if !self.config.use_decay {
             return Ok(base);
@@ -1507,11 +1433,12 @@ impl SabreCostModel {
             candidate.decay_factor
         };
 
-        base.checked_mul(u128::from(decay_factor))
-            .ok_or_else(|| CostModelError::EvaluationFailed {
+        Ok(base.checked_mul(u128::from(decay_factor)).ok_or_else(|| {
+            CostModelError::EvaluationFailed {
                 detail: "SABRE decay score overflowed".to_string(),
-            })
-            .map(|value| value / u128::from(self.config.weight_scale))
+            }
+        })?)
+        .map(|value| value / u128::from(self.config.weight_scale))
     }
 }
 
@@ -1526,51 +1453,29 @@ impl CostModel for SabreCostModel {
         }
     }
 
-    fn evaluate(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<RoutingCost> {
+    fn evaluate(&self, candidate: &CostCandidate) -> RoutingResult<RoutingCost> {
         let score = self.heuristic_score(candidate)?;
 
-        RoutingCost::with_weighted_score(
-            candidate.metrics,
-            score,
-        )
+        RoutingCost::with_weighted_score(candidate.metrics, score)
     }
 
-    fn compare(
-        &self,
-        left: &RoutingCost,
-        right: &RoutingCost,
-    ) -> RoutingResult<Ordering> {
-        let left_score =
-            left.weighted_score.ok_or_else(|| {
-                CostModelError::ComparisonFailed {
-                    detail:
-                        "left SABRE cost does not contain a heuristic score"
-                            .to_string(),
-                }
+    fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
+        let left_score = left
+            .weighted_score
+            .ok_or_else(|| CostModelError::ComparisonFailed {
+                detail: "left SABRE cost does not contain a heuristic score".to_string(),
             })?;
 
-        let right_score =
-            right.weighted_score.ok_or_else(|| {
-                CostModelError::ComparisonFailed {
-                    detail:
-                        "right SABRE cost does not contain a heuristic score"
-                            .to_string(),
-                }
+        let right_score = right
+            .weighted_score
+            .ok_or_else(|| CostModelError::ComparisonFailed {
+                detail: "right SABRE cost does not contain a heuristic score".to_string(),
             })?;
 
         Ok(left_score
             .cmp(&right_score)
-            .then_with(|| {
-                left.metrics.swap_count.cmp(
-                    &right.metrics.swap_count,
-                )
-            })
-            .then_with(|| {
-                left.metrics.depth.cmp(&right.metrics.depth)
-            }))
+            .then_with(|| left.metrics.swap_count.cmp(&right.metrics.swap_count))
+            .then_with(|| left.metrics.depth.cmp(&right.metrics.depth)))
     }
 
     fn objective(&self) -> RoutingObjective {
@@ -1611,11 +1516,11 @@ pub struct HardwareCostMetrics {
 
 impl HardwareCostMetrics {
     /// Creates complete hardware metrics.
-    pub fn complete(
-        duration_ns: u64,
-        error_ppb: u64,
-        fidelity_ppb: u64,
-    ) -> RoutingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
+    pub fn complete(duration_ns: u64, error_ppb: u64, fidelity_ppb: u64) -> RoutingResult<Self> {
         let metrics = Self {
             duration_ns,
             error_ppb,
@@ -1630,6 +1535,10 @@ impl HardwareCostMetrics {
     }
 
     /// Validates known metric ranges.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when validation finds a violated invariant.
     pub fn validate(self) -> RoutingResult<()> {
         if self.error_ppb > PROBABILITY_SCALE {
             return Err(CostModelError::InvalidMetric {
@@ -1649,10 +1558,11 @@ impl HardwareCostMetrics {
     }
 
     /// Converts hardware metrics into routing metrics.
-    pub fn apply_to(
-        self,
-        mut metrics: RoutingMetrics,
-    ) -> RoutingResult<RoutingMetrics> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
+    pub fn apply_to(self, mut metrics: RoutingMetrics) -> RoutingResult<RoutingMetrics> {
         self.validate()?;
 
         if self.has_duration {
@@ -1681,11 +1591,11 @@ pub trait CostMetricProvider: Send + Sync {
     ///
     /// `operation_count` and `swap_count` are supplied by the routing algorithm
     /// so the provider can estimate accumulated hardware impact.
-    fn metrics(
-        &self,
-        operation_count: u64,
-        swap_count: u64,
-    ) -> RoutingResult<HardwareCostMetrics>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
+    fn metrics(&self, operation_count: u64, swap_count: u64) -> RoutingResult<HardwareCostMetrics>;
 }
 
 // =============================================================================
@@ -1707,10 +1617,11 @@ where
     P: CostMetricProvider,
 {
     /// Creates a hardware-aware model.
-    pub fn new(
-        provider: P,
-        objective: RoutingObjective,
-    ) -> RoutingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the arguments are invalid.
+    pub fn new(provider: P, objective: RoutingObjective) -> RoutingResult<Self> {
         if !objective.is_hardware_aware() {
             return Err(CostModelError::UnsupportedModel {
                 model: format!(
@@ -1721,14 +1632,9 @@ where
             .into());
         }
 
-        let weights = if matches!(
-            objective,
-            RoutingObjective::Weighted
-        ) {
+        let weights = if matches!(objective, RoutingObjective::Weighted) {
             return Err(CostModelError::InvalidWeights {
-                detail:
-                    "use `with_weights` for a weighted hardware-aware model"
-                        .to_string(),
+                detail: "use `with_weights` for a weighted hardware-aware model".to_string(),
             }
             .into());
         } else {
@@ -1743,10 +1649,11 @@ where
     }
 
     /// Creates a weighted hardware-aware model.
-    pub fn with_weights(
-        provider: P,
-        weights: CostWeights,
-    ) -> RoutingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
+    pub fn with_weights(provider: P, weights: CostWeights) -> RoutingResult<Self> {
         weights.validate()?;
 
         Ok(Self {
@@ -1777,16 +1684,12 @@ where
         }
     }
 
-    fn evaluate(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<RoutingCost> {
+    fn evaluate(&self, candidate: &CostCandidate) -> RoutingResult<RoutingCost> {
         candidate.validate()?;
 
-        let hardware = self.provider.metrics(
-            candidate.metrics.gate_count,
-            candidate.metrics.swap_count,
-        )?;
+        let hardware = self
+            .provider
+            .metrics(candidate.metrics.gate_count, candidate.metrics.swap_count)?;
 
         let metrics = hardware.apply_to(candidate.metrics)?;
 
@@ -1794,22 +1697,15 @@ where
             RoutingObjective::Weighted => {
                 let score = self.weights.score(metrics)?;
 
-                RoutingCost::with_weighted_score(
-                    metrics,
-                    score,
-                )
+                RoutingCost::with_weighted_score(metrics, score)
             }
 
             _ => RoutingCost::new(metrics),
         }
     }
 
-    fn compare(
-        &self,
-        left: &RoutingCost,
-        right: &RoutingCost,
-    ) -> RoutingResult<Ordering> {
-        Ok(left.compare_for(right, self.objective))
+    fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
+        Ok(left.compare_for(right, self.objective.clone()))
     }
 
     fn objective(&self) -> RoutingObjective {
@@ -1849,15 +1745,18 @@ pub struct CompositeCostModel {
 
 impl CompositeCostModel {
     /// Creates a composite objective.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the arguments are invalid.
     pub fn new(
         objective: RoutingObjective,
         tie_breakers: Vec<RoutingObjective>,
     ) -> RoutingResult<Self> {
         if tie_breakers.len() > 16 {
             return Err(CostModelError::InvalidWeights {
-                detail:
-                    "a composite cost model cannot contain more than 16 tie-breakers"
-                        .to_string(),
+                detail: "a composite cost model cannot contain more than 16 tie-breakers"
+                    .to_string(),
             }
             .into());
         }
@@ -1870,6 +1769,10 @@ impl CompositeCostModel {
     }
 
     /// Creates a weighted composite objective.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate` fails.
     pub fn weighted(
         weights: CostWeights,
         tie_breakers: Vec<RoutingObjective>,
@@ -1878,9 +1781,8 @@ impl CompositeCostModel {
 
         if tie_breakers.len() > 16 {
             return Err(CostModelError::InvalidWeights {
-                detail:
-                    "a composite cost model cannot contain more than 16 tie-breakers"
-                        .to_string(),
+                detail: "a composite cost model cannot contain more than 16 tie-breakers"
+                    .to_string(),
             }
             .into());
         }
@@ -1902,51 +1804,33 @@ impl CompositeCostModel {
 }
 
 impl CostModel for CompositeCostModel {
-    fn name(&self) -> &str {
+    fn name(&self) -> &'static str {
         "composite"
     }
 
-    fn evaluate(
-        &self,
-        candidate: &CostCandidate,
-    ) -> RoutingResult<RoutingCost> {
+    fn evaluate(&self, candidate: &CostCandidate) -> RoutingResult<RoutingCost> {
         candidate.validate()?;
 
         match self.weights {
             Some(weights) => {
                 let score = weights.score(candidate.metrics)?;
 
-                RoutingCost::with_weighted_score(
-                    candidate.metrics,
-                    score,
-                )
+                RoutingCost::with_weighted_score(candidate.metrics, score)
             }
 
             None => RoutingCost::new(candidate.metrics),
         }
     }
 
-    fn compare(
-        &self,
-        left: &RoutingCost,
-        right: &RoutingCost,
-    ) -> RoutingResult<Ordering> {
-        let first = Self::compare_single(
-            left,
-            right,
-            self.objective,
-        );
+    fn compare(&self, left: &RoutingCost, right: &RoutingCost) -> RoutingResult<Ordering> {
+        let first = Self::compare_single(left, right, self.objective.clone());
 
         if first != Ordering::Equal {
             return Ok(first);
         }
 
         for objective in &self.tie_breakers {
-            let ordering = Self::compare_single(
-                left,
-                right,
-                objective.clone(),
-            );
+            let ordering = Self::compare_single(left, right, objective.clone());
 
             if ordering != Ordering::Equal {
                 return Ok(ordering);
@@ -1966,65 +1850,64 @@ impl CostModel for CompositeCostModel {
 // =============================================================================
 
 /// Creates the standard deterministic model for an objective.
-pub fn model_for_objective(
-    objective: RoutingObjective,
-) -> RoutingResult<Box<dyn CostModel>> {
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
+pub fn model_for_objective(objective: RoutingObjective) -> RoutingResult<Box<dyn CostModel>> {
     match objective {
         RoutingObjective::Custom(name) => {
-            Err(CostModelError::UnsupportedModel {
-                model: name,
-            }
-            .into())
+            Err(CostModelError::UnsupportedModel { model: name }.into())
         }
 
-        RoutingObjective::Weighted => {
-            Err(CostModelError::InvalidWeights {
-                detail:
-                    "weighted objective requires explicit CostWeights"
-                        .to_string(),
-            }
-            .into())
+        RoutingObjective::Weighted => Err(CostModelError::InvalidWeights {
+            detail: "weighted objective requires explicit CostWeights".to_string(),
         }
+        .into()),
 
-        objective => Ok(Box::new(
-            ObjectiveCostModel::new(objective),
-        )),
+        objective => Ok(Box::new(ObjectiveCostModel::new(objective))),
     }
 }
 
 /// Creates a weighted deterministic model.
-pub fn weighted_model(
-    weights: CostWeights,
-) -> RoutingResult<Box<dyn CostModel>> {
-    Ok(Box::new(
-        ObjectiveCostModel::weighted(weights)?,
-    ))
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when `weighted` fails.
+pub fn weighted_model(weights: CostWeights) -> RoutingResult<Box<dyn CostModel>> {
+    Ok(Box::new(ObjectiveCostModel::weighted(weights)?))
 }
 
 /// Creates a basic SABRE model.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn sabre_basic_model() -> RoutingResult<Box<dyn CostModel>> {
     Ok(Box::new(
-        SabreCostModel::new(
-            SabreHeuristicConfig::basic(),
-        )?,
+        SabreCostModel::new(SabreHeuristicConfig::basic())?,
     ))
 }
 
 /// Creates a lookahead SABRE model.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn sabre_lookahead_model() -> RoutingResult<Box<dyn CostModel>> {
-    Ok(Box::new(
-        SabreCostModel::new(
-            SabreHeuristicConfig::lookahead(),
-        )?,
-    ))
+    Ok(Box::new(SabreCostModel::new(
+        SabreHeuristicConfig::lookahead(),
+    )?))
 }
 
 /// Creates a decay SABRE model.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn sabre_decay_model() -> RoutingResult<Box<dyn CostModel>> {
     Ok(Box::new(
-        SabreCostModel::new(
-            SabreHeuristicConfig::decay(),
-        )?,
+        SabreCostModel::new(SabreHeuristicConfig::decay())?,
     ))
 }
 
@@ -2081,38 +1964,32 @@ impl CostStatistics {
 
         self.best_swap_count = Some(
             self.best_swap_count
-                .map_or(cost.swap_count(), |best| {
-                    best.min(cost.swap_count())
-                }),
+                .map_or_else(|| cost.swap_count(), |best| best.min(cost.swap_count())),
         );
 
-        self.best_depth =
-            Some(self.best_depth.map_or(cost.depth(), |best| {
-                best.min(cost.depth())
-            }));
+        self.best_depth = Some(
+            self.best_depth
+                .map_or_else(|| cost.depth(), |best| best.min(cost.depth())),
+        );
 
         self.best_duration_ns = Some(
             self.best_duration_ns
-                .map_or(cost.duration_ns(), |best| {
-                    best.min(cost.duration_ns())
-                }),
+                .map_or_else(|| cost.duration_ns(), |best| best.min(cost.duration_ns())),
         );
 
-        self.best_error_ppb =
-            Some(self.best_error_ppb.map_or(cost.error_ppb(), |best| {
-                best.min(cost.error_ppb())
-            }));
+        self.best_error_ppb = Some(
+            self.best_error_ppb
+                .map_or_else(|| cost.error_ppb(), |best| best.min(cost.error_ppb())),
+        );
 
         self.best_fidelity_ppb = Some(
             self.best_fidelity_ppb
-                .map_or(cost.fidelity_ppb(), |best| {
-                    best.max(cost.fidelity_ppb())
-                }),
+                .map_or_else(|| cost.fidelity_ppb(), |best| best.max(cost.fidelity_ppb())),
         );
     }
 
     /// Records a rejected candidate.
-    pub fn record_rejection(&mut self) {
+    pub const fn record_rejection(&mut self) {
         self.rejected = self.rejected.saturating_add(1);
     }
 }
@@ -2127,6 +2004,10 @@ impl CostStatistics {
 ///
 /// Ties are resolved by the stable candidate index, which makes selection
 /// deterministic even when two candidates have identical costs.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when `compare` fails.
 pub fn select_best<'a>(
     candidates: &'a [RoutingCost],
     model: &dyn CostModel,
@@ -2140,12 +2021,9 @@ pub fn select_best<'a>(
             }
 
             Some((best_index, best_candidate)) => {
-                let ordering =
-                    model.compare(candidate, best_candidate)?;
+                let ordering = model.compare(candidate, best_candidate)?;
 
-                if ordering == Ordering::Less
-                    || (ordering == Ordering::Equal
-                        && index < best_index)
+                if ordering == Ordering::Less || (ordering == Ordering::Equal && index < best_index)
                 {
                     best = Some((index, candidate));
                 }
@@ -2162,9 +2040,7 @@ pub fn select_best<'a>(
 
 /// Returns whether an algorithm normally benefits from a heuristic cost model.
 #[must_use]
-pub const fn algorithm_prefers_heuristic(
-    algorithm: &RoutingAlgorithm,
-) -> bool {
+pub const fn algorithm_prefers_heuristic(algorithm: &RoutingAlgorithm) -> bool {
     matches!(
         algorithm,
         RoutingAlgorithm::Basic
@@ -2178,22 +2054,16 @@ pub const fn algorithm_prefers_heuristic(
 
 /// Returns whether an objective requires hardware-quality information.
 #[must_use]
-pub const fn objective_requires_hardware(
-    objective: &RoutingObjective,
-) -> bool {
+pub const fn objective_requires_hardware(objective: &RoutingObjective) -> bool {
     matches!(
         objective,
-        RoutingObjective::Duration
-            | RoutingObjective::Error
-            | RoutingObjective::Fidelity
+        RoutingObjective::Duration | RoutingObjective::Error | RoutingObjective::Fidelity
     )
 }
 
 /// Returns whether an objective requires explicit caller-supplied weights.
 #[must_use]
-pub const fn objective_requires_weights(
-    objective: &RoutingObjective,
-) -> bool {
+pub const fn objective_requires_weights(objective: &RoutingObjective) -> bool {
     matches!(objective, RoutingObjective::Weighted)
 }
 
@@ -2211,10 +2081,7 @@ mod tests {
 
     #[test]
     fn probability_conversion_is_exact_for_common_values() {
-        assert_eq!(
-            probability_to_ppb(0.0).expect("zero probability"),
-            0
-        );
+        assert_eq!(probability_to_ppb(0.0).expect("zero probability"), 0);
 
         assert_eq!(
             probability_to_ppb(0.5).expect("half probability"),
@@ -2238,15 +2105,9 @@ mod tests {
 
     #[test]
     fn weight_conversion_is_checked() {
-        assert_eq!(
-            weight_from_f64(1.0).expect("unit weight"),
-            WEIGHT_SCALE
-        );
+        assert_eq!(weight_from_f64(1.0).expect("unit weight"), WEIGHT_SCALE);
 
-        assert_eq!(
-            weight_from_f64(0.5).expect("half weight"),
-            500_000
-        );
+        assert_eq!(weight_from_f64(0.5).expect("half weight"), 500_000);
 
         assert!(weight_from_f64(-1.0).is_err());
         assert!(weight_from_f64(f64::NAN).is_err());
@@ -2403,15 +2264,7 @@ mod tests {
 
     #[test]
     fn weighted_cost_is_deterministic() {
-        let weights = CostWeights::from_f64(
-            1.0,
-            2.0,
-            0.5,
-            3.0,
-            0.0,
-            0.25,
-        )
-        .expect("weights");
+        let weights = CostWeights::from_f64(1.0, 2.0, 0.5, 3.0, 0.0, 0.25).expect("weights");
 
         let metrics = RoutingMetrics {
             swap_count: 2,
@@ -2450,11 +2303,9 @@ mod tests {
             ..RoutingMetrics::zero()
         };
 
-        let high_score =
-            weights.score(high_fidelity).expect("high score");
+        let high_score = weights.score(high_fidelity).expect("high score");
 
-        let low_score =
-            weights.score(low_fidelity).expect("low score");
+        let low_score = weights.score(low_fidelity).expect("low score");
 
         assert!(high_score < low_score);
     }
@@ -2476,10 +2327,7 @@ mod tests {
 
     #[test]
     fn candidate_accepts_valid_front_layer() {
-        let candidate = CostCandidate::new(
-            RoutingMetrics::zero(),
-        )
-        .with_front_layer(4, 2);
+        let candidate = CostCandidate::new(RoutingMetrics::zero()).with_front_layer(4, 2);
 
         assert!(candidate.validate().is_ok());
     }
@@ -2490,73 +2338,43 @@ mod tests {
 
     #[test]
     fn sabre_basic_uses_front_layer() {
-        let model =
-            SabreCostModel::new(
-                SabreHeuristicConfig::basic(),
-            )
-            .expect("SABRE model");
+        let model = SabreCostModel::new(SabreHeuristicConfig::basic()).expect("SABRE model");
 
-        let candidate = CostCandidate::new(
-            RoutingMetrics::zero(),
-        )
-        .with_front_layer(10, 2);
+        let candidate = CostCandidate::new(RoutingMetrics::zero()).with_front_layer(10, 2);
 
-        let score =
-            model.heuristic_score(&candidate)
-                .expect("SABRE score");
+        let score = model.heuristic_score(&candidate).expect("SABRE score");
 
         assert_eq!(score, 5 * u128::from(WEIGHT_SCALE));
     }
 
     #[test]
     fn sabre_lookahead_includes_extended_layer() {
-        let model =
-            SabreCostModel::new(
-                SabreHeuristicConfig::lookahead(),
-            )
-            .expect("SABRE model");
+        let model = SabreCostModel::new(SabreHeuristicConfig::lookahead()).expect("SABRE model");
 
-        let candidate = CostCandidate::new(
-            RoutingMetrics::zero(),
-        )
-        .with_front_layer(10, 2)
-        .with_extended_layer(20, 2);
+        let candidate = CostCandidate::new(RoutingMetrics::zero())
+            .with_front_layer(10, 2)
+            .with_extended_layer(20, 2);
 
-        let score =
-            model.heuristic_score(&candidate)
-                .expect("SABRE score");
+        let score = model.heuristic_score(&candidate).expect("SABRE score");
 
-        let expected = 5 * u128::from(WEIGHT_SCALE)
-            + 10 * u128::from(DEFAULT_EXTENDED_SET_WEIGHT);
+        let expected = 5 * u128::from(WEIGHT_SCALE) + 10 * u128::from(DEFAULT_EXTENDED_SET_WEIGHT);
 
         assert_eq!(score, expected);
     }
 
     #[test]
     fn sabre_decay_increases_score_when_decay_factor_increases() {
-        let model =
-            SabreCostModel::new(
-                SabreHeuristicConfig::decay(),
-            )
-            .expect("SABRE model");
+        let model = SabreCostModel::new(SabreHeuristicConfig::decay()).expect("SABRE model");
 
-        let candidate =
-            CostCandidate::new(RoutingMetrics::zero())
-                .with_front_layer(10, 2)
-                .with_decay_factor(WEIGHT_SCALE);
+        let candidate = CostCandidate::new(RoutingMetrics::zero())
+            .with_front_layer(10, 2)
+            .with_decay_factor(WEIGHT_SCALE);
 
-        let normal =
-            model.heuristic_score(&candidate)
-                .expect("normal score");
+        let normal = model.heuristic_score(&candidate).expect("normal score");
 
-        let penalized =
-            model
-                .heuristic_score(
-                    &candidate.with_decay_factor(
-                        WEIGHT_SCALE + DEFAULT_DECAY_INCREMENT,
-                    ),
-                )
-                .expect("penalized score");
+        let penalized = model
+            .heuristic_score(&candidate.with_decay_factor(WEIGHT_SCALE + DEFAULT_DECAY_INCREMENT))
+            .expect("penalized score");
 
         assert!(penalized > normal);
     }
@@ -2567,66 +2385,39 @@ mod tests {
 
     #[test]
     fn select_best_is_deterministic() {
-        let model =
-            ObjectiveCostModel::new(
-                RoutingObjective::SwapCount,
-            );
+        let model = ObjectiveCostModel::new(RoutingObjective::SwapCount);
 
-        let first = RoutingCost::new(
-            RoutingMetrics {
-                swap_count: 1,
-                ..RoutingMetrics::zero()
-            },
-        )
+        let first = RoutingCost::new(RoutingMetrics {
+            swap_count: 1,
+            ..RoutingMetrics::zero()
+        })
         .expect("first");
 
-        let second = RoutingCost::new(
-            RoutingMetrics {
-                swap_count: 2,
-                ..RoutingMetrics::zero()
-            },
-        )
+        let second = RoutingCost::new(RoutingMetrics {
+            swap_count: 2,
+            ..RoutingMetrics::zero()
+        })
         .expect("second");
 
         let candidates = [first, second];
 
-        let selected =
-            select_best(&candidates, &model)
-                .expect("selection")
-                .expect("candidate");
+        let selected = select_best(&candidates, &model)
+            .expect("selection")
+            .expect("candidate");
 
         assert_eq!(selected.0, 0);
     }
 
     #[test]
     fn model_for_weighted_requires_weights() {
-        assert!(
-            model_for_objective(
-                RoutingObjective::Weighted
-            )
-            .is_err()
-        );
+        assert!(model_for_objective(RoutingObjective::Weighted).is_err());
     }
 
     #[test]
     fn hardware_metric_ranges_are_checked() {
-        assert!(
-            HardwareCostMetrics::complete(
-                100,
-                10,
-                999_999_990,
-            )
-            .is_ok()
-        );
+        assert!(HardwareCostMetrics::complete(100, 10, 999_999_990,).is_ok());
 
-        assert!(
-            HardwareCostMetrics::complete(
-                100,
-                PROBABILITY_SCALE + 1,
-                1,
-            )
-            .is_err()
-        );
+        assert!(HardwareCostMetrics::complete(100, PROBABILITY_SCALE + 1, 1,).is_err());
     }
 
     // -------------------------------------------------------------------------
@@ -2635,56 +2426,36 @@ mod tests {
 
     #[test]
     fn statistics_track_best_values() {
-        let mut statistics =
-            CostStatistics::new();
+        let mut statistics = CostStatistics::new();
 
         statistics.record(
-            RoutingCost::new(
-                RoutingMetrics {
-                    swap_count: 4,
-                    depth: 10,
-                    duration_ns: 100,
-                    error_ppb: 20,
-                    fidelity_ppb: 900_000_000,
-                    ..RoutingMetrics::zero()
-                },
-            )
+            RoutingCost::new(RoutingMetrics {
+                swap_count: 4,
+                depth: 10,
+                duration_ns: 100,
+                error_ppb: 20,
+                fidelity_ppb: 900_000_000,
+                ..RoutingMetrics::zero()
+            })
             .expect("cost"),
         );
 
         statistics.record(
-            RoutingCost::new(
-                RoutingMetrics {
-                    swap_count: 2,
-                    depth: 5,
-                    duration_ns: 80,
-                    error_ppb: 10,
-                    fidelity_ppb: 950_000_000,
-                    ..RoutingMetrics::zero()
-                },
-            )
+            RoutingCost::new(RoutingMetrics {
+                swap_count: 2,
+                depth: 5,
+                duration_ns: 80,
+                error_ppb: 10,
+                fidelity_ppb: 950_000_000,
+                ..RoutingMetrics::zero()
+            })
             .expect("cost"),
         );
 
-        assert_eq!(
-            statistics.best_swap_count,
-            Some(2)
-        );
-        assert_eq!(
-            statistics.best_depth,
-            Some(5)
-        );
-        assert_eq!(
-            statistics.best_duration_ns,
-            Some(80)
-        );
-        assert_eq!(
-            statistics.best_error_ppb,
-            Some(10)
-        );
-        assert_eq!(
-            statistics.best_fidelity_ppb,
-            Some(950_000_000)
-        );
+        assert_eq!(statistics.best_swap_count, Some(2));
+        assert_eq!(statistics.best_depth, Some(5));
+        assert_eq!(statistics.best_duration_ns, Some(80));
+        assert_eq!(statistics.best_error_ppb, Some(10));
+        assert_eq!(statistics.best_fidelity_ppb, Some(950_000_000));
     }
 }

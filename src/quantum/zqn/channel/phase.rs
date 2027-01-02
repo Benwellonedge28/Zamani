@@ -464,19 +464,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use crate::quantum::ir::qubit::QubitId;
 
 use crate::quantum::zqn::channel::channel::{
-    ChannelAccuracy,
-    ChannelCapability,
-    ChannelDescriptor,
-    ChannelError,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResourceRequirements,
-    ChannelResult,
-    ChannelSubsystem,
-    ChannelSubsystemId,
-    ChannelSupport,
-    QuantumChannel,
+    ChannelAccuracy, ChannelCapability, ChannelDescriptor, ChannelError, ChannelId,
+    ChannelPhysicality, ChannelRepresentation, ChannelResourceRequirements, ChannelResult,
+    ChannelSubsystem, ChannelSubsystemId, ChannelSupport, QuantumChannel,
 };
 
 use crate::quantum::zqn::probability::Probability;
@@ -484,8 +474,7 @@ use crate::quantum::zqn::probability::Probability;
 /// Required capabilities of an exact phase-damping channel.
 ///
 /// The array is immutable and contains no mutable global state.
-const REQUIRED_CAPABILITIES: [ChannelCapability; 1] =
-    [ChannelCapability::ExactRepresentation];
+const REQUIRED_CAPABILITIES: [ChannelCapability; 1] = [ChannelCapability::ExactRepresentation];
 
 /// Exact parameterized phase-damping channel.
 ///
@@ -552,6 +541,10 @@ impl PhaseDampingChannel {
     }
 
     /// Creates a one-qubit phase-damping channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn single(
         id: ChannelId,
         qubit: QubitId,
@@ -565,6 +558,10 @@ impl PhaseDampingChannel {
     ///
     /// The number of qubits is determined entirely by the supplied iterator.
     /// No fixed machine-size assumption is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support; the channel has no valid support.
     pub fn uniform<I>(
         id: ChannelId,
         qubits: I,
@@ -602,10 +599,11 @@ impl PhaseDampingChannel {
     /// Therefore a phase-flip probability greater than `1/2` does not
     /// correspond to the conventional non-negative phase-damping coherence
     /// factor represented by this type and is rejected.
-    pub fn from_phase_flip_probabilities<I>(
-        id: ChannelId,
-        probabilities: I,
-    ) -> ChannelResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a channel parameter is outside its declared domain; the channel contains a non-finite semantic parameter.
+    pub fn from_phase_flip_probabilities<I>(id: ChannelId, probabilities: I) -> ChannelResult<Self>
     where
         I: IntoIterator<Item = (QubitId, Probability)>,
     {
@@ -618,10 +616,10 @@ impl PhaseDampingChannel {
                     return Err(ChannelError::ParameterOutOfRange);
                 }
 
-                let lambda = 1.0 - (2.0 * value);
+                let lambda = 2.0f64.mul_add(-value, 1.0);
 
-                let factor = Probability::new(lambda)
-                    .map_err(|_| ChannelError::NonFiniteParameter)?;
+                let factor =
+                    Probability::new(lambda).map_err(|_| ChannelError::NonFiniteParameter)?;
 
                 Ok((qubit, factor))
             })
@@ -632,7 +630,7 @@ impl PhaseDampingChannel {
 
     /// Returns the stable semantic channel identity.
     #[must_use]
-    pub fn channel_id(&self) -> ChannelId {
+    pub const fn channel_id(&self) -> ChannelId {
         self.descriptor.id
     }
 
@@ -676,10 +674,11 @@ impl PhaseDampingChannel {
     /// ```text
     /// p_Z = (1 - lambda) / 2
     /// ```
-    pub fn phase_flip_probability(
-        &self,
-        qubit: QubitId,
-    ) -> ChannelResult<Option<Probability>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel contains a non-finite semantic parameter.
+    pub fn phase_flip_probability(&self, qubit: QubitId) -> ChannelResult<Option<Probability>> {
         let Some(lambda) = self.coherence_factor(qubit) else {
             return Ok(None);
         };
@@ -705,6 +704,10 @@ impl PhaseDampingChannel {
     /// p_I = (1 + lambda) / 2
     /// p_Z = (1 - lambda) / 2
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel contains a non-finite semantic parameter.
     pub fn pauli_probabilities(
         &self,
         qubit: QubitId,
@@ -713,7 +716,7 @@ impl PhaseDampingChannel {
             return Ok(None);
         };
 
-        let p_identity = Probability::new((1.0 + lambda.value()) / 2.0)
+        let p_identity = Probability::new(f64::midpoint(1.0, lambda.value()))
             .map_err(|_| ChannelError::NonFiniteParameter)?;
 
         let p_z = Probability::new((1.0 - lambda.value()) / 2.0)
@@ -736,18 +739,16 @@ impl PhaseDampingChannel {
     /// These are coefficient magnitudes for `I` and `Z`, respectively.
     ///
     /// This method does not materialize matrices.
-    pub fn kraus_coefficients(
-        &self,
-        qubit: QubitId,
-    ) -> ChannelResult<Option<(f64, f64)>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `pauli_probabilities` fails.
+    pub fn kraus_coefficients(&self, qubit: QubitId) -> ChannelResult<Option<(f64, f64)>> {
         let Some((p_identity, p_z)) = self.pauli_probabilities(qubit)? else {
             return Ok(None);
         };
 
-        Ok(Some((
-            p_identity.value().sqrt(),
-            p_z.value().sqrt(),
-        )))
+        Ok(Some((p_identity.value().sqrt(), p_z.value().sqrt())))
     }
 
     /// Returns the exact Pauli-transfer diagonal for one supported qubit.
@@ -763,10 +764,8 @@ impl PhaseDampingChannel {
     /// ```text
     /// (1, lambda, lambda, 1)
     /// ```
-    pub fn pauli_transfer_diagonal(
-        &self,
-        qubit: QubitId,
-    ) -> Option<(f64, f64, f64, f64)> {
+    #[must_use]
+    pub fn pauli_transfer_diagonal(&self, qubit: QubitId) -> Option<(f64, f64, f64, f64)> {
         self.coherence_factor(qubit).map(|factor| {
             let lambda = factor.value();
             (1.0, lambda, lambda, 1.0)
@@ -781,10 +780,11 @@ impl PhaseDampingChannel {
     ///
     /// The input is interpreted as a set. Duplicate resource identities are
     /// rejected so that caller mistakes cannot silently alter the result.
-    pub fn coherence_attenuation(
-        &self,
-        differing_qubits: &[QubitId],
-    ) -> ChannelResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support; the channel contains a non-finite semantic parameter.
+    pub fn coherence_attenuation(&self, differing_qubits: &[QubitId]) -> ChannelResult<f64> {
         let mut seen = BTreeSet::new();
         let mut attenuation = 1.0_f64;
 
@@ -798,9 +798,7 @@ impl PhaseDampingChannel {
             }
         }
 
-        if !attenuation.is_finite()
-            || !(0.0..=1.0).contains(&attenuation)
-        {
+        if !attenuation.is_finite() || !(0.0..=1.0).contains(&attenuation) {
             return Err(ChannelError::NonFiniteParameter);
         }
 
@@ -812,9 +810,7 @@ impl PhaseDampingChannel {
     /// Such a channel is exactly the identity channel.
     #[must_use]
     pub fn is_identity(&self) -> bool {
-        self.factors
-            .values()
-            .all(|factor| factor.is_one())
+        self.factors.values().all(|factor| factor.is_one())
     }
 
     /// Returns true when at least one supported qubit is completely dephased.
@@ -843,11 +839,11 @@ impl PhaseDampingChannel {
     /// ```
     ///
     /// The caller supplies the identity of the resulting channel.
-    pub fn compose_sequential(
-        &self,
-        next: &Self,
-        result_id: ChannelId,
-    ) -> ChannelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: input and output domains are incompatible; a composition cannot be represented without violating an explicit semantic constraint.
+    pub fn compose_sequential(&self, next: &Self, result_id: ChannelId) -> ChannelResult<Self> {
         if self.factors.len() != next.factors.len() {
             return Err(ChannelError::DomainMismatch {
                 input_arity: self.factors.len(),
@@ -855,11 +851,7 @@ impl PhaseDampingChannel {
             });
         }
 
-        if self
-            .factors
-            .keys()
-            .ne(next.factors.keys())
-        {
+        if self.factors.keys().ne(next.factors.keys()) {
             return Err(ChannelError::IncompatibleComposition);
         }
 
@@ -888,11 +880,11 @@ impl PhaseDampingChannel {
     /// Tensor composition requires disjoint supports. Overlapping resources
     /// are rejected because overlap is not independent tensor-product
     /// semantics.
-    pub fn tensor(
-        &self,
-        other: &Self,
-        result_id: ChannelId,
-    ) -> ChannelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the same canonical qubit appears more than once in a channel support.
+    pub fn tensor(&self, other: &Self, result_id: ChannelId) -> ChannelResult<Self> {
         let mut factors = self.factors.clone();
 
         for (&qubit, &factor) in &other.factors {
@@ -910,6 +902,10 @@ impl PhaseDampingChannel {
     ///
     /// This creates a new channel rather than mutating an existing channel,
     /// keeping channel values immutable after construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the value is rejected.
     pub fn with_factor(
         &self,
         result_id: ChannelId,
@@ -927,6 +923,10 @@ impl PhaseDampingChannel {
     ///
     /// This method is intentionally explicit even though the private
     /// representation and constructor already maintain the invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; the channel contains a non-finite semantic parameter; a channel parameter is outside its declared domain; the implementation cannot prove a requested property; or when `validate` fails.
     pub fn validate_physical_phase_damping(&self) -> ChannelResult<()> {
         self.validate()?;
 
@@ -945,7 +945,7 @@ impl PhaseDampingChannel {
                 return Err(ChannelError::ParameterOutOfRange);
             }
 
-            let p_identity = (1.0 + lambda) / 2.0;
+            let p_identity = f64::midpoint(1.0, lambda);
             let p_z = (1.0 - lambda) / 2.0;
 
             if !p_identity.is_finite()
@@ -960,9 +960,7 @@ impl PhaseDampingChannel {
 
             let normalization = p_identity + p_z;
 
-            if !normalization.is_finite()
-                || (normalization - 1.0).abs() > f64::EPSILON
-            {
+            if !normalization.is_finite() || (normalization - 1.0).abs() > f64::EPSILON {
                 return Err(ChannelError::PropertyUndetermined(
                     "phase-damping Kraus weights do not normalize",
                 ));
@@ -985,21 +983,14 @@ impl PhaseDampingChannel {
         let mut support_subsystems = Vec::with_capacity(factors.len());
 
         for &qubit in factors.keys() {
-            support_subsystems.push(ChannelSubsystem::new(
-                ChannelSubsystemId::qubit(qubit),
-                2,
-            )?);
+            support_subsystems.push(ChannelSubsystem::new(ChannelSubsystemId::qubit(qubit), 2)?);
         }
 
         let support = ChannelSupport::square(support_subsystems)?;
 
         let scalar_elements = Some(factors.len() as u128);
 
-        let resources = ChannelResourceRequirements::known(
-            scalar_elements,
-            None,
-            None,
-        );
+        let resources = ChannelResourceRequirements::known(scalar_elements, None, None);
 
         let descriptor = ChannelDescriptor::new(
             id,
@@ -1111,6 +1102,10 @@ impl fmt::Display for PhaseDampingChannel {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1128,15 +1123,11 @@ mod tests {
 
     #[test]
     fn single_qubit_channel_is_valid() {
-        let channel =
-            PhaseDampingChannel::single(id(1), q(0), probability(0.8))
-                .expect("valid phase-damping channel");
+        let channel = PhaseDampingChannel::single(id(1), q(0), probability(0.8))
+            .expect("valid phase-damping channel");
 
         assert_eq!(channel.len(), 1);
-        assert_eq!(
-            channel.coherence_factor(q(0)).expect("factor").value(),
-            0.8
-        );
+        assert_eq!(channel.coherence_factor(q(0)).expect("factor").value(), 0.8);
 
         assert!(channel.is_physical());
         assert!(channel.is_exact());
@@ -1149,8 +1140,7 @@ mod tests {
     #[test]
     fn zero_coherence_factor_is_complete_dephasing() {
         let channel =
-            PhaseDampingChannel::single(id(2), q(0), Probability::ZERO)
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(2), q(0), Probability::ZERO).expect("valid channel");
 
         assert!(channel.contains_complete_dephasing());
         assert!(!channel.is_identity());
@@ -1165,8 +1155,7 @@ mod tests {
     #[test]
     fn unit_coherence_factor_is_identity() {
         let channel =
-            PhaseDampingChannel::single(id(3), q(0), Probability::ONE)
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(3), q(0), Probability::ONE).expect("valid channel");
 
         assert!(channel.is_identity());
 
@@ -1180,8 +1169,7 @@ mod tests {
     #[test]
     fn equivalent_phase_flip_probability_is_correct() {
         let channel =
-            PhaseDampingChannel::single(id(4), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(4), q(0), probability(0.8)).expect("valid channel");
 
         let p_z = channel
             .phase_flip_probability(q(0))
@@ -1202,15 +1190,14 @@ mod tests {
     #[test]
     fn kraus_coefficients_are_exactly_normalized() {
         let channel =
-            PhaseDampingChannel::single(id(5), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(5), q(0), probability(0.8)).expect("valid channel");
 
         let (a, b) = channel
             .kraus_coefficients(q(0))
             .expect("query succeeds")
             .expect("qubit is modeled");
 
-        let normalization = (a * a) + (b * b);
+        let normalization = b.mul_add(b, a * a);
 
         assert!((normalization - 1.0).abs() <= f64::EPSILON);
     }
@@ -1218,8 +1205,7 @@ mod tests {
     #[test]
     fn pauli_transfer_diagonal_is_correct() {
         let channel =
-            PhaseDampingChannel::single(id(6), q(0), probability(0.75))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(6), q(0), probability(0.75)).expect("valid channel");
 
         assert_eq!(
             channel.pauli_transfer_diagonal(q(0)),
@@ -1239,10 +1225,7 @@ mod tests {
         )
         .expect("valid channel");
 
-        let resources: Vec<_> = channel
-            .factors()
-            .map(|(qubit, _)| qubit)
-            .collect();
+        let resources: Vec<_> = channel.factors().map(|(qubit, _)| qubit).collect();
 
         assert_eq!(resources, vec![q(2), q(100), q(1000)]);
     }
@@ -1269,8 +1252,7 @@ mod tests {
     #[test]
     fn unmodeled_qubit_has_unit_attenuation() {
         let channel =
-            PhaseDampingChannel::single(id(9), q(0), probability(0.5))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(9), q(0), probability(0.5)).expect("valid channel");
 
         let attenuation = channel
             .coherence_attenuation(&[q(999)])
@@ -1281,13 +1263,8 @@ mod tests {
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        let result = PhaseDampingChannel::new(
-            id(10),
-            [
-                (q(0), probability(0.8)),
-                (q(0), probability(0.5)),
-            ],
-        );
+        let result =
+            PhaseDampingChannel::new(id(10), [(q(0), probability(0.8)), (q(0), probability(0.5))]);
 
         assert!(matches!(
             result,
@@ -1297,8 +1274,7 @@ mod tests {
 
     #[test]
     fn empty_channel_is_rejected() {
-        let result =
-            PhaseDampingChannel::new(id(11), std::iter::empty());
+        let result = PhaseDampingChannel::new(id(11), std::iter::empty());
 
         assert!(matches!(result, Err(ChannelError::EmptySupport)));
     }
@@ -1306,12 +1282,10 @@ mod tests {
     #[test]
     fn sequential_composition_multiplies_coherence_factors() {
         let first =
-            PhaseDampingChannel::single(id(12), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(12), q(0), probability(0.8)).expect("valid channel");
 
         let second =
-            PhaseDampingChannel::single(id(13), q(0), probability(0.5))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(13), q(0), probability(0.5)).expect("valid channel");
 
         let composed = first
             .compose_sequential(&second, id(14))
@@ -1326,55 +1300,38 @@ mod tests {
     #[test]
     fn sequential_composition_requires_identical_support() {
         let first =
-            PhaseDampingChannel::single(id(15), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(15), q(0), probability(0.8)).expect("valid channel");
 
         let second =
-            PhaseDampingChannel::single(id(16), q(1), probability(0.5))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(16), q(1), probability(0.5)).expect("valid channel");
 
         let result = first.compose_sequential(&second, id(17));
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::IncompatibleComposition)
-        ));
+        assert!(matches!(result, Err(ChannelError::IncompatibleComposition)));
     }
 
     #[test]
     fn tensor_product_requires_disjoint_support() {
         let first =
-            PhaseDampingChannel::single(id(18), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(18), q(0), probability(0.8)).expect("valid channel");
 
         let second =
-            PhaseDampingChannel::single(id(19), q(1), probability(0.5))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(19), q(1), probability(0.5)).expect("valid channel");
 
-        let tensor = first
-            .tensor(&second, id(20))
-            .expect("disjoint supports");
+        let tensor = first.tensor(&second, id(20)).expect("disjoint supports");
 
         assert_eq!(tensor.len(), 2);
-        assert_eq!(
-            tensor.coherence_factor(q(0)).expect("factor").value(),
-            0.8
-        );
-        assert_eq!(
-            tensor.coherence_factor(q(1)).expect("factor").value(),
-            0.5
-        );
+        assert_eq!(tensor.coherence_factor(q(0)).expect("factor").value(), 0.8);
+        assert_eq!(tensor.coherence_factor(q(1)).expect("factor").value(), 0.5);
     }
 
     #[test]
     fn tensor_product_rejects_overlapping_support() {
         let first =
-            PhaseDampingChannel::single(id(21), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(21), q(0), probability(0.8)).expect("valid channel");
 
         let second =
-            PhaseDampingChannel::single(id(22), q(0), probability(0.5))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(22), q(0), probability(0.5)).expect("valid channel");
 
         let result = first.tensor(&second, id(23));
 
@@ -1386,16 +1343,11 @@ mod tests {
 
     #[test]
     fn phase_flip_probability_constructor_is_inverse() {
-        let channel = PhaseDampingChannel::from_phase_flip_probabilities(
-            id(24),
-            [(q(0), probability(0.1))],
-        )
-        .expect("valid phase-flip probability");
+        let channel =
+            PhaseDampingChannel::from_phase_flip_probabilities(id(24), [(q(0), probability(0.1))])
+                .expect("valid phase-flip probability");
 
-        let lambda = channel
-            .coherence_factor(q(0))
-            .expect("factor")
-            .value();
+        let lambda = channel.coherence_factor(q(0)).expect("factor").value();
 
         assert!((lambda - 0.8).abs() < f64::EPSILON);
     }
@@ -1404,20 +1356,16 @@ mod tests {
     fn phase_flip_probability_above_half_is_rejected() {
         let result = PhaseDampingChannel::from_phase_flip_probabilities(
             id(25),
-            [(q(0), probability(0.5000000001))],
+            [(q(0), probability(0.500_000_000_1))],
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::ParameterOutOfRange)
-        ));
+        assert!(matches!(result, Err(ChannelError::ParameterOutOfRange)));
     }
 
     #[test]
     fn duplicate_coherence_query_is_rejected() {
         let channel =
-            PhaseDampingChannel::single(id(26), q(0), probability(0.8))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(26), q(0), probability(0.8)).expect("valid channel");
 
         let result = channel.coherence_attenuation(&[q(0), q(0)]);
 
@@ -1430,40 +1378,31 @@ mod tests {
     #[test]
     fn physical_validation_succeeds_for_extreme_values() {
         let zero =
-            PhaseDampingChannel::single(id(27), q(0), Probability::ZERO)
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(27), q(0), Probability::ZERO).expect("valid channel");
 
         let one =
-            PhaseDampingChannel::single(id(28), q(0), Probability::ONE)
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(28), q(0), Probability::ONE).expect("valid channel");
 
         zero.validate_physicality()
             .expect("complete dephasing is CPTP");
 
-        one.validate_physicality()
-            .expect("identity is CPTP");
+        one.validate_physicality().expect("identity is CPTP");
     }
 
     #[test]
     fn required_capability_is_exact_representation() {
         let channel =
-            PhaseDampingChannel::single(id(29), q(0), probability(0.7))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(29), q(0), probability(0.7)).expect("valid channel");
 
-        assert!(channel.requires_capability(
-            ChannelCapability::ExactRepresentation
-        ));
+        assert!(channel.requires_capability(ChannelCapability::ExactRepresentation));
 
-        assert!(!channel.requires_capability(
-            ChannelCapability::CorrelatedNoise
-        ));
+        assert!(!channel.requires_capability(ChannelCapability::CorrelatedNoise));
     }
 
     #[test]
     fn descriptor_is_representation_independent() {
         let channel =
-            PhaseDampingChannel::single(id(30), q(0), probability(0.7))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(30), q(0), probability(0.7)).expect("valid channel");
 
         let descriptor = channel.descriptor();
 
@@ -1472,15 +1411,9 @@ mod tests {
             descriptor.representation,
             ChannelRepresentation::PauliTransfer
         );
-        assert_eq!(
-            descriptor.physicality,
-            ChannelPhysicality::Validated
-        );
+        assert_eq!(descriptor.physicality, ChannelPhysicality::Validated);
         assert!(descriptor.accuracy.is_exact());
-        assert_eq!(
-            descriptor.resources.scalar_elements,
-            Some(1)
-        );
+        assert_eq!(descriptor.resources.scalar_elements, Some(1));
     }
 
     #[test]
@@ -1488,27 +1421,17 @@ mod tests {
         let qubit = crate::quantum::ir::qubit::QubitId::new(41);
 
         let channel =
-            PhaseDampingChannel::single(id(31), qubit, probability(0.9))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(31), qubit, probability(0.9)).expect("valid channel");
 
-        assert_eq!(
-            channel.input_qubits(),
-            vec![qubit]
-        );
+        assert_eq!(channel.input_qubits(), vec![qubit]);
     }
 
     #[test]
     fn arbitrary_resource_indices_do_not_change_semantics() {
         let small =
-            PhaseDampingChannel::single(id(32), q(0), probability(0.9))
-                .expect("valid channel");
+            PhaseDampingChannel::single(id(32), q(0), probability(0.9)).expect("valid channel");
 
-        let large =
-            PhaseDampingChannel::single(
-                id(33),
-                q(usize::MAX),
-                probability(0.9),
-            )
+        let large = PhaseDampingChannel::single(id(33), q(usize::MAX), probability(0.9))
             .expect("valid channel");
 
         assert_eq!(

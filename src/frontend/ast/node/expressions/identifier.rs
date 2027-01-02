@@ -538,29 +538,15 @@ impl IdentifierExpression {
     /// The constructor does not perform semantic or lexical validation.
     /// Structural validation is available through [`Self::validate_structure`].
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        name: impl Into<String>,
-    ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Identifier),
-            span,
-            metadata,
-        );
+    pub fn new(id: NodeId, span: Span, metadata: NodeMetadata, name: impl Into<String>) -> Self {
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Identifier), span, metadata);
 
         Self::from_node(node, name)
     }
 
     /// Creates a new identifier expression with empty metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        name: impl Into<String>,
-    ) -> Self {
+    pub fn without_metadata(id: NodeId, span: Span, name: impl Into<String>) -> Self {
         Self::new(id, span, NodeMetadata::default(), name)
     }
 
@@ -579,7 +565,7 @@ impl IdentifierExpression {
     /// limit.
     #[must_use]
     #[inline]
-    pub fn name_byte_len(&self) -> usize {
+    pub const fn name_byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -588,7 +574,7 @@ impl IdentifierExpression {
     /// An empty spelling is structurally invalid for an identifier node.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
@@ -597,10 +583,11 @@ impl IdentifierExpression {
     /// Lexical validity remains the responsibility of the lexer/parser.
     /// Structural validation can subsequently be run with
     /// [`Self::validate_structure`].
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), IdentifierValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentifierValidationError`] in these cases: the identifier has no source spelling.
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), IdentifierValidationError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -624,7 +611,7 @@ impl IdentifierExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -634,42 +621,42 @@ impl IdentifierExpression {
     /// infrastructure.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the canonical node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -687,15 +674,6 @@ impl IdentifierExpression {
         IDENTIFIER_EXPRESSION_SCHEMA_VERSION
     }
 
-    /// Returns whether this identifier expression has any AST children.
-    ///
-    /// Identifiers are terminal nodes, so this always returns `false`.
-    #[must_use]
-    #[inline]
-    pub const fn is_leaf() -> bool {
-        true
-    }
-
     /// Returns the number of AST children.
     ///
     /// This always returns zero because an identifier is a terminal AST node.
@@ -705,17 +683,22 @@ impl IdentifierExpression {
         0
     }
 
+    /// Returns whether this identifier expression is a leaf. Identifiers
+    /// have no child nodes, so this is always `true`.
+    #[must_use]
+    #[inline]
+    pub const fn is_leaf(&self) -> bool {
+        true
+    }
+
     /// Returns an iterator over child node IDs.
     ///
     /// The iterator is empty because an identifier expression has no children.
     ///
     /// The return type intentionally avoids allocating a `Vec<NodeId>` for a
     /// leaf node.
-    #[must_use]
     #[inline]
-    pub fn child_node_ids(
-        &self,
-    ) -> std::iter::Empty<NodeId> {
+    pub const fn child_node_ids(&self) -> std::iter::Empty<NodeId> {
         std::iter::empty()
     }
 
@@ -730,12 +713,8 @@ impl IdentifierExpression {
     ///
     /// - the common node is not classified as an identifier;
     /// - the identifier spelling is empty.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), IdentifierValidationError> {
-        if self.node.kind()
-            != &NodeKind::core(CoreNodeKind::Identifier)
-        {
+    pub fn validate_structure(&self) -> Result<(), IdentifierValidationError> {
+        if self.node.kind() != &NodeKind::core(CoreNodeKind::Identifier) {
             return Err(IdentifierValidationError::InvalidNodeKind {
                 actual: self.node.kind().clone(),
             });
@@ -756,7 +735,7 @@ impl IdentifierExpression {
     pub fn diagnostic_summary(&self) -> IdentifierDiagnosticSummary {
         IdentifierDiagnosticSummary {
             id: self.id(),
-            span: self.span().clone(),
+            span: *self.span(),
             name: self.name.clone(),
         }
     }
@@ -792,16 +771,9 @@ pub enum IdentifierValidationError {
 }
 
 impl core::fmt::Display for IdentifierValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str(
-                    "identifier expression has an empty name",
-                )
-            }
+            Self::EmptyName => formatter.write_str("identifier expression has an empty name"),
 
             Self::InvalidNodeKind { actual } => {
                 write!(
@@ -832,16 +804,8 @@ pub struct IdentifierDiagnosticSummary {
 }
 
 impl core::fmt::Display for IdentifierDiagnosticSummary {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
-        write!(
-            formatter,
-            "{} at {}",
-            self.name,
-            self.span
-        )
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(formatter, "{} at {}", self.name, self.span)
     }
 }
 
@@ -849,8 +813,12 @@ impl core::fmt::Display for IdentifierDiagnosticSummary {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn test_id() -> NodeId {
-        NodeId::new(1)
+        nid(1)
     }
 
     fn test_span() -> Span {
@@ -859,29 +827,18 @@ mod tests {
 
     #[test]
     fn constructs_identifier() {
-        let identifier = IdentifierExpression::without_metadata(
-            test_id(),
-            test_span(),
-            "answer",
-        );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "answer");
 
         assert_eq!(identifier.name(), "answer");
         assert_eq!(identifier.id(), test_id());
-        assert_eq!(
-            identifier.kind(),
-            &NodeKind::core(CoreNodeKind::Identifier)
-        );
+        assert_eq!(identifier.kind(), &NodeKind::core(CoreNodeKind::Identifier));
         assert_eq!(identifier.child_count(), 0);
         assert!(identifier.is_leaf());
     }
 
     #[test]
     fn preserves_unicode_identifier_spelling() {
-        let identifier = IdentifierExpression::without_metadata(
-            test_id(),
-            test_span(),
-            "résultat",
-        );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "résultat");
 
         assert_eq!(identifier.name(), "résultat");
         assert!(!identifier.is_empty());
@@ -889,11 +846,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_name_during_validation() {
-        let identifier = IdentifierExpression::without_metadata(
-            test_id(),
-            test_span(),
-            "",
-        );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "");
 
         assert_eq!(
             identifier.validate_structure(),
@@ -904,29 +857,18 @@ mod tests {
     #[test]
     fn set_name_rejects_empty_name() {
         let mut identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+            IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
         let result = identifier.set_name("");
 
-        assert_eq!(
-            result,
-            Err(IdentifierValidationError::EmptyName)
-        );
+        assert_eq!(result, Err(IdentifierValidationError::EmptyName));
         assert_eq!(identifier.name(), "value");
     }
 
     #[test]
     fn set_name_accepts_non_empty_name() {
         let mut identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+            IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
         identifier
             .set_name("other")
@@ -937,39 +879,21 @@ mod tests {
 
     #[test]
     fn validates_correct_node_kind() {
-        let identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
         assert!(identifier.validate_structure().is_ok());
     }
 
     #[test]
     fn child_iteration_is_empty() {
-        let identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
-        assert_eq!(
-            identifier.child_node_ids().count(),
-            0
-        );
+        assert_eq!(identifier.child_node_ids().count(), 0);
     }
 
     #[test]
     fn diagnostic_summary_is_compact() {
-        let identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
         let summary = identifier.diagnostic_summary();
 
@@ -979,12 +903,7 @@ mod tests {
 
     #[test]
     fn clone_preserves_identity() {
-        let identifier =
-            IdentifierExpression::without_metadata(
-                test_id(),
-                test_span(),
-                "value",
-            );
+        let identifier = IdentifierExpression::without_metadata(test_id(), test_span(), "value");
 
         let cloned = identifier.clone();
 

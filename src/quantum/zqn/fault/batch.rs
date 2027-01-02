@@ -462,19 +462,10 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use core::fmt;
 use core::slice;
 
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::limits::{
-    LimitKind,
-    ZqnLimits,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::limits::{LimitKind, ZqnLimits};
 use crate::quantum::zqn::fault::fault::Fault;
 
 // ============================================================================
@@ -538,10 +529,11 @@ impl FaultBatch {
     /// Each fault is then structurally validated.
     ///
     /// The input vector is consumed and reused where possible.
-    pub fn from_vec(
-        mut faults: Vec<Fault>,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `validate` fails.
+    pub fn from_vec(mut faults: Vec<Fault>, limits: &ZqnLimits) -> ZqnResult<Self> {
         check_fault_count(limits, faults.len())?;
 
         for fault in &faults {
@@ -567,10 +559,11 @@ impl FaultBatch {
     ///
     /// On any semantic or policy failure, no partially constructed batch is
     /// returned.
-    pub fn try_from_iter<I>(
-        iter: I,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `push` fails.
+    pub fn try_from_iter<I>(iter: I, limits: &ZqnLimits) -> ZqnResult<Self>
     where
         I: IntoIterator<Item = Fault>,
     {
@@ -593,6 +586,10 @@ impl FaultBatch {
     ///
     /// This method is useful for producers that already know their exact
     /// cardinality without materializing the faults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `push` fails.
     pub fn try_from_exact_iter<I>(
         iter: I,
         expected_len: usize,
@@ -633,11 +630,11 @@ impl FaultBatch {
     /// The fault is validated before mutation.
     ///
     /// No fault is silently replaced or deduplicated.
-    pub fn push(
-        &self,
-        fault: &Fault,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    pub fn push(&self, fault: &Fault, limits: &ZqnLimits) -> ZqnResult<()> {
         fault.validate()?;
 
         let next_len = self
@@ -652,11 +649,11 @@ impl FaultBatch {
     /// Appends one validated fault using an owned value.
     ///
     /// This is the preferred incremental construction operation.
-    pub fn push_owned(
-        &mut self,
-        fault: Fault,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `check_fault_count` fails.
+    pub fn push_owned(&mut self, fault: Fault, limits: &ZqnLimits) -> ZqnResult<()> {
         fault.validate()?;
 
         let next_len = self
@@ -678,11 +675,11 @@ impl FaultBatch {
     ///
     /// This preserves the invariant that a failed call does not partially
     /// mutate the existing batch.
-    pub fn try_extend<I>(
-        &mut self,
-        iter: I,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` or `validate` fails.
+    pub fn try_extend<I>(&mut self, iter: I, limits: &ZqnLimits) -> ZqnResult<()>
     where
         I: IntoIterator<Item = Fault>,
     {
@@ -710,11 +707,11 @@ impl FaultBatch {
     /// This method does not change the batch length.
     ///
     /// Actual allocator capacity remains an implementation/resource concern.
-    pub fn try_reserve(
-        &mut self,
-        additional: usize,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` fails.
+    pub fn try_reserve(&mut self, additional: usize, limits: &ZqnLimits) -> ZqnResult<()> {
         let requested = self
             .faults
             .len()
@@ -729,13 +726,13 @@ impl FaultBatch {
 
     /// Returns the number of stored faults.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.faults.len()
     }
 
     /// Returns true when no faults are stored.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.faults.is_empty()
     }
 
@@ -744,14 +741,14 @@ impl FaultBatch {
     /// Capacity is an implementation/resource detail and MUST NOT be
     /// interpreted as semantic batch size.
     #[must_use]
-    pub fn capacity(&self) -> usize {
+    pub const fn capacity(&self) -> usize {
         self.faults.capacity()
     }
 
     /// Returns the number of additional elements that can be inserted without
     /// reallocating the underlying vector.
     #[must_use]
-    pub fn spare_capacity(&self) -> usize {
+    pub const fn spare_capacity(&self) -> usize {
         self.faults.capacity().saturating_sub(self.faults.len())
     }
 
@@ -780,7 +777,6 @@ impl FaultBatch {
     }
 
     /// Returns an allocation-free iterator over faults in event/insertion order.
-    #[must_use]
     pub fn iter(&self) -> slice::Iter<'_, Fault> {
         self.faults.iter()
     }
@@ -827,6 +823,10 @@ impl FaultBatch {
     /// Validates every stored fault.
     ///
     /// The operation is deterministic and allocation-free.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         for fault in &self.faults {
             fault.validate()?;
@@ -838,10 +838,11 @@ impl FaultBatch {
     /// Validates that this batch can be admitted under `limits`.
     ///
     /// This checks cardinality and individual fault structure.
-    pub fn validate_with_limits(
-        &self,
-        limits: &ZqnLimits,
-    ) -> ZqnResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_fault_count` fails.
+    pub fn validate_with_limits(&self, limits: &ZqnLimits) -> ZqnResult<()> {
         check_fault_count(limits, self.len())?;
         self.validate()
     }
@@ -857,9 +858,8 @@ impl FaultBatch {
     /// pretending that a normal slice iterator can be sorted without storage.
     ///
     /// The returned values are references to the original faults.
-    pub fn canonical_iter(
-        &self,
-    ) -> CanonicalFaultIter<'_> {
+    #[must_use]
+    pub fn canonical_iter(&self) -> CanonicalFaultIter<'_> {
         CanonicalFaultIter::new(&self.faults)
     }
 
@@ -869,6 +869,7 @@ impl FaultBatch {
     ///
     /// Canonicalization uses `Fault`'s existing total ordering. It does not
     /// assign semantic meaning to that order.
+    #[must_use]
     pub fn canonicalized(&self) -> Self {
         let mut faults = self.faults.clone();
         faults.sort_unstable();
@@ -890,6 +891,11 @@ impl FaultBatch {
     // ------------------------------------------------------------------------
 
     /// Consumes the batch and returns an iterator in stored event order.
+    #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn into_iter(self) -> std::vec::IntoIter<Fault> {
         self.faults.into_iter()
     }
@@ -918,6 +924,10 @@ impl FaultBatch {
     ///
     /// This conversion cannot fail because `usize` always fits into `u128`.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn resource_count(&self) -> u128 {
         self.len() as u128
     }
@@ -926,10 +936,11 @@ impl FaultBatch {
     /// count.
     ///
     /// This is useful to callers performing multi-stage planning.
-    pub fn checked_len_plus(
-        &self,
-        additional: u128,
-    ) -> ZqnResult<u128> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn checked_len_plus(&self, additional: u128) -> ZqnResult<u128> {
         (self.len() as u128)
             .checked_add(additional)
             .ok_or_else(|| resource_overflow_error("fault count addition overflowed"))
@@ -1023,9 +1034,7 @@ impl<'a> CanonicalFaultIter<'a> {
     fn new(faults: &'a [Fault]) -> Self {
         let mut order: Vec<usize> = (0..faults.len()).collect();
 
-        order.sort_unstable_by(|left, right| {
-            faults[*left].cmp(&faults[*right])
-        });
+        order.sort_unstable_by(|left, right| faults[*left].cmp(&faults[*right]));
 
         Self {
             faults,
@@ -1036,13 +1045,13 @@ impl<'a> CanonicalFaultIter<'a> {
 
     /// Returns the number of remaining canonical elements.
     #[must_use]
-    pub fn remaining(&self) -> usize {
+    pub const fn remaining(&self) -> usize {
         self.order.len().saturating_sub(self.position)
     }
 
     /// Returns true when no canonical elements remain.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.position >= self.order.len()
     }
 }
@@ -1092,10 +1101,7 @@ fn resource_overflow_error(message: &str) -> ZqnError {
 /// Checks a requested fault count against the canonical ZQN fault limit.
 ///
 /// `ZqnLimits` remains the sole policy owner.
-fn check_fault_count(
-    limits: &ZqnLimits,
-    requested: usize,
-) -> ZqnResult<()> {
+fn check_fault_count(limits: &ZqnLimits, requested: usize) -> ZqnResult<()> {
     limits
         .faults
         .check(LimitKind::Faults, requested as u128)
@@ -1160,9 +1166,8 @@ mod tests {
     #[test]
     fn from_vec_preserves_order() {
         let faults = Vec::<Fault>::new();
-        let batch =
-            FaultBatch::from_vec(faults, &unlimited_limits())
-                .expect("empty vector is valid for a batch");
+        let batch = FaultBatch::from_vec(faults, &unlimited_limits())
+            .expect("empty vector is valid for a batch");
 
         assert!(batch.is_empty());
     }
@@ -1172,11 +1177,7 @@ mod tests {
         let batch = FaultBatch::new();
 
         assert!(batch.validate().is_ok());
-        assert!(
-            batch
-                .validate_with_limits(&unlimited_limits())
-                .is_ok()
-        );
+        assert!(batch.validate_with_limits(&unlimited_limits()).is_ok());
     }
 
     #[test]
@@ -1207,66 +1208,40 @@ mod tests {
     fn unlimited_policy_accepts_zero() {
         let limits = unlimited_limits();
 
-        assert!(
-            check_fault_count(&limits, 0).is_ok()
-        );
+        assert!(check_fault_count(&limits, 0).is_ok());
     }
 
     #[test]
     fn zero_policy_is_checked_by_canonical_limits() {
-        use crate::quantum::zqn::core::limits::{
-            Limit,
-            LimitKind,
-        };
+        use crate::quantum::zqn::core::limits::{Limit, LimitKind};
 
-        let zero = Limit::from_option(
-            LimitKind::Faults,
-            Some(0),
-        );
+        let zero = Limit::from_option(LimitKind::Faults, Some(0));
 
         assert!(zero.is_err());
     }
 
     #[test]
     fn exact_limit_is_admitted() {
-        use crate::quantum::zqn::core::limits::{
-            Limit,
-            LimitKind,
-            ZqnLimits,
-        };
+        use crate::quantum::zqn::core::limits::{Limit, LimitKind, ZqnLimits};
 
         let mut limits = ZqnLimits::unlimited();
 
-        limits.faults = Limit::bounded_for(
-            LimitKind::Faults,
-            4,
-        )
-        .expect("positive limit must be valid");
+        limits.faults =
+            Limit::bounded_for(LimitKind::Faults, 4).expect("positive limit must be valid");
 
-        assert!(
-            check_fault_count(&limits, 4).is_ok()
-        );
+        assert!(check_fault_count(&limits, 4).is_ok());
     }
 
     #[test]
     fn over_limit_is_rejected() {
-        use crate::quantum::zqn::core::limits::{
-            Limit,
-            LimitKind,
-            ZqnLimits,
-        };
+        use crate::quantum::zqn::core::limits::{Limit, LimitKind, ZqnLimits};
 
         let mut limits = ZqnLimits::unlimited();
 
-        limits.faults = Limit::bounded_for(
-            LimitKind::Faults,
-            4,
-        )
-        .expect("positive limit must be valid");
+        limits.faults =
+            Limit::bounded_for(LimitKind::Faults, 4).expect("positive limit must be valid");
 
-        assert!(
-            check_fault_count(&limits, 5).is_err()
-        );
+        assert!(check_fault_count(&limits, 5).is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1284,24 +1259,18 @@ mod tests {
     fn checked_len_plus_is_exact() {
         let batch = FaultBatch::new();
 
-        assert_eq!(
-            batch.checked_len_plus(17)
-                .expect("17 fits in u128"),
-            17
-        );
+        assert_eq!(batch.checked_len_plus(17).expect("17 fits in u128"), 17);
     }
 
     #[test]
     fn usize_max_fits_in_u128() {
         let batch = FaultBatch::new();
 
-        assert_eq!(
-            batch.resource_count(),
-            0u128
-        );
+        assert_eq!(batch.resource_count(), 0u128);
 
         assert_eq!(
-            batch.checked_len_plus(usize::MAX as u128)
+            batch
+                .checked_len_plus(usize::MAX as u128)
                 .expect("usize always fits in u128"),
             usize::MAX as u128
         );
@@ -1315,40 +1284,28 @@ mod tests {
     fn empty_iterator_has_no_elements() {
         let batch = FaultBatch::new();
 
-        assert_eq!(
-            batch.iter().count(),
-            0
-        );
+        assert_eq!(batch.iter().count(), 0);
     }
 
     #[test]
     fn borrowed_iteration_matches_length() {
         let batch = FaultBatch::new();
 
-        assert_eq!(
-            (&batch).into_iter().count(),
-            batch.len()
-        );
+        assert_eq!((&batch).into_iter().count(), batch.len());
     }
 
     #[test]
     fn mutable_iteration_matches_length() {
         let mut batch = FaultBatch::new();
 
-        assert_eq!(
-            (&mut batch).into_iter().count(),
-            batch.len()
-        );
+        assert_eq!((&mut batch).into_iter().count(), batch.len());
     }
 
     #[test]
     fn consuming_iteration_matches_length() {
         let batch = FaultBatch::new();
 
-        assert_eq!(
-            batch.into_iter().count(),
-            0
-        );
+        assert_eq!(batch.into_iter().count(), 0);
     }
 
     // ------------------------------------------------------------------------
@@ -1360,10 +1317,7 @@ mod tests {
         let batch = FaultBatch::new();
 
         assert!(batch.is_canonical());
-        assert_eq!(
-            batch.canonical_iter().count(),
-            0
-        );
+        assert_eq!(batch.canonical_iter().count(), 0);
     }
 
     #[test]

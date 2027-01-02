@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -253,16 +252,21 @@ pub trait SimulationSession {
     /// Implementations should check `cancellation` during lengthy operations.
     /// Engine failures must be returned as errors rather than disguised as
     /// quiescence or normal completion.
-    fn step(
-        &mut self,
-        cancellation: &CancellationToken,
-    ) -> Result<StepOutcome, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
+    fn step(&mut self, cancellation: &CancellationToken) -> Result<StepOutcome, Self::Error>;
 
     /// Observe the current simulation state.
     ///
     /// The consistency guarantees and cost of an observation are engine-defined.
     /// Implementations should support selective observations when practical,
     /// instead of requiring callers to copy all signals or histories.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn observe(&self) -> Result<Self::Observation, Self::Error>;
 }
 
@@ -285,6 +289,10 @@ pub trait SimulationEngine {
     /// The caller is responsible for ensuring source-level validation has
     /// occurred when required. This method does not independently certify
     /// that the source program was parsed or semantically validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn start(
         &self,
         design: &Self::Design,
@@ -407,6 +415,10 @@ impl<E: Error + 'static> Error for RunError<E> {
 ///
 /// Engine errors and counter overflow are returned as errors, never converted
 /// into successful completion statuses.
+///
+/// # Errors
+///
+/// Returns a [`RunError`] in these cases: the underlying engine failed during advancement; a counter exceeded its representable range; or when `step` fails.
 pub fn run_session<S: SimulationSession>(
     session: &mut S,
     config: &SimulationConfig,
@@ -522,10 +534,7 @@ mod tests {
             &self.time
         }
 
-        fn step(
-            &mut self,
-            cancellation: &CancellationToken,
-        ) -> Result<StepOutcome, Self::Error> {
+        fn step(&mut self, cancellation: &CancellationToken) -> Result<StepOutcome, Self::Error> {
             if cancellation.is_cancelled() {
                 return Ok(StepOutcome::Quiescent);
             }
@@ -575,8 +584,7 @@ mod tests {
     #[test]
     fn normal_completion_is_reported() {
         let mut simulation = session(3, 2);
-        let report =
-            run_session(&mut simulation, &SimulationConfig::unbounded()).expect("run");
+        let report = run_session(&mut simulation, &SimulationConfig::unbounded()).expect("run");
 
         assert_eq!(report.status, RunStatus::Completed);
         assert_eq!(report.final_time, 3);
@@ -632,10 +640,7 @@ mod tests {
 
         let report = run_session(&mut simulation, &config).expect("run");
 
-        assert_eq!(
-            report.status,
-            RunStatus::Stopped(StopReason::Cancelled)
-        );
+        assert_eq!(report.status, RunStatus::Stopped(StopReason::Cancelled));
         assert_eq!(report.counters.steps, 0);
         assert_eq!(report.final_time, 0);
     }

@@ -365,7 +365,7 @@ import
  */
 
 rustInterop
-    : rustItem*
+    : rustItem+
     ;
 
 
@@ -604,7 +604,7 @@ rustExternQualifier
 
 
 rustReturnType
-    : ARROW
+    : THIN_ARROW
       typeExpression
     ;
 
@@ -644,7 +644,7 @@ rustNamedParameter
 
 rustPattern
     : identifier
-    | UNDERSCORE
+    | '_'
     ;
 
 
@@ -1193,9 +1193,9 @@ rustCallbackClause
  */
 
 rustGenericParameters
-    : LESS_THAN
+    : LESS
       rustGenericParameterList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -1243,7 +1243,7 @@ rustGenericParameterBound
  */
 
 rustLifetime
-    : APOSTROPHE
+    : '\''
       identifier
     ;
 

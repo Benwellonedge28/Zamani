@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -62,11 +61,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::frontend::semantic::domains::ai::{
-    AiId,
-    DimensionExpr,
-    TensorShape,
-};
+use crate::frontend::semantic::domains::ai::{AiId, DimensionExpr, TensorShape};
 
 // ============================================================================
 // SYMBOLIC EXPRESSION IDENTITIES
@@ -245,9 +240,7 @@ impl SymbolicTensorGraph {
     /// Creates an empty symbolic tensor graph.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            nodes: Vec::new(),
-        }
+        Self { nodes: Vec::new() }
     }
 
     /// Returns the number of graph nodes.
@@ -288,9 +281,7 @@ impl SymbolicTensorGraph {
     ) -> Result<SymbolicExprId, SymbolicTensorError> {
         for input in &inputs {
             if self.get(*input).is_none() {
-                return Err(SymbolicTensorError::UnknownInput {
-                    input: *input,
-                });
+                return Err(SymbolicTensorError::UnknownInput { input: *input });
             }
         }
 
@@ -312,11 +303,7 @@ impl SymbolicTensorGraph {
         identity: AiId,
         shape: TensorShape,
     ) -> Result<SymbolicExprId, SymbolicTensorError> {
-        self.insert(
-            SymbolicTensorOp::Input { identity },
-            Vec::new(),
-            shape,
-        )
+        self.insert(SymbolicTensorOp::Input { identity }, Vec::new(), shape)
     }
 
     /// Inserts a symbolic constant reference.
@@ -325,11 +312,7 @@ impl SymbolicTensorGraph {
         identity: AiId,
         shape: TensorShape,
     ) -> Result<SymbolicExprId, SymbolicTensorError> {
-        self.insert(
-            SymbolicTensorOp::Constant { identity },
-            Vec::new(),
-            shape,
-        )
+        self.insert(SymbolicTensorOp::Constant { identity }, Vec::new(), shape)
     }
 
     /// Returns a deterministic topological traversal.
@@ -404,11 +387,7 @@ impl DimensionSubstitution {
     }
 
     /// Adds or replaces a symbolic dimension substitution.
-    pub fn insert(
-        &mut self,
-        identity: AiId,
-        expression: DimensionExpr,
-    ) -> Option<DimensionExpr> {
+    pub fn insert(&mut self, identity: AiId, expression: DimensionExpr) -> Option<DimensionExpr> {
         self.substitutions.insert(identity, expression)
     }
 
@@ -427,10 +406,7 @@ impl DimensionSubstitution {
     /// Applies substitutions recursively to a canonical dimension expression.
     ///
     /// A substitution cycle is reported rather than recursed indefinitely.
-    pub fn apply(
-        &self,
-        expression: &DimensionExpr,
-    ) -> Result<DimensionExpr, SymbolicTensorError> {
+    pub fn apply(&self, expression: &DimensionExpr) -> Result<DimensionExpr, SymbolicTensorError> {
         self.apply_inner(expression, &mut BTreeSet::new())
     }
 
@@ -440,9 +416,7 @@ impl DimensionSubstitution {
         active: &mut BTreeSet<AiId>,
     ) -> Result<DimensionExpr, SymbolicTensorError> {
         match expression {
-            DimensionExpr::Constant(value) => {
-                Ok(DimensionExpr::Constant(*value))
-            }
+            DimensionExpr::Constant(value) => Ok(DimensionExpr::Constant(*value)),
 
             DimensionExpr::Symbol(identity) => {
                 let Some(replacement) = self.get(identity) else {
@@ -469,41 +443,30 @@ impl DimensionSubstitution {
                 Ok(expression.clone())
             }
 
-            DimensionExpr::Add(left, right) => {
-                Ok(DimensionExpr::Add(
-                    Box::new(self.apply_inner(left, active)?),
-                    Box::new(self.apply_inner(right, active)?),
-                ))
-            }
+            DimensionExpr::Add(left, right) => Ok(DimensionExpr::Add(
+                Box::new(self.apply_inner(left, active)?),
+                Box::new(self.apply_inner(right, active)?),
+            )),
 
-            DimensionExpr::Multiply(left, right) => {
-                Ok(DimensionExpr::Multiply(
-                    Box::new(self.apply_inner(left, active)?),
-                    Box::new(self.apply_inner(right, active)?),
-                ))
-            }
+            DimensionExpr::Multiply(left, right) => Ok(DimensionExpr::Multiply(
+                Box::new(self.apply_inner(left, active)?),
+                Box::new(self.apply_inner(right, active)?),
+            )),
 
-            DimensionExpr::Subtract(left, right) => {
-                Ok(DimensionExpr::Subtract(
-                    Box::new(self.apply_inner(left, active)?),
-                    Box::new(self.apply_inner(right, active)?),
-                ))
-            }
+            DimensionExpr::Subtract(left, right) => Ok(DimensionExpr::Subtract(
+                Box::new(self.apply_inner(left, active)?),
+                Box::new(self.apply_inner(right, active)?),
+            )),
 
-            DimensionExpr::Divide(left, right) => {
-                Ok(DimensionExpr::Divide(
-                    Box::new(self.apply_inner(left, active)?),
-                    Box::new(self.apply_inner(right, active)?),
-                ))
-            }
+            DimensionExpr::Divide(left, right) => Ok(DimensionExpr::Divide(
+                Box::new(self.apply_inner(left, active)?),
+                Box::new(self.apply_inner(right, active)?),
+            )),
         }
     }
 
     /// Applies substitutions to a canonical tensor shape.
-    pub fn apply_shape(
-        &self,
-        shape: &TensorShape,
-    ) -> Result<TensorShape, SymbolicTensorError> {
+    pub fn apply_shape(&self, shape: &TensorShape) -> Result<TensorShape, SymbolicTensorError> {
         let dimensions = shape
             .dimensions
             .iter()
@@ -522,15 +485,10 @@ impl DimensionSubstitution {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SymbolicTensorError {
     /// An input node does not exist.
-    UnknownInput {
-        input: SymbolicExprId,
-    },
+    UnknownInput { input: SymbolicExprId },
 
     /// A graph node identity does not match its position.
-    InvalidNodeIdentity {
-        expected: usize,
-        actual: usize,
-    },
+    InvalidNodeIdentity { expected: usize, actual: usize },
 
     /// A node refers to an invalid dependency.
     InvalidDependency {
@@ -539,20 +497,14 @@ pub enum SymbolicTensorError {
     },
 
     /// A dimension substitution contains a cycle.
-    SubstitutionCycle {
-        identity: AiId,
-    },
+    SubstitutionCycle { identity: AiId },
 }
 
 impl fmt::Display for SymbolicTensorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownInput { input } => {
-                write!(
-                    f,
-                    "symbolic tensor input {} does not exist",
-                    input.index()
-                )
+                write!(f, "symbolic tensor input {} does not exist", input.index())
             }
 
             Self::InvalidNodeIdentity { expected, actual } => {
@@ -573,10 +525,7 @@ impl fmt::Display for SymbolicTensorError {
             }
 
             Self::SubstitutionCycle { identity } => {
-                write!(
-                    f,
-                    "cyclic symbolic dimension substitution for {identity:?}"
-                )
+                write!(f, "cyclic symbolic dimension substitution for {identity:?}")
             }
         }
     }
@@ -614,10 +563,7 @@ mod tests {
         let mut graph = SymbolicTensorGraph::new();
 
         let input = graph
-            .input(
-                identity("input"),
-                shape(vec![DimensionExpr::Constant(4)]),
-            )
+            .input(identity("input"), shape(vec![DimensionExpr::Constant(4)]))
             .expect("input construction");
 
         assert_eq!(input.index(), 0);
@@ -654,17 +600,10 @@ mod tests {
             .expect("second input");
 
         graph
-            .insert(
-                SymbolicTensorOp::Add,
-                vec![first, second],
-                shape(vec![]),
-            )
+            .insert(SymbolicTensorOp::Add, vec![first, second], shape(vec![]))
             .expect("addition");
 
-        assert_eq!(
-            graph.outputs(),
-            vec![SymbolicExprId(2)]
-        );
+        assert_eq!(graph.outputs(), vec![SymbolicExprId(2)]);
     }
 
     #[test]
@@ -676,17 +615,10 @@ mod tests {
             .expect("first input");
 
         let second = graph
-            .insert(
-                SymbolicTensorOp::Add,
-                vec![first],
-                shape(vec![]),
-            )
+            .insert(SymbolicTensorOp::Add, vec![first], shape(vec![]))
             .expect("second node");
 
-        assert_eq!(
-            graph.topological_order(),
-            vec![first, second]
-        );
+        assert_eq!(graph.topological_order(), vec![first, second]);
 
         assert!(graph.validate().is_ok());
     }
@@ -697,10 +629,7 @@ mod tests {
 
         let mut substitution = DimensionSubstitution::new();
 
-        substitution.insert(
-            symbol.clone(),
-            DimensionExpr::Constant(32),
-        );
+        substitution.insert(symbol.clone(), DimensionExpr::Constant(32));
 
         let original = shape(vec![
             DimensionExpr::Constant(8),
@@ -726,9 +655,7 @@ mod tests {
 
         let substitution = DimensionSubstitution::new();
 
-        let expression = DimensionExpr::Constraint(
-            constraint.clone(),
-        );
+        let expression = DimensionExpr::Constraint(constraint.clone());
 
         assert_eq!(
             substitution.apply(&expression),
@@ -743,19 +670,11 @@ mod tests {
 
         let mut substitution = DimensionSubstitution::new();
 
-        substitution.insert(
-            first.clone(),
-            DimensionExpr::Symbol(second.clone()),
-        );
+        substitution.insert(first.clone(), DimensionExpr::Symbol(second.clone()));
 
-        substitution.insert(
-            second.clone(),
-            DimensionExpr::Symbol(first.clone()),
-        );
+        substitution.insert(second.clone(), DimensionExpr::Symbol(first.clone()));
 
-        let result = substitution.apply(
-            &DimensionExpr::Symbol(first),
-        );
+        let result = substitution.apply(&DimensionExpr::Symbol(first));
 
         assert!(matches!(
             result,

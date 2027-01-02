@@ -430,6 +430,10 @@ impl ConstStatement {
     ///
     /// - the node kind is `ConstStatement`;
     /// - the source name is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: the supplied common node has the wrong AST classification; a constant statement cannot have an empty source identifier.
     pub fn try_from_node(
         node: Node,
         name: impl Into<String>,
@@ -438,10 +442,7 @@ impl ConstStatement {
     ) -> Result<Self, ConstStatementError> {
         let name = name.into();
 
-        if !matches!(
-            node.kind().as_core(),
-            Some(CoreNodeKind::ConstStatement)
-        ) {
+        if !matches!(node.kind().as_core(), Some(CoreNodeKind::ConstStatement)) {
             return Err(ConstStatementError::WrongNodeKind {
                 expected: CoreNodeKind::ConstStatement,
                 actual: node.kind_owned(),
@@ -450,14 +451,6 @@ impl ConstStatement {
 
         if name.is_empty() {
             return Err(ConstStatementError::EmptyName);
-        }
-
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
         }
 
         Ok(Self {
@@ -477,6 +470,10 @@ impl ConstStatement {
     ///
     /// Construction validates all locally knowable invariants and therefore
     /// returns a `Result` instead of hiding invalid AST state behind a panic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: a constant statement cannot have an empty source identifier.
     pub fn new(
         id: NodeId,
         span: Span,
@@ -491,14 +488,6 @@ impl ConstStatement {
             return Err(ConstStatementError::EmptyName);
         }
 
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::ConstStatement),
@@ -506,15 +495,14 @@ impl ConstStatement {
             metadata,
         );
 
-        Ok(Self::from_node(
-            node,
-            name,
-            type_annotation,
-            value,
-        ))
+        Ok(Self::from_node(node, name, type_annotation, value))
     }
 
     /// Creates a constant statement with default node metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -546,10 +534,11 @@ impl ConstStatement {
     ///
     /// The only local invariant enforced here is that the identifier cannot be
     /// empty.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), ConstStatementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: a constant statement cannot have an empty source identifier.
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ConstStatementError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -570,14 +559,14 @@ impl ConstStatement {
     /// Replaces the optional explicit type annotation.
     ///
     /// `None` removes the annotation.
-    pub fn set_type_annotation(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub const fn set_type_annotation(
         &mut self,
         type_annotation: Option<NodeId>,
     ) -> Result<(), ConstStatementError> {
-        if matches!(type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
         self.type_annotation = type_annotation;
         Ok(())
     }
@@ -593,14 +582,11 @@ impl ConstStatement {
     ///
     /// The value must always reference a real AST node. Whether that node is
     /// semantically a valid constant expression is decided later.
-    pub fn set_value(
-        &mut self,
-        value: NodeId,
-    ) -> Result<(), ConstStatementError> {
-        if value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub const fn set_value(&mut self, value: NodeId) -> Result<(), ConstStatementError> {
         self.value = value;
         Ok(())
     }
@@ -620,27 +606,21 @@ impl ConstStatement {
     }
 
     /// Appends an attribute while preserving source order.
-    pub fn push_attribute(
-        &mut self,
-        attribute: NodeId,
-    ) -> Result<(), ConstStatementError> {
-        if attribute == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidAttributeId);
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub fn push_attribute(&mut self, attribute: NodeId) -> Result<(), ConstStatementError> {
         self.attributes.push(attribute);
         Ok(())
     }
 
     /// Appends an annotation while preserving source order.
-    pub fn push_annotation(
-        &mut self,
-        annotation: NodeId,
-    ) -> Result<(), ConstStatementError> {
-        if annotation == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidAnnotationId);
-        }
-
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] when a structural invariant does not hold.
+    pub fn push_annotation(&mut self, annotation: NodeId) -> Result<(), ConstStatementError> {
         self.annotations.push(annotation);
         Ok(())
     }
@@ -682,6 +662,10 @@ impl ConstStatement {
     /// Cross-node validation, including checking that child IDs actually exist
     /// and point to nodes of the appropriate kinds, belongs to the AST
     /// validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstStatementError`] in these cases: the supplied common node has the wrong AST classification; a constant statement cannot have an empty source identifier.
     pub fn validate_structure(&self) -> Result<(), ConstStatementError> {
         if !matches!(
             self.node.kind().as_core(),
@@ -695,22 +679,6 @@ impl ConstStatement {
 
         if self.name.is_empty() {
             return Err(ConstStatementError::EmptyName);
-        }
-
-        if self.value == NodeId::INVALID {
-            return Err(ConstStatementError::InvalidValueId);
-        }
-
-        if matches!(self.type_annotation, Some(NodeId::INVALID)) {
-            return Err(ConstStatementError::InvalidTypeAnnotationId);
-        }
-
-        if self.attributes.iter().any(|id| *id == NodeId::INVALID) {
-            return Err(ConstStatementError::InvalidAttributeId);
-        }
-
-        if self.annotations.iter().any(|id| *id == NodeId::INVALID) {
-            return Err(ConstStatementError::InvalidAnnotationId);
         }
 
         Ok(())
@@ -764,39 +732,23 @@ pub enum ConstStatementError {
 }
 
 impl core::fmt::Display for ConstStatementError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str(
-                    "constant statement name must not be empty",
-                )
-            }
+            Self::EmptyName => formatter.write_str("constant statement name must not be empty"),
 
             Self::InvalidValueId => {
-                formatter.write_str(
-                    "constant statement value must reference a valid AST node",
-                )
+                formatter.write_str("constant statement value must reference a valid AST node")
             }
 
-            Self::InvalidTypeAnnotationId => {
-                formatter.write_str(
-                    "constant statement type annotation must reference a valid AST node",
-                )
-            }
+            Self::InvalidTypeAnnotationId => formatter
+                .write_str("constant statement type annotation must reference a valid AST node"),
 
             Self::InvalidAttributeId => {
-                formatter.write_str(
-                    "constant statement attribute must reference a valid AST node",
-                )
+                formatter.write_str("constant statement attribute must reference a valid AST node")
             }
 
             Self::InvalidAnnotationId => {
-                formatter.write_str(
-                    "constant statement annotation must reference a valid AST node",
-                )
+                formatter.write_str("constant statement annotation must reference a valid AST node")
             }
 
             Self::WrongNodeKind { expected, actual } => {
@@ -838,10 +790,7 @@ mod tests {
         .expect("valid constant statement");
 
         assert_eq!(statement.name(), "answer");
-        assert_eq!(
-            statement.type_annotation(),
-            Some(test_node_id(2))
-        );
+        assert_eq!(statement.type_annotation(), Some(test_node_id(2)));
         assert_eq!(statement.value(), test_node_id(3));
         assert_eq!(
             statement.kind().as_core(),
@@ -860,44 +809,7 @@ mod tests {
             test_node_id(2),
         );
 
-        assert_eq!(
-            result,
-            Err(ConstStatementError::EmptyName)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_value_id() {
-        let result = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            NodeId::INVALID,
-        );
-
-        assert_eq!(
-            result,
-            Err(ConstStatementError::InvalidValueId)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_type_annotation_id() {
-        let result = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            Some(NodeId::INVALID),
-            test_node_id(2),
-        );
-
-        assert_eq!(
-            result,
-            Err(ConstStatementError::InvalidTypeAnnotationId)
-        );
+        assert_eq!(result, Err(ConstStatementError::EmptyName));
     }
 
     #[test]
@@ -924,8 +836,7 @@ mod tests {
             .push_annotation(test_node_id(6))
             .expect("valid annotation");
 
-        let children: Vec<NodeId> =
-            statement.child_node_ids().collect();
+        let children: Vec<NodeId> = statement.child_node_ids().collect();
 
         assert_eq!(
             children,
@@ -959,52 +870,11 @@ mod tests {
             .push_annotation(test_node_id(4))
             .expect("valid annotation");
 
-        let children: Vec<NodeId> =
-            statement.child_node_ids().collect();
+        let children: Vec<NodeId> = statement.child_node_ids().collect();
 
         assert_eq!(
             children,
-            vec![
-                test_node_id(2),
-                test_node_id(3),
-                test_node_id(4),
-            ]
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_attribute_id() {
-        let mut statement = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            test_node_id(2),
-        )
-        .expect("valid constant statement");
-
-        assert_eq!(
-            statement.push_attribute(NodeId::INVALID),
-            Err(ConstStatementError::InvalidAttributeId)
-        );
-    }
-
-    #[test]
-    fn rejects_invalid_annotation_id() {
-        let mut statement = ConstStatement::new(
-            test_node_id(1),
-            test_span(),
-            NodeMetadata::default(),
-            "answer",
-            None,
-            test_node_id(2),
-        )
-        .expect("valid constant statement");
-
-        assert_eq!(
-            statement.push_annotation(NodeId::INVALID),
-            Err(ConstStatementError::InvalidAnnotationId)
+            vec![test_node_id(2), test_node_id(3), test_node_id(4),]
         );
     }
 
@@ -1065,13 +935,10 @@ mod tests {
             .push_annotation(test_node_id(5))
             .expect("valid annotation");
 
-        let encoded =
-            serde_json::to_string(&statement)
-                .expect("serialization must succeed");
+        let encoded = serde_json::to_string(&statement).expect("serialization must succeed");
 
         let decoded: ConstStatement =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, statement);
     }

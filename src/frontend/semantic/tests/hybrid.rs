@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -50,10 +49,9 @@ use std::collections::BTreeSet;
 
 use crate::frontend::semantic::domains::hybrid::{
     validate_hybrid, HybridCompletion, HybridContextFailure, HybridDependency,
-    HybridDependencyKind, HybridDomainId, HybridEntityId, HybridInputError,
-    HybridIssueKind, HybridIssueSeverity, HybridNode, HybridNodeKind,
-    HybridOperationId, HybridProgram, HybridSemanticContext, HybridValue,
-    HybridValueInput,
+    HybridDependencyKind, HybridDomainId, HybridEntityId, HybridInputError, HybridIssueKind,
+    HybridIssueSeverity, HybridNode, HybridNodeKind, HybridOperationId, HybridProgram,
+    HybridSemanticContext, HybridValue, HybridValueInput,
 };
 
 /// A controllable fake of the shared semantic services.
@@ -74,30 +72,23 @@ struct TestContext {
 }
 
 impl HybridSemanticContext for TestContext {
-    fn validate_operation(
-        &self,
-        node: &HybridNode,
-    ) -> Result<(), HybridContextFailure> {
+    fn validate_operation(&self, node: &HybridNode) -> Result<(), HybridContextFailure> {
         let operation = node.operation().qualified_name();
 
         if self.incomplete_operations.contains(&operation) {
-            return Err(
-                HybridContextFailure::incomplete(
-                    "TEST_OPERATION_INCOMPLETE",
-                    format!("operation `{operation}` could not be resolved"),
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::incomplete(
+                "TEST_OPERATION_INCOMPLETE",
+                format!("operation `{operation}` could not be resolved"),
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         if self.invalid_operations.contains(&operation) {
-            return Err(
-                HybridContextFailure::invalid(
-                    "TEST_OPERATION_INVALID",
-                    format!("operation `{operation}` violates its contract"),
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::invalid(
+                "TEST_OPERATION_INVALID",
+                format!("operation `{operation}` violates its contract"),
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         Ok(())
@@ -113,28 +104,22 @@ impl HybridSemanticContext for TestContext {
         let pair = (value_type.to_owned(), expected_type.to_owned());
 
         if self.incomplete_types.contains(&pair) {
-            return Err(
-                HybridContextFailure::incomplete(
-                    "TEST_TYPE_INCOMPLETE",
-                    format!(
-                        "compatibility of `{value_type}` with `{expected_type}` \
+            return Err(HybridContextFailure::incomplete(
+                "TEST_TYPE_INCOMPLETE",
+                format!(
+                    "compatibility of `{value_type}` with `{expected_type}` \
                          could not be established"
-                    ),
-                )
-                .expect("non-empty test diagnostic"),
-            );
+                ),
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         if self.invalid_types.contains(&pair) {
-            return Err(
-                HybridContextFailure::invalid(
-                    "TEST_TYPE_INVALID",
-                    format!(
-                        "`{value_type}` is not compatible with `{expected_type}`"
-                    ),
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::invalid(
+                "TEST_TYPE_INVALID",
+                format!("`{value_type}` is not compatible with `{expected_type}`"),
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         Ok(())
@@ -152,23 +137,19 @@ impl HybridSemanticContext for TestContext {
         );
 
         if self.incomplete_transitions.contains(&transition) {
-            return Err(
-                HybridContextFailure::incomplete(
-                    "TEST_TRANSITION_INCOMPLETE",
-                    "domain-transition validity could not be established",
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::incomplete(
+                "TEST_TRANSITION_INCOMPLETE",
+                "domain-transition validity could not be established",
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         if self.invalid_transitions.contains(&transition) {
-            return Err(
-                HybridContextFailure::invalid(
-                    "TEST_TRANSITION_INVALID",
-                    "the domain transition is not permitted",
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::invalid(
+                "TEST_TRANSITION_INVALID",
+                "the domain transition is not permitted",
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         Ok(())
@@ -180,23 +161,19 @@ impl HybridSemanticContext for TestContext {
         _members: &[&HybridNode],
     ) -> Result<(), HybridContextFailure> {
         if self.incomplete_sync_groups.contains(group) {
-            return Err(
-                HybridContextFailure::incomplete(
-                    "TEST_SYNC_INCOMPLETE",
-                    "synchronization validity could not be established",
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::incomplete(
+                "TEST_SYNC_INCOMPLETE",
+                "synchronization validity could not be established",
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         if self.invalid_sync_groups.contains(group) {
-            return Err(
-                HybridContextFailure::invalid(
-                    "TEST_SYNC_INVALID",
-                    "the synchronization group violates its contract",
-                )
-                .expect("non-empty test diagnostic"),
-            );
+            return Err(HybridContextFailure::invalid(
+                "TEST_SYNC_INVALID",
+                "the synchronization group violates its contract",
+            )
+            .expect("non-empty test diagnostic"));
         }
 
         Ok(())
@@ -212,21 +189,16 @@ fn domain(namespace: &str, name: &str) -> HybridDomainId {
 }
 
 fn operation(domain_id: HybridDomainId, name: &str) -> HybridOperationId {
-    HybridOperationId::new(domain_id, name)
-        .expect("test operation identity must be valid")
+    HybridOperationId::new(domain_id, name).expect("test operation identity must be valid")
 }
 
 fn value(id: &str, domain_id: HybridDomainId, type_id: &str) -> HybridValue {
-    HybridValue::new(entity(id), domain_id, type_id, None)
-        .expect("test value must be well formed")
+    HybridValue::new(entity(id), domain_id, type_id, None).expect("test value must be well formed")
 }
 
 fn input(id: &str, expected_type: Option<&str>) -> HybridValueInput {
-    HybridValueInput::new(
-        entity(id),
-        expected_type.map(str::to_owned),
-    )
-    .expect("test input must be well formed")
+    HybridValueInput::new(entity(id), expected_type.map(str::to_owned))
+        .expect("test input must be well formed")
 }
 
 fn node(
@@ -250,21 +222,14 @@ fn report(program: &HybridProgram) -> crate::frontend::semantic::domains::hybrid
     validate_hybrid(program, &TestContext::default())
 }
 
-fn has_issue(
-    program: &HybridProgram,
-    expected: HybridIssueKind,
-) -> bool {
+fn has_issue(program: &HybridProgram, expected: HybridIssueKind) -> bool {
     report(program)
         .issues()
         .iter()
         .any(|issue| issue.kind() == expected)
 }
 
-fn add_simple_node(
-    program: &mut HybridProgram,
-    id: &str,
-    domain_id: HybridDomainId,
-) {
+fn add_simple_node(program: &mut HybridProgram, id: &str, domain_id: HybridDomainId) {
     program.add_node(node(
         id,
         operation(domain_id, "compute"),
@@ -365,11 +330,7 @@ fn hdl_to_classical_flow_uses_the_shared_boundary_contract() {
 #[test]
 fn unknown_input_value_is_an_error_not_a_success() {
     let mut program = HybridProgram::new();
-    add_simple_node(
-        &mut program,
-        "consumer",
-        domain("zamani", "classical"),
-    );
+    add_simple_node(&mut program, "consumer", domain("zamani", "classical"));
 
     let consumer = node(
         "consumer-with-missing-input",
@@ -400,12 +361,7 @@ fn duplicate_node_identities_are_rejected() {
         Vec::new(),
         Vec::new(),
     ));
-    program.add_node(node(
-        "duplicate",
-        operation_id,
-        Vec::new(),
-        Vec::new(),
-    ));
+    program.add_node(node("duplicate", operation_id, Vec::new(), Vec::new()));
 
     assert!(has_issue(&program, HybridIssueKind::DuplicateNode));
 }
@@ -497,10 +453,7 @@ fn incomplete_type_check_never_produces_valid_result() {
     ));
 
     let context = TestContext {
-        incomplete_types: BTreeSet::from([(
-            "UnresolvedType".into(),
-            "ExpectedType".into(),
-        )]),
+        incomplete_types: BTreeSet::from([("UnresolvedType".into(), "ExpectedType".into())]),
         ..TestContext::default()
     };
     let result = validate_hybrid(&program, &context);
@@ -672,11 +625,7 @@ fn duplicate_dependency_edges_are_reported() {
     add_simple_node(&mut program, "a", domain_id.clone());
     add_simple_node(&mut program, "b", domain_id);
 
-    let edge = HybridDependency::new(
-        entity("a"),
-        entity("b"),
-        HybridDependencyKind::Ordering,
-    );
+    let edge = HybridDependency::new(entity("a"), entity("b"), HybridDependencyKind::Ordering);
     program.add_dependency(edge.clone());
     program.add_dependency(edge);
 
@@ -778,9 +727,10 @@ fn feedback_edges_are_preserved_without_being_misclassified_as_ordinary_cycles()
     let result = report(&program);
 
     assert!(
-        !result.issues().iter().any(|issue| {
-            issue.kind() == HybridIssueKind::DependencyCycle
-        }),
+        !result
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == HybridIssueKind::DependencyCycle }),
         "explicit feedback is delegated to domain-specific validation"
     );
 }
@@ -798,7 +748,11 @@ fn future_domains_and_extension_operations_need_no_core_enum_change() {
         "future-node",
         future_operation,
         Vec::new(),
-        vec![value("future-result", future_domain, "future.example::Value")],
+        vec![value(
+            "future-result",
+            future_domain,
+            "future.example::Value",
+        )],
     ));
 
     let result = report(&program);
@@ -872,7 +826,7 @@ fn diagnostics_are_deterministic_for_identical_inputs() {
 
     program.add_node(node(
         "consumer",
-        operation(classical.clone(), "consume"),
+        operation(classical, "consume"),
         vec![input("missing-a", None), input("missing-b", None)],
         Vec::new(),
     ));
@@ -901,16 +855,13 @@ fn diagnostics_are_deterministic_for_identical_inputs() {
 fn grammar_contracts_for_hybrid_composition_exist_and_remain_nonempty() {
     // Paths are relative to this test file:
     // src/frontend/semantic/tests/hybrid.rs -> repository root.
-    const HYBRID: &str =
-        include_str!("../../../../grammar/hybrid/hybrid.g4");
-    const CLASSICAL_QUANTUM: &str =
-        include_str!("../../../../grammar/hybrid/classical-quantum.g4");
+    const HYBRID: &str = include_str!("../../../../grammar/hybrid/hybrid.g4");
+    const CLASSICAL_QUANTUM: &str = include_str!("../../../../grammar/hybrid/classical-quantum.g4");
     const CLASSICAL_QUANTUM_BOUNDARY: &str =
         include_str!("../../../../grammar/hybrid/classical-quantum-boundary.g4");
     const QUANTUM_CLASSICAL_CONTROL: &str =
         include_str!("../../../../grammar/hybrid/quantum-classical-control.g4");
-    const HYBRID_RESOURCES: &str =
-        include_str!("../../../../grammar/hybrid/hybrid-resources.g4");
+    const HYBRID_RESOURCES: &str = include_str!("../../../../grammar/hybrid/hybrid-resources.g4");
     const MID_CIRCUIT_CONTROL: &str =
         include_str!("../../../../grammar/quantum/mid-circuit-control.g4");
 
@@ -933,8 +884,7 @@ fn grammar_contracts_for_hybrid_composition_exist_and_remain_nonempty() {
         "hybrid grammar should identify the hybrid composition domain"
     );
     assert!(
-        CLASSICAL_QUANTUM.contains("classical")
-            || CLASSICAL_QUANTUM.contains("Classical"),
+        CLASSICAL_QUANTUM.contains("classical") || CLASSICAL_QUANTUM.contains("Classical"),
         "classical/quantum grammar should document its domain boundary"
     );
     assert!(
@@ -943,8 +893,7 @@ fn grammar_contracts_for_hybrid_composition_exist_and_remain_nonempty() {
         "hybrid control grammar should identify its control boundary"
     );
     assert!(
-        HYBRID_RESOURCES.contains("resource")
-            || HYBRID_RESOURCES.contains("Resource"),
+        HYBRID_RESOURCES.contains("resource") || HYBRID_RESOURCES.contains("Resource"),
         "hybrid resource adapter should identify its resource boundary"
     );
 }

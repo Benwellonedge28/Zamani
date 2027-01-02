@@ -311,16 +311,11 @@ pub enum CompatibilityDirection {
 impl CompatibilityDirection {
     /// Determines the direction between two versions.
     #[must_use]
-    pub const fn between(
-        source: SchemaVersion,
-        target: SchemaVersion,
-    ) -> Self {
-        if source == target {
-            Self::Identity
-        } else if source < target {
-            Self::Forward
-        } else {
-            Self::Backward
+    pub fn between(source: SchemaVersion, target: SchemaVersion) -> Self {
+        match source.cmp(&target) {
+            std::cmp::Ordering::Equal => Self::Identity,
+            std::cmp::Ordering::Less => Self::Forward,
+            std::cmp::Ordering::Greater => Self::Backward,
         }
     }
 }
@@ -452,6 +447,10 @@ pub struct MigrationId(String);
 
 impl MigrationId {
     /// Creates a migration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: migration identifier is empty or invalid.
     pub fn new<S>(id: S) -> Result<Self, CompatibilityError>
     where
         S: Into<String>,
@@ -610,21 +609,19 @@ impl CompatibilityReport {
 
     /// Returns the number of executed migrations.
     #[must_use]
-    pub fn step_count(&self) -> usize {
+    pub const fn step_count(&self) -> usize {
         self.steps.len()
     }
 
     /// Returns whether every migration in the report was lossless.
     #[must_use]
     pub fn is_lossless(&self) -> bool {
-        self.steps
-            .iter()
-            .all(|step| step.semantics.is_lossless())
+        self.steps.iter().all(|step| step.semantics.is_lossless())
     }
 }
 
 /// Migrated document and its compatibility report.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MigrationResult {
     /// The migrated document.
     pub document: Value,
@@ -670,28 +667,16 @@ pub enum CompatibilityError {
     MigrationStepLimitExceeded,
 
     /// Input document exceeded the configured byte budget.
-    DocumentTooLarge {
-        actual: u64,
-        limit: u64,
-    },
+    DocumentTooLarge { actual: u64, limit: u64 },
 
     /// Migrated output exceeded the configured byte budget.
-    OutputTooLarge {
-        actual: u64,
-        limit: u64,
-    },
+    OutputTooLarge { actual: u64, limit: u64 },
 
     /// Document nesting exceeded the configured limit.
-    DocumentTooDeep {
-        depth: u64,
-        limit: u64,
-    },
+    DocumentTooDeep { depth: u64, limit: u64 },
 
     /// Migration metadata exceeded its configured size.
-    MetadataTooLarge {
-        actual: u64,
-        limit: u64,
-    },
+    MetadataTooLarge { actual: u64, limit: u64 },
 
     /// A migration is forbidden by the requested policy.
     MigrationPolicyViolation {
@@ -700,15 +685,10 @@ pub enum CompatibilityError {
     },
 
     /// A migration function failed.
-    MigrationFailed {
-        id: String,
-        error: MigrationError,
-    },
+    MigrationFailed { id: String, error: MigrationError },
 
     /// A migration produced an invalid JSON value.
-    InvalidMigrationOutput {
-        id: String,
-    },
+    InvalidMigrationOutput { id: String },
 
     /// A migration returned the wrong conceptual target.
     ///
@@ -725,9 +705,7 @@ pub enum CompatibilityError {
 impl fmt::Display for CompatibilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidMigrationId => {
-                formatter.write_str("migration identifier cannot be empty")
-            }
+            Self::InvalidMigrationId => formatter.write_str("migration identifier cannot be empty"),
             Self::DuplicateMigration { source, target } => {
                 write!(
                     formatter,
@@ -771,10 +749,7 @@ impl fmt::Display for CompatibilityError {
                 )
             }
             Self::DocumentTooDeep { depth, limit } => {
-                write!(
-                    formatter,
-                    "document depth {depth} exceeds limit {limit}"
-                )
+                write!(formatter, "document depth {depth} exceeds limit {limit}")
             }
             Self::MetadataTooLarge { actual, limit } => {
                 write!(
@@ -820,10 +795,7 @@ pub enum MigrationError {
     MissingField(String),
 
     /// A field had the wrong type.
-    InvalidFieldType {
-        field: String,
-        expected: String,
-    },
+    InvalidFieldType { field: String, expected: String },
 
     /// A migration detected a semantic incompatibility.
     SemanticIncompatibility(String),
@@ -912,10 +884,11 @@ impl MigrationRegistry {
     /// - identity migrations;
     /// - empty identifiers;
     /// - duplicate directed transitions.
-    pub fn register(
-        &mut self,
-        migration: Migration,
-    ) -> Result<(), CompatibilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
+    pub fn register(&mut self, migration: Migration) -> Result<(), CompatibilityError> {
         if migration.source == migration.target {
             return Err(CompatibilityError::DuplicateMigration {
                 source: migration.source,
@@ -944,10 +917,11 @@ impl MigrationRegistry {
     ///
     /// If any migration is invalid or duplicated, none of the supplied
     /// migrations are added.
-    pub fn register_all<I>(
-        &mut self,
-        migrations: I,
-    ) -> Result<(), CompatibilityError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
+    pub fn register_all<I>(&mut self, migrations: I) -> Result<(), CompatibilityError>
     where
         I: IntoIterator<Item = Migration>,
     {
@@ -987,11 +961,7 @@ impl MigrationRegistry {
 
     /// Returns a registered direct migration.
     #[must_use]
-    pub fn get(
-        &self,
-        source: SchemaVersion,
-        target: SchemaVersion,
-    ) -> Option<&Migration> {
+    pub fn get(&self, source: SchemaVersion, target: SchemaVersion) -> Option<&Migration> {
         self.migrations.get(&(source, target))
     }
 
@@ -1009,6 +979,10 @@ impl MigrationRegistry {
     ///
     /// This verifies structural properties only. It does not execute migration
     /// functions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the requested migration already exists; migration identifier is empty or invalid.
     pub fn validate(&self) -> Result<(), CompatibilityError> {
         for migration in self.migrations.values() {
             if migration.source == migration.target {
@@ -1027,6 +1001,14 @@ impl MigrationRegistry {
     }
 
     /// Determines the migration path without executing migrations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: the registry contains too many migrations for the supplied limits; migration graph search exceeded its configured budget; migration path exceeded the configured length; no compatible migration path exists; or when `validate` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn find_path(
         &self,
         source: SchemaVersion,
@@ -1043,9 +1025,7 @@ impl MigrationRegistry {
             let count = u64::try_from(self.migrations.len()).unwrap_or(u64::MAX);
 
             if count > limit {
-                return Err(
-                    CompatibilityError::MigrationRegistryLimitExceeded,
-                );
+                return Err(CompatibilityError::MigrationRegistryLimitExceeded);
             }
         }
 
@@ -1072,9 +1052,7 @@ impl MigrationRegistry {
 
             if let Some(limit) = limits.max_path_search_states {
                 if explored > limit {
-                    return Err(
-                        CompatibilityError::PathSearchLimitExceeded,
-                    );
+                    return Err(CompatibilityError::PathSearchLimitExceeded);
                 }
             }
 
@@ -1109,9 +1087,7 @@ impl MigrationRegistry {
                     let length = u64::try_from(next_length).unwrap_or(u64::MAX);
 
                     if length > limit {
-                        return Err(
-                            CompatibilityError::PathLengthLimitExceeded,
-                        );
+                        return Err(CompatibilityError::PathLengthLimitExceeded);
                     }
                 }
 
@@ -1163,6 +1139,10 @@ impl MigrationRegistry {
     /// 4. deterministic migration execution;
     /// 5. output resource validation;
     /// 6. result reporting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] when the migration fails.
     pub fn migrate(
         &self,
         document: Value,
@@ -1180,6 +1160,10 @@ impl MigrationRegistry {
     }
 
     /// Migrates a document under an explicit compatibility policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityError`] in these cases: A migration is forbidden by the requested policy; migration execution exceeded its configured step budget; the requested migration does not exist; A migration function failed; or when `validate_document_limits`, `find_path`, `apply` or `validate_migration_output` fails.
     pub fn migrate_with_policy(
         &self,
         document: Value,
@@ -1217,36 +1201,29 @@ impl MigrationRegistry {
             let count = u64::try_from(steps.len()).unwrap_or(u64::MAX);
 
             if count > limit {
-                return Err(
-                    CompatibilityError::MigrationStepLimitExceeded,
-                );
+                return Err(CompatibilityError::MigrationStepLimitExceeded);
             }
         }
 
         let mut current = document;
 
         for step in &steps {
-            let migration = self
-                .migrations
-                .get(&(step.source, step.target))
-                .ok_or(CompatibilityError::MissingMigration {
+            let migration = self.migrations.get(&(step.source, step.target)).ok_or(
+                CompatibilityError::MissingMigration {
                     source: step.source,
                     target: step.target,
-                })?;
-
-            current = migration.apply(current).map_err(|error| {
-                CompatibilityError::MigrationFailed {
-                    id: migration.id.to_owned(),
-                    error,
-                }
-            })?;
-
-            validate_migration_output(
-                &current,
-                migration,
-                step.target,
-                limits,
+                },
             )?;
+
+            current =
+                migration
+                    .apply(current)
+                    .map_err(|error| CompatibilityError::MigrationFailed {
+                        id: migration.id.to_owned(),
+                        error,
+                    })?;
+
+            validate_migration_output(&current, migration, step.target, limits)?;
         }
 
         Ok(MigrationResult {
@@ -1279,36 +1256,37 @@ impl MigrationRegistry {
 /// `schema.rs` may use a richer schema envelope, but when a generic JSON
 /// document is passed through compatibility infrastructure, this helper gives
 /// the compatibility layer a stable convention.
-pub fn extract_schema_version(
-    document: &Value,
-) -> Result<SchemaVersion, CompatibilityError> {
-    let object = document.as_object().ok_or_else(|| {
-        CompatibilityError::MigrationFailed {
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: A migration function failed; or when `as_u64` fails.
+pub fn extract_schema_version(document: &Value) -> Result<SchemaVersion, CompatibilityError> {
+    let object = document
+        .as_object()
+        .ok_or_else(|| CompatibilityError::MigrationFailed {
             id: "schema-version-extraction".to_owned(),
             error: MigrationError::InvalidDocument(
                 "ZQN compatibility documents must be JSON objects".to_owned(),
             ),
-        }
-    })?;
+        })?;
 
-    let value = object.get("schema_version").ok_or_else(|| {
-        CompatibilityError::MigrationFailed {
-            id: "schema-version-extraction".to_owned(),
-            error: MigrationError::MissingField(
-                "schema_version".to_owned(),
-            ),
-        }
-    })?;
+    let value =
+        object
+            .get("schema_version")
+            .ok_or_else(|| CompatibilityError::MigrationFailed {
+                id: "schema-version-extraction".to_owned(),
+                error: MigrationError::MissingField("schema_version".to_owned()),
+            })?;
 
-    let number = value.as_u64().ok_or_else(|| {
-        CompatibilityError::MigrationFailed {
+    let number = value
+        .as_u64()
+        .ok_or_else(|| CompatibilityError::MigrationFailed {
             id: "schema-version-extraction".to_owned(),
             error: MigrationError::InvalidFieldType {
                 field: "schema_version".to_owned(),
                 expected: "unsigned integer".to_owned(),
             },
-        }
-    })?;
+        })?;
 
     Ok(SchemaVersion::new(number))
 }
@@ -1318,6 +1296,10 @@ pub fn extract_schema_version(
 /// A migration should normally use this function as its final operation.
 ///
 /// It intentionally does not mutate qubit identities or other semantic fields.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] in these cases: the input document did not contain the structure required by the migration.
 pub fn set_schema_version(
     document: &mut Value,
     version: SchemaVersion,
@@ -1328,10 +1310,7 @@ pub fn set_schema_version(
         )
     })?;
 
-    object.insert(
-        "schema_version".to_owned(),
-        Value::from(version.get()),
-    );
+    object.insert("schema_version".to_owned(), Value::from(version.get()));
 
     Ok(())
 }
@@ -1365,9 +1344,11 @@ pub fn versioned_migration(
      * undesirable in production.
      */
 
-    fn unsupported(
-        _document: Value,
-    ) -> Result<Value, MigrationError> {
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
+    fn unsupported(_document: Value) -> Result<Value, MigrationError> {
         Err(MigrationError::Rejected(
             "versioned_migration requires an explicit migration function; \
              define the migration function in the schema migration module"
@@ -1410,15 +1391,12 @@ fn validate_document_limits(
     limits: &CompatibilityLimits,
 ) -> Result<(), CompatibilityError> {
     if let Some(limit) = limits.max_document_bytes {
-        let actual = serde_json::to_vec(document)
-            .map(|bytes| u64::try_from(bytes.len()).unwrap_or(u64::MAX))
-            .unwrap_or(u64::MAX);
+        let actual = serde_json::to_vec(document).map_or(u64::MAX, |bytes| {
+            u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+        });
 
         if actual > limit {
-            return Err(CompatibilityError::DocumentTooLarge {
-                actual,
-                limit,
-            });
+            return Err(CompatibilityError::DocumentTooLarge { actual, limit });
         }
     }
 
@@ -1426,30 +1404,28 @@ fn validate_document_limits(
 
     if let Some(limit) = limits.max_document_depth {
         if depth > limit {
-            return Err(CompatibilityError::DocumentTooDeep {
-                depth,
-                limit,
-            });
+            return Err(CompatibilityError::DocumentTooDeep { depth, limit });
         }
     }
 
     Ok(())
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_output_size(
     document: &Value,
     limits: &CompatibilityLimits,
 ) -> Result<(), CompatibilityError> {
     if let Some(limit) = limits.max_output_bytes {
-        let actual = serde_json::to_vec(document)
-            .map(|bytes| u64::try_from(bytes.len()).unwrap_or(u64::MAX))
-            .unwrap_or(u64::MAX);
+        let actual = serde_json::to_vec(document).map_or(u64::MAX, |bytes| {
+            u64::try_from(bytes.len()).unwrap_or(u64::MAX)
+        });
 
         if actual > limit {
-            return Err(CompatibilityError::OutputTooLarge {
-                actual,
-                limit,
-            });
+            return Err(CompatibilityError::OutputTooLarge { actual, limit });
         }
     }
 
@@ -1472,21 +1448,18 @@ fn json_depth(value: &Value) -> u64 {
             .unwrap_or(0)
             .saturating_add(1),
 
-        Value::Null
-        | Value::Bool(_)
-        | Value::Number(_)
-        | Value::String(_) => 0,
+        Value::Null | Value::Bool(_) | Value::Number(_) | Value::String(_) => 0,
     }
 }
 
 /// Validates a compatibility report against the requested transition.
-pub fn validate_report(
-    report: &CompatibilityReport,
-) -> Result<(), CompatibilityError> {
+///
+/// # Errors
+///
+/// Returns a [`CompatibilityError`] in these cases: no compatible migration path exists.
+pub fn validate_report(report: &CompatibilityReport) -> Result<(), CompatibilityError> {
     if report.source == report.target {
-        if !report.steps.is_empty()
-            || report.direction != CompatibilityDirection::Identity
-        {
+        if !report.steps.is_empty() || report.direction != CompatibilityDirection::Identity {
             return Err(CompatibilityError::NoMigrationPath {
                 source: report.source,
                 target: report.target,
@@ -1523,9 +1496,7 @@ pub fn validate_report(
         });
     }
 
-    if report.direction
-        != CompatibilityDirection::between(report.source, report.target)
-    {
+    if report.direction != CompatibilityDirection::between(report.source, report.target) {
         return Err(CompatibilityError::NoMigrationPath {
             source: report.source,
             target: report.target,
@@ -1537,28 +1508,19 @@ pub fn validate_report(
 
 /// Determines whether two schema versions are identical.
 #[must_use]
-pub const fn is_same_schema(
-    left: SchemaVersion,
-    right: SchemaVersion,
-) -> bool {
+pub fn is_same_schema(left: SchemaVersion, right: SchemaVersion) -> bool {
     left == right
 }
 
 /// Determines whether a source schema is older than a target schema.
 #[must_use]
-pub const fn is_forward_compatible(
-    source: SchemaVersion,
-    target: SchemaVersion,
-) -> bool {
+pub fn is_forward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
     source <= target
 }
 
 /// Determines whether a source schema is newer than a target schema.
 #[must_use]
-pub const fn is_backward_compatible(
-    source: SchemaVersion,
-    target: SchemaVersion,
-) -> bool {
+pub fn is_backward_compatible(source: SchemaVersion, target: SchemaVersion) -> bool {
     source >= target
 }
 
@@ -1566,92 +1528,61 @@ pub const fn is_backward_compatible(
 mod tests {
     use super::*;
 
-    fn v1_to_v2(
-        mut document: Value,
-    ) -> Result<Value, MigrationError> {
-        let object = document.as_object_mut().ok_or_else(|| {
-            MigrationError::InvalidDocument("object required".to_owned())
-        })?;
+    fn v1_to_v2(mut document: Value) -> Result<Value, MigrationError> {
+        let object = document
+            .as_object_mut()
+            .ok_or_else(|| MigrationError::InvalidDocument("object required".to_owned()))?;
 
         if let Some(noise) = object.get_mut("noise") {
             if let Some(noise_object) = noise.as_object_mut() {
-                if let Some(value) =
-                    noise_object.remove("probability")
-                {
-                    noise_object.insert(
-                        "rate".to_owned(),
-                        value,
-                    );
+                if let Some(value) = noise_object.remove("probability") {
+                    noise_object.insert("rate".to_owned(), value);
                 }
             }
         }
 
-        set_schema_version(
-            &mut document,
-            SchemaVersion::new(2),
-        )?;
+        set_schema_version(&mut document, SchemaVersion::new(2))?;
 
         Ok(document)
     }
 
-    fn v2_to_v3(
-        mut document: Value,
-    ) -> Result<Value, MigrationError> {
-        let object = document.as_object_mut().ok_or_else(|| {
-            MigrationError::InvalidDocument("object required".to_owned())
-        })?;
+    fn v2_to_v3(mut document: Value) -> Result<Value, MigrationError> {
+        let object = document
+            .as_object_mut()
+            .ok_or_else(|| MigrationError::InvalidDocument("object required".to_owned()))?;
 
         object.insert(
             "migration_marker".to_owned(),
             Value::String("v3".to_owned()),
         );
 
-        set_schema_version(
-            &mut document,
-            SchemaVersion::new(3),
-        )?;
+        set_schema_version(&mut document, SchemaVersion::new(3))?;
 
         Ok(document)
     }
 
-    fn v3_to_v2(
-        mut document: Value,
-    ) -> Result<Value, MigrationError> {
-        let object = document.as_object_mut().ok_or_else(|| {
-            MigrationError::InvalidDocument("object required".to_owned())
-        })?;
+    fn v3_to_v2(mut document: Value) -> Result<Value, MigrationError> {
+        let object = document
+            .as_object_mut()
+            .ok_or_else(|| MigrationError::InvalidDocument("object required".to_owned()))?;
 
         object.remove("migration_marker");
 
-        set_schema_version(
-            &mut document,
-            SchemaVersion::new(2),
-        )?;
+        set_schema_version(&mut document, SchemaVersion::new(2))?;
 
         Ok(document)
     }
 
-    fn v1_to_v3_direct(
-        mut document: Value,
-    ) -> Result<Value, MigrationError> {
-        set_schema_version(
-            &mut document,
-            SchemaVersion::new(3),
-        )?;
+    fn v1_to_v3_direct(mut document: Value) -> Result<Value, MigrationError> {
+        set_schema_version(&mut document, SchemaVersion::new(3))?;
 
         Ok(document)
     }
 
     #[test]
     fn schema_version_orders_numerically() {
-        assert!(
-            SchemaVersion::new(1)
-                < SchemaVersion::new(2)
-        );
-        assert!(
-            SchemaVersion::new(100)
-                > SchemaVersion::new(10)
-        );
+        assert!(SchemaVersion::new(1) < SchemaVersion::new(2));
+        assert!(SchemaVersion::new(100) > SchemaVersion::new(10));
     }
 
     #[test]
@@ -1691,14 +1622,9 @@ mod tests {
             .expect("registration must succeed");
 
         assert_eq!(registry.len(), 1);
-        assert!(
-            registry
-                .get(
-                    SchemaVersion::new(1),
-                    SchemaVersion::new(2)
-                )
-                .is_some()
-        );
+        assert!(registry
+            .get(SchemaVersion::new(1), SchemaVersion::new(2))
+            .is_some());
     }
 
     #[test]
@@ -1847,20 +1773,13 @@ mod tests {
             .expect("migration must succeed");
 
         assert_eq!(
-            extract_schema_version(&result.document)
-                .expect("schema version must exist"),
+            extract_schema_version(&result.document).expect("schema version must exist"),
             SchemaVersion::new(3)
         );
 
-        assert_eq!(
-            result.document["noise"]["rate"],
-            serde_json::json!(0.01)
-        );
+        assert_eq!(result.document["noise"]["rate"], serde_json::json!(0.01));
 
-        assert_eq!(
-            result.document["migration_marker"],
-            serde_json::json!("v3")
-        );
+        assert_eq!(result.document["migration_marker"], serde_json::json!("v3"));
 
         assert_eq!(result.report.step_count(), 2);
         assert!(result.report.is_lossless());
@@ -1881,10 +1800,7 @@ mod tests {
             )
             .expect_err("missing path must fail");
 
-        assert!(matches!(
-            error,
-            CompatibilityError::NoMigrationPath { .. }
-        ));
+        assert!(matches!(error, CompatibilityError::NoMigrationPath { .. }));
     }
 
     #[test]
@@ -1945,10 +1861,7 @@ mod tests {
             )
             .expect("lossy migration should be allowed");
 
-        assert_eq!(
-            result.report.steps[0].semantics,
-            MigrationSemantics::Lossy
-        );
+        assert_eq!(result.report.steps[0].semantics, MigrationSemantics::Lossy);
     }
 
     #[test]
@@ -2022,16 +1935,12 @@ mod tests {
             .expect("backward migration must succeed");
 
         assert_eq!(
-            extract_schema_version(&result.document)
-                .expect("schema version must exist"),
+            extract_schema_version(&result.document).expect("schema version must exist"),
             SchemaVersion::new(2)
         );
 
         assert!(result.document.get("migration_marker").is_none());
-        assert_eq!(
-            result.report.direction,
-            CompatibilityDirection::Backward
-        );
+        assert_eq!(result.report.direction, CompatibilityDirection::Backward);
     }
 
     #[test]
@@ -2062,17 +1971,10 @@ mod tests {
         };
 
         let error = registry
-            .find_path(
-                SchemaVersion::new(1),
-                SchemaVersion::new(3),
-                &limits,
-            )
+            .find_path(SchemaVersion::new(1), SchemaVersion::new(3), &limits)
             .expect_err("search must be limited");
 
-        assert!(matches!(
-            error,
-            CompatibilityError::PathSearchLimitExceeded
-        ));
+        assert!(matches!(error, CompatibilityError::PathSearchLimitExceeded));
     }
 
     #[test]
@@ -2103,17 +2005,10 @@ mod tests {
         };
 
         let error = registry
-            .find_path(
-                SchemaVersion::new(1),
-                SchemaVersion::new(3),
-                &limits,
-            )
+            .find_path(SchemaVersion::new(1), SchemaVersion::new(3), &limits)
             .expect_err("path length must be limited");
 
-        assert!(matches!(
-            error,
-            CompatibilityError::PathLengthLimitExceeded
-        ));
+        assert!(matches!(error, CompatibilityError::PathLengthLimitExceeded));
     }
 
     #[test]
@@ -2123,8 +2018,7 @@ mod tests {
         });
 
         assert_eq!(
-            extract_schema_version(&document)
-                .expect("schema version must parse"),
+            extract_schema_version(&document).expect("schema version must parse"),
             SchemaVersion::new(17)
         );
     }
@@ -2145,32 +2039,20 @@ mod tests {
             "value": 42
         });
 
-        set_schema_version(
-            &mut document,
-            SchemaVersion::new(2),
-        )
-        .expect("setting version must succeed");
+        set_schema_version(&mut document, SchemaVersion::new(2))
+            .expect("setting version must succeed");
 
-        assert_eq!(
-            document["schema_version"],
-            serde_json::json!(2)
-        );
+        assert_eq!(document["schema_version"], serde_json::json!(2));
     }
 
     #[test]
     fn rejects_non_object_document() {
         let mut document = serde_json::json!(["not", "an", "object"]);
 
-        let error = set_schema_version(
-            &mut document,
-            SchemaVersion::new(2),
-        )
-        .expect_err("non-object document must fail");
+        let error = set_schema_version(&mut document, SchemaVersion::new(2))
+            .expect_err("non-object document must fail");
 
-        assert!(matches!(
-            error,
-            MigrationError::InvalidDocument(_)
-        ));
+        assert!(matches!(error, MigrationError::InvalidDocument(_)));
     }
 
     #[test]
@@ -2186,13 +2068,9 @@ mod tests {
             ..CompatibilityLimits::unlimited()
         };
 
-        let error = validate_document_limits(&value, &limits)
-            .expect_err("deep document must fail");
+        let error = validate_document_limits(&value, &limits).expect_err("deep document must fail");
 
-        assert!(matches!(
-            error,
-            CompatibilityError::DocumentTooDeep { .. }
-        ));
+        assert!(matches!(error, CompatibilityError::DocumentTooDeep { .. }));
     }
 
     #[test]
@@ -2217,8 +2095,7 @@ mod tests {
             ],
         };
 
-        validate_report(&report)
-            .expect("report must be structurally valid");
+        validate_report(&report).expect("report must be structurally valid");
     }
 
     #[test]
@@ -2258,13 +2135,10 @@ mod tests {
             ..CompatibilityLimits::unlimited()
         };
 
-        let error = validate_output_size(&document, &limits)
-            .expect_err("output size must be limited");
+        let error =
+            validate_output_size(&document, &limits).expect_err("output size must be limited");
 
-        assert!(matches!(
-            error,
-            CompatibilityError::OutputTooLarge { .. }
-        ));
+        assert!(matches!(error, CompatibilityError::OutputTooLarge { .. }));
     }
 
     #[test]
@@ -2277,10 +2151,7 @@ mod tests {
 
     #[test]
     fn compatibility_predicates_are_directional() {
-        assert!(is_same_schema(
-            SchemaVersion::new(1),
-            SchemaVersion::new(1)
-        ));
+        assert!(is_same_schema(SchemaVersion::new(1), SchemaVersion::new(1)));
 
         assert!(is_forward_compatible(
             SchemaVersion::new(1),

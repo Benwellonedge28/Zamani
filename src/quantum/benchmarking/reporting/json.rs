@@ -221,18 +221,14 @@ use serde::de::DeserializeOwned;
 use serde::Serialize;
 use serde_json::error::Category;
 
-use super::super::core::result::{
-    BenchmarkResult,
-    ResultError,
-};
+use super::super::core::result::{BenchmarkResult, ResultError};
 
 // =============================================================================
 // Public constants
 // =============================================================================
 
 /// Stable identifier for the JSON reporting format.
-pub const JSON_REPORT_FORMAT_ID: &str =
-    "zamani.quantum.benchmark.json";
+pub const JSON_REPORT_FORMAT_ID: &str = "zamani.quantum.benchmark.json";
 
 /// Current JSON reporting format version.
 ///
@@ -302,7 +298,11 @@ impl JsonLimits {
     }
 
     /// Validates the limits themselves.
-    pub fn validate(&self) -> Result<(), JsonReportError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JsonReportError`] in these cases: the supplied JSON configuration is internally invalid.
+    pub const fn validate(&self) -> Result<(), JsonReportError> {
         if self.max_input_bytes == 0 {
             return Err(JsonReportError::InvalidLimits {
                 field: "max_input_bytes",
@@ -342,19 +342,14 @@ impl Default for JsonLimits {
 // =============================================================================
 
 /// JSON formatting mode.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum JsonFormat {
     /// Compact JSON without insignificant whitespace.
+    #[default]
     Compact,
 
     /// Human-readable pretty-printed JSON.
     Pretty,
-}
-
-impl Default for JsonFormat {
-    fn default() -> Self {
-        Self::Compact
-    }
 }
 
 /// Options controlling JSON serialization.
@@ -387,6 +382,14 @@ impl JsonSerializeOptions {
     }
 
     /// Validates the options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JsonReportError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> Result<(), JsonReportError> {
         self.limits.validate()
     }
@@ -438,6 +441,14 @@ impl JsonDeserializeOptions {
     }
 
     /// Validates the options.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`JsonReportError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> Result<(), JsonReportError> {
         self.limits.validate()
     }
@@ -491,17 +502,13 @@ pub enum JsonReportError {
     },
 
     /// A JSONL record was empty or whitespace-only.
-    EmptyJsonlRecord {
-        record_index: usize,
-    },
+    EmptyJsonlRecord { record_index: usize },
 
     /// I/O failed while reading or writing JSONL.
     Io(io::Error),
 
     /// The supplied JSON configuration is internally invalid.
-    InvalidLimits {
-        field: &'static str,
-    },
+    InvalidLimits { field: &'static str },
 
     /// JSONL contained more data than the configured record buffer can hold.
     JsonlRecordBufferOverflow {
@@ -514,27 +521,24 @@ pub enum JsonReportError {
 
     /// The requested JSON operation is not supported by the current format
     /// implementation.
-    UnsupportedOperation {
-        operation: &'static str,
-    },
+    UnsupportedOperation { operation: &'static str },
 }
 
 impl fmt::Display for JsonReportError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Serialization(error) => {
-                write!(formatter, "JSON serialization failed: {}", error)
+                write!(formatter, "JSON serialization failed: {error}")
             }
 
             Self::Deserialization(error) => {
-                write!(formatter, "JSON deserialization failed: {}", error)
+                write!(formatter, "JSON deserialization failed: {error}")
             }
 
             Self::ResultValidation(error) => {
                 write!(
                     formatter,
-                    "benchmark result failed semantic validation: {}",
-                    error
+                    "benchmark result failed semantic validation: {error}"
                 )
             }
 
@@ -544,9 +548,7 @@ impl fmt::Display for JsonReportError {
             } => {
                 write!(
                     formatter,
-                    "JSON input is {} bytes, exceeding the configured limit of {} bytes",
-                    actual_bytes,
-                    maximum_bytes
+                    "JSON input is {actual_bytes} bytes, exceeding the configured limit of {maximum_bytes} bytes"
                 )
             }
 
@@ -556,9 +558,7 @@ impl fmt::Display for JsonReportError {
             } => {
                 write!(
                     formatter,
-                    "JSON output is {} bytes, exceeding the configured limit of {} bytes",
-                    actual_bytes,
-                    maximum_bytes
+                    "JSON output is {actual_bytes} bytes, exceeding the configured limit of {maximum_bytes} bytes"
                 )
             }
 
@@ -568,9 +568,7 @@ impl fmt::Display for JsonReportError {
             } => {
                 write!(
                     formatter,
-                    "JSONL contains at least {} records, exceeding the configured limit of {}",
-                    actual_records,
-                    maximum_records
+                    "JSONL contains at least {actual_records} records, exceeding the configured limit of {maximum_records}"
                 )
             }
 
@@ -581,30 +579,22 @@ impl fmt::Display for JsonReportError {
             } => {
                 write!(
                     formatter,
-                    "JSONL record {} is {} bytes, exceeding the configured limit of {} bytes",
-                    record_index,
-                    actual_bytes,
-                    maximum_bytes
+                    "JSONL record {record_index} is {actual_bytes} bytes, exceeding the configured limit of {maximum_bytes} bytes"
                 )
             }
 
             Self::EmptyJsonlRecord { record_index } => {
-                write!(
-                    formatter,
-                    "JSONL record {} is empty",
-                    record_index
-                )
+                write!(formatter, "JSONL record {record_index} is empty")
             }
 
             Self::Io(error) => {
-                write!(formatter, "JSONL I/O failed: {}", error)
+                write!(formatter, "JSONL I/O failed: {error}")
             }
 
             Self::InvalidLimits { field } => {
                 write!(
                     formatter,
-                    "JSON reporting limit `{}` must be greater than zero",
-                    field
+                    "JSON reporting limit `{field}` must be greater than zero"
                 )
             }
 
@@ -614,9 +604,7 @@ impl fmt::Display for JsonReportError {
             } => {
                 write!(
                     formatter,
-                    "JSONL record {} exceeded the configured {} byte buffer",
-                    record_index,
-                    maximum_bytes
+                    "JSONL record {record_index} exceeded the configured {maximum_bytes} byte buffer"
                 )
             }
 
@@ -630,8 +618,7 @@ impl fmt::Display for JsonReportError {
             Self::UnsupportedOperation { operation } => {
                 write!(
                     formatter,
-                    "JSON reporting operation `{}` is unsupported",
-                    operation
+                    "JSON reporting operation `{operation}` is unsupported"
                 )
             }
         }
@@ -639,6 +626,10 @@ impl fmt::Display for JsonReportError {
 }
 
 impl std::error::Error for JsonReportError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Serialization(error) => Some(error),
@@ -721,9 +712,7 @@ pub const fn metadata() -> JsonFormatMetadata {
 /// - the benchmark result is invalid;
 /// - serialization fails;
 /// - the serialized output exceeds the configured limit.
-pub fn to_json(
-    result: &BenchmarkResult,
-) -> Result<String, JsonReportError> {
+pub fn to_json(result: &BenchmarkResult) -> Result<String, JsonReportError> {
     to_json_with_options(result, JsonSerializeOptions::compact())
 }
 
@@ -731,13 +720,19 @@ pub fn to_json(
 ///
 /// Pretty output is intended for humans, GitHub reports and diagnostics.
 /// It remains a complete canonical result representation.
-pub fn to_json_pretty(
-    result: &BenchmarkResult,
-) -> Result<String, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input violates this function's preconditions.
+pub fn to_json_pretty(result: &BenchmarkResult) -> Result<String, JsonReportError> {
     to_json_with_options(result, JsonSerializeOptions::pretty())
 }
 
 /// Serializes a benchmark result using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON serialization failed; or when `validate`, `validate_result`, `to_string` or `to_string_pretty` fails.
 pub fn to_json_with_options(
     result: &BenchmarkResult,
     options: JsonSerializeOptions,
@@ -748,13 +743,11 @@ pub fn to_json_with_options(
 
     let json = match options.format {
         JsonFormat::Compact => {
-            serde_json::to_string(result)
-                .map_err(JsonReportError::Serialization)?
+            serde_json::to_string(result).map_err(JsonReportError::Serialization)?
         }
 
         JsonFormat::Pretty => {
-            serde_json::to_string_pretty(result)
-                .map_err(JsonReportError::Serialization)?
+            serde_json::to_string_pretty(result).map_err(JsonReportError::Serialization)?
         }
     };
 
@@ -764,20 +757,28 @@ pub fn to_json_with_options(
 }
 
 /// Serializes a validated benchmark result into UTF-8 JSON bytes.
-pub fn to_json_bytes(
-    result: &BenchmarkResult,
-) -> Result<Vec<u8>, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input violates this function's preconditions.
+pub fn to_json_bytes(result: &BenchmarkResult) -> Result<Vec<u8>, JsonReportError> {
     to_json_bytes_with_options(result, JsonSerializeOptions::compact())
 }
 
 /// Serializes a validated benchmark result into pretty UTF-8 JSON bytes.
-pub fn to_json_pretty_bytes(
-    result: &BenchmarkResult,
-) -> Result<Vec<u8>, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input violates this function's preconditions.
+pub fn to_json_pretty_bytes(result: &BenchmarkResult) -> Result<Vec<u8>, JsonReportError> {
     to_json_bytes_with_options(result, JsonSerializeOptions::pretty())
 }
 
 /// Serializes a benchmark result into bytes using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON serialization failed; or when `validate`, `validate_result`, `to_vec` or `to_vec_pretty` fails.
 pub fn to_json_bytes_with_options(
     result: &BenchmarkResult,
     options: JsonSerializeOptions,
@@ -788,20 +789,15 @@ pub fn to_json_bytes_with_options(
 
     let bytes = match options.format {
         JsonFormat::Compact => {
-            serde_json::to_vec(result)
-                .map_err(JsonReportError::Serialization)?
+            serde_json::to_vec(result).map_err(JsonReportError::Serialization)?
         }
 
         JsonFormat::Pretty => {
-            serde_json::to_vec_pretty(result)
-                .map_err(JsonReportError::Serialization)?
+            serde_json::to_vec_pretty(result).map_err(JsonReportError::Serialization)?
         }
     };
 
-    ensure_output_size(
-        bytes.len(),
-        options.limits.max_output_bytes,
-    )?;
+    ensure_output_size(bytes.len(), options.limits.max_output_bytes)?;
 
     Ok(bytes)
 }
@@ -813,41 +809,43 @@ pub fn to_json_bytes_with_options(
 /// Deserializes and validates a benchmark result from JSON.
 ///
 /// This is the preferred production API.
-pub fn from_json(
-    json: &str,
-) -> Result<BenchmarkResult, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input is invalid.
+pub fn from_json(json: &str) -> Result<BenchmarkResult, JsonReportError> {
     from_json_with_options(json, JsonDeserializeOptions::production())
 }
 
 /// Deserializes and validates a benchmark result from UTF-8 bytes.
 ///
 /// This is the preferred production API for persisted artifacts.
-pub fn from_json_bytes(
-    bytes: &[u8],
-) -> Result<BenchmarkResult, JsonReportError> {
-    from_json_bytes_with_options(
-        bytes,
-        JsonDeserializeOptions::production(),
-    )
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input is invalid.
+pub fn from_json_bytes(bytes: &[u8]) -> Result<BenchmarkResult, JsonReportError> {
+    from_json_bytes_with_options(bytes, JsonDeserializeOptions::production())
 }
 
 /// Deserializes a benchmark result using explicit options.
 ///
 /// With `validate_result = true`, the returned object has passed the canonical
 /// result validator and is safe to pass to trusted benchmark consumers.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON deserialization failed; or when `validate`, `ensure_input_size`, `from_str` or `validate_result` fails.
 pub fn from_json_with_options(
     json: &str,
     options: JsonDeserializeOptions,
 ) -> Result<BenchmarkResult, JsonReportError> {
     options.validate()?;
 
-    ensure_input_size(
-        json.len(),
-        options.limits.max_input_bytes,
-    )?;
+    ensure_input_size(json.len(), options.limits.max_input_bytes)?;
 
-    let result = serde_json::from_str::<BenchmarkResult>(json)
-        .map_err(JsonReportError::Deserialization)?;
+    let result =
+        serde_json::from_str::<BenchmarkResult>(json).map_err(JsonReportError::Deserialization)?;
 
     if options.validate_result {
         validate_result(&result)?;
@@ -857,16 +855,17 @@ pub fn from_json_with_options(
 }
 
 /// Deserializes a benchmark result from UTF-8 bytes using explicit options.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON deserialization failed; or when `validate`, `ensure_input_size`, `from_slice` or `validate_result` fails.
 pub fn from_json_bytes_with_options(
     bytes: &[u8],
     options: JsonDeserializeOptions,
 ) -> Result<BenchmarkResult, JsonReportError> {
     options.validate()?;
 
-    ensure_input_size(
-        bytes.len(),
-        options.limits.max_input_bytes,
-    )?;
+    ensure_input_size(bytes.len(), options.limits.max_input_bytes)?;
 
     let result = serde_json::from_slice::<BenchmarkResult>(bytes)
         .map_err(JsonReportError::Deserialization)?;
@@ -882,13 +881,12 @@ pub fn from_json_bytes_with_options(
 ///
 /// This is intentionally explicit and should only be used by migration or
 /// forensic tooling.
-pub fn from_json_unvalidated(
-    json: &str,
-) -> Result<BenchmarkResult, JsonReportError> {
-    from_json_with_options(
-        json,
-        JsonDeserializeOptions::unvalidated(),
-    )
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input is invalid.
+pub fn from_json_unvalidated(json: &str) -> Result<BenchmarkResult, JsonReportError> {
+    from_json_with_options(json, JsonDeserializeOptions::unvalidated())
 }
 
 // =============================================================================
@@ -900,38 +898,34 @@ pub fn from_json_unvalidated(
 /// This helper is intentionally separate from `BenchmarkResult` serialization
 /// so reporting infrastructure can reuse the same bounded JSON boundary for
 /// auxiliary metadata.
-pub fn to_value_json<T>(
-    value: &T,
-) -> Result<String, JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON serialization failed; or when `to_string` or `ensure_output_size` fails.
+pub fn to_value_json<T>(value: &T) -> Result<String, JsonReportError>
 where
     T: Serialize + ?Sized,
 {
-    let json = serde_json::to_string(value)
-        .map_err(JsonReportError::Serialization)?;
+    let json = serde_json::to_string(value).map_err(JsonReportError::Serialization)?;
 
-    ensure_output_size(
-        json.len(),
-        DEFAULT_MAX_OUTPUT_BYTES,
-    )?;
+    ensure_output_size(json.len(), DEFAULT_MAX_OUTPUT_BYTES)?;
 
     Ok(json)
 }
 
 /// Serializes any serde-compatible value to pretty JSON using the production
 /// output limit.
-pub fn to_value_json_pretty<T>(
-    value: &T,
-) -> Result<String, JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON serialization failed; or when `to_string_pretty` or `ensure_output_size` fails.
+pub fn to_value_json_pretty<T>(value: &T) -> Result<String, JsonReportError>
 where
     T: Serialize + ?Sized,
 {
-    let json = serde_json::to_string_pretty(value)
-        .map_err(JsonReportError::Serialization)?;
+    let json = serde_json::to_string_pretty(value).map_err(JsonReportError::Serialization)?;
 
-    ensure_output_size(
-        json.len(),
-        DEFAULT_MAX_OUTPUT_BYTES,
-    )?;
+    ensure_output_size(json.len(), DEFAULT_MAX_OUTPUT_BYTES)?;
 
     Ok(json)
 }
@@ -940,19 +934,17 @@ where
 ///
 /// This function does not perform domain-specific validation because the
 /// generic type owns its own invariants.
-pub fn from_value_json<T>(
-    json: &str,
-) -> Result<T, JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSON deserialization failed; or when `ensure_input_size` fails.
+pub fn from_value_json<T>(json: &str) -> Result<T, JsonReportError>
 where
     T: DeserializeOwned,
 {
-    ensure_input_size(
-        json.len(),
-        DEFAULT_MAX_INPUT_BYTES,
-    )?;
+    ensure_input_size(json.len(), DEFAULT_MAX_INPUT_BYTES)?;
 
-    serde_json::from_str(json)
-        .map_err(JsonReportError::Deserialization)
+    serde_json::from_str(json).map_err(JsonReportError::Deserialization)
 }
 
 // =============================================================================
@@ -962,18 +954,17 @@ where
 /// Serializes one benchmark result as one JSONL record.
 ///
 /// The resulting string contains exactly one JSON value followed by `\n`.
-pub fn to_jsonl_record(
-    result: &BenchmarkResult,
-) -> Result<String, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when `to_json` or `ensure_output_size` fails.
+pub fn to_jsonl_record(result: &BenchmarkResult) -> Result<String, JsonReportError> {
     let json = to_json(result)?;
     let mut record = String::with_capacity(json.len() + 1);
     record.push_str(&json);
     record.push('\n');
 
-    ensure_output_size(
-        record.len(),
-        DEFAULT_MAX_JSONL_RECORD_BYTES,
-    )?;
+    ensure_output_size(record.len(), DEFAULT_MAX_JSONL_RECORD_BYTES)?;
 
     Ok(record)
 }
@@ -981,13 +972,19 @@ pub fn to_jsonl_record(
 /// Serializes multiple benchmark results into JSON Lines.
 ///
 /// Every result is independently validated before being emitted.
-pub fn to_jsonl(
-    results: &[BenchmarkResult],
-) -> Result<String, JsonReportError> {
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input violates this function's preconditions.
+pub fn to_jsonl(results: &[BenchmarkResult]) -> Result<String, JsonReportError> {
     to_jsonl_with_limits(results, JsonLimits::production())
 }
 
 /// Serializes multiple benchmark results into bounded JSON Lines.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSONL contained too many records; one JSONL record exceeded the configured limit; output exceeded the configured resource limit; or when `validate` or `to_json_with_options` fails.
 pub fn to_jsonl_with_limits(
     results: &[BenchmarkResult],
     limits: JsonLimits,
@@ -1047,26 +1044,26 @@ pub fn to_jsonl_with_limits(
 ///
 /// Empty lines are rejected rather than silently skipped. This makes corrupted
 /// or truncated benchmark artifacts detectable.
-pub fn from_jsonl(
-    input: &str,
-) -> Result<Vec<BenchmarkResult>, JsonReportError> {
-    from_jsonl_with_limits(
-        input,
-        JsonLimits::production(),
-    )
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when the input is invalid.
+pub fn from_jsonl(input: &str) -> Result<Vec<BenchmarkResult>, JsonReportError> {
+    from_jsonl_with_limits(input, JsonLimits::production())
 }
 
 /// Parses bounded JSONL containing benchmark results.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: A JSONL record was empty or whitespace-only; one JSONL record exceeded the configured limit; JSONL contained too many records; or when `validate`, `ensure_input_size` or `from_json_with_options` fails.
 pub fn from_jsonl_with_limits(
     input: &str,
     limits: JsonLimits,
 ) -> Result<Vec<BenchmarkResult>, JsonReportError> {
     limits.validate()?;
 
-    ensure_input_size(
-        input.len(),
-        limits.max_input_bytes,
-    )?;
+    ensure_input_size(input.len(), limits.max_input_bytes)?;
 
     let mut results = Vec::new();
 
@@ -1098,13 +1095,7 @@ pub fn from_jsonl_with_limits(
                 limits,
                 validate_result: true,
             },
-        )
-        .map_err(|error| {
-            // Preserve the original error. The record index is encoded by the
-            // caller's iteration context and should not be hidden by string
-            // rewriting.
-            error
-        })?;
+        )?;
 
         results.push(result);
     }
@@ -1119,6 +1110,10 @@ pub fn from_jsonl_with_limits(
 /// Writes one benchmark result as one JSONL record to a writer.
 ///
 /// The writer remains owned by the caller.
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when `to_jsonl_record` or `write_all` fails.
 pub fn write_jsonl_record<W>(
     writer: &mut W,
     result: &BenchmarkResult,
@@ -1134,10 +1129,11 @@ where
 /// Writes multiple benchmark results as JSONL.
 ///
 /// Results are validated individually and are never silently omitted.
-pub fn write_jsonl<W>(
-    writer: &mut W,
-    results: &[BenchmarkResult],
-) -> Result<(), JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSONL contained too many records; one JSONL record exceeded the configured limit; output exceeded the configured resource limit; or when `validate`, `to_jsonl_record`, `write_all` or `flush` fails.
+pub fn write_jsonl<W>(writer: &mut W, results: &[BenchmarkResult]) -> Result<(), JsonReportError>
 where
     W: Write,
 {
@@ -1164,12 +1160,13 @@ where
             });
         }
 
-        total_bytes = total_bytes
-            .checked_add(record.len())
-            .ok_or(JsonReportError::OutputTooLarge {
-                actual_bytes: usize::MAX,
-                maximum_bytes: limits.max_output_bytes,
-            })?;
+        total_bytes =
+            total_bytes
+                .checked_add(record.len())
+                .ok_or(JsonReportError::OutputTooLarge {
+                    actual_bytes: usize::MAX,
+                    maximum_bytes: limits.max_output_bytes,
+                })?;
 
         if total_bytes > limits.max_output_bytes {
             return Err(JsonReportError::OutputTooLarge {
@@ -1190,9 +1187,11 @@ where
 ///
 /// This function intentionally processes one record at a time, avoiding the
 /// need to load the entire JSONL document into memory.
-pub fn read_jsonl<R>(
-    reader: &mut R,
-) -> Result<Vec<BenchmarkResult>, JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: JSONL contained too many records; one JSONL record exceeded the configured limit; A JSONL record was empty or whitespace-only; or when `validate`, `read_line` or `from_json_with_options` fails.
+pub fn read_jsonl<R>(reader: &mut R) -> Result<Vec<BenchmarkResult>, JsonReportError>
 where
     R: BufRead,
 {
@@ -1229,9 +1228,7 @@ where
         }
 
         if buffer.trim().is_empty() {
-            return Err(JsonReportError::EmptyJsonlRecord {
-                record_index,
-            });
+            return Err(JsonReportError::EmptyJsonlRecord { record_index });
         }
 
         let result = from_json_with_options(
@@ -1253,10 +1250,11 @@ where
 // =============================================================================
 
 /// Writes any serde-compatible value as one compact JSON document.
-pub fn write_json_value<W, T>(
-    writer: &mut W,
-    value: &T,
-) -> Result<(), JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when `to_value_json` or `write_all` fails.
+pub fn write_json_value<W, T>(writer: &mut W, value: &T) -> Result<(), JsonReportError>
 where
     W: Write,
     T: Serialize + ?Sized,
@@ -1270,9 +1268,11 @@ where
 ///
 /// This helper exists primarily for reporting extensions. It does not perform
 /// benchmark-result validation.
-pub fn read_json_value<T>(
-    json: &str,
-) -> Result<T, JsonReportError>
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] when reading fails.
+pub fn read_json_value<T>(json: &str) -> Result<T, JsonReportError>
 where
     T: DeserializeOwned,
 {
@@ -1287,19 +1287,19 @@ where
 ///
 /// Keeping this function here prevents the JSON reporter from duplicating
 /// result invariants.
-pub fn validate_result(
-    result: &BenchmarkResult,
-) -> Result<(), JsonReportError> {
-    result
-        .validate()
-        .map_err(JsonReportError::ResultValidation)
+///
+/// # Errors
+///
+/// Returns a [`JsonReportError`] in these cases: the resulting benchmark object failed semantic validation.
+pub fn validate_result(result: &BenchmarkResult) -> Result<(), JsonReportError> {
+    result.validate().map_err(JsonReportError::ResultValidation)
 }
 
 // =============================================================================
 // Input/output guards
 // =============================================================================
 
-fn ensure_input_size(
+const fn ensure_input_size(
     actual_bytes: usize,
     maximum_bytes: usize,
 ) -> Result<(), JsonReportError> {
@@ -1313,7 +1313,7 @@ fn ensure_input_size(
     Ok(())
 }
 
-fn ensure_output_size(
+const fn ensure_output_size(
     actual_bytes: usize,
     maximum_bytes: usize,
 ) -> Result<(), JsonReportError> {
@@ -1331,7 +1331,7 @@ fn ensure_output_size(
 // Serde error classification
 // =============================================================================
 
-/// Returns whether a serde_json error represents malformed JSON syntax.
+/// Returns whether a `serde_json` error represents malformed JSON syntax.
 ///
 /// This is exposed so callers implementing higher-level diagnostics can
 /// distinguish malformed JSON from semantic result validation failures.
@@ -1340,19 +1340,19 @@ pub fn is_syntax_error(error: &serde_json::Error) -> bool {
     error.classify() == Category::Syntax
 }
 
-/// Returns whether a serde_json error represents a type/data mismatch.
+/// Returns whether a `serde_json` error represents a type/data mismatch.
 #[must_use]
 pub fn is_data_error(error: &serde_json::Error) -> bool {
     error.classify() == Category::Data
 }
 
-/// Returns whether a serde_json error represents an I/O error.
+/// Returns whether a `serde_json` error represents an I/O error.
 #[must_use]
 pub fn is_io_error(error: &serde_json::Error) -> bool {
     error.classify() == Category::Io
 }
 
-/// Returns whether a serde_json error represents an EOF/truncation condition.
+/// Returns whether a `serde_json` error represents an EOF/truncation condition.
 #[must_use]
 pub fn is_eof_error(error: &serde_json::Error) -> bool {
     error.classify() == Category::Eof
@@ -1366,33 +1366,13 @@ pub fn is_eof_error(error: &serde_json::Error) -> bool {
 mod tests {
     use super::*;
 
-    fn invalid_result_fixture() -> Result<BenchmarkResult, ResultError> {
-        /*
-         * This helper intentionally does not construct a fake BenchmarkResult
-         * because the canonical result model owns its construction invariants.
-         *
-         * The tests below therefore focus on the independent guarantees of
-         * this reporting boundary and use the generic serde helpers where a
-         * result constructor is unavailable.
-         */
-        Err(ResultError::InvalidResult {
-            reason: "test fixture does not construct a canonical result",
-        })
-    }
-
     #[test]
     fn metadata_is_stable() {
         let metadata = metadata();
 
-        assert_eq!(
-            metadata.format_id,
-            JSON_REPORT_FORMAT_ID
-        );
+        assert_eq!(metadata.format_id, JSON_REPORT_FORMAT_ID);
 
-        assert_eq!(
-            metadata.format_version,
-            JSON_REPORT_FORMAT_VERSION
-        );
+        assert_eq!(metadata.format_version, JSON_REPORT_FORMAT_VERSION);
 
         assert!(metadata.canonical);
         assert!(metadata.round_trip);
@@ -1443,14 +1423,10 @@ mod tests {
             validate_result: false,
         };
 
-        let error =
-            from_json_with_options("{}", options)
-                .expect_err("input limit must reject oversized JSON");
+        let error = from_json_with_options("{}", options)
+            .expect_err("input limit must reject oversized JSON");
 
-        assert!(matches!(
-            error,
-            JsonReportError::InputTooLarge { .. }
-        ));
+        assert!(matches!(error, JsonReportError::InputTooLarge { .. }));
     }
 
     #[test]
@@ -1466,13 +1442,10 @@ mod tests {
             value: 42,
         };
 
-        let json =
-            to_value_json(&fixture)
-                .expect("fixture serialization must succeed");
+        let json = to_value_json(&fixture).expect("fixture serialization must succeed");
 
         let decoded: Fixture =
-            from_value_json(&json)
-                .expect("fixture deserialization must succeed");
+            from_value_json(&json).expect("fixture deserialization must succeed");
 
         assert_eq!(fixture, decoded);
     }
@@ -1484,9 +1457,8 @@ mod tests {
             value: u64,
         }
 
-        let json =
-            to_value_json_pretty(&Fixture { value: 42 })
-                .expect("pretty serialization must succeed");
+        let json = to_value_json_pretty(&Fixture { value: 42 })
+            .expect("pretty serialization must succeed");
 
         assert!(json.contains('\n'));
         assert!(json.contains("42"));
@@ -1495,25 +1467,16 @@ mod tests {
     #[test]
     fn malformed_json_is_rejected() {
         let error =
-            from_value_json::<serde_json::Value>("{")
-                .expect_err("malformed JSON must fail");
+            from_value_json::<serde_json::Value>("{").expect_err("malformed JSON must fail");
 
-        assert!(matches!(
-            error,
-            JsonReportError::Deserialization(_)
-        ));
+        assert!(matches!(error, JsonReportError::Deserialization(_)));
     }
 
     #[test]
     fn whitespace_only_jsonl_is_rejected() {
-        let error =
-            from_jsonl("   \n")
-                .expect_err("blank JSONL record must fail");
+        let error = from_jsonl("   \n").expect_err("blank JSONL record must fail");
 
-        assert!(matches!(
-            error,
-            JsonReportError::EmptyJsonlRecord { .. }
-        ));
+        assert!(matches!(error, JsonReportError::EmptyJsonlRecord { .. }));
     }
 
     #[test]
@@ -1525,24 +1488,15 @@ mod tests {
             max_jsonl_records: 1,
         };
 
-        let error =
-            from_jsonl_with_limits(
-                "{\"a\":1}\n",
-                limits,
-            )
+        let error = from_jsonl_with_limits("{\"a\":1}\n", limits)
             .expect_err("oversized JSONL record must fail");
 
-        assert!(matches!(
-            error,
-            JsonReportError::JsonlRecordTooLarge { .. }
-        ));
+        assert!(matches!(error, JsonReportError::JsonlRecordTooLarge { .. }));
     }
 
     #[test]
     fn output_limit_is_enforced() {
-        let error =
-            ensure_output_size(10, 5)
-                .expect_err("output larger than limit must fail");
+        let error = ensure_output_size(10, 5).expect_err("output larger than limit must fail");
 
         assert!(matches!(
             error,
@@ -1555,36 +1509,27 @@ mod tests {
 
     #[test]
     fn input_limit_accepts_equal_boundary() {
-        assert!(
-            ensure_input_size(5, 5).is_ok()
-        );
+        assert!(ensure_input_size(5, 5).is_ok());
     }
 
     #[test]
     fn output_limit_accepts_equal_boundary() {
-        assert!(
-            ensure_output_size(5, 5).is_ok()
-        );
+        assert!(ensure_output_size(5, 5).is_ok());
     }
 
     #[test]
     fn serde_error_classification_is_available() {
         let error =
-            serde_json::from_str::<serde_json::Value>("{")
-                .expect_err("fixture must be invalid");
+            serde_json::from_str::<serde_json::Value>("{").expect_err("fixture must be invalid");
 
-        assert!(
-            is_syntax_error(&error)
-                || is_eof_error(&error)
-        );
+        assert!(is_syntax_error(&error) || is_eof_error(&error));
 
         assert!(!is_io_error(&error));
     }
 
     #[test]
     fn explicit_unvalidated_mode_exists_for_migrations() {
-        let options =
-            JsonDeserializeOptions::unvalidated();
+        let options = JsonDeserializeOptions::unvalidated();
 
         assert!(!options.validate_result);
         assert!(options.validate().is_ok());
@@ -1592,15 +1537,9 @@ mod tests {
 
     #[test]
     fn production_mode_validates_by_default() {
-        let options =
-            JsonDeserializeOptions::production();
+        let options = JsonDeserializeOptions::production();
 
         assert!(options.validate_result);
         assert!(options.validate().is_ok());
-    }
-
-    #[test]
-    fn invalid_fixture_helper_is_intentionally_non_constructive() {
-        assert!(invalid_result_fixture().is_err());
     }
 }

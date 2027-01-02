@@ -231,12 +231,12 @@
 
 /// Existing ZUR hybrid coordinator implementation.
 ///
-/// The implementation remains in `src/zur/hybrid.rs` so this composition
-/// root does not duplicate or fork its execution contracts.
+/// The implementation, formerly `src/zur/hybrid.rs`, lives in
+/// `coordinator.rs` so this composition root does not duplicate or fork its
+/// execution contracts.
 ///
 /// This module is private because callers should use the stable public
 /// exports below.
-#[path = "../hybrid.rs"]
 mod coordinator;
 
 // ============================================================================
@@ -309,28 +309,22 @@ pub mod invariants {
     pub const RESOURCE_AUTHORITY: &str = "crate::hybrid::resources";
 
     /// Canonical ZUR execution-contract authority.
-    pub const EXECUTION_AUTHORITY: &str =
-        "crate::zur::contracts::execution";
+    pub const EXECUTION_AUTHORITY: &str = "crate::zur::contracts::execution";
 
     /// Canonical ZUR provider-contract authority.
-    pub const PROVIDER_AUTHORITY: &str =
-        "crate::zur::contracts::provider";
+    pub const PROVIDER_AUTHORITY: &str = "crate::zur::contracts::provider";
 
     /// Canonical distributed-computation authority.
-    pub const DISTRIBUTED_AUTHORITY: &str =
-        "crate::distributed";
+    pub const DISTRIBUTED_AUTHORITY: &str = "crate::distributed";
 
     /// Canonical quantum-computation authority.
-    pub const QUANTUM_AUTHORITY: &str =
-        "crate::quantum";
+    pub const QUANTUM_AUTHORITY: &str = "crate::quantum";
 
     /// Canonical compiler authority.
-    pub const COMPILER_AUTHORITY: &str =
-        "crate::compiler";
+    pub const COMPILER_AUTHORITY: &str = "crate::compiler";
 
     /// Canonical backend authority.
-    pub const BACKEND_AUTHORITY: &str =
-        "crate::backend";
+    pub const BACKEND_AUTHORITY: &str = "crate::backend";
 }
 
 // ============================================================================
@@ -343,10 +337,7 @@ mod tests {
 
     #[test]
     fn canonical_hybrid_authority_is_preserved() {
-        assert_eq!(
-            invariants::HYBRID_AUTHORITY,
-            "crate::hybrid",
-        );
+        assert_eq!(invariants::HYBRID_AUTHORITY, "crate::hybrid",);
 
         assert_eq!(
             HybridIntegrationContract::hybrid_authority(),
@@ -372,10 +363,7 @@ mod tests {
 
     #[test]
     fn canonical_graph_and_planning_owners_are_distinct() {
-        assert_ne!(
-            invariants::GRAPH_AUTHORITY,
-            invariants::PLANNING_AUTHORITY,
-        );
+        assert_ne!(invariants::GRAPH_AUTHORITY, invariants::PLANNING_AUTHORITY,);
     }
 
     #[test]
@@ -412,41 +400,29 @@ mod tests {
 
     #[test]
     fn adapter_is_exposed_through_the_composition_root() {
-        let adapter_type =
-            core::any::type_name::<HybridExecutionAdapter>();
+        let adapter_type = core::any::type_name::<HybridExecutionAdapter>();
 
-        assert!(
-            adapter_type.contains("HybridExecutionAdapter"),
-        );
+        assert!(adapter_type.contains("HybridExecutionAdapter"),);
     }
 
     #[test]
     fn coordinator_is_exposed_through_the_composition_root() {
-        let coordinator_type =
-            core::any::type_name::<HybridExecutionCoordinator>();
+        let coordinator_type = core::any::type_name::<HybridExecutionCoordinator>();
 
-        assert!(
-            coordinator_type.contains("HybridExecutionCoordinator"),
-        );
+        assert!(coordinator_type.contains("HybridExecutionCoordinator"),);
     }
 
     #[test]
     fn execution_request_is_exposed_through_the_composition_root() {
-        let request_type =
-            core::any::type_name::<HybridExecutionRequest<'static>>();
+        let request_type = core::any::type_name::<HybridExecutionRequest<'static>>();
 
-        assert!(
-            request_type.contains("HybridExecutionRequest"),
-        );
+        assert!(request_type.contains("HybridExecutionRequest"),);
     }
 
     #[test]
     fn execution_receipt_is_exposed_through_the_composition_root() {
-        let receipt_type =
-            core::any::type_name::<HybridExecutionReceipt>();
+        let receipt_type = core::any::type_name::<HybridExecutionReceipt>();
 
-        assert!(
-            receipt_type.contains("HybridExecutionReceipt"),
-        );
+        assert!(receipt_type.contains("HybridExecutionReceipt"),);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -149,49 +148,23 @@ pub mod task;
 // every implementation detail implicitly through glob re-exports.
 
 pub use communication::{
-    ChannelName,
-    CommunicationOperation,
-    CommunicationChannel,
-    CommunicationRecipients,
-    CommunicationMessage,
-    CommunicationValidationError,
-    DeliverySemantics,
-    OrderingSemantics,
+    ChannelName, CommunicationChannel, CommunicationMessage, CommunicationOperation,
+    CommunicationRecipients, CommunicationValidationError, DeliverySemantics, OrderingSemantics,
 };
 
 pub use dependency::{
-    DependencyKind,
-    DependencyRelation,
-    TaskDependency,
-    DependencyValidationError,
-    DependencyGraph,
-    DependencyGraphError,
+    DependencyGraph, DependencyGraphError, DependencyKind, DependencyRelation,
+    DependencyValidationError, TaskDependency,
 };
 
-pub use participant::{
-    Participant,
-    ParticipantLabel,
-    ParticipantRole,
-    ParticipantValidationError,
-};
+pub use participant::{Participant, ParticipantLabel, ParticipantRole, ParticipantValidationError};
 
 pub use state::{
-    CheckpointPolicy,
-    ConsistencyModel,
-    DistributedStateDescriptor,
-    StateLabel,
-    StateOwnership,
-    StateOwnershipName,
-    StateValidationError,
-    StateVersion,
+    CheckpointPolicy, ConsistencyModel, DistributedStateDescriptor, StateLabel, StateOwnership,
+    StateOwnershipName, StateValidationError, StateVersion,
 };
 
 pub use task::{
-    FailurePolicyRef,
-    Task,
-    TaskLabel,
-    TaskLifecycleExpectation,
-    TaskPortName,
-    TaskPorts,
+    FailurePolicyRef, Task, TaskLabel, TaskLifecycleExpectation, TaskPortName, TaskPorts,
     TaskValidationError,
 };

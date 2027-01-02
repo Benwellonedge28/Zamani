@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                         quantum::ir::QuantumCircuit
+//!                         quantum::ir::GateCircuit
 //!                                    │
 //!                                    ▼
 //!                 optimization::passes::optimize_gate_count
@@ -55,7 +55,7 @@
 //!
 //! The only circuit representation accepted by this pass is:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This file intentionally does NOT define:
 //!
@@ -304,7 +304,7 @@
 //!
 //! Input and output are always:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! No optimization-local IR is created.
 //!
@@ -476,26 +476,13 @@
 
 #![forbid(unsafe_code)]
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassChange,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassMetadataError,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassChange, PassComplexity, PassDeterminism,
+    PassExecutionPolicy, PassKind, PassMetadata, PassMetadataError, PassOutcome, PassScope,
 };
 use super::simplify::Simplify;
 
@@ -569,20 +556,14 @@ impl GateCountOptimizationConfig {
 
     /// Sets the maximum number of accepted optimization iterations.
     #[must_use]
-    pub const fn with_max_iterations(
-        mut self,
-        max_iterations: usize,
-    ) -> Self {
+    pub const fn with_max_iterations(mut self, max_iterations: usize) -> Self {
         self.max_iterations = max_iterations;
         self
     }
 
     /// Enables or disables candidate simplification.
     #[must_use]
-    pub const fn with_simplification(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_simplification(mut self, enabled: bool) -> Self {
         self.enable_simplification = enabled;
         self
     }
@@ -660,49 +641,48 @@ pub struct OptimizeGateCount {
 
 impl OptimizeGateCount {
     /// Constructs the production gate-count optimizer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
     pub fn new() -> Result<Self, PassMetadataError> {
         Self::with_config(GateCountOptimizationConfig::default())
     }
 
     /// Constructs the optimizer with an explicit configuration.
-    pub fn with_config(
-        config: GateCountOptimizationConfig,
-    ) -> Result<Self, PassMetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `from_static`, `with_description` or `validate` fails.
+    pub fn with_config(config: GateCountOptimizationConfig) -> Result<Self, PassMetadataError> {
         let identifier = PassIdentifier::from_static(PASS_ID)?;
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Composite,
-        )?
-        .with_description(
-            "Optimizes canonical logical quantum operation count using \
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Composite)?
+            .with_description(
+                "Optimizes canonical logical quantum operation count using \
              exact simplification candidates and strict gate-count \
              improvement acceptance.",
-        )?
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::Quadratic)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_capabilities([
-            PassCapability::RemovesOperations,
-            PassCapability::ChangesGateCount,
-            PassCapability::ChangesTwoQubitCount,
-            PassCapability::ReordersOperations,
-        ])
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .requires_target(false)
-        .requires_verification(false)
-        .fixed_point_safe(true);
+            )?
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::Quadratic)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_capabilities([
+                PassCapability::RemovesOperations,
+                PassCapability::ChangesGateCount,
+                PassCapability::ChangesTwoQubitCount,
+                PassCapability::ReordersOperations,
+            ])
+            .with_semantic_preservation(true)
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_requires_target(false)
+            .with_requires_verification(false)
+            .with_fixed_point_safe(true);
 
         metadata.validate()?;
 
-        Ok(Self {
-            metadata,
-            config,
-        })
+        Ok(Self { metadata, config })
     }
 
     /// Returns the stable pass identifier.
@@ -733,21 +713,29 @@ impl OptimizeGateCount {
     ///
     /// Compiler pipelines should normally call `run()` directly so that the
     /// shared context and resource budgets are preserved.
-    pub fn optimize(
-        &self,
-        circuit: &mut QuantumCircuit,
-    ) -> Result<PassOutcome, OptimizationError> {
-        let mut context = OptimizationContext::standalone();
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn optimize(&self, circuit: &mut GateCircuit) -> Result<PassOutcome, OptimizationError> {
+        let mut context = OptimizationContext::standalone().map_err(|error| {
+            OptimizationError::internal(OptimizationStage::Pipeline, error.to_string())
+        })?;
 
         self.run(circuit, &mut context)
     }
 
     /// Converts a platform operation count into the optimizer's `u64`
     /// accounting representation.
-    fn checked_u64(
-        value: usize,
-        what: &'static str,
-    ) -> Result<u64, OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn checked_u64(value: usize, what: &'static str) -> Result<u64, OptimizationError> {
         u64::try_from(value).map_err(|_| {
             OptimizationError::internal(
                 OptimizationStage::Analysis,
@@ -760,30 +748,35 @@ impl OptimizeGateCount {
     }
 
     /// Validates the canonical input circuit.
-    fn validate_input(
-        circuit: &QuantumCircuit,
-    ) -> Result<(), OptimizationError> {
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    fn validate_input(circuit: &GateCircuit) -> Result<(), OptimizationError> {
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })
     }
 
     /// Checks whether optimizer cancellation has been requested.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn check_cancelled(
         context: &mut OptimizationContext,
         stage: OptimizationStage,
         message: String,
     ) -> Result<(), OptimizationError> {
         context.check_cancelled().map_err(|error| {
-            OptimizationError::resource_limit(
-                stage,
-                format!("{message}: {error}"),
-            )
+            OptimizationError::resource_exhausted(stage, format!("{message}: {error}"))
         })
     }
 
@@ -793,11 +786,19 @@ impl OptimizeGateCount {
     ///
     /// The candidate uses the canonical `Simplify` composite, which owns the
     /// actual exact local transformations.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn build_candidate(
         &self,
-        source: &QuantumCircuit,
+        source: &GateCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<QuantumCircuit, OptimizationError> {
+    ) -> Result<GateCircuit, OptimizationError> {
         let mut candidate = source.clone();
 
         Self::check_cancelled(
@@ -806,15 +807,7 @@ impl OptimizeGateCount {
             format!("{PASS_ID}: candidate construction cancelled"),
         )?;
 
-        let simplify = Simplify::new().map_err(|error| {
-            OptimizationError::internal(
-                OptimizationStage::Rewrite,
-                format!(
-                    "{PASS_ID}: failed to construct canonical \
-                     simplification sub-pass: {error}"
-                ),
-            )
-        })?;
+        let simplify = Simplify::new();
 
         simplify.run(&mut candidate, context)?;
 
@@ -841,17 +834,19 @@ impl OptimizeGateCount {
     }
 
     /// Executes the complete gate-count optimization.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_impl(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
-    ) -> Result<
-        (
-            PassOutcome,
-            GateCountOptimizationStatistics,
-        ),
-        OptimizationError,
-    > {
+    ) -> Result<(PassOutcome, GateCountOptimizationStatistics), OptimizationError> {
         Self::validate_input(circuit)?;
 
         Self::check_cancelled(
@@ -863,10 +858,7 @@ impl OptimizeGateCount {
             ),
         )?;
 
-        let initial_count = Self::checked_u64(
-            circuit.len(),
-            "gate count before optimization",
-        )?;
+        let initial_count = Self::checked_u64(circuit.len(), "gate count before optimization")?;
 
         let max_iterations = Self::checked_u64(
             self.config.max_iterations,
@@ -883,9 +875,7 @@ impl OptimizeGateCount {
         // future transformation explicitly changes that assumption.
         //
         // We nevertheless validate and report them normally.
-        if !self.config.transformation_enabled()
-            || circuit.len() <= 1
-        {
+        if !self.config.transformation_enabled() || circuit.len() <= 1 {
             let statistics = GateCountOptimizationStatistics {
                 gate_count_before: initial_count,
                 gate_count_after: initial_count,
@@ -895,10 +885,7 @@ impl OptimizeGateCount {
             };
 
             return Ok((
-                PassOutcome::unchanged(
-                    initial_count,
-                    initial_count,
-                ),
+                PassOutcome::unchanged(initial_count, initial_count),
                 statistics,
             ));
         }
@@ -914,11 +901,9 @@ impl OptimizeGateCount {
             )?;
 
             context
-                .charge_one(
-                    super::super::limits::OptimizationResource::Iterations,
-                )
+                .charge_one(super::super::limits::OptimizationResource::Iterations)
                 .map_err(|error| {
-                    OptimizationError::resource_limit(
+                    OptimizationError::resource_exhausted(
                         OptimizationStage::Rewrite,
                         format!(
                             "{PASS_ID}: optimization iteration budget \
@@ -927,22 +912,16 @@ impl OptimizeGateCount {
                     )
                 })?;
 
-            candidates_attempted =
-                candidates_attempted.checked_add(1).ok_or_else(|| {
-                    OptimizationError::internal(
-                        OptimizationStage::Rewrite,
-                        format!(
-                            "{PASS_ID}: candidate counter overflow"
-                        ),
-                    )
-                })?;
+            candidates_attempted = candidates_attempted.checked_add(1).ok_or_else(|| {
+                OptimizationError::internal(
+                    OptimizationStage::Rewrite,
+                    format!("{PASS_ID}: candidate counter overflow"),
+                )
+            })?;
 
             let candidate = self.build_candidate(circuit, context)?;
 
-            let candidate_count = Self::checked_u64(
-                candidate.len(),
-                "candidate gate count",
-            )?;
+            let candidate_count = Self::checked_u64(candidate.len(), "candidate gate count")?;
 
             // Strict gate-count acceptance.
             //
@@ -952,18 +931,15 @@ impl OptimizeGateCount {
             //
             // Equal or larger candidates are discarded.
             if candidate_count >= current_count {
-                candidates_rejected =
-                    candidates_rejected
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            OptimizationError::internal(
-                                OptimizationStage::Rewrite,
-                                format!(
-                                    "{PASS_ID}: rejected-candidate \
+                candidates_rejected = candidates_rejected.checked_add(1).ok_or_else(|| {
+                    OptimizationError::internal(
+                        OptimizationStage::Rewrite,
+                        format!(
+                            "{PASS_ID}: rejected-candidate \
                                      counter overflow"
-                                ),
-                            )
-                        })?;
+                        ),
+                    )
+                })?;
 
                 break;
             }
@@ -989,15 +965,12 @@ impl OptimizeGateCount {
 
             current_count = candidate_count;
 
-            iterations =
-                iterations.checked_add(1).ok_or_else(|| {
-                    OptimizationError::internal(
-                        OptimizationStage::Rewrite,
-                        format!(
-                            "{PASS_ID}: accepted-iteration counter overflow"
-                        ),
-                    )
-                })?;
+            iterations = iterations.checked_add(1).ok_or_else(|| {
+                OptimizationError::internal(
+                    OptimizationStage::Rewrite,
+                    format!("{PASS_ID}: accepted-iteration counter overflow"),
+                )
+            })?;
         }
 
         // Always validate the final committed circuit. This is cheap compared
@@ -1012,10 +985,7 @@ impl OptimizeGateCount {
             )
         })?;
 
-        let final_count = Self::checked_u64(
-            circuit.len(),
-            "gate count after optimization",
-        )?;
+        let final_count = Self::checked_u64(circuit.len(), "gate count after optimization")?;
 
         // Monotonicity is a hard internal invariant. A bug here must fail
         // rather than silently returning a worse circuit.
@@ -1040,21 +1010,14 @@ impl OptimizeGateCount {
 
         if !statistics.changed() {
             return Ok((
-                PassOutcome::no_improvement(
-                    initial_count,
-                    final_count,
-                )
-                .with_iterations(iterations),
+                PassOutcome::no_improvement(initial_count, final_count).with_iterations(iterations),
                 statistics,
             ));
         }
 
-        let outcome = PassOutcome::changed(
-            initial_count,
-            final_count,
-        )
-        .with_change(PassChange::Changed)
-        .with_iterations(iterations);
+        let outcome = PassOutcome::modified(initial_count, final_count)
+            .with_change(PassChange::Changed)
+            .with_iterations(iterations);
 
         Ok((outcome, statistics))
     }
@@ -1071,7 +1034,7 @@ impl OptimizationPass for OptimizeGateCount {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let (outcome, _) = self.run_impl(circuit, context)?;
@@ -1086,11 +1049,10 @@ impl OptimizationPass for OptimizeGateCount {
 
 impl Default for OptimizeGateCount {
     fn default() -> Self {
-        Self::new()
-            .expect(
-                "production gate-count optimization metadata \
+        Self::new().expect(
+            "production gate-count optimization metadata \
                  must be valid",
-            )
+        )
     }
 }
 
@@ -1122,8 +1084,7 @@ mod tests {
 
     #[test]
     fn configuration_can_disable_simplification() {
-        let config = GateCountOptimizationConfig::default()
-            .with_simplification(false);
+        let config = GateCountOptimizationConfig::default().with_simplification(false);
 
         assert!(!config.transformation_enabled());
         assert!(!config.enable_simplification);
@@ -1131,9 +1092,7 @@ mod tests {
 
     #[test]
     fn configuration_can_bound_iterations() {
-        let config =
-            GateCountOptimizationConfig::default()
-                .with_max_iterations(17);
+        let config = GateCountOptimizationConfig::default().with_max_iterations(17);
 
         assert!(config.transformation_enabled());
         assert_eq!(config.max_iterations, 17);
@@ -1176,28 +1135,19 @@ mod tests {
 
         assert!(statistics.changed());
         assert_eq!(statistics.gate_count_reduction(), 99);
-        assert!(
-            statistics.gate_count_after
-                <= statistics.gate_count_before
-        );
+        assert!(statistics.gate_count_after <= statistics.gate_count_before);
     }
 
     #[test]
     fn pass_constants_are_stable() {
-        assert_eq!(
-            OptimizeGateCount::pass_id(),
-            "passes.optimize_gate_count"
-        );
+        assert_eq!(OptimizeGateCount::pass_id(), "passes.optimize_gate_count");
 
         assert_eq!(
             OptimizeGateCount::pass_name(),
             "Logical Quantum Gate Count Optimization"
         );
 
-        assert_eq!(
-            OptimizeGateCount::pass_version(),
-            1
-        );
+        assert_eq!(OptimizeGateCount::pass_version(), 1);
     }
 
     #[test]
@@ -1208,9 +1158,6 @@ mod tests {
 
         let pass = pass.expect("production metadata should be valid");
 
-        assert_eq!(
-            pass.metadata().id().as_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id().as_str(), PASS_ID);
     }
 }

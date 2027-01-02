@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -69,12 +68,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::zuir::ids::{
-    BlockId, FunctionId, ModuleId, OperationId, RegionId,
-};
+use crate::zuir::ids::{BlockId, FunctionId, ModuleId, OperationId, RegionId};
 use crate::zuir::ir::{
-    BlockTerminator, RegionOwner, ZuirBlock, ZuirFunction, ZuirModule,
-    ZuirOperation, ZuirProgram, ZuirRegion,
+    BlockTerminator, RegionOwner, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation, ZuirProgram,
+    ZuirRegion,
 };
 
 // =============================================================================
@@ -142,13 +139,13 @@ impl StructuralReport {
 
     /// Return whether structural verification found no issues.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -227,28 +224,11 @@ pub fn verify_structural(input: &StructuralInput<'_>) -> StructuralReport {
     let blocks = index_blocks(input.blocks, &mut report);
     let operations = index_operations(input.operations, &mut report);
 
-    verify_region_relationships(
-        input,
-        &regions,
-        &blocks,
-        &operations,
-        &mut report,
-    );
+    verify_region_relationships(input, &regions, &blocks, &operations, &mut report);
 
-    verify_block_relationships(
-        input,
-        &regions,
-        &blocks,
-        &operations,
-        &mut report,
-    );
+    verify_block_relationships(input, &regions, &blocks, &operations, &mut report);
 
-    verify_operation_relationships(
-        input,
-        &regions,
-        &operations,
-        &mut report,
-    );
+    verify_operation_relationships(input, &regions, &operations, &mut report);
 
     report
 }
@@ -382,8 +362,7 @@ fn verify_program_tree(
             );
         }
 
-        if let Some(previous) =
-            module_names.insert(module.name().as_str().to_owned(), module.id())
+        if let Some(previous) = module_names.insert(module.name().as_str().to_owned(), module.id())
         {
             report.push(
                 "ZUIR-STRUCT-DUPLICATE-MODULE-NAME",
@@ -559,14 +538,14 @@ fn verify_block_relationships(
 
     for block in input.blocks {
         for operation_id in block.operations() {
-            if let Some(previous_block) =
-                operation_membership.insert(*operation_id, block.id())
-            {
+            if let Some(previous_block) = operation_membership.insert(*operation_id, block.id()) {
                 report.push(
                     "ZUIR-STRUCT-OPERATION-MULTIPLE-BLOCKS",
                     format!(
                         "operation {} is listed in blocks {} and {}",
-                        operation_id, previous_block, block.id()
+                        operation_id,
+                        previous_block,
+                        block.id()
                     ),
                 );
             }
@@ -587,10 +566,7 @@ fn verify_block_relationships(
         if let Err(error) = block.validate_complete() {
             report.push(
                 "ZUIR-STRUCT-INCOMPLETE-BLOCK",
-                format!(
-                    "block {} is not structurally complete: {error}",
-                    block.id()
-                ),
+                format!("block {} is not structurally complete: {error}", block.id()),
             );
         }
 
@@ -656,10 +632,7 @@ fn verify_block_relationships(
         if !operation_membership.contains_key(&operation.id()) {
             report.push(
                 "ZUIR-STRUCT-ORPHAN-OPERATION",
-                format!(
-                    "operation {} is not contained in any block",
-                    operation.id()
-                ),
+                format!("operation {} is not contained in any block", operation.id()),
             );
         }
     }
@@ -744,6 +717,6 @@ fn verify_operation_relationships(
 /// terminator is semantically legal. That decision belongs to its registered
 /// dialect contract.
 #[must_use]
-pub fn is_open_terminator(terminator: &BlockTerminator) -> bool {
+pub const fn is_open_terminator(terminator: &BlockTerminator) -> bool {
     terminator.is_open()
 }

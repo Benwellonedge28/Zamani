@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -129,10 +128,7 @@ pub struct KnowledgeName {
 }
 
 impl KnowledgeName {
-    pub fn new(
-        namespace: Option<String>,
-        name: impl Into<String>,
-    ) -> Result<Self, KnowledgeError> {
+    pub fn new(namespace: Option<String>, name: impl Into<String>) -> Result<Self, KnowledgeError> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -191,9 +187,7 @@ impl KnowledgeValue {
         Ok(Self::Symbol(KnowledgeName::new(namespace, name)?))
     }
 
-    pub fn map(
-        entries: impl IntoIterator<Item = (String, KnowledgeValue)>,
-    ) -> Self {
+    pub fn map(entries: impl IntoIterator<Item = (String, KnowledgeValue)>) -> Self {
         Self::Map(entries.into_iter().collect())
     }
 }
@@ -321,10 +315,7 @@ impl KnowledgeAssertion {
         self
     }
 
-    pub fn with_provenance(
-        mut self,
-        provenance: KnowledgeProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: KnowledgeProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -406,9 +397,7 @@ impl KnowledgePattern {
     pub fn exact(statement: KnowledgeStatement) -> Self {
         Self {
             subject: KnowledgePatternTerm::Exact(statement.subject),
-            predicate: KnowledgePatternTerm::Exact(
-                KnowledgeValue::Symbol(statement.predicate),
-            ),
+            predicate: KnowledgePatternTerm::Exact(KnowledgeValue::Symbol(statement.predicate)),
             object: KnowledgePatternTerm::Exact(statement.object),
         }
     }
@@ -451,9 +440,7 @@ pub enum RetractionOutcome {
 pub trait KnowledgeResultStream {
     type Error;
 
-    fn next_record(
-        &mut self,
-    ) -> Result<Option<KnowledgeRecord>, Self::Error>;
+    fn next_record(&mut self) -> Result<Option<KnowledgeRecord>, Self::Error>;
 }
 
 /// Knowledge provider error.
@@ -630,14 +617,8 @@ mod tests {
     #[test]
     fn nested_values_support_extensible_data() {
         let value = KnowledgeValue::map([
-            (
-                "model".to_owned(),
-                KnowledgeValue::text("example"),
-            ),
-            (
-                "confidence".to_owned(),
-                KnowledgeValue::Integer(1),
-            ),
+            ("model".to_owned(), KnowledgeValue::text("example")),
+            ("confidence".to_owned(), KnowledgeValue::Integer(1)),
         ]);
 
         assert!(matches!(value, KnowledgeValue::Map(_)));
@@ -647,8 +628,7 @@ mod tests {
     fn retraction_can_be_revision_guarded() {
         let identity = AiKnowledgeId::new(9).expect("valid identity");
 
-        let request = KnowledgeRetraction::by_identity(identity)
-            .expecting_revision(17);
+        let request = KnowledgeRetraction::by_identity(identity).expecting_revision(17);
 
         assert_eq!(request.expected_revision, Some(17));
     }

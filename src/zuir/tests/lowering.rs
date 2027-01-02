@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -164,12 +163,8 @@ fn legal_candidate_invokes_backend_and_returns_artifact() {
     let mut context = context();
     let mut backend = TestBackend::returning(vec![destination.clone()]);
 
-    let outcome = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    )
-    .expect("authorized conversion should succeed");
+    let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+        .expect("authorized conversion should succeed");
 
     assert!(backend.called, "legal conversion must invoke the backend");
     assert!(outcome.is_lowered());
@@ -218,11 +213,7 @@ fn backend_failure_is_propagated_without_registering_mappings() {
     let mut context = context();
     let mut backend = TestBackend::failing();
 
-    let result = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    );
+    let result = lower_with(&mut context, legal_candidate(source.clone()), &mut backend);
 
     assert!(backend.called, "a legal candidate should reach the backend");
     assert!(matches!(result, Err(LoweringApiError::Backend(_))));
@@ -242,14 +233,9 @@ fn destination_kind_mismatch_is_rejected_atomically() {
     // fixture. The production API must validate all destination kinds before
     // mutating the context, regardless of their ordering.
     let mut context = context();
-    let mut backend =
-        TestBackend::returning(vec![valid_destination, invalid_destination]);
+    let mut backend = TestBackend::returning(vec![valid_destination, invalid_destination]);
 
-    let result = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    );
+    let result = lower_with(&mut context, legal_candidate(source.clone()), &mut backend);
 
     assert!(matches!(
         result,
@@ -278,12 +264,8 @@ fn destination_results_are_sorted_and_deduplicated() {
         destination_a.clone(),
     ]);
 
-    let outcome = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    )
-    .expect("valid destination identities should lower");
+    let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+        .expect("valid destination identities should lower");
 
     assert_eq!(
         outcome.destinations,
@@ -306,12 +288,8 @@ fn empty_destination_set_is_supported() {
     let mut context = context();
     let mut backend = TestBackend::returning(Vec::new());
 
-    let outcome = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    )
-    .expect("a conversion that intentionally emits no entity may succeed");
+    let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+        .expect("a conversion that intentionally emits no entity may succeed");
 
     assert!(backend.called);
     assert!(outcome.is_lowered());
@@ -325,9 +303,7 @@ fn invalid_entity_identities_are_rejected() {
     assert!(EntityKey::new(EntityKind::Operation, "zui", "").is_err());
     assert!(EntityKey::new(EntityKind::Operation, "zui\0namespace", "op").is_err());
     assert!(EntityKey::new(EntityKind::Operation, "zui", "op\0identity").is_err());
-    assert!(
-        EntityKey::new(EntityKind::Extension(String::new()), "extension", "op").is_err()
-    );
+    assert!(EntityKey::new(EntityKind::Extension(String::new()), "extension", "op").is_err());
 }
 
 #[test]
@@ -337,12 +313,8 @@ fn lowering_outcome_distinguishes_authorization_from_execution() {
     let mut context = context();
     let mut backend = TestBackend::returning(Vec::new());
 
-    let outcome = lower_with(
-        &mut context,
-        legal_candidate(source),
-        &mut backend,
-    )
-    .expect("backend should complete");
+    let outcome = lower_with(&mut context, legal_candidate(source), &mut backend)
+        .expect("backend should complete");
 
     // Legality alone is not execution success. Both facts are asserted here
     // because they represent separate parts of the public contract.
@@ -370,12 +342,8 @@ fn many_destinations_are_handled_without_a_hardware_capacity_assumption() {
     let mut context = context();
     let mut backend = TestBackend::returning(destinations.clone());
 
-    let outcome = lower_with(
-        &mut context,
-        legal_candidate(source.clone()),
-        &mut backend,
-    )
-    .expect("all valid destination identities should be processed");
+    let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+        .expect("all valid destination identities should be processed");
 
     assert!(outcome.is_lowered());
     assert_eq!(outcome.destinations.len(), destinations.len());
@@ -385,7 +353,9 @@ fn many_destinations_are_handled_without_a_hardware_capacity_assumption() {
         .expect("one-to-many mappings should be retained");
 
     assert_eq!(mapped.len(), destinations.len());
-    assert!(destinations.iter().all(|destination| mapped.contains(destination)));
+    assert!(destinations
+        .iter()
+        .all(|destination| mapped.contains(destination)));
 }
 
 #[test]
@@ -397,12 +367,8 @@ fn repeated_lowering_with_the_same_destinations_is_idempotent() {
 
     for _ in 0..2 {
         let mut backend = TestBackend::returning(vec![destination.clone()]);
-        let outcome = lower_with(
-            &mut context,
-            legal_candidate(source.clone()),
-            &mut backend,
-        )
-        .expect("repeated identical mapping should be accepted");
+        let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+            .expect("repeated identical mapping should be accepted");
 
         assert!(outcome.is_lowered());
         assert_eq!(outcome.destinations, vec![destination.clone()]);

@@ -145,71 +145,37 @@ pub mod versioning;
 
 // Dialect manifests and declarative exports.
 pub use self::definition::{
-    DialectCompatibility,
-    DialectDefinition,
-    DialectDefinitionError,
-    DialectDependency,
-    DialectExport,
-    DialectExportName,
-    DialectImplementation,
-    DialectName,
-    DialectTrust,
-    ExportKind,
+    DialectCompatibility, DialectDefinition, DialectDefinitionError, DialectDependency,
+    DialectExport, DialectExportName, DialectImplementation, DialectName, DialectTrust, ExportKind,
     VersionRequirement,
 };
 
 // Interface declarations and interface-provider contracts.
 pub use self::interfaces::{
-    validate_implementation,
-    ImplementsInterface,
-    InterfaceDefinition,
-    InterfaceError,
-    InterfaceRequirement,
-    InterfaceVersionRequirement,
+    validate_implementation, ImplementsInterface, InterfaceDefinition, InterfaceError,
+    InterfaceRequirement, InterfaceVersionRequirement,
 };
 
 // Open-ended operation schemas.
 pub use self::operation::{
-    Cardinality,
-    EffectDeclaration,
-    OperandGroup,
-    OperationDefinition,
-    OperationSchemaError,
-    RegionGroup,
-    ResultGroup,
-    TerminatorContract,
+    Cardinality, EffectDeclaration, OperandGroup, OperationDefinition, OperationSchemaError,
+    RegionGroup, ResultGroup, TerminatorContract,
 };
 
 // Registry and resolved registry entries.
 pub use self::registry::{
-    DialectRegistry,
-    ExportReference,
-    RegisteredDialect,
-    RegistryError,
-    RegistryPolicy,
+    DialectRegistry, ExportReference, RegisteredDialect, RegistryError, RegistryPolicy,
 };
 
 // Reusable declaration and inspection traits.
 pub use self::traits::{
-    CanonicalIdentity,
-    DependencyDeclaration,
-    DialectManifest,
-    ExportDeclaration,
-    HasDialectVersion,
-    HasTrustRequirement,
-    LoweringRequirements,
-    ValidateContract,
+    CanonicalIdentity, DependencyDeclaration, DialectManifest, ExportDeclaration,
+    HasDialectVersion, HasTrustRequirement, LoweringRequirements, ValidateContract,
 };
 
 // Version compatibility and migration planning.
 pub use self::versioning::{
-    evaluate_definition_compatibility,
-    evaluate_dialect_compatibility,
-    DialectCompatibilityReport,
-    RequirementDecision,
-    VersionAction,
-    VersionPlan,
-    VersionStatus,
-    VersioningError,
+    evaluate_definition_compatibility, evaluate_dialect_compatibility, DialectCompatibilityReport,
+    RequirementDecision, VersionAction, VersionPlan, VersionStatus, VersioningError,
     VersioningPolicy,
 };

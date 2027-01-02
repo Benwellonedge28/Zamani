@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -179,9 +178,7 @@ pub enum InvalidNamespace {
 impl fmt::Display for InvalidNamespace {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                f.write_str("runtime identity namespace cannot be empty")
-            }
+            Self::Empty => f.write_str("runtime identity namespace cannot be empty"),
 
             Self::EmptySegment => {
                 f.write_str("runtime identity namespace contains an empty segment")
@@ -233,9 +230,7 @@ pub enum InvalidId {
 impl fmt::Display for InvalidId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySequence => {
-                f.write_str("runtime identity sequence cannot be empty")
-            }
+            Self::EmptySequence => f.write_str("runtime identity sequence cannot be empty"),
 
             Self::MissingSeparator => {
                 f.write_str("runtime identity must contain a namespace separator")
@@ -255,9 +250,7 @@ impl fmt::Display for InvalidId {
                 f.write_str("runtime identity contains unnecessary leading zero bytes")
             }
 
-            Self::Zero => {
-                f.write_str("runtime identity sequence must be nonzero")
-            }
+            Self::Zero => f.write_str("runtime identity sequence must be nonzero"),
         }
     }
 }
@@ -380,10 +373,8 @@ fn validate_namespace(value: &str) -> Result<(), InvalidNamespace> {
             continue;
         }
 
-        let valid = byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'-'
-            || byte == b'_';
+        let valid =
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_';
 
         if !valid {
             return Err(InvalidNamespace::InvalidCharacter);
@@ -464,10 +455,7 @@ struct ScopedId {
 }
 
 impl ScopedId {
-    fn new(
-        namespace: IdNamespace,
-        sequence: Vec<u8>,
-    ) -> Result<Self, InvalidId> {
+    fn new(namespace: IdNamespace, sequence: Vec<u8>) -> Result<Self, InvalidId> {
         validate_sequence(&sequence)?;
 
         Ok(Self {
@@ -477,9 +465,7 @@ impl ScopedId {
     }
 
     fn parse(value: &str) -> Result<Self, InvalidId> {
-        let (namespace, encoded) = value
-            .split_once(':')
-            .ok_or(InvalidId::MissingSeparator)?;
+        let (namespace, encoded) = value.split_once(':').ok_or(InvalidId::MissingSeparator)?;
 
         if encoded.is_empty() {
             return Err(InvalidId::EmptySequence);
@@ -498,11 +484,9 @@ impl ScopedId {
         let bytes = encoded.as_bytes();
 
         for pair in bytes.chunks_exact(2) {
-            let high = decode_hex(pair[0])
-                .ok_or(InvalidId::InvalidHexadecimal)?;
+            let high = decode_hex(pair[0]).ok_or(InvalidId::InvalidHexadecimal)?;
 
-            let low = decode_hex(pair[1])
-                .ok_or(InvalidId::InvalidHexadecimal)?;
+            let low = decode_hex(pair[1]).ok_or(InvalidId::InvalidHexadecimal)?;
 
             sequence.push((high << 4) | low);
         }
@@ -578,14 +562,8 @@ mod sealed {
 
         fn scoped(&self) -> &ScopedId;
 
-        fn create(
-            namespace: IdNamespace,
-            sequence: Vec<u8>,
-        ) -> Result<Self, InvalidId> {
-            Ok(Self::from_scoped(ScopedId::new(
-                namespace,
-                sequence,
-            )?))
+        fn create(namespace: IdNamespace, sequence: Vec<u8>) -> Result<Self, InvalidId> {
+            Ok(Self::from_scoped(ScopedId::new(namespace, sequence)?))
         }
     }
 }
@@ -595,16 +573,7 @@ mod sealed {
 /// This trait is sealed: consumers cannot introduce new runtime identity
 /// categories that bypass ZUR's identity ownership contract.
 pub trait RuntimeId:
-    sealed::Sealed
-    + Clone
-    + Eq
-    + Ord
-    + Hash
-    + fmt::Debug
-    + fmt::Display
-    + Send
-    + Sync
-    + 'static
+    sealed::Sealed + Clone + Eq + Ord + Hash + fmt::Debug + fmt::Display + Send + Sync + 'static
 {
     /// Returns the validated identity namespace.
     #[must_use]
@@ -877,9 +846,7 @@ impl<T: RuntimeId> IdAllocator<T> {
     }
 }
 
-fn increment_sequence(
-    sequence: &mut Vec<u8>,
-) -> Result<(), IdAllocationError> {
+fn increment_sequence(sequence: &mut Vec<u8>) -> Result<(), IdAllocationError> {
     for index in (0..sequence.len()).rev() {
         if sequence[index] != u8::MAX {
             sequence[index] += 1;
@@ -929,10 +896,7 @@ mod tests {
 
     #[test]
     fn namespace_validation() {
-        assert_eq!(
-            IdNamespace::new(""),
-            Err(InvalidNamespace::Empty)
-        );
+        assert_eq!(IdNamespace::new(""), Err(InvalidNamespace::Empty));
 
         assert!(IdNamespace::new("zamani.runtime").is_ok());
 
@@ -961,64 +925,40 @@ mod tests {
 
         assert_eq!(value.leaf(), "session");
 
-        assert_eq!(
-            value.parent(),
-            Some("org.example.runtime")
-        );
+        assert_eq!(value.parent(), Some("org.example.runtime"));
     }
 
     #[test]
     fn constructs_and_formats_canonical_identity() {
-        let id = RuntimeInstanceId::new(
-            namespace("zamani.runtime.instance"),
-            vec![1],
-        )
-        .expect("valid identity");
+        let id = RuntimeInstanceId::new(namespace("zamani.runtime.instance"), vec![1])
+            .expect("valid identity");
 
-        assert_eq!(
-            id.to_string(),
-            "zamani.runtime.instance:01"
-        );
+        assert_eq!(id.to_string(), "zamani.runtime.instance:01");
     }
 
     #[test]
     fn parses_canonical_identity() {
-        let id = RuntimeInstanceId::parse(
-            "zamani.runtime.instance:01",
-        )
-        .expect("valid identity");
+        let id = RuntimeInstanceId::parse("zamani.runtime.instance:01").expect("valid identity");
 
         assert_eq!(id.sequence(), &[1]);
 
-        assert_eq!(
-            id.namespace().as_str(),
-            "zamani.runtime.instance"
-        );
+        assert_eq!(id.namespace().as_str(), "zamani.runtime.instance");
     }
 
     #[test]
     fn rejects_invalid_identity_sequences() {
         assert_eq!(
-            RuntimeInstanceId::new(
-                namespace("zamani.runtime"),
-                vec![],
-            ),
+            RuntimeInstanceId::new(namespace("zamani.runtime"), vec![],),
             Err(InvalidId::EmptySequence)
         );
 
         assert_eq!(
-            RuntimeInstanceId::new(
-                namespace("zamani.runtime"),
-                vec![0],
-            ),
+            RuntimeInstanceId::new(namespace("zamani.runtime"), vec![0],),
             Err(InvalidId::Zero)
         );
 
         assert_eq!(
-            RuntimeInstanceId::new(
-                namespace("zamani.runtime"),
-                vec![0, 1],
-            ),
+            RuntimeInstanceId::new(namespace("zamani.runtime"), vec![0, 1],),
             Err(InvalidId::NonCanonicalSequence)
         );
     }
@@ -1040,10 +980,7 @@ mod tests {
             Err(InvalidId::InvalidSequenceLength)
         );
 
-        assert_eq!(
-            RuntimeInstanceId::parse("runtime:00"),
-            Err(InvalidId::Zero)
-        );
+        assert_eq!(RuntimeInstanceId::parse("runtime:00"), Err(InvalidId::Zero));
 
         assert_eq!(
             RuntimeInstanceId::parse("runtime:0001"),
@@ -1055,57 +992,34 @@ mod tests {
             Err(InvalidId::InvalidHexadecimal)
         );
 
-        assert!(
-            RuntimeInstanceId::parse("runtime:0A").is_err()
-        );
+        assert!(RuntimeInstanceId::parse("runtime:0A").is_err());
     }
 
     #[test]
     fn identity_categories_are_distinct() {
         let namespace = namespace("zamani.runtime");
 
-        let execution = ExecutionId::new(
-            namespace.clone(),
-            vec![1],
-        )
-        .unwrap();
+        let execution = ExecutionId::new(namespace.clone(), vec![1]).unwrap();
 
-        let session = SessionId::new(
-            namespace,
-            vec![1],
-        )
-        .unwrap();
+        let session = SessionId::new(namespace, vec![1]).unwrap();
 
         assert_eq!(execution.sequence(), session.sequence());
 
-        assert_ne!(
-            execution.to_string(),
-            session.to_string()
-        );
+        assert_ne!(execution.to_string(), session.to_string());
     }
 
     #[test]
     fn namespace_is_part_of_identity_equality() {
-        let first = ExecutionId::new(
-            namespace("runtime.first"),
-            vec![1],
-        )
-        .unwrap();
+        let first = ExecutionId::new(namespace("runtime.first"), vec![1]).unwrap();
 
-        let second = ExecutionId::new(
-            namespace("runtime.second"),
-            vec![1],
-        )
-        .unwrap();
+        let second = ExecutionId::new(namespace("runtime.second"), vec![1]).unwrap();
 
         assert_ne!(first, second);
     }
 
     #[test]
     fn allocation_is_monotonic() {
-        let allocator = IdAllocator::<ExecutionId>::new(
-            namespace("zamani.runtime.execution"),
-        );
+        let allocator = IdAllocator::<ExecutionId>::new(namespace("zamani.runtime.execution"));
 
         let first = allocator.try_next().unwrap();
         let second = allocator.try_next().unwrap();
@@ -1120,9 +1034,7 @@ mod tests {
 
     #[test]
     fn allocation_grows_beyond_one_byte() {
-        let allocator = IdAllocator::<ExecutionId>::new(
-            namespace("zamani.runtime.execution"),
-        );
+        let allocator = IdAllocator::<ExecutionId>::new(namespace("zamani.runtime.execution"));
 
         for _ in 0..255 {
             allocator.try_next().unwrap();
@@ -1130,17 +1042,12 @@ mod tests {
 
         let next = allocator.try_next().unwrap();
 
-        assert_eq!(
-            next.to_string(),
-            "zamani.runtime.execution:0100"
-        );
+        assert_eq!(next.to_string(), "zamani.runtime.execution:0100");
     }
 
     #[test]
     fn allocation_grows_beyond_two_bytes() {
-        let allocator = IdAllocator::<ExecutionId>::new(
-            namespace("zamani.runtime.execution"),
-        );
+        let allocator = IdAllocator::<ExecutionId>::new(namespace("zamani.runtime.execution"));
 
         for _ in 0..65_535 {
             allocator.try_next().unwrap();
@@ -1148,42 +1055,25 @@ mod tests {
 
         let next = allocator.try_next().unwrap();
 
-        assert_eq!(
-            next.to_string(),
-            "zamani.runtime.execution:010000"
-        );
+        assert_eq!(next.to_string(), "zamani.runtime.execution:010000");
     }
 
     #[test]
     fn allocator_does_not_claim_cross_instance_uniqueness() {
-        let first = IdAllocator::<ExecutionId>::new(
-            namespace("runtime.execution"),
-        );
+        let first = IdAllocator::<ExecutionId>::new(namespace("runtime.execution"));
 
-        let second = IdAllocator::<ExecutionId>::new(
-            namespace("runtime.execution"),
-        );
+        let second = IdAllocator::<ExecutionId>::new(namespace("runtime.execution"));
 
-        assert_eq!(
-            first.try_next().unwrap(),
-            second.try_next().unwrap()
-        );
+        assert_eq!(first.try_next().unwrap(), second.try_next().unwrap());
     }
 
     #[test]
     fn different_namespaces_produce_distinct_identities() {
-        let first = IdAllocator::<ExecutionId>::new(
-            namespace("runtime.execution.first"),
-        );
+        let first = IdAllocator::<ExecutionId>::new(namespace("runtime.execution.first"));
 
-        let second = IdAllocator::<ExecutionId>::new(
-            namespace("runtime.execution.second"),
-        );
+        let second = IdAllocator::<ExecutionId>::new(namespace("runtime.execution.second"));
 
-        assert_ne!(
-            first.try_next().unwrap(),
-            second.try_next().unwrap()
-        );
+        assert_ne!(first.try_next().unwrap(), second.try_next().unwrap());
     }
 
     #[test]
@@ -1214,11 +1104,8 @@ mod tests {
 
     #[test]
     fn clones_preserve_identity() {
-        let original = ResourceLeaseId::new(
-            namespace("runtime.resources"),
-            vec![1, 2, 3, 4],
-        )
-        .unwrap();
+        let original =
+            ResourceLeaseId::new(namespace("runtime.resources"), vec![1, 2, 3, 4]).unwrap();
 
         let cloned = original.clone();
 
@@ -1227,82 +1114,45 @@ mod tests {
 
     #[test]
     fn ordering_and_hashing_are_consistent() {
-        let first = ExecutionId::new(
-            namespace("runtime.execution"),
-            vec![1],
-        )
-        .unwrap();
+        let first = ExecutionId::new(namespace("runtime.execution"), vec![1]).unwrap();
 
-        let second = ExecutionId::new(
-            namespace("runtime.execution"),
-            vec![2],
-        )
-        .unwrap();
+        let second = ExecutionId::new(namespace("runtime.execution"), vec![2]).unwrap();
 
         assert!(first < second);
 
-        let set = HashSet::from([
-            first.clone(),
-            second.clone(),
-            first.clone(),
-        ]);
+        let set = HashSet::from([first.clone(), second.clone(), first.clone()]);
 
         assert_eq!(set.len(), 2);
     }
 
     #[test]
     fn serde_round_trip_preserves_identity() {
-        let original = SessionId::new(
-            namespace("zamani.runtime.session"),
-            vec![1, 2, 3, 4],
-        )
-        .unwrap();
+        let original =
+            SessionId::new(namespace("zamani.runtime.session"), vec![1, 2, 3, 4]).unwrap();
 
-        let encoded = serde_json::to_string(&original)
-            .unwrap();
+        let encoded = serde_json::to_string(&original).unwrap();
 
-        assert_eq!(
-            encoded,
-            "\"zamani.runtime.session:01020304\""
-        );
+        assert_eq!(encoded, "\"zamani.runtime.session:01020304\"");
 
-        let decoded: SessionId =
-            serde_json::from_str(&encoded).unwrap();
+        let decoded: SessionId = serde_json::from_str(&encoded).unwrap();
 
         assert_eq!(original, decoded);
     }
 
     #[test]
     fn serde_rejects_invalid_identity() {
-        assert!(
-            serde_json::from_str::<SessionId>(
-                "\"runtime:0001\""
-            )
-            .is_err()
-        );
+        assert!(serde_json::from_str::<SessionId>("\"runtime:0001\"").is_err());
 
-        assert!(
-            serde_json::from_str::<SessionId>(
-                "\"runtime:00\""
-            )
-            .is_err()
-        );
+        assert!(serde_json::from_str::<SessionId>("\"runtime:00\"").is_err());
 
-        assert!(
-            serde_json::from_str::<SessionId>(
-                "\"Runtime:01\""
-            )
-            .is_err()
-        );
+        assert!(serde_json::from_str::<SessionId>("\"Runtime:01\"").is_err());
     }
 
     #[test]
     fn concurrent_allocation_is_unique_within_allocator() {
-        let allocator = Arc::new(
-            IdAllocator::<RuntimeOperationId>::new(
-                namespace("zamani.runtime.operation"),
-            ),
-        );
+        let allocator = Arc::new(IdAllocator::<RuntimeOperationId>::new(namespace(
+            "zamani.runtime.operation",
+        )));
 
         let workers = thread::available_parallelism()
             .map(|value| value.get())
@@ -1326,37 +1176,24 @@ mod tests {
             identities.extend(handle.join().unwrap());
         }
 
-        let unique: HashSet<_> =
-            identities.iter().cloned().collect();
+        let unique: HashSet<_> = identities.iter().cloned().collect();
 
         assert_eq!(unique.len(), identities.len());
     }
 
     #[test]
     fn all_six_categories_have_independent_allocators() {
-        let runtime = IdAllocator::<RuntimeInstanceId>::new(
-            namespace("runtime.instance"),
-        );
+        let runtime = IdAllocator::<RuntimeInstanceId>::new(namespace("runtime.instance"));
 
-        let execution = IdAllocator::<ExecutionId>::new(
-            namespace("runtime.execution"),
-        );
+        let execution = IdAllocator::<ExecutionId>::new(namespace("runtime.execution"));
 
-        let session = IdAllocator::<SessionId>::new(
-            namespace("runtime.session"),
-        );
+        let session = IdAllocator::<SessionId>::new(namespace("runtime.session"));
 
-        let service = IdAllocator::<ServiceInstanceId>::new(
-            namespace("runtime.service"),
-        );
+        let service = IdAllocator::<ServiceInstanceId>::new(namespace("runtime.service"));
 
-        let lease = IdAllocator::<ResourceLeaseId>::new(
-            namespace("runtime.lease"),
-        );
+        let lease = IdAllocator::<ResourceLeaseId>::new(namespace("runtime.lease"));
 
-        let operation = IdAllocator::<RuntimeOperationId>::new(
-            namespace("runtime.operation"),
-        );
+        let operation = IdAllocator::<RuntimeOperationId>::new(namespace("runtime.operation"));
 
         assert_eq!(runtime.try_next().unwrap().sequence(), &[1]);
 

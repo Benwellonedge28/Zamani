@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical operator precedence and associativity for the Zamani parser.
@@ -197,6 +196,10 @@ impl OperatorKey {
     }
 
     /// Creates a spelling-specific key.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn by_spelling(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -241,6 +244,10 @@ pub struct OperatorSpec {
 
 impl OperatorSpec {
     /// Creates a token-kind-wide precedence definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn new(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -255,6 +262,10 @@ impl OperatorSpec {
     }
 
     /// Creates a precedence definition for one exact operator spelling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] describing why the request was rejected.
     pub fn for_spelling(
         kind: TokenKind,
         fixity: OperatorFixity,
@@ -285,7 +296,7 @@ impl OperatorSpec {
 
     /// Returns this entry's key.
     #[must_use]
-    pub fn key(&self) -> &OperatorKey {
+    pub const fn key(&self) -> &OperatorKey {
         &self.key
     }
 
@@ -323,15 +334,13 @@ impl OperatorSpec {
         let rank = self.precedence.rank();
 
         match self.key.fixity() {
-            OperatorFixity::Infix | OperatorFixity::Ternary => {
-                match self.associativity {
-                    Associativity::Right => Some(BindingPower::new(rank, rank)),
-                    Associativity::Left | Associativity::NonAssociative => {
-                        Some(BindingPower::new(rank, rank + 1))
-                    }
-                    Associativity::None => None,
+            OperatorFixity::Infix | OperatorFixity::Ternary => match self.associativity {
+                Associativity::Right => Some(BindingPower::new(rank, rank)),
+                Associativity::Left | Associativity::NonAssociative => {
+                    Some(BindingPower::new(rank, rank + 1))
                 }
-            }
+                Associativity::None => None,
+            },
             OperatorFixity::Prefix | OperatorFixity::Postfix => None,
         }
     }
@@ -369,9 +378,7 @@ pub enum PrecedenceError {
         reason: &'static str,
     },
     /// A key has already been registered.
-    DuplicateDefinition {
-        key: OperatorKey,
-    },
+    DuplicateDefinition { key: OperatorKey },
     /// The associativity is not valid for this syntactic fixity.
     InvalidAssociativity {
         fixity: OperatorFixity,
@@ -440,6 +447,10 @@ impl PrecedenceTable {
     /// access are grammar-level postfix productions and use the shared
     /// `POSTFIX_PRECEDENCE` constant instead of pretending they are tokens.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one entry per operator in the standard table"
+    )]
     pub fn standard() -> Self {
         let mut table = Self::new();
 
@@ -452,8 +463,12 @@ impl PrecedenceTable {
             TokenKind::SlashAssign,
             TokenKind::ModuloAssign,
         ] {
-            table.insert_standard(kind, OperatorFixity::Infix,
-                PrecedenceLevel::Assignment, Associativity::Right);
+            table.insert_standard(
+                kind,
+                OperatorFixity::Infix,
+                PrecedenceLevel::Assignment,
+                Associativity::Right,
+            );
         }
 
         // Ternary conditional introducer. The grammar owns the separator
@@ -602,6 +617,10 @@ impl PrecedenceTable {
     ///
     /// Registration is atomic: on conflict, the table is unchanged.
     /// Existing definitions are never silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PrecedenceError`] in these cases: a key has already been registered.
     pub fn register(&mut self, spec: OperatorSpec) -> Result<(), PrecedenceError> {
         let key = spec.key.clone();
 
@@ -629,19 +648,15 @@ impl PrecedenceTable {
             spelling: Some(spelling.to_owned()),
         };
 
-        self.entries.get(&exact).or_else(|| {
-            self.entries.get(&OperatorKey::by_kind(kind, fixity))
-        })
+        self.entries
+            .get(&exact)
+            .or_else(|| self.entries.get(&OperatorKey::by_kind(kind, fixity)))
     }
 
     /// Looks up the fallback entry for a token kind and fixity, ignoring
     /// source spelling.
     #[must_use]
-    pub fn lookup_kind(
-        &self,
-        kind: TokenKind,
-        fixity: OperatorFixity,
-    ) -> Option<&OperatorSpec> {
+    pub fn lookup_kind(&self, kind: TokenKind, fixity: OperatorFixity) -> Option<&OperatorSpec> {
         self.entries.get(&OperatorKey::by_kind(kind, fixity))
     }
 
@@ -724,9 +739,7 @@ fn validate_associativity(
         OperatorFixity::Infix => {
             matches!(
                 associativity,
-                Associativity::Left
-                    | Associativity::Right
-                    | Associativity::NonAssociative
+                Associativity::Left | Associativity::Right | Associativity::NonAssociative
             )
         }
         OperatorFixity::Ternary => {
@@ -769,7 +782,8 @@ mod tests {
         assert!(addition.precedence() < multiplication.precedence());
         assert!(multiplication.precedence() < prefix_minus.precedence());
         assert_eq!(
-            table.lookup_kind(TokenKind::Plus, OperatorFixity::Prefix)
+            table
+                .lookup_kind(TokenKind::Plus, OperatorFixity::Prefix)
                 .expect("prefix plus must be registered")
                 .precedence(),
             PrecedenceLevel::Prefix
@@ -934,10 +948,8 @@ mod tests {
     #[test]
     fn iteration_order_is_deterministic() {
         let table = PrecedenceTable::standard();
-        let first: Vec<OperatorKey> =
-            table.iter().map(|spec| spec.key().clone()).collect();
-        let second: Vec<OperatorKey> =
-            table.iter().map(|spec| spec.key().clone()).collect();
+        let first: Vec<OperatorKey> = table.iter().map(|spec| spec.key().clone()).collect();
+        let second: Vec<OperatorKey> = table.iter().map(|spec| spec.key().clone()).collect();
 
         assert_eq!(first, second);
         assert!(first.windows(2).all(|pair| pair[0] < pair[1]));
@@ -945,14 +957,8 @@ mod tests {
 
     #[test]
     fn postfix_and_primary_levels_are_shared_constants() {
-        assert_eq!(
-            POSTFIX_PRECEDENCE,
-            PrecedenceLevel::Postfix.rank()
-        );
-        assert_eq!(
-            PRIMARY_PRECEDENCE,
-            PrecedenceLevel::Primary.rank()
-        );
-        assert!(PRIMARY_PRECEDENCE > POSTFIX_PRECEDENCE);
+        assert_eq!(POSTFIX_PRECEDENCE, PrecedenceLevel::Postfix.rank());
+        assert_eq!(PRIMARY_PRECEDENCE, PrecedenceLevel::Primary.rank());
+        const { assert!(PRIMARY_PRECEDENCE > POSTFIX_PRECEDENCE) };
     }
 }

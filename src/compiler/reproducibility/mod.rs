@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -664,10 +663,7 @@ mod tests {
 
     #[test]
     fn composition_api_version_is_stable() {
-        assert_eq!(
-            api_version(),
-            REPRODUCIBILITY_API_VERSION,
-        );
+        assert_eq!(api_version(), REPRODUCIBILITY_API_VERSION,);
     }
 
     #[test]
@@ -676,21 +672,13 @@ mod tests {
         // implementations are accessible through the composition
         // module without introducing duplicate authorities.
 
-        fn environment_type(
-            _: &environment::CompilationEnvironment,
-        ) {}
+        fn environment_type(_: &environment::CompilationEnvironment) {}
 
-        fn inputs_type(
-            _: &inputs::CompilationInputs,
-        ) {}
+        fn inputs_type(_: &inputs::CompilationInputs) {}
 
-        fn determinism_type(
-            _: &determinism::DeterminismAssessment,
-        ) {}
+        fn determinism_type(_: &determinism::DeterminismAssessment) {}
 
-        fn provenance_type(
-            _: &provenance::ProvenanceFingerprint,
-        ) {}
+        fn provenance_type(_: &provenance::ProvenanceFingerprint) {}
 
         let _ = (
             environment_type,

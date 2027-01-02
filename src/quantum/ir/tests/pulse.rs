@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/ir/tests/pulse.rs
+//! ```text
+//! src/quantum/ir/tests/pulse.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -10,7 +12,9 @@
 //!
 //! This module verifies the production contract of:
 //!
-//!     crate::quantum::ir::pulse
+//! ```text
+//! crate::quantum::ir::pulse
+//! ```
 //!
 //! The tests exercise the public pulse API through the canonical module
 //! boundary. They intentionally do not depend on:
@@ -70,22 +74,26 @@
 //!
 //! The production requirement is instead:
 //!
-//!     every finite representable workload
-//!             |
-//!             v
-//!     limited only by:
-//!         - representation boundaries;
-//!         - explicit caller policy;
-//!         - available host resources;
-//!         - target capabilities;
-//!         - execution resources.
+//! ```text
+//! every finite representable workload
+//!         |
+//!         v
+//! limited only by:
+//!     - representation boundaries;
+//!     - explicit caller policy;
+//!     - available host resources;
+//!     - target capabilities;
+//!     - execution resources.
+//! ```
 //!
 //! The pulse semantic model must not introduce an architectural maximum such
 //! as:
 //!
-//!     MAX_QUBITS = 64
-//!     MAX_PULSES = 4096
-//!     MAX_TARGETS = 4096
+//! ```text
+//! MAX_QUBITS = 64
+//! MAX_PULSES = 4096
+//! MAX_TARGETS = 4096
+//! ```
 //!
 //! Test counts in this file are workload samples, never language limits.
 //!
@@ -95,14 +103,18 @@
 //!
 //! Logical qubits MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! and never:
 //!
-//!     usize
-//!     u64
-//!     a locally defined QubitId
-//!     quantum::ir::qubits::QubitId
+//! ```text
+//! usize
+//! u64
+//! a locally defined QubitId
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! The compatibility alias `qubits` is intentionally not used here.
 //!
@@ -114,7 +126,9 @@
 //!
 //! It is NOT:
 //!
-//!     "the largest quantum computer Zamani supports."
+//! ```text
+//! "the largest quantum computer Zamani supports."
+//! ```
 //!
 //! An unrestricted policy means only that no pulse-local application policy
 //! has been imposed. It does not claim infinite RAM, infinite execution time,
@@ -189,23 +203,29 @@
 //!
 //! This test file depends only on the stable public pulse API:
 //!
-//!     crate::quantum::ir::pulse
+//! ```text
+//! crate::quantum::ir::pulse
+//! ```
 //!
 //! and the authoritative qubit API:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! It therefore remains valid if the internal pulse implementation is later
 //! split into:
 //!
-//!     pulse/
-//!         mod.rs
-//!         duration.rs
-//!         operation.rs
-//!         target.rs
-//!         metadata.rs
-//!         composition.rs
-//!         validation.rs
+//! ```text
+//! pulse/
+//!     mod.rs
+//!     duration.rs
+//!     operation.rs
+//!     target.rs
+//!     metadata.rs
+//!     composition.rs
+//!     validation.rs
+//! ```
 //!
 //! as long as the public `quantum::ir::pulse` contract remains stable.
 //!
@@ -336,7 +356,9 @@ fn valid_delay_pulse() -> Pulse {
 ///
 /// The actual safety guarantee is provided by:
 ///
-///     #![forbid(unsafe_code)]
+/// ```text
+/// #![forbid(unsafe_code)]
+/// ```
 #[test]
 fn pulse_tests_are_no_unsafe() {
     let _ = PulseDuration::ZERO;
@@ -1389,9 +1411,11 @@ fn concrete_parameters_are_not_symbolic() {
 
 /// Parameters must be returned in deterministic semantic order:
 ///
-///     amplitude
-///     phase
-///     frequency
+/// ```text
+/// amplitude
+/// phase
+/// frequency
+/// ```
 #[test]
 fn parameters_have_deterministic_semantic_order() {
     let pulse =
@@ -2695,7 +2719,9 @@ fn invalid_target_structure_is_not_silently_accepted() {
 
 /// This represents the semantic equivalent of:
 ///
-///     pulse(amp=0.3, dur=20ns)
+/// ```text
+/// pulse(amp=0.3, dur=20ns)
+/// ```
 ///
 /// without selecting a DAC, physical channel, sample clock, or hardware
 /// waveform implementation.

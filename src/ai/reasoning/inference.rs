@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -158,12 +157,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -171,12 +165,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn inference_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Inference)
+fn inference_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Inference)
 }
 
 // ============================================================================
@@ -189,16 +179,7 @@ fn inference_error(
 ///
 /// The referenced node must be validated against the AST associated with
 /// the current semantic analysis.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InferenceExpressionRef {
     node_id: NodeId,
 }
@@ -224,16 +205,7 @@ impl InferenceExpressionRef {
 /// A reference to a type expression in the canonical frontend AST.
 ///
 /// Type syntax and type semantics remain owned by the canonical type system.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InferenceTypeRef {
     node_id: NodeId,
 }
@@ -257,16 +229,7 @@ impl InferenceTypeRef {
 /// A reference to an inference construct in the canonical frontend AST.
 ///
 /// The referenced node identifies the original source construct.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InferenceConstructRef {
     node_id: NodeId,
 }
@@ -289,16 +252,7 @@ impl InferenceConstructRef {
 ///
 /// Ordinary Zamani statements remain owned by the universal statement
 /// grammar and canonical AST.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InferenceStatementRef {
     node_id: NodeId,
 }
@@ -327,15 +281,7 @@ impl InferenceStatementRef {
 ///
 /// This type deliberately does not contain a fixed list of model names,
 /// directive names, providers or inference algorithms.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct InferenceName(String);
 
 impl InferenceName {
@@ -344,14 +290,10 @@ impl InferenceName {
     /// Whitespace is preserved rather than silently normalized.
     ///
     /// Control characters are rejected.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(value: impl Into<String>) -> AiResult<Self> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.chars().any(char::is_control)
-        {
+        if value.is_empty() || value.chars().any(char::is_control) {
             return Err(inference_error(
                 AiErrorKind::InvalidInput,
                 "inference identifier must be nonempty and contain no control characters",
@@ -375,13 +317,7 @@ impl InferenceName {
 /// An argument supplied to an inference invocation.
 ///
 /// Argument expressions are references to the canonical AST.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct InferenceArgument {
     expression: InferenceExpressionRef,
 }
@@ -389,17 +325,13 @@ pub struct InferenceArgument {
 impl InferenceArgument {
     /// Construct an argument from a canonical expression reference.
     #[must_use]
-    pub const fn new(
-        expression: InferenceExpressionRef,
-    ) -> Self {
+    pub const fn new(expression: InferenceExpressionRef) -> Self {
         Self { expression }
     }
 
     /// Return the referenced expression.
     #[must_use]
-    pub const fn expression(
-        self,
-    ) -> InferenceExpressionRef {
+    pub const fn expression(self) -> InferenceExpressionRef {
         self.expression
     }
 }
@@ -458,17 +390,13 @@ impl InferenceDeclaration {
 
     /// Return the optional declared type reference.
     #[must_use]
-    pub const fn declared_type(
-        &self,
-    ) -> Option<InferenceTypeRef> {
+    pub const fn declared_type(&self) -> Option<InferenceTypeRef> {
         self.declared_type
     }
 
     /// Return the optional initializer expression.
     #[must_use]
-    pub const fn initializer(
-        &self,
-    ) -> Option<InferenceExpressionRef> {
+    pub const fn initializer(&self) -> Option<InferenceExpressionRef> {
         self.initializer
     }
 
@@ -548,9 +476,7 @@ pub struct InferenceCall {
 impl InferenceCall {
     /// Construct a call payload.
     #[must_use]
-    pub fn new(
-        arguments: Vec<InferenceArgument>,
-    ) -> Self {
+    pub fn new(arguments: Vec<InferenceArgument>) -> Self {
         Self { arguments }
     }
 
@@ -594,9 +520,7 @@ impl InferenceTypedBinding {
 
     /// Return the canonical type reference.
     #[must_use]
-    pub const fn declared_type(
-        &self,
-    ) -> InferenceTypeRef {
+    pub const fn declared_type(&self) -> InferenceTypeRef {
         self.declared_type
     }
 
@@ -617,10 +541,7 @@ pub struct InferenceAssignment {
 impl InferenceAssignment {
     /// Construct an assignment payload.
     #[must_use]
-    pub const fn new(
-        name: InferenceName,
-        value: InferenceExpressionRef,
-    ) -> Self {
+    pub const fn new(name: InferenceName, value: InferenceExpressionRef) -> Self {
         Self { name, value }
     }
 
@@ -632,9 +553,7 @@ impl InferenceAssignment {
 
     /// Return the assigned expression.
     #[must_use]
-    pub const fn value(
-        &self,
-    ) -> InferenceExpressionRef {
+    pub const fn value(&self) -> InferenceExpressionRef {
         self.value
     }
 }
@@ -649,10 +568,7 @@ pub struct InferenceNamedBinding {
 impl InferenceNamedBinding {
     /// Construct a named binding.
     #[must_use]
-    pub fn new(
-        name: InferenceName,
-        call: Option<InferenceCall>,
-    ) -> Self {
+    pub fn new(name: InferenceName, call: Option<InferenceCall>) -> Self {
         Self { name, call }
     }
 
@@ -805,10 +721,7 @@ impl InferenceProgram {
     /// Add an inference declaration.
     ///
     /// A source construct may be registered only once in this program.
-    pub fn add_declaration(
-        &mut self,
-        declaration: InferenceDeclaration,
-    ) -> AiResult<()> {
+    pub fn add_declaration(&mut self, declaration: InferenceDeclaration) -> AiResult<()> {
         self.ensure_unique_source(declaration.source())?;
 
         self.declarations.push(declaration);
@@ -819,10 +732,7 @@ impl InferenceProgram {
     /// Add an inference invocation.
     ///
     /// A source construct may be registered only once in this program.
-    pub fn add_invocation(
-        &mut self,
-        invocation: InferenceInvocation,
-    ) -> AiResult<()> {
+    pub fn add_invocation(&mut self, invocation: InferenceInvocation) -> AiResult<()> {
         self.ensure_unique_source(invocation.source())?;
 
         self.invocations.push(invocation);
@@ -830,10 +740,7 @@ impl InferenceProgram {
         Ok(())
     }
 
-    fn ensure_unique_source(
-        &self,
-        source: InferenceConstructRef,
-    ) -> AiResult<()> {
+    fn ensure_unique_source(&self, source: InferenceConstructRef) -> AiResult<()> {
         let node_id = source.node_id();
 
         let declaration_exists = self
@@ -884,30 +791,16 @@ impl InferenceProgram {
         let mut source_nodes = BTreeSet::new();
 
         for declaration in &self.declarations {
-            register_source(
-                &mut source_nodes,
-                declaration.source(),
-            )?;
+            register_source(&mut source_nodes, declaration.source())?;
 
-            validate_construct(
-                resolver,
-                declaration.source(),
-            )?;
+            validate_construct(resolver, declaration.source())?;
 
             if let Some(declared_type) = declaration.declared_type() {
-                validate_type(
-                    resolver,
-                    declared_type,
-                    &mut report,
-                )?;
+                validate_type(resolver, declared_type, &mut report)?;
             }
 
             if let Some(initializer) = declaration.initializer() {
-                validate_expression(
-                    resolver,
-                    initializer,
-                    &mut report,
-                )?;
+                validate_expression(resolver, initializer, &mut report)?;
             }
 
             validate_members(
@@ -921,28 +814,14 @@ impl InferenceProgram {
         }
 
         for invocation in &self.invocations {
-            register_source(
-                &mut source_nodes,
-                invocation.source(),
-            )?;
+            register_source(&mut source_nodes, invocation.source())?;
 
-            validate_construct(
-                resolver,
-                invocation.source(),
-            )?;
+            validate_construct(resolver, invocation.source())?;
 
-            validate_expression(
-                resolver,
-                invocation.target(),
-                &mut report,
-            )?;
+            validate_expression(resolver, invocation.target(), &mut report)?;
 
             for argument in invocation.arguments() {
-                validate_expression(
-                    resolver,
-                    argument.expression(),
-                    &mut report,
-                )?;
+                validate_expression(resolver, argument.expression(), &mut report)?;
             }
 
             report.record_invocation()?;
@@ -967,30 +846,18 @@ impl InferenceProgram {
 pub trait InferenceNodeResolver {
     /// Return true when the node exists and represents an inference
     /// declaration, invocation or directive construct.
-    fn is_inference_construct_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_inference_construct_node(&self, node_id: NodeId) -> bool;
 
     /// Return true when the node exists and represents a canonical expression.
-    fn is_expression_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_expression_node(&self, node_id: NodeId) -> bool;
 
     /// Return true when the node exists and represents a canonical type
     /// expression.
-    fn is_type_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_type_node(&self, node_id: NodeId) -> bool;
 
     /// Return true when the node exists and represents an ordinary
     /// canonical Zamani statement.
-    fn is_statement_node(
-        &self,
-        node_id: NodeId,
-    ) -> bool;
+    fn is_statement_node(&self, node_id: NodeId) -> bool;
 }
 
 // ============================================================================
@@ -1083,10 +950,7 @@ fn validate_members<R: InferenceNodeResolver>(
                 if !resolver.is_statement_node(statement.node_id()) {
                     return Err(inference_error(
                         AiErrorKind::InvalidInput,
-                        format!(
-                            "AST node {} is not a valid statement",
-                            statement.node_id()
-                        ),
+                        format!("AST node {} is not a valid statement", statement.node_id()),
                     ));
                 }
 
@@ -1094,23 +958,12 @@ fn validate_members<R: InferenceNodeResolver>(
             }
 
             InferenceMember::Directive(directive) => {
-                register_source(
-                    registered,
-                    directive.source(),
-                )?;
+                register_source(registered, directive.source())?;
 
-                validate_construct(
-                    resolver,
-                    directive.source(),
-                )?;
+                validate_construct(resolver, directive.source())?;
 
                 if let Some(payload) = directive.payload() {
-                    validate_payload(
-                        resolver,
-                        payload,
-                        registered,
-                        report,
-                    )?;
+                    validate_payload(resolver, payload, registered, report)?;
                 }
 
                 report.record_directive()?;
@@ -1129,61 +982,32 @@ fn validate_payload<R: InferenceNodeResolver>(
 ) -> AiResult<()> {
     match payload {
         InferenceDirectivePayload::Call(call) => {
-            validate_call(
-                resolver,
-                call,
-                report,
-            )?;
+            validate_call(resolver, call, report)?;
         }
 
         InferenceDirectivePayload::TypedBinding(binding) => {
-            validate_type(
-                resolver,
-                binding.declared_type(),
-                report,
-            )?;
+            validate_type(resolver, binding.declared_type(), report)?;
 
             if let Some(call) = binding.call() {
-                validate_call(
-                    resolver,
-                    call,
-                    report,
-                )?;
+                validate_call(resolver, call, report)?;
             }
         }
 
         InferenceDirectivePayload::Assignment(assignment) => {
-            validate_expression(
-                resolver,
-                assignment.value(),
-                report,
-            )?;
+            validate_expression(resolver, assignment.value(), report)?;
         }
 
         InferenceDirectivePayload::Expression(expression) => {
-            validate_expression(
-                resolver,
-                *expression,
-                report,
-            )?;
+            validate_expression(resolver, *expression, report)?;
         }
 
         InferenceDirectivePayload::Region(members) => {
-            validate_members(
-                resolver,
-                members,
-                registered,
-                report,
-            )?;
+            validate_members(resolver, members, registered, report)?;
         }
 
         InferenceDirectivePayload::NamedBinding(binding) => {
             if let Some(call) = binding.call() {
-                validate_call(
-                    resolver,
-                    call,
-                    report,
-                )?;
+                validate_call(resolver, call, report)?;
             }
         }
     }
@@ -1197,11 +1021,7 @@ fn validate_call<R: InferenceNodeResolver>(
     report: &mut InferenceValidationReport,
 ) -> AiResult<()> {
     for argument in call.arguments() {
-        validate_expression(
-            resolver,
-            argument.expression(),
-            report,
-        )?;
+        validate_expression(resolver, argument.expression(), report)?;
     }
 
     Ok(())
@@ -1215,13 +1035,7 @@ fn validate_call<R: InferenceNodeResolver>(
 ///
 /// Counts describe references examined by this module. They do not represent
 /// proof of semantic validity or execution feasibility.
-#[derive(
-    Clone,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct InferenceValidationReport {
     declarations_checked: usize,
     invocations_checked: usize,
@@ -1275,57 +1089,45 @@ impl InferenceValidationReport {
     }
 
     fn record_declaration(&mut self) -> AiResult<()> {
-        self.declarations_checked = self
-            .declarations_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                inference_error(
-                    AiErrorKind::ResourceExhausted,
-                    "inference validation declaration counter overflowed",
-                )
-            })?;
+        self.declarations_checked = self.declarations_checked.checked_add(1).ok_or_else(|| {
+            inference_error(
+                AiErrorKind::ResourceExhausted,
+                "inference validation declaration counter overflowed",
+            )
+        })?;
 
         Ok(())
     }
 
     fn record_invocation(&mut self) -> AiResult<()> {
-        self.invocations_checked = self
-            .invocations_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                inference_error(
-                    AiErrorKind::ResourceExhausted,
-                    "inference validation invocation counter overflowed",
-                )
-            })?;
+        self.invocations_checked = self.invocations_checked.checked_add(1).ok_or_else(|| {
+            inference_error(
+                AiErrorKind::ResourceExhausted,
+                "inference validation invocation counter overflowed",
+            )
+        })?;
 
         Ok(())
     }
 
     fn record_directive(&mut self) -> AiResult<()> {
-        self.directives_checked = self
-            .directives_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                inference_error(
-                    AiErrorKind::ResourceExhausted,
-                    "inference validation directive counter overflowed",
-                )
-            })?;
+        self.directives_checked = self.directives_checked.checked_add(1).ok_or_else(|| {
+            inference_error(
+                AiErrorKind::ResourceExhausted,
+                "inference validation directive counter overflowed",
+            )
+        })?;
 
         Ok(())
     }
 
     fn record_statement_reference(&mut self) -> AiResult<()> {
-        self.statements_checked = self
-            .statements_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                inference_error(
-                    AiErrorKind::ResourceExhausted,
-                    "inference validation statement counter overflowed",
-                )
-            })?;
+        self.statements_checked = self.statements_checked.checked_add(1).ok_or_else(|| {
+            inference_error(
+                AiErrorKind::ResourceExhausted,
+                "inference validation statement counter overflowed",
+            )
+        })?;
 
         Ok(())
     }
@@ -1345,10 +1147,8 @@ impl InferenceValidationReport {
     }
 
     fn record_type_reference(&mut self) -> AiResult<()> {
-        self.type_references_checked = self
-            .type_references_checked
-            .checked_add(1)
-            .ok_or_else(|| {
+        self.type_references_checked =
+            self.type_references_checked.checked_add(1).ok_or_else(|| {
                 inference_error(
                     AiErrorKind::ResourceExhausted,
                     "inference validation type counter overflowed",
@@ -1379,56 +1179,39 @@ mod tests {
 
     impl TestResolver {
         fn add_construct(&mut self, id: u64) {
-            self.constructs.insert(
-                NodeId::new(id).expect("nonzero node ID"),
-            );
+            self.constructs
+                .insert(NodeId::new(id).expect("nonzero node ID"));
         }
 
         fn add_expression(&mut self, id: u64) {
-            self.expressions.insert(
-                NodeId::new(id).expect("nonzero node ID"),
-            );
+            self.expressions
+                .insert(NodeId::new(id).expect("nonzero node ID"));
         }
 
         fn add_type(&mut self, id: u64) {
-            self.types.insert(
-                NodeId::new(id).expect("nonzero node ID"),
-            );
+            self.types.insert(NodeId::new(id).expect("nonzero node ID"));
         }
 
         fn add_statement(&mut self, id: u64) {
-            self.statements.insert(
-                NodeId::new(id).expect("nonzero node ID"),
-            );
+            self.statements
+                .insert(NodeId::new(id).expect("nonzero node ID"));
         }
     }
 
     impl InferenceNodeResolver for TestResolver {
-        fn is_inference_construct_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_inference_construct_node(&self, node_id: NodeId) -> bool {
             self.constructs.contains(&node_id)
         }
 
-        fn is_expression_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_expression_node(&self, node_id: NodeId) -> bool {
             self.expressions.contains(&node_id)
         }
 
-        fn is_type_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_type_node(&self, node_id: NodeId) -> bool {
             self.types.contains(&node_id)
         }
 
-        fn is_statement_node(
-            &self,
-            node_id: NodeId,
-        ) -> bool {
+        fn is_statement_node(&self, node_id: NodeId) -> bool {
             self.statements.contains(&node_id)
         }
     }
@@ -1453,8 +1236,7 @@ mod tests {
 
     #[test]
     fn inference_name_preserves_valid_text() {
-        let value = InferenceName::new("custom_provider")
-            .expect("valid name");
+        let value = InferenceName::new("custom_provider").expect("valid name");
 
         assert_eq!(value.as_str(), "custom_provider");
     }
@@ -1501,21 +1283,14 @@ mod tests {
             InferenceConstructRef::new(node(1)),
             InferenceExpressionRef::new(node(2)),
             vec![
-                InferenceArgument::new(
-                    InferenceExpressionRef::new(node(3)),
-                ),
-                InferenceArgument::new(
-                    InferenceExpressionRef::new(node(4)),
-                ),
+                InferenceArgument::new(InferenceExpressionRef::new(node(3))),
+                InferenceArgument::new(InferenceExpressionRef::new(node(4))),
             ],
         );
 
         assert_eq!(invocation.target().node_id(), node(2));
         assert_eq!(invocation.arguments().len(), 2);
-        assert_eq!(
-            invocation.arguments()[1].expression().node_id(),
-            node(4)
-        );
+        assert_eq!(invocation.arguments()[1].expression().node_id(), node(4));
     }
 
     #[test]
@@ -1526,10 +1301,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            directive.name().as_str(),
-            "future_provider_extension"
-        );
+        assert_eq!(directive.name().as_str(), "future_provider_extension");
     }
 
     #[test]
@@ -1617,11 +1389,7 @@ mod tests {
             .add_invocation(InferenceInvocation::new(
                 InferenceConstructRef::new(node(1)),
                 InferenceExpressionRef::new(node(2)),
-                vec![
-                    InferenceArgument::new(
-                        InferenceExpressionRef::new(node(3)),
-                    ),
-                ],
+                vec![InferenceArgument::new(InferenceExpressionRef::new(node(3)))],
             ))
             .expect("registration");
 
@@ -1689,11 +1457,7 @@ mod tests {
             InferenceConstructRef::new(node(2)),
             name("input"),
             Some(InferenceDirectivePayload::TypedBinding(
-                InferenceTypedBinding::new(
-                    name("features"),
-                    InferenceTypeRef::new(node(4)),
-                    None,
-                ),
+                InferenceTypedBinding::new(name("features"), InferenceTypeRef::new(node(4)), None),
             )),
         );
 
@@ -1703,22 +1467,16 @@ mod tests {
             None,
             Some(InferenceExpressionRef::new(node(3))),
             vec![
-                InferenceMember::Statement(
-                    InferenceStatementRef::new(node(5)),
-                ),
+                InferenceMember::Statement(InferenceStatementRef::new(node(5))),
                 InferenceMember::Directive(nested),
             ],
         );
 
         let mut program = InferenceProgram::new();
 
-        program
-            .add_declaration(declaration)
-            .expect("registration");
+        program.add_declaration(declaration).expect("registration");
 
-        let report = program
-            .validate(&resolver)
-            .expect("valid declaration");
+        let report = program.validate(&resolver).expect("valid declaration");
 
         assert_eq!(report.declarations_checked(), 1);
         assert_eq!(report.directives_checked(), 1);
@@ -1739,18 +1497,14 @@ mod tests {
             name("classifier"),
             None,
             None,
-            vec![
-                InferenceMember::Statement(
-                    InferenceStatementRef::new(node(2)),
-                ),
-            ],
+            vec![InferenceMember::Statement(InferenceStatementRef::new(
+                node(2),
+            ))],
         );
 
         let mut program = InferenceProgram::new();
 
-        program
-            .add_declaration(declaration)
-            .expect("registration");
+        program.add_declaration(declaration).expect("registration");
 
         assert!(program.validate(&resolver).is_err());
     }

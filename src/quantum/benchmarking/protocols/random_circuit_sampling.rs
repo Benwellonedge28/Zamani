@@ -299,8 +299,7 @@ pub const RCS_PROTOCOL_VERSION: &str = "1.0.0";
 pub const RCS_RESULT_SCHEMA_VERSION: u32 = 1;
 
 /// Stable identifier describing the separation between RCS and XEB.
-pub const RCS_ANALYSIS_CONVENTION: &str =
-    "samples-first-reference-independent-v1";
+pub const RCS_ANALYSIS_CONVENTION: &str = "samples-first-reference-independent-v1";
 
 /// Default number of random circuits.
 pub const DEFAULT_CIRCUIT_COUNT: usize = 100;
@@ -348,10 +347,7 @@ pub const MIN_ENTROPY_SAMPLES: u64 = 2;
 #[derive(Debug, Clone, PartialEq)]
 pub enum RcsError {
     /// A configuration field is invalid.
-    InvalidConfiguration {
-        field: &'static str,
-        reason: String,
-    },
+    InvalidConfiguration { field: &'static str, reason: String },
 
     /// A configured resource ceiling was exceeded.
     ResourceLimitExceeded {
@@ -361,9 +357,7 @@ pub enum RcsError {
     },
 
     /// Arithmetic overflow occurred.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// An identifier is invalid.
     InvalidIdentifier {
@@ -372,63 +366,37 @@ pub enum RcsError {
     },
 
     /// A bitstring is invalid.
-    InvalidBitstring {
-        reason: String,
-    },
+    InvalidBitstring { reason: String },
 
     /// A probability is invalid.
-    InvalidProbability {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidProbability { field: &'static str, value: f64 },
 
     /// A count is invalid.
-    InvalidCount {
-        field: &'static str,
-        value: u64,
-    },
+    InvalidCount { field: &'static str, value: u64 },
 
     /// Counts do not match the declared shot count.
-    ShotCountMismatch {
-        expected: u64,
-        observed: u64,
-    },
+    ShotCountMismatch { expected: u64, observed: u64 },
 
     /// No samples were supplied.
     EmptySamples,
 
     /// A circuit case has no samples.
-    EmptyCircuitSamples {
-        case_id: String,
-    },
+    EmptyCircuitSamples { case_id: String },
 
     /// A duplicate circuit identity was supplied.
-    DuplicateCircuit {
-        case_id: String,
-    },
+    DuplicateCircuit { case_id: String },
 
     /// A case is missing from an aggregate result.
-    MissingCircuit {
-        case_id: String,
-    },
+    MissingCircuit { case_id: String },
 
     /// The supplied circuit width is inconsistent with the benchmark.
-    WidthMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    WidthMismatch { expected: usize, actual: usize },
 
     /// The supplied depth is inconsistent with the benchmark.
-    DepthMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    DepthMismatch { expected: usize, actual: usize },
 
     /// The supplied sample width is inconsistent with the circuit width.
-    SampleWidthMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    SampleWidthMismatch { expected: usize, actual: usize },
 
     /// Statistical estimation is not valid for the available sample size.
     InsufficientSamples {
@@ -438,9 +406,7 @@ pub enum RcsError {
     },
 
     /// A numerical statistic became non-finite.
-    NonFiniteStatistic {
-        statistic: &'static str,
-    },
+    NonFiniteStatistic { statistic: &'static str },
 
     /// A required value was not available.
     Unavailable {
@@ -450,18 +416,11 @@ pub enum RcsError {
 }
 
 impl fmt::Display for RcsError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration {
-                field,
-                reason,
-            } => write!(
-                f,
-                "invalid RCS configuration `{field}`: {reason}"
-            ),
+            Self::InvalidConfiguration { field, reason } => {
+                write!(f, "invalid RCS configuration `{field}`: {reason}")
+            }
 
             Self::ResourceLimitExceeded {
                 resource,
@@ -473,44 +432,23 @@ impl fmt::Display for RcsError {
                  maximum {maximum}"
             ),
 
-            Self::ArithmeticOverflow { operation } => write!(
-                f,
-                "RCS arithmetic overflow while calculating {operation}"
-            ),
+            Self::ArithmeticOverflow { operation } => {
+                write!(f, "RCS arithmetic overflow while calculating {operation}")
+            }
 
-            Self::InvalidIdentifier {
-                field,
-                reason,
-            } => write!(
-                f,
-                "invalid RCS identifier `{field}`: {reason}"
-            ),
+            Self::InvalidIdentifier { field, reason } => {
+                write!(f, "invalid RCS identifier `{field}`: {reason}")
+            }
 
-            Self::InvalidBitstring { reason } => write!(
-                f,
-                "invalid RCS bitstring: {reason}"
-            ),
+            Self::InvalidBitstring { reason } => write!(f, "invalid RCS bitstring: {reason}"),
 
-            Self::InvalidProbability {
-                field,
-                value,
-            } => write!(
-                f,
-                "invalid probability `{field}`: {value}"
-            ),
+            Self::InvalidProbability { field, value } => {
+                write!(f, "invalid probability `{field}`: {value}")
+            }
 
-            Self::InvalidCount {
-                field,
-                value,
-            } => write!(
-                f,
-                "invalid count `{field}`: {value}"
-            ),
+            Self::InvalidCount { field, value } => write!(f, "invalid count `{field}`: {value}"),
 
-            Self::ShotCountMismatch {
-                expected,
-                observed,
-            } => write!(
+            Self::ShotCountMismatch { expected, observed } => write!(
                 f,
                 "RCS shot-count mismatch: expected {expected}, observed \
                  {observed}"
@@ -520,43 +458,31 @@ impl fmt::Display for RcsError {
                 write!(f, "RCS received no samples")
             }
 
-            Self::EmptyCircuitSamples { case_id } => write!(
-                f,
-                "RCS circuit case `{case_id}` contains no samples"
-            ),
+            Self::EmptyCircuitSamples { case_id } => {
+                write!(f, "RCS circuit case `{case_id}` contains no samples")
+            }
 
-            Self::DuplicateCircuit { case_id } => write!(
-                f,
-                "duplicate RCS circuit case `{case_id}`"
-            ),
+            Self::DuplicateCircuit { case_id } => {
+                write!(f, "duplicate RCS circuit case `{case_id}`")
+            }
 
-            Self::MissingCircuit { case_id } => write!(
-                f,
-                "RCS circuit case `{case_id}` is missing"
-            ),
+            Self::MissingCircuit { case_id } => {
+                write!(f, "RCS circuit case `{case_id}` is missing")
+            }
 
-            Self::WidthMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::WidthMismatch { expected, actual } => write!(
                 f,
                 "RCS circuit width mismatch: expected {expected}, \
                  got {actual}"
             ),
 
-            Self::DepthMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::DepthMismatch { expected, actual } => write!(
                 f,
                 "RCS circuit depth mismatch: expected {expected}, \
                  got {actual}"
             ),
 
-            Self::SampleWidthMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::SampleWidthMismatch { expected, actual } => write!(
                 f,
                 "RCS sample width mismatch: expected {expected}, got {actual}"
             ),
@@ -571,18 +497,13 @@ impl fmt::Display for RcsError {
                  {samples}, minimum {minimum}"
             ),
 
-            Self::NonFiniteStatistic { statistic } => write!(
-                f,
-                "RCS statistic `{statistic}` is non-finite"
-            ),
+            Self::NonFiniteStatistic { statistic } => {
+                write!(f, "RCS statistic `{statistic}` is non-finite")
+            }
 
-            Self::Unavailable {
-                quantity,
-                reason,
-            } => write!(
-                f,
-                "RCS quantity `{quantity}` is unavailable: {reason}"
-            ),
+            Self::Unavailable { quantity, reason } => {
+                write!(f, "RCS quantity `{quantity}` is unavailable: {reason}")
+            }
         }
     }
 }
@@ -598,7 +519,7 @@ impl std::error::Error for RcsError {}
 /// Circuit generation is intentionally not configured here beyond the
 /// dimensions required by the protocol. The actual random-circuit recipe
 /// belongs to `generators::random_circuits`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RcsConfig {
     /// Minimum circuit width.
     pub min_qubits: usize,
@@ -654,6 +575,10 @@ impl Default for RcsConfig {
 
 impl RcsConfig {
     /// Creates the default configuration and validates it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
     pub fn new() -> Result<Self, RcsError> {
         let config = Self::default();
         config.validate()?;
@@ -661,16 +586,14 @@ impl RcsConfig {
     }
 
     /// Validates all configuration invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a configuration field is invalid; a configured resource ceiling was exceeded; arithmetic overflow occurred; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), RcsError> {
-        validate_identifier(
-            "benchmark_id",
-            &self.benchmark_id,
-        )?;
+        validate_identifier("benchmark_id", &self.benchmark_id)?;
 
-        validate_identifier(
-            "experiment_id",
-            &self.experiment_id,
-        )?;
+        validate_identifier("experiment_id", &self.experiment_id)?;
 
         if self.min_qubits == 0 {
             return Err(RcsError::InvalidConfiguration {
@@ -682,8 +605,7 @@ impl RcsConfig {
         if self.max_qubits < self.min_qubits {
             return Err(RcsError::InvalidConfiguration {
                 field: "max_qubits",
-                reason: "must be greater than or equal to min_qubits"
-                    .to_owned(),
+                reason: "must be greater than or equal to min_qubits".to_owned(),
             });
         }
 
@@ -705,8 +627,7 @@ impl RcsConfig {
         if self.max_depth < self.min_depth {
             return Err(RcsError::InvalidConfiguration {
                 field: "max_depth",
-                reason: "must be greater than or equal to min_depth"
-                    .to_owned(),
+                reason: "must be greater than or equal to min_depth".to_owned(),
             });
         }
 
@@ -778,20 +699,17 @@ impl RcsConfig {
 
     /// Sets the deterministic experiment seed.
     #[must_use]
-    pub fn with_seed(
-        mut self,
-        seed: u64,
-    ) -> Self {
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Sets the width range.
-    pub fn with_qubits(
-        mut self,
-        min_qubits: usize,
-        max_qubits: usize,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
+    pub fn with_qubits(mut self, min_qubits: usize, max_qubits: usize) -> Result<Self, RcsError> {
         self.min_qubits = min_qubits;
         self.max_qubits = max_qubits;
         self.validate()?;
@@ -799,11 +717,11 @@ impl RcsConfig {
     }
 
     /// Sets the depth range.
-    pub fn with_depth(
-        mut self,
-        min_depth: usize,
-        max_depth: usize,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
+    pub fn with_depth(mut self, min_depth: usize, max_depth: usize) -> Result<Self, RcsError> {
         self.min_depth = min_depth;
         self.max_depth = max_depth;
         self.validate()?;
@@ -811,26 +729,32 @@ impl RcsConfig {
     }
 
     /// Sets the circuit count.
-    pub fn with_circuit_count(
-        mut self,
-        circuit_count: usize,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
+    pub fn with_circuit_count(mut self, circuit_count: usize) -> Result<Self, RcsError> {
         self.circuit_count = circuit_count;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets shots per circuit.
-    pub fn with_shots(
-        mut self,
-        shots: usize,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
+    pub fn with_shots(mut self, shots: usize) -> Result<Self, RcsError> {
         self.shots = shots;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets a stable experiment identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate` fails.
     pub fn with_experiment_id(
         mut self,
         experiment_id: impl Into<String>,
@@ -841,6 +765,10 @@ impl RcsConfig {
     }
 
     /// Adds immutable benchmark metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a configured resource ceiling was exceeded; or when `validate_identifier` or `validate` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -867,7 +795,7 @@ impl RcsConfig {
     /// Returns the number of width/depth points represented by this
     /// rectangular configuration.
     #[must_use]
-    pub fn grid_point_count(&self) -> usize {
+    pub const fn grid_point_count(&self) -> usize {
         let widths = self.max_qubits - self.min_qubits + 1;
         let depths = self.max_depth - self.min_depth + 1;
 
@@ -875,6 +803,10 @@ impl RcsConfig {
     }
 
     /// Returns the maximum number of samples represented by one experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: arithmetic overflow occurred.
     pub fn total_sample_budget(&self) -> Result<u64, RcsError> {
         (self.circuit_count as u64)
             .checked_mul(self.shots as u64)
@@ -894,9 +826,11 @@ pub struct RcsCircuitId(String);
 
 impl RcsCircuitId {
     /// Creates a validated circuit identifier.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when `validate_identifier` fails.
+    pub fn new(value: impl Into<String>) -> Result<Self, RcsError> {
         let value = value.into();
 
         validate_identifier("circuit_id", &value)?;
@@ -912,10 +846,7 @@ impl RcsCircuitId {
 }
 
 impl fmt::Display for RcsCircuitId {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -936,9 +867,11 @@ pub struct RcsBitstring(String);
 
 impl RcsBitstring {
     /// Creates a validated bitstring.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a bitstring is invalid; a configured resource ceiling was exceeded.
+    pub fn new(value: impl Into<String>) -> Result<Self, RcsError> {
         let value = value.into();
 
         if value.is_empty() {
@@ -955,10 +888,7 @@ impl RcsBitstring {
             });
         }
 
-        if !value
-            .bytes()
-            .all(|byte| byte == b'0' || byte == b'1')
-        {
+        if !value.bytes().all(|byte| byte == b'0' || byte == b'1') {
             return Err(RcsError::InvalidBitstring {
                 reason: "bitstrings may contain only 0 and 1".to_owned(),
             });
@@ -969,7 +899,7 @@ impl RcsBitstring {
 
     /// Returns the number of measured qubits.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.0.len()
     }
 
@@ -981,10 +911,7 @@ impl RcsBitstring {
 }
 
 impl fmt::Display for RcsBitstring {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -1006,10 +933,8 @@ pub struct RcsSample {
 
 impl RcsSample {
     /// Creates one sample.
-    pub fn new(
-        circuit_id: RcsCircuitId,
-        bitstring: RcsBitstring,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(circuit_id: RcsCircuitId, bitstring: RcsBitstring) -> Self {
         Self {
             circuit_id,
             bitstring,
@@ -1019,10 +944,7 @@ impl RcsSample {
 
     /// Sets the shot index.
     #[must_use]
-    pub fn with_shot_index(
-        mut self,
-        shot_index: u64,
-    ) -> Self {
+    pub const fn with_shot_index(mut self, shot_index: u64) -> Self {
         self.shot_index = Some(shot_index);
         self
     }
@@ -1047,10 +969,11 @@ pub struct RcsCount {
 
 impl RcsCount {
     /// Creates a count.
-    pub fn new(
-        bitstring: RcsBitstring,
-        count: u64,
-    ) -> Result<Self, RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a count is invalid.
+    pub fn new(bitstring: RcsBitstring, count: u64) -> Result<Self, RcsError> {
         if count == 0 {
             return Err(RcsError::InvalidCount {
                 field: "count",
@@ -1058,10 +981,7 @@ impl RcsCount {
             });
         }
 
-        Ok(Self {
-            bitstring,
-            count,
-        })
+        Ok(Self { bitstring, count })
     }
 }
 
@@ -1095,6 +1015,10 @@ pub struct RcsCircuitObservation {
 
 impl RcsCircuitObservation {
     /// Creates an observation from aggregated counts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a configuration field is invalid; a count is invalid; a circuit case has no samples; the supplied sample width is inconsistent with the circuit width; arithmetic overflow occurred.
     pub fn new(
         circuit_id: RcsCircuitId,
         qubits: usize,
@@ -1174,15 +1098,12 @@ impl RcsCircuitObservation {
     /// Returns the number of observed samples.
     #[must_use]
     pub fn observed_samples(&self) -> u64 {
-        self.counts
-            .iter()
-            .map(|item| item.count)
-            .sum()
+        self.counts.iter().map(|item| item.count).sum()
     }
 
     /// Returns the number of unique observed outputs.
     #[must_use]
-    pub fn unique_outputs(&self) -> usize {
+    pub const fn unique_outputs(&self) -> usize {
         self.counts.len()
     }
 
@@ -1197,17 +1118,19 @@ impl RcsCircuitObservation {
     /// For multiplicities `c_i`, this is:
     ///
     /// `sum_i c_i (c_i - 1) / 2`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: arithmetic overflow occurred.
     pub fn collision_count(&self) -> Result<u64, RcsError> {
         let mut total = 0u64;
 
         for item in &self.counts {
-            let contribution = item
-                .count
-                .checked_mul(item.count.saturating_sub(1))
-                .ok_or(RcsError::ArithmeticOverflow {
+            let contribution = item.count.checked_mul(item.count.saturating_sub(1)).ok_or(
+                RcsError::ArithmeticOverflow {
                     operation: "RCS collision count",
-                })?
-                / 2;
+                },
+            )? / 2;
 
             total = total
                 .checked_add(contribution)
@@ -1224,6 +1147,14 @@ impl RcsCircuitObservation {
     /// This uses unordered pairs:
     ///
     /// `sum_i C(c_i, 2) / C(N, 2)`
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: statistical estimation is not valid for the available sample size; or when `collision_count` or `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn collision_probability(&self) -> Result<f64, RcsError> {
         let n = self.observed_samples();
 
@@ -1240,15 +1171,20 @@ impl RcsCircuitObservation {
 
         let probability = numerator / denominator;
 
-        validate_finite(
-            "collision_probability",
-            probability,
-        )?;
+        validate_finite("collision_probability", probability)?;
 
         Ok(probability)
     }
 
     /// Returns the unique-output fraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: no samples were supplied; or when `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn unique_output_fraction(&self) -> Result<f64, RcsError> {
         let n = self.observed_samples();
 
@@ -1258,10 +1194,7 @@ impl RcsCircuitObservation {
 
         let fraction = self.unique_outputs() as f64 / n as f64;
 
-        validate_probability(
-            "unique_output_fraction",
-            fraction,
-        )?;
+        validate_probability("unique_output_fraction", fraction)?;
 
         Ok(fraction)
     }
@@ -1270,6 +1203,14 @@ impl RcsCircuitObservation {
     ///
     /// This is the entropy of the observed empirical distribution, not the
     /// entropy of the ideal random-circuit output distribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: statistical estimation is not valid for the available sample size; or when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn empirical_entropy_bits(&self) -> Result<f64, RcsError> {
         let n = self.observed_samples();
 
@@ -1291,13 +1232,10 @@ impl RcsCircuitObservation {
                 continue;
             }
 
-            entropy -= p * p.log2();
+            entropy = p.mul_add(-p.log2(), entropy);
         }
 
-        validate_finite(
-            "empirical_entropy_bits",
-            entropy,
-        )?;
+        validate_finite("empirical_entropy_bits", entropy)?;
 
         Ok(entropy)
     }
@@ -1305,31 +1243,30 @@ impl RcsCircuitObservation {
     /// Returns the maximum observed multiplicity.
     #[must_use]
     pub fn maximum_multiplicity(&self) -> u64 {
-        self.counts
-            .iter()
-            .map(|item| item.count)
-            .max()
-            .unwrap_or(0)
+        self.counts.iter().map(|item| item.count).max().unwrap_or(0)
     }
 
     /// Returns the minimum non-zero observed multiplicity.
     #[must_use]
     pub fn minimum_multiplicity(&self) -> u64 {
-        self.counts
-            .iter()
-            .map(|item| item.count)
-            .min()
-            .unwrap_or(0)
+        self.counts.iter().map(|item| item.count).min().unwrap_or(0)
     }
 
     /// Returns the mean multiplicity among observed unique outputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: no samples were supplied; or when `validate_finite` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn mean_multiplicity(&self) -> Result<f64, RcsError> {
         if self.counts.is_empty() {
             return Err(RcsError::EmptySamples);
         }
 
-        let mean =
-            self.observed_samples() as f64 / self.counts.len() as f64;
+        let mean = self.observed_samples() as f64 / self.counts.len() as f64;
 
         validate_finite("mean_multiplicity", mean)?;
 
@@ -1390,11 +1327,19 @@ pub struct RcsPointResult {
 impl RcsPointResult {
     /// Returns whether this point has any usable sample data.
     #[must_use]
-    pub fn has_samples(&self) -> bool {
+    pub const fn has_samples(&self) -> bool {
         self.observed_samples > 0
     }
 
     /// Returns the fraction of circuits that completed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: a count is invalid; or when `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn circuit_completion_fraction(&self) -> Result<f64, RcsError> {
         if self.circuit_count == 0 {
             return Err(RcsError::InvalidCount {
@@ -1403,13 +1348,9 @@ impl RcsPointResult {
             });
         }
 
-        let fraction =
-            self.complete_circuit_count as f64 / self.circuit_count as f64;
+        let fraction = self.complete_circuit_count as f64 / self.circuit_count as f64;
 
-        validate_probability(
-            "circuit_completion_fraction",
-            fraction,
-        )?;
+        validate_probability("circuit_completion_fraction", fraction)?;
 
         Ok(fraction)
     }
@@ -1463,9 +1404,8 @@ pub struct RcsResult {
 impl RcsResult {
     /// Returns whether every supplied circuit completed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
-        self.incomplete_circuit_count == 0
-            && self.circuit_count > 0
+    pub const fn is_complete(&self) -> bool {
+        self.incomplete_circuit_count == 0 && self.circuit_count > 0
     }
 
     /// Returns whether an XEB score can be derived from this result alone.
@@ -1507,9 +1447,11 @@ impl RandomCircuitSampling {
     }
 
     /// Validates an RCS configuration.
-    pub fn validate(
-        config: &RcsConfig,
-    ) -> Result<(), RcsError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] when validation finds a violated invariant.
+    pub fn validate(config: &RcsConfig) -> Result<(), RcsError> {
         config.validate()
     }
 
@@ -1526,6 +1468,14 @@ impl RandomCircuitSampling {
     /// - persisted/replayed.
     ///
     /// Missing cases are not silently invented.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RcsError`] in these cases: no samples were supplied; a duplicate circuit identity was supplied; arithmetic overflow occurred; a configured resource ceiling was exceeded; or when `validate`, `validate_observation`, `analyze_point` or `try_fold` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn analyze(
         config: &RcsConfig,
         observations: &[RcsCircuitObservation],
@@ -1551,8 +1501,7 @@ impl RandomCircuitSampling {
             }
         }
 
-        let mut groups =
-            BTreeMap::<(usize, usize), Vec<&RcsCircuitObservation>>::new();
+        let mut groups = BTreeMap::<(usize, usize), Vec<&RcsCircuitObservation>>::new();
 
         for observation in observations {
             groups
@@ -1564,25 +1513,18 @@ impl RandomCircuitSampling {
         let mut points = Vec::with_capacity(groups.len());
 
         for ((qubits, depth), cases) in groups {
-            points.push(analyze_point(
-                qubits,
-                depth,
-                config.shots as u64,
-                &cases,
-            )?);
+            points.push(analyze_point(qubits, depth, config.shots as u64, &cases)?);
         }
 
         let circuit_count = observations.len();
 
-        let observed_samples = observations
-            .iter()
-            .try_fold(0u64, |total, observation| {
-                total
-                    .checked_add(observation.observed_samples())
-                    .ok_or(RcsError::ArithmeticOverflow {
-                        operation: "aggregate RCS observed samples",
-                    })
-            })?;
+        let observed_samples = observations.iter().try_fold(0u64, |total, observation| {
+            total
+                .checked_add(observation.observed_samples())
+                .ok_or(RcsError::ArithmeticOverflow {
+                    operation: "aggregate RCS observed samples",
+                })
+        })?;
 
         if observed_samples > config.max_total_samples {
             return Err(RcsError::ResourceLimitExceeded {
@@ -1597,8 +1539,7 @@ impl RandomCircuitSampling {
             .filter(|observation| observation.is_complete())
             .count();
 
-        let incomplete_circuit_count =
-            circuit_count - complete_circuit_count;
+        let incomplete_circuit_count = circuit_count - complete_circuit_count;
 
         let mut warnings = Vec::new();
 
@@ -1640,6 +1581,14 @@ impl RandomCircuitSampling {
 // Point analysis
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn analyze_point(
     qubits: usize,
     depth: usize,
@@ -1671,11 +1620,12 @@ fn analyze_point(
     for observation in cases {
         let samples = observation.observed_samples();
 
-        observed_samples = observed_samples
-            .checked_add(samples)
-            .ok_or(RcsError::ArithmeticOverflow {
-                operation: "point observed samples",
-            })?;
+        observed_samples =
+            observed_samples
+                .checked_add(samples)
+                .ok_or(RcsError::ArithmeticOverflow {
+                    operation: "point observed samples",
+                })?;
 
         summed_unique_outputs = summed_unique_outputs
             .checked_add(observation.unique_outputs() as u64)
@@ -1683,42 +1633,33 @@ fn analyze_point(
                 operation: "point unique outputs",
             })?;
 
-        maximum_multiplicity =
-            maximum_multiplicity.max(observation.maximum_multiplicity());
+        maximum_multiplicity = maximum_multiplicity.max(observation.maximum_multiplicity());
 
         if observation.is_complete() {
             complete_circuit_count += 1;
         }
 
-        if let Ok(value) =
-            observation.unique_output_fraction()
-        {
+        if let Ok(value) = observation.unique_output_fraction() {
             unique_fraction_sum += value;
             unique_fraction_count += 1;
         }
 
         if samples >= 2 {
-            if let Ok(value) =
-                observation.collision_probability()
-            {
+            if let Ok(value) = observation.collision_probability() {
                 collision_probability_sum += value;
                 collision_probability_count += 1;
             }
         }
 
         if samples >= MIN_ENTROPY_SAMPLES {
-            if let Ok(value) =
-                observation.empirical_entropy_bits()
-            {
+            if let Ok(value) = observation.empirical_entropy_bits() {
                 entropy_sum += value;
                 entropy_count += 1;
             }
         }
 
         if !observation.counts.is_empty() {
-            if let Ok(value) =
-                observation.mean_multiplicity()
-            {
+            if let Ok(value) = observation.mean_multiplicity() {
                 multiplicity_sum += value;
                 multiplicity_count += 1;
             }
@@ -1729,66 +1670,49 @@ fn analyze_point(
         return Err(RcsError::EmptySamples);
     }
 
-    let mean_unique_output_fraction =
-        if unique_fraction_count == 0 {
-            return Err(RcsError::Unavailable {
-                quantity: "mean_unique_output_fraction",
-                reason: "no usable circuit observations".to_owned(),
-            });
-        } else {
-            unique_fraction_sum / unique_fraction_count as f64
-        };
+    let mean_unique_output_fraction = if unique_fraction_count == 0 {
+        return Err(RcsError::Unavailable {
+            quantity: "mean_unique_output_fraction",
+            reason: "no usable circuit observations".to_owned(),
+        });
+    } else {
+        unique_fraction_sum / unique_fraction_count as f64
+    };
 
-    validate_probability(
-        "mean_unique_output_fraction",
-        mean_unique_output_fraction,
-    )?;
+    validate_probability("mean_unique_output_fraction", mean_unique_output_fraction)?;
 
-    let mean_collision_probability =
-        if collision_probability_count == 0 {
-            None
-        } else {
-            Some(
-                collision_probability_sum
-                    / collision_probability_count as f64,
-            )
-        };
+    let mean_collision_probability = if collision_probability_count == 0 {
+        None
+    } else {
+        Some(collision_probability_sum / collision_probability_count as f64)
+    };
 
     if let Some(value) = mean_collision_probability {
-        validate_probability(
-            "mean_collision_probability",
-            value,
-        )?;
+        validate_probability("mean_collision_probability", value)?;
     }
 
-    let mean_empirical_entropy_bits =
-        if entropy_count == 0 {
-            None
-        } else {
-            Some(entropy_sum / entropy_count as f64)
-        };
+    let mean_empirical_entropy_bits = if entropy_count == 0 {
+        None
+    } else {
+        Some(entropy_sum / entropy_count as f64)
+    };
 
     if let Some(value) = mean_empirical_entropy_bits {
-        validate_finite(
-            "mean_empirical_entropy_bits",
-            value,
-        )?;
+        validate_finite("mean_empirical_entropy_bits", value)?;
     }
 
-    let mean_multiplicity =
-        if multiplicity_count == 0 {
-            None
-        } else {
-            Some(multiplicity_sum / multiplicity_count as f64)
-        };
+    let mean_multiplicity = if multiplicity_count == 0 {
+        None
+    } else {
+        Some(multiplicity_sum / multiplicity_count as f64)
+    };
 
     if let Some(value) = mean_multiplicity {
         validate_finite("mean_multiplicity", value)?;
     }
 
     let circuit_count = cases.len();
-    let incomplete_circuit_count =
-        circuit_count - complete_circuit_count;
+    let incomplete_circuit_count = circuit_count - complete_circuit_count;
 
     Ok(RcsPointResult {
         qubits,
@@ -1816,18 +1740,14 @@ fn validate_observation(
     config: &RcsConfig,
     observation: &RcsCircuitObservation,
 ) -> Result<(), RcsError> {
-    if observation.qubits < config.min_qubits
-        || observation.qubits > config.max_qubits
-    {
+    if observation.qubits < config.min_qubits || observation.qubits > config.max_qubits {
         return Err(RcsError::WidthMismatch {
             expected: config.max_qubits,
             actual: observation.qubits,
         });
     }
 
-    if observation.depth < config.min_depth
-        || observation.depth > config.max_depth
-    {
+    if observation.depth < config.min_depth || observation.depth > config.max_depth {
         return Err(RcsError::DepthMismatch {
             expected: config.max_depth,
             actual: observation.depth,
@@ -1878,9 +1798,7 @@ fn validate_observation(
         });
     }
 
-    if observation.complete
-        && total != observation.shots
-    {
+    if observation.complete && total != observation.shots {
         return Err(RcsError::ShotCountMismatch {
             expected: observation.shots,
             observed: total,
@@ -1897,6 +1815,10 @@ fn validate_observation(
 /// Converts individual RCS samples into aggregated counts.
 ///
 /// This is useful for execution adapters which expose individual shots.
+///
+/// # Errors
+///
+/// Returns a [`RcsError`] in these cases: no samples were supplied; counts do not match the declared shot count; a configuration field is invalid; the supplied sample width is inconsistent with the circuit width; arithmetic overflow occurred.
 pub fn aggregate_samples(
     circuit_id: RcsCircuitId,
     qubits: usize,
@@ -1922,8 +1844,7 @@ pub fn aggregate_samples(
         if sample.circuit_id != circuit_id {
             return Err(RcsError::InvalidConfiguration {
                 field: "sample.circuit_id",
-                reason: "sample belongs to another circuit case"
-                    .to_owned(),
+                reason: "sample belongs to another circuit case".to_owned(),
             });
         }
 
@@ -1934,32 +1855,19 @@ pub fn aggregate_samples(
             });
         }
 
-        let entry = counts
-            .entry(sample.bitstring.clone())
-            .or_insert(0);
+        let entry = counts.entry(sample.bitstring.clone()).or_insert(0);
 
-        *entry = entry
-            .checked_add(1)
-            .ok_or(RcsError::ArithmeticOverflow {
-                operation: "sample count aggregation",
-            })?;
+        *entry = entry.checked_add(1).ok_or(RcsError::ArithmeticOverflow {
+            operation: "sample count aggregation",
+        })?;
     }
 
     let counts = counts
         .into_iter()
-        .map(|(bitstring, count)| {
-            RcsCount::new(bitstring, count)
-        })
+        .map(|(bitstring, count)| RcsCount::new(bitstring, count))
         .collect::<Result<Vec<_>, _>>()?;
 
-    RcsCircuitObservation::new(
-        circuit_id,
-        qubits,
-        depth,
-        shots,
-        counts,
-        complete,
-    )
+    RcsCircuitObservation::new(circuit_id, qubits, depth, shots, counts, complete)
 }
 
 /// Converts a normalized probability distribution into expected count data.
@@ -1969,13 +1877,16 @@ pub fn aggregate_samples(
 /// fabricate observations and could bias collision/entropy statistics.
 ///
 /// Use actual execution counts instead.
+///
+/// # Errors
+///
+/// Returns a [`RcsError`] in these cases: a required value was not available.
 pub fn probabilities_are_not_samples() -> Result<(), RcsError> {
     Err(RcsError::Unavailable {
         quantity: "RCS_samples",
-        reason:
-            "probabilities are not raw samples; supply execution counts \
+        reason: "probabilities are not raw samples; supply execution counts \
              or individual bitstring samples"
-                .to_owned(),
+            .to_owned(),
     })
 }
 
@@ -1989,10 +1900,23 @@ pub fn probabilities_are_not_samples() -> Result<(), RcsError> {
 /// This is a diagnostic reference only. It is NOT the expected unique-output
 /// count for a general random quantum circuit because the ideal output
 /// distribution is not necessarily uniform.
-pub fn uniform_expected_unique_outputs(
-    qubits: usize,
-    shots: u64,
-) -> Result<f64, RcsError> {
+///
+/// # Errors
+///
+/// Returns a [`RcsError`] in these cases: a configuration field is invalid; a required value was not available; a count is invalid; or when `validate_finite` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub fn uniform_expected_unique_outputs(qubits: usize, shots: u64) -> Result<f64, RcsError> {
     if qubits == 0 {
         return Err(RcsError::InvalidConfiguration {
             field: "qubits",
@@ -2003,10 +1927,9 @@ pub fn uniform_expected_unique_outputs(
     if qubits >= 64 {
         return Err(RcsError::Unavailable {
             quantity: "uniform_expected_unique_outputs",
-            reason:
-                "the exact 2^n state-space calculation is intentionally \
+            reason: "the exact 2^n state-space calculation is intentionally \
                  bounded below 64 qubits"
-                    .to_owned(),
+                .to_owned(),
         });
     }
 
@@ -2018,13 +1941,9 @@ pub fn uniform_expected_unique_outputs(
     }
 
     let states = 2f64.powi(qubits as i32);
-    let expected =
-        states * (1.0 - (1.0 - 1.0 / states).powf(shots as f64));
+    let expected = states * (1.0 - (1.0 - 1.0 / states).powf(shots as f64));
 
-    validate_finite(
-        "uniform_expected_unique_outputs",
-        expected,
-    )?;
+    validate_finite("uniform_expected_unique_outputs", expected)?;
 
     Ok(expected)
 }
@@ -2033,9 +1952,19 @@ pub fn uniform_expected_unique_outputs(
 /// over `2^n` states.
 ///
 /// This is a reference diagnostic, not an RCS fidelity measure.
-pub fn uniform_collision_probability(
-    qubits: usize,
-) -> Result<f64, RcsError> {
+///
+/// # Errors
+///
+/// Returns a [`RcsError`] in these cases: a configuration field is invalid; a required value was not available; or when `validate_probability` fails.
+#[allow(
+    clippy::cast_possible_wrap,
+    reason = "the value is bounded by the domain and fits the signed range"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub fn uniform_collision_probability(qubits: usize) -> Result<f64, RcsError> {
     if qubits == 0 {
         return Err(RcsError::InvalidConfiguration {
             field: "qubits",
@@ -2046,20 +1975,16 @@ pub fn uniform_collision_probability(
     if qubits >= 64 {
         return Err(RcsError::Unavailable {
             quantity: "uniform_collision_probability",
-            reason:
-                "exact 2^n state-space calculation is intentionally \
+            reason: "exact 2^n state-space calculation is intentionally \
                  bounded below 64 qubits"
-                    .to_owned(),
+                .to_owned(),
         });
     }
 
     let states = 2f64.powi(qubits as i32);
     let probability = 1.0 / states;
 
-    validate_probability(
-        "uniform_collision_probability",
-        probability,
-    )?;
+    validate_probability("uniform_collision_probability", probability)?;
 
     Ok(probability)
 }
@@ -2117,10 +2042,7 @@ fn default_assumptions() -> Vec<String> {
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), RcsError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), RcsError> {
     if value.trim().is_empty() {
         return Err(RcsError::InvalidIdentifier {
             field,
@@ -2135,20 +2057,12 @@ fn validate_identifier(
         });
     }
 
-    if !value
-        .bytes()
-        .all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(
-                    byte,
-                    b'-' | b'_' | b'.' | b':' | b'/'
-                )
-        })
-    {
+    if !value.bytes().all(|byte| {
+        byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b':' | b'/')
+    }) {
         return Err(RcsError::InvalidIdentifier {
             field,
-            reason:
-                "identifier may contain only ASCII letters, digits, \
+            reason: "identifier may contain only ASCII letters, digits, \
                  '-', '_', '.', ':' and '/'",
         });
     }
@@ -2156,34 +2070,21 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> Result<(), RcsError> {
+fn validate_probability(field: &'static str, value: f64) -> Result<(), RcsError> {
     if !value.is_finite() {
-        return Err(RcsError::NonFiniteStatistic {
-            statistic: field,
-        });
+        return Err(RcsError::NonFiniteStatistic { statistic: field });
     }
 
     if !(0.0..=1.0).contains(&value) {
-        return Err(RcsError::InvalidProbability {
-            field,
-            value,
-        });
+        return Err(RcsError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_finite(
-    statistic: &'static str,
-    value: f64,
-) -> Result<(), RcsError> {
+const fn validate_finite(statistic: &'static str, value: f64) -> Result<(), RcsError> {
     if !value.is_finite() {
-        return Err(RcsError::NonFiniteStatistic {
-            statistic,
-        });
+        return Err(RcsError::NonFiniteStatistic { statistic });
     }
 
     Ok(())
@@ -2201,53 +2102,29 @@ mod tests {
         RcsBitstring::new(value).unwrap()
     }
 
-    fn circuit(
-        id: &str,
-        counts: &[(&str, u64)],
-        shots: u64,
-    ) -> RcsCircuitObservation {
+    fn circuit(id: &str, counts: &[(&str, u64)], shots: u64) -> RcsCircuitObservation {
         let id = RcsCircuitId::new(id).unwrap();
 
         let values = counts
             .iter()
-            .map(|(value, count)| {
-                RcsCount::new(bit(value), *count).unwrap()
-            })
+            .map(|(value, count)| RcsCount::new(bit(value), *count).unwrap())
             .collect::<Vec<_>>();
 
-        RcsCircuitObservation::new(
-            id,
-            counts[0].0.len(),
-            10,
-            shots,
-            values,
-            true,
-        )
-        .unwrap()
+        RcsCircuitObservation::new(id, counts[0].0.len(), 10, shots, values, true).unwrap()
     }
 
     #[test]
     fn default_configuration_is_valid() {
         let config = RcsConfig::new().unwrap();
 
-        assert_eq!(
-            config.benchmark_id,
-            RCS_BENCHMARK_ID
-        );
-        assert_eq!(
-            config.circuit_count,
-            DEFAULT_CIRCUIT_COUNT
-        );
-        assert_eq!(
-            config.shots,
-            DEFAULT_SHOTS
-        );
+        assert_eq!(config.benchmark_id, RCS_BENCHMARK_ID);
+        assert_eq!(config.circuit_count, DEFAULT_CIRCUIT_COUNT);
+        assert_eq!(config.shots, DEFAULT_SHOTS);
     }
 
     #[test]
     fn invalid_zero_shots_are_rejected() {
-        let result =
-            RcsConfig::default().with_shots(0);
+        let result = RcsConfig::default().with_shots(0);
 
         assert!(result.is_err());
     }
@@ -2261,91 +2138,64 @@ mod tests {
 
     #[test]
     fn collision_probability_is_correct_for_two_identical_samples() {
-        let observation = circuit(
-            "c0",
-            &[("00", 2)],
-            2,
-        );
+        let observation = circuit("c0", &[("00", 2)], 2);
 
-        let probability =
-            observation.collision_probability().unwrap();
+        let probability = observation.collision_probability().unwrap();
 
         assert!((probability - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn collision_probability_is_zero_for_distinct_samples() {
-        let observation = circuit(
-            "c0",
-            &[("00", 1), ("01", 1)],
-            2,
-        );
+        let observation = circuit("c0", &[("00", 1), ("01", 1)], 2);
 
-        let probability =
-            observation.collision_probability().unwrap();
+        let probability = observation.collision_probability().unwrap();
 
         assert!(probability.abs() < 1.0e-12);
     }
 
     #[test]
     fn entropy_of_two_uniform_outputs_is_one_bit() {
-        let observation = circuit(
-            "c0",
-            &[("00", 1), ("01", 1)],
-            2,
-        );
+        let observation = circuit("c0", &[("00", 1), ("01", 1)], 2);
 
-        let entropy =
-            observation.empirical_entropy_bits().unwrap();
+        let entropy = observation.empirical_entropy_bits().unwrap();
 
         assert!((entropy - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn incomplete_counts_are_allowed_when_marked_incomplete() {
-        let id =
-            RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
-        let observation =
-            RcsCircuitObservation::new(
-                id,
-                2,
-                10,
-                10,
-                vec![
-                    RcsCount::new(bit("00"), 3).unwrap(),
-                ],
-                false,
-            );
+        let observation = RcsCircuitObservation::new(
+            id,
+            2,
+            10,
+            10,
+            vec![RcsCount::new(bit("00"), 3).unwrap()],
+            false,
+        );
 
         assert!(observation.is_ok());
 
-        let observation =
-            observation.unwrap();
+        let observation = observation.unwrap();
 
         assert!(!observation.is_complete());
-        assert_eq!(
-            observation.observed_samples(),
-            3
-        );
+        assert_eq!(observation.observed_samples(), 3);
     }
 
     #[test]
     fn complete_counts_must_match_shots() {
-        let id =
-            RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
-        let result =
-            RcsCircuitObservation::new(
-                id,
-                2,
-                10,
-                10,
-                vec![
-                    RcsCount::new(bit("00"), 3).unwrap(),
-                ],
-                true,
-            );
+        let result = RcsCircuitObservation::new(
+            id,
+            2,
+            10,
+            10,
+            vec![RcsCount::new(bit("00"), 3).unwrap()],
+            true,
+        );
 
         assert!(result.is_err());
     }
@@ -2362,86 +2212,42 @@ mod tests {
             .with_shots(2)
             .unwrap();
 
-        let a = circuit(
-            "same",
-            &[("00", 1), ("01", 1)],
-            2,
-        );
+        let a = circuit("same", &[("00", 1), ("01", 1)], 2);
 
-        let b = circuit(
-            "same",
-            &[("00", 1), ("01", 1)],
-            2,
-        );
+        let b = circuit("same", &[("00", 1), ("01", 1)], 2);
 
-        let result =
-            RandomCircuitSampling::analyze(
-                &config,
-                &[a, b],
-            );
+        let result = RandomCircuitSampling::analyze(&config, &[a, b]);
 
-        assert!(matches!(
-            result,
-            Err(RcsError::DuplicateCircuit { .. })
-        ));
+        assert!(matches!(result, Err(RcsError::DuplicateCircuit { .. })));
     }
 
     #[test]
     fn aggregate_samples_produces_counts() {
-        let id =
-            RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let samples = vec![
-            RcsSample::new(
-                id.clone(),
-                bit("00"),
-            ),
-            RcsSample::new(
-                id.clone(),
-                bit("01"),
-            ),
-            RcsSample::new(
-                id.clone(),
-                bit("00"),
-            ),
+            RcsSample::new(id.clone(), bit("00")),
+            RcsSample::new(id.clone(), bit("01")),
+            RcsSample::new(id.clone(), bit("00")),
         ];
 
-        let observation =
-            aggregate_samples(
-                id,
-                2,
-                10,
-                3,
-                &samples,
-                true,
-            )
-            .unwrap();
+        let observation = aggregate_samples(id, 2, 10, 3, &samples, true).unwrap();
 
-        assert_eq!(
-            observation.unique_outputs(),
-            2
-        );
+        assert_eq!(observation.unique_outputs(), 2);
 
-        assert_eq!(
-            observation.observed_samples(),
-            3
-        );
+        assert_eq!(observation.observed_samples(), 3);
     }
 
     #[test]
     fn uniform_reference_for_two_qubits_is_valid() {
-        let probability =
-            uniform_collision_probability(2)
-                .unwrap();
+        let probability = uniform_collision_probability(2).unwrap();
 
         assert!((probability - 0.25).abs() < 1.0e-12);
     }
 
     #[test]
     fn uniform_unique_output_reference_is_reasonable() {
-        let expected =
-            uniform_expected_unique_outputs(2, 4)
-                .unwrap();
+        let expected = uniform_expected_unique_outputs(2, 4).unwrap();
 
         assert!(expected > 0.0);
         assert!(expected <= 4.0);
@@ -2459,70 +2265,30 @@ mod tests {
             .with_shots(2)
             .unwrap();
 
-        let observation = circuit(
-            "c0",
-            &[("00", 1), ("01", 1)],
-            2,
-        );
+        let observation = circuit("c0", &[("00", 1), ("01", 1)], 2);
 
-        let result =
-            RandomCircuitSampling::analyze(
-                &config,
-                &[observation],
-            )
-            .unwrap();
+        let result = RandomCircuitSampling::analyze(&config, &[observation]).unwrap();
 
         assert!(!result.has_xeb_score());
     }
 
     #[test]
     fn deterministic_ordering_is_preserved() {
-        let id =
-            RcsCircuitId::new("c0").unwrap();
+        let id = RcsCircuitId::new("circuit-1").expect("valid circuit id");
 
         let samples = vec![
-            RcsSample::new(
-                id.clone(),
-                bit("11"),
-            ),
-            RcsSample::new(
-                id.clone(),
-                bit("00"),
-            ),
-            RcsSample::new(
-                id.clone(),
-                bit("11"),
-            ),
-            RcsSample::new(
-                id.clone(),
-                bit("01"),
-            ),
+            RcsSample::new(id.clone(), bit("11")),
+            RcsSample::new(id.clone(), bit("00")),
+            RcsSample::new(id.clone(), bit("11")),
+            RcsSample::new(id.clone(), bit("01")),
         ];
 
-        let observation =
-            aggregate_samples(
-                id,
-                2,
-                10,
-                4,
-                &samples,
-                true,
-            )
-            .unwrap();
+        let observation = aggregate_samples(id, 2, 10, 4, &samples, true).unwrap();
 
-        assert_eq!(
-            observation.counts[0].bitstring.as_str(),
-            "00"
-        );
+        assert_eq!(observation.counts[0].bitstring.as_str(), "00");
 
-        assert_eq!(
-            observation.counts[1].bitstring.as_str(),
-            "01"
-        );
+        assert_eq!(observation.counts[1].bitstring.as_str(), "01");
 
-        assert_eq!(
-            observation.counts[2].bitstring.as_str(),
-            "11"
-        );
+        assert_eq!(observation.counts[2].bitstring.as_str(), "11");
     }
 }

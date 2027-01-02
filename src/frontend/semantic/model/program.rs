@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -122,6 +121,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 use std::error::Error;
 
+use crate::frontend::ast::node::node::AstNode;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::program::Program as AstProgram;
 
@@ -299,7 +299,7 @@ impl<O> Obligation<O> {
     ///
     /// This method records a decision; it does not itself prove the
     /// obligation's correctness.
-    pub fn discharge(&mut self) {
+    pub const fn discharge(&mut self) {
         self.discharged = true;
     }
 
@@ -307,7 +307,7 @@ impl<O> Obligation<O> {
     ///
     /// This is useful when an incremental-analysis invalidation makes earlier
     /// evidence stale. The caller must invalidate dependent facts as well.
-    pub fn reopen(&mut self) {
+    pub const fn reopen(&mut self) {
         self.discharged = false;
     }
 
@@ -470,11 +470,9 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     /// This is a reporting method, not a semantic limit.
     #[must_use]
     pub fn fact_count(&self) -> usize {
-        self.facts
-            .values()
-            .fold(0usize, |total, node_facts| {
-                total.saturating_add(node_facts.len())
-            })
+        self.facts.values().fold(0usize, |total, node_facts| {
+            total.saturating_add(node_facts.len())
+        })
     }
 
     /// Return all fact associations in deterministic node-key order.
@@ -482,9 +480,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     /// Fact order within each node is their insertion order.
     pub fn iter_facts(&self) -> impl Iterator<Item = NodeFact<&F>> + '_ {
         self.facts.iter().flat_map(|(node_id, facts)| {
-            facts
-                .iter()
-                .map(move |fact| NodeFact::new(*node_id, fact))
+            facts.iter().map(move |fact| NodeFact::new(*node_id, fact))
         })
     }
 
@@ -504,17 +500,14 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ///
     /// Mutation invalidates a prior validity decision because new facts may
     /// change the semantic interpretation.
-    pub fn add_fact(
-        &mut self,
-        node_id: NodeId,
-        fact: F,
-    ) -> Result<(), SemanticProgramError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SemanticProgramError`] when `ensure_not_finalized_for_mutation` fails.
+    pub fn add_fact(&mut self, node_id: NodeId, fact: F) -> Result<(), SemanticProgramError> {
         self.ensure_not_finalized_for_mutation()?;
 
-        self.facts
-            .entry(node_id)
-            .or_default()
-            .push(fact);
+        self.facts.entry(node_id).or_default().push(fact);
 
         self.validity = SemanticValidity::Unknown;
         self.completion = AnalysisCompletion::Incomplete;
@@ -523,7 +516,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
 
     /// Return the number of registered obligations.
     #[must_use]
-    pub fn obligation_count(&self) -> usize {
+    pub const fn obligation_count(&self) -> usize {
         self.obligations.len()
     }
 
@@ -537,6 +530,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     }
 
     /// Iterate over obligations in insertion order.
+    #[must_use]
     pub fn obligations(&self) -> impl ExactSizeIterator<Item = &Obligation<O>> {
         self.obligations.iter()
     }
@@ -544,10 +538,11 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     /// Add an obligation that must be checked by its owning subsystem.
     ///
     /// Adding an obligation invalidates any previous validity decision.
-    pub fn add_obligation(
-        &mut self,
-        payload: O,
-    ) -> Result<(), SemanticProgramError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SemanticProgramError`] when `ensure_not_finalized_for_mutation` fails.
+    pub fn add_obligation(&mut self, payload: O) -> Result<(), SemanticProgramError> {
         self.ensure_not_finalized_for_mutation()?;
 
         self.obligations.push(Obligation::pending(payload));
@@ -560,10 +555,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ///
     /// This index is local to this model and must not be persisted as a
     /// cross-compilation identity.
-    pub fn obligation_mut(
-        &mut self,
-        index: usize,
-    ) -> Option<&mut Obligation<O>> {
+    pub fn obligation_mut(&mut self, index: usize) -> Option<&mut Obligation<O>> {
         self.validity = SemanticValidity::Unknown;
         self.completion = AnalysisCompletion::Incomplete;
         self.obligations.get_mut(index)
@@ -573,6 +565,10 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ///
     /// Provenance records must be supplied by the provenance subsystem.
     /// This container does not infer or manufacture provenance evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SemanticProgramError`] when `ensure_not_finalized_for_mutation` fails.
     pub fn add_provenance(
         &mut self,
         node_id: NodeId,
@@ -580,10 +576,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ) -> Result<(), SemanticProgramError> {
         self.ensure_not_finalized_for_mutation()?;
 
-        self.provenance
-            .entry(node_id)
-            .or_default()
-            .push(provenance);
+        self.provenance.entry(node_id).or_default().push(provenance);
 
         self.validity = SemanticValidity::Unknown;
         self.completion = AnalysisCompletion::Incomplete;
@@ -591,12 +584,10 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     }
 
     /// Iterate over provenance in deterministic node-key order.
-    pub fn iter_provenance(
-        &self,
-    ) -> impl Iterator<Item = (NodeId, &P)> + '_ {
-        self.provenance.iter().flat_map(|(node_id, records)| {
-            records.iter().map(move |record| (*node_id, record))
-        })
+    pub fn iter_provenance(&self) -> impl Iterator<Item = (NodeId, &P)> + '_ {
+        self.provenance
+            .iter()
+            .flat_map(|(node_id, records)| records.iter().map(move |record| (*node_id, record)))
     }
 
     /// Return provenance associated with a node.
@@ -609,6 +600,10 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ///
     /// Completion does not imply validity. The final semantic checks must
     /// explicitly call `finalize_validity` with the appropriate decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SemanticProgramError`] in these cases: the model cannot be marked complete after an abort or internal failure.
     pub fn mark_complete(&mut self) -> Result<(), SemanticProgramError> {
         match self.completion {
             AnalysisCompletion::Aborted | AnalysisCompletion::Failed => {
@@ -619,9 +614,7 @@ impl<F, O, P> SemanticProgram<F, O, P> {
             }
             AnalysisCompletion::Complete | AnalysisCompletion::Incomplete => {
                 self.completion = AnalysisCompletion::Complete;
-                if self.validity == SemanticValidity::Valid
-                    && self.pending_obligation_count() > 0
-                {
+                if self.validity == SemanticValidity::Valid && self.pending_obligation_count() > 0 {
                     self.validity = SemanticValidity::Unresolved;
                 }
                 Ok(())
@@ -632,20 +625,20 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     /// Mark analysis incomplete.
     ///
     /// Any previously certified validity is withdrawn.
-    pub fn mark_incomplete(&mut self) {
+    pub const fn mark_incomplete(&mut self) {
         self.completion = AnalysisCompletion::Incomplete;
         self.validity = SemanticValidity::Unknown;
     }
 
     /// Mark analysis as deliberately aborted.
-    pub fn mark_aborted(&mut self) {
+    pub const fn mark_aborted(&mut self) {
         self.completion = AnalysisCompletion::Aborted;
         self.validity = SemanticValidity::Unknown;
     }
 
     /// Mark analysis as failed because a reliable result could not be
     /// produced.
-    pub fn mark_failed(&mut self) {
+    pub const fn mark_failed(&mut self) {
         self.completion = AnalysisCompletion::Failed;
         self.validity = SemanticValidity::Unknown;
     }
@@ -660,6 +653,10 @@ impl<F, O, P> SemanticProgram<F, O, P> {
     ///
     /// The caller remains responsible for ensuring that all required
     /// semantic checks ran and that diagnostics contain no semantic errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SemanticProgramError`] in these cases: a final validity decision conflicts with an earlier terminal state; the model cannot be marked valid before analysis is complete; the model cannot be marked valid while obligations remain pending.
     pub fn finalize_validity(
         &mut self,
         requested: SemanticValidity,
@@ -673,18 +670,14 @@ impl<F, O, P> SemanticProgram<F, O, P> {
 
         if requested == SemanticValidity::Valid {
             if !self.completion.is_complete() {
-                return Err(
-                    SemanticProgramError::IncompleteCannotBeValid {
-                        completion: self.completion,
-                    },
-                );
+                return Err(SemanticProgramError::IncompleteCannotBeValid {
+                    completion: self.completion,
+                });
             }
 
             let pending = self.pending_obligation_count();
             if pending > 0 {
-                return Err(SemanticProgramError::UnresolvedObligations {
-                    count: pending,
-                });
+                return Err(SemanticProgramError::UnresolvedObligations { count: pending });
             }
         }
 
@@ -694,19 +687,17 @@ impl<F, O, P> SemanticProgram<F, O, P> {
 
     /// Borrow all node-associated facts.
     #[must_use]
-    pub fn facts(&self) -> &BTreeMap<NodeId, Vec<F>> {
+    pub const fn facts(&self) -> &BTreeMap<NodeId, Vec<F>> {
         &self.facts
     }
 
     /// Borrow all provenance records.
     #[must_use]
-    pub fn provenance(&self) -> &BTreeMap<NodeId, Vec<P>> {
+    pub const fn provenance(&self) -> &BTreeMap<NodeId, Vec<P>> {
         &self.provenance
     }
 
-    fn ensure_not_finalized_for_mutation(
-        &self,
-    ) -> Result<(), SemanticProgramError> {
+    const fn ensure_not_finalized_for_mutation(&self) -> Result<(), SemanticProgramError> {
         if self.validity.is_valid() {
             return Err(SemanticProgramError::AlreadyFinalized {
                 current: self.validity,
@@ -845,7 +836,9 @@ mod tests {
         let mut model: SemanticProgram<String> = SemanticProgram::new(&ast);
 
         model.mark_complete().expect("complete");
-        model.add_fact(ast.id(), "new fact".to_owned()).expect("fact");
+        model
+            .add_fact(ast.id(), "new fact".to_owned())
+            .expect("fact");
 
         assert_eq!(model.completion(), AnalysisCompletion::Incomplete);
         assert_eq!(model.validity(), SemanticValidity::Unknown);

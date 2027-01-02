@@ -323,14 +323,8 @@ use std::fmt;
 use std::sync::Arc;
 
 use super::constraint::{
-    Constraint,
-    ConstraintApplicability,
-    ConstraintContext,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintPhase,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintSeverity, ConstraintViolation,
 };
 
 // ============================================================================
@@ -502,9 +496,7 @@ pub enum CustomConstraintError {
 impl fmt::Display for CustomConstraintError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("custom constraint name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("custom constraint name must not be empty"),
             Self::EmptyNamespace => {
                 formatter.write_str("custom constraint namespace must not be empty")
             }
@@ -575,7 +567,7 @@ impl fmt::Debug for CustomConstraint {
             .field("metadata", &self.metadata)
             .field("has_applicability_predicate", &self.applicability.is_some())
             .field("supported_phases", &self.supported_phases)
-            .finish()
+            .finish_non_exhaustive()
     }
 }
 
@@ -586,16 +578,17 @@ impl CustomConstraint {
     /// instance.
     ///
     /// Construction validates all static metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when the arguments are invalid.
     pub fn new<F>(
         id: ConstraintId,
         name: impl Into<String>,
         predicate: F,
     ) -> Result<Self, CustomConstraintError>
     where
-        F: Fn(&ConstraintContext<'_>) -> Result<(), String>
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(&ConstraintContext<'_>) -> Result<(), String> + Send + Sync + 'static,
     {
         let metadata = CustomConstraintMetadata::new(id, name);
 
@@ -603,6 +596,10 @@ impl CustomConstraint {
     }
 
     /// Creates a custom constraint from explicit metadata and predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when `validate_metadata` fails.
     pub fn from_metadata(
         metadata: CustomConstraintMetadata,
         predicate: CustomConstraintPredicate,
@@ -621,15 +618,16 @@ impl CustomConstraint {
     ///
     /// This is useful for plugin registries or applications that reuse one
     /// predicate implementation across multiple constraint instances.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] when the input is invalid.
     pub fn from_predicate(
         id: ConstraintId,
         name: impl Into<String>,
         predicate: CustomConstraintPredicate,
     ) -> Result<Self, CustomConstraintError> {
-        Self::from_metadata(
-            CustomConstraintMetadata::new(id, name),
-            predicate,
-        )
+        Self::from_metadata(CustomConstraintMetadata::new(id, name), predicate)
     }
 
     /// Attaches an applicability predicate.
@@ -639,10 +637,7 @@ impl CustomConstraint {
     #[must_use]
     pub fn with_applicability<F>(mut self, predicate: F) -> Self
     where
-        F: Fn(&ConstraintContext<'_>) -> bool
-            + Send
-            + Sync
-            + 'static,
+        F: Fn(&ConstraintContext<'_>) -> bool + Send + Sync + 'static,
     {
         self.applicability = Some(Arc::new(predicate));
         self
@@ -650,10 +645,7 @@ impl CustomConstraint {
 
     /// Attaches an already shared applicability predicate.
     #[must_use]
-    pub fn with_shared_applicability(
-        mut self,
-        predicate: CustomApplicabilityPredicate,
-    ) -> Self {
+    pub fn with_shared_applicability(mut self, predicate: CustomApplicabilityPredicate) -> Self {
         self.applicability = Some(predicate);
         self
     }
@@ -669,10 +661,7 @@ impl CustomConstraint {
     ///
     /// For strict configuration validation use `try_with_supported_phases`.
     #[must_use]
-    pub fn with_supported_phases(
-        self,
-        phases: impl IntoIterator<Item = ConstraintPhase>,
-    ) -> Self {
+    pub fn with_supported_phases(self, phases: impl IntoIterator<Item = ConstraintPhase>) -> Self {
         let phases: Vec<ConstraintPhase> = phases.into_iter().collect();
 
         if phases.is_empty() {
@@ -684,6 +673,10 @@ impl CustomConstraint {
 
     /// Restricts this constraint to the supplied scheduling phases with
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: no executable predicate was supplied.
     pub fn try_with_supported_phases(
         mut self,
         phases: impl IntoIterator<Item = ConstraintPhase>,
@@ -700,10 +693,7 @@ impl CustomConstraint {
 
     /// Configures the violation severity.
     #[must_use]
-    pub const fn with_severity(
-        mut self,
-        severity: ConstraintSeverity,
-    ) -> Self {
+    pub const fn with_severity(mut self, severity: ConstraintSeverity) -> Self {
         self.metadata.severity = severity;
         self
     }
@@ -719,6 +709,10 @@ impl CustomConstraint {
     ///
     /// Namespace should normally be used by plugins, research modules, or
     /// target-specific extensions to avoid identifier collisions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: the namespace was supplied but is empty.
     pub fn try_with_namespace(
         mut self,
         namespace: impl Into<String>,
@@ -749,6 +743,10 @@ impl CustomConstraint {
     }
 
     /// Adds a version identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: the version was supplied but is empty.
     pub fn try_with_version(
         mut self,
         version: impl Into<String>,
@@ -807,6 +805,10 @@ impl CustomConstraint {
 
     /// Returns whether the constraint supports a phase.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn supports(&self, phase: ConstraintPhase) -> bool {
         match &self.supported_phases {
             None => true,
@@ -815,6 +817,10 @@ impl CustomConstraint {
     }
 
     /// Validates static configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CustomConstraintError`] in these cases: no executable predicate was supplied; or when `validate_metadata` fails.
     pub fn validate(&self) -> Result<(), CustomConstraintError> {
         Self::validate_metadata(&self.metadata)?;
 
@@ -825,9 +831,7 @@ impl CustomConstraint {
         Ok(())
     }
 
-    fn validate_metadata(
-        metadata: &CustomConstraintMetadata,
-    ) -> Result<(), CustomConstraintError> {
+    fn validate_metadata(metadata: &CustomConstraintMetadata) -> Result<(), CustomConstraintError> {
         if metadata.name.trim().is_empty() {
             return Err(CustomConstraintError::EmptyName);
         }
@@ -835,7 +839,7 @@ impl CustomConstraint {
         if metadata
             .namespace
             .as_deref()
-            .is_some_and(str::trim.is_empty)
+            .is_some_and(|text| text.trim().is_empty())
         {
             return Err(CustomConstraintError::EmptyNamespace);
         }
@@ -843,7 +847,7 @@ impl CustomConstraint {
         if metadata
             .version
             .as_deref()
-            .is_some_and(str::trim.is_empty)
+            .is_some_and(|text| text.trim().is_empty())
         {
             return Err(CustomConstraintError::EmptyVersion);
         }
@@ -851,17 +855,18 @@ impl CustomConstraint {
         Ok(())
     }
 
-    fn predicate_is_missing(&self) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn predicate_is_missing(&self) -> bool {
         // `CustomConstraint` always owns a valid Arc predicate after
         // construction. This method exists so `validate()` remains explicit
         // and future internal constructors can preserve the invariant.
         false
     }
 
-    fn with_normalized_phases(
-        mut self,
-        phases: Vec<ConstraintPhase>,
-    ) -> Self {
+    fn with_normalized_phases(mut self, phases: Vec<ConstraintPhase>) -> Self {
         self.supported_phases = Some(normalize_phases(phases));
         self
     }
@@ -871,17 +876,9 @@ impl CustomConstraint {
         context: &ConstraintContext<'_>,
         reason: String,
     ) -> ConstraintViolation {
-        ConstraintViolation::new(
-            self.id(),
-            self.kind(),
-            self.severity(),
-            reason,
-        )
-        .with_operation(context.candidate().operation())
-        .with_timing(
-            context.candidate().start(),
-            context.candidate().duration(),
-        )
+        ConstraintViolation::new(self.id(), self.kind(), self.severity(), reason)
+            .with_operation(context.candidate().operation())
+            .with_timing(context.candidate().start(), context.candidate().duration())
     }
 }
 
@@ -902,10 +899,7 @@ impl Constraint for CustomConstraint {
         self.metadata.severity()
     }
 
-    fn applies(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> ConstraintApplicability {
+    fn applies(&self, context: &ConstraintContext<'_>) -> ConstraintApplicability {
         if !self.is_enabled() {
             return ConstraintApplicability::NotApplicable;
         }
@@ -915,17 +909,12 @@ impl Constraint for CustomConstraint {
         }
 
         match &self.applicability {
-            Some(predicate) if !predicate(context) => {
-                ConstraintApplicability::NotApplicable
-            }
+            Some(predicate) if !predicate(context) => ConstraintApplicability::NotApplicable,
             _ => ConstraintApplicability::Applicable,
         }
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         if !self.is_enabled() {
             return Ok(());
         }
@@ -965,7 +954,7 @@ impl Constraint for CustomConstraint {
 /// dynamically constructed constraint pipelines.
 #[must_use]
 pub fn allow_all_predicate() -> CustomConstraintPredicate {
-    Arc::new(|_| Ok(()))
+    Arc::new(|_: &ConstraintContext<'_>| Ok(()))
 }
 
 /// Creates a predicate that always rejects the candidate with the supplied
@@ -974,9 +963,7 @@ pub fn allow_all_predicate() -> CustomConstraintPredicate {
 /// This is useful for explicit target-policy failures where the surrounding
 /// configuration has already established that a candidate is unsupported.
 #[must_use]
-pub fn reject_all_predicate(
-    reason: impl Into<String>,
-) -> CustomConstraintPredicate {
+pub fn reject_all_predicate(reason: impl Into<String>) -> CustomConstraintPredicate {
     let reason = reason.into();
 
     Arc::new(move |_| Err(reason.clone()))
@@ -985,7 +972,7 @@ pub fn reject_all_predicate(
 /// Creates an applicability predicate that always applies.
 #[must_use]
 pub fn apply_all_predicate() -> CustomApplicabilityPredicate {
-    Arc::new(|_| true)
+    Arc::new(|_: &ConstraintContext<'_>| true)
 }
 
 /// Creates an applicability predicate that never applies.
@@ -994,7 +981,7 @@ pub fn apply_all_predicate() -> CustomApplicabilityPredicate {
 /// global scheduler state.
 #[must_use]
 pub fn apply_none_predicate() -> CustomApplicabilityPredicate {
-    Arc::new(|_| false)
+    Arc::new(|_: &ConstraintContext<'_>| false)
 }
 
 // ============================================================================
@@ -1034,15 +1021,12 @@ pub fn compose_predicates(
     predicates: impl IntoIterator<Item = CustomConstraintPredicate>,
     composition: CustomComposition,
 ) -> CustomConstraintPredicate {
-    let predicates: Arc<[CustomConstraintPredicate]> =
-        predicates.into_iter().collect();
+    let predicates: Arc<[CustomConstraintPredicate]> = predicates.into_iter().collect();
 
     Arc::new(move |context| match composition {
         CustomComposition::All => {
             for predicate in predicates.iter() {
-                if let Err(reason) = predicate(context) {
-                    return Err(reason);
-                }
+                predicate(context)?;
             }
 
             Ok(())
@@ -1050,10 +1034,7 @@ pub fn compose_predicates(
 
         CustomComposition::Any => {
             if predicates.is_empty() {
-                return Err(
-                    "custom constraint composition `Any` has no predicates"
-                        .to_owned(),
-                );
+                return Err("custom constraint composition `Any` has no predicates".to_owned());
             }
 
             let mut reasons = Vec::new();
@@ -1075,9 +1056,7 @@ pub fn compose_predicates(
 // ============================================================================
 
 /// Normalizes phase configuration into deterministic sorted unique storage.
-fn normalize_phases(
-    mut phases: Vec<ConstraintPhase>,
-) -> Arc<[ConstraintPhase]> {
+fn normalize_phases(mut phases: Vec<ConstraintPhase>) -> Arc<[ConstraintPhase]> {
     phases.sort_unstable();
     phases.dedup();
     phases.into()
@@ -1090,107 +1069,51 @@ fn normalize_phases(
 #[cfg(test)]
 mod tests {
     use super::{
-        allow_all_predicate,
-        apply_all_predicate,
-        apply_none_predicate,
-        compose_predicates,
-        reject_all_predicate,
-        CustomComposition,
-        CustomConstraint,
-        CustomConstraintError,
+        allow_all_predicate, apply_all_predicate, apply_none_predicate, compose_predicates,
+        reject_all_predicate, CustomComposition, CustomConstraint, CustomConstraintError,
     };
+
+    use std::sync::Arc;
 
     use crate::quantum::ir::core::identity::OperationId;
 
     use crate::quantum::scheduling::constraints::constraint::{
-        Constraint,
-        ConstraintApplicability,
-        ConstraintContext,
-        ConstraintId,
-        ConstraintKind,
-        ConstraintPhase,
-        ConstraintSeverity,
-        ConstraintState,
-        SchedulingCandidate,
+        Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+        ConstraintPhase, ConstraintSeverity, ConstraintState, SchedulingCandidate,
     };
 
-    use crate::quantum::ir::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
+    use crate::quantum::scheduling::types::{Duration, TimePoint};
 
-    use crate::quantum::scheduling::constraints::constraint::{
-        ConstraintResourceClaim,
-        ConstraintReservationView,
-    };
+    /// An empty planning-phase candidate with no qubits, claims or history.
+    static EMPTY_CANDIDATE: SchedulingCandidate<'static> = SchedulingCandidate::new(
+        OperationId::new(1),
+        &[],
+        &[],
+        &[],
+        TimePoint::ZERO,
+        Duration::ZERO,
+    );
 
-    use crate::quantum::scheduling::types::{
-        Duration,
-        ReservationId,
-        TimePoint,
-    };
+    /// An empty scheduling state with no reservations or completed work.
+    static EMPTY_STATE: ConstraintState<'static> = ConstraintState::new(&[], &[], &[]);
 
-    fn test_context<'a>(
-        logical: &'a [QubitId],
-        physical: &'a [PhysicalQubitId],
-        claims: &'a [ConstraintResourceClaim],
-        reservations: &'a [ConstraintReservationView],
-        completed: &'a [OperationId],
-        unavailable: &'a [crate::quantum::ir::core::identity::ResourceId],
-    ) -> ConstraintContext<'a> {
-        let candidate = Box::leak(Box::new(SchedulingCandidate::new(
-            OperationId::new(1),
-            logical,
-            physical,
-            claims,
-            TimePoint::zero(),
-            Duration::zero(),
-        )));
-
-        let state = Box::leak(Box::new(ConstraintState::new(
-            reservations,
-            completed,
-            unavailable,
-        )));
-
-        ConstraintContext::new(
-            candidate,
-            state,
-            ConstraintPhase::Planning,
-        )
+    fn test_context() -> ConstraintContext<'static> {
+        ConstraintContext::new(&EMPTY_CANDIDATE, &EMPTY_STATE, ConstraintPhase::Planning)
     }
 
     #[test]
     fn construction_rejects_empty_name() {
-        let result = CustomConstraint::new(
-            ConstraintId::new(1),
-            "   ",
-            |_| Ok(()),
-        );
+        let result = CustomConstraint::new(ConstraintId::new(1), "   ", |_| Ok(()));
 
-        assert_eq!(
-            result.err(),
-            Some(CustomConstraintError::EmptyName)
-        );
+        assert_eq!(result.err(), Some(CustomConstraintError::EmptyName));
     }
 
     #[test]
     fn custom_constraint_accepts_success() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(1),
-            "always_valid",
-            |_| Ok(()),
-        )
-        .expect("constraint should construct");
+        let constraint = CustomConstraint::new(ConstraintId::new(1), "always_valid", |_| Ok(()))
+            .expect("constraint should construct");
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert!(constraint.evaluate(&context).is_ok());
         assert_eq!(constraint.kind(), ConstraintKind::Custom);
@@ -1198,21 +1121,12 @@ mod tests {
 
     #[test]
     fn custom_constraint_reports_structured_violation() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(2),
-            "always_invalid",
-            |_| Err("candidate rejected".to_owned()),
-        )
+        let constraint = CustomConstraint::new(ConstraintId::new(2), "always_invalid", |_| {
+            Err("candidate rejected".to_owned())
+        })
         .expect("constraint should construct");
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         let violation = constraint
             .evaluate(&context)
@@ -1220,35 +1134,20 @@ mod tests {
 
         assert_eq!(violation.constraint(), ConstraintId::new(2));
         assert_eq!(violation.kind(), ConstraintKind::Custom);
-        assert_eq!(
-            violation.severity(),
-            ConstraintSeverity::Error
-        );
-        assert_eq!(
-            violation.operation(),
-            Some(OperationId::new(1))
-        );
+        assert_eq!(violation.severity(), ConstraintSeverity::Error);
+        assert_eq!(violation.operation(), Some(OperationId::new(1)));
         assert_eq!(violation.reason(), "candidate rejected");
     }
 
     #[test]
     fn applicability_can_skip_constraint() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(3),
-            "conditional",
-            |_| Err("must not execute".to_owned()),
-        )
+        let constraint = CustomConstraint::new(ConstraintId::new(3), "conditional", |_| {
+            Err("must not execute".to_owned())
+        })
         .expect("constraint should construct")
         .with_applicability(|_| false);
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert_eq!(
             constraint.applies(&context),
@@ -1260,44 +1159,26 @@ mod tests {
 
     #[test]
     fn phase_filter_is_respected() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(4),
-            "planning_only",
-            |_| Err("invalid".to_owned()),
-        )
+        let constraint = CustomConstraint::new(ConstraintId::new(4), "planning_only", |_| {
+            Err("invalid".to_owned())
+        })
         .expect("constraint should construct")
         .with_supported_phases([ConstraintPhase::Planning]);
 
-        let planning = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let planning = test_context();
 
         assert!(constraint.evaluate(&planning).is_err());
     }
 
     #[test]
     fn disabled_constraint_is_not_evaluated() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(5),
-            "disabled",
-            |_| Err("must not execute".to_owned()),
-        )
+        let constraint = CustomConstraint::new(ConstraintId::new(5), "disabled", |_| {
+            Err("must not execute".to_owned())
+        })
         .expect("constraint should construct")
         .with_enabled(false);
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert_eq!(
             constraint.applies(&context),
@@ -1308,28 +1189,19 @@ mod tests {
 
     #[test]
     fn phase_configuration_is_deterministic() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(6),
-            "phases",
-            |_| Ok(()),
-        )
-        .expect("constraint should construct")
-        .with_supported_phases([
-            ConstraintPhase::Verification,
-            ConstraintPhase::Planning,
-            ConstraintPhase::Planning,
-        ]);
+        let constraint = CustomConstraint::new(ConstraintId::new(6), "phases", |_| Ok(()))
+            .expect("constraint should construct")
+            .with_supported_phases([
+                ConstraintPhase::Verification,
+                ConstraintPhase::Planning,
+                ConstraintPhase::Planning,
+            ]);
 
-        let phases = constraint
-            .supported_phases()
-            .expect("phases should exist");
+        let phases = constraint.supported_phases().expect("phases should exist");
 
         assert_eq!(
             phases,
-            &[
-                ConstraintPhase::Planning,
-                ConstraintPhase::Verification,
-            ]
+            &[ConstraintPhase::Planning, ConstraintPhase::Verification,]
         );
     }
 
@@ -1340,20 +1212,10 @@ mod tests {
         let apply = apply_all_predicate();
         let none = apply_none_predicate();
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert!(allow(&context).is_ok());
-        assert_eq!(
-            reject(&context).expect_err("must reject"),
-            "rejected"
-        );
+        assert_eq!(reject(&context).expect_err("must reject"), "rejected");
         assert!(apply(&context));
         assert!(!none(&context));
     }
@@ -1361,95 +1223,55 @@ mod tests {
     #[test]
     fn all_composition_returns_first_failure() {
         let predicates = vec![
-            Arc::new(|_| Ok(())) as super::CustomConstraintPredicate,
-            Arc::new(|_| Err("second".to_owned())),
-            Arc::new(|_| Err("third".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Ok(())) as super::CustomConstraintPredicate,
+            Arc::new(|_: &ConstraintContext<'_>| Err("second".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Err("third".to_owned())),
         ];
 
-        let composed =
-            compose_predicates(predicates, CustomComposition::All);
+        let composed = compose_predicates(predicates, CustomComposition::All);
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
-        assert_eq!(
-            composed(&context).expect_err("must fail"),
-            "second"
-        );
+        assert_eq!(composed(&context).expect_err("must fail"), "second");
     }
 
     #[test]
     fn any_composition_succeeds_when_one_predicate_succeeds() {
         let predicates = vec![
-            Arc::new(|_| Err("first".to_owned()))
+            Arc::new(|_: &ConstraintContext<'_>| Err("first".to_owned()))
                 as super::CustomConstraintPredicate,
-            Arc::new(|_| Ok(())),
-            Arc::new(|_| Err("third".to_owned())),
+            Arc::new(|_: &ConstraintContext<'_>| Ok(())),
+            Arc::new(|_: &ConstraintContext<'_>| Err("third".to_owned())),
         ];
 
-        let composed =
-            compose_predicates(predicates, CustomComposition::Any);
+        let composed = compose_predicates(predicates, CustomComposition::Any);
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert!(composed(&context).is_ok());
     }
 
     #[test]
     fn any_composition_rejects_empty_predicate_set() {
-        let composed =
-            compose_predicates([], CustomComposition::Any);
+        let composed = compose_predicates([], CustomComposition::Any);
 
-        let context = test_context(
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-            &[],
-        );
+        let context = test_context();
 
         assert!(composed(&context).is_err());
     }
 
     #[test]
     fn metadata_configuration_is_retained() {
-        let constraint = CustomConstraint::new(
-            ConstraintId::new(7),
-            "target_rule",
-            |_| Ok(()),
-        )
-        .expect("constraint should construct")
-        .with_namespace("zamani.target")
-        .with_version("1.0")
-        .with_severity(ConstraintSeverity::Critical)
-        .with_enabled(true);
+        let constraint = CustomConstraint::new(ConstraintId::new(7), "target_rule", |_| Ok(()))
+            .expect("constraint should construct")
+            .with_namespace("zamani.target")
+            .with_version("1.0")
+            .with_severity(ConstraintSeverity::Critical)
+            .with_enabled(true);
 
-        assert_eq!(
-            constraint.metadata().namespace(),
-            Some("zamani.target")
-        );
-        assert_eq!(
-            constraint.metadata().version(),
-            Some("1.0")
-        );
-        assert_eq!(
-            constraint.severity(),
-            ConstraintSeverity::Critical
-        );
+        assert_eq!(constraint.metadata().namespace(), Some("zamani.target"));
+        assert_eq!(constraint.metadata().version(), Some("1.0"));
+        assert_eq!(constraint.severity(), ConstraintSeverity::Critical);
         assert!(constraint.is_enabled());
     }
 }

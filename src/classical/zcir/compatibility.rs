@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -92,17 +91,10 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::error::Error as StdError;
 
 use crate::zuir::version::{
-    Compatibility,
-    CompatibilityDecision,
-    CompatibilityPolicy,
-    VersionTriple,
+    Compatibility, CompatibilityDecision, CompatibilityPolicy, VersionTriple,
 };
 
-use super::version::{
-    ZcirFormatVersion,
-    ZcirSchemaVersion,
-    ZcirVersionManifest,
-};
+use super::version::ZcirVersionManifest;
 
 /// Explicit policies for every version category in a ZCIR artifact.
 ///
@@ -241,7 +233,7 @@ impl ZcirCompatibilityReport {
 /// The manifest is metadata and must not be used to choose weaker policies
 /// than the receiving implementation actually supports.
 #[must_use]
-pub const fn assess_compatibility(
+pub fn assess_compatibility(
     manifest: ZcirVersionManifest,
     policies: ZcirCompatibilityPolicies,
 ) -> ZcirCompatibilityReport {
@@ -283,7 +275,10 @@ pub struct MigrationStep {
 
 impl MigrationStep {
     /// Construct a migration step.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationCatalogError`] when the arguments are invalid.
     pub fn new(
         domain: MigrationDomain,
         from: VersionTriple,
@@ -297,10 +292,7 @@ impl MigrationStep {
         }
 
         if to <= from {
-            return Err(MigrationCatalogError::MigrationMustAdvance {
-                from,
-                to,
-            });
+            return Err(MigrationCatalogError::MigrationMustAdvance { from, to });
         }
 
         Ok(Self {
@@ -393,10 +385,7 @@ impl StdError for MigrationCatalogError {}
 /// registration, not directly from an untrusted artifact.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct MigrationCatalog {
-    edges: BTreeMap<
-        (MigrationDomain, VersionTriple),
-        BTreeMap<VersionTriple, String>,
-    >,
+    edges: BTreeMap<(MigrationDomain, VersionTriple), BTreeMap<VersionTriple, String>>,
 }
 
 impl MigrationCatalog {
@@ -411,10 +400,15 @@ impl MigrationCatalog {
     /// Re-registering the exact same edge and identifier is idempotent.
     /// Registering the same edge with a different identifier is an error;
     /// the catalog will not silently replace a migration implementation.
-    pub fn register(
-        &mut self,
-        step: MigrationStep,
-    ) -> Result<bool, MigrationCatalogError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationCatalogError`] when registration conflicts with an existing entry.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn register(&mut self, step: MigrationStep) -> Result<bool, MigrationCatalogError> {
         let key = (step.domain(), step.from());
 
         if let Some(existing) = self
@@ -444,10 +438,7 @@ impl MigrationCatalog {
     /// Return the number of declared migration edges.
     #[must_use]
     pub fn len(&self) -> usize {
-        self.edges
-            .values()
-            .map(BTreeMap::len)
-            .sum()
+        self.edges.values().map(BTreeMap::len).sum()
     }
 
     /// Return whether the catalog has no declared migration edges.
@@ -483,10 +474,7 @@ impl MigrationCatalog {
 
         let mut queue = VecDeque::new();
         let mut visited = BTreeSet::new();
-        let mut predecessor: BTreeMap<
-            VersionTriple,
-            (VersionTriple, String),
-        > = BTreeMap::new();
+        let mut predecessor: BTreeMap<VersionTriple, (VersionTriple, String)> = BTreeMap::new();
 
         queue.push_back(from);
         visited.insert(from);
@@ -501,18 +489,10 @@ impl MigrationCatalog {
                     continue;
                 }
 
-                predecessor.insert(
-                    *next,
-                    (current, migration_id.clone()),
-                );
+                predecessor.insert(*next, (current, migration_id.clone()));
 
                 if *next == to {
-                    return Some(reconstruct_path(
-                        domain,
-                        from,
-                        to,
-                        &predecessor,
-                    ));
+                    return Some(reconstruct_path(domain, from, to, &predecessor));
                 }
 
                 queue.push_back(*next);
@@ -555,16 +535,10 @@ fn reconstruct_path(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zuir::version::{
-        CompatibilityReason,
-        DialectVersion,
-        LanguageVersion,
-    };
     use crate::classical::zcir::version::{
-        ZcirFormatVersion,
-        ZcirSchemaVersion,
-        ZcirVersionManifest,
+        ZcirFormatVersion, ZcirSchemaVersion, ZcirVersionManifest,
     };
+    use crate::zuir::version::{CompatibilityReason, DialectVersion, LanguageVersion};
 
     fn v(major: u32, minor: u32, patch: u32) -> VersionTriple {
         VersionTriple::new(major, minor, patch)
@@ -630,34 +604,26 @@ mod tests {
         let report = assess_compatibility(artifact, policies(current));
 
         assert!(!report.is_compatible_without_migration());
-        assert_eq!(
-            report.schema().compatibility(),
-            Compatibility::Incompatible
-        );
-        assert_eq!(
-            report.format().compatibility(),
-            Compatibility::Compatible
-        );
-        assert_eq!(
-            report.dialect().compatibility(),
-            Compatibility::Compatible
-        );
-        assert_eq!(
-            report.language().compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(report.schema().compatibility(), Compatibility::Incompatible);
+        assert_eq!(report.format().compatibility(), Compatibility::Compatible);
+        assert_eq!(report.dialect().compatibility(), Compatibility::Compatible);
+        assert_eq!(report.language().compatibility(), Compatibility::Compatible);
     }
 
     #[test]
     fn language_and_dialect_policies_are_independent() {
-        let current = v(1, 0, 0);
-        let other = v(1, 1, 0);
-        let artifact = manifest(current, current, other, current);
+        let current = v(1, 1, 0);
+        let older = v(1, 0, 0);
+        let artifact = manifest(current, current, older, current);
 
+        // Only the dialect policy admits an older version (by migration);
+        // the language policy stays exact.
+        let dialect_policy =
+            CompatibilityPolicy::new(current, older, false).expect("valid compatibility range");
         let selected_policies = ZcirCompatibilityPolicies::new(
             exact(current),
             exact(current),
-            exact(current),
+            dialect_policy,
             exact(current),
         );
 
@@ -667,41 +633,23 @@ mod tests {
             report.dialect().compatibility(),
             Compatibility::RequiresMigration
         );
-        assert_eq!(
-            report.language().compatibility(),
-            Compatibility::Compatible
-        );
+        assert_eq!(report.language().compatibility(), Compatibility::Compatible);
     }
 
     #[test]
     fn migration_step_requires_a_nonempty_identifier_and_forward_version() {
         assert!(matches!(
-            MigrationStep::new(
-                MigrationDomain::Schema,
-                v(1, 0, 0),
-                v(2, 0, 0),
-                " "
-            ),
+            MigrationStep::new(MigrationDomain::Schema, v(1, 0, 0), v(2, 0, 0), " "),
             Err(MigrationCatalogError::InvalidMigrationId)
         ));
 
         assert!(matches!(
-            MigrationStep::new(
-                MigrationDomain::Schema,
-                v(2, 0, 0),
-                v(1, 0, 0),
-                "downgrade"
-            ),
+            MigrationStep::new(MigrationDomain::Schema, v(2, 0, 0), v(1, 0, 0), "downgrade"),
             Err(MigrationCatalogError::MigrationMustAdvance { .. })
         ));
 
         assert!(matches!(
-            MigrationStep::new(
-                MigrationDomain::Schema,
-                v(1, 0, 0),
-                v(1, 0, 0),
-                "identity"
-            ),
+            MigrationStep::new(MigrationDomain::Schema, v(1, 0, 0), v(1, 0, 0), "identity"),
             Err(MigrationCatalogError::MigrationMustAdvance { .. })
         ));
     }
@@ -774,11 +722,7 @@ mod tests {
             .unwrap();
 
         let path = catalog
-            .find_path(
-                MigrationDomain::Schema,
-                v(1, 0, 0),
-                v(2, 0, 0),
-            )
+            .find_path(MigrationDomain::Schema, v(1, 0, 0), v(2, 0, 0))
             .expect("a declared path should exist");
 
         assert_eq!(path.len(), 2);
@@ -820,11 +764,7 @@ mod tests {
             .unwrap();
 
         let path = catalog
-            .find_path(
-                MigrationDomain::Format,
-                v(1, 0, 0),
-                v(2, 0, 0),
-            )
+            .find_path(MigrationDomain::Format, v(1, 0, 0), v(2, 0, 0))
             .expect("direct path should exist");
 
         assert_eq!(path.len(), 1);
@@ -845,11 +785,7 @@ mod tests {
             .unwrap();
 
         assert!(catalog
-            .find_path(
-                MigrationDomain::Format,
-                v(1, 0, 0),
-                v(2, 0, 0),
-            )
+            .find_path(MigrationDomain::Format, v(1, 0, 0), v(2, 0, 0),)
             .is_none());
     }
 
@@ -858,27 +794,15 @@ mod tests {
         let catalog = MigrationCatalog::new();
 
         assert!(catalog
-            .find_path(
-                MigrationDomain::Schema,
-                v(1, 0, 0),
-                v(2, 0, 0),
-            )
+            .find_path(MigrationDomain::Schema, v(1, 0, 0), v(2, 0, 0),)
             .is_none());
 
         assert!(catalog
-            .find_path(
-                MigrationDomain::Schema,
-                v(2, 0, 0),
-                v(1, 0, 0),
-            )
+            .find_path(MigrationDomain::Schema, v(2, 0, 0), v(1, 0, 0),)
             .is_none());
 
         assert_eq!(
-            catalog.find_path(
-                MigrationDomain::Schema,
-                v(1, 0, 0),
-                v(1, 0, 0),
-            ),
+            catalog.find_path(MigrationDomain::Schema, v(1, 0, 0), v(1, 0, 0),),
             Some(Vec::new())
         );
     }

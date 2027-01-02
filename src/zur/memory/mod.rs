@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -466,8 +465,7 @@ mod tests {
     /// Confirms that the ZUR memory root exposes the canonical allocator.
     #[test]
     fn exposes_canonical_allocator() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let allocation = allocator
             .allocate(AllocationRequest::host(64))
@@ -496,8 +494,7 @@ mod tests {
     /// Confirms that the public handle name is the canonical allocation.
     #[test]
     fn memory_handle_is_the_canonical_owned_allocation() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let handle: MemoryHandle = allocator
             .allocate(AllocationRequest::host(32))
@@ -521,8 +518,7 @@ mod tests {
     fn region_identity_is_canonical_zuir_identity() {
         let id = RegionId::new(1).expect("nonzero region identity");
 
-        let region = MemoryRegion::new(id, "memory::runtime")
-            .expect("valid logical memory region");
+        let region = MemoryRegion::new(id, "memory::runtime").expect("valid logical memory region");
 
         let _: RegionId = region.id();
 
@@ -532,8 +528,7 @@ mod tests {
     /// Confirms that reclamation is exposed without becoming mandatory.
     #[test]
     fn reclamation_is_explicit_and_opt_in() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let manager = ReclamationManager::new();
 
@@ -564,8 +559,7 @@ mod tests {
     /// its canonical handle and allocator accounting.
     #[test]
     fn explicitly_registered_allocation_uses_canonical_release() {
-        let allocator =
-            MemoryAllocator::host(AllocationLimits::unbounded());
+        let allocator = MemoryAllocator::host(AllocationLimits::unbounded());
 
         let manager = ReclamationManager::new();
 
@@ -574,17 +568,12 @@ mod tests {
             .expect("allocation should succeed");
 
         let id = manager
-            .register_evictable(
-                allocation,
-                ReclamationPriority::default(),
-            )
+            .register_evictable(allocation, ReclamationPriority::default())
             .expect("explicit registration should succeed");
 
         assert_eq!(manager.registered_allocations().unwrap(), 1);
 
-        let report = manager
-            .reclaim(96)
-            .expect("reclamation should complete");
+        let report = manager.reclaim(96).expect("reclamation should complete");
 
         assert!(report.satisfied());
         assert_eq!(report.reclaimed_bytes, 96);

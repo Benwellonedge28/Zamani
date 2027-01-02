@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -157,10 +156,7 @@ pub type BudgetResult<T> = Result<T, BudgetError>;
 // TEXT VALIDATION
 // ============================================================================
 
-fn validate_text(
-    value: &str,
-    field: &'static str,
-) -> BudgetResult<()> {
+fn validate_text(value: &str, field: &'static str) -> BudgetResult<()> {
     if value.trim().is_empty() {
         return Err(BudgetError::InvalidDimension {
             field,
@@ -206,10 +202,7 @@ pub struct BudgetDimension {
 
 impl BudgetDimension {
     /// Creates a validated custom budget dimension.
-    pub fn new(
-        name: impl Into<String>,
-        unit: impl Into<String>,
-    ) -> BudgetResult<Self> {
+    pub fn new(name: impl Into<String>, unit: impl Into<String>) -> BudgetResult<Self> {
         let name = name.into();
         let unit = unit.into();
 
@@ -309,10 +302,7 @@ impl BudgetDimension {
         Self::builtin("optimizer_work", "work_units")
     }
 
-    fn builtin(
-        name: &'static str,
-        unit: &'static str,
-    ) -> Self {
+    fn builtin(name: &'static str, unit: &'static str) -> Self {
         Self {
             name: name.to_string(),
             unit: unit.to_string(),
@@ -321,10 +311,7 @@ impl BudgetDimension {
 }
 
 impl fmt::Display for BudgetDimension {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{} ({})", self.name, self.unit)
     }
 }
@@ -353,9 +340,7 @@ impl BudgetLimit {
     /// Creates an explicitly bounded budget.
     #[must_use]
     pub const fn bounded(limit: u128) -> Self {
-        Self {
-            limit: Some(limit),
-        }
+        Self { limit: Some(limit) }
     }
 
     /// Returns the configured limit.
@@ -388,24 +373,16 @@ impl BudgetLimit {
     /// Saturation here is intentional because remaining capacity
     /// cannot be negative.
     #[must_use]
-    pub const fn remaining(
-        self,
-        consumed: u128,
-    ) -> Option<u128> {
+    pub const fn remaining(self, consumed: u128) -> Option<u128> {
         match self.limit {
-            Some(maximum) => {
-                Some(maximum.saturating_sub(consumed))
-            }
+            Some(maximum) => Some(maximum.saturating_sub(consumed)),
             None => None,
         }
     }
 }
 
 impl fmt::Display for BudgetLimit {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self.limit {
             Some(value) => write!(formatter, "bounded({value})"),
             None => formatter.write_str("unlimited"),
@@ -442,11 +419,7 @@ impl CompilationBudget {
 
     /// Adds or replaces a dimension limit.
     #[must_use]
-    pub fn with_limit(
-        mut self,
-        dimension: BudgetDimension,
-        limit: BudgetLimit,
-    ) -> Self {
+    pub fn with_limit(mut self, dimension: BudgetDimension, limit: BudgetLimit) -> Self {
         self.limits.insert(dimension, limit);
         self
     }
@@ -461,10 +434,7 @@ impl CompilationBudget {
     }
 
     /// Removes an explicit limit.
-    pub fn remove_limit(
-        &mut self,
-        dimension: &BudgetDimension,
-    ) -> Option<BudgetLimit> {
+    pub fn remove_limit(&mut self, dimension: &BudgetDimension) -> Option<BudgetLimit> {
         self.limits.remove(dimension)
     }
 
@@ -472,10 +442,7 @@ impl CompilationBudget {
     ///
     /// Missing dimensions are unlimited.
     #[must_use]
-    pub fn limit(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> BudgetLimit {
+    pub fn limit(&self, dimension: &BudgetDimension) -> BudgetLimit {
         self.limits
             .get(dimension)
             .copied()
@@ -484,9 +451,7 @@ impl CompilationBudget {
 
     /// Returns all configured limits in deterministic order.
     #[must_use]
-    pub fn limits(
-        &self,
-    ) -> &BTreeMap<BudgetDimension, BudgetLimit> {
+    pub fn limits(&self) -> &BTreeMap<BudgetDimension, BudgetLimit> {
         &self.limits
     }
 
@@ -516,11 +481,12 @@ impl CompilationBudget {
             return Ok(());
         };
 
-        let attempted = consumed
-            .checked_add(additional)
-            .ok_or_else(|| BudgetError::AccountingOverflow {
-                dimension: dimension.clone(),
-            })?;
+        let attempted =
+            consumed
+                .checked_add(additional)
+                .ok_or_else(|| BudgetError::AccountingOverflow {
+                    dimension: dimension.clone(),
+                })?;
 
         if attempted > maximum {
             return Err(BudgetError::Exceeded {
@@ -594,18 +560,13 @@ pub struct BudgetSnapshot {
 impl BudgetSnapshot {
     /// Returns usage for a dimension.
     #[must_use]
-    pub fn usage(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> Option<&BudgetUsage> {
+    pub fn usage(&self, dimension: &BudgetDimension) -> Option<&BudgetUsage> {
         self.usage.get(dimension)
     }
 
     /// Returns all usage entries in deterministic order.
     #[must_use]
-    pub fn dimensions(
-        &self,
-    ) -> &BTreeMap<BudgetDimension, BudgetUsage> {
+    pub fn dimensions(&self) -> &BTreeMap<BudgetDimension, BudgetUsage> {
         &self.usage
     }
 
@@ -628,12 +589,8 @@ impl BudgetSnapshot {
     }
 
     /// Returns the dimensions whose budgets are exhausted.
-    pub fn exhausted_dimensions(
-        &self,
-    ) -> impl Iterator<Item = &BudgetUsage> {
-        self.usage
-            .values()
-            .filter(|usage| usage.is_exhausted())
+    pub fn exhausted_dimensions(&self) -> impl Iterator<Item = &BudgetUsage> {
+        self.usage.values().filter(|usage| usage.is_exhausted())
     }
 }
 
@@ -656,14 +613,8 @@ pub struct BudgetRequest {
 impl BudgetRequest {
     /// Creates a budget request.
     #[must_use]
-    pub fn new(
-        dimension: BudgetDimension,
-        amount: u128,
-    ) -> Self {
-        Self {
-            dimension,
-            amount,
-        }
+    pub fn new(dimension: BudgetDimension, amount: u128) -> Self {
+        Self { dimension, amount }
     }
 }
 
@@ -706,9 +657,7 @@ impl BudgetTracker {
     ///
     /// Poisoned accounting state fails closed.
     fn lock(&self) -> BudgetResult<MutexGuard<'_, BudgetLedger>> {
-        self.ledger
-            .lock()
-            .map_err(|_| BudgetError::LedgerPoisoned)
+        self.ledger.lock().map_err(|_| BudgetError::LedgerPoisoned)
     }
 
     /// Returns the immutable configuration.
@@ -726,30 +675,19 @@ impl BudgetTracker {
     /// Atomically consumes an amount from one dimension.
     ///
     /// On failure, the ledger remains unchanged.
-    pub fn consume(
-        &self,
-        dimension: BudgetDimension,
-        amount: u128,
-    ) -> BudgetResult<u128> {
+    pub fn consume(&self, dimension: BudgetDimension, amount: u128) -> BudgetResult<u128> {
         let mut ledger = self.lock()?;
 
-        let consumed = ledger
-            .consumed
-            .get(&dimension)
-            .copied()
-            .unwrap_or(0);
+        let consumed = ledger.consumed.get(&dimension).copied().unwrap_or(0);
 
-        let updated = consumed
-            .checked_add(amount)
-            .ok_or_else(|| BudgetError::AccountingOverflow {
-                dimension: dimension.clone(),
-            })?;
+        let updated =
+            consumed
+                .checked_add(amount)
+                .ok_or_else(|| BudgetError::AccountingOverflow {
+                    dimension: dimension.clone(),
+                })?;
 
-        self.budget.check(
-            &dimension,
-            consumed,
-            amount,
-        )?;
+        self.budget.check(&dimension, consumed, amount)?;
 
         ledger.consumed.insert(dimension, updated);
 
@@ -763,49 +701,34 @@ impl BudgetTracker {
     /// Duplicate dimensions are aggregated before checking.
     ///
     /// An empty batch succeeds without modifying the ledger.
-    pub fn consume_batch(
-        &self,
-        requests: &[BudgetRequest],
-    ) -> BudgetResult<BudgetSnapshot> {
+    pub fn consume_batch(&self, requests: &[BudgetRequest]) -> BudgetResult<BudgetSnapshot> {
         let mut ledger = self.lock()?;
 
-        let mut aggregated =
-            BTreeMap::<BudgetDimension, u128>::new();
+        let mut aggregated = BTreeMap::<BudgetDimension, u128>::new();
 
         for request in requests {
-            let entry = aggregated
-                .entry(request.dimension.clone())
-                .or_insert(0);
+            let entry = aggregated.entry(request.dimension.clone()).or_insert(0);
 
-            *entry = entry
-                .checked_add(request.amount)
-                .ok_or_else(|| BudgetError::AccountingOverflow {
+            *entry = entry.checked_add(request.amount).ok_or_else(|| {
+                BudgetError::AccountingOverflow {
                     dimension: request.dimension.clone(),
-                })?;
+                }
+            })?;
         }
 
         // Validate every dimension before committing anything.
-        let mut updates =
-            BTreeMap::<BudgetDimension, u128>::new();
+        let mut updates = BTreeMap::<BudgetDimension, u128>::new();
 
         for (dimension, additional) in aggregated {
-            let consumed = ledger
-                .consumed
-                .get(&dimension)
-                .copied()
-                .unwrap_or(0);
+            let consumed = ledger.consumed.get(&dimension).copied().unwrap_or(0);
 
-            let updated = consumed
-                .checked_add(additional)
-                .ok_or_else(|| BudgetError::AccountingOverflow {
+            let updated = consumed.checked_add(additional).ok_or_else(|| {
+                BudgetError::AccountingOverflow {
                     dimension: dimension.clone(),
-                })?;
+                }
+            })?;
 
-            self.budget.check(
-                &dimension,
-                consumed,
-                additional,
-            )?;
+            self.budget.check(&dimension, consumed, additional)?;
 
             updates.insert(dimension, updated);
         }
@@ -819,63 +742,39 @@ impl BudgetTracker {
     /// Checks whether additional consumption is permitted.
     ///
     /// This does not reserve capacity.
-    pub fn check(
-        &self,
-        dimension: &BudgetDimension,
-        additional: u128,
-    ) -> BudgetResult<()> {
+    pub fn check(&self, dimension: &BudgetDimension, additional: u128) -> BudgetResult<()> {
         let ledger = self.lock()?;
 
-        let consumed = ledger
-            .consumed
-            .get(dimension)
-            .copied()
-            .unwrap_or(0);
+        let consumed = ledger.consumed.get(dimension).copied().unwrap_or(0);
 
-        let _attempted = consumed
-            .checked_add(additional)
-            .ok_or_else(|| BudgetError::AccountingOverflow {
-                dimension: dimension.clone(),
-            })?;
+        let _attempted =
+            consumed
+                .checked_add(additional)
+                .ok_or_else(|| BudgetError::AccountingOverflow {
+                    dimension: dimension.clone(),
+                })?;
 
-        self.budget.check(
-            dimension,
-            consumed,
-            additional,
-        )
+        self.budget.check(dimension, consumed, additional)
     }
 
     /// Returns cumulative consumption.
-    pub fn consumed(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> BudgetResult<u128> {
+    pub fn consumed(&self, dimension: &BudgetDimension) -> BudgetResult<u128> {
         let ledger = self.lock()?;
 
-        Ok(ledger
-            .consumed
-            .get(dimension)
-            .copied()
-            .unwrap_or(0))
+        Ok(ledger.consumed.get(dimension).copied().unwrap_or(0))
     }
 
     /// Returns remaining configured capacity.
     ///
     /// None means unlimited.
-    pub fn remaining(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> BudgetResult<Option<u128>> {
+    pub fn remaining(&self, dimension: &BudgetDimension) -> BudgetResult<Option<u128>> {
         let consumed = self.consumed(dimension)?;
 
         Ok(self.budget.limit(dimension).remaining(consumed))
     }
 
     /// Returns whether a dimension has reached its limit.
-    pub fn is_exhausted(
-        &self,
-        dimension: &BudgetDimension,
-    ) -> BudgetResult<bool> {
+    pub fn is_exhausted(&self, dimension: &BudgetDimension) -> BudgetResult<bool> {
         let consumed = self.consumed(dimension)?;
 
         Ok(match self.budget.limit(dimension).value() {
@@ -885,19 +784,12 @@ impl BudgetTracker {
     }
 
     /// Creates a snapshot while the ledger is locked.
-    fn snapshot_locked(
-        &self,
-        ledger: &BudgetLedger,
-    ) -> BudgetResult<BudgetSnapshot> {
+    fn snapshot_locked(&self, ledger: &BudgetLedger) -> BudgetResult<BudgetSnapshot> {
         let mut usage = BTreeMap::new();
 
         // Include all configured dimensions, even if consumption is zero.
         for (dimension, limit) in self.budget.limits() {
-            let consumed = ledger
-                .consumed
-                .get(dimension)
-                .copied()
-                .unwrap_or(0);
+            let consumed = ledger.consumed.get(dimension).copied().unwrap_or(0);
 
             usage.insert(
                 dimension.clone(),
@@ -913,14 +805,14 @@ impl BudgetTracker {
         // Include custom dimensions that were consumed without
         // an explicit configured limit.
         for (dimension, consumed) in &ledger.consumed {
-            usage.entry(dimension.clone()).or_insert_with(|| {
-                BudgetUsage {
+            usage
+                .entry(dimension.clone())
+                .or_insert_with(|| BudgetUsage {
                     dimension: dimension.clone(),
                     consumed: *consumed,
                     limit: None,
                     remaining: None,
-                }
-            });
+                });
         }
 
         Ok(BudgetSnapshot { usage })
@@ -987,16 +879,10 @@ pub enum BudgetError {
 }
 
 impl fmt::Display for BudgetError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDimension { field, reason } => {
-                write!(
-                    formatter,
-                    "invalid compiler budget {field}: {reason}"
-                )
+                write!(formatter, "invalid compiler budget {field}: {reason}")
             }
 
             Self::Exceeded {
@@ -1023,9 +909,7 @@ impl fmt::Display for BudgetError {
             }
 
             Self::LedgerPoisoned => {
-                formatter.write_str(
-                    "compiler budget accounting ledger is poisoned"
-                )
+                formatter.write_str("compiler budget accounting ledger is poisoned")
             }
         }
     }
@@ -1057,10 +941,8 @@ mod tests {
     fn zero_limit_is_valid() {
         let dimension = BudgetDimension::input_bytes();
 
-        let budget = CompilationBudget::new().with_limit(
-            dimension.clone(),
-            BudgetLimit::bounded(0),
-        );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(0));
 
         assert!(budget.check(&dimension, 0, 0).is_ok());
 
@@ -1072,10 +954,7 @@ mod tests {
 
     #[test]
     fn custom_dimensions_are_supported() {
-        let dimension = BudgetDimension::new(
-            "future_domain.custom_work",
-            "work_units",
-        ).unwrap();
+        let dimension = BudgetDimension::new("future_domain.custom_work", "work_units").unwrap();
 
         assert_eq!(dimension.name(), "future_domain.custom_work");
         assert_eq!(dimension.unit(), "work_units");
@@ -1084,8 +963,7 @@ mod tests {
     #[test]
     fn units_are_part_of_dimension_identity() {
         let bytes = BudgetDimension::new("memory", "bytes").unwrap();
-        let kibibytes =
-            BudgetDimension::new("memory", "kibibytes").unwrap();
+        let kibibytes = BudgetDimension::new("memory", "kibibytes").unwrap();
 
         assert_ne!(bytes, kibibytes);
     }
@@ -1102,28 +980,22 @@ mod tests {
 
     #[test]
     fn control_characters_are_rejected() {
-        assert!(
-            BudgetDimension::new("memory\ninvalid", "bytes").is_err()
-        );
+        assert!(BudgetDimension::new("memory\ninvalid", "bytes").is_err());
     }
 
     #[test]
     fn long_dimension_names_are_not_arbitrarily_rejected() {
         let name = format!("domain.{}", "x".repeat(16_384));
 
-        assert!(
-            BudgetDimension::new(name, "work_units").is_ok()
-        );
+        assert!(BudgetDimension::new(name, "work_units").is_ok());
     }
 
     #[test]
     fn configured_budget_is_enforced() {
         let dimension = BudgetDimension::memory_bytes();
 
-        let budget = CompilationBudget::new().with_limit(
-            dimension.clone(),
-            BudgetLimit::bounded(100),
-        );
+        let budget =
+            CompilationBudget::new().with_limit(dimension.clone(), BudgetLimit::bounded(100));
 
         assert!(budget.check(&dimension, 20, 30).is_ok());
 
@@ -1142,10 +1014,7 @@ mod tests {
         let dimension = BudgetDimension::pass_applications();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(10),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(10))
             .tracker();
 
         assert_eq!(tracker.consume(dimension.clone(), 4).unwrap(), 4);
@@ -1160,10 +1029,7 @@ mod tests {
         let dimension = BudgetDimension::diagnostics();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(5),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(5))
             .tracker();
 
         tracker.consume(dimension.clone(), 4).unwrap();
@@ -1178,10 +1044,7 @@ mod tests {
         let dimension = BudgetDimension::worker_slots();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(8),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(8))
             .tracker();
 
         let second = tracker.shared();
@@ -1199,10 +1062,7 @@ mod tests {
 
         let tracker = Arc::new(
             CompilationBudget::new()
-                .with_limit(
-                    dimension.clone(),
-                    BudgetLimit::bounded(100),
-                )
+                .with_limit(dimension.clone(), BudgetLimit::bounded(100))
                 .tracker(),
         );
 
@@ -1212,9 +1072,7 @@ mod tests {
             let tracker = Arc::clone(&tracker);
             let dimension = dimension.clone();
 
-            workers.push(thread::spawn(move || {
-                tracker.consume(dimension, 15)
-            }));
+            workers.push(thread::spawn(move || tracker.consume(dimension, 15)));
         }
 
         let mut successful = 0_u128;
@@ -1248,10 +1106,7 @@ mod tests {
         let dimension = BudgetDimension::memory_bytes();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(100))
             .tracker();
 
         let snapshot = tracker.snapshot().unwrap();
@@ -1268,14 +1123,8 @@ mod tests {
         let second = BudgetDimension::artifact_bytes();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                first.clone(),
-                BudgetLimit::bounded(100),
-            )
-            .with_limit(
-                second.clone(),
-                BudgetLimit::bounded(200),
-            )
+            .with_limit(first.clone(), BudgetLimit::bounded(100))
+            .with_limit(second.clone(), BudgetLimit::bounded(200))
             .tracker();
 
         tracker.consume(second, 50).unwrap();
@@ -1303,10 +1152,7 @@ mod tests {
         let dimension = BudgetDimension::input_bytes();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(0),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(0))
             .tracker();
 
         assert!(tracker.is_exhausted(&dimension).unwrap());
@@ -1317,10 +1163,7 @@ mod tests {
         let dimension = BudgetDimension::wall_time();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(10),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(10))
             .tracker();
 
         tracker.consume(dimension.clone(), 10).unwrap();
@@ -1334,14 +1177,8 @@ mod tests {
         let workers = BudgetDimension::worker_slots();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                memory.clone(),
-                BudgetLimit::bounded(100),
-            )
-            .with_limit(
-                workers.clone(),
-                BudgetLimit::bounded(2),
-            )
+            .with_limit(memory.clone(), BudgetLimit::bounded(100))
+            .with_limit(workers.clone(), BudgetLimit::bounded(2))
             .tracker();
 
         let requests = [
@@ -1361,14 +1198,8 @@ mod tests {
         let workers = BudgetDimension::worker_slots();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                memory.clone(),
-                BudgetLimit::bounded(100),
-            )
-            .with_limit(
-                workers.clone(),
-                BudgetLimit::bounded(4),
-            )
+            .with_limit(memory.clone(), BudgetLimit::bounded(100))
+            .with_limit(workers.clone(), BudgetLimit::bounded(4))
             .tracker();
 
         let requests = [
@@ -1387,10 +1218,7 @@ mod tests {
         let dimension = BudgetDimension::artifact_bytes();
 
         let tracker = CompilationBudget::new()
-            .with_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            )
+            .with_limit(dimension.clone(), BudgetLimit::bounded(100))
             .tracker();
 
         let requests = [
@@ -1429,18 +1257,12 @@ mod tests {
         let mut budget = CompilationBudget::new();
 
         assert_eq!(
-            budget.set_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(100),
-            ),
+            budget.set_limit(dimension.clone(), BudgetLimit::bounded(100),),
             None
         );
 
         assert_eq!(
-            budget.set_limit(
-                dimension.clone(),
-                BudgetLimit::bounded(200),
-            ),
+            budget.set_limit(dimension.clone(), BudgetLimit::bounded(200),),
             Some(BudgetLimit::bounded(100))
         );
 
@@ -1454,15 +1276,9 @@ mod tests {
 
     #[test]
     fn time_dimensions_have_explicit_units() {
-        assert_eq!(
-            BudgetDimension::wall_time().unit(),
-            "nanoseconds"
-        );
+        assert_eq!(BudgetDimension::wall_time().unit(), "nanoseconds");
 
-        assert_eq!(
-            BudgetDimension::cpu_time().unit(),
-            "nanoseconds"
-        );
+        assert_eq!(BudgetDimension::cpu_time().unit(), "nanoseconds");
     }
 
     #[test]

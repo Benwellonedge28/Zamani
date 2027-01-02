@@ -129,7 +129,7 @@
 //! New scheduler-resource code must therefore use:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! It must NOT define another:
@@ -990,16 +990,16 @@
 //!
 //! New scheduling code may use:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::resources::Resource;
-//! use crate::quantum::scheduling::resources::ResourceCapacity;
-//! use crate::quantum::scheduling::resources::ResourceKind;
+//! ```text
+//! use zamani_compiler::quantum::scheduling::resources::Resource;
+//! use zamani_compiler::quantum::scheduling::resources::ResourceCapacity;
+//! use zamani_compiler::quantum::scheduling::resources::ResourceKind;
 //! ```
 //!
 //! For canonical qubit identities:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! Do not import a scheduler-local replacement qubit type.
@@ -1116,7 +1116,7 @@
 //!
 //! Do not introduce:
 //!
-//! ```rust
+//! ```text
 //! static GLOBAL_RESOURCES: ...;
 //! ```
 //!
@@ -1349,8 +1349,8 @@
 //!
 //! A planner should conceptually be able to write:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::resources::{
+//! ```text
+//! use zamani_compiler::quantum::scheduling::resources::{
 //!     Resource,
 //!     ResourceCapacity,
 //!     ResourceKind,
@@ -1360,7 +1360,7 @@
 //! Canonical qubit identity remains:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
+//! use zamani_compiler::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 //! ```
 //!
 //! A hardware adapter should populate a resource pool from the target
@@ -1436,11 +1436,11 @@
 //
 // The declarations are intentionally explicit rather than wildcard-based.
 
-pub mod resource;
+pub mod availability;
+pub mod calendar;
 pub mod pool;
 pub mod reservation;
-pub mod calendar;
-pub mod availability;
+pub mod resource;
 
 // =============================================================================
 // Stable public resource vocabulary
@@ -1455,13 +1455,7 @@ pub mod availability;
 // Do not add local aliases for QubitId or PhysicalQubitId here. Those identities
 // belong to `crate::quantum::ir::qubit`.
 
-pub use resource::{
-    Resource,
-    ResourceCapacity,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceScope,
-};
+pub use resource::{Resource, ResourceCapacity, ResourceKind, ResourceQuantity, ResourceScope};
 
 // =============================================================================
 // Stable pool API

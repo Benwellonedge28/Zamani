@@ -297,7 +297,7 @@ fn default_pruning_threshold_is_positive_and_finite() {
 }
 
 #[test]
-fn_index_bit_contract_is_valid() {
+fn index_bit_contract_is_valid() {
     assert!(MAX_INDEX_BITS > 0);
     assert!(MAX_INDEX_BITS <= usize::BITS as usize);
 }

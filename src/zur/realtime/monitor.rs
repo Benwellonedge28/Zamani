@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -127,8 +126,7 @@ pub trait DeadlineObservation: Send + Sync {
     ///
     /// Implementations must use saturating time arithmetic.
     fn remaining_at(&self, observed_at: Instant) -> Duration {
-        self.deadline_at()
-            .saturating_duration_since(observed_at)
+        self.deadline_at().saturating_duration_since(observed_at)
     }
 
     /// Returns whether the deadline has expired at the supplied instant.
@@ -209,10 +207,7 @@ impl ExecutionTiming {
     ///
     /// Returns an error when the observation timestamp precedes
     /// the supplied execution start timestamp.
-    pub fn new(
-        started_at: Instant,
-        observed_at: Instant,
-    ) -> ZurResult<Self> {
+    pub fn new(started_at: Instant, observed_at: Instant) -> ZurResult<Self> {
         let elapsed = observed_at
             .checked_duration_since(started_at)
             .ok_or_else(|| {
@@ -348,9 +343,7 @@ impl MonitorEventKind {
             Self::Checkpoint => "checkpoint",
             Self::DeadlineExceeded => "deadline_exceeded",
             Self::CancellationRequested => "cancellation_requested",
-            Self::DeadlineAndCancellation => {
-                "deadline_and_cancellation"
-            }
+            Self::DeadlineAndCancellation => "deadline_and_cancellation",
         }
     }
 }
@@ -485,18 +478,12 @@ impl RealtimeMonitor {
     /// Observations are returned to the caller but are not persisted.
     #[must_use]
     pub const fn new(config: MonitorConfig) -> Self {
-        Self {
-            config,
-            sink: None,
-        }
+        Self { config, sink: None }
     }
 
     /// Creates a monitor with an injected observability sink.
     #[must_use]
-    pub fn with_sink(
-        config: MonitorConfig,
-        sink: Arc<dyn MonitorSink>,
-    ) -> Self {
+    pub fn with_sink(config: MonitorConfig, sink: Arc<dyn MonitorSink>) -> Self {
         Self {
             config,
             sink: Some(sink),
@@ -541,24 +528,17 @@ impl RealtimeMonitor {
     where
         D: DeadlineObservation + ?Sized,
     {
-        let timing = ExecutionTiming::new(
-            started_at,
-            observed_at,
-        )?;
+        let timing = ExecutionTiming::new(started_at, observed_at)?;
 
         let deadline_status = match deadline {
-            Some(deadline) if deadline.is_expired_at(observed_at) => {
-                DeadlineStatus::Exceeded
-            }
+            Some(deadline) if deadline.is_expired_at(observed_at) => DeadlineStatus::Exceeded,
 
             Some(_) => DeadlineStatus::WithinDeadline,
 
             None => DeadlineStatus::Unbounded,
         };
 
-        let remaining = deadline.map(|value| {
-            value.remaining_at(observed_at)
-        });
+        let remaining = deadline.map(|value| value.remaining_at(observed_at));
 
         let cancellation_status = if session.is_cancelled() {
             CancellationStatus::Requested
@@ -588,26 +568,16 @@ impl RealtimeMonitor {
 
     /// Determines whether an event is enabled by configuration.
     #[must_use]
-    pub const fn should_record(
-        &self,
-        kind: MonitorEventKind,
-    ) -> bool {
+    pub const fn should_record(&self, kind: MonitorEventKind) -> bool {
         match kind {
-            MonitorEventKind::Checkpoint => {
-                self.config.record_checkpoints
-            }
+            MonitorEventKind::Checkpoint => self.config.record_checkpoints,
 
-            MonitorEventKind::DeadlineExceeded => {
-                self.config.record_deadlines
-            }
+            MonitorEventKind::DeadlineExceeded => self.config.record_deadlines,
 
-            MonitorEventKind::CancellationRequested => {
-                self.config.record_cancellation
-            }
+            MonitorEventKind::CancellationRequested => self.config.record_cancellation,
 
             MonitorEventKind::DeadlineAndCancellation => {
-                self.config.record_deadlines
-                    && self.config.record_cancellation
+                self.config.record_deadlines && self.config.record_cancellation
             }
         }
     }
@@ -617,10 +587,7 @@ impl RealtimeMonitor {
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn monitoring_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
+fn monitoring_error(message: impl Into<String>, operation: &'static str) -> ZurError {
     ZurError::invalid_input(message)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -657,12 +624,7 @@ mod tests {
         fn record(&self, event: MonitorEvent) -> ZurResult<()> {
             self.events
                 .lock()
-                .map_err(|_| {
-                    monitoring_error(
-                        "test sink lock was poisoned",
-                        "test_sink",
-                    )
-                })?
+                .map_err(|_| monitoring_error("test sink lock was poisoned", "test_sink"))?
                 .push(event);
 
             Ok(())
@@ -671,10 +633,7 @@ mod tests {
 
     #[test]
     fn deadline_status_distinguishes_unbounded_execution() {
-        assert_eq!(
-            DeadlineStatus::Unbounded,
-            DeadlineStatus::Unbounded
-        );
+        assert_eq!(DeadlineStatus::Unbounded, DeadlineStatus::Unbounded);
 
         assert!(!DeadlineStatus::Unbounded.is_exceeded());
     }
@@ -689,20 +648,14 @@ mod tests {
     fn deadline_remaining_uses_saturating_arithmetic() {
         let now = Instant::now();
 
-        let deadline = TestDeadline {
-            deadline: now,
-        };
+        let deadline = TestDeadline { deadline: now };
 
         assert_eq!(
             deadline.remaining_at(now + Duration::from_secs(1)),
             Duration::ZERO
         );
 
-        assert!(
-            deadline.is_expired_at(
-                now + Duration::from_secs(1)
-            )
-        );
+        assert!(deadline.is_expired_at(now + Duration::from_secs(1)));
     }
 
     #[test]
@@ -711,9 +664,7 @@ mod tests {
         let observed = start.checked_sub(Duration::from_secs(1));
 
         if let Some(observed) = observed {
-            assert!(
-                ExecutionTiming::new(start, observed).is_err()
-            );
+            assert!(ExecutionTiming::new(start, observed).is_err());
         }
     }
 
@@ -723,16 +674,9 @@ mod tests {
 
         let observed = start + Duration::from_secs(3);
 
-        let timing = ExecutionTiming::new(
-            start,
-            observed,
-        )
-        .expect("valid monotonic timing");
+        let timing = ExecutionTiming::new(start, observed).expect("valid monotonic timing");
 
-        assert_eq!(
-            timing.elapsed(),
-            Duration::from_secs(3)
-        );
+        assert_eq!(timing.elapsed(), Duration::from_secs(3));
     }
 
     #[test]
@@ -742,11 +686,7 @@ mod tests {
         let observation = MonitorObservation {
             execution_id: test_execution_id(),
             session_id: "test-session".to_owned(),
-            timing: ExecutionTiming::new(
-                start,
-                start,
-            )
-            .expect("valid timing"),
+            timing: ExecutionTiming::new(start, start).expect("valid timing"),
             deadline_status: DeadlineStatus::Exceeded,
             remaining: Some(Duration::ZERO),
             cancellation_status: CancellationStatus::Requested,
@@ -754,43 +694,24 @@ mod tests {
 
         let event = MonitorEvent::new(observation);
 
-        assert_eq!(
-            event.kind(),
-            MonitorEventKind::DeadlineAndCancellation
-        );
+        assert_eq!(event.kind(), MonitorEventKind::DeadlineAndCancellation);
     }
 
     #[test]
     fn monitor_configuration_is_respected() {
-        let monitor = RealtimeMonitor::new(
-            MonitorConfig {
-                record_checkpoints: false,
-                record_deadlines: true,
-                record_cancellation: false,
-            },
-        );
+        let monitor = RealtimeMonitor::new(MonitorConfig {
+            record_checkpoints: false,
+            record_deadlines: true,
+            record_cancellation: false,
+        });
 
-        assert!(
-            !monitor.should_record(MonitorEventKind::Checkpoint)
-        );
+        assert!(!monitor.should_record(MonitorEventKind::Checkpoint));
 
-        assert!(
-            monitor.should_record(
-                MonitorEventKind::DeadlineExceeded
-            )
-        );
+        assert!(monitor.should_record(MonitorEventKind::DeadlineExceeded));
 
-        assert!(
-            !monitor.should_record(
-                MonitorEventKind::CancellationRequested
-            )
-        );
+        assert!(!monitor.should_record(MonitorEventKind::CancellationRequested));
 
-        assert!(
-            !monitor.should_record(
-                MonitorEventKind::DeadlineAndCancellation
-            )
-        );
+        assert!(!monitor.should_record(MonitorEventKind::DeadlineAndCancellation));
     }
 
     fn test_execution_id() -> ExecutionId {

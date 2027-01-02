@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -180,12 +179,7 @@ pub mod symbolic;
 // ---------------------------------------------------------------------------
 
 pub use constant::{
-    ConstantError,
-    ConstantFit,
-    HdlConstant,
-    IntegerConstant,
-    IntegerMagnitude,
-    LogicBit,
+    ConstantError, ConstantFit, HdlConstant, IntegerConstant, IntegerMagnitude, LogicBit,
     LogicVectorConstant,
 };
 
@@ -196,11 +190,7 @@ pub use constant::{
 // LogicType and LogicStateModel remain owned by crate::hdl::types::logic.
 // ---------------------------------------------------------------------------
 
-pub use four_state::{
-    FourStateError,
-    FourStateVector,
-    LogicState,
-};
+pub use four_state::{FourStateError, FourStateVector, LogicState};
 
 // ---------------------------------------------------------------------------
 // Symbolic value API
@@ -210,9 +200,6 @@ pub use four_state::{
 // ---------------------------------------------------------------------------
 
 pub use symbolic::{
-    SymbolicEnvironment,
-    SymbolicEnvironmentError,
-    SymbolicResolutionError,
-    SymbolicValue,
+    SymbolicEnvironment, SymbolicEnvironmentError, SymbolicResolutionError, SymbolicValue,
     HDL_SYMBOLIC_SCHEMA_VERSION,
 };

@@ -163,17 +163,7 @@ use std::fmt;
 ///
 /// The namespace is not required to be from a built-in list. Extensions can
 /// introduce new namespaces without changing this type.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub struct CapabilityId {
     namespace: String,
     name: String,
@@ -184,6 +174,10 @@ impl CapabilityId {
     ///
     /// Names are preserved exactly; this constructor does not silently
     /// lowercase, normalize, alias, or resolve them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -191,10 +185,7 @@ impl CapabilityId {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_component(
-            &namespace,
-            CapabilityComponent::Namespace,
-        )?;
+        validate_component(&namespace, CapabilityComponent::Namespace)?;
         validate_component(&name, CapabilityComponent::Name)?;
 
         Ok(Self { namespace, name })
@@ -246,17 +237,7 @@ impl fmt::Display for CapabilityId {
 /// independent of the host's pointer width. This is a representation choice,
 /// not a hardware-capacity limit.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 pub struct CapabilityVersion {
     major: u64,
@@ -268,7 +249,11 @@ impl CapabilityVersion {
     /// Construct a version.
     #[must_use]
     pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
-        Self { major, minor, patch }
+        Self {
+            major,
+            minor,
+            patch,
+        }
     }
 
     #[must_use]
@@ -298,19 +283,11 @@ impl fmt::Display for CapabilityVersion {
 /// This type specifies a compatibility condition; it does not prove that a
 /// compatible implementation exists or is available on a target.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize, Default,
 )]
 pub enum CapabilityVersionConstraint {
     /// Any version is acceptable.
+    #[default]
     Any,
 
     /// Only this exact version is acceptable.
@@ -329,23 +306,18 @@ pub enum CapabilityVersionConstraint {
     },
 }
 
-impl Default for CapabilityVersionConstraint {
-    fn default() -> Self {
-        Self::Any
-    }
-}
-
 impl CapabilityVersionConstraint {
     /// Construct an inclusive version interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when the input is empty, malformed or out of range.
     pub fn between(
         minimum: CapabilityVersion,
         maximum: CapabilityVersion,
     ) -> Result<Self, CapabilityModelError> {
         if minimum > maximum {
-            return Err(CapabilityModelError::InvalidVersionRange {
-                minimum,
-                maximum,
-            });
+            return Err(CapabilityModelError::InvalidVersionRange { minimum, maximum });
         }
 
         Ok(Self::Between { minimum, maximum })
@@ -356,9 +328,11 @@ impl CapabilityVersionConstraint {
     pub const fn matches(self, version: CapabilityVersion) -> bool {
         match self {
             Self::Any => true,
-            Self::Exact(required) => version.major == required.major
-                && version.minor == required.minor
-                && version.patch == required.patch,
+            Self::Exact(required) => {
+                version.major == required.major
+                    && version.minor == required.minor
+                    && version.patch == required.patch
+            }
             Self::AtLeast(required) => {
                 version.major > required.major
                     || (version.major == required.major
@@ -374,19 +348,15 @@ impl CapabilityVersionConstraint {
                                 && version.patch <= required.patch)))
             }
             Self::Between { minimum, maximum } => {
-                let at_least_minimum =
-                    version.major > minimum.major
-                        || (version.major == minimum.major
-                            && (version.minor > minimum.minor
-                                || (version.minor == minimum.minor
-                                    && version.patch >= minimum.patch)));
+                let at_least_minimum = version.major > minimum.major
+                    || (version.major == minimum.major
+                        && (version.minor > minimum.minor
+                            || (version.minor == minimum.minor && version.patch >= minimum.patch)));
 
-                let at_most_maximum =
-                    version.major < maximum.major
-                        || (version.major == maximum.major
-                            && (version.minor < maximum.minor
-                                || (version.minor == maximum.minor
-                                    && version.patch <= maximum.patch)));
+                let at_most_maximum = version.major < maximum.major
+                    || (version.major == maximum.major
+                        && (version.minor < maximum.minor
+                            || (version.minor == maximum.minor && version.patch <= maximum.patch)));
 
                 at_least_minimum && at_most_maximum
             }
@@ -408,17 +378,7 @@ impl CapabilityVersionConstraint {
 /// form rather than `f64`, avoiding NaN equality, non-total ordering, and
 /// unstable map semantics. A domain-specific validator must parse and validate
 /// the text according to the registered property's declared type.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum CapabilityPropertyValue {
     /// Boolean property.
     Boolean(bool),
@@ -439,10 +399,10 @@ pub enum CapabilityPropertyValue {
     Text(String),
 
     /// A structured sequence of property values.
-    Sequence(Vec<CapabilityPropertyValue>),
+    Sequence(Vec<Self>),
 
     /// A deterministic map of nested property values.
-    Object(BTreeMap<String, CapabilityPropertyValue>),
+    Object(BTreeMap<String, Self>),
 
     /// A symbolic expression whose meaning is resolved by another semantic
     /// service. It must not be treated as a concrete value without resolution.
@@ -454,15 +414,16 @@ impl CapabilityPropertyValue {
     ///
     /// This validates representation invariants only. It does not validate
     /// the value against a registered capability-property schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate` or `validate_component` fails.
     pub fn validate(&self) -> Result<(), CapabilityModelError> {
         match self {
             Self::Boolean(_) | Self::Integer(_) | Self::Unsigned(_) => Ok(()),
 
             Self::Number(value) => {
-                validate_non_empty_text(
-                    value,
-                    CapabilityComponent::PropertyValue,
-                )
+                validate_non_empty_text(value, CapabilityComponent::PropertyValue)
             }
 
             Self::Text(value) => {
@@ -483,19 +444,15 @@ impl CapabilityPropertyValue {
 
             Self::Object(values) => {
                 for (key, value) in values {
-                    validate_component(
-                        key,
-                        CapabilityComponent::PropertyName,
-                    )?;
+                    validate_component(key, CapabilityComponent::PropertyName)?;
                     value.validate()?;
                 }
                 Ok(())
             }
 
-            Self::Symbolic(expression) => validate_non_empty_text(
-                expression,
-                CapabilityComponent::PropertyValue,
-            ),
+            Self::Symbolic(expression) => {
+                validate_non_empty_text(expression, CapabilityComponent::PropertyValue)
+            }
         }
     }
 }
@@ -511,15 +468,7 @@ impl CapabilityPropertyValue {
 /// feasibility or grant authorization.
 ///
 /// Property keys are stored in a `BTreeMap` for deterministic ordering.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct CapabilityRequirement {
     capability: CapabilityId,
     version: CapabilityVersionConstraint,
@@ -529,7 +478,7 @@ pub struct CapabilityRequirement {
 impl CapabilityRequirement {
     /// Create a requirement for a capability without additional properties.
     #[must_use]
-    pub fn new(capability: CapabilityId) -> Self {
+    pub const fn new(capability: CapabilityId) -> Self {
         Self {
             capability,
             version: CapabilityVersionConstraint::Any,
@@ -543,7 +492,7 @@ impl CapabilityRequirement {
     /// `CapabilityVersionConstraint::between` so invalid intervals cannot be
     /// introduced accidentally.
     #[must_use]
-    pub fn with_version(
+    pub const fn with_version(
         capability: CapabilityId,
         version: CapabilityVersionConstraint,
     ) -> Self {
@@ -556,23 +505,19 @@ impl CapabilityRequirement {
 
     /// Return the required capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityId {
+    pub const fn capability(&self) -> &CapabilityId {
         &self.capability
     }
 
     /// Return the version constraint.
     #[must_use]
-    pub const fn version_constraint(
-        &self,
-    ) -> CapabilityVersionConstraint {
+    pub const fn version_constraint(&self) -> CapabilityVersionConstraint {
         self.version
     }
 
     /// Return the requirement properties in deterministic key order.
     #[must_use]
-    pub fn properties(
-        &self,
-    ) -> &BTreeMap<String, CapabilityPropertyValue> {
+    pub const fn properties(&self) -> &BTreeMap<String, CapabilityPropertyValue> {
         &self.properties
     }
 
@@ -580,6 +525,10 @@ impl CapabilityRequirement {
     ///
     /// Replacement is explicit and atomic: invalid input leaves the existing
     /// map unchanged. The returned value is the previous property, if any.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` or `validate` fails.
     pub fn set_property(
         &mut self,
         name: impl Into<String>,
@@ -598,6 +547,10 @@ impl CapabilityRequirement {
     /// This is useful when combining independent requirement sources: duplicate
     /// keys are surfaced for the caller to resolve instead of being silently
     /// overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityModelError`] when `validate_component` or `validate` fails.
     pub fn add_property(
         &mut self,
         name: impl Into<String>,
@@ -629,18 +582,7 @@ impl CapabilityRequirement {
 // =============================================================================
 
 /// The component whose textual representation failed validation.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 pub enum CapabilityComponent {
     Namespace,
     Name,
@@ -758,11 +700,7 @@ mod tests {
     use super::*;
 
     fn capability() -> CapabilityId {
-        CapabilityId::new(
-            "zamani.quantum",
-            "dynamic_control",
-        )
-        .expect("valid capability identity")
+        CapabilityId::new("zamani.quantum", "dynamic_control").expect("valid capability identity")
     }
 
     #[test]
@@ -805,11 +743,8 @@ mod tests {
 
     #[test]
     fn arbitrary_namespaces_are_supported() {
-        let id = CapabilityId::new(
-            "future.photonic.computation",
-            "coherent_transform",
-        )
-        .expect("open-world identity");
+        let id = CapabilityId::new("future.photonic.computation", "coherent_transform")
+            .expect("open-world identity");
 
         assert_eq!(
             id.qualified_name(),
@@ -819,8 +754,7 @@ mod tests {
 
     #[test]
     fn unicode_names_are_preserved() {
-        let id = CapabilityId::new("future.example", "能力")
-            .expect("Unicode is valid text");
+        let id = CapabilityId::new("future.example", "能力").expect("Unicode is valid text");
 
         assert_eq!(id.name(), "能力");
     }
@@ -839,8 +773,7 @@ mod tests {
         assert!(CapabilityVersionConstraint::AtMost(two).matches(one));
         assert!(!CapabilityVersionConstraint::AtMost(two).matches(three));
 
-        let interval = CapabilityVersionConstraint::between(one, three)
-            .expect("valid interval");
+        let interval = CapabilityVersionConstraint::between(one, three).expect("valid interval");
 
         assert!(interval.matches(one));
         assert!(interval.matches(two));
@@ -864,17 +797,11 @@ mod tests {
         let mut requirement = CapabilityRequirement::new(capability());
 
         requirement
-            .add_property(
-                "mode",
-                CapabilityPropertyValue::Text("adaptive".to_owned()),
-            )
+            .add_property("mode", CapabilityPropertyValue::Text("adaptive".to_owned()))
             .expect("valid property");
 
         requirement
-            .add_property(
-                "enabled",
-                CapabilityPropertyValue::Boolean(true),
-            )
+            .add_property("enabled", CapabilityPropertyValue::Boolean(true))
             .expect("valid property");
 
         let keys: Vec<&str> = requirement
@@ -891,17 +818,11 @@ mod tests {
         let mut requirement = CapabilityRequirement::new(capability());
 
         requirement
-            .add_property(
-                "mode",
-                CapabilityPropertyValue::Text("strict".to_owned()),
-            )
+            .add_property("mode", CapabilityPropertyValue::Text("strict".to_owned()))
             .expect("first property");
 
         assert!(matches!(
-            requirement.add_property(
-                "mode",
-                CapabilityPropertyValue::Text("relaxed".to_owned()),
-            ),
+            requirement.add_property("mode", CapabilityPropertyValue::Text("relaxed".to_owned()),),
             Err(CapabilityModelError::DuplicateProperty { .. })
         ));
 
@@ -916,17 +837,11 @@ mod tests {
         let mut requirement = CapabilityRequirement::new(capability());
 
         requirement
-            .set_property(
-                "mode",
-                CapabilityPropertyValue::Text("strict".to_owned()),
-            )
+            .set_property("mode", CapabilityPropertyValue::Text("strict".to_owned()))
             .expect("valid property");
 
         assert!(requirement
-            .set_property(
-                "",
-                CapabilityPropertyValue::Boolean(false),
-            )
+            .set_property("", CapabilityPropertyValue::Boolean(false),)
             .is_err());
 
         assert_eq!(
@@ -947,16 +862,12 @@ mod tests {
 
     #[test]
     fn symbolic_values_are_preserved_without_evaluation() {
-        let value = CapabilityPropertyValue::Symbolic(
-            "required_parallelism".to_owned(),
-        );
+        let value = CapabilityPropertyValue::Symbolic("required_parallelism".to_owned());
 
         assert!(value.validate().is_ok());
         assert_eq!(
             value,
-            CapabilityPropertyValue::Symbolic(
-                "required_parallelism".to_owned()
-            )
+            CapabilityPropertyValue::Symbolic("required_parallelism".to_owned())
         );
     }
 

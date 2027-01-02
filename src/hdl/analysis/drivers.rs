@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -92,8 +91,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::frontend::semantic::domains::hdl::{
-    HdlDirection, HdlId, HdlProcessKind, HdlProgram, HdlSignal,
-    HdlSourceLocation,
+    HdlDirection, HdlId, HdlProcessKind, HdlProgram, HdlSignal, HdlSourceLocation,
 };
 
 /// Operational budgets for driver analysis.
@@ -234,7 +232,7 @@ pub struct DriverOwner {
 }
 
 impl DriverOwner {
-    fn new(process_id: HdlId, process_kind: HdlProcessKind) -> Self {
+    const fn new(process_id: HdlId, process_kind: HdlProcessKind) -> Self {
         Self {
             process_id,
             process_kind,
@@ -244,17 +242,11 @@ impl DriverOwner {
         }
     }
 
-    fn record_assignment(
-        &mut self,
-        continuous: bool,
-        location: Option<&HdlSourceLocation>,
-    ) {
+    fn record_assignment(&mut self, continuous: bool, location: Option<&HdlSourceLocation>) {
         if continuous {
-            self.continuous_assignments =
-                self.continuous_assignments.saturating_add(1);
+            self.continuous_assignments = self.continuous_assignments.saturating_add(1);
         } else {
-            self.procedural_assignments =
-                self.procedural_assignments.saturating_add(1);
+            self.procedural_assignments = self.procedural_assignments.saturating_add(1);
         }
 
         if let Some(location) = location {
@@ -324,12 +316,14 @@ impl DriverAnalysis {
     #[must_use]
     pub fn has_no_errors(&self) -> bool {
         self.status.is_complete()
-            && !self.findings.iter().any(|finding| {
-                finding.severity == DriverFindingSeverity::Error
-            })
-            && !self.findings.iter().any(|finding| {
-                finding.severity == DriverFindingSeverity::Indeterminate
-            })
+            && !self
+                .findings
+                .iter()
+                .any(|finding| finding.severity == DriverFindingSeverity::Error)
+            && !self
+                .findings
+                .iter()
+                .any(|finding| finding.severity == DriverFindingSeverity::Indeterminate)
     }
 }
 
@@ -347,17 +341,18 @@ impl DriverAnalysis {
 /// the absence of a finding is not evidence that the corresponding problem
 /// does not exist.
 #[must_use]
-pub fn analyze_drivers(
-    program: &HdlProgram,
-    config: &DriverAnalysisConfig,
-) -> DriverAnalysis {
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
+pub fn analyze_drivers(program: &HdlProgram, config: &DriverAnalysisConfig) -> DriverAnalysis {
     let mut signals_by_id = BTreeMap::<HdlId, &HdlSignal>::new();
     let mut findings = Vec::<DriverFinding>::new();
     let mut duplicate_signal_ids = BTreeSet::<HdlId>::new();
     let mut duplicate_process_ids = BTreeSet::<HdlId>::new();
+    let mut seen_process_ids = BTreeSet::new();
 
-    let mut drivers =
-        BTreeMap::<HdlId, BTreeMap<HdlId, DriverOwner>>::new();
+    let mut drivers = BTreeMap::<HdlId, BTreeMap<HdlId, DriverOwner>>::new();
 
     let mut signals_inspected = 0_usize;
     let mut assignments_inspected = 0_usize;
@@ -368,13 +363,11 @@ pub fn analyze_drivers(
     // without inventing signal identities or mutating the source program.
     for signal in &program.signals {
         if limit_reached(config.max_signals, signals_inspected) {
-            stop_reason =
-                Some(DriverAnalysisIncompleteReason::SignalBudgetExceeded);
+            stop_reason = Some(DriverAnalysisIncompleteReason::SignalBudgetExceeded);
             break;
         }
         if limit_reached(config.max_work, work_units) {
-            stop_reason =
-                Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
+            stop_reason = Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
             break;
         }
 
@@ -388,10 +381,7 @@ pub fn analyze_drivers(
                 severity: DriverFindingSeverity::Error,
                 signal: Some(signal.id.clone()),
                 process: None,
-                message: format!(
-                    "signal identity `{}` is declared more than once",
-                    signal.id
-                ),
+                message: format!("signal identity `{}` is declared more than once", signal.id),
                 location: signal.location.clone(),
                 related: signals_by_id
                     .get(&signal.id)
@@ -409,13 +399,13 @@ pub fn analyze_drivers(
     if stop_reason.is_none() {
         'processes: for process in &program.processes {
             if limit_reached(config.max_work, work_units) {
-                stop_reason =
-                    Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
+                stop_reason = Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
                 break;
             }
             work_units = work_units.saturating_add(1);
 
-            if !duplicate_process_ids.insert(process.id.clone()) {
+            if !seen_process_ids.insert(process.id.clone()) {
+                duplicate_process_ids.insert(process.id.clone());
                 findings.push(DriverFinding {
                     kind: DriverFindingKind::DuplicateProcessIdentity,
                     severity: DriverFindingSeverity::Error,
@@ -432,23 +422,16 @@ pub fn analyze_drivers(
             }
 
             for assignment in &process.assignments {
-                if limit_reached(
-                    config.max_assignments,
-                    assignments_inspected,
-                ) {
-                    stop_reason = Some(
-                        DriverAnalysisIncompleteReason::AssignmentBudgetExceeded,
-                    );
+                if limit_reached(config.max_assignments, assignments_inspected) {
+                    stop_reason = Some(DriverAnalysisIncompleteReason::AssignmentBudgetExceeded);
                     break 'processes;
                 }
                 if limit_reached(config.max_work, work_units) {
-                    stop_reason =
-                        Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
+                    stop_reason = Some(DriverAnalysisIncompleteReason::WorkBudgetExceeded);
                     break 'processes;
                 }
 
-                assignments_inspected =
-                    assignments_inspected.saturating_add(1);
+                assignments_inspected = assignments_inspected.saturating_add(1);
                 work_units = work_units.saturating_add(1);
 
                 let Some(signal) = signals_by_id.get(&assignment.target) else {
@@ -492,22 +475,17 @@ pub fn analyze_drivers(
                     .entry(assignment.target.clone())
                     .or_default()
                     .entry(process.id.clone())
-                    .or_insert_with(|| {
-                        DriverOwner::new(process.id.clone(), process.kind)
-                    });
+                    .or_insert_with(|| DriverOwner::new(process.id.clone(), process.kind));
 
-                owner.record_assignment(
-                    assignment.continuous,
-                    assignment.location.as_ref(),
-                );
+                owner.record_assignment(assignment.continuous, assignment.location.as_ref());
             }
         }
     }
 
-    let status = match stop_reason {
-        Some(reason) => DriverAnalysisStatus::Incomplete(reason),
-        None => DriverAnalysisStatus::Complete,
-    };
+    let status = stop_reason.map_or(
+        DriverAnalysisStatus::Complete,
+        DriverAnalysisStatus::Incomplete,
+    );
 
     let mut summaries = Vec::new();
 
@@ -547,10 +525,7 @@ pub fn analyze_drivers(
                     severity: DriverFindingSeverity::Error,
                     signal: Some(signal_id.clone()),
                     process: None,
-                    message: format!(
-                        "output signal `{}` has no driver",
-                        signal.name
-                    ),
+                    message: format!("output signal `{}` has no driver", signal.name),
                     location: signal.location.clone(),
                     related: Vec::new(),
                 }),
@@ -560,10 +535,7 @@ pub fn analyze_drivers(
                         severity: DriverFindingSeverity::Warning,
                         signal: Some(signal_id.clone()),
                         process: None,
-                        message: format!(
-                            "internal signal `{}` has no driver",
-                            signal.name
-                        ),
+                        message: format!("internal signal `{}` has no driver", signal.name),
                         location: signal.location.clone(),
                         related: Vec::new(),
                     });
@@ -660,9 +632,7 @@ fn owner_locations(owners: &[DriverOwner]) -> Vec<HdlSourceLocation> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::domains::hdl::{
-        HdlAssignment, HdlInputError, HdlValueType,
-    };
+    use crate::frontend::semantic::domains::hdl::{HdlAssignment, HdlInputError, HdlValueType};
 
     fn id(value: &str) -> HdlId {
         HdlId::new(value).expect("test identifier must be valid")
@@ -687,7 +657,10 @@ mod tests {
         }
     }
 
-    fn process(name: &str, assignments: Vec<HdlAssignment>) -> crate::frontend::semantic::domains::hdl::HdlProcess {
+    fn process(
+        name: &str,
+        assignments: Vec<HdlAssignment>,
+    ) -> crate::frontend::semantic::domains::hdl::HdlProcess {
         crate::frontend::semantic::domains::hdl::HdlProcess {
             id: id(name),
             kind: HdlProcessKind::Combinational,
@@ -702,15 +675,11 @@ mod tests {
     fn repeated_assignments_in_one_process_are_one_driver() {
         let program = HdlProgram {
             signals: vec![signal("out", HdlDirection::Output)],
-            processes: vec![process(
-                "p",
-                vec![assignment("out"), assignment("out")],
-            )],
+            processes: vec![process("p", vec![assignment("out"), assignment("out")])],
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         assert_eq!(result.status, DriverAnalysisStatus::Complete);
         assert_eq!(result.signals.len(), 1);
@@ -719,13 +688,11 @@ mod tests {
             DriverDisposition::SingleDriver
         );
         assert_eq!(result.signals[0].owners.len(), 1);
-        assert_eq!(
-            result.signals[0].owners[0].procedural_assignments,
-            2
-        );
-        assert!(!result.findings.iter().any(|finding| {
-            finding.kind == DriverFindingKind::MultipleDrivers
-        }));
+        assert_eq!(result.signals[0].owners[0].procedural_assignments, 2);
+        assert!(!result
+            .findings
+            .iter()
+            .any(|finding| { finding.kind == DriverFindingKind::MultipleDrivers }));
     }
 
     #[test]
@@ -739,8 +706,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].disposition,
@@ -760,13 +726,13 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         assert!(result.status.is_complete());
-        assert!(result.findings.iter().any(|finding| {
-            finding.kind == DriverFindingKind::UndrivenOutput
-        }));
+        assert!(result
+            .findings
+            .iter()
+            .any(|finding| { finding.kind == DriverFindingKind::UndrivenOutput }));
     }
 
     #[test]
@@ -777,8 +743,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         assert!(result.findings.iter().any(|finding| {
             finding.kind == DriverFindingKind::InputDriven
@@ -797,8 +762,7 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         assert_eq!(
             result.signals[0].disposition,
@@ -831,9 +795,10 @@ mod tests {
                 DriverAnalysisIncompleteReason::AssignmentBudgetExceeded
             )
         );
-        assert!(!result.findings.iter().any(|finding| {
-            finding.kind == DriverFindingKind::UndrivenOutput
-        }));
+        assert!(!result
+            .findings
+            .iter()
+            .any(|finding| { finding.kind == DriverFindingKind::UndrivenOutput }));
         assert_eq!(
             result.signals[0].disposition,
             DriverDisposition::Indeterminate
@@ -855,9 +820,7 @@ mod tests {
 
         assert_eq!(
             result.status,
-            DriverAnalysisStatus::Incomplete(
-                DriverAnalysisIncompleteReason::WorkBudgetExceeded
-            )
+            DriverAnalysisStatus::Incomplete(DriverAnalysisIncompleteReason::WorkBudgetExceeded)
         );
         assert_eq!(result.signals_inspected, 0);
         assert!(result.findings.is_empty());
@@ -870,12 +833,12 @@ mod tests {
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
-        assert!(result.findings.iter().any(|finding| {
-            finding.kind == DriverFindingKind::UnknownTarget
-        }));
+        assert!(result
+            .findings
+            .iter()
+            .any(|finding| { finding.kind == DriverFindingKind::UnknownTarget }));
     }
 
     #[test]
@@ -885,15 +848,11 @@ mod tests {
 
         let program = HdlProgram {
             signals: vec![signal("out", HdlDirection::Output)],
-            processes: vec![process(
-                "p",
-                vec![continuous, assignment("out")],
-            )],
+            processes: vec![process("p", vec![continuous, assignment("out")])],
             ..HdlProgram::default()
         };
 
-        let result =
-            analyze_drivers(&program, &DriverAnalysisConfig::default());
+        let result = analyze_drivers(&program, &DriverAnalysisConfig::default());
 
         let owner = &result.signals[0].owners[0];
         assert_eq!(owner.continuous_assignments, 1);

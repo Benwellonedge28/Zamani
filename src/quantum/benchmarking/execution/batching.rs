@@ -194,22 +194,17 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::fmt::Write as _;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::request::{
-    BackendSelection,
-    BenchmarkExecutionRequest,
-    ExecutionMode,
-    ExecutionPriority,
+    BackendSelection, BenchmarkExecutionRequest, ExecutionMode, ExecutionPriority,
 };
 
 use super::super::core::errors::BenchmarkError;
-use super::super::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use super::super::core::limits::{BenchmarkLimits, LimitError};
 
 // =============================================================================
 // Schema
@@ -221,8 +216,7 @@ use super::super::core::limits::{
 pub const BATCHING_SCHEMA_VERSION: u16 = 1;
 
 /// Stable schema identifier.
-pub const BATCHING_SCHEMA_ID: &str =
-    "zamani.quantum.benchmark.execution.batching";
+pub const BATCHING_SCHEMA_ID: &str = "zamani.quantum.benchmark.execution.batching";
 
 /// Maximum length of a generated batch identifier.
 pub const MAX_BATCH_ID_LENGTH: usize = 128;
@@ -292,10 +286,7 @@ impl BatchRetrySafety {
     /// backend-specific information.
     #[must_use]
     pub const fn safe_without_backend_confirmation(self) -> bool {
-        matches!(
-            self,
-            Self::NoRetryRequired | Self::Idempotent
-        )
+        matches!(self, Self::NoRetryRequired | Self::Idempotent)
     }
 
     /// Returns whether backend confirmation is required.
@@ -348,8 +339,7 @@ impl BatchGroupingKey {
             execution_mode_name(self.execution_mode),
             priority_name(self.priority),
             self.timeout_ms
-                .map(|value| value.to_string())
-                .unwrap_or_else(|| "none".to_owned()),
+                .map_or_else(|| "none".to_owned(), |value| value.to_string()),
         )
     }
 }
@@ -401,6 +391,7 @@ impl Default for BatchingConfig {
 
 impl BatchingConfig {
     /// Returns the production batching policy.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_batch_circuits: DEFAULT_MAX_BATCH_CIRCUITS,
@@ -416,6 +407,7 @@ impl BatchingConfig {
     ///
     /// This is useful for providers that do not support multi-circuit
     /// submissions.
+    #[must_use]
     pub const fn single_request() -> Self {
         Self {
             max_batch_circuits: 1,
@@ -428,13 +420,16 @@ impl BatchingConfig {
     }
 
     /// Validates the batching policy against global benchmark limits.
-    pub fn validate_against(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), BatchingError> {
-        limits
-            .validate()
-            .map_err(BatchingError::Limit)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: A resource limit was violated; the batching configuration is invalid; or when `validate` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn validate_against(&self, limits: &BenchmarkLimits) -> Result<(), BatchingError> {
+        limits.validate().map_err(BatchingError::Limit)?;
 
         if self.max_batch_circuits == 0 {
             return Err(BatchingError::InvalidConfiguration {
@@ -519,9 +514,7 @@ pub struct BatchStatistics {
 }
 
 impl BatchStatistics {
-    fn from_requests(
-        requests: &[BenchmarkExecutionRequest],
-    ) -> Result<Self, BatchingError> {
+    fn from_requests(requests: &[BenchmarkExecutionRequest]) -> Result<Self, BatchingError> {
         if requests.is_empty() {
             return Err(BatchingError::EmptyBatch);
         }
@@ -534,24 +527,25 @@ impl BatchStatistics {
         let mut idempotent_requests = 0usize;
 
         for request in requests {
-            let shots = u64::try_from(request.shots())
-                .map_err(|_| BatchingError::ArithmeticOverflow {
+            let shots =
+                u64::try_from(request.shots()).map_err(|_| BatchingError::ArithmeticOverflow {
                     resource: "request shots",
                 })?;
 
-            total_shots = total_shots
-                .checked_add(shots)
-                .ok_or(BatchingError::ArithmeticOverflow {
-                    resource: "aggregate batch shots",
-                })?;
+            total_shots =
+                total_shots
+                    .checked_add(shots)
+                    .ok_or(BatchingError::ArithmeticOverflow {
+                        resource: "aggregate batch shots",
+                    })?;
 
             let request_metadata_bytes = estimate_request_metadata_bytes(request)?;
 
-            metadata_bytes = metadata_bytes
-                .checked_add(request_metadata_bytes)
-                .ok_or(BatchingError::ArithmeticOverflow {
+            metadata_bytes = metadata_bytes.checked_add(request_metadata_bytes).ok_or(
+                BatchingError::ArithmeticOverflow {
                     resource: "aggregate batch metadata",
-                })?;
+                },
+            )?;
 
             maximum_request_shots = maximum_request_shots.max(shots);
             minimum_request_shots = minimum_request_shots.min(shots);
@@ -617,6 +611,10 @@ impl ExecutionBatch {
     /// Creates a batch from validated requests.
     ///
     /// Requests are cloned and deterministically sorted by request ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: no requests were supplied where a batch was required; A batch would exceed its circuit-count limit; an execution request failed validation; two requests cannot share a batch; arithmetic overflow occurred; or when `validate_against`, `validate_request_id_length`, `ensure_unique_request_ids` or `from_requests` fails.
     pub fn new(
         mut requests: Vec<BenchmarkExecutionRequest>,
         limits: &BenchmarkLimits,
@@ -640,11 +638,9 @@ impl ExecutionBatch {
         for request in &requests {
             request
                 .validate_against(limits)
-                .map_err(|error| {
-                    BatchingError::InvalidRequest {
-                        request_id: request.request_id().to_string(),
-                        message: error.to_string(),
-                    }
+                .map_err(|error| BatchingError::InvalidRequest {
+                    request_id: request.request_id().to_string(),
+                    message: error.to_string(),
                 })?;
 
             let key = BatchGroupingKey::from_request(request);
@@ -659,22 +655,18 @@ impl ExecutionBatch {
             validate_request_id_length(request)?;
         }
 
-        requests.sort_by(|left, right| {
-            left.request_id().cmp(right.request_id())
-        });
+        requests.sort_by(|left, right| left.request_id().cmp(right.request_id()));
 
         ensure_unique_request_ids(&requests)?;
 
         let statistics = BatchStatistics::from_requests(&requests)?;
 
         limits
-            .check_circuits(
-                u64::try_from(statistics.circuit_count).map_err(|_| {
-                    BatchingError::ArithmeticOverflow {
-                        resource: "batch circuit count",
-                    }
-                })?,
-            )
+            .check_circuits(u64::try_from(statistics.circuit_count).map_err(|_| {
+                BatchingError::ArithmeticOverflow {
+                    resource: "batch circuit count",
+                }
+            })?)
             .map_err(BatchingError::Limit)?;
 
         if statistics.total_shots > config.max_batch_shots {
@@ -684,25 +676,18 @@ impl ExecutionBatch {
             });
         }
 
-        if statistics.estimated_metadata_bytes
-            > config.max_batch_metadata_bytes
-        {
+        if statistics.estimated_metadata_bytes > config.max_batch_metadata_bytes {
             return Err(BatchingError::BatchMetadataLimitExceeded {
                 requested: statistics.estimated_metadata_bytes,
                 maximum: config.max_batch_metadata_bytes,
             });
         }
 
-        let retry_safety =
-            determine_retry_safety(&requests, config)?;
+        let retry_safety = determine_retry_safety(&requests, config)?;
 
         let grouping_key = first_key.canonical_form();
 
-        let fingerprint = calculate_batch_fingerprint(
-            &requests,
-            &grouping_key,
-            retry_safety,
-        )?;
+        let fingerprint = calculate_batch_fingerprint(&requests, &grouping_key, retry_safety)?;
 
         let batch_id = format!("batch-{}", &fingerprint[..32]);
 
@@ -721,46 +706,55 @@ impl ExecutionBatch {
     }
 
     /// Returns the stable batch ID.
+    #[must_use]
     pub fn batch_id(&self) -> &str {
         &self.batch_id
     }
 
     /// Returns all requests in deterministic order.
+    #[must_use]
     pub fn requests(&self) -> &[BenchmarkExecutionRequest] {
         &self.requests
     }
 
     /// Returns batch statistics.
+    #[must_use]
     pub const fn statistics(&self) -> BatchStatistics {
         self.statistics
     }
 
     /// Returns retry-safety classification.
+    #[must_use]
     pub const fn retry_safety(&self) -> BatchRetrySafety {
         self.retry_safety
     }
 
     /// Returns the canonical grouping key.
+    #[must_use]
     pub fn grouping_key(&self) -> &str {
         &self.grouping_key
     }
 
     /// Returns the deterministic batch fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
 
     /// Returns whether this batch contains exactly one request.
+    #[must_use]
     pub const fn is_single_request(&self) -> bool {
         self.statistics.circuit_count == 1
     }
 
     /// Returns whether this batch contains multiple requests.
+    #[must_use]
     pub const fn is_multi_request(&self) -> bool {
         self.statistics.circuit_count > 1
     }
 
     /// Returns all request IDs in deterministic order.
+    #[must_use]
     pub fn request_ids(&self) -> Vec<String> {
         self.requests
             .iter()
@@ -769,19 +763,16 @@ impl ExecutionBatch {
     }
 
     /// Finds a request by stable request ID.
-    pub fn find_request(
-        &self,
-        request_id: &str,
-    ) -> Option<&BenchmarkExecutionRequest> {
+    #[must_use]
+    pub fn find_request(&self, request_id: &str) -> Option<&BenchmarkExecutionRequest> {
         self.requests
-            .binary_search_by(|request| {
-                request.request_id().as_str().cmp(request_id)
-            })
+            .binary_search_by(|request| request.request_id().as_str().cmp(request_id))
             .ok()
             .map(|index| &self.requests[index])
     }
 
     /// Returns whether a request belongs to this batch.
+    #[must_use]
     pub fn contains_request(&self, request_id: &str) -> bool {
         self.find_request(request_id).is_some()
     }
@@ -790,6 +781,7 @@ impl ExecutionBatch {
     ///
     /// This representation is used for fingerprinting and auditing. It is
     /// deliberately independent from Rust's `Debug` implementation.
+    #[must_use]
     pub fn canonical_form(&self) -> String {
         let mut output = String::new();
 
@@ -799,17 +791,9 @@ impl ExecutionBatch {
             &self.schema_version.to_string(),
         );
 
-        append_field(
-            &mut output,
-            "schema_id",
-            &self.schema_id,
-        );
+        append_field(&mut output, "schema_id", &self.schema_id);
 
-        append_field(
-            &mut output,
-            "grouping_key",
-            &self.grouping_key,
-        );
+        append_field(&mut output, "grouping_key", &self.grouping_key);
 
         append_field(
             &mut output,
@@ -818,23 +802,20 @@ impl ExecutionBatch {
         );
 
         for request in &self.requests {
-            append_field(
-                &mut output,
-                "request",
-                &request.canonical_form(),
-            );
+            append_field(&mut output, "request", &request.canonical_form());
         }
 
         output
     }
 
     /// Recalculates and verifies the stored fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: stored/generated fingerprint does not match canonical data; or when `calculate_batch_fingerprint` fails.
     pub fn verify_fingerprint(&self) -> Result<(), BatchingError> {
-        let calculated = calculate_batch_fingerprint(
-            &self.requests,
-            &self.grouping_key,
-            self.retry_safety,
-        )?;
+        let calculated =
+            calculate_batch_fingerprint(&self.requests, &self.grouping_key, self.retry_safety)?;
 
         if calculated != self.fingerprint {
             return Err(BatchingError::FingerprintMismatch {
@@ -849,6 +830,10 @@ impl ExecutionBatch {
     ///
     /// This method is intended to be called after deserialization before a
     /// persisted batch is trusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: unsupported serialized schema version; invalid serialized schema; stored/generated fingerprint does not match canonical data.
     pub fn validate(
         &self,
         limits: &BenchmarkLimits,
@@ -867,11 +852,7 @@ impl ExecutionBatch {
             });
         }
 
-        let rebuilt = Self::new(
-            self.requests.clone(),
-            limits,
-            config,
-        )?;
+        let rebuilt = Self::new(self.requests.clone(), limits, config)?;
 
         if rebuilt.batch_id != self.batch_id {
             return Err(BatchingError::FingerprintMismatch {
@@ -931,10 +912,7 @@ pub struct BatchPlan {
 }
 
 impl BatchPlan {
-    fn new(
-        batches: Vec<ExecutionBatch>,
-        request_count: usize,
-    ) -> Result<Self, BatchingError> {
+    fn new(batches: Vec<ExecutionBatch>, request_count: usize) -> Result<Self, BatchingError> {
         if batches.is_empty() && request_count != 0 {
             return Err(BatchingError::InvalidPlan {
                 reason: "non-empty request set produced no batches",
@@ -960,21 +938,16 @@ impl BatchPlan {
                 })?;
 
             retry_enabled_requests = retry_enabled_requests
-                .checked_add(
-                    batch.statistics.retry_enabled_requests,
-                )
+                .checked_add(batch.statistics.retry_enabled_requests)
                 .ok_or(BatchingError::ArithmeticOverflow {
                     resource: "plan retry request count",
                 })?;
 
-            idempotent_retry_requests =
-                idempotent_retry_requests
-                    .checked_add(
-                        batch.statistics.idempotent_requests,
-                    )
-                    .ok_or(BatchingError::ArithmeticOverflow {
-                        resource: "plan idempotent request count",
-                    })?;
+            idempotent_retry_requests = idempotent_retry_requests
+                .checked_add(batch.statistics.idempotent_requests)
+                .ok_or(BatchingError::ArithmeticOverflow {
+                    resource: "plan idempotent request count",
+                })?;
         }
 
         if total_circuits != request_count {
@@ -999,44 +972,51 @@ impl BatchPlan {
     }
 
     /// Returns all batches.
+    #[must_use]
     pub fn batches(&self) -> &[ExecutionBatch] {
         &self.batches
     }
 
     /// Returns the number of batches.
-    pub fn batch_count(&self) -> usize {
+    #[must_use]
+    pub const fn batch_count(&self) -> usize {
         self.batches.len()
     }
 
     /// Returns whether no execution is required.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.batches.is_empty()
     }
 
     /// Returns the plan fingerprint.
+    #[must_use]
     pub fn fingerprint(&self) -> &str {
         &self.fingerprint
     }
 
     /// Finds a batch containing a request.
-    pub fn find_batch_for_request(
-        &self,
-        request_id: &str,
-    ) -> Option<&ExecutionBatch> {
+    #[must_use]
+    pub fn find_batch_for_request(&self, request_id: &str) -> Option<&ExecutionBatch> {
         self.batches
             .iter()
             .find(|batch| batch.contains_request(request_id))
     }
 
     /// Returns every request ID represented by the plan.
+    #[must_use]
     pub fn request_ids(&self) -> Vec<String> {
         self.batches
             .iter()
-            .flat_map(|batch| batch.request_ids())
+            .flat_map(ExecutionBatch::request_ids)
             .collect()
     }
 
     /// Validates all batches and the complete plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: unsupported serialized schema version; invalid serialized schema; the complete plan exceeds the maximum number of batches; duplicate request identifiers were supplied; stored plan structure is inconsistent; or when `validate` fails.
     pub fn validate(
         &self,
         limits: &BenchmarkLimits,
@@ -1071,24 +1051,17 @@ impl BatchPlan {
                 let id = request.request_id().to_string();
 
                 if !ids.insert(id.clone()) {
-                    return Err(BatchingError::DuplicateRequestId {
-                        request_id: id,
-                    });
+                    return Err(BatchingError::DuplicateRequestId { request_id: id });
                 }
             }
         }
 
-        let rebuilt = Self::new(
-            self.batches.clone(),
-            self.request_count,
-        )?;
+        let rebuilt = Self::new(self.batches.clone(), self.request_count)?;
 
         if rebuilt.total_shots != self.total_shots
             || rebuilt.total_circuits != self.total_circuits
-            || rebuilt.retry_enabled_requests
-                != self.retry_enabled_requests
-            || rebuilt.idempotent_retry_requests
-                != self.idempotent_retry_requests
+            || rebuilt.retry_enabled_requests != self.retry_enabled_requests
+            || rebuilt.idempotent_retry_requests != self.idempotent_retry_requests
         {
             return Err(BatchingError::InvalidPlan {
                 reason: "stored plan statistics are inconsistent",
@@ -1122,10 +1095,11 @@ pub struct BatchPlanner {
 impl BatchPlanner {
     /// Creates a planner using the supplied resource limits and batching
     /// configuration.
-    pub fn new(
-        limits: BenchmarkLimits,
-        config: BatchingConfig,
-    ) -> Result<Self, BatchingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] when `validate_against` fails.
+    pub fn new(limits: BenchmarkLimits, config: BatchingConfig) -> Result<Self, BatchingError> {
         config.validate_against(&limits)?;
 
         Ok(Self { limits, config })
@@ -1133,19 +1107,22 @@ impl BatchPlanner {
 
     /// Creates a planner using production limits and production batching
     /// defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] when the input violates this function's preconditions.
     pub fn production() -> Result<Self, BatchingError> {
-        Self::new(
-            BenchmarkLimits::production(),
-            BatchingConfig::production(),
-        )
+        Self::new(BenchmarkLimits::production(), BatchingConfig::production())
     }
 
     /// Returns the global benchmark limits used by this planner.
+    #[must_use]
     pub const fn limits(&self) -> BenchmarkLimits {
         self.limits
     }
 
     /// Returns the batching configuration.
+    #[must_use]
     pub const fn config(&self) -> BatchingConfig {
         self.config
     }
@@ -1153,10 +1130,11 @@ impl BatchPlanner {
     /// Plans execution batches deterministically.
     ///
     /// The supplied requests are never mutated.
-    pub fn plan(
-        &self,
-        requests: &[BenchmarkExecutionRequest],
-    ) -> Result<BatchPlan, BatchingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BatchingError`] in these cases: the complete plan exceeds the maximum number of input requests; the complete plan exceeds the maximum number of batches; or when `validate_against`, `validate_all_requests`, `ensure_unique_request_ids` or `plan_group` fails.
+    pub fn plan(&self, requests: &[BenchmarkExecutionRequest]) -> Result<BatchPlan, BatchingError> {
         self.config.validate_against(&self.limits)?;
 
         if requests.len() > self.config.max_plan_requests {
@@ -1176,12 +1154,9 @@ impl BatchPlanner {
 
         let mut sorted_requests = requests.to_vec();
 
-        sorted_requests.sort_by(|left, right| {
-            left.request_id().cmp(right.request_id())
-        });
+        sorted_requests.sort_by(|left, right| left.request_id().cmp(right.request_id()));
 
-        let groups =
-            group_requests(&sorted_requests);
+        let groups = group_requests(&sorted_requests);
 
         let mut batches = Vec::new();
 
@@ -1207,52 +1182,40 @@ impl BatchPlanner {
         let mut current: Vec<BenchmarkExecutionRequest> = Vec::new();
 
         for request in requests {
-            let would_exceed_circuits =
-                current.len() >= self.config.max_batch_circuits;
+            let would_exceed_circuits = current.len() >= self.config.max_batch_circuits;
 
-            let current_shots =
-                aggregate_shots(&current)?;
+            let current_shots = aggregate_shots(&current)?;
 
-            let request_shots = u64::try_from(request.shots())
-                .map_err(|_| BatchingError::ArithmeticOverflow {
+            let request_shots =
+                u64::try_from(request.shots()).map_err(|_| BatchingError::ArithmeticOverflow {
                     resource: "request shots",
                 })?;
 
-            let combined_shots = current_shots
-                .checked_add(request_shots)
-                .ok_or(BatchingError::ArithmeticOverflow {
+            let combined_shots = current_shots.checked_add(request_shots).ok_or(
+                BatchingError::ArithmeticOverflow {
                     resource: "combined batch shots",
-                })?;
+                },
+            )?;
 
-            let current_metadata =
-                aggregate_metadata_bytes(&current)?;
+            let current_metadata = aggregate_metadata_bytes(&current)?;
 
-            let request_metadata =
-                estimate_request_metadata_bytes(request)?;
+            let request_metadata = estimate_request_metadata_bytes(request)?;
 
-            let combined_metadata = current_metadata
-                .checked_add(request_metadata)
-                .ok_or(BatchingError::ArithmeticOverflow {
+            let combined_metadata = current_metadata.checked_add(request_metadata).ok_or(
+                BatchingError::ArithmeticOverflow {
                     resource: "combined batch metadata",
-                })?;
+                },
+            )?;
 
-            let would_exceed_shots =
-                combined_shots > self.config.max_batch_shots;
+            let would_exceed_shots = combined_shots > self.config.max_batch_shots;
 
-            let would_exceed_metadata =
-                combined_metadata
-                    > self.config.max_batch_metadata_bytes;
+            let would_exceed_metadata = combined_metadata > self.config.max_batch_metadata_bytes;
 
             if !current.is_empty()
-                && (would_exceed_circuits
-                    || would_exceed_shots
-                    || would_exceed_metadata)
+                && (would_exceed_circuits || would_exceed_shots || would_exceed_metadata)
             {
-                let batch = ExecutionBatch::new(
-                    std::mem::take(&mut current),
-                    &self.limits,
-                    &self.config,
-                )?;
+                let batch =
+                    ExecutionBatch::new(std::mem::take(&mut current), &self.limits, &self.config)?;
 
                 batches.push(batch);
 
@@ -1265,14 +1228,11 @@ impl BatchPlanner {
             }
 
             let request_shots =
-                u64::try_from(request.shots()).map_err(|_| {
-                    BatchingError::ArithmeticOverflow {
-                        resource: "request shots",
-                    }
+                u64::try_from(request.shots()).map_err(|_| BatchingError::ArithmeticOverflow {
+                    resource: "request shots",
                 })?;
 
-            let request_metadata =
-                estimate_request_metadata_bytes(request)?;
+            let request_metadata = estimate_request_metadata_bytes(request)?;
 
             if request_shots > self.config.max_batch_shots {
                 return Err(BatchingError::SingleRequestShotLimitExceeded {
@@ -1283,24 +1243,18 @@ impl BatchPlanner {
             }
 
             if request_metadata > self.config.max_batch_metadata_bytes {
-                return Err(
-                    BatchingError::SingleRequestMetadataLimitExceeded {
-                        request_id: request.request_id().to_string(),
-                        requested: request_metadata,
-                        maximum: self.config.max_batch_metadata_bytes,
-                    },
-                );
+                return Err(BatchingError::SingleRequestMetadataLimitExceeded {
+                    request_id: request.request_id().to_string(),
+                    requested: request_metadata,
+                    maximum: self.config.max_batch_metadata_bytes,
+                });
             }
 
             current.push(request.clone());
         }
 
         if !current.is_empty() {
-            let batch = ExecutionBatch::new(
-                current,
-                &self.limits,
-                &self.config,
-            )?;
+            let batch = ExecutionBatch::new(current, &self.limits, &self.config)?;
 
             batches.push(batch);
         }
@@ -1471,31 +1425,20 @@ pub enum BatchingError {
 impl fmt::Display for BatchingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyBatch => {
-                f.write_str("execution batch cannot be empty")
-            }
+            Self::EmptyBatch => f.write_str("execution batch cannot be empty"),
 
             Self::InvalidConfiguration { field, reason } => {
-                write!(
-                    f,
-                    "invalid batching configuration '{field}': {reason}"
-                )
+                write!(f, "invalid batching configuration '{field}': {reason}")
             }
 
             Self::InvalidRequest {
                 request_id,
                 message,
             } => {
-                write!(
-                    f,
-                    "execution request '{request_id}' is invalid: {message}"
-                )
+                write!(f, "execution request '{request_id}' is invalid: {message}")
             }
 
-            Self::IncompatibleRequests {
-                request_id,
-                reason,
-            } => {
+            Self::IncompatibleRequests { request_id, reason } => {
                 write!(
                     f,
                     "request '{request_id}' is incompatible with its batch: {reason}"
@@ -1503,36 +1446,24 @@ impl fmt::Display for BatchingError {
             }
 
             Self::DuplicateRequestId { request_id } => {
-                write!(
-                    f,
-                    "duplicate execution request ID: {request_id}"
-                )
+                write!(f, "duplicate execution request ID: {request_id}")
             }
 
-            Self::BatchCircuitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::BatchCircuitLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "batch contains {requested} circuits; maximum is {maximum}"
                 )
             }
 
-            Self::BatchShotLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::BatchShotLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "batch requests {requested} aggregate shots; maximum is {maximum}"
                 )
             }
 
-            Self::BatchMetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::BatchMetadataLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "batch metadata requires {requested} bytes; maximum is {maximum}"
@@ -1561,24 +1492,15 @@ impl fmt::Display for BatchingError {
                 )
             }
 
-            Self::PlanRequestLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::PlanRequestLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "plan contains {requested} requests; maximum is {maximum}"
                 )
             }
 
-            Self::PlanBatchLimitExceeded {
-                requested,
-                maximum,
-            } => {
-                write!(
-                    f,
-                    "plan contains {requested} batches; maximum is {maximum}"
-                )
+            Self::PlanBatchLimitExceeded { requested, maximum } => {
+                write!(f, "plan contains {requested} batches; maximum is {maximum}")
             }
 
             Self::ArithmeticOverflow { resource } => {
@@ -1599,21 +1521,13 @@ impl fmt::Display for BatchingError {
                 )
             }
 
-            Self::InvalidBatchId => {
-                f.write_str("generated batch ID is invalid")
-            }
+            Self::InvalidBatchId => f.write_str("generated batch ID is invalid"),
 
             Self::FingerprintMismatch { batch_id } => {
-                write!(
-                    f,
-                    "fingerprint mismatch for batch/plan '{batch_id}'"
-                )
+                write!(f, "fingerprint mismatch for batch/plan '{batch_id}'")
             }
 
-            Self::UnsupportedSchemaVersion {
-                actual,
-                expected,
-            } => {
+            Self::UnsupportedSchemaVersion { actual, expected } => {
                 write!(
                     f,
                     "unsupported batching schema version {actual}; expected {expected}"
@@ -1635,8 +1549,9 @@ impl std::error::Error for BatchingError {}
 
 impl From<BatchingError> for BenchmarkError {
     fn from(error: BatchingError) -> Self {
-        BenchmarkError::InvalidExecutionRequest {
-            message: error.to_string(),
+        Self::InvalidConfiguration {
+            field: "execution_batch".to_owned(),
+            reason: error.to_string(),
         }
     }
 }
@@ -1663,64 +1578,47 @@ fn validate_all_requests(
     Ok(())
 }
 
-fn validate_request_id_length(
-    request: &BenchmarkExecutionRequest,
-) -> Result<(), BatchingError> {
+fn validate_request_id_length(request: &BenchmarkExecutionRequest) -> Result<(), BatchingError> {
     if request.request_id().as_str().len() > MAX_REQUEST_ID_LENGTH {
         return Err(BatchingError::InvalidRequest {
             request_id: request.request_id().to_string(),
-            message: "request ID exceeds the batching fingerprint limit"
-                .to_owned(),
+            message: "request ID exceeds the batching fingerprint limit".to_owned(),
         });
     }
 
     Ok(())
 }
 
-fn ensure_unique_request_ids(
-    requests: &[BenchmarkExecutionRequest],
-) -> Result<(), BatchingError> {
+fn ensure_unique_request_ids(requests: &[BenchmarkExecutionRequest]) -> Result<(), BatchingError> {
     let mut ids = BTreeSet::new();
 
     for request in requests {
         let id = request.request_id().to_string();
 
         if !ids.insert(id.clone()) {
-            return Err(BatchingError::DuplicateRequestId {
-                request_id: id,
-            });
+            return Err(BatchingError::DuplicateRequestId { request_id: id });
         }
     }
 
     Ok(())
 }
 
-fn group_requests(
-    requests: &[BenchmarkExecutionRequest],
-) -> Vec<Vec<BenchmarkExecutionRequest>> {
-    let mut groups: BTreeMap<
-        BatchGroupingKey,
-        Vec<BenchmarkExecutionRequest>,
-    > = BTreeMap::new();
+fn group_requests(requests: &[BenchmarkExecutionRequest]) -> Vec<Vec<BenchmarkExecutionRequest>> {
+    let mut groups: BTreeMap<BatchGroupingKey, Vec<BenchmarkExecutionRequest>> = BTreeMap::new();
 
     for request in requests {
         let key = BatchGroupingKey::from_request(request);
 
-        groups
-            .entry(key)
-            .or_default()
-            .push(request.clone());
+        groups.entry(key).or_default().push(request.clone());
     }
 
     groups.into_values().collect()
 }
 
-fn aggregate_shots(
-    requests: &[BenchmarkExecutionRequest],
-) -> Result<u64, BatchingError> {
+fn aggregate_shots(requests: &[BenchmarkExecutionRequest]) -> Result<u64, BatchingError> {
     requests.iter().try_fold(0u64, |total, request| {
-        let shots = u64::try_from(request.shots())
-            .map_err(|_| BatchingError::ArithmeticOverflow {
+        let shots =
+            u64::try_from(request.shots()).map_err(|_| BatchingError::ArithmeticOverflow {
                 resource: "request shots",
             })?;
 
@@ -1732,9 +1630,7 @@ fn aggregate_shots(
     })
 }
 
-fn aggregate_metadata_bytes(
-    requests: &[BenchmarkExecutionRequest],
-) -> Result<u64, BatchingError> {
+fn aggregate_metadata_bytes(requests: &[BenchmarkExecutionRequest]) -> Result<u64, BatchingError> {
     requests.iter().try_fold(0u64, |total, request| {
         let bytes = estimate_request_metadata_bytes(request)?;
 
@@ -1756,23 +1652,21 @@ fn estimate_request_metadata_bytes(
     let mut bytes = 0u64;
 
     let add_len = |total: &mut u64, value: &str| {
-        let len = u64::try_from(value.len()).map_err(|_| {
-            BatchingError::ArithmeticOverflow {
-                resource: "metadata length",
-            }
+        let len = u64::try_from(value.len()).map_err(|_| BatchingError::ArithmeticOverflow {
+            resource: "metadata length",
         })?;
 
-        *total = total.checked_add(len).ok_or(
-            BatchingError::ArithmeticOverflow {
+        *total = total
+            .checked_add(len)
+            .ok_or(BatchingError::ArithmeticOverflow {
                 resource: "metadata size",
-            },
-        )?;
+            })?;
 
         Ok::<(), BatchingError>(())
     };
 
     add_len(&mut bytes, request.request_id().as_str())?;
-    add_len(&mut bytes, &request.experiment_id().to_string())?;
+    add_len(&mut bytes, request.experiment_id().as_ref())?;
     add_len(&mut bytes, &request.circuit_id().to_string())?;
 
     for tag in request.tags() {
@@ -1806,8 +1700,7 @@ fn determine_retry_safety(
     let mut all_retry_enabled_are_idempotent = true;
 
     for request in requests {
-        let retries_enabled =
-            request.retry_policy().max_retries > 0;
+        let retries_enabled = request.retry_policy().max_retries > 0;
 
         if !retries_enabled {
             continue;
@@ -1844,6 +1737,10 @@ fn canonical_backend(backend: &BackendSelection) -> String {
     }
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn calculate_batch_fingerprint(
     requests: &[BenchmarkExecutionRequest],
     grouping_key: &str,
@@ -1857,17 +1754,9 @@ fn calculate_batch_fingerprint(
         &BATCHING_SCHEMA_VERSION.to_string(),
     );
 
-    append_field(
-        &mut canonical,
-        "schema_id",
-        BATCHING_SCHEMA_ID,
-    );
+    append_field(&mut canonical, "schema_id", BATCHING_SCHEMA_ID);
 
-    append_field(
-        &mut canonical,
-        "grouping_key",
-        grouping_key,
-    );
+    append_field(&mut canonical, "grouping_key", grouping_key);
 
     append_field(
         &mut canonical,
@@ -1876,19 +1765,17 @@ fn calculate_batch_fingerprint(
     );
 
     for request in requests {
-        append_field(
-            &mut canonical,
-            "request",
-            &request.canonical_form(),
-        );
+        append_field(&mut canonical, "request", &request.canonical_form());
     }
 
     Ok(sha256_hex(canonical.as_bytes()))
 }
 
-fn calculate_plan_fingerprint(
-    batches: &[ExecutionBatch],
-) -> Result<String, BatchingError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+fn calculate_plan_fingerprint(batches: &[ExecutionBatch]) -> Result<String, BatchingError> {
     let mut canonical = String::new();
 
     append_field(
@@ -1897,18 +1784,10 @@ fn calculate_plan_fingerprint(
         &BATCHING_SCHEMA_VERSION.to_string(),
     );
 
-    append_field(
-        &mut canonical,
-        "schema_id",
-        BATCHING_SCHEMA_ID,
-    );
+    append_field(&mut canonical, "schema_id", BATCHING_SCHEMA_ID);
 
     for batch in batches {
-        append_field(
-            &mut canonical,
-            "batch",
-            batch.fingerprint(),
-        );
+        append_field(&mut canonical, "batch", batch.fingerprint());
     }
 
     Ok(sha256_hex(canonical.as_bytes()))
@@ -1920,17 +1799,13 @@ fn sha256_hex(bytes: &[u8]) -> String {
     let mut output = String::with_capacity(64);
 
     for byte in digest {
-        output.push_str(&format!("{byte:02x}"));
+        let _ = write!(output, "{byte:02x}");
     }
 
     output
 }
 
-fn append_field(
-    output: &mut String,
-    name: &str,
-    value: &str,
-) {
+fn append_field(output: &mut String, name: &str, value: &str) {
     output.push_str(name);
     output.push('=');
 
@@ -1952,11 +1827,7 @@ fn validate_batch_id(batch_id: &str) -> Result<(), BatchingError> {
 
     if !batch_id
         .chars()
-        .all(|character| {
-            character.is_ascii_alphanumeric()
-                || character == '-'
-                || character == '_'
-        })
+        .all(|character| character.is_ascii_alphanumeric() || character == '-' || character == '_')
     {
         return Err(BatchingError::InvalidBatchId);
     }
@@ -1964,7 +1835,7 @@ fn validate_batch_id(batch_id: &str) -> Result<(), BatchingError> {
     Ok(())
 }
 
-fn execution_mode_name(mode: ExecutionMode) -> &'static str {
+const fn execution_mode_name(mode: ExecutionMode) -> &'static str {
     match mode {
         ExecutionMode::Simulator => "simulator",
         ExecutionMode::Emulator => "emulator",
@@ -1973,7 +1844,7 @@ fn execution_mode_name(mode: ExecutionMode) -> &'static str {
     }
 }
 
-fn priority_name(priority: ExecutionPriority) -> &'static str {
+const fn priority_name(priority: ExecutionPriority) -> &'static str {
     match priority {
         ExecutionPriority::Background => "background",
         ExecutionPriority::Normal => "normal",
@@ -1982,9 +1853,7 @@ fn priority_name(priority: ExecutionPriority) -> &'static str {
     }
 }
 
-fn retry_safety_name(
-    safety: BatchRetrySafety,
-) -> &'static str {
+const fn retry_safety_name(safety: BatchRetrySafety) -> &'static str {
     match safety {
         BatchRetrySafety::NoRetryRequired => "no_retry_required",
         BatchRetrySafety::Idempotent => "idempotent",
@@ -2001,22 +1870,17 @@ fn retry_safety_name(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::CircuitId;
     use crate::quantum::benchmarking::core::provenance::ExperimentId;
+    use crate::quantum::ir::CircuitId;
 
-    fn request(
-        id: &str,
-        shots: usize,
-    ) -> BenchmarkExecutionRequest {
+    fn request(id: &str, shots: usize) -> BenchmarkExecutionRequest {
         let request_id = super::super::request::ExecutionRequestId::new(id)
             .expect("test request ID must be valid");
 
         BenchmarkExecutionRequest::new(
             request_id,
-            ExperimentId::new("experiment-test")
-                .expect("test experiment ID must be valid"),
-            CircuitId::new("circuit-test")
-                .expect("test circuit ID must be valid"),
+            ExperimentId::new("experiment-test").expect("test experiment ID must be valid"),
+            CircuitId::new(1),
             shots,
         )
         .expect("test request must be valid")
@@ -2024,12 +1888,9 @@ mod tests {
 
     #[test]
     fn empty_plan_is_valid() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
-        let plan = planner
-            .plan(&[])
-            .expect("empty plan must succeed");
+        let plan = planner.plan(&[]).expect("empty plan must succeed");
 
         assert!(plan.is_empty());
         assert_eq!(plan.batch_count(), 0);
@@ -2038,14 +1899,11 @@ mod tests {
 
     #[test]
     fn one_request_produces_one_batch() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let requests = vec![request("request-1", 100)];
 
-        let plan = planner
-            .plan(&requests)
-            .expect("planning must succeed");
+        let plan = planner.plan(&requests).expect("planning must succeed");
 
         assert_eq!(plan.batch_count(), 1);
         assert_eq!(plan.total_circuits, 1);
@@ -2054,8 +1912,7 @@ mod tests {
 
     #[test]
     fn compatible_requests_are_batched() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let requests = vec![
             request("request-2", 100),
@@ -2063,9 +1920,7 @@ mod tests {
             request("request-3", 300),
         ];
 
-        let plan = planner
-            .plan(&requests)
-            .expect("planning must succeed");
+        let plan = planner.plan(&requests).expect("planning must succeed");
 
         assert_eq!(plan.batch_count(), 1);
         assert_eq!(plan.total_circuits, 3);
@@ -2083,8 +1938,7 @@ mod tests {
 
     #[test]
     fn request_order_does_not_change_fingerprint() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let a = request("request-a", 100);
         let b = request("request-b", 200);
@@ -2093,25 +1947,16 @@ mod tests {
             .plan(&[a.clone(), b.clone()])
             .expect("first plan must succeed");
 
-        let second = planner
-            .plan(&[b, a])
-            .expect("second plan must succeed");
+        let second = planner.plan(&[b, a]).expect("second plan must succeed");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn duplicate_request_ids_are_rejected() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
-        let requests = vec![
-            request("duplicate", 100),
-            request("duplicate", 200),
-        ];
+        let requests = vec![request("duplicate", 100), request("duplicate", 200)];
 
         let result = planner.plan(&requests);
 
@@ -2128,25 +1973,17 @@ mod tests {
         let config = BatchingConfig {
             max_batch_circuits: 100,
             max_batch_shots: 500,
-            max_batch_metadata_bytes:
-                DEFAULT_MAX_BATCH_METADATA_BYTES,
+            max_batch_metadata_bytes: DEFAULT_MAX_BATCH_METADATA_BYTES,
             max_batches_per_plan: MAX_BATCHES_PER_PLAN,
             max_plan_requests: DEFAULT_MAX_PLAN_REQUESTS,
             allow_backend_dependent_retries: false,
         };
 
-        let planner =
-            BatchPlanner::new(limits, config)
-                .expect("planner must be valid");
+        let planner = BatchPlanner::new(limits, config).expect("planner must be valid");
 
-        let requests = vec![
-            request("request-1", 300),
-            request("request-2", 300),
-        ];
+        let requests = vec![request("request-1", 300), request("request-2", 300)];
 
-        let plan = planner
-            .plan(&requests)
-            .expect("planning must succeed");
+        let plan = planner.plan(&requests).expect("planning must succeed");
 
         assert_eq!(plan.batch_count(), 2);
         assert_eq!(plan.total_shots, 600);
@@ -2156,17 +1993,12 @@ mod tests {
     fn retry_without_idempotency_is_rejected_by_default() {
         let request = request("retry-request", 100)
             .with_retry_policy(
-                super::super::request::RetryPolicy::new(
-                    2,
-                    100,
-                    1_000,
-                )
-                .expect("retry policy must be valid"),
+                super::super::request::RetryPolicy::new(2, 100, 1_000)
+                    .expect("retry policy must be valid"),
             )
             .expect("request retry policy must be valid");
 
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let result = planner.plan(&[request]);
 
@@ -2180,23 +2012,16 @@ mod tests {
     fn idempotent_retry_is_accepted() {
         let request = request("retry-request", 100)
             .with_retry_policy(
-                super::super::request::RetryPolicy::new(
-                    2,
-                    100,
-                    1_000,
-                )
-                .expect("retry policy must be valid"),
+                super::super::request::RetryPolicy::new(2, 100, 1_000)
+                    .expect("retry policy must be valid"),
             )
             .expect("request retry policy must be valid")
             .with_idempotency_key("retry-key-1")
             .expect("idempotency key must be valid");
 
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
-        let plan = planner
-            .plan(&[request])
-            .expect("planning must succeed");
+        let plan = planner.plan(&[request]).expect("planning must succeed");
 
         assert_eq!(
             plan.batches()[0].retry_safety(),
@@ -2206,52 +2031,35 @@ mod tests {
 
     #[test]
     fn batch_fingerprint_verifies() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let plan = planner
-            .plan(&[
-                request("request-a", 100),
-                request("request-b", 200),
-            ])
+            .plan(&[request("request-a", 100), request("request-b", 200)])
             .expect("planning must succeed");
 
-        plan.validate(
-            &planner.limits(),
-            &planner.config(),
-        )
-        .expect("plan must validate");
+        plan.validate(&planner.limits(), &planner.config())
+            .expect("plan must validate");
 
         for batch in plan.batches() {
-            batch
-                .verify_fingerprint()
-                .expect("fingerprint must verify");
+            batch.verify_fingerprint().expect("fingerprint must verify");
         }
     }
 
     #[test]
     fn find_request_uses_stable_id() {
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let plan = planner
-            .plan(&[
-                request("request-a", 100),
-                request("request-b", 200),
-            ])
+            .plan(&[request("request-a", 100), request("request-b", 200)])
             .expect("planning must succeed");
 
         let batch = plan
             .find_batch_for_request("request-b")
             .expect("request must exist");
 
-        assert!(
-            batch.find_request("request-b").is_some()
-        );
+        assert!(batch.find_request("request-b").is_some());
 
-        assert!(
-            batch.find_request("does-not-exist").is_none()
-        );
+        assert!(batch.find_request("does-not-exist").is_none());
     }
 
     #[test]
@@ -2263,39 +2071,25 @@ mod tests {
         .expect("planner must be valid");
 
         let plan = planner
-            .plan(&[
-                request("request-a", 100),
-                request("request-b", 100),
-            ])
+            .plan(&[request("request-a", 100), request("request-b", 100)])
             .expect("planning must succeed");
 
         assert_eq!(plan.batch_count(), 2);
 
-        assert!(
-            plan.batches()
-                .iter()
-                .all(ExecutionBatch::is_single_request)
-        );
+        assert!(plan.batches().iter().all(ExecutionBatch::is_single_request));
     }
 
     #[test]
     fn grouping_by_backend_is_deterministic() {
         let request_a = request("request-a", 100)
-            .with_backend(
-                BackendSelection::id("backend-a")
-                    .expect("backend ID must be valid"),
-            )
+            .with_backend(BackendSelection::id("backend-a").expect("backend ID must be valid"))
             .expect("backend selection must be valid");
 
         let request_b = request("request-b", 100)
-            .with_backend(
-                BackendSelection::id("backend-b")
-                    .expect("backend ID must be valid"),
-            )
+            .with_backend(BackendSelection::id("backend-b").expect("backend ID must be valid"))
             .expect("backend selection must be valid");
 
-        let planner =
-            BatchPlanner::production().expect("planner must be valid");
+        let planner = BatchPlanner::production().expect("planner must be valid");
 
         let plan = planner
             .plan(&[request_b, request_a])
@@ -2304,16 +2098,12 @@ mod tests {
         assert_eq!(plan.batch_count(), 2);
 
         assert_eq!(
-            plan.batches()[0].requests()[0]
-                .backend()
-                .backend_id(),
+            plan.batches()[0].requests()[0].backend().backend_id(),
             Some("backend-a")
         );
 
         assert_eq!(
-            plan.batches()[1].requests()[0]
-                .backend()
-                .backend_id(),
+            plan.batches()[1].requests()[0].backend().backend_id(),
             Some("backend-b")
         );
     }

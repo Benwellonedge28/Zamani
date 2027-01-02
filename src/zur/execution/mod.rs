@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -191,18 +190,10 @@ pub mod session;
 // ============================================================================
 
 pub use artifact::{
-    contains_artifact,
-    resolve_artifact_dependencies,
-    validate_executable_artifact,
-    ArtifactLoadPolicy,
-    ArtifactPayloadResolver,
-    ArtifactValidationReport,
-    RuntimeServiceResolver,
-    VerifiedArtifact,
-    ARTIFACT_VALIDATION_CONTRACT_ID,
-    ARTIFACT_VALIDATION_CONTRACT_MAJOR,
-    ARTIFACT_VALIDATION_CONTRACT_MINOR,
-    ARTIFACT_VALIDATION_CONTRACT_PATCH,
+    contains_artifact, resolve_artifact_dependencies, validate_executable_artifact,
+    ArtifactLoadPolicy, ArtifactPayloadResolver, ArtifactValidationReport, RuntimeServiceResolver,
+    VerifiedArtifact, ARTIFACT_VALIDATION_CONTRACT_ID, ARTIFACT_VALIDATION_CONTRACT_MAJOR,
+    ARTIFACT_VALIDATION_CONTRACT_MINOR, ARTIFACT_VALIDATION_CONTRACT_PATCH,
 };
 
 // ============================================================================
@@ -210,9 +201,7 @@ pub use artifact::{
 // ============================================================================
 
 pub use cancellation::{
-    CancellationRequestReport,
-    ExecutionCancellationController,
-    ExecutionCancellationFuture,
+    CancellationRequestReport, ExecutionCancellationController, ExecutionCancellationFuture,
 };
 
 // ============================================================================
@@ -220,16 +209,9 @@ pub use cancellation::{
 // ============================================================================
 
 pub use dispatch::{
-    DispatchCoordinator,
-    DispatchPlanAuthority,
-    DispatchPlanEvidence,
-    DispatchReceipt,
-    ExecutionAuthority,
-    ExecutionAuthorityId,
-    COMPONENT as DISPATCH_COMPONENT,
-    DISPATCH_CONTRACT_ID,
-    DISPATCH_CONTRACT_MAJOR,
-    DISPATCH_CONTRACT_MINOR,
+    DispatchCoordinator, DispatchPlanAuthority, DispatchPlanEvidence, DispatchReceipt,
+    ExecutionAuthority, ExecutionAuthorityId, COMPONENT as DISPATCH_COMPONENT,
+    DISPATCH_CONTRACT_ID, DISPATCH_CONTRACT_MAJOR, DISPATCH_CONTRACT_MINOR,
     DISPATCH_CONTRACT_PATCH,
 };
 
@@ -237,30 +219,20 @@ pub use dispatch::{
 // EXECUTOR API
 // ============================================================================
 
-pub use executor::{
-    ExecutionExecutor,
-    ExecutionOutcome,
-    ExecutionWaiter,
-};
+pub use executor::{ExecutionExecutor, ExecutionOutcome, ExecutionWaiter};
 
 // ============================================================================
 // INSTANCE API
 // ============================================================================
 
-pub use instance::{
-    ExecutionInstance,
-    ExecutionInstanceSnapshot,
-};
+pub use instance::{ExecutionInstance, ExecutionInstanceSnapshot};
 
 // ============================================================================
 // LOADER API
 // ============================================================================
 
 pub use loader::{
-    ArtifactFormatAdapter,
-    ArtifactLoadRequest,
-    ArtifactLoader,
-    LoadedArtifact,
+    ArtifactFormatAdapter, ArtifactLoadRequest, ArtifactLoader, LoadedArtifact,
     LoadedArtifactHandle,
 };
 
@@ -268,24 +240,13 @@ pub use loader::{
 // RESULT API
 // ============================================================================
 
-pub use result::{
-    ExecutionResult,
-    ExecutionResultStatus,
-    RecoveryReport,
-    RecoveryStatus,
-};
+pub use result::{ExecutionResult, ExecutionResultStatus, RecoveryReport, RecoveryStatus};
 
 // ============================================================================
 // SESSION API
 // ============================================================================
 
 pub use session::{
-    DiagnosticLevel,
-    ExecutionSession,
-    ResourceAccountingReference,
-    ServiceLeaseReference,
-    SessionCancellation,
-    SessionDiagnostic,
-    SessionSnapshot,
-    SessionStatus,
+    DiagnosticLevel, ExecutionSession, ResourceAccountingReference, ServiceLeaseReference,
+    SessionCancellation, SessionDiagnostic, SessionSnapshot, SessionStatus,
 };

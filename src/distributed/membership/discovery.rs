@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -134,10 +133,7 @@ use std::sync::{Arc, PoisonError, RwLock};
 
 use crate::distributed::ids::ParticipantId;
 use crate::distributed::membership::registry::{
-    MembershipRegistry,
-    MembershipRegistryError,
-    ParticipantRecord,
-    ParticipantRegistration,
+    MembershipRegistry, MembershipRegistryError, ParticipantRegistration,
 };
 
 /// Error returned by a discovery provider.
@@ -145,15 +141,13 @@ use crate::distributed::membership::registry::{
 /// The original error is retained so that callers can inspect its source
 /// chain. Providers should use meaningful error types rather than reducing
 /// all failures to strings.
-pub type DiscoveryProviderError =
-    Box<dyn Error + Send + Sync + 'static>;
+pub type DiscoveryProviderError = Box<dyn Error + Send + Sync + 'static>;
 
 /// A boxed future returned by a discovery provider.
 ///
 /// This interface uses standard-library futures and does not require
 /// Tokio, async-std, or another particular asynchronous runtime.
-pub type DiscoveryFuture<'a, T> =
-    Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+pub type DiscoveryFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// Errors produced by discovery-provider catalog operations.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -186,10 +180,7 @@ impl fmt::Display for DiscoveryCatalogError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidProviderId { provider_id } => {
-                write!(
-                    f,
-                    "invalid discovery provider identifier {provider_id:?}"
-                )
+                write!(f, "invalid discovery provider identifier {provider_id:?}")
             }
             Self::DuplicateProvider { provider_id } => {
                 write!(
@@ -198,14 +189,9 @@ impl fmt::Display for DiscoveryCatalogError {
                 )
             }
             Self::UnknownProvider { provider_id } => {
-                write!(
-                    f,
-                    "discovery provider {provider_id:?} is not registered"
-                )
+                write!(f, "discovery provider {provider_id:?} is not registered")
             }
-            Self::LockPoisoned => {
-                f.write_str("discovery provider catalog lock was poisoned")
-            }
+            Self::LockPoisoned => f.write_str("discovery provider catalog lock was poisoned"),
         }
     }
 }
@@ -271,8 +257,7 @@ impl fmt::Display for DiscoveryError {
 impl Error for DiscoveryError {}
 
 /// Result type for discovery catalog operations.
-pub type DiscoveryCatalogResult<T> =
-    Result<T, DiscoveryCatalogError>;
+pub type DiscoveryCatalogResult<T> = Result<T, DiscoveryCatalogError>;
 
 /// One page of discovered participant registrations.
 ///
@@ -293,7 +278,7 @@ impl DiscoveryPage {
     /// An empty registration list is valid. A provider may have no new
     /// participants on a page while still returning a continuation cursor.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         registrations: Vec<ParticipantRegistration>,
         next_cursor: Option<String>,
     ) -> Self {
@@ -354,10 +339,10 @@ pub trait DiscoveryProvider: Send + Sync {
     /// # Errors
     ///
     /// Returns the provider's original error when discovery fails.
-    fn discover<'a>(
-        &'a self,
+    fn discover(
+        &self,
         cursor: Option<String>,
-    ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>>;
+    ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>>;
 }
 
 /// Outcome of submitting one discovered registration to the registry.
@@ -468,8 +453,7 @@ impl ProviderDiscoveryOutcome {
     #[must_use]
     pub fn provider_id(&self) -> &str {
         match self {
-            Self::Completed { provider_id, .. }
-            | Self::Failed { provider_id, .. } => provider_id,
+            Self::Completed { provider_id, .. } | Self::Failed { provider_id, .. } => provider_id,
         }
     }
 
@@ -481,9 +465,7 @@ impl ProviderDiscoveryOutcome {
 
     /// Return the original provider or protocol error, if any.
     #[must_use]
-    pub fn error(
-        &self,
-    ) -> Option<&(dyn Error + Send + Sync + 'static)> {
+    pub fn error(&self) -> Option<&(dyn Error + Send + Sync + 'static)> {
         match self {
             Self::Completed { .. } => None,
             Self::Failed { source, .. } => Some(source.as_ref()),
@@ -537,9 +519,7 @@ impl DiscoveryReport {
     pub fn duplicate_count(&self) -> usize {
         self.registration_outcomes
             .iter()
-            .filter(|outcome| {
-                matches!(outcome, RegistrationOutcome::AlreadyRegistered { .. })
-            })
+            .filter(|outcome| matches!(outcome, RegistrationOutcome::AlreadyRegistered { .. }))
             .count()
     }
 
@@ -565,18 +545,19 @@ impl DiscoveryReport {
     pub fn is_complete(&self) -> bool {
         self.provider_count > 0
             && self.provider_outcomes.len() == self.provider_count
-            && self.provider_outcomes.iter().all(
-                ProviderDiscoveryOutcome::is_complete,
-            )
+            && self
+                .provider_outcomes
+                .iter()
+                .all(ProviderDiscoveryOutcome::is_complete)
             && self.rejected_count() == 0
     }
 
     /// Return whether at least one provider failed.
     #[must_use]
     pub fn has_provider_failures(&self) -> bool {
-        self.provider_outcomes.iter().any(
-            |outcome| !outcome.is_complete(),
-        )
+        self.provider_outcomes
+            .iter()
+            .any(|outcome| !outcome.is_complete())
     }
 
     /// Return whether any registration was rejected.
@@ -605,7 +586,7 @@ impl fmt::Debug for DiscoveryService {
             Ok(providers) => f
                 .debug_struct("DiscoveryService")
                 .field("provider_ids", &providers.keys().collect::<Vec<_>>())
-                .finish(),
+                .finish_non_exhaustive(),
             Err(_) => f
                 .debug_struct("DiscoveryService")
                 .field("state", &"poisoned")
@@ -682,9 +663,7 @@ impl DiscoveryService {
         let mut providers = self.providers.write()?;
 
         if providers.contains_key(&provider_id) {
-            return Err(DiscoveryCatalogError::DuplicateProvider {
-                provider_id,
-            });
+            return Err(DiscoveryCatalogError::DuplicateProvider { provider_id });
         }
 
         providers.insert(provider_id, provider);
@@ -712,11 +691,11 @@ impl DiscoveryService {
 
         let mut providers = self.providers.write()?;
 
-        let previous = providers
-            .get_mut(&provider_id)
-            .ok_or_else(|| DiscoveryCatalogError::UnknownProvider {
+        let previous = providers.get_mut(&provider_id).ok_or_else(|| {
+            DiscoveryCatalogError::UnknownProvider {
                 provider_id: provider_id.clone(),
-            })?;
+            }
+        })?;
 
         Ok(std::mem::replace(previous, provider))
     }
@@ -737,12 +716,11 @@ impl DiscoveryService {
     ) -> DiscoveryCatalogResult<Arc<dyn DiscoveryProvider>> {
         validate_provider_id(provider_id)?;
 
-        self.providers
-            .write()?
-            .remove(provider_id)
-            .ok_or_else(|| DiscoveryCatalogError::UnknownProvider {
+        self.providers.write()?.remove(provider_id).ok_or_else(|| {
+            DiscoveryCatalogError::UnknownProvider {
                 provider_id: provider_id.to_owned(),
-            })
+            }
+        })
     }
 
     /// Discover participants from all providers currently registered.
@@ -766,9 +744,11 @@ impl DiscoveryService {
     /// Returns an error if the provider catalog cannot be read.
     /// Provider-specific failures are retained in the returned report
     /// rather than aborting discovery of other providers.
-    pub async fn discover_all(
-        &self,
-    ) -> DiscoveryCatalogResult<DiscoveryReport> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass; splitting it would scatter the invariants it checks"
+    )]
+    pub async fn discover_all(&self) -> DiscoveryCatalogResult<DiscoveryReport> {
         let providers: Vec<(String, Arc<dyn DiscoveryProvider>)> = {
             let providers = self.providers.read()?;
             providers
@@ -795,135 +775,96 @@ impl DiscoveryService {
                 let page = match provider.discover(cursor.take()).await {
                     Ok(page) => page,
                     Err(source) => {
-                        provider_outcomes.push(
-                            ProviderDiscoveryOutcome::Failed {
-                                provider_id,
-                                pages_retrieved,
-                                registrations_discovered,
-                                registrations_added,
-                                source,
-                            },
-                        );
+                        provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
+                            provider_id,
+                            pages_retrieved,
+                            registrations_discovered,
+                            registrations_added,
+                            source,
+                        });
                         break;
                     }
                 };
 
-                pages_retrieved = match pages_retrieved.checked_add(1) {
-                    Some(value) => value,
-                    None => {
-                        provider_outcomes.push(
-                            ProviderDiscoveryOutcome::Failed {
-                                provider_id: provider_id.clone(),
-                                pages_retrieved,
-                                registrations_discovered,
-                                registrations_added,
-                                source: Box::new(
-                                    DiscoveryError::PageCounterExhausted {
-                                        provider_id,
-                                    },
-                                ),
-                            },
-                        );
-                        break;
-                    }
+                pages_retrieved = if let Some(value) = pages_retrieved.checked_add(1) {
+                    value
+                } else {
+                    provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
+                        provider_id: provider_id.clone(),
+                        pages_retrieved,
+                        registrations_discovered,
+                        registrations_added,
+                        source: Box::new(DiscoveryError::PageCounterExhausted { provider_id }),
+                    });
+                    break;
                 };
 
                 let (registrations, next_cursor) = page.into_parts();
 
                 for registration in registrations {
-                    registrations_discovered =
-                        registrations_discovered.saturating_add(1);
+                    registrations_discovered = registrations_discovered.saturating_add(1);
 
                     let participant_id = registration.participant().id();
 
                     match self.membership.register(registration) {
                         Ok(record) => {
-                            registrations_added =
-                                registrations_added.saturating_add(1);
+                            registrations_added = registrations_added.saturating_add(1);
 
-                            registration_outcomes.push(
-                                RegistrationOutcome::Registered {
-                                    participant_id,
-                                    generation: record.generation(),
-                                },
-                            );
+                            registration_outcomes.push(RegistrationOutcome::Registered {
+                                participant_id,
+                                generation: record.generation(),
+                            });
                         }
 
-                        Err(
-                            MembershipRegistryError::DuplicateParticipant {
-                                ..
-                            },
-                        ) => {
+                        Err(MembershipRegistryError::DuplicateParticipant { .. }) => {
                             duplicates = duplicates.saturating_add(1);
 
-                            registration_outcomes.push(
-                                RegistrationOutcome::AlreadyRegistered {
-                                    participant_id,
-                                },
-                            );
+                            registration_outcomes
+                                .push(RegistrationOutcome::AlreadyRegistered { participant_id });
                         }
 
                         Err(error) => {
-                            registrations_rejected =
-                                registrations_rejected.saturating_add(1);
+                            registrations_rejected = registrations_rejected.saturating_add(1);
 
-                            registration_outcomes.push(
-                                RegistrationOutcome::Rejected {
-                                    participant_id,
-                                    error,
-                                },
-                            );
+                            registration_outcomes.push(RegistrationOutcome::Rejected {
+                                participant_id,
+                                error,
+                            });
                         }
                     }
                 }
 
                 let Some(next_cursor) = next_cursor else {
-                    provider_outcomes.push(
-                        ProviderDiscoveryOutcome::Completed {
-                            provider_id,
-                            pages_retrieved,
-                            registrations_discovered,
-                            registrations_added,
-                            duplicates,
-                            registrations_rejected,
-                        },
-                    );
+                    provider_outcomes.push(ProviderDiscoveryOutcome::Completed {
+                        provider_id,
+                        pages_retrieved,
+                        registrations_discovered,
+                        registrations_added,
+                        duplicates,
+                        registrations_rejected,
+                    });
                     break;
                 };
 
-                if next_cursor.trim().is_empty()
-                    || next_cursor.chars().any(char::is_control)
-                {
-                    provider_outcomes.push(
-                        ProviderDiscoveryOutcome::Failed {
-                            provider_id: provider_id.clone(),
-                            pages_retrieved,
-                            registrations_discovered,
-                            registrations_added,
-                            source: Box::new(
-                                DiscoveryError::InvalidCursor {
-                                    provider_id,
-                                },
-                            ),
-                        },
-                    );
+                if next_cursor.trim().is_empty() || next_cursor.chars().any(char::is_control) {
+                    provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
+                        provider_id: provider_id.clone(),
+                        pages_retrieved,
+                        registrations_discovered,
+                        registrations_added,
+                        source: Box::new(DiscoveryError::InvalidCursor { provider_id }),
+                    });
                     break;
                 }
 
                 if !seen_cursors.insert(next_cursor.clone()) {
-                    provider_outcomes.push(
-                        ProviderDiscoveryOutcome::Failed {
-                            provider_id: provider_id.clone(),
-                            pages_retrieved,
-                            registrations_discovered,
-                            registrations_added,
-                            source: Box::new(
-                                DiscoveryError::CursorCycle {
-                                    provider_id,
-                                },
-                            ),
-                        },
-                    );
+                    provider_outcomes.push(ProviderDiscoveryOutcome::Failed {
+                        provider_id: provider_id.clone(),
+                        pages_retrieved,
+                        registrations_discovered,
+                        registrations_added,
+                        source: Box::new(DiscoveryError::CursorCycle { provider_id }),
+                    });
                     break;
                 }
 
@@ -939,12 +880,8 @@ impl DiscoveryService {
     }
 }
 
-fn validate_provider_id(
-    provider_id: &str,
-) -> DiscoveryCatalogResult<()> {
-    if provider_id.trim().is_empty()
-        || provider_id.chars().any(char::is_control)
-    {
+fn validate_provider_id(provider_id: &str) -> DiscoveryCatalogResult<()> {
+    if provider_id.trim().is_empty() || provider_id.chars().any(char::is_control) {
         return Err(DiscoveryCatalogError::InvalidProviderId {
             provider_id: provider_id.to_owned(),
         });
@@ -959,7 +896,7 @@ mod tests {
 
     use std::collections::HashSet;
     use std::sync::Arc;
-    use std::task::{Context, Poll, Wake, Waker};
+    use std::task::{Context, Poll, Waker};
 
     use crate::distributed::ids::ParticipantId;
     use crate::distributed::model::participant::Participant;
@@ -967,14 +904,8 @@ mod tests {
     use crate::distributed::transport::messages::ProtocolVersion;
     use crate::frontend::semantic::capabilities::evidence::CapabilityEvidenceSet;
 
-    struct TestWake;
-
-    impl Wake for TestWake {
-        fn wake(self: Arc<Self>) {}
-    }
-
     fn block_on<F: Future>(future: F) -> F::Output {
-        let waker = Waker::from(Arc::new(TestWake));
+        let waker = Waker::noop().clone();
         let mut context = Context::from_waker(&waker);
         let mut future = Box::pin(future);
 
@@ -987,18 +918,14 @@ mod tests {
     }
 
     fn registration(sequence: u128) -> ParticipantRegistration {
-        let id = ParticipantId::new(1, sequence)
-            .expect("valid participant ID");
+        let id = ParticipantId::new(1, sequence).expect("valid participant ID");
 
         let participant = Participant::new(
             id,
-            ParticipantRole::new("worker")
-                .expect("valid participant role"),
+            ParticipantRole::new("worker").expect("valid participant role"),
         );
 
-        let protocols = HashSet::from([
-            ProtocolVersion::new(1, 0, 0),
-        ]);
+        let protocols = HashSet::from([ProtocolVersion::new(1, 0, 0)]);
 
         ParticipantRegistration::new(
             participant,
@@ -1015,19 +942,16 @@ mod tests {
     }
 
     impl DiscoveryProvider for StaticProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 if cursor.is_some() {
                     return Ok(DiscoveryPage::new(Vec::new(), None));
                 }
 
-                Ok(DiscoveryPage::new(
-                    self.registrations.clone(),
-                    None,
-                ))
+                Ok(DiscoveryPage::new(self.registrations.clone(), None))
             })
         }
     }
@@ -1035,23 +959,18 @@ mod tests {
     struct PaginatedProvider;
 
     impl DiscoveryProvider for PaginatedProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 match cursor.as_deref() {
                     None => Ok(DiscoveryPage::new(
                         vec![registration(1)],
                         Some("page-2".to_owned()),
                     )),
-                    Some("page-2") => Ok(DiscoveryPage::new(
-                        vec![registration(2)],
-                        None,
-                    )),
-                    Some(_) => Err(Box::new(std::io::Error::other(
-                        "unexpected cursor",
-                    ))),
+                    Some("page-2") => Ok(DiscoveryPage::new(vec![registration(2)], None)),
+                    Some(_) => Err(std::io::Error::other("unexpected cursor").into()),
                 }
             })
         }
@@ -1060,10 +979,10 @@ mod tests {
     struct RepeatingCursorProvider;
 
     impl DiscoveryProvider for RepeatingCursorProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
             Box::pin(async move {
                 Ok(DiscoveryPage::new(
                     Vec::new(),
@@ -1076,15 +995,11 @@ mod tests {
     struct FailingProvider;
 
     impl DiscoveryProvider for FailingProvider {
-        fn discover<'a>(
-            &'a self,
+        fn discover(
+            &self,
             _cursor: Option<String>,
-        ) -> DiscoveryFuture<'a, Result<DiscoveryPage, DiscoveryProviderError>> {
-            Box::pin(async {
-                Err(Box::new(std::io::Error::other(
-                    "simulated discovery failure",
-                )))
-            })
+        ) -> DiscoveryFuture<'_, Result<DiscoveryPage, DiscoveryProviderError>> {
+            Box::pin(async { Err(std::io::Error::other("simulated discovery failure").into()) })
         }
     }
 
@@ -1105,18 +1020,14 @@ mod tests {
             )
             .expect("provider registration");
 
-        let report = block_on(service.discover_all())
-            .expect("discovery scan");
+        let report = block_on(service.discover_all()).expect("discovery scan");
 
         assert_eq!(report.registered_count(), 2);
         assert_eq!(report.duplicate_count(), 0);
         assert_eq!(report.rejected_count(), 0);
         assert!(report.is_complete());
 
-        assert_eq!(
-            service.membership_registry().len().unwrap(),
-            2
-        );
+        assert_eq!(service.membership_registry().len().unwrap(), 2);
     }
 
     #[test]
@@ -1141,10 +1052,7 @@ mod tests {
         assert_eq!(second.duplicate_count(), 1);
         assert!(second.is_complete());
 
-        assert_eq!(
-            service.membership_registry().len().unwrap(),
-            1
-        );
+        assert_eq!(service.membership_registry().len().unwrap(), 1);
     }
 
     #[test]
@@ -1177,10 +1085,7 @@ mod tests {
         let service = service();
 
         service
-            .register_provider(
-                "repeating",
-                Arc::new(RepeatingCursorProvider),
-            )
+            .register_provider("repeating", Arc::new(RepeatingCursorProvider))
             .unwrap();
 
         let report = block_on(service.discover_all()).unwrap();
@@ -1189,10 +1094,7 @@ mod tests {
 
         let outcome = &report.provider_outcomes()[0];
 
-        assert!(matches!(
-            outcome,
-            ProviderDiscoveryOutcome::Failed { .. }
-        ));
+        assert!(matches!(outcome, ProviderDiscoveryOutcome::Failed { .. }));
     }
 
     #[test]
@@ -1216,10 +1118,7 @@ mod tests {
 
         assert!(report.has_provider_failures());
         assert_eq!(report.registered_count(), 1);
-        assert_eq!(
-            service.membership_registry().len().unwrap(),
-            1
-        );
+        assert_eq!(service.membership_registry().len().unwrap(), 1);
     }
 
     #[test]
@@ -1250,13 +1149,11 @@ mod tests {
 
         assert_eq!(report.registered_count(), 1);
 
-        assert!(
-            service
-                .membership_registry()
-                .get(ParticipantId::new(1, 2).unwrap())
-                .unwrap()
-                .is_some()
-        );
+        assert!(service
+            .membership_registry()
+            .get(ParticipantId::new(1, 2).unwrap())
+            .unwrap()
+            .is_some());
     }
 
     #[test]
@@ -1296,9 +1193,6 @@ mod tests {
 
         service.unregister_provider("provider").unwrap();
 
-        assert_eq!(
-            service.membership_registry().len().unwrap(),
-            1
-        );
+        assert_eq!(service.membership_registry().len().unwrap(), 1);
     }
 }

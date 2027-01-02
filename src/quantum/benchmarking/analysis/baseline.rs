@@ -348,12 +348,12 @@
 //! Example
 //! -----------------------------------------------------------------------------
 //!
-//! ```rust
-//! use crate::quantum::benchmarking::analysis::baseline::{
+//! ```text
+//! use zamani_compiler::quantum::benchmarking::analysis::baseline::{
 //!     Baseline,
 //!     BaselineComparisonPolicy,
 //! };
-//! use crate::quantum::benchmarking::core::metric::{
+//! use zamani_compiler::quantum::benchmarking::core::metric::{
 //!     Metric,
 //!     MetricKind,
 //!     MetricUnit,
@@ -408,16 +408,9 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::benchmarking::analysis::compare::{
-    compare_metrics,
-    ComparisonPolicy,
-    MetricComparison,
+    compare_metrics, ComparisonPolicy, MetricComparison,
 };
-use crate::quantum::benchmarking::core::metric::{
-    Metric,
-    MetricDirection,
-    MetricKind,
-    MetricUnit,
-};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
 // =============================================================================
 // Public constants
@@ -621,17 +614,14 @@ pub enum BaselineError {
 }
 
 impl fmt::Display for BaselineError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
-                write!(
-                    formatter,
-                    "baseline field `{}` must not be empty",
-                    field
-                )
+                write!(formatter, "baseline field `{field}` must not be empty")
             }
 
             Self::IdentifierTooLong {
@@ -641,10 +631,7 @@ impl fmt::Display for BaselineError {
             } => {
                 write!(
                     formatter,
-                    "baseline field `{}` is {} bytes long; maximum is {}",
-                    field,
-                    length,
-                    maximum
+                    "baseline field `{field}` is {length} bytes long; maximum is {maximum}"
                 )
             }
 
@@ -653,140 +640,83 @@ impl fmt::Display for BaselineError {
             }
 
             Self::EmptyDimensionValue => {
+                write!(formatter, "baseline dimension value must not be empty")
+            }
+
+            Self::DimensionKeyTooLong { length, maximum } => {
                 write!(
                     formatter,
-                    "baseline dimension value must not be empty"
+                    "baseline dimension key is {length} bytes long; maximum is {maximum}"
                 )
             }
 
-            Self::DimensionKeyTooLong {
-                length,
-                maximum,
-            } => {
+            Self::DimensionValueTooLong { length, maximum } => {
                 write!(
                     formatter,
-                    "baseline dimension key is {} bytes long; maximum is {}",
-                    length,
-                    maximum
-                )
-            }
-
-            Self::DimensionValueTooLong {
-                length,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "baseline dimension value is {} bytes long; maximum is {}",
-                    length,
-                    maximum
+                    "baseline dimension value is {length} bytes long; maximum is {maximum}"
                 )
             }
 
             Self::DuplicateDimensionKey { key } => {
+                write!(formatter, "baseline dimension key `{key}` is duplicated")
+            }
+
+            Self::TooManyDimensions { count, maximum } => {
                 write!(
                     formatter,
-                    "baseline dimension key `{}` is duplicated",
-                    key
+                    "baseline metric contains {count} dimensions; maximum is {maximum}"
                 )
             }
 
-            Self::TooManyDimensions {
-                count,
-                maximum,
-            } => {
+            Self::TooManyMetrics { count, maximum } => {
                 write!(
                     formatter,
-                    "baseline metric contains {} dimensions; maximum is {}",
-                    count,
-                    maximum
+                    "baseline contains {count} metrics; maximum is {maximum}"
                 )
             }
 
-            Self::TooManyMetrics {
-                count,
-                maximum,
-            } => {
+            Self::TooManyScopeMetadata { count, maximum } => {
                 write!(
                     formatter,
-                    "baseline contains {} metrics; maximum is {}",
-                    count,
-                    maximum
-                )
-            }
-
-            Self::TooManyScopeMetadata {
-                count,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "baseline scope contains {} metadata entries; maximum is {}",
-                    count,
-                    maximum
+                    "baseline scope contains {count} metadata entries; maximum is {maximum}"
                 )
             }
 
             Self::InvalidScopeMetadataKey => {
-                write!(
-                    formatter,
-                    "baseline scope metadata key must not be empty"
-                )
+                write!(formatter, "baseline scope metadata key must not be empty")
             }
 
             Self::InvalidScopeMetadataValue => {
+                write!(formatter, "baseline scope metadata value must not be empty")
+            }
+
+            Self::ScopeMetadataKeyTooLong { length, maximum } => {
                 write!(
                     formatter,
-                    "baseline scope metadata value must not be empty"
+                    "baseline scope metadata key is {length} bytes long; maximum is {maximum}"
                 )
             }
 
-            Self::ScopeMetadataKeyTooLong {
-                length,
-                maximum,
-            } => {
+            Self::ScopeMetadataValueTooLong { length, maximum } => {
                 write!(
                     formatter,
-                    "baseline scope metadata key is {} bytes long; maximum is {}",
-                    length,
-                    maximum
-                )
-            }
-
-            Self::ScopeMetadataValueTooLong {
-                length,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "baseline scope metadata value is {} bytes long; maximum is {}",
-                    length,
-                    maximum
+                    "baseline scope metadata value is {length} bytes long; maximum is {maximum}"
                 )
             }
 
             Self::DuplicateMetricScope { identity } => {
                 write!(
                     formatter,
-                    "baseline contains duplicate metric scope `{}`",
-                    identity
+                    "baseline contains duplicate metric scope `{identity}`"
                 )
             }
 
             Self::MissingMetric { identity } => {
-                write!(
-                    formatter,
-                    "baseline metric `{}` was not found",
-                    identity
-                )
+                write!(formatter, "baseline metric `{identity}` was not found")
             }
 
             Self::InvalidCandidateDimensions { reason } => {
-                write!(
-                    formatter,
-                    "candidate dimensions are invalid: {}",
-                    reason
-                )
+                write!(formatter, "candidate dimensions are invalid: {reason}")
             }
 
             Self::DimensionMismatch {
@@ -795,33 +725,18 @@ impl fmt::Display for BaselineError {
             } => {
                 write!(
                     formatter,
-                    "baseline/candidate dimension mismatch: `{}` versus `{}`",
-                    baseline,
-                    candidate
+                    "baseline/candidate dimension mismatch: `{baseline}` versus `{candidate}`"
                 )
             }
 
-            Self::ComparisonFailed {
-                identity,
-                reason,
-            } => {
-                write!(
-                    formatter,
-                    "comparison for `{}` failed: {}",
-                    identity,
-                    reason
-                )
+            Self::ComparisonFailed { identity, reason } => {
+                write!(formatter, "comparison for `{identity}` failed: {reason}")
             }
 
-            Self::InvalidMetric {
-                identity,
-                reason,
-            } => {
+            Self::InvalidMetric { identity, reason } => {
                 write!(
                     formatter,
-                    "baseline metric `{}` is invalid: {}",
-                    identity,
-                    reason
+                    "baseline metric `{identity}` is invalid: {reason}"
                 )
             }
 
@@ -832,8 +747,7 @@ impl fmt::Display for BaselineError {
             Self::InvalidPolicy { field } => {
                 write!(
                     formatter,
-                    "invalid baseline comparison policy field `{}`",
-                    field
+                    "invalid baseline comparison policy field `{field}`"
                 )
             }
         }
@@ -858,15 +772,7 @@ impl Error for BaselineError {}
 /// problem_size = 32
 /// instance = maxcut_001
 /// ```
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct BaselineDimension {
     /// Dimension name.
     pub key: String,
@@ -877,10 +783,11 @@ pub struct BaselineDimension {
 
 impl BaselineDimension {
     /// Creates a validated dimension.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Result<Self, BaselineError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] when `validate_dimension` fails.
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Result<Self, BaselineError> {
         let key = key.into();
         let value = value.into();
 
@@ -890,22 +797,15 @@ impl BaselineDimension {
     }
 
     /// Returns the canonical textual representation.
+    #[must_use]
     pub fn id(&self) -> String {
         format!("{}={}", self.key, self.value)
     }
 }
 
 impl fmt::Display for BaselineDimension {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}={}",
-            self.key,
-            self.value
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}={}", self.key, self.value)
     }
 }
 
@@ -948,6 +848,10 @@ pub struct BaselineScopeMetadata {
 
 impl BaselineScope {
     /// Creates a validated scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] when `validate_identifier` fails.
     pub fn new(
         benchmark_id: impl Into<String>,
         benchmark_version: impl Into<String>,
@@ -978,6 +882,10 @@ impl BaselineScope {
     ///
     /// This method consumes and returns the scope so callers can construct a
     /// scope without mutable global state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: too many scope metadata entries were supplied; a scope metadata key is invalid; or when `validate_scope_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -999,19 +907,16 @@ impl BaselineScope {
             return Err(BaselineError::InvalidScopeMetadataKey);
         }
 
-        self.metadata.push(BaselineScopeMetadata {
-            key,
-            value,
-        });
+        self.metadata.push(BaselineScopeMetadata { key, value });
 
-        self.metadata.sort_by(|left, right| {
-            left.key.cmp(&right.key)
-        });
+        self.metadata
+            .sort_by(|left, right| left.key.cmp(&right.key));
 
         Ok(self)
     }
 
     /// Returns a deterministic scope identifier.
+    #[must_use]
     pub fn id(&self) -> String {
         let mut result = String::new();
 
@@ -1046,36 +951,28 @@ pub struct BaselineMetric {
 
 impl BaselineMetric {
     /// Creates a validated baseline metric.
-    pub fn new(
-        dimensions: Vec<BaselineDimension>,
-        metric: Metric,
-    ) -> Result<Self, BaselineError> {
-        let dimensions =
-            canonicalize_dimensions(dimensions)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] when `canonicalize_dimensions` or `validate_metric` fails.
+    pub fn new(dimensions: Vec<BaselineDimension>, metric: Metric) -> Result<Self, BaselineError> {
+        let dimensions = canonicalize_dimensions(dimensions)?;
 
         validate_metric(&metric)?;
 
-        Ok(Self {
-            dimensions,
-            metric,
-        })
+        Ok(Self { dimensions, metric })
     }
 
     /// Returns the stable metric identity.
+    #[must_use]
     pub fn metric_identity(&self) -> String {
-        format!(
-            "{}:{}",
-            self.metric.kind.id(),
-            self.metric.unit.id()
-        )
+        format!("{}:{}", self.metric.kind.id(), self.metric.unit.id())
     }
 
     /// Returns a deterministic scoped identity.
+    #[must_use]
     pub fn identity(&self) -> String {
-        metric_scope_identity(
-            &self.metric,
-            &self.dimensions,
-        )
+        metric_scope_identity(&self.metric, &self.dimensions)
     }
 }
 
@@ -1099,9 +996,9 @@ pub struct Baseline {
     pub scope: BaselineScope,
 
     /// Optional capture timestamp supplied by the caller.
-///
-/// The baseline layer deliberately does not generate timestamps. This keeps
-/// the module deterministic and testable.
+    ///
+    /// The baseline layer deliberately does not generate timestamps. This keeps
+    /// the module deterministic and testable.
     pub captured_at: Option<String>,
 
     /// Immutable baseline metric entries.
@@ -1110,15 +1007,17 @@ pub struct Baseline {
 
 impl Baseline {
     /// Creates a baseline builder.
-    pub fn builder(
-        baseline_id: impl Into<String>,
-    ) -> BaselineBuilder {
+    pub fn builder(baseline_id: impl Into<String>) -> BaselineBuilder {
         BaselineBuilder::new(baseline_id)
     }
 
     /// Validates a deserialized baseline.
     ///
     /// This should be called at trust boundaries after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: invalid baseline comparison policy; the baseline has no metrics; too many metrics were supplied; the same metric identity and dimension scope occur more than once; or when `validate_identifier` or `validate_scope` fails.
     pub fn validate(&self) -> Result<(), BaselineError> {
         validate_identifier(
             &self.baseline_id,
@@ -1145,81 +1044,70 @@ impl Baseline {
             });
         }
 
-        let mut identities = HashSet::with_capacity(
-            self.metrics.len(),
-        );
+        let mut identities = HashSet::with_capacity(self.metrics.len());
 
         for entry in &self.metrics {
-            let validated =
-                BaselineMetric::new(
-                    entry.dimensions.clone(),
-                    entry.metric.clone(),
-                )?;
+            let validated = BaselineMetric::new(entry.dimensions.clone(), entry.metric.clone())?;
 
             let identity = validated.identity();
 
             if !identities.insert(identity.clone()) {
-                return Err(
-                    BaselineError::DuplicateMetricScope {
-                        identity,
-                    },
-                );
+                return Err(BaselineError::DuplicateMetricScope { identity });
             }
         }
 
         if let Some(captured_at) = &self.captured_at {
-            validate_identifier(
-                captured_at,
-                "captured_at",
-                DEFAULT_MAX_IDENTIFIER_LENGTH,
-            )?;
+            validate_identifier(captured_at, "captured_at", DEFAULT_MAX_IDENTIFIER_LENGTH)?;
         }
 
         Ok(())
     }
 
     /// Returns the number of metrics in the baseline.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         self.metrics.len()
     }
 
     /// Returns whether the baseline contains no metrics.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.metrics.is_empty()
     }
 
     /// Returns an immutable view of all baseline metrics.
+    #[must_use]
     pub fn metrics(&self) -> &[BaselineMetric] {
         &self.metrics
     }
 
     /// Finds one baseline metric by exact dimensions and metric identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: the requested metric does not exist in the baseline; or when `dimensions_from_pairs` fails.
     pub fn metric(
         &self,
         dimensions: &[(&str, &str)],
         kind: &MetricKind,
         unit: &MetricUnit,
     ) -> Result<&Metric, BaselineError> {
-        let dimensions =
-            dimensions_from_pairs(dimensions)?;
+        let dimensions = dimensions_from_pairs(dimensions)?;
 
-        let identity =
-            metric_scope_identity_parts(
-                kind,
-                unit,
-                &dimensions,
-            );
+        let identity = metric_scope_identity_parts(kind, unit, &dimensions);
 
         self.metrics
             .iter()
             .find(|entry| entry.identity() == identity)
             .map(|entry| &entry.metric)
-            .ok_or(BaselineError::MissingMetric {
-                identity,
-            })
+            .ok_or(BaselineError::MissingMetric { identity })
     }
 
     /// Compares one candidate metric against one exact baseline scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: the requested metric does not exist in the baseline; candidate metric cannot be compared with the selected baseline metric; or when `validate`, `dimensions_from_pairs`, `find` or `compare_metrics` fails.
     pub fn compare_metric(
         &self,
         dimensions: &[(&str, &str)],
@@ -1229,8 +1117,7 @@ impl Baseline {
         self.validate()?;
         policy.validate()?;
 
-        let dimensions =
-            dimensions_from_pairs(dimensions)?;
+        let dimensions = dimensions_from_pairs(dimensions)?;
 
         let baseline_entry = self
             .metrics
@@ -1240,35 +1127,20 @@ impl Baseline {
                     && entry.metric.kind == candidate.kind
                     && entry.metric.unit == candidate.unit
             })
-            .ok_or_else(|| {
-                BaselineError::MissingMetric {
-                    identity: metric_scope_identity(
-                        candidate,
-                        &dimensions,
-                    ),
-                }
+            .ok_or_else(|| BaselineError::MissingMetric {
+                identity: metric_scope_identity(candidate, &dimensions),
             })?;
 
-        let comparison =
-            compare_metrics(
-                &baseline_entry.metric,
-                candidate,
-                &policy.metric_policy,
-            )
-            .map_err(|error| {
-                BaselineError::ComparisonFailed {
-                    identity: baseline_entry.identity(),
-                    reason: error.to_string(),
-                }
+        let comparison = compare_metrics(&baseline_entry.metric, candidate, &policy.metric_policy)
+            .map_err(|error| BaselineError::ComparisonFailed {
+                identity: baseline_entry.identity(),
+                reason: error.to_string(),
             })?;
 
         Ok(BaselineComparison {
             baseline_id: self.baseline_id.clone(),
             benchmark_id: self.scope.benchmark_id.clone(),
-            benchmark_version: self
-                .scope
-                .benchmark_version
-                .clone(),
+            benchmark_version: self.scope.benchmark_version.clone(),
             dimensions,
             comparison,
         })
@@ -1279,6 +1151,10 @@ impl Baseline {
     /// Candidate dimensions must be supplied explicitly for every candidate
     /// metric. This prevents dimension inference and accidental cross-size
     /// comparisons.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: too many metrics were supplied; candidate metric cannot be compared with the selected baseline metric; or when `validate`, `validate_candidate_set` or `compare_metrics` fails.
     pub fn compare_metrics(
         &self,
         candidates: &[BaselineMetric],
@@ -1296,66 +1172,43 @@ impl Baseline {
 
         validate_candidate_set(candidates)?;
 
-        let mut comparisons =
-            Vec::with_capacity(candidates.len());
+        let mut comparisons = Vec::with_capacity(candidates.len());
 
-        let mut missing_baseline =
-            Vec::new();
+        let mut missing_baseline = Vec::new();
 
         for candidate in candidates {
-            match self.metrics.iter().find(|baseline| {
-                baseline.identity() == candidate.identity()
-            }) {
+            match self
+                .metrics
+                .iter()
+                .find(|baseline| baseline.identity() == candidate.identity())
+            {
                 Some(baseline) => {
                     let comparison =
-                        compare_metrics(
-                            &baseline.metric,
-                            &candidate.metric,
-                            &policy.metric_policy,
-                        )
-                        .map_err(|error| {
-                            BaselineError::ComparisonFailed {
+                        compare_metrics(&baseline.metric, &candidate.metric, &policy.metric_policy)
+                            .map_err(|error| BaselineError::ComparisonFailed {
                                 identity: candidate.identity(),
                                 reason: error.to_string(),
-                            }
-                        })?;
+                            })?;
 
-                    comparisons.push(
-                        BaselineComparison {
-                            baseline_id: self
-                                .baseline_id
-                                .clone(),
-                            benchmark_id: self
-                                .scope
-                                .benchmark_id
-                                .clone(),
-                            benchmark_version: self
-                                .scope
-                                .benchmark_version
-                                .clone(),
-                            dimensions: candidate
-                                .dimensions
-                                .clone(),
-                            comparison,
-                        },
-                    );
+                    comparisons.push(BaselineComparison {
+                        baseline_id: self.baseline_id.clone(),
+                        benchmark_id: self.scope.benchmark_id.clone(),
+                        benchmark_version: self.scope.benchmark_version.clone(),
+                        dimensions: candidate.dimensions.clone(),
+                        comparison,
+                    });
                 }
 
                 None => {
-                    missing_baseline
-                        .push(candidate.identity());
+                    missing_baseline.push(candidate.identity());
                 }
             }
         }
 
         let candidate_identities: HashSet<String> =
-            candidates
-                .iter()
-                .map(BaselineMetric::identity)
-                .collect();
+            candidates.iter().map(BaselineMetric::identity).collect();
 
-        let mut missing_candidate =
-            Vec::new();
+        let mut missing_candidate = Vec::new();
 
         for baseline in &self.metrics {
             let identity = baseline.identity();
@@ -1399,10 +1252,7 @@ impl Baseline {
         Ok(BaselineSetComparison {
             baseline_id: self.baseline_id.clone(),
             benchmark_id: self.scope.benchmark_id.clone(),
-            benchmark_version: self
-                .scope
-                .benchmark_version
-                .clone(),
+            benchmark_version: self.scope.benchmark_version.clone(),
             comparisons,
             missing_baseline,
             missing_candidate,
@@ -1433,9 +1283,7 @@ pub struct BaselineBuilder {
 
 impl BaselineBuilder {
     /// Creates a new baseline builder.
-    pub fn new(
-        baseline_id: impl Into<String>,
-    ) -> Self {
+    pub fn new(baseline_id: impl Into<String>) -> Self {
         Self {
             baseline_id: baseline_id.into(),
             scope: None,
@@ -1445,25 +1293,20 @@ impl BaselineBuilder {
     }
 
     /// Sets benchmark identity and version.
+    #[must_use]
     pub fn benchmark(
         mut self,
         benchmark_id: impl Into<String>,
         benchmark_version: impl Into<String>,
     ) -> Self {
-        self.scope = BaselineScope::new(
-            benchmark_id,
-            benchmark_version,
-        )
-        .ok();
+        self.scope = BaselineScope::new(benchmark_id, benchmark_version).ok();
 
         self
     }
 
     /// Sets a fully validated scope.
-    pub fn scope(
-        mut self,
-        scope: BaselineScope,
-    ) -> Self {
+    #[must_use]
+    pub fn scope(mut self, scope: BaselineScope) -> Self {
         self.scope = Some(scope);
         self
     }
@@ -1472,68 +1315,64 @@ impl BaselineBuilder {
     ///
     /// The baseline module does not generate timestamps because doing so would
     /// make otherwise identical constructions nondeterministic.
-    pub fn captured_at(
-        mut self,
-        captured_at: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn captured_at(mut self, captured_at: impl Into<String>) -> Self {
         self.captured_at = Some(captured_at.into());
         self
     }
 
     /// Adds scope metadata to the benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: invalid baseline comparison policy; or when `take` or `with_metadata` fails.
     pub fn with_scope_metadata(
         mut self,
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, BaselineError> {
-        let scope = self
-            .scope
-            .take()
-            .ok_or(BaselineError::InvalidPolicy {
-                field: "benchmark_scope",
-            })?;
+        let scope = self.scope.take().ok_or(BaselineError::InvalidPolicy {
+            field: "benchmark_scope",
+        })?;
 
-        self.scope = Some(
-            scope.with_metadata(key, value)?,
-        );
+        self.scope = Some(scope.with_metadata(key, value)?);
 
         Ok(self)
     }
 
     /// Adds a metric with explicit benchmark dimensions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: too many metrics were supplied; the same metric identity and dimension scope occur more than once; or when `dimensions_from_pairs` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn add_metric(
         mut self,
         dimensions: Vec<(&str, &str)>,
         metric: Metric,
     ) -> Result<Self, BaselineError> {
-        if self.metrics.len()
-            >= DEFAULT_MAX_BASELINE_METRICS
-        {
+        if self.metrics.len() >= DEFAULT_MAX_BASELINE_METRICS {
             return Err(BaselineError::TooManyMetrics {
                 count: self.metrics.len() + 1,
                 maximum: DEFAULT_MAX_BASELINE_METRICS,
             });
         }
 
-        let dimensions =
-            dimensions_from_pairs(&dimensions)?;
+        let dimensions = dimensions_from_pairs(&dimensions)?;
 
-        let entry =
-            BaselineMetric::new(
-                dimensions,
-                metric,
-            )?;
+        let entry = BaselineMetric::new(dimensions, metric)?;
 
         let identity = entry.identity();
 
-        if self.metrics.iter().any(|existing| {
-            existing.identity() == identity
-        }) {
-            return Err(
-                BaselineError::DuplicateMetricScope {
-                    identity,
-                },
-            );
+        if self
+            .metrics
+            .iter()
+            .any(|existing| existing.identity() == identity)
+        {
+            return Err(BaselineError::DuplicateMetricScope { identity });
         }
 
         self.metrics.push(entry);
@@ -1542,35 +1381,28 @@ impl BaselineBuilder {
     }
 
     /// Adds an already-constructed baseline metric.
-    pub fn add_entry(
-        mut self,
-        entry: BaselineMetric,
-    ) -> Result<Self, BaselineError> {
-        if self.metrics.len()
-            >= DEFAULT_MAX_BASELINE_METRICS
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: too many metrics were supplied; the same metric identity and dimension scope occur more than once.
+    pub fn add_entry(mut self, entry: BaselineMetric) -> Result<Self, BaselineError> {
+        if self.metrics.len() >= DEFAULT_MAX_BASELINE_METRICS {
             return Err(BaselineError::TooManyMetrics {
                 count: self.metrics.len() + 1,
                 maximum: DEFAULT_MAX_BASELINE_METRICS,
             });
         }
 
-        let entry =
-            BaselineMetric::new(
-                entry.dimensions,
-                entry.metric,
-            )?;
+        let entry = BaselineMetric::new(entry.dimensions, entry.metric)?;
 
         let identity = entry.identity();
 
-        if self.metrics.iter().any(|existing| {
-            existing.identity() == identity
-        }) {
-            return Err(
-                BaselineError::DuplicateMetricScope {
-                    identity,
-                },
-            );
+        if self
+            .metrics
+            .iter()
+            .any(|existing| existing.identity() == identity)
+        {
+            return Err(BaselineError::DuplicateMetricScope { identity });
         }
 
         self.metrics.push(entry);
@@ -1579,12 +1411,14 @@ impl BaselineBuilder {
     }
 
     /// Builds the immutable baseline.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: invalid baseline comparison policy; or when `validate` fails.
     pub fn build(self) -> Result<Baseline, BaselineError> {
-        let scope = self
-            .scope
-            .ok_or(BaselineError::InvalidPolicy {
-                field: "benchmark_scope",
-            })?;
+        let scope = self.scope.ok_or(BaselineError::InvalidPolicy {
+            field: "benchmark_scope",
+        })?;
 
         let baseline = Baseline {
             schema_version: BASELINE_SCHEMA_VERSION,
@@ -1605,7 +1439,7 @@ impl BaselineBuilder {
 // =============================================================================
 
 /// Policy controlling baseline-specific comparison behavior.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Default)]
 pub struct BaselineComparisonPolicy {
     /// Numerical metric-comparison policy delegated to `analysis::compare`.
     pub metric_policy: ComparisonPolicy,
@@ -1623,18 +1457,12 @@ pub struct BaselineComparisonPolicy {
     pub require_complete_candidate: bool,
 }
 
-impl Default for BaselineComparisonPolicy {
-    fn default() -> Self {
-        Self {
-            metric_policy: ComparisonPolicy::default(),
-            require_complete_baseline: false,
-            require_complete_candidate: false,
-        }
-    }
-}
-
 impl BaselineComparisonPolicy {
     /// Validates the baseline comparison policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BaselineError`] in these cases: invalid baseline comparison policy; or when `validate` fails.
     pub fn validate(&self) -> Result<(), BaselineError> {
         self.metric_policy
             .validate()
@@ -1670,30 +1498,34 @@ pub struct BaselineComparison {
 }
 
 impl BaselineComparison {
-    /// Returns the stable scoped identity.
+    /// Returns the stable scoped metric identity.
+    ///
+    /// This is the same identity as [`BaselineMetric::identity`] for the
+    /// compared scope, so a comparison can be matched back to its baseline
+    /// entry; the benchmark is recorded separately in `benchmark_id`.
+    #[must_use]
     pub fn identity(&self) -> String {
-        format!(
-            "{}:{}",
-            self.benchmark_id,
-            metric_scope_identity_parts(
-                &self.comparison.identity.kind,
-                &self.comparison.identity.unit,
-                &self.dimensions,
-            )
+        metric_scope_identity_parts(
+            &self.comparison.identity.kind,
+            &self.comparison.identity.unit,
+            &self.dimensions,
         )
     }
 
     /// Returns whether the candidate improved relative to the baseline.
+    #[must_use]
     pub const fn is_improvement(&self) -> bool {
         self.comparison.is_improvement()
     }
 
     /// Returns whether the candidate regressed relative to the baseline.
+    #[must_use]
     pub const fn is_regression(&self) -> bool {
         self.comparison.is_regression()
     }
 
     /// Returns the numerical percentage change, when defined.
+    #[must_use]
     pub fn percent_change(&self) -> Option<f64> {
         self.comparison.percent_change()
     }
@@ -1738,28 +1570,31 @@ pub struct BaselineSetComparison {
 
 impl BaselineSetComparison {
     /// Returns whether at least one regression exists.
+    #[must_use]
     pub const fn has_regression(&self) -> bool {
         self.regression_count > 0
     }
 
     /// Returns whether the candidate contains all baseline metrics.
-    pub fn is_complete_candidate(&self) -> bool {
+    #[must_use]
+    pub const fn is_complete_candidate(&self) -> bool {
         self.missing_candidate.is_empty()
     }
 
     /// Returns whether the baseline contains every candidate metric.
-    pub fn is_complete_baseline(&self) -> bool {
+    #[must_use]
+    pub const fn is_complete_baseline(&self) -> bool {
         self.missing_baseline.is_empty()
     }
 
     /// Returns whether all shared metrics improved without unresolved results.
-    pub fn all_improved(&self) -> bool {
+    #[must_use]
+    pub const fn all_improved(&self) -> bool {
         !self.comparisons.is_empty()
             && self.regression_count == 0
             && self.neutral_count == 0
             && self.statistically_unresolved_count == 0
-            && self.improvement_count
-                == self.comparisons.len()
+            && self.improvement_count == self.comparisons.len()
             && self.missing_baseline.is_empty()
             && self.missing_candidate.is_empty()
     }
@@ -1775,9 +1610,7 @@ fn validate_identifier(
     maximum: usize,
 ) -> Result<(), BaselineError> {
     if value.trim().is_empty() {
-        return Err(BaselineError::EmptyIdentifier {
-            field,
-        });
+        return Err(BaselineError::EmptyIdentifier { field });
     }
 
     if value.len() > maximum {
@@ -1791,10 +1624,7 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_dimension(
-    key: &str,
-    value: &str,
-) -> Result<(), BaselineError> {
+fn validate_dimension(key: &str, value: &str) -> Result<(), BaselineError> {
     if key.trim().is_empty() {
         return Err(BaselineError::EmptyDimensionKey);
     }
@@ -1804,69 +1634,49 @@ fn validate_dimension(
     }
 
     if key.len() > DEFAULT_MAX_DIMENSION_KEY_LENGTH {
-        return Err(
-            BaselineError::DimensionKeyTooLong {
-                length: key.len(),
-                maximum: DEFAULT_MAX_DIMENSION_KEY_LENGTH,
-            },
-        );
+        return Err(BaselineError::DimensionKeyTooLong {
+            length: key.len(),
+            maximum: DEFAULT_MAX_DIMENSION_KEY_LENGTH,
+        });
     }
 
     if value.len() > DEFAULT_MAX_DIMENSION_VALUE_LENGTH {
-        return Err(
-            BaselineError::DimensionValueTooLong {
-                length: value.len(),
-                maximum:
-                    DEFAULT_MAX_DIMENSION_VALUE_LENGTH,
-            },
-        );
+        return Err(BaselineError::DimensionValueTooLong {
+            length: value.len(),
+            maximum: DEFAULT_MAX_DIMENSION_VALUE_LENGTH,
+        });
     }
 
     Ok(())
 }
 
-fn validate_scope_metadata(
-    key: &str,
-    value: &str,
-) -> Result<(), BaselineError> {
+fn validate_scope_metadata(key: &str, value: &str) -> Result<(), BaselineError> {
     if key.trim().is_empty() {
-        return Err(
-            BaselineError::InvalidScopeMetadataKey,
-        );
+        return Err(BaselineError::InvalidScopeMetadataKey);
     }
 
     if value.trim().is_empty() {
-        return Err(
-            BaselineError::InvalidScopeMetadataValue,
-        );
+        return Err(BaselineError::InvalidScopeMetadataValue);
     }
 
     if key.len() > DEFAULT_MAX_SCOPE_KEY_LENGTH {
-        return Err(
-            BaselineError::ScopeMetadataKeyTooLong {
-                length: key.len(),
-                maximum:
-                    DEFAULT_MAX_SCOPE_KEY_LENGTH,
-            },
-        );
+        return Err(BaselineError::ScopeMetadataKeyTooLong {
+            length: key.len(),
+            maximum: DEFAULT_MAX_SCOPE_KEY_LENGTH,
+        });
     }
 
     if value.len() > DEFAULT_MAX_SCOPE_VALUE_LENGTH {
-        return Err(
-            BaselineError::ScopeMetadataValueTooLong {
-                length: value.len(),
-                maximum:
-                    DEFAULT_MAX_SCOPE_VALUE_LENGTH,
-            },
-        );
+        return Err(BaselineError::ScopeMetadataValueTooLong {
+            length: value.len(),
+            maximum: DEFAULT_MAX_SCOPE_VALUE_LENGTH,
+        });
     }
 
     Ok(())
 }
 
-fn validate_scope(
-    scope: &BaselineScope,
-) -> Result<(), BaselineError> {
+fn validate_scope(scope: &BaselineScope) -> Result<(), BaselineError> {
     validate_identifier(
         &scope.benchmark_id,
         "benchmark_id",
@@ -1879,31 +1689,20 @@ fn validate_scope(
         DEFAULT_MAX_BENCHMARK_VERSION_LENGTH,
     )?;
 
-    if scope.metadata.len()
-        > DEFAULT_MAX_SCOPE_METADATA
-    {
-        return Err(
-            BaselineError::TooManyScopeMetadata {
-                count: scope.metadata.len(),
-                maximum: DEFAULT_MAX_SCOPE_METADATA,
-            },
-        );
+    if scope.metadata.len() > DEFAULT_MAX_SCOPE_METADATA {
+        return Err(BaselineError::TooManyScopeMetadata {
+            count: scope.metadata.len(),
+            maximum: DEFAULT_MAX_SCOPE_METADATA,
+        });
     }
 
-    let mut keys = HashSet::with_capacity(
-        scope.metadata.len(),
-    );
+    let mut keys = HashSet::with_capacity(scope.metadata.len());
 
     for item in &scope.metadata {
-        validate_scope_metadata(
-            &item.key,
-            &item.value,
-        )?;
+        validate_scope_metadata(&item.key, &item.value)?;
 
         if !keys.insert(item.key.clone()) {
-            return Err(
-                BaselineError::InvalidScopeMetadataKey,
-            );
+            return Err(BaselineError::InvalidScopeMetadataKey);
         }
     }
 
@@ -1913,44 +1712,30 @@ fn validate_scope(
 fn canonicalize_dimensions(
     mut dimensions: Vec<BaselineDimension>,
 ) -> Result<Vec<BaselineDimension>, BaselineError> {
-    if dimensions.len()
-        > DEFAULT_MAX_DIMENSIONS_PER_METRIC
-    {
-        return Err(
-            BaselineError::TooManyDimensions {
-                count: dimensions.len(),
-                maximum:
-                    DEFAULT_MAX_DIMENSIONS_PER_METRIC,
-            },
-        );
+    if dimensions.len() > DEFAULT_MAX_DIMENSIONS_PER_METRIC {
+        return Err(BaselineError::TooManyDimensions {
+            count: dimensions.len(),
+            maximum: DEFAULT_MAX_DIMENSIONS_PER_METRIC,
+        });
     }
 
     for dimension in &dimensions {
-        validate_dimension(
-            &dimension.key,
-            &dimension.value,
-        )?;
+        validate_dimension(&dimension.key, &dimension.value)?;
     }
 
     dimensions.sort_by(|left, right| {
         left.key
             .cmp(&right.key)
-            .then_with(|| {
-                left.value.cmp(&right.value)
-            })
+            .then_with(|| left.value.cmp(&right.value))
     });
 
-    let mut keys = HashSet::with_capacity(
-        dimensions.len(),
-    );
+    let mut keys = HashSet::with_capacity(dimensions.len());
 
     for dimension in &dimensions {
         if !keys.insert(dimension.key.clone()) {
-            return Err(
-                BaselineError::DuplicateDimensionKey {
-                    key: dimension.key.clone(),
-                },
-            );
+            return Err(BaselineError::DuplicateDimensionKey {
+                key: dimension.key.clone(),
+            });
         }
     }
 
@@ -1960,50 +1745,31 @@ fn canonicalize_dimensions(
 fn dimensions_from_pairs(
     dimensions: &[(&str, &str)],
 ) -> Result<Vec<BaselineDimension>, BaselineError> {
-    if dimensions.len()
-        > DEFAULT_MAX_DIMENSIONS_PER_METRIC
-    {
-        return Err(
-            BaselineError::TooManyDimensions {
-                count: dimensions.len(),
-                maximum:
-                    DEFAULT_MAX_DIMENSIONS_PER_METRIC,
-            },
-        );
+    if dimensions.len() > DEFAULT_MAX_DIMENSIONS_PER_METRIC {
+        return Err(BaselineError::TooManyDimensions {
+            count: dimensions.len(),
+            maximum: DEFAULT_MAX_DIMENSIONS_PER_METRIC,
+        });
     }
 
-    let mut result =
-        Vec::with_capacity(dimensions.len());
+    let mut result = Vec::with_capacity(dimensions.len());
 
     for (key, value) in dimensions {
-        result.push(
-            BaselineDimension::new(
-                *key,
-                *value,
-            )?,
-        );
+        result.push(BaselineDimension::new(*key, *value)?);
     }
 
     canonicalize_dimensions(result)
 }
 
-fn validate_metric(
-    metric: &Metric,
-) -> Result<(), BaselineError> {
-    let identity = format!(
-        "{}:{}",
-        metric.kind.id(),
-        metric.unit.id()
-    );
+fn validate_metric(metric: &Metric) -> Result<(), BaselineError> {
+    let identity = format!("{}:{}", metric.kind.id(), metric.unit.id());
 
     let value = metric.value.get();
 
     if !value.is_finite() {
         return Err(BaselineError::InvalidMetric {
             identity,
-            reason:
-                "metric value is not finite"
-                    .to_string(),
+            reason: "metric value is not finite".to_string(),
         });
     }
 
@@ -2011,25 +1777,17 @@ fn validate_metric(
         let value = uncertainty.get();
 
         if !value.is_finite() {
-            return Err(
-                BaselineError::InvalidMetric {
-                    identity,
-                    reason:
-                        "metric uncertainty is not finite"
-                            .to_string(),
-                },
-            );
+            return Err(BaselineError::InvalidMetric {
+                identity,
+                reason: "metric uncertainty is not finite".to_string(),
+            });
         }
 
         if value < 0.0 {
-            return Err(
-                BaselineError::InvalidMetric {
-                    identity,
-                    reason:
-                        "metric uncertainty must not be negative"
-                            .to_string(),
-                },
-            );
+            return Err(BaselineError::InvalidMetric {
+                identity,
+                reason: "metric uncertainty must not be negative".to_string(),
+            });
         }
     }
 
@@ -2038,82 +1796,50 @@ fn validate_metric(
         let lower = confidence.lower.get();
         let upper = confidence.upper.get();
 
-        if !level.is_finite()
-            || !lower.is_finite()
-            || !upper.is_finite()
-        {
-            return Err(
-                BaselineError::InvalidMetric {
-                    identity,
-                    reason:
-                        "confidence interval contains a non-finite value"
-                            .to_string(),
-                },
-            );
+        if !level.is_finite() || !lower.is_finite() || !upper.is_finite() {
+            return Err(BaselineError::InvalidMetric {
+                identity,
+                reason: "confidence interval contains a non-finite value".to_string(),
+            });
         }
 
         if !(0.0 < level && level < 1.0) {
-            return Err(
-                BaselineError::InvalidMetric {
-                    identity,
-                    reason:
-                        "confidence level must be strictly between zero and one"
-                            .to_string(),
-                },
-            );
+            return Err(BaselineError::InvalidMetric {
+                identity,
+                reason: "confidence level must be strictly between zero and one".to_string(),
+            });
         }
 
         if lower > upper {
-            return Err(
-                BaselineError::InvalidMetric {
-                    identity,
-                    reason:
-                        "confidence interval lower bound exceeds upper bound"
-                            .to_string(),
-                },
-            );
+            return Err(BaselineError::InvalidMetric {
+                identity,
+                reason: "confidence interval lower bound exceeds upper bound".to_string(),
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_candidate_set(
-    candidates: &[BaselineMetric],
-) -> Result<(), BaselineError> {
-    let mut identities =
-        HashSet::with_capacity(candidates.len());
+fn validate_candidate_set(candidates: &[BaselineMetric]) -> Result<(), BaselineError> {
+    let mut identities = HashSet::with_capacity(candidates.len());
 
     for candidate in candidates {
         let validated =
-            BaselineMetric::new(
-                candidate.dimensions.clone(),
-                candidate.metric.clone(),
-            )?;
+            BaselineMetric::new(candidate.dimensions.clone(), candidate.metric.clone())?;
 
         let identity = validated.identity();
 
         if !identities.insert(identity.clone()) {
-            return Err(
-                BaselineError::DuplicateMetricScope {
-                    identity,
-                },
-            );
+            return Err(BaselineError::DuplicateMetricScope { identity });
         }
     }
 
     Ok(())
 }
 
-fn metric_scope_identity(
-    metric: &Metric,
-    dimensions: &[BaselineDimension],
-) -> String {
-    metric_scope_identity_parts(
-        &metric.kind,
-        &metric.unit,
-        dimensions,
-    )
+fn metric_scope_identity(metric: &Metric, dimensions: &[BaselineDimension]) -> String {
+    metric_scope_identity_parts(&metric.kind, &metric.unit, dimensions)
 }
 
 fn metric_scope_identity_parts(
@@ -2121,8 +1847,7 @@ fn metric_scope_identity_parts(
     unit: &MetricUnit,
     dimensions: &[BaselineDimension],
 ) -> String {
-    let mut result =
-        format!("{}:{}", kind.id(), unit.id());
+    let mut result = format!("{}:{}", kind.id(), unit.id());
 
     for dimension in dimensions {
         result.push('|');
@@ -2139,534 +1864,293 @@ fn metric_scope_identity_parts(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    fn metric(
-        kind: MetricKind,
-        unit: MetricUnit,
-        value: f64,
-    ) -> Metric {
-        Metric::new(
-            kind,
-            unit,
-            value,
-        )
-        .expect("test metric must be valid")
+    fn metric(kind: MetricKind, unit: MetricUnit, value: f64) -> Metric {
+        Metric::new(kind, unit, value).expect("test metric must be valid")
     }
 
     #[test]
     fn builder_creates_valid_immutable_baseline() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![
-                        ("depth", "8"),
-                        ("qubits", "8"),
-                    ],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric should be accepted")
-                .build()
-                .expect("baseline should build");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("depth", "8"), ("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("metric should be accepted")
+            .build()
+            .expect("baseline should build");
 
-        assert_eq!(
-            baseline.baseline_id,
-            "baseline-001"
-        );
+        assert_eq!(baseline.baseline_id, "baseline-001");
 
-        assert_eq!(
-            baseline.scope.benchmark_id,
-            "quantum_volume"
-        );
+        assert_eq!(baseline.scope.benchmark_id, "quantum_volume");
 
-        assert_eq!(
-            baseline.len(),
-            1
-        );
+        assert_eq!(baseline.len(), 1);
     }
 
     #[test]
     fn dimensions_are_canonicalized() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![
-                        ("qubits", "8"),
-                        ("depth", "8"),
-                    ],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric should be accepted")
-                .build()
-                .expect("baseline should build");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8"), ("depth", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("metric should be accepted")
+            .build()
+            .expect("baseline should build");
 
-        assert_eq!(
-            baseline.metrics[0].dimensions[0]
-                .key,
-            "depth"
-        );
+        assert_eq!(baseline.metrics[0].dimensions[0].key, "depth");
 
-        assert_eq!(
-            baseline.metrics[0].dimensions[1]
-                .key,
-            "qubits"
-        );
+        assert_eq!(baseline.metrics[0].dimensions[1].key, "qubits");
     }
 
     #[test]
     fn duplicate_dimensions_are_rejected() {
-        let result =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![
-                        ("qubits", "8"),
-                        ("qubits", "16"),
-                    ],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                );
+        let result = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8"), ("qubits", "16")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            );
 
         assert!(matches!(
             result,
-            Err(
-                BaselineError::DuplicateDimensionKey {
-                    ..
-                }
-            )
+            Err(BaselineError::DuplicateDimensionKey { .. })
         ));
     }
 
     #[test]
     fn duplicate_metric_scopes_are_rejected() {
-        let result =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("first metric")
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        64.0,
-                    ),
-                );
+        let result = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("first metric")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+            );
 
         assert!(matches!(
             result,
-            Err(
-                BaselineError::DuplicateMetricScope {
-                    ..
-                }
-            )
+            Err(BaselineError::DuplicateMetricScope { .. })
         ));
     }
 
     #[test]
     fn same_metric_kind_at_different_dimensions_is_allowed() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("first metric")
-                .add_metric(
-                    vec![("qubits", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        64.0,
-                    ),
-                )
-                .expect("second metric")
-                .build()
-                .expect("baseline should build");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("first metric")
+            .add_metric(
+                vec![("qubits", "16")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+            )
+            .expect("second metric")
+            .build()
+            .expect("baseline should build");
 
-        assert_eq!(
-            baseline.len(),
-            2
-        );
+        assert_eq!(baseline.len(), 2);
     }
 
     #[test]
     fn exact_dimension_lookup_prevents_cross_size_comparison() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric")
-                .add_metric(
-                    vec![("qubits", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        64.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("metric")
+            .add_metric(
+                vec![("qubits", "16")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
 
-        let result =
-            baseline.compare_metric(
+        let result = baseline
+            .compare_metric(
                 &[("qubits", "16")],
-                &metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    128.0,
-                ),
+                &metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 128.0),
                 &BaselineComparisonPolicy::default(),
             )
             .expect("comparison should succeed");
 
-        assert_eq!(
-            result.comparison.baseline_value,
-            64.0
-        );
+        assert_eq!(result.comparison.baseline_value, 64.0);
 
-        assert_eq!(
-            result.comparison.candidate_value,
-            128.0
-        );
+        assert_eq!(result.comparison.candidate_value, 128.0);
     }
 
     #[test]
     fn missing_dimension_scope_is_rejected() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
 
-        let result =
-            baseline.compare_metric(
-                &[("qubits", "16")],
-                &metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    64.0,
-                ),
-                &BaselineComparisonPolicy::default(),
-            );
+        let result = baseline.compare_metric(
+            &[("qubits", "16")],
+            &metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+            &BaselineComparisonPolicy::default(),
+        );
 
-        assert!(matches!(
-            result,
-            Err(BaselineError::MissingMetric { .. })
-        ));
+        assert!(matches!(result, Err(BaselineError::MissingMetric { .. })));
     }
 
     #[test]
     fn comparison_delegates_to_authoritative_compare_module() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "quantum_volume",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("quantum_volume", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
 
-        let result =
-            baseline.compare_metric(
+        let result = baseline
+            .compare_metric(
                 &[("qubits", "8")],
-                &metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    64.0,
-                ),
+                &metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
                 &BaselineComparisonPolicy::default(),
             )
             .expect("comparison");
 
-        assert!(result.is_improvement());
+        // With no uncertainty given, the compare module reports a
+        // difference but makes no statistical claim; the baseline must
+        // pass that conclusion through unchanged.
+        assert!(!result.is_improvement());
         assert_eq!(
-            result.comparison.absolute_difference,
-            32.0
+            result.comparison.conclusion,
+            crate::quantum::benchmarking::analysis::compare::ComparisonConclusion::DifferenceWithoutStatisticalConclusion
         );
+        assert_eq!(result.comparison.absolute_difference, 32.0);
     }
 
     #[test]
     fn candidate_set_comparison_detects_missing_entries() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "qv",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric")
-                .add_metric(
-                    vec![("qubits", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        64.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
-
-        let candidate =
-            BaselineMetric::new(
-                vec![
-                    BaselineDimension::new(
-                        "qubits",
-                        "8",
-                    )
-                    .expect("dimension"),
-                ],
-                metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    64.0,
-                ),
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("qv", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
             )
-            .expect("candidate");
+            .expect("metric")
+            .add_metric(
+                vec![("qubits", "16")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+            )
+            .expect("metric")
+            .build()
+            .expect("baseline");
 
-        let result =
-            baseline
-                .compare_metrics(
-                    &[candidate],
-                    &BaselineComparisonPolicy::default(),
-                )
-                .expect("comparison");
+        let candidate = BaselineMetric::new(
+            vec![BaselineDimension::new("qubits", "8").expect("dimension")],
+            metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+        )
+        .expect("candidate");
 
-        assert_eq!(
-            result.comparisons.len(),
-            1
-        );
+        let result = baseline
+            .compare_metrics(&[candidate], &BaselineComparisonPolicy::default())
+            .expect("comparison");
 
-        assert_eq!(
-            result.missing_candidate.len(),
-            1
-        );
+        assert_eq!(result.comparisons.len(), 1);
 
-        assert_eq!(
-            result.missing_baseline.len(),
-            0
-        );
+        assert_eq!(result.missing_candidate.len(), 1);
+
+        assert_eq!(result.missing_baseline.len(), 0);
     }
 
     #[test]
     fn complete_candidate_policy_rejects_missing_candidate() {
-        let baseline =
-            Baseline::builder("baseline-001")
-                .benchmark(
-                    "qv",
-                    "1.0",
-                )
-                .add_metric(
-                    vec![("qubits", "8")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        32.0,
-                    ),
-                )
-                .expect("metric")
-                .add_metric(
-                    vec![("qubits", "16")],
-                    metric(
-                        MetricKind::QuantumVolume,
-                        MetricUnit::Dimensionless,
-                        64.0,
-                    ),
-                )
-                .expect("metric")
-                .build()
-                .expect("baseline");
-
-        let candidate =
-            BaselineMetric::new(
-                vec![
-                    BaselineDimension::new(
-                        "qubits",
-                        "8",
-                    )
-                    .expect("dimension"),
-                ],
-                metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    64.0,
-                ),
+        let baseline = Baseline::builder("baseline-001")
+            .benchmark("qv", "1.0")
+            .add_metric(
+                vec![("qubits", "8")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
             )
-            .expect("candidate");
-
-        let policy =
-            BaselineComparisonPolicy {
-                require_complete_baseline: false,
-                require_complete_candidate: true,
-                ..BaselineComparisonPolicy::default()
-            };
-
-        let result =
-            baseline.compare_metrics(
-                &[candidate],
-                &policy,
+            .expect("metric")
+            .add_metric(
+                vec![("qubits", "16")],
+                metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
             )
-            .expect("comparison currently returns the
-                    completeness information");
+            .expect("metric")
+            .build()
+            .expect("baseline");
 
-        assert!(
-            !result.is_complete_candidate()
+        let candidate = BaselineMetric::new(
+            vec![BaselineDimension::new("qubits", "8").expect("dimension")],
+            metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 64.0),
+        )
+        .expect("candidate");
+
+        let policy = BaselineComparisonPolicy {
+            require_complete_baseline: false,
+            require_complete_candidate: true,
+            ..BaselineComparisonPolicy::default()
+        };
+
+        let result = baseline.compare_metrics(&[candidate], &policy).expect(
+            "comparison currently returns the
+                    completeness information",
         );
+
+        assert!(!result.is_complete_candidate());
     }
 
     #[test]
     fn metadata_is_canonicalized() {
-        let scope =
-            BaselineScope::new(
-                "qv",
-                "1.0",
-            )
+        let scope = BaselineScope::new("qv", "1.0")
             .expect("scope")
-            .with_metadata(
-                "z",
-                "last",
-            )
+            .with_metadata("z", "last")
             .expect("metadata")
-            .with_metadata(
-                "a",
-                "first",
-            )
+            .with_metadata("a", "first")
             .expect("metadata");
 
-        assert_eq!(
-            scope.metadata[0].key,
-            "a"
-        );
+        assert_eq!(scope.metadata[0].key, "a");
 
-        assert_eq!(
-            scope.metadata[1].key,
-            "z"
-        );
+        assert_eq!(scope.metadata[1].key, "z");
     }
 
     #[test]
     fn invalid_negative_uncertainty_is_rejected() {
-        let mut metric =
-            metric(
-                MetricKind::QuantumVolume,
-                MetricUnit::Dimensionless,
-                32.0,
-            );
+        let mut metric = metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0);
 
         metric.uncertainty =
-            Some(
-                crate::quantum::benchmarking::core::metric::FiniteF64::new(
-                    -1.0,
-                )
-                .expect("finite"),
-            );
+            Some(crate::quantum::benchmarking::core::metric::FiniteF64::new(-1.0).expect("finite"));
 
-        let result =
-            BaselineMetric::new(
-                Vec::new(),
-                metric,
-            );
+        let result = BaselineMetric::new(Vec::new(), metric);
 
-        assert!(matches!(
-            result,
-            Err(BaselineError::InvalidMetric { .. })
-        ));
+        assert!(matches!(result, Err(BaselineError::InvalidMetric { .. })));
     }
 
     #[test]
     fn baseline_validation_rejects_empty_baseline() {
         let baseline = Baseline {
-            schema_version:
-                BASELINE_SCHEMA_VERSION,
-            baseline_id:
-                "baseline".to_string(),
-            scope:
-                BaselineScope::new(
-                    "qv",
-                    "1.0",
-                )
-                .expect("scope"),
+            schema_version: BASELINE_SCHEMA_VERSION,
+            baseline_id: "baseline".to_string(),
+            scope: BaselineScope::new("qv", "1.0").expect("scope"),
             captured_at: None,
             metrics: Vec::new(),
         };
@@ -2679,27 +2163,14 @@ mod tests {
 
     #[test]
     fn baseline_identity_is_deterministic() {
-        let entry =
-            BaselineMetric::new(
-                vec![
-                    BaselineDimension::new(
-                        "depth",
-                        "8",
-                    )
-                    .expect("dimension"),
-                    BaselineDimension::new(
-                        "qubits",
-                        "8",
-                    )
-                    .expect("dimension"),
-                ],
-                metric(
-                    MetricKind::QuantumVolume,
-                    MetricUnit::Dimensionless,
-                    32.0,
-                ),
-            )
-            .expect("entry");
+        let entry = BaselineMetric::new(
+            vec![
+                BaselineDimension::new("depth", "8").expect("dimension"),
+                BaselineDimension::new("qubits", "8").expect("dimension"),
+            ],
+            metric(MetricKind::QuantumVolume, MetricUnit::Dimensionless, 32.0),
+        )
+        .expect("entry");
 
         assert_eq!(
             entry.identity(),

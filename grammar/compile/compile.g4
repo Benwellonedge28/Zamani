@@ -456,7 +456,7 @@ import
  */
 
 compileDeclaration
-    : COMPILE compileSpecification SEMI?
+    : COMPILE compileSpecification SEMICOLON?
     ;
 
 

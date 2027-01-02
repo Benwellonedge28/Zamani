@@ -82,19 +82,25 @@
 //!
 //! A provenance record saying:
 //!
-//!     semantic verification = requested
+//! ```text
+//! semantic verification = requested
+//! ```
 //!
 //! does not prove semantic equivalence.
 //!
 //! A provenance record saying:
 //!
-//!     recovery = completed
+//! ```text
+//! recovery = completed
+//! ```
 //!
 //! does not prove that the recovered result is correct.
 //!
 //! A digest saying:
 //!
-//!     SHA-256 = <digest>
+//! ```text
+//! SHA-256 = <digest>
+//! ```
 //!
 //! does not prove that the producer of the digest was trustworthy.
 //!
@@ -134,8 +140,10 @@
 //!
 //! Logical and physical quantum resources use the canonical IR identities:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No resilience-local qubit identifier is introduced.
 //!
@@ -178,11 +186,15 @@
 //!
 //! The existing resilience verifier defines:
 //!
-//!     ProvenanceVerifier
+//! ```text
+//! ProvenanceVerifier
+//! ```
 //!
 //! with:
 //!
-//!     verify_provenance(&VerificationRequest)
+//! ```text
+//! verify_provenance(&VerificationRequest)
+//! ```
 //!
 //! This file implements that contract through [`DefaultProvenanceVerifier`].
 //!
@@ -236,21 +248,11 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 use super::verifier::{
-    ProvenanceVerifier,
-    VerificationConfidence,
-    VerificationEvidence,
-    VerificationRequest,
-    VerificationStage,
-    VerificationState,
-    VerificationViolation,
-    VerificationViolationKind,
+    ProvenanceVerifier, VerificationConfidence, VerificationEvidence, VerificationRequest,
+    VerificationStage, VerificationState, VerificationViolation, VerificationViolationKind,
 };
 
 // =============================================================================
@@ -281,6 +283,10 @@ const CODE_DUPLICATE_LOGICAL_QUBIT: &str = "QR-PROV-010";
 const CODE_DUPLICATE_PHYSICAL_QUBIT: &str = "QR-PROV-011";
 const CODE_INVALID_EVENT_SEQUENCE: &str = "QR-PROV-012";
 const CODE_UNVERIFIED_CLAIM: &str = "QR-PROV-013";
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 const CODE_INVALID_METADATA: &str = "QR-PROV-014";
 const CODE_SCHEMA_MISMATCH: &str = "QR-PROV-015";
 
@@ -350,6 +356,10 @@ pub struct ProvenanceSource(Arc<str>);
 
 impl ProvenanceSource {
     /// Creates a provenance source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(value: impl Into<Arc<str>>) -> ResilienceResult<Self> {
         let value = value.into();
 
@@ -397,6 +407,10 @@ impl ContentIdentity {
     /// This method does not attempt to determine whether the supplied digest
     /// is cryptographically valid for the named algorithm. That responsibility
     /// belongs to the authoritative hashing implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         algorithm: impl Into<Arc<str>>,
         digest: impl Into<Arc<str>>,
@@ -440,17 +454,13 @@ impl ProvenanceResourceScope {
     /// The two collections are sorted and deduplicated so deterministic
     /// provenance comparison does not depend on caller iteration order.
     #[must_use]
-    pub fn new<L, P>(
-        logical_qubits: L,
-        physical_qubits: P,
-    ) -> Self
+    pub fn new<L, P>(logical_qubits: L, physical_qubits: P) -> Self
     where
         L: IntoIterator<Item = QubitId>,
         P: IntoIterator<Item = PhysicalQubitId>,
     {
         let mut logical: Vec<QubitId> = logical_qubits.into_iter().collect();
-        let mut physical: Vec<PhysicalQubitId> =
-            physical_qubits.into_iter().collect();
+        let mut physical: Vec<PhysicalQubitId> = physical_qubits.into_iter().collect();
 
         logical.sort_unstable();
         logical.dedup();
@@ -594,6 +604,10 @@ pub struct ProvenanceEvent {
 
 impl ProvenanceEvent {
     /// Creates a provenance event without assigning a sequence number.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         kind: ProvenanceEventKind,
         source: ProvenanceSource,
@@ -622,15 +636,12 @@ impl ProvenanceEvent {
 
     /// Attaches an externally supplied content identity.
     #[must_use]
-    pub fn with_content_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_content_identity(mut self, identity: ContentIdentity) -> Self {
         self.content_identity = Some(identity);
         self
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -646,7 +657,7 @@ impl ProvenanceEvent {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 
@@ -661,7 +672,7 @@ impl ProvenanceEvent {
     }
 
     #[must_use]
-    pub fn content_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn content_identity(&self) -> Option<&ContentIdentity> {
         self.content_identity.as_ref()
     }
 }
@@ -684,6 +695,13 @@ pub struct VerificationProvenanceRecord {
 }
 
 impl VerificationProvenanceRecord {
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     pub fn new(
         verifier_id: impl Into<Arc<str>>,
         stage: VerificationStage,
@@ -693,10 +711,7 @@ impl VerificationProvenanceRecord {
     ) -> ResilienceResult<Self> {
         let verifier_id = verifier_id.into();
 
-        validate_non_empty(
-            "verification provenance verifier id",
-            &verifier_id,
-        )?;
+        validate_non_empty("verification provenance verifier id", &verifier_id)?;
 
         Ok(Self {
             sequence: 0,
@@ -708,7 +723,7 @@ impl VerificationProvenanceRecord {
         })
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -739,7 +754,7 @@ impl VerificationProvenanceRecord {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 }
@@ -761,6 +776,9 @@ pub struct RecoveryProvenanceRecord {
 }
 
 impl RecoveryProvenanceRecord {
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn new(
         action: impl Into<Arc<str>>,
         source: ProvenanceSource,
@@ -768,10 +786,7 @@ impl RecoveryProvenanceRecord {
     ) -> ResilienceResult<Self> {
         let action = action.into();
 
-        validate_non_empty(
-            "recovery provenance action",
-            &action,
-        )?;
+        validate_non_empty("recovery provenance action", &action)?;
 
         Ok(Self {
             sequence: 0,
@@ -783,15 +798,12 @@ impl RecoveryProvenanceRecord {
     }
 
     #[must_use]
-    pub fn with_result_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_result_identity(mut self, identity: ContentIdentity) -> Self {
         self.result_identity = Some(identity);
         self
     }
 
-    fn with_sequence(mut self, sequence: u64) -> Self {
+    const fn with_sequence(mut self, sequence: u64) -> Self {
         self.sequence = sequence;
         self
     }
@@ -807,7 +819,7 @@ impl RecoveryProvenanceRecord {
     }
 
     #[must_use]
-    pub fn source(&self) -> &ProvenanceSource {
+    pub const fn source(&self) -> &ProvenanceSource {
         &self.source
     }
 
@@ -817,7 +829,7 @@ impl RecoveryProvenanceRecord {
     }
 
     #[must_use]
-    pub fn result_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn result_identity(&self) -> Option<&ContentIdentity> {
         self.result_identity.as_ref()
     }
 }
@@ -862,15 +874,16 @@ pub struct ProvenanceSnapshot {
 
 impl ProvenanceSnapshot {
     /// Creates a new immutable snapshot builder.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
     pub fn builder(
         execution_id: impl Into<Arc<str>>,
     ) -> ResilienceResult<ProvenanceSnapshotBuilder> {
         let execution_id = execution_id.into();
 
-        validate_non_empty(
-            "provenance execution id",
-            &execution_id,
-        )?;
+        validate_non_empty("provenance execution id", &execution_id)?;
 
         Ok(ProvenanceSnapshotBuilder {
             execution_id,
@@ -908,49 +921,47 @@ impl ProvenanceSnapshot {
     }
 
     #[must_use]
-    pub fn program_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn program_identity(&self) -> Option<&ContentIdentity> {
         self.program_identity.as_ref()
     }
 
     #[must_use]
-    pub fn expected_semantic_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn expected_semantic_identity(&self) -> Option<&ContentIdentity> {
         self.expected_semantic_identity.as_ref()
     }
 
     #[must_use]
-    pub fn candidate_semantic_identity(
-        &self,
-    ) -> Option<&ContentIdentity> {
+    pub const fn candidate_semantic_identity(&self) -> Option<&ContentIdentity> {
         self.candidate_semantic_identity.as_ref()
     }
 
     #[must_use]
-    pub fn ir_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn ir_identity(&self) -> Option<&ContentIdentity> {
         self.ir_identity.as_ref()
     }
 
     #[must_use]
-    pub fn compiled_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn compiled_identity(&self) -> Option<&ContentIdentity> {
         self.compiled_identity.as_ref()
     }
 
     #[must_use]
-    pub fn scheduled_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn scheduled_identity(&self) -> Option<&ContentIdentity> {
         self.scheduled_identity.as_ref()
     }
 
     #[must_use]
-    pub fn routed_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn routed_identity(&self) -> Option<&ContentIdentity> {
         self.routed_identity.as_ref()
     }
 
     #[must_use]
-    pub fn result_identity(&self) -> Option<&ContentIdentity> {
+    pub const fn result_identity(&self) -> Option<&ContentIdentity> {
         self.result_identity.as_ref()
     }
 
     #[must_use]
-    pub fn resources(&self) -> &ProvenanceResourceScope {
+    pub const fn resources(&self) -> &ProvenanceResourceScope {
         &self.resources
     }
 
@@ -965,16 +976,12 @@ impl ProvenanceSnapshot {
     }
 
     #[must_use]
-    pub fn verification_records(
-        &self,
-    ) -> &[VerificationProvenanceRecord] {
+    pub fn verification_records(&self) -> &[VerificationProvenanceRecord] {
         self.verification_records.as_ref()
     }
 
     #[must_use]
-    pub fn recovery_records(
-        &self,
-    ) -> &[RecoveryProvenanceRecord] {
+    pub fn recovery_records(&self) -> &[RecoveryProvenanceRecord] {
         self.recovery_records.as_ref()
     }
 
@@ -991,23 +998,21 @@ impl ProvenanceSnapshot {
     /// Performs structural validation of the snapshot itself.
     ///
     /// This does not prove semantic correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty`, `validate_event_sequences`, `validate_verification_sequences` or `validate_recovery_sequences` fails.
     pub fn validate(&self) -> ResilienceResult<()> {
-        validate_non_empty(
-            "provenance execution id",
-            &self.execution_id,
-        )?;
+        validate_non_empty("provenance execution id", &self.execution_id)?;
 
-        if self.schema_id != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID
-        {
+        if self.schema_id != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::CompatibilityFailure,
                 "unsupported provenance schema identity",
             ));
         }
 
-        if self.schema_version
-            != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION
-        {
+        if self.schema_version != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION {
             return Err(ResilienceError::new(
                 ResilienceErrorCode::UnsupportedSchemaVersion,
                 "unsupported provenance schema version",
@@ -1059,91 +1064,61 @@ pub struct ProvenanceSnapshotBuilder {
 
 impl ProvenanceSnapshotBuilder {
     #[must_use]
-    pub fn with_program_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_program_identity(mut self, identity: ContentIdentity) -> Self {
         self.program_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_expected_semantic_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_expected_semantic_identity(mut self, identity: ContentIdentity) -> Self {
         self.expected_semantic_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_candidate_semantic_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_candidate_semantic_identity(mut self, identity: ContentIdentity) -> Self {
         self.candidate_semantic_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_ir_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_ir_identity(mut self, identity: ContentIdentity) -> Self {
         self.ir_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_compiled_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_compiled_identity(mut self, identity: ContentIdentity) -> Self {
         self.compiled_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_scheduled_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_scheduled_identity(mut self, identity: ContentIdentity) -> Self {
         self.scheduled_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_routed_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_routed_identity(mut self, identity: ContentIdentity) -> Self {
         self.routed_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_result_identity(
-        mut self,
-        identity: ContentIdentity,
-    ) -> Self {
+    pub fn with_result_identity(mut self, identity: ContentIdentity) -> Self {
         self.result_identity = Some(identity);
         self
     }
 
     #[must_use]
-    pub fn with_resources(
-        mut self,
-        resources: ProvenanceResourceScope,
-    ) -> Self {
+    pub fn with_resources(mut self, resources: ProvenanceResourceScope) -> Self {
         self.resources = resources;
         self
     }
 
     #[must_use]
-    pub fn with_completeness(
-        mut self,
-        completeness: ProvenanceCompleteness,
-    ) -> Self {
+    pub const fn with_completeness(mut self, completeness: ProvenanceCompleteness) -> Self {
         self.completeness = completeness;
         self
     }
@@ -1151,19 +1126,17 @@ impl ProvenanceSnapshotBuilder {
     /// Adds one provenance event.
     ///
     /// Sequence numbers are allocated here rather than by event producers.
-    pub fn push_event(
-        &mut self,
-        event: ProvenanceEvent,
-    ) -> ResilienceResult<()> {
-        let sequence = self
-            .next_sequence
-            .checked_add(1)
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "provenance event sequence overflow",
-                )
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
+    pub fn push_event(&mut self, event: ProvenanceEvent) -> ResilienceResult<()> {
+        let sequence = self.next_sequence.checked_add(1).ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "provenance event sequence overflow",
+            )
+        })?;
 
         self.next_sequence = sequence;
 
@@ -1173,19 +1146,20 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Adds a verification record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
     pub fn push_verification_record(
         &mut self,
         record: VerificationProvenanceRecord,
     ) -> ResilienceResult<()> {
-        let sequence = self
-            .next_sequence
-            .checked_add(1)
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "provenance sequence overflow",
-                )
-            })?;
+        let sequence = self.next_sequence.checked_add(1).ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "provenance sequence overflow",
+            )
+        })?;
 
         self.next_sequence = sequence;
 
@@ -1196,39 +1170,37 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Adds a recovery/adaptation record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when capacity is exhausted or the item is rejected.
     pub fn push_recovery_record(
         &mut self,
         record: RecoveryProvenanceRecord,
     ) -> ResilienceResult<()> {
-        let sequence = self
-            .next_sequence
-            .checked_add(1)
-            .ok_or_else(|| {
-                ResilienceError::new(
-                    ResilienceErrorCode::ArithmeticOverflow,
-                    "provenance sequence overflow",
-                )
-            })?;
+        let sequence = self.next_sequence.checked_add(1).ok_or_else(|| {
+            ResilienceError::new(
+                ResilienceErrorCode::ArithmeticOverflow,
+                "provenance sequence overflow",
+            )
+        })?;
 
         self.next_sequence = sequence;
 
-        self.recovery_records
-            .push(record.with_sequence(sequence));
+        self.recovery_records.push(record.with_sequence(sequence));
 
         Ok(())
     }
 
     /// Records a claim that has not independently been verified.
-    pub fn push_unverified_claim(
-        &mut self,
-        claim: impl Into<Arc<str>>,
-    ) -> ResilienceResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_non_empty` fails.
+    pub fn push_unverified_claim(&mut self, claim: impl Into<Arc<str>>) -> ResilienceResult<()> {
         let claim = claim.into();
 
-        validate_non_empty(
-            "unverified provenance claim",
-            &claim,
-        )?;
+        validate_non_empty("unverified provenance claim", &claim)?;
 
         self.unverified_claims.push(claim);
 
@@ -1236,11 +1208,14 @@ impl ProvenanceSnapshotBuilder {
     }
 
     /// Builds an immutable snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate` fails.
     pub fn build(self) -> ResilienceResult<ProvenanceSnapshot> {
         let snapshot = ProvenanceSnapshot {
             schema_id: RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID,
-            schema_version:
-                RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION,
+            schema_version: RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION,
 
             execution_id: self.execution_id,
 
@@ -1322,9 +1297,7 @@ impl DefaultProvenanceVerifier {
     }
 
     #[must_use]
-    pub const fn minimum_completeness(
-        &self,
-    ) -> ProvenanceCompleteness {
+    pub const fn minimum_completeness(&self) -> ProvenanceCompleteness {
         self.minimum_completeness
     }
 
@@ -1364,6 +1337,10 @@ impl DefaultProvenanceVerifier {
         }
     }
 
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn validate_semantic_identity(
         &self,
         request: &VerificationRequest,
@@ -1381,9 +1358,7 @@ impl DefaultProvenanceVerifier {
             return;
         }
 
-        let Some(provenance_expected) =
-            self.snapshot.expected_semantic_identity()
-        else {
+        let Some(provenance_expected) = self.snapshot.expected_semantic_identity() else {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ProvenanceInvalid,
@@ -1507,9 +1482,7 @@ impl DefaultProvenanceVerifier {
             ));
         }
 
-        if provenance.logical_qubits()
-            != request_resources.logical_qubits()
-        {
+        if provenance.logical_qubits() != request_resources.logical_qubits() {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ResourceIdentityMismatch,
@@ -1518,9 +1491,7 @@ impl DefaultProvenanceVerifier {
             ));
         }
 
-        if provenance.physical_qubits()
-            != request_resources.physical_qubits()
-        {
+        if provenance.physical_qubits() != request_resources.physical_qubits() {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ResourceIdentityMismatch,
@@ -1530,10 +1501,7 @@ impl DefaultProvenanceVerifier {
         }
     }
 
-    fn validate_integrity_identity(
-        &self,
-        violations: &mut Vec<VerificationViolation>,
-    ) {
+    fn validate_integrity_identity(&self, violations: &mut Vec<VerificationViolation>) {
         /*
          * The result identity is required because provenance verification
          * must be able to associate the verified execution with an explicit
@@ -1551,15 +1519,8 @@ impl DefaultProvenanceVerifier {
         }
     }
 
-    fn validate_sequences(
-        &self,
-        violations: &mut Vec<VerificationViolation>,
-    ) {
-        if !strictly_increasing(
-            self.snapshot.events().iter().map(
-                ProvenanceEvent::sequence,
-            ),
-        ) {
+    fn validate_sequences(&self, violations: &mut Vec<VerificationViolation>) {
+        if !strictly_increasing(self.snapshot.events().iter().map(ProvenanceEvent::sequence)) {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ProvenanceInvalid,
@@ -1597,13 +1558,8 @@ impl DefaultProvenanceVerifier {
         }
     }
 
-    fn validate_schema(
-        &self,
-        violations: &mut Vec<VerificationViolation>,
-    ) {
-        if self.snapshot.schema_id()
-            != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID
-        {
+    fn validate_schema(&self, violations: &mut Vec<VerificationViolation>) {
+        if self.snapshot.schema_id() != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_ID {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ProvenanceInvalid,
@@ -1612,9 +1568,7 @@ impl DefaultProvenanceVerifier {
             ));
         }
 
-        if self.snapshot.schema_version()
-            != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION
-        {
+        if self.snapshot.schema_version() != RESILIENCE_VERIFICATION_PROVENANCE_SCHEMA_VERSION {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::ProvenanceInvalid,
@@ -1650,14 +1604,8 @@ impl DefaultProvenanceVerifier {
         }
     }
 
-    fn validate_completeness(
-        &self,
-        violations: &mut Vec<VerificationViolation>,
-    ) {
-        if !completeness_at_least(
-            self.snapshot.completeness(),
-            self.minimum_completeness,
-        ) {
+    fn validate_completeness(&self, violations: &mut Vec<VerificationViolation>) {
+        if !completeness_at_least(self.snapshot.completeness(), self.minimum_completeness) {
             violations.push(VerificationViolation::new(
                 VerificationStage::Provenance,
                 VerificationViolationKind::MissingEvidence,
@@ -1669,7 +1617,7 @@ impl DefaultProvenanceVerifier {
 }
 
 impl ProvenanceVerifier for DefaultProvenanceVerifier {
-    fn id(&self) -> &str {
+    fn id(&self) -> &'static str {
         "zamani.resilience.verification.provenance.default"
     }
 
@@ -1714,10 +1662,7 @@ impl ProvenanceVerifier for DefaultProvenanceVerifier {
 // Helpers
 // =============================================================================
 
-fn validate_non_empty(
-    field: &'static str,
-    value: &str,
-) -> ResilienceResult<()> {
+fn validate_non_empty(field: &'static str, value: &str) -> ResilienceResult<()> {
     if value.trim().is_empty() {
         return Err(ResilienceError::new(
             ResilienceErrorCode::InvalidIdentifier,
@@ -1765,12 +1710,8 @@ where
     true
 }
 
-fn validate_event_sequences(
-    events: &[ProvenanceEvent],
-) -> ResilienceResult<()> {
-    if strictly_increasing(
-        events.iter().map(ProvenanceEvent::sequence),
-    ) {
+fn validate_event_sequences(events: &[ProvenanceEvent]) -> ResilienceResult<()> {
+    if strictly_increasing(events.iter().map(ProvenanceEvent::sequence)) {
         Ok(())
     } else {
         Err(ResilienceError::new(
@@ -1783,11 +1724,7 @@ fn validate_event_sequences(
 fn validate_verification_sequences(
     records: &[VerificationProvenanceRecord],
 ) -> ResilienceResult<()> {
-    if strictly_increasing(
-        records
-            .iter()
-            .map(VerificationProvenanceRecord::sequence),
-    ) {
+    if strictly_increasing(records.iter().map(VerificationProvenanceRecord::sequence)) {
         Ok(())
     } else {
         Err(ResilienceError::new(
@@ -1797,14 +1734,8 @@ fn validate_verification_sequences(
     }
 }
 
-fn validate_recovery_sequences(
-    records: &[RecoveryProvenanceRecord],
-) -> ResilienceResult<()> {
-    if strictly_increasing(
-        records
-            .iter()
-            .map(RecoveryProvenanceRecord::sequence),
-    ) {
+fn validate_recovery_sequences(records: &[RecoveryProvenanceRecord]) -> ResilienceResult<()> {
+    if strictly_increasing(records.iter().map(RecoveryProvenanceRecord::sequence)) {
         Ok(())
     } else {
         Err(ResilienceError::new(
@@ -1814,9 +1745,7 @@ fn validate_recovery_sequences(
     }
 }
 
-fn completeness_rank(
-    completeness: ProvenanceCompleteness,
-) -> u8 {
+const fn completeness_rank(completeness: ProvenanceCompleteness) -> u8 {
     match completeness {
         ProvenanceCompleteness::None => 0,
         ProvenanceCompleteness::Minimal => 1,
@@ -1825,10 +1754,11 @@ fn completeness_rank(
     }
 }
 
-fn completeness_at_least(
-    actual: ProvenanceCompleteness,
-    required: ProvenanceCompleteness,
-) -> bool {
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
+fn completeness_at_least(actual: ProvenanceCompleteness, required: ProvenanceCompleteness) -> bool {
     completeness_rank(actual) >= completeness_rank(required)
 }
 
@@ -1840,31 +1770,22 @@ fn completeness_at_least(
 mod tests {
     use super::*;
 
-    fn identity(
-        algorithm: &'static str,
-        digest: &'static str,
-    ) -> ContentIdentity {
-        ContentIdentity::new(algorithm, digest)
-            .expect("test content identity must be valid")
+    fn identity(algorithm: &'static str, digest: &'static str) -> ContentIdentity {
+        ContentIdentity::new(algorithm, digest).expect("test content identity must be valid")
     }
 
     fn source() -> ProvenanceSource {
-        ProvenanceSource::new("test")
-            .expect("test source must be valid")
+        ProvenanceSource::new("test").expect("test source must be valid")
     }
 
     fn base_builder() -> ProvenanceSnapshotBuilder {
-        let mut builder = ProvenanceSnapshot::builder("execution-1")
-            .expect("execution id must be valid");
+        let mut builder =
+            ProvenanceSnapshot::builder("execution-1").expect("execution id must be valid");
 
         builder = builder
             .with_program_identity(identity("sha256", "program"))
-            .with_expected_semantic_identity(
-                identity("semantic", "expected"),
-            )
-            .with_candidate_semantic_identity(
-                identity("semantic", "candidate"),
-            )
+            .with_expected_semantic_identity(identity("semantic", "expected"))
+            .with_candidate_semantic_identity(identity("semantic", "candidate"))
             .with_ir_identity(identity("sha256", "ir"))
             .with_compiled_identity(identity("sha256", "compiled"))
             .with_scheduled_identity(identity("sha256", "scheduled"))
@@ -1881,9 +1802,7 @@ mod tests {
 
     #[test]
     fn snapshot_round_trip_builds() {
-        let snapshot = base_builder()
-            .build()
-            .expect("snapshot must build");
+        let snapshot = base_builder().build().expect("snapshot must build");
 
         assert_eq!(
             snapshot.schema_id(),
@@ -1904,29 +1823,19 @@ mod tests {
 
         builder
             .push_event(
-                ProvenanceEvent::new(
-                    ProvenanceEventKind::Execution,
-                    source(),
-                    "execute",
-                )
-                .expect("event must build"),
+                ProvenanceEvent::new(ProvenanceEventKind::Execution, source(), "execute")
+                    .expect("event must build"),
             )
             .expect("event must append");
 
         builder
             .push_event(
-                ProvenanceEvent::new(
-                    ProvenanceEventKind::Verification,
-                    source(),
-                    "verify",
-                )
-                .expect("event must build"),
+                ProvenanceEvent::new(ProvenanceEventKind::Verification, source(), "verify")
+                    .expect("event must build"),
             )
             .expect("event must append");
 
-        let snapshot = builder
-            .build()
-            .expect("snapshot must build");
+        let snapshot = builder.build().expect("snapshot must build");
 
         assert_eq!(snapshot.events().len(), 2);
         assert_eq!(snapshot.events()[0].sequence(), 1);
@@ -1950,14 +1859,9 @@ mod tests {
             )
             .expect("record must append");
 
-        let snapshot = builder
-            .build()
-            .expect("snapshot must build");
+        let snapshot = builder.build().expect("snapshot must build");
 
-        assert_eq!(
-            snapshot.verification_records().len(),
-            1
-        );
+        assert_eq!(snapshot.verification_records().len(), 1);
 
         assert_eq!(
             snapshot.verification_records()[0].stage(),
@@ -1971,45 +1875,25 @@ mod tests {
 
         builder
             .push_recovery_record(
-                RecoveryProvenanceRecord::new(
-                    "reroute",
-                    source(),
-                    true,
-                )
-                .expect("recovery record must build"),
+                RecoveryProvenanceRecord::new("reroute", source(), true)
+                    .expect("recovery record must build"),
             )
             .expect("record must append");
 
-        let snapshot = builder
-            .build()
-            .expect("snapshot must build");
+        let snapshot = builder.build().expect("snapshot must build");
 
-        assert_eq!(
-            snapshot.recovery_records().len(),
-            1
-        );
+        assert_eq!(snapshot.recovery_records().len(), 1);
 
-        assert!(
-            snapshot.recovery_records()[0].completed()
-        );
+        assert!(snapshot.recovery_records()[0].completed());
     }
 
     #[test]
     fn duplicate_resources_are_normalized_by_builder() {
-        let logical = vec![
-            QubitId::from(0usize),
-            QubitId::from(0usize),
-        ];
+        let logical = vec![QubitId::from(0usize), QubitId::from(0usize)];
 
-        let physical = vec![
-            PhysicalQubitId::from(1usize),
-            PhysicalQubitId::from(1usize),
-        ];
+        let physical = vec![PhysicalQubitId::from(1usize), PhysicalQubitId::from(1usize)];
 
-        let scope = ProvenanceResourceScope::new(
-            logical,
-            physical,
-        );
+        let scope = ProvenanceResourceScope::new(logical, physical);
 
         assert_eq!(scope.logical_count(), 1);
         assert_eq!(scope.physical_count(), 1);
@@ -2017,31 +1901,23 @@ mod tests {
 
     #[test]
     fn verifier_accepts_matching_complete_provenance() {
-        let snapshot = base_builder()
-            .build()
-            .expect("snapshot must build");
+        let snapshot = base_builder().build().expect("snapshot must build");
 
         let verifier = DefaultProvenanceVerifier::new(snapshot);
 
         let request = VerificationRequest::new(
-            super::super::verifier::ExecutionIdentity::new(
-                "execution-1",
-            )
-            .expect("execution identity"),
-            super::super::verifier::SemanticFingerprint::new(
-                "expected",
-            )
-            .expect("semantic identity"),
+            super::super::verifier::ExecutionIdentity::new("execution-1")
+                .expect("execution identity"),
+            super::super::verifier::SemanticFingerprint::new("expected")
+                .expect("semantic identity"),
             super::super::verifier::VerificationResourceScope::new(
                 std::iter::empty::<QubitId>(),
                 std::iter::empty::<PhysicalQubitId>(),
             ),
         )
         .with_candidate_semantic_fingerprint(
-            super::super::verifier::SemanticFingerprint::new(
-                "candidate",
-            )
-            .expect("candidate identity"),
+            super::super::verifier::SemanticFingerprint::new("candidate")
+                .expect("candidate identity"),
         )
         .with_execution_success();
 
@@ -2049,33 +1925,21 @@ mod tests {
             .verify_provenance(&request)
             .expect("verification must not error");
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Passed
-        );
-        assert_eq!(
-            evidence.confidence(),
-            VerificationConfidence::certain()
-        );
+        assert_eq!(evidence.state(), VerificationState::Passed);
+        assert_eq!(evidence.confidence(), VerificationConfidence::certain());
     }
 
     #[test]
     fn verifier_rejects_execution_identity_mismatch() {
-        let snapshot = base_builder()
-            .build()
-            .expect("snapshot must build");
+        let snapshot = base_builder().build().expect("snapshot must build");
 
         let verifier = DefaultProvenanceVerifier::new(snapshot);
 
         let request = VerificationRequest::new(
-            super::super::verifier::ExecutionIdentity::new(
-                "different-execution",
-            )
-            .expect("execution identity"),
-            super::super::verifier::SemanticFingerprint::new(
-                "expected",
-            )
-            .expect("semantic identity"),
+            super::super::verifier::ExecutionIdentity::new("different-execution")
+                .expect("execution identity"),
+            super::super::verifier::SemanticFingerprint::new("expected")
+                .expect("semantic identity"),
             super::super::verifier::VerificationResourceScope::new(
                 std::iter::empty::<QubitId>(),
                 std::iter::empty::<PhysicalQubitId>(),
@@ -2086,39 +1950,25 @@ mod tests {
             .verify_provenance(&request)
             .expect("verification must not error");
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.code()
-                        == CODE_EXECUTION_ID_MISMATCH
-                })
-        );
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.code() == CODE_EXECUTION_ID_MISMATCH }));
     }
 
     #[test]
     fn verifier_rejects_semantic_identity_mismatch() {
-        let snapshot = base_builder()
-            .build()
-            .expect("snapshot must build");
+        let snapshot = base_builder().build().expect("snapshot must build");
 
         let verifier = DefaultProvenanceVerifier::new(snapshot);
 
         let request = VerificationRequest::new(
-            super::super::verifier::ExecutionIdentity::new(
-                "execution-1",
-            )
-            .expect("execution identity"),
-            super::super::verifier::SemanticFingerprint::new(
-                "different",
-            )
-            .expect("semantic identity"),
+            super::super::verifier::ExecutionIdentity::new("execution-1")
+                .expect("execution identity"),
+            super::super::verifier::SemanticFingerprint::new("different")
+                .expect("semantic identity"),
             super::super::verifier::VerificationResourceScope::new(
                 std::iter::empty::<QubitId>(),
                 std::iter::empty::<PhysicalQubitId>(),
@@ -2129,20 +1979,12 @@ mod tests {
             .verify_provenance(&request)
             .expect("verification must not error");
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
 
-        assert!(
-            evidence
-                .violations()
-                .iter()
-                .any(|violation| {
-                    violation.code()
-                        == CODE_EXPECTED_FINGERPRINT_MISMATCH
-                })
-        );
+        assert!(evidence
+            .violations()
+            .iter()
+            .any(|violation| { violation.code() == CODE_EXPECTED_FINGERPRINT_MISMATCH }));
     }
 
     #[test]
@@ -2150,26 +1992,18 @@ mod tests {
         let mut builder = base_builder();
 
         builder
-            .push_unverified_claim(
-                "backend reported successful execution",
-            )
+            .push_unverified_claim("backend reported successful execution")
             .expect("claim must be accepted");
 
-        let snapshot = builder
-            .build()
-            .expect("snapshot must build");
+        let snapshot = builder.build().expect("snapshot must build");
 
         let verifier = DefaultProvenanceVerifier::new(snapshot);
 
         let request = VerificationRequest::new(
-            super::super::verifier::ExecutionIdentity::new(
-                "execution-1",
-            )
-            .expect("execution identity"),
-            super::super::verifier::SemanticFingerprint::new(
-                "expected",
-            )
-            .expect("semantic identity"),
+            super::super::verifier::ExecutionIdentity::new("execution-1")
+                .expect("execution identity"),
+            super::super::verifier::SemanticFingerprint::new("expected")
+                .expect("semantic identity"),
             super::super::verifier::VerificationResourceScope::new(
                 std::iter::empty::<QubitId>(),
                 std::iter::empty::<PhysicalQubitId>(),
@@ -2181,18 +2015,13 @@ mod tests {
             .verify_provenance(&request)
             .expect("verification must not error");
 
-        assert_eq!(
-            evidence.state(),
-            VerificationState::Failed
-        );
+        assert_eq!(evidence.state(), VerificationState::Failed);
     }
 
     #[test]
     fn logical_and_physical_domains_remain_distinct() {
-        let scope = ProvenanceResourceScope::new(
-            [QubitId::from(0usize)],
-            [PhysicalQubitId::from(0usize)],
-        );
+        let scope =
+            ProvenanceResourceScope::new([QubitId::from(0usize)], [PhysicalQubitId::from(0usize)]);
 
         assert_eq!(scope.logical_count(), 1);
         assert_eq!(scope.physical_count(), 1);
@@ -2205,29 +2034,18 @@ mod tests {
 
     #[test]
     fn empty_event_collection_is_valid() {
-        let snapshot = base_builder()
-            .build()
-            .expect("snapshot must build");
+        let snapshot = base_builder().build().expect("snapshot must build");
 
         assert!(snapshot.events().is_empty());
     }
 
     #[test]
     fn content_identity_is_opaque() {
-        let identity = ContentIdentity::new(
-            "custom-algorithm",
-            "opaque-digest",
-        )
-        .expect("identity must build");
+        let identity =
+            ContentIdentity::new("custom-algorithm", "opaque-digest").expect("identity must build");
 
-        assert_eq!(
-            identity.algorithm(),
-            "custom-algorithm"
-        );
+        assert_eq!(identity.algorithm(), "custom-algorithm");
 
-        assert_eq!(
-            identity.digest(),
-            "opaque-digest"
-        );
+        assert_eq!(identity.digest(), "opaque-digest");
     }
 }

@@ -28,10 +28,12 @@
 //!
 //! Its responsibility is narrower:
 //!
-//!     DiagnosisFinding(s)
-//!             |
-//!             v
-//!     ConfidenceAnalysis
+//! ```text
+//! DiagnosisFinding(s)
+//!         |
+//!         v
+//! ConfidenceAnalysis
+//! ```
 //!
 //! The result is an explicit, deterministic assessment of how strongly the
 //! supplied findings support the diagnosis.
@@ -81,7 +83,9 @@
 //!
 //! The canonical detection confidence remains owned by:
 //!
-//!     diagnosis::detection::detector::DetectionConfidence
+//! ```text
+//! diagnosis::detection::detector::DetectionConfidence
+//! ```
 //!
 //! This module does not redefine detection confidence either.
 //!
@@ -119,8 +123,10 @@
 //!
 //! For example:
 //!
-//!     detector A -> signal X
-//!     detector B -> signal X
+//! ```text
+//! detector A -> signal X
+//! detector B -> signal X
+//! ```
 //!
 //! does NOT necessarily mean there are two independent observations.
 //!
@@ -197,11 +203,13 @@
 //!
 //! Downstream recovery still requires:
 //!
-//!     semantic validity
-//!     + policy validity
-//!     + capability validity
-//!     + security validity
-//!     + verification validity
+//! ```text
+//! semantic validity
+//! + policy validity
+//! + capability validity
+//! + security validity
+//! + verification validity
+//! ```
 //!
 //! A malicious contributor must therefore not be able to turn a high
 //! confidence value directly into a recovery command.
@@ -230,27 +238,19 @@
 
 use core::cmp::Ordering;
 use core::fmt;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use crate::quantum::resilience::diagnosis::diagnostician::{
-    DiagnosisCategory,
-    DiagnosisConfidence,
-    DiagnosisFinding,
-    EvidenceReference,
+    DiagnosisCategory, DiagnosisConfidence, DiagnosisFinding, EvidenceReference,
 };
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // =============================================================================
 // Stable schema
 // =============================================================================
 
 /// Stable schema identifier for diagnosis-confidence analysis.
-pub const DIAGNOSIS_CONFIDENCE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.diagnosis.confidence";
+pub const DIAGNOSIS_CONFIDENCE_SCHEMA_ID: &str = "zamani.quantum.resilience.diagnosis.confidence";
 
 /// Semantic schema version.
 pub const DIAGNOSIS_CONFIDENCE_SCHEMA_VERSION: u16 = 1;
@@ -262,12 +262,13 @@ pub const DIAGNOSIS_CONFIDENCE_SCHEMA_VERSION: u16 = 1;
 /// Explicit strategy used to combine diagnosis confidences.
 ///
 /// No strategy assumes that findings are statistically independent.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConfidenceAggregation {
     /// Select the strongest supported finding.
     ///
     /// This is useful when contributors represent alternative explanations
     /// rather than independent evidence.
+    #[default]
     Maximum,
 
     /// Select the weakest finding.
@@ -286,12 +287,6 @@ pub enum ConfidenceAggregation {
     ///
     /// Duplicate signal references do not increase the weight.
     EvidenceWeightedMean,
-}
-
-impl Default for ConfidenceAggregation {
-    fn default() -> Self {
-        Self::Maximum
-    }
 }
 
 impl ConfidenceAggregation {
@@ -369,7 +364,7 @@ impl FindingConfidence {
 
     /// Returns the diagnosis category.
     #[must_use]
-    pub fn category(&self) -> &DiagnosisCategory {
+    pub const fn category(&self) -> &DiagnosisCategory {
         &self.category
     }
 
@@ -402,7 +397,7 @@ impl FindingConfidence {
 ///
 /// A caller may choose whether its policy requires a minimum confidence,
 /// but that decision belongs to policy/verification rather than this module.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfidenceConfig {
     aggregation: ConfidenceAggregation,
     include_non_actionable: bool,
@@ -428,20 +423,14 @@ impl ConfidenceConfig {
 
     /// Sets the aggregation method.
     #[must_use]
-    pub const fn with_aggregation(
-        mut self,
-        aggregation: ConfidenceAggregation,
-    ) -> Self {
+    pub const fn with_aggregation(mut self, aggregation: ConfidenceAggregation) -> Self {
         self.aggregation = aggregation;
         self
     }
 
     /// Controls whether `NoCondition` findings participate.
     #[must_use]
-    pub const fn with_non_actionable_findings(
-        mut self,
-        include: bool,
-    ) -> Self {
+    pub const fn with_non_actionable_findings(mut self, include: bool) -> Self {
         self.include_non_actionable = include;
         self
     }
@@ -449,10 +438,7 @@ impl ConfidenceConfig {
     /// Controls whether mutually different actionable categories are treated
     /// as a conflict.
     #[must_use]
-    pub const fn with_conflict_rejection(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn with_conflict_rejection(mut self, reject: bool) -> Self {
         self.reject_conflicting_categories = reject;
         self
     }
@@ -495,7 +481,7 @@ pub struct ConfidenceAssessment {
 }
 
 impl ConfidenceAssessment {
-    fn empty(aggregation: ConfidenceAggregation) -> Self {
+    const fn empty(aggregation: ConfidenceAggregation) -> Self {
         Self {
             confidence: DiagnosisConfidence::zero(),
             basis: ConfidenceBasis::InsufficientEvidence,
@@ -567,10 +553,7 @@ impl ConfidenceAssessment {
     #[must_use]
     pub const fn is_actionable(&self) -> bool {
         self.findings_considered != 0
-            && !matches!(
-                self.basis,
-                ConfidenceBasis::InsufficientEvidence
-            )
+            && !matches!(self.basis, ConfidenceBasis::InsufficientEvidence)
     }
 
     /// Checks an explicit caller-supplied confidence requirement.
@@ -587,17 +570,9 @@ impl ConfidenceAssessment {
 // =============================================================================
 
 /// Deterministic diagnosis-confidence analyzer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ConfidenceAnalyzer {
     config: ConfidenceConfig,
-}
-
-impl Default for ConfidenceAnalyzer {
-    fn default() -> Self {
-        Self {
-            config: ConfidenceConfig::default(),
-        }
-    }
 }
 
 impl ConfidenceAnalyzer {
@@ -617,6 +592,10 @@ impl ConfidenceAnalyzer {
     ///
     /// The input may contain any number of findings. No fixed-size machine
     /// assumption is made.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze<I>(&self, findings: I) -> ResilienceResult<ConfidenceAssessment>
     where
         I: IntoIterator<Item = DiagnosisFinding>,
@@ -631,6 +610,10 @@ impl ConfidenceAnalyzer {
     }
 
     /// Analyzes borrowed findings without taking ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze_refs(
         &self,
         findings: &[DiagnosisFinding],
@@ -655,8 +638,7 @@ impl ConfidenceAnalyzer {
         &self,
         findings: &[&DiagnosisFinding],
     ) -> ResilienceResult<ConfidenceAssessment> {
-        let mut assessment =
-            ConfidenceAssessment::empty(self.config.aggregation);
+        let mut assessment = ConfidenceAssessment::empty(self.config.aggregation);
 
         let mut unique_signals = BTreeSet::new();
         let mut categories = BTreeSet::new();
@@ -664,9 +646,7 @@ impl ConfidenceAnalyzer {
         let mut summaries = Vec::new();
 
         for finding in findings {
-            if !self.config.include_non_actionable
-                && !finding.is_actionable()
-            {
+            if !self.config.include_non_actionable && !finding.is_actionable() {
                 continue;
             }
 
@@ -694,15 +674,12 @@ impl ConfidenceAnalyzer {
         let conflicting = has_conflicting_categories(&actionable_categories);
 
         if conflicting && self.config.reject_conflicting_categories {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::DiagnosisConflict,
             ));
         }
 
-        let confidence = aggregate(
-            &summaries,
-            self.config.aggregation,
-        )?;
+        let confidence = aggregate(&summaries, self.config.aggregation)?;
 
         assessment.confidence = confidence;
         assessment.findings_considered = summaries.len();
@@ -726,6 +703,10 @@ impl ConfidenceAnalyzer {
     ///
     /// This is useful for diagnosis contributors that want the same
     /// confidence representation without constructing a collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the analysis input is invalid.
     pub fn analyze_one(
         &self,
         finding: &DiagnosisFinding,
@@ -737,11 +718,7 @@ impl ConfidenceAnalyzer {
     ///
     /// No implicit threshold exists.
     #[must_use]
-    pub fn satisfies(
-        &self,
-        finding: &DiagnosisFinding,
-        required: DiagnosisConfidence,
-    ) -> bool {
+    pub fn satisfies(&self, finding: &DiagnosisFinding, required: DiagnosisConfidence) -> bool {
         finding.confidence().meets(required)
     }
 }
@@ -750,6 +727,14 @@ impl ConfidenceAnalyzer {
 // Aggregation implementation
 // =============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn aggregate(
     summaries: &[FindingConfidence],
     aggregation: ConfidenceAggregation,
@@ -759,29 +744,17 @@ fn aggregate(
     }
 
     match aggregation {
-        ConfidenceAggregation::Maximum => {
-            summaries
-                .iter()
-                .map(FindingConfidence::confidence)
-                .max()
-                .ok_or_else(|| {
-                    ResilienceError::new(
-                        ResilienceErrorCode::InsufficientEvidence,
-                    )
-                })
-        }
+        ConfidenceAggregation::Maximum => summaries
+            .iter()
+            .map(FindingConfidence::confidence)
+            .max()
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InsufficientEvidence)),
 
-        ConfidenceAggregation::Minimum => {
-            summaries
-                .iter()
-                .map(FindingConfidence::confidence)
-                .min()
-                .ok_or_else(|| {
-                    ResilienceError::new(
-                        ResilienceErrorCode::InsufficientEvidence,
-                    )
-                })
-        }
+        ConfidenceAggregation::Minimum => summaries
+            .iter()
+            .map(FindingConfidence::confidence)
+            .min()
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::InsufficientEvidence)),
 
         ConfidenceAggregation::Mean => {
             let mut sum = 0.0_f64;
@@ -790,7 +763,7 @@ fn aggregate(
                 sum += summary.confidence().value();
 
                 if !sum.is_finite() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::ArithmeticOverflow,
                     ));
                 }
@@ -799,7 +772,7 @@ fn aggregate(
             let count = summaries.len() as f64;
 
             if count == 0.0 {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InsufficientEvidence,
                 ));
             }
@@ -818,33 +791,26 @@ fn aggregate(
                     summary.unique_signal_count() as u64
                 };
 
-                weighted_sum +=
-                    summary.confidence().value() * weight as f64;
+                weighted_sum += summary.confidence().value() * weight as f64;
 
                 if !weighted_sum.is_finite() {
-                    return Err(ResilienceError::new(
+                    return Err(ResilienceError::from_code(
                         ResilienceErrorCode::ArithmeticOverflow,
                     ));
                 }
 
-                total_weight = total_weight.checked_add(weight).ok_or_else(
-                    || {
-                        ResilienceError::new(
-                            ResilienceErrorCode::ArithmeticOverflow,
-                        )
-                    },
-                )?;
+                total_weight = total_weight.checked_add(weight).ok_or_else(|| {
+                    ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow)
+                })?;
             }
 
             if total_weight == 0 {
-                return Err(ResilienceError::new(
+                return Err(ResilienceError::from_code(
                     ResilienceErrorCode::InsufficientEvidence,
                 ));
             }
 
-            DiagnosisConfidence::new(
-                weighted_sum / total_weight as f64,
-            )
+            DiagnosisConfidence::new(weighted_sum / total_weight as f64)
         }
     }
 }
@@ -853,33 +819,16 @@ fn aggregate(
 // Deterministic ordering
 // =============================================================================
 
-fn compare_findings(
-    left: &DiagnosisFinding,
-    right: &DiagnosisFinding,
-) -> Ordering {
+fn compare_findings(left: &DiagnosisFinding, right: &DiagnosisFinding) -> Ordering {
     left.category()
         .cmp(right.category())
-        .then_with(|| {
-            left.contributor().cmp(right.contributor())
-        })
-        .then_with(|| {
-            right
-                .confidence()
-                .cmp(&left.confidence())
-        })
-        .then_with(|| {
-            left.evidence_count()
-                .cmp(&right.evidence_count())
-        })
-        .then_with(|| {
-            compare_evidence(left.evidence(), right.evidence())
-        })
+        .then_with(|| left.contributor().cmp(right.contributor()))
+        .then_with(|| right.confidence().cmp(&left.confidence()))
+        .then_with(|| left.evidence_count().cmp(&right.evidence_count()))
+        .then_with(|| compare_evidence(left.evidence(), right.evidence()))
 }
 
-fn compare_evidence(
-    left: &[EvidenceReference],
-    right: &[EvidenceReference],
-) -> Ordering {
+fn compare_evidence(left: &[EvidenceReference], right: &[EvidenceReference]) -> Ordering {
     left.cmp(right)
 }
 
@@ -897,9 +846,7 @@ fn unique_signal_count(evidence: &[EvidenceReference]) -> usize {
     signals.len()
 }
 
-fn has_conflicting_categories(
-    categories: &BTreeSet<DiagnosisCategory>,
-) -> bool {
+fn has_conflicting_categories(categories: &BTreeSet<DiagnosisCategory>) -> bool {
     let actionable_count = categories
         .iter()
         .filter(|category| category.is_actionable())
@@ -914,10 +861,7 @@ fn has_conflicting_categories(
 
 /// Returns the stronger of two diagnosis-confidence values.
 #[must_use]
-pub fn maximum(
-    left: DiagnosisConfidence,
-    right: DiagnosisConfidence,
-) -> DiagnosisConfidence {
+pub fn maximum(left: DiagnosisConfidence, right: DiagnosisConfidence) -> DiagnosisConfidence {
     if left >= right {
         left
     } else {
@@ -927,10 +871,7 @@ pub fn maximum(
 
 /// Returns the weaker of two diagnosis-confidence values.
 #[must_use]
-pub fn minimum(
-    left: DiagnosisConfidence,
-    right: DiagnosisConfidence,
-) -> DiagnosisConfidence {
+pub fn minimum(left: DiagnosisConfidence, right: DiagnosisConfidence) -> DiagnosisConfidence {
     if left <= right {
         left
     } else {
@@ -939,6 +880,14 @@ pub fn minimum(
 }
 
 /// Computes an arithmetic mean without assuming statistical independence.
+///
+/// # Errors
+///
+/// Returns a [`ResilienceError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn mean(
     values: impl IntoIterator<Item = DiagnosisConfidence>,
 ) -> ResilienceResult<DiagnosisConfidence> {
@@ -949,20 +898,18 @@ pub fn mean(
         sum += value.value();
 
         if !sum.is_finite() {
-            return Err(ResilienceError::new(
+            return Err(ResilienceError::from_code(
                 ResilienceErrorCode::ArithmeticOverflow,
             ));
         }
 
-        count = count.checked_add(1).ok_or_else(|| {
-            ResilienceError::new(
-                ResilienceErrorCode::ArithmeticOverflow,
-            )
-        })?;
+        count = count
+            .checked_add(1)
+            .ok_or_else(|| ResilienceError::from_code(ResilienceErrorCode::ArithmeticOverflow))?;
     }
 
     if count == 0 {
-        return Err(ResilienceError::new(
+        return Err(ResilienceError::from_code(
             ResilienceErrorCode::InsufficientEvidence,
         ));
     }
@@ -980,7 +927,9 @@ pub fn mean(
 ///
 /// A gate is merely a reusable representation of:
 ///
-///     measured confidence >= required confidence
+/// ```text
+/// measured confidence >= required confidence
+/// ```
 ///
 /// The caller decides what the result means.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -1003,19 +952,13 @@ impl ConfidenceGate {
 
     /// Evaluates the gate.
     #[must_use]
-    pub fn evaluate(
-        self,
-        actual: DiagnosisConfidence,
-    ) -> bool {
+    pub fn evaluate(self, actual: DiagnosisConfidence) -> bool {
         actual.meets(self.required)
     }
 
     /// Evaluates the gate against a complete assessment.
     #[must_use]
-    pub fn evaluate_assessment(
-        self,
-        assessment: &ConfidenceAssessment,
-    ) -> bool {
+    pub fn evaluate_assessment(self, assessment: &ConfidenceAssessment) -> bool {
         assessment.meets(self.required)
     }
 }
@@ -1042,9 +985,7 @@ pub struct ConfidenceSummary {
 impl ConfidenceSummary {
     /// Creates a summary from a confidence assessment.
     #[must_use]
-    pub fn from_assessment(
-        assessment: &ConfidenceAssessment,
-    ) -> Self {
+    pub const fn from_assessment(assessment: &ConfidenceAssessment) -> Self {
         Self {
             confidence: assessment.confidence(),
             basis: assessment.basis(),
@@ -1058,43 +999,43 @@ impl ConfidenceSummary {
 
     /// Returns final confidence.
     #[must_use]
-    pub const fn confidence(self) -> DiagnosisConfidence {
+    pub const fn confidence(&self) -> DiagnosisConfidence {
         self.confidence
     }
 
     /// Returns confidence basis.
     #[must_use]
-    pub const fn basis(self) -> ConfidenceBasis {
+    pub const fn basis(&self) -> ConfidenceBasis {
         self.basis
     }
 
     /// Returns aggregation strategy.
     #[must_use]
-    pub const fn aggregation(self) -> ConfidenceAggregation {
+    pub const fn aggregation(&self) -> ConfidenceAggregation {
         self.aggregation
     }
 
     /// Returns finding count.
     #[must_use]
-    pub const fn findings(self) -> usize {
+    pub const fn findings(&self) -> usize {
         self.findings
     }
 
     /// Returns evidence-reference count.
     #[must_use]
-    pub const fn evidence(self) -> usize {
+    pub const fn evidence(&self) -> usize {
         self.evidence
     }
 
     /// Returns distinct signal count.
     #[must_use]
-    pub const fn unique_signals(self) -> usize {
+    pub const fn unique_signals(&self) -> usize {
         self.unique_signals
     }
 
     /// Returns whether the assessment was conflicting.
     #[must_use]
-    pub const fn conflicting(self) -> bool {
+    pub const fn conflicting(&self) -> bool {
         self.conflicting
     }
 }
@@ -1120,56 +1061,45 @@ impl fmt::Display for ConfidenceSummary {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     use core::num::NonZeroU64;
 
     use crate::quantum::resilience::detection::detector::{
-        DetectionClassification,
-        DetectionConfidence,
-        DetectionSequence,
-        DetectorIdentity,
-        SignalId,
+        DetectionClassification, DetectionConfidence, DetectionSequence, DetectorIdentity, SignalId,
     };
 
-    fn diagnosis_confidence(
-        value: f64,
-    ) -> DiagnosisConfidence {
-        DiagnosisConfidence::new(value)
-            .unwrap_or_else(|_| DiagnosisConfidence::zero())
+    fn diagnosis_confidence(value: f64) -> DiagnosisConfidence {
+        DiagnosisConfidence::new(value).unwrap_or_else(|_| DiagnosisConfidence::zero())
     }
 
     fn signal_id(value: u64) -> SignalId {
-        SignalId::from_u64(value)
-            .unwrap_or_else(|| {
-                SignalId::new(
-                    NonZeroU64::new(1)
-                        .unwrap_or_else(|| {
-                            // This branch is unreachable for the literal 1.
-                            // It exists only to avoid unchecked construction.
-                            NonZeroU64::MIN
-                        }),
-                )
-            })
+        SignalId::from_u64(value).unwrap_or_else(|| {
+            SignalId::new(NonZeroU64::new(1).unwrap_or({
+                // This branch is unreachable for the literal 1.
+                // It exists only to avoid unchecked construction.
+                NonZeroU64::MIN
+            }))
+        })
     }
 
     #[test]
     fn default_configuration_is_deterministic() {
         let config = ConfidenceConfig::default();
 
-        assert_eq!(
-            config.aggregation(),
-            ConfidenceAggregation::Maximum
-        );
+        assert_eq!(config.aggregation(), ConfidenceAggregation::Maximum);
         assert!(!config.include_non_actionable());
         assert!(!config.reject_conflicting_categories());
     }
 
     #[test]
     fn confidence_gate_requires_explicit_threshold() {
-        let gate =
-            ConfidenceGate::new(diagnosis_confidence(0.8));
+        let gate = ConfidenceGate::new(diagnosis_confidence(0.8));
 
         assert!(gate.evaluate(diagnosis_confidence(0.8)));
         assert!(gate.evaluate(diagnosis_confidence(0.9)));
@@ -1187,40 +1117,25 @@ mod tests {
 
     #[test]
     fn mean_is_not_statistical_independence_assumption() {
-        let values = [
-            diagnosis_confidence(0.2),
-            diagnosis_confidence(0.8),
-        ];
+        let values = [diagnosis_confidence(0.2), diagnosis_confidence(0.8)];
 
-        let result = mean(values)
-            .unwrap_or_else(|_| DiagnosisConfidence::zero());
+        let result = mean(values).unwrap_or_else(|_| DiagnosisConfidence::zero());
 
         assert_eq!(result, diagnosis_confidence(0.5));
     }
 
     #[test]
     fn mean_rejects_empty_input() {
-        let result = mean(
-            std::iter::empty::<DiagnosisConfidence>(),
-        );
+        let result = mean(std::iter::empty::<DiagnosisConfidence>());
 
         assert!(result.is_err());
     }
 
     #[test]
     fn aggregation_names_are_stable() {
-        assert_eq!(
-            ConfidenceAggregation::Maximum.as_str(),
-            "maximum"
-        );
-        assert_eq!(
-            ConfidenceAggregation::Minimum.as_str(),
-            "minimum"
-        );
-        assert_eq!(
-            ConfidenceAggregation::Mean.as_str(),
-            "mean"
-        );
+        assert_eq!(ConfidenceAggregation::Maximum.as_str(), "maximum");
+        assert_eq!(ConfidenceAggregation::Minimum.as_str(), "minimum");
+        assert_eq!(ConfidenceAggregation::Mean.as_str(), "mean");
         assert_eq!(
             ConfidenceAggregation::EvidenceWeightedMean.as_str(),
             "evidence_weighted_mean"
@@ -1229,22 +1144,13 @@ mod tests {
 
     #[test]
     fn basis_names_are_stable() {
-        assert_eq!(
-            ConfidenceBasis::Contributor.as_str(),
-            "contributor"
-        );
-        assert_eq!(
-            ConfidenceBasis::Aggregated.as_str(),
-            "aggregated"
-        );
+        assert_eq!(ConfidenceBasis::Contributor.as_str(), "contributor");
+        assert_eq!(ConfidenceBasis::Aggregated.as_str(), "aggregated");
         assert_eq!(
             ConfidenceBasis::InsufficientEvidence.as_str(),
             "insufficient_evidence"
         );
-        assert_eq!(
-            ConfidenceBasis::Conflicted.as_str(),
-            "conflicted"
-        );
+        assert_eq!(ConfidenceBasis::Conflicted.as_str(), "conflicted");
     }
 
     #[test]
@@ -1253,44 +1159,22 @@ mod tests {
 
         let result = analyzer
             .analyze(std::iter::empty::<DiagnosisFinding>())
-            .unwrap_or_else(|_| {
-                ConfidenceAssessment::empty(
-                    ConfidenceAggregation::Maximum,
-                )
-            });
+            .unwrap_or_else(|_| ConfidenceAssessment::empty(ConfidenceAggregation::Maximum));
 
-        assert_eq!(
-            result.confidence(),
-            DiagnosisConfidence::zero()
-        );
-        assert_eq!(
-            result.basis(),
-            ConfidenceBasis::InsufficientEvidence
-        );
+        assert_eq!(result.confidence(), DiagnosisConfidence::zero());
+        assert_eq!(result.basis(), ConfidenceBasis::InsufficientEvidence);
         assert!(!result.is_actionable());
     }
 
     #[test]
     fn confidence_summary_is_stable() {
-        let assessment = ConfidenceAssessment::empty(
-            ConfidenceAggregation::Maximum,
-        );
+        let assessment = ConfidenceAssessment::empty(ConfidenceAggregation::Maximum);
 
-        let summary =
-            ConfidenceSummary::from_assessment(&assessment);
+        let summary = ConfidenceSummary::from_assessment(&assessment);
 
-        assert_eq!(
-            summary.confidence(),
-            DiagnosisConfidence::zero()
-        );
-        assert_eq!(
-            summary.basis(),
-            ConfidenceBasis::InsufficientEvidence
-        );
-        assert_eq!(
-            summary.aggregation(),
-            ConfidenceAggregation::Maximum
-        );
+        assert_eq!(summary.confidence(), DiagnosisConfidence::zero());
+        assert_eq!(summary.basis(), ConfidenceBasis::InsufficientEvidence);
+        assert_eq!(summary.aggregation(), ConfidenceAggregation::Maximum);
         assert_eq!(summary.findings(), 0);
         assert_eq!(summary.evidence(), 0);
         assert_eq!(summary.unique_signals(), 0);
@@ -1299,19 +1183,14 @@ mod tests {
 
     #[test]
     fn detection_confidence_contract_is_not_reimplemented() {
-        let value =
-            DetectionConfidence::new(0.75);
+        let value = DetectionConfidence::new(0.75);
 
         assert!(value.is_ok());
     }
 
     #[test]
     fn detection_identity_contract_is_available_without_hardware_assumptions() {
-        let detector =
-            DetectorIdentity::new(
-                "test-detector",
-                "1",
-            );
+        let detector = DetectorIdentity::new("test-detector", "1");
 
         assert!(detector.is_ok());
     }
@@ -1325,27 +1204,18 @@ mod tests {
 
     #[test]
     fn detection_classification_remains_distinct_from_diagnosis_confidence() {
-        let classification =
-            DetectionClassification::Anomaly;
+        let classification = DetectionClassification::Anomaly;
 
-        assert_eq!(
-            classification,
-            DetectionClassification::Anomaly
-        );
+        assert_eq!(classification, DetectionClassification::Anomaly);
 
-        let confidence =
-            diagnosis_confidence(0.5);
+        let confidence = diagnosis_confidence(0.5);
 
         assert_eq!(confidence.value(), 0.5);
     }
 
     #[test]
     fn sequence_identity_is_not_a_machine_size() {
-        let sequence =
-            DetectionSequence::new(
-                NonZeroU64::new(1)
-                    .unwrap_or_else(|| NonZeroU64::MIN),
-            );
+        let sequence = DetectionSequence::new(NonZeroU64::new(1).unwrap_or(NonZeroU64::MIN));
 
         assert_eq!(sequence.value(), 1);
     }
@@ -1356,9 +1226,6 @@ mod tests {
             DIAGNOSIS_CONFIDENCE_SCHEMA_ID,
             "zamani.quantum.resilience.diagnosis.confidence"
         );
-        assert_eq!(
-            DIAGNOSIS_CONFIDENCE_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(DIAGNOSIS_CONFIDENCE_SCHEMA_VERSION, 1);
     }
 }

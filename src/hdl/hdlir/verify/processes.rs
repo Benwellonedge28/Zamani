@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -69,22 +68,10 @@
 
 use std::collections::BTreeMap;
 
-use crate::hdl::hdlir::errors::{
-    HdlirBudgetKind,
-    HdlirError,
-    HdlirResult,
-};
-use crate::hdl::hdlir::ids::{
-    HdlirClockDomainId,
-    HdlirProcessId,
-    HdlirRegionId,
-};
+use crate::hdl::hdlir::errors::{HdlirBudgetKind, HdlirError, HdlirResult};
+use crate::hdl::hdlir::ids::{HdlirClockDomainId, HdlirProcessId, HdlirRegionId};
 use crate::hdl::hdlir::ir::clocks::HdlirClockDomains;
-use crate::hdl::hdlir::ir::processes::{
-    HdlirProcess,
-    HdlirProcessEvent,
-    HdlirProcessTable,
-};
+use crate::hdl::hdlir::ir::processes::{HdlirProcess, HdlirProcessEvent, HdlirProcessTable};
 
 /// Required graph- and schema-aware process verification services.
 ///
@@ -106,10 +93,7 @@ pub trait ProcessVerificationContext {
     ///
     /// Return a structured error for an unknown process kind, invalid
     /// attributes, incompatible schema versions, or unsupported semantics.
-    fn validate_process_kind(
-        &self,
-        process: &HdlirProcess,
-    ) -> HdlirResult<()>;
+    fn validate_process_kind(&self, process: &HdlirProcess) -> HdlirResult<()>;
 
     /// Validate the process's body region against the complete graph.
     ///
@@ -130,10 +114,7 @@ pub trait ProcessVerificationContext {
     /// Return a structured error for missing or incorrectly owned regions,
     /// malformed blocks, illegal assignments, invalid process semantics, or
     /// unsupported body constructs.
-    fn validate_body_region(
-        &self,
-        process: &HdlirProcess,
-    ) -> HdlirResult<()>;
+    fn validate_body_region(&self, process: &HdlirProcess) -> HdlirResult<()>;
 
     /// Validate one event's source, edge, qualifiers, and process relationship.
     ///
@@ -151,11 +132,7 @@ pub trait ProcessVerificationContext {
     /// Return a structured error for a missing source, invalid source kind,
     /// illegal edge/qualifier combination, invalid scope, or unsupported
     /// event semantics.
-    fn validate_event(
-        &self,
-        process: &HdlirProcess,
-        event: &HdlirProcessEvent,
-    ) -> HdlirResult<()>;
+    fn validate_event(&self, process: &HdlirProcess, event: &HdlirProcessEvent) -> HdlirResult<()>;
 
     /// Validate a process's explicit clock-domain reference.
     ///
@@ -278,8 +255,7 @@ pub fn verify_processes<C: ProcessVerificationContext>(
     verifier.consume_work("validating HDLIR clock-domain structures")?;
     clock_domains.validate_structure()?;
 
-    let mut body_region_owners: BTreeMap<HdlirRegionId, HdlirProcessId> =
-        BTreeMap::new();
+    let mut body_region_owners: BTreeMap<HdlirRegionId, HdlirProcessId> = BTreeMap::new();
 
     for process in processes.iter() {
         verifier.consume_work("checking an HDLIR process")?;
@@ -287,16 +263,11 @@ pub fn verify_processes<C: ProcessVerificationContext>(
         process.validate_structure()?;
         verifier.increment_processes()?;
 
-        if let Some(previous) =
-            body_region_owners.insert(process.body_region(), process.id())
-        {
+        if let Some(previous) = body_region_owners.insert(process.body_region(), process.id()) {
             return Err(HdlirError::DuplicateEntity {
                 entity_kind: "HDLIR process body-region ownership",
                 identity: process.body_region().to_string(),
-                scope: Some(format!(
-                    "processes {previous} and {}",
-                    process.id()
-                )),
+                scope: Some(format!("processes {previous} and {}", process.id())),
             });
         }
 
@@ -330,8 +301,8 @@ pub fn verify_processes<C: ProcessVerificationContext>(
         }
     }
 
-    verifier.report.distinct_body_regions_checked =
-        u128::try_from(body_region_owners.len()).map_err(|_| {
+    verifier.report.distinct_body_regions_checked = u128::try_from(body_region_owners.len())
+        .map_err(|_| {
             HdlirError::invalid_invariant(
                 "process_verification.counter_range",
                 "body-region count cannot be represented as u128",
@@ -371,25 +342,22 @@ impl ProcessVerifier {
     }
 
     fn increment_processes(&mut self) -> HdlirResult<()> {
-        self.report.processes_checked = self
-            .report
-            .processes_checked
-            .checked_add(1)
-            .ok_or_else(|| {
-                HdlirError::invalid_invariant(
-                    "process_verification.counter_range",
-                    "process counter overflowed u128",
-                )
-            })?;
+        self.report.processes_checked =
+            self.report
+                .processes_checked
+                .checked_add(1)
+                .ok_or_else(|| {
+                    HdlirError::invalid_invariant(
+                        "process_verification.counter_range",
+                        "process counter overflowed u128",
+                    )
+                })?;
         Ok(())
     }
 
     fn increment_events(&mut self) -> HdlirResult<()> {
-        self.report.events_checked = self
-            .report
-            .events_checked
-            .checked_add(1)
-            .ok_or_else(|| {
+        self.report.events_checked =
+            self.report.events_checked.checked_add(1).ok_or_else(|| {
                 HdlirError::invalid_invariant(
                     "process_verification.counter_range",
                     "event counter overflowed u128",
@@ -429,10 +397,7 @@ impl ProcessVerifier {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        ProcessVerificationBudget,
-        ProcessVerificationReport,
-    };
+    use super::{ProcessVerificationBudget, ProcessVerificationReport};
 
     #[test]
     fn unbounded_budget_has_no_semantic_process_ceiling() {
@@ -441,10 +406,7 @@ mod tests {
 
     #[test]
     fn explicit_budget_is_an_operational_limit() {
-        assert_eq!(
-            ProcessVerificationBudget::new(23).max_items,
-            Some(23)
-        );
+        assert_eq!(ProcessVerificationBudget::new(23).max_items, Some(23));
     }
 
     #[test]

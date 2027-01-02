@@ -237,7 +237,7 @@ pub type FeatureResult<T> = Result<T, FeatureError>;
 
 /// Errors produced by feature schema construction, extraction, validation,
 /// encoding, and normalization.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum FeatureError {
     /// A feature identifier or schema identifier is invalid.
     InvalidIdentifier {
@@ -366,10 +366,7 @@ impl fmt::Display for FeatureError {
             Self::NormalizationFailure { feature, reason } => {
                 write!(f, "normalization failed for `{feature}`: {reason}")
             }
-            Self::ExtractionFailure {
-                extractor,
-                reason,
-            } => {
+            Self::ExtractionFailure { extractor, reason } => {
                 write!(f, "feature extractor `{extractor}` failed: {reason}")
             }
             Self::Unsupported { operation } => {
@@ -389,22 +386,16 @@ impl Error for FeatureError {}
 ///
 /// A feature identifier is semantic, not positional. Position is determined
 /// by the schema.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FeatureId(String);
 
 impl FeatureId {
     /// Creates a validated feature identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeatureResult<Self> {
         let value = value.into();
 
@@ -438,22 +429,16 @@ impl fmt::Display for FeatureId {
 }
 
 /// Stable feature-schema identifier.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FeatureSchemaId(String);
 
 impl FeatureSchemaId {
     /// Creates a validated schema identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
     pub fn new<S: Into<String>>(value: S) -> FeatureResult<Self> {
         let value = value.into();
 
@@ -481,18 +466,7 @@ impl fmt::Display for FeatureSchemaId {
 }
 
 /// Version of a feature schema.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct FeatureSchemaVersion {
     /// Major schema version.
     pub major: u64,
@@ -560,6 +534,14 @@ pub enum FeatureType {
 
 impl FeatureType {
     /// Validates a raw numerical value against the semantic feature type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature value is invalid.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate(&self, value: f64) -> FeatureResult<()> {
         if !value.is_finite() {
             return Err(FeatureError::InvalidValue {
@@ -661,6 +643,14 @@ pub enum Normalization {
 
 impl Normalization {
     /// Validates normalization parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A schema is invalid; or when `validate_finite` fails.
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
     pub fn validate(&self) -> FeatureResult<()> {
         match self {
             Self::None | Self::Log1p => Ok(()),
@@ -709,15 +699,11 @@ impl Normalization {
                 standard_deviation,
             } => {
                 validate_finite(*mean, "normalization.mean")?;
-                validate_finite(
-                    *standard_deviation,
-                    "normalization.standard_deviation",
-                )?;
+                validate_finite(*standard_deviation, "normalization.standard_deviation")?;
 
                 if *standard_deviation <= 0.0 {
                     return Err(FeatureError::InvalidSchema {
-                        reason: "z-score standard deviation must be positive"
-                            .to_owned(),
+                        reason: "z-score standard deviation must be positive".to_owned(),
                     });
                 }
 
@@ -727,8 +713,7 @@ impl Normalization {
             Self::Custom { id } => {
                 if id.trim().is_empty() {
                     return Err(FeatureError::InvalidSchema {
-                        reason: "custom normalization identifier must not be empty"
-                            .to_owned(),
+                        reason: "custom normalization identifier must not be empty".to_owned(),
                     });
                 }
 
@@ -738,6 +723,10 @@ impl Normalization {
     }
 
     /// Applies the normalization transform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature value cannot be normalized using the requested transform; the requested operation is unsupported; or when `validate_finite` or `validate` fails.
     pub fn apply(&self, value: f64) -> FeatureResult<f64> {
         validate_finite(value, "feature")?;
         self.validate()?;
@@ -780,7 +769,9 @@ impl Normalization {
             }
         };
 
-        validate_finite(result, "normalized feature")
+        validate_finite(result, "normalized feature")?;
+
+        Ok(result)
     }
 }
 
@@ -816,6 +807,10 @@ pub enum MissingValuePolicy {
 
 impl MissingValuePolicy {
     /// Validates policy configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when validation finds a violated invariant.
     pub fn validate(&self) -> FeatureResult<()> {
         match self {
             Self::Reject | Self::Mean | Self::Median | Self::Previous => Ok(()),
@@ -877,6 +872,10 @@ pub struct FeatureDefinition {
 
 impl FeatureDefinition {
     /// Validates the definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature definition is invalid; or when `validate` or `validate_finite` fails.
     pub fn validate(&self) -> FeatureResult<()> {
         if self.description.trim().is_empty() {
             return Err(FeatureError::InvalidDefinition {
@@ -918,6 +917,10 @@ impl FeatureDefinition {
     }
 
     /// Validates and normalizes a present value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature value is invalid; A feature value cannot be normalized using the requested transform; or when `validate_finite_for_feature` or `validate` fails.
     pub fn process(&self, value: f64) -> FeatureResult<f64> {
         validate_finite_for_feature(&self.id, value)?;
 
@@ -949,12 +952,10 @@ impl FeatureDefinition {
         self.normalization
             .apply(value)
             .map_err(|error| match error {
-                FeatureError::NormalizationFailure { .. } => {
-                    FeatureError::NormalizationFailure {
-                        feature: self.id.to_string(),
-                        reason: "normalization failed".to_owned(),
-                    }
-                }
+                FeatureError::NormalizationFailure { .. } => FeatureError::NormalizationFailure {
+                    feature: self.id.to_string(),
+                    reason: "normalization failed".to_owned(),
+                },
                 other => other,
             })
     }
@@ -987,6 +988,10 @@ pub struct FeatureSchema {
 
 impl FeatureSchema {
     /// Creates and validates a schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when `validate` fails.
     pub fn new(
         id: FeatureSchemaId,
         version: FeatureSchemaVersion,
@@ -1007,6 +1012,10 @@ impl FeatureSchema {
     }
 
     /// Validates the complete schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A schema is invalid; duplicate feature identifier; or when `validate` fails.
     pub fn validate(&self) -> FeatureResult<()> {
         if self.description.trim().is_empty() {
             return Err(FeatureError::InvalidSchema {
@@ -1031,13 +1040,13 @@ impl FeatureSchema {
 
     /// Returns the number of declared features.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.features.len()
     }
 
     /// Returns whether the schema contains no features.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.features.is_empty()
     }
 
@@ -1073,6 +1082,10 @@ pub struct FeatureValue {
 
 impl FeatureValue {
     /// Creates a raw observed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when `validate_finite_for_feature` fails.
     pub fn observed(feature: FeatureId, value: f64) -> FeatureResult<Self> {
         validate_finite_for_feature(&feature, value)?;
 
@@ -1084,6 +1097,10 @@ impl FeatureValue {
     }
 
     /// Creates an explicitly imputed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when `validate_finite_for_feature` fails.
     pub fn imputed(feature: FeatureId, value: f64) -> FeatureResult<Self> {
         validate_finite_for_feature(&feature, value)?;
 
@@ -1120,6 +1137,10 @@ pub struct FeatureVector {
 
 impl FeatureVector {
     /// Creates a feature vector after validating it against a schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: feature ordering is invalid; or when `validate` or `validate_finite_for_feature` fails.
     pub fn new(
         schema: &FeatureSchema,
         values: Vec<f64>,
@@ -1151,13 +1172,13 @@ impl FeatureVector {
 
     /// Returns the number of numerical features.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.values.len()
     }
 
     /// Returns whether the vector is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.values.is_empty()
     }
 
@@ -1176,6 +1197,10 @@ impl FeatureVector {
     }
 
     /// Validates the vector against a schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: the supplied feature vector does not match its schema; A schema is invalid; feature ordering is invalid; or when `validate_finite_for_feature` fails.
     pub fn validate_against(&self, schema: &FeatureSchema) -> FeatureResult<()> {
         if self.schema_id != schema.id {
             return Err(FeatureError::SchemaMismatch {
@@ -1243,7 +1268,7 @@ pub enum FeatureScope {
 impl FeatureScope {
     /// Returns a stable semantic label.
     #[must_use]
-    pub fn kind(&self) -> &'static str {
+    pub const fn kind(&self) -> &'static str {
         match self {
             Self::Execution => "execution",
             Self::Device => "device",
@@ -1278,7 +1303,7 @@ pub struct FeatureContext {
 impl FeatureContext {
     /// Creates execution-scoped context.
     #[must_use]
-    pub fn execution() -> Self {
+    pub const fn execution() -> Self {
         Self {
             scope: FeatureScope::Execution,
             execution_id: None,
@@ -1288,10 +1313,11 @@ impl FeatureContext {
     }
 
     /// Adds an execution identifier.
-    pub fn with_execution_id<S: Into<String>>(
-        mut self,
-        id: S,
-    ) -> FeatureResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
+    pub fn with_execution_id<S: Into<String>>(mut self, id: S) -> FeatureResult<Self> {
         let id = id.into();
 
         if id.trim().is_empty() {
@@ -1306,10 +1332,11 @@ impl FeatureContext {
     }
 
     /// Adds a resource identifier.
-    pub fn with_resource_id<S: Into<String>>(
-        mut self,
-        id: S,
-    ) -> FeatureResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
+    pub fn with_resource_id<S: Into<String>>(mut self, id: S) -> FeatureResult<Self> {
         let id = id.into();
 
         if id.trim().is_empty() {
@@ -1324,6 +1351,10 @@ impl FeatureContext {
     }
 
     /// Adds deterministic metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
     pub fn with_attribute<S1: Into<String>, S2: Into<String>>(
         mut self,
         key: S1,
@@ -1378,6 +1409,10 @@ pub struct FeatureProvenance {
 
 impl FeatureProvenance {
     /// Creates validated provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
     pub fn new<S1: Into<String>, S2: Into<String>>(
         extractor_id: S1,
         extractor_version: S2,
@@ -1414,10 +1449,11 @@ impl FeatureProvenance {
     }
 
     /// Adds a source identifier.
-    pub fn add_source_id<S: Into<String>>(
-        &mut self,
-        source_id: S,
-    ) -> FeatureResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature identifier or schema identifier is invalid.
+    pub fn add_source_id<S: Into<String>>(&mut self, source_id: S) -> FeatureResult<()> {
         let source_id = source_id.into();
 
         if source_id.trim().is_empty() {
@@ -1449,35 +1485,31 @@ pub struct FeatureSet {
 impl FeatureSet {
     /// Creates a feature set after validating vector/schema/provenance
     /// consistency.
-    pub fn new(
-        vector: FeatureVector,
-        provenance: FeatureProvenance,
-    ) -> FeatureResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: the supplied feature vector does not match its schema; A schema is invalid.
+    pub fn new(vector: FeatureVector, provenance: FeatureProvenance) -> FeatureResult<Self> {
         if vector.schema_id != provenance.schema_id {
             return Err(FeatureError::SchemaMismatch {
-                expected: provenance.schema_id.clone(),
-                actual: vector.schema_id.clone(),
+                expected: provenance.schema_id,
+                actual: vector.schema_id,
             });
         }
 
         if vector.schema_version != provenance.schema_version {
             return Err(FeatureError::InvalidSchema {
-                reason: "feature vector and provenance schema versions differ"
-                    .to_owned(),
+                reason: "feature vector and provenance schema versions differ".to_owned(),
             });
         }
 
         if vector.contains_imputed_values != provenance.contains_imputed_values {
             return Err(FeatureError::InvalidSchema {
-                reason: "feature vector and provenance disagree about imputation"
-                    .to_owned(),
+                reason: "feature vector and provenance disagree about imputation".to_owned(),
             });
         }
 
-        Ok(Self {
-            vector,
-            provenance,
-        })
+        Ok(Self { vector, provenance })
     }
 
     /// Returns the numerical model input.
@@ -1510,6 +1542,10 @@ pub trait FeatureExtractor<Observation>: Send + Sync {
     fn schema(&self) -> &FeatureSchema;
 
     /// Extracts a feature set from explicit input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when the input violates this function's preconditions.
     fn extract(
         &self,
         observation: &Observation,
@@ -1533,6 +1569,10 @@ pub struct FeatureAssembler {
 
 impl FeatureAssembler {
     /// Creates an empty assembler for a validated schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] when `validate` fails.
     pub fn new(schema: FeatureSchema) -> FeatureResult<Self> {
         schema.validate()?;
 
@@ -1544,7 +1584,7 @@ impl FeatureAssembler {
 
     /// Returns the schema.
     #[must_use]
-    pub fn schema(&self) -> &FeatureSchema {
+    pub const fn schema(&self) -> &FeatureSchema {
         &self.schema
     }
 
@@ -1552,31 +1592,44 @@ impl FeatureAssembler {
     ///
     /// Duplicate insertion is rejected rather than silently replacing an
     /// existing value.
-    pub fn insert(
-        &mut self,
-        value: FeatureValue,
-    ) -> FeatureResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: duplicate feature identifier; unknown feature identifier; or when `definition` or `process` fails.
+    pub fn insert(&mut self, value: FeatureValue) -> FeatureResult<()> {
         if self.values.contains_key(&value.feature) {
             return Err(FeatureError::DuplicateFeature {
                 feature: value.feature.to_string(),
             });
         }
 
-        let definition = self
-            .schema
-            .definition(&value.feature)
-            .ok_or_else(|| FeatureError::UnknownFeature {
-                feature: value.feature.to_string(),
-            })?;
+        let definition =
+            self.schema
+                .definition(&value.feature)
+                .ok_or_else(|| FeatureError::UnknownFeature {
+                    feature: value.feature.to_string(),
+                })?;
 
-        definition.process(value.value)?;
+        // Store the processed value, exactly as `insert_missing` does, so a
+        // vector carries normalized values whichever way they arrived.
+        let processed = definition.process(value.value)?;
 
-        self.values.insert(value.feature.clone(), value);
+        self.values.insert(
+            value.feature.clone(),
+            FeatureValue {
+                value: processed,
+                ..value
+            },
+        );
 
         Ok(())
     }
 
     /// Inserts a missing feature according to its schema policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: duplicate feature identifier; unknown feature identifier; A feature value is missing and the schema does not permit it; or when `definition` or `process` fails.
     pub fn insert_missing(
         &mut self,
         feature: &FeatureId,
@@ -1588,12 +1641,12 @@ impl FeatureAssembler {
             });
         }
 
-        let definition = self
-            .schema
-            .definition(feature)
-            .ok_or_else(|| FeatureError::UnknownFeature {
-                feature: feature.to_string(),
-            })?;
+        let definition =
+            self.schema
+                .definition(feature)
+                .ok_or_else(|| FeatureError::UnknownFeature {
+                    feature: feature.to_string(),
+                })?;
 
         let value = match &definition.missing_value {
             MissingValuePolicy::Reject => {
@@ -1604,15 +1657,15 @@ impl FeatureAssembler {
 
             MissingValuePolicy::Constant(value) => *value,
 
-            MissingValuePolicy::Mean | MissingValuePolicy::Median | MissingValuePolicy::Previous => {
+            MissingValuePolicy::Mean
+            | MissingValuePolicy::Median
+            | MissingValuePolicy::Previous => {
                 replacement.ok_or_else(|| FeatureError::MissingValue {
                     feature: feature.to_string(),
                 })?
             }
 
-            MissingValuePolicy::Indicator { fallback } => {
-                replacement.unwrap_or(*fallback)
-            }
+            MissingValuePolicy::Indicator { fallback } => replacement.unwrap_or(*fallback),
         };
 
         let processed = definition.process(value)?;
@@ -1630,6 +1683,10 @@ impl FeatureAssembler {
     }
 
     /// Finalizes the assembler into an ordered feature vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureError`] in these cases: A feature value is missing and the schema does not permit it.
     pub fn build(self) -> FeatureResult<FeatureVector> {
         let mut values = Vec::with_capacity(self.schema.features.len());
         let mut contains_imputed_values = false;
@@ -1655,11 +1712,7 @@ impl FeatureAssembler {
             }
         }
 
-        FeatureVector::new(
-            &self.schema,
-            values,
-            contains_imputed_values,
-        )
+        FeatureVector::new(&self.schema, values, contains_imputed_values)
     }
 }
 
@@ -1680,10 +1733,7 @@ fn validate_finite(value: f64, field: &str) -> FeatureResult<()> {
 }
 
 /// Validates a finite feature value with the feature identifier attached.
-fn validate_finite_for_feature(
-    feature: &FeatureId,
-    value: f64,
-) -> FeatureResult<()> {
+fn validate_finite_for_feature(feature: &FeatureId, value: f64) -> FeatureResult<()> {
     if !value.is_finite() {
         return Err(FeatureError::InvalidValue {
             feature: feature.to_string(),
@@ -1699,6 +1749,10 @@ fn validate_finite_for_feature(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1751,25 +1805,16 @@ mod tests {
     #[test]
     fn assembler_preserves_schema_order() {
         let schema = schema();
-        let mut assembler = FeatureAssembler::new(schema.clone()).unwrap();
+        let mut assembler = FeatureAssembler::new(schema).unwrap();
 
         assembler
-            .insert(
-                FeatureValue::observed(
-                    FeatureId::new("latency").unwrap(),
-                    9.0,
-                )
-                .unwrap(),
-            )
+            .insert(FeatureValue::observed(FeatureId::new("latency").unwrap(), 9.0).unwrap())
             .unwrap();
 
         assembler
             .insert(
-                FeatureValue::observed(
-                    FeatureId::new("failure_probability").unwrap(),
-                    0.25,
-                )
-                .unwrap(),
+                FeatureValue::observed(FeatureId::new("failure_probability").unwrap(), 0.25)
+                    .unwrap(),
             )
             .unwrap();
 
@@ -1789,11 +1834,7 @@ mod tests {
         let mut assembler = FeatureAssembler::new(schema).unwrap();
 
         let result = assembler.insert(
-            FeatureValue::observed(
-                FeatureId::new("failure_probability").unwrap(),
-                1.5,
-            )
-            .unwrap(),
+            FeatureValue::observed(FeatureId::new("failure_probability").unwrap(), 1.5).unwrap(),
         );
 
         assert!(result.is_err());
@@ -1801,18 +1842,13 @@ mod tests {
 
     #[test]
     fn non_finite_values_are_rejected() {
-        let schema = schema();
-        let mut assembler = FeatureAssembler::new(schema).unwrap();
-
-        let result = assembler.insert(
-            FeatureValue::observed(
-                FeatureId::new("failure_probability").unwrap(),
-                f64::NAN,
-            )
-            .unwrap(),
-        );
+        // Non-finite values are refused as soon as a value is built, before
+        // any assembler sees them.
+        let result =
+            FeatureValue::observed(FeatureId::new("failure_probability").unwrap(), f64::NAN);
 
         assert!(result.is_err());
+        assert!(FeatureValue::imputed(FeatureId::new("latency").unwrap(), f64::INFINITY).is_err());
     }
 
     #[test]
@@ -1826,13 +1862,9 @@ mod tests {
             .insert(FeatureValue::observed(feature.clone(), 0.1).unwrap())
             .unwrap();
 
-        let result =
-            assembler.insert(FeatureValue::observed(feature, 0.2).unwrap());
+        let result = assembler.insert(FeatureValue::observed(feature, 0.2).unwrap());
 
-        assert!(matches!(
-            result,
-            Err(FeatureError::DuplicateFeature { .. })
-        ));
+        assert!(matches!(result, Err(FeatureError::DuplicateFeature { .. })));
     }
 
     #[test]
@@ -1842,11 +1874,8 @@ mod tests {
 
         assembler
             .insert(
-                FeatureValue::observed(
-                    FeatureId::new("failure_probability").unwrap(),
-                    0.2,
-                )
-                .unwrap(),
+                FeatureValue::observed(FeatureId::new("failure_probability").unwrap(), 0.2)
+                    .unwrap(),
             )
             .unwrap();
 
@@ -1906,21 +1935,10 @@ mod tests {
     fn feature_provenance_matches_schema() {
         let schema = schema();
 
-        let provenance = FeatureProvenance::new(
-            "execution-features",
-            "1.0.0",
-            &schema,
-            true,
-            false,
-        )
-        .unwrap();
+        let provenance =
+            FeatureProvenance::new("execution-features", "1.0.0", &schema, true, false).unwrap();
 
-        let vector = FeatureVector::new(
-            &schema,
-            vec![0.2, 1.0],
-            false,
-        )
-        .unwrap();
+        let vector = FeatureVector::new(&schema, vec![0.2, 1.0], false).unwrap();
 
         let set = FeatureSet::new(vector, provenance).unwrap();
 

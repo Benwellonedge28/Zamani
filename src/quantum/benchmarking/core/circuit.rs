@@ -104,7 +104,7 @@
 //! - `crate::quantum::ir::GateKind`;
 //! - `crate::quantum::ir::CircuitStatistics`;
 //! - `crate::quantum::ir::analyze`;
-//! - `crate::quantum::ir::validate_circuit`.
+//! - `crate::quantum::ir::validation::validate_circuit`.
 //!
 //! Future benchmarking files should depend on `BenchmarkCircuit`, not the
 //! other way around.
@@ -128,16 +128,9 @@
 
 use std::fmt;
 
-use crate::quantum::ir::{
-    analyze,
-    validate_circuit,
-    CircuitError,
-    CircuitId,
-    CircuitStatistics,
-    Gate,
-    GateKind,
-    QuantumCircuit,
-};
+use crate::quantum::ir::operation::Operation;
+use crate::quantum::ir::validation::validate_circuit;
+use crate::quantum::ir::{analyze, CircuitError, CircuitId, CircuitStatistics, QuantumCircuit};
 
 // =============================================================================
 // Constants
@@ -152,10 +145,10 @@ pub const BENCHMARK_CIRCUIT_SCHEMA_VERSION: u16 = 1;
 /// Initial value for the deterministic structural fingerprint.
 ///
 /// FNV-1a is used here only as a deterministic non-cryptographic fingerprint.
-const FNV_OFFSET_BASIS: u64 = 0xcbf29ce484222325;
+const FNV_OFFSET_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 
 /// FNV-1a multiplication constant.
-const FNV_PRIME: u64 = 0x100000001b3;
+const FNV_PRIME: u64 = 0x0100_0000_01b3;
 
 // =============================================================================
 // Circuit identity
@@ -164,9 +157,10 @@ const FNV_PRIME: u64 = 0x100000001b3;
 /// Logical role of a circuit inside a benchmark experiment.
 ///
 /// The role is descriptive metadata. It does not affect execution semantics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum BenchmarkCircuitRole {
     /// Generic benchmark circuit.
+    #[default]
     Generic,
 
     /// Reference circuit used as a control/baseline.
@@ -192,12 +186,6 @@ pub enum BenchmarkCircuitRole {
 
     /// Circuit representing a logical operation/workload.
     Logical,
-}
-
-impl Default for BenchmarkCircuitRole {
-    fn default() -> Self {
-        Self::Generic
-    }
 }
 
 impl fmt::Display for BenchmarkCircuitRole {
@@ -229,7 +217,7 @@ impl fmt::Display for BenchmarkCircuitRole {
 ///
 /// The generator implementation and its version belong to the future
 /// provenance layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct BenchmarkCircuitGeneration {
     /// User/experiment supplied deterministic seed.
     seed: u64,
@@ -245,11 +233,8 @@ pub struct BenchmarkCircuitGeneration {
 
 impl BenchmarkCircuitGeneration {
     /// Creates deterministic generation metadata.
-    pub const fn new(
-        seed: u64,
-        sequence_index: u64,
-        generator_revision: u32,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(seed: u64, sequence_index: u64, generator_revision: u32) -> Self {
         Self {
             seed,
             sequence_index,
@@ -273,16 +258,6 @@ impl BenchmarkCircuitGeneration {
     #[must_use]
     pub const fn generator_revision(self) -> u32 {
         self.generator_revision
-    }
-}
-
-impl Default for BenchmarkCircuitGeneration {
-    fn default() -> Self {
-        Self {
-            seed: 0,
-            sequence_index: 0,
-            generator_revision: 0,
-        }
     }
 }
 
@@ -318,6 +293,10 @@ pub struct BenchmarkCircuitDescriptor {
 
 impl BenchmarkCircuitDescriptor {
     /// Creates a validated descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] when the arguments are invalid.
     pub fn new<B, E>(
         benchmark_id: B,
         experiment_id: E,
@@ -331,13 +310,17 @@ impl BenchmarkCircuitDescriptor {
         Self::with_case_id(
             benchmark_id,
             experiment_id,
-            None,
+            None::<String>,
             role,
             generation,
         )
     }
 
     /// Creates a descriptor with an optional workload/case identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] when `validate_identifier` fails.
     pub fn with_case_id<B, E, C>(
         benchmark_id: B,
         experiment_id: E,
@@ -354,15 +337,9 @@ impl BenchmarkCircuitDescriptor {
         let experiment_id = experiment_id.into();
         let case_id = case_id.map(Into::into);
 
-        validate_identifier(
-            "benchmark_id",
-            &benchmark_id,
-        )?;
+        validate_identifier("benchmark_id", &benchmark_id)?;
 
-        validate_identifier(
-            "experiment_id",
-            &experiment_id,
-        )?;
+        validate_identifier("experiment_id", &experiment_id)?;
 
         if let Some(case_id) = &case_id {
             validate_identifier("case_id", case_id)?;
@@ -380,10 +357,7 @@ impl BenchmarkCircuitDescriptor {
 
     /// Sets whether an ideal reference distribution is required.
     #[must_use]
-    pub const fn with_ideal_reference(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn with_ideal_reference(mut self, required: bool) -> Self {
         self.requires_ideal_reference = required;
         self
     }
@@ -414,9 +388,7 @@ impl BenchmarkCircuitDescriptor {
 
     /// Returns deterministic generation metadata.
     #[must_use]
-    pub const fn generation(
-        &self,
-    ) -> BenchmarkCircuitGeneration {
+    pub const fn generation(&self) -> BenchmarkCircuitGeneration {
         self.generation
     }
 
@@ -450,14 +422,9 @@ pub struct CircuitFingerprint {
 
 impl CircuitFingerprint {
     /// Creates a fingerprint from its two 64-bit components.
-    pub const fn new(
-        primary: u64,
-        secondary: u64,
-    ) -> Self {
-        Self {
-            primary,
-            secondary,
-        }
+    #[must_use]
+    pub const fn new(primary: u64, secondary: u64) -> Self {
+        Self { primary, secondary }
     }
 
     /// Returns the primary digest.
@@ -473,23 +440,15 @@ impl CircuitFingerprint {
     }
 
     /// Returns the fingerprint as a fixed-width hexadecimal string.
+    #[must_use]
     pub fn to_hex(self) -> String {
-        format!(
-            "{:016x}{:016x}",
-            self.primary,
-            self.secondary
-        )
+        format!("{:016x}{:016x}", self.primary, self.secondary)
     }
 }
 
 impl fmt::Display for CircuitFingerprint {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{:016x}{:016x}",
-            self.primary,
-            self.secondary
-        )
+        write!(f, "{:016x}{:016x}", self.primary, self.secondary)
     }
 }
 
@@ -541,9 +500,7 @@ pub struct BenchmarkCircuitResources {
 
 impl BenchmarkCircuitResources {
     /// Constructs a resource snapshot from canonical IR statistics.
-    fn from_statistics(
-        statistics: &CircuitStatistics,
-    ) -> Self {
+    const fn from_statistics(statistics: &CircuitStatistics) -> Self {
         Self {
             qubits: statistics.qubits(),
             classical_bits: statistics.classical_bits(),
@@ -675,10 +632,7 @@ pub enum BenchmarkCircuitError {
 }
 
 impl fmt::Display for BenchmarkCircuitError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field } => {
                 write!(
@@ -688,37 +642,21 @@ impl fmt::Display for BenchmarkCircuitError {
             }
 
             Self::InvalidCircuit { message } => {
-                write!(
-                    f,
-                    "invalid benchmark circuit: {message}"
-                )
+                write!(f, "invalid benchmark circuit: {message}")
             }
 
             Self::IrValidation { message } => {
-                write!(
-                    f,
-                    "canonical Quantum IR validation failed: {message}"
-                )
+                write!(f, "canonical Quantum IR validation failed: {message}")
             }
 
             Self::AnalysisFailed { message } => {
-                write!(
-                    f,
-                    "canonical Quantum IR analysis failed: {message}"
-                )
+                write!(f, "canonical Quantum IR analysis failed: {message}")
             }
 
-            Self::SequenceOverflow => {
-                f.write_str(
-                    "benchmark circuit sequence index overflow",
-                )
-            }
+            Self::SequenceOverflow => f.write_str("benchmark circuit sequence index overflow"),
 
             Self::InconsistentMetadata { message } => {
-                write!(
-                    f,
-                    "inconsistent benchmark circuit metadata: {message}"
-                )
+                write!(f, "inconsistent benchmark circuit metadata: {message}")
             }
         }
     }
@@ -748,7 +686,7 @@ impl From<CircuitError> for BenchmarkCircuitError {
 ///
 /// No backend, physical mapping, calibration, execution result, or statistical
 /// information is stored here.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BenchmarkCircuit {
     /// Canonical logical quantum circuit.
     circuit: QuantumCircuit,
@@ -775,29 +713,26 @@ impl BenchmarkCircuit {
     /// intentional: a benchmark may receive IR reconstructed from
     /// deserialization, generated by another compiler stage, or supplied by
     /// external tooling.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] in these cases: canonical Quantum IR validation failed; canonical Quantum IR statistics could not be computed; or when `validate_circuit` or `analyze` fails.
     pub fn new(
         circuit: QuantumCircuit,
         descriptor: BenchmarkCircuitDescriptor,
     ) -> Result<Self, BenchmarkCircuitError> {
-        validate_circuit(&circuit).map_err(|error| {
-            BenchmarkCircuitError::IrValidation {
-                message: error.to_string(),
-            }
+        validate_circuit(&circuit).map_err(|error| BenchmarkCircuitError::IrValidation {
+            message: error.to_string(),
         })?;
 
-        let statistics = analyze(&circuit).map_err(|error| {
-            BenchmarkCircuitError::AnalysisFailed {
+        let statistics =
+            analyze(&circuit).map_err(|error| BenchmarkCircuitError::AnalysisFailed {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
-        let resources =
-            BenchmarkCircuitResources::from_statistics(
-                &statistics,
-            );
+        let resources = BenchmarkCircuitResources::from_statistics(&statistics);
 
-        let fingerprint =
-            calculate_fingerprint(&circuit);
+        let fingerprint = calculate_fingerprint(&circuit);
 
         Ok(Self {
             circuit,
@@ -812,18 +747,21 @@ impl BenchmarkCircuit {
     /// This convenience constructor is useful for tests, generic circuit
     /// benchmarks, and protocol generators that will assign richer metadata
     /// later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] when the input violates this function's preconditions.
     pub fn generic(
         circuit: QuantumCircuit,
         benchmark_id: impl Into<String>,
         experiment_id: impl Into<String>,
     ) -> Result<Self, BenchmarkCircuitError> {
-        let descriptor =
-            BenchmarkCircuitDescriptor::new(
-                benchmark_id,
-                experiment_id,
-                BenchmarkCircuitRole::Generic,
-                BenchmarkCircuitGeneration::default(),
-            )?;
+        let descriptor = BenchmarkCircuitDescriptor::new(
+            benchmark_id,
+            experiment_id,
+            BenchmarkCircuitRole::Generic,
+            BenchmarkCircuitGeneration::default(),
+        )?;
 
         Self::new(circuit, descriptor)
     }
@@ -837,7 +775,7 @@ impl BenchmarkCircuit {
     /// The returned circuit is immutable. Benchmarking consumers must not
     /// mutate the underlying circuit after the benchmark object is created.
     #[must_use]
-    pub fn circuit(&self) -> &QuantumCircuit {
+    pub const fn circuit(&self) -> &QuantumCircuit {
         &self.circuit
     }
 
@@ -858,9 +796,7 @@ impl BenchmarkCircuit {
 
     /// Returns the underlying IR version.
     #[must_use]
-    pub const fn ir_version(
-        &self,
-    ) -> crate::quantum::ir::IrVersion {
+    pub const fn ir_version(&self) -> crate::quantum::ir::IrVersion {
         self.circuit.version()
     }
 
@@ -872,36 +808,31 @@ impl BenchmarkCircuit {
 
     /// Returns the number of logical classical bits.
     #[must_use]
-    pub const fn num_classical_bits(
-        &self,
-    ) -> usize {
+    pub const fn num_classical_bits(&self) -> usize {
         self.circuit.num_classical_bits()
     }
 
-    /// Returns the ordered immutable gate sequence.
+    /// Returns the ordered immutable operation sequence.
     #[must_use]
-    pub fn operations(&self) -> &[Gate] {
-        self.circuit.operations()
+    pub fn operations(&self) -> &[Operation] {
+        self.circuit.operation_slice()
     }
 
-    /// Returns one gate by sequence index.
+    /// Returns one operation by sequence index.
     #[must_use]
-    pub fn operation(
-        &self,
-        index: usize,
-    ) -> Option<&Gate> {
-        self.circuit.get(index)
+    pub fn operation(&self, index: usize) -> Option<&Operation> {
+        self.circuit.operation(index)
     }
 
     /// Returns the number of logical operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.circuit.len()
     }
 
     /// Returns whether the circuit contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.circuit.is_empty()
     }
 
@@ -911,9 +842,7 @@ impl BenchmarkCircuit {
 
     /// Returns the complete benchmark descriptor.
     #[must_use]
-    pub fn descriptor(
-        &self,
-    ) -> &BenchmarkCircuitDescriptor {
+    pub const fn descriptor(&self) -> &BenchmarkCircuitDescriptor {
         &self.descriptor
     }
 
@@ -937,25 +866,19 @@ impl BenchmarkCircuit {
 
     /// Returns the circuit role.
     #[must_use]
-    pub const fn role(
-        &self,
-    ) -> BenchmarkCircuitRole {
+    pub const fn role(&self) -> BenchmarkCircuitRole {
         self.descriptor.role()
     }
 
     /// Returns deterministic generation metadata.
     #[must_use]
-    pub const fn generation(
-        &self,
-    ) -> BenchmarkCircuitGeneration {
+    pub const fn generation(&self) -> BenchmarkCircuitGeneration {
         self.descriptor.generation()
     }
 
     /// Returns whether the benchmark requires an ideal reference.
     #[must_use]
-    pub const fn requires_ideal_reference(
-        &self,
-    ) -> bool {
+    pub const fn requires_ideal_reference(&self) -> bool {
         self.descriptor.requires_ideal_reference()
     }
 
@@ -968,9 +891,7 @@ impl BenchmarkCircuit {
     /// These values are derived from canonical Quantum IR analysis and do not
     /// describe physical execution.
     #[must_use]
-    pub const fn resources(
-        &self,
-    ) -> BenchmarkCircuitResources {
+    pub const fn resources(&self) -> BenchmarkCircuitResources {
         self.resources
     }
 
@@ -982,49 +903,37 @@ impl BenchmarkCircuit {
 
     /// Returns the number of one-qubit gates.
     #[must_use]
-    pub const fn single_qubit_gate_count(
-        &self,
-    ) -> usize {
+    pub const fn single_qubit_gate_count(&self) -> usize {
         self.resources.single_qubit_gates()
     }
 
     /// Returns the number of two-qubit gates.
     #[must_use]
-    pub const fn two_qubit_gate_count(
-        &self,
-    ) -> usize {
+    pub const fn two_qubit_gate_count(&self) -> usize {
         self.resources.two_qubit_gates()
     }
 
     /// Returns the number of gates containing three or more operands.
     #[must_use]
-    pub const fn multi_qubit_gate_count(
-        &self,
-    ) -> usize {
+    pub const fn multi_qubit_gate_count(&self) -> usize {
         self.resources.multi_qubit_gates()
     }
 
     /// Returns the number of parameterized gates.
     #[must_use]
-    pub const fn parameterized_gate_count(
-        &self,
-    ) -> usize {
+    pub const fn parameterized_gate_count(&self) -> usize {
         self.resources.parameterized_gates()
     }
 
     /// Returns the number of measurement operations.
     #[must_use]
-    pub const fn measurement_count(
-        &self,
-    ) -> usize {
+    pub const fn measurement_count(&self) -> usize {
         self.resources.measurements()
     }
 
     /// Returns the number of reset operations.
     #[must_use]
-    pub const fn reset_count(
-        &self,
-    ) -> usize {
+    pub const fn reset_count(&self) -> usize {
         self.resources.resets()
     }
 
@@ -1034,9 +943,7 @@ impl BenchmarkCircuit {
 
     /// Returns the deterministic structural fingerprint.
     #[must_use]
-    pub const fn fingerprint(
-        &self,
-    ) -> CircuitFingerprint {
+    pub const fn fingerprint(&self) -> CircuitFingerprint {
         self.fingerprint
     }
 
@@ -1051,15 +958,9 @@ impl BenchmarkCircuit {
     ///
     /// Benchmark descriptor metadata is deliberately ignored.
     #[must_use]
-    pub fn same_structure(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn same_structure(&self, other: &Self) -> bool {
         self.fingerprint == other.fingerprint
-            && circuits_structurally_equal(
-                &self.circuit,
-                &other.circuit,
-            )
+            && circuits_structurally_equal(&self.circuit, &other.circuit)
     }
 
     // -------------------------------------------------------------------------
@@ -1070,27 +971,27 @@ impl BenchmarkCircuit {
     ///
     /// This method exists because benchmark circuits may eventually be
     /// reconstructed from serialized benchmark data.
-    pub fn validate(
-        &self,
-    ) -> Result<(), BenchmarkCircuitError> {
-        validate_circuit(&self.circuit).map_err(
-            |error| BenchmarkCircuitError::IrValidation {
-                message: error.to_string(),
-            },
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] in these cases: canonical Quantum IR validation failed.
+    pub fn validate(&self) -> Result<(), BenchmarkCircuitError> {
+        validate_circuit(&self.circuit).map_err(|error| BenchmarkCircuitError::IrValidation {
+            message: error.to_string(),
+        })
     }
 
     /// Returns a fresh canonical statistics calculation.
     ///
     /// The cached benchmark resources remain available for normal operation,
     /// while this method permits explicit validation/debugging of the cache.
-    pub fn recompute_statistics(
-        &self,
-    ) -> Result<CircuitStatistics, BenchmarkCircuitError> {
-        analyze(&self.circuit).map_err(|error| {
-            BenchmarkCircuitError::AnalysisFailed {
-                message: error.to_string(),
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] in these cases: canonical Quantum IR statistics could not be computed.
+    pub fn recompute_statistics(&self) -> Result<CircuitStatistics, BenchmarkCircuitError> {
+        analyze(&self.circuit).map_err(|error| BenchmarkCircuitError::AnalysisFailed {
+            message: error.to_string(),
         })
     }
 
@@ -1098,38 +999,29 @@ impl BenchmarkCircuit {
     /// with the underlying immutable circuit.
     ///
     /// This is primarily useful at serialization/replay boundaries.
-    pub fn verify_integrity(
-        &self,
-    ) -> Result<(), BenchmarkCircuitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkCircuitError`] in these cases: the caller attempted to construct an inconsistent benchmark circuit; or when `validate` or `recompute_statistics` fails.
+    pub fn verify_integrity(&self) -> Result<(), BenchmarkCircuitError> {
         self.validate()?;
 
-        let statistics =
-            self.recompute_statistics()?;
+        let statistics = self.recompute_statistics()?;
 
-        let expected_resources =
-            BenchmarkCircuitResources::from_statistics(
-                &statistics,
-            );
+        let expected_resources = BenchmarkCircuitResources::from_statistics(&statistics);
 
         if expected_resources != self.resources {
-            return Err(
-                BenchmarkCircuitError::InconsistentMetadata {
-                    message:
-                        "cached resource summary does not match canonical IR",
-                },
-            );
+            return Err(BenchmarkCircuitError::InconsistentMetadata {
+                message: "cached resource summary does not match canonical IR",
+            });
         }
 
-        let expected_fingerprint =
-            calculate_fingerprint(&self.circuit);
+        let expected_fingerprint = calculate_fingerprint(&self.circuit);
 
         if expected_fingerprint != self.fingerprint {
-            return Err(
-                BenchmarkCircuitError::InconsistentMetadata {
-                    message:
-                        "cached circuit fingerprint does not match canonical IR",
-                },
-            );
+            return Err(BenchmarkCircuitError::InconsistentMetadata {
+                message: "cached circuit fingerprint does not match canonical IR",
+            });
         }
 
         Ok(())
@@ -1145,45 +1037,23 @@ impl BenchmarkCircuit {
 /// Identifiers are intentionally stricter than arbitrary human-readable
 /// strings because these values become registry keys, experiment identifiers,
 /// report fields, and reproducibility inputs.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), BenchmarkCircuitError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), BenchmarkCircuitError> {
     if value.is_empty() {
-        return Err(
-            BenchmarkCircuitError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(BenchmarkCircuitError::InvalidIdentifier { field });
     }
 
     if value.len() > 256 {
-        return Err(
-            BenchmarkCircuitError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(BenchmarkCircuitError::InvalidIdentifier { field });
     }
 
     let mut chars = value.chars();
 
-    let first = match chars.next() {
-        Some(character) => character,
-        None => {
-            return Err(
-                BenchmarkCircuitError::InvalidIdentifier {
-                    field,
-                },
-            );
-        }
+    let Some(first) = chars.next() else {
+        return Err(BenchmarkCircuitError::InvalidIdentifier { field });
     };
 
     if !(first.is_ascii_alphanumeric() || first == '_') {
-        return Err(
-            BenchmarkCircuitError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(BenchmarkCircuitError::InvalidIdentifier { field });
     }
 
     for character in chars {
@@ -1192,11 +1062,7 @@ fn validate_identifier(
             || character == '-'
             || character == '.')
         {
-            return Err(
-                BenchmarkCircuitError::InvalidIdentifier {
-                    field,
-                },
-            );
+            return Err(BenchmarkCircuitError::InvalidIdentifier { field });
         }
     }
 
@@ -1215,77 +1081,56 @@ struct FingerprintHasher {
 }
 
 impl FingerprintHasher {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             primary: FNV_OFFSET_BASIS,
-            secondary:
-                FNV_OFFSET_BASIS
-                    ^ 0x9e3779b97f4a7c15,
+            secondary: FNV_OFFSET_BASIS ^ 0x9e37_79b9_7f4a_7c15,
         }
     }
 
-    fn write_u8(
-        &mut self,
-        value: u8,
-    ) {
-        self.primary ^= value as u64;
-        self.primary =
-            self.primary.wrapping_mul(FNV_PRIME);
+    fn write_u8(&mut self, value: u8) {
+        self.primary ^= u64::from(value);
+        self.primary = self.primary.wrapping_mul(FNV_PRIME);
 
-        self.secondary ^=
-            (value as u64)
-                .wrapping_add(0x9e);
-        self.secondary = self
-            .secondary
-            .rotate_left(5)
-            .wrapping_mul(FNV_PRIME);
+        self.secondary ^= u64::from(value).wrapping_add(0x9e);
+        self.secondary = self.secondary.rotate_left(5).wrapping_mul(FNV_PRIME);
     }
 
-    fn write_u16(
-        &mut self,
-        value: u16,
-    ) {
+    fn write_u16(&mut self, value: u16) {
         for byte in value.to_le_bytes() {
             self.write_u8(byte);
         }
     }
 
-    fn write_u32(
-        &mut self,
-        value: u32,
-    ) {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn write_u32(&mut self, value: u32) {
         for byte in value.to_le_bytes() {
             self.write_u8(byte);
         }
     }
 
-    fn write_u64(
-        &mut self,
-        value: u64,
-    ) {
+    fn write_u64(&mut self, value: u64) {
         for byte in value.to_le_bytes() {
             self.write_u8(byte);
         }
     }
 
-    fn write_usize(
-        &mut self,
-        value: usize,
-    ) {
+    fn write_usize(&mut self, value: usize) {
         self.write_u64(value as u64);
     }
 
-    fn write_bool(
-        &mut self,
-        value: bool,
-    ) {
-        self.write_u8(if value { 1 } else { 0 });
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn write_bool(&mut self, value: bool) {
+        self.write_u8(u8::from(value));
     }
 
-    fn write_bytes(
-        &mut self,
-        bytes: &[u8],
-    ) {
+    fn write_bytes(&mut self, bytes: &[u8]) {
         self.write_usize(bytes.len());
 
         for &byte in bytes {
@@ -1293,124 +1138,83 @@ impl FingerprintHasher {
         }
     }
 
-    fn write_str(
-        &mut self,
-        value: &str,
-    ) {
+    fn write_str(&mut self, value: &str) {
         self.write_bytes(value.as_bytes());
     }
 
-    fn finish(
-        self,
-    ) -> CircuitFingerprint {
-        CircuitFingerprint::new(
-            self.primary,
-            self.secondary,
-        )
+    const fn finish(self) -> CircuitFingerprint {
+        CircuitFingerprint::new(self.primary, self.secondary)
     }
 }
 
 /// Calculates the executable structural fingerprint of a Quantum IR circuit.
-fn calculate_fingerprint(
-    circuit: &QuantumCircuit,
-) -> CircuitFingerprint {
-    let mut hasher =
-        FingerprintHasher::new();
+fn calculate_fingerprint(circuit: &QuantumCircuit) -> CircuitFingerprint {
+    let mut hasher = FingerprintHasher::new();
 
     // Version/schema boundary.
-    hasher.write_u16(
-        crate::quantum::benchmarking::core::circuit::BENCHMARK_CIRCUIT_SCHEMA_VERSION,
-    );
+    hasher.write_u16(crate::quantum::benchmarking::core::circuit::BENCHMARK_CIRCUIT_SCHEMA_VERSION);
 
     // Quantum IR identity that affects semantic interpretation.
-    write_debug_value(
-        &mut hasher,
-        &circuit.version(),
-    );
+    write_debug_value(&mut hasher, &circuit.version());
 
     // Namespace sizes affect the circuit's semantic environment.
-    hasher.write_usize(
-        circuit.num_qubits(),
-    );
+    hasher.write_usize(circuit.num_qubits());
 
-    hasher.write_usize(
-        circuit.num_classical_bits(),
-    );
+    hasher.write_usize(circuit.num_classical_bits());
 
     // Operation order is semantically significant.
-    hasher.write_usize(
-        circuit.operations().len(),
-    );
+    hasher.write_usize(circuit.operations().len());
 
-    for gate in circuit.operations() {
-        write_gate_fingerprint(
-            &mut hasher,
-            gate,
-        );
+    for operation in circuit.operations() {
+        write_operation_fingerprint(&mut hasher, operation);
     }
 
     hasher.finish()
 }
 
-/// Writes the complete semantically relevant gate structure.
+/// Derives a stable circuit identity for a generated benchmark circuit.
 ///
-/// `GateKind`, operands, parameters, classical targets, and measurement
-/// payloads are included. This ensures that changing a measurement basis or
-/// parameter cannot accidentally preserve the same fingerprint.
-fn write_gate_fingerprint(
-    hasher: &mut FingerprintHasher,
-    gate: &Gate,
-) {
-    write_debug_value(
-        hasher,
-        &gate.kind(),
-    );
+/// Generators build circuits before any operation exists, so the identity
+/// comes from the generator namespace (for example the application ID) and
+/// the instance key (for example the workload instance ID). Equal inputs give
+/// equal identities on every platform, and different instances of the same
+/// generator get different identities, which keeps circuit identities unique
+/// inside one experiment.
+#[must_use]
+pub fn derived_circuit_id(namespace: &str, instance: &str) -> CircuitId {
+    let mut hasher = FingerprintHasher::new();
 
-    hasher.write_usize(
-        gate.qubits().len(),
-    );
+    hasher.write_str(namespace);
+    hasher.write_u8(0xff);
+    hasher.write_str(instance);
 
-    for qubit in gate.qubits() {
-        hasher.write_usize(
-            qubit.index(),
-        );
+    CircuitId::new(hasher.finish().primary)
+}
+
+/// Writes the complete semantically relevant operation structure.
+///
+/// The operation body (gate kind, operands, parameters, measurement payloads,
+/// conditions) and its classical bits are included, so changing a measurement
+/// basis or a parameter cannot preserve the same fingerprint. The operation
+/// identity is excluded because identity is independent of semantics.
+fn write_operation_fingerprint(hasher: &mut FingerprintHasher, operation: &Operation) {
+    write_debug_value(hasher, &operation.class());
+
+    let qubits = operation.qubits();
+
+    hasher.write_usize(qubits.len());
+
+    for qubit in qubits {
+        hasher.write_usize(qubit.index());
     }
 
-    hasher.write_usize(
-        gate.parameters().len(),
-    );
+    hasher.write_usize(operation.classical_bits().len());
 
-    for parameter in gate.parameters() {
-        write_debug_value(
-            hasher,
-            parameter,
-        );
+    for bit in operation.classical_bits() {
+        hasher.write_usize(*bit);
     }
 
-    match gate.classical_target() {
-        Some(target) => {
-            hasher.write_bool(true);
-            hasher.write_usize(target);
-        }
-
-        None => {
-            hasher.write_bool(false);
-        }
-    }
-
-    match gate.measurement() {
-        Some(measurement) => {
-            hasher.write_bool(true);
-            write_debug_value(
-                hasher,
-                measurement,
-            );
-        }
-
-        None => {
-            hasher.write_bool(false);
-        }
-    }
+    write_debug_value(hasher, operation.body());
 }
 
 /// Adds a stable textual representation of a value to the fingerprint.
@@ -1422,18 +1226,13 @@ fn write_gate_fingerprint(
 /// implementation-level fingerprint, not a cryptographic wire-format hash.
 /// The benchmark provenance layer must record the Zamani/IR schema version
 /// alongside it.
-fn write_debug_value<T>(
-    hasher: &mut FingerprintHasher,
-    value: &T,
-) where
+fn write_debug_value<T>(hasher: &mut FingerprintHasher, value: &T)
+where
     T: fmt::Debug,
 {
-    let representation =
-        format!("{value:?}");
+    let representation = format!("{value:?}");
 
-    hasher.write_str(
-        &representation,
-    );
+    hasher.write_str(&representation);
 }
 
 /// Performs an explicit structural comparison in addition to fingerprint
@@ -1441,45 +1240,30 @@ fn write_debug_value<T>(
 ///
 /// This prevents a fingerprint collision from being interpreted as circuit
 /// equality.
-fn circuits_structurally_equal(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) -> bool {
+fn circuits_structurally_equal(left: &QuantumCircuit, right: &QuantumCircuit) -> bool {
     if left.version() != right.version() {
         return false;
     }
 
-    if left.num_qubits()
-        != right.num_qubits()
-    {
+    if left.num_qubits() != right.num_qubits() {
         return false;
     }
 
-    if left.num_classical_bits()
-        != right.num_classical_bits()
-    {
+    if left.num_classical_bits() != right.num_classical_bits() {
         return false;
     }
 
-    let left_operations =
-        left.operations();
+    let left_operations = left.operations();
 
-    let right_operations =
-        right.operations();
+    let right_operations = right.operations();
 
-    if left_operations.len()
-        != right_operations.len()
-    {
+    if left_operations.len() != right_operations.len() {
         return false;
     }
 
     left_operations
-        .iter()
-        .zip(right_operations.iter())
-        .all(|(left_gate, right_gate)| {
-            format!("{left_gate:?}")
-                == format!("{right_gate:?}")
-        })
+        .zip(right_operations)
+        .all(|(left_operation, right_operation)| left_operation.body() == right_operation.body())
 }
 
 // =============================================================================
@@ -1490,31 +1274,17 @@ fn circuits_structurally_equal(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::{
-        Gate,
-        QubitId,
-    };
+    use crate::quantum::ir::{Gate, QubitId};
 
     fn bell_circuit() -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(2, 2)
-                .expect("valid test circuit");
+        let mut circuit = QuantumCircuit::new(CircuitId::new(1), 2, 2).expect("valid test circuit");
 
         circuit
-            .push(
-                Gate::h(QubitId::new(0))
-                    .expect("valid H gate"),
-            )
+            .push(Gate::h(QubitId::new(0)).expect("valid H gate"))
             .expect("valid H insertion");
 
         circuit
-            .push(
-                Gate::cx(
-                    QubitId::new(0),
-                    QubitId::new(1),
-                )
-                .expect("valid CX gate"),
-            )
+            .push(Gate::cx(QubitId::new(0), QubitId::new(1)).expect("valid CX gate"))
             .expect("valid CX insertion");
 
         circuit
@@ -1522,327 +1292,184 @@ mod tests {
 
     #[test]
     fn descriptor_rejects_empty_benchmark_id() {
-        let result =
-            BenchmarkCircuitDescriptor::new(
-                "",
-                "experiment",
-                BenchmarkCircuitRole::Generic,
-                BenchmarkCircuitGeneration::default(),
-            );
+        let result = BenchmarkCircuitDescriptor::new(
+            "",
+            "experiment",
+            BenchmarkCircuitRole::Generic,
+            BenchmarkCircuitGeneration::default(),
+        );
 
         assert!(matches!(
             result,
-            Err(
-                BenchmarkCircuitError::InvalidIdentifier {
-                    field: "benchmark_id"
-                }
-            )
+            Err(BenchmarkCircuitError::InvalidIdentifier {
+                field: "benchmark_id"
+            })
         ));
     }
 
     #[test]
     fn descriptor_rejects_invalid_identifier_characters() {
-        let result =
-            BenchmarkCircuitDescriptor::new(
-                "quantum volume",
-                "experiment",
-                BenchmarkCircuitRole::Generic,
-                BenchmarkCircuitGeneration::default(),
-            );
+        let result = BenchmarkCircuitDescriptor::new(
+            "quantum volume",
+            "experiment",
+            BenchmarkCircuitRole::Generic,
+            BenchmarkCircuitGeneration::default(),
+        );
 
         assert!(matches!(
             result,
-            Err(
-                BenchmarkCircuitError::InvalidIdentifier {
-                    field: "benchmark_id"
-                }
-            )
+            Err(BenchmarkCircuitError::InvalidIdentifier {
+                field: "benchmark_id"
+            })
         ));
     }
 
     #[test]
     fn descriptor_accepts_production_identifier() {
-        let descriptor =
-            BenchmarkCircuitDescriptor::new(
-                "quantum_volume",
-                "experiment-001",
-                BenchmarkCircuitRole::Random,
-                BenchmarkCircuitGeneration::new(
-                    42,
-                    0,
-                    1,
-                ),
-            )
-            .expect("descriptor must be valid");
+        let descriptor = BenchmarkCircuitDescriptor::new(
+            "quantum_volume",
+            "experiment-001",
+            BenchmarkCircuitRole::Random,
+            BenchmarkCircuitGeneration::new(42, 0, 1),
+        )
+        .expect("descriptor must be valid");
 
-        assert_eq!(
-            descriptor.benchmark_id(),
-            "quantum_volume"
-        );
+        assert_eq!(descriptor.benchmark_id(), "quantum_volume");
 
-        assert_eq!(
-            descriptor.experiment_id(),
-            "experiment-001"
-        );
+        assert_eq!(descriptor.experiment_id(), "experiment-001");
 
-        assert_eq!(
-            descriptor.role(),
-            BenchmarkCircuitRole::Random
-        );
+        assert_eq!(descriptor.role(), BenchmarkCircuitRole::Random);
 
-        assert_eq!(
-            descriptor.generation().seed(),
-            42
-        );
+        assert_eq!(descriptor.generation().seed(), 42);
     }
 
     #[test]
     fn benchmark_circuit_uses_canonical_ir() {
-        let circuit =
-            bell_circuit();
+        let circuit = bell_circuit();
 
-        let descriptor =
-            BenchmarkCircuitDescriptor::new(
-                "test",
-                "experiment",
-                BenchmarkCircuitRole::Trial,
-                BenchmarkCircuitGeneration::default(),
-            )
-            .expect("valid descriptor");
+        let descriptor = BenchmarkCircuitDescriptor::new(
+            "test",
+            "experiment",
+            BenchmarkCircuitRole::Trial,
+            BenchmarkCircuitGeneration::default(),
+        )
+        .expect("valid descriptor");
 
         let benchmark_circuit =
-            BenchmarkCircuit::new(
-                circuit,
-                descriptor,
-            )
-            .expect("valid benchmark circuit");
+            BenchmarkCircuit::new(circuit, descriptor).expect("valid benchmark circuit");
 
-        assert_eq!(
-            benchmark_circuit.num_qubits(),
-            2
-        );
+        assert_eq!(benchmark_circuit.num_qubits(), 2);
 
-        assert_eq!(
-            benchmark_circuit.operation_count(),
-            2
-        );
+        assert_eq!(benchmark_circuit.operation_count(), 2);
 
-        assert_eq!(
-            benchmark_circuit.two_qubit_gate_count(),
-            1
-        );
+        assert_eq!(benchmark_circuit.two_qubit_gate_count(), 1);
 
-        assert_eq!(
-            benchmark_circuit.single_qubit_gate_count(),
-            1
-        );
+        assert_eq!(benchmark_circuit.single_qubit_gate_count(), 1);
 
-        assert_eq!(
-            benchmark_circuit.depth(),
-            2
-        );
+        assert_eq!(benchmark_circuit.depth(), 2);
     }
 
     #[test]
     fn fingerprint_is_deterministic() {
-        let first =
-            BenchmarkCircuit::generic(
-                bell_circuit(),
-                "test",
-                "experiment",
-            )
+        let first = BenchmarkCircuit::generic(bell_circuit(), "test", "experiment")
             .expect("valid benchmark circuit");
 
         let second =
-            BenchmarkCircuit::generic(
-                bell_circuit(),
-                "different_name",
-                "different_experiment",
-            )
-            .expect("valid benchmark circuit");
+            BenchmarkCircuit::generic(bell_circuit(), "different_name", "different_experiment")
+                .expect("valid benchmark circuit");
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
 
-        assert!(
-            first.same_structure(&second)
-        );
+        assert!(first.same_structure(&second));
     }
 
     #[test]
     fn different_gate_structure_changes_fingerprint() {
-        let first =
-            BenchmarkCircuit::generic(
-                bell_circuit(),
-                "test",
-                "experiment",
-            )
+        let first = BenchmarkCircuit::generic(bell_circuit(), "test", "experiment")
             .expect("valid benchmark circuit");
 
-        let mut modified =
-            QuantumCircuit::new(2, 2)
-                .expect("valid circuit");
+        let mut modified = QuantumCircuit::new(CircuitId::new(2), 2, 2).expect("valid circuit");
 
         modified
-            .push(
-                Gate::x(QubitId::new(0))
-                    .expect("valid X gate"),
-            )
+            .push(Gate::x(QubitId::new(0)).expect("valid X gate"))
             .expect("valid insertion");
 
         modified
-            .push(
-                Gate::cx(
-                    QubitId::new(0),
-                    QubitId::new(1),
-                )
-                .expect("valid CX gate"),
-            )
+            .push(Gate::cx(QubitId::new(0), QubitId::new(1)).expect("valid CX gate"))
             .expect("valid insertion");
 
-        let second =
-            BenchmarkCircuit::generic(
-                modified,
-                "test",
-                "experiment",
-            )
+        let second = BenchmarkCircuit::generic(modified, "test", "experiment")
             .expect("valid benchmark circuit");
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint());
 
-        assert!(
-            !first.same_structure(&second)
-        );
+        assert!(!first.same_structure(&second));
     }
 
     #[test]
     fn generation_metadata_is_preserved() {
-        let generation =
-            BenchmarkCircuitGeneration::new(
-                0x1234,
-                17,
-                3,
-            );
+        let generation = BenchmarkCircuitGeneration::new(0x1234, 17, 3);
 
         let descriptor =
-            BenchmarkCircuitDescriptor::new(
-                "rb",
-                "exp",
-                BenchmarkCircuitRole::Random,
-                generation,
-            )
-            .expect("valid descriptor");
+            BenchmarkCircuitDescriptor::new("rb", "exp", BenchmarkCircuitRole::Random, generation)
+                .expect("valid descriptor");
 
         let circuit =
-            BenchmarkCircuit::new(
-                bell_circuit(),
-                descriptor,
-            )
-            .expect("valid benchmark circuit");
+            BenchmarkCircuit::new(bell_circuit(), descriptor).expect("valid benchmark circuit");
 
-        assert_eq!(
-            circuit.generation().seed(),
-            0x1234
-        );
+        assert_eq!(circuit.generation().seed(), 0x1234);
 
-        assert_eq!(
-            circuit.generation().sequence_index(),
-            17
-        );
+        assert_eq!(circuit.generation().sequence_index(), 17);
 
-        assert_eq!(
-            circuit.generation().generator_revision(),
-            3
-        );
+        assert_eq!(circuit.generation().generator_revision(), 3);
     }
 
     #[test]
     fn ideal_reference_requirement_is_preserved() {
-        let descriptor =
-            BenchmarkCircuitDescriptor::new(
-                "xeb",
-                "exp",
-                BenchmarkCircuitRole::Random,
-                BenchmarkCircuitGeneration::default(),
-            )
-            .expect("valid descriptor")
-            .with_ideal_reference(true);
+        let descriptor = BenchmarkCircuitDescriptor::new(
+            "xeb",
+            "exp",
+            BenchmarkCircuitRole::Random,
+            BenchmarkCircuitGeneration::default(),
+        )
+        .expect("valid descriptor")
+        .with_ideal_reference(true);
 
         let circuit =
-            BenchmarkCircuit::new(
-                bell_circuit(),
-                descriptor,
-            )
-            .expect("valid benchmark circuit");
+            BenchmarkCircuit::new(bell_circuit(), descriptor).expect("valid benchmark circuit");
 
-        assert!(
-            circuit.requires_ideal_reference()
-        );
+        assert!(circuit.requires_ideal_reference());
     }
 
     #[test]
     fn integrity_verification_succeeds() {
-        let circuit =
-            BenchmarkCircuit::generic(
-                bell_circuit(),
-                "test",
-                "experiment",
-            )
+        let circuit = BenchmarkCircuit::generic(bell_circuit(), "test", "experiment")
             .expect("valid benchmark circuit");
 
-        circuit
-            .verify_integrity()
-            .expect("integrity must hold");
+        circuit.verify_integrity().expect("integrity must hold");
     }
 
     #[test]
     fn into_circuit_returns_canonical_ir() {
-        let original =
-            bell_circuit();
+        let original = bell_circuit();
 
-        let expected_operations =
-            original.operations().len();
+        let expected_operations = original.operations().len();
 
-        let benchmark =
-            BenchmarkCircuit::generic(
-                original,
-                "test",
-                "experiment",
-            )
+        let benchmark = BenchmarkCircuit::generic(original, "test", "experiment")
             .expect("valid benchmark circuit");
 
-        let recovered =
-            benchmark.into_circuit();
+        let recovered = benchmark.into_circuit();
 
-        assert_eq!(
-            recovered.operations().len(),
-            expected_operations
-        );
+        assert_eq!(recovered.operations().len(), expected_operations);
 
-        assert_eq!(
-            recovered.num_qubits(),
-            2
-        );
+        assert_eq!(recovered.num_qubits(), 2);
     }
 
     #[test]
     fn fingerprint_hex_has_fixed_length() {
-        let circuit =
-            BenchmarkCircuit::generic(
-                bell_circuit(),
-                "test",
-                "experiment",
-            )
+        let circuit = BenchmarkCircuit::generic(bell_circuit(), "test", "experiment")
             .expect("valid benchmark circuit");
 
-        assert_eq!(
-            circuit.fingerprint_hex().len(),
-            32
-        );
+        assert_eq!(circuit.fingerprint_hex().len(), 32);
     }
 }

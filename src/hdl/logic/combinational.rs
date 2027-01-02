@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -197,7 +196,7 @@ impl DependencyGraph {
 
     /// Return the graph's dependency relation in deterministic key order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeMap<HdlId, BTreeSet<HdlId>> {
+    pub const fn dependencies(&self) -> &BTreeMap<HdlId, BTreeSet<HdlId>> {
         &self.dependencies_by_target
     }
 
@@ -247,9 +246,7 @@ impl DependencyGraph {
                     .or_default()
                     .insert(target.clone());
 
-                remaining_dependencies
-                    .entry(source.clone())
-                    .or_insert(0);
+                remaining_dependencies.entry(source.clone()).or_insert(0);
             }
         }
 
@@ -356,16 +353,12 @@ impl CombinationalRegion {
     /// If multiple analysis passes produce facts for the same output, the
     /// adapter must reconcile them before calling this method; this method
     /// intentionally replaces the previous fact.
-    pub fn set_coverage(
-        &mut self,
-        output: HdlId,
-        coverage: AssignmentCoverage,
-    ) {
+    pub fn set_coverage(&mut self, output: HdlId, coverage: AssignmentCoverage) {
         self.coverage.insert(output, coverage);
     }
 
     /// Borrow the dependency graph for adding read relationships.
-    pub fn dependencies_mut(&mut self) -> &mut DependencyGraph {
+    pub const fn dependencies_mut(&mut self) -> &mut DependencyGraph {
         &mut self.dependencies
     }
 }
@@ -542,26 +535,25 @@ pub fn analyze_combinational(
         }
     }
 
-    let (evaluation_order, blocked_nodes) =
-        match region.dependencies.evaluation_order() {
-            EvaluationOrder::Acyclic(order) => (Some(order), Vec::new()),
-            EvaluationOrder::Cyclic { blocked_nodes } => {
-                diagnostics.push(CombinationalDiagnostic {
-                    code: CombinationalDiagnosticCode::CombinationalDependencyCycle,
-                    subject: blocked_nodes.first().cloned(),
-                    message: format!(
-                        "combinational dependency graph contains a cycle or \
+    let (evaluation_order, blocked_nodes) = match region.dependencies.evaluation_order() {
+        EvaluationOrder::Acyclic(order) => (Some(order), Vec::new()),
+        EvaluationOrder::Cyclic { blocked_nodes } => {
+            diagnostics.push(CombinationalDiagnostic {
+                code: CombinationalDiagnosticCode::CombinationalDependencyCycle,
+                subject: blocked_nodes.first().cloned(),
+                message: format!(
+                    "combinational dependency graph contains a cycle or \
                          cycle-blocked nodes: {}",
-                        blocked_nodes
-                            .iter()
-                            .map(ToString::to_string)
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    ),
-                });
-                (None, blocked_nodes)
-            }
-        };
+                    blocked_nodes
+                        .iter()
+                        .map(ToString::to_string)
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            });
+            (None, blocked_nodes)
+        }
+    };
 
     sort_diagnostics(&mut diagnostics);
 
@@ -593,11 +585,7 @@ pub fn analyze_combinational(
 
 fn sort_diagnostics(diagnostics: &mut [CombinationalDiagnostic]) {
     diagnostics.sort_by(|left, right| {
-        (&left.subject, left.code, &left.message).cmp(&(
-            &right.subject,
-            right.code,
-            &right.message,
-        ))
+        (&left.subject, left.code, &left.message).cmp(&(&right.subject, right.code, &right.message))
     });
 }
 
@@ -628,8 +616,7 @@ mod tests {
         region.require_output(output.clone());
         region.set_coverage(output, AssignmentCoverage::Complete);
 
-        let result =
-            analyze_combinational(&region, CombinationalBudget::unrestricted());
+        let result = analyze_combinational(&region, CombinationalBudget::unrestricted());
 
         assert_eq!(result.status, CombinationalAnalysisStatus::Valid);
         assert!(result.complete);
@@ -642,13 +629,11 @@ mod tests {
         region.require_output(output.clone());
         region.set_coverage(output, AssignmentCoverage::Incomplete);
 
-        let result =
-            analyze_combinational(&region, CombinationalBudget::unrestricted());
+        let result = analyze_combinational(&region, CombinationalBudget::unrestricted());
 
         assert_eq!(result.status, CombinationalAnalysisStatus::Invalid);
         assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code
-                == CombinationalDiagnosticCode::IncompleteOutputAssignment
+            diagnostic.code == CombinationalDiagnosticCode::IncompleteOutputAssignment
         }));
     }
 
@@ -657,8 +642,7 @@ mod tests {
         let mut region = CombinationalRegion::new();
         region.require_output(id("out"));
 
-        let result =
-            analyze_combinational(&region, CombinationalBudget::unrestricted());
+        let result = analyze_combinational(&region, CombinationalBudget::unrestricted());
 
         assert_eq!(result.status, CombinationalAnalysisStatus::Incomplete);
         assert!(!result.complete);
@@ -740,8 +724,7 @@ mod tests {
             .dependencies_mut()
             .add_dependency(id("out"), id("input"));
 
-        let result =
-            analyze_combinational(&region, CombinationalBudget::bounded(1, 10));
+        let result = analyze_combinational(&region, CombinationalBudget::bounded(1, 10));
 
         assert_eq!(result.status, CombinationalAnalysisStatus::Incomplete);
         assert!(!result.complete);
@@ -781,8 +764,7 @@ mod tests {
         region.require_output(id("z"));
         region.require_output(id("a"));
 
-        let result =
-            analyze_combinational(&region, CombinationalBudget::unrestricted());
+        let result = analyze_combinational(&region, CombinationalBudget::unrestricted());
 
         let subjects: Vec<_> = result
             .diagnostics

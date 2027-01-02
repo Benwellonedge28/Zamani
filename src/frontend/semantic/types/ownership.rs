@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani native frontend — ownership, borrowing, and move analysis.
@@ -119,7 +118,10 @@ pub enum Projection {
     /// Extension-defined projections are conservatively treated as possibly
     /// overlapping unless the adapter canonicalizes them to known fields or
     /// known constant indices.
-    Extension { namespace: String, key: String },
+    Extension {
+        namespace: String,
+        key: String,
+    },
 }
 
 /// A place is a root binding plus a sequence of projections.
@@ -233,6 +235,9 @@ pub struct ScopeTree {
 }
 
 impl ScopeTree {
+    /// # Errors
+    ///
+    /// Returns a [`ScopeTreeError`] when the entry is malformed or already registered.
     pub fn insert(
         &mut self,
         scope: ScopeId,
@@ -367,6 +372,10 @@ pub struct ControlFlowGraph {
 
 impl ControlFlowGraph {
     /// Validate graph references and the entry block before dataflow begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GraphError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), GraphError> {
         if !self.blocks.contains_key(&self.entry) {
             return Err(GraphError::MissingEntry(self.entry));
@@ -448,7 +457,7 @@ pub enum AnalysisStatus {
     Incomplete,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct OwnershipConfig {
     /// Maximum number of basic-block transfer steps. `None` means no explicit
     /// compiler budget; actual execution remains bounded by available resources.
@@ -456,15 +465,6 @@ pub struct OwnershipConfig {
     /// Maximum emitted diagnostics. `None` means no explicit diagnostic cap.
     /// Hitting a cap marks the report incomplete rather than silently passing.
     pub max_diagnostics: Option<usize>,
-}
-
-impl Default for OwnershipConfig {
-    fn default() -> Self {
-        Self {
-            max_dataflow_steps: None,
-            max_diagnostics: None,
-        }
-    }
 }
 
 #[derive(Clone, Debug)]
@@ -607,10 +607,12 @@ struct PlaceInfo {
 ///
 /// The result is valid only when `status == Complete` and diagnostics are
 /// empty. A caller must not treat an incomplete result as successful analysis.
-pub fn analyze_ownership(
-    cfg: &ControlFlowGraph,
-    config: &OwnershipConfig,
-) -> OwnershipReport {
+#[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
+pub fn analyze_ownership(cfg: &ControlFlowGraph, config: &OwnershipConfig) -> OwnershipReport {
     let mut diagnostics = Vec::new();
 
     if let Err(error) = cfg.validate() {
@@ -648,42 +650,35 @@ pub fn analyze_ownership(
                 break;
             }
         }
-        steps = match steps.checked_add(1) {
-            Some(value) => value,
-            None => {
-                incomplete = true;
-                break;
-            }
+        steps = if let Some(value) = steps.checked_add(1) {
+            value
+        } else {
+            incomplete = true;
+            break;
         };
 
         let Some(block) = cfg.blocks.get(&block_id) else {
             incomplete = true;
             break;
         };
-        let mut output = incoming
-            .get(&block_id)
-            .cloned()
-            .unwrap_or_default();
+        let mut output = incoming.get(&block_id).cloned().unwrap_or_default();
 
         for event in &block.events {
             let _ = transfer_event(&mut output, event, &place_info, &cfg.scopes);
         }
 
         for successor in &block.successors {
-            let changed = match incoming.get(successor) {
-                Some(existing) => {
-                    let joined = existing.join(&output);
-                    if &joined != existing {
-                        incoming.insert(*successor, joined);
-                        true
-                    } else {
-                        false
-                    }
-                }
-                None => {
-                    incoming.insert(*successor, output.clone());
+            let changed = if let Some(existing) = incoming.get(successor) {
+                let joined = existing.join(&output);
+                if &joined == existing {
+                    false
+                } else {
+                    incoming.insert(*successor, joined);
                     true
                 }
+            } else {
+                incoming.insert(*successor, output.clone());
+                true
             };
 
             if changed {
@@ -721,12 +716,7 @@ pub fn analyze_ownership(
         let mut state = incoming.get(&block_id).cloned().unwrap_or_default();
 
         for (event_index, event) in block.events.iter().enumerate() {
-            let event_diagnostics = transfer_event(
-                &mut state,
-                event,
-                &place_info,
-                &cfg.scopes,
-            );
+            let event_diagnostics = transfer_event(&mut state, event, &place_info, &cfg.scopes);
             for mut diagnostic in event_diagnostics {
                 diagnostic.block = Some(block_id);
                 diagnostic.event_index = Some(event_index);
@@ -800,7 +790,7 @@ fn finish_report(
 fn collect_declarations(
     cfg: &ControlFlowGraph,
 ) -> (BTreeMap<PlaceId, PlaceInfo>, Vec<OwnershipDiagnostic>) {
-    let mut info = BTreeMap::new();
+    let mut info: BTreeMap<PlaceId, PlaceInfo> = BTreeMap::new();
     let mut diagnostics = Vec::new();
 
     for block in cfg.blocks.values() {
@@ -840,9 +830,7 @@ fn collect_declarations(
                 }
 
                 match info.get(&place.root) {
-                    Some(existing)
-                        if existing.mode != *mode || existing.scope != *scope =>
-                    {
+                    Some(existing) if existing.mode != *mode || existing.scope != *scope => {
                         diagnostics.push(OwnershipDiagnostic {
                             code: OwnershipDiagnosticCode::ConflictingDeclaration,
                             block: Some(block.id),
@@ -850,7 +838,9 @@ fn collect_declarations(
                             place: Some(place.clone()),
                             loan: None,
                             site: site.clone(),
-                            message: "the same place identity has inconsistent ownership declarations".into(),
+                            message:
+                                "the same place identity has inconsistent ownership declarations"
+                                    .into(),
                         });
                     }
                     Some(_) => {}
@@ -875,6 +865,10 @@ fn collect_declarations(
 // Event transfer
 // -----------------------------------------------------------------------------
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
 fn transfer_event(
     state: &mut FlowState,
     event: &OwnershipEvent,
@@ -943,7 +937,16 @@ fn transfer_event(
         }
 
         OwnershipEvent::Write { place, site } => {
-            if !overlapping_loans(state, place).is_empty() {
+            if overlapping_loans(state, place).is_empty() {
+                state.places.insert(place.clone(), Availability::Available);
+                if place.projections.is_empty() {
+                    // Whole-place reinitialization supersedes stale partial
+                    // move states under that root.
+                    state
+                        .places
+                        .retain(|candidate, _| candidate.root != place.root || candidate == place);
+                }
+            } else {
                 diagnostics.push(diag(
                     OwnershipDiagnosticCode::MutationWhileBorrowed,
                     Some(place.clone()),
@@ -951,15 +954,6 @@ fn transfer_event(
                     site,
                     "cannot write a place while an overlapping loan is active",
                 ));
-            } else {
-                state.places.insert(place.clone(), Availability::Available);
-                if place.projections.is_empty() {
-                    // Whole-place reinitialization supersedes stale partial
-                    // move states under that root.
-                    state.places.retain(|candidate, _| {
-                        candidate.root != place.root || candidate == place
-                    });
-                }
             }
         }
 
@@ -976,7 +970,10 @@ fn transfer_event(
                 valid = false;
             }
 
-            let Some(owner) = place_info.get(&place.root) else {
+            // A place without a resolved declaration cannot be borrowed. The
+            // checks below still run so that every problem is reported, but
+            // no loan is created.
+            if !place_info.contains_key(&place.root) {
                 diagnostics.push(diag(
                     OwnershipDiagnosticCode::ReadBeforeInitialization,
                     Some(place.clone()),
@@ -985,31 +982,7 @@ fn transfer_event(
                     "cannot borrow a place without a resolved declaration",
                 ));
                 valid = false;
-                // Do not create a loan from an unresolved place.
-                if !valid {
-                    continue_event();
-                }
-                if !valid {
-                    // The branch below deliberately does not register the loan.
-                }
-                // Continue to common event completion.
-                if !valid {
-                    // No further action is required.
-                }
-                // Keep control flow in this arm without panicking.
-                if !valid {
-                    // Intentionally empty.
-                }
-                // The missing declaration is already diagnosed.
-                if !valid {
-                    // Avoid a synthetic active loan.
-                }
-                // Rust has no fall-through label; continue with the arm.
-                if !valid {
-                    // This block is intentionally explicit for auditability.
-                }
-                // End the arm after this condition below.
-            };
+            }
 
             if !scopes.contains(*borrower_scope) {
                 diagnostics.push(diag(
@@ -1047,8 +1020,7 @@ fn transfer_event(
             }
 
             for existing in overlapping_loans(state, place) {
-                let conflict = *kind == BorrowKind::Mutable
-                    || existing.kind == BorrowKind::Mutable;
+                let conflict = *kind == BorrowKind::Mutable || existing.kind == BorrowKind::Mutable;
                 if conflict {
                     diagnostics.push(diag(
                         OwnershipDiagnosticCode::ConflictingBorrow,
@@ -1168,9 +1140,7 @@ fn transfer_event(
                     .copied()
                     .unwrap_or(Availability::Uninitialized);
 
-                if info.mode == OwnershipMode::Linear
-                    && availability != Availability::Moved
-                {
+                if info.mode == OwnershipMode::Linear && availability != Availability::Moved {
                     diagnostics.push(diag(
                         OwnershipDiagnosticCode::LinearValueNotConsumed,
                         Some(place.clone()),
@@ -1180,9 +1150,7 @@ fn transfer_event(
                     ));
                 }
 
-                if availability == Availability::Available
-                    && info.mode != OwnershipMode::Linear
-                {
+                if availability == Availability::Available && info.mode != OwnershipMode::Linear {
                     state.places.insert(place.clone(), Availability::Dropped);
                 }
             }
@@ -1209,11 +1177,6 @@ fn transfer_event(
     diagnostics
 }
 
-fn continue_event() {
-    // A named no-op keeps adapter-side error recovery explicit without
-    // requiring a panic or early process termination.
-}
-
 fn diag(
     code: OwnershipDiagnosticCode,
     place: Option<PlacePath>,
@@ -1232,10 +1195,7 @@ fn diag(
     }
 }
 
-fn overlapping_loans<'a>(
-    state: &'a FlowState,
-    place: &PlacePath,
-) -> Vec<&'a ActiveLoan> {
+fn overlapping_loans<'a>(state: &'a FlowState, place: &PlacePath) -> Vec<&'a ActiveLoan> {
     state
         .loans
         .values()
@@ -1288,7 +1248,7 @@ fn check_available(
             site,
             "place is read before it is initialized",
         )),
-        Some(Availability::Moved) | Some(Availability::Dropped) => {
+        Some(Availability::Moved | Availability::Dropped) => {
             diagnostics.push(diag(
                 OwnershipDiagnosticCode::UseAfterMove,
                 Some(place.clone()),

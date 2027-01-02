@@ -99,7 +99,7 @@
 //! This is required because the repository explicitly establishes
 //! `quantum::ir::qubit` as the canonical quantum-resource identity boundary.
 //! ZQN-specific IDs are reserved for ZQN-domain objects such as models,
-//! channels, faults, applications and calibrations. 
+//! channels, faults, applications and calibrations.
 //!
 //! # Preparation is not reset
 //!
@@ -151,7 +151,7 @@
 //! ```
 //!
 //! The canonical ZQN fault system remains responsible for realized faults.
-//! Existing ZQN fault modules explicitly maintain this separation. 
+//! Existing ZQN fault modules explicitly maintain this separation.
 //!
 //! # Write once, scale everywhere
 //!
@@ -421,11 +421,7 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::ids::{
-    CalibrationId,
-    ChannelId,
-    NoiseModelId,
-};
+use crate::quantum::zqn::core::ids::{CalibrationId, ChannelId, NoiseModelId};
 
 /// Identifies the resources to which preparation noise applies.
 ///
@@ -626,7 +622,11 @@ impl PreparationNoise {
     ///
     /// The value is represented as integer nanoseconds rather than floating
     /// point, avoiding NaN/∞ and rounding ambiguity.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreparationNoiseError`] in these cases: no noise model or channel was supplied; the selected scope cannot apply to the selected target.
+    pub const fn new(
         target: PreparationTarget,
         scope: PreparationScope,
         source: PreparationNoiseSource,
@@ -651,6 +651,14 @@ impl PreparationNoise {
     }
 
     /// Creates preparation noise backed by a noise model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreparationNoiseError`] when the input is invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_noise_model(
         target: PreparationTarget,
         scope: PreparationScope,
@@ -668,6 +676,14 @@ impl PreparationNoise {
     }
 
     /// Creates preparation noise backed by a concrete channel reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreparationNoiseError`] when the input is invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_channel(
         target: PreparationTarget,
         scope: PreparationScope,
@@ -685,6 +701,14 @@ impl PreparationNoise {
     }
 
     /// Creates preparation noise backed by both a model and channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreparationNoiseError`] when the input is invalid.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_model_and_channel(
         target: PreparationTarget,
         scope: PreparationScope,
@@ -707,6 +731,10 @@ impl PreparationNoise {
     /// This method is intentionally independent of external registries.
     /// Existence of referenced models/channels/calibrations is resolved by the
     /// integration/context layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PreparationNoiseError`] in these cases: no noise model or channel was supplied; the selected scope cannot apply to the selected target.
     pub const fn validate(&self) -> Result<(), PreparationNoiseError> {
         if !self.source.is_present() {
             return Err(PreparationNoiseError::MissingNoiseSource);
@@ -773,7 +801,7 @@ impl PreparationNoise {
 
     /// Returns whether this preparation noise applies to the supplied target.
     #[must_use]
-    pub const fn applies_to(&self, target: PreparationTarget) -> bool {
+    pub fn applies_to(&self, target: PreparationTarget) -> bool {
         self.scope.matches(target) && self.target == target
     }
 
@@ -896,10 +924,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(PreparationNoiseError::MissingNoiseSource)
-        );
+        assert_eq!(result, Err(PreparationNoiseError::MissingNoiseSource));
     }
 
     #[test]
@@ -912,10 +937,7 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            result,
-            Err(PreparationNoiseError::ScopeMismatch)
-        );
+        assert_eq!(result, Err(PreparationNoiseError::ScopeMismatch));
     }
 
     #[test]
@@ -983,9 +1005,7 @@ mod tests {
         .expect("valid preparation noise");
 
         assert!(preparation.applies_to(target));
-        assert!(!preparation.applies_to(
-            PreparationTarget::LogicalQubit(QubitId::new(8))
-        ));
+        assert!(!preparation.applies_to(PreparationTarget::LogicalQubit(QubitId::new(8))));
     }
 
     #[test]

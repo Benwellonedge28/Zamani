@@ -365,15 +365,9 @@ mod tests {
 
     #[test]
     fn all_serialization_boundaries_are_reachable() {
-        assert_eq!(
-            config::CONFIG_SCHEMA,
-            "zamani.quantum.optimization.config"
-        );
+        assert_eq!(config::CONFIG_SCHEMA, "zamani.quantum.optimization.config");
 
-        assert_eq!(
-            report::REPORT_SCHEMA,
-            "zamani.quantum.optimization.report"
-        );
+        assert_eq!(report::REPORT_SCHEMA, "zamani.quantum.optimization.report");
 
         assert_eq!(
             provenance::PROVENANCE_SCHEMA,
@@ -382,6 +376,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn serialization_schemas_have_current_versions() {
         assert!(config::CURRENT_SCHEMA_VERSION >= 1);
         assert!(config::FORMAT_VERSION >= 1);

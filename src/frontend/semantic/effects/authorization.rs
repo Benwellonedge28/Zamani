@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -205,16 +204,20 @@ impl AuthorizationRule {
     }
 
     /// Creates an allow rule.
-    pub fn allow(
-        policy_id: impl Into<String>,
-    ) -> Result<Self, AuthorizationPolicyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthorizationPolicyError`] when the policy ID is empty or malformed.
+    pub fn allow(policy_id: impl Into<String>) -> Result<Self, AuthorizationPolicyError> {
         Self::new(AuthorizationDecision::Allow, policy_id, None, None)
     }
 
     /// Creates a deny rule.
-    pub fn deny(
-        policy_id: impl Into<String>,
-    ) -> Result<Self, AuthorizationPolicyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AuthorizationPolicyError`] when the policy ID is empty or malformed.
+    pub fn deny(policy_id: impl Into<String>) -> Result<Self, AuthorizationPolicyError> {
         Self::new(AuthorizationDecision::Deny, policy_id, None, None)
     }
 
@@ -243,14 +246,8 @@ impl AuthorizationRule {
     }
 }
 
-fn validate_rule_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), AuthorizationPolicyError> {
-    if value.trim().is_empty()
-        || value.contains('\0')
-        || value.chars().any(char::is_control)
-    {
+fn validate_rule_text(field: &'static str, value: &str) -> Result<(), AuthorizationPolicyError> {
+    if value.trim().is_empty() || value.contains('\0') || value.chars().any(char::is_control) {
         return Err(AuthorizationPolicyError::InvalidRuleField { field });
     }
 
@@ -331,11 +328,11 @@ impl EffectAuthorizationPolicy {
         effect: EffectInstance,
         rule: AuthorizationRule,
     ) -> Result<(), AuthorizationPolicyError> {
-        effect.validate().map_err(|error| {
-            AuthorizationPolicyError::InvalidEffect {
+        effect
+            .validate()
+            .map_err(|error| AuthorizationPolicyError::InvalidEffect {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         if self.instance_rules.contains_key(&effect) {
             return Err(AuthorizationPolicyError::DuplicateInstanceRule {
@@ -414,38 +411,31 @@ impl EffectAuthorizationPolicy {
     /// Deny-overrides is intentional: a more specific allow cannot override a
     /// prohibition inherited from a broader policy rule.
     #[must_use]
-    pub fn authorize_instance(
-        &self,
-        effect: &EffectInstance,
-    ) -> EffectAuthorizationRecord {
+    pub fn authorize_instance(&self, effect: &EffectInstance) -> EffectAuthorizationRecord {
         let instance_rule = self.instance_rules.get(effect);
         let kind_rule = self.kind_rules.get(effect.kind());
 
         let selected = instance_rule
             .filter(|rule| rule.decision() == AuthorizationDecision::Deny)
+            .or_else(|| kind_rule.filter(|rule| rule.decision() == AuthorizationDecision::Deny))
             .or_else(|| {
-                kind_rule.filter(|rule| {
-                    rule.decision() == AuthorizationDecision::Deny
-                })
+                instance_rule.filter(|rule| rule.decision() == AuthorizationDecision::Allow)
             })
-            .or_else(|| {
-                instance_rule.filter(|rule| {
-                    rule.decision() == AuthorizationDecision::Allow
-                })
-            })
-            .or_else(|| {
-                kind_rule.filter(|rule| {
-                    rule.decision() == AuthorizationDecision::Allow
-                })
-            });
+            .or_else(|| kind_rule.filter(|rule| rule.decision() == AuthorizationDecision::Allow));
 
-        match selected {
-            Some(rule) => EffectAuthorizationRecord {
+        selected.map_or_else(
+            || EffectAuthorizationRecord {
+                effect: effect.clone(),
+                decision: AuthorizationDecision::Deny,
+                source: AuthorizationDecisionSource::DefaultDeny,
+                policy_id: None,
+                policy_revision: None,
+                rationale: Some("no applicable explicit allow rule exists".to_owned()),
+            },
+            |rule| EffectAuthorizationRecord {
                 effect: effect.clone(),
                 decision: rule.decision(),
-                source: if instance_rule.is_some_and(|candidate| {
-                    core::ptr::eq(candidate, rule)
-                }) {
+                source: if instance_rule.is_some_and(|candidate| core::ptr::eq(candidate, rule)) {
                     AuthorizationDecisionSource::ExactInstanceRule
                 } else {
                     AuthorizationDecisionSource::EffectKindRule
@@ -454,17 +444,7 @@ impl EffectAuthorizationPolicy {
                 policy_revision: rule.revision().map(str::to_owned),
                 rationale: rule.rationale().map(str::to_owned),
             },
-            None => EffectAuthorizationRecord {
-                effect: effect.clone(),
-                decision: AuthorizationDecision::Deny,
-                source: AuthorizationDecisionSource::DefaultDeny,
-                policy_id: None,
-                policy_revision: None,
-                rationale: Some(
-                    "no applicable explicit allow rule exists".to_owned(),
-                ),
-            },
-        }
+        )
     }
 }
 
@@ -499,7 +479,7 @@ pub struct EffectAuthorizationRecord {
 impl EffectAuthorizationRecord {
     /// Returns the effect that was evaluated.
     #[must_use]
-    pub fn effect(&self) -> &EffectInstance {
+    pub const fn effect(&self) -> &EffectInstance {
         &self.effect
     }
 
@@ -578,15 +558,13 @@ impl EffectAuthorizationReport {
     /// Returns whether any concrete effect was denied.
     #[must_use]
     pub fn has_denials(&self) -> bool {
-        self.decisions
-            .iter()
-            .any(|record| !record.is_allowed())
+        self.decisions.iter().any(|record| !record.is_allowed())
     }
 
     /// Returns whether authorization is incomplete because an effect-row
     /// variable has not been resolved.
     #[must_use]
-    pub fn has_unresolved_variables(&self) -> bool {
+    pub const fn has_unresolved_variables(&self) -> bool {
         !self.unresolved_variables.is_empty()
     }
 
@@ -601,7 +579,7 @@ impl EffectAuthorizationReport {
 
     /// Returns the number of concrete effects evaluated.
     #[must_use]
-    pub fn evaluated_count(&self) -> usize {
+    pub const fn evaluated_count(&self) -> usize {
         self.decisions.len()
     }
 }
@@ -717,20 +695,15 @@ mod tests {
     use crate::frontend::semantic::effects::model::EffectVariable;
 
     fn kind(namespace: &str, name: &str) -> EffectKind {
-        EffectKind::new(namespace, name)
-            .expect("test effect kind should be structurally valid")
+        EffectKind::new(namespace, name).expect("test effect kind should be structurally valid")
     }
 
     fn effect(namespace: &str, name: &str) -> EffectInstance {
         EffectInstance::simple(kind(namespace, name))
     }
 
-    fn rule(
-        decision: AuthorizationDecision,
-        policy_id: &str,
-    ) -> AuthorizationRule {
-        AuthorizationRule::new(decision, policy_id, None, None)
-            .expect("test rule should be valid")
+    fn rule(decision: AuthorizationDecision, policy_id: &str) -> AuthorizationRule {
+        AuthorizationRule::new(decision, policy_id, None, None).expect("test rule should be valid")
     }
 
     #[test]
@@ -772,10 +745,7 @@ mod tests {
             )
             .unwrap();
 
-        let row = EffectRow::closed([
-            effect("future_domain", "compute"),
-        ])
-        .unwrap();
+        let row = EffectRow::closed([effect("future_domain", "compute")]).unwrap();
 
         let report = policy.authorize(&row).unwrap();
 
@@ -784,10 +754,7 @@ mod tests {
             report.decisions()[0].source(),
             AuthorizationDecisionSource::EffectKindRule
         );
-        assert_eq!(
-            report.decisions()[0].policy_id(),
-            Some("policy.future")
-        );
+        assert_eq!(report.decisions()[0].policy_id(), Some("policy.future"));
     }
 
     #[test]
@@ -839,10 +806,7 @@ mod tests {
         let record = policy.authorize_instance(&item);
 
         assert!(!record.is_allowed());
-        assert_eq!(
-            record.source(),
-            AuthorizationDecisionSource::EffectKindRule
-        );
+        assert_eq!(record.source(), AuthorizationDecisionSource::EffectKindRule);
         assert_eq!(record.policy_id(), Some("policy.security"));
     }
 
@@ -932,10 +896,8 @@ mod tests {
             )
             .unwrap();
 
-        let result = policy.add_instance_rule(
-            item,
-            rule(AuthorizationDecision::Deny, "policy.second"),
-        );
+        let result =
+            policy.add_instance_rule(item, rule(AuthorizationDecision::Deny, "policy.second"));
 
         assert!(matches!(
             result,
@@ -955,10 +917,7 @@ mod tests {
 
         assert_eq!(rule.policy_id(), "policy.audit");
         assert_eq!(rule.revision(), Some("revision-7"));
-        assert_eq!(
-            rule.rationale(),
-            Some("approved by semantic policy")
-        );
+        assert_eq!(rule.rationale(), Some("approved by semantic policy"));
     }
 
     #[test]
@@ -990,24 +949,14 @@ mod tests {
             )
             .unwrap();
 
-        let row = EffectRow::closed([
-            effect("domain", "z"),
-            effect("domain", "a"),
-        ])
-        .unwrap();
+        let row = EffectRow::closed([effect("domain", "z"), effect("domain", "a")]).unwrap();
 
         let first = policy.authorize(&row).unwrap();
         let second = policy.authorize(&row).unwrap();
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.decisions()[0].effect().kind().name(),
-            "a"
-        );
-        assert_eq!(
-            first.decisions()[1].effect().kind().name(),
-            "z"
-        );
+        assert_eq!(first.decisions()[0].effect().kind().name(), "a");
+        assert_eq!(first.decisions()[1].effect().kind().name(), "z");
     }
 
     #[test]
@@ -1024,10 +973,7 @@ mod tests {
             policy
                 .add_kind_rule(
                     kind(namespace, name),
-                    rule(
-                        AuthorizationDecision::Allow,
-                        "policy.domain-effects",
-                    ),
+                    rule(AuthorizationDecision::Allow, "policy.domain-effects"),
                 )
                 .unwrap();
         }

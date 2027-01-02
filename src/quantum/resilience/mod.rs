@@ -454,7 +454,7 @@
 //! The integration point is the existing quantum namespace composition
 //! boundary:
 //!
-//! ```rust
+//! ```text
 //! pub mod resilience;
 //! ```
 //!
@@ -960,7 +960,7 @@ pub mod verification;
 // acquire test-only dependencies or test-only module coupling.
 
 #[cfg(test)]
-mod tests {}
+mod tests;
 
 // =============================================================================
 // Architectural compile-time checks
@@ -975,41 +975,26 @@ mod architecture_tests {
         // These references intentionally validate namespace composition only.
         // Behavioral tests remain in `crate::quantum::resilience::tests`.
 
-        let _ = type_name::<
-            crate::quantum::resilience::api::ResilienceController,
-        >();
+        let _ = type_name::<crate::quantum::resilience::api::ResilienceController>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::model::resource::ResourceIdentity,
-        >();
+        let _ = type_name::<crate::quantum::resilience::model::resource::ResourceIdentity>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::detection::detector::Detector,
-        >();
+        let _ = type_name::<dyn crate::quantum::resilience::detection::detector::DetectorObject>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::diagnosis::diagnostician::Diagnostician,
-        >();
+        let _ = type_name::<crate::quantum::resilience::diagnosis::diagnostician::Diagnostician>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::planning::planner::Planner,
-        >();
+        let _ = type_name::<crate::quantum::resilience::planning::planner::Planner>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::adaptation::adapter::Adapter,
-        >();
+        let _ =
+            type_name::<crate::quantum::resilience::adaptation::adapter::AdaptationAdapterSet>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::recovery::recoverer::Recoverer,
-        >();
+        let _ = type_name::<crate::quantum::resilience::recovery::recoverer::RecoveryLimits>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::mitigation::strategy::MitigationStrategy,
-        >();
+        let _ =
+            type_name::<dyn crate::quantum::resilience::mitigation::strategy::MitigationStrategy>();
 
-        let _ = type_name::<
-            crate::quantum::resilience::verification::verifier::Verifier,
-        >();
+        let _ =
+            type_name::<crate::quantum::resilience::verification::verifier::VerificationRequest>();
     }
 
     #[test]

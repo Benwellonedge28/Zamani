@@ -13,7 +13,9 @@
 //! For an ideal noiseless backend, the complete circuit is therefore the
 //! identity operation (up to global phase):
 //!
-//!     U† U = I
+//! ```text
+//! U† U = I
+//! ```
 //!
 //! Mirror circuits are useful for diagnosing:
 //!
@@ -312,7 +314,9 @@ pub enum MirrorOperation {
     ///
     /// CX is self-inverse:
     ///
-    ///     CX† = CX
+    /// ```text
+    /// CX† = CX
+    /// ```
     ///
     /// `control` and `target` must be distinct.
     Cx {
@@ -326,6 +330,7 @@ pub enum MirrorOperation {
 
 impl MirrorOperation {
     /// Returns the number of qubits occupied by this operation.
+    #[must_use]
     pub const fn arity(self) -> usize {
         match self {
             Self::SingleQubit { .. } => 1,
@@ -337,6 +342,7 @@ impl MirrorOperation {
     ///
     /// The returned array has a fixed maximum size of two. The second entry
     /// is `None` for a single-qubit operation.
+    #[must_use]
     pub const fn qubits(self) -> ([usize; 2], usize) {
         match self {
             Self::SingleQubit { qubit, .. } => ([qubit, 0], 1),
@@ -345,6 +351,7 @@ impl MirrorOperation {
     }
 
     /// Returns whether this operation is self-inverse.
+    #[must_use]
     pub const fn is_self_inverse(self) -> bool {
         match self {
             Self::SingleQubit { primitive, .. } => primitive.is_self_inverse(),
@@ -353,6 +360,7 @@ impl MirrorOperation {
     }
 
     /// Returns the exact logical inverse of this operation.
+    #[must_use]
     pub const fn inverse(self) -> Self {
         match self {
             Self::SingleQubit { qubit, primitive } => Self::SingleQubit {
@@ -378,7 +386,8 @@ pub struct MirrorLayer {
 
 impl MirrorLayer {
     /// Creates an empty layer.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             operations: Vec::new(),
         }
@@ -386,6 +395,10 @@ impl MirrorLayer {
 
     /// Creates a layer from operations after validating that no qubit is used
     /// more than once.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorCircuitError`] when `validate_layer_operations` fails.
     pub fn from_operations(
         operations: Vec<MirrorOperation>,
         qubit_count: usize,
@@ -395,17 +408,20 @@ impl MirrorLayer {
     }
 
     /// Returns the operations in this layer.
+    #[must_use]
     pub fn operations(&self) -> &[MirrorOperation] {
         &self.operations
     }
 
     /// Returns the number of operations in this layer.
-    pub fn operation_count(&self) -> usize {
+    #[must_use]
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the layer contains no operations.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
@@ -416,6 +432,7 @@ impl MirrorLayer {
     /// We nevertheless reverse it to make the inverse operation formally
     /// correct for any future layer implementation that may carry ordering
     /// semantics.
+    #[must_use]
     pub fn inverse(&self) -> Self {
         let operations = self
             .operations
@@ -459,6 +476,10 @@ impl MirrorCircuit {
     /// Constructs a validated mirror circuit from forward layers.
     ///
     /// The inverse is derived immediately from the supplied forward circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorCircuitError`] in these cases: the requested depth exceeds the configured limit; an arithmetic calculation overflowed; the requested operation count exceeds the configured limit; or when `validate_qubit_count`, `count_layer_operations`, `validate_layer_operations` or `validate_exact_inverse` fails.
     pub fn from_forward_layers(
         qubit_count: usize,
         forward_layers: Vec<MirrorLayer>,
@@ -510,18 +531,25 @@ impl MirrorCircuit {
     }
 
     /// Returns the number of logical qubits.
+    #[must_use]
     pub const fn qubit_count(&self) -> usize {
         self.qubit_count
     }
 
     /// Returns the forward circuit depth.
-    pub fn forward_depth(&self) -> usize {
+    #[must_use]
+    pub const fn forward_depth(&self) -> usize {
         self.forward_layers.len()
     }
 
     /// Returns the complete mirror depth.
     ///
     /// No measurement or backend scheduling overhead is included.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn total_depth(&self) -> usize {
         self.forward_depth().saturating_mul(2)
     }
@@ -543,23 +571,24 @@ impl MirrorCircuit {
     }
 
     /// Returns the total number of logical operations.
+    #[must_use]
     pub fn total_operation_count(&self) -> usize {
         self.forward_operation_count()
             .saturating_add(self.inverse_operation_count())
     }
 
     /// Returns the number of single-qubit operations in U.
+    #[must_use]
     pub fn forward_single_qubit_operation_count(&self) -> usize {
         self.forward_layers
             .iter()
             .flat_map(|layer| layer.operations.iter())
-            .filter(|operation| {
-                matches!(operation, MirrorOperation::SingleQubit { .. })
-            })
+            .filter(|operation| matches!(operation, MirrorOperation::SingleQubit { .. }))
             .count()
     }
 
     /// Returns the number of CX operations in U.
+    #[must_use]
     pub fn forward_cx_count(&self) -> usize {
         self.forward_layers
             .iter()
@@ -569,21 +598,25 @@ impl MirrorCircuit {
     }
 
     /// Returns the forward layers.
+    #[must_use]
     pub fn forward_layers(&self) -> &[MirrorLayer] {
         &self.forward_layers
     }
 
     /// Returns the inverse layers.
+    #[must_use]
     pub fn inverse_layers(&self) -> &[MirrorLayer] {
         &self.inverse_layers
     }
 
     /// Returns the generator semantic version.
+    #[must_use]
     pub const fn generator_version(&self) -> u16 {
         self.generator_version
     }
 
     /// Returns the generator identifier.
+    #[must_use]
     pub const fn generator_id(&self) -> &'static str {
         MIRROR_GENERATOR_ID
     }
@@ -597,6 +630,7 @@ impl MirrorCircuit {
     /// ```
     ///
     /// without modifying the stored circuit.
+    #[must_use]
     pub fn operations(&self) -> Vec<MirrorOperation> {
         let capacity = self.total_operation_count();
         let mut operations = Vec::with_capacity(capacity);
@@ -615,6 +649,7 @@ impl MirrorCircuit {
     /// Returns all layers in execution order.
     ///
     /// This produces the forward layers followed by inverse layers.
+    #[must_use]
     pub fn layers(&self) -> Vec<&MirrorLayer> {
         let mut layers = Vec::with_capacity(self.forward_depth().saturating_mul(2));
 
@@ -628,6 +663,10 @@ impl MirrorCircuit {
     /// circuit.
     ///
     /// This is a structural check. It does not simulate the circuit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorCircuitError`] in these cases: the generated inverse is structurally inconsistent with U.
     pub fn validate_exact_inverse(&self) -> Result<(), MirrorCircuitError> {
         if self.forward_layers.len() != self.inverse_layers.len() {
             return Err(MirrorCircuitError::InvalidInverse);
@@ -642,8 +681,10 @@ impl MirrorCircuit {
                 return Err(MirrorCircuitError::InvalidInverse);
             }
 
-            for (operation, inverse_operation) in
-                forward.operations.iter().zip(inverse.operations.iter().rev())
+            for (operation, inverse_operation) in forward
+                .operations
+                .iter()
+                .zip(inverse.operations.iter().rev())
             {
                 if operation.inverse() != *inverse_operation {
                     return Err(MirrorCircuitError::InvalidInverse);
@@ -655,6 +696,7 @@ impl MirrorCircuit {
     }
 
     /// Returns whether the circuit contains no forward operations.
+    #[must_use]
     pub fn is_identity(&self) -> bool {
         self.forward_operation_count() == 0
     }
@@ -706,6 +748,10 @@ impl Default for MirrorCircuitConfig {
 
 impl MirrorCircuitConfig {
     /// Validates this configuration without consuming or using an RNG.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MirrorCircuitError`] in these cases: zero qubits were requested; A configuration contains an invalid parameter; the requested number of qubits exceeds the configured limit; the requested depth exceeds the configured limit; A probability is NaN, infinite, below zero, or above one.
     pub fn validate(&self) -> Result<(), MirrorCircuitError> {
         if self.qubit_count == 0 {
             return Err(MirrorCircuitError::InvalidQubitCount);
@@ -756,51 +802,31 @@ pub enum MirrorCircuitError {
     InvalidQubitCount,
 
     /// The requested number of qubits exceeds the configured limit.
-    QubitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { requested: usize, maximum: usize },
 
     /// The requested depth exceeds the configured limit.
-    DepthExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    DepthExceeded { requested: usize, maximum: usize },
 
     /// The requested operation count exceeds the configured limit.
-    OperationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { requested: usize, maximum: usize },
 
     /// An arithmetic calculation overflowed.
     SizeOverflow,
 
     /// A qubit index is outside the circuit width.
-    InvalidQubitIndex {
-        qubit: usize,
-        qubit_count: usize,
-    },
+    InvalidQubitIndex { qubit: usize, qubit_count: usize },
 
     /// A two-qubit operation targets the same qubit twice.
-    DuplicateQubit {
-        qubit: usize,
-    },
+    DuplicateQubit { qubit: usize },
 
     /// A layer contains overlapping operations.
-    OverlappingLayerOperations {
-        qubit: usize,
-    },
+    OverlappingLayerOperations { qubit: usize },
 
     /// A probability is NaN, infinite, below zero, or above one.
-    InvalidProbability {
-        probability: f64,
-    },
+    InvalidProbability { probability: f64 },
 
     /// A configuration contains an invalid parameter.
-    InvalidConfiguration {
-        reason: &'static str,
-    },
+    InvalidConfiguration { reason: &'static str },
 
     /// The generated inverse is structurally inconsistent with U.
     InvalidInverse,
@@ -809,9 +835,7 @@ pub enum MirrorCircuitError {
     InvalidRandomBound,
 
     /// The operation set could not generate a valid requested layer.
-    GenerationFailure {
-        reason: &'static str,
-    },
+    GenerationFailure { reason: &'static str },
 }
 
 impl fmt::Display for MirrorCircuitError {
@@ -821,30 +845,21 @@ impl fmt::Display for MirrorCircuitError {
                 write!(f, "mirror circuits require at least one qubit")
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "mirror circuit qubit count {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::DepthExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DepthExceeded { requested, maximum } => {
                 write!(
                     f,
                     "mirror circuit forward depth {requested} exceeds maximum {maximum}"
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     f,
                     "mirror circuit operation count {requested} exceeds maximum {maximum}"
@@ -855,10 +870,7 @@ impl fmt::Display for MirrorCircuitError {
                 write!(f, "mirror circuit size calculation overflowed")
             }
 
-            Self::InvalidQubitIndex {
-                qubit,
-                qubit_count,
-            } => {
+            Self::InvalidQubitIndex { qubit, qubit_count } => {
                 write!(
                     f,
                     "qubit index {qubit} is outside circuit width {qubit_count}"
@@ -866,17 +878,11 @@ impl fmt::Display for MirrorCircuitError {
             }
 
             Self::DuplicateQubit { qubit } => {
-                write!(
-                    f,
-                    "two-qubit operation cannot target qubit {qubit} twice"
-                )
+                write!(f, "two-qubit operation cannot target qubit {qubit} twice")
             }
 
             Self::OverlappingLayerOperations { qubit } => {
-                write!(
-                    f,
-                    "layer contains multiple operations using qubit {qubit}"
-                )
+                write!(f, "layer contains multiple operations using qubit {qubit}")
             }
 
             Self::InvalidProbability { probability } => {
@@ -891,7 +897,10 @@ impl fmt::Display for MirrorCircuitError {
             }
 
             Self::InvalidInverse => {
-                write!(f, "mirror inverse does not exactly invert the forward circuit")
+                write!(
+                    f,
+                    "mirror inverse does not exactly invert the forward circuit"
+                )
             }
 
             Self::InvalidRandomBound => {
@@ -920,6 +929,10 @@ impl std::error::Error for MirrorCircuitError {}
 /// For reproducible experiments, provide a deterministic RNG seeded from the
 /// benchmark's canonical reproducibility seed. The RNG implementation itself
 /// is part of the caller's reproducibility contract.
+///
+/// # Errors
+///
+/// Returns a [`MirrorCircuitError`] in these cases: an arithmetic calculation overflowed; the requested operation count exceeds the configured limit; or when `validate`, `generate_random_layer`, `count_layer_operations` or `from_forward_layers` fails.
 pub fn generate_mirror_circuit<R: RngCore + ?Sized>(
     rng: &mut R,
     config: MirrorCircuitConfig,
@@ -929,11 +942,7 @@ pub fn generate_mirror_circuit<R: RngCore + ?Sized>(
     let mut forward_layers = Vec::with_capacity(config.forward_depth);
 
     for _ in 0..config.forward_depth {
-        let layer = generate_random_layer(
-            rng,
-            config.qubit_count,
-            config.two_qubit_probability,
-        )?;
+        let layer = generate_random_layer(rng, config.qubit_count, config.two_qubit_probability)?;
 
         let current_operations = count_layer_operations(&forward_layers)?;
         let next_operations = current_operations
@@ -954,10 +963,7 @@ pub fn generate_mirror_circuit<R: RngCore + ?Sized>(
         forward_layers.push(layer);
     }
 
-    let circuit = MirrorCircuit::from_forward_layers(
-        config.qubit_count,
-        forward_layers,
-    )?;
+    let circuit = MirrorCircuit::from_forward_layers(config.qubit_count, forward_layers)?;
 
     if circuit.total_operation_count() > config.max_total_operations {
         return Err(MirrorCircuitError::OperationLimitExceeded {
@@ -981,6 +987,10 @@ pub fn generate_mirror_circuit<R: RngCore + ?Sized>(
 /// - externally generated logical workloads.
 ///
 /// No random source is required.
+///
+/// # Errors
+///
+/// Returns a [`MirrorCircuitError`] when the input violates this function's preconditions.
 pub fn mirror_from_layers(
     qubit_count: usize,
     forward_layers: Vec<MirrorLayer>,
@@ -994,6 +1004,10 @@ pub fn mirror_from_layers(
 /// Each operation becomes its own logical layer.
 ///
 /// This function intentionally does not perform scheduling or parallelization.
+///
+/// # Errors
+///
+/// Returns a [`MirrorCircuitError`] when `from_operations` fails.
 pub fn mirror_from_operations(
     qubit_count: usize,
     operations: Vec<MirrorOperation>,
@@ -1001,10 +1015,7 @@ pub fn mirror_from_operations(
     let mut layers = Vec::with_capacity(operations.len());
 
     for operation in operations {
-        layers.push(MirrorLayer::from_operations(
-            vec![operation],
-            qubit_count,
-        )?);
+        layers.push(MirrorLayer::from_operations(vec![operation], qubit_count)?);
     }
 
     mirror_from_layers(qubit_count, layers)
@@ -1014,9 +1025,11 @@ pub fn mirror_from_operations(
 ///
 /// This is useful as a baseline fixture and for validating protocol behavior
 /// when the forward circuit is empty.
-pub fn identity_mirror_circuit(
-    qubit_count: usize,
-) -> Result<MirrorCircuit, MirrorCircuitError> {
+///
+/// # Errors
+///
+/// Returns a [`MirrorCircuitError`] when `validate_qubit_count` fails.
+pub fn identity_mirror_circuit(qubit_count: usize) -> Result<MirrorCircuit, MirrorCircuitError> {
     validate_qubit_count(qubit_count, DEFAULT_MAX_QUBITS)?;
 
     MirrorCircuit::from_forward_layers(qubit_count, Vec::new())
@@ -1032,9 +1045,7 @@ pub fn identity_mirror_circuit(
 ///
 /// This is a logical primitive distribution and is not a claim of uniform
 /// sampling over the full Clifford group.
-fn random_clifford_primitive<R: RngCore + ?Sized>(
-    rng: &mut R,
-) -> CliffordPrimitive {
+fn random_clifford_primitive<R: RngCore + ?Sized>(rng: &mut R) -> CliffordPrimitive {
     match uniform_index(rng, 3) {
         0 => CliffordPrimitive::H,
         1 => CliffordPrimitive::S,
@@ -1066,9 +1077,7 @@ fn generate_random_layer<R: RngCore + ?Sized>(
 ) -> Result<MirrorLayer, MirrorCircuitError> {
     validate_qubit_count(qubit_count, DEFAULT_MAX_QUBITS)?;
 
-    if !two_qubit_probability.is_finite()
-        || !(0.0..=1.0).contains(&two_qubit_probability)
-    {
+    if !two_qubit_probability.is_finite() || !(0.0..=1.0).contains(&two_qubit_probability) {
         return Err(MirrorCircuitError::InvalidProbability {
             probability: two_qubit_probability,
         });
@@ -1076,9 +1085,7 @@ fn generate_random_layer<R: RngCore + ?Sized>(
 
     let mut operations = Vec::with_capacity(qubit_count);
 
-    if qubit_count >= 2
-        && random_probability(rng) < two_qubit_probability
-    {
+    if qubit_count >= 2 && random_probability(rng) < two_qubit_probability {
         let control = uniform_index(rng, qubit_count);
         let mut target = uniform_index(rng, qubit_count - 1);
 
@@ -1123,26 +1130,24 @@ fn validate_layer_operations(
     let mut occupied = vec![false; qubit_count];
 
     for operation in operations {
+        // A CX on one qubit is malformed in itself, so report that before
+        // treating its second operand as a clash within the layer.
+        if let MirrorOperation::Cx { control, target } = *operation {
+            if control == target {
+                return Err(MirrorCircuitError::DuplicateQubit { qubit: control });
+            }
+        }
+
         let (qubits, arity) = operation.qubits();
 
         for qubit in qubits.into_iter().take(arity) {
             validate_qubit_index(qubit, qubit_count)?;
 
             if occupied[qubit] {
-                return Err(MirrorCircuitError::OverlappingLayerOperations {
-                    qubit,
-                });
+                return Err(MirrorCircuitError::OverlappingLayerOperations { qubit });
             }
 
             occupied[qubit] = true;
-        }
-
-        if let MirrorOperation::Cx { control, target } = *operation {
-            if control == target {
-                return Err(MirrorCircuitError::DuplicateQubit {
-                    qubit: control,
-                });
-            }
         }
     }
 
@@ -1150,9 +1155,7 @@ fn validate_layer_operations(
 }
 
 /// Counts operations without allowing the sum to wrap.
-fn count_layer_operations(
-    layers: &[MirrorLayer],
-) -> Result<usize, MirrorCircuitError> {
+fn count_layer_operations(layers: &[MirrorLayer]) -> Result<usize, MirrorCircuitError> {
     let mut count = 0usize;
 
     for layer in layers {
@@ -1165,7 +1168,7 @@ fn count_layer_operations(
 }
 
 /// Validates a qubit count against a caller-provided maximum.
-fn validate_qubit_count(
+const fn validate_qubit_count(
     qubit_count: usize,
     maximum: usize,
 ) -> Result<(), MirrorCircuitError> {
@@ -1184,15 +1187,9 @@ fn validate_qubit_count(
 }
 
 /// Validates an individual qubit index.
-fn validate_qubit_index(
-    qubit: usize,
-    qubit_count: usize,
-) -> Result<(), MirrorCircuitError> {
+const fn validate_qubit_index(qubit: usize, qubit_count: usize) -> Result<(), MirrorCircuitError> {
     if qubit >= qubit_count {
-        return Err(MirrorCircuitError::InvalidQubitIndex {
-            qubit,
-            qubit_count,
-        });
+        return Err(MirrorCircuitError::InvalidQubitIndex { qubit, qubit_count });
     }
 
     Ok(())
@@ -1206,23 +1203,17 @@ fn validate_qubit_index(
 ///
 /// The function uses the high-level 32-bit output of `RngCore` because the
 /// benchmark generator only requires bounded indices.
-fn uniform_index<R: RngCore + ?Sized>(
-    rng: &mut R,
-    bound: usize,
-) -> usize {
+fn uniform_index<R: RngCore + ?Sized>(rng: &mut R, bound: usize) -> usize {
     debug_assert!(bound > 0);
 
     if bound == 1 {
         return 0;
     }
 
-    let bound_u32 = match u32::try_from(bound) {
-        Ok(value) => value,
-        Err(_) => {
-            // `bound` can be larger than u32::MAX on 64-bit platforms.
-            // Fall back to a rejection sampler using the full usize width.
-            return uniform_index_usize(rng, bound);
-        }
+    let Ok(bound_u32) = u32::try_from(bound) else {
+        // `bound` can be larger than u32::MAX on 64-bit platforms.
+        // Fall back to a rejection sampler using the full usize width.
+        return uniform_index_usize(rng, bound);
     };
 
     let range = u32::MAX - (u32::MAX % bound_u32);
@@ -1237,13 +1228,14 @@ fn uniform_index<R: RngCore + ?Sized>(
 }
 
 /// Full-width bounded random integer for platforms where `usize` is wider
-/// than 32 bits and the requested bound exceeds u32::MAX.
+/// than 32 bits and the requested bound exceeds `u32::MAX`.
 ///
 /// This function uses rejection sampling over the full `usize` range.
-fn uniform_index_usize<R: RngCore + ?Sized>(
-    rng: &mut R,
-    bound: usize,
-) -> usize {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn uniform_index_usize<R: RngCore + ?Sized>(rng: &mut R, bound: usize) -> usize {
     debug_assert!(bound > 0);
 
     if bound == 1 {
@@ -1256,8 +1248,7 @@ fn uniform_index_usize<R: RngCore + ?Sized>(
         let range = u64::MAX - (u64::MAX % bound_u64);
 
         loop {
-            let value =
-                ((rng.next_u64() as u64) << 32) | rng.next_u32() as u64;
+            let value = (rng.next_u64() << 32) | u64::from(rng.next_u32());
 
             if value < range {
                 return (value % bound_u64) as usize;
@@ -1287,9 +1278,11 @@ fn uniform_index_usize<R: RngCore + ?Sized>(
 ///
 /// This avoids using floating-point modulo or platform-specific distribution
 /// behavior and is deterministic for a given RNG stream.
-fn random_probability<R: RngCore + ?Sized>(
-    rng: &mut R,
-) -> f64 {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn random_probability<R: RngCore + ?Sized>(rng: &mut R) -> f64 {
     const SCALE: f64 = 1.0 / ((1u64 << 53) as f64);
 
     let value = rng.next_u64() >> 11;
@@ -1445,9 +1438,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(MirrorCircuitError::OverlappingLayerOperations {
-                qubit: 0
-            })
+            Err(MirrorCircuitError::OverlappingLayerOperations { qubit: 0 })
         ));
     }
 
@@ -1460,10 +1451,7 @@ mod tests {
 
         let result = MirrorLayer::from_operations(operations, 1);
 
-        assert_eq!(
-            result,
-            Err(MirrorCircuitError::DuplicateQubit { qubit: 0 })
-        );
+        assert_eq!(result, Err(MirrorCircuitError::DuplicateQubit { qubit: 0 }));
     }
 
     #[test]
@@ -1495,8 +1483,7 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(circuit.forward_depth(), 32);
         assert_eq!(circuit.total_depth(), 64);
@@ -1518,8 +1505,7 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(circuit.qubit_count(), 8);
         assert_eq!(
@@ -1540,14 +1526,10 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(circuit.forward_cx_count(), 0);
-        assert_eq!(
-            circuit.forward_single_qubit_operation_count(),
-            16 * 10
-        );
+        assert_eq!(circuit.forward_single_qubit_operation_count(), 16 * 10);
     }
 
     #[test]
@@ -1561,14 +1543,10 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(circuit.forward_cx_count(), 10);
-        assert_eq!(
-            circuit.forward_single_qubit_operation_count(),
-            6 * 10
-        );
+        assert_eq!(circuit.forward_single_qubit_operation_count(), 6 * 10);
     }
 
     #[test]
@@ -1582,14 +1560,10 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(circuit.forward_cx_count(), 0);
-        assert_eq!(
-            circuit.forward_single_qubit_operation_count(),
-            100
-        );
+        assert_eq!(circuit.forward_single_qubit_operation_count(), 100);
     }
 
     #[test]
@@ -1601,14 +1575,12 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let mut rng_a = seeded_rng(123456789);
-        let mut rng_b = seeded_rng(123456789);
+        let mut rng_a = seeded_rng(123_456_789);
+        let mut rng_b = seeded_rng(123_456_789);
 
-        let circuit_a =
-            generate_mirror_circuit(&mut rng_a, config).expect("generation");
+        let circuit_a = generate_mirror_circuit(&mut rng_a, config).expect("generation");
 
-        let circuit_b =
-            generate_mirror_circuit(&mut rng_b, config).expect("generation");
+        let circuit_b = generate_mirror_circuit(&mut rng_b, config).expect("generation");
 
         assert_eq!(circuit_a, circuit_b);
     }
@@ -1625,11 +1597,9 @@ mod tests {
         let mut rng_a = seeded_rng(1);
         let mut rng_b = seeded_rng(2);
 
-        let circuit_a =
-            generate_mirror_circuit(&mut rng_a, config).expect("generation");
+        let circuit_a = generate_mirror_circuit(&mut rng_a, config).expect("generation");
 
-        let circuit_b =
-            generate_mirror_circuit(&mut rng_b, config).expect("generation");
+        let circuit_b = generate_mirror_circuit(&mut rng_b, config).expect("generation");
 
         assert_ne!(circuit_a, circuit_b);
     }
@@ -1651,8 +1621,7 @@ mod tests {
             },
         ];
 
-        let circuit =
-            mirror_from_operations(2, operations).expect("construction");
+        let circuit = mirror_from_operations(2, operations).expect("construction");
 
         assert_eq!(circuit.forward_depth(), 3);
         assert_eq!(circuit.total_depth(), 6);
@@ -1663,8 +1632,7 @@ mod tests {
 
     #[test]
     fn identity_mirror_is_empty() {
-        let circuit =
-            identity_mirror_circuit(4).expect("identity construction");
+        let circuit = identity_mirror_circuit(4).expect("identity construction");
 
         assert!(circuit.is_identity());
         assert_eq!(circuit.forward_depth(), 0);
@@ -1694,18 +1662,11 @@ mod tests {
         .expect("layer");
 
         let circuit =
-            mirror_from_layers(1, vec![layer_a.clone(), layer_b.clone()])
-                .expect("circuit");
+            mirror_from_layers(1, vec![layer_a.clone(), layer_b.clone()]).expect("circuit");
 
-        assert_eq!(
-            circuit.inverse_layers()[0],
-            layer_b.inverse()
-        );
+        assert_eq!(circuit.inverse_layers()[0], layer_b.inverse());
 
-        assert_eq!(
-            circuit.inverse_layers()[1],
-            layer_a.inverse()
-        );
+        assert_eq!(circuit.inverse_layers()[1], layer_a.inverse());
     }
 
     #[test]
@@ -1719,8 +1680,7 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         for layer in circuit.forward_layers() {
             let mut used = vec![false; circuit.qubit_count()];
@@ -1747,8 +1707,7 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         assert_eq!(
             circuit.forward_operation_count(),
@@ -1772,8 +1731,7 @@ mod tests {
                 ..MirrorCircuitConfig::default()
             };
 
-            let circuit =
-                generate_mirror_circuit(&mut rng, config).expect("generation");
+            let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
             assert_eq!(circuit.total_depth(), depth * 2);
         }
@@ -1822,10 +1780,7 @@ mod tests {
         )
         .expect("layer");
 
-        assert_eq!(
-            layer.operation_count(),
-            layer.inverse().operation_count()
-        );
+        assert_eq!(layer.operation_count(), layer.inverse().operation_count());
     }
 
     #[test]
@@ -1874,14 +1829,15 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        // 10 qubits × 10 layers = 100 forward operations,
-        // therefore 200 operations in the complete mirror circuit.
+        // 10 qubits × 10 layers = 100 forward operations, therefore 200
+        // operations in the complete mirror circuit. Generation stops at the
+        // first layer that would pass the limit: the sixth, at 120.
         let result = generate_mirror_circuit(&mut rng, config);
 
         assert!(matches!(
             result,
             Err(MirrorCircuitError::OperationLimitExceeded {
-                requested: 200,
+                requested: 120,
                 maximum: 100
             })
         ));
@@ -1923,8 +1879,7 @@ mod tests {
             },
         ];
 
-        let circuit =
-            mirror_from_operations(1, operations).expect("construction");
+        let circuit = mirror_from_operations(1, operations).expect("construction");
 
         assert_eq!(circuit.forward_depth(), 2);
         assert_eq!(circuit.forward_operation_count(), 2);
@@ -1941,8 +1896,7 @@ mod tests {
             ..MirrorCircuitConfig::default()
         };
 
-        let circuit =
-            generate_mirror_circuit(&mut rng, config).expect("generation");
+        let circuit = generate_mirror_circuit(&mut rng, config).expect("generation");
 
         for operation in circuit.operations() {
             let (qubits, arity) = operation.qubits();
@@ -1955,8 +1909,7 @@ mod tests {
 
     #[test]
     fn no_randomness_is_consumed_by_identity_construction() {
-        let circuit =
-            identity_mirror_circuit(2).expect("identity construction");
+        let circuit = identity_mirror_circuit(2).expect("identity construction");
 
         assert_eq!(circuit.forward_operation_count(), 0);
         assert_eq!(circuit.inverse_operation_count(), 0);
@@ -1979,8 +1932,7 @@ mod tests {
             },
         ];
 
-        let circuit =
-            mirror_from_operations(2, operations).expect("construction");
+        let circuit = mirror_from_operations(2, operations).expect("construction");
 
         // This test deliberately verifies the structural contract only.
         // No simulator is required.

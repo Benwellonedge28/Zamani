@@ -851,6 +851,9 @@ pub mod fidelity;
 /// construct schedules.
 pub mod multi_objective;
 
+/// src/quantum/scheduling/optimization/energy.rs.
+pub mod energy;
+
 // =============================================================================
 // Public API policy
 // =============================================================================
@@ -886,7 +889,7 @@ mod tests {
     fn optimization_namespace_is_composed_from_independent_modules() {
         let _ = super::makespan::Makespan::ZERO;
         let _ = super::depth::ScheduleDepth::ZERO;
-        let _ = super::idle_time::IdleTimeResourceWeight::ONE;
+        let _ = super::idle_time::IdleResourceWeight::ONE;
         let _ = super::fidelity::Fidelity::PERFECT;
         let _ = super::multi_objective::ObjectiveDirection::Minimize;
     }

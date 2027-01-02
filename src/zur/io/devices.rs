@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -161,29 +160,15 @@ use std::sync::Arc;
 use crate::stdlib::context::OperationContext;
 
 use crate::stdlib::io::devices::{
-    DeviceAccess,
-    DeviceConnection,
-    DeviceDescriptor,
-    DeviceId,
-    DeviceKindId,
-    DeviceCapabilityId,
-    DeviceProvider,
-    DeviceTransport,
+    DeviceAccess, DeviceCapabilityId, DeviceConnection, DeviceDescriptor, DeviceId, DeviceKindId,
+    DeviceProvider, DeviceTransport,
 };
 
-use crate::stdlib::provider::{
-    Provider,
-    ProviderId,
-};
+use crate::stdlib::provider::{Provider, ProviderId};
 
 use crate::zur::contracts::provider::ZurProviderFuture;
 
-use crate::zur::error::{
-    ErrorCode,
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorCode, ErrorKind, ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTIFICATION
@@ -262,25 +247,16 @@ pub use crate::stdlib::provider::ProviderId as ZurDeviceProviderId;
 /// # Returns
 ///
 /// A structured ZUR error.
-fn adapt_device_error(
-    source: crate::stdlib::error::Error,
-    operation: &'static str,
-) -> ZurError {
+fn adapt_device_error(source: crate::stdlib::error::Error, operation: &'static str) -> ZurError {
     let message = source.to_string();
 
-    let code = ErrorCode::new(
-        "zur.io.devices.provider_failure",
-    )
-    .expect("reviewed static error code must remain valid");
+    let code = ErrorCode::new("zur.io.devices.provider_failure")
+        .expect("reviewed static error code must remain valid");
 
-    ZurError::new(
-        ErrorKind::Provider,
-        code,
-        message,
-    )
-    .with_component(COMPONENT)
-    .with_operation(operation)
-    .with_source(source)
+    ZurError::new(ErrorKind::Provider, code, message)
+        .with_component(COMPONENT)
+        .with_operation(operation)
+        .with_source(source)
 }
 
 /// Checks cooperative cancellation before beginning a device operation.
@@ -289,37 +265,23 @@ fn adapt_device_error(
 ///
 /// Closing a device is deliberately excluded from this check because
 /// cleanup must remain possible after cancellation.
-fn check_cancelled(
-    context: &OperationContext,
-    operation: &'static str,
-) -> ZurResult<()> {
+fn check_cancelled(context: &OperationContext, operation: &'static str) -> ZurResult<()> {
     context.check_cancelled().map_err(|source| {
-        ZurError::cancelled(
-            "device operation cancelled before execution",
-        )
-        .with_component(COMPONENT)
-        .with_operation(operation)
-        .with_source(source)
+        ZurError::cancelled("device operation cancelled before execution")
+            .with_component(COMPONENT)
+            .with_operation(operation)
+            .with_source(source)
     })
 }
 
 /// Creates an error when a provider violates a device contract.
-fn provider_contract_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
-    let code = ErrorCode::new(
-        "zur.io.devices.contract_violation",
-    )
-    .expect("reviewed static error code must remain valid");
+fn provider_contract_error(message: impl Into<String>, operation: &'static str) -> ZurError {
+    let code = ErrorCode::new("zur.io.devices.contract_violation")
+        .expect("reviewed static error code must remain valid");
 
-    ZurError::new(
-        ErrorKind::ContractViolation,
-        code,
-        message,
-    )
-    .with_component(COMPONENT)
-    .with_operation(operation)
+    ZurError::new(ErrorKind::ContractViolation, code, message)
+        .with_component(COMPONENT)
+        .with_operation(operation)
 }
 
 // ============================================================================
@@ -379,13 +341,8 @@ where
     /// This constructor performs no device discovery or provider
     /// initialization.
     #[must_use]
-    pub fn new(
-        provider: Arc<P>,
-    ) -> Self {
-        Self::with_context(
-            provider,
-            OperationContext::builder().build(),
-        )
+    pub fn new(provider: Arc<P>) -> Self {
+        Self::with_context(provider, OperationContext::builder().build())
     }
 
     /// Constructs a device-I/O service with an explicit provider
@@ -396,14 +353,8 @@ where
     /// This constructor does not create another cancellation
     /// mechanism.
     #[must_use]
-    pub fn with_context(
-        provider: Arc<P>,
-        context: OperationContext,
-    ) -> Self {
-        Self {
-            provider,
-            context,
-        }
+    pub fn with_context(provider: Arc<P>, context: OperationContext) -> Self {
+        Self { provider, context }
     }
 
     /// Returns the canonical provider identity.
@@ -452,24 +403,14 @@ where
     /// - cancellation has been requested;
     /// - provider discovery fails;
     /// - a provider violates its discovery contract.
-    pub fn discover(
-        &self,
-    ) -> ZurProviderFuture<'_, Vec<DeviceDescriptor>> {
+    pub fn discover(&self) -> ZurProviderFuture<'_, Vec<DeviceDescriptor>> {
         Box::pin(async move {
-            check_cancelled(
-                &self.context,
-                DISCOVER_OPERATION,
-            )?;
+            check_cancelled(&self.context, DISCOVER_OPERATION)?;
 
             self.provider
                 .discover_devices(&self.context)
                 .await
-                .map_err(|source| {
-                    adapt_device_error(
-                        source,
-                        DISCOVER_OPERATION,
-                    )
-                })
+                .map_err(|source| adapt_device_error(source, DISCOVER_OPERATION))
         })
     }
 
@@ -501,28 +442,15 @@ where
         access: DeviceAccess,
     ) -> ZurProviderFuture<'a, ZurDeviceConnection> {
         Box::pin(async move {
-            check_cancelled(
-                &self.context,
-                OPEN_OPERATION,
-            )?;
+            check_cancelled(&self.context, OPEN_OPERATION)?;
 
-            let connection = self.provider
-                .open(
-                    descriptor,
-                    access,
-                    &self.context,
-                )
+            let connection = self
+                .provider
+                .open(descriptor, access, &self.context)
                 .await
-                .map_err(|source| {
-                    adapt_device_error(
-                        source,
-                        OPEN_OPERATION,
-                    )
-                })?;
+                .map_err(|source| adapt_device_error(source, OPEN_OPERATION))?;
 
-            Ok(ZurDeviceConnection {
-                inner: connection,
-            })
+            Ok(ZurDeviceConnection { inner: connection })
         })
     }
 }
@@ -592,18 +520,10 @@ impl ZurDeviceConnection {
     /// Returns a structured ZUR error if the provider fails,
     /// access is denied, cancellation occurs or the provider
     /// violates its transport contract.
-    pub fn read(
-        &mut self,
-        destination: &mut [u8],
-    ) -> ZurResult<usize> {
+    pub fn read(&mut self, destination: &mut [u8]) -> ZurResult<usize> {
         self.inner
             .read(destination)
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    READ_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, READ_OPERATION))
     }
 
     /// Writes bytes to the device.
@@ -618,18 +538,10 @@ impl ZurDeviceConnection {
     /// # Errors
     ///
     /// Returns a structured ZUR error when writing fails.
-    pub fn write(
-        &mut self,
-        source: &[u8],
-    ) -> ZurResult<usize> {
+    pub fn write(&mut self, source: &[u8]) -> ZurResult<usize> {
         self.inner
             .write(source)
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    WRITE_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, WRITE_OPERATION))
     }
 
     /// Writes the complete supplied buffer.
@@ -646,18 +558,10 @@ impl ZurDeviceConnection {
     ///
     /// Returns a structured ZUR error on cancellation,
     /// provider failure or lack of progress.
-    pub fn write_all(
-        &mut self,
-        source: &[u8],
-    ) -> ZurResult<()> {
+    pub fn write_all(&mut self, source: &[u8]) -> ZurResult<()> {
         self.inner
             .write_all(source)
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    WRITE_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, WRITE_OPERATION))
     }
 
     /// Flushes pending output.
@@ -673,12 +577,7 @@ impl ZurDeviceConnection {
     pub fn flush(&mut self) -> ZurResult<()> {
         self.inner
             .flush()
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    FLUSH_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, FLUSH_OPERATION))
     }
 
     /// Closes the underlying device connection.
@@ -696,12 +595,7 @@ impl ZurDeviceConnection {
     pub fn close(&mut self) -> ZurResult<()> {
         self.inner
             .close()
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    CLOSE_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, CLOSE_OPERATION))
     }
 
     /// Flushes pending output and closes the connection.
@@ -717,12 +611,7 @@ impl ZurDeviceConnection {
     pub fn finish(self) -> ZurResult<()> {
         self.inner
             .finish()
-            .map_err(|source| {
-                adapt_device_error(
-                    source,
-                    CLOSE_OPERATION,
-                )
-            })
+            .map_err(|source| adapt_device_error(source, CLOSE_OPERATION))
     }
 }
 
@@ -734,9 +623,7 @@ impl ZurDeviceConnection {
 ///
 /// This trait is re-exported for provider implementations.
 /// ZUR does not supply a fake transport.
-pub fn device_transport_contract_is_send<T>(
-    _transport: &T,
-) -> bool
+pub fn device_transport_contract_is_send<T>(_transport: &T) -> bool
 where
     T: DeviceTransport,
 {
@@ -753,10 +640,7 @@ mod tests {
 
     #[test]
     fn component_identity_is_stable() {
-        assert_eq!(
-            COMPONENT,
-            "zur.io.devices",
-        );
+        assert_eq!(COMPONENT, "zur.io.devices",);
     }
 
     #[test]
@@ -775,13 +659,9 @@ mod tests {
             CLOSE_OPERATION,
         ];
 
-        let unique: std::collections::BTreeSet<_> =
-            operations.iter().copied().collect();
+        let unique: std::collections::BTreeSet<_> = operations.iter().copied().collect();
 
-        assert_eq!(
-            operations.len(),
-            unique.len(),
-        );
+        assert_eq!(operations.len(), unique.len(),);
     }
 
     #[test]
@@ -791,46 +671,23 @@ mod tests {
             "test device failure",
         );
 
-        let error = adapt_device_error(
-            source,
-            READ_OPERATION,
-        );
+        let error = adapt_device_error(source, READ_OPERATION);
 
-        assert_eq!(
-            error.component(),
-            Some(COMPONENT),
-        );
+        assert_eq!(error.component(), Some(COMPONENT),);
 
-        assert_eq!(
-            error.operation(),
-            Some(READ_OPERATION),
-        );
+        assert_eq!(error.operation(), Some(READ_OPERATION),);
 
-        assert_eq!(
-            error.kind(),
-            ErrorKind::Provider,
-        );
+        assert_eq!(error.kind(), ErrorKind::Provider,);
 
-        assert!(
-            error.source_error().is_some(),
-        );
+        assert!(error.source_error().is_some(),);
     }
 
     #[test]
     fn provider_contract_error_is_not_success() {
-        let error = provider_contract_error(
-            "invalid device response",
-            READ_OPERATION,
-        );
+        let error = provider_contract_error("invalid device response", READ_OPERATION);
 
-        assert_eq!(
-            error.kind(),
-            ErrorKind::ContractViolation,
-        );
+        assert_eq!(error.kind(), ErrorKind::ContractViolation,);
 
-        assert_eq!(
-            error.operation(),
-            Some(READ_OPERATION),
-        );
+        assert_eq!(error.operation(), Some(READ_OPERATION),);
     }
 }

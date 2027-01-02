@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -133,17 +132,13 @@ use crate::compiler::artifacts::artifact::ArtifactDigest;
 pub const SUPPLY_CHAIN_API_VERSION: u16 = 1;
 
 /// Stable supply-chain report schema identifier.
-pub const SUPPLY_CHAIN_REPORT_SCHEMA: &str =
-    "zamani.compiler.security.supply-chain";
+pub const SUPPLY_CHAIN_REPORT_SCHEMA: &str = "zamani.compiler.security.supply-chain";
 
 // ============================================================================
 // COMMON VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    description: &'static str,
-) -> Result<(), SupplyChainError> {
+fn validate_identifier(value: &str, description: &'static str) -> Result<(), SupplyChainError> {
     if value.is_empty() || value.trim() != value {
         return Err(SupplyChainError::InvalidIdentifier {
             description,
@@ -202,26 +197,14 @@ pub enum SupplyChainError {
 }
 
 impl fmt::Display for SupplyChainError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidIdentifier {
-                description,
-                value,
-            } => {
-                write!(
-                    formatter,
-                    "invalid {description}: {value}"
-                )
+            Self::InvalidIdentifier { description, value } => {
+                write!(formatter, "invalid {description}: {value}")
             }
 
             Self::DuplicatePackage { package } => {
-                write!(
-                    formatter,
-                    "duplicate package identity: {package}"
-                )
+                write!(formatter, "duplicate package identity: {package}")
             }
 
             Self::MissingDependency {
@@ -235,10 +218,7 @@ impl fmt::Display for SupplyChainError {
             }
 
             Self::InvalidPolicy { reason } => {
-                write!(
-                    formatter,
-                    "invalid supply-chain policy: {reason}"
-                )
+                write!(formatter, "invalid supply-chain policy: {reason}")
             }
 
             Self::BudgetExceeded {
@@ -254,15 +234,10 @@ impl fmt::Display for SupplyChainError {
             }
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "supply-chain accounting arithmetic overflow"
-                )
+                formatter.write_str("supply-chain accounting arithmetic overflow")
             }
 
-            Self::ProviderFailure {
-                provider,
-                reason,
-            } => {
+            Self::ProviderFailure { provider, reason } => {
                 write!(
                     formatter,
                     "supply-chain provider {provider} failed: {reason}"
@@ -297,15 +272,10 @@ pub type SupplyChainResult<T> = Result<T, SupplyChainError>;
 pub struct PackageId(Arc<str>);
 
 impl PackageId {
-    pub fn new(
-        value: impl Into<Arc<str>>,
-    ) -> SupplyChainResult<Self> {
+    pub fn new(value: impl Into<Arc<str>>) -> SupplyChainResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "package identity",
-        )?;
+        validate_identifier(&value, "package identity")?;
 
         Ok(Self(value))
     }
@@ -317,10 +287,7 @@ impl PackageId {
 }
 
 impl fmt::Display for PackageId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -346,20 +313,11 @@ impl PackageSource {
         let provider = provider.into();
         let location = location.into();
 
-        validate_identifier(
-            &provider,
-            "package provider",
-        )?;
+        validate_identifier(&provider, "package provider")?;
 
-        validate_identifier(
-            &location,
-            "package source",
-        )?;
+        validate_identifier(&location, "package source")?;
 
-        Ok(Self {
-            provider,
-            location,
-        })
+        Ok(Self { provider, location })
     }
 
     #[must_use]
@@ -401,15 +359,9 @@ impl SignatureEnvelope {
         let key_reference = key_reference.into();
         let signature = signature.into();
 
-        validate_identifier(
-            &algorithm,
-            "signature algorithm",
-        )?;
+        validate_identifier(&algorithm, "signature algorithm")?;
 
-        validate_identifier(
-            &key_reference,
-            "signature key reference",
-        )?;
+        validate_identifier(&key_reference, "signature key reference")?;
 
         if signature.is_empty() {
             return Err(SupplyChainError::InvalidPolicy {
@@ -469,10 +421,7 @@ impl AttestationEnvelope {
         let format = format.into();
         let payload = payload.into();
 
-        validate_identifier(
-            &format,
-            "attestation format",
-        )?;
+        validate_identifier(&format, "attestation format")?;
 
         if payload.is_empty() {
             return Err(SupplyChainError::InvalidPolicy {
@@ -524,10 +473,7 @@ impl PackageDependency {
     ) -> SupplyChainResult<Self> {
         let version_requirement = version_requirement.into();
 
-        validate_identifier(
-            &version_requirement,
-            "dependency version requirement",
-        )?;
+        validate_identifier(&version_requirement, "dependency version requirement")?;
 
         Ok(Self {
             package,
@@ -565,16 +511,10 @@ pub struct PackageRecord {
 }
 
 impl PackageRecord {
-    pub fn new(
-        id: PackageId,
-        version: impl Into<Arc<str>>,
-    ) -> SupplyChainResult<Self> {
+    pub fn new(id: PackageId, version: impl Into<Arc<str>>) -> SupplyChainResult<Self> {
         let version = version.into();
 
-        validate_identifier(
-            &version,
-            "package version",
-        )?;
+        validate_identifier(&version, "package version")?;
 
         Ok(Self {
             id,
@@ -592,82 +532,55 @@ impl PackageRecord {
     }
 
     #[must_use]
-    pub fn with_source(
-        mut self,
-        source: PackageSource,
-    ) -> Self {
+    pub fn with_source(mut self, source: PackageSource) -> Self {
         self.source = Some(source);
         self
     }
 
     #[must_use]
-    pub fn with_revision(
-        mut self,
-        revision: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_revision(mut self, revision: impl Into<Arc<str>>) -> Self {
         self.immutable_revision = Some(revision.into());
         self
     }
 
     #[must_use]
-    pub fn with_digest(
-        mut self,
-        digest: ArtifactDigest,
-    ) -> Self {
+    pub fn with_digest(mut self, digest: ArtifactDigest) -> Self {
         self.digest = Some(digest);
         self
     }
 
     #[must_use]
-    pub fn with_license(
-        mut self,
-        license: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_license(mut self, license: impl Into<Arc<str>>) -> Self {
         self.license = Some(license.into());
         self
     }
 
     #[must_use]
-    pub fn with_dependency(
-        mut self,
-        dependency: PackageDependency,
-    ) -> Self {
+    pub fn with_dependency(mut self, dependency: PackageDependency) -> Self {
         self.dependencies.push(dependency);
         self
     }
 
     #[must_use]
-    pub fn with_signature(
-        mut self,
-        signature: SignatureEnvelope,
-    ) -> Self {
+    pub fn with_signature(mut self, signature: SignatureEnvelope) -> Self {
         self.signature = Some(signature);
         self
     }
 
     #[must_use]
-    pub fn with_attestation(
-        mut self,
-        attestation: AttestationEnvelope,
-    ) -> Self {
+    pub fn with_attestation(mut self, attestation: AttestationEnvelope) -> Self {
         self.attestation = Some(attestation);
         self
     }
 
     #[must_use]
-    pub fn with_builder(
-        mut self,
-        builder: impl Into<Arc<str>>,
-    ) -> Self {
+    pub fn with_builder(mut self, builder: impl Into<Arc<str>>) -> Self {
         self.declared_builder = Some(builder.into());
         self
     }
 
     #[must_use]
-    pub fn with_reproducible_build_claim(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub fn with_reproducible_build_claim(mut self, enabled: bool) -> Self {
         self.reproducible_build_claim = enabled;
         self
     }
@@ -725,25 +638,17 @@ impl PackageRecord {
 /// Result of an independent evidence verification operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ProviderVerdict {
-    Verified {
-        authority: String,
-    },
+    Verified { authority: String },
 
-    Rejected {
-        reason: String,
-    },
+    Rejected { reason: String },
 
-    Indeterminate {
-        reason: String,
-    },
+    Indeterminate { reason: String },
 }
 
 impl ProviderVerdict {
     fn authority(&self) -> Option<&str> {
         match self {
-            Self::Verified { authority } => {
-                Some(authority)
-            }
+            Self::Verified { authority } => Some(authority),
             _ => None,
         }
     }
@@ -810,10 +715,7 @@ impl VulnerabilityFinding {
     ) -> SupplyChainResult<Self> {
         let id = id.into();
 
-        validate_identifier(
-            &id,
-            "vulnerability identifier",
-        )?;
+        validate_identifier(&id, "vulnerability identifier")?;
 
         Ok(Self {
             id,
@@ -848,10 +750,7 @@ pub enum VulnerabilitySeverity {
 /// This provider must communicate whether its response is complete
 /// for the requested package and advisory data source.
 pub trait VulnerabilityProvider: Send + Sync {
-    fn query(
-        &self,
-        package: &PackageRecord,
-    ) -> Result<Vec<VulnerabilityFinding>, String>;
+    fn query(&self, package: &PackageRecord) -> Result<Vec<VulnerabilityFinding>, String>;
 }
 
 // ============================================================================
@@ -930,8 +829,7 @@ impl Default for SupplyChainPolicy {
             allowed_builders: BTreeSet::new(),
             allowed_licenses: BTreeSet::new(),
             denied_licenses: BTreeSet::new(),
-            maximum_vulnerability_severity:
-                VulnerabilitySeverity::High,
+            maximum_vulnerability_severity: VulnerabilitySeverity::High,
             fail_on_indeterminate: true,
             budget: SupplyChainBudget::default(),
         }
@@ -1044,13 +942,17 @@ impl SupplyChainReport {
 
     #[must_use]
     pub fn status(&self) -> SupplyChainStatus {
-        if self.findings.iter().any(|finding| {
-            finding.severity == FindingSeverity::Error
-        }) {
+        if self
+            .findings
+            .iter()
+            .any(|finding| finding.severity == FindingSeverity::Error)
+        {
             SupplyChainStatus::Rejected
-        } else if self.findings.iter().any(|finding| {
-            finding.severity == FindingSeverity::Deferred
-        }) {
+        } else if self
+            .findings
+            .iter()
+            .any(|finding| finding.severity == FindingSeverity::Deferred)
+        {
             SupplyChainStatus::Incomplete
         } else {
             SupplyChainStatus::Accepted
@@ -1062,10 +964,7 @@ impl SupplyChainReport {
         self.status() == SupplyChainStatus::Accepted
     }
 
-    fn push(
-        &mut self,
-        finding: SupplyChainFinding,
-    ) {
+    fn push(&mut self, finding: SupplyChainFinding) {
         self.findings.push(finding);
     }
 
@@ -1082,12 +981,7 @@ impl SupplyChainReport {
             FindingSeverity::Deferred
         };
 
-        self.push(SupplyChainFinding::new(
-            code,
-            severity,
-            package,
-            message,
-        ));
+        self.push(SupplyChainFinding::new(code, severity, package, message));
     }
 }
 
@@ -1115,9 +1009,7 @@ pub struct SupplyChainVerifier {
 }
 
 impl SupplyChainVerifier {
-    pub fn new(
-        policy: SupplyChainPolicy,
-    ) -> SupplyChainResult<Self> {
+    pub fn new(policy: SupplyChainPolicy) -> SupplyChainResult<Self> {
         policy.validate()?;
 
         Ok(Self { policy })
@@ -1149,10 +1041,7 @@ impl SupplyChainVerifier {
         let mut edge_count = 0usize;
 
         for (position, package) in packages.iter().enumerate() {
-            if index
-                .insert(package.id().clone(), position)
-                .is_some()
-            {
+            if index.insert(package.id().clone(), position).is_some() {
                 return Err(SupplyChainError::DuplicatePackage {
                     package: package.id().to_string(),
                 });
@@ -1163,9 +1052,7 @@ impl SupplyChainVerifier {
                 .ok_or(SupplyChainError::ArithmeticOverflow)?;
         }
 
-        if let Some(limit) =
-            self.policy.budget.max_dependency_edges
-        {
+        if let Some(limit) = self.policy.budget.max_dependency_edges {
             if edge_count > limit {
                 return Err(SupplyChainError::BudgetExceeded {
                     resource: "dependency-edge",
@@ -1178,47 +1065,27 @@ impl SupplyChainVerifier {
         report.packages_examined = packages.len();
         report.dependency_edges_examined = edge_count;
 
-        self.verify_dependency_graph(
-            packages,
-            &index,
-            &mut report,
-        )?;
+        self.verify_dependency_graph(packages, &index, &mut report)?;
 
         for package in packages {
-            self.verify_package(
-                package,
-                providers,
-                &mut report,
-            )?;
+            self.verify_package(package, providers, &mut report)?;
         }
 
         // Stable ordering independent of input order.
         report.findings.sort_by(|left, right| {
-            (
-                &left.package,
-                &left.code,
-                left.severity,
-                &left.message,
-            )
-                .cmp(&(
-                    &right.package,
-                    &right.code,
-                    right.severity,
-                    &right.message,
-                ))
+            (&left.package, &left.code, left.severity, &left.message).cmp(&(
+                &right.package,
+                &right.code,
+                right.severity,
+                &right.message,
+            ))
         });
 
         Ok(report)
     }
 
-    fn check_budget(
-        &self,
-        count: usize,
-        _report: &mut SupplyChainReport,
-    ) -> SupplyChainResult<()> {
-        if let Some(limit) =
-            self.policy.budget.max_packages
-        {
+    fn check_budget(&self, count: usize, _report: &mut SupplyChainReport) -> SupplyChainResult<()> {
+        if let Some(limit) = self.policy.budget.max_packages {
             if count > limit {
                 return Err(SupplyChainError::BudgetExceeded {
                     resource: "package",
@@ -1243,14 +1110,11 @@ impl SupplyChainVerifier {
     ) -> SupplyChainResult<()> {
         let mut indegree = vec![0usize; packages.len()];
 
-        let mut reverse_edges: Vec<Vec<usize>> =
-            vec![Vec::new(); packages.len()];
+        let mut reverse_edges: Vec<Vec<usize>> = vec![Vec::new(); packages.len()];
 
         let mut graph_invalid = false;
 
-        for (package_index, package) in
-            packages.iter().enumerate()
-        {
+        for (package_index, package) in packages.iter().enumerate() {
             let mut seen = BTreeSet::new();
 
             for dependency in package.dependencies() {
@@ -1259,19 +1123,14 @@ impl SupplyChainVerifier {
                         "SC-GRAPH-DUPLICATE-EDGE",
                         FindingSeverity::Error,
                         Some(package.id().clone()),
-                        format!(
-                            "duplicate dependency reference: {}",
-                            dependency.package()
-                        ),
+                        format!("duplicate dependency reference: {}", dependency.package()),
                     ));
 
                     graph_invalid = true;
                     continue;
                 }
 
-                let Some(&dependency_index) =
-                    index.get(dependency.package())
-                else {
+                let Some(&dependency_index) = index.get(dependency.package()) else {
                     report.push(SupplyChainFinding::new(
                         "SC-GRAPH-MISSING-DEPENDENCY",
                         FindingSeverity::Error,
@@ -1286,15 +1145,11 @@ impl SupplyChainVerifier {
                     continue;
                 };
 
-                indegree[package_index] =
-                    indegree[package_index]
-                        .checked_add(1)
-                        .ok_or(
-                            SupplyChainError::ArithmeticOverflow
-                        )?;
+                indegree[package_index] = indegree[package_index]
+                    .checked_add(1)
+                    .ok_or(SupplyChainError::ArithmeticOverflow)?;
 
-                reverse_edges[dependency_index]
-                    .push(package_index);
+                reverse_edges[dependency_index].push(package_index);
             }
         }
 
@@ -1309,9 +1164,7 @@ impl SupplyChainVerifier {
 
         let mut ready = BTreeSet::new();
 
-        for (position, degree) in
-            indegree.iter().enumerate()
-        {
+        for (position, degree) in indegree.iter().enumerate() {
             if *degree == 0 {
                 ready.insert(packages[position].id().clone());
             }
@@ -1319,9 +1172,7 @@ impl SupplyChainVerifier {
 
         let mut visited = 0usize;
 
-        while let Some(package_id) =
-            ready.pop_first()
-        {
+        while let Some(package_id) = ready.pop_first() {
             let Some(&position) = index.get(&package_id) else {
                 continue;
             };
@@ -1333,17 +1184,12 @@ impl SupplyChainVerifier {
             report.topological_order.push(package_id);
 
             for dependent in &reverse_edges[position] {
-                indegree[*dependent] =
-                    indegree[*dependent]
-                        .checked_sub(1)
-                        .ok_or(
-                            SupplyChainError::ArithmeticOverflow
-                        )?;
+                indegree[*dependent] = indegree[*dependent]
+                    .checked_sub(1)
+                    .ok_or(SupplyChainError::ArithmeticOverflow)?;
 
                 if indegree[*dependent] == 0 {
-                    ready.insert(
-                        packages[*dependent].id().clone()
-                    );
+                    ready.insert(packages[*dependent].id().clone());
                 }
             }
         }
@@ -1386,38 +1232,18 @@ impl SupplyChainVerifier {
         self.verify_builder(package, report);
         self.verify_reproducibility(package, report);
 
-        self.verify_digest(
-            package,
-            providers.content,
-            report,
-        );
+        self.verify_digest(package, providers.content, report);
 
-        self.verify_signature(
-            package,
-            providers.signatures,
-            report,
-        );
+        self.verify_signature(package, providers.signatures, report);
 
-        self.verify_attestation(
-            package,
-            providers.attestations,
-            report,
-        );
+        self.verify_attestation(package, providers.attestations, report);
 
-        self.verify_vulnerabilities(
-            package,
-            providers.vulnerabilities,
-            report,
-        );
+        self.verify_vulnerabilities(package, providers.vulnerabilities, report);
 
         Ok(())
     }
 
-    fn verify_source(
-        &self,
-        package: &PackageRecord,
-        report: &mut SupplyChainReport,
-    ) {
+    fn verify_source(&self, package: &PackageRecord, report: &mut SupplyChainReport) {
         let Some(source) = package.source() else {
             report.defer_or_reject(
                 &self.policy,
@@ -1430,10 +1256,7 @@ impl SupplyChainVerifier {
         };
 
         if !self.policy.allowed_sources.is_empty()
-            && !self
-                .policy
-                .allowed_sources
-                .contains(source.provider())
+            && !self.policy.allowed_sources.contains(source.provider())
         {
             report.push(SupplyChainFinding::new(
                 "SC-SOURCE-NOT-ALLOWED",
@@ -1447,14 +1270,8 @@ impl SupplyChainVerifier {
         }
     }
 
-    fn verify_revision(
-        &self,
-        package: &PackageRecord,
-        report: &mut SupplyChainReport,
-    ) {
-        if self.policy.require_immutable_revision
-            && package.revision().is_none()
-        {
+    fn verify_revision(&self, package: &PackageRecord, report: &mut SupplyChainReport) {
+        if self.policy.require_immutable_revision && package.revision().is_none() {
             report.defer_or_reject(
                 &self.policy,
                 "SC-REVISION-MISSING",
@@ -1464,9 +1281,7 @@ impl SupplyChainVerifier {
         }
 
         if let Some(revision) = package.revision() {
-            if revision.trim().is_empty()
-                || revision.chars().any(char::is_control)
-            {
+            if revision.trim().is_empty() || revision.chars().any(char::is_control) {
                 report.push(SupplyChainFinding::new(
                     "SC-REVISION-INVALID",
                     FindingSeverity::Error,
@@ -1477,11 +1292,7 @@ impl SupplyChainVerifier {
         }
     }
 
-    fn verify_license(
-        &self,
-        package: &PackageRecord,
-        report: &mut SupplyChainReport,
-    ) {
+    fn verify_license(&self, package: &PackageRecord, report: &mut SupplyChainReport) {
         let Some(license) = package.license() else {
             if self.policy.require_license_information {
                 report.defer_or_reject(
@@ -1500,9 +1311,7 @@ impl SupplyChainVerifier {
                 "SC-LICENSE-DENIED",
                 FindingSeverity::Error,
                 Some(package.id().clone()),
-                format!(
-                    "license {license} is explicitly denied"
-                ),
+                format!("license {license} is explicitly denied"),
             ));
 
             return;
@@ -1515,21 +1324,13 @@ impl SupplyChainVerifier {
                 "SC-LICENSE-NOT-ALLOWED",
                 FindingSeverity::Error,
                 Some(package.id().clone()),
-                format!(
-                    "license {license} is not in the permitted set"
-                ),
+                format!("license {license} is not in the permitted set"),
             ));
         }
     }
 
-    fn verify_builder(
-        &self,
-        package: &PackageRecord,
-        report: &mut SupplyChainReport,
-    ) {
-        if self.policy.require_declared_builder
-            && package.declared_builder.is_none()
-        {
+    fn verify_builder(&self, package: &PackageRecord, report: &mut SupplyChainReport) {
+        if self.policy.require_declared_builder && package.declared_builder.is_none() {
             report.defer_or_reject(
                 &self.policy,
                 "SC-BUILDER-MISSING",
@@ -1542,30 +1343,20 @@ impl SupplyChainVerifier {
 
         if let Some(builder) = &package.declared_builder {
             if !self.policy.allowed_builders.is_empty()
-                && !self.policy.allowed_builders.contains(
-                    builder.as_ref()
-                )
+                && !self.policy.allowed_builders.contains(builder.as_ref())
             {
                 report.push(SupplyChainFinding::new(
                     "SC-BUILDER-NOT-ALLOWED",
                     FindingSeverity::Error,
                     Some(package.id().clone()),
-                    format!(
-                        "builder {builder} is not trusted by policy"
-                    ),
+                    format!("builder {builder} is not trusted by policy"),
                 ));
             }
         }
     }
 
-    fn verify_reproducibility(
-        &self,
-        package: &PackageRecord,
-        report: &mut SupplyChainReport,
-    ) {
-        if self.policy.require_reproducible_build_claim
-            && !package.reproducible_build_claim
-        {
+    fn verify_reproducibility(&self, package: &PackageRecord, report: &mut SupplyChainReport) {
+        if self.policy.require_reproducible_build_claim && !package.reproducible_build_claim {
             report.defer_or_reject(
                 &self.policy,
                 "SC-REPRODUCIBILITY-UNDECLARED",
@@ -1676,9 +1467,7 @@ impl SupplyChainVerifier {
                         "SC-SIGNER-NOT-ALLOWED",
                         FindingSeverity::Error,
                         Some(package.id().clone()),
-                        format!(
-                            "signature authority {authority} is not allowed"
-                        ),
+                        format!("signature authority {authority} is not allowed"),
                     ));
                 }
             }
@@ -1807,18 +1596,12 @@ impl SupplyChainVerifier {
                 for vulnerability in findings {
                     let severity = vulnerability.severity();
 
-                    if severity >=
-                        self.policy.maximum_vulnerability_severity
-                    {
+                    if severity >= self.policy.maximum_vulnerability_severity {
                         report.push(SupplyChainFinding::new(
                             "SC-VULNERABILITY-FOUND",
                             FindingSeverity::Error,
                             Some(package.id().clone()),
-                            format!(
-                                "{}: {}",
-                                vulnerability.id(),
-                                vulnerability.description
-                            ),
+                            format!("{}: {}", vulnerability.id(), vulnerability.description),
                         ));
                     } else {
                         report.push(SupplyChainFinding::new(
@@ -1855,14 +1638,8 @@ impl SupplyChainVerifier {
 mod tests {
     use super::*;
 
-    fn package(
-        name: &str,
-    ) -> PackageRecord {
-        PackageRecord::new(
-            PackageId::new(name).unwrap(),
-            "1.0.0",
-        )
-        .unwrap()
+    fn package(name: &str) -> PackageRecord {
+        PackageRecord::new(PackageId::new(name).unwrap(), "1.0.0").unwrap()
     }
 
     #[test]
@@ -1876,111 +1653,67 @@ mod tests {
 
     #[test]
     fn duplicate_package_identities_are_rejected() {
-        let verifier = SupplyChainVerifier::new(
-            SupplyChainPolicy::default(),
-        )
-        .unwrap();
+        let verifier = SupplyChainVerifier::new(SupplyChainPolicy::default()).unwrap();
 
-        let packages = vec![
-            package("cargo:a"),
-            package("cargo:a"),
-        ];
+        let packages = vec![package("cargo:a"), package("cargo:a")];
 
         assert!(matches!(
-            verifier.assess(
-                &packages,
-                &SupplyChainProviders::default(),
-            ),
+            verifier.assess(&packages, &SupplyChainProviders::default(),),
             Err(SupplyChainError::DuplicatePackage { .. })
         ));
     }
 
     #[test]
     fn missing_dependencies_are_rejected() {
-        let verifier = SupplyChainVerifier::new(
-            SupplyChainPolicy::default(),
-        )
-        .unwrap();
+        let verifier = SupplyChainVerifier::new(SupplyChainPolicy::default()).unwrap();
 
-        let dependency = PackageDependency::new(
-            PackageId::new("cargo:missing").unwrap(),
-            "*",
-        )
-        .unwrap();
+        let dependency =
+            PackageDependency::new(PackageId::new("cargo:missing").unwrap(), "*").unwrap();
 
-        let packages = vec![
-            package("cargo:a").with_dependency(dependency),
-        ];
+        let packages = vec![package("cargo:a").with_dependency(dependency)];
 
-        let report = verifier.assess(
-            &packages,
-            &SupplyChainProviders::default(),
-        )
-        .unwrap();
+        let report = verifier
+            .assess(&packages, &SupplyChainProviders::default())
+            .unwrap();
 
-        assert_eq!(
-            report.status(),
-            SupplyChainStatus::Rejected
-        );
+        assert_eq!(report.status(), SupplyChainStatus::Rejected);
     }
 
     #[test]
     fn dependency_cycles_are_detected() {
-        let verifier = SupplyChainVerifier::new(
-            SupplyChainPolicy::default(),
-        )
-        .unwrap();
+        let verifier = SupplyChainVerifier::new(SupplyChainPolicy::default()).unwrap();
 
         let a = PackageId::new("cargo:a").unwrap();
         let b = PackageId::new("cargo:b").unwrap();
 
         let packages = vec![
-            package("cargo:a")
-                .with_dependency(
-                    PackageDependency::new(b, "*").unwrap(),
-                ),
-
-            package("cargo:b")
-                .with_dependency(
-                    PackageDependency::new(a, "*").unwrap(),
-                ),
+            package("cargo:a").with_dependency(PackageDependency::new(b, "*").unwrap()),
+            package("cargo:b").with_dependency(PackageDependency::new(a, "*").unwrap()),
         ];
 
-        let report = verifier.assess(
-            &packages,
-            &SupplyChainProviders::default(),
-        )
-        .unwrap();
+        let report = verifier
+            .assess(&packages, &SupplyChainProviders::default())
+            .unwrap();
 
-        assert_eq!(
-            report.status(),
-            SupplyChainStatus::Rejected
-        );
+        assert_eq!(report.status(), SupplyChainStatus::Rejected);
 
-        assert!(report.findings().iter().any(|finding| {
-            finding.code == "SC-GRAPH-CYCLE"
-        }));
+        assert!(report
+            .findings()
+            .iter()
+            .any(|finding| { finding.code == "SC-GRAPH-CYCLE" }));
     }
 
     #[test]
     fn absent_verification_providers_never_prove_trust() {
-        let verifier = SupplyChainVerifier::new(
-            SupplyChainPolicy::default(),
-        )
-        .unwrap();
+        let verifier = SupplyChainVerifier::new(SupplyChainPolicy::default()).unwrap();
 
-        let report = verifier.assess(
-            &[package("cargo:a")],
-            &SupplyChainProviders::default(),
-        )
-        .unwrap();
+        let report = verifier
+            .assess(&[package("cargo:a")], &SupplyChainProviders::default())
+            .unwrap();
 
         assert!(!report.is_accepted());
 
-        assert_eq!(
-            report.status(),
-            SupplyChainStatus::Rejected
-        );
+        assert_eq!(report.status(), SupplyChainStatus::Rejected);
     }
 
     #[test]
@@ -1995,52 +1728,35 @@ mod tests {
 
         policy.budget.max_packages = Some(1);
 
-        let verifier = SupplyChainVerifier::new(policy)
-            .unwrap();
+        let verifier = SupplyChainVerifier::new(policy).unwrap();
 
-        let packages = vec![
-            package("cargo:a"),
-            package("cargo:b"),
-        ];
+        let packages = vec![package("cargo:a"), package("cargo:b")];
 
         assert!(matches!(
-            verifier.assess(
-                &packages,
-                &SupplyChainProviders::default(),
-            ),
+            verifier.assess(&packages, &SupplyChainProviders::default(),),
             Err(SupplyChainError::BudgetExceeded { .. })
         ));
     }
 
     #[test]
     fn graph_order_is_independent_of_input_order() {
-        let verifier = SupplyChainVerifier::new(
-            SupplyChainPolicy::default(),
-        )
-        .unwrap();
+        let verifier = SupplyChainVerifier::new(SupplyChainPolicy::default()).unwrap();
 
         let dependency = PackageId::new("cargo:b").unwrap();
 
-        let a = package("cargo:a")
-            .with_dependency(
-                PackageDependency::new(dependency, "*").unwrap(),
-            );
+        let a =
+            package("cargo:a").with_dependency(PackageDependency::new(dependency, "*").unwrap());
 
         let b = package("cargo:b");
 
-        let report = verifier.assess(
-            &[a.clone(), b.clone()],
-            &SupplyChainProviders::default(),
-        ).unwrap();
+        let report = verifier
+            .assess(&[a.clone(), b.clone()], &SupplyChainProviders::default())
+            .unwrap();
 
-        let reordered = verifier.assess(
-            &[b, a],
-            &SupplyChainProviders::default(),
-        ).unwrap();
+        let reordered = verifier
+            .assess(&[b, a], &SupplyChainProviders::default())
+            .unwrap();
 
-        assert_eq!(
-            report.topological_order(),
-            reordered.topological_order()
-        );
+        assert_eq!(report.topological_order(), reordered.topological_order());
     }
 }

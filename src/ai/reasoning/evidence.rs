@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -299,10 +298,7 @@ impl EvidenceObservation {
         })
     }
 
-    pub fn with_source_version(
-        mut self,
-        version: EvidenceSourceVersion,
-    ) -> Self {
+    pub fn with_source_version(mut self, version: EvidenceSourceVersion) -> Self {
         self.source_version = Some(version);
         self
     }
@@ -312,26 +308,17 @@ impl EvidenceObservation {
         self
     }
 
-    pub fn with_access_state(
-        mut self,
-        access: EvidenceAccessState,
-    ) -> Self {
+    pub fn with_access_state(mut self, access: EvidenceAccessState) -> Self {
         self.access = access;
         self
     }
 
-    pub fn with_verification(
-        mut self,
-        verification: EvidenceVerification,
-    ) -> Self {
+    pub fn with_verification(mut self, verification: EvidenceVerification) -> Self {
         self.verification = verification;
         self
     }
 
-    pub fn with_identity_status(
-        mut self,
-        status: EvidenceIdentityStatus,
-    ) -> Self {
+    pub fn with_identity_status(mut self, status: EvidenceIdentityStatus) -> Self {
         self.identity_status = status;
         self
     }
@@ -407,10 +394,7 @@ pub struct EvidenceClaimRelation {
 }
 
 impl EvidenceClaimRelation {
-    pub fn new(
-        claim: EvidenceClaimReference,
-        relation: EvidenceRelation,
-    ) -> Self {
+    pub fn new(claim: EvidenceClaimReference, relation: EvidenceRelation) -> Self {
         Self {
             claim,
             relation,
@@ -483,10 +467,7 @@ pub struct EvidenceRecord {
 }
 
 impl EvidenceRecord {
-    pub fn new(
-        identity: AiEvidenceId,
-        observation: EvidenceObservation,
-    ) -> Self {
+    pub fn new(identity: AiEvidenceId, observation: EvidenceObservation) -> Self {
         Self {
             identity,
             observation,
@@ -500,10 +481,7 @@ impl EvidenceRecord {
         self.relations.push(relation);
     }
 
-    pub fn add_provenance(
-        &mut self,
-        provenance: EvidenceProvenanceReference,
-    ) {
+    pub fn add_provenance(&mut self, provenance: EvidenceProvenanceReference) {
         self.provenance.push(provenance);
     }
 
@@ -564,10 +542,7 @@ impl EvidenceCollection {
     ///
     /// Duplicate identities are rejected. Existing records are not silently
     /// replaced.
-    pub fn insert(
-        &mut self,
-        record: EvidenceRecord,
-    ) -> Result<(), EvidenceError> {
+    pub fn insert(&mut self, record: EvidenceRecord) -> Result<(), EvidenceError> {
         let identity = record.identity();
 
         if self.records.contains_key(&identity) {
@@ -582,9 +557,7 @@ impl EvidenceCollection {
         self.records.get(&identity)
     }
 
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AiEvidenceId, &EvidenceRecord)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AiEvidenceId, &EvidenceRecord)> {
         self.records.iter()
     }
 
@@ -611,9 +584,7 @@ impl EvidenceCollection {
         for (identity, record) in &self.records {
             let observation = record.observation();
 
-            if observation.identity_status()
-                == EvidenceIdentityStatus::Conflicting
-            {
+            if observation.identity_status() == EvidenceIdentityStatus::Conflicting {
                 diagnostics.push(EvidenceDiagnostic::new(
                     EvidenceDiagnosticCode::ConflictingSourceIdentity,
                     Some(*identity),
@@ -621,10 +592,8 @@ impl EvidenceCollection {
                 ));
             }
 
-            if observation.access_state()
-                == EvidenceAccessState::SearchHit
-                && observation.verification()
-                    != EvidenceVerification::Unverified
+            if observation.access_state() == EvidenceAccessState::SearchHit
+                && observation.verification() != EvidenceVerification::Unverified
             {
                 diagnostics.push(EvidenceDiagnostic::new(
                     EvidenceDiagnosticCode::VerificationExceedsAccess,
@@ -746,8 +715,7 @@ impl EvidenceValidationReport {
     }
 
     pub fn is_structurally_valid(&self) -> bool {
-        self.completeness == EvidenceValidationCompleteness::Complete
-            && self.diagnostics.is_empty()
+        self.completeness == EvidenceValidationCompleteness::Complete && self.diagnostics.is_empty()
     }
 }
 
@@ -770,27 +738,15 @@ pub enum EvidenceError {
 impl fmt::Display for EvidenceError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySourceIdentity => {
-                f.write_str("evidence source identity must not be empty")
-            }
-            Self::EmptySourceVersion => {
-                f.write_str("evidence source version must not be empty")
-            }
-            Self::EmptyLocator => {
-                f.write_str("evidence locator must not be empty")
-            }
-            Self::EmptyObservation => {
-                f.write_str("evidence observation must not be empty")
-            }
-            Self::EmptyClaimReference => {
-                f.write_str("evidence claim reference must not be empty")
-            }
+            Self::EmptySourceIdentity => f.write_str("evidence source identity must not be empty"),
+            Self::EmptySourceVersion => f.write_str("evidence source version must not be empty"),
+            Self::EmptyLocator => f.write_str("evidence locator must not be empty"),
+            Self::EmptyObservation => f.write_str("evidence observation must not be empty"),
+            Self::EmptyClaimReference => f.write_str("evidence claim reference must not be empty"),
             Self::EmptyProvenanceReference => {
                 f.write_str("evidence provenance reference must not be empty")
             }
-            Self::EmptyMetadataKey => {
-                f.write_str("evidence metadata key must not be empty")
-            }
+            Self::EmptyMetadataKey => f.write_str("evidence metadata key must not be empty"),
             Self::DuplicateEvidenceIdentity(identity) => {
                 write!(f, "duplicate evidence identity: {identity}")
             }
@@ -863,14 +819,10 @@ mod tests {
 
     #[test]
     fn evidence_relations_preserve_claim_relationship() {
-        let claim = EvidenceClaimReference::new("claim:1")
-            .expect("valid claim");
+        let claim = EvidenceClaimReference::new("claim:1").expect("valid claim");
 
-        let relation = EvidenceClaimRelation::new(
-            claim,
-            EvidenceRelation::Supports,
-        )
-        .with_warrant("The observation matches the claim's scope.");
+        let relation = EvidenceClaimRelation::new(claim, EvidenceRelation::Supports)
+            .with_warrant("The observation matches the claim's scope.");
 
         assert_eq!(relation.relation(), EvidenceRelation::Supports);
         assert!(relation.warrant().is_some());
@@ -878,8 +830,7 @@ mod tests {
 
     #[test]
     fn contradictory_evidence_is_reported_not_silently_resolved() {
-        let claim = EvidenceClaimReference::new("claim:1")
-            .expect("valid claim");
+        let claim = EvidenceClaimReference::new("claim:1").expect("valid claim");
 
         let mut supporting = record(1);
         supporting.add_relation(EvidenceClaimRelation::new(
@@ -896,13 +847,14 @@ mod tests {
         let mut collection = EvidenceCollection::new();
 
         collection.insert(supporting).expect("supporting evidence");
-        collection.insert(contradicting).expect("contradicting evidence");
+        collection
+            .insert(contradicting)
+            .expect("contradicting evidence");
 
         let report = collection.validate();
 
         assert!(report.diagnostics().iter().any(|diagnostic| {
-            diagnostic.code()
-                == EvidenceDiagnosticCode::ConflictingEvidence
+            diagnostic.code() == EvidenceDiagnosticCode::ConflictingEvidence
         }));
     }
 

@@ -876,7 +876,7 @@ resourceBudgetReserveClause
  */
 
 resourceBudgetConsumeClause
-    : CONSUME
+    : CONSUME_KW
       ASSIGN
       resourceBudgetExpression
       SEMICOLON
@@ -1071,10 +1071,10 @@ resourceBudgetExpression
  */
 
 resourceBudgetRelationOperator
-    : EQ_EQ
-    | NOT_EQ
-    | LE
-    | GE
+    : EQUAL_EQUAL
+    | NOT_EQUAL
+    | LESS_EQUAL
+    | GREATER_EQUAL
     | LESS
     | GREATER
     ;

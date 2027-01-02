@@ -17,11 +17,13 @@
 //!
 //! Zamani follows:
 //!
-//!     Program Once
-//!     Compile Once
-//!     Run Everywhere
-//!     Anywhere
-//!     Forever
+//! ```text
+//! Program Once
+//! Compile Once
+//! Run Everywhere
+//! Anywhere
+//! Forever
+//! ```
 //!
 //! Consequently, annotations must not encode assumptions such as:
 //!
@@ -109,6 +111,10 @@ impl CapabilityAnnotation {
     /// Creates an annotation without a value.
     ///
     /// This is appropriate for marker-style annotations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -120,6 +126,10 @@ impl CapabilityAnnotation {
     }
 
     /// Creates an annotation with a source-preserved value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn with_value(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -133,7 +143,7 @@ impl CapabilityAnnotation {
 
     /// Creates an annotation from an already validated identity.
     #[must_use]
-    pub fn from_identity(identity: AnnotationIdentity) -> Self {
+    pub const fn from_identity(identity: AnnotationIdentity) -> Self {
         Self {
             identity,
             value: None,
@@ -142,16 +152,13 @@ impl CapabilityAnnotation {
 
     /// Creates an annotation from an identity and validated value.
     #[must_use]
-    pub fn from_parts(
-        identity: AnnotationIdentity,
-        value: Option<AnnotationValue>,
-    ) -> Self {
+    pub const fn from_parts(identity: AnnotationIdentity, value: Option<AnnotationValue>) -> Self {
         Self { identity, value }
     }
 
     /// Returns the annotation identity.
     #[must_use]
-    pub fn identity(&self) -> &AnnotationIdentity {
+    pub const fn identity(&self) -> &AnnotationIdentity {
         &self.identity
     }
 
@@ -169,7 +176,7 @@ impl CapabilityAnnotation {
 
     /// Returns the optional source-level value.
     #[must_use]
-    pub fn value(&self) -> Option<&AnnotationValue> {
+    pub const fn value(&self) -> Option<&AnnotationValue> {
         self.value.as_ref()
     }
 
@@ -181,13 +188,13 @@ impl CapabilityAnnotation {
 
     /// Returns whether the annotation is a marker annotation.
     #[must_use]
-    pub fn is_marker(&self) -> bool {
+    pub const fn is_marker(&self) -> bool {
         self.value.is_none()
     }
 
     /// Returns whether the annotation has a value.
     #[must_use]
-    pub fn has_value(&self) -> bool {
+    pub const fn has_value(&self) -> bool {
         self.value.is_some()
     }
 
@@ -195,7 +202,9 @@ impl CapabilityAnnotation {
     ///
     /// The qualified form is:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     ///
     /// No semantic normalization is performed. The exact namespace and name
     /// supplied by the source are preserved.
@@ -214,6 +223,10 @@ impl CapabilityAnnotation {
     }
 
     /// Validates the complete annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
         self.identity.validate()?;
 
@@ -238,6 +251,10 @@ pub struct AnnotationIdentity {
 
 impl AnnotationIdentity {
     /// Creates and validates an annotation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -265,7 +282,7 @@ impl AnnotationIdentity {
 
     /// Returns whether the namespace is non-empty.
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -273,7 +290,9 @@ impl AnnotationIdentity {
     ///
     /// The representation is deliberately simple and deterministic:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     #[must_use]
     pub fn qualified_name(&self) -> String {
         format!("{}::{}", self.namespace, self.name)
@@ -284,11 +303,12 @@ impl AnnotationIdentity {
     /// This layer intentionally performs only structural validation.
     /// Language-specific identifier rules belong to the parser/semantic
     /// layer because extensions may have different identifier grammars.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
-        validate_component(
-            &self.namespace,
-            AnnotationComponent::Namespace,
-        )?;
+        validate_component(&self.namespace, AnnotationComponent::Namespace)?;
 
         validate_component(&self.name, AnnotationComponent::Name)?;
 
@@ -308,6 +328,10 @@ pub struct AnnotationValue(String);
 
 impl AnnotationValue {
     /// Creates a validated annotation value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] when a structural invariant does not hold.
     pub fn new(value: String) -> Result<Self, CapabilityAnnotationError> {
         let annotation_value = Self(value);
         annotation_value.validate()?;
@@ -328,7 +352,7 @@ impl AnnotationValue {
 
     /// Returns whether the value is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
@@ -337,6 +361,10 @@ impl AnnotationValue {
     /// Empty values are rejected because a marker annotation should use
     /// `None`, while a value-bearing annotation should contain actual source
     /// data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityAnnotationError`] in these cases: an annotation value was explicitly supplied but empty; a namespace/name/value contained a control character.
     pub fn validate(&self) -> Result<(), CapabilityAnnotationError> {
         if self.0.is_empty() {
             return Err(CapabilityAnnotationError::EmptyValue);
@@ -425,9 +453,7 @@ impl fmt::Display for CapabilityAnnotationError {
                 formatter.write_str("capability annotation namespace cannot be empty")
             }
 
-            Self::EmptyName => {
-                formatter.write_str("capability annotation name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("capability annotation name cannot be empty"),
 
             Self::BoundaryWhitespace { component } => {
                 write!(
@@ -443,11 +469,7 @@ impl fmt::Display for CapabilityAnnotationError {
                 )
             }
 
-            Self::EmptyValue => {
-                formatter.write_str(
-                    "capability annotation value cannot be empty",
-                )
-            }
+            Self::EmptyValue => formatter.write_str("capability annotation value cannot be empty"),
         }
     }
 }
@@ -465,7 +487,9 @@ impl FromStr for AnnotationIdentity {
 
     /// Parses an identity in:
     ///
-    ///     namespace::name
+    /// ```text
+    /// namespace::name
+    /// ```
     ///
     /// Only the structural split is performed here. Semantic interpretation
     /// of namespaces belongs to the extension/capability registry.
@@ -502,19 +526,12 @@ fn validate_component(
     }
 
     if value.trim() != value {
-        return Err(
-            CapabilityAnnotationError::BoundaryWhitespace { component },
-        );
+        return Err(CapabilityAnnotationError::BoundaryWhitespace { component });
     }
 
     for (index, character) in value.char_indices() {
         if character.is_control() {
-            return Err(
-                CapabilityAnnotationError::ControlCharacter {
-                    component,
-                    index,
-                },
-            );
+            return Err(CapabilityAnnotationError::ControlCharacter { component, index });
         }
     }
 
@@ -528,8 +545,7 @@ mod tests {
     #[test]
     fn creates_marker_annotation() {
         let annotation =
-            CapabilityAnnotation::new("quantum", "adaptive")
-                .expect("valid annotation");
+            CapabilityAnnotation::new("quantum", "adaptive").expect("valid annotation");
 
         assert_eq!(annotation.namespace(), "quantum");
         assert_eq!(annotation.name(), "adaptive");
@@ -540,12 +556,8 @@ mod tests {
 
     #[test]
     fn creates_value_annotation() {
-        let annotation = CapabilityAnnotation::with_value(
-            "resource",
-            "cardinality",
-            "N",
-        )
-        .expect("valid annotation");
+        let annotation = CapabilityAnnotation::with_value("resource", "cardinality", "N")
+            .expect("valid annotation");
 
         assert_eq!(annotation.namespace(), "resource");
         assert_eq!(annotation.name(), "cardinality");
@@ -555,67 +567,44 @@ mod tests {
 
     #[test]
     fn preserves_symbolic_values() {
-        let annotation = CapabilityAnnotation::with_value(
-            "quantum",
-            "required_resources",
-            "N * logical_qubits",
-        )
-        .expect("valid annotation");
+        let annotation =
+            CapabilityAnnotation::with_value("quantum", "required_resources", "N * logical_qubits")
+                .expect("valid annotation");
 
-        assert_eq!(
-            annotation.value_str(),
-            Some("N * logical_qubits")
-        );
+        assert_eq!(annotation.value_str(), Some("N * logical_qubits"));
     }
 
     #[test]
     fn identity_round_trips() {
-        let identity: AnnotationIdentity = "quantum::adaptive"
-            .parse()
-            .expect("valid identity");
+        let identity: AnnotationIdentity = "quantum::adaptive".parse().expect("valid identity");
 
         assert_eq!(identity.namespace(), "quantum");
         assert_eq!(identity.name(), "adaptive");
-        assert_eq!(
-            identity.qualified_name(),
-            "quantum::adaptive"
-        );
+        assert_eq!(identity.qualified_name(), "quantum::adaptive");
     }
 
     #[test]
     fn identity_supports_nested_namespaces() {
-        let identity: AnnotationIdentity =
-            "quantum.execution::adaptive"
-                .parse()
-                .expect("valid nested namespace");
+        let identity: AnnotationIdentity = "quantum.execution::adaptive"
+            .parse()
+            .expect("valid nested namespace");
 
-        assert_eq!(
-            identity.namespace(),
-            "quantum.execution"
-        );
+        assert_eq!(identity.namespace(), "quantum.execution");
         assert_eq!(identity.name(), "adaptive");
     }
 
     #[test]
     fn empty_namespace_is_rejected() {
-        let error = AnnotationIdentity::new("", "adaptive")
-            .expect_err("empty namespace must fail");
+        let error = AnnotationIdentity::new("", "adaptive").expect_err("empty namespace must fail");
 
-        assert_eq!(
-            error,
-            CapabilityAnnotationError::EmptyNamespace
-        );
+        assert_eq!(error, CapabilityAnnotationError::EmptyNamespace);
     }
 
     #[test]
     fn empty_name_is_rejected() {
-        let error = AnnotationIdentity::new("quantum", "")
-            .expect_err("empty name must fail");
+        let error = AnnotationIdentity::new("quantum", "").expect_err("empty name must fail");
 
-        assert_eq!(
-            error,
-            CapabilityAnnotationError::EmptyName
-        );
+        assert_eq!(error, CapabilityAnnotationError::EmptyName);
     }
 
     #[test]
@@ -646,11 +635,8 @@ mod tests {
 
     #[test]
     fn control_characters_are_rejected() {
-        let error = AnnotationIdentity::new(
-            "quantum",
-            "adaptive\nexecution",
-        )
-        .expect_err("control character must fail");
+        let error = AnnotationIdentity::new("quantum", "adaptive\nexecution")
+            .expect_err("control character must fail");
 
         assert_eq!(
             error,
@@ -663,104 +649,62 @@ mod tests {
 
     #[test]
     fn empty_annotation_value_is_rejected() {
-        let error = AnnotationValue::new(String::new())
-            .expect_err("empty value must fail");
+        let error = AnnotationValue::new(String::new()).expect_err("empty value must fail");
 
-        assert_eq!(
-            error,
-            CapabilityAnnotationError::EmptyValue
-        );
+        assert_eq!(error, CapabilityAnnotationError::EmptyValue);
     }
 
     #[test]
     fn value_preserves_unicode() {
-        let value = AnnotationValue::new(
-            "能力-quantum".to_owned(),
-        )
-        .expect("unicode should be supported");
+        let value =
+            AnnotationValue::new("能力-quantum".to_owned()).expect("unicode should be supported");
 
         assert_eq!(value.as_str(), "能力-quantum");
     }
 
     #[test]
     fn annotations_are_orderable_for_deterministic_collections() {
-        let mut annotations = vec![
-            CapabilityAnnotation::new("z", "one")
-                .expect("valid annotation"),
-            CapabilityAnnotation::new("a", "two")
-                .expect("valid annotation"),
-            CapabilityAnnotation::new("m", "three")
-                .expect("valid annotation"),
+        let mut annotations = [
+            CapabilityAnnotation::new("z", "one").expect("valid annotation"),
+            CapabilityAnnotation::new("a", "two").expect("valid annotation"),
+            CapabilityAnnotation::new("m", "three").expect("valid annotation"),
         ];
 
         annotations.sort();
 
-        assert_eq!(
-            annotations[0].qualified_name(),
-            "a::two"
-        );
-        assert_eq!(
-            annotations[1].qualified_name(),
-            "m::three"
-        );
-        assert_eq!(
-            annotations[2].qualified_name(),
-            "z::one"
-        );
+        assert_eq!(annotations[0].qualified_name(), "a::two");
+        assert_eq!(annotations[1].qualified_name(), "m::three");
+        assert_eq!(annotations[2].qualified_name(), "z::one");
     }
 
     #[test]
     fn equality_includes_value() {
-        let marker = CapabilityAnnotation::new(
-            "quantum",
-            "adaptive",
-        )
-        .expect("valid annotation");
+        let marker = CapabilityAnnotation::new("quantum", "adaptive").expect("valid annotation");
 
-        let valued = CapabilityAnnotation::with_value(
-            "quantum",
-            "adaptive",
-            "true",
-        )
-        .expect("valid annotation");
+        let valued = CapabilityAnnotation::with_value("quantum", "adaptive", "true")
+            .expect("valid annotation");
 
         assert_ne!(marker, valued);
     }
 
     #[test]
     fn key_depends_only_on_identity() {
-        let first = CapabilityAnnotation::with_value(
-            "quantum",
-            "precision",
-            "high",
-        )
-        .expect("valid annotation");
+        let first = CapabilityAnnotation::with_value("quantum", "precision", "high")
+            .expect("valid annotation");
 
-        let second = CapabilityAnnotation::with_value(
-            "quantum",
-            "precision",
-            "low",
-        )
-        .expect("valid annotation");
+        let second = CapabilityAnnotation::with_value("quantum", "precision", "low")
+            .expect("valid annotation");
 
         assert_eq!(first.key(), second.key());
     }
 
     #[test]
     fn validation_is_idempotent() {
-        let annotation = CapabilityAnnotation::with_value(
-            "quantum",
-            "adaptive",
-            "N",
-        )
-        .expect("valid annotation");
+        let annotation =
+            CapabilityAnnotation::with_value("quantum", "adaptive", "N").expect("valid annotation");
 
-        annotation
-            .validate()
-            .expect("first validation");
+        annotation.validate().expect("first validation");
 
-        annotation
-            .validate()
-            .expect("second validation");
+        annotation.validate().expect("second validation");
     }
 }

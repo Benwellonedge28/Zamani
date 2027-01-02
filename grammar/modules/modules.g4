@@ -1380,7 +1380,7 @@ options {
  *
  * These are imported rather than duplicated.
  */
-import QualifiedNames, Visibility, ModuleAttributes, SourceUnit;
+import QualifiedNames, Visibility, ModuleAttributes;
 
 
 /*

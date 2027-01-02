@@ -10,7 +10,7 @@
 //!
 //! The tests are intentionally written against the canonical public contracts:
 //!
-//! - `crate::quantum::ir::QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `crate::quantum::ir::Gate`;
 //! - `crate::quantum::ir::GateKind`;
 //! - `crate::quantum::ir::Parameter`;
@@ -227,7 +227,7 @@
 //! deterministic generator
 //!   |
 //!   v
-//! canonical QuantumCircuit
+//! canonical GateCircuit
 //!   |
 //!   +----------+
 //!   |          |
@@ -266,16 +266,12 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
-use crate::quantum::optimization::context::OptimizationContext;
 use crate::quantum::optimization::config::OptimizationConfig;
+use crate::quantum::optimization::context::OptimizationContext;
 use crate::quantum::optimization::equivalence::{
-    verify,
-    EquivalenceConfig,
-    EquivalenceMethod,
-    EquivalenceVerdict,
-    UnitaryRelation,
+    verify, EquivalenceConfig, EquivalenceMethod, EquivalenceVerdict, UnitaryRelation,
 };
 use crate::quantum::optimization::local::cancellation::CancellationPass;
 use crate::quantum::optimization::pass::OptimizationPass;
@@ -333,16 +329,18 @@ impl DeterministicGenerator {
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
 
     /// Returns a deterministic value in `[0, upper)`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn index(&mut self, upper: usize) -> usize {
         if upper == 0 {
             return 0;
@@ -359,6 +357,10 @@ impl DeterministicGenerator {
     }
 
     /// Returns a deterministic small signed angle.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn angle(&mut self) -> f64 {
         let bucket = self.index(17);
 
@@ -379,8 +381,7 @@ fn q(index: usize) -> QubitId {
 
 /// Creates a validated parameter.
 fn parameter(value: f64) -> Parameter {
-    Parameter::constant(value)
-        .expect("finite test parameter must be accepted by the canonical IR")
+    Parameter::constant(value).expect("finite test parameter must be accepted by the canonical IR")
 }
 
 /// Creates a non-parameterized canonical gate.
@@ -396,11 +397,7 @@ fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
 }
 
 /// Creates a one-parameter canonical gate.
-fn parameterized_gate(
-    kind: GateKind,
-    qubits: &[usize],
-    value: f64,
-) -> Gate {
+fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
     Gate::new(
         kind,
         qubits.iter().copied().map(q).collect(),
@@ -422,51 +419,46 @@ fn reset(qubit: usize) -> Gate {
 }
 
 /// Builds a validated canonical circuit.
-fn circuit(
-    num_qubits: usize,
-    operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
+fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
+        .expect("generated test circuit must satisfy canonical IR invariants")
+}
+
+/// Builds a validated circuit whose declared namespace is larger than the
+/// default IR resource policy allows.
+fn large_circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations_with_limits(
         num_qubits,
         0,
         operations,
+        crate::quantum::ir::QuantumIrLimits::unbounded(),
     )
     .expect("generated test circuit must satisfy canonical IR invariants")
 }
 
 /// Builds an optimizer context with the production configuration and limits.
 fn production_context() -> OptimizationContext {
-    OptimizationContext::production(
-        OptimizationConfig::default(),
-    )
-    .expect("production optimization context must be constructible")
+    OptimizationContext::production(OptimizationConfig::default())
+        .expect("production optimization context must be constructible")
 }
 
 /// Runs the production local cancellation pass once.
 ///
 /// The helper deliberately constructs a fresh context for each invocation so
 /// the property is about optimizer behavior rather than context-counter reuse.
-fn run_cancellation(
-    original: &QuantumCircuit,
-) -> QuantumCircuit {
+fn run_cancellation(original: &GateCircuit) -> GateCircuit {
     let mut optimized = original.clone();
     let pass = CancellationPass::new();
     let mut context = production_context();
 
-    pass.run(
-        &mut optimized,
-        &mut context,
-    )
-    .expect("local cancellation must succeed for a valid canonical circuit");
+    pass.run(&mut optimized, &mut context)
+        .expect("local cancellation must succeed for a valid canonical circuit");
 
     optimized
 }
 
 /// Verifies exact structural equivalence.
-fn assert_structurally_equivalent(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) {
+fn assert_structurally_equivalent(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
         right,
@@ -489,10 +481,11 @@ fn assert_structurally_equivalent(
 /// The exact verifier is used for small unitary circuits. If the circuit is
 /// too large for the configured dense verifier, the property is deliberately
 /// skipped rather than treating `Inconclusive` as success.
-fn assert_semantically_equivalent_if_verifiable(
-    left: &QuantumCircuit,
-    right: &QuantumCircuit,
-) {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+fn assert_semantically_equivalent_if_verifiable(left: &GateCircuit, right: &GateCircuit) {
     let report = verify(
         left,
         right,
@@ -549,10 +542,7 @@ fn property_scale() -> usize {
 /// - multi-qubit operations.
 ///
 /// This gives the optimizer a heterogeneous but fully controlled workload.
-fn generated_circuit(
-    seed: u64,
-    operations: usize,
-) -> QuantumCircuit {
+fn generated_circuit(seed: u64, operations: usize) -> GateCircuit {
     let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
@@ -561,63 +551,27 @@ fn generated_circuit(
         let choice = generator.index(12);
 
         let gate = match choice {
-            0 => gate(
-                GateKind::X,
-                &[generator.index(4)],
-            ),
+            0 => gate(GateKind::X, &[generator.index(4)]),
 
-            1 => gate(
-                GateKind::Y,
-                &[generator.index(4)],
-            ),
+            1 => gate(GateKind::Y, &[generator.index(4)]),
 
-            2 => gate(
-                GateKind::Z,
-                &[generator.index(4)],
-            ),
+            2 => gate(GateKind::Z, &[generator.index(4)]),
 
-            3 => gate(
-                GateKind::H,
-                &[generator.index(4)],
-            ),
+            3 => gate(GateKind::H, &[generator.index(4)]),
 
-            4 => gate(
-                GateKind::S,
-                &[generator.index(4)],
-            ),
+            4 => gate(GateKind::S, &[generator.index(4)]),
 
-            5 => gate(
-                GateKind::Sdg,
-                &[generator.index(4)],
-            ),
+            5 => gate(GateKind::Sdg, &[generator.index(4)]),
 
-            6 => gate(
-                GateKind::T,
-                &[generator.index(4)],
-            ),
+            6 => gate(GateKind::T, &[generator.index(4)]),
 
-            7 => gate(
-                GateKind::Tdg,
-                &[generator.index(4)],
-            ),
+            7 => gate(GateKind::Tdg, &[generator.index(4)]),
 
-            8 => parameterized_gate(
-                GateKind::RX,
-                &[generator.index(4)],
-                generator.angle(),
-            ),
+            8 => parameterized_gate(GateKind::RX, &[generator.index(4)], generator.angle()),
 
-            9 => parameterized_gate(
-                GateKind::RY,
-                &[generator.index(4)],
-                generator.angle(),
-            ),
+            9 => parameterized_gate(GateKind::RY, &[generator.index(4)], generator.angle()),
 
-            10 => parameterized_gate(
-                GateKind::RZ,
-                &[generator.index(4)],
-                generator.angle(),
-            ),
+            10 => parameterized_gate(GateKind::RZ, &[generator.index(4)], generator.angle()),
 
             _ => {
                 let first = generator.index(4);
@@ -657,7 +611,7 @@ fn generated_circuit(
 }
 
 /// Counts operations without relying on optimizer statistics.
-fn operation_count(circuit: &QuantumCircuit) -> usize {
+fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
@@ -672,8 +626,7 @@ fn property_qubit_ids_are_deterministic_and_value_based() {
         let second = q(index);
 
         assert_eq!(
-            first,
-            second,
+            first, second,
             "the same logical qubit index must produce equal QubitId values"
         );
 
@@ -719,14 +672,8 @@ fn property_valid_single_qubit_gates_construct_successfully() {
     ];
 
     for kind in kinds {
-        let operation = Gate::new(
-            kind,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("canonical single-qubit gate must construct");
+        let operation = Gate::new(kind, vec![q(0)], Vec::new(), None, None)
+            .expect("canonical single-qubit gate must construct");
 
         operation
             .validate()
@@ -753,14 +700,8 @@ fn property_valid_two_qubit_gates_construct_successfully() {
     ];
 
     for kind in kinds {
-        let operation = Gate::new(
-            kind,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("canonical two-qubit gate must construct");
+        let operation = Gate::new(kind, vec![q(0), q(1)], Vec::new(), None, None)
+            .expect("canonical two-qubit gate must construct");
 
         operation
             .validate()
@@ -776,20 +717,11 @@ fn property_valid_two_qubit_gates_construct_successfully() {
 
 #[test]
 fn property_valid_three_qubit_gates_construct_successfully() {
-    let kinds = [
-        GateKind::CCX,
-        GateKind::CSWAP,
-    ];
+    let kinds = [GateKind::CCX, GateKind::CSWAP];
 
     for kind in kinds {
-        let operation = Gate::new(
-            kind,
-            vec![q(0), q(1), q(2)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("canonical three-qubit gate must construct");
+        let operation = Gate::new(kind, vec![q(0), q(1), q(2)], Vec::new(), None, None)
+            .expect("canonical three-qubit gate must construct");
 
         operation
             .validate()
@@ -809,13 +741,7 @@ fn property_duplicate_qubit_operands_are_rejected() {
     ];
 
     for kind in kinds {
-        let result = Gate::new(
-            kind,
-            vec![q(0), q(0)],
-            Vec::new(),
-            None,
-            None,
-        );
+        let result = Gate::new(kind, vec![q(0), q(0)], Vec::new(), None, None);
 
         assert!(
             result.is_err(),
@@ -836,13 +762,7 @@ fn property_wrong_operand_counts_are_rejected() {
     ];
 
     for kind in single_qubit_kinds {
-        let result = Gate::new(
-            kind,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        );
+        let result = Gate::new(kind, vec![q(0), q(1)], Vec::new(), None, None);
 
         assert!(
             result.is_err(),
@@ -850,21 +770,10 @@ fn property_wrong_operand_counts_are_rejected() {
         );
     }
 
-    let two_qubit_kinds = [
-        GateKind::CX,
-        GateKind::CY,
-        GateKind::CZ,
-        GateKind::SWAP,
-    ];
+    let two_qubit_kinds = [GateKind::CX, GateKind::CY, GateKind::CZ, GateKind::SWAP];
 
     for kind in two_qubit_kinds {
-        let result = Gate::new(
-            kind,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        );
+        let result = Gate::new(kind, vec![q(0)], Vec::new(), None, None);
 
         assert!(
             result.is_err(),
@@ -890,9 +799,7 @@ fn property_parameterized_gates_require_correct_parameter_arity() {
         let result = Gate::new(
             kind,
             match kind {
-                GateKind::CRX
-                | GateKind::CRY
-                | GateKind::CRZ => {
+                GateKind::CRX | GateKind::CRY | GateKind::CRZ => {
                     vec![q(0), q(1)]
                 }
 
@@ -912,18 +819,12 @@ fn property_parameterized_gates_require_correct_parameter_arity() {
     let u2 = Gate::new(
         GateKind::U2,
         vec![q(0)],
-        vec![
-            parameter(PI / 4.0),
-            parameter(PI / 8.0),
-        ],
+        vec![parameter(PI / 4.0), parameter(PI / 8.0)],
         None,
         None,
     );
 
-    assert!(
-        u2.is_ok(),
-        "U2 must accept exactly two parameters"
-    );
+    assert!(u2.is_ok(), "U2 must accept exactly two parameters");
 
     let u3 = Gate::new(
         GateKind::U3,
@@ -937,19 +838,12 @@ fn property_parameterized_gates_require_correct_parameter_arity() {
         None,
     );
 
-    assert!(
-        u3.is_ok(),
-        "U3 must accept exactly three parameters"
-    );
+    assert!(u3.is_ok(), "U3 must accept exactly three parameters");
 }
 
 #[test]
 fn property_non_finite_parameters_are_rejected() {
-    let values = [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-    ];
+    let values = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY];
 
     for value in values {
         assert!(
@@ -1020,17 +914,10 @@ fn property_unitary_classification_excludes_non_unitary_operations() {
     ];
 
     for kind in unitary {
-        assert!(
-            kind.is_unitary(),
-            "{kind:?} must be classified as unitary"
-        );
+        assert!(kind.is_unitary(), "{kind:?} must be classified as unitary");
     }
 
-    let non_unitary = [
-        GateKind::Measure,
-        GateKind::Barrier,
-        GateKind::Reset,
-    ];
+    let non_unitary = [GateKind::Measure, GateKind::Barrier, GateKind::Reset];
 
     for kind in non_unitary {
         assert!(
@@ -1057,8 +944,6 @@ fn property_measurement_barrier_and_reset_are_not_unitary() {
 
 #[test]
 fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
-    let pass = CancellationPass::new();
-
     let cases = [
         (GateKind::X, &[0][..]),
         (GateKind::Y, &[0][..]),
@@ -1075,12 +960,12 @@ fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
         let second = gate(kind, qubits);
 
         assert!(
-            pass.can_cancel(&first, &second),
+            CancellationPass::can_cancel(&first, &second),
             "two adjacent {kind:?} operations on identical operands must cancel"
         );
 
         assert!(
-            pass.can_cancel(&second, &first),
+            CancellationPass::can_cancel(&second, &first),
             "self-inverse cancellation must be symmetric"
         );
     }
@@ -1088,24 +973,19 @@ fn property_self_inverse_cancellation_is_reflexive_for_self_inverse_gates() {
 
 #[test]
 fn property_inverse_cancellation_is_symmetric() {
-    let pass = CancellationPass::new();
-
-    let pairs = [
-        (GateKind::S, GateKind::Sdg),
-        (GateKind::T, GateKind::Tdg),
-    ];
+    let pairs = [(GateKind::S, GateKind::Sdg), (GateKind::T, GateKind::Tdg)];
 
     for (first_kind, second_kind) in pairs {
         let first = gate(first_kind, &[0]);
         let second = gate(second_kind, &[0]);
 
         assert!(
-            pass.can_cancel(&first, &second),
+            CancellationPass::can_cancel(&first, &second),
             "{first_kind:?}; {second_kind:?} must cancel"
         );
 
         assert!(
-            pass.can_cancel(&second, &first),
+            CancellationPass::can_cancel(&second, &first),
             "{second_kind:?}; {first_kind:?} must cancel"
         );
     }
@@ -1113,26 +993,22 @@ fn property_inverse_cancellation_is_symmetric() {
 
 #[test]
 fn property_cancellation_requires_matching_logical_operands() {
-    let pass = CancellationPass::new();
-
     let first = gate(GateKind::X, &[0]);
     let second = gate(GateKind::X, &[1]);
 
     assert!(
-        !pass.can_cancel(&first, &second),
+        !CancellationPass::can_cancel(&first, &second),
         "operations on different logical qubits must not cancel"
     );
 }
 
 #[test]
 fn property_two_qubit_cancellation_requires_exact_operand_order() {
-    let pass = CancellationPass::new();
-
     let first = gate(GateKind::CX, &[0, 1]);
     let reversed = gate(GateKind::CX, &[1, 0]);
 
     assert!(
-        !pass.can_cancel(&first, &reversed),
+        !CancellationPass::can_cancel(&first, &reversed),
         "controlled-gate operand order must not be silently changed"
     );
 }
@@ -1165,11 +1041,7 @@ fn property_cancellation_does_not_cross_barriers() {
 fn property_cancellation_does_not_cross_reset() {
     let original = circuit(
         1,
-        vec![
-            gate(GateKind::X, &[0]),
-            reset(0),
-            gate(GateKind::X, &[0]),
-        ],
+        vec![gate(GateKind::X, &[0]), reset(0), gate(GateKind::X, &[0])],
     );
 
     let optimized = run_cancellation(&original);
@@ -1187,13 +1059,7 @@ fn property_cancellation_does_not_cross_reset() {
 
 #[test]
 fn property_identity_is_removed_without_touching_other_operations() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::I, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::I, &[0]), gate(GateKind::X, &[0])]);
 
     let optimized = run_cancellation(&original);
 
@@ -1212,13 +1078,7 @@ fn property_identity_is_removed_without_touching_other_operations() {
 
 #[test]
 fn property_t_and_tdg_cancel_exactly() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::T, &[0]),
-            gate(GateKind::Tdg, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])]);
 
     let optimized = run_cancellation(&original);
 
@@ -1230,13 +1090,7 @@ fn property_t_and_tdg_cancel_exactly() {
 
 #[test]
 fn property_s_and_sdg_cancel_exactly() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::S, &[0]),
-            gate(GateKind::Sdg, &[0]),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::S, &[0]), gate(GateKind::Sdg, &[0])]);
 
     let optimized = run_cancellation(&original);
 
@@ -1252,27 +1106,17 @@ fn property_s_and_sdg_cancel_exactly() {
 
 #[test]
 fn property_exact_parameterized_inverse_pair_cancels() {
-    let pass = CancellationPass::new();
+    let first = parameterized_gate(GateKind::RX, &[0], PI / 4.0);
 
-    let first = parameterized_gate(
-        GateKind::RX,
-        &[0],
-        PI / 4.0,
-    );
-
-    let second = parameterized_gate(
-        GateKind::RX,
-        &[0],
-        -PI / 4.0,
-    );
+    let second = parameterized_gate(GateKind::RX, &[0], -PI / 4.0);
 
     assert!(
-        pass.can_cancel(&first, &second),
+        CancellationPass::can_cancel(&first, &second),
         "RX(theta); RX(-theta) must be recognized as an exact inverse pair"
     );
 
     assert!(
-        pass.can_cancel(&second, &first),
+        CancellationPass::can_cancel(&second, &first),
         "RX(-theta); RX(theta) must be recognized symmetrically"
     );
 }
@@ -1282,17 +1126,9 @@ fn property_parameterized_inverse_pair_preserves_other_qubits() {
     let original = circuit(
         2,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                PI / 4.0,
-            ),
+            parameterized_gate(GateKind::RX, &[0], PI / 4.0),
             gate(GateKind::H, &[1]),
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                -PI / 4.0,
-            ),
+            parameterized_gate(GateKind::RX, &[0], -PI / 4.0),
         ],
     );
 
@@ -1313,11 +1149,7 @@ fn property_parameterized_inverse_pair_preserves_other_qubits() {
 
 #[test]
 fn property_zero_angle_parameterized_gate_is_safe_to_construct() {
-    let rotation = parameterized_gate(
-        GateKind::RZ,
-        &[0],
-        0.0,
-    );
+    let rotation = parameterized_gate(GateKind::RZ, &[0], 0.0);
 
     rotation
         .validate()
@@ -1351,10 +1183,7 @@ fn property_empty_circuit_is_valid() {
 
 #[test]
 fn property_single_operation_circuit_is_valid() {
-    let circuit = circuit(
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let circuit = circuit(1, vec![gate(GateKind::H, &[0])]);
 
     circuit
         .validate()
@@ -1369,12 +1198,7 @@ fn property_single_operation_circuit_is_valid() {
 
 #[test]
 fn property_sparse_logical_qubit_namespace_is_valid() {
-    let circuit = circuit(
-        1_000_000,
-        vec![
-            gate(GateKind::X, &[999_999]),
-        ],
-    );
+    let circuit = large_circuit(1_000_000, vec![gate(GateKind::X, &[999_999])]);
 
     circuit
         .validate()
@@ -1395,17 +1219,11 @@ fn property_sparse_logical_qubit_namespace_is_valid() {
 
 #[test]
 fn property_circuit_clone_is_structurally_equivalent() {
-    let original = generated_circuit(
-        DEFAULT_SEED,
-        128,
-    );
+    let original = generated_circuit(DEFAULT_SEED, 128);
 
     let clone = original.clone();
 
-    assert_structurally_equivalent(
-        &original,
-        &clone,
-    );
+    assert_structurally_equivalent(&original, &clone);
 }
 
 // =============================================================================
@@ -1440,10 +1258,7 @@ fn property_cancellation_is_idempotent_on_small_exhaustive_domain() {
                     let once = run_cancellation(&original);
                     let twice = run_cancellation(&once);
 
-                    assert_structurally_equivalent(
-                        &once,
-                        &twice,
-                    );
+                    assert_structurally_equivalent(&once, &twice);
                 }
             }
         }
@@ -1457,21 +1272,14 @@ fn property_cancellation_is_idempotent_on_generated_circuits() {
     for case_index in 0..16u64 {
         let length = (scale / 16).max(1);
 
-        let original = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            length,
-        );
+        let original = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), length);
 
         let once = run_cancellation(&original);
         let twice = run_cancellation(&once);
 
-        assert_structurally_equivalent(
-            &once,
-            &twice,
-        );
+        assert_structurally_equivalent(&once, &twice);
 
-        once
-            .validate()
+        once.validate()
             .expect("first optimization result must remain valid");
 
         twice
@@ -1489,16 +1297,13 @@ fn property_cancellation_never_increases_operation_count() {
     let scale = property_scale().min(DEFAULT_ENUMERATION_SCALE * 16);
 
     for case_index in 0..16u64 {
-        let original = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            (scale / 16).max(1),
-        );
+        let original =
+            generated_circuit(DEFAULT_SEED.wrapping_add(case_index), (scale / 16).max(1));
 
         let optimized = run_cancellation(&original);
 
         assert!(
-            operation_count(&optimized)
-                <= operation_count(&original),
+            operation_count(&optimized) <= operation_count(&original),
             "deletion-only cancellation must never increase operation count"
         );
     }
@@ -1506,34 +1311,19 @@ fn property_cancellation_never_increases_operation_count() {
 
 #[test]
 fn property_repeated_cancellation_is_monotonic() {
-    let original = generated_circuit(
-        DEFAULT_SEED,
-        512,
-    );
+    let original = generated_circuit(DEFAULT_SEED, 512);
 
     let first = run_cancellation(&original);
     let second = run_cancellation(&first);
     let third = run_cancellation(&second);
 
-    assert!(
-        operation_count(&first)
-            <= operation_count(&original)
-    );
+    assert!(operation_count(&first) <= operation_count(&original));
 
-    assert!(
-        operation_count(&second)
-            <= operation_count(&first)
-    );
+    assert!(operation_count(&second) <= operation_count(&first));
 
-    assert!(
-        operation_count(&third)
-            <= operation_count(&second)
-    );
+    assert!(operation_count(&third) <= operation_count(&second));
 
-    assert_structurally_equivalent(
-        &second,
-        &third,
-    );
+    assert_structurally_equivalent(&second, &third);
 }
 
 // =============================================================================
@@ -1553,10 +1343,7 @@ fn property_self_inverse_cancellation_preserves_semantics() {
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent_if_verifiable(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_if_verifiable(&original, &optimized);
 }
 
 #[test]
@@ -1572,10 +1359,7 @@ fn property_inverse_pair_cancellation_preserves_semantics() {
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent_if_verifiable(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_if_verifiable(&original, &optimized);
 }
 
 #[test]
@@ -1583,60 +1367,38 @@ fn property_parameterized_inverse_cancellation_preserves_semantics() {
     let original = circuit(
         1,
         vec![
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                PI / 4.0,
-            ),
-            parameterized_gate(
-                GateKind::RX,
-                &[0],
-                -PI / 4.0,
-            ),
+            parameterized_gate(GateKind::RX, &[0], PI / 4.0),
+            parameterized_gate(GateKind::RX, &[0], -PI / 4.0),
             gate(GateKind::H, &[0]),
         ],
     );
 
     let optimized = run_cancellation(&original);
 
-    assert_semantically_equivalent_if_verifiable(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_if_verifiable(&original, &optimized);
 }
 
 #[test]
 fn property_cancellation_preserves_semantics_for_generated_small_circuits() {
     for case_index in 0..32u64 {
-        let original = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            12,
-        );
+        let original = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 12);
 
         let optimized = run_cancellation(&original);
 
-        assert_semantically_equivalent_if_verifiable(
-            &original,
-            &optimized,
-        );
+        assert_semantically_equivalent_if_verifiable(&original, &optimized);
     }
 }
 
 #[test]
 fn property_optimization_output_always_passes_canonical_validation() {
     for case_index in 0..32u64 {
-        let original = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            32,
-        );
+        let original = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 32);
 
         let optimized = run_cancellation(&original);
 
         optimized
             .validate()
-            .expect(
-                "optimization must never return an invalid canonical QuantumCircuit"
-            );
+            .expect("optimization must never return an invalid canonical GateCircuit");
     }
 }
 
@@ -1647,10 +1409,7 @@ fn property_optimization_output_always_passes_canonical_validation() {
 #[test]
 fn property_structural_equivalence_is_reflexive() {
     for case_index in 0..16u64 {
-        let circuit = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            32,
-        );
+        let circuit = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 32);
 
         let report = verify(
             &circuit,
@@ -1673,10 +1432,7 @@ fn property_structural_equivalence_is_reflexive() {
 #[test]
 fn property_structural_equivalence_is_symmetric() {
     for case_index in 0..16u64 {
-        let first = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            24,
-        );
+        let first = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 24);
 
         let second = first.clone();
 
@@ -1701,8 +1457,7 @@ fn property_structural_equivalence_is_symmetric() {
         .expect("reverse structural verification must succeed");
 
         assert_eq!(
-            forward.verdict,
-            reverse.verdict,
+            forward.verdict, reverse.verdict,
             "structural equivalence must be symmetric"
         );
     }
@@ -1710,15 +1465,9 @@ fn property_structural_equivalence_is_symmetric() {
 
 #[test]
 fn property_structurally_different_circuits_are_not_equivalent() {
-    let first = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let first = circuit(1, vec![gate(GateKind::X, &[0])]);
 
-    let second = circuit(
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let second = circuit(1, vec![gate(GateKind::H, &[0])]);
 
     let report = verify(
         &first,
@@ -1739,15 +1488,9 @@ fn property_structurally_different_circuits_are_not_equivalent() {
 
 #[test]
 fn property_different_qubit_counts_are_not_equivalent() {
-    let first = circuit(
-        1,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let first = circuit(1, vec![gate(GateKind::X, &[0])]);
 
-    let second = circuit(
-        2,
-        vec![gate(GateKind::X, &[0])],
-    );
+    let second = circuit(2, vec![gate(GateKind::X, &[0])]);
 
     let report = verify(
         &first,
@@ -1768,18 +1511,9 @@ fn property_different_qubit_counts_are_not_equivalent() {
 
 #[test]
 fn property_equivalence_does_not_confuse_gate_count_with_semantics() {
-    let first = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let first = circuit(1, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[0])]);
 
-    let second = circuit(
-        1,
-        Vec::new(),
-    );
+    let second = circuit(1, Vec::new());
 
     assert_eq!(
         operation_count(&first),
@@ -1818,13 +1552,7 @@ fn property_equivalence_does_not_confuse_gate_count_with_semantics() {
 
 #[test]
 fn property_adding_an_independent_gate_changes_only_that_qubit_dependency() {
-    let original = circuit(
-        2,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::X, &[0]),
-        ],
-    );
+    let original = circuit(2, vec![gate(GateKind::H, &[0]), gate(GateKind::X, &[0])]);
 
     let extended = circuit(
         2,
@@ -1857,13 +1585,7 @@ fn property_adding_an_independent_gate_changes_only_that_qubit_dependency() {
 
 #[test]
 fn property_inserting_an_exact_inverse_pair_is_semantically_neutral() {
-    let base = circuit(
-        1,
-        vec![
-            gate(GateKind::H, &[0]),
-            gate(GateKind::Z, &[0]),
-        ],
-    );
+    let base = circuit(1, vec![gate(GateKind::H, &[0]), gate(GateKind::Z, &[0])]);
 
     let augmented = circuit(
         1,
@@ -1914,15 +1636,9 @@ fn property_optimization_removes_inserted_inverse_pair() {
         "the inserted X;X pair must disappear"
     );
 
-    assert_eq!(
-        optimized.operations()[0].kind(),
-        GateKind::H
-    );
+    assert_eq!(optimized.operations()[0].kind(), GateKind::H);
 
-    assert_eq!(
-        optimized.operations()[1].kind(),
-        GateKind::Z
-    );
+    assert_eq!(optimized.operations()[1].kind(), GateKind::Z);
 }
 
 // =============================================================================
@@ -1934,30 +1650,18 @@ fn property_generated_circuits_are_deterministic() {
     for case_index in 0..32u64 {
         let seed = DEFAULT_SEED.wrapping_add(case_index);
 
-        let first = generated_circuit(
-            seed,
-            128,
-        );
+        let first = generated_circuit(seed, 128);
 
-        let second = generated_circuit(
-            seed,
-            128,
-        );
+        let second = generated_circuit(seed, 128);
 
-        assert_structurally_equivalent(
-            &first,
-            &second,
-        );
+        assert_structurally_equivalent(&first, &second);
     }
 }
 
 #[test]
 fn property_generated_circuits_are_valid_before_optimization() {
     for case_index in 0..32u64 {
-        let circuit = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            128,
-        );
+        let circuit = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 128);
 
         circuit
             .validate()
@@ -1968,18 +1672,12 @@ fn property_generated_circuits_are_valid_before_optimization() {
 #[test]
 fn property_generated_circuit_optimization_is_deterministic() {
     for case_index in 0..32u64 {
-        let original = generated_circuit(
-            DEFAULT_SEED.wrapping_add(case_index),
-            128,
-        );
+        let original = generated_circuit(DEFAULT_SEED.wrapping_add(case_index), 128);
 
         let first = run_cancellation(&original);
         let second = run_cancellation(&original);
 
-        assert_structurally_equivalent(
-            &first,
-            &second,
-        );
+        assert_structurally_equivalent(&first, &second);
     }
 }
 
@@ -2008,10 +1706,7 @@ fn property_cascading_cancellation_reaches_fixed_point() {
 
     let second = run_cancellation(&optimized);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &second,
-    );
+    assert_structurally_equivalent(&optimized, &second);
 }
 
 #[test]
@@ -2067,13 +1762,7 @@ fn property_barrier_is_preserved_by_cancellation() {
 
 #[test]
 fn property_reset_is_preserved_by_cancellation() {
-    let original = circuit(
-        1,
-        vec![
-            gate(GateKind::X, &[0]),
-            reset(0),
-        ],
-    );
+    let original = circuit(1, vec![gate(GateKind::X, &[0]), reset(0)]);
 
     let optimized = run_cancellation(&original);
 
@@ -2097,10 +1786,7 @@ fn property_reset_is_preserved_by_cancellation() {
 fn property_large_generated_circuit_remains_valid_and_converges() {
     let scale = property_scale();
 
-    let original = generated_circuit(
-        DEFAULT_SEED,
-        scale,
-    );
+    let original = generated_circuit(DEFAULT_SEED, scale);
 
     original
         .validate()
@@ -2113,17 +1799,13 @@ fn property_large_generated_circuit_remains_valid_and_converges() {
         .expect("large optimized circuit must remain valid");
 
     assert!(
-        operation_count(&optimized)
-            <= operation_count(&original),
+        operation_count(&optimized) <= operation_count(&original),
         "local cancellation must not increase operation count"
     );
 
     let repeated = run_cancellation(&optimized);
 
-    assert_structurally_equivalent(
-        &optimized,
-        &repeated,
-    );
+    assert_structurally_equivalent(&optimized, &repeated);
 }
 
 // =============================================================================
@@ -2132,40 +1814,25 @@ fn property_large_generated_circuit_remains_valid_and_converges() {
 
 #[test]
 fn property_zero_operation_optimization_is_identity() {
-    let original = circuit(
-        0,
-        Vec::new(),
-    );
+    let original = circuit(0, Vec::new());
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_structurally_equivalent(&original, &optimized);
 }
 
 #[test]
 fn property_one_operation_optimization_is_stable() {
-    let original = circuit(
-        1,
-        vec![gate(GateKind::H, &[0])],
-    );
+    let original = circuit(1, vec![gate(GateKind::H, &[0])]);
 
     let optimized = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &original,
-        &optimized,
-    );
+    assert_structurally_equivalent(&original, &optimized);
 }
 
 #[test]
 fn property_single_identity_operation_is_removed() {
-    let original = circuit(
-        1,
-        vec![gate(GateKind::I, &[0])],
-    );
+    let original = circuit(1, vec![gate(GateKind::I, &[0])]);
 
     let optimized = run_cancellation(&original);
 
@@ -2181,20 +1848,16 @@ fn property_single_identity_operation_is_removed() {
 
 #[test]
 fn property_identity_classification_matches_exact_identity_operations() {
-    let pass = CancellationPass::new();
-
     let identity = gate(GateKind::I, &[0]);
 
     assert!(
-        pass.is_identity(&identity),
+        CancellationPass::is_identity(&identity),
         "canonical I must be recognized as an exact identity"
     );
 }
 
 #[test]
 fn property_non_identity_gate_is_not_unconditionally_identity() {
-    let pass = CancellationPass::new();
-
     let gates = [
         gate(GateKind::X, &[0]),
         gate(GateKind::Y, &[0]),
@@ -2206,7 +1869,7 @@ fn property_non_identity_gate_is_not_unconditionally_identity() {
 
     for operation in gates {
         assert!(
-            !pass.is_identity(&operation),
+            !CancellationPass::is_identity(&operation),
             "{:?} must not be unconditionally classified as identity",
             operation.kind()
         );
@@ -2219,7 +1882,7 @@ fn property_non_identity_gate_is_not_unconditionally_identity() {
 
 #[test]
 fn property_large_logical_namespace_does_not_require_dense_qubit_iteration() {
-    let original = circuit(
+    let original = large_circuit(
         10_000_000,
         vec![
             gate(GateKind::X, &[9_999_999]),
@@ -2268,13 +1931,7 @@ fn property_test_scale_is_not_an_optimizer_semantic_limit() {
 
 #[test]
 fn property_different_qubit_operations_do_not_cancel_after_reordering() {
-    let original = circuit(
-        2,
-        vec![
-            gate(GateKind::X, &[0]),
-            gate(GateKind::X, &[1]),
-        ],
-    );
+    let original = circuit(2, vec![gate(GateKind::X, &[0]), gate(GateKind::X, &[1])]);
 
     let optimized = run_cancellation(&original);
 
@@ -2289,10 +1946,7 @@ fn property_different_qubit_operations_do_not_cancel_after_reordering() {
 fn property_control_and_target_roles_are_preserved() {
     let original = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[0, 1]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[0, 1])],
     );
 
     let optimized = run_cancellation(&original);
@@ -2304,10 +1958,7 @@ fn property_control_and_target_roles_are_preserved() {
 
     let reversed = circuit(
         2,
-        vec![
-            gate(GateKind::CX, &[0, 1]),
-            gate(GateKind::CX, &[1, 0]),
-        ],
+        vec![gate(GateKind::CX, &[0, 1]), gate(GateKind::CX, &[1, 0])],
     );
 
     let reversed_optimized = run_cancellation(&reversed);
@@ -2364,10 +2015,7 @@ fn property_optimizer_does_not_replace_exact_semantics_with_gate_count_heuristic
         "remaining operation must be preserved exactly"
     );
 
-    assert_semantically_equivalent_if_verifiable(
-        &original,
-        &optimized,
-    );
+    assert_semantically_equivalent_if_verifiable(&original, &optimized);
 }
 
 // =============================================================================
@@ -2376,10 +2024,7 @@ fn property_optimizer_does_not_replace_exact_semantics_with_gate_count_heuristic
 
 #[test]
 fn property_complete_foundational_optimizer_contract() {
-    let original = generated_circuit(
-        DEFAULT_SEED,
-        256,
-    );
+    let original = generated_circuit(DEFAULT_SEED, 256);
 
     let once = run_cancellation(&original);
     let twice = run_cancellation(&once);
@@ -2389,8 +2034,7 @@ fn property_complete_foundational_optimizer_contract() {
         .validate()
         .expect("original generated circuit must be valid");
 
-    once
-        .validate()
+    once.validate()
         .expect("first optimization result must be valid");
 
     twice
@@ -2398,33 +2042,18 @@ fn property_complete_foundational_optimizer_contract() {
         .expect("second optimization result must be valid");
 
     // Monotonicity for the deletion-only cancellation pass.
-    assert!(
-        operation_count(&once)
-            <= operation_count(&original)
-    );
+    assert!(operation_count(&once) <= operation_count(&original));
 
-    assert!(
-        operation_count(&twice)
-            <= operation_count(&once)
-    );
+    assert!(operation_count(&twice) <= operation_count(&once));
 
     // Fixed-point/idempotence.
-    assert_structurally_equivalent(
-        &once,
-        &twice,
-    );
+    assert_structurally_equivalent(&once, &twice);
 
     // Semantic preservation.
-    assert_semantically_equivalent_if_verifiable(
-        &original,
-        &once,
-    );
+    assert_semantically_equivalent_if_verifiable(&original, &once);
 
     // Deterministic repeated execution.
     let repeated = run_cancellation(&original);
 
-    assert_structurally_equivalent(
-        &once,
-        &repeated,
-    );
+    assert_structurally_equivalent(&once, &repeated);
 }

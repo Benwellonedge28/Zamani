@@ -356,19 +356,9 @@ use std::fmt;
 use crate::quantum::ir::qubit::QubitId;
 
 use super::channel::{
-    validate_sequential_composition,
-    validate_tensor_product,
-    ChannelAccuracy,
-    ChannelCapability,
-    ChannelDescriptor,
-    ChannelError,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResourceRequirements,
-    ChannelResult,
-    ChannelSupport,
-    QuantumChannel,
+    validate_sequential_composition, validate_tensor_product, ChannelAccuracy, ChannelCapability,
+    ChannelDescriptor, ChannelError, ChannelId, ChannelPhysicality, ChannelRepresentation,
+    ChannelResourceRequirements, ChannelResult, ChannelSupport, QuantumChannel,
 };
 
 // =============================================================================
@@ -413,7 +403,7 @@ pub enum GeneralizedChannelKind {
 impl GeneralizedChannelKind {
     /// Returns a stable semantic name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::QuantumProcess => "quantum_process",
             Self::CompositeProcess => "composite_process",
@@ -425,6 +415,10 @@ impl GeneralizedChannelKind {
     }
 
     /// Creates an extension kind after validating its name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a declared channel identity is invalid.
     pub fn extension(name: impl Into<String>) -> ChannelResult<Self> {
         let name = name.into();
 
@@ -484,6 +478,10 @@ impl GeneralizedChannelConfig {
     /// Creates a new generalized-channel configuration.
     ///
     /// No numerical representation is allocated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate` fails.
     pub fn new(
         id: ChannelId,
         kind: GeneralizedChannelKind,
@@ -491,6 +489,30 @@ impl GeneralizedChannelConfig {
         representation: ChannelRepresentation,
         physicality: ChannelPhysicality,
         accuracy: ChannelAccuracy,
+    ) -> ChannelResult<Self> {
+        Self::with_capabilities(id, kind, support, representation, physicality, accuracy, [])
+    }
+
+    /// Creates a validated configuration that declares its required
+    /// capabilities up front.
+    ///
+    /// Structural properties must be declared explicitly: a non-square
+    /// support needs [`ChannelCapability::NonSquare`], more than one
+    /// subsystem needs [`ChannelCapability::ArbitraryArity`] and an inexact
+    /// accuracy needs [`ChannelCapability::Approximation`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the support is invalid, a capability
+    /// is duplicated or a structural capability is missing.
+    pub fn with_capabilities(
+        id: ChannelId,
+        kind: GeneralizedChannelKind,
+        support: ChannelSupport,
+        representation: ChannelRepresentation,
+        physicality: ChannelPhysicality,
+        accuracy: ChannelAccuracy,
+        required_capabilities: impl IntoIterator<Item = ChannelCapability>,
     ) -> ChannelResult<Self> {
         let config = Self {
             id,
@@ -500,7 +522,7 @@ impl GeneralizedChannelConfig {
             representation,
             physicality,
             accuracy,
-            required_capabilities: Vec::new(),
+            required_capabilities: required_capabilities.into_iter().collect(),
             resources: ChannelResourceRequirements::unknown(),
         };
 
@@ -530,15 +552,16 @@ impl GeneralizedChannelConfig {
 
     /// Sets descriptive resource requirements.
     #[must_use]
-    pub const fn with_resources(
-        mut self,
-        resources: ChannelResourceRequirements,
-    ) -> Self {
+    pub const fn with_resources(mut self, resources: ChannelResourceRequirements) -> Self {
         self.resources = resources;
         self
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a declared channel identity is invalid; or when `validate`, `validate_capabilities` or `validate_capability_consistency` fails.
     pub fn validate(&self) -> ChannelResult<()> {
         self.support.validate()?;
 
@@ -550,17 +573,17 @@ impl GeneralizedChannelConfig {
 
         validate_capabilities(&self.required_capabilities)?;
 
-        validate_capability_consistency(
-            &self.support,
-            self.accuracy,
-            &self.required_capabilities,
-        )?;
+        validate_capability_consistency(&self.support, self.accuracy, &self.required_capabilities)?;
 
         Ok(())
     }
 
     /// Returns the canonical channel descriptor represented by this
     /// configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn descriptor(&self) -> ChannelResult<ChannelDescriptor> {
         ChannelDescriptor::new(
             self.id,
@@ -596,6 +619,10 @@ pub struct GeneralizedChannel {
 
 impl GeneralizedChannel {
     /// Constructs and validates a generalized channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate` or `descriptor` fails.
     pub fn new(config: GeneralizedChannelConfig) -> ChannelResult<Self> {
         config.validate()?;
         config.descriptor()?;
@@ -607,6 +634,10 @@ impl GeneralizedChannel {
     /// capability requirements.
     ///
     /// This constructor is intentionally representation-agnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn quantum_process(
         id: ChannelId,
         support: ChannelSupport,
@@ -625,6 +656,10 @@ impl GeneralizedChannel {
     }
 
     /// Constructs a generalized process with an explicit semantic kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the value is rejected.
     pub fn with_kind(
         id: ChannelId,
         kind: GeneralizedChannelKind,
@@ -651,13 +686,13 @@ impl GeneralizedChannel {
 
     /// Returns the semantic generalized-channel kind.
     #[must_use]
-    pub fn kind(&self) -> &GeneralizedChannelKind {
+    pub const fn kind(&self) -> &GeneralizedChannelKind {
         &self.config.kind
     }
 
     /// Returns the stable semantic kind string.
     #[must_use]
-    pub fn kind_name(&self) -> &str {
+    pub const fn kind_name(&self) -> &str {
         self.config.kind.as_str()
     }
 
@@ -665,6 +700,10 @@ impl GeneralizedChannel {
     ///
     /// Construction already validates this descriptor, so this method is
     /// infallible for an existing `GeneralizedChannel`.
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
     #[must_use]
     pub fn channel_descriptor(&self) -> ChannelDescriptor {
         self.config
@@ -698,6 +737,10 @@ impl GeneralizedChannel {
 
     /// Validates this generalized channel against the representation-independent
     /// channel contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate` fails.
     pub fn validate_generalized(&self) -> ChannelResult<()> {
         self.validate()?;
 
@@ -713,10 +756,11 @@ impl GeneralizedChannel {
     ///
     /// Actual mathematical composition belongs to the appropriate concrete
     /// representation or `channel/composition.rs`.
-    pub fn can_compose_sequentially(
-        &self,
-        next: &GeneralizedChannel,
-    ) -> ChannelResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
+    pub fn can_compose_sequentially(&self, next: &Self) -> ChannelResult<()> {
         validate_sequential_composition(self, next)
     }
 
@@ -724,10 +768,11 @@ impl GeneralizedChannel {
     /// product with another generalized channel.
     ///
     /// Actual tensor-product materialization remains outside this module.
-    pub fn can_tensor_product(
-        &self,
-        other: &GeneralizedChannel,
-    ) -> ChannelResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
+    pub fn can_tensor_product(&self, other: &Self) -> ChannelResult<()> {
         validate_tensor_product(self, other)
     }
 
@@ -806,9 +851,7 @@ impl QuantumChannel for GeneralizedChannel {
 /// Validates the declared capability list.
 ///
 /// Capabilities are semantic requirements, not machine-size limits.
-fn validate_capabilities(
-    capabilities: &[ChannelCapability],
-) -> ChannelResult<()> {
+fn validate_capabilities(capabilities: &[ChannelCapability]) -> ChannelResult<()> {
     for (index, capability) in capabilities.iter().enumerate() {
         if capabilities
             .iter()
@@ -820,6 +863,29 @@ fn validate_capabilities(
     }
 
     Ok(())
+}
+
+/// The structural capabilities that a channel's support and accuracy imply;
+/// `from_qubits` declares exactly these.
+fn implied_capabilities(
+    support: &ChannelSupport,
+    accuracy: ChannelAccuracy,
+) -> Vec<ChannelCapability> {
+    let mut capabilities = Vec::new();
+
+    if !support.is_square() {
+        capabilities.push(ChannelCapability::NonSquare);
+    }
+
+    if support.input_arity() > 1 || support.output_arity() > 1 {
+        capabilities.push(ChannelCapability::ArbitraryArity);
+    }
+
+    if !accuracy.is_exact() {
+        capabilities.push(ChannelCapability::Approximation);
+    }
+
+    capabilities
 }
 
 /// Ensures required capabilities correctly describe structural properties.
@@ -837,12 +903,12 @@ fn validate_capability_consistency(
         ));
     }
 
-    if support.input_arity() > 1 || support.output_arity() > 1 {
-        if !capabilities.contains(&ChannelCapability::ArbitraryArity) {
-            return Err(ChannelError::MissingCapability(
-                ChannelCapability::ArbitraryArity,
-            ));
-        }
+    if (support.input_arity() > 1 || support.output_arity() > 1)
+        && !capabilities.contains(&ChannelCapability::ArbitraryArity)
+    {
+        return Err(ChannelError::MissingCapability(
+            ChannelCapability::ArbitraryArity,
+        ));
     }
 
     match accuracy {
@@ -875,6 +941,10 @@ fn validate_capability_consistency(
 /// The number of qubits is determined entirely by `qubits`.
 ///
 /// No fixed arity is assumed.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input is invalid.
 pub fn from_qubits(
     id: ChannelId,
     qubits: Vec<QubitId>,
@@ -894,26 +964,17 @@ pub fn from_qubits(
             .collect::<ChannelResult<Vec<_>>>()?,
     )?;
 
-    let mut config = GeneralizedChannelConfig::new(
+    let capabilities = implied_capabilities(&support, accuracy);
+
+    let config = GeneralizedChannelConfig::with_capabilities(
         id,
         GeneralizedChannelKind::QuantumProcess,
         support,
         representation,
         physicality,
         accuracy,
+        capabilities,
     )?;
-
-    if config.support.input_arity() > 1 {
-        config
-            .required_capabilities
-            .push(ChannelCapability::ArbitraryArity);
-    }
-
-    if !config.accuracy.is_exact() {
-        config
-            .required_capabilities
-            .push(ChannelCapability::Approximation);
-    }
 
     GeneralizedChannel::new(config)
 }
@@ -921,6 +982,10 @@ pub fn from_qubits(
 /// Creates a generalized channel from arbitrary subsystem descriptors.
 ///
 /// This supports qudits, modes, bosonic truncations and future modalities.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input is invalid.
 pub fn from_support(
     id: ChannelId,
     support: ChannelSupport,
@@ -929,15 +994,15 @@ pub fn from_support(
     accuracy: ChannelAccuracy,
     required_capabilities: impl IntoIterator<Item = ChannelCapability>,
 ) -> ChannelResult<GeneralizedChannel> {
-    let config = GeneralizedChannelConfig::new(
+    let config = GeneralizedChannelConfig::with_capabilities(
         id,
         GeneralizedChannelKind::QuantumProcess,
         support,
         representation,
         physicality,
         accuracy,
-    )?
-    .with_required_capabilities(required_capabilities);
+        required_capabilities,
+    )?;
 
     GeneralizedChannel::new(config)
 }
@@ -950,18 +1015,16 @@ pub fn from_support(
 mod tests {
     use super::*;
 
-    fn qubit(id: u64) -> QubitId {
+    fn qubit(id: usize) -> QubitId {
         QubitId::new(id)
     }
 
-    fn one_qubit_support(id: u64) -> ChannelSupport {
-        ChannelSupport::square(vec![
-            super::super::channel::ChannelSubsystem::new(
-                super::super::channel::ChannelSubsystemId::Qubit(qubit(id)),
-                2,
-            )
-            .expect("qubit subsystem must be valid"),
-        ])
+    fn one_qubit_support(id: usize) -> ChannelSupport {
+        ChannelSupport::square(vec![super::super::channel::ChannelSubsystem::new(
+            super::super::channel::ChannelSubsystemId::Qubit(qubit(id)),
+            2,
+        )
+        .expect("qubit subsystem must be valid")])
         .expect("support must be valid")
     }
 
@@ -1078,8 +1141,7 @@ mod tests {
         )
         .expect("valid output");
 
-        let support = ChannelSupport::new(vec![input], vec![output])
-            .expect("support is valid");
+        let support = ChannelSupport::new(vec![input], vec![output]).expect("support is valid");
 
         let channel = from_support(
             ChannelId::from_u128(6),
@@ -1097,8 +1159,7 @@ mod tests {
 
     #[test]
     fn approximate_channel_requires_explicit_approximation_capability() {
-        let accuracy = ChannelAccuracy::approximate(1.0e-9)
-            .expect("valid tolerance");
+        let accuracy = ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
 
         let result = GeneralizedChannelConfig::new(
             ChannelId::from_u128(7),
@@ -1119,8 +1180,7 @@ mod tests {
 
     #[test]
     fn approximate_channel_can_be_declared_explicitly() {
-        let accuracy =
-            ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
+        let accuracy = ChannelAccuracy::approximate(1.0e-9).expect("valid tolerance");
 
         let channel = from_support(
             ChannelId::from_u128(8),
@@ -1150,10 +1210,7 @@ mod tests {
             ],
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::IncompatibleComposition)
-        ));
+        assert!(matches!(result, Err(ChannelError::IncompatibleComposition)));
     }
 
     #[test]
@@ -1272,8 +1329,7 @@ mod tests {
     #[test]
     fn extension_kind_is_stable() {
         let kind =
-            GeneralizedChannelKind::extension("bosonic-process")
-                .expect("valid extension name");
+            GeneralizedChannelKind::extension("bosonic-process").expect("valid extension name");
 
         assert_eq!(kind.as_str(), "bosonic-process");
         assert_eq!(kind.to_string(), "bosonic-process");
@@ -1281,11 +1337,7 @@ mod tests {
 
     #[test]
     fn resource_requirements_remain_descriptive() {
-        let requirements = ChannelResourceRequirements::known(
-            Some(1024),
-            Some(8192),
-            Some(16384),
-        );
+        let requirements = ChannelResourceRequirements::known(Some(1024), Some(8192), Some(16384));
 
         let channel = GeneralizedChannel::new(
             GeneralizedChannelConfig::new(
@@ -1301,14 +1353,8 @@ mod tests {
         )
         .expect("channel must be valid");
 
-        assert_eq!(
-            channel.resource_requirements().scalar_elements,
-            Some(1024)
-        );
-        assert_eq!(
-            channel.resource_requirements().memory_bytes,
-            Some(8192)
-        );
+        assert_eq!(channel.resource_requirements().scalar_elements, Some(1024));
+        assert_eq!(channel.resource_requirements().memory_bytes, Some(8192));
         assert_eq!(
             channel.resource_requirements().arithmetic_operations,
             Some(16384)
@@ -1346,9 +1392,7 @@ mod tests {
         )
         .expect("bosonic truncation");
 
-        let support =
-            ChannelSupport::square(vec![qutrit, mode])
-                .expect("mixed modality support");
+        let support = ChannelSupport::square(vec![qutrit, mode]).expect("mixed modality support");
 
         let channel = from_support(
             ChannelId::from_u128(20),

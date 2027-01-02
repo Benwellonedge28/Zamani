@@ -550,6 +550,12 @@
  * ============================================================================
  */
 
+parser grammar KnowledgeExpressions;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 knowledgeExpression
     : knowledgeAssertionExpression
     | knowledgeRetractionExpression
@@ -596,8 +602,8 @@ knowledgeExpression
  */
 
 knowledgeAssertionExpression
-    : KeywordKnowledge
-      KeywordAssert
+    : KNOWLEDGE
+      ASSERT
       LPAREN
       knowledgeTerm
       COMMA
@@ -635,7 +641,7 @@ knowledgeAssertionExpression
  */
 
 knowledgeRetractionExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeOperationName
       LPAREN
       knowledgePattern
@@ -670,7 +676,7 @@ knowledgeRetractionExpression
  */
 
 knowledgeQueryExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeQueryOperationName
       LPAREN
       knowledgePattern?
@@ -701,7 +707,7 @@ knowledgeQueryExpression
  */
 
 knowledgeLookupExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeLookupOperationName
       LPAREN
       knowledgePattern?
@@ -736,7 +742,7 @@ knowledgeLookupExpression
  */
 
 knowledgeUpdateExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeUpdateOperationName
       LPAREN
       knowledgeTerm
@@ -911,17 +917,17 @@ knowledgeExpressionOption
     ;
 
 knowledgeWithOption
-    : IdentifierKnowledgeWith
+    : KNOWLEDGE_WITH
       expression
     ;
 
 knowledgeUsingOption
-    : IdentifierKnowledgeUsing
+    : KNOWLEDGE_USING
       expression
     ;
 
 knowledgeUnderOption
-    : IdentifierKnowledgeUnder
+    : KNOWLEDGE_UNDER
       expression
     ;
 
@@ -2556,11 +2562,7 @@ knowledgeUnderOption
  * ============================================================================
  */
 
-parser grammar KnowledgeExpressions;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
 
 
 /*
@@ -2585,8 +2587,8 @@ knowledgeExpression
  */
 
 knowledgeAssertionExpression
-    : KeywordKnowledge
-      KeywordAssert
+    : KNOWLEDGE
+      ASSERT
       LPAREN
       knowledgeTerm
       COMMA
@@ -2610,7 +2612,7 @@ knowledgeAssertionExpression
  */
 
 knowledgeRetractionExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeOperationName
       LPAREN
       knowledgePattern
@@ -2627,7 +2629,7 @@ knowledgeRetractionExpression
  */
 
 knowledgeQueryExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeQueryOperationName
       LPAREN
       knowledgePattern?
@@ -2644,7 +2646,7 @@ knowledgeQueryExpression
  */
 
 knowledgeLookupExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeLookupOperationName
       LPAREN
       knowledgePattern?
@@ -2661,7 +2663,7 @@ knowledgeLookupExpression
  */
 
 knowledgeUpdateExpression
-    : KeywordKnowledge
+    : KNOWLEDGE
       knowledgeUpdateOperationName
       LPAREN
       knowledgeTerm

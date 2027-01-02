@@ -447,8 +447,7 @@ use super::super::types::{Duration, TimePoint};
 // =============================================================================
 
 /// Stable identifier for this policy's externally observable schema.
-pub const RESOURCE_AWARE_POLICY_SCHEMA_ID: &str =
-    "zamani.quantum.scheduling.policy.resource_aware";
+pub const RESOURCE_AWARE_POLICY_SCHEMA_ID: &str = "zamani.quantum.scheduling.policy.resource_aware";
 
 /// Semantic version of this policy contract.
 pub const RESOURCE_AWARE_POLICY_SCHEMA_VERSION: u16 = 1;
@@ -458,7 +457,7 @@ pub const RESOURCE_AWARE_POLICY_SCHEMA_VERSION: u16 = 1;
 // =============================================================================
 
 /// Primary resource-aware ranking objective.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceAwareObjective {
     /// Prefer operations that can begin sooner.
     EarliestFeasibleStart,
@@ -476,13 +475,8 @@ pub enum ResourceAwareObjective {
     CriticalResourcePath,
 
     /// Use the complete deterministic resource-aware score.
+    #[default]
     Balanced,
-}
-
-impl Default for ResourceAwareObjective {
-    fn default() -> Self {
-        Self::Balanced
-    }
 }
 
 impl ResourceAwareObjective {
@@ -492,12 +486,8 @@ impl ResourceAwareObjective {
         match self {
             Self::EarliestFeasibleStart => "earliest_feasible_start",
             Self::MinimizeResourceOccupancy => "minimize_resource_occupancy",
-            Self::MinimizeScarceResourcePressure => {
-                "minimize_scarce_resource_pressure"
-            }
-            Self::MaximizeSuccessorAvailability => {
-                "maximize_successor_availability"
-            }
+            Self::MinimizeScarceResourcePressure => "minimize_scarce_resource_pressure",
+            Self::MaximizeSuccessorAvailability => "maximize_successor_availability",
             Self::CriticalResourcePath => "critical_resource_path",
             Self::Balanced => "balanced",
         }
@@ -580,8 +570,7 @@ impl RationalWeight {
     #[must_use]
     pub fn cmp_exact(self, other: Self) -> Ordering {
         let left = u128::from(self.numerator) * u128::from(other.denominator.get());
-        let right =
-            u128::from(other.numerator) * u128::from(self.denominator.get());
+        let right = u128::from(other.numerator) * u128::from(self.denominator.get());
 
         left.cmp(&right)
     }
@@ -611,9 +600,10 @@ impl Default for RationalWeight {
 /// Exact qualitative pressure of a resource.
 ///
 /// This is intentionally independent of the resource's capacity or identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourcePressure {
     /// The resource has no known pressure.
+    #[default]
     None,
 
     /// Resource is available with substantial remaining capacity.
@@ -627,12 +617,6 @@ pub enum ResourcePressure {
 
     /// Resource is the limiting resource for the current planning state.
     Critical,
-}
-
-impl Default for ResourcePressure {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 impl ResourcePressure {
@@ -685,11 +669,7 @@ impl ResourceRequirement {
     /// requirement before normalization. The resource layer decides whether
     /// zero-quantity requirements are semantically meaningful.
     #[must_use]
-    pub const fn new(
-        resource: ResourceId,
-        quantity: u64,
-        pressure: ResourcePressure,
-    ) -> Self {
+    pub const fn new(resource: ResourceId, quantity: u64, pressure: ResourcePressure) -> Self {
         Self {
             resource,
             quantity,
@@ -743,7 +723,11 @@ impl ResourceCandidate {
     /// The caller is responsible for obtaining the values from the canonical
     /// scheduling IR, timing model, dependency graph, and resource model.
     #[must_use]
-    pub fn new(
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    pub const fn new(
         operation: OperationId,
         earliest_start: TimePoint,
         duration: Duration,
@@ -820,7 +804,7 @@ impl ResourceCandidate {
     /// This is only a lower bound. The planner must still verify the complete
     /// resource placement.
     #[must_use]
-    pub const fn earliest_feasible_start(&self) -> TimePoint {
+    pub fn earliest_feasible_start(&self) -> TimePoint {
         if self.earliest_start >= self.resource_ready {
             self.earliest_start
         } else {
@@ -832,8 +816,7 @@ impl ResourceCandidate {
     /// feasible start.
     #[must_use]
     pub fn checked_earliest_finish(&self) -> Option<TimePoint> {
-        self.earliest_feasible_start()
-            .checked_add(self.duration)
+        self.earliest_feasible_start().checked_add(self.duration)
     }
 }
 
@@ -929,10 +912,7 @@ impl ResourceAwarePolicyConfig {
 
     /// Returns a configuration with a different objective.
     #[must_use]
-    pub const fn with_objective(
-        mut self,
-        objective: ResourceAwareObjective,
-    ) -> Self {
+    pub const fn with_objective(mut self, objective: ResourceAwareObjective) -> Self {
         self.objective = objective;
         self
     }
@@ -946,50 +926,35 @@ impl ResourceAwarePolicyConfig {
 
     /// Returns a configuration with a different occupancy weight.
     #[must_use]
-    pub const fn with_occupancy_weight(
-        mut self,
-        weight: RationalWeight,
-    ) -> Self {
+    pub const fn with_occupancy_weight(mut self, weight: RationalWeight) -> Self {
         self.occupancy_weight = weight;
         self
     }
 
     /// Returns a configuration with a different scarcity weight.
     #[must_use]
-    pub const fn with_scarcity_weight(
-        mut self,
-        weight: RationalWeight,
-    ) -> Self {
+    pub const fn with_scarcity_weight(mut self, weight: RationalWeight) -> Self {
         self.scarcity_weight = weight;
         self
     }
 
     /// Returns a configuration with a different successor weight.
     #[must_use]
-    pub const fn with_successor_weight(
-        mut self,
-        weight: RationalWeight,
-    ) -> Self {
+    pub const fn with_successor_weight(mut self, weight: RationalWeight) -> Self {
         self.successor_weight = weight;
         self
     }
 
     /// Returns a configuration with a different criticality weight.
     #[must_use]
-    pub const fn with_criticality_weight(
-        mut self,
-        weight: RationalWeight,
-    ) -> Self {
+    pub const fn with_criticality_weight(mut self, weight: RationalWeight) -> Self {
         self.criticality_weight = weight;
         self
     }
 
     /// Returns a configuration with a different explicit-priority weight.
     #[must_use]
-    pub const fn with_priority_weight(
-        mut self,
-        weight: RationalWeight,
-    ) -> Self {
+    pub const fn with_priority_weight(mut self, weight: RationalWeight) -> Self {
         self.priority_weight = weight;
         self
     }
@@ -1089,10 +1054,7 @@ pub struct RankedResourceCandidate {
 impl RankedResourceCandidate {
     /// Creates a ranked candidate.
     #[must_use]
-    pub const fn new(
-        candidate: ResourceCandidate,
-        score: ResourceAwareScore,
-    ) -> Self {
+    pub const fn new(candidate: ResourceCandidate, score: ResourceAwareScore) -> Self {
         Self { candidate, score }
     }
 
@@ -1237,6 +1199,10 @@ impl ResourceAwarePolicy {
     /// Calculates the resource-aware score of one candidate.
     ///
     /// This operation does not reserve resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] in these cases: candidate has a duration that cannot be represented at its requested earliest feasible start; resource occupancy multiplication overflowed; aggregate scarcity pressure overflowed.
     pub fn score(
         &self,
         candidate: &ResourceCandidate,
@@ -1254,33 +1220,33 @@ impl ResourceAwarePolicy {
             let quantity = u128::from(requirement.quantity());
             let duration = candidate.duration().value();
 
-            let resource_occupancy = quantity
-                .checked_mul(duration)
-                .ok_or(ResourceAwareError::OccupancyOverflow {
+            let resource_occupancy = quantity.checked_mul(duration).ok_or_else(|| {
+                ResourceAwareError::OccupancyOverflow {
                     operation: candidate.operation(),
                     resource: requirement.resource(),
-                })?;
+                }
+            })?;
 
-            occupancy = occupancy
-                .checked_add(resource_occupancy)
-                .ok_or(ResourceAwareError::OccupancyOverflow {
+            occupancy = occupancy.checked_add(resource_occupancy).ok_or_else(|| {
+                ResourceAwareError::OccupancyOverflow {
                     operation: candidate.operation(),
                     resource: requirement.resource(),
-                })?;
+                }
+            })?;
 
             let pressure = u128::from(requirement.pressure().rank());
 
-            let pressure_contribution = quantity.checked_mul(pressure).ok_or(
+            let pressure_contribution = quantity.checked_mul(pressure).ok_or_else(|| {
                 ResourceAwareError::ScarcityOverflow {
                     operation: candidate.operation(),
-                },
-            )?;
+                }
+            })?;
 
-            scarcity = scarcity
-                .checked_add(pressure_contribution)
-                .ok_or(ResourceAwareError::ScarcityOverflow {
+            scarcity = scarcity.checked_add(pressure_contribution).ok_or_else(|| {
+                ResourceAwareError::ScarcityOverflow {
                     operation: candidate.operation(),
-                })?;
+                }
+            })?;
         }
 
         Ok(ResourceAwareScore::new(
@@ -1304,6 +1270,10 @@ impl ResourceAwarePolicy {
     ///
     /// A canonical `OperationId` comparison is the final deterministic
     /// tie-break.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] when `score` fails.
     pub fn compare(
         &self,
         left: &ResourceCandidate,
@@ -1329,6 +1299,10 @@ impl ResourceAwarePolicy {
     /// This method performs no resource reservation and does not remove
     /// candidates that are infeasible. The planner must perform final
     /// feasibility checking.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceAwareError`] when `score` fails.
     pub fn rank(
         &self,
         candidates: &[ResourceCandidate],
@@ -1338,10 +1312,7 @@ impl ResourceAwarePolicy {
         for candidate in candidates {
             let score = self.score(candidate)?;
 
-            ranked.push(RankedResourceCandidate::new(
-                candidate.clone(),
-                score,
-            ));
+            ranked.push(RankedResourceCandidate::new(candidate.clone(), score));
         }
 
         ranked.sort_by(|left, right| {
@@ -1354,89 +1325,46 @@ impl ResourceAwarePolicy {
 
     /// Returns whether this policy prefers the candidate with the lower score
     /// for the selected objective.
-    fn compare_scores(
-        &self,
-        left: ResourceAwareScore,
-        right: ResourceAwareScore,
-    ) -> Ordering {
+    fn compare_scores(&self, left: ResourceAwareScore, right: ResourceAwareScore) -> Ordering {
         match self.config.objective() {
             ResourceAwareObjective::EarliestFeasibleStart => left
                 .earliest_start()
                 .cmp(&right.earliest_start())
-                .then_with(|| {
-                    right
-                        .successor_count()
-                        .cmp(&left.successor_count())
-                })
-                .then_with(|| {
-                    right.criticality().cmp(&left.criticality())
-                })
-                .then_with(|| {
-                    right
-                        .explicit_priority()
-                        .cmp(&left.explicit_priority())
-                })
-                .then_with(|| {
-                    left.resource_occupancy()
-                        .cmp(&right.resource_occupancy())
-                }),
+                .then_with(|| right.successor_count().cmp(&left.successor_count()))
+                .then_with(|| right.criticality().cmp(&left.criticality()))
+                .then_with(|| right.explicit_priority().cmp(&left.explicit_priority()))
+                .then_with(|| left.resource_occupancy().cmp(&right.resource_occupancy())),
 
             ResourceAwareObjective::MinimizeResourceOccupancy => left
                 .resource_occupancy()
                 .cmp(&right.resource_occupancy())
-                .then_with(|| {
-                    left.earliest_start().cmp(&right.earliest_start())
-                })
-                .then_with(|| {
-                    right
-                        .criticality()
-                        .cmp(&left.criticality())
-                }),
+                .then_with(|| left.earliest_start().cmp(&right.earliest_start()))
+                .then_with(|| right.criticality().cmp(&left.criticality())),
 
             ResourceAwareObjective::MinimizeScarceResourcePressure => left
                 .scarcity_pressure()
                 .cmp(&right.scarcity_pressure())
-                .then_with(|| {
-                    left.earliest_start().cmp(&right.earliest_start())
-                })
-                .then_with(|| {
-                    right.successor_count().cmp(&left.successor_count())
-                }),
+                .then_with(|| left.earliest_start().cmp(&right.earliest_start()))
+                .then_with(|| right.successor_count().cmp(&left.successor_count())),
 
             ResourceAwareObjective::MaximizeSuccessorAvailability => right
                 .successor_count()
                 .cmp(&left.successor_count())
-                .then_with(|| {
-                    left.earliest_start().cmp(&right.earliest_start())
-                })
-                .then_with(|| {
-                    left.resource_occupancy()
-                        .cmp(&right.resource_occupancy())
-                }),
+                .then_with(|| left.earliest_start().cmp(&right.earliest_start()))
+                .then_with(|| left.resource_occupancy().cmp(&right.resource_occupancy())),
 
             ResourceAwareObjective::CriticalResourcePath => right
                 .criticality()
                 .cmp(&left.criticality())
-                .then_with(|| {
-                    left.earliest_start().cmp(&right.earliest_start())
-                })
-                .then_with(|| {
-                    left.scarcity_pressure()
-                        .cmp(&right.scarcity_pressure())
-                }),
+                .then_with(|| left.earliest_start().cmp(&right.earliest_start()))
+                .then_with(|| left.scarcity_pressure().cmp(&right.scarcity_pressure())),
 
-            ResourceAwareObjective::Balanced => {
-                self.compare_balanced(left, right)
-            }
+            ResourceAwareObjective::Balanced => self.compare_balanced(left, right),
         }
     }
 
     /// Compares candidates using the configured exact weighted objective.
-    fn compare_balanced(
-        &self,
-        left: ResourceAwareScore,
-        right: ResourceAwareScore,
-    ) -> Ordering {
+    fn compare_balanced(&self, left: ResourceAwareScore, right: ResourceAwareScore) -> Ordering {
         // A fully weighted exact scalar can overflow u128 even when each
         // component is individually valid. Instead of silently saturating,
         // use a deterministic lexicographic comparison of the weighted
@@ -1487,6 +1415,10 @@ impl ResourceAwarePolicy {
         })
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn compare_weighted_ascending(
         &self,
         left: u128,
@@ -1523,11 +1455,7 @@ impl ResourceAwarePolicy {
 /// The explicit helper exists to document that the weight participates in the
 /// policy contract and to provide a stable extension point if heterogeneous
 /// normalization is introduced later.
-fn compare_weighted_unsigned(
-    left: u128,
-    right: u128,
-    weight: RationalWeight,
-) -> Ordering {
+fn compare_weighted_unsigned(left: u128, right: u128, weight: RationalWeight) -> Ordering {
     if weight.is_zero() {
         return Ordering::Equal;
     }
@@ -1542,11 +1470,7 @@ fn compare_weighted_unsigned(
 ///
 /// Again, multiplication is unnecessary for ordering because the common
 /// positive factor preserves ordering.
-fn compare_signed_weighted_descending(
-    left: i64,
-    right: i64,
-    weight: RationalWeight,
-) -> Ordering {
+fn compare_signed_weighted_descending(left: i64, right: i64, weight: RationalWeight) -> Ordering {
     if weight.is_zero() {
         return Ordering::Equal;
     }
@@ -1582,9 +1506,8 @@ impl ResourceAwarePolicy {
     #[must_use]
     pub const fn scarcity() -> Self {
         Self::with_config(
-            ResourceAwarePolicyConfig::new().with_objective(
-                ResourceAwareObjective::MinimizeScarceResourcePressure,
-            ),
+            ResourceAwarePolicyConfig::new()
+                .with_objective(ResourceAwareObjective::MinimizeScarceResourcePressure),
         )
     }
 
@@ -1592,9 +1515,8 @@ impl ResourceAwarePolicy {
     #[must_use]
     pub const fn successor_focused() -> Self {
         Self::with_config(
-            ResourceAwarePolicyConfig::new().with_objective(
-                ResourceAwareObjective::MaximizeSuccessorAvailability,
-            ),
+            ResourceAwarePolicyConfig::new()
+                .with_objective(ResourceAwareObjective::MaximizeSuccessorAvailability),
         )
     }
 
@@ -1625,14 +1547,14 @@ mod tests {
         ResourceId::new(value)
     }
 
-    fn requirement(
-        id: u64,
-        quantity: u64,
-        pressure: ResourcePressure,
-    ) -> ResourceRequirement {
+    fn requirement(id: u64, quantity: u64, pressure: ResourcePressure) -> ResourceRequirement {
         ResourceRequirement::new(resource(id), quantity, pressure)
     }
 
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn candidate(
         operation_id: u64,
         start: u128,
@@ -1657,16 +1579,7 @@ mod tests {
 
     #[test]
     fn zero_resource_requirements_are_supported() {
-        let candidate = candidate(
-            1,
-            0,
-            10,
-            0,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let candidate = candidate(1, 0, 10, 0, Vec::new(), 0, 0, 0);
 
         let policy = ResourceAwarePolicy::new();
 
@@ -1677,41 +1590,17 @@ mod tests {
     }
 
     #[test]
-    fn_resource_ready_time_is_respected_as_lower_bound() {
-        let candidate = candidate(
-            1,
-            10,
-            5,
-            20,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+    fn resource_ready_time_is_respected_as_lower_bound() {
+        let candidate = candidate(1, 10, 5, 20, Vec::new(), 0, 0, 0);
 
-        assert_eq!(
-            candidate.earliest_feasible_start(),
-            TimePoint::new(20)
-        );
+        assert_eq!(candidate.earliest_feasible_start(), TimePoint::new(20));
     }
 
     #[test]
     fn dependency_lower_bound_wins_when_later() {
-        let candidate = candidate(
-            1,
-            30,
-            5,
-            20,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let candidate = candidate(1, 30, 5, 20, Vec::new(), 0, 0, 0);
 
-        assert_eq!(
-            candidate.earliest_feasible_start(),
-            TimePoint::new(30)
-        );
+        assert_eq!(candidate.earliest_feasible_start(), TimePoint::new(30));
     }
 
     #[test]
@@ -1764,30 +1653,14 @@ mod tests {
     fn earliest_objective_prefers_earlier_candidate() {
         let policy = ResourceAwarePolicy::earliest();
 
-        let early = candidate(
-            1,
-            10,
-            5,
-            10,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let early = candidate(1, 10, 5, 10, Vec::new(), 0, 0, 0);
 
-        let late = candidate(
-            2,
-            20,
-            5,
-            20,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let late = candidate(2, 20, 5, 20, Vec::new(), 0, 0, 0);
 
         assert_eq!(
-            policy.compare(&early, &late).expect("comparison must succeed"),
+            policy
+                .compare(&early, &late)
+                .expect("comparison must succeed"),
             Ordering::Less
         );
     }
@@ -1819,7 +1692,9 @@ mod tests {
         );
 
         assert_eq!(
-            policy.compare(&low, &high).expect("comparison must succeed"),
+            policy
+                .compare(&low, &high)
+                .expect("comparison must succeed"),
             Ordering::Less
         );
     }
@@ -1828,30 +1703,14 @@ mod tests {
     fn successor_objective_prefers_more_unblocked_work() {
         let policy = ResourceAwarePolicy::successor_focused();
 
-        let few = candidate(
-            1,
-            0,
-            10,
-            0,
-            Vec::new(),
-            1,
-            0,
-            0,
-        );
+        let few = candidate(1, 0, 10, 0, Vec::new(), 1, 0, 0);
 
-        let many = candidate(
-            2,
-            0,
-            10,
-            0,
-            Vec::new(),
-            10,
-            0,
-            0,
-        );
+        let many = candidate(2, 0, 10, 0, Vec::new(), 10, 0, 0);
 
         assert_eq!(
-            policy.compare(&many, &few).expect("comparison must succeed"),
+            policy
+                .compare(&many, &few)
+                .expect("comparison must succeed"),
             Ordering::Less
         );
     }
@@ -1860,27 +1719,9 @@ mod tests {
     fn criticality_objective_prefers_more_critical_work() {
         let policy = ResourceAwarePolicy::critical_resource_path();
 
-        let ordinary = candidate(
-            1,
-            0,
-            10,
-            0,
-            Vec::new(),
-            0,
-            1,
-            0,
-        );
+        let ordinary = candidate(1, 0, 10, 0, Vec::new(), 0, 1, 0);
 
-        let critical = candidate(
-            2,
-            0,
-            10,
-            0,
-            Vec::new(),
-            0,
-            10,
-            0,
-        );
+        let critical = candidate(2, 0, 10, 0, Vec::new(), 0, 10, 0);
 
         assert_eq!(
             policy
@@ -1894,27 +1735,9 @@ mod tests {
     fn operation_id_is_final_deterministic_tie_break() {
         let policy = ResourceAwarePolicy::new();
 
-        let first = candidate(
-            1,
-            0,
-            10,
-            0,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let first = candidate(1, 0, 10, 0, Vec::new(), 0, 0, 0);
 
-        let second = candidate(
-            2,
-            0,
-            10,
-            0,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let second = candidate(2, 0, 10, 0, Vec::new(), 0, 0, 0);
 
         assert_eq!(
             policy
@@ -1943,16 +1766,7 @@ mod tests {
 
     #[test]
     fn finish_overflow_is_reported() {
-        let candidate = candidate(
-            1,
-            u128::MAX,
-            1,
-            u128::MAX,
-            Vec::new(),
-            0,
-            0,
-            0,
-        );
+        let candidate = candidate(1, u128::MAX, 1, u128::MAX, Vec::new(), 0, 0, 0);
 
         let policy = ResourceAwarePolicy::new();
 
@@ -1969,11 +1783,7 @@ mod tests {
             0,
             u128::MAX,
             0,
-            vec![requirement(
-                1,
-                u64::MAX,
-                ResourcePressure::Low,
-            )],
+            vec![requirement(1, u64::MAX, ResourcePressure::Low)],
             0,
             0,
             0,
@@ -1989,8 +1799,7 @@ mod tests {
 
     #[test]
     fn rational_zero_weight_disables_dimension() {
-        let weight =
-            RationalWeight::new(0, 1).expect("denominator is non-zero");
+        let weight = RationalWeight::new(0, 1).expect("denominator is non-zero");
 
         assert!(weight.is_zero());
     }

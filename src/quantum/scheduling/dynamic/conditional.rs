@@ -36,16 +36,22 @@
 //!
 //! Canonical condition semantics are owned by:
 //!
-//!     crate::quantum::ir::control::condition::Condition
+//! ```text
+//! crate::quantum::ir::control::condition::Condition
+//! ```
 //!
 //! Canonical quantum operation identities are owned by:
 //!
-//!     crate::quantum::ir::core::identity::OperationId
+//! ```text
+//! crate::quantum::ir::core::identity::OperationId
+//! ```
 //!
 //! Canonical logical/physical qubit identities are owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! This module never defines replacement identity types.
 //!
@@ -55,16 +61,18 @@
 //!
 //! A conditional operation is represented as:
 //!
-//!     producer(s)
-//!          |
-//!          v
-//!     classical value(s)
-//!          |
-//!          v
-//!       Condition
-//!          |
-//!          v
-//!     conditional operation
+//! ```text
+//! producer(s)
+//!      |
+//!      v
+//! classical value(s)
+//!      |
+//!      v
+//!   Condition
+//!      |
+//!      v
+//! conditional operation
+//! ```
 //!
 //! The condition itself is semantic information.
 //!
@@ -80,27 +88,33 @@
 //!
 //! 1. Unconditional:
 //!
-//!        operation
+//!    ```text
+//!    operation
+//!    ```
 //!
 //! 2. Compile-time conditional:
 //!
-//!        known condition
-//!             |
-//!             v
-//!        operation
+//!    ```text
+//!    known condition
+//!         |
+//!         v
+//!    operation
+//!    ```
 //!
 //! 3. Runtime conditional:
 //!
-//!        measurement/classical producer
-//!                    |
-//!                    v
-//!             classical value
-//!                    |
-//!                    v
-//!                condition
-//!                    |
-//!                    v
-//!            conditional operation
+//!    ```text
+//!    measurement/classical producer
+//!                |
+//!                v
+//!         classical value
+//!                |
+//!                v
+//!            condition
+//!                |
+//!                v
+//!        conditional operation
+//!    ```
 //!
 //! Runtime conditions are not evaluated here. The runtime/control subsystem
 //! supplies the resulting readiness state.
@@ -155,27 +169,31 @@
 //!
 //! Upstream:
 //!
-//!     quantum::ir
-//!          |
-//!          v
-//!     dynamic control analysis
-//!          |
-//!          v
-//!     ConditionalOperation
-//!          |
-//!          v
-//!     planners / algorithms
+//! ```text
+//! quantum::ir
+//!      |
+//!      v
+//! dynamic control analysis
+//!      |
+//!      v
+//! ConditionalOperation
+//!      |
+//!      v
+//! planners / algorithms
+//! ```
 //!
 //! Related scheduler modules:
 //!
-//!     dynamic::classical
-//!     dynamic::feedback
-//!     dynamic::runtime
-//!     constraints::control
-//!     ir::dependency
-//!     timing::*
-//!     resources::*
-//!     verification::*
+//! ```text
+//! dynamic::classical
+//! dynamic::feedback
+//! dynamic::runtime
+//! constraints::control
+//! ir::dependency
+//! timing::*
+//! resources::*
+//! verification::*
+//! ```
 //!
 //! The planner owns schedule mutation.
 //! This module only supplies conditional eligibility information.
@@ -312,9 +330,7 @@ impl DependencySource {
     pub const fn value(self) -> Option<ClassicalValueId> {
         match self {
             Self::Operation(_) => None,
-            Self::External(value)
-            | Self::Runtime(value)
-            | Self::Qec(value) => Some(value),
+            Self::External(value) | Self::Runtime(value) | Self::Qec(value) => Some(value),
         }
     }
 
@@ -350,10 +366,7 @@ pub struct ReadinessRequirement {
 impl ReadinessRequirement {
     /// Creates a requirement produced by an IR operation.
     #[must_use]
-    pub const fn operation(
-        operation: OperationId,
-        latency: Duration,
-    ) -> Self {
+    pub const fn operation(operation: OperationId, latency: Duration) -> Self {
         Self {
             source: DependencySource::Operation(operation),
             latency,
@@ -363,10 +376,7 @@ impl ReadinessRequirement {
 
     /// Creates an externally supplied value requirement.
     #[must_use]
-    pub const fn external(
-        value: ClassicalValueId,
-        latency: Duration,
-    ) -> Self {
+    pub const fn external(value: ClassicalValueId, latency: Duration) -> Self {
         Self {
             source: DependencySource::External(value),
             latency,
@@ -376,10 +386,7 @@ impl ReadinessRequirement {
 
     /// Creates a runtime value requirement.
     #[must_use]
-    pub const fn runtime(
-        value: ClassicalValueId,
-        latency: Duration,
-    ) -> Self {
+    pub const fn runtime(value: ClassicalValueId, latency: Duration) -> Self {
         Self {
             source: DependencySource::Runtime(value),
             latency,
@@ -389,10 +396,7 @@ impl ReadinessRequirement {
 
     /// Creates a QEC/decoder-produced value requirement.
     #[must_use]
-    pub const fn qec(
-        value: ClassicalValueId,
-        latency: Duration,
-    ) -> Self {
+    pub const fn qec(value: ClassicalValueId, latency: Duration) -> Self {
         Self {
             source: DependencySource::Qec(value),
             latency,
@@ -500,10 +504,7 @@ impl DependencyReadiness {
 
     /// Creates a ready dependency.
     #[must_use]
-    pub const fn ready(
-        requirement: ReadinessRequirement,
-        available_at: TimePoint,
-    ) -> Self {
+    pub const fn ready(requirement: ReadinessRequirement, available_at: TimePoint) -> Self {
         Self {
             requirement,
             state: ReadinessState::Ready,
@@ -554,10 +555,7 @@ impl DependencyReadiness {
     /// The caller must supply the source-completion time. This method adds the
     /// target-provided readiness latency using checked arithmetic.
     #[must_use]
-    pub fn earliest_consumable_at(
-        self,
-        source_completion: TimePoint,
-    ) -> Option<TimePoint> {
+    pub const fn earliest_consumable_at(self, source_completion: TimePoint) -> Option<TimePoint> {
         source_completion.checked_add(self.requirement.latency())
     }
 }
@@ -625,7 +623,7 @@ pub struct ConditionalOperation {
 impl ConditionalOperation {
     /// Creates an unconditional operation descriptor.
     #[must_use]
-    pub fn unconditional(operation: OperationId) -> Self {
+    pub const fn unconditional(operation: OperationId) -> Self {
         Self {
             operation,
             condition: None,
@@ -639,10 +637,7 @@ impl ConditionalOperation {
 
     /// Creates a compile-time conditional operation.
     #[must_use]
-    pub fn compile_time(
-        operation: OperationId,
-        condition: Condition,
-    ) -> Self {
+    pub const fn compile_time(operation: OperationId, condition: Condition) -> Self {
         Self {
             operation,
             condition: Some(condition),
@@ -656,10 +651,7 @@ impl ConditionalOperation {
 
     /// Creates a runtime conditional operation.
     #[must_use]
-    pub fn runtime(
-        operation: OperationId,
-        condition: Condition,
-    ) -> Self {
+    pub const fn runtime(operation: OperationId, condition: Condition) -> Self {
         Self {
             operation,
             condition: Some(condition),
@@ -673,10 +665,7 @@ impl ConditionalOperation {
 
     /// Creates an operation known to be unreachable.
     #[must_use]
-    pub fn never(
-        operation: OperationId,
-        condition: Option<Condition>,
-    ) -> Self {
+    pub const fn never(operation: OperationId, condition: Option<Condition>) -> Self {
         Self {
             operation,
             condition,
@@ -739,10 +728,7 @@ impl ConditionalOperation {
     /// Duplicate requirements are retained intentionally because provenance
     /// may matter to diagnostics and verification. Callers that need set
     /// semantics should normalize at the analysis boundary.
-    pub fn add_requirement(
-        &mut self,
-        requirement: ReadinessRequirement,
-    ) {
+    pub fn add_requirement(&mut self, requirement: ReadinessRequirement) {
         self.requirements.push(requirement);
     }
 
@@ -819,9 +805,7 @@ impl ConditionalEligibility {
     pub const fn earliest_start(&self) -> Option<TimePoint> {
         match self {
             Self::Ready { earliest_start } => Some(*earliest_start),
-            Self::Waiting { .. }
-            | Self::Unavailable { .. }
-            | Self::Impossible { .. } => None,
+            Self::Waiting { .. } | Self::Unavailable { .. } | Self::Impossible { .. } => None,
         }
     }
 }
@@ -852,6 +836,7 @@ impl ConditionalEligibilityEvaluator {
     ///
     /// `now` is the earliest scheduler-visible point at which a newly ready
     /// operation could start.
+    #[must_use]
     pub fn evaluate(
         &self,
         operation: &ConditionalOperation,
@@ -864,9 +849,7 @@ impl ConditionalEligibilityEvaluator {
             };
         }
 
-        if operation.execution().is_unconditional()
-            || operation.requirements().is_empty()
-        {
+        if operation.execution().is_unconditional() || operation.requirements().is_empty() {
             return ConditionalEligibility::Ready {
                 earliest_start: now,
             };
@@ -874,8 +857,7 @@ impl ConditionalEligibilityEvaluator {
 
         if readiness.len() != operation.requirements().len() {
             return ConditionalEligibility::Waiting {
-                pending: (readiness.len()..operation.requirements().len())
-                    .collect(),
+                pending: (readiness.len()..operation.requirements().len()).collect(),
             };
         }
 
@@ -947,7 +929,7 @@ pub struct BranchState {
 impl BranchState {
     /// Creates an unresolved branch.
     #[must_use]
-    pub fn new(branch: BranchId) -> Self {
+    pub const fn new(branch: BranchId) -> Self {
         Self {
             branch,
             entered_at: None,
@@ -969,11 +951,7 @@ impl BranchState {
     }
 
     /// Records one resolved Boolean value.
-    pub fn record_value(
-        &mut self,
-        value: ClassicalValueId,
-        result: bool,
-    ) {
+    pub fn record_value(&mut self, value: ClassicalValueId, result: bool) {
         self.values.insert(value, result);
     }
 
@@ -1009,9 +987,7 @@ impl BranchState {
 
     /// Returns all observed values in deterministic order.
     #[must_use]
-    pub fn values(
-        &self,
-    ) -> &BTreeMap<ClassicalValueId, bool> {
+    pub const fn values(&self) -> &BTreeMap<ClassicalValueId, bool> {
         &self.values
     }
 }
@@ -1097,37 +1073,25 @@ impl ConditionalScheduleMetadata {
 #[non_exhaustive]
 pub enum ConditionalValidationError {
     /// A runtime conditional operation has no canonical condition.
-    MissingCondition {
-        operation: OperationId,
-    },
+    MissingCondition { operation: OperationId },
 
     /// A conditional dependency was created without an identifiable source.
     InvalidDependency,
 
     /// Readiness records do not correspond one-to-one with requirements.
-    ReadinessCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    ReadinessCountMismatch { expected: usize, actual: usize },
 
     /// A conditional operation has a readiness timestamp that cannot be
     /// represented safely.
-    TimeOverflow {
-        operation: OperationId,
-    },
+    TimeOverflow { operation: OperationId },
 
     /// A runtime operation has no runtime dependency and therefore cannot
     /// obtain runtime condition information from the scheduling layer.
-    RuntimeConditionWithoutDependency {
-        operation: OperationId,
-    },
+    RuntimeConditionWithoutDependency { operation: OperationId },
 }
 
 impl fmt::Display for ConditionalValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingCondition { operation } => {
                 write!(
@@ -1178,21 +1142,22 @@ impl ConditionalValidator {
     }
 
     /// Validates one conditional operation descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: A runtime conditional operation has no canonical condition; A runtime operation has no runtime dependency and therefore cannot obtain runtime condition information from the scheduling layer; or when `validate_dependencies` fails.
     pub fn validate(
         &self,
         operation: &ConditionalOperation,
     ) -> Result<(), ConditionalValidationError> {
         match operation.execution() {
-            ConditionalExecution::Unconditional
-            | ConditionalExecution::Never => Ok(()),
+            ConditionalExecution::Unconditional | ConditionalExecution::Never => Ok(()),
 
             ConditionalExecution::CompileTime => {
                 if operation.condition().is_none() {
-                    return Err(
-                        ConditionalValidationError::MissingCondition {
-                            operation: operation.operation(),
-                        },
-                    );
+                    return Err(ConditionalValidationError::MissingCondition {
+                        operation: operation.operation(),
+                    });
                 }
 
                 self.validate_dependencies(operation)
@@ -1200,11 +1165,9 @@ impl ConditionalValidator {
 
             ConditionalExecution::Runtime => {
                 if operation.condition().is_none() {
-                    return Err(
-                        ConditionalValidationError::MissingCondition {
-                            operation: operation.operation(),
-                        },
-                    );
+                    return Err(ConditionalValidationError::MissingCondition {
+                        operation: operation.operation(),
+                    });
                 }
 
                 self.validate_dependencies(operation)?;
@@ -1215,10 +1178,9 @@ impl ConditionalValidator {
                     .all(|requirement| !requirement.is_runtime())
                 {
                     return Err(
-                        ConditionalValidationError::
-                            RuntimeConditionWithoutDependency {
-                                operation: operation.operation(),
-                            },
+                        ConditionalValidationError::RuntimeConditionWithoutDependency {
+                            operation: operation.operation(),
+                        },
                     );
                 }
 
@@ -1227,17 +1189,18 @@ impl ConditionalValidator {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dependencies(
-        &self,
+        self,
         operation: &ConditionalOperation,
     ) -> Result<(), ConditionalValidationError> {
         for requirement in operation.requirements() {
-            if requirement.source().operation().is_none()
-                && requirement.source().value().is_none()
+            if requirement.source().operation().is_none() && requirement.source().value().is_none()
             {
-                return Err(
-                    ConditionalValidationError::InvalidDependency,
-                );
+                return Err(ConditionalValidationError::InvalidDependency);
             }
         }
 
@@ -1245,18 +1208,20 @@ impl ConditionalValidator {
     }
 
     /// Validates an eligibility evaluation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: readiness records do not correspond one-to-one with requirements.
     pub fn validate_readiness(
         &self,
         operation: &ConditionalOperation,
         readiness: &[DependencyReadiness],
     ) -> Result<(), ConditionalValidationError> {
         if operation.requirements().len() != readiness.len() {
-            return Err(
-                ConditionalValidationError::ReadinessCountMismatch {
-                    expected: operation.requirements().len(),
-                    actual: readiness.len(),
-                },
-            );
+            return Err(ConditionalValidationError::ReadinessCountMismatch {
+                expected: operation.requirements().len(),
+                actual: readiness.len(),
+            });
         }
 
         Ok(())
@@ -1287,18 +1252,12 @@ impl ConditionalDependencyIndex {
     }
 
     /// Registers a conditional operation.
-    pub fn register(
-        &mut self,
-        operation: &ConditionalOperation,
-    ) {
+    pub fn register(&mut self, operation: &ConditionalOperation) {
         let operation_id = operation.operation();
 
         for requirement in operation.requirements() {
             if let Some(value) = requirement.value() {
-                self.by_value
-                    .entry(value)
-                    .or_default()
-                    .insert(operation_id);
+                self.by_value.entry(value).or_default().insert(operation_id);
 
                 self.by_operation
                     .entry(operation_id)
@@ -1309,10 +1268,7 @@ impl ConditionalDependencyIndex {
     }
 
     /// Removes an operation from the index.
-    pub fn unregister(
-        &mut self,
-        operation: OperationId,
-    ) {
+    pub fn unregister(&mut self, operation: OperationId) {
         if let Some(values) = self.by_operation.remove(&operation) {
             for value in values {
                 if let Some(operations) = self.by_value.get_mut(&value) {
@@ -1328,19 +1284,13 @@ impl ConditionalDependencyIndex {
 
     /// Returns operations depending on a classical value.
     #[must_use]
-    pub fn dependents(
-        &self,
-        value: ClassicalValueId,
-    ) -> Option<&BTreeSet<OperationId>> {
+    pub fn dependents(&self, value: ClassicalValueId) -> Option<&BTreeSet<OperationId>> {
         self.by_value.get(&value)
     }
 
     /// Returns the values required by an operation.
     #[must_use]
-    pub fn dependencies(
-        &self,
-        operation: OperationId,
-    ) -> Option<&BTreeSet<ClassicalValueId>> {
+    pub fn dependencies(&self, operation: OperationId) -> Option<&BTreeSet<ClassicalValueId>> {
         self.by_operation.get(&operation)
     }
 
@@ -1434,38 +1384,17 @@ mod tests {
         let operation_id = OperationId::new(1);
         let value = ClassicalValueId::new(ValueId::new(10));
 
-        let mut operation =
-            ConditionalOperation::runtime(
-                operation_id,
-                Condition::always(),
-            );
+        let mut operation = ConditionalOperation::runtime(operation_id, Condition::always());
 
-        operation.add_requirement(
-            ReadinessRequirement::runtime(
-                value,
-                Duration::ZERO,
-            ),
-        );
+        operation.add_requirement(ReadinessRequirement::runtime(value, Duration::ZERO));
 
-        let readiness = [
-            DependencyReadiness::pending(
-                operation.requirements()[0],
-            ),
-        ];
+        let readiness = [DependencyReadiness::pending(operation.requirements()[0])];
 
-        let evaluator =
-            ConditionalEligibilityEvaluator::new();
+        let evaluator = ConditionalEligibilityEvaluator::new();
 
-        let result = evaluator.evaluate(
-            &operation,
-            &readiness,
-            TimePoint::ZERO,
-        );
+        let result = evaluator.evaluate(&operation, &readiness, TimePoint::ZERO);
 
-        assert!(matches!(
-            result,
-            ConditionalEligibility::Waiting { .. }
-        ));
+        assert!(matches!(result, ConditionalEligibility::Waiting { .. }));
     }
 
     #[test]
@@ -1473,39 +1402,20 @@ mod tests {
         let operation_id = OperationId::new(2);
         let value = ClassicalValueId::new(ValueId::new(11));
 
-        let mut operation =
-            ConditionalOperation::runtime(
-                operation_id,
-                Condition::always(),
-            );
+        let mut operation = ConditionalOperation::runtime(operation_id, Condition::always());
 
-        operation.add_requirement(
-            ReadinessRequirement::runtime(
-                value,
-                Duration::ZERO,
-            ),
-        );
+        operation.add_requirement(ReadinessRequirement::runtime(value, Duration::ZERO));
 
-        let readiness = [
-            DependencyReadiness::ready(
-                operation.requirements()[0],
-                TimePoint::new(50),
-            ),
-        ];
+        let readiness = [DependencyReadiness::ready(
+            operation.requirements()[0],
+            TimePoint::new(50),
+        )];
 
-        let evaluator =
-            ConditionalEligibilityEvaluator::new();
+        let evaluator = ConditionalEligibilityEvaluator::new();
 
-        let result = evaluator.evaluate(
-            &operation,
-            &readiness,
-            TimePoint::new(10),
-        );
+        let result = evaluator.evaluate(&operation, &readiness, TimePoint::new(10));
 
-        assert_eq!(
-            result.earliest_start(),
-            Some(TimePoint::new(50))
-        );
+        assert_eq!(result.earliest_start(), Some(TimePoint::new(50)));
     }
 
     #[test]
@@ -1513,39 +1423,19 @@ mod tests {
         let operation_id = OperationId::new(3);
         let value = ClassicalValueId::new(ValueId::new(12));
 
-        let mut operation =
-            ConditionalOperation::runtime(
-                operation_id,
-                Condition::always(),
-            );
+        let mut operation = ConditionalOperation::runtime(operation_id, Condition::always());
 
-        operation.add_requirement(
-            ReadinessRequirement::runtime(
-                value,
-                Duration::ZERO,
-            ),
-        );
+        operation.add_requirement(ReadinessRequirement::runtime(value, Duration::ZERO));
 
-        let mut index =
-            ConditionalDependencyIndex::new();
+        let mut index = ConditionalDependencyIndex::new();
 
         index.register(&operation);
 
-        assert_eq!(
-            index.operation_count(),
-            1
-        );
-        assert_eq!(
-            index.value_count(),
-            1
-        );
-        assert!(
-            index
-                .dependents(value)
-                .is_some_and(|operations| {
-                    operations.contains(&operation_id)
-                })
-        );
+        assert_eq!(index.operation_count(), 1);
+        assert_eq!(index.value_count(), 1);
+        assert!(index
+            .dependents(value)
+            .is_some_and(|operations| { operations.contains(&operation_id) }));
 
         index.unregister(operation_id);
 
@@ -1554,39 +1444,20 @@ mod tests {
 
     #[test]
     fn earliest_start_waits_for_latest_dependency() {
-        let value_a =
-            ClassicalValueId::new(ValueId::new(20));
-        let value_b =
-            ClassicalValueId::new(ValueId::new(21));
+        let value_a = ClassicalValueId::new(ValueId::new(20));
+        let value_b = ClassicalValueId::new(ValueId::new(21));
 
-        let requirement_a =
-            ReadinessRequirement::runtime(
-                value_a,
-                Duration::ZERO,
-            );
+        let requirement_a = ReadinessRequirement::runtime(value_a, Duration::ZERO);
 
-        let requirement_b =
-            ReadinessRequirement::runtime(
-                value_b,
-                Duration::ZERO,
-            );
+        let requirement_b = ReadinessRequirement::runtime(value_b, Duration::ZERO);
 
         let readiness = [
-            DependencyReadiness::ready(
-                requirement_a,
-                TimePoint::new(10),
-            ),
-            DependencyReadiness::ready(
-                requirement_b,
-                TimePoint::new(30),
-            ),
+            DependencyReadiness::ready(requirement_a, TimePoint::new(10)),
+            DependencyReadiness::ready(requirement_b, TimePoint::new(30)),
         ];
 
         assert_eq!(
-            earliest_conditional_start(
-                &readiness,
-                TimePoint::ZERO,
-            ),
+            earliest_conditional_start(&readiness, TimePoint::ZERO,),
             Some(TimePoint::new(30))
         );
     }

@@ -13,12 +13,16 @@
 //!
 //! The canonical quantum operation remains owned by:
 //!
-//!     crate::quantum::ir
+//! ```text
+//! crate::quantum::ir
+//! ```
 //!
 //! In particular:
 //!
-//!     crate::quantum::ir::identity::OperationId
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::identity::OperationId
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! are canonical identities.
 //!
@@ -205,9 +209,7 @@ pub enum OperationError {
     EmptyValue,
 
     /// A floating-point value was NaN or infinite.
-    NonFiniteValue {
-        field: &'static str,
-    },
+    NonFiniteValue { field: &'static str },
 
     /// A duration was negative.
     NegativeDuration,
@@ -226,9 +228,7 @@ pub enum OperationError {
     InvalidResource,
 
     /// An operation context violated one of its invariants.
-    InvalidOperation {
-        reason: &'static str,
-    },
+    InvalidOperation { reason: &'static str },
 }
 
 impl fmt::Display for OperationError {
@@ -376,6 +376,10 @@ pub struct OperationName(String);
 
 impl OperationName {
     /// Creates a validated operation name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an operation name was empty after trimming; an operation name was invalid.
     pub fn new(value: impl Into<String>) -> OperationResult<Self> {
         let value = value.into();
 
@@ -464,11 +468,13 @@ pub enum ParameterValue {
 
 impl ParameterValue {
     /// Creates a finite real parameter.
-    pub fn real(value: f64) -> OperationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A floating-point value was NaN or infinite.
+    pub const fn real(value: f64) -> OperationResult<Self> {
         if !value.is_finite() {
-            return Err(OperationError::NonFiniteValue {
-                field: "parameter",
-            });
+            return Err(OperationError::NonFiniteValue { field: "parameter" });
         }
 
         Ok(Self::Real(value))
@@ -476,7 +482,7 @@ impl ParameterValue {
 
     /// Returns the contained real value when this is a real parameter.
     #[must_use]
-    pub fn as_real(&self) -> Option<f64> {
+    pub const fn as_real(&self) -> Option<f64> {
         match self {
             Self::Real(value) => Some(*value),
             _ => None,
@@ -484,12 +490,14 @@ impl ParameterValue {
     }
 
     /// Validates this parameter value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A floating-point value was NaN or infinite; A textual value was empty where a non-empty value is required.
     pub fn validate(&self) -> OperationResult<()> {
         match self {
             Self::Real(value) if !value.is_finite() => {
-                Err(OperationError::NonFiniteValue {
-                    field: "parameter",
-                })
+                Err(OperationError::NonFiniteValue { field: "parameter" })
             }
             Self::Text(value) | Self::Symbol(value) if value.trim().is_empty() => {
                 Err(OperationError::EmptyValue)
@@ -510,26 +518,59 @@ impl ParameterValue {
 ///
 /// A scheduler or hardware target may later lower this into a native timing
 /// representation.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+///
+/// Durations are always finite and never negative zero, so equality,
+/// ordering and hashing are total and agree with each other.
+#[derive(Debug, Clone, Copy)]
 pub struct OperationDuration(f64);
+
+impl PartialEq for OperationDuration {
+    fn eq(&self, other: &Self) -> bool {
+        self.0.to_bits() == other.0.to_bits()
+    }
+}
+
+impl Eq for OperationDuration {}
+
+impl PartialOrd for OperationDuration {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for OperationDuration {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.0.total_cmp(&other.0)
+    }
+}
+
+impl std::hash::Hash for OperationDuration {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.to_bits().hash(state);
+    }
+}
 
 impl OperationDuration {
     /// Zero duration.
     pub const ZERO: Self = Self(0.0);
 
     /// Creates a duration from seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A floating-point value was NaN or infinite; A duration was negative.
     pub fn from_seconds(seconds: f64) -> OperationResult<Self> {
         if !seconds.is_finite() {
-            return Err(OperationError::NonFiniteValue {
-                field: "duration",
-            });
+            return Err(OperationError::NonFiniteValue { field: "duration" });
         }
 
         if seconds < 0.0 {
             return Err(OperationError::NegativeDuration);
         }
 
-        Ok(Self(seconds))
+        // Adding positive zero turns `-0.0` into `0.0`, keeping one bit
+        // pattern per value.
+        Ok(Self(seconds + 0.0))
     }
 
     /// Returns the duration in seconds.
@@ -565,16 +606,10 @@ pub enum OperationResource {
     Qubit(QubitId),
 
     /// A resource identified by a namespace and an arbitrary stable name.
-    Named {
-        namespace: String,
-        name: String,
-    },
+    Named { namespace: String, name: String },
 
     /// A resource identified by namespace and arbitrary unsigned index.
-    Indexed {
-        namespace: String,
-        index: u128,
-    },
+    Indexed { namespace: String, index: u128 },
 }
 
 impl OperationResource {
@@ -585,10 +620,11 @@ impl OperationResource {
     }
 
     /// Creates a named resource.
-    pub fn named(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> OperationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A resource identity was structurally invalid.
+    pub fn named(namespace: impl Into<String>, name: impl Into<String>) -> OperationResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -600,10 +636,11 @@ impl OperationResource {
     }
 
     /// Creates an indexed resource.
-    pub fn indexed(
-        namespace: impl Into<String>,
-        index: u128,
-    ) -> OperationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A resource identity was structurally invalid.
+    pub fn indexed(namespace: impl Into<String>, index: u128) -> OperationResult<Self> {
         let namespace = namespace.into();
 
         if namespace.trim().is_empty() {
@@ -624,7 +661,7 @@ impl OperationResource {
 
     /// Returns the resource namespace where applicable.
     #[must_use]
-    pub fn namespace(&self) -> Option<&str> {
+    pub const fn namespace(&self) -> Option<&str> {
         match self {
             Self::Qubit(_) => Some("quantum.qubit"),
             Self::Named { namespace, .. } | Self::Indexed { namespace, .. } => {
@@ -733,6 +770,10 @@ impl OperationMetadata {
     /// Inserts metadata.
     ///
     /// Returns the previous value if the key already existed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A metadata key was empty or invalid.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -794,6 +835,10 @@ impl OperationParameters {
     }
 
     /// Inserts or replaces a parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A parameter name was empty or invalid; or when `validate` fails.
     pub fn insert(
         &mut self,
         name: impl Into<String>,
@@ -849,6 +894,10 @@ impl OperationParameters {
 ///
 /// The canonical semantic operation identity is [`OperationId`].
 #[derive(Debug, Clone, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct Operation {
     operation_id: OperationId,
     class: OperationClass,
@@ -863,6 +912,10 @@ impl Operation {
     /// Creates a new operation context.
     ///
     /// No machine-size limit is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `validate_structure` fails.
     pub fn new(
         operation_id: OperationId,
         class: OperationClass,
@@ -878,12 +931,19 @@ impl Operation {
             metadata: OperationMetadata::new(),
         };
 
-        operation.validate()?;
+        // Resources are attached afterwards by the builder methods, so only
+        // the structure is checked here; `validate` checks the finished
+        // operation, class resources included.
+        operation.validate_structure()?;
 
         Ok(operation)
     }
 
     /// Creates an operation context from a string name.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the input violates this function's preconditions.
     pub fn named(
         operation_id: OperationId,
         class: OperationClass,
@@ -924,6 +984,10 @@ impl Operation {
     /// times in a larger computation as part of different operations; this
     /// method only prevents accidental duplication inside one operation
     /// context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `add_resource` fails.
     pub fn with_resource(
         mut self,
         resource: OperationResource,
@@ -934,6 +998,10 @@ impl Operation {
     }
 
     /// Adds a resource in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A duplicate semantic operand was supplied where uniqueness is required.
     pub fn add_resource(
         &mut self,
         resource: OperationResource,
@@ -956,10 +1024,11 @@ impl Operation {
     ///
     /// Validation is transactional: if any resource is invalid or duplicated,
     /// the operation is left unchanged.
-    pub fn with_resources<I>(
-        mut self,
-        resources: I,
-    ) -> OperationResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `add_resources` fails.
+    pub fn with_resources<I>(mut self, resources: I) -> OperationResult<Self>
     where
         I: IntoIterator<Item = (OperationResource, ResourceRole)>,
     {
@@ -968,10 +1037,11 @@ impl Operation {
     }
 
     /// Adds many resources transactionally.
-    pub fn add_resources<I>(
-        &mut self,
-        resources: I,
-    ) -> OperationResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: A duplicate semantic operand was supplied where uniqueness is required.
+    pub fn add_resources<I>(&mut self, resources: I) -> OperationResult<()>
     where
         I: IntoIterator<Item = (OperationResource, ResourceRole)>,
     {
@@ -1012,13 +1082,13 @@ impl Operation {
 
     /// Returns the number of operation resources.
     #[must_use]
-    pub fn resource_count(&self) -> usize {
+    pub const fn resource_count(&self) -> usize {
         self.resources.len()
     }
 
     /// Returns true when no resources are attached.
     #[must_use]
-    pub fn has_no_resources(&self) -> bool {
+    pub const fn has_no_resources(&self) -> bool {
         self.resources.is_empty()
     }
 
@@ -1038,19 +1108,21 @@ impl Operation {
     }
 
     /// Sets the operation duration.
-    pub fn set_duration(
-        &mut self,
-        duration: OperationDuration,
-    ) -> OperationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when the new value is rejected.
+    pub const fn set_duration(&mut self, duration: OperationDuration) -> OperationResult<()> {
         self.duration = Some(duration);
         Ok(())
     }
 
     /// Builder-style duration assignment.
-    pub fn with_duration(
-        mut self,
-        duration: OperationDuration,
-    ) -> OperationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_duration` fails.
+    pub fn with_duration(mut self, duration: OperationDuration) -> OperationResult<Self> {
         self.set_duration(duration)?;
         Ok(self)
     }
@@ -1062,6 +1134,10 @@ impl Operation {
     }
 
     /// Adds or replaces an operation parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `insert` fails.
     pub fn set_parameter(
         &mut self,
         name: impl Into<String>,
@@ -1072,6 +1148,10 @@ impl Operation {
     }
 
     /// Builder-style parameter assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_parameter` fails.
     pub fn with_parameter(
         mut self,
         name: impl Into<String>,
@@ -1088,6 +1168,10 @@ impl Operation {
     }
 
     /// Adds or replaces metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `insert` fails.
     pub fn set_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1098,6 +1182,10 @@ impl Operation {
     }
 
     /// Builder-style metadata assignment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `set_metadata` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1136,17 +1224,12 @@ impl Operation {
     /// Returns whether this operation has a specific resource role.
     #[must_use]
     pub fn has_role(&self, role: ResourceRole) -> bool {
-        self.resources
-            .iter()
-            .any(|binding| binding.role() == role)
+        self.resources.iter().any(|binding| binding.role() == role)
     }
 
     /// Returns the first resource with a requested role.
     #[must_use]
-    pub fn resource_with_role(
-        &self,
-        role: ResourceRole,
-    ) -> Option<&OperationResource> {
+    pub fn resource_with_role(&self, role: ResourceRole) -> Option<&OperationResource> {
         self.resources
             .iter()
             .find(|binding| binding.role() == role)
@@ -1158,7 +1241,22 @@ impl Operation {
     /// This validates only invariants owned by this module. It does not try to
     /// validate the canonical IR operation itself; that remains the
     /// responsibility of the IR validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] when `validate_structure` fails.
     pub fn validate(&self) -> OperationResult<()> {
+        self.validate_structure()?;
+        self.validate_class_resources()
+    }
+
+    /// Checks everything except the resources the operation class requires:
+    /// name, identity, duration, parameters and resource uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] describing the first violated invariant.
+    pub fn validate_structure(&self) -> OperationResult<()> {
         if self.name.as_str().trim().is_empty() {
             return Err(OperationError::EmptyName);
         }
@@ -1169,9 +1267,7 @@ impl Operation {
 
         if let Some(duration) = self.duration {
             if !duration.as_seconds().is_finite() {
-                return Err(OperationError::NonFiniteValue {
-                    field: "duration",
-                });
+                return Err(OperationError::NonFiniteValue { field: "duration" });
             }
 
             if duration.as_seconds() < 0.0 {
@@ -1191,47 +1287,39 @@ impl Operation {
             }
         }
 
-        self.validate_class_resources()?;
-
         Ok(())
     }
 
-    fn operation_id_is_invalid(&self) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    const fn operation_id_is_invalid(&self) -> bool {
         // OperationId is intentionally opaque. ZQN does not reinterpret its
         // internal representation or impose a machine-size limit.
         false
     }
 
     fn validate_class_resources(&self) -> OperationResult<()> {
-        match self.class {
+        let missing = match self.class {
+            // A measurement needs a resource that it measures or a qubit.
             OperationClass::Measurement => {
-                if self.resources.is_empty() {
-                    return Err(OperationError::MissingRequiredResource);
-                }
-
-                if !self.has_role(ResourceRole::Measured)
-                    && !self.touches_qubits()
-                {
-                    return Err(OperationError::MissingRequiredResource);
-                }
+                self.resources.is_empty()
+                    || (!self.has_role(ResourceRole::Measured) && !self.touches_qubits())
             }
 
-            OperationClass::Preparation | OperationClass::Reset => {
-                if self.resources.is_empty() {
-                    return Err(OperationError::MissingRequiredResource);
-                }
+            OperationClass::Preparation | OperationClass::Reset | OperationClass::Idle => {
+                self.resources.is_empty()
             }
 
-            OperationClass::Idle => {
-                if self.resources.is_empty() {
-                    return Err(OperationError::MissingRequiredResource);
-                }
-            }
+            _ => false,
+        };
 
-            _ => {}
+        if missing {
+            Err(OperationError::MissingRequiredResource)
+        } else {
+            Ok(())
         }
-
-        Ok(())
     }
 }
 
@@ -1329,7 +1417,10 @@ impl OperationLocation {
     }
 
     /// Creates an operation/multiple-resource location.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationError`] in these cases: an operation requires at least one resource for the requested operation category; A duplicate semantic operand was supplied where uniqueness is required.
     pub fn operation_on_resources(
         operation: OperationReference,
         resources: Vec<OperationResource>,
@@ -1356,10 +1447,14 @@ impl OperationLocation {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
-    fn operation_id(value: usize) -> OperationId {
+    fn operation_id(value: u64) -> OperationId {
         OperationId::new(value)
     }
 
@@ -1383,8 +1478,7 @@ mod tests {
     fn operation_uses_canonical_operation_id() {
         let id = operation_id(17);
 
-        let operation =
-            Operation::named(id, OperationClass::Gate, "custom_gate").unwrap();
+        let operation = Operation::named(id, OperationClass::Gate, "custom_gate").unwrap();
 
         assert_eq!(operation.operation_id(), id);
     }
@@ -1393,17 +1487,10 @@ mod tests {
     fn operation_uses_canonical_qubit_id() {
         let qubit = QubitId::new(42);
 
-        let operation = Operation::named(
-            operation_id(1),
-            OperationClass::Gate,
-            "x",
-        )
-        .unwrap()
-        .with_resource(
-            OperationResource::qubit(qubit),
-            ResourceRole::Target,
-        )
-        .unwrap();
+        let operation = Operation::named(operation_id(1), OperationClass::Gate, "x")
+            .unwrap()
+            .with_resource(OperationResource::qubit(qubit), ResourceRole::Target)
+            .unwrap();
 
         assert_eq!(operation.qubit_count(), 1);
         assert_eq!(operation.qubits().next(), Some(qubit));
@@ -1434,50 +1521,36 @@ mod tests {
     fn duplicate_resources_are_rejected() {
         let qubit = QubitId::new(0);
 
-        let result = Operation::named(
-            operation_id(3),
-            OperationClass::Gate,
-            "x",
-        )
-        .unwrap()
-        .with_resource(
-            OperationResource::qubit(qubit),
-            ResourceRole::Target,
-        )
-        .and_then(|operation| {
-            operation.with_resource(
-                OperationResource::qubit(qubit),
-                ResourceRole::Target,
-            )
-        });
+        let result = Operation::named(operation_id(3), OperationClass::Gate, "x")
+            .unwrap()
+            .with_resource(OperationResource::qubit(qubit), ResourceRole::Target)
+            .and_then(|operation| {
+                operation.with_resource(OperationResource::qubit(qubit), ResourceRole::Target)
+            });
 
         assert_eq!(result, Err(OperationError::DuplicateResource));
     }
 
     #[test]
     fn measurement_requires_resources() {
-        let operation = Operation::named(
-            operation_id(4),
-            OperationClass::Measurement,
-            "measure",
-        );
+        let operation = Operation::named(operation_id(4), OperationClass::Measurement, "measure")
+            .expect("the structure is valid before resources are attached");
 
-        assert!(operation.is_err());
+        assert_eq!(
+            operation.validate(),
+            Err(OperationError::MissingRequiredResource)
+        );
     }
 
     #[test]
     fn measurement_with_qubit_is_valid() {
-        let operation = Operation::named(
-            operation_id(5),
-            OperationClass::Measurement,
-            "measure",
-        )
-        .unwrap()
-        .with_resource(
-            OperationResource::qubit(QubitId::new(0)),
-            ResourceRole::Measured,
-        )
-        .unwrap();
+        let operation = Operation::named(operation_id(5), OperationClass::Measurement, "measure")
+            .unwrap()
+            .with_resource(
+                OperationResource::qubit(QubitId::new(0)),
+                ResourceRole::Measured,
+            )
+            .unwrap();
 
         assert!(operation.validate().is_ok());
         assert!(operation.is_measurement());
@@ -1485,24 +1558,24 @@ mod tests {
 
     #[test]
     fn reset_requires_resources() {
-        let result = Operation::named(
-            operation_id(6),
-            OperationClass::Reset,
-            "reset",
-        );
+        let operation = Operation::named(operation_id(6), OperationClass::Reset, "reset")
+            .expect("the structure is valid before resources are attached");
 
-        assert!(result.is_err());
+        assert_eq!(
+            operation.validate(),
+            Err(OperationError::MissingRequiredResource)
+        );
     }
 
     #[test]
     fn idle_requires_resources() {
-        let result = Operation::named(
-            operation_id(7),
-            OperationClass::Idle,
-            "idle",
-        );
+        let operation = Operation::named(operation_id(7), OperationClass::Idle, "idle")
+            .expect("the structure is valid before resources are attached");
 
-        assert!(result.is_err());
+        assert_eq!(
+            operation.validate(),
+            Err(OperationError::MissingRequiredResource)
+        );
     }
 
     #[test]
@@ -1518,16 +1591,11 @@ mod tests {
     fn parameters_are_deterministically_ordered() {
         let mut parameters = OperationParameters::new();
 
-        parameters
-            .insert("z", ParameterValue::Integer(1))
-            .unwrap();
+        parameters.insert("z", ParameterValue::Integer(1)).unwrap();
 
-        parameters
-            .insert("a", ParameterValue::Integer(2))
-            .unwrap();
+        parameters.insert("a", ParameterValue::Integer(2)).unwrap();
 
-        let names: Vec<&str> =
-            parameters.iter().map(|(name, _)| name).collect();
+        let names: Vec<&str> = parameters.iter().map(|(name, _)| name).collect();
 
         assert_eq!(names, vec!["a", "z"]);
     }
@@ -1546,8 +1614,7 @@ mod tests {
         metadata.insert("z", "last").unwrap();
         metadata.insert("a", "first").unwrap();
 
-        let keys: Vec<&str> =
-            metadata.iter().map(|(key, _)| key).collect();
+        let keys: Vec<&str> = metadata.iter().map(|(key, _)| key).collect();
 
         assert_eq!(keys, vec!["a", "z"]);
     }
@@ -1563,11 +1630,9 @@ mod tests {
     #[test]
     fn operation_location_supports_operation_resource_pairs() {
         let operation = OperationReference::new(operation_id(11));
-        let resource =
-            OperationResource::qubit(QubitId::new(3));
+        let resource = OperationResource::qubit(QubitId::new(3));
 
-        let location =
-            OperationLocation::operation_on_resource(operation, resource);
+        let location = OperationLocation::operation_on_resource(operation, resource.clone());
 
         match location {
             OperationLocation::OperationOnResource {
@@ -1583,31 +1648,21 @@ mod tests {
 
     #[test]
     fn operation_can_carry_duration_parameters_and_metadata() {
-        let operation = Operation::named(
-            operation_id(12),
-            OperationClass::Gate,
-            "custom_gate",
-        )
-        .unwrap()
-        .with_resource(
-            OperationResource::qubit(QubitId::new(0)),
-            ResourceRole::Target,
-        )
-        .unwrap()
-        .with_duration(OperationDuration::from_seconds(20e-9).unwrap())
-        .unwrap()
-        .with_parameter(
-            "theta",
-            ParameterValue::real(0.25).unwrap(),
-        )
-        .unwrap()
-        .with_metadata("source", "zamani")
-        .unwrap();
+        let operation = Operation::named(operation_id(12), OperationClass::Gate, "custom_gate")
+            .unwrap()
+            .with_resource(
+                OperationResource::qubit(QubitId::new(0)),
+                ResourceRole::Target,
+            )
+            .unwrap()
+            .with_duration(OperationDuration::from_seconds(20e-9).unwrap())
+            .unwrap()
+            .with_parameter("theta", ParameterValue::real(0.25).unwrap())
+            .unwrap()
+            .with_metadata("source", "zamani")
+            .unwrap();
 
-        assert_eq!(
-            operation.duration().unwrap().as_seconds(),
-            20e-9
-        );
+        assert_eq!(operation.duration().unwrap().as_seconds(), 20e-9);
 
         assert_eq!(
             operation
@@ -1617,25 +1672,18 @@ mod tests {
             Some(0.25)
         );
 
-        assert_eq!(
-            operation.metadata().get("source"),
-            Some("zamani")
-        );
+        assert_eq!(operation.metadata().get("source"), Some("zamani"));
     }
 
     #[test]
     fn operation_context_is_cloneable_and_comparable() {
-        let operation = Operation::named(
-            operation_id(13),
-            OperationClass::Gate,
-            "h",
-        )
-        .unwrap()
-        .with_resource(
-            OperationResource::qubit(QubitId::new(0)),
-            ResourceRole::Target,
-        )
-        .unwrap();
+        let operation = Operation::named(operation_id(13), OperationClass::Gate, "h")
+            .unwrap()
+            .with_resource(
+                OperationResource::qubit(QubitId::new(0)),
+                ResourceRole::Target,
+            )
+            .unwrap();
 
         let cloned = operation.clone();
 
@@ -1644,12 +1692,8 @@ mod tests {
 
     #[test]
     fn resource_namespace_is_available() {
-        let qubit =
-            OperationResource::qubit(QubitId::new(0));
+        let qubit = OperationResource::qubit(QubitId::new(0));
 
-        assert_eq!(
-            qubit.namespace(),
-            Some("quantum.qubit")
-        );
+        assert_eq!(qubit.namespace(), Some("quantum.qubit"));
     }
 }

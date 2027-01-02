@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -98,18 +97,7 @@ pub type DiagnosticResult<T> = Result<T, HybridError>;
 /// itself determine whether compilation must stop. The owning compiler stage
 /// decides how errors, warnings, and informational diagnostics affect its
 /// workflow.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum DiagnosticSeverity {
@@ -197,9 +185,10 @@ impl DiagnosticCode {
             return Err(DiagnosticCodeError::Empty);
         }
 
-        if !value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
-        }) {
+        if !value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
+        {
             return Err(DiagnosticCodeError::InvalidCharacter);
         }
 
@@ -440,10 +429,7 @@ impl fmt::Display for DiagnosticSpan {
         write!(
             formatter,
             "{}:{}-{}:{}",
-            self.start_line,
-            self.start_column,
-            self.end_line,
-            self.end_column
+            self.start_line, self.start_column, self.end_line, self.end_column
         )
     }
 }
@@ -670,11 +656,7 @@ impl Diagnostic {
 
     /// Adds a related location using a canonical frontend span.
     #[must_use]
-    pub fn with_related_frontend_span(
-        self,
-        span: Span,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_related_frontend_span(self, span: Span, message: impl Into<String>) -> Self {
         self.with_related(RelatedLocation::new(
             DiagnosticSpan::from_frontend_span(span),
             message,
@@ -914,10 +896,7 @@ mod tests {
     use crate::frontend::lexer::cursor::CursorPosition;
 
     fn frontend_span() -> Span {
-        Span::new(
-            CursorPosition::new(0, 1, 1),
-            CursorPosition::new(5, 1, 6),
-        )
+        Span::new(CursorPosition::new(0, 1, 1), CursorPosition::new(5, 1, 6))
     }
 
     fn diagnostic(code: &str, severity: DiagnosticSeverity, message: &str) -> Diagnostic {
@@ -930,10 +909,7 @@ mod tests {
 
     #[test]
     fn diagnostic_code_rejects_empty_and_invalid_values() {
-        assert_eq!(
-            DiagnosticCode::new(""),
-            Err(DiagnosticCodeError::Empty)
-        );
+        assert_eq!(DiagnosticCode::new(""), Err(DiagnosticCodeError::Empty));
 
         assert_eq!(
             DiagnosticCode::new("HYB bad"),
@@ -1002,10 +978,7 @@ mod tests {
             diagnostic.primary_label(),
             Some("this construct is incomplete")
         );
-        assert_eq!(
-            diagnostic.help(),
-            Some("complete the hybrid expression")
-        );
+        assert_eq!(diagnostic.help(), Some("complete the hybrid expression"));
     }
 
     #[test]
@@ -1089,25 +1062,13 @@ mod tests {
 
     #[test]
     fn canonical_sorting_is_independent_of_insertion_order() {
-        let first = diagnostic(
-            "HYB-B",
-            DiagnosticSeverity::Warning,
-            "second location",
-        )
-        .with_primary_span(
-            DiagnosticSpan::new(None, 20, 21, 1, 21, 1, 22)
-                .expect("valid span"),
-        );
+        let first = diagnostic("HYB-B", DiagnosticSeverity::Warning, "second location")
+            .with_primary_span(
+                DiagnosticSpan::new(None, 20, 21, 1, 21, 1, 22).expect("valid span"),
+            );
 
-        let second = diagnostic(
-            "HYB-A",
-            DiagnosticSeverity::Error,
-            "first location",
-        )
-        .with_primary_span(
-            DiagnosticSpan::new(None, 1, 2, 1, 2, 1, 3)
-                .expect("valid span"),
-        );
+        let second = diagnostic("HYB-A", DiagnosticSeverity::Error, "first location")
+            .with_primary_span(DiagnosticSpan::new(None, 1, 2, 1, 2, 1, 3).expect("valid span"));
 
         let mut left = DiagnosticSet::new();
         left.push(first.clone());
@@ -1150,10 +1111,8 @@ mod tests {
         .with_note("check the domain contract version")
         .with_help("provide a compatible adapter");
 
-        let encoded =
-            serde_json::to_string(&original).expect("diagnostic serializes");
-        let decoded: Diagnostic =
-            serde_json::from_str(&encoded).expect("diagnostic deserializes");
+        let encoded = serde_json::to_string(&original).expect("diagnostic serializes");
+        let decoded: Diagnostic = serde_json::from_str(&encoded).expect("diagnostic deserializes");
 
         assert_eq!(decoded, original);
     }

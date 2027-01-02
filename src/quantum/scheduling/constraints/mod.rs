@@ -561,14 +561,9 @@ pub mod custom;
 // The generic constraint contract is the primary stable API.
 
 pub use constraint::{
-    Constraint,
-    ConstraintContext,
-    ConstraintEvaluation,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintResult,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintContext, ConstraintEvaluationReport, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintSet, ConstraintSeverity, ConstraintState, ConstraintViolation,
+    SchedulingCandidate,
 };
 
 // -----------------------------------------------------------------------------
@@ -579,40 +574,19 @@ pub use constraint::{
 // glob imports. This keeps API ownership explicit and prevents accidental
 // collisions as the scheduler grows.
 
-pub use qubit::{
-    QubitConstraint,
-    QubitConstraintKind,
-};
+pub use qubit::QubitConstraint;
 
-pub use channel::{
-    ChannelConstraint,
-    ChannelConstraintKind,
-};
+pub use channel::ChannelConstraint;
 
-pub use measurement::{
-    MeasurementConstraint,
-    MeasurementConstraintKind,
-};
+pub use measurement::MeasurementConstraint;
 
-pub use reset::{
-    ResetConstraint,
-    ResetConstraintKind,
-};
+pub use reset::ResetConstraint;
 
-pub use control::{
-    ControlConstraint,
-    ControlConstraintKind,
-};
+pub use control::ControlConstraint;
 
-pub use communication::{
-    CommunicationConstraint,
-    CommunicationConstraintKind,
-};
+pub use communication::CommunicationConstraint;
 
-pub use custom::{
-    CustomConstraint,
-    CustomConstraintKind,
-};
+pub use custom::CustomConstraint;
 
 // -----------------------------------------------------------------------------
 // Public constraint prelude
@@ -633,24 +607,18 @@ pub use custom::{
 /// use crate::quantum::scheduling::constraints::prelude::{
 ///     Constraint,
 ///     ConstraintContext,
-///     ConstraintEvaluation,
+///     ConstraintEvaluationReport,
 ///     ConstraintId,
 ///     ConstraintKind,
-///     ConstraintResult,
+///     ConstraintPhase,
 ///     ConstraintSeverity,
 ///     ConstraintViolation,
 /// };
 /// ```
 pub mod prelude {
     pub use super::{
-        Constraint,
-        ConstraintContext,
-        ConstraintEvaluation,
-        ConstraintId,
-        ConstraintKind,
-        ConstraintResult,
-        ConstraintSeverity,
-        ConstraintViolation,
+        Constraint, ConstraintContext, ConstraintEvaluationReport, ConstraintId, ConstraintKind,
+        ConstraintPhase, ConstraintSeverity, ConstraintViolation,
     };
 }
 

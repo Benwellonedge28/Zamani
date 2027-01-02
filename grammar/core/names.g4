@@ -1560,6 +1560,8 @@ options {
     tokenVocab = ZamaniLexer;
 }
 
+import ContextualKeywords;
+
 
 /*
  * ============================================================================
@@ -1579,6 +1581,7 @@ options {
  */
 identifier
     : IDENTIFIER
+    | contextualKeyword
     ;
 
 

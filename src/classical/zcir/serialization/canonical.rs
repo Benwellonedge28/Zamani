@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -233,12 +232,8 @@
 // Re-export the single canonical renderer. Keep these names and signatures
 // identical to the owning ZUIR implementation.
 pub use crate::zuir::serialization::canonical::{
-    canonical_json_bytes,
-    canonical_json_string,
-    write_canonical_json,
-    CanonicalError,
-    CanonicalOptions,
-    CanonicalReport,
+    canonical_json_bytes, canonical_json_string, write_canonical_json, CanonicalError,
+    CanonicalOptions, CanonicalReport,
 };
 
 #[cfg(test)]
@@ -252,6 +247,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn zcir_and_zuir_entry_points_produce_identical_bytes() {
         let value = json!({
             "operation": "classical.example",
@@ -262,11 +261,8 @@ mod tests {
             }
         });
 
-        let zcir = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("ZCIR adapter rendering should succeed");
+        let zcir = canonical_json_bytes(&value, CanonicalOptions::default())
+            .expect("ZCIR adapter rendering should succeed");
 
         let zuir = crate::zuir::serialization::canonical::canonical_json_bytes(
             &value,
@@ -321,8 +317,7 @@ mod tests {
 
         let encoded = render(&value);
         let decoded: Value =
-            serde_json::from_str(&encoded)
-                .expect("canonical output should be valid JSON");
+            serde_json::from_str(&encoded).expect("canonical output should be valid JSON");
 
         assert_eq!(decoded, value);
     }
@@ -334,17 +329,11 @@ mod tests {
             "sequence": [1, 2, 3]
         });
 
-        let bytes = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical byte rendering should succeed");
+        let bytes = canonical_json_bytes(&value, CanonicalOptions::default())
+            .expect("canonical byte rendering should succeed");
 
-        let string = canonical_json_string(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical string rendering should succeed");
+        let string = canonical_json_string(&value, CanonicalOptions::default())
+            .expect("canonical string rendering should succeed");
 
         assert_eq!(bytes, string.as_bytes());
     }
@@ -356,19 +345,12 @@ mod tests {
             "values": [5, 8, 13]
         });
 
-        let expected = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical byte rendering should succeed");
+        let expected = canonical_json_bytes(&value, CanonicalOptions::default())
+            .expect("canonical byte rendering should succeed");
 
         let mut actual = Vec::new();
-        let report = write_canonical_json(
-            &value,
-            &mut actual,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical writer rendering should succeed");
+        let report = write_canonical_json(&value, &mut actual, CanonicalOptions::default())
+            .expect("canonical writer rendering should succeed");
 
         assert_eq!(actual, expected);
         assert_eq!(report.output_bytes, actual.len());
@@ -381,8 +363,7 @@ mod tests {
 
         let result = canonical_json_bytes(
             &value,
-            CanonicalOptions::default()
-                .with_max_output_bytes(Some(2)),
+            CanonicalOptions::default().with_max_output_bytes(Some(2)),
         );
 
         assert!(matches!(
@@ -399,10 +380,8 @@ mod tests {
             }
         });
 
-        let result = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default().with_max_depth(Some(1)),
-        );
+        let result =
+            canonical_json_bytes(&value, CanonicalOptions::default().with_max_depth(Some(1)));
 
         assert!(matches!(
             result,
@@ -417,10 +396,8 @@ mod tests {
     fn node_budget_failure_is_preserved_as_a_structured_error() {
         let value = json!([1, 2, 3]);
 
-        let result = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default().with_max_nodes(Some(2)),
-        );
+        let result =
+            canonical_json_bytes(&value, CanonicalOptions::default().with_max_nodes(Some(2)));
 
         assert!(matches!(
             result,

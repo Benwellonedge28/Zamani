@@ -67,7 +67,7 @@
 //! It does NOT own:
 //!
 //! - Zamani source parsing;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - canonical quantum semantics;
 //! - quantum gate definitions;
 //! - canonical `QuantumCircuit`;
@@ -442,7 +442,7 @@
 //!
 //! The existing scheduling IR explicitly establishes this separation: it is a
 //! normalized scheduling representation rather than a second canonical quantum
-//! IR. 
+//! IR.
 //!
 //! # Integration with routing
 //!
@@ -731,14 +731,14 @@
 //!
 //! The scheduler IR already defines its own stable module boundary and
 //! explicitly states that canonical qubit identities are supplied by
-//! `crate::quantum::ir::qubit`. 
+//! `crate::quantum::ir::qubit`.
 //!
 //! Verification must preserve that rule.
 //!
 //! In particular, do not add imports such as:
 //!
-//! ```rust
-//! use crate::quantum::scheduling::QubitId;
+//! ```text
+//! use zamani_compiler::quantum::scheduling::QubitId;
 //! ```
 //!
 //! if that would introduce a scheduler-owned qubit identity.
@@ -746,8 +746,8 @@
 //! Use the canonical path when a verifier needs the type:
 //!
 //! ```rust
-//! use crate::quantum::ir::qubit::QubitId;
-//! use crate::quantum::ir::qubit::PhysicalQubitId;
+//! use zamani_compiler::quantum::ir::qubit::QubitId;
+//! use zamani_compiler::quantum::ir::qubit::PhysicalQubitId;
 //! ```
 //!
 //! # Module composition
@@ -872,42 +872,20 @@ pub mod verifier;
 // implementation should expose a compatibility alias in its own file rather
 // than forcing this composition root to duplicate or redefine the type.
 
-pub use dependency::{
-    DependencyVerification,
-    DependencyVerificationError,
-    DependencyViolation,
-};
-
-pub use resource::{
-    ResourceVerification,
-    ResourceVerificationError,
-    ResourceViolation,
-};
+pub use dependency::{DependencyCycle, DependencyGraphStats};
 
 pub use semantic::{
-    SemanticVerification,
-    SemanticVerificationError,
-    SemanticViolation,
+    verify_semantics, SemanticIssue, SemanticIssueKind, SemanticVerificationConfig,
+    SemanticVerificationReport, SemanticVerifier,
 };
 
-pub use structural::{
-    StructuralVerification,
-    StructuralVerificationError,
-    StructuralViolation,
-};
+pub use structural::{StructuralVerificationError, StructuralViolation};
 
-pub use timing::{
-    TimingVerification,
-    TimingVerificationError,
-    TimingViolation,
-};
+pub use timing::TimingVerificationError;
 
 pub use verifier::{
-    VerificationError,
-    VerificationProfile,
-    VerificationReport,
-    VerificationStatus,
-    Verifier,
+    ScheduleVerificationError, ScheduleVerifier, VerificationConfig, VerificationDomain,
+    VerificationFinding, VerificationReport, VerificationSeverity, VerificationStatus,
 };
 
 // -----------------------------------------------------------------------------
@@ -975,7 +953,7 @@ pub use verifier::{
 // and must not introduce equivalent scheduler-local identities.
 //
 // This rule follows the scheduler IR contract already established in the
-// repository. 
+// repository.
 //
 // -----------------------------------------------------------------------------
 // Dependency direction

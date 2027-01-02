@@ -328,32 +328,29 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::scheduling::planners::resource_constrained::{
-    Reservation,
-    ResourceConstrainedOperation,
-    ResourceConstrainedProblem,
-    ResourceConstrainedResult,
-    ResourceConstrainedSchedule,
-    ResourceConstrainedSchedulingError,
-    ResourceModel,
-    ScheduledOperation,
+    Reservation, ResourceConstrainedOperation, ResourceConstrainedProblem,
+    ResourceConstrainedResult, ResourceConstrainedSchedule, ResourceConstrainedSchedulingError,
+    ResourceModel, ScheduledOperation,
 };
 use crate::quantum::scheduling::types::{Duration, TimePoint};
 
 /// Stable algorithm identifier.
 ///
 /// This identifier is independent of target size and hardware technology.
-pub const RCPSP_ALGORITHM_ID: &str =
-    "scheduling.algorithms.rcpsp";
+pub const RCPSP_ALGORITHM_ID: &str = "scheduling.algorithms.rcpsp";
 
 /// Stable human-readable algorithm name.
-pub const RCPSP_ALGORITHM_NAME: &str =
-    "resource-constrained-project-scheduling";
+pub const RCPSP_ALGORITHM_NAME: &str = "resource-constrained-project-scheduling";
 
 /// Stable semantic version of this algorithm implementation.
 pub const RCPSP_ALGORITHM_VERSION: u32 = 1;
 
 /// Algorithm capability description.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RcpspCapabilities {
     /// RCPSP is dependency aware.
     pub dependency_aware: bool,
@@ -411,11 +408,11 @@ impl RcpspLimits {
         }
     }
 
-    fn decision_allowed(self, count: u64) -> bool {
+    const fn decision_allowed(self, count: u64) -> bool {
         self.max_decisions == 0 || count < self.max_decisions
     }
 
-    fn resource_attempt_allowed(self, count: u64) -> bool {
+    const fn resource_attempt_allowed(self, count: u64) -> bool {
         self.max_resource_attempts == 0 || count < self.max_resource_attempts
     }
 }
@@ -468,30 +465,21 @@ impl RcpspConfig {
 
     /// Sets the global release time.
     #[must_use]
-    pub const fn with_release_time(
-        mut self,
-        release_time: TimePoint,
-    ) -> Self {
+    pub const fn with_release_time(mut self, release_time: TimePoint) -> Self {
         self.release_time = release_time;
         self
     }
 
     /// Sets the global deadline.
     #[must_use]
-    pub const fn with_deadline(
-        mut self,
-        deadline: Option<TimePoint>,
-    ) -> Self {
+    pub const fn with_deadline(mut self, deadline: Option<TimePoint>) -> Self {
         self.deadline = deadline;
         self
     }
 
     /// Sets explicit execution limits.
     #[must_use]
-    pub const fn with_limits(
-        mut self,
-        limits: RcpspLimits,
-    ) -> Self {
+    pub const fn with_limits(mut self, limits: RcpspLimits) -> Self {
         self.limits = limits;
         self
     }
@@ -517,7 +505,7 @@ struct CandidateKey {
 }
 
 impl CandidateKey {
-    fn new(
+    const fn new(
         slack: Option<Duration>,
         priority: i64,
         downstream: Duration,
@@ -566,10 +554,7 @@ impl Ord for CandidateKey {
 }
 
 impl PartialOrd for CandidateKey {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -631,7 +616,7 @@ impl RcpspScheduler {
 
     /// Returns algorithm capabilities.
     #[must_use]
-    pub const fn capabilities(&self) -> RcpspCapabilities {
+    pub fn capabilities(&self) -> RcpspCapabilities {
         RcpspCapabilities::default()
     }
 
@@ -649,6 +634,14 @@ impl RcpspScheduler {
     /// - execute a QPU job.
     ///
     /// It only constructs an invocation-local schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] in these cases: the model returned inconsistent data; an explicit scheduler work limit was reached; A dependency graph contains a cycle; an operation is unknown to the scheduling problem; or when `validate_operations`, `build_successors`, `topological_order` or `calculate_downstream_lengths` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<R>(
         &self,
         problem: &ResourceConstrainedProblem<'_, R>,
@@ -666,59 +659,34 @@ impl RcpspScheduler {
                 });
             }
 
-            return Err(
-                ResourceConstrainedSchedulingError::InvalidModel {
-                    operation: OperationId::from(0_u64),
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                operation: OperationId::from(0_u64),
+            });
         }
 
         let operation_map = self.validate_operations(problem.operations)?;
 
-        let successors =
-            self.build_successors(problem.operations)?;
+        let successors = self.build_successors(problem.operations)?;
 
         let topological =
-            self.topological_order(
-                problem.operations,
-                &successors,
-                &operation_map,
-            )?;
+            self.topological_order(problem.operations, &successors, &operation_map)?;
 
         let downstream =
-            self.calculate_downstream_lengths(
-                &topological,
-                &successors,
-                &operation_map,
-            )?;
+            self.calculate_downstream_lengths(&topological, &successors, &operation_map)?;
 
-        let mut remaining_predecessors =
-            BTreeMap::<OperationId, usize>::new();
+        let mut remaining_predecessors = BTreeMap::<OperationId, usize>::new();
 
         for operation in problem.operations {
-            remaining_predecessors.insert(
-                operation.id,
-                operation.predecessors.len(),
-            );
+            remaining_predecessors.insert(operation.id, operation.predecessors.len());
         }
 
-        let mut ready =
-            BinaryHeap::<CandidateKey>::new();
+        let mut ready = BinaryHeap::<CandidateKey>::new();
 
         for operation in problem.operations {
             if operation.predecessors.is_empty() {
-                let earliest =
-                    self.initial_earliest_start(
-                        operation,
-                        problem.release_time,
-                    )?;
+                let earliest = self.initial_earliest_start(operation, problem.release_time)?;
 
-                let slack =
-                    self.calculate_slack(
-                        operation,
-                        earliest,
-                        problem.deadline,
-                    )?;
+                let slack = self.calculate_slack(operation, earliest, problem.deadline)?;
 
                 ready.push(CandidateKey::new(
                     slack,
@@ -732,128 +700,81 @@ impl RcpspScheduler {
             }
         }
 
-        let mut scheduled =
-            BTreeMap::<OperationId, ScheduledOperation>::new();
+        let mut scheduled = BTreeMap::<OperationId, ScheduledOperation>::new();
 
-        let mut reservations =
-            Vec::<Reservation>::new();
+        let mut reservations = Vec::<Reservation>::new();
 
-        let mut makespan =
-            problem.release_time;
+        let mut makespan = problem.release_time;
 
         let mut decisions = 0_u64;
         let mut resource_attempts = 0_u64;
 
         while scheduled.len() < problem.operations.len() {
-            if !self
-                .config
-                .limits
-                .decision_allowed(decisions)
-            {
-                return Err(
-                    ResourceConstrainedSchedulingError::LimitExceeded {
-                        limit: "max_decisions",
-                    },
-                );
+            if !self.config.limits.decision_allowed(decisions) {
+                return Err(ResourceConstrainedSchedulingError::LimitExceeded {
+                    limit: "max_decisions",
+                });
             }
 
-            let candidate =
-                ready.pop().ok_or_else(|| {
-                    let operation =
-                        problem
-                            .operations
-                            .iter()
-                            .find(|operation| {
-                                !scheduled.contains_key(
-                                    &operation.id,
-                                )
-                            })
-                            .map(|operation| operation.id)
-                            .unwrap_or(
-                                OperationId::from(0_u64),
-                            );
+            let candidate = ready.pop().ok_or_else(|| {
+                let operation = problem
+                    .operations
+                    .iter()
+                    .find(|operation| !scheduled.contains_key(&operation.id))
+                    .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
-                    ResourceConstrainedSchedulingError::CycleDetected {
-                        operation,
-                    }
-                })?;
+                ResourceConstrainedSchedulingError::CycleDetected { operation }
+            })?;
 
             if scheduled.contains_key(&candidate.operation) {
                 continue;
             }
 
-            decisions = decisions
-                .checked_add(1)
-                .ok_or(
-                    ResourceConstrainedSchedulingError::LimitExceeded {
-                        limit: "decision-counter-overflow",
-                    },
-                )?;
+            decisions = decisions.checked_add(1).ok_or(
+                ResourceConstrainedSchedulingError::LimitExceeded {
+                    limit: "decision-counter-overflow",
+                },
+            )?;
 
-            let operation =
-                operation_map
-                    .get(&candidate.operation)
-                    .copied()
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::UnknownOperation {
-                            operation: candidate.operation,
-                        },
-                    )?;
+            let operation = operation_map.get(&candidate.operation).copied().ok_or(
+                ResourceConstrainedSchedulingError::UnknownOperation {
+                    operation: candidate.operation,
+                },
+            )?;
 
             let earliest =
-                self.predecessor_finish_time(
-                    operation,
-                    &scheduled,
-                    problem.release_time,
-                )?;
+                self.predecessor_finish_time(operation, &scheduled, problem.release_time)?;
 
             if !self
                 .config
                 .limits
-                .resource_attempt_allowed(
-                    resource_attempts,
-                )
+                .resource_attempt_allowed(resource_attempts)
             {
-                return Err(
-                    ResourceConstrainedSchedulingError::LimitExceeded {
-                        limit: "max_resource_attempts",
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::LimitExceeded {
+                    limit: "max_resource_attempts",
+                });
             }
 
-            resource_attempts = resource_attempts
-                .checked_add(1)
-                .ok_or(
-                    ResourceConstrainedSchedulingError::LimitExceeded {
-                        limit: "resource-attempt-counter-overflow",
-                    },
-                )?;
-
-            let start =
-                self.find_feasible_start(
-                    operation,
-                    earliest,
-                    problem.resources,
-                    &reservations,
-                )?;
-
-            let finish =
-                operation.finish(start)?;
-
-            self.validate_global_deadline(
-                operation.id,
-                finish,
-                problem.deadline,
+            resource_attempts = resource_attempts.checked_add(1).ok_or(
+                ResourceConstrainedSchedulingError::LimitExceeded {
+                    limit: "resource-attempt-counter-overflow",
+                },
             )?;
 
-            let new_reservations =
-                self.build_reservations(
-                    operation,
-                    start,
-                    finish,
-                    problem.resources,
-                    &reservations,
-                )?;
+            let start =
+                self.find_feasible_start(operation, earliest, problem.resources, &reservations)?;
+
+            let finish = operation.finish(start)?;
+
+            self.validate_global_deadline(operation.id, finish, problem.deadline)?;
+
+            let new_reservations = self.build_reservations(
+                operation,
+                start,
+                finish,
+                problem.resources,
+                &reservations,
+            )?;
 
             reservations.extend(new_reservations);
 
@@ -870,92 +791,60 @@ impl RcpspScheduler {
                 makespan = finish;
             }
 
-            if let Some(operation_successors) =
-                successors.get(&operation.id)
-            {
+            if let Some(operation_successors) = successors.get(&operation.id) {
                 for successor_id in operation_successors {
-                    let count =
-                        remaining_predecessors
-                            .get_mut(successor_id)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::InvalidModel {
-                                    operation: *successor_id,
-                                },
-                            )?;
+                    let count = remaining_predecessors.get_mut(successor_id).ok_or(
+                        ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor_id,
+                        },
+                    )?;
 
                     if *count == 0 {
-                        return Err(
-                            ResourceConstrainedSchedulingError::InvalidModel {
-                                operation: *successor_id,
-                            },
-                        );
+                        return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor_id,
+                        });
                     }
 
                     *count -= 1;
 
                     if *count == 0 {
-                        let successor =
-                            operation_map
-                                .get(successor_id)
-                                .copied()
-                                .ok_or(
-                                    ResourceConstrainedSchedulingError::UnknownOperation {
-                                        operation: *successor_id,
-                                    },
-                                )?;
+                        let successor = operation_map.get(successor_id).copied().ok_or(
+                            ResourceConstrainedSchedulingError::UnknownOperation {
+                                operation: *successor_id,
+                            },
+                        )?;
 
-                        let successor_earliest =
-                            self.predecessor_finish_time(
-                                successor,
-                                &scheduled,
-                                problem.release_time,
-                            )?;
+                        let successor_earliest = self.predecessor_finish_time(
+                            successor,
+                            &scheduled,
+                            problem.release_time,
+                        )?;
 
                         let slack =
-                            self.calculate_slack(
-                                successor,
-                                successor_earliest,
-                                problem.deadline,
-                            )?;
+                            self.calculate_slack(successor, successor_earliest, problem.deadline)?;
 
-                        ready.push(
-                            CandidateKey::new(
-                                slack,
-                                successor.priority,
-                                downstream
-                                    .get(successor_id)
-                                    .copied()
-                                    .unwrap_or(
-                                        Duration::ZERO,
-                                    ),
-                                *successor_id,
-                            ),
-                        );
+                        ready.push(CandidateKey::new(
+                            slack,
+                            successor.priority,
+                            downstream
+                                .get(successor_id)
+                                .copied()
+                                .unwrap_or(Duration::ZERO),
+                            *successor_id,
+                        ));
                     }
                 }
             }
         }
 
         if scheduled.len() != problem.operations.len() {
-            let operation =
-                problem
-                    .operations
-                    .iter()
-                    .find(|operation| {
-                        !scheduled.contains_key(
-                            &operation.id,
-                        )
-                    })
-                    .map(|operation| operation.id)
-                    .unwrap_or(
-                        OperationId::from(0_u64),
-                    );
+            let operation = problem
+                .operations
+                .iter()
+                .find(|operation| !scheduled.contains_key(&operation.id))
+                .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
-            return Err(
-                ResourceConstrainedSchedulingError::InvalidModel {
-                    operation,
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::InvalidModel { operation });
         }
 
         Ok(ResourceConstrainedSchedule {
@@ -971,6 +860,10 @@ impl RcpspScheduler {
     ///
     /// This convenience method deliberately does not modify the supplied
     /// operation collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceConstrainedSchedulingError`] when the input violates this function's preconditions.
     pub fn schedule_with_configured_window<R>(
         &self,
         operations: &[ResourceConstrainedOperation],
@@ -979,89 +872,53 @@ impl RcpspScheduler {
     where
         R: ResourceModel,
     {
-        let problem =
-            ResourceConstrainedProblem::new(
-                operations,
-                resources,
-            )
-            .with_release_time(
-                self.config.release_time,
-            );
+        let problem = ResourceConstrainedProblem::new(operations, resources)
+            .with_release_time(self.config.release_time);
 
-        let problem =
-            match self.config.deadline {
-                Some(deadline) => {
-                    problem.with_deadline(deadline)
-                }
-                None => problem,
-            };
+        let problem = match self.config.deadline {
+            Some(deadline) => problem.with_deadline(deadline),
+            None => problem,
+        };
 
         self.schedule(&problem)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operations<'a>(
         &self,
-        operations: &'a [
-            ResourceConstrainedOperation,
-        ],
-    ) -> ResourceConstrainedResult<
-        BTreeMap<
-            OperationId,
-            &'a ResourceConstrainedOperation,
-        >,
-    > {
+        operations: &'a [ResourceConstrainedOperation],
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, &'a ResourceConstrainedOperation>> {
         let mut map = BTreeMap::new();
 
         for operation in operations {
-            if map
-                .insert(operation.id, operation)
-                .is_some()
-            {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidModel {
-                        operation: operation.id,
-                    },
-                );
+            if map.insert(operation.id, operation).is_some() {
+                return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                    operation: operation.id,
+                });
             }
 
             if !operation.timing.is_valid() {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::InvalidTimingWindow {
+                    operation: operation.id,
+                });
             }
 
-            if let Some(deadline) =
-                operation.timing.deadline
-            {
-                let earliest =
-                    operation
-                        .timing
-                        .earliest_start
-                        .unwrap_or(
-                            TimePoint::ZERO,
-                        );
+            if let Some(deadline) = operation.timing.deadline {
+                let earliest = operation.timing.earliest_start.unwrap_or(TimePoint::ZERO);
 
                 if earliest > deadline {
-                    return Err(
-                        ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::InvalidTimingWindow {
+                        operation: operation.id,
+                    });
                 }
 
-                if operation.duration
-                    .checked_add(
-                        Duration::ZERO,
-                    )
-                    .is_none()
-                {
-                    return Err(
-                        ResourceConstrainedSchedulingError::InvalidDuration {
-                            operation: operation.id,
-                        },
-                    );
+                if operation.duration.checked_add(Duration::ZERO).is_none() {
+                    return Err(ResourceConstrainedSchedulingError::InvalidDuration {
+                        operation: operation.id,
+                    });
                 }
             }
         }
@@ -1069,41 +926,32 @@ impl RcpspScheduler {
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_successors(
         &self,
         operations: &[ResourceConstrainedOperation],
-    ) -> ResourceConstrainedResult<
-        BTreeMap<OperationId, Vec<OperationId>>,
-    > {
-        let mut successors =
-            BTreeMap::<
-                OperationId,
-                Vec<OperationId>,
-            >::new();
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, Vec<OperationId>>> {
+        let mut successors = BTreeMap::<OperationId, Vec<OperationId>>::new();
 
         for operation in operations {
-            successors
-                .entry(operation.id)
-                .or_default();
+            successors.entry(operation.id).or_default();
 
-            let mut seen =
-                BTreeSet::<OperationId>::new();
+            let mut seen = BTreeSet::<OperationId>::new();
 
             for predecessor in &operation.predecessors {
                 if *predecessor == operation.id {
-                    return Err(
-                        ResourceConstrainedSchedulingError::CycleDetected {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::CycleDetected {
+                        operation: operation.id,
+                    });
                 }
 
                 if !seen.insert(*predecessor) {
-                    return Err(
-                        ResourceConstrainedSchedulingError::InvalidModel {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                        operation: operation.id,
+                    });
                 }
 
                 successors
@@ -1121,32 +969,23 @@ impl RcpspScheduler {
         Ok(successors)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn topological_order(
         &self,
         operations: &[ResourceConstrainedOperation],
-        successors: &BTreeMap<
-            OperationId,
-            Vec<OperationId>,
-        >,
-        operation_map: &BTreeMap<
-            OperationId,
-            &ResourceConstrainedOperation,
-        >,
-    ) -> ResourceConstrainedResult<
-        Vec<OperationId>,
-    > {
-        let mut indegree =
-            BTreeMap::<OperationId, usize>::new();
+        successors: &BTreeMap<OperationId, Vec<OperationId>>,
+        operation_map: &BTreeMap<OperationId, &ResourceConstrainedOperation>,
+    ) -> ResourceConstrainedResult<Vec<OperationId>> {
+        let mut indegree = BTreeMap::<OperationId, usize>::new();
 
         for operation in operations {
-            indegree.insert(
-                operation.id,
-                operation.predecessors.len(),
-            );
+            indegree.insert(operation.id, operation.predecessors.len());
         }
 
-        let mut ready =
-            BTreeSet::<OperationId>::new();
+        let mut ready = BTreeSet::<OperationId>::new();
 
         for operation in operations {
             if operation.predecessors.is_empty() {
@@ -1154,45 +993,29 @@ impl RcpspScheduler {
             }
         }
 
-        let mut order =
-            Vec::<OperationId>::with_capacity(
-                operations.len(),
-            );
+        let mut order = Vec::<OperationId>::with_capacity(operations.len());
 
-        while let Some(operation) =
-            ready.pop_first()
-        {
+        while let Some(operation) = ready.pop_first() {
             order.push(operation);
 
-            if let Some(next) =
-                successors.get(&operation)
-            {
+            if let Some(next) = successors.get(&operation) {
                 for successor in next {
-                    if !operation_map
-                        .contains_key(successor)
-                    {
-                        return Err(
-                            ResourceConstrainedSchedulingError::UnknownOperation {
-                                operation: *successor,
-                            },
-                        );
+                    if !operation_map.contains_key(successor) {
+                        return Err(ResourceConstrainedSchedulingError::UnknownOperation {
+                            operation: *successor,
+                        });
                     }
 
-                    let count =
-                        indegree
-                            .get_mut(successor)
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::InvalidModel {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let count = indegree.get_mut(successor).ok_or(
+                        ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor,
+                        },
+                    )?;
 
                     if *count == 0 {
-                        return Err(
-                            ResourceConstrainedSchedulingError::InvalidModel {
-                                operation: *successor,
-                            },
-                        );
+                        return Err(ResourceConstrainedSchedulingError::InvalidModel {
+                            operation: *successor,
+                        });
                     }
 
                     *count -= 1;
@@ -1205,83 +1028,49 @@ impl RcpspScheduler {
         }
 
         if order.len() != operations.len() {
-            let operation =
-                operations
-                    .iter()
-                    .find(|operation| {
-                        !order
-                            .binary_search(&operation.id)
-                            .is_ok()
-                    })
-                    .map(|operation| operation.id)
-                    .unwrap_or(
-                        OperationId::from(0_u64),
-                    );
+            let operation = operations
+                .iter()
+                .find(|operation| order.binary_search(&operation.id).is_err())
+                .map_or_else(|| OperationId::from(0_u64), |operation| operation.id);
 
-            return Err(
-                ResourceConstrainedSchedulingError::CycleDetected {
-                    operation,
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::CycleDetected { operation });
         }
 
         Ok(order)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_downstream_lengths(
         &self,
         topological: &[OperationId],
-        successors: &BTreeMap<
-            OperationId,
-            Vec<OperationId>,
-        >,
-        operation_map: &BTreeMap<
-            OperationId,
-            &ResourceConstrainedOperation,
-        >,
-    ) -> ResourceConstrainedResult<
-        BTreeMap<OperationId, Duration>,
-    > {
-        let mut downstream =
-            BTreeMap::<OperationId, Duration>::new();
+        successors: &BTreeMap<OperationId, Vec<OperationId>>,
+        operation_map: &BTreeMap<OperationId, &ResourceConstrainedOperation>,
+    ) -> ResourceConstrainedResult<BTreeMap<OperationId, Duration>> {
+        let mut downstream = BTreeMap::<OperationId, Duration>::new();
 
         for operation_id in topological.iter().rev() {
-            let mut longest =
-                Duration::ZERO;
+            let mut longest = Duration::ZERO;
 
-            if let Some(next) =
-                successors.get(operation_id)
-            {
+            if let Some(next) = successors.get(operation_id) {
                 for successor in next {
-                    let successor_operation =
-                        operation_map
-                            .get(successor)
-                            .copied()
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::UnknownOperation {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let successor_operation = operation_map.get(successor).copied().ok_or(
+                        ResourceConstrainedSchedulingError::UnknownOperation {
+                            operation: *successor,
+                        },
+                    )?;
 
                     let successor_tail =
-                        downstream
-                            .get(successor)
-                            .copied()
-                            .unwrap_or(
-                                Duration::ZERO,
-                            );
+                        downstream.get(successor).copied().unwrap_or(Duration::ZERO);
 
-                    let total =
-                        successor_operation
-                            .duration
-                            .checked_add(
-                                successor_tail,
-                            )
-                            .ok_or(
-                                ResourceConstrainedSchedulingError::TimeOverflow {
-                                    operation: *successor,
-                                },
-                            )?;
+                    let total = successor_operation
+                        .duration
+                        .checked_add(successor_tail)
+                        .ok_or(ResourceConstrainedSchedulingError::TimeOverflow {
+                            operation: *successor,
+                        })?;
 
                     if total > longest {
                         longest = total;
@@ -1289,134 +1078,112 @@ impl RcpspScheduler {
                 }
             }
 
-            downstream.insert(
-                *operation_id,
-                longest,
-            );
+            downstream.insert(*operation_id, longest);
         }
 
         Ok(downstream)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn initial_earliest_start(
         &self,
         operation: &ResourceConstrainedOperation,
         release_time: TimePoint,
     ) -> ResourceConstrainedResult<TimePoint> {
-        let mut earliest =
-            release_time;
+        let mut earliest = release_time;
 
-        if let Some(operation_release) =
-            operation.timing.earliest_start
-        {
+        if let Some(operation_release) = operation.timing.earliest_start {
             if operation_release > earliest {
                 earliest = operation_release;
             }
         }
 
-        if let Some(latest_start) =
-            operation.timing.latest_start
-        {
+        if let Some(latest_start) = operation.timing.latest_start {
             if earliest > latest_start {
-                return Err(
-                    ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::InvalidTimingWindow {
+                    operation: operation.id,
+                });
             }
         }
 
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn predecessor_finish_time(
         &self,
         operation: &ResourceConstrainedOperation,
-        scheduled: &BTreeMap<
-            OperationId,
-            ScheduledOperation,
-        >,
+        scheduled: &BTreeMap<OperationId, ScheduledOperation>,
         release_time: TimePoint,
     ) -> ResourceConstrainedResult<TimePoint> {
-        let mut earliest =
-            release_time;
+        let mut earliest = release_time;
 
-        if let Some(operation_release) =
-            operation.timing.earliest_start
-        {
+        if let Some(operation_release) = operation.timing.earliest_start {
             if operation_release > earliest {
                 earliest = operation_release;
             }
         }
 
         for predecessor in &operation.predecessors {
-            let predecessor_schedule =
-                scheduled
-                    .get(predecessor)
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::InvalidModel {
-                            operation: operation.id,
-                        },
-                    )?;
+            let predecessor_schedule = scheduled.get(predecessor).ok_or(
+                ResourceConstrainedSchedulingError::InvalidModel {
+                    operation: operation.id,
+                },
+            )?;
 
-            if predecessor_schedule.finish
-                > earliest
-            {
-                earliest =
-                    predecessor_schedule.finish;
+            if predecessor_schedule.finish > earliest {
+                earliest = predecessor_schedule.finish;
             }
         }
 
-        if let Some(latest_start) =
-            operation.timing.latest_start
-        {
+        if let Some(latest_start) = operation.timing.latest_start {
             if earliest > latest_start {
-                return Err(
-                    ResourceConstrainedSchedulingError::Unschedulable {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                    operation: operation.id,
+                });
             }
         }
 
         Ok(earliest)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn calculate_slack(
         &self,
         operation: &ResourceConstrainedOperation,
         earliest: TimePoint,
         global_deadline: Option<TimePoint>,
     ) -> ResourceConstrainedResult<Option<Duration>> {
-        let deadline =
-            operation
-                .timing
-                .deadline
-                .or(global_deadline);
+        let deadline = operation.timing.deadline.or(global_deadline);
 
         let Some(deadline) = deadline else {
             return Ok(None);
         };
 
-        let finish =
-            operation.finish(earliest)?;
+        let finish = operation.finish(earliest)?;
 
         if finish > deadline {
-            return Err(
-                ResourceConstrainedSchedulingError::DeadlineExceeded {
-                    operation: operation.id,
-                },
-            );
+            return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                operation: operation.id,
+            });
         }
 
-        Ok(
-            finish
-                .checked_duration_until(
-                    deadline,
-                ),
-        )
+        Ok(finish.checked_duration_until(deadline))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_global_deadline(
         &self,
         operation: OperationId,
@@ -1425,11 +1192,7 @@ impl RcpspScheduler {
     ) -> ResourceConstrainedResult<()> {
         if let Some(deadline) = deadline {
             if finish > deadline {
-                return Err(
-                    ResourceConstrainedSchedulingError::DeadlineExceeded {
-                        operation,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::DeadlineExceeded { operation });
             }
         }
 
@@ -1446,44 +1209,30 @@ impl RcpspScheduler {
     where
         R: ResourceModel,
     {
-        self.validate_resource_requirements(
-            operation,
-            resources,
-        )?;
+        self.validate_resource_requirements(operation, resources)?;
 
-        let mut candidate =
-            earliest;
+        let mut candidate = earliest;
 
         loop {
-            let finish =
-                operation.finish(candidate)?;
+            let finish = operation.finish(candidate)?;
 
-            if let Some(latest_start) =
-                operation.timing.latest_start
-            {
+            if let Some(latest_start) = operation.timing.latest_start {
                 if candidate > latest_start {
-                    return Err(
-                        ResourceConstrainedSchedulingError::Unschedulable {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                        operation: operation.id,
+                    });
                 }
             }
 
-            if let Some(deadline) =
-                operation.timing.deadline
-            {
+            if let Some(deadline) = operation.timing.deadline {
                 if finish > deadline {
-                    return Err(
-                        ResourceConstrainedSchedulingError::DeadlineExceeded {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::DeadlineExceeded {
+                        operation: operation.id,
+                    });
                 }
             }
 
-            let mut next_boundary =
-                None::<TimePoint>;
+            let mut next_boundary = None::<TimePoint>;
 
             for requirement in &operation.resources {
                 if requirement.amount == 0 {
@@ -1498,21 +1247,12 @@ impl RcpspScheduler {
                     reservations,
                 ) {
                     let boundary =
-                        self.next_resource_boundary(
-                            requirement.resource,
-                            candidate,
-                            reservations,
-                        )?;
+                        self.next_resource_boundary(requirement.resource, candidate, reservations)?;
 
-                    next_boundary =
-                        Some(match next_boundary {
-                            Some(current)
-                                if current > boundary =>
-                            {
-                                current
-                            }
-                            _ => boundary,
-                        });
+                    next_boundary = Some(match next_boundary {
+                        Some(current) if current > boundary => current,
+                        _ => boundary,
+                    });
                 }
             }
 
@@ -1522,11 +1262,9 @@ impl RcpspScheduler {
                 }
 
                 Some(_) => {
-                    return Err(
-                        ResourceConstrainedSchedulingError::Unschedulable {
-                            operation: operation.id,
-                        },
-                    );
+                    return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                        operation: operation.id,
+                    });
                 }
 
                 None => {
@@ -1536,6 +1274,10 @@ impl RcpspScheduler {
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_resource_requirements<R>(
         &self,
         operation: &ResourceConstrainedOperation,
@@ -1544,62 +1286,37 @@ impl RcpspScheduler {
     where
         R: ResourceModel,
     {
-        let mut aggregate =
-            BTreeMap::<
-                crate::quantum::ir::core::identity::ResourceId,
-                u64,
-            >::new();
+        let mut aggregate = BTreeMap::<crate::quantum::ir::core::identity::ResourceId, u64>::new();
 
         for requirement in &operation.resources {
             if requirement.amount == 0 {
                 continue;
             }
 
-            let capacity =
-                resources
-                    .capacity(
-                        requirement.resource,
-                    )
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::UnknownResource {
-                            operation: operation.id,
-                            resource: requirement.resource,
-                        },
-                    )?;
+            let capacity = resources.capacity(requirement.resource).ok_or(
+                ResourceConstrainedSchedulingError::UnknownResource {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                },
+            )?;
 
-            let current =
-                aggregate
-                    .get(
-                        &requirement.resource,
-                    )
-                    .copied()
-                    .unwrap_or(0);
+            let current = aggregate.get(&requirement.resource).copied().unwrap_or(0);
 
-            let total =
-                current
-                    .checked_add(
-                        requirement.amount,
-                    )
-                    .ok_or(
-                        ResourceConstrainedSchedulingError::CapacityExceeded {
-                            operation: operation.id,
-                            resource: requirement.resource,
-                        },
-                    )?;
+            let total = current.checked_add(requirement.amount).ok_or(
+                ResourceConstrainedSchedulingError::CapacityExceeded {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                },
+            )?;
 
             if total > capacity {
-                return Err(
-                    ResourceConstrainedSchedulingError::CapacityExceeded {
-                        operation: operation.id,
-                        resource: requirement.resource,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::CapacityExceeded {
+                    operation: operation.id,
+                    resource: requirement.resource,
+                });
             }
 
-            aggregate.insert(
-                requirement.resource,
-                total,
-            );
+            aggregate.insert(requirement.resource, total);
         }
 
         Ok(())
@@ -1616,13 +1333,9 @@ impl RcpspScheduler {
     where
         R: ResourceModel,
     {
-        self.validate_resource_requirements(
-            operation,
-            resources,
-        )?;
+        self.validate_resource_requirements(operation, resources)?;
 
-        let mut result =
-            Vec::<Reservation>::new();
+        let mut result = Vec::<Reservation>::new();
 
         for requirement in &operation.resources {
             if requirement.amount == 0 {
@@ -1636,35 +1349,34 @@ impl RcpspScheduler {
                 requirement.amount,
                 reservations,
             ) {
-                return Err(
-                    ResourceConstrainedSchedulingError::Unschedulable {
-                        operation: operation.id,
-                    },
-                );
+                return Err(ResourceConstrainedSchedulingError::Unschedulable {
+                    operation: operation.id,
+                });
             }
 
-            result.push(
-                Reservation::new(
-                    operation.id,
-                    requirement.resource,
-                    start,
-                    finish,
-                    requirement.amount,
-                ),
-            );
+            result.push(Reservation::new(
+                operation.id,
+                requirement.resource,
+                start,
+                finish,
+                requirement.amount,
+            ));
         }
 
         Ok(result)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn next_resource_boundary(
         &self,
         resource: crate::quantum::ir::core::identity::ResourceId,
         candidate: TimePoint,
         reservations: &[Reservation],
     ) -> ResourceConstrainedResult<TimePoint> {
-        let mut boundary =
-            None::<TimePoint>;
+        let mut boundary = None::<TimePoint>;
 
         for reservation in reservations {
             if reservation.resource != resource {
@@ -1675,29 +1387,21 @@ impl RcpspScheduler {
                 continue;
             }
 
-            let next =
-                if reservation.start > candidate {
-                    reservation.start
-                } else {
-                    reservation.finish
-                };
+            let next = if reservation.start > candidate {
+                reservation.start
+            } else {
+                reservation.finish
+            };
 
-            boundary =
-                Some(match boundary {
-                    Some(current)
-                        if current < next =>
-                    {
-                        current
-                    }
-                    _ => next,
-                });
+            boundary = Some(match boundary {
+                Some(current) if current < next => current,
+                _ => next,
+            });
         }
 
-        boundary.ok_or(
-            ResourceConstrainedSchedulingError::Unschedulable {
-                operation: OperationId::from(0_u64),
-            },
-        )
+        boundary.ok_or_else(|| ResourceConstrainedSchedulingError::Unschedulable {
+            operation: OperationId::from(0_u64),
+        })
     }
 }
 
@@ -1705,6 +1409,10 @@ impl RcpspScheduler {
 ///
 /// This function uses production defaults and introduces no machine-size
 /// assumptions.
+///
+/// # Errors
+///
+/// Returns a [`ResourceConstrainedSchedulingError`] when the input violates this function's preconditions.
 pub fn schedule<R>(
     problem: &ResourceConstrainedProblem<'_, R>,
 ) -> ResourceConstrainedResult<ResourceConstrainedSchedule>
@@ -1786,26 +1494,16 @@ mod tests {
     }
 
     impl TestResources {
-        fn with(
-            mut self,
-            resource: ResourceId,
-            capacity: u64,
-        ) -> Self {
-            self.capacities
-                .insert(resource, capacity);
+        fn with(mut self, resource: ResourceId, capacity: u64) -> Self {
+            self.capacities.insert(resource, capacity);
 
             self
         }
     }
 
     impl ResourceModel for TestResources {
-        fn capacity(
-            &self,
-            resource: ResourceId,
-        ) -> Option<u64> {
-            self.capacities
-                .get(&resource)
-                .copied()
+        fn capacity(&self, resource: ResourceId) -> Option<u64> {
+            self.capacities.get(&resource).copied()
         }
 
         fn available(
@@ -1816,11 +1514,9 @@ mod tests {
             amount: u64,
             reservations: &[Reservation],
         ) -> bool {
-            let capacity =
-                match self.capacity(resource) {
-                    Some(capacity) => capacity,
-                    None => return false,
-                };
+            let Some(capacity) = self.capacity(resource) else {
+                return false;
+            };
 
             let mut used = 0_u64;
 
@@ -1829,114 +1525,68 @@ mod tests {
                     continue;
                 }
 
-                if reservation.start < finish
-                    && start < reservation.finish
-                {
-                    used =
-                        match used.checked_add(
-                            reservation.amount,
-                        ) {
-                            Some(value) => value,
-                            None => return false,
-                        };
+                if reservation.start < finish && start < reservation.finish {
+                    used = match used.checked_add(reservation.amount) {
+                        Some(value) => value,
+                        None => return false,
+                    };
                 }
             }
 
-            match used.checked_add(amount) {
-                Some(total) => total <= capacity,
-                None => false,
-            }
+            used.checked_add(amount)
+                .is_some_and(|total| total <= capacity)
         }
     }
 
-    fn operation(
-        id: u64,
-        duration: u128,
-    ) -> ResourceConstrainedOperation {
-        ResourceConstrainedOperation::new(
-            OperationId::from(id),
-            Duration::new(duration),
-        )
+    fn operation(id: u64, duration: u128) -> ResourceConstrainedOperation {
+        ResourceConstrainedOperation::new(OperationId::from(id), Duration::new(duration))
     }
 
     #[test]
     fn empty_problem_is_allowed_by_default() {
-        let operations =
-            Vec::<ResourceConstrainedOperation>::new();
+        let operations = Vec::<ResourceConstrainedOperation>::new();
 
-        let resources =
-            TestResources::default();
+        let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            RcpspScheduler::new()
-                .schedule(&problem)
-                .expect("empty problem must be accepted");
+        let result = RcpspScheduler::new()
+            .schedule(&problem)
+            .expect("empty problem must be accepted");
 
-        assert_eq!(
-            result.operation_count,
-            0
-        );
+        assert_eq!(result.operation_count, 0);
     }
 
     #[test]
     fn dependency_chain_is_preserved() {
-        let operations =
-            vec![
-                operation(1, 10),
-                operation(2, 10)
-                    .with_predecessor(
-                        OperationId::from(1),
-                    ),
-            ];
+        let operations = vec![
+            operation(1, 10),
+            operation(2, 10).with_predecessor(OperationId::from(1)),
+        ];
 
-        let resources =
-            TestResources::default();
+        let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem)
-                .expect("dependency chain should schedule");
+        let result = schedule(&problem).expect("dependency chain should schedule");
 
-        let first =
-            result
-                .operation(
-                    OperationId::from(1),
-                )
-                .expect("first operation");
+        let first = result
+            .operation(OperationId::from(1))
+            .expect("first operation");
 
-        let second =
-            result
-                .operation(
-                    OperationId::from(2),
-                )
-                .expect("second operation");
+        let second = result
+            .operation(OperationId::from(2))
+            .expect("second operation");
 
-        assert!(
-            second.start >= first.finish
-        );
+        assert!(second.start >= first.finish);
     }
 
     #[test]
     fn exclusive_resource_serializes_operations() {
-        let resource =
-            ResourceId::from(1_u64);
+        let resource = ResourceId::from(1_u64);
 
-        let operations =
-            vec![
-                operation(1, 10)
-                    .with_resources(
-                        vec![
+        let operations = vec![
+            operation(1, 10).with_resources(vec![
                             crate::quantum::scheduling
                                 ::planners
                                 ::resource_constrained
@@ -1945,11 +1595,8 @@ mod tests {
                                     resource,
                                     1,
                                 ),
-                        ],
-                    ),
-                operation(2, 10)
-                    .with_resources(
-                        vec![
+                        ]),
+            operation(2, 10).with_resources(vec![
                             crate::quantum::scheduling
                                 ::planners
                                 ::resource_constrained
@@ -1958,40 +1605,24 @@ mod tests {
                                     resource,
                                     1,
                                 ),
-                        ],
-                    ),
-            ];
+                        ]),
+        ];
 
-        let resources =
-            TestResources::default()
-                .with(resource, 1);
+        let resources = TestResources::default().with(resource, 1);
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem)
-                .expect("resource-constrained schedule should succeed");
+        let result = schedule(&problem).expect("resource-constrained schedule should succeed");
 
-        assert_eq!(
-            result.makespan,
-            TimePoint::new(20)
-        );
+        assert_eq!(result.makespan, TimePoint::new(20));
     }
 
     #[test]
     fn shared_resource_allows_parallelism() {
-        let resource =
-            ResourceId::from(1_u64);
+        let resource = ResourceId::from(1_u64);
 
-        let operations =
-            vec![
-                operation(1, 10)
-                    .with_resources(
-                        vec![
+        let operations = vec![
+            operation(1, 10).with_resources(vec![
                             crate::quantum::scheduling
                                 ::planners
                                 ::resource_constrained
@@ -2000,11 +1631,8 @@ mod tests {
                                     resource,
                                     1,
                                 ),
-                        ],
-                    ),
-                operation(2, 10)
-                    .with_resources(
-                        vec![
+                        ]),
+            operation(2, 10).with_resources(vec![
                             crate::quantum::scheduling
                                 ::planners
                                 ::resource_constrained
@@ -2013,178 +1641,88 @@ mod tests {
                                     resource,
                                     1,
                                 ),
-                        ],
-                    ),
-            ];
+                        ]),
+        ];
 
-        let resources =
-            TestResources::default()
-                .with(resource, 2);
+        let resources = TestResources::default().with(resource, 2);
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem)
-                .expect("shared resource should allow parallelism");
+        let result = schedule(&problem).expect("shared resource should allow parallelism");
 
-        assert_eq!(
-            result.makespan,
-            TimePoint::new(10)
-        );
+        assert_eq!(result.makespan, TimePoint::new(10));
     }
 
     #[test]
     fn cycle_is_rejected() {
-        let operations =
-            vec![
-                operation(1, 1)
-                    .with_predecessor(
-                        OperationId::from(2),
-                    ),
-                operation(2, 1)
-                    .with_predecessor(
-                        OperationId::from(1),
-                    ),
-            ];
+        let operations = vec![
+            operation(1, 1).with_predecessor(OperationId::from(2)),
+            operation(2, 1).with_predecessor(OperationId::from(1)),
+        ];
 
-        let resources =
-            TestResources::default();
+        let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem);
+        let result = schedule(&problem);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceConstrainedSchedulingError::CycleDetected {
-                    ..
-                }
-            )
+            Err(ResourceConstrainedSchedulingError::CycleDetected { .. })
         ));
     }
 
     #[test]
     fn deadline_is_enforced() {
-        let operations =
-            vec![
-                operation(1, 10)
-                    .with_timing(
-                        crate::quantum::scheduling
-                            ::planners
-                            ::resource_constrained
-                            ::TimingBounds {
-                                earliest_start: None,
-                                latest_start: None,
-                                deadline: Some(
-                                    TimePoint::new(
-                                        5,
-                                    ),
-                                ),
-                            },
-                    ),
-            ];
+        let operations = vec![operation(1, 10).with_timing(
+            crate::quantum::scheduling::planners::resource_constrained::TimingBounds {
+                earliest_start: None,
+                latest_start: None,
+                deadline: Some(TimePoint::new(5)),
+            },
+        )];
 
-        let resources =
-            TestResources::default();
+        let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem);
+        let result = schedule(&problem);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceConstrainedSchedulingError::DeadlineExceeded {
-                    ..
-                }
-            )
+            Err(ResourceConstrainedSchedulingError::DeadlineExceeded { .. })
         ));
     }
 
     #[test]
     fn latest_start_is_enforced() {
-        let operations =
-            vec![
-                operation(1, 10)
-                    .with_timing(
-                        crate::quantum::scheduling
-                            ::planners
-                            ::resource_constrained
-                            ::TimingBounds {
-                                earliest_start: Some(
-                                    TimePoint::new(
-                                        5,
-                                    ),
-                                ),
-                                latest_start: Some(
-                                    TimePoint::new(
-                                        4,
-                                    ),
-                                ),
-                                deadline: None,
-                            },
-                    ),
-            ];
+        let operations = vec![operation(1, 10).with_timing(
+            crate::quantum::scheduling::planners::resource_constrained::TimingBounds {
+                earliest_start: Some(TimePoint::new(5)),
+                latest_start: Some(TimePoint::new(4)),
+                deadline: None,
+            },
+        )];
 
-        let resources =
-            TestResources::default();
+        let resources = TestResources::default();
 
-        let problem =
-            ResourceConstrainedProblem::new(
-                &operations,
-                &resources,
-            );
+        let problem = ResourceConstrainedProblem::new(&operations, &resources);
 
-        let result =
-            schedule(&problem);
+        let result = schedule(&problem);
 
         assert!(matches!(
             result,
-            Err(
-                ResourceConstrainedSchedulingError::InvalidTimingWindow {
-                    ..
-                }
-            )
+            Err(ResourceConstrainedSchedulingError::InvalidTimingWindow { .. })
         ));
     }
 
     #[test]
     fn deterministic_tie_breaking_uses_operation_id() {
-        let first =
-            CandidateKey::new(
-                None,
-                0,
-                Duration::ZERO,
-                OperationId::from(1),
-            );
+        let first = CandidateKey::new(None, 0, Duration::ZERO, OperationId::from(1));
 
-        let second =
-            CandidateKey::new(
-                None,
-                0,
-                Duration::ZERO,
-                OperationId::from(2),
-            );
+        let second = CandidateKey::new(None, 0, Duration::ZERO, OperationId::from(2));
 
-        assert!(
-            first > second,
-            "smaller operation identity must win"
-        );
+        assert!(first > second, "smaller operation identity must win");
     }
 
     #[test]

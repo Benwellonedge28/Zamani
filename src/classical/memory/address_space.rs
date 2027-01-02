@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -110,6 +109,10 @@ impl AddressSpaceId {
     ///
     /// Empty names, names with leading/trailing whitespace, and control
     /// characters are rejected. The identifier is otherwise kept unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> AddressSpaceResult<Self> {
         let value = value.into();
 
@@ -163,6 +166,10 @@ pub struct TargetId(String);
 
 impl TargetId {
     /// Create a validated target identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> AddressSpaceResult<Self> {
         let value = value.into();
 
@@ -216,6 +223,10 @@ pub struct CapabilityId(String);
 
 impl CapabilityId {
     /// Create a validated capability identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> AddressSpaceResult<Self> {
         let value = value.into();
 
@@ -283,10 +294,11 @@ impl AddressSpaceDescriptor {
     /// `kind` is an extensible semantic category such as a category defined
     /// by the language specification or a registered dialect. It is not a
     /// hardware enum.
-    pub fn new(
-        id: AddressSpaceId,
-        kind: impl Into<String>,
-    ) -> AddressSpaceResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_label` fails.
+    pub fn new(id: AddressSpaceId, kind: impl Into<String>) -> AddressSpaceResult<Self> {
         let kind = validate_label("address-space kind", kind.into())?;
 
         Ok(Self {
@@ -300,14 +312,12 @@ impl AddressSpaceDescriptor {
     }
 
     /// Set an optional open-world coherence-model identifier.
-    pub fn with_coherence(
-        mut self,
-        coherence: impl Into<String>,
-    ) -> AddressSpaceResult<Self> {
-        self.coherence = Some(validate_label(
-            "coherence model",
-            coherence.into(),
-        )?);
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_label` fails.
+    pub fn with_coherence(mut self, coherence: impl Into<String>) -> AddressSpaceResult<Self> {
+        self.coherence = Some(validate_label("coherence model", coherence.into())?);
         Ok(self)
     }
 
@@ -315,10 +325,11 @@ impl AddressSpaceDescriptor {
     ///
     /// This is descriptive metadata, not a substitute for type checking,
     /// authorization, or runtime access enforcement.
-    pub fn with_access_mode(
-        mut self,
-        mode: impl Into<String>,
-    ) -> AddressSpaceResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_label` fails.
+    pub fn with_access_mode(mut self, mode: impl Into<String>) -> AddressSpaceResult<Self> {
         self.access_modes
             .insert(validate_label("access mode", mode.into())?);
         Ok(self)
@@ -343,7 +354,7 @@ impl AddressSpaceDescriptor {
 
     /// Logical address-space identifier.
     #[must_use]
-    pub fn id(&self) -> &AddressSpaceId {
+    pub const fn id(&self) -> &AddressSpaceId {
         &self.id
     }
 
@@ -361,13 +372,13 @@ impl AddressSpaceDescriptor {
 
     /// Declared access-mode identifiers.
     #[must_use]
-    pub fn access_modes(&self) -> &BTreeSet<String> {
+    pub const fn access_modes(&self) -> &BTreeSet<String> {
         &self.access_modes
     }
 
     /// Required capabilities.
     #[must_use]
-    pub fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
+    pub const fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
         &self.required_capabilities
     }
 
@@ -393,13 +404,16 @@ pub struct TargetAddressSpaceBinding {
 
 impl TargetAddressSpaceBinding {
     /// Construct a target-specific binding.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_label` fails.
     pub fn new(
         target: TargetId,
         logical_space: AddressSpaceId,
         backend_space: impl Into<String>,
     ) -> AddressSpaceResult<Self> {
-        let backend_space =
-            validate_label("backend-space identifier", backend_space.into())?;
+        let backend_space = validate_label("backend-space identifier", backend_space.into())?;
 
         Ok(Self {
             target,
@@ -418,13 +432,13 @@ impl TargetAddressSpaceBinding {
 
     /// Target to which this binding applies.
     #[must_use]
-    pub fn target(&self) -> &TargetId {
+    pub const fn target(&self) -> &TargetId {
         &self.target
     }
 
     /// Logical address space being mapped.
     #[must_use]
-    pub fn logical_space(&self) -> &AddressSpaceId {
+    pub const fn logical_space(&self) -> &AddressSpaceId {
         &self.logical_space
     }
 
@@ -436,7 +450,7 @@ impl TargetAddressSpaceBinding {
 
     /// Capabilities required by this binding.
     #[must_use]
-    pub fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
+    pub const fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
         &self.required_capabilities
     }
 }
@@ -457,19 +471,19 @@ pub struct ResolvedAddressSpace {
 impl ResolvedAddressSpace {
     /// Selected target.
     #[must_use]
-    pub fn target(&self) -> &TargetId {
+    pub const fn target(&self) -> &TargetId {
         &self.target
     }
 
     /// Logical-space descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &AddressSpaceDescriptor {
+    pub const fn descriptor(&self) -> &AddressSpaceDescriptor {
         &self.descriptor
     }
 
     /// Target-specific binding.
     #[must_use]
-    pub fn binding(&self) -> &TargetAddressSpaceBinding {
+    pub const fn binding(&self) -> &TargetAddressSpaceBinding {
         &self.binding
     }
 
@@ -481,7 +495,7 @@ impl ResolvedAddressSpace {
 
     /// All capabilities required by both the logical space and binding.
     #[must_use]
-    pub fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
+    pub const fn required_capabilities(&self) -> &BTreeSet<CapabilityId> {
         &self.required_capabilities
     }
 }
@@ -566,10 +580,15 @@ impl AddressSpaceRegistry {
     /// Register a logical address-space descriptor.
     ///
     /// Duplicate declarations fail rather than silently replacing metadata.
-    pub fn register_space(
-        &self,
-        descriptor: AddressSpaceDescriptor,
-    ) -> AddressSpaceResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `write_spaces` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn register_space(&self, descriptor: AddressSpaceDescriptor) -> AddressSpaceResult<()> {
         let mut spaces = self.write_spaces()?;
         let id = descriptor.id().clone();
 
@@ -585,10 +604,15 @@ impl AddressSpaceRegistry {
     ///
     /// The logical space must already exist. A target mapping is not
     /// automatically inherited by other targets.
-    pub fn bind_target(
-        &self,
-        binding: TargetAddressSpaceBinding,
-    ) -> AddressSpaceResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_spaces` or `write_bindings` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn bind_target(&self, binding: TargetAddressSpaceBinding) -> AddressSpaceResult<()> {
         let spaces = self.read_spaces()?;
 
         if !spaces.contains_key(binding.logical_space()) {
@@ -614,10 +638,11 @@ impl AddressSpaceRegistry {
     }
 
     /// Return a registered logical-space descriptor, if present.
-    pub fn get(
-        &self,
-        id: &AddressSpaceId,
-    ) -> AddressSpaceResult<Option<AddressSpaceDescriptor>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_spaces` fails.
+    pub fn get(&self, id: &AddressSpaceId) -> AddressSpaceResult<Option<AddressSpaceDescriptor>> {
         Ok(self.read_spaces()?.get(id).cloned())
     }
 
@@ -627,6 +652,10 @@ impl AddressSpaceRegistry {
     /// Resolution requires an explicit binding and the union of the
     /// descriptor's and binding's capability requirements. It does not
     /// reserve resources or guarantee future availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_spaces` or `read_bindings` fails.
     pub fn resolve(
         &self,
         target: &TargetId,
@@ -640,17 +669,14 @@ impl AddressSpaceRegistry {
             .ok_or_else(|| AddressSpaceError::UnknownAddressSpace(space.clone()))?;
 
         let key = (target.clone(), space.clone());
-        let binding = self
-            .read_bindings()?
-            .get(&key)
-            .cloned()
-            .ok_or_else(|| AddressSpaceError::UnboundAddressSpace {
+        let binding = self.read_bindings()?.get(&key).cloned().ok_or_else(|| {
+            AddressSpaceError::UnboundAddressSpace {
                 target: target.clone(),
                 space: space.clone(),
-            })?;
+            }
+        })?;
 
-        let mut required_capabilities =
-            descriptor.required_capabilities().clone();
+        let mut required_capabilities = descriptor.required_capabilities().clone();
         required_capabilities.extend(binding.required_capabilities().iter().cloned());
 
         let missing: Vec<_> = required_capabilities
@@ -675,11 +701,19 @@ impl AddressSpaceRegistry {
     }
 
     /// Number of logical address-space descriptors currently registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_spaces` fails.
     pub fn space_count(&self) -> AddressSpaceResult<usize> {
         Ok(self.read_spaces()?.len())
     }
 
     /// Number of explicit target bindings currently registered.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `read_bindings` fails.
     pub fn binding_count(&self) -> AddressSpaceResult<usize> {
         Ok(self.read_bindings()?.len())
     }
@@ -768,8 +802,7 @@ mod tests {
     }
 
     fn descriptor(space: &str) -> AddressSpaceDescriptor {
-        AddressSpaceDescriptor::new(id(space), "logical")
-            .expect("valid descriptor")
+        AddressSpaceDescriptor::new(id(space), "logical").expect("valid descriptor")
     }
 
     #[test]
@@ -805,12 +838,8 @@ mod tests {
 
         registry
             .bind_target(
-                TargetAddressSpaceBinding::new(
-                    target.clone(),
-                    space.clone(),
-                    "backend.shared",
-                )
-                .expect("valid target binding"),
+                TargetAddressSpaceBinding::new(target.clone(), space.clone(), "backend.shared")
+                    .expect("valid target binding"),
             )
             .expect("register binding");
 
@@ -862,11 +891,7 @@ mod tests {
             .expect("register space");
 
         assert!(matches!(
-            registry.resolve(
-                &target("target.test"),
-                &space,
-                &BTreeSet::new()
-            ),
+            registry.resolve(&target("target.test"), &space, &BTreeSet::new()),
             Err(AddressSpaceError::UnboundAddressSpace { .. })
         ));
     }
@@ -879,26 +904,17 @@ mod tests {
         let logical_requirement = capability("memory.remote-access");
         let binding_requirement = capability("memory.coherent-access");
 
-        let descriptor = AddressSpaceDescriptor::new(
-            space.clone(),
-            "remote",
-        )
-        .expect("descriptor")
-        .requiring(logical_requirement.clone());
+        let descriptor = AddressSpaceDescriptor::new(space.clone(), "remote")
+            .expect("descriptor")
+            .requiring(logical_requirement.clone());
 
-        registry
-            .register_space(descriptor)
-            .expect("register space");
+        registry.register_space(descriptor).expect("register space");
 
         registry
             .bind_target(
-                TargetAddressSpaceBinding::new(
-                    target.clone(),
-                    space.clone(),
-                    "provider.remote",
-                )
-                .expect("binding")
-                .requiring(binding_requirement.clone()),
+                TargetAddressSpaceBinding::new(target.clone(), space.clone(), "provider.remote")
+                    .expect("binding")
+                    .requiring(binding_requirement.clone()),
             )
             .expect("register binding");
 
@@ -909,10 +925,7 @@ mod tests {
             Err(AddressSpaceError::MissingCapabilities { .. })
         ));
 
-        let available = BTreeSet::from([
-            logical_requirement,
-            binding_requirement,
-        ]);
+        let available = BTreeSet::from([logical_requirement, binding_requirement]);
 
         let resolved = registry
             .resolve(&target, &space, &available)
@@ -930,10 +943,7 @@ mod tests {
             .register_space(descriptor(space.as_str()))
             .expect("register space");
 
-        for (target_name, backend_name) in [
-            ("target.a", "backend.a"),
-            ("target.b", "backend.b"),
-        ] {
+        for (target_name, backend_name) in [("target.a", "backend.a"), ("target.b", "backend.b")] {
             registry
                 .bind_target(
                     TargetAddressSpaceBinding::new(
@@ -975,23 +985,17 @@ mod tests {
     #[test]
     fn descriptors_preserve_extensible_metadata() {
         let capability = capability("memory.atomic");
-        let descriptor = AddressSpaceDescriptor::new(
-            id("memory.custom"),
-            "vendor.custom-kind",
-        )
-        .expect("descriptor")
-        .with_coherence("vendor.coherence-model")
-        .expect("coherence")
-        .with_access_mode("read-write")
-        .expect("access mode")
-        .requiring(capability.clone())
-        .with_description("Registered by a target extension");
+        let descriptor = AddressSpaceDescriptor::new(id("memory.custom"), "vendor.custom-kind")
+            .expect("descriptor")
+            .with_coherence("vendor.coherence-model")
+            .expect("coherence")
+            .with_access_mode("read-write")
+            .expect("access mode")
+            .requiring(capability.clone())
+            .with_description("Registered by a target extension");
 
         assert_eq!(descriptor.kind(), "vendor.custom-kind");
-        assert_eq!(
-            descriptor.coherence(),
-            Some("vendor.coherence-model")
-        );
+        assert_eq!(descriptor.coherence(), Some("vendor.coherence-model"));
         assert!(descriptor.access_modes().contains("read-write"));
         assert!(descriptor.required_capabilities().contains(&capability));
         assert_eq!(

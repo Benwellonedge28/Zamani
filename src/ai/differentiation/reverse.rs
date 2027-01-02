@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -200,19 +199,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 
 use crate::ai::differentiation::rules::{
-    DifferentiableOperationId,
-    DifferentiationDomain,
-    DifferentiationMode,
-    DifferentiationRule,
-    DifferentiationRuleError,
-    DifferentiationRuleId,
-    DifferentiationRuleRegistry,
-    DifferentiationRuleRequest,
-    DifferentiationRuleResolution,
+    DerivativeOperationRef, DifferentiableOperationId, DifferentiationDomain, DifferentiationMode,
+    DifferentiationRule, DifferentiationRuleError, DifferentiationRuleId,
+    DifferentiationRuleRegistry, DifferentiationRuleRequest, DifferentiationRuleResolution,
     DifferentiationRuleVersion,
-    DerivativeOperationRef,
 };
-
 
 // ============================================================================
 // REVERSE OPERATION
@@ -268,10 +259,7 @@ impl<ValueId> ReverseOperation<ValueId> {
     /// This prevents an unversioned lookup from selecting a different
     /// mathematical derivative contract.
     #[must_use]
-    pub fn with_rule_version(
-        mut self,
-        version: DifferentiationRuleVersion,
-    ) -> Self {
+    pub fn with_rule_version(mut self, version: DifferentiationRuleVersion) -> Self {
         self.rule_version = Some(version);
         self
     }
@@ -296,13 +284,10 @@ impl<ValueId> ReverseOperation<ValueId> {
 
     /// Returns the optional exact differentiation-rule version.
     #[must_use]
-    pub const fn rule_version(
-        &self,
-    ) -> Option<DifferentiationRuleVersion> {
+    pub const fn rule_version(&self) -> Option<DifferentiationRuleVersion> {
         self.rule_version
     }
 }
-
 
 // ============================================================================
 // REVERSE TRACE ERRORS
@@ -312,7 +297,6 @@ impl<ValueId> ReverseOperation<ValueId> {
 #[derive(Clone, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum ReverseTapeError {
-
     /// A recorded operation has no outputs.
     EmptyOperationOutputs {
         /// Position in the original execution trace.
@@ -338,10 +322,7 @@ pub enum ReverseTapeError {
 }
 
 impl fmt::Display for ReverseTapeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyOperationOutputs { step_index } => {
                 write!(
@@ -374,7 +355,6 @@ impl fmt::Display for ReverseTapeError {
 }
 
 impl Error for ReverseTapeError {}
-
 
 // ============================================================================
 // VALIDATED REVERSE TAPE
@@ -410,10 +390,7 @@ where
     /// The input order is the original forward execution order.
     ///
     /// No arbitrary operation-count limit is imposed.
-    pub fn new(
-        operations: Vec<ReverseOperation<ValueId>>,
-    ) -> Result<Self, ReverseTapeError> {
-
+    pub fn new(operations: Vec<ReverseOperation<ValueId>>) -> Result<Self, ReverseTapeError> {
         let mut producers = BTreeMap::new();
 
         let mut known_values = BTreeSet::new();
@@ -423,36 +400,19 @@ where
         // -----------------------------------------------------------------
 
         for (step_index, operation) in operations.iter().enumerate() {
-
             if operation.outputs.is_empty() {
-                return Err(
-                    ReverseTapeError::EmptyOperationOutputs {
-                        step_index,
-                    }
-                );
+                return Err(ReverseTapeError::EmptyOperationOutputs { step_index });
             }
 
             let mut local_outputs = BTreeSet::new();
 
             for output in &operation.outputs {
-
                 if !local_outputs.insert(output.clone()) {
-                    return Err(
-                        ReverseTapeError::DuplicateValueDefinition {
-                            step_index,
-                        }
-                    );
+                    return Err(ReverseTapeError::DuplicateValueDefinition { step_index });
                 }
 
-                if producers
-                    .insert(output.clone(), step_index)
-                    .is_some()
-                {
-                    return Err(
-                        ReverseTapeError::DuplicateValueDefinition {
-                            step_index,
-                        }
-                    );
+                if producers.insert(output.clone(), step_index).is_some() {
+                    return Err(ReverseTapeError::DuplicateValueDefinition { step_index });
                 }
 
                 known_values.insert(output.clone());
@@ -466,30 +426,21 @@ where
         let mut external_inputs = BTreeSet::new();
 
         for (step_index, operation) in operations.iter().enumerate() {
-
             for input in &operation.inputs {
-
                 match producers.get(input) {
-
                     Some(producer_index) => {
-
                         if *producer_index >= step_index {
-                            return Err(
-                                ReverseTapeError::NonTopologicalInput {
-                                    step_index,
-                                    producer_index: *producer_index,
-                                }
-                            );
+                            return Err(ReverseTapeError::NonTopologicalInput {
+                                step_index,
+                                producer_index: *producer_index,
+                            });
                         }
-
                     }
 
                     None => {
-
                         external_inputs.insert(input.clone());
 
                         known_values.insert(input.clone());
-
                     }
                 }
             }
@@ -512,36 +463,25 @@ where
     /// Returns the values consumed from outside this trace.
     ///
     /// The returned iterator is deterministic.
-    pub fn external_inputs(
-        &self,
-    ) -> impl Iterator<Item = &ValueId> {
+    pub fn external_inputs(&self) -> impl Iterator<Item = &ValueId> {
         self.external_inputs.iter()
     }
 
     /// Returns whether a value is produced by the trace.
     #[must_use]
-    pub fn contains_produced_value(
-        &self,
-        value: &ValueId,
-    ) -> bool {
+    pub fn contains_produced_value(&self, value: &ValueId) -> bool {
         self.producers.contains_key(value)
     }
 
     /// Returns whether a value is known to the trace.
     #[must_use]
-    pub fn contains_value(
-        &self,
-        value: &ValueId,
-    ) -> bool {
+    pub fn contains_value(&self, value: &ValueId) -> bool {
         self.known_values.contains(value)
     }
 
     /// Returns the producing operation index, if one exists.
     #[must_use]
-    pub fn producer_index(
-        &self,
-        value: &ValueId,
-    ) -> Option<usize> {
+    pub fn producer_index(&self, value: &ValueId) -> Option<usize> {
         self.producers.get(value).copied()
     }
 
@@ -557,7 +497,6 @@ where
         self.operations.is_empty()
     }
 }
-
 
 // ============================================================================
 // REVERSE-MODE EXECUTION PROVIDER
@@ -605,7 +544,6 @@ where
 ///
 /// It must report incompatibility and numerical failures explicitly.
 pub trait ReverseModeExecutor<ValueId, Cotangent> {
-
     /// Error returned by the provider.
     type Error: Error + Send + Sync + 'static;
 
@@ -637,7 +575,6 @@ pub trait ReverseModeExecutor<ValueId, Cotangent> {
     ) -> Result<(), Self::Error>;
 }
 
-
 // ============================================================================
 // RULE EXECUTION METADATA
 // ============================================================================
@@ -645,7 +582,6 @@ pub trait ReverseModeExecutor<ValueId, Cotangent> {
 /// Identifies a differentiation rule used during reverse propagation.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ReverseRuleUse {
-
     step_index: usize,
 
     rule_id: DifferentiationRuleId,
@@ -656,11 +592,7 @@ pub struct ReverseRuleUse {
 }
 
 impl ReverseRuleUse {
-
-    fn new(
-        step_index: usize,
-        rule: &DifferentiationRule,
-    ) -> Self {
+    fn new(step_index: usize, rule: &DifferentiationRule) -> Self {
         Self {
             step_index,
             rule_id: rule.id().clone(),
@@ -683,21 +615,16 @@ impl ReverseRuleUse {
 
     /// Returns the exact differentiation rule version.
     #[must_use]
-    pub const fn rule_version(
-        &self,
-    ) -> DifferentiationRuleVersion {
+    pub const fn rule_version(&self) -> DifferentiationRuleVersion {
         self.rule_version
     }
 
     /// Returns the canonical derivative operation reference.
     #[must_use]
-    pub fn derivative_operation(
-        &self,
-    ) -> &DerivativeOperationRef {
+    pub fn derivative_operation(&self) -> &DerivativeOperationRef {
         &self.derivative_operation
     }
 }
-
 
 // ============================================================================
 // REVERSE-MODE RESULT
@@ -716,7 +643,6 @@ impl ReverseRuleUse {
 /// Rule usage is recorded in reverse execution order.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ReverseModeResult<ValueId, Cotangent> {
-
     adjoints: BTreeMap<ValueId, Cotangent>,
 
     requested_inputs: Vec<ValueId>,
@@ -759,10 +685,7 @@ where
     ///
     /// Returns `None` if the variable has no derivative contribution.
     #[must_use]
-    pub fn gradient_for(
-        &self,
-        variable: &ValueId,
-    ) -> Option<&Cotangent> {
+    pub fn gradient_for(&self, variable: &ValueId) -> Option<&Cotangent> {
         self.adjoints.get(variable)
     }
 
@@ -781,7 +704,6 @@ where
     }
 }
 
-
 // ============================================================================
 // REVERSE-MODE ERRORS
 // ============================================================================
@@ -790,7 +712,6 @@ where
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum ReverseModeError<ProviderError> {
-
     /// The reverse execution trace is structurally invalid.
     InvalidTape(ReverseTapeError),
 
@@ -861,23 +782,14 @@ pub enum ReverseModeError<ProviderError> {
     },
 }
 
-impl<ProviderError> fmt::Display
-    for ReverseModeError<ProviderError>
+impl<ProviderError> fmt::Display for ReverseModeError<ProviderError>
 where
     ProviderError: fmt::Display,
 {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-
             Self::InvalidTape(error) => {
-                write!(
-                    formatter,
-                    "invalid reverse execution trace: {error}"
-                )
+                write!(formatter, "invalid reverse execution trace: {error}")
             }
 
             Self::EmptyOutputSeeds => {
@@ -922,10 +834,7 @@ where
                 )
             }
 
-            Self::RuleNotFound {
-                operation,
-                domain,
-            } => {
+            Self::RuleNotFound { operation, domain } => {
                 write!(
                     formatter,
                     "no reverse differentiation rule exists for \
@@ -952,10 +861,7 @@ where
                 )
             }
 
-            Self::VersionUnavailable {
-                operation,
-                version,
-            } => {
+            Self::VersionUnavailable { operation, version } => {
                 write!(
                     formatter,
                     "reverse differentiation rule version '{version}' \
@@ -1010,7 +916,6 @@ where
     }
 }
 
-
 // ============================================================================
 // REVERSE-MODE ENGINE
 // ============================================================================
@@ -1041,7 +946,6 @@ where
 /// It shares the canonical differentiation rule registry.
 #[derive(Clone, Debug)]
 pub struct ReverseModeEngine {
-
     registry: DifferentiationRuleRegistry,
 
     domain: DifferentiationDomain,
@@ -1050,16 +954,12 @@ pub struct ReverseModeEngine {
 }
 
 impl ReverseModeEngine {
-
     /// Creates a reverse-mode engine.
     ///
     /// The registry and computational domain must be supplied by the
     /// surrounding AI context or integration layer.
     #[must_use]
-    pub fn new(
-        registry: DifferentiationRuleRegistry,
-        domain: DifferentiationDomain,
-    ) -> Self {
+    pub fn new(registry: DifferentiationRuleRegistry, domain: DifferentiationDomain) -> Self {
         Self {
             registry,
             domain,
@@ -1118,32 +1018,21 @@ impl ReverseModeEngine {
         output_seeds: BTreeMap<ValueId, Cotangent>,
         requested_inputs: &[ValueId],
         provider: &mut Provider,
-    ) -> Result<
-        ReverseModeResult<ValueId, Cotangent>,
-        ReverseModeError<Provider::Error>,
-    >
+    ) -> Result<ReverseModeResult<ValueId, Cotangent>, ReverseModeError<Provider::Error>>
     where
         ValueId: Clone + Ord,
         Provider: ReverseModeExecutor<ValueId, Cotangent>,
     {
-
         // -------------------------------------------------------------
         // Validate output seeds.
         // -------------------------------------------------------------
 
         if output_seeds.is_empty() {
-            return Err(
-                ReverseModeError::EmptyOutputSeeds
-            );
+            return Err(ReverseModeError::EmptyOutputSeeds);
         }
 
-        if output_seeds
-            .keys()
-            .any(|value| !tape.contains_value(value))
-        {
-            return Err(
-                ReverseModeError::UnknownOutputSeed
-            );
+        if output_seeds.keys().any(|value| !tape.contains_value(value)) {
+            return Err(ReverseModeError::UnknownOutputSeed);
         }
 
         // -------------------------------------------------------------
@@ -1151,25 +1040,18 @@ impl ReverseModeEngine {
         // -------------------------------------------------------------
 
         if requested_inputs.is_empty() {
-            return Err(
-                ReverseModeError::EmptyRequestedInputs
-            );
+            return Err(ReverseModeError::EmptyRequestedInputs);
         }
 
         let mut requested_set = BTreeSet::new();
 
         for input in requested_inputs {
-
             if !requested_set.insert(input.clone()) {
-                return Err(
-                    ReverseModeError::DuplicateRequestedInput
-                );
+                return Err(ReverseModeError::DuplicateRequestedInput);
             }
 
             if !tape.external_inputs.contains(input) {
-                return Err(
-                    ReverseModeError::RequestedInputNotExternal
-                );
+                return Err(ReverseModeError::RequestedInputNotExternal);
             }
         }
 
@@ -1185,10 +1067,7 @@ impl ReverseModeEngine {
         // Reverse traversal.
         // -------------------------------------------------------------
 
-        for (step_index, operation) in
-            tape.operations.iter().enumerate().rev()
-        {
-
+        for (step_index, operation) in tape.operations.iter().enumerate().rev() {
             // Collect output cotangents in canonical output order.
             //
             // A missing cotangent is represented by None.
@@ -1229,52 +1108,38 @@ impl ReverseModeEngine {
                 .resolve(&request)
                 .map_err(ReverseModeError::RuleRegistry)?
             {
-
-                DifferentiationRuleResolution::Resolved(rule) => {
-                    rule
-                }
+                DifferentiationRuleResolution::Resolved(rule) => rule,
 
                 DifferentiationRuleResolution::NotFound => {
-                    return Err(
-                        ReverseModeError::RuleNotFound {
-                            operation: operation.operation.clone(),
-                            domain: self.domain.clone(),
-                        }
-                    );
+                    return Err(ReverseModeError::RuleNotFound {
+                        operation: operation.operation.clone(),
+                        domain: self.domain.clone(),
+                    });
                 }
 
                 DifferentiationRuleResolution::Ambiguous(candidates) => {
-                    return Err(
-                        ReverseModeError::AmbiguousRules {
-                            operation: operation.operation.clone(),
-                            candidates,
-                        }
-                    );
+                    return Err(ReverseModeError::AmbiguousRules {
+                        operation: operation.operation.clone(),
+                        candidates,
+                    });
                 }
 
                 DifferentiationRuleResolution::VerificationRequired => {
-                    return Err(
-                        ReverseModeError::VerificationRequired {
-                            operation: operation.operation.clone(),
-                        }
-                    );
+                    return Err(ReverseModeError::VerificationRequired {
+                        operation: operation.operation.clone(),
+                    });
                 }
 
                 DifferentiationRuleResolution::VersionUnavailable => {
-
-                    return Err(
-                        ReverseModeError::VersionUnavailable {
-                            operation: operation.operation.clone(),
-                            version: operation
-                                .rule_version
-                                .ok_or(
-                                    ReverseModeError::RuleNotFound {
-                                        operation: operation.operation.clone(),
-                                        domain: self.domain.clone(),
-                                    }
-                                )?,
-                        }
-                    );
+                    return Err(ReverseModeError::VersionUnavailable {
+                        operation: operation.operation.clone(),
+                        version: operation
+                            .rule_version
+                            .ok_or(ReverseModeError::RuleNotFound {
+                                operation: operation.operation.clone(),
+                                domain: self.domain.clone(),
+                            })?,
+                    });
                 }
             };
 
@@ -1296,67 +1161,46 @@ impl ReverseModeEngine {
             // ---------------------------------------------------------
 
             if contributions.len() != operation.inputs.len() {
-                return Err(
-                    ReverseModeError::ProviderArityMismatch {
-                        step_index,
-                        expected: operation.inputs.len(),
-                        actual: contributions.len(),
-                    }
-                );
+                return Err(ReverseModeError::ProviderArityMismatch {
+                    step_index,
+                    expected: operation.inputs.len(),
+                    actual: contributions.len(),
+                });
             }
 
             // ---------------------------------------------------------
             // Accumulate input cotangents.
             // ---------------------------------------------------------
 
-            for (input, contribution) in
-                operation.inputs.iter().zip(contributions.into_iter())
-            {
-
+            for (input, contribution) in operation.inputs.iter().zip(contributions.into_iter()) {
                 let Some(contribution) = contribution else {
                     continue;
                 };
 
                 match adjoints.get_mut(input) {
-
                     Some(existing) => {
-
                         provider
                             .accumulate(existing, contribution)
                             .map_err(ReverseModeError::Provider)?;
-
                     }
 
                     None => {
-
-                        adjoints.insert(
-                            input.clone(),
-                            contribution,
-                        );
-
+                        adjoints.insert(input.clone(), contribution);
                     }
                 }
             }
 
             // Record successful derivative execution.
-            rules_used.push(
-                ReverseRuleUse::new(
-                    step_index,
-                    &rule,
-                )
-            );
+            rules_used.push(ReverseRuleUse::new(step_index, &rule));
         }
 
-        Ok(
-            ReverseModeResult::new(
-                adjoints,
-                requested_inputs.to_vec(),
-                rules_used,
-            )
-        )
+        Ok(ReverseModeResult::new(
+            adjoints,
+            requested_inputs.to_vec(),
+            rules_used,
+        ))
     }
 }
-
 
 // ============================================================================
 // TESTS
@@ -1370,13 +1214,9 @@ mod tests {
     use std::convert::Infallible;
 
     use crate::ai::differentiation::rules::{
-        Differentiability,
-        DifferentiationRegularity,
-        DifferentiationRuleId,
-        DifferentiationRuleProvenance,
-        DerivativeOperationRef,
+        DerivativeOperationRef, Differentiability, DifferentiationRegularity,
+        DifferentiationRuleId, DifferentiationRuleProvenance,
     };
-
 
     // ---------------------------------------------------------------------
     // Test provider
@@ -1386,25 +1226,18 @@ mod tests {
     struct TestProviderError;
 
     impl fmt::Display for TestProviderError {
-        fn fmt(
-            &self,
-            formatter: &mut fmt::Formatter<'_>,
-        ) -> fmt::Result {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             write!(formatter, "test provider failure")
         }
     }
 
     impl Error for TestProviderError {}
 
-
     struct ScalarProvider {
-
         values: BTreeMap<&'static str, f64>,
     }
 
-    impl ReverseModeExecutor<&'static str, f64>
-        for ScalarProvider
-    {
+    impl ReverseModeExecutor<&'static str, f64> for ScalarProvider {
         type Error = TestProviderError;
 
         fn apply_vjp(
@@ -1414,7 +1247,6 @@ mod tests {
             _outputs: &[&'static str],
             output_cotangents: &[Option<&f64>],
         ) -> Result<Vec<Option<f64>>, Self::Error> {
-
             let incoming = output_cotangents
                 .iter()
                 .filter_map(|value| *value)
@@ -1422,36 +1254,18 @@ mod tests {
                 .sum::<f64>();
 
             match rule.operation().as_str() {
-
-                "test::add" => {
-                    Ok(
-                        inputs
-                            .iter()
-                            .map(|_| Some(incoming))
-                            .collect()
-                    )
-                }
+                "test::add" => Ok(inputs.iter().map(|_| Some(incoming)).collect()),
 
                 "test::multiply" => {
-
                     if inputs.len() != 2 {
                         return Err(TestProviderError);
                     }
 
-                    let left = *self
-                        .values
-                        .get(inputs[0])
-                        .ok_or(TestProviderError)?;
+                    let left = *self.values.get(inputs[0]).ok_or(TestProviderError)?;
 
-                    let right = *self
-                        .values
-                        .get(inputs[1])
-                        .ok_or(TestProviderError)?;
+                    let right = *self.values.get(inputs[1]).ok_or(TestProviderError)?;
 
-                    Ok(vec![
-                        Some(incoming * right),
-                        Some(incoming * left),
-                    ])
+                    Ok(vec![Some(incoming * right), Some(incoming * left)])
                 }
 
                 _ => Err(TestProviderError),
@@ -1463,49 +1277,26 @@ mod tests {
             accumulated: &mut f64,
             contribution: f64,
         ) -> Result<(), Self::Error> {
-
             *accumulated += contribution;
 
             Ok(())
         }
     }
 
-
     // ---------------------------------------------------------------------
     // Test rule construction
     // ---------------------------------------------------------------------
 
-    fn make_rule(
-        operation: &str,
-        derivative: &str,
-    ) -> DifferentiationRule {
-
+    fn make_rule(operation: &str, derivative: &str) -> DifferentiationRule {
         DifferentiationRule::new(
-            DifferentiationRuleId::new(
-                format!("test::rule::{operation}")
-            )
-            .unwrap(),
-
-            DifferentiableOperationId::new(operation)
-                .unwrap(),
-
-            DerivativeOperationRef::new(derivative)
-                .unwrap(),
-
+            DifferentiationRuleId::new(format!("test::rule::{operation}")).unwrap(),
+            DifferentiableOperationId::new(operation).unwrap(),
+            DerivativeOperationRef::new(derivative).unwrap(),
             DifferentiationRuleVersion::new(1, 0, 0),
-
-            vec![
-                DifferentiationMode::Reverse,
-            ],
-
-            vec![
-                DifferentiationDomain::Classical,
-            ],
-
+            vec![DifferentiationMode::Reverse],
+            vec![DifferentiationDomain::Classical],
             Differentiability::Differentiable,
-
             DifferentiationRegularity::Smooth,
-
             DifferentiationRuleProvenance::new(
                 "test::source",
                 "test::authority",
@@ -1516,30 +1307,19 @@ mod tests {
         .unwrap()
     }
 
-
     fn registry() -> DifferentiationRuleRegistry {
-
         let registry = DifferentiationRuleRegistry::new();
 
-        registry.register(
-            make_rule(
-                "test::add",
-                "test::add_vjp",
-            )
-        )
-        .unwrap();
+        registry
+            .register(make_rule("test::add", "test::add_vjp"))
+            .unwrap();
 
-        registry.register(
-            make_rule(
-                "test::multiply",
-                "test::multiply_vjp",
-            )
-        )
-        .unwrap();
+        registry
+            .register(make_rule("test::multiply", "test::multiply_vjp"))
+            .unwrap();
 
         registry
     }
-
 
     // ---------------------------------------------------------------------
     // Trace tests
@@ -1547,14 +1327,11 @@ mod tests {
 
     #[test]
     fn validates_forward_execution_order() {
-
-        let operations = vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new("test::add").unwrap(),
-                vec!["x", "y"],
-                vec!["z"],
-            )
-        ];
+        let operations = vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["z"],
+        )];
 
         let tape = ReverseTape::new(operations).unwrap();
 
@@ -1565,10 +1342,8 @@ mod tests {
         assert!(tape.contains_produced_value(&"z"));
     }
 
-
     #[test]
     fn rejects_empty_operation_outputs() {
-
         let operation = ReverseOperation::new(
             DifferentiableOperationId::new("test::add").unwrap(),
             vec!["x"],
@@ -1583,17 +1358,14 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn rejects_duplicate_output_definitions() {
-
         let operations = vec![
             ReverseOperation::new(
                 DifferentiableOperationId::new("test::add").unwrap(),
                 vec!["x", "y"],
                 vec!["z"],
             ),
-
             ReverseOperation::new(
                 DifferentiableOperationId::new("test::add").unwrap(),
                 vec!["z", "x"],
@@ -1607,17 +1379,14 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn rejects_forward_references() {
-
         let operations = vec![
             ReverseOperation::new(
                 DifferentiableOperationId::new("test::add").unwrap(),
                 vec!["future", "x"],
                 vec!["first"],
             ),
-
             ReverseOperation::new(
                 DifferentiableOperationId::new("test::add").unwrap(),
                 vec!["x", "y"],
@@ -1631,14 +1400,12 @@ mod tests {
         ));
     }
 
-
     // ---------------------------------------------------------------------
     // Reverse propagation tests
     // ---------------------------------------------------------------------
 
     #[test]
     fn propagates_gradient_through_operation_chain() {
-
         // z = x * y
         // result = z + x
         //
@@ -1646,89 +1413,53 @@ mod tests {
         // d(result)/dy = x
 
         let tape = ReverseTape::new(vec![
-
             ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::multiply"
-                ).unwrap(),
+                DifferentiableOperationId::new("test::multiply").unwrap(),
                 vec!["x", "y"],
                 vec!["z"],
             ),
-
             ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
+                DifferentiableOperationId::new("test::add").unwrap(),
                 vec!["z", "x"],
                 vec!["result"],
             ),
+        ])
+        .unwrap();
 
-        ]).unwrap();
-
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("result", 1.0);
 
         let mut provider = ScalarProvider {
-            values: BTreeMap::from([
-                ("x", 3.0),
-                ("y", 4.0),
-                ("z", 12.0),
-                ("result", 15.0),
-            ]),
+            values: BTreeMap::from([("x", 3.0), ("y", 4.0), ("z", 12.0), ("result", 15.0)]),
         };
 
         let result = engine
-            .differentiate(
-                &tape,
-                seeds,
-                &["x", "y"],
-                &mut provider,
-            )
+            .differentiate(&tape, seeds, &["x", "y"], &mut provider)
             .unwrap();
 
-        assert_eq!(
-            result.gradient_for(&"x"),
-            Some(&5.0)
-        );
+        assert_eq!(result.gradient_for(&"x"), Some(&5.0));
 
-        assert_eq!(
-            result.gradient_for(&"y"),
-            Some(&3.0)
-        );
+        assert_eq!(result.gradient_for(&"y"), Some(&3.0));
 
-        assert_eq!(
-            result.executed_rule_count(),
-            2
-        );
+        assert_eq!(result.executed_rule_count(), 2);
     }
-
 
     #[test]
     fn accumulates_contributions_from_multiple_paths() {
-
         // z = x + x
         //
         // dz/dx = 2
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "x"],
-                vec!["z"],
-            )
-        ]).unwrap();
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "x"],
+            vec!["z"],
+        )])
+        .unwrap();
 
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("z", 1.0);
@@ -1738,38 +1469,22 @@ mod tests {
         };
 
         let result = engine
-            .differentiate(
-                &tape,
-                seeds,
-                &["x"],
-                &mut provider,
-            )
+            .differentiate(&tape, seeds, &["x"], &mut provider)
             .unwrap();
 
-        assert_eq!(
-            result.gradient_for(&"x"),
-            Some(&2.0)
-        );
+        assert_eq!(result.gradient_for(&"x"), Some(&2.0));
     }
-
 
     #[test]
     fn supports_multiple_output_seeds() {
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["a", "b"],
+        )])
+        .unwrap();
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "y"],
-                vec!["a", "b"],
-            )
-        ]).unwrap();
-
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("a", 2.0);
@@ -1780,43 +1495,24 @@ mod tests {
         };
 
         let result = engine
-            .differentiate(
-                &tape,
-                seeds,
-                &["x", "y"],
-                &mut provider,
-            )
+            .differentiate(&tape, seeds, &["x", "y"], &mut provider)
             .unwrap();
 
-        assert_eq!(
-            result.gradient_for(&"x"),
-            Some(&5.0)
-        );
+        assert_eq!(result.gradient_for(&"x"), Some(&5.0));
 
-        assert_eq!(
-            result.gradient_for(&"y"),
-            Some(&5.0)
-        );
+        assert_eq!(result.gradient_for(&"y"), Some(&5.0));
     }
-
 
     #[test]
     fn disconnected_input_has_no_gradient() {
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["z"],
+        )])
+        .unwrap();
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "y"],
-                vec!["z"],
-            )
-        ]).unwrap();
-
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("z", 1.0);
@@ -1825,13 +1521,7 @@ mod tests {
             values: BTreeMap::new(),
         };
 
-        let result = engine
-            .differentiate(
-                &tape,
-                seeds,
-                &["x", "unused"],
-                &mut provider,
-            );
+        let result = engine.differentiate(&tape, seeds, &["x", "unused"], &mut provider);
 
         assert!(matches!(
             result,
@@ -1839,48 +1529,30 @@ mod tests {
         ));
     }
 
-
     // ---------------------------------------------------------------------
     // Failure and policy tests
     // ---------------------------------------------------------------------
 
     #[test]
     fn rejects_empty_output_seeds() {
-
         let tape = ReverseTape::<&str>::new(Vec::new()).unwrap();
 
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut provider = ScalarProvider {
             values: BTreeMap::new(),
         };
 
-        let result = engine.differentiate(
-            &tape,
-            BTreeMap::new(),
-            &["x"],
-            &mut provider,
-        );
+        let result = engine.differentiate(&tape, BTreeMap::new(), &["x"], &mut provider);
 
-        assert!(matches!(
-            result,
-            Err(ReverseModeError::EmptyOutputSeeds)
-        ));
+        assert!(matches!(result, Err(ReverseModeError::EmptyOutputSeeds)));
     }
-
 
     #[test]
     fn rejects_unknown_output_seed() {
-
         let tape = ReverseTape::<&str>::new(Vec::new()).unwrap();
 
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("unknown", 1.0);
@@ -1889,32 +1561,19 @@ mod tests {
             values: BTreeMap::new(),
         };
 
-        let result = engine.differentiate(
-            &tape,
-            seeds,
-            &["x"],
-            &mut provider,
-        );
+        let result = engine.differentiate(&tape, seeds, &["x"], &mut provider);
 
-        assert!(matches!(
-            result,
-            Err(ReverseModeError::UnknownOutputSeed)
-        ));
+        assert!(matches!(result, Err(ReverseModeError::UnknownOutputSeed)));
     }
-
 
     #[test]
     fn fails_when_reverse_rule_is_missing() {
-
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::unknown"
-                ).unwrap(),
-                vec!["x"],
-                vec!["y"],
-            )
-        ]).unwrap();
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::unknown").unwrap(),
+            vec!["x"],
+            vec!["y"],
+        )])
+        .unwrap();
 
         let engine = ReverseModeEngine::new(
             DifferentiationRuleRegistry::new(),
@@ -1928,40 +1587,22 @@ mod tests {
             values: BTreeMap::new(),
         };
 
-        let result = engine.differentiate(
-            &tape,
-            seeds,
-            &["x"],
-            &mut provider,
-        );
+        let result = engine.differentiate(&tape, seeds, &["x"], &mut provider);
 
-        assert!(matches!(
-            result,
-            Err(ReverseModeError::RuleNotFound { .. })
-        ));
+        assert!(matches!(result, Err(ReverseModeError::RuleNotFound { .. })));
     }
-
 
     #[test]
     fn respects_exact_rule_version() {
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["z"],
+        )
+        .with_rule_version(DifferentiationRuleVersion::new(2, 0, 0))])
+        .unwrap();
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "y"],
-                vec!["z"],
-            )
-            .with_rule_version(
-                DifferentiationRuleVersion::new(2, 0, 0)
-            )
-        ]).unwrap();
-
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("z", 1.0);
@@ -1970,12 +1611,7 @@ mod tests {
             values: BTreeMap::new(),
         };
 
-        let result = engine.differentiate(
-            &tape,
-            seeds,
-            &["x"],
-            &mut provider,
-        );
+        let result = engine.differentiate(&tape, seeds, &["x"], &mut provider);
 
         assert!(matches!(
             result,
@@ -1983,15 +1619,11 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn provider_errors_are_not_reported_as_success() {
-
         struct FailingProvider;
 
-        impl ReverseModeExecutor<&'static str, f64>
-            for FailingProvider
-        {
+        impl ReverseModeExecutor<&'static str, f64> for FailingProvider {
             type Error = TestProviderError;
 
             fn apply_vjp(
@@ -2013,46 +1645,28 @@ mod tests {
             }
         }
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "y"],
-                vec!["z"],
-            )
-        ]).unwrap();
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["z"],
+        )])
+        .unwrap();
 
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("z", 1.0);
 
-        let result = engine.differentiate(
-            &tape,
-            seeds,
-            &["x"],
-            &mut FailingProvider,
-        );
+        let result = engine.differentiate(&tape, seeds, &["x"], &mut FailingProvider);
 
-        assert!(matches!(
-            result,
-            Err(ReverseModeError::Provider(_))
-        ));
+        assert!(matches!(result, Err(ReverseModeError::Provider(_))));
     }
-
 
     #[test]
     fn provider_arity_mismatch_is_rejected() {
-
         struct InvalidProvider;
 
-        impl ReverseModeExecutor<&'static str, f64>
-            for InvalidProvider
-        {
+        impl ReverseModeExecutor<&'static str, f64> for InvalidProvider {
             type Error = Infallible;
 
             fn apply_vjp(
@@ -2074,30 +1688,19 @@ mod tests {
             }
         }
 
-        let tape = ReverseTape::new(vec![
-            ReverseOperation::new(
-                DifferentiableOperationId::new(
-                    "test::add"
-                ).unwrap(),
-                vec!["x", "y"],
-                vec!["z"],
-            )
-        ]).unwrap();
+        let tape = ReverseTape::new(vec![ReverseOperation::new(
+            DifferentiableOperationId::new("test::add").unwrap(),
+            vec!["x", "y"],
+            vec!["z"],
+        )])
+        .unwrap();
 
-        let engine = ReverseModeEngine::new(
-            registry(),
-            DifferentiationDomain::Classical,
-        );
+        let engine = ReverseModeEngine::new(registry(), DifferentiationDomain::Classical);
 
         let mut seeds = BTreeMap::new();
         seeds.insert("z", 1.0);
 
-        let result = engine.differentiate(
-            &tape,
-            seeds,
-            &["x"],
-            &mut InvalidProvider,
-        );
+        let result = engine.differentiate(&tape, seeds, &["x"], &mut InvalidProvider);
 
         assert!(matches!(
             result,

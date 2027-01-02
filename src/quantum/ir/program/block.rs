@@ -249,17 +249,8 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use super::super::identity::{
-    BlockId,
-    OperationId,
-    RegionId,
-    ValueId,
-};
-use super::super::qubit::{
-    PhysicalQubitId,
-    QubitId,
-    QubitRef,
-};
+use super::super::identity::{BlockId, OperationId, RegionId, ValueId};
+use super::super::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
 // =============================================================================
 // Result
@@ -387,9 +378,7 @@ pub enum BlockError {
 impl fmt::Display for BlockError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBlockId => {
-                formatter.write_str("invalid block identifier")
-            }
+            Self::InvalidBlockId => formatter.write_str("invalid block identifier"),
 
             Self::InvalidOperationId { operation } => {
                 write!(formatter, "invalid operation identifier {operation}")
@@ -419,9 +408,7 @@ impl fmt::Display for BlockError {
                 write!(formatter, "invalid successor block {block}")
             }
 
-            Self::BlockAlreadyTerminated => {
-                formatter.write_str("block is already terminated")
-            }
+            Self::BlockAlreadyTerminated => formatter.write_str("block is already terminated"),
 
             Self::MissingSuccessor => {
                 formatter.write_str("terminator requires at least one successor")
@@ -461,10 +448,7 @@ impl fmt::Display for BlockError {
             }
 
             Self::AllocationFailure { collection } => {
-                write!(
-                    formatter,
-                    "unable to reserve memory for block {collection}"
-                )
+                write!(formatter, "unable to reserve memory for block {collection}")
             }
 
             Self::ArithmeticOverflow { calculation } => {
@@ -475,10 +459,7 @@ impl fmt::Display for BlockError {
             }
 
             Self::InvalidOperationPosition { position } => {
-                write!(
-                    formatter,
-                    "invalid operation insertion position {position}"
-                )
+                write!(formatter, "invalid operation insertion position {position}")
             }
 
             Self::InvalidBlock { message } => {
@@ -497,9 +478,10 @@ impl std::error::Error for BlockError {}
 /// Semantic role of a block.
 ///
 /// This classification does not prescribe hardware execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum BlockKind {
     /// Ordinary sequential block.
+    #[default]
     Basic,
 
     /// Entry block.
@@ -536,12 +518,6 @@ pub enum BlockKind {
     Extension,
 }
 
-impl Default for BlockKind {
-    fn default() -> Self {
-        Self::Basic
-    }
-}
-
 impl fmt::Display for BlockKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
@@ -574,10 +550,10 @@ pub enum BlockArgumentBinding {
     LogicalQubit(QubitId),
 
     /// Physical quantum resource.
-///
-/// Physical references are allowed only for IR stages that explicitly
-/// represent physical placement. Canonical source-level semantic IR should
-/// normally use logical qubits.
+    ///
+    /// Physical references are allowed only for IR stages that explicitly
+    /// represent physical placement. Canonical source-level semantic IR should
+    /// normally use logical qubits.
     PhysicalQubit(PhysicalQubitId),
 
     /// Generic SSA-like IR value.
@@ -647,7 +623,11 @@ pub struct BlockArgument {
 
 impl BlockArgument {
     /// Creates a generic block argument.
-    pub const fn value(value: ValueId) -> Result<Self, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
+    pub const fn of_value(value: ValueId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
         }
@@ -659,10 +639,11 @@ impl BlockArgument {
     }
 
     /// Creates a logical-qubit block argument.
-    pub const fn logical_qubit(
-        value: ValueId,
-        qubit: QubitId,
-    ) -> Result<Self, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
+    pub const fn of_logical_qubit(value: ValueId, qubit: QubitId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
         }
@@ -674,7 +655,11 @@ impl BlockArgument {
     }
 
     /// Creates a physical-qubit block argument.
-    pub const fn physical_qubit(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
+    pub const fn of_physical_qubit(
         value: ValueId,
         qubit: PhysicalQubitId,
     ) -> Result<Self, BlockError> {
@@ -689,6 +674,10 @@ impl BlockArgument {
     }
 
     /// Creates a classical block argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
     pub const fn classical(value: ValueId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
@@ -701,6 +690,10 @@ impl BlockArgument {
     }
 
     /// Creates a parameter block argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
     pub const fn parameter(value: ValueId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
@@ -713,6 +706,10 @@ impl BlockArgument {
     }
 
     /// Creates a resource block argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
     pub const fn resource(value: ValueId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
@@ -761,6 +758,10 @@ pub struct SuccessorArgument {
 
 impl SuccessorArgument {
     /// Creates a successor argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied value identifier is invalid.
     pub const fn new(value: ValueId) -> Result<Self, BlockError> {
         if value.value() == 0 {
             return Err(BlockError::InvalidValueId { value });
@@ -792,6 +793,10 @@ pub struct BlockSuccessor {
 
 impl BlockSuccessor {
     /// Creates a successor without arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a successor target is invalid.
     pub const fn new(target: BlockId) -> Result<Self, BlockError> {
         if target.value() == 0 {
             return Err(BlockError::InvalidSuccessorTarget { block: target });
@@ -804,6 +809,10 @@ impl BlockSuccessor {
     }
 
     /// Creates a successor with explicit arguments.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a successor target is invalid; or when `validate_unique_successor_arguments` fails.
     pub fn with_arguments(
         target: BlockId,
         arguments: Vec<SuccessorArgument>,
@@ -814,10 +823,7 @@ impl BlockSuccessor {
 
         validate_unique_successor_arguments(&arguments)?;
 
-        Ok(Self {
-            target,
-            arguments,
-        })
+        Ok(Self { target, arguments })
     }
 
     /// Returns the target block identity.
@@ -834,15 +840,16 @@ impl BlockSuccessor {
 
     /// Returns the number of arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Adds an argument to this successor.
-    pub fn push_argument(
-        &mut self,
-        argument: SuccessorArgument,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a successor argument list contains duplicates; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn push_argument(&mut self, argument: SuccessorArgument) -> BlockResult<()> {
         if self
             .arguments
             .iter()
@@ -866,7 +873,7 @@ impl BlockSuccessor {
 
     /// Returns whether this successor has no arguments.
     #[must_use]
-    pub fn is_argumentless(&self) -> bool {
+    pub const fn is_argumentless(&self) -> bool {
         self.arguments.is_empty()
     }
 }
@@ -880,9 +887,10 @@ impl BlockSuccessor {
 /// A terminator describes control-flow structure only.
 ///
 /// It does not execute anything and does not perform scheduling.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Default)]
 pub enum BlockTerminator {
     /// The block remains open and may receive additional operations.
+    #[default]
     Open,
 
     /// Return from the surrounding region/function.
@@ -931,12 +939,6 @@ pub enum BlockTerminator {
     },
 }
 
-impl Default for BlockTerminator {
-    fn default() -> Self {
-        Self::Open
-    }
-}
-
 impl BlockTerminator {
     /// Returns whether the block is still open.
     #[must_use]
@@ -949,9 +951,7 @@ impl BlockTerminator {
     pub const fn is_terminal(&self) -> bool {
         matches!(
             self,
-            Self::Return { .. }
-                | Self::Unreachable
-                | Self::Extension { .. }
+            Self::Return { .. } | Self::Unreachable | Self::Extension { .. }
         )
     }
 
@@ -959,35 +959,23 @@ impl BlockTerminator {
     #[must_use]
     pub const fn has_successors(&self) -> bool {
         match self {
-            Self::Open | Self::Return { .. } | Self::Unreachable => false,
+            Self::Branch { .. } | Self::ConditionalBranch { .. } | Self::Switch { .. } => true,
 
-            Self::Branch { .. } => true,
-
-            Self::ConditionalBranch { .. } => true,
-
-            Self::Switch { .. } => true,
-
-            Self::Extension { .. } => false,
+            Self::Open | Self::Return { .. } | Self::Unreachable | Self::Extension { .. } => false,
         }
     }
 
     /// Returns the number of outgoing control-flow edges.
     #[must_use]
-    pub fn successor_count(&self) -> usize {
+    pub const fn successor_count(&self) -> usize {
         match self {
-            Self::Open
-            | Self::Return { .. }
-            | Self::Unreachable
-            | Self::Extension { .. } => 0,
+            Self::Open | Self::Return { .. } | Self::Unreachable | Self::Extension { .. } => 0,
 
             Self::Branch { .. } => 1,
 
             Self::ConditionalBranch { .. } => 2,
 
-            Self::Switch {
-                cases,
-                ..
-            } => cases.len().saturating_add(1),
+            Self::Switch { cases, .. } => cases.len().saturating_add(1),
         }
     }
 
@@ -995,10 +983,9 @@ impl BlockTerminator {
     #[must_use]
     pub fn successors(&self) -> Vec<&BlockSuccessor> {
         match self {
-            Self::Open
-            | Self::Return { .. }
-            | Self::Unreachable
-            | Self::Extension { .. } => Vec::new(),
+            Self::Open | Self::Return { .. } | Self::Unreachable | Self::Extension { .. } => {
+                Vec::new()
+            }
 
             Self::Branch { target } => vec![target],
 
@@ -1044,10 +1031,8 @@ pub struct SwitchCase {
 
 impl SwitchCase {
     /// Creates a switch case.
-    pub fn new(
-        key: i128,
-        target: BlockSuccessor,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(key: i128, target: BlockSuccessor) -> Self {
         Self { key, target }
     }
 
@@ -1064,7 +1049,7 @@ impl SwitchCase {
     }
 
     /// Returns the mutable case destination.
-    pub fn target_mut(&mut self) -> &mut BlockSuccessor {
+    pub const fn target_mut(&mut self) -> &mut BlockSuccessor {
         &mut self.target
     }
 }
@@ -1125,6 +1110,10 @@ pub struct Block {
 
 impl Block {
     /// Creates an empty basic block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied block identifier is invalid.
     pub const fn new(id: BlockId) -> Result<Self, BlockError> {
         if id.value() == 0 {
             return Err(BlockError::InvalidBlockId);
@@ -1143,10 +1132,11 @@ impl Block {
     }
 
     /// Creates an empty block with a semantic kind.
-    pub const fn with_kind(
-        id: BlockId,
-        kind: BlockKind,
-    ) -> Result<Self, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied block identifier is invalid.
+    pub const fn with_kind(id: BlockId, kind: BlockKind) -> Result<Self, BlockError> {
         if id.value() == 0 {
             return Err(BlockError::InvalidBlockId);
         }
@@ -1176,7 +1166,7 @@ impl Block {
     }
 
     /// Changes the semantic block kind.
-    pub fn set_kind(&mut self, kind: BlockKind) {
+    pub const fn set_kind(&mut self, kind: BlockKind) {
         self.kind = kind;
     }
 
@@ -1190,10 +1180,11 @@ impl Block {
     ///
     /// The region owner is responsible for ensuring that a block is not
     /// simultaneously owned by multiple incompatible regions.
-    pub fn set_parent_region(
-        &mut self,
-        region: RegionId,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the block is structurally invalid.
+    pub const fn set_parent_region(&mut self, region: RegionId) -> BlockResult<()> {
         if region.value() == 0 {
             return Err(BlockError::InvalidBlock {
                 message: "parent region identity cannot be zero",
@@ -1206,7 +1197,7 @@ impl Block {
     }
 
     /// Removes the parent-region reference.
-    pub fn clear_parent_region(&mut self) {
+    pub const fn clear_parent_region(&mut self) {
         self.parent_region = None;
     }
 
@@ -1222,15 +1213,16 @@ impl Block {
 
     /// Returns the number of block arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Adds a block argument.
-    pub fn add_argument(
-        &mut self,
-        argument: BlockArgument,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: two block arguments use the same value identity; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn add_argument(&mut self, argument: BlockArgument) -> BlockResult<()> {
         if self
             .arguments
             .iter()
@@ -1255,10 +1247,7 @@ impl Block {
     /// Removes a block argument by value identity.
     ///
     /// Returns the removed argument when present.
-    pub fn remove_argument(
-        &mut self,
-        value: ValueId,
-    ) -> Option<BlockArgument> {
+    pub fn remove_argument(&mut self, value: ValueId) -> Option<BlockArgument> {
         let index = self
             .arguments
             .iter()
@@ -1269,10 +1258,7 @@ impl Block {
 
     /// Returns whether a value is a block argument.
     #[must_use]
-    pub fn has_argument(
-        &self,
-        value: ValueId,
-    ) -> bool {
+    pub fn has_argument(&self, value: ValueId) -> bool {
         self.arguments
             .iter()
             .any(|argument| argument.value() == value)
@@ -1291,17 +1277,18 @@ impl Block {
     /// Returns the number of logical qubits explicitly associated with this
     /// block.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Adds a logical qubit to the block scope.
     ///
     /// This does not allocate a physical qubit and does not perform routing.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a logical qubit appears more than once in the block scope; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> BlockResult<()> {
         if self.logical_qubits.contains(&qubit) {
             return Err(BlockError::DuplicateLogicalQubit { qubit });
         }
@@ -1321,10 +1308,11 @@ impl Block {
     ///
     /// The input is checked for duplicates both internally and against the
     /// existing block scope before mutation occurs.
-    pub fn add_logical_qubits<I>(
-        &mut self,
-        qubits: I,
-    ) -> BlockResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a logical qubit appears more than once in the block scope; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn add_logical_qubits<I>(&mut self, qubits: I) -> BlockResult<()>
     where
         I: IntoIterator<Item = QubitId>,
     {
@@ -1333,12 +1321,8 @@ impl Block {
         let mut seen = BTreeSet::new();
 
         for qubit in &incoming {
-            if !seen.insert(*qubit)
-                || self.logical_qubits.contains(qubit)
-            {
-                return Err(BlockError::DuplicateLogicalQubit {
-                    qubit: *qubit,
-                });
+            if !seen.insert(*qubit) || self.logical_qubits.contains(qubit) {
+                return Err(BlockError::DuplicateLogicalQubit { qubit: *qubit });
             }
         }
 
@@ -1354,10 +1338,7 @@ impl Block {
     }
 
     /// Removes a logical qubit from this block scope.
-    pub fn remove_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn remove_logical_qubit(&mut self, qubit: QubitId) -> bool {
         if let Some(index) = self
             .logical_qubits
             .iter()
@@ -1372,10 +1353,7 @@ impl Block {
 
     /// Returns whether the block contains the supplied logical qubit.
     #[must_use]
-    pub fn contains_logical_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
+    pub fn contains_logical_qubit(&self, qubit: QubitId) -> bool {
         self.logical_qubits.contains(&qubit)
     }
 
@@ -1395,15 +1373,16 @@ impl Block {
 
     /// Returns the number of explicitly recorded physical qubits.
     #[must_use]
-    pub fn physical_qubit_count(&self) -> usize {
+    pub const fn physical_qubit_count(&self) -> usize {
         self.physical_qubits.len()
     }
 
     /// Adds a physical qubit reference.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a physical qubit appears more than once in the block scope; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> BlockResult<()> {
         if self.physical_qubits.contains(&qubit) {
             return Err(BlockError::DuplicatePhysicalQubit { qubit });
         }
@@ -1420,10 +1399,11 @@ impl Block {
     }
 
     /// Adds multiple physical qubit references atomically.
-    pub fn add_physical_qubits<I>(
-        &mut self,
-        qubits: I,
-    ) -> BlockResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: a physical qubit appears more than once in the block scope; A collection could not reserve requested capacity; or when `try_reserve` fails.
+    pub fn add_physical_qubits<I>(&mut self, qubits: I) -> BlockResult<()>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
     {
@@ -1432,12 +1412,8 @@ impl Block {
         let mut seen = BTreeSet::new();
 
         for qubit in &incoming {
-            if !seen.insert(*qubit)
-                || self.physical_qubits.contains(qubit)
-            {
-                return Err(BlockError::DuplicatePhysicalQubit {
-                    qubit: *qubit,
-                });
+            if !seen.insert(*qubit) || self.physical_qubits.contains(qubit) {
+                return Err(BlockError::DuplicatePhysicalQubit { qubit: *qubit });
             }
         }
 
@@ -1453,10 +1429,7 @@ impl Block {
     }
 
     /// Removes a physical qubit from this block scope.
-    pub fn remove_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn remove_physical_qubit(&mut self, qubit: PhysicalQubitId) -> bool {
         if let Some(index) = self
             .physical_qubits
             .iter()
@@ -1471,10 +1444,7 @@ impl Block {
 
     /// Returns whether the supplied physical qubit is recorded.
     #[must_use]
-    pub fn contains_physical_qubit(
-        &self,
-        qubit: PhysicalQubitId,
-    ) -> bool {
+    pub fn contains_physical_qubit(&self, qubit: PhysicalQubitId) -> bool {
         self.physical_qubits.contains(&qubit)
     }
 
@@ -1484,25 +1454,15 @@ impl Block {
     /// each namespace's insertion order.
     #[must_use]
     pub fn qubit_refs(&self) -> Vec<QubitRef> {
-        let mut result =
-            Vec::with_capacity(
-                self.logical_qubits.len()
-                    .saturating_add(self.physical_qubits.len()),
-            );
-
-        result.extend(
+        let mut result = Vec::with_capacity(
             self.logical_qubits
-                .iter()
-                .copied()
-                .map(QubitRef::Logical),
+                .len()
+                .saturating_add(self.physical_qubits.len()),
         );
 
-        result.extend(
-            self.physical_qubits
-                .iter()
-                .copied()
-                .map(QubitRef::Physical),
-        );
+        result.extend(self.logical_qubits.iter().copied().map(QubitRef::Logical));
+
+        result.extend(self.physical_qubits.iter().copied().map(QubitRef::Physical));
 
         result
     }
@@ -1519,50 +1479,42 @@ impl Block {
 
     /// Returns the number of operations in the block.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the block contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 
     /// Returns whether an operation is present.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
         self.operations.contains(&operation)
     }
 
     /// Returns the operation at a position.
     #[must_use]
-    pub fn operation_at(
-        &self,
-        position: usize,
-    ) -> Option<OperationId> {
+    pub fn operation_at(&self, position: usize) -> Option<OperationId> {
         self.operations.get(position).copied()
     }
 
     /// Returns the position of an operation.
     #[must_use]
-    pub fn operation_position(
-        &self,
-        operation: OperationId,
-    ) -> Option<usize> {
+    pub fn operation_position(&self, operation: OperationId) -> Option<usize> {
         self.operations
             .iter()
             .position(|candidate| *candidate == operation)
     }
 
     /// Appends an operation to the block.
-    pub fn append_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the same operation identity was inserted more than once; A collection could not reserve requested capacity; or when `ensure_open`, `validate_operation_id` or `try_reserve` fails.
+    pub fn append_operation(&mut self, operation: OperationId) -> BlockResult<()> {
         self.ensure_open()?;
         validate_operation_id(operation)?;
 
@@ -1584,18 +1536,16 @@ impl Block {
     /// Inserts an operation at an exact position.
     ///
     /// Existing operation identities remain unchanged.
-    pub fn insert_operation(
-        &mut self,
-        position: usize,
-        operation: OperationId,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: an operation was requested at an invalid position; the same operation identity was inserted more than once; A collection could not reserve requested capacity; or when `ensure_open`, `validate_operation_id` or `try_reserve` fails.
+    pub fn insert_operation(&mut self, position: usize, operation: OperationId) -> BlockResult<()> {
         self.ensure_open()?;
         validate_operation_id(operation)?;
 
         if position > self.operations.len() {
-            return Err(BlockError::InvalidOperationPosition {
-                position,
-            });
+            return Err(BlockError::InvalidOperationPosition { position });
         }
 
         if self.operations.contains(&operation) {
@@ -1617,20 +1567,14 @@ impl Block {
     ///
     /// Removing an operation does not automatically alter its definition in
     /// the program-level operation registry.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Option<OperationId> {
+    pub fn remove_operation(&mut self, operation: OperationId) -> Option<OperationId> {
         let position = self.operation_position(operation)?;
 
         Some(self.operations.remove(position))
     }
 
     /// Removes an operation at an exact position.
-    pub fn remove_operation_at(
-        &mut self,
-        position: usize,
-    ) -> Option<OperationId> {
+    pub fn remove_operation_at(&mut self, position: usize) -> Option<OperationId> {
         if position >= self.operations.len() {
             return None;
         }
@@ -1639,6 +1583,10 @@ impl Block {
     }
 
     /// Replaces one operation reference without changing the position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: an operation was requested at an invalid position; the same operation identity was inserted more than once; or when `ensure_open` or `validate_operation_id` fails.
     pub fn replace_operation(
         &mut self,
         position: usize,
@@ -1648,9 +1596,7 @@ impl Block {
         validate_operation_id(operation)?;
 
         if position >= self.operations.len() {
-            return Err(BlockError::InvalidOperationPosition {
-                position,
-            });
+            return Err(BlockError::InvalidOperationPosition { position });
         }
 
         if self.operations.contains(&operation) {
@@ -1667,6 +1613,10 @@ impl Block {
     ///
     /// This is a structural mutation only. It does not delete operations from
     /// the program-level registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `ensure_open` fails.
     pub fn clear_operations(&mut self) -> BlockResult<()> {
         self.ensure_open()?;
 
@@ -1681,52 +1631,54 @@ impl Block {
 
     /// Returns the current terminator.
     #[must_use]
-    pub fn terminator(&self) -> &BlockTerminator {
+    pub const fn terminator(&self) -> &BlockTerminator {
         &self.terminator
     }
 
     /// Returns whether the block is open for additional operations.
     #[must_use]
-    pub fn is_open(&self) -> bool {
+    pub const fn is_open(&self) -> bool {
         self.terminator.is_open()
     }
 
     /// Returns whether the block has been terminated.
     #[must_use]
-    pub fn is_terminated(&self) -> bool {
+    pub const fn is_terminated(&self) -> bool {
         !self.is_open()
     }
 
     /// Sets a return terminator.
-    pub fn terminate_return(
-        &mut self,
-        values: Vec<ValueId>,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `ensure_open` or `validate_unique_values` fails.
+    pub fn terminate_return(&mut self, values: Vec<ValueId>) -> BlockResult<()> {
         self.ensure_open()?;
         validate_unique_values(&values)?;
 
-        self.terminator = BlockTerminator::Return {
-            values,
-        };
+        self.terminator = BlockTerminator::Return { values };
 
         Ok(())
     }
 
     /// Sets an unconditional branch terminator.
-    pub fn terminate_branch(
-        &mut self,
-        target: BlockSuccessor,
-    ) -> BlockResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `ensure_open` fails.
+    pub fn terminate_branch(&mut self, target: BlockSuccessor) -> BlockResult<()> {
         self.ensure_open()?;
 
-        self.terminator = BlockTerminator::Branch {
-            target,
-        };
+        self.terminator = BlockTerminator::Branch { target };
 
         Ok(())
     }
 
     /// Sets a conditional branch terminator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the block is structurally invalid; or when `ensure_open` or `validate_value_id` fails.
     pub fn terminate_conditional_branch(
         &mut self,
         condition: ValueId,
@@ -1738,22 +1690,24 @@ impl Block {
 
         if then_target.target() == else_target.target() {
             return Err(BlockError::InvalidBlock {
-                message:
-                    "conditional branch requires distinct then/else targets",
+                message: "conditional branch requires distinct then/else targets",
             });
         }
 
-        self.terminator =
-            BlockTerminator::ConditionalBranch {
-                condition,
-                then_target,
-                else_target,
-            };
+        self.terminator = BlockTerminator::ConditionalBranch {
+            condition,
+            then_target,
+            else_target,
+        };
 
         Ok(())
     }
 
     /// Sets a switch terminator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `ensure_open`, `validate_value_id` or `validate_unique_switch_keys` fails.
     pub fn terminate_switch(
         &mut self,
         selector: ValueId,
@@ -1775,6 +1729,10 @@ impl Block {
     }
 
     /// Marks the block unreachable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `ensure_open` fails.
     pub fn terminate_unreachable(&mut self) -> BlockResult<()> {
         self.ensure_open()?;
 
@@ -1784,6 +1742,10 @@ impl Block {
     }
 
     /// Sets an extension-defined terminator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the block is structurally invalid; or when `ensure_open` fails.
     pub fn terminate_extension(
         &mut self,
         extension: super::super::identity::ExtensionId,
@@ -1796,9 +1758,7 @@ impl Block {
             });
         }
 
-        self.terminator = BlockTerminator::Extension {
-            extension,
-        };
+        self.terminator = BlockTerminator::Extension { extension };
 
         Ok(())
     }
@@ -1824,7 +1784,7 @@ impl Block {
 
     /// Returns the number of outgoing control-flow successors.
     #[must_use]
-    pub fn successor_count(&self) -> usize {
+    pub const fn successor_count(&self) -> usize {
         self.terminator.successor_count()
     }
 
@@ -1836,26 +1796,20 @@ impl Block {
 
     /// Returns whether the block has at least one outgoing edge.
     #[must_use]
-    pub fn has_successors(&self) -> bool {
+    pub const fn has_successors(&self) -> bool {
         self.terminator.has_successors()
     }
 
     /// Returns whether this block has a normal return terminator.
     #[must_use]
-    pub fn is_return_block(&self) -> bool {
-        matches!(
-            self.terminator,
-            BlockTerminator::Return { .. }
-        )
+    pub const fn is_return_block(&self) -> bool {
+        matches!(self.terminator, BlockTerminator::Return { .. })
     }
 
     /// Returns whether this block is unreachable.
     #[must_use]
-    pub fn is_unreachable(&self) -> bool {
-        matches!(
-            self.terminator,
-            BlockTerminator::Unreachable
-        )
+    pub const fn is_unreachable(&self) -> bool {
+        matches!(self.terminator, BlockTerminator::Unreachable)
     }
 
     /// Returns all operation and successor identities used by the block.
@@ -1869,7 +1823,7 @@ impl Block {
 
     /// Returns the number of values returned by this block.
     #[must_use]
-    pub fn return_value_count(&self) -> usize {
+    pub const fn return_value_count(&self) -> usize {
         match &self.terminator {
             BlockTerminator::Return { values } => values.len(),
             _ => 0,
@@ -1890,6 +1844,10 @@ impl Block {
     ///
     /// This does not verify that referenced operation IDs or region IDs exist
     /// in the surrounding program. That requires the program-level registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied block identifier is invalid; the block is structurally invalid; or when `validate_unique_operations`, `validate_unique_arguments`, `validate_unique_qubits` or `validate_unique_physical_qubits` fails.
     pub fn validate(&self) -> BlockResult<()> {
         if self.id.value() == 0 {
             return Err(BlockError::InvalidBlockId);
@@ -1931,7 +1889,7 @@ impl Block {
     // Internal helpers
     // =========================================================================
 
-    fn ensure_open(&self) -> BlockResult<()> {
+    const fn ensure_open(&self) -> BlockResult<()> {
         if self.terminator.is_open() {
             Ok(())
         } else {
@@ -1944,33 +1902,23 @@ impl Block {
 // Validation helpers
 // =============================================================================
 
-fn validate_operation_id(
-    operation: OperationId,
-) -> BlockResult<()> {
+const fn validate_operation_id(operation: OperationId) -> BlockResult<()> {
     if operation.value() == 0 {
-        return Err(BlockError::InvalidOperationId {
-            operation,
-        });
+        return Err(BlockError::InvalidOperationId { operation });
     }
 
     Ok(())
 }
 
-fn validate_value_id(
-    value: ValueId,
-) -> BlockResult<()> {
+const fn validate_value_id(value: ValueId) -> BlockResult<()> {
     if value.value() == 0 {
-        return Err(BlockError::InvalidValueId {
-            value,
-        });
+        return Err(BlockError::InvalidValueId { value });
     }
 
     Ok(())
 }
 
-fn validate_unique_operations(
-    operations: &[OperationId],
-) -> BlockResult<()> {
+fn validate_unique_operations(operations: &[OperationId]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for operation in operations {
@@ -1986,9 +1934,7 @@ fn validate_unique_operations(
     Ok(())
 }
 
-fn validate_unique_arguments(
-    arguments: &[BlockArgument],
-) -> BlockResult<()> {
+fn validate_unique_arguments(arguments: &[BlockArgument]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for argument in arguments {
@@ -2004,27 +1950,21 @@ fn validate_unique_arguments(
     Ok(())
 }
 
-fn validate_unique_values(
-    values: &[ValueId],
-) -> BlockResult<()> {
+fn validate_unique_values(values: &[ValueId]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for value in values {
         validate_value_id(*value)?;
 
         if !seen.insert(*value) {
-            return Err(BlockError::DuplicateReturnValue {
-                value: *value,
-            });
+            return Err(BlockError::DuplicateReturnValue { value: *value });
         }
     }
 
     Ok(())
 }
 
-fn validate_unique_successor_arguments(
-    arguments: &[SuccessorArgument],
-) -> BlockResult<()> {
+fn validate_unique_successor_arguments(arguments: &[SuccessorArgument]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for argument in arguments {
@@ -2040,41 +1980,31 @@ fn validate_unique_successor_arguments(
     Ok(())
 }
 
-fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> BlockResult<()> {
+fn validate_unique_qubits(qubits: &[QubitId]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for qubit in qubits {
         if !seen.insert(*qubit) {
-            return Err(BlockError::DuplicateLogicalQubit {
-                qubit: *qubit,
-            });
+            return Err(BlockError::DuplicateLogicalQubit { qubit: *qubit });
         }
     }
 
     Ok(())
 }
 
-fn validate_unique_physical_qubits(
-    qubits: &[PhysicalQubitId],
-) -> BlockResult<()> {
+fn validate_unique_physical_qubits(qubits: &[PhysicalQubitId]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for qubit in qubits {
         if !seen.insert(*qubit) {
-            return Err(BlockError::DuplicatePhysicalQubit {
-                qubit: *qubit,
-            });
+            return Err(BlockError::DuplicatePhysicalQubit { qubit: *qubit });
         }
     }
 
     Ok(())
 }
 
-fn validate_unique_switch_keys(
-    cases: &[SwitchCase],
-) -> BlockResult<()> {
+fn validate_unique_switch_keys(cases: &[SwitchCase]) -> BlockResult<()> {
     let mut seen = BTreeSet::new();
 
     for case in cases {
@@ -2088,21 +2018,15 @@ fn validate_unique_switch_keys(
     Ok(())
 }
 
-fn validate_terminator(
-    terminator: &BlockTerminator,
-) -> BlockResult<()> {
+fn validate_terminator(terminator: &BlockTerminator) -> BlockResult<()> {
     match terminator {
         BlockTerminator::Open
         | BlockTerminator::Unreachable
         | BlockTerminator::Extension { .. } => Ok(()),
 
-        BlockTerminator::Return { values } => {
-            validate_unique_values(values)
-        }
+        BlockTerminator::Return { values } => validate_unique_values(values),
 
-        BlockTerminator::Branch { target } => {
-            validate_successor(target)
-        }
+        BlockTerminator::Branch { target } => validate_successor(target),
 
         BlockTerminator::ConditionalBranch {
             condition,
@@ -2115,8 +2039,7 @@ fn validate_terminator(
 
             if then_target.target() == else_target.target() {
                 return Err(BlockError::InvalidBlock {
-                    message:
-                        "conditional branch then/else targets must differ",
+                    message: "conditional branch then/else targets must differ",
                 });
             }
 
@@ -2142,9 +2065,7 @@ fn validate_terminator(
     }
 }
 
-fn validate_successor(
-    successor: &BlockSuccessor,
-) -> BlockResult<()> {
+fn validate_successor(successor: &BlockSuccessor) -> BlockResult<()> {
     if successor.target().value() == 0 {
         return Err(BlockError::InvalidSuccessorTarget {
             block: successor.target(),
@@ -2181,10 +2102,7 @@ impl Default for Block {
 }
 
 impl fmt::Display for Block {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{} {} ({} args, {} operations, {} successors)",
@@ -2219,8 +2137,7 @@ mod tests {
 
     #[test]
     fn creates_valid_empty_block() {
-        let block = Block::new(block_id(1))
-            .expect("block construction must succeed");
+        let block = Block::new(block_id(1)).expect("block construction must succeed");
 
         assert_eq!(block.id(), block_id(1));
         assert_eq!(block.kind(), BlockKind::Basic);
@@ -2233,17 +2150,12 @@ mod tests {
     fn rejects_zero_block_identity() {
         let result = Block::new(block_id(0));
 
-        assert_eq!(
-            result,
-            Err(BlockError::InvalidBlockId)
-        );
+        assert_eq!(result, Err(BlockError::InvalidBlockId));
     }
 
     #[test]
     fn preserves_operation_order() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .append_operation(operation_id(10))
@@ -2259,19 +2171,13 @@ mod tests {
 
         assert_eq!(
             block.operations(),
-            &[
-                operation_id(10),
-                operation_id(20),
-                operation_id(30)
-            ]
+            &[operation_id(10), operation_id(20), operation_id(30)]
         );
     }
 
     #[test]
     fn rejects_duplicate_operations() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .append_operation(operation_id(10))
@@ -2287,9 +2193,7 @@ mod tests {
 
     #[test]
     fn inserts_operation_without_changing_existing_identity() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .append_operation(operation_id(10))
@@ -2305,29 +2209,17 @@ mod tests {
 
         assert_eq!(
             block.operations(),
-            &[
-                operation_id(10),
-                operation_id(20),
-                operation_id(30)
-            ]
+            &[operation_id(10), operation_id(20), operation_id(30)]
         );
 
-        assert_eq!(
-            block.operation_position(operation_id(10)),
-            Some(0)
-        );
+        assert_eq!(block.operation_position(operation_id(10)), Some(0));
 
-        assert_eq!(
-            block.operation_position(operation_id(30)),
-            Some(2)
-        );
+        assert_eq!(block.operation_position(operation_id(30)), Some(2));
     }
 
     #[test]
     fn supports_logical_qubit_scope() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         let q0 = QubitId::new(0);
         let q1 = QubitId::new(1);
@@ -2336,10 +2228,7 @@ mod tests {
             .add_logical_qubits([q0, q1])
             .expect("logical qubits must be added");
 
-        assert_eq!(
-            block.logical_qubits(),
-            &[q0, q1]
-        );
+        assert_eq!(block.logical_qubits(), &[q0, q1]);
 
         assert!(block.contains_logical_qubit(q0));
         assert!(block.contains_logical_qubit(q1));
@@ -2347,29 +2236,21 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_logical_qubit() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         let q0 = QubitId::new(0);
 
-        block
-            .add_logical_qubit(q0)
-            .expect("qubit must be added");
+        block.add_logical_qubit(q0).expect("qubit must be added");
 
         assert_eq!(
             block.add_logical_qubit(q0),
-            Err(BlockError::DuplicateLogicalQubit {
-                qubit: q0
-            })
+            Err(BlockError::DuplicateLogicalQubit { qubit: q0 })
         );
     }
 
     #[test]
     fn supports_physical_qubit_scope() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         let p0 = PhysicalQubitId::new(0);
 
@@ -2382,41 +2263,25 @@ mod tests {
 
     #[test]
     fn supports_block_arguments() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
-        let argument =
-            BlockArgument::logical_qubit(
-                value_id(1),
-                QubitId::new(0),
-            )
+        let argument = BlockArgument::of_logical_qubit(value_id(1), QubitId::new(0))
             .expect("argument must be valid");
 
         block
             .add_argument(argument)
             .expect("argument must be added");
 
-        assert_eq!(
-            block.argument_count(),
-            1
-        );
+        assert_eq!(block.argument_count(), 1);
 
-        assert_eq!(
-            block.arguments()[0].logical_qubit(),
-            Some(QubitId::new(0))
-        );
+        assert_eq!(block.arguments()[0].logical_qubit(), Some(QubitId::new(0)));
     }
 
     #[test]
     fn rejects_duplicate_block_arguments() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
-        let argument =
-            BlockArgument::value(value_id(1))
-                .expect("argument must be valid");
+        let argument = BlockArgument::of_value(value_id(1)).expect("argument must be valid");
 
         block
             .add_argument(argument)
@@ -2424,66 +2289,42 @@ mod tests {
 
         assert_eq!(
             block.add_argument(argument),
-            Err(BlockError::DuplicateArgument {
-                value: value_id(1)
-            })
+            Err(BlockError::DuplicateArgument { value: value_id(1) })
         );
     }
 
     #[test]
     fn supports_unconditional_branch() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
-        let successor =
-            BlockSuccessor::new(block_id(2))
-                .expect("successor must be valid");
+        let successor = BlockSuccessor::new(block_id(2)).expect("successor must be valid");
 
         block
             .terminate_branch(successor)
             .expect("branch must be accepted");
 
         assert!(block.is_terminated());
-        assert_eq!(
-            block.successor_count(),
-            1
-        );
+        assert_eq!(block.successor_count(), 1);
     }
 
     #[test]
     fn supports_conditional_branch() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
-        let then_target =
-            BlockSuccessor::new(block_id(2))
-                .expect("successor must be valid");
+        let then_target = BlockSuccessor::new(block_id(2)).expect("successor must be valid");
 
-        let else_target =
-            BlockSuccessor::new(block_id(3))
-                .expect("successor must be valid");
+        let else_target = BlockSuccessor::new(block_id(3)).expect("successor must be valid");
 
         block
-            .terminate_conditional_branch(
-                value_id(1),
-                then_target,
-                else_target,
-            )
+            .terminate_conditional_branch(value_id(1), then_target, else_target)
             .expect("conditional branch must be accepted");
 
-        assert_eq!(
-            block.successor_count(),
-            2
-        );
+        assert_eq!(block.successor_count(), 2);
     }
 
     #[test]
     fn rejects_mutation_after_termination() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .terminate_unreachable()
@@ -2497,9 +2338,7 @@ mod tests {
 
     #[test]
     fn can_explicitly_reopen_block() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .terminate_unreachable()
@@ -2512,67 +2351,44 @@ mod tests {
             .expect("operation must append after explicit reopen");
 
         assert!(block.is_open());
-        assert_eq!(
-            block.operation_count(),
-            1
-        );
+        assert_eq!(block.operation_count(), 1);
     }
 
     #[test]
     fn supports_return_values() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
-            .terminate_return(vec![
-                value_id(1),
-                value_id(2),
-            ])
+            .terminate_return(vec![value_id(1), value_id(2)])
             .expect("return must be accepted");
 
         assert!(block.is_return_block());
-        assert_eq!(
-            block.return_value_count(),
-            2
-        );
+        assert_eq!(block.return_value_count(), 2);
     }
 
     #[test]
     fn rejects_duplicate_return_values() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         assert_eq!(
-            block.terminate_return(vec![
-                value_id(1),
-                value_id(1),
-            ]),
-            Err(BlockError::DuplicateReturnValue {
-                value: value_id(1)
-            })
+            block.terminate_return(vec![value_id(1), value_id(1),]),
+            Err(BlockError::DuplicateReturnValue { value: value_id(1) })
         );
     }
 
     #[test]
     fn successor_arguments_are_unique() {
-        let result =
-            BlockSuccessor::with_arguments(
-                block_id(2),
-                vec![
-                    SuccessorArgument::new(value_id(1))
-                        .expect("argument must be valid"),
-                    SuccessorArgument::new(value_id(1))
-                        .expect("argument must be valid"),
-                ],
-            );
+        let result = BlockSuccessor::with_arguments(
+            block_id(2),
+            vec![
+                SuccessorArgument::new(value_id(1)).expect("argument must be valid"),
+                SuccessorArgument::new(value_id(1)).expect("argument must be valid"),
+            ],
+        );
 
         assert_eq!(
             result,
-            Err(BlockError::DuplicateSuccessorArgument {
-                value: value_id(1)
-            })
+            Err(BlockError::DuplicateSuccessorArgument { value: value_id(1) })
         );
     }
 
@@ -2580,19 +2396,12 @@ mod tests {
     fn validation_detects_default_block() {
         let block = Block::default();
 
-        assert_eq!(
-            block.validate(),
-            Err(BlockError::InvalidBlockId)
-        );
+        assert_eq!(block.validate(), Err(BlockError::InvalidBlockId));
     }
 
     #[test]
     fn validation_succeeds_for_valid_complex_block() {
-        let mut block =
-            Block::with_kind(
-                block_id(1),
-                BlockKind::Branch,
-            )
+        let mut block = Block::with_kind(block_id(1), BlockKind::Branch)
             .expect("block construction must succeed");
 
         block
@@ -2605,11 +2414,8 @@ mod tests {
 
         block
             .add_argument(
-                BlockArgument::logical_qubit(
-                    value_id(1),
-                    QubitId::new(0),
-                )
-                .expect("argument must be valid"),
+                BlockArgument::of_logical_qubit(value_id(1), QubitId::new(0))
+                    .expect("argument must be valid"),
             )
             .expect("argument must be accepted");
 
@@ -2618,10 +2424,7 @@ mod tests {
             .expect("operation must be accepted");
 
         block
-            .terminate_branch(
-                BlockSuccessor::new(block_id(2))
-                    .expect("successor must be valid"),
-            )
+            .terminate_branch(BlockSuccessor::new(block_id(2)).expect("successor must be valid"))
             .expect("terminator must be accepted");
 
         assert!(block.is_valid());
@@ -2629,9 +2432,7 @@ mod tests {
 
     #[test]
     fn operation_identity_is_independent_of_position() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .append_operation(operation_id(100))
@@ -2647,11 +2448,7 @@ mod tests {
 
         assert_eq!(
             block.operations(),
-            &[
-                operation_id(50),
-                operation_id(100),
-                operation_id(200)
-            ]
+            &[operation_id(50), operation_id(100), operation_id(200)]
         );
 
         assert!(block.contains_operation(operation_id(100)));
@@ -2660,9 +2457,7 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        let mut block =
-            Block::new(block_id(1))
-                .expect("block construction must succeed");
+        let mut block = Block::new(block_id(1)).expect("block construction must succeed");
 
         block
             .append_operation(operation_id(10))
@@ -2670,7 +2465,7 @@ mod tests {
 
         assert_eq!(
             block.to_string(),
-            "basic block1 (0 args, 1 operations, 0 successors)"
+            "basic block:1 (0 args, 1 operations, 0 successors)"
         );
     }
 }

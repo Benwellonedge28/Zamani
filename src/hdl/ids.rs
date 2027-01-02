@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -110,19 +109,14 @@
 //! - The crate module tree compiles and the focused tests pass.
 
 use core::fmt;
-use core::marker::PhantomData;
 use core::num::NonZeroU64;
 use core::str::FromStr;
 
 pub use crate::frontend::ast::node::node_id::NodeId as HdlAstNodeId;
 pub use crate::frontend::semantic::model::ids::{
-    ModuleId as HdlModuleId,
-    SemanticId as HdlDesignId,
-    SemanticIdAllocationError as HdlIdAllocationError,
-    SemanticIdAllocator,
-    SemanticIdParseError as HdlIdParseError,
-    SemanticIdValue,
-    SymbolId as HdlDeclarationId,
+    ModuleId as HdlModuleId, SemanticId as HdlDesignId,
+    SemanticIdAllocationError as HdlIdAllocationError, SemanticIdAllocator,
+    SemanticIdParseError as HdlIdParseError, SemanticIdValue, SymbolId as HdlDeclarationId,
 };
 
 /// The first valid numeric identity in the HDL-owned identity namespaces.
@@ -233,10 +227,7 @@ define_hdl_id!(
     "Identity of one instance of an HDL module or component."
 );
 
-define_hdl_id!(
-    HdlClockDomainId,
-    "Identity of a logical HDL clock domain."
-);
+define_hdl_id!(HdlClockDomainId, "Identity of a logical HDL clock domain.");
 
 define_hdl_id!(
     HdlLibraryId,
@@ -287,25 +278,26 @@ impl HdlIdentityKind {
 /// represents. Separate instance registries should not share or merge numeric
 /// IDs without an explicit namespace/remapping policy.
 #[must_use]
-pub fn instance_id_allocator() -> SemanticIdAllocator<HdlInstanceId> {
+pub const fn instance_id_allocator() -> SemanticIdAllocator<HdlInstanceId> {
     SemanticIdAllocator::new()
 }
 
 /// Construct a checked allocator for HDL clock-domain identities.
 #[must_use]
-pub fn clock_domain_id_allocator() -> SemanticIdAllocator<HdlClockDomainId> {
+pub const fn clock_domain_id_allocator() -> SemanticIdAllocator<HdlClockDomainId> {
     SemanticIdAllocator::new()
 }
 
 /// Construct a checked allocator for HDL library identities.
 #[must_use]
-pub fn library_id_allocator() -> SemanticIdAllocator<HdlLibraryId> {
+pub const fn library_id_allocator() -> SemanticIdAllocator<HdlLibraryId> {
     SemanticIdAllocator::new()
 }
 
 /// Assert at compile time that an ID implements the semantic allocator's
 /// required value contract.
-fn assert_semantic_id_value<I: SemanticIdValue>() {}
+#[cfg(test)]
+const fn assert_semantic_id_value<I: SemanticIdValue>() {}
 
 #[cfg(test)]
 mod tests {
@@ -365,10 +357,19 @@ mod tests {
         let mut first = instance_id_allocator();
         let mut second = instance_id_allocator();
 
-        assert_eq!(first.allocate().expect("first ID"), HdlInstanceId::new(1).unwrap());
-        assert_eq!(first.allocate().expect("second ID"), HdlInstanceId::new(2).unwrap());
+        assert_eq!(
+            first.allocate().expect("first ID"),
+            HdlInstanceId::new(1).unwrap()
+        );
+        assert_eq!(
+            first.allocate().expect("second ID"),
+            HdlInstanceId::new(2).unwrap()
+        );
 
-        assert_eq!(second.allocate().expect("same allocation order"), HdlInstanceId::new(1).unwrap());
+        assert_eq!(
+            second.allocate().expect("same allocation order"),
+            HdlInstanceId::new(1).unwrap()
+        );
         assert_eq!(first.allocated_count(), 2);
         assert_eq!(second.allocated_count(), 1);
     }

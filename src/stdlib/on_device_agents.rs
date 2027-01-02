@@ -33,16 +33,17 @@ impl EdgeRuntime {
         fits
     }
     pub fn run(&self, id: &str, input: &str) -> Option<String> {
-        self.agents
-            .get(id)
-            .map(|a| {
-                println!("[EdgeRuntime] Running agent {} under constraints.", a.id);
-                format!("[Agent {}] ← {}", a.id, &input[..input.len().min(50)])
-            })
+        self.agents.get(id).map(|a| {
+            println!("[EdgeRuntime] Running agent {} under constraints.", a.id);
+            format!("[Agent {}] ← {}", a.id, &input[..input.len().min(50)])
+        })
     }
     pub fn sync_with_nexus(&self, id: &str) -> Result<(), String> {
         if self.agents.contains_key(id) {
-            println!("[EdgeRuntime] Synchronizing agent {} with Global Nexus.", id);
+            println!(
+                "[EdgeRuntime] Synchronizing agent {} with Global Nexus.",
+                id
+            );
             Ok(())
         } else {
             Err(format!("Agent {} not found on device.", id))

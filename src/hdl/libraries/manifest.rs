@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -129,9 +128,7 @@ use serde::{Deserialize, Serialize};
 use crate::hdl::error::{HdlError, HdlResult};
 use crate::hdl::ids::HdlLibraryId;
 use crate::hdl::libraries::registry::{
-    HdlLibraryDependency,
-    HdlLibraryDescriptor,
-    HdlLibraryRegistry,
+    HdlLibraryDependency, HdlLibraryDescriptor, HdlLibraryRegistry,
 };
 
 /// Current supported version of the HDL library manifest schema.
@@ -193,6 +190,10 @@ impl HdlLibraryManifestLibrary {
     /// Construct validated library metadata.
     ///
     /// The identity rules are delegated to the canonical registry descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -204,11 +205,7 @@ impl HdlLibraryManifestLibrary {
 
         // Reuse the canonical identity validation instead of implementing a
         // second set of rules in the manifest layer.
-        HdlLibraryDescriptor::new(
-            namespace.clone(),
-            name.clone(),
-            version.clone(),
-        )?;
+        HdlLibraryDescriptor::new(namespace.clone(), name.clone(), version.clone())?;
 
         Ok(Self {
             namespace,
@@ -246,10 +243,11 @@ impl HdlLibraryManifestLibrary {
     ///
     /// This value is metadata only. It is never opened or treated as proof
     /// that an artifact exists or is trusted.
-    pub fn with_origin(
-        mut self,
-        origin: impl Into<String>,
-    ) -> HdlResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` fails.
+    pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         let origin = origin.into();
 
         // Delegate origin validation to the existing descriptor contract.
@@ -258,7 +256,7 @@ impl HdlLibraryManifestLibrary {
             self.name.clone(),
             self.version.clone(),
         )?
-        .with_origin(origin.clone())?;
+        .with_origin(origin)?;
 
         // Keep the value exactly as accepted by the canonical descriptor.
         self.origin = descriptor.origin().map(str::to_owned);
@@ -282,6 +280,10 @@ impl HdlLibraryManifestDependency {
     /// Construct validated dependency metadata.
     ///
     /// Validation is delegated to the registry's existing dependency type.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -291,11 +293,7 @@ impl HdlLibraryManifestDependency {
         let name = name.into();
         let version_requirement = version_requirement.into();
 
-        HdlLibraryDependency::new(
-            namespace.clone(),
-            name.clone(),
-            version_requirement.clone(),
-        )?;
+        HdlLibraryDependency::new(namespace.clone(), name.clone(), version_requirement.clone())?;
 
         Ok(Self {
             namespace,
@@ -345,6 +343,10 @@ pub struct HdlLibraryManifest {
 
 impl HdlLibraryManifest {
     /// Construct a new manifest using the currently supported schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -364,6 +366,10 @@ impl HdlLibraryManifest {
     ///
     /// This method parses an in-memory string only. It performs no filesystem
     /// access, network access, dependency acquisition, or registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` or `validate` fails.
     pub fn from_toml(source: &str) -> HdlResult<Self> {
         let raw: RawManifest = toml::from_str(source).map_err(|error| {
             HdlError::invalid_input(
@@ -377,8 +383,7 @@ impl HdlLibraryManifest {
                 "hdl.library.manifest.schema_version",
                 format!(
                     "unsupported manifest schema version {}; this implementation supports {}",
-                    raw.schema_version,
-                    HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
+                    raw.schema_version, HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
                 ),
             ));
         }
@@ -421,7 +426,7 @@ impl HdlLibraryManifest {
 
     /// Return the declared library metadata.
     #[must_use]
-    pub fn library(&self) -> &HdlLibraryManifestLibrary {
+    pub const fn library(&self) -> &HdlLibraryManifestLibrary {
         &self.library
     }
 
@@ -433,15 +438,16 @@ impl HdlLibraryManifest {
 
     /// Return whether the manifest declares no dependencies.
     #[must_use]
-    pub fn has_no_dependencies(&self) -> bool {
+    pub const fn has_no_dependencies(&self) -> bool {
         self.dependencies.is_empty()
     }
 
     /// Attach an optional opaque origin description to the library.
-    pub fn with_origin(
-        mut self,
-        origin: impl Into<String>,
-    ) -> HdlResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` or `validate` fails.
+    pub fn with_origin(mut self, origin: impl Into<String>) -> HdlResult<Self> {
         self.library = self.library.with_origin(origin)?;
         self.validate()?;
         Ok(self)
@@ -452,6 +458,10 @@ impl HdlLibraryManifest {
     /// The canonical registry descriptor rejects duplicate dependencies
     /// referring to the same namespace and library name. This method applies
     /// that same rule before returning the new manifest.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn with_dependencies(
         mut self,
         dependencies: Vec<HdlLibraryManifestDependency>,
@@ -463,14 +473,17 @@ impl HdlLibraryManifest {
 
     /// Validate the manifest against the supported schema and registry
     /// descriptor contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `to_descriptor` fails.
     pub fn validate(&self) -> HdlResult<()> {
         if self.schema_version != HDL_LIBRARY_MANIFEST_SCHEMA_VERSION {
             return Err(HdlError::invalid_input(
                 "hdl.library.manifest.schema_version",
                 format!(
                     "unsupported manifest schema version {}; this implementation supports {}",
-                    self.schema_version,
-                    HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
+                    self.schema_version, HDL_LIBRARY_MANIFEST_SCHEMA_VERSION,
                 ),
             ));
         }
@@ -483,6 +496,10 @@ impl HdlLibraryManifest {
     ///
     /// Library identity, origin, dependency metadata, and duplicate dependency
     /// checks are delegated to the existing registry types.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `with_origin` fails.
     pub fn to_descriptor(&self) -> HdlResult<HdlLibraryDescriptor> {
         let mut descriptor = HdlLibraryDescriptor::new(
             self.library.namespace.clone(),
@@ -507,10 +524,11 @@ impl HdlLibraryManifest {
     ///
     /// The registry owns duplicate library identity checks and registry-local
     /// ID allocation. This operation does not resolve or fetch dependencies.
-    pub fn register_into(
-        &self,
-        registry: &mut HdlLibraryRegistry,
-    ) -> HdlResult<HdlLibraryId> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `to_descriptor` fails.
+    pub fn register_into(&self, registry: &mut HdlLibraryRegistry) -> HdlResult<HdlLibraryId> {
         registry.register(self.to_descriptor()?)
     }
 
@@ -518,6 +536,10 @@ impl HdlLibraryManifest {
     ///
     /// Serialization is deterministic for the same manifest value and schema.
     /// It does not create or write a file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlError`] when `validate` fails.
     pub fn to_toml(&self) -> HdlResult<String> {
         self.validate()?;
 
@@ -564,8 +586,7 @@ version = "1.0.0"
 
     #[test]
     fn parses_minimal_manifest() {
-        let manifest =
-            HdlLibraryManifest::from_toml(MINIMAL_MANIFEST).expect("valid manifest");
+        let manifest = HdlLibraryManifest::from_toml(MINIMAL_MANIFEST).expect("valid manifest");
 
         assert_eq!(manifest.schema_version(), 1);
         assert_eq!(manifest.library().namespace(), "example.org");
@@ -576,10 +597,8 @@ version = "1.0.0"
 
     #[test]
     fn rejects_invalid_toml() {
-        let error = HdlLibraryManifest::from_toml(
-            "schema_version = [not valid TOML",
-        )
-        .expect_err("malformed TOML must fail");
+        let error = HdlLibraryManifest::from_toml("schema_version = [not valid TOML")
+            .expect_err("malformed TOML must fail");
 
         assert!(error.message().contains("TOML"));
     }
@@ -659,8 +678,7 @@ name = "primitives"
 version_requirement = "^1.0.0"
 "#;
 
-        let manifest =
-            HdlLibraryManifest::from_toml(source).expect("valid manifest");
+        let manifest = HdlLibraryManifest::from_toml(source).expect("valid manifest");
         let descriptor = manifest
             .to_descriptor()
             .expect("descriptor conversion succeeds");
@@ -670,10 +688,7 @@ version_requirement = "^1.0.0"
         assert_eq!(descriptor.identity().version(), "1.0.0");
         assert_eq!(descriptor.origin(), Some("workspace:logic"));
         assert_eq!(descriptor.dependencies().len(), 1);
-        assert_eq!(
-            descriptor.dependencies()[0].version_requirement(),
-            "^1.0.0",
-        );
+        assert_eq!(descriptor.dependencies()[0].version_requirement(), "^1.0.0",);
     }
 
     #[test]
@@ -736,23 +751,17 @@ name = "primitives"
 version_requirement = "^1.0.0"
 "#;
 
-        let original =
-            HdlLibraryManifest::from_toml(source).expect("valid manifest");
+        let original = HdlLibraryManifest::from_toml(source).expect("valid manifest");
         let serialized = original.to_toml().expect("serialization succeeds");
-        let reparsed =
-            HdlLibraryManifest::from_toml(&serialized).expect("round-trip parses");
+        let reparsed = HdlLibraryManifest::from_toml(&serialized).expect("round-trip parses");
 
         assert_eq!(original, reparsed);
     }
 
     #[test]
     fn registration_uses_the_existing_registry_contract() {
-        let manifest = HdlLibraryManifest::new(
-            "example.org",
-            "logic",
-            "1.0.0",
-        )
-        .expect("valid manifest");
+        let manifest =
+            HdlLibraryManifest::new("example.org", "logic", "1.0.0").expect("valid manifest");
 
         let mut registry = HdlLibraryRegistry::new();
         let id = manifest
@@ -772,21 +781,13 @@ version_requirement = "^1.0.0"
 
     #[test]
     fn failed_registration_does_not_replace_existing_library() {
-        let original = HdlLibraryManifest::new(
-            "example.org",
-            "logic",
-            "1.0.0",
-        )
-        .expect("valid manifest");
+        let original =
+            HdlLibraryManifest::new("example.org", "logic", "1.0.0").expect("valid manifest");
 
-        let replacement = HdlLibraryManifest::new(
-            "example.org",
-            "logic",
-            "1.0.0",
-        )
-        .expect("valid manifest")
-        .with_origin("different-origin")
-        .expect("valid origin");
+        let replacement = HdlLibraryManifest::new("example.org", "logic", "1.0.0")
+            .expect("valid manifest")
+            .with_origin("different-origin")
+            .expect("valid origin");
 
         let mut registry = HdlLibraryRegistry::new();
         let id = original
@@ -802,8 +803,7 @@ version_requirement = "^1.0.0"
     #[test]
     fn rejects_empty_or_whitespace_origin() {
         let manifest =
-            HdlLibraryManifest::new("example.org", "logic", "1.0.0")
-                .expect("valid manifest");
+            HdlLibraryManifest::new("example.org", "logic", "1.0.0").expect("valid manifest");
 
         assert!(manifest.clone().with_origin("").is_err());
         assert!(manifest.with_origin("  ").is_err());
@@ -812,8 +812,7 @@ version_requirement = "^1.0.0"
     #[test]
     fn manifest_schema_version_is_not_library_version() {
         let manifest =
-            HdlLibraryManifest::new("example.org", "logic", "2026.10")
-                .expect("valid manifest");
+            HdlLibraryManifest::new("example.org", "logic", "2026.10").expect("valid manifest");
 
         assert_eq!(
             manifest.schema_version(),

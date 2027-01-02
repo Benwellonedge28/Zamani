@@ -388,11 +388,13 @@ pub enum MemoryErrorCode {
 
 impl MemoryErrorCode {
     /// Returns the stable numeric representation of this code.
+    #[must_use]
     pub const fn as_u16(self) -> u16 {
         self as u16
     }
 
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidArgument => "QM001",
@@ -473,6 +475,7 @@ impl MemoryErrorCode {
     }
 
     /// Returns the broad category of this error.
+    #[must_use]
     pub const fn category(self) -> MemoryErrorCategory {
         match self {
             Self::InvalidArgument
@@ -536,9 +539,9 @@ impl MemoryErrorCode {
             | Self::SynchronizationTimeout
             | Self::ConcurrencyConflict => MemoryErrorCategory::Concurrency,
 
-            Self::MigrationError
-            | Self::MigrationResourceExceeded
-            | Self::CompactionError => MemoryErrorCategory::Lifecycle,
+            Self::MigrationError | Self::MigrationResourceExceeded | Self::CompactionError => {
+                MemoryErrorCategory::Lifecycle
+            }
 
             Self::HostMemoryError
             | Self::DeviceMemoryError
@@ -547,13 +550,12 @@ impl MemoryErrorCode {
             | Self::BackendRejected
             | Self::BackendCapabilityUnavailable => MemoryErrorCategory::Backend,
 
-            Self::InvariantViolation | Self::InternalError => {
-                MemoryErrorCategory::Internal
-            }
+            Self::InvariantViolation | Self::InternalError => MemoryErrorCategory::Internal,
         }
     }
 
     /// Returns whether this error represents invalid caller input.
+    #[must_use]
     pub const fn is_validation(self) -> bool {
         matches!(self.category(), MemoryErrorCategory::Validation)
     }
@@ -562,6 +564,7 @@ impl MemoryErrorCode {
     /// potentially meaningful.
     ///
     /// This is deliberately conservative.
+    #[must_use]
     pub const fn is_potentially_retryable(self) -> bool {
         matches!(
             self,
@@ -630,6 +633,7 @@ pub enum MemoryErrorCategory {
 
 impl MemoryErrorCategory {
     /// Stable machine-readable category name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Validation => "validation",
@@ -671,6 +675,7 @@ pub struct ErrorContext {
 
 impl ErrorContext {
     /// Creates an empty context.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             operation: None,
@@ -680,82 +685,90 @@ impl ErrorContext {
     }
 
     /// Sets the logical operation name.
-    pub fn with_operation(
-        mut self,
-        operation: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_operation` fails.
+    pub fn with_operation(mut self, operation: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_operation(operation)?;
         Ok(self)
     }
 
     /// Sets the logical resource name.
-    pub fn with_resource(
-        mut self,
-        resource: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_resource` fails.
+    pub fn with_resource(mut self, resource: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_resource(resource)?;
         Ok(self)
     }
 
     /// Sets additional safe diagnostic detail.
-    pub fn with_detail(
-        mut self,
-        detail: impl Into<String>,
-    ) -> Result<Self, MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `set_detail` fails.
+    pub fn with_detail(mut self, detail: impl Into<String>) -> Result<Self, MemoryError> {
         self.set_detail(detail)?;
         Ok(self)
     }
 
     /// Sets the operation name in-place.
-    pub fn set_operation(
-        &mut self,
-        operation: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
+    pub fn set_operation(&mut self, operation: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("operation", operation.into(), MAX_OPERATION_NAME_LENGTH)?;
         self.operation = Some(value);
         Ok(())
     }
 
     /// Sets the resource name in-place.
-    pub fn set_resource(
-        &mut self,
-        resource: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
+    pub fn set_resource(&mut self, resource: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("resource", resource.into(), MAX_CONTEXT_LENGTH)?;
         self.resource = Some(value);
         Ok(())
     }
 
     /// Sets diagnostic detail in-place.
-    pub fn set_detail(
-        &mut self,
-        detail: impl Into<String>,
-    ) -> Result<(), MemoryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_context` fails.
+    pub fn set_detail(&mut self, detail: impl Into<String>) -> Result<(), MemoryError> {
         let value = validate_context("detail", detail.into(), MAX_CONTEXT_LENGTH)?;
         self.detail = Some(value);
         Ok(())
     }
 
     /// Returns the operation name, if present.
+    #[must_use]
     pub fn operation(&self) -> Option<&str> {
         self.operation.as_deref()
     }
 
     /// Returns the resource name, if present.
+    #[must_use]
     pub fn resource(&self) -> Option<&str> {
         self.resource.as_deref()
     }
 
     /// Returns diagnostic detail, if present.
+    #[must_use]
     pub fn detail(&self) -> Option<&str> {
         self.detail.as_deref()
     }
 
     /// Returns whether the context contains no fields.
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.operation.is_none()
-            && self.resource.is_none()
-            && self.detail.is_none()
+        self.operation.is_none() && self.resource.is_none() && self.detail.is_none()
     }
 }
 
@@ -774,11 +787,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Validation
     // -------------------------------------------------------------------------
-
     /// Invalid argument supplied to a memory operation.
     #[error(
         "{code}: invalid argument `{argument}`{context}",
-        code = .code(),
+        code = self.code(),
         context = format_context(.context.as_ref())
     )]
     InvalidArgument {
@@ -792,7 +804,7 @@ pub enum MemoryError {
     /// Identifier validation failed.
     #[error(
         "{code}: invalid identifier `{identifier}`{context}",
-        code = .code(),
+        code = self.code(),
         context = format_context(.context.as_ref())
     )]
     InvalidIdentifier {
@@ -806,7 +818,7 @@ pub enum MemoryError {
     /// An index was outside the valid domain.
     #[error(
         "{code}: index {index} is out of bounds for `{resource}` with length {length}",
-        code = .code()
+        code = self.code()
     )]
     OutOfBounds {
         /// Requested index.
@@ -822,7 +834,7 @@ pub enum MemoryError {
     /// Checked arithmetic overflowed.
     #[error(
         "{code}: arithmetic overflow while computing `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     ArithmeticOverflow {
         /// Operation being calculated.
@@ -832,11 +844,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Allocation / resource limits
     // -------------------------------------------------------------------------
-
     /// An allocation request could not be satisfied.
     #[error(
         "{code}: allocation of {requested_bytes} bytes failed; available capacity: {available_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     AllocationFailed {
         /// Requested bytes.
@@ -849,7 +860,7 @@ pub enum MemoryError {
     /// A memory budget would be exceeded.
     #[error(
         "{code}: memory budget `{budget}` exceeded: requested {requested_bytes} bytes, remaining {remaining_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     BudgetExceeded {
         /// Budget name.
@@ -865,7 +876,7 @@ pub enum MemoryError {
     /// A configured hard memory limit would be exceeded.
     #[error(
         "{code}: memory limit `{limit}` exceeded: requested {requested_bytes} bytes, maximum {maximum_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     MemoryLimitExceeded {
         /// Limit name.
@@ -881,7 +892,7 @@ pub enum MemoryError {
     /// Maximum allocation count exceeded.
     #[error(
         "{code}: allocation count limit exceeded: requested count {requested_count}, maximum {maximum_count}",
-        code = .code()
+        code = self.code()
     )]
     AllocationCountExceeded {
         /// Requested resulting count.
@@ -894,7 +905,7 @@ pub enum MemoryError {
     /// A memory reservation could not be created or committed.
     #[error(
         "{code}: memory reservation failed for {requested_bytes} bytes: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ReservationFailed {
         /// Requested bytes.
@@ -907,7 +918,7 @@ pub enum MemoryError {
     /// Memory-pool operation failed.
     #[error(
         "{code}: memory pool operation failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     PoolError {
         /// Safe reason.
@@ -917,7 +928,7 @@ pub enum MemoryError {
     /// Memory address is invalid for the requested operation.
     #[error(
         "{code}: invalid memory address for `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     InvalidAddress {
         /// Operation being performed.
@@ -927,11 +938,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Layout / indexing
     // -------------------------------------------------------------------------
-
     /// Memory layout is invalid.
     #[error(
         "{code}: invalid memory layout: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidLayout {
         /// Safe reason.
@@ -941,7 +951,7 @@ pub enum MemoryError {
     /// Tensor/state shape is invalid.
     #[error(
         "{code}: invalid shape: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidShape {
         /// Safe reason.
@@ -951,7 +961,7 @@ pub enum MemoryError {
     /// Dimension is invalid.
     #[error(
         "{code}: invalid dimension `{dimension}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidDimension {
         /// Dimension name.
@@ -964,7 +974,7 @@ pub enum MemoryError {
     /// Logical-to-physical permutation is invalid.
     #[error(
         "{code}: invalid qubit permutation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidPermutation {
         /// Safe reason.
@@ -974,7 +984,7 @@ pub enum MemoryError {
     /// General index calculation is invalid.
     #[error(
         "{code}: invalid index for `{resource}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidIndex {
         /// Resource being indexed.
@@ -987,7 +997,7 @@ pub enum MemoryError {
     /// A non-owning memory view cannot be constructed safely.
     #[error(
         "{code}: invalid memory view: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidView {
         /// Safe reason.
@@ -997,7 +1007,7 @@ pub enum MemoryError {
     /// A memory/state slice cannot be constructed safely.
     #[error(
         "{code}: invalid slice: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidSlice {
         /// Safe reason.
@@ -1007,11 +1017,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Ownership / lifetime
     // -------------------------------------------------------------------------
-
     /// Aliasing rules were violated.
     #[error(
         "{code}: aliasing violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     AliasingViolation {
         /// Safe reason.
@@ -1021,7 +1030,7 @@ pub enum MemoryError {
     /// An object was accessed outside its valid lifetime.
     #[error(
         "{code}: lifetime violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     LifetimeViolation {
         /// Safe reason.
@@ -1031,7 +1040,7 @@ pub enum MemoryError {
     /// A released object was accessed.
     #[error(
         "{code}: use-after-release for `{resource}`",
-        code = .code()
+        code = self.code()
     )]
     UseAfterRelease {
         /// Resource identifier.
@@ -1041,7 +1050,7 @@ pub enum MemoryError {
     /// Ownership rules were violated.
     #[error(
         "{code}: ownership violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     OwnershipViolation {
         /// Safe reason.
@@ -1051,7 +1060,7 @@ pub enum MemoryError {
     /// Logical quantum-memory operation failed.
     #[error(
         "{code}: logical memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     LogicalMemoryError {
         /// Safe reason.
@@ -1061,7 +1070,7 @@ pub enum MemoryError {
     /// Classical companion-memory operation failed.
     #[error(
         "{code}: classical memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ClassicalMemoryError {
         /// Safe reason.
@@ -1071,11 +1080,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Quantum state
     // -------------------------------------------------------------------------
-
     /// State dimensions do not match the requested operation.
     #[error(
         "{code}: state dimension mismatch: expected {expected}, actual {actual}",
-        code = .code()
+        code = self.code()
     )]
     StateDimensionMismatch {
         /// Expected dimension.
@@ -1088,7 +1096,7 @@ pub enum MemoryError {
     /// Quantum state failed mathematical validation.
     #[error(
         "{code}: invalid quantum state: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidState {
         /// Safe reason.
@@ -1098,7 +1106,7 @@ pub enum MemoryError {
     /// A non-finite scalar was detected.
     #[error(
         "{code}: non-finite quantum value detected at index {index}",
-        code = .code()
+        code = self.code()
     )]
     NonFiniteValue {
         /// Index at which the value was detected.
@@ -1108,7 +1116,7 @@ pub enum MemoryError {
     /// A pure state was not normalized.
     #[error(
         "{code}: state is not normalized: norm={norm}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     NotNormalized {
         /// Observed norm.
@@ -1121,7 +1129,7 @@ pub enum MemoryError {
     /// A density matrix is not Hermitian.
     #[error(
         "{code}: density matrix is not Hermitian: maximum deviation={maximum_deviation}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     NotHermitian {
         /// Maximum observed Hermiticity deviation.
@@ -1134,7 +1142,7 @@ pub enum MemoryError {
     /// Density-matrix trace is invalid.
     #[error(
         "{code}: invalid density-matrix trace: trace={trace}, tolerance={tolerance}",
-        code = .code()
+        code = self.code()
     )]
     InvalidTrace {
         /// Observed trace.
@@ -1147,7 +1155,7 @@ pub enum MemoryError {
     /// Probability is invalid.
     #[error(
         "{code}: invalid probability {probability}: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidProbability {
         /// Probability value.
@@ -1160,7 +1168,7 @@ pub enum MemoryError {
     /// A state representation invariant was violated.
     #[error(
         "{code}: quantum-state invariant violated: {reason}",
-        code = .code()
+        code = self.code()
     )]
     StateInvariantViolation {
         /// Safe reason.
@@ -1170,11 +1178,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Capability
     // -------------------------------------------------------------------------
-
     /// Requested representation is unavailable.
     #[error(
         "{code}: unsupported quantum-state representation `{representation}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedRepresentation {
         /// Representation identifier.
@@ -1183,12 +1190,12 @@ pub enum MemoryError {
 
     /// Conversion between representations is unavailable.
     #[error(
-        "{code}: unsupported state conversion from `{source}` to `{destination}`",
-        code = .code()
+        "{code}: unsupported state conversion from `{origin}` to `{destination}`",
+        code = self.code()
     )]
     UnsupportedConversion {
         /// Source representation.
-        source: String,
+        origin: String,
 
         /// Destination representation.
         destination: String,
@@ -1197,7 +1204,7 @@ pub enum MemoryError {
     /// Requested memory operation is unavailable.
     #[error(
         "{code}: unsupported memory operation `{operation}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedOperation {
         /// Operation identifier.
@@ -1207,7 +1214,7 @@ pub enum MemoryError {
     /// Requested numerical precision is unavailable.
     #[error(
         "{code}: unsupported precision `{precision}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedPrecision {
         /// Precision identifier.
@@ -1217,7 +1224,7 @@ pub enum MemoryError {
     /// Requested storage location is unavailable.
     #[error(
         "{code}: unsupported storage location `{location}`",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedStorageLocation {
         /// Storage-location identifier.
@@ -1227,11 +1234,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Measurement / reset
     // -------------------------------------------------------------------------
-
     /// Measurement request failed validation or execution.
     #[error(
         "{code}: measurement error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     MeasurementError {
         /// Safe reason.
@@ -1241,7 +1247,7 @@ pub enum MemoryError {
     /// Measurement probabilities are inconsistent.
     #[error(
         "{code}: invalid measurement probabilities: {reason}",
-        code = .code()
+        code = self.code()
     )]
     MeasurementProbabilityError {
         /// Safe reason.
@@ -1251,7 +1257,7 @@ pub enum MemoryError {
     /// Measurement collapse failed.
     #[error(
         "{code}: measurement collapse failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CollapseError {
         /// Safe reason.
@@ -1261,7 +1267,7 @@ pub enum MemoryError {
     /// Reset failed.
     #[error(
         "{code}: quantum reset failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ResetError {
         /// Safe reason.
@@ -1271,11 +1277,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Persistence
     // -------------------------------------------------------------------------
-
     /// Serialization failed.
     #[error(
         "{code}: serialization failed for format `{format}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     SerializationError {
         /// Serialization format.
@@ -1288,7 +1293,7 @@ pub enum MemoryError {
     /// Deserialization failed.
     #[error(
         "{code}: deserialization failed for format `{format}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DeserializationError {
         /// Serialization format.
@@ -1301,7 +1306,7 @@ pub enum MemoryError {
     /// Snapshot validation failed.
     #[error(
         "{code}: invalid snapshot: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidSnapshot {
         /// Safe reason.
@@ -1311,7 +1316,7 @@ pub enum MemoryError {
     /// Checkpoint validation failed.
     #[error(
         "{code}: invalid checkpoint: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvalidCheckpoint {
         /// Safe reason.
@@ -1321,7 +1326,7 @@ pub enum MemoryError {
     /// Persisted schema version is unsupported.
     #[error(
         "{code}: unsupported schema version for `{schema}`: version {version}",
-        code = .code()
+        code = self.code()
     )]
     UnsupportedSchemaVersion {
         /// Schema identifier.
@@ -1334,7 +1339,7 @@ pub enum MemoryError {
     /// Persisted data is corrupt or incomplete.
     #[error(
         "{code}: corrupt data: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CorruptData {
         /// Safe reason.
@@ -1344,7 +1349,7 @@ pub enum MemoryError {
     /// Integrity verification failed.
     #[error(
         "{code}: integrity verification failed for `{resource}`",
-        code = .code()
+        code = self.code()
     )]
     IntegrityError {
         /// Resource whose integrity failed.
@@ -1354,11 +1359,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Coherence / synchronization
     // -------------------------------------------------------------------------
-
     /// Memory coherence state is invalid.
     #[error(
         "{code}: memory coherence error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CoherenceError {
         /// Safe reason.
@@ -1368,7 +1372,7 @@ pub enum MemoryError {
     /// Synchronization failed.
     #[error(
         "{code}: memory synchronization failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     SynchronizationError {
         /// Safe reason.
@@ -1377,18 +1381,21 @@ pub enum MemoryError {
 
     /// Synchronization exceeded its allowed timeout.
     #[error(
-        "{code}: memory synchronization timed out after {timeout_ms} ms",
-        code = .code()
+        "{code}: memory synchronization timed out after {timeout_ms} ms: {reason}",
+        code = self.code()
     )]
     SynchronizationTimeout {
         /// Timeout in milliseconds.
         timeout_ms: u64,
+
+        /// What was waiting when the timeout expired.
+        reason: String,
     },
 
     /// Concurrent operations conflicted.
     #[error(
         "{code}: concurrent memory operation conflict: {reason}",
-        code = .code()
+        code = self.code()
     )]
     ConcurrencyConflict {
         /// Safe reason.
@@ -1398,15 +1405,14 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Migration / lifecycle
     // -------------------------------------------------------------------------
-
     /// State migration failed.
     #[error(
-        "{code}: memory migration failed from `{source}` to `{destination}`: {reason}",
-        code = .code()
+        "{code}: memory migration failed from `{origin}` to `{destination}`: {reason}",
+        code = self.code()
     )]
     MigrationError {
         /// Source representation/location.
-        source: String,
+        origin: String,
 
         /// Destination representation/location.
         destination: String,
@@ -1418,7 +1424,7 @@ pub enum MemoryError {
     /// Migration would exceed available resources.
     #[error(
         "{code}: migration resource requirement of {required_bytes} bytes exceeds available {available_bytes} bytes",
-        code = .code()
+        code = self.code()
     )]
     MigrationResourceExceeded {
         /// Required bytes.
@@ -1431,7 +1437,7 @@ pub enum MemoryError {
     /// Memory compaction failed.
     #[error(
         "{code}: memory compaction failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     CompactionError {
         /// Safe reason.
@@ -1441,11 +1447,10 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Backend / hardware
     // -------------------------------------------------------------------------
-
     /// Host-memory provider failed.
     #[error(
         "{code}: host-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     HostMemoryError {
         /// Safe reason.
@@ -1455,7 +1460,7 @@ pub enum MemoryError {
     /// Device/GPU memory provider failed.
     #[error(
         "{code}: device-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DeviceMemoryError {
         /// Safe reason.
@@ -1465,7 +1470,7 @@ pub enum MemoryError {
     /// Distributed-memory provider failed.
     #[error(
         "{code}: distributed-memory provider failed: {reason}",
-        code = .code()
+        code = self.code()
     )]
     DistributedMemoryError {
         /// Safe reason.
@@ -1475,7 +1480,7 @@ pub enum MemoryError {
     /// Backend-native memory operation failed.
     #[error(
         "{code}: backend memory operation failed for `{backend}`: {reason}",
-        code = .code()
+        code = self.code()
     )]
     BackendMemoryError {
         /// Backend identifier.
@@ -1488,7 +1493,7 @@ pub enum MemoryError {
     /// Backend rejected an otherwise structurally valid request.
     #[error(
         "{code}: backend `{backend}` rejected memory operation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     BackendRejected {
         /// Backend identifier.
@@ -1501,7 +1506,7 @@ pub enum MemoryError {
     /// Backend lacks a requested memory capability.
     #[error(
         "{code}: backend `{backend}` does not provide capability `{capability}`",
-        code = .code()
+        code = self.code()
     )]
     BackendCapabilityUnavailable {
         /// Backend identifier.
@@ -1514,14 +1519,13 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Internal
     // -------------------------------------------------------------------------
-
     /// A required memory invariant was violated.
     ///
     /// This represents a programming/implementation failure rather than
     /// ordinary user input failure.
     #[error(
         "{code}: memory invariant violation: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InvariantViolation {
         /// Safe reason.
@@ -1531,7 +1535,7 @@ pub enum MemoryError {
     /// An internal implementation failure occurred.
     #[error(
         "{code}: internal memory error: {reason}",
-        code = .code()
+        code = self.code()
     )]
     InternalError {
         /// Safe reason.
@@ -1541,9 +1545,8 @@ pub enum MemoryError {
     // -------------------------------------------------------------------------
     // Wrapped standard-library source errors
     // -------------------------------------------------------------------------
-
     /// Standard-library I/O operation failed.
-    #[error("{code}: I/O error: {source}", code = .code(), source)]
+    #[error("{code}: I/O error: {source}", code = self.code())]
     Io {
         /// Underlying I/O error.
         #[source]
@@ -1551,7 +1554,7 @@ pub enum MemoryError {
     },
 
     /// Integer conversion failed.
-    #[error("{code}: integer conversion failed: {source}", code = .code(), source)]
+    #[error("{code}: integer conversion failed: {source}", code = self.code())]
     IntegerConversion {
         /// Underlying conversion error.
         #[source]
@@ -1565,6 +1568,11 @@ pub enum MemoryError {
 
 impl MemoryError {
     /// Returns the stable machine-readable error code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn code(&self) -> MemoryErrorCode {
         match self {
             Self::InvalidArgument { .. } => MemoryErrorCode::InvalidArgument,
@@ -1575,9 +1583,7 @@ impl MemoryError {
             Self::AllocationFailed { .. } => MemoryErrorCode::AllocationFailed,
             Self::BudgetExceeded { .. } => MemoryErrorCode::BudgetExceeded,
             Self::MemoryLimitExceeded { .. } => MemoryErrorCode::MemoryLimitExceeded,
-            Self::AllocationCountExceeded { .. } => {
-                MemoryErrorCode::AllocationCountExceeded
-            }
+            Self::AllocationCountExceeded { .. } => MemoryErrorCode::AllocationCountExceeded,
             Self::ReservationFailed { .. } => MemoryErrorCode::ReservationFailed,
             Self::PoolError { .. } => MemoryErrorCode::PoolError,
             Self::InvalidAddress { .. } => MemoryErrorCode::InvalidAddress,
@@ -1595,32 +1601,22 @@ impl MemoryError {
             Self::UseAfterRelease { .. } => MemoryErrorCode::UseAfterRelease,
             Self::OwnershipViolation { .. } => MemoryErrorCode::OwnershipViolation,
             Self::LogicalMemoryError { .. } => MemoryErrorCode::LogicalMemoryError,
-            Self::ClassicalMemoryError { .. } => {
-                MemoryErrorCode::ClassicalMemoryError
-            }
+            Self::ClassicalMemoryError { .. } => MemoryErrorCode::ClassicalMemoryError,
 
-            Self::StateDimensionMismatch { .. } => {
-                MemoryErrorCode::StateDimensionMismatch
-            }
+            Self::StateDimensionMismatch { .. } => MemoryErrorCode::StateDimensionMismatch,
             Self::InvalidState { .. } => MemoryErrorCode::InvalidState,
             Self::NonFiniteValue { .. } => MemoryErrorCode::NonFiniteValue,
             Self::NotNormalized { .. } => MemoryErrorCode::NotNormalized,
             Self::NotHermitian { .. } => MemoryErrorCode::NotHermitian,
             Self::InvalidTrace { .. } => MemoryErrorCode::InvalidTrace,
             Self::InvalidProbability { .. } => MemoryErrorCode::InvalidProbability,
-            Self::StateInvariantViolation { .. } => {
-                MemoryErrorCode::StateInvariantViolation
-            }
+            Self::StateInvariantViolation { .. } => MemoryErrorCode::StateInvariantViolation,
 
-            Self::UnsupportedRepresentation { .. } => {
-                MemoryErrorCode::UnsupportedRepresentation
-            }
+            Self::UnsupportedRepresentation { .. } => MemoryErrorCode::UnsupportedRepresentation,
             Self::UnsupportedConversion { .. } => MemoryErrorCode::UnsupportedConversion,
             Self::UnsupportedOperation { .. } => MemoryErrorCode::UnsupportedOperation,
             Self::UnsupportedPrecision { .. } => MemoryErrorCode::UnsupportedPrecision,
-            Self::UnsupportedStorageLocation { .. } => {
-                MemoryErrorCode::UnsupportedStorageLocation
-            }
+            Self::UnsupportedStorageLocation { .. } => MemoryErrorCode::UnsupportedStorageLocation,
 
             Self::MeasurementError { .. } => MemoryErrorCode::MeasurementError,
             Self::MeasurementProbabilityError { .. } => {
@@ -1633,34 +1629,22 @@ impl MemoryError {
             Self::DeserializationError { .. } => MemoryErrorCode::DeserializationError,
             Self::InvalidSnapshot { .. } => MemoryErrorCode::InvalidSnapshot,
             Self::InvalidCheckpoint { .. } => MemoryErrorCode::InvalidCheckpoint,
-            Self::UnsupportedSchemaVersion { .. } => {
-                MemoryErrorCode::UnsupportedSchemaVersion
-            }
+            Self::UnsupportedSchemaVersion { .. } => MemoryErrorCode::UnsupportedSchemaVersion,
             Self::CorruptData { .. } => MemoryErrorCode::CorruptData,
             Self::IntegrityError { .. } => MemoryErrorCode::IntegrityError,
 
             Self::CoherenceError { .. } => MemoryErrorCode::CoherenceError,
-            Self::SynchronizationError { .. } => {
-                MemoryErrorCode::SynchronizationError
-            }
-            Self::SynchronizationTimeout { .. } => {
-                MemoryErrorCode::SynchronizationTimeout
-            }
-            Self::ConcurrencyConflict { .. } => {
-                MemoryErrorCode::ConcurrencyConflict
-            }
+            Self::SynchronizationError { .. } => MemoryErrorCode::SynchronizationError,
+            Self::SynchronizationTimeout { .. } => MemoryErrorCode::SynchronizationTimeout,
+            Self::ConcurrencyConflict { .. } => MemoryErrorCode::ConcurrencyConflict,
 
             Self::MigrationError { .. } => MemoryErrorCode::MigrationError,
-            Self::MigrationResourceExceeded { .. } => {
-                MemoryErrorCode::MigrationResourceExceeded
-            }
+            Self::MigrationResourceExceeded { .. } => MemoryErrorCode::MigrationResourceExceeded,
             Self::CompactionError { .. } => MemoryErrorCode::CompactionError,
 
             Self::HostMemoryError { .. } => MemoryErrorCode::HostMemoryError,
             Self::DeviceMemoryError { .. } => MemoryErrorCode::DeviceMemoryError,
-            Self::DistributedMemoryError { .. } => {
-                MemoryErrorCode::DistributedMemoryError
-            }
+            Self::DistributedMemoryError { .. } => MemoryErrorCode::DistributedMemoryError,
             Self::BackendMemoryError { .. } => MemoryErrorCode::BackendMemoryError,
             Self::BackendRejected { .. } => MemoryErrorCode::BackendRejected,
             Self::BackendCapabilityUnavailable { .. } => {
@@ -1676,27 +1660,32 @@ impl MemoryError {
     }
 
     /// Returns the broad error category.
+    #[must_use]
     pub const fn category(&self) -> MemoryErrorCategory {
         self.code().category()
     }
 
     /// Returns true when the error represents invalid caller input.
+    #[must_use]
     pub const fn is_validation(&self) -> bool {
         self.code().is_validation()
     }
 
     /// Returns true when retrying may be meaningful after environmental state
     /// changes.
+    #[must_use]
     pub const fn is_potentially_retryable(&self) -> bool {
         self.code().is_potentially_retryable()
     }
 
     /// Returns the stable schema identifier.
+    #[must_use]
     pub const fn schema_id() -> &'static str {
         MEMORY_ERROR_SCHEMA_ID
     }
 
     /// Returns the current error-schema version.
+    #[must_use]
     pub const fn schema_version() -> u16 {
         MEMORY_ERROR_SCHEMA_VERSION
     }
@@ -1707,6 +1696,7 @@ impl MemoryError {
     /// variants where adding context would make the public structure less
     /// useful. Callers may instead use their own higher-level diagnostic
     /// wrapper.
+    #[must_use]
     pub fn with_context(self, context: ErrorContext) -> Self {
         if context.is_empty() {
             return self;
@@ -1718,12 +1708,10 @@ impl MemoryError {
                 context: Some(context),
             },
 
-            Self::InvalidIdentifier { identifier, .. } => {
-                Self::InvalidIdentifier {
-                    identifier,
-                    context: Some(context),
-                }
-            }
+            Self::InvalidIdentifier { identifier, .. } => Self::InvalidIdentifier {
+                identifier,
+                context: Some(context),
+            },
 
             other => other,
         }
@@ -1759,10 +1747,272 @@ impl MemoryError {
         }
     }
 
+    /// Creates an unsupported-operation error that names what the operation
+    /// was attempted on (a representation, provider or backend).
+    pub fn unsupported_operation_for(
+        operation: impl Into<String>,
+        target: impl fmt::Display,
+    ) -> Self {
+        Self::UnsupportedOperation {
+            operation: format!("{} (on {target})", operation.into()),
+        }
+    }
+
     /// Creates an invariant-violation error.
     pub fn invariant_violation(reason: impl Into<String>) -> Self {
         Self::InvariantViolation {
             reason: reason.into(),
+        }
+    }
+
+    /// Creates the error variant that belongs to `code`, carrying `message`
+    /// as its reason.
+    ///
+    /// Variants whose fields are numeric only (for example a norm and a
+    /// tolerance) cannot carry a message; those codes map to the closest
+    /// reason-carrying variant in the same category so the message is never
+    /// lost.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub fn from_code(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        let reason = message.into();
+        match code {
+            MemoryErrorCode::InvalidArgument => Self::invalid_argument(reason),
+            MemoryErrorCode::InvalidIdentifier => Self::invalid_identifier(reason),
+            MemoryErrorCode::OutOfBounds => Self::InvalidIndex {
+                resource: String::from("memory"),
+                reason,
+            },
+            MemoryErrorCode::ArithmeticOverflow => Self::arithmetic_overflow(reason),
+            MemoryErrorCode::AllocationFailed => Self::ReservationFailed {
+                requested_bytes: 0,
+                reason,
+            },
+            MemoryErrorCode::BudgetExceeded => Self::BudgetExceeded {
+                budget: reason,
+                requested_bytes: 0,
+                remaining_bytes: 0,
+            },
+            MemoryErrorCode::MemoryLimitExceeded => Self::memory_limit_exceeded(reason),
+            MemoryErrorCode::AllocationCountExceeded => Self::PoolError { reason },
+            MemoryErrorCode::ReservationFailed => Self::ReservationFailed {
+                requested_bytes: 0,
+                reason,
+            },
+            MemoryErrorCode::PoolError => Self::PoolError { reason },
+            MemoryErrorCode::InvalidAddress => Self::InvalidAddress { operation: reason },
+            MemoryErrorCode::InvalidLayout => Self::InvalidLayout { reason },
+            MemoryErrorCode::InvalidShape => Self::InvalidShape { reason },
+            MemoryErrorCode::InvalidDimension => Self::InvalidDimension {
+                dimension: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::InvalidPermutation => Self::InvalidPermutation { reason },
+            MemoryErrorCode::InvalidIndex => Self::InvalidIndex {
+                resource: String::from("memory"),
+                reason,
+            },
+            MemoryErrorCode::InvalidView => Self::InvalidView { reason },
+            MemoryErrorCode::InvalidSlice => Self::InvalidSlice { reason },
+            MemoryErrorCode::AliasingViolation => Self::AliasingViolation { reason },
+            MemoryErrorCode::LifetimeViolation => Self::lifetime_violation(reason),
+            MemoryErrorCode::UseAfterRelease => Self::UseAfterRelease { resource: reason },
+            MemoryErrorCode::OwnershipViolation => Self::OwnershipViolation { reason },
+            MemoryErrorCode::LogicalMemoryError => Self::LogicalMemoryError { reason },
+            MemoryErrorCode::ClassicalMemoryError => Self::ClassicalMemoryError { reason },
+            MemoryErrorCode::StateDimensionMismatch
+            | MemoryErrorCode::InvalidState
+            | MemoryErrorCode::NonFiniteValue
+            | MemoryErrorCode::NotNormalized
+            | MemoryErrorCode::NotHermitian
+            | MemoryErrorCode::InvalidTrace => Self::InvalidState { reason },
+            MemoryErrorCode::InvalidProbability => Self::InvalidProbability {
+                probability: f64::NAN,
+                reason,
+            },
+            MemoryErrorCode::StateInvariantViolation => Self::StateInvariantViolation { reason },
+            MemoryErrorCode::UnsupportedRepresentation => Self::UnsupportedRepresentation {
+                representation: reason,
+            },
+            MemoryErrorCode::UnsupportedConversion => Self::UnsupportedConversion {
+                origin: reason,
+                destination: String::from("unspecified"),
+            },
+            MemoryErrorCode::UnsupportedOperation => Self::unsupported_operation(reason),
+            MemoryErrorCode::UnsupportedPrecision => {
+                Self::UnsupportedPrecision { precision: reason }
+            }
+            MemoryErrorCode::UnsupportedStorageLocation => {
+                Self::UnsupportedStorageLocation { location: reason }
+            }
+            MemoryErrorCode::MeasurementError => Self::MeasurementError { reason },
+            MemoryErrorCode::MeasurementProbabilityError => {
+                Self::MeasurementProbabilityError { reason }
+            }
+            MemoryErrorCode::CollapseError => Self::collapse_error(reason),
+            MemoryErrorCode::ResetError => Self::ResetError { reason },
+            MemoryErrorCode::SerializationError => Self::SerializationError {
+                format: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::DeserializationError => Self::DeserializationError {
+                format: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::InvalidSnapshot => Self::InvalidSnapshot { reason },
+            MemoryErrorCode::InvalidCheckpoint => Self::InvalidCheckpoint { reason },
+            MemoryErrorCode::UnsupportedSchemaVersion => Self::UnsupportedSchemaVersion {
+                schema: reason,
+                version: 0,
+            },
+            MemoryErrorCode::CorruptData => Self::CorruptData { reason },
+            MemoryErrorCode::IntegrityError => Self::IntegrityError { resource: reason },
+            MemoryErrorCode::CoherenceError => Self::coherence_error(reason),
+            MemoryErrorCode::SynchronizationError => Self::synchronization_error(reason),
+            MemoryErrorCode::SynchronizationTimeout => Self::SynchronizationTimeout {
+                timeout_ms: 0,
+                reason,
+            },
+            MemoryErrorCode::ConcurrencyConflict => Self::concurrency_conflict(reason),
+            MemoryErrorCode::MigrationError => Self::MigrationError {
+                origin: String::from("unspecified"),
+                destination: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::MigrationResourceExceeded | MemoryErrorCode::CompactionError => {
+                Self::CompactionError { reason }
+            }
+            MemoryErrorCode::HostMemoryError => Self::HostMemoryError { reason },
+            MemoryErrorCode::DeviceMemoryError => Self::DeviceMemoryError { reason },
+            MemoryErrorCode::DistributedMemoryError => Self::DistributedMemoryError { reason },
+            MemoryErrorCode::BackendMemoryError => Self::BackendMemoryError {
+                backend: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::BackendRejected => Self::BackendRejected {
+                backend: String::from("unspecified"),
+                reason,
+            },
+            MemoryErrorCode::BackendCapabilityUnavailable => {
+                Self::backend_capability_unavailable(reason)
+            }
+            MemoryErrorCode::InvariantViolation => Self::invariant_violation(reason),
+            MemoryErrorCode::InternalError => Self::internal(reason),
+        }
+    }
+
+    /// Creates a validation failure with an explicit error code.
+    pub fn validation(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates a resource-limit failure with an explicit error code.
+    pub fn resource_limit(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates an unsupported-feature failure with an explicit error code.
+    pub fn unsupported(code: MemoryErrorCode, message: impl Into<String>) -> Self {
+        Self::from_code(code, message)
+    }
+
+    /// Creates an out-of-bounds error. Values that do not fit in `u64`
+    /// saturate rather than fail.
+    pub fn out_of_bounds<I, L>(index: I, length: L, resource: impl Into<String>) -> Self
+    where
+        I: TryInto<u64>,
+        L: TryInto<u64>,
+    {
+        Self::OutOfBounds {
+            index: index.try_into().unwrap_or(u64::MAX),
+            length: length.try_into().unwrap_or(u64::MAX),
+            resource: resource.into(),
+        }
+    }
+
+    /// Creates an allocation failure for `requested_bytes` when the available
+    /// capacity is unknown.
+    pub fn allocation_failed<B: TryInto<u64>>(requested_bytes: B) -> Self {
+        Self::AllocationFailed {
+            requested_bytes: requested_bytes.try_into().unwrap_or(u64::MAX),
+            available_bytes: 0,
+        }
+    }
+
+    /// Creates a memory-limit failure for the named limit when the byte
+    /// counts are not known.
+    pub fn memory_limit_exceeded(limit: impl Into<String>) -> Self {
+        Self::MemoryLimitExceeded {
+            limit: limit.into(),
+            requested_bytes: 0,
+            maximum_bytes: 0,
+        }
+    }
+
+    /// Creates a lifetime-violation error.
+    pub fn lifetime_violation(reason: impl Into<String>) -> Self {
+        Self::LifetimeViolation {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a collapse error.
+    pub fn collapse_error(reason: impl Into<String>) -> Self {
+        Self::CollapseError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a coherence error.
+    pub fn coherence_error(reason: impl Into<String>) -> Self {
+        Self::CoherenceError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a synchronization error.
+    pub fn synchronization_error(reason: impl Into<String>) -> Self {
+        Self::SynchronizationError {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a synchronization-timeout error for the configured timeout.
+    pub fn synchronization_timeout(
+        timeout: std::time::Duration,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self::SynchronizationTimeout {
+            timeout_ms: u64::try_from(timeout.as_millis()).unwrap_or(u64::MAX),
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a concurrency-conflict error.
+    pub fn concurrency_conflict(reason: impl Into<String>) -> Self {
+        Self::ConcurrencyConflict {
+            reason: reason.into(),
+        }
+    }
+
+    /// Creates a concurrency conflict for a stale generation, epoch or token.
+    pub fn stale_generation(reason: impl Into<String>) -> Self {
+        Self::ConcurrencyConflict {
+            reason: format!("stale generation: {}", reason.into()),
+        }
+    }
+
+    /// Creates a capability error when the backend is not identified.
+    pub fn backend_capability_unavailable(capability: impl Into<String>) -> Self {
+        Self::BackendCapabilityUnavailable {
+            backend: String::from("unspecified"),
+            capability: capability.into(),
         }
     }
 
@@ -1801,6 +2051,10 @@ impl From<std::io::Error> for MemoryError {
 ///
 /// Empty strings are rejected because an empty resource identifier is
 /// ambiguous and makes diagnostics unreliable.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_text(
     field: impl Into<String>,
     value: impl Into<String>,
@@ -1857,6 +2111,10 @@ fn validate_context(
 }
 
 /// Validates an identifier used for logical resources.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
 pub fn validate_identifier(
     identifier: impl Into<String>,
     field: impl Into<String>,
@@ -1904,6 +2162,7 @@ fn format_context(context: Option<&ErrorContext>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::error::Error as _;
 
     #[test]
     fn error_codes_are_stable_and_non_empty() {
@@ -1963,71 +2222,44 @@ mod tests {
     fn invalid_argument_has_stable_code() {
         let error = MemoryError::invalid_argument("qubit_count");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
 
-        assert_eq!(
-            error.category(),
-            MemoryErrorCategory::Validation
-        );
+        assert_eq!(error.category(), MemoryErrorCategory::Validation);
     }
 
     #[test]
     fn identifier_validation_rejects_empty_values() {
-        let result = validate_identifier(
-            "",
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier("", "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("empty identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
     fn identifier_validation_rejects_nul() {
-        let result = validate_identifier(
-            "q\0bit",
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier("q\0bit", "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("NUL-containing identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
     fn identifier_validation_rejects_oversized_values() {
         let value = "x".repeat(129);
 
-        let result = validate_identifier(
-            value,
-            "qubit_id",
-            128,
-        );
+        let result = validate_identifier(value, "qubit_id", 128);
 
         assert!(result.is_err());
 
         let error = result.expect_err("oversized identifiers must be rejected");
 
-        assert_eq!(
-            error.code(),
-            MemoryErrorCode::InvalidArgument
-        );
+        assert_eq!(error.code(), MemoryErrorCode::InvalidArgument);
     }
 
     #[test]
@@ -2038,8 +2270,7 @@ mod tests {
             .with_resource("state_vector")
             .expect("valid resource");
 
-        let error = MemoryError::invalid_argument("qubit_count")
-            .with_context(context);
+        let error = MemoryError::invalid_argument("qubit_count").with_context(context);
 
         let rendered = error.to_string();
 
@@ -2050,16 +2281,14 @@ mod tests {
 
     #[test]
     fn context_rejects_empty_operation() {
-        let result = ErrorContext::new()
-            .with_operation("");
+        let result = ErrorContext::new().with_operation("");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn context_rejects_nul() {
-        let result = ErrorContext::new()
-            .with_detail("bad\0value");
+        let result = ErrorContext::new().with_detail("bad\0value");
 
         assert!(result.is_err());
     }
@@ -2068,8 +2297,7 @@ mod tests {
     fn context_rejects_excessive_detail() {
         let detail = "x".repeat(MAX_CONTEXT_LENGTH + 1);
 
-        let result = ErrorContext::new()
-            .with_detail(detail);
+        let result = ErrorContext::new().with_detail(detail);
 
         assert!(result.is_err());
     }
@@ -2092,22 +2320,13 @@ mod tests {
 
     #[test]
     fn retryability_is_conservative() {
-        assert!(
-            MemoryErrorCode::AllocationFailed.is_potentially_retryable()
-        );
+        assert!(MemoryErrorCode::AllocationFailed.is_potentially_retryable());
 
-        assert!(
-            MemoryErrorCode::SynchronizationTimeout
-                .is_potentially_retryable()
-        );
+        assert!(MemoryErrorCode::SynchronizationTimeout.is_potentially_retryable());
 
-        assert!(
-            !MemoryErrorCode::InvalidState.is_potentially_retryable()
-        );
+        assert!(!MemoryErrorCode::InvalidState.is_potentially_retryable());
 
-        assert!(
-            !MemoryErrorCode::InvalidLayout.is_potentially_retryable()
-        );
+        assert!(!MemoryErrorCode::InvalidLayout.is_potentially_retryable());
     }
 
     #[test]
@@ -2115,38 +2334,25 @@ mod tests {
         let io_error = std::io::Error::other("test failure");
         let memory_error = MemoryError::from(io_error);
 
-        assert_eq!(
-            memory_error.code(),
-            MemoryErrorCode::SerializationError
-        );
+        assert_eq!(memory_error.code(), MemoryErrorCode::SerializationError);
 
         assert!(memory_error.source().is_some());
     }
 
     #[test]
     fn integer_conversion_is_mapped() {
-        let conversion = u8::try_from(1_000_u16)
-            .expect_err("conversion should fail");
+        let conversion = u8::try_from(1_000_u16).expect_err("conversion should fail");
 
         let memory_error = MemoryError::from(conversion);
 
-        assert_eq!(
-            memory_error.code(),
-            MemoryErrorCode::ArithmeticOverflow
-        );
+        assert_eq!(memory_error.code(), MemoryErrorCode::ArithmeticOverflow);
     }
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            MemoryError::schema_id(),
-            "zamani.quantum.memory.error"
-        );
+        assert_eq!(MemoryError::schema_id(), "zamani.quantum.memory.error");
 
-        assert_eq!(
-            MemoryError::schema_version(),
-            1
-        );
+        assert_eq!(MemoryError::schema_version(), 1);
     }
 
     #[test]
@@ -2172,10 +2378,7 @@ mod tests {
 
         let updated = error.with_context(context);
 
-        assert_eq!(
-            updated.code(),
-            MemoryErrorCode::InvalidState
-        );
+        assert_eq!(updated.code(), MemoryErrorCode::InvalidState);
     }
 
     #[test]

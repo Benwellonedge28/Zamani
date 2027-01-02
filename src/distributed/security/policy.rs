@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -115,15 +114,9 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
-use crate::distributed::security::identity::{
-    PeerIdentity,
-    PrincipalId,
-};
+use crate::distributed::security::identity::{PeerIdentity, PrincipalId};
 
 // ============================================================================
 // Policy identifiers
@@ -150,6 +143,10 @@ impl PolicyIdentifier {
     /// - must not contain control characters.
     ///
     /// No arbitrary maximum length is imposed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> DistributedResult<Self> {
         let value = value.into();
 
@@ -165,9 +162,10 @@ impl PolicyIdentifier {
             ));
         }
 
-        if value.chars().any(|character| {
-            character.is_whitespace() || character.is_control()
-        }) {
+        if value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+        {
             return Err(DistributedError::invalid_input(
                 "policy identifier cannot contain whitespace or control characters",
             ));
@@ -245,7 +243,7 @@ impl AuthenticatedSubject {
 
     /// Return the authenticated principal.
     #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
+    pub const fn principal(&self) -> &PrincipalId {
         &self.principal
     }
 
@@ -257,7 +255,7 @@ impl AuthenticatedSubject {
 
     /// Return the authentication method identifier.
     #[must_use]
-    pub fn authentication_method(&self) -> &PolicyIdentifier {
+    pub const fn authentication_method(&self) -> &PolicyIdentifier {
         &self.authentication_method
     }
 }
@@ -267,14 +265,8 @@ impl fmt::Debug for AuthenticatedSubject {
         formatter
             .debug_struct("AuthenticatedSubject")
             .field("principal", &self.principal)
-            .field(
-                "public_key_fingerprint",
-                &self.public_key_fingerprint,
-            )
-            .field(
-                "authentication_method",
-                &self.authentication_method,
-            )
+            .field("public_key_fingerprint", &self.public_key_fingerprint)
+            .field("authentication_method", &self.authentication_method)
             .finish()
     }
 }
@@ -303,7 +295,7 @@ impl SubjectSelector {
     ///
     /// This is an explicit broad policy choice, not a default.
     #[must_use]
-    pub fn any() -> Self {
+    pub const fn any() -> Self {
         Self {
             kind: SubjectSelectorKind::Any,
         }
@@ -313,9 +305,11 @@ impl SubjectSelector {
     ///
     /// An empty set is rejected so that an accidentally empty selector
     /// cannot be confused with an unrestricted selector.
-    pub fn only(
-        principals: impl IntoIterator<Item = PrincipalId>,
-    ) -> DistributedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    pub fn only(principals: impl IntoIterator<Item = PrincipalId>) -> DistributedResult<Self> {
         let principals: BTreeSet<_> = principals.into_iter().collect();
 
         if principals.is_empty() {
@@ -332,21 +326,16 @@ impl SubjectSelector {
     fn matches(&self, principal: &PrincipalId) -> bool {
         match &self.kind {
             SubjectSelectorKind::Any => true,
-            SubjectSelectorKind::Only(principals) => {
-                principals.contains(principal)
-            }
+            SubjectSelectorKind::Only(principals) => principals.contains(principal),
         }
     }
 
     fn validate(&self) -> DistributedResult<()> {
         match &self.kind {
-            SubjectSelectorKind::Any => Ok(()),
-            SubjectSelectorKind::Only(principals) if principals.is_empty() => {
-                Err(DistributedError::invalid_input(
-                    "a restricted subject selector cannot be empty",
-                ))
-            }
-            SubjectSelectorKind::Only(_) => Ok(()),
+            SubjectSelectorKind::Only(principals) if principals.is_empty() => Err(
+                DistributedError::invalid_input("a restricted subject selector cannot be empty"),
+            ),
+            SubjectSelectorKind::Any | SubjectSelectorKind::Only(_) => Ok(()),
         }
     }
 }
@@ -366,7 +355,7 @@ pub type PolicyAttributes = BTreeMap<String, Value>;
 
 /// A request to authorize one operation against one resource.
 ///
-/// Requests are constructed from an AuthenticatedSubject, never from an
+/// Requests are constructed from an `AuthenticatedSubject`, never from an
 /// arbitrary principal string or an unauthenticated identity document.
 #[derive(Clone)]
 pub struct PolicyRequest {
@@ -378,7 +367,8 @@ pub struct PolicyRequest {
 
 impl PolicyRequest {
     /// Construct a policy request.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         subject: AuthenticatedSubject,
         action: PolicyIdentifier,
         resource: PolicyIdentifier,
@@ -393,19 +383,19 @@ impl PolicyRequest {
 
     /// Return the authenticated subject.
     #[must_use]
-    pub fn subject(&self) -> &AuthenticatedSubject {
+    pub const fn subject(&self) -> &AuthenticatedSubject {
         &self.subject
     }
 
     /// Return the requested action.
     #[must_use]
-    pub fn action(&self) -> &PolicyIdentifier {
+    pub const fn action(&self) -> &PolicyIdentifier {
         &self.action
     }
 
     /// Return the requested resource.
     #[must_use]
-    pub fn resource(&self) -> &PolicyIdentifier {
+    pub const fn resource(&self) -> &PolicyIdentifier {
         &self.resource
     }
 
@@ -414,7 +404,7 @@ impl PolicyRequest {
     /// Attribute values may contain sensitive application data. Evaluators
     /// should inspect only the values required by their policy.
     #[must_use]
-    pub fn attributes(&self) -> &PolicyAttributes {
+    pub const fn attributes(&self) -> &PolicyAttributes {
         &self.attributes
     }
 
@@ -428,6 +418,10 @@ impl PolicyRequest {
     ///
     /// Attribute names are open-ended but must be non-empty and must not
     /// contain whitespace or control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_attribute(
         &mut self,
         name: impl Into<String>,
@@ -441,11 +435,7 @@ impl PolicyRequest {
 
 impl fmt::Debug for PolicyRequest {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let attribute_names: Vec<&str> = self
-            .attributes
-            .keys()
-            .map(String::as_str)
-            .collect();
+        let attribute_names: Vec<&str> = self.attributes.keys().map(String::as_str).collect();
 
         formatter
             .debug_struct("PolicyRequest")
@@ -474,7 +464,7 @@ pub enum PolicyEffect {
 
 /// Result of evaluating a policy request.
 ///
-/// Only `Permit` can lead to a PolicyPermit.
+/// Only `Permit` can lead to a `PolicyPermit`.
 ///
 /// `NotApplicable` is not permission.
 ///
@@ -483,24 +473,37 @@ pub enum PolicyEffect {
 /// Evaluation errors are also not permission.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyDecision {
+    /// A rule permitted the request.
     Permit {
+        /// Policy that produced the decision.
         policy_id: PolicyIdentifier,
+        /// Rule that permitted the request.
         rule_id: PolicyIdentifier,
+        /// Obligations the caller must fulfil before acting on the permit.
         obligations: Vec<PolicyIdentifier>,
     },
 
+    /// A rule denied the request.
     Deny {
+        /// Policy that produced the decision.
         policy_id: PolicyIdentifier,
+        /// Rule that denied the request.
         rule_id: PolicyIdentifier,
     },
 
+    /// No rule in the policy matched the request.
     NotApplicable {
+        /// Policy that was evaluated.
         policy_id: PolicyIdentifier,
     },
 
+    /// The policy could not reach a decision.
     Indeterminate {
+        /// Policy that was evaluated.
         policy_id: PolicyIdentifier,
+        /// Rule that could not be evaluated, when one is known.
         rule_id: Option<PolicyIdentifier>,
+        /// Stable code that says why no decision was reached.
         reason_code: String,
     },
 }
@@ -508,7 +511,7 @@ pub enum PolicyDecision {
 impl PolicyDecision {
     /// Return true only for an explicit Permit decision.
     #[must_use]
-    pub fn is_permit(&self) -> bool {
+    pub const fn is_permit(&self) -> bool {
         matches!(self, Self::Permit { .. })
     }
 }
@@ -531,10 +534,11 @@ impl PolicyDecision {
 /// converted into `Ok(true)`.
 pub trait PolicyCondition: Send + Sync {
     /// Evaluate a condition against a policy request.
-    fn evaluate(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<bool>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<bool>;
 }
 
 /// Allow closures and function objects to implement policy conditions.
@@ -542,10 +546,7 @@ impl<F> PolicyCondition for F
 where
     F: Fn(&PolicyRequest) -> DistributedResult<bool> + Send + Sync,
 {
-    fn evaluate(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<bool> {
+    fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<bool> {
         self(request)
     }
 }
@@ -556,7 +557,7 @@ where
 
 /// One runtime policy rule.
 ///
-/// Rules are immutable after construction. Build a new PolicySet when policy
+/// Rules are immutable after construction. Build a new `PolicySet` when policy
 /// configuration changes, then replace the active provider through the
 /// owning authorization/runtime lifecycle.
 ///
@@ -577,7 +578,11 @@ impl PolicyRule {
     ///
     /// Action and resource sets must be non-empty.
     ///
-    /// Broad matching must be explicit through SubjectSelector::any().
+    /// Broad matching must be explicit through `SubjectSelector::any()`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `validate` fails.
     pub fn new(
         id: PolicyIdentifier,
         effect: PolicyEffect,
@@ -615,17 +620,14 @@ impl PolicyRule {
 
     /// Attach a pluggable condition evaluator.
     #[must_use]
-    pub fn with_condition(
-        mut self,
-        condition: Arc<dyn PolicyCondition>,
-    ) -> Self {
+    pub fn with_condition(mut self, condition: Arc<dyn PolicyCondition>) -> Self {
         self.condition = Some(condition);
         self
     }
 
     /// Attach obligations that must be fulfilled before enforcement succeeds.
     ///
-    /// The PolicyEnforcer rejects a Permit containing obligations if no
+    /// The `PolicyEnforcer` rejects a Permit containing obligations if no
     /// obligation handler is configured.
     #[must_use]
     pub fn with_obligations(
@@ -638,13 +640,13 @@ impl PolicyRule {
 
     /// Return the rule identifier.
     #[must_use]
-    pub fn id(&self) -> &PolicyIdentifier {
+    pub const fn id(&self) -> &PolicyIdentifier {
         &self.id
     }
 
     /// Return the rule effect.
     #[must_use]
-    pub fn effect(&self) -> PolicyEffect {
+    pub const fn effect(&self) -> PolicyEffect {
         self.effect
     }
 
@@ -654,14 +656,10 @@ impl PolicyRule {
             && self.resources.contains(&request.resource)
     }
 
-    fn evaluate_condition(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<bool> {
-        match &self.condition {
-            Some(condition) => condition.evaluate(request),
-            None => Ok(true),
-        }
+    fn evaluate_condition(&self, request: &PolicyRequest) -> DistributedResult<bool> {
+        self.condition
+            .as_ref()
+            .map_or_else(|| Ok(true), |condition| condition.evaluate(request))
     }
 }
 
@@ -686,12 +684,12 @@ impl fmt::Debug for PolicyRule {
 
 /// Rule-combination behavior.
 ///
-/// DenyOverrides is the default and recommended algorithm.
+/// `DenyOverrides` is the default and recommended algorithm.
 ///
-/// FirstApplicable is available for deployments whose policy contract
+/// `FirstApplicable` is available for deployments whose policy contract
 /// explicitly defines ordered rule evaluation.
 ///
-/// Rule order is significant only under FirstApplicable.
+/// Rule order is significant only under `FirstApplicable`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PolicyCombiningAlgorithm {
     /// Any applicable Deny takes precedence over Permit.
@@ -722,10 +720,11 @@ pub enum PolicyCombiningAlgorithm {
 /// the authentication, integrity, and deployment controls of the runtime.
 pub trait PolicyEngine: Send + Sync {
     /// Evaluate one policy request.
-    fn evaluate(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<PolicyDecision>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<PolicyDecision>;
 }
 
 // ============================================================================
@@ -747,16 +746,17 @@ pub struct PolicySet {
 }
 
 impl PolicySet {
-    /// Construct a policy set using DenyOverrides.
+    /// Construct a policy set using `DenyOverrides`.
     ///
     /// Duplicate rule identifiers are rejected.
     ///
     /// An empty policy set is valid but denies every request through
     /// NotApplicable/default-deny behavior.
-    pub fn new(
-        id: PolicyIdentifier,
-        rules: Vec<PolicyRule>,
-    ) -> DistributedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the arguments are invalid.
+    pub fn new(id: PolicyIdentifier, rules: Vec<PolicyRule>) -> DistributedResult<Self> {
         let mut rule_ids = BTreeSet::new();
 
         for rule in &rules {
@@ -776,36 +776,30 @@ impl PolicySet {
 
     /// Select the policy-combining algorithm explicitly.
     #[must_use]
-    pub fn with_combining_algorithm(
-        mut self,
-        algorithm: PolicyCombiningAlgorithm,
-    ) -> Self {
+    pub const fn with_combining_algorithm(mut self, algorithm: PolicyCombiningAlgorithm) -> Self {
         self.combining_algorithm = algorithm;
         self
     }
 
     /// Return the policy identifier.
     #[must_use]
-    pub fn id(&self) -> &PolicyIdentifier {
+    pub const fn id(&self) -> &PolicyIdentifier {
         &self.id
     }
 
     /// Return the number of configured rules.
     #[must_use]
-    pub fn rule_count(&self) -> usize {
+    pub const fn rule_count(&self) -> usize {
         self.rules.len()
     }
 
     /// Return the selected combining algorithm.
     #[must_use]
-    pub fn combining_algorithm(&self) -> PolicyCombiningAlgorithm {
+    pub const fn combining_algorithm(&self) -> PolicyCombiningAlgorithm {
         self.combining_algorithm
     }
 
-    fn decision_for_rule(
-        &self,
-        rule: &PolicyRule,
-    ) -> PolicyDecision {
+    fn decision_for_rule(&self, rule: &PolicyRule) -> PolicyDecision {
         match rule.effect {
             PolicyEffect::Permit => PolicyDecision::Permit {
                 policy_id: self.id.clone(),
@@ -822,10 +816,7 @@ impl PolicySet {
 }
 
 impl PolicyEngine for PolicySet {
-    fn evaluate(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<PolicyDecision> {
+    fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<PolicyDecision> {
         let mut first_permit: Option<PolicyDecision> = None;
         let mut first_deny: Option<PolicyDecision> = None;
         let mut first_indeterminate: Option<PolicyDecision> = None;
@@ -836,14 +827,12 @@ impl PolicyEngine for PolicySet {
             }
 
             match rule.evaluate_condition(request) {
-                Ok(false) => continue,
+                Ok(false) => {}
 
                 Ok(true) => {
                     let decision = self.decision_for_rule(rule);
 
-                    if self.combining_algorithm
-                        == PolicyCombiningAlgorithm::FirstApplicable
-                    {
+                    if self.combining_algorithm == PolicyCombiningAlgorithm::FirstApplicable {
                         return Ok(decision);
                     }
 
@@ -860,35 +849,29 @@ impl PolicyEngine for PolicySet {
                             }
 
                             // DenyOverrides is already conclusively denied.
-                            if self.combining_algorithm
-                                == PolicyCombiningAlgorithm::DenyOverrides
-                            {
-                                return Ok(first_deny.expect(
-                                    "a matching deny decision was just recorded",
-                                ));
+                            if self.combining_algorithm == PolicyCombiningAlgorithm::DenyOverrides {
+                                return Ok(
+                                    first_deny.expect("a matching deny decision was just recorded")
+                                );
                             }
                         }
 
                         _ => {
-                            return Err(
-                                DistributedError::internal_invariant(
-                                    "policy decision invariant",
-                                    "a rule produced an unexpected decision variant",
-                                ),
-                            );
+                            return Err(DistributedError::internal_invariant(
+                                "policy decision invariant",
+                                "a rule produced an unexpected decision variant",
+                            ));
                         }
                     }
                 }
 
                 Err(error) => {
                     if first_indeterminate.is_none() {
-                        first_indeterminate = Some(
-                            PolicyDecision::Indeterminate {
-                                policy_id: self.id.clone(),
-                                rule_id: Some(rule.id.clone()),
-                                reason_code: error.code().to_owned(),
-                            },
-                        );
+                        first_indeterminate = Some(PolicyDecision::Indeterminate {
+                            policy_id: self.id.clone(),
+                            rule_id: Some(rule.id.clone()),
+                            reason_code: error.code().to_owned(),
+                        });
                     }
                 }
             }
@@ -931,9 +914,13 @@ impl PolicyEngine for PolicySet {
 /// semantic/runtime contract. Merely logging an obligation is not fulfillment
 /// unless that obligation explicitly defines logging as its required action.
 ///
-/// A failure prevents the PolicyEnforcer from returning a PolicyPermit.
+/// A failure prevents the `PolicyEnforcer` from returning a `PolicyPermit`.
 pub trait PolicyObligationHandler: Send + Sync {
     /// Fulfil every obligation associated with the decision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn fulfill(
         &self,
         request: &PolicyRequest,
@@ -973,31 +960,31 @@ pub struct PolicyPermit {
 impl PolicyPermit {
     /// Return the principal for which this request was permitted.
     #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
+    pub const fn principal(&self) -> &PrincipalId {
         &self.principal
     }
 
     /// Return the permitted action.
     #[must_use]
-    pub fn action(&self) -> &PolicyIdentifier {
+    pub const fn action(&self) -> &PolicyIdentifier {
         &self.action
     }
 
     /// Return the protected resource.
     #[must_use]
-    pub fn resource(&self) -> &PolicyIdentifier {
+    pub const fn resource(&self) -> &PolicyIdentifier {
         &self.resource
     }
 
     /// Return the policy that produced the decision.
     #[must_use]
-    pub fn policy_id(&self) -> &PolicyIdentifier {
+    pub const fn policy_id(&self) -> &PolicyIdentifier {
         &self.policy_id
     }
 
     /// Return the rule that produced the decision.
     #[must_use]
-    pub fn rule_id(&self) -> &PolicyIdentifier {
+    pub const fn rule_id(&self) -> &PolicyIdentifier {
         &self.rule_id
     }
 }
@@ -1006,7 +993,7 @@ impl PolicyPermit {
 // Policy enforcer
 // ============================================================================
 
-/// Enforces decisions produced by a configured PolicyEngine.
+/// Enforces decisions produced by a configured `PolicyEngine`.
 ///
 /// The enforcer:
 ///
@@ -1014,7 +1001,7 @@ impl PolicyPermit {
 /// - delegates policy evaluation to an injected engine;
 /// - treats all non-Permit outcomes as denial;
 /// - requires obligation fulfillment before returning a permit;
-/// - uses the canonical DistributedError::AuthorizationDenied variant.
+/// - uses the canonical `DistributedError::AuthorizationDenied` variant.
 ///
 /// It does not perform authentication, trust evaluation, or the protected
 /// operation itself.
@@ -1039,10 +1026,7 @@ impl PolicyEnforcer {
     /// If no handler is configured, decisions carrying obligations are
     /// rejected rather than silently ignoring those obligations.
     #[must_use]
-    pub fn with_obligation_handler(
-        mut self,
-        handler: Arc<dyn PolicyObligationHandler>,
-    ) -> Self {
+    pub fn with_obligation_handler(mut self, handler: Arc<dyn PolicyObligationHandler>) -> Self {
         self.obligation_handler = Some(handler);
         self
     }
@@ -1052,10 +1036,11 @@ impl PolicyEnforcer {
     /// This method is useful for diagnostics and policy analysis. Callers
     /// protecting an operation should use `enforce`, not treat a raw
     /// decision as an enforcement permit.
-    pub fn evaluate(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<PolicyDecision> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    pub fn evaluate(&self, request: &PolicyRequest) -> DistributedResult<PolicyDecision> {
         self.engine.evaluate(request)
     }
 
@@ -1065,10 +1050,11 @@ impl PolicyEnforcer {
     /// 2. every associated obligation is fulfilled successfully.
     ///
     /// Every other decision is denied.
-    pub fn enforce(
-        &self,
-        request: &PolicyRequest,
-    ) -> DistributedResult<PolicyPermit> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `evaluate`, `as_ref` or `fulfill` fails.
+    pub fn enforce(&self, request: &PolicyRequest) -> DistributedResult<PolicyPermit> {
         let decision = self.engine.evaluate(request)?;
 
         match decision {
@@ -1085,13 +1071,11 @@ impl PolicyEnforcer {
                         )
                     })?;
 
-                    handler
-                        .fulfill(request, &obligations)
-                        .map_err(|error| {
-                            error.with_context(
-                                "distributed security policy obligation fulfillment failed",
-                            )
-                        })?;
+                    handler.fulfill(request, &obligations).map_err(|error| {
+                        error.with_context(
+                            "distributed security policy obligation fulfillment failed",
+                        )
+                    })?;
                 }
 
                 Ok(PolicyPermit {
@@ -1108,19 +1092,15 @@ impl PolicyEnforcer {
                 "the applicable security policy denied the operation",
             )),
 
-            PolicyDecision::NotApplicable { .. } => {
-                Err(authorization_denied(
-                    request,
-                    "no applicable policy explicitly permitted the operation",
-                ))
-            }
+            PolicyDecision::NotApplicable { .. } => Err(authorization_denied(
+                request,
+                "no applicable policy explicitly permitted the operation",
+            )),
 
-            PolicyDecision::Indeterminate { .. } => {
-                Err(authorization_denied(
-                    request,
-                    "policy evaluation was indeterminate",
-                ))
-            }
+            PolicyDecision::Indeterminate { .. } => Err(authorization_denied(
+                request,
+                "policy evaluation was indeterminate",
+            )),
         }
     }
 }
@@ -1130,10 +1110,7 @@ impl fmt::Debug for PolicyEnforcer {
         formatter
             .debug_struct("PolicyEnforcer")
             .field("engine", &"[POLICY ENGINE]")
-            .field(
-                "has_obligation_handler",
-                &self.obligation_handler.is_some(),
-            )
+            .field("has_obligation_handler", &self.obligation_handler.is_some())
             .finish()
     }
 }
@@ -1142,10 +1119,7 @@ impl fmt::Debug for PolicyEnforcer {
 // Error mapping
 // ============================================================================
 
-fn authorization_denied(
-    request: &PolicyRequest,
-    _reason: &str,
-) -> DistributedError {
+fn authorization_denied(request: &PolicyRequest, _reason: &str) -> DistributedError {
     // Do not put policy context, credentials, secret values, or arbitrary
     // evaluator diagnostics into the canonical authorization error.
     //
@@ -1179,11 +1153,8 @@ mod tests {
         // authentication.rs after successful challenge verification.
         let secret = [7_u8; 32];
         let signing_key = SigningKey::from_bytes(&secret);
-        let identity = PeerIdentity::new(
-            principal(value),
-            signing_key.verifying_key().to_bytes(),
-        )
-        .expect("valid test identity");
+        let identity = PeerIdentity::new(principal(value), signing_key.verifying_key().to_bytes())
+            .expect("valid test identity");
 
         AuthenticatedSubject::from_verified_identity(
             &identity,
@@ -1200,10 +1171,7 @@ mod tests {
         )
     }
 
-    fn rule(
-        id: &str,
-        effect: PolicyEffect,
-    ) -> PolicyRule {
+    fn rule(id: &str, effect: PolicyEffect) -> PolicyRule {
         PolicyRule::new(
             identifier(id),
             effect,
@@ -1222,16 +1190,12 @@ mod tests {
         assert!(PolicyIdentifier::new("contains space").is_err());
         assert!(PolicyIdentifier::new("invalid\nname").is_err());
 
-        assert!(PolicyIdentifier::new(
-            "security::distributed::execute"
-        ).is_ok());
+        assert!(PolicyIdentifier::new("security::distributed::execute").is_ok());
     }
 
     #[test]
     fn restricted_subject_selector_rejects_empty_set() {
-        let selector = SubjectSelector::only(
-            Vec::<PrincipalId>::new(),
-        );
+        let selector = SubjectSelector::only(Vec::<PrincipalId>::new());
 
         assert!(selector.is_err());
     }
@@ -1285,32 +1249,21 @@ mod tests {
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
-        let permit = enforcer.enforce(&request())
+        let permit = enforcer
+            .enforce(&request())
             .expect("explicit permit should be enforced");
 
-        assert_eq!(
-            permit.action().as_str(),
-            "distributed::execute",
-        );
+        assert_eq!(permit.action().as_str(), "distributed::execute",);
 
-        assert_eq!(
-            permit.resource().as_str(),
-            "distributed::task",
-        );
+        assert_eq!(permit.resource().as_str(), "distributed::task",);
 
-        assert_eq!(
-            permit.policy_id().as_str(),
-            "policy::execution",
-        );
+        assert_eq!(permit.policy_id().as_str(), "policy::execution",);
     }
 
     #[test]
     fn no_matching_rule_is_default_deny() {
-        let policy = PolicySet::new(
-            identifier("policy::empty"),
-            Vec::new(),
-        )
-        .expect("empty policy is valid and default-deny");
+        let policy = PolicySet::new(identifier("policy::empty"), Vec::new())
+            .expect("empty policy is valid and default-deny");
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
@@ -1353,9 +1306,7 @@ mod tests {
             ],
         )
         .expect("valid policy")
-        .with_combining_algorithm(
-            PolicyCombiningAlgorithm::FirstApplicable,
-        );
+        .with_combining_algorithm(PolicyCombiningAlgorithm::FirstApplicable);
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
@@ -1364,11 +1315,8 @@ mod tests {
 
     #[test]
     fn false_condition_does_not_grant_permission() {
-        let conditional_rule = rule(
-            "rule::conditional",
-            PolicyEffect::Permit,
-        )
-        .with_condition(Arc::new(|_: &PolicyRequest| Ok(false)));
+        let conditional_rule = rule("rule::conditional", PolicyEffect::Permit)
+            .with_condition(Arc::new(|_: &PolicyRequest| Ok(false)));
 
         let policy = PolicySet::new(
             identifier("policy::condition-false"),
@@ -1386,15 +1334,13 @@ mod tests {
 
     #[test]
     fn condition_error_is_indeterminate_and_denied() {
-        let conditional_rule = rule(
-            "rule::condition-error",
-            PolicyEffect::Permit,
-        )
-        .with_condition(Arc::new(|_: &PolicyRequest| {
-            Err(DistributedError::invalid_input(
-                "condition evaluation failed",
-            ))
-        }));
+        let conditional_rule = rule("rule::condition-error", PolicyEffect::Permit).with_condition(
+            Arc::new(|_: &PolicyRequest| {
+                Err(DistributedError::invalid_input(
+                    "condition evaluation failed",
+                ))
+            }),
+        );
 
         let policy = PolicySet::new(
             identifier("policy::condition-error"),
@@ -1402,13 +1348,11 @@ mod tests {
         )
         .expect("valid policy");
 
-        let decision = policy.evaluate(&request())
+        let decision = policy
+            .evaluate(&request())
             .expect("policy evaluation returns an explicit decision");
 
-        assert!(matches!(
-            decision,
-            PolicyDecision::Indeterminate { .. }
-        ));
+        assert!(matches!(decision, PolicyDecision::Indeterminate { .. }));
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
@@ -1420,10 +1364,8 @@ mod tests {
 
     #[test]
     fn wrong_subject_does_not_match_restricted_rule() {
-        let selector = SubjectSelector::only([
-            principal("principal::trusted"),
-        ])
-        .expect("valid selector");
+        let selector =
+            SubjectSelector::only([principal("principal::trusted")]).expect("valid selector");
 
         let restricted_rule = PolicyRule::new(
             identifier("rule::trusted-only"),
@@ -1434,11 +1376,8 @@ mod tests {
         )
         .expect("valid rule");
 
-        let policy = PolicySet::new(
-            identifier("policy::restricted"),
-            vec![restricted_rule],
-        )
-        .expect("valid policy");
+        let policy = PolicySet::new(identifier("policy::restricted"), vec![restricted_rule])
+            .expect("valid policy");
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
@@ -1450,19 +1389,11 @@ mod tests {
 
     #[test]
     fn obligations_require_a_handler() {
-        let obligation_rule = rule(
-            "rule::with-obligation",
-            PolicyEffect::Permit,
-        )
-        .with_obligations([
-            identifier("audit::record-execution"),
-        ]);
+        let obligation_rule = rule("rule::with-obligation", PolicyEffect::Permit)
+            .with_obligations([identifier("audit::record-execution")]);
 
-        let policy = PolicySet::new(
-            identifier("policy::obligations"),
-            vec![obligation_rule],
-        )
-        .expect("valid policy");
+        let policy = PolicySet::new(identifier("policy::obligations"), vec![obligation_rule])
+            .expect("valid policy");
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy));
 
@@ -1480,9 +1411,10 @@ mod tests {
             _request: &PolicyRequest,
             obligations: &[PolicyIdentifier],
         ) -> DistributedResult<()> {
-            if obligations.iter().any(|obligation| {
-                obligation.as_str() != "audit::record-execution"
-            }) {
+            if obligations
+                .iter()
+                .any(|obligation| obligation.as_str() != "audit::record-execution")
+            {
                 return Err(DistributedError::invalid_input(
                     "unsupported test obligation",
                 ));
@@ -1494,19 +1426,11 @@ mod tests {
 
     #[test]
     fn obligations_must_be_fulfilled_before_permit() {
-        let obligation_rule = rule(
-            "rule::with-obligation",
-            PolicyEffect::Permit,
-        )
-        .with_obligations([
-            identifier("audit::record-execution"),
-        ]);
+        let obligation_rule = rule("rule::with-obligation", PolicyEffect::Permit)
+            .with_obligations([identifier("audit::record-execution")]);
 
-        let policy = PolicySet::new(
-            identifier("policy::obligations"),
-            vec![obligation_rule],
-        )
-        .expect("valid policy");
+        let policy = PolicySet::new(identifier("policy::obligations"), vec![obligation_rule])
+            .expect("valid policy");
 
         let enforcer = PolicyEnforcer::new(Arc::new(policy))
             .with_obligation_handler(Arc::new(TestObligationHandler));
@@ -1545,19 +1469,11 @@ mod tests {
     #[test]
     fn policy_set_supports_dynamically_sized_rule_collections() {
         let rules = (0..1_000)
-            .map(|index| {
-                rule(
-                    &format!("rule::{index}"),
-                    PolicyEffect::Deny,
-                )
-            })
+            .map(|index| rule(&format!("rule::{index}"), PolicyEffect::Deny))
             .collect();
 
-        let policy = PolicySet::new(
-            identifier("policy::large"),
-            rules,
-        )
-        .expect("valid dynamically sized policy");
+        let policy = PolicySet::new(identifier("policy::large"), rules)
+            .expect("valid dynamically sized policy");
 
         assert_eq!(policy.rule_count(), 1_000);
     }

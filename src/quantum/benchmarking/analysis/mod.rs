@@ -625,7 +625,7 @@ pub mod diagnosis;
 /// Example:
 ///
 /// ```rust
-/// use crate::quantum::benchmarking::analysis::prelude::compare;
+/// use zamani_compiler::quantum::benchmarking::analysis::prelude::compare;
 ///
 /// // compare::compare_metrics(...)
 /// ```

@@ -171,11 +171,7 @@
 //! without requiring the routing subsystem to know anything about scheduling.
 
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, RoutingMove, RoutingOperation,
 };
 
 use std::fmt;
@@ -274,8 +270,7 @@ impl fmt::Display for RoutingAdapterError {
                 physical_count,
             } => write!(
                 formatter,
-                "routing operation {} has {} logical operands but {} physical operands",
-                operation_index, logical_count, physical_count
+                "routing operation {operation_index} has {logical_count} logical operands but {physical_count} physical operands"
             ),
 
             Self::DuplicateLogicalOperand {
@@ -283,8 +278,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate logical operand {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate logical operand {qubit}"
             ),
 
             Self::DuplicatePhysicalOperand {
@@ -292,8 +286,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate physical operand {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate physical operand {qubit}"
             ),
 
             Self::InvalidSwap {
@@ -301,8 +294,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains an invalid self-SWAP at {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains an invalid self-SWAP at {qubit}"
             ),
 
             Self::InvalidBridge {
@@ -312,8 +304,7 @@ impl fmt::Display for RoutingAdapterError {
                 b,
             } => write!(
                 formatter,
-                "routing operation {} contains an invalid bridge ({}, {}, {})",
-                operation_index, a, bridge, b
+                "routing operation {operation_index} contains an invalid bridge ({a}, {bridge}, {b})"
             ),
 
             Self::DuplicatePermutationLogical {
@@ -321,8 +312,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate permutation logical qubit {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate permutation logical qubit {qubit}"
             ),
 
             Self::DuplicatePermutationPhysical {
@@ -330,8 +320,7 @@ impl fmt::Display for RoutingAdapterError {
                 qubit,
             } => write!(
                 formatter,
-                "routing operation {} contains duplicate permutation physical qubit {}",
-                operation_index, qubit
+                "routing operation {operation_index} contains duplicate permutation physical qubit {qubit}"
             ),
         }
     }
@@ -443,6 +432,10 @@ impl RoutedOperation {
     /// Constructs a validated normalized record from one routing operation.
     ///
     /// Validation is intentionally local and deterministic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when `validate_movement`, `validate_gate` or `validate_unique_physical_operands` fails.
     pub fn from_routing_operation(
         source_index: usize,
         operation: &RoutingOperation,
@@ -466,11 +459,7 @@ impl RoutedOperation {
                 operands,
                 logical_operands,
             } => {
-                validate_gate(
-                    source_index,
-                    operands,
-                    logical_operands,
-                )?;
+                validate_gate(source_index, operands, logical_operands)?;
 
                 Ok(Self {
                     source_index,
@@ -483,10 +472,7 @@ impl RoutedOperation {
             }
 
             RoutingOperation::Barrier { operands } => {
-                validate_unique_physical_operands(
-                    source_index,
-                    operands,
-                )?;
+                validate_unique_physical_operands(source_index, operands)?;
 
                 Ok(Self {
                     source_index,
@@ -526,19 +512,19 @@ impl RoutedOperation {
 
     /// Returns the gate identity, if this is a gate operation.
     #[must_use]
-    pub fn gate(&self) -> Option<&GateIdentity> {
+    pub const fn gate(&self) -> Option<&GateIdentity> {
         self.gate.as_ref()
     }
 
     /// Returns the routing movement, if this is a movement operation.
     #[must_use]
-    pub fn movement(&self) -> Option<&RoutingMove> {
+    pub const fn movement(&self) -> Option<&RoutingMove> {
         self.movement.as_ref()
     }
 
     /// Returns the operation arity.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         self.physical_operands.len()
     }
 
@@ -591,24 +577,22 @@ impl RoutingAdapter {
     ///
     /// This performs structural validation but does not perform target
     /// validation. Target validation belongs to routing/hardware verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
     pub fn adapt_operation(
         &self,
         source_index: usize,
         operation: &RoutingOperation,
     ) -> Result<RoutedOperation, RoutingAdapterError> {
-        RoutedOperation::from_routing_operation(
-            source_index,
-            operation,
-        )
+        RoutedOperation::from_routing_operation(source_index, operation)
     }
 
     /// Lazily adapts a routing operation stream.
     ///
     /// No complete second operation vector is allocated by this method.
-    pub fn iter<'a, I>(
-        &self,
-        operations: I,
-    ) -> RoutingAdapterIter<'a, I::IntoIter>
+    pub fn iter<'a, I>(&self, operations: I) -> RoutingAdapterIter<'a, I::IntoIter>
     where
         I: IntoIterator<Item = &'a RoutingOperation>,
     {
@@ -624,6 +608,10 @@ impl RoutingAdapter {
     /// This is a convenience API for callers that explicitly require an owned
     /// representation. It has O(n) storage proportional to the supplied route;
     /// it does not impose a fixed maximum.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
     pub fn adapt_operations<'a, I>(
         &self,
         operations: I,
@@ -656,10 +644,11 @@ impl RoutingAdapter {
 
     /// Validates a complete routing operation stream without allocating an
     /// adapted representation.
-    pub fn validate<'a, I>(
-        &self,
-        operations: I,
-    ) -> Result<(), RoutingAdapterError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingAdapterError`] when validation finds a violated invariant.
+    pub fn validate<'a, I>(&self, operations: I) -> Result<(), RoutingAdapterError>
     where
         I: IntoIterator<Item = &'a RoutingOperation>,
     {
@@ -700,15 +689,9 @@ where
 
         let source_index = self.source_index;
 
-        self.source_index = self
-            .source_index
-            .checked_add(1)
-            .unwrap_or(usize::MAX);
+        self.source_index = self.source_index.saturating_add(1);
 
-        Some(
-            self.adapter
-                .adapt_operation(source_index, operation),
-        )
+        Some(self.adapter.adapt_operation(source_index, operation))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -718,9 +701,8 @@ where
     }
 }
 
-impl<'a, I> std::iter::FusedIterator for RoutingAdapterIter<'a, I>
-where
-    I: Iterator<Item = &'a RoutingOperation>,
+impl<'a, I> std::iter::FusedIterator for RoutingAdapterIter<'a, I> where
+    I: Iterator<Item = &'a RoutingOperation>
 {
 }
 
@@ -741,15 +723,9 @@ fn validate_gate(
         });
     }
 
-    validate_unique_logical_operands(
-        operation_index,
-        logical_operands,
-    )?;
+    validate_unique_logical_operands(operation_index, logical_operands)?;
 
-    validate_unique_physical_operands(
-        operation_index,
-        physical_operands,
-    )?;
+    validate_unique_physical_operands(operation_index, physical_operands)?;
 
     Ok(())
 }
@@ -760,18 +736,14 @@ fn validate_unique_logical_operands(
 ) -> Result<(), RoutingAdapterError> {
     // Arity is deliberately unrestricted. A temporary set is created only for
     // this operation, so there is no global qubit-count assumption.
-    let mut seen = std::collections::HashSet::with_capacity(
-        operands.len(),
-    );
+    let mut seen = std::collections::HashSet::with_capacity(operands.len());
 
     for &qubit in operands {
         if !seen.insert(qubit) {
-            return Err(
-                RoutingAdapterError::DuplicateLogicalOperand {
-                    operation_index,
-                    qubit,
-                },
-            );
+            return Err(RoutingAdapterError::DuplicateLogicalOperand {
+                operation_index,
+                qubit,
+            });
         }
     }
 
@@ -782,18 +754,14 @@ fn validate_unique_physical_operands(
     operation_index: usize,
     operands: &[PhysicalQubitId],
 ) -> Result<(), RoutingAdapterError> {
-    let mut seen = std::collections::HashSet::with_capacity(
-        operands.len(),
-    );
+    let mut seen = std::collections::HashSet::with_capacity(operands.len());
 
     for &qubit in operands {
         if !seen.insert(qubit) {
-            return Err(
-                RoutingAdapterError::DuplicatePhysicalOperand {
-                    operation_index,
-                    qubit,
-                },
-            );
+            return Err(RoutingAdapterError::DuplicatePhysicalOperand {
+                operation_index,
+                qubit,
+            });
         }
     }
 
@@ -814,12 +782,7 @@ fn validate_movement(
             }
         }
 
-        RoutingMove::Bridge {
-            a,
-            bridge,
-            b,
-            ..
-        } => {
+        RoutingMove::Bridge { a, bridge, b, .. } => {
             if a == bridge || bridge == b || a == b {
                 return Err(RoutingAdapterError::InvalidBridge {
                     operation_index,
@@ -831,31 +794,23 @@ fn validate_movement(
         }
 
         RoutingMove::Permutation { mapping } => {
-            let mut logical = std::collections::HashSet::with_capacity(
-                mapping.len(),
-            );
+            let mut logical = std::collections::HashSet::with_capacity(mapping.len());
 
-            let mut physical = std::collections::HashSet::with_capacity(
-                mapping.len(),
-            );
+            let mut physical = std::collections::HashSet::with_capacity(mapping.len());
 
             for &(logical_qubit, physical_qubit) in mapping {
                 if !logical.insert(logical_qubit) {
-                    return Err(
-                        RoutingAdapterError::DuplicatePermutationLogical {
-                            operation_index,
-                            qubit: logical_qubit,
-                        },
-                    );
+                    return Err(RoutingAdapterError::DuplicatePermutationLogical {
+                        operation_index,
+                        qubit: logical_qubit,
+                    });
                 }
 
                 if !physical.insert(physical_qubit) {
-                    return Err(
-                        RoutingAdapterError::DuplicatePermutationPhysical {
-                            operation_index,
-                            qubit: physical_qubit,
-                        },
-                    );
+                    return Err(RoutingAdapterError::DuplicatePermutationPhysical {
+                        operation_index,
+                        qubit: physical_qubit,
+                    });
                 }
             }
         }
@@ -871,22 +826,21 @@ fn validate_movement(
 /// Converts one routed operation into a scheduling-boundary record.
 ///
 /// This is a convenience wrapper around [`RoutingAdapter::adapt_operation`].
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
 pub fn adapt_operation(
     source_index: usize,
     operation: &RoutingOperation,
 ) -> Result<RoutedOperation, RoutingAdapterError> {
-    RoutingAdapter::new().adapt_operation(
-        source_index,
-        operation,
-    )
+    RoutingAdapter::new().adapt_operation(source_index, operation)
 }
 
 /// Lazily adapts a routed operation stream.
 ///
 /// This is the preferred free-function API for large workloads.
-pub fn iter<'a, I>(
-    operations: I,
-) -> RoutingAdapterIter<'a, I::IntoIter>
+pub fn iter<'a, I>(operations: I) -> RoutingAdapterIter<'a, I::IntoIter>
 where
     I: IntoIterator<Item = &'a RoutingOperation>,
 {
@@ -894,9 +848,11 @@ where
 }
 
 /// Adapts an entire routed operation stream into owned records.
-pub fn adapt_operations<'a, I>(
-    operations: I,
-) -> Result<Vec<RoutedOperation>, RoutingAdapterError>
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when the input violates this function's preconditions.
+pub fn adapt_operations<'a, I>(operations: I) -> Result<Vec<RoutedOperation>, RoutingAdapterError>
 where
     I: IntoIterator<Item = &'a RoutingOperation>,
 {
@@ -904,9 +860,11 @@ where
 }
 
 /// Validates routed operations without allocating an adapted route.
-pub fn validate<'a, I>(
-    operations: I,
-) -> Result<(), RoutingAdapterError>
+///
+/// # Errors
+///
+/// Returns a [`RoutingAdapterError`] when validation finds a violated invariant.
+pub fn validate<'a, I>(operations: I) -> Result<(), RoutingAdapterError>
 where
     I: IntoIterator<Item = &'a RoutingOperation>,
 {
@@ -945,44 +903,28 @@ mod tests {
             logical_operands: vec![logical(0), logical(1)],
         };
 
-        let adapted = adapt_operation(0, &operation)
-            .expect("valid routed gate");
+        let adapted = adapt_operation(0, &operation).expect("valid routed gate");
 
         assert_eq!(adapted.source_index(), 0);
         assert_eq!(adapted.kind(), RoutedOperationKind::Gate);
-        assert_eq!(
-            adapted.logical_operands(),
-            &[logical(0), logical(1)]
-        );
-        assert_eq!(
-            adapted.physical_operands(),
-            &[physical(7), physical(11)]
-        );
+        assert_eq!(adapted.logical_operands(), &[logical(0), logical(1)]);
+        assert_eq!(adapted.physical_operands(), &[physical(7), physical(11)]);
         assert_eq!(adapted.gate(), Some(&GateIdentity::Cx));
         assert!(!adapted.is_routing_inserted());
     }
 
     #[test]
     fn movement_is_preserved_without_synthesizing_hardware_gates() {
-        let operation = RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: physical(2),
-                b: physical(9),
-            },
-        );
+        let operation = RoutingOperation::Move(RoutingMove::Swap {
+            a: physical(2),
+            b: physical(9),
+        });
 
-        let adapted = adapt_operation(4, &operation)
-            .expect("valid swap");
+        let adapted = adapt_operation(4, &operation).expect("valid swap");
 
         assert_eq!(adapted.source_index(), 4);
-        assert_eq!(
-            adapted.kind(),
-            RoutedOperationKind::Movement
-        );
-        assert_eq!(
-            adapted.physical_operands(),
-            &[physical(2), physical(9)]
-        );
+        assert_eq!(adapted.kind(), RoutedOperationKind::Movement);
+        assert_eq!(adapted.physical_operands(), &[physical(2), physical(9)]);
         assert!(adapted.gate().is_none());
         assert!(adapted.movement().is_some());
         assert!(adapted.is_routing_inserted());
@@ -994,17 +936,10 @@ mod tests {
             operands: vec![physical(0), physical(3)],
         };
 
-        let adapted = adapt_operation(2, &operation)
-            .expect("valid barrier");
+        let adapted = adapt_operation(2, &operation).expect("valid barrier");
 
-        assert_eq!(
-            adapted.kind(),
-            RoutedOperationKind::Barrier
-        );
-        assert_eq!(
-            adapted.physical_operands(),
-            &[physical(0), physical(3)]
-        );
+        assert_eq!(adapted.kind(), RoutedOperationKind::Barrier);
+        assert_eq!(adapted.physical_operands(), &[physical(0), physical(3)]);
     }
 
     #[test]
@@ -1015,8 +950,7 @@ mod tests {
             logical_operands: vec![logical(0)],
         };
 
-        let error = adapt_operation(0, &operation)
-            .expect_err("malformed operation must fail");
+        let error = adapt_operation(0, &operation).expect_err("malformed operation must fail");
 
         assert!(matches!(
             error,
@@ -1036,8 +970,8 @@ mod tests {
             logical_operands: vec![logical(0), logical(0)],
         };
 
-        let error = adapt_operation(3, &operation)
-            .expect_err("duplicate logical operands must fail");
+        let error =
+            adapt_operation(3, &operation).expect_err("duplicate logical operands must fail");
 
         assert!(matches!(
             error,
@@ -1056,8 +990,8 @@ mod tests {
             logical_operands: vec![logical(0), logical(1)],
         };
 
-        let error = adapt_operation(8, &operation)
-            .expect_err("duplicate physical operands must fail");
+        let error =
+            adapt_operation(8, &operation).expect_err("duplicate physical operands must fail");
 
         assert!(matches!(
             error,
@@ -1070,15 +1004,12 @@ mod tests {
 
     #[test]
     fn self_swap_is_rejected() {
-        let operation = RoutingOperation::Move(
-            RoutingMove::Swap {
-                a: physical(4),
-                b: physical(4),
-            },
-        );
+        let operation = RoutingOperation::Move(RoutingMove::Swap {
+            a: physical(4),
+            b: physical(4),
+        });
 
-        let error = adapt_operation(1, &operation)
-            .expect_err("self swap must fail");
+        let error = adapt_operation(1, &operation).expect_err("self swap must fail");
 
         assert!(matches!(
             error,
@@ -1091,17 +1022,14 @@ mod tests {
 
     #[test]
     fn invalid_bridge_is_rejected() {
-        let operation = RoutingOperation::Move(
-            RoutingMove::Bridge {
-                a: physical(1),
-                bridge: physical(2),
-                b: physical(2),
-                gate: GateIdentity::Cx,
-            },
-        );
+        let operation = RoutingOperation::Move(RoutingMove::Bridge {
+            a: physical(1),
+            bridge: physical(2),
+            b: physical(2),
+            gate: GateIdentity::Cx,
+        });
 
-        let error = adapt_operation(5, &operation)
-            .expect_err("invalid bridge must fail");
+        let error = adapt_operation(5, &operation).expect_err("invalid bridge must fail");
 
         assert!(matches!(
             error,
@@ -1114,17 +1042,12 @@ mod tests {
 
     #[test]
     fn permutation_duplicate_logical_qubits_are_rejected() {
-        let operation = RoutingOperation::Move(
-            RoutingMove::Permutation {
-                mapping: vec![
-                    (logical(0), physical(1)),
-                    (logical(0), physical(2)),
-                ],
-            },
-        );
+        let operation = RoutingOperation::Move(RoutingMove::Permutation {
+            mapping: vec![(logical(0), physical(1)), (logical(0), physical(2))],
+        });
 
-        let error = adapt_operation(6, &operation)
-            .expect_err("duplicate logical permutation must fail");
+        let error =
+            adapt_operation(6, &operation).expect_err("duplicate logical permutation must fail");
 
         assert!(matches!(
             error,
@@ -1137,17 +1060,12 @@ mod tests {
 
     #[test]
     fn permutation_duplicate_physical_qubits_are_rejected() {
-        let operation = RoutingOperation::Move(
-            RoutingMove::Permutation {
-                mapping: vec![
-                    (logical(0), physical(3)),
-                    (logical(1), physical(3)),
-                ],
-            },
-        );
+        let operation = RoutingOperation::Move(RoutingMove::Permutation {
+            mapping: vec![(logical(0), physical(3)), (logical(1), physical(3))],
+        });
 
-        let error = adapt_operation(7, &operation)
-            .expect_err("duplicate physical permutation must fail");
+        let error =
+            adapt_operation(7, &operation).expect_err("duplicate physical permutation must fail");
 
         assert!(matches!(
             error,
@@ -1166,12 +1084,10 @@ mod tests {
                 operands: vec![physical(0)],
                 logical_operands: vec![logical(0)],
             },
-            RoutingOperation::Move(
-                RoutingMove::Swap {
-                    a: physical(0),
-                    b: physical(1),
-                },
-            ),
+            RoutingOperation::Move(RoutingMove::Swap {
+                a: physical(0),
+                b: physical(1),
+            }),
             RoutingOperation::Gate {
                 gate: GateIdentity::Cx,
                 operands: vec![physical(1), physical(2)],
@@ -1179,8 +1095,7 @@ mod tests {
             },
         ];
 
-        let adapted = adapt_operations(&operations)
-            .expect("valid operation stream");
+        let adapted = adapt_operations(&operations).expect("valid operation stream");
 
         assert_eq!(adapted.len(), 3);
         assert_eq!(adapted[0].source_index(), 0);
@@ -1190,33 +1105,27 @@ mod tests {
 
     #[test]
     fn validation_does_not_require_owned_output() {
-        let operations = vec![
-            RoutingOperation::Gate {
-                gate: GateIdentity::X,
-                operands: vec![physical(0)],
-                logical_operands: vec![logical(0)],
-            },
-        ];
+        let operations = vec![RoutingOperation::Gate {
+            gate: GateIdentity::X,
+            operands: vec![physical(0)],
+            logical_operands: vec![logical(0)],
+        }];
 
-        validate(&operations)
-            .expect("valid route should validate");
+        validate(&operations).expect("valid route should validate");
     }
 
     #[test]
     fn empty_stream_is_valid() {
         let operations: Vec<RoutingOperation> = Vec::new();
 
-        let result = adapt_operations(&operations)
-            .expect("empty routing result is valid");
+        let result = adapt_operations(&operations).expect("empty routing result is valid");
 
         assert!(result.is_empty());
     }
 
     #[test]
     fn custom_gate_identity_is_preserved() {
-        let gate = GateIdentity::Custom(
-            "future_native_operation".to_owned(),
-        );
+        let gate = GateIdentity::Custom("future_native_operation".to_owned());
 
         let operation = RoutingOperation::Gate {
             gate: gate.clone(),
@@ -1224,8 +1133,7 @@ mod tests {
             logical_operands: vec![logical(4)],
         };
 
-        let adapted = adapt_operation(0, &operation)
-            .expect("custom gates must be supported");
+        let adapted = adapt_operation(0, &operation).expect("custom gates must be supported");
 
         assert_eq!(adapted.gate(), Some(&gate));
     }

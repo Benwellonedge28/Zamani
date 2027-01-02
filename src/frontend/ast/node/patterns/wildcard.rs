@@ -243,7 +243,7 @@ impl WildcardPattern {
     /// Use [`Self::validate_structure`] when a fallible structural check is
     /// required.
     #[must_use]
-    pub fn new(node: Node) -> Self {
+    pub const fn new(node: Node) -> Self {
         Self { node }
     }
 
@@ -262,7 +262,7 @@ impl WildcardPattern {
     /// Only common node metadata may be changed through the APIs exposed by
     /// [`Node`]. Semantic information must not be attached to the node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -386,7 +386,7 @@ impl WildcardPattern {
     /// or print large payloads.
     #[inline]
     #[must_use]
-    pub fn diagnostic_name() -> &'static str {
+    pub const fn diagnostic_name() -> &'static str {
         "wildcard pattern"
     }
 
@@ -512,10 +512,7 @@ mod tests {
     /// The diagnostic name must remain source-level and backend-neutral.
     #[test]
     fn diagnostic_name_is_stable() {
-        assert_eq!(
-            WildcardPattern::diagnostic_name(),
-            "wildcard pattern"
-        );
+        assert_eq!(WildcardPattern::diagnostic_name(), "wildcard pattern");
     }
 
     /// The AST node must expose its common identity through `AstNode`.

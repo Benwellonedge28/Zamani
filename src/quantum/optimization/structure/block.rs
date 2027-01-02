@@ -11,7 +11,7 @@
 //! quantum::frontend
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! quantum::optimization::circuit::CircuitView
@@ -41,7 +41,7 @@
 //!
 //! The authoritative quantum representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and optimizer access remains:
 //!
@@ -213,13 +213,7 @@
 use std::fmt;
 use std::ops::Range;
 
-use super::super::circuit::{
-    CircuitView,
-    CircuitViewError,
-    OperationId,
-    OperationRef,
-    RegionId,
-};
+use super::super::circuit::{CircuitView, CircuitViewError, OperationId, OperationRef, RegionId};
 
 // ============================================================================
 // IDs
@@ -261,9 +255,10 @@ impl fmt::Display for BlockId {
 /// The classification is deliberately conservative. A block kind describes
 /// structural intent; it does not itself prove that every transformation is
 /// legal.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum BlockKind {
     /// A normal straight-line logical quantum region.
+    #[default]
     StraightLine,
 
     /// A block known by the caller to contain only unitary operations.
@@ -297,12 +292,6 @@ pub enum BlockKind {
     Unknown,
 }
 
-impl Default for BlockKind {
-    fn default() -> Self {
-        Self::StraightLine
-    }
-}
-
 impl BlockKind {
     /// Returns true when the block may be treated as a pure unitary region.
     ///
@@ -329,9 +318,7 @@ impl BlockKind {
     pub const fn is_control_flow(self) -> bool {
         matches!(
             self,
-            Self::ControlFlowBody
-                | Self::ConditionalBranch
-                | Self::LoopBody
+            Self::ControlFlowBody | Self::ConditionalBranch | Self::LoopBody
         )
     }
 
@@ -343,10 +330,7 @@ impl BlockKind {
     pub const fn permits_unitary_local_rewrites(self) -> bool {
         matches!(
             self,
-            Self::StraightLine
-                | Self::Unitary
-                | Self::BarrierDelimited
-                | Self::UserDefined
+            Self::StraightLine | Self::Unitary | Self::BarrierDelimited | Self::UserDefined
         )
     }
 }
@@ -356,7 +340,7 @@ impl BlockKind {
 // ============================================================================
 
 /// Semantic reason why a block boundary exists.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum BlockBoundaryKind {
     /// Beginning/end of the complete circuit.
     Circuit,
@@ -386,13 +370,8 @@ pub enum BlockBoundaryKind {
     UserDefined,
 
     /// Boundary exists but its semantic reason is not known here.
+    #[default]
     Unknown,
-}
-
-impl Default for BlockBoundaryKind {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 /// Describes one side of a block boundary.
@@ -416,6 +395,14 @@ pub struct BlockBoundary {
     removable: bool,
 }
 
+impl Default for BlockBoundary {
+    /// A region boundary that may be neither crossed nor removed: the
+    /// conservative choice when nothing more is known.
+    fn default() -> Self {
+        Self::new(BlockBoundaryKind::Region)
+    }
+}
+
 impl BlockBoundary {
     /// Creates a conservative semantic boundary.
     #[must_use]
@@ -432,11 +419,7 @@ impl BlockBoundary {
     /// Callers must only set these flags when the corresponding semantic
     /// guarantees have already been established.
     #[must_use]
-    pub const fn with_policy(
-        kind: BlockBoundaryKind,
-        reorderable: bool,
-        removable: bool,
-    ) -> Self {
+    pub const fn with_policy(kind: BlockBoundaryKind, reorderable: bool, removable: bool) -> Self {
         Self {
             kind,
             reorderable,
@@ -468,7 +451,7 @@ impl BlockBoundary {
 // ============================================================================
 
 /// Hierarchical relationship of a block to another optimizer region.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub struct BlockHierarchy {
     /// Optional parent block.
     parent: Option<BlockId>,
@@ -478,16 +461,6 @@ pub struct BlockHierarchy {
 
     /// Nesting depth.
     depth: usize,
-}
-
-impl Default for BlockHierarchy {
-    fn default() -> Self {
-        Self {
-            parent: None,
-            region: None,
-            depth: 0,
-        }
-    }
 }
 
 impl BlockHierarchy {
@@ -505,11 +478,7 @@ impl BlockHierarchy {
     ///
     /// The caller is responsible for supplying a correct depth.
     #[must_use]
-    pub const fn nested(
-        parent: BlockId,
-        region: Option<RegionId>,
-        depth: usize,
-    ) -> Self {
+    pub const fn nested(parent: BlockId, region: Option<RegionId>, depth: usize) -> Self {
         Self {
             parent: Some(parent),
             region,
@@ -565,11 +534,11 @@ impl BlockDescriptor {
     /// Creates a block descriptor.
     ///
     /// The range must be a valid half-open interval.
-    pub fn new(
-        id: BlockId,
-        range: Range<usize>,
-        kind: BlockKind,
-    ) -> Result<Self, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `validate_range_shape` fails.
+    pub fn new(id: BlockId, range: Range<usize>, kind: BlockKind) -> Result<Self, BlockError> {
         validate_range_shape(&range)?;
 
         Ok(Self {
@@ -609,13 +578,13 @@ impl BlockDescriptor {
 
     /// Returns the operation count.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.range.end - self.range.start
     }
 
     /// Returns whether the block is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.range.start == self.range.end
     }
 
@@ -651,72 +620,60 @@ impl BlockDescriptor {
 
     /// Sets the entry boundary.
     #[must_use]
-    pub const fn with_entry_boundary(
-        mut self,
-        boundary: BlockBoundary,
-    ) -> Self {
+    pub const fn with_entry_boundary(mut self, boundary: BlockBoundary) -> Self {
         self.entry = boundary;
         self
     }
 
     /// Sets the exit boundary.
     #[must_use]
-    pub const fn with_exit_boundary(
-        mut self,
-        boundary: BlockBoundary,
-    ) -> Self {
+    pub const fn with_exit_boundary(mut self, boundary: BlockBoundary) -> Self {
         self.exit = boundary;
         self
     }
 
     /// Sets hierarchy metadata.
     #[must_use]
-    pub const fn with_hierarchy(
-        mut self,
-        hierarchy: BlockHierarchy,
-    ) -> Self {
+    pub const fn with_hierarchy(mut self, hierarchy: BlockHierarchy) -> Self {
         self.hierarchy = hierarchy;
         self
     }
 
     /// Marks the block as optimization-ineligible.
     #[must_use]
-    pub const fn non_optimizable(
-        mut self,
-    ) -> Self {
+    pub const fn non_optimizable(mut self) -> Self {
         self.optimizable = false;
         self
     }
 
+    /// Returns whether the block covers an operation index.
+    #[must_use]
+    pub fn contains_index(&self, index: usize) -> bool {
+        self.range.contains(&index)
+    }
+
+    /// Returns whether the block covers an operation ID.
+    #[must_use]
+    pub fn contains_operation(&self, operation: OperationId) -> bool {
+        self.contains_index(operation.index())
+    }
+
     /// Returns true when another block is fully contained in this block.
     #[must_use]
-    pub fn contains_range(
-        &self,
-        range: &Range<usize>,
-    ) -> bool {
-        range.start >= self.range.start
-            && range.end <= self.range.end
-            && range.start <= range.end
+    pub const fn contains_range(&self, range: &Range<usize>) -> bool {
+        range.start >= self.range.start && range.end <= self.range.end && range.start <= range.end
     }
 
     /// Returns true when this block overlaps another range.
     #[must_use]
-    pub fn overlaps_range(
-        &self,
-        range: &Range<usize>,
-    ) -> bool {
-        self.range.start < range.end
-            && range.start < self.range.end
+    pub const fn overlaps_range(&self, range: &Range<usize>) -> bool {
+        self.range.start < range.end && range.start < self.range.end
     }
 
     /// Returns true when two blocks are directly adjacent.
     #[must_use]
-    pub fn is_adjacent_to(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.range.end == other.range.start
-            || other.range.end == self.range.start
+    pub const fn is_adjacent_to(&self, other: &Self) -> bool {
+        self.range.end == other.range.start || other.range.end == self.range.start
     }
 }
 
@@ -792,10 +749,7 @@ impl fmt::Display for BlockError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRange { start, end } => {
-                write!(
-                    formatter,
-                    "invalid optimization block range {start}..{end}"
-                )
+                write!(formatter, "invalid optimization block range {start}..{end}")
             }
 
             Self::RangeOutOfBounds {
@@ -818,10 +772,7 @@ impl fmt::Display for BlockError {
             }
 
             Self::InvalidParent { child, parent } => {
-                write!(
-                    formatter,
-                    "{child} is not contained by parent {parent}"
-                )
+                write!(formatter, "{child} is not contained by parent {parent}")
             }
 
             Self::InvalidSplitPoint {
@@ -837,10 +788,7 @@ impl fmt::Display for BlockError {
             }
 
             Self::OperationNotInBlock { operation, block } => {
-                write!(
-                    formatter,
-                    "{operation} does not belong to {block}"
-                )
+                write!(formatter, "{operation} does not belong to {block}")
             }
 
             Self::CircuitView(error) => {
@@ -867,7 +815,7 @@ impl From<CircuitViewError> for BlockError {
 /// `Block` borrows the canonical circuit through `CircuitView`.
 ///
 /// No gate or operation is copied when a block is created.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Block<'a> {
     view: CircuitView<'a>,
     descriptor: BlockDescriptor,
@@ -875,54 +823,45 @@ pub struct Block<'a> {
 
 impl<'a> Block<'a> {
     /// Creates a block over a validated circuit view.
-    pub fn new(
-        view: CircuitView<'a>,
-        descriptor: BlockDescriptor,
-    ) -> Result<Self, BlockError> {
-        validate_range_against_circuit(
-            &descriptor.range,
-            view.len(),
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when `validate_range_against_circuit` fails.
+    pub fn new(view: CircuitView<'a>, descriptor: BlockDescriptor) -> Result<Self, BlockError> {
+        validate_range_against_circuit(&descriptor.range, view.len())?;
 
-        Ok(Self {
-            view,
-            descriptor,
-        })
+        Ok(Self { view, descriptor })
     }
 
     /// Creates a whole-circuit block.
     ///
     /// This operation is O(1) and does not copy the circuit.
-    pub fn whole_circuit(
-        view: CircuitView<'a>,
-        id: BlockId,
-    ) -> Result<Self, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when the input violates this function's preconditions.
+    pub fn whole_circuit(view: CircuitView<'a>, id: BlockId) -> Result<Self, BlockError> {
         let range = 0..view.len();
 
-        let descriptor = BlockDescriptor::new(
-            id,
-            range,
-            BlockKind::StraightLine,
-        )?
-        .with_entry_boundary(
-            BlockBoundary::new(BlockBoundaryKind::Circuit),
-        )
-        .with_exit_boundary(
-            BlockBoundary::new(BlockBoundaryKind::Circuit),
-        );
+        let descriptor = BlockDescriptor::new(id, range, BlockKind::StraightLine)?
+            .with_entry_boundary(BlockBoundary::new(BlockBoundaryKind::Circuit))
+            .with_exit_boundary(BlockBoundary::new(BlockBoundaryKind::Circuit));
 
         Self::new(view, descriptor)
     }
 
     /// Creates a block from an operation range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when the input is invalid.
     pub fn from_range(
         view: CircuitView<'a>,
         id: BlockId,
         range: Range<usize>,
         kind: BlockKind,
     ) -> Result<Self, BlockError> {
-        let descriptor =
-            BlockDescriptor::new(id, range, kind)?;
+        let descriptor = BlockDescriptor::new(id, range, kind)?;
 
         Self::new(view, descriptor)
     }
@@ -983,13 +922,13 @@ impl<'a> Block<'a> {
 
     /// Returns the number of operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.end() - self.start()
     }
 
     /// Returns whether the block contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start() == self.end()
     }
 
@@ -1013,27 +952,22 @@ impl<'a> Block<'a> {
 
     /// Returns whether the block contains an operation index.
     #[must_use]
-    pub fn contains_index(
-        &self,
-        index: usize,
-    ) -> bool {
+    pub const fn contains_index(&self, index: usize) -> bool {
         index >= self.start() && index < self.end()
     }
 
     /// Returns whether the block contains an operation ID.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationId,
-    ) -> bool {
+    pub const fn contains_operation(&self, operation: OperationId) -> bool {
         self.contains_index(operation.index())
     }
 
     /// Converts an absolute operation index into a block-relative index.
-    pub fn relative_index(
-        &self,
-        index: usize,
-    ) -> Result<usize, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: A requested operation does not belong to this block.
+    pub const fn relative_index(&self, index: usize) -> Result<usize, BlockError> {
         if !self.contains_index(index) {
             return Err(BlockError::OperationNotInBlock {
                 operation: OperationId::new(index),
@@ -1045,10 +979,11 @@ impl<'a> Block<'a> {
     }
 
     /// Returns an operation by absolute circuit index.
-    pub fn operation(
-        &self,
-        index: usize,
-    ) -> Result<OperationRef<'a>, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: A requested operation does not belong to this block.
+    pub fn operation(&self, index: usize) -> Result<OperationRef<'a>, BlockError> {
         if !self.contains_index(index) {
             return Err(BlockError::OperationNotInBlock {
                 operation: OperationId::new(index),
@@ -1060,24 +995,27 @@ impl<'a> Block<'a> {
     }
 
     /// Returns an operation by block-relative index.
-    pub fn operation_at(
-        &self,
-        relative_index: usize,
-    ) -> Result<OperationRef<'a>, BlockError> {
-        let absolute = self
-            .start()
-            .checked_add(relative_index)
-            .ok_or(BlockError::ArithmeticOverflow {
-                calculation: "block operation index",
-            })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: A checked arithmetic calculation overflowed.
+    pub fn operation_at(&self, relative_index: usize) -> Result<OperationRef<'a>, BlockError> {
+        let absolute =
+            self.start()
+                .checked_add(relative_index)
+                .ok_or(BlockError::ArithmeticOverflow {
+                    calculation: "block operation index",
+                })?;
 
         self.operation(absolute)
     }
 
     /// Returns the first operation.
-    pub fn first(
-        &self,
-    ) -> Result<Option<OperationRef<'a>>, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] when the input violates this function's preconditions.
+    pub fn first(&self) -> Result<Option<OperationRef<'a>>, BlockError> {
         if self.is_empty() {
             return Ok(None);
         }
@@ -1086,9 +1024,11 @@ impl<'a> Block<'a> {
     }
 
     /// Returns the final operation.
-    pub fn last(
-        &self,
-    ) -> Result<Option<OperationRef<'a>>, BlockError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: A checked arithmetic calculation overflowed.
+    pub fn last(&self) -> Result<Option<OperationRef<'a>>, BlockError> {
         if self.is_empty() {
             return Ok(None);
         }
@@ -1106,9 +1046,12 @@ impl<'a> Block<'a> {
     /// Iterates lazily over operations in canonical circuit order.
     ///
     /// The iterator performs no allocation and does not copy gates.
-    pub fn iter(
-        &self,
-    ) -> BlockOperationIter<'a> {
+    #[must_use]
+    #[allow(
+        clippy::iter_without_into_iter,
+        reason = "borrowing iteration is offered by name; an IntoIterator impl can follow"
+    )]
+    pub const fn iter(&self) -> BlockOperationIter<'a> {
         BlockOperationIter {
             view: self.view,
             next: self.start(),
@@ -1119,6 +1062,10 @@ impl<'a> Block<'a> {
     /// Creates a nested child block.
     ///
     /// The child must be completely contained in this block.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied parent block does not contain the child block; A checked arithmetic calculation overflowed; or when `validate_range_shape` fails.
     pub fn child(
         &self,
         id: BlockId,
@@ -1141,21 +1088,17 @@ impl<'a> Block<'a> {
                 calculation: "block nesting depth",
             })?;
 
-        let descriptor = BlockDescriptor::new(
-            id,
-            range,
-            kind,
-        )?
-        .with_hierarchy(BlockHierarchy::nested(
-            self.id(),
-            self.region(),
-            next_depth,
-        ));
+        let descriptor = BlockDescriptor::new(id, range, kind)?
+            .with_hierarchy(BlockHierarchy::nested(self.id(), self.region(), next_depth));
 
         Self::new(self.view, descriptor)
     }
 
     /// Creates a child block that uses a different region identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: the supplied parent block does not contain the child block; A checked arithmetic calculation overflowed; or when `validate_range_shape` fails.
     pub fn child_in_region(
         &self,
         id: BlockId,
@@ -1179,16 +1122,8 @@ impl<'a> Block<'a> {
                 calculation: "block nesting depth",
             })?;
 
-        let descriptor = BlockDescriptor::new(
-            id,
-            range,
-            kind,
-        )?
-        .with_hierarchy(BlockHierarchy::nested(
-            self.id(),
-            Some(region),
-            next_depth,
-        ));
+        let descriptor = BlockDescriptor::new(id, range, kind)?
+            .with_hierarchy(BlockHierarchy::nested(self.id(), Some(region), next_depth));
 
         Self::new(self.view, descriptor)
     }
@@ -1200,15 +1135,17 @@ impl<'a> Block<'a> {
     /// Empty child blocks are permitted. This is useful for representing
     /// insertion boundaries and empty control-flow regions without inventing
     /// sentinel operations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BlockError`] in these cases: A requested subdivision point is outside this block; or when `child` fails.
     pub fn split(
         &self,
         left_id: BlockId,
         right_id: BlockId,
         position: usize,
     ) -> Result<(Self, Self), BlockError> {
-        if position < self.start()
-            || position > self.end()
-        {
+        if position < self.start() || position > self.end() {
             return Err(BlockError::InvalidSplitPoint {
                 position,
                 start: self.start(),
@@ -1216,17 +1153,9 @@ impl<'a> Block<'a> {
             });
         }
 
-        let left = self.child(
-            left_id,
-            self.start()..position,
-            self.kind(),
-        )?;
+        let left = self.child(left_id, self.start()..position, self.kind())?;
 
-        let right = self.child(
-            right_id,
-            position..self.end(),
-            self.kind(),
-        )?;
+        let right = self.child(right_id, position..self.end(), self.kind())?;
 
         Ok((left, right))
     }
@@ -1239,19 +1168,19 @@ impl<'a> Block<'a> {
 
     /// Returns the canonical circuit operation count.
     #[must_use]
-    pub fn circuit_operation_count(&self) -> usize {
+    pub const fn circuit_operation_count(&self) -> usize {
         self.view.len()
     }
 
     /// Returns the canonical logical-qubit count.
     #[must_use]
-    pub fn circuit_qubit_count(&self) -> usize {
+    pub const fn circuit_qubit_count(&self) -> usize {
         self.view.num_qubits()
     }
 
     /// Returns the canonical classical-bit count.
     #[must_use]
-    pub fn circuit_classical_bit_count(&self) -> usize {
+    pub const fn circuit_classical_bit_count(&self) -> usize {
         self.view.num_classical_bits()
     }
 }
@@ -1261,7 +1190,7 @@ impl<'a> Block<'a> {
 // ============================================================================
 
 /// Lazy, allocation-free iterator over operations in a block.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct BlockOperationIter<'a> {
     view: CircuitView<'a>,
     next: usize,
@@ -1287,11 +1216,7 @@ impl<'a> Iterator for BlockOperationIter<'a> {
             }
         };
 
-        Some(
-            self.view
-                .operation(index)
-                .map_err(BlockError::from),
-        )
+        Some(self.view.operation(index).map_err(BlockError::from))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -1300,9 +1225,9 @@ impl<'a> Iterator for BlockOperationIter<'a> {
     }
 }
 
-impl<'a> ExactSizeIterator for BlockOperationIter<'a> {}
+impl ExactSizeIterator for BlockOperationIter<'_> {}
 
-impl<'a> std::iter::FusedIterator for BlockOperationIter<'a> {}
+impl std::iter::FusedIterator for BlockOperationIter<'_> {}
 
 // ============================================================================
 // Block collection validation
@@ -1318,6 +1243,10 @@ impl<'a> std::iter::FusedIterator for BlockOperationIter<'a> {}
 ///
 /// Nested blocks should not be passed to this function as siblings; use the
 /// parent/child hierarchy instead.
+///
+/// # Errors
+///
+/// Returns a [`BlockError`] in these cases: A range has start greater than end; or when `validate_range_against_circuit` fails.
 pub fn validate_sibling_blocks(
     blocks: &[BlockDescriptor],
     circuit_len: usize,
@@ -1325,10 +1254,7 @@ pub fn validate_sibling_blocks(
     let mut previous_end = 0usize;
 
     for block in blocks {
-        validate_range_against_circuit(
-            &block.range,
-            circuit_len,
-        )?;
+        validate_range_against_circuit(&block.range, circuit_len)?;
 
         if block.start() < previous_end {
             return Err(BlockError::InvalidRange {
@@ -1347,9 +1273,11 @@ pub fn validate_sibling_blocks(
 ///
 /// The function uses checked arithmetic so pathological inputs cannot wrap
 /// around `usize`.
-pub fn covered_operation_count(
-    blocks: &[BlockDescriptor],
-) -> Result<usize, BlockError> {
+///
+/// # Errors
+///
+/// Returns a [`BlockError`] in these cases: A checked arithmetic calculation overflowed.
+pub fn covered_operation_count(blocks: &[BlockDescriptor]) -> Result<usize, BlockError> {
     let mut total = 0usize;
 
     for block in blocks {
@@ -1367,9 +1295,7 @@ pub fn covered_operation_count(
 // Range helpers
 // ============================================================================
 
-fn validate_range_shape(
-    range: &Range<usize>,
-) -> Result<(), BlockError> {
+const fn validate_range_shape(range: &Range<usize>) -> Result<(), BlockError> {
     if range.start > range.end {
         return Err(BlockError::InvalidRange {
             start: range.start,
@@ -1405,17 +1331,9 @@ fn validate_range_against_circuit(
 mod tests {
     use super::*;
 
-    fn descriptor(
-        id: usize,
-        start: usize,
-        end: usize,
-    ) -> BlockDescriptor {
-        BlockDescriptor::new(
-            BlockId::new(id),
-            start..end,
-            BlockKind::StraightLine,
-        )
-        .expect("test range must be valid")
+    fn descriptor(id: usize, start: usize, end: usize) -> BlockDescriptor {
+        BlockDescriptor::new(BlockId::new(id), start..end, BlockKind::StraightLine)
+            .expect("test range must be valid")
     }
 
     #[test]
@@ -1432,16 +1350,13 @@ mod tests {
     fn block_descriptor_rejects_inverted_range() {
         let result = BlockDescriptor::new(
             BlockId::new(0),
-            5..2,
+            std::ops::Range { start: 5, end: 2 },
             BlockKind::StraightLine,
         );
 
         assert!(matches!(
             result,
-            Err(BlockError::InvalidRange {
-                start: 5,
-                end: 2,
-            })
+            Err(BlockError::InvalidRange { start: 5, end: 2 })
         ));
     }
 
@@ -1487,44 +1402,26 @@ mod tests {
 
     #[test]
     fn nested_hierarchy_is_not_root() {
-        let hierarchy = BlockHierarchy::nested(
-            BlockId::new(4),
-            Some(RegionId::new(7)),
-            3,
-        );
+        let hierarchy = BlockHierarchy::nested(BlockId::new(4), Some(RegionId::new(7)), 3);
 
         assert!(!hierarchy.is_root());
-        assert_eq!(
-            hierarchy.parent(),
-            Some(BlockId::new(4))
-        );
-        assert_eq!(
-            hierarchy.region(),
-            Some(RegionId::new(7))
-        );
+        assert_eq!(hierarchy.parent(), Some(BlockId::new(4)));
+        assert_eq!(hierarchy.region(), Some(RegionId::new(7)));
         assert_eq!(hierarchy.depth(), 3);
     }
 
     #[test]
     fn boundary_is_conservative_by_default() {
-        let boundary =
-            BlockBoundary::new(BlockBoundaryKind::Measurement);
+        let boundary = BlockBoundary::new(BlockBoundaryKind::Measurement);
 
-        assert_eq!(
-            boundary.kind(),
-            BlockBoundaryKind::Measurement
-        );
+        assert_eq!(boundary.kind(), BlockBoundaryKind::Measurement);
         assert!(!boundary.is_reorderable());
         assert!(!boundary.is_removable());
     }
 
     #[test]
     fn boundary_policy_is_explicit() {
-        let boundary = BlockBoundary::with_policy(
-            BlockBoundaryKind::UserDefined,
-            true,
-            true,
-        );
+        let boundary = BlockBoundary::with_policy(BlockBoundaryKind::UserDefined, true, true);
 
         assert!(boundary.is_reorderable());
         assert!(boundary.is_removable());
@@ -1539,15 +1436,9 @@ mod tests {
 
     #[test]
     fn measurement_classification_is_explicit() {
-        assert!(
-            BlockKind::Measurement.contains_measurement()
-        );
-        assert!(
-            BlockKind::Mixed.contains_measurement()
-        );
-        assert!(
-            !BlockKind::Unitary.contains_measurement()
-        );
+        assert!(BlockKind::Measurement.contains_measurement());
+        assert!(BlockKind::Mixed.contains_measurement());
+        assert!(!BlockKind::Unitary.contains_measurement());
     }
 
     #[test]
@@ -1559,18 +1450,10 @@ mod tests {
 
     #[test]
     fn control_flow_classification_is_explicit() {
-        assert!(
-            BlockKind::ControlFlowBody.is_control_flow()
-        );
-        assert!(
-            BlockKind::ConditionalBranch.is_control_flow()
-        );
-        assert!(
-            BlockKind::LoopBody.is_control_flow()
-        );
-        assert!(
-            !BlockKind::Unitary.is_control_flow()
-        );
+        assert!(BlockKind::ControlFlowBody.is_control_flow());
+        assert!(BlockKind::ConditionalBranch.is_control_flow());
+        assert!(BlockKind::LoopBody.is_control_flow());
+        assert!(!BlockKind::Unitary.is_control_flow());
     }
 
     #[test]
@@ -1581,33 +1464,22 @@ mod tests {
             descriptor(2, 7, 12),
         ];
 
-        assert!(
-            validate_sibling_blocks(&blocks, 12).is_ok()
-        );
+        assert!(validate_sibling_blocks(&blocks, 12).is_ok());
     }
 
     #[test]
     fn sibling_validation_rejects_overlap() {
-        let blocks = vec![
-            descriptor(0, 0, 5),
-            descriptor(1, 4, 8),
-        ];
+        let blocks = vec![descriptor(0, 0, 5), descriptor(1, 4, 8)];
 
         assert!(matches!(
             validate_sibling_blocks(&blocks, 10),
-            Err(BlockError::InvalidRange {
-                start: 4,
-                end: 8,
-            })
+            Err(BlockError::InvalidRange { start: 4, end: 8 })
         ));
     }
 
     #[test]
     fn sibling_validation_rejects_out_of_bounds() {
-        let blocks = vec![
-            descriptor(0, 0, 5),
-            descriptor(1, 5, 11),
-        ];
+        let blocks = vec![descriptor(0, 0, 5), descriptor(1, 5, 11)];
 
         assert!(matches!(
             validate_sibling_blocks(&blocks, 10),
@@ -1621,14 +1493,10 @@ mod tests {
 
     #[test]
     fn covered_operation_count_is_checked() {
-        let blocks = vec![
-            descriptor(0, 0, 4),
-            descriptor(1, 4, 9),
-        ];
+        let blocks = vec![descriptor(0, 0, 4), descriptor(1, 4, 9)];
 
         assert_eq!(
-            covered_operation_count(&blocks)
-                .expect("count must succeed"),
+            covered_operation_count(&blocks).expect("count must succeed"),
             9
         );
     }
@@ -1647,17 +1515,9 @@ mod tests {
     fn operation_id_membership_uses_invocation_local_index() {
         let block = descriptor(2, 10, 20);
 
-        assert!(block.contains_operation(
-            OperationId::new(10)
-        ));
-        assert!(block.contains_operation(
-            OperationId::new(19)
-        ));
-        assert!(!block.contains_operation(
-            OperationId::new(20)
-        ));
-        assert!(!block.contains_operation(
-            OperationId::new(9)
-        ));
+        assert!(block.contains_operation(OperationId::new(10)));
+        assert!(block.contains_operation(OperationId::new(19)));
+        assert!(!block.contains_operation(OperationId::new(20)));
+        assert!(!block.contains_operation(OperationId::new(9)));
     }
 }

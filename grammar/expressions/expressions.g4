@@ -307,7 +307,7 @@ options {
  */
 import
     AssignmentExpressions,
-    ConditionalsParser,
+    ExpressionConditionals,
     Ranges,
     Unary,
     Postfix,
@@ -386,13 +386,9 @@ expression
  *
  * DO NOT implement assignment operators here.
  */
-assignmentExpression
-    : assignmentExpressionDelegate
-    ;
+/* assignmentExpression is owned by expressions/assignment.g4 (grammar AssignmentExpressions); a local rule plus a delegate back to it formed a loop. */
 
-assignmentExpressionDelegate
-    : AssignmentExpressions_assignmentExpression
-    ;
+
 
 
 /*
@@ -405,8 +401,15 @@ assignmentExpressionDelegate
  * Conditional expressions remain value-producing expressions and are therefore
  * valid anywhere an expression is expected.
  */
+/*
+ * conditionals.g4 owns `if` expressions and the ternary form, but its
+ * ternaryConditionalExpression requires `?`, so it cannot be the level every
+ * expression passes through. This level falls through to rangeExpression
+ * and adds the optional ternary tail.
+ */
 conditionalExpression
-    : ConditionalsParser_conditionalExpression
+    : ifExpression
+    | rangeExpression ( '?' expression COLON conditionalExpression )?
     ;
 
 
@@ -417,8 +420,17 @@ conditionalExpression
  *
  * Ranges owns range syntax.
  */
+/*
+ * ranges.g4 owns the range operators. Its rangeExpression requires an
+ * operator, so this level falls through to logicalOrExpression and adds an
+ * optional range tail.
+ */
 rangeExpression
-    : Ranges_rangeExpression
+    : logicalOrExpression ( rangeOperator logicalOrExpression? )?
+    | rangeOperator logicalOrExpression?
+    /* `0..10`: the lexer keeps the integer and operator together
+       (INTEGER_RANGE_START, lexer/numeric-literals.g4). */
+    | INTEGER_RANGE_START logicalOrExpression?
     ;
 
 
@@ -636,8 +648,10 @@ multiplicativeOperator
  *
  * This composition root does not duplicate those rules.
  */
+/* `value as i64` converts to a type; it binds tighter than `*`
+   (classical.zm: `total + squared + factorial_value as i64`). */
 prefixExpression
-    : unaryExpression
+    : unaryExpression ( AS typeExpression )*
     ;
 
 
@@ -658,13 +672,9 @@ prefixExpression
  *
  * This is deliberately a single boundary.
  */
-postfixExpression
-    : postfixExpressionDelegate
-    ;
+/* postfixExpression is owned by expressions/postfix.g4 (grammar Postfix); a local rule plus a delegate back to it formed a loop. */
 
-postfixExpressionDelegate
-    : Postfix_postfixExpression
-    ;
+
 
 
 /*
@@ -683,6 +693,7 @@ postfixExpressionDelegate
  */
 primaryExpression
     : literalExpression
+    | structLiteralExpression
     | identifierExpression
     | qualifiedNameExpression
     | parenthesizedExpression
@@ -697,7 +708,6 @@ primaryExpression
     | knowledgeExpression
     | uncertaintyExpression
     | queryExpression
-    | policyExpression
     | effectExpression
     | compileTimeExpression
     | metaprogrammingExpression
@@ -705,6 +715,35 @@ primaryExpression
     | newExpression
     | thisExpression
     | superExpression
+    /* policyExpression (core/policies.g4) is a plain expression; as a
+       primary alternative it made the expression grammar left-recursive. */
+    ;
+
+
+/*
+ * ============================================================================
+ * 18b. STRUCT LITERAL
+ * ============================================================================
+ *
+ * Builds a value of a named struct type, as in the classical conformance
+ * fixture (src/frontend/parser/tests/fixtures/classical.zm):
+ *
+ *     Point { x: 0, y: 0 }
+ *
+ * Every field is written `name: value`, so a condition followed by a block,
+ * such as `while current < end { total = total + 1; }`, never reads as a
+ * struct literal.
+ */
+structLiteralExpression
+    : qualifiedName LBRACE structFieldInitList? RBRACE
+    ;
+
+structFieldInitList
+    : structFieldInit ( COMMA structFieldInit )* COMMA?
+    ;
+
+structFieldInit
+    : identifier COLON expression
     ;
 
 

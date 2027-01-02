@@ -531,7 +531,7 @@ impl ReferencePattern {
     /// Structural validation must therefore verify that the node has the
     /// expected reference-pattern classification.
     #[must_use]
-    pub fn from_node(node: Node, pattern: NodeId) -> Self {
+    pub const fn from_node(node: Node, pattern: NodeId) -> Self {
         Self { node, pattern }
     }
 
@@ -542,12 +542,7 @@ impl ReferencePattern {
     /// The nested `NodeId` is intentionally accepted without dereferencing it:
     /// the complete AST graph is the authority for cross-node validity.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        pattern: NodeId,
-    ) -> Self {
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata, pattern: NodeId) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::ReferencePattern),
@@ -560,18 +555,14 @@ impl ReferencePattern {
 
     /// Creates a canonical reference pattern with default metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        pattern: NodeId,
-    ) -> Self {
+    pub fn without_metadata(id: NodeId, span: Span, pattern: NodeId) -> Self {
         Self::new(id, span, NodeMetadata::default(), pattern)
     }
 
     /// Returns the nested pattern's stable AST identity.
     #[must_use]
     #[inline]
-    pub fn pattern(&self) -> NodeId {
+    pub const fn pattern(&self) -> NodeId {
         self.pattern
     }
 
@@ -581,7 +572,7 @@ impl ReferencePattern {
     /// internal field.
     #[must_use]
     #[inline]
-    pub fn child_node_id(&self) -> NodeId {
+    pub const fn child_node_id(&self) -> NodeId {
         self.pattern
     }
 
@@ -627,7 +618,7 @@ impl ReferencePattern {
     /// The previous ID is returned so transformations can remain explicit and
     /// deterministic.
     #[inline]
-    pub fn replace_pattern(&mut self, pattern: NodeId) -> NodeId {
+    pub const fn replace_pattern(&mut self, pattern: NodeId) -> NodeId {
         std::mem::replace(&mut self.pattern, pattern)
     }
 
@@ -636,7 +627,7 @@ impl ReferencePattern {
     /// This is equivalent to [`Self::replace_pattern`] when the previous value
     /// is not needed.
     #[inline]
-    pub fn set_pattern(&mut self, pattern: NodeId) {
+    pub const fn set_pattern(&mut self, pattern: NodeId) {
         self.pattern = pattern;
     }
 
@@ -676,6 +667,10 @@ impl ReferencePattern {
     ///
     /// The method returns `Ok(())` when the embedded node has the canonical
     /// reference-pattern classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReferencePatternError`] in these cases: the common node has a classification other than the canonical reference-pattern classification.
     pub fn validate_local(&self) -> Result<(), ReferencePatternError> {
         let expected = NodeKind::core(CoreNodeKind::ReferencePattern);
 
@@ -692,7 +687,7 @@ impl ReferencePattern {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -702,7 +697,7 @@ impl ReferencePattern {
     /// available through this object. Semantic state cannot be attached here.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 }
@@ -757,7 +752,7 @@ mod tests {
     use super::*;
 
     fn node_id(value: u64) -> NodeId {
-        NodeId::from(value)
+        NodeId::new(value).expect("test node IDs are non-zero")
     }
 
     #[test]
@@ -765,11 +760,7 @@ mod tests {
         let id = node_id(1);
         let child = node_id(2);
 
-        let pattern = ReferencePattern::without_metadata(
-            id,
-            Span::default(),
-            child,
-        );
+        let pattern = ReferencePattern::without_metadata(id, Span::default(), child);
 
         assert_eq!(pattern.id(), id);
         assert_eq!(pattern.pattern(), child);
@@ -782,11 +773,7 @@ mod tests {
 
     #[test]
     fn constructor_uses_reference_pattern_kind() {
-        let pattern = ReferencePattern::without_metadata(
-            node_id(1),
-            Span::default(),
-            node_id(2),
-        );
+        let pattern = ReferencePattern::without_metadata(node_id(1), Span::default(), node_id(2));
 
         assert_eq!(
             pattern.kind(),
@@ -796,11 +783,7 @@ mod tests {
 
     #[test]
     fn local_validation_accepts_canonical_node() {
-        let pattern = ReferencePattern::without_metadata(
-            node_id(1),
-            Span::default(),
-            node_id(2),
-        );
+        let pattern = ReferencePattern::without_metadata(node_id(1), Span::default(), node_id(2));
 
         assert!(pattern.validate_local().is_ok());
     }
@@ -829,11 +812,7 @@ mod tests {
     fn child_iterator_contains_exactly_one_id() {
         let child = node_id(42);
 
-        let pattern = ReferencePattern::without_metadata(
-            node_id(1),
-            Span::default(),
-            child,
-        );
+        let pattern = ReferencePattern::without_metadata(node_id(1), Span::default(), child);
 
         let children: Vec<_> = pattern.child_node_ids().collect();
 
@@ -845,11 +824,7 @@ mod tests {
         let first = node_id(2);
         let second = node_id(3);
 
-        let mut pattern = ReferencePattern::without_metadata(
-            node_id(1),
-            Span::default(),
-            first,
-        );
+        let mut pattern = ReferencePattern::without_metadata(node_id(1), Span::default(), first);
 
         assert_eq!(pattern.replace_pattern(second), first);
         assert_eq!(pattern.pattern(), second);
@@ -857,14 +832,9 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_logical_state() {
-        let pattern = ReferencePattern::without_metadata(
-            node_id(1),
-            Span::default(),
-            node_id(2),
-        );
+        let pattern = ReferencePattern::without_metadata(node_id(1), Span::default(), node_id(2));
 
-        let encoded =
-            serde_json::to_string(&pattern).expect("serialization must succeed");
+        let encoded = serde_json::to_string(&pattern).expect("serialization must succeed");
 
         let decoded: ReferencePattern =
             serde_json::from_str(&encoded).expect("deserialization must succeed");
@@ -875,10 +845,7 @@ mod tests {
     #[test]
     fn schema_contract_is_stable() {
         assert_eq!(ReferencePattern::schema_version(), 1);
-        assert_eq!(
-            ReferencePattern::kind_name(),
-            "zamani:reference-pattern"
-        );
+        assert_eq!(ReferencePattern::kind_name(), "zamani:reference-pattern");
     }
 
     #[test]
@@ -887,17 +854,9 @@ mod tests {
         let middle = node_id(2);
         let outer = node_id(1);
 
-        let first = ReferencePattern::without_metadata(
-            middle,
-            Span::default(),
-            innermost,
-        );
+        let first = ReferencePattern::without_metadata(middle, Span::default(), innermost);
 
-        let second = ReferencePattern::without_metadata(
-            outer,
-            Span::default(),
-            first.id(),
-        );
+        let second = ReferencePattern::without_metadata(outer, Span::default(), first.id());
 
         assert_eq!(second.child_count(), 1);
         assert_eq!(second.pattern(), first.id());

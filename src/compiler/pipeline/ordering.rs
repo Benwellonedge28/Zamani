@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -125,15 +124,10 @@ pub const PIPELINE_ORDERING_API_VERSION: u16 = 1;
 #[non_exhaustive]
 pub enum OrderingError {
     /// A stage identifier occurs more than once.
-    DuplicateStage {
-        stage: StageId,
-    },
+    DuplicateStage { stage: StageId },
 
     /// A stage refers to an unregistered prerequisite.
-    MissingDependency {
-        stage: StageId,
-        dependency: StageId,
-    },
+    MissingDependency { stage: StageId, dependency: StageId },
 
     /// A complete topological ordering could not be produced.
     ///
@@ -142,30 +136,20 @@ pub enum OrderingError {
     /// - stages transitively blocked by a cycle.
     ///
     /// This is not necessarily an exact list of cycle members.
-    CycleDetected {
-        unresolved_stages: Vec<StageId>,
-    },
+    CycleDetected { unresolved_stages: Vec<StageId> },
 
     /// An internal graph invariant was violated.
-    InternalInvariant {
-        message: &'static str,
-    },
+    InternalInvariant { message: &'static str },
 }
 
 impl fmt::Display for OrderingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateStage { stage } => {
-                write!(
-                    formatter,
-                    "duplicate compiler pipeline stage `{stage}`"
-                )
+                write!(formatter, "duplicate compiler pipeline stage `{stage}`")
             }
 
-            Self::MissingDependency {
-                stage,
-                dependency,
-            } => {
+            Self::MissingDependency { stage, dependency } => {
                 write!(
                     formatter,
                     "compiler pipeline stage `{stage}` depends on \
@@ -173,9 +157,7 @@ impl fmt::Display for OrderingError {
                 )
             }
 
-            Self::CycleDetected {
-                unresolved_stages,
-            } => {
+            Self::CycleDetected { unresolved_stages } => {
                 write!(
                     formatter,
                     "compiler pipeline dependency cycle prevents \
@@ -280,16 +262,13 @@ impl StageOrdering {
         // 1. Index descriptors and reject duplicate identities.
         // --------------------------------------------------------------------
 
-        let mut registered =
-            BTreeMap::<StageId, &'a StageDescriptor>::new();
+        let mut registered = BTreeMap::<StageId, &'a StageDescriptor>::new();
 
         for descriptor in descriptors {
             let id = descriptor.id().clone();
 
             if registered.contains_key(&id) {
-                return Err(OrderingError::DuplicateStage {
-                    stage: id,
-                });
+                return Err(OrderingError::DuplicateStage { stage: id });
             }
 
             registered.insert(id, descriptor);
@@ -301,11 +280,9 @@ impl StageOrdering {
 
         let mut indegree = BTreeMap::<StageId, usize>::new();
 
-        let mut dependencies =
-            BTreeMap::<StageId, Vec<StageId>>::new();
+        let mut dependencies = BTreeMap::<StageId, Vec<StageId>>::new();
 
-        let mut dependents =
-            BTreeMap::<StageId, Vec<StageId>>::new();
+        let mut dependents = BTreeMap::<StageId, Vec<StageId>>::new();
 
         for stage_id in registered.keys() {
             indegree.insert(stage_id.clone(), 0);
@@ -318,8 +295,7 @@ impl StageOrdering {
         // --------------------------------------------------------------------
 
         for (stage_id, descriptor) in &registered {
-            let mut stage_dependencies =
-                descriptor.dependencies().to_vec();
+            let mut stage_dependencies = descriptor.dependencies().to_vec();
 
             // StageDescriptor normally keeps dependencies sorted and
             // rejects duplicates. Normalize and validate defensively at
@@ -329,8 +305,7 @@ impl StageOrdering {
             for pair in stage_dependencies.windows(2) {
                 if pair[0] == pair[1] {
                     return Err(OrderingError::InternalInvariant {
-                        message:
-                            "stage descriptor contains duplicate dependencies",
+                        message: "stage descriptor contains duplicate dependencies",
                     });
                 }
             }
@@ -338,8 +313,7 @@ impl StageOrdering {
             for dependency in &stage_dependencies {
                 if dependency == stage_id {
                     return Err(OrderingError::InternalInvariant {
-                        message:
-                            "stage descriptor contains a self-dependency",
+                        message: "stage descriptor contains a self-dependency",
                     });
                 }
 
@@ -350,34 +324,31 @@ impl StageOrdering {
                     });
                 }
 
-                let dependency_count = indegree
-                    .get_mut(stage_id)
-                    .ok_or(OrderingError::InternalInvariant {
-                        message:
-                            "registered stage has no indegree entry",
-                    })?;
+                let dependency_count =
+                    indegree
+                        .get_mut(stage_id)
+                        .ok_or(OrderingError::InternalInvariant {
+                            message: "registered stage has no indegree entry",
+                        })?;
 
-                *dependency_count = dependency_count
-                    .checked_add(1)
-                    .ok_or(OrderingError::InternalInvariant {
-                        message:
-                            "dependency counter overflowed",
-                    })?;
+                *dependency_count =
+                    dependency_count
+                        .checked_add(1)
+                        .ok_or(OrderingError::InternalInvariant {
+                            message: "dependency counter overflowed",
+                        })?;
 
-                let dependency_dependents = dependents
-                    .get_mut(dependency)
-                    .ok_or(OrderingError::InternalInvariant {
-                        message:
-                            "registered prerequisite has no dependent entry",
-                    })?;
+                let dependency_dependents =
+                    dependents
+                        .get_mut(dependency)
+                        .ok_or(OrderingError::InternalInvariant {
+                            message: "registered prerequisite has no dependent entry",
+                        })?;
 
                 dependency_dependents.push(stage_id.clone());
             }
 
-            dependencies.insert(
-                stage_id.clone(),
-                stage_dependencies,
-            );
+            dependencies.insert(stage_id.clone(), stage_dependencies);
         }
 
         // Normalize dependent lists.
@@ -399,8 +370,7 @@ impl StageOrdering {
             }
         }
 
-        let mut ordered_stages =
-            Vec::with_capacity(registered.len());
+        let mut ordered_stages = Vec::with_capacity(registered.len());
 
         let mut levels = Vec::<Vec<StageId>>::new();
 
@@ -414,37 +384,33 @@ impl StageOrdering {
             //
             // Taking the complete ready set before processing ensures
             // that newly-ready dependents enter the next generation.
-            let current_level: Vec<StageId> =
-                std::mem::take(&mut ready)
-                    .into_iter()
-                    .collect();
+            let current_level: Vec<StageId> = std::mem::take(&mut ready).into_iter().collect();
 
             let mut next_ready = BTreeSet::<StageId>::new();
 
             for stage_id in &current_level {
                 ordered_stages.push(stage_id.clone());
 
-                let stage_dependents = dependents
-                    .get(stage_id)
-                    .ok_or(OrderingError::InternalInvariant {
-                        message:
-                            "ordered stage has no dependent entry",
-                    })?;
+                let stage_dependents =
+                    dependents
+                        .get(stage_id)
+                        .ok_or(OrderingError::InternalInvariant {
+                            message: "ordered stage has no dependent entry",
+                        })?;
 
                 for dependent in stage_dependents {
-                    let dependency_count = indegree
-                        .get_mut(dependent)
-                        .ok_or(OrderingError::InternalInvariant {
-                            message:
-                                "dependent stage has no indegree entry",
-                        })?;
+                    let dependency_count =
+                        indegree
+                            .get_mut(dependent)
+                            .ok_or(OrderingError::InternalInvariant {
+                                message: "dependent stage has no indegree entry",
+                            })?;
 
-                    *dependency_count = dependency_count
-                        .checked_sub(1)
-                        .ok_or(OrderingError::InternalInvariant {
-                            message:
-                                "dependency counter underflowed",
-                        })?;
+                    *dependency_count = dependency_count.checked_sub(1).ok_or(
+                        OrderingError::InternalInvariant {
+                            message: "dependency counter underflowed",
+                        },
+                    )?;
 
                     if *dependency_count == 0 {
                         next_ready.insert(dependent.clone());
@@ -464,33 +430,23 @@ impl StageOrdering {
             let unresolved_stages = indegree
                 .iter()
                 .filter_map(|(stage_id, remaining_dependencies)| {
-                    (*remaining_dependencies > 0)
-                        .then(|| stage_id.clone())
+                    (*remaining_dependencies > 0).then(|| stage_id.clone())
                 })
                 .collect();
 
-            return Err(OrderingError::CycleDetected {
-                unresolved_stages,
-            });
+            return Err(OrderingError::CycleDetected { unresolved_stages });
         }
 
         // --------------------------------------------------------------------
         // 7. Build the position index.
         // --------------------------------------------------------------------
 
-        let mut positions =
-            BTreeMap::<StageId, usize>::new();
+        let mut positions = BTreeMap::<StageId, usize>::new();
 
-        for (position, stage_id) in
-            ordered_stages.iter().enumerate()
-        {
-            if positions
-                .insert(stage_id.clone(), position)
-                .is_some()
-            {
+        for (position, stage_id) in ordered_stages.iter().enumerate() {
+            if positions.insert(stage_id.clone(), position).is_some() {
                 return Err(OrderingError::InternalInvariant {
-                    message:
-                        "topological ordering contains a duplicate stage",
+                    message: "topological ordering contains a duplicate stage",
                 });
             }
         }
@@ -504,33 +460,31 @@ impl StageOrdering {
             || dependents.len() != registered.len()
         {
             return Err(OrderingError::InternalInvariant {
-                message:
-                    "validated graph indexes have inconsistent stage counts",
+                message: "validated graph indexes have inconsistent stage counts",
             });
         }
 
         for (stage_id, stage_dependencies) in &dependencies {
-            let stage_position = positions
-                .get(stage_id)
-                .copied()
-                .ok_or(OrderingError::InternalInvariant {
-                    message:
-                        "dependency graph references an unordered stage",
-                })?;
-
-            for dependency in stage_dependencies {
-                let dependency_position = positions
-                    .get(dependency)
+            let stage_position =
+                positions
+                    .get(stage_id)
                     .copied()
                     .ok_or(OrderingError::InternalInvariant {
-                        message:
-                            "dependency graph references an unordered prerequisite",
+                        message: "dependency graph references an unordered stage",
                     })?;
+
+            for dependency in stage_dependencies {
+                let dependency_position =
+                    positions
+                        .get(dependency)
+                        .copied()
+                        .ok_or(OrderingError::InternalInvariant {
+                            message: "dependency graph references an unordered prerequisite",
+                        })?;
 
                 if dependency_position >= stage_position {
                     return Err(OrderingError::InternalInvariant {
-                        message:
-                            "topological ordering violates a dependency edge",
+                        message: "topological ordering violates a dependency edge",
                     });
                 }
             }
@@ -548,9 +502,7 @@ impl StageOrdering {
     /// Builds an ordering from a descriptor slice.
     ///
     /// Convenience wrapper around `build`.
-    pub fn from_slice(
-        descriptors: &[StageDescriptor],
-    ) -> Result<Self, OrderingError> {
+    pub fn from_slice(descriptors: &[StageDescriptor]) -> Result<Self, OrderingError> {
         Self::build(descriptors.iter())
     }
 
@@ -600,13 +552,8 @@ impl StageOrdering {
     ///
     /// Returns `None` if the stage is not registered.
     #[must_use]
-    pub fn dependencies_of(
-        &self,
-        stage: &StageId,
-    ) -> Option<&[StageId]> {
-        self.dependencies
-            .get(stage)
-            .map(Vec::as_slice)
+    pub fn dependencies_of(&self, stage: &StageId) -> Option<&[StageId]> {
+        self.dependencies.get(stage).map(Vec::as_slice)
     }
 
     /// Returns the direct dependents of a stage.
@@ -615,23 +562,15 @@ impl StageOrdering {
     ///
     /// Returns `None` if the stage is not registered.
     #[must_use]
-    pub fn dependents_of(
-        &self,
-        stage: &StageId,
-    ) -> Option<&[StageId]> {
-        self.dependents
-            .get(stage)
-            .map(Vec::as_slice)
+    pub fn dependents_of(&self, stage: &StageId) -> Option<&[StageId]> {
+        self.dependents.get(stage).map(Vec::as_slice)
     }
 
     /// Returns the zero-based position in the deterministic total order.
     ///
     /// Returns `None` if the stage is not registered.
     #[must_use]
-    pub fn position_of(
-        &self,
-        stage: &StageId,
-    ) -> Option<usize> {
+    pub fn position_of(&self, stage: &StageId) -> Option<usize> {
         self.positions.get(stage).copied()
     }
 
@@ -643,11 +582,7 @@ impl StageOrdering {
     ///
     /// Returns `None` if either stage is not registered.
     #[must_use]
-    pub fn appears_before(
-        &self,
-        first: &StageId,
-        second: &StageId,
-    ) -> Option<bool> {
+    pub fn appears_before(&self, first: &StageId, second: &StageId) -> Option<bool> {
         let first_position = self.position_of(first)?;
         let second_position = self.position_of(second)?;
 
@@ -668,11 +603,7 @@ impl StageOrdering {
     ///
     /// A stage is not considered to depend on itself.
     #[must_use]
-    pub fn depends_on(
-        &self,
-        stage: &StageId,
-        prerequisite: &StageId,
-    ) -> Option<bool> {
+    pub fn depends_on(&self, stage: &StageId, prerequisite: &StageId) -> Option<bool> {
         if !self.contains(stage) || !self.contains(prerequisite) {
             return None;
         }
@@ -685,9 +616,7 @@ impl StageOrdering {
         let mut pending = vec![stage.clone()];
 
         while let Some(current) = pending.pop() {
-            let current_dependencies = self
-                .dependencies
-                .get(&current)?;
+            let current_dependencies = self.dependencies.get(&current)?;
 
             for dependency in current_dependencies {
                 if dependency == prerequisite {
@@ -721,25 +650,16 @@ mod tests {
     use crate::compiler::context::compilation_state::CompilationPhase;
     use crate::compiler::pipeline::stage::StageDescriptor;
 
-    fn stage(
-        id: &str,
-        dependencies: &[&str],
-    ) -> StageDescriptor {
-        let stage_id = StageId::new(id)
-            .expect("test stage identifier must be valid");
+    fn stage(id: &str, dependencies: &[&str]) -> StageDescriptor {
+        let stage_id = StageId::new(id).expect("test stage identifier must be valid");
 
-        let mut descriptor = StageDescriptor::new(
-            stage_id,
-            id,
-            "1",
-            format!("Test stage {id}"),
-        )
-        .expect("test stage descriptor must be valid")
-        .with_phase(CompilationPhase::Initialization);
+        let mut descriptor = StageDescriptor::new(stage_id, id, "1", format!("Test stage {id}"))
+            .expect("test stage descriptor must be valid")
+            .with_phase(CompilationPhase::Initialization);
 
         for dependency in dependencies {
-            let dependency_id = StageId::new(*dependency)
-                .expect("test dependency identifier must be valid");
+            let dependency_id =
+                StageId::new(*dependency).expect("test dependency identifier must be valid");
 
             descriptor = descriptor
                 .with_dependency(dependency_id)
@@ -763,8 +683,7 @@ mod tests {
 
     #[test]
     fn empty_graph_is_valid() {
-        let ordering = StageOrdering::from_slice(&[])
-            .expect("empty graph must be valid");
+        let ordering = StageOrdering::from_slice(&[]).expect("empty graph must be valid");
 
         assert!(ordering.is_empty());
         assert_eq!(ordering.stage_count(), 0);
@@ -774,17 +693,12 @@ mod tests {
 
     #[test]
     fn single_stage_is_ordered() {
-        let descriptors = vec![
-            stage("compile.initialize", &[]),
-        ];
+        let descriptors = vec![stage("compile.initialize", &[])];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("single-stage graph must be valid");
+        let ordering =
+            StageOrdering::from_slice(&descriptors).expect("single-stage graph must be valid");
 
-        assert_eq!(
-            ids(&ordering),
-            vec!["compile.initialize".to_owned()]
-        );
+        assert_eq!(ids(&ordering), vec!["compile.initialize".to_owned()]);
 
         assert_eq!(ordering.levels().len(), 1);
         assert_eq!(ordering.stage_count(), 1);
@@ -804,8 +718,8 @@ mod tests {
             stage("semantic.analyze", &[]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("linear dependency graph must be valid");
+        let ordering =
+            StageOrdering::from_slice(&descriptors).expect("linear dependency graph must be valid");
 
         assert_eq!(
             ids(&ordering),
@@ -827,18 +741,15 @@ mod tests {
             stage("semantic.analyze", &["frontend.parse"]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("independent stages must be valid");
+        let ordering =
+            StageOrdering::from_slice(&descriptors).expect("independent stages must be valid");
 
         assert_eq!(
             ordering.levels()[0]
                 .iter()
                 .map(StageId::as_str)
                 .collect::<Vec<_>>(),
-            vec![
-                "frontend.parse",
-                "frontend.preprocess",
-            ]
+            vec!["frontend.parse", "frontend.preprocess",]
         );
 
         assert_eq!(
@@ -859,8 +770,7 @@ mod tests {
             stage("b.child", &["z.root"]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
         assert_eq!(
             ordering.levels()[0]
@@ -893,21 +803,13 @@ mod tests {
             stage("stage.b", &[]),
         ];
 
-        let first_order = StageOrdering::from_slice(&first)
-            .expect("first graph must be valid");
+        let first_order = StageOrdering::from_slice(&first).expect("first graph must be valid");
 
-        let second_order = StageOrdering::from_slice(&second)
-            .expect("second graph must be valid");
+        let second_order = StageOrdering::from_slice(&second).expect("second graph must be valid");
 
-        assert_eq!(
-            first_order.ordered_stages(),
-            second_order.ordered_stages()
-        );
+        assert_eq!(first_order.ordered_stages(), second_order.ordered_stages());
 
-        assert_eq!(
-            first_order.levels(),
-            second_order.levels()
-        );
+        assert_eq!(first_order.levels(), second_order.levels());
     }
 
     // ------------------------------------------------------------------------
@@ -916,33 +818,22 @@ mod tests {
 
     #[test]
     fn duplicate_stage_identity_is_rejected() {
-        let descriptors = vec![
-            stage("stage.a", &[]),
-            stage("stage.a", &[]),
-        ];
+        let descriptors = vec![stage("stage.a", &[]), stage("stage.a", &[])];
 
-        let error = StageOrdering::from_slice(&descriptors)
-            .expect_err("duplicate stage must be rejected");
+        let error =
+            StageOrdering::from_slice(&descriptors).expect_err("duplicate stage must be rejected");
 
-        assert!(matches!(
-            error,
-            OrderingError::DuplicateStage { .. }
-        ));
+        assert!(matches!(error, OrderingError::DuplicateStage { .. }));
     }
 
     #[test]
     fn missing_dependency_is_rejected() {
-        let descriptors = vec![
-            stage("stage.a", &["stage.missing"]),
-        ];
+        let descriptors = vec![stage("stage.a", &["stage.missing"])];
 
         let error = StageOrdering::from_slice(&descriptors)
             .expect_err("missing dependency must be rejected");
 
-        assert!(matches!(
-            error,
-            OrderingError::MissingDependency { .. }
-        ));
+        assert!(matches!(error, OrderingError::MissingDependency { .. }));
     }
 
     #[test]
@@ -952,13 +843,10 @@ mod tests {
             stage("stage.b", &["stage.a"]),
         ];
 
-        let error = StageOrdering::from_slice(&descriptors)
-            .expect_err("cycle must be rejected");
+        let error = StageOrdering::from_slice(&descriptors).expect_err("cycle must be rejected");
 
         match error {
-            OrderingError::CycleDetected {
-                unresolved_stages,
-            } => {
+            OrderingError::CycleDetected { unresolved_stages } => {
                 assert_eq!(
                     unresolved_stages
                         .iter()
@@ -980,13 +868,9 @@ mod tests {
             stage("stage.c", &["stage.b"]),
         ];
 
-        let error = StageOrdering::from_slice(&descriptors)
-            .expect_err("cycle must be rejected");
+        let error = StageOrdering::from_slice(&descriptors).expect_err("cycle must be rejected");
 
-        assert!(matches!(
-            error,
-            OrderingError::CycleDetected { .. }
-        ));
+        assert!(matches!(error, OrderingError::CycleDetected { .. }));
     }
 
     #[test]
@@ -998,13 +882,11 @@ mod tests {
             stage("stage.independent", &[]),
         ];
 
-        let error = StageOrdering::from_slice(&descriptors)
-            .expect_err("cyclic graph must be rejected");
+        let error =
+            StageOrdering::from_slice(&descriptors).expect_err("cyclic graph must be rejected");
 
         match error {
-            OrderingError::CycleDetected {
-                unresolved_stages,
-            } => {
+            OrderingError::CycleDetected { unresolved_stages } => {
                 let unresolved = unresolved_stages
                     .iter()
                     .map(StageId::as_str)
@@ -1032,21 +914,16 @@ mod tests {
             stage("stage.c", &["stage.a", "stage.b"]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
-        let stage_c = StageId::new("stage.c")
-            .expect("identifier must be valid");
+        let stage_c = StageId::new("stage.c").expect("identifier must be valid");
 
         let dependencies = ordering
             .dependencies_of(&stage_c)
             .expect("stage must exist");
 
         assert_eq!(
-            dependencies
-                .iter()
-                .map(StageId::as_str)
-                .collect::<Vec<_>>(),
+            dependencies.iter().map(StageId::as_str).collect::<Vec<_>>(),
             vec!["stage.a", "stage.b"]
         );
     }
@@ -1060,21 +937,14 @@ mod tests {
             stage("stage.d", &["stage.b"]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
-        let stage_a = StageId::new("stage.a")
-            .expect("identifier must be valid");
+        let stage_a = StageId::new("stage.a").expect("identifier must be valid");
 
-        let dependents = ordering
-            .dependents_of(&stage_a)
-            .expect("stage must exist");
+        let dependents = ordering.dependents_of(&stage_a).expect("stage must exist");
 
         assert_eq!(
-            dependents
-                .iter()
-                .map(StageId::as_str)
-                .collect::<Vec<_>>(),
+            dependents.iter().map(StageId::as_str).collect::<Vec<_>>(),
             vec!["stage.b", "stage.c"]
         );
     }
@@ -1091,8 +961,7 @@ mod tests {
             stage("stage.a", &[]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
         let a = StageId::new("stage.a").expect("valid ID");
         let b = StageId::new("stage.b").expect("valid ID");
@@ -1113,36 +982,27 @@ mod tests {
             stage("stage.independent", &[]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
         let a = StageId::new("stage.a").expect("valid ID");
         let b = StageId::new("stage.b").expect("valid ID");
         let c = StageId::new("stage.c").expect("valid ID");
-        let independent = StageId::new("stage.independent")
-            .expect("valid ID");
+        let independent = StageId::new("stage.independent").expect("valid ID");
 
         assert_eq!(ordering.depends_on(&c, &a), Some(true));
         assert_eq!(ordering.depends_on(&c, &b), Some(true));
         assert_eq!(ordering.depends_on(&b, &c), Some(false));
-        assert_eq!(
-            ordering.depends_on(&independent, &a),
-            Some(false)
-        );
+        assert_eq!(ordering.depends_on(&independent, &a), Some(false));
         assert_eq!(ordering.depends_on(&a, &a), Some(false));
     }
 
     #[test]
     fn unknown_stage_queries_return_none() {
-        let descriptors = vec![
-            stage("stage.a", &[]),
-        ];
+        let descriptors = vec![stage("stage.a", &[])];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("graph must be valid");
+        let ordering = StageOrdering::from_slice(&descriptors).expect("graph must be valid");
 
-        let unknown = StageId::new("stage.unknown")
-            .expect("identifier must be valid");
+        let unknown = StageId::new("stage.unknown").expect("identifier must be valid");
 
         assert!(!ordering.contains(&unknown));
         assert_eq!(ordering.position_of(&unknown), None);
@@ -1177,19 +1037,14 @@ mod tests {
             stage("distributed.analyze", &[]),
         ];
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("cross-domain graph must be valid");
+        let ordering =
+            StageOrdering::from_slice(&descriptors).expect("cross-domain graph must be valid");
 
-        let hybrid = StageId::new("planning.hybrid")
-            .expect("valid ID");
+        let hybrid = StageId::new("planning.hybrid").expect("valid ID");
 
-        let backend = StageId::new("backend.realize")
-            .expect("valid ID");
+        let backend = StageId::new("backend.realize").expect("valid ID");
 
-        assert_eq!(
-            ordering.depends_on(&backend, &hybrid),
-            Some(true)
-        );
+        assert_eq!(ordering.depends_on(&backend, &hybrid), Some(true));
 
         for domain in [
             "classical.analyze",
@@ -1198,13 +1053,9 @@ mod tests {
             "hdl.analyze",
             "distributed.analyze",
         ] {
-            let domain_id = StageId::new(domain)
-                .expect("valid ID");
+            let domain_id = StageId::new(domain).expect("valid ID");
 
-            assert_eq!(
-                ordering.depends_on(&hybrid, &domain_id),
-                Some(true)
-            );
+            assert_eq!(ordering.depends_on(&hybrid, &domain_id), Some(true));
         }
     }
 
@@ -1221,10 +1072,7 @@ mod tests {
                 if index == 0 {
                     stage(&id, &[])
                 } else {
-                    let dependency = format!(
-                        "stage.{:04}",
-                        index - 1
-                    );
+                    let dependency = format!("stage.{:04}", index - 1);
 
                     let dependency_refs = [dependency.as_str()];
 
@@ -1233,8 +1081,8 @@ mod tests {
             })
             .collect::<Vec<_>>();
 
-        let ordering = StageOrdering::from_slice(&descriptors)
-            .expect("dynamically sized graph must be valid");
+        let ordering =
+            StageOrdering::from_slice(&descriptors).expect("dynamically sized graph must be valid");
 
         assert_eq!(ordering.stage_count(), descriptors.len());
         assert_eq!(ordering.levels().len(), descriptors.len());

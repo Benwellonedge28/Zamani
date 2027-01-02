@@ -193,16 +193,13 @@
 #![forbid(unsafe_code)]
 
 use std::fmt;
-use std::mem;
 
 // =============================================================================
 // Canonical IR imports
 // =============================================================================
 
 use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-    MAX_PARAMETER_EXPRESSION_DEPTH,
+    Parameter, ParameterExpression, ParameterFunction, MAX_PARAMETER_EXPRESSION_DEPTH,
 };
 
 // =============================================================================
@@ -329,6 +326,9 @@ pub enum RewriteKind {
     /// `-(constant expression)` was folded safely.
     NegatedConstantFold,
 
+    /// `f(constant) -> constant` for a supported scalar function.
+    ConstantFunction,
+
     /// An expression was already canonical.
     Unchanged,
 }
@@ -346,7 +346,7 @@ impl RewriteKind {
 // =============================================================================
 
 /// Result of symbolic parameter optimization.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SymbolicOptimizationResult {
     /// Optimized parameter.
     parameter: Parameter,
@@ -368,7 +368,7 @@ pub struct SymbolicOptimizationResult {
 }
 
 impl SymbolicOptimizationResult {
-    fn new(
+    const fn new(
         parameter: Parameter,
         nodes_visited: usize,
         rewrites: usize,
@@ -388,7 +388,7 @@ impl SymbolicOptimizationResult {
 
     /// Returns the optimized parameter.
     #[must_use]
-    pub fn parameter(&self) -> &Parameter {
+    pub const fn parameter(&self) -> &Parameter {
         &self.parameter
     }
 
@@ -501,42 +501,27 @@ pub enum SymbolicOptimizationError {
 }
 
 impl fmt::Display for SymbolicOptimizationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidParameter { message } => {
-                write!(
-                    formatter,
-                    "invalid symbolic parameter: {message}"
-                )
+                write!(formatter, "invalid symbolic parameter: {message}")
             }
 
-            Self::NodeBudgetExceeded {
-                visited,
-                maximum,
-            } => {
+            Self::NodeBudgetExceeded { visited, maximum } => {
                 write!(
                     formatter,
                     "symbolic optimization node budget exceeded: visited={visited}, maximum={maximum}"
                 )
             }
 
-            Self::RewriteBudgetExceeded {
-                rewrites,
-                maximum,
-            } => {
+            Self::RewriteBudgetExceeded { rewrites, maximum } => {
                 write!(
                     formatter,
                     "symbolic optimization rewrite budget exceeded: rewrites={rewrites}, maximum={maximum}"
                 )
             }
 
-            Self::OutputBudgetExceeded {
-                nodes,
-                maximum,
-            } => {
+            Self::OutputBudgetExceeded { nodes, maximum } => {
                 write!(
                     formatter,
                     "symbolic optimization output budget exceeded: nodes={nodes}, maximum={maximum}"
@@ -581,6 +566,7 @@ enum BuildOperation {
     Multiply,
     Divide,
     Negate,
+    Function(ParameterFunction),
 }
 
 /// Explicit traversal task.
@@ -615,9 +601,7 @@ pub struct SymbolicOptimizer {
 impl SymbolicOptimizer {
     /// Creates an optimizer with the supplied resource policy.
     #[must_use]
-    pub const fn new(
-        config: SymbolicOptimizationConfig,
-    ) -> Self {
+    pub const fn new(config: SymbolicOptimizationConfig) -> Self {
         Self { config }
     }
 
@@ -629,9 +613,7 @@ impl SymbolicOptimizer {
 
     /// Returns this optimizer's configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> SymbolicOptimizationConfig {
+    pub const fn config(&self) -> SymbolicOptimizationConfig {
         self.config
     }
 
@@ -641,25 +623,24 @@ impl SymbolicOptimizer {
     /// nodes instead of cloning the entire expression tree.
     ///
     /// The operation is deterministic and does not mutate any external state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicOptimizationError`] in these cases: A configured node-visit budget was exceeded; A configured output-size budget was exceeded; or when `validate_parameter`, `count_nodes_checked` or `optimize` fails.
     pub fn optimize(
         &self,
         parameter: Parameter,
-    ) -> Result<
-        SymbolicOptimizationResult,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<SymbolicOptimizationResult, SymbolicOptimizationError> {
         validate_parameter(&parameter)?;
 
         let input_nodes = count_nodes_checked(&parameter)?;
 
         if let Some(maximum) = self.config.max_nodes_visited {
             if input_nodes > maximum {
-                return Err(
-                    SymbolicOptimizationError::NodeBudgetExceeded {
-                        visited: input_nodes,
-                        maximum,
-                    },
-                );
+                return Err(SymbolicOptimizationError::NodeBudgetExceeded {
+                    visited: input_nodes,
+                    maximum,
+                });
             }
         }
 
@@ -669,16 +650,12 @@ impl SymbolicOptimizer {
 
         let output_nodes = count_nodes_checked(&optimized)?;
 
-        if let Some(maximum) =
-            self.config.max_output_nodes
-        {
+        if let Some(maximum) = self.config.max_output_nodes {
             if output_nodes > maximum {
-                return Err(
-                    SymbolicOptimizationError::OutputBudgetExceeded {
-                        nodes: output_nodes,
-                        maximum,
-                    },
-                );
+                return Err(SymbolicOptimizationError::OutputBudgetExceeded {
+                    nodes: output_nodes,
+                    maximum,
+                });
             }
         }
 
@@ -693,17 +670,15 @@ impl SymbolicOptimizer {
     }
 
     /// Simplifies an expression and returns the normalized parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SymbolicOptimizationError`] in these cases: the input parameter violates the canonical IR parameter contract; or when `expression` fails.
     pub fn optimize_expression(
         &self,
         expression: ParameterExpression,
-    ) -> Result<
-        SymbolicOptimizationResult,
-        SymbolicOptimizationError,
-    > {
-        let parameter = Parameter::expression(
-            expression,
-        )
-        .map_err(|_| {
+    ) -> Result<SymbolicOptimizationResult, SymbolicOptimizationError> {
+        let parameter = Parameter::expression(expression).map_err(|_| {
             SymbolicOptimizationError::InvalidParameter {
                 message: "expression violates the canonical parameter contract",
             }
@@ -731,9 +706,7 @@ struct OptimizerState {
 }
 
 impl OptimizerState {
-    fn new(
-        config: SymbolicOptimizationConfig,
-    ) -> Self {
+    const fn new(config: SymbolicOptimizationConfig) -> Self {
         Self {
             config,
             nodes_visited: 0,
@@ -742,13 +715,7 @@ impl OptimizerState {
         }
     }
 
-    fn optimize(
-        &mut self,
-        root: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    fn optimize(&mut self, root: Parameter) -> Result<Parameter, SymbolicOptimizationError> {
         let mut tasks = Vec::new();
         let mut values = Vec::new();
 
@@ -761,110 +728,64 @@ impl OptimizerState {
 
                     match parameter {
                         Parameter::Constant(value) => {
-                            values.push(
-                                canonical_constant(value),
-                            );
+                            values.push(canonical_constant(value));
                         }
 
                         Parameter::Symbol(name) => {
-                            values.push(
-                                Parameter::Symbol(name),
-                            );
+                            values.push(Parameter::Symbol(name));
                         }
 
                         Parameter::Expression(expression) => {
-                            let expression =
-                                *expression;
+                            let expression = *expression;
 
                             match expression {
-                                ParameterExpression::Add(
-                                    left,
-                                    right,
-                                ) => {
-                                    tasks.push(
-                                        Task::Build(
-                                            BuildOperation::Add,
-                                        ),
-                                    );
+                                ParameterExpression::Add(left, right) => {
+                                    tasks.push(Task::Build(BuildOperation::Add));
 
-                                    tasks.push(
-                                        Task::Visit(*right),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*right)));
 
-                                    tasks.push(
-                                        Task::Visit(*left),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*left)));
                                 }
 
-                                ParameterExpression::Subtract(
-                                    left,
-                                    right,
-                                ) => {
-                                    tasks.push(
-                                        Task::Build(
-                                            BuildOperation::Subtract,
-                                        ),
-                                    );
+                                ParameterExpression::Subtract(left, right) => {
+                                    tasks.push(Task::Build(BuildOperation::Subtract));
 
-                                    tasks.push(
-                                        Task::Visit(*right),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*right)));
 
-                                    tasks.push(
-                                        Task::Visit(*left),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*left)));
                                 }
 
-                                ParameterExpression::Multiply(
-                                    left,
-                                    right,
-                                ) => {
-                                    tasks.push(
-                                        Task::Build(
-                                            BuildOperation::Multiply,
-                                        ),
-                                    );
+                                ParameterExpression::Multiply(left, right) => {
+                                    tasks.push(Task::Build(BuildOperation::Multiply));
 
-                                    tasks.push(
-                                        Task::Visit(*right),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*right)));
 
-                                    tasks.push(
-                                        Task::Visit(*left),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*left)));
                                 }
 
-                                ParameterExpression::Divide(
-                                    left,
-                                    right,
-                                ) => {
-                                    tasks.push(
-                                        Task::Build(
-                                            BuildOperation::Divide,
-                                        ),
-                                    );
+                                ParameterExpression::Divide(left, right) => {
+                                    tasks.push(Task::Build(BuildOperation::Divide));
 
-                                    tasks.push(
-                                        Task::Visit(*right),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*right)));
 
-                                    tasks.push(
-                                        Task::Visit(*left),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*left)));
                                 }
 
-                                ParameterExpression::Negate(
-                                    value,
-                                ) => {
-                                    tasks.push(
-                                        Task::Build(
-                                            BuildOperation::Negate,
-                                        ),
-                                    );
+                                ParameterExpression::Negate(value) => {
+                                    tasks.push(Task::Build(BuildOperation::Negate));
 
-                                    tasks.push(
-                                        Task::Visit(*value),
-                                    );
+                                    tasks.push(Task::Visit(Parameter::from(*value)));
+                                }
+
+                                ParameterExpression::Function { function, argument } => {
+                                    tasks.push(Task::Build(BuildOperation::Function(function)));
+
+                                    tasks.push(Task::Visit(Parameter::from(*argument)));
+                                }
+
+                                leaf @ (ParameterExpression::Constant(_)
+                                | ParameterExpression::Symbol(_)) => {
+                                    tasks.push(Task::Visit(Parameter::from(leaf)));
                                 }
                             }
                         }
@@ -872,124 +793,109 @@ impl OptimizerState {
                 }
 
                 Task::Build(operation) => {
-                    let parameter =
-                        self.build(operation, &mut values)?;
+                    let parameter = self.build(operation, &mut values)?;
 
                     values.push(parameter);
                 }
             }
         }
 
-        values.pop().ok_or(
-            SymbolicOptimizationError::ArithmeticOverflow {
-                calculation:
-                    "final symbolic expression stack",
-            },
-        )
+        values
+            .pop()
+            .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                calculation: "final symbolic expression stack",
+            })
     }
 
     fn build(
         &mut self,
         operation: BuildOperation,
         values: &mut Vec<Parameter>,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<Parameter, SymbolicOptimizationError> {
         match operation {
             BuildOperation::Negate => {
-                let value = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "unary expression stack",
-                    },
-                )?;
+                let value = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "unary expression stack",
+                    })?;
 
                 self.simplify_negate(value)
             }
 
+            BuildOperation::Function(function) => {
+                let argument =
+                    values
+                        .pop()
+                        .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                            calculation: "function argument stack",
+                        })?;
+
+                self.simplify_function(function, argument)
+            }
+
             BuildOperation::Add => {
-                let right = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let right = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                let left = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let left = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                self.simplify_add(
-                    left,
-                    right,
-                )
+                self.simplify_add(left, right)
             }
 
             BuildOperation::Subtract => {
-                let right = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let right = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                let left = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let left = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                self.simplify_subtract(
-                    left,
-                    right,
-                )
+                self.simplify_subtract(left, right)
             }
 
             BuildOperation::Multiply => {
-                let right = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let right = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                let left = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let left = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                self.simplify_multiply(
-                    left,
-                    right,
-                )
+                self.simplify_multiply(left, right)
             }
 
             BuildOperation::Divide => {
-                let right = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let right = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                let left = values.pop().ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "binary expression stack",
-                    },
-                )?;
+                let left = values
+                    .pop()
+                    .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                        calculation: "binary expression stack",
+                    })?;
 
-                self.simplify_divide(
-                    left,
-                    right,
-                )
+                self.simplify_divide(left, right)
             }
         }
     }
@@ -998,347 +904,231 @@ impl OptimizerState {
         &mut self,
         left: Parameter,
         right: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<Parameter, SymbolicOptimizationError> {
         if is_zero(&left) {
-            self.record_rewrite(
-                RewriteKind::ZeroAdd,
-            )?;
+            self.record_rewrite(RewriteKind::ZeroAdd)?;
 
             return Ok(right);
         }
 
         if is_zero(&right) {
-            self.record_rewrite(
-                RewriteKind::AddZero,
-            )?;
+            self.record_rewrite(RewriteKind::AddZero)?;
 
             return Ok(left);
         }
 
         if left == negate_structural(&right) {
-            self.record_rewrite(
-                RewriteKind::AdditiveInverse,
-            )?;
+            self.record_rewrite(RewriteKind::AdditiveInverse)?;
 
             return zero_parameter();
         }
 
         if right == negate_structural(&left) {
-            self.record_rewrite(
-                RewriteKind::ReverseAdditiveInverse,
-            )?;
+            self.record_rewrite(RewriteKind::ReverseAdditiveInverse)?;
 
             return zero_parameter();
         }
 
-        if let (
-            Some(left_value),
-            Some(right_value),
-        ) = (
-            as_constant(&left),
-            as_constant(&right),
-        ) {
-            if let Some(value) =
-                finite_add(
-                    left_value,
-                    right_value,
-                )
-            {
-                self.record_rewrite(
-                    RewriteKind::ConstantFold,
-                )?;
+        if let (Some(left_value), Some(right_value)) = (as_constant(&left), as_constant(&right)) {
+            if let Some(value) = finite_add(left_value, right_value) {
+                self.record_rewrite(RewriteKind::ConstantFold)?;
 
                 return constant_parameter(value);
             }
         }
 
-        make_expression(
-            ParameterExpression::Add(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+        make_expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn simplify_subtract(
         &mut self,
         left: Parameter,
         right: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<Parameter, SymbolicOptimizationError> {
         if is_zero(&right) {
-            self.record_rewrite(
-                RewriteKind::SubtractZero,
-            )?;
+            self.record_rewrite(RewriteKind::SubtractZero)?;
 
             return Ok(left);
         }
 
         if left == right {
-            self.record_rewrite(
-                RewriteKind::SelfSubtraction,
-            )?;
+            self.record_rewrite(RewriteKind::SelfSubtraction)?;
 
             return zero_parameter();
         }
 
-        if let (
-            Some(left_value),
-            Some(right_value),
-        ) = (
-            as_constant(&left),
-            as_constant(&right),
-        ) {
-            if let Some(value) =
-                finite_subtract(
-                    left_value,
-                    right_value,
-                )
-            {
-                self.record_rewrite(
-                    RewriteKind::ConstantFold,
-                )?;
+        if let (Some(left_value), Some(right_value)) = (as_constant(&left), as_constant(&right)) {
+            if let Some(value) = finite_subtract(left_value, right_value) {
+                self.record_rewrite(RewriteKind::ConstantFold)?;
 
                 return constant_parameter(value);
             }
         }
 
-        make_expression(
-            ParameterExpression::Subtract(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+        make_expression(ParameterExpression::Subtract(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn simplify_multiply(
         &mut self,
         left: Parameter,
         right: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<Parameter, SymbolicOptimizationError> {
         if is_zero(&left) {
-            self.record_rewrite(
-                RewriteKind::ZeroMultiply,
-            )?;
+            self.record_rewrite(RewriteKind::ZeroMultiply)?;
 
             return zero_parameter();
         }
 
         if is_zero(&right) {
-            self.record_rewrite(
-                RewriteKind::MultiplyZero,
-            )?;
+            self.record_rewrite(RewriteKind::MultiplyZero)?;
 
             return zero_parameter();
         }
 
         if is_one(&left) {
-            self.record_rewrite(
-                RewriteKind::OneMultiply,
-            )?;
+            self.record_rewrite(RewriteKind::OneMultiply)?;
 
             return Ok(right);
         }
 
         if is_one(&right) {
-            self.record_rewrite(
-                RewriteKind::MultiplyOne,
-            )?;
+            self.record_rewrite(RewriteKind::MultiplyOne)?;
 
             return Ok(left);
         }
 
-        if let (
-            Some(left_value),
-            Some(right_value),
-        ) = (
-            as_constant(&left),
-            as_constant(&right),
-        ) {
-            if let Some(value) =
-                finite_multiply(
-                    left_value,
-                    right_value,
-                )
-            {
-                self.record_rewrite(
-                    RewriteKind::ConstantFold,
-                )?;
+        if let (Some(left_value), Some(right_value)) = (as_constant(&left), as_constant(&right)) {
+            if let Some(value) = finite_multiply(left_value, right_value) {
+                self.record_rewrite(RewriteKind::ConstantFold)?;
 
                 return constant_parameter(value);
             }
         }
 
-        make_expression(
-            ParameterExpression::Multiply(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+        make_expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn simplify_divide(
         &mut self,
         left: Parameter,
         right: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
+    ) -> Result<Parameter, SymbolicOptimizationError> {
         if is_one(&right) {
-            self.record_rewrite(
-                RewriteKind::DivideOne,
-            )?;
+            self.record_rewrite(RewriteKind::DivideOne)?;
 
             return Ok(left);
         }
 
-        if let (
-            Some(left_value),
-            Some(right_value),
-        ) = (
-            as_constant(&left),
-            as_constant(&right),
-        ) {
+        if let (Some(left_value), Some(right_value)) = (as_constant(&left), as_constant(&right)) {
             if right_value != 0.0 {
-                if let Some(value) =
-                    finite_divide(
-                        left_value,
-                        right_value,
-                    )
-                {
-                    self.record_rewrite(
-                        RewriteKind::ConstantFold,
-                    )?;
+                if let Some(value) = finite_divide(left_value, right_value) {
+                    self.record_rewrite(RewriteKind::ConstantFold)?;
 
                     return constant_parameter(value);
                 }
             }
         }
 
-        make_expression(
-            ParameterExpression::Divide(
-                Box::new(left),
-                Box::new(right),
-            ),
-        )
+        make_expression(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(left)),
+            Box::new(ParameterExpression::from(right)),
+        ))
     }
 
     fn simplify_negate(
         &mut self,
         value: Parameter,
-    ) -> Result<
-        Parameter,
-        SymbolicOptimizationError,
-    > {
-        if let Parameter::Expression(expression) =
-            &value
-        {
-            if let ParameterExpression::Negate(inner) =
-                expression.as_ref()
-            {
-                self.record_rewrite(
-                    RewriteKind::DoubleNegation,
-                )?;
+    ) -> Result<Parameter, SymbolicOptimizationError> {
+        if let Parameter::Expression(expression) = &value {
+            if let ParameterExpression::Negate(inner) = expression.as_ref() {
+                self.record_rewrite(RewriteKind::DoubleNegation)?;
 
-                return Ok((**inner).clone());
+                return Ok(Parameter::from((**inner).clone()));
             }
         }
 
-        if let Some(number) =
-            as_constant(&value)
-        {
-            if let Some(negated) =
-                finite_negate(number)
-            {
-                self.record_rewrite(
-                    RewriteKind::ConstantNegation,
-                )?;
+        if let Some(number) = as_constant(&value) {
+            if let Some(negated) = finite_negate(number) {
+                self.record_rewrite(RewriteKind::ConstantNegation)?;
 
-                return constant_parameter(
-                    negated,
-                );
+                return constant_parameter(negated);
             }
         }
 
-        make_expression(
-            ParameterExpression::Negate(
-                Box::new(value),
-            ),
-        )
+        make_expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(value),
+        )))
     }
 
-    fn record_visit(
+    fn simplify_function(
         &mut self,
-    ) -> Result<
-        (),
-        SymbolicOptimizationError,
-    > {
-        self.nodes_visited =
-            self.nodes_visited
-                .checked_add(1)
-                .ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "visited node count",
-                    },
-                )?;
+        function: ParameterFunction,
+        argument: Parameter,
+    ) -> Result<Parameter, SymbolicOptimizationError> {
+        // Fold only when the function is defined at the argument; a domain
+        // error (such as `ln(-1)`) stays symbolic so evaluation reports it.
+        if let Some(number) = as_constant(&argument) {
+            if let Ok(value) = function.evaluate(number) {
+                if value.is_finite() {
+                    self.record_rewrite(RewriteKind::ConstantFunction)?;
 
-        if let Some(maximum) =
-            self.config.max_nodes_visited
-        {
+                    return constant_parameter(value);
+                }
+            }
+        }
+
+        make_expression(ParameterExpression::Function {
+            function,
+            argument: Box::new(ParameterExpression::from(argument)),
+        })
+    }
+
+    fn record_visit(&mut self) -> Result<(), SymbolicOptimizationError> {
+        self.nodes_visited = self.nodes_visited.checked_add(1).ok_or(
+            SymbolicOptimizationError::ArithmeticOverflow {
+                calculation: "visited node count",
+            },
+        )?;
+
+        if let Some(maximum) = self.config.max_nodes_visited {
             if self.nodes_visited > maximum {
                 self.budget_exhausted = true;
 
-                return Err(
-                    SymbolicOptimizationError::NodeBudgetExceeded {
-                        visited: self.nodes_visited,
-                        maximum,
-                    },
-                );
+                return Err(SymbolicOptimizationError::NodeBudgetExceeded {
+                    visited: self.nodes_visited,
+                    maximum,
+                });
             }
         }
 
         Ok(())
     }
 
-    fn record_rewrite(
-        &mut self,
-        _kind: RewriteKind,
-    ) -> Result<
-        (),
-        SymbolicOptimizationError,
-    > {
+    fn record_rewrite(&mut self, _kind: RewriteKind) -> Result<(), SymbolicOptimizationError> {
         self.rewrites =
             self.rewrites
                 .checked_add(1)
-                .ok_or(
-                    SymbolicOptimizationError::ArithmeticOverflow {
-                        calculation:
-                            "rewrite count",
-                    },
-                )?;
+                .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                    calculation: "rewrite count",
+                })?;
 
-        if let Some(maximum) =
-            self.config.max_rewrites
-        {
+        if let Some(maximum) = self.config.max_rewrites {
             if self.rewrites > maximum {
                 self.budget_exhausted = true;
 
-                return Err(
-                    SymbolicOptimizationError::RewriteBudgetExceeded {
-                        rewrites: self.rewrites,
-                        maximum,
-                    },
-                );
+                return Err(SymbolicOptimizationError::RewriteBudgetExceeded {
+                    rewrites: self.rewrites,
+                    maximum,
+                });
             }
         }
 
@@ -1354,37 +1144,37 @@ impl OptimizerState {
 ///
 /// This is the preferred low-level entry point for parameter passes that do
 /// not need their own resource policy.
+///
+/// # Errors
+///
+/// Returns a [`SymbolicOptimizationError`] when the input violates this function's preconditions.
 pub fn simplify_parameter(
     parameter: Parameter,
-) -> Result<
-    SymbolicOptimizationResult,
-    SymbolicOptimizationError,
-> {
-    SymbolicOptimizer::default()
-        .optimize(parameter)
+) -> Result<SymbolicOptimizationResult, SymbolicOptimizationError> {
+    SymbolicOptimizer::default().optimize(parameter)
 }
 
 /// Simplifies a canonical parameter with an explicit resource policy.
+///
+/// # Errors
+///
+/// Returns a [`SymbolicOptimizationError`] when the input violates this function's preconditions.
 pub fn simplify_parameter_with_config(
     parameter: Parameter,
     config: SymbolicOptimizationConfig,
-) -> Result<
-    SymbolicOptimizationResult,
-    SymbolicOptimizationError,
-> {
-    SymbolicOptimizer::new(config)
-        .optimize(parameter)
+) -> Result<SymbolicOptimizationResult, SymbolicOptimizationError> {
+    SymbolicOptimizer::new(config).optimize(parameter)
 }
 
 /// Simplifies a canonical parameter expression.
+///
+/// # Errors
+///
+/// Returns a [`SymbolicOptimizationError`] when the input violates this function's preconditions.
 pub fn simplify_expression(
     expression: ParameterExpression,
-) -> Result<
-    SymbolicOptimizationResult,
-    SymbolicOptimizationError,
-> {
-    SymbolicOptimizer::default()
-        .optimize_expression(expression)
+) -> Result<SymbolicOptimizationResult, SymbolicOptimizationError> {
+    SymbolicOptimizer::default().optimize_expression(expression)
 }
 
 // =============================================================================
@@ -1396,49 +1186,21 @@ pub fn simplify_expression(
 /// This function performs an iterative traversal and therefore does not depend
 /// on expression recursion depth for Rust call-stack safety.
 #[must_use]
-pub fn contains_symbol(
-    parameter: &Parameter,
-) -> bool {
-    let mut stack = Vec::new();
+pub fn contains_symbol(parameter: &Parameter) -> bool {
+    let root = match parameter {
+        Parameter::Constant(_) => return false,
+        Parameter::Symbol(_) => return true,
+        Parameter::Expression(expression) => expression.as_ref(),
+    };
 
-    stack.push(parameter);
+    let mut stack = vec![root];
 
     while let Some(current) = stack.pop() {
-        match current {
-            Parameter::Constant(_) => {}
-
-            Parameter::Symbol(_) => {
-                return true;
-            }
-
-            Parameter::Expression(expression) => {
-                match expression.as_ref() {
-                    ParameterExpression::Add(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Subtract(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Multiply(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Divide(
-                        left,
-                        right,
-                    ) => {
-                        stack.push(right);
-                        stack.push(left);
-                    }
-
-                    ParameterExpression::Negate(value) => {
-                        stack.push(value);
-                    }
-                }
-            }
+        if matches!(current, ParameterExpression::Symbol(_)) {
+            return true;
         }
+
+        push_children(current, &mut stack);
     }
 
     false
@@ -1449,166 +1211,102 @@ pub fn contains_symbol(
 /// The returned vector is owned by the caller and therefore remains valid
 /// independently of the source parameter.
 #[must_use]
-pub fn collect_symbols(
-    parameter: &Parameter,
-) -> Vec<String> {
+pub fn collect_symbols(parameter: &Parameter) -> Vec<String> {
     use std::collections::BTreeSet;
 
-    let mut symbols = BTreeSet::new();
-    let mut stack = Vec::new();
+    let root = match parameter {
+        Parameter::Constant(_) => return Vec::new(),
+        Parameter::Symbol(name) => return vec![name.clone()],
+        Parameter::Expression(expression) => expression.as_ref(),
+    };
 
-    stack.push(parameter);
+    let mut symbols = BTreeSet::new();
+    let mut stack = vec![root];
 
     while let Some(current) = stack.pop() {
-        match current {
-            Parameter::Constant(_) => {}
-
-            Parameter::Symbol(name) => {
-                symbols.insert(name.clone());
-            }
-
-            Parameter::Expression(expression) => {
-                match expression.as_ref() {
-                    ParameterExpression::Add(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Subtract(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Multiply(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Divide(
-                        left,
-                        right,
-                    ) => {
-                        stack.push(right);
-                        stack.push(left);
-                    }
-
-                    ParameterExpression::Negate(value) => {
-                        stack.push(value);
-                    }
-                }
-            }
+        if let ParameterExpression::Symbol(name) = current {
+            symbols.insert(name.clone());
         }
+
+        push_children(current, &mut stack);
     }
 
     symbols.into_iter().collect()
+}
+
+/// Pushes the children of `node`, right before left so that a stack visits
+/// them left to right.
+fn push_children<'a>(node: &'a ParameterExpression, stack: &mut Vec<&'a ParameterExpression>) {
+    match node {
+        ParameterExpression::Add(left, right)
+        | ParameterExpression::Subtract(left, right)
+        | ParameterExpression::Multiply(left, right)
+        | ParameterExpression::Divide(left, right) => {
+            stack.push(right);
+            stack.push(left);
+        }
+        ParameterExpression::Negate(value)
+        | ParameterExpression::Function {
+            argument: value, ..
+        } => {
+            stack.push(value);
+        }
+        ParameterExpression::Constant(_) | ParameterExpression::Symbol(_) => {}
+    }
 }
 
 // =============================================================================
 // Validation
 // =============================================================================
 
-fn validate_parameter(
-    parameter: &Parameter,
-) -> Result<
-    (),
-    SymbolicOptimizationError,
-> {
-    parameter.validate().map_err(|_| {
-        SymbolicOptimizationError::InvalidParameter {
-            message:
-                "parameter violates canonical IR validation",
-        }
-    })
+fn validate_parameter(parameter: &Parameter) -> Result<(), SymbolicOptimizationError> {
+    parameter
+        .validate()
+        .map_err(|_| SymbolicOptimizationError::InvalidParameter {
+            message: "parameter violates canonical IR validation",
+        })
 }
 
 // =============================================================================
 // Node counting
 // =============================================================================
 
-fn count_nodes_checked(
-    parameter: &Parameter,
-) -> Result<
-    usize,
-    SymbolicOptimizationError,
-> {
+#[allow(
+    clippy::iter_with_drain,
+    reason = "the children buffer is reused across iterations to avoid one allocation per node"
+)]
+fn count_nodes_checked(parameter: &Parameter) -> Result<usize, SymbolicOptimizationError> {
+    let root = match parameter {
+        Parameter::Constant(_) | Parameter::Symbol(_) => return Ok(1),
+        Parameter::Expression(expression) => expression.as_ref(),
+    };
+
     let mut count = 0usize;
-    let mut stack = Vec::new();
+    let mut stack = vec![(root, 1usize)];
+    let mut children = Vec::new();
 
-    stack.push((parameter, 0usize));
-
-    while let Some((current, depth)) =
-        stack.pop()
-    {
-        count = count.checked_add(1).ok_or(
-            SymbolicOptimizationError::ArithmeticOverflow {
-                calculation:
-                    "parameter node count",
-            },
-        )?;
+    while let Some((current, depth)) = stack.pop() {
+        count = count
+            .checked_add(1)
+            .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                calculation: "parameter node count",
+            })?;
 
         if depth > MAX_PARAMETER_EXPRESSION_DEPTH {
-            return Err(
-                SymbolicOptimizationError::ExpressionDepthExceeded {
-                    maximum:
-                        MAX_PARAMETER_EXPRESSION_DEPTH,
-                },
-            );
+            return Err(SymbolicOptimizationError::ExpressionDepthExceeded {
+                maximum: MAX_PARAMETER_EXPRESSION_DEPTH,
+            });
         }
 
-        match current {
-            Parameter::Constant(_)
-            | Parameter::Symbol(_) => {}
+        let next_depth =
+            depth
+                .checked_add(1)
+                .ok_or(SymbolicOptimizationError::ArithmeticOverflow {
+                    calculation: "parameter expression depth",
+                })?;
 
-            Parameter::Expression(expression) => {
-                let next_depth =
-                    depth.checked_add(1).ok_or(
-                        SymbolicOptimizationError::ArithmeticOverflow {
-                            calculation:
-                                "parameter expression depth",
-                        },
-                    )?;
-
-                if next_depth
-                    > MAX_PARAMETER_EXPRESSION_DEPTH
-                {
-                    return Err(
-                        SymbolicOptimizationError::ExpressionDepthExceeded {
-                            maximum:
-                                MAX_PARAMETER_EXPRESSION_DEPTH,
-                        },
-                    );
-                }
-
-                match expression.as_ref() {
-                    ParameterExpression::Add(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Subtract(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Multiply(
-                        left,
-                        right,
-                    )
-                    | ParameterExpression::Divide(
-                        left,
-                        right,
-                    ) => {
-                        stack.push(
-                            (right, next_depth),
-                        );
-                        stack.push(
-                            (left, next_depth),
-                        );
-                    }
-
-                    ParameterExpression::Negate(value) => {
-                        stack.push(
-                            (value, next_depth),
-                        );
-                    }
-                }
-            }
-        }
+        push_children(current, &mut children);
+        stack.extend(children.drain(..).map(|child| (child, next_depth)));
     }
 
     Ok(count)
@@ -1618,49 +1316,30 @@ fn count_nodes_checked(
 // Parameter construction helpers
 // =============================================================================
 
-fn constant_parameter(
-    value: f64,
-) -> Result<
-    Parameter,
-    SymbolicOptimizationError,
-> {
-    let value = canonical_constant(value);
+fn constant_parameter(value: f64) -> Result<Parameter, SymbolicOptimizationError> {
+    if !value.is_finite() {
+        return Err(SymbolicOptimizationError::NonFiniteConstant);
+    }
 
-    Parameter::constant(value).map_err(|_| {
-        SymbolicOptimizationError::NonFiniteConstant
-    })
+    Ok(canonical_constant(value))
 }
 
-fn zero_parameter(
-) -> Result<
-    Parameter,
-    SymbolicOptimizationError,
-> {
+fn zero_parameter() -> Result<Parameter, SymbolicOptimizationError> {
     constant_parameter(0.0)
 }
 
 fn make_expression(
     expression: ParameterExpression,
-) -> Result<
-    Parameter,
-    SymbolicOptimizationError,
-> {
-    Parameter::expression(expression)
-        .map_err(|_| {
-            SymbolicOptimizationError::InvalidParameter {
-                message:
-                    "simplified expression violates canonical IR limits",
-            }
-        })
+) -> Result<Parameter, SymbolicOptimizationError> {
+    Parameter::expression(expression).map_err(|_| SymbolicOptimizationError::InvalidParameter {
+        message: "simplified expression violates canonical IR limits",
+    })
 }
 
-fn canonical_constant(
-    value: f64,
-) -> Parameter {
+fn canonical_constant(value: f64) -> Parameter {
     // Canonicalize signed zero. The quantum parameter semantics are numerical
     // rather than IEEE signed-zero-sensitive.
-    let value =
-        if value == 0.0 { 0.0 } else { value };
+    let value = if value == 0.0 { 0.0 } else { value };
 
     Parameter::Constant(value)
 }
@@ -1669,20 +1348,15 @@ fn canonical_constant(
 // Structural predicates
 // =============================================================================
 
-fn as_constant(
-    parameter: &Parameter,
-) -> Option<f64> {
+const fn as_constant(parameter: &Parameter) -> Option<f64> {
     match parameter {
         Parameter::Constant(value) => Some(*value),
 
-        Parameter::Symbol(_)
-        | Parameter::Expression(_) => None,
+        Parameter::Symbol(_) | Parameter::Expression(_) => None,
     }
 }
 
-fn is_zero(
-    parameter: &Parameter,
-) -> bool {
+fn is_zero(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1690,9 +1364,11 @@ fn is_zero(
     )
 }
 
-fn is_one(
-    parameter: &Parameter,
-) -> bool {
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
+fn is_one(parameter: &Parameter) -> bool {
     matches!(
         parameter,
         Parameter::Constant(value)
@@ -1704,40 +1380,18 @@ fn is_one(
 ///
 /// This helper is used only for proving exact additive inverses. It is not
 /// exposed as a public transformation API.
-fn negate_structural(
-    parameter: &Parameter,
-) -> Parameter {
+fn negate_structural(parameter: &Parameter) -> Parameter {
     match parameter {
-        Parameter::Constant(value) => {
-            canonical_constant(-*value)
-        }
+        Parameter::Constant(value) => canonical_constant(-*value),
 
-        Parameter::Symbol(name) => {
-            Parameter::Expression(
-                Box::new(
-                    ParameterExpression::Negate(
-                        Box::new(
-                            Parameter::Symbol(
-                                name.clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            )
-        }
+        Parameter::Symbol(name) => Parameter::Expression(Box::new(ParameterExpression::Negate(
+            Box::new(ParameterExpression::from(Parameter::Symbol(name.clone()))),
+        ))),
 
         Parameter::Expression(expression) => {
-            Parameter::Expression(
-                Box::new(
-                    ParameterExpression::Negate(
-                        Box::new(
-                            Parameter::Expression(
-                                expression.clone(),
-                            ),
-                        ),
-                    ),
-                ),
-            )
+            Parameter::Expression(Box::new(ParameterExpression::Negate(Box::new(
+                ParameterExpression::from(Parameter::Expression(expression.clone())),
+            ))))
         }
     }
 }
@@ -1751,61 +1405,37 @@ fn negate_structural(
 /// Returning `None` causes the symbolic optimizer to retain the original
 /// expression rather than silently replacing a potentially overflowing
 /// expression with a non-finite constant.
-fn finite_add(
-    left: f64,
-    right: f64,
-) -> Option<f64> {
+fn finite_add(left: f64, right: f64) -> Option<f64> {
     let value = left + right;
 
     if value.is_finite() {
-        Some(if value == 0.0 {
-            0.0
-        } else {
-            value
-        })
+        Some(if value == 0.0 { 0.0 } else { value })
     } else {
         None
     }
 }
 
-fn finite_subtract(
-    left: f64,
-    right: f64,
-) -> Option<f64> {
+fn finite_subtract(left: f64, right: f64) -> Option<f64> {
     let value = left - right;
 
     if value.is_finite() {
-        Some(if value == 0.0 {
-            0.0
-        } else {
-            value
-        })
+        Some(if value == 0.0 { 0.0 } else { value })
     } else {
         None
     }
 }
 
-fn finite_multiply(
-    left: f64,
-    right: f64,
-) -> Option<f64> {
+fn finite_multiply(left: f64, right: f64) -> Option<f64> {
     let value = left * right;
 
     if value.is_finite() {
-        Some(if value == 0.0 {
-            0.0
-        } else {
-            value
-        })
+        Some(if value == 0.0 { 0.0 } else { value })
     } else {
         None
     }
 }
 
-fn finite_divide(
-    left: f64,
-    right: f64,
-) -> Option<f64> {
+fn finite_divide(left: f64, right: f64) -> Option<f64> {
     if right == 0.0 {
         return None;
     }
@@ -1813,27 +1443,17 @@ fn finite_divide(
     let value = left / right;
 
     if value.is_finite() {
-        Some(if value == 0.0 {
-            0.0
-        } else {
-            value
-        })
+        Some(if value == 0.0 { 0.0 } else { value })
     } else {
         None
     }
 }
 
-fn finite_negate(
-    value: f64,
-) -> Option<f64> {
+fn finite_negate(value: f64) -> Option<f64> {
     let result = -value;
 
     if result.is_finite() {
-        Some(if result == 0.0 {
-            0.0
-        } else {
-            result
-        })
+        Some(if result == 0.0 { 0.0 } else { result })
     } else {
         None
     }
@@ -1847,338 +1467,211 @@ fn finite_negate(
 mod tests {
     use super::*;
 
-    fn symbol(
-        name: &str,
-    ) -> Parameter {
-        Parameter::symbol(name)
-            .expect("test symbol must be valid")
+    fn symbol(name: &str) -> Parameter {
+        Parameter::symbol(name).expect("test symbol must be valid")
     }
 
-    fn constant(
-        value: f64,
-    ) -> Parameter {
-        Parameter::constant(value)
-            .expect("test constant must be finite")
+    fn constant(value: f64) -> Parameter {
+        Parameter::constant(value).expect("test constant must be finite")
     }
 
-    fn expression(
-        expression: ParameterExpression,
-    ) -> Parameter {
-        Parameter::expression(expression)
-            .expect("test expression must be valid")
+    fn expression(expression: ParameterExpression) -> Parameter {
+        Parameter::expression(expression).expect("test expression must be valid")
     }
 
     #[test]
     fn empty_scalar_constant_is_unchanged() {
         let input = constant(3.0);
 
-        let result =
-            simplify_parameter(
-                input.clone(),
-            )
-            .expect("optimization should succeed");
+        let result = simplify_parameter(input.clone()).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &input
-        );
+        assert_eq!(result.parameter(), &input);
 
-        assert_eq!(
-            result.rewrites(),
-            0
-        );
+        assert_eq!(result.rewrites(), 0);
     }
 
     #[test]
     fn direct_symbol_is_unchanged() {
         let input = symbol("theta");
 
-        let result =
-            simplify_parameter(
-                input.clone(),
-            )
-            .expect("optimization should succeed");
+        let result = simplify_parameter(input.clone()).expect("optimization should succeed");
+
+        assert_eq!(result.parameter(), &input);
+
+        assert!(contains_symbol(result.parameter()));
 
         assert_eq!(
-            result.parameter(),
-            &input
-        );
-
-        assert!(contains_symbol(
-            result.parameter()
-        ));
-
-        assert_eq!(
-            collect_symbols(
-                result.parameter()
-            ),
+            collect_symbols(result.parameter()),
             vec!["theta".to_string()]
         );
     }
 
     #[test]
     fn folds_constants() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(constant(2.0)),
-                Box::new(constant(3.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(constant(2.0))),
+            Box::new(ParameterExpression::from(constant(3.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(5.0)
-        );
+        assert_eq!(result.parameter(), &constant(5.0));
     }
 
     #[test]
     fn removes_additive_zero() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(symbol("theta")),
-                Box::new(constant(0.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn removes_zero_addition() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(constant(0.0)),
-                Box::new(symbol("theta")),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(constant(0.0))),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn removes_subtraction_by_zero() {
-        let input = expression(
-            ParameterExpression::Subtract(
-                Box::new(symbol("theta")),
-                Box::new(constant(0.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Subtract(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn simplifies_self_subtraction() {
         let theta = symbol("theta");
 
-        let input = expression(
-            ParameterExpression::Subtract(
-                Box::new(theta.clone()),
-                Box::new(theta),
-            ),
-        );
+        let input = expression(ParameterExpression::Subtract(
+            Box::new(ParameterExpression::from(theta.clone())),
+            Box::new(ParameterExpression::from(theta)),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(0.0)
-        );
+        assert_eq!(result.parameter(), &constant(0.0));
     }
 
     #[test]
     fn removes_multiplication_by_zero() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(symbol("theta")),
-                Box::new(constant(0.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(0.0)
-        );
+        assert_eq!(result.parameter(), &constant(0.0));
     }
 
     #[test]
     fn removes_zero_multiplication() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(constant(0.0)),
-                Box::new(symbol("theta")),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(constant(0.0))),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(0.0)
-        );
+        assert_eq!(result.parameter(), &constant(0.0));
     }
 
     #[test]
     fn removes_multiplication_by_one() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(symbol("theta")),
-                Box::new(constant(1.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn removes_one_multiplication() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(constant(1.0)),
-                Box::new(symbol("theta")),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(constant(1.0))),
+            Box::new(ParameterExpression::from(symbol("theta"))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn removes_division_by_one() {
-        let input = expression(
-            ParameterExpression::Divide(
-                Box::new(symbol("theta")),
-                Box::new(constant(1.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(1.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &symbol("theta")
-        );
+        assert_eq!(result.parameter(), &symbol("theta"));
     }
 
     #[test]
     fn does_not_simplify_symbol_over_itself() {
         let theta = symbol("theta");
 
-        let input = expression(
-            ParameterExpression::Divide(
-                Box::new(theta.clone()),
-                Box::new(theta),
-            ),
-        );
+        let input = expression(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(theta.clone())),
+            Box::new(ParameterExpression::from(theta)),
+        ));
 
-        let result =
-            simplify_parameter(input.clone())
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input.clone()).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &input
-        );
+        assert_eq!(result.parameter(), &input);
     }
 
     #[test]
     fn simplifies_double_negation() {
         let theta = symbol("theta");
 
-        let input = expression(
-            ParameterExpression::Negate(
-                Box::new(
-                    expression(
-                        ParameterExpression::Negate(
-                            Box::new(theta.clone()),
-                        ),
-                    ),
-                ),
-            ),
-        );
+        let input = expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(expression(ParameterExpression::Negate(Box::new(
+                ParameterExpression::from(theta.clone()),
+            )))),
+        )));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &theta
-        );
+        assert_eq!(result.parameter(), &theta);
     }
 
     #[test]
     fn folds_nested_constants_iteratively() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(
-                    expression(
-                        ParameterExpression::Add(
-                            Box::new(constant(1.0)),
-                            Box::new(constant(2.0)),
-                        ),
-                    ),
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(constant(1.0))),
+                    Box::new(ParameterExpression::from(constant(2.0))),
                 ),
-                Box::new(constant(4.0)),
-            ),
-        );
+            ))),
+            Box::new(ParameterExpression::from(constant(4.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(7.0)
-        );
+        assert_eq!(result.parameter(), &constant(7.0));
     }
 
     #[test]
@@ -2186,55 +1679,31 @@ mod tests {
         let theta = symbol("theta");
         let phi = symbol("phi");
 
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(theta.clone()),
-                Box::new(phi.clone()),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(theta)),
+            Box::new(ParameterExpression::from(phi)),
+        ));
 
-        let result =
-            simplify_parameter(input.clone())
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input.clone()).expect("optimization should succeed");
+
+        assert_eq!(result.parameter(), &input);
 
         assert_eq!(
-            result.parameter(),
-            &input
-        );
-
-        assert_eq!(
-            collect_symbols(
-                result.parameter()
-            ),
-            vec![
-                "phi".to_string(),
-                "theta".to_string()
-            ]
+            collect_symbols(result.parameter()),
+            vec!["phi".to_string(), "theta".to_string()]
         );
     }
 
     #[test]
     fn recognizes_nested_symbol() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(
-                    constant(2.0),
-                ),
-                Box::new(
-                    expression(
-                        ParameterExpression::Negate(
-                            Box::new(
-                                symbol("theta"),
-                            ),
-                        ),
-                    ),
-                ),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(constant(2.0))),
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Negate(Box::new(ParameterExpression::from(symbol("theta")))),
+            ))),
+        ));
 
-        assert!(
-            contains_symbol(&input)
-        );
+        assert!(contains_symbol(&input));
     }
 
     #[test]
@@ -2242,26 +1711,19 @@ mod tests {
         let theta = symbol("theta");
         let phi = symbol("phi");
 
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(
-                    expression(
-                        ParameterExpression::Add(
-                            Box::new(theta.clone()),
-                            Box::new(phi.clone()),
-                        ),
-                    ),
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(theta.clone())),
+                    Box::new(ParameterExpression::from(phi)),
                 ),
-                Box::new(theta),
-            ),
-        );
+            ))),
+            Box::new(ParameterExpression::from(theta)),
+        ));
 
         assert_eq!(
             collect_symbols(&input),
-            vec![
-                "phi".to_string(),
-                "theta".to_string()
-            ]
+            vec!["phi".to_string(), "theta".to_string()]
         );
     }
 
@@ -2269,282 +1731,170 @@ mod tests {
     fn signed_zero_is_canonicalized() {
         let input = constant(-0.0);
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(0.0)
-        );
+        assert_eq!(result.parameter(), &constant(0.0));
     }
 
     #[test]
     fn overflow_is_not_silently_folded() {
-        let input = expression(
-            ParameterExpression::Multiply(
-                Box::new(
-                    constant(f64::MAX),
-                ),
-                Box::new(
-                    constant(2.0),
-                ),
-            ),
-        );
+        let input = expression(ParameterExpression::Multiply(
+            Box::new(ParameterExpression::from(constant(f64::MAX))),
+            Box::new(ParameterExpression::from(constant(2.0))),
+        ));
 
         let result =
-            simplify_parameter(input.clone())
-                .expect("optimizer should preserve unsafe fold");
+            simplify_parameter(input.clone()).expect("optimizer should preserve unsafe fold");
 
-        assert_eq!(
-            result.parameter(),
-            &input
-        );
+        assert_eq!(result.parameter(), &input);
     }
 
     #[test]
     fn division_by_zero_is_not_folded() {
-        let input = expression(
-            ParameterExpression::Divide(
-                Box::new(constant(1.0)),
-                Box::new(constant(0.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Divide(
+            Box::new(ParameterExpression::from(constant(1.0))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let result =
-            simplify_parameter(input.clone())
-                .expect("optimizer should preserve invalid arithmetic");
+        let result = simplify_parameter(input.clone())
+            .expect("optimizer should preserve invalid arithmetic");
 
-        assert_eq!(
-            result.parameter(),
-            &input
-        );
+        assert_eq!(result.parameter(), &input);
     }
 
     #[test]
     fn negative_constant_is_folded() {
-        let input = expression(
-            ParameterExpression::Negate(
-                Box::new(constant(4.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(constant(4.0)),
+        )));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(-4.0)
-        );
+        assert_eq!(result.parameter(), &constant(-4.0));
     }
 
     #[test]
     fn additive_inverse_is_simplified() {
         let theta = symbol("theta");
 
-        let negative_theta =
-            expression(
-                ParameterExpression::Negate(
-                    Box::new(theta.clone()),
-                ),
-            );
+        let negative_theta = expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(theta.clone()),
+        )));
 
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(theta),
-                Box::new(negative_theta),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(theta)),
+            Box::new(ParameterExpression::from(negative_theta)),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.parameter(),
-            &constant(0.0)
-        );
+        assert_eq!(result.parameter(), &constant(0.0));
     }
 
     #[test]
     fn bounded_optimizer_rejects_large_input() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(symbol("a")),
-                Box::new(symbol("b")),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(symbol("a"))),
+            Box::new(ParameterExpression::from(symbol("b"))),
+        ));
 
-        let config =
-            SymbolicOptimizationConfig::bounded(
-                1,
-                100,
-                100,
-            );
+        let config = SymbolicOptimizationConfig::bounded(1, 100, 100);
 
-        let result =
-            SymbolicOptimizer::new(config)
-                .optimize(input);
+        let result = SymbolicOptimizer::new(config).optimize(input);
 
         assert!(matches!(
             result,
-            Err(
-                SymbolicOptimizationError::NodeBudgetExceeded {
-                    ..
-                }
-            )
+            Err(SymbolicOptimizationError::NodeBudgetExceeded { .. })
         ));
     }
 
     #[test]
     fn bounded_rewrite_budget_is_enforced() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(symbol("theta")),
-                Box::new(constant(0.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(symbol("theta"))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let config =
-            SymbolicOptimizationConfig {
-                max_nodes_visited: None,
-                max_rewrites: Some(0),
-                max_output_nodes: None,
-            };
+        let config = SymbolicOptimizationConfig {
+            max_nodes_visited: None,
+            max_rewrites: Some(0),
+            max_output_nodes: None,
+        };
 
-        let result =
-            SymbolicOptimizer::new(config)
-                .optimize(input);
+        let result = SymbolicOptimizer::new(config).optimize(input);
 
         assert!(matches!(
             result,
-            Err(
-                SymbolicOptimizationError::RewriteBudgetExceeded {
-                    ..
-                }
-            )
+            Err(SymbolicOptimizationError::RewriteBudgetExceeded { .. })
         ));
     }
 
     #[test]
     fn result_statistics_are_consistent() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(constant(2.0)),
-                Box::new(constant(3.0)),
-            ),
-        );
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(constant(2.0))),
+            Box::new(ParameterExpression::from(constant(3.0))),
+        ));
 
-        let result =
-            simplify_parameter(input)
-                .expect("optimization should succeed");
+        let result = simplify_parameter(input).expect("optimization should succeed");
 
-        assert_eq!(
-            result.input_nodes(),
-            3
-        );
+        assert_eq!(result.input_nodes(), 3);
 
-        assert_eq!(
-            result.output_nodes(),
-            1
-        );
+        assert_eq!(result.output_nodes(), 1);
 
-        assert!(
-            result.nodes_visited() >= 3
-        );
+        assert!(result.nodes_visited() >= 3);
 
-        assert_eq!(
-            result.rewrites(),
-            1
-        );
+        assert_eq!(result.rewrites(), 1);
 
-        assert!(
-            result.changed()
-        );
+        assert!(result.changed());
     }
 
     #[test]
     fn optimizer_is_deterministic() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(
-                    expression(
-                        ParameterExpression::Multiply(
-                            Box::new(symbol("theta")),
-                            Box::new(constant(1.0)),
-                        ),
-                    ),
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Multiply(
+                    Box::new(ParameterExpression::from(symbol("theta"))),
+                    Box::new(ParameterExpression::from(constant(1.0))),
                 ),
-                Box::new(
-                    expression(
-                        ParameterExpression::Add(
-                            Box::new(constant(0.0)),
-                            Box::new(symbol("phi")),
-                        ),
-                    ),
+            ))),
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(constant(0.0))),
+                    Box::new(ParameterExpression::from(symbol("phi"))),
                 ),
-            ),
-        );
+            ))),
+        ));
 
-        let first =
-            simplify_parameter(
-                input.clone(),
-            )
-            .expect("first optimization should succeed");
+        let first = simplify_parameter(input.clone()).expect("first optimization should succeed");
 
-        let second =
-            simplify_parameter(input)
-                .expect("second optimization should succeed");
+        let second = simplify_parameter(input).expect("second optimization should succeed");
 
-        assert_eq!(
-            first.parameter(),
-            second.parameter()
-        );
+        assert_eq!(first.parameter(), second.parameter());
 
-        assert_eq!(
-            first.rewrites(),
-            second.rewrites()
-        );
+        assert_eq!(first.rewrites(), second.rewrites());
     }
 
     #[test]
     fn optimization_is_idempotent() {
-        let input = expression(
-            ParameterExpression::Add(
-                Box::new(
-                    expression(
-                        ParameterExpression::Add(
-                            Box::new(constant(0.0)),
-                            Box::new(symbol("theta")),
-                        ),
-                    ),
+        let input = expression(ParameterExpression::Add(
+            Box::new(ParameterExpression::from(expression(
+                ParameterExpression::Add(
+                    Box::new(ParameterExpression::from(constant(0.0))),
+                    Box::new(ParameterExpression::from(symbol("theta"))),
                 ),
-                Box::new(constant(0.0)),
-            ),
-        );
+            ))),
+            Box::new(ParameterExpression::from(constant(0.0))),
+        ));
 
-        let first =
-            simplify_parameter(
-                input,
-            )
-            .expect("first optimization should succeed");
+        let first = simplify_parameter(input).expect("first optimization should succeed");
 
-        let second =
-            simplify_parameter(
-                first.parameter().clone(),
-            )
+        let second = simplify_parameter(first.parameter().clone())
             .expect("second optimization should succeed");
 
-        assert_eq!(
-            first.parameter(),
-            second.parameter()
-        );
+        assert_eq!(first.parameter(), second.parameter());
 
-        assert_eq!(
-            second.rewrites(),
-            0
-        );
+        assert_eq!(second.rewrites(), 0);
     }
 
     #[test]
@@ -2555,7 +1905,6 @@ mod tests {
         //
         // This test exists as a documentation marker for the project
         // security policy.
-        assert!(true);
     }
 
     #[test]
@@ -2566,26 +1915,10 @@ mod tests {
         // contract rather than creating a second incompatible limit.
         let input = constant(1.0);
 
-        let result =
-            simplify_parameter(input)
-                .expect("constant should be valid");
+        let result = simplify_parameter(input).expect("constant should be valid");
 
-        assert_eq!(
-            result.output_nodes(),
-            1
-        );
+        assert_eq!(result.output_nodes(), 1);
 
-        assert!(
-            MAX_PARAMETER_EXPRESSION_DEPTH > 0
-        );
-    }
-
-    #[test]
-    fn unused_import_regression_guard() {
-        // Keep this test intentionally trivial. It ensures the module remains
-        // warning-clean when compiled with strict warning policies.
-        let _ = mem::size_of::<
-            SymbolicOptimizationConfig,
-        >();
+        const { assert!(MAX_PARAMETER_EXPRESSION_DEPTH > 0) };
     }
 }

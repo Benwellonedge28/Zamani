@@ -128,7 +128,7 @@
 //! The legacy/non-canonical spelling:
 //!
 //! ```text
-//! quantum::ir::qubits::QubitId
+//! quantum::ir::qubit::QubitId
 //! ```
 //!
 //! must not be introduced here.
@@ -523,13 +523,8 @@
 //
 // Do not replace these with duplicate definitions.
 
-pub use super::operation::{
-    Operation,
-    OperationBody,
-    OperationClass,
-    OperationCondition,
-    OperationError,
-    OperationResult,
+pub use crate::quantum::ir::operation::{
+    Operation, OperationBody, OperationClass, OperationCondition, OperationError, OperationResult,
     OperationSequence,
 };
 
@@ -543,7 +538,7 @@ pub use super::operation::{
 //
 // They remain the exact canonical identity types from `identity.rs`.
 
-pub use super::identity::OperationId;
+pub use super::super::identity::OperationId;
 
 // -----------------------------------------------------------------------------
 // Canonical qubit identity re-export
@@ -554,7 +549,7 @@ pub use super::identity::OperationId;
 // This re-export is intentionally explicit so program-level consumers do not
 // fall back to the historical `qubits` spelling.
 
-pub use super::qubit::QubitId;
+pub use crate::quantum::ir::qubit::QubitId;
 
 // -----------------------------------------------------------------------------
 // Compile-time API assertions
@@ -571,10 +566,10 @@ mod tests {
     #[test]
     fn program_operation_is_the_canonical_operation_type() {
         let id = OperationId::new(1);
-        let pulse = super::super::identity::PulseId::new(1);
+        let pulse = super::super::super::identity::PulseId::new(1);
 
-        let operation = Operation::pulse(id, pulse)
-            .expect("canonical pulse operation must be constructible");
+        let operation =
+            Operation::pulse(id, pulse).expect("canonical pulse operation must be constructible");
 
         assert_eq!(operation.id(), id);
         assert!(operation.is_pulse());
@@ -584,7 +579,7 @@ mod tests {
     fn program_operation_uses_canonical_qubit_identity() {
         let qubit = QubitId::new(7);
 
-        let _: super::super::qubit::QubitId = qubit;
+        let _: crate::quantum::ir::qubit::QubitId = qubit;
 
         assert_eq!(qubit.index(), 7);
     }
@@ -609,9 +604,8 @@ mod tests {
 
     #[test]
     fn operation_condition_is_canonical() {
-        let condition = OperationCondition::when_true(
-            super::super::classical::ClassicalBitId::new(0),
-        );
+        let condition =
+            OperationCondition::when_true(crate::quantum::ir::classical::ClassicalBitId::new(0));
 
         assert!(condition.value());
     }

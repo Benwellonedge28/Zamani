@@ -282,16 +282,52 @@ impl ValidationErrorCode {
     #[must_use]
     pub fn is_well_formed(self) -> bool {
         !self.0.is_empty()
-            && self.0.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'-' | b'_' | b'.')
-            })
+            && self
+                .0
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
     }
 }
 
 impl AsRef<str> for ValidationErrorCode {
     fn as_ref(&self) -> &str {
         self.as_str()
+    }
+}
+
+/// Serializes as the code string, for example `"AST-004"`.
+impl Serialize for ValidationErrorCode {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(self.0)
+    }
+}
+
+/// Deserializes the core `AST-*` codes.
+///
+/// A code is a `&'static str`, so an extension's own code cannot be rebuilt
+/// from serialized data without leaking memory; such codes are rejected.
+impl<'de> Deserialize<'de> for ValidationErrorCode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        const CORE: [ValidationErrorCode; 11] = [
+            ValidationErrorCode::STRUCTURAL,
+            ValidationErrorCode::SOURCE_RANGE,
+            ValidationErrorCode::IDENTITY,
+            ValidationErrorCode::NODE_KIND,
+            ValidationErrorCode::GRAPH,
+            ValidationErrorCode::RECURSION,
+            ValidationErrorCode::SERIALIZATION,
+            ValidationErrorCode::EXTENSION,
+            ValidationErrorCode::INVALID_INPUT,
+            ValidationErrorCode::LIMIT_EXCEEDED,
+            ValidationErrorCode::INTERNAL,
+        ];
+
+        let text = std::borrow::Cow::<'de, str>::deserialize(deserializer)?;
+        CORE.into_iter()
+            .find(|code| code.as_str() == text)
+            .ok_or_else(|| {
+                serde::de::Error::custom(format!("unknown validation error code `{text}`"))
+            })
     }
 }
 
@@ -315,10 +351,7 @@ pub struct ValidationContext {
 impl ValidationContext {
     /// Creates one context item.
     #[must_use]
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             value: value.into(),
@@ -365,7 +398,7 @@ impl ValidationLocation {
 
     /// Creates a span-only location.
     #[must_use]
-    pub const fn span(span: Span) -> Self {
+    pub const fn at_span(span: Span) -> Self {
         Self {
             node_id: None,
             span: Some(span),
@@ -374,10 +407,7 @@ impl ValidationLocation {
 
     /// Creates a location containing both node and span.
     #[must_use]
-    pub const fn node_and_span(
-        node_id: NodeId,
-        span: Span,
-    ) -> Self {
+    pub const fn node_and_span(node_id: NodeId, span: Span) -> Self {
         Self {
             node_id: Some(node_id),
             span: Some(span),
@@ -407,13 +437,13 @@ impl fmt::Display for ValidationLocation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.node_id, self.span) {
             (Some(node), Some(span)) => {
-                write!(formatter, "node {} at {}", node, span)
+                write!(formatter, "node {node} at {span}")
             }
             (Some(node), None) => {
-                write!(formatter, "node {}", node)
+                write!(formatter, "node {node}")
             }
             (None, Some(span)) => {
-                write!(formatter, "at {}", span)
+                write!(formatter, "at {span}")
             }
             (None, None) => Ok(()),
         }
@@ -480,26 +510,17 @@ impl ValidationError {
         message: impl Into<String>,
         node_id: NodeId,
     ) -> Self {
-        Self::at(
-            kind,
-            code,
-            message,
-            ValidationLocation::node(node_id),
-        )
+        Self::at(kind, code, message, ValidationLocation::node(node_id))
     }
 
     /// Creates a source-range validation error.
     #[must_use]
-    pub fn at_span(
-        code: ValidationErrorCode,
-        message: impl Into<String>,
-        span: Span,
-    ) -> Self {
+    pub fn at_span(code: ValidationErrorCode, message: impl Into<String>, span: Span) -> Self {
         Self::at(
             ValidationErrorKind::SourceRange,
             code,
             message,
-            ValidationLocation::span(span),
+            ValidationLocation::at_span(span),
         )
     }
 
@@ -569,20 +590,14 @@ impl ValidationError {
 
     /// Builder-style addition of a related location.
     #[must_use]
-    pub fn with_related(
-        mut self,
-        location: ValidationLocation,
-    ) -> Self {
+    pub fn with_related(mut self, location: ValidationLocation) -> Self {
         self.push_related(location);
         self
     }
 
     /// Builder-style addition of structured context.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: ValidationContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: ValidationContext) -> Self {
         self.push_context(context);
         self
     }
@@ -598,10 +613,7 @@ impl ValidationError {
     pub fn summary(&self) -> String {
         match self.location {
             Some(location) if !location.is_empty() => {
-                format!(
-                    "{} [{}] {}",
-                    self.code, location, self.message
-                )
+                format!("{} [{}] {}", self.code, location, self.message)
             }
             _ => format!("{} {}", self.code, self.message),
         }
@@ -614,7 +626,7 @@ impl fmt::Display for ValidationError {
 
         if let Some(location) = self.location {
             if !location.is_empty() {
-                write!(formatter, " ({})", location)?;
+                write!(formatter, " ({location})")?;
             }
         }
 
@@ -637,14 +649,12 @@ impl ValidationErrors {
     /// Creates an empty validation-error collection.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            errors: Vec::new(),
-        }
+        Self { errors: Vec::new() }
     }
 
     /// Creates a collection from an existing ordered vector.
     #[must_use]
-    pub fn from_vec(errors: Vec<ValidationError>) -> Self {
+    pub const fn from_vec(errors: Vec<ValidationError>) -> Self {
         Self { errors }
     }
 
@@ -664,13 +674,13 @@ impl ValidationErrors {
 
     /// Returns the number of errors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.errors.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.errors.is_empty()
     }
 
@@ -742,10 +752,7 @@ pub type ValidationResult<T> = Result<T, ValidationErrors>;
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::{
-        SourceId,
-        SourceOffset,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
 
     #[test]
     fn predefined_codes_are_well_formed() {
@@ -777,8 +784,7 @@ mod tests {
         )
         .expect("test span must be valid");
 
-        let location =
-            ValidationLocation::node_and_span(node, span);
+        let location = ValidationLocation::node_and_span(node, span);
 
         assert_eq!(location.node_id(), Some(node));
         assert_eq!(location.span(), Some(span));
@@ -796,20 +802,11 @@ mod tests {
             node,
         );
 
-        error.push_context(ValidationContext::new(
-            "relationship",
-            "child",
-        ));
-        error.push_context(ValidationContext::new(
-            "policy",
-            "strict",
-        ));
+        error.push_context(ValidationContext::new("relationship", "child"));
+        error.push_context(ValidationContext::new("policy", "strict"));
         error.push_related(ValidationLocation::node(node));
 
-        assert_eq!(
-            error.context()[0].key(),
-            "relationship"
-        );
+        assert_eq!(error.context()[0].key(), "relationship");
         assert_eq!(error.context()[1].key(), "policy");
         assert_eq!(error.related().len(), 1);
     }
@@ -836,10 +833,7 @@ mod tests {
         assert_eq!(errors.len(), 2);
         assert_eq!(errors.first(), Some(&first));
         assert_eq!(errors.last(), Some(&second));
-        assert_eq!(
-            errors.as_slice(),
-            &[first, second]
-        );
+        assert_eq!(errors.as_slice(), &[first, second]);
     }
 
     #[test]
@@ -852,18 +846,12 @@ mod tests {
             "malformed AST payload",
             node,
         )
-        .with_context(ValidationContext::new(
-            "format",
-            "ast",
-        ));
+        .with_context(ValidationContext::new("format", "ast"));
 
-        let encoded =
-            serde_json::to_string(&error)
-                .expect("serialization must succeed");
+        let encoded = serde_json::to_string(&error).expect("serialization must succeed");
 
         let decoded: ValidationError =
-            serde_json::from_str(&encoded)
-                .expect("deserialization must succeed");
+            serde_json::from_str(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, error);
     }

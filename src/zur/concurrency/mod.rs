@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -364,23 +363,13 @@ pub use executor::DispatchJob;
 mod tests {
     use super::*;
 
-    use crate::zur::ids::{
-        IdNamespace,
-        RuntimeOperationId,
-    };
+    use crate::zur::ids::{IdNamespace, RuntimeOperationId};
 
     #[test]
     fn task_identity_reuses_canonical_runtime_identity() {
-        let namespace = IdNamespace::new(
-            "zamani.test.concurrency",
-        )
-        .expect("valid namespace");
+        let namespace = IdNamespace::new("zamani.test.concurrency").expect("valid namespace");
 
-        let identity = RuntimeOperationId::new(
-            namespace,
-            vec![1],
-        )
-        .expect("valid runtime identity");
+        let identity = RuntimeOperationId::new(namespace, vec![1]).expect("valid runtime identity");
 
         let task_id: TaskId = identity.clone();
 
@@ -402,8 +391,7 @@ mod tests {
     fn inline_dispatcher_is_available_without_worker_creation() {
         let executor = TaskExecutor::inline();
 
-        let _dispatcher: &InlineTaskDispatcher =
-            executor.dispatcher();
+        let _dispatcher: &InlineTaskDispatcher = executor.dispatcher();
     }
 
     #[test]

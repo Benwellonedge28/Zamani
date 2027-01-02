@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,24 +104,12 @@
 
 use std::sync::Arc;
 
-use serde_json::Value;
+use crate::distributed::error::{DistributedError, DistributedResult};
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
-
-use crate::distributed::security::authentication::{
-    AuthenticationService,
-    SessionId,
-};
+use crate::distributed::security::authentication::{AuthenticationService, SessionId};
 
 use crate::distributed::security::policy::{
-    PolicyAttributes,
-    PolicyEnforcer,
-    PolicyIdentifier,
-    PolicyPermit,
-    PolicyRequest,
+    PolicyAttributes, PolicyEnforcer, PolicyIdentifier, PolicyPermit, PolicyRequest,
 };
 
 /// Supplies trusted runtime attributes for authorization evaluation.
@@ -161,6 +148,10 @@ pub trait AuthorizationContextProvider: Send + Sync {
     /// provenance it can justify.
     ///
     /// Returning an error prevents authorization from proceeding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn attributes(
         &self,
         subject: &crate::distributed::security::policy::AuthenticatedSubject,
@@ -172,7 +163,7 @@ pub trait AuthorizationContextProvider: Send + Sync {
 /// Context provider for deployments that intentionally require no
 /// additional policy attributes.
 ///
-/// This is not an allow-all policy. The configured PolicyEnforcer still
+/// This is not an allow-all policy. The configured `PolicyEnforcer` still
 /// evaluates the request and applies its default-deny behavior.
 #[derive(Debug, Default)]
 pub struct EmptyAuthorizationContext;
@@ -218,7 +209,7 @@ impl AuthorizationService {
     /// - a trusted authorization context provider.
     ///
     /// For policies that require no contextual attributes, use
-    /// EmptyAuthorizationContext explicitly.
+    /// `EmptyAuthorizationContext` explicitly.
     pub fn new(
         authentication: Arc<AuthenticationService>,
         enforcer: Arc<PolicyEnforcer>,
@@ -238,11 +229,15 @@ impl AuthorizationService {
     /// store rather than trusting a previously returned session object.
     ///
     /// Only an explicit policy Permit, with all obligations successfully
-    /// fulfilled, can produce the returned PolicyPermit.
+    /// fulfilled, can produce the returned `PolicyPermit`.
     ///
     /// The returned permit is evidence for this one request only. It must
     /// not be cached, serialized, transferred, or reused for another
     /// operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `authenticate_session`, `attributes` or `insert_attribute` fails.
     pub fn authorize_session(
         &self,
         session_id: &SessionId,
@@ -254,25 +249,17 @@ impl AuthorizationService {
 
         // Resolve the session through the authoritative authentication
         // service. Unknown, expired, or revoked sessions fail closed.
-        let subject = self
-            .authentication
-            .authenticate_session(session_id)?;
+        let subject = self.authentication.authenticate_session(session_id)?;
 
         // Obtain attributes from the configured trusted runtime provider.
         // An attribute-provider failure must never be interpreted as
         // permission.
-        let attributes = self.context_provider.attributes(
-            &subject,
-            &action,
-            &resource,
-        )?;
+        let attributes = self
+            .context_provider
+            .attributes(&subject, &action, &resource)?;
 
         // Construct the existing canonical policy request.
-        let mut request = PolicyRequest::new(
-            subject,
-            action,
-            resource,
-        );
+        let mut request = PolicyRequest::new(subject, action, resource);
 
         // Insert attributes through the policy module's validation API.
         // PolicyRequest also keeps attribute values out of Debug output.
@@ -304,6 +291,10 @@ impl AuthorizationService {
     /// This method does not make the operation transactional. If the
     /// operation has side effects, its caller remains responsible for
     /// idempotency, durable completion records, and outcome reconciliation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when `authorize_session` fails.
     pub fn authorize_and_execute<T, F>(
         &self,
         session_id: &SessionId,
@@ -314,11 +305,7 @@ impl AuthorizationService {
     where
         F: FnOnce(&PolicyPermit) -> DistributedResult<T>,
     {
-        let permit = self.authorize_session(
-            session_id,
-            action,
-            resource,
-        )?;
+        let permit = self.authorize_session(session_id, action, resource)?;
 
         operation(&permit)
     }
@@ -328,19 +315,20 @@ impl AuthorizationService {
     ///
     /// Authorization does not own session storage or revocation state.
     /// This method is a convenience boundary that delegates to the
-    /// authoritative AuthenticationService.
-    pub fn revoke_session(
-        &self,
-        session_id: &SessionId,
-    ) -> DistributedResult<bool> {
+    /// authoritative `AuthenticationService`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    pub fn revoke_session(&self, session_id: &SessionId) -> DistributedResult<bool> {
         self.authentication.revoke_session(session_id)
     }
 
     /// Return a reference to the configured policy enforcer.
     ///
     /// This is intended for controlled integration and diagnostics.
-    /// Protected operations should use authorize_session or
-    /// authorize_and_execute rather than evaluating a raw policy decision
+    /// Protected operations should use `authorize_session` or
+    /// `authorize_and_execute` rather than evaluating a raw policy decision
     /// and treating it as an enforcement permit.
     #[must_use]
     pub fn policy_enforcer(&self) -> &PolicyEnforcer {
@@ -349,10 +337,7 @@ impl AuthorizationService {
 }
 
 impl std::fmt::Debug for AuthorizationService {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("AuthorizationService")
             .field("authentication", &"[AUTHENTICATION SERVICE]")
@@ -369,9 +354,11 @@ impl std::fmt::Debug for AuthorizationService {
 /// data classification or secret management. The context provider remains
 /// responsible for deciding which values are safe and appropriate to
 /// disclose to a policy evaluator.
-pub fn validate_attribute_names(
-    attributes: &PolicyAttributes,
-) -> DistributedResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`DistributedError`] when validation finds a violated invariant.
+pub fn validate_attribute_names(attributes: &PolicyAttributes) -> DistributedResult<()> {
     for name in attributes.keys() {
         let normalized = name.to_ascii_lowercase();
 
@@ -404,6 +391,7 @@ pub fn validate_attribute_names(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::Value;
 
     #[test]
     fn empty_context_provider_returns_no_attributes() {

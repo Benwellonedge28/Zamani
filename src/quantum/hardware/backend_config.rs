@@ -209,8 +209,7 @@ use std::time::Duration;
 // =============================================================================
 
 /// Stable schema identifier for backend configuration.
-pub const BACKEND_CONFIG_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.backend_config";
+pub const BACKEND_CONFIG_SCHEMA_ID: &str = "zamani.quantum.hardware.backend_config";
 
 /// Semantic schema version.
 ///
@@ -260,9 +259,10 @@ pub const MAX_LABEL_COUNT: usize = 64;
 /// Preferred quantum execution model.
 ///
 /// This is deliberately independent of physical technology and backend kind.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExecutionModel {
     /// Conventional gate-model quantum circuit execution.
+    #[default]
     GateModel,
 
     /// Gate-model circuits that may contain measurement-dependent control flow.
@@ -289,6 +289,7 @@ pub enum ExecutionModel {
 
 impl ExecutionModel {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -300,12 +301,6 @@ impl ExecutionModel {
             Self::Sampling => "sampling",
             Self::Custom => "custom",
         }
-    }
-}
-
-impl Default for ExecutionModel {
-    fn default() -> Self {
-        Self::GateModel
     }
 }
 
@@ -341,6 +336,10 @@ pub struct EndpointReference(String);
 
 impl EndpointReference {
     /// Creates and validates an endpoint reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_endpoint_reference` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
         validate_endpoint_reference(&value)?;
@@ -349,24 +348,27 @@ impl EndpointReference {
     }
 
     /// Returns the canonical endpoint reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the wrapper and returns its string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
 
     /// Returns whether this endpoint uses HTTPS.
+    #[must_use]
     pub fn is_https(&self) -> bool {
         self.0
             .get(..8)
-            .map(|prefix| prefix.eq_ignore_ascii_case("https://"))
-            .unwrap_or(false)
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case("https://"))
     }
 
     /// Returns whether this endpoint is explicitly local.
+    #[must_use]
     pub fn is_local(&self) -> bool {
         self.0.starts_with("local://")
             || self.0.starts_with("unix://")
@@ -407,10 +409,10 @@ pub struct TimeoutPolicy {
 impl Default for TimeoutPolicy {
     fn default() -> Self {
         Self {
-            submission: Duration::from_secs(60),
-            execution: Duration::from_secs(24 * 60 * 60),
-            result: Duration::from_secs(10 * 60),
-            cancellation: Duration::from_secs(60),
+            submission: Duration::from_mins(1),
+            execution: Duration::from_hours(24),
+            result: Duration::from_mins(10),
+            cancellation: Duration::from_mins(1),
             control: Duration::from_secs(30),
         }
     }
@@ -418,6 +420,10 @@ impl Default for TimeoutPolicy {
 
 impl TimeoutPolicy {
     /// Creates a timeout policy using one timeout for every operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_duration` fails.
     pub fn uniform(timeout: Duration) -> Result<Self, BackendConfigError> {
         validate_duration(
             "uniform timeout",
@@ -436,6 +442,10 @@ impl TimeoutPolicy {
     }
 
     /// Validates all timeout values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_duration(
             "submission timeout",
@@ -496,14 +506,14 @@ pub struct RetryPolicy {
     pub max_backoff: Duration,
 
     /// Multiplicative backoff factor represented as a fixed-point value.
-///
-/// For example:
-///
-/// `2_000` = 2.0x
-///
-/// `1_500` = 1.5x
-///
-/// This avoids floating-point values in configuration.
+    ///
+    /// For example:
+    ///
+    /// `2_000` = 2.0x
+    ///
+    /// `1_500` = 1.5x
+    ///
+    /// This avoids floating-point values in configuration.
     pub backoff_multiplier_milli: u32,
 
     /// Whether retries are allowed for submission operations.
@@ -532,6 +542,7 @@ impl Default for RetryPolicy {
 
 impl RetryPolicy {
     /// Creates a policy with no retries.
+    #[must_use]
     pub const fn disabled() -> Self {
         Self {
             max_retries: 0,
@@ -545,14 +556,15 @@ impl RetryPolicy {
     }
 
     /// Validates the retry policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: configuration value exceeds a numeric bound; configuration value has invalid syntax; or when `validate_duration` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         if self.max_retries > MAX_RETRY_ATTEMPTS {
             return Err(BackendConfigError::OutOfRange {
                 field: "retry.max_retries",
-                message: format!(
-                    "maximum is {}",
-                    MAX_RETRY_ATTEMPTS
-                ),
+                message: format!("maximum is {MAX_RETRY_ATTEMPTS}"),
             });
         }
 
@@ -587,8 +599,7 @@ impl RetryPolicy {
         if self.max_backoff < self.initial_backoff {
             return Err(BackendConfigError::InvalidValue {
                 field: "retry.max_backoff",
-                message: "must be greater than or equal to initial_backoff"
-                    .to_string(),
+                message: "must be greater than or equal to initial_backoff".to_string(),
             });
         }
 
@@ -600,10 +611,12 @@ impl RetryPolicy {
     /// This function does not add jitter.
     ///
     /// Runtime layers may apply bounded jitter externally when appropriate.
-    pub fn backoff_for_retry(
-        &self,
-        retry_number: u32,
-    ) -> Duration {
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn backoff_for_retry(&self, retry_number: u32) -> Duration {
         if retry_number == 0 || self.max_retries == 0 {
             return Duration::from_secs(0);
         }
@@ -613,17 +626,14 @@ impl RetryPolicy {
         for _ in 1..retry_number {
             let millis = current.as_millis();
 
-            let multiplied = millis
-                .saturating_mul(self.backoff_multiplier_milli as u128)
-                / 1_000;
+            let multiplied =
+                millis.saturating_mul(u128::from(self.backoff_multiplier_milli)) / 1_000;
 
             let max_millis = self.max_backoff.as_millis();
 
             let bounded = multiplied.min(max_millis);
 
-            current = Duration::from_millis(
-                bounded.min(u64::MAX as u128) as u64,
-            );
+            current = Duration::from_millis(bounded.min(u128::from(u64::MAX)) as u64);
 
             if current >= self.max_backoff {
                 break;
@@ -653,8 +663,8 @@ pub struct QueuePolicy {
     pub max_queue_wait: Duration,
 
     /// Requested priority.
-///
-/// Provider adapters may reject unsupported priority values.
+    ///
+    /// Provider adapters may reject unsupported priority values.
     pub priority: QueuePriority,
 
     /// Whether client-side queue polling is enabled.
@@ -666,7 +676,7 @@ impl Default for QueuePolicy {
         Self {
             observe_queue: true,
             wait_for_queue: true,
-            max_queue_wait: Duration::from_secs(24 * 60 * 60),
+            max_queue_wait: Duration::from_hours(24),
             priority: QueuePriority::Normal,
             poll_queue: true,
         }
@@ -675,6 +685,10 @@ impl Default for QueuePolicy {
 
 impl QueuePolicy {
     /// Validates queue policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_duration(
             "queue.max_queue_wait",
@@ -686,12 +700,13 @@ impl QueuePolicy {
 }
 
 /// Requested job priority.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum QueuePriority {
     /// Lowest normal priority.
     Low,
 
     /// Normal priority.
+    #[default]
     Normal,
 
     /// Elevated priority.
@@ -703,6 +718,7 @@ pub enum QueuePriority {
 
 impl QueuePriority {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Low => "low",
@@ -710,12 +726,6 @@ impl QueuePriority {
             Self::High => "high",
             Self::Urgent => "urgent",
         }
-    }
-}
-
-impl Default for QueuePriority {
-    fn default() -> Self {
-        Self::Normal
     }
 }
 
@@ -746,7 +756,7 @@ impl Default for CalibrationPolicy {
         Self {
             require_calibration: true,
             allow_stale: false,
-            max_age: Duration::from_secs(60 * 60),
+            max_age: Duration::from_hours(1),
             require_provenance: true,
         }
     }
@@ -754,32 +764,33 @@ impl Default for CalibrationPolicy {
 
 impl CalibrationPolicy {
     /// Strict production calibration policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             require_calibration: true,
             allow_stale: false,
-            max_age: Duration::from_secs(60 * 60),
+            max_age: Duration::from_hours(1),
             require_provenance: true,
         }
     }
 
     /// Validates the calibration policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: configuration value has invalid syntax.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         if self.require_calibration && self.max_age.is_zero() {
             return Err(BackendConfigError::InvalidValue {
                 field: "calibration.max_age",
-                message:
-                    "must be greater than zero when calibration is required"
-                        .to_string(),
+                message: "must be greater than zero when calibration is required".to_string(),
             });
         }
 
         if self.allow_stale && self.require_calibration {
             return Err(BackendConfigError::InvalidValue {
                 field: "calibration.allow_stale",
-                message:
-                    "stale calibration cannot be enabled in strict required mode"
-                        .to_string(),
+                message: "stale calibration cannot be enabled in strict required mode".to_string(),
             });
         }
 
@@ -801,6 +812,10 @@ impl CalibrationPolicy {
 /// This controls how much pre-execution validation the execution pipeline
 /// requires. It does not perform the validation itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ValidationPolicy {
     /// Validate backend identity/configuration before submission.
     pub validate_backend: bool,
@@ -840,6 +855,7 @@ impl Default for ValidationPolicy {
 
 impl ValidationPolicy {
     /// Maximum-safety production policy.
+    #[must_use]
     pub const fn strict() -> Self {
         Self {
             validate_backend: true,
@@ -860,12 +876,12 @@ impl ValidationPolicy {
 /// Preferred representation for provider interoperability.
 ///
 /// This does NOT perform serialization. `serialization.rs` owns that work.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SerializationFormat {
     /// Zamani's canonical internal representation.
     Zamani,
 
-    /// OpenQASM 3 interoperability format.
+    /// `OpenQASM` 3 interoperability format.
     OpenQasm3,
 
     /// QIR interoperability format.
@@ -875,11 +891,13 @@ pub enum SerializationFormat {
     ProviderNative,
 
     /// Provider-selected format.
+    #[default]
     Auto,
 }
 
 impl SerializationFormat {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Zamani => "zamani",
@@ -888,12 +906,6 @@ impl SerializationFormat {
             Self::ProviderNative => "provider_native",
             Self::Auto => "auto",
         }
-    }
-}
-
-impl Default for SerializationFormat {
-    fn default() -> Self {
-        Self::Auto
     }
 }
 
@@ -969,24 +981,26 @@ pub struct BackendReference(String);
 
 impl BackendReference {
     /// Creates a validated backend reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_identifier(
-            "backend_id",
-            &value,
-            MAX_BACKEND_REFERENCE_LENGTH,
-        )?;
+        validate_identifier("backend_id", &value, MAX_BACKEND_REFERENCE_LENGTH)?;
 
         Ok(Self(value))
     }
 
     /// Returns the reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the reference.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -1004,24 +1018,26 @@ pub struct ProviderReference(String);
 
 impl ProviderReference {
     /// Creates a validated provider reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_identifier(
-            "provider_id",
-            &value,
-            MAX_PROVIDER_REFERENCE_LENGTH,
-        )?;
+        validate_identifier("provider_id", &value, MAX_PROVIDER_REFERENCE_LENGTH)?;
 
         Ok(Self(value))
     }
 
     /// Returns the reference.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the reference.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -1120,6 +1136,10 @@ pub struct BackendConfig {
 
 impl BackendConfig {
     /// Creates a production-oriented configuration with strict defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate` fails.
     pub fn new(
         backend_id: BackendReference,
         provider_id: ProviderReference,
@@ -1153,15 +1173,17 @@ impl BackendConfig {
     ///
     /// Local configuration remains fully validated but does not require
     /// provider credentials.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate` fails.
     pub fn local(
         backend_id: BackendReference,
         endpoint: EndpointReference,
     ) -> Result<Self, BackendConfigError> {
-        let provider_id =
-            ProviderReference::new("local")?;
+        let provider_id = ProviderReference::new("local")?;
 
-        let mut config =
-            Self::new(backend_id, provider_id, endpoint)?;
+        let mut config = Self::new(backend_id, provider_id, endpoint)?;
 
         config.production = false;
         config.calibration.require_calibration = false;
@@ -1174,6 +1196,10 @@ impl BackendConfig {
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: remote endpoint uses insecure HTTP; production policy was violated; or when `validate_identifier`, `validate_endpoint_reference`, `validate` or `validate_scope_reference` fails.
     pub fn validate(&self) -> Result<(), BackendConfigError> {
         validate_identifier(
             "backend_id",
@@ -1195,68 +1221,44 @@ impl BackendConfig {
         self.calibration.validate()?;
 
         if let Some(region) = &self.region {
-            validate_scope_reference(
-                "region",
-                region,
-                MAX_REGION_LENGTH,
-            )?;
+            validate_scope_reference("region", region, MAX_REGION_LENGTH)?;
         }
 
         if let Some(account) = &self.account {
-            validate_scope_reference(
-                "account",
-                account,
-                MAX_SCOPE_REFERENCE_LENGTH,
-            )?;
+            validate_scope_reference("account", account, MAX_SCOPE_REFERENCE_LENGTH)?;
         }
 
         if let Some(project) = &self.project {
-            validate_scope_reference(
-                "project",
-                project,
-                MAX_SCOPE_REFERENCE_LENGTH,
-            )?;
+            validate_scope_reference("project", project, MAX_SCOPE_REFERENCE_LENGTH)?;
         }
 
         if let Some(label) = &self.label {
-            validate_scope_reference(
-                "label",
-                label,
-                MAX_LABEL_LENGTH,
-            )?;
+            validate_scope_reference("label", label, MAX_LABEL_LENGTH)?;
         }
 
         if self.production {
-            if self.endpoint.as_str().starts_with("http://")
-                && !self.endpoint.is_local()
-            {
+            if self.endpoint.as_str().starts_with("http://") && !self.endpoint.is_local() {
                 return Err(BackendConfigError::InsecureRemoteEndpoint);
             }
 
             if self.calibration.allow_stale {
                 return Err(BackendConfigError::ProductionPolicyViolation {
                     field: "calibration.allow_stale",
-                    message:
-                        "production configuration cannot permit stale calibration"
-                            .to_string(),
+                    message: "production configuration cannot permit stale calibration".to_string(),
                 });
             }
 
             if !self.validation.validate_backend {
                 return Err(BackendConfigError::ProductionPolicyViolation {
                     field: "validation.validate_backend",
-                    message:
-                        "production configuration must validate the backend"
-                            .to_string(),
+                    message: "production configuration must validate the backend".to_string(),
                 });
             }
 
             if !self.validation.validate_capabilities {
                 return Err(BackendConfigError::ProductionPolicyViolation {
                     field: "validation.validate_capabilities",
-                    message:
-                        "production configuration must validate capabilities"
-                            .to_string(),
+                    message: "production configuration must validate capabilities".to_string(),
                 });
             }
 
@@ -1278,6 +1280,7 @@ impl BackendConfig {
     /// This is intentionally not JSON and is not the responsibility of the
     /// serialization subsystem. It exists for deterministic comparisons,
     /// cache keys and tests.
+    #[must_use]
     pub fn canonical_key(&self) -> String {
         let region = self.region.as_deref().unwrap_or("");
         let account = self.account.as_deref().unwrap_or("");
@@ -1377,22 +1380,25 @@ impl BackendConfig {
     }
 
     /// Returns whether the endpoint is safe for production transport.
+    #[must_use]
     pub fn is_production_transport(&self) -> bool {
-        self.endpoint.is_https()
-            || self.endpoint.is_local()
+        self.endpoint.is_https() || self.endpoint.is_local()
     }
 
     /// Returns whether this configuration references a remote endpoint.
+    #[must_use]
     pub fn is_remote(&self) -> bool {
         !self.endpoint.is_local()
     }
 
     /// Returns whether stale calibration is explicitly permitted.
-    pub fn permits_stale_calibration(&self) -> bool {
+    #[must_use]
+    pub const fn permits_stale_calibration(&self) -> bool {
         self.calibration.allow_stale
     }
 
     /// Returns the configured execution model.
+    #[must_use]
     pub const fn execution_model(&self) -> ExecutionModel {
         self.execution_model
     }
@@ -1428,6 +1434,7 @@ pub struct BackendConfigBuilder {
 
 impl BackendConfigBuilder {
     /// Creates a builder with strict production defaults.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             execution_model: ExecutionModel::GateModel,
@@ -1444,203 +1451,171 @@ impl BackendConfigBuilder {
     }
 
     /// Sets the backend identifier.
-    pub fn backend_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
-        self.backend_id =
-            Some(BackendReference::new(value)?);
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
+    pub fn backend_id(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
+        self.backend_id = Some(BackendReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the provider identifier.
-    pub fn provider_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
-        self.provider_id =
-            Some(ProviderReference::new(value)?);
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
+    pub fn provider_id(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
+        self.provider_id = Some(ProviderReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the endpoint.
-    pub fn endpoint(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
-        self.endpoint =
-            Some(EndpointReference::new(value)?);
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when the input violates this function's preconditions.
+    pub fn endpoint(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
+        self.endpoint = Some(EndpointReference::new(value)?);
         Ok(self)
     }
 
     /// Sets the execution model.
-    pub fn execution_model(
-        mut self,
-        model: ExecutionModel,
-    ) -> Self {
+    #[must_use]
+    pub const fn execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_model = model;
         self
     }
 
     /// Sets the timeout policy.
-    pub fn timeout(
-        mut self,
-        policy: TimeoutPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn timeout(mut self, policy: TimeoutPolicy) -> Self {
         self.timeout = policy;
         self
     }
 
     /// Sets the retry policy.
-    pub fn retry(
-        mut self,
-        policy: RetryPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn retry(mut self, policy: RetryPolicy) -> Self {
         self.retry = policy;
         self
     }
 
     /// Sets the queue policy.
-    pub fn queue(
-        mut self,
-        policy: QueuePolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn queue(mut self, policy: QueuePolicy) -> Self {
         self.queue = policy;
         self
     }
 
     /// Sets the calibration policy.
-    pub fn calibration(
-        mut self,
-        policy: CalibrationPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn calibration(mut self, policy: CalibrationPolicy) -> Self {
         self.calibration = policy;
         self
     }
 
     /// Sets the validation policy.
-    pub fn validation(
-        mut self,
-        policy: ValidationPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn validation(mut self, policy: ValidationPolicy) -> Self {
         self.validation = policy;
         self
     }
 
     /// Sets the serialization policy.
-    pub fn serialization(
-        mut self,
-        policy: SerializationPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn serialization(mut self, policy: SerializationPolicy) -> Self {
         self.serialization = policy;
         self
     }
 
     /// Sets the cost policy.
-    pub fn cost(
-        mut self,
-        policy: CostPolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn cost(mut self, policy: CostPolicy) -> Self {
         self.cost = policy;
         self
     }
 
     /// Sets the region.
-    pub fn region(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
+    pub fn region(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_scope_reference(
-            "region",
-            &value,
-            MAX_REGION_LENGTH,
-        )?;
+        validate_scope_reference("region", &value, MAX_REGION_LENGTH)?;
 
         self.region = Some(value);
         Ok(self)
     }
 
     /// Sets the account reference.
-    pub fn account(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
+    pub fn account(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_scope_reference(
-            "account",
-            &value,
-            MAX_SCOPE_REFERENCE_LENGTH,
-        )?;
+        validate_scope_reference("account", &value, MAX_SCOPE_REFERENCE_LENGTH)?;
 
         self.account = Some(value);
         Ok(self)
     }
 
     /// Sets the project/workspace reference.
-    pub fn project(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
+    pub fn project(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_scope_reference(
-            "project",
-            &value,
-            MAX_SCOPE_REFERENCE_LENGTH,
-        )?;
+        validate_scope_reference("project", &value, MAX_SCOPE_REFERENCE_LENGTH)?;
 
         self.project = Some(value);
         Ok(self)
     }
 
     /// Sets a human-readable label.
-    pub fn label(
-        mut self,
-        value: impl Into<String>,
-    ) -> Result<Self, BackendConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] when `validate_scope_reference` fails.
+    pub fn label(mut self, value: impl Into<String>) -> Result<Self, BackendConfigError> {
         let value = value.into();
 
-        validate_scope_reference(
-            "label",
-            &value,
-            MAX_LABEL_LENGTH,
-        )?;
+        validate_scope_reference("label", &value, MAX_LABEL_LENGTH)?;
 
         self.label = Some(value);
         Ok(self)
     }
 
     /// Marks the configuration as production.
-    pub fn production(
-        mut self,
-        value: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn production(mut self, value: bool) -> Self {
         self.production = value;
         self
     }
 
     /// Builds and validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BackendConfigError`] in these cases: required configuration field is missing; or when `validate` fails.
     pub fn build(self) -> Result<BackendConfig, BackendConfigError> {
-        let backend_id = self.backend_id.ok_or(
-            BackendConfigError::MissingField {
-                field: "backend_id",
-            },
-        )?;
+        let backend_id = self.backend_id.ok_or(BackendConfigError::MissingField {
+            field: "backend_id",
+        })?;
 
-        let provider_id = self.provider_id.ok_or(
-            BackendConfigError::MissingField {
-                field: "provider_id",
-            },
-        )?;
+        let provider_id = self.provider_id.ok_or(BackendConfigError::MissingField {
+            field: "provider_id",
+        })?;
 
-        let endpoint = self.endpoint.ok_or(
-            BackendConfigError::MissingField {
-                field: "endpoint",
-            },
-        )?;
+        let endpoint = self
+            .endpoint
+            .ok_or(BackendConfigError::MissingField { field: "endpoint" })?;
 
         let config = BackendConfig {
             backend_id,
@@ -1756,20 +1731,14 @@ impl fmt::Display for BackendConfigError {
                 )
             }
 
-            Self::InvalidValue {
-                field,
-                message,
-            } => {
+            Self::InvalidValue { field, message } => {
                 write!(
                     formatter,
                     "invalid backend configuration field `{field}`: {message}"
                 )
             }
 
-            Self::OutOfRange {
-                field,
-                message,
-            } => {
+            Self::OutOfRange { field, message } => {
                 write!(
                     formatter,
                     "backend configuration field `{field}` is out of range: {message}"
@@ -1777,27 +1746,17 @@ impl fmt::Display for BackendConfigError {
             }
 
             Self::CredentialMaterialInEndpoint => {
-                formatter.write_str(
-                    "backend endpoint contains forbidden credential material"
-                )
+                formatter.write_str("backend endpoint contains forbidden credential material")
             }
 
             Self::CredentialBearingUrl => {
-                formatter.write_str(
-                    "backend endpoint contains a credential-bearing URL component"
-                )
+                formatter.write_str("backend endpoint contains a credential-bearing URL component")
             }
 
-            Self::InsecureRemoteEndpoint => {
-                formatter.write_str(
-                    "production backend configuration requires HTTPS for remote endpoints"
-                )
-            }
+            Self::InsecureRemoteEndpoint => formatter
+                .write_str("production backend configuration requires HTTPS for remote endpoints"),
 
-            Self::ProductionPolicyViolation {
-                field,
-                message,
-            } => {
+            Self::ProductionPolicyViolation { field, message } => {
                 write!(
                     formatter,
                     "production backend policy violation in `{field}`: {message}"
@@ -1813,15 +1772,15 @@ impl Error for BackendConfigError {}
 // Validation helpers
 // =============================================================================
 
-fn max_timeout() -> Duration {
+const fn max_timeout() -> Duration {
     Duration::from_secs(MAX_TIMEOUT_SECONDS)
 }
 
-fn max_retry_backoff() -> Duration {
+const fn max_retry_backoff() -> Duration {
     Duration::from_secs(MAX_RETRY_BACKOFF_SECONDS)
 }
 
-fn max_queue_wait() -> Duration {
+const fn max_queue_wait() -> Duration {
     Duration::from_secs(MAX_QUEUE_WAIT_SECONDS)
 }
 
@@ -1834,20 +1793,14 @@ fn validate_duration(
     if value < minimum {
         return Err(BackendConfigError::OutOfRange {
             field,
-            message: format!(
-                "minimum is {} milliseconds",
-                minimum.as_millis()
-            ),
+            message: format!("minimum is {} milliseconds", minimum.as_millis()),
         });
     }
 
     if value > maximum {
         return Err(BackendConfigError::OutOfRange {
             field,
-            message: format!(
-                "maximum is {} seconds",
-                maximum.as_secs()
-            ),
+            message: format!("maximum is {} seconds", maximum.as_secs()),
         });
     }
 
@@ -1873,8 +1826,7 @@ fn validate_identifier(
     if value.trim() != value {
         return Err(BackendConfigError::InvalidValue {
             field,
-            message: "leading or trailing whitespace is forbidden"
-                .to_string(),
+            message: "leading or trailing whitespace is forbidden".to_string(),
         });
     }
 
@@ -1888,8 +1840,7 @@ fn validate_identifier(
     if contains_secret_marker(value) {
         return Err(BackendConfigError::InvalidValue {
             field,
-            message:
-                "credential or secret material is forbidden".to_string(),
+            message: "credential or secret material is forbidden".to_string(),
         });
     }
 
@@ -1915,8 +1866,7 @@ fn validate_scope_reference(
     if value.trim() != value {
         return Err(BackendConfigError::InvalidValue {
             field,
-            message: "leading or trailing whitespace is forbidden"
-                .to_string(),
+            message: "leading or trailing whitespace is forbidden".to_string(),
         });
     }
 
@@ -1930,21 +1880,16 @@ fn validate_scope_reference(
     if contains_secret_marker(value) {
         return Err(BackendConfigError::InvalidValue {
             field,
-            message:
-                "credential or secret material is forbidden".to_string(),
+            message: "credential or secret material is forbidden".to_string(),
         });
     }
 
     Ok(())
 }
 
-fn validate_endpoint_reference(
-    value: &str,
-) -> Result<(), BackendConfigError> {
+fn validate_endpoint_reference(value: &str) -> Result<(), BackendConfigError> {
     if value.is_empty() {
-        return Err(BackendConfigError::EmptyValue {
-            field: "endpoint",
-        });
+        return Err(BackendConfigError::EmptyValue { field: "endpoint" });
     }
 
     if value.len() > MAX_ENDPOINT_REFERENCE_LENGTH {
@@ -1957,8 +1902,7 @@ fn validate_endpoint_reference(
     if value.trim() != value {
         return Err(BackendConfigError::InvalidValue {
             field: "endpoint",
-            message:
-                "leading or trailing whitespace is forbidden".to_string(),
+            message: "leading or trailing whitespace is forbidden".to_string(),
         });
     }
 
@@ -1975,9 +1919,7 @@ fn validate_endpoint_reference(
 
     let lower = value.to_ascii_lowercase();
 
-    if lower.starts_with("https://")
-        || lower.starts_with("http://")
-    {
+    if lower.starts_with("https://") || lower.starts_with("http://") {
         validate_http_endpoint(value)?;
     } else if lower.starts_with("local://")
         || lower.starts_with("unix://")
@@ -1998,12 +1940,10 @@ fn validate_endpoint_reference(
     Ok(())
 }
 
-fn validate_http_endpoint(
-    value: &str,
-) -> Result<(), BackendConfigError> {
+fn validate_http_endpoint(value: &str) -> Result<(), BackendConfigError> {
     let lower = value.to_ascii_lowercase();
 
-    if lower.contains("@") {
+    if lower.contains('@') {
         return Err(BackendConfigError::CredentialBearingUrl);
     }
 
@@ -2019,10 +1959,7 @@ fn validate_http_endpoint(
         return Err(BackendConfigError::CredentialBearingUrl);
     }
 
-    let after_scheme = value
-        .split_once("://")
-        .map(|(_, rest)| rest)
-        .unwrap_or("");
+    let after_scheme = value.split_once("://").map_or("", |(_, rest)| rest);
 
     if after_scheme.is_empty() {
         return Err(BackendConfigError::InvalidValue {
@@ -2031,10 +1968,7 @@ fn validate_http_endpoint(
         });
     }
 
-    let authority = after_scheme
-        .split('/')
-        .next()
-        .unwrap_or("");
+    let authority = after_scheme.split('/').next().unwrap_or("");
 
     if authority.is_empty() {
         return Err(BackendConfigError::InvalidValue {
@@ -2043,23 +1977,17 @@ fn validate_http_endpoint(
         });
     }
 
-    if authority.contains('?')
-        || authority.contains('#')
-    {
+    if authority.contains('?') || authority.contains('#') {
         return Err(BackendConfigError::InvalidValue {
             field: "endpoint",
-            message:
-                "HTTP endpoint authority contains invalid delimiters"
-                    .to_string(),
+            message: "HTTP endpoint authority contains invalid delimiters".to_string(),
         });
     }
 
     Ok(())
 }
 
-fn validate_reference_endpoint(
-    value: &str,
-) -> Result<(), BackendConfigError> {
+fn validate_reference_endpoint(value: &str) -> Result<(), BackendConfigError> {
     let (_, rest) = value
         .split_once("://")
         .ok_or_else(|| BackendConfigError::InvalidValue {
@@ -2070,15 +1998,17 @@ fn validate_reference_endpoint(
     if rest.is_empty() {
         return Err(BackendConfigError::InvalidValue {
             field: "endpoint",
-            message:
-                "reference endpoint must contain a non-empty target"
-                    .to_string(),
+            message: "reference endpoint must contain a non-empty target".to_string(),
         });
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let lower = value.to_ascii_lowercase();
 
@@ -2116,13 +2046,11 @@ mod tests {
     use super::*;
 
     fn backend_id() -> BackendReference {
-        BackendReference::new("test-backend")
-            .expect("test backend ID must be valid")
+        BackendReference::new("test-backend").expect("test backend ID must be valid")
     }
 
     fn provider_id() -> ProviderReference {
-        ProviderReference::new("test-provider")
-            .expect("test provider ID must be valid")
+        ProviderReference::new("test-provider").expect("test provider ID must be valid")
     }
 
     fn https_endpoint() -> EndpointReference {
@@ -2131,12 +2059,8 @@ mod tests {
     }
 
     fn production_config() -> BackendConfig {
-        BackendConfig::new(
-            backend_id(),
-            provider_id(),
-            https_endpoint(),
-        )
-        .expect("production config must be valid")
+        BackendConfig::new(backend_id(), provider_id(), https_endpoint())
+            .expect("production config must be valid")
     }
 
     #[test]
@@ -2182,8 +2106,7 @@ mod tests {
 
     #[test]
     fn endpoint_requires_supported_scheme() {
-        let result =
-            EndpointReference::new("ftp://example.invalid");
+        let result = EndpointReference::new("ftp://example.invalid");
 
         assert!(matches!(
             result,
@@ -2196,23 +2119,14 @@ mod tests {
 
     #[test]
     fn endpoint_rejects_embedded_credentials() {
-        let result =
-            EndpointReference::new(
-                "https://user:password@example.invalid/api",
-            );
+        let result = EndpointReference::new("https://user:password@example.invalid/api");
 
-        assert_eq!(
-            result,
-            Err(BackendConfigError::CredentialBearingUrl)
-        );
+        assert_eq!(result, Err(BackendConfigError::CredentialBearingUrl));
     }
 
     #[test]
     fn endpoint_rejects_api_key_query_parameter() {
-        let result =
-            EndpointReference::new(
-                "https://example.invalid/api?api_key=secret",
-            );
+        let result = EndpointReference::new("https://example.invalid/api?api_key=secret");
 
         assert_eq!(
             result,
@@ -2222,10 +2136,7 @@ mod tests {
 
     #[test]
     fn endpoint_rejects_bearer_tokens() {
-        let result =
-            EndpointReference::new(
-                "provider://Authorization: Bearer abc",
-            );
+        let result = EndpointReference::new("provider://Authorization: Bearer abc");
 
         assert_eq!(
             result,
@@ -2235,8 +2146,7 @@ mod tests {
 
     #[test]
     fn local_endpoint_is_supported() {
-        let endpoint =
-            EndpointReference::new("local://statevector");
+        let endpoint = EndpointReference::new("local://statevector");
 
         assert!(endpoint.is_ok());
 
@@ -2250,10 +2160,7 @@ mod tests {
     fn production_http_endpoint_is_rejected() {
         let mut config = production_config();
 
-        config.endpoint =
-            EndpointReference::new(
-                "http://quantum.example.invalid/api",
-            )
+        config.endpoint = EndpointReference::new("http://quantum.example.invalid/api")
             .expect("HTTP endpoint itself is syntactically valid");
 
         assert_eq!(
@@ -2267,10 +2174,7 @@ mod tests {
         let mut config = production_config();
 
         config.production = false;
-        config.endpoint =
-            EndpointReference::new(
-                "http://localhost:8080",
-            )
+        config.endpoint = EndpointReference::new("http://localhost:8080")
             .expect("HTTP endpoint should be syntactically valid");
 
         assert!(config.validate().is_ok());
@@ -2289,9 +2193,7 @@ mod tests {
     #[test]
     fn timeout_policy_rejects_excessive_timeout() {
         let policy = TimeoutPolicy {
-            execution: Duration::from_secs(
-                MAX_TIMEOUT_SECONDS + 1,
-            ),
+            execution: Duration::from_secs(MAX_TIMEOUT_SECONDS + 1),
             ..TimeoutPolicy::default()
         };
 
@@ -2323,25 +2225,13 @@ mod tests {
             ..RetryPolicy::default()
         };
 
-        assert_eq!(
-            policy.backoff_for_retry(1),
-            Duration::from_millis(100)
-        );
+        assert_eq!(policy.backoff_for_retry(1), Duration::from_millis(100));
 
-        assert_eq!(
-            policy.backoff_for_retry(2),
-            Duration::from_millis(200)
-        );
+        assert_eq!(policy.backoff_for_retry(2), Duration::from_millis(200));
 
-        assert_eq!(
-            policy.backoff_for_retry(3),
-            Duration::from_millis(400)
-        );
+        assert_eq!(policy.backoff_for_retry(3), Duration::from_millis(400));
 
-        assert_eq!(
-            policy.backoff_for_retry(4),
-            Duration::from_millis(800)
-        );
+        assert_eq!(policy.backoff_for_retry(4), Duration::from_millis(800));
     }
 
     #[test]
@@ -2354,15 +2244,9 @@ mod tests {
             ..RetryPolicy::default()
         };
 
-        assert_eq!(
-            policy.backoff_for_retry(2),
-            Duration::from_secs(10)
-        );
+        assert_eq!(policy.backoff_for_retry(2), Duration::from_secs(10));
 
-        assert_eq!(
-            policy.backoff_for_retry(10),
-            Duration::from_secs(10)
-        );
+        assert_eq!(policy.backoff_for_retry(10), Duration::from_secs(10));
     }
 
     #[test]
@@ -2378,9 +2262,7 @@ mod tests {
     #[test]
     fn queue_policy_rejects_excessive_wait() {
         let policy = QueuePolicy {
-            max_queue_wait: Duration::from_secs(
-                MAX_QUEUE_WAIT_SECONDS + 1,
-            ),
+            max_queue_wait: Duration::from_secs(MAX_QUEUE_WAIT_SECONDS + 1),
             ..QueuePolicy::default()
         };
 
@@ -2400,10 +2282,8 @@ mod tests {
     #[test]
     fn local_configuration_disables_hardware_calibration_requirement() {
         let config = BackendConfig::local(
-            BackendReference::new("local-simulator")
-                .expect("backend ID must be valid"),
-            EndpointReference::new("local://statevector")
-                .expect("local endpoint must be valid"),
+            BackendReference::new("local-simulator").expect("backend ID must be valid"),
+            EndpointReference::new("local://statevector").expect("local endpoint must be valid"),
         )
         .expect("local configuration must be valid");
 
@@ -2457,9 +2337,7 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(BackendConfigError::MissingField {
-                field: "endpoint"
-            })
+            Err(BackendConfigError::MissingField { field: "endpoint" })
         );
     }
 
@@ -2480,20 +2358,11 @@ mod tests {
             .build()
             .expect("configuration must be valid");
 
-        assert_eq!(
-            config.execution_model,
-            ExecutionModel::DynamicCircuit
-        );
+        assert_eq!(config.execution_model, ExecutionModel::DynamicCircuit);
 
-        assert_eq!(
-            config.region.as_deref(),
-            Some("us-east")
-        );
+        assert_eq!(config.region.as_deref(), Some("us-east"));
 
-        assert_eq!(
-            config.project.as_deref(),
-            Some("project-a")
-        );
+        assert_eq!(config.project.as_deref(), Some("project-a"));
     }
 
     #[test]
@@ -2504,12 +2373,10 @@ mod tests {
 
         assert!(matches!(
             config.validate(),
-            Err(
-                BackendConfigError::ProductionPolicyViolation {
-                    field: "validation.validate_backend",
-                    ..
-                }
-            )
+            Err(BackendConfigError::ProductionPolicyViolation {
+                field: "validation.validate_backend",
+                ..
+            })
         ));
     }
 
@@ -2521,12 +2388,10 @@ mod tests {
 
         assert!(matches!(
             config.validate(),
-            Err(
-                BackendConfigError::ProductionPolicyViolation {
-                    field: "validation.validate_capabilities",
-                    ..
-                }
-            )
+            Err(BackendConfigError::ProductionPolicyViolation {
+                field: "validation.validate_capabilities",
+                ..
+            })
         ));
     }
 
@@ -2538,12 +2403,10 @@ mod tests {
 
         assert!(matches!(
             config.validate(),
-            Err(
-                BackendConfigError::ProductionPolicyViolation {
-                    field: "validation.allow_experimental_capabilities",
-                    ..
-                }
-            )
+            Err(BackendConfigError::ProductionPolicyViolation {
+                field: "validation.allow_experimental_capabilities",
+                ..
+            })
         ));
     }
 
@@ -2560,8 +2423,7 @@ mod tests {
         let first = production_config().canonical_key();
 
         let mut second_config = production_config();
-        second_config.execution_model =
-            ExecutionModel::DynamicCircuit;
+        second_config.execution_model = ExecutionModel::DynamicCircuit;
 
         let second = second_config.canonical_key();
 
@@ -2570,43 +2432,22 @@ mod tests {
 
     #[test]
     fn serialization_formats_have_stable_identifiers() {
-        assert_eq!(
-            SerializationFormat::OpenQasm3.as_str(),
-            "openqasm3"
-        );
+        assert_eq!(SerializationFormat::OpenQasm3.as_str(), "openqasm3");
 
-        assert_eq!(
-            SerializationFormat::Qir.as_str(),
-            "qir"
-        );
+        assert_eq!(SerializationFormat::Qir.as_str(), "qir");
     }
 
     #[test]
     fn execution_models_have_stable_identifiers() {
-        assert_eq!(
-            ExecutionModel::GateModel.as_str(),
-            "gate_model"
-        );
+        assert_eq!(ExecutionModel::GateModel.as_str(), "gate_model");
 
-        assert_eq!(
-            ExecutionModel::DynamicCircuit.as_str(),
-            "dynamic_circuit"
-        );
+        assert_eq!(ExecutionModel::DynamicCircuit.as_str(), "dynamic_circuit");
 
-        assert_eq!(
-            ExecutionModel::Analog.as_str(),
-            "analog"
-        );
+        assert_eq!(ExecutionModel::Analog.as_str(), "analog");
 
-        assert_eq!(
-            ExecutionModel::Annealing.as_str(),
-            "annealing"
-        );
+        assert_eq!(ExecutionModel::Annealing.as_str(), "annealing");
 
-        assert_eq!(
-            ExecutionModel::Logical.as_str(),
-            "logical"
-        );
+        assert_eq!(ExecutionModel::Logical.as_str(), "logical");
     }
 
     #[test]
@@ -2623,15 +2464,9 @@ mod tests {
 
     #[test]
     fn secret_markers_are_rejected_in_scope_references() {
-        assert!(BackendReference::new(
-            "backend?api_key=secret"
-        )
-        .is_err());
+        assert!(BackendReference::new("backend?api_key=secret").is_err());
 
-        assert!(ProviderReference::new(
-            "provider?access_token=secret"
-        )
-        .is_err());
+        assert!(ProviderReference::new("provider?access_token=secret").is_err());
     }
 
     #[test]
@@ -2641,9 +2476,6 @@ mod tests {
             "zamani.quantum.hardware.backend_config"
         );
 
-        assert_eq!(
-            BACKEND_CONFIG_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(BACKEND_CONFIG_SCHEMA_VERSION, 1);
     }
 }

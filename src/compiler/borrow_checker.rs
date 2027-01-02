@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -97,26 +96,10 @@ use std::fmt;
 /// These types are owned by the frontend semantic subsystem.
 /// This module only exposes their established interfaces.
 pub use crate::frontend::semantic::types::ownership::{
-    AnalysisStatus,
-    BasicBlock,
-    BlockId as SemanticBlockId,
-    BorrowKind as SemanticBorrowKind,
-    GraphError as SemanticGraphError,
-    IndexProjection,
-    LoanId,
-    OwnershipConfig,
-    OwnershipDiagnostic,
-    OwnershipDiagnosticCode,
-    OwnershipEvent,
-    OwnershipMode,
-    OwnershipReport,
-    PlaceId,
-    PlacePath,
-    Projection,
-    ScopeId,
-    ScopeTree,
-    ScopeTreeError,
-    SourceSite,
+    AnalysisStatus, BasicBlock, BlockId as SemanticBlockId, BorrowKind as SemanticBorrowKind,
+    GraphError as SemanticGraphError, IndexProjection, LoanId, OwnershipConfig,
+    OwnershipDiagnostic, OwnershipDiagnosticCode, OwnershipEvent, OwnershipMode, OwnershipReport,
+    PlaceId, PlacePath, Projection, ScopeId, ScopeTree, ScopeTreeError, SourceSite,
 };
 
 /// Runs the authoritative frontend ownership and borrow analysis.
@@ -130,10 +113,7 @@ pub fn analyze_frontend_ownership(
     cfg: &crate::frontend::semantic::types::ownership::ControlFlowGraph,
     config: &OwnershipConfig,
 ) -> OwnershipReport {
-    crate::frontend::semantic::types::ownership::analyze_ownership(
-        cfg,
-        config,
-    )
+    crate::frontend::semantic::types::ownership::analyze_ownership(cfg, config)
 }
 
 // ============================================================================
@@ -159,9 +139,7 @@ pub use crate::compiler::analysis::ownership::OwnershipFlowEvent;
 ///
 /// It does not reconstruct execution order from identifier ordering.
 #[must_use]
-pub fn analyze_zuir_ownership(
-    input: &OwnershipAnalysisInput<'_>,
-) -> OwnershipAnalysisReport {
+pub fn analyze_zuir_ownership(input: &OwnershipAnalysisInput<'_>) -> OwnershipAnalysisReport {
     crate::compiler::analysis::ownership::analyze_ownership(input)
 }
 
@@ -186,16 +164,7 @@ pub const fn api_version() -> u16 {
 ///
 /// This is a compiler-session identity, not a source AST NodeId,
 /// canonical ZUIR ValueId, physical address, or runtime handle.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BindingId(u64);
 
 impl BindingId {
@@ -207,16 +176,7 @@ impl BindingId {
 }
 
 /// Identity of an individual borrow within one checker session.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct BorrowId(u64);
 
 impl BorrowId {
@@ -260,10 +220,7 @@ impl OwnershipState {
     /// An exclusive borrow does not.
     #[must_use]
     pub const fn is_readable(self) -> bool {
-        matches!(
-            self,
-            Self::Owned | Self::ImmutablyBorrowed
-        )
+        matches!(self, Self::Owned | Self::ImmutablyBorrowed)
     }
 }
 
@@ -368,11 +325,7 @@ pub struct BorrowError {
 }
 
 impl BorrowError {
-    fn new(
-        code: BorrowErrorCode,
-        message: impl Into<String>,
-        variable: Option<String>,
-    ) -> Self {
+    fn new(code: BorrowErrorCode, message: impl Into<String>, variable: Option<String>) -> Self {
         Self {
             code,
             message: message.into(),
@@ -389,12 +342,7 @@ impl BorrowError {
 
 impl fmt::Display for BorrowError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}: {}",
-            self.code(),
-            self.message
-        )
+        write!(f, "{}: {}", self.code(), self.message)
     }
 }
 
@@ -605,18 +553,12 @@ impl BorrowChecker {
     ///
     /// Duplicate declarations in the same scope are rejected.
     /// Shadowing an outer binding is permitted.
-    pub fn declare(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), BorrowError> {
+    pub fn declare(&mut self, name: impl Into<String>) -> Result<(), BorrowError> {
         self.declare_with_id(name).map(|_| ())
     }
 
     /// Declares a binding and returns its unique session-local identity.
-    pub fn declare_with_id(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<BindingId, BorrowError> {
+    pub fn declare_with_id(&mut self, name: impl Into<String>) -> Result<BindingId, BorrowError> {
         let name = name.into();
 
         self.validate_name(&name)?;
@@ -634,9 +576,7 @@ impl BorrowChecker {
         if current_scope.bindings.contains_key(&name) {
             return Err(BorrowError::new(
                 BorrowErrorCode::DuplicateDeclaration,
-                format!(
-                    "variable `{name}` is already declared in this scope"
-                ),
+                format!("variable `{name}` is already declared in this scope"),
                 Some(name),
             ));
         }
@@ -665,10 +605,7 @@ impl BorrowChecker {
     /// never silently discarded.
     ///
     /// Duplicate registrations return an error.
-    pub fn register_owned(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), BorrowError> {
+    pub fn register_owned(&mut self, name: impl Into<String>) -> Result<(), BorrowError> {
         self.declare(name)
     }
 
@@ -678,19 +615,13 @@ impl BorrowChecker {
 
     /// Returns ownership information for the visible binding.
     #[must_use]
-    pub fn ownership_of(
-        &self,
-        name: &str,
-    ) -> Option<&OwnershipInfo> {
+    pub fn ownership_of(&self, name: &str) -> Option<&OwnershipInfo> {
         self.lookup_binding(name).map(|binding| &binding.info)
     }
 
     /// Returns the identity of the visible binding.
     #[must_use]
-    pub fn binding_id(
-        &self,
-        name: &str,
-    ) -> Option<BindingId> {
+    pub fn binding_id(&self, name: &str) -> Option<BindingId> {
         self.lookup_binding(name).map(|binding| binding.id)
     }
 
@@ -705,45 +636,29 @@ impl BorrowChecker {
     // ========================================================================
 
     /// Creates a shared borrow.
-    pub fn borrow_immutable(
-        &mut self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
+    pub fn borrow_immutable(&mut self, name: &str) -> Result<(), BorrowError> {
         self.borrow_immutable_with_id(name).map(|_| ())
     }
 
     /// Creates a shared borrow and returns its identity.
-    pub fn borrow_immutable_with_id(
-        &mut self,
-        name: &str,
-    ) -> Result<BorrowId, BorrowError> {
+    pub fn borrow_immutable_with_id(&mut self, name: &str) -> Result<BorrowId, BorrowError> {
         self.acquire_borrow(name, BorrowKind::Immutable)
     }
 
     /// Creates an exclusive mutable borrow.
-    pub fn borrow_mut(
-        &mut self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
+    pub fn borrow_mut(&mut self, name: &str) -> Result<(), BorrowError> {
         self.borrow_mut_with_id(name).map(|_| ())
     }
 
     /// Creates an exclusive borrow and returns its identity.
-    pub fn borrow_mut_with_id(
-        &mut self,
-        name: &str,
-    ) -> Result<BorrowId, BorrowError> {
+    pub fn borrow_mut_with_id(&mut self, name: &str) -> Result<BorrowId, BorrowError> {
         self.acquire_borrow(name, BorrowKind::Mutable)
     }
 
-    fn acquire_borrow(
-        &mut self,
-        name: &str,
-        kind: BorrowKind,
-    ) -> Result<BorrowId, BorrowError> {
-        let binding = self.lookup_binding(name).ok_or_else(|| {
-            Self::unknown_binding(name)
-        })?;
+    fn acquire_borrow(&mut self, name: &str, kind: BorrowKind) -> Result<BorrowId, BorrowError> {
+        let binding = self
+            .lookup_binding(name)
+            .ok_or_else(|| Self::unknown_binding(name))?;
 
         if binding.info.state.is_moved() {
             return Err(Self::use_after_move(name));
@@ -763,14 +678,10 @@ impl BorrowChecker {
             }
 
             BorrowKind::Mutable => {
-                if binding.info.mutable_borrow
-                    || binding.info.immutable_borrows > 0
-                {
+                if binding.info.mutable_borrow || binding.info.immutable_borrows > 0 {
                     return Err(BorrowError::new(
                         BorrowErrorCode::MutableBorrowWhileBorrowed,
-                        format!(
-                            "cannot exclusively borrow `{name}` while another borrow exists"
-                        ),
+                        format!("cannot exclusively borrow `{name}` while another borrow exists"),
                         Some(name.to_string()),
                     ));
                 }
@@ -788,21 +699,23 @@ impl BorrowChecker {
             scope_depth,
         };
 
-        let binding = self.lookup_binding_mut(name).ok_or_else(|| {
-            Self::unknown_binding(name)
-        })?;
+        let binding = self
+            .lookup_binding_mut(name)
+            .ok_or_else(|| Self::unknown_binding(name))?;
 
         match kind {
             BorrowKind::Immutable => {
-                binding.info.immutable_borrows =
-                    binding.info.immutable_borrows.checked_add(1)
-                        .ok_or_else(|| {
-                            BorrowError::new(
-                                BorrowErrorCode::IdentityExhausted,
-                                "shared borrow counter exhausted",
-                                Some(name.to_string()),
-                            )
-                        })?;
+                binding.info.immutable_borrows = binding
+                    .info
+                    .immutable_borrows
+                    .checked_add(1)
+                    .ok_or_else(|| {
+                        BorrowError::new(
+                            BorrowErrorCode::IdentityExhausted,
+                            "shared borrow counter exhausted",
+                            Some(name.to_string()),
+                        )
+                    })?;
             }
 
             BorrowKind::Mutable => {
@@ -824,11 +737,11 @@ impl BorrowChecker {
     /// Releases one specific borrow.
     ///
     /// A loan cannot be released twice.
-    pub fn release_borrow(
-        &mut self,
-        id: BorrowId,
-    ) -> Result<(), BorrowError> {
-        let index = self.borrow_ids.iter().position(|item| *item == id)
+    pub fn release_borrow(&mut self, id: BorrowId) -> Result<(), BorrowError> {
+        let index = self
+            .borrow_ids
+            .iter()
+            .position(|item| *item == id)
             .ok_or_else(|| {
                 BorrowError::new(
                     BorrowErrorCode::UnknownBorrow,
@@ -848,10 +761,7 @@ impl BorrowChecker {
     ///
     /// This compatibility operation does not release loans created
     /// in an enclosing scope.
-    pub fn release_current_scope_borrows(
-        &mut self,
-        name: &str,
-    ) {
+    pub fn release_current_scope_borrows(&mut self, name: &str) {
         let Some(binding_id) = self.binding_id(name) else {
             return;
         };
@@ -887,11 +797,9 @@ impl BorrowChecker {
     ///
     /// Shared borrows permit reading.
     /// Exclusive borrows prohibit reading through the owner.
-    pub fn use_value(
-        &self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
-        let binding = self.lookup_binding(name)
+    pub fn use_value(&self, name: &str) -> Result<(), BorrowError> {
+        let binding = self
+            .lookup_binding(name)
             .ok_or_else(|| Self::unknown_binding(name))?;
 
         if binding.info.state.is_moved() {
@@ -901,9 +809,7 @@ impl BorrowChecker {
         if binding.info.mutable_borrow {
             return Err(BorrowError::new(
                 BorrowErrorCode::AccessWhileMutablyBorrowed,
-                format!(
-                    "cannot access `{name}` while it is exclusively borrowed"
-                ),
+                format!("cannot access `{name}` while it is exclusively borrowed"),
                 Some(name.to_string()),
             ));
         }
@@ -914,26 +820,20 @@ impl BorrowChecker {
     /// Moves an owned value.
     ///
     /// Moving while any borrow is active is prohibited.
-    pub fn move_value(
-        &mut self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
+    pub fn move_value(&mut self, name: &str) -> Result<(), BorrowError> {
         let binding_id = {
-            let binding = self.lookup_binding(name)
+            let binding = self
+                .lookup_binding(name)
                 .ok_or_else(|| Self::unknown_binding(name))?;
 
             if binding.info.state.is_moved() {
                 return Err(Self::use_after_move(name));
             }
 
-            if binding.info.immutable_borrows > 0
-                || binding.info.mutable_borrow
-            {
+            if binding.info.immutable_borrows > 0 || binding.info.mutable_borrow {
                 return Err(BorrowError::new(
                     BorrowErrorCode::MoveWhileBorrowed,
-                    format!(
-                        "cannot move `{name}` while a borrow is active"
-                    ),
+                    format!("cannot move `{name}` while a borrow is active"),
                     Some(name.to_string()),
                 ));
             }
@@ -941,14 +841,13 @@ impl BorrowChecker {
             binding.id
         };
 
-        let binding = self.lookup_binding_mut_by_id(binding_id)
-            .ok_or_else(|| {
-                BorrowError::new(
-                    BorrowErrorCode::InvariantViolation,
-                    "binding disappeared during move",
-                    Some(name.to_string()),
-                )
-            })?;
+        let binding = self.lookup_binding_mut_by_id(binding_id).ok_or_else(|| {
+            BorrowError::new(
+                BorrowErrorCode::InvariantViolation,
+                "binding disappeared during move",
+                Some(name.to_string()),
+            )
+        })?;
 
         binding.info.state = OwnershipState::Moved;
 
@@ -960,25 +859,19 @@ impl BorrowChecker {
     /// Mutates an owned value.
     ///
     /// Any overlapping borrow of the binding prevents mutation.
-    pub fn mutate_value(
-        &mut self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
-        let binding = self.lookup_binding(name)
+    pub fn mutate_value(&mut self, name: &str) -> Result<(), BorrowError> {
+        let binding = self
+            .lookup_binding(name)
             .ok_or_else(|| Self::unknown_binding(name))?;
 
         if binding.info.state.is_moved() {
             return Err(Self::use_after_move(name));
         }
 
-        if binding.info.immutable_borrows > 0
-            || binding.info.mutable_borrow
-        {
+        if binding.info.immutable_borrows > 0 || binding.info.mutable_borrow {
             return Err(BorrowError::new(
                 BorrowErrorCode::MutationWhileBorrowed,
-                format!(
-                    "cannot mutate `{name}` while a borrow is active"
-                ),
+                format!("cannot mutate `{name}` while a borrow is active"),
                 Some(name.to_string()),
             ));
         }
@@ -990,35 +883,28 @@ impl BorrowChecker {
     ///
     /// This represents a new value being assigned to the existing
     /// source-level place. Type compatibility is checked by the frontend.
-    pub fn write_value(
-        &mut self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
-        let binding = self.lookup_binding(name)
+    pub fn write_value(&mut self, name: &str) -> Result<(), BorrowError> {
+        let binding = self
+            .lookup_binding(name)
             .ok_or_else(|| Self::unknown_binding(name))?;
 
-        if binding.info.immutable_borrows > 0
-            || binding.info.mutable_borrow
-        {
+        if binding.info.immutable_borrows > 0 || binding.info.mutable_borrow {
             return Err(BorrowError::new(
                 BorrowErrorCode::MutationWhileBorrowed,
-                format!(
-                    "cannot write `{name}` while a borrow is active"
-                ),
+                format!("cannot write `{name}` while a borrow is active"),
                 Some(name.to_string()),
             ));
         }
 
         let id = binding.id;
 
-        let binding = self.lookup_binding_mut_by_id(id)
-            .ok_or_else(|| {
-                BorrowError::new(
-                    BorrowErrorCode::InvariantViolation,
-                    "binding disappeared during write",
-                    Some(name.to_string()),
-                )
-            })?;
+        let binding = self.lookup_binding_mut_by_id(id).ok_or_else(|| {
+            BorrowError::new(
+                BorrowErrorCode::InvariantViolation,
+                "binding disappeared during write",
+                Some(name.to_string()),
+            )
+        })?;
 
         binding.info.state = OwnershipState::Owned;
 
@@ -1037,10 +923,7 @@ impl BorrowChecker {
     ///
     /// Expression analysis must use the native frontend AST adapter and
     /// canonical ownership CFG.
-    pub fn check_expression(
-        &mut self,
-        _expr: &crate::ast::Expression,
-    ) -> Result<(), BorrowError> {
+    pub fn check_expression(&mut self, _expr: &crate::ast::Expression) -> Result<(), BorrowError> {
         Err(BorrowError::new(
             BorrowErrorCode::UnsupportedExpressionTraversal,
             "legacy expression traversal is not an authoritative ownership analysis; use frontend CFG ownership analysis",
@@ -1053,13 +936,9 @@ impl BorrowChecker {
     // ========================================================================
 
     /// Validates all local storage and borrow invariants.
-    pub fn validate_invariants(
-        &self,
-    ) -> Result<(), BorrowError> {
+    pub fn validate_invariants(&self) -> Result<(), BorrowError> {
         if self.scopes.is_empty() {
-            return Err(Self::invariant(
-                "ownership checker has no root scope",
-            ));
+            return Err(Self::invariant("ownership checker has no root scope"));
         }
 
         if self.borrows.len() != self.borrow_binding_ids.len()
@@ -1080,27 +959,23 @@ impl BorrowChecker {
             }
 
             if !seen_borrows.insert(self.borrow_ids[index]) {
-                return Err(Self::invariant(
-                    "duplicate borrow identity detected",
-                ));
+                return Err(Self::invariant("duplicate borrow identity detected"));
             }
 
-            if self.find_binding_by_id(
-                self.borrow_binding_ids[index]
-            ).is_none() {
+            if self
+                .find_binding_by_id(self.borrow_binding_ids[index])
+                .is_none()
+            {
                 return Err(Self::invariant(
                     "active borrow references a missing binding",
                 ));
             }
 
             if borrow.kind == BorrowKind::Mutable
-                && self.borrows.iter().enumerate().any(
-                    |(other_index, other)| {
-                        other_index != index
-                            && self.borrow_binding_ids[other_index]
-                                == self.borrow_binding_ids[index]
-                    }
-                )
+                && self.borrows.iter().enumerate().any(|(other_index, other)| {
+                    other_index != index
+                        && self.borrow_binding_ids[other_index] == self.borrow_binding_ids[index]
+                })
             {
                 return Err(Self::invariant(
                     "exclusive borrow coexists with another borrow",
@@ -1120,17 +995,13 @@ impl BorrowChecker {
 
                     match borrow.kind {
                         BorrowKind::Immutable => {
-                            shared = shared.checked_add(1).ok_or_else(
-                                || Self::invariant(
-                                    "shared borrow validation overflow",
-                                )
-                            )?;
+                            shared = shared.checked_add(1).ok_or_else(|| {
+                                Self::invariant("shared borrow validation overflow")
+                            })?;
                         }
                         BorrowKind::Mutable => {
                             if exclusive {
-                                return Err(Self::invariant(
-                                    "multiple exclusive borrows exist",
-                                ));
+                                return Err(Self::invariant("multiple exclusive borrows exist"));
                             }
                             exclusive = true;
                         }
@@ -1146,9 +1017,7 @@ impl BorrowChecker {
                 }
 
                 if exclusive && shared > 0 {
-                    return Err(Self::invariant(
-                        "shared and exclusive borrows coexist",
-                    ));
+                    return Err(Self::invariant("shared and exclusive borrows coexist"));
                 }
 
                 let expected = if binding.info.state.is_moved() {
@@ -1162,9 +1031,7 @@ impl BorrowChecker {
                 };
 
                 if binding.info.state != expected {
-                    return Err(Self::invariant(
-                        "binding ownership state is inconsistent",
-                    ));
+                    return Err(Self::invariant("binding ownership state is inconsistent"));
                 }
             }
         }
@@ -1193,9 +1060,7 @@ impl BorrowChecker {
     // INTERNAL HELPERS
     // ========================================================================
 
-    fn allocate_binding_id(
-        &mut self,
-    ) -> Result<BindingId, BorrowError> {
+    fn allocate_binding_id(&mut self) -> Result<BindingId, BorrowError> {
         let id = self.next_binding_id;
 
         self.next_binding_id = id.checked_add(1).ok_or_else(|| {
@@ -1209,9 +1074,7 @@ impl BorrowChecker {
         Ok(BindingId(id))
     }
 
-    fn allocate_borrow_id(
-        &mut self,
-    ) -> Result<BorrowId, BorrowError> {
+    fn allocate_borrow_id(&mut self) -> Result<BorrowId, BorrowError> {
         let id = self.next_borrow_id;
 
         self.next_borrow_id = id.checked_add(1).ok_or_else(|| {
@@ -1225,51 +1088,42 @@ impl BorrowChecker {
         Ok(BorrowId(id))
     }
 
-    fn lookup_binding(
-        &self,
-        name: &str,
-    ) -> Option<&Binding> {
-        self.scopes.iter().rev()
+    fn lookup_binding(&self, name: &str) -> Option<&Binding> {
+        self.scopes
+            .iter()
+            .rev()
             .find_map(|scope| scope.bindings.get(name))
     }
 
-    fn lookup_binding_mut(
-        &mut self,
-        name: &str,
-    ) -> Option<&mut Binding> {
-        self.scopes.iter_mut().rev()
+    fn lookup_binding_mut(&mut self, name: &str) -> Option<&mut Binding> {
+        self.scopes
+            .iter_mut()
+            .rev()
             .find_map(|scope| scope.bindings.get_mut(name))
     }
 
-    fn lookup_binding_mut_by_id(
-        &mut self,
-        id: BindingId,
-    ) -> Option<&mut Binding> {
-        self.scopes.iter_mut().rev()
+    fn lookup_binding_mut_by_id(&mut self, id: BindingId) -> Option<&mut Binding> {
+        self.scopes
+            .iter_mut()
+            .rev()
             .flat_map(|scope| scope.bindings.values_mut())
             .find(|binding| binding.id == id)
     }
 
-    fn find_binding_by_id(
-        &self,
-        id: BindingId,
-    ) -> Option<&Binding> {
-        self.scopes.iter().rev()
+    fn find_binding_by_id(&self, id: BindingId) -> Option<&Binding> {
+        self.scopes
+            .iter()
+            .rev()
             .flat_map(|scope| scope.bindings.values())
             .find(|binding| binding.id == id)
     }
 
-    fn remove_borrow_at(
-        &mut self,
-        index: usize,
-    ) {
+    fn remove_borrow_at(&mut self, index: usize) {
         let kind = self.borrows.remove(index).kind;
         let binding_id = self.borrow_binding_ids.remove(index);
         self.borrow_ids.remove(index);
 
-        if let Some(binding) =
-            self.lookup_binding_mut_by_id(binding_id)
-        {
+        if let Some(binding) = self.lookup_binding_mut_by_id(binding_id) {
             match kind {
                 BorrowKind::Immutable => {
                     binding.info.immutable_borrows =
@@ -1284,13 +1138,8 @@ impl BorrowChecker {
         }
     }
 
-    fn validate_name(
-        &self,
-        name: &str,
-    ) -> Result<(), BorrowError> {
-        if name.trim().is_empty()
-            || name.chars().any(char::is_control)
-        {
+    fn validate_name(&self, name: &str) -> Result<(), BorrowError> {
+        if name.trim().is_empty() || name.chars().any(char::is_control) {
             return Err(BorrowError::new(
                 BorrowErrorCode::InvalidDeclaration,
                 "binding name must not be empty or contain control characters",
@@ -1318,11 +1167,7 @@ impl BorrowChecker {
     }
 
     fn invariant(message: impl Into<String>) -> BorrowError {
-        BorrowError::new(
-            BorrowErrorCode::InvariantViolation,
-            message,
-            None,
-        )
+        BorrowError::new(BorrowErrorCode::InvariantViolation, message, None)
     }
 
     fn debug_assert_invariants(&self) {
@@ -1412,10 +1257,7 @@ mod tests {
 
         assert_ne!(first, second);
 
-        assert_eq!(
-            checker.ownership_of("value").unwrap().immutable_borrows,
-            2,
-        );
+        assert_eq!(checker.ownership_of("value").unwrap().immutable_borrows, 2,);
 
         checker.validate_invariants().unwrap();
     }
@@ -1562,10 +1404,7 @@ mod tests {
     fn root_scope_cannot_be_removed() {
         let mut checker = BorrowChecker::new();
 
-        assert_eq!(
-            checker.try_leave_scope().unwrap_err().code(),
-            "E0412",
-        );
+        assert_eq!(checker.try_leave_scope().unwrap_err().code(), "E0412",);
 
         assert_eq!(checker.scope_count(), 1);
     }

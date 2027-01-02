@@ -296,13 +296,17 @@
 //!
 //! This file owns:
 //!
-//!     WHAT an external call means.
+//! ```text
+//! WHAT an external call means.
+//! ```
 //!
 //! It does not own:
 //!
-//!     WHERE it executes.
-//!     WHEN it executes.
-//!     HOW it executes.
+//! ```text
+//! WHERE it executes.
+//! WHEN it executes.
+//! HOW it executes.
+//! ```
 //!
 //! Those decisions remain outside the canonical semantic IR.
 //!
@@ -338,13 +342,13 @@
 //!
 //! The parent module should expose this module with:
 //!
-//! ```rust
+//! ```text
 //! pub mod extern_call;
 //! ```
 //!
 //! and may re-export:
 //!
-//! ```rust
+//! ```text
 //! pub use extern_call::{ExternalCall, ExternalCallArgument, ...};
 //! ```
 //!
@@ -356,11 +360,7 @@
 
 use std::fmt;
 
-use super::super::identity::{
-    CapabilityId,
-    OperationId,
-    ValueId,
-};
+use super::super::identity::{CapabilityId, OperationId, ValueId};
 
 use super::super::qubit::QubitId;
 
@@ -397,6 +397,10 @@ pub struct ExternalSymbol(String);
 
 impl ExternalSymbol {
     /// Creates an external symbol after validating that it is non-empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: external symbol was empty; external symbol contained a NUL byte.
     pub fn new<S>(name: S) -> ExternalCallResult<Self>
     where
         S: Into<String>,
@@ -422,7 +426,7 @@ impl ExternalSymbol {
 
     /// Returns the symbol length in bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.0.len()
     }
 
@@ -459,6 +463,10 @@ pub struct ExternalNamespace(String);
 
 impl ExternalNamespace {
     /// Creates a namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: external namespace was empty; external namespace contained a NUL byte.
     pub fn new<S>(name: S) -> ExternalCallResult<Self>
     where
         S: Into<String>,
@@ -494,9 +502,10 @@ impl fmt::Display for ExternalNamespace {
 // =============================================================================
 
 /// Declarative linkage model for an external call.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExternalLinkage {
     /// Resolve through the normal runtime/linker environment.
+    #[default]
     Default,
 
     /// Resolve a symbol from a named library/module.
@@ -528,12 +537,6 @@ pub enum ExternalLinkage {
         /// Stable extension name.
         name: ExternalSymbol,
     },
-}
-
-impl Default for ExternalLinkage {
-    fn default() -> Self {
-        Self::Default
-    }
 }
 
 impl fmt::Display for ExternalLinkage {
@@ -600,28 +603,22 @@ impl ExternalAbi {
     }
 
     /// Sets the calling convention.
-    pub fn with_calling_convention(
-        mut self,
-        convention: ExternalSymbol,
-    ) -> Self {
+    #[must_use]
+    pub fn with_calling_convention(mut self, convention: ExternalSymbol) -> Self {
         self.calling_convention = Some(convention);
         self
     }
 
     /// Sets the argument/result encoding.
-    pub fn with_encoding(
-        mut self,
-        encoding: ExternalSymbol,
-    ) -> Self {
+    #[must_use]
+    pub fn with_encoding(mut self, encoding: ExternalSymbol) -> Self {
         self.encoding = Some(encoding);
         self
     }
 
     /// Sets an ABI version string.
-    pub fn with_version<S>(
-        mut self,
-        version: S,
-    ) -> Self
+    #[must_use]
+    pub fn with_version<S>(mut self, version: S) -> Self
     where
         S: Into<String>,
     {
@@ -638,13 +635,13 @@ impl ExternalAbi {
 
     /// Returns the calling convention.
     #[must_use]
-    pub fn calling_convention(&self) -> Option<&ExternalSymbol> {
+    pub const fn calling_convention(&self) -> Option<&ExternalSymbol> {
         self.calling_convention.as_ref()
     }
 
     /// Returns the encoding.
     #[must_use]
-    pub fn encoding(&self) -> Option<&ExternalSymbol> {
+    pub const fn encoding(&self) -> Option<&ExternalSymbol> {
         self.encoding.as_ref()
     }
 
@@ -674,7 +671,7 @@ impl Default for ExternalAbi {
 /// Semantic effect classification for an external call.
 ///
 /// This is deliberately an effect contract rather than an execution policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExternalEffect {
     /// The call has no externally observable side effects.
     Pure,
@@ -695,6 +692,7 @@ pub enum ExternalEffect {
     Nondeterministic,
 
     /// The effect is intentionally not known to the compiler.
+    #[default]
     Unknown,
 }
 
@@ -719,12 +717,6 @@ impl ExternalEffect {
                 | Self::Nondeterministic
                 | Self::Unknown
         )
-    }
-}
-
-impl Default for ExternalEffect {
-    fn default() -> Self {
-        Self::Unknown
     }
 }
 
@@ -797,40 +789,28 @@ impl ExternalExecutionProperties {
 
     /// Changes the effect classification.
     #[must_use]
-    pub const fn with_effect(
-        mut self,
-        effect: ExternalEffect,
-    ) -> Self {
+    pub const fn with_effect(mut self, effect: ExternalEffect) -> Self {
         self.effect = effect;
         self
     }
 
     /// Changes blocking semantics.
     #[must_use]
-    pub const fn with_may_block(
-        mut self,
-        may_block: bool,
-    ) -> Self {
+    pub const fn with_may_block(mut self, may_block: bool) -> Self {
         self.may_block = may_block;
         self
     }
 
     /// Changes external-state semantics.
     #[must_use]
-    pub const fn with_external_state(
-        mut self,
-        external_state: bool,
-    ) -> Self {
+    pub const fn with_external_state(mut self, external_state: bool) -> Self {
         self.external_state = external_state;
         self
     }
 
     /// Changes memoization permission.
     #[must_use]
-    pub const fn with_memoizable(
-        mut self,
-        memoizable: bool,
-    ) -> Self {
+    pub const fn with_memoizable(mut self, memoizable: bool) -> Self {
         self.memoizable = memoizable;
         self
     }
@@ -1046,9 +1026,7 @@ pub struct ExternalCapabilityRequirement {
 impl ExternalCapabilityRequirement {
     /// Creates a required capability.
     #[must_use]
-    pub const fn required(
-        capability: CapabilityId,
-    ) -> Self {
+    pub const fn required(capability: CapabilityId) -> Self {
         Self {
             capability,
             required: true,
@@ -1057,9 +1035,7 @@ impl ExternalCapabilityRequirement {
 
     /// Creates an optional capability.
     #[must_use]
-    pub const fn optional(
-        capability: CapabilityId,
-    ) -> Self {
+    pub const fn optional(capability: CapabilityId) -> Self {
         Self {
             capability,
             required: false,
@@ -1145,29 +1121,17 @@ pub enum ExternalCallError {
 impl fmt::Display for ExternalCallError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptySymbol => {
-                f.write_str("external symbol cannot be empty")
-            }
+            Self::EmptySymbol => f.write_str("external symbol cannot be empty"),
 
-            Self::NulInSymbol => {
-                f.write_str("external symbol cannot contain NUL")
-            }
+            Self::NulInSymbol => f.write_str("external symbol cannot contain NUL"),
 
-            Self::EmptyNamespace => {
-                f.write_str("external namespace cannot be empty")
-            }
+            Self::EmptyNamespace => f.write_str("external namespace cannot be empty"),
 
-            Self::NulInNamespace => {
-                f.write_str("external namespace cannot contain NUL")
-            }
+            Self::NulInNamespace => f.write_str("external namespace cannot contain NUL"),
 
-            Self::MissingSymbol => {
-                f.write_str("external call requires a symbol")
-            }
+            Self::MissingSymbol => f.write_str("external call requires a symbol"),
 
-            Self::InvalidOperationId => {
-                f.write_str("external call operation identity is invalid")
-            }
+            Self::InvalidOperationId => f.write_str("external call operation identity is invalid"),
 
             Self::CollectionLimitExceeded {
                 collection,
@@ -1204,10 +1168,7 @@ impl fmt::Display for ExternalCallError {
             }
 
             Self::InvalidStructure(message) => {
-                write!(
-                    f,
-                    "invalid external-call structure: {message}"
-                )
+                write!(f, "invalid external-call structure: {message}")
             }
         }
     }
@@ -1258,10 +1219,11 @@ pub struct ExternalCall {
 impl ExternalCall {
     /// Creates a new external call with no arguments, results, or capability
     /// requirements.
-    pub fn new(
-        operation_id: OperationId,
-        symbol: ExternalSymbol,
-    ) -> ExternalCallResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] when the arguments are invalid.
+    pub fn new(operation_id: OperationId, symbol: ExternalSymbol) -> ExternalCallResult<Self> {
         Ok(Self {
             operation_id,
             symbol,
@@ -1276,17 +1238,15 @@ impl ExternalCall {
     }
 
     /// Creates a call directly from a symbol string.
-    pub fn from_symbol<S>(
-        operation_id: OperationId,
-        symbol: S,
-    ) -> ExternalCallResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] when the input is invalid.
+    pub fn from_symbol<S>(operation_id: OperationId, symbol: S) -> ExternalCallResult<Self>
     where
         S: Into<String>,
     {
-        Self::new(
-            operation_id,
-            ExternalSymbol::new(symbol)?,
-        )
+        Self::new(operation_id, ExternalSymbol::new(symbol)?)
     }
 
     /// Returns the enclosing operation identity.
@@ -1297,13 +1257,13 @@ impl ExternalCall {
 
     /// Returns the external symbol.
     #[must_use]
-    pub fn symbol(&self) -> &ExternalSymbol {
+    pub const fn symbol(&self) -> &ExternalSymbol {
         &self.symbol
     }
 
     /// Returns the optional namespace.
     #[must_use]
-    pub fn namespace(&self) -> Option<&ExternalNamespace> {
+    pub const fn namespace(&self) -> Option<&ExternalNamespace> {
         self.namespace.as_ref()
     }
 
@@ -1345,57 +1305,43 @@ impl ExternalCall {
 
     /// Sets the namespace.
     #[must_use]
-    pub fn with_namespace(
-        mut self,
-        namespace: ExternalNamespace,
-    ) -> Self {
+    pub fn with_namespace(mut self, namespace: ExternalNamespace) -> Self {
         self.namespace = Some(namespace);
         self
     }
 
     /// Sets the linkage model.
     #[must_use]
-    pub fn with_linkage(
-        mut self,
-        linkage: ExternalLinkage,
-    ) -> Self {
+    pub fn with_linkage(mut self, linkage: ExternalLinkage) -> Self {
         self.linkage = linkage;
         self
     }
 
     /// Sets ABI metadata.
     #[must_use]
-    pub fn with_abi(
-        mut self,
-        abi: ExternalAbi,
-    ) -> Self {
+    pub fn with_abi(mut self, abi: ExternalAbi) -> Self {
         self.abi = abi;
         self
     }
 
     /// Sets execution properties.
     #[must_use]
-    pub fn with_execution(
-        mut self,
-        execution: ExternalExecutionProperties,
-    ) -> Self {
+    pub const fn with_execution(mut self, execution: ExternalExecutionProperties) -> Self {
         self.execution = execution;
         self
     }
 
     /// Adds one argument.
-    pub fn push_argument(
-        &mut self,
-        argument: ExternalCallArgument,
-    ) {
+    pub fn push_argument(&mut self, argument: ExternalCallArgument) {
         self.arguments.push(argument);
     }
 
     /// Adds one result target.
-    pub fn push_result(
-        &mut self,
-        result: ExternalCallResultTarget,
-    ) -> ExternalCallResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: a result destination was duplicated.
+    pub fn push_result(&mut self, result: ExternalCallResultTarget) -> ExternalCallResult<()> {
         if self.results.contains(&result) {
             return Err(ExternalCallError::DuplicateResultTarget);
         }
@@ -1406,6 +1352,10 @@ impl ExternalCall {
     }
 
     /// Adds one capability requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: a required capability was duplicated.
     pub fn push_capability(
         &mut self,
         capability: ExternalCapabilityRequirement,
@@ -1425,31 +1375,31 @@ impl ExternalCall {
 
     /// Returns the number of arguments.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns the number of results.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
     /// Returns the number of capability requirements.
     #[must_use]
-    pub fn capability_count(&self) -> usize {
+    pub const fn capability_count(&self) -> usize {
         self.capabilities.len()
     }
 
     /// Returns whether the call has no arguments.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns whether the call has no results.
     #[must_use]
-    pub fn has_no_results(&self) -> bool {
+    pub const fn has_no_results(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -1476,21 +1426,17 @@ impl ExternalCall {
     }
 
     /// Returns an iterator over quantum operands.
-    pub fn quantum_operands(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.arguments.iter().filter_map(|argument| {
-            argument.as_qubit()
-        })
+    pub fn quantum_operands(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.arguments
+            .iter()
+            .filter_map(|argument| argument.as_qubit())
     }
 
     /// Returns an iterator over classical-bit operands.
-    pub fn classical_bit_operands(
-        &self,
-    ) -> impl Iterator<Item = ClassicalBitId> + '_ {
-        self.arguments.iter().filter_map(|argument| {
-            argument.as_classical_bit()
-        })
+    pub fn classical_bit_operands(&self) -> impl Iterator<Item = ClassicalBitId> + '_ {
+        self.arguments
+            .iter()
+            .filter_map(|argument| argument.as_classical_bit())
     }
 
     /// Returns whether this external call is semantically pure.
@@ -1532,6 +1478,10 @@ impl ExternalCall {
     ///
     /// Those checks belong to `validation.rs`, linker, runtime, and backend
     /// layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: an external call was created without a valid symbol; A required operation identity was invalid; A semantic invariant is invalid.
     pub fn validate(&self) -> ExternalCallResult<()> {
         if self.symbol.as_str().is_empty() {
             return Err(ExternalCallError::MissingSymbol);
@@ -1559,9 +1509,7 @@ impl ExternalCall {
                     }
                 }
 
-                ExternalCallResultTarget::ClassicalBit(_) => {}
-
-                ExternalCallResultTarget::Qubit(_) => {}
+                ExternalCallResultTarget::ClassicalBit(_) | ExternalCallResultTarget::Qubit(_) => {}
             }
         }
 
@@ -1581,6 +1529,10 @@ impl ExternalCall {
     /// ```
     ///
     /// without changing the semantic IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] in these cases: an external call contains an excessive collection according to an explicitly supplied caller limit; or when `validate` fails.
     pub fn validate_with_limits(
         &self,
         max_arguments: Option<usize>,
@@ -1591,37 +1543,31 @@ impl ExternalCall {
 
         if let Some(limit) = max_arguments {
             if self.arguments.len() > limit {
-                return Err(
-                    ExternalCallError::CollectionLimitExceeded {
-                        collection: "arguments",
-                        actual: self.arguments.len(),
-                        limit,
-                    },
-                );
+                return Err(ExternalCallError::CollectionLimitExceeded {
+                    collection: "arguments",
+                    actual: self.arguments.len(),
+                    limit,
+                });
             }
         }
 
         if let Some(limit) = max_results {
             if self.results.len() > limit {
-                return Err(
-                    ExternalCallError::CollectionLimitExceeded {
-                        collection: "results",
-                        actual: self.results.len(),
-                        limit,
-                    },
-                );
+                return Err(ExternalCallError::CollectionLimitExceeded {
+                    collection: "results",
+                    actual: self.results.len(),
+                    limit,
+                });
             }
         }
 
         if let Some(limit) = max_capabilities {
             if self.capabilities.len() > limit {
-                return Err(
-                    ExternalCallError::CollectionLimitExceeded {
-                        collection: "capabilities",
-                        actual: self.capabilities.len(),
-                        limit,
-                    },
-                );
+                return Err(ExternalCallError::CollectionLimitExceeded {
+                    collection: "capabilities",
+                    actual: self.capabilities.len(),
+                    limit,
+                });
             }
         }
 
@@ -1635,26 +1581,24 @@ impl ExternalCall {
 
 impl ExternalCall {
     /// Creates a pure classical external call.
-    pub fn pure_classical<S>(
-        operation_id: OperationId,
-        symbol: S,
-    ) -> ExternalCallResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] when the input violates this function's preconditions.
+    pub fn pure_classical<S>(operation_id: OperationId, symbol: S) -> ExternalCallResult<Self>
     where
         S: Into<String>,
     {
         Self::from_symbol(operation_id, symbol)
-            .map(|call| {
-                call.with_execution(
-                    ExternalExecutionProperties::pure(),
-                )
-            })
+            .map(|call| call.with_execution(ExternalExecutionProperties::pure()))
     }
 
     /// Creates a conservative hybrid/quantum external call.
-    pub fn hybrid<S>(
-        operation_id: OperationId,
-        symbol: S,
-    ) -> ExternalCallResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExternalCallError`] when the input violates this function's preconditions.
+    pub fn hybrid<S>(operation_id: OperationId, symbol: S) -> ExternalCallResult<Self>
     where
         S: Into<String>,
     {
@@ -1674,26 +1618,19 @@ mod tests {
     fn symbol_rejects_empty_name() {
         let result = ExternalSymbol::new("");
 
-        assert!(matches!(
-            result,
-            Err(ExternalCallError::EmptySymbol)
-        ));
+        assert!(matches!(result, Err(ExternalCallError::EmptySymbol)));
     }
 
     #[test]
     fn symbol_rejects_nul() {
         let result = ExternalSymbol::new("foo\0bar");
 
-        assert!(matches!(
-            result,
-            Err(ExternalCallError::NulInSymbol)
-        ));
+        assert!(matches!(result, Err(ExternalCallError::NulInSymbol)));
     }
 
     #[test]
     fn symbol_is_stable_and_displayable() {
-        let symbol = ExternalSymbol::new("math.sin")
-            .expect("valid symbol");
+        let symbol = ExternalSymbol::new("math.sin").expect("valid symbol");
 
         assert_eq!(symbol.as_str(), "math.sin");
         assert_eq!(symbol.to_string(), "math.sin");
@@ -1701,11 +1638,8 @@ mod tests {
 
     #[test]
     fn pure_call_is_memoizable() {
-        let call = ExternalCall::pure_classical(
-            OperationId::new(1),
-            "math.sin",
-        )
-        .expect("valid call");
+        let call =
+            ExternalCall::pure_classical(OperationId::new(1), "math.sin").expect("valid call");
 
         assert!(call.is_pure());
         assert!(call.is_memoizable());
@@ -1715,11 +1649,7 @@ mod tests {
 
     #[test]
     fn conservative_call_is_not_pure() {
-        let call = ExternalCall::hybrid(
-            OperationId::new(1),
-            "qpu.operation",
-        )
-        .expect("valid call");
+        let call = ExternalCall::hybrid(OperationId::new(1), "qpu.operation").expect("valid call");
 
         assert!(!call.is_pure());
         assert!(!call.is_memoizable());
@@ -1729,58 +1659,32 @@ mod tests {
 
     #[test]
     fn quantum_argument_uses_canonical_qubit_id() {
-        let argument =
-            ExternalCallArgument::Qubit(QubitId::new(7));
+        let argument = ExternalCallArgument::Qubit(QubitId::new(7));
 
-        assert_eq!(
-            argument.as_qubit(),
-            Some(QubitId::new(7))
-        );
+        assert_eq!(argument.as_qubit(), Some(QubitId::new(7)));
 
-        assert_eq!(
-            argument.kind(),
-            ExternalArgumentKind::Qubit
-        );
+        assert_eq!(argument.kind(), ExternalArgumentKind::Qubit);
     }
 
     #[test]
     fn classical_argument_is_distinct_from_value() {
-        let bit =
-            ExternalCallArgument::ClassicalBit(
-                ClassicalBitId::new(4),
-            );
+        let bit = ExternalCallArgument::ClassicalBit(ClassicalBitId::new(4));
 
-        let value =
-            ExternalCallArgument::Value(
-                ValueId::new(5),
-            );
+        let value = ExternalCallArgument::Value(ValueId::new(5));
 
         assert_ne!(bit, value);
-        assert_eq!(
-            bit.kind(),
-            ExternalArgumentKind::ClassicalBit
-        );
-        assert_eq!(
-            value.kind(),
-            ExternalArgumentKind::Value
-        );
+        assert_eq!(bit.kind(), ExternalArgumentKind::ClassicalBit);
+        assert_eq!(value.kind(), ExternalArgumentKind::Value);
     }
 
     #[test]
     fn duplicate_result_is_rejected() {
-        let mut call = ExternalCall::pure_classical(
-            OperationId::new(1),
-            "math.identity",
-        )
-        .expect("valid call");
+        let mut call =
+            ExternalCall::pure_classical(OperationId::new(1), "math.identity").expect("valid call");
 
-        let target =
-            ExternalCallResultTarget::Value(
-                ValueId::new(2),
-            );
+        let target = ExternalCallResultTarget::Value(ValueId::new(2));
 
-        call.push_result(target)
-            .expect("first result is valid");
+        call.push_result(target).expect("first result is valid");
 
         let duplicate = call.push_result(target);
 
@@ -1792,22 +1696,15 @@ mod tests {
 
     #[test]
     fn duplicate_capability_is_rejected() {
-        let mut call = ExternalCall::hybrid(
-            OperationId::new(1),
-            "external.quantum",
-        )
-        .expect("valid call");
+        let mut call =
+            ExternalCall::hybrid(OperationId::new(1), "external.quantum").expect("valid call");
 
-        let capability =
-            ExternalCapabilityRequirement::required(
-                CapabilityId::new(2),
-            );
+        let capability = ExternalCapabilityRequirement::required(CapabilityId::new(2));
 
         call.push_capability(capability)
             .expect("first capability is valid");
 
-        let duplicate =
-            call.push_capability(capability);
+        let duplicate = call.push_capability(capability);
 
         assert!(matches!(
             duplicate,
@@ -1817,131 +1714,67 @@ mod tests {
 
     #[test]
     fn quantum_operand_iterator_is_deterministic() {
-        let mut call = ExternalCall::hybrid(
-            OperationId::new(1),
-            "external.quantum",
-        )
-        .expect("valid call");
+        let mut call =
+            ExternalCall::hybrid(OperationId::new(1), "external.quantum").expect("valid call");
 
-        call.push_argument(
-            ExternalCallArgument::Qubit(
-                QubitId::new(10),
-            ),
-        );
+        call.push_argument(ExternalCallArgument::Qubit(QubitId::new(10)));
 
-        call.push_argument(
-            ExternalCallArgument::Value(
-                ValueId::new(20),
-            ),
-        );
+        call.push_argument(ExternalCallArgument::Value(ValueId::new(20)));
 
-        call.push_argument(
-            ExternalCallArgument::Qubit(
-                QubitId::new(11),
-            ),
-        );
+        call.push_argument(ExternalCallArgument::Qubit(QubitId::new(11)));
 
-        let qubits: Vec<QubitId> =
-            call.quantum_operands().collect();
+        let qubits: Vec<QubitId> = call.quantum_operands().collect();
 
-        assert_eq!(
-            qubits,
-            vec![
-                QubitId::new(10),
-                QubitId::new(11),
-            ]
-        );
+        assert_eq!(qubits, vec![QubitId::new(10), QubitId::new(11),]);
     }
 
     #[test]
     fn arbitrary_argument_count_is_supported() {
-        let mut call = ExternalCall::hybrid(
-            OperationId::new(1),
-            "external.operation",
-        )
-        .expect("valid call");
+        let mut call =
+            ExternalCall::hybrid(OperationId::new(1), "external.operation").expect("valid call");
 
         for index in 1..=10_000usize {
-            call.push_argument(
-                ExternalCallArgument::Value(
-                    ValueId::new(index as u64),
-                ),
-            );
+            call.push_argument(ExternalCallArgument::Value(ValueId::new(index as u64)));
         }
 
-        assert_eq!(
-            call.argument_count(),
-            10_000
-        );
+        assert_eq!(call.argument_count(), 10_000);
     }
 
     #[test]
     fn explicit_limits_are_policy_not_semantic_limits() {
-        let mut call = ExternalCall::hybrid(
-            OperationId::new(1),
-            "external.operation",
-        )
-        .expect("valid call");
+        let mut call =
+            ExternalCall::hybrid(OperationId::new(1), "external.operation").expect("valid call");
 
         for index in 1..=10usize {
-            call.push_argument(
-                ExternalCallArgument::Value(
-                    ValueId::new(index),
-                ),
-            );
+            call.push_argument(ExternalCallArgument::Value(ValueId::new(index as u64)));
         }
 
-        assert!(call
-            .validate_with_limits(
-                Some(10),
-                None,
-                None,
-            )
-            .is_ok());
+        assert!(call.validate_with_limits(Some(10), None, None,).is_ok());
 
         assert!(matches!(
-            call.validate_with_limits(
-                Some(9),
-                None,
-                None,
-            ),
-            Err(
-                ExternalCallError::CollectionLimitExceeded {
-                    collection: "arguments",
-                    actual: 10,
-                    limit: 9,
-                }
-            )
+            call.validate_with_limits(Some(9), None, None,),
+            Err(ExternalCallError::CollectionLimitExceeded {
+                collection: "arguments",
+                actual: 10,
+                limit: 9,
+            })
         ));
     }
 
     #[test]
     fn result_targets_support_quantum_resources() {
-        let target =
-            ExternalCallResultTarget::Qubit(
-                QubitId::new(42),
-            );
+        let target = ExternalCallResultTarget::Qubit(QubitId::new(42));
 
-        assert_eq!(
-            target.as_qubit(),
-            Some(QubitId::new(42))
-        );
+        assert_eq!(target.as_qubit(), Some(QubitId::new(42)));
 
-        assert_eq!(
-            target.kind(),
-            ExternalResultKind::Qubit
-        );
+        assert_eq!(target.kind(), ExternalResultKind::Qubit);
     }
 
     #[test]
     fn abi_is_declarative() {
-        let convention =
-            ExternalSymbol::new("zamani-native")
-                .expect("valid symbol");
+        let convention = ExternalSymbol::new("zamani-native").expect("valid symbol");
 
-        let encoding =
-            ExternalSymbol::new("canonical")
-                .expect("valid symbol");
+        let encoding = ExternalSymbol::new("canonical").expect("valid symbol");
 
         let abi = ExternalAbi::new()
             .with_calling_convention(convention)
@@ -1950,21 +1783,16 @@ mod tests {
             .target_native();
 
         assert_eq!(
-            abi.calling_convention()
-                .map(ExternalSymbol::as_str),
+            abi.calling_convention().map(ExternalSymbol::as_str),
             Some("zamani-native")
         );
 
         assert_eq!(
-            abi.encoding()
-                .map(ExternalSymbol::as_str),
+            abi.encoding().map(ExternalSymbol::as_str),
             Some("canonical")
         );
 
-        assert_eq!(
-            abi.version(),
-            Some("1")
-        );
+        assert_eq!(abi.version(), Some("1"));
 
         assert!(abi.is_target_native());
     }

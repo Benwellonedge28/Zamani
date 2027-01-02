@@ -280,7 +280,7 @@ impl MigrationPayload {
     /// The caller must obtain the bytes from a trusted serializer/decoder
     /// boundary or explicitly validate them before migration.
     #[must_use]
-    pub fn new(version: IrVersion, bytes: Vec<u8>) -> Self {
+    pub const fn new(version: IrVersion, bytes: Vec<u8>) -> Self {
         Self { version, bytes }
     }
 
@@ -298,13 +298,13 @@ impl MigrationPayload {
 
     /// Returns the payload size in bytes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the payload contains no bytes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -318,10 +318,11 @@ impl MigrationPayload {
     ///
     /// This operation MUST only be used by an actual migration step.
     #[must_use]
-    pub(crate) fn with_version(
-        self,
-        version: IrVersion,
-    ) -> Self {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    pub(crate) fn with_version(self, version: IrVersion) -> Self {
         Self {
             version,
             bytes: self.bytes,
@@ -332,10 +333,7 @@ impl MigrationPayload {
     ///
     /// This is restricted to migration-step implementations.
     #[must_use]
-    pub(crate) fn from_parts(
-        version: IrVersion,
-        bytes: Vec<u8>,
-    ) -> Self {
+    pub(crate) const fn from_parts(version: IrVersion, bytes: Vec<u8>) -> Self {
         Self { version, bytes }
     }
 }
@@ -358,25 +356,18 @@ pub enum MigrationDirection {
 
 impl MigrationDirection {
     /// Determines the direction from source and target versions.
-    pub const fn between(
-        source: IrVersion,
-        target: IrVersion,
-    ) -> Option<Self> {
-        if source < target {
-            Some(Self::Upgrade)
-        } else if source > target {
-            Some(Self::Downgrade)
-        } else {
-            None
+    #[must_use]
+    pub fn between(source: IrVersion, target: IrVersion) -> Option<Self> {
+        match source.cmp(&target) {
+            std::cmp::Ordering::Less => Some(Self::Upgrade),
+            std::cmp::Ordering::Greater => Some(Self::Downgrade),
+            std::cmp::Ordering::Equal => None,
         }
     }
 }
 
 impl fmt::Display for MigrationDirection {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Upgrade => formatter.write_str("upgrade"),
             Self::Downgrade => formatter.write_str("downgrade"),
@@ -389,9 +380,10 @@ impl fmt::Display for MigrationDirection {
 // =============================================================================
 
 /// Policy controlling semantic information loss.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum LossPolicy {
     /// Any semantic information loss is forbidden.
+    #[default]
     Forbid,
 
     /// Loss is permitted only when the migration step explicitly declares the
@@ -405,20 +397,15 @@ pub enum LossPolicy {
     Allow,
 }
 
-impl Default for LossPolicy {
-    fn default() -> Self {
-        Self::Forbid
-    }
-}
-
 // =============================================================================
 // Unknown information policy
 // =============================================================================
 
 /// Policy for unknown fields carried by a migration representation.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownFieldPolicy {
     /// Preserve unknown fields.
+    #[default]
     Preserve,
 
     /// Reject when unknown fields are encountered.
@@ -430,16 +417,11 @@ pub enum UnknownFieldPolicy {
     Discard,
 }
 
-impl Default for UnknownFieldPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
-}
-
 /// Policy for unknown extensions carried by a migration representation.
-#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Default)]
 pub enum UnknownExtensionPolicy {
     /// Preserve unknown extensions.
+    #[default]
     Preserve,
 
     /// Reject unknown extensions.
@@ -449,12 +431,6 @@ pub enum UnknownExtensionPolicy {
     ///
     /// This is a lossy operation.
     Discard,
-}
-
-impl Default for UnknownExtensionPolicy {
-    fn default() -> Self {
-        Self::Preserve
-    }
 }
 
 // =============================================================================
@@ -502,7 +478,11 @@ impl Default for MigrationOptions {
 
 impl MigrationOptions {
     /// Validates the resource policy itself.
-    pub fn validate(self) -> Result<(), MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: migration options are internally invalid.
+    pub const fn validate(self) -> Result<(), MigrationError> {
         if self.max_steps == 0 {
             return Err(MigrationError::InvalidOptions {
                 reason: "max_steps must be greater than zero",
@@ -514,10 +494,7 @@ impl MigrationOptions {
 
     /// Returns whether the supplied payload length is permitted.
     #[must_use]
-    pub fn payload_size_allowed(
-        self,
-        length: usize,
-    ) -> bool {
+    pub const fn payload_size_allowed(self, length: usize) -> bool {
         match self.max_payload_bytes {
             Some(limit) => length <= limit,
             None => true,
@@ -541,9 +518,11 @@ impl MigrationId {
     ///
     /// Empty identifiers are rejected because they cannot provide useful
     /// provenance.
-    pub fn new<S: Into<String>>(
-        value: S,
-    ) -> Result<Self, MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration identifier is empty.
+    pub fn new<S: Into<String>>(value: S) -> Result<Self, MigrationError> {
         let value = value.into();
 
         if value.trim().is_empty() {
@@ -561,10 +540,7 @@ impl MigrationId {
 }
 
 impl fmt::Display for MigrationId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -593,6 +569,10 @@ pub struct MigrationMetadata {
 
 impl MigrationMetadata {
     /// Constructs migration metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration declaration is invalid.
     pub fn new(
         id: MigrationId,
         description: String,
@@ -621,7 +601,7 @@ impl MigrationMetadata {
 
     /// Returns the direction of the migration.
     #[must_use]
-    pub const fn direction(&self) -> MigrationDirection {
+    pub fn direction(&self) -> MigrationDirection {
         if self.from < self.to {
             MigrationDirection::Upgrade
         } else {
@@ -650,7 +630,7 @@ pub struct MigrationContext<'a> {
     pub total_steps: usize,
 }
 
-impl<'a> MigrationContext<'a> {
+impl MigrationContext<'_> {
     /// Returns whether loss is permitted for this migration.
     #[must_use]
     pub const fn loss_allowed(self) -> bool {
@@ -678,16 +658,16 @@ impl<'a> MigrationContext<'a> {
 ///
 /// A migration step MUST:
 //
-//! 1. accept only its declared source version;
-//! 2. produce exactly its declared target version;
-//! 3. never reinterpret a different version;
-//! 4. never silently discard semantic information;
-//! 5. be deterministic;
-//! 6. avoid global mutable state;
-//! 7. avoid hardware/backend dependencies;
-//! 8. avoid `unsafe`;
-//! 9. respect the supplied resource policy;
-//! 10. return an error instead of partially succeeding.
+/// 1. accept only its declared source version;
+/// 2. produce exactly its declared target version;
+/// 3. never reinterpret a different version;
+/// 4. never silently discard semantic information;
+/// 5. be deterministic;
+/// 6. avoid global mutable state;
+/// 7. avoid hardware/backend dependencies;
+/// 8. avoid `unsafe`;
+/// 9. respect the supplied resource policy;
+/// 10. return an error instead of partially succeeding.
 ///
 /// A migration step should perform schema-aware transformations. This generic
 /// engine deliberately does not attempt to inspect the payload itself.
@@ -696,6 +676,10 @@ pub trait MigrationStep: Send + Sync {
     fn metadata(&self) -> &MigrationMetadata;
 
     /// Executes the migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] when the migration fails.
     fn migrate(
         &self,
         source: &MigrationPayload,
@@ -707,10 +691,11 @@ pub trait MigrationStep: Send + Sync {
 // Function-backed migration step
 // =============================================================================
 
-type MigrationFunction = fn(
-    &MigrationPayload,
-    MigrationContext<'_>,
-) -> Result<MigrationPayload, MigrationError>;
+type MigrationFunction = Box<
+    dyn Fn(&MigrationPayload, MigrationContext<'_>) -> Result<MigrationPayload, MigrationError>
+        + Send
+        + Sync,
+>;
 
 /// A lightweight migration step backed by a function.
 ///
@@ -723,13 +708,19 @@ pub struct FunctionMigration {
 
 impl FunctionMigration {
     /// Creates a function-backed migration.
-    pub fn new(
-        metadata: MigrationMetadata,
-        function: MigrationFunction,
-    ) -> Self {
+    ///
+    /// The function may be a plain `fn` or a closure that captures what the
+    /// step needs, such as its target version.
+    pub fn new<F>(metadata: MigrationMetadata, function: F) -> Self
+    where
+        F: Fn(&MigrationPayload, MigrationContext<'_>) -> Result<MigrationPayload, MigrationError>
+            + Send
+            + Sync
+            + 'static,
+    {
         Self {
             metadata,
-            function,
+            function: Box::new(function),
         }
     }
 }
@@ -766,7 +757,7 @@ pub struct MigrationPath {
 impl MigrationPath {
     /// Creates an empty path for an exact-version conversion.
     #[must_use]
-    pub fn identity(version: IrVersion) -> Self {
+    pub const fn identity(version: IrVersion) -> Self {
         Self {
             source: version,
             target: version,
@@ -775,6 +766,10 @@ impl MigrationPath {
     }
 
     /// Creates a migration path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration path is malformed.
     pub fn new(
         source: IrVersion,
         target: IrVersion,
@@ -813,13 +808,13 @@ impl MigrationPath {
 
     /// Returns the number of migration steps.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.steps.len()
     }
 
     /// Returns whether this is an identity path.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.steps.is_empty()
     }
 
@@ -864,10 +859,11 @@ impl MigrationRegistry {
     /// Registers one migration step.
     ///
     /// Two different implementations may not own the same version transition.
-    pub fn register(
-        &mut self,
-        step: Box<dyn MigrationStep>,
-    ) -> Result<(), MigrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: A migration declaration is invalid; A duplicate source-to-target transition was registered.
+    pub fn register(&mut self, step: Box<dyn MigrationStep>) -> Result<(), MigrationError> {
         let metadata = step.metadata();
 
         if metadata.from == metadata.to {
@@ -896,21 +892,13 @@ impl MigrationRegistry {
 
     /// Returns whether a direct migration exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        from: IrVersion,
-        to: IrVersion,
-    ) -> bool {
+    pub fn contains(&self, from: IrVersion, to: IrVersion) -> bool {
         self.steps.contains_key(&MigrationKey { from, to })
     }
 
     /// Returns metadata for a direct migration.
     #[must_use]
-    pub fn metadata(
-        &self,
-        from: IrVersion,
-        to: IrVersion,
-    ) -> Option<&MigrationMetadata> {
+    pub fn metadata(&self, from: IrVersion, to: IrVersion) -> Option<&MigrationMetadata> {
         self.steps
             .get(&MigrationKey { from, to })
             .map(|step| step.metadata())
@@ -933,6 +921,14 @@ impl MigrationRegistry {
     /// The search uses breadth-first traversal over explicitly registered
     /// migrations. Because every edge is explicit and traversal is deterministic,
     /// the resulting path is deterministic for a fixed registry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the caller attempted to downgrade without explicit permission; the migration graph exceeded the configured traversal budget; no explicitly registered path exists; the migration path data became internally inconsistent; or when `validate` fails.
+    #[allow(
+        clippy::items_after_statements,
+        reason = "the helper is local to this step and reads best next to it"
+    )]
     pub fn plan(
         &self,
         source: IrVersion,
@@ -959,8 +955,7 @@ impl MigrationRegistry {
 
         let mut queue = std::collections::VecDeque::new();
         let mut visited = std::collections::BTreeSet::new();
-        let mut predecessor: BTreeMap<IrVersion, (IrVersion, MigrationId)> =
-            BTreeMap::new();
+        let mut predecessor: BTreeMap<IrVersion, (IrVersion, MigrationId)> = BTreeMap::new();
 
         queue.push_back(QueueEntry { version: source });
         visited.insert(source);
@@ -993,13 +988,7 @@ impl MigrationRegistry {
                     continue;
                 }
 
-                predecessor.insert(
-                    key.to,
-                    (
-                        key.from,
-                        step.metadata().id.clone(),
-                    ),
-                );
+                predecessor.insert(key.to, (key.from, step.metadata().id.clone()));
 
                 queue.push_back(QueueEntry { version: key.to });
             }
@@ -1036,6 +1025,10 @@ impl MigrationRegistry {
     }
 
     /// Executes a previously planned migration path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] in these cases: the source payload version differs from the path's declared source; the payload is larger than the configured migration budget; the planned path contains too many steps; the migration implementation was not registered; A migration step received an unexpected source version; or when `validate`, `find_by_id` or `migrate` fails.
     pub fn execute(
         &self,
         source: MigrationPayload,
@@ -1072,11 +1065,11 @@ impl MigrationRegistry {
         let mut current = source;
 
         for (index, migration_id) in path.steps().iter().enumerate() {
-            let step = self
-                .find_by_id(migration_id)
-                .ok_or_else(|| MigrationError::MigrationNotRegistered {
+            let step = self.find_by_id(migration_id).ok_or_else(|| {
+                MigrationError::MigrationNotRegistered {
                     id: migration_id.clone(),
-                })?;
+                }
+            })?;
 
             let metadata = step.metadata();
 
@@ -1103,8 +1096,7 @@ impl MigrationRegistry {
                         });
                     }
 
-                    LossPolicy::AllowDeclared
-                    | LossPolicy::Allow => {}
+                    LossPolicy::AllowDeclared | LossPolicy::Allow => {}
                 }
             }
 
@@ -1146,6 +1138,10 @@ impl MigrationRegistry {
     }
 
     /// Plans and executes a migration in one transactional operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MigrationError`] when `validate`, `plan` or `execute` fails.
     pub fn migrate(
         &self,
         source: MigrationPayload,
@@ -1163,32 +1159,18 @@ impl MigrationRegistry {
             });
         }
 
-        let path = self.plan(
-            source_version,
-            target,
-            options,
-        )?;
+        let path = self.plan(source_version, target, options)?;
 
-        let payload = self.execute(
-            source,
-            &path,
-            options,
-        )?;
+        let payload = self.execute(source, &path, options)?;
 
-        Ok(MigrationResult {
-            payload,
-            path,
-        })
+        Ok(MigrationResult { payload, path })
     }
 
-    fn find_by_id(
-        &self,
-        id: &MigrationId,
-    ) -> Option<&dyn MigrationStep> {
+    fn find_by_id(&self, id: &MigrationId) -> Option<&dyn MigrationStep> {
         self.steps
             .values()
             .find(|step| step.metadata().id == *id)
-            .map(|step| step.as_ref())
+            .map(std::convert::AsRef::as_ref)
     }
 }
 
@@ -1215,7 +1197,7 @@ impl MigrationResult {
 
     /// Returns whether any migration steps were executed.
     #[must_use]
-    pub fn migrated(&self) -> bool {
+    pub const fn migrated(&self) -> bool {
         !self.path.is_empty()
     }
 
@@ -1236,44 +1218,31 @@ impl MigrationResult {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MigrationError {
     /// Migration options are internally invalid.
-    InvalidOptions {
-        reason: &'static str,
-    },
+    InvalidOptions { reason: &'static str },
 
     /// A migration identifier is empty.
     InvalidMigrationId,
 
     /// A migration declaration is invalid.
-    InvalidMigration {
-        id: String,
-        reason: &'static str,
-    },
+    InvalidMigration { id: String, reason: &'static str },
 
     /// A duplicate source-to-target transition was registered.
-    DuplicateMigration {
-        from: IrVersion,
-        to: IrVersion,
-    },
+    DuplicateMigration { from: IrVersion, to: IrVersion },
 
     /// The caller attempted to downgrade without explicit permission.
-    DowngradeNotAllowed {
-        from: IrVersion,
-        to: IrVersion,
-    },
+    DowngradeNotAllowed { from: IrVersion, to: IrVersion },
 
     /// No explicitly registered path exists.
-    NoMigrationPath {
-        from: IrVersion,
-        to: IrVersion,
-    },
+    NoMigrationPath { from: IrVersion, to: IrVersion },
 
     /// The migration path data became internally inconsistent.
     CorruptMigrationPath,
 
+    /// A migration path is malformed.
+    InvalidPath { reason: &'static str },
+
     /// The migration graph exceeded the configured traversal budget.
-    PathSearchLimitExceeded {
-        max_steps: usize,
-    },
+    PathSearchLimitExceeded { max_steps: usize },
 
     /// The source payload version differs from the path's declared source.
     SourceVersionMismatch {
@@ -1282,21 +1251,13 @@ pub enum MigrationError {
     },
 
     /// The payload is larger than the configured migration budget.
-    PayloadTooLarge {
-        size: usize,
-        limit: Option<usize>,
-    },
+    PayloadTooLarge { size: usize, limit: Option<usize> },
 
     /// The planned path contains too many steps.
-    StepLimitExceeded {
-        steps: usize,
-        limit: usize,
-    },
+    StepLimitExceeded { steps: usize, limit: usize },
 
     /// The migration implementation was not registered.
-    MigrationNotRegistered {
-        id: MigrationId,
-    },
+    MigrationNotRegistered { id: MigrationId },
 
     /// A migration step received an unexpected source version.
     StepSourceVersionMismatch {
@@ -1313,9 +1274,7 @@ pub enum MigrationError {
     },
 
     /// A migration that can lose information was not authorized.
-    LossNotAllowed {
-        id: MigrationId,
-    },
+    LossNotAllowed { id: MigrationId },
 
     /// The final payload version differs from the requested target.
     TargetVersionMismatch {
@@ -1324,31 +1283,20 @@ pub enum MigrationError {
     },
 
     /// A migration implementation failed.
-    StepFailed {
-        id: MigrationId,
-        message: String,
-    },
+    StepFailed { id: MigrationId, message: String },
 }
 
 impl fmt::Display for MigrationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidOptions { reason } => {
                 write!(formatter, "invalid migration options: {reason}")
             }
 
-            Self::InvalidMigrationId => {
-                formatter.write_str("migration identifier cannot be empty")
-            }
+            Self::InvalidMigrationId => formatter.write_str("migration identifier cannot be empty"),
 
             Self::InvalidMigration { id, reason } => {
-                write!(
-                    formatter,
-                    "invalid migration '{id}': {reason}"
-                )
+                write!(formatter, "invalid migration '{id}': {reason}")
             }
 
             Self::DuplicateMigration { from, to } => {
@@ -1359,10 +1307,7 @@ impl fmt::Display for MigrationError {
             }
 
             Self::DowngradeNotAllowed { from, to } => {
-                write!(
-                    formatter,
-                    "downgrade from {from} to {to} is not allowed"
-                )
+                write!(formatter, "downgrade from {from} to {to} is not allowed")
             }
 
             Self::NoMigrationPath { from, to } => {
@@ -1372,9 +1317,9 @@ impl fmt::Display for MigrationError {
                 )
             }
 
-            Self::CorruptMigrationPath => {
-                formatter.write_str("corrupt migration path")
-            }
+            Self::CorruptMigrationPath => formatter.write_str("corrupt migration path"),
+
+            Self::InvalidPath { reason } => write!(formatter, "invalid migration path: {reason}"),
 
             Self::PathSearchLimitExceeded { max_steps } => {
                 write!(
@@ -1390,19 +1335,17 @@ impl fmt::Display for MigrationError {
                 )
             }
 
-            Self::PayloadTooLarge { size, limit } => {
-                match limit {
-                    Some(limit) => write!(
-                        formatter,
-                        "migration payload of {size} bytes exceeds limit {limit}"
-                    ),
+            Self::PayloadTooLarge { size, limit } => match limit {
+                Some(limit) => write!(
+                    formatter,
+                    "migration payload of {size} bytes exceeds limit {limit}"
+                ),
 
-                    None => write!(
-                        formatter,
-                        "migration payload of {size} bytes is not permitted"
-                    ),
-                }
-            }
+                None => write!(
+                    formatter,
+                    "migration payload of {size} bytes is not permitted"
+                ),
+            },
 
             Self::StepLimitExceeded { steps, limit } => {
                 write!(
@@ -1412,10 +1355,7 @@ impl fmt::Display for MigrationError {
             }
 
             Self::MigrationNotRegistered { id } => {
-                write!(
-                    formatter,
-                    "migration '{id}' is not registered"
-                )
+                write!(formatter, "migration '{id}' is not registered")
             }
 
             Self::StepSourceVersionMismatch {
@@ -1455,10 +1395,7 @@ impl fmt::Display for MigrationError {
             }
 
             Self::StepFailed { id, message } => {
-                write!(
-                    formatter,
-                    "migration '{id}' failed: {message}"
-                )
+                write!(formatter, "migration '{id}' failed: {message}")
             }
         }
     }
@@ -1477,6 +1414,10 @@ impl std::error::Error for MigrationError {}
 /// representation is genuinely unchanged.
 ///
 /// It is deliberately not automatically registered.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] in these cases: A migration implementation failed; A migration identifier is empty; the payload is larger than the configured migration budget.
 pub fn lossless_retag(
     source: &MigrationPayload,
     context: MigrationContext<'_>,
@@ -1488,9 +1429,8 @@ pub fn lossless_retag(
 
     if context.step_number == 0 || context.step_number > context.total_steps {
         return Err(MigrationError::StepFailed {
-            id: MigrationId::new("lossless-retag").map_err(|_| {
-                MigrationError::InvalidMigrationId
-            })?,
+            id: MigrationId::new("lossless-retag")
+                .map_err(|_| MigrationError::InvalidMigrationId)?,
             message: "invalid migration context".to_owned(),
         });
     }
@@ -1511,19 +1451,17 @@ pub fn lossless_retag(
 /// Creates metadata for a migration that is explicitly lossless.
 ///
 /// The function does not register the migration.
+///
+/// # Errors
+///
+/// Returns a [`MigrationError`] when the input violates this function's preconditions.
 pub fn lossless_metadata(
     id: MigrationId,
     description: String,
     from: IrVersion,
     to: IrVersion,
 ) -> Result<MigrationMetadata, MigrationError> {
-    MigrationMetadata::new(
-        id,
-        description,
-        from,
-        to,
-        false,
-    )
+    MigrationMetadata::new(id, description, from, to, false)
 }
 
 // =============================================================================
@@ -1534,21 +1472,12 @@ pub fn lossless_metadata(
 mod tests {
     use super::*;
 
-    fn version(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> IrVersion {
+    fn version(major: u16, minor: u16, patch: u16) -> IrVersion {
         IrVersion::new(major, minor, patch)
     }
 
-    fn make_step(
-        id: &str,
-        from: IrVersion,
-        to: IrVersion,
-    ) -> Box<dyn MigrationStep> {
-        let migration_id =
-            MigrationId::new(id).expect("valid migration id");
+    fn make_step(id: &str, from: IrVersion, to: IrVersion) -> Box<dyn MigrationStep> {
+        let migration_id = MigrationId::new(id).expect("valid migration id");
 
         let metadata = MigrationMetadata::new(
             migration_id,
@@ -1559,35 +1488,21 @@ mod tests {
         )
         .expect("valid metadata");
 
-        Box::new(FunctionMigration::new(
-            metadata,
-            move |source, context| {
-                lossless_retag(
-                    source,
-                    context,
-                    to,
-                )
-            },
-        ))
+        Box::new(FunctionMigration::new(metadata, move |source, context| {
+            lossless_retag(source, context, to)
+        }))
     }
 
     #[test]
     fn identity_migration_does_not_change_payload() {
         let v = version(1, 0, 0);
 
-        let payload = MigrationPayload::new(
-            v,
-            vec![1, 2, 3, 4],
-        );
+        let payload = MigrationPayload::new(v, vec![1, 2, 3, 4]);
 
         let registry = MigrationRegistry::new();
 
         let result = registry
-            .migrate(
-                payload.clone(),
-                v,
-                MigrationOptions::default(),
-            )
+            .migrate(payload.clone(), v, MigrationOptions::default())
             .expect("identity migration must succeed");
 
         assert_eq!(result.payload, payload);
@@ -1603,17 +1518,10 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.1_to_2",
-                from,
-                to,
-            ))
+            .register(make_step("test.1_to_2", from, to))
             .expect("registration must succeed");
 
-        let payload = MigrationPayload::new(
-            from,
-            vec![10, 20, 30],
-        );
+        let payload = MigrationPayload::new(from, vec![10, 20, 30]);
 
         let options = MigrationOptions {
             allow_downgrade: false,
@@ -1621,18 +1529,11 @@ mod tests {
         };
 
         let result = registry
-            .migrate(
-                payload,
-                to,
-                options,
-            )
+            .migrate(payload, to, options)
             .expect("registered migration must execute");
 
         assert_eq!(result.version(), to);
-        assert_eq!(
-            result.payload.bytes(),
-            &[10, 20, 30]
-        );
+        assert_eq!(result.payload.bytes(), &[10, 20, 30]);
         assert_eq!(result.path.len(), 1);
     }
 
@@ -1645,27 +1546,15 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.1_to_1_1",
-                v1,
-                v2,
-            ))
+            .register(make_step("test.1_to_1_1", v1, v2))
             .expect("registration must succeed");
 
         registry
-            .register(make_step(
-                "test.1_1_to_2",
-                v2,
-                v3,
-            ))
+            .register(make_step("test.1_1_to_2", v2, v3))
             .expect("registration must succeed");
 
         let path = registry
-            .plan(
-                v1,
-                v3,
-                MigrationOptions::default(),
-            )
+            .plan(v1, v3, MigrationOptions::default())
             .expect("path must exist");
 
         assert_eq!(
@@ -1673,10 +1562,7 @@ mod tests {
                 .iter()
                 .map(MigrationId::as_str)
                 .collect::<Vec<_>>(),
-            vec![
-                "test.1_to_1_1",
-                "test.1_1_to_2",
-            ]
+            vec!["test.1_to_1_1", "test.1_1_to_2",]
         );
     }
 
@@ -1704,18 +1590,10 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.2_to_1",
-                from,
-                to,
-            ))
+            .register(make_step("test.2_to_1", from, to))
             .expect("registration must succeed");
 
-        let result = registry.plan(
-            from,
-            to,
-            MigrationOptions::default(),
-        );
+        let result = registry.plan(from, to, MigrationOptions::default());
 
         assert!(matches!(
             result,
@@ -1731,11 +1609,7 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.2_to_1",
-                from,
-                to,
-            ))
+            .register(make_step("test.2_to_1", from, to))
             .expect("registration must succeed");
 
         let options = MigrationOptions {
@@ -1744,14 +1618,7 @@ mod tests {
         };
 
         let result = registry
-            .migrate(
-                MigrationPayload::new(
-                    from,
-                    vec![7, 8],
-                ),
-                to,
-                options,
-            )
+            .migrate(MigrationPayload::new(from, vec![7, 8]), to, options)
             .expect("explicit downgrade must succeed");
 
         assert_eq!(result.version(), to);
@@ -1765,11 +1632,7 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.limit",
-                from,
-                to,
-            ))
+            .register(make_step("test.limit", from, to))
             .expect("registration must succeed");
 
         let options = MigrationOptions {
@@ -1777,14 +1640,7 @@ mod tests {
             ..MigrationOptions::default()
         };
 
-        let result = registry.migrate(
-            MigrationPayload::new(
-                from,
-                vec![1, 2, 3],
-            ),
-            to,
-            options,
-        );
+        let result = registry.migrate(MigrationPayload::new(from, vec![1, 2, 3]), to, options);
 
         assert!(matches!(
             result,
@@ -1800,20 +1656,10 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.first",
-                from,
-                to,
-            ))
+            .register(make_step("test.first", from, to))
             .expect("first registration must succeed");
 
-        let result = registry.register(
-            make_step(
-                "test.second",
-                from,
-                to,
-            ),
-        );
+        let result = registry.register(make_step("test.second", from, to));
 
         assert!(matches!(
             result,
@@ -1829,31 +1675,16 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(make_step(
-                "test.version",
-                from,
-                to,
-            ))
+            .register(make_step("test.version", from, to))
             .expect("registration must succeed");
 
         let path = registry
-            .plan(
-                from,
-                to,
-                MigrationOptions::default(),
-            )
+            .plan(from, to, MigrationOptions::default())
             .expect("path must exist");
 
-        let payload = MigrationPayload::new(
-            version(9, 9, 9),
-            vec![],
-        );
+        let payload = MigrationPayload::new(version(9, 9, 9), vec![]);
 
-        let result = registry.execute(
-            payload,
-            &path,
-            MigrationOptions::default(),
-        );
+        let result = registry.execute(payload, &path, MigrationOptions::default());
 
         assert!(matches!(
             result,
@@ -1867,9 +1698,7 @@ mod tests {
         let declared_to = version(2, 0, 0);
         let actual_to = version(3, 0, 0);
 
-        let migration_id =
-            MigrationId::new("test.bad_target")
-                .expect("valid id");
+        let migration_id = MigrationId::new("test.bad_target").expect("valid id");
 
         let metadata = MigrationMetadata::new(
             migration_id,
@@ -1883,24 +1712,19 @@ mod tests {
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(Box::new(
-                FunctionMigration::new(
-                    metadata,
-                    move |source, _context| {
-                        Ok(MigrationPayload::from_parts(
-                            actual_to,
-                            source.bytes().to_vec(),
-                        ))
-                    },
-                ),
-            ))
+            .register(Box::new(FunctionMigration::new(
+                metadata,
+                move |source, _context| {
+                    Ok(MigrationPayload::from_parts(
+                        actual_to,
+                        source.bytes().to_vec(),
+                    ))
+                },
+            )))
             .expect("registration must succeed");
 
         let result = registry.migrate(
-            MigrationPayload::new(
-                from,
-                vec![1],
-            ),
+            MigrationPayload::new(from, vec![1]),
             declared_to,
             MigrationOptions::default(),
         );
@@ -1916,48 +1740,29 @@ mod tests {
         let from = version(1, 0, 0);
         let to = version(2, 0, 0);
 
-        let id =
-            MigrationId::new("test.lossy")
-                .expect("valid id");
+        let id = MigrationId::new("test.lossy").expect("valid id");
 
-        let metadata = MigrationMetadata::new(
-            id,
-            "lossy test".to_owned(),
-            from,
-            to,
-            true,
-        )
-        .expect("valid metadata");
+        let metadata = MigrationMetadata::new(id, "lossy test".to_owned(), from, to, true)
+            .expect("valid metadata");
 
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(Box::new(
-                FunctionMigration::new(
-                    metadata,
-                    move |source, _context| {
-                        Ok(MigrationPayload::from_parts(
-                            to,
-                            source.bytes().to_vec(),
-                        ))
-                    },
-                ),
-            ))
+            .register(Box::new(FunctionMigration::new(
+                metadata,
+                move |source, _context| {
+                    Ok(MigrationPayload::from_parts(to, source.bytes().to_vec()))
+                },
+            )))
             .expect("registration must succeed");
 
         let result = registry.migrate(
-            MigrationPayload::new(
-                from,
-                vec![1],
-            ),
+            MigrationPayload::new(from, vec![1]),
             to,
             MigrationOptions::default(),
         );
 
-        assert!(matches!(
-            result,
-            Err(MigrationError::LossNotAllowed { .. })
-        ));
+        assert!(matches!(result, Err(MigrationError::LossNotAllowed { .. })));
     }
 
     #[test]
@@ -1965,33 +1770,20 @@ mod tests {
         let from = version(1, 0, 0);
         let to = version(2, 0, 0);
 
-        let id =
-            MigrationId::new("test.lossy.allowed")
-                .expect("valid id");
+        let id = MigrationId::new("test.lossy.allowed").expect("valid id");
 
-        let metadata = MigrationMetadata::new(
-            id,
-            "lossy test".to_owned(),
-            from,
-            to,
-            true,
-        )
-        .expect("valid metadata");
+        let metadata = MigrationMetadata::new(id, "lossy test".to_owned(), from, to, true)
+            .expect("valid metadata");
 
         let mut registry = MigrationRegistry::new();
 
         registry
-            .register(Box::new(
-                FunctionMigration::new(
-                    metadata,
-                    move |source, _context| {
-                        Ok(MigrationPayload::from_parts(
-                            to,
-                            source.bytes().to_vec(),
-                        ))
-                    },
-                ),
-            ))
+            .register(Box::new(FunctionMigration::new(
+                metadata,
+                move |source, _context| {
+                    Ok(MigrationPayload::from_parts(to, source.bytes().to_vec()))
+                },
+            )))
             .expect("registration must succeed");
 
         let options = MigrationOptions {
@@ -1999,14 +1791,7 @@ mod tests {
             ..MigrationOptions::default()
         };
 
-        let result = registry.migrate(
-            MigrationPayload::new(
-                from,
-                vec![1],
-            ),
-            to,
-            options,
-        );
+        let result = registry.migrate(MigrationPayload::new(from, vec![1]), to, options);
 
         assert!(result.is_ok());
     }

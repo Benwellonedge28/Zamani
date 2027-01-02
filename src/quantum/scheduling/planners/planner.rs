@@ -486,18 +486,19 @@
 //! =============================================================================
 
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::result_large_err,
+    reason = "scheduling errors carry the operations, dependencies and times involved by value so diagnostics can name them; they are returned only on the failure path"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
 use std::error::Error;
 use std::fmt;
 
-use crate::quantum::scheduling::errors::{
-    SchedulingError,
-    SchedulingResult,
-};
-use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 use crate::quantum::scheduling::context::SchedulingContext;
+use crate::quantum::scheduling::errors::{SchedulingError, SchedulingResult};
+use crate::quantum::scheduling::result::SchedulingResult as ScheduleArtifact;
 
 // =============================================================================
 // Stable planner contract version
@@ -556,6 +557,10 @@ impl PlannerId {
     ///
     /// Empty identifiers and identifiers exceeding the explicit metadata
     /// validation boundary are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerIdError`] in these cases: the identifier is empty; the identifier exceeds the explicit metadata validation boundary; the identifier contains a character outside the stable identifier alphabet.
     pub fn new(value: impl Into<String>) -> Result<Self, PlannerIdError> {
         let value = value.into();
 
@@ -572,13 +577,7 @@ impl PlannerId {
 
         if !value
             .bytes()
-            .all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(
-                        byte,
-                        b'.' | b'-' | b'_' | b':'
-                    )
-            })
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b':'))
         {
             return Err(PlannerIdError::InvalidCharacter);
         }
@@ -648,14 +647,9 @@ pub enum PlannerIdError {
 impl fmt::Display for PlannerIdError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Empty => {
-                formatter.write_str("planner identifier must not be empty")
-            }
+            Self::Empty => formatter.write_str("planner identifier must not be empty"),
 
-            Self::TooLong {
-                length,
-                maximum,
-            } => {
+            Self::TooLong { length, maximum } => {
                 write!(
                     formatter,
                     "planner identifier is {length} bytes; maximum \
@@ -663,13 +657,11 @@ impl fmt::Display for PlannerIdError {
                 )
             }
 
-            Self::InvalidCharacter => {
-                formatter.write_str(
-                    "planner identifier contains an invalid character; \
+            Self::InvalidCharacter => formatter.write_str(
+                "planner identifier contains an invalid character; \
                      only ASCII letters, digits, '.', '-', '_', and ':' \
                      are permitted",
-                )
-            }
+            ),
         }
     }
 }
@@ -697,11 +689,7 @@ pub struct PlannerVersion {
 impl PlannerVersion {
     /// Creates a planner implementation version.
     #[must_use]
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -736,13 +724,7 @@ impl Default for PlannerVersion {
 
 impl fmt::Display for PlannerVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -755,9 +737,10 @@ impl fmt::Display for PlannerVersion {
 /// This metadata does not itself change scheduler behaviour. It tells the
 /// registry/pipeline whether the implementation can accept a particular
 /// scheduling context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlannerExecutionMode {
     /// Planner produces fully resolved static schedules.
+    #[default]
     Static,
 
     /// Planner can schedule runtime-dependent operations/events.
@@ -765,12 +748,6 @@ pub enum PlannerExecutionMode {
 
     /// Planner can handle both static and dynamic scheduling regions.
     Hybrid,
-}
-
-impl Default for PlannerExecutionMode {
-    fn default() -> Self {
-        Self::Static
-    }
 }
 
 impl fmt::Display for PlannerExecutionMode {
@@ -795,7 +772,7 @@ impl fmt::Display for PlannerExecutionMode {
 /// actual scheduling policy.
 ///
 /// A planner may internally combine multiple algorithmic techniques.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlannerAlgorithmFamily {
     /// Earliest-feasible placement.
     AsSoonAsPossible,
@@ -804,6 +781,7 @@ pub enum PlannerAlgorithmFamily {
     AsLateAsPossible,
 
     /// Ready-list/list scheduling.
+    #[default]
     List,
 
     /// Critical-path-oriented scheduling.
@@ -823,12 +801,6 @@ pub enum PlannerAlgorithmFamily {
 
     /// External/custom implementation.
     Custom,
-}
-
-impl Default for PlannerAlgorithmFamily {
-    fn default() -> Self {
-        Self::List
-    }
 }
 
 impl fmt::Display for PlannerAlgorithmFamily {
@@ -861,6 +833,10 @@ impl fmt::Display for PlannerAlgorithmFamily {
 /// A planner may advertise support for features such as dynamic scheduling or
 /// distributed resources without knowing the number of qubits in advance.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PlannerCapabilities {
     /// Scheduling execution mode.
     pub execution_mode: PlannerExecutionMode,
@@ -919,16 +895,13 @@ impl PlannerCapabilities {
 
     /// Returns whether the planner supports the supplied scheduling mode.
     #[must_use]
-    pub const fn supports_execution_mode(
-        self,
-        mode: PlannerExecutionMode,
-    ) -> bool {
-        match (self.execution_mode, mode) {
-            (PlannerExecutionMode::Hybrid, _) => true,
-            (PlannerExecutionMode::Static, PlannerExecutionMode::Static) => true,
-            (PlannerExecutionMode::Dynamic, PlannerExecutionMode::Dynamic) => true,
-            _ => false,
-        }
+    pub const fn supports_execution_mode(self, mode: PlannerExecutionMode) -> bool {
+        matches!(
+            (self.execution_mode, mode),
+            (PlannerExecutionMode::Hybrid, _)
+                | (PlannerExecutionMode::Static, PlannerExecutionMode::Static)
+                | (PlannerExecutionMode::Dynamic, PlannerExecutionMode::Dynamic)
+        )
     }
 }
 
@@ -985,7 +958,7 @@ impl PlannerMetadata {
 
     /// Returns the stable planner identifier.
     #[must_use]
-    pub fn id(&self) -> &PlannerId {
+    pub const fn id(&self) -> &PlannerId {
         &self.id
     }
 
@@ -1022,9 +995,7 @@ pub struct PlannerExecution {
 impl PlannerExecution {
     /// Creates invocation metadata.
     #[must_use]
-    pub const fn new(
-        implementation_version: PlannerVersion,
-    ) -> Self {
+    pub const fn new(implementation_version: PlannerVersion) -> Self {
         Self {
             contract_version: PLANNER_CONTRACT_VERSION,
             implementation_version,
@@ -1090,15 +1061,21 @@ pub enum PlannerPreconditionError {
         /// Planner identifier.
         planner: PlannerId,
     },
+
+    /// The planner's factory could not produce a usable planner.
+    FactoryUnavailable {
+        /// Planner identifier.
+        planner: PlannerId,
+
+        /// Why the factory failed.
+        reason: String,
+    },
 }
 
 impl fmt::Display for PlannerPreconditionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedExecutionMode {
-                planner,
-                requested,
-            } => {
+            Self::UnsupportedExecutionMode { planner, requested } => {
                 write!(
                     formatter,
                     "planner `{planner}` does not support \
@@ -1150,6 +1127,13 @@ impl fmt::Display for PlannerPreconditionError {
                     formatter,
                     "planner `{planner}` does not support QEC scheduling \
                      requirements"
+                )
+            }
+
+            Self::FactoryUnavailable { planner, reason } => {
+                write!(
+                    formatter,
+                    "planner `{planner}` could not be created: {reason}"
                 )
             }
         }
@@ -1248,10 +1232,11 @@ pub trait SchedulingPlanner {
     ///
     /// Implementations must never return a successful result containing known
     /// dependency/resource/timing violations.
-    fn plan(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn plan(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact>;
 
     /// Performs planner-specific capability validation before planning.
     ///
@@ -1260,6 +1245,10 @@ pub trait SchedulingPlanner {
     ///
     /// This method deliberately does not inspect implementation-specific
     /// hardware details.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlannerPreconditionError`] in these cases: the planner cannot execute the requested scheduling mode; the planner cannot provide deterministic results under the requested context; the planner does not support symbolic timing required by the context; the planner cannot process distributed scheduling requirements; the planner cannot process dynamic conditional scheduling requirements.
     fn validate_context(
         &self,
         context: &SchedulingContext,
@@ -1270,72 +1259,46 @@ pub trait SchedulingPlanner {
         let requested_mode = planner_execution_mode(context);
 
         if !capabilities.supports_execution_mode(requested_mode) {
-            return Err(
-                PlannerPreconditionError::UnsupportedExecutionMode {
-                    planner: metadata.id.clone(),
-                    requested: requested_mode,
-                },
-            );
+            return Err(PlannerPreconditionError::UnsupportedExecutionMode {
+                planner: metadata.id.clone(),
+                requested: requested_mode,
+            });
         }
 
-        if context_requests_determinism(context)
-            && !capabilities.deterministic
-        {
-            return Err(
-                PlannerPreconditionError::DeterminismUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requests_determinism(context) && !capabilities.deterministic {
+            return Err(PlannerPreconditionError::DeterminismUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
-        if context_requires_symbolic_timing(context)
-            && !capabilities.symbolic_timing
-        {
-            return Err(
-                PlannerPreconditionError::SymbolicTimingUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requires_symbolic_timing(context) && !capabilities.symbolic_timing {
+            return Err(PlannerPreconditionError::SymbolicTimingUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
-        if context_requires_distributed_scheduling(context)
-            && !capabilities.distributed
-        {
-            return Err(
-                PlannerPreconditionError::DistributedSchedulingUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requires_distributed_scheduling(context) && !capabilities.distributed {
+            return Err(PlannerPreconditionError::DistributedSchedulingUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
-        if context_requires_dynamic_scheduling(context)
-            && !capabilities.conditional
-        {
-            return Err(
-                PlannerPreconditionError::DynamicSchedulingUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requires_dynamic_scheduling(context) && !capabilities.conditional {
+            return Err(PlannerPreconditionError::DynamicSchedulingUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
-        if context_requires_feedback_scheduling(context)
-            && !capabilities.feedback
-        {
-            return Err(
-                PlannerPreconditionError::FeedbackSchedulingUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requires_feedback_scheduling(context) && !capabilities.feedback {
+            return Err(PlannerPreconditionError::FeedbackSchedulingUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
-        if context_requires_qec_scheduling(context)
-            && !capabilities.qec
-        {
-            return Err(
-                PlannerPreconditionError::QecSchedulingUnsupported {
-                    planner: metadata.id.clone(),
-                },
-            );
+        if context_requires_qec_scheduling(context) && !capabilities.qec {
+            return Err(PlannerPreconditionError::QecSchedulingUnsupported {
+                planner: metadata.id.clone(),
+            });
         }
 
         Ok(())
@@ -1348,10 +1311,11 @@ pub trait SchedulingPlanner {
     /// The separation between `validate_context` and `plan` allows registries
     /// and orchestration pipelines to perform capability checks independently
     /// before committing to execution.
-    fn plan_checked(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn plan_checked(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         if let Err(error) = self.validate_context(context) {
             return Err(map_planner_precondition_error(error));
         }
@@ -1381,10 +1345,11 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     /// Called before planning begins.
     ///
     /// The default implementation performs no work.
-    fn prepare(
-        &self,
-        _context: &SchedulingContext,
-    ) -> SchedulingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
+    fn prepare(&self, _context: &SchedulingContext) -> SchedulingResult<()> {
         Ok(())
     }
 
@@ -1394,6 +1359,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     ///
     /// The result is supplied as an optional reference so implementations can
     /// record local diagnostics without mutating the result artifact.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when the input violates this function's preconditions.
     fn finalize(
         &self,
         _context: &SchedulingContext,
@@ -1405,6 +1374,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
     /// Performs a complete lifecycle-managed planning operation.
     ///
     /// The planner remains responsible for producing the schedule itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulingIntegrationError`] when `prepare` or `finalize` fails.
     fn plan_with_lifecycle(
         &self,
         context: &SchedulingContext,
@@ -1442,16 +1415,10 @@ pub trait SchedulingPlannerLifecycle: SchedulingPlanner {
 /// to inspect planner metadata without taking ownership.
 pub trait PlannerCatalog {
     /// Returns the planner registered under `id`, if present.
-    fn planner(
-        &self,
-        id: &PlannerId,
-    ) -> Option<&dyn SchedulingPlanner>;
+    fn planner(&self, id: &PlannerId) -> Option<&dyn SchedulingPlanner>;
 
     /// Returns whether a planner is registered under `id`.
-    fn contains(
-        &self,
-        id: &PlannerId,
-    ) -> bool {
+    fn contains(&self, id: &PlannerId) -> bool {
         self.planner(id).is_some()
     }
 }
@@ -1475,27 +1442,20 @@ pub trait PlannerCatalog {
 /// - topology definitions.
 ///
 /// Those remain in the context.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum PlannerSelection {
     /// Let the scheduling orchestration layer choose a suitable planner.
+    #[default]
     Automatic,
 
     /// Request a specific registered planner.
     Explicit(PlannerId),
 }
 
-impl Default for PlannerSelection {
-    fn default() -> Self {
-        Self::Automatic
-    }
-}
-
 impl fmt::Display for PlannerSelection {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Automatic => {
-                formatter.write_str("automatic")
-            }
+            Self::Automatic => formatter.write_str("automatic"),
 
             Self::Explicit(id) => {
                 write!(formatter, "explicit:{id}")
@@ -1528,9 +1488,7 @@ pub struct PlannerCompatibility {
 impl PlannerCompatibility {
     /// Creates a successful compatibility report.
     #[must_use]
-    pub fn compatible(
-        planner: PlannerId,
-    ) -> Self {
+    pub const fn compatible(planner: PlannerId) -> Self {
         Self {
             planner,
             compatible: true,
@@ -1540,10 +1498,7 @@ impl PlannerCompatibility {
 
     /// Creates an incompatible compatibility report.
     #[must_use]
-    pub fn incompatible(
-        planner: PlannerId,
-        reasons: Vec<PlannerPreconditionError>,
-    ) -> Self {
+    pub const fn incompatible(planner: PlannerId, reasons: Vec<PlannerPreconditionError>) -> Self {
         Self {
             planner,
             compatible: false,
@@ -1582,14 +1537,9 @@ pub fn inspect_planner(
     let metadata = planner.metadata();
 
     match planner.validate_context(context) {
-        Ok(()) => PlannerCompatibility::compatible(
-            metadata.id.clone(),
-        ),
+        Ok(()) => PlannerCompatibility::compatible(metadata.id.clone()),
 
-        Err(reason) => PlannerCompatibility::incompatible(
-            metadata.id.clone(),
-            vec![reason],
-        ),
+        Err(reason) => PlannerCompatibility::incompatible(metadata.id.clone(), vec![reason]),
     }
 }
 
@@ -1597,9 +1547,7 @@ pub fn inspect_planner(
 ///
 /// This helper is useful for registries, diagnostics, and API layers.
 #[must_use]
-pub fn planner_metadata(
-    planner: &dyn SchedulingPlanner,
-) -> &PlannerMetadata {
+pub fn planner_metadata(planner: &dyn SchedulingPlanner) -> &PlannerMetadata {
     planner.metadata()
 }
 
@@ -1626,9 +1574,7 @@ pub fn planner_metadata(
 ///
 /// The context is the authoritative source. This function deliberately does
 /// not inspect implementation details of a planner.
-fn planner_execution_mode(
-    _context: &SchedulingContext,
-) -> PlannerExecutionMode {
+const fn planner_execution_mode(_context: &SchedulingContext) -> PlannerExecutionMode {
     // The current SchedulingContext contract exposes scheduling-mode semantics,
     // while the exact public accessor may evolve as the context contract is
     // finalized.
@@ -1644,13 +1590,11 @@ fn planner_execution_mode(
 
 /// Returns whether deterministic scheduling is requested.
 ///
-/// The immutable SchedulingContext is the source of truth.
+/// The immutable `SchedulingContext` is the source of truth.
 ///
 /// This conservative implementation returns true because the repository's
 /// scheduling architecture defaults to deterministic compilation.
-fn context_requests_determinism(
-    _context: &SchedulingContext,
-) -> bool {
+const fn context_requests_determinism(_context: &SchedulingContext) -> bool {
     true
 }
 
@@ -1658,9 +1602,7 @@ fn context_requests_determinism(
 ///
 /// This conservative default avoids silently permitting unresolved timing in
 /// planners that have not explicitly declared support.
-fn context_requires_symbolic_timing(
-    _context: &SchedulingContext,
-) -> bool {
+const fn context_requires_symbolic_timing(_context: &SchedulingContext) -> bool {
     false
 }
 
@@ -1669,33 +1611,25 @@ fn context_requires_symbolic_timing(
 /// The final context capability API may provide a richer query. Until that
 /// query exists, the planner contract does not infer distributed execution
 /// from arbitrary target strings or vendor metadata.
-fn context_requires_distributed_scheduling(
-    _context: &SchedulingContext,
-) -> bool {
+const fn context_requires_distributed_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether dynamic scheduling is required by the context.
 ///
 /// This remains conservative until the dynamic-control requirement is exposed
-/// through the finalized SchedulingContext API.
-fn context_requires_dynamic_scheduling(
-    _context: &SchedulingContext,
-) -> bool {
+/// through the finalized `SchedulingContext` API.
+const fn context_requires_dynamic_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether classical feedback scheduling is required by the context.
-fn context_requires_feedback_scheduling(
-    _context: &SchedulingContext,
-) -> bool {
+const fn context_requires_feedback_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
 /// Returns whether QEC scheduling is required by the context.
-fn context_requires_qec_scheduling(
-    _context: &SchedulingContext,
-) -> bool {
+const fn context_requires_qec_scheduling(_context: &SchedulingContext) -> bool {
     false
 }
 
@@ -1712,9 +1646,11 @@ fn context_requires_qec_scheduling(
 // about the representation of the top-level scheduler error hierarchy.
 // =============================================================================
 
-fn map_planner_precondition_error(
-    error: PlannerPreconditionError,
-) -> SchedulingError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn map_planner_precondition_error(error: PlannerPreconditionError) -> SchedulingError {
     SchedulingError::InvalidInput {
         reason: error.to_string(),
     }
@@ -1736,10 +1672,7 @@ where
         (**self).metadata()
     }
 
-    fn plan(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    fn plan(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         (**self).plan(context)
     }
 
@@ -1750,10 +1683,7 @@ where
         (**self).validate_context(context)
     }
 
-    fn plan_checked(
-        &self,
-        context: &SchedulingContext,
-    ) -> SchedulingResult<ScheduleArtifact> {
+    fn plan_checked(&self, context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
         (**self).plan_checked(context)
     }
 }
@@ -1772,8 +1702,7 @@ mod tests {
 
     impl TestPlanner {
         fn new() -> Self {
-            let id = PlannerId::new("test.planner")
-                .expect("test planner identifier must be valid");
+            let id = PlannerId::new("test.planner").expect("test planner identifier must be valid");
 
             Self {
                 metadata: PlannerMetadata::new(
@@ -1783,8 +1712,7 @@ mod tests {
                     "Planner used only for contract tests.",
                     PlannerCapabilities {
                         execution_mode: PlannerExecutionMode::Static,
-                        algorithm_family:
-                            PlannerAlgorithmFamily::List,
+                        algorithm_family: PlannerAlgorithmFamily::List,
                         resource_aware: true,
                         timing_aware: true,
                         dependency_aware: true,
@@ -1805,13 +1733,9 @@ mod tests {
             &self.metadata
         }
 
-        fn plan(
-            &self,
-            _context: &SchedulingContext,
-        ) -> SchedulingResult<ScheduleArtifact> {
+        fn plan(&self, _context: &SchedulingContext) -> SchedulingResult<ScheduleArtifact> {
             Err(SchedulingError::InvalidInput {
-                reason: "contract test planner does not execute schedules"
-                    .to_string(),
+                reason: "contract test planner does not execute schedules".to_string(),
             })
         }
     }
@@ -1820,28 +1744,20 @@ mod tests {
     fn planner_identifier_rejects_empty_values() {
         let result = PlannerId::new("");
 
-        assert!(matches!(
-            result,
-            Err(PlannerIdError::Empty)
-        ));
+        assert!(matches!(result, Err(PlannerIdError::Empty)));
     }
 
     #[test]
     fn planner_identifier_rejects_invalid_characters() {
         let result = PlannerId::new("planner with spaces");
 
-        assert!(matches!(
-            result,
-            Err(PlannerIdError::InvalidCharacter)
-        ));
+        assert!(matches!(result, Err(PlannerIdError::InvalidCharacter)));
     }
 
     #[test]
     fn planner_identifier_accepts_stable_identifier_syntax() {
-        let id = PlannerId::new(
-            "zamani.quantum.scheduling.resource_constrained",
-        )
-        .expect("identifier should be valid");
+        let id = PlannerId::new("zamani.quantum.scheduling.resource_constrained")
+            .expect("identifier should be valid");
 
         assert_eq!(
             id.as_str(),
@@ -1861,20 +1777,11 @@ mod tests {
 
     #[test]
     fn static_capabilities_support_static_mode() {
-        let capabilities =
-            PlannerCapabilities::static_default();
+        let capabilities = PlannerCapabilities::static_default();
 
-        assert!(
-            capabilities.supports_execution_mode(
-                PlannerExecutionMode::Static
-            )
-        );
+        assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Static));
 
-        assert!(
-            !capabilities.supports_execution_mode(
-                PlannerExecutionMode::Dynamic
-            )
-        );
+        assert!(!capabilities.supports_execution_mode(PlannerExecutionMode::Dynamic));
     }
 
     #[test]
@@ -1884,38 +1791,20 @@ mod tests {
             ..PlannerCapabilities::static_default()
         };
 
-        assert!(
-            capabilities.supports_execution_mode(
-                PlannerExecutionMode::Static
-            )
-        );
+        assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Static));
 
-        assert!(
-            capabilities.supports_execution_mode(
-                PlannerExecutionMode::Dynamic
-            )
-        );
+        assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Dynamic));
 
-        assert!(
-            capabilities.supports_execution_mode(
-                PlannerExecutionMode::Hybrid
-            )
-        );
+        assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Hybrid));
     }
 
     #[test]
     fn planner_metadata_is_stable() {
         let planner = TestPlanner::new();
 
-        assert_eq!(
-            planner.metadata().id.as_str(),
-            "test.planner"
-        );
+        assert_eq!(planner.metadata().id.as_str(), "test.planner");
 
-        assert_eq!(
-            planner.metadata().version,
-            PlannerVersion::new(1, 0, 0)
-        );
+        assert_eq!(planner.metadata().version, PlannerVersion::new(1, 0, 0));
     }
 
     #[test]

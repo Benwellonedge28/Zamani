@@ -44,7 +44,7 @@
 //!
 //! This module intentionally uses:
 //!
-//! ```rust
+//! ```text
 //! use crate::quantum::ir::qubit::QubitId;
 //! ```
 //!
@@ -386,11 +386,13 @@ pub enum MeasurementBasedError {
 }
 
 impl fmt::Display for MeasurementBasedError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPattern => {
-                formatter.write_str("measurement-based pattern is empty")
-            }
+            Self::EmptyPattern => formatter.write_str("measurement-based pattern is empty"),
 
             Self::DuplicateInputQubit { qubit } => {
                 write!(formatter, "duplicate MBQC input qubit {qubit}")
@@ -401,17 +403,11 @@ impl fmt::Display for MeasurementBasedError {
             }
 
             Self::DuplicateQubitOperand { qubit } => {
-                write!(
-                    formatter,
-                    "duplicate qubit operand {qubit} in MBQC command"
-                )
+                write!(formatter, "duplicate qubit operand {qubit} in MBQC command")
             }
 
             Self::UnknownQubit { qubit } => {
-                write!(
-                    formatter,
-                    "MBQC command references unknown qubit {qubit}"
-                )
+                write!(formatter, "MBQC command references unknown qubit {qubit}")
             }
 
             Self::InputPreparationConflict { qubit } => {
@@ -428,9 +424,7 @@ impl fmt::Display for MeasurementBasedError {
                 )
             }
 
-            Self::InvalidSignalDomain => {
-                formatter.write_str("invalid MBQC signal domain")
-            }
+            Self::InvalidSignalDomain => formatter.write_str("invalid MBQC signal domain"),
 
             Self::FutureMeasurementDependency {
                 dependency,
@@ -443,10 +437,7 @@ impl fmt::Display for MeasurementBasedError {
             }
 
             Self::DuplicateSignalDependency { dependency } => {
-                write!(
-                    formatter,
-                    "duplicate signal dependency {dependency}"
-                )
+                write!(formatter, "duplicate signal dependency {dependency}")
             }
 
             Self::MultipleMeasurements { qubit } => {
@@ -506,10 +497,7 @@ impl fmt::Display for MeasurementBasedError {
             }
 
             Self::InvalidMeasurementAngle { qubit } => {
-                write!(
-                    formatter,
-                    "measurement angle for qubit {qubit} is invalid"
-                )
+                write!(formatter, "measurement angle for qubit {qubit} is invalid")
             }
 
             Self::InvalidParameter { qubit, message } => {
@@ -519,10 +507,7 @@ impl fmt::Display for MeasurementBasedError {
                         "invalid parameter for MBQC qubit {qubit}: {message}"
                     )
                 } else {
-                    write!(
-                        formatter,
-                        "invalid MBQC parameter: {message}"
-                    )
+                    write!(formatter, "invalid MBQC parameter: {message}")
                 }
             }
 
@@ -659,7 +644,7 @@ impl Default for SignalDomain {
 impl SignalDomain {
     /// Creates an empty signal domain.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             x: BTreeSet::new(),
             z: BTreeSet::new(),
@@ -706,13 +691,13 @@ impl SignalDomain {
 
     /// Returns the X signal domain.
     #[must_use]
-    pub fn x(&self) -> &BTreeSet<QubitId> {
+    pub const fn x(&self) -> &BTreeSet<QubitId> {
         &self.x
     }
 
     /// Returns the Z signal domain.
     #[must_use]
-    pub fn z(&self) -> &BTreeSet<QubitId> {
+    pub const fn z(&self) -> &BTreeSet<QubitId> {
         &self.z
     }
 
@@ -720,6 +705,7 @@ impl SignalDomain {
     ///
     /// If a qubit appears in both domains it is counted twice because the
     /// domains have distinct semantic roles.
+    #[must_use]
     pub fn dependency_count(&self) -> usize {
         self.x.len().saturating_add(self.z.len())
     }
@@ -740,11 +726,9 @@ impl SignalDomain {
     ///
     /// A qubit appearing in both domains occurs only once in the returned
     /// vector.
+    #[must_use]
     pub fn dependencies(&self) -> Vec<QubitId> {
-        self.x
-            .union(&self.z)
-            .copied()
-            .collect()
+        self.x.union(&self.z).copied().collect()
     }
 }
 
@@ -766,7 +750,7 @@ impl SignalDomain {
 /// theta
 /// theta + phi
 /// ```
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeasurementSpecification {
     plane: MeasurementPlane,
     angle: Parameter,
@@ -775,10 +759,11 @@ pub struct MeasurementSpecification {
 
 impl MeasurementSpecification {
     /// Creates a measurement specification with no adaptive dependency.
-    pub fn new(
-        plane: MeasurementPlane,
-        angle: Parameter,
-    ) -> MeasurementBasedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a parameter validation error was encountered; or when `validate` fails.
+    pub fn new(plane: MeasurementPlane, angle: Parameter) -> MeasurementBasedResult<Self> {
         angle
             .validate()
             .map_err(|error| MeasurementBasedError::InvalidParameter {
@@ -794,6 +779,10 @@ impl MeasurementSpecification {
     }
 
     /// Creates a measurement specification with an explicit signal domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a parameter validation error was encountered; or when `validate` fails.
     pub fn with_domain(
         plane: MeasurementPlane,
         angle: Parameter,
@@ -821,18 +810,18 @@ impl MeasurementSpecification {
 
     /// Returns the measurement angle.
     #[must_use]
-    pub fn angle(&self) -> &Parameter {
+    pub const fn angle(&self) -> &Parameter {
         &self.angle
     }
 
     /// Returns the adaptive signal domain.
     #[must_use]
-    pub fn domain(&self) -> &SignalDomain {
+    pub const fn domain(&self) -> &SignalDomain {
         &self.domain
     }
 
     /// Returns a mutable reference to the signal domain.
-    pub fn domain_mut(&mut self) -> &mut SignalDomain {
+    pub const fn domain_mut(&mut self) -> &mut SignalDomain {
         &mut self.domain
     }
 
@@ -843,6 +832,10 @@ impl MeasurementSpecification {
     }
 
     /// Validates the specification independently of a complete pattern.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a parameter validation error was encountered.
     pub fn validate(&self) -> MeasurementBasedResult<()> {
         self.angle
             .validate()
@@ -863,7 +856,7 @@ impl MeasurementSpecification {
 /// physical hardware instructions.
 ///
 /// The ordering of commands in the pattern is significant.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MeasurementBasedCommand {
     /// Prepare a non-input logical qubit.
     Prepare {
@@ -952,25 +945,15 @@ impl MeasurementBasedCommand {
     #[must_use]
     pub const fn kind(&self) -> MeasurementBasedCommandKind {
         match self {
-            Self::Prepare { .. } => {
-                MeasurementBasedCommandKind::Prepare
-            }
+            Self::Prepare { .. } => MeasurementBasedCommandKind::Prepare,
 
-            Self::Entangle { .. } => {
-                MeasurementBasedCommandKind::Entangle
-            }
+            Self::Entangle { .. } => MeasurementBasedCommandKind::Entangle,
 
-            Self::Measure { .. } => {
-                MeasurementBasedCommandKind::Measure
-            }
+            Self::Measure { .. } => MeasurementBasedCommandKind::Measure,
 
-            Self::CorrectX { .. } => {
-                MeasurementBasedCommandKind::CorrectX
-            }
+            Self::CorrectX { .. } => MeasurementBasedCommandKind::CorrectX,
 
-            Self::CorrectZ { .. } => {
-                MeasurementBasedCommandKind::CorrectZ
-            }
+            Self::CorrectZ { .. } => MeasurementBasedCommandKind::CorrectZ,
         }
     }
 
@@ -984,14 +967,9 @@ impl MeasurementBasedCommand {
     #[must_use]
     pub fn consumes_signal(&self) -> bool {
         match self {
-            Self::Measure { specification, .. } => {
-                specification.is_adaptive()
-            }
+            Self::Measure { specification, .. } => specification.is_adaptive(),
 
-            Self::CorrectX { domain, .. }
-            | Self::CorrectZ { domain, .. } => {
-                !domain.is_empty()
-            }
+            Self::CorrectX { domain, .. } | Self::CorrectZ { domain, .. } => !domain.is_empty(),
 
             Self::Prepare { .. } | Self::Entangle { .. } => false,
         }
@@ -999,14 +977,11 @@ impl MeasurementBasedCommand {
 
     /// Returns the signal domain consumed by this command, when present.
     #[must_use]
-    pub fn signal_domain(&self) -> Option<&SignalDomain> {
+    pub const fn signal_domain(&self) -> Option<&SignalDomain> {
         match self {
-            Self::Measure { specification, .. } => {
-                Some(specification.domain())
-            }
+            Self::Measure { specification, .. } => Some(specification.domain()),
 
-            Self::CorrectX { domain, .. }
-            | Self::CorrectZ { domain, .. } => Some(domain),
+            Self::CorrectX { domain, .. } | Self::CorrectZ { domain, .. } => Some(domain),
 
             Self::Prepare { .. } | Self::Entangle { .. } => None,
         }
@@ -1146,7 +1121,7 @@ impl MeasurementBasedMetadata {
 /// Commands are executed according to their order in `commands`.
 ///
 /// This ordering is semantic and deterministic.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MeasurementBasedPattern {
     inputs: Vec<QubitId>,
     outputs: Vec<QubitId>,
@@ -1179,10 +1154,11 @@ impl MeasurementBasedPattern {
     /// Creates a pattern from explicit inputs and outputs.
     ///
     /// Duplicate input/output identifiers are rejected immediately.
-    pub fn with_io(
-        inputs: Vec<QubitId>,
-        outputs: Vec<QubitId>,
-    ) -> MeasurementBasedResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when `validate_unique_qubits` fails.
+    pub fn with_io(inputs: Vec<QubitId>, outputs: Vec<QubitId>) -> MeasurementBasedResult<Self> {
         validate_unique_qubits(&inputs)?;
         validate_unique_qubits(&outputs)?;
 
@@ -1215,13 +1191,13 @@ impl MeasurementBasedPattern {
     /// Returns mutable access to metadata.
     ///
     /// Metadata does not affect MBQC semantics.
-    pub fn metadata_mut(&mut self) -> &mut MeasurementBasedMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut MeasurementBasedMetadata {
         &mut self.metadata
     }
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &MeasurementBasedMetadata {
+    pub const fn metadata(&self) -> &MeasurementBasedMetadata {
         &self.metadata
     }
 
@@ -1229,14 +1205,13 @@ impl MeasurementBasedPattern {
     ///
     /// Input qubits are logical namespace declarations. They are not
     /// automatically prepared by this method.
-    pub fn add_input(
-        &mut self,
-        qubit: QubitId,
-    ) -> MeasurementBasedResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a pattern contains an input qubit more than once.
+    pub fn add_input(&mut self, qubit: QubitId) -> MeasurementBasedResult<()> {
         if self.inputs.contains(&qubit) {
-            return Err(
-                MeasurementBasedError::DuplicateInputQubit { qubit },
-            );
+            return Err(MeasurementBasedError::DuplicateInputQubit { qubit });
         }
 
         self.inputs.push(qubit);
@@ -1244,14 +1219,13 @@ impl MeasurementBasedPattern {
     }
 
     /// Adds an output qubit.
-    pub fn add_output(
-        &mut self,
-        qubit: QubitId,
-    ) -> MeasurementBasedResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a pattern contains an output qubit more than once.
+    pub fn add_output(&mut self, qubit: QubitId) -> MeasurementBasedResult<()> {
         if self.outputs.contains(&qubit) {
-            return Err(
-                MeasurementBasedError::DuplicateOutputQubit { qubit },
-            );
+            return Err(MeasurementBasedError::DuplicateOutputQubit { qubit });
         }
 
         self.outputs.push(qubit);
@@ -1262,10 +1236,11 @@ impl MeasurementBasedPattern {
     ///
     /// This performs local validation only. Complete dependency and lifetime
     /// validation is performed by `validate()`.
-    pub fn push(
-        &mut self,
-        command: MeasurementBasedCommand,
-    ) -> MeasurementBasedResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when `validate_command_locally` fails.
+    pub fn push(&mut self, command: MeasurementBasedCommand) -> MeasurementBasedResult<()> {
         validate_command_locally(&command)?;
 
         self.commands.push(command);
@@ -1273,30 +1248,32 @@ impl MeasurementBasedPattern {
     }
 
     /// Appends a preparation command.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
     pub fn prepare(
         &mut self,
         qubit: QubitId,
         state: PreparationState,
     ) -> MeasurementBasedResult<()> {
-        self.push(MeasurementBasedCommand::Prepare {
-            qubit,
-            state,
-        })
+        self.push(MeasurementBasedCommand::Prepare { qubit, state })
     }
 
     /// Appends an entanglement command.
-    pub fn entangle(
-        &mut self,
-        first: QubitId,
-        second: QubitId,
-    ) -> MeasurementBasedResult<()> {
-        self.push(MeasurementBasedCommand::Entangle {
-            first,
-            second,
-        })
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
+    pub fn entangle(&mut self, first: QubitId, second: QubitId) -> MeasurementBasedResult<()> {
+        self.push(MeasurementBasedCommand::Entangle { first, second })
     }
 
     /// Appends a measurement command.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when `validate` fails.
     pub fn measure(
         &mut self,
         qubit: QubitId,
@@ -1311,27 +1288,29 @@ impl MeasurementBasedPattern {
     }
 
     /// Appends an adaptive X correction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
     pub fn correct_x(
         &mut self,
         qubit: QubitId,
         domain: SignalDomain,
     ) -> MeasurementBasedResult<()> {
-        self.push(MeasurementBasedCommand::CorrectX {
-            qubit,
-            domain,
-        })
+        self.push(MeasurementBasedCommand::CorrectX { qubit, domain })
     }
 
     /// Appends an adaptive Z correction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
     pub fn correct_z(
         &mut self,
         qubit: QubitId,
         domain: SignalDomain,
     ) -> MeasurementBasedResult<()> {
-        self.push(MeasurementBasedCommand::CorrectZ {
-            qubit,
-            domain,
-        })
+        self.push(MeasurementBasedCommand::CorrectZ { qubit, domain })
     }
 
     /// Returns all logical qubits referenced by this pattern.
@@ -1340,6 +1319,7 @@ impl MeasurementBasedPattern {
     ///
     /// This operation scans the pattern but does not allocate one object per
     /// qubit beyond the returned identifier collection.
+    #[must_use]
     pub fn qubits(&self) -> BTreeSet<QubitId> {
         let mut qubits = BTreeSet::new();
 
@@ -1359,17 +1339,19 @@ impl MeasurementBasedPattern {
     }
 
     /// Returns the number of logical qubits referenced by the pattern.
+    #[must_use]
     pub fn qubit_count(&self) -> usize {
         self.qubits().len()
     }
 
     /// Returns the number of commands.
     #[must_use]
-    pub fn command_count(&self) -> usize {
+    pub const fn command_count(&self) -> usize {
         self.commands.len()
     }
 
     /// Returns the number of measurement commands.
+    #[must_use]
     pub fn measurement_count(&self) -> usize {
         self.commands
             .iter()
@@ -1385,15 +1367,11 @@ impl MeasurementBasedPattern {
     }
 
     /// Returns whether the pattern contains at least one entanglement edge.
+    #[must_use]
     pub fn is_entangled(&self) -> bool {
         self.commands
             .iter()
-            .any(|command| {
-                matches!(
-                    command,
-                    MeasurementBasedCommand::Entangle { .. }
-                )
-            })
+            .any(|command| matches!(command, MeasurementBasedCommand::Entangle { .. }))
     }
 
     /// Returns whether a logical qubit is declared as an input.
@@ -1409,6 +1387,7 @@ impl MeasurementBasedPattern {
     }
 
     /// Returns whether a logical qubit is an output that remains unmeasured.
+    #[must_use]
     pub fn is_live_output(&self, qubit: QubitId) -> bool {
         self.is_output(qubit)
             && !self.commands.iter().any(|command| {
@@ -1442,11 +1421,12 @@ impl MeasurementBasedPattern {
     /// - adaptive measurement causality;
     /// - adaptive correction causality;
     /// - parameter validity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementBasedError`] in these cases: a pattern contains no semantic commands; an input qubit is not part of the pattern namespace; an output qubit is not part of the pattern namespace; an input is also explicitly prepared without being allowed by the pattern semantics; A qubit is prepared more than once; or when `validate_unique_qubits`, `validate_command_locally`, `ensure_known` or `validate` fails.
     pub fn validate(&self) -> MeasurementBasedResult<()> {
-        if self.commands.is_empty()
-            && self.inputs.is_empty()
-            && self.outputs.is_empty()
-        {
+        if self.commands.is_empty() && self.inputs.is_empty() && self.outputs.is_empty() {
             return Err(MeasurementBasedError::EmptyPattern);
         }
 
@@ -1457,26 +1437,19 @@ impl MeasurementBasedPattern {
 
         for input in &self.inputs {
             if !namespace.contains(input) {
-                return Err(
-                    MeasurementBasedError::UnknownInput { qubit: *input },
-                );
+                return Err(MeasurementBasedError::UnknownInput { qubit: *input });
             }
         }
 
         for output in &self.outputs {
             if !namespace.contains(output) {
-                return Err(
-                    MeasurementBasedError::UnknownOutput {
-                        qubit: *output,
-                    },
-                );
+                return Err(MeasurementBasedError::UnknownOutput { qubit: *output });
             }
         }
 
         let mut prepared = BTreeSet::<QubitId>::new();
         let mut measured = BTreeSet::<QubitId>::new();
-        let mut entanglements =
-            BTreeSet::<CanonicalEdge>::new();
+        let mut entanglements = BTreeSet::<CanonicalEdge>::new();
 
         for command in &self.commands {
             validate_command_locally(command)?;
@@ -1486,27 +1459,19 @@ impl MeasurementBasedPattern {
                     ensure_known(&namespace, *qubit)?;
 
                     if self.is_input(*qubit) {
-                        return Err(
-                            MeasurementBasedError::InputPreparationConflict {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::InputPreparationConflict {
+                            qubit: *qubit,
+                        });
                     }
 
                     if !prepared.insert(*qubit) {
-                        return Err(
-                            MeasurementBasedError::MultiplePreparations {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::MultiplePreparations { qubit: *qubit });
                     }
 
                     if measured.contains(qubit) {
-                        return Err(
-                            MeasurementBasedError::OperationAfterMeasurement {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::OperationAfterMeasurement {
+                            qubit: *qubit,
+                        });
                     }
                 }
 
@@ -1515,38 +1480,28 @@ impl MeasurementBasedPattern {
                     ensure_known(&namespace, *second)?;
 
                     if first == second {
-                        return Err(
-                            MeasurementBasedError::SelfEntanglement {
-                                qubit: *first,
-                            },
-                        );
+                        return Err(MeasurementBasedError::SelfEntanglement { qubit: *first });
                     }
 
                     if measured.contains(first) {
-                        return Err(
-                            MeasurementBasedError::OperationAfterMeasurement {
-                                qubit: *first,
-                            },
-                        );
+                        return Err(MeasurementBasedError::OperationAfterMeasurement {
+                            qubit: *first,
+                        });
                     }
 
                     if measured.contains(second) {
-                        return Err(
-                            MeasurementBasedError::OperationAfterMeasurement {
-                                qubit: *second,
-                            },
-                        );
+                        return Err(MeasurementBasedError::OperationAfterMeasurement {
+                            qubit: *second,
+                        });
                     }
 
                     let edge = CanonicalEdge::new(*first, *second);
 
                     if !entanglements.insert(edge) {
-                        return Err(
-                            MeasurementBasedError::DuplicateEntanglement {
-                                first: edge.first,
-                                second: edge.second,
-                            },
-                        );
+                        return Err(MeasurementBasedError::DuplicateEntanglement {
+                            first: edge.first,
+                            second: edge.second,
+                        });
                     }
                 }
 
@@ -1556,68 +1511,39 @@ impl MeasurementBasedPattern {
                 } => {
                     ensure_known(&namespace, *qubit)?;
 
-                    specification.validate().map_err(|error| {
-                        match error {
+                    specification.validate().map_err(|error| match error {
+                        MeasurementBasedError::InvalidParameter { message, .. } => {
                             MeasurementBasedError::InvalidParameter {
+                                qubit: Some(*qubit),
                                 message,
-                                ..
-                            } => {
-                                MeasurementBasedError::InvalidParameter {
-                                    qubit: Some(*qubit),
-                                    message,
-                                }
                             }
-
-                            other => other,
                         }
+
+                        other => other,
                     })?;
 
                     if !measured.insert(*qubit) {
-                        return Err(
-                            MeasurementBasedError::MultipleMeasurements {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::MultipleMeasurements { qubit: *qubit });
                     }
 
                     if self.is_output(*qubit) {
-                        return Err(
-                            MeasurementBasedError::MeasuredOutput {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::MeasuredOutput { qubit: *qubit });
                     }
 
-                    validate_signal_causality(
-                        specification.domain(),
-                        &measured,
-                        *qubit,
-                    )?;
+                    validate_signal_causality(specification.domain(), &measured, *qubit)?;
                 }
 
-                MeasurementBasedCommand::CorrectX {
-                    qubit,
-                    domain,
-                }
-                | MeasurementBasedCommand::CorrectZ {
-                    qubit,
-                    domain,
-                } => {
+                MeasurementBasedCommand::CorrectX { qubit, domain }
+                | MeasurementBasedCommand::CorrectZ { qubit, domain } => {
                     ensure_known(&namespace, *qubit)?;
 
                     if measured.contains(qubit) {
-                        return Err(
-                            MeasurementBasedError::CorrectionAfterMeasurement {
-                                qubit: *qubit,
-                            },
-                        );
+                        return Err(MeasurementBasedError::CorrectionAfterMeasurement {
+                            qubit: *qubit,
+                        });
                     }
 
-                    validate_signal_causality(
-                        domain,
-                        &measured,
-                        *qubit,
-                    )?;
+                    validate_signal_causality(domain, &measured, *qubit)?;
                 }
             }
         }
@@ -1635,6 +1561,7 @@ impl MeasurementBasedPattern {
     /// commands.
     ///
     /// The result is deterministic and deduplicated.
+    #[must_use]
     pub fn adaptive_dependencies(&self) -> BTreeSet<QubitId> {
         let mut dependencies = BTreeSet::new();
 
@@ -1649,18 +1576,14 @@ impl MeasurementBasedPattern {
     }
 
     /// Returns the measurement commands in semantic order.
-    pub fn measurements(
-        &self,
-    ) -> impl Iterator<Item = (&QubitId, &MeasurementSpecification)> {
-        self.commands.iter().filter_map(|command| {
-            match command {
-                MeasurementBasedCommand::Measure {
-                    qubit,
-                    specification,
-                } => Some((qubit, specification)),
+    pub fn measurements(&self) -> impl Iterator<Item = (&QubitId, &MeasurementSpecification)> {
+        self.commands.iter().filter_map(|command| match command {
+            MeasurementBasedCommand::Measure {
+                qubit,
+                specification,
+            } => Some((qubit, specification)),
 
-                _ => None,
-            }
+            _ => None,
         })
     }
 
@@ -1710,19 +1633,13 @@ impl CanonicalEdge {
 
 /// Validates command-local invariants without requiring the complete pattern
 /// namespace.
-fn validate_command_locally(
-    command: &MeasurementBasedCommand,
-) -> MeasurementBasedResult<()> {
+fn validate_command_locally(command: &MeasurementBasedCommand) -> MeasurementBasedResult<()> {
     match command {
         MeasurementBasedCommand::Prepare { .. } => Ok(()),
 
         MeasurementBasedCommand::Entangle { first, second } => {
             if first == second {
-                return Err(
-                    MeasurementBasedError::SelfEntanglement {
-                        qubit: *first,
-                    },
-                );
+                return Err(MeasurementBasedError::SelfEntanglement { qubit: *first });
             }
 
             Ok(())
@@ -1731,46 +1648,31 @@ fn validate_command_locally(
         MeasurementBasedCommand::Measure {
             qubit,
             specification,
-        } => specification.validate().map_err(|error| {
-            match error {
+        } => specification.validate().map_err(|error| match error {
+            MeasurementBasedError::InvalidParameter { message, .. } => {
                 MeasurementBasedError::InvalidParameter {
-                    message,
-                    ..
-                } => MeasurementBasedError::InvalidParameter {
                     qubit: Some(*qubit),
                     message,
-                },
-
-                other => other,
+                }
             }
+
+            other => other,
         }),
 
-        MeasurementBasedCommand::CorrectX {
-            qubit: _,
-            domain,
-        }
-        | MeasurementBasedCommand::CorrectZ {
-            qubit: _,
-            domain,
-        } => {
+        MeasurementBasedCommand::CorrectX { qubit: _, domain }
+        | MeasurementBasedCommand::CorrectZ { qubit: _, domain } => {
             validate_signal_domain_structure(domain)
         }
     }
 }
 
 /// Validates deterministic uniqueness of a logical-qubit list.
-fn validate_unique_qubits(
-    qubits: &[QubitId],
-) -> MeasurementBasedResult<()> {
+fn validate_unique_qubits(qubits: &[QubitId]) -> MeasurementBasedResult<()> {
     let mut seen = BTreeSet::<QubitId>::new();
 
     for qubit in qubits {
         if !seen.insert(*qubit) {
-            return Err(
-                MeasurementBasedError::DuplicateQubitOperand {
-                    qubit: *qubit,
-                },
-            );
+            return Err(MeasurementBasedError::DuplicateQubitOperand { qubit: *qubit });
         }
     }
 
@@ -1781,17 +1683,13 @@ fn validate_unique_qubits(
 ///
 /// `BTreeSet` already removes exact duplicates, so the primary purpose here
 /// is to preserve an explicit validation boundary for future IR revisions.
-fn validate_signal_domain_structure(
-    domain: &SignalDomain,
-) -> MeasurementBasedResult<()> {
+fn validate_signal_domain_structure(domain: &SignalDomain) -> MeasurementBasedResult<()> {
     for qubit in domain.x() {
         if domain.x().contains(qubit) {
             continue;
         }
 
-        return Err(
-            MeasurementBasedError::InvalidSignalDomain,
-        );
+        return Err(MeasurementBasedError::InvalidSignalDomain);
     }
 
     for qubit in domain.z() {
@@ -1799,19 +1697,14 @@ fn validate_signal_domain_structure(
             continue;
         }
 
-        return Err(
-            MeasurementBasedError::InvalidSignalDomain,
-        );
+        return Err(MeasurementBasedError::InvalidSignalDomain);
     }
 
     Ok(())
 }
 
 /// Ensures that a qubit belongs to the pattern namespace.
-fn ensure_known(
-    namespace: &BTreeSet<QubitId>,
-    qubit: QubitId,
-) -> MeasurementBasedResult<()> {
+fn ensure_known(namespace: &BTreeSet<QubitId>, qubit: QubitId) -> MeasurementBasedResult<()> {
     if namespace.contains(&qubit) {
         Ok(())
     } else {
@@ -1834,23 +1727,19 @@ fn validate_signal_causality(
 ) -> MeasurementBasedResult<()> {
     for dependency in domain.x() {
         if !measured.contains(dependency) {
-            return Err(
-                MeasurementBasedError::FutureMeasurementDependency {
-                    dependency: *dependency,
-                    consumer,
-                },
-            );
+            return Err(MeasurementBasedError::FutureMeasurementDependency {
+                dependency: *dependency,
+                consumer,
+            });
         }
     }
 
     for dependency in domain.z() {
         if !measured.contains(dependency) {
-            return Err(
-                MeasurementBasedError::FutureMeasurementDependency {
-                    dependency: *dependency,
-                    consumer,
-                },
-            );
+            return Err(MeasurementBasedError::FutureMeasurementDependency {
+                dependency: *dependency,
+                consumer,
+            });
         }
     }
 
@@ -1862,45 +1751,42 @@ fn validate_signal_causality(
 // =============================================================================
 
 /// Creates a non-adaptive XY-plane measurement specification.
-pub fn xy_measurement(
-    angle: Parameter,
-) -> MeasurementBasedResult<MeasurementSpecification> {
-    MeasurementSpecification::new(
-        MeasurementPlane::XY,
-        angle,
-    )
+///
+/// # Errors
+///
+/// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
+pub fn xy_measurement(angle: Parameter) -> MeasurementBasedResult<MeasurementSpecification> {
+    MeasurementSpecification::new(MeasurementPlane::XY, angle)
 }
 
 /// Creates a non-adaptive XZ-plane measurement specification.
-pub fn xz_measurement(
-    angle: Parameter,
-) -> MeasurementBasedResult<MeasurementSpecification> {
-    MeasurementSpecification::new(
-        MeasurementPlane::XZ,
-        angle,
-    )
+///
+/// # Errors
+///
+/// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
+pub fn xz_measurement(angle: Parameter) -> MeasurementBasedResult<MeasurementSpecification> {
+    MeasurementSpecification::new(MeasurementPlane::XZ, angle)
 }
 
 /// Creates a non-adaptive YZ-plane measurement specification.
-pub fn yz_measurement(
-    angle: Parameter,
-) -> MeasurementBasedResult<MeasurementSpecification> {
-    MeasurementSpecification::new(
-        MeasurementPlane::YZ,
-        angle,
-    )
+///
+/// # Errors
+///
+/// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
+pub fn yz_measurement(angle: Parameter) -> MeasurementBasedResult<MeasurementSpecification> {
+    MeasurementSpecification::new(MeasurementPlane::YZ, angle)
 }
 
 /// Creates an adaptive XY-plane measurement specification.
+///
+/// # Errors
+///
+/// Returns a [`MeasurementBasedError`] when the input violates this function's preconditions.
 pub fn adaptive_xy_measurement(
     angle: Parameter,
     domain: SignalDomain,
 ) -> MeasurementBasedResult<MeasurementSpecification> {
-    MeasurementSpecification::with_domain(
-        MeasurementPlane::XY,
-        angle,
-        domain,
-    )
+    MeasurementSpecification::with_domain(MeasurementPlane::XY, angle, domain)
 }
 
 // =============================================================================
@@ -1917,60 +1803,44 @@ mod tests {
     }
 
     fn zero_angle() -> Parameter {
-        Parameter::constant(0.0)
-            .expect("zero is a valid finite parameter")
+        Parameter::constant(0.0).expect("zero is a valid finite parameter")
     }
 
     #[test]
     fn empty_pattern_is_rejected() {
         let pattern = MeasurementBasedPattern::new();
 
-        assert_eq!(
-            pattern.validate(),
-            Err(MeasurementBasedError::EmptyPattern)
-        );
+        assert_eq!(pattern.validate(), Err(MeasurementBasedError::EmptyPattern));
     }
 
     #[test]
     fn pattern_can_represent_simple_cluster_computation() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
         pattern
             .prepare(q(1), PreparationState::Plus)
             .expect("valid preparation");
 
-        pattern
-            .entangle(q(0), q(1))
-            .expect("valid edge");
+        pattern.entangle(q(0), q(1)).expect("valid edge");
 
-        pattern
-            .entangle(q(1), q(2))
-            .expect("valid edge");
+        pattern.entangle(q(1), q(2)).expect("valid edge");
 
         pattern
             .measure(
                 q(0),
-                xy_measurement(zero_angle())
-                    .expect("valid measurement"),
+                xy_measurement(zero_angle()).expect("valid measurement"),
             )
             .expect("valid measurement");
 
         pattern
             .measure(
                 q(1),
-                xy_measurement(zero_angle())
-                    .expect("valid measurement"),
+                xy_measurement(zero_angle()).expect("valid measurement"),
             )
             .expect("valid measurement");
 
-        pattern
-            .validate()
-            .expect("pattern should be valid");
+        pattern.validate().expect("pattern should be valid");
     }
 
     #[test]
@@ -1979,15 +1849,10 @@ mod tests {
         domain.add_x(q(1));
 
         let specification =
-            adaptive_xy_measurement(zero_angle(), domain)
-                .expect("valid adaptive specification");
+            adaptive_xy_measurement(zero_angle(), domain).expect("valid adaptive specification");
 
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
         pattern
             .measure(q(0), specification)
@@ -2007,17 +1872,12 @@ mod tests {
     #[test]
     fn adaptive_measurement_can_consume_previous_result() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
         pattern
             .measure(
                 q(0),
-                xy_measurement(zero_angle())
-                    .expect("valid measurement"),
+                xy_measurement(zero_angle()).expect("valid measurement"),
             )
             .expect("valid measurement");
 
@@ -2027,77 +1887,50 @@ mod tests {
         pattern
             .measure(
                 q(1),
-                adaptive_xy_measurement(
-                    zero_angle(),
-                    domain,
-                )
-                .expect("valid adaptive measurement"),
+                adaptive_xy_measurement(zero_angle(), domain).expect("valid adaptive measurement"),
             )
             .expect("valid measurement");
 
-        pattern
-            .validate()
-            .expect("dependency is available");
+        pattern.validate().expect("dependency is available");
     }
 
     #[test]
     fn output_cannot_be_measured() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(0)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(0)]).expect("valid IO");
 
         pattern
             .measure(
                 q(0),
-                xy_measurement(zero_angle())
-                    .expect("valid measurement"),
+                xy_measurement(zero_angle()).expect("valid measurement"),
             )
             .expect("local measurement construction");
 
         assert_eq!(
             pattern.validate(),
-            Err(MeasurementBasedError::MeasuredOutput {
-                qubit: q(0)
-            })
+            Err(MeasurementBasedError::MeasuredOutput { qubit: q(0) })
         );
     }
 
     #[test]
     fn self_entanglement_is_rejected() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(1)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(1)]).expect("valid IO");
 
         let result = pattern.entangle(q(0), q(0));
 
         assert_eq!(
             result,
-            Err(
-                MeasurementBasedError::SelfEntanglement {
-                    qubit: q(0)
-                }
-            )
+            Err(MeasurementBasedError::SelfEntanglement { qubit: q(0) })
         );
     }
 
     #[test]
     fn duplicate_entanglement_is_rejected_independent_of_endpoint_order() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
-        pattern
-            .entangle(q(0), q(1))
-            .expect("first edge");
+        pattern.entangle(q(0), q(1)).expect("first edge");
 
         pattern
             .entangle(q(1), q(0))
@@ -2117,15 +1950,9 @@ mod tests {
     #[test]
     fn duplicate_measurement_is_rejected() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
-        let measurement =
-            xy_measurement(zero_angle())
-                .expect("valid measurement");
+        let measurement = xy_measurement(zero_angle()).expect("valid measurement");
 
         pattern
             .measure(q(0), measurement.clone())
@@ -2137,11 +1964,7 @@ mod tests {
 
         assert_eq!(
             pattern.validate(),
-            Err(
-                MeasurementBasedError::MultipleMeasurements {
-                    qubit: q(0)
-                }
-            )
+            Err(MeasurementBasedError::MultipleMeasurements { qubit: q(0) })
         );
     }
 
@@ -2155,59 +1978,39 @@ mod tests {
         domain.add_z(q(3));
         domain.add_z(q(1));
 
-        assert_eq!(
-            domain.dependencies(),
-            vec![q(1), q(3), q(7)]
-        );
+        assert_eq!(domain.dependencies(), vec![q(1), q(3), q(7)]);
     }
 
     #[test]
     fn symbolic_measurement_angle_is_supported() {
-        let angle =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let angle = Parameter::symbol("theta").expect("valid symbol");
 
-        let measurement =
-            xy_measurement(angle)
-                .expect("symbolic angle is valid");
+        let measurement = xy_measurement(angle).expect("symbolic angle is valid");
 
         assert!(measurement.angle().is_symbolic());
     }
 
     #[test]
     fn command_kind_is_stable() {
-        let command =
-            MeasurementBasedCommand::Prepare {
-                qubit: q(0),
-                state: PreparationState::Plus,
-            };
+        let command = MeasurementBasedCommand::Prepare {
+            qubit: q(0),
+            state: PreparationState::Plus,
+        };
 
-        assert_eq!(
-            command.kind(),
-            MeasurementBasedCommandKind::Prepare
-        );
-        assert_eq!(
-            command.kind().as_str(),
-            "prepare"
-        );
+        assert_eq!(command.kind(), MeasurementBasedCommandKind::Prepare);
+        assert_eq!(command.kind().as_str(), "prepare");
     }
 
     #[test]
     fn qubit_namespace_is_deduplicated() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(2)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(2)]).expect("valid IO");
 
         pattern
             .prepare(q(1), PreparationState::Plus)
             .expect("valid preparation");
 
-        pattern
-            .entangle(q(0), q(1))
-            .expect("valid edge");
+        pattern.entangle(q(0), q(1)).expect("valid edge");
 
         assert_eq!(pattern.qubit_count(), 3);
     }
@@ -2215,11 +2018,7 @@ mod tests {
     #[test]
     fn correction_requires_previous_measurement() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(1)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(1)]).expect("valid IO");
 
         let mut domain = SignalDomain::new();
         domain.add_x(q(0));
@@ -2236,45 +2035,30 @@ mod tests {
     #[test]
     fn correction_after_measurement_is_rejected() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(1)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(1)]).expect("valid IO");
 
         pattern
             .measure(
                 q(0),
-                xy_measurement(zero_angle())
-                    .expect("valid measurement"),
+                xy_measurement(zero_angle()).expect("valid measurement"),
             )
             .expect("measurement");
 
         let mut domain = SignalDomain::new();
         domain.add_x(q(0));
 
-        pattern
-            .correct_x(q(0), domain)
-            .expect("local construction");
+        pattern.correct_x(q(0), domain).expect("local construction");
 
         assert_eq!(
             pattern.validate(),
-            Err(
-                MeasurementBasedError::CorrectionAfterMeasurement {
-                    qubit: q(0)
-                }
-            )
+            Err(MeasurementBasedError::CorrectionAfterMeasurement { qubit: q(0) })
         );
     }
 
     #[test]
     fn input_cannot_be_explicitly_prepared() {
         let mut pattern =
-            MeasurementBasedPattern::with_io(
-                vec![q(0)],
-                vec![q(1)],
-            )
-            .expect("valid IO");
+            MeasurementBasedPattern::with_io(vec![q(0)], vec![q(1)]).expect("valid IO");
 
         pattern
             .prepare(q(0), PreparationState::Plus)
@@ -2282,11 +2066,7 @@ mod tests {
 
         assert_eq!(
             pattern.validate(),
-            Err(
-                MeasurementBasedError::InputPreparationConflict {
-                    qubit: q(0)
-                }
-            )
+            Err(MeasurementBasedError::InputPreparationConflict { qubit: q(0) })
         );
     }
 }

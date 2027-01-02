@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -117,7 +116,7 @@ impl EquivalenceSubjects {
     /// A subject may be compared with itself. Such a claim still requires a
     /// provider assessment; this constructor does not infer a proof.
     #[must_use]
-    pub fn new(reference: HdlId, candidate: HdlId) -> Self {
+    pub const fn new(reference: HdlId, candidate: HdlId) -> Self {
         Self {
             reference,
             candidate,
@@ -162,6 +161,10 @@ impl EquivalenceClaim {
     ///
     /// This does not establish that either subject exists or that the
     /// requested relation is semantically meaningful for those subjects.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceInputError`] in these cases: an extension relation was not named; an extension relation identifier was empty or had surrounding whitespace; a built-in relation was supplied an extension identifier.
     pub fn new(
         id: HdlId,
         subjects: EquivalenceSubjects,
@@ -179,11 +182,10 @@ impl EquivalenceClaim {
             {
                 return Err(EquivalenceInputError::InvalidExtensionRelation);
             }
-            (EquivalenceRelation::Extension, Some(_)) => {}
+            (EquivalenceRelation::Extension, Some(_)) | (_, None) => {}
             (_, Some(_)) => {
                 return Err(EquivalenceInputError::UnexpectedExtensionRelation);
             }
-            (_, None) => {}
         }
 
         Ok(Self {
@@ -276,6 +278,10 @@ impl EquivalenceAssessment {
     /// The constructor validates local metadata only. Provider registration,
     /// evidence integrity, claim-scope binding, and proof validation belong
     /// to the verification integration boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EquivalenceInputError`] in these cases: a provider identifier was empty or had surrounding whitespace; an evidence reference was empty or had surrounding whitespace; an evidence reference was supplied while evidence was classified as absent.
     pub fn new(
         claim_id: HdlId,
         outcome: EquivalenceOutcome,
@@ -284,21 +290,21 @@ impl EquivalenceAssessment {
         evidence_reference: Option<String>,
         location: Option<HdlSourceLocation>,
     ) -> Result<Self, EquivalenceInputError> {
-        if provider.as_deref().is_some_and(|value| {
-            value.trim().is_empty() || value.trim() != value
-        }) {
+        if provider
+            .as_deref()
+            .is_some_and(|value| value.trim().is_empty() || value.trim() != value)
+        {
             return Err(EquivalenceInputError::InvalidProvider);
         }
 
-        if evidence_reference.as_deref().is_some_and(|value| {
-            value.trim().is_empty() || value.trim() != value
-        }) {
+        if evidence_reference
+            .as_deref()
+            .is_some_and(|value| value.trim().is_empty() || value.trim() != value)
+        {
             return Err(EquivalenceInputError::InvalidEvidenceReference);
         }
 
-        if evidence_kind == EquivalenceEvidenceKind::None
-            && evidence_reference.is_some()
-        {
+        if evidence_kind == EquivalenceEvidenceKind::None && evidence_reference.is_some() {
             return Err(EquivalenceInputError::ReferenceWithoutEvidence);
         }
 
@@ -526,16 +532,15 @@ impl Error for EquivalenceInputError {}
 ///
 /// An empty claim scope is inconclusive rather than vacuously equivalent.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_equivalence(
     claims: &[EquivalenceClaim],
     assessments: &[EquivalenceAssessment],
     limits: EquivalenceLimits,
 ) -> EquivalenceAnalysisResult {
-    let mut summary = EquivalenceSummary::default();
-    let mut diagnostics = Vec::new();
-    let mut complete = true;
-    let diagnostic_limit = limits.max_diagnostics;
-
     fn emit(
         diagnostics: &mut Vec<EquivalenceDiagnostic>,
         summary: &mut EquivalenceSummary,
@@ -549,6 +554,11 @@ pub fn analyze_equivalence(
         }
     }
 
+    let mut summary = EquivalenceSummary::default();
+    let mut diagnostics = Vec::new();
+    let mut complete = true;
+    let diagnostic_limit = limits.max_diagnostics;
+
     if claims.is_empty() {
         emit(
             &mut diagnostics,
@@ -558,7 +568,9 @@ pub fn analyze_equivalence(
                 code: EquivalenceDiagnosticCode::EmptyScope,
                 severity: EquivalenceDiagnosticSeverity::Warning,
                 claim_id: None,
-                message: "no equivalence claims were supplied; no equivalence conclusion can be drawn".to_owned(),
+                message:
+                    "no equivalence claims were supplied; no equivalence conclusion can be drawn"
+                        .to_owned(),
             },
         );
         return EquivalenceAnalysisResult {
@@ -569,7 +581,9 @@ pub fn analyze_equivalence(
         };
     }
 
-    if limits.max_claims.is_some_and(|maximum| claims.len() > maximum)
+    if limits
+        .max_claims
+        .is_some_and(|maximum| claims.len() > maximum)
         || limits
             .max_assessments
             .is_some_and(|maximum| assessments.len() > maximum)
@@ -583,7 +597,8 @@ pub fn analyze_equivalence(
                 code: EquivalenceDiagnosticCode::BudgetExceeded,
                 severity: EquivalenceDiagnosticSeverity::Error,
                 claim_id: None,
-                message: "equivalence analysis input exceeded a configured operational budget".to_owned(),
+                message: "equivalence analysis input exceeded a configured operational budget"
+                    .to_owned(),
             },
         );
         emit(
@@ -594,7 +609,9 @@ pub fn analyze_equivalence(
                 code: EquivalenceDiagnosticCode::IncompleteAnalysis,
                 severity: EquivalenceDiagnosticSeverity::Warning,
                 claim_id: None,
-                message: "equivalence analysis was not performed because an input budget was exceeded".to_owned(),
+                message:
+                    "equivalence analysis was not performed because an input budget was exceeded"
+                        .to_owned(),
             },
         );
         return EquivalenceAnalysisResult {
@@ -628,13 +645,15 @@ pub fn analyze_equivalence(
         );
     }
 
-    let mut assessments_by_id: BTreeMap<HdlId, Vec<&EquivalenceAssessment>> =
-        BTreeMap::new();
+    let mut assessments_by_id: BTreeMap<HdlId, Vec<&EquivalenceAssessment>> = BTreeMap::new();
+    // An assessment for a claim that does not exist makes the input
+    // inconsistent, so the analysis cannot be valid.
+    let mut orphan_assessments = false;
 
     for assessment in assessments {
         if !claims_by_id.contains_key(&assessment.claim_id) {
-            summary.rejected_assessments =
-                summary.rejected_assessments.saturating_add(1);
+            orphan_assessments = true;
+            summary.rejected_assessments = summary.rejected_assessments.saturating_add(1);
             emit(
                 &mut diagnostics,
                 &mut summary,
@@ -657,7 +676,7 @@ pub fn analyze_equivalence(
             .push(assessment);
     }
 
-    let mut invalid = !duplicate_claims.is_empty();
+    let mut invalid = !duplicate_claims.is_empty() || orphan_assessments;
     let mut any_not_equivalent = false;
     let mut any_inconclusive = false;
 
@@ -867,8 +886,7 @@ mod tests {
             outcome,
             evidence,
             Some("test.provider".to_owned()),
-            (evidence != EquivalenceEvidenceKind::None)
-                .then(|| "test-evidence".to_owned()),
+            (evidence != EquivalenceEvidenceKind::None).then(|| "test-evidence".to_owned()),
             None,
         )
         .expect("test assessment metadata must be valid")
@@ -879,7 +897,10 @@ mod tests {
         let result = analyze_equivalence(&[], &[], EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Inconclusive);
         assert!(result.complete);
-        assert_eq!(result.diagnostics[0].code, EquivalenceDiagnosticCode::EmptyScope);
+        assert_eq!(
+            result.diagnostics[0].code,
+            EquivalenceDiagnosticCode::EmptyScope
+        );
     }
 
     #[test]
@@ -897,11 +918,7 @@ mod tests {
                 EquivalenceEvidenceKind::ExhaustiveAnalysis,
             ),
         ];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Equivalent);
         assert_eq!(result.summary.equivalent, 2);
     }
@@ -914,11 +931,7 @@ mod tests {
             EquivalenceOutcome::NotEquivalent,
             EquivalenceEvidenceKind::Counterexample,
         )];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::NotEquivalent);
         assert_eq!(result.summary.not_equivalent, 1);
     }
@@ -931,11 +944,7 @@ mod tests {
             EquivalenceOutcome::Unknown,
             EquivalenceEvidenceKind::BoundedTesting,
         )];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Inconclusive);
         assert_eq!(result.summary.unknown, 1);
         assert_eq!(result.summary.missing_assessment, 1);
@@ -949,11 +958,7 @@ mod tests {
             EquivalenceOutcome::Equivalent,
             EquivalenceEvidenceKind::None,
         )];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Invalid);
     }
 
@@ -965,26 +970,19 @@ mod tests {
             EquivalenceOutcome::Equivalent,
             EquivalenceEvidenceKind::Counterexample,
         )];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Invalid);
     }
 
     #[test]
     fn duplicate_claims_are_invalid() {
         let claims = [claim("same"), claim("same")];
-        let result = analyze_equivalence(
-            &claims,
-            &[],
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &[], EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == EquivalenceDiagnosticCode::DuplicateClaim
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == EquivalenceDiagnosticCode::DuplicateClaim }));
     }
 
     #[test]
@@ -1002,11 +1000,7 @@ mod tests {
                 EquivalenceEvidenceKind::Counterexample,
             ),
         ];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Invalid);
         assert_eq!(result.summary.equivalent, 0);
         assert_eq!(result.summary.not_equivalent, 0);
@@ -1020,11 +1014,7 @@ mod tests {
             EquivalenceOutcome::Equivalent,
             EquivalenceEvidenceKind::FormalProof,
         )];
-        let result = analyze_equivalence(
-            &claims,
-            &assessments,
-            EquivalenceLimits::default(),
-        );
+        let result = analyze_equivalence(&claims, &assessments, EquivalenceLimits::default());
         assert_eq!(result.status, EquivalenceStatus::Invalid);
         assert!(result.diagnostics.iter().any(|diagnostic| {
             diagnostic.code == EquivalenceDiagnosticCode::UnknownClaimAssessment
@@ -1077,16 +1067,8 @@ mod tests {
             ),
         ];
         let second = [first[1].clone(), first[0].clone()];
-        let left = analyze_equivalence(
-            &claims,
-            &first,
-            EquivalenceLimits::default(),
-        );
-        let right = analyze_equivalence(
-            &claims,
-            &second,
-            EquivalenceLimits::default(),
-        );
+        let left = analyze_equivalence(&claims, &first, EquivalenceLimits::default());
+        let right = analyze_equivalence(&claims, &second, EquivalenceLimits::default());
         assert_eq!(left, right);
     }
 

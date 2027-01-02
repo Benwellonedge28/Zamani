@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -268,20 +267,15 @@ mod tests {
     /// The standard-library version is the canonical distributed API version.
     #[test]
     fn api_version_matches_canonical_authority() {
-        assert_eq!(
-            DISTRIBUTED_API_VERSION,
-            canonical::DISTRIBUTED_API_VERSION
-        );
+        assert_eq!(DISTRIBUTED_API_VERSION, canonical::DISTRIBUTED_API_VERSION);
     }
 
     /// The facade exposes the canonical distributed error type.
     #[test]
     fn error_type_is_the_canonical_type() {
-        let facade_type =
-            core::any::type_name::<error::DistributedError>();
+        let facade_type = core::any::type_name::<error::DistributedError>();
 
-        let canonical_type =
-            core::any::type_name::<canonical::error::DistributedError>();
+        let canonical_type = core::any::type_name::<canonical::error::DistributedError>();
 
         assert_eq!(facade_type, canonical_type);
     }
@@ -289,11 +283,9 @@ mod tests {
     /// The facade exposes the canonical distributed task model.
     #[test]
     fn task_type_is_the_canonical_type() {
-        let facade_type =
-            core::any::type_name::<model::Task>();
+        let facade_type = core::any::type_name::<model::Task>();
 
-        let canonical_type =
-            core::any::type_name::<canonical::model::Task>();
+        let canonical_type = core::any::type_name::<canonical::model::Task>();
 
         assert_eq!(facade_type, canonical_type);
     }
@@ -319,11 +311,9 @@ mod tests {
     /// Transport remains the canonical transport implementation.
     #[test]
     fn transport_api_is_reachable() {
-        let facade_type =
-            core::any::type_name::<transport::ProtocolVersion>();
+        let facade_type = core::any::type_name::<transport::ProtocolVersion>();
 
-        let canonical_type =
-            core::any::type_name::<canonical::transport::ProtocolVersion>();
+        let canonical_type = core::any::type_name::<canonical::transport::ProtocolVersion>();
 
         assert_eq!(facade_type, canonical_type);
     }
@@ -331,11 +321,9 @@ mod tests {
     /// Security remains the canonical distributed security implementation.
     #[test]
     fn security_api_is_reachable() {
-        let facade_type =
-            core::any::type_name::<security::PrincipalId>();
+        let facade_type = core::any::type_name::<security::PrincipalId>();
 
-        let canonical_type =
-            core::any::type_name::<canonical::security::PrincipalId>();
+        let canonical_type = core::any::type_name::<canonical::security::PrincipalId>();
 
         assert_eq!(facade_type, canonical_type);
     }

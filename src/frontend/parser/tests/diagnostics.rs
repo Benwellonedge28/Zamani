@@ -23,9 +23,9 @@
 //! - grammar/spec/syntax.md
 //!
 //! Integration:
-//! - parser/diagnostics.rs owns ParserDiagnostic and DiagnosticCollection.
-//! - parser/error.rs owns ParseError, ParseErrorKind, and ParseErrorClass.
-//! - parser/limits.rs re-exports the canonical ResourceLimit.
+//! - parser/diagnostics.rs owns `ParserDiagnostic` and `DiagnosticCollection`.
+//! - parser/error.rs owns `ParseError`, `ParseErrorKind`, and `ParseErrorClass`.
+//! - parser/limits.rs re-exports the canonical `ResourceLimit`.
 //! - lexer/span.rs owns the canonical Span.
 //!
 //! This file tests the implemented API. It does not imply that every
@@ -36,9 +36,7 @@ use crate::frontend::lexer::span::Span;
 use crate::frontend::parser::diagnostics::{
     DiagnosticCollection, ParserDiagnostic, ParserDiagnosticSeverity,
 };
-use crate::frontend::parser::error::{
-    ParseError, ParseErrorClass, ParseErrorKind,
-};
+use crate::frontend::parser::error::{ParseError, ParseErrorClass, ParseErrorKind};
 use crate::frontend::parser::limits::ResourceLimit;
 
 /// Construct a valid span using the canonical lexer representation.
@@ -53,21 +51,13 @@ fn span(start: usize, end: usize) -> Span {
 
 /// Construct a recoverable parser error with a source location and context.
 fn unexpected_token_error() -> ParseError {
-    ParseError::unexpected_token(
-        span(4, 5),
-        "}",
-        ["expression", "identifier", "expression"],
-    )
-    .with_context("function body")
-    .with_context("expression")
+    ParseError::unexpected_token(span(4, 5), "}", ["expression", "identifier", "expression"])
+        .with_context("function body")
+        .with_context("expression")
 }
 
 /// Construct a diagnostic with stable, test-controlled content.
-fn diagnostic(
-    code: &str,
-    severity: ParserDiagnosticSeverity,
-    message: &str,
-) -> ParserDiagnostic {
+fn diagnostic(code: &str, severity: ParserDiagnosticSeverity, message: &str) -> ParserDiagnostic {
     ParserDiagnostic::new(code, severity, message, None)
 }
 
@@ -88,11 +78,17 @@ fn unexpected_token_conversion_preserves_source_span() {
 
     assert_eq!(converted.primary_span(), Some(span(4, 5)));
     assert_eq!(
-        converted.primary_span().expect("span must be preserved").start_byte(),
+        converted
+            .primary_span()
+            .expect("span must be preserved")
+            .start_byte(),
         4
     );
     assert_eq!(
-        converted.primary_span().expect("span must be preserved").end_byte(),
+        converted
+            .primary_span()
+            .expect("span must be preserved")
+            .end_byte(),
         5
     );
 }
@@ -161,11 +157,8 @@ fn trailing_input_has_a_distinct_diagnostic_code() {
 
 #[test]
 fn extension_failure_preserves_extension_identity() {
-    let error = ParseError::extension_failure(
-        "example.syntax",
-        "unsupported construct",
-        Some(span(2, 9)),
-    );
+    let error =
+        ParseError::extension_failure("example.syntax", "unsupported construct", Some(span(2, 9)));
     let converted = ParserDiagnostic::from_error(&error);
 
     assert_eq!(converted.code(), "parser.extension_failure");
@@ -187,10 +180,7 @@ fn extension_failure_preserves_extension_identity() {
 
 #[test]
 fn internal_invariant_errors_become_fatal_diagnostics() {
-    let error = ParseError::internal_invariant(
-        "cursor state invalid",
-        Some(span(1, 2)),
-    );
+    let error = ParseError::internal_invariant("cursor state invalid", Some(span(1, 2)));
     let converted = ParserDiagnostic::from_error(&error);
 
     assert_eq!(converted.code(), "parser.internal_invariant");
@@ -198,7 +188,10 @@ fn internal_invariant_errors_become_fatal_diagnostics() {
     assert!(converted.is_error());
     assert_eq!(converted.primary_span(), Some(span(1, 2)));
     assert!(
-        converted.notes().iter().any(|note| note.contains("bug report")),
+        converted
+            .notes()
+            .iter()
+            .any(|note| note.contains("bug report")),
         "internal failures should provide debugging guidance"
     );
 }
@@ -524,20 +517,22 @@ fn unicode_source_offsets_are_preserved_as_byte_offsets() {
         CursorPosition::new(lambda_bytes, 1, 2),
     );
 
-    let error = ParseError::unexpected_token(
-        source_span,
-        "x",
-        ["expression"],
-    );
+    let error = ParseError::unexpected_token(source_span, "x", ["expression"]);
     let converted = ParserDiagnostic::from_error(&error);
 
     assert_eq!(converted.primary_span(), Some(source_span));
     assert_eq!(
-        converted.primary_span().expect("span must exist").start_byte(),
+        converted
+            .primary_span()
+            .expect("span must exist")
+            .start_byte(),
         0
     );
     assert_eq!(
-        converted.primary_span().expect("span must exist").end_byte(),
+        converted
+            .primary_span()
+            .expect("span must exist")
+            .end_byte(),
         lambda_bytes
     );
     assert!(source.is_char_boundary(lambda_bytes));

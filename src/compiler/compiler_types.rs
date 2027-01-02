@@ -232,9 +232,7 @@ impl fmt::Display for Identifier {
 /// New source-level visibility and access semantics belong to the
 /// canonical frontend AST and semantic model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use canonical frontend AST and semantic visibility representations"
-)]
+#[deprecated(note = "Use canonical frontend AST and semantic visibility representations")]
 pub enum AccessModifier {
     /// Publicly accessible.
     Public,
@@ -256,9 +254,7 @@ pub enum AccessModifier {
 ///
 /// New method semantics must be defined by the frontend semantic model.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use canonical frontend AST and semantic method modifier representations"
-)]
+#[deprecated(note = "Use canonical frontend AST and semantic method modifier representations")]
 pub enum MethodModifier {
     /// Overrides an inherited implementation.
     Override,
@@ -286,9 +282,7 @@ pub enum MethodModifier {
 /// Target-specific legality and representation belong to the semantic,
 /// IR and backend authorities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use canonical frontend and domain-owned scalar type representations"
-)]
+#[deprecated(note = "Use canonical frontend and domain-owned scalar type representations")]
 pub enum IntWidth {
     I8,
     I16,
@@ -311,12 +305,7 @@ impl IntWidth {
     pub const fn is_signed(self) -> bool {
         matches!(
             self,
-            Self::I8
-                | Self::I16
-                | Self::I32
-                | Self::I64
-                | Self::I128
-                | Self::ISize
+            Self::I8 | Self::I16 | Self::I32 | Self::I64 | Self::I128 | Self::ISize
         )
     }
 
@@ -359,9 +348,7 @@ impl IntWidth {
 ///
 /// The backend must establish actual representation and operation support.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use canonical frontend and domain-owned floating-point type representations"
-)]
+#[deprecated(note = "Use canonical frontend and domain-owned floating-point type representations")]
 pub enum FloatWidth {
     F32,
     F64,
@@ -389,9 +376,7 @@ impl FloatWidth {
 /// This is not a substitute for canonical function types, semantic
 /// signatures, ABI descriptors or IR function types.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use canonical frontend semantic signatures and backend ABI descriptors"
-)]
+#[deprecated(note = "Use canonical frontend semantic signatures and backend ABI descriptors")]
 pub struct MethodType {
     /// Method name.
     pub name: String,
@@ -406,11 +391,7 @@ pub struct MethodType {
 impl MethodType {
     /// Creates a legacy method signature.
     #[must_use]
-    pub fn new(
-        name: impl Into<String>,
-        params: Vec<Type>,
-        return_type: Type,
-    ) -> Self {
+    pub fn new(name: impl Into<String>, params: Vec<Type>, return_type: Type) -> Self {
         Self {
             name: name.into(),
             params,
@@ -455,9 +436,7 @@ impl MethodType {
 /// No universal maximum array length, tuple length, generic argument count
 /// or type nesting depth is encoded here.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Legacy compatibility only; use the canonical frontend semantic type model"
-)]
+#[deprecated(note = "Legacy compatibility only; use the canonical frontend semantic type model")]
 pub enum Type {
     /// Unit type.
     Unit,
@@ -612,11 +591,7 @@ impl Type {
             }
 
             Self::Result(ok, error) => {
-                format!(
-                    "Result<{}, {}>",
-                    ok.get_name(),
-                    error.get_name()
-                )
+                format!("Result<{}, {}>", ok.get_name(), error.get_name())
             }
 
             Self::Function(params, result) => {
@@ -665,9 +640,7 @@ impl Type {
 
             Self::TypeVar(name) | Self::Effect(name) => name.clone(),
 
-            Self::Class(name, _) | Self::Interface(name, _) | Self::Trait(name, _) => {
-                name.clone()
-            }
+            Self::Class(name, _) | Self::Interface(name, _) | Self::Trait(name, _) => name.clone(),
 
             Self::Quantum(inner) => {
                 format!("quantum<{}>", inner.get_name())
@@ -686,27 +659,15 @@ impl Type {
             }
 
             Self::Effectful(inner, effects) => {
-                format!(
-                    "{} ! {{{}}}",
-                    inner.get_name(),
-                    effects.join(", ")
-                )
+                format!("{} ! {{{}}}", inner.get_name(), effects.join(", "))
             }
 
             Self::DependentPi(domain, codomain) => {
-                format!(
-                    "Pi({}, {})",
-                    domain.get_name(),
-                    codomain.get_name()
-                )
+                format!("Pi({}, {})", domain.get_name(), codomain.get_name())
             }
 
             Self::DependentSigma(first, second) => {
-                format!(
-                    "Sigma({}, {})",
-                    first.get_name(),
-                    second.get_name()
-                )
+                format!("Sigma({}, {})", first.get_name(), second.get_name())
             }
 
             Self::Universe(level) => {
@@ -981,10 +942,7 @@ impl CompilerConfig {
 
     /// Returns a copy with the requested optimization level.
     #[must_use]
-    pub fn with_optimization_level(
-        mut self,
-        level: OptimizationLevel,
-    ) -> Self {
+    pub fn with_optimization_level(mut self, level: OptimizationLevel) -> Self {
         self.opt_level = level;
         self
     }
@@ -1015,10 +973,7 @@ impl CompilerConfig {
     /// Actual parallelism remains controlled by the compiler scheduler,
     /// operational budgets and available resources.
     #[must_use]
-    pub const fn with_parallel_compilation(
-        mut self,
-        enabled: bool,
-    ) -> Self {
+    pub const fn with_parallel_compilation(mut self, enabled: bool) -> Self {
         self.parallel = enabled;
         self
     }
@@ -1032,9 +987,7 @@ impl CompilerConfig {
 ///
 /// New diagnostics must use the canonical frontend diagnostic severity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[deprecated(
-    note = "Use crate::frontend::diagnostics canonical severity types"
-)]
+#[deprecated(note = "Use crate::frontend::diagnostics canonical severity types")]
 pub enum DiagnosticLevel {
     /// Error.
     Error,
@@ -1063,9 +1016,7 @@ pub enum DiagnosticLevel {
 ///
 /// This type must not be used to create a second diagnostic pipeline.
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[deprecated(
-    note = "Use crate::frontend::diagnostics canonical Diagnostic"
-)]
+#[deprecated(note = "Use crate::frontend::diagnostics canonical Diagnostic")]
 pub struct Diagnostic {
     /// Legacy diagnostic level.
     pub level: DiagnosticLevel,
@@ -1083,10 +1034,7 @@ pub struct Diagnostic {
 impl Diagnostic {
     /// Constructs a legacy error diagnostic.
     #[must_use]
-    pub fn error(
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    pub fn error(message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             level: DiagnosticLevel::Error,
             message: message.into(),
@@ -1097,10 +1045,7 @@ impl Diagnostic {
 
     /// Constructs a legacy warning diagnostic.
     #[must_use]
-    pub fn warning(
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    pub fn warning(message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             level: DiagnosticLevel::Warning,
             message: message.into(),
@@ -1137,10 +1082,7 @@ impl Diagnostic {
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::source::span::{
-        SourceId,
-        SourceOffset,
-    };
+    use crate::frontend::ast::node::source::span::{SourceId, SourceOffset};
 
     fn test_span() -> Span {
         Span::new(
@@ -1204,8 +1146,7 @@ mod tests {
             "quantum<bool>"
         );
         assert_eq!(
-            Type::Array(Box::new(Type::Int(IntWidth::I32)), Some(8))
-                .get_name(),
+            Type::Array(Box::new(Type::Int(IntWidth::I32)), Some(8)).get_name(),
             "[i32; 8]"
         );
     }
@@ -1230,14 +1171,10 @@ mod tests {
 
     #[test]
     fn legacy_target_export_identity_is_preserved() {
-        let target =
-            CompilationTarget::UniversalIRExport("portable-ir".to_owned());
+        let target = CompilationTarget::UniversalIRExport("portable-ir".to_owned());
 
         assert!(target.is_export_target());
-        assert_eq!(
-            target.export_identifier(),
-            Some("portable-ir")
-        );
+        assert_eq!(target.export_identifier(), Some("portable-ir"));
     }
 
     #[test]
@@ -1281,8 +1218,7 @@ mod tests {
         let span = test_span();
 
         let diagnostic =
-            Diagnostic::error("invalid expression", Some(span))
-                .with_note("check the expression");
+            Diagnostic::error("invalid expression", Some(span)).with_note("check the expression");
 
         assert!(diagnostic.is_error());
         assert_eq!(diagnostic.span, Some(span));

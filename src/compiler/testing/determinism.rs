@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -139,27 +138,18 @@
 #[cfg(test)]
 mod tests {
     use crate::classical::concurrency::determinism::{
-        DeterminismMode,
-        DeterminismPolicy,
-        NumericReproducibility,
-        ObservableOrder,
+        DeterminismMode, DeterminismPolicy, NumericReproducibility, ObservableOrder,
     };
 
     use crate::compiler::context::dependency_context::{
-        CompilationUnit,
-        CompilationUnitId,
-        CompilationUnitKind,
-        DependencyContext,
-        DependencyContextBuilder,
-        DependencyKind,
+        CompilationUnit, CompilationUnitId, CompilationUnitKind, DependencyContext,
+        DependencyContextBuilder, DependencyKind,
     };
 
     use crate::compiler::parallel::dependencies::DependencyPlan;
 
     use crate::compiler::parallel::determinism::{
-        ParallelDeterminism,
-        ParallelDeterminismError,
-        ParallelDeterminismPlan,
+        ParallelDeterminism, ParallelDeterminismError, ParallelDeterminismPlan,
     };
 
     // ------------------------------------------------------------------------
@@ -167,15 +157,13 @@ mod tests {
     // ------------------------------------------------------------------------
 
     fn id(value: &str) -> CompilationUnitId {
-        CompilationUnitId::new(value)
-            .expect("test compilation-unit identifier must be valid")
+        CompilationUnitId::new(value).expect("test compilation-unit identifier must be valid")
     }
 
     fn unit(value: &str) -> CompilationUnit {
         CompilationUnit::new(
             id(value),
-            CompilationUnitKind::new("source")
-                .expect("test compilation-unit kind must be valid"),
+            CompilationUnitKind::new("source").expect("test compilation-unit kind must be valid"),
             value,
         )
         .expect("test compilation unit must be valid")
@@ -192,10 +180,7 @@ mod tests {
     ///     ("application", "library")
     ///
     /// means that the application depends on the library.
-    fn build_context(
-        identifiers: &[&str],
-        dependencies: &[(&str, &str)],
-    ) -> DependencyContext {
+    fn build_context(identifiers: &[&str], dependencies: &[(&str, &str)]) -> DependencyContext {
         let mut builder = DependencyContextBuilder::new();
 
         for identifier in identifiers {
@@ -206,11 +191,7 @@ mod tests {
 
         for (dependent, dependency) in dependencies {
             builder
-                .add_dependency(
-                    id(dependent),
-                    id(dependency),
-                    DependencyKind::ModuleImport,
-                )
+                .add_dependency(id(dependent), id(dependency), DependencyKind::ModuleImport)
                 .expect("test dependency registration must succeed");
         }
 
@@ -219,23 +200,17 @@ mod tests {
             .expect("test dependency graph must be valid")
     }
 
-    fn build_plan(
-        identifiers: &[&str],
-        dependencies: &[(&str, &str)],
-    ) -> DependencyPlan {
+    fn build_plan(identifiers: &[&str], dependencies: &[(&str, &str)]) -> DependencyPlan {
         let context = build_context(identifiers, dependencies);
 
-        DependencyPlan::from_context(&context)
-            .expect("test dependency plan must be valid")
+        DependencyPlan::from_context(&context).expect("test dependency plan must be valid")
     }
 
     fn deterministic_policy() -> DeterminismPolicy {
         DeterminismPolicy::deterministic()
     }
 
-    fn collection_plan(
-        plan: &DependencyPlan,
-    ) -> ParallelDeterminismPlan {
+    fn collection_plan(plan: &DependencyPlan) -> ParallelDeterminismPlan {
         ParallelDeterminism::new(deterministic_policy())
             .for_dependency_plan(plan)
             .expect("deterministic collection plan must be valid")
@@ -243,15 +218,10 @@ mod tests {
 
     /// Collect values in an arbitrary arrival order and return the canonical
     /// dependency-first compilation-unit identifiers.
-    fn collect_order(
-        plan: &ParallelDeterminismPlan,
-        arrival_order: &[&str],
-    ) -> Vec<String> {
+    fn collect_order(plan: &ParallelDeterminismPlan, arrival_order: &[&str]) -> Vec<String> {
         let results = arrival_order
             .iter()
-            .map(|name| {
-                (id(name), String::from(*name))
-            });
+            .map(|name| (id(name), String::from(*name)));
 
         plan.collect_results(results)
             .expect("every planned unit must have exactly one result")
@@ -313,20 +283,11 @@ mod tests {
         let deterministic = DeterminismPolicy::deterministic();
         let reproducible = DeterminismPolicy::reproducible();
 
-        assert_eq!(
-            reproducible.combine(unspecified),
-            reproducible
-        );
+        assert_eq!(reproducible.combine(unspecified), reproducible);
 
-        assert_eq!(
-            reproducible.combine(deterministic),
-            reproducible
-        );
+        assert_eq!(reproducible.combine(deterministic), reproducible);
 
-        assert_eq!(
-            deterministic.combine(unspecified),
-            deterministic
-        );
+        assert_eq!(deterministic.combine(unspecified), deterministic);
     }
 
     // ------------------------------------------------------------------------
@@ -337,10 +298,7 @@ mod tests {
     fn dependency_order_is_preserved() {
         let plan = build_plan(
             &["application", "library", "core"],
-            &[
-                ("application", "library"),
-                ("library", "core"),
-            ],
+            &[("application", "library"), ("library", "core")],
         );
 
         let ordered = plan.ordered_units();
@@ -366,30 +324,16 @@ mod tests {
 
     #[test]
     fn independent_units_have_stable_canonical_order() {
-        let first = build_plan(
-            &["zeta", "alpha", "mu", "beta"],
-            &[],
-        );
+        let first = build_plan(&["zeta", "alpha", "mu", "beta"], &[]);
 
-        let second = build_plan(
-            &["beta", "mu", "alpha", "zeta"],
-            &[],
-        );
+        let second = build_plan(&["beta", "mu", "alpha", "zeta"], &[]);
 
-        assert_eq!(
-            first.ordered_units(),
-            second.ordered_units()
-        );
+        assert_eq!(first.ordered_units(), second.ordered_units());
     }
 
     #[test]
     fn dependency_registration_order_does_not_change_the_plan() {
-        let identifiers = [
-            "application",
-            "left",
-            "right",
-            "core",
-        ];
+        let identifiers = ["application", "left", "right", "core"];
 
         let first = build_plan(
             &identifiers,
@@ -411,15 +355,9 @@ mod tests {
             ],
         );
 
-        assert_eq!(
-            first.ordered_units(),
-            second.ordered_units()
-        );
+        assert_eq!(first.ordered_units(), second.ordered_units());
 
-        assert_eq!(
-            first.waves().len(),
-            second.waves().len()
-        );
+        assert_eq!(first.waves().len(), second.waves().len());
 
         for (left, right) in first.waves().iter().zip(second.waves()) {
             assert_eq!(left.index(), right.index());
@@ -431,22 +369,14 @@ mod tests {
     fn non_ordering_relationships_do_not_create_compile_order() {
         let mut builder = DependencyContextBuilder::new();
 
-        builder
-            .add_unit(unit("alpha"))
-            .expect("alpha registration");
+        builder.add_unit(unit("alpha")).expect("alpha registration");
 
-        builder
-            .add_unit(unit("beta"))
-            .expect("beta registration");
+        builder.add_unit(unit("beta")).expect("beta registration");
 
         // Data flow is a semantic relationship, not automatically a
         // compile-time ordering dependency.
         builder
-            .add_dependency(
-                id("alpha"),
-                id("beta"),
-                DependencyKind::DataFlow,
-            )
+            .add_dependency(id("alpha"), id("beta"), DependencyKind::DataFlow)
             .expect("data-flow relationship registration");
 
         let context = builder
@@ -456,10 +386,7 @@ mod tests {
         let plan = DependencyPlan::from_context(&context)
             .expect("non-ordering relationship must not create a cycle");
 
-        assert_eq!(
-            plan.ordered_units(),
-            &[id("alpha"), id("beta")]
-        );
+        assert_eq!(plan.ordered_units(), &[id("alpha"), id("beta")]);
     }
 
     // ------------------------------------------------------------------------
@@ -469,33 +396,15 @@ mod tests {
     #[test]
     fn result_order_is_independent_of_arrival_order() {
         let plan = build_plan(
-            &[
-                "application",
-                "library",
-                "utility",
-                "core",
-            ],
-            &[
-                ("application", "library"),
-                ("library", "core"),
-            ],
+            &["application", "library", "utility", "core"],
+            &[("application", "library"), ("library", "core")],
         );
 
         let collection = collection_plan(&plan);
 
-        let forward = [
-            "application",
-            "library",
-            "utility",
-            "core",
-        ];
+        let forward = ["application", "library", "utility", "core"];
 
-        let reverse = [
-            "core",
-            "utility",
-            "library",
-            "application",
-        ];
+        let reverse = ["core", "utility", "library", "application"];
 
         assert_eq!(
             collect_order(&collection, &forward),
@@ -528,11 +437,7 @@ mod tests {
         for index in position..values.len() {
             values.swap(position, index);
 
-            visit_permutations(
-                values,
-                position + 1,
-                visit,
-            );
+            visit_permutations(values, position + 1, visit);
 
             values.swap(position, index);
         }
@@ -541,16 +446,8 @@ mod tests {
     #[test]
     fn every_completion_permutation_has_the_same_result_order() {
         let plan = build_plan(
-            &[
-                "application",
-                "library",
-                "utility",
-                "core",
-            ],
-            &[
-                ("application", "library"),
-                ("library", "core"),
-            ],
+            &["application", "library", "utility", "core"],
+            &[("application", "library"), ("library", "core")],
         );
 
         let collection = collection_plan(&plan);
@@ -570,29 +467,18 @@ mod tests {
 
         let mut permutations_checked = 0usize;
 
-        visit_permutations(
-            &mut arrivals,
-            0,
-            &mut |permutation| {
-                let input: Vec<&str> = permutation
-                    .iter()
-                    .map(String::as_str)
-                    .collect();
+        visit_permutations(&mut arrivals, 0, &mut |permutation| {
+            let input: Vec<&str> = permutation.iter().map(String::as_str).collect();
 
-                let actual = collect_order(
-                    &collection,
-                    &input,
-                );
+            let actual = collect_order(&collection, &input);
 
-                assert_eq!(
-                    actual,
-                    expected,
-                    "result order changed for arrival permutation: {permutation:?}"
-                );
+            assert_eq!(
+                actual, expected,
+                "result order changed for arrival permutation: {permutation:?}"
+            );
 
-                permutations_checked += 1;
-            },
-        );
+            permutations_checked += 1;
+        });
 
         assert_eq!(permutations_checked, 24);
     }
@@ -601,18 +487,12 @@ mod tests {
     fn logical_order_keys_are_stable_across_equivalent_plans() {
         let first = build_plan(
             &["application", "library", "core"],
-            &[
-                ("application", "library"),
-                ("library", "core"),
-            ],
+            &[("application", "library"), ("library", "core")],
         );
 
         let second = build_plan(
             &["core", "library", "application"],
-            &[
-                ("library", "core"),
-                ("application", "library"),
-            ],
+            &[("library", "core"), ("application", "library")],
         );
 
         let first_collection = collection_plan(&first);
@@ -640,8 +520,8 @@ mod tests {
     fn empty_dependency_plan_has_empty_result_order() {
         let context = DependencyContext::new();
 
-        let plan = DependencyPlan::from_context(&context)
-            .expect("empty dependency context must be valid");
+        let plan =
+            DependencyPlan::from_context(&context).expect("empty dependency context must be valid");
 
         let collection = collection_plan(&plan);
 
@@ -649,9 +529,7 @@ mod tests {
         assert_eq!(collection.unit_count(), 0);
 
         let results = collection
-            .collect_results(
-                Vec::<(CompilationUnitId, ())>::new()
-            )
+            .collect_results(Vec::<(CompilationUnitId, ())>::new())
             .expect("empty result collection must succeed");
 
         assert!(results.is_empty());
@@ -663,9 +541,7 @@ mod tests {
         let collection = collection_plan(&plan);
 
         let results = collection
-            .collect_results(vec![
-                (id("single"), String::from("completed")),
-            ])
+            .collect_results(vec![(id("single"), String::from("completed"))])
             .expect("singleton result collection must succeed");
 
         assert_eq!(results.len(), 1);
@@ -689,10 +565,8 @@ mod tests {
         let plan = build_plan(&["module"], &[]);
         let collection = collection_plan(&plan);
 
-        let result = collection.collect_results(vec![
-            (id("module"), 1usize),
-            (id("module"), 2usize),
-        ]);
+        let result =
+            collection.collect_results(vec![(id("module"), 1usize), (id("module"), 2usize)]);
 
         assert!(matches!(
             result,
@@ -705,9 +579,7 @@ mod tests {
         let plan = build_plan(&["module"], &[]);
         let collection = collection_plan(&plan);
 
-        let result = collection.collect_results(vec![
-            (id("unknown"), 1usize),
-        ]);
+        let result = collection.collect_results(vec![(id("unknown"), 1usize)]);
 
         assert!(matches!(
             result,
@@ -717,16 +589,11 @@ mod tests {
 
     #[test]
     fn missing_results_are_rejected() {
-        let plan = build_plan(
-            &["first", "second"],
-            &[],
-        );
+        let plan = build_plan(&["first", "second"], &[]);
 
         let collection = collection_plan(&plan);
 
-        let result = collection.collect_results(vec![
-            (id("first"), 1usize),
-        ]);
+        let result = collection.collect_results(vec![(id("first"), 1usize)]);
 
         assert!(matches!(
             result,
@@ -742,10 +609,7 @@ mod tests {
     fn collection_order_does_not_depend_on_worker_identity() {
         let plan = build_plan(
             &["application", "library", "core"],
-            &[
-                ("application", "library"),
-                ("library", "core"),
-            ],
+            &[("application", "library"), ("library", "core")],
         );
 
         let collection = collection_plan(&plan);
@@ -753,17 +617,9 @@ mod tests {
         // These represent different possible completion sequences from
         // different workers. Worker identity is deliberately not part of
         // the canonical collection key.
-        let completion_a = [
-            "application",
-            "library",
-            "core",
-        ];
+        let completion_a = ["application", "library", "core"];
 
-        let completion_b = [
-            "core",
-            "application",
-            "library",
-        ];
+        let completion_b = ["core", "application", "library"];
 
         assert_eq!(
             collect_order(&collection, &completion_a),
@@ -773,10 +629,7 @@ mod tests {
 
     #[test]
     fn compilation_unit_identity_is_not_a_physical_resource_identity() {
-        let plan = build_plan(
-            &["quantum.module", "classical.module", "ai.module"],
-            &[],
-        );
+        let plan = build_plan(&["quantum.module", "classical.module", "ai.module"], &[]);
 
         let collection = collection_plan(&plan);
 
@@ -798,11 +651,7 @@ mod tests {
 
         assert_eq!(
             identifiers,
-            vec![
-                "ai.module",
-                "classical.module",
-                "quantum.module",
-            ]
+            vec!["ai.module", "classical.module", "quantum.module",]
         );
     }
 }

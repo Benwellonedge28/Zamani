@@ -235,53 +235,39 @@ impl fmt::Display for IdentityError {
             } => {
                 write!(
                     f,
-                    "{} is {} characters long; maximum is {}",
-                    field, length, maximum
+                    "{field} is {length} characters long; maximum is {maximum}"
                 )
             }
 
             Self::SurroundingWhitespace { field } => {
-                write!(
-                    f,
-                    "{} cannot contain leading or trailing whitespace",
-                    field
-                )
+                write!(f, "{field} cannot contain leading or trailing whitespace")
             }
 
             Self::InvalidCharacter { field, character } => {
-                write!(
-                    f,
-                    "{} contains invalid character {:?}",
-                    field, character
-                )
+                write!(f, "{field} contains invalid character {character:?}")
             }
 
             Self::InvalidNamespace { namespace } => {
-                write!(f, "invalid hardware identity namespace '{}'", namespace)
+                write!(f, "invalid hardware identity namespace '{namespace}'")
             }
 
             Self::InvalidQualifiedIdentity { value } => {
-                write!(
-                    f,
-                    "invalid qualified hardware identity '{}'",
-                    value
-                )
+                write!(f, "invalid qualified hardware identity '{value}'")
             }
 
             Self::EmptyQualifiedComponent { value } => {
                 write!(
                     f,
-                    "qualified hardware identity '{}' contains an empty component",
-                    value
+                    "qualified hardware identity '{value}' contains an empty component"
                 )
             }
 
             Self::InvalidVersion { value } => {
-                write!(f, "invalid version '{}'", value)
+                write!(f, "invalid version '{value}'")
             }
 
             Self::InvalidRevision { value } => {
-                write!(f, "invalid hardware revision '{}'", value)
+                write!(f, "invalid hardware revision '{value}'")
             }
         }
     }
@@ -306,9 +292,8 @@ impl Error for IdentityError {}
 ///
 /// This avoids ambiguity across URLs, filesystems, shells, configuration
 /// formats, databases, and provider APIs.
-fn is_valid_identity_character(character: char) -> bool {
-    character.is_ascii_alphanumeric()
-        || matches!(character, '_' | '-' | '.')
+const fn is_valid_identity_character(character: char) -> bool {
+    character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
 }
 
 /// Validate a plain identity component.
@@ -361,9 +346,7 @@ fn validate_namespace(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "namespace",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "namespace" });
     }
 
     for character in value.chars() {
@@ -411,15 +394,11 @@ fn validate_version(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "version",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "version" });
     }
 
     for character in value.chars() {
-        if !character.is_ascii_alphanumeric()
-            && !matches!(character, '.' | '-' | '+' | '_')
-        {
+        if !character.is_ascii_alphanumeric() && !matches!(character, '.' | '-' | '+' | '_') {
             return Err(IdentityError::InvalidCharacter {
                 field: "version",
                 character,
@@ -497,6 +476,10 @@ pub struct IdentityNamespace(String);
 
 impl IdentityNamespace {
     /// Construct a validated namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] when `validate_namespace` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, IdentityError> {
         let value = value.into();
 
@@ -506,21 +489,25 @@ impl IdentityNamespace {
     }
 
     /// Return the local namespace.
+    #[must_use]
     pub fn local() -> Self {
         Self(LOCAL_NAMESPACE.to_owned())
     }
 
     /// Return the provider namespace.
+    #[must_use]
     pub fn provider() -> Self {
         Self(PROVIDER_NAMESPACE.to_owned())
     }
 
     /// Return the canonical namespace string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consume the namespace and return its canonical string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -593,6 +580,10 @@ pub struct QualifiedIdentity {
 
 impl QualifiedIdentity {
     /// Construct a namespace-qualified identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] when `validate_qualified_value` fails.
     pub fn new(
         namespace: IdentityNamespace,
         value: impl Into<String>,
@@ -605,6 +596,10 @@ impl QualifiedIdentity {
     }
 
     /// Construct an identity using a namespace string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] when the value is rejected.
     pub fn with_namespace(
         namespace: impl Into<String>,
         value: impl Into<String>,
@@ -613,21 +608,25 @@ impl QualifiedIdentity {
     }
 
     /// Return the namespace.
-    pub fn namespace(&self) -> &IdentityNamespace {
+    #[must_use]
+    pub const fn namespace(&self) -> &IdentityNamespace {
         &self.namespace
     }
 
     /// Return the unqualified value.
+    #[must_use]
     pub fn value(&self) -> &str {
         &self.value
     }
 
     /// Return the canonical representation.
+    #[must_use]
     pub fn as_str(&self) -> String {
         format!("{}://{}", self.namespace, self.value)
     }
 
     /// Consume the identity and return its canonical representation.
+    #[must_use]
     pub fn into_string(self) -> String {
         format!("{}://{}", self.namespace, self.value)
     }
@@ -635,13 +634,17 @@ impl QualifiedIdentity {
     /// Parse a canonical qualified identity.
     ///
     /// Exactly one `://` separator is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] in these cases: a qualified identity contains an invalid number of separators; a qualified identity contains an empty component; or when `split_once` fails.
     pub fn parse(value: &str) -> Result<Self, IdentityError> {
         let (namespace, identity) =
-            value.split_once("://").ok_or_else(|| {
-                IdentityError::InvalidQualifiedIdentity {
+            value
+                .split_once("://")
+                .ok_or_else(|| IdentityError::InvalidQualifiedIdentity {
                     value: value.to_owned(),
-                }
-            })?;
+                })?;
 
         if namespace.is_empty() || identity.is_empty() {
             return Err(IdentityError::EmptyQualifiedComponent {
@@ -672,9 +675,7 @@ fn validate_qualified_value(value: &str) -> Result<(), IdentityError> {
     }
 
     if value.trim() != value {
-        return Err(IdentityError::SurroundingWhitespace {
-            field: "identity",
-        });
+        return Err(IdentityError::SurroundingWhitespace { field: "identity" });
     }
 
     for component in value.split('/') {
@@ -746,6 +747,10 @@ macro_rules! define_identity_type {
 
         impl $name {
             /// Construct a validated identity.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`IdentityError`] when `validate_component` fails.
             pub fn new(value: impl Into<String>) -> Result<Self, IdentityError> {
                 let value = value.into();
 
@@ -773,7 +778,7 @@ macro_rules! define_identity_type {
             /// This always returns `false` for successfully constructed
             /// values and exists as a convenient generic API for callers
             /// working with identity types.
-            pub fn is_empty(&self) -> bool {
+            pub const fn is_empty(&self) -> bool {
                 self.0.is_empty()
             }
 
@@ -847,6 +852,7 @@ define_identity_type!(
 
 impl ProviderId {
     /// Construct the canonical local provider identity.
+    #[must_use]
     pub fn local() -> Self {
         Self("local".to_owned())
     }
@@ -943,6 +949,10 @@ pub struct FirmwareVersion(String);
 
 impl FirmwareVersion {
     /// Construct a validated firmware version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] when `validate_version` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, IdentityError> {
         let value = value.into();
 
@@ -952,11 +962,13 @@ impl FirmwareVersion {
     }
 
     /// Return the version string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consume the version and return its string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -965,6 +977,7 @@ impl FirmwareVersion {
     /// requires three numeric components.
     ///
     /// This helper does not change the underlying opaque representation.
+    #[must_use]
     pub fn semver_components(&self) -> Option<(u64, u64, u64)> {
         let value = self.0.strip_prefix('v').unwrap_or(&self.0);
 
@@ -1044,6 +1057,10 @@ pub struct HardwareRevision(String);
 
 impl HardwareRevision {
     /// Construct a validated hardware revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] when `validate_revision` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, IdentityError> {
         let value = value.into();
 
@@ -1053,11 +1070,13 @@ impl HardwareRevision {
     }
 
     /// Return the revision string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consume the revision and return its string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -1152,37 +1171,44 @@ pub struct HardwareIdentity {
 
 impl HardwareIdentity {
     /// Create a builder for complete hardware identity information.
+    #[must_use]
     pub fn builder() -> HardwareIdentityBuilder {
         HardwareIdentityBuilder::default()
     }
 
     /// Return the provider identity.
-    pub fn provider(&self) -> &ProviderId {
+    #[must_use]
+    pub const fn provider(&self) -> &ProviderId {
         &self.provider
     }
 
     /// Return the hardware identity.
-    pub fn hardware(&self) -> &HardwareId {
+    #[must_use]
+    pub const fn hardware(&self) -> &HardwareId {
         &self.hardware
     }
 
     /// Return the device identity.
-    pub fn device(&self) -> &DeviceId {
+    #[must_use]
+    pub const fn device(&self) -> &DeviceId {
         &self.device
     }
 
     /// Return the architecture identity.
-    pub fn architecture(&self) -> &ArchitectureId {
+    #[must_use]
+    pub const fn architecture(&self) -> &ArchitectureId {
         &self.architecture
     }
 
     /// Return the firmware version.
-    pub fn firmware(&self) -> &FirmwareVersion {
+    #[must_use]
+    pub const fn firmware(&self) -> &FirmwareVersion {
         &self.firmware
     }
 
     /// Return the hardware revision.
-    pub fn revision(&self) -> &HardwareRevision {
+    #[must_use]
+    pub const fn revision(&self) -> &HardwareRevision {
         &self.revision
     }
 
@@ -1193,14 +1219,15 @@ impl HardwareIdentity {
     /// ```text
     /// provider://ibm/ibm_torino
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
+    #[must_use]
     pub fn qualified_hardware_id(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.hardware.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.hardware.as_str()),
         )
         .expect("validated hardware identity must remain valid")
     }
@@ -1209,6 +1236,7 @@ impl HardwareIdentity {
     /// components.
     ///
     /// This is useful for cache keys and reproducibility metadata.
+    #[must_use]
     pub fn provenance_key(&self) -> String {
         format!(
             "provider={};hardware={};device={};architecture={};firmware={};revision={}",
@@ -1235,36 +1263,42 @@ pub struct HardwareIdentityBuilder {
 
 impl HardwareIdentityBuilder {
     /// Set the provider.
+    #[must_use]
     pub fn provider(mut self, value: ProviderId) -> Self {
         self.provider = Some(value);
         self
     }
 
     /// Set the hardware identity.
+    #[must_use]
     pub fn hardware(mut self, value: HardwareId) -> Self {
         self.hardware = Some(value);
         self
     }
 
     /// Set the device identity.
+    #[must_use]
     pub fn device(mut self, value: DeviceId) -> Self {
         self.device = Some(value);
         self
     }
 
     /// Set the architecture identity.
+    #[must_use]
     pub fn architecture(mut self, value: ArchitectureId) -> Self {
         self.architecture = Some(value);
         self
     }
 
     /// Set the firmware version.
+    #[must_use]
     pub fn firmware(mut self, value: FirmwareVersion) -> Self {
         self.firmware = Some(value);
         self
     }
 
     /// Set the hardware revision.
+    #[must_use]
     pub fn revision(mut self, value: HardwareRevision) -> Self {
         self.revision = Some(value);
         self
@@ -1274,6 +1308,10 @@ impl HardwareIdentityBuilder {
     ///
     /// All fields are mandatory because a production hardware descriptor
     /// must never silently substitute or invent identity information.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IdentityError`] in these cases: the supplied identity is empty or contains only whitespace.
     pub fn build(self) -> Result<HardwareIdentity, IdentityError> {
         Ok(HardwareIdentity {
             provider: self.provider.ok_or(IdentityError::Empty)?,
@@ -1311,7 +1349,8 @@ pub struct BackendIdentity {
 
 impl BackendIdentity {
     /// Construct a backend identity.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         provider: ProviderId,
         backend: BackendId,
         device: DeviceId,
@@ -1326,22 +1365,26 @@ impl BackendIdentity {
     }
 
     /// Return the provider.
-    pub fn provider(&self) -> &ProviderId {
+    #[must_use]
+    pub const fn provider(&self) -> &ProviderId {
         &self.provider
     }
 
     /// Return the backend.
-    pub fn backend(&self) -> &BackendId {
+    #[must_use]
+    pub const fn backend(&self) -> &BackendId {
         &self.backend
     }
 
     /// Return the device.
-    pub fn device(&self) -> &DeviceId {
+    #[must_use]
+    pub const fn device(&self) -> &DeviceId {
         &self.device
     }
 
     /// Return the architecture.
-    pub fn architecture(&self) -> &ArchitectureId {
+    #[must_use]
+    pub const fn architecture(&self) -> &ArchitectureId {
         &self.architecture
     }
 
@@ -1352,26 +1395,25 @@ impl BackendIdentity {
     /// ```text
     /// provider://ibm/ibm_torino
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
+    #[must_use]
     pub fn qualified(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.backend.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.backend.as_str()),
         )
         .expect("validated backend identity must remain valid")
     }
 
     /// Return a deterministic provenance key.
+    #[must_use]
     pub fn provenance_key(&self) -> String {
         format!(
             "provider={};backend={};device={};architecture={}",
-            self.provider,
-            self.backend,
-            self.device,
-            self.architecture
+            self.provider, self.backend, self.device, self.architecture
         )
     }
 }
@@ -1395,7 +1437,8 @@ pub struct HardwareIdentityRef {
 
 impl HardwareIdentityRef {
     /// Construct a hardware identity reference.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         provider: ProviderId,
         hardware: HardwareId,
         device: DeviceId,
@@ -1410,22 +1453,26 @@ impl HardwareIdentityRef {
     }
 
     /// Return the provider.
-    pub fn provider(&self) -> &ProviderId {
+    #[must_use]
+    pub const fn provider(&self) -> &ProviderId {
         &self.provider
     }
 
     /// Return the hardware.
-    pub fn hardware(&self) -> &HardwareId {
+    #[must_use]
+    pub const fn hardware(&self) -> &HardwareId {
         &self.hardware
     }
 
     /// Return the device.
-    pub fn device(&self) -> &DeviceId {
+    #[must_use]
+    pub const fn device(&self) -> &DeviceId {
         &self.device
     }
 
     /// Return the backend.
-    pub fn backend(&self) -> &BackendId {
+    #[must_use]
+    pub const fn backend(&self) -> &BackendId {
         &self.backend
     }
 
@@ -1436,14 +1483,15 @@ impl HardwareIdentityRef {
     /// ```text
     /// provider://ibm/ibm_torino
     /// ```
+    ///
+    /// # Panics
+    ///
+    /// Panics only if an internal invariant is broken, which the checked constructors of this type rule out.
+    #[must_use]
     pub fn qualified_backend(&self) -> QualifiedIdentity {
         QualifiedIdentity::new(
             IdentityNamespace::provider(),
-            format!(
-                "{}/{}",
-                self.provider.as_str(),
-                self.backend.as_str()
-            ),
+            format!("{}/{}", self.provider.as_str(), self.backend.as_str()),
         )
         .expect("validated hardware identity reference must remain valid")
     }
@@ -1471,10 +1519,7 @@ mod tests {
 
     #[test]
     fn provider_id_rejects_empty_identifier() {
-        assert_eq!(
-            ProviderId::new(""),
-            Err(IdentityError::Empty)
-        );
+        assert_eq!(ProviderId::new(""), Err(IdentityError::Empty));
     }
 
     #[test]
@@ -1524,26 +1569,16 @@ mod tests {
 
     #[test]
     fn qualified_identity_has_stable_format() {
-        let identity =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let identity = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
-        assert_eq!(
-            identity.to_string(),
-            "provider://ibm/ibm_torino"
-        );
+        assert_eq!(identity.to_string(), "provider://ibm/ibm_torino");
 
-        assert_eq!(
-            identity.as_str(),
-            "provider://ibm/ibm_torino"
-        );
+        assert_eq!(identity.as_str(), "provider://ibm/ibm_torino");
     }
 
     #[test]
     fn qualified_identity_round_trips() {
-        let original =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let original = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
         let encoded = original.to_string();
         let decoded = QualifiedIdentity::parse(&encoded).unwrap();
@@ -1616,8 +1651,7 @@ mod tests {
         for version in versions {
             assert!(
                 FirmwareVersion::new(version).is_ok(),
-                "version should be accepted: {}",
-                version
+                "version should be accepted: {version}"
             );
         }
     }
@@ -1637,10 +1671,7 @@ mod tests {
     fn firmware_semver_components_are_available_when_possible() {
         let version = FirmwareVersion::new("v1.2.3").unwrap();
 
-        assert_eq!(
-            version.semver_components(),
-            Some((1, 2, 3))
-        );
+        assert_eq!(version.semver_components(), Some((1, 2, 3)));
     }
 
     #[test]
@@ -1659,8 +1690,7 @@ mod tests {
         for revision in ["A0", "B1", "rev-2", "gen4", "chip-2026-01"] {
             assert!(
                 HardwareRevision::new(revision).is_ok(),
-                "revision should be accepted: {}",
-                revision
+                "revision should be accepted: {revision}"
             );
         }
     }
@@ -1747,8 +1777,7 @@ mod tests {
              architecture=ibm-heron-r2;\
              firmware=1.2.3;\
              revision=A0"
-                .replace('\n', "")
-                .replace(" ", "")
+                .replace(['\n', ' '], "")
         );
     }
 
@@ -1770,10 +1799,7 @@ mod tests {
             "provider://ibm/ibm_torino_runtime"
         );
 
-        assert_eq!(
-            identity.device().as_str(),
-            "ibm_torino"
-        );
+        assert_eq!(identity.device().as_str(), "ibm_torino");
     }
 
     // -------------------------------------------------------------------------
@@ -1822,32 +1848,25 @@ mod tests {
 
     #[test]
     fn provider_id_deserializes_with_validation() {
-        let id: ProviderId =
-            serde_json::from_str("\"ibm\"").unwrap();
+        let id: ProviderId = serde_json::from_str("\"ibm\"").unwrap();
 
         assert_eq!(id.as_str(), "ibm");
     }
 
     #[test]
     fn invalid_provider_id_cannot_deserialize() {
-        let result =
-            serde_json::from_str::<ProviderId>("\"ibm/provider\"");
+        let result = serde_json::from_str::<ProviderId>("\"ibm/provider\"");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn qualified_identity_serializes_canonically() {
-        let id =
-            QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino")
-                .unwrap();
+        let id = QualifiedIdentity::with_namespace("provider", "ibm/ibm_torino").unwrap();
 
         let json = serde_json::to_string(&id).unwrap();
 
-        assert_eq!(
-            json,
-            "\"provider://ibm/ibm_torino\""
-        );
+        assert_eq!(json, "\"provider://ibm/ibm_torino\"");
     }
 
     #[test]
@@ -1864,8 +1883,7 @@ mod tests {
 
         let json = serde_json::to_string(&identity).unwrap();
 
-        let decoded: HardwareIdentity =
-            serde_json::from_str(&json).unwrap();
+        let decoded: HardwareIdentity = serde_json::from_str(&json).unwrap();
 
         assert_eq!(identity, decoded);
     }
@@ -1885,8 +1903,6 @@ mod tests {
 
         // Credentials cannot therefore be accidentally embedded in a
         // ProviderId through URL syntax.
-        assert!(
-            ProviderId::new("ibm:secret").is_err()
-        );
+        assert!(ProviderId::new("ibm:secret").is_err());
     }
 }

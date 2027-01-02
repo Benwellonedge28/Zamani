@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -79,9 +78,7 @@ use std::time::{Duration, Instant};
 
 use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::execution::cancellation::{
-    ExecutionCancellationController,
-};
+use crate::zur::execution::cancellation::ExecutionCancellationController;
 
 use crate::zur::ids::RuntimeOperationId;
 
@@ -156,10 +153,7 @@ impl TaskStatus {
     /// Returns whether the task has reached a terminal state.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Failed | Self::Cancelled
-        )
+        matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
 
     /// Returns whether the task is eligible to start execution.
@@ -171,10 +165,7 @@ impl TaskStatus {
     /// Returns whether the task has entered an execution state.
     #[must_use]
     pub const fn is_active(self) -> bool {
-        matches!(
-            self,
-            Self::Running | Self::CancellationRequested
-        )
+        matches!(self, Self::Running | Self::CancellationRequested)
     }
 }
 
@@ -372,10 +363,7 @@ where
     /// No thread or execution worker is created.
     #[must_use]
     pub fn new(id: TaskId) -> Self {
-        Self::with_controller(
-            id,
-            ExecutionCancellationController::new(),
-        )
+        Self::with_controller(id, ExecutionCancellationController::new())
     }
 
     /// Creates a task linked to a parent cancellation controller.
@@ -387,10 +375,7 @@ where
     /// A child controller is created rather than sharing the parent's
     /// local cancellation ownership.
     #[must_use]
-    pub fn with_parent(
-        id: TaskId,
-        parent: &ExecutionCancellationController,
-    ) -> Self {
+    pub fn with_parent(id: TaskId, parent: &ExecutionCancellationController) -> Self {
         Self::with_controller(id, parent.child())
     }
 
@@ -401,10 +386,7 @@ where
     ///
     /// Cloning the controller shares its cancellation state.
     #[must_use]
-    pub fn with_controller(
-        id: TaskId,
-        cancellation: ExecutionCancellationController,
-    ) -> Self {
+    pub fn with_controller(id: TaskId, cancellation: ExecutionCancellationController) -> Self {
         Self {
             inner: Arc::new(TaskInner {
                 id,
@@ -437,9 +419,7 @@ where
     /// This allows the executor and cancellation-aware operations
     /// to observe and coordinate cancellation.
     #[must_use]
-    pub fn cancellation_controller(
-        &self,
-    ) -> ExecutionCancellationController {
+    pub fn cancellation_controller(&self) -> ExecutionCancellationController {
         self.inner.cancellation.clone()
     }
 
@@ -458,10 +438,7 @@ where
     ///
     /// Returns false if cancellation was already requested or
     /// the task had already reached a terminal state.
-    pub fn request_cancel(
-        &self,
-        reason: impl Into<String>,
-    ) -> ZurResult<bool> {
+    pub fn request_cancel(&self, reason: impl Into<String>) -> ZurResult<bool> {
         let mut state = self.lock_state("request_cancel")?;
 
         if state.status.is_terminal() {
@@ -488,14 +465,11 @@ where
     /// The execution implementation should call this at appropriate
     /// cooperative cancellation checkpoints.
     pub fn check_cancelled(&self) -> ZurResult<()> {
-        self.inner
-            .cancellation
-            .check()
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("check_cancelled")
-            })
+        self.inner.cancellation.check().map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("check_cancelled")
+        })
     }
 
     // ========================================================================
@@ -512,11 +486,7 @@ where
     pub fn mark_ready(&self) -> ZurResult<()> {
         let mut state = self.lock_state("mark_ready")?;
 
-        self.ensure_status(
-            state.status,
-            TaskStatus::Created,
-            "mark_ready",
-        )?;
+        self.ensure_status(state.status, TaskStatus::Created, "mark_ready")?;
 
         self.check_not_cancelled("mark_ready")?;
 
@@ -540,11 +510,7 @@ where
         let mut state = self.lock_state("mark_running")?;
 
         if !state.status.can_start() {
-            return Err(self.transition_error(
-                state.status,
-                TaskStatus::Running,
-                "mark_running",
-            ));
+            return Err(self.transition_error(state.status, TaskStatus::Running, "mark_running"));
         }
 
         self.check_not_cancelled("mark_running")?;
@@ -573,15 +539,9 @@ where
     pub fn complete(&self, value: T) -> ZurResult<()> {
         let mut state = self.lock_state("complete")?;
 
-        self.ensure_completion_transition(
-            state.status,
-            TaskStatus::Completed,
-            "complete",
-        )?;
+        self.ensure_completion_transition(state.status, TaskStatus::Completed, "complete")?;
 
-        state.completion = Some(Arc::new(
-            TaskOutcome::Succeeded(Arc::new(value)),
-        ));
+        state.completion = Some(Arc::new(TaskOutcome::Succeeded(Arc::new(value))));
 
         state.status = TaskStatus::Completed;
 
@@ -598,15 +558,9 @@ where
     pub fn fail(&self, error: ZurError) -> ZurResult<()> {
         let mut state = self.lock_state("fail")?;
 
-        self.ensure_completion_transition(
-            state.status,
-            TaskStatus::Failed,
-            "fail",
-        )?;
+        self.ensure_completion_transition(state.status, TaskStatus::Failed, "fail")?;
 
-        state.completion = Some(Arc::new(
-            TaskOutcome::Failed(Arc::new(error)),
-        ));
+        state.completion = Some(Arc::new(TaskOutcome::Failed(Arc::new(error))));
 
         state.status = TaskStatus::Failed;
 
@@ -635,18 +589,16 @@ where
         )?;
 
         if !self.inner.cancellation.is_requested() {
-            return Err(ZurError::internal(
-                "cancellation acknowledgement without a request",
-            )
-            .with_component(COMPONENT)
-            .with_operation("acknowledge_cancelled"));
+            return Err(
+                ZurError::internal("cancellation acknowledgement without a request")
+                    .with_component(COMPONENT)
+                    .with_operation("acknowledge_cancelled"),
+            );
         }
 
         let reason = self.inner.cancellation.reason();
 
-        state.completion = Some(Arc::new(
-            TaskOutcome::Cancelled { reason },
-        ));
+        state.completion = Some(Arc::new(TaskOutcome::Cancelled { reason }));
 
         state.status = TaskStatus::Cancelled;
 
@@ -665,12 +617,9 @@ where
     pub fn snapshot(&self) -> ZurResult<TaskSnapshot> {
         let state = self.lock_state("snapshot")?;
 
-        let cancellation_requested =
-            self.inner.cancellation.is_requested();
+        let cancellation_requested = self.inner.cancellation.is_requested();
 
-        let status = if cancellation_requested
-            && !state.status.is_terminal()
-        {
+        let status = if cancellation_requested && !state.status.is_terminal() {
             TaskStatus::CancellationRequested
         } else {
             state.status
@@ -688,9 +637,7 @@ where
     ///
     /// The returned Arc permits multiple independent observers.
     #[must_use]
-    pub fn try_completion(
-        &self,
-    ) -> Option<Arc<TaskOutcome<T>>> {
+    pub fn try_completion(&self) -> Option<Arc<TaskOutcome<T>>> {
         let state = self
             .inner
             .state
@@ -715,17 +662,11 @@ where
                 return Ok(Arc::clone(completion));
             }
 
-            state = self
-                .inner
-                .changed
-                .wait(state)
-                .map_err(|_| {
-                    ZurError::internal(
-                        "task state lock was poisoned while waiting",
-                    )
+            state = self.inner.changed.wait(state).map_err(|_| {
+                ZurError::internal("task state lock was poisoned while waiting")
                     .with_component(COMPONENT)
                     .with_operation("wait")
-                })?;
+            })?;
         }
     }
 
@@ -738,10 +679,7 @@ where
     /// None when the timeout expires before completion.
     ///
     /// A timeout does not cancel the task.
-    pub fn wait_timeout(
-        &self,
-        timeout: Duration,
-    ) -> ZurResult<Option<Arc<TaskOutcome<T>>>> {
+    pub fn wait_timeout(&self, timeout: Duration) -> ZurResult<Option<Arc<TaskOutcome<T>>>> {
         let started = Instant::now();
 
         let mut state = self.lock_state("wait_timeout")?;
@@ -759,17 +697,15 @@ where
 
             let remaining = timeout.saturating_sub(elapsed);
 
-            let (next_state, result) = self
-                .inner
-                .changed
-                .wait_timeout(state, remaining)
-                .map_err(|_| {
-                    ZurError::internal(
-                        "task state lock was poisoned during timed wait",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("wait_timeout")
-                })?;
+            let (next_state, result) =
+                self.inner
+                    .changed
+                    .wait_timeout(state, remaining)
+                    .map_err(|_| {
+                        ZurError::internal("task state lock was poisoned during timed wait")
+                            .with_component(COMPONENT)
+                            .with_operation("wait_timeout")
+                    })?;
 
             state = next_state;
 
@@ -783,10 +719,7 @@ where
     // INTERNAL VALIDATION
     // ========================================================================
 
-    fn lock_state(
-        &self,
-        operation: &'static str,
-    ) -> ZurResult<MutexGuard<'_, TaskState<T>>> {
+    fn lock_state(&self, operation: &'static str) -> ZurResult<MutexGuard<'_, TaskState<T>>> {
         self.inner.state.lock().map_err(|_| {
             ZurError::internal("task lifecycle state lock was poisoned")
                 .with_component(COMPONENT)
@@ -794,18 +727,11 @@ where
         })
     }
 
-    fn check_not_cancelled(
-        &self,
-        operation: &'static str,
-    ) -> ZurResult<()> {
+    fn check_not_cancelled(&self, operation: &'static str) -> ZurResult<()> {
         self.inner
             .cancellation
             .check()
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation(operation)
-            })
+            .map_err(|error| error.with_component(COMPONENT).with_operation(operation))
     }
 
     fn ensure_status(
@@ -818,11 +744,7 @@ where
             return Ok(());
         }
 
-        Err(self.transition_error(
-            actual,
-            expected,
-            operation,
-        ))
+        Err(self.transition_error(actual, expected, operation))
     }
 
     fn ensure_completion_transition(
@@ -833,17 +755,12 @@ where
     ) -> ZurResult<()> {
         if matches!(
             actual,
-            TaskStatus::Running
-                | TaskStatus::CancellationRequested
+            TaskStatus::Running | TaskStatus::CancellationRequested
         ) {
             return Ok(());
         }
 
-        Err(self.transition_error(
-            actual,
-            target,
-            operation,
-        ))
+        Err(self.transition_error(actual, target, operation))
     }
 
     fn transition_error(
@@ -869,10 +786,7 @@ impl<T> fmt::Debug for Task<T>
 where
     T: Send + Sync + 'static,
 {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let state = self
             .inner
             .state
@@ -900,17 +814,12 @@ where
 mod tests {
     use super::*;
 
-    use crate::zur::ids::{
-        IdAllocator,
-        IdNamespace,
-    };
+    use crate::zur::ids::{IdAllocator, IdNamespace};
 
     fn create_id() -> TaskId {
-        let namespace = IdNamespace::new("zamani.zur.task")
-            .expect("valid namespace");
+        let namespace = IdNamespace::new("zamani.zur.task").expect("valid namespace");
 
-        let allocator =
-            IdAllocator::<RuntimeOperationId>::new(namespace);
+        let allocator = IdAllocator::<RuntimeOperationId>::new(namespace);
 
         allocator.try_next().expect("identity allocation")
     }
@@ -949,9 +858,7 @@ mod tests {
 
         assert!(completion.is_success());
 
-        let value = completion
-            .value()
-            .expect("successful value");
+        let value = completion.value().expect("successful value");
 
         assert_eq!(**value, 42);
 
@@ -972,10 +879,7 @@ mod tests {
 
         let completion = task.wait().expect("wait");
 
-        assert_eq!(
-            **completion.value().expect("value"),
-            42
-        );
+        assert_eq!(**completion.value().expect("value"), 42);
     }
 
     #[test]
@@ -984,17 +888,13 @@ mod tests {
 
         task.mark_running().expect("running");
 
-        assert!(
-            task.request_cancel("requested by caller")
-                .expect("cancellation request")
-        );
+        assert!(task
+            .request_cancel("requested by caller")
+            .expect("cancellation request"));
 
         let snapshot = task.snapshot().expect("snapshot");
 
-        assert_eq!(
-            snapshot.status(),
-            TaskStatus::CancellationRequested
-        );
+        assert_eq!(snapshot.status(), TaskStatus::CancellationRequested);
 
         assert!(!snapshot.is_terminal());
 
@@ -1007,11 +907,9 @@ mod tests {
 
         task.mark_running().expect("running");
 
-        task.request_cancel("test cancellation")
-            .expect("request");
+        task.request_cancel("test cancellation").expect("request");
 
-        task.acknowledge_cancelled()
-            .expect("acknowledgement");
+        task.acknowledge_cancelled().expect("acknowledgement");
 
         let completion = task.wait().expect("wait");
 
@@ -1038,10 +936,8 @@ mod tests {
 
         task.mark_running().expect("running");
 
-        task.fail(
-            ZurError::internal("test execution failure")
-        )
-        .expect("failure");
+        task.fail(ZurError::internal("test execution failure"))
+            .expect("failure");
 
         let completion = task.wait().expect("wait");
 
@@ -1064,10 +960,7 @@ mod tests {
 
         let completion = observer.wait().expect("wait");
 
-        assert_eq!(
-            **completion.value().expect("value"),
-            100
-        );
+        assert_eq!(**completion.value().expect("value"), 100);
     }
 
     #[test]
@@ -1097,8 +990,7 @@ mod tests {
 
         first.mark_running().expect("running");
 
-        first.request_cancel("first task")
-            .expect("cancel");
+        first.request_cancel("first task").expect("cancel");
 
         assert!(first.is_cancellation_requested());
 

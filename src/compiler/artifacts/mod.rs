@@ -259,7 +259,6 @@
 //! - Integration tests compile.
 //! - Rust 1.97 or later is supported.
 
-
 // ============================================================================
 // 1. Canonical artifact model
 // ============================================================================
@@ -267,7 +266,6 @@
 /// Canonical artifact identity, descriptors, payloads, digests,
 /// metadata storage and provenance.
 pub mod artifact;
-
 
 // ============================================================================
 // 2. Artifact manifests
@@ -277,7 +275,6 @@ pub mod artifact;
 /// manifest structural validation.
 pub mod manifest;
 
-
 // ============================================================================
 // 3. Artifact metadata
 // ============================================================================
@@ -285,7 +282,6 @@ pub mod manifest;
 /// Namespaced metadata access, typed values, validation policies
 /// and conflict-aware metadata merging.
 pub mod metadata;
-
 
 // ============================================================================
 // 4. Artifact portability
@@ -295,7 +291,6 @@ pub mod metadata;
 /// and manifest portability assessment.
 pub mod portability;
 
-
 // ============================================================================
 // 5. Artifact validation
 // ============================================================================
@@ -303,7 +298,6 @@ pub mod portability;
 /// Artifact and manifest validation policies, findings,
 /// reports and validation orchestration.
 pub mod validation;
-
 
 // ============================================================================
 // 6. Artifact serialization
@@ -313,164 +307,79 @@ pub mod validation;
 /// configurable input/output budgets and reader/writer interfaces.
 pub mod serialization;
 
-
 // ============================================================================
 // PUBLIC API — ARTIFACT MODEL
 // ============================================================================
 
 pub use self::artifact::{
-    Artifact,
-    ArtifactContentId,
-    ArtifactDescriptor,
-    ArtifactDigest,
-    ArtifactError,
-    ArtifactFormatId,
-    ArtifactIdentifier,
-    ArtifactId,
-    ArtifactKindId,
-    ArtifactMetadata,
-    ArtifactPayload,
-    ArtifactPayloadRef,
-    ArtifactProducerId,
-    ArtifactProvenance,
-    ArtifactResult,
-    ArtifactStoreId,
-    ArtifactTargetRef,
-    DigestAlgorithm,
-    ARTIFACT_MODEL_API_VERSION,
+    Artifact, ArtifactContentId, ArtifactDescriptor, ArtifactDigest, ArtifactError,
+    ArtifactFormatId, ArtifactId, ArtifactIdentifier, ArtifactKindId, ArtifactMetadata,
+    ArtifactPayload, ArtifactPayloadRef, ArtifactProducerId, ArtifactProvenance, ArtifactResult,
+    ArtifactStoreId, ArtifactTargetRef, DigestAlgorithm, ARTIFACT_MODEL_API_VERSION,
     SHA256_ALGORITHM,
 };
-
 
 // ============================================================================
 // PUBLIC API — MANIFESTS
 // ============================================================================
 
 pub use self::manifest::{
-    ArtifactDependency,
-    ArtifactManifest,
-    DependencyKind,
-    ManifestError,
-    ManifestId,
-    ManifestResult,
-    ManifestVersion,
-    ARTIFACT_MANIFEST_SCHEMA_ID,
-    ARTIFACT_MANIFEST_SCHEMA_MAJOR,
-    ARTIFACT_MANIFEST_SCHEMA_MINOR,
-    ARTIFACT_MANIFEST_SCHEMA_PATCH,
+    ArtifactDependency, ArtifactManifest, DependencyKind, ManifestError, ManifestId,
+    ManifestResult, ManifestVersion, ARTIFACT_MANIFEST_SCHEMA_ID, ARTIFACT_MANIFEST_SCHEMA_MAJOR,
+    ARTIFACT_MANIFEST_SCHEMA_MINOR, ARTIFACT_MANIFEST_SCHEMA_PATCH,
     CURRENT_ARTIFACT_MANIFEST_VERSION,
 };
-
 
 // ============================================================================
 // PUBLIC API — METADATA
 // ============================================================================
 
 pub use self::metadata::{
-    merge_metadata,
-    validate_metadata,
-    MetadataAccess,
-    MetadataError,
-    MetadataIssue,
-    MetadataIssueKind,
-    MetadataIssueSeverity,
-    MetadataKey,
-    MetadataMergeReport,
-    MetadataMergeStrategy,
-    MetadataNamespace,
-    MetadataResult,
-    MetadataValidationPolicy,
-    MetadataValidationReport,
-    ARTIFACT_METADATA_NAMESPACE,
-    COMPILER_METADATA_NAMESPACE,
-    METADATA_CONTRACT_VERSION,
-    METADATA_SCHEMA_NAMESPACE,
+    merge_metadata, validate_metadata, MetadataAccess, MetadataError, MetadataIssue,
+    MetadataIssueKind, MetadataIssueSeverity, MetadataKey, MetadataMergeReport,
+    MetadataMergeStrategy, MetadataNamespace, MetadataResult, MetadataValidationPolicy,
+    MetadataValidationReport, ARTIFACT_METADATA_NAMESPACE, COMPILER_METADATA_NAMESPACE,
+    METADATA_CONTRACT_VERSION, METADATA_SCHEMA_NAMESPACE,
 };
-
 
 // ============================================================================
 // PUBLIC API — PORTABILITY
 // ============================================================================
 
 pub use self::portability::{
-    assess_artifact,
-    assess_manifest,
-    ArtifactPortability,
-    ManifestPortabilityInputs,
-    ManifestPortabilityReport,
-    PortabilityAuthorityId,
-    PortabilityClass,
-    PortabilityCounts,
-    PortabilityDeclaration,
-    PortabilityError,
-    PortabilityEvidence,
-    PortabilityEvidenceRef,
-    PortabilityPolicy,
-    PortabilityResult,
-    PORTABILITY_CONTRACT_ID,
-    PORTABILITY_CONTRACT_MAJOR,
-    PORTABILITY_CONTRACT_MINOR,
-    PORTABILITY_CONTRACT_PATCH,
+    assess_artifact, assess_manifest, ArtifactPortability, ManifestPortabilityInputs,
+    ManifestPortabilityReport, PortabilityAuthorityId, PortabilityClass, PortabilityCounts,
+    PortabilityDeclaration, PortabilityError, PortabilityEvidence, PortabilityEvidenceRef,
+    PortabilityPolicy, PortabilityResult, PORTABILITY_CONTRACT_ID, PORTABILITY_CONTRACT_MAJOR,
+    PORTABILITY_CONTRACT_MINOR, PORTABILITY_CONTRACT_PATCH,
 };
-
 
 // ============================================================================
 // PUBLIC API — VALIDATION
 // ============================================================================
 
 pub use self::validation::{
-    validate_artifact,
-    validate_artifact_with_portability,
-    validate_manifest,
-    validate_manifest_with_portability,
-    ArtifactValidationPolicy,
-    ManifestValidationPolicy,
-    ValidationError,
-    ValidationIssue,
-    ValidationIssueKind,
-    ValidationReport,
-    ValidationResult,
-    ValidationSeverity,
-    ValidationStatus,
-    ValidationSubject,
-    ARTIFACT_VALIDATION_CONTRACT_ID,
-    ARTIFACT_VALIDATION_CONTRACT_MAJOR,
-    ARTIFACT_VALIDATION_CONTRACT_MINOR,
+    validate_artifact, validate_artifact_with_portability, validate_manifest,
+    validate_manifest_with_portability, ArtifactValidationPolicy, ManifestValidationPolicy,
+    ValidationError, ValidationIssue, ValidationIssueKind, ValidationReport, ValidationResult,
+    ValidationSeverity, ValidationStatus, ValidationSubject, ARTIFACT_VALIDATION_CONTRACT_ID,
+    ARTIFACT_VALIDATION_CONTRACT_MAJOR, ARTIFACT_VALIDATION_CONTRACT_MINOR,
     ARTIFACT_VALIDATION_CONTRACT_PATCH,
 };
-
 
 // ============================================================================
 // PUBLIC API — SERIALIZATION
 // ============================================================================
 
 pub use self::serialization::{
-    decode_artifact,
-    decode_artifact_from_reader,
-    decode_artifact_with_options,
-    decode_manifest,
-    decode_manifest_from_reader,
-    decode_manifest_with_options,
-    encode_artifact,
-    encode_artifact_to_writer,
-    encode_artifact_with_options,
-    encode_manifest,
-    encode_manifest_to_writer,
-    encode_manifest_with_options,
-    DecodeOptions,
-    EncodeOptions,
-    EncodedDocument,
-    SerializationError,
-    SerializationResult,
-    SerializationVersion,
-    ARTIFACT_DOCUMENT_SCHEMA_ID,
-    CURRENT_SERIALIZATION_FORMAT_VERSION,
-    MANIFEST_DOCUMENT_SCHEMA_ID,
-    SERIALIZATION_FORMAT_MAJOR,
-    SERIALIZATION_FORMAT_MINOR,
-    SERIALIZATION_FORMAT_PATCH,
+    decode_artifact, decode_artifact_from_reader, decode_artifact_with_options, decode_manifest,
+    decode_manifest_from_reader, decode_manifest_with_options, encode_artifact,
+    encode_artifact_to_writer, encode_artifact_with_options, encode_manifest,
+    encode_manifest_to_writer, encode_manifest_with_options, DecodeOptions, EncodeOptions,
+    EncodedDocument, SerializationError, SerializationResult, SerializationVersion,
+    ARTIFACT_DOCUMENT_SCHEMA_ID, CURRENT_SERIALIZATION_FORMAT_VERSION, MANIFEST_DOCUMENT_SCHEMA_ID,
+    SERIALIZATION_FORMAT_MAJOR, SERIALIZATION_FORMAT_MINOR, SERIALIZATION_FORMAT_PATCH,
 };
-
 
 // ============================================================================
 // FACADE TESTS
@@ -482,8 +391,7 @@ mod tests {
 
     #[test]
     fn artifact_facade_exposes_canonical_artifact_identity() {
-        let id = ArtifactId::new("artifact.example")
-            .expect("valid artifact identifier");
+        let id = ArtifactId::new("artifact.example").expect("valid artifact identifier");
 
         assert_eq!(id.as_str(), "artifact.example");
     }
@@ -503,18 +411,14 @@ mod tests {
     fn artifact_facade_exposes_manifest_versioning() {
         let version = ManifestVersion::current();
 
-        assert_eq!(
-            version,
-            CURRENT_ARTIFACT_MANIFEST_VERSION
-        );
+        assert_eq!(version, CURRENT_ARTIFACT_MANIFEST_VERSION);
 
         assert!(version.supports(version));
     }
 
     #[test]
     fn artifact_facade_exposes_serialization_options() {
-        let options = EncodeOptions::new()
-            .with_pretty_output(true);
+        let options = EncodeOptions::new().with_pretty_output(true);
 
         assert!(options.is_pretty());
         assert_eq!(options.max_output_bytes(), None);
@@ -543,15 +447,10 @@ mod tests {
 
     #[test]
     fn artifact_facade_preserves_open_ended_artifact_identifiers() {
-        let kind = ArtifactKindId::new(
-            "future-computational-domain"
-        )
-        .expect("future artifact kinds must be representable");
+        let kind = ArtifactKindId::new("future-computational-domain")
+            .expect("future artifact kinds must be representable");
 
-        assert_eq!(
-            kind.as_str(),
-            "future-computational-domain"
-        );
+        assert_eq!(kind.as_str(), "future-computational-domain");
     }
 
     #[test]
@@ -559,16 +458,10 @@ mod tests {
         let mut metadata = ArtifactMetadata::new();
 
         metadata
-            .insert(
-                "zamani.compiler.example",
-                "portable"
-            )
+            .insert("zamani.compiler.example", "portable")
             .expect("valid metadata");
 
-        assert_eq!(
-            metadata.get("zamani.compiler.example"),
-            Some("portable")
-        );
+        assert_eq!(metadata.get("zamani.compiler.example"), Some("portable"));
     }
 
     #[test]

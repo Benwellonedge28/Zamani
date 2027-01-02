@@ -452,8 +452,7 @@ pub mod resource_overhead;
 /* ========================================================================= */
 
 /// Stable identifier of the QEC benchmarking subsystem.
-pub const QEC_BENCHMARKING_SUBSYSTEM_ID: &str =
-    "zamani.quantum.benchmarking.qec";
+pub const QEC_BENCHMARKING_SUBSYSTEM_ID: &str = "zamani.quantum.benchmarking.qec";
 
 /// Stable API version for the QEC benchmarking namespace.
 ///
@@ -462,8 +461,7 @@ pub const QEC_BENCHMARKING_SUBSYSTEM_ID: &str =
 pub const QEC_BENCHMARKING_API_VERSION: &str = "1.0.0";
 
 /// Stable architecture identifier.
-pub const QEC_BENCHMARKING_ARCHITECTURE: &str =
-    "qec-benchmarking-modular-resource-safe";
+pub const QEC_BENCHMARKING_ARCHITECTURE: &str = "qec-benchmarking-modular-resource-safe";
 
 /* ========================================================================= */
 /* STABLE BENCHMARK IDENTIFIERS                                              */
@@ -488,8 +486,7 @@ pub const THRESHOLD_BENCHMARK_ID: &str = "qec.threshold";
 pub const SURFACE_CODE_BENCHMARK_ID: &str = "qec.surface_code";
 
 /// Resource-overhead benchmark identifier.
-pub const RESOURCE_OVERHEAD_BENCHMARK_ID: &str =
-    "qec.resource_overhead";
+pub const RESOURCE_OVERHEAD_BENCHMARK_ID: &str = "qec.resource_overhead";
 
 /* ========================================================================= */
 /* BENCHMARK FAMILY                                                          */
@@ -558,10 +555,7 @@ impl QecBenchmarkKind {
     pub const fn requires_logical_execution(self) -> bool {
         matches!(
             self,
-            Self::Logical
-                | Self::Threshold
-                | Self::SurfaceCode
-                | Self::ResourceOverhead
+            Self::Logical | Self::Threshold | Self::SurfaceCode | Self::ResourceOverhead
         )
     }
 
@@ -611,6 +605,10 @@ pub const fn benchmark_kinds() -> &'static [QecBenchmarkKind] {
 ///
 /// This structure is informational. It is not an authorization token.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecBenchmarkCapabilities {
     /// Physical error characterization exists.
     pub physical_error: bool,
@@ -664,27 +662,26 @@ pub struct QecBenchmarkCapabilities {
 }
 
 /// Current QEC benchmarking capability inventory.
-pub const QEC_BENCHMARK_CAPABILITIES: QecBenchmarkCapabilities =
-    QecBenchmarkCapabilities {
-        physical_error: true,
-        logical_error: true,
-        syndrome: true,
-        decoder: true,
-        threshold: true,
-        surface_code: true,
-        resource_overhead: true,
+pub const QEC_BENCHMARK_CAPABILITIES: QecBenchmarkCapabilities = QecBenchmarkCapabilities {
+    physical_error: true,
+    logical_error: true,
+    syndrome: true,
+    decoder: true,
+    threshold: true,
+    surface_code: true,
+    resource_overhead: true,
 
-        code_distance_scaling: true,
-        logical_error_per_cycle: true,
-        decoder_latency: true,
-        decoder_throughput: true,
-        detector_statistics: true,
-        correlated_errors: true,
-        resource_scaling: true,
+    code_distance_scaling: true,
+    logical_error_per_cycle: true,
+    decoder_latency: true,
+    decoder_throughput: true,
+    detector_statistics: true,
+    correlated_errors: true,
+    resource_scaling: true,
 
-        simulation: true,
-        hardware_execution: true,
-    };
+    simulation: true,
+    hardware_execution: true,
+};
 
 /* ========================================================================= */
 /* METRIC FAMILIES                                                           */
@@ -813,9 +810,7 @@ pub const fn supports_benchmark(kind: QecBenchmarkKind) -> bool {
 /// allocated registry entry. The universal benchmarking registry can layer a
 /// richer descriptor over it later.
 #[must_use]
-pub const fn benchmark_kind_from_id(
-    id: &str,
-) -> Option<QecBenchmarkKind> {
+pub fn benchmark_kind_from_id(id: &str) -> Option<QecBenchmarkKind> {
     match id {
         PHYSICAL_BENCHMARK_ID => Some(QecBenchmarkKind::Physical),
         LOGICAL_BENCHMARK_ID => Some(QecBenchmarkKind::Logical),
@@ -823,9 +818,7 @@ pub const fn benchmark_kind_from_id(
         DECODER_BENCHMARK_ID => Some(QecBenchmarkKind::Decoder),
         THRESHOLD_BENCHMARK_ID => Some(QecBenchmarkKind::Threshold),
         SURFACE_CODE_BENCHMARK_ID => Some(QecBenchmarkKind::SurfaceCode),
-        RESOURCE_OVERHEAD_BENCHMARK_ID => {
-            Some(QecBenchmarkKind::ResourceOverhead)
-        }
+        RESOURCE_OVERHEAD_BENCHMARK_ID => Some(QecBenchmarkKind::ResourceOverhead),
         _ => None,
     }
 }
@@ -867,6 +860,10 @@ pub const fn metadata() -> QecBenchmarkingMetadata {
 
 /// Result of the QEC benchmarking namespace self-check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct QecBenchmarkingSelfCheck {
     /// Whether all registered benchmark identifiers are unique.
     pub unique_ids: bool,
@@ -947,82 +944,41 @@ mod tests {
 
         assert_eq!(QEC_BENCHMARKING_API_VERSION, "1.0.0");
 
-        assert!(
-            !QEC_BENCHMARKING_ARCHITECTURE.is_empty()
-        );
+        assert!(!QEC_BENCHMARKING_ARCHITECTURE.is_empty());
     }
 
     #[test]
     fn all_current_modules_are_registered() {
         assert_eq!(benchmark_kinds().len(), 7);
 
-        assert_eq!(
-            benchmark_kinds()[0],
-            QecBenchmarkKind::Physical
-        );
+        assert_eq!(benchmark_kinds()[0], QecBenchmarkKind::Physical);
 
-        assert_eq!(
-            benchmark_kinds()[1],
-            QecBenchmarkKind::Logical
-        );
+        assert_eq!(benchmark_kinds()[1], QecBenchmarkKind::Logical);
 
-        assert_eq!(
-            benchmark_kinds()[2],
-            QecBenchmarkKind::Syndrome
-        );
+        assert_eq!(benchmark_kinds()[2], QecBenchmarkKind::Syndrome);
 
-        assert_eq!(
-            benchmark_kinds()[3],
-            QecBenchmarkKind::Decoder
-        );
+        assert_eq!(benchmark_kinds()[3], QecBenchmarkKind::Decoder);
 
-        assert_eq!(
-            benchmark_kinds()[4],
-            QecBenchmarkKind::Threshold
-        );
+        assert_eq!(benchmark_kinds()[4], QecBenchmarkKind::Threshold);
 
-        assert_eq!(
-            benchmark_kinds()[5],
-            QecBenchmarkKind::SurfaceCode
-        );
+        assert_eq!(benchmark_kinds()[5], QecBenchmarkKind::SurfaceCode);
 
-        assert_eq!(
-            benchmark_kinds()[6],
-            QecBenchmarkKind::ResourceOverhead
-        );
+        assert_eq!(benchmark_kinds()[6], QecBenchmarkKind::ResourceOverhead);
     }
 
     #[test]
     fn benchmark_identifiers_are_stable() {
-        assert_eq!(
-            QecBenchmarkKind::Physical.id(),
-            "qec.physical"
-        );
+        assert_eq!(QecBenchmarkKind::Physical.id(), "qec.physical");
 
-        assert_eq!(
-            QecBenchmarkKind::Logical.id(),
-            "qec.logical"
-        );
+        assert_eq!(QecBenchmarkKind::Logical.id(), "qec.logical");
 
-        assert_eq!(
-            QecBenchmarkKind::Syndrome.id(),
-            "qec.syndrome"
-        );
+        assert_eq!(QecBenchmarkKind::Syndrome.id(), "qec.syndrome");
 
-        assert_eq!(
-            QecBenchmarkKind::Decoder.id(),
-            "qec.decoder"
-        );
+        assert_eq!(QecBenchmarkKind::Decoder.id(), "qec.decoder");
 
-        assert_eq!(
-            QecBenchmarkKind::Threshold.id(),
-            "qec.threshold"
-        );
+        assert_eq!(QecBenchmarkKind::Threshold.id(), "qec.threshold");
 
-        assert_eq!(
-            QecBenchmarkKind::SurfaceCode.id(),
-            "qec.surface_code"
-        );
+        assert_eq!(QecBenchmarkKind::SurfaceCode.id(), "qec.surface_code");
 
         assert_eq!(
             QecBenchmarkKind::ResourceOverhead.id(),
@@ -1033,16 +989,10 @@ mod tests {
     #[test]
     fn benchmark_lookup_is_complete() {
         for kind in benchmark_kinds() {
-            assert_eq!(
-                benchmark_kind_from_id(kind.id()),
-                Some(*kind)
-            );
+            assert_eq!(benchmark_kind_from_id(kind.id()), Some(*kind));
         }
 
-        assert_eq!(
-            benchmark_kind_from_id("qec.does_not_exist"),
-            None
-        );
+        assert_eq!(benchmark_kind_from_id("qec.does_not_exist"), None);
     }
 
     #[test]
@@ -1059,66 +1009,38 @@ mod tests {
     fn metadata_is_consistent() {
         let metadata = metadata();
 
-        assert_eq!(
-            metadata.subsystem_id,
-            QEC_BENCHMARKING_SUBSYSTEM_ID
-        );
+        assert_eq!(metadata.subsystem_id, QEC_BENCHMARKING_SUBSYSTEM_ID);
 
-        assert_eq!(
-            metadata.api_version,
-            QEC_BENCHMARKING_API_VERSION
-        );
+        assert_eq!(metadata.api_version, QEC_BENCHMARKING_API_VERSION);
 
-        assert_eq!(
-            metadata.architecture,
-            QEC_BENCHMARKING_ARCHITECTURE
-        );
+        assert_eq!(metadata.architecture, QEC_BENCHMARKING_ARCHITECTURE);
 
-        assert_eq!(
-            metadata.benchmark_count,
-            benchmark_kinds().len()
-        );
+        assert_eq!(metadata.benchmark_count, benchmark_kinds().len());
     }
 
     #[test]
     fn capability_inventory_is_complete() {
-        assert!(QEC_BENCHMARK_CAPABILITIES.physical_error);
-        assert!(QEC_BENCHMARK_CAPABILITIES.logical_error);
-        assert!(QEC_BENCHMARK_CAPABILITIES.syndrome);
-        assert!(QEC_BENCHMARK_CAPABILITIES.decoder);
-        assert!(QEC_BENCHMARK_CAPABILITIES.threshold);
-        assert!(QEC_BENCHMARK_CAPABILITIES.surface_code);
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.resource_overhead
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.physical_error) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.logical_error) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.syndrome) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.threshold) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.surface_code) };
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.resource_overhead) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.code_distance_scaling
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.code_distance_scaling) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.logical_error_per_cycle
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.logical_error_per_cycle) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.decoder_latency
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder_latency) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.decoder_throughput
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.decoder_throughput) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.detector_statistics
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.detector_statistics) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.correlated_errors
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.correlated_errors) };
 
-        assert!(
-            QEC_BENCHMARK_CAPABILITIES.resource_scaling
-        );
+        const { assert!(QEC_BENCHMARK_CAPABILITIES.resource_scaling) };
     }
 
     #[test]
@@ -1153,50 +1075,26 @@ mod tests {
 
     #[test]
     fn scaling_classification_is_stable() {
-        assert!(
-            QecBenchmarkKind::Threshold
-                .is_scaling_experiment()
-        );
+        assert!(QecBenchmarkKind::Threshold.is_scaling_experiment());
 
-        assert!(
-            QecBenchmarkKind::SurfaceCode
-                .is_scaling_experiment()
-        );
+        assert!(QecBenchmarkKind::SurfaceCode.is_scaling_experiment());
 
-        assert!(
-            !QecBenchmarkKind::Physical
-                .is_scaling_experiment()
-        );
+        assert!(!QecBenchmarkKind::Physical.is_scaling_experiment());
     }
 
     #[test]
     fn decoder_classification_is_stable() {
-        assert!(
-            QecBenchmarkKind::Decoder
-                .is_decoder_oriented()
-        );
+        assert!(QecBenchmarkKind::Decoder.is_decoder_oriented());
 
-        assert!(
-            !QecBenchmarkKind::Logical
-                .is_decoder_oriented()
-        );
+        assert!(!QecBenchmarkKind::Logical.is_decoder_oriented());
     }
 
     #[test]
     fn logical_execution_classification_is_stable() {
-        assert!(
-            QecBenchmarkKind::Logical
-                .requires_logical_execution()
-        );
+        assert!(QecBenchmarkKind::Logical.requires_logical_execution());
 
-        assert!(
-            QecBenchmarkKind::Threshold
-                .requires_logical_execution()
-        );
+        assert!(QecBenchmarkKind::Threshold.requires_logical_execution());
 
-        assert!(
-            !QecBenchmarkKind::Physical
-                .requires_logical_execution()
-        );
+        assert!(!QecBenchmarkKind::Physical.requires_logical_execution());
     }
 }

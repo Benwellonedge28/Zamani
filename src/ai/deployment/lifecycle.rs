@@ -388,35 +388,23 @@ impl fmt::Display for AiDeploymentLifecycleError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDeploymentIdentity { message } => {
-                write!(
-                    formatter,
-                    "invalid AI deployment identity: {message}"
-                )
+                write!(formatter, "invalid AI deployment identity: {message}")
             }
 
             Self::InvalidManifest { message } => {
-                write!(
-                    formatter,
-                    "invalid AI deployment manifest: {message}"
-                )
+                write!(formatter, "invalid AI deployment manifest: {message}")
             }
 
             Self::EmptyManifest => {
-                formatter.write_str(
-                    "an AI deployment cannot be registered without artifacts",
-                )
+                formatter.write_str("an AI deployment cannot be registered without artifacts")
             }
 
             Self::AlreadyRegistered => {
-                formatter.write_str(
-                    "AI deployment identity is already registered",
-                )
+                formatter.write_str("AI deployment identity is already registered")
             }
 
             Self::NotRegistered => {
-                formatter.write_str(
-                    "AI deployment identity has not been registered",
-                )
+                formatter.write_str("AI deployment identity has not been registered")
             }
 
             Self::InvalidTransition { from, to } => {
@@ -434,15 +422,11 @@ impl fmt::Display for AiDeploymentLifecycleError {
             }
 
             Self::RevisionExhausted => {
-                formatter.write_str(
-                    "AI deployment lifecycle revision counter exhausted",
-                )
+                formatter.write_str("AI deployment lifecycle revision counter exhausted")
             }
 
             Self::LockPoisoned => {
-                formatter.write_str(
-                    "AI deployment lifecycle state lock was poisoned",
-                )
+                formatter.write_str("AI deployment lifecycle state lock was poisoned")
             }
 
             Self::InternalInvariantViolation { message } => {
@@ -518,17 +502,14 @@ where
         &self,
         deployment_id: K,
         manifest: &AiDeploymentManifest,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         validate_deployment_identity(&deployment_id)?;
 
-        manifest.validate().map_err(|error| {
-            AiDeploymentLifecycleError::InvalidManifest {
+        manifest
+            .validate()
+            .map_err(|error| AiDeploymentLifecycleError::InvalidManifest {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         if manifest.is_empty() {
             return Err(AiDeploymentLifecycleError::EmptyManifest);
@@ -537,9 +518,7 @@ where
         let mut store = self.lock_store()?;
 
         if store.deployments.contains_key(&deployment_id) {
-            return Err(
-                AiDeploymentLifecycleError::AlreadyRegistered,
-            );
+            return Err(AiDeploymentLifecycleError::AlreadyRegistered);
         }
 
         let event = AiDeploymentLifecycleEvent {
@@ -570,14 +549,8 @@ where
     pub fn begin_validation(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Validating,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Validating)
     }
 
     /// Records successful deployment preparation.
@@ -589,14 +562,8 @@ where
     pub fn prepare(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Prepared,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Prepared)
     }
 
     /// Records the beginning of deployment.
@@ -605,14 +572,8 @@ where
     pub fn begin_deployment(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Deploying,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Deploying)
     }
 
     /// Records confirmed activation.
@@ -623,14 +584,8 @@ where
     pub fn activate(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Active,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Active)
     }
 
     /// Begins an update to an existing deployment.
@@ -639,14 +594,8 @@ where
     pub fn begin_update(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Updating,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Updating)
     }
 
     /// Records a deployment degradation.
@@ -657,16 +606,10 @@ where
         &self,
         deployment_id: &K,
         reason: impl Into<String>,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         let reason = validate_reason(reason.into())?;
 
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Degraded { reason },
-        )
+        self.transition(deployment_id, AiDeploymentState::Degraded { reason })
     }
 
     /// Begins rollback.
@@ -680,16 +623,10 @@ where
         &self,
         deployment_id: &K,
         reason: impl Into<String>,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         let reason = validate_reason(reason.into())?;
 
-        self.transition(
-            deployment_id,
-            AiDeploymentState::RollingBack { reason },
-        )
+        self.transition(deployment_id, AiDeploymentState::RollingBack { reason })
     }
 
     /// Records the successful completion of rollback.
@@ -699,14 +636,8 @@ where
     pub fn complete_rollback(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Active,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Active)
     }
 
     /// Begins deployment shutdown.
@@ -716,14 +647,8 @@ where
     pub fn begin_stopping(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Stopping,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Stopping)
     }
 
     /// Records confirmed deployment shutdown.
@@ -733,14 +658,8 @@ where
     pub fn confirm_stopped(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Stopped,
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition(deployment_id, AiDeploymentState::Stopped)
     }
 
     /// Records deployment failure.
@@ -753,10 +672,7 @@ where
         deployment_id: &K,
         error_code: impl Into<String>,
         message: impl Into<String>,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         let error_code = validate_reason(error_code.into())?;
         let message = validate_reason(message.into())?;
 
@@ -778,42 +694,31 @@ where
         &self,
         deployment_id: &K,
         reason: impl Into<String>,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         let reason = validate_reason(reason.into())?;
 
-        self.transition(
-            deployment_id,
-            AiDeploymentState::Cancelled { reason },
-        )
+        self.transition(deployment_id, AiDeploymentState::Cancelled { reason })
     }
 
     /// Returns the current snapshot for one deployment.
     pub fn get(
         &self,
         deployment_id: &K,
-    ) -> Result<
-        Option<AiDeploymentLifecycleSnapshot<K>>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<Option<AiDeploymentLifecycleSnapshot<K>>, AiDeploymentLifecycleError> {
         let store = self.lock_store()?;
 
-        Ok(store.deployments.get(deployment_id).map(|record| {
-            AiDeploymentLifecycleSnapshot {
+        Ok(store
+            .deployments
+            .get(deployment_id)
+            .map(|record| AiDeploymentLifecycleSnapshot {
                 deployment_id: deployment_id.clone(),
                 state: record.state.clone(),
                 revision: record.revision,
-            }
-        }))
+            }))
     }
 
     /// Returns whether a deployment is currently registered.
-    pub fn contains(
-        &self,
-        deployment_id: &K,
-    ) -> Result<bool, AiDeploymentLifecycleError> {
+    pub fn contains(&self, deployment_id: &K) -> Result<bool, AiDeploymentLifecycleError> {
         let store = self.lock_store()?;
 
         Ok(store.deployments.contains_key(deployment_id))
@@ -822,18 +727,14 @@ where
     /// Returns the number of deployments currently tracked by this manager.
     ///
     /// This is an in-process observation, not a global deployment count.
-    pub fn deployment_count(
-        &self,
-    ) -> Result<usize, AiDeploymentLifecycleError> {
+    pub fn deployment_count(&self) -> Result<usize, AiDeploymentLifecycleError> {
         let store = self.lock_store()?;
 
         Ok(store.deployments.len())
     }
 
     /// Returns the number of lifecycle events waiting to be consumed.
-    pub fn pending_event_count(
-        &self,
-    ) -> Result<usize, AiDeploymentLifecycleError> {
+    pub fn pending_event_count(&self) -> Result<usize, AiDeploymentLifecycleError> {
         let store = self.lock_store()?;
 
         Ok(store.events.len())
@@ -850,10 +751,7 @@ where
     /// This method does not provide durable event delivery.
     pub fn drain_events(
         &self,
-    ) -> Result<
-        Vec<AiDeploymentLifecycleEvent<K>>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<Vec<AiDeploymentLifecycleEvent<K>>, AiDeploymentLifecycleError> {
         let mut store = self.lock_store()?;
 
         Ok(std::mem::take(&mut store.events))
@@ -866,21 +764,16 @@ where
     /// using their own deployment identity contract.
     pub fn snapshots(
         &self,
-    ) -> Result<
-        Vec<AiDeploymentLifecycleSnapshot<K>>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<Vec<AiDeploymentLifecycleSnapshot<K>>, AiDeploymentLifecycleError> {
         let store = self.lock_store()?;
 
         Ok(store
             .deployments
             .iter()
-            .map(|(deployment_id, record)| {
-                AiDeploymentLifecycleSnapshot {
-                    deployment_id: deployment_id.clone(),
-                    state: record.state.clone(),
-                    revision: record.revision,
-                }
+            .map(|(deployment_id, record)| AiDeploymentLifecycleSnapshot {
+                deployment_id: deployment_id.clone(),
+                state: record.state.clone(),
+                revision: record.revision,
             })
             .collect())
     }
@@ -895,10 +788,7 @@ where
         &self,
         deployment_id: &K,
         next: AiDeploymentState,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         self.transition_inner(deployment_id, next, None)
     }
 
@@ -912,15 +802,8 @@ where
         deployment_id: &K,
         expected_revision: u64,
         next: AiDeploymentState,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
-        self.transition_inner(
-            deployment_id,
-            next,
-            Some(expected_revision),
-        )
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
+        self.transition_inner(deployment_id, next, Some(expected_revision))
     }
 
     fn transition_inner(
@@ -928,10 +811,7 @@ where
         deployment_id: &K,
         next: AiDeploymentState,
         expected_revision: Option<u64>,
-    ) -> Result<
-        AiDeploymentLifecycleEvent<K>,
-        AiDeploymentLifecycleError,
-    > {
+    ) -> Result<AiDeploymentLifecycleEvent<K>, AiDeploymentLifecycleError> {
         validate_state_payload(&next)?;
 
         let mut store = self.lock_store()?;
@@ -943,22 +823,18 @@ where
 
         if let Some(expected) = expected_revision {
             if record.revision != expected {
-                return Err(
-                    AiDeploymentLifecycleError::RevisionConflict {
-                        expected,
-                        actual: record.revision,
-                    },
-                );
+                return Err(AiDeploymentLifecycleError::RevisionConflict {
+                    expected,
+                    actual: record.revision,
+                });
             }
         }
 
         if !is_transition_allowed(&record.state, &next) {
-            return Err(
-                AiDeploymentLifecycleError::InvalidTransition {
-                    from: record.state.as_str().to_owned(),
-                    to: next.as_str().to_owned(),
-                },
-            );
+            return Err(AiDeploymentLifecycleError::InvalidTransition {
+                from: record.state.as_str().to_owned(),
+                to: next.as_str().to_owned(),
+            });
         }
 
         let revision = record
@@ -978,16 +854,11 @@ where
         // before the record update.
         store.events.push(event.clone());
 
-        let record = store
-            .deployments
-            .get_mut(deployment_id)
-            .ok_or_else(|| {
-                AiDeploymentLifecycleError::InternalInvariantViolation {
-                    message:
-                        "deployment record disappeared while lifecycle lock was held"
-                            .to_owned(),
-                }
-            })?;
+        let record = store.deployments.get_mut(deployment_id).ok_or_else(|| {
+            AiDeploymentLifecycleError::InternalInvariantViolation {
+                message: "deployment record disappeared while lifecycle lock was held".to_owned(),
+            }
+        })?;
 
         record.state = next;
         record.revision = revision;
@@ -995,12 +866,7 @@ where
         Ok(event)
     }
 
-    fn lock_store(
-        &self,
-    ) -> Result<
-        MutexGuard<'_, LifecycleStore<K>>,
-        AiDeploymentLifecycleError,
-    > {
+    fn lock_store(&self) -> Result<MutexGuard<'_, LifecycleStore<K>>, AiDeploymentLifecycleError> {
         self.store
             .lock()
             .map_err(|_| AiDeploymentLifecycleError::LockPoisoned)
@@ -1032,10 +898,7 @@ where
 /// successful activation. A deployment must not become Stopped before
 /// the provider confirms successful shutdown.
 #[must_use]
-pub fn is_transition_allowed(
-    current: &AiDeploymentState,
-    next: &AiDeploymentState,
-) -> bool {
+pub fn is_transition_allowed(current: &AiDeploymentState, next: &AiDeploymentState) -> bool {
     match current {
         AiDeploymentState::Registered => matches!(
             next,
@@ -1101,8 +964,7 @@ pub fn is_transition_allowed(
 
         AiDeploymentState::Stopping => matches!(
             next,
-            AiDeploymentState::Stopped
-                | AiDeploymentState::Failed { .. }
+            AiDeploymentState::Stopped | AiDeploymentState::Failed { .. }
         ),
 
         AiDeploymentState::Stopped
@@ -1115,63 +977,45 @@ pub fn is_transition_allowed(
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_deployment_identity<K>(
-    deployment_id: &K,
-) -> Result<(), AiDeploymentLifecycleError>
+fn validate_deployment_identity<K>(deployment_id: &K) -> Result<(), AiDeploymentLifecycleError>
 where
     K: fmt::Debug,
 {
     let identity = format!("{deployment_id:?}");
 
     if identity.trim().is_empty() {
-        return Err(
-            AiDeploymentLifecycleError::InvalidDeploymentIdentity {
-                message: "deployment identity must not be empty".to_owned(),
-            },
-        );
+        return Err(AiDeploymentLifecycleError::InvalidDeploymentIdentity {
+            message: "deployment identity must not be empty".to_owned(),
+        });
     }
 
     if identity.chars().any(char::is_control) {
-        return Err(
-            AiDeploymentLifecycleError::InvalidDeploymentIdentity {
-                message:
-                    "deployment identity debug representation contains control characters"
-                        .to_owned(),
-            },
-        );
+        return Err(AiDeploymentLifecycleError::InvalidDeploymentIdentity {
+            message: "deployment identity debug representation contains control characters"
+                .to_owned(),
+        });
     }
 
     Ok(())
 }
 
-fn validate_reason(
-    value: String,
-) -> Result<String, AiDeploymentLifecycleError> {
+fn validate_reason(value: String) -> Result<String, AiDeploymentLifecycleError> {
     if value.trim().is_empty() {
-        return Err(
-            AiDeploymentLifecycleError::InternalInvariantViolation {
-                message: "lifecycle reason or error description must not be empty"
-                    .to_owned(),
-            },
-        );
+        return Err(AiDeploymentLifecycleError::InternalInvariantViolation {
+            message: "lifecycle reason or error description must not be empty".to_owned(),
+        });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            AiDeploymentLifecycleError::InternalInvariantViolation {
-                message:
-                    "lifecycle reason or error description contains control characters"
-                        .to_owned(),
-            },
-        );
+        return Err(AiDeploymentLifecycleError::InternalInvariantViolation {
+            message: "lifecycle reason or error description contains control characters".to_owned(),
+        });
     }
 
     Ok(value)
 }
 
-fn validate_state_payload(
-    state: &AiDeploymentState,
-) -> Result<(), AiDeploymentLifecycleError> {
+fn validate_state_payload(state: &AiDeploymentState) -> Result<(), AiDeploymentLifecycleError> {
     match state {
         AiDeploymentState::Degraded { reason }
         | AiDeploymentState::RollingBack { reason }
@@ -1241,30 +1085,12 @@ mod tests {
     #[test]
     fn normal_deployment_transition_path_is_valid() {
         let transitions = [
-            (
-                AiDeploymentState::Registered,
-                AiDeploymentState::Validating,
-            ),
-            (
-                AiDeploymentState::Validating,
-                AiDeploymentState::Prepared,
-            ),
-            (
-                AiDeploymentState::Prepared,
-                AiDeploymentState::Deploying,
-            ),
-            (
-                AiDeploymentState::Deploying,
-                AiDeploymentState::Active,
-            ),
-            (
-                AiDeploymentState::Active,
-                AiDeploymentState::Stopping,
-            ),
-            (
-                AiDeploymentState::Stopping,
-                AiDeploymentState::Stopped,
-            ),
+            (AiDeploymentState::Registered, AiDeploymentState::Validating),
+            (AiDeploymentState::Validating, AiDeploymentState::Prepared),
+            (AiDeploymentState::Prepared, AiDeploymentState::Deploying),
+            (AiDeploymentState::Deploying, AiDeploymentState::Active),
+            (AiDeploymentState::Active, AiDeploymentState::Stopping),
+            (AiDeploymentState::Stopping, AiDeploymentState::Stopped),
         ];
 
         for (current, next) in transitions {
@@ -1434,17 +1260,12 @@ mod tests {
 
     #[test]
     fn control_characters_in_reason_are_rejected() {
-        assert!(
-            validate_reason("invalid\nreason".to_owned()).is_err()
-        );
+        assert!(validate_reason("invalid\nreason".to_owned()).is_err());
     }
 
     #[test]
     fn state_identifiers_are_stable() {
-        assert_eq!(
-            AiDeploymentState::Registered.as_str(),
-            "registered"
-        );
+        assert_eq!(AiDeploymentState::Registered.as_str(), "registered");
 
         assert_eq!(
             AiDeploymentState::RollingBack {
@@ -1454,28 +1275,20 @@ mod tests {
             "rolling_back"
         );
 
-        assert_eq!(
-            AiDeploymentState::Stopped.as_str(),
-            "stopped"
-        );
+        assert_eq!(AiDeploymentState::Stopped.as_str(), "stopped");
     }
 
     #[test]
     fn unknown_deployment_is_not_implicitly_created() {
         let lifecycle = AiDeploymentLifecycle::<String>::new();
 
-        let result = lifecycle.begin_validation(
-            &"unknown-deployment".to_owned(),
-        );
+        let result = lifecycle.begin_validation(&"unknown-deployment".to_owned());
 
         assert_eq!(
             result.unwrap_err(),
             AiDeploymentLifecycleError::NotRegistered
         );
 
-        assert_eq!(
-            lifecycle.deployment_count().unwrap(),
-            0
-        );
+        assert_eq!(lifecycle.deployment_count().unwrap(), 0);
     }
 }

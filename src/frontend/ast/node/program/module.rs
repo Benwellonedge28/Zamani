@@ -430,16 +430,8 @@ impl Module {
     /// The supplied `node` must have `CoreNodeKind::Module` as its kind.
     /// Call [`Module::try_new`] when construction-time validation is required.
     #[must_use]
-    pub fn new(
-        node: Node,
-        name: Option<String>,
-        items: Vec<NodeId>,
-    ) -> Self {
-        Self {
-            node,
-            name,
-            items,
-        }
+    pub const fn new(node: Node, name: Option<String>, items: Vec<NodeId>) -> Self {
+        Self { node, name, items }
     }
 
     /// Creates a module while validating its local invariants.
@@ -459,11 +451,7 @@ impl Module {
         name: Option<String>,
         items: Vec<NodeId>,
     ) -> Result<Self, ModuleError> {
-        let module = Self {
-            node,
-            name,
-            items,
-        };
+        let module = Self { node, name, items };
 
         module.validate_local()?;
 
@@ -475,23 +463,26 @@ impl Module {
     /// This is useful for parser recovery and incremental construction.
     ///
     /// The caller must still provide a node whose kind is `Module`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn empty(node: Node) -> Result<Self, ModuleError> {
         Self::try_new(node, None, Vec::new())
     }
 
     /// Creates an empty named module.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
     pub fn named(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
         name: impl Into<String>,
     ) -> Result<Self, ModuleError> {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Module),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Module), span, metadata);
 
         Self::try_new(node, Some(name.into()), Vec::new())
     }
@@ -499,7 +490,7 @@ impl Module {
     /// Returns the underlying common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -508,41 +499,41 @@ impl Module {
     /// Mutation is restricted to the common node API, primarily metadata and
     /// controlled source transformations.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity of the module.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the module node kind.
     #[inline]
     #[must_use]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span of the module.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns module metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable module metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -561,24 +552,21 @@ impl Module {
     ///
     /// Semantic analysis must not use the AST as a mutable symbol table.
     #[inline]
-    pub fn name_mut(&mut self) -> &mut Option<String> {
+    pub const fn name_mut(&mut self) -> &mut Option<String> {
         &mut self.name
     }
 
     /// Replaces the source-level module name.
     ///
     /// Returns the previous name.
-    pub fn replace_name(
-        &mut self,
-        name: Option<String>,
-    ) -> Option<String> {
+    pub const fn replace_name(&mut self, name: Option<String>) -> Option<String> {
         std::mem::replace(&mut self.name, name)
     }
 
     /// Returns whether this module has a source-level name.
     #[inline]
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         self.name.is_some()
     }
 
@@ -598,21 +586,21 @@ impl Module {
     /// [`Module::push_item`], [`Module::insert_item`], [`Module::remove_item`],
     /// and [`Module::clear_items`] when possible.
     #[inline]
-    pub fn items_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn items_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.items
     }
 
     /// Returns the number of direct child nodes.
     #[inline]
     #[must_use]
-    pub fn item_count(&self) -> usize {
+    pub const fn item_count(&self) -> usize {
         self.items.len()
     }
 
     /// Returns whether the module contains no direct children.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.items.is_empty()
     }
 
@@ -652,10 +640,11 @@ impl Module {
     ///
     /// This method does not verify that the ID resolves to a particular node
     /// because resolution requires the enclosing AST store.
-    pub fn push_item(
-        &mut self,
-        item: NodeId,
-    ) -> Result<(), ModuleError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
+    pub fn push_item(&mut self, item: NodeId) -> Result<(), ModuleError> {
         self.validate_child_id(item)?;
 
         self.items.push(item);
@@ -667,10 +656,11 @@ impl Module {
     ///
     /// The operation is transactional: if any child would violate a local
     /// invariant, no children are added.
-    pub fn extend_items<I>(
-        &mut self,
-        items: I,
-    ) -> Result<(), ModuleError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
+    pub fn extend_items<I>(&mut self, items: I) -> Result<(), ModuleError>
     where
         I: IntoIterator<Item = NodeId>,
     {
@@ -686,11 +676,11 @@ impl Module {
     /// Inserts a child at `index`.
     ///
     /// Existing children at or after the index are shifted to preserve order.
-    pub fn insert_item(
-        &mut self,
-        index: usize,
-        item: NodeId,
-    ) -> Result<(), ModuleError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an insertion/removal index is outside the valid sequence.
+    pub fn insert_item(&mut self, index: usize, item: NodeId) -> Result<(), ModuleError> {
         if index > self.items.len() {
             return Err(ModuleError::IndexOutOfBounds {
                 index,
@@ -706,10 +696,11 @@ impl Module {
     }
 
     /// Removes and returns the child at `index`.
-    pub fn remove_item(
-        &mut self,
-        index: usize,
-    ) -> Result<NodeId, ModuleError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: an insertion/removal index is outside the valid sequence.
+    pub fn remove_item(&mut self, index: usize) -> Result<NodeId, ModuleError> {
         if index >= self.items.len() {
             return Err(ModuleError::IndexOutOfBounds {
                 index,
@@ -729,10 +720,11 @@ impl Module {
     /// Replaces all direct children.
     ///
     /// The operation is transactional.
-    pub fn replace_items(
-        &mut self,
-        items: Vec<NodeId>,
-    ) -> Result<Vec<NodeId>, ModuleError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] when a structural invariant does not hold.
+    pub fn replace_items(&mut self, items: Vec<NodeId>) -> Result<Vec<NodeId>, ModuleError> {
         self.validate_additions(&items)?;
 
         Ok(std::mem::replace(&mut self.items, items))
@@ -757,6 +749,10 @@ impl Module {
     ///
     /// This intentionally does not verify that child IDs resolve to actual
     /// nodes. That is the responsibility of the AST graph/store validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ModuleError`] in these cases: the supplied common node does not have the `Module` node kind; a module cannot directly contain itself; the same child node was added more than once.
     pub fn validate_local(&self) -> Result<(), ModuleError> {
         match self.node.kind().as_core() {
             Some(CoreNodeKind::Module) => {}
@@ -801,7 +797,7 @@ impl Module {
         ModuleDiagnosticSummary {
             id: self.id(),
             name: self.name.clone(),
-            span: self.span().clone(),
+            span: *self.span(),
             item_count: self.items.len(),
         }
     }
@@ -813,10 +809,7 @@ impl Module {
         MODULE_AST_SCHEMA_VERSION
     }
 
-    fn validate_child_id(
-        &self,
-        item: NodeId,
-    ) -> Result<(), ModuleError> {
+    fn validate_child_id(&self, item: NodeId) -> Result<(), ModuleError> {
         if item == self.id() {
             return Err(ModuleError::SelfReference {
                 module_id: self.id(),
@@ -835,10 +828,7 @@ impl Module {
         Ok(())
     }
 
-    fn validate_additions(
-        &self,
-        additions: &[NodeId],
-    ) -> Result<(), ModuleError> {
+    fn validate_additions(&self, additions: &[NodeId]) -> Result<(), ModuleError> {
         let mut seen: Vec<NodeId> = Vec::with_capacity(additions.len());
 
         for (offset, item) in additions.iter().copied().enumerate() {
@@ -897,22 +887,17 @@ pub struct ModuleDiagnosticSummary {
 }
 
 impl fmt::Display for ModuleDiagnosticSummary {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.name {
             Some(name) => write!(
                 formatter,
                 "module `{name}` with {} item(s) at {}",
-                self.item_count,
-                self.span
+                self.item_count, self.span
             ),
             None => write!(
                 formatter,
                 "anonymous module with {} item(s) at {}",
-                self.item_count,
-                self.span
+                self.item_count, self.span
             ),
         }
     }
@@ -962,10 +947,7 @@ pub enum ModuleError {
 }
 
 impl fmt::Display for ModuleError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeKind { expected, actual } => {
                 write!(
@@ -1024,8 +1006,8 @@ impl super::super::node::AstNode for Module {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
+    use super::*;
 
     fn test_node(id: u64) -> Node {
         Node::new(
@@ -1042,8 +1024,7 @@ mod tests {
 
     #[test]
     fn creates_empty_module() {
-        let module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let module = Module::empty(test_node(1)).expect("module should be valid");
 
         assert_eq!(module.id().get(), 1);
         assert_eq!(module.kind().as_core(), Some(CoreNodeKind::Module));
@@ -1067,8 +1048,7 @@ mod tests {
 
     #[test]
     fn preserves_child_order() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
         module.push_item(test_child(2)).expect("child 2");
         module.push_item(test_child(3)).expect("child 3");
@@ -1076,101 +1056,73 @@ mod tests {
 
         assert_eq!(
             module.items(),
-            &[
-                test_child(2),
-                test_child(3),
-                test_child(4),
-            ]
+            &[test_child(2), test_child(3), test_child(4),]
         );
     }
 
     #[test]
     fn rejects_self_reference() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
         let error = module
             .push_item(test_child(1))
             .expect_err("self reference must fail");
 
-        assert!(matches!(
-            error,
-            ModuleError::SelfReference { .. }
-        ));
+        assert!(matches!(error, ModuleError::SelfReference { .. }));
     }
 
     #[test]
     fn rejects_duplicate_children() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
-        module.push_item(test_child(2))
+        module
+            .push_item(test_child(2))
             .expect("first child should succeed");
 
         let error = module
             .push_item(test_child(2))
             .expect_err("duplicate must fail");
 
-        assert!(matches!(
-            error,
-            ModuleError::DuplicateChild { .. }
-        ));
+        assert!(matches!(error, ModuleError::DuplicateChild { .. }));
 
         assert_eq!(module.item_count(), 1);
     }
 
     #[test]
     fn transactional_extend_rejects_invalid_batch() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
-        module.push_item(test_child(2))
+        module
+            .push_item(test_child(2))
             .expect("initial child should succeed");
 
-        let error = module.extend_items([
-            test_child(3),
-            test_child(2),
-            test_child(4),
-        ]);
+        let error = module.extend_items([test_child(3), test_child(2), test_child(4)]);
 
-        assert!(matches!(
-            error,
-            Err(ModuleError::DuplicateChild { .. })
-        ));
+        assert!(matches!(error, Err(ModuleError::DuplicateChild { .. })));
 
-        assert_eq!(
-            module.items(),
-            &[test_child(2)]
-        );
+        assert_eq!(module.items(), &[test_child(2)]);
     }
 
     #[test]
     fn transactional_replace_rejects_invalid_batch() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
-        module.push_item(test_child(2))
+        module
+            .push_item(test_child(2))
             .expect("initial child should succeed");
 
         let original = module.items().to_vec();
 
-        let error = module.replace_items(vec![
-            test_child(3),
-            test_child(3),
-        ]);
+        let error = module.replace_items(vec![test_child(3), test_child(3)]);
 
-        assert!(matches!(
-            error,
-            Err(ModuleError::DuplicateChild { .. })
-        ));
+        assert!(matches!(error, Err(ModuleError::DuplicateChild { .. })));
 
         assert_eq!(module.items(), original.as_slice());
     }
 
     #[test]
     fn insert_preserves_order() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
         module.push_item(test_child(2)).expect("child 2");
         module.push_item(test_child(4)).expect("child 4");
@@ -1181,25 +1133,18 @@ mod tests {
 
         assert_eq!(
             module.items(),
-            &[
-                test_child(2),
-                test_child(3),
-                test_child(4),
-            ]
+            &[test_child(2), test_child(3), test_child(4),]
         );
     }
 
     #[test]
     fn remove_returns_original_child() {
-        let mut module = Module::empty(test_node(1))
-            .expect("module should be valid");
+        let mut module = Module::empty(test_node(1)).expect("module should be valid");
 
         module.push_item(test_child(2)).expect("child 2");
         module.push_item(test_child(3)).expect("child 3");
 
-        let removed = module
-            .remove_item(0)
-            .expect("removal should succeed");
+        let removed = module.remove_item(0).expect("removal should succeed");
 
         assert_eq!(removed, test_child(2));
         assert_eq!(module.items(), &[test_child(3)]);
@@ -1210,11 +1155,7 @@ mod tests {
         let module = Module::new(
             test_node(1),
             Some(String::from("valid")),
-            vec![
-                test_child(2),
-                test_child(3),
-                test_child(4),
-            ],
+            vec![test_child(2), test_child(3), test_child(4)],
         );
 
         module
@@ -1231,17 +1172,10 @@ mod tests {
             NodeMetadata::default(),
         );
 
-        let error = Module::try_new(
-            node,
-            Some(String::from("invalid")),
-            Vec::new(),
-        )
-        .expect_err("function node cannot construct a module");
+        let error = Module::try_new(node, Some(String::from("invalid")), Vec::new())
+            .expect_err("function node cannot construct a module");
 
-        assert!(matches!(
-            error,
-            ModuleError::InvalidNodeKind { .. }
-        ));
+        assert!(matches!(error, ModuleError::InvalidNodeKind { .. }));
     }
 
     #[test]

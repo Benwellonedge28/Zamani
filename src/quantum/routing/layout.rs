@@ -190,10 +190,7 @@ use crate::quantum::routing::errors::{RoutingError, RoutingResult};
 use crate::quantum::routing::mapping::{MappingError, QubitMapping};
 use crate::quantum::routing::topology::PhysicalTopology;
 use crate::quantum::routing::types::{
-    LogicalQubitId,
-    PhysicalQubitId,
-    QubitInteraction,
-    QubitRole,
+    LogicalQubitId, PhysicalQubitId, QubitInteraction, QubitRole,
 };
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -244,35 +241,22 @@ pub enum LayoutError {
     EmptyLogicalProgram,
 
     /// More logical qubits were supplied than the selected hardware can host.
-    InsufficientPhysicalQubits {
-        logical: usize,
-        physical: usize,
-    },
+    InsufficientPhysicalQubits { logical: usize, physical: usize },
 
     /// A logical qubit was repeated.
-    DuplicateLogicalQubit {
-        qubit: LogicalQubitId,
-    },
+    DuplicateLogicalQubit { qubit: LogicalQubitId },
 
     /// A fixed mapping contains a logical qubit not present in the input.
-    UnknownFixedLogicalQubit {
-        qubit: LogicalQubitId,
-    },
+    UnknownFixedLogicalQubit { qubit: LogicalQubitId },
 
     /// A fixed mapping uses a physical qubit that is not part of the topology.
-    InvalidFixedPhysicalQubit {
-        qubit: PhysicalQubitId,
-    },
+    InvalidFixedPhysicalQubit { qubit: PhysicalQubitId },
 
     /// A fixed mapping uses an unavailable physical qubit.
-    UnavailableFixedPhysicalQubit {
-        qubit: PhysicalQubitId,
-    },
+    UnavailableFixedPhysicalQubit { qubit: PhysicalQubitId },
 
     /// A fixed mapping is not injective.
-    FixedMappingCollision {
-        physical: PhysicalQubitId,
-    },
+    FixedMappingCollision { physical: PhysicalQubitId },
 
     /// A required logical role cannot be placed.
     NoEligiblePhysicalQubit {
@@ -287,20 +271,13 @@ pub enum LayoutError {
     },
 
     /// A custom strategy was requested but no implementation was supplied.
-    CustomStrategyUnavailable {
-        name: String,
-    },
+    CustomStrategyUnavailable { name: String },
 
     /// A required interaction references an unknown logical qubit.
-    UnknownInteractionQubit {
-        qubit: LogicalQubitId,
-    },
+    UnknownInteractionQubit { qubit: LogicalQubitId },
 
     /// A configuration value is invalid.
-    InvalidConfiguration {
-        field: String,
-        detail: String,
-    },
+    InvalidConfiguration { field: String, detail: String },
 
     /// A configured resource bound was exceeded.
     ResourceLimitExceeded {
@@ -310,19 +287,13 @@ pub enum LayoutError {
     },
 
     /// A mapping implementation rejected the generated placement.
-    MappingFailure {
-        detail: String,
-    },
+    MappingFailure { detail: String },
 
     /// A topology invariant required by layout was violated.
-    TopologyFailure {
-        detail: String,
-    },
+    TopologyFailure { detail: String },
 
     /// An internal layout invariant was violated.
-    InvariantViolation {
-        detail: String,
-    },
+    InvariantViolation { detail: String },
 }
 
 impl fmt::Display for LayoutError {
@@ -486,6 +457,10 @@ impl LayoutConfig {
     }
 
     /// Validates layout resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A configuration value is invalid.
     pub fn validate(&self) -> Result<(), LayoutError> {
         if self.max_logical_qubits == 0 {
             return Err(LayoutError::InvalidConfiguration {
@@ -497,9 +472,7 @@ impl LayoutConfig {
         if self.max_logical_qubits > MAX_LAYOUT_LOGICAL_QUBITS {
             return Err(LayoutError::InvalidConfiguration {
                 field: "max_logical_qubits".to_string(),
-                detail: format!(
-                    "must not exceed {MAX_LAYOUT_LOGICAL_QUBITS}"
-                ),
+                detail: format!("must not exceed {MAX_LAYOUT_LOGICAL_QUBITS}"),
             });
         }
 
@@ -513,9 +486,7 @@ impl LayoutConfig {
         if self.max_interactions > MAX_LAYOUT_INTERACTIONS {
             return Err(LayoutError::InvalidConfiguration {
                 field: "max_interactions".to_string(),
-                detail: format!(
-                    "must not exceed {MAX_LAYOUT_INTERACTIONS}"
-                ),
+                detail: format!("must not exceed {MAX_LAYOUT_INTERACTIONS}"),
             });
         }
 
@@ -587,8 +558,8 @@ impl LogicalQubitSpec {
 /// the information layout actually needs:
 ///
 /// - logical qubit identities;
-//! - logical roles;
-//! - interaction graph;
+/// - logical roles;
+/// - interaction graph;
 /// - optional caller-provided mapping.
 #[derive(Debug, Clone)]
 pub struct LayoutInput {
@@ -606,6 +577,10 @@ pub struct LayoutInput {
 
 impl LayoutInput {
     /// Creates a layout input.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the arguments are invalid.
     pub fn new(
         logical_qubits: Vec<LogicalQubitSpec>,
         interactions: Vec<QubitInteraction>,
@@ -614,6 +589,10 @@ impl LayoutInput {
     }
 
     /// Creates a layout input with an optional fixed mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when `validate_logical_qubits` or `validate_interactions` fails.
     pub fn with_fixed_mapping(
         logical_qubits: Vec<LogicalQubitSpec>,
         interactions: Vec<QubitInteraction>,
@@ -643,19 +622,19 @@ impl LayoutInput {
 
     /// Returns the caller-supplied mapping, if any.
     #[must_use]
-    pub fn fixed_mapping(&self) -> Option<&QubitMapping> {
+    pub const fn fixed_mapping(&self) -> Option<&QubitMapping> {
         self.fixed_mapping.as_ref()
     }
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of interactions.
     #[must_use]
-    pub fn interaction_count(&self) -> usize {
+    pub const fn interaction_count(&self) -> usize {
         self.interactions.len()
     }
 }
@@ -762,9 +741,7 @@ impl Layout {
         quality: LayoutQuality,
         statistics: LayoutStatistics,
     ) -> Result<Self, LayoutError> {
-        mapping
-            .validate()
-            .map_err(LayoutError::from)?;
+        mapping.validate().map_err(LayoutError::from)?;
 
         Ok(Self {
             mapping,
@@ -776,7 +753,7 @@ impl Layout {
 
     /// Returns the initial mapping.
     #[must_use]
-    pub fn mapping(&self) -> &QubitMapping {
+    pub const fn mapping(&self) -> &QubitMapping {
         &self.mapping
     }
 
@@ -788,7 +765,7 @@ impl Layout {
 
     /// Returns the selected strategy.
     #[must_use]
-    pub fn strategy(&self) -> &LayoutStrategy {
+    pub const fn strategy(&self) -> &LayoutStrategy {
         &self.strategy
     }
 
@@ -800,25 +777,19 @@ impl Layout {
 
     /// Returns construction statistics.
     #[must_use]
-    pub fn statistics(&self) -> &LayoutStatistics {
+    pub const fn statistics(&self) -> &LayoutStatistics {
         &self.statistics
     }
 
     /// Returns the physical location of a logical qubit.
     #[must_use]
-    pub fn physical_of(
-        &self,
-        logical: LogicalQubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_of(&self, logical: LogicalQubitId) -> Option<PhysicalQubitId> {
         self.mapping.physical_of(logical)
     }
 
     /// Returns the logical occupant of a physical qubit.
     #[must_use]
-    pub fn logical_at(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<LogicalQubitId> {
+    pub fn logical_at(&self, physical: PhysicalQubitId) -> Option<LogicalQubitId> {
         self.mapping.logical_at(physical)
     }
 }
@@ -845,6 +816,10 @@ pub trait LayoutStrategyEngine: Send + Sync {
     fn strategy(&self) -> LayoutStrategy;
 
     /// Computes an initial logical-to-physical layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] when the computation fails.
     fn compute(
         &self,
         input: &LayoutInput,
@@ -887,34 +862,31 @@ impl LayoutStrategyEngine for TrivialLayout {
 
         ensure_capacity(input, topology, config)?;
 
-        let physical = eligible_physical_qubits(
-            topology,
-            config.allow_unavailable,
-        );
+        let physical = eligible_physical_qubits(topology, config.allow_unavailable);
 
         let mut mapping = QubitMapping::new();
         let mut candidates_examined = 0usize;
 
         for (index, logical) in input.logical_qubits().iter().enumerate() {
-            let physical_qubit = physical
-                .get(index)
-                .copied()
-                .ok_or(LayoutError::NoEligiblePhysicalQubit {
-                    logical: logical.id,
-                    role: logical.role,
-                })?;
+            let physical_qubit =
+                physical
+                    .get(index)
+                    .copied()
+                    .ok_or(LayoutError::NoEligiblePhysicalQubit {
+                        logical: logical.id,
+                        role: logical.role,
+                    })?;
 
-            candidates_examined = candidates_examined
-                .checked_add(1)
-                .ok_or_else(|| LayoutError::InvariantViolation {
+            candidates_examined = candidates_examined.checked_add(1).ok_or_else(|| {
+                LayoutError::InvariantViolation {
                     detail: "candidate counter overflow".to_string(),
-                })?;
+                }
+            })?;
 
             mapping.assign(logical.id, physical_qubit)?;
         }
 
-        let quality =
-            calculate_quality(input, topology, &mapping)?;
+        let quality = calculate_quality(input, topology, &mapping)?;
 
         let statistics = LayoutStatistics {
             strategy: self.strategy().name().to_string(),
@@ -926,12 +898,7 @@ impl LayoutStrategyEngine for TrivialLayout {
             deterministic: config.deterministic,
         };
 
-        Layout::new(
-            mapping,
-            self.strategy(),
-            quality,
-            statistics,
-        )
+        Layout::new(mapping, self.strategy(), quality, statistics)
     }
 }
 
@@ -960,23 +927,15 @@ impl LayoutStrategyEngine for DenseLayout {
         validate_topology(topology)?;
         ensure_capacity(input, topology, config)?;
 
-        let physical =
-            eligible_physical_qubits(topology, config.allow_unavailable);
+        let physical = eligible_physical_qubits(topology, config.allow_unavailable);
 
-        let logical_order =
-            logical_order_by_interaction_degree(input);
+        let logical_order = logical_order_by_interaction_degree(input);
 
-        let physical_order =
-            physical_order_by_connectivity(topology, &physical);
+        let physical_order = physical_order_by_connectivity(topology, &physical);
 
-        let mapping = assign_ordered(
-            &logical_order,
-            &physical_order,
-            topology,
-        )?;
+        let mapping = assign_ordered(&logical_order, &physical_order, topology)?;
 
-        let quality =
-            calculate_quality(input, topology, &mapping)?;
+        let quality = calculate_quality(input, topology, &mapping)?;
 
         let statistics = LayoutStatistics {
             strategy: self.strategy().name().to_string(),
@@ -988,12 +947,7 @@ impl LayoutStrategyEngine for DenseLayout {
             deterministic: config.deterministic,
         };
 
-        Layout::new(
-            mapping,
-            self.strategy(),
-            quality,
-            statistics,
-        )
+        Layout::new(mapping, self.strategy(), quality, statistics)
     }
 }
 
@@ -1034,11 +988,9 @@ impl LayoutStrategyEngine for InteractionGraphLayout {
         validate_topology(topology)?;
         ensure_capacity(input, topology, config)?;
 
-        let physical =
-            eligible_physical_qubits(topology, config.allow_unavailable);
+        let physical = eligible_physical_qubits(topology, config.allow_unavailable);
 
-        let interaction_graph =
-            InteractionGraph::build(input)?;
+        let interaction_graph = InteractionGraph::build(input)?;
 
         let mut mapping = QubitMapping::new();
 
@@ -1048,40 +1000,32 @@ impl LayoutStrategyEngine for InteractionGraphLayout {
             .copied()
             .ok_or(LayoutError::EmptyLogicalProgram)?;
 
-        let first_physical = choose_best_seed_physical(
-            topology,
-            &physical,
-            &interaction_graph,
-        )?;
+        let first_physical = choose_best_seed_physical(topology, &physical, &interaction_graph)?;
 
         mapping.assign(first_logical, first_physical)?;
 
-        let mut placed: BTreeSet<LogicalQubitId> =
-            BTreeSet::new();
+        let mut placed: BTreeSet<LogicalQubitId> = BTreeSet::new();
         placed.insert(first_logical);
 
         let logical_count = input.logical_qubit_count();
 
         while placed.len() < logical_count {
-            let next_logical =
-                choose_next_logical(&interaction_graph, &placed)?;
+            let next_logical = choose_next_logical(&interaction_graph, &placed)?;
 
-            let physical_qubit =
-                choose_best_physical_for_logical(
-                    next_logical,
-                    &interaction_graph,
-                    &mapping,
-                    topology,
-                    &physical,
-                    config,
-                )?;
+            let physical_qubit = choose_best_physical_for_logical(
+                next_logical,
+                &interaction_graph,
+                &mapping,
+                topology,
+                &physical,
+                config,
+            )?;
 
             mapping.assign(next_logical, physical_qubit)?;
             placed.insert(next_logical);
         }
 
-        let quality =
-            calculate_quality(input, topology, &mapping)?;
+        let quality = calculate_quality(input, topology, &mapping)?;
 
         let statistics = LayoutStatistics {
             strategy: self.strategy().name().to_string(),
@@ -1093,12 +1037,7 @@ impl LayoutStrategyEngine for InteractionGraphLayout {
             deterministic: config.deterministic,
         };
 
-        Layout::new(
-            mapping,
-            self.strategy(),
-            quality,
-            statistics,
-        )
+        Layout::new(mapping, self.strategy(), quality, statistics)
     }
 }
 
@@ -1143,13 +1082,11 @@ impl LayoutStrategyEngine for NoiseAwareLayout {
          * changing Layout, LayoutInput, or LayoutStrategyEngine.
          */
         let dense = DenseLayout;
-        let mut layout =
-            dense.compute(input, topology, config)?;
+        let mut layout = dense.compute(input, topology, config)?;
 
         layout.strategy = self.strategy();
 
-        layout.statistics.strategy =
-            self.strategy().name().to_string();
+        layout.statistics.strategy = self.strategy().name().to_string();
 
         Ok(layout)
     }
@@ -1182,15 +1119,12 @@ impl LayoutStrategyEngine for SabreLayout {
         topology: &PhysicalTopology,
         config: &LayoutConfig,
     ) -> Result<Layout, LayoutError> {
-        let interaction =
-            InteractionGraphLayout;
+        let interaction = InteractionGraphLayout;
 
-        let mut layout =
-            interaction.compute(input, topology, config)?;
+        let mut layout = interaction.compute(input, topology, config)?;
 
         layout.strategy = self.strategy();
-        layout.statistics.strategy =
-            self.strategy().name().to_string();
+        layout.statistics.strategy = self.strategy().name().to_string();
 
         Ok(layout)
     }
@@ -1217,26 +1151,18 @@ impl LayoutStrategyEngine for FixedLayout {
         validate_topology(topology)?;
         ensure_capacity(input, topology, config)?;
 
-        let supplied =
-            input.fixed_mapping().ok_or_else(|| {
-                LayoutError::InvalidConfiguration {
-                    field: "fixed_mapping".to_string(),
-                    detail: "a fixed mapping is required for Fixed layout"
-                        .to_string(),
-                }
+        let supplied = input
+            .fixed_mapping()
+            .ok_or_else(|| LayoutError::InvalidConfiguration {
+                field: "fixed_mapping".to_string(),
+                detail: "a fixed mapping is required for Fixed layout".to_string(),
             })?;
 
-        validate_fixed_mapping(
-            input,
-            topology,
-            supplied,
-            config.allow_unavailable,
-        )?;
+        validate_fixed_mapping(input, topology, supplied, config.allow_unavailable)?;
 
         let mapping = supplied.clone();
 
-        let quality =
-            calculate_quality(input, topology, &mapping)?;
+        let quality = calculate_quality(input, topology, &mapping)?;
 
         let statistics = LayoutStatistics {
             strategy: self.strategy().name().to_string(),
@@ -1248,12 +1174,7 @@ impl LayoutStrategyEngine for FixedLayout {
             deterministic: true,
         };
 
-        Layout::new(
-            mapping,
-            self.strategy(),
-            quality,
-            statistics,
-        )
+        Layout::new(mapping, self.strategy(), quality, statistics)
     }
 }
 
@@ -1269,8 +1190,7 @@ impl LayoutStrategyEngine for FixedLayout {
 /// validates the result, and returns an immutable `Layout`.
 #[derive(Default)]
 pub struct LayoutEngine {
-    custom_strategies:
-        BTreeMap<String, Box<dyn LayoutStrategyEngine>>,
+    custom_strategies: BTreeMap<String, Box<dyn LayoutStrategyEngine>>,
 }
 
 impl LayoutEngine {
@@ -1286,6 +1206,10 @@ impl LayoutEngine {
     ///
     /// Registration is explicit and deterministic: duplicate names replace the
     /// previous implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A configuration value is invalid.
     pub fn register_custom(
         &mut self,
         name: impl Into<String>,
@@ -1306,6 +1230,10 @@ impl LayoutEngine {
     }
 
     /// Computes an initial layout.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LayoutError`] in these cases: A custom strategy was requested but no implementation was supplied; or when `validate`, `validate_topology` or `ensure_capacity` fails.
     pub fn compute(
         &self,
         requested_strategy: &LayoutStrategy,
@@ -1318,57 +1246,34 @@ impl LayoutEngine {
 
         ensure_capacity(input, topology, config)?;
 
-        let strategy = resolve_auto_strategy(
-            requested_strategy,
-            input,
-            topology,
-        );
+        let strategy = resolve_auto_strategy(requested_strategy, input, topology);
 
         match strategy {
-            LayoutStrategy::Trivial => {
-                TrivialLayout.compute(input, topology, config)
-            }
+            LayoutStrategy::Trivial => TrivialLayout.compute(input, topology, config),
 
-            LayoutStrategy::Dense => {
-                DenseLayout.compute(input, topology, config)
-            }
+            LayoutStrategy::Dense => DenseLayout.compute(input, topology, config),
 
             LayoutStrategy::InteractionGraph => {
-                InteractionGraphLayout
-                    .compute(input, topology, config)
+                InteractionGraphLayout.compute(input, topology, config)
             }
 
-            LayoutStrategy::NoiseAware => {
-                NoiseAwareLayout.compute(input, topology, config)
-            }
+            LayoutStrategy::NoiseAware => NoiseAwareLayout.compute(input, topology, config),
 
-            LayoutStrategy::Sabre => {
-                SabreLayout.compute(input, topology, config)
-            }
+            LayoutStrategy::Sabre => SabreLayout.compute(input, topology, config),
 
-            LayoutStrategy::Fixed => {
-                FixedLayout.compute(input, topology, config)
-            }
+            LayoutStrategy::Fixed => FixedLayout.compute(input, topology, config),
 
             LayoutStrategy::Custom(name) => {
-                let strategy =
-                    self.custom_strategies.get(name).ok_or_else(|| {
-                        LayoutError::CustomStrategyUnavailable {
-                            name: name.clone(),
-                        }
-                    })?;
+                let strategy = self
+                    .custom_strategies
+                    .get(&name)
+                    .ok_or_else(|| LayoutError::CustomStrategyUnavailable { name: name.clone() })?;
 
-                strategy.compute(
-                    input,
-                    topology,
-                    config,
-                )
+                strategy.compute(input, topology, config)
             }
 
             LayoutStrategy::Auto => {
-                unreachable!(
-                    "Auto is resolved before strategy dispatch"
-                );
+                unreachable!("Auto is resolved before strategy dispatch");
             }
         }
     }
@@ -1377,6 +1282,10 @@ impl LayoutEngine {
     /// error contract.
     ///
     /// This is the integration method intended for `router.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the computation fails.
     pub fn compute_routing(
         &self,
         requested_strategy: &LayoutStrategy,
@@ -1384,13 +1293,8 @@ impl LayoutEngine {
         topology: &PhysicalTopology,
         config: &LayoutConfig,
     ) -> RoutingResult<Layout> {
-        self.compute(
-            requested_strategy,
-            input,
-            topology,
-            config,
-        )
-        .map_err(layout_error_to_routing_error)
+        self.compute(requested_strategy, input, topology, config)
+            .map_err(layout_error_to_routing_error)
     }
 }
 
@@ -1409,9 +1313,7 @@ fn resolve_auto_strategy(
                 LayoutStrategy::Fixed
             } else if input.interactions().is_empty() {
                 LayoutStrategy::Trivial
-            } else if input.logical_qubit_count()
-                <= topology.qubit_count()
-            {
+            } else if input.logical_qubit_count() <= topology.qubit_count() {
                 LayoutStrategy::InteractionGraph
             } else {
                 LayoutStrategy::Trivial
@@ -1426,9 +1328,7 @@ fn resolve_auto_strategy(
 // Validation
 // =============================================================================
 
-fn validate_topology(
-    topology: &PhysicalTopology,
-) -> Result<(), LayoutError> {
+fn validate_topology(topology: &PhysicalTopology) -> Result<(), LayoutError> {
     topology
         .validate()
         .map_err(|error| LayoutError::TopologyFailure {
@@ -1436,9 +1336,7 @@ fn validate_topology(
         })
 }
 
-fn validate_logical_qubits(
-    logical_qubits: &[LogicalQubitSpec],
-) -> Result<(), LayoutError> {
+fn validate_logical_qubits(logical_qubits: &[LogicalQubitSpec]) -> Result<(), LayoutError> {
     if logical_qubits.is_empty() {
         return Err(LayoutError::EmptyLogicalProgram);
     }
@@ -1447,9 +1345,7 @@ fn validate_logical_qubits(
 
     for logical in logical_qubits {
         if !seen.insert(logical.id) {
-            return Err(LayoutError::DuplicateLogicalQubit {
-                qubit: logical.id,
-            });
+            return Err(LayoutError::DuplicateLogicalQubit { qubit: logical.id });
         }
     }
 
@@ -1460,15 +1356,12 @@ fn validate_interactions(
     logical_qubits: &[LogicalQubitSpec],
     interactions: &[QubitInteraction],
 ) -> Result<(), LayoutError> {
-    let known: BTreeSet<LogicalQubitId> =
-        logical_qubits.iter().map(|q| q.id).collect();
+    let known: BTreeSet<LogicalQubitId> = logical_qubits.iter().map(|q| q.id).collect();
 
     for interaction in interactions {
         for &logical in interaction.operands() {
             if !known.contains(&logical) {
-                return Err(LayoutError::UnknownInteractionQubit {
-                    qubit: logical,
-                });
+                return Err(LayoutError::UnknownInteractionQubit { qubit: logical });
             }
         }
     }
@@ -1497,11 +1390,7 @@ fn ensure_capacity(
         });
     }
 
-    let available = eligible_physical_qubits(
-        topology,
-        config.allow_unavailable,
-    )
-    .len();
+    let available = eligible_physical_qubits(topology, config.allow_unavailable).len();
 
     if input.logical_qubit_count() > available {
         return Err(LayoutError::InsufficientPhysicalQubits {
@@ -1536,10 +1425,7 @@ fn eligible_physical_qubits(
             continue;
         }
 
-        if allow_unavailable
-            || topology
-                .is_available(physical)
-        {
+        if allow_unavailable || topology.is_available(physical) {
             result.push(physical);
         }
     }
@@ -1556,15 +1442,11 @@ fn physical_order_by_connectivity(
     let mut ordered = physical.to_vec();
 
     ordered.sort_unstable_by(|a, b| {
-        let degree_a =
-            topology.neighbors(*a).len();
+        let degree_a = topology.neighbors(*a).len();
 
-        let degree_b =
-            topology.neighbors(*b).len();
+        let degree_b = topology.neighbors(*b).len();
 
-        degree_b
-            .cmp(&degree_a)
-            .then_with(|| a.cmp(b))
+        degree_b.cmp(&degree_a).then_with(|| a.cmp(b))
     });
 
     ordered
@@ -1574,11 +1456,8 @@ fn physical_order_by_connectivity(
 // Logical interaction ordering
 // =============================================================================
 
-fn logical_order_by_interaction_degree(
-    input: &LayoutInput,
-) -> Vec<LogicalQubitId> {
-    let graph =
-        InteractionGraph::build_unchecked(input);
+fn logical_order_by_interaction_degree(input: &LayoutInput) -> Vec<LogicalQubitId> {
+    let graph = InteractionGraph::build_unchecked(input);
 
     graph.ordered_logical_qubits()
 }
@@ -1597,15 +1476,9 @@ fn assign_ordered(
 
     let mut mapping = QubitMapping::new();
 
-    for (&logical, &physical) in
-        logicals.iter().zip(physicals.iter())
-    {
+    for (&logical, &physical) in logicals.iter().zip(physicals.iter()) {
         if !topology.contains(physical) {
-            return Err(
-                LayoutError::InvalidFixedPhysicalQubit {
-                    qubit: physical,
-                },
-            );
+            return Err(LayoutError::InvalidFixedPhysicalQubit { qubit: physical });
         }
 
         mapping.assign(logical, physical)?;
@@ -1622,24 +1495,19 @@ fn assign_ordered(
 #[derive(Debug, Clone)]
 struct InteractionGraph {
     /// Logical qubit -> neighboring logical qubits with interaction weight.
-    adjacency:
-        BTreeMap<LogicalQubitId, BTreeMap<LogicalQubitId, u64>>,
+    adjacency: BTreeMap<LogicalQubitId, BTreeMap<LogicalQubitId, u64>>,
 }
 
 impl InteractionGraph {
-    fn build(
-        input: &LayoutInput,
-    ) -> Result<Self, LayoutError> {
-        validate_interactions(
-            input.logical_qubits(),
-            input.interactions(),
-        )?;
+    fn build(input: &LayoutInput) -> Result<Self, LayoutError> {
+        validate_interactions(input.logical_qubits(), input.interactions())?;
 
         Ok(Self::build_unchecked(input))
     }
 
     fn build_unchecked(input: &LayoutInput) -> Self {
-        let mut adjacency = BTreeMap::new();
+        let mut adjacency: BTreeMap<LogicalQubitId, BTreeMap<LogicalQubitId, u64>> =
+            BTreeMap::new();
 
         for logical in input.logical_qubits() {
             adjacency.insert(logical.id, BTreeMap::new());
@@ -1659,52 +1527,33 @@ impl InteractionGraph {
                 continue;
             }
 
-            let entry_a =
-                adjacency
-                    .entry(a)
-                    .or_default();
+            let entry_a = adjacency.entry(a).or_default();
 
-            let weight_a =
-                entry_a.entry(b).or_insert(0);
+            let weight_a = entry_a.entry(b).or_insert(0);
 
-            *weight_a =
-                weight_a.saturating_add(1);
+            *weight_a = weight_a.saturating_add(1);
 
-            let entry_b =
-                adjacency
-                    .entry(b)
-                    .or_default();
+            let entry_b = adjacency.entry(b).or_default();
 
-            let weight_b =
-                entry_b.entry(a).or_insert(0);
+            let weight_b = entry_b.entry(a).or_insert(0);
 
-            *weight_b =
-                weight_b.saturating_add(1);
+            *weight_b = weight_b.saturating_add(1);
         }
 
         Self { adjacency }
     }
 
-    fn degree(
-        &self,
-        logical: LogicalQubitId,
-    ) -> u64 {
-        self.adjacency
-            .get(&logical)
-            .map(|neighbors| {
-                neighbors
-                    .values()
-                    .copied()
-                    .fold(0u64, u64::saturating_add)
-            })
-            .unwrap_or(0)
+    fn degree(&self, logical: LogicalQubitId) -> u64 {
+        self.adjacency.get(&logical).map_or(0, |neighbors| {
+            neighbors.values().copied().fold(0u64, u64::saturating_add)
+        })
     }
 
-    fn interaction_weight(
-        &self,
-        a: LogicalQubitId,
-        b: LogicalQubitId,
-    ) -> u64 {
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
+    fn interaction_weight(&self, a: LogicalQubitId, b: LogicalQubitId) -> u64 {
         self.adjacency
             .get(&a)
             .and_then(|neighbors| neighbors.get(&b))
@@ -1712,35 +1561,23 @@ impl InteractionGraph {
             .unwrap_or(0)
     }
 
-    fn neighbors(
-        &self,
-        logical: LogicalQubitId,
-    ) -> Vec<(LogicalQubitId, u64)> {
+    fn neighbors(&self, logical: LogicalQubitId) -> Vec<(LogicalQubitId, u64)> {
         self.adjacency
             .get(&logical)
             .map(|neighbors| {
                 neighbors
                     .iter()
-                    .map(|(&logical, &weight)| {
-                        (logical, weight)
-                    })
+                    .map(|(&logical, &weight)| (logical, weight))
                     .collect()
             })
             .unwrap_or_default()
     }
 
-    fn ordered_logical_qubits(
-        &self,
-    ) -> Vec<LogicalQubitId> {
-        let mut logicals:
-            Vec<LogicalQubitId> =
-            self.adjacency.keys().copied().collect();
+    fn ordered_logical_qubits(&self) -> Vec<LogicalQubitId> {
+        let mut logicals: Vec<LogicalQubitId> = self.adjacency.keys().copied().collect();
 
-        logicals.sort_unstable_by(|a, b| {
-            self.degree(*b)
-                .cmp(&self.degree(*a))
-                .then_with(|| a.cmp(b))
-        });
+        logicals
+            .sort_unstable_by(|a, b| self.degree(*b).cmp(&self.degree(*a)).then_with(|| a.cmp(b)));
 
         logicals
     }
@@ -1757,9 +1594,7 @@ fn choose_best_seed_physical(
 ) -> Result<PhysicalQubitId, LayoutError> {
     if physical.is_empty() {
         return Err(LayoutError::InvariantViolation {
-            detail:
-                "no eligible physical qubits for seed placement"
-                    .to_string(),
+            detail: "no eligible physical qubits for seed placement".to_string(),
         });
     }
 
@@ -1767,12 +1602,11 @@ fn choose_best_seed_physical(
      * For the first logical qubit there are no already-placed neighbors.
      * Therefore use physical connectivity as the deterministic seed score.
      */
-    let logical =
-        graph
-            .ordered_logical_qubits()
-            .first()
-            .copied()
-            .ok_or(LayoutError::EmptyLogicalProgram)?;
+    let logical = graph
+        .ordered_logical_qubits()
+        .first()
+        .copied()
+        .ok_or(LayoutError::EmptyLogicalProgram)?;
 
     let _ = logical;
 
@@ -1787,9 +1621,7 @@ fn choose_best_seed_physical(
                 .then_with(|| b.cmp(a))
         })
         .ok_or_else(|| LayoutError::InvariantViolation {
-            detail:
-                "physical candidate set unexpectedly empty"
-                    .to_string(),
+            detail: "physical candidate set unexpectedly empty".to_string(),
         })
 }
 
@@ -1797,9 +1629,7 @@ fn choose_next_logical(
     graph: &InteractionGraph,
     placed: &BTreeSet<LogicalQubitId>,
 ) -> Result<LogicalQubitId, LayoutError> {
-    let mut best:
-        Option<(LogicalQubitId, u64, u64)> =
-        None;
+    let mut best: Option<(LogicalQubitId, u64, u64)> = None;
 
     for logical in graph.adjacency.keys().copied() {
         if placed.contains(&logical) {
@@ -1815,16 +1645,14 @@ fn choose_next_logical(
 
         let total_degree = graph.degree(logical);
 
-        let candidate =
-            (logical, connected_weight, total_degree);
+        let candidate = (logical, connected_weight, total_degree);
 
         match best {
             None => best = Some(candidate),
 
             Some(current) => {
                 if connected_weight > current.1
-                    || (connected_weight == current.1
-                        && total_degree > current.2)
+                    || (connected_weight == current.1 && total_degree > current.2)
                     || (connected_weight == current.1
                         && total_degree == current.2
                         && logical < current.0)
@@ -1837,9 +1665,7 @@ fn choose_next_logical(
 
     best.map(|candidate| candidate.0)
         .ok_or_else(|| LayoutError::InvariantViolation {
-            detail:
-                "unable to select next logical qubit"
-                    .to_string(),
+            detail: "unable to select next logical qubit".to_string(),
         })
 }
 
@@ -1851,8 +1677,7 @@ fn choose_best_physical_for_logical(
     physical: &[PhysicalQubitId],
     config: &LayoutConfig,
 ) -> Result<PhysicalQubitId, LayoutError> {
-    let placed_neighbors:
-        Vec<(PhysicalQubitId, u64)> = graph
+    let placed_neighbors: Vec<(PhysicalQubitId, u64)> = graph
         .neighbors(logical)
         .into_iter()
         .filter_map(|(neighbor, weight)| {
@@ -1869,9 +1694,7 @@ fn choose_best_physical_for_logical(
         return physical
             .iter()
             .copied()
-            .filter(|candidate| {
-                !mapping.contains_physical(*candidate)
-            })
+            .filter(|candidate| !mapping.contains_physical(*candidate))
             .max_by(|a, b| {
                 topology
                     .neighbors(*a)
@@ -1879,63 +1702,39 @@ fn choose_best_physical_for_logical(
                     .cmp(&topology.neighbors(*b).len())
                     .then_with(|| b.cmp(a))
             })
-            .ok_or(LayoutError::LayoutConstructionFailed {
-                strategy:
-                    "interaction_graph".to_string(),
+            .ok_or_else(|| LayoutError::LayoutConstructionFailed {
+                strategy: "interaction_graph".to_string(),
                 logical,
             });
     }
 
-    let mut candidates:
-        Vec<PhysicalQubitId> = physical
+    let mut candidates: Vec<PhysicalQubitId> = physical
         .iter()
         .copied()
-        .filter(|candidate| {
-            !mapping.contains_physical(*candidate)
-        })
+        .filter(|candidate| !mapping.contains_physical(*candidate))
         .collect();
 
-    if candidates.len() >
-        config.candidate_physical_limit
-    {
-        candidates.truncate(
-            config.candidate_physical_limit,
-        );
+    if candidates.len() > config.candidate_physical_limit {
+        candidates.truncate(config.candidate_physical_limit);
     }
 
-    let mut best:
-        Option<(PhysicalQubitId, u128, u64, usize)> =
-        None;
+    let mut best: Option<(PhysicalQubitId, u128, u64, usize)> = None;
 
     for candidate in candidates {
         let mut weighted_distance = 0u128;
         let mut maximum_distance = 0u64;
         let mut adjacent_count = 0usize;
 
-        for &(neighbor_physical, weight) in
-            &placed_neighbors
-        {
-            let distance =
-                shortest_distance(
-                    topology,
-                    candidate,
-                    neighbor_physical,
-                )?;
+        for &(neighbor_physical, weight) in &placed_neighbors {
+            let distance = shortest_distance(topology, candidate, neighbor_physical)?;
 
-            weighted_distance =
-                weighted_distance.saturating_add(
-                    u128::from(distance)
-                        .saturating_mul(
-                            u128::from(weight),
-                        ),
-                );
+            weighted_distance = weighted_distance
+                .saturating_add(u128::from(distance).saturating_mul(u128::from(weight)));
 
-            maximum_distance =
-                maximum_distance.max(distance);
+            maximum_distance = maximum_distance.max(distance);
 
             if distance == 1 {
-                adjacent_count =
-                    adjacent_count.saturating_add(1);
+                adjacent_count = adjacent_count.saturating_add(1);
             }
         }
 
@@ -1963,26 +1762,15 @@ fn choose_best_physical_for_logical(
             None => best = Some(score),
 
             Some(current) => {
-                let better =
-                    weighted_distance < current.1
-                        || (weighted_distance
-                            == current.1
-                            && maximum_distance
-                                < current.2)
-                        || (weighted_distance
-                            == current.1
-                            && maximum_distance
-                                == current.2
-                            && adjacent_count
-                                > current.3)
-                        || (weighted_distance
-                            == current.1
-                            && maximum_distance
-                                == current.2
-                            && adjacent_count
-                                == current.3
-                            && candidate
-                                < current.0);
+                let better = weighted_distance < current.1
+                    || (weighted_distance == current.1 && maximum_distance < current.2)
+                    || (weighted_distance == current.1
+                        && maximum_distance == current.2
+                        && adjacent_count > current.3)
+                    || (weighted_distance == current.1
+                        && maximum_distance == current.2
+                        && adjacent_count == current.3
+                        && candidate < current.0);
 
                 if better {
                     best = Some(score);
@@ -1992,9 +1780,8 @@ fn choose_best_physical_for_logical(
     }
 
     best.map(|entry| entry.0)
-        .ok_or(LayoutError::LayoutConstructionFailed {
-            strategy:
-                "interaction_graph".to_string(),
+        .ok_or_else(|| LayoutError::LayoutConstructionFailed {
+            strategy: "interaction_graph".to_string(),
             logical,
         })
 }
@@ -2017,39 +1804,26 @@ fn shortest_distance(
     target: PhysicalQubitId,
 ) -> Result<u64, LayoutError> {
     if !topology.contains(source) {
-        return Err(
-            LayoutError::InvalidFixedPhysicalQubit {
-                qubit: source,
-            },
-        );
+        return Err(LayoutError::InvalidFixedPhysicalQubit { qubit: source });
     }
 
     if !topology.contains(target) {
-        return Err(
-            LayoutError::InvalidFixedPhysicalQubit {
-                qubit: target,
-            },
-        );
+        return Err(LayoutError::InvalidFixedPhysicalQubit { qubit: target });
     }
 
     if source == target {
         return Ok(0);
     }
 
-    let mut queue =
-        VecDeque::<(PhysicalQubitId, u64)>::new();
+    let mut queue = VecDeque::<(PhysicalQubitId, u64)>::new();
 
-    let mut visited =
-        BTreeSet::<PhysicalQubitId>::new();
+    let mut visited = BTreeSet::<PhysicalQubitId>::new();
 
     queue.push_back((source, 0));
     visited.insert(source);
 
-    while let Some((current, distance)) =
-        queue.pop_front()
-    {
-        let mut neighbors =
-            topology.neighbors(current);
+    while let Some((current, distance)) = queue.pop_front() {
+        let mut neighbors = topology.neighbors(current);
 
         neighbors.sort_unstable();
 
@@ -2059,22 +1833,17 @@ fn shortest_distance(
             }
 
             let next_distance =
-                distance.checked_add(1).ok_or_else(
-                    || LayoutError::InvariantViolation {
-                        detail:
-                            "physical path distance overflow"
-                                .to_string(),
-                    },
-                )?;
+                distance
+                    .checked_add(1)
+                    .ok_or_else(|| LayoutError::InvariantViolation {
+                        detail: "physical path distance overflow".to_string(),
+                    })?;
 
             if neighbor == target {
                 return Ok(next_distance);
             }
 
-            queue.push_back((
-                neighbor,
-                next_distance,
-            ));
+            queue.push_back((neighbor, next_distance));
         }
     }
 
@@ -2083,9 +1852,7 @@ fn shortest_distance(
      * physical resources.
      */
     Err(LayoutError::TopologyFailure {
-        detail: format!(
-            "physical qubits {source} and {target} are disconnected"
-        ),
+        detail: format!("physical qubits {source} and {target} are disconnected"),
     })
 }
 
@@ -2098,11 +1865,10 @@ fn calculate_quality(
     topology: &PhysicalTopology,
     mapping: &QubitMapping,
 ) -> Result<LayoutQuality, LayoutError> {
-    let mut quality =
-        LayoutQuality {
-            occupied_physical_qubits: mapping.len(),
-            ..LayoutQuality::default()
-        };
+    let mut quality = LayoutQuality {
+        occupied_physical_qubits: mapping.len(),
+        ..LayoutQuality::default()
+    };
 
     for interaction in input.interactions() {
         if interaction.arity() != 2 {
@@ -2114,80 +1880,50 @@ fn calculate_quality(
             continue;
         }
 
-        let operands =
-            interaction.operands();
+        let operands = interaction.operands();
 
         let logical_a = operands[0];
         let logical_b = operands[1];
 
         let physical_a =
-            mapping.physical_of(logical_a)
-                .ok_or_else(|| {
-                    LayoutError::InvariantViolation {
-                        detail: format!(
-                            "logical qubit {logical_a} is absent from generated layout"
-                        ),
-                    }
+            mapping
+                .physical_of(logical_a)
+                .ok_or_else(|| LayoutError::InvariantViolation {
+                    detail: format!("logical qubit {logical_a} is absent from generated layout"),
                 })?;
 
         let physical_b =
-            mapping.physical_of(logical_b)
-                .ok_or_else(|| {
-                    LayoutError::InvariantViolation {
-                        detail: format!(
-                            "logical qubit {logical_b} is absent from generated layout"
-                        ),
-                    }
+            mapping
+                .physical_of(logical_b)
+                .ok_or_else(|| LayoutError::InvariantViolation {
+                    detail: format!("logical qubit {logical_b} is absent from generated layout"),
                 })?;
 
-        let distance =
-            shortest_distance(
-                topology,
-                physical_a,
-                physical_b,
-            )?;
+        let distance = shortest_distance(topology, physical_a, physical_b)?;
 
-        quality.total_interaction_distance =
-            quality
-                .total_interaction_distance
-                .checked_add(distance)
-                .ok_or_else(
-                    || LayoutError::InvariantViolation {
-                        detail:
-                            "layout interaction distance overflow"
-                                .to_string(),
-                    },
-                )?;
+        quality.total_interaction_distance = quality
+            .total_interaction_distance
+            .checked_add(distance)
+            .ok_or_else(|| LayoutError::InvariantViolation {
+                detail: "layout interaction distance overflow".to_string(),
+            })?;
 
-        quality.maximum_interaction_distance =
-            quality
-                .maximum_interaction_distance
-                .max(distance);
+        quality.maximum_interaction_distance = quality.maximum_interaction_distance.max(distance);
 
         if distance == 1 {
-            quality.adjacent_interactions =
-                quality
-                    .adjacent_interactions
-                    .checked_add(1)
-                    .ok_or_else(
-                        || LayoutError::InvariantViolation {
-                            detail:
-                                "adjacent interaction counter overflow"
-                                    .to_string(),
-                        },
-                    )?;
+            quality.adjacent_interactions = quality
+                .adjacent_interactions
+                .checked_add(1)
+                .ok_or_else(|| LayoutError::InvariantViolation {
+                    detail: "adjacent interaction counter overflow".to_string(),
+                })?;
         } else {
-            quality.non_adjacent_interactions =
-                quality
-                    .non_adjacent_interactions
-                    .checked_add(1)
-                    .ok_or_else(
-                        || LayoutError::InvariantViolation {
-                            detail:
-                                "non-adjacent interaction counter overflow"
-                                    .to_string(),
-                        },
-                    )?;
+            quality.non_adjacent_interactions = quality
+                .non_adjacent_interactions
+                .checked_add(1)
+                .ok_or_else(|| LayoutError::InvariantViolation {
+                    detail: "non-adjacent interaction counter overflow".to_string(),
+                })?;
         }
     }
 
@@ -2204,9 +1940,7 @@ fn validate_fixed_mapping(
     mapping: &QubitMapping,
     allow_unavailable: bool,
 ) -> Result<(), LayoutError> {
-    mapping
-        .validate()
-        .map_err(LayoutError::from)?;
+    mapping.validate().map_err(LayoutError::from)?;
 
     if mapping.len() != input.logical_qubit_count() {
         return Err(LayoutError::InvalidConfiguration {
@@ -2219,53 +1953,31 @@ fn validate_fixed_mapping(
         });
     }
 
-    let known_logical:
-        BTreeSet<LogicalQubitId> =
-        input
-            .logical_qubits()
-            .iter()
-            .map(|logical| logical.id)
-            .collect();
+    let known_logical: BTreeSet<LogicalQubitId> = input
+        .logical_qubits()
+        .iter()
+        .map(|logical| logical.id)
+        .collect();
 
     for logical in known_logical.iter().copied() {
         if mapping.physical_of(logical).is_none() {
-            return Err(
-                LayoutError::UnknownFixedLogicalQubit {
-                    qubit: logical,
-                },
-            );
+            return Err(LayoutError::UnknownFixedLogicalQubit { qubit: logical });
         }
     }
 
     for logical in mapping.logical_qubits() {
         if !known_logical.contains(&logical) {
-            return Err(
-                LayoutError::UnknownFixedLogicalQubit {
-                    qubit: logical,
-                },
-            );
+            return Err(LayoutError::UnknownFixedLogicalQubit { qubit: logical });
         }
     }
 
-    for (_, physical) in
-        mapping.logical_to_physical()
-    {
+    for (_, physical) in mapping.logical_to_physical() {
         if !topology.contains(physical) {
-            return Err(
-                LayoutError::InvalidFixedPhysicalQubit {
-                    qubit: physical,
-                },
-            );
+            return Err(LayoutError::InvalidFixedPhysicalQubit { qubit: physical });
         }
 
-        if !allow_unavailable
-            && !topology.is_available(physical)
-        {
-            return Err(
-                LayoutError::UnavailableFixedPhysicalQubit {
-                    qubit: physical,
-                },
-            );
+        if !allow_unavailable && !topology.is_available(physical) {
+            return Err(LayoutError::UnavailableFixedPhysicalQubit { qubit: physical });
         }
     }
 
@@ -2276,9 +1988,11 @@ fn validate_fixed_mapping(
 // Routing-wide error conversion
 // =============================================================================
 
-fn layout_error_to_routing_error(
-    error: LayoutError,
-) -> RoutingError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn layout_error_to_routing_error(error: LayoutError) -> RoutingError {
     /*
      * `errors.rs` deliberately owns the compiler-wide taxonomy while this
      * module owns detailed layout diagnostics.
@@ -2286,9 +2000,7 @@ fn layout_error_to_routing_error(
      * We convert at the integration boundary instead of making layout depend
      * on router/transpiler implementation details.
      */
-    RoutingError::InvalidConfiguration(
-        format!("layout: {error}"),
-    )
+    RoutingError::invalid_configuration("layout", format!("layout: {error}"))
 }
 
 // =============================================================================
@@ -2299,510 +2011,275 @@ fn layout_error_to_routing_error(
 mod tests {
     use super::*;
 
-    fn line_topology(
-        count: usize,
-    ) -> PhysicalTopology {
-        let mut builder =
-            PhysicalTopology::builder();
-
-        for index in 0..count {
-            builder
-                .add_qubit(
-                    PhysicalQubitId::new(index),
-                )
-                .expect("test qubit");
-        }
-
-        for index in 0..count.saturating_sub(1) {
-            builder
-                .add_undirected_edge(
-                    PhysicalQubitId::new(index),
-                    PhysicalQubitId::new(index + 1),
-                )
-                .expect("test edge");
-        }
-
-        builder
-            .build()
-            .expect("valid test topology")
+    fn line_topology(count: usize) -> PhysicalTopology {
+        PhysicalTopology::line(count).expect("valid test topology")
     }
 
-    fn input(
-        count: usize,
-        interactions: Vec<QubitInteraction>,
-    ) -> LayoutInput {
-        let logicals =
-            (0..count)
-                .map(|index| {
-                    LogicalQubitSpec::data(
-                        LogicalQubitId::new(index),
-                    )
-                })
-                .collect();
+    fn input(count: usize, interactions: Vec<QubitInteraction>) -> LayoutInput {
+        let logicals = (0..count)
+            .map(|index| LogicalQubitSpec::data(LogicalQubitId::new(index)))
+            .collect();
 
-        LayoutInput::new(
-            logicals,
-            interactions,
-        )
-        .expect("valid layout input")
+        LayoutInput::new(logicals, interactions).expect("valid layout input")
     }
 
     #[test]
     fn trivial_layout_is_deterministic() {
-        let topology =
-            line_topology(4);
+        let topology = line_topology(4);
 
-        let input =
-            input(3, Vec::new());
+        let input = input(3, Vec::new());
 
-        let config =
-            LayoutConfig::default();
+        let config = LayoutConfig::default();
 
-        let first =
-            TrivialLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &config,
-                )
-                .expect("layout");
+        let first = TrivialLayout
+            .compute(&input, &topology, &config)
+            .expect("layout");
 
-        let second =
-            TrivialLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &config,
-                )
-                .expect("layout");
+        let second = TrivialLayout
+            .compute(&input, &topology, &config)
+            .expect("layout");
 
         assert_eq!(
-            first
-                .mapping()
-                .logical_to_physical(),
-            second
-                .mapping()
-                .logical_to_physical()
+            first.mapping().logical_to_physical(),
+            second.mapping().logical_to_physical()
         );
     }
 
     #[test]
     fn trivial_layout_uses_distinct_physical_qubits() {
-        let topology =
-            line_topology(5);
+        let topology = line_topology(5);
 
-        let input =
-            input(4, Vec::new());
+        let input = input(4, Vec::new());
 
-        let layout =
-            TrivialLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = TrivialLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
-        assert_eq!(
-            layout.mapping().len(),
-            4
-        );
+        assert_eq!(layout.mapping().len(), 4);
 
-        layout
-            .mapping()
-            .validate()
-            .expect("valid mapping");
+        layout.mapping().validate().expect("valid mapping");
     }
 
     #[test]
     fn insufficient_physical_qubits_are_rejected() {
-        let topology =
-            line_topology(2);
+        let topology = line_topology(2);
 
-        let input =
-            input(3, Vec::new());
+        let input = input(3, Vec::new());
 
-        let result =
-            TrivialLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                );
+        let result = TrivialLayout.compute(&input, &topology, &LayoutConfig::default());
 
         assert!(matches!(
             result,
-            Err(
-                LayoutError::InsufficientPhysicalQubits {
-                    ..
-                }
-            )
+            Err(LayoutError::InsufficientPhysicalQubits { .. })
         ));
     }
 
     #[test]
     fn interaction_layout_prefers_connected_region() {
-        let topology =
-            line_topology(5);
+        let topology = line_topology(5);
 
         let interactions = vec![
             QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
+                vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
                 crate::quantum::routing::types::GateIdentity::Cx,
             ),
             QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(2),
-                ],
+                vec![LogicalQubitId::new(0), LogicalQubitId::new(2)],
                 crate::quantum::routing::types::GateIdentity::Cx,
             ),
         ];
 
-        let input =
-            input(3, interactions);
+        let input = input(3, interactions);
 
-        let layout =
-            InteractionGraphLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = InteractionGraphLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
-        assert_eq!(
-            layout.mapping().len(),
-            3
-        );
+        assert_eq!(layout.mapping().len(), 3);
 
-        assert!(
-            layout
-                .quality()
-                .total_interaction_distance
-                <= 4
-        );
+        assert!(layout.quality().total_interaction_distance <= 4);
     }
 
     #[test]
     fn fixed_layout_is_preserved() {
-        let topology =
-            line_topology(4);
+        let topology = line_topology(4);
 
         let logicals = vec![
-            LogicalQubitSpec::data(
-                LogicalQubitId::new(0),
-            ),
-            LogicalQubitSpec::data(
-                LogicalQubitId::new(1),
-            ),
+            LogicalQubitSpec::data(LogicalQubitId::new(0)),
+            LogicalQubitSpec::data(LogicalQubitId::new(1)),
         ];
 
-        let mut mapping =
-            QubitMapping::new();
+        let mut mapping = QubitMapping::new();
 
         mapping
-            .assign(
-                LogicalQubitId::new(0),
-                PhysicalQubitId::new(2),
-            )
+            .assign(LogicalQubitId::new(0), PhysicalQubitId::new(2))
             .expect("mapping");
 
         mapping
-            .assign(
-                LogicalQubitId::new(1),
-                PhysicalQubitId::new(3),
-            )
+            .assign(LogicalQubitId::new(1), PhysicalQubitId::new(3))
             .expect("mapping");
 
         let input =
-            LayoutInput::with_fixed_mapping(
-                logicals,
-                Vec::new(),
-                Some(mapping),
-            )
-            .expect("input");
+            LayoutInput::with_fixed_mapping(logicals, Vec::new(), Some(mapping)).expect("input");
 
-        let layout =
-            FixedLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = FixedLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
         assert_eq!(
-            layout.physical_of(
-                LogicalQubitId::new(0)
-            ),
-            Some(
-                PhysicalQubitId::new(2)
-            )
+            layout.physical_of(LogicalQubitId::new(0)),
+            Some(PhysicalQubitId::new(2))
         );
 
         assert_eq!(
-            layout.physical_of(
-                LogicalQubitId::new(1)
-            ),
-            Some(
-                PhysicalQubitId::new(3)
-            )
+            layout.physical_of(LogicalQubitId::new(1)),
+            Some(PhysicalQubitId::new(3))
         );
     }
 
     #[test]
     fn fixed_layout_rejects_missing_mapping() {
-        let topology =
-            line_topology(3);
+        let topology = line_topology(3);
 
-        let input =
-            input(2, Vec::new());
+        let input = input(2, Vec::new());
 
-        let result =
-            FixedLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                );
+        let result = FixedLayout.compute(&input, &topology, &LayoutConfig::default());
 
         assert!(matches!(
             result,
-            Err(
-                LayoutError::InvalidConfiguration {
-                    ..
-                }
-            )
+            Err(LayoutError::InvalidConfiguration { .. })
         ));
     }
 
     #[test]
     fn auto_selects_fixed_when_mapping_exists() {
-        let topology =
-            line_topology(3);
+        let topology = line_topology(3);
 
-        let mut mapping =
-            QubitMapping::new();
+        let mut mapping = QubitMapping::new();
 
         mapping
-            .assign(
-                LogicalQubitId::new(0),
-                PhysicalQubitId::new(2),
-            )
+            .assign(LogicalQubitId::new(0), PhysicalQubitId::new(2))
             .expect("mapping");
 
-        let logicals = vec![
-            LogicalQubitSpec::data(
-                LogicalQubitId::new(0),
-            ),
-        ];
+        let logicals = vec![LogicalQubitSpec::data(LogicalQubitId::new(0))];
 
         let input =
-            LayoutInput::with_fixed_mapping(
-                logicals,
-                Vec::new(),
-                Some(mapping),
+            LayoutInput::with_fixed_mapping(logicals, Vec::new(), Some(mapping)).expect("input");
+
+        let engine = LayoutEngine::new();
+
+        let layout = engine
+            .compute(
+                &LayoutStrategy::Auto,
+                &input,
+                &topology,
+                &LayoutConfig::default(),
             )
-            .expect("input");
+            .expect("layout");
 
-        let engine =
-            LayoutEngine::new();
-
-        let layout =
-            engine
-                .compute(
-                    &LayoutStrategy::Auto,
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
-
-        assert_eq!(
-            layout.strategy(),
-            &LayoutStrategy::Fixed
-        );
+        assert_eq!(layout.strategy(), &LayoutStrategy::Fixed);
     }
 
     #[test]
     fn auto_uses_trivial_without_interactions() {
-        let topology =
-            line_topology(3);
+        let topology = line_topology(3);
 
-        let input =
-            input(2, Vec::new());
+        let input = input(2, Vec::new());
 
-        let engine =
-            LayoutEngine::new();
+        let engine = LayoutEngine::new();
 
-        let layout =
-            engine
-                .compute(
-                    &LayoutStrategy::Auto,
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = engine
+            .compute(
+                &LayoutStrategy::Auto,
+                &input,
+                &topology,
+                &LayoutConfig::default(),
+            )
+            .expect("layout");
 
-        assert_eq!(
-            layout.strategy(),
-            &LayoutStrategy::Trivial
-        );
+        assert_eq!(layout.strategy(), &LayoutStrategy::Trivial);
     }
 
     #[test]
     fn interaction_referencing_unknown_qubit_is_rejected() {
-        let logicals = vec![
-            LogicalQubitSpec::data(
-                LogicalQubitId::new(0),
-            ),
-        ];
+        let logicals = vec![LogicalQubitSpec::data(LogicalQubitId::new(0))];
 
-        let interactions = vec![
-            QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                crate::quantum::routing::types::GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            crate::quantum::routing::types::GateIdentity::Cx,
+        )];
 
-        let result =
-            LayoutInput::new(
-                logicals,
-                interactions,
-            );
+        let result = LayoutInput::new(logicals, interactions);
 
         assert!(matches!(
             result,
-            Err(
-                LayoutError::UnknownInteractionQubit {
-                    ..
-                }
-            )
+            Err(LayoutError::UnknownInteractionQubit { .. })
         ));
     }
 
     #[test]
     fn interaction_graph_ignores_non_two_qubit_distance() {
-        let topology =
-            line_topology(3);
+        let topology = line_topology(3);
 
-        let interactions = vec![
-            QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                    LogicalQubitId::new(2),
-                ],
-                crate::quantum::routing::types::GateIdentity::Ccx,
-            ),
-        ];
+        let interactions = vec![QubitInteraction::new(
+            vec![
+                LogicalQubitId::new(0),
+                LogicalQubitId::new(1),
+                LogicalQubitId::new(2),
+            ],
+            crate::quantum::routing::types::GateIdentity::Ccx,
+        )];
 
-        let input =
-            input(3, interactions);
+        let input = input(3, interactions);
 
-        let layout =
-            InteractionGraphLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = InteractionGraphLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
-        assert_eq!(
-            layout.quality()
-                .interaction_count(),
-            0
-        );
+        assert_eq!(layout.quality().interaction_count(), 0);
     }
 
     #[test]
     fn layout_quality_detects_adjacent_interactions() {
-        let topology =
-            line_topology(3);
+        let topology = line_topology(3);
 
-        let interactions = vec![
-            QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                crate::quantum::routing::types::GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            crate::quantum::routing::types::GateIdentity::Cx,
+        )];
 
-        let input =
-            input(2, interactions);
+        let input = input(2, interactions);
 
-        let layout =
-            TrivialLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = TrivialLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
-        assert_eq!(
-            layout.quality()
-                .adjacent_interactions,
-            1
-        );
+        assert_eq!(layout.quality().adjacent_interactions, 1);
 
-        assert!(
-            layout
-                .quality()
-                .is_fully_connected()
-        );
+        assert!(layout.quality().is_fully_connected());
     }
 
     #[test]
     fn sabre_layout_is_not_the_routing_algorithm() {
-        let topology =
-            line_topology(4);
+        let topology = line_topology(4);
 
-        let interactions = vec![
-            QubitInteraction::new(
-                vec![
-                    LogicalQubitId::new(0),
-                    LogicalQubitId::new(1),
-                ],
-                crate::quantum::routing::types::GateIdentity::Cx,
-            ),
-        ];
+        let interactions = vec![QubitInteraction::new(
+            vec![LogicalQubitId::new(0), LogicalQubitId::new(1)],
+            crate::quantum::routing::types::GateIdentity::Cx,
+        )];
 
-        let input =
-            input(2, interactions);
+        let input = input(2, interactions);
 
-        let layout =
-            SabreLayout
-                .compute(
-                    &input,
-                    &topology,
-                    &LayoutConfig::default(),
-                )
-                .expect("layout");
+        let layout = SabreLayout
+            .compute(&input, &topology, &LayoutConfig::default())
+            .expect("layout");
 
-        assert_eq!(
-            layout.strategy(),
-            &LayoutStrategy::Sabre
-        );
+        assert_eq!(layout.strategy(), &LayoutStrategy::Sabre);
 
         /*
          * Layout only returns a mapping. It never inserts SWAPs or modifies
          * circuit operations.
          */
-        assert_eq!(
-            layout.mapping().len(),
-            2
-        );
+        assert_eq!(layout.mapping().len(), 2);
     }
 }

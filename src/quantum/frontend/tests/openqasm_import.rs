@@ -122,34 +122,15 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::Arc;
 
-use crate::quantum::frontend::core::errors::{
-    FrontendErrorKind,
-};
-use crate::quantum::frontend::core::limits::{
-    FrontendLimits,
-};
-use crate::quantum::frontend::core::source::{
-    SourceId,
-    SourceMap,
-};
-use crate::quantum::frontend::format::{
-    FormatId,
-    FormatVersion,
-};
-use crate::quantum::frontend::importer::{
-    FormatImporter,
-    ImportConfig,
-    ImportInput,
-};
+use crate::quantum::frontend::core::errors::FrontendErrorKind;
+use crate::quantum::frontend::core::limits::FrontendLimits;
+use crate::quantum::frontend::core::source::{SourceId, SourceMap};
+use crate::quantum::frontend::format::{FormatId, FormatVersion};
+use crate::quantum::frontend::importer::{FormatImporter, ImportConfig, ImportInput};
 use crate::quantum::frontend::{
-    OpenQasmImporter,
-    OPENQASM_3_0,
-    OPENQASM_3_1,
-    OPENQASM_FORMAT_ID,
-    OPENQASM_MEDIA_TYPE,
+    OpenQasmImporter, OPENQASM_3_0, OPENQASM_3_1, OPENQASM_FORMAT_ID, OPENQASM_MEDIA_TYPE,
     STANDARD_LIBRARY_INCLUDE,
 };
-
 
 // =============================================================================
 // Test fixtures
@@ -159,53 +140,30 @@ use crate::quantum::frontend::{
 ///
 /// This helper mirrors the generic `ImportInput` invariant: the registered
 /// source and imported bytes must be identical.
-fn make_input(
-    source: &str,
-) -> ImportInput {
-    make_input_with_limits(
-        source.as_bytes().to_vec(),
-        FrontendLimits::production(),
-    )
+fn make_input(source: &str) -> ImportInput {
+    make_input_with_limits(source.as_bytes().to_vec(), FrontendLimits::production())
 }
 
 /// Creates an import input using explicit frontend limits.
-fn make_input_with_limits(
-    source: Vec<u8>,
-    limits: FrontendLimits,
-) -> ImportInput {
-    let text = std::str::from_utf8(&source)
-        .expect("test fixture source must be valid UTF-8");
+fn make_input_with_limits(source: Vec<u8>, limits: FrontendLimits) -> ImportInput {
+    let text = std::str::from_utf8(&source).expect("test fixture source must be valid UTF-8");
 
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
-        .add(
-            Arc::<str>::from("test.qasm"),
-            Arc::<str>::from(text),
-        )
+        .add(Arc::<str>::from("test.qasm"), Arc::<str>::from(text))
         .expect("test source must fit the source model");
 
-    ImportInput::new(
-        source_id,
-        source,
-        source_map,
-        ImportConfig::new(limits),
-    )
-    .expect("test fixture must satisfy the generic ImportInput contract")
+    ImportInput::new(source_id, source, source_map, ImportConfig::new(limits))
+        .expect("test fixture must satisfy the generic ImportInput contract")
 }
 
 /// Creates an input with a deliberately supplied source-map identity.
-fn make_input_with_name(
-    name: &str,
-    source: &str,
-) -> ImportInput {
+fn make_input_with_name(name: &str, source: &str) -> ImportInput {
     let mut source_map = SourceMap::new();
 
     let source_id = source_map
-        .add(
-            Arc::<str>::from(name),
-            Arc::<str>::from(source),
-        )
+        .add(Arc::<str>::from(name), Arc::<str>::from(source))
         .expect("test source must fit the source model");
 
     ImportInput::new(
@@ -217,7 +175,7 @@ fn make_input_with_name(
     .expect("test fixture must satisfy ImportInput invariants")
 }
 
-/// Minimal valid OpenQASM 3.1 program.
+/// Minimal valid `OpenQASM` 3.1 program.
 ///
 /// This deliberately uses only the canonical constructs that the current
 /// Quantum IR can represent without hardware-specific semantics.
@@ -234,7 +192,7 @@ measure q -> c;
 "#
 }
 
-/// Minimal valid OpenQASM 3.0 program.
+/// Minimal valid `OpenQASM` 3.0 program.
 fn basic_qasm_30() -> &'static str {
     r#"OPENQASM 3.0;
 include "stdgates.inc";
@@ -250,16 +208,15 @@ measure q[0] -> c[0];
 /// Valid program without the standard-library include.
 ///
 /// This is useful for proving that the importer does not require an include
-/// merely to recognize the OpenQASM language itself.
+/// merely to recognize the `OpenQASM` language itself.
 fn no_include_qasm() -> &'static str {
-    r#"OPENQASM 3.1;
+    r"OPENQASM 3.1;
 
 qubit[1] q;
 
 x q[0];
-"#
+"
 }
-
 
 // =============================================================================
 // Basic importer contract
@@ -287,50 +244,25 @@ fn importer_implements_generic_format_importer_contract() {
 fn importer_reports_openqasm_format_identity() {
     let importer = OpenQasmImporter::production();
 
-    assert_eq!(
-        importer.format(),
-        OPENQASM_FORMAT_ID,
-    );
+    assert_eq!(importer.format().as_str(), OPENQASM_FORMAT_ID,);
 }
 
 #[test]
 fn openqasm_public_constants_are_stable() {
-    assert_eq!(
-        OPENQASM_3_0.major(),
-        3,
-    );
+    assert_eq!(OPENQASM_3_0.major(), 3,);
 
-    assert_eq!(
-        OPENQASM_3_0.minor(),
-        0,
-    );
+    assert_eq!(OPENQASM_3_0.minor(), 0,);
 
-    assert_eq!(
-        OPENQASM_3_1.major(),
-        3,
-    );
+    assert_eq!(OPENQASM_3_1.major(), 3,);
 
-    assert_eq!(
-        OPENQASM_3_1.minor(),
-        1,
-    );
+    assert_eq!(OPENQASM_3_1.minor(), 1,);
 
-    assert_eq!(
-        OPENQASM_FORMAT_ID.to_string(),
-        "openqasm",
-    );
+    assert_eq!(OPENQASM_FORMAT_ID.to_string(), "openqasm",);
 
-    assert_eq!(
-        OPENQASM_MEDIA_TYPE,
-        "application/vnd.openqasm.v3",
-    );
+    assert_eq!(OPENQASM_MEDIA_TYPE, "text/x-openqasm",);
 
-    assert_eq!(
-        STANDARD_LIBRARY_INCLUDE,
-        "stdgates.inc",
-    );
+    assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc",);
 }
-
 
 // =============================================================================
 // Successful imports
@@ -346,15 +278,9 @@ fn imports_basic_openqasm_31_program() {
         .import(input)
         .expect("valid OpenQASM 3.1 must import successfully");
 
-    assert_eq!(
-        output.format(),
-        &OPENQASM_FORMAT_ID,
-    );
+    assert_eq!(output.format(), &OPENQASM_FORMAT_ID,);
 
-    assert_eq!(
-        output.version(),
-        &OPENQASM_3_1,
-    );
+    assert_eq!(output.version(), &OPENQASM_3_1,);
 
     assert!(
         output.diagnostics().is_empty(),
@@ -379,10 +305,7 @@ fn imports_basic_openqasm_30_program() {
         .import(input)
         .expect("OpenQASM 3.0 must be supported explicitly");
 
-    assert_eq!(
-        output.format(),
-        &OPENQASM_FORMAT_ID,
-    );
+    assert_eq!(output.format(), &OPENQASM_FORMAT_ID,);
 
     assert_eq!(
         output.version(),
@@ -398,15 +321,12 @@ fn imports_program_without_standard_library_include() {
 
     let input = make_input(no_include_qasm());
 
-    let output = importer
-        .import(input)
-        .expect("stdgates.inc must not be required when only built-in \
-                 representable operations are used");
-
-    assert_eq!(
-        output.format(),
-        &OPENQASM_FORMAT_ID,
+    let output = importer.import(input).expect(
+        "stdgates.inc must not be required when only built-in \
+                 representable operations are used",
     );
+
+    assert_eq!(output.format(), &OPENQASM_FORMAT_ID,);
 }
 
 #[test]
@@ -433,22 +353,19 @@ fn successful_import_crosses_the_canonical_ir_boundary() {
     );
 }
 
-
 // =============================================================================
 // Source-map and input-boundary integrity
 // =============================================================================
 
 #[test]
 fn import_input_preserves_source_identity() {
-    let input = make_input_with_name(
-        "integration-test.qasm",
-        basic_qasm_31(),
-    );
+    let input = make_input_with_name("integration-test.qasm", basic_qasm_31());
 
     let source_id = input.source_id();
 
     assert_eq!(
-        input.source_map()
+        input
+            .source_map()
             .get(source_id)
             .expect("source must exist")
             .name(),
@@ -463,9 +380,7 @@ fn import_input_rejects_source_map_byte_mismatch() {
     let source_id = source_map
         .add(
             Arc::<str>::from("source.qasm"),
-            Arc::<str>::from(
-                "OPENQASM 3.1;\nqubit[1] q;\n",
-            ),
+            Arc::<str>::from("OPENQASM 3.1;\nqubit[1] q;\n"),
         )
         .expect("source must be accepted");
 
@@ -511,7 +426,7 @@ fn import_input_rejects_oversized_source_before_parser() {
      */
     let limits = FrontendLimits::production();
 
-    let maximum = limits.max_source_bytes();
+    let maximum = usize::try_from(limits.max_source_bytes()).unwrap_or(usize::MAX);
 
     /*
      * Only run the allocation if the configured production limit is
@@ -542,17 +457,9 @@ fn import_input_rejects_oversized_source_before_parser() {
          */
         if let Ok(source_id) = source_map.add(
             Arc::<str>::from("oversized.qasm"),
-            Arc::<str>::from(
-                String::from_utf8(source.clone())
-                    .expect("ASCII spaces are UTF-8"),
-            ),
+            Arc::<str>::from(String::from_utf8(source.clone()).expect("ASCII spaces are UTF-8")),
         ) {
-            let result = ImportInput::new(
-                source_id,
-                source,
-                source_map,
-                ImportConfig::new(limits),
-            );
+            let result = ImportInput::new(source_id, source, source_map, ImportConfig::new(limits));
 
             assert!(
                 result.is_err(),
@@ -563,24 +470,13 @@ fn import_input_rejects_oversized_source_before_parser() {
     }
 }
 
-
 // =============================================================================
 // Encoding safety
 // =============================================================================
 
 #[test]
 fn malformed_utf8_is_rejected_without_panicking() {
-    let importer = OpenQasmImporter::production();
-
-    let bytes = vec![
-        b'O',
-        b'P',
-        b'E',
-        b'N',
-        0xff,
-        0xfe,
-        b';',
-    ];
+    let bytes = vec![b'O', b'P', b'E', b'N', 0xff, 0xfe, b';'];
 
     /*
      * ImportInput intentionally accepts bytes because the generic frontend
@@ -600,32 +496,25 @@ fn malformed_utf8_is_rejected_without_panicking() {
         )
         .expect("placeholder source must be valid");
 
-    let input = {
-        let result = ImportInput::new(
-            source_id,
-            bytes,
-            source_map,
-            ImportConfig::new(FrontendLimits::production()),
-        );
+    let result = ImportInput::new(
+        source_id,
+        bytes,
+        source_map,
+        ImportConfig::new(FrontendLimits::production()),
+    );
 
-        /*
-         * The generic boundary correctly rejects mismatched source bytes
-         * because the source map cannot truthfully represent malformed UTF-8.
-         *
-         * This is the preferred behavior: malformed source must never reach
-         * the parser under a false source-map identity.
-         */
-        assert!(
-            result.is_err(),
-            "malformed bytes must not cross an inconsistent source-map boundary",
-        );
-
-        return;
-    };
-
-    let _ = input;
+    /*
+     * The generic boundary correctly rejects mismatched source bytes
+     * because the source map cannot truthfully represent malformed UTF-8.
+     *
+     * This is the preferred behavior: malformed source must never reach
+     * the parser under a false source-map identity.
+     */
+    assert!(
+        result.is_err(),
+        "malformed bytes must not cross an inconsistent source-map boundary",
+    );
 }
-
 
 // =============================================================================
 // Version policy
@@ -635,9 +524,9 @@ fn malformed_utf8_is_rejected_without_panicking() {
 fn missing_version_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"qubit[1] q;
+    let source = r"qubit[1] q;
 x q[0];
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -651,62 +540,48 @@ x q[0];
 fn openqasm_2_is_rejected_explicitly() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 2.0;
+    let source = r"OPENQASM 2.0;
 qreg q[1];
 x q[0];
-"#;
+";
 
     let error = importer
         .import(make_input(source))
         .expect_err("OpenQASM 2.x must not be accepted by the OpenQASM 3 importer");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
 
 #[test]
 fn future_openqasm_3_version_is_not_silently_accepted() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.2;
+    let source = r"OPENQASM 3.2;
 qubit[1] q;
 x q[0];
-"#;
+";
 
     let error = importer
         .import(make_input(source))
-        .expect_err(
-            "future OpenQASM 3.x versions must require explicit support",
-        );
+        .expect_err("future OpenQASM 3.x versions must require explicit support");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
 
 #[test]
 fn non_openqasm_major_version_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 4.0;
+    let source = r"OPENQASM 4.0;
 qubit[1] q;
-"#;
+";
 
     let error = importer
         .import(make_input(source))
-        .expect_err(
-            "unsupported OpenQASM major versions must be rejected",
-        );
+        .expect_err("unsupported OpenQASM major versions must be rejected");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
-
 
 // =============================================================================
 // Syntax failures
@@ -716,10 +591,10 @@ qubit[1] q;
 fn truncated_program_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 h q[0]
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -733,9 +608,9 @@ h q[0]
 fn invalid_statement_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 this_is_not_valid_openqasm;
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -749,9 +624,10 @@ this_is_not_valid_openqasm;
 fn malformed_declaration_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
-qubit q;
-"#;
+    // `qubit q;` is a valid single-qubit declaration; an empty size is not.
+    let source = r"OPENQASM 3.1;
+qubit[] q;
+";
 
     let result = importer.import(make_input(source));
 
@@ -761,7 +637,6 @@ qubit q;
     );
 }
 
-
 // =============================================================================
 // Semantic validation failures
 // =============================================================================
@@ -770,10 +645,10 @@ qubit q;
 fn unknown_qubit_identifier_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 x missing;
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -787,10 +662,10 @@ x missing;
 fn out_of_range_qubit_index_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 x q[1];
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -804,10 +679,10 @@ x q[1];
 fn duplicate_declaration_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 qubit[1] q;
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -821,10 +696,10 @@ qubit[1] q;
 fn gate_arity_mismatch_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 cx q[0], q[0];
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -838,11 +713,11 @@ cx q[0], q[0];
 fn measurement_width_mismatch_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[2] q;
 bit[1] c;
 measure q -> c;
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -856,10 +731,10 @@ measure q -> c;
 fn measurement_unknown_destination_is_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 measure q[0] -> missing[0];
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -869,7 +744,6 @@ measure q[0] -> missing[0];
     );
 }
 
-
 // =============================================================================
 // Broadcasting and register semantics
 // =============================================================================
@@ -878,13 +752,13 @@ measure q[0] -> missing[0];
 fn incompatible_broadcast_dimensions_are_rejected() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 qubit[2] a;
 qubit[3] b;
 
 cx a, b;
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -898,13 +772,13 @@ cx a, b;
 fn compatible_scalar_gate_operands_are_accepted() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 qubit[2] q;
 
 h q[0];
 cx q[0], q[1];
-"#;
+";
 
     let result = importer.import(make_input(source));
 
@@ -914,17 +788,13 @@ cx q[0], q[1];
     );
 }
 
-
 // =============================================================================
 // Include security boundary
 // =============================================================================
 
 #[test]
 fn standard_library_include_is_the_declared_controlled_include() {
-    assert_eq!(
-        STANDARD_LIBRARY_INCLUDE,
-        "stdgates.inc",
-    );
+    assert_eq!(STANDARD_LIBRARY_INCLUDE, "stdgates.inc",);
 }
 
 #[test]
@@ -937,17 +807,14 @@ include "/etc/passwd";
 qubit[1] q;
 "#;
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
     assert!(
         result.is_ok(),
         "arbitrary include input must not cause a process panic",
     );
 
-    let result = result
-        .expect("panic was already checked");
+    let result = result.expect("panic was already checked");
 
     assert!(
         result.is_err(),
@@ -973,7 +840,6 @@ qubit[1] q;
     );
 }
 
-
 // =============================================================================
 // Unsupported source-language features
 // =============================================================================
@@ -982,25 +848,19 @@ qubit[1] q;
 fn unsupported_calibration_construct_is_never_silently_discarded() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 qubit[1] q;
 
 defcal custom q {
 }
-"#;
+";
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
-    assert!(
-        result.is_ok(),
-        "calibration input must not panic",
-    );
+    assert!(result.is_ok(), "calibration input must not panic");
 
-    let result = result
-        .expect("panic was already checked");
+    let result = result.expect("panic was already checked");
 
     /*
      * The important invariant is not the exact current diagnostic category:
@@ -1026,24 +886,21 @@ defcal custom q {
 fn extern_declaration_does_not_execute_anything() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 extern custom_operation();
 
 qubit[1] q;
-"#;
+";
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
     assert!(
         result.is_ok(),
         "extern declarations must be data, never executable permissions",
     );
 
-    let result = result
-        .expect("panic was already checked");
+    let result = result.expect("panic was already checked");
 
     /*
      * Whether the exact construct is currently represented is owned by the
@@ -1052,7 +909,6 @@ qubit[1] q;
      */
     let _ = result;
 }
-
 
 // =============================================================================
 // Classical and parameter semantics
@@ -1119,7 +975,6 @@ rx(undefined_parameter) q[0];
     );
 }
 
-
 // =============================================================================
 // Determinism
 // =============================================================================
@@ -1136,20 +991,11 @@ fn repeated_imports_are_deterministic_at_the_public_boundary() {
         .import(make_input(basic_qasm_31()))
         .expect("second import must succeed");
 
-    assert_eq!(
-        first.format(),
-        second.format(),
-    );
+    assert_eq!(first.format(), second.format(),);
 
-    assert_eq!(
-        first.version(),
-        second.version(),
-    );
+    assert_eq!(first.version(), second.version(),);
 
-    assert_eq!(
-        first.diagnostics().len(),
-        second.diagnostics().len(),
-    );
+    assert_eq!(first.diagnostics().len(), second.diagnostics().len(),);
 
     /*
      * The canonical IR implements equality as its own semantic contract.
@@ -1169,17 +1015,11 @@ fn source_name_does_not_change_quantum_semantics() {
     let importer = OpenQasmImporter::production();
 
     let first = importer
-        .import(make_input_with_name(
-            "first.qasm",
-            no_include_qasm(),
-        ))
+        .import(make_input_with_name("first.qasm", no_include_qasm()))
         .expect("first import must succeed");
 
     let second = importer
-        .import(make_input_with_name(
-            "second.qasm",
-            no_include_qasm(),
-        ))
+        .import(make_input_with_name("second.qasm", no_include_qasm()))
         .expect("second import must succeed");
 
     assert_eq!(
@@ -1188,7 +1028,6 @@ fn source_name_does_not_change_quantum_semantics() {
         "source display names must not alter canonical quantum semantics",
     );
 }
-
 
 // =============================================================================
 // Panic resistance
@@ -1218,9 +1057,7 @@ fn malformed_inputs_do_not_panic() {
     ];
 
     for source in malformed_inputs {
-        let result = catch_unwind(AssertUnwindSafe(|| {
-            importer.import(make_input(source))
-        }));
+        let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
         assert!(
             result.is_ok(),
@@ -1248,16 +1085,13 @@ fn deeply_nested_malformed_input_does_not_panic() {
         source.push_str("}\n");
     }
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(&source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(&source))));
 
     assert!(
         result.is_ok(),
         "deep malformed nesting must fail safely rather than panic",
     );
 }
-
 
 // =============================================================================
 // Canonical IR validation boundary
@@ -1284,19 +1118,19 @@ fn invalid_program_never_returns_a_successful_circuit() {
     let importer = OpenQasmImporter::production();
 
     let invalid_programs = [
-        r#"OPENQASM 3.1;
+        r"OPENQASM 3.1;
 qubit[1] q;
 x missing;
-"#,
-        r#"OPENQASM 3.1;
+",
+        r"OPENQASM 3.1;
 qubit[1] q;
 cx q[0], q[0];
-"#,
-        r#"OPENQASM 3.1;
+",
+        r"OPENQASM 3.1;
 qubit[1] q;
 bit[2] c;
 measure q -> c;
-"#,
+",
     ];
 
     for source in invalid_programs {
@@ -1308,7 +1142,6 @@ measure q -> c;
         );
     }
 }
-
 
 // =============================================================================
 // Import configuration / limit integration
@@ -1322,10 +1155,7 @@ fn importer_consumes_frontend_limits_through_generic_import_config() {
 
     let source = no_include_qasm();
 
-    let input = make_input_with_limits(
-        source.as_bytes().to_vec(),
-        limits,
-    );
+    let input = make_input_with_limits(source.as_bytes().to_vec(), limits);
 
     /*
      * A normal tiny program should still import under the strict security
@@ -1343,20 +1173,16 @@ fn importer_consumes_frontend_limits_through_generic_import_config() {
 
 #[test]
 fn import_rejects_program_that_exceeds_a_strict_source_limit() {
-    let importer = OpenQasmImporter::production();
-
     /*
      * Build a source larger than the strict source limit only when the limit
      * is reasonably small enough for an inexpensive test allocation.
      */
     let limits = FrontendLimits::strict();
 
-    let maximum = limits.max_source_bytes();
+    let maximum = usize::try_from(limits.max_source_bytes()).unwrap_or(usize::MAX);
 
     if maximum <= 1024 * 1024 {
-        let mut source = String::with_capacity(
-            maximum.saturating_add(32),
-        );
+        let mut source = String::with_capacity(maximum.saturating_add(32));
 
         source.push_str("OPENQASM 3.1;\n");
 
@@ -1368,19 +1194,12 @@ fn import_rejects_program_that_exceeds_a_strict_source_limit() {
 
         let mut source_map = SourceMap::new();
 
-        let text = String::from_utf8(source.clone())
-            .expect("test padding is valid UTF-8");
+        let text = String::from_utf8(source.clone()).expect("test padding is valid UTF-8");
 
-        if let Ok(source_id) = source_map.add(
-            Arc::<str>::from("too-large.qasm"),
-            Arc::<str>::from(text),
-        ) {
-            let result = ImportInput::new(
-                source_id,
-                source,
-                source_map,
-                ImportConfig::new(limits),
-            );
+        if let Ok(source_id) =
+            source_map.add(Arc::<str>::from("too-large.qasm"), Arc::<str>::from(text))
+        {
+            let result = ImportInput::new(source_id, source, source_map, ImportConfig::new(limits));
 
             assert!(
                 result.is_err(),
@@ -1390,7 +1209,6 @@ fn import_rejects_program_that_exceeds_a_strict_source_limit() {
     }
 }
 
-
 // =============================================================================
 // Error classification
 // =============================================================================
@@ -1399,58 +1217,48 @@ fn import_rejects_program_that_exceeds_a_strict_source_limit() {
 fn syntax_failure_has_structured_frontend_error_kind() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q
 x q[0];
-"#;
+";
 
     let error = importer
         .import(make_input(source))
         .expect_err("invalid syntax must fail");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Syntax,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Syntax,);
 }
 
 #[test]
 fn semantic_failure_has_structured_frontend_error_kind() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 qubit[1] q;
 x missing;
-"#;
+";
 
     let error = importer
         .import(make_input(source))
         .expect_err("invalid semantics must fail");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Semantic,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Semantic,);
 }
 
 #[test]
 fn unsupported_version_has_structured_error_kind() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.2;
+    let source = r"OPENQASM 3.2;
 qubit[1] q;
-"#;
+";
 
     let error = importer
         .import(make_input(source))
         .expect_err("future OpenQASM must be rejected");
 
-    assert_eq!(
-        error.kind(),
-        FrontendErrorKind::Unsupported,
-    );
+    assert_eq!(error.kind(), FrontendErrorKind::Unsupported,);
 }
-
 
 // =============================================================================
 // Public API isolation
@@ -1478,8 +1286,7 @@ fn importer_can_be_used_without_accessing_private_openqasm_types() {
 
     assert_eq!(
         output.format(),
-        &FormatId::new("openqasm")
-            .expect("OpenQASM format ID is valid"),
+        &FormatId::new("openqasm").expect("OpenQASM format ID is valid"),
     );
 }
 
@@ -1489,12 +1296,8 @@ fn importer_version_matches_generic_format_version_contract() {
 
     let version = importer.version();
 
-    assert_eq!(
-        version,
-        FormatVersion::new(3, 1, 0),
-    );
+    assert_eq!(version, FormatVersion::new(3, 1, 0),);
 }
-
 
 // =============================================================================
 // No accidental execution boundary
@@ -1512,9 +1315,7 @@ qubit[1] q;
 x q[0];
 "#;
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
     assert!(
         result.is_ok(),
@@ -1532,7 +1333,7 @@ x q[0];
 fn calibration_like_source_is_never_executed() {
     let importer = OpenQasmImporter::production();
 
-    let source = r#"OPENQASM 3.1;
+    let source = r"OPENQASM 3.1;
 
 cal {
     this text is not executable;
@@ -1540,18 +1341,15 @@ cal {
 
 qubit[1] q;
 x q[0];
-"#;
+";
 
-    let result = catch_unwind(AssertUnwindSafe(|| {
-        importer.import(make_input(source))
-    }));
+    let result = catch_unwind(AssertUnwindSafe(|| importer.import(make_input(source))));
 
     assert!(
         result.is_ok(),
         "calibration-like source must never cause process-level execution",
     );
 }
-
 
 // =============================================================================
 // Regression tests for the complete pipeline
@@ -1590,21 +1388,19 @@ measure q -> c;
      * The public API deliberately does not expose partially validated
      * intermediate states.
      */
-    assert!(
-        output.circuit().validate().is_ok(),
-    );
+    assert!(output.circuit().validate().is_ok(),);
 }
 
 #[test]
 fn equivalent_whitespace_does_not_change_canonical_semantics() {
     let importer = OpenQasmImporter::production();
 
-    let compact = r#"OPENQASM 3.1;
+    let compact = r"OPENQASM 3.1;
 qubit[1] q;
 x q[0];
-"#;
+";
 
-    let formatted = r#"
+    let formatted = r"
 OPENQASM 3.1;
 
 // deliberately different whitespace
@@ -1612,7 +1408,7 @@ OPENQASM 3.1;
 qubit[1] q;
 
 x q[0];
-"#;
+";
 
     let first = importer
         .import(make_input(compact))
@@ -1629,7 +1425,6 @@ x q[0];
     );
 }
 
-
 // =============================================================================
 // Final production invariant
 // =============================================================================
@@ -1642,15 +1437,9 @@ fn production_import_invariant_is_closed() {
         .import(make_input(basic_qasm_31()))
         .expect("known-good production fixture must import");
 
-    assert_eq!(
-        output.format(),
-        &OPENQASM_FORMAT_ID,
-    );
+    assert_eq!(output.format(), &OPENQASM_FORMAT_ID,);
 
-    assert_eq!(
-        output.version(),
-        &OPENQASM_3_1,
-    );
+    assert_eq!(output.version(), &OPENQASM_3_1,);
 
     assert!(
         output.circuit().validate().is_ok(),

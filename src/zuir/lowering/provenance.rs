@@ -137,11 +137,7 @@ impl SourceIdentityMap {
     ///
     /// Returns the previous ID if this key was already present. Replacing a
     /// mapping is explicit so callers can detect identity-table conflicts.
-    pub fn insert(
-        &mut self,
-        source: EntityKey,
-        id: SourceId,
-    ) -> Option<SourceId> {
+    pub fn insert(&mut self, source: EntityKey, id: SourceId) -> Option<SourceId> {
         self.entries.insert(source, id)
     }
 
@@ -333,11 +329,11 @@ fn prepare_origin(
     resolver: &impl ProvenanceResolver,
     source_map: &SourceMap,
 ) -> Result<PreparedOrigin, ProvenanceError> {
-    let source_id = resolver
-        .resolve_source(origin.source())
-        .ok_or_else(|| ProvenanceError::UnresolvedSource {
+    let source_id = resolver.resolve_source(origin.source()).ok_or_else(|| {
+        ProvenanceError::UnresolvedSource {
             source: origin.source().clone(),
-        })?;
+        }
+    })?;
 
     let document = source_map
         .source(source_id)
@@ -356,11 +352,7 @@ fn prepare_origin(
             }
 
             Some(SourceSpan::new(
-                source_id,
-                start_byte,
-                end_byte,
-                None,
-                None,
+                source_id, start_byte, end_byte, None, None,
             )?)
         }
         None => None,
@@ -369,21 +361,12 @@ fn prepare_origin(
     let label = match (primary_span.is_some(), origin.description()) {
         (true, Some(description)) => Some(description.to_owned()),
         (true, None) => None,
-        (false, Some(description)) => Some(format!(
-            "Source {}: {}",
-            document.uri(),
-            description
-        )),
+        (false, Some(description)) => Some(format!("Source {}: {}", document.uri(), description)),
         (false, None) => Some(format!("Source {}", document.uri())),
     };
 
     Ok(PreparedOrigin {
-        origin: SourceOrigin::new(
-            OriginKind::Transformed,
-            primary_span,
-            Vec::new(),
-            label,
-        ),
+        origin: SourceOrigin::new(OriginKind::Transformed, primary_span, Vec::new(), label),
     })
 }
 
@@ -400,27 +383,19 @@ mod tests {
     }
 
     fn source_key(value: &str) -> EntityKey {
-        EntityKey::new(EntityKind::Source, "test.source", value)
-            .expect("valid source key")
+        EntityKey::new(EntityKind::Source, "test.source", value).expect("valid source key")
     }
 
     fn destination_key() -> EntityKey {
-        EntityKey::new(
-            EntityKind::Operation,
-            "test.destination",
-            "operation-1",
-        )
-        .expect("valid destination key")
+        EntityKey::new(EntityKind::Operation, "test.destination", "operation-1")
+            .expect("valid destination key")
     }
 
     fn source_map(id: SourceId, length: Option<u64>) -> SourceMap {
         let mut map = SourceMap::new();
-        let document = SourceDocument::new(
-            "memory://tests/main.zm",
-            SourceDocumentKind::User,
-            length,
-        )
-        .expect("valid source document");
+        let document =
+            SourceDocument::new("memory://tests/main.zm", SourceDocumentKind::User, length)
+                .expect("valid source document");
 
         map.register_source(id, document)
             .expect("source registration succeeds");
@@ -440,13 +415,8 @@ mod tests {
             None => (None, None),
         };
 
-        let origin = ProvenanceOrigin::new(
-            source,
-            start,
-            end,
-            description.map(str::to_owned),
-        )
-        .expect("valid provenance origin");
+        let origin = ProvenanceOrigin::new(source, start, end, description.map(str::to_owned))
+            .expect("valid provenance origin");
 
         context.add_provenance(destination.clone(), origin);
         context
@@ -473,8 +443,7 @@ mod tests {
         let report = attach_provenance(
             &context,
             SourceEntity::Operation(
-                crate::zuir::ids::OperationId::new(7)
-                    .expect("valid operation ID"),
+                crate::zuir::ids::OperationId::new(7).expect("valid operation ID"),
             ),
             &destination,
             &resolver,
@@ -493,45 +462,27 @@ mod tests {
         let destination = destination_key();
         let id = source_id(2);
 
-        let context = context_with_origin(
-            &destination,
-            source.clone(),
-            Some((0, 5)),
-            None,
-        );
+        let context = context_with_origin(&destination, source.clone(), Some((0, 5)), None);
 
         let mut resolver = SourceIdentityMap::new();
         resolver.insert(source, id);
 
         let mut map = source_map(id, Some(16));
         let entity = SourceEntity::Operation(
-            crate::zuir::ids::OperationId::new(8)
-                .expect("valid operation ID"),
+            crate::zuir::ids::OperationId::new(8).expect("valid operation ID"),
         );
 
-        let first = attach_provenance(
-            &context,
-            entity,
-            &destination,
-            &resolver,
-            &mut map,
-        )
-        .expect("first attachment succeeds");
+        let first = attach_provenance(&context, entity, &destination, &resolver, &mut map)
+            .expect("first attachment succeeds");
 
-        let second = attach_provenance(
-            &context,
-            entity,
-            &destination,
-            &resolver,
-            &mut map,
-        )
-        .expect("second attachment succeeds");
+        let second = attach_provenance(&context, entity, &destination, &resolver, &mut map)
+            .expect("second attachment succeeds");
 
         assert_eq!(first.inserted, 1);
         assert_eq!(second.inserted, 0);
         assert_eq!(second.already_present, 1);
         assert_eq!(
-            map.origins_for(entity).map(|origins| origins.len()),
+            map.origins_for(entity).map(std::collections::BTreeSet::len),
             Some(1)
         );
     }
@@ -554,56 +505,35 @@ mod tests {
 
         let mut map = source_map(id, None);
         let entity = SourceEntity::Operation(
-            crate::zuir::ids::OperationId::new(9)
-                .expect("valid operation ID"),
+            crate::zuir::ids::OperationId::new(9).expect("valid operation ID"),
         );
 
-        attach_provenance(
-            &context,
-            entity,
-            &destination,
-            &resolver,
-            &mut map,
-        )
-        .expect("source-free provenance is valid");
+        attach_provenance(&context, entity, &destination, &resolver, &mut map)
+            .expect("source-free provenance is valid");
 
         let origins = map.origins_for(entity).expect("origin is recorded");
         let origin = origins.iter().next().expect("one origin");
 
         assert!(origin.primary_span().is_none());
-        assert!(
-            origin
-                .label()
-                .expect("descriptive label")
-                .contains("generated from a semantic construct")
-        );
+        assert!(origin
+            .label()
+            .expect("descriptive label")
+            .contains("generated from a semantic construct"));
     }
 
     #[test]
     fn unresolved_source_is_an_explicit_error() {
         let source = source_key("missing.zm");
         let destination = destination_key();
-        let context = context_with_origin(
-            &destination,
-            source,
-            Some((0, 1)),
-            None,
-        );
+        let context = context_with_origin(&destination, source, Some((0, 1)), None);
 
         let resolver = SourceIdentityMap::new();
         let mut map = SourceMap::new();
         let entity = SourceEntity::Operation(
-            crate::zuir::ids::OperationId::new(10)
-                .expect("valid operation ID"),
+            crate::zuir::ids::OperationId::new(10).expect("valid operation ID"),
         );
 
-        let result = attach_provenance(
-            &context,
-            entity,
-            &destination,
-            &resolver,
-            &mut map,
-        );
+        let result = attach_provenance(&context, entity, &destination, &resolver, &mut map);
 
         assert!(matches!(
             result,
@@ -661,17 +591,10 @@ mod tests {
         .expect("second source registration succeeds");
 
         let entity = SourceEntity::Operation(
-            crate::zuir::ids::OperationId::new(13)
-                .expect("valid operation ID"),
+            crate::zuir::ids::OperationId::new(13).expect("valid operation ID"),
         );
 
-        let result = attach_provenance(
-            &context,
-            entity,
-            &destination,
-            &resolver,
-            &mut map,
-        );
+        let result = attach_provenance(&context, entity, &destination, &resolver, &mut map);
 
         assert!(matches!(
             result,
@@ -690,8 +613,7 @@ mod tests {
         let report = attach_provenance(
             &context,
             SourceEntity::Operation(
-                crate::zuir::ids::OperationId::new(14)
-                    .expect("valid operation ID"),
+                crate::zuir::ids::OperationId::new(14).expect("valid operation ID"),
             ),
             &destination,
             &resolver,

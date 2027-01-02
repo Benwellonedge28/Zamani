@@ -238,14 +238,8 @@ pub mod migration;
 // ---------------------------------------------------------------------------
 
 pub use self::format::{
-    ArtifactFormat,
-    CanonicalOrdering,
-    DefinitionRequirement,
-    FormatError,
-    IntegrityAlgorithm,
-    PayloadIntegrity,
-    HDLIR_ARTIFACT_FORMAT_ID,
-    SHA256_ALGORITHM_ID,
+    ArtifactFormat, CanonicalOrdering, DefinitionRequirement, FormatError, IntegrityAlgorithm,
+    PayloadIntegrity, HDLIR_ARTIFACT_FORMAT_ID, SHA256_ALGORITHM_ID,
 };
 
 // ---------------------------------------------------------------------------
@@ -253,11 +247,7 @@ pub use self::format::{
 // ---------------------------------------------------------------------------
 
 pub use self::encode::{
-    encode_artifact,
-    encode_artifact_to,
-    EncodeError,
-    EncodeOptions,
-    FRAME_PREFIX_LEN,
+    encode_artifact, encode_artifact_to, EncodeError, EncodeOptions, FRAME_PREFIX_LEN,
     HDLIR_ARTIFACT_MAGIC,
 };
 
@@ -266,11 +256,7 @@ pub use self::encode::{
 // ---------------------------------------------------------------------------
 
 pub use self::decode::{
-    decode_artifact,
-    decode_artifact_from,
-    DecodeError,
-    DecodeOptions,
-    DecodedArtifact,
+    decode_artifact, decode_artifact_from, DecodeError, DecodeOptions, DecodedArtifact,
 };
 
 // ---------------------------------------------------------------------------
@@ -278,11 +264,6 @@ pub use self::decode::{
 // ---------------------------------------------------------------------------
 
 pub use self::migration::{
-    MigratedArtifact,
-    MigrationError,
-    MigrationOptions,
-    MigrationRegistry,
-    MigrationStep,
-    MigrationTransform,
-    MigrationTransformError,
+    MigratedArtifact, MigrationError, MigrationOptions, MigrationRegistry, MigrationStep,
+    MigrationTransform, MigrationTransformError,
 };

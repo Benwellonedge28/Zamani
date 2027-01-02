@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -96,10 +95,7 @@
 use core::fmt;
 
 use super::array::{
-    ClassicalArray,
-    ClassicalArrayError,
-    ClassicalArrayShape,
-    ClassicalArrayStorageKind,
+    ClassicalArray, ClassicalArrayError, ClassicalArrayShape, ClassicalArrayStorageKind,
 };
 
 /// Errors returned by sparse one-dimensional collection operations.
@@ -182,6 +178,10 @@ impl<T> ClassicalSparse<T> {
     ///
     /// The length is not an allocation request for `logical_len` elements.
     /// Only explicit insertions add stored values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when the arguments are invalid.
     pub fn new(logical_len: usize) -> Result<Self, ClassicalSparseError> {
         let shape = ClassicalArrayShape::new(vec![logical_len])?;
         let array = ClassicalArray::sparse(shape);
@@ -192,9 +192,11 @@ impl<T> ClassicalSparse<T> {
     ///
     /// Arrays with a rank other than one, dense storage, or unmaterialized
     /// storage are rejected rather than silently converted.
-    pub fn from_array(
-        array: ClassicalArray<T>,
-    ) -> Result<Self, ClassicalSparseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when the input is invalid.
+    pub fn from_array(array: ClassicalArray<T>) -> Result<Self, ClassicalSparseError> {
         let actual_rank = array.shape().rank();
 
         if actual_rank != 1 {
@@ -246,7 +248,7 @@ impl<T> ClassicalSparse<T> {
     /// This is useful for integration with array and tensor APIs without
     /// copying or converting the stored entries.
     #[must_use]
-    pub fn as_array(&self) -> &ClassicalArray<T> {
+    pub const fn as_array(&self) -> &ClassicalArray<T> {
         &self.array
     }
 
@@ -262,6 +264,10 @@ impl<T> ClassicalSparse<T> {
     ///
     /// Returns `Ok(None)` when the index is valid but has no stored value.
     /// An index outside `0..logical_len()` returns a checked array error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when `get_flat` fails.
     pub fn get(&self, index: usize) -> Result<Option<&T>, ClassicalSparseError> {
         Ok(self.array.get_flat(index)?)
     }
@@ -270,10 +276,11 @@ impl<T> ClassicalSparse<T> {
     ///
     /// This does not insert an absent entry. Use `insert` to create or replace
     /// a value at an index.
-    pub fn get_mut(
-        &mut self,
-        index: usize,
-    ) -> Result<Option<&mut T>, ClassicalSparseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when `get_flat_mut` fails.
+    pub fn get_mut(&mut self, index: usize) -> Result<Option<&mut T>, ClassicalSparseError> {
         Ok(self.array.get_flat_mut(index)?)
     }
 
@@ -285,17 +292,21 @@ impl<T> ClassicalSparse<T> {
     /// This method does not densify the collection. As with the canonical
     /// `BTreeMap` storage, allocator-level failure is not guaranteed to be
     /// recoverable on stable Rust.
-    pub fn insert(
-        &mut self,
-        index: usize,
-        value: T,
-    ) -> Result<Option<T>, ClassicalSparseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when `set_flat` fails.
+    pub fn insert(&mut self, index: usize, value: T) -> Result<Option<T>, ClassicalSparseError> {
         Ok(self.array.set_flat(index, value)?)
     }
 
     /// Removes and returns an explicitly stored value.
     ///
     /// Returns `Ok(None)` if the index is valid but not populated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when `remove_flat` fails.
     pub fn remove(&mut self, index: usize) -> Result<Option<T>, ClassicalSparseError> {
         Ok(self.array.remove_flat(index)?)
     }
@@ -303,6 +314,10 @@ impl<T> ClassicalSparse<T> {
     /// Removes every stored entry while retaining the logical index domain.
     ///
     /// The backing array remains sparse. No dense elements are allocated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when `clear_sparse` fails.
     pub fn clear(&mut self) -> Result<(), ClassicalSparseError> {
         Ok(self.array.clear_sparse()?)
     }
@@ -334,6 +349,10 @@ impl<T> ClassicalSparse<T> {
     /// This is intended for integration assertions and tests. Normal methods
     /// preserve these invariants through construction and canonical array
     /// validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalSparseError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), ClassicalSparseError> {
         let actual_rank = self.array.shape().rank();
 
@@ -365,10 +384,7 @@ impl<T> From<ClassicalSparse<T>> for ClassicalArray<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::classical::collections::array::{
-        ClassicalArray,
-        ClassicalArrayShape,
-    };
+    use crate::classical::collections::array::{ClassicalArray, ClassicalArrayShape};
 
     #[test]
     fn new_creates_sparse_collection_without_entries() {
@@ -424,10 +440,7 @@ mod tests {
         assert!(matches!(
             sparse.insert(4, 99),
             Err(ClassicalSparseError::Array(
-                ClassicalArrayError::FlatIndexOutOfBounds {
-                    index: 4,
-                    size: 4
-                }
+                ClassicalArrayError::FlatIndexOutOfBounds { index: 4, size: 4 }
             ))
         ));
 
@@ -460,12 +473,12 @@ mod tests {
         sparse.insert(2, "first").unwrap();
         sparse.insert(17, "middle").unwrap();
 
-        let entries: Vec<_> = sparse.iter().map(|(index, value)| (index, *value)).collect();
+        let entries: Vec<_> = sparse
+            .iter()
+            .map(|(index, value)| (index, *value))
+            .collect();
 
-        assert_eq!(
-            entries,
-            vec![(2, "first"), (17, "middle"), (80, "last")]
-        );
+        assert_eq!(entries, vec![(2, "first"), (17, "middle"), (80, "last")]);
     }
 
     #[test]
@@ -554,10 +567,7 @@ mod tests {
         let mut sparse = ClassicalSparse::new(8).unwrap();
         sparse.insert(6, 42).unwrap();
 
-        assert_eq!(
-            sparse.as_array().get_flat(6),
-            Ok(Some(&42))
-        );
+        assert_eq!(sparse.as_array().get_flat(6), Ok(Some(&42)));
 
         let array: ClassicalArray<i32> = sparse.into_array();
         assert_eq!(array.storage_kind(), ClassicalArrayStorageKind::Sparse);

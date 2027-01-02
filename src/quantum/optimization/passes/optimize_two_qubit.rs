@@ -149,44 +149,25 @@ pub type TwoQubitResult<T> = Result<T, TwoQubitOptimizationError>;
 pub enum TwoQubitOptimizationError {
     /// An operation classified as a two-qubit operation does not contain
     /// exactly two operands.
-    UnsupportedArity {
-        gate: GateKind,
-        actual: usize,
-    },
+    UnsupportedArity { gate: GateKind, actual: usize },
 
     /// A two-qubit operation contains the same logical qubit twice.
-    DuplicateQubit {
-        qubit: QubitId,
-    },
+    DuplicateQubit { qubit: QubitId },
 
     /// A controlled rotation contains a non-finite angle.
-    NonFiniteAngle {
-        gate: GateKind,
-        angle: f64,
-    },
+    NonFiniteAngle { gate: GateKind, angle: f64 },
 
     /// A finite angle is too large for conservative floating-point reduction.
-    AngleTooLarge {
-        gate: GateKind,
-        angle: f64,
-    },
+    AngleTooLarge { gate: GateKind, angle: f64 },
 
     /// The configured numerical tolerance is invalid.
-    InvalidTolerance {
-        value: f64,
-    },
+    InvalidTolerance { value: f64 },
 
     /// An explicit local operation budget was exceeded.
-    OperationBudgetExceeded {
-        limit: usize,
-        actual: usize,
-    },
+    OperationBudgetExceeded { limit: usize, actual: usize },
 
     /// A replacement could not be represented as valid canonical IR.
-    InvalidReplacement {
-        gate: GateKind,
-        message: String,
-    },
+    InvalidReplacement { gate: GateKind, message: String },
 }
 
 impl fmt::Display for TwoQubitOptimizationError {
@@ -224,10 +205,7 @@ impl fmt::Display for TwoQubitOptimizationError {
             }
 
             Self::InvalidTolerance { value } => {
-                write!(
-                    formatter,
-                    "invalid two-qubit angle tolerance {value}"
-                )
+                write!(formatter, "invalid two-qubit angle tolerance {value}")
             }
 
             Self::OperationBudgetExceeded { limit, actual } => {
@@ -281,7 +259,7 @@ impl TwoQubitOptimizationStats {
 }
 
 /// Result of a two-qubit optimization invocation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TwoQubitOptimizationResult {
     /// Optimized canonical operations.
     pub operations: Vec<Gate>,
@@ -338,20 +316,14 @@ impl TwoQubitOptimizationConfig {
 
     /// Sets an optional local operation budget.
     #[must_use]
-    pub const fn with_max_operations(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_operations(mut self, value: Option<usize>) -> Self {
         self.max_operations = value;
         self
     }
 
     /// Sets the numerical zero tolerance.
     #[must_use]
-    pub const fn with_angle_tolerance(
-        mut self,
-        value: f64,
-    ) -> Self {
+    pub const fn with_angle_tolerance(mut self, value: f64) -> Self {
         self.angle_tolerance = value;
         self
     }
@@ -374,23 +346,23 @@ impl Default for TwoQubitOptimizer {
 impl TwoQubitOptimizer {
     /// Creates the default optimizer.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self::default()
     }
 
     /// Creates an optimizer after validating its configuration.
-    pub fn try_new(
-        config: TwoQubitOptimizationConfig,
-    ) -> TwoQubitResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `validate_config` fails.
+    pub fn try_new(config: TwoQubitOptimizationConfig) -> TwoQubitResult<Self> {
         validate_config(&config)?;
         Ok(Self { config })
     }
 
     /// Returns the optimizer configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> &TwoQubitOptimizationConfig {
+    pub const fn config(&self) -> &TwoQubitOptimizationConfig {
         &self.config
     }
 
@@ -401,39 +373,34 @@ impl TwoQubitOptimizer {
     /// The stack algorithm naturally reaches a local fixed point in one pass:
     /// when a pair cancels, the preceding operation becomes the new stack
     /// boundary and can immediately participate in the next rewrite.
-    pub fn optimize(
-        &self,
-        operations: &[Gate],
-    ) -> TwoQubitResult<TwoQubitOptimizationResult> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] in these cases: an explicit local operation budget was exceeded; or when `validate_config`, `validate_two_qubit_gate` or `try_combine` fails.
+    pub fn optimize(&self, operations: &[Gate]) -> TwoQubitResult<TwoQubitOptimizationResult> {
         validate_config(&self.config)?;
 
         if let Some(limit) = self.config.max_operations {
             if operations.len() > limit {
-                return Err(
-                    TwoQubitOptimizationError::OperationBudgetExceeded {
-                        limit,
-                        actual: operations.len(),
-                    },
-                );
+                return Err(TwoQubitOptimizationError::OperationBudgetExceeded {
+                    limit,
+                    actual: operations.len(),
+                });
             }
         }
 
         let mut output = Vec::with_capacity(operations.len());
 
-        let mut statistics =
-            TwoQubitOptimizationStats::default();
+        let mut statistics = TwoQubitOptimizationStats::default();
 
         for operation in operations {
-            statistics.operations_inspected =
-                statistics.operations_inspected.saturating_add(1);
+            statistics.operations_inspected = statistics.operations_inspected.saturating_add(1);
 
             if is_two_qubit_gate(operation.kind()) {
                 validate_two_qubit_gate(operation)?;
 
                 statistics.two_qubit_operations_inspected =
-                    statistics
-                        .two_qubit_operations_inspected
-                        .saturating_add(1);
+                    statistics.two_qubit_operations_inspected.saturating_add(1);
             }
 
             /*
@@ -444,24 +411,17 @@ impl TwoQubitOptimizer {
              * dependency/commutation proof.
              */
             if let Some(previous) = output.last().cloned() {
-                if let Some(rewrite) = try_combine(
-                    &previous,
-                    operation,
-                    self.config.angle_tolerance,
-                )? {
+                if let Some(rewrite) =
+                    try_combine(&previous, operation, self.config.angle_tolerance)?
+                {
                     match rewrite {
                         LocalRewrite::Cancel => {
                             output.pop();
 
-                            statistics.gates_removed =
-                                statistics
-                                    .gates_removed
-                                    .saturating_add(2);
+                            statistics.gates_removed = statistics.gates_removed.saturating_add(2);
 
                             statistics.pairs_cancelled =
-                                statistics
-                                    .pairs_cancelled
-                                    .saturating_add(1);
+                                statistics.pairs_cancelled.saturating_add(1);
 
                             continue;
                         }
@@ -470,15 +430,10 @@ impl TwoQubitOptimizer {
                             output.pop();
                             output.push(replacement);
 
-                            statistics.gates_removed =
-                                statistics
-                                    .gates_removed
-                                    .saturating_add(1);
+                            statistics.gates_removed = statistics.gates_removed.saturating_add(1);
 
                             statistics.rotations_combined =
-                                statistics
-                                    .rotations_combined
-                                    .saturating_add(1);
+                                statistics.rotations_combined.saturating_add(1);
 
                             continue;
                         }
@@ -498,36 +453,28 @@ impl TwoQubitOptimizer {
     }
 
     /// Optimizes and returns only the resulting operation sequence.
-    pub fn optimize_operations(
-        &self,
-        operations: &[Gate],
-    ) -> TwoQubitResult<Vec<Gate>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `optimize` fails.
+    pub fn optimize_operations(&self, operations: &[Gate]) -> TwoQubitResult<Vec<Gate>> {
         Ok(self.optimize(operations)?.operations)
     }
 
     /// Determines whether the two operations have a local exact rewrite.
-    pub fn can_combine(
-        &self,
-        first: &Gate,
-        second: &Gate,
-    ) -> TwoQubitResult<bool> {
-        if !is_two_qubit_gate(first.kind())
-            || !is_two_qubit_gate(second.kind())
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when `validate_two_qubit_gate` or `try_combine` fails.
+    pub fn can_combine(&self, first: &Gate, second: &Gate) -> TwoQubitResult<bool> {
+        if !is_two_qubit_gate(first.kind()) || !is_two_qubit_gate(second.kind()) {
             return Ok(false);
         }
 
         validate_two_qubit_gate(first)?;
         validate_two_qubit_gate(second)?;
 
-        Ok(
-            try_combine(
-                first,
-                second,
-                self.config.angle_tolerance,
-            )?
-            .is_some(),
-        )
+        Ok(try_combine(first, second, self.config.angle_tolerance)?.is_some())
     }
 }
 
@@ -538,17 +485,15 @@ impl TwoQubitOptimizer {
 /// implementation.
 pub trait TwoQubitOptimizationPass {
     /// Runs the pass over canonical operations.
-    fn run(
-        &self,
-        operations: &[Gate],
-    ) -> TwoQubitResult<TwoQubitOptimizationResult>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TwoQubitOptimizationError`] when a pass fails.
+    fn run(&self, operations: &[Gate]) -> TwoQubitResult<TwoQubitOptimizationResult>;
 }
 
 impl TwoQubitOptimizationPass for TwoQubitOptimizer {
-    fn run(
-        &self,
-        operations: &[Gate],
-    ) -> TwoQubitResult<TwoQubitOptimizationResult> {
+    fn run(&self, operations: &[Gate]) -> TwoQubitResult<TwoQubitOptimizationResult> {
         self.optimize(operations)
     }
 }
@@ -590,21 +535,14 @@ const fn is_two_qubit_gate(kind: GateKind) -> bool {
 const fn is_self_inverse(kind: GateKind) -> bool {
     matches!(
         kind,
-        GateKind::CX
-            | GateKind::CY
-            | GateKind::CZ
-            | GateKind::CH
-            | GateKind::SWAP
+        GateKind::CX | GateKind::CY | GateKind::CZ | GateKind::CH | GateKind::SWAP
     )
 }
 
 /// Parameterized controlled rotations handled by this pass.
 #[must_use]
 const fn is_controlled_rotation(kind: GateKind) -> bool {
-    matches!(
-        kind,
-        GateKind::CRX | GateKind::CRY | GateKind::CRZ
-    )
+    matches!(kind, GateKind::CRX | GateKind::CRY | GateKind::CRZ)
 }
 
 /// Operand order must match exactly.
@@ -617,10 +555,7 @@ const fn is_controlled_rotation(kind: GateKind) -> bool {
 ///
 /// `CX(target, control)`.
 #[must_use]
-fn same_ordered_qubits(
-    first: &Gate,
-    second: &Gate,
-) -> bool {
+fn same_ordered_qubits(first: &Gate, second: &Gate) -> bool {
     first.qubits() == second.qubits()
 }
 
@@ -630,9 +565,7 @@ fn try_combine(
     second: &Gate,
     tolerance: f64,
 ) -> TwoQubitResult<Option<LocalRewrite>> {
-    if !is_two_qubit_gate(first.kind())
-        || !is_two_qubit_gate(second.kind())
-    {
+    if !is_two_qubit_gate(first.kind()) || !is_two_qubit_gate(second.kind()) {
         return Ok(None);
     }
 
@@ -643,9 +576,7 @@ fn try_combine(
     /*
      * Exact self-inverse cancellation.
      */
-    if first.kind() == second.kind()
-        && is_self_inverse(first.kind())
-    {
+    if first.kind() == second.kind() && is_self_inverse(first.kind()) {
         return Ok(Some(LocalRewrite::Cancel));
     }
 
@@ -656,14 +587,8 @@ fn try_combine(
      *
      * and similarly for CRY / CRZ.
      */
-    if first.kind() == second.kind()
-        && is_controlled_rotation(first.kind())
-    {
-        return combine_controlled_rotations(
-            first,
-            second,
-            tolerance,
-        );
+    if first.kind() == second.kind() && is_controlled_rotation(first.kind()) {
+        return combine_controlled_rotations(first, second, tolerance);
     }
 
     Ok(None)
@@ -694,21 +619,17 @@ fn combine_controlled_rotations(
     let combined = first_angle + second_angle;
 
     if !combined.is_finite() {
-        return Err(
-            TwoQubitOptimizationError::NonFiniteAngle {
-                gate: first.kind(),
-                angle: combined,
-            },
-        );
+        return Err(TwoQubitOptimizationError::NonFiniteAngle {
+            gate: first.kind(),
+            angle: combined,
+        });
     }
 
     if combined.abs() > MAX_REDUCIBLE_ANGLE {
-        return Err(
-            TwoQubitOptimizationError::AngleTooLarge {
-                gate: first.kind(),
-                angle: combined,
-            },
-        );
+        return Err(TwoQubitOptimizationError::AngleTooLarge {
+            gate: first.kind(),
+            angle: combined,
+        });
     }
 
     let normalized = normalize_angle(combined);
@@ -720,13 +641,12 @@ fn combine_controlled_rotations(
         return Ok(Some(LocalRewrite::Cancel));
     }
 
-    let parameter =
-        Parameter::constant(normalized).map_err(|error| {
-            TwoQubitOptimizationError::InvalidReplacement {
-                gate: first.kind(),
-                message: error.to_string(),
-            }
-        })?;
+    let parameter = Parameter::constant(normalized).map_err(|error| {
+        TwoQubitOptimizationError::InvalidReplacement {
+            gate: first.kind(),
+            message: error.to_string(),
+        }
+    })?;
 
     /*
      * Construct through the canonical IR constructor.
@@ -741,11 +661,9 @@ fn combine_controlled_rotations(
         first.classical_target(),
         first.measurement().cloned(),
     )
-    .map_err(|error| {
-        TwoQubitOptimizationError::InvalidReplacement {
-            gate: first.kind(),
-            message: error.to_string(),
-        }
+    .map_err(|error| TwoQubitOptimizationError::InvalidReplacement {
+        gate: first.kind(),
+        message: error.to_string(),
     })?;
 
     Ok(Some(LocalRewrite::Replace(replacement)))
@@ -765,24 +683,18 @@ fn constant_angle(gate: &Gate) -> Option<f64> {
 }
 
 /// Validates the local structure required by this pass.
-fn validate_two_qubit_gate(
-    gate: &Gate,
-) -> TwoQubitResult<()> {
+fn validate_two_qubit_gate(gate: &Gate) -> TwoQubitResult<()> {
     if gate.qubits().len() != 2 {
-        return Err(
-            TwoQubitOptimizationError::UnsupportedArity {
-                gate: gate.kind(),
-                actual: gate.qubits().len(),
-            },
-        );
+        return Err(TwoQubitOptimizationError::UnsupportedArity {
+            gate: gate.kind(),
+            actual: gate.qubits().len(),
+        });
     }
 
     if gate.qubits()[0] == gate.qubits()[1] {
-        return Err(
-            TwoQubitOptimizationError::DuplicateQubit {
-                qubit: gate.qubits()[0],
-            },
-        );
+        return Err(TwoQubitOptimizationError::DuplicateQubit {
+            qubit: gate.qubits()[0],
+        });
     }
 
     if is_controlled_rotation(gate.kind()) {
@@ -795,43 +707,24 @@ fn validate_two_qubit_gate(
 }
 
 /// Validates a rotation angle before numerical manipulation.
-fn validate_angle(
-    kind: GateKind,
-    angle: f64,
-) -> TwoQubitResult<()> {
+fn validate_angle(kind: GateKind, angle: f64) -> TwoQubitResult<()> {
     if !angle.is_finite() {
-        return Err(
-            TwoQubitOptimizationError::NonFiniteAngle {
-                gate: kind,
-                angle,
-            },
-        );
+        return Err(TwoQubitOptimizationError::NonFiniteAngle { gate: kind, angle });
     }
 
     if angle.abs() > MAX_REDUCIBLE_ANGLE {
-        return Err(
-            TwoQubitOptimizationError::AngleTooLarge {
-                gate: kind,
-                angle,
-            },
-        );
+        return Err(TwoQubitOptimizationError::AngleTooLarge { gate: kind, angle });
     }
 
     Ok(())
 }
 
 /// Validates configuration.
-fn validate_config(
-    config: &TwoQubitOptimizationConfig,
-) -> TwoQubitResult<()> {
-    if !config.angle_tolerance.is_finite()
-        || config.angle_tolerance < 0.0
-    {
-        return Err(
-            TwoQubitOptimizationError::InvalidTolerance {
-                value: config.angle_tolerance,
-            },
-        );
+fn validate_config(config: &TwoQubitOptimizationConfig) -> TwoQubitResult<()> {
+    if !config.angle_tolerance.is_finite() || config.angle_tolerance < 0.0 {
+        return Err(TwoQubitOptimizationError::InvalidTolerance {
+            value: config.angle_tolerance,
+        });
     }
 
     Ok(())
@@ -839,6 +732,10 @@ fn validate_config(
 
 /// Normalizes a finite angle into approximately `[-π, π]`.
 #[must_use]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn normalize_angle(angle: f64) -> f64 {
     let mut value = angle % (2.0 * PI);
 
@@ -868,27 +765,15 @@ mod tests {
     }
 
     fn two_qubit_gate(kind: GateKind) -> Gate {
-        Gate::new(
-            kind,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("valid two-qubit test gate")
+        Gate::new(kind, vec![q(0), q(1)], Vec::new(), None, None)
+            .expect("valid two-qubit test gate")
     }
 
-    fn controlled_rotation(
-        kind: GateKind,
-        angle: f64,
-    ) -> Gate {
+    fn controlled_rotation(kind: GateKind, angle: f64) -> Gate {
         Gate::new(
             kind,
             vec![q(0), q(1)],
-            vec![
-                Parameter::constant(angle)
-                    .expect("finite test angle"),
-            ],
+            vec![Parameter::constant(angle).expect("finite test angle")],
             None,
             None,
         )
@@ -900,10 +785,7 @@ mod tests {
         let optimizer = TwoQubitOptimizer::new();
 
         let result = optimizer
-            .optimize(&[
-                two_qubit_gate(GateKind::CX),
-                two_qubit_gate(GateKind::CX),
-            ])
+            .optimize(&[two_qubit_gate(GateKind::CX), two_qubit_gate(GateKind::CX)])
             .expect("optimization succeeds");
 
         assert!(result.operations.is_empty());
@@ -921,50 +803,26 @@ mod tests {
             GateKind::SWAP,
         ] {
             let result = TwoQubitOptimizer::new()
-                .optimize(&[
-                    two_qubit_gate(kind),
-                    two_qubit_gate(kind),
-                ])
+                .optimize(&[two_qubit_gate(kind), two_qubit_gate(kind)])
                 .expect("optimization succeeds");
 
-            assert!(
-                result.operations.is_empty(),
-                "{kind:?} did not cancel"
-            );
+            assert!(result.operations.is_empty(), "{kind:?} did not cancel");
         }
     }
 
     #[test]
     fn does_not_cancel_reversed_control_target_order() {
-        let first = Gate::new(
-            GateKind::CX,
-            vec![q(0), q(1)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("valid gate");
+        let first =
+            Gate::new(GateKind::CX, vec![q(0), q(1)], Vec::new(), None, None).expect("valid gate");
 
-        let second = Gate::new(
-            GateKind::CX,
-            vec![q(1), q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("valid gate");
+        let second =
+            Gate::new(GateKind::CX, vec![q(1), q(0)], Vec::new(), None, None).expect("valid gate");
 
         let result = TwoQubitOptimizer::new()
-            .optimize(&[
-                first.clone(),
-                second.clone(),
-            ])
+            .optimize(&[first.clone(), second.clone()])
             .expect("optimization succeeds");
 
-        assert_eq!(
-            result.operations,
-            vec![first, second]
-        );
+        assert_eq!(result.operations, vec![first, second]);
     }
 
     #[test]
@@ -977,61 +835,36 @@ mod tests {
             .expect("optimization succeeds");
 
         assert_eq!(result.operations.len(), 2);
-        assert_eq!(
-            result.statistics.pairs_cancelled,
-            0
-        );
+        assert_eq!(result.statistics.pairs_cancelled, 0);
     }
 
     #[test]
     fn does_not_cancel_ecr_pair_without_explicit_rule() {
         let result = TwoQubitOptimizer::new()
-            .optimize(&[
-                two_qubit_gate(GateKind::ECR),
-                two_qubit_gate(GateKind::ECR),
-            ])
+            .optimize(&[two_qubit_gate(GateKind::ECR), two_qubit_gate(GateKind::ECR)])
             .expect("optimization succeeds");
 
         assert_eq!(result.operations.len(), 2);
-        assert_eq!(
-            result.statistics.pairs_cancelled,
-            0
-        );
+        assert_eq!(result.statistics.pairs_cancelled, 0);
     }
 
     #[test]
     fn combines_controlled_rz_constants() {
         let result = TwoQubitOptimizer::new()
             .optimize(&[
-                controlled_rotation(
-                    GateKind::CRZ,
-                    0.25,
-                ),
-                controlled_rotation(
-                    GateKind::CRZ,
-                    0.75,
-                ),
+                controlled_rotation(GateKind::CRZ, 0.25),
+                controlled_rotation(GateKind::CRZ, 0.75),
             ])
             .expect("optimization succeeds");
 
         assert_eq!(result.operations.len(), 1);
-        assert_eq!(
-            result.statistics.rotations_combined,
-            1
-        );
-        assert_eq!(
-            constant_angle(&result.operations[0]),
-            Some(1.0)
-        );
+        assert_eq!(result.statistics.rotations_combined, 1);
+        assert_eq!(constant_angle(&result.operations[0]), Some(1.0));
     }
 
     #[test]
     fn combines_each_controlled_rotation_family() {
-        for kind in [
-            GateKind::CRX,
-            GateKind::CRY,
-            GateKind::CRZ,
-        ] {
+        for kind in [GateKind::CRX, GateKind::CRY, GateKind::CRZ] {
             let result = TwoQubitOptimizer::new()
                 .optimize(&[
                     controlled_rotation(kind, 0.5),
@@ -1040,10 +873,7 @@ mod tests {
                 .expect("optimization succeeds");
 
             assert_eq!(result.operations.len(), 1);
-            assert_eq!(
-                constant_angle(&result.operations[0]),
-                Some(1.0)
-            );
+            assert_eq!(constant_angle(&result.operations[0]), Some(1.0));
         }
     }
 
@@ -1051,36 +881,21 @@ mod tests {
     fn removes_inverse_controlled_rotation() {
         let result = TwoQubitOptimizer::new()
             .optimize(&[
-                controlled_rotation(
-                    GateKind::CRX,
-                    1.0,
-                ),
-                controlled_rotation(
-                    GateKind::CRX,
-                    -1.0,
-                ),
+                controlled_rotation(GateKind::CRX, 1.0),
+                controlled_rotation(GateKind::CRX, -1.0),
             ])
             .expect("optimization succeeds");
 
         assert!(result.operations.is_empty());
-        assert_eq!(
-            result.statistics.pairs_cancelled,
-            1
-        );
+        assert_eq!(result.statistics.pairs_cancelled, 1);
     }
 
     #[test]
     fn removes_full_two_pi_controlled_rotation() {
         let result = TwoQubitOptimizer::new()
             .optimize(&[
-                controlled_rotation(
-                    GateKind::CRZ,
-                    PI,
-                ),
-                controlled_rotation(
-                    GateKind::CRZ,
-                    PI,
-                ),
+                controlled_rotation(GateKind::CRZ, PI),
+                controlled_rotation(GateKind::CRZ, PI),
             ])
             .expect("optimization succeeds");
 
@@ -1092,38 +907,23 @@ mod tests {
         let symbolic = Gate::new(
             GateKind::CRZ,
             vec![q(0), q(1)],
-            vec![
-                Parameter::symbol("theta")
-                    .expect("valid symbol"),
-            ],
+            vec![Parameter::symbol("theta").expect("valid symbol")],
             None,
             None,
         )
         .expect("valid symbolic gate");
 
         let result = TwoQubitOptimizer::new()
-            .optimize(&[
-                symbolic.clone(),
-                symbolic.clone(),
-            ])
+            .optimize(&[symbolic.clone(), symbolic.clone()])
             .expect("optimization succeeds");
 
-        assert_eq!(
-            result.operations,
-            vec![symbolic.clone(), symbolic]
-        );
+        assert_eq!(result.operations, vec![symbolic.clone(), symbolic]);
     }
 
     #[test]
     fn preserves_non_two_qubit_operations() {
-        let h = Gate::new(
-            GateKind::H,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("valid single-qubit gate");
+        let h = Gate::new(GateKind::H, vec![q(0)], Vec::new(), None, None)
+            .expect("valid single-qubit gate");
 
         let result = TwoQubitOptimizer::new()
             .optimize(std::slice::from_ref(&h))
@@ -1134,58 +934,33 @@ mod tests {
 
     #[test]
     fn does_not_cross_measurement() {
-        let first =
-            two_qubit_gate(GateKind::CX);
+        let first = two_qubit_gate(GateKind::CX);
 
-        let measurement = Gate::new(
-            GateKind::Measure,
-            vec![q(0)],
-            Vec::new(),
-            Some(0),
-            None,
-        )
-        .expect("valid measurement");
+        let measurement = Gate::new(GateKind::Measure, vec![q(0)], Vec::new(), Some(0), None)
+            .expect("valid measurement");
 
-        let second =
-            two_qubit_gate(GateKind::CX);
+        let second = two_qubit_gate(GateKind::CX);
 
         let result = TwoQubitOptimizer::new()
-            .optimize(&[
-                first.clone(),
-                measurement.clone(),
-                second.clone(),
-            ])
+            .optimize(&[first.clone(), measurement.clone(), second.clone()])
             .expect("optimization succeeds");
 
-        assert_eq!(
-            result.operations,
-            vec![first, measurement, second]
-        );
+        assert_eq!(result.operations, vec![first, measurement, second]);
     }
 
     #[test]
     fn does_not_cross_unrelated_operation() {
-        let first =
-            two_qubit_gate(GateKind::CX);
+        let first = two_qubit_gate(GateKind::CX);
 
-        let middle =
-            two_qubit_gate(GateKind::CZ);
+        let middle = two_qubit_gate(GateKind::CZ);
 
-        let second =
-            two_qubit_gate(GateKind::CX);
+        let second = two_qubit_gate(GateKind::CX);
 
         let result = TwoQubitOptimizer::new()
-            .optimize(&[
-                first.clone(),
-                middle.clone(),
-                second.clone(),
-            ])
+            .optimize(&[first.clone(), middle.clone(), second.clone()])
             .expect("optimization succeeds");
 
-        assert_eq!(
-            result.operations,
-            vec![first, middle, second]
-        );
+        assert_eq!(result.operations, vec![first, middle, second]);
     }
 
     #[test]
@@ -1200,29 +975,19 @@ mod tests {
             .expect("optimization succeeds");
 
         assert!(result.operations.is_empty());
-        assert_eq!(
-            result.statistics.pairs_cancelled,
-            2
-        );
+        assert_eq!(result.statistics.pairs_cancelled, 2);
     }
 
     #[test]
     fn optimizer_is_idempotent() {
         let input = vec![
-            controlled_rotation(
-                GateKind::CRZ,
-                0.5,
-            ),
-            controlled_rotation(
-                GateKind::CRZ,
-                0.5,
-            ),
+            controlled_rotation(GateKind::CRZ, 0.5),
+            controlled_rotation(GateKind::CRZ, 0.5),
             two_qubit_gate(GateKind::CX),
             two_qubit_gate(GateKind::CX),
         ];
 
-        let optimizer =
-            TwoQubitOptimizer::new();
+        let optimizer = TwoQubitOptimizer::new();
 
         let first = optimizer
             .optimize(&input)
@@ -1232,96 +997,56 @@ mod tests {
             .optimize(&first.operations)
             .expect("second optimization succeeds");
 
-        assert_eq!(
-            first.operations,
-            second.operations
-        );
+        assert_eq!(first.operations, second.operations);
     }
 
     #[test]
     fn rejects_invalid_tolerance() {
-        let config =
-            TwoQubitOptimizationConfig::new()
-                .with_angle_tolerance(f64::NAN);
+        let config = TwoQubitOptimizationConfig::new().with_angle_tolerance(f64::NAN);
 
-        assert!(
-            TwoQubitOptimizer::try_new(config)
-                .is_err()
-        );
+        assert!(TwoQubitOptimizer::try_new(config).is_err());
     }
 
     #[test]
     fn rejects_negative_tolerance() {
-        let config =
-            TwoQubitOptimizationConfig::new()
-                .with_angle_tolerance(-1.0);
+        let config = TwoQubitOptimizationConfig::new().with_angle_tolerance(-1.0);
 
-        assert!(
-            TwoQubitOptimizer::try_new(config)
-                .is_err()
-        );
+        assert!(TwoQubitOptimizer::try_new(config).is_err());
     }
 
     #[test]
     fn enforces_optional_operation_budget() {
-        let config =
-            TwoQubitOptimizationConfig::new()
-                .with_max_operations(Some(1));
+        let config = TwoQubitOptimizationConfig::new().with_max_operations(Some(1));
 
-        let optimizer =
-            TwoQubitOptimizer::try_new(config)
-                .expect("configuration is valid");
+        let optimizer = TwoQubitOptimizer::try_new(config).expect("configuration is valid");
 
-        let input = vec![
-            two_qubit_gate(GateKind::CX),
-            two_qubit_gate(GateKind::CX),
-        ];
+        let input = vec![two_qubit_gate(GateKind::CX), two_qubit_gate(GateKind::CX)];
 
         assert!(matches!(
             optimizer.optimize(&input),
-            Err(
-                TwoQubitOptimizationError::OperationBudgetExceeded {
-                    limit: 1,
-                    actual: 2
-                }
-            )
+            Err(TwoQubitOptimizationError::OperationBudgetExceeded {
+                limit: 1,
+                actual: 2
+            })
         ));
     }
 
     #[test]
     fn can_combine_reports_exact_local_rules() {
-        let optimizer =
-            TwoQubitOptimizer::new();
+        let optimizer = TwoQubitOptimizer::new();
 
-        let cx =
-            two_qubit_gate(GateKind::CX);
+        let cx = two_qubit_gate(GateKind::CX);
 
-        assert!(
-            optimizer
-                .can_combine(&cx, &cx)
-                .expect("query succeeds")
-        );
+        assert!(optimizer.can_combine(&cx, &cx).expect("query succeeds"));
     }
 
     #[test]
     fn can_combine_rejects_non_two_qubit_operations() {
-        let optimizer =
-            TwoQubitOptimizer::new();
+        let optimizer = TwoQubitOptimizer::new();
 
-        let h = Gate::new(
-            GateKind::H,
-            vec![q(0)],
-            Vec::new(),
-            None,
-            None,
-        )
-        .expect("valid gate");
+        let h = Gate::new(GateKind::H, vec![q(0)], Vec::new(), None, None).expect("valid gate");
 
-        assert!(
-            !optimizer
-                .can_combine(&h, &h)
-                .expect("query succeeds")
-        );
+        assert!(!optimizer.can_combine(&h, &h).expect("query succeeds"));
     }
 
     #[test]
@@ -1334,20 +1059,11 @@ mod tests {
             ])
             .expect("optimization succeeds");
 
-        assert_eq!(
-            result.statistics.operations_inspected,
-            3
-        );
+        assert_eq!(result.statistics.operations_inspected, 3);
 
-        assert_eq!(
-            result.statistics.two_qubit_operations_inspected,
-            3
-        );
+        assert_eq!(result.statistics.two_qubit_operations_inspected, 3);
 
-        assert_eq!(
-            result.statistics.gates_removed,
-            2
-        );
+        assert_eq!(result.statistics.gates_removed, 2);
 
         assert_eq!(
             result.statistics.operations_emitted,

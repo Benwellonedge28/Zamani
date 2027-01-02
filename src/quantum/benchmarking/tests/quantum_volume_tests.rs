@@ -104,17 +104,10 @@
 //! The tests below enforce those invariants.
 
 use crate::quantum::benchmarking::volume_estimator::{
-    ConfidenceIntervalMethod,
-    QuantumVolumeConfig,
-    QuantumVolumeError,
-    QuantumVolumeResult,
-    DEFAULT_CONFIDENCE_LEVEL,
-    DEFAULT_HEAVY_OUTPUT_THRESHOLD,
-    MAX_CONFIDENCE_LEVEL,
-    MIN_CONFIDENCE_LEVEL,
+    ConfidenceIntervalMethod, QuantumVolumeConfig, QuantumVolumeError, QuantumVolumeResult,
+    DEFAULT_CONFIDENCE_LEVEL, DEFAULT_HEAVY_OUTPUT_THRESHOLD, MAX_CONFIDENCE_LEVEL,
+    MIN_CONFIDENCE_LEVEL, QUANTUM_VOLUME_BENCHMARK_ID, QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
     TWO_SIGMA_ONE_SIDED_CONFIDENCE_LEVEL,
-    QUANTUM_VOLUME_BENCHMARK_ID,
-    QUANTUM_VOLUME_RESULT_SCHEMA_VERSION,
 };
 
 // ============================================================================
@@ -187,11 +180,7 @@ fn default_quantum_volume_configuration_is_valid() {
         1.0e-15,
     );
 
-    assert_close(
-        config.confidence_level,
-        DEFAULT_CONFIDENCE_LEVEL,
-        1.0e-15,
-    );
+    assert_close(config.confidence_level, DEFAULT_CONFIDENCE_LEVEL, 1.0e-15);
 
     assert_eq!(
         config.confidence_interval_method,
@@ -203,20 +192,14 @@ fn default_quantum_volume_configuration_is_valid() {
 fn configuration_rejects_zero_qubits() {
     let result = QuantumVolumeConfig::new(0, 4);
 
-    assert!(matches!(
-        result,
-        Err(QuantumVolumeError::InvalidQubitCount)
-    ));
+    assert!(matches!(result, Err(QuantumVolumeError::InvalidQubitCount)));
 }
 
 #[test]
 fn configuration_rejects_zero_depth() {
     let result = QuantumVolumeConfig::new(4, 0);
 
-    assert!(matches!(
-        result,
-        Err(QuantumVolumeError::InvalidGateDepth)
-    ));
+    assert!(matches!(result, Err(QuantumVolumeError::InvalidGateDepth)));
 }
 
 #[test]
@@ -370,18 +353,17 @@ fn configuration_rejects_infinite_confidence_level() {
 
 #[test]
 fn exponent_is_the_smaller_of_width_and_depth() {
-    let wider_than_deep = QuantumVolumeConfig::new(8, 5)
-        .expect("positive configuration must be valid");
+    let wider_than_deep =
+        QuantumVolumeConfig::new(8, 5).expect("positive configuration must be valid");
 
     assert_eq!(wider_than_deep.exponent(), 5);
 
-    let deeper_than_wide = QuantumVolumeConfig::new(5, 8)
-        .expect("positive configuration must be valid");
+    let deeper_than_wide =
+        QuantumVolumeConfig::new(5, 8).expect("positive configuration must be valid");
 
     assert_eq!(deeper_than_wide.exponent(), 5);
 
-    let square = QuantumVolumeConfig::new(7, 7)
-        .expect("positive configuration must be valid");
+    let square = QuantumVolumeConfig::new(7, 7).expect("positive configuration must be valid");
 
     assert_eq!(square.exponent(), 7);
 }
@@ -413,11 +395,9 @@ fn theoretical_volume_matches_two_to_the_power_m_for_small_dimensions() {
 
 #[test]
 fn theoretical_volume_is_independent_of_the_larger_dimension() {
-    let first = QuantumVolumeConfig::new(4, 100)
-        .expect("positive configuration must be valid");
+    let first = QuantumVolumeConfig::new(4, 100).expect("positive configuration must be valid");
 
-    let second = QuantumVolumeConfig::new(100, 4)
-        .expect("positive configuration must be valid");
+    let second = QuantumVolumeConfig::new(100, 4).expect("positive configuration must be valid");
 
     assert_eq!(first.exponent(), 4);
     assert_eq!(second.exponent(), 4);
@@ -470,11 +450,7 @@ fn zero_heavy_outputs_are_valid() {
     assert_eq!(result.heavy_outputs, 0);
     assert!(result.heavy_outputs_are_exact);
 
-    assert_close(
-        result.heavy_output_probability,
-        0.0,
-        0.0,
-    );
+    assert_close(result.heavy_output_probability, 0.0, 0.0);
 }
 
 #[test]
@@ -488,11 +464,7 @@ fn all_heavy_outputs_are_valid() {
     assert_eq!(result.heavy_outputs, 100);
     assert!(result.heavy_outputs_are_exact);
 
-    assert_close(
-        result.heavy_output_probability,
-        1.0,
-        0.0,
-    );
+    assert_close(result.heavy_output_probability, 1.0, 0.0);
 
     assert_valid_interval(
         result.confidence_interval.lower,
@@ -511,11 +483,7 @@ fn probability_is_calculated_from_exact_counts() {
     let result = QuantumVolumeResult::from_samples(config, 1000, 725)
         .expect("valid counts must produce a result");
 
-    assert_close(
-        result.heavy_output_probability,
-        0.725,
-        1.0e-15,
-    );
+    assert_close(result.heavy_output_probability, 0.725, 1.0e-15);
 
     assert_eq!(result.heavy_outputs, 725);
     assert_eq!(result.samples, 1000);
@@ -527,12 +495,8 @@ fn probability_from_samples_is_always_inside_unit_interval() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
     for heavy_outputs in [0usize, 1, 10, 333, 666, 667, 999, 1000] {
-        let result = QuantumVolumeResult::from_samples(
-            config,
-            1000,
-            heavy_outputs,
-        )
-        .expect("valid count must produce a result");
+        let result = QuantumVolumeResult::from_samples(config, 1000, heavy_outputs)
+            .expect("valid count must produce a result");
 
         assert_valid_probability(result.heavy_output_probability);
     }
@@ -542,11 +506,7 @@ fn probability_from_samples_is_always_inside_unit_interval() {
 fn probability_input_rejects_negative_values() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        -0.000_001,
-    );
+    let result = QuantumVolumeResult::from_probability(config, 1000, -0.000_001);
 
     assert!(matches!(
         result,
@@ -558,11 +518,7 @@ fn probability_input_rejects_negative_values() {
 fn probability_input_rejects_values_above_one() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        1.000_001,
-    );
+    let result = QuantumVolumeResult::from_probability(config, 1000, 1.000_001);
 
     assert!(matches!(
         result,
@@ -574,11 +530,7 @@ fn probability_input_rejects_values_above_one() {
 fn probability_input_rejects_nan() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        f64::NAN,
-    );
+    let result = QuantumVolumeResult::from_probability(config, 1000, f64::NAN);
 
     assert!(matches!(
         result,
@@ -591,11 +543,7 @@ fn probability_input_rejects_nan() {
 fn probability_input_rejects_positive_infinity() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        f64::INFINITY,
-    );
+    let result = QuantumVolumeResult::from_probability(config, 1000, f64::INFINITY);
 
     assert!(matches!(
         result,
@@ -608,11 +556,7 @@ fn probability_input_rejects_positive_infinity() {
 fn probability_input_rejects_negative_infinity() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        f64::NEG_INFINITY,
-    );
+    let result = QuantumVolumeResult::from_probability(config, 1000, f64::NEG_INFINITY);
 
     assert!(matches!(
         result,
@@ -629,8 +573,7 @@ fn probability_input_rejects_negative_infinity() {
 fn raw_sample_result_marks_heavy_output_count_as_exact() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(config, 1000, 700)
-        .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1000, 700).unwrap();
 
     assert!(result.heavy_outputs_are_exact);
     assert_eq!(result.heavy_outputs, 700);
@@ -640,12 +583,7 @@ fn raw_sample_result_marks_heavy_output_count_as_exact() {
 fn probability_result_does_not_claim_exact_observation_count() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1000,
-        0.7,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_probability(config, 1000, 0.7).unwrap();
 
     assert!(!result.heavy_outputs_are_exact);
     assert_eq!(result.heavy_outputs, 700);
@@ -655,12 +593,7 @@ fn probability_result_does_not_claim_exact_observation_count() {
 fn probability_result_estimated_count_is_nearest_representable_count() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        10,
-        0.74,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_probability(config, 10, 0.74).unwrap();
 
     assert_eq!(result.heavy_outputs, 7);
     assert!(!result.heavy_outputs_are_exact);
@@ -672,18 +605,10 @@ fn probability_result_preserves_supplied_probability() {
 
     let supplied_probability = 0.712_345_678_9;
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        10_000,
-        supplied_probability,
-    )
-    .unwrap();
+    let result =
+        QuantumVolumeResult::from_probability(config, 10_000, supplied_probability).unwrap();
 
-    assert_close(
-        result.heavy_output_probability,
-        supplied_probability,
-        0.0,
-    );
+    assert_close(result.heavy_output_probability, supplied_probability, 0.0);
 }
 
 // ============================================================================
@@ -694,49 +619,30 @@ fn probability_result_preserves_supplied_probability() {
 fn confidence_interval_is_valid_for_typical_counts() {
     let config = QuantumVolumeConfig::new(8, 8).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        7_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 7_000).unwrap();
 
     assert_valid_interval(
         result.confidence_interval.lower,
         result.confidence_interval.upper,
     );
 
-    assert!(
-        result.confidence_interval.lower
-            <= result.heavy_output_probability
-    );
+    assert!(result.confidence_interval.lower <= result.heavy_output_probability);
 
-    assert!(
-        result.confidence_interval.upper
-            >= result.heavy_output_probability
-    );
+    assert!(result.confidence_interval.upper >= result.heavy_output_probability);
 }
 
 #[test]
 fn confidence_interval_records_wilson_method() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
     assert_eq!(
         result.confidence_interval.method,
         ConfidenceIntervalMethod::Wilson
     );
 
-    assert_eq!(
-        result.confidence_interval.method.as_str(),
-        "wilson"
-    );
+    assert_eq!(result.confidence_interval.method.as_str(), "wilson");
 }
 
 #[test]
@@ -751,30 +657,16 @@ fn confidence_interval_records_requested_confidence_level() {
     )
     .unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
-    assert_close(
-        result.confidence_interval.confidence_level,
-        confidence,
-        0.0,
-    );
+    assert_close(result.confidence_interval.confidence_level, confidence, 0.0);
 }
 
 #[test]
 fn confidence_interval_width_is_non_negative() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
     assert!(
         result.confidence_interval.width() >= 0.0,
@@ -786,23 +678,12 @@ fn confidence_interval_width_is_non_negative() {
 fn confidence_interval_is_narrower_with_more_samples_for_same_probability() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let small = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let small = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
-    let large = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        70_000,
-    )
-    .unwrap();
+    let large = QuantumVolumeResult::from_samples(config, 100_000, 70_000).unwrap();
 
     assert!(
-        large.confidence_interval.width()
-            < small.confidence_interval.width(),
+        large.confidence_interval.width() < small.confidence_interval.width(),
         "more samples should reduce the uncertainty for the same observed rate"
     );
 }
@@ -815,43 +696,18 @@ fn confidence_interval_is_narrower_with_more_samples_for_same_probability() {
 fn result_records_the_configured_threshold() {
     let threshold = 0.70;
 
-    let config = QuantumVolumeConfig::with_threshold(
-        4,
-        4,
-        threshold,
-    )
-    .unwrap();
+    let config = QuantumVolumeConfig::with_threshold(4, 4, threshold).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        8_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 8_000).unwrap();
 
-    assert_close(
-        result.heavy_output_threshold,
-        threshold,
-        0.0,
-    );
+    assert_close(result.heavy_output_threshold, threshold, 0.0);
 }
 
 #[test]
 fn raw_probability_above_threshold_is_not_by_itself_the_statistical_decision() {
-    let config = QuantumVolumeConfig::with_threshold_and_confidence(
-        4,
-        4,
-        2.0 / 3.0,
-        0.99,
-    )
-    .unwrap();
+    let config = QuantumVolumeConfig::with_threshold_and_confidence(4, 4, 2.0 / 3.0, 0.99).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10,
-        7,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10, 7).unwrap();
 
     assert!(result.heavy_output_probability > 2.0 / 3.0);
 
@@ -859,8 +715,7 @@ fn raw_probability_above_threshold_is_not_by_itself_the_statistical_decision() {
     // lower confidence bound, not merely on the point estimate.
     assert_eq!(
         result.passed,
-        result.confidence_interval.lower
-            > result.heavy_output_threshold
+        result.confidence_interval.lower > result.heavy_output_threshold
     );
 }
 
@@ -868,30 +723,17 @@ fn raw_probability_above_threshold_is_not_by_itself_the_statistical_decision() {
 fn statistically_strong_heavy_output_result_passes() {
     let config = QuantumVolumeConfig::new(8, 8).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        80_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 100_000, 80_000).unwrap();
 
     assert!(result.passed);
-    assert_eq!(
-        result.quantum_volume,
-        Some(1usize << 8)
-    );
+    assert_eq!(result.quantum_volume, Some(1usize << 8));
 }
 
 #[test]
 fn clearly_poor_heavy_output_result_fails() {
     let config = QuantumVolumeConfig::new(8, 8).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        50_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 100_000, 50_000).unwrap();
 
     assert!(!result.passed);
     assert_eq!(result.quantum_volume, None);
@@ -899,24 +741,11 @@ fn clearly_poor_heavy_output_result_fails() {
 
 #[test]
 fn result_at_threshold_is_not_automatically_a_pass() {
-    let config = QuantumVolumeConfig::with_threshold(
-        4,
-        4,
-        2.0 / 3.0,
-    )
-    .unwrap();
+    let config = QuantumVolumeConfig::with_threshold(4, 4, 2.0 / 3.0).unwrap();
 
-    let result = QuantumVolumeResult::from_probability(
-        config,
-        1_000_000,
-        2.0 / 3.0,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_probability(config, 1_000_000, 2.0 / 3.0).unwrap();
 
-    assert!(
-        result.heavy_output_probability
-            <= result.heavy_output_threshold
-    );
+    assert!(result.heavy_output_probability <= result.heavy_output_threshold);
 
     assert!(!result.passed);
     assert_eq!(result.quantum_volume, None);
@@ -926,16 +755,9 @@ fn result_at_threshold_is_not_automatically_a_pass() {
 fn pass_decision_uses_strict_lower_bound_comparison() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        80_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 100_000, 80_000).unwrap();
 
-    let expected_decision =
-        result.confidence_interval.lower
-            > result.heavy_output_threshold;
+    let expected_decision = result.confidence_interval.lower > result.heavy_output_threshold;
 
     assert_eq!(result.passed, expected_decision);
 }
@@ -944,12 +766,7 @@ fn pass_decision_uses_strict_lower_bound_comparison() {
 fn failed_result_does_not_report_quantum_volume() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        100,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 100).unwrap();
 
     assert!(!result.passed);
     assert_eq!(result.quantum_volume, None);
@@ -963,46 +780,25 @@ fn failed_result_does_not_report_quantum_volume() {
 fn result_contains_stable_benchmark_identity() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
-    assert_eq!(
-        result.benchmark_id,
-        QUANTUM_VOLUME_BENCHMARK_ID
-    );
+    assert_eq!(result.benchmark_id, QUANTUM_VOLUME_BENCHMARK_ID);
 }
 
 #[test]
 fn result_contains_stable_schema_version() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
-    assert_eq!(
-        result.schema_version,
-        QUANTUM_VOLUME_RESULT_SCHEMA_VERSION
-    );
+    assert_eq!(result.schema_version, QUANTUM_VOLUME_RESULT_SCHEMA_VERSION);
 }
 
 #[test]
 fn result_records_all_primary_experiment_dimensions() {
     let config = QuantumVolumeConfig::new(12, 10).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        20_000,
-        15_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 20_000, 15_000).unwrap();
 
     assert_eq!(result.num_qubits, 12);
     assert_eq!(result.gate_depth, 10);
@@ -1015,19 +811,9 @@ fn result_records_all_primary_experiment_dimensions() {
 fn result_is_copyable_and_deterministic() {
     let config = QuantumVolumeConfig::new(6, 6).unwrap();
 
-    let first = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        7_500,
-    )
-    .unwrap();
+    let first = QuantumVolumeResult::from_samples(config, 10_000, 7_500).unwrap();
 
-    let second = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        7_500,
-    )
-    .unwrap();
+    let second = QuantumVolumeResult::from_samples(config, 10_000, 7_500).unwrap();
 
     assert_eq!(first, second);
 }
@@ -1038,8 +824,8 @@ fn result_is_copyable_and_deterministic() {
 
 #[test]
 fn smallest_valid_quantum_volume_point_has_volume_two() {
-    let config = QuantumVolumeConfig::new(1, 1)
-        .expect("one-qubit one-layer configuration must be valid");
+    let config =
+        QuantumVolumeConfig::new(1, 1).expect("one-qubit one-layer configuration must be valid");
 
     assert_eq!(config.exponent(), 1);
     assert_eq!(config.theoretical_volume().unwrap(), 2);
@@ -1050,10 +836,7 @@ fn largest_reasonably_small_test_volume_is_exact() {
     let config = QuantumVolumeConfig::new(20, 20)
         .expect("20-dimensional QV must be representable on ordinary targets");
 
-    assert_eq!(
-        config.theoretical_volume().unwrap(),
-        1usize << 20
-    );
+    assert_eq!(config.theoretical_volume().unwrap(), 1usize << 20);
 }
 
 #[test]
@@ -1066,11 +849,7 @@ fn theoretical_volume_reports_overflow_instead_of_wrapping() {
         return;
     }
 
-    let config = QuantumVolumeConfig::new(
-        max_shift,
-        max_shift,
-    )
-    .unwrap();
+    let config = QuantumVolumeConfig::new(max_shift, max_shift).unwrap();
 
     // 2^(usize::BITS - 1) is representable exactly.
     let volume = config
@@ -1084,18 +863,8 @@ fn theoretical_volume_reports_overflow_instead_of_wrapping() {
 fn invalid_probability_never_produces_a_result() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    for probability in [
-        f64::NAN,
-        f64::INFINITY,
-        f64::NEG_INFINITY,
-        -1.0,
-        2.0,
-    ] {
-        let result = QuantumVolumeResult::from_probability(
-            config,
-            100,
-            probability,
-        );
+    for probability in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -1.0, 2.0] {
+        let result = QuantumVolumeResult::from_probability(config, 100, probability);
 
         assert!(
             result.is_err(),
@@ -1108,13 +877,9 @@ fn invalid_probability_never_produces_a_result() {
 fn invalid_sample_counts_never_produce_a_result() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    assert!(
-        QuantumVolumeResult::from_samples(config, 0, 0).is_err()
-    );
+    assert!(QuantumVolumeResult::from_samples(config, 0, 0).is_err());
 
-    assert!(
-        QuantumVolumeResult::from_samples(config, 10, 11).is_err()
-    );
+    assert!(QuantumVolumeResult::from_samples(config, 10, 11).is_err());
 }
 
 // ============================================================================
@@ -1128,12 +893,7 @@ fn increasing_heavy_output_count_at_fixed_sample_count_does_not_reduce_probabili
     let mut previous = 0.0;
 
     for heavy_outputs in 0..=1_000 {
-        let result = QuantumVolumeResult::from_samples(
-            config,
-            1_000,
-            heavy_outputs,
-        )
-        .unwrap();
+        let result = QuantumVolumeResult::from_samples(config, 1_000, heavy_outputs).unwrap();
 
         assert!(
             result.heavy_output_probability >= previous,
@@ -1151,12 +911,7 @@ fn increasing_heavy_output_count_does_not_reduce_lower_confidence_bound() {
     let mut previous_lower = 0.0;
 
     for heavy_outputs in 0..=1_000 {
-        let result = QuantumVolumeResult::from_samples(
-            config,
-            1_000,
-            heavy_outputs,
-        )
-        .unwrap();
+        let result = QuantumVolumeResult::from_samples(config, 1_000, heavy_outputs).unwrap();
 
         assert!(
             result.confidence_interval.lower >= previous_lower,
@@ -1174,24 +929,8 @@ fn increasing_heavy_output_count_does_not_reduce_lower_confidence_bound() {
 fn confidence_interval_contains_observed_probability() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    for heavy_outputs in [
-        0usize,
-        1,
-        10,
-        100,
-        333,
-        500,
-        667,
-        900,
-        999,
-        1_000,
-    ] {
-        let result = QuantumVolumeResult::from_samples(
-            config,
-            1_000,
-            heavy_outputs,
-        )
-        .unwrap();
+    for heavy_outputs in [0usize, 1, 10, 100, 333, 500, 667, 900, 999, 1_000] {
+        let result = QuantumVolumeResult::from_samples(config, 1_000, heavy_outputs).unwrap();
 
         assert!(
             result
@@ -1211,27 +950,12 @@ fn confidence_interval_contains_observed_probability() {
 
 #[test]
 fn same_input_produces_identical_result() {
-    let config = QuantumVolumeConfig::with_threshold_and_confidence(
-        10,
-        10,
-        2.0 / 3.0,
-        0.99,
-    )
-    .unwrap();
+    let config =
+        QuantumVolumeConfig::with_threshold_and_confidence(10, 10, 2.0 / 3.0, 0.99).unwrap();
 
-    let first = QuantumVolumeResult::from_samples(
-        config,
-        25_000,
-        18_000,
-    )
-    .unwrap();
+    let first = QuantumVolumeResult::from_samples(config, 25_000, 18_000).unwrap();
 
-    let second = QuantumVolumeResult::from_samples(
-        config,
-        25_000,
-        18_000,
-    )
-    .unwrap();
+    let second = QuantumVolumeResult::from_samples(config, 25_000, 18_000).unwrap();
 
     assert_eq!(first, second);
 }
@@ -1240,19 +964,9 @@ fn same_input_produces_identical_result() {
 fn changing_sample_count_can_change_statistical_result_without_changing_probability() {
     let config = QuantumVolumeConfig::new(8, 8).unwrap();
 
-    let small = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let small = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
-    let large = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        7_000,
-    )
-    .unwrap();
+    let large = QuantumVolumeResult::from_samples(config, 10_000, 7_000).unwrap();
 
     assert_close(
         small.heavy_output_probability,
@@ -1260,10 +974,7 @@ fn changing_sample_count_can_change_statistical_result_without_changing_probabil
         0.0,
     );
 
-    assert!(
-        large.confidence_interval.width()
-            < small.confidence_interval.width()
-    );
+    assert!(large.confidence_interval.width() < small.confidence_interval.width());
 }
 
 // ============================================================================
@@ -1286,12 +997,7 @@ fn configured_confidence_method_is_preserved_in_result() {
         ConfidenceIntervalMethod::Wilson
     );
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        1_000,
-        700,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 1_000, 700).unwrap();
 
     assert_eq!(
         result.confidence_interval.method,
@@ -1304,40 +1010,28 @@ fn configured_confidence_method_is_preserved_in_result() {
 // ============================================================================
 
 #[test]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn result_probability_matches_exact_count_ratio() {
     let config = QuantumVolumeConfig::new(5, 5).unwrap();
 
     let samples = 12_345usize;
     let heavy_outputs = 8_765usize;
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        samples,
-        heavy_outputs,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, samples, heavy_outputs).unwrap();
 
-    let expected =
-        heavy_outputs as f64 / samples as f64;
+    let expected = heavy_outputs as f64 / samples as f64;
 
-    assert_close(
-        result.heavy_output_probability,
-        expected,
-        1.0e-15,
-    );
+    assert_close(result.heavy_output_probability, expected, 1.0e-15);
 }
 
 #[test]
 fn result_pass_flag_matches_lower_bound_rule_for_many_sample_sizes() {
     let config = QuantumVolumeConfig::new(6, 6).unwrap();
 
-    for samples in [
-        10usize,
-        25,
-        100,
-        1_000,
-        10_000,
-    ] {
+    for samples in [10usize, 25, 100, 1_000, 10_000] {
         for heavy_outputs in [
             0usize,
             samples / 4,
@@ -1346,29 +1040,18 @@ fn result_pass_flag_matches_lower_bound_rule_for_many_sample_sizes() {
             (samples * 3) / 4,
             samples,
         ] {
-            let result = QuantumVolumeResult::from_samples(
-                config,
-                samples,
-                heavy_outputs,
-            )
-            .unwrap();
+            let result = QuantumVolumeResult::from_samples(config, samples, heavy_outputs).unwrap();
 
-            let expected =
-                result.confidence_interval.lower
-                    > result.heavy_output_threshold;
+            let expected = result.confidence_interval.lower > result.heavy_output_threshold;
 
             assert_eq!(
-                result.passed,
-                expected,
+                result.passed, expected,
                 "inconsistent pass decision for \
                  samples={samples}, heavy_outputs={heavy_outputs}"
             );
 
             if result.passed {
-                assert_eq!(
-                    result.quantum_volume,
-                    Some(1usize << result.exponent)
-                );
+                assert_eq!(result.quantum_volume, Some(1usize << result.exponent));
             } else {
                 assert_eq!(result.quantum_volume, None);
             }
@@ -1393,12 +1076,9 @@ fn protocol_module_is_reachable_when_benchmarking_is_fully_wired() {
     //
     // If this file compiles, the Quantum Volume protocol remains reachable
     // through the intended benchmarking namespace.
-    use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumePoint,
-    };
+    use crate::quantum::benchmarking::protocols::quantum_volume::QuantumVolumePoint;
 
-    let point = QuantumVolumePoint::square(4)
-        .expect("positive square QV point must be valid");
+    let point = QuantumVolumePoint::square(4).expect("positive square QV point must be valid");
 
     assert_eq!(point.width, 4);
     assert_eq!(point.depth, 4);
@@ -1406,9 +1086,7 @@ fn protocol_module_is_reachable_when_benchmarking_is_fully_wired() {
 
 #[test]
 fn protocol_square_point_preserves_square_geometry() {
-    use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumePoint,
-    };
+    use crate::quantum::benchmarking::protocols::quantum_volume::QuantumVolumePoint;
 
     for width in [1usize, 2, 4, 8, 16] {
         let point = QuantumVolumePoint::square(width)
@@ -1422,8 +1100,7 @@ fn protocol_square_point_preserves_square_geometry() {
 #[test]
 fn protocol_point_rejects_zero_width() {
     use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumePoint,
-        QuantumVolumeProtocolError,
+        QuantumVolumePoint, QuantumVolumeProtocolError,
     };
 
     let result = QuantumVolumePoint::new(0, 4);
@@ -1437,8 +1114,7 @@ fn protocol_point_rejects_zero_width() {
 #[test]
 fn protocol_point_rejects_zero_depth() {
     use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumePoint,
-        QuantumVolumeProtocolError,
+        QuantumVolumePoint, QuantumVolumeProtocolError,
     };
 
     let result = QuantumVolumePoint::new(4, 0);
@@ -1451,12 +1127,9 @@ fn protocol_point_rejects_zero_depth() {
 
 #[test]
 fn protocol_point_accepts_positive_rectangular_geometry() {
-    use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumePoint,
-    };
+    use crate::quantum::benchmarking::protocols::quantum_volume::QuantumVolumePoint;
 
-    let point = QuantumVolumePoint::new(8, 4)
-        .expect("positive rectangular point must be valid");
+    let point = QuantumVolumePoint::new(8, 4).expect("positive rectangular point must be valid");
 
     assert_eq!(point.width, 8);
     assert_eq!(point.depth, 4);
@@ -1464,13 +1137,10 @@ fn protocol_point_accepts_positive_rectangular_geometry() {
 
 #[test]
 fn protocol_square_configuration_can_be_constructed() {
-    use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumeProtocolConfig,
-    };
+    use crate::quantum::benchmarking::protocols::quantum_volume::QuantumVolumeProtocolConfig;
 
-    let config =
-        QuantumVolumeProtocolConfig::square([1usize, 2, 4, 8])
-            .expect("valid square widths must construct a protocol config");
+    let config = QuantumVolumeProtocolConfig::square([1usize, 2, 4, 8])
+        .expect("valid square widths must construct a protocol config");
 
     assert_eq!(config.points.len(), 4);
 
@@ -1484,10 +1154,7 @@ fn protocol_square_configuration_can_be_constructed() {
 #[test]
 fn protocol_configuration_defaults_are_resource_bounded() {
     use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumeProtocolConfig,
-        DEFAULT_MAX_SHOTS,
-        DEFAULT_MAX_TRIALS,
-        DEFAULT_MAX_WIDTHS,
+        QuantumVolumeProtocolConfig, DEFAULT_MAX_SHOTS, DEFAULT_MAX_TRIALS, DEFAULT_MAX_WIDTHS,
     };
 
     let config = QuantumVolumeProtocolConfig::default();
@@ -1505,8 +1172,7 @@ fn protocol_configuration_defaults_are_resource_bounded() {
 #[test]
 fn protocol_configuration_default_confidence_is_explicit_two_sigma_one_sided() {
     use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumeProtocolConfig,
-        DEFAULT_TWO_SIGMA_CONFIDENCE,
+        QuantumVolumeProtocolConfig, DEFAULT_TWO_SIGMA_CONFIDENCE,
     };
 
     let config = QuantumVolumeProtocolConfig::default();
@@ -1521,30 +1187,19 @@ fn protocol_configuration_default_confidence_is_explicit_two_sigma_one_sided() {
 #[test]
 fn protocol_configuration_default_threshold_is_two_thirds() {
     use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumeProtocolConfig,
-        DEFAULT_THRESHOLD,
+        QuantumVolumeProtocolConfig, DEFAULT_THRESHOLD,
     };
 
     let config = QuantumVolumeProtocolConfig::default();
 
-    assert_close(
-        config.heavy_output_threshold,
-        2.0 / 3.0,
-        1.0e-15,
-    );
+    assert_close(config.heavy_output_threshold, 2.0 / 3.0, 1.0e-15);
 
-    assert_close(
-        config.heavy_output_threshold,
-        DEFAULT_THRESHOLD,
-        0.0,
-    );
+    assert_close(config.heavy_output_threshold, DEFAULT_THRESHOLD, 0.0);
 }
 
 #[test]
 fn protocol_configuration_defaults_require_complete_points() {
-    use crate::quantum::benchmarking::protocols::quantum_volume::{
-        QuantumVolumeProtocolConfig,
-    };
+    use crate::quantum::benchmarking::protocols::quantum_volume::QuantumVolumeProtocolConfig;
 
     let config = QuantumVolumeProtocolConfig::default();
 
@@ -1568,12 +1223,7 @@ fn mathematical_qv_tests_require_no_backend() {
     // executor, the architectural boundary has been violated.
     let config = QuantumVolumeConfig::new(8, 8).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        7_500,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 7_500).unwrap();
 
     assert!(result.heavy_output_probability.is_finite());
     assert!(result.confidence_interval.lower.is_finite());
@@ -1591,12 +1241,7 @@ fn mathematical_qv_tests_require_no_backend() {
 fn regression_fixture_qv_dimension_four_strong_result() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        80_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 100_000, 80_000).unwrap();
 
     assert_eq!(result.schema_version, 1);
     assert_eq!(result.benchmark_id, "quantum_volume");
@@ -1606,11 +1251,7 @@ fn regression_fixture_qv_dimension_four_strong_result() {
     assert_eq!(result.samples, 100_000);
     assert_eq!(result.heavy_outputs, 80_000);
     assert!(result.heavy_outputs_are_exact);
-    assert_close(
-        result.heavy_output_probability,
-        0.8,
-        1.0e-15,
-    );
+    assert_close(result.heavy_output_probability, 0.8, 1.0e-15);
 
     assert!(result.confidence_interval.lower > 2.0 / 3.0);
     assert!(result.passed);
@@ -1621,24 +1262,12 @@ fn regression_fixture_qv_dimension_four_strong_result() {
 fn regression_fixture_qv_dimension_four_weak_result() {
     let config = QuantumVolumeConfig::new(4, 4).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        100_000,
-        50_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 100_000, 50_000).unwrap();
 
     assert_eq!(result.exponent, 4);
-    assert_close(
-        result.heavy_output_probability,
-        0.5,
-        1.0e-15,
-    );
+    assert_close(result.heavy_output_probability, 0.5, 1.0e-15);
 
-    assert!(
-        result.confidence_interval.upper
-            < 2.0 / 3.0
-    );
+    assert!(result.confidence_interval.upper < 2.0 / 3.0);
 
     assert!(!result.passed);
     assert_eq!(result.quantum_volume, None);
@@ -1648,18 +1277,9 @@ fn regression_fixture_qv_dimension_four_weak_result() {
 fn regression_fixture_zero_heavy_outputs() {
     let config = QuantumVolumeConfig::new(2, 2).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        0,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 0).unwrap();
 
-    assert_close(
-        result.heavy_output_probability,
-        0.0,
-        0.0,
-    );
+    assert_close(result.heavy_output_probability, 0.0, 0.0);
 
     assert!(!result.passed);
     assert_eq!(result.quantum_volume, None);
@@ -1674,23 +1294,11 @@ fn regression_fixture_zero_heavy_outputs() {
 fn regression_fixture_all_heavy_outputs() {
     let config = QuantumVolumeConfig::new(2, 2).unwrap();
 
-    let result = QuantumVolumeResult::from_samples(
-        config,
-        10_000,
-        10_000,
-    )
-    .unwrap();
+    let result = QuantumVolumeResult::from_samples(config, 10_000, 10_000).unwrap();
 
-    assert_close(
-        result.heavy_output_probability,
-        1.0,
-        0.0,
-    );
+    assert_close(result.heavy_output_probability, 1.0, 0.0);
 
-    assert!(
-        result.confidence_interval.lower
-            > 2.0 / 3.0
-    );
+    assert!(result.confidence_interval.lower > 2.0 / 3.0);
 
     assert!(result.passed);
     assert_eq!(result.quantum_volume, Some(4));
@@ -1711,17 +1319,9 @@ fn qv_result_has_no_non_finite_primary_statistics() {
     ];
 
     for (qubits, depth, samples, heavy_outputs) in configurations {
-        let config =
-            QuantumVolumeConfig::new(qubits, depth)
-                .unwrap();
+        let config = QuantumVolumeConfig::new(qubits, depth).unwrap();
 
-        let result =
-            QuantumVolumeResult::from_samples(
-                config,
-                samples,
-                heavy_outputs,
-            )
-            .unwrap();
+        let result = QuantumVolumeResult::from_samples(config, samples, heavy_outputs).unwrap();
 
         assert!(
             result.heavy_output_probability.is_finite(),

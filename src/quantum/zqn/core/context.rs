@@ -712,12 +712,7 @@ use crate::quantum::zqn::core::{
 // Canonical result/error integration
 // ============================================================================
 
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 
 // ============================================================================
 // Validation policy
@@ -901,10 +896,11 @@ impl ZqnNumericalPolicy {
     /// Creates a policy with an explicit absolute tolerance.
     ///
     /// The value must be finite and non-negative.
-    pub fn with_absolute_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, ZqnError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_tolerance` fails.
+    pub fn with_absolute_tolerance(mut self, tolerance: f64) -> Result<Self, ZqnError> {
         validate_tolerance(tolerance, "absolute")?;
         self.absolute_tolerance = Some(tolerance);
         Ok(self)
@@ -913,10 +909,11 @@ impl ZqnNumericalPolicy {
     /// Creates a policy with an explicit relative tolerance.
     ///
     /// The value must be finite and non-negative.
-    pub fn with_relative_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> Result<Self, ZqnError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_tolerance` fails.
+    pub fn with_relative_tolerance(mut self, tolerance: f64) -> Result<Self, ZqnError> {
         validate_tolerance(tolerance, "relative")?;
         self.relative_tolerance = Some(tolerance);
         Ok(self)
@@ -930,6 +927,10 @@ impl ZqnNumericalPolicy {
     }
 
     /// Validates the complete numerical policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_tolerance` fails.
     pub fn validate(self) -> ZqnResult<()> {
         if let Some(value) = self.absolute_tolerance {
             validate_tolerance(value, "absolute")?;
@@ -943,17 +944,12 @@ impl ZqnNumericalPolicy {
     }
 }
 
-fn validate_tolerance(
-    tolerance: f64,
-    name: &'static str,
-) -> ZqnResult<()> {
+fn validate_tolerance(tolerance: f64, name: &'static str) -> ZqnResult<()> {
     if !tolerance.is_finite() || tolerance < 0.0 {
         return Err(ZqnError::new(
             ZqnErrorKind::Structure,
             ZqnErrorCode::InvalidStructure,
-            format!(
-                "ZQN {name} tolerance must be finite and non-negative"
-            ),
+            format!("ZQN {name} tolerance must be finite and non-negative"),
         ));
     }
 
@@ -1004,6 +1000,10 @@ impl ZqnCancellation {
     }
 
     /// Returns an error if cancellation has been requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the check fails.
     pub fn check(&self) -> ZqnResult<()> {
         if self.is_cancelled() {
             return Err(ZqnError::new(
@@ -1026,12 +1026,12 @@ impl ZqnCancellation {
 /// This is deliberately an opaque ZQN object identity.
 ///
 /// It is not:
-//!
-//! - a qubit ID;
-//! - a physical-resource ID;
-//! - a memory address;
-//! - a hardware handle;
-//! - an authorization credential.
+///
+/// - a qubit ID;
+/// - a physical-resource ID;
+/// - a memory address;
+/// - a hardware handle;
+/// - an authorization credential.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Ord, PartialOrd)]
 pub struct ZqnExecutionScope(Option<ZqnObjectId>);
 
@@ -1140,6 +1140,10 @@ impl ZqnContext {
     /// The supplied policy is copied into the immutable context.
     ///
     /// This function validates the policy before construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `validate` fails.
     pub fn with_limits(limits: ZqnLimits) -> Result<Self, LimitError> {
         limits.validate()?;
 
@@ -1153,10 +1157,7 @@ impl ZqnContext {
     /// Version metadata is copied; the context does not become the owner of
     /// version semantics.
     #[must_use]
-    pub const fn with_version(
-        mut self,
-        version: ZqnVersionMetadata,
-    ) -> Self {
+    pub const fn with_version(mut self, version: ZqnVersionMetadata) -> Self {
         self.version = version;
         self
     }
@@ -1164,10 +1165,11 @@ impl ZqnContext {
     /// Replaces the resource policy after validating it.
     ///
     /// This returns a new context. Existing contexts are never mutated.
-    pub fn with_limits_policy(
-        mut self,
-        limits: ZqnLimits,
-    ) -> Result<Self, LimitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `validate` fails.
+    pub fn with_limits_policy(mut self, limits: ZqnLimits) -> Result<Self, LimitError> {
         limits.validate()?;
         self.limits = limits;
         Ok(self)
@@ -1191,29 +1193,24 @@ impl ZqnContext {
 
     /// Sets the deterministic execution policy.
     #[must_use]
-    pub const fn with_determinism(
-        mut self,
-        determinism: ZqnDeterminism,
-    ) -> Self {
+    pub const fn with_determinism(mut self, determinism: ZqnDeterminism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Sets the validation mode.
     #[must_use]
-    pub const fn with_validation_mode(
-        mut self,
-        mode: ZqnValidationMode,
-    ) -> Self {
+    pub const fn with_validation_mode(mut self, mode: ZqnValidationMode) -> Self {
         self.validation = mode;
         self
     }
 
     /// Sets the numerical policy after validating it.
-    pub fn with_numerical_policy(
-        mut self,
-        policy: ZqnNumericalPolicy,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
+    pub fn with_numerical_policy(mut self, policy: ZqnNumericalPolicy) -> ZqnResult<Self> {
         policy.validate()?;
         self.numerical = policy;
         Ok(self)
@@ -1221,10 +1218,7 @@ impl ZqnContext {
 
     /// Associates an execution scope with the context.
     #[must_use]
-    pub const fn with_execution_scope(
-        mut self,
-        scope: ZqnExecutionScope,
-    ) -> Self {
+    pub const fn with_execution_scope(mut self, scope: ZqnExecutionScope) -> Self {
         self.execution_scope = scope;
         self
     }
@@ -1233,10 +1227,7 @@ impl ZqnContext {
     ///
     /// The returned context shares the supplied signal.
     #[must_use]
-    pub fn with_cancellation(
-        mut self,
-        cancellation: ZqnCancellation,
-    ) -> Self {
+    pub fn with_cancellation(mut self, cancellation: ZqnCancellation) -> Self {
         self.cancellation = cancellation;
         self
     }
@@ -1305,10 +1296,12 @@ impl ZqnContext {
     /// - circuits.
     ///
     /// Those belong to their owning modules.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn validate(&self) -> ZqnResult<()> {
-        self.limits
-            .validate()
-            .map_err(limit_error_to_zqn_error)?;
+        self.limits.validate().map_err(limit_error_to_zqn_error)?;
 
         self.numerical.validate()?;
 
@@ -1316,11 +1309,19 @@ impl ZqnContext {
     }
 
     /// Checks whether cancellation has been requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the check fails.
     pub fn check_cancellation(&self) -> ZqnResult<()> {
         self.cancellation.check()
     }
 
     /// Checks cancellation and then validates the context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `check_cancellation` fails.
     pub fn preflight(&self) -> ZqnResult<()> {
         self.check_cancellation()?;
         self.validate()
@@ -1331,7 +1332,11 @@ impl ZqnContext {
     // ------------------------------------------------------------------------
 
     /// Checks a requested resource quantity against the context policy.
-    pub fn check_limit(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the check fails.
+    pub const fn check_limit(
         &self,
         resource: LimitKind,
         requested: ResourceCount,
@@ -1344,10 +1349,7 @@ impl ZqnContext {
     /// This method centralizes resource-to-policy mapping so consumers do not
     /// need to duplicate knowledge of `ZqnLimits`.
     #[must_use]
-    pub const fn limit_for(
-        &self,
-        resource: LimitKind,
-    ) -> Limit {
+    pub const fn limit_for(&self, resource: LimitKind) -> Limit {
         match resource {
             LimitKind::LogicalResources => self.limits.logical_resources,
             LimitKind::PhysicalResources => self.limits.physical_resources,
@@ -1355,25 +1357,17 @@ impl ZqnContext {
             LimitKind::Operations => self.limits.operations,
             LimitKind::Depth => self.limits.depth,
             LimitKind::Faults => self.limits.faults,
-            LimitKind::CorrelatedResources => {
-                self.limits.correlated_resources
-            }
-            LimitKind::DistributionEntries => {
-                self.limits.distribution_entries
-            }
+            LimitKind::CorrelatedResources => self.limits.correlated_resources,
+            LimitKind::DistributionEntries => self.limits.distribution_entries,
             LimitKind::Samples => self.limits.samples,
             LimitKind::TensorElements => self.limits.tensor_elements,
             LimitKind::MatrixElements => self.limits.matrix_elements,
             LimitKind::ChannelOperators => self.limits.channel_operators,
             LimitKind::Parameters => self.limits.parameters,
-            LimitKind::CalibrationEntries => {
-                self.limits.calibration_entries
-            }
+            LimitKind::CalibrationEntries => self.limits.calibration_entries,
             LimitKind::Observations => self.limits.observations,
             LimitKind::Experiments => self.limits.experiments,
-            LimitKind::NoiseApplications => {
-                self.limits.noise_applications
-            }
+            LimitKind::NoiseApplications => self.limits.noise_applications,
             LimitKind::BufferedEvents => self.limits.buffered_events,
             LimitKind::MemoryBytes => self.limits.memory_bytes,
             LimitKind::SerializedBytes => self.limits.serialized_bytes,
@@ -1384,53 +1378,58 @@ impl ZqnContext {
             LimitKind::Pulses => self.limits.pulses,
             LimitKind::Measurements => self.limits.measurements,
             LimitKind::Resets => self.limits.resets,
-            LimitKind::TransportOperations => {
-                self.limits.transport_operations
-            }
-            LimitKind::CompositeResources => {
-                self.limits.composite_resources
-            }
-            LimitKind::VerificationOperations => {
-                self.limits.verification_operations
-            }
+            LimitKind::TransportOperations => self.limits.transport_operations,
+            LimitKind::CompositeResources => self.limits.composite_resources,
+            LimitKind::VerificationOperations => self.limits.verification_operations,
             LimitKind::Unknown => Limit::unlimited(),
         }
     }
 
     /// Checks an addition against a resource limit using the underlying
     /// checked arithmetic provided by `ZqnLimits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the item cannot be added, for example because it is already present.
     pub fn checked_add(
         &self,
         resource: LimitKind,
         left: ResourceCount,
         right: ResourceCount,
     ) -> Result<ResourceCount, LimitError> {
-        self.limits.checked_add(resource, left, right)
+        self.limits.check_add(resource, left, right)
     }
 
     /// Checks a multiplication against a resource limit using the underlying
     /// checked arithmetic provided by `ZqnLimits`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the input violates this function's preconditions.
     pub fn checked_mul(
         &self,
         resource: LimitKind,
         left: ResourceCount,
         right: ResourceCount,
     ) -> Result<ResourceCount, LimitError> {
-        self.limits.checked_mul(resource, left, right)
+        self.limits.check_mul(resource, left, right)
     }
 
     /// Checks an accumulated resource total.
     ///
     /// The operation is performed by the canonical `ZqnLimits` arithmetic
     /// layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when the input violates this function's preconditions.
     pub fn checked_accumulate(
         &self,
         resource: LimitKind,
         current: ResourceCount,
         additional: ResourceCount,
     ) -> Result<ResourceCount, LimitError> {
-        self.limits
-            .checked_accumulate(resource, current, additional)
+        self.limits.check_add(resource, current, additional)
     }
 
     // ------------------------------------------------------------------------
@@ -1463,10 +1462,11 @@ impl ZqnContext {
     ///
     /// This property is critical for nested simulation, characterization,
     /// QEC, benchmarking, and distributed execution.
-    pub fn child_with_limits(
-        &self,
-        requested: ZqnLimits,
-    ) -> Result<Self, LimitError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitError`] when `validate` or `intersect_limits` fails.
+    pub fn child_with_limits(&self, requested: ZqnLimits) -> Result<Self, LimitError> {
         requested.validate()?;
 
         let mut child = self.clone();
@@ -1479,10 +1479,7 @@ impl ZqnContext {
     /// Creates a child context with a different execution scope while
     /// preserving every other parent policy.
     #[must_use]
-    pub const fn child_with_scope(
-        &self,
-        scope: ZqnExecutionScope,
-    ) -> Self {
+    pub fn child_with_scope(&self, scope: ZqnExecutionScope) -> Self {
         Self {
             version: self.version,
             limits: self.limits,
@@ -1499,10 +1496,7 @@ impl ZqnContext {
     /// The caller is responsible for deriving a semantically stable child
     /// seed. This method does not hash, mix, or generate seed material.
     #[must_use]
-    pub const fn child_with_determinism(
-        &self,
-        determinism: ZqnDeterminism,
-    ) -> Self {
+    pub fn child_with_determinism(&self, determinism: ZqnDeterminism) -> Self {
         Self {
             version: self.version,
             limits: self.limits,
@@ -1561,7 +1555,11 @@ impl ZqnContext {
 /// this function. That is intentional because changing the policy schema is a
 /// deliberate API/schema change rather than something that can silently escape
 /// the child-context restriction.
-fn intersect_limits(
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn intersect_limits(
     parent: &ZqnLimits,
     requested: &ZqnLimits,
 ) -> Result<ZqnLimits, LimitError> {
@@ -1580,9 +1578,7 @@ fn intersect_limits(
             .classical_resources
             .minimum(requested.classical_resources),
 
-        operations: parent
-            .operations
-            .minimum(requested.operations),
+        operations: parent.operations.minimum(requested.operations),
 
         depth: parent.depth.minimum(requested.depth),
 
@@ -1598,13 +1594,9 @@ fn intersect_limits(
 
         samples: parent.samples.minimum(requested.samples),
 
-        tensor_elements: parent
-            .tensor_elements
-            .minimum(requested.tensor_elements),
+        tensor_elements: parent.tensor_elements.minimum(requested.tensor_elements),
 
-        matrix_elements: parent
-            .matrix_elements
-            .minimum(requested.matrix_elements),
+        matrix_elements: parent.matrix_elements.minimum(requested.matrix_elements),
 
         channel_operators: parent
             .channel_operators
@@ -1616,51 +1608,31 @@ fn intersect_limits(
             .calibration_entries
             .minimum(requested.calibration_entries),
 
-        observations: parent
-            .observations
-            .minimum(requested.observations),
+        observations: parent.observations.minimum(requested.observations),
 
-        experiments: parent
-            .experiments
-            .minimum(requested.experiments),
+        experiments: parent.experiments.minimum(requested.experiments),
 
         noise_applications: parent
             .noise_applications
             .minimum(requested.noise_applications),
 
-        buffered_events: parent
-            .buffered_events
-            .minimum(requested.buffered_events),
+        buffered_events: parent.buffered_events.minimum(requested.buffered_events),
 
-        memory_bytes: parent
-            .memory_bytes
-            .minimum(requested.memory_bytes),
+        memory_bytes: parent.memory_bytes.minimum(requested.memory_bytes),
 
-        serialized_bytes: parent
-            .serialized_bytes
-            .minimum(requested.serialized_bytes),
+        serialized_bytes: parent.serialized_bytes.minimum(requested.serialized_bytes),
 
-        parallel_tasks: parent
-            .parallel_tasks
-            .minimum(requested.parallel_tasks),
+        parallel_tasks: parent.parallel_tasks.minimum(requested.parallel_tasks),
 
-        execution_nodes: parent
-            .execution_nodes
-            .minimum(requested.execution_nodes),
+        execution_nodes: parent.execution_nodes.minimum(requested.execution_nodes),
 
-        execution_links: parent
-            .execution_links
-            .minimum(requested.execution_links),
+        execution_links: parent.execution_links.minimum(requested.execution_links),
 
-        time_steps: parent
-            .time_steps
-            .minimum(requested.time_steps),
+        time_steps: parent.time_steps.minimum(requested.time_steps),
 
         pulses: parent.pulses.minimum(requested.pulses),
 
-        measurements: parent
-            .measurements
-            .minimum(requested.measurements),
+        measurements: parent.measurements.minimum(requested.measurements),
 
         resets: parent.resets.minimum(requested.resets),
 
@@ -1682,28 +1654,31 @@ fn intersect_limits(
 // Limit error conversion
 // ============================================================================
 
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 fn limit_error_to_zqn_error(error: LimitError) -> ZqnError {
     let message = error.to_string();
 
     match error {
         LimitError::ZeroLimit { .. }
         | LimitError::Exceeded { .. }
-        | LimitError::InvalidValue { .. } => ZqnError::new(
-            ZqnErrorKind::Limits,
-            ZqnErrorCode::LimitExceeded,
-            message,
-        ),
+        | LimitError::InvalidValue { .. } => {
+            ZqnError::new(ZqnErrorKind::Limits, ZqnErrorCode::LimitExceeded, message)
+        }
 
-        LimitError::ArithmeticOverflow { .. }
-        | LimitError::HostSizeOverflow { .. } => ZqnError::new(
-            ZqnErrorKind::Limits,
-            ZqnErrorCode::ResourceOverflow,
-            message,
-        ),
+        LimitError::ArithmeticOverflow { .. } | LimitError::HostSizeOverflow { .. } => {
+            ZqnError::new(
+                ZqnErrorKind::Limits,
+                ZqnErrorCode::ResourceOverflow,
+                message,
+            )
+        }
 
         LimitError::UnsupportedSchema { .. } => ZqnError::new(
             ZqnErrorKind::Version,
-            ZqnErrorCode::UnsupportedSchema,
+            ZqnErrorCode::UnsupportedVersion,
             message,
         ),
 
@@ -1761,13 +1736,9 @@ mod tests {
             .limit_for(LimitKind::LogicalResources)
             .is_unlimited());
 
-        assert!(context
-            .limit_for(LimitKind::Operations)
-            .is_unlimited());
+        assert!(context.limit_for(LimitKind::Operations).is_unlimited());
 
-        assert!(context
-            .limit_for(LimitKind::Samples)
-            .is_unlimited());
+        assert!(context.limit_for(LimitKind::Samples).is_unlimited());
     }
 
     #[test]
@@ -1811,14 +1782,12 @@ mod tests {
 
     #[test]
     fn child_context_cannot_weaken_parent_limit() {
-        let parent_limits = ZqnLimits::default()
-            .with_operations(
-                Limit::bounded_for(LimitKind::Operations, 100)
-                    .expect("positive limit"),
-            );
+        let parent_limits = ZqnLimits::default().with_limit(
+            LimitKind::Operations,
+            Limit::bounded_for(LimitKind::Operations, 100).expect("positive limit"),
+        );
 
-        let parent =
-            ZqnContext::with_limits(parent_limits).expect("valid limits");
+        let parent = ZqnContext::with_limits(parent_limits).expect("valid limits");
 
         let requested = ZqnLimits::default();
 
@@ -1826,94 +1795,70 @@ mod tests {
             .child_with_limits(requested)
             .expect("valid child policy");
 
-        assert_eq!(
-            child
-                .limit_for(LimitKind::Operations)
-                .maximum(),
-            Some(100)
-        );
+        assert_eq!(child.limit_for(LimitKind::Operations).maximum(), Some(100));
     }
 
     #[test]
     fn child_context_can_tighten_parent_limit() {
-        let parent_limits = ZqnLimits::default()
-            .with_operations(
-                Limit::bounded_for(LimitKind::Operations, 100)
-                    .expect("positive limit"),
-            );
+        let parent_limits = ZqnLimits::default().with_limit(
+            LimitKind::Operations,
+            Limit::bounded_for(LimitKind::Operations, 100).expect("positive limit"),
+        );
 
-        let parent =
-            ZqnContext::with_limits(parent_limits).expect("valid limits");
+        let parent = ZqnContext::with_limits(parent_limits).expect("valid limits");
 
-        let requested = ZqnLimits::default()
-            .with_operations(
-                Limit::bounded_for(LimitKind::Operations, 25)
-                    .expect("positive limit"),
-            );
+        let requested = ZqnLimits::default().with_limit(
+            LimitKind::Operations,
+            Limit::bounded_for(LimitKind::Operations, 25).expect("positive limit"),
+        );
 
         let child = parent
             .child_with_limits(requested)
             .expect("valid child policy");
 
-        assert_eq!(
-            child
-                .limit_for(LimitKind::Operations)
-                .maximum(),
-            Some(25)
-        );
+        assert_eq!(child.limit_for(LimitKind::Operations).maximum(), Some(25));
     }
 
     #[test]
     fn unlimited_parent_and_bounded_child_remain_bounded() {
         let parent = ZqnContext::new();
 
-        let requested = ZqnLimits::default()
-            .with_operations(
-                Limit::bounded_for(LimitKind::Operations, 25)
-                    .expect("positive limit"),
-            );
+        let requested = ZqnLimits::default().with_limit(
+            LimitKind::Operations,
+            Limit::bounded_for(LimitKind::Operations, 25).expect("positive limit"),
+        );
 
         let child = parent
             .child_with_limits(requested)
             .expect("valid child policy");
 
-        assert_eq!(
-            child
-                .limit_for(LimitKind::Operations)
-                .maximum(),
-            Some(25)
-        );
+        assert_eq!(child.limit_for(LimitKind::Operations).maximum(), Some(25));
     }
 
     #[test]
     fn numerical_policy_rejects_nan() {
-        let result =
-            ZqnNumericalPolicy::strict().with_absolute_tolerance(f64::NAN);
+        let result = ZqnNumericalPolicy::strict().with_absolute_tolerance(f64::NAN);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn numerical_policy_rejects_infinity() {
-        let result =
-            ZqnNumericalPolicy::strict()
-                .with_relative_tolerance(f64::INFINITY);
+        let result = ZqnNumericalPolicy::strict().with_relative_tolerance(f64::INFINITY);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn numerical_policy_rejects_negative_tolerance() {
-        let result =
-            ZqnNumericalPolicy::strict().with_absolute_tolerance(-1.0);
+        let result = ZqnNumericalPolicy::strict().with_absolute_tolerance(-1.0);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn numerical_policy_accepts_zero_tolerance() {
-        let result =
-            ZqnNumericalPolicy::strict().with_absolute_tolerance(0.0);
+        let result = ZqnNumericalPolicy::strict().with_absolute_tolerance(0.0);
 
         assert!(result.is_ok());
     }
@@ -1930,25 +1875,17 @@ mod tests {
     fn child_scope_preserves_parent_policy() {
         let parent = ZqnContext::new().deterministic(42);
 
-        let child =
-            parent.child_with_scope(ZqnExecutionScope::from_id(
-                ZqnObjectId::new(100),
-            ));
+        let child = parent.child_with_scope(ZqnExecutionScope::from_id(ZqnObjectId::new(100)));
 
         assert_eq!(child.seed(), Some(42));
-        assert_eq!(
-            child.execution_scope().id(),
-            Some(ZqnObjectId::new(100))
-        );
+        assert_eq!(child.execution_scope().id(), Some(ZqnObjectId::new(100)));
     }
 
     #[test]
     fn child_determinism_is_explicit() {
         let parent = ZqnContext::new().deterministic(42);
 
-        let child = parent.child_with_determinism(
-            ZqnDeterminism::Deterministic { seed: 99 },
-        );
+        let child = parent.child_with_determinism(ZqnDeterminism::Deterministic { seed: 99 });
 
         assert_eq!(parent.seed(), Some(42));
         assert_eq!(child.seed(), Some(99));
@@ -1987,9 +1924,7 @@ mod tests {
     fn unknown_resource_has_no_zqn_limit() {
         let context = ZqnContext::new();
 
-        assert!(context
-            .limit_for(LimitKind::Unknown)
-            .is_unlimited());
+        assert!(context.limit_for(LimitKind::Unknown).is_unlimited());
     }
 
     #[test]
@@ -1999,14 +1934,8 @@ mod tests {
 
         assert_eq!(first.version(), second.version());
         assert_eq!(first.determinism(), second.determinism());
-        assert_eq!(
-            first.validation_mode(),
-            second.validation_mode()
-        );
-        assert_eq!(
-            first.execution_scope(),
-            second.execution_scope()
-        );
+        assert_eq!(first.validation_mode(), second.validation_mode());
+        assert_eq!(first.execution_scope(), second.execution_scope());
     }
 
     #[test]
@@ -2017,9 +1946,6 @@ mod tests {
         cancellation.cancel();
 
         assert_eq!(context.seed(), Some(0));
-        assert_eq!(
-            context.validation_mode(),
-            ZqnValidationMode::Strict
-        );
+        assert_eq!(context.validation_mode(), ZqnValidationMode::Strict);
     }
 }

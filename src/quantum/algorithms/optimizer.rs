@@ -117,17 +117,10 @@
 use std::fmt;
 
 use super::error::{AlgorithmError, AlgorithmResource, Result};
-use super::objective::{
-    Objective,
-    ObjectiveDirection,
-    ObjectiveEvaluation,
-};
+use super::objective::{Objective, ObjectiveDirection, ObjectiveEvaluation};
 use super::types::{
-    ParameterVector,
-    DEFAULT_MAX_GRADIENT_EVALUATIONS,
-    DEFAULT_MAX_ITERATIONS,
-    DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
-    DEFAULT_MAX_OPTIMIZER_STEPS,
+    ParameterVector, DEFAULT_MAX_GRADIENT_EVALUATIONS, DEFAULT_MAX_ITERATIONS,
+    DEFAULT_MAX_OBJECTIVE_EVALUATIONS, DEFAULT_MAX_OPTIMIZER_STEPS,
     DEFAULT_MAX_PARAMETER_MAGNITUDE,
 };
 
@@ -194,12 +187,9 @@ impl Default for OptimizationConfig {
             patience: 20,
             objective_improvement_tolerance: 1.0e-10,
             max_parameter_magnitude: DEFAULT_MAX_PARAMETER_MAGNITUDE,
-            max_objective_evaluations:
-                DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
-            max_gradient_evaluations:
-                DEFAULT_MAX_GRADIENT_EVALUATIONS,
-            max_optimizer_steps:
-                DEFAULT_MAX_OPTIMIZER_STEPS,
+            max_objective_evaluations: DEFAULT_MAX_OBJECTIVE_EVALUATIONS,
+            max_gradient_evaluations: DEFAULT_MAX_GRADIENT_EVALUATIONS,
+            max_optimizer_steps: DEFAULT_MAX_OPTIMIZER_STEPS,
             min_learning_rate: 1.0e-15,
         }
     }
@@ -207,84 +197,62 @@ impl Default for OptimizationConfig {
 
 impl OptimizationConfig {
     /// Validates the optimizer configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate_positive_finite` fails.
     pub fn validate(&self) -> Result<()> {
-        validate_positive_finite(
-            self.learning_rate,
-            "learning_rate",
-        )?;
+        validate_positive_finite(self.learning_rate, "learning_rate")?;
 
-        validate_positive_finite(
-            self.tolerance,
-            "tolerance",
-        )?;
+        validate_positive_finite(self.tolerance, "tolerance")?;
 
-        validate_positive_finite(
-            self.gradient_epsilon,
-            "gradient_epsilon",
-        )?;
+        validate_positive_finite(self.gradient_epsilon, "gradient_epsilon")?;
 
         validate_positive_finite(
             self.objective_improvement_tolerance,
             "objective_improvement_tolerance",
         )?;
 
-        validate_positive_finite(
-            self.max_parameter_magnitude,
-            "max_parameter_magnitude",
-        )?;
+        validate_positive_finite(self.max_parameter_magnitude, "max_parameter_magnitude")?;
 
-        validate_positive_finite(
-            self.min_learning_rate,
-            "min_learning_rate",
-        )?;
+        validate_positive_finite(self.min_learning_rate, "min_learning_rate")?;
 
         if self.learning_rate < self.min_learning_rate {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "learning_rate",
-                    format!(
-                        "learning rate {} is below minimum {}",
-                        self.learning_rate,
-                        self.min_learning_rate
-                    ),
+            return Err(AlgorithmError::invalid_configuration(
+                "learning_rate",
+                format!(
+                    "learning rate {} is below minimum {}",
+                    self.learning_rate, self.min_learning_rate
                 ),
-            );
+            ));
         }
 
         if self.max_iterations == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "max_iterations",
-                    "maximum iterations must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "max_iterations",
+                "maximum iterations must be greater than zero",
+            ));
         }
 
         if self.max_objective_evaluations == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "max_objective_evaluations",
-                    "maximum objective evaluations must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "max_objective_evaluations",
+                "maximum objective evaluations must be greater than zero",
+            ));
         }
 
         if self.max_gradient_evaluations == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "max_gradient_evaluations",
-                    "maximum gradient evaluations must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "max_gradient_evaluations",
+                "maximum gradient evaluations must be greater than zero",
+            ));
         }
 
         if self.max_optimizer_steps == 0 {
-            return Err(
-                AlgorithmError::invalid_configuration(
-                    "max_optimizer_steps",
-                    "maximum optimizer steps must be greater than zero",
-                ),
-            );
+            return Err(AlgorithmError::invalid_configuration(
+                "max_optimizer_steps",
+                "maximum optimizer steps must be greater than zero",
+            ));
         }
 
         Ok(())
@@ -353,18 +321,12 @@ impl ConvergenceStatus {
     /// Returns whether the status represents a non-success terminal state.
     #[must_use]
     pub const fn is_failure(self) -> bool {
-        matches!(
-            self,
-            Self::Diverged | Self::NumericalFailure
-        )
+        matches!(self, Self::Diverged | Self::NumericalFailure)
     }
 }
 
 impl fmt::Display for ConvergenceStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -397,63 +359,47 @@ pub struct OptimizationStep {
 
 impl OptimizationStep {
     /// Validates the step.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` or `validate_finite` fails.
     pub fn validate(&self) -> Result<()> {
         if self.iteration == 0 {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "optimization_iteration_nonzero",
-                    "optimization iterations are one-based",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "optimization_iteration_nonzero",
+                "optimization iterations are one-based",
+            ));
         }
 
         self.evaluation.validate()?;
 
-        validate_finite(
-            self.gradient_norm,
-            "gradient_norm",
-        )?;
+        validate_finite(self.gradient_norm, "gradient_norm")?;
 
-        validate_finite(
-            self.max_gradient_component,
-            "max_gradient_component",
-        )?;
+        validate_finite(self.max_gradient_component, "max_gradient_component")?;
 
-        validate_finite(
-            self.max_parameter_change,
-            "max_parameter_change",
-        )?;
+        validate_finite(self.max_parameter_change, "max_parameter_change")?;
 
-        validate_finite(
-            self.objective_improvement,
-            "objective_improvement",
-        )?;
+        validate_finite(self.objective_improvement, "objective_improvement")?;
 
         if self.gradient_norm < 0.0 {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "gradient_norm_nonnegative",
-                    "gradient norm cannot be negative",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "gradient_norm_nonnegative",
+                "gradient norm cannot be negative",
+            ));
         }
 
         if self.max_gradient_component < 0.0 {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "max_gradient_component_nonnegative",
-                    "maximum gradient component cannot be negative",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "max_gradient_component_nonnegative",
+                "maximum gradient component cannot be negative",
+            ));
         }
 
         if self.max_parameter_change < 0.0 {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "max_parameter_change_nonnegative",
-                    "maximum parameter change cannot be negative",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "max_parameter_change_nonnegative",
+                "maximum parameter change cannot be negative",
+            ));
         }
 
         Ok(())
@@ -540,45 +486,37 @@ impl OptimizationResult {
     }
 
     /// Validates the result contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when `validate` fails.
     pub fn validate(&self) -> Result<()> {
         if self.parameters.is_empty() {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "final_parameters_nonempty",
-                    "optimization result cannot contain empty parameters",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "final_parameters_nonempty",
+                "optimization result cannot contain empty parameters",
+            ));
         }
 
         if self.best_parameters.is_empty() {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "best_parameters_nonempty",
-                    "best optimization parameters cannot be empty",
-                ),
-            );
+            return Err(AlgorithmError::internal_invariant(
+                "best_parameters_nonempty",
+                "best optimization parameters cannot be empty",
+            ));
         }
 
-        if self.parameters.len()
-            != self.best_parameters.len()
-        {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "optimization_parameter_dimensions",
-                    "final and best parameter dimensions must match",
-                ),
-            );
+        if self.parameters.len() != self.best_parameters.len() {
+            return Err(AlgorithmError::internal_invariant(
+                "optimization_parameter_dimensions",
+                "final and best parameter dimensions must match",
+            ));
         }
 
-        if self.history.len() as u64
-            != self.statistics.iterations
-        {
-            return Err(
-                AlgorithmError::internal_invariant(
-                    "optimization_history_length",
-                    "history length must equal iteration count",
-                ),
-            );
+        if self.history.len() as u64 != self.statistics.iterations {
+            return Err(AlgorithmError::internal_invariant(
+                "optimization_history_length",
+                "history length must equal iteration count",
+            ));
         }
 
         for step in &self.history {
@@ -603,6 +541,10 @@ pub trait Optimizer {
     fn name(&self) -> &'static str;
 
     /// Performs optimization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlgorithmError`] when the input violates this function's preconditions.
     fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -645,150 +587,99 @@ impl GradientDescent {
         gradient_evaluations: u64,
         max_gradient_evaluations: u64,
     ) -> Result<(Vec<f64>, u64)> {
-        if gradient_evaluations
-            >= max_gradient_evaluations
-        {
-            return Err(
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        AlgorithmResource::GradientEvaluations
-                            .to_string(),
-                    requested: gradient_evaluations
-                        .saturating_add(1),
-                    limit: max_gradient_evaluations,
-                    message:
-                        "maximum gradient evaluations reached"
-                            .to_string(),
-                },
-            );
+        if gradient_evaluations >= max_gradient_evaluations {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::GradientEvaluations,
+                gradient_evaluations.saturating_add(1),
+                max_gradient_evaluations,
+                "maximum gradient evaluations reached".to_string(),
+            ));
         }
 
-        let parameter_count =
-            parameters.len() as u64;
+        let parameter_count = parameters.len() as u64;
 
-        let required_objective_evaluations =
-            parameter_count
-                .checked_mul(2)
-                .ok_or_else(|| {
-                    AlgorithmError::resource_limit_exceeded(
-                        AlgorithmResource::ObjectiveEvaluations,
-                        u128::MAX,
-                        u128::from(
-                            remaining_objective_evaluations,
-                        ),
-                        "gradient objective-evaluation count overflowed",
-                    )
-                })?;
+        let required_objective_evaluations = parameter_count.checked_mul(2).ok_or_else(|| {
+            AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::ObjectiveEvaluations,
+                u128::MAX,
+                u128::from(remaining_objective_evaluations),
+                "gradient objective-evaluation count overflowed",
+            )
+        })?;
 
-        if required_objective_evaluations
-            > remaining_objective_evaluations
-        {
-            return Err(
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        AlgorithmResource::ObjectiveEvaluations
-                            .to_string(),
-                    requested: required_objective_evaluations,
-                    limit: remaining_objective_evaluations,
-                    message:
-                        "insufficient objective-evaluation budget for gradient"
-                            .to_string(),
-                },
-            );
+        if required_objective_evaluations > remaining_objective_evaluations {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::ObjectiveEvaluations,
+                required_objective_evaluations,
+                remaining_objective_evaluations,
+                "insufficient objective-evaluation budget for gradient".to_string(),
+            ));
         }
 
-        let mut gradient =
-            Vec::with_capacity(parameters.len());
+        let mut gradient = Vec::with_capacity(parameters.len());
 
         let mut consumed = 0u64;
 
         for index in 0..parameters.len() {
-            let base = parameters
-                .get(index)
-                .ok_or_else(|| {
-                    AlgorithmError::internal_invariant(
-                        "parameter_index_valid",
-                        "parameter index disappeared during gradient evaluation",
-                    )
-                })?;
+            let base = parameters.get(index).ok_or_else(|| {
+                AlgorithmError::internal_invariant(
+                    "parameter_index_valid",
+                    "parameter index disappeared during gradient evaluation",
+                )
+            })?;
 
-            let plus_value = base
-                .checked_add(epsilon)
-                .ok_or_else(|| {
-                    AlgorithmError::NumericalInstability {
-                        operation:
-                            "finite_difference_plus_parameter"
-                                .to_string(),
-                        message:
-                            "parameter plus epsilon overflowed"
-                                .to_string(),
-                    }
-                })?;
+            let plus_value = base + epsilon;
 
-            let minus_value = base
-                .checked_sub(epsilon)
-                .ok_or_else(|| {
-                    AlgorithmError::NumericalInstability {
-                        operation:
-                            "finite_difference_minus_parameter"
-                                .to_string(),
-                        message:
-                            "parameter minus epsilon overflowed"
-                                .to_string(),
-                    }
-                })?;
+            if !plus_value.is_finite() {
+                return Err(AlgorithmError::numerical_instability(
+                    "finite_difference_plus_parameter",
+                    "parameter plus epsilon is not finite",
+                ));
+            }
 
-            let mut plus =
-                parameters.clone();
+            let minus_value = base - epsilon;
 
-            let mut minus =
-                parameters.clone();
+            if !minus_value.is_finite() {
+                return Err(AlgorithmError::numerical_instability(
+                    "finite_difference_minus_parameter",
+                    "parameter minus epsilon is not finite",
+                ));
+            }
+
+            let mut plus = parameters.clone();
+
+            let mut minus = parameters.clone();
 
             plus.set(index, plus_value)?;
             minus.set(index, minus_value)?;
 
-            let plus_evaluation =
-                objective.evaluate(&plus)?;
+            let plus_evaluation = objective.evaluate(&plus)?;
 
-            let minus_evaluation =
-                objective.evaluate(&minus)?;
+            let minus_evaluation = objective.evaluate(&minus)?;
 
             plus_evaluation.validate()?;
             minus_evaluation.validate()?;
 
-            consumed = consumed
-                .checked_add(2)
-                .ok_or_else(|| {
-                    AlgorithmError::resource_limit_exceeded(
-                        AlgorithmResource::ObjectiveEvaluations,
-                        u128::MAX,
-                        u128::from(
-                            remaining_objective_evaluations,
-                        ),
-                        "gradient objective-evaluation counter overflowed",
-                    )
-                })?;
+            consumed = consumed.checked_add(2).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::ObjectiveEvaluations,
+                    u128::MAX,
+                    u128::from(remaining_objective_evaluations),
+                    "gradient objective-evaluation counter overflowed",
+                )
+            })?;
 
-            let numerator =
-                plus_evaluation.value.get()
-                    - minus_evaluation.value.get();
+            let numerator = plus_evaluation.value.get() - minus_evaluation.value.get();
 
             let denominator = 2.0 * epsilon;
 
-            let component =
-                numerator / denominator;
+            let component = numerator / denominator;
 
             if !component.is_finite() {
-                return Err(
-                    AlgorithmError::NonFiniteValue {
-                        field:
-                            format!(
-                                "gradient[{}]",
-                                index
-                            ),
-                        value: component,
-                    },
-                );
+                return Err(AlgorithmError::NonFiniteValue {
+                    field: format!("gradient[{index}]"),
+                    value: component,
+                });
             }
 
             gradient.push(component);
@@ -803,6 +694,18 @@ impl Optimizer for GradientDescent {
         "gradient_descent"
     }
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn optimize(
         &mut self,
         objective: &mut dyn Objective,
@@ -812,59 +715,40 @@ impl Optimizer for GradientDescent {
         config.validate()?;
 
         if initial.is_empty() {
-            return Err(
-                AlgorithmError::invalid_input(
-                    "initial_parameters",
-                    "optimizer requires at least one parameter",
-                ),
-            );
+            return Err(AlgorithmError::invalid_input(
+                "initial_parameters",
+                "optimizer requires at least one parameter",
+            ));
         }
 
-        if initial.len() as u64
-            > config.max_optimizer_steps
-        {
-            return Err(
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        AlgorithmResource::Parameters
-                            .to_string(),
-                    requested: initial.len() as u64,
-                    limit: config.max_optimizer_steps,
-                    message:
-                        "initial parameter vector exceeds optimizer parameter budget"
-                            .to_string(),
-                },
-            );
+        if initial.len() as u64 > config.max_optimizer_steps {
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                initial.len() as u64,
+                config.max_optimizer_steps,
+                "initial parameter vector exceeds optimizer parameter budget".to_string(),
+            ));
         }
 
-        validate_parameter_magnitudes(
-            &initial,
-            config.max_parameter_magnitude,
-        )?;
+        validate_parameter_magnitudes(&initial, config.max_parameter_magnitude)?;
 
-        let mut parameters = initial.clone();
+        let mut parameters = initial;
 
-        let initial_evaluation =
-            objective.evaluate(&parameters)?;
+        let initial_evaluation = objective.evaluate(&parameters)?;
 
         initial_evaluation.validate()?;
 
         let mut objective_evaluations = 1u64;
 
-        let direction =
-            objective.direction();
+        let direction = objective.direction();
 
-        let mut best_parameters =
-            parameters.clone();
+        let mut best_parameters = parameters.clone();
 
-        let mut best_objective =
-            initial_evaluation.value;
+        let mut best_objective = initial_evaluation.value;
 
-        let mut current_objective =
-            initial_evaluation.value;
+        let mut current_objective = initial_evaluation.value;
 
-        let mut history =
-            Vec::new();
+        let mut history = Vec::new();
 
         let mut optimizer_steps = 0u64;
         let mut gradient_evaluations = 0u64;
@@ -872,9 +756,7 @@ impl Optimizer for GradientDescent {
         let mut stagnant_iterations = 0u64;
 
         for iteration in 1..=config.max_iterations {
-            if objective_evaluations
-                >= config.max_objective_evaluations
-            {
+            if objective_evaluations >= config.max_objective_evaluations {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -882,8 +764,7 @@ impl Optimizer for GradientDescent {
                     best_objective,
                     ConvergenceStatus::MaxEvaluations,
                     OptimizationStatistics {
-                        iterations:
-                            iteration.saturating_sub(1),
+                        iterations: iteration.saturating_sub(1),
                         optimizer_steps,
                         objective_evaluations,
                         gradient_evaluations,
@@ -893,9 +774,7 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            if optimizer_steps
-                >= config.max_optimizer_steps
-            {
+            if optimizer_steps >= config.max_optimizer_steps {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -903,8 +782,7 @@ impl Optimizer for GradientDescent {
                     best_objective,
                     ConvergenceStatus::MaxOptimizerSteps,
                     OptimizationStatistics {
-                        iterations:
-                            iteration.saturating_sub(1),
+                        iterations: iteration.saturating_sub(1),
                         optimizer_steps,
                         objective_evaluations,
                         gradient_evaluations,
@@ -914,128 +792,93 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            let remaining_objective_evaluations =
-                config
-                    .max_objective_evaluations
-                    .saturating_sub(
-                        objective_evaluations,
-                    );
+            let remaining_objective_evaluations = config
+                .max_objective_evaluations
+                .saturating_sub(objective_evaluations);
 
-            let (
-                gradient,
-                consumed_objective_evaluations,
-            ) =
-                match Self::numerical_gradient(
-                    objective,
-                    &parameters,
-                    config.gradient_epsilon,
-                    remaining_objective_evaluations,
-                    gradient_evaluations,
-                    config.max_gradient_evaluations,
-                ) {
-                    Ok(value) => value,
+            let (gradient, consumed_objective_evaluations) = match Self::numerical_gradient(
+                objective,
+                &parameters,
+                config.gradient_epsilon,
+                remaining_objective_evaluations,
+                gradient_evaluations,
+                config.max_gradient_evaluations,
+            ) {
+                Ok(value) => value,
 
-                    Err(error) => {
-                        if matches!(
-                            error,
-                            AlgorithmError::ResourceLimitExceeded {
-                                resource,
-                                ..
-                            } if resource
-                                == AlgorithmResource::ObjectiveEvaluations
-                                    .to_string()
-                        ) {
-                            return Ok(build_result(
-                                parameters,
-                                current_objective,
-                                best_parameters,
-                                best_objective,
-                                ConvergenceStatus::MaxEvaluations,
-                                OptimizationStatistics {
-                                    iterations:
-                                        iteration
-                                            .saturating_sub(1),
-                                    optimizer_steps,
-                                    objective_evaluations,
-                                    gradient_evaluations,
-                                    gradient_components,
-                                },
-                                history,
-                            ));
-                        }
-
-                        return Err(error);
+                Err(error) => {
+                    if matches!(
+                        &error,
+                        AlgorithmError::ResourceLimitExceeded {
+                            resource,
+                            ..
+                        } if resource == AlgorithmResource::ObjectiveEvaluations.as_str()
+                    ) {
+                        return Ok(build_result(
+                            parameters,
+                            current_objective,
+                            best_parameters,
+                            best_objective,
+                            ConvergenceStatus::MaxEvaluations,
+                            OptimizationStatistics {
+                                iterations: iteration.saturating_sub(1),
+                                optimizer_steps,
+                                objective_evaluations,
+                                gradient_evaluations,
+                                gradient_components,
+                            },
+                            history,
+                        ));
                     }
+
+                    return Err(error);
+                }
+            };
+
+            objective_evaluations = objective_evaluations
+                .checked_add(consumed_objective_evaluations)
+                .ok_or_else(|| {
+                    AlgorithmError::resource_limit_exceeded(
+                        AlgorithmResource::ObjectiveEvaluations,
+                        u128::MAX,
+                        u128::from(config.max_objective_evaluations),
+                        "objective evaluation counter overflowed",
+                    )
+                })?;
+
+            gradient_evaluations = gradient_evaluations.checked_add(1).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::GradientEvaluations,
+                    u128::MAX,
+                    u128::from(config.max_gradient_evaluations),
+                    "gradient evaluation counter overflowed",
+                )
+            })?;
+
+            gradient_components = gradient_components
+                .checked_add(gradient.len() as u64)
+                .ok_or_else(|| {
+                    AlgorithmError::resource_limit_exceeded(
+                        AlgorithmResource::Parameters,
+                        u128::MAX,
+                        u128::from(config.max_optimizer_steps),
+                        "gradient component counter overflowed",
+                    )
+                })?;
+
+            let gradient_norm = l2_norm(&gradient)?;
+
+            let max_gradient_component = max_abs(&gradient)?;
+
+            if gradient_norm <= config.tolerance {
+                let step = OptimizationStep {
+                    iteration,
+                    evaluation: initial_evaluation,
+                    gradient_norm,
+                    max_gradient_component,
+                    max_parameter_change: 0.0,
+                    objective_improvement: 0.0,
                 };
-
-            objective_evaluations =
-                objective_evaluations
-                    .checked_add(
-                        consumed_objective_evaluations,
-                    )
-                    .ok_or_else(|| {
-                        AlgorithmError::resource_limit_exceeded(
-                            AlgorithmResource::ObjectiveEvaluations,
-                            u128::MAX,
-                            u128::from(
-                                config
-                                    .max_objective_evaluations,
-                            ),
-                            "objective evaluation counter overflowed",
-                        )
-                    })?;
-
-            gradient_evaluations =
-                gradient_evaluations
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        AlgorithmError::resource_limit_exceeded(
-                            AlgorithmResource::GradientEvaluations,
-                            u128::MAX,
-                            u128::from(
-                                config
-                                    .max_gradient_evaluations,
-                            ),
-                            "gradient evaluation counter overflowed",
-                        )
-                    })?;
-
-            gradient_components =
-                gradient_components
-                    .checked_add(
-                        gradient.len() as u64,
-                    )
-                    .ok_or_else(|| {
-                        AlgorithmError::resource_limit_exceeded(
-                            AlgorithmResource::Parameters,
-                            u128::MAX,
-                            u128::from(
-                                config
-                                    .max_optimizer_steps,
-                            ),
-                            "gradient component counter overflowed",
-                        )
-                    })?;
-
-            let gradient_norm =
-                l2_norm(&gradient)?;
-
-            let max_gradient_component =
-                max_abs(&gradient)?;
-
-            if gradient_norm
-                <= config.tolerance
-            {
-                let step =
-                    OptimizationStep {
-                        iteration,
-                        evaluation:
-                            initial_evaluation.clone(),
-                        gradient_norm,
-                        max_gradient_component,
-                        max_parameter_change: 0.0,
-                        objective_improvement: 0.0,
-                    };
 
                 history.push(step);
 
@@ -1056,204 +899,115 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            let mut next_parameters =
-                parameters.clone();
+            let mut next_parameters = parameters.clone();
 
-            let mut max_parameter_change =
-                0.0f64;
+            let mut max_parameter_change = 0.0f64;
 
-            for (index, gradient_value) in
-                gradient.iter().copied().enumerate()
-            {
-                let current =
-                    parameters
-                        .get(index)
-                        .ok_or_else(|| {
-                            AlgorithmError::internal_invariant(
-                                "parameter_index_valid",
-                                "parameter index disappeared during optimizer update",
-                            )
-                        })?;
+            for (index, gradient_value) in gradient.iter().copied().enumerate() {
+                let current = parameters.get(index).ok_or_else(|| {
+                    AlgorithmError::internal_invariant(
+                        "parameter_index_valid",
+                        "parameter index disappeared during optimizer update",
+                    )
+                })?;
 
-                let update =
-                    config.learning_rate
-                        * gradient_value;
+                let update = config.learning_rate * gradient_value;
 
                 if !update.is_finite() {
-                    return Err(
-                        AlgorithmError::NonFiniteValue {
-                            field:
-                                format!(
-                                    "parameter_update[{}]",
-                                    index
-                                ),
-                            value: update,
-                        },
-                    );
+                    return Err(AlgorithmError::NonFiniteValue {
+                        field: format!("parameter_update[{index}]"),
+                        value: update,
+                    });
                 }
 
-                let next =
-                    match direction {
-                        ObjectiveDirection::Minimize => {
-                            current - update
-                        }
-                        ObjectiveDirection::Maximize => {
-                            current + update
-                        }
-                    };
+                let next = match direction {
+                    ObjectiveDirection::Minimize => current - update,
+                    ObjectiveDirection::Maximize => current + update,
+                };
 
                 if !next.is_finite() {
-                    return Err(
-                        AlgorithmError::NonFiniteValue {
-                            field:
-                                format!(
-                                    "parameter[{}]",
-                                    index
-                                ),
-                            value: next,
-                        },
-                    );
+                    return Err(AlgorithmError::NonFiniteValue {
+                        field: format!("parameter[{index}]"),
+                        value: next,
+                    });
                 }
 
-                if next.abs()
-                    > config.max_parameter_magnitude
-                {
-                    return Err(
-                        AlgorithmError::ResourceLimitExceeded {
-                            resource:
-                                AlgorithmResource::Parameters
-                                    .to_string(),
-                            requested:
-                                next.abs()
-                                    as u64,
-                            limit:
-                                config
-                                    .max_parameter_magnitude
-                                    as u64,
-                            message:
-                                format!(
-                                    "parameter {} exceeds configured magnitude limit",
-                                    index
-                                ),
-                        },
-                    );
+                if next.abs() > config.max_parameter_magnitude {
+                    return Err(AlgorithmError::resource_limit_exceeded(
+                        AlgorithmResource::Parameters,
+                        next.abs() as u64,
+                        config.max_parameter_magnitude as u64,
+                        format!("parameter {index} exceeds configured magnitude limit"),
+                    ));
                 }
 
-                max_parameter_change =
-                    max_parameter_change.max(
-                        (next - current).abs(),
-                    );
+                max_parameter_change = max_parameter_change.max((next - current).abs());
 
-                next_parameters.set(
-                    index,
-                    next,
-                )?;
+                next_parameters.set(index, next)?;
             }
 
-            validate_parameter_magnitudes(
-                &next_parameters,
-                config.max_parameter_magnitude,
-            )?;
+            validate_parameter_magnitudes(&next_parameters, config.max_parameter_magnitude)?;
 
-            let next_evaluation =
-                objective.evaluate(
-                    &next_parameters,
-                )?;
+            let next_evaluation = objective.evaluate(&next_parameters)?;
 
             next_evaluation.validate()?;
 
-            objective_evaluations =
-                objective_evaluations
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        AlgorithmError::resource_limit_exceeded(
-                            AlgorithmResource::ObjectiveEvaluations,
-                            u128::MAX,
-                            u128::from(
-                                config
-                                    .max_objective_evaluations,
-                            ),
-                            "objective evaluation counter overflowed",
-                        )
-                    })?;
+            objective_evaluations = objective_evaluations.checked_add(1).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::ObjectiveEvaluations,
+                    u128::MAX,
+                    u128::from(config.max_objective_evaluations),
+                    "objective evaluation counter overflowed",
+                )
+            })?;
 
-            let improvement =
-                direction.improvement(
-                    next_evaluation.value,
-                    current_objective,
-                );
+            let improvement = direction.improvement(next_evaluation.value, current_objective);
 
             if !improvement.is_finite() {
-                return Err(
-                    AlgorithmError::NonFiniteValue {
-                        field:
-                            "objective_improvement"
-                                .to_string(),
-                        value: improvement,
-                    },
-                );
+                return Err(AlgorithmError::NonFiniteValue {
+                    field: "objective_improvement".to_string(),
+                    value: improvement,
+                });
             }
 
-            if improvement
-                > config.objective_improvement_tolerance
-            {
+            if improvement > config.objective_improvement_tolerance {
                 stagnant_iterations = 0;
             } else {
-                stagnant_iterations =
-                    stagnant_iterations
-                        .saturating_add(1);
+                stagnant_iterations = stagnant_iterations.saturating_add(1);
             }
 
-            if direction.is_better(
-                next_evaluation.value,
-                best_objective,
-            ) {
-                best_objective =
-                    next_evaluation.value;
-                best_parameters =
-                    next_parameters.clone();
+            if direction.is_better(next_evaluation.value, best_objective) {
+                best_objective = next_evaluation.value;
+                best_parameters = next_parameters.clone();
             }
 
-            let step =
-                OptimizationStep {
-                    iteration,
-                    evaluation:
-                        next_evaluation.clone(),
-                    gradient_norm,
-                    max_gradient_component,
-                    max_parameter_change,
-                    objective_improvement:
-                        improvement,
-                };
+            let step = OptimizationStep {
+                iteration,
+                evaluation: next_evaluation.clone(),
+                gradient_norm,
+                max_gradient_component,
+                max_parameter_change,
+                objective_improvement: improvement,
+            };
 
             step.validate()?;
 
             history.push(step);
 
-            parameters =
-                next_parameters;
+            parameters = next_parameters;
 
-            current_objective =
-                next_evaluation.value;
+            current_objective = next_evaluation.value;
 
-            optimizer_steps =
-                optimizer_steps
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        AlgorithmError::resource_limit_exceeded(
-                            AlgorithmResource::OptimizerSteps,
-                            u128::MAX,
-                            u128::from(
-                                config
-                                    .max_optimizer_steps,
-                            ),
-                            "optimizer step counter overflowed",
-                        )
-                    })?;
+            optimizer_steps = optimizer_steps.checked_add(1).ok_or_else(|| {
+                AlgorithmError::resource_limit_exceeded(
+                    AlgorithmResource::OptimizerSteps,
+                    u128::MAX,
+                    u128::from(config.max_optimizer_steps),
+                    "optimizer step counter overflowed",
+                )
+            })?;
 
-            if max_parameter_change
-                <= config.tolerance
-            {
+            if max_parameter_change <= config.tolerance {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -1271,10 +1025,7 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            if config.patience > 0
-                && stagnant_iterations
-                    >= config.patience
-            {
+            if config.patience > 0 && stagnant_iterations >= config.patience {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -1292,9 +1043,7 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            if objective_evaluations
-                >= config.max_objective_evaluations
-            {
+            if objective_evaluations >= config.max_objective_evaluations {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -1312,9 +1061,7 @@ impl Optimizer for GradientDescent {
                 ));
             }
 
-            if optimizer_steps
-                >= config.max_optimizer_steps
-            {
+            if optimizer_steps >= config.max_optimizer_steps {
                 return Ok(build_result(
                     parameters,
                     current_objective,
@@ -1355,7 +1102,7 @@ impl Optimizer for GradientDescent {
 // Helpers
 // =============================================================================
 
-fn build_result(
+const fn build_result(
     parameters: ParameterVector,
     objective: super::types::ObjectiveValue,
     best_parameters: ParameterVector,
@@ -1375,136 +1122,92 @@ fn build_result(
     }
 }
 
-fn validate_finite(
-    value: f64,
-    field: &str,
-) -> Result<()> {
+fn validate_finite(value: f64, field: &str) -> Result<()> {
     if !value.is_finite() {
-        return Err(
-            AlgorithmError::NonFiniteValue {
-                field: field.to_string(),
-                value,
-            },
-        );
+        return Err(AlgorithmError::NonFiniteValue {
+            field: field.to_string(),
+            value,
+        });
     }
 
     Ok(())
 }
 
-fn validate_positive_finite(
-    value: f64,
-    field: &str,
-) -> Result<()> {
+fn validate_positive_finite(value: f64, field: &str) -> Result<()> {
     validate_finite(value, field)?;
 
     if value <= 0.0 {
-        return Err(
-            AlgorithmError::invalid_configuration(
-                field,
-                format!(
-                    "{} must be greater than zero",
-                    field
-                ),
-            ),
-        );
+        return Err(AlgorithmError::invalid_configuration(
+            field,
+            format!("{field} must be greater than zero"),
+        ));
     }
 
     Ok(())
 }
 
-fn validate_parameter_magnitudes(
-    parameters: &ParameterVector,
-    maximum: f64,
-) -> Result<()> {
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn validate_parameter_magnitudes(parameters: &ParameterVector, maximum: f64) -> Result<()> {
     for index in 0..parameters.len() {
-        let value =
-            parameters
-                .get(index)
-                .ok_or_else(|| {
-                    AlgorithmError::internal_invariant(
-                        "parameter_index_valid",
-                        "parameter index was invalid during validation",
-                    )
-                })?;
+        let value = parameters.get(index).ok_or_else(|| {
+            AlgorithmError::internal_invariant(
+                "parameter_index_valid",
+                "parameter index was invalid during validation",
+            )
+        })?;
 
-        validate_finite(
-            value,
-            &format!("parameter[{}]", index),
-        )?;
+        validate_finite(value, &format!("parameter[{index}]"))?;
 
         if value.abs() > maximum {
-            return Err(
-                AlgorithmError::ResourceLimitExceeded {
-                    resource:
-                        AlgorithmResource::Parameters
-                            .to_string(),
-                    requested:
-                        value.abs() as u64,
-                    limit:
-                        maximum as u64,
-                    message:
-                        format!(
-                            "parameter {} exceeds maximum magnitude {}",
-                            index,
-                            maximum
-                        ),
-                },
-            );
+            return Err(AlgorithmError::resource_limit_exceeded(
+                AlgorithmResource::Parameters,
+                value.abs() as u64,
+                maximum as u64,
+                format!("parameter {index} exceeds maximum magnitude {maximum}"),
+            ));
         }
     }
 
     Ok(())
 }
 
-fn l2_norm(
-    values: &[f64],
-) -> Result<f64> {
+fn l2_norm(values: &[f64]) -> Result<f64> {
     let mut sum = 0.0f64;
 
     for value in values {
-        validate_finite(
-            *value,
-            "gradient_component",
-        )?;
+        validate_finite(*value, "gradient_component")?;
 
         sum += value * value;
 
         if !sum.is_finite() {
-            return Err(
-                AlgorithmError::NumericalInstability {
-                    operation:
-                        "gradient_norm".to_string(),
-                    message:
-                        "gradient norm overflowed"
-                            .to_string(),
-                },
-            );
+            return Err(AlgorithmError::NumericalInstability {
+                operation: "gradient_norm".to_string(),
+                message: "gradient norm overflowed".to_string(),
+            });
         }
     }
 
     let norm = sum.sqrt();
 
-    validate_finite(
-        norm,
-        "gradient_norm",
-    )?;
+    validate_finite(norm, "gradient_norm")?;
 
     Ok(norm)
 }
 
-fn max_abs(
-    values: &[f64],
-) -> Result<f64> {
+fn max_abs(values: &[f64]) -> Result<f64> {
     let mut maximum = 0.0f64;
 
     for value in values {
-        validate_finite(
-            *value,
-            "gradient_component",
-        )?;
+        validate_finite(*value, "gradient_component")?;
 
-        maximum =
-            maximum.max(value.abs());
+        maximum = maximum.max(value.abs());
     }
 
     Ok(maximum)
@@ -1517,41 +1220,25 @@ fn max_abs(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::quantum::algorithms::types::{
-        ObjectiveValue,
-        ParameterVector,
-    };
+    use crate::quantum::algorithms::types::{ObjectiveValue, ParameterVector};
 
     struct Quadratic;
 
     impl Objective for Quadratic {
-        fn evaluate(
-            &mut self,
-            parameters: &ParameterVector,
-        ) -> Result<ObjectiveEvaluation> {
-            let x = parameters
-                .get(0)
-                .ok_or_else(|| {
-                    AlgorithmError::invalid_input(
-                        "parameters",
-                        "quadratic objective requires parameter 0",
-                    )
-                })?;
+        fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
+            let x = parameters.get(0).ok_or_else(|| {
+                AlgorithmError::invalid_input(
+                    "parameters",
+                    "quadratic objective requires parameter 0",
+                )
+            })?;
 
-            let value =
-                ObjectiveValue::new(
-                    (x - 2.0).powi(2),
-                )?;
+            let value = ObjectiveValue::new((x - 2.0).powi(2))?;
 
-            ObjectiveEvaluation::classical(
-                value,
-                1,
-            )
+            ObjectiveEvaluation::classical(value, 1)
         }
 
-        fn direction(
-            &self,
-        ) -> ObjectiveDirection {
+        fn direction(&self) -> ObjectiveDirection {
             ObjectiveDirection::Minimize
         }
     }
@@ -1559,267 +1246,158 @@ mod tests {
     struct MaximizationQuadratic;
 
     impl Objective for MaximizationQuadratic {
-        fn evaluate(
-            &mut self,
-            parameters: &ParameterVector,
-        ) -> Result<ObjectiveEvaluation> {
-            let x = parameters
-                .get(0)
-                .ok_or_else(|| {
-                    AlgorithmError::invalid_input(
-                        "parameters",
-                        "objective requires parameter 0",
-                    )
-                })?;
+        fn evaluate(&mut self, parameters: &ParameterVector) -> Result<ObjectiveEvaluation> {
+            let x = parameters.get(0).ok_or_else(|| {
+                AlgorithmError::invalid_input("parameters", "objective requires parameter 0")
+            })?;
 
-            let value =
-                ObjectiveValue::new(
-                    -((x - 2.0).powi(2)),
-                )?;
+            let value = ObjectiveValue::new(-((x - 2.0).powi(2)))?;
 
-            ObjectiveEvaluation::classical(
-                value,
-                1,
-            )
+            ObjectiveEvaluation::classical(value, 1)
         }
 
-        fn direction(
-            &self,
-        ) -> ObjectiveDirection {
+        fn direction(&self) -> ObjectiveDirection {
             ObjectiveDirection::Maximize
         }
     }
 
     #[test]
     fn default_configuration_is_valid() {
-        assert!(
-            OptimizationConfig::default()
-                .validate()
-                .is_ok()
-        );
+        assert!(OptimizationConfig::default().validate().is_ok());
     }
 
     #[test]
     fn zero_iterations_are_rejected() {
-        let config =
-            OptimizationConfig {
-                max_iterations: 0,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            max_iterations: 0,
+            ..OptimizationConfig::default()
+        };
 
-        assert!(
-            config.validate().is_err()
-        );
+        assert!(config.validate().is_err());
     }
 
     #[test]
     fn non_finite_learning_rate_is_rejected() {
-        let config =
-            OptimizationConfig {
-                learning_rate: f64::NAN,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            learning_rate: f64::NAN,
+            ..OptimizationConfig::default()
+        };
 
-        assert!(
-            config.validate().is_err()
-        );
+        assert!(config.validate().is_err());
     }
 
     #[test]
     fn gradient_descent_minimizes_quadratic() {
-        let parameters =
-            ParameterVector::new(vec![0.0])
-                .unwrap();
+        let parameters = ParameterVector::new(vec![0.0]).unwrap();
 
-        let config =
-            OptimizationConfig {
-                learning_rate: 0.1,
-                tolerance: 1.0e-7,
-                max_iterations: 500,
-                gradient_epsilon: 1.0e-6,
-                patience: 50,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            learning_rate: 0.1,
+            tolerance: 1.0e-7,
+            max_iterations: 500,
+            gradient_epsilon: 1.0e-6,
+            patience: 50,
+            ..OptimizationConfig::default()
+        };
 
-        let mut objective =
-            Quadratic;
+        let mut objective = Quadratic;
 
-        let mut optimizer =
-            GradientDescent::new();
+        let mut optimizer = GradientDescent::new();
 
-        let result =
-            optimizer
-                .optimize(
-                    &mut objective,
-                    parameters,
-                    &config,
-                )
-                .unwrap();
+        let result = optimizer
+            .optimize(&mut objective, parameters, &config)
+            .unwrap();
 
-        let x =
-            result.parameters
-                .get(0)
-                .unwrap();
+        let x = result.parameters.get(0).unwrap();
 
-        assert!(
-            (x - 2.0).abs() < 1.0e-3
-        );
+        assert!((x - 2.0).abs() < 1.0e-3);
 
-        assert!(
-            result.objective.get()
-                < 1.0e-5
-        );
+        assert!(result.objective.get() < 1.0e-5);
 
-        assert!(
-            !result.history.is_empty()
-        );
+        assert!(!result.history.is_empty());
 
-        assert!(
-            result.validate().is_ok()
-        );
+        assert!(result.validate().is_ok());
     }
 
     #[test]
     fn gradient_descent_respects_max_parameter_magnitude() {
-        let parameters =
-            ParameterVector::new(vec![
-                1.0e6
-            ])
-            .unwrap();
+        let parameters = ParameterVector::new(vec![1.0e6]).unwrap();
 
-        let config =
-            OptimizationConfig {
-                max_parameter_magnitude: 10.0,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            max_parameter_magnitude: 10.0,
+            ..OptimizationConfig::default()
+        };
 
-        let mut objective =
-            Quadratic;
+        let mut objective = Quadratic;
 
-        let mut optimizer =
-            GradientDescent::new();
+        let mut optimizer = GradientDescent::new();
 
-        assert!(
-            optimizer
-                .optimize(
-                    &mut objective,
-                    parameters,
-                    &config,
-                )
-                .is_err()
-        );
+        assert!(optimizer
+            .optimize(&mut objective, parameters, &config,)
+            .is_err());
     }
 
     #[test]
     fn gradient_descent_supports_maximization() {
-        let parameters =
-            ParameterVector::new(vec![0.0])
-                .unwrap();
+        let parameters = ParameterVector::new(vec![0.0]).unwrap();
 
-        let config =
-            OptimizationConfig {
-                learning_rate: 0.1,
-                tolerance: 1.0e-7,
-                max_iterations: 500,
-                gradient_epsilon: 1.0e-6,
-                patience: 50,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            learning_rate: 0.1,
+            tolerance: 1.0e-7,
+            max_iterations: 500,
+            gradient_epsilon: 1.0e-6,
+            patience: 50,
+            ..OptimizationConfig::default()
+        };
 
-        let mut objective =
-            MaximizationQuadratic;
+        let mut objective = MaximizationQuadratic;
 
-        let mut optimizer =
-            GradientDescent::new();
+        let mut optimizer = GradientDescent::new();
 
-        let result =
-            optimizer
-                .optimize(
-                    &mut objective,
-                    parameters,
-                    &config,
-                )
-                .unwrap();
+        let result = optimizer
+            .optimize(&mut objective, parameters, &config)
+            .unwrap();
 
-        let x =
-            result.parameters
-                .get(0)
-                .unwrap();
+        let x = result.parameters.get(0).unwrap();
 
-        assert!(
-            (x - 2.0).abs() < 1.0e-3
-        );
+        assert!((x - 2.0).abs() < 1.0e-3);
     }
 
     #[test]
     fn optimizer_is_deterministic() {
-        let parameters =
-            ParameterVector::new(vec![0.0])
-                .unwrap();
+        let parameters = ParameterVector::new(vec![0.0]).unwrap();
 
-        let config =
-            OptimizationConfig {
-                max_iterations: 100,
-                ..OptimizationConfig::default()
-            };
+        let config = OptimizationConfig {
+            max_iterations: 100,
+            ..OptimizationConfig::default()
+        };
 
-        let mut objective_a =
-            Quadratic;
+        let mut objective_a = Quadratic;
 
-        let mut objective_b =
-            Quadratic;
+        let mut objective_b = Quadratic;
 
-        let mut optimizer_a =
-            GradientDescent::new();
+        let mut optimizer_a = GradientDescent::new();
 
-        let mut optimizer_b =
-            GradientDescent::new();
+        let mut optimizer_b = GradientDescent::new();
 
-        let result_a =
-            optimizer_a
-                .optimize(
-                    &mut objective_a,
-                    parameters.clone(),
-                    &config,
-                )
-                .unwrap();
+        let result_a = optimizer_a
+            .optimize(&mut objective_a, parameters.clone(), &config)
+            .unwrap();
 
-        let result_b =
-            optimizer_b
-                .optimize(
-                    &mut objective_b,
-                    parameters,
-                    &config,
-                )
-                .unwrap();
+        let result_b = optimizer_b
+            .optimize(&mut objective_b, parameters, &config)
+            .unwrap();
 
-        assert_eq!(
-            result_a,
-            result_b
-        );
+        assert_eq!(result_a, result_b);
     }
 
     #[test]
     fn convergence_status_is_machine_readable() {
-        assert_eq!(
-            ConvergenceStatus::Converged
-                .as_str(),
-            "converged"
-        );
+        assert_eq!(ConvergenceStatus::Converged.as_str(), "converged");
 
-        assert!(
-            ConvergenceStatus::Converged
-                .is_converged()
-        );
+        assert!(ConvergenceStatus::Converged.is_converged());
 
-        assert!(
-            !ConvergenceStatus::Stagnated
-                .is_failure()
-        );
+        assert!(!ConvergenceStatus::Stagnated.is_failure());
 
-        assert!(
-            ConvergenceStatus::Diverged
-                .is_failure()
-        );
+        assert!(ConvergenceStatus::Diverged.is_failure());
     }
 }

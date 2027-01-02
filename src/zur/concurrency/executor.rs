@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -97,21 +96,11 @@ use std::collections::BTreeSet;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::{Arc, Mutex};
 
-use crate::zur::concurrency::task::{
-    Task,
-    TaskId,
-    TaskOutcome,
-    TaskStatus,
-};
+use crate::zur::concurrency::task::{Task, TaskId, TaskOutcome, TaskStatus};
 
-use crate::zur::error::{
-    ErrorKind,
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ErrorKind, ZurError, ZurResult};
 
-use crate::zur::execution::cancellation::
-    ExecutionCancellationController;
+use crate::zur::execution::cancellation::ExecutionCancellationController;
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -134,18 +123,12 @@ const COMPONENT: &str = "zur.concurrency.executor";
 /// uses panic=unwind.
 ///
 /// A process-aborting panic cannot be recovered from.
-pub type TaskOperation<T> = Box<
-    dyn FnOnce(TaskExecutionContext) -> ZurResult<T>
-        + Send
-        + 'static,
->;
+pub type TaskOperation<T> = Box<dyn FnOnce(TaskExecutionContext) -> ZurResult<T> + Send + 'static>;
 
 /// Type-erased execution job accepted by a task dispatcher.
 ///
 /// The job owns everything required for its execution.
-pub type DispatchJob = Box<
-    dyn FnOnce() + Send + 'static,
->;
+pub type DispatchJob = Box<dyn FnOnce() + Send + 'static>;
 
 // ============================================================================
 // TASK EXECUTION CONTEXT
@@ -203,13 +186,11 @@ impl TaskExecutionContext {
     /// Cancellation does not forcibly interrupt arbitrary
     /// computation or external hardware operations.
     pub fn check_cancelled(&self) -> ZurResult<()> {
-        self.cancellation
-            .check()
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("check_cancelled")
-            })
+        self.cancellation.check().map_err(|error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("check_cancelled")
+        })
     }
 
     /// Returns a clone of the task cancellation controller.
@@ -217,9 +198,7 @@ impl TaskExecutionContext {
     /// This allows cancellation-aware operations to integrate
     /// with existing ZUR cancellation infrastructure.
     #[must_use]
-    pub fn cancellation_controller(
-        &self,
-    ) -> ExecutionCancellationController {
+    pub fn cancellation_controller(&self) -> ExecutionCancellationController {
         self.cancellation.clone()
     }
 }
@@ -260,10 +239,7 @@ pub trait TaskDispatcher: Send + Sync + 'static {
     /// and exactly-once execution responsibility are established.
     ///
     /// An error guarantees that the job will not execute.
-    fn dispatch(
-        &self,
-        job: DispatchJob,
-    ) -> ZurResult<()>;
+    fn dispatch(&self, job: DispatchJob) -> ZurResult<()>;
 }
 
 // ============================================================================
@@ -290,10 +266,7 @@ pub trait TaskDispatcher: Send + Sync + 'static {
 pub struct InlineTaskDispatcher;
 
 impl TaskDispatcher for InlineTaskDispatcher {
-    fn dispatch(
-        &self,
-        job: DispatchJob,
-    ) -> ZurResult<()> {
+    fn dispatch(&self, job: DispatchJob) -> ZurResult<()> {
         job();
 
         Ok(())
@@ -318,26 +291,19 @@ struct SubmissionRegistry {
 
 impl SubmissionRegistry {
     /// Acquires exclusive submission ownership for a task.
-    fn acquire(
-        self: &Arc<Self>,
-        task_id: TaskId,
-    ) -> ZurResult<SubmissionLease> {
-        let mut active = self.active.lock().map_err(|_| {
-            internal_error(
-                "submission registry lock was poisoned",
-                "acquire",
-            )
-        })?;
+    fn acquire(self: &Arc<Self>, task_id: TaskId) -> ZurResult<SubmissionLease> {
+        let mut active = self
+            .active
+            .lock()
+            .map_err(|_| internal_error("submission registry lock was poisoned", "acquire"))?;
 
         if !active.insert(task_id.clone()) {
-            return Err(
-                ZurError::invalid_input(
-                    "task already has an active submission \
+            return Err(ZurError::invalid_input(
+                "task already has an active submission \
                      in this executor",
-                )
-                .with_component(COMPONENT)
-                .with_operation("acquire"),
-            );
+            )
+            .with_component(COMPONENT)
+            .with_operation("acquire"));
         }
 
         Ok(SubmissionLease {
@@ -347,10 +313,7 @@ impl SubmissionRegistry {
     }
 
     /// Removes a task submission.
-    fn release(
-        &self,
-        task_id: &TaskId,
-    ) {
+    fn release(&self, task_id: &TaskId) {
         match self.active.lock() {
             Ok(mut active) => {
                 active.remove(task_id);
@@ -427,9 +390,7 @@ where
     pub fn new(dispatcher: Arc<D>) -> Self {
         Self {
             dispatcher,
-            submissions: Arc::new(
-                SubmissionRegistry::default(),
-            ),
+            submissions: Arc::new(SubmissionRegistry::default()),
         }
     }
 
@@ -467,16 +428,10 @@ where
     /// - Another submission is already active in this executor.
     /// - The dispatcher rejects the operation.
     /// - The submission registry is unavailable.
-    pub fn submit<T, F>(
-        &self,
-        task: Task<T>,
-        operation: F,
-    ) -> ZurResult<()>
+    pub fn submit<T, F>(&self, task: Task<T>, operation: F) -> ZurResult<()>
     where
         T: Send + Sync + 'static,
-        F: FnOnce(TaskExecutionContext) -> ZurResult<T>
-            + Send
-            + 'static,
+        F: FnOnce(TaskExecutionContext) -> ZurResult<T> + Send + 'static,
     {
         let snapshot = task.snapshot()?;
 
@@ -494,44 +449,31 @@ where
                 task.acknowledge_cancelled()?;
 
                 return Err(
-                    ZurError::cancelled(
-                        "task was cancelled before execution submission",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("submit"),
+                    ZurError::cancelled("task was cancelled before execution submission")
+                        .with_component(COMPONENT)
+                        .with_operation("submit"),
                 );
             }
 
             TaskStatus::Running => {
-                return Err(
-                    ZurError::invalid_input(
-                        "task is already running",
-                    )
+                return Err(ZurError::invalid_input("task is already running")
                     .with_component(COMPONENT)
-                    .with_operation("submit"),
-                );
+                    .with_operation("submit"));
             }
 
-            TaskStatus::Completed
-            | TaskStatus::Failed
-            | TaskStatus::Cancelled => {
+            TaskStatus::Completed | TaskStatus::Failed | TaskStatus::Cancelled => {
                 return Err(
-                    ZurError::invalid_input(
-                        "terminal tasks cannot be submitted again",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("submit"),
+                    ZurError::invalid_input("terminal tasks cannot be submitted again")
+                        .with_component(COMPONENT)
+                        .with_operation("submit"),
                 );
             }
         }
 
         // Acquire submission ownership before transferring work.
-        let lease = self
-            .submissions
-            .acquire(task.id().clone())?;
+        let lease = self.submissions.acquire(task.id().clone())?;
 
-        let execution_context =
-            TaskExecutionContext::new(&task);
+        let execution_context = TaskExecutionContext::new(&task);
 
         let task_for_execution = task.clone();
 
@@ -539,11 +481,7 @@ where
             // The lease remains alive for the complete execution.
             let _submission_lease = lease;
 
-            execute_task(
-                task_for_execution,
-                execution_context,
-                operation,
-            );
+            execute_task(task_for_execution, execution_context, operation);
         });
 
         // The dispatcher contract guarantees that an Err means
@@ -552,11 +490,7 @@ where
         // If rejected, dropping the job releases its submission lease.
         self.dispatcher
             .dispatch(job)
-            .map_err(|error| {
-                error
-                    .with_component(COMPONENT)
-                    .with_operation("dispatch")
-            })
+            .map_err(|error| error.with_component(COMPONENT).with_operation("dispatch"))
     }
 }
 
@@ -569,16 +503,10 @@ where
 /// This function is called only by an execution facility.
 ///
 /// It does not schedule or select the task.
-fn execute_task<T, F>(
-    task: Task<T>,
-    context: TaskExecutionContext,
-    operation: F,
-)
+fn execute_task<T, F>(task: Task<T>, context: TaskExecutionContext, operation: F)
 where
     T: Send + Sync + 'static,
-    F: FnOnce(TaskExecutionContext) -> ZurResult<T>
-        + Send
-        + 'static,
+    F: FnOnce(TaskExecutionContext) -> ZurResult<T> + Send + 'static,
 {
     // Cancellation may have been requested after dispatch
     // but before the execution facility started this operation.
@@ -606,9 +534,7 @@ where
     // leave the task permanently marked as Running.
     //
     // panic=abort cannot be recovered from.
-    let execution = catch_unwind(AssertUnwindSafe(|| {
-        operation(context)
-    }));
+    let execution = catch_unwind(AssertUnwindSafe(|| operation(context)));
 
     match execution {
         Ok(Ok(value)) => {
@@ -625,10 +551,7 @@ where
         }
 
         Err(_panic_payload) => {
-            let error = internal_error(
-                "task operation terminated with a panic",
-                "execute_task",
-            );
+            let error = internal_error("task operation terminated with a panic", "execute_task");
 
             let _ = task.fail(error);
         }
@@ -640,15 +563,11 @@ where
 // ============================================================================
 
 /// Publishes an actual operation failure or acknowledged cancellation.
-fn publish_operation_error<T>(
-    task: &Task<T>,
-    error: ZurError,
-)
+fn publish_operation_error<T>(task: &Task<T>, error: ZurError)
 where
     T: Send + Sync + 'static,
 {
-    let cancellation_requested =
-        task.is_cancellation_requested();
+    let cancellation_requested = task.is_cancellation_requested();
 
     // An operation error is cancellation only when both:
     //
@@ -657,9 +576,7 @@ where
     //
     // Other failures remain failures even when cancellation
     // happened concurrently.
-    if cancellation_requested
-        && error.kind() == ErrorKind::Cancelled
-    {
+    if cancellation_requested && error.kind() == ErrorKind::Cancelled {
         let _ = task.acknowledge_cancelled();
         return;
     }
@@ -680,10 +597,7 @@ where
 // ============================================================================
 
 /// Constructs a structured internal executor error.
-fn internal_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
+fn internal_error(message: impl Into<String>, operation: &'static str) -> ZurError {
     ZurError::internal(message)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -711,25 +625,15 @@ impl TaskExecutor<InlineTaskDispatcher> {
 mod tests {
     use super::*;
 
-    use crate::zur::ids::{
-        IdNamespace,
-        RuntimeOperationId,
-    };
+    use crate::zur::ids::{IdNamespace, RuntimeOperationId};
 
     fn task<T>() -> Task<T>
     where
         T: Send + Sync + 'static,
     {
-        let namespace = IdNamespace::new(
-            "zamani.test.concurrency",
-        )
-        .expect("valid namespace");
+        let namespace = IdNamespace::new("zamani.test.concurrency").expect("valid namespace");
 
-        let id = RuntimeOperationId::new(
-            namespace,
-            vec![1],
-        )
-        .expect("valid task identity");
+        let id = RuntimeOperationId::new(namespace, vec![1]).expect("valid task identity");
 
         Task::new(id)
     }
@@ -748,15 +652,9 @@ mod tests {
 
         assert!(outcome.is_success());
 
-        assert_eq!(
-            outcome.value().map(|value| **value),
-            Some(42),
-        );
+        assert_eq!(outcome.value().map(|value| **value), Some(42),);
 
-        assert_eq!(
-            task.snapshot().unwrap().status(),
-            TaskStatus::Completed,
-        );
+        assert_eq!(task.snapshot().unwrap().status(), TaskStatus::Completed,);
     }
 
     #[test]
@@ -767,11 +665,7 @@ mod tests {
 
         executor
             .submit(task.clone(), |_context| {
-                Err(
-                    ZurError::invalid_input(
-                        "test operation failure",
-                    ),
-                )
+                Err(ZurError::invalid_input("test operation failure"))
             })
             .expect("submission succeeds");
 
@@ -779,10 +673,7 @@ mod tests {
 
         assert!(outcome.is_failure());
 
-        assert_eq!(
-            task.snapshot().unwrap().status(),
-            TaskStatus::Failed,
-        );
+        assert_eq!(task.snapshot().unwrap().status(), TaskStatus::Failed,);
     }
 
     #[test]
@@ -795,8 +686,7 @@ mod tests {
 
         executor
             .submit(task.clone(), move |context| {
-                task_for_operation
-                    .request_cancel("test cancellation")?;
+                task_for_operation.request_cancel("test cancellation")?;
 
                 context.check_cancelled()?;
 
@@ -808,10 +698,7 @@ mod tests {
 
         assert!(outcome.is_cancelled());
 
-        assert_eq!(
-            task.snapshot().unwrap().status(),
-            TaskStatus::Cancelled,
-        );
+        assert_eq!(task.snapshot().unwrap().status(), TaskStatus::Cancelled,);
     }
 
     #[test]
@@ -830,10 +717,7 @@ mod tests {
 
         assert!(outcome.is_failure());
 
-        assert_eq!(
-            task.snapshot().unwrap().status(),
-            TaskStatus::Failed,
-        );
+        assert_eq!(task.snapshot().unwrap().status(), TaskStatus::Failed,);
     }
 
     #[test]
@@ -845,17 +729,11 @@ mod tests {
         task.request_cancel("cancel before submission")
             .expect("cancellation requested");
 
-        let result = executor.submit(
-            task.clone(),
-            |_context| Ok(42),
-        );
+        let result = executor.submit(task.clone(), |_context| Ok(42));
 
         assert!(result.is_err());
 
-        assert_eq!(
-            task.snapshot().unwrap().status(),
-            TaskStatus::Cancelled,
-        );
+        assert_eq!(task.snapshot().unwrap().status(), TaskStatus::Cancelled,);
     }
 
     #[test]
@@ -868,19 +746,13 @@ mod tests {
             .submit(task.clone(), |_context| Ok(1))
             .expect("first execution succeeds");
 
-        let second = executor.submit(
-            task.clone(),
-            |_context| Ok(2),
-        );
+        let second = executor.submit(task.clone(), |_context| Ok(2));
 
         assert!(second.is_err());
 
         let outcome = task.wait().unwrap();
 
-        assert_eq!(
-            outcome.value().map(|value| **value),
-            Some(1),
-        );
+        assert_eq!(outcome.value().map(|value| **value), Some(1),);
     }
 
     #[test]
@@ -889,11 +761,6 @@ mod tests {
 
         let cloned = executor.clone();
 
-        assert!(
-            Arc::ptr_eq(
-                &executor.submissions,
-                &cloned.submissions,
-            )
-        );
+        assert!(Arc::ptr_eq(&executor.submissions, &cloned.submissions,));
     }
 }

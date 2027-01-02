@@ -1167,6 +1167,9 @@
 /// This module owns `ZqnError` and `ZqnResult<T>`.
 pub mod error;
 
+/// Structured ZQN error codes and diagnostics.
+pub mod errors;
+
 /// Stable identifiers for ZQN-owned semantic objects.
 ///
 /// This module must consume, rather than redefine, canonical quantum resource
@@ -1188,6 +1191,9 @@ pub mod context;
 pub mod capabilities;
 
 /// Explicit resource, numerical, execution, and security policy limits.
+/// Checked floating-point arithmetic.
+pub mod numeric;
+
 pub mod limits;
 
 /// Scientific and reproducibility provenance.

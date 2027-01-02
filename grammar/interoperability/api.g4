@@ -530,11 +530,11 @@ tokenVocab = ZamaniLexer;
 }
 
 import
-Names,
-Attributes,
-Expressions,
-Type,
-Parameters
+    Names,
+    Attributes,
+    Expressions,
+    Types,
+    Parameters
 ;
 
 /*
@@ -671,14 +671,14 @@ typeExpression
 * Generic API identity is kept symbolic.
 * 
 * Generic semantics remain owned by the type/function generic subsystem.
-  /
+  */
   apiGenericParameterList
   : LESS
   apiGenericParameter
   (
   COMMA
   apiGenericParameter
-  )
+  )*
   GREATER
   ;
 
@@ -716,7 +716,7 @@ qualifiedName
 * import api::compute as local_compute;
 * 
 * Resolution is downstream.
-  /
+  */
   apiImportDeclaration
   : IMPORT
   qualifiedName
@@ -750,7 +750,7 @@ apiImportContract
 * This is not a linker export.
 * 
 * Linker/object-format export semantics remain downstream.
-  /
+  */
   apiExportDeclaration
   : EXPORT
   apiExportTarget
@@ -874,7 +874,7 @@ apiTypeContractMember
 * 
 * Existing canonical requirement/effect/resource/capability/policy systems
 * remain authoritative.
-  /
+  */
   apiOperationContract
   : WITH
   LBRACE
@@ -955,7 +955,7 @@ apiErrorSpecification
 * Compatibility analysis is downstream.
   */
   apiVersionClause
-  : VERSION
+  : VERSION_KW
   apiVersionValue
   SEMICOLON
   ;

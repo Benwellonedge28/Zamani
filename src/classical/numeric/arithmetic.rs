@@ -1,5 +1,3 @@
-
-```rust
 //! Zamani — Classical Numeric Arithmetic
 //!
 //! File: src/classical/numeric/arithmetic.rs
@@ -85,16 +83,9 @@
 
 use core::fmt;
 
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
-use crate::quantum::ir::classical::integer::{
-    IntegerError,
-    SignedInteger,
-    UnsignedInteger,
-};
+use crate::quantum::ir::classical::integer::{IntegerError, SignedInteger, UnsignedInteger};
 
 /// Arithmetic operators supported by this concrete numeric API.
 ///
@@ -159,15 +150,11 @@ impl fmt::Display for ArithmeticError {
             }
 
             Self::NegativeUnsignedResult => {
-                formatter.write_str(
-                    "unsigned subtraction would produce a negative result",
-                )
+                formatter.write_str("unsigned subtraction would produce a negative result")
             }
 
             Self::NegativeIntegerExponent => {
-                formatter.write_str(
-                    "integer exponentiation requires a non-negative exponent",
-                )
+                formatter.write_str("integer exponentiation requires a non-negative exponent")
             }
 
             Self::UnsupportedOperation { operator, domain } => {
@@ -203,41 +190,30 @@ pub type ArithmeticResult<T> = Result<T, ArithmeticError>;
 ///
 /// Exponentiation uses exponentiation by squaring. The exponent is itself
 /// arbitrary-width; it is not converted to `u32`, `u64`, or `usize`.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_div` or `checked_rem` fails.
 pub fn apply_unsigned(
     operator: ArithmeticOperator,
     lhs: &UnsignedInteger,
     rhs: &UnsignedInteger,
 ) -> ArithmeticResult<UnsignedInteger> {
     match operator {
-        ArithmeticOperator::Add => {
-            Ok(lhs.checked_add(rhs)?)
-        }
+        ArithmeticOperator::Add => Ok(lhs.checked_add(rhs)?),
 
-        ArithmeticOperator::Subtract => {
-            lhs.checked_sub(rhs)
-                .map_err(|error| match error {
-                    IntegerError::ConversionOverflow => {
-                        ArithmeticError::NegativeUnsignedResult
-                    }
-                    other => ArithmeticError::Integer(other),
-                })
-        }
+        ArithmeticOperator::Subtract => lhs.checked_sub(rhs).map_err(|error| match error {
+            IntegerError::ConversionOverflow => ArithmeticError::NegativeUnsignedResult,
+            other => ArithmeticError::Integer(other),
+        }),
 
-        ArithmeticOperator::Multiply => {
-            Ok(lhs.checked_mul(rhs)?)
-        }
+        ArithmeticOperator::Multiply => Ok(lhs.checked_mul(rhs)?),
 
-        ArithmeticOperator::Divide => {
-            Ok(lhs.checked_div(rhs)?)
-        }
+        ArithmeticOperator::Divide => Ok(lhs.checked_div(rhs)?),
 
-        ArithmeticOperator::Remainder => {
-            Ok(lhs.checked_rem(rhs)?)
-        }
+        ArithmeticOperator::Remainder => Ok(lhs.checked_rem(rhs)?),
 
-        ArithmeticOperator::Power => {
-            unsigned_power(lhs, rhs)
-        }
+        ArithmeticOperator::Power => unsigned_power(lhs, rhs),
     }
 }
 
@@ -246,31 +222,25 @@ pub fn apply_unsigned(
 /// Division truncates toward zero according to the canonical integer
 /// implementation. Integer exponentiation rejects negative exponents because
 /// negative powers generally require a rational or floating-point domain.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `checked_div`, `checked_rem` or `unsigned_power` fails.
 pub fn apply_signed(
     operator: ArithmeticOperator,
     lhs: &SignedInteger,
     rhs: &SignedInteger,
 ) -> ArithmeticResult<SignedInteger> {
     match operator {
-        ArithmeticOperator::Add => {
-            Ok(lhs.checked_add(rhs)?)
-        }
+        ArithmeticOperator::Add => Ok(lhs.checked_add(rhs)?),
 
-        ArithmeticOperator::Subtract => {
-            Ok(lhs.checked_sub(rhs)?)
-        }
+        ArithmeticOperator::Subtract => Ok(lhs.checked_sub(rhs)?),
 
-        ArithmeticOperator::Multiply => {
-            Ok(lhs.checked_mul(rhs)?)
-        }
+        ArithmeticOperator::Multiply => Ok(lhs.checked_mul(rhs)?),
 
-        ArithmeticOperator::Divide => {
-            Ok(lhs.checked_div(rhs)?)
-        }
+        ArithmeticOperator::Divide => Ok(lhs.checked_div(rhs)?),
 
-        ArithmeticOperator::Remainder => {
-            Ok(lhs.checked_rem(rhs)?)
-        }
+        ArithmeticOperator::Remainder => Ok(lhs.checked_rem(rhs)?),
 
         ArithmeticOperator::Power => {
             if rhs.is_negative() {
@@ -291,6 +261,10 @@ pub fn apply_signed(
 /// This boundary uses the canonical float constructor to reject non-finite
 /// results. It does not introduce implicit conversions, approximate equality,
 /// alternate rounding modes, or target-specific floating-point behavior.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when the change cannot be applied.
 pub fn apply_float(
     operator: ArithmeticOperator,
     lhs: ClassicalFloat,
@@ -308,9 +282,7 @@ pub fn apply_float(
 
         ArithmeticOperator::Divide => {
             if right == 0.0 {
-                return Err(ArithmeticError::Float(
-                    ClassicalFloatError::DivisionByZero,
-                ));
+                return Err(ArithmeticError::Float(ClassicalFloatError::DivisionByZero));
             }
 
             left / right
@@ -318,9 +290,7 @@ pub fn apply_float(
 
         ArithmeticOperator::Remainder => {
             if right == 0.0 {
-                return Err(ArithmeticError::Float(
-                    ClassicalFloatError::DivisionByZero,
-                ));
+                return Err(ArithmeticError::Float(ClassicalFloatError::DivisionByZero));
             }
 
             left % right
@@ -340,6 +310,10 @@ pub fn apply_float(
 ///
 /// The algorithm does not impose an architectural size ceiling. The resulting
 /// integer can nevertheless require substantial memory and computation.
+///
+/// # Errors
+///
+/// Returns an [`ArithmeticError`] when `bit` fails.
 pub fn unsigned_power(
     base: &UnsignedInteger,
     exponent: &UnsignedInteger,
@@ -373,26 +347,19 @@ pub fn unsigned_power(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
-        apply_float,
-        apply_signed,
-        apply_unsigned,
-        unsigned_power,
-        ArithmeticError,
+        apply_float, apply_signed, apply_unsigned, unsigned_power, ArithmeticError,
         ArithmeticOperator,
     };
 
-    use crate::quantum::ir::classical::float::{
-        ClassicalFloat,
-        ClassicalFloatError,
-    };
+    use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
 
-    use crate::quantum::ir::classical::integer::{
-        IntegerError,
-        SignedInteger,
-        UnsignedInteger,
-    };
+    use crate::quantum::ir::classical::integer::{IntegerError, SignedInteger, UnsignedInteger};
 
     #[test]
     fn unsigned_addition_and_multiplication_are_exact() {
@@ -402,18 +369,14 @@ mod tests {
         let sum = apply_unsigned(ArithmeticOperator::Add, &a, &b)
             .expect("arbitrary-width addition should succeed");
 
-        let product =
-            apply_unsigned(ArithmeticOperator::Multiply, &a, &b)
-                .expect("arbitrary-width multiplication should succeed");
+        let product = apply_unsigned(ArithmeticOperator::Multiply, &a, &b)
+            .expect("arbitrary-width multiplication should succeed");
 
-        assert_eq!(
-            sum,
-            UnsignedInteger::from_u128(u64::MAX as u128 + 2)
-        );
+        assert_eq!(sum, UnsignedInteger::from_u128(u128::from(u64::MAX) + 2));
 
         assert_eq!(
             product,
-            UnsignedInteger::from_u128(u64::MAX as u128 * 2)
+            UnsignedInteger::from_u128(u128::from(u64::MAX) * 2)
         );
     }
 
@@ -423,11 +386,7 @@ mod tests {
         let larger = UnsignedInteger::from_u8(3);
 
         assert_eq!(
-            apply_unsigned(
-                ArithmeticOperator::Subtract,
-                &smaller,
-                &larger,
-            ),
+            apply_unsigned(ArithmeticOperator::Subtract, &smaller, &larger,),
             Err(ArithmeticError::NegativeUnsignedResult)
         );
     }
@@ -438,25 +397,13 @@ mod tests {
         let zero = UnsignedInteger::zero();
 
         assert_eq!(
-            apply_unsigned(
-                ArithmeticOperator::Divide,
-                &numerator,
-                &zero,
-            ),
-            Err(ArithmeticError::Integer(
-                IntegerError::DivisionByZero
-            ))
+            apply_unsigned(ArithmeticOperator::Divide, &numerator, &zero,),
+            Err(ArithmeticError::Integer(IntegerError::DivisionByZero))
         );
 
         assert_eq!(
-            apply_unsigned(
-                ArithmeticOperator::Remainder,
-                &numerator,
-                &zero,
-            ),
-            Err(ArithmeticError::Integer(
-                IntegerError::DivisionByZero
-            ))
+            apply_unsigned(ArithmeticOperator::Remainder, &numerator, &zero,),
+            Err(ArithmeticError::Integer(IntegerError::DivisionByZero))
         );
     }
 
@@ -465,19 +412,11 @@ mod tests {
         let numerator = SignedInteger::from_i64(-7);
         let denominator = SignedInteger::from_i64(3);
 
-        let quotient = apply_signed(
-            ArithmeticOperator::Divide,
-            &numerator,
-            &denominator,
-        )
-        .expect("nonzero divisor");
+        let quotient = apply_signed(ArithmeticOperator::Divide, &numerator, &denominator)
+            .expect("nonzero divisor");
 
-        let remainder = apply_signed(
-            ArithmeticOperator::Remainder,
-            &numerator,
-            &denominator,
-        )
-        .expect("nonzero divisor");
+        let remainder = apply_signed(ArithmeticOperator::Remainder, &numerator, &denominator)
+            .expect("nonzero divisor");
 
         assert_eq!(quotient, SignedInteger::from_i64(-2));
         assert_eq!(remainder, SignedInteger::from_i64(-1));
@@ -490,10 +429,7 @@ mod tests {
         let base = UnsignedInteger::from_u8(2);
         let exponent = UnsignedInteger::from_u8(10);
 
-        assert_eq!(
-            unsigned_power(&zero, &zero).expect("zero exponent"),
-            one
-        );
+        assert_eq!(unsigned_power(&zero, &zero).expect("zero exponent"), one);
 
         assert_eq!(
             unsigned_power(&base, &exponent).expect("power"),
@@ -546,9 +482,7 @@ mod tests {
 
         assert_eq!(
             apply_float(ArithmeticOperator::Divide, numerator, zero),
-            Err(ArithmeticError::Float(
-                ClassicalFloatError::DivisionByZero
-            ))
+            Err(ArithmeticError::Float(ClassicalFloatError::DivisionByZero))
         );
     }
 
@@ -559,9 +493,7 @@ mod tests {
 
         assert_eq!(
             apply_float(ArithmeticOperator::Multiply, left, right),
-            Err(ArithmeticError::Float(
-                ClassicalFloatError::NonFinite
-            ))
+            Err(ArithmeticError::Float(ClassicalFloatError::NonFinite))
         );
     }
 
@@ -578,4 +510,3 @@ mod tests {
         );
     }
 }
-```

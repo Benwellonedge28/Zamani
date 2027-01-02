@@ -190,11 +190,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use super::super::types::{
-    DependencyId,
-    DependencyRef,
-    OperationRef,
-};
+use super::super::types::{DependencyId, DependencyRef, OperationRef};
 
 // =============================================================================
 // Error type
@@ -283,23 +279,14 @@ impl fmt::Display for DependencyGraphError {
                         "dependency {dependency} references unknown operation {operation}"
                     )
                 } else {
-                    write!(
-                        formatter,
-                        "unknown scheduling operation: {operation}"
-                    )
+                    write!(formatter, "unknown scheduling operation: {operation}")
                 }
             }
             Self::DuplicateDependency { dependency } => {
-                write!(
-                    formatter,
-                    "duplicate scheduling dependency: {dependency}"
-                )
+                write!(formatter, "duplicate scheduling dependency: {dependency}")
             }
             Self::SelfDependency { operation } => {
-                write!(
-                    formatter,
-                    "operation {operation} cannot depend on itself"
-                )
+                write!(formatter, "operation {operation} cannot depend on itself")
             }
             Self::CycleDetected { cycle } => {
                 if cycle.is_empty() {
@@ -336,6 +323,28 @@ pub type DependencyGraphResult<T> = Result<T, DependencyGraphError>;
 // =============================================================================
 // Graph
 // =============================================================================
+
+/// Shape summary of a [`DependencyGraph`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct DependencyGraphStatistics {
+    /// Registered operations.
+    pub nodes: usize,
+
+    /// Dependency edges.
+    pub dependencies: usize,
+
+    /// Operations with no incoming dependency.
+    pub roots: usize,
+
+    /// Operations with no outgoing dependency.
+    pub leaves: usize,
+
+    /// Largest number of incoming dependencies on one operation.
+    pub maximum_in_degree: usize,
+
+    /// Largest number of outgoing dependencies from one operation.
+    pub maximum_out_degree: usize,
+}
 
 /// Deterministic directed dependency multigraph for quantum scheduling.
 ///
@@ -386,9 +395,11 @@ impl DependencyGraph {
     /// Dependencies are intentionally added separately so callers can construct
     /// the operation set first and receive deterministic validation errors for
     /// missing endpoints.
-    pub fn from_operations<I>(
-        operations: I,
-    ) -> DependencyGraphResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `add_operation` fails.
+    pub fn from_operations<I>(operations: I) -> DependencyGraphResult<Self>
     where
         I: IntoIterator<Item = OperationRef>,
     {
@@ -406,14 +417,13 @@ impl DependencyGraph {
     /// A duplicate operation is rejected rather than silently ignored. This is
     /// important because duplicate operation identity usually indicates an IR
     /// construction or adapter bug.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an operation was registered more than once.
+    pub fn add_operation(&mut self, operation: OperationRef) -> DependencyGraphResult<()> {
         if !self.nodes.insert(operation) {
-            return Err(DependencyGraphError::DuplicateOperation {
-                operation,
-            });
+            return Err(DependencyGraphError::DuplicateOperation { operation });
         }
 
         self.outgoing.entry(operation).or_default();
@@ -426,10 +436,11 @@ impl DependencyGraph {
     ///
     /// If any operation is duplicated, the graph is restored to its original
     /// state before returning the error.
-    pub fn add_operations<I>(
-        &mut self,
-        operations: I,
-    ) -> DependencyGraphResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an operation was registered more than once.
+    pub fn add_operations<I>(&mut self, operations: I) -> DependencyGraphResult<()>
     where
         I: IntoIterator<Item = OperationRef>,
     {
@@ -439,9 +450,7 @@ impl DependencyGraph {
 
         for &operation in &additions {
             if !seen.insert(operation) || self.nodes.contains(&operation) {
-                return Err(DependencyGraphError::DuplicateOperation {
-                    operation,
-                });
+                return Err(DependencyGraphError::DuplicateOperation { operation });
             }
         }
 
@@ -466,18 +475,17 @@ impl DependencyGraph {
     /// permitted as long as their `DependencyId`s differ.
     ///
     /// The graph is unchanged when the operation fails.
-    pub fn add_dependency(
-        &mut self,
-        dependency: DependencyRef,
-    ) -> DependencyGraphResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A self-dependency was supplied; A dependency was already present; A dependency refers to an operation that is not registered.
+    pub fn add_dependency(&mut self, dependency: DependencyRef) -> DependencyGraphResult<()> {
         let dependency_id = dependency.id();
         let from = dependency.from();
         let to = dependency.to();
 
         if from == to {
-            return Err(DependencyGraphError::SelfDependency {
-                operation: from,
-            });
+            return Err(DependencyGraphError::SelfDependency { operation: from });
         }
 
         if self.edges.contains_key(&dependency_id) {
@@ -502,15 +510,9 @@ impl DependencyGraph {
 
         self.edges.insert(dependency_id, dependency);
 
-        self.outgoing
-            .entry(from)
-            .or_default()
-            .insert(dependency_id);
+        self.outgoing.entry(from).or_default().insert(dependency_id);
 
-        self.incoming
-            .entry(to)
-            .or_default()
-            .insert(dependency_id);
+        self.incoming.entry(to).or_default().insert(dependency_id);
 
         Ok(())
     }
@@ -518,10 +520,11 @@ impl DependencyGraph {
     /// Adds multiple dependency edges atomically.
     ///
     /// The graph is unchanged if any edge fails validation.
-    pub fn add_dependencies<I>(
-        &mut self,
-        dependencies: I,
-    ) -> DependencyGraphResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A self-dependency was supplied; A dependency was already present; A dependency refers to an operation that is not registered.
+    pub fn add_dependencies<I>(&mut self, dependencies: I) -> DependencyGraphResult<()>
     where
         I: IntoIterator<Item = DependencyRef>,
     {
@@ -535,14 +538,10 @@ impl DependencyGraph {
             let to = dependency.to();
 
             if from == to {
-                return Err(DependencyGraphError::SelfDependency {
-                    operation: from,
-                });
+                return Err(DependencyGraphError::SelfDependency { operation: from });
             }
 
-            if !ids.insert(dependency_id)
-                || self.edges.contains_key(&dependency_id)
-            {
+            if !ids.insert(dependency_id) || self.edges.contains_key(&dependency_id) {
                 return Err(DependencyGraphError::DuplicateDependency {
                     dependency: dependency_id,
                 });
@@ -570,15 +569,9 @@ impl DependencyGraph {
 
             self.edges.insert(dependency_id, dependency);
 
-            self.outgoing
-                .entry(from)
-                .or_default()
-                .insert(dependency_id);
+            self.outgoing.entry(from).or_default().insert(dependency_id);
 
-            self.incoming
-                .entry(to)
-                .or_default()
-                .insert(dependency_id);
+            self.incoming.entry(to).or_default().insert(dependency_id);
         }
 
         Ok(())
@@ -587,10 +580,7 @@ impl DependencyGraph {
     /// Removes a dependency edge.
     ///
     /// Returns `true` if an edge was removed and `false` if it did not exist.
-    pub fn remove_dependency(
-        &mut self,
-        dependency: DependencyId,
-    ) -> bool {
+    pub fn remove_dependency(&mut self, dependency: DependencyId) -> bool {
         let Some(edge) = self.edges.remove(&dependency) else {
             return false;
         };
@@ -612,14 +602,13 @@ impl DependencyGraph {
     ///
     /// The operation itself and all its adjacency indexes are removed as one
     /// logical mutation.
-    pub fn remove_operation(
-        &mut self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: A requested operation does not exist.
+    pub fn remove_operation(&mut self, operation: OperationRef) -> DependencyGraphResult<usize> {
         if !self.nodes.contains(&operation) {
-            return Err(DependencyGraphError::OperationNotFound {
-                operation,
-            });
+            return Err(DependencyGraphError::OperationNotFound { operation });
         }
 
         let mut incident = BTreeSet::new();
@@ -676,6 +665,47 @@ impl DependencyGraph {
         self.nodes.len()
     }
 
+    /// Returns the number of registered operations (graph nodes).
+    ///
+    /// Same as [`Self::operation_count`], named for graph-oriented callers.
+    #[must_use]
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
+    }
+
+    /// Returns a summary of the graph's shape in one pass over its nodes.
+    #[must_use]
+    pub fn statistics(&self) -> DependencyGraphStatistics {
+        let degree = |index: &BTreeMap<OperationRef, BTreeSet<DependencyId>>,
+                      operation: &OperationRef| {
+            index.get(operation).map_or(0, BTreeSet::len)
+        };
+
+        let mut statistics = DependencyGraphStatistics {
+            nodes: self.nodes.len(),
+            dependencies: self.edges.len(),
+            ..DependencyGraphStatistics::default()
+        };
+
+        for operation in &self.nodes {
+            let in_degree = degree(&self.incoming, operation);
+            let out_degree = degree(&self.outgoing, operation);
+
+            if in_degree == 0 {
+                statistics.roots += 1;
+            }
+
+            if out_degree == 0 {
+                statistics.leaves += 1;
+            }
+
+            statistics.maximum_in_degree = statistics.maximum_in_degree.max(in_degree);
+            statistics.maximum_out_degree = statistics.maximum_out_degree.max(out_degree);
+        }
+
+        statistics
+    }
+
     /// Returns the number of dependency edges.
     #[must_use]
     pub fn dependency_count(&self) -> usize {
@@ -690,75 +720,56 @@ impl DependencyGraph {
 
     /// Returns whether the graph contains an operation.
     #[must_use]
-    pub fn contains_operation(
-        &self,
-        operation: OperationRef,
-    ) -> bool {
+    pub fn contains_operation(&self, operation: OperationRef) -> bool {
         self.nodes.contains(&operation)
     }
 
     /// Returns whether the graph contains a dependency.
     #[must_use]
-    pub fn contains_dependency(
-        &self,
-        dependency: DependencyId,
-    ) -> bool {
+    pub fn contains_dependency(&self, dependency: DependencyId) -> bool {
         self.edges.contains_key(&dependency)
     }
 
     /// Returns the operations in deterministic order.
-    pub fn operations(
-        &self,
-    ) -> impl Iterator<Item = &OperationRef> {
+    pub fn operations(&self) -> impl Iterator<Item = &OperationRef> {
         self.nodes.iter()
     }
 
     /// Returns the dependencies in deterministic dependency-ID order.
-    pub fn dependencies(
-        &self,
-    ) -> impl Iterator<Item = &DependencyRef> {
+    pub fn dependencies(&self) -> impl Iterator<Item = &DependencyRef> {
         self.edges.values()
     }
 
     /// Returns a dependency by identity.
     #[must_use]
-    pub fn dependency(
-        &self,
-        dependency: DependencyId,
-    ) -> Option<&DependencyRef> {
+    pub fn dependency(&self, dependency: DependencyId) -> Option<&DependencyRef> {
         self.edges.get(&dependency)
     }
 
     /// Returns the number of incoming dependencies of an operation.
     ///
     /// This is the operation's indegree.
-    #[must_use]
-    pub fn indegree(
-        &self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
+    pub fn indegree(&self, operation: OperationRef) -> DependencyGraphResult<usize> {
         self.ensure_operation(operation)?;
 
-        Ok(self
-            .incoming
-            .get(&operation)
-            .map_or(0, BTreeSet::len))
+        Ok(self.incoming.get(&operation).map_or(0, BTreeSet::len))
     }
 
     /// Returns the number of outgoing dependencies of an operation.
     ///
     /// This is the operation's outdegree.
-    #[must_use]
-    pub fn outdegree(
-        &self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
+    pub fn outdegree(&self, operation: OperationRef) -> DependencyGraphResult<usize> {
         self.ensure_operation(operation)?;
 
-        Ok(self
-            .outgoing
-            .get(&operation)
-            .map_or(0, BTreeSet::len))
+        Ok(self.outgoing.get(&operation).map_or(0, BTreeSet::len))
     }
 
     // =========================================================================
@@ -768,6 +779,10 @@ impl DependencyGraph {
     /// Returns incoming dependency IDs for an operation.
     ///
     /// The returned vector is deterministic and ordered by dependency ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn incoming_dependencies(
         &self,
         operation: OperationRef,
@@ -785,6 +800,10 @@ impl DependencyGraph {
     /// Returns outgoing dependency IDs for an operation.
     ///
     /// The returned vector is deterministic and ordered by dependency ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when `ensure_operation` fails.
     pub fn outgoing_dependencies(
         &self,
         operation: OperationRef,
@@ -803,6 +822,10 @@ impl DependencyGraph {
     ///
     /// Multiple dependency edges between the same pair are collapsed into one
     /// predecessor operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn predecessors(
         &self,
         operation: OperationRef,
@@ -813,12 +836,11 @@ impl DependencyGraph {
 
         if let Some(dependencies) = self.incoming.get(&operation) {
             for dependency_id in dependencies {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "incoming index references a missing dependency",
-                    })?;
+                    },
+                )?;
 
                 result.insert(dependency.from());
             }
@@ -831,22 +853,22 @@ impl DependencyGraph {
     ///
     /// Multiple dependency edges between the same pair are collapsed into one
     /// successor operation.
-    pub fn successors(
-        &self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<Vec<OperationRef>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
+    pub fn successors(&self, operation: OperationRef) -> DependencyGraphResult<Vec<OperationRef>> {
         self.ensure_operation(operation)?;
 
         let mut result = BTreeSet::new();
 
         if let Some(dependencies) = self.outgoing.get(&operation) {
             for dependency_id in dependencies {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "outgoing index references a missing dependency",
-                    })?;
+                    },
+                )?;
 
                 result.insert(dependency.to());
             }
@@ -856,55 +878,61 @@ impl DependencyGraph {
     }
 
     /// Returns dependency references incoming to an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn incoming_edges(
         &self,
         operation: OperationRef,
     ) -> DependencyGraphResult<Vec<DependencyRef>> {
         self.ensure_operation(operation)?;
 
-        let dependencies = self
-            .incoming
-            .get(&operation)
-            .ok_or(DependencyGraphError::InconsistentState {
-                reason: "registered operation has no incoming index",
-            })?;
+        let dependencies =
+            self.incoming
+                .get(&operation)
+                .ok_or(DependencyGraphError::InconsistentState {
+                    reason: "registered operation has no incoming index",
+                })?;
 
         dependencies
             .iter()
             .map(|dependency_id| {
-                self.edges
-                    .get(dependency_id)
-                    .copied()
-                    .ok_or(DependencyGraphError::InconsistentState {
+                self.edges.get(dependency_id).copied().ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "incoming index references a missing dependency",
-                    })
+                    },
+                )
             })
             .collect()
     }
 
     /// Returns dependency references outgoing from an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; or when `ensure_operation` fails.
     pub fn outgoing_edges(
         &self,
         operation: OperationRef,
     ) -> DependencyGraphResult<Vec<DependencyRef>> {
         self.ensure_operation(operation)?;
 
-        let dependencies = self
-            .outgoing
-            .get(&operation)
-            .ok_or(DependencyGraphError::InconsistentState {
-                reason: "registered operation has no outgoing index",
-            })?;
+        let dependencies =
+            self.outgoing
+                .get(&operation)
+                .ok_or(DependencyGraphError::InconsistentState {
+                    reason: "registered operation has no outgoing index",
+                })?;
 
         dependencies
             .iter()
             .map(|dependency_id| {
-                self.edges
-                    .get(dependency_id)
-                    .copied()
-                    .ok_or(DependencyGraphError::InconsistentState {
+                self.edges.get(dependency_id).copied().ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "outgoing index references a missing dependency",
-                    })
+                    },
+                )
             })
             .collect()
     }
@@ -918,14 +946,11 @@ impl DependencyGraph {
     /// These are the initial ready candidates for dependency-only scheduling.
     ///
     /// Resource and timing constraints may still prevent them from starting.
+    #[must_use]
     pub fn roots(&self) -> Vec<OperationRef> {
         self.nodes
             .iter()
-            .filter(|operation| {
-                self.incoming
-                    .get(operation)
-                    .is_none_or(BTreeSet::is_empty)
-            })
+            .filter(|operation| self.incoming.get(operation).is_none_or(BTreeSet::is_empty))
             .copied()
             .collect()
     }
@@ -933,14 +958,11 @@ impl DependencyGraph {
     /// Returns operations with no outgoing dependencies.
     ///
     /// These are terminal nodes in the dependency graph.
+    #[must_use]
     pub fn leaves(&self) -> Vec<OperationRef> {
         self.nodes
             .iter()
-            .filter(|operation| {
-                self.outgoing
-                    .get(operation)
-                    .is_none_or(BTreeSet::is_empty)
-            })
+            .filter(|operation| self.outgoing.get(operation).is_none_or(BTreeSet::is_empty))
             .copied()
             .collect()
     }
@@ -956,6 +978,10 @@ impl DependencyGraph {
     }
 
     /// Validates that the graph is acyclic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when validation finds a violated invariant.
     pub fn validate_acyclic(&self) -> DependencyGraphResult<()> {
         self.kahn_order().map(|_| ())
     }
@@ -987,9 +1013,11 @@ impl DependencyGraph {
     ///
     /// This ordering is deterministic but is NOT itself a scheduling policy.
     /// Planners may use their own priority rules.
-    pub fn topological_order(
-        &self,
-    ) -> DependencyGraphResult<Vec<OperationRef>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] when the input violates this function's preconditions.
+    pub fn topological_order(&self) -> DependencyGraphResult<Vec<OperationRef>> {
         self.kahn_order()
     }
 
@@ -1009,9 +1037,11 @@ impl DependencyGraph {
     /// - partitioning.
     ///
     /// It is NOT a resource-aware schedule.
-    pub fn topological_levels(
-        &self,
-    ) -> DependencyGraphResult<Vec<Vec<OperationRef>>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; the graph contains a directed cycle; or when `get_mut` fails.
+    pub fn topological_levels(&self) -> DependencyGraphResult<Vec<Vec<OperationRef>>> {
         let mut indegree = self.build_indegree();
 
         let mut ready = BTreeSet::new();
@@ -1033,20 +1063,18 @@ impl DependencyGraph {
             for operation in &current {
                 processed += 1;
 
-                let outgoing = self
-                    .outgoing
-                    .get(operation)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let outgoing = self.outgoing.get(operation).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "registered operation has no outgoing index",
-                    })?;
+                    },
+                )?;
 
                 for dependency_id in outgoing {
-                    let dependency = self
-                        .edges
-                        .get(dependency_id)
-                        .ok_or(DependencyGraphError::InconsistentState {
+                    let dependency = self.edges.get(dependency_id).ok_or(
+                        DependencyGraphError::InconsistentState {
                             reason: "outgoing index references a missing dependency",
-                        })?;
+                        },
+                    )?;
 
                     let successor = dependency.to();
 
@@ -1056,11 +1084,12 @@ impl DependencyGraph {
                         },
                     )?;
 
-                    *count = count.checked_sub(1).ok_or(
-                        DependencyGraphError::InconsistentState {
-                            reason: "indegree underflow while building levels",
-                        },
-                    )?;
+                    *count =
+                        count
+                            .checked_sub(1)
+                            .ok_or(DependencyGraphError::InconsistentState {
+                                reason: "indegree underflow while building levels",
+                            })?;
 
                     if *count == 0 {
                         ready.insert(successor);
@@ -1088,6 +1117,14 @@ impl DependencyGraph {
     ///
     /// This is intentionally public because production verification and
     /// regression tests can use it after graph transformations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DependencyGraphError`] in these cases: an internal index invariant was violated; A self-dependency was supplied; A dependency refers to an operation that is not registered.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> DependencyGraphResult<()> {
         // Every operation must have both adjacency indexes.
         for operation in &self.nodes {
@@ -1133,9 +1170,7 @@ impl DependencyGraph {
             let to = dependency.to();
 
             if from == to {
-                return Err(DependencyGraphError::SelfDependency {
-                    operation: from,
-                });
+                return Err(DependencyGraphError::SelfDependency { operation: from });
             }
 
             if !self.nodes.contains(&from) {
@@ -1152,11 +1187,12 @@ impl DependencyGraph {
                 });
             }
 
-            let outgoing = self.outgoing.get(&from).ok_or(
-                DependencyGraphError::InconsistentState {
-                    reason: "dependency source has no outgoing adjacency index",
-                },
-            )?;
+            let outgoing =
+                self.outgoing
+                    .get(&from)
+                    .ok_or(DependencyGraphError::InconsistentState {
+                        reason: "dependency source has no outgoing adjacency index",
+                    })?;
 
             if !outgoing.contains(dependency_id) {
                 return Err(DependencyGraphError::InconsistentState {
@@ -1164,11 +1200,12 @@ impl DependencyGraph {
                 });
             }
 
-            let incoming = self.incoming.get(&to).ok_or(
-                DependencyGraphError::InconsistentState {
-                    reason: "dependency destination has no incoming adjacency index",
-                },
-            )?;
+            let incoming =
+                self.incoming
+                    .get(&to)
+                    .ok_or(DependencyGraphError::InconsistentState {
+                        reason: "dependency destination has no incoming adjacency index",
+                    })?;
 
             if !incoming.contains(dependency_id) {
                 return Err(DependencyGraphError::InconsistentState {
@@ -1180,12 +1217,11 @@ impl DependencyGraph {
         // Every outgoing adjacency entry must reference a matching edge.
         for (operation, dependencies) in &self.outgoing {
             for dependency_id in dependencies {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "outgoing adjacency references missing edge",
-                    })?;
+                    },
+                )?;
 
                 if dependency.from() != *operation {
                     return Err(DependencyGraphError::InconsistentState {
@@ -1198,12 +1234,11 @@ impl DependencyGraph {
         // Every incoming adjacency entry must reference a matching edge.
         for (operation, dependencies) in &self.incoming {
             for dependency_id in dependencies {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "incoming adjacency references missing edge",
-                    })?;
+                    },
+                )?;
 
                 if dependency.to() != *operation {
                     return Err(DependencyGraphError::InconsistentState {
@@ -1220,39 +1255,27 @@ impl DependencyGraph {
     // Internal helpers
     // =========================================================================
 
-    fn ensure_operation(
-        &self,
-        operation: OperationRef,
-    ) -> DependencyGraphResult<()> {
+    fn ensure_operation(&self, operation: OperationRef) -> DependencyGraphResult<()> {
         if self.nodes.contains(&operation) {
             Ok(())
         } else {
-            Err(DependencyGraphError::OperationNotFound {
-                operation,
-            })
+            Err(DependencyGraphError::OperationNotFound { operation })
         }
     }
 
-    fn build_indegree(
-        &self,
-    ) -> BTreeMap<OperationRef, usize> {
+    fn build_indegree(&self) -> BTreeMap<OperationRef, usize> {
         self.nodes
             .iter()
             .copied()
             .map(|operation| {
-                let degree = self
-                    .incoming
-                    .get(&operation)
-                    .map_or(0, BTreeSet::len);
+                let degree = self.incoming.get(&operation).map_or(0, BTreeSet::len);
 
                 (operation, degree)
             })
             .collect()
     }
 
-    fn kahn_order(
-        &self,
-    ) -> DependencyGraphResult<Vec<OperationRef>> {
+    fn kahn_order(&self) -> DependencyGraphResult<Vec<OperationRef>> {
         let mut indegree = self.build_indegree();
 
         let mut ready = BTreeSet::new();
@@ -1268,20 +1291,19 @@ impl DependencyGraph {
         while let Some(operation) = ready.pop_first() {
             order.push(operation);
 
-            let outgoing = self
-                .outgoing
-                .get(&operation)
-                .ok_or(DependencyGraphError::InconsistentState {
-                    reason: "registered operation has no outgoing index",
-                })?;
+            let outgoing =
+                self.outgoing
+                    .get(&operation)
+                    .ok_or(DependencyGraphError::InconsistentState {
+                        reason: "registered operation has no outgoing index",
+                    })?;
 
             for dependency_id in outgoing {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "outgoing index references missing dependency",
-                    })?;
+                    },
+                )?;
 
                 let successor = dependency.to();
 
@@ -1291,11 +1313,11 @@ impl DependencyGraph {
                     },
                 )?;
 
-                *count = count.checked_sub(1).ok_or(
-                    DependencyGraphError::InconsistentState {
+                *count = count
+                    .checked_sub(1)
+                    .ok_or(DependencyGraphError::InconsistentState {
                         reason: "indegree underflow during topological traversal",
-                    },
-                )?;
+                    })?;
 
                 if *count == 0 {
                     ready.insert(successor);
@@ -1315,9 +1337,7 @@ impl DependencyGraph {
     /// Returns all operations that remain after Kahn elimination.
     ///
     /// An acyclic graph has no remaining nodes.
-    fn remaining_after_kahn(
-        &self,
-    ) -> DependencyGraphResult<BTreeSet<OperationRef>> {
+    fn remaining_after_kahn(&self) -> DependencyGraphResult<BTreeSet<OperationRef>> {
         let mut indegree = self.build_indegree();
 
         let mut ready = BTreeSet::new();
@@ -1333,20 +1353,19 @@ impl DependencyGraph {
         while let Some(operation) = ready.pop_first() {
             processed.insert(operation);
 
-            let outgoing = self
-                .outgoing
-                .get(&operation)
-                .ok_or(DependencyGraphError::InconsistentState {
-                    reason: "registered operation has no outgoing index",
-                })?;
+            let outgoing =
+                self.outgoing
+                    .get(&operation)
+                    .ok_or(DependencyGraphError::InconsistentState {
+                        reason: "registered operation has no outgoing index",
+                    })?;
 
             for dependency_id in outgoing {
-                let dependency = self
-                    .edges
-                    .get(dependency_id)
-                    .ok_or(DependencyGraphError::InconsistentState {
+                let dependency = self.edges.get(dependency_id).ok_or(
+                    DependencyGraphError::InconsistentState {
                         reason: "outgoing index references missing dependency",
-                    })?;
+                    },
+                )?;
 
                 let successor = dependency.to();
 
@@ -1356,11 +1375,11 @@ impl DependencyGraph {
                     },
                 )?;
 
-                *count = count.checked_sub(1).ok_or(
-                    DependencyGraphError::InconsistentState {
+                *count = count
+                    .checked_sub(1)
+                    .ok_or(DependencyGraphError::InconsistentState {
                         reason: "indegree underflow during cycle detection",
-                    },
-                )?;
+                    })?;
 
                 if *count == 0 {
                     ready.insert(successor);
@@ -1368,11 +1387,7 @@ impl DependencyGraph {
             }
         }
 
-        Ok(self
-            .nodes
-            .difference(&processed)
-            .copied()
-            .collect())
+        Ok(self.nodes.difference(&processed).copied().collect())
     }
 
     /// Finds a cycle entirely inside a Kahn residual graph.
@@ -1414,8 +1429,8 @@ impl DependencyGraph {
             let predecessor = incoming
                 .iter()
                 .filter_map(|dependency_id| self.edges.get(dependency_id))
-                .map(DependencyRef::from)
-                .map(|dependency| dependency.from())
+                .copied()
+                .map(super::super::types::DependencyRef::from)
                 .filter(|operation| residual.contains(operation))
                 .min()?;
 
@@ -1472,13 +1487,8 @@ mod tests {
         to: OperationRef,
         kind: DependencyKind,
     ) -> DependencyRef {
-        DependencyRef::new(
-            DependencyId::new(id),
-            from,
-            to,
-            kind,
-        )
-        .expect("test dependency must not be a self-edge")
+        DependencyRef::new(DependencyId::new(id), from, to, kind)
+            .expect("test dependency must not be a self-edge")
     }
 
     #[test]
@@ -1506,8 +1516,8 @@ mod tests {
         let first = operation(1);
         let second = operation(2);
 
-        let graph = DependencyGraph::from_operations([second, first])
-            .expect("operations should be valid");
+        let graph =
+            DependencyGraph::from_operations([second, first]).expect("operations should be valid");
 
         assert_eq!(
             graph.operations().copied().collect::<Vec<_>>(),
@@ -1544,12 +1554,7 @@ mod tests {
             .add_operation(first)
             .expect("operation should be accepted");
 
-        let edge = dependency(
-            1,
-            first,
-            second,
-            DependencyKind::QuantumData,
-        );
+        let edge = dependency(1, first, second, DependencyKind::QuantumData);
 
         let result = graph.add_dependency(edge);
 
@@ -1570,15 +1575,9 @@ mod tests {
         let second = operation(2);
 
         let mut graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
-        let edge = dependency(
-            1,
-            first,
-            second,
-            DependencyKind::QuantumData,
-        );
+        let edge = dependency(1, first, second, DependencyKind::QuantumData);
 
         graph
             .add_dependency(edge)
@@ -1595,14 +1594,14 @@ mod tests {
         );
 
         assert_eq!(
-            graph.incoming_dependencies(second)
+            graph
+                .incoming_dependencies(second)
                 .expect("valid operation"),
             vec![DependencyId::new(1)]
         );
 
         assert_eq!(
-            graph.outgoing_dependencies(first)
-                .expect("valid operation"),
+            graph.outgoing_dependencies(first).expect("valid operation"),
             vec![DependencyId::new(1)]
         );
 
@@ -1615,23 +1614,12 @@ mod tests {
         let second = operation(2);
 
         let mut graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
         graph
             .add_dependencies([
-                dependency(
-                    1,
-                    first,
-                    second,
-                    DependencyKind::QuantumData,
-                ),
-                dependency(
-                    2,
-                    first,
-                    second,
-                    DependencyKind::Explicit,
-                ),
+                dependency(1, first, second, DependencyKind::QuantumData),
+                dependency(2, first, second, DependencyKind::Explicit),
             ])
             .expect("distinct dependency identities should be accepted");
 
@@ -1653,42 +1641,19 @@ mod tests {
         let third = operation(3);
         let fourth = operation(4);
 
-        let mut graph =
-            DependencyGraph::from_operations([
-                fourth,
-                second,
-                third,
-                first,
-            ])
+        let mut graph = DependencyGraph::from_operations([fourth, second, third, first])
             .expect("operations should be valid");
 
         graph
             .add_dependencies([
-                dependency(
-                    1,
-                    first,
-                    third,
-                    DependencyKind::QuantumData,
-                ),
-                dependency(
-                    2,
-                    second,
-                    third,
-                    DependencyKind::QuantumData,
-                ),
-                dependency(
-                    3,
-                    third,
-                    fourth,
-                    DependencyKind::QuantumData,
-                ),
+                dependency(1, first, third, DependencyKind::QuantumData),
+                dependency(2, second, third, DependencyKind::QuantumData),
+                dependency(3, third, fourth, DependencyKind::QuantumData),
             ])
             .expect("dependencies should be valid");
 
         assert_eq!(
-            graph
-                .topological_order()
-                .expect("graph is acyclic"),
+            graph.topological_order().expect("graph is acyclic"),
             vec![first, second, third, fourth]
         );
     }
@@ -1699,17 +1664,11 @@ mod tests {
         let second = operation(2);
         let third = operation(3);
 
-        let mut graph =
-            DependencyGraph::from_operations([first, second, third])
-                .expect("operations should be valid");
+        let mut graph = DependencyGraph::from_operations([first, second, third])
+            .expect("operations should be valid");
 
         graph
-            .add_dependency(dependency(
-                1,
-                first,
-                second,
-                DependencyKind::QuantumData,
-            ))
+            .add_dependency(dependency(1, first, second, DependencyKind::QuantumData))
             .expect("dependency should be valid");
 
         assert_eq!(graph.roots(), vec![first, third]);
@@ -1723,49 +1682,22 @@ mod tests {
         let third = operation(3);
         let fourth = operation(4);
 
-        let mut graph =
-            DependencyGraph::from_operations([
-                first,
-                second,
-                third,
-                fourth,
-            ])
+        let mut graph = DependencyGraph::from_operations([first, second, third, fourth])
             .expect("operations should be valid");
 
         graph
             .add_dependencies([
-                dependency(
-                    1,
-                    first,
-                    third,
-                    DependencyKind::QuantumData,
-                ),
-                dependency(
-                    2,
-                    second,
-                    third,
-                    DependencyKind::QuantumData,
-                ),
-                dependency(
-                    3,
-                    third,
-                    fourth,
-                    DependencyKind::QuantumData,
-                ),
+                dependency(1, first, third, DependencyKind::QuantumData),
+                dependency(2, second, third, DependencyKind::QuantumData),
+                dependency(3, third, fourth, DependencyKind::QuantumData),
             ])
             .expect("dependencies should be valid");
 
-        let levels = graph
-            .topological_levels()
-            .expect("graph is acyclic");
+        let levels = graph.topological_levels().expect("graph is acyclic");
 
         assert_eq!(
             levels,
-            vec![
-                vec![first, second],
-                vec![third],
-                vec![fourth],
-            ]
+            vec![vec![first, second], vec![third], vec![fourth],]
         );
     }
 
@@ -1775,30 +1707,14 @@ mod tests {
         let second = operation(2);
         let third = operation(3);
 
-        let mut graph =
-            DependencyGraph::from_operations([first, second, third])
-                .expect("operations should be valid");
+        let mut graph = DependencyGraph::from_operations([first, second, third])
+            .expect("operations should be valid");
 
         graph
             .add_dependencies([
-                dependency(
-                    1,
-                    first,
-                    second,
-                    DependencyKind::Explicit,
-                ),
-                dependency(
-                    2,
-                    second,
-                    third,
-                    DependencyKind::Explicit,
-                ),
-                dependency(
-                    3,
-                    third,
-                    first,
-                    DependencyKind::Explicit,
-                ),
+                dependency(1, first, second, DependencyKind::Explicit),
+                dependency(2, second, third, DependencyKind::Explicit),
+                dependency(3, third, first, DependencyKind::Explicit),
             ])
             .expect("individual edges may form a cycle");
 
@@ -1807,10 +1723,7 @@ mod tests {
         let cycle = graph.find_cycle().expect("cycle must be found");
 
         assert!(cycle.len() >= 4);
-        assert_eq!(
-            cycle.first(),
-            cycle.last()
-        );
+        assert_eq!(cycle.first(), cycle.last());
 
         assert!(matches!(
             graph.topological_order(),
@@ -1824,16 +1737,10 @@ mod tests {
         let second = operation(2);
 
         let mut graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
         graph
-            .add_dependency(dependency(
-                1,
-                first,
-                second,
-                DependencyKind::Explicit,
-            ))
+            .add_dependency(dependency(1, first, second, DependencyKind::Explicit))
             .expect("dependency should be valid");
 
         assert!(graph.remove_dependency(DependencyId::new(1)));
@@ -1851,30 +1758,14 @@ mod tests {
         let second = operation(2);
         let third = operation(3);
 
-        let mut graph =
-            DependencyGraph::from_operations([first, second, third])
-                .expect("operations should be valid");
+        let mut graph = DependencyGraph::from_operations([first, second, third])
+            .expect("operations should be valid");
 
         graph
             .add_dependencies([
-                dependency(
-                    1,
-                    first,
-                    second,
-                    DependencyKind::Explicit,
-                ),
-                dependency(
-                    2,
-                    second,
-                    third,
-                    DependencyKind::Explicit,
-                ),
-                dependency(
-                    3,
-                    first,
-                    third,
-                    DependencyKind::Explicit,
-                ),
+                dependency(1, first, second, DependencyKind::Explicit),
+                dependency(2, second, third, DependencyKind::Explicit),
+                dependency(3, first, third, DependencyKind::Explicit),
             ])
             .expect("dependencies should be valid");
 
@@ -1887,9 +1778,7 @@ mod tests {
         assert_eq!(graph.dependency_count(), 1);
 
         assert_eq!(
-            graph
-                .successors(first)
-                .expect("first still exists"),
+            graph.successors(first).expect("first still exists"),
             vec![third]
         );
 
@@ -1902,16 +1791,10 @@ mod tests {
         let second = operation(2);
 
         let mut graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
         graph
-            .add_dependency(dependency(
-                1,
-                first,
-                second,
-                DependencyKind::Explicit,
-            ))
+            .add_dependency(dependency(1, first, second, DependencyKind::Explicit))
             .expect("dependency should be valid");
 
         graph.clear_dependencies();
@@ -1928,23 +1811,12 @@ mod tests {
         let second = operation(2);
         let third = operation(3);
 
-        let mut graph =
-            DependencyGraph::from_operations([first, second, third])
-                .expect("operations should be valid");
+        let mut graph = DependencyGraph::from_operations([first, second, third])
+            .expect("operations should be valid");
 
         let result = graph.add_dependencies([
-            dependency(
-                1,
-                first,
-                second,
-                DependencyKind::Explicit,
-            ),
-            dependency(
-                1,
-                second,
-                third,
-                DependencyKind::Explicit,
-            ),
+            dependency(1, first, second, DependencyKind::Explicit),
+            dependency(1, second, third, DependencyKind::Explicit),
         ]);
 
         assert!(matches!(
@@ -1963,8 +1835,7 @@ mod tests {
         let second = operation(2);
 
         let graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
         graph.validate().expect("fresh graph must be valid");
     }
@@ -1975,16 +1846,10 @@ mod tests {
         let second = operation(2);
 
         let mut graph =
-            DependencyGraph::from_operations([first, second])
-                .expect("operations should be valid");
+            DependencyGraph::from_operations([first, second]).expect("operations should be valid");
 
         graph
-            .add_dependency(dependency(
-                1,
-                first,
-                second,
-                DependencyKind::Explicit,
-            ))
+            .add_dependency(dependency(1, first, second, DependencyKind::Explicit))
             .expect("dependency should be valid");
 
         assert!(graph.remove_dependency(DependencyId::new(1)));

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,30 +122,20 @@ use std::fs::{self, File};
 use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use super::manifest::{
-    ExtensionManifest,
-    ManifestError,
-    ManifestInputBudget,
-    MANIFEST_FILE_NAME,
-};
-use super::provider::{
-    ProviderDescriptor,
-    ProviderId,
-};
+use super::manifest::{ExtensionManifest, ManifestError, ManifestInputBudget, MANIFEST_FILE_NAME};
+use super::provider::{ProviderDescriptor, ProviderId};
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable discovery module identity.
-pub const DISCOVERY_MODULE_NAME: &str =
-    "zamani.compiler.extensions.discovery";
+pub const DISCOVERY_MODULE_NAME: &str = "zamani.compiler.extensions.discovery";
 
 /// JSON extension manifest filename.
 ///
 /// TOML remains the canonical default manifest format.
-pub const JSON_MANIFEST_FILE_NAME: &str =
-    "zamani-extension.json";
+pub const JSON_MANIFEST_FILE_NAME: &str = "zamani-extension.json";
 
 // ============================================================================
 // DISCOVERY REQUEST
@@ -173,9 +162,7 @@ impl DiscoveryRequest {
     ///
     /// An empty root collection is rejected when discovery executes.
     #[must_use]
-    pub fn new(
-        roots: impl IntoIterator<Item = PathBuf>,
-    ) -> Self {
+    pub fn new(roots: impl IntoIterator<Item = PathBuf>) -> Self {
         Self {
             roots: roots.into_iter().collect(),
             options: DiscoveryOptions::default(),
@@ -184,10 +171,7 @@ impl DiscoveryRequest {
 
     /// Replaces the discovery options.
     #[must_use]
-    pub fn with_options(
-        mut self,
-        options: DiscoveryOptions,
-    ) -> Self {
+    pub fn with_options(mut self, options: DiscoveryOptions) -> Self {
         self.options = options;
         self
     }
@@ -246,10 +230,7 @@ impl DiscoveryOptions {
     /// When disabled, only the direct contents of each root are
     /// inspected.
     #[must_use]
-    pub const fn recursive(
-        mut self,
-        recursive: bool,
-    ) -> Self {
+    pub const fn recursive(mut self, recursive: bool) -> Self {
         self.recursive = recursive;
         self
     }
@@ -263,10 +244,7 @@ impl DiscoveryOptions {
     ///
     /// `None` means no additional depth limit.
     #[must_use]
-    pub const fn maximum_depth(
-        mut self,
-        maximum_depth: Option<usize>,
-    ) -> Self {
+    pub const fn maximum_depth(mut self, maximum_depth: Option<usize>) -> Self {
         self.maximum_depth = maximum_depth;
         self
     }
@@ -280,10 +258,7 @@ impl DiscoveryOptions {
     ///
     /// `None` means no additional entry limit.
     #[must_use]
-    pub const fn maximum_entries(
-        mut self,
-        maximum_entries: Option<usize>,
-    ) -> Self {
+    pub const fn maximum_entries(mut self, maximum_entries: Option<usize>) -> Self {
         self.maximum_entries = maximum_entries;
         self
     }
@@ -292,10 +267,7 @@ impl DiscoveryOptions {
     ///
     /// This budget is delegated to the canonical manifest parser.
     #[must_use]
-    pub fn manifest_budget(
-        mut self,
-        budget: ManifestInputBudget,
-    ) -> Self {
+    pub fn manifest_budget(mut self, budget: ManifestInputBudget) -> Self {
         self.manifest_budget = budget;
         self
     }
@@ -308,25 +280,19 @@ impl DiscoveryOptions {
 
     /// Returns the optional maximum depth.
     #[must_use]
-    pub const fn maximum_depth_limit(
-        &self,
-    ) -> Option<usize> {
+    pub const fn maximum_depth_limit(&self) -> Option<usize> {
         self.maximum_depth
     }
 
     /// Returns the optional maximum entry count.
     #[must_use]
-    pub const fn maximum_entries_limit(
-        &self,
-    ) -> Option<usize> {
+    pub const fn maximum_entries_limit(&self) -> Option<usize> {
         self.maximum_entries
     }
 
     /// Returns the manifest input budget.
     #[must_use]
-    pub const fn manifest_input_budget(
-        &self,
-    ) -> &ManifestInputBudget {
+    pub const fn manifest_input_budget(&self) -> &ManifestInputBudget {
         &self.manifest_budget
     }
 }
@@ -336,15 +302,7 @@ impl DiscoveryOptions {
 // ============================================================================
 
 /// Recognized extension manifest serialization format.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 pub enum ManifestFormat {
     /// TOML extension manifest.
     Toml,
@@ -438,15 +396,7 @@ impl DiscoveryCandidate {
 // ============================================================================
 
 /// Machine-readable category of a discovery issue.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd)]
 #[non_exhaustive]
 pub enum DiscoveryIssueKind {
     /// A requested root could not be inspected.
@@ -503,11 +453,7 @@ pub struct DiscoveryIssue {
 }
 
 impl DiscoveryIssue {
-    fn new(
-        kind: DiscoveryIssueKind,
-        path: impl Into<PathBuf>,
-        message: impl Into<String>,
-    ) -> Self {
+    fn new(kind: DiscoveryIssueKind, path: impl Into<PathBuf>, message: impl Into<String>) -> Self {
         Self {
             kind,
             path: path.into(),
@@ -628,9 +574,7 @@ impl DiscoveryReport {
     /// Returns whether the report contains no discovery issues.
     #[must_use]
     pub fn is_clean(&self) -> bool {
-        self.issues.is_empty()
-            && self.conflicts.is_empty()
-            && self.complete
+        self.issues.is_empty() && self.conflicts.is_empty() && self.complete
     }
 
     /// Returns whether any provider identity conflict exists.
@@ -644,9 +588,7 @@ impl DiscoveryReport {
     /// This is a convenience view only. It does not perform provider
     /// compatibility evaluation or security admission.
     #[must_use]
-    pub fn unambiguous_candidates(
-        &self,
-    ) -> Vec<&DiscoveryCandidate> {
+    pub fn unambiguous_candidates(&self) -> Vec<&DiscoveryCandidate> {
         let conflicted: BTreeSet<&ProviderId> = self
             .conflicts
             .iter()
@@ -655,9 +597,7 @@ impl DiscoveryReport {
 
         self.candidates
             .iter()
-            .filter(|candidate| {
-                !conflicted.contains(candidate.provider_id())
-            })
+            .filter(|candidate| !conflicted.contains(candidate.provider_id()))
             .collect()
     }
 }
@@ -678,21 +618,10 @@ pub enum DiscoveryError {
 }
 
 impl fmt::Display for DiscoveryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoRoots => {
-                formatter.write_str(
-                    "extension discovery requires at least one root",
-                )
-            }
-            Self::CounterOverflow => {
-                formatter.write_str(
-                    "extension discovery counter overflowed",
-                )
-            }
+            Self::NoRoots => formatter.write_str("extension discovery requires at least one root"),
+            Self::CounterOverflow => formatter.write_str("extension discovery counter overflowed"),
         }
     }
 }
@@ -724,10 +653,7 @@ impl ExtensionDiscovery {
     ///
     /// Invalid request structure and counter overflow are returned
     /// as `DiscoveryError`.
-    pub fn discover(
-        &self,
-        request: &DiscoveryRequest,
-    ) -> Result<DiscoveryReport, DiscoveryError> {
+    pub fn discover(&self, request: &DiscoveryRequest) -> Result<DiscoveryReport, DiscoveryError> {
         if request.roots.is_empty() {
             return Err(DiscoveryError::NoRoots);
         }
@@ -781,10 +707,7 @@ impl ExtensionDiscovery {
         report.candidates.sort_by(|left, right| {
             left.provider_id()
                 .cmp(right.provider_id())
-                .then_with(|| {
-                    left.manifest_path()
-                        .cmp(right.manifest_path())
-                })
+                .then_with(|| left.manifest_path().cmp(right.manifest_path()))
         });
 
         report.issues.sort_by(|left, right| {
@@ -794,9 +717,9 @@ impl ExtensionDiscovery {
                 .then_with(|| left.message.cmp(&right.message))
         });
 
-        report.conflicts.sort_by(|left, right| {
-            left.provider_id.cmp(&right.provider_id)
-        });
+        report
+            .conflicts
+            .sort_by(|left, right| left.provider_id.cmp(&right.provider_id));
 
         Ok(report)
     }
@@ -932,13 +855,7 @@ impl ExtensionDiscovery {
                 continue;
             };
 
-            self.read_candidate(
-                &path,
-                root,
-                format,
-                options,
-                report,
-            );
+            self.read_candidate(&path, root, format, options, report);
         }
 
         Ok(())
@@ -952,42 +869,29 @@ impl ExtensionDiscovery {
         options: &DiscoveryOptions,
         report: &mut DiscoveryReport,
     ) {
-        let input = match read_manifest_input(
-            path,
-            options.manifest_input_budget(),
-        ) {
+        let input = match read_manifest_input(path, options.manifest_input_budget()) {
             Ok(input) => input,
             Err(error) => {
                 let kind = match error {
                     ManifestReadError::BudgetExceeded { .. } => {
                         DiscoveryIssueKind::ManifestBudgetExceeded
                     }
-                    ManifestReadError::Io(_) => {
-                        DiscoveryIssueKind::ManifestReadFailed
-                    }
+                    ManifestReadError::Io(_) => DiscoveryIssueKind::ManifestReadFailed,
                 };
 
-                report.issues.push(DiscoveryIssue::new(
-                    kind,
-                    path,
-                    error.to_string(),
-                ));
+                report
+                    .issues
+                    .push(DiscoveryIssue::new(kind, path, error.to_string()));
                 return;
             }
         };
 
         let manifest_result = match format {
             ManifestFormat::Toml => {
-                ExtensionManifest::from_toml_with_budget(
-                    &input,
-                    options.manifest_input_budget(),
-                )
+                ExtensionManifest::from_toml_with_budget(&input, options.manifest_input_budget())
             }
             ManifestFormat::Json => {
-                ExtensionManifest::from_json_with_budget(
-                    &input,
-                    options.manifest_input_budget(),
-                )
+                ExtensionManifest::from_json_with_budget(&input, options.manifest_input_budget())
             }
         };
 
@@ -1037,12 +941,8 @@ impl ExtensionDiscovery {
         });
     }
 
-    fn detect_duplicate_identities(
-        &self,
-        report: &mut DiscoveryReport,
-    ) {
-        let mut identities: BTreeMap<ProviderId, Vec<PathBuf>> =
-            BTreeMap::new();
+    fn detect_duplicate_identities(&self, report: &mut DiscoveryReport) {
+        let mut identities: BTreeMap<ProviderId, Vec<PathBuf>> = BTreeMap::new();
 
         for candidate in &report.candidates {
             identities
@@ -1088,9 +988,7 @@ impl ExtensionDiscovery {
 /// Discovers extension manifests using the supplied request.
 ///
 /// This is equivalent to calling `ExtensionDiscovery::new().discover`.
-pub fn discover(
-    request: &DiscoveryRequest,
-) -> Result<DiscoveryReport, DiscoveryError> {
+pub fn discover(request: &DiscoveryRequest) -> Result<DiscoveryReport, DiscoveryError> {
     ExtensionDiscovery::new().discover(request)
 }
 
@@ -1098,18 +996,14 @@ pub fn discover(
 // ROOT VALIDATION
 // ============================================================================
 
-fn prepare_root(
-    requested_root: &Path,
-) -> Result<PathBuf, DiscoveryIssue> {
-    let metadata = fs::symlink_metadata(requested_root).map_err(
-        |error| {
-            DiscoveryIssue::new(
-                DiscoveryIssueKind::RootUnavailable,
-                requested_root,
-                error.to_string(),
-            )
-        },
-    )?;
+fn prepare_root(requested_root: &Path) -> Result<PathBuf, DiscoveryIssue> {
+    let metadata = fs::symlink_metadata(requested_root).map_err(|error| {
+        DiscoveryIssue::new(
+            DiscoveryIssueKind::RootUnavailable,
+            requested_root,
+            error.to_string(),
+        )
+    })?;
 
     if metadata.file_type().is_symlink() {
         return Err(DiscoveryIssue::new(
@@ -1150,10 +1044,7 @@ enum ManifestReadError {
 }
 
 impl fmt::Display for ManifestReadError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Io(error) => write!(formatter, "{error}"),
             Self::BudgetExceeded {
@@ -1183,9 +1074,7 @@ fn read_manifest_input(
                 .map_err(ManifestReadError::Io)?;
         }
         Some(maximum) => {
-            let limit = u64::try_from(maximum)
-                .unwrap_or(u64::MAX)
-                .saturating_add(1);
+            let limit = u64::try_from(maximum).unwrap_or(u64::MAX).saturating_add(1);
 
             let mut bounded = file.take(limit);
 
@@ -1215,30 +1104,22 @@ mod tests {
 
     use std::sync::atomic::{AtomicU64, Ordering};
 
-    use super::super::manifest::{
-        ExtensionManifest,
-        ManifestApiCompatibility,
-    };
+    use super::super::manifest::{ExtensionManifest, ManifestApiCompatibility};
 
-    static NEXT_DIRECTORY: AtomicU64 =
-        AtomicU64::new(0);
+    static NEXT_DIRECTORY: AtomicU64 = AtomicU64::new(0);
 
     struct TestDirectory(PathBuf);
 
     impl TestDirectory {
         fn new() -> Self {
-            let sequence = NEXT_DIRECTORY.fetch_add(
-                1,
-                Ordering::Relaxed,
-            );
+            let sequence = NEXT_DIRECTORY.fetch_add(1, Ordering::Relaxed);
 
             let path = std::env::temp_dir().join(format!(
                 "zamani-extension-discovery-{}-{sequence}",
                 std::process::id(),
             ));
 
-            fs::create_dir_all(&path)
-                .expect("test directory should be created");
+            fs::create_dir_all(&path).expect("test directory should be created");
 
             Self(path)
         }
@@ -1254,12 +1135,8 @@ mod tests {
         }
     }
 
-    fn write_manifest(
-        directory: &Path,
-        provider_id: &str,
-    ) -> PathBuf {
-        fs::create_dir_all(directory)
-            .expect("manifest directory should be created");
+    fn write_manifest(directory: &Path, provider_id: &str) -> PathBuf {
+        fs::create_dir_all(directory).expect("manifest directory should be created");
 
         let manifest = ExtensionManifest::new(
             provider_id,
@@ -1273,14 +1150,11 @@ mod tests {
             vec!["backend".to_owned()],
         );
 
-        let contents = manifest
-            .to_toml()
-            .expect("test manifest should serialize");
+        let contents = manifest.to_toml().expect("test manifest should serialize");
 
         let path = directory.join(MANIFEST_FILE_NAME);
 
-        fs::write(&path, contents)
-            .expect("manifest should be written");
+        fs::write(&path, contents).expect("manifest should be written");
 
         path
     }
@@ -1289,24 +1163,16 @@ mod tests {
     fn discovers_a_manifest_in_the_root() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            directory.path(),
-            "org.example.root",
-        );
+        write_manifest(directory.path(), "org.example.root");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ]);
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()]);
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert_eq!(report.candidates().len(), 1);
         assert!(report.is_complete());
         assert_eq!(
-            report.candidates()[0]
-                .provider_id()
-                .as_str(),
+            report.candidates()[0].provider_id().as_str(),
             "org.example.root",
         );
     }
@@ -1315,36 +1181,26 @@ mod tests {
     fn recursively_discovers_nested_manifests() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            &directory.path().join("first"),
-            "org.example.first",
-        );
+        write_manifest(&directory.path().join("first"), "org.example.first");
 
         write_manifest(
             &directory.path().join("nested").join("second"),
             "org.example.second",
         );
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ]);
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()]);
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert_eq!(report.candidates().len(), 2);
 
         assert_eq!(
-            report.candidates()[0]
-                .provider_id()
-                .as_str(),
+            report.candidates()[0].provider_id().as_str(),
             "org.example.first",
         );
 
         assert_eq!(
-            report.candidates()[1]
-                .provider_id()
-                .as_str(),
+            report.candidates()[1].provider_id().as_str(),
             "org.example.second",
         );
     }
@@ -1353,20 +1209,12 @@ mod tests {
     fn non_recursive_discovery_does_not_visit_nested_directories() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            &directory.path().join("nested"),
-            "org.example.nested",
-        );
+        write_manifest(&directory.path().join("nested"), "org.example.nested");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ])
-        .with_options(
-            DiscoveryOptions::new().recursive(false),
-        );
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()])
+            .with_options(DiscoveryOptions::new().recursive(false));
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert!(report.candidates().is_empty());
         assert!(report.is_complete());
@@ -1376,29 +1224,17 @@ mod tests {
     fn reports_duplicate_provider_identities() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            &directory.path().join("first"),
-            "org.example.duplicate",
-        );
+        write_manifest(&directory.path().join("first"), "org.example.duplicate");
 
-        write_manifest(
-            &directory.path().join("second"),
-            "org.example.duplicate",
-        );
+        write_manifest(&directory.path().join("second"), "org.example.duplicate");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ]);
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()]);
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert_eq!(report.candidates().len(), 2);
         assert_eq!(report.conflicts().len(), 1);
-        assert_eq!(
-            report.conflicts()[0].manifest_paths().len(),
-            2,
-        );
+        assert_eq!(report.conflicts()[0].manifest_paths().len(), 2,);
         assert!(report.has_conflicts());
         assert!(report.unambiguous_candidates().is_empty());
     }
@@ -1413,12 +1249,9 @@ mod tests {
         )
         .expect("invalid manifest should be written");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ]);
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()]);
 
-        let report = discover(&request)
-            .expect("discovery should return a report");
+        let report = discover(&request).expect("discovery should return a report");
 
         assert!(report.candidates().is_empty());
         assert_eq!(report.issues().len(), 1);
@@ -1432,84 +1265,61 @@ mod tests {
     fn reports_depth_budget_exhaustion() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            &directory.path().join("nested"),
-            "org.example.depth",
-        );
+        write_manifest(&directory.path().join("nested"), "org.example.depth");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ])
-        .with_options(
-            DiscoveryOptions::new().maximum_depth(Some(0)),
-        );
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()])
+            .with_options(DiscoveryOptions::new().maximum_depth(Some(0)));
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert!(report.candidates().is_empty());
         assert!(!report.is_complete());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == DiscoveryIssueKind::DepthBudgetExceeded
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == DiscoveryIssueKind::DepthBudgetExceeded }));
     }
 
     #[test]
     fn reports_entry_budget_exhaustion() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            &directory.path().join("first"),
-            "org.example.first",
-        );
+        write_manifest(&directory.path().join("first"), "org.example.first");
 
         fs::create_dir_all(directory.path().join("another"))
             .expect("nested directory should be created");
 
-        let request = DiscoveryRequest::new([
-            directory.path().to_path_buf(),
-        ])
-        .with_options(
-            DiscoveryOptions::new().maximum_entries(Some(1)),
-        );
+        let request = DiscoveryRequest::new([directory.path().to_path_buf()])
+            .with_options(DiscoveryOptions::new().maximum_entries(Some(1)));
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert!(!report.is_complete());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == DiscoveryIssueKind::EntryBudgetExceeded
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == DiscoveryIssueKind::EntryBudgetExceeded }));
     }
 
     #[test]
     fn rejects_an_empty_root_request() {
-        let request = DiscoveryRequest::new(
-            std::iter::empty::<PathBuf>(),
-        );
+        let request = DiscoveryRequest::new(std::iter::empty::<PathBuf>());
 
-        assert_eq!(
-            discover(&request).unwrap_err(),
-            DiscoveryError::NoRoots,
-        );
+        assert_eq!(discover(&request).unwrap_err(), DiscoveryError::NoRoots,);
     }
 
     #[test]
     fn duplicate_roots_are_scanned_once() {
         let directory = TestDirectory::new();
 
-        write_manifest(
-            directory.path(),
-            "org.example.once",
-        );
+        write_manifest(directory.path(), "org.example.once");
 
         let request = DiscoveryRequest::new([
             directory.path().to_path_buf(),
             directory.path().to_path_buf(),
         ]);
 
-        let report = discover(&request)
-            .expect("discovery should execute");
+        let report = discover(&request).expect("discovery should execute");
 
         assert_eq!(report.roots().len(), 1);
         assert_eq!(report.candidates().len(), 1);

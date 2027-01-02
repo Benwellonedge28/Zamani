@@ -188,21 +188,12 @@ use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::ir::core::identity::OperationId;
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-    QubitRef,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
 use crate::quantum::scheduling::ir::graph::DependencyGraph;
 
 use crate::quantum::scheduling::types::{
-    DependencyId,
-    DependencyKind,
-    DependencyRef,
-    Duration,
-    OperationRef,
-    TimePoint,
+    DependencyId, DependencyKind, DependencyRef, Duration, OperationRef, TimePoint,
 };
 
 // =============================================================================
@@ -255,6 +246,10 @@ impl PropertyRng {
     }
 
     /// Produces a usize value.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn next_usize(&mut self) -> usize {
         self.next_u64() as usize
     }
@@ -274,17 +269,11 @@ impl PropertyRng {
     }
 
     /// Produces a value in an inclusive interval.
-    fn inclusive_range(
-        &mut self,
-        lower: usize,
-        upper: usize,
-    ) -> usize {
+    fn inclusive_range(&mut self, lower: usize, upper: usize) -> usize {
         if lower >= upper {
             lower
         } else {
-            lower.saturating_add(self.range(
-                upper.saturating_sub(lower).saturating_add(1),
-            ))
+            lower.saturating_add(self.range(upper.saturating_sub(lower).saturating_add(1)))
         }
     }
 }
@@ -342,17 +331,9 @@ fn operation(value: u64) -> OperationRef {
     OperationRef::new(OperationId::new(value))
 }
 
-fn dependency(
-    value: u64,
-    from: OperationRef,
-    to: OperationRef,
-) -> DependencyRef {
-    DependencyRef::new(
-        DependencyId::new(value),
-        from,
-        to,
-        DependencyKind::Explicit,
-    )
+fn dependency(value: u64, from: OperationRef, to: OperationRef) -> DependencyRef {
+    DependencyRef::new(DependencyId::new(value), from, to, DependencyKind::Explicit)
+        .expect("test dependencies join distinct operations")
 }
 
 // =============================================================================
@@ -361,16 +342,7 @@ fn dependency(
 
 #[test]
 fn property_qubit_identity_is_reflexive() {
-    for index in [
-        0usize,
-        1,
-        2,
-        7,
-        31,
-        127,
-        usize::MAX / 2,
-        usize::MAX,
-    ] {
+    for index in [0usize, 1, 2, 7, 31, 127, usize::MAX / 2, usize::MAX] {
         let qubit = logical_qubit(index);
 
         assert_eq!(qubit, qubit);
@@ -398,10 +370,7 @@ fn property_qubit_identity_is_order_consistent() {
             let a = logical_qubit(left);
             let b = logical_qubit(right);
 
-            assert_eq!(
-                a.cmp(&b),
-                logical_qubit(left).cmp(&logical_qubit(right))
-            );
+            assert_eq!(a.cmp(&b), logical_qubit(left).cmp(&logical_qubit(right)));
         }
     }
 }
@@ -421,10 +390,7 @@ fn property_qubit_checked_next_is_successor_when_representable() {
         let qubit = logical_qubit(index);
 
         if index < usize::MAX {
-            assert_eq!(
-                qubit.checked_next(),
-                Some(logical_qubit(index + 1))
-            );
+            assert_eq!(qubit.checked_next(), Some(logical_qubit(index + 1)));
         }
     }
 }
@@ -440,14 +406,7 @@ fn property_qubit_checked_next_never_wraps() {
 
 #[test]
 fn property_logical_and_physical_references_remain_distinct() {
-    for index in [
-        0usize,
-        1,
-        2,
-        17,
-        1024,
-        usize::MAX,
-    ] {
+    for index in [0usize, 1, 2, 17, 1024, usize::MAX] {
         let logical = QubitRef::Logical(logical_qubit(index));
         let physical = QubitRef::Physical(physical_qubit(index));
 
@@ -463,14 +422,7 @@ fn property_logical_and_physical_references_remain_distinct() {
 
 #[test]
 fn property_logical_reference_round_trips_its_canonical_identity() {
-    for index in [
-        0usize,
-        1,
-        7,
-        31,
-        255,
-        usize::MAX,
-    ] {
+    for index in [0usize, 1, 7, 31, 255, usize::MAX] {
         let qubit = logical_qubit(index);
         let reference = QubitRef::Logical(qubit);
 
@@ -481,14 +433,7 @@ fn property_logical_reference_round_trips_its_canonical_identity() {
 
 #[test]
 fn property_physical_reference_round_trips_its_canonical_identity() {
-    for index in [
-        0usize,
-        1,
-        7,
-        31,
-        255,
-        usize::MAX,
-    ] {
+    for index in [0usize, 1, 7, 31, 255, usize::MAX] {
         let qubit = physical_qubit(index);
         let reference = QubitRef::Physical(qubit);
 
@@ -503,15 +448,7 @@ fn property_physical_reference_round_trips_its_canonical_identity() {
 
 #[test]
 fn property_operation_reference_round_trip_is_identity_preserving() {
-    for value in [
-        0u64,
-        1,
-        2,
-        7,
-        42,
-        u64::MAX / 2,
-        u64::MAX,
-    ] {
+    for value in [0u64, 1, 2, 7, 42, u64::MAX / 2, u64::MAX] {
         let reference = operation(value);
 
         assert_eq!(reference.id(), OperationId::new(value));
@@ -546,10 +483,7 @@ fn property_scheduler_identifiers_have_checked_successors() {
     for identifier in identifiers {
         match identifier.checked_next() {
             Some(next) => {
-                assert_eq!(
-                    next.value(),
-                    identifier.value().saturating_add(1)
-                );
+                assert_eq!(next.value(), identifier.value().saturating_add(1));
                 assert!(next > identifier);
             }
             None => {
@@ -585,34 +519,21 @@ fn property_duration_zero_is_additive_identity() {
         2,
         7,
         42,
-        u64::MAX as u128,
+        u128::from(u64::MAX),
         u128::MAX / 2,
         u128::MAX,
     ] {
         let duration = Duration::new(value);
 
-        assert_eq!(
-            duration.checked_add(Duration::ZERO),
-            Some(duration)
-        );
+        assert_eq!(duration.checked_add(Duration::ZERO), Some(duration));
 
-        assert_eq!(
-            Duration::ZERO.checked_add(duration),
-            Some(duration)
-        );
+        assert_eq!(Duration::ZERO.checked_add(duration), Some(duration));
     }
 }
 
 #[test]
 fn property_duration_is_never_negative() {
-    for value in [
-        0u128,
-        1,
-        2,
-        17,
-        u64::MAX as u128,
-        u128::MAX,
-    ] {
+    for value in [0u128, 1, 2, 17, u128::from(u64::MAX), u128::MAX] {
         let duration = Duration::new(value);
 
         assert_eq!(duration.value(), value);
@@ -654,10 +575,7 @@ fn property_duration_addition_is_commutative_when_representable() {
             let a = Duration::new(left);
             let b = Duration::new(right);
 
-            assert_eq!(
-                a.checked_add(b),
-                b.checked_add(a)
-            );
+            assert_eq!(a.checked_add(b), b.checked_add(a));
         }
     }
 }
@@ -688,7 +606,7 @@ fn property_time_point_round_trips_values() {
         2,
         7,
         42,
-        u64::MAX as u128,
+        u128::from(u64::MAX),
         u128::MAX / 2,
         u128::MAX,
     ] {
@@ -717,20 +635,10 @@ fn property_time_addition_is_monotonic() {
 
 #[test]
 fn property_time_zero_duration_does_not_move_time() {
-    for value in [
-        0u128,
-        1,
-        7,
-        42,
-        u64::MAX as u128,
-        u128::MAX,
-    ] {
+    for value in [0u128, 1, 7, 42, u128::from(u64::MAX), u128::MAX] {
         let point = TimePoint::new(value);
 
-        assert_eq!(
-            point.checked_add(Duration::ZERO),
-            Some(point)
-        );
+        assert_eq!(point.checked_add(Duration::ZERO), Some(point));
     }
 }
 
@@ -851,11 +759,7 @@ fn property_generator_never_divides_by_zero() {
 fn generated_dag(
     rng: &mut PropertyRng,
     node_count: usize,
-) -> (
-    DependencyGraph,
-    Vec<OperationRef>,
-    Vec<DependencyRef>,
-) {
+) -> (DependencyGraph, Vec<OperationRef>, Vec<DependencyRef>) {
     let mut graph = DependencyGraph::new();
 
     let operations: Vec<OperationRef> = (0..node_count)
@@ -878,11 +782,7 @@ fn generated_dag(
                 continue;
             }
 
-            let edge = dependency(
-                dependency_id,
-                operations[from_index],
-                operations[to_index],
-            );
+            let edge = dependency(dependency_id, operations[from_index], operations[to_index]);
 
             graph
                 .add_dependency(edge)
@@ -953,11 +853,16 @@ fn property_graph_rejects_self_dependencies() {
             .add_operation(node)
             .expect("operation must be accepted");
 
-        let result = graph.add_dependency(
-            dependency(value, node, node),
+        // A self dependency cannot even be constructed, so it can never
+        // reach the graph.
+        let rejected = DependencyRef::new(
+            DependencyId::new(value),
+            node,
+            node,
+            DependencyKind::Explicit,
         );
 
-        assert!(result.is_err());
+        assert!(rejected.is_none());
         assert_eq!(graph.dependency_count(), 0);
     }
 }
@@ -973,9 +878,7 @@ fn property_graph_rejects_unknown_dependency_endpoints() {
         .add_operation(registered)
         .expect("operation must be accepted");
 
-    let result = graph.add_dependency(
-        dependency(0, registered, unknown),
-    );
+    let result = graph.add_dependency(dependency(0, registered, unknown));
 
     assert!(result.is_err());
     assert_eq!(graph.dependency_count(), 0);
@@ -1002,13 +905,9 @@ fn property_graph_preserves_dependency_endpoints() {
         .add_dependency(edge)
         .expect("valid dependency must be accepted");
 
-    let outgoing = graph
-        .successors(first)
-        .collect::<Vec<_>>();
+    let outgoing = graph.successors(first).expect("registered operation");
 
-    let incoming = graph
-        .predecessors(second)
-        .collect::<Vec<_>>();
+    let incoming = graph.predecessors(second).expect("registered operation");
 
     assert_eq!(outgoing.len(), 1);
     assert_eq!(incoming.len(), 1);
@@ -1042,11 +941,10 @@ fn property_graph_accepts_multiple_distinct_dependencies_between_same_nodes() {
 
     assert_eq!(graph.dependency_count(), 2);
 
-    let successors = graph
-        .successors(first)
-        .collect::<Vec<_>>();
+    // Successors are distinct operations, however many edges join them.
+    let successors = graph.successors(first).expect("registered operation");
 
-    assert_eq!(successors.len(), 2);
+    assert_eq!(successors, vec![second]);
 }
 
 #[test]
@@ -1081,15 +979,9 @@ fn property_generated_forward_graph_is_acyclic() {
     let mut rng = PropertyRng::new(0xC0DE_CAFE);
 
     for _ in 0..PROPERTY_CASES {
-        let node_count = rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let node_count = rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let (graph, _, _) = generated_dag(
-            &mut rng,
-            node_count,
-        );
+        let (graph, _, _) = generated_dag(&mut rng, node_count);
 
         assert_no_panic(|| {
             graph
@@ -1104,15 +996,9 @@ fn property_generated_graph_topological_order_contains_every_node_once() {
     let mut rng = PropertyRng::new(0xA11C_E5E5);
 
     for _ in 0..PROPERTY_CASES {
-        let node_count = rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let node_count = rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let (graph, operations, _) = generated_dag(
-            &mut rng,
-            node_count,
-        );
+        let (graph, operations, _) = generated_dag(&mut rng, node_count);
 
         let order = graph
             .topological_order()
@@ -1120,11 +1006,9 @@ fn property_generated_graph_topological_order_contains_every_node_once() {
 
         assert_eq!(order.len(), operations.len());
 
-        let expected: BTreeSet<OperationRef> =
-            operations.iter().copied().collect();
+        let expected: BTreeSet<OperationRef> = operations.iter().copied().collect();
 
-        let actual: BTreeSet<OperationRef> =
-            order.iter().copied().collect();
+        let actual: BTreeSet<OperationRef> = order.iter().copied().collect();
 
         assert_eq!(actual, expected);
 
@@ -1141,13 +1025,9 @@ fn property_generated_topological_order_respects_all_edges() {
     let mut rng = PropertyRng::new(0x51CE_DA7A);
 
     for _ in 0..PROPERTY_CASES {
-        let node_count = rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let node_count = rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let (graph, operations, dependencies) =
-            generated_dag(&mut rng, node_count);
+        let (graph, operations, dependencies) = generated_dag(&mut rng, node_count);
 
         let order = graph
             .topological_order()
@@ -1186,13 +1066,9 @@ fn property_generated_graph_statistics_are_consistent() {
     let mut rng = PropertyRng::new(0x57A7_15A7);
 
     for _ in 0..PROPERTY_CASES {
-        let node_count = rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let node_count = rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let (graph, operations, dependencies) =
-            generated_dag(&mut rng, node_count);
+        let (graph, operations, dependencies) = generated_dag(&mut rng, node_count);
 
         let statistics = graph.statistics();
 
@@ -1231,23 +1107,15 @@ fn property_same_generated_dag_has_same_topological_order() {
     let mut second_rng = PropertyRng::new(0xD37E_12A5);
 
     for _ in 0..PROPERTY_CASES {
-        let first_count = first_rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let first_count = first_rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let second_count = second_rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let second_count = second_rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
         assert_eq!(first_count, second_count);
 
-        let (first_graph, _, _) =
-            generated_dag(&mut first_rng, first_count);
+        let (first_graph, _, _) = generated_dag(&mut first_rng, first_count);
 
-        let (second_graph, _, _) =
-            generated_dag(&mut second_rng, second_count);
+        let (second_graph, _, _) = generated_dag(&mut second_rng, second_count);
 
         let first_order = first_graph
             .topological_order()
@@ -1266,32 +1134,17 @@ fn property_graph_clone_preserves_semantics() {
     let mut rng = PropertyRng::new(0xC10E_5EED);
 
     for _ in 0..PROPERTY_CASES {
-        let node_count = rng.inclusive_range(
-            0,
-            GENERATED_GRAPH_NODES,
-        );
+        let node_count = rng.inclusive_range(0, GENERATED_GRAPH_NODES);
 
-        let (graph, _, _) = generated_dag(
-            &mut rng,
-            node_count,
-        );
+        let (graph, _, _) = generated_dag(&mut rng, node_count);
 
         let clone = graph.clone();
 
-        assert_eq!(
-            graph.node_count(),
-            clone.node_count()
-        );
+        assert_eq!(graph.node_count(), clone.node_count());
 
-        assert_eq!(
-            graph.dependency_count(),
-            clone.dependency_count()
-        );
+        assert_eq!(graph.dependency_count(), clone.dependency_count());
 
-        assert_eq!(
-            graph.topological_order(),
-            clone.topological_order()
-        );
+        assert_eq!(graph.topological_order(), clone.topological_order());
     }
 }
 
@@ -1301,7 +1154,7 @@ fn property_graph_clone_preserves_semantics() {
 
 #[test]
 fn property_generated_operation_ids_are_unique() {
-    let mut rng = PropertyRng::new(0x0P55_0001);
+    let mut rng = PropertyRng::new(0x0055_0001);
 
     let mut identifiers = BTreeSet::new();
 
@@ -1321,10 +1174,10 @@ fn property_generated_operation_ids_are_unique() {
 
 #[test]
 fn property_time_addition_preserves_order() {
-    let mut rng = PropertyRng::new(0x71ME_0001);
+    let mut rng = PropertyRng::new(0x7100_0001);
 
     for _ in 0..PROPERTY_CASES {
-        let start = rng.next_u64() as u128;
+        let start = u128::from(rng.next_u64());
         let first_duration = rng.range(128) as u128;
         let second_duration = rng.range(128) as u128;
 
@@ -1332,14 +1185,12 @@ fn property_time_addition_preserves_order() {
         let first_delta = Duration::new(first_duration);
         let second_delta = Duration::new(second_duration);
 
-        let after_first = match first.checked_add(first_delta) {
-            Some(value) => value,
-            None => continue,
+        let Some(after_first) = first.checked_add(first_delta) else {
+            continue;
         };
 
-        let after_second = match after_first.checked_add(second_delta) {
-            Some(value) => value,
-            None => continue,
+        let Some(after_second) = after_first.checked_add(second_delta) else {
+            continue;
         };
 
         assert!(after_first >= first);
@@ -1356,13 +1207,9 @@ fn property_duration_associativity_holds_when_all_operations_are_representable()
         let b = Duration::new(rng.range(128) as u128);
         let c = Duration::new(rng.range(128) as u128);
 
-        let left = a
-            .checked_add(b)
-            .and_then(|value| value.checked_add(c));
+        let left = a.checked_add(b).and_then(|value| value.checked_add(c));
 
-        let right = b
-            .checked_add(c)
-            .and_then(|value| a.checked_add(value));
+        let right = b.checked_add(c).and_then(|value| a.checked_add(value));
 
         assert_eq!(left, right);
     }
@@ -1406,9 +1253,7 @@ fn property_boundary_graph_operations_do_not_panic() {
         let _ = graph.add_operation(first);
         let _ = graph.add_operation(second);
 
-        let _ = graph.add_dependency(
-            dependency(u64::MAX, first, second),
-        );
+        let _ = graph.add_dependency(dependency(u64::MAX, first, second));
 
         let _ = graph.validate_acyclic();
         let _ = graph.topological_order();
@@ -1436,9 +1281,7 @@ fn property_graph_storage_scales_with_nodes_and_edges_not_time() {
         .expect("second operation must be accepted");
 
     graph
-        .add_dependency(
-            dependency(1, first, second),
-        )
+        .add_dependency(dependency(1, first, second))
         .expect("dependency must be accepted");
 
     // The graph API has no timeline-sized allocation contract.
@@ -1465,13 +1308,7 @@ fn property_large_semantic_identifiers_do_not_imply_machine_size_limits() {
         .expect("maximum operation identity must be accepted");
 
     graph
-        .add_dependency(
-            dependency(
-                u64::MAX,
-                operation_a,
-                operation_b,
-            ),
-        )
+        .add_dependency(dependency(u64::MAX, operation_a, operation_b))
         .expect("large dependency identity must be accepted");
 
     assert_eq!(graph.node_count(), 2);
@@ -1505,11 +1342,7 @@ fn property_core_scheduler_boundaries_work_together() {
         let first_operation = operation(1);
         let second_operation = operation(2);
 
-        let edge = dependency(
-            1,
-            first_operation,
-            second_operation,
-        );
+        let edge = dependency(1, first_operation, second_operation);
 
         let mut graph = DependencyGraph::new();
 
@@ -1534,8 +1367,8 @@ fn property_core_scheduler_boundaries_work_together() {
             .expect("topological order must exist");
 
         assert_eq!(order.len(), 2);
-        assert!(order[0] == first_operation);
-        assert!(order[1] == second_operation);
+        assert_eq!(order[0], first_operation);
+        assert_eq!(order[1], second_operation);
 
         let start = TimePoint::ZERO;
         let duration = Duration::new(10);

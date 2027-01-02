@@ -85,9 +85,9 @@
 
 use std::error::Error;
 
+use super::span::Span;
 use super::token::Token;
 use super::token_kind::TokenKind;
-use super::span::Span;
 
 pub use super::token::TokenChannel;
 
@@ -116,12 +116,16 @@ pub mod types {
 ///
 /// The associated error type should be the concrete lexical diagnostic
 /// type provided by `diagnostics.rs` once that module is integrated.
-pub trait TokenSource {
+pub trait TokenSource<'src> {
     /// Error type emitted by the source.
     type Error: Error;
 
     /// Returns the next token, or `None` when the stream is exhausted.
-    fn next_token(&mut self) -> Result<Option<Token>, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns the source's own error when it cannot produce the next token.
+    fn next_token(&mut self) -> Result<Option<Token<'src>>, Self::Error>;
 }
 
 /// Public streaming facade over a token source.
@@ -135,9 +139,9 @@ pub struct Lexer<S> {
     exhausted: bool,
 }
 
-impl<S> Lexer<S>
+impl<'src, S> Lexer<S>
 where
-    S: TokenSource,
+    S: TokenSource<'src>,
 {
     /// Wraps an implementation of `TokenSource`.
     ///
@@ -165,25 +169,26 @@ where
     /// If the source returns an error, the error is passed to the caller.
     /// The facade does not silently discard errors or decide whether scanning
     /// should recover. That policy belongs to the scanner and recovery layer.
-    pub fn next_token(&mut self) -> Result<Option<Token>, S::Error> {
+    ///
+    /// # Errors
+    ///
+    /// Returns the source's error when it fails to produce the next token.
+    pub fn next_token(&mut self) -> Result<Option<Token<'src>>, S::Error> {
         if self.exhausted {
             return Ok(None);
         }
 
-        match self.source.next_token()? {
-            Some(token) => {
-                if token.kind() == TokenKind::Eof {
-                    // Preserve the explicit EOF token for the caller, then
-                    // prevent repeated reads after this terminal token.
-                    self.exhausted = true;
-                }
-
-                Ok(Some(token))
-            }
-            None => {
+        if let Some(token) = self.source.next_token()? {
+            if token.kind() == TokenKind::Eof {
+                // Preserve the explicit EOF token for the caller, then
+                // prevent repeated reads after this terminal token.
                 self.exhausted = true;
-                Ok(None)
             }
+
+            Ok(Some(token))
+        } else {
+            self.exhausted = true;
+            Ok(None)
         }
     }
 
@@ -200,7 +205,7 @@ where
     ///
     /// Use this only when source-specific functionality is required. Normal
     /// consumers should use `next_token` to preserve the facade's EOF state.
-    pub fn source_mut(&mut self) -> &mut S {
+    pub const fn source_mut(&mut self) -> &mut S {
         &mut self.source
     }
 
@@ -217,7 +222,11 @@ where
     /// resources. For large inputs, prefer repeated calls to `next_token`.
     ///
     /// An explicit EOF token is included if the source emits one.
-    pub fn collect_tokens(mut self) -> Result<Vec<Token>, S::Error> {
+    ///
+    /// # Errors
+    ///
+    /// Returns the first error the source reports; tokens read before it are dropped.
+    pub fn collect_tokens(mut self) -> Result<Vec<Token<'src>>, S::Error> {
         let mut tokens = Vec::new();
 
         while let Some(token) = self.next_token()? {
@@ -232,12 +241,16 @@ where
     /// This avoids retaining the complete stream. The callback returns
     /// `ControlFlow::Break(value)` to stop early or `ControlFlow::Continue`
     /// to keep consuming tokens.
+    ///
+    /// # Errors
+    ///
+    /// Returns the first error the source reports, after earlier tokens have been passed to `callback`.
     pub fn for_each_token<B, F>(
         &mut self,
         mut callback: F,
     ) -> Result<std::ops::ControlFlow<B>, S::Error>
     where
-        F: FnMut(Token) -> std::ops::ControlFlow<B>,
+        F: FnMut(Token<'src>) -> std::ops::ControlFlow<B>,
     {
         while let Some(token) = self.next_token()? {
             if let std::ops::ControlFlow::Break(value) = callback(token) {
@@ -255,9 +268,13 @@ where
 ///
 /// Prefer the streaming facade for large source files when retaining all
 /// tokens is unnecessary.
-pub fn collect_tokens<S>(source: S) -> Result<Vec<Token>, S::Error>
+///
+/// # Errors
+///
+/// Returns the first error the source reports.
+pub fn collect_tokens<'src, S>(source: S) -> Result<Vec<Token<'src>>, S::Error>
 where
-    S: TokenSource,
+    S: TokenSource<'src>,
 {
     Lexer::new(source).collect_tokens()
 }
@@ -274,12 +291,12 @@ mod tests {
     /// Minimal source used to test facade behavior without depending on the
     /// production scanner implementation.
     struct MockSource {
-        tokens: std::vec::IntoIter<Token>,
+        tokens: std::vec::IntoIter<Token<'static>>,
         calls: usize,
     }
 
     impl MockSource {
-        fn new(tokens: Vec<Token>) -> Self {
+        fn new(tokens: Vec<Token<'static>>) -> Self {
             Self {
                 tokens: tokens.into_iter(),
                 calls: 0,
@@ -287,10 +304,10 @@ mod tests {
         }
     }
 
-    impl TokenSource for MockSource {
+    impl TokenSource<'static> for MockSource {
         type Error = Infallible;
 
-        fn next_token(&mut self) -> Result<Option<Token>, Self::Error> {
+        fn next_token(&mut self) -> Result<Option<Token<'static>>, Self::Error> {
             self.calls += 1;
             Ok(self.tokens.next())
         }

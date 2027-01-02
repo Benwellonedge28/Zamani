@@ -188,15 +188,8 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::benchmarking::core::reproducibility::{
-    BenchmarkSeed,
-    CircuitFingerprint,
-    ConfigurationFingerprint,
-    ExperimentIdentity,
-    Fingerprint,
-    GeneratorDescriptor,
-    ResultFingerprint,
-    FINGERPRINT_ALGORITHM,
-    FINGERPRINT_BYTES,
+    BenchmarkSeed, CircuitFingerprint, ConfigurationFingerprint, ExperimentIdentity, Fingerprint,
+    GeneratorDescriptor, ResultFingerprint, FINGERPRINT_ALGORITHM, FINGERPRINT_BYTES,
     REPRODUCIBILITY_SCHEMA_VERSION,
 };
 
@@ -249,6 +242,10 @@ pub const DEFAULT_MAX_WARNINGS: usize = 256;
 /// The policy itself is deterministic data. It does not access the system
 /// clock or global state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReproducibilityValidationPolicy {
     /// Require the current reproducibility schema exactly.
     ///
@@ -345,7 +342,11 @@ impl ReproducibilityValidationPolicy {
     }
 
     /// Validates the policy itself.
-    pub fn validate(&self) -> Result<(), ReproducibilityValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: the validation policy itself is invalid.
+    pub const fn validate(&self) -> Result<(), ReproducibilityValidationError> {
         if self.max_canonical_bytes == 0 {
             return Err(ReproducibilityValidationError::InvalidPolicy {
                 field: "max_canonical_bytes",
@@ -396,10 +397,7 @@ pub enum ReproducibilityValidationError {
     },
 
     /// A required reproducibility schema version is unsupported.
-    UnsupportedSchemaVersion {
-        expected: u16,
-        actual: u16,
-    },
+    UnsupportedSchemaVersion { expected: u16, actual: u16 },
 
     /// The configured fingerprint algorithm is unsupported.
     UnsupportedFingerprintAlgorithm {
@@ -408,9 +406,7 @@ pub enum ReproducibilityValidationError {
     },
 
     /// A required textual identifier is empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier is too large.
     IdentifierTooLong {
@@ -420,9 +416,7 @@ pub enum ReproducibilityValidationError {
     },
 
     /// A fingerprint is all zeroes.
-    ZeroFingerprint {
-        field: &'static str,
-    },
+    ZeroFingerprint { field: &'static str },
 
     /// A canonical byte representation exceeds the configured bound.
     CanonicalBytesTooLarge {
@@ -432,10 +426,7 @@ pub enum ReproducibilityValidationError {
     },
 
     /// Too many circuit fingerprints were supplied.
-    TooManyCircuitFingerprints {
-        count: usize,
-        maximum: usize,
-    },
+    TooManyCircuitFingerprints { count: usize, maximum: usize },
 
     /// A circuit fingerprint occurred more than once.
     DuplicateCircuitFingerprint {
@@ -473,9 +464,7 @@ pub enum ReproducibilityValidationError {
     },
 
     /// The supplied generator descriptor is invalid.
-    InvalidGenerator {
-        reason: String,
-    },
+    InvalidGenerator { reason: String },
 
     /// A seed was required but not supplied.
     MissingSeed,
@@ -506,32 +495,34 @@ pub enum ReproducibilityValidationError {
     },
 
     /// Validation generated more warnings than the configured bound.
-    TooManyWarnings {
-        count: usize,
-        maximum: usize,
-    },
+    TooManyWarnings { count: usize, maximum: usize },
 }
 
 impl fmt::Display for ReproducibilityValidationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPolicy { field, reason } => {
-                write!(formatter, "invalid reproducibility validation policy: {field}: {reason}")
+                write!(
+                    formatter,
+                    "invalid reproducibility validation policy: {field}: {reason}"
+                )
             }
 
             Self::UnsupportedSchemaVersion { expected, actual } => {
                 write!(
                     formatter,
-                    "unsupported reproducibility schema version: expected {}, got {}",
-                    expected, actual
+                    "unsupported reproducibility schema version: expected {expected}, got {actual}"
                 )
             }
 
             Self::UnsupportedFingerprintAlgorithm { expected, actual } => {
                 write!(
                     formatter,
-                    "unsupported reproducibility fingerprint algorithm: expected {}, got {}",
-                    expected, actual
+                    "unsupported reproducibility fingerprint algorithm: expected {expected}, got {actual}"
                 )
             }
 
@@ -546,8 +537,7 @@ impl fmt::Display for ReproducibilityValidationError {
             } => {
                 write!(
                     formatter,
-                    "{field} is {} bytes, exceeding maximum {} bytes",
-                    bytes, maximum
+                    "{field} is {bytes} bytes, exceeding maximum {maximum} bytes"
                 )
             }
 
@@ -562,27 +552,21 @@ impl fmt::Display for ReproducibilityValidationError {
             } => {
                 write!(
                     formatter,
-                    "{field} canonical representation is {} bytes, exceeding maximum {} bytes",
-                    bytes, maximum
+                    "{field} canonical representation is {bytes} bytes, exceeding maximum {maximum} bytes"
                 )
             }
 
             Self::TooManyCircuitFingerprints { count, maximum } => {
                 write!(
                     formatter,
-                    "circuit fingerprint count {} exceeds maximum {}",
-                    count, maximum
+                    "circuit fingerprint count {count} exceeds maximum {maximum}"
                 )
             }
 
-            Self::DuplicateCircuitFingerprint {
-                index,
-                fingerprint,
-            } => {
+            Self::DuplicateCircuitFingerprint { index, fingerprint } => {
                 write!(
                     formatter,
-                    "duplicate circuit fingerprint at index {}: {}",
-                    index, fingerprint
+                    "duplicate circuit fingerprint at index {index}: {fingerprint}"
                 )
             }
 
@@ -628,17 +612,19 @@ impl fmt::Display for ReproducibilityValidationError {
             Self::ExperimentIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
-                    "experiment identity mismatch: expected {}, got {}",
-                    expected, actual
+                    "experiment identity mismatch: expected {expected}, got {actual}"
                 )
             }
 
             Self::InvalidGenerator { reason } => {
-                write!(formatter, "invalid generator descriptor: {}", reason)
+                write!(formatter, "invalid generator descriptor: {reason}")
             }
 
             Self::MissingSeed => {
-                write!(formatter, "benchmark seed is required for reproducibility validation")
+                write!(
+                    formatter,
+                    "benchmark seed is required for reproducibility validation"
+                )
             }
 
             Self::MissingResultFingerprint => {
@@ -676,24 +662,21 @@ impl fmt::Display for ReproducibilityValidationError {
             } => {
                 write!(
                     formatter,
-                    "invalid fingerprint representation for {}: expected {} bytes, got {}",
-                    field, expected_bytes, actual_bytes
+                    "invalid fingerprint representation for {field}: expected {expected_bytes} bytes, got {actual_bytes}"
                 )
             }
 
             Self::InconsistentInput { field, reason } => {
                 write!(
                     formatter,
-                    "inconsistent reproducibility input {}: {}",
-                    field, reason
+                    "inconsistent reproducibility input {field}: {reason}"
                 )
             }
 
             Self::TooManyWarnings { count, maximum } => {
                 write!(
                     formatter,
-                    "validation produced {} warnings, exceeding maximum {}",
-                    count, maximum
+                    "validation produced {count} warnings, exceeding maximum {maximum}"
                 )
             }
         }
@@ -770,10 +753,7 @@ pub struct CanonicalCircuit<'a> {
 impl<'a> CanonicalCircuit<'a> {
     /// Creates a canonical circuit validation item.
     #[must_use]
-    pub const fn new(
-        bytes: &'a [u8],
-        fingerprint: CircuitFingerprint,
-    ) -> Self {
+    pub const fn new(bytes: &'a [u8], fingerprint: CircuitFingerprint) -> Self {
         Self { bytes, fingerprint }
     }
 }
@@ -838,7 +818,12 @@ impl<'a> ReproducibilityValidationInput<'a> {
     /// Creates a minimal configuration-level validation input.
     ///
     /// This is useful before circuits exist.
-    pub fn configuration_only(
+    #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    pub const fn configuration_only(
         schema_version: u16,
         fingerprint_algorithm: &'a str,
         benchmark_id: &'a str,
@@ -867,7 +852,12 @@ impl<'a> ReproducibilityValidationInput<'a> {
     }
 
     /// Creates a completed-result validation input.
-    pub fn completed(
+    #[must_use]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
+    pub const fn completed(
         schema_version: u16,
         fingerprint_algorithm: &'a str,
         benchmark_id: &'a str,
@@ -952,19 +942,19 @@ pub struct ReproducibilityValidationReport {
 impl ReproducibilityValidationReport {
     /// Returns true when the report represents a completed-result validation.
     #[must_use]
-    pub fn is_completed_result(&self) -> bool {
+    pub const fn is_completed_result(&self) -> bool {
         self.result_fingerprint.is_some()
     }
 
     /// Returns the number of warnings.
     #[must_use]
-    pub fn warning_count(&self) -> usize {
+    pub const fn warning_count(&self) -> usize {
         self.warnings.len()
     }
 
     /// Returns true when validation completed without warnings.
     #[must_use]
-    pub fn is_warning_free(&self) -> bool {
+    pub const fn is_warning_free(&self) -> bool {
         self.warnings.is_empty()
     }
 }
@@ -998,6 +988,7 @@ impl ReproducibilityValidator {
     }
 
     /// Creates a validator using an explicit policy.
+    #[must_use]
     pub const fn new(policy: ReproducibilityValidationPolicy) -> Self {
         Self { policy }
     }
@@ -1009,6 +1000,14 @@ impl ReproducibilityValidator {
     }
 
     /// Validates the configured policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate_policy(&self) -> Result<(), ReproducibilityValidationError> {
         self.policy.validate()
     }
@@ -1017,26 +1016,25 @@ impl ReproducibilityValidator {
     ///
     /// This method performs all checks necessary to establish that the
     /// supplied identity and canonical representations agree.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: A seed was required but not supplied; A configuration fingerprint was required but not supplied; A supplied configuration fingerprint does not match the canonical configuration bytes; an experiment identity was required but not supplied; the supplied generator descriptor is invalid; or when `validate_policy`, `validate_schema`, `validate_identifier` or `validate_generator` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(
         &self,
         input: &ReproducibilityValidationInput<'_>,
     ) -> Result<ReproducibilityValidationReport, ReproducibilityValidationError> {
         self.validate_policy()?;
 
-        self.validate_schema(
-            input.schema_version,
-            input.fingerprint_algorithm,
-        )?;
+        self.validate_schema(input.schema_version, input.fingerprint_algorithm)?;
 
-        self.validate_identifier(
-            "benchmark_id",
-            input.benchmark_id,
-        )?;
+        self.validate_identifier("benchmark_id", input.benchmark_id)?;
 
-        self.validate_identifier(
-            "benchmark_version",
-            input.benchmark_version,
-        )?;
+        self.validate_identifier("benchmark_version", input.benchmark_version)?;
 
         self.validate_generator(input.generator)?;
 
@@ -1047,24 +1045,18 @@ impl ReproducibilityValidator {
         let mut warnings = Vec::new();
 
         if seed.value() == 0 {
-            self.push_warning(
-                &mut warnings,
-                ReproducibilityWarning::ZeroSeed,
-            )?;
+            self.push_warning(&mut warnings, ReproducibilityWarning::ZeroSeed)?;
         }
 
-        let configuration_bytes = input.configuration_bytes.ok_or(
-            ReproducibilityValidationError::MissingConfigurationFingerprint,
-        )?;
+        let configuration_bytes = input
+            .configuration_bytes
+            .ok_or(ReproducibilityValidationError::MissingConfigurationFingerprint)?;
 
-        self.validate_canonical_bytes(
-            "configuration",
-            configuration_bytes,
-        )?;
+        self.validate_canonical_bytes("configuration", configuration_bytes)?;
 
-        let supplied_configuration = input.configuration.ok_or(
-            ReproducibilityValidationError::MissingConfigurationFingerprint,
-        )?;
+        let supplied_configuration = input
+            .configuration
+            .ok_or(ReproducibilityValidationError::MissingConfigurationFingerprint)?;
 
         self.validate_fingerprint(
             "configuration fingerprint",
@@ -1083,77 +1075,53 @@ impl ReproducibilityValidator {
             );
         }
 
-        let supplied_experiment = input.experiment.ok_or(
-            ReproducibilityValidationError::MissingExperimentIdentity,
-        )?;
+        let supplied_experiment = input
+            .experiment
+            .clone()
+            .ok_or(ReproducibilityValidationError::MissingExperimentIdentity)?;
 
-        let expected_experiment =
-            ExperimentIdentity::from_canonical_bytes(
-                input.benchmark_id,
-                input.benchmark_version,
-                input.generator,
-                seed,
-                &supplied_configuration.fingerprint(),
-            )
-            .map_err(|error| {
-                ReproducibilityValidationError::InvalidGenerator {
-                    reason: error.to_string(),
-                }
-            })?;
+        let expected_experiment = ExperimentIdentity::from_canonical_bytes(
+            input.benchmark_id,
+            input.benchmark_version,
+            input.generator,
+            seed,
+            &supplied_configuration.fingerprint(),
+        )
+        .map_err(|error| ReproducibilityValidationError::InvalidGenerator {
+            reason: error.to_string(),
+        })?;
 
         if expected_experiment != supplied_experiment {
-            return Err(
-                ReproducibilityValidationError::ExperimentIdentityMismatch {
-                    expected: expected_experiment,
-                    actual: supplied_experiment,
-                },
-            );
+            return Err(ReproducibilityValidationError::ExperimentIdentityMismatch {
+                expected: expected_experiment,
+                actual: supplied_experiment,
+            });
         }
 
-        let circuit_count = match input.circuits {
-            Some(circuits) => {
-                self.validate_circuits(
-                    circuits,
-                    input.canonical_circuit_order,
-                    &mut warnings,
-                )?
-            }
+        let circuit_count = if let Some(circuits) = input.circuits {
+            self.validate_circuits(circuits, input.canonical_circuit_order)?
+        } else {
+            self.push_warning(
+                &mut warnings,
+                ReproducibilityWarning::CircuitFingerprintsDeferred,
+            )?;
 
-            None => {
-                self.push_warning(
-                    &mut warnings,
-                    ReproducibilityWarning::CircuitFingerprintsDeferred,
-                )?;
-
-                0
-            }
+            0
         };
 
-        let result_fingerprint = match (
-            input.result_bytes,
-            input.result_fingerprint,
-        ) {
+        let result_fingerprint = match (input.result_bytes, input.result_fingerprint) {
             (Some(result_bytes), Some(supplied_result)) => {
-                self.validate_canonical_bytes(
-                    "result",
-                    result_bytes,
-                )?;
+                self.validate_canonical_bytes("result", result_bytes)?;
 
-                self.validate_fingerprint(
-                    "result fingerprint",
-                    supplied_result.fingerprint(),
-                )?;
+                self.validate_fingerprint("result fingerprint", supplied_result.fingerprint())?;
 
-                let expected_result =
-                    ResultFingerprint::from_canonical_bytes(result_bytes);
+                let expected_result = ResultFingerprint::from_canonical_bytes(result_bytes);
 
                 if expected_result != supplied_result {
-                    return Err(
-                        ReproducibilityValidationError::ResultFingerprintMismatch {
-                            expected: expected_result,
-                            actual: supplied_result,
-                        },
-                    );
+                    return Err(ReproducibilityValidationError::ResultFingerprintMismatch {
+                        expected: expected_result,
+                        actual: supplied_result,
+                    });
                 }
 
                 Some(supplied_result)
@@ -1161,9 +1129,7 @@ impl ReproducibilityValidator {
 
             (None, None) => {
                 if self.policy.require_result_fingerprint {
-                    return Err(
-                        ReproducibilityValidationError::MissingResultFingerprint,
-                    );
+                    return Err(ReproducibilityValidationError::MissingResultFingerprint);
                 }
 
                 self.push_warning(
@@ -1175,18 +1141,14 @@ impl ReproducibilityValidator {
             }
 
             (Some(_), None) => {
-                return Err(
-                    ReproducibilityValidationError::MissingResultFingerprint,
-                );
+                return Err(ReproducibilityValidationError::MissingResultFingerprint);
             }
 
             (None, Some(_)) => {
-                return Err(
-                    ReproducibilityValidationError::InconsistentInput {
-                        field: "result",
-                        reason: "result fingerprint was supplied without canonical result bytes",
-                    },
-                );
+                return Err(ReproducibilityValidationError::InconsistentInput {
+                    field: "result",
+                    reason: "result fingerprint was supplied without canonical result bytes",
+                });
             }
         };
 
@@ -1210,6 +1172,10 @@ impl ReproducibilityValidator {
     ///
     /// This is the appropriate API for benchmark planning before circuits have
     /// been generated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
     pub fn validate_planned_experiment(
         &self,
         input: &ReproducibilityValidationInput<'_>,
@@ -1221,6 +1187,10 @@ impl ReproducibilityValidator {
     }
 
     /// Validates a configuration fingerprint against canonical bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: A supplied configuration fingerprint does not match the canonical configuration bytes; or when `validate_policy`, `validate_canonical_bytes` or `validate_fingerprint` fails.
     pub fn validate_configuration(
         &self,
         canonical_bytes: &[u8],
@@ -1228,18 +1198,11 @@ impl ReproducibilityValidator {
     ) -> Result<(), ReproducibilityValidationError> {
         self.validate_policy()?;
 
-        self.validate_canonical_bytes(
-            "configuration",
-            canonical_bytes,
-        )?;
+        self.validate_canonical_bytes("configuration", canonical_bytes)?;
 
-        self.validate_fingerprint(
-            "configuration fingerprint",
-            fingerprint.fingerprint(),
-        )?;
+        self.validate_fingerprint("configuration fingerprint", fingerprint.fingerprint())?;
 
-        let expected =
-            ConfigurationFingerprint::from_canonical_bytes(canonical_bytes);
+        let expected = ConfigurationFingerprint::from_canonical_bytes(canonical_bytes);
 
         if expected != fingerprint {
             return Err(
@@ -1254,6 +1217,10 @@ impl ReproducibilityValidator {
     }
 
     /// Validates one circuit fingerprint against its canonical bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: A supplied circuit fingerprint does not match canonical circuit bytes; or when `validate_policy`, `validate_canonical_bytes` or `validate_fingerprint` fails.
     pub fn validate_circuit(
         &self,
         index: usize,
@@ -1262,33 +1229,28 @@ impl ReproducibilityValidator {
     ) -> Result<(), ReproducibilityValidationError> {
         self.validate_policy()?;
 
-        self.validate_canonical_bytes(
-            "circuit",
-            canonical_bytes,
-        )?;
+        self.validate_canonical_bytes("circuit", canonical_bytes)?;
 
-        self.validate_fingerprint(
-            "circuit fingerprint",
-            fingerprint.fingerprint(),
-        )?;
+        self.validate_fingerprint("circuit fingerprint", fingerprint.fingerprint())?;
 
-        let expected =
-            CircuitFingerprint::from_canonical_bytes(canonical_bytes);
+        let expected = CircuitFingerprint::from_canonical_bytes(canonical_bytes);
 
         if expected != fingerprint {
-            return Err(
-                ReproducibilityValidationError::CircuitFingerprintMismatch {
-                    expected,
-                    actual: fingerprint,
-                    index,
-                },
-            );
+            return Err(ReproducibilityValidationError::CircuitFingerprintMismatch {
+                expected,
+                actual: fingerprint,
+                index,
+            });
         }
 
         Ok(())
     }
 
     /// Validates a result fingerprint against canonical result bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: A supplied result fingerprint does not match canonical result bytes; or when `validate_policy`, `validate_canonical_bytes` or `validate_fingerprint` fails.
     pub fn validate_result(
         &self,
         canonical_bytes: &[u8],
@@ -1296,26 +1258,17 @@ impl ReproducibilityValidator {
     ) -> Result<(), ReproducibilityValidationError> {
         self.validate_policy()?;
 
-        self.validate_canonical_bytes(
-            "result",
-            canonical_bytes,
-        )?;
+        self.validate_canonical_bytes("result", canonical_bytes)?;
 
-        self.validate_fingerprint(
-            "result fingerprint",
-            fingerprint.fingerprint(),
-        )?;
+        self.validate_fingerprint("result fingerprint", fingerprint.fingerprint())?;
 
-        let expected =
-            ResultFingerprint::from_canonical_bytes(canonical_bytes);
+        let expected = ResultFingerprint::from_canonical_bytes(canonical_bytes);
 
         if expected != fingerprint {
-            return Err(
-                ReproducibilityValidationError::ResultFingerprintMismatch {
-                    expected,
-                    actual: fingerprint,
-                },
-            );
+            return Err(ReproducibilityValidationError::ResultFingerprintMismatch {
+                expected,
+                actual: fingerprint,
+            });
         }
 
         Ok(())
@@ -1323,6 +1276,10 @@ impl ReproducibilityValidator {
 
     /// Validates an experiment identity against its declared canonical
     /// components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: the supplied generator descriptor is invalid; the supplied experiment identity does not match its canonical inputs; or when `validate_policy`, `validate_identifier`, `validate_generator` or `validate_fingerprint` fails.
     pub fn validate_experiment_identity(
         &self,
         benchmark_id: &str,
@@ -1334,44 +1291,30 @@ impl ReproducibilityValidator {
     ) -> Result<(), ReproducibilityValidationError> {
         self.validate_policy()?;
 
-        self.validate_identifier(
-            "benchmark_id",
-            benchmark_id,
-        )?;
+        self.validate_identifier("benchmark_id", benchmark_id)?;
 
-        self.validate_identifier(
-            "benchmark_version",
-            benchmark_version,
-        )?;
+        self.validate_identifier("benchmark_version", benchmark_version)?;
 
         self.validate_generator(generator)?;
 
-        self.validate_fingerprint(
-            "configuration fingerprint",
-            configuration.fingerprint(),
-        )?;
+        self.validate_fingerprint("configuration fingerprint", configuration.fingerprint())?;
 
-        let expected =
-            ExperimentIdentity::from_canonical_bytes(
-                benchmark_id,
-                benchmark_version,
-                generator,
-                seed,
-                &configuration.fingerprint(),
-            )
-            .map_err(|error| {
-                ReproducibilityValidationError::InvalidGenerator {
-                    reason: error.to_string(),
-                }
-            })?;
+        let expected = ExperimentIdentity::from_canonical_bytes(
+            benchmark_id,
+            benchmark_version,
+            generator,
+            seed,
+            &configuration.fingerprint(),
+        )
+        .map_err(|error| ReproducibilityValidationError::InvalidGenerator {
+            reason: error.to_string(),
+        })?;
 
         if expected != experiment {
-            return Err(
-                ReproducibilityValidationError::ExperimentIdentityMismatch {
-                    expected,
-                    actual: experiment,
-                },
-            );
+            return Err(ReproducibilityValidationError::ExperimentIdentityMismatch {
+                expected,
+                actual: experiment,
+            });
         }
 
         Ok(())
@@ -1385,6 +1328,10 @@ impl ReproducibilityValidator {
     /// - individual fingerprint validation;
     /// - duplicate detection;
     /// - canonical ordering declaration validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ReproducibilityValidationError`] in these cases: too many circuit fingerprints were supplied; circuit ordering was declared non-canonical; A circuit fingerprint occurred more than once; or when `validate_policy` or `validate_fingerprint` fails.
     pub fn validate_circuit_fingerprints(
         &self,
         fingerprints: &[CircuitFingerprint],
@@ -1393,34 +1340,22 @@ impl ReproducibilityValidator {
         self.validate_policy()?;
 
         if fingerprints.len() > self.policy.max_circuit_fingerprints {
-            return Err(
-                ReproducibilityValidationError::TooManyCircuitFingerprints {
-                    count: fingerprints.len(),
-                    maximum: self.policy.max_circuit_fingerprints,
-                },
-            );
+            return Err(ReproducibilityValidationError::TooManyCircuitFingerprints {
+                count: fingerprints.len(),
+                maximum: self.policy.max_circuit_fingerprints,
+            });
         }
 
-        if self.policy.require_canonical_circuit_order
-            && canonical_order != Some(true)
-        {
-            return Err(
-                ReproducibilityValidationError::NonCanonicalCircuitOrder,
-            );
+        if self.policy.require_canonical_circuit_order && canonical_order != Some(true) {
+            return Err(ReproducibilityValidationError::NonCanonicalCircuitOrder);
         }
 
-        let mut seen =
-            HashSet::with_capacity(fingerprints.len().min(1024));
+        let mut seen = HashSet::with_capacity(fingerprints.len().min(1024));
 
         for (index, fingerprint) in fingerprints.iter().enumerate() {
-            self.validate_fingerprint(
-                "circuit fingerprint",
-                fingerprint.fingerprint(),
-            )?;
+            self.validate_fingerprint("circuit fingerprint", fingerprint.fingerprint())?;
 
-            if self.policy.require_unique_circuit_fingerprints
-                && !seen.insert(*fingerprint)
-            {
+            if self.policy.require_unique_circuit_fingerprints && !seen.insert(*fingerprint) {
                 return Err(
                     ReproducibilityValidationError::DuplicateCircuitFingerprint {
                         index,
@@ -1442,20 +1377,14 @@ impl ReproducibilityValidator {
         schema_version: u16,
         fingerprint_algorithm: &str,
     ) -> Result<(), ReproducibilityValidationError> {
-        if self.policy.require_current_schema
-            && schema_version != REPRODUCIBILITY_SCHEMA_VERSION
-        {
-            return Err(
-                ReproducibilityValidationError::UnsupportedSchemaVersion {
-                    expected: REPRODUCIBILITY_SCHEMA_VERSION,
-                    actual: schema_version,
-                },
-            );
+        if self.policy.require_current_schema && schema_version != REPRODUCIBILITY_SCHEMA_VERSION {
+            return Err(ReproducibilityValidationError::UnsupportedSchemaVersion {
+                expected: REPRODUCIBILITY_SCHEMA_VERSION,
+                actual: schema_version,
+            });
         }
 
-        if self.policy.require_sha256
-            && fingerprint_algorithm != FINGERPRINT_ALGORITHM
-        {
+        if self.policy.require_sha256 && fingerprint_algorithm != FINGERPRINT_ALGORITHM {
             return Err(
                 ReproducibilityValidationError::UnsupportedFingerprintAlgorithm {
                     expected: FINGERPRINT_ALGORITHM,
@@ -1467,27 +1396,23 @@ impl ReproducibilityValidator {
         Ok(())
     }
 
-    fn validate_identifier(
+    const fn validate_identifier(
         &self,
         field: &'static str,
         value: &str,
     ) -> Result<(), ReproducibilityValidationError> {
         if value.is_empty() {
-            return Err(
-                ReproducibilityValidationError::EmptyIdentifier { field },
-            );
+            return Err(ReproducibilityValidationError::EmptyIdentifier { field });
         }
 
-        let length = value.as_bytes().len();
+        let length = value.len();
 
         if length > self.policy.max_identifier_bytes {
-            return Err(
-                ReproducibilityValidationError::IdentifierTooLong {
-                    field,
-                    bytes: length,
-                    maximum: self.policy.max_identifier_bytes,
-                },
-            );
+            return Err(ReproducibilityValidationError::IdentifierTooLong {
+                field,
+                bytes: length,
+                maximum: self.policy.max_identifier_bytes,
+            });
         }
 
         Ok(())
@@ -1499,47 +1424,32 @@ impl ReproducibilityValidator {
     ) -> Result<(), ReproducibilityValidationError> {
         generator
             .validate()
-            .map_err(|error| {
-                ReproducibilityValidationError::InvalidGenerator {
-                    reason: error.to_string(),
-                }
+            .map_err(|error| ReproducibilityValidationError::InvalidGenerator {
+                reason: error.to_string(),
             })?;
 
-        self.validate_identifier(
-            "generator.id",
-            &generator.id,
-        )?;
+        self.validate_identifier("generator.id", &generator.id)?;
 
-        self.validate_identifier(
-            "generator.version",
-            &generator.version,
-        )?;
+        self.validate_identifier("generator.version", &generator.version)?;
 
-        if let Some(rng_algorithm) =
-            generator.rng_algorithm.as_deref()
-        {
-            self.validate_identifier(
-                "generator.rng_algorithm",
-                rng_algorithm,
-            )?;
+        if let Some(rng_algorithm) = generator.rng_algorithm.as_deref() {
+            self.validate_identifier("generator.rng_algorithm", rng_algorithm)?;
         }
 
         Ok(())
     }
 
-    fn validate_canonical_bytes(
+    const fn validate_canonical_bytes(
         &self,
         field: &'static str,
         bytes: &[u8],
     ) -> Result<(), ReproducibilityValidationError> {
         if bytes.len() > self.policy.max_canonical_bytes {
-            return Err(
-                ReproducibilityValidationError::CanonicalBytesTooLarge {
-                    field,
-                    bytes: bytes.len(),
-                    maximum: self.policy.max_canonical_bytes,
-                },
-            );
+            return Err(ReproducibilityValidationError::CanonicalBytesTooLarge {
+                field,
+                bytes: bytes.len(),
+                maximum: self.policy.max_canonical_bytes,
+            });
         }
 
         Ok(())
@@ -1566,12 +1476,8 @@ impl ReproducibilityValidator {
             );
         }
 
-        if self.policy.reject_zero_fingerprints
-            && fingerprint.is_zero()
-        {
-            return Err(
-                ReproducibilityValidationError::ZeroFingerprint { field },
-            );
+        if self.policy.reject_zero_fingerprints && fingerprint.is_zero() {
+            return Err(ReproducibilityValidationError::ZeroFingerprint { field });
         }
 
         Ok(())
@@ -1581,56 +1487,36 @@ impl ReproducibilityValidator {
         &self,
         circuits: &[CanonicalCircuit<'_>],
         canonical_order: Option<bool>,
-        warnings: &mut Vec<ReproducibilityWarning>,
     ) -> Result<usize, ReproducibilityValidationError> {
         if circuits.len() > self.policy.max_circuit_fingerprints {
-            return Err(
-                ReproducibilityValidationError::TooManyCircuitFingerprints {
-                    count: circuits.len(),
-                    maximum: self.policy.max_circuit_fingerprints,
-                },
-            );
+            return Err(ReproducibilityValidationError::TooManyCircuitFingerprints {
+                count: circuits.len(),
+                maximum: self.policy.max_circuit_fingerprints,
+            });
         }
 
-        if self.policy.require_canonical_circuit_order
-            && canonical_order != Some(true)
-        {
-            return Err(
-                ReproducibilityValidationError::NonCanonicalCircuitOrder,
-            );
+        if self.policy.require_canonical_circuit_order && canonical_order != Some(true) {
+            return Err(ReproducibilityValidationError::NonCanonicalCircuitOrder);
         }
 
-        let mut seen =
-            HashSet::with_capacity(circuits.len().min(1024));
+        let mut seen = HashSet::with_capacity(circuits.len().min(1024));
 
         for (index, circuit) in circuits.iter().enumerate() {
-            self.validate_canonical_bytes(
-                "circuit",
-                circuit.bytes,
-            )?;
+            self.validate_canonical_bytes("circuit", circuit.bytes)?;
 
-            self.validate_fingerprint(
-                "circuit fingerprint",
-                circuit.fingerprint.fingerprint(),
-            )?;
+            self.validate_fingerprint("circuit fingerprint", circuit.fingerprint.fingerprint())?;
 
-            let expected =
-                CircuitFingerprint::from_canonical_bytes(
-                    circuit.bytes,
-                );
+            let expected = CircuitFingerprint::from_canonical_bytes(circuit.bytes);
 
             if expected != circuit.fingerprint {
-                return Err(
-                    ReproducibilityValidationError::CircuitFingerprintMismatch {
-                        expected,
-                        actual: circuit.fingerprint,
-                        index,
-                    },
-                );
+                return Err(ReproducibilityValidationError::CircuitFingerprintMismatch {
+                    expected,
+                    actual: circuit.fingerprint,
+                    index,
+                });
             }
 
-            if self.policy.require_unique_circuit_fingerprints
-                && !seen.insert(circuit.fingerprint)
+            if self.policy.require_unique_circuit_fingerprints && !seen.insert(circuit.fingerprint)
             {
                 return Err(
                     ReproducibilityValidationError::DuplicateCircuitFingerprint {
@@ -1645,7 +1531,6 @@ impl ReproducibilityValidator {
         // There is intentionally no warning for zero circuits when the caller
         // explicitly supplied an empty canonical list: some valid benchmarks
         // can have a planning/metadata-only phase.
-        let _ = warnings;
 
         Ok(circuits.len())
     }
@@ -1656,12 +1541,10 @@ impl ReproducibilityValidator {
         warning: ReproducibilityWarning,
     ) -> Result<(), ReproducibilityValidationError> {
         if warnings.len() >= self.policy.max_warnings {
-            return Err(
-                ReproducibilityValidationError::TooManyWarnings {
-                    count: warnings.len() + 1,
-                    maximum: self.policy.max_warnings,
-                },
-            );
+            return Err(ReproducibilityValidationError::TooManyWarnings {
+                count: warnings.len() + 1,
+                maximum: self.policy.max_warnings,
+            });
         }
 
         warnings.push(warning);
@@ -1675,6 +1558,10 @@ impl ReproducibilityValidator {
 // ============================================================================
 
 /// Validates a complete reproducibility input using the production policy.
+///
+/// # Errors
+///
+/// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
 pub fn validate_reproducibility(
     input: &ReproducibilityValidationInput<'_>,
 ) -> Result<ReproducibilityValidationReport, ReproducibilityValidationError> {
@@ -1682,33 +1569,46 @@ pub fn validate_reproducibility(
 }
 
 /// Validates a configuration fingerprint using the production policy.
+///
+/// # Errors
+///
+/// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
 pub fn validate_configuration_fingerprint(
     canonical_bytes: &[u8],
     fingerprint: ConfigurationFingerprint,
 ) -> Result<(), ReproducibilityValidationError> {
-    ReproducibilityValidator::production()
-        .validate_configuration(canonical_bytes, fingerprint)
+    ReproducibilityValidator::production().validate_configuration(canonical_bytes, fingerprint)
 }
 
 /// Validates a circuit fingerprint using the production policy.
+///
+/// # Errors
+///
+/// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
 pub fn validate_circuit_fingerprint(
     canonical_bytes: &[u8],
     fingerprint: CircuitFingerprint,
 ) -> Result<(), ReproducibilityValidationError> {
-    ReproducibilityValidator::production()
-        .validate_circuit(0, canonical_bytes, fingerprint)
+    ReproducibilityValidator::production().validate_circuit(0, canonical_bytes, fingerprint)
 }
 
 /// Validates a result fingerprint using the production policy.
+///
+/// # Errors
+///
+/// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
 pub fn validate_result_fingerprint(
     canonical_bytes: &[u8],
     fingerprint: ResultFingerprint,
 ) -> Result<(), ReproducibilityValidationError> {
-    ReproducibilityValidator::production()
-        .validate_result(canonical_bytes, fingerprint)
+    ReproducibilityValidator::production().validate_result(canonical_bytes, fingerprint)
 }
 
 /// Validates a benchmark experiment identity using the production policy.
+///
+/// # Errors
+///
+/// Returns a [`ReproducibilityValidationError`] when validation finds a violated invariant.
 pub fn validate_experiment_identity(
     benchmark_id: &str,
     benchmark_version: &str,
@@ -1717,15 +1617,14 @@ pub fn validate_experiment_identity(
     configuration: ConfigurationFingerprint,
     experiment: ExperimentIdentity,
 ) -> Result<(), ReproducibilityValidationError> {
-    ReproducibilityValidator::production()
-        .validate_experiment_identity(
-            benchmark_id,
-            benchmark_version,
-            generator,
-            seed,
-            configuration,
-            experiment,
-        )
+    ReproducibilityValidator::production().validate_experiment_identity(
+        benchmark_id,
+        benchmark_version,
+        generator,
+        seed,
+        configuration,
+        experiment,
+    )
 }
 
 // ============================================================================
@@ -1736,21 +1635,17 @@ pub fn validate_experiment_identity(
 mod tests {
     use super::*;
     use crate::quantum::benchmarking::core::reproducibility::{
-        BenchmarkSeed,
-        CircuitFingerprint,
-        ConfigurationFingerprint,
-        ExperimentIdentity,
-        GeneratorDescriptor,
-        ResultFingerprint,
-        REPRODUCIBILITY_SCHEMA_VERSION,
+        BenchmarkSeed, CircuitFingerprint, ConfigurationFingerprint, ExperimentIdentity,
+        GeneratorDescriptor, ResultFingerprint, REPRODUCIBILITY_SCHEMA_VERSION,
     };
 
-    fn generator() -> GeneratorDescriptor {
-        GeneratorDescriptor::new(
-            "test-generator",
-            "1",
-        )
-        .with_rng_algorithm("test-rng-v1")
+    fn generator() -> &'static GeneratorDescriptor {
+        static GENERATOR: std::sync::LazyLock<GeneratorDescriptor> =
+            std::sync::LazyLock::new(|| {
+                GeneratorDescriptor::new("test-generator", "1").with_rng_algorithm("test-rng-v1")
+            });
+
+        &GENERATOR
     }
 
     fn configuration_bytes() -> &'static [u8] {
@@ -1762,16 +1657,14 @@ mod tests {
     }
 
     fn configuration_fingerprint() -> ConfigurationFingerprint {
-        ConfigurationFingerprint::from_canonical_bytes(
-            configuration_bytes(),
-        )
+        ConfigurationFingerprint::from_canonical_bytes(configuration_bytes())
     }
 
     fn experiment_identity() -> ExperimentIdentity {
         ExperimentIdentity::from_canonical_bytes(
             "test-benchmark",
             "1",
-            &generator(),
+            generator(),
             BenchmarkSeed::new(42),
             &configuration_fingerprint().fingerprint(),
         )
@@ -1780,48 +1673,31 @@ mod tests {
 
     #[test]
     fn production_policy_is_valid() {
-        assert!(
-            ReproducibilityValidationPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(ReproducibilityValidationPolicy::production()
+            .validate()
+            .is_ok());
     }
 
     #[test]
     fn configuration_fingerprint_is_accepted_when_matching() {
         let validator = ReproducibilityValidator::production();
 
-        assert!(
-            validator
-                .validate_configuration(
-                    configuration_bytes(),
-                    configuration_fingerprint(),
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .validate_configuration(configuration_bytes(), configuration_fingerprint(),)
+            .is_ok());
     }
 
     #[test]
     fn configuration_fingerprint_mismatch_is_rejected() {
         let validator = ReproducibilityValidator::production();
 
-        let wrong =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"different-config",
-            );
+        let wrong = ConfigurationFingerprint::from_canonical_bytes(b"different-config");
 
-        let result = validator.validate_configuration(
-            configuration_bytes(),
-            wrong,
-        );
+        let result = validator.validate_configuration(configuration_bytes(), wrong);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::ConfigurationFingerprintMismatch {
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::ConfigurationFingerprintMismatch { .. })
         ));
     }
 
@@ -1830,43 +1706,22 @@ mod tests {
         let validator = ReproducibilityValidator::production();
         let bytes = b"canonical-circuit";
 
-        let fingerprint =
-            CircuitFingerprint::from_canonical_bytes(bytes);
+        let fingerprint = CircuitFingerprint::from_canonical_bytes(bytes);
 
-        assert!(
-            validator
-                .validate_circuit(
-                    0,
-                    bytes,
-                    fingerprint,
-                )
-                .is_ok()
-        );
+        assert!(validator.validate_circuit(0, bytes, fingerprint,).is_ok());
     }
 
     #[test]
     fn circuit_fingerprint_mismatch_is_rejected() {
         let validator = ReproducibilityValidator::production();
 
-        let actual =
-            CircuitFingerprint::from_canonical_bytes(
-                b"wrong-circuit",
-            );
+        let actual = CircuitFingerprint::from_canonical_bytes(b"wrong-circuit");
 
-        let result = validator.validate_circuit(
-            7,
-            b"canonical-circuit",
-            actual,
-        );
+        let result = validator.validate_circuit(7, b"canonical-circuit", actual);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::CircuitFingerprintMismatch {
-                    index: 7,
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::CircuitFingerprintMismatch { index: 7, .. })
         ));
     }
 
@@ -1874,71 +1729,48 @@ mod tests {
     fn result_fingerprint_is_accepted_when_matching() {
         let validator = ReproducibilityValidator::production();
 
-        let fingerprint =
-            ResultFingerprint::from_canonical_bytes(
-                result_bytes(),
-            );
+        let fingerprint = ResultFingerprint::from_canonical_bytes(result_bytes());
 
-        assert!(
-            validator
-                .validate_result(
-                    result_bytes(),
-                    fingerprint,
-                )
-                .is_ok()
-        );
+        assert!(validator
+            .validate_result(result_bytes(), fingerprint,)
+            .is_ok());
     }
 
     #[test]
     fn result_fingerprint_mismatch_is_rejected() {
         let validator = ReproducibilityValidator::production();
 
-        let fingerprint =
-            ResultFingerprint::from_canonical_bytes(
-                b"wrong-result",
-            );
+        let fingerprint = ResultFingerprint::from_canonical_bytes(b"wrong-result");
 
-        let result = validator.validate_result(
-            result_bytes(),
-            fingerprint,
-        );
+        let result = validator.validate_result(result_bytes(), fingerprint);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::ResultFingerprintMismatch {
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::ResultFingerprintMismatch { .. })
         ));
     }
 
     #[test]
     fn experiment_identity_is_accepted_when_matching() {
-        assert!(
-            validate_experiment_identity(
-                "test-benchmark",
-                "1",
-                &generator(),
-                BenchmarkSeed::new(42),
-                configuration_fingerprint(),
-                experiment_identity(),
-            )
-            .is_ok()
-        );
+        assert!(validate_experiment_identity(
+            "test-benchmark",
+            "1",
+            generator(),
+            BenchmarkSeed::new(42),
+            configuration_fingerprint(),
+            experiment_identity(),
+        )
+        .is_ok());
     }
 
     #[test]
     fn experiment_identity_mismatch_is_rejected() {
-        let wrong_configuration =
-            ConfigurationFingerprint::from_canonical_bytes(
-                b"wrong",
-            );
+        let wrong_configuration = ConfigurationFingerprint::from_canonical_bytes(b"wrong");
 
         let result = validate_experiment_identity(
             "test-benchmark",
             "1",
-            &generator(),
+            generator(),
             BenchmarkSeed::new(42),
             wrong_configuration,
             experiment_identity(),
@@ -1946,11 +1778,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::ExperimentIdentityMismatch {
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::ExperimentIdentityMismatch { .. })
         ));
     }
 
@@ -1960,18 +1788,11 @@ mod tests {
 
         let zero = Fingerprint::default();
 
-        let result = validator.validate_fingerprint(
-            "test",
-            zero,
-        );
+        let result = validator.validate_fingerprint("test", zero);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::ZeroFingerprint {
-                    field: "test"
-                }
-            )
+            Err(ReproducibilityValidationError::ZeroFingerprint { field: "test" })
         ));
     }
 
@@ -1979,30 +1800,15 @@ mod tests {
     fn duplicate_circuit_fingerprints_are_rejected() {
         let validator = ReproducibilityValidator::production();
 
-        let fingerprint =
-            CircuitFingerprint::from_canonical_bytes(
-                b"same-circuit",
-            );
+        let fingerprint = CircuitFingerprint::from_canonical_bytes(b"same-circuit");
 
-        let circuits = vec![
-            fingerprint,
-            fingerprint,
-        ];
+        let circuits = vec![fingerprint, fingerprint];
 
-        let result =
-            validator.validate_circuit_fingerprints(
-                &circuits,
-                Some(true),
-            );
+        let result = validator.validate_circuit_fingerprints(&circuits, Some(true));
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::DuplicateCircuitFingerprint {
-                    index: 1,
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::DuplicateCircuitFingerprint { index: 1, .. })
         ));
     }
 
@@ -2010,22 +1816,13 @@ mod tests {
     fn noncanonical_circuit_order_is_rejected() {
         let validator = ReproducibilityValidator::production();
 
-        let fingerprint =
-            CircuitFingerprint::from_canonical_bytes(
-                b"circuit",
-            );
+        let fingerprint = CircuitFingerprint::from_canonical_bytes(b"circuit");
 
-        let result =
-            validator.validate_circuit_fingerprints(
-                &[fingerprint],
-                Some(false),
-            );
+        let result = validator.validate_circuit_fingerprints(&[fingerprint], Some(false));
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::NonCanonicalCircuitOrder
-            )
+            Err(ReproducibilityValidationError::NonCanonicalCircuitOrder)
         ));
     }
 
@@ -2033,22 +1830,13 @@ mod tests {
     fn missing_canonical_order_is_rejected_in_production() {
         let validator = ReproducibilityValidator::production();
 
-        let fingerprint =
-            CircuitFingerprint::from_canonical_bytes(
-                b"circuit",
-            );
+        let fingerprint = CircuitFingerprint::from_canonical_bytes(b"circuit");
 
-        let result =
-            validator.validate_circuit_fingerprints(
-                &[fingerprint],
-                None,
-            );
+        let result = validator.validate_circuit_fingerprints(&[fingerprint], None);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::NonCanonicalCircuitOrder
-            )
+            Err(ReproducibilityValidationError::NonCanonicalCircuitOrder)
         ));
     }
 
@@ -2056,18 +1844,12 @@ mod tests {
     fn schema_version_is_checked() {
         let validator = ReproducibilityValidator::production();
 
-        let result = validator.validate_schema(
-            REPRODUCIBILITY_SCHEMA_VERSION + 1,
-            FINGERPRINT_ALGORITHM,
-        );
+        let result =
+            validator.validate_schema(REPRODUCIBILITY_SCHEMA_VERSION + 1, FINGERPRINT_ALGORITHM);
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::UnsupportedSchemaVersion {
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::UnsupportedSchemaVersion { .. })
         ));
     }
 
@@ -2075,18 +1857,11 @@ mod tests {
     fn sha256_algorithm_is_required() {
         let validator = ReproducibilityValidator::production();
 
-        let result = validator.validate_schema(
-            REPRODUCIBILITY_SCHEMA_VERSION,
-            "sha3-256",
-        );
+        let result = validator.validate_schema(REPRODUCIBILITY_SCHEMA_VERSION, "sha3-256");
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::UnsupportedFingerprintAlgorithm {
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::UnsupportedFingerprintAlgorithm { .. })
         ));
     }
 
@@ -2097,24 +1872,17 @@ mod tests {
             ..ReproducibilityValidationPolicy::production()
         };
 
-        let validator =
-            ReproducibilityValidator::new(policy);
+        let validator = ReproducibilityValidator::new(policy);
 
-        let result =
-            validator.validate_canonical_bytes(
-                "test",
-                b"12345",
-            );
+        let result = validator.validate_canonical_bytes("test", b"12345");
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::CanonicalBytesTooLarge {
-                    bytes: 5,
-                    maximum: 4,
-                    ..
-                }
-            )
+            Err(ReproducibilityValidationError::CanonicalBytesTooLarge {
+                bytes: 5,
+                maximum: 4,
+                ..
+            })
         ));
     }
 
@@ -2125,50 +1893,39 @@ mod tests {
             ..ReproducibilityValidationPolicy::production()
         };
 
-        let validator =
-            ReproducibilityValidator::new(policy);
+        let validator = ReproducibilityValidator::new(policy);
 
-        let a =
-            CircuitFingerprint::from_canonical_bytes(b"a");
-        let b =
-            CircuitFingerprint::from_canonical_bytes(b"b");
+        let a = CircuitFingerprint::from_canonical_bytes(b"a");
+        let b = CircuitFingerprint::from_canonical_bytes(b"b");
 
-        let result =
-            validator.validate_circuit_fingerprints(
-                &[a, b],
-                Some(true),
-            );
+        let result = validator.validate_circuit_fingerprints(&[a, b], Some(true));
 
         assert!(matches!(
             result,
-            Err(
-                ReproducibilityValidationError::TooManyCircuitFingerprints {
-                    count: 2,
-                    maximum: 1
-                }
-            )
+            Err(ReproducibilityValidationError::TooManyCircuitFingerprints {
+                count: 2,
+                maximum: 1
+            })
         ));
     }
 
     #[test]
     fn planning_validation_can_defer_result_fingerprint() {
-        let input =
-            ReproducibilityValidationInput::configuration_only(
-                REPRODUCIBILITY_SCHEMA_VERSION,
-                FINGERPRINT_ALGORITHM,
-                "test-benchmark",
-                "1",
-                &generator(),
-                BenchmarkSeed::new(42),
-                configuration_bytes(),
-                configuration_fingerprint(),
-                experiment_identity(),
-            );
+        let input = ReproducibilityValidationInput::configuration_only(
+            REPRODUCIBILITY_SCHEMA_VERSION,
+            FINGERPRINT_ALGORITHM,
+            "test-benchmark",
+            "1",
+            generator(),
+            BenchmarkSeed::new(42),
+            configuration_bytes(),
+            configuration_fingerprint(),
+            experiment_identity(),
+        );
 
-        let result =
-            ReproducibilityValidator::production()
-                .validate_planned_experiment(&input)
-                .expect("planning validation should succeed");
+        let result = ReproducibilityValidator::production()
+            .validate_planned_experiment(&input)
+            .expect("planning validation should succeed");
 
         assert!(!result.is_completed_result());
     }
@@ -2177,44 +1934,32 @@ mod tests {
     fn completed_validation_requires_matching_everything() {
         let circuit_bytes = b"canonical-circuit";
 
-        let circuit_fingerprint =
-            CircuitFingerprint::from_canonical_bytes(
-                circuit_bytes,
-            );
+        let circuit_fingerprint = CircuitFingerprint::from_canonical_bytes(circuit_bytes);
 
-        let circuit =
-            CanonicalCircuit::new(
-                circuit_bytes,
-                circuit_fingerprint,
-            );
+        let circuit = CanonicalCircuit::new(circuit_bytes, circuit_fingerprint);
 
         let circuits = [circuit];
 
-        let result_fingerprint =
-            ResultFingerprint::from_canonical_bytes(
-                result_bytes(),
-            );
+        let result_fingerprint = ResultFingerprint::from_canonical_bytes(result_bytes());
 
-        let input =
-            ReproducibilityValidationInput::completed(
-                REPRODUCIBILITY_SCHEMA_VERSION,
-                FINGERPRINT_ALGORITHM,
-                "test-benchmark",
-                "1",
-                &generator(),
-                BenchmarkSeed::new(42),
-                configuration_bytes(),
-                configuration_fingerprint(),
-                &circuits,
-                experiment_identity(),
-                result_bytes(),
-                result_fingerprint,
-            );
+        let input = ReproducibilityValidationInput::completed(
+            REPRODUCIBILITY_SCHEMA_VERSION,
+            FINGERPRINT_ALGORITHM,
+            "test-benchmark",
+            "1",
+            generator(),
+            BenchmarkSeed::new(42),
+            configuration_bytes(),
+            configuration_fingerprint(),
+            &circuits,
+            experiment_identity(),
+            result_bytes(),
+            result_fingerprint,
+        );
 
-        let result =
-            ReproducibilityValidator::production()
-                .validate(&input)
-                .expect("complete validation should succeed");
+        let result = ReproducibilityValidator::production()
+            .validate(&input)
+            .expect("complete validation should succeed");
 
         assert_eq!(result.circuit_count, 1);
         assert!(result.is_completed_result());
@@ -2222,38 +1967,30 @@ mod tests {
 
     #[test]
     fn zero_seed_is_warning_not_error() {
-        let input =
-            ReproducibilityValidationInput::configuration_only(
-                REPRODUCIBILITY_SCHEMA_VERSION,
-                FINGERPRINT_ALGORITHM,
-                "test-benchmark",
-                "1",
-                &generator(),
-                BenchmarkSeed::new(0),
-                configuration_bytes(),
-                configuration_fingerprint(),
-                experiment_identity_for_seed(0),
-            );
-
-        let result =
-            ReproducibilityValidator::production()
-                .validate_planned_experiment(&input)
-                .expect("zero seed remains reproducible");
-
-        assert!(
-            result
-                .warnings
-                .contains(&ReproducibilityWarning::ZeroSeed)
+        let input = ReproducibilityValidationInput::configuration_only(
+            REPRODUCIBILITY_SCHEMA_VERSION,
+            FINGERPRINT_ALGORITHM,
+            "test-benchmark",
+            "1",
+            generator(),
+            BenchmarkSeed::new(0),
+            configuration_bytes(),
+            configuration_fingerprint(),
+            experiment_identity_for_seed(0),
         );
+
+        let result = ReproducibilityValidator::production()
+            .validate_planned_experiment(&input)
+            .expect("zero seed remains reproducible");
+
+        assert!(result.warnings.contains(&ReproducibilityWarning::ZeroSeed));
     }
 
-    fn experiment_identity_for_seed(
-        seed: u64,
-    ) -> ExperimentIdentity {
+    fn experiment_identity_for_seed(seed: u64) -> ExperimentIdentity {
         ExperimentIdentity::from_canonical_bytes(
             "test-benchmark",
             "1",
-            &generator(),
+            generator(),
             BenchmarkSeed::new(seed),
             &configuration_fingerprint().fingerprint(),
         )

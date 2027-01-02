@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -147,6 +146,17 @@ pub enum MemoryAccessOperation {
     Extension(String),
 }
 
+impl fmt::Display for MemoryAccessOperation {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Read => f.write_str("read"),
+            Self::Write => f.write_str("write"),
+            Self::ReadWrite => f.write_str("read-write"),
+            Self::Extension(name) => f.write_str(name),
+        }
+    }
+}
+
 impl MemoryAccessOperation {
     /// Return whether the built-in operation reads memory.
     ///
@@ -237,7 +247,7 @@ impl MemoryAccessRequest {
     /// This constructor preserves the supplied values. Port compatibility,
     /// address rank, and bounds are checked by [`validate_access`].
     #[must_use]
-    pub fn new(
+    pub const fn new(
         memory: MemoryId,
         port: MemoryPortId,
         operation: MemoryAccessOperation,
@@ -254,7 +264,7 @@ impl MemoryAccessRequest {
 
     /// Attach the canonical AST node representing this access.
     #[must_use]
-    pub fn with_source(mut self, source: NodeId) -> Self {
+    pub const fn with_source(mut self, source: NodeId) -> Self {
         self.source = Some(source);
         self
     }
@@ -571,12 +581,10 @@ pub fn validate_access(
     }
 
     let certainty = match &request.operation {
-        MemoryAccessOperation::Extension(name) => {
-            AccessCertainty::RequiresExtensionSemantics {
-                name: name.clone(),
-                address_reasons: unresolved,
-            }
-        }
+        MemoryAccessOperation::Extension(name) => AccessCertainty::RequiresExtensionSemantics {
+            name: name.clone(),
+            address_reasons: unresolved,
+        },
         _ if unresolved.is_empty() => AccessCertainty::StaticallyInBounds,
         _ => AccessCertainty::RequiresEvaluation {
             reasons: unresolved,
@@ -773,9 +781,7 @@ pub fn analyze_collision(
             }
         }
 
-        return MemoryCollisionAssessment::RequiresExtensionSemantics {
-            operations,
-        };
+        return MemoryCollisionAssessment::RequiresExtensionSemantics { operations };
     }
 
     let has_write_conflict = left_writes == Some(true) || right_writes == Some(true);
@@ -843,10 +849,7 @@ mod tests {
 
     #[test]
     fn dynamic_address_is_not_mistaken_for_a_constant() {
-        assert_eq!(
-            MemoryAddressTerm::dynamic(None).as_constant(),
-            None
-        );
+        assert_eq!(MemoryAddressTerm::dynamic(None).as_constant(), None);
     }
 
     #[test]

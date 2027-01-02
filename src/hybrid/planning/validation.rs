@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -83,9 +82,7 @@ use crate::hybrid::errors::{HybridError, HybridErrorCode};
 use crate::hybrid::graph::edges::HybridEdgeSet;
 use crate::hybrid::graph::model::HybridGraph;
 use crate::hybrid::graph::verify::{
-    HybridGraphVerifier,
-    HybridSemanticResolver,
-    VerificationReport,
+    HybridGraphVerifier, HybridSemanticResolver, VerificationReport,
 };
 use crate::hybrid::ids::HybridGraphId;
 
@@ -175,8 +172,7 @@ impl PlanValidationReport {
     /// Return whether unresolved optional extension semantics remain.
     #[must_use]
     pub fn has_unresolved_optional_extensions(&self) -> bool {
-        self.graph_verification
-            .has_unresolved_optional_extensions()
+        self.graph_verification.has_unresolved_optional_extensions()
     }
 }
 
@@ -303,12 +299,9 @@ impl HybridPlanValidator {
         // Use its structural or resolver-backed entry point rather than
         // reimplementing graph validation here.
         let graph_verification = match resolver {
-            Some(resolver) => HybridGraphVerifier::verify_with_resolver(
-                graph,
-                edges,
-                config,
-                resolver,
-            ),
+            Some(resolver) => {
+                HybridGraphVerifier::verify_with_resolver(graph, edges, config, resolver)
+            }
             None => HybridGraphVerifier::verify(graph, edges, config),
         }
         .map_err(|error| error.in_component("hybrid plan validation"))?;
@@ -366,27 +359,15 @@ mod tests {
 
     #[test]
     fn validation_work_estimate_supports_empty_intermediate_graphs() {
-        assert_eq!(
-            estimate_validation_steps(0, 0, 0, 0, 0),
-            Some(0)
-        );
+        assert_eq!(estimate_validation_steps(0, 0, 0, 0, 0), Some(0));
     }
 
     #[test]
     fn validation_work_estimate_detects_overflow() {
-        assert_eq!(
-            estimate_validation_steps(u128::MAX, 1, 0, 0, 0),
-            None
-        );
+        assert_eq!(estimate_validation_steps(u128::MAX, 1, 0, 0, 0), None);
 
-        assert_eq!(
-            estimate_validation_steps(0, u128::MAX, 0, 0, 0),
-            None
-        );
+        assert_eq!(estimate_validation_steps(0, u128::MAX, 0, 0, 0), None);
 
-        assert_eq!(
-            estimate_validation_steps(0, 0, 0, u128::MAX, 1),
-            None
-        );
+        assert_eq!(estimate_validation_steps(0, 0, 0, u128::MAX, 1), None);
     }
 }

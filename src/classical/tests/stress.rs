@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -55,8 +54,8 @@
 //! maximum. Production code must report operational failures safely.
 
 use crate::classical::compatibility::{
-    assess_compatibility, CompatibilityDescriptor, CompatibilityIssueCode,
-    CompatibilityProfile, CompatibilityStatus, CompatibilityVersion,
+    assess_compatibility, CompatibilityDescriptor, CompatibilityIssueCode, CompatibilityProfile,
+    CompatibilityStatus, CompatibilityVersion,
 };
 
 const TEST_DOMAIN: &str = "classical.ir";
@@ -71,14 +70,8 @@ fn descriptor(
     required: impl IntoIterator<Item = String>,
     optional: impl IntoIterator<Item = String>,
 ) -> CompatibilityDescriptor {
-    CompatibilityDescriptor::new(
-        TEST_DOMAIN,
-        contract,
-        semantics,
-        required,
-        optional,
-    )
-    .expect("stress-test descriptor must be valid")
+    CompatibilityDescriptor::new(TEST_DOMAIN, contract, semantics, required, optional)
+        .expect("stress-test descriptor must be valid")
 }
 
 fn profile(
@@ -86,13 +79,8 @@ fn profile(
     semantics: CompatibilityVersion,
     supported: impl IntoIterator<Item = String>,
 ) -> CompatibilityProfile {
-    CompatibilityProfile::new(
-        TEST_DOMAIN,
-        contract,
-        semantics,
-        supported,
-    )
-    .expect("stress-test profile must be valid")
+    CompatibilityProfile::new(TEST_DOMAIN, contract, semantics, supported)
+        .expect("stress-test profile must be valid")
 }
 
 fn feature_name(index: usize) -> String {
@@ -103,9 +91,7 @@ fn all_features(count: usize) -> Vec<String> {
     (0..count).map(feature_name).collect()
 }
 
-fn compatible_pair(
-    features: Vec<String>,
-) -> (CompatibilityDescriptor, CompatibilityProfile) {
+fn compatible_pair(features: Vec<String>) -> (CompatibilityDescriptor, CompatibilityProfile) {
     let artifact = descriptor(
         version(1, 4, 0),
         version(2, 3, 0),
@@ -113,11 +99,7 @@ fn compatible_pair(
         std::iter::empty(),
     );
 
-    let consumer = profile(
-        version(1, 4, 9),
-        version(2, 3, 7),
-        features,
-    );
+    let consumer = profile(version(1, 4, 9), version(2, 3, 7), features);
 
     (artifact, consumer)
 }
@@ -160,11 +142,7 @@ fn a_missing_required_feature_is_not_silently_accepted() {
         required,
         std::iter::empty(),
     );
-    let consumer = profile(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        supported,
-    );
+    let consumer = profile(version(1, 0, 0), version(1, 0, 0), supported);
 
     let report = assess_compatibility(&artifact, &consumer);
 
@@ -173,8 +151,7 @@ fn a_missing_required_feature_is_not_silently_accepted() {
     assert!(report.has_blocking_issues());
 
     assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingRequiredFeature
-            && issue.subject() == missing
+        issue.code() == CompatibilityIssueCode::MissingRequiredFeature && issue.subject() == missing
     }));
 }
 
@@ -189,19 +166,16 @@ fn many_missing_required_features_are_all_reported() {
         required,
         std::iter::empty(),
     );
-    let consumer = profile(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        std::iter::empty(),
-    );
+    let consumer = profile(version(1, 0, 0), version(1, 0, 0), std::iter::empty());
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
     assert_eq!(report.issues().len(), count);
-    assert!(report.issues().iter().all(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingRequiredFeature
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .all(|issue| { issue.code() == CompatibilityIssueCode::MissingRequiredFeature }));
 }
 
 #[test]
@@ -215,24 +189,18 @@ fn many_missing_optional_features_produce_warnings_not_blocking_errors() {
         std::iter::empty(),
         optional,
     );
-    let consumer = profile(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        std::iter::empty(),
-    );
+    let consumer = profile(version(1, 0, 0), version(1, 0, 0), std::iter::empty());
 
     let report = assess_compatibility(&artifact, &consumer);
 
-    assert_eq!(
-        report.status(),
-        CompatibilityStatus::CompatibleWithWarnings
-    );
+    assert_eq!(report.status(), CompatibilityStatus::CompatibleWithWarnings);
     assert!(report.is_compatible());
     assert!(!report.has_blocking_issues());
     assert_eq!(report.issues().len(), count);
-    assert!(report.issues().iter().all(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingOptionalFeature
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .all(|issue| { issue.code() == CompatibilityIssueCode::MissingOptionalFeature }));
 }
 
 #[test]
@@ -240,32 +208,25 @@ fn required_and_optional_feature_sets_scale_independently() {
     let required_count = 1_024;
     let optional_count = 1_024;
 
-    let required = (0..required_count)
-        .map(|index| format!("classical.required.feature_{index}"));
-    let optional = (0..optional_count)
-        .map(|index| format!("classical.optional.feature_{index}"));
+    let required = (0..required_count).map(|index| format!("classical.required.feature_{index}"));
+    let optional = (0..optional_count).map(|index| format!("classical.optional.feature_{index}"));
 
-    let artifact = descriptor(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        required,
-        optional,
-    );
+    let artifact = descriptor(version(1, 0, 0), version(1, 0, 0), required, optional);
 
     let consumer = profile(
         version(1, 0, 0),
         version(1, 0, 0),
-        (0..required_count)
-            .map(|index| format!("classical.required.feature_{index}")),
+        (0..required_count).map(|index| format!("classical.required.feature_{index}")),
     );
 
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::CompatibleWithWarnings);
     assert_eq!(report.issues().len(), optional_count);
-    assert!(report.issues().iter().all(|issue| {
-        issue.code() == CompatibilityIssueCode::MissingOptionalFeature
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .all(|issue| { issue.code() == CompatibilityIssueCode::MissingOptionalFeature }));
 }
 
 #[test]
@@ -322,18 +283,15 @@ fn feature_input_order_does_not_change_the_report() {
         .cloned()
         .collect();
 
-    let consumer = profile(
-        version(1, 2, 1),
-        version(3, 4, 1),
-        supported,
-    );
+    let consumer = profile(version(1, 2, 1), version(3, 4, 1), supported);
 
     let first_report = assess_compatibility(&first_artifact, &consumer);
     let second_report = assess_compatibility(&second_artifact, &consumer);
 
     assert_eq!(first_report, second_report);
     assert_eq!(first_report.status(), CompatibilityStatus::Incompatible);
-    assert_eq!(first_report.issues().len(), 1_500 - 1_499 + 1);
+    // Exactly one required feature (number 1499) is unsupported.
+    assert_eq!(first_report.issues().len(), 1);
 }
 
 #[test]
@@ -359,11 +317,7 @@ fn very_long_valid_feature_identifiers_are_not_truncated() {
         [long_feature.clone()],
         std::iter::empty(),
     );
-    let consumer = profile(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        [long_feature.clone()],
-    );
+    let consumer = profile(version(1, 0, 0), version(1, 0, 0), [long_feature.clone()]);
 
     assert!(artifact.required_features().contains(&long_feature));
     assert!(consumer.supported_features().contains(&long_feature));
@@ -375,13 +329,16 @@ fn very_long_valid_feature_identifiers_are_not_truncated() {
 
 #[test]
 fn version_comparison_handles_numeric_boundaries_without_overflow() {
-    let minimum = version(0, 0, 0);
+    let minimum = version(u64::MAX, 0, 0);
     let maximum = version(u64::MAX, u64::MAX, u64::MAX);
     let same_major_newer_minor = version(u64::MAX, u64::MAX, 0);
     let different_major = version(u64::MAX - 1, u64::MAX, u64::MAX);
 
+    // The oldest minor of the largest major is supported by its newest.
     assert!(minimum.is_supported_by(maximum));
     assert!(same_major_newer_minor.is_supported_by(maximum));
+    // A different major is never supported, however far apart.
+    assert!(!version(0, 0, 0).is_supported_by(maximum));
     assert!(!maximum.is_supported_by(different_major));
     assert_eq!(maximum.compare(maximum), core::cmp::Ordering::Equal);
 }
@@ -395,11 +352,7 @@ fn patch_version_differences_do_not_create_false_incompatibility() {
         std::iter::empty(),
     );
 
-    let consumer = profile(
-        version(7, 12, 0),
-        version(9, 5, 0),
-        std::iter::empty(),
-    );
+    let consumer = profile(version(7, 12, 0), version(9, 5, 0), std::iter::empty());
 
     let report = assess_compatibility(&artifact, &consumer);
 
@@ -425,12 +378,14 @@ fn newer_minor_versions_are_reported_instead_of_wrapping() {
     let report = assess_compatibility(&artifact, &consumer);
 
     assert_eq!(report.status(), CompatibilityStatus::Incompatible);
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::ContractVersionTooNew
-    }));
-    assert!(report.issues().iter().any(|issue| {
-        issue.code() == CompatibilityIssueCode::SemanticVersionTooNew
-    }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::ContractVersionTooNew }));
+    assert!(report
+        .issues()
+        .iter()
+        .any(|issue| { issue.code() == CompatibilityIssueCode::SemanticVersionTooNew }));
 }
 
 #[test]
@@ -441,11 +396,7 @@ fn issue_codes_remain_machine_readable_under_stress() {
         ["classical.required.absent".to_owned()],
         std::iter::empty(),
     );
-    let consumer = profile(
-        version(1, 0, 0),
-        version(1, 0, 0),
-        std::iter::empty(),
-    );
+    let consumer = profile(version(1, 0, 0), version(1, 0, 0), std::iter::empty());
 
     let report = assess_compatibility(&artifact, &consumer);
     let issue = report
@@ -457,10 +408,7 @@ fn issue_codes_remain_machine_readable_under_stress() {
         issue.code().as_str(),
         "classical.compatibility.missing_required_feature"
     );
-    assert_eq!(
-        issue.code().to_string(),
-        issue.code().as_str()
-    );
+    assert_eq!(issue.code().to_string(), issue.code().as_str());
     assert_eq!(issue.subject(), "classical.required.absent");
     assert!(!issue.message().is_empty());
 }
@@ -475,15 +423,14 @@ fn extended_feature_scale_is_operator_configurable() {
     // Choose it according to the machine's available memory and test budget.
     let count = std::env::var("ZAMANI_STRESS_FEATURE_COUNT")
         .ok()
-        .map(|value| {
+        .map_or(50_000, |value| {
             value
                 .parse::<usize>()
                 .expect("ZAMANI_STRESS_FEATURE_COUNT must be a valid usize")
-        })
-        .unwrap_or(50_000);
+        });
 
     let features = all_features(count);
-    let (artifact, consumer) = compatible_pair(features.clone());
+    let (artifact, consumer) = compatible_pair(features);
 
     assert_eq!(artifact.required_features().len(), count);
     assert_eq!(consumer.supported_features().len(), count);

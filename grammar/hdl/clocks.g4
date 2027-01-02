@@ -391,8 +391,14 @@
  * ============================================================================
  */
 
+parser grammar Clocks;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 hdlClockDeclaration
-    : K_CLOCK
+    : CLOCK
       identifier
       hdlClockType?
       hdlClockSpecification?
@@ -544,7 +550,7 @@ hdlClockNamedBlock
  */
 
 hdlClockDomainDeclaration
-    : K_CLOCK
+    : CLOCK
       identifier
       identifier
       hdlClockDomainSpecification
@@ -753,7 +759,7 @@ hdlClockReferenceList
  */
 
 hdlClockGroupDeclaration
-    : K_CLOCK
+    : CLOCK
       identifier
       identifier
       LBRACE
@@ -948,7 +954,7 @@ hdlClockConstraintValue
  */
 
 hdlClockRequirement
-    : K_REQUIRES
+    : REQUIRES
       hdlExpression
       SEMICOLON?
     ;
@@ -964,7 +970,7 @@ hdlClockRequirement
  */
 
 hdlClockPreference
-    : K_PREFER
+    : PREFER
       hdlExpression
       SEMICOLON?
     ;
@@ -980,7 +986,7 @@ hdlClockPreference
  */
 
 hdlClockHint
-    : K_HINT
+    : HINT
       hdlExpression
       SEMICOLON?
     ;
@@ -997,7 +1003,7 @@ hdlClockHint
  */
 
 hdlClockContract
-    : K_CONTRACT
+    : CONTRACT
       identifier
       LBRACE
       hdlClockContractItem*

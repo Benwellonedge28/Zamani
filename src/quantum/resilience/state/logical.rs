@@ -12,7 +12,9 @@
 //!
 //! The canonical logical-qubit identity is owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This module therefore uses that type directly and MUST NOT introduce
 //! another logical-qubit identifier type.
@@ -81,17 +83,23 @@
 //!
 //! A logical qubit is deliberately represented by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! Physical placement is intentionally absent from this file.
 //!
 //! For example, this module may know that:
 //!
-//!     QubitId(17) -> Recovering
+//! ```text
+//! QubitId(17) -> Recovering
+//! ```
 //!
 //! but it must NOT know that:
 //!
-//!     QubitId(17) -> PhysicalQubitId(42)
+//! ```text
+//! QubitId(17) -> PhysicalQubitId(42)
+//! ```
 //!
 //! That mapping belongs to routing/placement and may change during recovery.
 //!
@@ -183,7 +191,9 @@
 //!
 //! Canonical wire encoding belongs to:
 //!
-//!     crate::quantum::resilience::serialization
+//! ```text
+//! crate::quantum::resilience::serialization
+//! ```
 //!
 //! A serialized representation MUST preserve:
 //!
@@ -291,10 +301,11 @@ use crate::quantum::ir::qubit::QubitId;
 ///
 /// `Quarantined` is intentionally not automatically returned to `Active`;
 /// an explicit recovery/verification decision is required.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LogicalResourceState {
     /// The logical qubit is known to the state store but has not yet been
     /// admitted into active execution.
+    #[default]
     Uninitialized,
 
     /// The logical qubit is available for execution.
@@ -418,17 +429,8 @@ impl LogicalResourceState {
     pub const fn requires_intervention(self) -> bool {
         matches!(
             self,
-            Self::Uninitialized
-                | Self::Suspended
-                | Self::Recovering
-                | Self::Quarantined
+            Self::Uninitialized | Self::Suspended | Self::Recovering | Self::Quarantined
         )
-    }
-}
-
-impl Default for LogicalResourceState {
-    fn default() -> Self {
-        Self::Uninitialized
     }
 }
 
@@ -454,6 +456,10 @@ pub struct LogicalStateTransition {
 
 impl LogicalStateTransition {
     /// Creates and validates a state transition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal.
     pub const fn new(
         from: LogicalResourceState,
         to: LogicalResourceState,
@@ -510,11 +516,8 @@ impl LogicalResourceEntry {
     ///
     /// This is primarily intended for checkpoint restoration and deterministic
     /// deserialization.
-    pub const fn from_parts(
-        id: QubitId,
-        state: LogicalResourceState,
-        generation: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_parts(id: QubitId, state: LogicalResourceState, generation: u64) -> Self {
         Self {
             id,
             state,
@@ -563,11 +566,7 @@ impl LogicalResourceEntry {
 
 impl fmt::Display for LogicalResourceEntry {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}:{}@{}",
-            self.id, self.state, self.generation
-        )
+        write!(formatter, "{}:{}@{}", self.id, self.state, self.generation)
     }
 }
 
@@ -590,7 +589,7 @@ pub struct LogicalStateSnapshot {
 impl LogicalStateSnapshot {
     /// Creates a snapshot from an ordered map.
     #[must_use]
-    pub fn from_entries(entries: BTreeMap<QubitId, LogicalResourceEntry>) -> Self {
+    pub const fn from_entries(entries: BTreeMap<QubitId, LogicalResourceEntry>) -> Self {
         Self { entries }
     }
 
@@ -613,9 +612,7 @@ impl LogicalStateSnapshot {
     }
 
     /// Returns deterministic snapshot iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&QubitId, &LogicalResourceEntry)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (&QubitId, &LogicalResourceEntry)> + '_ {
         self.entries.iter()
     }
 
@@ -623,7 +620,7 @@ impl LogicalStateSnapshot {
     ///
     /// The returned reference cannot mutate the snapshot.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
+    pub const fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
         &self.entries
     }
 
@@ -660,7 +657,7 @@ pub struct LogicalStateStore {
 impl LogicalStateStore {
     /// Creates an empty logical state store.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -670,6 +667,10 @@ impl LogicalStateStore {
     ///
     /// The input must not contain an entry whose key differs from its embedded
     /// logical identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a map key and embedded logical identity differ.
     pub fn from_entries(
         entries: BTreeMap<QubitId, LogicalResourceEntry>,
     ) -> Result<Self, LogicalStateError> {
@@ -724,7 +725,7 @@ impl LogicalStateStore {
     ///
     /// This is useful to checkpoint/serialization layers.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
+    pub const fn entries(&self) -> &BTreeMap<QubitId, LogicalResourceEntry> {
         &self.entries
     }
 
@@ -747,6 +748,10 @@ impl LogicalStateStore {
     /// Initial state must be `Uninitialized`, `Ready`, or `Verified`.
     /// Creating a resource directly in a recovery/isolation state would bypass
     /// the resilience lifecycle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the supplied initial state would bypass the lifecycle.
     pub fn insert(
         &mut self,
         id: QubitId,
@@ -775,10 +780,11 @@ impl LogicalStateStore {
     /// Removal is a state-store operation, not a physical-resource
     /// deallocation. Higher-level lifecycle code must decide whether removal is
     /// semantically permitted.
-    pub fn remove(
-        &mut self,
-        id: QubitId,
-    ) -> Result<LogicalResourceEntry, LogicalStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
+    pub fn remove(&mut self, id: QubitId) -> Result<LogicalResourceEntry, LogicalStateError> {
         self.entries
             .remove(&id)
             .ok_or(LogicalStateError::UnknownLogicalQubit { id })
@@ -793,10 +799,11 @@ impl LogicalStateStore {
     }
 
     /// Returns the current state of one logical qubit.
-    pub fn state(
-        &self,
-        id: QubitId,
-    ) -> Result<LogicalResourceState, LogicalStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
+    pub fn state(&self, id: QubitId) -> Result<LogicalResourceState, LogicalStateError> {
         self.entries
             .get(&id)
             .map(|entry| entry.state())
@@ -804,6 +811,10 @@ impl LogicalStateStore {
     }
 
     /// Returns the current generation of one logical qubit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn generation(&self, id: QubitId) -> Result<u64, LogicalStateError> {
         self.entries
             .get(&id)
@@ -813,6 +824,10 @@ impl LogicalStateStore {
 
     /// Determines whether a transition is currently legal without mutating
     /// state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked.
     pub fn can_transition(
         &self,
         id: QubitId,
@@ -827,6 +842,10 @@ impl LogicalStateStore {
     }
 
     /// Computes the next state without mutating this store.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal; or when `state` fails.
     pub fn next_state(
         &self,
         id: QubitId,
@@ -835,10 +854,7 @@ impl LogicalStateStore {
         let current = self.state(id)?;
 
         if !is_valid_transition(current, to) {
-            return Err(LogicalStateError::InvalidTransition {
-                from: current,
-                to,
-            });
+            return Err(LogicalStateError::InvalidTransition { from: current, to });
         }
 
         Ok(to)
@@ -847,6 +863,10 @@ impl LogicalStateStore {
     /// Transitions one logical qubit.
     ///
     /// The generation is incremented exactly once on success.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; a requested lifecycle transition is not legal; a generation counter cannot be incremented further; or when `get_mut` fails.
     pub fn transition(
         &mut self,
         id: QubitId,
@@ -878,6 +898,10 @@ impl LogicalStateStore {
     ///
     /// This allows higher layers to detect stale decisions without requiring
     /// locks.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; an optimistic transition used stale state; a requested lifecycle transition is not legal; a generation counter cannot be incremented further; or when `get_mut` fails.
     pub fn transition_if_generation(
         &mut self,
         id: QubitId,
@@ -930,6 +954,10 @@ impl LogicalStateStore {
     /// ```
     ///
     /// within one transaction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: the requested logical qubit is not tracked; a requested lifecycle transition is not legal; a generation counter cannot be incremented further.
     pub fn transition_many<I>(
         &mut self,
         transitions: I,
@@ -941,12 +969,9 @@ impl LogicalStateStore {
         let mut result: Vec<LogicalStateTransition> = Vec::new();
 
         for (id, to) in transitions {
-            let current = match self.entries.get(&id).copied() {
-                Some(entry) => entry,
-                None => {
-                    rollback_entries(&mut self.entries, &journal);
-                    return Err(LogicalStateError::UnknownLogicalQubit { id });
-                }
+            let Some(current) = self.entries.get(&id).copied() else {
+                rollback_entries(&mut self.entries, &journal);
+                return Err(LogicalStateError::UnknownLogicalQubit { id });
             };
 
             if !is_valid_transition(current.state(), to) {
@@ -957,21 +982,14 @@ impl LogicalStateStore {
                 });
             }
 
-            let next_generation = match current.generation().checked_add(1) {
-                Some(generation) => generation,
-                None => {
-                    rollback_entries(&mut self.entries, &journal);
-                    return Err(LogicalStateError::GenerationOverflow { id });
-                }
+            let Some(next_generation) = current.generation().checked_add(1) else {
+                rollback_entries(&mut self.entries, &journal);
+                return Err(LogicalStateError::GenerationOverflow { id });
             };
 
             journal.push((id, current));
 
-            let updated = LogicalResourceEntry::from_parts(
-                id,
-                to,
-                next_generation,
-            );
+            let updated = LogicalResourceEntry::from_parts(id, to, next_generation);
 
             self.entries.insert(id, updated);
             result.push(LogicalStateTransition {
@@ -990,6 +1008,10 @@ impl LogicalStateStore {
     /// logical resource represented by this state context.
     ///
     /// It remains transactional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a requested lifecycle transition is not legal; or when `transition_many` fails.
     pub fn transition_all(
         &mut self,
         from: LogicalResourceState,
@@ -1035,10 +1057,11 @@ impl LogicalStateStore {
     /// Replaces the current state with a previously validated snapshot.
     ///
     /// The snapshot must contain self-consistent key/identity pairs.
-    pub fn restore(
-        &mut self,
-        snapshot: LogicalStateSnapshot,
-    ) -> Result<(), LogicalStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalStateError`] in these cases: a map key and embedded logical identity differ.
+    pub fn restore(&mut self, snapshot: LogicalStateSnapshot) -> Result<(), LogicalStateError> {
         for (key, entry) in snapshot.entries() {
             if *key != entry.id() {
                 return Err(LogicalStateError::IdentityMismatch {
@@ -1068,27 +1091,21 @@ impl LogicalStateStore {
     /// quantification rule.
     #[must_use]
     pub fn all_in_state(&self, state: LogicalResourceState) -> bool {
-        self.entries
-            .values()
-            .all(|entry| entry.state() == state)
+        self.entries.values().all(|entry| entry.state() == state)
     }
 
     /// Returns whether at least one tracked logical resource is in the
     /// specified state.
     #[must_use]
     pub fn any_in_state(&self, state: LogicalResourceState) -> bool {
-        self.entries
-            .values()
-            .any(|entry| entry.state() == state)
+        self.entries.values().any(|entry| entry.state() == state)
     }
 
     /// Returns whether every tracked logical resource currently accepts
     /// execution.
     #[must_use]
     pub fn all_execution_ready(&self) -> bool {
-        self.entries
-            .values()
-            .all(|entry| entry.accepts_execution())
+        self.entries.values().all(|entry| entry.accepts_execution())
     }
 
     /// Returns whether any logical resource requires resilience intervention.
@@ -1118,15 +1135,11 @@ impl LogicalStateStore {
 /// Higher-level policy may impose *additional* restrictions, but it must not
 /// silently bypass this lifecycle invariant.
 #[must_use]
-pub const fn is_valid_transition(
-    from: LogicalResourceState,
-    to: LogicalResourceState,
-) -> bool {
+pub const fn is_valid_transition(from: LogicalResourceState, to: LogicalResourceState) -> bool {
     match from {
         LogicalResourceState::Uninitialized => matches!(
             to,
-            LogicalResourceState::Ready
-                | LogicalResourceState::Retired
+            LogicalResourceState::Ready | LogicalResourceState::Retired
         ),
 
         LogicalResourceState::Ready => matches!(
@@ -1175,8 +1188,7 @@ pub const fn is_valid_transition(
 
         LogicalResourceState::Quarantined => matches!(
             to,
-            LogicalResourceState::Recovering
-                | LogicalResourceState::Retired
+            LogicalResourceState::Recovering | LogicalResourceState::Retired
         ),
 
         LogicalResourceState::Retired => false,
@@ -1268,10 +1280,7 @@ impl fmt::Display for LogicalStateError {
             }
 
             Self::GenerationOverflow { id } => {
-                write!(
-                    formatter,
-                    "logical state generation overflow for {id}"
-                )
+                write!(formatter, "logical state generation overflow for {id}")
             }
 
             Self::GenerationConflict {
@@ -1326,10 +1335,7 @@ mod tests {
 
     #[test]
     fn state_ordinals_are_stable() {
-        assert_eq!(
-            LogicalResourceState::Uninitialized.ordinal(),
-            0
-        );
+        assert_eq!(LogicalResourceState::Uninitialized.ordinal(), 0);
         assert_eq!(LogicalResourceState::Ready.ordinal(), 1);
         assert_eq!(LogicalResourceState::Active.ordinal(), 2);
         assert_eq!(LogicalResourceState::Suspended.ordinal(), 3);
@@ -1400,10 +1406,7 @@ mod tests {
             LogicalResourceState::Verified
         );
 
-        assert_eq!(
-            store.generation(q(0)).expect("generation exists"),
-            4
-        );
+        assert_eq!(store.generation(q(0)).expect("generation exists"), 4);
     }
 
     #[test]
@@ -1426,10 +1429,7 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            store.entry(q(0)).expect("entry exists"),
-            before
-        );
+        assert_eq!(store.entry(q(0)).expect("entry exists"), before);
     }
 
     #[test]
@@ -1471,19 +1471,11 @@ mod tests {
         let generation = store.generation(q(1)).expect("generation");
 
         store
-            .transition_if_generation(
-                q(1),
-                generation,
-                LogicalResourceState::Active,
-            )
+            .transition_if_generation(q(1), generation, LogicalResourceState::Active)
             .expect("current generation must work");
 
         let error = store
-            .transition_if_generation(
-                q(1),
-                generation,
-                LogicalResourceState::Suspended,
-            )
+            .transition_if_generation(q(1), generation, LogicalResourceState::Suspended)
             .expect_err("stale generation must fail");
 
         assert_eq!(
@@ -1511,14 +1503,8 @@ mod tests {
             .expect("transaction must succeed");
 
         assert_eq!(result.len(), 2);
-        assert_eq!(
-            store.state(q(0)).expect("q0"),
-            LogicalResourceState::Ready
-        );
-        assert_eq!(
-            store.state(q(1)).expect("q1"),
-            LogicalResourceState::Ready
-        );
+        assert_eq!(store.state(q(0)).expect("q0"), LogicalResourceState::Ready);
+        assert_eq!(store.state(q(1)).expect("q1"), LogicalResourceState::Ready);
     }
 
     #[test]
@@ -1546,14 +1532,8 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            store.entry(q(0)).expect("q0"),
-            before_q0
-        );
-        assert_eq!(
-            store.entry(q(1)).expect("q1"),
-            before_q1
-        );
+        assert_eq!(store.entry(q(0)).expect("q0"), before_q0);
+        assert_eq!(store.entry(q(1)).expect("q1"), before_q1);
     }
 
     #[test]
@@ -1576,10 +1556,7 @@ mod tests {
             store.state(q(7)).expect("q7"),
             LogicalResourceState::Verified
         );
-        assert_eq!(
-            store.generation(q(7)).expect("generation"),
-            4
-        );
+        assert_eq!(store.generation(q(7)).expect("generation"), 4);
     }
 
     #[test]
@@ -1594,10 +1571,7 @@ mod tests {
         }
 
         let count = store
-            .transition_all(
-                LogicalResourceState::Ready,
-                LogicalResourceState::Active,
-            )
+            .transition_all(LogicalResourceState::Ready, LogicalResourceState::Active)
             .expect("transition all");
 
         assert_eq!(count, 8);
@@ -1609,10 +1583,7 @@ mod tests {
         let mut store = LogicalStateStore::new();
 
         let count = store
-            .transition_all(
-                LogicalResourceState::Ready,
-                LogicalResourceState::Active,
-            )
+            .transition_all(LogicalResourceState::Ready, LogicalResourceState::Active)
             .expect("empty store");
 
         assert_eq!(count, 0);
@@ -1628,8 +1599,7 @@ mod tests {
 
         let snapshot = store.snapshot();
 
-        let ids: Vec<QubitId> =
-            snapshot.iter().map(|(id, _)| *id).collect();
+        let ids: Vec<QubitId> = snapshot.iter().map(|(id, _)| *id).collect();
 
         assert_eq!(ids, vec![q(2), q(50), q(100)]);
     }
@@ -1650,9 +1620,7 @@ mod tests {
 
         let mut restored = LogicalStateStore::new();
 
-        restored
-            .restore(snapshot.clone())
-            .expect("restore");
+        restored.restore(snapshot.clone()).expect("restore");
 
         assert_eq!(restored.snapshot(), snapshot);
     }
@@ -1680,15 +1648,9 @@ mod tests {
             .transition(q(1), LogicalResourceState::Active)
             .expect("active");
 
-        assert_eq!(
-            store.count_state(LogicalResourceState::Active),
-            2
-        );
+        assert_eq!(store.count_state(LogicalResourceState::Active), 2);
 
-        assert_eq!(
-            store.count_state(LogicalResourceState::Ready),
-            3
-        );
+        assert_eq!(store.count_state(LogicalResourceState::Ready), 3);
 
         assert!(store.any_in_state(LogicalResourceState::Active));
         assert!(!store.all_in_state(LogicalResourceState::Active));
@@ -1703,23 +1665,17 @@ mod tests {
             .transition(q(999), LogicalResourceState::Ready)
             .expect_err("unknown qubit must fail");
 
-        assert_eq!(
-            error,
-            LogicalStateError::UnknownLogicalQubit { id: q(999) }
-        );
+        assert_eq!(error, LogicalStateError::UnknownLogicalQubit { id: q(999) });
     }
 
     #[test]
     fn identity_mismatch_is_rejected() {
         let mut entries = BTreeMap::new();
 
-        entries.insert(
-            q(1),
-            LogicalResourceEntry::new(q(2)),
-        );
+        entries.insert(q(1), LogicalResourceEntry::new(q(2)));
 
-        let error = LogicalStateStore::from_entries(entries)
-            .expect_err("identity mismatch must fail");
+        let error =
+            LogicalStateStore::from_entries(entries).expect_err("identity mismatch must fail");
 
         assert_eq!(
             error,
@@ -1760,32 +1716,16 @@ mod tests {
 
     #[test]
     fn state_properties_are_semantically_consistent() {
-        assert!(
-            LogicalResourceState::Ready.is_execution_ready()
-        );
-        assert!(
-            LogicalResourceState::Active.is_execution_ready()
-        );
-        assert!(
-            LogicalResourceState::Verified.is_execution_ready()
-        );
+        assert!(LogicalResourceState::Ready.is_execution_ready());
+        assert!(LogicalResourceState::Active.is_execution_ready());
+        assert!(LogicalResourceState::Verified.is_execution_ready());
 
-        assert!(
-            !LogicalResourceState::Recovering.is_execution_ready()
-        );
-        assert!(
-            !LogicalResourceState::Quarantined.is_execution_ready()
-        );
+        assert!(!LogicalResourceState::Recovering.is_execution_ready());
+        assert!(!LogicalResourceState::Quarantined.is_execution_ready());
 
-        assert!(
-            LogicalResourceState::Recovering.requires_intervention()
-        );
-        assert!(
-            LogicalResourceState::Quarantined.requires_intervention()
-        );
+        assert!(LogicalResourceState::Recovering.requires_intervention());
+        assert!(LogicalResourceState::Quarantined.requires_intervention());
 
-        assert!(
-            LogicalResourceState::Retired.is_terminal()
-        );
+        assert!(LogicalResourceState::Retired.is_terminal());
     }
 }

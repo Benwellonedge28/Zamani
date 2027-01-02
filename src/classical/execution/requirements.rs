@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -106,9 +105,7 @@ use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint, ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
 /// Result type for classical execution requirement operations.
 pub type ExecutionRequirementsResult<T> = Result<T, ExecutionRequirementsError>;
@@ -238,10 +235,7 @@ pub struct CapabilityRequirementEntry {
 impl CapabilityRequirementEntry {
     /// Construct a capability requirement entry.
     #[must_use]
-    pub const fn new(
-        requirement: CapabilityRequirement,
-        source_node: Option<NodeId>,
-    ) -> Self {
+    pub const fn new(requirement: CapabilityRequirement, source_node: Option<NodeId>) -> Self {
         Self {
             requirement,
             source_node,
@@ -366,25 +360,25 @@ impl ExecutionRequirements {
 
     /// Return the number of resource requirements.
     #[must_use]
-    pub fn resource_requirement_count(&self) -> usize {
+    pub const fn resource_requirement_count(&self) -> usize {
         self.resource_requirements.len()
     }
 
     /// Return the number of resource constraints.
     #[must_use]
-    pub fn resource_constraint_count(&self) -> usize {
+    pub const fn resource_constraint_count(&self) -> usize {
         self.resource_constraints.len()
     }
 
     /// Return the number of capability requirements.
     #[must_use]
-    pub fn capability_requirement_count(&self) -> usize {
+    pub const fn capability_requirement_count(&self) -> usize {
         self.capability_requirements.len()
     }
 
     /// Return the number of recorded preparation issues.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -393,7 +387,11 @@ impl ExecutionRequirements {
     /// A successful result certifies only that this aggregate has no recorded
     /// preparation issues. It does not certify that symbolic quantities have
     /// been evaluated or that any execution target is feasible.
-    pub fn ensure_complete(&self) -> ExecutionRequirementsResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn ensure_complete(&self) -> ExecutionRequirementsResult<()> {
         if self.is_complete() {
             Ok(())
         } else {
@@ -427,8 +425,7 @@ impl ExecutionRequirements {
     pub fn append(&mut self, other: Self) {
         self.resource_requirements
             .extend(other.resource_requirements);
-        self.resource_constraints
-            .extend(other.resource_constraints);
+        self.resource_constraints.extend(other.resource_constraints);
         self.capability_requirements
             .extend(other.capability_requirements);
         self.issues.extend(other.issues);
@@ -473,7 +470,10 @@ mod tests {
         let requirements = ExecutionRequirements::new();
 
         assert!(requirements.is_complete());
-        assert_eq!(requirements.completeness(), RequirementsCompleteness::Complete);
+        assert_eq!(
+            requirements.completeness(),
+            RequirementsCompleteness::Complete
+        );
         assert_eq!(requirements.resource_requirement_count(), 0);
         assert_eq!(requirements.resource_constraint_count(), 0);
         assert_eq!(requirements.capability_requirement_count(), 0);
@@ -506,10 +506,7 @@ mod tests {
             "The configured analysis budget was exhausted.",
         );
 
-        assert_eq!(
-            issue.code(),
-            "classical.requirements.budget_exhausted"
-        );
+        assert_eq!(issue.code(), "classical.requirements.budget_exhausted");
         assert_eq!(issue.kind(), RequirementIssueKind::BudgetExhausted);
     }
 
@@ -549,10 +546,7 @@ mod tests {
         left.append(right);
 
         assert_eq!(left.issue_count(), 2);
-        assert_eq!(
-            left.issues()[0].kind(),
-            RequirementIssueKind::MissingInput
-        );
+        assert_eq!(left.issues()[0].kind(), RequirementIssueKind::MissingInput);
         assert_eq!(
             left.issues()[1].kind(),
             RequirementIssueKind::UnsupportedFeature

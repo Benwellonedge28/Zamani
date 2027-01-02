@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -178,11 +177,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::jit::engine::{
-    CompiledJitArtifact,
-    JitCacheKey,
-    JitCodeCache,
-};
+use crate::zur::jit::engine::{CompiledJitArtifact, JitCacheKey, JitCodeCache};
 
 // ============================================================================
 // API VERSION
@@ -199,38 +194,29 @@ const COMPONENT: &str = "zur.jit.invalidation";
 // ============================================================================
 
 /// Creates an invalidation input error.
-fn invalidation_input_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn invalidation_input_error(message: impl Into<String>) -> ZurError {
     ZurError::invalid_input(message)
         .with_component(COMPONENT)
         .with_operation("invalidate")
 }
 
 /// Creates an invalidation compatibility error.
-fn invalidation_compatibility_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn invalidation_compatibility_error(message: impl Into<String>) -> ZurError {
     ZurError::compatibility(message)
         .with_component(COMPONENT)
         .with_operation("validate_publication")
 }
 
 /// Creates an invalidation resource error.
-fn invalidation_resource_error(
-    message: impl Into<String>,
-) -> ZurError {
+fn invalidation_resource_error(message: impl Into<String>) -> ZurError {
     ZurError::internal(message)
         .with_component(COMPONENT)
         .with_operation("allocate_invalidation_state")
 }
 
 /// Creates an invalidation internal error.
-fn invalidation_internal_error(
-    message: impl Into<String>,
-) -> ZurError {
-    ZurError::internal(message)
-        .with_component(COMPONENT)
+fn invalidation_internal_error(message: impl Into<String>) -> ZurError {
+    ZurError::internal(message).with_component(COMPONENT)
 }
 
 // ============================================================================
@@ -241,22 +227,17 @@ fn invalidation_internal_error(
 ///
 /// Identity interpretation belongs to the authority that supplies it.
 /// This function validates representation only.
-fn validate_identity(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identity(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(invalidation_input_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(invalidation_input_error(format!(
+            "{description} must not be empty"
+        )));
     }
 
     if value.trim() != value {
-        return Err(invalidation_input_error(
-            format!(
-                "{description} contains surrounding whitespace"
-            ),
-        ));
+        return Err(invalidation_input_error(format!(
+            "{description} contains surrounding whitespace"
+        )));
     }
 
     Ok(())
@@ -273,34 +254,24 @@ fn validate_identity(
 ///
 /// This does not establish that the named subsystem or capability
 /// exists or is currently available.
-fn validate_namespaced_identity(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_namespaced_identity(value: &str, description: &str) -> ZurResult<()> {
     validate_identity(value, description)?;
 
     let mut segments = 0usize;
 
     for segment in value.split('.') {
         if segment.is_empty() {
-            return Err(invalidation_input_error(
-                format!(
-                    "{description} contains an empty namespace segment"
-                ),
-            ));
+            return Err(invalidation_input_error(format!(
+                "{description} contains an empty namespace segment"
+            )));
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
-            return Err(invalidation_input_error(
-                format!(
-                    "{description} contains an invalid character"
-                ),
-            ));
+            return Err(invalidation_input_error(format!(
+                "{description} contains an invalid character"
+            )));
         }
 
         if segment.starts_with('-')
@@ -308,22 +279,18 @@ fn validate_namespaced_identity(
             || segment.ends_with('-')
             || segment.ends_with('_')
         {
-            return Err(invalidation_input_error(
-                format!(
-                    "{description} contains an invalid segment boundary"
-                ),
-            ));
+            return Err(invalidation_input_error(format!(
+                "{description} contains an invalid segment boundary"
+            )));
         }
 
         segments += 1;
     }
 
     if segments < 2 {
-        return Err(invalidation_input_error(
-            format!(
-                "{description} must contain a namespace"
-            ),
-        ));
+        return Err(invalidation_input_error(format!(
+            "{description} must contain a namespace"
+        )));
     }
 
     Ok(())
@@ -354,15 +321,10 @@ pub struct InvalidationSubject(String);
 
 impl InvalidationSubject {
     /// Creates a validated invalidation subject.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identity(
-            &value,
-            "invalidation subject",
-        )?;
+        validate_namespaced_identity(&value, "invalidation subject")?;
 
         Ok(Self(value))
     }
@@ -375,10 +337,7 @@ impl InvalidationSubject {
 }
 
 impl fmt::Display for InvalidationSubject {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -397,15 +356,10 @@ pub struct InvalidationReason(String);
 
 impl InvalidationReason {
     /// Creates a validated invalidation reason.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> ZurResult<Self> {
+    pub fn new(value: impl Into<String>) -> ZurResult<Self> {
         let value = value.into();
 
-        validate_namespaced_identity(
-            &value,
-            "invalidation reason",
-        )?;
+        validate_namespaced_identity(&value, "invalidation reason")?;
 
         Ok(Self(value))
     }
@@ -449,26 +403,17 @@ impl JitInvalidationSnapshot {
 
     /// Returns the generation captured for a subject.
     #[must_use]
-    pub fn generation(
-        &self,
-        subject: &InvalidationSubject,
-    ) -> Option<u128> {
+    pub fn generation(&self, subject: &InvalidationSubject) -> Option<u128> {
         self.generations
-            .binary_search_by(|(candidate, _)| {
-                candidate.cmp(subject)
-            })
+            .binary_search_by(|(candidate, _)| candidate.cmp(subject))
             .ok()
             .map(|index| self.generations[index].1)
     }
 
     /// Returns the immutable subject identities.
     #[must_use]
-    pub fn subjects(
-        &self,
-    ) -> impl Iterator<Item = &InvalidationSubject> {
-        self.generations
-            .iter()
-            .map(|(subject, _)| subject)
+    pub fn subjects(&self) -> impl Iterator<Item = &InvalidationSubject> {
+        self.generations.iter().map(|(subject, _)| subject)
     }
 }
 
@@ -561,9 +506,7 @@ impl JitInvalidationPublication {
 
     /// Returns the published artifact, if successful.
     #[must_use]
-    pub fn artifact(
-        &self,
-    ) -> Option<&Arc<dyn CompiledJitArtifact>> {
+    pub fn artifact(&self) -> Option<&Arc<dyn CompiledJitArtifact>> {
         match self {
             Self::Published(artifact) => Some(artifact),
             Self::Stale { .. } => None,
@@ -586,43 +529,25 @@ impl JitInvalidationPublication {
 struct InvalidationState {
     generations: HashMap<InvalidationSubject, u128>,
 
-    dependents: HashMap<
-        InvalidationSubject,
-        HashSet<JitCacheKey>,
-    >,
+    dependents: HashMap<InvalidationSubject, HashSet<JitCacheKey>>,
 
-    key_subjects: HashMap<
-        JitCacheKey,
-        HashSet<InvalidationSubject>,
-    >,
+    key_subjects: HashMap<JitCacheKey, HashSet<InvalidationSubject>>,
 }
 
 impl InvalidationState {
     /// Returns the current generation, defaulting to the initial generation.
-    fn generation(
-        &self,
-        subject: &InvalidationSubject,
-    ) -> u128 {
-        self.generations
-            .get(subject)
-            .copied()
-            .unwrap_or(0)
+    fn generation(&self, subject: &InvalidationSubject) -> u128 {
+        self.generations.get(subject).copied().unwrap_or(0)
     }
 
     /// Removes one artifact identity from every dependency index.
-    fn remove_key(
-        &mut self,
-        key: &JitCacheKey,
-    ) {
-        let Some(subjects) = self.key_subjects.remove(key)
-        else {
+    fn remove_key(&mut self, key: &JitCacheKey) {
+        let Some(subjects) = self.key_subjects.remove(key) else {
             return;
         };
 
         for subject in subjects {
-            let remove_subject = if let Some(keys) =
-                self.dependents.get_mut(&subject)
-            {
+            let remove_subject = if let Some(keys) = self.dependents.get_mut(&subject) {
                 keys.remove(key);
                 keys.is_empty()
             } else {
@@ -641,38 +566,27 @@ impl InvalidationState {
         key: &JitCacheKey,
         subjects: &[InvalidationSubject],
     ) -> ZurResult<()> {
-        self.key_subjects
-            .try_reserve(1)
-            .map_err(|error| {
-                invalidation_resource_error(
-                    format!(
-                        "unable to reserve artifact dependency index: {error}"
-                    ),
-                )
-            })?;
+        self.key_subjects.try_reserve(1).map_err(|error| {
+            invalidation_resource_error(format!(
+                "unable to reserve artifact dependency index: {error}"
+            ))
+        })?;
 
         for subject in subjects {
             if !self.dependents.contains_key(subject) {
-                self.dependents
-                    .try_reserve(1)
-                    .map_err(|error| {
-                        invalidation_resource_error(
-                            format!(
-                                "unable to reserve subject dependency index: {error}"
-                            ),
-                        )
-                    })?;
+                self.dependents.try_reserve(1).map_err(|error| {
+                    invalidation_resource_error(format!(
+                        "unable to reserve subject dependency index: {error}"
+                    ))
+                })?;
             }
 
             if let Some(keys) = self.dependents.get_mut(subject) {
-                keys.try_reserve(1)
-                    .map_err(|error| {
-                        invalidation_resource_error(
-                            format!(
-                                "unable to reserve dependent artifact index: {error}"
-                            ),
-                        )
-                    })?;
+                keys.try_reserve(1).map_err(|error| {
+                    invalidation_resource_error(format!(
+                        "unable to reserve dependent artifact index: {error}"
+                    ))
+                })?;
             }
         }
 
@@ -686,11 +600,7 @@ impl InvalidationState {
     }
 
     /// Adds the dependency relationships for a published artifact.
-    fn insert_dependencies(
-        &mut self,
-        key: JitCacheKey,
-        subjects: &[InvalidationSubject],
-    ) {
+    fn insert_dependencies(&mut self, key: JitCacheKey, subjects: &[InvalidationSubject]) {
         let mut registered = HashSet::new();
 
         for subject in subjects {
@@ -724,10 +634,7 @@ pub struct JitInvalidationCoordinator {
 }
 
 impl fmt::Debug for JitInvalidationCoordinator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("JitInvalidationCoordinator")
             .finish_non_exhaustive()
@@ -751,11 +658,9 @@ impl JitInvalidationCoordinator {
 
     /// Acquires the coordinator state.
     fn lock(&self) -> ZurResult<MutexGuard<'_, InvalidationState>> {
-        self.state.lock().map_err(|_| {
-            invalidation_internal_error(
-                "invalidation coordinator mutex was poisoned",
-            )
-        })
+        self.state
+            .lock()
+            .map_err(|_| invalidation_internal_error("invalidation coordinator mutex was poisoned"))
     }
 
     /// Captures the current generations of compilation dependencies.
@@ -772,8 +677,7 @@ impl JitInvalidationCoordinator {
         &self,
         subjects: impl IntoIterator<Item = InvalidationSubject>,
     ) -> ZurResult<JitInvalidationSnapshot> {
-        let mut subjects: Vec<InvalidationSubject> =
-            subjects.into_iter().collect();
+        let mut subjects: Vec<InvalidationSubject> = subjects.into_iter().collect();
 
         if subjects.is_empty() {
             return Err(invalidation_input_error(
@@ -791,11 +695,9 @@ impl JitInvalidationCoordinator {
         generations
             .try_reserve_exact(subjects.len())
             .map_err(|error| {
-                invalidation_resource_error(
-                    format!(
-                        "unable to reserve invalidation snapshot: {error}"
-                    ),
-                )
+                invalidation_resource_error(format!(
+                    "unable to reserve invalidation snapshot: {error}"
+                ))
             })?;
 
         for subject in subjects {
@@ -804,9 +706,7 @@ impl JitInvalidationCoordinator {
             generations.push((subject, generation));
         }
 
-        Ok(JitInvalidationSnapshot {
-            generations,
-        })
+        Ok(JitInvalidationSnapshot { generations })
     }
 
     /// Checks whether a previously captured snapshot remains current.
@@ -815,10 +715,7 @@ impl JitInvalidationCoordinator {
     ///
     /// It does not reserve the right to publish an artifact.
     /// Use `publish_if_current` for the atomic publication operation.
-    pub fn is_current(
-        &self,
-        snapshot: &JitInvalidationSnapshot,
-    ) -> ZurResult<bool> {
+    pub fn is_current(&self, snapshot: &JitInvalidationSnapshot) -> ZurResult<bool> {
         if snapshot.is_empty() {
             return Err(invalidation_input_error(
                 "invalidation snapshot must not be empty",
@@ -827,11 +724,10 @@ impl JitInvalidationCoordinator {
 
         let state = self.lock()?;
 
-        Ok(snapshot.generations.iter().all(
-            |(subject, generation)| {
-                state.generation(subject) == *generation
-            },
-        ))
+        Ok(snapshot
+            .generations
+            .iter()
+            .all(|(subject, generation)| state.generation(subject) == *generation))
     }
 
     /// Atomically validates a compilation snapshot and publishes
@@ -897,10 +793,7 @@ impl JitInvalidationCoordinator {
                 .collect::<Vec<_>>(),
         )?;
 
-        let canonical = cache.insert_if_absent(
-            key,
-            artifact,
-        )?;
+        let canonical = cache.insert_if_absent(key, artifact)?;
 
         if canonical.cache_key() != key {
             // Do not leave a cache entry whose identity violates
@@ -918,14 +811,9 @@ impl JitInvalidationCoordinator {
             .map(|(subject, _)| subject.clone())
             .collect();
 
-        state.insert_dependencies(
-            key.clone(),
-            &subjects,
-        );
+        state.insert_dependencies(key.clone(), &subjects);
 
-        Ok(JitInvalidationPublication::Published(
-            canonical,
-        ))
+        Ok(JitInvalidationPublication::Published(canonical))
     }
 
     /// Invalidates all artifacts depending on a subject.
@@ -948,29 +836,17 @@ impl JitInvalidationCoordinator {
     ) -> ZurResult<JitInvalidationReport> {
         let mut state = self.lock()?;
 
-        let next_generation = state
-            .generation(&subject)
-            .checked_add(1)
-            .ok_or_else(|| {
-                invalidation_internal_error(
-                    "invalidation generation exhausted its representable range",
-                )
-            })?;
+        let next_generation = state.generation(&subject).checked_add(1).ok_or_else(|| {
+            invalidation_internal_error("invalidation generation exhausted its representable range")
+        })?;
 
-        state.generations
-            .try_reserve(1)
-            .map_err(|error| {
-                invalidation_resource_error(
-                    format!(
-                        "unable to reserve invalidation generation: {error}"
-                    ),
-                )
-            })?;
+        state.generations.try_reserve(1).map_err(|error| {
+            invalidation_resource_error(format!(
+                "unable to reserve invalidation generation: {error}"
+            ))
+        })?;
 
-        state.generations.insert(
-            subject.clone(),
-            next_generation,
-        );
+        state.generations.insert(subject.clone(), next_generation);
 
         let mut keys: Vec<JitCacheKey> = state
             .dependents
@@ -1050,26 +926,16 @@ impl JitInvalidationCoordinator {
     }
 
     /// Returns the number of artifacts depending on a subject.
-    pub fn dependent_artifacts(
-        &self,
-        subject: &InvalidationSubject,
-    ) -> ZurResult<usize> {
+    pub fn dependent_artifacts(&self, subject: &InvalidationSubject) -> ZurResult<usize> {
         let state = self.lock()?;
 
-        Ok(state
-            .dependents
-            .get(subject)
-            .map(HashSet::len)
-            .unwrap_or(0))
+        Ok(state.dependents.get(subject).map(HashSet::len).unwrap_or(0))
     }
 
     /// Returns the current generation of a subject.
     ///
     /// A subject not previously invalidated has generation zero.
-    pub fn current_generation(
-        &self,
-        subject: &InvalidationSubject,
-    ) -> ZurResult<u128> {
+    pub fn current_generation(&self, subject: &InvalidationSubject) -> ZurResult<u128> {
         let state = self.lock()?;
 
         Ok(state.generation(subject))
@@ -1124,26 +990,15 @@ mod tests {
 
     #[derive(Default)]
     struct TestCache {
-        entries: Mutex<
-            HashMap<
-                JitCacheKey,
-                Arc<dyn CompiledJitArtifact>,
-            >,
-        >,
+        entries: Mutex<HashMap<JitCacheKey, Arc<dyn CompiledJitArtifact>>>,
     }
 
     impl JitCodeCache for TestCache {
-        fn get(
-            &self,
-            key: &JitCacheKey,
-        ) -> ZurResult<
-            Option<Arc<dyn CompiledJitArtifact>>
-        > {
-            let entries = self.entries.lock().map_err(|_| {
-                invalidation_internal_error(
-                    "test cache mutex poisoned",
-                )
-            })?;
+        fn get(&self, key: &JitCacheKey) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>> {
+            let entries = self
+                .entries
+                .lock()
+                .map_err(|_| invalidation_internal_error("test cache mutex poisoned"))?;
 
             Ok(entries.get(key).cloned())
         }
@@ -1152,36 +1007,26 @@ mod tests {
             &self,
             key: &JitCacheKey,
             artifact: Arc<dyn CompiledJitArtifact>,
-        ) -> ZurResult<
-            Arc<dyn CompiledJitArtifact>
-        > {
-            let mut entries = self.entries.lock().map_err(|_| {
-                invalidation_internal_error(
-                    "test cache mutex poisoned",
-                )
-            })?;
+        ) -> ZurResult<Arc<dyn CompiledJitArtifact>> {
+            let mut entries = self
+                .entries
+                .lock()
+                .map_err(|_| invalidation_internal_error("test cache mutex poisoned"))?;
 
             if let Some(existing) = entries.get(key) {
                 return Ok(existing.clone());
             }
 
-            entries.insert(
-                key.clone(),
-                artifact.clone(),
-            );
+            entries.insert(key.clone(), artifact.clone());
 
             Ok(artifact)
         }
 
-        fn invalidate(
-            &self,
-            key: &JitCacheKey,
-        ) -> ZurResult<bool> {
-            let mut entries = self.entries.lock().map_err(|_| {
-                invalidation_internal_error(
-                    "test cache mutex poisoned",
-                )
-            })?;
+        fn invalidate(&self, key: &JitCacheKey) -> ZurResult<bool> {
+            let mut entries = self
+                .entries
+                .lock()
+                .map_err(|_| invalidation_internal_error("test cache mutex poisoned"))?;
 
             Ok(entries.remove(key).is_some())
         }
@@ -1192,26 +1037,19 @@ mod tests {
     // ------------------------------------------------------------------------
 
     fn subject(value: &str) -> InvalidationSubject {
-        InvalidationSubject::new(value)
-            .expect("valid subject")
+        InvalidationSubject::new(value).expect("valid subject")
     }
 
     fn reason(value: &str) -> InvalidationReason {
-        InvalidationReason::new(value)
-            .expect("valid reason")
+        InvalidationReason::new(value).expect("valid reason")
     }
 
     fn cache_key(value: &str) -> JitCacheKey {
-        JitCacheKey::new(value)
-            .expect("valid cache key")
+        JitCacheKey::new(value).expect("valid cache key")
     }
 
-    fn artifact(
-        key: &JitCacheKey,
-    ) -> Arc<dyn CompiledJitArtifact> {
-        Arc::new(TestArtifact {
-            key: key.clone(),
-        })
+    fn artifact(key: &JitCacheKey) -> Arc<dyn CompiledJitArtifact> {
+        Arc::new(TestArtifact { key: key.clone() })
     }
 
     fn publish(
@@ -1220,17 +1058,10 @@ mod tests {
         key: &JitCacheKey,
         subjects: Vec<InvalidationSubject>,
     ) -> JitInvalidationPublication {
-        let snapshot = coordinator
-            .capture(subjects)
-            .expect("capture dependencies");
+        let snapshot = coordinator.capture(subjects).expect("capture dependencies");
 
         coordinator
-            .publish_if_current(
-                cache,
-                key,
-                &snapshot,
-                artifact(key),
-            )
+            .publish_if_current(cache, key, &snapshot, artifact(key))
             .expect("publish artifact")
     }
 
@@ -1240,49 +1071,31 @@ mod tests {
 
     #[test]
     fn rejects_empty_subject() {
-        assert!(
-            InvalidationSubject::new("").is_err()
-        );
+        assert!(InvalidationSubject::new("").is_err());
     }
 
     #[test]
     fn rejects_unqualified_subject() {
-        assert!(
-            InvalidationSubject::new("quantum").is_err()
-        );
+        assert!(InvalidationSubject::new("quantum").is_err());
     }
 
     #[test]
     fn rejects_invalid_subject_characters() {
-        assert!(
-            InvalidationSubject::new(
-                "zamani.Invalid"
-            ).is_err()
-        );
+        assert!(InvalidationSubject::new("zamani.Invalid").is_err());
     }
 
     #[test]
     fn accepts_open_ended_subject_namespaces() {
-        let value = subject(
-            "external.provider.future.domain.resource",
-        );
+        let value = subject("external.provider.future.domain.resource");
 
-        assert_eq!(
-            value.as_str(),
-            "external.provider.future.domain.resource"
-        );
+        assert_eq!(value.as_str(), "external.provider.future.domain.resource");
     }
 
     #[test]
     fn accepts_open_ended_invalidation_reasons() {
-        let value = reason(
-            "external.security.policy.changed",
-        );
+        let value = reason("external.security.policy.changed");
 
-        assert_eq!(
-            value.as_str(),
-            "external.security.policy.changed"
-        );
+        assert_eq!(value.as_str(), "external.security.policy.changed");
     }
 
     // ------------------------------------------------------------------------
@@ -1291,27 +1104,19 @@ mod tests {
 
     #[test]
     fn rejects_empty_dependency_snapshots() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
-        assert!(
-            coordinator.capture(Vec::new()).is_err()
-        );
+        assert!(coordinator.capture(Vec::new()).is_err());
     }
 
     #[test]
     fn deduplicates_snapshot_dependencies() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
-        let dependency =
-            subject("zamani.compiler.pipeline");
+        let dependency = subject("zamani.compiler.pipeline");
 
         let snapshot = coordinator
-            .capture(vec![
-                dependency.clone(),
-                dependency,
-            ])
+            .capture(vec![dependency.clone(), dependency])
             .expect("snapshot");
 
         assert_eq!(snapshot.subject_count(), 1);
@@ -1319,20 +1124,15 @@ mod tests {
 
     #[test]
     fn initial_generation_is_zero() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
-        let dependency =
-            subject("zamani.compiler.pipeline");
+        let dependency = subject("zamani.compiler.pipeline");
 
         let snapshot = coordinator
             .capture(vec![dependency.clone()])
             .expect("snapshot");
 
-        assert_eq!(
-            snapshot.generation(&dependency),
-            Some(0)
-        );
+        assert_eq!(snapshot.generation(&dependency), Some(0));
     }
 
     // ------------------------------------------------------------------------
@@ -1341,8 +1141,7 @@ mod tests {
 
     #[test]
     fn publishes_artifact_with_current_dependencies() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
@@ -1352,23 +1151,17 @@ mod tests {
             &coordinator,
             &cache,
             &key,
-            vec![
-                subject("zamani.compiler.pipeline"),
-            ],
+            vec![subject("zamani.compiler.pipeline")],
         );
 
         assert!(result.is_published());
 
-        assert_eq!(
-            coordinator.tracked_artifacts().expect("count"),
-            1
-        );
+        assert_eq!(coordinator.tracked_artifacts().expect("count"), 1);
     }
 
     #[test]
     fn rejects_artifact_with_mismatched_identity() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
@@ -1377,30 +1170,21 @@ mod tests {
         let other = cache_key("sha256:other");
 
         let snapshot = coordinator
-            .capture(vec![
-                subject("zamani.compiler.pipeline"),
-            ])
+            .capture(vec![subject("zamani.compiler.pipeline")])
             .expect("snapshot");
 
-        let result = coordinator.publish_if_current(
-            &cache,
-            &key,
-            &snapshot,
-            artifact(&other),
-        );
+        let result = coordinator.publish_if_current(&cache, &key, &snapshot, artifact(&other));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn rejects_publication_after_dependency_invalidation() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let dependency =
-            subject("zamani.compiler.optimization");
+        let dependency = subject("zamani.compiler.optimization");
 
         let snapshot = coordinator
             .capture(vec![dependency.clone()])
@@ -1417,55 +1201,32 @@ mod tests {
         let key = cache_key("sha256:stale");
 
         let result = coordinator
-            .publish_if_current(
-                &cache,
-                &key,
-                &snapshot,
-                artifact(&key),
-            )
+            .publish_if_current(&cache, &key, &snapshot, artifact(&key))
             .expect("publication result");
 
-        assert!(
-            matches!(
-                result,
-                JitInvalidationPublication::Stale { .. }
-            )
-        );
+        assert!(matches!(result, JitInvalidationPublication::Stale { .. }));
 
-        assert!(
-            cache.get(&key).expect("lookup").is_none()
-        );
+        assert!(cache.get(&key).expect("lookup").is_none());
     }
 
     #[test]
     fn current_snapshot_remains_publishable() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let dependency =
-            subject("zamani.backend.compatibility");
+        let dependency = subject("zamani.backend.compatibility");
 
         let snapshot = coordinator
             .capture(vec![dependency.clone()])
             .expect("snapshot");
 
-        assert!(
-            coordinator
-                .is_current(&snapshot)
-                .expect("current")
-        );
+        assert!(coordinator.is_current(&snapshot).expect("current"));
 
         let key = cache_key("sha256:current");
 
         let result = coordinator
-            .publish_if_current(
-                &cache,
-                &key,
-                &snapshot,
-                artifact(&key),
-            )
+            .publish_if_current(&cache, &key, &snapshot, artifact(&key))
             .expect("publish");
 
         assert!(result.is_published());
@@ -1477,31 +1238,19 @@ mod tests {
 
     #[test]
     fn invalidates_all_dependent_artifacts() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let dependency =
-            subject("zamani.specialization.assumption");
+        let dependency = subject("zamani.specialization.assumption");
 
         let first = cache_key("sha256:first");
 
         let second = cache_key("sha256:second");
 
-        publish(
-            &coordinator,
-            &cache,
-            &first,
-            vec![dependency.clone()],
-        );
+        publish(&coordinator, &cache, &first, vec![dependency.clone()]);
 
-        publish(
-            &coordinator,
-            &cache,
-            &second,
-            vec![dependency.clone()],
-        );
+        publish(&coordinator, &cache, &second, vec![dependency.clone()]);
 
         let report = coordinator
             .invalidate_subject(
@@ -1517,50 +1266,30 @@ mod tests {
 
         assert_eq!(report.already_absent(), 0);
 
-        assert!(
-            cache.get(&first).expect("first").is_none()
-        );
+        assert!(cache.get(&first).expect("first").is_none());
 
-        assert!(
-            cache.get(&second).expect("second").is_none()
-        );
+        assert!(cache.get(&second).expect("second").is_none());
 
-        assert_eq!(
-            coordinator.tracked_artifacts().expect("count"),
-            0
-        );
+        assert_eq!(coordinator.tracked_artifacts().expect("count"), 0);
     }
 
     #[test]
     fn invalidating_one_dependency_preserves_unrelated_artifacts() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let first_dependency =
-            subject("zamani.capability.quantum");
+        let first_dependency = subject("zamani.capability.quantum");
 
-        let second_dependency =
-            subject("zamani.capability.classical");
+        let second_dependency = subject("zamani.capability.classical");
 
         let first = cache_key("sha256:quantum");
 
         let second = cache_key("sha256:classical");
 
-        publish(
-            &coordinator,
-            &cache,
-            &first,
-            vec![first_dependency.clone()],
-        );
+        publish(&coordinator, &cache, &first, vec![first_dependency.clone()]);
 
-        publish(
-            &coordinator,
-            &cache,
-            &second,
-            vec![second_dependency],
-        );
+        publish(&coordinator, &cache, &second, vec![second_dependency]);
 
         coordinator
             .invalidate_subject(
@@ -1570,27 +1299,20 @@ mod tests {
             )
             .expect("invalidate");
 
-        assert!(
-            cache.get(&first).expect("first").is_none()
-        );
+        assert!(cache.get(&first).expect("first").is_none());
 
-        assert!(
-            cache.get(&second).expect("second").is_some()
-        );
+        assert!(cache.get(&second).expect("second").is_some());
     }
 
     #[test]
     fn artifact_with_multiple_dependencies_is_removed_once() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let first_dependency =
-            subject("zamani.compiler.optimization");
+        let first_dependency = subject("zamani.compiler.optimization");
 
-        let second_dependency =
-            subject("zamani.backend.compatibility");
+        let second_dependency = subject("zamani.backend.compatibility");
 
         let key = cache_key("sha256:multi-dependency");
 
@@ -1598,10 +1320,7 @@ mod tests {
             &coordinator,
             &cache,
             &key,
-            vec![
-                first_dependency.clone(),
-                second_dependency.clone(),
-            ],
+            vec![first_dependency.clone(), second_dependency.clone()],
         );
 
         let report = coordinator
@@ -1615,31 +1334,24 @@ mod tests {
         assert_eq!(report.removed_from_cache(), 1);
 
         assert_eq!(
-            coordinator.dependent_artifacts(
-                &second_dependency
-            ).expect("dependency count"),
+            coordinator
+                .dependent_artifacts(&second_dependency)
+                .expect("dependency count"),
             0
         );
     }
 
     #[test]
     fn reports_already_absent_cache_entries() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let dependency =
-            subject("zamani.compiler.optimization");
+        let dependency = subject("zamani.compiler.optimization");
 
         let key = cache_key("sha256:already-absent");
 
-        publish(
-            &coordinator,
-            &cache,
-            &key,
-            vec![dependency.clone()],
-        );
+        publish(&coordinator, &cache, &key, vec![dependency.clone()]);
 
         cache.invalidate(&key).expect("external removal");
 
@@ -1658,13 +1370,11 @@ mod tests {
 
     #[test]
     fn advances_generation_after_invalidation() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
-        let dependency =
-            subject("zamani.provider.compatibility");
+        let dependency = subject("zamani.provider.compatibility");
 
         let report = coordinator
             .invalidate_subject(
@@ -1677,7 +1387,8 @@ mod tests {
         assert_eq!(report.generation(), 1);
 
         assert_eq!(
-            coordinator.current_generation(&dependency)
+            coordinator
+                .current_generation(&dependency)
                 .expect("generation"),
             1
         );
@@ -1685,8 +1396,7 @@ mod tests {
 
     #[test]
     fn invalidates_artifact_by_exact_cache_identity() {
-        let coordinator =
-            JitInvalidationCoordinator::new();
+        let coordinator = JitInvalidationCoordinator::new();
 
         let cache = TestCache::default();
 
@@ -1696,21 +1406,14 @@ mod tests {
             &coordinator,
             &cache,
             &key,
-            vec![
-                subject("zamani.compiler.pipeline"),
-            ],
+            vec![subject("zamani.compiler.pipeline")],
         );
 
-        assert!(
-            coordinator
-                .invalidate_artifact(&cache, &key)
-                .expect("invalidate")
-        );
+        assert!(coordinator
+            .invalidate_artifact(&cache, &key)
+            .expect("invalidate"));
 
-        assert_eq!(
-            coordinator.tracked_artifacts().expect("count"),
-            0
-        );
+        assert_eq!(coordinator.tracked_artifacts().expect("count"), 0);
     }
 
     // ------------------------------------------------------------------------
@@ -1719,14 +1422,11 @@ mod tests {
 
     #[test]
     fn coordinators_have_independent_state() {
-        let first =
-            JitInvalidationCoordinator::new();
+        let first = JitInvalidationCoordinator::new();
 
-        let second =
-            JitInvalidationCoordinator::new();
+        let second = JitInvalidationCoordinator::new();
 
-        let dependency =
-            subject("zamani.compiler.optimization");
+        let dependency = subject("zamani.compiler.optimization");
 
         let cache = TestCache::default();
 
@@ -1739,13 +1439,15 @@ mod tests {
             .expect("first invalidation");
 
         assert_eq!(
-            first.current_generation(&dependency)
+            first
+                .current_generation(&dependency)
                 .expect("first generation"),
             1
         );
 
         assert_eq!(
-            second.current_generation(&dependency)
+            second
+                .current_generation(&dependency)
                 .expect("second generation"),
             0
         );

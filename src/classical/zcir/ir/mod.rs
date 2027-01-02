@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -123,18 +122,8 @@
 /// addresses, or stable cross-compilation content fingerprints.
 pub mod ids {
     pub use crate::zuir::ids::{
-        BlockId,
-        FunctionId,
-        IdAllocator,
-        IdSpaceExhausted,
-        ModuleId,
-        OperationId,
-        ProgramId,
-        RegionId,
-        SymbolId,
-        TypeId,
-        TypedId,
-        ValueId,
+        BlockId, FunctionId, IdAllocator, IdSpaceExhausted, ModuleId, OperationId, ProgramId,
+        RegionId, SymbolId, TypeId, TypedId, ValueId,
     };
 }
 
@@ -144,10 +133,7 @@ pub mod ids {
 /// metadata, module membership, and dialect requirements.
 pub mod program {
     pub use crate::zuir::ir::program::{
-        DialectName,
-        DialectRequirement,
-        ProgramError,
-        ZuirProgram,
+        DialectName, DialectRequirement, ProgramError, ZuirProgram,
     };
 
     /// ZCIR-facing name for the canonical ZUIR program container.
@@ -158,218 +144,36 @@ pub mod program {
 ///
 /// The function payload remains generic because the canonical ZUIR module
 /// container is generic over its function representation.
-pub mod module {
-    pub use crate::zuir::ir::module::{
-        ModuleError,
-        ModuleName,
-        ZuirModule,
-    };
-
-    /// ZCIR-facing name for the canonical ZUIR module container.
-    pub type ZcirModule<F> = ZuirModule<F>;
-}
+pub mod module;
 
 /// Canonical function declarations, signatures, and bodies.
-pub mod function {
-    pub use crate::zuir::ir::function::{
-        FunctionBody,
-        FunctionError,
-        FunctionLinkage,
-        FunctionParameter,
-        FunctionSignature,
-        ZuirFunction,
-    };
-
-    /// ZCIR-facing name for the canonical function representation.
-    pub type ZcirFunction = ZuirFunction;
-
-    /// ZCIR-facing name for the canonical function signature.
-    pub type ZcirFunctionSignature = FunctionSignature;
-
-    /// ZCIR-facing name for the canonical function body.
-    pub type ZcirFunctionBody = FunctionBody;
-}
+pub mod function;
 
 /// Canonical basic blocks, block arguments, and terminators.
-pub mod block {
-    pub use crate::zuir::ir::block::{
-        BlockArgument,
-        BlockError,
-        BlockResult,
-        BlockTerminator,
-        SwitchCase,
-        ZuirBlock,
-    };
-
-    /// ZCIR-facing name for the canonical basic block.
-    pub type ZcirBlock = ZuirBlock;
-
-    /// ZCIR-facing name for the canonical block terminator.
-    pub type ZcirBlockTerminator = BlockTerminator;
-
-    /// ZCIR-facing name for the canonical block argument.
-    pub type ZcirBlockArgument = BlockArgument;
-
-    /// ZCIR-facing name for the canonical block error.
-    pub type ZcirBlockError = BlockError;
-
-    /// ZCIR-facing result type for block operations.
-    pub type ZcirBlockResult<T> = BlockResult<T>;
-}
+pub mod block;
 
 /// Canonical operations, operands, results, and operation-local errors.
-pub mod operation {
-    pub use crate::zuir::ir::operand::{
-        OperandError,
-        OperandResult,
-        OperationOperand,
-    };
-
-    pub use crate::zuir::ir::operation::{
-        OpaqueOperationPayload,
-        OperationError,
-        OperationResultType,
-        ZuirOperation,
-    };
-
-    pub use crate::zuir::ir::result::OperationValueResult;
-
-    /// ZCIR-facing name for the canonical operation representation.
-    pub type ZcirOperation = ZuirOperation;
-
-    /// ZCIR-facing name for a canonical operation operand.
-    pub type ZcirOperand = OperationOperand;
-
-    /// ZCIR-facing name for an operation-local error.
-    pub type ZcirOperationError = OperationError;
-
-    /// ZCIR-facing result type for operation construction and validation.
-    pub type ZcirOperationResult<T> = OperationResultType<T>;
-}
+pub mod operation;
 
 /// Canonical SSA value definitions, result records, and use-def structures.
 ///
 /// ZUIR's operation results define produced values. Use-def analysis indexes
 /// definitions and uses; this module does not introduce a competing value
 /// object or a second SSA identity system.
-pub mod value {
-    pub use crate::zuir::ir::result::OperationValueResult;
-
-    pub use crate::zuir::ir::use_def::{
-        DefinitionKind,
-        UseDefError,
-        UseDefIndex,
-        UseDefResult,
-        UseSite,
-        ValueDefinition,
-        ValueUse,
-    };
-
-    /// ZCIR-facing name for a canonical operation-result record.
-    pub type ZcirValueResult = OperationValueResult;
-
-    /// ZCIR-facing name for the canonical value-definition record.
-    pub type ZcirValueDefinition = ValueDefinition;
-
-    /// ZCIR-facing name for the canonical value-use record.
-    pub type ZcirValueUse = ValueUse;
-
-    /// ZCIR-facing name for the canonical use-def index.
-    pub type ZcirUseDefIndex = UseDefIndex;
-}
+pub mod value;
 
 /// Canonical regions, ownership, isolation, and captures.
-pub mod region {
-    pub use crate::zuir::ir::region::{
-        CaptureMode,
-        RegionError,
-        RegionIsolation,
-        RegionKind,
-        RegionOwner,
-        RegionResult,
-        ZuirRegion,
-    };
-
-    /// ZCIR-facing name for the canonical region.
-    pub type ZcirRegion = ZuirRegion;
-
-    /// ZCIR-facing name for the canonical region owner.
-    pub type ZcirRegionOwner = RegionOwner;
-
-    /// ZCIR-facing name for a region-local error.
-    pub type ZcirRegionError = RegionError;
-
-    /// ZCIR-facing result type for region operations.
-    pub type ZcirRegionResult<T> = RegionResult<T>;
-}
+pub mod region;
 
 /// Canonical control-flow edges and successor errors.
-pub mod control_flow {
-    pub use crate::zuir::ir::successor::{
-        Successor,
-        SuccessorError,
-        SuccessorResult,
-    };
-
-    pub use crate::zuir::ir::block::{
-        BlockTerminator,
-        SwitchCase,
-    };
-
-    /// ZCIR-facing name for a canonical control-flow successor edge.
-    pub type ZcirSuccessor = Successor;
-
-    /// ZCIR-facing name for the canonical block terminator.
-    pub type ZcirControlFlowTerminator = BlockTerminator;
-
-    /// ZCIR-facing name for a canonical switch case.
-    pub type ZcirSwitchCase = SwitchCase;
-
-    /// ZCIR-facing name for a successor-edge error.
-    pub type ZcirSuccessorError = SuccessorError;
-
-    /// ZCIR-facing result type for successor operations.
-    pub type ZcirSuccessorResult<T> = SuccessorResult<T>;
-}
+pub mod control_flow;
 
 /// Canonical effect declarations, summaries, and validation policies.
 ///
 /// Effects are not capabilities, resource requirements, or hardware
 /// placement instructions. An absent declaration is not proof of purity;
 /// unknown effects must not be silently treated as harmless.
-pub mod effects {
-    pub use crate::zuir::ir::effects::{
-        declared_operation_effects,
-        validate_operation_effects,
-        EffectClass,
-        EffectCompleteness,
-        EffectDefinition,
-        EffectError,
-        EffectPolicy,
-        EffectProperties,
-        EffectResult,
-        EffectSet,
-        EffectSummary,
-    };
-
-    /// ZCIR-facing result type for effect operations.
-    pub type ZcirEffectResult<T> = EffectResult<T>;
-
-    /// ZCIR-facing name for the canonical effect classification.
-    pub type ZcirEffectClass = EffectClass;
-
-    /// ZCIR-facing name for the canonical effect definition.
-    pub type ZcirEffectDefinition = EffectDefinition;
-
-    /// ZCIR-facing name for the canonical effect set.
-    pub type ZcirEffectSet = EffectSet;
-
-    /// ZCIR-facing name for the canonical effect summary.
-    pub type ZcirEffectSummary = EffectSummary;
-
-    /// ZCIR-facing name for the canonical effect policy.
-    pub type ZcirEffectPolicy = EffectPolicy;
-}
+pub mod effects;
 
 // =============================================================================
 // Root-level stable API
@@ -380,99 +184,43 @@ pub mod effects {
 // above. They refer to canonical definitions; they do not create new types.
 
 pub use crate::zuir::ir::block::{
-    BlockArgument,
-    BlockError,
-    BlockResult,
-    BlockTerminator,
-    SwitchCase,
-    ZuirBlock,
+    BlockArgument, BlockError, BlockResult, BlockTerminator, SwitchCase, ZuirBlock,
 };
 
 pub use crate::zuir::ir::effects::{
-    EffectClass,
-    EffectCompleteness,
-    EffectDefinition,
-    EffectError,
-    EffectPolicy,
-    EffectProperties,
-    EffectResult,
-    EffectSet,
-    EffectSummary,
+    EffectClass, EffectCompleteness, EffectDefinition, EffectError, EffectPolicy, EffectProperties,
+    EffectResult, EffectSet, EffectSummary,
 };
 
 pub use crate::zuir::ir::function::{
-    FunctionBody,
-    FunctionError,
-    FunctionLinkage,
-    FunctionParameter,
-    FunctionSignature,
+    FunctionBody, FunctionError, FunctionLinkage, FunctionParameter, FunctionSignature,
     ZuirFunction,
 };
 
-pub use crate::zuir::ir::module::{
-    ModuleError,
-    ModuleName,
-    ZuirModule,
-};
+pub use crate::zuir::ir::module::{ModuleError, ModuleName, ZuirModule};
 
-pub use crate::zuir::ir::operand::{
-    OperandError,
-    OperandResult,
-    OperationOperand,
-};
+pub use crate::zuir::ir::operand::{OperandError, OperandResult, OperationOperand};
 
 pub use crate::zuir::ir::operation::{
-    OpaqueOperationPayload,
-    OperationError,
-    OperationResultType,
-    ZuirOperation,
+    OpaqueOperationPayload, OperationError, OperationResultType, ZuirOperation,
 };
 
-pub use crate::zuir::ir::program::{
-    DialectName,
-    DialectRequirement,
-    ProgramError,
-    ZuirProgram,
-};
+pub use crate::zuir::ir::program::{DialectName, DialectRequirement, ProgramError, ZuirProgram};
 
 pub use crate::zuir::ir::region::{
-    CaptureMode,
-    RegionError,
-    RegionIsolation,
-    RegionKind,
-    RegionOwner,
-    RegionResult,
-    ZuirRegion,
+    CaptureMode, RegionError, RegionIsolation, RegionKind, RegionOwner, RegionResult, ZuirRegion,
 };
 
 pub use crate::zuir::ir::result::OperationValueResult;
 
-pub use crate::zuir::ir::successor::{
-    Successor,
-    SuccessorError,
-    SuccessorResult,
-};
+pub use crate::zuir::ir::successor::{Successor, SuccessorError, SuccessorResult};
 
 pub use crate::zuir::ir::use_def::{
-    DefinitionKind,
-    UseDefError,
-    UseDefIndex,
-    UseDefResult,
-    UseSite,
-    ValueDefinition,
-    ValueUse,
+    DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
 };
 
 // Canonical typed IDs are available from both `ir::ids` and the canonical
 // `crate::zuir::ids` module. They are intentionally not redefined here.
 pub use crate::zuir::ids::{
-    BlockId,
-    FunctionId,
-    ModuleId,
-    OperationId,
-    ProgramId,
-    RegionId,
-    SymbolId,
-    TypeId,
-    ValueId,
+    BlockId, FunctionId, ModuleId, OperationId, ProgramId, RegionId, SymbolId, TypeId, ValueId,
 };

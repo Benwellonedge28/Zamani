@@ -271,12 +271,7 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
 
 // ============================================================================
 // Portable dimension type
@@ -320,18 +315,7 @@ pub type RepresentationOperatorCount = u128;
 ///
 /// Adding a new representation is a deliberate API extension. Existing
 /// variants must not silently change meaning.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum ChannelRepresentationKind {
     /// Operator-sum representation using Kraus operators.
@@ -418,11 +402,9 @@ impl ChannelRepresentationKind {
             | Self::Superoperator
             | Self::Liouville => true,
 
-            Self::Lindblad
-            | Self::Tensor
-            | Self::Symbolic
-            | Self::Sampled
-            | Self::Extension => false,
+            Self::Lindblad | Self::Tensor | Self::Symbolic | Self::Sampled | Self::Extension => {
+                false
+            }
         }
     }
 
@@ -430,10 +412,7 @@ impl ChannelRepresentationKind {
     #[must_use]
     pub const fn is_operator_based(self) -> bool {
         match self {
-            Self::Kraus
-            | Self::Lindblad
-            | Self::Superoperator
-            | Self::Liouville => true,
+            Self::Kraus | Self::Lindblad | Self::Superoperator | Self::Liouville => true,
 
             Self::Choi
             | Self::ProcessMatrix
@@ -450,10 +429,7 @@ impl ChannelRepresentationKind {
     /// empirical behavior without requiring a complete exact channel matrix.
     #[must_use]
     pub const fn supports_empirical_form(self) -> bool {
-        matches!(
-            self,
-            Self::Stochastic | Self::Sampled | Self::Extension
-        )
+        matches!(self, Self::Stochastic | Self::Sampled | Self::Extension)
     }
 
     /// Returns true when this representation can naturally express a
@@ -496,19 +472,9 @@ impl fmt::Display for ChannelRepresentationKind {
 /// This does not claim that a numerical implementation has infinite precision.
 /// It describes the intended mathematical relationship between the
 /// representation and the channel semantics.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum RepresentationExactness {
     /// The representation is intended to encode the exact mathematical
     /// channel semantics.
@@ -525,13 +491,8 @@ pub enum RepresentationExactness {
     Statistical,
 
     /// The representation's exactness has not yet been established.
+    #[default]
     Unknown,
-}
-
-impl Default for RepresentationExactness {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl fmt::Display for RepresentationExactness {
@@ -557,18 +518,7 @@ impl fmt::Display for RepresentationExactness {
 /// A representation implementation may support additional optimized operations
 /// internally, but it must not claim support through this metadata unless the
 /// operation is semantically valid.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum RepresentationOperation {
     /// Composition of two compatible channels.
@@ -629,13 +579,10 @@ impl fmt::Display for RepresentationOperation {
 ///
 /// A target/backend may have a different capability structure. Target
 /// compatibility is determined by `zqn::target`, not here.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
 )]
 pub struct RepresentationCapabilities {
     /// Whether the representation can express arbitrary input/output
@@ -831,16 +778,7 @@ impl RepresentationCapabilities {
 /// qubit-to-qutrit -> 2 -> 3
 /// composite       -> product of constituent dimensions
 /// ```
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct ChannelDimensions {
     /// Input Hilbert-space dimension.
     pub input: RepresentationDimension,
@@ -854,10 +792,11 @@ impl ChannelDimensions {
     ///
     /// Dimensions must be non-zero because a zero-dimensional Hilbert space
     /// does not represent a valid quantum subsystem.
-    pub const fn new(
-        input: RepresentationDimension,
-        output: RepresentationDimension,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
+    pub fn new(input: RepresentationDimension, output: RepresentationDimension) -> ZqnResult<Self> {
         if input == 0 {
             return Err(ZqnError::new(
                 ZqnErrorKind::Channel,
@@ -887,9 +826,15 @@ impl ChannelDimensions {
     /// between the input and output Hilbert spaces.
     ///
     /// This uses checked arithmetic.
-    pub const fn operator_element_count(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
         match self.input.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -901,9 +846,15 @@ impl ChannelDimensions {
     }
 
     /// Returns the input operator-space dimension `d_in²`.
-    pub const fn input_operator_space_dimension(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn input_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
         match self.input.checked_mul(self.input) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -915,9 +866,15 @@ impl ChannelDimensions {
     }
 
     /// Returns the output operator-space dimension `d_out²`.
-    pub const fn output_operator_space_dimension(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn output_operator_space_dimension(self) -> ZqnResult<RepresentationElementCount> {
         match self.output.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -938,29 +895,29 @@ impl ChannelDimensions {
     /// ```
     ///
     /// The result is checked.
-    pub const fn superoperator_element_count(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
-        let output = match self.output.checked_mul(self.output) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "output operator-space dimension overflowed",
-                ));
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn superoperator_element_count(self) -> ZqnResult<RepresentationElementCount> {
+        let Some(output) = self.output.checked_mul(self.output) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "output operator-space dimension overflowed",
+            ));
         };
 
-        let input = match self.input.checked_mul(self.input) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "input operator-space dimension overflowed",
-                ));
-            }
+        let Some(input) = self.input.checked_mul(self.input) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "input operator-space dimension overflowed",
+            ));
         };
 
         match output.checked_mul(input) {
@@ -988,18 +945,21 @@ impl ChannelDimensions {
     /// ```
     ///
     /// elements.
-    pub const fn choi_element_count(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
-        let dimension = match self.input.checked_mul(self.output) {
-            Some(value) => value,
-            None => {
-                return Err(ZqnError::new(
-                    ZqnErrorKind::Representation,
-                    ZqnErrorCode::SizeOverflow,
-                    "Choi matrix dimension overflowed",
-                ));
-            }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn choi_element_count(self) -> ZqnResult<RepresentationElementCount> {
+        let Some(dimension) = self.input.checked_mul(self.output) else {
+            return Err(ZqnError::new(
+                ZqnErrorKind::Representation,
+                ZqnErrorCode::SizeOverflow,
+                "Choi matrix dimension overflowed",
+            ));
         };
 
         match dimension.checked_mul(dimension) {
@@ -1016,9 +976,15 @@ impl ChannelDimensions {
     /// pairing.
     ///
     /// This is useful for descriptors without requiring matrix allocation.
-    pub const fn product_dimension(
-        self,
-    ) -> ZqnResult<RepresentationDimension> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn product_dimension(self) -> ZqnResult<RepresentationDimension> {
         match self.input.checked_mul(self.output) {
             Some(value) => Ok(value),
             None => Err(ZqnError::new(
@@ -1050,9 +1016,11 @@ impl ChannelDimensions {
 ///
 /// An empty sequence is rejected because it does not describe a non-empty
 /// quantum subsystem.
-pub fn product_dimensions<I>(
-    dimensions: I,
-) -> ZqnResult<RepresentationDimension>
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
+pub fn product_dimensions<I>(dimensions: I) -> ZqnResult<RepresentationDimension>
 where
     I: IntoIterator<Item = RepresentationDimension>,
 {
@@ -1097,6 +1065,10 @@ where
 /// dimension `dimension`.
 ///
 /// This is checked and does not allocate.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn repeated_dimension_product(
     dimension: RepresentationDimension,
     count: RepresentationDimension,
@@ -1154,16 +1126,7 @@ pub fn repeated_dimension_product(
 /// artifact must ultimately obey an explicit resource policy if materialized.
 /// Symbolic representations can remain lazy without claiming an infinite
 /// materialized collection.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum OperatorCount {
     /// A known finite number of operators.
@@ -1178,9 +1141,11 @@ impl OperatorCount {
     ///
     /// Zero is rejected because a channel representation containing no
     /// operators cannot represent an operator-sum channel.
-    pub const fn finite(
-        count: RepresentationOperatorCount,
-    ) -> ZqnResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn finite(count: RepresentationOperatorCount) -> ZqnResult<Self> {
         if count == 0 {
             return Err(ZqnError::new(
                 ZqnErrorKind::Representation,
@@ -1225,16 +1190,7 @@ impl fmt::Display for OperatorCount {
 ///
 /// This structure intentionally describes mathematical shape rather than
 /// storage layout.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 pub struct RepresentationShape {
     /// Channel input/output dimensions.
     pub channel: ChannelDimensions,
@@ -1245,45 +1201,43 @@ pub struct RepresentationShape {
 
 impl RepresentationShape {
     /// Creates a validated representation shape.
-    pub const fn new(
-        channel: ChannelDimensions,
-        operators: OperatorCount,
-    ) -> Self {
-        Self {
-            channel,
-            operators,
-        }
+    #[must_use]
+    pub const fn new(channel: ChannelDimensions, operators: OperatorCount) -> Self {
+        Self { channel, operators }
     }
 
     /// Returns the number of elements in one rectangular operator.
-    pub const fn operator_element_count(
-        self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn operator_element_count(self) -> ZqnResult<RepresentationElementCount> {
         self.channel.operator_element_count()
     }
 
     /// Returns the number of elements in all known operators.
     ///
     /// If the operator count is unknown, this method returns `None`.
-    pub const fn total_operator_elements(
-        self,
-    ) -> ZqnResult<Option<RepresentationElementCount>> {
-        let operator_elements = match self.channel.operator_element_count() {
-            Ok(value) => value,
-            Err(error) => return Err(error),
-        };
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `operator_element_count` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn total_operator_elements(self) -> ZqnResult<Option<RepresentationElementCount>> {
+        let operator_elements = self.channel.operator_element_count()?;
 
         match self.operators {
-            OperatorCount::Finite(count) => {
-                match operator_elements.checked_mul(count) {
-                    Some(value) => Ok(Some(value)),
-                    None => Err(ZqnError::new(
-                        ZqnErrorKind::Representation,
-                        ZqnErrorCode::SizeOverflow,
-                        "total operator element count overflowed",
-                    )),
-                }
-            }
+            OperatorCount::Finite(count) => match operator_elements.checked_mul(count) {
+                Some(value) => Ok(Some(value)),
+                None => Err(ZqnError::new(
+                    ZqnErrorKind::Representation,
+                    ZqnErrorCode::SizeOverflow,
+                    "total operator element count overflowed",
+                )),
+            },
 
             OperatorCount::Unknown => Ok(None),
         }
@@ -1301,14 +1255,7 @@ impl RepresentationShape {
 /// It does not contain actual numerical channel data. Concrete representations
 /// such as Kraus or Choi data should hold a descriptor or equivalent structural
 /// information and use this contract for validation and interoperability.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct ChannelRepresentation {
     /// Semantic representation kind.
     pub kind: ChannelRepresentationKind,
@@ -1334,23 +1281,23 @@ pub struct ChannelRepresentation {
 impl ChannelRepresentation {
     /// Creates a representation descriptor using the canonical capabilities
     /// associated with the representation kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn new(
         kind: ChannelRepresentationKind,
         shape: RepresentationShape,
         exactness: RepresentationExactness,
     ) -> ZqnResult<Self> {
-        let extension_id = if matches!(kind, ChannelRepresentationKind::Extension) {
-            None
-        } else {
-            None
-        };
-
+        // An extension needs a stable identifier, which only
+        // `Self::extension` takes, so `validate` refuses an extension here.
         let descriptor = Self {
             kind,
             shape,
             exactness,
             capabilities: RepresentationCapabilities::for_kind(kind),
-            extension_id,
+            extension_id: None,
         };
 
         descriptor.validate()?;
@@ -1359,6 +1306,10 @@ impl ChannelRepresentation {
     }
 
     /// Creates an extension representation with an explicit stable identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` fails.
     pub fn extension(
         extension_id: String,
         shape: RepresentationShape,
@@ -1387,6 +1338,10 @@ impl ChannelRepresentation {
     }
 
     /// Validates the complete structural descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate(&self) -> ZqnResult<()> {
         if self.shape.channel.input == 0 {
             return Err(ZqnError::new(
@@ -1415,18 +1370,16 @@ impl ChannelRepresentation {
         }
 
         match self.kind {
-            ChannelRepresentationKind::Extension => {
-                match self.extension_id.as_deref() {
-                    Some(identifier) if !identifier.trim().is_empty() => {}
-                    _ => {
-                        return Err(ZqnError::new(
-                            ZqnErrorKind::Extension,
-                            ZqnErrorCode::InvalidRepresentation,
-                            "extension representation requires a stable identifier",
-                        ));
-                    }
+            ChannelRepresentationKind::Extension => match self.extension_id.as_deref() {
+                Some(identifier) if !identifier.trim().is_empty() => {}
+                _ => {
+                    return Err(ZqnError::new(
+                        ZqnErrorKind::Extension,
+                        ZqnErrorCode::InvalidRepresentation,
+                        "extension representation requires a stable identifier",
+                    ));
                 }
-            }
+            },
 
             _ => {
                 if self.extension_id.is_some() {
@@ -1439,9 +1392,7 @@ impl ChannelRepresentation {
             }
         }
 
-        if !self.capabilities.supports_rectangular_maps
-            && !self.shape.channel.is_square()
-        {
+        if !self.capabilities.supports_rectangular_maps && !self.shape.channel.is_square() {
             return Err(ZqnError::new(
                 ZqnErrorKind::Representation,
                 ZqnErrorCode::ChannelDimensionMismatch,
@@ -1480,64 +1431,57 @@ impl ChannelRepresentation {
     }
 
     /// Returns the total number of mathematical operator elements when known.
-    pub const fn total_operator_elements(
-        &self,
-    ) -> ZqnResult<Option<RepresentationElementCount>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn total_operator_elements(&self) -> ZqnResult<Option<RepresentationElementCount>> {
         self.shape.total_operator_elements()
     }
 
     /// Returns the number of elements in the corresponding Choi matrix.
-    pub const fn choi_element_count(
-        &self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn choi_element_count(&self) -> ZqnResult<RepresentationElementCount> {
         self.shape.channel.choi_element_count()
     }
 
     /// Returns the number of elements in a generic superoperator matrix.
-    pub const fn superoperator_element_count(
-        &self,
-    ) -> ZqnResult<RepresentationElementCount> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    pub fn superoperator_element_count(&self) -> ZqnResult<RepresentationElementCount> {
         self.shape.channel.superoperator_element_count()
     }
 
     /// Returns whether the representation claims support for an operation.
     #[must_use]
-    pub const fn supports(
-        &self,
-        operation: RepresentationOperation,
-    ) -> bool {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
+    pub const fn supports(&self, operation: RepresentationOperation) -> bool {
         match operation {
-            RepresentationOperation::Composition => {
-                self.capabilities.supports_composition
-            }
+            RepresentationOperation::Composition => self.capabilities.supports_composition,
 
-            RepresentationOperation::TensorProduct => {
-                self.capabilities.supports_tensor_product
-            }
+            RepresentationOperation::TensorProduct => self.capabilities.supports_tensor_product,
 
             RepresentationOperation::Application => true,
 
-            RepresentationOperation::Conversion => {
-                self.capabilities.supports_conversion
-            }
+            RepresentationOperation::Conversion => self.capabilities.supports_conversion,
 
             RepresentationOperation::Validation => true,
 
-            RepresentationOperation::Adjoint => {
-                self.capabilities.supports_conversion
-            }
+            RepresentationOperation::Adjoint => self.capabilities.supports_conversion,
 
-            RepresentationOperation::PartialTrace => {
-                self.capabilities.supports_conversion
-            }
+            RepresentationOperation::PartialTrace => self.capabilities.supports_conversion,
 
-            RepresentationOperation::Sampling => {
-                self.capabilities.supports_sampling
-            }
+            RepresentationOperation::Sampling => self.capabilities.supports_sampling,
 
-            RepresentationOperation::Evolution => {
-                self.capabilities.supports_continuous_time
-            }
+            RepresentationOperation::Evolution => self.capabilities.supports_continuous_time,
 
             RepresentationOperation::Differentiation => {
                 self.capabilities.supports_symbolic_parameters
@@ -1585,16 +1529,7 @@ impl fmt::Display for ChannelRepresentation {
 // ============================================================================
 
 /// Result of structural compatibility inspection between two representations.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum RepresentationCompatibility {
     /// Representations have compatible structural dimensions and may be
@@ -1617,9 +1552,7 @@ impl fmt::Display for RepresentationCompatibility {
             Self::Compatible => formatter.write_str("compatible"),
             Self::DimensionMismatch => formatter.write_str("dimension_mismatch"),
             Self::Unsupported => formatter.write_str("unsupported"),
-            Self::ApproximationRequired => {
-                formatter.write_str("approximation_required")
-            }
+            Self::ApproximationRequired => formatter.write_str("approximation_required"),
         }
     }
 }
@@ -1664,6 +1597,10 @@ pub const fn check_operation_support(
 /// Creates a canonical Kraus representation descriptor.
 ///
 /// The actual Kraus operators are owned by `channel::kraus`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn kraus_descriptor(
     dimensions: ChannelDimensions,
     operators: OperatorCount,
@@ -1671,103 +1608,84 @@ pub fn kraus_descriptor(
 ) -> ZqnResult<ChannelRepresentation> {
     let shape = RepresentationShape::new(dimensions, operators);
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::Kraus,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::Kraus, shape, exactness)
 }
 
 /// Creates a canonical Choi representation descriptor.
 ///
 /// The actual Choi data are owned by `channel::choi`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn choi_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
 ) -> ZqnResult<ChannelRepresentation> {
-    let shape = RepresentationShape::new(
-        dimensions,
-        OperatorCount::Finite(1),
-    );
+    let shape = RepresentationShape::new(dimensions, OperatorCount::Finite(1));
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::Choi,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::Choi, shape, exactness)
 }
 
 /// Creates a canonical process-matrix representation descriptor.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn process_matrix_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
 ) -> ZqnResult<ChannelRepresentation> {
-    let shape = RepresentationShape::new(
-        dimensions,
-        OperatorCount::Finite(1),
-    );
+    let shape = RepresentationShape::new(dimensions, OperatorCount::Finite(1));
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::ProcessMatrix,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::ProcessMatrix, shape, exactness)
 }
 
 /// Creates a canonical Pauli-transfer representation descriptor.
 ///
 /// The actual Pauli basis and matrix are owned by `channel::pauli`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn pauli_transfer_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
 ) -> ZqnResult<ChannelRepresentation> {
-    let shape = RepresentationShape::new(
-        dimensions,
-        OperatorCount::Finite(1),
-    );
+    let shape = RepresentationShape::new(dimensions, OperatorCount::Finite(1));
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::PauliTransfer,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::PauliTransfer, shape, exactness)
 }
 
 /// Creates a canonical stochastic representation descriptor.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn stochastic_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
 ) -> ZqnResult<ChannelRepresentation> {
-    let shape = RepresentationShape::new(
-        dimensions,
-        OperatorCount::Finite(1),
-    );
+    let shape = RepresentationShape::new(dimensions, OperatorCount::Finite(1));
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::Stochastic,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::Stochastic, shape, exactness)
 }
 
 /// Creates a canonical Lindblad representation descriptor.
 ///
 /// The actual generator parameters/operators are owned by
 /// `channel::lindblad`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn lindblad_descriptor(
     dimensions: ChannelDimensions,
     exactness: RepresentationExactness,
 ) -> ZqnResult<ChannelRepresentation> {
-    let shape = RepresentationShape::new(
-        dimensions,
-        OperatorCount::Unknown,
-    );
+    let shape = RepresentationShape::new(dimensions, OperatorCount::Unknown);
 
-    ChannelRepresentation::new(
-        ChannelRepresentationKind::Lindblad,
-        shape,
-        exactness,
-    )
+    ChannelRepresentation::new(ChannelRepresentationKind::Lindblad, shape, exactness)
 }
 
 // ============================================================================
@@ -1785,9 +1703,11 @@ pub fn lindblad_descriptor(
 ///
 /// Callers should use this only at the actual allocation boundary and only
 /// after `ZqnLimits`/runtime admission has approved the request.
-pub fn dimension_to_usize(
-    dimension: RepresentationDimension,
-) -> ZqnResult<usize> {
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
+pub fn dimension_to_usize(dimension: RepresentationDimension) -> ZqnResult<usize> {
     usize::try_from(dimension).map_err(|_| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1801,9 +1721,11 @@ pub fn dimension_to_usize(
 ///
 /// This is an allocation-boundary operation and does not impose a ZQN
 /// architectural limit.
-pub fn element_count_to_usize(
-    count: RepresentationElementCount,
-) -> ZqnResult<usize> {
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
+pub fn element_count_to_usize(count: RepresentationElementCount) -> ZqnResult<usize> {
     usize::try_from(count).map_err(|_| {
         ZqnError::new(
             ZqnErrorKind::Limits,
@@ -1837,8 +1759,7 @@ mod tests {
 
     #[test]
     fn channel_dimensions_accept_non_qubit_dimensions() {
-        let dimensions = ChannelDimensions::new(3, 5)
-            .expect("3 -> 5 should be structurally valid");
+        let dimensions = ChannelDimensions::new(3, 5).expect("3 -> 5 should be structurally valid");
 
         assert_eq!(dimensions.input, 3);
         assert_eq!(dimensions.output, 5);
@@ -1847,29 +1768,25 @@ mod tests {
 
     #[test]
     fn square_dimension_is_detected() {
-        let dimensions = ChannelDimensions::new(16, 16)
-            .expect("16 -> 16 should be structurally valid");
+        let dimensions =
+            ChannelDimensions::new(16, 16).expect("16 -> 16 should be structurally valid");
 
         assert!(dimensions.is_square());
     }
 
     #[test]
     fn operator_element_count_is_checked() {
-        let dimensions = ChannelDimensions::new(4, 8)
-            .expect("4 -> 8 should be structurally valid");
+        let dimensions = ChannelDimensions::new(4, 8).expect("4 -> 8 should be structurally valid");
 
         assert_eq!(
-            dimensions
-                .operator_element_count()
-                .expect("4 * 8 must fit"),
+            dimensions.operator_element_count().expect("4 * 8 must fit"),
             32
         );
     }
 
     #[test]
     fn operator_space_dimension_is_checked() {
-        let dimensions = ChannelDimensions::new(4, 8)
-            .expect("4 -> 8 should be structurally valid");
+        let dimensions = ChannelDimensions::new(4, 8).expect("4 -> 8 should be structurally valid");
 
         assert_eq!(
             dimensions
@@ -1888,8 +1805,7 @@ mod tests {
 
     #[test]
     fn superoperator_element_count_is_correct() {
-        let dimensions = ChannelDimensions::new(2, 4)
-            .expect("2 -> 4 should be structurally valid");
+        let dimensions = ChannelDimensions::new(2, 4).expect("2 -> 4 should be structurally valid");
 
         assert_eq!(
             dimensions
@@ -1901,21 +1817,17 @@ mod tests {
 
     #[test]
     fn choi_element_count_is_correct() {
-        let dimensions = ChannelDimensions::new(2, 4)
-            .expect("2 -> 4 should be structurally valid");
+        let dimensions = ChannelDimensions::new(2, 4).expect("2 -> 4 should be structurally valid");
 
         assert_eq!(
-            dimensions
-                .choi_element_count()
-                .expect("Choi size must fit"),
+            dimensions.choi_element_count().expect("Choi size must fit"),
             64
         );
     }
 
     #[test]
     fn dimension_product_supports_arbitrary_subsystem_dimensions() {
-        let result = product_dimensions([2, 3, 5, 7])
-            .expect("finite product should succeed");
+        let result = product_dimensions([2, 3, 5, 7]).expect("finite product should succeed");
 
         assert_eq!(result, 210);
     }
@@ -1936,8 +1848,7 @@ mod tests {
 
     #[test]
     fn repeated_dimension_product_is_correct() {
-        let result = repeated_dimension_product(2, 10)
-            .expect("2^10 must fit");
+        let result = repeated_dimension_product(2, 10).expect("2^10 must fit");
 
         assert_eq!(result, 1024);
     }
@@ -1958,8 +1869,7 @@ mod tests {
 
     #[test]
     fn finite_operator_count_is_known() {
-        let count = OperatorCount::finite(17)
-            .expect("17 operators must be valid");
+        let count = OperatorCount::finite(17).expect("17 operators must be valid");
 
         assert!(count.is_known());
         assert_eq!(count.finite_count(), Some(17));
@@ -1975,87 +1885,55 @@ mod tests {
 
     #[test]
     fn kraus_descriptor_is_valid() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("qubit channel dimensions must be valid");
+        let dimensions =
+            ChannelDimensions::new(2, 2).expect("qubit channel dimensions must be valid");
 
         let descriptor = kraus_descriptor(
             dimensions,
-            OperatorCount::finite(4)
-                .expect("four operators must be valid"),
+            OperatorCount::finite(4).expect("four operators must be valid"),
             RepresentationExactness::Exact,
         )
         .expect("Kraus descriptor must be valid");
 
-        assert_eq!(
-            descriptor.kind,
-            ChannelRepresentationKind::Kraus
-        );
+        assert_eq!(descriptor.kind, ChannelRepresentationKind::Kraus);
 
-        assert_eq!(
-            descriptor.operator_count().finite_count(),
-            Some(4)
-        );
+        assert_eq!(descriptor.operator_count().finite_count(), Some(4));
     }
 
     #[test]
     fn choi_descriptor_is_valid() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("qubit channel dimensions must be valid");
+        let dimensions =
+            ChannelDimensions::new(2, 2).expect("qubit channel dimensions must be valid");
 
-        let descriptor = choi_descriptor(
-            dimensions,
-            RepresentationExactness::Exact,
-        )
-        .expect("Choi descriptor must be valid");
+        let descriptor = choi_descriptor(dimensions, RepresentationExactness::Exact)
+            .expect("Choi descriptor must be valid");
 
-        assert_eq!(
-            descriptor.kind,
-            ChannelRepresentationKind::Choi
-        );
+        assert_eq!(descriptor.kind, ChannelRepresentationKind::Choi);
 
-        assert_eq!(
-            descriptor.identifier(),
-            "choi"
-        );
+        assert_eq!(descriptor.identifier(), "choi");
     }
 
     #[test]
     fn lindblad_descriptor_can_have_unknown_operator_count() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("qubit dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 2).expect("qubit dimensions must be valid");
 
-        let descriptor = lindblad_descriptor(
-            dimensions,
-            RepresentationExactness::Exact,
-        )
-        .expect("Lindblad descriptor must be valid");
+        let descriptor = lindblad_descriptor(dimensions, RepresentationExactness::Exact)
+            .expect("Lindblad descriptor must be valid");
 
-        assert_eq!(
-            descriptor.operator_count(),
-            OperatorCount::Unknown
-        );
+        assert_eq!(descriptor.operator_count(), OperatorCount::Unknown);
 
-        assert!(
-            descriptor
-                .supports_continuous_time()
-        );
+        assert!(descriptor.supports_continuous_time());
     }
 
     #[test]
     fn extension_requires_identifier() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 2).expect("dimensions must be valid");
 
         let result = ChannelRepresentation::extension(
             String::new(),
-            RepresentationShape::new(
-                dimensions,
-                OperatorCount::Finite(1),
-            ),
+            RepresentationShape::new(dimensions, OperatorCount::Finite(1)),
             RepresentationExactness::Unknown,
-            RepresentationCapabilities::for_kind(
-                ChannelRepresentationKind::Extension,
-            ),
+            RepresentationCapabilities::for_kind(ChannelRepresentationKind::Extension),
         );
 
         assert!(result.is_err());
@@ -2063,35 +1941,24 @@ mod tests {
 
     #[test]
     fn extension_descriptor_is_valid() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 2).expect("dimensions must be valid");
 
         let descriptor = ChannelRepresentation::extension(
             "future.quantum.rep.v1".to_owned(),
-            RepresentationShape::new(
-                dimensions,
-                OperatorCount::Unknown,
-            ),
+            RepresentationShape::new(dimensions, OperatorCount::Unknown),
             RepresentationExactness::Unknown,
-            RepresentationCapabilities::for_kind(
-                ChannelRepresentationKind::Extension,
-            ),
+            RepresentationCapabilities::for_kind(ChannelRepresentationKind::Extension),
         )
         .expect("extension descriptor must be valid");
 
-        assert_eq!(
-            descriptor.identifier(),
-            "future.quantum.rep.v1"
-        );
+        assert_eq!(descriptor.identifier(), "future.quantum.rep.v1");
     }
 
     #[test]
     fn dimension_compatibility_accepts_equal_dimensions() {
-        let left = ChannelDimensions::new(4, 4)
-            .expect("dimensions must be valid");
+        let left = ChannelDimensions::new(4, 4).expect("dimensions must be valid");
 
-        let right = ChannelDimensions::new(4, 4)
-            .expect("dimensions must be valid");
+        let right = ChannelDimensions::new(4, 4).expect("dimensions must be valid");
 
         assert_eq!(
             check_dimension_compatibility(left, right),
@@ -2101,11 +1968,9 @@ mod tests {
 
     #[test]
     fn dimension_compatibility_rejects_different_dimensions() {
-        let left = ChannelDimensions::new(4, 4)
-            .expect("dimensions must be valid");
+        let left = ChannelDimensions::new(4, 4).expect("dimensions must be valid");
 
-        let right = ChannelDimensions::new(4, 8)
-            .expect("dimensions must be valid");
+        let right = ChannelDimensions::new(4, 8).expect("dimensions must be valid");
 
         assert_eq!(
             check_dimension_compatibility(left, right),
@@ -2115,35 +1980,28 @@ mod tests {
 
     #[test]
     fn representation_operation_support_is_reported() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 2).expect("dimensions must be valid");
 
         let descriptor = kraus_descriptor(
             dimensions,
-            OperatorCount::finite(2)
-                .expect("operator count must be valid"),
+            OperatorCount::finite(2).expect("operator count must be valid"),
             RepresentationExactness::Exact,
         )
         .expect("descriptor must be valid");
 
         assert_eq!(
-            check_operation_support(
-                &descriptor,
-                RepresentationOperation::Composition,
-            ),
+            check_operation_support(&descriptor, RepresentationOperation::Composition,),
             RepresentationCompatibility::Compatible
         );
     }
 
     #[test]
     fn representation_display_is_deterministic() {
-        let dimensions = ChannelDimensions::new(2, 2)
-            .expect("dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 2).expect("dimensions must be valid");
 
         let descriptor = kraus_descriptor(
             dimensions,
-            OperatorCount::finite(2)
-                .expect("operator count must be valid"),
+            OperatorCount::finite(2).expect("operator count must be valid"),
             RepresentationExactness::Exact,
         )
         .expect("descriptor must be valid");
@@ -2156,33 +2014,26 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_descriptor() {
-        let dimensions = ChannelDimensions::new(2, 3)
-            .expect("dimensions must be valid");
+        let dimensions = ChannelDimensions::new(2, 3).expect("dimensions must be valid");
 
         let descriptor = kraus_descriptor(
             dimensions,
-            OperatorCount::finite(5)
-                .expect("operator count must be valid"),
+            OperatorCount::finite(5).expect("operator count must be valid"),
             RepresentationExactness::Approximate,
         )
         .expect("descriptor must be valid");
 
-        let encoded = serde_json::to_string(&descriptor)
-            .expect("descriptor must serialize");
+        let encoded = serde_json::to_string(&descriptor).expect("descriptor must serialize");
 
         let decoded: ChannelRepresentation =
-            serde_json::from_str(&encoded)
-                .expect("descriptor must deserialize");
+            serde_json::from_str(&encoded).expect("descriptor must deserialize");
 
         assert_eq!(descriptor, decoded);
     }
 
     #[test]
     fn huge_finite_dimension_is_not_rejected_as_a_semantic_machine_limit() {
-        let dimensions = ChannelDimensions::new(
-            u128::MAX,
-            u128::MAX,
-        );
+        let dimensions = ChannelDimensions::new(u128::MAX, u128::MAX);
 
         /*
          * The constructor itself only validates that dimensions are non-zero.
@@ -2192,46 +2043,29 @@ mod tests {
          */
         assert!(dimensions.is_ok());
 
-        let dimensions =
-            dimensions.expect("u128::MAX is a valid finite semantic dimension");
+        let dimensions = dimensions.expect("u128::MAX is a valid finite semantic dimension");
 
-        assert!(
-            dimensions
-                .operator_element_count()
-                .is_err()
-        );
+        assert!(dimensions.operator_element_count().is_err());
     }
 
     #[test]
     fn host_conversion_is_explicit() {
         let result = dimension_to_usize(2);
 
-        assert_eq!(
-            result.expect("2 must fit usize"),
-            2usize
-        );
+        assert_eq!(result.expect("2 must fit usize"), 2usize);
     }
 
     #[test]
     fn representation_kind_strings_are_stable() {
-        assert_eq!(
-            ChannelRepresentationKind::Kraus.as_str(),
-            "kraus"
-        );
+        assert_eq!(ChannelRepresentationKind::Kraus.as_str(), "kraus");
 
-        assert_eq!(
-            ChannelRepresentationKind::Choi.as_str(),
-            "choi"
-        );
+        assert_eq!(ChannelRepresentationKind::Choi.as_str(), "choi");
 
         assert_eq!(
             ChannelRepresentationKind::PauliTransfer.as_str(),
             "pauli_transfer"
         );
 
-        assert_eq!(
-            ChannelRepresentationKind::Lindblad.as_str(),
-            "lindblad"
-        );
+        assert_eq!(ChannelRepresentationKind::Lindblad.as_str(), "lindblad");
     }
 }

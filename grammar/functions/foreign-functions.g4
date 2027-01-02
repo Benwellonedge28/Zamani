@@ -319,7 +319,7 @@ options {
 
 foreignFunctionDeclaration
     : foreignDeclarationModifier*
-      K_EXTERN
+      EXTERN
       foreignSource?
       foreignDeclarationMetadata*
       LBRACE
@@ -347,7 +347,7 @@ foreignFunctionDeclaration
  */
 
 foreignSource
-    : STRING_LITERAL
+    : STRING
     ;
 
 
@@ -357,16 +357,16 @@ foreignSource
  */
 
 foreignDeclarationModifier
-    : K_PUB
-    | K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
-    | K_STATIC
-    | K_CONST
-    | K_INLINE
-    | K_FINAL
-    | K_ABSTRACT
+    : PUB
+    | PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
+    | STATIC
+    | CONST
+    | INLINE
+    | FINAL
+    | ABSTRACT
     ;
 
 
@@ -424,7 +424,7 @@ foreignDeclarationMetadata
  */
 
 foreignLanguageClause
-    : K_LANGUAGE EQUALS STRING_LITERAL
+    : LANGUAGE ASSIGN STRING
     ;
 
 
@@ -447,7 +447,7 @@ foreignLanguageClause
  */
 
 foreignAbiClause
-    : foreignAbiKeyword EQUALS STRING_LITERAL
+    : foreignAbiKeyword ASSIGN STRING
     ;
 
 
@@ -467,7 +467,7 @@ foreignAbiKeyword
  */
 
 foreignLinkageClause
-    : foreignLinkageKeyword EQUALS STRING_LITERAL
+    : foreignLinkageKeyword ASSIGN STRING
     ;
 
 
@@ -548,7 +548,7 @@ foreignFunctionMember
 
 foreignFunction
     : foreignFunctionModifier*
-      K_FN
+      FN
       foreignFunctionName
       foreignGenericParameters?
       LPAREN
@@ -566,20 +566,20 @@ foreignFunction
  */
 
 foreignFunctionModifier
-    : K_PUB
-    | K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
-    | K_STATIC
-    | K_CONST
-    | K_ASYNC
-    | K_VOLATILE
-    | K_INLINE
-    | K_FINAL
-    | K_ABSTRACT
-    | K_OVERRIDE
-    | K_SAFE
+    : PUB
+    | PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
+    | STATIC
+    | CONST
+    | ASYNC
+    | VOLATILE
+    | INLINE
+    | FINAL
+    | ABSTRACT
+    | OVERRIDE
+    | SAFE
     ;
 
 
@@ -610,14 +610,14 @@ foreignFunctionName
  */
 
 foreignGenericParameters
-    : LESS_THAN
+    : LESS
       foreignGenericParameter
       (
           COMMA
           foreignGenericParameter
       )*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -660,9 +660,9 @@ foreignParameter
 
 
 foreignParameterModifier
-    : K_MUT
-    | K_CONST
-    | K_VOLATILE
+    : MUT
+    | CONST
+    | VOLATILE
     ;
 
 
@@ -672,7 +672,7 @@ foreignParameterName
 
 
 foreignParameterDefault
-    : EQUALS
+    : ASSIGN
       expression
     ;
 
@@ -727,7 +727,7 @@ foreignFunctionMetadata
  */
 
 foreignSymbolClause
-    : foreignSymbolKeyword EQUALS STRING_LITERAL
+    : foreignSymbolKeyword ASSIGN STRING
     ;
 
 
@@ -754,7 +754,7 @@ foreignSymbolKeyword
  */
 
 foreignRepresentationClause
-    : foreignRepresentationKeyword EQUALS STRING_LITERAL
+    : foreignRepresentationKeyword ASSIGN STRING
     ;
 
 
@@ -797,7 +797,7 @@ foreignVariadicKeyword
 
 foreignCallbackClause
     : foreignCallbackKeyword
-      EQUALS
+      ASSIGN
       typeExpression
     ;
 
@@ -868,7 +868,7 @@ foreignQualifiedName
  */
 
 foreignInterface
-    : K_EXTERN
+    : EXTERN
       foreignSource?
       foreignDeclarationMetadata*
       LBRACE

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -86,8 +85,7 @@ const GRAMMAR_DESIGN: &str = include_str!("../../../../grammar/DESIGN.md");
 const ROOT_GRAMMAR: &str = include_str!("../../../../grammar/Zamani.g4");
 const HDL_GRAMMAR: &str = include_str!("../../../../grammar/hdl/hdl.g4");
 const TOKEN_REGISTRY: &str = include_str!("../../../../grammar/lexer/tokens.g4");
-const SEMANTIC_MODEL: &str =
-    include_str!("../../../../grammar/specification/semantic-model.md");
+const SEMANTIC_MODEL: &str = include_str!("../../../../grammar/specification/semantic-model.md");
 const SEMANTIC_BOUNDARIES: &str =
     include_str!("../../../../grammar/validation/semantic-boundaries.md");
 const HDL_COMPOSITION_ROOT: &str = include_str!("../../mod.rs");
@@ -121,62 +119,30 @@ fn assert_contract_excludes(contract: &str, prohibited: &str, name: &str) {
 
 #[test]
 fn normative_hdl_specification_exists_and_defines_portability() {
-    assert_contract_contains(
-        HDL_SPEC,
-        "POCO-REAF",
-        "HDL specification",
-    );
-    assert_contract_contains(
-        HDL_SPEC,
-        "symbolic",
-        "HDL specification",
-    );
-    assert_contract_contains(
-        HDL_SPEC,
-        "physical",
-        "HDL specification",
-    );
+    assert_contract_contains(HDL_SPEC, "POCO-REAF", "HDL specification");
+    assert_contract_contains(HDL_SPEC, "symbolic", "HDL specification");
+    assert_contract_contains(HDL_SPEC, "physical", "HDL specification");
 }
 
 #[test]
 fn grammar_root_remains_a_composition_boundary() {
-    assert_contract_contains(
-        ROOT_GRAMMAR,
-        "CANONICAL ANTLR ROOT",
-        "Zamani root grammar",
-    );
+    assert_contract_contains(ROOT_GRAMMAR, "CANONICAL ANTLR ROOT", "Zamani root grammar");
 
     // The root grammar must not become the owner of HDLIR implementation.
-    assert_contract_excludes(
-        ROOT_GRAMMAR,
-        "struct HDLIR",
-        "Zamani root grammar",
-    );
+    assert_contract_excludes(ROOT_GRAMMAR, "struct HDLIR", "Zamani root grammar");
 }
 
 #[test]
 fn hdl_grammar_remains_the_hdl_composition_authority() {
-    assert_contract_contains(
-        HDL_GRAMMAR,
-        "COMPOSITION ROOT",
-        "HDL grammar",
-    );
+    assert_contract_contains(HDL_GRAMMAR, "COMPOSITION ROOT", "HDL grammar");
 
     // Syntax and grammar composition must not become artifact serialization.
-    assert_contract_excludes(
-        HDL_GRAMMAR,
-        "HDLIRArtifactDecoder",
-        "HDL grammar",
-    );
+    assert_contract_excludes(HDL_GRAMMAR, "HDLIRArtifactDecoder", "HDL grammar");
 }
 
 #[test]
 fn token_registry_does_not_own_ir_or_target_realization() {
-    assert_contract_contains(
-        TOKEN_REGISTRY,
-        "EXTENSIBILITY",
-        "Canonical token registry",
-    );
+    assert_contract_contains(TOKEN_REGISTRY, "EXTENSIBILITY", "Canonical token registry");
     assert_contract_contains(
         TOKEN_REGISTRY,
         "IR definitions or target realization",
@@ -186,16 +152,8 @@ fn token_registry_does_not_own_ir_or_target_realization() {
 
 #[test]
 fn semantic_model_remains_separate_from_target_realization() {
-    assert_contract_contains(
-        SEMANTIC_MODEL,
-        "semantic model",
-        "Canonical semantic model",
-    );
-    assert_contract_contains(
-        SEMANTIC_MODEL,
-        "MUST NOT",
-        "Canonical semantic model",
-    );
+    assert_contract_contains(SEMANTIC_MODEL, "semantic model", "Canonical semantic model");
+    assert_contract_contains(SEMANTIC_MODEL, "MUST NOT", "Canonical semantic model");
 
     // HDLIR compatibility must not redefine source-level meaning.
     assert_contract_contains(
@@ -215,7 +173,7 @@ fn hdlir_implementation_has_a_single_repository_boundary() {
 
     assert_contract_contains(
         HDL_COMPOSITION_ROOT,
-        "All future HDLIR-owned functionality belongs under",
+        "No second HDL IR may be introduced elsewhere",
         "HDL composition root",
     );
 }
@@ -241,17 +199,9 @@ fn stale_placeholder_registration_is_not_a_compatibility_contract() {
 
 #[test]
 fn existing_hdl_public_api_remains_the_frontend_integration_boundary() {
-    assert_contract_contains(
-        HDL_PUBLIC_API,
-        "HDL_API_SCHEMA_VERSION",
-        "HDL public API",
-    );
+    assert_contract_contains(HDL_PUBLIC_API, "HDL_API_SCHEMA_VERSION", "HDL public API");
 
-    assert_contract_contains(
-        HDL_PUBLIC_API,
-        "validate_hdl",
-        "HDL public API",
-    );
+    assert_contract_contains(HDL_PUBLIC_API, "validate_hdl", "HDL public API");
 
     // HDLIR must consume established contracts, not duplicate the parser
     // or source-level semantic validator.
@@ -270,25 +220,13 @@ fn existing_hdl_public_api_remains_the_frontend_integration_boundary() {
 
 #[test]
 fn hdl_identity_ownership_is_explicit() {
-    assert_contract_contains(
-        HDL_IDENTITIES,
-        "HdlDesignId",
-        "HDL identity infrastructure",
-    );
+    assert_contract_contains(HDL_IDENTITIES, "HdlDesignId", "HDL identity infrastructure");
 
-    assert_contract_contains(
-        HDL_IDENTITIES,
-        "HdlModuleId",
-        "HDL identity infrastructure",
-    );
+    assert_contract_contains(HDL_IDENTITIES, "HdlModuleId", "HDL identity infrastructure");
 
     // Compatibility tests must not assume that every ID belongs to one
     // globally shared numeric namespace.
-    assert_contract_contains(
-        HDL_IDENTITIES,
-        "canonical",
-        "HDL identity infrastructure",
-    );
+    assert_contract_contains(HDL_IDENTITIES, "canonical", "HDL identity infrastructure");
 }
 
 #[test]
@@ -299,17 +237,9 @@ fn zuir_remains_distinct_from_the_hardware_domain_ir() {
         "ZUIR specification",
     );
 
-    assert_contract_contains(
-        ZUIR_SPEC,
-        "target-independent",
-        "ZUIR specification",
-    );
+    assert_contract_contains(ZUIR_SPEC, "target-independent", "ZUIR specification");
 
-    assert_contract_contains(
-        HDL_SPEC,
-        "hardware",
-        "HDL specification",
-    );
+    assert_contract_contains(HDL_SPEC, "hardware", "HDL specification");
 
     // HDLIR compatibility must not be used to redefine ZUIR as a
     // physical hardware representation.
@@ -328,11 +258,7 @@ fn architecture_preserves_explicit_failure_and_incomplete_results() {
         "Grammar architecture specification",
     );
 
-    assert_contract_contains(
-        HDL_SPEC,
-        "MUST NOT silently",
-        "HDL specification",
-    );
+    assert_contract_contains(HDL_SPEC, "MUST NOT silently", "HDL specification");
 
     assert_contract_contains(
         SEMANTIC_BOUNDARIES,
@@ -357,11 +283,7 @@ fn source_authorities_prohibit_unsafe_implementation() {
 
     // This is a guard against accidentally weakening the repository's
     // documented safety contract; crate attributes still enforce the rule.
-    assert_contract_contains(
-        HDL_PUBLIC_API,
-        "#![forbid(unsafe_code)]",
-        "HDL public API",
-    );
+    assert_contract_contains(HDL_PUBLIC_API, "#![forbid(unsafe_code)]", "HDL public API");
 }
 
 // ---------------------------------------------------------------------------

@@ -249,7 +249,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::super::ir::circuit::QuantumCircuit;
 use super::super::ir::gate::{Gate, GateKind};
+use super::super::ir::operation::Operation;
 use super::super::ir::parameter::Parameter;
+
+/// Returns the gate form of an operation, or refuses an operation the
+/// simulator cannot run.
+fn simulation_gate(operation: &Operation) -> Result<Gate, SimulationError> {
+    let unsupported = || SimulationError::UnsupportedOperation {
+        operation: format!("{} ({:?})", operation.id(), operation.class()),
+    };
+
+    operation
+        .to_gate()
+        .map_err(|_| unsupported())?
+        .ok_or_else(unsupported)
+}
 
 // =============================================================================
 // Schema
@@ -307,6 +321,7 @@ pub struct SimulatorVersion {
 
 impl SimulatorVersion {
     /// Creates a simulator version.
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -316,6 +331,7 @@ impl SimulatorVersion {
     }
 
     /// Returns the canonical version string.
+    #[must_use]
     pub fn as_str(self) -> String {
         format!("{}.{}.{}", self.major, self.minor, self.patch)
     }
@@ -323,13 +339,7 @@ impl SimulatorVersion {
 
 impl fmt::Display for SimulatorVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -362,6 +372,7 @@ impl Default for SimulatorLimits {
 
 impl SimulatorLimits {
     /// Creates production-safe simulator limits.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: DEFAULT_MAX_QUBITS,
@@ -372,6 +383,7 @@ impl SimulatorLimits {
     }
 
     /// Creates explicit simulator limits.
+    #[must_use]
     pub const fn new(
         max_qubits: usize,
         max_amplitudes: usize,
@@ -387,7 +399,11 @@ impl SimulatorLimits {
     }
 
     /// Validates the limit configuration.
-    pub fn validate(&self) -> Result<(), SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: simulator limits are invalid.
+    pub const fn validate(&self) -> Result<(), SimulationError> {
         if self.max_qubits == 0 {
             return Err(SimulationError::InvalidLimits {
                 field: "max_qubits",
@@ -412,7 +428,7 @@ impl SimulatorLimits {
         if self.max_shots == 0 {
             return Err(SimulationError::InvalidLimits {
                 field: "max_shots",
-                value: self.max_shots,
+                value: 0,
             });
         }
 
@@ -420,10 +436,11 @@ impl SimulatorLimits {
     }
 
     /// Calculates the state-vector amplitude count for `qubits`.
-    pub fn amplitude_count(
-        &self,
-        qubits: usize,
-    ) -> Result<usize, SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: number of qubits exceeds the configured limit; state-vector amplitude count exceeds the configured limit; or when `checked_pow2` fails.
+    pub fn amplitude_count(&self, qubits: usize) -> Result<usize, SimulationError> {
         if qubits > self.max_qubits {
             return Err(SimulationError::QubitLimitExceeded {
                 requested: qubits,
@@ -450,6 +467,10 @@ impl SimulatorLimits {
 
 /// Configuration controlling a simulator instance.
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct SimulatorConfig {
     /// Resource limits.
     pub limits: SimulatorLimits,
@@ -488,6 +509,7 @@ impl Default for SimulatorConfig {
 
 impl SimulatorConfig {
     /// Production configuration.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             limits: SimulatorLimits::production(),
@@ -502,6 +524,7 @@ impl SimulatorConfig {
     }
 
     /// Creates a configuration with an explicit seed.
+    #[must_use]
     pub const fn with_seed(seed: u64) -> Self {
         Self {
             seed: Some(seed),
@@ -510,11 +533,16 @@ impl SimulatorConfig {
     }
 
     /// Returns a deterministic configuration using `seed`.
+    #[must_use]
     pub const fn deterministic(seed: u64) -> Self {
         Self::with_seed(seed)
     }
 
     /// Validates the complete configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: numerical tolerance is invalid; shot count is invalid; shot count exceeds the configured limit; or when `validate` fails.
     pub fn validate(&self) -> Result<(), SimulationError> {
         self.limits.validate()?;
 
@@ -525,9 +553,7 @@ impl SimulatorConfig {
         }
 
         if self.shots == 0 {
-            return Err(SimulationError::InvalidShots {
-                shots: self.shots,
-            });
+            return Err(SimulationError::InvalidShots { shots: self.shots });
         }
 
         if self.shots > self.limits.max_shots {
@@ -614,6 +640,13 @@ pub enum SimulationError {
     /// Circuit is empty when an execution requires operations.
     EmptyCircuit,
 
+    /// The circuit holds an operation with no gate form (for example a
+    /// pulse or a conditional), which this simulator does not run.
+    UnsupportedOperation {
+        /// The operation, as text.
+        operation: String,
+    },
+
     /// The circuit contains an unsupported gate.
     UnsupportedGate {
         /// Gate kind.
@@ -695,26 +728,17 @@ impl fmt::Display for SimulationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidLimits { field, value } => {
-                write!(
-                    formatter,
-                    "invalid simulator limit `{field}`: {value}"
-                )
+                write!(formatter, "invalid simulator limit `{field}`: {value}")
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "simulator qubit limit exceeded: requested {requested}, maximum {maximum}"
                 )
             }
 
-            Self::AmplitudeLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::AmplitudeLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "state-vector amplitude limit exceeded: requested {requested}, maximum {maximum}"
@@ -728,10 +752,7 @@ impl fmt::Display for SimulationError {
                 )
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::OperationLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "simulator operation limit exceeded: requested {requested}, maximum {maximum}"
@@ -739,16 +760,10 @@ impl fmt::Display for SimulationError {
             }
 
             Self::InvalidShots { shots } => {
-                write!(
-                    formatter,
-                    "invalid simulator shot count: {shots}"
-                )
+                write!(formatter, "invalid simulator shot count: {shots}")
             }
 
-            Self::ShotLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ShotLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "simulator shot limit exceeded: requested {requested}, maximum {maximum}"
@@ -756,14 +771,13 @@ impl fmt::Display for SimulationError {
             }
 
             Self::InvalidEpsilon { value } => {
-                write!(
-                    formatter,
-                    "invalid simulator numerical tolerance: {value}"
-                )
+                write!(formatter, "invalid simulator numerical tolerance: {value}")
             }
 
-            Self::EmptyCircuit => {
-                formatter.write_str("cannot execute an empty circuit")
+            Self::EmptyCircuit => formatter.write_str("cannot execute an empty circuit"),
+
+            Self::UnsupportedOperation { operation } => {
+                write!(formatter, "the simulator cannot run operation {operation}")
             }
 
             Self::UnsupportedGate { gate } => {
@@ -780,11 +794,7 @@ impl fmt::Display for SimulationError {
                 )
             }
 
-            Self::NonFiniteParameter {
-                gate,
-                index,
-                value,
-            } => {
+            Self::NonFiniteParameter { gate, index, value } => {
                 write!(
                     formatter,
                     "non-finite parameter {index} for gate {gate:?}: {value}"
@@ -792,59 +802,38 @@ impl fmt::Display for SimulationError {
             }
 
             Self::InvalidGate { gate, reason } => {
-                write!(
-                    formatter,
-                    "invalid gate {gate:?}: {reason}"
-                )
+                write!(formatter, "invalid gate {gate:?}: {reason}")
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "qubit {qubit} is outside simulator range 0..{num_qubits}"
                 )
             }
 
-            Self::UnsupportedMeasurementTarget => {
-                formatter.write_str(
-                    "measurement target cannot be represented by this simulator result path",
-                )
-            }
+            Self::UnsupportedMeasurementTarget => formatter.write_str(
+                "measurement target cannot be represented by this simulator result path",
+            ),
 
             Self::InvalidStateVector { reason } => {
-                write!(
-                    formatter,
-                    "invalid state vector: {reason}"
-                )
+                write!(formatter, "invalid state vector: {reason}")
             }
 
             Self::InvalidProbabilityDistribution => {
                 formatter.write_str("invalid probability distribution")
             }
 
-            Self::NormalizationFailure => {
-                formatter.write_str("state-vector normalization failed")
-            }
+            Self::NormalizationFailure => formatter.write_str("state-vector normalization failed"),
 
-            Self::SamplingFailure => {
-                formatter.write_str("state-vector sampling failed")
-            }
+            Self::SamplingFailure => formatter.write_str("state-vector sampling failed"),
 
             Self::CircuitValidation { message } => {
-                write!(
-                    formatter,
-                    "quantum circuit validation failed: {message}"
-                )
+                write!(formatter, "quantum circuit validation failed: {message}")
             }
 
             Self::UnsupportedWorkload { workload } => {
-                write!(
-                    formatter,
-                    "unsupported simulator workload: {workload}"
-                )
+                write!(formatter, "unsupported simulator workload: {workload}")
             }
         }
     }
@@ -871,7 +860,8 @@ pub struct MeasurementCounts {
 
 impl MeasurementCounts {
     /// Creates an empty count collection.
-    pub fn new(num_bits: usize) -> Self {
+    #[must_use]
+    pub const fn new(num_bits: usize) -> Self {
         Self {
             num_bits,
             counts: BTreeMap::new(),
@@ -879,41 +869,43 @@ impl MeasurementCounts {
     }
 
     /// Returns the number of represented bits.
+    #[must_use]
     pub const fn num_bits(&self) -> usize {
         self.num_bits
     }
 
     /// Returns the number of distinct outcomes.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.counts.len()
     }
 
     /// Returns true if no outcomes have been recorded.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.counts.is_empty()
     }
 
     /// Returns the count for an exact bit string.
+    #[must_use]
     pub fn get(&self, bit_string: &str) -> Option<u64> {
         self.counts.get(bit_string).copied()
     }
 
     /// Returns all counts in deterministic lexicographic order.
-    pub fn as_map(&self) -> &BTreeMap<String, u64> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, u64> {
         &self.counts
     }
 
     /// Returns the total number of samples.
+    #[must_use]
     pub fn total_shots(&self) -> u64 {
         self.counts.values().copied().sum()
     }
 
     fn increment(&mut self, index: usize) -> Result<(), SimulationError> {
-        if index >= self
-            .num_bits
-            .checked_shl(1)
-            .unwrap_or(usize::MAX)
-        {
+        if index >= self.num_bits.checked_shl(1).unwrap_or(usize::MAX) {
             // This branch is intentionally conservative. The actual bit
             // string is generated separately and validated before insertion.
         }
@@ -959,21 +951,19 @@ impl SimulationStatistics {
         distinct_outcomes: usize,
         epsilon: f64,
     ) -> Result<Self, SimulationError> {
-        let probability_sum = probabilities.iter().try_fold(
-            0.0_f64,
-            |accumulator, value| {
+        let probability_sum = probabilities
+            .iter()
+            .try_fold(0.0_f64, |accumulator, value| {
                 let next = accumulator + *value;
 
-                if !next.is_finite() {
-                    Err(SimulationError::InvalidProbabilityDistribution)
-                } else {
+                if next.is_finite() {
                     Ok(next)
+                } else {
+                    Err(SimulationError::InvalidProbabilityDistribution)
                 }
-            },
-        )?;
+            })?;
 
-        let normalization_error =
-            (probability_sum - 1.0).abs();
+        let normalization_error = (probability_sum - 1.0).abs();
 
         if normalization_error > epsilon * 100.0 {
             return Err(SimulationError::InvalidProbabilityDistribution);
@@ -1035,22 +1025,17 @@ pub struct SimulationResult {
 
 impl SimulationResult {
     /// Returns the probability of a basis-state index.
-    pub fn probability(
-        &self,
-        index: usize,
-    ) -> Option<f64> {
+    #[must_use]
+    pub fn probability(&self, index: usize) -> Option<f64> {
         self.probabilities
             .as_ref()
             .and_then(|values| values.get(index).copied())
     }
 
     /// Returns the probability of a bit string.
-    pub fn probability_of(
-        &self,
-        bit_string: &str,
-    ) -> Option<f64> {
-        let index =
-            bit_string_to_basis_index(bit_string).ok()?;
+    #[must_use]
+    pub fn probability_of(&self, bit_string: &str) -> Option<f64> {
+        let index = bit_string_to_basis_index(bit_string).ok()?;
 
         self.probability(index)
     }
@@ -1058,27 +1043,20 @@ impl SimulationResult {
     /// Returns the state-vector amplitude at `index`.
     ///
     /// The tuple is `(real, imaginary)`.
-    pub fn amplitude(
-        &self,
-        index: usize,
-    ) -> Option<(f64, f64)> {
+    #[must_use]
+    pub fn amplitude(&self, index: usize) -> Option<(f64, f64)> {
         self.state_vector
             .as_ref()
             .and_then(|values| values.get(index).copied())
     }
 
     /// Returns the most frequently observed measurement outcome.
-    pub fn most_frequent_outcome(
-        &self,
-    ) -> Option<(&str, u64)> {
+    #[must_use]
+    pub fn most_frequent_outcome(&self) -> Option<(&str, u64)> {
         self.counts
             .as_map()
             .iter()
-            .max_by(|left, right| {
-                left.1
-                    .cmp(right.1)
-                    .then_with(|| right.0.cmp(left.0))
-            })
+            .max_by(|left, right| left.1.cmp(right.1).then_with(|| right.0.cmp(left.0)))
             .map(|(key, value)| (key.as_str(), *value))
     }
 }
@@ -1107,38 +1085,45 @@ impl Default for StateVectorSimulator {
 
 impl StateVectorSimulator {
     /// Creates a production-configured simulator.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self {
             config: SimulatorConfig::production(),
         }
     }
 
     /// Creates a simulator from validated configuration.
-    pub fn with_config(
-        config: SimulatorConfig,
-    ) -> Result<Self, SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` fails.
+    pub fn with_config(config: SimulatorConfig) -> Result<Self, SimulationError> {
         config.validate()?;
 
         Ok(Self { config })
     }
 
     /// Returns the simulator configuration.
+    #[must_use]
     pub const fn config(&self) -> &SimulatorConfig {
         &self.config
     }
 
     /// Creates a deterministic simulator.
-    pub fn deterministic(
-        seed: u64,
-    ) -> Result<Self, SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when the input violates this function's preconditions.
+    pub fn deterministic(seed: u64) -> Result<Self, SimulationError> {
         Self::with_config(SimulatorConfig::deterministic(seed))
     }
 
     /// Validates whether a circuit can be simulated.
-    pub fn validate(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<(), SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] in these cases: circuit is empty when an execution requires operations; circuit operation count exceeds the simulator limit; or when `validate`, `amplitude_count` or `validate_gate` fails.
+    pub fn validate(&self, circuit: &QuantumCircuit) -> Result<(), SimulationError> {
         self.config.validate()?;
 
         if circuit.is_empty() {
@@ -1146,90 +1131,101 @@ impl StateVectorSimulator {
         }
 
         if circuit.len() > self.config.limits.max_operations {
-            return Err(
-                SimulationError::OperationLimitExceeded {
-                    requested: circuit.len(),
-                    maximum: self.config.limits.max_operations,
-                },
-            );
+            return Err(SimulationError::OperationLimitExceeded {
+                requested: circuit.len(),
+                maximum: self.config.limits.max_operations,
+            });
         }
 
-        self.config
-            .limits
-            .amplitude_count(circuit.num_qubits())?;
+        self.config.limits.amplitude_count(circuit.num_qubits())?;
 
-        for gate in circuit.operations() {
-            self.validate_gate(
-                gate,
-                circuit.num_qubits(),
-            )?;
+        for operation in circuit.operations() {
+            self.validate_gate(&simulation_gate(operation)?, circuit.num_qubits())?;
         }
 
         Ok(())
     }
 
     /// Executes a circuit using the configured shot count.
-    pub fn run(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<SimulationResult, SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate`, `execute_once`, `needs_per_shot_execution` or `probabilities_from_state` fails.
+    pub fn run(&self, circuit: &QuantumCircuit) -> Result<SimulationResult, SimulationError> {
         self.validate(circuit)?;
 
         let seed = self.effective_seed(circuit);
 
-        let final_state =
-            self.execute_once(circuit)?;
-
-        let probabilities =
-            probabilities_from_state(
-                &final_state.amplitudes,
-                self.config.epsilon,
-            )?;
+        let final_state = self.execute_once(circuit, None)?;
 
         let mut rng = SplitMix64::new(seed);
 
-        let mut counts =
-            MeasurementCounts::new(circuit.num_qubits());
+        let mut counts = MeasurementCounts::new(circuit.num_qubits());
 
-        for _ in 0..self.config.shots {
-            let index = sample_distribution(
-                &probabilities,
-                &mut rng,
-                self.config.epsilon,
-            )?;
+        let probabilities = if needs_per_shot_execution(circuit)? {
+            // Mid-circuit measurement or reset makes each shot's evolution
+            // depend on random outcomes, so every shot runs the circuit
+            // itself. The reported distribution is the average over shots.
+            let mut average = vec![0.0_f64; final_state.amplitudes.len()];
 
-            counts.increment(index)?;
-        }
+            for _ in 0..self.config.shots {
+                let shot_state = self.execute_once(circuit, Some(&mut rng))?;
+                let shot_probabilities =
+                    probabilities_from_state(&shot_state.amplitudes, self.config.epsilon)?;
 
-        let statistics =
-            SimulationStatistics::from_state(
-                &probabilities,
-                self.config.shots,
-                counts.len(),
-                self.config.epsilon,
-            )?;
+                let index =
+                    sample_distribution(&shot_probabilities, &mut rng, self.config.epsilon)?;
+                counts.increment(index)?;
 
-        let state_vector =
-            if self.config.return_state_vector {
-                Some(
-                    final_state
-                        .amplitudes
-                        .iter()
-                        .map(|value| {
-                            (value.re, value.im)
-                        })
-                        .collect(),
-                )
-            } else {
-                None
-            };
+                for (total, probability) in average.iter_mut().zip(&shot_probabilities) {
+                    *total += probability;
+                }
+            }
 
-        let probabilities_output =
-            if self.config.return_probabilities {
-                Some(probabilities)
-            } else {
-                None
-            };
+            let shots = f64::from(u32::try_from(self.config.shots).unwrap_or(u32::MAX));
+
+            for total in &mut average {
+                *total /= shots;
+            }
+
+            average
+        } else {
+            let probabilities =
+                probabilities_from_state(&final_state.amplitudes, self.config.epsilon)?;
+
+            for _ in 0..self.config.shots {
+                let index = sample_distribution(&probabilities, &mut rng, self.config.epsilon)?;
+
+                counts.increment(index)?;
+            }
+
+            probabilities
+        };
+
+        let statistics = SimulationStatistics::from_state(
+            &probabilities,
+            self.config.shots,
+            counts.len(),
+            self.config.epsilon,
+        )?;
+
+        let state_vector = if self.config.return_state_vector {
+            Some(
+                final_state
+                    .amplitudes
+                    .iter()
+                    .map(|value| (value.re, value.im))
+                    .collect(),
+            )
+        } else {
+            None
+        };
+
+        let probabilities_output = if self.config.return_probabilities {
+            Some(probabilities)
+        } else {
+            None
+        };
 
         Ok(SimulationResult {
             schema_id: SIMULATOR_SCHEMA_ID,
@@ -1250,14 +1246,17 @@ impl StateVectorSimulator {
     ///
     /// This is useful for internal integrations and future expectation-value
     /// or observable engines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` or `execute_once` fails.
     pub fn state_vector(
         &self,
         circuit: &QuantumCircuit,
     ) -> Result<Vec<(f64, f64)>, SimulationError> {
         self.validate(circuit)?;
 
-        let state =
-            self.execute_once(circuit)?;
+        let state = self.execute_once(circuit, None)?;
 
         Ok(state
             .amplitudes
@@ -1267,87 +1266,55 @@ impl StateVectorSimulator {
     }
 
     /// Computes computational-basis probabilities.
-    pub fn probabilities(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Result<Vec<f64>, SimulationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimulationError`] when `validate` or `execute_once` fails.
+    pub fn probabilities(&self, circuit: &QuantumCircuit) -> Result<Vec<f64>, SimulationError> {
         self.validate(circuit)?;
 
-        let state =
-            self.execute_once(circuit)?;
+        let state = self.execute_once(circuit, None)?;
 
-        probabilities_from_state(
-            &state.amplitudes,
-            self.config.epsilon,
-        )
+        probabilities_from_state(&state.amplitudes, self.config.epsilon)
     }
 
-    fn effective_seed(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> u64 {
-        match self.config.seed {
-            Some(seed) => seed,
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    fn effective_seed(&self, circuit: &QuantumCircuit) -> u64 {
+        if let Some(seed) = self.config.seed {
+            seed
+        } else {
+            let counter = SEED_COUNTER.fetch_add(1, Ordering::Relaxed);
 
-            None => {
-                let counter =
-                    SEED_COUNTER.fetch_add(
-                        1,
-                        Ordering::Relaxed,
-                    );
-
-                mix_seed(
-                    counter,
-                    circuit.num_qubits() as u64,
-                    circuit.len() as u64,
-                )
-            }
+            mix_seed(counter, circuit.num_qubits() as u64, circuit.len() as u64)
         }
     }
 
-    fn validate_gate(
-        &self,
-        gate: &Gate,
-        num_qubits: usize,
-    ) -> Result<(), SimulationError> {
+    fn validate_gate(&self, gate: &Gate, num_qubits: usize) -> Result<(), SimulationError> {
         for qubit in gate.qubits() {
             let index = qubit.index();
 
             if index >= num_qubits {
-                return Err(
-                    SimulationError::QubitOutOfRange {
-                        qubit: index,
-                        num_qubits,
-                    },
-                );
+                return Err(SimulationError::QubitOutOfRange {
+                    qubit: index,
+                    num_qubits,
+                });
             }
         }
 
-        if gate.is_measurement()
-            && !self.config.allow_measurement
-        {
-            return Err(
-                SimulationError::UnsupportedGate {
-                    gate: gate.kind(),
-                },
-            );
+        if gate.is_measurement() && !self.config.allow_measurement {
+            return Err(SimulationError::UnsupportedGate { gate: gate.kind() });
         }
 
-        if gate.is_reset()
-            && !self.config.allow_reset
-        {
-            return Err(
-                SimulationError::UnsupportedGate {
-                    gate: gate.kind(),
-                },
-            );
+        if gate.is_reset() && !self.config.allow_reset {
+            return Err(SimulationError::UnsupportedGate { gate: gate.kind() });
         }
 
         if matches!(
             gate.kind(),
-            GateKind::Measure
-                | GateKind::Barrier
-                | GateKind::Reset
+            GateKind::Measure | GateKind::Barrier | GateKind::Reset
         ) {
             return Ok(());
         }
@@ -1387,30 +1354,18 @@ impl StateVectorSimulator {
         );
 
         if !supported {
-            return Err(
-                SimulationError::UnsupportedGate {
-                    gate: gate.kind(),
-                },
-            );
+            return Err(SimulationError::UnsupportedGate { gate: gate.kind() });
         }
 
-        for (index, parameter) in
-            gate.parameters().iter().enumerate()
-        {
-            let value = parameter_value(
-                gate.kind(),
-                index,
-                parameter,
-            )?;
+        for (index, parameter) in gate.parameters().iter().enumerate() {
+            let value = parameter_value(gate.kind(), index, parameter)?;
 
             if !value.is_finite() {
-                return Err(
-                    SimulationError::NonFiniteParameter {
-                        gate: gate.kind(),
-                        index,
-                        value,
-                    },
-                );
+                return Err(SimulationError::NonFiniteParameter {
+                    gate: gate.kind(),
+                    index,
+                    value,
+                });
             }
         }
 
@@ -1420,37 +1375,48 @@ impl StateVectorSimulator {
     fn execute_once(
         &self,
         circuit: &QuantumCircuit,
+        mut rng: Option<&mut SplitMix64>,
     ) -> Result<StateVector, SimulationError> {
-        let amplitudes =
-            self.config
-                .limits
-                .amplitude_count(
-                    circuit.num_qubits(),
-                )?;
+        let amplitudes = self.config.limits.amplitude_count(circuit.num_qubits())?;
 
-        let mut state =
-            StateVector::zero(
-                circuit.num_qubits(),
-                amplitudes,
-            )?;
+        let mut state = StateVector::zero(circuit.num_qubits(), amplitudes)?;
 
-        state.amplitudes[0] =
-            Complex64::one();
+        state.amplitudes[0] = Complex64::one();
 
-        for gate in circuit.operations() {
+        for operation in circuit.operations() {
             apply_gate(
                 &mut state,
-                gate,
+                &simulation_gate(operation)?,
                 self.config.epsilon,
+                rng.as_deref_mut(),
             )?;
         }
 
-        state.normalize(
-            self.config.epsilon,
-        )?;
+        state.normalize(self.config.epsilon)?;
 
         Ok(state)
     }
+}
+
+/// Whether a circuit needs one evolution per shot.
+///
+/// A reset always does. A measurement does when any non-measurement,
+/// non-barrier operation follows it; terminal measurements are sampled from
+/// the final state instead, which gives the same distribution far faster.
+fn needs_per_shot_execution(circuit: &QuantumCircuit) -> Result<bool, SimulationError> {
+    let mut measured = false;
+
+    for operation in circuit.operations() {
+        match simulation_gate(operation)?.kind() {
+            GateKind::Reset => return Ok(true),
+            GateKind::Measure => measured = true,
+            GateKind::Barrier => {}
+            _ if measured => return Ok(true),
+            _ => {}
+        }
+    }
+
+    Ok(false)
 }
 
 // =============================================================================
@@ -1465,57 +1431,36 @@ struct StateVector {
 }
 
 impl StateVector {
-    fn zero(
-        num_qubits: usize,
-        amplitudes: usize,
-    ) -> Result<Self, SimulationError> {
+    fn zero(num_qubits: usize, amplitudes: usize) -> Result<Self, SimulationError> {
         if amplitudes == 0 {
-            return Err(
-                SimulationError::InvalidStateVector {
-                    reason: "zero amplitude count",
-                },
-            );
+            return Err(SimulationError::InvalidStateVector {
+                reason: "zero amplitude count",
+            });
         }
 
         Ok(Self {
             num_qubits,
-            amplitudes: vec![
-                Complex64::zero();
-                amplitudes
-            ],
+            amplitudes: vec![Complex64::zero(); amplitudes],
         })
     }
 
-    fn normalize(
-        &mut self,
-        epsilon: f64,
-    ) -> Result<(), SimulationError> {
+    fn normalize(&mut self, epsilon: f64) -> Result<(), SimulationError> {
         let norm_sq = self
             .amplitudes
             .iter()
             .map(|value| value.norm_squared())
-            .try_fold(
-                0.0_f64,
-                |accumulator, value| {
-                    let next =
-                        accumulator + value;
+            .try_fold(0.0_f64, |accumulator, value| {
+                let next = accumulator + value;
 
-                    if next.is_finite() {
-                        Ok(next)
-                    } else {
-                        Err(
-                            SimulationError::NormalizationFailure,
-                        )
-                    }
-                },
-            )?;
+                if next.is_finite() {
+                    Ok(next)
+                } else {
+                    Err(SimulationError::NormalizationFailure)
+                }
+            })?;
 
-        if !norm_sq.is_finite()
-            || norm_sq <= epsilon * epsilon
-        {
-            return Err(
-                SimulationError::NormalizationFailure,
-            );
+        if !norm_sq.is_finite() || norm_sq <= epsilon * epsilon {
+            return Err(SimulationError::NormalizationFailure);
         }
 
         let norm = norm_sq.sqrt();
@@ -1527,17 +1472,12 @@ impl StateVector {
         Ok(())
     }
 
-    fn check_qubit(
-        &self,
-        qubit: usize,
-    ) -> Result<(), SimulationError> {
+    const fn check_qubit(&self, qubit: usize) -> Result<(), SimulationError> {
         if qubit >= self.num_qubits {
-            return Err(
-                SimulationError::QubitOutOfRange {
-                    qubit,
-                    num_qubits: self.num_qubits,
-                },
-            );
+            return Err(SimulationError::QubitOutOfRange {
+                qubit,
+                num_qubits: self.num_qubits,
+            });
         }
 
         Ok(())
@@ -1556,10 +1496,7 @@ struct Complex64 {
 }
 
 impl Complex64 {
-    const fn new(
-        re: f64,
-        im: f64,
-    ) -> Self {
+    const fn new(re: f64, im: f64) -> Self {
         Self { re, im }
     }
 
@@ -1572,29 +1509,23 @@ impl Complex64 {
     }
 
     fn norm_squared(self) -> f64 {
-        self.re
-            .mul_add(self.re, self.im * self.im)
+        self.re.mul_add(self.re, self.im * self.im)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn conj(self) -> Self {
         Self::new(self.re, -self.im)
     }
 
-    fn scale(
-        self,
-        scalar: f64,
-    ) -> Self {
-        Self::new(
-            self.re * scalar,
-            self.im * scalar,
-        )
+    fn scale(self, scalar: f64) -> Self {
+        Self::new(self.re * scalar, self.im * scalar)
     }
 
     fn exp_i(theta: f64) -> Self {
-        Self::new(
-            theta.cos(),
-            theta.sin(),
-        )
+        Self::new(theta.cos(), theta.sin())
     }
 }
 
@@ -1602,10 +1533,7 @@ impl std::ops::Add for Complex64 {
     type Output = Self;
 
     fn add(self, rhs: Self) -> Self {
-        Self::new(
-            self.re + rhs.re,
-            self.im + rhs.im,
-        )
+        Self::new(self.re + rhs.re, self.im + rhs.im)
     }
 }
 
@@ -1613,22 +1541,21 @@ impl std::ops::Sub for Complex64 {
     type Output = Self;
 
     fn sub(self, rhs: Self) -> Self {
-        Self::new(
-            self.re - rhs.re,
-            self.im - rhs.im,
-        )
+        Self::new(self.re - rhs.re, self.im - rhs.im)
     }
 }
 
 impl std::ops::Mul for Complex64 {
     type Output = Self;
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn mul(self, rhs: Self) -> Self {
         Self::new(
-            self.re * rhs.re
-                - self.im * rhs.im,
-            self.re * rhs.im
-                + self.im * rhs.re,
+            self.re * rhs.re - self.im * rhs.im,
+            self.re * rhs.im + self.im * rhs.re,
         )
     }
 }
@@ -1637,18 +1564,12 @@ impl std::ops::Div<f64> for Complex64 {
     type Output = Self;
 
     fn div(self, rhs: f64) -> Self {
-        Self::new(
-            self.re / rhs,
-            self.im / rhs,
-        )
+        Self::new(self.re / rhs, self.im / rhs)
     }
 }
 
 impl std::ops::DivAssign<f64> for Complex64 {
-    fn div_assign(
-        &mut self,
-        rhs: f64,
-    ) {
+    fn div_assign(&mut self, rhs: f64) {
         self.re /= rhs;
         self.im /= rhs;
     }
@@ -1658,10 +1579,19 @@ impl std::ops::DivAssign<f64> for Complex64 {
 // Gate application
 // =============================================================================
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn apply_gate(
     state: &mut StateVector,
     gate: &Gate,
     epsilon: f64,
+    rng: Option<&mut SplitMix64>,
 ) -> Result<(), SimulationError> {
     match gate.kind() {
         GateKind::I => {}
@@ -1671,14 +1601,8 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::zero(),
-                        Complex64::one(),
-                    ],
-                    [
-                        Complex64::one(),
-                        Complex64::zero(),
-                    ],
+                    [Complex64::zero(), Complex64::one()],
+                    [Complex64::one(), Complex64::zero()],
                 ],
             )?;
         }
@@ -1688,20 +1612,8 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::zero(),
-                        Complex64::new(
-                            0.0,
-                            -1.0,
-                        ),
-                    ],
-                    [
-                        Complex64::new(
-                            0.0,
-                            1.0,
-                        ),
-                        Complex64::zero(),
-                    ],
+                    [Complex64::zero(), Complex64::new(0.0, -1.0)],
+                    [Complex64::new(0.0, 1.0), Complex64::zero()],
                 ],
             )?;
         }
@@ -1711,48 +1623,26 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::one(),
-                        Complex64::zero(),
-                    ],
-                    [
-                        Complex64::zero(),
-                        Complex64::new(
-                            -1.0,
-                            0.0,
-                        ),
-                    ],
+                    [Complex64::one(), Complex64::zero()],
+                    [Complex64::zero(), Complex64::new(-1.0, 0.0)],
                 ],
             )?;
         }
 
         GateKind::H => {
-            let inverse_sqrt_two =
-                1.0 / 2.0_f64.sqrt();
+            let inverse_sqrt_two = 1.0 / 2.0_f64.sqrt();
 
             apply_single_qubit_matrix(
                 state,
                 gate.qubits()[0].index(),
                 [
                     [
-                        Complex64::new(
-                            inverse_sqrt_two,
-                            0.0,
-                        ),
-                        Complex64::new(
-                            inverse_sqrt_two,
-                            0.0,
-                        ),
+                        Complex64::new(inverse_sqrt_two, 0.0),
+                        Complex64::new(inverse_sqrt_two, 0.0),
                     ],
                     [
-                        Complex64::new(
-                            inverse_sqrt_two,
-                            0.0,
-                        ),
-                        Complex64::new(
-                            -inverse_sqrt_two,
-                            0.0,
-                        ),
+                        Complex64::new(inverse_sqrt_two, 0.0),
+                        Complex64::new(-inverse_sqrt_two, 0.0),
                     ],
                 ],
             )?;
@@ -1763,17 +1653,8 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::one(),
-                        Complex64::zero(),
-                    ],
-                    [
-                        Complex64::zero(),
-                        Complex64::new(
-                            0.0,
-                            1.0,
-                        ),
-                    ],
+                    [Complex64::one(), Complex64::zero()],
+                    [Complex64::zero(), Complex64::new(0.0, 1.0)],
                 ],
             )?;
         }
@@ -1783,17 +1664,8 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::one(),
-                        Complex64::zero(),
-                    ],
-                    [
-                        Complex64::zero(),
-                        Complex64::new(
-                            0.0,
-                            -1.0,
-                        ),
-                    ],
+                    [Complex64::one(), Complex64::zero()],
+                    [Complex64::zero(), Complex64::new(0.0, -1.0)],
                 ],
             )?;
         }
@@ -1802,9 +1674,7 @@ fn apply_gate(
             apply_single_qubit_matrix(
                 state,
                 gate.qubits()[0].index(),
-                phase_matrix(
-                    std::f64::consts::FRAC_PI_4,
-                ),
+                phase_matrix(std::f64::consts::FRAC_PI_4),
             )?;
         }
 
@@ -1812,9 +1682,7 @@ fn apply_gate(
             apply_single_qubit_matrix(
                 state,
                 gate.qubits()[0].index(),
-                phase_matrix(
-                    -std::f64::consts::FRAC_PI_4,
-                ),
+                phase_matrix(-std::f64::consts::FRAC_PI_4),
             )?;
         }
 
@@ -1823,26 +1691,8 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::new(
-                            0.5,
-                            0.5,
-                        ),
-                        Complex64::new(
-                            0.5,
-                            -0.5,
-                        ),
-                    ],
-                    [
-                        Complex64::new(
-                            0.5,
-                            -0.5,
-                        ),
-                        Complex64::new(
-                            0.5,
-                            0.5,
-                        ),
-                    ],
+                    [Complex64::new(0.5, 0.5), Complex64::new(0.5, -0.5)],
+                    [Complex64::new(0.5, -0.5), Complex64::new(0.5, 0.5)],
                 ],
             )?;
         }
@@ -1852,103 +1702,51 @@ fn apply_gate(
                 state,
                 gate.qubits()[0].index(),
                 [
-                    [
-                        Complex64::new(
-                            0.5,
-                            -0.5,
-                        ),
-                        Complex64::new(
-                            0.5,
-                            0.5,
-                        ),
-                    ],
-                    [
-                        Complex64::new(
-                            0.5,
-                            0.5,
-                        ),
-                        Complex64::new(
-                            0.5,
-                            -0.5,
-                        ),
-                    ],
+                    [Complex64::new(0.5, -0.5), Complex64::new(0.5, 0.5)],
+                    [Complex64::new(0.5, 0.5), Complex64::new(0.5, -0.5)],
                 ],
             )?;
         }
 
         GateKind::RX => {
-            let theta =
-                required_parameter(gate, 0)?;
+            let theta = required_parameter(gate, 0)?;
 
-            apply_single_qubit_matrix(
-                state,
-                gate.qubits()[0].index(),
-                rotation_x(theta),
-            )?;
+            apply_single_qubit_matrix(state, gate.qubits()[0].index(), rotation_x(theta))?;
         }
 
         GateKind::RY => {
-            let theta =
-                required_parameter(gate, 0)?;
+            let theta = required_parameter(gate, 0)?;
 
-            apply_single_qubit_matrix(
-                state,
-                gate.qubits()[0].index(),
-                rotation_y(theta),
-            )?;
+            apply_single_qubit_matrix(state, gate.qubits()[0].index(), rotation_y(theta))?;
         }
 
-        GateKind::RZ
-        | GateKind::Phase
-        | GateKind::U1 => {
-            let theta =
-                required_parameter(gate, 0)?;
+        GateKind::RZ | GateKind::Phase | GateKind::U1 => {
+            let theta = required_parameter(gate, 0)?;
 
-            apply_single_qubit_matrix(
-                state,
-                gate.qubits()[0].index(),
-                phase_matrix(theta),
-            )?;
+            apply_single_qubit_matrix(state, gate.qubits()[0].index(), phase_matrix(theta))?;
         }
 
         GateKind::U2 => {
-            let phi =
-                required_parameter(gate, 0)?;
-            let lambda =
-                required_parameter(gate, 1)?;
+            let phi = required_parameter(gate, 0)?;
+            let lambda = required_parameter(gate, 1)?;
 
             apply_single_qubit_matrix(
                 state,
                 gate.qubits()[0].index(),
-                u3(
-                    std::f64::consts::FRAC_PI_2,
-                    phi,
-                    lambda,
-                ),
+                u3(std::f64::consts::FRAC_PI_2, phi, lambda),
             )?;
         }
 
         GateKind::U3 => {
-            let theta =
-                required_parameter(gate, 0)?;
-            let phi =
-                required_parameter(gate, 1)?;
-            let lambda =
-                required_parameter(gate, 2)?;
+            let theta = required_parameter(gate, 0)?;
+            let phi = required_parameter(gate, 1)?;
+            let lambda = required_parameter(gate, 2)?;
 
-            apply_single_qubit_matrix(
-                state,
-                gate.qubits()[0].index(),
-                u3(theta, phi, lambda),
-            )?;
+            apply_single_qubit_matrix(state, gate.qubits()[0].index(), u3(theta, phi, lambda))?;
         }
 
         GateKind::CX => {
-            apply_controlled_x(
-                state,
-                gate.qubits()[0].index(),
-                gate.qubits()[1].index(),
-            )?;
+            apply_controlled_x(state, gate.qubits()[0].index(), gate.qubits()[1].index())?;
         }
 
         GateKind::CY => {
@@ -1957,30 +1755,14 @@ fn apply_gate(
                 gate.qubits()[0].index(),
                 gate.qubits()[1].index(),
                 [
-                    [
-                        Complex64::zero(),
-                        Complex64::new(
-                            0.0,
-                            -1.0,
-                        ),
-                    ],
-                    [
-                        Complex64::new(
-                            0.0,
-                            1.0,
-                        ),
-                        Complex64::zero(),
-                    ],
+                    [Complex64::zero(), Complex64::new(0.0, -1.0)],
+                    [Complex64::new(0.0, 1.0), Complex64::zero()],
                 ],
             )?;
         }
 
         GateKind::CZ => {
-            apply_controlled_z(
-                state,
-                gate.qubits()[0].index(),
-                gate.qubits()[1].index(),
-            )?;
+            apply_controlled_z(state, gate.qubits()[0].index(), gate.qubits()[1].index())?;
         }
 
         GateKind::CH => {
@@ -1993,32 +1775,19 @@ fn apply_gate(
         }
 
         GateKind::SWAP => {
-            apply_swap(
-                state,
-                gate.qubits()[0].index(),
-                gate.qubits()[1].index(),
-            )?;
+            apply_swap(state, gate.qubits()[0].index(), gate.qubits()[1].index())?;
         }
 
         GateKind::ISWAP => {
-            apply_iswap(
-                state,
-                gate.qubits()[0].index(),
-                gate.qubits()[1].index(),
-            )?;
+            apply_iswap(state, gate.qubits()[0].index(), gate.qubits()[1].index())?;
         }
 
         GateKind::ECR => {
-            apply_ecr(
-                state,
-                gate.qubits()[0].index(),
-                gate.qubits()[1].index(),
-            )?;
+            apply_ecr(state, gate.qubits()[0].index(), gate.qubits()[1].index())?;
         }
 
         GateKind::CRX => {
-            let theta =
-                required_parameter(gate, 0)?;
+            let theta = required_parameter(gate, 0)?;
 
             apply_controlled_matrix(
                 state,
@@ -2029,8 +1798,7 @@ fn apply_gate(
         }
 
         GateKind::CRY => {
-            let theta =
-                required_parameter(gate, 0)?;
+            let theta = required_parameter(gate, 0)?;
 
             apply_controlled_matrix(
                 state,
@@ -2041,8 +1809,7 @@ fn apply_gate(
         }
 
         GateKind::CRZ => {
-            let theta =
-                required_parameter(gate, 0)?;
+            let theta = required_parameter(gate, 0)?;
 
             apply_controlled_matrix(
                 state,
@@ -2071,18 +1838,19 @@ fn apply_gate(
         }
 
         GateKind::Measure => {
-            measure_in_place(
-                state,
-                epsilon,
-            )?;
+            let mut rng = rng;
+
+            for qubit in gate.qubits() {
+                measure_qubit(state, qubit.index(), epsilon, rng.as_deref_mut())?;
+            }
         }
 
         GateKind::Reset => {
-            reset_qubit(
-                state,
-                gate.qubits()[0].index(),
-                epsilon,
-            )?;
+            let mut rng = rng;
+
+            for qubit in gate.qubits() {
+                reset_qubit(state, qubit.index(), epsilon, rng.as_deref_mut())?;
+            }
         }
 
         GateKind::Barrier => {
@@ -2099,6 +1867,10 @@ fn apply_gate(
 // Single-qubit operations
 // =============================================================================
 
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn apply_single_qubit_matrix(
     state: &mut StateVector,
     qubit: usize,
@@ -2106,24 +1878,17 @@ fn apply_single_qubit_matrix(
 ) -> Result<(), SimulationError> {
     state.check_qubit(qubit)?;
 
-    let stride =
-        1usize
-            .checked_shl(
-                qubit as u32,
-            )
-            .ok_or(
-                SimulationError::ArithmeticOverflow {
-                    calculation: "single-qubit stride",
-                },
-            )?;
+    let stride = 1usize
+        .checked_shl(qubit as u32)
+        .ok_or(SimulationError::ArithmeticOverflow {
+            calculation: "single-qubit stride",
+        })?;
 
     let span = stride
         .checked_mul(2)
-        .ok_or(
-            SimulationError::ArithmeticOverflow {
-                calculation: "single-qubit span",
-            },
-        )?;
+        .ok_or(SimulationError::ArithmeticOverflow {
+            calculation: "single-qubit span",
+        })?;
 
     let length = state.amplitudes.len();
 
@@ -2132,151 +1897,92 @@ fn apply_single_qubit_matrix(
     while base < length {
         for offset in 0..stride {
             let zero_index =
-                base
-                    .checked_add(offset)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow {
-                            calculation:
-                                "single-qubit index",
-                        },
-                    )?;
+                base.checked_add(offset)
+                    .ok_or(SimulationError::ArithmeticOverflow {
+                        calculation: "single-qubit index",
+                    })?;
 
             let one_index =
                 zero_index
                     .checked_add(stride)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow {
-                            calculation:
-                                "single-qubit index",
-                        },
-                    )?;
+                    .ok_or(SimulationError::ArithmeticOverflow {
+                        calculation: "single-qubit index",
+                    })?;
 
-            let a0 =
-                state.amplitudes[zero_index];
+            let a0 = state.amplitudes[zero_index];
 
-            let a1 =
-                state.amplitudes[one_index];
+            let a1 = state.amplitudes[one_index];
 
-            state.amplitudes[zero_index] =
-                matrix[0][0] * a0
-                    + matrix[0][1] * a1;
+            state.amplitudes[zero_index] = matrix[0][0] * a0 + matrix[0][1] * a1;
 
-            state.amplitudes[one_index] =
-                matrix[1][0] * a0
-                    + matrix[1][1] * a1;
+            state.amplitudes[one_index] = matrix[1][0] * a0 + matrix[1][1] * a1;
         }
 
         base = base
             .checked_add(span)
-            .ok_or(
-                SimulationError::ArithmeticOverflow {
-                    calculation: "single-qubit base",
-                },
-            )?;
+            .ok_or(SimulationError::ArithmeticOverflow {
+                calculation: "single-qubit base",
+            })?;
     }
 
     Ok(())
 }
 
 fn hadamard_matrix() -> [[Complex64; 2]; 2] {
-    let value =
-        1.0 / 2.0_f64.sqrt();
+    let value = 1.0 / 2.0_f64.sqrt();
 
     [
-        [
-            Complex64::new(value, 0.0),
-            Complex64::new(value, 0.0),
-        ],
-        [
-            Complex64::new(value, 0.0),
-            Complex64::new(-value, 0.0),
-        ],
+        [Complex64::new(value, 0.0), Complex64::new(value, 0.0)],
+        [Complex64::new(value, 0.0), Complex64::new(-value, 0.0)],
     ]
 }
 
-fn phase_matrix(
-    theta: f64,
-) -> [[Complex64; 2]; 2] {
+fn phase_matrix(theta: f64) -> [[Complex64; 2]; 2] {
     [
-        [
-            Complex64::one(),
-            Complex64::zero(),
-        ],
-        [
-            Complex64::zero(),
-            Complex64::exp_i(theta),
-        ],
+        [Complex64::one(), Complex64::zero()],
+        [Complex64::zero(), Complex64::exp_i(theta)],
     ]
 }
 
-fn rotation_x(
-    theta: f64,
-) -> [[Complex64; 2]; 2] {
+fn rotation_x(theta: f64) -> [[Complex64; 2]; 2] {
     let half = theta * 0.5;
 
     let cosine = half.cos();
     let sine = half.sin();
 
     [
-        [
-            Complex64::new(cosine, 0.0),
-            Complex64::new(0.0, -sine),
-        ],
-        [
-            Complex64::new(0.0, -sine),
-            Complex64::new(cosine, 0.0),
-        ],
+        [Complex64::new(cosine, 0.0), Complex64::new(0.0, -sine)],
+        [Complex64::new(0.0, -sine), Complex64::new(cosine, 0.0)],
     ]
 }
 
-fn rotation_y(
-    theta: f64,
-) -> [[Complex64; 2]; 2] {
+fn rotation_y(theta: f64) -> [[Complex64; 2]; 2] {
     let half = theta * 0.5;
 
     let cosine = half.cos();
     let sine = half.sin();
 
     [
-        [
-            Complex64::new(cosine, 0.0),
-            Complex64::new(-sine, 0.0),
-        ],
-        [
-            Complex64::new(sine, 0.0),
-            Complex64::new(cosine, 0.0),
-        ],
+        [Complex64::new(cosine, 0.0), Complex64::new(-sine, 0.0)],
+        [Complex64::new(sine, 0.0), Complex64::new(cosine, 0.0)],
     ]
 }
 
-fn u3(
-    theta: f64,
-    phi: f64,
-    lambda: f64,
-) -> [[Complex64; 2]; 2] {
-    let half =
-        theta * 0.5;
+fn u3(theta: f64, phi: f64, lambda: f64) -> [[Complex64; 2]; 2] {
+    let half = theta * 0.5;
 
-    let cosine =
-        half.cos();
+    let cosine = half.cos();
 
-    let sine =
-        half.sin();
+    let sine = half.sin();
 
     [
         [
-            Complex64::new(
-                cosine,
-                0.0,
-            ),
-            Complex64::exp_i(lambda)
-                .scale(-sine),
+            Complex64::new(cosine, 0.0),
+            Complex64::exp_i(lambda).scale(-sine),
         ],
         [
-            Complex64::exp_i(phi)
-                .scale(sine),
-            Complex64::exp_i(phi + lambda)
-                .scale(cosine),
+            Complex64::exp_i(phi).scale(sine),
+            Complex64::exp_i(phi + lambda).scale(cosine),
         ],
     ]
 }
@@ -2295,23 +2001,17 @@ fn apply_controlled_matrix(
     state.check_qubit(target)?;
 
     if control == target {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::CX,
-                reason:
-                    "control and target must be different",
-            },
-        );
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::CX,
+            reason: "control and target must be different",
+        });
     }
 
-    let control_mask =
-        bit_mask(control)?;
+    let control_mask = bit_mask(control)?;
 
-    let target_mask =
-        bit_mask(target)?;
+    let target_mask = bit_mask(target)?;
 
-    let length =
-        state.amplitudes.len();
+    let length = state.amplitudes.len();
 
     for index in 0..length {
         if index & control_mask == 0 {
@@ -2325,26 +2025,17 @@ fn apply_controlled_matrix(
         let one_index =
             index
                 .checked_add(target_mask)
-                .ok_or(
-                    SimulationError::ArithmeticOverflow {
-                        calculation:
-                            "controlled gate index",
-                    },
-                )?;
+                .ok_or(SimulationError::ArithmeticOverflow {
+                    calculation: "controlled gate index",
+                })?;
 
-        let a0 =
-            state.amplitudes[index];
+        let a0 = state.amplitudes[index];
 
-        let a1 =
-            state.amplitudes[one_index];
+        let a1 = state.amplitudes[one_index];
 
-        state.amplitudes[index] =
-            matrix[0][0] * a0
-                + matrix[0][1] * a1;
+        state.amplitudes[index] = matrix[0][0] * a0 + matrix[0][1] * a1;
 
-        state.amplitudes[one_index] =
-            matrix[1][0] * a0
-                + matrix[1][1] * a1;
+        state.amplitudes[one_index] = matrix[1][0] * a0 + matrix[1][1] * a1;
     }
 
     Ok(())
@@ -2360,14 +2051,8 @@ fn apply_controlled_x(
         control,
         target,
         [
-            [
-                Complex64::zero(),
-                Complex64::one(),
-            ],
-            [
-                Complex64::one(),
-                Complex64::zero(),
-            ],
+            [Complex64::zero(), Complex64::one()],
+            [Complex64::one(), Complex64::zero()],
         ],
     )
 }
@@ -2381,77 +2066,53 @@ fn apply_controlled_z(
     state.check_qubit(target)?;
 
     if control == target {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::CZ,
-                reason:
-                    "control and target must be different",
-            },
-        );
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::CZ,
+            reason: "control and target must be different",
+        });
     }
 
-    let control_mask =
-        bit_mask(control)?;
+    let control_mask = bit_mask(control)?;
 
-    let target_mask =
-        bit_mask(target)?;
+    let target_mask = bit_mask(target)?;
 
     for index in 0..state.amplitudes.len() {
-        if index & control_mask != 0
-            && index & target_mask != 0
-        {
-            state.amplitudes[index] =
-                state.amplitudes[index]
-                    .scale(-1.0);
+        if index & control_mask != 0 && index & target_mask != 0 {
+            state.amplitudes[index] = state.amplitudes[index].scale(-1.0);
         }
     }
 
     Ok(())
 }
 
-fn apply_swap(
-    state: &mut StateVector,
-    first: usize,
-    second: usize,
-) -> Result<(), SimulationError> {
+fn apply_swap(state: &mut StateVector, first: usize, second: usize) -> Result<(), SimulationError> {
     state.check_qubit(first)?;
     state.check_qubit(second)?;
 
     if first == second {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::SWAP,
-                reason:
-                    "SWAP operands must differ",
-            },
-        );
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::SWAP,
+            reason: "SWAP operands must differ",
+        });
     }
 
-    let first_mask =
-        bit_mask(first)?;
+    let first_mask = bit_mask(first)?;
 
-    let second_mask =
-        bit_mask(second)?;
+    let second_mask = bit_mask(second)?;
 
     for index in 0..state.amplitudes.len() {
-        let first_bit =
-            index & first_mask != 0;
+        let first_bit = index & first_mask != 0;
 
-        let second_bit =
-            index & second_mask != 0;
+        let second_bit = index & second_mask != 0;
 
         if first_bit == second_bit {
             continue;
         }
 
-        let swapped =
-            index ^ first_mask ^ second_mask;
+        let swapped = index ^ first_mask ^ second_mask;
 
         if index < swapped {
-            state.amplitudes.swap(
-                index,
-                swapped,
-            );
+            state.amplitudes.swap(index, swapped);
         }
     }
 
@@ -2467,58 +2128,40 @@ fn apply_iswap(
     state.check_qubit(second)?;
 
     if first == second {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::ISWAP,
-                reason:
-                    "iSWAP operands must differ",
-            },
-        );
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::ISWAP,
+            reason: "iSWAP operands must differ",
+        });
     }
 
-    let first_mask =
-        bit_mask(first)?;
+    let first_mask = bit_mask(first)?;
 
-    let second_mask =
-        bit_mask(second)?;
+    let second_mask = bit_mask(second)?;
 
-    let pair_mask =
-        first_mask | second_mask;
+    let pair_mask = first_mask | second_mask;
 
-    let imaginary =
-        Complex64::new(0.0, 1.0);
+    let imaginary = Complex64::new(0.0, 1.0);
 
     for index in 0..state.amplitudes.len() {
-        if index & pair_mask
-            != first_mask
-        {
+        if index & pair_mask != first_mask {
             continue;
         }
 
-        let swapped =
-            index ^ pair_mask;
+        let swapped = index ^ pair_mask;
 
-        let a01 =
-            state.amplitudes[index];
+        let a01 = state.amplitudes[index];
 
-        let a10 =
-            state.amplitudes[swapped];
+        let a10 = state.amplitudes[swapped];
 
-        state.amplitudes[index] =
-            imaginary * a10;
+        state.amplitudes[index] = imaginary * a10;
 
-        state.amplitudes[swapped] =
-            imaginary * a01;
+        state.amplitudes[swapped] = imaginary * a01;
     }
 
     Ok(())
 }
 
-fn apply_ecr(
-    state: &mut StateVector,
-    first: usize,
-    second: usize,
-) -> Result<(), SimulationError> {
+fn apply_ecr(state: &mut StateVector, first: usize, second: usize) -> Result<(), SimulationError> {
     // ECR is implemented through its exact matrix in the computational basis.
     //
     // ECR =
@@ -2534,86 +2177,58 @@ fn apply_ecr(
     state.check_qubit(second)?;
 
     if first == second {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::ECR,
-                reason:
-                    "ECR operands must differ",
-            },
-        );
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::ECR,
+            reason: "ECR operands must differ",
+        });
     }
 
-    let first_mask =
-        bit_mask(first)?;
+    let first_mask = bit_mask(first)?;
 
-    let second_mask =
-        bit_mask(second)?;
+    let second_mask = bit_mask(second)?;
 
-    let inv_sqrt_two =
-        1.0 / 2.0_f64.sqrt();
+    let inv_sqrt_two = 1.0 / 2.0_f64.sqrt();
 
-    let i =
-        Complex64::new(0.0, 1.0);
+    let i = Complex64::new(0.0, 1.0);
 
     let matrix = [
         [
             Complex64::zero(),
             Complex64::zero(),
-            Complex64::new(
-                inv_sqrt_two,
-                0.0,
-            ),
-            i.scale(
-                inv_sqrt_two,
-            ),
+            Complex64::new(inv_sqrt_two, 0.0),
+            i.scale(inv_sqrt_two),
         ],
         [
             Complex64::zero(),
             Complex64::zero(),
-            i.scale(
-                inv_sqrt_two,
-            ),
-            Complex64::new(
-                inv_sqrt_two,
-                0.0,
-            ),
+            i.scale(inv_sqrt_two),
+            Complex64::new(inv_sqrt_two, 0.0),
         ],
         [
-            Complex64::new(
-                inv_sqrt_two,
-                0.0,
-            ),
-            i.scale(
-                -inv_sqrt_two,
-            ),
+            Complex64::new(inv_sqrt_two, 0.0),
+            i.scale(-inv_sqrt_two),
             Complex64::zero(),
             Complex64::zero(),
         ],
         [
-            i.scale(
-                -inv_sqrt_two,
-            ),
-            Complex64::new(
-                inv_sqrt_two,
-                0.0,
-            ),
+            i.scale(-inv_sqrt_two),
+            Complex64::new(inv_sqrt_two, 0.0),
             Complex64::zero(),
             Complex64::zero(),
         ],
     ];
 
-    apply_two_qubit_matrix(
-        state,
-        first_mask,
-        second_mask,
-        matrix,
-    )
+    apply_two_qubit_matrix(state, first_mask, second_mask, matrix)
 }
 
 // =============================================================================
 // Three-qubit operations
 // =============================================================================
 
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn apply_toffoli(
     state: &mut StateVector,
     control_a: usize,
@@ -2624,43 +2239,27 @@ fn apply_toffoli(
     state.check_qubit(control_b)?;
     state.check_qubit(target)?;
 
-    if control_a == control_b
-        || control_a == target
-        || control_b == target
-    {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::CCX,
-                reason:
-                    "CCX operands must be distinct",
-            },
-        );
+    if control_a == control_b || control_a == target || control_b == target {
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::CCX,
+            reason: "CCX operands must be distinct",
+        });
     }
 
-    let control_a_mask =
-        bit_mask(control_a)?;
+    let control_a_mask = bit_mask(control_a)?;
 
-    let control_b_mask =
-        bit_mask(control_b)?;
+    let control_b_mask = bit_mask(control_b)?;
 
-    let target_mask =
-        bit_mask(target)?;
+    let target_mask = bit_mask(target)?;
 
     for index in 0..state.amplitudes.len() {
-        if index & control_a_mask == 0
-            || index & control_b_mask == 0
-            || index & target_mask != 0
-        {
+        if index & control_a_mask == 0 || index & control_b_mask == 0 || index & target_mask != 0 {
             continue;
         }
 
-        let partner =
-            index | target_mask;
+        let partner = index | target_mask;
 
-        state.amplitudes.swap(
-            index,
-            partner,
-        );
+        state.amplitudes.swap(index, partner);
     }
 
     Ok(())
@@ -2676,54 +2275,38 @@ fn apply_fredkin(
     state.check_qubit(first)?;
     state.check_qubit(second)?;
 
-    if control == first
-        || control == second
-        || first == second
-    {
-        return Err(
-            SimulationError::InvalidGate {
-                gate: GateKind::CSWAP,
-                reason:
-                    "CSWAP operands must be distinct",
-            },
-        );
+    if control == first || control == second || first == second {
+        return Err(SimulationError::InvalidGate {
+            gate: GateKind::CSWAP,
+            reason: "CSWAP operands must be distinct",
+        });
     }
 
-    let control_mask =
-        bit_mask(control)?;
+    let control_mask = bit_mask(control)?;
 
-    let first_mask =
-        bit_mask(first)?;
+    let first_mask = bit_mask(first)?;
 
-    let second_mask =
-        bit_mask(second)?;
+    let second_mask = bit_mask(second)?;
 
-    let swap_mask =
-        first_mask | second_mask;
+    let swap_mask = first_mask | second_mask;
 
     for index in 0..state.amplitudes.len() {
         if index & control_mask == 0 {
             continue;
         }
 
-        let first_bit =
-            index & first_mask != 0;
+        let first_bit = index & first_mask != 0;
 
-        let second_bit =
-            index & second_mask != 0;
+        let second_bit = index & second_mask != 0;
 
         if first_bit == second_bit {
             continue;
         }
 
-        let partner =
-            index ^ swap_mask;
+        let partner = index ^ swap_mask;
 
         if index < partner {
-            state.amplitudes.swap(
-                index,
-                partner,
-            );
+            state.amplitudes.swap(index, partner);
         }
     }
 
@@ -2736,20 +2319,13 @@ fn apply_two_qubit_matrix(
     second_mask: usize,
     matrix: [[Complex64; 4]; 4],
 ) -> Result<(), SimulationError> {
-    if first_mask == second_mask
-        || first_mask == 0
-        || second_mask == 0
-    {
-        return Err(
-            SimulationError::InvalidStateVector {
-                reason:
-                    "invalid two-qubit masks",
-            },
-        );
+    if first_mask == second_mask || first_mask == 0 || second_mask == 0 {
+        return Err(SimulationError::InvalidStateVector {
+            reason: "invalid two-qubit masks",
+        });
     }
 
-    let combined =
-        first_mask | second_mask;
+    let combined = first_mask | second_mask;
 
     for base in 0..state.amplitudes.len() {
         if base & combined != 0 {
@@ -2771,17 +2347,13 @@ fn apply_two_qubit_matrix(
         ];
 
         for row in 0..4 {
-            let mut value =
-                Complex64::zero();
+            let mut value = Complex64::zero();
 
             for column in 0..4 {
-                value = value
-                    + matrix[row][column]
-                        * old[column];
+                value = value + matrix[row][column] * old[column];
             }
 
-            state.amplitudes[indices[row]] =
-                value;
+            state.amplitudes[indices[row]] = value;
         }
     }
 
@@ -2792,204 +2364,96 @@ fn apply_two_qubit_matrix(
 // Measurement and reset
 // =============================================================================
 
-fn measure_in_place(
+/// Measures one qubit in the computational basis and collapses it.
+///
+/// With a random source the outcome is drawn with its Born probability,
+/// which is what per-shot simulation needs. Without one (a single
+/// representative run, as used for returned state vectors) the more likely
+/// outcome is taken, with ties resolved to `0`. Only the measured qubit is
+/// collapsed; the rest of the register keeps its superposition.
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+fn measure_qubit(
     state: &mut StateVector,
+    qubit: usize,
     epsilon: f64,
-) -> Result<(), SimulationError> {
-    let probabilities =
-        probabilities_from_state(
-            &state.amplitudes,
-            epsilon,
-        )?;
+    rng: Option<&mut SplitMix64>,
+) -> Result<bool, SimulationError> {
+    state.check_qubit(qubit)?;
 
-    // Measurement gates in the canonical IR do not encode a measurement
-    // destination in the state-vector itself. Therefore this operation uses a
-    // deterministic representative outcome: the most probable basis state.
-    //
-    // Shot sampling is performed by `run()` from the final state and does not
-    // depend on this helper.
-    let index =
-        probabilities
-            .iter()
-            .enumerate()
-            .max_by(|left, right| {
-                left.1
-                    .partial_cmp(right.1)
-                    .unwrap_or(
-                        std::cmp::Ordering::Equal,
-                    )
-                    .then_with(|| {
-                        right.0.cmp(&left.0)
-                    })
-            })
-            .map(|(index, _)| index)
-            .ok_or(
-                SimulationError::SamplingFailure,
-            )?;
+    let [probability_zero, probability_one] = qubit_probabilities(state, qubit)?;
 
-    collapse_to_basis_state(
-        state,
-        index,
-        epsilon,
-    )
+    if probability_zero < epsilon && probability_one < epsilon {
+        return Err(SimulationError::InvalidProbabilityDistribution);
+    }
+
+    let total = probability_zero + probability_one;
+
+    let one = match rng {
+        Some(rng) => rng.next_f64() * total < probability_one,
+        None => probability_one > probability_zero,
+    };
+
+    project_qubit(state, qubit, one)?;
+    state.normalize(epsilon)?;
+
+    Ok(one)
 }
 
+/// Resets one qubit to `|0>`.
+///
+/// The qubit is measured first (see [`measure_qubit`]); an outcome of `1` is
+/// then flipped, so every branch of the state ends with the qubit in `|0>`.
 fn reset_qubit(
     state: &mut StateVector,
     qubit: usize,
     epsilon: f64,
+    rng: Option<&mut SplitMix64>,
 ) -> Result<(), SimulationError> {
-    state.check_qubit(qubit)?;
+    if measure_qubit(state, qubit, epsilon, rng)? {
+        let mask = bit_mask(qubit)?;
 
-    let probabilities =
-        qubit_probabilities(
-            state,
-            qubit,
-        )?;
-
-    let probability_one =
-        probabilities[1];
-
-    let probability_zero =
-        probabilities[0];
-
-    if probability_zero
-        < epsilon
-        && probability_one < epsilon
-    {
-        return Err(
-            SimulationError::InvalidProbabilityDistribution,
-        );
-    }
-
-    if probability_one
-        > probability_zero
-    {
-        project_qubit(
-            state,
-            qubit,
-            true,
-        )?;
-    } else {
-        project_qubit(
-            state,
-            qubit,
-            false,
-        )?;
-    }
-
-    // Reset maps |1> -> |0> and leaves |0> unchanged.
-    let mask =
-        bit_mask(qubit)?;
-
-    for index in 0..state.amplitudes.len() {
-        if index & mask != 0 {
-            state.amplitudes[index] =
-                Complex64::zero();
-        }
-    }
-
-    state.normalize(epsilon)?;
-
-    Ok(())
-}
-
-fn collapse_to_basis_state(
-    state: &mut StateVector,
-    basis_index: usize,
-    epsilon: f64,
-) -> Result<(), SimulationError> {
-    if basis_index >= state.amplitudes.len() {
-        return Err(
-            SimulationError::SamplingFailure,
-        );
-    }
-
-    let amplitude =
-        state.amplitudes[basis_index];
-
-    let probability =
-        amplitude.norm_squared();
-
-    if !probability.is_finite()
-        || probability <= epsilon * epsilon
-    {
-        return Err(
-            SimulationError::SamplingFailure,
-        );
-    }
-
-    let inverse =
-        1.0 / probability.sqrt();
-
-    for (index, value) in
-        state.amplitudes.iter_mut().enumerate()
-    {
-        if index == basis_index {
-            *value =
-                value.scale(inverse);
-        } else {
-            *value =
-                Complex64::zero();
+        for index in 0..state.amplitudes.len() {
+            if index & mask != 0 {
+                state.amplitudes.swap(index, index & !mask);
+            }
         }
     }
 
     Ok(())
 }
 
-fn project_qubit(
-    state: &mut StateVector,
-    qubit: usize,
-    one: bool,
-) -> Result<(), SimulationError> {
-    let mask =
-        bit_mask(qubit)?;
+fn project_qubit(state: &mut StateVector, qubit: usize, one: bool) -> Result<(), SimulationError> {
+    let mask = bit_mask(qubit)?;
 
     for index in 0..state.amplitudes.len() {
-        let is_one =
-            index & mask != 0;
+        let is_one = index & mask != 0;
 
         if is_one != one {
-            state.amplitudes[index] =
-                Complex64::zero();
+            state.amplitudes[index] = Complex64::zero();
         }
     }
 
     Ok(())
 }
 
-fn qubit_probabilities(
-    state: &StateVector,
-    qubit: usize,
-) -> Result<[f64; 2], SimulationError> {
+fn qubit_probabilities(state: &StateVector, qubit: usize) -> Result<[f64; 2], SimulationError> {
     state.check_qubit(qubit)?;
 
-    let mask =
-        bit_mask(qubit)?;
+    let mask = bit_mask(qubit)?;
 
-    let mut probabilities =
-        [0.0_f64; 2];
+    let mut probabilities = [0.0_f64; 2];
 
-    for (index, amplitude) in
-        state.amplitudes.iter().enumerate()
-    {
-        let bucket =
-            if index & mask != 0 {
-                1
-            } else {
-                0
-            };
+    for (index, amplitude) in state.amplitudes.iter().enumerate() {
+        let bucket = usize::from(index & mask != 0);
 
-        probabilities[bucket] +=
-            amplitude.norm_squared();
+        probabilities[bucket] += amplitude.norm_squared();
     }
 
-    if !probabilities[0].is_finite()
-        || !probabilities[1].is_finite()
-    {
-        return Err(
-            SimulationError::InvalidProbabilityDistribution,
-        );
+    if !probabilities[0].is_finite() || !probabilities[1].is_finite() {
+        return Err(SimulationError::InvalidProbabilityDistribution);
     }
 
     Ok(probabilities)
@@ -3004,69 +2468,42 @@ fn probabilities_from_state(
     epsilon: f64,
 ) -> Result<Vec<f64>, SimulationError> {
     if state.is_empty() {
-        return Err(
-            SimulationError::InvalidStateVector {
-                reason:
-                    "empty state vector",
-            },
-        );
+        return Err(SimulationError::InvalidStateVector {
+            reason: "empty state vector",
+        });
     }
 
-    let mut probabilities =
-        Vec::with_capacity(state.len());
+    let mut probabilities = Vec::with_capacity(state.len());
 
-    let mut total =
-        0.0_f64;
+    let mut total = 0.0_f64;
 
     for amplitude in state {
-        let probability =
-            amplitude.norm_squared();
+        let probability = amplitude.norm_squared();
 
-        if !probability.is_finite()
-            || probability < -epsilon
-        {
-            return Err(
-                SimulationError::InvalidProbabilityDistribution,
-            );
+        if !probability.is_finite() || probability < -epsilon {
+            return Err(SimulationError::InvalidProbabilityDistribution);
         }
 
-        let normalized =
-            if probability < 0.0 {
-                0.0
-            } else {
-                probability
-            };
+        let normalized = if probability < 0.0 { 0.0 } else { probability };
 
-        probabilities.push(
-            normalized,
-        );
+        probabilities.push(normalized);
 
         total += normalized;
 
         if !total.is_finite() {
-            return Err(
-                SimulationError::InvalidProbabilityDistribution,
-            );
+            return Err(SimulationError::InvalidProbabilityDistribution);
         }
     }
 
     if total <= epsilon {
-        return Err(
-            SimulationError::InvalidProbabilityDistribution,
-        );
+        return Err(SimulationError::InvalidProbabilityDistribution);
     }
 
-    for probability in
-        &mut probabilities
-    {
+    for probability in &mut probabilities {
         *probability /= total;
 
-        if !probability.is_finite()
-            || *probability < 0.0
-        {
-            return Err(
-                SimulationError::InvalidProbabilityDistribution,
-            );
+        if !probability.is_finite() || *probability < 0.0 {
+            return Err(SimulationError::InvalidProbabilityDistribution);
         }
     }
 
@@ -3079,26 +2516,17 @@ fn sample_distribution(
     epsilon: f64,
 ) -> Result<usize, SimulationError> {
     if probabilities.is_empty() {
-        return Err(
-            SimulationError::SamplingFailure,
-        );
+        return Err(SimulationError::SamplingFailure);
     }
 
-    let random =
-        rng.next_f64();
+    let random = rng.next_f64();
 
-    let mut cumulative =
-        0.0_f64;
+    let mut cumulative = 0.0_f64;
 
-    for (index, probability) in
-        probabilities.iter().enumerate()
-    {
+    for (index, probability) in probabilities.iter().enumerate() {
         cumulative += *probability;
 
-        if random
-            < cumulative
-            || cumulative >= 1.0 - epsilon
-        {
+        if random < cumulative || cumulative >= 1.0 - epsilon {
             return Ok(index);
         }
     }
@@ -3106,16 +2534,14 @@ fn sample_distribution(
     probabilities
         .len()
         .checked_sub(1)
-        .ok_or(
-            SimulationError::SamplingFailure,
-        )
+        .ok_or(SimulationError::SamplingFailure)
 }
 
 // =============================================================================
 // Parameter handling
 // =============================================================================
 
-fn parameter_value(
+const fn parameter_value(
     gate: GateKind,
     index: usize,
     parameter: &Parameter,
@@ -3123,128 +2549,87 @@ fn parameter_value(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    SimulationError::NonFiniteParameter {
-                        gate,
-                        index,
-                        value: *value,
-                    },
-                );
+                return Err(SimulationError::NonFiniteParameter {
+                    gate,
+                    index,
+                    value: *value,
+                });
             }
 
             Ok(*value)
         }
 
-        _ => Err(
-            SimulationError::SymbolicParameter {
-                gate,
-                index,
-            },
-        ),
+        _ => Err(SimulationError::SymbolicParameter { gate, index }),
     }
 }
 
-fn required_parameter(
-    gate: &Gate,
-    index: usize,
-) -> Result<f64, SimulationError> {
+fn required_parameter(gate: &Gate, index: usize) -> Result<f64, SimulationError> {
     gate.parameters()
         .get(index)
-        .ok_or(
-            SimulationError::InvalidGate {
-                gate: gate.kind(),
-                reason:
-                    "missing required parameter",
-            },
-        )
-        .and_then(|parameter| {
-            parameter_value(
-                gate.kind(),
-                index,
-                parameter,
-            )
+        .ok_or_else(|| SimulationError::InvalidGate {
+            gate: gate.kind(),
+            reason: "missing required parameter",
         })
+        .and_then(|parameter| parameter_value(gate.kind(), index, parameter))
 }
 
 // =============================================================================
 // Bit/index helpers
 // =============================================================================
 
-fn checked_pow2(
-    qubits: usize,
-) -> Result<usize, SimulationError> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn checked_pow2(qubits: usize) -> Result<usize, SimulationError> {
     if qubits >= usize::BITS as usize {
-        return Err(
-            SimulationError::ArithmeticOverflow {
-                calculation:
-                    "state-vector amplitude count",
-            },
-        );
+        return Err(SimulationError::ArithmeticOverflow {
+            calculation: "state-vector amplitude count",
+        });
     }
 
     1usize
-        .checked_shl(
-            qubits as u32,
-        )
-        .ok_or(
-            SimulationError::ArithmeticOverflow {
-                calculation:
-                    "state-vector amplitude count",
-            },
-        )
+        .checked_shl(qubits as u32)
+        .ok_or(SimulationError::ArithmeticOverflow {
+            calculation: "state-vector amplitude count",
+        })
 }
 
-fn bit_mask(
-    qubit: usize,
-) -> Result<usize, SimulationError> {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn bit_mask(qubit: usize) -> Result<usize, SimulationError> {
     if qubit >= usize::BITS as usize {
-        return Err(
-            SimulationError::ArithmeticOverflow {
-                calculation: "qubit bit mask",
-            },
-        );
+        return Err(SimulationError::ArithmeticOverflow {
+            calculation: "qubit bit mask",
+        });
     }
 
     1usize
-        .checked_shl(
-            qubit as u32,
-        )
-        .ok_or(
-            SimulationError::ArithmeticOverflow {
-                calculation:
-                    "qubit bit mask",
-            },
-        )
+        .checked_shl(qubit as u32)
+        .ok_or(SimulationError::ArithmeticOverflow {
+            calculation: "qubit bit mask",
+        })
 }
 
-fn basis_index_to_bit_string(
-    index: usize,
-    num_bits: usize,
-) -> Result<String, SimulationError> {
+fn basis_index_to_bit_string(index: usize, num_bits: usize) -> Result<String, SimulationError> {
     if num_bits >= usize::BITS as usize {
-        return Err(
-            SimulationError::ArithmeticOverflow {
-                calculation:
-                    "basis bit string",
-            },
-        );
+        return Err(SimulationError::ArithmeticOverflow {
+            calculation: "basis bit string",
+        });
     }
 
-    let amplitude_count =
-        checked_pow2(num_bits)?;
+    let amplitude_count = checked_pow2(num_bits)?;
 
     if index >= amplitude_count {
-        return Err(
-            SimulationError::SamplingFailure,
-        );
+        return Err(SimulationError::SamplingFailure);
     }
 
-    let mut result =
-        String::with_capacity(num_bits);
+    let mut result = String::with_capacity(num_bits);
 
     for bit in (0..num_bits).rev() {
-        let mask =
-            bit_mask(bit)?;
+        let mask = bit_mask(bit)?;
 
         if index & mask != 0 {
             result.push('1');
@@ -3256,29 +2641,19 @@ fn basis_index_to_bit_string(
     Ok(result)
 }
 
-fn bit_string_to_basis_index(
-    bit_string: &str,
-) -> Result<usize, SimulationError> {
+fn bit_string_to_basis_index(bit_string: &str) -> Result<usize, SimulationError> {
     if bit_string.is_empty() {
-        return Err(
-            SimulationError::SamplingFailure,
-        );
+        return Err(SimulationError::SamplingFailure);
     }
 
-    let mut value =
-        0usize;
+    let mut value = 0usize;
 
-    for character in
-        bit_string.chars()
-    {
+    for character in bit_string.chars() {
         value = value
             .checked_shl(1)
-            .ok_or(
-                SimulationError::ArithmeticOverflow {
-                    calculation:
-                        "bit-string basis index",
-                },
-            )?;
+            .ok_or(SimulationError::ArithmeticOverflow {
+                calculation: "bit-string basis index",
+            })?;
 
         match character {
             '0' => {}
@@ -3286,18 +2661,13 @@ fn bit_string_to_basis_index(
             '1' => {
                 value = value
                     .checked_add(1)
-                    .ok_or(
-                        SimulationError::ArithmeticOverflow {
-                            calculation:
-                                "bit-string basis index",
-                        },
-                    )?;
+                    .ok_or(SimulationError::ArithmeticOverflow {
+                        calculation: "bit-string basis index",
+                    })?;
             }
 
             _ => {
-                return Err(
-                    SimulationError::SamplingFailure,
-                );
+                return Err(SimulationError::SamplingFailure);
             }
         }
     }
@@ -3309,7 +2679,7 @@ fn bit_string_to_basis_index(
 // Deterministic pseudo-random generator
 // =============================================================================
 
-/// Small deterministic SplitMix64 generator.
+/// Small deterministic `SplitMix64` generator.
 ///
 /// This is intentionally private. The simulator exposes only the seed as part
 /// of its reproducibility contract and does not expose the PRNG as public API.
@@ -3319,71 +2689,47 @@ struct SplitMix64 {
 }
 
 impl SplitMix64 {
-    fn new(seed: u64) -> Self {
-        Self {
-            state: seed,
-        }
+    const fn new(seed: u64) -> Self {
+        Self { state: seed }
     }
 
-    fn next_u64(&mut self) -> u64 {
-        self.state =
-            self.state
-                .wrapping_add(
-                    0x9E3779B97F4A7C15,
-                );
+    const fn next_u64(&mut self) -> u64 {
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
-        let mut value =
-            self.state;
+        let mut value = self.state;
 
-        value =
-            (value
-                ^ (value >> 30))
-                .wrapping_mul(
-                    0xBF58476D1CE4E5B9,
-                );
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value =
-            (value
-                ^ (value >> 27))
-                .wrapping_mul(
-                    0x94D049BB133111EB,
-                );
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
 
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn next_f64(&mut self) -> f64 {
-        let value =
-            self.next_u64();
+        let value = self.next_u64();
 
-        let mantissa =
-            value >> 11;
+        let mantissa = value >> 11;
 
-        (mantissa as f64)
-            * (1.0 / 9007199254740992.0)
+        (mantissa as f64) * (1.0 / 9_007_199_254_740_992.0)
     }
 }
 
-fn mix_seed(
-    a: u64,
-    b: u64,
-    c: u64,
-) -> u64 {
-    let mut value =
-        a ^ 0x9E3779B97F4A7C15;
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
+fn mix_seed(a: u64, b: u64, c: u64) -> u64 {
+    let mut value = a ^ 0x9E37_79B9_7F4A_7C15;
 
-    value =
-        value.wrapping_add(
-            b.rotate_left(17),
-        );
+    value = value.wrapping_add(b.rotate_left(17));
 
-    value =
-        value.wrapping_add(
-            c.rotate_left(31),
-        );
+    value = value.wrapping_add(c.rotate_left(31));
 
-    let mut rng =
-        SplitMix64::new(value);
+    let mut rng = SplitMix64::new(value);
 
     rng.next_u64()
 }
@@ -3397,7 +2743,7 @@ mod tests {
     use super::*;
 
     use super::super::super::ir::gate::GateKind;
-    use super::super::super::ir::qubits::QubitId;
+    use super::super::super::ir::qubit::QubitId;
 
     fn circuit_with_gate(
         num_qubits: usize,
@@ -3405,512 +2751,347 @@ mod tests {
         qubits: Vec<QubitId>,
         parameters: Vec<Parameter>,
     ) -> QuantumCircuit {
-        let gate =
-            Gate::new(
-                kind,
-                qubits,
-                parameters,
-                if kind == GateKind::Measure {
-                    Some(0)
-                } else {
-                    None
-                },
-                None,
-            )
-            .expect("test gate must be valid");
-
-        QuantumCircuit::from_operations(
-            num_qubits,
+        let gate = Gate::new(
+            kind,
+            qubits,
+            parameters,
             if kind == GateKind::Measure {
-                1
+                Some(0)
             } else {
-                0
+                None
             },
+            None,
+        )
+        .expect("test gate must be valid");
+
+        circuit_from_gates(
+            num_qubits,
+            usize::from(kind == GateKind::Measure),
             vec![gate],
         )
         .expect("test circuit must be valid")
     }
 
-    fn qubit(
-        index: usize,
-    ) -> QubitId {
+    /// A circuit over the given namespace with the gates appended in order.
+    fn circuit_from_gates(
+        num_qubits: usize,
+        num_classical_bits: usize,
+        gates: Vec<Gate>,
+    ) -> Result<QuantumCircuit, crate::quantum::ir::CircuitError> {
+        let mut circuit = QuantumCircuit::new(
+            crate::quantum::ir::CircuitId::new(1),
+            num_qubits,
+            num_classical_bits,
+        )?;
+
+        for gate in gates {
+            circuit.append_gate(gate)?;
+        }
+
+        Ok(circuit)
+    }
+
+    fn qubit(index: usize) -> QubitId {
         QubitId::new(index)
     }
 
     #[test]
     fn production_limits_are_valid() {
-        let limits =
-            SimulatorLimits::production();
+        let limits = SimulatorLimits::production();
 
-        assert!(
-            limits.validate().is_ok()
-        );
+        assert!(limits.validate().is_ok());
 
-        assert_eq!(
-            limits.max_qubits,
-            DEFAULT_MAX_QUBITS
-        );
+        assert_eq!(limits.max_qubits, DEFAULT_MAX_QUBITS);
     }
 
     #[test]
     fn deterministic_seed_is_preserved() {
-        let config =
-            SimulatorConfig::deterministic(42);
+        let config = SimulatorConfig::deterministic(42);
 
-        assert_eq!(
-            config.seed,
-            Some(42)
-        );
+        assert_eq!(config.seed, Some(42));
     }
 
     #[test]
     fn checked_power_of_two_is_safe() {
-        assert_eq!(
-            checked_pow2(0).unwrap(),
-            1
-        );
+        assert_eq!(checked_pow2(0).unwrap(), 1);
 
-        assert_eq!(
-            checked_pow2(1).unwrap(),
-            2
-        );
+        assert_eq!(checked_pow2(1).unwrap(), 2);
 
-        assert_eq!(
-            checked_pow2(3).unwrap(),
-            8
-        );
+        assert_eq!(checked_pow2(3).unwrap(), 8);
     }
 
     #[test]
     fn bit_string_round_trip() {
         for index in 0..16 {
-            let text =
-                basis_index_to_bit_string(
-                    index,
-                    4,
-                )
-                .unwrap();
+            let text = basis_index_to_bit_string(index, 4).unwrap();
 
-            let restored =
-                bit_string_to_basis_index(
-                    &text,
-                )
-                .unwrap();
+            let restored = bit_string_to_basis_index(&text).unwrap();
 
-            assert_eq!(
-                index,
-                restored
-            );
+            assert_eq!(index, restored);
         }
     }
 
     #[test]
     fn x_flips_zero_to_one() {
-        let circuit =
-            circuit_with_gate(
-                1,
-                GateKind::X,
-                vec![qubit(0)],
-                vec![],
-            );
+        let circuit = circuit_with_gate(1, GateKind::X, vec![qubit(0)], vec![]);
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                7,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::deterministic(7).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        assert_eq!(
-            result.counts.get("1"),
-            Some(1024)
-        );
+        assert_eq!(result.counts.get("1"), Some(1024));
 
-        assert_eq!(
-            result.counts.get("0"),
-            None
-        );
+        assert_eq!(result.counts.get("0"), None);
     }
 
     #[test]
     fn h_creates_equal_probabilities() {
-        let circuit =
-            circuit_with_gate(
-                1,
-                GateKind::H,
-                vec![qubit(0)],
-                vec![],
-            );
+        let circuit = circuit_with_gate(1, GateKind::H, vec![qubit(0)], vec![]);
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                7,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::deterministic(7).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        let p0 =
-            result
-                .probability_of("0")
-                .unwrap();
+        let p0 = result.probability_of("0").unwrap();
 
-        let p1 =
-            result
-                .probability_of("1")
-                .unwrap();
+        let p1 = result.probability_of("1").unwrap();
 
-        assert!(
-            (p0 - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((p0 - 0.5).abs() < 1.0e-12);
 
-        assert!(
-            (p1 - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((p1 - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn cx_creates_bell_state() {
-        let h =
-            Gate::new(
-                GateKind::H,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let h = Gate::new(GateKind::H, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let cx =
-            Gate::new(
-                GateKind::CX,
-                vec![
-                    qubit(0),
-                    qubit(1),
-                ],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let cx = Gate::new(GateKind::CX, vec![qubit(0), qubit(1)], vec![], None, None).unwrap();
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![h, cx],
-            )
-            .unwrap();
+        let circuit = circuit_from_gates(2, 0, vec![h, cx]).unwrap();
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                123,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::deterministic(123).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        let p00 =
-            result
-                .probability_of("00")
-                .unwrap();
+        let p00 = result.probability_of("00").unwrap();
 
-        let p11 =
-            result
-                .probability_of("11")
-                .unwrap();
+        let p11 = result.probability_of("11").unwrap();
 
-        let p01 =
-            result
-                .probability_of("01")
-                .unwrap();
+        let p01 = result.probability_of("01").unwrap();
 
-        let p10 =
-            result
-                .probability_of("10")
-                .unwrap();
+        let p10 = result.probability_of("10").unwrap();
 
-        assert!(
-            (p00 - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((p00 - 0.5).abs() < 1.0e-12);
 
-        assert!(
-            (p11 - 0.5).abs()
-                < 1.0e-12
-        );
+        assert!((p11 - 0.5).abs() < 1.0e-12);
 
-        assert!(
-            p01.abs() < 1.0e-12
-        );
+        assert!(p01.abs() < 1.0e-12);
 
-        assert!(
-            p10.abs() < 1.0e-12
-        );
+        assert!(p10.abs() < 1.0e-12);
     }
 
     #[test]
     fn swap_exchanges_basis_states() {
-        let x =
-            Gate::new(
-                GateKind::X,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let x = Gate::new(GateKind::X, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let swap =
-            Gate::new(
-                GateKind::SWAP,
-                vec![
-                    qubit(0),
-                    qubit(1),
-                ],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let swap = Gate::new(GateKind::SWAP, vec![qubit(0), qubit(1)], vec![], None, None).unwrap();
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                2,
-                0,
-                vec![x, swap],
-            )
-            .unwrap();
+        let circuit = circuit_from_gates(2, 0, vec![x, swap]).unwrap();
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                1,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::deterministic(1).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        assert_eq!(
-            result.counts.get("10"),
-            Some(1024)
-        );
+        assert_eq!(result.counts.get("10"), Some(1024));
     }
 
     #[test]
     fn reset_returns_qubit_to_zero() {
-        let x =
-            Gate::new(
-                GateKind::X,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
+        let x = Gate::new(GateKind::X, vec![qubit(0)], vec![], None, None).unwrap();
+
+        let reset = Gate::new(GateKind::Reset, vec![qubit(0)], vec![], None, None).unwrap();
+
+        let circuit = circuit_from_gates(1, 0, vec![x, reset]).unwrap();
+
+        let simulator = StateVectorSimulator::deterministic(5).unwrap();
+
+        let result = simulator.run(&circuit).unwrap();
+
+        assert_eq!(result.counts.get("0"), Some(1024));
+    }
+
+    /// A one-qubit gate; a measurement writes classical bit 0.
+    fn one_qubit_gate(kind: GateKind, index: usize) -> Gate {
+        if kind == GateKind::Measure {
+            return Gate::measure_to(qubit(index), 0).unwrap();
+        }
+
+        Gate::new(kind, vec![qubit(index)], vec![], None, None).unwrap()
+    }
+
+    #[test]
+    fn reset_of_superposition_always_ends_in_zero() {
+        let circuit = circuit_from_gates(
+            1,
+            0,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Reset, 0),
+            ],
+        )
+        .unwrap();
+
+        let result = StateVectorSimulator::deterministic(11)
+            .unwrap()
+            .run(&circuit)
             .unwrap();
 
-        let reset =
-            Gate::new(
-                GateKind::Reset,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
+        assert_eq!(result.counts.get("0"), Some(1024));
+    }
+
+    #[test]
+    fn mid_circuit_measurement_collapses_only_its_qubit() {
+        // H on both, measure qubit 0, then H on qubit 1 again. Qubit 1 was
+        // never measured, so the second H returns it to |0> exactly.
+        let circuit = circuit_from_gates(
+            2,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::H, 1),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::H, 1),
+            ],
+        )
+        .unwrap();
+
+        let result = StateVectorSimulator::deterministic(3)
+            .unwrap()
+            .run(&circuit)
             .unwrap();
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x, reset],
-            )
+        // Bit strings put qubit 1 first.
+        assert_eq!(result.counts.get("10"), None);
+        assert_eq!(result.counts.get("11"), None);
+
+        let zero = result.counts.get("00").unwrap_or(0);
+        let one = result.counts.get("01").unwrap_or(0);
+
+        assert_eq!(zero + one, 1024);
+        assert!(zero > 400 && one > 400, "uneven split {zero}/{one}");
+    }
+
+    #[test]
+    fn per_shot_execution_is_seeded() {
+        let circuit = circuit_from_gates(
+            2,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::X, 1),
+            ],
+        )
+        .unwrap();
+
+        let first = StateVectorSimulator::deterministic(42)
+            .unwrap()
+            .run(&circuit)
+            .unwrap();
+        let second = StateVectorSimulator::deterministic(42)
+            .unwrap()
+            .run(&circuit)
             .unwrap();
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                5,
-            )
-            .unwrap();
+        assert_eq!(first.counts, second.counts);
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let ten = first.counts.get("10").unwrap_or(0);
+        let eleven = first.counts.get("11").unwrap_or(0);
 
-        assert_eq!(
-            result.counts.get("0"),
-            Some(1024)
-        );
+        assert_eq!(ten + eleven, 1024);
+        assert!(ten > 400 && eleven > 400, "uneven split {ten}/{eleven}");
+    }
+
+    #[test]
+    fn terminal_measurement_keeps_single_evolution() {
+        let circuit = circuit_from_gates(
+            1,
+            1,
+            vec![
+                one_qubit_gate(GateKind::H, 0),
+                one_qubit_gate(GateKind::Measure, 0),
+                one_qubit_gate(GateKind::Barrier, 0),
+            ],
+        )
+        .unwrap();
+
+        assert!(!needs_per_shot_execution(&circuit).unwrap());
     }
 
     #[test]
     fn barrier_has_no_state_vector_effect() {
-        let x =
-            Gate::new(
-                GateKind::X,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let x = Gate::new(GateKind::X, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let barrier =
-            Gate::new(
-                GateKind::Barrier,
-                vec![qubit(0)],
-                vec![],
-                None,
-                None,
-            )
-            .unwrap();
+        let barrier = Gate::new(GateKind::Barrier, vec![qubit(0)], vec![], None, None).unwrap();
 
-        let circuit =
-            QuantumCircuit::from_operations(
-                1,
-                0,
-                vec![x, barrier],
-            )
-            .unwrap();
+        let circuit = circuit_from_gates(1, 0, vec![x, barrier]).unwrap();
 
-        let simulator =
-            StateVectorSimulator::deterministic(
-                10,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::deterministic(10).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        assert_eq!(
-            result.counts.get("1"),
-            Some(1024)
-        );
+        assert_eq!(result.counts.get("1"), Some(1024));
     }
 
     #[test]
     fn simulator_rejects_excessive_qubits() {
-        let limits =
-            SimulatorLimits::new(
-                2,
-                4,
-                100,
-                100,
-            );
+        let limits = SimulatorLimits::new(2, 4, 100, 100);
 
-        let config =
-            SimulatorConfig {
-                limits,
-                shots: 1,
-                ..SimulatorConfig::production()
-            };
+        let config = SimulatorConfig {
+            limits,
+            shots: 1,
+            ..SimulatorConfig::production()
+        };
 
-        let simulator =
-            StateVectorSimulator::with_config(
-                config,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::with_config(config).unwrap();
 
-        let circuit =
-            QuantumCircuit::new(
-                3,
-                0,
-            )
-            .unwrap();
+        let circuit = circuit_from_gates(3, 0, vec![]).unwrap();
 
-        let result =
-            simulator.run(&circuit);
+        let result = simulator.run(&circuit);
 
-        assert!(
-            matches!(
-                result,
-                Err(
-                    SimulationError::EmptyCircuit
-                )
-            )
-        );
+        assert!(matches!(result, Err(SimulationError::EmptyCircuit)));
     }
 
     #[test]
     fn sampling_is_reproducible_with_same_seed() {
-        let circuit =
-            circuit_with_gate(
-                1,
-                GateKind::H,
-                vec![qubit(0)],
-                vec![],
-            );
+        let circuit = circuit_with_gate(1, GateKind::H, vec![qubit(0)], vec![]);
 
-        let first =
-            StateVectorSimulator::deterministic(
-                12345,
-            )
+        let first = StateVectorSimulator::deterministic(12345)
             .unwrap()
             .run(&circuit)
             .unwrap();
 
-        let second =
-            StateVectorSimulator::deterministic(
-                12345,
-            )
+        let second = StateVectorSimulator::deterministic(12345)
             .unwrap()
             .run(&circuit)
             .unwrap();
 
-        assert_eq!(
-            first.counts,
-            second.counts
-        );
+        assert_eq!(first.counts, second.counts);
     }
 
     #[test]
     fn state_vector_output_can_be_disabled() {
-        let circuit =
-            circuit_with_gate(
-                1,
-                GateKind::X,
-                vec![qubit(0)],
-                vec![],
-            );
+        let circuit = circuit_with_gate(1, GateKind::X, vec![qubit(0)], vec![]);
 
-        let config =
-            SimulatorConfig {
-                return_state_vector: false,
-                ..SimulatorConfig::deterministic(
-                    1,
-                )
-            };
+        let config = SimulatorConfig {
+            return_state_vector: false,
+            ..SimulatorConfig::deterministic(1)
+        };
 
-        let simulator =
-            StateVectorSimulator::with_config(
-                config,
-            )
-            .unwrap();
+        let simulator = StateVectorSimulator::with_config(config).unwrap();
 
-        let result =
-            simulator
-                .run(&circuit)
-                .unwrap();
+        let result = simulator.run(&circuit).unwrap();
 
-        assert!(
-            result.state_vector.is_none()
-        );
+        assert!(result.state_vector.is_none());
     }
 }

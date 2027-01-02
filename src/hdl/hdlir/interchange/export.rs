@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -255,11 +254,7 @@ pub trait HdlirExportBackend<D: HdlirExportInput> {
     /// Return an explanatory message when the design cannot be represented
     /// faithfully under the backend's declared mapping contract. Writer
     /// failures are reported separately by the output boundary.
-    fn encode(
-        &self,
-        design: &D,
-        writer: &mut dyn Write,
-    ) -> Result<SemanticFidelity, String>;
+    fn encode(&self, design: &D, writer: &mut dyn Write) -> Result<SemanticFidelity, String>;
 }
 
 /// Result of a completed HDLIR export.
@@ -288,10 +283,7 @@ impl ExportReport {
     /// physically implemented, or timing-closed.
     #[must_use]
     pub const fn claims_semantic_preservation(&self) -> bool {
-        matches!(
-            self.semantic_fidelity,
-            SemanticFidelity::SemanticsPreserved
-        )
+        matches!(self.semantic_fidelity, SemanticFidelity::SemanticsPreserved)
     }
 }
 
@@ -352,9 +344,7 @@ pub enum ExportError {
 impl fmt::Display for ExportError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidFormatId => {
-                f.write_str("HDLIR export format identifier cannot be empty")
-            }
+            Self::InvalidFormatId => f.write_str("HDLIR export format identifier cannot be empty"),
             Self::UnverifiedDesign => {
                 f.write_str("HDLIR export requires a successfully verified design")
             }
@@ -390,9 +380,7 @@ impl fmt::Display for ExportError {
                      is {budget} bytes"
                 )
             }
-            Self::OutputLengthOverflow => {
-                f.write_str("HDLIR export output byte count overflowed")
-            }
+            Self::OutputLengthOverflow => f.write_str("HDLIR export output byte count overflowed"),
             Self::BackendFailure {
                 backend_id,
                 message,
@@ -439,7 +427,7 @@ impl<'a> BudgetWriter<'a> {
         }
     }
 
-    fn bytes_written(&self) -> u64 {
+    const fn bytes_written(&self) -> u64 {
         self.written
     }
 }
@@ -450,13 +438,13 @@ impl Write for BudgetWriter<'_> {
             return Ok(0);
         }
 
-        let requested = u64::try_from(buffer.len()).map_err(|_| {
-            io::Error::other(ExportError::OutputLengthOverflow)
-        })?;
+        let requested = u64::try_from(buffer.len())
+            .map_err(|_| io::Error::other(ExportError::OutputLengthOverflow))?;
 
-        let next = self.written.checked_add(requested).ok_or_else(|| {
-            io::Error::other(ExportError::OutputLengthOverflow)
-        })?;
+        let next = self
+            .written
+            .checked_add(requested)
+            .ok_or_else(|| io::Error::other(ExportError::OutputLengthOverflow))?;
 
         if let Some(budget) = self.budget {
             if next > budget {
@@ -470,13 +458,13 @@ impl Write for BudgetWriter<'_> {
         }
 
         let count = self.inner.write(buffer)?;
-        let count = u64::try_from(count).map_err(|_| {
-            io::Error::other(ExportError::OutputLengthOverflow)
-        })?;
+        let count = u64::try_from(count)
+            .map_err(|_| io::Error::other(ExportError::OutputLengthOverflow))?;
 
-        self.written = self.written.checked_add(count).ok_or_else(|| {
-            io::Error::other(ExportError::OutputLengthOverflow)
-        })?;
+        self.written = self
+            .written
+            .checked_add(count)
+            .ok_or_else(|| io::Error::other(ExportError::OutputLengthOverflow))?;
 
         Ok(usize::try_from(count).unwrap_or(usize::MAX))
     }
@@ -543,8 +531,7 @@ where
         });
     }
 
-    let mut budget_writer =
-        BudgetWriter::new(writer, options.max_output_bytes);
+    let mut budget_writer = BudgetWriter::new(writer, options.max_output_bytes);
 
     let semantic_fidelity = backend
         .encode(design, &mut budget_writer)
@@ -728,13 +715,9 @@ mod tests {
         };
         let mut output = Vec::new();
 
-        let result =
-            export_design(&input, &backend, &destination, &options, &mut output);
+        let result = export_design(&input, &backend, &destination, &options, &mut output);
 
-        assert!(matches!(
-            result,
-            Err(ExportError::BackendFailure { .. })
-        ));
+        assert!(matches!(result, Err(ExportError::BackendFailure { .. })));
         assert!(output.len() <= 4);
     }
 

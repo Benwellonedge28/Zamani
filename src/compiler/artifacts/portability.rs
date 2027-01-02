@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -100,11 +99,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use super::artifact::{
-    Artifact,
-    ArtifactId,
-    ArtifactTargetRef,
-};
+use super::artifact::{Artifact, ArtifactId, ArtifactTargetRef};
 
 use super::manifest::ArtifactManifest;
 
@@ -113,8 +108,7 @@ use super::manifest::ArtifactManifest;
 // ============================================================================
 
 /// Stable identifier for this portability assessment contract.
-pub const PORTABILITY_CONTRACT_ID: &str =
-    "zamani.compiler.artifact.portability";
+pub const PORTABILITY_CONTRACT_ID: &str = "zamani.compiler.artifact.portability";
 
 /// Initial major version of this portability contract.
 pub const PORTABILITY_CONTRACT_MAJOR: u32 = 1;
@@ -134,10 +128,7 @@ pub const PORTABILITY_CONTRACT_PATCH: u32 = 0;
 #[non_exhaustive]
 pub enum PortabilityError {
     /// An identifier is empty or otherwise invalid.
-    InvalidIdentifier {
-        field: &'static str,
-        reason: String,
-    },
+    InvalidIdentifier { field: &'static str, reason: String },
 
     /// An explicit portability declaration conflicts with the artifact's
     /// target association.
@@ -147,9 +138,7 @@ pub enum PortabilityError {
     },
 
     /// A required portability evidence reference is missing.
-    MissingEvidence {
-        artifact: ArtifactId,
-    },
+    MissingEvidence { artifact: ArtifactId },
 
     /// A portability policy cannot accept the assessed state.
     PolicyRejected {
@@ -158,9 +147,7 @@ pub enum PortabilityError {
     },
 
     /// A manifest assessment could not be completed.
-    ManifestAssessment {
-        reason: String,
-    },
+    ManifestAssessment { reason: String },
 }
 
 impl fmt::Display for PortabilityError {
@@ -170,10 +157,7 @@ impl fmt::Display for PortabilityError {
                 write!(f, "invalid portability {field}: {reason}")
             }
 
-            Self::ContradictoryDeclaration {
-                artifact,
-                reason,
-            } => {
+            Self::ContradictoryDeclaration { artifact, reason } => {
                 write!(
                     f,
                     "contradictory portability declaration for \
@@ -197,18 +181,12 @@ impl fmt::Display for PortabilityError {
                          '{artifact}': {reason}"
                     )
                 } else {
-                    write!(
-                        f,
-                        "portability policy rejected manifest: {reason}"
-                    )
+                    write!(f, "portability policy rejected manifest: {reason}")
                 }
             }
 
             Self::ManifestAssessment { reason } => {
-                write!(
-                    f,
-                    "manifest portability assessment failed: {reason}"
-                )
+                write!(f, "manifest portability assessment failed: {reason}")
             }
         }
     }
@@ -226,10 +204,7 @@ pub type PortabilityResult<T> = Result<T, PortabilityError>;
 /// Validates an externally supplied portability identifier.
 ///
 /// No arbitrary length limit is imposed.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> PortabilityResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> PortabilityResult<()> {
     if value.is_empty() {
         return Err(PortabilityError::InvalidIdentifier {
             field,
@@ -240,8 +215,7 @@ fn validate_identifier(
     if value.trim() != value {
         return Err(PortabilityError::InvalidIdentifier {
             field,
-            reason: "leading or trailing whitespace is forbidden"
-                .to_owned(),
+            reason: "leading or trailing whitespace is forbidden".to_owned(),
         });
     }
 
@@ -268,9 +242,7 @@ pub struct PortabilityAuthorityId(String);
 
 impl PortabilityAuthorityId {
     /// Creates a validated authority identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> PortabilityResult<Self> {
+    pub fn new(value: impl Into<String>) -> PortabilityResult<Self> {
         let value = value.into();
 
         validate_identifier(&value, "authority identifier")?;
@@ -302,9 +274,7 @@ pub struct PortabilityEvidenceRef(String);
 
 impl PortabilityEvidenceRef {
     /// Creates a validated evidence reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> PortabilityResult<Self> {
+    pub fn new(value: impl Into<String>) -> PortabilityResult<Self> {
         let value = value.into();
 
         validate_identifier(&value, "evidence reference")?;
@@ -343,10 +313,7 @@ pub struct PortabilityEvidence {
 
 impl PortabilityEvidence {
     /// Creates a reference to externally established portability evidence.
-    pub fn new(
-        authority: PortabilityAuthorityId,
-        reference: PortabilityEvidenceRef,
-    ) -> Self {
+    pub fn new(authority: PortabilityAuthorityId, reference: PortabilityEvidenceRef) -> Self {
         Self {
             authority,
             reference,
@@ -381,9 +348,7 @@ pub enum PortabilityDeclaration {
 
     /// The producer explicitly declares that the artifact is associated
     /// with a particular target.
-    TargetSpecific {
-        target: ArtifactTargetRef,
-    },
+    TargetSpecific { target: ArtifactTargetRef },
 }
 
 impl PortabilityDeclaration {
@@ -393,9 +358,7 @@ impl PortabilityDeclaration {
     }
 
     /// Creates a target-specific declaration.
-    pub fn target_specific(
-        target: ArtifactTargetRef,
-    ) -> Self {
+    pub fn target_specific(target: ArtifactTargetRef) -> Self {
         Self::TargetSpecific { target }
     }
 }
@@ -444,8 +407,7 @@ impl PortabilityClass {
     pub const fn is_declared_target_independent(self) -> bool {
         matches!(
             self,
-            Self::TargetIndependentDeclared
-                | Self::TargetIndependentVerified
+            Self::TargetIndependentDeclared | Self::TargetIndependentVerified
         )
     }
 
@@ -464,12 +426,8 @@ impl fmt::Display for PortabilityClass {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::Unknown => "unknown",
-            Self::TargetIndependentDeclared => {
-                "target-independent-declared"
-            }
-            Self::TargetIndependentVerified => {
-                "target-independent-verified"
-            }
+            Self::TargetIndependentDeclared => "target-independent-declared",
+            Self::TargetIndependentVerified => "target-independent-verified",
             Self::TargetSpecific => "target-specific",
             Self::Inconsistent => "inconsistent",
             Self::Mixed => "mixed",
@@ -611,11 +569,9 @@ pub fn assess_artifact(
     };
 
     let explanation = match class {
-        PortabilityClass::Unknown => {
-            "No target association or explicit portability declaration \
+        PortabilityClass::Unknown => "No target association or explicit portability declaration \
              was supplied."
-                .to_owned()
-        }
+            .to_owned(),
 
         PortabilityClass::TargetIndependentDeclared => {
             "The producer declared target independence, but no external \
@@ -635,13 +591,10 @@ pub fn assess_artifact(
                 .to_owned()
         }
 
-        PortabilityClass::Inconsistent => {
-            "The portability information is inconsistent.".to_owned()
-        }
+        PortabilityClass::Inconsistent => "The portability information is inconsistent.".to_owned(),
 
         PortabilityClass::Mixed => {
-            "The classification represents multiple artifact states."
-                .to_owned()
+            "The classification represents multiple artifact states.".to_owned()
         }
     };
 
@@ -693,18 +646,12 @@ impl ManifestPortabilityInputs {
     }
 
     /// Returns a declaration for an artifact.
-    pub fn declaration(
-        &self,
-        artifact: &ArtifactId,
-    ) -> Option<&PortabilityDeclaration> {
+    pub fn declaration(&self, artifact: &ArtifactId) -> Option<&PortabilityDeclaration> {
         self.declarations.get(artifact)
     }
 
     /// Returns evidence for an artifact.
-    pub fn evidence(
-        &self,
-        artifact: &ArtifactId,
-    ) -> Option<&PortabilityEvidence> {
+    pub fn evidence(&self, artifact: &ArtifactId) -> Option<&PortabilityEvidence> {
         self.evidence.get(artifact)
     }
 
@@ -845,11 +792,7 @@ pub fn assess_manifest(
         let declaration = inputs.declaration(artifact_id);
         let evidence = inputs.evidence(artifact_id);
 
-        let assessment = assess_artifact(
-            artifact,
-            declaration,
-            evidence,
-        )?;
+        let assessment = assess_artifact(artifact, declaration, evidence)?;
 
         match assessment.class() {
             PortabilityClass::Unknown => {
@@ -865,18 +808,15 @@ pub fn assess_manifest(
             }
 
             PortabilityClass::TargetSpecific => {
-                counts.target_specific =
-                    counts.target_specific.saturating_add(1);
+                counts.target_specific = counts.target_specific.saturating_add(1);
             }
 
             PortabilityClass::Inconsistent => {
-                counts.inconsistent =
-                    counts.inconsistent.saturating_add(1);
+                counts.inconsistent = counts.inconsistent.saturating_add(1);
             }
 
             PortabilityClass::Mixed => {
-                counts.inconsistent =
-                    counts.inconsistent.saturating_add(1);
+                counts.inconsistent = counts.inconsistent.saturating_add(1);
             }
         }
 
@@ -894,9 +834,7 @@ pub fn assess_manifest(
 }
 
 /// Computes the aggregate classification from artifact counts.
-fn aggregate_classification(
-    counts: &PortabilityCounts,
-) -> PortabilityClass {
+fn aggregate_classification(counts: &PortabilityCounts) -> PortabilityClass {
     if counts.inconsistent > 0 {
         return PortabilityClass::Inconsistent;
     }
@@ -1006,74 +944,48 @@ impl PortabilityPolicy {
 
     /// Controls whether declared-but-unverified portable artifacts
     /// are accepted.
-    pub const fn allow_declared_portable(
-        mut self,
-        allow: bool,
-    ) -> Self {
+    pub const fn allow_declared_portable(mut self, allow: bool) -> Self {
         self.allow_declared_portable = allow;
         self
     }
 
     /// Controls whether verified portable artifacts are accepted.
-    pub const fn allow_verified_portable(
-        mut self,
-        allow: bool,
-    ) -> Self {
+    pub const fn allow_verified_portable(mut self, allow: bool) -> Self {
         self.allow_verified_portable = allow;
         self
     }
 
     /// Returns whether a classification is accepted by this policy.
-    pub const fn accepts(
-        &self,
-        class: PortabilityClass,
-    ) -> bool {
+    pub const fn accepts(&self, class: PortabilityClass) -> bool {
         match class {
-            PortabilityClass::TargetIndependentVerified => {
-                self.allow_verified_portable
-            }
+            PortabilityClass::TargetIndependentVerified => self.allow_verified_portable,
 
-            PortabilityClass::TargetIndependentDeclared => {
-                self.allow_declared_portable
-            }
+            PortabilityClass::TargetIndependentDeclared => self.allow_declared_portable,
 
-            PortabilityClass::TargetSpecific => {
-                self.allow_target_specific
-            }
+            PortabilityClass::TargetSpecific => self.allow_target_specific,
 
             PortabilityClass::Unknown => self.allow_unknown,
 
-            PortabilityClass::Inconsistent | PortabilityClass::Mixed => {
-                false
-            }
+            PortabilityClass::Inconsistent | PortabilityClass::Mixed => false,
         }
     }
 
     /// Evaluates an artifact assessment.
-    pub fn evaluate_artifact(
-        &self,
-        assessment: &ArtifactPortability,
-    ) -> PortabilityResult<()> {
+    pub fn evaluate_artifact(&self, assessment: &ArtifactPortability) -> PortabilityResult<()> {
         if self.accepts(assessment.class()) {
             return Ok(());
         }
 
         Err(PortabilityError::PolicyRejected {
             artifact: Some(assessment.artifact().clone()),
-            reason: format!(
-                "classification '{}' is not accepted",
-                assessment.class()
-            ),
+            reason: format!("classification '{}' is not accepted", assessment.class()),
         })
     }
 
     /// Evaluates a whole-manifest assessment.
     ///
     /// Every artifact must independently satisfy the policy.
-    pub fn evaluate_manifest(
-        &self,
-        report: &ManifestPortabilityReport,
-    ) -> PortabilityResult<()> {
+    pub fn evaluate_manifest(&self, report: &ManifestPortabilityReport) -> PortabilityResult<()> {
         for assessment in report.assessments() {
             self.evaluate_artifact(assessment)?;
         }
@@ -1091,43 +1003,28 @@ mod tests {
     use super::*;
 
     use crate::compiler::artifacts::artifact::{
-        ArtifactDescriptor,
-        ArtifactFormatId,
-        ArtifactId,
-        ArtifactKindId,
-        ArtifactProducerId,
+        ArtifactDescriptor, ArtifactFormatId, ArtifactId, ArtifactKindId, ArtifactProducerId,
         ArtifactProvenance,
     };
 
-    use crate::compiler::artifacts::manifest::{
-        ArtifactManifest,
-        ManifestId,
-    };
+    use crate::compiler::artifacts::manifest::{ArtifactManifest, ManifestId};
 
-    fn make_artifact(
-        id: &str,
-        target: Option<&str>,
-    ) -> Artifact {
-        let producer = ArtifactProducerId::new("test.producer")
-            .expect("valid producer");
+    fn make_artifact(id: &str, target: Option<&str>) -> Artifact {
+        let producer = ArtifactProducerId::new("test.producer").expect("valid producer");
 
         let provenance = ArtifactProvenance::new(producer);
 
         let descriptor = ArtifactDescriptor::new(
             ArtifactId::new(id).expect("valid artifact ID"),
-            ArtifactKindId::new("portable-ir")
-                .expect("valid artifact kind"),
-            ArtifactFormatId::new("application/x-zamani-test")
-                .expect("valid artifact format"),
+            ArtifactKindId::new("portable-ir").expect("valid artifact kind"),
+            ArtifactFormatId::new("application/x-zamani-test").expect("valid artifact format"),
             provenance,
         );
 
         let descriptor = match target {
             Some(target) => descriptor.with_target(
-                crate::compiler::artifacts::artifact::ArtifactTargetRef::new(
-                    target,
-                )
-                .expect("valid target"),
+                crate::compiler::artifacts::artifact::ArtifactTargetRef::new(target)
+                    .expect("valid target"),
             ),
             None => descriptor,
         };
@@ -1137,10 +1034,8 @@ mod tests {
 
     fn make_evidence() -> PortabilityEvidence {
         PortabilityEvidence::new(
-            PortabilityAuthorityId::new("zamani.test.verifier")
-                .expect("valid authority"),
-            PortabilityEvidenceRef::new("verification-record-1")
-                .expect("valid evidence reference"),
+            PortabilityAuthorityId::new("zamani.test.verifier").expect("valid authority"),
+            PortabilityEvidenceRef::new("verification-record-1").expect("valid evidence reference"),
         )
     }
 
@@ -1148,17 +1043,9 @@ mod tests {
     fn missing_target_does_not_establish_portability() {
         let artifact = make_artifact("artifact.unknown", None);
 
-        let assessment = assess_artifact(
-            &artifact,
-            None,
-            None,
-        )
-        .expect("assessment succeeds");
+        let assessment = assess_artifact(&artifact, None, None).expect("assessment succeeds");
 
-        assert_eq!(
-            assessment.class(),
-            PortabilityClass::Unknown
-        );
+        assert_eq!(assessment.class(), PortabilityClass::Unknown);
 
         assert!(!assessment.is_verified_portable());
     }
@@ -1167,15 +1054,10 @@ mod tests {
     fn explicit_declaration_is_not_verified_evidence() {
         let artifact = make_artifact("artifact.declared", None);
 
-        let declaration =
-            PortabilityDeclaration::target_independent();
+        let declaration = PortabilityDeclaration::target_independent();
 
-        let assessment = assess_artifact(
-            &artifact,
-            Some(&declaration),
-            None,
-        )
-        .expect("assessment succeeds");
+        let assessment =
+            assess_artifact(&artifact, Some(&declaration), None).expect("assessment succeeds");
 
         assert_eq!(
             assessment.class(),
@@ -1189,17 +1071,12 @@ mod tests {
     fn evidence_establishes_verified_classification() {
         let artifact = make_artifact("artifact.verified", None);
 
-        let declaration =
-            PortabilityDeclaration::target_independent();
+        let declaration = PortabilityDeclaration::target_independent();
 
         let evidence = make_evidence();
 
-        let assessment = assess_artifact(
-            &artifact,
-            Some(&declaration),
-            Some(&evidence),
-        )
-        .expect("assessment succeeds");
+        let assessment = assess_artifact(&artifact, Some(&declaration), Some(&evidence))
+            .expect("assessment succeeds");
 
         assert_eq!(
             assessment.class(),
@@ -1211,39 +1088,20 @@ mod tests {
 
     #[test]
     fn target_association_is_target_specific() {
-        let artifact = make_artifact(
-            "artifact.native",
-            Some("target.example.cpu"),
-        );
+        let artifact = make_artifact("artifact.native", Some("target.example.cpu"));
 
-        let assessment = assess_artifact(
-            &artifact,
-            None,
-            None,
-        )
-        .expect("assessment succeeds");
+        let assessment = assess_artifact(&artifact, None, None).expect("assessment succeeds");
 
-        assert_eq!(
-            assessment.class(),
-            PortabilityClass::TargetSpecific
-        );
+        assert_eq!(assessment.class(), PortabilityClass::TargetSpecific);
     }
 
     #[test]
     fn target_and_independent_declaration_conflict() {
-        let artifact = make_artifact(
-            "artifact.conflict",
-            Some("target.example.cpu"),
-        );
+        let artifact = make_artifact("artifact.conflict", Some("target.example.cpu"));
 
-        let declaration =
-            PortabilityDeclaration::target_independent();
+        let declaration = PortabilityDeclaration::target_independent();
 
-        let result = assess_artifact(
-            &artifact,
-            Some(&declaration),
-            None,
-        );
+        let result = assess_artifact(&artifact, Some(&declaration), None);
 
         assert!(matches!(
             result,
@@ -1253,23 +1111,13 @@ mod tests {
 
     #[test]
     fn target_specific_declaration_must_match_descriptor() {
-        let artifact = make_artifact(
-            "artifact.targeted",
-            Some("target.example.cpu"),
-        );
+        let artifact = make_artifact("artifact.targeted", Some("target.example.cpu"));
 
-        let declared_target =
-            ArtifactTargetRef::new("target.example.gpu")
-                .expect("valid target");
+        let declared_target = ArtifactTargetRef::new("target.example.gpu").expect("valid target");
 
-        let declaration =
-            PortabilityDeclaration::target_specific(declared_target);
+        let declaration = PortabilityDeclaration::target_specific(declared_target);
 
-        let result = assess_artifact(
-            &artifact,
-            Some(&declaration),
-            None,
-        );
+        let result = assess_artifact(&artifact, Some(&declaration), None);
 
         assert!(matches!(
             result,
@@ -1281,62 +1129,45 @@ mod tests {
     fn conservative_policy_rejects_unknown() {
         let artifact = make_artifact("artifact.unknown", None);
 
-        let assessment = assess_artifact(
-            &artifact,
-            None,
-            None,
-        )
-        .expect("assessment succeeds");
+        let assessment = assess_artifact(&artifact, None, None).expect("assessment succeeds");
 
-        assert!(
-            PortabilityPolicy::conservative()
-                .evaluate_artifact(&assessment)
-                .is_err()
-        );
+        assert!(PortabilityPolicy::conservative()
+            .evaluate_artifact(&assessment)
+            .is_err());
     }
 
     #[test]
     fn conservative_policy_accepts_verified_portability() {
         let artifact = make_artifact("artifact.verified", None);
 
-        let declaration =
-            PortabilityDeclaration::target_independent();
+        let declaration = PortabilityDeclaration::target_independent();
 
         let evidence = make_evidence();
 
-        let assessment = assess_artifact(
-            &artifact,
-            Some(&declaration),
-            Some(&evidence),
-        )
-        .expect("assessment succeeds");
+        let assessment = assess_artifact(&artifact, Some(&declaration), Some(&evidence))
+            .expect("assessment succeeds");
 
-        assert!(
-            PortabilityPolicy::conservative()
-                .evaluate_artifact(&assessment)
-                .is_ok()
-        );
+        assert!(PortabilityPolicy::conservative()
+            .evaluate_artifact(&assessment)
+            .is_ok());
     }
 
     #[test]
     fn identifiers_have_no_arbitrary_length_ceiling() {
         let long_value = "x".repeat(16_384);
 
-        let authority =
-            PortabilityAuthorityId::new(long_value.clone())
-                .expect("long authority identifier is accepted");
+        let authority = PortabilityAuthorityId::new(long_value.clone())
+            .expect("long authority identifier is accepted");
 
         assert_eq!(authority.as_str(), long_value);
     }
 
     #[test]
     fn manifest_aggregates_verified_artifacts() {
-        let producer = ArtifactProducerId::new("test.producer")
-            .expect("valid producer");
+        let producer = ArtifactProducerId::new("test.producer").expect("valid producer");
 
         let mut manifest = ArtifactManifest::new(
-            ManifestId::new("manifest.test")
-                .expect("valid manifest ID"),
+            ManifestId::new("manifest.test").expect("valid manifest ID"),
             ArtifactProvenance::new(producer),
         );
 
@@ -1356,13 +1187,9 @@ mod tests {
 
         inputs.set_evidence(artifact_id, make_evidence());
 
-        let report = assess_manifest(&manifest, &inputs)
-            .expect("manifest assessment succeeds");
+        let report = assess_manifest(&manifest, &inputs).expect("manifest assessment succeeds");
 
-        assert_eq!(
-            report.class(),
-            PortabilityClass::TargetIndependentVerified
-        );
+        assert_eq!(report.class(), PortabilityClass::TargetIndependentVerified);
 
         assert!(report.all_verified_portable());
         assert_eq!(report.counts().verified(), 1);
@@ -1370,12 +1197,10 @@ mod tests {
 
     #[test]
     fn manifest_does_not_assume_missing_inputs_are_portable() {
-        let producer = ArtifactProducerId::new("test.producer")
-            .expect("valid producer");
+        let producer = ArtifactProducerId::new("test.producer").expect("valid producer");
 
         let mut manifest = ArtifactManifest::new(
-            ManifestId::new("manifest.unknown")
-                .expect("valid manifest ID"),
+            ManifestId::new("manifest.unknown").expect("valid manifest ID"),
             ArtifactProvenance::new(producer),
         );
 
@@ -1383,11 +1208,8 @@ mod tests {
             .insert_artifact(make_artifact("artifact.unknown", None))
             .expect("artifact insertion succeeds");
 
-        let report = assess_manifest(
-            &manifest,
-            &ManifestPortabilityInputs::new(),
-        )
-        .expect("manifest assessment succeeds");
+        let report = assess_manifest(&manifest, &ManifestPortabilityInputs::new())
+            .expect("manifest assessment succeeds");
 
         assert_eq!(report.class(), PortabilityClass::Unknown);
         assert!(report.contains_unknown());
@@ -1396,20 +1218,15 @@ mod tests {
 
     #[test]
     fn empty_manifest_is_not_claimed_portable() {
-        let producer = ArtifactProducerId::new("test.producer")
-            .expect("valid producer");
+        let producer = ArtifactProducerId::new("test.producer").expect("valid producer");
 
         let manifest = ArtifactManifest::new(
-            ManifestId::new("manifest.empty")
-                .expect("valid manifest ID"),
+            ManifestId::new("manifest.empty").expect("valid manifest ID"),
             ArtifactProvenance::new(producer),
         );
 
-        let report = assess_manifest(
-            &manifest,
-            &ManifestPortabilityInputs::new(),
-        )
-        .expect("manifest assessment succeeds");
+        let report = assess_manifest(&manifest, &ManifestPortabilityInputs::new())
+            .expect("manifest assessment succeeds");
 
         assert_eq!(report.class(), PortabilityClass::Unknown);
         assert!(!report.all_verified_portable());

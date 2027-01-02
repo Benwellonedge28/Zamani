@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -90,17 +89,17 @@
 //! - The verifier does not mutate the IR.
 //! - Structural, SSA, dialect, and lowering responsibilities remain separate.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::zuir::ids::{TypeId, ValueId};
 use crate::zuir::ir::{
-    BlockArgument, OperationValueResult, ZuirBlock, ZuirFunction, ZuirModule,
-    ZuirOperation, ZuirProgram, ZuirRegion,
+    BlockArgument, OperationValueResult, ZuirBlock, ZuirFunction, ZuirModule, ZuirOperation,
+    ZuirProgram, ZuirRegion,
 };
 use crate::zuir::types::type_def::{
-    ConstantArgument, FieldDef, FunctionParameter, TypeArgument, TypeConstraint,
-    TypeDef, TypeKind, TypeRef, VariantDef,
+    ConstantArgument, FieldDef, TypeArgument, TypeConstraint, TypeDef, TypeKind, TypeRef,
+    VariantDef,
 };
 
 /// Type-verification outcome.
@@ -154,9 +153,7 @@ pub enum TypeVerificationError {
     InvalidTypeEnvironment(String),
 
     /// The verifier's required collection capacity could not be reserved.
-    AllocationFailure {
-        collection: &'static str,
-    },
+    AllocationFailure { collection: &'static str },
 }
 
 impl fmt::Display for TypeVerificationError {
@@ -196,7 +193,7 @@ pub struct TypeVerificationInput<'a> {
     /// All operations in the representation being verified.
     pub operations: &'a [ZuirOperation],
 
-    /// Canonical semantic type definitions indexed by TypeId.
+    /// Canonical semantic type definitions indexed by `TypeId`.
     ///
     /// This mapping belongs to the caller's type-registry or compilation
     /// context. This verifier does not invent IDs or silently intern types.
@@ -224,13 +221,13 @@ impl TypeVerificationReport {
 
     /// Return whether no type-verification findings were produced.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return the number of findings.
     #[must_use]
-    pub fn issue_count(&self) -> usize {
+    pub const fn issue_count(&self) -> usize {
         self.issues.len()
     }
 
@@ -270,11 +267,7 @@ impl TypeVerificationReport {
         self.values_checked
     }
 
-    fn push(
-        &mut self,
-        code: &'static str,
-        message: impl Into<String>,
-    ) {
+    fn push(&mut self, code: &'static str, message: impl Into<String>) {
         self.issues.push(TypeIssue::new(code, message));
     }
 }
@@ -292,21 +285,13 @@ impl TypeVerificationReport {
 /// Run structural verification as a separate required pass. A successful
 /// type report is not proof that the complete program is structurally valid,
 /// executable, or legal for a particular target.
-pub fn verify_types(
-    input: &TypeVerificationInput<'_>,
-) -> TypeVerificationReport {
+#[must_use]
+pub fn verify_types(input: &TypeVerificationInput<'_>) -> TypeVerificationReport {
     let mut report = TypeVerificationReport::default();
 
-    let type_names = index_type_definitions(
-        input.type_definitions,
-        &mut report,
-    );
+    let type_names = index_type_definitions(input.type_definitions, &mut report);
 
-    verify_type_references(
-        input.type_definitions,
-        &type_names,
-        &mut report,
-    );
+    verify_type_references(input.type_definitions, &type_names, &mut report);
 
     let mut value_types = BTreeMap::<ValueId, TypeId>::new();
 
@@ -349,7 +334,7 @@ pub fn verify_types(
 ///
 /// Duplicate names are reported; the first encountered definition remains
 /// authoritative for the remainder of this run. Since the input map is
-/// ordered by TypeId, this behavior is deterministic.
+/// ordered by `TypeId`, this behavior is deterministic.
 fn index_type_definitions(
     definitions: &BTreeMap<TypeId, TypeDef>,
     report: &mut TypeVerificationReport,
@@ -366,14 +351,12 @@ fn index_type_definitions(
             );
         }
 
-        let name = definition.name().canonical_string();
+        let name = definition.name.canonical_string();
 
         if let Some(previous) = names.get(&name).copied() {
             report.push(
                 "ZUIR-TYPE-DUPLICATE-NAME",
-                format!(
-                    "type name `{name}` is assigned to both {previous} and {id}"
-                ),
+                format!("type name `{name}` is assigned to both {previous} and {id}"),
             );
         } else {
             names.insert(name, *id);
@@ -395,15 +378,13 @@ fn verify_type_references(
     for (id, definition) in definitions {
         let mut references = Vec::<String>::new();
 
-        collect_kind_references(definition.kind(), &mut references);
+        collect_kind_references(&definition.kind, &mut references);
 
         for name in references {
             if !names.contains_key(&name) {
                 report.push(
                     "ZUIR-TYPE-UNRESOLVED-REFERENCE",
-                    format!(
-                        "type {id} references undefined semantic type `{name}`"
-                    ),
+                    format!("type {id} references undefined semantic type `{name}`"),
                 );
             }
         }
@@ -413,10 +394,9 @@ fn verify_type_references(
 /// Collect named references without recursively expanding referenced
 /// definitions. This prevents recursive and mutually recursive types from
 /// causing unbounded recursion in the verifier.
-fn collect_kind_references(
-    kind: &TypeKind,
-    output: &mut Vec<String>,
-) {
+fn collect_kind_references(kind: &TypeKind, output: &mut Vec<String>) {
+    // This match lists every variant so that a new `TypeKind` cannot be
+    // added without choosing how its references are validated.
     match kind {
         TypeKind::Never
         | TypeKind::Unit
@@ -427,20 +407,18 @@ fn collect_kind_references(
         | TypeKind::String
         | TypeKind::Bytes
         | TypeKind::Opaque { .. }
-        | TypeKind::Parameter { .. } => {
-            match kind {
-                TypeKind::Opaque { constraints }
-                | TypeKind::Parameter {
-                    bounds: constraints,
-                    ..
-                } => {
-                    for constraint in constraints {
-                        collect_constraint_references(constraint, output);
-                    }
+        | TypeKind::Parameter { .. } => match kind {
+            TypeKind::Opaque { constraints }
+            | TypeKind::Parameter {
+                bounds: constraints,
+                ..
+            } => {
+                for constraint in constraints {
+                    collect_constraint_references(constraint, output);
                 }
-                _ => {}
             }
-        }
+            _ => {}
+        },
 
         TypeKind::Tuple { elements } => {
             for ty in elements {
@@ -530,17 +508,10 @@ fn collect_kind_references(
                 collect_type_argument_references(argument, output);
             }
         }
-
-        // TypeKind is non-exhaustive by contract. New variants must be
-        // assigned an explicit reference-validation policy before release.
-        _ => {}
     }
 }
 
-fn collect_type_ref(
-    ty: &TypeRef,
-    output: &mut Vec<String>,
-) {
+fn collect_type_ref(ty: &TypeRef, output: &mut Vec<String>) {
     match ty {
         TypeRef::Named(name) => {
             output.push(name.canonical_string());
@@ -551,26 +522,17 @@ fn collect_type_ref(
     }
 }
 
-fn collect_field_references(
-    field: &FieldDef,
-    output: &mut Vec<String>,
-) {
+fn collect_field_references(field: &FieldDef, output: &mut Vec<String>) {
     collect_type_ref(&field.ty, output);
 }
 
-fn collect_variant_references(
-    variant: &VariantDef,
-    output: &mut Vec<String>,
-) {
+fn collect_variant_references(variant: &VariantDef, output: &mut Vec<String>) {
     for field in &variant.fields {
         collect_field_references(field, output);
     }
 }
 
-fn collect_type_argument_references(
-    argument: &TypeArgument,
-    output: &mut Vec<String>,
-) {
+fn collect_type_argument_references(argument: &TypeArgument, output: &mut Vec<String>) {
     match argument {
         TypeArgument::Type(ty) => collect_type_ref(ty, output),
         TypeArgument::Constant(constant) => {
@@ -582,10 +544,7 @@ fn collect_type_argument_references(
     }
 }
 
-fn collect_constraint_references(
-    constraint: &TypeConstraint,
-    output: &mut Vec<String>,
-) {
+fn collect_constraint_references(constraint: &TypeConstraint, output: &mut Vec<String>) {
     match constraint {
         TypeConstraint::Implements(name) => {
             // An Implements target is an interface/trait name, not
@@ -598,8 +557,7 @@ fn collect_constraint_references(
             collect_type_ref(ty, output);
         }
 
-        TypeConstraint::IntegerWidthAtLeast(_)
-        | TypeConstraint::Shape(_) => {}
+        TypeConstraint::IntegerWidthAtLeast(_) | TypeConstraint::Shape(_) => {}
 
         TypeConstraint::Dialect {
             namespace,
@@ -639,7 +597,7 @@ fn index_function_values(
                     definitions,
                     report,
                     "function parameter",
-                    function_id.to_string(),
+                    &function_id.to_string(),
                 );
 
                 insert_value_type(
@@ -657,7 +615,7 @@ fn index_function_values(
                     definitions,
                     report,
                     "function result",
-                    function_id.to_string(),
+                    &function_id.to_string(),
                 );
             }
         }
@@ -673,13 +631,7 @@ fn index_block_values(
 ) {
     for block in blocks {
         for argument in block.arguments() {
-            check_block_argument(
-                argument,
-                block,
-                definitions,
-                value_types,
-                report,
-            );
+            check_block_argument(argument, block, definitions, value_types, report);
         }
     }
 }
@@ -696,7 +648,7 @@ fn check_block_argument(
         definitions,
         report,
         "block argument",
-        block.id().to_string(),
+        &block.id().to_string(),
     );
 
     if let Err(error) = argument.validate() {
@@ -728,13 +680,7 @@ fn index_operation_results(
 ) {
     for operation in operations {
         for result in operation.results() {
-            check_result_type(
-                result,
-                operation,
-                definitions,
-                value_types,
-                report,
-            );
+            check_result_type(result, operation, definitions, value_types, report);
         }
     }
 }
@@ -751,7 +697,7 @@ fn check_result_type(
         definitions,
         report,
         "operation result",
-        operation.id().to_string(),
+        &operation.id().to_string(),
     );
 
     insert_value_type(
@@ -782,7 +728,7 @@ fn verify_operation_operands(
                         definitions,
                         report,
                         "operation operand value",
-                        operation.id().to_string(),
+                        &operation.id().to_string(),
                     );
                 }
 
@@ -800,20 +746,18 @@ fn verify_operation_operands(
     }
 }
 
-/// Validate a TypeId against the supplied canonical definition table.
+/// Validate a `TypeId` against the supplied canonical definition table.
 fn check_type_id(
     ty: TypeId,
     definitions: &BTreeMap<TypeId, TypeDef>,
     report: &mut TypeVerificationReport,
     owner_kind: &'static str,
-    owner_id: String,
+    owner_id: &str,
 ) {
     if !definitions.contains_key(&ty) {
         report.push(
             "ZUIR-TYPE-UNKNOWN-ID",
-            format!(
-                "{owner_kind} {owner_id} refers to undefined TypeId {ty}"
-            ),
+            format!("{owner_kind} {owner_id} refers to undefined TypeId {ty}"),
         );
     }
 }
@@ -830,20 +774,20 @@ fn insert_value_type(
     report.values_checked += 1;
 
     if let Some(previous) = value_types.get(&value) {
-        if *previous != ty {
-            report.push(
-                "ZUIR-TYPE-VALUE-TYPE-CONFLICT",
-                format!(
-                    "{owner_kind} value {value} has conflicting declared \
-                     types {previous} and {ty}"
-                ),
-            );
-        } else {
+        if *previous == ty {
             report.push(
                 "ZUIR-TYPE-DUPLICATE-VALUE-DEFINITION",
                 format!(
                     "{owner_kind} value {value} has more than one declared \
                      definition with type {ty}"
+                ),
+            );
+        } else {
+            report.push(
+                "ZUIR-TYPE-VALUE-TYPE-CONFLICT",
+                format!(
+                    "{owner_kind} value {value} has conflicting declared \
+                     types {previous} and {ty}"
                 ),
             );
         }

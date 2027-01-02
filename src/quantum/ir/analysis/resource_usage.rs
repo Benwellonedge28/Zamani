@@ -270,7 +270,7 @@
 //!
 //! as the parent analysis module, this file is declared from that module with:
 //!
-//! ```rust
+//! ```text
 //! pub mod resource_usage;
 //! ```
 //!
@@ -408,16 +408,10 @@ impl fmt::Display for ResourceUsageError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CounterOverflow { counter } => {
-                write!(
-                    formatter,
-                    "resource-usage counter overflow: {counter}"
-                )
+                write!(formatter, "resource-usage counter overflow: {counter}")
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside circuit namespace 0..{num_qubits}"
@@ -616,6 +610,10 @@ impl ResourceUsage {
 
     /// Returns the number of operations having the supplied quantum arity.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn operation_count_for_arity(&self, arity: usize) -> usize {
         match self
             .arity
@@ -628,10 +626,11 @@ impl ResourceUsage {
 
     /// Returns usage information for one logical qubit.
     #[must_use]
-    pub fn usage_for_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> Option<LogicalQubitResourceUsage> {
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn usage_for_qubit(&self, qubit: QubitId) -> Option<LogicalQubitResourceUsage> {
         match self
             .logical_qubits
             .binary_search_by_key(&qubit, LogicalQubitResourceUsage::qubit)
@@ -648,14 +647,15 @@ impl ResourceUsage {
     /// The value is informational only and must not be interpreted as hardware
     /// utilization.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn logical_qubit_utilization(&self) -> Option<f64> {
         if self.declared_logical_qubits == 0 {
             None
         } else {
-            Some(
-                self.distinct_logical_qubits as f64
-                    / self.declared_logical_qubits as f64,
-            )
+            Some(self.distinct_logical_qubits as f64 / self.declared_logical_qubits as f64)
         }
     }
 }
@@ -711,12 +711,12 @@ impl ResourceUsageAccumulator {
     ///
     /// No gate enumeration is required, so this method remains valid when new
     /// operation kinds are added to the canonical IR.
-    pub fn observe_operation(
-        &mut self,
-        operation: &Operation,
-    ) -> ResourceUsageResult<()> {
-        self.operation_count =
-            checked_increment(self.operation_count, "operation count")?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceUsageError`] in these cases: A resource counter could not be incremented safely; or when `checked_increment` or `increment_map_count` fails.
+    pub fn observe_operation(&mut self, operation: &Operation) -> ResourceUsageResult<()> {
+        self.operation_count = checked_increment(self.operation_count, "operation count")?;
 
         let qubits = operation.qubits();
         let arity = qubits.len();
@@ -727,57 +727,41 @@ impl ResourceUsageAccumulator {
 
         match arity {
             0 => {
-                self.zero_quantum_operand_operations =
-                    checked_increment(
-                        self.zero_quantum_operand_operations,
-                        "zero-quantum-operand operation count",
-                    )?;
+                self.zero_quantum_operand_operations = checked_increment(
+                    self.zero_quantum_operand_operations,
+                    "zero-quantum-operand operation count",
+                )?;
             }
 
             1 => {
-                self.single_qubit_operations =
-                    checked_increment(
-                        self.single_qubit_operations,
-                        "single-qubit operation count",
-                    )?;
+                self.single_qubit_operations = checked_increment(
+                    self.single_qubit_operations,
+                    "single-qubit operation count",
+                )?;
             }
 
             2 => {
                 self.two_qubit_operations =
-                    checked_increment(
-                        self.two_qubit_operations,
-                        "two-qubit operation count",
-                    )?;
+                    checked_increment(self.two_qubit_operations, "two-qubit operation count")?;
             }
 
             _ => {
                 self.multi_qubit_operations =
-                    checked_increment(
-                        self.multi_qubit_operations,
-                        "multi-qubit operation count",
-                    )?;
+                    checked_increment(self.multi_qubit_operations, "multi-qubit operation count")?;
             }
         }
 
-        self.quantum_operand_references =
-            self.quantum_operand_references
-                .checked_add(arity)
-                .ok_or(ResourceUsageError::CounterOverflow {
-                    counter: "quantum operand references",
-                })?;
+        self.quantum_operand_references = self
+            .quantum_operand_references
+            .checked_add(arity)
+            .ok_or(ResourceUsageError::CounterOverflow {
+                counter: "quantum operand references",
+            })?;
 
-        increment_map_count(
-            &mut self.arity,
-            arity,
-            "quantum arity histogram",
-        )?;
+        increment_map_count(&mut self.arity, arity, "quantum arity histogram")?;
 
         for qubit in qubits {
-            increment_map_count(
-                &mut self.logical_qubits,
-                qubit,
-                "logical qubit usage",
-            )?;
+            increment_map_count(&mut self.logical_qubits, qubit, "logical qubit usage")?;
         }
 
         Ok(())
@@ -786,20 +770,16 @@ impl ResourceUsageAccumulator {
     /// Finalizes the accumulator into an immutable deterministic report.
     #[must_use]
     pub fn finish(self, declared_logical_qubits: usize) -> ResourceUsage {
-        let logical_qubits = self
+        let logical_qubits: Vec<LogicalQubitResourceUsage> = self
             .logical_qubits
             .into_iter()
-            .map(|(qubit, references)| {
-                LogicalQubitResourceUsage::new(qubit, references)
-            })
+            .map(|(qubit, references)| LogicalQubitResourceUsage::new(qubit, references))
             .collect();
 
         let arity = self
             .arity
             .into_iter()
-            .map(|(arity, operation_count)| {
-                QuantumArityUsage::new(arity, operation_count)
-            })
+            .map(|(arity, operation_count)| QuantumArityUsage::new(arity, operation_count))
             .collect();
 
         let distinct_logical_qubits = logical_qubits.len();
@@ -810,8 +790,7 @@ impl ResourceUsageAccumulator {
             quantum_operand_references: self.quantum_operand_references,
             distinct_logical_qubits,
             maximum_quantum_arity: self.maximum_quantum_arity,
-            zero_quantum_operand_operations:
-                self.zero_quantum_operand_operations,
+            zero_quantum_operand_operations: self.zero_quantum_operand_operations,
             single_qubit_operations: self.single_qubit_operations,
             two_qubit_operations: self.two_qubit_operations,
             multi_qubit_operations: self.multi_qubit_operations,
@@ -878,18 +857,17 @@ impl Default for ResourceUsageAccumulator {
 /// and reporting the declared logical-qubit count.
 ///
 /// No allocation proportional to `circuit.num_qubits()` occurs.
-pub fn analyze(
-    circuit: &QuantumCircuit,
-) -> ResourceUsageResult<ResourceUsage> {
+///
+/// # Errors
+///
+/// Returns a [`ResourceUsageError`] when `validate_qubit_namespace` or `observe_operation` fails.
+pub fn analyze(circuit: &QuantumCircuit) -> ResourceUsageResult<ResourceUsage> {
     let declared_logical_qubits = circuit.num_qubits();
 
     let mut accumulator = ResourceUsageAccumulator::new();
 
     for operation in circuit.operations() {
-        validate_qubit_namespace(
-            operation,
-            declared_logical_qubits,
-        )?;
+        validate_qubit_namespace(operation, declared_logical_qubits)?;
 
         accumulator.observe_operation(operation)?;
     }
@@ -901,9 +879,11 @@ pub fn analyze(
 ///
 /// This is useful at call sites where several kinds of resource analysis
 /// coexist.
-pub fn analyze_circuit(
-    circuit: &QuantumCircuit,
-) -> ResourceUsageResult<ResourceUsage> {
+///
+/// # Errors
+///
+/// Returns a [`ResourceUsageError`] when the analysis input is invalid.
+pub fn analyze_circuit(circuit: &QuantumCircuit) -> ResourceUsageResult<ResourceUsage> {
     analyze(circuit)
 }
 
@@ -921,15 +901,10 @@ pub const fn accumulator() -> ResourceUsageAccumulator {
 // =============================================================================
 
 /// Safely increments a `usize` counter.
-fn checked_increment(
-    value: usize,
-    counter: &'static str,
-) -> ResourceUsageResult<usize> {
+fn checked_increment(value: usize, counter: &'static str) -> ResourceUsageResult<usize> {
     value
         .checked_add(1)
-        .ok_or(ResourceUsageError::CounterOverflow {
-            counter,
-        })
+        .ok_or(ResourceUsageError::CounterOverflow { counter })
 }
 
 /// Increments one sparse map counter without exposing mutable collection
@@ -962,16 +937,10 @@ where
 ///
 /// This is deliberately local defensive validation. Full semantic validation
 /// remains owned by the canonical validation subsystem.
-fn validate_qubit_namespace(
-    operation: &Operation,
-    num_qubits: usize,
-) -> ResourceUsageResult<()> {
+fn validate_qubit_namespace(operation: &Operation, num_qubits: usize) -> ResourceUsageResult<()> {
     for qubit in operation.qubits() {
         if qubit.index() >= num_qubits {
-            return Err(ResourceUsageError::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            });
+            return Err(ResourceUsageError::QubitOutOfRange { qubit, num_qubits });
         }
     }
 
@@ -998,30 +967,20 @@ mod tests {
 
     #[test]
     fn empty_result_preserves_declared_namespace_without_materializing_it() {
-        let result =
-            ResourceUsageAccumulator::new().finish(1_000_000);
+        let result = ResourceUsageAccumulator::new().finish(1_000_000);
 
         assert_eq!(result.declared_logical_qubits(), 1_000_000);
         assert_eq!(result.distinct_logical_qubits(), 0);
         assert!(result.logical_qubits().is_empty());
-        assert_eq!(
-            result.quantum_operand_references(),
-            0
-        );
-        assert_eq!(
-            result.logical_qubit_utilization(),
-            Some(0.0)
-        );
+        assert_eq!(result.quantum_operand_references(), 0);
+        assert_eq!(result.logical_qubit_utilization(), Some(0.0));
     }
 
     #[test]
     fn sparse_map_counts_repeated_qubits() {
-        let mut accumulator =
-            ResourceUsageAccumulator::new();
+        let mut accumulator = ResourceUsageAccumulator::new();
 
-        accumulator
-            .logical_qubits
-            .insert(QubitId::new(7), 3);
+        accumulator.logical_qubits.insert(QubitId::new(7), 3);
 
         let result = accumulator.finish(100);
 
@@ -1037,8 +996,7 @@ mod tests {
 
     #[test]
     fn arity_histogram_is_sorted() {
-        let mut accumulator =
-            ResourceUsageAccumulator::new();
+        let mut accumulator = ResourceUsageAccumulator::new();
 
         accumulator.arity.insert(4, 2);
         accumulator.arity.insert(1, 5);
@@ -1053,39 +1011,26 @@ mod tests {
 
     #[test]
     fn utilization_is_none_for_zero_declared_qubits() {
-        let result =
-            ResourceUsageAccumulator::new().finish(0);
+        let result = ResourceUsageAccumulator::new().finish(0);
 
-        assert_eq!(
-            result.logical_qubit_utilization(),
-            None
-        );
+        assert_eq!(result.logical_qubit_utilization(), None);
     }
 
     #[test]
     fn utilization_uses_distinct_references() {
-        let mut accumulator =
-            ResourceUsageAccumulator::new();
+        let mut accumulator = ResourceUsageAccumulator::new();
 
-        accumulator
-            .logical_qubits
-            .insert(QubitId::new(1), 100);
-        accumulator
-            .logical_qubits
-            .insert(QubitId::new(9), 1);
+        accumulator.logical_qubits.insert(QubitId::new(1), 100);
+        accumulator.logical_qubits.insert(QubitId::new(9), 1);
 
         let result = accumulator.finish(10);
 
-        assert_eq!(
-            result.logical_qubit_utilization(),
-            Some(0.2)
-        );
+        assert_eq!(result.logical_qubit_utilization(), Some(0.2));
     }
 
     #[test]
     fn checked_increment_reports_overflow() {
-        let result =
-            checked_increment(usize::MAX, "test counter");
+        let result = checked_increment(usize::MAX, "test counter");
 
         assert_eq!(
             result,
@@ -1097,31 +1042,19 @@ mod tests {
 
     #[test]
     fn clear_reuses_accumulator() {
-        let mut accumulator =
-            ResourceUsageAccumulator::new();
+        let mut accumulator = ResourceUsageAccumulator::new();
 
         accumulator.operation_count = 42;
         accumulator.quantum_operand_references = 99;
         accumulator.maximum_quantum_arity = 8;
-        accumulator
-            .logical_qubits
-            .insert(QubitId::new(3), 4);
+        accumulator.logical_qubits.insert(QubitId::new(3), 4);
         accumulator.arity.insert(2, 1);
 
         accumulator.clear();
 
         assert_eq!(accumulator.operation_count(), 0);
-        assert_eq!(
-            accumulator.quantum_operand_references(),
-            0
-        );
-        assert_eq!(
-            accumulator.maximum_quantum_arity(),
-            0
-        );
-        assert_eq!(
-            accumulator.distinct_logical_qubits(),
-            0
-        );
+        assert_eq!(accumulator.quantum_operand_references(), 0);
+        assert_eq!(accumulator.maximum_quantum_arity(), 0);
+        assert_eq!(accumulator.distinct_logical_qubits(), 0);
     }
 }

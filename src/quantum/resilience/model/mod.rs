@@ -9,38 +9,44 @@
 //!
 //! Architectural role:
 //!
-//!     This module is the namespace boundary for resilience-domain values.
-//!     It owns module composition and public namespace organization.
-//!     It does NOT implement resilience algorithms.
+//! ```text
+//! This module is the namespace boundary for resilience-domain values.
+//! It owns module composition and public namespace organization.
+//! It does NOT implement resilience algorithms.
+//! ```
 //!
 //! The model layer describes:
 //!
-//!     - resources;
-//!     - resource capabilities;
-//!     - health;
-//!     - degradation;
-//!     - faults;
-//!     - incidents;
-//!     - severity;
-//!     - evidentiary confidence.
+//! ```text
+//! - resources;
+//! - resource capabilities;
+//! - health;
+//! - degradation;
+//! - faults;
+//! - incidents;
+//! - severity;
+//! - evidentiary confidence.
+//! ```
 //!
 //! It deliberately does not perform:
 //!
-//!     - fault detection;
-//!     - diagnosis;
-//!     - planning;
-//!     - routing;
-//!     - scheduling;
-//!     - compilation;
-//!     - optimization;
-//!     - QEC;
-//!     - error mitigation;
-//!     - execution;
-//!     - recovery;
-//!     - hardware discovery;
-//!     - persistence;
-//!     - telemetry transport;
-//!     - authorization.
+//! ```text
+//! - fault detection;
+//! - diagnosis;
+//! - planning;
+//! - routing;
+//! - scheduling;
+//! - compilation;
+//! - optimization;
+//! - QEC;
+//! - error mitigation;
+//! - execution;
+//! - recovery;
+//! - hardware discovery;
+//! - persistence;
+//! - telemetry transport;
+//! - authorization.
+//! ```
 //!
 //! Those responsibilities belong to sibling resilience subsystems and to
 //! the corresponding quantum subsystems elsewhere in the repository.
@@ -630,7 +636,7 @@ mod tests {
         // The test is deliberately small because the child modules own their
         // own behavioral tests. This test verifies only that the parent model
         // namespace exposes the complete expected architecture.
-        let _ = core::any::type_name::<capability::CapabilityError>;
+        let _ = core::any::type_name::<capability::CapabilityStateError>;
         let _ = core::any::type_name::<confidence::Confidence>;
         let _ = core::any::type_name::<degradation::Degradation>;
         let _ = core::any::type_name::<fault::ResilienceFault>;

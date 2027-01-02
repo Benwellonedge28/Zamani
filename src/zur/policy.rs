@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -187,17 +186,10 @@ use core::fmt;
 use std::collections::BTreeMap;
 
 use crate::zur::config::{
-    ExecutionFallbackPolicy,
-    JitPolicy,
-    RuntimeConfig,
-    ServiceActivation,
-    ServiceKey,
+    ExecutionFallbackPolicy, JitPolicy, RuntimeConfig, ServiceActivation, ServiceKey,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // =============================================================================
 // IDENTIFIER VALIDATION
@@ -220,9 +212,7 @@ use crate::zur::error::{
 /// There is no arbitrary identifier-length or namespace-depth ceiling.
 fn validate_policy_identifier(value: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(policy_error(
-            "policy identifier must not be empty",
-        ));
+        return Err(policy_error("policy identifier must not be empty"));
     }
 
     if value.trim() != value {
@@ -241,10 +231,7 @@ fn validate_policy_identifier(value: &str) -> ZurResult<()> {
         }
 
         if !segment.bytes().all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'-'
-                || byte == b'_'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_'
         }) {
             return Err(policy_error(
                 "policy identifier contains an invalid character",
@@ -275,8 +262,7 @@ fn validate_policy_identifier(value: &str) -> ZurResult<()> {
 
 /// Creates a structured operational policy error.
 fn policy_error(message: impl Into<String>) -> ZurError {
-    ZurError::configuration(message)
-        .with_component("zur.policy")
+    ZurError::configuration(message).with_component("zur.policy")
 }
 
 // =============================================================================
@@ -480,9 +466,9 @@ pub enum ResourceExhaustionPolicy {
     Fail,
 
     /// Permit waiting for resources to become available.
-///
-/// The caller must supply applicable cancellation and deadline
-/// conditions. This policy does not authorize indefinite blocking.
+    ///
+    /// The caller must supply applicable cancellation and deadline
+    /// conditions. This policy does not authorize indefinite blocking.
     WaitWithinDeadline,
 
     /// Report that a new independently validated execution plan
@@ -592,8 +578,7 @@ impl SecurityPolicy {
     /// is insufficient.
     #[must_use]
     pub const fn with_external_decision(mut self) -> Self {
-        self.uncertainty =
-            SecurityUncertaintyPolicy::RequireExternalDecision;
+        self.uncertainty = SecurityUncertaintyPolicy::RequireExternalDecision;
 
         self
     }
@@ -688,10 +673,7 @@ impl AdaptationPolicy {
     /// Whether validated adaptation may be considered.
     #[must_use]
     pub const fn permits_validated_adaptation(self) -> bool {
-        matches!(
-            self,
-            Self::ValidatedAlternativesOnly
-        )
+        matches!(self, Self::ValidatedAlternativesOnly)
     }
 }
 
@@ -759,9 +741,7 @@ impl PolicyValue {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(policy_error(
-                "extension policy value must not be empty",
-            ));
+            return Err(policy_error("extension policy value must not be empty"));
         }
 
         Ok(Self(value))
@@ -881,9 +861,7 @@ impl RuntimePolicy {
 
     /// Returns the preferred execution strategy.
     #[must_use]
-    pub const fn execution_preference(
-        &self,
-    ) -> ExecutionStrategyPreference {
+    pub const fn execution_preference(&self) -> ExecutionStrategyPreference {
         self.execution
     }
 
@@ -892,10 +870,7 @@ impl RuntimePolicy {
     /// This does not enable JIT, select a backend or establish
     /// execution compatibility.
     #[must_use]
-    pub fn with_execution_preference(
-        mut self,
-        preference: ExecutionStrategyPreference,
-    ) -> Self {
+    pub fn with_execution_preference(mut self, preference: ExecutionStrategyPreference) -> Self {
         self.execution = preference;
 
         self
@@ -913,10 +888,7 @@ impl RuntimePolicy {
 
     /// Sets the retry policy.
     #[must_use]
-    pub fn with_retry_policy(
-        mut self,
-        policy: RetryPolicy,
-    ) -> Self {
+    pub fn with_retry_policy(mut self, policy: RetryPolicy) -> Self {
         self.retry = policy;
 
         self
@@ -934,10 +906,7 @@ impl RuntimePolicy {
 
     /// Sets the recovery policy.
     #[must_use]
-    pub fn with_recovery_policy(
-        mut self,
-        policy: RecoveryPolicy,
-    ) -> Self {
+    pub fn with_recovery_policy(mut self, policy: RecoveryPolicy) -> Self {
         self.recovery = policy;
 
         self
@@ -955,10 +924,7 @@ impl RuntimePolicy {
 
     /// Sets the cancellation policy.
     #[must_use]
-    pub fn with_cancellation_policy(
-        mut self,
-        policy: CancellationPolicy,
-    ) -> Self {
+    pub fn with_cancellation_policy(mut self, policy: CancellationPolicy) -> Self {
         self.cancellation = policy;
 
         self
@@ -970,18 +936,13 @@ impl RuntimePolicy {
 
     /// Returns the resource exhaustion policy.
     #[must_use]
-    pub const fn resource_exhaustion_policy(
-        &self,
-    ) -> ResourceExhaustionPolicy {
+    pub const fn resource_exhaustion_policy(&self) -> ResourceExhaustionPolicy {
         self.resource_exhaustion
     }
 
     /// Sets the resource exhaustion policy.
     #[must_use]
-    pub fn with_resource_exhaustion_policy(
-        mut self,
-        policy: ResourceExhaustionPolicy,
-    ) -> Self {
+    pub fn with_resource_exhaustion_policy(mut self, policy: ResourceExhaustionPolicy) -> Self {
         self.resource_exhaustion = policy;
 
         self
@@ -999,10 +960,7 @@ impl RuntimePolicy {
 
     /// Sets the security policy.
     #[must_use]
-    pub fn with_security_policy(
-        mut self,
-        policy: SecurityPolicy,
-    ) -> Self {
+    pub fn with_security_policy(mut self, policy: SecurityPolicy) -> Self {
         self.security = policy;
 
         self
@@ -1014,18 +972,13 @@ impl RuntimePolicy {
 
     /// Returns the observability policy.
     #[must_use]
-    pub const fn observability_policy(
-        &self,
-    ) -> ObservabilityPolicy {
+    pub const fn observability_policy(&self) -> ObservabilityPolicy {
         self.observability
     }
 
     /// Sets the observability policy.
     #[must_use]
-    pub fn with_observability_policy(
-        mut self,
-        policy: ObservabilityPolicy,
-    ) -> Self {
+    pub fn with_observability_policy(mut self, policy: ObservabilityPolicy) -> Self {
         self.observability = policy;
 
         self
@@ -1037,18 +990,13 @@ impl RuntimePolicy {
 
     /// Returns the adaptation policy.
     #[must_use]
-    pub const fn adaptation_policy(
-        &self,
-    ) -> AdaptationPolicy {
+    pub const fn adaptation_policy(&self) -> AdaptationPolicy {
         self.adaptation
     }
 
     /// Sets the adaptation policy.
     #[must_use]
-    pub fn with_adaptation_policy(
-        mut self,
-        policy: AdaptationPolicy,
-    ) -> Self {
+    pub fn with_adaptation_policy(mut self, policy: AdaptationPolicy) -> Self {
         self.adaptation = policy;
 
         self
@@ -1062,15 +1010,9 @@ impl RuntimePolicy {
     ///
     /// Duplicate keys are rejected to prevent accidental,
     /// order-dependent configuration.
-    pub fn with_extension(
-        mut self,
-        key: PolicyKey,
-        value: PolicyValue,
-    ) -> ZurResult<Self> {
+    pub fn with_extension(mut self, key: PolicyKey, value: PolicyValue) -> ZurResult<Self> {
         if self.extensions.contains_key(&key) {
-            return Err(policy_error(
-                format!("duplicate extension policy `{key}`"),
-            ));
+            return Err(policy_error(format!("duplicate extension policy `{key}`")));
         }
 
         self.extensions.insert(key, value);
@@ -1081,28 +1023,19 @@ impl RuntimePolicy {
     /// Explicitly replaces an extension-defined policy.
     ///
     /// Returns the previous value when one existed.
-    pub fn replace_extension(
-        &mut self,
-        key: PolicyKey,
-        value: PolicyValue,
-    ) -> Option<PolicyValue> {
+    pub fn replace_extension(&mut self, key: PolicyKey, value: PolicyValue) -> Option<PolicyValue> {
         self.extensions.insert(key, value)
     }
 
     /// Returns an extension policy by identity.
     #[must_use]
-    pub fn extension(
-        &self,
-        key: &PolicyKey,
-    ) -> Option<&PolicyValue> {
+    pub fn extension(&self, key: &PolicyKey) -> Option<&PolicyValue> {
         self.extensions.get(key)
     }
 
     /// Returns all extension policies in deterministic order.
     #[must_use]
-    pub fn extensions(
-        &self,
-    ) -> &BTreeMap<PolicyKey, PolicyValue> {
+    pub fn extensions(&self) -> &BTreeMap<PolicyKey, PolicyValue> {
         &self.extensions
     }
 
@@ -1123,9 +1056,7 @@ impl RuntimePolicy {
 
         for value in self.extensions.values() {
             if value.as_str().trim().is_empty() {
-                return Err(policy_error(
-                    "extension policy contains an empty value",
-                ));
+                return Err(policy_error("extension policy contains an empty value"));
             }
         }
 
@@ -1162,10 +1093,7 @@ impl EffectiveRuntimePolicy {
     ///
     /// No hardware inspection, resource reservation, service startup
     /// or execution occurs here.
-    pub fn new(
-        runtime: RuntimePolicy,
-        configuration: RuntimeConfig,
-    ) -> ZurResult<Self> {
+    pub fn new(runtime: RuntimePolicy, configuration: RuntimeConfig) -> ZurResult<Self> {
         runtime.validate()?;
         configuration.validate()?;
 
@@ -1208,10 +1136,7 @@ impl EffectiveRuntimePolicy {
     /// An unspecified service remains on-demand according to
     /// RuntimeConfig's existing contract.
     #[must_use]
-    pub fn service_activation(
-        &self,
-        service: &ServiceKey,
-    ) -> ServiceActivation {
+    pub fn service_activation(&self, service: &ServiceKey) -> ServiceActivation {
         self.configuration.service_policy(service)
     }
 
@@ -1229,9 +1154,7 @@ impl EffectiveRuntimePolicy {
     /// - Constraints.
     /// - Security authorization.
     #[must_use]
-    pub const fn execution_preference(
-        &self,
-    ) -> ExecutionStrategyPreference {
+    pub const fn execution_preference(&self) -> ExecutionStrategyPreference {
         self.runtime.execution_preference()
     }
 
@@ -1273,15 +1196,9 @@ mod tests {
             ExecutionStrategyPreference::PreferAot
         );
 
-        assert_eq!(
-            policy.retry_policy(),
-            RetryPolicy::Never
-        );
+        assert_eq!(policy.retry_policy(), RetryPolicy::Never);
 
-        assert_eq!(
-            policy.recovery_policy(),
-            RecoveryPolicy::ReportFailure
-        );
+        assert_eq!(policy.recovery_policy(), RecoveryPolicy::ReportFailure);
 
         assert_eq!(
             policy.cancellation_policy(),
@@ -1293,20 +1210,14 @@ mod tests {
             ResourceExhaustionPolicy::Fail
         );
 
-        assert_eq!(
-            policy.security_policy(),
-            SecurityPolicy::new()
-        );
+        assert_eq!(policy.security_policy(), SecurityPolicy::new());
 
         assert_eq!(
             policy.observability_policy(),
             ObservabilityPolicy::ErrorsOnly
         );
 
-        assert_eq!(
-            policy.adaptation_policy(),
-            AdaptationPolicy::Disabled
-        );
+        assert_eq!(policy.adaptation_policy(), AdaptationPolicy::Disabled);
 
         assert!(policy.is_default_policy());
     }
@@ -1317,10 +1228,8 @@ mod tests {
 
     #[test]
     fn execution_strategy_preference_is_configurable() {
-        let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferJit
-            );
+        let policy =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferJit);
 
         assert_eq!(
             policy.execution_preference(),
@@ -1330,25 +1239,17 @@ mod tests {
 
     #[test]
     fn strategy_preference_does_not_enable_jit() {
-        let runtime = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferJit
-            );
+        let runtime =
+            RuntimePolicy::new().with_execution_preference(ExecutionStrategyPreference::PreferJit);
 
-        let effective = EffectiveRuntimePolicy::new(
-            runtime,
-            RuntimeConfig::new(),
-        ).unwrap();
+        let effective = EffectiveRuntimePolicy::new(runtime, RuntimeConfig::new()).unwrap();
 
         assert_eq!(
             effective.execution_preference(),
             ExecutionStrategyPreference::PreferJit
         );
 
-        assert_eq!(
-            effective.jit_policy(),
-            JitPolicy::Disabled
-        );
+        assert_eq!(effective.jit_policy(), JitPolicy::Disabled);
     }
 
     // -------------------------------------------------------------------------
@@ -1357,36 +1258,21 @@ mod tests {
 
     #[test]
     fn retry_defaults_to_never() {
-        assert_eq!(
-            RuntimePolicy::new().retry_policy(),
-            RetryPolicy::Never
-        );
+        assert_eq!(RuntimePolicy::new().retry_policy(), RetryPolicy::Never);
     }
 
     #[test]
     fn retry_requires_explicit_policy() {
-        let policy = RuntimePolicy::new()
-            .with_retry_policy(
-                RetryPolicy::WhenIdempotent
-            );
+        let policy = RuntimePolicy::new().with_retry_policy(RetryPolicy::WhenIdempotent);
 
-        assert_eq!(
-            policy.retry_policy(),
-            RetryPolicy::WhenIdempotent
-        );
+        assert_eq!(policy.retry_policy(), RetryPolicy::WhenIdempotent);
     }
 
     #[test]
     fn retry_permission_is_not_retry_execution() {
-        assert!(
-            RetryPolicy::WhenIdempotent
-                .permits_consideration()
-        );
+        assert!(RetryPolicy::WhenIdempotent.permits_consideration());
 
-        assert!(
-            !RetryPolicy::Never
-                .permits_consideration()
-        );
+        assert!(!RetryPolicy::Never.permits_consideration());
     }
 
     #[test]
@@ -1420,9 +1306,7 @@ mod tests {
     #[test]
     fn resource_exhaustion_policy_is_configurable() {
         let policy = RuntimePolicy::new()
-            .with_resource_exhaustion_policy(
-                ResourceExhaustionPolicy::RequestReplanning
-            );
+            .with_resource_exhaustion_policy(ResourceExhaustionPolicy::RequestReplanning);
 
         assert_eq!(
             policy.resource_exhaustion_policy(),
@@ -1438,23 +1322,16 @@ mod tests {
     fn security_is_mandatory_by_default() {
         let security = SecurityPolicy::new();
 
-        assert_eq!(
-            security.enforcement(),
-            SecurityEnforcement::Mandatory
-        );
+        assert_eq!(security.enforcement(), SecurityEnforcement::Mandatory);
 
-        assert_eq!(
-            security.uncertainty(),
-            SecurityUncertaintyPolicy::Deny
-        );
+        assert_eq!(security.uncertainty(), SecurityUncertaintyPolicy::Deny);
 
         assert!(security.validate().is_ok());
     }
 
     #[test]
     fn security_can_require_external_decision() {
-        let security = SecurityPolicy::new()
-            .with_external_decision();
+        let security = SecurityPolicy::new().with_external_decision();
 
         assert_eq!(
             security.uncertainty(),
@@ -1483,23 +1360,15 @@ mod tests {
             AdaptationPolicy::Disabled
         );
 
-        assert!(
-            !AdaptationPolicy::Disabled
-                .permits_validated_adaptation()
-        );
+        assert!(!AdaptationPolicy::Disabled.permits_validated_adaptation());
     }
 
     #[test]
     fn validated_adaptation_can_be_permitted() {
         let policy = RuntimePolicy::new()
-            .with_adaptation_policy(
-                AdaptationPolicy::ValidatedAlternativesOnly
-            );
+            .with_adaptation_policy(AdaptationPolicy::ValidatedAlternativesOnly);
 
-        assert!(
-            policy.adaptation_policy()
-                .permits_validated_adaptation()
-        );
+        assert!(policy.adaptation_policy().permits_validated_adaptation());
     }
 
     // -------------------------------------------------------------------------
@@ -1508,17 +1377,11 @@ mod tests {
 
     #[test]
     fn accepts_extensible_policy_identifiers() {
-        assert!(PolicyKey::new(
-            "vendor.runtime.custom_execution"
-        ).is_ok());
+        assert!(PolicyKey::new("vendor.runtime.custom_execution").is_ok());
 
-        assert!(PolicyKey::new(
-            "future.domain.adaptation"
-        ).is_ok());
+        assert!(PolicyKey::new("future.domain.adaptation").is_ok());
 
-        assert!(PolicyKey::new(
-            "extension.security.additional_validation"
-        ).is_ok());
+        assert!(PolicyKey::new("extension.security.additional_validation").is_ok());
     }
 
     #[test]
@@ -1542,10 +1405,7 @@ mod tests {
 
     #[test]
     fn accepts_arbitrarily_deep_namespace_structure() {
-        let identifier = format!(
-            "{}.policy",
-            vec!["extension"; 128].join(".")
-        );
+        let identifier = format!("{}.policy", vec!["extension"; 128].join("."));
 
         assert!(PolicyKey::new(identifier).is_ok());
     }
@@ -1591,18 +1451,12 @@ mod tests {
         let key = extension_key("vendor.runtime.policy");
 
         let policy = RuntimePolicy::new()
-            .with_extension(
-                key.clone(),
-                extension_value("enabled"),
-            )
+            .with_extension(key.clone(), extension_value("enabled"))
             .unwrap();
 
-        assert!(
-            policy.with_extension(
-                key,
-                extension_value("disabled"),
-            ).is_err()
-        );
+        assert!(policy
+            .with_extension(key, extension_value("disabled"),)
+            .is_err());
     }
 
     #[test]
@@ -1611,25 +1465,13 @@ mod tests {
 
         let mut policy = RuntimePolicy::new();
 
-        policy.replace_extension(
-            key.clone(),
-            extension_value("enabled"),
-        );
+        policy.replace_extension(key.clone(), extension_value("enabled"));
 
-        let previous = policy.replace_extension(
-            key.clone(),
-            extension_value("validated"),
-        );
+        let previous = policy.replace_extension(key.clone(), extension_value("validated"));
 
-        assert_eq!(
-            previous.unwrap().as_str(),
-            "enabled"
-        );
+        assert_eq!(previous.unwrap().as_str(), "enabled");
 
-        assert_eq!(
-            policy.extension(&key).unwrap().as_str(),
-            "validated"
-        );
+        assert_eq!(policy.extension(&key).unwrap().as_str(), "validated");
     }
 
     // -------------------------------------------------------------------------
@@ -1638,10 +1480,7 @@ mod tests {
 
     #[test]
     fn effective_policy_validates_both_inputs() {
-        let effective = EffectiveRuntimePolicy::new(
-            RuntimePolicy::new(),
-            RuntimeConfig::new(),
-        );
+        let effective = EffectiveRuntimePolicy::new(RuntimePolicy::new(), RuntimeConfig::new());
 
         assert!(effective.is_ok());
     }
@@ -1650,30 +1489,22 @@ mod tests {
     fn effective_policy_preserves_configuration_ownership() {
         let effective = EffectiveRuntimePolicy::new(
             RuntimePolicy::new(),
-            RuntimeConfig::new()
-                .with_jit_policy(JitPolicy::Allow),
-        ).unwrap();
+            RuntimeConfig::new().with_jit_policy(JitPolicy::Allow),
+        )
+        .unwrap();
 
-        assert_eq!(
-            effective.jit_policy(),
-            JitPolicy::Allow
-        );
+        assert_eq!(effective.jit_policy(), JitPolicy::Allow);
     }
 
     #[test]
     fn effective_policy_preserves_fallback_configuration() {
         let effective = EffectiveRuntimePolicy::new(
             RuntimePolicy::new(),
-            RuntimeConfig::new()
-                .with_fallback_policy(
-                    ExecutionFallbackPolicy::Strict
-                ),
-        ).unwrap();
+            RuntimeConfig::new().with_fallback_policy(ExecutionFallbackPolicy::Strict),
+        )
+        .unwrap();
 
-        assert_eq!(
-            effective.fallback_policy(),
-            ExecutionFallbackPolicy::Strict
-        );
+        assert_eq!(effective.fallback_policy(), ExecutionFallbackPolicy::Strict);
     }
 
     #[test]
@@ -1682,12 +1513,9 @@ mod tests {
 
         let effective = EffectiveRuntimePolicy::new(
             RuntimePolicy::new(),
-            RuntimeConfig::new()
-                .with_service(
-                    service.clone(),
-                    ServiceActivation::Disabled,
-                ),
-        ).unwrap();
+            RuntimeConfig::new().with_service(service.clone(), ServiceActivation::Disabled),
+        )
+        .unwrap();
 
         assert_eq!(
             effective.service_activation(&service),
@@ -1699,10 +1527,8 @@ mod tests {
     fn unspecified_service_remains_on_demand() {
         let service = ServiceKey::new("core.memory").unwrap();
 
-        let effective = EffectiveRuntimePolicy::new(
-            RuntimePolicy::new(),
-            RuntimeConfig::new(),
-        ).unwrap();
+        let effective =
+            EffectiveRuntimePolicy::new(RuntimePolicy::new(), RuntimeConfig::new()).unwrap();
 
         assert_eq!(
             effective.service_activation(&service),
@@ -1722,27 +1548,13 @@ mod tests {
     #[test]
     fn configured_policy_validates() {
         let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::PreferAdaptive
-            )
-            .with_retry_policy(
-                RetryPolicy::WhenIdempotent
-            )
-            .with_recovery_policy(
-                RecoveryPolicy::CheckpointWhenAvailable
-            )
-            .with_cancellation_policy(
-                CancellationPolicy::RequireAcknowledgement
-            )
-            .with_resource_exhaustion_policy(
-                ResourceExhaustionPolicy::WaitWithinDeadline
-            )
-            .with_observability_policy(
-                ObservabilityPolicy::Standard
-            )
-            .with_adaptation_policy(
-                AdaptationPolicy::ValidatedAlternativesOnly
-            );
+            .with_execution_preference(ExecutionStrategyPreference::PreferAdaptive)
+            .with_retry_policy(RetryPolicy::WhenIdempotent)
+            .with_recovery_policy(RecoveryPolicy::CheckpointWhenAvailable)
+            .with_cancellation_policy(CancellationPolicy::RequireAcknowledgement)
+            .with_resource_exhaustion_policy(ResourceExhaustionPolicy::WaitWithinDeadline)
+            .with_observability_policy(ObservabilityPolicy::Standard)
+            .with_adaptation_policy(AdaptationPolicy::ValidatedAlternativesOnly);
 
         assert!(policy.validate().is_ok());
     }
@@ -1750,9 +1562,7 @@ mod tests {
     #[test]
     fn policy_cloning_preserves_all_values() {
         let policy = RuntimePolicy::new()
-            .with_execution_preference(
-                ExecutionStrategyPreference::AnyCompatible
-            )
+            .with_execution_preference(ExecutionStrategyPreference::AnyCompatible)
             .with_extension(
                 extension_key("vendor.runtime.custom"),
                 extension_value("active"),
@@ -1764,11 +1574,9 @@ mod tests {
 
     #[test]
     fn policy_equality_is_value_based() {
-        let first = RuntimePolicy::new()
-            .with_retry_policy(RetryPolicy::WhenIdempotent);
+        let first = RuntimePolicy::new().with_retry_policy(RetryPolicy::WhenIdempotent);
 
-        let second = RuntimePolicy::new()
-            .with_retry_policy(RetryPolicy::WhenIdempotent);
+        let second = RuntimePolicy::new().with_retry_policy(RetryPolicy::WhenIdempotent);
 
         assert_eq!(first, second);
     }

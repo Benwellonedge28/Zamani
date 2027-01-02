@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -67,9 +66,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::zuir::pass::contracts::{
-    PassDescriptor, PassError, PassErrorKind,
-};
+use crate::zuir::pass::contracts::{PassDescriptor, PassError, PassErrorKind};
 
 /// Policy applied when deciding whether a pass may execute.
 ///
@@ -110,9 +107,7 @@ impl AvailableAnalyses {
     ///
     /// Names are deduplicated and kept in deterministic order.
     #[must_use]
-    pub fn from_names(
-        names: impl IntoIterator<Item = String>,
-    ) -> Self {
+    pub fn from_names(names: impl IntoIterator<Item = String>) -> Self {
         Self {
             names: names.into_iter().collect(),
         }
@@ -270,12 +265,20 @@ impl PreservationEvidence {
     ///
     /// Repeated declarations for the same property are rejected, preventing
     /// conflicting evidence from being silently resolved by insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LegalityAssessmentError`] when the record is rejected.
     pub fn record(
         &mut self,
         property: SemanticProperty,
         status: PreservationStatus,
     ) -> Result<(), LegalityAssessmentError> {
-        if self.properties.iter().any(|(existing, _)| *existing == property) {
+        if self
+            .properties
+            .iter()
+            .any(|(existing, _)| *existing == property)
+        {
             return Err(LegalityAssessmentError::DuplicateProperty(property));
         }
 
@@ -286,22 +289,15 @@ impl PreservationEvidence {
 
     /// Look up the assessment for a property.
     #[must_use]
-    pub fn status(
-        &self,
-        property: SemanticProperty,
-    ) -> PreservationStatus {
+    pub fn status(&self, property: SemanticProperty) -> PreservationStatus {
         self.properties
             .iter()
-            .find_map(|(candidate, status)| {
-                (*candidate == property).then_some(*status)
-            })
+            .find_map(|(candidate, status)| (*candidate == property).then_some(*status))
             .unwrap_or(PreservationStatus::Unknown)
     }
 
     /// Iterate over the recorded properties in deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (SemanticProperty, PreservationStatus)> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = (SemanticProperty, PreservationStatus)> + '_ {
         self.properties.iter().copied()
     }
 }
@@ -318,9 +314,7 @@ pub enum TargetFeasibility {
 
     /// The target cannot implement this operation under the supplied target
     /// configuration and constraints.
-    Unsupported {
-        reason: String,
-    },
+    Unsupported { reason: String },
 
     /// No authoritative target assessment has been performed.
     Unknown,
@@ -432,11 +426,8 @@ mod tests {
     fn missing_evidence_fails_closed() {
         let evidence = PreservationEvidence::new();
 
-        let result = assess_transformation(
-            &evidence,
-            all_properties(),
-            TargetFeasibility::Supported,
-        );
+        let result =
+            assess_transformation(&evidence, all_properties(), TargetFeasibility::Supported);
 
         assert!(!result.is_semantically_legal());
         assert!(!result.is_legal_for_target());
@@ -463,11 +454,9 @@ mod tests {
 
         assert!(!result.is_semantically_legal());
         assert!(!result.is_legal_for_target());
-        assert!(
-            result
-                .violations
-                .contains(&SemanticProperty::EffectOrdering)
-        );
+        assert!(result
+            .violations
+            .contains(&SemanticProperty::EffectOrdering));
     }
 
     #[test]
@@ -519,17 +508,11 @@ mod tests {
         let mut evidence = PreservationEvidence::new();
 
         evidence
-            .record(
-                SemanticProperty::ControlFlow,
-                PreservationStatus::Preserved,
-            )
+            .record(SemanticProperty::ControlFlow, PreservationStatus::Preserved)
             .expect("first declaration must succeed");
 
         assert_eq!(
-            evidence.record(
-                SemanticProperty::ControlFlow,
-                PreservationStatus::Violated,
-            ),
+            evidence.record(SemanticProperty::ControlFlow, PreservationStatus::Violated,),
             Err(LegalityAssessmentError::DuplicateProperty(
                 SemanticProperty::ControlFlow,
             ))

@@ -190,42 +190,27 @@ impl AlgorithmErrorKind {
             Self::DimensionMismatch => "dimension_mismatch",
             Self::InvalidCircuit => "invalid_circuit",
             Self::UnsupportedOperation => "unsupported_operation",
-            Self::ObjectiveEvaluationFailed => {
-                "objective_evaluation_failed"
-            }
+            Self::ObjectiveEvaluationFailed => "objective_evaluation_failed",
             Self::ExecutionFailed => "execution_failed",
             Self::BackendUnavailable => "backend_unavailable",
             Self::Timeout => "timeout",
             Self::Cancelled => "cancelled",
-            Self::ResourceLimitExceeded => {
-                "resource_limit_exceeded"
-            }
+            Self::ResourceLimitExceeded => "resource_limit_exceeded",
             Self::NonFiniteValue => "non_finite_value",
-            Self::NumericalInstability => {
-                "numerical_instability"
-            }
+            Self::NumericalInstability => "numerical_instability",
             Self::ConvergenceFailure => "convergence_failure",
             Self::OptimizationFailed => "optimization_failed",
-            Self::DeterminismViolation => {
-                "determinism_violation"
-            }
-            Self::SerializationFailure => {
-                "serialization_failure"
-            }
+            Self::DeterminismViolation => "determinism_violation",
+            Self::SerializationFailure => "serialization_failure",
             Self::ReplayFailure => "replay_failure",
             Self::VersionMismatch => "version_mismatch",
-            Self::InternalInvariantViolation => {
-                "internal_invariant_violation"
-            }
+            Self::InternalInvariantViolation => "internal_invariant_violation",
         }
     }
 }
 
 impl fmt::Display for AlgorithmErrorKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -276,10 +261,7 @@ impl AlgorithmErrorSeverity {
 }
 
 impl fmt::Display for AlgorithmErrorSeverity {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -318,16 +300,10 @@ impl AlgorithmResource {
             Self::Depth => "depth",
             Self::Shots => "shots",
             Self::Iterations => "iterations",
-            Self::ObjectiveEvaluations => {
-                "objective_evaluations"
-            }
-            Self::GradientEvaluations => {
-                "gradient_evaluations"
-            }
+            Self::ObjectiveEvaluations => "objective_evaluations",
+            Self::GradientEvaluations => "gradient_evaluations",
             Self::Parameters => "parameters",
-            Self::CircuitExecutions => {
-                "circuit_executions"
-            }
+            Self::CircuitExecutions => "circuit_executions",
             Self::MemoryBytes => "memory_bytes",
             Self::Time => "time",
             Self::OptimizerSteps => "optimizer_steps",
@@ -336,11 +312,14 @@ impl AlgorithmResource {
     }
 }
 
+impl From<AlgorithmResource> for String {
+    fn from(resource: AlgorithmResource) -> Self {
+        resource.as_str().to_owned()
+    }
+}
+
 impl fmt::Display for AlgorithmResource {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -509,10 +488,13 @@ pub enum AlgorithmError {
         resource: String,
 
         /// Requested amount.
-        requested: u64,
+        ///
+        /// Stored as `u128` so that products such as shots times circuit
+        /// executions never overflow before the limit is reported.
+        requested: u128,
 
         /// Configured maximum.
-        limit: u64,
+        limit: u128,
 
         /// Explanation.
         message: String,
@@ -616,10 +598,7 @@ pub enum AlgorithmError {
 impl AlgorithmError {
     /// Creates an invalid-input error.
     #[must_use]
-    pub fn invalid_input(
-        field: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_input(field: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::InvalidInput {
             field: field.into(),
             reason: reason.into(),
@@ -628,10 +607,7 @@ impl AlgorithmError {
 
     /// Creates an invalid-configuration error.
     #[must_use]
-    pub fn invalid_configuration(
-        field: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_configuration(field: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::InvalidConfiguration {
             field: field.into(),
             reason: reason.into(),
@@ -640,10 +616,7 @@ impl AlgorithmError {
 
     /// Creates an invalid-algorithm error.
     #[must_use]
-    pub fn invalid_algorithm(
-        algorithm: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_algorithm(algorithm: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::InvalidAlgorithm {
             algorithm: algorithm.into(),
             reason: reason.into(),
@@ -652,10 +625,7 @@ impl AlgorithmError {
 
     /// Creates an invalid-qubit-count error.
     #[must_use]
-    pub fn invalid_qubit_count(
-        count: usize,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_qubit_count(count: usize, message: impl Into<String>) -> Self {
         Self::InvalidQubitCount {
             count,
             message: message.into(),
@@ -664,10 +634,7 @@ impl AlgorithmError {
 
     /// Creates an invalid-parameter error.
     #[must_use]
-    pub fn invalid_parameter(
-        name: impl Into<String>,
-        reason: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_parameter(name: impl Into<String>, reason: impl Into<String>) -> Self {
         Self::InvalidParameter {
             name: name.into(),
             reason: reason.into(),
@@ -694,10 +661,7 @@ impl AlgorithmError {
 
     /// Creates an invalid-circuit error.
     #[must_use]
-    pub fn invalid_circuit(
-        circuit: Option<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn invalid_circuit(circuit: Option<String>, message: impl Into<String>) -> Self {
         Self::InvalidCircuit {
             circuit,
             message: message.into(),
@@ -706,10 +670,7 @@ impl AlgorithmError {
 
     /// Creates an unsupported-operation error.
     #[must_use]
-    pub fn unsupported_operation(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_operation(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::UnsupportedOperation {
             operation: operation.into(),
             message: message.into(),
@@ -744,10 +705,7 @@ impl AlgorithmError {
 
     /// Creates a backend-unavailable error.
     #[must_use]
-    pub fn backend_unavailable(
-        backend: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn backend_unavailable(backend: impl Into<String>, message: impl Into<String>) -> Self {
         Self::BackendUnavailable {
             backend: backend.into(),
             message: message.into(),
@@ -770,10 +728,7 @@ impl AlgorithmError {
 
     /// Creates a cancellation error.
     #[must_use]
-    pub fn cancelled(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn cancelled(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::Cancelled {
             operation: operation.into(),
             message: message.into(),
@@ -784,24 +739,23 @@ impl AlgorithmError {
     #[must_use]
     pub fn resource_limit_exceeded(
         resource: impl Into<String>,
-        requested: u64,
-        limit: u64,
+        requested: impl TryInto<u128>,
+        limit: impl TryInto<u128>,
         message: impl Into<String>,
     ) -> Self {
+        // Every integer that fits in 128 bits converts exactly; anything that
+        // does not is reported as the largest representable amount.
         Self::ResourceLimitExceeded {
             resource: resource.into(),
-            requested,
-            limit,
+            requested: requested.try_into().unwrap_or(u128::MAX),
+            limit: limit.try_into().unwrap_or(u128::MAX),
             message: message.into(),
         }
     }
 
     /// Creates a non-finite-value error.
     #[must_use]
-    pub fn non_finite_value(
-        field: impl Into<String>,
-        value: f64,
-    ) -> Self {
+    pub fn non_finite_value(field: impl Into<String>, value: f64) -> Self {
         Self::NonFiniteValue {
             field: field.into(),
             value,
@@ -810,10 +764,7 @@ impl AlgorithmError {
 
     /// Creates a numerical-instability error.
     #[must_use]
-    pub fn numerical_instability(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn numerical_instability(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::NumericalInstability {
             operation: operation.into(),
             message: message.into(),
@@ -836,10 +787,7 @@ impl AlgorithmError {
 
     /// Creates an optimization failure.
     #[must_use]
-    pub fn optimization_failed(
-        optimizer: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn optimization_failed(optimizer: impl Into<String>, message: impl Into<String>) -> Self {
         Self::OptimizationFailed {
             optimizer: optimizer.into(),
             message: message.into(),
@@ -848,10 +796,7 @@ impl AlgorithmError {
 
     /// Creates a determinism violation.
     #[must_use]
-    pub fn determinism_violation(
-        contract: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn determinism_violation(contract: impl Into<String>, message: impl Into<String>) -> Self {
         Self::DeterminismViolation {
             contract: contract.into(),
             message: message.into(),
@@ -860,10 +805,7 @@ impl AlgorithmError {
 
     /// Creates a serialization failure.
     #[must_use]
-    pub fn serialization_failure(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn serialization_failure(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::SerializationFailure {
             operation: operation.into(),
             message: message.into(),
@@ -872,10 +814,7 @@ impl AlgorithmError {
 
     /// Creates a replay failure.
     #[must_use]
-    pub fn replay_failure(
-        operation: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn replay_failure(operation: impl Into<String>, message: impl Into<String>) -> Self {
         Self::ReplayFailure {
             operation: operation.into(),
             message: message.into(),
@@ -900,10 +839,7 @@ impl AlgorithmError {
 
     /// Creates an internal invariant failure.
     #[must_use]
-    pub fn internal_invariant(
-        invariant: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn internal_invariant(invariant: impl Into<String>, message: impl Into<String>) -> Self {
         Self::InternalInvariantViolation {
             invariant: invariant.into(),
             message: message.into(),
@@ -920,72 +856,28 @@ impl AlgorithmError {
     #[must_use]
     pub const fn kind(&self) -> AlgorithmErrorKind {
         match self {
-            Self::InvalidInput { .. } => {
-                AlgorithmErrorKind::InvalidInput
-            }
-            Self::InvalidConfiguration { .. } => {
-                AlgorithmErrorKind::InvalidConfiguration
-            }
-            Self::InvalidAlgorithm { .. } => {
-                AlgorithmErrorKind::InvalidAlgorithm
-            }
-            Self::InvalidQubitCount { .. } => {
-                AlgorithmErrorKind::InvalidQubitCount
-            }
-            Self::InvalidParameter { .. } => {
-                AlgorithmErrorKind::InvalidParameter
-            }
-            Self::DimensionMismatch { .. } => {
-                AlgorithmErrorKind::DimensionMismatch
-            }
-            Self::InvalidCircuit { .. } => {
-                AlgorithmErrorKind::InvalidCircuit
-            }
-            Self::UnsupportedOperation { .. } => {
-                AlgorithmErrorKind::UnsupportedOperation
-            }
-            Self::ObjectiveEvaluationFailed { .. } => {
-                AlgorithmErrorKind::ObjectiveEvaluationFailed
-            }
-            Self::ExecutionFailed { .. } => {
-                AlgorithmErrorKind::ExecutionFailed
-            }
-            Self::BackendUnavailable { .. } => {
-                AlgorithmErrorKind::BackendUnavailable
-            }
-            Self::Timeout { .. } => {
-                AlgorithmErrorKind::Timeout
-            }
-            Self::Cancelled { .. } => {
-                AlgorithmErrorKind::Cancelled
-            }
-            Self::ResourceLimitExceeded { .. } => {
-                AlgorithmErrorKind::ResourceLimitExceeded
-            }
-            Self::NonFiniteValue { .. } => {
-                AlgorithmErrorKind::NonFiniteValue
-            }
-            Self::NumericalInstability { .. } => {
-                AlgorithmErrorKind::NumericalInstability
-            }
-            Self::ConvergenceFailure { .. } => {
-                AlgorithmErrorKind::ConvergenceFailure
-            }
-            Self::OptimizationFailed { .. } => {
-                AlgorithmErrorKind::OptimizationFailed
-            }
-            Self::DeterminismViolation { .. } => {
-                AlgorithmErrorKind::DeterminismViolation
-            }
-            Self::SerializationFailure { .. } => {
-                AlgorithmErrorKind::SerializationFailure
-            }
-            Self::ReplayFailure { .. } => {
-                AlgorithmErrorKind::ReplayFailure
-            }
-            Self::VersionMismatch { .. } => {
-                AlgorithmErrorKind::VersionMismatch
-            }
+            Self::InvalidInput { .. } => AlgorithmErrorKind::InvalidInput,
+            Self::InvalidConfiguration { .. } => AlgorithmErrorKind::InvalidConfiguration,
+            Self::InvalidAlgorithm { .. } => AlgorithmErrorKind::InvalidAlgorithm,
+            Self::InvalidQubitCount { .. } => AlgorithmErrorKind::InvalidQubitCount,
+            Self::InvalidParameter { .. } => AlgorithmErrorKind::InvalidParameter,
+            Self::DimensionMismatch { .. } => AlgorithmErrorKind::DimensionMismatch,
+            Self::InvalidCircuit { .. } => AlgorithmErrorKind::InvalidCircuit,
+            Self::UnsupportedOperation { .. } => AlgorithmErrorKind::UnsupportedOperation,
+            Self::ObjectiveEvaluationFailed { .. } => AlgorithmErrorKind::ObjectiveEvaluationFailed,
+            Self::ExecutionFailed { .. } => AlgorithmErrorKind::ExecutionFailed,
+            Self::BackendUnavailable { .. } => AlgorithmErrorKind::BackendUnavailable,
+            Self::Timeout { .. } => AlgorithmErrorKind::Timeout,
+            Self::Cancelled { .. } => AlgorithmErrorKind::Cancelled,
+            Self::ResourceLimitExceeded { .. } => AlgorithmErrorKind::ResourceLimitExceeded,
+            Self::NonFiniteValue { .. } => AlgorithmErrorKind::NonFiniteValue,
+            Self::NumericalInstability { .. } => AlgorithmErrorKind::NumericalInstability,
+            Self::ConvergenceFailure { .. } => AlgorithmErrorKind::ConvergenceFailure,
+            Self::OptimizationFailed { .. } => AlgorithmErrorKind::OptimizationFailed,
+            Self::DeterminismViolation { .. } => AlgorithmErrorKind::DeterminismViolation,
+            Self::SerializationFailure { .. } => AlgorithmErrorKind::SerializationFailure,
+            Self::ReplayFailure { .. } => AlgorithmErrorKind::ReplayFailure,
+            Self::VersionMismatch { .. } => AlgorithmErrorKind::VersionMismatch,
             Self::InternalInvariantViolation { .. } => {
                 AlgorithmErrorKind::InternalInvariantViolation
             }
@@ -1006,45 +898,32 @@ impl AlgorithmError {
             | Self::InvalidQubitCount { .. }
             | Self::InvalidParameter { .. }
             | Self::DimensionMismatch { .. }
-            | Self::InvalidCircuit { .. } => {
-                AlgorithmErrorSeverity::Input
-            }
+            | Self::InvalidCircuit { .. } => AlgorithmErrorSeverity::Input,
 
             Self::InvalidConfiguration { .. }
             | Self::InvalidAlgorithm { .. }
             | Self::UnsupportedOperation { .. }
-            | Self::VersionMismatch { .. } => {
-                AlgorithmErrorSeverity::Configuration
-            }
+            | Self::VersionMismatch { .. } => AlgorithmErrorSeverity::Configuration,
 
             Self::ObjectiveEvaluationFailed { .. }
             | Self::ExecutionFailed { .. }
             | Self::BackendUnavailable { .. }
             | Self::SerializationFailure { .. }
-            | Self::ReplayFailure { .. } => {
-                AlgorithmErrorSeverity::Operational
-            }
+            | Self::ReplayFailure { .. } => AlgorithmErrorSeverity::Operational,
 
-            Self::Timeout { .. }
-            | Self::ResourceLimitExceeded { .. } => {
+            Self::Timeout { .. } | Self::ResourceLimitExceeded { .. } => {
                 AlgorithmErrorSeverity::Resource
             }
 
-            Self::Cancelled { .. } => {
-                AlgorithmErrorSeverity::Cancellation
-            }
+            Self::Cancelled { .. } => AlgorithmErrorSeverity::Cancellation,
 
             Self::NonFiniteValue { .. }
             | Self::NumericalInstability { .. }
             | Self::ConvergenceFailure { .. }
             | Self::OptimizationFailed { .. }
-            | Self::DeterminismViolation { .. } => {
-                AlgorithmErrorSeverity::Numerical
-            }
+            | Self::DeterminismViolation { .. } => AlgorithmErrorSeverity::Numerical,
 
-            Self::InternalInvariantViolation { .. } => {
-                AlgorithmErrorSeverity::Internal
-            }
+            Self::InternalInvariantViolation { .. } => AlgorithmErrorSeverity::Internal,
         }
     }
 
@@ -1084,19 +963,13 @@ impl AlgorithmError {
     /// Returns whether the error originated from caller-controlled input.
     #[must_use]
     pub const fn is_input_error(&self) -> bool {
-        matches!(
-            self.severity(),
-            AlgorithmErrorSeverity::Input
-        )
+        matches!(self.severity(), AlgorithmErrorSeverity::Input)
     }
 
     /// Returns whether the error represents an internal defect.
     #[must_use]
     pub const fn is_internal(&self) -> bool {
-        matches!(
-            self,
-            Self::InternalInvariantViolation { .. }
-        )
+        matches!(self, Self::InternalInvariantViolation { .. })
     }
 
     /// Returns whether the error represents an explicit resource,
@@ -1105,9 +978,7 @@ impl AlgorithmError {
     pub const fn is_resource_boundary(&self) -> bool {
         matches!(
             self,
-            Self::ResourceLimitExceeded { .. }
-                | Self::Timeout { .. }
-                | Self::Cancelled { .. }
+            Self::ResourceLimitExceeded { .. } | Self::Timeout { .. } | Self::Cancelled { .. }
         )
     }
 }
@@ -1117,50 +988,32 @@ impl AlgorithmError {
 // =============================================================================
 
 impl fmt::Display for AlgorithmError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidInput {
-                field,
-                reason,
-            } => write!(
-                formatter,
-                "invalid algorithm input '{field}': {reason}"
-            ),
+            Self::InvalidInput { field, reason } => {
+                write!(formatter, "invalid algorithm input '{field}': {reason}")
+            }
 
-            Self::InvalidConfiguration {
-                field,
-                reason,
-            } => write!(
+            Self::InvalidConfiguration { field, reason } => write!(
                 formatter,
                 "invalid algorithm configuration '{field}': {reason}"
             ),
 
-            Self::InvalidAlgorithm {
-                algorithm,
-                reason,
-            } => write!(
-                formatter,
-                "invalid algorithm '{algorithm}': {reason}"
-            ),
+            Self::InvalidAlgorithm { algorithm, reason } => {
+                write!(formatter, "invalid algorithm '{algorithm}': {reason}")
+            }
 
-            Self::InvalidQubitCount {
-                count,
-                message,
-            } => write!(
-                formatter,
-                "invalid qubit count {count}: {message}"
-            ),
+            Self::InvalidQubitCount { count, message } => {
+                write!(formatter, "invalid qubit count {count}: {message}")
+            }
 
-            Self::InvalidParameter {
-                name,
-                reason,
-            } => write!(
-                formatter,
-                "invalid parameter '{name}': {reason}"
-            ),
+            Self::InvalidParameter { name, reason } => {
+                write!(formatter, "invalid parameter '{name}': {reason}")
+            }
 
             Self::DimensionMismatch {
                 expected_name,
@@ -1175,30 +1028,17 @@ impl fmt::Display for AlgorithmError {
                  {actual_name}={actual}: {message}"
             ),
 
-            Self::InvalidCircuit {
-                circuit,
-                message,
-            } => {
+            Self::InvalidCircuit { circuit, message } => {
                 if let Some(circuit) = circuit {
-                    write!(
-                        formatter,
-                        "invalid circuit '{circuit}': {message}"
-                    )
+                    write!(formatter, "invalid circuit '{circuit}': {message}")
                 } else {
-                    write!(
-                        formatter,
-                        "invalid circuit: {message}"
-                    )
+                    write!(formatter, "invalid circuit: {message}")
                 }
             }
 
-            Self::UnsupportedOperation {
-                operation,
-                message,
-            } => write!(
-                formatter,
-                "unsupported operation '{operation}': {message}"
-            ),
+            Self::UnsupportedOperation { operation, message } => {
+                write!(formatter, "unsupported operation '{operation}': {message}")
+            }
 
             Self::ObjectiveEvaluationFailed {
                 evaluation,
@@ -1211,10 +1051,7 @@ impl fmt::Display for AlgorithmError {
                          {message}"
                     )
                 } else {
-                    write!(
-                        formatter,
-                        "objective evaluation failed: {message}"
-                    )
+                    write!(formatter, "objective evaluation failed: {message}")
                 }
             }
 
@@ -1239,13 +1076,9 @@ impl fmt::Display for AlgorithmError {
                 }
             }
 
-            Self::BackendUnavailable {
-                backend,
-                message,
-            } => write!(
-                formatter,
-                "backend '{backend}' unavailable: {message}"
-            ),
+            Self::BackendUnavailable { backend, message } => {
+                write!(formatter, "backend '{backend}' unavailable: {message}")
+            }
 
             Self::Timeout {
                 operation,
@@ -1267,10 +1100,7 @@ impl fmt::Display for AlgorithmError {
                 }
             }
 
-            Self::Cancelled {
-                operation,
-                message,
-            } => write!(
+            Self::Cancelled { operation, message } => write!(
                 formatter,
                 "operation '{operation}' was cancelled: {message}"
             ),
@@ -1286,18 +1116,11 @@ impl fmt::Display for AlgorithmError {
                  requested {requested}, limit {limit}: {message}"
             ),
 
-            Self::NonFiniteValue {
-                field,
-                value,
-            } => write!(
-                formatter,
-                "non-finite value in '{field}': {value}"
-            ),
+            Self::NonFiniteValue { field, value } => {
+                write!(formatter, "non-finite value in '{field}': {value}")
+            }
 
-            Self::NumericalInstability {
-                operation,
-                message,
-            } => write!(
+            Self::NumericalInstability { operation, message } => write!(
                 formatter,
                 "numerical instability during \
                  '{operation}': {message}"
@@ -1324,36 +1147,23 @@ impl fmt::Display for AlgorithmError {
                 }
             }
 
-            Self::OptimizationFailed {
-                optimizer,
-                message,
-            } => write!(
-                formatter,
-                "optimizer '{optimizer}' failed: {message}"
-            ),
+            Self::OptimizationFailed { optimizer, message } => {
+                write!(formatter, "optimizer '{optimizer}' failed: {message}")
+            }
 
-            Self::DeterminismViolation {
-                contract,
-                message,
-            } => write!(
+            Self::DeterminismViolation { contract, message } => write!(
                 formatter,
                 "determinism contract '{contract}' violated: \
                  {message}"
             ),
 
-            Self::SerializationFailure {
-                operation,
-                message,
-            } => write!(
+            Self::SerializationFailure { operation, message } => write!(
                 formatter,
                 "serialization operation '{operation}' failed: \
                  {message}"
             ),
 
-            Self::ReplayFailure {
-                operation,
-                message,
-            } => write!(
+            Self::ReplayFailure { operation, message } => write!(
                 formatter,
                 "replay operation '{operation}' failed: {message}"
             ),
@@ -1369,10 +1179,7 @@ impl fmt::Display for AlgorithmError {
                  expected {expected}, actual {actual}: {message}"
             ),
 
-            Self::InternalInvariantViolation {
-                invariant,
-                message,
-            } => write!(
+            Self::InternalInvariantViolation { invariant, message } => write!(
                 formatter,
                 "internal algorithm invariant \
                  '{invariant}' violated: {message}"
@@ -1393,21 +1200,14 @@ mod tests {
 
     #[test]
     fn result_alias_uses_algorithm_error() {
-        let result: Result<()> =
-            Err(AlgorithmError::invalid_input(
-                "test",
-                "invalid value",
-            ));
+        let result: Result<()> = Err(AlgorithmError::invalid_input("test", "invalid value"));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn error_codes_are_stable() {
-        assert_eq!(
-            AlgorithmErrorKind::InvalidInput.as_str(),
-            "invalid_input"
-        );
+        assert_eq!(AlgorithmErrorKind::InvalidInput.as_str(), "invalid_input");
 
         assert_eq!(
             AlgorithmErrorKind::ExecutionFailed.as_str(),
@@ -1422,21 +1222,11 @@ mod tests {
 
     #[test]
     fn invalid_input_is_classified_as_input() {
-        let error =
-            AlgorithmError::invalid_input(
-                "parameter",
-                "value is invalid",
-            );
+        let error = AlgorithmError::invalid_input("parameter", "value is invalid");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::InvalidInput
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::InvalidInput);
 
-        assert_eq!(
-            error.severity(),
-            AlgorithmErrorSeverity::Input
-        );
+        assert_eq!(error.severity(), AlgorithmErrorSeverity::Input);
 
         assert!(error.is_input_error());
         assert!(!error.is_retryable());
@@ -1444,55 +1234,34 @@ mod tests {
 
     #[test]
     fn invalid_parameter_matches_types_contract() {
-        let error =
-            AlgorithmError::invalid_parameter(
-                "parameter[0]",
-                "value must be finite",
-            );
+        let error = AlgorithmError::invalid_parameter("parameter[0]", "value must be finite");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::InvalidParameter
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::InvalidParameter);
 
         assert!(error.to_string().contains("parameter[0]"));
     }
 
     #[test]
     fn qubit_error_matches_execution_contract() {
-        let error =
-            AlgorithmError::invalid_qubit_count(
-                0,
-                "qubit count must be positive",
-            );
+        let error = AlgorithmError::invalid_qubit_count(0, "qubit count must be positive");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::InvalidQubitCount
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::InvalidQubitCount);
 
-        assert!(error.to_string().contains("0"));
+        assert!(error.to_string().contains('0'));
     }
 
     #[test]
     fn resource_error_is_structured() {
-        let error =
-            AlgorithmError::resource_limit_exceeded(
-                "qubits",
-                128,
-                64,
-                "requested circuit exceeds configured limit",
-            );
-
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::ResourceLimitExceeded
+        let error = AlgorithmError::resource_limit_exceeded(
+            AlgorithmResource::Qubits,
+            128,
+            64,
+            "requested circuit exceeds configured limit",
         );
 
-        assert_eq!(
-            error.severity(),
-            AlgorithmErrorSeverity::Resource
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::ResourceLimitExceeded);
+
+        assert_eq!(error.severity(), AlgorithmErrorSeverity::Resource);
 
         assert!(error.is_resource_boundary());
         assert!(!error.is_internal());
@@ -1502,15 +1271,9 @@ mod tests {
     #[test]
     fn backend_unavailable_is_retryable() {
         let error =
-            AlgorithmError::backend_unavailable(
-                "reference-simulator",
-                "backend is unavailable",
-            );
+            AlgorithmError::backend_unavailable("reference-simulator", "backend is unavailable");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::BackendUnavailable
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::BackendUnavailable);
 
         assert!(error.is_retryable());
         assert!(!error.is_input_error());
@@ -1518,34 +1281,22 @@ mod tests {
 
     #[test]
     fn execution_failure_is_retryable() {
-        let error =
-            AlgorithmError::execution_failed(
-                Some("simulator".to_owned()),
-                "measurement",
-                "execution failed",
-            );
-
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::ExecutionFailed
+        let error = AlgorithmError::execution_failed(
+            Some("simulator".to_owned()),
+            "measurement",
+            "execution failed",
         );
+
+        assert_eq!(error.kind(), AlgorithmErrorKind::ExecutionFailed);
 
         assert!(error.is_retryable());
     }
 
     #[test]
     fn timeout_is_retryable() {
-        let error =
-            AlgorithmError::timeout(
-                "execute",
-                Some(1_000_000),
-                "deadline exceeded",
-            );
+        let error = AlgorithmError::timeout("execute", Some(1_000_000), "deadline exceeded");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::Timeout
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::Timeout);
 
         assert!(error.is_retryable());
         assert!(error.is_resource_boundary());
@@ -1553,16 +1304,9 @@ mod tests {
 
     #[test]
     fn cancellation_is_not_retryable_by_default() {
-        let error =
-            AlgorithmError::cancelled(
-                "optimization",
-                "caller requested cancellation",
-            );
+        let error = AlgorithmError::cancelled("optimization", "caller requested cancellation");
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::Cancelled
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::Cancelled);
 
         assert!(!error.is_retryable());
         assert!(error.is_resource_boundary());
@@ -1570,76 +1314,51 @@ mod tests {
 
     #[test]
     fn deterministic_contract_failure_is_structured() {
-        let error =
-            AlgorithmError::determinism_violation(
-                "deterministic execution",
-                "backend reported nondeterministic execution",
-            );
-
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::DeterminismViolation
+        let error = AlgorithmError::determinism_violation(
+            "deterministic execution",
+            "backend reported nondeterministic execution",
         );
 
-        assert_eq!(
-            error.severity(),
-            AlgorithmErrorSeverity::Numerical
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::DeterminismViolation);
+
+        assert_eq!(error.severity(), AlgorithmErrorSeverity::Numerical);
     }
 
     #[test]
     fn non_finite_value_is_classified_correctly() {
-        let error =
-            AlgorithmError::non_finite_value(
-                "objective",
-                f64::NAN,
-            );
+        let error = AlgorithmError::non_finite_value("objective", f64::NAN);
 
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::NonFiniteValue
-        );
+        assert_eq!(error.kind(), AlgorithmErrorKind::NonFiniteValue);
 
-        assert_eq!(
-            error.severity(),
-            AlgorithmErrorSeverity::Numerical
-        );
+        assert_eq!(error.severity(), AlgorithmErrorSeverity::Numerical);
 
         assert!(!error.is_retryable());
     }
 
     #[test]
     fn internal_invariant_is_internal() {
-        let error =
-            AlgorithmError::internal_invariant(
-                "parameter_count_matches_ansatz",
-                "internal state became inconsistent",
-            );
-
-        assert_eq!(
-            error.kind(),
-            AlgorithmErrorKind::InternalInvariantViolation
+        let error = AlgorithmError::internal_invariant(
+            "parameter_count_matches_ansatz",
+            "internal state became inconsistent",
         );
+
+        assert_eq!(error.kind(), AlgorithmErrorKind::InternalInvariantViolation);
 
         assert!(error.is_internal());
-        assert_eq!(
-            error.severity(),
-            AlgorithmErrorSeverity::Internal
-        );
+        assert_eq!(error.severity(), AlgorithmErrorSeverity::Internal);
 
         assert!(!error.is_retryable());
     }
 
     #[test]
     fn dimension_mismatch_preserves_context() {
-        let error =
-            AlgorithmError::dimension_mismatch(
-                "ansatz_parameters",
-                4,
-                "provided_parameters",
-                3,
-                "parameter counts must match",
-            );
+        let error = AlgorithmError::dimension_mismatch(
+            "ansatz_parameters",
+            4,
+            "provided_parameters",
+            3,
+            "parameter counts must match",
+        );
 
         let text = error.to_string();
 
@@ -1649,12 +1368,11 @@ mod tests {
 
     #[test]
     fn display_is_diagnostic_only() {
-        let error =
-            AlgorithmError::execution_failed(
-                Some("reference-simulator".to_owned()),
-                "expectation",
-                "invalid backend result",
-            );
+        let error = AlgorithmError::execution_failed(
+            Some("reference-simulator".to_owned()),
+            "expectation",
+            "invalid backend result",
+        );
 
         let text = error.to_string();
 
@@ -1662,18 +1380,12 @@ mod tests {
         assert!(text.contains("expectation"));
         assert!(text.contains("invalid backend result"));
 
-        assert_eq!(
-            error.code(),
-            "execution_failed"
-        );
+        assert_eq!(error.code(), "execution_failed");
     }
 
     #[test]
     fn resource_names_are_stable() {
-        assert_eq!(
-            AlgorithmResource::Qubits.as_str(),
-            "qubits"
-        );
+        assert_eq!(AlgorithmResource::Qubits.as_str(), "qubits");
 
         assert_eq!(
             AlgorithmResource::ObjectiveEvaluations.as_str(),

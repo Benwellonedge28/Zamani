@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -148,13 +147,8 @@
 
 use std::num::NonZeroUsize;
 use std::sync::{
-    Barrier as StdBarrier,
-    Condvar as StdCondvar,
-    Mutex as StdMutex,
-    MutexGuard as StdMutexGuard,
-    OnceLock as StdOnceLock,
-    RwLock as StdRwLock,
-    RwLockReadGuard as StdRwLockReadGuard,
+    Barrier as StdBarrier, Condvar as StdCondvar, Mutex as StdMutex, MutexGuard as StdMutexGuard,
+    OnceLock as StdOnceLock, RwLock as StdRwLock, RwLockReadGuard as StdRwLockReadGuard,
     RwLockWriteGuard as StdRwLockWriteGuard,
 };
 use std::time::Duration;
@@ -175,10 +169,7 @@ const COMPONENT: &str = "zur.concurrency.synchronization";
 ///
 /// Poisoning is not automatically repaired because the protected
 /// application state may no longer satisfy its invariants.
-fn synchronization_error(
-    operation: &'static str,
-    message: &'static str,
-) -> ZurError {
+fn synchronization_error(operation: &'static str, message: &'static str) -> ZurError {
     ZurError::internal(message)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -186,10 +177,7 @@ fn synchronization_error(
 
 /// Converts a poisoned synchronization primitive into a ZUR error.
 fn poisoned_error(operation: &'static str) -> ZurError {
-    synchronization_error(
-        operation,
-        "synchronization primitive was poisoned",
-    )
+    synchronization_error(operation, "synchronization primitive was poisoned")
 }
 
 // ============================================================================
@@ -238,9 +226,7 @@ impl<T> Mutex<T> {
     ///
     /// Returns an error if the mutex is poisoned.
     pub fn lock(&self) -> ZurResult<MutexGuard<'_, T>> {
-        self.inner
-            .lock()
-            .map_err(|_| poisoned_error("mutex_lock"))
+        self.inner.lock().map_err(|_| poisoned_error("mutex_lock"))
     }
 
     /// Attempts to acquire exclusive access without blocking.
@@ -256,9 +242,7 @@ impl<T> Mutex<T> {
 
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
 
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(poisoned_error("mutex_try_lock"))
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(poisoned_error("mutex_try_lock")),
         }
     }
 
@@ -346,9 +330,7 @@ impl<T> RwLock<T> {
     ///
     /// Multiple readers may coexist.
     pub fn read(&self) -> ZurResult<RwLockReadGuard<'_, T>> {
-        self.inner
-            .read()
-            .map_err(|_| poisoned_error("rwlock_read"))
+        self.inner.read().map_err(|_| poisoned_error("rwlock_read"))
     }
 
     /// Acquires exclusive write access.
@@ -364,34 +346,26 @@ impl<T> RwLock<T> {
     /// Attempts to acquire read access without blocking.
     ///
     /// Returns `None` when the lock cannot currently be acquired.
-    pub fn try_read(
-        &self,
-    ) -> ZurResult<Option<RwLockReadGuard<'_, T>>> {
+    pub fn try_read(&self) -> ZurResult<Option<RwLockReadGuard<'_, T>>> {
         match self.inner.try_read() {
             Ok(guard) => Ok(Some(guard)),
 
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
 
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(poisoned_error("rwlock_try_read"))
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(poisoned_error("rwlock_try_read")),
         }
     }
 
     /// Attempts to acquire exclusive write access without blocking.
     ///
     /// Returns `None` when the lock cannot currently be acquired.
-    pub fn try_write(
-        &self,
-    ) -> ZurResult<Option<RwLockWriteGuard<'_, T>>> {
+    pub fn try_write(&self) -> ZurResult<Option<RwLockWriteGuard<'_, T>>> {
         match self.inner.try_write() {
             Ok(guard) => Ok(Some(guard)),
 
             Err(std::sync::TryLockError::WouldBlock) => Ok(None),
 
-            Err(std::sync::TryLockError::Poisoned(_)) => {
-                Err(poisoned_error("rwlock_try_write"))
-            }
+            Err(std::sync::TryLockError::Poisoned(_)) => Err(poisoned_error("rwlock_try_write")),
         }
     }
 
@@ -476,10 +450,7 @@ impl Condvar {
     /// The caller must recheck its condition after waking.
     ///
     /// Returns an error if the mutex becomes poisoned.
-    pub fn wait<'a, T>(
-        &self,
-        guard: MutexGuard<'a, T>,
-    ) -> ZurResult<MutexGuard<'a, T>> {
+    pub fn wait<'a, T>(&self, guard: MutexGuard<'a, T>) -> ZurResult<MutexGuard<'a, T>> {
         self.inner
             .wait(guard)
             .map_err(|_| poisoned_error("condvar_wait"))
@@ -658,10 +629,7 @@ impl<T> OnceLock<T> {
     ///
     /// If the initialization closure panics, the standard library
     /// permits a later caller to attempt initialization again.
-    pub fn get_or_init(
-        &self,
-        initialize: impl FnOnce() -> T,
-    ) -> &T {
+    pub fn get_or_init(&self, initialize: impl FnOnce() -> T) -> &T {
         self.inner.get_or_init(initialize)
     }
 
@@ -826,10 +794,7 @@ mod tests {
             handle.join().expect("worker");
         }
 
-        assert_eq!(
-            *counter.lock().expect("final lock"),
-            (workers * 100) as u64
-        );
+        assert_eq!(*counter.lock().expect("final lock"), (workers * 100) as u64);
     }
 
     #[test]
@@ -971,9 +936,7 @@ mod tests {
 
     #[test]
     fn barrier_waits_for_all_participants() {
-        let barrier = Arc::new(Barrier::new(
-            NonZeroUsize::new(3).expect("nonzero"),
-        ));
+        let barrier = Arc::new(Barrier::new(NonZeroUsize::new(3).expect("nonzero")));
 
         let completed = Arc::new(Mutex::new(0_u64));
 
@@ -1002,9 +965,7 @@ mod tests {
 
     #[test]
     fn barrier_is_reusable() {
-        let barrier = Barrier::new(
-            NonZeroUsize::new(1).expect("nonzero"),
-        );
+        let barrier = Barrier::new(NonZeroUsize::new(1).expect("nonzero"));
 
         barrier.wait();
 
@@ -1045,9 +1006,7 @@ mod tests {
         for _ in 0..workers {
             let cell = Arc::clone(&cell);
 
-            handles.push(thread::spawn(move || {
-                *cell.get_or_init(|| 42_u64)
-            }));
+            handles.push(thread::spawn(move || *cell.get_or_init(|| 42_u64)));
         }
 
         for handle in handles {

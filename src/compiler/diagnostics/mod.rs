@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -177,7 +176,6 @@
 //! Information that cannot be represented must be handled
 //! explicitly rather than silently discarded.
 
-
 // -----------------------------------------------------------------------------
 // Diagnostic implementation modules
 // -----------------------------------------------------------------------------
@@ -198,7 +196,6 @@ pub mod rendering;
 /// Provides the versioned diagnostic report format.
 pub mod reporting;
 
-
 // -----------------------------------------------------------------------------
 // Canonical frontend diagnostic authority
 // -----------------------------------------------------------------------------
@@ -209,105 +206,65 @@ pub mod reporting;
 /// It is not a second diagnostic implementation.
 pub use crate::frontend::semantic::diagnostics;
 
-
 // -----------------------------------------------------------------------------
 // Canonical diagnostic record exports
 // -----------------------------------------------------------------------------
 
 pub use crate::frontend::semantic::diagnostics::{
-    Diagnostic,
-    DiagnosticCategory,
-    DiagnosticCode,
-    DiagnosticLabel,
-    DiagnosticPhase,
-    DiagnosticSeverity,
-    DiagnosticValue,
-    FixIt,
-    FixItEdit,
-    RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticLabel, DiagnosticPhase,
+    DiagnosticSeverity, DiagnosticValue, FixIt, FixItEdit, RecoveryClassification,
 };
-
 
 // -----------------------------------------------------------------------------
 // Canonical diagnostic registry exports
 // -----------------------------------------------------------------------------
 
 pub use crate::frontend::semantic::diagnostics::{
-    BuiltinDiagnosticMetadata,
-    CategoryError,
-    DiagnosticCodeError,
-    RegisteredDiagnosticCategory,
-    RegisteredDiagnosticCode,
-    RegisteredDiagnosticSeverity,
-    BUILTIN_DIAGNOSTICS,
+    BuiltinDiagnosticMetadata, CategoryError, DiagnosticCodeError, RegisteredDiagnosticCategory,
+    RegisteredDiagnosticCode, RegisteredDiagnosticSeverity, BUILTIN_DIAGNOSTICS,
 };
-
 
 // -----------------------------------------------------------------------------
 // Canonical source-label exports
 // -----------------------------------------------------------------------------
 
 pub use crate::frontend::semantic::diagnostics::{
-    DiagnosticLabels,
-    LabelInsertError,
-    LabelRole,
-    SourceDiagnosticLabel,
+    DiagnosticLabels, LabelInsertError, LabelRole, SourceDiagnosticLabel,
 };
-
 
 // -----------------------------------------------------------------------------
 // Canonical diagnostic ordering exports
 // -----------------------------------------------------------------------------
 
 pub use crate::frontend::semantic::diagnostics::{
-    compare_diagnostics,
-    deduplicate_diagnostics,
-    sort_diagnostics,
+    compare_diagnostics, deduplicate_diagnostics, sort_diagnostics,
 };
-
 
 // -----------------------------------------------------------------------------
 // Compiler aggregation exports
 // -----------------------------------------------------------------------------
 
 pub use aggregation::{
-    AggregatedDiagnostics,
-    AggregationError,
-    AggregationPolicy,
-    AggregationStatistics,
-    AggregationStatus,
-    AllocationCollection,
-    DiagnosticAggregator,
-    InsertOutcome,
+    AggregatedDiagnostics, AggregationError, AggregationPolicy, AggregationStatistics,
+    AggregationStatus, AllocationCollection, DiagnosticAggregator, InsertOutcome,
 };
-
 
 // -----------------------------------------------------------------------------
 // Human-readable rendering exports
 // -----------------------------------------------------------------------------
 
 pub use rendering::{
-    DisplayWidth,
-    RenderingError,
-    RenderingOptions,
-    ScalarDisplayWidth,
-    SourceFileRef,
+    DisplayWidth, RenderingError, RenderingOptions, ScalarDisplayWidth, SourceFileRef,
     SourceProvider,
 };
-
 
 // -----------------------------------------------------------------------------
 // Machine-readable reporting exports
 // -----------------------------------------------------------------------------
 
 pub use reporting::{
-    DiagnosticReport,
-    ReportError,
-    ReportStatus,
-    ReportSummary,
-    DIAGNOSTIC_REPORT_SCHEMA,
+    DiagnosticReport, ReportError, ReportStatus, ReportSummary, DIAGNOSTIC_REPORT_SCHEMA,
 };
-
 
 // -----------------------------------------------------------------------------
 // Compiler diagnostic construction
@@ -341,12 +298,9 @@ pub use reporting::{
 /// );
 /// ```
 #[must_use]
-pub fn new_aggregator(
-    policy: AggregationPolicy,
-) -> DiagnosticAggregator {
+pub fn new_aggregator(policy: AggregationPolicy) -> DiagnosticAggregator {
     DiagnosticAggregator::new(policy)
 }
-
 
 /// Construct an aggregator without an explicit diagnostic
 /// retention ceiling.
@@ -363,7 +317,6 @@ pub fn unlimited_aggregator() -> DiagnosticAggregator {
     new_aggregator(AggregationPolicy::unlimited())
 }
 
-
 // -----------------------------------------------------------------------------
 // Module-level tests
 // -----------------------------------------------------------------------------
@@ -374,29 +327,18 @@ mod tests {
 
     #[test]
     fn compiler_diagnostics_use_canonical_frontend_records() {
-        let code = DiagnosticCode::new(
-            "compiler.integration.test"
-        );
+        let code = DiagnosticCode::new("compiler.integration.test");
 
-        assert_eq!(
-            code.as_str(),
-            "compiler.integration.test"
-        );
+        assert_eq!(code.as_str(), "compiler.integration.test");
     }
 
     #[test]
     fn unlimited_aggregator_has_no_explicit_retention_limit() {
         let aggregator = unlimited_aggregator();
 
-        assert_eq!(
-            aggregator.policy(),
-            AggregationPolicy::unlimited()
-        );
+        assert_eq!(aggregator.policy(), AggregationPolicy::unlimited());
 
-        assert_eq!(
-            aggregator.status(),
-            AggregationStatus::Complete
-        );
+        assert_eq!(aggregator.status(), AggregationStatus::Complete);
 
         assert!(aggregator.is_empty());
     }
@@ -405,8 +347,7 @@ mod tests {
     fn explicit_aggregation_policy_is_preserved() {
         use std::num::NonZeroUsize;
 
-        let limit = NonZeroUsize::new(128)
-            .expect("128 is nonzero");
+        let limit = NonZeroUsize::new(128).expect("128 is nonzero");
 
         let policy = AggregationPolicy::with_limit(limit);
 
@@ -417,30 +358,18 @@ mod tests {
 
     #[test]
     fn diagnostic_report_schema_is_stable() {
-        assert_eq!(
-            DIAGNOSTIC_REPORT_SCHEMA,
-            "zamani.diagnostics.v1"
-        );
+        assert_eq!(DIAGNOSTIC_REPORT_SCHEMA, "zamani.diagnostics.v1");
     }
 
     #[test]
     fn report_status_distinguishes_complete_and_incomplete() {
-        assert_eq!(
-            ReportStatus::Complete.as_str(),
-            "complete"
-        );
+        assert_eq!(ReportStatus::Complete.as_str(), "complete");
 
-        assert_eq!(
-            ReportStatus::Incomplete.as_str(),
-            "incomplete"
-        );
+        assert_eq!(ReportStatus::Incomplete.as_str(), "incomplete");
     }
 
     #[test]
     fn frontend_ordering_is_reexported() {
-        let _: fn(
-            &Diagnostic,
-            &Diagnostic,
-        ) -> std::cmp::Ordering = compare_diagnostics;
+        let _: fn(&Diagnostic, &Diagnostic) -> std::cmp::Ordering = compare_diagnostics;
     }
 }

@@ -135,31 +135,16 @@
 
 use core::fmt;
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedErrorKind,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedErrorKind, DistributedResult};
 
 use crate::distributed::ids::OperationId;
 
 use crate::distributed::resilience::recovery::{
-    JournalWrite,
-    RecoveryAction,
-    RecoveryActionId,
-    RecoveryActionStatus,
-    RecoveryEngine,
-    RecoveryExecutor,
-    RecoveryIncident,
-    RecoveryJournal,
-    RecoveryPlan,
-    RecoveryRecord,
+    JournalWrite, RecoveryAction, RecoveryActionId, RecoveryActionStatus, RecoveryEngine,
+    RecoveryExecutor, RecoveryIncident, RecoveryJournal, RecoveryPlan, RecoveryRecord,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::execution::session::ExecutionSession;
 
@@ -180,45 +165,29 @@ const COMPONENT: &str = "zur.reliability.recovery";
 ///
 /// This function does not inspect human-readable error text to determine
 /// control flow.
-fn adapt_distributed_error(
-    error: DistributedError,
-    operation: &'static str,
-) -> ZurError {
+fn adapt_distributed_error(error: DistributedError, operation: &'static str) -> ZurError {
     let kind = error.kind();
     let message = error.to_string();
 
     let result = match kind {
-        DistributedErrorKind::Cancelled => {
-            ZurError::cancelled(message)
-        }
+        DistributedErrorKind::Cancelled => ZurError::cancelled(message),
 
-        DistributedErrorKind::AuthorizationDenied
-        | DistributedErrorKind::AuthenticationFailed => {
+        DistributedErrorKind::AuthorizationDenied | DistributedErrorKind::AuthenticationFailed => {
             ZurError::permission_denied(message)
         }
 
         DistributedErrorKind::CapabilityUnsatisfied
         | DistributedErrorKind::Unrepresentable
-        | DistributedErrorKind::UnsupportedOperation => {
-            ZurError::infeasible(message)
-        }
+        | DistributedErrorKind::UnsupportedOperation => ZurError::infeasible(message),
 
-        DistributedErrorKind::ResourceUnsatisfied => {
-            ZurError::resource_unavailable(message)
-        }
+        DistributedErrorKind::ResourceUnsatisfied => ZurError::resource_unavailable(message),
 
-        DistributedErrorKind::ProtocolIncompatible => {
-            ZurError::compatibility(message)
-        }
+        DistributedErrorKind::ProtocolIncompatible => ZurError::compatibility(message),
 
         DistributedErrorKind::OperationOutcomeUnknown
         | DistributedErrorKind::RecoveryFailed
-        | DistributedErrorKind::StateTransferFailed => {
-            ZurError::internal(message)
-                .with_recovery(
-                    crate::zur::error::RecoveryDisposition::RecoveryRequired,
-                )
-        }
+        | DistributedErrorKind::StateTransferFailed => ZurError::internal(message)
+            .with_recovery(crate::zur::error::RecoveryDisposition::RecoveryRequired),
 
         _ => ZurError::internal(message),
     };
@@ -231,9 +200,7 @@ fn adapt_distributed_error(
 
 /// Converts session cancellation into the canonical distributed error
 /// expected by the distributed recovery execution interface.
-fn session_cancellation_error(
-    error: ZurError,
-) -> DistributedError {
+fn session_cancellation_error(error: ZurError) -> DistributedError {
     DistributedError::Cancelled {
         operation: None,
         reason: error.to_string(),
@@ -244,9 +211,7 @@ fn session_cancellation_error(
 ///
 /// This function only observes the session cancellation state. It does
 /// not claim that an external or remote operation has terminated.
-fn check_session(
-    session: &ExecutionSession,
-) -> DistributedResult<()> {
+fn check_session(session: &ExecutionSession) -> DistributedResult<()> {
     session
         .check_cancelled()
         .map_err(session_cancellation_error)
@@ -271,14 +236,8 @@ struct SessionBoundRecoveryExecutor<'a> {
 
 impl<'a> SessionBoundRecoveryExecutor<'a> {
     /// Constructs a session-bound executor adapter.
-    fn new(
-        session: &'a ExecutionSession,
-        executor: &'a dyn RecoveryExecutor,
-    ) -> Self {
-        Self {
-            session,
-            executor,
-        }
+    fn new(session: &'a ExecutionSession, executor: &'a dyn RecoveryExecutor) -> Self {
+        Self { session, executor }
     }
 }
 
@@ -389,15 +348,11 @@ impl ZurRecoveryCoordinator {
         incident: RecoveryIncident,
     ) -> ZurResult<RecoveryRecord> {
         check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "register_incident")
-            })?;
+            .map_err(|error| adapt_distributed_error(error, "register_incident"))?;
 
         self.engine
             .register_incident(journal, incident)
-            .map_err(|error| {
-                adapt_distributed_error(error, "register_incident")
-            })
+            .map_err(|error| adapt_distributed_error(error, "register_incident"))
     }
 
     // ------------------------------------------------------------------------
@@ -426,19 +381,13 @@ impl ZurRecoveryCoordinator {
         executor: &dyn RecoveryExecutor,
         plan: RecoveryPlan,
     ) -> ZurResult<RecoveryRecord> {
-        check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "begin_recovery")
-            })?;
+        check_session(session).map_err(|error| adapt_distributed_error(error, "begin_recovery"))?;
 
-        let bound_executor =
-            SessionBoundRecoveryExecutor::new(session, executor);
+        let bound_executor = SessionBoundRecoveryExecutor::new(session, executor);
 
         self.engine
             .begin_recovery(journal, &bound_executor, plan)
-            .map_err(|error| {
-                adapt_distributed_error(error, "begin_recovery")
-            })
+            .map_err(|error| adapt_distributed_error(error, "begin_recovery"))
     }
 
     // ------------------------------------------------------------------------
@@ -472,22 +421,13 @@ impl ZurRecoveryCoordinator {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "execute_recovery")
-            })?;
+            .map_err(|error| adapt_distributed_error(error, "execute_recovery"))?;
 
-        let bound_executor =
-            SessionBoundRecoveryExecutor::new(session, executor);
+        let bound_executor = SessionBoundRecoveryExecutor::new(session, executor);
 
         self.engine
-            .execute_recovery(
-                journal,
-                &bound_executor,
-                operation_id,
-            )
-            .map_err(|error| {
-                adapt_distributed_error(error, "execute_recovery")
-            })
+            .execute_recovery(journal, &bound_executor, operation_id)
+            .map_err(|error| adapt_distributed_error(error, "execute_recovery"))
     }
 
     // ------------------------------------------------------------------------
@@ -516,22 +456,13 @@ impl ZurRecoveryCoordinator {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "verify_recovery")
-            })?;
+            .map_err(|error| adapt_distributed_error(error, "verify_recovery"))?;
 
-        let bound_executor =
-            SessionBoundRecoveryExecutor::new(session, executor);
+        let bound_executor = SessionBoundRecoveryExecutor::new(session, executor);
 
         self.engine
-            .verify_recovery(
-                journal,
-                &bound_executor,
-                operation_id,
-            )
-            .map_err(|error| {
-                adapt_distributed_error(error, "verify_recovery")
-            })
+            .verify_recovery(journal, &bound_executor, operation_id)
+            .map_err(|error| adapt_distributed_error(error, "verify_recovery"))
     }
 
     // ------------------------------------------------------------------------
@@ -559,19 +490,11 @@ impl ZurRecoveryCoordinator {
         reason: impl Into<String>,
     ) -> ZurResult<RecoveryRecord> {
         check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "require_reconciliation")
-            })?;
+            .map_err(|error| adapt_distributed_error(error, "require_reconciliation"))?;
 
         self.engine
-            .require_reconciliation(
-                journal,
-                operation_id,
-                reason,
-            )
-            .map_err(|error| {
-                adapt_distributed_error(error, "require_reconciliation")
-            })
+            .require_reconciliation(journal, operation_id, reason)
+            .map_err(|error| adapt_distributed_error(error, "require_reconciliation"))
     }
 
     // ------------------------------------------------------------------------
@@ -599,15 +522,11 @@ impl ZurRecoveryCoordinator {
         operation_id: OperationId,
     ) -> ZurResult<RecoveryRecord> {
         check_session(session)
-            .map_err(|error| {
-                adapt_distributed_error(error, "cancel_recovery")
-            })?;
+            .map_err(|error| adapt_distributed_error(error, "cancel_recovery"))?;
 
         self.engine
             .cancel(journal, operation_id)
-            .map_err(|error| {
-                adapt_distributed_error(error, "cancel_recovery")
-            })
+            .map_err(|error| adapt_distributed_error(error, "cancel_recovery"))
     }
 }
 
@@ -620,9 +539,7 @@ impl ZurRecoveryCoordinator {
 /// This helper deliberately delegates identity ownership to the
 /// distributed recovery contract.
 #[must_use]
-pub fn incident_operation_id(
-    incident: &RecoveryIncident,
-) -> OperationId {
+pub fn incident_operation_id(incident: &RecoveryIncident) -> OperationId {
     incident.operation_id()
 }
 
@@ -631,9 +548,7 @@ pub fn incident_operation_id(
 /// This helper deliberately delegates identity ownership to the
 /// distributed recovery contract.
 #[must_use]
-pub fn plan_operation_id(
-    plan: &RecoveryPlan,
-) -> OperationId {
+pub fn plan_operation_id(plan: &RecoveryPlan) -> OperationId {
     plan.operation_id()
 }
 

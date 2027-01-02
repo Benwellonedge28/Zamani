@@ -42,10 +42,10 @@
 //!
 //! This module owns:
 //!
-//! - ResourceParser and ResourceParserLimits.
-//! - ResourceItem, ResourceClause, ResourceClauseKind, and
-//!   ResourceSyntaxToken.
-//! - ResourceParseError and ResourceParseErrorKind.
+//! - `ResourceParser` and `ResourceParserLimits`.
+//! - `ResourceItem`, `ResourceClause`, `ResourceClauseKind`, and
+//!   `ResourceSyntaxToken`.
+//! - `ResourceParseError` and `ResourceParseErrorKind`.
 //! - Resource clause boundaries and delimiter-aware token collection.
 //! - Local validation of token-stream shape and parser progress.
 //!
@@ -68,7 +68,7 @@
 //! - `domains/mod.rs` exports this module.
 //! - `ast_adapter.rs` maps recognized syntax into the canonical AST.
 //! - `session.rs` must coordinate this parser's operational budgets with the
-//!   shared ParserBudget. The limits here are local safeguards, not a second
+//!   shared `ParserBudget`. The limits here are local safeguards, not a second
 //!   language-level resource model.
 //! - Semantic analysis interprets resource expressions and resolves names.
 //! - Resource planning checks actual target capabilities and constraints.
@@ -271,9 +271,8 @@ impl ResourceClauseKind {
     ///
     /// Returns `None` for unrecognized introducers.
     #[must_use]
-    pub fn from_introducer(introducer: &str) -> Option<Self> {
-        if introducer.eq_ignore_ascii_case("requires")
-            || introducer.eq_ignore_ascii_case("require")
+    pub const fn from_introducer(introducer: &str) -> Option<Self> {
+        if introducer.eq_ignore_ascii_case("requires") || introducer.eq_ignore_ascii_case("require")
         {
             Some(Self::Requirement)
         } else if introducer.eq_ignore_ascii_case("constrain")
@@ -361,10 +360,9 @@ impl ResourceClause {
     /// pretty-printer. Original trivia may have been removed by the lexer.
     #[must_use]
     pub fn compact_payload(&self) -> String {
-        let byte_capacity = self
-            .payload
-            .iter()
-            .fold(0usize, |total, token| total.saturating_add(token.spelling.len()));
+        let byte_capacity = self.payload.iter().fold(0usize, |total, token| {
+            total.saturating_add(token.spelling.len())
+        });
 
         let mut output = String::with_capacity(byte_capacity);
         for token in &self.payload {
@@ -431,18 +429,14 @@ pub struct ResourceParseError {
     pub span: Option<Span>,
 
     /// Expected syntax, when applicable.
-    pub expected: Option<String>,
+    pub expected: Option<Box<str>>,
 
     /// Actual syntax, when applicable.
-    pub found: Option<String>,
+    pub found: Option<Box<str>>,
 }
 
 impl ResourceParseError {
-    fn new(
-        kind: ResourceParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: ResourceParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -452,13 +446,9 @@ impl ResourceParseError {
         }
     }
 
-    fn with_expected(
-        mut self,
-        expected: impl Into<String>,
-        found: Option<String>,
-    ) -> Self {
-        self.expected = Some(expected.into());
-        self.found = found;
+    fn with_expected(mut self, expected: impl Into<String>, found: Option<String>) -> Self {
+        self.expected = Some(Into::<String>::into(expected).into_boxed_str());
+        self.found = found.map(String::into_boxed_str);
         self
     }
 }
@@ -494,6 +484,10 @@ pub struct ResourceParser<'tokens, 'source> {
 
 impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
     /// Validate a token stream and construct a parser at its beginning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceParseError`] when the token stream is empty or its end-of-input token is missing, repeated or not last.
     pub fn new(
         tokens: &'tokens [Token<'source>],
         limits: ResourceParserLimits,
@@ -558,9 +552,11 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
     ///
     /// A clause ends at a top-level semicolon or at the end of a balanced
     /// braced construct. Nested semicolons do not terminate the outer clause.
-    pub fn parse_next(
-        &mut self,
-    ) -> Result<Option<ResourceItem>, ResourceParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
+    pub fn parse_next(&mut self) -> Result<Option<ResourceItem>, ResourceParseError> {
         self.skip_trivia();
 
         if self.index >= self.eof_index {
@@ -574,9 +570,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
         let kind = ResourceClauseKind::from_introducer(introducer).ok_or_else(|| {
             ResourceParseError::new(
                 ResourceParseErrorKind::UnexpectedToken,
-                format!(
-                    "expected a resource clause introducer, found `{introducer}`"
-                ),
+                format!("expected a resource clause introducer, found `{introducer}`"),
                 Some(*first.span()),
             )
             .with_expected("resource clause introducer", Some(introducer.to_owned()))
@@ -594,7 +588,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
 
         let terminated = clause_tokens
             .last()
-            .is_some_and(|token| token.kind() == TokenKind::Semicolon);
+            .is_some_and(|token| token.kind == TokenKind::Semicolon);
 
         let payload_end = if terminated {
             clause_tokens.len().saturating_sub(1)
@@ -614,9 +608,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
             // because the braces themselves are retained.
             return Err(ResourceParseError::new(
                 ResourceParseErrorKind::EmptyPayload,
-                format!(
-                    "resource clause `{introducer}` requires a payload"
-                ),
+                format!("resource clause `{introducer}` requires a payload"),
                 Some(*first.span()),
             ));
         }
@@ -645,9 +637,11 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
     /// This method is suitable for a resource-only stream. When embedded in
     /// a complete Zamani program, the shared parser should normally call
     /// `parse_next` and retain ownership of the outer token cursor.
-    pub fn parse_all(
-        &mut self,
-    ) -> Result<Vec<ResourceItem>, ResourceParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceParseError`] when any construct in the stream is malformed, unbalanced or over the configured limits.
+    pub fn parse_all(&mut self) -> Result<Vec<ResourceItem>, ResourceParseError> {
         let mut items = Vec::new();
 
         loop {
@@ -687,9 +681,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
     // Token collection and validation
     // -------------------------------------------------------------------------
 
-    fn collect_clause_tokens(
-        &mut self,
-    ) -> Result<Vec<ResourceSyntaxToken>, ResourceParseError> {
+    fn collect_clause_tokens(&mut self) -> Result<Vec<ResourceSyntaxToken>, ResourceParseError> {
         let mut collected = Vec::new();
         let mut delimiters: Vec<TokenKind> = Vec::new();
         let mut saw_top_level_braced_body = false;
@@ -807,9 +799,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
     }
 
     fn skip_trivia(&mut self) {
-        while self.index < self.eof_index
-            && Self::is_trivia(self.tokens[self.index].kind())
-        {
+        while self.index < self.eof_index && Self::is_trivia(self.tokens[self.index].kind()) {
             self.index += 1;
         }
     }
@@ -821,7 +811,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
         index
     }
 
-    fn is_trivia(kind: TokenKind) -> bool {
+    const fn is_trivia(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::Whitespace
@@ -831,21 +821,21 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
         )
     }
 
-    fn is_open_delimiter(kind: TokenKind) -> bool {
+    const fn is_open_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace
         )
     }
 
-    fn is_close_delimiter(kind: TokenKind) -> bool {
+    const fn is_close_delimiter(kind: TokenKind) -> bool {
         matches!(
             kind,
             TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace
         )
     }
 
-    fn matching_open(close: TokenKind) -> Option<TokenKind> {
+    const fn matching_open(close: TokenKind) -> Option<TokenKind> {
         match close {
             TokenKind::RightParen => Some(TokenKind::LeftParen),
             TokenKind::RightBracket => Some(TokenKind::LeftBracket),
@@ -854,9 +844,7 @@ impl<'tokens, 'source> ResourceParser<'tokens, 'source> {
         }
     }
 
-    fn compose_span(
-        tokens: &[ResourceSyntaxToken],
-    ) -> Result<Span, ResourceParseError> {
+    fn compose_span(tokens: &[ResourceSyntaxToken]) -> Result<Span, ResourceParseError> {
         let first = tokens.first().ok_or_else(|| {
             ResourceParseError::new(
                 ResourceParseErrorKind::InvalidSpan,

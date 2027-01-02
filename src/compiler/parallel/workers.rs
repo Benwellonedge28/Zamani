@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -151,9 +150,7 @@ impl WorkerPoolConfig {
     /// Create configuration with an explicit worker budget.
     ///
     /// A zero budget is rejected.
-    pub const fn with_worker_budget(
-        worker_budget: NonZeroUsize,
-    ) -> Self {
+    pub const fn with_worker_budget(worker_budget: NonZeroUsize) -> Self {
         Self {
             worker_budget: Some(worker_budget),
             fail_fast: false,
@@ -181,10 +178,7 @@ impl WorkerPoolConfig {
     /// The number of workers cannot exceed the number of submitted jobs.
     ///
     /// An empty job collection requires no worker threads.
-    pub fn resolve_worker_count(
-        &self,
-        job_count: usize,
-    ) -> usize {
+    pub fn resolve_worker_count(&self, job_count: usize) -> usize {
         if job_count == 0 {
             return 0;
         }
@@ -251,9 +245,7 @@ pub enum WorkerTaskOutcome<T, E> {
     Failed(E),
 
     /// The job panicked and its panic was caught.
-    Panicked {
-        message: String,
-    },
+    Panicked { message: String },
 
     /// The job was not started because cancellation or fail-fast stopped
     /// further job assignment.
@@ -266,10 +258,7 @@ impl<T, E> WorkerTaskOutcome<T, E> {
     }
 
     pub fn is_failure(&self) -> bool {
-        matches!(
-            self,
-            Self::Failed(_) | Self::Panicked { .. }
-        )
+        matches!(self, Self::Failed(_) | Self::Panicked { .. })
     }
 
     pub fn is_cancelled(&self) -> bool {
@@ -355,15 +344,14 @@ impl<T, E> WorkerExecutionReport<T, E> {
 
     /// Whether every submitted job completed successfully.
     pub fn is_success(&self) -> bool {
-        !self.outcomes.is_empty()
-            && self.successful_jobs() == self.outcomes.len()
+        !self.outcomes.is_empty() && self.successful_jobs() == self.outcomes.len()
     }
 
     /// Whether every submitted job completed or was explicitly cancelled.
     pub fn is_complete(&self) -> bool {
-        self.outcomes.iter().all(|outcome| {
-            !matches!(outcome, WorkerTaskOutcome::Cancelled)
-        })
+        self.outcomes
+            .iter()
+            .all(|outcome| !matches!(outcome, WorkerTaskOutcome::Cancelled))
     }
 }
 
@@ -471,9 +459,7 @@ impl WorkerPool {
         let started_jobs = AtomicUsize::new(0);
 
         let outcomes: Vec<Mutex<Option<WorkerTaskOutcome<T, E>>>> =
-            (0..job_count)
-                .map(|_| Mutex::new(None))
-                .collect();
+            (0..job_count).map(|_| Mutex::new(None)).collect();
 
         let mut spawn_error = None;
 
@@ -485,14 +471,12 @@ impl WorkerPool {
                         loop {
                             // Cancellation is cooperative. Stop taking new
                             // work as soon as the signal becomes observable.
-                            if cancellation.is_cancelled()
-                                || stop_assigning.load(Ordering::Acquire)
+                            if cancellation.is_cancelled() || stop_assigning.load(Ordering::Acquire)
                             {
                                 break;
                             }
 
-                            let index =
-                                next_job.fetch_add(1, Ordering::AcqRel);
+                            let index = next_job.fetch_add(1, Ordering::AcqRel);
 
                             if index >= job_count {
                                 break;
@@ -502,44 +486,28 @@ impl WorkerPool {
                             // starting work after a concurrent cancellation
                             // request whenever that request is observable
                             // before the job begins.
-                            if cancellation.is_cancelled()
-                                || stop_assigning.load(Ordering::Acquire)
+                            if cancellation.is_cancelled() || stop_assigning.load(Ordering::Acquire)
                             {
                                 let mut slot = outcomes[index]
                                     .lock()
-                                    .unwrap_or_else(|poisoned| {
-                                        poisoned.into_inner()
-                                    });
+                                    .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-                                *slot = Some(
-                                    WorkerTaskOutcome::Cancelled,
-                                );
+                                *slot = Some(WorkerTaskOutcome::Cancelled);
 
                                 continue;
                             }
 
-                            started_jobs.fetch_add(
-                                1,
-                                Ordering::Relaxed,
-                            );
+                            started_jobs.fetch_add(1, Ordering::Relaxed);
 
-                            let result = catch_unwind(
-                                AssertUnwindSafe(|| {
-                                    task(index, cancellation)
-                                }),
-                            );
+                            let result =
+                                catch_unwind(AssertUnwindSafe(|| task(index, cancellation)));
 
                             let outcome = match result {
-                                Ok(Ok(value)) => {
-                                    WorkerTaskOutcome::Completed(value)
-                                }
+                                Ok(Ok(value)) => WorkerTaskOutcome::Completed(value),
 
                                 Ok(Err(error)) => {
                                     if self.config.fail_fast {
-                                        stop_assigning.store(
-                                            true,
-                                            Ordering::Release,
-                                        );
+                                        stop_assigning.store(true, Ordering::Release);
                                     }
 
                                     WorkerTaskOutcome::Failed(error)
@@ -547,25 +515,18 @@ impl WorkerPool {
 
                                 Err(payload) => {
                                     if self.config.fail_fast {
-                                        stop_assigning.store(
-                                            true,
-                                            Ordering::Release,
-                                        );
+                                        stop_assigning.store(true, Ordering::Release);
                                     }
 
                                     WorkerTaskOutcome::Panicked {
-                                        message: panic_message(
-                                            payload.as_ref(),
-                                        ),
+                                        message: panic_message(payload.as_ref()),
                                     }
                                 }
                             };
 
                             let mut slot = outcomes[index]
                                 .lock()
-                                .unwrap_or_else(|poisoned| {
-                                    poisoned.into_inner()
-                                });
+                                .unwrap_or_else(|poisoned| poisoned.into_inner());
 
                             *slot = Some(outcome);
                         }
@@ -574,12 +535,10 @@ impl WorkerPool {
                 if let Err(error) = spawn_result {
                     stop_assigning.store(true, Ordering::Release);
 
-                    spawn_error = Some(
-                        WorkerPoolError::ThreadSpawn {
-                            worker_index,
-                            message: error.to_string(),
-                        },
-                    );
+                    spawn_error = Some(WorkerPoolError::ThreadSpawn {
+                        worker_index,
+                        message: error.to_string(),
+                    });
 
                     break;
                 }
@@ -600,13 +559,9 @@ impl WorkerPool {
             .map(|slot| {
                 let mut slot = slot
                     .into_inner()
-                    .unwrap_or_else(|poisoned| {
-                        poisoned.into_inner()
-                    });
+                    .unwrap_or_else(|poisoned| poisoned.into_inner());
 
-                slot.take().unwrap_or(
-                    WorkerTaskOutcome::Cancelled,
-                )
+                slot.take().unwrap_or(WorkerTaskOutcome::Cancelled)
             })
             .collect();
 
@@ -646,8 +601,7 @@ mod tests {
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     fn budget(value: usize) -> NonZeroUsize {
-        NonZeroUsize::new(value)
-            .expect("test budget must be nonzero")
+        NonZeroUsize::new(value).expect("test budget must be nonzero")
     }
 
     #[test]
@@ -660,21 +614,14 @@ mod tests {
 
     #[test]
     fn explicit_worker_budget_is_preserved() {
-        let config = WorkerPoolConfig::with_worker_budget(
-            budget(8),
-        );
+        let config = WorkerPoolConfig::with_worker_budget(budget(8));
 
-        assert_eq!(
-            config.worker_budget().map(NonZeroUsize::get),
-            Some(8)
-        );
+        assert_eq!(config.worker_budget().map(NonZeroUsize::get), Some(8));
     }
 
     #[test]
     fn effective_workers_never_exceed_job_count() {
-        let config = WorkerPoolConfig::with_worker_budget(
-            budget(100),
-        );
+        let config = WorkerPoolConfig::with_worker_budget(budget(100));
 
         assert_eq!(config.resolve_worker_count(3), 3);
     }
@@ -685,11 +632,7 @@ mod tests {
         let cancellation = CancellationToken::new();
 
         let report = pool
-            .execute::<usize, (), _>(
-                0,
-                &cancellation,
-                |index, _| Ok(index),
-            )
+            .execute::<usize, (), _>(0, &cancellation, |index, _| Ok(index))
             .expect("empty execution should succeed");
 
         assert_eq!(report.job_count(), 0);
@@ -699,16 +642,12 @@ mod tests {
 
     #[test]
     fn execution_preserves_submission_order() {
-        let pool = WorkerPool::new(
-            WorkerPoolConfig::with_worker_budget(budget(4)),
-        );
+        let pool = WorkerPool::new(WorkerPoolConfig::with_worker_budget(budget(4)));
 
         let cancellation = CancellationToken::new();
 
         let report = pool
-            .execute(32, &cancellation, |index, _| {
-                Ok::<usize, ()>(index)
-            })
+            .execute(32, &cancellation, |index, _| Ok::<usize, ()>(index))
             .expect("execution should succeed");
 
         assert_eq!(report.successful_jobs(), 32);
@@ -726,9 +665,7 @@ mod tests {
 
     #[test]
     fn ordinary_job_errors_are_preserved() {
-        let pool = WorkerPool::new(
-            WorkerPoolConfig::with_worker_budget(budget(2)),
-        );
+        let pool = WorkerPool::new(WorkerPoolConfig::with_worker_budget(budget(2)));
 
         let cancellation = CancellationToken::new();
 
@@ -753,9 +690,7 @@ mod tests {
 
     #[test]
     fn worker_panics_are_captured() {
-        let pool = WorkerPool::new(
-            WorkerPoolConfig::with_worker_budget(budget(1)),
-        );
+        let pool = WorkerPool::new(WorkerPoolConfig::with_worker_budget(budget(1)));
 
         let cancellation = CancellationToken::new();
 
@@ -799,16 +734,12 @@ mod tests {
 
     #[test]
     fn worker_budget_one_executes_all_jobs() {
-        let pool = WorkerPool::new(
-            WorkerPoolConfig::with_worker_budget(budget(1)),
-        );
+        let pool = WorkerPool::new(WorkerPoolConfig::with_worker_budget(budget(1)));
 
         let cancellation = CancellationToken::new();
 
         let report = pool
-            .execute(12, &cancellation, |index, _| {
-                Ok::<usize, ()>(index * 2)
-            })
+            .execute(12, &cancellation, |index, _| Ok::<usize, ()>(index * 2))
             .expect("sequential execution should succeed");
 
         assert_eq!(report.worker_count(), 1);
@@ -817,10 +748,8 @@ mod tests {
 
     #[test]
     fn fail_fast_stops_new_job_assignment() {
-        let pool = WorkerPool::new(
-            WorkerPoolConfig::with_worker_budget(budget(1))
-                .with_fail_fast(true),
-        );
+        let pool =
+            WorkerPool::new(WorkerPoolConfig::with_worker_budget(budget(1)).with_fail_fast(true));
 
         let cancellation = CancellationToken::new();
 

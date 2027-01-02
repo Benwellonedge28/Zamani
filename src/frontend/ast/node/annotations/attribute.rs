@@ -236,7 +236,7 @@ impl Attribute {
     /// @inline
     /// ```
     #[must_use]
-    pub fn flag(name: AttributeName, span: Span) -> Self {
+    pub const fn flag(name: AttributeName, span: Span) -> Self {
         Self {
             name,
             arguments: Vec::new(),
@@ -246,11 +246,7 @@ impl Attribute {
 
     /// Creates an attribute with ordered arguments.
     #[must_use]
-    pub fn new(
-        name: AttributeName,
-        arguments: Vec<AttributeArgument>,
-        span: Span,
-    ) -> Self {
+    pub const fn new(name: AttributeName, arguments: Vec<AttributeArgument>, span: Span) -> Self {
         Self {
             name,
             arguments,
@@ -261,7 +257,7 @@ impl Attribute {
     /// Returns the attribute identity.
     #[inline]
     #[must_use]
-    pub fn name(&self) -> &AttributeName {
+    pub const fn name(&self) -> &AttributeName {
         &self.name
     }
 
@@ -277,7 +273,7 @@ impl Attribute {
     /// This method changes only source representation. It does not perform
     /// semantic interpretation.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<AttributeArgument> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<AttributeArgument> {
         &mut self.arguments
     }
 
@@ -297,7 +293,7 @@ impl Attribute {
     }
 
     /// Replaces the source span.
-    pub fn set_span(&mut self, span: Span) {
+    pub const fn set_span(&mut self, span: Span) {
         self.span = span;
     }
 
@@ -316,14 +312,14 @@ impl Attribute {
     /// Returns whether the attribute has no arguments.
     #[inline]
     #[must_use]
-    pub fn is_flag(&self) -> bool {
+    pub const fn is_flag(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns whether at least one argument is present.
     #[inline]
     #[must_use]
-    pub fn has_arguments(&self) -> bool {
+    pub const fn has_arguments(&self) -> bool {
         !self.arguments.is_empty()
     }
 
@@ -338,16 +334,20 @@ impl Attribute {
     /// - whether its values have the correct semantic type;
     /// - whether a target supports it;
     /// - whether a quantum backend supports it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: an argument contains an invalid value.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         self.name.validate()?;
 
         for (index, argument) in self.arguments.iter().enumerate() {
-            argument.validate().map_err(|source| {
-                AttributeValidationError::InvalidArgument {
+            argument
+                .validate()
+                .map_err(|source| AttributeValidationError::InvalidArgument {
                     index,
                     source: Box::new(source),
-                }
-            })?;
+                })?;
         }
 
         Ok(())
@@ -389,10 +389,7 @@ impl AttributeName {
 
     /// Creates a namespaced attribute name.
     #[must_use]
-    pub fn namespaced<I, S>(
-        namespace: I,
-        name: impl Into<String>,
-    ) -> Self
+    pub fn namespaced<I, S>(namespace: I, name: impl Into<String>) -> Self
     where
         I: IntoIterator<Item = S>,
         S: Into<String>,
@@ -420,7 +417,7 @@ impl AttributeName {
     /// Returns whether the name has a namespace.
     #[inline]
     #[must_use]
-    pub fn is_namespaced(&self) -> bool {
+    pub const fn is_namespaced(&self) -> bool {
         !self.namespace.is_empty()
     }
 
@@ -437,19 +434,21 @@ impl AttributeName {
     /// Returns the number of namespace components.
     #[inline]
     #[must_use]
-    pub fn namespace_depth(&self) -> usize {
+    pub const fn namespace_depth(&self) -> usize {
         self.namespace.len()
     }
 
     /// Validates the structural identifier representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: namespace contains an empty component.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         validate_identifier(&self.name)?;
 
         for (index, component) in self.namespace.iter().enumerate() {
             if component.is_empty() {
-                return Err(
-                    AttributeValidationError::EmptyNamespaceSegment { index },
-                );
+                return Err(AttributeValidationError::EmptyNamespaceSegment { index });
             }
 
             validate_identifier(component)?;
@@ -501,16 +500,13 @@ pub enum AttributeArgument {
 impl AttributeArgument {
     /// Creates a positional argument.
     #[must_use]
-    pub fn positional(value: AttributeValue) -> Self {
+    pub const fn positional(value: AttributeValue) -> Self {
         Self::Positional(value)
     }
 
     /// Creates a named argument.
     #[must_use]
-    pub fn named(
-        name: impl Into<String>,
-        value: AttributeValue,
-    ) -> Self {
+    pub fn named(name: impl Into<String>, value: AttributeValue) -> Self {
         Self::Named {
             name: name.into(),
             value,
@@ -520,19 +516,17 @@ impl AttributeArgument {
     /// Returns the argument value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         match self {
-            Self::Positional(value) => value,
-            Self::Named { value, .. } => value,
+            Self::Positional(value) | Self::Named { value, .. } => value,
         }
     }
 
     /// Returns mutable access to the argument value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AttributeValue {
+    pub const fn value_mut(&mut self) -> &mut AttributeValue {
         match self {
-            Self::Positional(value) => value,
-            Self::Named { value, .. } => value,
+            Self::Positional(value) | Self::Named { value, .. } => value,
         }
     }
 
@@ -549,11 +543,15 @@ impl AttributeArgument {
     /// Returns whether this argument is named.
     #[inline]
     #[must_use]
-    pub fn is_named(&self) -> bool {
+    pub const fn is_named(&self) -> bool {
         matches!(self, Self::Named { .. })
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         match self {
             Self::Positional(value) => value.validate(),
@@ -606,13 +604,19 @@ pub enum AttributeValue {
     Path(Vec<String>),
 
     /// Ordered collection of values.
-    Array(Vec<AttributeValue>),
+    Array(Vec<Self>),
 
     /// Ordered object-like collection.
     ///
     /// A vector is intentional so source order and duplicate keys are
     /// preserved. Semantic analysis determines whether duplicates are legal.
     Object(Vec<AttributeObjectEntry>),
+
+    /// A nested source attribute used as another attribute's value.
+    ///
+    /// The box provides indirection for the recursive representation.
+    /// The nested attribute remains source data; it is never executed here.
+    Nested(Box<Attribute>),
 
     /// Explicit null/unit-like metadata value.
     Null,
@@ -621,31 +625,26 @@ pub enum AttributeValue {
 impl AttributeValue {
     /// Returns whether this value is a collection.
     #[must_use]
-    pub fn is_collection(&self) -> bool {
+    pub const fn is_collection(&self) -> bool {
         matches!(self, Self::Array(_) | Self::Object(_))
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: identifier value is empty; path contains no segments; path contains an empty segment.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         match self {
-            Self::Boolean(_)
-            | Self::String(_)
-            | Self::Character(_)
-            | Self::Null => Ok(()),
+            Self::Boolean(_) | Self::String(_) | Self::Character(_) | Self::Null => Ok(()),
 
-            Self::Integer(value) => {
-                validate_non_empty_literal(value)
-            }
+            Self::Nested(attribute) => attribute.validate(),
 
-            Self::Float(value) => {
-                validate_non_empty_literal(value)
-            }
+            Self::Integer(value) | Self::Float(value) => validate_non_empty_literal(value),
 
             Self::Identifier(value) => {
                 if value.is_empty() {
-                    return Err(
-                        AttributeValidationError::EmptyIdentifier,
-                    );
+                    return Err(AttributeValidationError::EmptyIdentifier);
                 }
 
                 validate_identifier(value)
@@ -658,11 +657,7 @@ impl AttributeValue {
 
                 for (index, segment) in segments.iter().enumerate() {
                     if segment.is_empty() {
-                        return Err(
-                            AttributeValidationError::EmptyPathSegment {
-                                index,
-                            },
-                        );
+                        return Err(AttributeValidationError::EmptyPathSegment { index });
                     }
 
                     validate_identifier(segment)?;
@@ -708,10 +703,7 @@ impl AttributeObjectEntry {
     ///
     /// Structural validation is available through [`Self::validate`].
     #[must_use]
-    pub fn new(
-        key: impl Into<String>,
-        value: AttributeValue,
-    ) -> Self {
+    pub fn new(key: impl Into<String>, value: AttributeValue) -> Self {
         Self {
             key: key.into(),
             value,
@@ -728,17 +720,21 @@ impl AttributeObjectEntry {
     /// Returns the object value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         &self.value
     }
 
     /// Returns mutable access to the object value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AttributeValue {
+    pub const fn value_mut(&mut self) -> &mut AttributeValue {
         &mut self.value
     }
 
     /// Performs structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributeValidationError`] in these cases: object key is empty.
     pub fn validate(&self) -> Result<(), AttributeValidationError> {
         if self.key.is_empty() {
             return Err(AttributeValidationError::EmptyObjectKey);
@@ -788,7 +784,7 @@ pub enum AttributeValidationError {
         index: usize,
 
         /// Underlying validation error.
-        source: Box<AttributeValidationError>,
+        source: Box<Self>,
     },
 
     /// Identifier value is empty.
@@ -811,16 +807,9 @@ pub enum AttributeValidationError {
 }
 
 impl fmt::Display for AttributeValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str(
-                    "attribute name must not be empty",
-                )
-            }
+            Self::EmptyName => formatter.write_str("attribute name must not be empty"),
 
             Self::EmptyNamespaceSegment { index } => {
                 write!(
@@ -830,35 +819,23 @@ impl fmt::Display for AttributeValidationError {
             }
 
             Self::InvalidIdentifier { value } => {
-                write!(
-                    formatter,
-                    "invalid attribute identifier `{value}`"
-                )
+                write!(formatter, "invalid attribute identifier `{value}`")
             }
 
             Self::EmptyArgumentName => {
-                formatter.write_str(
-                    "attribute argument name must not be empty",
-                )
+                formatter.write_str("attribute argument name must not be empty")
             }
 
             Self::InvalidArgument { index, source } => {
-                write!(
-                    formatter,
-                    "invalid attribute argument {index}: {source}"
-                )
+                write!(formatter, "invalid attribute argument {index}: {source}")
             }
 
             Self::EmptyIdentifier => {
-                formatter.write_str(
-                    "attribute identifier value must not be empty",
-                )
+                formatter.write_str("attribute identifier value must not be empty")
             }
 
             Self::EmptyPath => {
-                formatter.write_str(
-                    "attribute path must contain at least one segment",
-                )
+                formatter.write_str("attribute path must contain at least one segment")
             }
 
             Self::EmptyPathSegment { index } => {
@@ -868,16 +845,10 @@ impl fmt::Display for AttributeValidationError {
                 )
             }
 
-            Self::EmptyObjectKey => {
-                formatter.write_str(
-                    "attribute object key must not be empty",
-                )
-            }
+            Self::EmptyObjectKey => formatter.write_str("attribute object key must not be empty"),
 
             Self::EmptyLiteral => {
-                formatter.write_str(
-                    "attribute numeric literal must not be empty",
-                )
+                formatter.write_str("attribute numeric literal must not be empty")
             }
         }
     }
@@ -897,20 +868,15 @@ impl std::error::Error for AttributeValidationError {}
 ///
 /// Parser-created values therefore arrive already consistent with the lexer,
 /// while programmatic construction receives deterministic validation.
-fn validate_identifier(
-    value: &str,
-) -> Result<(), AttributeValidationError> {
+fn validate_identifier(value: &str) -> Result<(), AttributeValidationError> {
     if value.is_empty() {
         return Err(AttributeValidationError::EmptyName);
     }
 
     let mut characters = value.chars();
 
-    let first = match characters.next() {
-        Some(character) => character,
-        None => {
-            return Err(AttributeValidationError::EmptyName);
-        }
+    let Some(first) = characters.next() else {
+        return Err(AttributeValidationError::EmptyName);
     };
 
     if !(first == '_' || first.is_ascii_alphabetic()) {
@@ -920,9 +886,7 @@ fn validate_identifier(
     }
 
     for character in characters {
-        if !(character == '_'
-            || character.is_ascii_alphanumeric())
-        {
+        if !(character == '_' || character.is_ascii_alphanumeric()) {
             return Err(AttributeValidationError::InvalidIdentifier {
                 value: value.to_owned(),
             });
@@ -933,9 +897,7 @@ fn validate_identifier(
 }
 
 /// Validates a lexical literal without interpreting its numeric semantics.
-fn validate_non_empty_literal(
-    value: &str,
-) -> Result<(), AttributeValidationError> {
+const fn validate_non_empty_literal(value: &str) -> Result<(), AttributeValidationError> {
     if value.is_empty() {
         Err(AttributeValidationError::EmptyLiteral)
     } else {
@@ -946,15 +908,10 @@ fn validate_non_empty_literal(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::source::{
-        SourceId, SourceOffset,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
 
     fn span() -> Span {
-        Span::point(
-            SourceId::from_raw(1),
-            SourceOffset::from_raw(0),
-        )
+        Span::point(SourceId::from_raw(1), SourceOffset::from_raw(0))
     }
 
     #[test]
@@ -970,26 +927,19 @@ mod tests {
 
     #[test]
     fn namespaced_name_preserves_order() {
-        let name = AttributeName::namespaced(
-            ["zamani", "compiler"],
-            "inline",
-        );
+        let name = AttributeName::namespaced(["zamani", "compiler"], "inline");
 
         assert_eq!(
             name.components().collect::<Vec<_>>(),
             vec!["zamani", "compiler", "inline"]
         );
 
-        assert_eq!(
-            name.to_string(),
-            "zamani::compiler::inline"
-        );
+        assert_eq!(name.to_string(), "zamani::compiler::inline");
     }
 
     #[test]
     fn flag_attribute_has_no_arguments() {
-        let attribute =
-            Attribute::flag(AttributeName::new("inline"), span());
+        let attribute = Attribute::flag(AttributeName::new("inline"), span());
 
         assert!(attribute.is_flag());
         assert!(!attribute.has_arguments());
@@ -1002,31 +952,20 @@ mod tests {
         let attribute = Attribute::new(
             AttributeName::new("example"),
             vec![
-                AttributeArgument::positional(
-                    AttributeValue::String("first".to_owned()),
-                ),
-                AttributeArgument::named(
-                    "mode",
-                    AttributeValue::String("fast".to_owned()),
-                ),
+                AttributeArgument::positional(AttributeValue::String("first".to_owned())),
+                AttributeArgument::named("mode", AttributeValue::String("fast".to_owned())),
             ],
             span(),
         );
 
         assert_eq!(attribute.arguments().len(), 2);
         assert!(!attribute.arguments()[0].is_named());
-        assert_eq!(
-            attribute.arguments()[1].name(),
-            Some("mode")
-        );
+        assert_eq!(attribute.arguments()[1].name(), Some("mode"));
     }
 
     #[test]
     fn lexical_integer_does_not_have_machine_width() {
-        let value = AttributeValue::Integer(
-            "1844674407370955161618446744073709551616"
-                .to_owned(),
-        );
+        let value = AttributeValue::Integer("1844674407370955161618446744073709551616".to_owned());
 
         assert!(value.validate().is_ok());
     }
@@ -1035,14 +974,10 @@ mod tests {
     fn nested_values_validate_recursively() {
         let value = AttributeValue::Array(vec![
             AttributeValue::Boolean(true),
-            AttributeValue::Object(vec![
-                AttributeObjectEntry::new(
-                    "mode",
-                    AttributeValue::String(
-                        "fast".to_owned(),
-                    ),
-                ),
-            ]),
+            AttributeValue::Object(vec![AttributeObjectEntry::new(
+                "mode",
+                AttributeValue::String("fast".to_owned()),
+            )]),
         ]);
 
         assert!(value.validate().is_ok());
@@ -1051,14 +986,8 @@ mod tests {
     #[test]
     fn duplicate_object_keys_are_preserved() {
         let value = AttributeValue::Object(vec![
-            AttributeObjectEntry::new(
-                "key",
-                AttributeValue::Integer("1".to_owned()),
-            ),
-            AttributeObjectEntry::new(
-                "key",
-                AttributeValue::Integer("2".to_owned()),
-            ),
+            AttributeObjectEntry::new("key", AttributeValue::Integer("1".to_owned())),
+            AttributeObjectEntry::new("key", AttributeValue::Integer("2".to_owned())),
         ]);
 
         assert!(value.validate().is_ok());
@@ -1074,16 +1003,11 @@ mod tests {
 
     #[test]
     fn invalid_namespace_is_rejected() {
-        let name =
-            AttributeName::namespaced(["zamani", ""], "inline");
+        let name = AttributeName::namespaced(["zamani", ""], "inline");
 
         assert_eq!(
             name.validate(),
-            Err(
-                AttributeValidationError::EmptyNamespaceSegment {
-                    index: 1
-                }
-            )
+            Err(AttributeValidationError::EmptyNamespaceSegment { index: 1 })
         );
     }
 
@@ -1093,11 +1017,7 @@ mod tests {
 
         assert!(matches!(
             name.validate(),
-            Err(
-                AttributeValidationError::InvalidIdentifier {
-                    ..
-                }
-            )
+            Err(AttributeValidationError::InvalidIdentifier { .. })
         ));
     }
 
@@ -1111,10 +1031,7 @@ mod tests {
 
     #[test]
     fn empty_named_argument_is_rejected() {
-        let argument = AttributeArgument::named(
-            "",
-            AttributeValue::Null,
-        );
+        let argument = AttributeArgument::named("", AttributeValue::Null);
 
         assert_eq!(
             argument.validate(),
@@ -1133,37 +1050,22 @@ mod tests {
     #[test]
     fn serialization_round_trip_preserves_structure() {
         let original = Attribute::new(
-            AttributeName::namespaced(
-                ["zamani", "compiler"],
-                "property",
-            ),
+            AttributeName::namespaced(["zamani", "compiler"], "property"),
             vec![
-                AttributeArgument::named(
-                    "enabled",
-                    AttributeValue::Boolean(true),
-                ),
-                AttributeArgument::positional(
-                    AttributeValue::Array(vec![
-                        AttributeValue::Integer(
-                            "123456789012345678901234567890"
-                                .to_owned(),
-                        ),
-                        AttributeValue::Null,
-                    ]),
-                ),
+                AttributeArgument::named("enabled", AttributeValue::Boolean(true)),
+                AttributeArgument::positional(AttributeValue::Array(vec![
+                    AttributeValue::Integer("123456789012345678901234567890".to_owned()),
+                    AttributeValue::Null,
+                ])),
             ],
             span(),
         );
 
         let encoded =
-            serde_json::to_string(&original).expect(
-                "attribute serialization must succeed",
-            );
+            serde_json::to_string(&original).expect("attribute serialization must succeed");
 
         let decoded: Attribute =
-            serde_json::from_str(&encoded).expect(
-                "attribute deserialization must succeed",
-            );
+            serde_json::from_str(&encoded).expect("attribute deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -1171,10 +1073,7 @@ mod tests {
     #[test]
     fn validation_is_non_semantic() {
         let attribute = Attribute::flag(
-            AttributeName::namespaced(
-                ["future", "unknown"],
-                "attribute",
-            ),
+            AttributeName::namespaced(["future", "unknown"], "attribute"),
             span(),
         );
 
@@ -1182,17 +1081,3 @@ mod tests {
         assert!(attribute.validate().is_ok());
     }
 }
-
-
-
-
-
-
-    /// A nested source attribute used as another attribute's value.
-    ///
-    /// The box provides indirection for the recursive representation.
-    /// The nested attribute remains source data; it is never executed here.
-    Nested(Box<Attribute>),
-
-
-            Self::Nested(attribute) => attribute.validate(),

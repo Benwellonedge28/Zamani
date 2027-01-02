@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -250,25 +249,25 @@ impl CallSitePlan {
 
     /// Returns the number of arguments in the resolved call.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns the number of results produced by the resolved call.
     #[must_use]
-    pub fn result_count(&self) -> usize {
+    pub const fn result_count(&self) -> usize {
         self.results.len()
     }
 
     /// Returns whether the call has no arguments.
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Returns whether the call has no results.
     #[must_use]
-    pub fn has_no_results(&self) -> bool {
+    pub const fn has_no_results(&self) -> bool {
         self.results.is_empty()
     }
 
@@ -312,6 +311,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn direct_call_preserves_canonical_references_and_order() {
         let operation = operation_id(1);
         let caller = function_id(2);
@@ -403,10 +406,7 @@ mod tests {
             vec![duplicate, value_id(9), duplicate],
         );
 
-        assert!(matches!(
-            result,
-            Err(ClassicalError::InvalidInput { .. })
-        ));
+        assert!(matches!(result, Err(ClassicalError::InvalidInput { .. })));
     }
 
     #[test]
@@ -426,6 +426,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn large_canonical_ids_are_not_truncated() {
         let operation = operation_id(u128::MAX);
         let caller = function_id(u128::MAX - 1);

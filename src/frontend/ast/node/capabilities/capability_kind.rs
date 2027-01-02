@@ -20,11 +20,13 @@
 //!
 //! This separation is essential for POCO-REAF:
 //!
-//!     Program Once
-//!     Compile Once
-//!     Run Everywhere
-//!     Anywhere
-//!     Forever
+//! ```text
+//! Program Once
+//! Compile Once
+//! Run Everywhere
+//! Anywhere
+//! Forever
+//! ```
 //!
 //! The AST describes programmer intent. Capability resolution, resource
 //! discovery, backend selection, mapping, routing, scheduling, calibration,
@@ -195,10 +197,7 @@ impl CapabilityKind {
     /// This is deliberately about source structure, not backend semantics.
     #[must_use]
     pub const fn is_declarative(self) -> bool {
-        matches!(
-            self,
-            Self::Requirement | Self::Provision | Self::Constraint
-        )
+        matches!(self, Self::Requirement | Self::Provision | Self::Constraint)
     }
 
     /// Returns whether the kind can affect authorization policy.
@@ -216,6 +215,10 @@ impl CapabilityKind {
     ///
     /// Extension-specific names should be handled by the extension registry
     /// rather than by adding arbitrary strings to this parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityKindParseError`] in these cases: the supplied kind name is not a core capability kind.
     pub fn parse(value: &str) -> Result<Self, CapabilityKindParseError> {
         match value {
             "requirement" => Ok(Self::Requirement),
@@ -308,8 +311,8 @@ mod tests {
     fn stable_names_are_round_trip_parseable() {
         for kind in CapabilityKind::core_kinds() {
             let encoded = kind.as_str();
-            let decoded = CapabilityKind::parse(encoded)
-                .expect("every core capability kind must parse");
+            let decoded =
+                CapabilityKind::parse(encoded).expect("every core capability kind must parse");
 
             assert_eq!(*kind, decoded);
         }
@@ -317,30 +320,12 @@ mod tests {
 
     #[test]
     fn display_uses_stable_schema_name() {
-        assert_eq!(
-            CapabilityKind::Requirement.to_string(),
-            "requirement"
-        );
-        assert_eq!(
-            CapabilityKind::Provision.to_string(),
-            "provision"
-        );
-        assert_eq!(
-            CapabilityKind::Constraint.to_string(),
-            "constraint"
-        );
-        assert_eq!(
-            CapabilityKind::Permission.to_string(),
-            "permission"
-        );
-        assert_eq!(
-            CapabilityKind::Effect.to_string(),
-            "effect"
-        );
-        assert_eq!(
-            CapabilityKind::Extension.to_string(),
-            "extension"
-        );
+        assert_eq!(CapabilityKind::Requirement.to_string(), "requirement");
+        assert_eq!(CapabilityKind::Provision.to_string(), "provision");
+        assert_eq!(CapabilityKind::Constraint.to_string(), "constraint");
+        assert_eq!(CapabilityKind::Permission.to_string(), "permission");
+        assert_eq!(CapabilityKind::Effect.to_string(), "effect");
+        assert_eq!(CapabilityKind::Extension.to_string(), "extension");
     }
 
     #[test]
@@ -401,10 +386,7 @@ mod tests {
 
     #[test]
     fn default_is_requirement() {
-        assert_eq!(
-            CapabilityKind::default(),
-            CapabilityKind::Requirement
-        );
+        assert_eq!(CapabilityKind::default(), CapabilityKind::Requirement);
     }
 
     #[test]
@@ -418,9 +400,6 @@ mod tests {
         //
         // must be represented by the capability identity, not by adding a
         // CapabilityKind variant.
-        assert_eq!(
-            CapabilityKind::Requirement.as_str(),
-            "requirement"
-        );
+        assert_eq!(CapabilityKind::Requirement.as_str(), "requirement");
     }
 }

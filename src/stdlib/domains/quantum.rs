@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -130,7 +129,7 @@
 ///
 /// This is the authoritative representation of quantum computation.
 /// The standard library does not define a competing representation.
-pub use crate::quantum::ir as ir;
+pub use crate::quantum::ir;
 
 /// Canonical read-only quantum IR analysis.
 pub use crate::quantum::ir::analysis;
@@ -179,17 +178,8 @@ pub use crate::quantum::ir::scheduling;
 
 /// Canonical logical and physical qubit identity types.
 pub use crate::quantum::ir::qubit::{
-    validate_qubits,
-    validate_unique_qubits,
-    PhysicalQubitId,
-    Qubit,
-    QubitError,
-    QubitId,
-    QubitRange,
-    QubitRangeError,
-    QubitRef,
-    QubitRegister,
-    QubitState,
+    validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
+    QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
 
 // -----------------------------------------------------------------------------
@@ -198,12 +188,7 @@ pub use crate::quantum::ir::qubit::{
 
 /// Canonical standard gate representation and validation types.
 pub use crate::quantum::ir::gate::{
-    Gate,
-    GateError,
-    GateKind,
-    GateParameter,
-    GateResult,
-    OperandCount,
+    Gate, GateError, GateKind, GateParameter, GateResult, OperandCount,
 };
 
 // -----------------------------------------------------------------------------
@@ -212,16 +197,8 @@ pub use crate::quantum::ir::gate::{
 
 /// Canonical measurement operations and semantic types.
 pub use crate::quantum::ir::measurement::{
-    measure,
-    measure_x,
-    measure_y,
-    ClassicalBitId,
-    ClassicalRegister,
-    Measurement,
-    MeasurementBasis,
-    MeasurementError,
-    MeasurementGroup,
-    MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, ClassicalRegister, Measurement,
+    MeasurementBasis, MeasurementError, MeasurementGroup, MeasurementMode,
 };
 
 // -----------------------------------------------------------------------------
@@ -229,11 +206,7 @@ pub use crate::quantum::ir::measurement::{
 // -----------------------------------------------------------------------------
 
 /// Canonical circuit representation.
-pub use crate::quantum::ir::model::circuit::{
-    CircuitError,
-    CircuitMetadata,
-    QuantumCircuit,
-};
+pub use crate::quantum::ir::model::circuit::{CircuitError, CircuitMetadata, QuantumCircuit};
 
 /// Universal structured quantum program representation.
 pub use crate::quantum::ir::program::QuantumProgram;
@@ -253,16 +226,10 @@ pub use crate::quantum::ir::model::ModelKind;
 ///
 /// These are invocation or compilation policies, not universal
 /// machine-size or language limits.
-pub use crate::quantum::ir::core::limits::{
-    LimitsError,
-    QuantumIrLimits,
-};
+pub use crate::quantum::ir::core::limits::{LimitsError, QuantumIrLimits};
 
 /// Canonical quantum IR error types.
-pub use crate::quantum::ir::core::errors::{
-    IrError,
-    IrResult,
-};
+pub use crate::quantum::ir::core::errors::{IrError, IrResult};
 
 // -----------------------------------------------------------------------------
 // Canonical analysis API
@@ -270,12 +237,8 @@ pub use crate::quantum::ir::core::errors::{
 
 /// Canonical circuit and IR analysis functions and result types.
 pub use crate::quantum::ir::analysis::{
-    analyze,
-    analyze_with_limits,
-    basic_statistics,
-    basic_statistics_with_limits,
-    BasicCircuitStatistics,
-    CircuitStatistics,
+    analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+    BasicCircuitStatistics, CircuitStatistics,
 };
 
 // -----------------------------------------------------------------------------
@@ -288,51 +251,14 @@ pub use crate::quantum::ir::analysis::{
 /// module hierarchy and is not flattened into this prelude.
 pub mod prelude {
     pub use super::{
-        analyze,
-        analyze_with_limits,
-        basic_statistics,
-        basic_statistics_with_limits,
-        BasicCircuitStatistics,
-        CircuitError,
-        CircuitId,
-        CircuitMetadata,
-        CircuitStatistics,
-        ClassicalBitId,
-        ClassicalRegister,
-        Gate,
-        GateError,
-        GateKind,
-        GateParameter,
-        GateResult,
-        IrError,
-        IrResult,
-        IrVersion,
-        LimitsError,
-        Measurement,
-        MeasurementBasis,
-        MeasurementError,
-        MeasurementGroup,
-        MeasurementMode,
-        ModelKind,
-        OperandCount,
-        OperationId,
-        Parameter,
-        ParameterId,
-        PhysicalQubitId,
-        Qubit,
-        QubitError,
-        QubitId,
-        QubitRange,
-        QubitRangeError,
-        QubitRef,
-        QubitRegister,
-        QubitState,
-        QuantumCircuit,
-        QuantumIrLimits,
-        QuantumProgram,
-        RegionId,
-        SymbolId,
-        ValueId,
+        analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+        BasicCircuitStatistics, CircuitError, CircuitId, CircuitMetadata, CircuitStatistics,
+        ClassicalBitId, ClassicalRegister, Gate, GateError, GateKind, GateParameter, GateResult,
+        IrError, IrResult, IrVersion, LimitsError, Measurement, MeasurementBasis, MeasurementError,
+        MeasurementGroup, MeasurementMode, ModelKind, OperandCount, OperationId, Parameter,
+        ParameterId, PhysicalQubitId, QuantumCircuit, QuantumIrLimits, QuantumProgram, Qubit,
+        QubitError, QubitId, QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
+        RegionId, SymbolId, ValueId,
     };
 }
 

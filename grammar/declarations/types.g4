@@ -279,13 +279,13 @@ typeDeclarationPrefix
  */
 
 typeDeclarationGenerics
-    : LESS_THAN
+    : LESS
       typeDeclarationGenericParameter
       (
           COMMA
           typeDeclarationGenericParameter
       )*
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -332,7 +332,7 @@ typeBoundList
  */
 
 typeGenericParameterDefault
-    : EQUALS
+    : ASSIGN
       typeExpression
     ;
 
@@ -395,7 +395,7 @@ typeParameterReference
  */
 
 typeDefinition
-    : EQUALS
+    : ASSIGN
       typeExpression
       SEMICOLON
     ;
@@ -428,7 +428,7 @@ typeAliasDeclaration
       IDENTIFIER
       typeDeclarationGenerics?
       typeDeclarationBounds?
-      EQUALS
+      ASSIGN
       typeExpression
       SEMICOLON
     ;
@@ -512,7 +512,7 @@ namedTypeExpression
 qualifiedTypeName
     : IDENTIFIER
       (
-          NAMESPACE_SEPARATOR
+          DOUBLE_COLON
           IDENTIFIER
       )*
     ;
@@ -536,9 +536,9 @@ qualifiedTypeName
 
 genericTypeExpression
     : qualifiedTypeName
-      LESS_THAN
+      LESS
       typeArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -558,9 +558,9 @@ typeArgumentList
  */
 
 parenthesizedTypeExpression
-    : LEFT_PAREN
+    : LPAREN
       typeExpression
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -573,7 +573,7 @@ parenthesizedTypeExpression
  */
 
 tupleTypeExpression
-    : LEFT_PAREN
+    : LPAREN
       typeExpression
       COMMA
       (
@@ -583,7 +583,7 @@ tupleTypeExpression
               typeExpression
           )*
       )?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -613,13 +613,13 @@ tupleTypeExpression
 
 arrayTypeExpression
     : ARRAY
-      LESS_THAN
+      LESS
       typeExpression
       (
           COMMA
           typeExpression
       )*
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -634,9 +634,9 @@ arrayTypeExpression
 
 referenceTypeExpression
     : REFERENCE
-      LESS_THAN
+      LESS
       typeExpression
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -655,9 +655,9 @@ referenceTypeExpression
 
 functionTypeExpression
     : FN
-      LEFT_PAREN
+      LPAREN
       functionTypeParameterList?
-      RIGHT_PAREN
+      RPAREN
       functionTypeReturn?
     ;
 
@@ -672,7 +672,7 @@ functionTypeParameterList
 
 
 functionTypeReturn
-    : ARROW
+    : THIN_ARROW
       typeExpression
     ;
 
@@ -697,9 +697,9 @@ annotation
 
 
 annotationArguments
-    : LEFT_PAREN
+    : LPAREN
       annotationArgumentList?
-      RIGHT_PAREN
+      RPAREN
     ;
 
 
@@ -730,11 +730,11 @@ annotationArgument
  */
 
 literal
-    : INTEGER_LITERAL
-    | DECIMAL_LITERAL
-    | STRING_LITERAL
-    | CHARACTER_LITERAL
-    | BOOLEAN_LITERAL
+    : INTEGER
+    | INTEGER
+    | STRING
+    | CHAR
+    | ( TRUE | FALSE )
     | QUANTUM_LITERAL
     | HARDWARE_LITERAL
     | DURATION_LITERAL

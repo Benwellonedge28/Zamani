@@ -171,14 +171,10 @@ pub enum MappingError {
     },
 
     /// The requested logical qubit has no physical assignment.
-    LogicalNotMapped {
-        logical: LogicalQubitId,
-    },
+    LogicalNotMapped { logical: LogicalQubitId },
 
     /// The requested physical qubit has no logical occupant.
-    PhysicalNotMapped {
-        physical: PhysicalQubitId,
-    },
+    PhysicalNotMapped { physical: PhysicalQubitId },
 
     /// A mapping mutation would assign two logical qubits to one physical
     /// location.
@@ -189,35 +185,25 @@ pub enum MappingError {
     },
 
     /// A mapping invariant was violated.
-    InvariantViolation {
-        message: String,
-    },
+    InvariantViolation { message: String },
 
     /// A permutation contained the same physical endpoint more than once in a
     /// single atomic operation where that would make the requested operation
     /// ambiguous.
-    InvalidPermutation {
-        message: String,
-    },
+    InvalidPermutation { message: String },
 
     /// A requested batch operation exceeded the caller's configured limit.
     ///
     /// The mapping itself does not impose an arbitrary global qubit limit.
     /// This variant exists so higher-level bounded APIs can use the same
     /// mapping error vocabulary without introducing a second type.
-    OperationLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    OperationLimitExceeded { requested: usize, maximum: usize },
 }
 
 impl fmt::Display for MappingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::LogicalAlreadyMapped {
-                logical,
-                physical,
-            } => write!(
+            Self::LogicalAlreadyMapped { logical, physical } => write!(
                 formatter,
                 "logical qubit {logical} is already mapped to physical qubit {physical}"
             ),
@@ -253,10 +239,7 @@ impl fmt::Display for MappingError {
                 write!(formatter, "invalid physical permutation: {message}")
             }
 
-            Self::OperationLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::OperationLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "mapping operation contains {requested} entries, exceeding maximum {maximum}"
             ),
@@ -265,6 +248,58 @@ impl fmt::Display for MappingError {
 }
 
 impl std::error::Error for MappingError {}
+
+impl From<MappingError> for crate::quantum::routing::errors::RoutingError {
+    fn from(error: MappingError) -> Self {
+        use crate::quantum::routing::errors::{
+            MappingError as CanonicalMappingError, ResourceError, RoutingErrorKind,
+        };
+
+        let kind = match error {
+            MappingError::LogicalAlreadyMapped { logical, .. } => {
+                CanonicalMappingError::LogicalAlreadyMapped {
+                    logical: logical.to_string(),
+                }
+            }
+            MappingError::PhysicalAlreadyMapped { physical, .. } => {
+                CanonicalMappingError::PhysicalAlreadyAssigned {
+                    physical: physical.index(),
+                }
+            }
+            MappingError::LogicalNotMapped { logical } => {
+                CanonicalMappingError::UnknownLogicalQubit {
+                    logical: logical.to_string(),
+                }
+            }
+            MappingError::PhysicalNotMapped { physical } => {
+                CanonicalMappingError::UnknownPhysicalQubit {
+                    physical: physical.index(),
+                }
+            }
+            MappingError::PhysicalCollision {
+                physical,
+                requested,
+                ..
+            } => CanonicalMappingError::Collision {
+                logical: requested.to_string(),
+                physical: physical.index(),
+            },
+            MappingError::InvariantViolation { message } => {
+                CanonicalMappingError::Inconsistent { detail: message }
+            }
+            MappingError::InvalidPermutation { message } => {
+                CanonicalMappingError::InvalidPermutation { detail: message }
+            }
+            MappingError::OperationLimitExceeded { maximum, .. } => {
+                return Self::new(RoutingErrorKind::Resource(
+                    ResourceError::OperationLimitExceeded { limit: maximum },
+                ));
+            }
+        };
+
+        Self::new(RoutingErrorKind::Mapping(kind))
+    }
+}
 
 // =============================================================================
 // Mapping snapshot
@@ -308,19 +343,13 @@ impl QubitMappingSnapshot {
 
     /// Looks up a logical qubit in the snapshot.
     #[must_use]
-    pub fn physical_of(
-        &self,
-        logical: LogicalQubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_of(&self, logical: LogicalQubitId) -> Option<PhysicalQubitId> {
         self.logical_to_physical.get(&logical).copied()
     }
 
     /// Looks up a physical qubit in the snapshot.
     #[must_use]
-    pub fn logical_at(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<LogicalQubitId> {
+    pub fn logical_at(&self, physical: PhysicalQubitId) -> Option<LogicalQubitId> {
         self.physical_to_logical.get(&physical).copied()
     }
 
@@ -329,9 +358,7 @@ impl QubitMappingSnapshot {
     /// Sorting is performed at the API boundary rather than depending on
     /// `HashMap` iteration order.
     #[must_use]
-    pub fn logical_to_physical(
-        &self,
-    ) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
+    pub fn logical_to_physical(&self) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
         let mut entries: Vec<_> = self
             .logical_to_physical
             .iter()
@@ -344,9 +371,7 @@ impl QubitMappingSnapshot {
 
     /// Returns deterministic physical-to-logical assignments.
     #[must_use]
-    pub fn physical_to_logical(
-        &self,
-    ) -> Vec<(PhysicalQubitId, LogicalQubitId)> {
+    pub fn physical_to_logical(&self) -> Vec<(PhysicalQubitId, LogicalQubitId)> {
         let mut entries: Vec<_> = self
             .physical_to_logical
             .iter()
@@ -462,9 +487,11 @@ impl QubitMapping {
     ///
     /// The construction is transactional: if any assignment is invalid, no
     /// partially constructed mapping is returned.
-    pub fn from_assignments<I>(
-        assignments: I,
-    ) -> Result<Self, MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `assign` fails.
+    pub fn from_assignments<I>(assignments: I) -> Result<Self, MappingError>
     where
         I: IntoIterator<Item = (LogicalQubitId, PhysicalQubitId)>,
     {
@@ -477,11 +504,48 @@ impl QubitMapping {
         Ok(mapping)
     }
 
+    /// Creates a mapping from logical/physical pairs and checks that every
+    /// physical qubit exists in `topology`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `from_assignments` or `validate_against` fails.
+    pub fn from_pairs<I>(
+        pairs: I,
+        topology: &crate::quantum::routing::topology::PhysicalTopology,
+    ) -> Result<Self, MappingError>
+    where
+        I: IntoIterator<Item = (LogicalQubitId, PhysicalQubitId)>,
+    {
+        let mapping = Self::from_assignments(pairs)?;
+
+        mapping.validate_against(topology)?;
+
+        Ok(mapping)
+    }
+
+    /// Validates the mapping and checks that every physical qubit it uses
+    /// exists in `topology`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when validation finds a violated invariant.
+    pub fn validate_against(
+        &self,
+        topology: &crate::quantum::routing::topology::PhysicalTopology,
+    ) -> Result<(), MappingError> {
+        self.validate_with(|physical| topology.contains(physical))
+    }
+
     /// Creates a mapping from an iterator with a caller-supplied operation
     /// bound.
     ///
     /// This is useful at compiler/security boundaries where input may be
     /// externally generated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: A requested batch operation exceeded the caller's configured limit; or when `assign` fails.
     pub fn from_assignments_with_limit<I>(
         assignments: I,
         maximum: usize,
@@ -491,15 +555,11 @@ impl QubitMapping {
     {
         let mut mapping = Self::new();
 
-        for (count, (logical, physical)) in assignments.into_iter().enumerate()
-        {
+        for (count, (logical, physical)) in assignments.into_iter().enumerate() {
             let requested = count + 1;
 
             if requested > maximum {
-                return Err(MappingError::OperationLimitExceeded {
-                    requested,
-                    maximum,
-                });
+                return Err(MappingError::OperationLimitExceeded { requested, maximum });
             }
 
             mapping.assign(logical, physical)?;
@@ -538,23 +598,21 @@ impl QubitMapping {
 
     /// Returns the physical location of a logical qubit.
     #[must_use]
-    pub fn physical_of(
-        &self,
-        logical: LogicalQubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_of(&self, logical: LogicalQubitId) -> Option<PhysicalQubitId> {
         self.logical_to_physical.get(&logical).copied()
     }
 
     /// Returns the logical qubit currently occupying a physical location.
     #[must_use]
-    pub fn logical_at(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<LogicalQubitId> {
+    pub fn logical_at(&self, physical: PhysicalQubitId) -> Option<LogicalQubitId> {
         self.physical_to_logical.get(&physical).copied()
     }
 
     /// Returns the physical location of a logical qubit or an explicit error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit has no mapping.
     pub fn require_physical(
         &self,
         logical: LogicalQubitId,
@@ -564,6 +622,10 @@ impl QubitMapping {
     }
 
     /// Returns the logical qubit at a physical location or an explicit error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the physical qubit has no logical owner.
     pub fn require_logical(
         &self,
         physical: PhysicalQubitId,
@@ -581,9 +643,7 @@ impl QubitMapping {
     /// `HashMap` iteration order is intentionally not exposed as a semantic
     /// ordering.
     #[must_use]
-    pub fn logical_to_physical(
-        &self,
-    ) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
+    pub fn logical_to_physical(&self) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
         let mut entries: Vec<_> = self
             .logical_to_physical
             .iter()
@@ -596,9 +656,7 @@ impl QubitMapping {
 
     /// Returns deterministic physical-to-logical assignments.
     #[must_use]
-    pub fn physical_to_logical(
-        &self,
-    ) -> Vec<(PhysicalQubitId, LogicalQubitId)> {
+    pub fn physical_to_logical(&self) -> Vec<(PhysicalQubitId, LogicalQubitId)> {
         let mut entries: Vec<_> = self
             .physical_to_logical
             .iter()
@@ -612,8 +670,7 @@ impl QubitMapping {
     /// Returns all mapped logical qubits in deterministic order.
     #[must_use]
     pub fn logical_qubits(&self) -> Vec<LogicalQubitId> {
-        let mut qubits: Vec<_> =
-            self.logical_to_physical.keys().copied().collect();
+        let mut qubits: Vec<_> = self.logical_to_physical.keys().copied().collect();
 
         qubits.sort_unstable();
         qubits
@@ -622,8 +679,7 @@ impl QubitMapping {
     /// Returns all occupied physical qubits in deterministic order.
     #[must_use]
     pub fn physical_qubits(&self) -> Vec<PhysicalQubitId> {
-        let mut qubits: Vec<_> =
-            self.physical_to_logical.keys().copied().collect();
+        let mut qubits: Vec<_> = self.physical_to_logical.keys().copied().collect();
 
         qubits.sort_unstable();
         qubits
@@ -645,23 +701,23 @@ impl QubitMapping {
     /// This is intentional. `PhysicalQubitId(123)` may be a perfectly valid
     /// mapping primitive even if a particular hardware topology does not have
     /// qubit 123. The topology layer owns that distinction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit is already mapped to another physical qubit; the physical qubit is already owned by another logical qubit.
     pub fn assign(
         &mut self,
         logical: LogicalQubitId,
         physical: PhysicalQubitId,
     ) -> Result<(), MappingError> {
-        if let Some(&existing_physical) =
-            self.logical_to_physical.get(&logical)
-        {
+        if let Some(&existing_physical) = self.logical_to_physical.get(&logical) {
             return Err(MappingError::LogicalAlreadyMapped {
                 logical,
                 physical: existing_physical,
             });
         }
 
-        if let Some(&existing_logical) =
-            self.physical_to_logical.get(&physical)
-        {
+        if let Some(&existing_logical) = self.physical_to_logical.get(&physical) {
             return Err(MappingError::PhysicalAlreadyMapped {
                 physical,
                 logical: existing_logical,
@@ -686,6 +742,10 @@ impl QubitMapping {
     /// ```
     ///
     /// The mapping module therefore does not need to import `Topology`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: an internal mapping invariant has been violated.
     pub fn assign_checked<F>(
         &mut self,
         logical: LogicalQubitId,
@@ -710,10 +770,11 @@ impl QubitMapping {
     /// Assigns a sequence of logical qubits to physical qubits atomically.
     ///
     /// If any assignment fails, the original mapping remains unchanged.
-    pub fn assign_many<I>(
-        &mut self,
-        assignments: I,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when the input violates this function's preconditions.
+    pub fn assign_many<I>(&mut self, assignments: I) -> Result<(), MappingError>
     where
         I: IntoIterator<Item = (LogicalQubitId, PhysicalQubitId)>,
     {
@@ -731,6 +792,10 @@ impl QubitMapping {
 
     /// Assigns a sequence of logical qubits to physical qubits atomically and
     /// validates every physical identifier through a caller-supplied predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: an internal mapping invariant has been violated.
     pub fn assign_many_checked<I, F>(
         &mut self,
         assignments: I,
@@ -770,6 +835,10 @@ impl QubitMapping {
     /// Removes the mapping for a logical qubit.
     ///
     /// Returns the physical location that was released.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit has no mapping; an internal mapping invariant has been violated; or when `remove` fails.
     pub fn unassign_logical(
         &mut self,
         logical: LogicalQubitId,
@@ -803,6 +872,10 @@ impl QubitMapping {
     /// Removes the mapping occupying a physical qubit.
     ///
     /// Returns the logical qubit that was released.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the physical qubit has no logical owner; an internal mapping invariant has been violated; or when `remove` fails.
     pub fn unassign_physical(
         &mut self,
         physical: PhysicalQubitId,
@@ -858,6 +931,10 @@ impl QubitMapping {
     /// ```
     ///
     /// It fails if the target is already occupied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: A mapping mutation would assign two logical qubits to one physical location; an internal mapping invariant has been violated; or when `require_physical` fails.
     pub fn move_logical(
         &mut self,
         logical: LogicalQubitId,
@@ -877,8 +954,7 @@ impl QubitMapping {
             });
         }
 
-        let removed_forward =
-            self.logical_to_physical.remove(&logical);
+        let removed_forward = self.logical_to_physical.remove(&logical);
 
         if removed_forward != Some(source) {
             if let Some(previous) = removed_forward {
@@ -936,6 +1012,10 @@ impl QubitMapping {
     /// ```
     ///
     /// No gate is generated here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when the input violates this function's preconditions.
     pub fn swap_physical(
         &mut self,
         a: PhysicalQubitId,
@@ -951,13 +1031,9 @@ impl QubitMapping {
         match (logical_a, logical_b) {
             (None, None) => Ok(()),
 
-            (Some(logical), None) => {
-                self.move_occupied_physical(a, b, logical)
-            }
+            (Some(logical), None) => self.move_occupied_physical(a, b, logical),
 
-            (None, Some(logical)) => {
-                self.move_occupied_physical(b, a, logical)
-            }
+            (None, Some(logical)) => self.move_occupied_physical(b, a, logical),
 
             (Some(logical_a), Some(logical_b)) => {
                 self.logical_to_physical.insert(logical_a, b);
@@ -979,8 +1055,7 @@ impl QubitMapping {
         target: PhysicalQubitId,
         logical: LogicalQubitId,
     ) -> Result<(), MappingError> {
-        let reverse_source =
-            self.physical_to_logical.get(&source).copied();
+        let reverse_source = self.physical_to_logical.get(&source).copied();
 
         if reverse_source != Some(logical) {
             return Err(MappingError::InvariantViolation {
@@ -991,8 +1066,7 @@ impl QubitMapping {
             });
         }
 
-        let forward_source =
-            self.logical_to_physical.get(&logical).copied();
+        let forward_source = self.logical_to_physical.get(&logical).copied();
 
         if forward_source != Some(source) {
             return Err(MappingError::InvariantViolation {
@@ -1005,9 +1079,7 @@ impl QubitMapping {
 
         if self.physical_to_logical.contains_key(&target) {
             return Err(MappingError::InvariantViolation {
-                message: format!(
-                    "target physical qubit {target} is unexpectedly occupied"
-                ),
+                message: format!("target physical qubit {target} is unexpectedly occupied"),
             });
         }
 
@@ -1019,6 +1091,10 @@ impl QubitMapping {
     }
 
     /// Exchanges the physical locations of two logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when `require_physical` fails.
     pub fn swap_logical(
         &mut self,
         logical_a: LogicalQubitId,
@@ -1051,10 +1127,11 @@ impl QubitMapping {
     /// - speculative routing;
     /// - dynamic rerouting;
     /// - route replay.
-    pub fn apply_swaps<I>(
-        &mut self,
-        swaps: I,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when the change cannot be applied.
+    pub fn apply_swaps<I>(&mut self, swaps: I) -> Result<(), MappingError>
     where
         I: IntoIterator<Item = (PhysicalQubitId, PhysicalQubitId)>,
     {
@@ -1074,6 +1151,10 @@ impl QubitMapping {
     /// operation-count limit.
     ///
     /// This is useful when routing configuration provides `max_swaps`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: A requested batch operation exceeded the caller's configured limit.
     pub fn apply_swaps_with_limit<I>(
         &mut self,
         swaps: I,
@@ -1119,10 +1200,11 @@ impl QubitMapping {
     /// Repeated endpoints are legal here because sequential SWAP semantics are
     /// meaningful. The method therefore differs from an unordered edge-set
     /// validator.
-    pub fn apply_permutation<I>(
-        &mut self,
-        swaps: I,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] when the change cannot be applied.
+    pub fn apply_permutation<I>(&mut self, swaps: I) -> Result<(), MappingError>
     where
         I: IntoIterator<Item = (PhysicalQubitId, PhysicalQubitId)>,
     {
@@ -1160,10 +1242,11 @@ impl QubitMapping {
     /// The callback receives a mutable mapping. If it returns `Ok(T)`, all
     /// changes are retained. If it returns `Err(E)`, the mapping is restored
     /// automatically.
-    pub fn transaction<T, E, F>(
-        &mut self,
-        operation: F,
-    ) -> Result<T, E>
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub fn transaction<T, E, F>(&mut self, operation: F) -> Result<T, E>
     where
         F: FnOnce(&mut Self) -> Result<T, E>,
     {
@@ -1183,6 +1266,10 @@ impl QubitMapping {
     ///
     /// This is useful for development, strict verification, and algorithm
     /// implementations where a mutation may be complex.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingTransactionError`] in these cases: the callback returned success but produced an invalid mapping; the callback operation failed.
     pub fn transaction_checked<T, E, F>(
         &mut self,
         operation: F,
@@ -1197,9 +1284,7 @@ impl QubitMapping {
                 if let Err(error) = self.validate() {
                     self.restore(snapshot);
 
-                    return Err(MappingTransactionError::Invariant(
-                        error,
-                    ));
+                    return Err(MappingTransactionError::Invariant(error));
                 }
 
                 Ok(value)
@@ -1220,10 +1305,12 @@ impl QubitMapping {
     ///
     /// This operation does not validate hardware topology. It only verifies
     /// the mathematical consistency of the mapping itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: an internal mapping invariant has been violated.
     pub fn validate(&self) -> Result<(), MappingError> {
-        if self.logical_to_physical.len()
-            != self.physical_to_logical.len()
-        {
+        if self.logical_to_physical.len() != self.physical_to_logical.len() {
             return Err(MappingError::InvariantViolation {
                 message: format!(
                     "forward mapping contains {} entries while reverse mapping \
@@ -1286,10 +1373,11 @@ impl QubitMapping {
     ///
     /// This is the stable integration point for `topology.rs` and
     /// `hardware/`.
-    pub fn validate_with<F>(
-        &self,
-        physical_exists: F,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: an internal mapping invariant has been violated; or when `validate` fails.
+    pub fn validate_with<F>(&self, physical_exists: F) -> Result<(), MappingError>
     where
         F: Fn(PhysicalQubitId) -> bool,
     {
@@ -1310,10 +1398,11 @@ impl QubitMapping {
     }
 
     /// Validates that a logical qubit collection is completely mapped.
-    pub fn validate_logical_qubits<I>(
-        &self,
-        logical_qubits: I,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the logical qubit has no mapping.
+    pub fn validate_logical_qubits<I>(&self, logical_qubits: I) -> Result<(), MappingError>
     where
         I: IntoIterator<Item = LogicalQubitId>,
     {
@@ -1332,10 +1421,11 @@ impl QubitMapping {
     /// This means every supplied physical identifier is present in the
     /// mapping's physical namespace, not that the hardware itself contains the
     /// qubit.
-    pub fn validate_physical_qubits<I>(
-        &self,
-        physical_qubits: I,
-    ) -> Result<(), MappingError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MappingError`] in these cases: the physical qubit has no logical owner.
+    pub fn validate_physical_qubits<I>(&self, physical_qubits: I) -> Result<(), MappingError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
     {
@@ -1431,10 +1521,7 @@ impl<E: fmt::Display> fmt::Display for MappingTransactionError<E> {
             }
 
             Self::Invariant(error) => {
-                write!(
-                    formatter,
-                    "mapping transaction violated invariant: {error}"
-                )
+                write!(formatter, "mapping transaction violated invariant: {error}")
             }
         }
     }
@@ -1494,15 +1581,9 @@ mod tests {
             .assign(logical(0), physical(4))
             .expect("assignment should succeed");
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(4))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(4)));
 
-        assert_eq!(
-            mapping.logical_at(physical(4)),
-            Some(logical(0))
-        );
+        assert_eq!(mapping.logical_at(physical(4)), Some(logical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1527,10 +1608,7 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1555,10 +1633,7 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(0)));
 
         assert_eq!(mapping.physical_of(logical(1)), None);
 
@@ -1603,16 +1678,10 @@ mod tests {
             .move_logical(logical(0), physical(5))
             .expect("destination should be empty");
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(5))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(5)));
 
         assert_eq!(mapping.logical_at(physical(0)), None);
-        assert_eq!(
-            mapping.logical_at(physical(5)),
-            Some(logical(0))
-        );
+        assert_eq!(mapping.logical_at(physical(5)), Some(logical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1634,10 +1703,7 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1650,25 +1716,13 @@ mod tests {
             .swap_physical(physical(0), physical(2))
             .expect("swap should succeed");
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(2))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(2)));
 
-        assert_eq!(
-            mapping.physical_of(logical(2)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(2)), Some(physical(0)));
 
-        assert_eq!(
-            mapping.logical_at(physical(0)),
-            Some(logical(2))
-        );
+        assert_eq!(mapping.logical_at(physical(0)), Some(logical(2)));
 
-        assert_eq!(
-            mapping.logical_at(physical(2)),
-            Some(logical(0))
-        );
+        assert_eq!(mapping.logical_at(physical(2)), Some(logical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1685,16 +1739,10 @@ mod tests {
             .swap_physical(physical(0), physical(5))
             .expect("swap with empty location should succeed");
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(5))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(5)));
 
         assert_eq!(mapping.logical_at(physical(0)), None);
-        assert_eq!(
-            mapping.logical_at(physical(5)),
-            Some(logical(0))
-        );
+        assert_eq!(mapping.logical_at(physical(5)), Some(logical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1732,15 +1780,9 @@ mod tests {
             .swap_logical(logical(0), logical(2))
             .expect("logical swap should succeed");
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(2))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(2)));
 
-        assert_eq!(
-            mapping.physical_of(logical(2)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(2)), Some(physical(0)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1750,10 +1792,7 @@ mod tests {
         let mut mapping = mapping_with_three();
         let before = mapping.clone();
 
-        let result = mapping.apply_swaps([
-            (physical(0), physical(1)),
-            (physical(2), physical(99)),
-        ]);
+        let result = mapping.apply_swaps([(physical(0), physical(1)), (physical(2), physical(99))]);
 
         assert!(result.is_ok());
 
@@ -1770,13 +1809,7 @@ mod tests {
         let before = mapping.clone();
 
         let error = mapping
-            .apply_swaps_with_limit(
-                [
-                    (physical(0), physical(1)),
-                    (physical(1), physical(2)),
-                ],
-                1,
-            )
+            .apply_swaps_with_limit([(physical(0), physical(1)), (physical(1), physical(2))], 1)
             .expect_err("second operation exceeds limit");
 
         assert_eq!(
@@ -1809,15 +1842,9 @@ mod tests {
 
         mapping.restore(snapshot);
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(0)));
 
-        assert_eq!(
-            mapping.physical_of(logical(2)),
-            Some(physical(2))
-        );
+        assert_eq!(mapping.physical_of(logical(2)), Some(physical(2)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1827,14 +1854,13 @@ mod tests {
         let mut mapping = mapping_with_three();
         let before = mapping.clone();
 
-        let result: Result<(), &'static str> =
-            mapping.transaction(|mapping| {
-                mapping
-                    .swap_physical(physical(0), physical(2))
-                    .expect("swap should succeed");
+        let result: Result<(), &'static str> = mapping.transaction(|mapping| {
+            mapping
+                .swap_physical(physical(0), physical(2))
+                .expect("swap should succeed");
 
-                Err("speculative route rejected")
-            });
+            Err("speculative route rejected")
+        });
 
         assert_eq!(result, Err("speculative route rejected"));
         assert_eq!(mapping, before);
@@ -1844,21 +1870,17 @@ mod tests {
     fn transaction_commits_on_success() {
         let mut mapping = mapping_with_three();
 
-        let result: Result<(), &'static str> =
-            mapping.transaction(|mapping| {
-                mapping
-                    .swap_physical(physical(0), physical(2))
-                    .expect("swap should succeed");
+        let result: Result<(), &'static str> = mapping.transaction(|mapping| {
+            mapping
+                .swap_physical(physical(0), physical(2))
+                .expect("swap should succeed");
 
-                Ok(())
-            });
+            Ok(())
+        });
 
         assert_eq!(result, Ok(()));
 
-        assert_eq!(
-            mapping.physical_of(logical(0)),
-            Some(physical(2))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(2)));
 
         assert!(mapping.validate().is_ok());
     }
@@ -1867,8 +1889,8 @@ mod tests {
     fn checked_transaction_commits_valid_state() {
         let mut mapping = mapping_with_three();
 
-        let result: Result<(), MappingTransactionError<&'static str>> =
-            mapping.transaction_checked(|mapping| {
+        let result: Result<(), MappingTransactionError<&'static str>> = mapping
+            .transaction_checked(|mapping| {
                 mapping
                     .swap_physical(physical(0), physical(1))
                     .map_err(|_| "swap failed")?;
@@ -1920,11 +1942,9 @@ mod tests {
 
     #[test]
     fn differences_are_deterministic() {
-        let first = QubitMapping::from_assignments([
-            (logical(0), physical(0)),
-            (logical(1), physical(1)),
-        ])
-        .expect("mapping should be valid");
+        let first =
+            QubitMapping::from_assignments([(logical(0), physical(0)), (logical(1), physical(1))])
+                .expect("mapping should be valid");
 
         let second = QubitMapping::from_assignments([
             (logical(0), physical(2)),
@@ -1947,10 +1967,7 @@ mod tests {
         let mut mapping = mapping_with_three();
         let before = mapping.clone();
 
-        let result = mapping.assign_many([
-            (logical(3), physical(3)),
-            (logical(4), physical(1)),
-        ]);
+        let result = mapping.assign_many([(logical(3), physical(3)), (logical(4), physical(1))]);
 
         assert!(result.is_err());
         assert_eq!(mapping, before);
@@ -1962,25 +1979,14 @@ mod tests {
         let mut mapping = QubitMapping::new();
 
         mapping
-            .assign_checked(
-                logical(0),
-                physical(4),
-                |physical| physical.index() < 8,
-            )
+            .assign_checked(logical(0), physical(4), |physical| physical.index() < 8)
             .expect("p4 belongs to the supplied domain");
 
         let error = mapping
-            .assign_checked(
-                logical(1),
-                physical(99),
-                |physical| physical.index() < 8,
-            )
+            .assign_checked(logical(1), physical(99), |physical| physical.index() < 8)
             .expect_err("p99 is outside the supplied domain");
 
-        assert!(matches!(
-            error,
-            MappingError::InvariantViolation { .. }
-        ));
+        assert!(matches!(error, MappingError::InvariantViolation { .. }));
 
         assert!(mapping.validate().is_ok());
     }
@@ -2029,17 +2035,13 @@ mod tests {
 
     #[test]
     fn equivalent_mappings_are_equal_semantically() {
-        let first = QubitMapping::from_assignments([
-            (logical(0), physical(4)),
-            (logical(1), physical(2)),
-        ])
-        .expect("mapping should be valid");
+        let first =
+            QubitMapping::from_assignments([(logical(0), physical(4)), (logical(1), physical(2))])
+                .expect("mapping should be valid");
 
-        let second = QubitMapping::from_assignments([
-            (logical(1), physical(2)),
-            (logical(0), physical(4)),
-        ])
-        .expect("mapping should be valid");
+        let second =
+            QubitMapping::from_assignments([(logical(1), physical(2)), (logical(0), physical(4))])
+                .expect("mapping should be valid");
 
         assert!(first.equivalent(&second));
         assert!(!first.differs_from(&second));

@@ -52,7 +52,7 @@
 //! - Checks that a clean focused-stage report is not described as proof
 //!   of complete program validity.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Production verification algorithms.
 //! - A parallel IR representation, verifier, diagnostic system, or schema.
@@ -112,24 +112,13 @@
 // Canonical verifier APIs
 // =============================================================================
 
-use crate::zuir::verify::control_flow::{
-    verify_control_flow,
-    ControlFlowInput,
-};
+use crate::zuir::verify::control_flow::{verify_control_flow, ControlFlowInput};
 
-use crate::zuir::verify::dominance::{
-    verify_dominance,
-    DominanceInput,
-};
+use crate::zuir::verify::dominance::{verify_dominance, DominanceInput};
 
-use crate::zuir::verify::full::{
-    FullVerificationReport,
-    VerificationStatus,
-};
+use crate::zuir::verify::full::{FullVerificationReport, VerificationStatus};
 
-use crate::zuir::verify::resources::{
-    verify_resources,
-};
+use crate::zuir::verify::resources::verify_resources;
 
 // =============================================================================
 // Empty control-flow views
@@ -298,17 +287,20 @@ fn full_verification_report_exposes_stable_machine_readable_findings() {
         );
     }
 
-    assert_eq!(report.count(
-        crate::zuir::verify::full::VerificationSeverity::Error
-    ), 0);
+    assert_eq!(
+        report.count(crate::zuir::verify::full::VerificationSeverity::Error),
+        0
+    );
 
-    assert_eq!(report.count(
-        crate::zuir::verify::full::VerificationSeverity::Warning
-    ), 0);
+    assert_eq!(
+        report.count(crate::zuir::verify::full::VerificationSeverity::Warning),
+        0
+    );
 
-    assert_eq!(report.count(
-        crate::zuir::verify::full::VerificationSeverity::Deferred
-    ), 0);
+    assert_eq!(
+        report.count(crate::zuir::verify::full::VerificationSeverity::Deferred),
+        0
+    );
 }
 
 // =============================================================================

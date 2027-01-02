@@ -519,26 +519,13 @@ pub mod reproducibility;
 // convenience surface for common callers without copying or wrapping their
 // implementation logic.
 
-pub use input::{
-    InputValidationPolicy,
-    InputValidator,
-};
+pub use input::{InputValidationPolicy, InputValidator};
 
-pub use statistical::{
-    StatisticalValidationPolicy,
-    StatisticalValidator,
-};
+pub use statistical::{StatisticalValidationPolicy, StatisticalValidator};
 
-pub use physical::{
-    PhysicalValidationError,
-    PhysicalValidationPolicy,
-    PhysicalValidationResult,
-};
+pub use physical::{PhysicalValidationError, PhysicalValidationPolicy, PhysicalValidationResult};
 
-pub use reproducibility::{
-    ReproducibilityValidationError,
-    ReproducibilityValidationPolicy,
-};
+pub use reproducibility::{ReproducibilityValidationError, ReproducibilityValidationPolicy};
 
 // =============================================================================
 // Stable validation prelude
@@ -565,15 +552,9 @@ pub use reproducibility::{
 /// ```
 pub mod prelude {
     pub use super::{
-        InputValidationPolicy,
-        InputValidator,
-        PhysicalValidationError,
-        PhysicalValidationPolicy,
-        PhysicalValidationResult,
-        ReproducibilityValidationError,
-        ReproducibilityValidationPolicy,
-        StatisticalValidationPolicy,
-        StatisticalValidator,
+        InputValidationPolicy, InputValidator, PhysicalValidationError, PhysicalValidationPolicy,
+        PhysicalValidationResult, ReproducibilityValidationError, ReproducibilityValidationPolicy,
+        StatisticalValidationPolicy, StatisticalValidator,
     };
 }
 
@@ -591,10 +572,7 @@ mod tests {
     #[test]
     fn production_input_validator_is_constructible() {
         let validator = InputValidator::production();
-        assert_eq!(
-            validator.policy(),
-            &InputValidationPolicy::production()
-        );
+        assert_eq!(validator.policy(), &InputValidationPolicy::production());
     }
 
     #[test]
@@ -627,22 +605,12 @@ mod tests {
 
     #[test]
     fn production_policies_are_valid() {
-        assert!(
-            InputValidationPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(InputValidationPolicy::production().validate().is_ok());
 
-        assert!(
-            StatisticalValidationPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(StatisticalValidationPolicy::production().validate().is_ok());
 
-        assert!(
-            ReproducibilityValidationPolicy::production()
-                .validate()
-                .is_ok()
-        );
+        assert!(ReproducibilityValidationPolicy::production()
+            .validate()
+            .is_ok());
     }
 }

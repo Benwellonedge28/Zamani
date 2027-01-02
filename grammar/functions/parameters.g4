@@ -820,7 +820,7 @@ parser grammar Parameters;
 
 options {
     tokenVocab = ZamaniTokens;
-};
+}
 
 
 /*

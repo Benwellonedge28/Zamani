@@ -164,7 +164,7 @@
 //!
 //! # External languages
 //!
-//! OpenQASM, QIR, Q#, Quil, Cirq and vendor-specific representations must not
+//! `OpenQASM`, QIR, Q#, Quil, Cirq and vendor-specific representations must not
 //! be represented by special variants here.
 //!
 //! External language frontends should translate their source-level names into
@@ -353,7 +353,7 @@ impl NamedType {
     ///
     /// No semantic lookup occurs.
     #[must_use]
-    pub fn new(path: TypePath) -> Self {
+    pub const fn new(path: TypePath) -> Self {
         Self {
             path,
             arguments: Vec::new(),
@@ -364,7 +364,7 @@ impl NamedType {
     ///
     /// The arguments are retained exactly in source order.
     #[must_use]
-    pub fn with_arguments(path: TypePath, arguments: Vec<TypeExpr>) -> Self {
+    pub const fn with_arguments(path: TypePath, arguments: Vec<TypeExpr>) -> Self {
         Self { path, arguments }
     }
 
@@ -379,7 +379,7 @@ impl NamedType {
 
     /// Returns the unresolved source-level path.
     #[must_use]
-    pub fn path(&self) -> &TypePath {
+    pub const fn path(&self) -> &TypePath {
         &self.path
     }
 
@@ -391,7 +391,7 @@ impl NamedType {
 
     /// Returns whether explicit generic arguments were supplied.
     #[must_use]
-    pub fn has_arguments(&self) -> bool {
+    pub const fn has_arguments(&self) -> bool {
         !self.arguments.is_empty()
     }
 
@@ -399,7 +399,7 @@ impl NamedType {
     ///
     /// This is a collection cardinality, not a language-level maximum.
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -425,7 +425,7 @@ impl NamedType {
     ///
     /// The path itself is not counted as a `TypeExpr` child.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.arguments.len()
     }
 
@@ -465,7 +465,12 @@ impl NamedType {
             return false;
         }
 
-        if self.path.segments().iter().any(|segment| segment.is_empty()) {
+        if self
+            .path
+            .segments()
+            .iter()
+            .any(super::type_expr::TypeName::is_empty)
+        {
             return false;
         }
 
@@ -476,6 +481,10 @@ impl NamedType {
     ///
     /// Generic argument validation is delegated to `TypeExpr::validate()` so
     /// that there is one canonical recursive validation implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NamedTypeValidationError`] in these cases: no path segments were supplied; a path contained an empty segment; a generic argument was structurally invalid.
     pub fn validate(
         &self,
         policy: super::type_expr::TypeValidationPolicy,
@@ -491,12 +500,12 @@ impl NamedType {
         }
 
         for (index, argument) in self.arguments.iter().enumerate() {
-            argument
-                .validate(policy)
-                .map_err(|source| NamedTypeValidationError::InvalidArgument {
+            argument.validate_with_policy(&policy).map_err(|source| {
+                NamedTypeValidationError::InvalidArgument {
                     index,
                     source: Box::new(source),
-                })?;
+                }
+            })?;
         }
 
         Ok(())
@@ -553,7 +562,7 @@ pub enum NamedTypeValidationError {
         index: usize,
 
         /// Underlying type-expression validation failure.
-        source: Box<super::type_expr::TypeExprValidationError>,
+        source: Box<super::type_expr::TypeExprError>,
     },
 }
 
@@ -563,7 +572,10 @@ impl fmt::Display for NamedTypeValidationError {
             Self::EmptyPath => formatter.write_str("named type path cannot be empty"),
 
             Self::EmptyPathSegment { index } => {
-                write!(formatter, "named type path contains an empty segment at index {index}")
+                write!(
+                    formatter,
+                    "named type path contains an empty segment at index {index}"
+                )
             }
 
             Self::InvalidArgument { index, source } => {
@@ -595,7 +607,7 @@ where
 
 /// Creates a named type from a source-level path.
 #[must_use]
-pub fn named_path(path: TypePath) -> NamedType {
+pub const fn named_path(path: TypePath) -> NamedType {
     NamedType::new(path)
 }
 
@@ -604,10 +616,7 @@ pub fn named_path(path: TypePath) -> NamedType {
 /// Generic arguments remain source-level `TypeExpr` values and are not
 /// resolved here.
 #[must_use]
-pub fn named_with_arguments(
-    path: TypePath,
-    arguments: Vec<TypeExpr>,
-) -> NamedType {
+pub const fn named_with_arguments(path: TypePath, arguments: Vec<TypeExpr>) -> NamedType {
     NamedType::with_arguments(path, arguments)
 }
 
@@ -663,10 +672,7 @@ mod tests {
             arguments: vec![TypeExpr::Identifier(TypePath::single("Int"))],
         };
 
-        let outer = NamedType::with_arguments(
-            TypePath::single("Container"),
-            vec![inner],
-        );
+        let outer = NamedType::with_arguments(TypePath::single("Container"), vec![inner]);
 
         assert_eq!(outer.to_string(), "Container<Vec<Int>>");
     }
@@ -691,12 +697,9 @@ mod tests {
 
         assert!(!ty.is_structurally_valid());
 
-        let result = ty.validate(Default::default());
+        let result = ty.validate(super::super::type_expr::TypeValidationPolicy::default());
 
-        assert_eq!(
-            result,
-            Err(NamedTypeValidationError::EmptyPath)
-        );
+        assert_eq!(result, Err(NamedTypeValidationError::EmptyPath));
     }
 
     #[test]
@@ -705,7 +708,7 @@ mod tests {
 
         assert!(!ty.is_structurally_valid());
 
-        let result = ty.validate(Default::default());
+        let result = ty.validate(super::super::type_expr::TypeValidationPolicy::default());
 
         assert_eq!(
             result,
@@ -737,10 +740,7 @@ mod tests {
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            NamedType::schema_version(),
-            NAMED_TYPE_SCHEMA_VERSION
-        );
+        assert_eq!(NamedType::schema_version(), NAMED_TYPE_SCHEMA_VERSION);
     }
 
     #[test]

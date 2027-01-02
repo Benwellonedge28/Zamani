@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -102,6 +101,10 @@ pub struct CoercionSite {
 
 impl CoercionSite {
     /// Constructs a site identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the input is empty, malformed or out of range.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -156,7 +159,7 @@ pub struct CoercionContext {
 impl CoercionContext {
     /// Creates a conservative context for the supplied semantic site.
     #[must_use]
-    pub fn new(site: CoercionSite) -> Self {
+    pub const fn new(site: CoercionSite) -> Self {
         Self {
             site,
             allow_lossy: false,
@@ -167,14 +170,14 @@ impl CoercionContext {
 
     /// Sets whether the active language profile permits lossy coercions.
     #[must_use]
-    pub fn with_lossy_coercions(mut self, allow: bool) -> Self {
+    pub const fn with_lossy_coercions(mut self, allow: bool) -> Self {
         self.allow_lossy = allow;
         self
     }
 
     /// Sets whether runtime-checked coercions may be selected.
     #[must_use]
-    pub fn with_runtime_checks(mut self, allow: bool) -> Self {
+    pub const fn with_runtime_checks(mut self, allow: bool) -> Self {
         self.allow_runtime_checks = allow;
         self
     }
@@ -185,7 +188,7 @@ impl CoercionContext {
     /// `Some(0)` is valid and allows a query to succeed only when it does
     /// not need to evaluate any registered rules.
     #[must_use]
-    pub fn with_rule_budget(mut self, budget: Option<usize>) -> Self {
+    pub const fn with_rule_budget(mut self, budget: Option<usize>) -> Self {
         self.max_rule_evaluations = budget;
         self
     }
@@ -214,7 +217,7 @@ pub struct CoercionProperties {
 impl CoercionProperties {
     /// Creates a value-preserving coercion that needs no runtime check.
     #[must_use]
-    pub fn preserving(priority: u64) -> Self {
+    pub const fn preserving(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: false,
@@ -225,7 +228,7 @@ impl CoercionProperties {
 
     /// Creates a value-preserving coercion that requires a runtime check.
     #[must_use]
-    pub fn checked(priority: u64) -> Self {
+    pub const fn checked(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: false,
@@ -238,7 +241,7 @@ impl CoercionProperties {
     ///
     /// Such a rule is not selected under the default context.
     #[must_use]
-    pub fn lossy(priority: u64) -> Self {
+    pub const fn lossy(priority: u64) -> Self {
         Self {
             priority,
             may_lose_information: true,
@@ -252,10 +255,7 @@ impl CoercionProperties {
     /// The caller remains responsible for validating those effects against
     /// the function's declared effects and the active authorization policy.
     #[must_use]
-    pub fn with_effects(
-        mut self,
-        effects: Vec<super::ty::QualifiedName>,
-    ) -> Self {
+    pub fn with_effects(mut self, effects: Vec<super::ty::QualifiedName>) -> Self {
         self.effects = effects;
         self
     }
@@ -275,9 +275,7 @@ pub enum RuleMatch {
     ///
     /// For example, a generic conversion rule might need a trait obligation
     /// or a symbolic constraint to be resolved first.
-    Undetermined {
-        reason: String,
-    },
+    Undetermined { reason: String },
 }
 
 /// A registered coercion rule.
@@ -286,7 +284,7 @@ pub enum RuleMatch {
 /// I/O, inspect hardware, execute source expressions, mutate global state,
 /// or use registration order to affect their result.
 ///
-/// A rule may inspect the full canonical SemanticType model. Generic,
+/// A rule may inspect the full canonical `SemanticType` model. Generic,
 /// domain-specific, and future conversion rules can therefore be added
 /// without modifying this registry's core implementation.
 ///
@@ -305,6 +303,10 @@ pub trait CoercionRule: Send + Sync {
     /// `Err` represents a rule implementation failure, not a normal
     /// incompatibility. The registry propagates it rather than silently
     /// treating a broken rule as if it did not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the rule itself fails; an incompatible coercion is a normal decision, not an error.
     fn evaluate(
         &self,
         source: &SemanticType,
@@ -349,20 +351,16 @@ pub enum CoercionDecision {
     Identity,
 
     /// Exactly one best-ranked direct conversion was established.
-    Convert(CoercionPlan),
+    Convert(Box<CoercionPlan>),
 
     /// No permitted implicit conversion was established.
     NoCoercion,
 
     /// At least one rule could not safely decide whether it applies.
-    Undetermined {
-        reasons: Vec<RuleIndeterminacy>,
-    },
+    Undetermined { reasons: Vec<RuleIndeterminacy> },
 
     /// Multiple applicable rules have the same best priority.
-    Ambiguous {
-        candidates: Vec<CoercionPlan>,
-    },
+    Ambiguous { candidates: Vec<CoercionPlan> },
 }
 
 /// Failures of the registry or its operational policy.
@@ -373,15 +371,9 @@ pub enum CoercionError {
     InvalidRuleId,
     DuplicateRuleId(String),
 
-    WorkBudgetExceeded {
-        budget: usize,
-        evaluated: usize,
-    },
+    WorkBudgetExceeded { budget: usize, evaluated: usize },
 
-    RuleFailure {
-        rule_id: String,
-        message: String,
-    },
+    RuleFailure { rule_id: String, message: String },
 }
 
 impl fmt::Display for CoercionError {
@@ -390,9 +382,7 @@ impl fmt::Display for CoercionError {
             Self::InvalidConfiguration(message) => {
                 write!(f, "invalid coercion configuration: {message}")
             }
-            Self::InvalidRuleId => {
-                f.write_str("coercion rule identifier must be non-empty")
-            }
+            Self::InvalidRuleId => f.write_str("coercion rule identifier must be non-empty"),
             Self::DuplicateRuleId(id) => {
                 write!(f, "duplicate coercion rule identifier `{id}`")
             }
@@ -404,10 +394,7 @@ impl fmt::Display for CoercionError {
                 )
             }
             Self::RuleFailure { rule_id, message } => {
-                write!(
-                    f,
-                    "coercion rule `{rule_id}` failed: {message}"
-                )
+                write!(f, "coercion rule `{rule_id}` failed: {message}")
             }
         }
     }
@@ -466,6 +453,10 @@ impl CoercionRegistry {
     }
 
     /// Registers a rule implementation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the entry is malformed or already registered.
     pub fn register<R>(&mut self, rule: R) -> Result<(), CoercionError>
     where
         R: CoercionRule + 'static,
@@ -478,10 +469,11 @@ impl CoercionRegistry {
     /// The registry owns the shared reference. The caller must ensure that
     /// the rule's behavior is deterministic and remains stable after
     /// registration.
-    pub fn register_shared(
-        &mut self,
-        rule: Arc<dyn CoercionRule>,
-    ) -> Result<(), CoercionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when the entry is malformed or already registered.
+    pub fn register_shared(&mut self, rule: Arc<dyn CoercionRule>) -> Result<(), CoercionError> {
         let id = rule.id().trim();
 
         if id.is_empty() {
@@ -508,6 +500,10 @@ impl CoercionRegistry {
     /// If any rule returns `Undetermined`, the result remains undetermined.
     /// Selecting a currently applicable candidate while ignoring another
     /// rule that could outrank it would be unsound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoercionError`] when `evaluate` fails.
     pub fn resolve(
         &self,
         source: &SemanticType,
@@ -536,21 +532,18 @@ impl CoercionRegistry {
         for (id, rule) in &self.rules {
             if let Some(budget) = context.max_rule_evaluations {
                 if evaluated >= budget {
-                    return Err(CoercionError::WorkBudgetExceeded {
-                        budget,
-                        evaluated,
-                    });
+                    return Err(CoercionError::WorkBudgetExceeded { budget, evaluated });
                 }
             }
 
             evaluated = evaluated.saturating_add(1);
 
-            let outcome = rule.evaluate(source, target, context).map_err(
-                |message| CoercionError::RuleFailure {
+            let outcome = rule.evaluate(source, target, context).map_err(|message| {
+                CoercionError::RuleFailure {
                     rule_id: id.clone(),
                     message,
-                },
-            )?;
+                }
+            })?;
 
             match outcome {
                 RuleMatch::NotApplicable => {}
@@ -570,9 +563,7 @@ impl CoercionRegistry {
                         continue;
                     }
 
-                    if properties.requires_runtime_check
-                        && !context.allow_runtime_checks
-                    {
+                    if properties.requires_runtime_check && !context.allow_runtime_checks {
                         continue;
                     }
 
@@ -617,15 +608,12 @@ impl CoercionRegistry {
 
         if best_count != 1 {
             return Ok(CoercionDecision::Ambiguous {
-                candidates: candidates
-                    .into_iter()
-                    .take(best_count)
-                    .collect(),
+                candidates: candidates.into_iter().take(best_count).collect(),
             });
         }
 
         // Exactly one candidate has the best priority.
-        Ok(CoercionDecision::Convert(candidates.remove(0)))
+        Ok(CoercionDecision::Convert(Box::new(candidates.remove(0))))
     }
 }
 
@@ -637,6 +625,10 @@ impl CoercionRegistry {
 /// in the wider type system stack-independent; callers must still apply
 /// the semantic subsystem's configured work/depth policies where needed.
 #[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm documents its own rule, so equal arms stay apart"
+)]
 pub fn type_is_incomplete(ty: &SemanticType) -> bool {
     let mut pending = vec![ty];
 
@@ -651,9 +643,10 @@ pub fn type_is_incomplete(ty: &SemanticType) -> bool {
                 pending.push(inner);
             }
 
-            SemanticType::Primitive(PrimitiveType::Float(
-                super::ty::FloatFormat::Extension { parameters, .. },
-            )) => {
+            SemanticType::Primitive(PrimitiveType::Float(super::ty::FloatFormat::Extension {
+                parameters,
+                ..
+            })) => {
                 pending.extend(parameters.iter());
             }
 
@@ -675,9 +668,7 @@ pub fn type_is_incomplete(ty: &SemanticType) -> bool {
             }
 
             SemanticType::Function {
-                parameters,
-                result,
-                ..
+                parameters, result, ..
             } => {
                 pending.extend(parameters.iter().map(|parameter| &parameter.ty));
                 pending.push(result);
@@ -818,12 +809,7 @@ mod tests {
         target: SemanticType,
         priority: u64,
     ) -> ExactTypeRule {
-        ExactTypeRule::new(
-            id,
-            source,
-            target,
-            CoercionProperties::preserving(priority),
-        )
+        ExactTypeRule::new(id, source, target, CoercionProperties::preserving(priority))
     }
 
     #[test]
@@ -843,11 +829,7 @@ mod tests {
         let registry = CoercionRegistry::new();
 
         let result = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         assert_eq!(result, CoercionDecision::NoCoercion);
@@ -867,11 +849,7 @@ mod tests {
             .expect("registration succeeds");
 
         let result = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         match result {
@@ -889,25 +867,12 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.same",
-                boolean(),
-                string(),
-                1,
-            ))
+            .register(exact_rule("test.same", boolean(), string(), 1))
             .expect("first registration succeeds");
 
-        let result = registry.register(exact_rule(
-            "test.same",
-            boolean(),
-            string(),
-            2,
-        ));
+        let result = registry.register(exact_rule("test.same", boolean(), string(), 2));
 
-        assert!(matches!(
-            result,
-            Err(CoercionError::DuplicateRuleId(_))
-        ));
+        assert!(matches!(result, Err(CoercionError::DuplicateRuleId(_))));
     }
 
     #[test]
@@ -915,29 +880,15 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.first",
-                boolean(),
-                string(),
-                10,
-            ))
+            .register(exact_rule("test.first", boolean(), string(), 10))
             .expect("registration succeeds");
 
         registry
-            .register(exact_rule(
-                "test.second",
-                boolean(),
-                string(),
-                10,
-            ))
+            .register(exact_rule("test.second", boolean(), string(), 10))
             .expect("registration succeeds");
 
         let result = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         match result {
@@ -954,29 +905,15 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.lower-preference",
-                boolean(),
-                string(),
-                20,
-            ))
+            .register(exact_rule("test.lower-preference", boolean(), string(), 20))
             .expect("registration succeeds");
 
         registry
-            .register(exact_rule(
-                "test.higher-preference",
-                boolean(),
-                string(),
-                5,
-            ))
+            .register(exact_rule("test.higher-preference", boolean(), string(), 5))
             .expect("registration succeeds");
 
         let result = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         match result {
@@ -1001,11 +938,7 @@ mod tests {
             .expect("registration succeeds");
 
         let result = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         assert_eq!(result, CoercionDecision::NoCoercion);
@@ -1025,11 +958,7 @@ mod tests {
             .expect("registration succeeds");
 
         let denied = registry
-            .resolve(
-                &boolean(),
-                &string(),
-                &CoercionContext::new(site()),
-            )
+            .resolve(&boolean(), &string(), &CoercionContext::new(site()))
             .expect("query succeeds");
 
         assert_eq!(denied, CoercionDecision::NoCoercion);
@@ -1044,7 +973,7 @@ mod tests {
 
         assert!(matches!(
             allowed,
-            CoercionDecision::Convert(CoercionPlan {
+            CoercionDecision::Convert(ref plan) if matches!(**plan, CoercionPlan {
                 properties: CoercionProperties {
                     requires_runtime_check: true,
                     ..
@@ -1059,12 +988,7 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.rule",
-                boolean(),
-                string(),
-                1,
-            ))
+            .register(exact_rule("test.rule", boolean(), string(), 1))
             .expect("registration succeeds");
 
         let result = registry.resolve(
@@ -1087,12 +1011,7 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.rule",
-                SemanticType::Error,
-                string(),
-                1,
-            ))
+            .register(exact_rule("test.rule", SemanticType::Error, string(), 1))
             .expect("registration succeeds");
 
         let result = registry
@@ -1103,10 +1022,7 @@ mod tests {
             )
             .expect("query returns an explicit decision");
 
-        assert!(matches!(
-            result,
-            CoercionDecision::Undetermined { .. }
-        ));
+        assert!(matches!(result, CoercionDecision::Undetermined { .. }));
     }
 
     #[test]
@@ -1114,26 +1030,13 @@ mod tests {
         let mut registry = CoercionRegistry::new();
 
         registry
-            .register(exact_rule(
-                "test.z",
-                boolean(),
-                string(),
-                1,
-            ))
+            .register(exact_rule("test.z", boolean(), string(), 1))
             .expect("registration succeeds");
 
         registry
-            .register(exact_rule(
-                "test.a",
-                boolean(),
-                string(),
-                2,
-            ))
+            .register(exact_rule("test.a", boolean(), string(), 2))
             .expect("registration succeeds");
 
-        assert_eq!(
-            registry.rule_ids(),
-            vec!["test.a", "test.z"]
-        );
+        assert_eq!(registry.rule_ids(), vec!["test.a", "test.z"]);
     }
 }

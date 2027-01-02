@@ -560,7 +560,7 @@ options {
  * lexer vocabulary before this grammar is composed.
  */
 hardwareCalibrationDeclaration
-    : K_CALIBRATION
+    : CALIBRATION
       hardwareCalibrationName?
       hardwareCalibrationTarget?
       hardwareCalibrationBody
@@ -587,7 +587,7 @@ hardwareCalibrationName
  * It is NOT a physical device identifier.
  */
 hardwareCalibrationTarget
-    : K_FOR
+    : FOR
       hardwareQualifiedName
     ;
 
@@ -628,7 +628,7 @@ hardwareCalibrationItem
  * ========================================================================== */
 
 hardwareCalibrationRequirement
-    : K_REQUIRES
+    : REQUIRES
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -639,7 +639,7 @@ hardwareCalibrationRequirement
  * ========================================================================== */
 
 hardwareCalibrationConstraint
-    : K_CONSTRAINT
+    : CONSTRAINT
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -650,7 +650,7 @@ hardwareCalibrationConstraint
  * ========================================================================== */
 
 hardwareCalibrationPreference
-    : K_PREFER
+    : PREFER
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -661,7 +661,7 @@ hardwareCalibrationPreference
  * ========================================================================== */
 
 hardwareCalibrationHint
-    : K_HINT
+    : HINT
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -732,7 +732,7 @@ hardwareCalibrationExpression
  *     capability calibration::freshness;
  */
 hardwareCalibrationCapability
-    : K_CAPABILITY
+    : CAPABILITY
       hardwareCalibrationReferenceExpression
       SEMICOLON
     ;
@@ -753,7 +753,7 @@ hardwareCalibrationReferenceExpression
  * It does NOT resolve a concrete snapshot.
  */
 hardwareCalibrationReference
-    : K_REFERENCE
+    : REFERENCE
       hardwareQualifiedName
       SEMICOLON
     ;
@@ -769,7 +769,7 @@ hardwareCalibrationReference
  */
 
 hardwareCalibrationSelector
-    : K_SELECT
+    : SELECT
       hardwareCalibrationSelectorBody
     ;
 
@@ -811,21 +811,21 @@ hardwareCalibrationPropertyOperator
 
 hardwareCalibrationPropertyName
     : IDENTIFIER
-    | K_AVAILABILITY
-    | K_CAPACITY
-    | K_CONFIDENCE
-    | K_ERROR
-    | K_FIDELITY
-    | K_FRESHNESS
-    | K_METHOD
-    | K_PROVENANCE
-    | K_REVISION
-    | K_SCHEMA
-    | K_SCOPE
-    | K_SOURCE
-    | K_STATUS
-    | K_UNCERTAINTY
-    | K_VALIDITY
+    | AVAILABILITY
+    | CAPACITY
+    | CONFIDENCE
+    | ERROR
+    | FIDELITY
+    | FRESHNESS
+    | METHOD
+    | PROVENANCE
+    | REVISION
+    | SCHEMA
+    | SCOPE
+    | SOURCE
+    | STATUS
+    | UNCERTAINTY
+    | VALIDITY
     ;
 
 
@@ -837,7 +837,7 @@ hardwareCalibrationPropertyName
  */
 
 hardwareCalibrationProfile
-    : K_PROFILE
+    : PROFILE
       IDENTIFIER
       hardwareCalibrationBody
     ;
@@ -851,7 +851,7 @@ hardwareCalibrationProfile
  */
 
 hardwareCalibrationContract
-    : K_CONTRACT
+    : CONTRACT
       IDENTIFIER
       hardwareCalibrationBody
     ;
@@ -863,7 +863,7 @@ hardwareCalibrationContract
  */
 
 hardwareCalibrationAssertion
-    : K_ASSERT
+    : ASSERT
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -935,7 +935,7 @@ hardwareCalibrationPropertyList
  */
 
 hardwareCalibrationEvidence
-    : K_EVIDENCE
+    : EVIDENCE
       hardwareCalibrationEvidenceBody
     ;
 
@@ -967,7 +967,7 @@ hardwareCalibrationEvidenceItem
  */
 
 hardwareCalibrationFreshness
-    : K_FRESHNESS
+    : FRESHNESS
       hardwareRelationOperator
       hardwareExpression
       SEMICOLON
@@ -980,7 +980,7 @@ hardwareCalibrationFreshness
  */
 
 hardwareCalibrationValidity
-    : K_VALIDITY
+    : VALIDITY
       hardwareRelationOperator
       hardwareExpression
       SEMICOLON
@@ -993,7 +993,7 @@ hardwareCalibrationValidity
  */
 
 hardwareCalibrationConfidence
-    : K_CONFIDENCE
+    : CONFIDENCE
       hardwareRelationOperator
       hardwareExpression
       SEMICOLON
@@ -1006,7 +1006,7 @@ hardwareCalibrationConfidence
  */
 
 hardwareCalibrationUncertainty
-    : K_UNCERTAINTY
+    : UNCERTAINTY
       hardwareRelationOperator
       hardwareExpression
       SEMICOLON
@@ -1019,7 +1019,7 @@ hardwareCalibrationUncertainty
  */
 
 hardwareCalibrationMethod
-    : K_METHOD
+    : METHOD
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1032,7 +1032,7 @@ hardwareCalibrationMethod
  */
 
 hardwareCalibrationProvenance
-    : K_PROVENANCE
+    : PROVENANCE
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1045,7 +1045,7 @@ hardwareCalibrationProvenance
  */
 
 hardwareCalibrationScope
-    : K_SCOPE
+    : SCOPE
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1058,7 +1058,7 @@ hardwareCalibrationScope
  */
 
 hardwareCalibrationRevision
-    : K_REVISION
+    : REVISION
       ASSIGN
       hardwareExpression
       SEMICOLON
@@ -1071,7 +1071,7 @@ hardwareCalibrationRevision
  */
 
 hardwareCalibrationSchema
-    : K_SCHEMA
+    : SCHEMA
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1084,7 +1084,7 @@ hardwareCalibrationSchema
  */
 
 hardwareCalibrationSource
-    : K_SOURCE
+    : SOURCE
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1097,7 +1097,7 @@ hardwareCalibrationSource
  */
 
 hardwareCalibrationStatus
-    : K_STATUS
+    : STATUS
       ASSIGN
       hardwareQualifiedName
       SEMICOLON
@@ -1115,7 +1115,7 @@ hardwareCalibrationStatus
  */
 
 hardwareCalibrationResource
-    : K_RESOURCE
+    : RESOURCE
       hardwareQualifiedName
       SEMICOLON
     ;
@@ -1135,7 +1135,7 @@ hardwareCalibrationResource
  */
 
 hardwareCalibrationCompatibility
-    : K_COMPATIBILITY
+    : COMPATIBILITY_KW
       hardwareCalibrationCondition
       SEMICOLON
     ;
@@ -1150,7 +1150,7 @@ hardwareCalibrationCompatibility
  */
 
 hardwareCalibrationCharacterization
-    : K_CHARACTERIZATION
+    : CHARACTERIZATION
       hardwareCalibrationCharacterizationBody
     ;
 

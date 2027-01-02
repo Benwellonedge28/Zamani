@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -139,15 +138,9 @@ use std::fmt;
 
 use crate::classical::concurrency::CancellationToken;
 
-use crate::compiler::parallel::dependencies::{
-    DependencyPlan,
-};
+use crate::compiler::parallel::dependencies::DependencyPlan;
 
-use crate::compiler::parallel::workers::{
-    WorkerPool,
-    WorkerPoolError,
-    WorkerTaskOutcome,
-};
+use crate::compiler::parallel::workers::{WorkerPool, WorkerPoolError, WorkerTaskOutcome};
 
 // ============================================================================
 // API VERSION
@@ -179,9 +172,7 @@ pub enum ScheduledUnitState<T, E> {
     ///
     /// Panics are reported by the worker executor when panic unwinding
     /// is enabled.
-    Panicked {
-        message: String,
-    },
+    Panicked { message: String },
 
     /// The compilation unit was not executed because one or more
     /// ordering prerequisites did not complete successfully.
@@ -204,10 +195,7 @@ impl<T, E> ScheduledUnitState<T, E> {
     /// Whether the unit failed during execution.
     #[must_use]
     pub fn is_failure(&self) -> bool {
-        matches!(
-            self,
-            Self::Failed(_) | Self::Panicked { .. }
-        )
+        matches!(self, Self::Failed(_) | Self::Panicked { .. })
     }
 
     /// Whether the unit was blocked by an unsuccessful prerequisite.
@@ -247,9 +235,7 @@ pub struct ScheduledUnitOutcome<T, E> {
 impl<T, E> ScheduledUnitOutcome<T, E> {
     /// Returns the stable compilation-unit identity.
     #[must_use]
-    pub fn unit(
-        &self,
-    ) -> &crate::compiler::context::dependency_context::CompilationUnitId {
+    pub fn unit(&self) -> &crate::compiler::context::dependency_context::CompilationUnitId {
         &self.unit
     }
 
@@ -280,9 +266,7 @@ impl<T, E> ScheduledUnitOutcome<T, E> {
 #[non_exhaustive]
 pub enum SchedulerError {
     /// The supplied dependency plan violates its public invariants.
-    InvalidDependencyPlan {
-        message: String,
-    },
+    InvalidDependencyPlan { message: String },
 
     /// Worker execution could not be established.
     WorkerPool(WorkerPoolError),
@@ -295,23 +279,15 @@ impl fmt::Display for SchedulerError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDependencyPlan { message } => {
-                write!(
-                    formatter,
-                    "invalid parallel dependency plan: {message}"
-                )
+                write!(formatter, "invalid parallel dependency plan: {message}")
             }
 
             Self::WorkerPool(error) => {
-                write!(
-                    formatter,
-                    "parallel worker execution failed: {error}"
-                )
+                write!(formatter, "parallel worker execution failed: {error}")
             }
 
             Self::CounterOverflow => {
-                formatter.write_str(
-                    "parallel scheduler accounting overflowed",
-                )
+                formatter.write_str("parallel scheduler accounting overflowed")
             }
         }
     }
@@ -435,9 +411,7 @@ impl<T, E> ScheduleReport<T, E> {
     /// An empty plan is considered successfully completed.
     #[must_use]
     pub fn is_success(&self) -> bool {
-        self.outcomes
-            .iter()
-            .all(|result| result.state.is_success())
+        self.outcomes.iter().all(|result| result.state.is_success())
     }
 
     /// Whether every unit has a final state other than cancellation.
@@ -576,16 +550,14 @@ impl ParallelScheduler {
             // ------------------------------------------------------------
 
             for unit in wave.units() {
-                let dependencies = plan
-                    .context()
-                    .ordering_dependencies_of(unit)
-                    .ok_or_else(|| {
-                        SchedulerError::InvalidDependencyPlan {
+                let dependencies =
+                    plan.context()
+                        .ordering_dependencies_of(unit)
+                        .ok_or_else(|| SchedulerError::InvalidDependencyPlan {
                             message: format!(
                                 "unit '{unit}' is absent from the canonical dependency context"
                             ),
-                        }
-                    })?;
+                        })?;
 
                 let mut unsuccessful_prerequisites = Vec::new();
 
@@ -629,20 +601,17 @@ impl ParallelScheduler {
             // Execute only the units declared ready by dependency analysis.
             // ------------------------------------------------------------
 
-            let execution = self.workers.execute(
-                ready_units.len(),
-                cancellation,
-                |index, token| {
-                    task(&ready_units[index], token)
-                },
-            )?;
+            let execution =
+                self.workers
+                    .execute(ready_units.len(), cancellation, |index, token| {
+                        task(&ready_units[index], token)
+                    })?;
 
             worker_threads_created = worker_threads_created
                 .checked_add(execution.worker_count())
                 .ok_or(SchedulerError::CounterOverflow)?;
 
-            maximum_workers_in_wave = maximum_workers_in_wave
-                .max(execution.worker_count());
+            maximum_workers_in_wave = maximum_workers_in_wave.max(execution.worker_count());
 
             started_units = started_units
                 .checked_add(execution.started_jobs())
@@ -655,35 +624,22 @@ impl ParallelScheduler {
             let worker_outcomes = execution.into_outcomes();
 
             if worker_outcomes.len() != ready_units.len() {
-                return Err(
-                    SchedulerError::InvalidDependencyPlan {
-                        message:
-                            "worker executor returned an unexpected outcome count"
-                                .to_owned(),
-                    },
-                );
+                return Err(SchedulerError::InvalidDependencyPlan {
+                    message: "worker executor returned an unexpected outcome count".to_owned(),
+                });
             }
 
-            for (unit, outcome) in ready_units
-                .into_iter()
-                .zip(worker_outcomes.into_iter())
-            {
+            for (unit, outcome) in ready_units.into_iter().zip(worker_outcomes.into_iter()) {
                 let state = match outcome {
-                    WorkerTaskOutcome::Completed(value) => {
-                        ScheduledUnitState::Completed(value)
-                    }
+                    WorkerTaskOutcome::Completed(value) => ScheduledUnitState::Completed(value),
 
-                    WorkerTaskOutcome::Failed(error) => {
-                        ScheduledUnitState::Failed(error)
-                    }
+                    WorkerTaskOutcome::Failed(error) => ScheduledUnitState::Failed(error),
 
                     WorkerTaskOutcome::Panicked { message } => {
                         ScheduledUnitState::Panicked { message }
                     }
 
-                    WorkerTaskOutcome::Cancelled => {
-                        ScheduledUnitState::Cancelled
-                    }
+                    WorkerTaskOutcome::Cancelled => ScheduledUnitState::Cancelled,
                 };
 
                 states.insert(unit, state);
@@ -702,13 +658,9 @@ impl ParallelScheduler {
             let state = if cancellation.is_cancelled() {
                 ScheduledUnitState::Cancelled
             } else {
-                return Err(
-                    SchedulerError::InvalidDependencyPlan {
-                        message: format!(
-                            "unit '{unit}' was not assigned a final scheduler state"
-                        ),
-                    },
-                );
+                return Err(SchedulerError::InvalidDependencyPlan {
+                    message: format!("unit '{unit}' was not assigned a final scheduler state"),
+                });
             };
 
             states.insert(unit.clone(), state);
@@ -721,13 +673,12 @@ impl ParallelScheduler {
         let mut outcomes = Vec::with_capacity(plan.unit_count());
 
         for unit in plan.ordered_units() {
-            let state = states.remove(unit).ok_or_else(|| {
-                SchedulerError::InvalidDependencyPlan {
-                    message: format!(
-                        "unit '{unit}' disappeared during result collection"
-                    ),
-                }
-            })?;
+            let state =
+                states
+                    .remove(unit)
+                    .ok_or_else(|| SchedulerError::InvalidDependencyPlan {
+                        message: format!("unit '{unit}' disappeared during result collection"),
+                    })?;
 
             outcomes.push(ScheduledUnitOutcome {
                 unit: unit.clone(),
@@ -758,10 +709,7 @@ impl ParallelScheduler {
 fn validate_dependency_plan(
     plan: &DependencyPlan,
 ) -> Result<
-    BTreeMap<
-        crate::compiler::context::dependency_context::CompilationUnitId,
-        usize,
-    >,
+    BTreeMap<crate::compiler::context::dependency_context::CompilationUnitId, usize>,
     SchedulerError,
 > {
     use crate::compiler::context::dependency_context::CompilationUnitId;
@@ -770,9 +718,7 @@ fn validate_dependency_plan(
 
     if ordered_units.len() != plan.unit_count() {
         return Err(SchedulerError::InvalidDependencyPlan {
-            message:
-                "ordered-unit count differs from the plan's unit count"
-                    .to_owned(),
+            message: "ordered-unit count differs from the plan's unit count".to_owned(),
         });
     }
 
@@ -781,42 +727,32 @@ fn validate_dependency_plan(
     for unit in ordered_units {
         if !ordered_set.insert(unit.clone()) {
             return Err(SchedulerError::InvalidDependencyPlan {
-                message: format!(
-                    "unit '{unit}' occurs more than once in the canonical order"
-                ),
+                message: format!("unit '{unit}' occurs more than once in the canonical order"),
             });
         }
 
         if !plan.context().contains_unit(unit) {
             return Err(SchedulerError::InvalidDependencyPlan {
-                message: format!(
-                    "unit '{unit}' is absent from the canonical dependency context"
-                ),
+                message: format!("unit '{unit}' is absent from the canonical dependency context"),
             });
         }
     }
 
-    let mut wave_lookup =
-        BTreeMap::<CompilationUnitId, usize>::new();
+    let mut wave_lookup = BTreeMap::<CompilationUnitId, usize>::new();
 
     let mut previous_wave_index = None;
 
     for wave in plan.waves() {
         if wave.is_empty() {
             return Err(SchedulerError::InvalidDependencyPlan {
-                message: format!(
-                    "dependency wave {} is empty",
-                    wave.index()
-                ),
+                message: format!("dependency wave {} is empty", wave.index()),
             });
         }
 
         if let Some(previous) = previous_wave_index {
             if wave.index() <= previous {
                 return Err(SchedulerError::InvalidDependencyPlan {
-                    message:
-                        "dependency wave indices are not strictly increasing"
-                            .to_owned(),
+                    message: "dependency wave indices are not strictly increasing".to_owned(),
                 });
             }
         }
@@ -826,21 +762,13 @@ fn validate_dependency_plan(
         for unit in wave.units() {
             if !ordered_set.contains(unit) {
                 return Err(SchedulerError::InvalidDependencyPlan {
-                    message: format!(
-                        "wave {} contains unknown unit '{unit}'",
-                        wave.index()
-                    ),
+                    message: format!("wave {} contains unknown unit '{unit}'", wave.index()),
                 });
             }
 
-            if wave_lookup
-                .insert(unit.clone(), wave.index())
-                .is_some()
-            {
+            if wave_lookup.insert(unit.clone(), wave.index()).is_some() {
                 return Err(SchedulerError::InvalidDependencyPlan {
-                    message: format!(
-                        "unit '{unit}' occurs in multiple dependency waves"
-                    ),
+                    message: format!("unit '{unit}' occurs in multiple dependency waves"),
                 });
             }
         }
@@ -848,9 +776,7 @@ fn validate_dependency_plan(
 
     if wave_lookup.len() != ordered_set.len() {
         return Err(SchedulerError::InvalidDependencyPlan {
-            message:
-                "dependency waves do not cover every compilation unit"
-                    .to_owned(),
+            message: "dependency waves do not cover every compilation unit".to_owned(),
         });
     }
 
@@ -858,62 +784,45 @@ fn validate_dependency_plan(
     // Verify dependency ordering independently of wave construction.
     // ------------------------------------------------------------
 
-    let mut order_positions =
-        BTreeMap::<CompilationUnitId, usize>::new();
+    let mut order_positions = BTreeMap::<CompilationUnitId, usize>::new();
 
     for (position, unit) in ordered_units.iter().enumerate() {
         order_positions.insert(unit.clone(), position);
     }
 
     for unit in ordered_units {
-        let unit_wave = wave_lookup
-            .get(unit)
-            .copied()
-            .ok_or_else(|| {
-                SchedulerError::InvalidDependencyPlan {
-                    message: format!(
-                        "unit '{unit}' has no dependency wave"
-                    ),
-                }
-            })?;
+        let unit_wave = wave_lookup.get(unit).copied().ok_or_else(|| {
+            SchedulerError::InvalidDependencyPlan {
+                message: format!("unit '{unit}' has no dependency wave"),
+            }
+        })?;
 
         let dependencies = plan
             .context()
             .ordering_dependencies_of(unit)
-            .ok_or_else(|| {
+            .ok_or_else(|| SchedulerError::InvalidDependencyPlan {
+                message: format!("unit '{unit}' has no dependency metadata"),
+            })?;
+
+        for dependency in dependencies {
+            let dependency_wave = wave_lookup.get(&dependency).copied().ok_or_else(|| {
                 SchedulerError::InvalidDependencyPlan {
                     message: format!(
-                        "unit '{unit}' has no dependency metadata"
+                        "dependency '{dependency}' of '{unit}' is missing from the plan"
                     ),
                 }
             })?;
 
-        for dependency in dependencies {
-            let dependency_wave = wave_lookup
-                .get(&dependency)
-                .copied()
-                .ok_or_else(|| {
-                    SchedulerError::InvalidDependencyPlan {
-                        message: format!(
-                            "dependency '{dependency}' of '{unit}' is missing from the plan"
-                        ),
-                    }
-                })?;
-
             if dependency_wave >= unit_wave {
-                return Err(
-                    SchedulerError::InvalidDependencyPlan {
-                        message: format!(
-                            "dependency '{dependency}' is not in an earlier wave than '{unit}'"
-                        ),
-                    },
-                );
+                return Err(SchedulerError::InvalidDependencyPlan {
+                    message: format!(
+                        "dependency '{dependency}' is not in an earlier wave than '{unit}'"
+                    ),
+                });
             }
 
-            let dependency_position = order_positions
-                .get(&dependency)
-                .copied()
-                .ok_or_else(|| {
+            let dependency_position =
+                order_positions.get(&dependency).copied().ok_or_else(|| {
                     SchedulerError::InvalidDependencyPlan {
                         message: format!(
                             "dependency '{dependency}' has no canonical order position"
@@ -921,16 +830,11 @@ fn validate_dependency_plan(
                     }
                 })?;
 
-            let unit_position = order_positions
-                .get(unit)
-                .copied()
-                .ok_or_else(|| {
-                    SchedulerError::InvalidDependencyPlan {
-                        message: format!(
-                            "unit '{unit}' has no canonical order position"
-                        ),
-                    }
-                })?;
+            let unit_position = order_positions.get(unit).copied().ok_or_else(|| {
+                SchedulerError::InvalidDependencyPlan {
+                    message: format!("unit '{unit}' has no canonical order position"),
+                }
+            })?;
 
             if dependency_position >= unit_position {
                 return Err(
@@ -958,19 +862,13 @@ mod tests {
     use std::num::NonZeroUsize;
 
     use crate::compiler::context::dependency_context::{
-        CompilationUnit,
-        CompilationUnitId,
-        CompilationUnitKind,
-        DependencyContextBuilder,
+        CompilationUnit, CompilationUnitId, CompilationUnitKind, DependencyContextBuilder,
         DependencyKind,
     };
 
     use crate::compiler::parallel::dependencies::DependencyPlan;
 
-    fn build_plan(
-        identifiers: &[&str],
-        dependencies: &[(&str, &str)],
-    ) -> DependencyPlan {
+    fn build_plan(identifiers: &[&str], dependencies: &[(&str, &str)]) -> DependencyPlan {
         let mut builder = DependencyContextBuilder::new();
 
         let mut unique = BTreeSet::new();
@@ -978,18 +876,12 @@ mod tests {
         for identifier in identifiers {
             assert!(unique.insert(*identifier));
 
-            let id = CompilationUnitId::new(*identifier)
-                .expect("test identifier must be valid");
+            let id = CompilationUnitId::new(*identifier).expect("test identifier must be valid");
 
-            let kind = CompilationUnitKind::new("source")
-                .expect("test unit kind must be valid");
+            let kind = CompilationUnitKind::new("source").expect("test unit kind must be valid");
 
-            let unit = CompilationUnit::new(
-                id,
-                kind,
-                *identifier,
-            )
-            .expect("test compilation unit must be valid");
+            let unit = CompilationUnit::new(id, kind, *identifier)
+                .expect("test compilation unit must be valid");
 
             builder
                 .add_unit(unit)
@@ -1004,11 +896,7 @@ mod tests {
                 .expect("test dependency identifier must be valid");
 
             builder
-                .add_dependency(
-                    dependent,
-                    dependency,
-                    DependencyKind::ModuleImport,
-                )
+                .add_dependency(dependent, dependency, DependencyKind::ModuleImport)
                 .expect("test dependency registration must succeed");
         }
 
@@ -1016,16 +904,13 @@ mod tests {
             .build()
             .expect("test dependency graph must be valid");
 
-        DependencyPlan::from_context(&context)
-            .expect("test dependency plan must be valid")
+        DependencyPlan::from_context(&context).expect("test dependency plan must be valid")
     }
 
     fn scheduler() -> ParallelScheduler {
-        let config = crate::compiler::parallel::workers::WorkerPoolConfig::
-            with_worker_budget(
-                NonZeroUsize::new(2)
-                    .expect("two is non-zero"),
-            );
+        let config = crate::compiler::parallel::workers::WorkerPoolConfig::with_worker_budget(
+            NonZeroUsize::new(2).expect("two is non-zero"),
+        );
 
         ParallelScheduler::new(WorkerPool::new(config))
     }
@@ -1036,9 +921,7 @@ mod tests {
         let cancellation = CancellationToken::new();
 
         let report = scheduler()
-            .execute(&plan, &cancellation, |_, _| {
-                Ok::<(), String>(())
-            })
+            .execute(&plan, &cancellation, |_, _| Ok::<(), String>(()))
             .expect("empty plan must succeed");
 
         assert!(report.is_empty());
@@ -1049,10 +932,7 @@ mod tests {
 
     #[test]
     fn independent_units_execute_and_keep_canonical_order() {
-        let plan = build_plan(
-            &["c", "a", "b"],
-            &[],
-        );
+        let plan = build_plan(&["c", "a", "b"], &[]);
 
         let cancellation = CancellationToken::new();
 
@@ -1078,10 +958,7 @@ mod tests {
     fn failed_prerequisite_blocks_dependents() {
         let plan = build_plan(
             &["application", "library", "top", "independent"],
-            &[
-                ("application", "library"),
-                ("top", "application"),
-            ],
+            &[("application", "library"), ("top", "application")],
         );
 
         let cancellation = CancellationToken::new();
@@ -1108,10 +985,7 @@ mod tests {
                     ScheduledUnitState::Cancelled => "cancelled",
                 };
 
-                (
-                    result.unit().as_str().to_owned(),
-                    state.to_owned(),
-                )
+                (result.unit().as_str().to_owned(), state.to_owned())
             })
             .collect();
 
@@ -1127,18 +1001,13 @@ mod tests {
 
     #[test]
     fn cancellation_before_execution_starts_no_jobs() {
-        let plan = build_plan(
-            &["a", "b", "c"],
-            &[],
-        );
+        let plan = build_plan(&["a", "b", "c"], &[]);
 
         let cancellation = CancellationToken::new();
         cancellation.cancel();
 
         let report = scheduler()
-            .execute(&plan, &cancellation, |_, _| {
-                Ok::<(), String>(())
-            })
+            .execute(&plan, &cancellation, |_, _| Ok::<(), String>(()))
             .expect("cancellation should be reported");
 
         assert_eq!(report.started_units(), 0);
@@ -1148,9 +1017,7 @@ mod tests {
 
     #[test]
     fn non_ordering_relationships_do_not_create_execution_waves() {
-        use crate::compiler::context::dependency_context::{
-            DependencyContextBuilder,
-        };
+        use crate::compiler::context::dependency_context::DependencyContextBuilder;
 
         let mut builder = DependencyContextBuilder::new();
 
@@ -1159,9 +1026,7 @@ mod tests {
             let kind = CompilationUnitKind::new("source").unwrap();
 
             builder
-                .add_unit(
-                    CompilationUnit::new(id, kind, name).unwrap(),
-                )
+                .add_unit(CompilationUnit::new(id, kind, name).unwrap())
                 .unwrap();
         }
 
@@ -1169,11 +1034,7 @@ mod tests {
         let b = CompilationUnitId::new("b").unwrap();
 
         builder
-            .add_dependency(
-                a,
-                b,
-                DependencyKind::DataFlow,
-            )
+            .add_dependency(a, b, DependencyKind::DataFlow)
             .unwrap();
 
         let context = builder.build().unwrap();

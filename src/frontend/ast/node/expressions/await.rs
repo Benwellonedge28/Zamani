@@ -352,7 +352,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM;
+//! - `OpenQASM`;
 //! - external quantum-language ASTs.
 //!
 //! ## Parser integration
@@ -597,9 +597,7 @@ impl fmt::Display for AwaitExpressionError {
             }
 
             Self::SelfReferentialExpression => {
-                formatter.write_str(
-                    "await expression cannot directly reference itself",
-                )
+                formatter.write_str("await expression cannot directly reference itself")
             }
         }
     }
@@ -640,12 +638,7 @@ impl AwaitExpression {
     /// construction layer and must never be manufactured implicitly by this
     /// node.
     #[must_use]
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-        expression: NodeId,
-    ) -> Self {
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata, expression: NodeId) -> Self {
         let node = Node::new(
             id,
             NodeKind::core(CoreNodeKind::AwaitExpression),
@@ -661,47 +654,47 @@ impl AwaitExpression {
     /// The supplied node is preserved exactly. If its node kind is incorrect,
     /// [`Self::validate_structure`] reports the problem.
     #[must_use]
-    pub fn from_node(node: Node, expression: NodeId) -> Self {
+    pub const fn from_node(node: Node, expression: NodeId) -> Self {
         Self { node, expression }
     }
 
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns this node's source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this node's metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to this node's metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -709,17 +702,14 @@ impl AwaitExpression {
     ///
     /// The returned value is the previous metadata.
     #[inline]
-    pub fn replace_metadata(
-        &mut self,
-        metadata: NodeMetadata,
-    ) -> NodeMetadata {
+    pub const fn replace_metadata(&mut self, metadata: NodeMetadata) -> NodeMetadata {
         self.node.replace_metadata(metadata)
     }
 
     /// Returns the AST identity of the awaited expression.
     #[inline]
     #[must_use]
-    pub fn expression(&self) -> NodeId {
+    pub const fn expression(&self) -> NodeId {
         self.expression
     }
 
@@ -730,13 +720,13 @@ impl AwaitExpression {
     ///
     /// The returned value is the previous child ID.
     #[inline]
-    pub fn replace_expression(&mut self, expression: NodeId) -> NodeId {
+    pub const fn replace_expression(&mut self, expression: NodeId) -> NodeId {
         std::mem::replace(&mut self.expression, expression)
     }
 
     /// Sets the awaited expression reference.
     #[inline]
-    pub fn set_expression(&mut self, expression: NodeId) {
+    pub const fn set_expression(&mut self, expression: NodeId) {
         self.expression = expression;
     }
 
@@ -791,9 +781,7 @@ impl AwaitExpression {
     /// - performs no recursive traversal;
     /// - yields exactly one child.
     #[inline]
-    pub fn child_node_ids(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         core::iter::once(self.expression)
     }
 
@@ -814,6 +802,10 @@ impl AwaitExpression {
     ///
     /// It only validates invariants that can be determined from this node
     /// alone.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AwaitExpressionError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> AwaitExpressionResult<()> {
         let expected = Self::expected_node_kind();
 
@@ -824,9 +816,7 @@ impl AwaitExpression {
         }
 
         if self.expression == self.id() {
-            return Err(
-                AwaitExpressionError::SelfReferentialExpression,
-            );
+            return Err(AwaitExpressionError::SelfReferentialExpression);
         }
 
         Ok(())
@@ -875,11 +865,7 @@ impl fmt::Display for AwaitExpression {
     /// the display representation intentionally reports the child identity
     /// instead of pretending to reconstruct source text.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "await <node {:?}>",
-            self.expression
-        )
+        write!(formatter, "await <node {:?}>", self.expression)
     }
 }
 
@@ -888,30 +874,30 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::node_id::NodeId;
-    use crate::frontend::ast::source::source_id::SourceId;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
-        Span::new(SourceId::new(1), 0, 8)
+        Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(1),
+            0,
+            8,
+        )
+        .expect("ordered test span")
     }
 
     fn metadata() -> NodeMetadata {
         NodeMetadata::default()
     }
 
-    fn await_expression(
-        id: u64,
-        expression: u64,
-    ) -> AwaitExpression {
-        AwaitExpression::new(
-            node_id(id),
-            span(),
-            metadata(),
-            node_id(expression),
-        )
+    fn await_expression(id: u64, expression: u64) -> AwaitExpression {
+        AwaitExpression::new(node_id(id), span(), metadata(), node_id(expression))
     }
 
     #[test]
@@ -953,8 +939,7 @@ mod tests {
     fn child_iteration_is_deterministic() {
         let expression = await_expression(10, 20);
 
-        let children: Vec<NodeId> =
-            expression.child_node_ids().collect();
+        let children: Vec<NodeId> = expression.child_node_ids().collect();
 
         assert_eq!(children, vec![node_id(20)]);
     }
@@ -996,8 +981,7 @@ mod tests {
             metadata(),
         );
 
-        let expression =
-            AwaitExpression::from_node(node, node_id(2));
+        let expression = AwaitExpression::from_node(node, node_id(2));
 
         assert!(matches!(
             expression.validate_structure(),
@@ -1015,14 +999,14 @@ mod tests {
 
     #[test]
     fn source_span_is_preserved() {
-        let source_span = Span::new(SourceId::new(7), 11, 19);
+        let source_span = Span::from_usize(
+            crate::frontend::ast::node::source::SourceId::from_raw(7),
+            11,
+            19,
+        )
+        .expect("ordered test span");
 
-        let expression = AwaitExpression::new(
-            node_id(1),
-            source_span.clone(),
-            metadata(),
-            node_id(2),
-        );
+        let expression = AwaitExpression::new(node_id(1), source_span, metadata(), node_id(2));
 
         assert_eq!(expression.span(), &source_span);
     }
@@ -1031,12 +1015,7 @@ mod tests {
     fn metadata_is_preserved() {
         let metadata = NodeMetadata::default();
 
-        let expression = AwaitExpression::new(
-            node_id(1),
-            span(),
-            metadata.clone(),
-            node_id(2),
-        );
+        let expression = AwaitExpression::new(node_id(1), span(), metadata.clone(), node_id(2));
 
         assert_eq!(expression.metadata(), &metadata);
     }
@@ -1045,8 +1024,7 @@ mod tests {
     fn expression_reference_can_be_replaced() {
         let mut expression = await_expression(1, 2);
 
-        let previous =
-            expression.replace_expression(node_id(3));
+        let previous = expression.replace_expression(node_id(3));
 
         assert_eq!(previous, node_id(2));
         assert_eq!(expression.expression(), node_id(3));
@@ -1068,10 +1046,7 @@ mod tests {
         let (node, child) = expression.into_parts();
 
         assert_eq!(node.id(), node_id(1));
-        assert_eq!(
-            node.kind(),
-            &NodeKind::core(CoreNodeKind::AwaitExpression)
-        );
+        assert_eq!(node.kind(), &NodeKind::core(CoreNodeKind::AwaitExpression));
         assert_eq!(child, node_id(2));
     }
 
@@ -1082,10 +1057,7 @@ mod tests {
             AWAIT_EXPRESSION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            AwaitExpression::kind_name(),
-            "zamani:await-expression"
-        );
+        assert_eq!(AwaitExpression::kind_name(), "zamani:await-expression");
     }
 
     #[test]
@@ -1095,23 +1067,17 @@ mod tests {
         let node: &dyn AstNode = &expression;
 
         assert_eq!(node.id(), node_id(1));
-        assert_eq!(
-            node.kind(),
-            &NodeKind::core(CoreNodeKind::AwaitExpression)
-        );
+        assert_eq!(node.kind(), &NodeKind::core(CoreNodeKind::AwaitExpression));
     }
 
     #[test]
     fn serde_round_trip_preserves_structure() {
         let expression = await_expression(100, 200);
 
-        let encoded =
-            serde_json::to_string(&expression)
-                .expect("await expression must serialize");
+        let encoded = serde_json::to_string(&expression).expect("await expression must serialize");
 
         let decoded: AwaitExpression =
-            serde_json::from_str(&encoded)
-                .expect("await expression must deserialize");
+            serde_json::from_str(&encoded).expect("await expression must deserialize");
 
         assert_eq!(expression, decoded);
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -85,13 +84,9 @@
 use crate::classical::error::ClassicalResult;
 use crate::classical::interoperability::abi::AbiContract;
 use crate::classical::interoperability::api::InteroperabilityApi;
-use crate::classical::interoperability::compatibility::{
-    CompatibilityPolicy,
-    CompatibilityReport,
-};
+use crate::classical::interoperability::compatibility::{CompatibilityPolicy, CompatibilityReport};
 use crate::classical::interoperability::data_exchange::{
-    DataExchangeContract,
-    DataExchangeEndpoint,
+    DataExchangeContract, DataExchangeEndpoint,
 };
 use crate::classical::interoperability::foreign_calls::ForeignFunctionDeclaration;
 
@@ -123,8 +118,7 @@ impl LpiProtocolVersion {
 }
 
 /// Protocol version implemented by this LPI source.
-pub const LPI_PROTOCOL_VERSION: LpiProtocolVersion =
-    LpiProtocolVersion::new(1, 0, 0);
+pub const LPI_PROTOCOL_VERSION: LpiProtocolVersion = LpiProtocolVersion::new(1, 0, 0);
 
 /// Stable, stateless entry point to Zamani interoperability services.
 ///
@@ -169,10 +163,11 @@ impl LanguageProgrammingInterface {
     ///
     /// This validates the declaration. It does not establish that a target
     /// supports the ABI or that a native symbol can be loaded or resolved.
-    pub fn validate_abi(
-        &self,
-        contract: &AbiContract,
-    ) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
+    pub fn validate_abi(&self, contract: &AbiContract) -> ClassicalResult<()> {
         self.interoperability.validate_abi_contract(contract)
     }
 
@@ -180,10 +175,11 @@ impl LanguageProgrammingInterface {
     ///
     /// Structural validity does not prove that a codec, schema resolver,
     /// transport, provider, or destination is available.
-    pub fn validate_data_exchange(
-        &self,
-        contract: &DataExchangeContract,
-    ) -> ClassicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
+    pub fn validate_data_exchange(&self, contract: &DataExchangeContract) -> ClassicalResult<()> {
         self.interoperability
             .validate_data_exchange_contract(contract)
     }
@@ -192,6 +188,10 @@ impl LanguageProgrammingInterface {
     ///
     /// The result borrows the supplied contract. This operation does not
     /// resolve a native linker symbol or execute the function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the reference cannot be resolved.
     pub fn resolve_foreign_function<'a>(
         &self,
         contract: &'a AbiContract,
@@ -205,17 +205,18 @@ impl LanguageProgrammingInterface {
     ///
     /// This is an arity check, not a substitute for semantic type checking,
     /// effect checking, ownership analysis, or target ABI validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when validation finds a violated invariant.
     pub fn validate_foreign_call_arity(
         &self,
         declaration: &ForeignFunctionDeclaration<'_>,
         argument_count: usize,
         result_count: usize,
     ) -> ClassicalResult<()> {
-        self.interoperability.validate_foreign_call_arity(
-            declaration,
-            argument_count,
-            result_count,
-        )
+        self.interoperability
+            .validate_foreign_call_arity(declaration, argument_count, result_count)
     }
 
     /// Assesses compatibility between two exchange endpoints.
@@ -237,13 +238,16 @@ impl LanguageProgrammingInterface {
     /// Validates an exchange contract and assesses its compatibility.
     ///
     /// The report is returned without executing a migration or data transfer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn assess_data_exchange(
         &self,
         contract: &DataExchangeContract,
         policy: CompatibilityPolicy,
     ) -> ClassicalResult<CompatibilityReport> {
-        self.interoperability
-            .assess_data_exchange(contract, policy)
+        self.interoperability.assess_data_exchange(contract, policy)
     }
 
     /// Requires compatibility without migration or unresolved evidence.
@@ -251,6 +255,10 @@ impl LanguageProgrammingInterface {
     /// This delegates to the canonical strict compatibility gate. It never
     /// weakens the policy, changes the contract, or silently accepts
     /// indeterminate evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ClassicalMemoryError`] when the input violates this function's preconditions.
     pub fn require_compatible_without_migration(
         &self,
         contract: &DataExchangeContract,
@@ -277,10 +285,7 @@ mod tests {
     fn lpi_reports_its_protocol_version() {
         let lpi = LanguageProgrammingInterface::new();
 
-        assert_eq!(
-            lpi.protocol_version(),
-            LPI_PROTOCOL_VERSION,
-        );
+        assert_eq!(lpi.protocol_version(), LPI_PROTOCOL_VERSION,);
     }
 
     #[test]
@@ -298,9 +303,6 @@ mod tests {
 
         // Access through the LPI must return the façade it delegates to,
         // rather than construct a second API or duplicate its state.
-        assert_eq!(
-            lpi.interoperability_api(),
-            &InteroperabilityApi::new(),
-        );
+        assert_eq!(lpi.interoperability_api(), &InteroperabilityApi::new(),);
     }
 }

@@ -72,18 +72,30 @@ pub trait ItemGrammar<'tokens, 'src> {
     type Item;
 
     /// Parse a documentation element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_documentation(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse an attribute or annotation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_attribute(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse a pragma or directive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_pragma(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -92,44 +104,72 @@ pub trait ItemGrammar<'tokens, 'src> {
     /// Parse a package declaration.
     ///
     /// Package recognition is delegated to the grammar driver because the
-    /// inspected canonical TokenKind vocabulary has no dedicated package
+    /// inspected canonical `TokenKind` vocabulary has no dedicated package
     /// token. A registered dialect may provide this syntax explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_package(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse a module declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_module(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse an import declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_import(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse an export declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_export(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse a universal declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_declaration(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse a statement or permitted expression statement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Item, ParserError>;
 
     /// Parse a recognized computing-domain element.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_domain(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -149,6 +189,10 @@ pub trait ItemGrammar<'tokens, 'src> {
     fn can_parse_extension_item(&self, token: &Token<'src>) -> bool;
 
     /// Parse an item recognized by a registered extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
     fn parse_extension_item(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -200,20 +244,16 @@ where
 
         let category = classify_item(token);
 
-        let is_package = category.is_none()
-            && grammar.is_package_item_start(token);
+        let is_package = category.is_none() && grammar.is_package_item_start(token);
 
-        let is_extension = category.is_none()
-            && !is_package
-            && grammar.can_parse_extension_item(token);
+        let is_extension =
+            category.is_none() && !is_package && grammar.can_parse_extension_item(token);
 
         (category, is_package, is_extension)
     };
 
     let item = match category {
-        Some(ItemCategory::Documentation) => {
-            grammar.parse_documentation(cursor)?
-        }
+        Some(ItemCategory::Documentation) => grammar.parse_documentation(cursor)?,
         Some(ItemCategory::Attribute) => grammar.parse_attribute(cursor)?,
         Some(ItemCategory::Pragma) => grammar.parse_pragma(cursor)?,
         Some(ItemCategory::Module) => grammar.parse_module(cursor)?,
@@ -242,9 +282,7 @@ where
     if after <= before {
         return Err(ParserError::new(
             ParserErrorKind::NoProgress,
-            cursor
-                .current_span()
-                .unwrap_or_else(|_| empty_span()),
+            cursor.current_span().unwrap_or_else(|_| empty_span()),
             format!(
                 "item grammar returned success without consuming input \
                  (token position {before})"
@@ -267,15 +305,13 @@ fn classify_item(token: &Token<'_>) -> Option<ItemCategory> {
 
     match token.kind() {
         // Annotations are identified by the canonical lexer.
-        TokenKind::Annotation
-        | TokenKind::NanoAnnotation
-        | TokenKind::At => Some(ItemCategory::Attribute),
+        TokenKind::Annotation | TokenKind::NanoAnnotation | TokenKind::At => {
+            Some(ItemCategory::Attribute)
+        }
 
         // Module composition.
         TokenKind::KeywordModule => Some(ItemCategory::Module),
-        TokenKind::KeywordImport | TokenKind::KeywordUse => {
-            Some(ItemCategory::Import)
-        }
+        TokenKind::KeywordImport | TokenKind::KeywordUse => Some(ItemCategory::Import),
         TokenKind::KeywordExport => Some(ItemCategory::Export),
 
         // Shared declaration families.
@@ -332,10 +368,9 @@ fn classify_item(token: &Token<'_>) -> Option<ItemCategory> {
         | TokenKind::KeywordThrow
         | TokenKind::KeywordYield
         | TokenKind::KeywordSpawn
-        | TokenKind::LeftBrace => Some(ItemCategory::Statement),
-
+        | TokenKind::LeftBrace
         // Expression statements, when permitted by the active grammar.
-        TokenKind::Identifier
+        | TokenKind::Identifier
         | TokenKind::IntegerLiteral
         | TokenKind::FloatLiteral
         | TokenKind::StringLiteral
@@ -366,26 +401,28 @@ fn classify_item(token: &Token<'_>) -> Option<ItemCategory> {
 }
 
 /// Return an unexpected-item diagnostic using the current canonical token.
-fn unexpected_item(
-    cursor: &TokenCursor<'_, '_>,
-) -> ParserError {
-    match cursor.current() {
-        Some(token) => ParserError::at_token(
-            ParserErrorKind::UnexpectedToken,
-            token,
-            format!(
-                "no core grammar production or registered extension \
-                 recognizes {:?} ({:?}) as a top-level source element",
-                token.kind(),
-                token.lexeme(),
-            ),
-        ),
-        None => ParserError::new(
-            ParserErrorKind::InvalidParserState,
-            empty_span(),
-            "cannot report an unexpected item: cursor has no current token",
-        ),
-    }
+fn unexpected_item(cursor: &TokenCursor<'_, '_>) -> ParserError {
+    cursor.current().map_or_else(
+        || {
+            ParserError::new(
+                ParserErrorKind::InvalidParserState,
+                empty_span(),
+                "cannot report an unexpected item: cursor has no current token",
+            )
+        },
+        |token| {
+            ParserError::at_token(
+                ParserErrorKind::UnexpectedToken,
+                token,
+                format!(
+                    "no core grammar production or registered extension \
+                     recognizes {:?} ({:?}) as a top-level source element",
+                    token.kind(),
+                    token.lexeme(),
+                ),
+            )
+        },
+    )
 }
 
 /// Skip parser-irrelevant trivia.
@@ -393,9 +430,7 @@ fn unexpected_item(
 /// Documentation is preserved even when the lexer has a dedicated
 /// documentation channel. The lexer remains the sole authority for token
 /// construction and token-channel assignment.
-fn skip_trivia<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
-) -> Result<(), ParserError> {
+fn skip_trivia(cursor: &mut TokenCursor<'_, '_>) -> Result<(), ParserError> {
     loop {
         let Some(token) = cursor.current() else {
             return Err(ParserError::new(
@@ -405,9 +440,7 @@ fn skip_trivia<'tokens, 'src>(
             ));
         };
 
-        if token.kind() == TokenKind::Eof
-            || token.channel() == TokenChannel::Documentation
-        {
+        if token.kind() == TokenKind::Eof || token.channel() == TokenChannel::Documentation {
             return Ok(());
         }
 
@@ -431,7 +464,7 @@ fn skip_trivia<'tokens, 'src>(
 /// Construct a neutral span for a parser-state error without a usable token.
 ///
 /// Uses the repository's canonical span and cursor-position constructors.
-fn empty_span() -> Span {
+const fn empty_span() -> Span {
     use crate::frontend::lexer::cursor::CursorPosition;
 
     Span::at(CursorPosition::new(0, 1, 1))

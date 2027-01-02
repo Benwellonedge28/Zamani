@@ -325,7 +325,10 @@ impl<E: fmt::Display> fmt::Display for PreorderError<E> {
             }
 
             Self::Provider(error) => {
-                write!(formatter, "AST provider failed during preorder traversal: {error}")
+                write!(
+                    formatter,
+                    "AST provider failed during preorder traversal: {error}"
+                )
             }
 
             Self::RevisitedNode { id } => {
@@ -349,9 +352,7 @@ impl<E: fmt::Display> fmt::Display for PreorderError<E> {
                 )
             }
 
-            Self::Cancelled => {
-                formatter.write_str("AST preorder traversal was cancelled")
-            }
+            Self::Cancelled => formatter.write_str("AST preorder traversal was cancelled"),
 
             Self::Visitor(error) => {
                 write!(formatter, "AST preorder visitor failed: {error}")
@@ -402,6 +403,10 @@ pub trait PreorderNodeProvider {
     ///
     /// Implementations should avoid allocating solely to provide child
     /// iteration when the underlying node representation permits borrowing.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the node or its children.
     fn children<'a>(
         &'a self,
         id: NodeId,
@@ -446,6 +451,10 @@ pub trait PreorderVisitor {
     type Error;
 
     /// Called before traversal begins.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn start(&mut self) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -457,11 +466,11 @@ pub trait PreorderVisitor {
     /// Returning `SkipChildren` visits the node but skips its children.
     ///
     /// Returning `Stop` terminates successfully.
-    fn enter(
-        &mut self,
-        node: &Node,
-        depth: usize,
-    ) -> Result<PreorderControl, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
+    fn enter(&mut self, node: &Node, depth: usize) -> Result<PreorderControl, Self::Error>;
 
     /// Called after a node's descendants have completed.
     ///
@@ -469,15 +478,19 @@ pub trait PreorderVisitor {
     /// need balanced enter/leave events while retaining preorder entry order.
     ///
     /// A skipped node still receives `leave`.
-    fn leave(
-        &mut self,
-        _node: &Node,
-        _depth: usize,
-    ) -> Result<(), Self::Error> {
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
+    fn leave(&mut self, _node: &Node, _depth: usize) -> Result<(), Self::Error> {
         Ok(())
     }
 
     /// Called after traversal finishes normally or after `Stop`.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when this callback fails; the walk stops and reports it.
     fn finish(&mut self) -> Result<(), Self::Error> {
         Ok(())
     }
@@ -648,16 +661,10 @@ impl PreorderStatistics {
 #[derive(Debug)]
 enum Frame {
     /// Enter a node.
-    Enter {
-        id: NodeId,
-        depth: usize,
-    },
+    Enter { id: NodeId, depth: usize },
 
     /// Leave a node after all descendants have completed.
-    Leave {
-        id: NodeId,
-        depth: usize,
-    },
+    Leave { id: NodeId, depth: usize },
 }
 
 // =============================================================================
@@ -724,10 +731,7 @@ where
     let mut frames = Vec::new();
 
     // Reserve only one frame for the root. No fixed global capacity is used.
-    frames.push(Frame::Enter {
-        id: root,
-        depth: 0,
-    });
+    frames.push(Frame::Enter { id: root, depth: 0 });
 
     let mut visited = if config.reject_revisits {
         Some(HashSet::<NodeId>::new())
@@ -789,9 +793,8 @@ where
                     }
                 }
 
-                let node = match provider.node(id) {
-                    Some(node) => node,
-                    None => return Err(PreorderError::MissingNode { id }),
+                let Some(node) = provider.node(id) else {
+                    return Err(PreorderError::MissingNode { id });
                 };
 
                 if let Some(seen) = visited.as_mut() {
@@ -800,15 +803,11 @@ where
                     }
                 }
 
-                statistics.nodes_visited =
-                    statistics.nodes_visited.saturating_add(1);
+                statistics.nodes_visited = statistics.nodes_visited.saturating_add(1);
 
-                statistics.maximum_depth =
-                    statistics.maximum_depth.max(depth);
+                statistics.maximum_depth = statistics.maximum_depth.max(depth);
 
-                let control = visitor
-                    .enter(node, depth)
-                    .map_err(PreorderError::Visitor)?;
+                let control = visitor.enter(node, depth).map_err(PreorderError::Visitor)?;
 
                 match control {
                     PreorderControl::Stop => {
@@ -816,8 +815,7 @@ where
                     }
 
                     PreorderControl::SkipChildren => {
-                        statistics.nodes_skipped =
-                            statistics.nodes_skipped.saturating_add(1);
+                        statistics.nodes_skipped = statistics.nodes_skipped.saturating_add(1);
 
                         frames.push(Frame::Leave { id, depth });
                     }
@@ -828,9 +826,7 @@ where
 
                         let children = provider
                             .children(id)
-                            .map_err(|error| {
-                                PreorderError::Visitor(error.into())
-                            })?;
+                            .map_err(|error| PreorderError::Provider(error.into()))?;
 
                         // The provider promises source order. Since the stack
                         // is LIFO, children are collected into a temporary
@@ -846,18 +842,14 @@ where
                         for child_id in children {
                             if let Some(maximum) = config.max_edges {
                                 if statistics.edges_visited >= maximum {
-                                    return Err(
-                                        PreorderError::EdgeLimitExceeded {
-                                            visited:
-                                                statistics.edges_visited,
-                                            maximum,
-                                        },
-                                    );
+                                    return Err(PreorderError::EdgeLimitExceeded {
+                                        visited: statistics.edges_visited,
+                                        maximum,
+                                    });
                                 }
                             }
 
-                            statistics.edges_visited =
-                                statistics.edges_visited.saturating_add(1);
+                            statistics.edges_visited = statistics.edges_visited.saturating_add(1);
 
                             child_ids.push(child_id);
                         }
@@ -873,14 +865,11 @@ where
             }
 
             Frame::Leave { id, depth } => {
-                let node = match provider.node(id) {
-                    Some(node) => node,
-                    None => return Err(PreorderError::MissingNode { id }),
+                let Some(node) = provider.node(id) else {
+                    return Err(PreorderError::MissingNode { id });
                 };
 
-                visitor
-                    .leave(node, depth)
-                    .map_err(PreorderError::Visitor)?;
+                visitor.leave(node, depth).map_err(PreorderError::Visitor)?;
             }
         }
     }
@@ -902,6 +891,10 @@ where
 ///
 /// The function exists so ordinary callers do not need to construct a
 /// configuration when they want the default POCO-REAF behavior.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_unrestricted<P, V>(
     provider: &P,
     root: NodeId,
@@ -912,12 +905,7 @@ where
     V: PreorderVisitor,
     P::Error: Into<V::Error>,
 {
-    walk(
-        provider,
-        root,
-        visitor,
-        PreorderConfig::unrestricted(),
-    )
+    walk(provider, root, visitor, PreorderConfig::unrestricted())
 }
 
 // =============================================================================
@@ -963,8 +951,7 @@ mod tests {
         type Error = ProviderError;
 
         fn node(&self, id: NodeId) -> Option<&Node> {
-            self.index_for(id)
-                .and_then(|index| self.nodes.get(index))
+            self.index_for(id).and_then(|index| self.nodes.get(index))
         }
 
         fn children<'a>(
@@ -996,11 +983,7 @@ mod tests {
     impl PreorderVisitor for RecordingVisitor {
         type Error = &'static str;
 
-        fn enter(
-            &mut self,
-            node: &Node,
-            depth: usize,
-        ) -> Result<PreorderControl, Self::Error> {
+        fn enter(&mut self, node: &Node, depth: usize) -> Result<PreorderControl, Self::Error> {
             self.entered.push(node.id());
             self.depths.push(depth);
 
@@ -1015,11 +998,7 @@ mod tests {
             Ok(PreorderControl::Continue)
         }
 
-        fn leave(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<(), Self::Error> {
+        fn leave(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
             self.left.push(node.id());
             Ok(())
         }
@@ -1038,16 +1017,124 @@ mod tests {
     }
 
     fn node(value: u64) -> Node {
-        Node::default()
+        let template = Node::default();
+        Node::without_metadata(id(value), template.kind_owned(), template.span_owned())
     }
 
+    impl From<ProviderError> for &'static str {
+        fn from(_: ProviderError) -> Self {
+            "provider failed"
+        }
+    }
+
+    /// Builds `1 -> [2, 3]`, `2 -> [4]`.
     fn tree_provider() -> TestProvider {
-        // The actual Node IDs need to agree with the test graph.
-        //
-        // Node::default() uses the repository's deterministic default NodeId,
-        // so construct the test using explicitly allocated nodes in a real
-        // integration test. This local provider remains intentionally minimal.
-        TestProvider::empty()
+        let mut provider = TestProvider::empty();
+        provider.insert(node(1), vec![id(2), id(3)]);
+        provider.insert(node(2), vec![id(4)]);
+        provider.insert(node(3), Vec::new());
+        provider.insert(node(4), Vec::new());
+        provider
+    }
+
+    #[test]
+    fn walks_in_preorder_and_leaves_in_postorder() {
+        let provider = tree_provider();
+        let mut visitor = RecordingVisitor::default();
+
+        let statistics = walk_unrestricted(&provider, id(1), &mut visitor).expect("walk succeeds");
+
+        assert_eq!(visitor.entered, vec![id(1), id(2), id(4), id(3)]);
+        assert_eq!(visitor.left, vec![id(4), id(2), id(3), id(1)]);
+        assert_eq!(visitor.depths, vec![0, 1, 2, 1]);
+        assert_eq!(statistics.nodes_visited, 4);
+        assert_eq!(statistics.edges_visited, 3);
+        assert_eq!(statistics.maximum_depth, 2);
+    }
+
+    #[test]
+    fn skipping_children_still_leaves_the_node() {
+        let provider = tree_provider();
+        let mut visitor = RecordingVisitor {
+            skip_children_at: Some(id(2)),
+            ..RecordingVisitor::default()
+        };
+
+        let statistics = walk_unrestricted(&provider, id(1), &mut visitor).expect("walk succeeds");
+
+        assert_eq!(visitor.entered, vec![id(1), id(2), id(3)]);
+        assert_eq!(visitor.left, vec![id(2), id(3), id(1)]);
+        assert_eq!(statistics.nodes_skipped, 1);
+    }
+
+    #[test]
+    fn stopping_ends_the_walk_without_error() {
+        let provider = tree_provider();
+        let mut visitor = RecordingVisitor {
+            stop_at: Some(id(4)),
+            ..RecordingVisitor::default()
+        };
+
+        walk_unrestricted(&provider, id(1), &mut visitor).expect("stop is not an error");
+
+        assert_eq!(visitor.entered, vec![id(1), id(2), id(4)]);
+        assert!(visitor.left.is_empty());
+    }
+
+    #[test]
+    fn a_missing_child_is_reported() {
+        let mut provider = TestProvider::empty();
+        provider.insert(node(1), vec![id(9)]);
+        let mut visitor = RecordingVisitor::default();
+
+        assert_eq!(
+            walk_unrestricted(&provider, id(1), &mut visitor),
+            Err(PreorderError::MissingNode { id: id(9) })
+        );
+    }
+
+    #[test]
+    fn a_shared_child_is_rejected_by_default() {
+        let mut provider = TestProvider::empty();
+        provider.insert(node(1), vec![id(2), id(2)]);
+        provider.insert(node(2), Vec::new());
+        let mut visitor = RecordingVisitor::default();
+
+        assert_eq!(
+            walk_unrestricted(&provider, id(1), &mut visitor),
+            Err(PreorderError::RevisitedNode { id: id(2) })
+        );
+    }
+
+    #[test]
+    fn a_failing_provider_is_reported_as_a_provider_error() {
+        let mut provider = TestProvider::empty();
+        provider.insert(node(1), vec![id(2)]);
+        provider.insert(node(2), Vec::new());
+        // Node 2 exists but has no children entry once the list is cleared.
+        provider.children.truncate(1);
+        provider.nodes.push(node(5));
+        let mut visitor = RecordingVisitor::default();
+
+        assert_eq!(
+            walk_unrestricted(&provider, id(5), &mut visitor),
+            Err(PreorderError::Provider("provider failed"))
+        );
+    }
+
+    #[test]
+    fn cancellation_is_checked_between_frames() {
+        let provider = tree_provider();
+        let mut visitor = RecordingVisitor {
+            cancelled: true,
+            ..RecordingVisitor::default()
+        };
+
+        assert_eq!(
+            walk_unrestricted(&provider, id(1), &mut visitor),
+            Err(PreorderError::Cancelled)
+        );
+        assert!(visitor.entered.is_empty());
     }
 
     // -------------------------------------------------------------------------
@@ -1084,15 +1171,9 @@ mod tests {
 
     #[test]
     fn control_variants_are_distinct() {
-        assert_ne!(
-            PreorderControl::Continue,
-            PreorderControl::SkipChildren
-        );
+        assert_ne!(PreorderControl::Continue, PreorderControl::SkipChildren);
 
-        assert_ne!(
-            PreorderControl::SkipChildren,
-            PreorderControl::Stop
-        );
+        assert_ne!(PreorderControl::SkipChildren, PreorderControl::Stop);
     }
 
     // -------------------------------------------------------------------------
@@ -1115,23 +1196,19 @@ mod tests {
 
     #[test]
     fn missing_node_error_is_descriptive() {
-        let error: PreorderError<&'static str> =
-            PreorderError::MissingNode { id: id(1) };
+        let error: PreorderError<&'static str> = PreorderError::MissingNode { id: id(1) };
 
         let text = error.to_string();
 
         assert!(text.contains("could not be resolved"));
-        assert!(text.contains("1"));
+        assert!(text.contains('1'));
     }
 
     #[test]
     fn cancellation_error_is_descriptive() {
         let error: PreorderError<&'static str> = PreorderError::Cancelled;
 
-        assert_eq!(
-            error.to_string(),
-            "AST preorder traversal was cancelled"
-        );
+        assert_eq!(error.to_string(), "AST preorder traversal was cancelled");
     }
 
     // -------------------------------------------------------------------------
@@ -1140,7 +1217,7 @@ mod tests {
 
     #[test]
     fn empty_provider_has_no_nodes() {
-        let provider = tree_provider();
+        let provider = TestProvider::empty();
 
         assert!(provider.nodes.is_empty());
         assert!(provider.children.is_empty());

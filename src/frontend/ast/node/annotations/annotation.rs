@@ -313,10 +313,11 @@ impl AnnotationId {
     ///
     /// Namespace and name must both be non-empty and must not contain
     /// whitespace at their boundaries or control characters.
-    pub fn new<N, S>(
-        namespace: N,
-        name: S,
-    ) -> Result<Self, AnnotationIdError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationIdError`] when a structural invariant does not hold.
+    pub fn new<N, S>(namespace: N, name: S) -> Result<Self, AnnotationIdError>
     where
         N: Into<String>,
         S: Into<String>,
@@ -328,6 +329,16 @@ impl AnnotationId {
         validate_identifier_component("name", &name)?;
 
         Ok(Self { namespace, name })
+    }
+
+    /// Checks both components again, for example after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationIdError`] when a component is invalid.
+    pub fn validate(&self) -> Result<(), AnnotationIdError> {
+        validate_identifier_component("namespace", &self.namespace)?;
+        validate_identifier_component("name", &self.name)
     }
 
     /// Returns the namespace.
@@ -369,12 +380,7 @@ impl AnnotationId {
 
 impl fmt::Display for AnnotationId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -413,7 +419,7 @@ pub enum AnnotationValue {
     Expression(NodeId),
 
     /// Ordered annotation value sequence.
-    List(Vec<AnnotationValue>),
+    List(Vec<Self>),
 
     /// Ordered annotation object.
     ///
@@ -421,6 +427,33 @@ pub enum AnnotationValue {
     /// deterministically and duplicate fields remain representable for
     /// diagnostics. Semantic analysis decides whether duplicates are legal.
     Object(Vec<AnnotationField>),
+}
+
+/// Drops nested values from an explicit stack, so a deeply nested value
+/// (which `validate_annotation_value` accepts) cannot overflow the stack
+/// when it is freed.
+impl Drop for AnnotationValue {
+    fn drop(&mut self) {
+        let mut pending = Vec::new();
+        take_children(self, &mut pending);
+
+        while let Some(mut value) = pending.pop() {
+            take_children(&mut value, &mut pending);
+        }
+    }
+}
+
+/// Moves the direct children of `value` into `pending`, leaving it a leaf.
+fn take_children(value: &mut AnnotationValue, pending: &mut Vec<AnnotationValue>) {
+    match value {
+        AnnotationValue::List(values) => pending.append(values),
+        AnnotationValue::Object(fields) => pending.extend(
+            fields
+                .iter_mut()
+                .map(|field| core::mem::replace(&mut field.value, AnnotationValue::Unit)),
+        ),
+        _ => {}
+    }
 }
 
 impl AnnotationValue {
@@ -461,7 +494,7 @@ impl AnnotationValue {
     /// This operation does not recursively traverse the value and therefore
     /// remains predictable for very large annotation values.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         match self {
             Self::Unit
             | Self::Bool(_)
@@ -486,17 +519,17 @@ pub struct AnnotationField {
 
 impl AnnotationField {
     /// Creates a validated annotation object field.
-    pub fn new<N>(
-        name: N,
-        value: AnnotationValue,
-    ) -> Result<Self, AnnotationFieldError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationFieldError`] in these cases: the field name is structurally invalid.
+    pub fn new<N>(name: N, value: AnnotationValue) -> Result<Self, AnnotationFieldError>
     where
         N: Into<String>,
     {
         let name = name.into();
 
-        validate_identifier_component("field", &name)
-            .map_err(AnnotationFieldError::InvalidName)?;
+        validate_identifier_component("field", &name).map_err(AnnotationFieldError::InvalidName)?;
 
         Ok(Self { name, value })
     }
@@ -511,13 +544,13 @@ impl AnnotationField {
     /// Returns the field value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AnnotationValue {
+    pub const fn value(&self) -> &AnnotationValue {
         &self.value
     }
 
     /// Returns mutable access to the field value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AnnotationValue {
+    pub const fn value_mut(&mut self) -> &mut AnnotationValue {
         &mut self.value
     }
 
@@ -585,19 +618,15 @@ pub struct Annotation {
 
 impl Annotation {
     /// Creates an annotation without arguments.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         node_id: NodeId,
         span: Span,
         metadata: NodeMetadata,
         id: AnnotationId,
     ) -> Self {
         Self {
-            node: Node::new(
-                node_id,
-                annotation_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(node_id, annotation_node_kind(), span, metadata),
             id,
             value: AnnotationValue::Unit,
             arguments: Vec::new(),
@@ -607,7 +636,7 @@ impl Annotation {
 
     /// Creates an annotation with a value.
     #[must_use]
-    pub fn with_value(
+    pub const fn with_value(
         node_id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -615,12 +644,7 @@ impl Annotation {
         value: AnnotationValue,
     ) -> Self {
         Self {
-            node: Node::new(
-                node_id,
-                annotation_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(node_id, annotation_node_kind(), span, metadata),
             id,
             value,
             arguments: Vec::new(),
@@ -630,7 +654,7 @@ impl Annotation {
 
     /// Creates a fully specified annotation.
     #[must_use]
-    pub fn with_arguments(
+    pub const fn with_arguments(
         node_id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -640,12 +664,7 @@ impl Annotation {
         origin: AnnotationOrigin,
     ) -> Self {
         Self {
-            node: Node::new(
-                node_id,
-                annotation_node_kind(),
-                span,
-                metadata,
-            ),
+            node: Node::new(node_id, annotation_node_kind(), span, metadata),
             id,
             value,
             arguments,
@@ -656,7 +675,7 @@ impl Annotation {
     /// Returns the annotation identity.
     #[inline]
     #[must_use]
-    pub fn annotation_id(&self) -> &AnnotationId {
+    pub const fn annotation_id(&self) -> &AnnotationId {
         &self.id
     }
 
@@ -683,13 +702,13 @@ impl Annotation {
     /// Returns the source-level value.
     #[inline]
     #[must_use]
-    pub fn value(&self) -> &AnnotationValue {
+    pub const fn value(&self) -> &AnnotationValue {
         &self.value
     }
 
     /// Returns mutable access to the source-level value.
     #[inline]
-    pub fn value_mut(&mut self) -> &mut AnnotationValue {
+    pub const fn value_mut(&mut self) -> &mut AnnotationValue {
         &mut self.value
     }
 
@@ -708,21 +727,21 @@ impl Annotation {
 
     /// Returns mutable annotation arguments in source order.
     #[inline]
-    pub fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn arguments_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.arguments
     }
 
     /// Returns the number of annotation arguments.
     #[inline]
     #[must_use]
-    pub fn argument_count(&self) -> usize {
+    pub const fn argument_count(&self) -> usize {
         self.arguments.len()
     }
 
     /// Returns whether this annotation has no argument references.
     #[inline]
     #[must_use]
-    pub fn has_no_arguments(&self) -> bool {
+    pub const fn has_no_arguments(&self) -> bool {
         self.arguments.is_empty()
     }
 
@@ -747,10 +766,7 @@ impl Annotation {
     /// Replaces the complete argument list.
     ///
     /// Returns the previous list.
-    pub fn replace_arguments(
-        &mut self,
-        arguments: Vec<NodeId>,
-    ) -> Vec<NodeId> {
+    pub const fn replace_arguments(&mut self, arguments: Vec<NodeId>) -> Vec<NodeId> {
         std::mem::replace(&mut self.arguments, arguments)
     }
 
@@ -778,6 +794,10 @@ impl Annotation {
     ///
     /// This intentionally does not resolve child `NodeId`s. Cross-node
     /// validation belongs to the canonical AST validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationValidationError`] in these cases: annotation identity is invalid; the embedded node does not have the annotation node kind.
     pub fn validate(&self) -> Result<(), AnnotationValidationError> {
         self.id
             .validate()
@@ -889,12 +909,7 @@ pub struct AnnotationIdentity {
 
 impl fmt::Display for AnnotationIdentity {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -923,14 +938,14 @@ impl Annotations {
     /// Returns the number of annotations.
     #[inline]
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns whether no annotations are present.
     #[inline]
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -962,20 +977,14 @@ impl Annotations {
 
     /// Returns the first annotation with the supplied identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &AnnotationId,
-    ) -> Option<&Annotation> {
+    pub fn get(&self, id: &AnnotationId) -> Option<&Annotation> {
         self.entries
             .iter()
             .find(|annotation| annotation.annotation_id() == id)
     }
 
     /// Returns all annotations with the supplied identity.
-    pub fn get_all<'a>(
-        &'a self,
-        id: &'a AnnotationId,
-    ) -> impl Iterator<Item = &'a Annotation> {
+    pub fn get_all<'a>(&'a self, id: &'a AnnotationId) -> impl Iterator<Item = &'a Annotation> {
         self.entries
             .iter()
             .filter(move |annotation| annotation.annotation_id() == id)
@@ -990,6 +999,10 @@ impl Annotations {
     /// Validates every annotation's local invariants.
     ///
     /// Duplicate-policy checking deliberately remains outside this method.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AnnotationValidationError`] when a structural invariant does not hold.
     pub fn validate(&self) -> Result<(), AnnotationValidationError> {
         for annotation in &self.entries {
             annotation.validate()?;
@@ -1053,15 +1066,17 @@ fn validate_identifier_component(
         return Err(AnnotationIdError::EmptyComponent { field });
     }
 
-    if value.trim() != value {
-        return Err(AnnotationIdError::Whitespace {
+    // Control characters are reported first: some (`\n`, `\t`) are also
+    // whitespace, and the more specific error is the useful one.
+    if value.chars().any(char::is_control) {
+        return Err(AnnotationIdError::ControlCharacter {
             field,
             value: value.to_owned(),
         });
     }
 
-    if value.chars().any(char::is_control) {
-        return Err(AnnotationIdError::ControlCharacter {
+    if value.trim() != value {
+        return Err(AnnotationIdError::Whitespace {
             field,
             value: value.to_owned(),
         });
@@ -1077,51 +1092,26 @@ fn validate_identifier_component(
 ///
 /// The traversal is iterative to avoid making annotation correctness depend on
 /// the host call stack for deeply nested values.
-fn validate_annotation_value(
-    root: &AnnotationValue,
-) -> Result<(), AnnotationValidationError> {
+fn validate_annotation_value(root: &AnnotationValue) -> Result<(), AnnotationValidationError> {
     let mut pending = vec![root];
 
     while let Some(value) = pending.pop() {
         match value {
-            AnnotationValue::Unit
-            | AnnotationValue::Bool(_)
-            | AnnotationValue::Expression(_) => {}
+            AnnotationValue::Unit | AnnotationValue::Bool(_) | AnnotationValue::Expression(_) => {}
 
-            AnnotationValue::Integer(value) => {
+            AnnotationValue::Integer(value) | AnnotationValue::Real(value) => {
                 if value.is_empty() {
-                    return Err(
-                        AnnotationValidationError::EmptyNumericValue,
-                    );
+                    return Err(AnnotationValidationError::EmptyNumericValue);
                 }
 
                 if value.chars().any(char::is_control) {
-                    return Err(
-                        AnnotationValidationError::ControlCharacterValue,
-                    );
+                    return Err(AnnotationValidationError::ControlCharacterValue);
                 }
             }
 
-            AnnotationValue::Real(value) => {
-                if value.is_empty() {
-                    return Err(
-                        AnnotationValidationError::EmptyNumericValue,
-                    );
-                }
-
+            AnnotationValue::String(value) | AnnotationValue::Symbol(value) => {
                 if value.chars().any(char::is_control) {
-                    return Err(
-                        AnnotationValidationError::ControlCharacterValue,
-                    );
-                }
-            }
-
-            AnnotationValue::String(value)
-            | AnnotationValue::Symbol(value) => {
-                if value.chars().any(char::is_control) {
-                    return Err(
-                        AnnotationValidationError::ControlCharacterValue,
-                    );
+                    return Err(AnnotationValidationError::ControlCharacterValue);
                 }
             }
 
@@ -1131,13 +1121,8 @@ fn validate_annotation_value(
 
             AnnotationValue::Object(fields) => {
                 for field in fields.iter().rev() {
-                    validate_identifier_component(
-                        "field",
-                        field.name(),
-                    )
-                    .map_err(
-                        AnnotationValidationError::InvalidFieldName,
-                    )?;
+                    validate_identifier_component("field", field.name())
+                        .map_err(AnnotationValidationError::InvalidFieldName)?;
 
                     pending.push(field.value());
                 }
@@ -1149,10 +1134,7 @@ fn validate_annotation_value(
 }
 
 /// Formats an annotation value without imposing semantic interpretation.
-fn fmt_value(
-    formatter: &mut fmt::Formatter<'_>,
-    value: &AnnotationValue,
-) -> fmt::Result {
+fn fmt_value(formatter: &mut fmt::Formatter<'_>, value: &AnnotationValue) -> fmt::Result {
     match value {
         AnnotationValue::Unit => Ok(()),
 
@@ -1163,9 +1145,7 @@ fn fmt_value(
         AnnotationValue::Integer(value)
         | AnnotationValue::Real(value)
         | AnnotationValue::String(value)
-        | AnnotationValue::Symbol(value) => {
-            formatter.write_str(value)
-        }
+        | AnnotationValue::Symbol(value) => formatter.write_str(value),
 
         AnnotationValue::Expression(node_id) => {
             write!(formatter, "${node_id}")
@@ -1303,17 +1283,11 @@ impl fmt::Display for AnnotationValidationError {
             }
 
             Self::InvalidNodeKind => {
-                write!(
-                    formatter,
-                    "annotation node has an invalid AST node kind"
-                )
+                write!(formatter, "annotation node has an invalid AST node kind")
             }
 
             Self::EmptyNumericValue => {
-                write!(
-                    formatter,
-                    "annotation numeric value cannot be empty"
-                )
+                write!(formatter, "annotation numeric value cannot be empty")
             }
 
             Self::ControlCharacterValue => {
@@ -1324,10 +1298,7 @@ impl fmt::Display for AnnotationValidationError {
             }
 
             Self::InvalidFieldName(error) => {
-                write!(
-                    formatter,
-                    "invalid annotation object field name: {error}"
-                )
+                write!(formatter, "invalid annotation object field name: {error}")
             }
         }
     }
@@ -1349,18 +1320,11 @@ mod tests {
 
     #[test]
     fn annotation_identity_is_namespaced() {
-        let id = AnnotationId::new(
-            "quantum",
-            "measurement",
-        )
-        .expect("valid annotation identity");
+        let id = AnnotationId::new("quantum", "measurement").expect("valid annotation identity");
 
         assert_eq!(id.namespace(), "quantum");
         assert_eq!(id.name(), "measurement");
-        assert_eq!(
-            id.canonical_name(),
-            "quantum::measurement"
-        );
+        assert_eq!(id.canonical_name(), "quantum::measurement");
     }
 
     #[test]
@@ -1369,9 +1333,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AnnotationIdError::EmptyComponent {
-                field: "namespace"
-            })
+            Err(AnnotationIdError::EmptyComponent { field: "namespace" })
         ));
     }
 
@@ -1381,25 +1343,17 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AnnotationIdError::EmptyComponent {
-                field: "name"
-            })
+            Err(AnnotationIdError::EmptyComponent { field: "name" })
         ));
     }
 
     #[test]
     fn control_characters_are_rejected() {
-        let result = AnnotationId::new(
-            "quantum",
-            "measurement\n",
-        );
+        let result = AnnotationId::new("quantum", "measurement\n");
 
         assert!(matches!(
             result,
-            Err(AnnotationIdError::ControlCharacter {
-                field: "name",
-                ..
-            })
+            Err(AnnotationIdError::ControlCharacter { field: "name", .. })
         ));
     }
 
@@ -1409,50 +1363,33 @@ mod tests {
             test_node_id(),
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new("quantum", "adaptive")
-                .expect("valid identity"),
+            AnnotationId::new("quantum", "adaptive").expect("valid identity"),
         );
 
-        assert_eq!(
-            annotation.kind(),
-            &annotation_node_kind()
-        );
+        assert_eq!(annotation.kind(), &annotation_node_kind());
     }
 
     #[test]
     fn annotation_arguments_preserve_source_order() {
         let mut allocator = NodeIdAllocator::new();
 
-        let annotation_id = allocator
-            .allocate()
-            .expect("annotation ID");
+        let annotation_id = allocator.allocate().expect("annotation ID");
 
-        let first = allocator
-            .allocate()
-            .expect("first argument ID");
+        let first = allocator.allocate().expect("first argument ID");
 
-        let second = allocator
-            .allocate()
-            .expect("second argument ID");
+        let second = allocator.allocate().expect("second argument ID");
 
         let mut annotation = Annotation::new(
             annotation_id,
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new(
-                "user",
-                "example",
-            )
-            .expect("valid identity"),
+            AnnotationId::new("user", "example").expect("valid identity"),
         );
 
         annotation.push_argument(first);
         annotation.push_argument(second);
 
-        assert_eq!(
-            annotation.arguments(),
-            &[first, second]
-        );
+        assert_eq!(annotation.arguments(), &[first, second]);
     }
 
     #[test]
@@ -1463,22 +1400,14 @@ mod tests {
             allocator.allocate().expect("first"),
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new(
-                "user",
-                "repeatable",
-            )
-            .expect("valid identity"),
+            AnnotationId::new("user", "repeatable").expect("valid identity"),
         );
 
         let second = Annotation::new(
             allocator.allocate().expect("second"),
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new(
-                "user",
-                "repeatable",
-            )
-            .expect("valid identity"),
+            AnnotationId::new("user", "repeatable").expect("valid identity"),
         );
 
         let mut annotations = Annotations::new();
@@ -1490,15 +1419,12 @@ mod tests {
 
     #[test]
     fn lexical_integer_is_not_truncated_to_machine_width() {
-        let value = AnnotationValue::integer(
-            "184467440737095516160000000000000000000000000000000",
-        );
+        let value = AnnotationValue::integer("184467440737095516160000000000000000000000000000000");
 
         assert_eq!(
             value,
             AnnotationValue::Integer(
-                "184467440737095516160000000000000000000000000000000"
-                    .to_owned(),
+                "184467440737095516160000000000000000000000000000000".to_owned(),
             )
         );
     }
@@ -1511,9 +1437,7 @@ mod tests {
             value = AnnotationValue::List(vec![value]);
         }
 
-        assert!(
-            validate_annotation_value(&value).is_ok()
-        );
+        assert!(validate_annotation_value(&value).is_ok());
     }
 
     #[test]
@@ -1522,31 +1446,20 @@ mod tests {
 
         let value = AnnotationValue::expression(node_id);
 
-        assert_eq!(
-            value,
-            AnnotationValue::Expression(node_id)
-        );
+        assert_eq!(value, AnnotationValue::Expression(node_id));
     }
 
     #[test]
     fn object_fields_preserve_order() {
-        let first = AnnotationField::new(
-            "first",
-            AnnotationValue::Bool(true),
-        )
-        .expect("valid field");
+        let first =
+            AnnotationField::new("first", AnnotationValue::Bool(true)).expect("valid field");
 
-        let second = AnnotationField::new(
-            "second",
-            AnnotationValue::Bool(false),
-        )
-        .expect("valid field");
+        let second =
+            AnnotationField::new("second", AnnotationValue::Bool(false)).expect("valid field");
 
-        let value = AnnotationValue::Object(
-            vec![first, second],
-        );
+        let value = AnnotationValue::Object(vec![first, second]);
 
-        match value {
+        match &value {
             AnnotationValue::Object(fields) => {
                 assert_eq!(fields[0].name(), "first");
                 assert_eq!(fields[1].name(), "second");
@@ -1562,11 +1475,7 @@ mod tests {
             test_node_id(),
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new(
-                "quantum",
-                "adaptive",
-            )
-            .expect("valid identity"),
+            AnnotationId::new("quantum", "adaptive").expect("valid identity"),
         );
 
         assert!(annotation.validate().is_ok());
@@ -1578,27 +1487,15 @@ mod tests {
             test_node_id(),
             Span::default(),
             NodeMetadata::default(),
-            AnnotationId::new(
-                "quantum",
-                "precision",
-            )
-            .expect("valid identity"),
-            AnnotationValue::Integer(
-                "1024".to_owned(),
-            ),
+            AnnotationId::new("quantum", "precision").expect("valid identity"),
+            AnnotationValue::Integer("1024".to_owned()),
         );
 
-        assert_eq!(
-            annotation.to_string(),
-            "quantum::precision=1024"
-        );
+        assert_eq!(annotation.to_string(), "quantum::precision=1024");
     }
 
     #[test]
     fn schema_version_is_explicit() {
-        assert_eq!(
-            Annotation::schema_version(),
-            ANNOTATION_AST_SCHEMA_VERSION
-        );
+        assert_eq!(Annotation::schema_version(), ANNOTATION_AST_SCHEMA_VERSION);
     }
 }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical token sets for the Zamani parser.
@@ -301,20 +300,14 @@ pub const CLOSING_DELIMITERS: &[TokenKind] = &[
 ];
 
 /// Tokens that commonly separate arguments, parameters, fields, or items.
-pub const SEPARATOR_TOKENS: &[TokenKind] = &[
-    TokenKind::Comma,
-    TokenKind::Semicolon,
-];
+pub const SEPARATOR_TOKENS: &[TokenKind] = &[TokenKind::Comma, TokenKind::Semicolon];
 
 /// Tokens that can terminate a statement or item in supported grammar forms.
 ///
 /// Whether a semicolon is mandatory, optional, or forbidden is decided by
 /// the active grammar and language edition.
-pub const STATEMENT_TERMINATORS: &[TokenKind] = &[
-    TokenKind::Semicolon,
-    TokenKind::RightBrace,
-    TokenKind::Eof,
-];
+pub const STATEMENT_TERMINATORS: &[TokenKind] =
+    &[TokenKind::Semicolon, TokenKind::RightBrace, TokenKind::Eof];
 
 /// Common tokens that may follow a parsed expression.
 ///
@@ -349,11 +342,8 @@ pub const TYPE_FOLLOW: &[TokenKind] = &[
 ];
 
 /// Common tokens that may follow an argument or parameter.
-pub const ARGUMENT_FOLLOW: &[TokenKind] = &[
-    TokenKind::Comma,
-    TokenKind::RightParen,
-    TokenKind::Eof,
-];
+pub const ARGUMENT_FOLLOW: &[TokenKind] =
+    &[TokenKind::Comma, TokenKind::RightParen, TokenKind::Eof];
 
 /// Common tokens that may follow a declaration parameter.
 pub const PARAMETER_FOLLOW: &[TokenKind] = &[
@@ -559,10 +549,7 @@ impl TokenSet {
 
     /// Creates a set from an iterator of token kinds.
     #[must_use]
-    pub fn from_kinds(
-        name: impl Into<String>,
-        kinds: impl IntoIterator<Item = TokenKind>,
-    ) -> Self {
+    pub fn from_kinds(name: impl Into<String>, kinds: impl IntoIterator<Item = TokenKind>) -> Self {
         Self {
             name: name.into(),
             kinds: kinds.into_iter().collect(),
@@ -633,6 +620,7 @@ impl TokenSet {
     }
 
     /// Iterates over kinds in deterministic `TokenKind` ordering.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = TokenKind> + '_ {
         self.kinds.iter().copied()
     }
@@ -747,7 +735,9 @@ mod tests {
         assert!(is_synchronization_token(TokenKind::Eof));
         assert!(is_top_level_synchronization_token(TokenKind::KeywordFn));
         assert!(is_top_level_synchronization_token(TokenKind::Eof));
-        assert!(!is_top_level_synchronization_token(TokenKind::IntegerLiteral));
+        assert!(!is_top_level_synchronization_token(
+            TokenKind::IntegerLiteral
+        ));
     }
 
     #[test]

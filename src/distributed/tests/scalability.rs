@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -26,11 +25,7 @@ use std::sync::Arc;
 
 use crate::distributed::error::DistributedResult;
 use crate::distributed::execution::executor::{
-    DistributedExecutor,
-    ExecutablePlan,
-    ExecutionControl,
-    ExecutionProvider,
-    ProviderAssessment,
+    DistributedExecutor, ExecutablePlan, ExecutionControl, ExecutionProvider, ProviderAssessment,
 };
 use crate::distributed::ids::{PlanId, TaskId};
 
@@ -62,8 +57,7 @@ impl TestPlan {
     /// Creates a test plan with the supplied logical work items.
     fn new(sequence: u128, work: Vec<TestWork>) -> Self {
         Self {
-            id: PlanId::new(1, sequence)
-                .expect("test plan identity must be valid"),
+            id: PlanId::new(1, sequence).expect("test plan identity must be valid"),
             work,
         }
     }
@@ -97,8 +91,7 @@ impl ExecutablePlan for TestPlan {
 /// Creates one work item with a stable logical identity.
 fn make_work(sequence: u128) -> TestWork {
     TestWork {
-        id: TaskId::new(1, sequence)
-            .expect("test task identity must be valid"),
+        id: TaskId::new(1, sequence).expect("test task identity must be valid"),
         input: sequence,
     }
 }
@@ -107,10 +100,7 @@ fn make_work(sequence: u128) -> TestWork {
 ///
 /// Allocation failure is reported by the test instead of silently
 /// truncating the workload.
-fn make_plan(
-    plan_sequence: u128,
-    workload_size: usize,
-) -> TestPlan {
+fn make_plan(plan_sequence: u128, workload_size: usize) -> TestPlan {
     let mut work = Vec::new();
 
     work.try_reserve_exact(workload_size)
@@ -161,21 +151,14 @@ impl ExecutionProvider<TestWork, u128> for TestProvider {
         &self.id
     }
 
-    fn assess(
-        &self,
-        _work: &TestWork,
-    ) -> DistributedResult<ProviderAssessment> {
+    fn assess(&self, _work: &TestWork) -> DistributedResult<ProviderAssessment> {
         Ok(ProviderAssessment::eligible(
             0,
             "test provider supports this test workload",
         ))
     }
 
-    fn execute(
-        &self,
-        work: &TestWork,
-        control: &ExecutionControl,
-    ) -> DistributedResult<u128> {
+    fn execute(&self, work: &TestWork, control: &ExecutionControl) -> DistributedResult<u128> {
         // Providers must observe cancellation and deadlines.
         control.check()?;
 
@@ -187,11 +170,7 @@ impl ExecutionProvider<TestWork, u128> for TestProvider {
 }
 
 /// Creates an executor with one registered test provider.
-fn executor_with_provider(
-) -> (
-    DistributedExecutor<TestWork, u128>,
-    Arc<AtomicUsize>,
-) {
+fn executor_with_provider() -> (DistributedExecutor<TestWork, u128>, Arc<AtomicUsize>) {
     let executor = DistributedExecutor::<TestWork, u128>::new();
     let provider = TestProvider::new("scalability-test-provider");
     let calls = provider.invocation_counter();
@@ -252,9 +231,7 @@ fn executes_progressively_larger_workloads() {
 
     let workload_sizes = [0_usize, 1, 2, 17, 257, 1_024];
 
-    for (plan_index, workload_size) in
-        workload_sizes.into_iter().enumerate()
-    {
+    for (plan_index, workload_size) in workload_sizes.into_iter().enumerate() {
         let plan_sequence = u128::try_from(plan_index)
             .expect("plan index must fit u128")
             .checked_add(10)
@@ -279,8 +256,7 @@ fn executes_progressively_larger_workloads() {
 
             assert_eq!(
                 result.task_id(),
-                TaskId::new(1, expected_sequence)
-                    .expect("expected task identity must be valid")
+                TaskId::new(1, expected_sequence).expect("expected task identity must be valid")
             );
 
             assert_eq!(*result.output(), expected_sequence);
@@ -303,9 +279,7 @@ fn executes_progressively_larger_workloads() {
 /// It is deliberately not clamped to a hard-coded maximum.
 #[test]
 fn supports_environment_selected_workload_growth() {
-    let workload_size = match std::env::var(
-        "ZAMANI_DISTRIBUTED_SCALABILITY_WORK_ITEMS",
-    ) {
+    let workload_size = match std::env::var("ZAMANI_DISTRIBUTED_SCALABILITY_WORK_ITEMS") {
         Ok(value) => value
             .parse::<usize>()
             .expect("scalability workload environment value must be usize"),
@@ -325,10 +299,7 @@ fn supports_environment_selected_workload_growth() {
         .expect("environment-selected workload should execute");
 
     assert_eq!(report.completed_tasks(), workload_size);
-    assert_eq!(
-        calls.load(Ordering::Relaxed),
-        workload_size
-    );
+    assert_eq!(calls.load(Ordering::Relaxed), workload_size);
 }
 
 // -----------------------------------------------------------------------------
@@ -341,8 +312,7 @@ fn supports_environment_selected_workload_growth() {
 fn same_logical_plan_preserves_results_across_provider_realizations() {
     let plan = make_plan(200, 257);
 
-    let first_executor =
-        DistributedExecutor::<TestWork, u128>::new();
+    let first_executor = DistributedExecutor::<TestWork, u128>::new();
 
     let first_provider = TestProvider::new("realization-a");
     first_executor
@@ -350,8 +320,7 @@ fn same_logical_plan_preserves_results_across_provider_realizations() {
         .register(Arc::new(first_provider))
         .expect("first provider registration must succeed");
 
-    let second_executor =
-        DistributedExecutor::<TestWork, u128>::new();
+    let second_executor = DistributedExecutor::<TestWork, u128>::new();
 
     let second_provider = TestProvider::new("realization-b");
     second_executor
@@ -375,15 +344,9 @@ fn same_logical_plan_preserves_results_across_provider_realizations() {
         assert_eq!(*left.output(), *right.output());
     }
 
-    assert_eq!(
-        first.results()[0].provider_id(),
-        "realization-a"
-    );
+    assert_eq!(first.results()[0].provider_id(), "realization-a");
 
-    assert_eq!(
-        second.results()[0].provider_id(),
-        "realization-b"
-    );
+    assert_eq!(second.results()[0].provider_id(), "realization-b");
 }
 
 // -----------------------------------------------------------------------------
@@ -398,8 +361,7 @@ fn generated_task_identities_are_unique() {
     let workload_size = 4_096_usize;
     let plan = make_plan(300, workload_size);
 
-    let identities: HashSet<TaskId> =
-        plan.work.iter().map(|work| work.id).collect();
+    let identities: HashSet<TaskId> = plan.work.iter().map(|work| work.id).collect();
 
     assert_eq!(identities.len(), workload_size);
 }
@@ -407,14 +369,11 @@ fn generated_task_identities_are_unique() {
 /// The largest representable task sequence must not wrap into another ID.
 #[test]
 fn maximum_task_sequence_is_representable_without_wrapping() {
-    let maximum = TaskId::new(1, u128::MAX)
-        .expect("maximum non-zero sequence should be representable");
+    let maximum =
+        TaskId::new(1, u128::MAX).expect("maximum non-zero sequence should be representable");
 
     assert_eq!(maximum.sequence(), u128::MAX);
-    assert_eq!(
-        maximum.to_string().parse::<TaskId>(),
-        Ok(maximum)
-    );
+    assert_eq!(maximum.to_string().parse::<TaskId>(), Ok(maximum));
 }
 
 /// Workload construction must preserve the requested number of items.

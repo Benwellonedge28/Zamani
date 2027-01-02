@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -118,13 +117,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::error::Error;
 use std::fmt;
 
-use super::artifact::{
-    Artifact,
-    ArtifactError,
-    ArtifactId,
-    ArtifactMetadata,
-    ArtifactProvenance,
-};
+use super::artifact::{Artifact, ArtifactError, ArtifactId, ArtifactMetadata, ArtifactProvenance};
 
 // ============================================================================
 // Manifest constants and versioning
@@ -133,8 +126,7 @@ use super::artifact::{
 /// Stable manifest schema identifier.
 ///
 /// This identifies the manifest contract, not a particular manifest.
-pub const ARTIFACT_MANIFEST_SCHEMA_ID: &str =
-    "zamani.compiler.artifact-manifest";
+pub const ARTIFACT_MANIFEST_SCHEMA_ID: &str = "zamani.compiler.artifact-manifest";
 
 /// Initial manifest schema major version.
 pub const ARTIFACT_MANIFEST_SCHEMA_MAJOR: u32 = 1;
@@ -154,12 +146,11 @@ pub const ARTIFACT_MANIFEST_SCHEMA_PATCH: u32 = 0;
 /// - ZUIR format version.
 /// - Individual domain IR versions.
 /// - Backend and runtime versions.
-pub const CURRENT_ARTIFACT_MANIFEST_VERSION: ManifestVersion =
-    ManifestVersion::new(
-        ARTIFACT_MANIFEST_SCHEMA_MAJOR,
-        ARTIFACT_MANIFEST_SCHEMA_MINOR,
-        ARTIFACT_MANIFEST_SCHEMA_PATCH,
-    );
+pub const CURRENT_ARTIFACT_MANIFEST_VERSION: ManifestVersion = ManifestVersion::new(
+    ARTIFACT_MANIFEST_SCHEMA_MAJOR,
+    ARTIFACT_MANIFEST_SCHEMA_MINOR,
+    ARTIFACT_MANIFEST_SCHEMA_PATCH,
+);
 
 // ============================================================================
 // Manifest version
@@ -175,11 +166,7 @@ pub struct ManifestVersion {
 
 impl ManifestVersion {
     /// Constructs a manifest schema version.
-    pub const fn new(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
             minor,
@@ -214,9 +201,7 @@ impl ManifestVersion {
 
     /// Returns whether the versions are identical.
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Conservative reader compatibility check.
@@ -229,13 +214,8 @@ impl ManifestVersion {
     /// field, extension, artifact format, or semantic feature is supported.
     pub const fn supports(self, writer: Self) -> bool {
         self.major == writer.major
-            && (
-                writer.minor < self.minor
-                    || (
-                        writer.minor == self.minor
-                            && writer.patch <= self.patch
-                    )
-            )
+            && (writer.minor < self.minor
+                || (writer.minor == self.minor && writer.patch <= self.patch))
     }
 }
 
@@ -247,13 +227,7 @@ impl Default for ManifestVersion {
 
 impl fmt::Display for ManifestVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch,
-        )
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch,)
     }
 }
 
@@ -318,10 +292,7 @@ impl TryFrom<&str> for ManifestId {
 // ============================================================================
 
 /// Validates an identifier without imposing an arbitrary length limit.
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), ManifestError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), ManifestError> {
     if value.is_empty() {
         return Err(ManifestError::InvalidIdentifier {
             field,
@@ -332,8 +303,7 @@ fn validate_identifier(
     if value.trim() != value {
         return Err(ManifestError::InvalidIdentifier {
             field,
-            reason: "leading or trailing whitespace is not permitted"
-                .to_owned(),
+            reason: "leading or trailing whitespace is not permitted".to_owned(),
         });
     }
 
@@ -357,10 +327,10 @@ fn validate_identifier(
 ///
 /// Examples include:
 /// - `compile-time`
-/** - `link-time`
+/// - `link-time`
 /// - `runtime`
 /// - `interface`
-/** - `generated-from`
+/// - `generated-from`
 /// - `resource`
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DependencyKind(String);
@@ -426,11 +396,7 @@ pub struct ArtifactDependency {
 
 impl ArtifactDependency {
     /// Creates a dependency relationship.
-    pub fn new(
-        dependent: ArtifactId,
-        prerequisite: ArtifactId,
-        kind: DependencyKind,
-    ) -> Self {
+    pub fn new(dependent: ArtifactId, prerequisite: ArtifactId, kind: DependencyKind) -> Self {
         Self {
             dependent,
             prerequisite,
@@ -510,17 +476,11 @@ impl fmt::Display for ManifestError {
             }
 
             Self::DuplicateArtifact { artifact } => {
-                write!(
-                    f,
-                    "manifest already contains artifact '{artifact}'"
-                )
+                write!(f, "manifest already contains artifact '{artifact}'")
             }
 
             Self::MissingArtifact { artifact } => {
-                write!(
-                    f,
-                    "manifest does not contain artifact '{artifact}'"
-                )
+                write!(f, "manifest does not contain artifact '{artifact}'")
             }
 
             Self::MissingDependencyDependent { artifact } => {
@@ -540,13 +500,12 @@ impl fmt::Display for ManifestError {
             }
 
             Self::MissingRootArtifact { artifact } => {
-                write!(
-                    f,
-                    "manifest root refers to missing artifact '{artifact}'"
-                )
+                write!(f, "manifest root refers to missing artifact '{artifact}'")
             }
 
-            Self::DependencyCycle { remaining_artifacts } => {
+            Self::DependencyCycle {
+                remaining_artifacts,
+            } => {
                 write!(
                     f,
                     "artifact dependency graph contains a cycle involving \
@@ -556,10 +515,7 @@ impl fmt::Display for ManifestError {
             }
 
             Self::SelfDependency { artifact } => {
-                write!(
-                    f,
-                    "artifact '{artifact}' cannot depend on itself"
-                )
+                write!(f, "artifact '{artifact}' cannot depend on itself")
             }
 
             Self::Artifact { source } => {
@@ -625,15 +581,8 @@ pub struct ArtifactManifest {
 
 impl ArtifactManifest {
     /// Creates an empty manifest using the current schema version.
-    pub fn new(
-        id: ManifestId,
-        provenance: ArtifactProvenance,
-    ) -> Self {
-        Self::with_version(
-            id,
-            ManifestVersion::current(),
-            provenance,
-        )
+    pub fn new(id: ManifestId, provenance: ArtifactProvenance) -> Self {
+        Self::with_version(id, ManifestVersion::current(), provenance)
     }
 
     /// Creates an empty manifest with an explicitly declared schema version.
@@ -703,16 +652,11 @@ impl ArtifactManifest {
     ///
     /// Duplicate identities are rejected. This method never silently
     /// replaces an existing artifact.
-    pub fn insert_artifact(
-        &mut self,
-        artifact: Artifact,
-    ) -> ManifestResult<()> {
+    pub fn insert_artifact(&mut self, artifact: Artifact) -> ManifestResult<()> {
         let id = artifact.id().clone();
 
         if self.artifacts.contains_key(&id) {
-            return Err(ManifestError::DuplicateArtifact {
-                artifact: id,
-            });
+            return Err(ManifestError::DuplicateArtifact { artifact: id });
         }
 
         self.artifacts.insert(id, artifact);
@@ -721,10 +665,7 @@ impl ArtifactManifest {
     }
 
     /// Returns an artifact by identity.
-    pub fn artifact(
-        &self,
-        id: &ArtifactId,
-    ) -> Option<&Artifact> {
+    pub fn artifact(&self, id: &ArtifactId) -> Option<&Artifact> {
         self.artifacts.get(id)
     }
 
@@ -739,16 +680,12 @@ impl ArtifactManifest {
     }
 
     /// Iterates over artifacts in deterministic identity order.
-    pub fn artifacts(
-        &self,
-    ) -> impl Iterator<Item = (&ArtifactId, &Artifact)> {
+    pub fn artifacts(&self) -> impl Iterator<Item = (&ArtifactId, &Artifact)> {
         self.artifacts.iter()
     }
 
     /// Returns all artifact identities in deterministic order.
-    pub fn artifact_ids(
-        &self,
-    ) -> impl Iterator<Item = &ArtifactId> {
+    pub fn artifact_ids(&self) -> impl Iterator<Item = &ArtifactId> {
         self.artifacts.keys()
     }
 
@@ -763,10 +700,7 @@ impl ArtifactManifest {
     ///
     /// The returned boolean is false when the exact relationship already
     /// exists. Duplicate relationships are therefore idempotent.
-    pub fn add_dependency(
-        &mut self,
-        dependency: ArtifactDependency,
-    ) -> bool {
+    pub fn add_dependency(&mut self, dependency: ArtifactDependency) -> bool {
         self.dependencies.insert(dependency)
     }
 
@@ -777,19 +711,11 @@ impl ArtifactManifest {
         prerequisite: ArtifactId,
         kind: DependencyKind,
     ) -> bool {
-        self.add_dependency(
-            ArtifactDependency::new(
-                dependent,
-                prerequisite,
-                kind,
-            ),
-        )
+        self.add_dependency(ArtifactDependency::new(dependent, prerequisite, kind))
     }
 
     /// Returns the dependency relationships in deterministic order.
-    pub fn dependencies(
-        &self,
-    ) -> impl Iterator<Item = &ArtifactDependency> {
+    pub fn dependencies(&self) -> impl Iterator<Item = &ArtifactDependency> {
         self.dependencies.iter()
     }
 
@@ -808,21 +734,14 @@ impl ArtifactManifest {
     ) -> impl Iterator<Item = &ArtifactDependency> {
         self.dependencies
             .iter()
-            .filter(move |dependency| {
-                dependency.dependent() == artifact
-            })
+            .filter(move |dependency| dependency.dependent() == artifact)
     }
 
     /// Returns the artifacts that directly depend on the supplied artifact.
-    pub fn dependents(
-        &self,
-        artifact: &ArtifactId,
-    ) -> impl Iterator<Item = &ArtifactDependency> {
+    pub fn dependents(&self, artifact: &ArtifactId) -> impl Iterator<Item = &ArtifactDependency> {
         self.dependencies
             .iter()
-            .filter(move |dependency| {
-                dependency.prerequisite() == artifact
-            })
+            .filter(move |dependency| dependency.prerequisite() == artifact)
     }
 
     // ------------------------------------------------------------------------
@@ -835,25 +754,17 @@ impl ArtifactManifest {
     /// operation, such as deployment, packaging, or realization.
     ///
     /// Root status does not mean that the artifact is executable.
-    pub fn add_root(
-        &mut self,
-        artifact: ArtifactId,
-    ) -> bool {
+    pub fn add_root(&mut self, artifact: ArtifactId) -> bool {
         self.roots.insert(artifact)
     }
 
     /// Removes a root declaration.
-    pub fn remove_root(
-        &mut self,
-        artifact: &ArtifactId,
-    ) -> bool {
+    pub fn remove_root(&mut self, artifact: &ArtifactId) -> bool {
         self.roots.remove(artifact)
     }
 
     /// Returns root artifact identities in deterministic order.
-    pub fn roots(
-        &self,
-    ) -> impl Iterator<Item = &ArtifactId> {
+    pub fn roots(&self) -> impl Iterator<Item = &ArtifactId> {
         self.roots.iter()
     }
 
@@ -889,19 +800,15 @@ impl ArtifactManifest {
             }
 
             if !self.artifacts.contains_key(dependency.dependent()) {
-                return Err(
-                    ManifestError::MissingDependencyDependent {
-                        artifact: dependency.dependent().clone(),
-                    },
-                );
+                return Err(ManifestError::MissingDependencyDependent {
+                    artifact: dependency.dependent().clone(),
+                });
             }
 
             if !self.artifacts.contains_key(dependency.prerequisite()) {
-                return Err(
-                    ManifestError::MissingDependencyPrerequisite {
-                        artifact: dependency.prerequisite().clone(),
-                    },
-                );
+                return Err(ManifestError::MissingDependencyPrerequisite {
+                    artifact: dependency.prerequisite().clone(),
+                });
             }
         }
 
@@ -933,32 +840,22 @@ impl ArtifactManifest {
     /// The algorithm is O(V + E), where V is the artifact count and E is
     /// the dependency relationship count, excluding ordered-map/set costs.
     fn validate_acyclic_dependencies(&self) -> ManifestResult<()> {
-        let mut indegree: BTreeMap<ArtifactId, usize> = self
-            .artifacts
-            .keys()
-            .cloned()
-            .map(|id| (id, 0))
-            .collect();
+        let mut indegree: BTreeMap<ArtifactId, usize> =
+            self.artifacts.keys().cloned().map(|id| (id, 0)).collect();
 
-        let mut dependents_by_prerequisite:
-            BTreeMap<ArtifactId, Vec<ArtifactId>> =
-                BTreeMap::new();
+        let mut dependents_by_prerequisite: BTreeMap<ArtifactId, Vec<ArtifactId>> = BTreeMap::new();
 
         for dependency in &self.dependencies {
             let dependent = dependency.dependent();
             let prerequisite = dependency.prerequisite();
 
-            let degree = indegree
-                .get_mut(dependent)
-                .ok_or_else(|| {
-                    ManifestError::MissingDependencyDependent {
-                        artifact: dependent.clone(),
-                    }
-                })?;
+            let degree = indegree.get_mut(dependent).ok_or_else(|| {
+                ManifestError::MissingDependencyDependent {
+                    artifact: dependent.clone(),
+                }
+            })?;
 
-            *degree = degree
-                .checked_add(1)
-                .ok_or(ManifestError::CountOverflow)?;
+            *degree = degree.checked_add(1).ok_or(ManifestError::CountOverflow)?;
 
             dependents_by_prerequisite
                 .entry(prerequisite.clone())
@@ -981,21 +878,15 @@ impl ArtifactManifest {
                 .checked_add(1)
                 .ok_or(ManifestError::CountOverflow)?;
 
-            if let Some(dependents) =
-                dependents_by_prerequisite.get(&prerequisite)
-            {
+            if let Some(dependents) = dependents_by_prerequisite.get(&prerequisite) {
                 for dependent in dependents {
-                    let degree = indegree
-                        .get_mut(dependent)
-                        .ok_or_else(|| {
-                            ManifestError::MissingDependencyDependent {
-                                artifact: dependent.clone(),
-                            }
-                        })?;
+                    let degree = indegree.get_mut(dependent).ok_or_else(|| {
+                        ManifestError::MissingDependencyDependent {
+                            artifact: dependent.clone(),
+                        }
+                    })?;
 
-                    *degree = degree
-                        .checked_sub(1)
-                        .ok_or(ManifestError::CountOverflow)?;
+                    *degree = degree.checked_sub(1).ok_or(ManifestError::CountOverflow)?;
 
                     if *degree == 0 {
                         ready.push_back(dependent.clone());
@@ -1007,9 +898,7 @@ impl ArtifactManifest {
         if processed != self.artifacts.len() {
             let remaining_artifacts = indegree
                 .into_iter()
-                .filter_map(|(id, degree)| {
-                    (degree != 0).then_some(id)
-                })
+                .filter_map(|(id, degree)| (degree != 0).then_some(id))
                 .collect();
 
             return Err(ManifestError::DependencyCycle {
@@ -1032,35 +921,24 @@ impl ArtifactManifest {
     /// Among currently independent artifacts, identity ordering is used.
     ///
     /// This method does not schedule execution or link artifacts.
-    pub fn topological_order(
-        &self,
-    ) -> ManifestResult<Vec<ArtifactId>> {
+    pub fn topological_order(&self) -> ManifestResult<Vec<ArtifactId>> {
         self.validate_dependency_references()?;
         self.validate_roots()?;
 
-        let mut indegree: BTreeMap<ArtifactId, usize> = self
-            .artifacts
-            .keys()
-            .cloned()
-            .map(|id| (id, 0))
-            .collect();
+        let mut indegree: BTreeMap<ArtifactId, usize> =
+            self.artifacts.keys().cloned().map(|id| (id, 0)).collect();
 
-        let mut dependents_by_prerequisite:
-            BTreeMap<ArtifactId, BTreeSet<ArtifactId>> =
-                BTreeMap::new();
+        let mut dependents_by_prerequisite: BTreeMap<ArtifactId, BTreeSet<ArtifactId>> =
+            BTreeMap::new();
 
         for dependency in &self.dependencies {
-            let degree = indegree
-                .get_mut(dependency.dependent())
-                .ok_or_else(|| {
-                    ManifestError::MissingDependencyDependent {
-                        artifact: dependency.dependent().clone(),
-                    }
-                })?;
+            let degree = indegree.get_mut(dependency.dependent()).ok_or_else(|| {
+                ManifestError::MissingDependencyDependent {
+                    artifact: dependency.dependent().clone(),
+                }
+            })?;
 
-            *degree = degree
-                .checked_add(1)
-                .ok_or(ManifestError::CountOverflow)?;
+            *degree = degree.checked_add(1).ok_or(ManifestError::CountOverflow)?;
 
             dependents_by_prerequisite
                 .entry(dependency.prerequisite().clone())
@@ -1072,9 +950,7 @@ impl ArtifactManifest {
         // fixed-size priority queue or a hardware-related ceiling.
         let mut ready: BTreeSet<ArtifactId> = indegree
             .iter()
-            .filter_map(|(id, degree)| {
-                (*degree == 0).then_some(id.clone())
-            })
+            .filter_map(|(id, degree)| (*degree == 0).then_some(id.clone()))
             .collect();
 
         let mut ordered = Vec::with_capacity(self.artifacts.len());
@@ -1082,21 +958,15 @@ impl ArtifactManifest {
         while let Some(next) = ready.pop_first() {
             ordered.push(next.clone());
 
-            if let Some(dependents) =
-                dependents_by_prerequisite.get(&next)
-            {
+            if let Some(dependents) = dependents_by_prerequisite.get(&next) {
                 for dependent in dependents {
-                    let degree = indegree
-                        .get_mut(dependent)
-                        .ok_or_else(|| {
-                            ManifestError::MissingDependencyDependent {
-                                artifact: dependent.clone(),
-                            }
-                        })?;
+                    let degree = indegree.get_mut(dependent).ok_or_else(|| {
+                        ManifestError::MissingDependencyDependent {
+                            artifact: dependent.clone(),
+                        }
+                    })?;
 
-                    *degree = degree
-                        .checked_sub(1)
-                        .ok_or(ManifestError::CountOverflow)?;
+                    *degree = degree.checked_sub(1).ok_or(ManifestError::CountOverflow)?;
 
                     if *degree == 0 {
                         ready.insert(dependent.clone());
@@ -1108,9 +978,7 @@ impl ArtifactManifest {
         if ordered.len() != self.artifacts.len() {
             let remaining_artifacts = indegree
                 .into_iter()
-                .filter_map(|(id, degree)| {
-                    (degree != 0).then_some(id)
-                })
+                .filter_map(|(id, degree)| (degree != 0).then_some(id))
                 .collect();
 
             return Err(ManifestError::DependencyCycle {
@@ -1131,10 +999,7 @@ mod tests {
     use super::*;
 
     use crate::compiler::artifacts::artifact::{
-        ArtifactDescriptor,
-        ArtifactFormatId,
-        ArtifactKindId,
-        ArtifactProducerId,
+        ArtifactDescriptor, ArtifactFormatId, ArtifactKindId, ArtifactProducerId,
     };
 
     fn artifact_id(value: &str) -> ArtifactId {
@@ -1147,43 +1012,30 @@ mod tests {
 
     fn provenance() -> ArtifactProvenance {
         ArtifactProvenance::new(
-            ArtifactProducerId::new("zamani.compiler")
-                .expect("valid producer identity"),
+            ArtifactProducerId::new("zamani.compiler").expect("valid producer identity"),
         )
     }
 
     fn artifact(value: &str) -> Artifact {
         let descriptor = ArtifactDescriptor::new(
             artifact_id(value),
-            ArtifactKindId::new("portable-ir")
-                .expect("valid artifact kind"),
-            ArtifactFormatId::new("application/x-zamani-zuir")
-                .expect("valid artifact format"),
+            ArtifactKindId::new("portable-ir").expect("valid artifact kind"),
+            ArtifactFormatId::new("application/x-zamani-zuir").expect("valid artifact format"),
             provenance(),
         );
 
-        Artifact::new_inline(
-            descriptor,
-            format!("payload:{value}").into_bytes(),
-        )
+        Artifact::new_inline(descriptor, format!("payload:{value}").into_bytes())
     }
 
     fn manifest() -> ArtifactManifest {
-        ArtifactManifest::new(
-            manifest_id("manifest.test"),
-            provenance(),
-        )
+        ArtifactManifest::new(manifest_id("manifest.test"), provenance())
     }
 
-    fn dependency(
-        dependent: &str,
-        prerequisite: &str,
-    ) -> ArtifactDependency {
+    fn dependency(dependent: &str, prerequisite: &str) -> ArtifactDependency {
         ArtifactDependency::new(
             artifact_id(dependent),
             artifact_id(prerequisite),
-            DependencyKind::new("compile-time")
-                .expect("valid dependency kind"),
+            DependencyKind::new("compile-time").expect("valid dependency kind"),
         )
     }
 
@@ -1191,15 +1043,9 @@ mod tests {
     fn creates_manifest_with_current_version() {
         let manifest = manifest();
 
-        assert_eq!(
-            manifest.version(),
-            CURRENT_ARTIFACT_MANIFEST_VERSION,
-        );
+        assert_eq!(manifest.version(), CURRENT_ARTIFACT_MANIFEST_VERSION,);
 
-        assert_eq!(
-            manifest.schema_id(),
-            ARTIFACT_MANIFEST_SCHEMA_ID,
-        );
+        assert_eq!(manifest.schema_id(), ARTIFACT_MANIFEST_SCHEMA_ID,);
 
         assert!(manifest.is_empty());
     }
@@ -1226,8 +1072,7 @@ mod tests {
     fn accepts_long_manifest_identity_without_arbitrary_limit() {
         let value = "m".repeat(16_384);
 
-        let id = ManifestId::new(value.clone())
-            .expect("long identity should be accepted");
+        let id = ManifestId::new(value.clone()).expect("long identity should be accepted");
 
         assert_eq!(id.as_str(), value);
     }
@@ -1243,9 +1088,7 @@ mod tests {
 
         assert_eq!(manifest.artifact_count(), 1);
 
-        assert!(
-            manifest.artifact(&artifact_id("module.main")).is_some()
-        );
+        assert!(manifest.artifact(&artifact_id("module.main")).is_some());
     }
 
     #[test]
@@ -1268,19 +1111,15 @@ mod tests {
     fn permits_future_artifact_kinds() {
         let descriptor = ArtifactDescriptor::new(
             artifact_id("future.artifact"),
-            ArtifactKindId::new("future.photonic.computation")
-                .expect("future kind is valid"),
-            ArtifactFormatId::new("application/x-future-photonic")
-                .expect("future format is valid"),
+            ArtifactKindId::new("future.photonic.computation").expect("future kind is valid"),
+            ArtifactFormatId::new("application/x-future-photonic").expect("future format is valid"),
             provenance(),
         );
 
         let mut manifest = manifest();
 
         manifest
-            .insert_artifact(
-                Artifact::new_inline(descriptor, b"future".to_vec()),
-            )
+            .insert_artifact(Artifact::new_inline(descriptor, b"future".to_vec()))
             .expect("insertion should succeed");
 
         assert!(manifest.validate().is_ok());
@@ -1288,35 +1127,20 @@ mod tests {
 
     #[test]
     fn dependency_direction_is_explicit() {
-        let relationship = dependency(
-            "application",
-            "library",
-        );
+        let relationship = dependency("application", "library");
 
-        assert_eq!(
-            relationship.dependent(),
-            &artifact_id("application"),
-        );
+        assert_eq!(relationship.dependent(), &artifact_id("application"),);
 
-        assert_eq!(
-            relationship.prerequisite(),
-            &artifact_id("library"),
-        );
+        assert_eq!(relationship.prerequisite(), &artifact_id("library"),);
 
-        assert_eq!(
-            relationship.kind().as_str(),
-            "compile-time",
-        );
+        assert_eq!(relationship.kind().as_str(), "compile-time",);
     }
 
     #[test]
     fn dependencies_can_be_declared_before_artifacts() {
         let mut manifest = manifest();
 
-        manifest.add_dependency(dependency(
-            "application",
-            "library",
-        ));
+        manifest.add_dependency(dependency("application", "library"));
 
         manifest
             .insert_artifact(artifact("application"))
@@ -1337,10 +1161,7 @@ mod tests {
             .insert_artifact(artifact("library"))
             .expect("library insertion");
 
-        manifest.add_dependency(dependency(
-            "missing.application",
-            "library",
-        ));
+        manifest.add_dependency(dependency("missing.application", "library"));
 
         assert!(matches!(
             manifest.validate(),
@@ -1356,10 +1177,7 @@ mod tests {
             .insert_artifact(artifact("application"))
             .expect("application insertion");
 
-        manifest.add_dependency(dependency(
-            "application",
-            "missing.library",
-        ));
+        manifest.add_dependency(dependency("application", "missing.library"));
 
         assert!(matches!(
             manifest.validate(),
@@ -1375,10 +1193,7 @@ mod tests {
             .insert_artifact(artifact("module.self"))
             .expect("artifact insertion");
 
-        manifest.add_dependency(dependency(
-            "module.self",
-            "module.self",
-        ));
+        manifest.add_dependency(dependency("module.self", "module.self"));
 
         assert!(matches!(
             manifest.validate(),
@@ -1416,15 +1231,9 @@ mod tests {
                 .expect("artifact insertion");
         }
 
-        manifest.add_dependency(dependency(
-            "application",
-            "library",
-        ));
+        manifest.add_dependency(dependency("application", "library"));
 
-        manifest.add_dependency(dependency(
-            "library",
-            "core",
-        ));
+        manifest.add_dependency(dependency("library", "core"));
 
         assert!(manifest.validate().is_ok());
     }
@@ -1439,15 +1248,9 @@ mod tests {
                 .expect("artifact insertion");
         }
 
-        manifest.add_dependency(dependency(
-            "application",
-            "library",
-        ));
+        manifest.add_dependency(dependency("application", "library"));
 
-        manifest.add_dependency(dependency(
-            "library",
-            "core",
-        ));
+        manifest.add_dependency(dependency("library", "core"));
 
         let ordered = manifest
             .topological_order()
@@ -1563,10 +1366,7 @@ mod tests {
             .insert("build.profile", "portable")
             .expect("metadata insertion");
 
-        assert_eq!(
-            manifest.metadata().get("build.profile"),
-            Some("portable"),
-        );
+        assert_eq!(manifest.metadata().get("build.profile"), Some("portable"),);
     }
 
     #[test]

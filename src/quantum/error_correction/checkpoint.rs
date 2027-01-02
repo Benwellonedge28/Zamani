@@ -135,14 +135,9 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::cancellation::CancellationToken;
-use super::errors::{QecError, QecResult};
+use super::errors::QecError;
 use super::limits::QecLimits;
-use super::version::{
-    ArtifactKind,
-    Version,
-    CURRENT_CHECKPOINT_VERSION,
-    CURRENT_QEC_VERSION,
-};
+use super::version::{ArtifactKind, Version, CURRENT_CHECKPOINT_VERSION, CURRENT_QEC_VERSION};
 
 // ============================================================================
 // Format constants
@@ -305,6 +300,10 @@ pub enum CheckpointError {
 }
 
 impl fmt::Display for CheckpointError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidInput(message) => {
@@ -493,63 +492,43 @@ impl From<CheckpointError> for QecError {
     fn from(error: CheckpointError) -> Self {
         match error {
             CheckpointError::CancellationRequested => {
-                QecError::cancelled("checkpoint operation cancelled")
+                Self::cancelled("checkpoint operation cancelled")
             }
 
             CheckpointError::ResourceLimitExceeded {
                 resource,
                 requested,
                 maximum,
-            } => QecError::invalid_input(format!(
+            } => Self::invalid_input(format!(
                 "checkpoint resource limit exceeded: \
                  {resource}, requested={requested}, maximum={maximum}"
             )),
 
-            CheckpointError::Io(error) => QecError::invalid_input(format!(
-                "checkpoint I/O failure: {error}"
-            )),
-
-            CheckpointError::IntegrityMismatch { .. } => {
-                QecError::invalid_input(
-                    "checkpoint integrity verification failed",
-                )
+            CheckpointError::Io(error) => {
+                Self::invalid_input(format!("checkpoint I/O failure: {error}"))
             }
 
-            CheckpointError::UnsupportedFormatVersion {
-                found,
-                supported,
-            } => QecError::unsupported(
+            CheckpointError::IntegrityMismatch { .. } => {
+                Self::invalid_input("checkpoint integrity verification failed")
+            }
+
+            CheckpointError::UnsupportedFormatVersion { found, supported } => Self::unsupported(
                 "checkpoint_format",
-                format!(
-                    "found={found}, supported={supported}"
-                ),
+                format!("found={found}, supported={supported}"),
             ),
 
-            CheckpointError::UnsupportedSchemaVersion {
-                found,
-                supported,
-            } => QecError::unsupported(
+            CheckpointError::UnsupportedSchemaVersion { found, supported } => Self::unsupported(
                 "checkpoint_schema",
-                format!(
-                    "found={found}, supported={supported}"
-                ),
+                format!("found={found}, supported={supported}"),
             ),
 
-            CheckpointError::VersionMismatch {
-                artifact,
-                expected,
-            } => QecError::unsupported(
+            CheckpointError::VersionMismatch { artifact, expected } => Self::unsupported(
                 "checkpoint_version",
-                format!(
-                    "checkpoint={artifact}, expected={expected}"
-                ),
+                format!("checkpoint={artifact}, expected={expected}"),
             ),
 
             CheckpointError::FilesystemDisabled => {
-                QecError::unsupported(
-                    "checkpoint_filesystem",
-                    "filesystem persistence disabled",
-                )
+                Self::unsupported("checkpoint_filesystem", "filesystem persistence disabled")
             }
 
             CheckpointError::InvalidInput(message)
@@ -557,9 +536,7 @@ impl From<CheckpointError> for QecError {
             | CheckpointError::InvalidState(message)
             | CheckpointError::Serialization(message)
             | CheckpointError::Deserialization(message)
-            | CheckpointError::Time(message) => {
-                QecError::invalid_input(message)
-            }
+            | CheckpointError::Time(message) => Self::invalid_input(message),
 
             CheckpointError::AlgorithmMismatch {
                 checkpoint,
@@ -592,11 +569,9 @@ impl From<CheckpointError> for QecError {
             | CheckpointError::TargetMismatch {
                 checkpoint,
                 expected,
-            } => QecError::unsupported(
+            } => Self::unsupported(
                 "checkpoint_resume",
-                format!(
-                    "checkpoint={checkpoint}, expected={expected}"
-                ),
+                format!("checkpoint={checkpoint}, expected={expected}"),
             ),
         }
     }
@@ -629,14 +604,13 @@ impl Default for CheckpointPolicy {
 }
 
 impl CheckpointPolicy {
-    pub fn new(
-        limits: QecLimits,
-    ) -> CheckpointResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the arguments are invalid.
+    pub fn new(limits: QecLimits) -> CheckpointResult<Self> {
         limits
             .validate()
-            .map_err(|error| {
-                CheckpointError::InvalidInput(error.to_string())
-            })?;
+            .map_err(|error| CheckpointError::InvalidInput(error.to_string()))?;
 
         Ok(Self {
             limits,
@@ -644,9 +618,10 @@ impl CheckpointPolicy {
         })
     }
 
-    pub fn filesystem_disabled(
-        limits: QecLimits,
-    ) -> CheckpointResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
+    pub fn filesystem_disabled(limits: QecLimits) -> CheckpointResult<Self> {
         let mut policy = Self::new(limits)?;
         policy.allow_filesystem = false;
         Ok(policy)
@@ -655,21 +630,18 @@ impl CheckpointPolicy {
     fn validate(&self) -> CheckpointResult<()> {
         self.limits
             .validate()
-            .map_err(|error| {
-                CheckpointError::InvalidInput(error.to_string())
-            })?;
+            .map_err(|error| CheckpointError::InvalidInput(error.to_string()))?;
 
         if self.max_path_bytes == 0 {
             return Err(CheckpointError::InvalidInput(
-                "max_path_bytes must be greater than zero"
-                    .into(),
+                "max_path_bytes must be greater than zero".into(),
             ));
         }
 
         Ok(())
     }
 
-    fn max_bytes(&self) -> u64 {
+    const fn max_bytes(&self) -> u64 {
         self.limits.max_checkpoint_size_bytes
     }
 }
@@ -679,34 +651,23 @@ impl CheckpointPolicy {
 // ============================================================================
 
 /// Identity of the algorithm that produced the checkpoint.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AlgorithmIdentity {
     pub name: String,
     pub version: String,
 }
 
 impl AlgorithmIdentity {
-    pub fn new(
-        name: impl Into<String>,
-        version: impl Into<String>,
-    ) -> CheckpointResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
+    pub fn new(name: impl Into<String>, version: impl Into<String>) -> CheckpointResult<Self> {
         let value = Self {
             name: name.into(),
             version: version.into(),
         };
 
-        validate_string(
-            "algorithm name",
-            &value.name,
-            MAX_ALGORITHM_NAME_BYTES,
-        )?;
+        validate_string("algorithm name", &value.name, MAX_ALGORITHM_NAME_BYTES)?;
 
         validate_string(
             "algorithm version",
@@ -721,19 +682,15 @@ impl AlgorithmIdentity {
 /// Canonical configuration identity.
 ///
 /// This should normally be a hash of the canonical validated `QecConfig`.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigurationIdentity {
     pub id: String,
 }
 
 impl ConfigurationIdentity {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
     pub fn new(id: impl Into<String>) -> CheckpointResult<Self> {
         let value = Self { id: id.into() };
 
@@ -750,14 +707,7 @@ impl ConfigurationIdentity {
 /// Identity of the execution environment.
 ///
 /// These values are checked before restoration.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ExecutionIdentity {
     /// Hash or canonical identity of the code/topology.
     pub code_hash: String,
@@ -792,24 +742,15 @@ impl Default for ExecutionIdentity {
 }
 
 impl ExecutionIdentity {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_string` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
-        validate_string(
-            "code hash",
-            &self.code_hash,
-            MAX_CODE_HASH_BYTES,
-        )?;
+        validate_string("code hash", &self.code_hash, MAX_CODE_HASH_BYTES)?;
 
-        validate_string(
-            "backend id",
-            &self.backend_id,
-            MAX_BACKEND_ID_BYTES,
-        )?;
+        validate_string("backend id", &self.backend_id, MAX_BACKEND_ID_BYTES)?;
 
-        validate_string(
-            "decoder id",
-            &self.decoder_id,
-            MAX_DECODER_ID_BYTES,
-        )?;
+        validate_string("decoder id", &self.decoder_id, MAX_DECODER_ID_BYTES)?;
 
         validate_string(
             "determinism fingerprint",
@@ -823,11 +764,7 @@ impl ExecutionIdentity {
             MAX_RESOURCE_POLICY_FINGERPRINT_BYTES,
         )?;
 
-        validate_string(
-            "execution target",
-            &self.execution_target,
-            128,
-        )?;
+        validate_string("execution target", &self.execution_target, 128)?;
 
         Ok(())
     }
@@ -838,15 +775,7 @@ impl ExecutionIdentity {
 // ============================================================================
 
 /// Position from which execution can resume.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct ResumePosition {
     pub round: u64,
 
@@ -859,19 +788,10 @@ pub struct ResumePosition {
     pub stream_offset: Option<u64>,
 }
 
-impl Default for ResumePosition {
-    fn default() -> Self {
-        Self {
-            round: 0,
-            events_processed: 0,
-            decoder_iterations: 0,
-            partition_id: None,
-            stream_offset: None,
-        }
-    }
-}
-
 impl ResumePosition {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid.
     pub fn validate(&self) -> CheckpointResult<()> {
         if self.round == u64::MAX {
             return Err(CheckpointError::InvalidState(
@@ -890,16 +810,7 @@ impl ResumePosition {
 /// Runtime resource information captured in a checkpoint.
 ///
 /// This is observational data only. It does not replace `ResourceManager`.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    Default,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CheckpointResourceUsage {
     pub allocated_bytes: u64,
 
@@ -921,11 +832,13 @@ pub struct CheckpointResourceUsage {
 }
 
 impl CheckpointResourceUsage {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid.
     pub fn validate(&self) -> CheckpointResult<()> {
         if self.peak_bytes < self.allocated_bytes {
             return Err(CheckpointError::InvalidState(
-                "peak_bytes cannot be smaller than allocated_bytes"
-                    .into(),
+                "peak_bytes cannot be smaller than allocated_bytes".into(),
             ));
         }
 
@@ -945,14 +858,7 @@ impl CheckpointResourceUsage {
 ///
 /// `pauli_frame` and `logical_state` are intentionally byte-oriented so that
 /// `checkpoint.rs` does not own Pauli algebra or logical-equivalence logic.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub struct CheckpointState {
     /// Current execution position.
     pub position: ResumePosition,
@@ -976,29 +882,18 @@ pub struct CheckpointState {
     pub metadata: Vec<u8>,
 }
 
-impl Default for CheckpointState {
-    fn default() -> Self {
-        Self {
-            position: ResumePosition::default(),
-            seed: 0,
-            pauli_frame: Vec::new(),
-            logical_state: Vec::new(),
-            decoder_state: Vec::new(),
-            execution_state: Vec::new(),
-            metadata: Vec::new(),
-        }
-    }
-}
-
 impl CheckpointState {
     /// Validates state independent of resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the state descriptor is invalid; or when `validate` fails.
     pub fn validate(&self) -> CheckpointResult<()> {
         self.position.validate()?;
 
         if self.metadata.len() > MAX_METADATA_BYTES {
             return Err(CheckpointError::InvalidState(
-                "checkpoint metadata exceeds its hard safety bound"
-                    .into(),
+                "checkpoint metadata exceeds its hard safety bound".into(),
             ));
         }
 
@@ -1006,33 +901,22 @@ impl CheckpointState {
     }
 
     /// Total variable state bytes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when the input violates this function's preconditions.
     pub fn state_bytes(&self) -> CheckpointResult<u64> {
         let mut total = 0u64;
 
-        total = checked_add(
-            total,
-            self.pauli_frame.len() as u64,
-        )?;
+        total = checked_add(total, self.pauli_frame.len() as u64)?;
 
-        total = checked_add(
-            total,
-            self.logical_state.len() as u64,
-        )?;
+        total = checked_add(total, self.logical_state.len() as u64)?;
 
-        total = checked_add(
-            total,
-            self.decoder_state.len() as u64,
-        )?;
+        total = checked_add(total, self.decoder_state.len() as u64)?;
 
-        total = checked_add(
-            total,
-            self.execution_state.len() as u64,
-        )?;
+        total = checked_add(total, self.execution_state.len() as u64)?;
 
-        total = checked_add(
-            total,
-            self.metadata.len() as u64,
-        )?;
+        total = checked_add(total, self.metadata.len() as u64)?;
 
         Ok(total)
     }
@@ -1043,14 +927,7 @@ impl CheckpointState {
 // ============================================================================
 
 /// Complete checkpoint payload.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Checkpoint {
     /// Artifact kind from the canonical versioning layer.
     pub artifact_kind: String,
@@ -1082,6 +959,10 @@ pub struct Checkpoint {
 
 impl Checkpoint {
     /// Creates a new checkpoint using canonical QEC version metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` fails.
     pub fn new(
         algorithm: AlgorithmIdentity,
         configuration: ConfigurationIdentity,
@@ -1095,25 +976,17 @@ impl Checkpoint {
 
         let created_unix_nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map_err(|error| {
-                CheckpointError::Time(error.to_string())
-            })?
+            .map_err(|error| CheckpointError::Time(error.to_string()))?
             .as_nanos()
             .try_into()
-            .map_err(|_| {
-                CheckpointError::Time(
-                    "system timestamp exceeds u64".into(),
-                )
-            })?;
+            .map_err(|_| CheckpointError::Time("system timestamp exceeds u64".into()))?;
 
         Ok(Self {
-            artifact_kind:
-                ArtifactKind::Checkpoint.as_str().to_string(),
+            artifact_kind: ArtifactKind::Checkpoint.as_str().to_string(),
 
             qec_version: CURRENT_QEC_VERSION.to_string(),
 
-            checkpoint_version:
-                CURRENT_CHECKPOINT_VERSION.to_string(),
+            checkpoint_version: CURRENT_CHECKPOINT_VERSION.to_string(),
 
             algorithm,
 
@@ -1131,17 +1004,18 @@ impl Checkpoint {
 
     /// Validates structural correctness without comparing against a live
     /// execution context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: schema version is newer than this implementation understands; or when `parse_version`, `validate_string` or `validate` fails.
     pub fn validate_structure(&self) -> CheckpointResult<()> {
-        if self.artifact_kind
-            != ArtifactKind::Checkpoint.as_str()
-        {
+        if self.artifact_kind != ArtifactKind::Checkpoint.as_str() {
             return Err(CheckpointError::Malformed(
                 "artifact kind is not checkpoint".into(),
             ));
         }
 
-        let qec_version =
-            parse_version(&self.qec_version)?;
+        let qec_version = parse_version(&self.qec_version)?;
 
         if !qec_version.is_compatible_with(CURRENT_QEC_VERSION) {
             return Err(CheckpointError::VersionMismatch {
@@ -1150,12 +1024,9 @@ impl Checkpoint {
             });
         }
 
-        let checkpoint_version =
-            parse_version(&self.checkpoint_version)?;
+        let checkpoint_version = parse_version(&self.checkpoint_version)?;
 
-        if !checkpoint_version
-            .is_compatible_with(CURRENT_CHECKPOINT_VERSION)
-        {
+        if !checkpoint_version.is_compatible_with(CURRENT_CHECKPOINT_VERSION) {
             return Err(CheckpointError::UnsupportedSchemaVersion {
                 found: checkpoint_version.major,
                 supported: CURRENT_CHECKPOINT_VERSION.major,
@@ -1190,24 +1061,17 @@ impl Checkpoint {
     }
 
     /// Validates this checkpoint against the expected live execution.
-    pub fn validate_resume(
-        &self,
-        expected: &ResumeContext<'_>,
-    ) -> CheckpointResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_structure` fails.
+    pub fn validate_resume(&self, expected: &ResumeContext<'_>) -> CheckpointResult<()> {
         self.validate_structure()?;
 
         if self.algorithm != *expected.algorithm {
             return Err(CheckpointError::AlgorithmMismatch {
-                checkpoint: format!(
-                    "{}@{}",
-                    self.algorithm.name,
-                    self.algorithm.version
-                ),
-                expected: format!(
-                    "{}@{}",
-                    expected.algorithm.name,
-                    expected.algorithm.version
-                ),
+                checkpoint: format!("{}@{}", self.algorithm.name, self.algorithm.version),
+                expected: format!("{}@{}", expected.algorithm.name, expected.algorithm.version),
             });
         }
 
@@ -1218,79 +1082,47 @@ impl Checkpoint {
             });
         }
 
-        if self.execution.code_hash
-            != expected.execution.code_hash
-        {
+        if self.execution.code_hash != expected.execution.code_hash {
             return Err(CheckpointError::CodeMismatch {
                 checkpoint: self.execution.code_hash.clone(),
                 expected: expected.execution.code_hash.clone(),
             });
         }
 
-        if self.execution.backend_id
-            != expected.execution.backend_id
-        {
+        if self.execution.backend_id != expected.execution.backend_id {
             return Err(CheckpointError::BackendMismatch {
                 checkpoint: self.execution.backend_id.clone(),
                 expected: expected.execution.backend_id.clone(),
             });
         }
 
-        if self.execution.decoder_id
-            != expected.execution.decoder_id
-        {
+        if self.execution.decoder_id != expected.execution.decoder_id {
             return Err(CheckpointError::DecoderMismatch {
                 checkpoint: self.execution.decoder_id.clone(),
                 expected: expected.execution.decoder_id.clone(),
             });
         }
 
-        if self.execution.determinism_fingerprint
-            != expected
-                .execution
-                .determinism_fingerprint
-        {
-            return Err(
-                CheckpointError::DeterminismMismatch {
-                    checkpoint: self.execution
-                        .determinism_fingerprint
-                        .clone(),
-                    expected: expected
-                        .execution
-                        .determinism_fingerprint
-                        .clone(),
-                },
-            );
+        if self.execution.determinism_fingerprint != expected.execution.determinism_fingerprint {
+            return Err(CheckpointError::DeterminismMismatch {
+                checkpoint: self.execution.determinism_fingerprint.clone(),
+                expected: expected.execution.determinism_fingerprint.clone(),
+            });
         }
 
         if self.execution.resource_policy_fingerprint
-            != expected
-                .execution
-                .resource_policy_fingerprint
+            != expected.execution.resource_policy_fingerprint
         {
-            return Err(
-                CheckpointError::ResourcePolicyMismatch {
-                    checkpoint: self.execution
-                        .resource_policy_fingerprint
-                        .clone(),
-                    expected: expected
-                        .execution
-                        .resource_policy_fingerprint
-                        .clone(),
-                },
-            );
+            return Err(CheckpointError::ResourcePolicyMismatch {
+                checkpoint: self.execution.resource_policy_fingerprint.clone(),
+                expected: expected.execution.resource_policy_fingerprint.clone(),
+            });
         }
 
-        if self.execution.execution_target
-            != expected.execution.execution_target
-        {
+        if self.execution.execution_target != expected.execution.execution_target {
             return Err(CheckpointError::TargetMismatch {
-                checkpoint: self.execution
-                    .execution_target
-                    .clone(),
-                expected: expected
-                    .execution_target
-                    .clone(),
+                checkpoint: self.execution.execution_target.clone(),
+                expected: expected.execution.execution_target.clone(),
             });
         }
 
@@ -1341,44 +1173,30 @@ impl Envelope {
 
         output[..8].copy_from_slice(CHECKPOINT_MAGIC);
 
-        output[8..10]
-            .copy_from_slice(&self.format_version.to_le_bytes());
+        output[8..10].copy_from_slice(&self.format_version.to_le_bytes());
 
-        output[10..12]
-            .copy_from_slice(&self.schema_version.to_le_bytes());
+        output[10..12].copy_from_slice(&self.schema_version.to_le_bytes());
 
-        output[12..20]
-            .copy_from_slice(&self.payload_length.to_le_bytes());
+        output[12..20].copy_from_slice(&self.payload_length.to_le_bytes());
 
         output[20..52].copy_from_slice(&self.payload_hash);
 
         output
     }
 
-    fn decode(
-        bytes: &[u8; CHECKPOINT_HEADER_BYTES],
-    ) -> CheckpointResult<Self> {
+    fn decode(bytes: &[u8; CHECKPOINT_HEADER_BYTES]) -> CheckpointResult<Self> {
         if &bytes[..8] != CHECKPOINT_MAGIC {
             return Err(CheckpointError::Malformed(
                 "invalid checkpoint magic".into(),
             ));
         }
 
-        let format_version =
-            u16::from_le_bytes([bytes[8], bytes[9]]);
+        let format_version = u16::from_le_bytes([bytes[8], bytes[9]]);
 
-        let schema_version =
-            u16::from_le_bytes([bytes[10], bytes[11]]);
+        let schema_version = u16::from_le_bytes([bytes[10], bytes[11]]);
 
         let payload_length = u64::from_le_bytes([
-            bytes[12],
-            bytes[13],
-            bytes[14],
-            bytes[15],
-            bytes[16],
-            bytes[17],
-            bytes[18],
-            bytes[19],
+            bytes[12], bytes[13], bytes[14], bytes[15], bytes[16], bytes[17], bytes[18], bytes[19],
         ]);
 
         let mut payload_hash = [0u8; SHA256_BYTES];
@@ -1393,38 +1211,33 @@ impl Envelope {
         })
     }
 
-    fn validate(
-        &self,
-        policy: &CheckpointPolicy,
-    ) -> CheckpointResult<()> {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    fn validate(&self, policy: &CheckpointPolicy) -> CheckpointResult<()> {
         if self.format_version != CHECKPOINT_FORMAT_VERSION {
-            return Err(
-                CheckpointError::UnsupportedFormatVersion {
-                    found: self.format_version,
-                    supported: CHECKPOINT_FORMAT_VERSION,
-                },
-            );
+            return Err(CheckpointError::UnsupportedFormatVersion {
+                found: self.format_version,
+                supported: CHECKPOINT_FORMAT_VERSION,
+            });
         }
 
         if self.schema_version != CHECKPOINT_SCHEMA_VERSION {
-            return Err(
-                CheckpointError::UnsupportedSchemaVersion {
-                    found: self.schema_version,
-                    supported: CHECKPOINT_SCHEMA_VERSION,
-                },
-            );
+            return Err(CheckpointError::UnsupportedSchemaVersion {
+                found: self.schema_version,
+                supported: CHECKPOINT_SCHEMA_VERSION,
+            });
         }
 
         let maximum = policy.max_bytes();
 
         if self.payload_length > maximum {
-            return Err(
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_payload_bytes",
-                    requested: self.payload_length,
-                    maximum,
-                },
-            );
+            return Err(CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_payload_bytes",
+                requested: self.payload_length,
+                maximum,
+            });
         }
 
         Ok(())
@@ -1444,19 +1257,25 @@ pub struct CheckpointManager {
 }
 
 impl CheckpointManager {
-    pub fn new(
-        policy: CheckpointPolicy,
-    ) -> CheckpointResult<Self> {
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate` fails.
+    pub fn new(policy: CheckpointPolicy) -> CheckpointResult<Self> {
         policy.validate()?;
 
         Ok(Self { policy })
     }
 
-    pub fn policy(&self) -> &CheckpointPolicy {
+    #[must_use]
+    pub const fn policy(&self) -> &CheckpointPolicy {
         &self.policy
     }
 
     /// Serializes and bounds a checkpoint without performing filesystem I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: serialization failed; or when `check`, `validate_structure`, `validate_payload_size` or `validate_total_size` fails.
     pub fn encode(
         &self,
         checkpoint: &Checkpoint,
@@ -1472,10 +1291,8 @@ impl CheckpointManager {
             .check()
             .map_err(|_| CheckpointError::CancellationRequested)?;
 
-        let payload =
-            serde_json::to_vec(checkpoint).map_err(|error| {
-                CheckpointError::Serialization(error.to_string())
-            })?;
+        let payload = serde_json::to_vec(checkpoint)
+            .map_err(|error| CheckpointError::Serialization(error.to_string()))?;
 
         self.validate_payload_size(payload.len())?;
 
@@ -1494,18 +1311,15 @@ impl CheckpointManager {
 
         let header = envelope.encode();
 
-        let total_size =
-            checked_add(header.len() as u64, payload.len() as u64)?;
+        let total_size = checked_add(header.len() as u64, payload.len() as u64)?;
 
         self.validate_total_size(total_size)?;
 
         let total_capacity =
-            usize::try_from(total_size).map_err(|_| {
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_memory",
-                    requested: total_size,
-                    maximum: self.policy.max_bytes(),
-                }
+            usize::try_from(total_size).map_err(|_| CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_memory",
+                requested: total_size,
+                maximum: self.policy.max_bytes(),
             })?;
 
         let mut output = Vec::with_capacity(total_capacity);
@@ -1523,6 +1337,10 @@ impl CheckpointManager {
     /// Restores a checkpoint from an in-memory artifact.
     ///
     /// The input is treated as completely untrusted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] in these cases: the checkpoint integrity digest does not match its contents; deserialization failed; or when `check`, `validate_total_size`, `decode` or `validate` fails.
     pub fn decode(
         &self,
         bytes: &[u8],
@@ -1536,43 +1354,26 @@ impl CheckpointManager {
 
         if bytes.len() < CHECKPOINT_HEADER_BYTES {
             return Err(CheckpointError::Malformed(
-                "checkpoint is smaller than its fixed header"
-                    .into(),
+                "checkpoint is smaller than its fixed header".into(),
             ));
         }
 
-        let header: [u8; CHECKPOINT_HEADER_BYTES] =
-            bytes[..CHECKPOINT_HEADER_BYTES]
-                .try_into()
-                .map_err(|_| {
-                    CheckpointError::Malformed(
-                        "failed to read checkpoint header"
-                            .into(),
-                    )
-                })?;
+        let header: [u8; CHECKPOINT_HEADER_BYTES] = bytes[..CHECKPOINT_HEADER_BYTES]
+            .try_into()
+            .map_err(|_| CheckpointError::Malformed("failed to read checkpoint header".into()))?;
 
         let envelope = Envelope::decode(&header)?;
 
         envelope.validate(&self.policy)?;
 
-        let payload_length =
-            usize::try_from(envelope.payload_length)
-                .map_err(|_| {
-                    CheckpointError::Malformed(
-                        "payload length does not fit usize"
-                            .into(),
-                    )
-                })?;
+        let payload_length = usize::try_from(envelope.payload_length)
+            .map_err(|_| CheckpointError::Malformed("payload length does not fit usize".into()))?;
 
-        let expected_total =
-            CHECKPOINT_HEADER_BYTES
-                .checked_add(payload_length)
-                .ok_or_else(|| {
-                    CheckpointError::Malformed(
-                        "checkpoint size arithmetic overflow"
-                            .into(),
-                    )
-                })?;
+        let expected_total = CHECKPOINT_HEADER_BYTES
+            .checked_add(payload_length)
+            .ok_or_else(|| {
+                CheckpointError::Malformed("checkpoint size arithmetic overflow".into())
+            })?;
 
         if expected_total != bytes.len() {
             return Err(CheckpointError::Malformed(
@@ -1586,28 +1387,23 @@ impl CheckpointManager {
             .check()
             .map_err(|_| CheckpointError::CancellationRequested)?;
 
-        let payload =
-            &bytes[CHECKPOINT_HEADER_BYTES..expected_total];
+        let payload = &bytes[CHECKPOINT_HEADER_BYTES..expected_total];
 
         let actual_hash = sha256(payload);
 
         if actual_hash != envelope.payload_hash {
-            return Err(
-                CheckpointError::IntegrityMismatch {
-                    expected: envelope.payload_hash,
-                    actual: actual_hash,
-                },
-            );
+            return Err(CheckpointError::IntegrityMismatch {
+                expected: envelope.payload_hash,
+                actual: actual_hash,
+            });
         }
 
         cancellation
             .check()
             .map_err(|_| CheckpointError::CancellationRequested)?;
 
-        let checkpoint: Checkpoint =
-            serde_json::from_slice(payload).map_err(|error| {
-                CheckpointError::Deserialization(error.to_string())
-            })?;
+        let checkpoint: Checkpoint = serde_json::from_slice(payload)
+            .map_err(|error| CheckpointError::Deserialization(error.to_string()))?;
 
         cancellation
             .check()
@@ -1622,6 +1418,10 @@ impl CheckpointManager {
     ///
     /// The temporary file is created with `create_new`, written completely,
     /// flushed and then renamed into place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check`, `encode` or `temporary_path` fails.
     pub fn save(
         &self,
         path: impl AsRef<Path>,
@@ -1640,21 +1440,15 @@ impl CheckpointManager {
             .check()
             .map_err(|_| CheckpointError::CancellationRequested)?;
 
-        let encoded =
-            self.encode(checkpoint, cancellation)?;
+        let encoded = self.encode(checkpoint, cancellation)?;
 
         cancellation
             .check()
             .map_err(|_| CheckpointError::CancellationRequested)?;
 
-        let temporary_path =
-            temporary_path(path)?;
+        let temporary_path = temporary_path(path)?;
 
-        let write_result = self.write_atomic_temp(
-            &temporary_path,
-            &encoded,
-            cancellation,
-        );
+        let write_result = self.write_atomic_temp(&temporary_path, &encoded, cancellation);
 
         if let Err(error) = write_result {
             let _ = fs::remove_file(&temporary_path);
@@ -1671,6 +1465,11 @@ impl CheckpointManager {
     }
 
     /// Loads and validates a checkpoint from disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check`, `metadata` or `open` fails.
+    #[allow(clippy::large_stack_arrays, reason = "fixed-size test buffer")]
     pub fn load(
         &self,
         path: impl AsRef<Path>,
@@ -1690,33 +1489,29 @@ impl CheckpointManager {
 
         let metadata = fs::metadata(path)?;
 
-        let maximum_total =
-            self.policy.max_bytes()
-                .checked_add(CHECKPOINT_HEADER_BYTES as u64)
-                .ok_or_else(|| {
-                    CheckpointError::InvalidInput(
-                        "checkpoint size limit overflow".into(),
-                    )
-                })?;
+        let maximum_total = self
+            .policy
+            .max_bytes()
+            .checked_add(CHECKPOINT_HEADER_BYTES as u64)
+            .ok_or_else(|| {
+                CheckpointError::InvalidInput("checkpoint size limit overflow".into())
+            })?;
 
         if metadata.len() > maximum_total {
-            return Err(
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_file_bytes",
-                    requested: metadata.len(),
-                    maximum: maximum_total,
-                },
-            );
+            return Err(CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_file_bytes",
+                requested: metadata.len(),
+                maximum: maximum_total,
+            });
         }
 
-        let file_size =
-            usize::try_from(metadata.len()).map_err(|_| {
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_file_bytes",
-                    requested: metadata.len(),
-                    maximum: maximum_total,
-                }
-            })?;
+        let file_size = usize::try_from(metadata.len()).map_err(|_| {
+            CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_file_bytes",
+                requested: metadata.len(),
+                maximum: maximum_total,
+            }
+        })?;
 
         let mut file = File::open(path)?;
 
@@ -1729,9 +1524,7 @@ impl CheckpointManager {
         while remaining > 0 {
             cancellation
                 .check()
-                .map_err(|_| {
-                    CheckpointError::CancellationRequested
-                })?;
+                .map_err(|_| CheckpointError::CancellationRequested)?;
 
             let requested = remaining.min(buffer.len());
 
@@ -1758,6 +1551,10 @@ impl CheckpointManager {
     }
 
     /// Deletes a checkpoint after validating the path.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CheckpointError`] when `validate_path`, `check` or `remove_file` fails.
     pub fn remove(
         &self,
         path: impl AsRef<Path>,
@@ -1780,46 +1577,37 @@ impl CheckpointManager {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn write_atomic_temp(
         &self,
         path: &Path,
         bytes: &[u8],
         cancellation: &CancellationToken,
     ) -> CheckpointResult<()> {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(path)?;
+        let mut file = OpenOptions::new().write(true).create_new(true).open(path)?;
 
         let mut offset = 0usize;
 
         while offset < bytes.len() {
             cancellation
                 .check()
-                .map_err(|_| {
-                    CheckpointError::CancellationRequested
-                })?;
+                .map_err(|_| CheckpointError::CancellationRequested)?;
 
-            let written =
-                file.write(&bytes[offset..])?;
+            let written = file.write(&bytes[offset..])?;
 
             if written == 0 {
-                return Err(CheckpointError::Io(
-                    io::Error::new(
-                        io::ErrorKind::WriteZero,
-                        "checkpoint write returned zero",
-                    ),
-                ));
+                return Err(CheckpointError::Io(io::Error::new(
+                    io::ErrorKind::WriteZero,
+                    "checkpoint write returned zero",
+                )));
             }
 
-            offset = offset
-                .checked_add(written)
-                .ok_or_else(|| {
-                    CheckpointError::InvalidState(
-                        "checkpoint write offset overflow"
-                            .into(),
-                    )
-                })?;
+            offset = offset.checked_add(written).ok_or_else(|| {
+                CheckpointError::InvalidState("checkpoint write offset overflow".into())
+            })?;
         }
 
         file.sync_all()?;
@@ -1827,47 +1615,39 @@ impl CheckpointManager {
         Ok(())
     }
 
-    fn validate_payload_size(
-        &self,
-        payload_size: usize,
-    ) -> CheckpointResult<()> {
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    fn validate_payload_size(&self, payload_size: usize) -> CheckpointResult<()> {
         let requested = payload_size as u64;
 
         if requested > self.policy.max_bytes() {
-            return Err(
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_payload_bytes",
-                    requested,
-                    maximum: self.policy.max_bytes(),
-                },
-            );
+            return Err(CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_payload_bytes",
+                requested,
+                maximum: self.policy.max_bytes(),
+            });
         }
 
         Ok(())
     }
 
-    fn validate_total_size(
-        &self,
-        total_size: u64,
-    ) -> CheckpointResult<()> {
+    fn validate_total_size(&self, total_size: u64) -> CheckpointResult<()> {
         let maximum = self
             .policy
             .max_bytes()
             .checked_add(CHECKPOINT_HEADER_BYTES as u64)
             .ok_or_else(|| {
-                CheckpointError::InvalidInput(
-                    "checkpoint maximum size overflow".into(),
-                )
+                CheckpointError::InvalidInput("checkpoint maximum size overflow".into())
             })?;
 
         if total_size > maximum {
-            return Err(
-                CheckpointError::ResourceLimitExceeded {
-                    resource: "checkpoint_total_bytes",
-                    requested: total_size,
-                    maximum,
-                },
-            );
+            return Err(CheckpointError::ResourceLimitExceeded {
+                resource: "checkpoint_total_bytes",
+                requested: total_size,
+                maximum,
+            });
         }
 
         Ok(())
@@ -1879,6 +1659,7 @@ impl CheckpointManager {
 // ============================================================================
 
 /// Computes the canonical SHA-256 digest.
+#[must_use]
 pub fn sha256(bytes: &[u8]) -> [u8; SHA256_BYTES] {
     let mut hasher = Sha256::new();
 
@@ -1894,11 +1675,11 @@ pub fn sha256(bytes: &[u8]) -> [u8; SHA256_BYTES] {
 }
 
 /// Returns a lowercase hexadecimal digest.
+#[must_use]
 pub fn sha256_hex(bytes: &[u8]) -> String {
     let digest = sha256(bytes);
 
-    let mut output =
-        String::with_capacity(SHA256_BYTES * 2);
+    let mut output = String::with_capacity(SHA256_BYTES * 2);
 
     for byte in digest {
         use std::fmt::Write as _;
@@ -1913,42 +1694,29 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 // Validation helpers
 // ============================================================================
 
-fn validate_string(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> CheckpointResult<()> {
+fn validate_string(field: &'static str, value: &str, maximum: usize) -> CheckpointResult<()> {
     if value.is_empty() {
-        return Err(CheckpointError::InvalidInput(
-            format!("{field} must not be empty"),
-        ));
+        return Err(CheckpointError::InvalidInput(format!(
+            "{field} must not be empty"
+        )));
     }
 
     if value.len() > maximum {
-        return Err(CheckpointError::InvalidInput(
-            format!(
-                "{field} exceeds maximum length {maximum}"
-            ),
-        ));
+        return Err(CheckpointError::InvalidInput(format!(
+            "{field} exceeds maximum length {maximum}"
+        )));
     }
 
-    if value
-        .as_bytes()
-        .iter()
-        .any(|byte| *byte == 0)
-    {
-        return Err(CheckpointError::InvalidInput(
-            format!("{field} contains NUL"),
-        ));
+    if value.as_bytes().contains(&0) {
+        return Err(CheckpointError::InvalidInput(format!(
+            "{field} contains NUL"
+        )));
     }
 
     Ok(())
 }
 
-fn validate_path(
-    path: &Path,
-    maximum_bytes: usize,
-) -> CheckpointResult<()> {
+fn validate_path(path: &Path, maximum_bytes: usize) -> CheckpointResult<()> {
     let text = path.to_string_lossy();
 
     if text.is_empty() {
@@ -1972,9 +1740,7 @@ fn validate_path(
     Ok(())
 }
 
-fn temporary_path(
-    destination: &Path,
-) -> CheckpointResult<PathBuf> {
+fn temporary_path(destination: &Path) -> CheckpointResult<PathBuf> {
     let parent = destination
         .parent()
         .filter(|path| !path.as_os_str().is_empty())
@@ -1983,45 +1749,28 @@ fn temporary_path(
     let file_name = destination
         .file_name()
         .ok_or_else(|| {
-            CheckpointError::InvalidInput(
-                "checkpoint destination has no file name"
-                    .into(),
-            )
+            CheckpointError::InvalidInput("checkpoint destination has no file name".into())
         })?
         .to_string_lossy();
 
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|error| {
-            CheckpointError::Time(error.to_string())
-        })?
+        .map_err(|error| CheckpointError::Time(error.to_string()))?
         .as_nanos();
 
     let process_id = std::process::id();
 
-    let temporary_name = format!(
-        ".{file_name}.{}.{}.tmp",
-        process_id,
-        timestamp
-    );
+    let temporary_name = format!(".{file_name}.{process_id}.{timestamp}.tmp");
 
     Ok(parent.join(temporary_name))
 }
 
-fn checked_add(
-    left: u64,
-    right: u64,
-) -> CheckpointResult<u64> {
-    left.checked_add(right).ok_or_else(|| {
-        CheckpointError::InvalidState(
-            "checkpoint size arithmetic overflow".into(),
-        )
-    })
+fn checked_add(left: u64, right: u64) -> CheckpointResult<u64> {
+    left.checked_add(right)
+        .ok_or_else(|| CheckpointError::InvalidState("checkpoint size arithmetic overflow".into()))
 }
 
-fn parse_version(
-    value: &str,
-) -> CheckpointResult<Version> {
+fn parse_version(value: &str) -> CheckpointResult<Version> {
     let parts: Vec<&str> = value.split('.').collect();
 
     if parts.len() != 3 {
@@ -2030,23 +1779,17 @@ fn parse_version(
         ));
     }
 
-    let major = parts[0].parse::<u16>().map_err(|_| {
-        CheckpointError::Malformed(
-            "invalid major version".into(),
-        )
-    })?;
+    let major = parts[0]
+        .parse::<u16>()
+        .map_err(|_| CheckpointError::Malformed("invalid major version".into()))?;
 
-    let minor = parts[1].parse::<u16>().map_err(|_| {
-        CheckpointError::Malformed(
-            "invalid minor version".into(),
-        )
-    })?;
+    let minor = parts[1]
+        .parse::<u16>()
+        .map_err(|_| CheckpointError::Malformed("invalid minor version".into()))?;
 
-    let patch = parts[2].parse::<u16>().map_err(|_| {
-        CheckpointError::Malformed(
-            "invalid patch version".into(),
-        )
-    })?;
+    let patch = parts[2]
+        .parse::<u16>()
+        .map_err(|_| CheckpointError::Malformed("invalid patch version".into()))?;
 
     Ok(Version::new(major, minor, patch))
 }
@@ -2060,8 +1803,7 @@ mod tests {
     use super::*;
 
     fn test_policy() -> CheckpointPolicy {
-        CheckpointPolicy::new(QecLimits::default())
-            .expect("default QEC limits must be valid")
+        CheckpointPolicy::new(QecLimits::default()).expect("default QEC limits must be valid")
     }
 
     fn cancellation() -> CancellationToken {
@@ -2069,24 +1811,17 @@ mod tests {
     }
 
     fn sample_checkpoint() -> Checkpoint {
-        let algorithm =
-            AlgorithmIdentity::new("mwpm", "3.0.0")
-                .expect("valid algorithm");
+        let algorithm = AlgorithmIdentity::new("mwpm", "3.0.0").expect("valid algorithm");
 
         let configuration =
-            ConfigurationIdentity::new(
-                "config-sha256:example",
-            )
-            .expect("valid configuration");
+            ConfigurationIdentity::new("config-sha256:example").expect("valid configuration");
 
         let execution = ExecutionIdentity {
             code_hash: "code-sha256:example".into(),
             backend_id: "simulator".into(),
             decoder_id: "mwpm".into(),
-            determinism_fingerprint:
-                "deterministic-v3".into(),
-            resource_policy_fingerprint:
-                "limits-v3".into(),
+            determinism_fingerprint: "deterministic-v3".into(),
+            resource_policy_fingerprint: "limits-v3".into(),
             execution_target: "simulator".into(),
         };
 
@@ -2134,9 +1869,7 @@ mod tests {
 
     #[test]
     fn round_trip_memory() {
-        let manager =
-            CheckpointManager::new(test_policy())
-                .expect("valid policy");
+        let manager = CheckpointManager::new(test_policy()).expect("valid policy");
 
         let source = cancellation();
 
@@ -2155,9 +1888,7 @@ mod tests {
 
     #[test]
     fn corrupted_payload_is_rejected() {
-        let manager =
-            CheckpointManager::new(test_policy())
-                .expect("valid policy");
+        let manager = CheckpointManager::new(test_policy()).expect("valid policy");
 
         let source = cancellation();
 
@@ -2167,13 +1898,11 @@ mod tests {
             .encode(&checkpoint, &source)
             .expect("encoding must succeed");
 
-        let last =
-            encoded.len().checked_sub(1).unwrap();
+        let last = encoded.len().checked_sub(1).unwrap();
 
         encoded[last] ^= 0xFF;
 
-        let result =
-            manager.decode(&encoded, &source);
+        let result = manager.decode(&encoded, &source);
 
         assert!(matches!(
             result,
@@ -2183,26 +1912,18 @@ mod tests {
 
     #[test]
     fn truncated_header_is_rejected() {
-        let manager =
-            CheckpointManager::new(test_policy())
-                .expect("valid policy");
+        let manager = CheckpointManager::new(test_policy()).expect("valid policy");
 
         let source = cancellation();
 
-        let result =
-            manager.decode(&[1, 2, 3], &source);
+        let result = manager.decode(&[1, 2, 3], &source);
 
-        assert!(matches!(
-            result,
-            Err(CheckpointError::Malformed(_))
-        ));
+        assert!(matches!(result, Err(CheckpointError::Malformed(_))));
     }
 
     #[test]
     fn declared_length_mismatch_is_rejected() {
-        let manager =
-            CheckpointManager::new(test_policy())
-                .expect("valid policy");
+        let manager = CheckpointManager::new(test_policy()).expect("valid policy");
 
         let source = cancellation();
 
@@ -2214,27 +1935,22 @@ mod tests {
 
         encoded[12] = encoded[12].wrapping_add(1);
 
-        let result =
-            manager.decode(&encoded, &source);
+        let result = manager.decode(&encoded, &source);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn cancellation_is_honored_before_encoding() {
-        let manager =
-            CheckpointManager::new(test_policy())
-                .expect("valid policy");
+        let manager = CheckpointManager::new(test_policy()).expect("valid policy");
 
-        let source =
-            super::super::cancellation::CancellationSource::new();
+        let source = super::super::cancellation::CancellationSource::new();
 
-        source.cancel();
+        let _ = source.cancel();
 
         let checkpoint = sample_checkpoint();
 
-        let result =
-            manager.encode(&checkpoint, &source.token());
+        let result = manager.encode(&checkpoint, &source.token());
 
         assert!(matches!(
             result,
@@ -2246,24 +1962,17 @@ mod tests {
     fn resume_identity_is_enforced() {
         let checkpoint = sample_checkpoint();
 
-        let algorithm =
-            AlgorithmIdentity::new("union_find", "3.0.0")
-                .expect("valid algorithm");
+        let algorithm = AlgorithmIdentity::new("union_find", "3.0.0").expect("valid algorithm");
 
         let configuration =
-            ConfigurationIdentity::new(
-                "different-config",
-            )
-            .expect("valid configuration");
+            ConfigurationIdentity::new("different-config").expect("valid configuration");
 
         let execution = ExecutionIdentity {
             code_hash: "different-code".into(),
             backend_id: "different-backend".into(),
             decoder_id: "different-decoder".into(),
-            determinism_fingerprint:
-                "different-determinism".into(),
-            resource_policy_fingerprint:
-                "different-policy".into(),
+            determinism_fingerprint: "different-determinism".into(),
+            resource_policy_fingerprint: "different-policy".into(),
             execution_target: "cpu".into(),
         };
 
@@ -2273,9 +1982,7 @@ mod tests {
             execution: &execution,
         };
 
-        assert!(checkpoint
-            .validate_resume(&context)
-            .is_err());
+        assert!(checkpoint.validate_resume(&context).is_err());
     }
 
     #[test]
@@ -2290,8 +1997,7 @@ mod tests {
         };
 
         assert_eq!(
-            state.state_bytes()
-                .expect("state size calculation"),
+            state.state_bytes().expect("state size calculation"),
             16 + 32 + 64 + 128 + 256
         );
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -118,6 +117,10 @@ impl WidthSymbol {
     ///
     /// The original spelling is retained. This constructor does not perform
     /// case folding, Unicode normalization, or semantic name resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] in these cases: a symbolic name was empty or contained only whitespace.
     pub fn new(name: impl Into<String>) -> Result<Self, WidthEvaluationError> {
         let name = name.into();
 
@@ -160,10 +163,10 @@ pub enum BitWidth {
     Symbol(WidthSymbol),
 
     /// The sum of two width expressions.
-    Add(Box<BitWidth>, Box<BitWidth>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two width expressions.
-    Multiply(Box<BitWidth>, Box<BitWidth>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// A width whose defining expression or binding is not yet available.
     ///
@@ -179,6 +182,10 @@ impl BitWidth {
     /// Zero is rejected because this API models a bit width, not a general
     /// integer or array length. If a language construct permits a zero-sized
     /// object, its semantic contract must represent that case separately.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] in these cases: a concrete bit width was zero.
     pub fn known(value: u128) -> Result<Self, WidthEvaluationError> {
         NonZeroU128::new(value)
             .map(Self::Known)
@@ -186,11 +193,19 @@ impl BitWidth {
     }
 
     /// Construct a symbolic width expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] when the input violates this function's preconditions.
     pub fn symbol(name: impl Into<String>) -> Result<Self, WidthEvaluationError> {
         WidthSymbol::new(name).map(Self::Symbol)
     }
 
     /// Construct an explicitly unresolved width expression.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] when the input violates this function's preconditions.
     pub fn unresolved(name: impl Into<String>) -> Result<Self, WidthEvaluationError> {
         WidthSymbol::new(name).map(Self::Unresolved)
     }
@@ -200,6 +215,10 @@ impl BitWidth {
     /// This preserves source/semantic structure and avoids premature
     /// evaluation before parameter bindings are available.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a symbolic sum node; it does not add values"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
@@ -215,10 +234,7 @@ impl BitWidth {
     pub const fn as_known(&self) -> Option<u128> {
         match self {
             Self::Known(value) => Some(value.get()),
-            Self::Symbol(_)
-            | Self::Add(_, _)
-            | Self::Multiply(_, _)
-            | Self::Unresolved(_) => None,
+            Self::Symbol(_) | Self::Add(_, _) | Self::Multiply(_, _) | Self::Unresolved(_) => None,
         }
     }
 
@@ -264,6 +280,10 @@ impl BitWidth {
     /// The expression tree is traversed iteratively. `max_nodes` counts every
     /// visited expression node, including concrete leaves. No partial result
     /// is returned if the budget is exhausted or arithmetic overflows.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] in these cases: the evaluator's internal value-stack invariant was violated; a concrete arithmetic operation exceeded the `u128` range; the evaluated-node counter exceeded its representable range; evaluation exceeded its caller-provided node budget; a symbolic width had no binding in the supplied resolver; or when `pop` fails.
     pub fn evaluate_with<F>(
         &self,
         budget: WidthEvaluationBudget,
@@ -274,12 +294,44 @@ impl BitWidth {
     {
         // The boolean indicates whether an operation node is being revisited
         // after its operands have been evaluated.
-        let mut pending: Vec<(&BitWidth, bool)> = vec![(self, false)];
+        let mut pending: Vec<(&Self, bool)> = vec![(self, false)];
         let mut values: Vec<u128> = Vec::new();
         let mut visited_nodes: usize = 0;
 
         while let Some((node, operands_ready)) = pending.pop() {
-            if !operands_ready {
+            if operands_ready {
+                let rhs = values
+                    .pop()
+                    .ok_or(WidthEvaluationError::InvalidEvaluationState)?;
+                let lhs = values
+                    .pop()
+                    .ok_or(WidthEvaluationError::InvalidEvaluationState)?;
+
+                let result =
+                    match node {
+                        Self::Add(_, _) => lhs.checked_add(rhs).ok_or(
+                            WidthEvaluationError::ArithmeticOverflow {
+                                operation: WidthArithmetic::Add,
+                                lhs,
+                                rhs,
+                            },
+                        )?,
+                        Self::Multiply(_, _) => lhs.checked_mul(rhs).ok_or(
+                            WidthEvaluationError::ArithmeticOverflow {
+                                operation: WidthArithmetic::Multiply,
+                                lhs,
+                                rhs,
+                            },
+                        )?,
+                        Self::Known(_) | Self::Symbol(_) | Self::Unresolved(_) => {
+                            return Err(WidthEvaluationError::InvalidEvaluationState);
+                        }
+                    };
+
+                // Both operands are positive, so checked addition and
+                // multiplication cannot produce zero on successful evaluation.
+                values.push(result);
+            } else {
                 visited_nodes = visited_nodes
                     .checked_add(1)
                     .ok_or(WidthEvaluationError::NodeCountOverflow)?;
@@ -295,28 +347,22 @@ impl BitWidth {
                     Self::Known(width) => values.push(width.get()),
 
                     Self::Symbol(symbol) => {
-                        let value = resolve(symbol.as_str()).ok_or_else(|| {
-                            WidthEvaluationError::UnboundSymbol(symbol.clone())
-                        })?;
+                        let value = resolve(symbol.as_str())
+                            .ok_or_else(|| WidthEvaluationError::UnboundSymbol(symbol.clone()))?;
 
                         if value == 0 {
-                            return Err(WidthEvaluationError::ZeroResolvedWidth(
-                                symbol.clone(),
-                            ));
+                            return Err(WidthEvaluationError::ZeroResolvedWidth(symbol.clone()));
                         }
 
                         values.push(value);
                     }
 
                     Self::Unresolved(symbol) => {
-                        let value = resolve(symbol.as_str()).ok_or_else(|| {
-                            WidthEvaluationError::UnresolvedWidth(symbol.clone())
-                        })?;
+                        let value = resolve(symbol.as_str())
+                            .ok_or_else(|| WidthEvaluationError::UnresolvedWidth(symbol.clone()))?;
 
                         if value == 0 {
-                            return Err(WidthEvaluationError::ZeroResolvedWidth(
-                                symbol.clone(),
-                            ));
+                            return Err(WidthEvaluationError::ZeroResolvedWidth(symbol.clone()));
                         }
 
                         values.push(value);
@@ -328,39 +374,6 @@ impl BitWidth {
                         pending.push((lhs, false));
                     }
                 }
-            } else {
-                let rhs = values
-                    .pop()
-                    .ok_or(WidthEvaluationError::InvalidEvaluationState)?;
-                let lhs = values
-                    .pop()
-                    .ok_or(WidthEvaluationError::InvalidEvaluationState)?;
-
-                let result = match node {
-                    Self::Add(_, _) => lhs
-                        .checked_add(rhs)
-                        .ok_or(WidthEvaluationError::ArithmeticOverflow {
-                            operation: WidthArithmetic::Add,
-                            lhs,
-                            rhs,
-                        })?,
-                    Self::Multiply(_, _) => lhs.checked_mul(rhs).ok_or(
-                        WidthEvaluationError::ArithmeticOverflow {
-                            operation: WidthArithmetic::Multiply,
-                            lhs,
-                            rhs,
-                        },
-                    )?,
-                    Self::Known(_)
-                    | Self::Symbol(_)
-                    | Self::Unresolved(_) => {
-                        return Err(WidthEvaluationError::InvalidEvaluationState);
-                    }
-                };
-
-                // Both operands are positive, so checked addition and
-                // multiplication cannot produce zero on successful evaluation.
-                values.push(result);
             }
         }
 
@@ -376,6 +389,10 @@ impl BitWidth {
     /// Evaluate a fully concrete expression without resolving any symbols.
     ///
     /// Returns an explicit unresolved-symbol error when a binding is needed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WidthEvaluationError`] when the input violates this function's preconditions.
     pub fn evaluate_concrete(
         &self,
         budget: WidthEvaluationBudget,
@@ -483,14 +500,13 @@ pub enum WidthEvaluationError {
 impl fmt::Display for WidthEvaluationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroWidth => {
-                formatter.write_str("HDL bit width must be greater than zero")
-            }
-            Self::EmptySymbol => {
-                formatter.write_str("HDL width symbol cannot be empty")
-            }
+            Self::ZeroWidth => formatter.write_str("HDL bit width must be greater than zero"),
+            Self::EmptySymbol => formatter.write_str("HDL width symbol cannot be empty"),
             Self::UnboundSymbol(symbol) => {
-                write!(formatter, "no binding is available for width symbol `{symbol}`")
+                write!(
+                    formatter,
+                    "no binding is available for width symbol `{symbol}`"
+                )
             }
             Self::UnresolvedWidth(symbol) => {
                 write!(formatter, "HDL width `{symbol}` remains unresolved")
@@ -562,16 +578,10 @@ mod tests {
 
     #[test]
     fn concrete_addition_and_multiplication_are_checked() {
-        let sum = BitWidth::add(
-            BitWidth::known(7).unwrap(),
-            BitWidth::known(9).unwrap(),
-        );
+        let sum = BitWidth::add(BitWidth::known(7).unwrap(), BitWidth::known(9).unwrap());
         assert_eq!(sum.evaluate_concrete(budget()), Ok(16));
 
-        let product = BitWidth::multiply(
-            BitWidth::known(7).unwrap(),
-            BitWidth::known(9).unwrap(),
-        );
+        let product = BitWidth::multiply(BitWidth::known(7).unwrap(), BitWidth::known(9).unwrap());
         assert_eq!(product.evaluate_concrete(budget()), Ok(63));
     }
 
@@ -603,9 +613,7 @@ mod tests {
         ));
 
         assert_eq!(
-            width.evaluate_with(budget(), |name| {
-                (name == "PARAMETER_N").then_some(128)
-            }),
+            width.evaluate_with(budget(), |name| { (name == "PARAMETER_N").then_some(128) }),
             Ok(128)
         );
     }
@@ -664,10 +672,7 @@ mod tests {
 
     #[test]
     fn budget_exhaustion_is_explicit() {
-        let width = BitWidth::add(
-            BitWidth::known(2).unwrap(),
-            BitWidth::known(3).unwrap(),
-        );
+        let width = BitWidth::add(BitWidth::known(2).unwrap(), BitWidth::known(3).unwrap());
 
         assert!(matches!(
             width.evaluate_concrete(WidthEvaluationBudget::new(2)),

@@ -192,7 +192,7 @@
 //! # Examples
 //!
 //! ```
-//! use crate::quantum::scheduling::policies::policy::{
+//! use zamani_compiler::quantum::scheduling::policies::policy::{
 //!     SchedulingPolicy,
 //!     SchedulingPolicyKind,
 //! };
@@ -206,7 +206,7 @@
 //! ```
 //!
 //! ```
-//! use crate::quantum::scheduling::policies::policy::{
+//! use zamani_compiler::quantum::scheduling::policies::policy::{
 //!     SchedulingPolicy,
 //!     SchedulingPolicyKind,
 //! };
@@ -214,7 +214,8 @@
 //! let policy = SchedulingPolicy::builder()
 //!     .kind(SchedulingPolicyKind::ResourceAware)
 //!     .deterministic(true)
-//!     .build();
+//!     .build()
+//!     .expect("a built-in policy needs no custom identifier");
 //!
 //! assert!(policy.deterministic());
 //! ```
@@ -224,7 +225,6 @@
 #![deny(unused_must_use)]
 
 use core::fmt;
-use core::num::NonZeroU16;
 
 // =============================================================================
 // Schema
@@ -249,10 +249,11 @@ pub const POLICY_SCHEMA_VERSION: u16 = 1;
 ///
 /// A policy implementation MUST NOT assume a particular hardware technology,
 /// qubit count, topology, instruction set, or resource count.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingPolicyKind {
     /// Schedule operations as early as their dependencies, resources, timing
     /// constraints, and target constraints permit.
+    #[default]
     AsSoonAsPossible,
 
     /// Schedule operations as late as possible while preserving legality and
@@ -280,17 +281,12 @@ pub enum SchedulingPolicyKind {
     Custom,
 }
 
-impl Default for SchedulingPolicyKind {
-    fn default() -> Self {
-        Self::AsSoonAsPossible
-    }
-}
-
 impl SchedulingPolicyKind {
     /// Returns a stable machine-readable name.
     ///
     /// These strings are part of the diagnostics/serialization contract and
     /// therefore must not be casually renamed.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::AsSoonAsPossible => "as_soon_as_possible",
@@ -305,36 +301,37 @@ impl SchedulingPolicyKind {
     }
 
     /// Returns whether the policy requires backward scheduling information.
+    #[must_use]
     pub const fn requires_backward_analysis(self) -> bool {
         matches!(
             self,
-            Self::AsLateAsPossible
-                | Self::CriticalPath
-                | Self::CriticalPathResourceAware
+            Self::AsLateAsPossible | Self::CriticalPath | Self::CriticalPathResourceAware
         )
     }
 
     /// Returns whether the policy requires resource availability analysis.
+    #[must_use]
     pub const fn requires_resource_analysis(self) -> bool {
         matches!(
             self,
-            Self::ResourceAware
-                | Self::CriticalPathResourceAware
-                | Self::Adaptive
+            Self::ResourceAware | Self::CriticalPathResourceAware | Self::Adaptive
         )
     }
 
     /// Returns whether the policy is inherently dependency-oriented.
+    #[must_use]
     pub const fn requires_dependency_analysis(self) -> bool {
         true
     }
 
     /// Returns whether the policy may adapt its strategy to the input.
+    #[must_use]
     pub const fn is_adaptive(self) -> bool {
         matches!(self, Self::Adaptive)
     }
 
     /// Returns whether this policy represents an external/custom strategy.
+    #[must_use]
     pub const fn is_custom(self) -> bool {
         matches!(self, Self::Custom)
     }
@@ -354,9 +351,10 @@ impl fmt::Display for SchedulingPolicyKind {
 ///
 /// Objectives describe what should be improved; they do not contain hardware
 /// assumptions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum SchedulingObjective {
     /// Minimize total schedule duration.
+    #[default]
     MinimizeMakespan,
 
     /// Minimize scheduled circuit depth.
@@ -379,14 +377,9 @@ pub enum SchedulingObjective {
     Composite,
 }
 
-impl Default for SchedulingObjective {
-    fn default() -> Self {
-        Self::MinimizeMakespan
-    }
-}
-
 impl SchedulingObjective {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::MinimizeMakespan => "minimize_makespan",
@@ -400,11 +393,13 @@ impl SchedulingObjective {
     }
 
     /// Returns whether the objective needs timing information.
+    #[must_use]
     pub const fn requires_timing(self) -> bool {
         true
     }
 
     /// Returns whether the objective may need a target/resource model.
+    #[must_use]
     pub const fn requires_target_information(self) -> bool {
         matches!(
             self,
@@ -417,6 +412,7 @@ impl SchedulingObjective {
 
     /// Returns whether this objective can be evaluated without modifying
     /// quantum semantics.
+    #[must_use]
     pub const fn is_semantics_preserving(self) -> bool {
         true
     }
@@ -436,7 +432,7 @@ impl fmt::Display for SchedulingObjective {
 ///
 /// Tie-breaking affects which legal operation is selected when multiple
 /// candidates have equivalent primary scheduling scores.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TieBreakRule {
     /// Earlier legal start time first.
     EarliestStart,
@@ -458,17 +454,13 @@ pub enum TieBreakRule {
 
     /// Apply a deterministic lexicographic combination supplied by the
     /// policy's built-in precedence.
+    #[default]
     DeterministicDefault,
-}
-
-impl Default for TieBreakRule {
-    fn default() -> Self {
-        Self::DeterministicDefault
-    }
 }
 
 impl TieBreakRule {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::EarliestStart => "earliest_start",
@@ -493,10 +485,11 @@ impl fmt::Display for TieBreakRule {
 // =============================================================================
 
 /// Determinism mode for policy evaluation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Determinism {
     /// Produce deterministic choices whenever the input model itself is
     /// deterministic.
+    #[default]
     Deterministic,
 
     /// Permit implementation-level parallelism and nondeterministic
@@ -506,19 +499,15 @@ pub enum Determinism {
     Permissive,
 }
 
-impl Default for Determinism {
-    fn default() -> Self {
-        Self::Deterministic
-    }
-}
-
 impl Determinism {
     /// Returns whether deterministic scheduling is required.
+    #[must_use]
     pub const fn is_required(self) -> bool {
         matches!(self, Self::Deterministic)
     }
 
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Deterministic => "deterministic",
@@ -557,6 +546,10 @@ impl CustomPolicyId {
     /// Creates a custom policy identifier.
     ///
     /// Empty identifiers are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] in these cases: custom identifier is empty; custom identifier exceeds the protocol safety bound; custom identifiers are restricted to stable ASCII identifiers.
     pub fn new(value: impl Into<String>) -> Result<Self, PolicyError> {
         let value = value.into();
 
@@ -579,11 +572,13 @@ impl CustomPolicyId {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its owned string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -640,6 +635,7 @@ pub enum PolicyRequirement {
 
 impl PolicyRequirement {
     /// Stable machine-readable name.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Dependencies => "dependencies",
@@ -695,11 +691,12 @@ pub struct SchedulingPolicy {
 
 impl SchedulingPolicy {
     /// Creates a policy using the production default settings.
+    #[must_use]
     pub const fn new(kind: SchedulingPolicyKind) -> Self {
         Self {
             kind,
-            objective: SchedulingObjective::default(),
-            tie_break: TieBreakRule::default(),
+            objective: SchedulingObjective::MinimizeMakespan,
+            tie_break: TieBreakRule::DeterministicDefault,
             determinism: Determinism::Deterministic,
             custom_id: None,
             priority_weight: DEFAULT_PRIORITY_WEIGHT,
@@ -710,61 +707,73 @@ impl SchedulingPolicy {
     }
 
     /// Returns a policy builder.
+    #[must_use]
     pub const fn builder() -> SchedulingPolicyBuilder {
         SchedulingPolicyBuilder::new()
     }
 
     /// Returns the selected policy kind.
+    #[must_use]
     pub const fn kind(&self) -> SchedulingPolicyKind {
         self.kind
     }
 
     /// Returns the primary objective.
+    #[must_use]
     pub const fn objective(&self) -> SchedulingObjective {
         self.objective
     }
 
     /// Returns the tie-breaking rule.
+    #[must_use]
     pub const fn tie_break(&self) -> TieBreakRule {
         self.tie_break
     }
 
     /// Returns the determinism mode.
+    #[must_use]
     pub const fn determinism(&self) -> Determinism {
         self.determinism
     }
 
     /// Returns whether deterministic behaviour is required.
+    #[must_use]
     pub const fn deterministic(&self) -> bool {
         self.determinism.is_required()
     }
 
     /// Returns the custom policy identifier.
-    pub fn custom_id(&self) -> Option<&CustomPolicyId> {
+    #[must_use]
+    pub const fn custom_id(&self) -> Option<&CustomPolicyId> {
         self.custom_id.as_ref()
     }
 
     /// Returns the explicit-operation-priority weight.
+    #[must_use]
     pub const fn priority_weight(&self) -> u16 {
         self.priority_weight
     }
 
     /// Returns the criticality weight.
+    #[must_use]
     pub const fn criticality_weight(&self) -> u16 {
         self.criticality_weight
     }
 
     /// Returns the resource-pressure weight.
+    #[must_use]
     pub const fn resource_weight(&self) -> u16 {
         self.resource_weight
     }
 
     /// Returns the fidelity weight.
+    #[must_use]
     pub const fn fidelity_weight(&self) -> u16 {
         self.fidelity_weight
     }
 
     /// Returns whether this is a custom policy.
+    #[must_use]
     pub const fn is_custom(&self) -> bool {
         self.kind.is_custom()
     }
@@ -773,7 +782,8 @@ impl SchedulingPolicy {
     ///
     /// The returned list is fixed and deterministic. It contains no target
     /// information.
-    pub fn requirements(&self) -> PolicyRequirements {
+    #[must_use]
+    pub const fn requirements(&self) -> PolicyRequirements {
         let mut requirements = PolicyRequirements::new();
 
         requirements.insert(PolicyRequirement::Dependencies);
@@ -817,23 +827,28 @@ impl SchedulingPolicy {
     ///
     /// Target compatibility is intentionally not checked here because this
     /// file does not own hardware/resource descriptions.
-    pub fn validate(&self) -> Result<(), PolicyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] in these cases: A custom policy kind requires an identifier; A custom identifier was supplied to a built-in policy.
+    pub const fn validate(&self) -> Result<(), PolicyError> {
         match (self.kind, self.custom_id.is_some()) {
-            (SchedulingPolicyKind::Custom, false) => {
-                Err(PolicyError::CustomPolicyIdRequired)
+            (SchedulingPolicyKind::Custom, false) => Err(PolicyError::CustomPolicyIdRequired),
+            (_, true) if !matches!(self.kind, SchedulingPolicyKind::Custom) => {
+                Err(PolicyError::UnexpectedCustomPolicyId)
             }
-            (SchedulingPolicyKind::Custom, true) => Ok(()),
-            (_, true) => Err(PolicyError::UnexpectedCustomPolicyId),
-            (_, false) => Ok(()),
+            _ => Ok(()),
         }
     }
 
     /// Returns a stable schema identifier.
+    #[must_use]
     pub const fn schema_id(&self) -> &'static str {
         POLICY_SCHEMA_ID
     }
 
     /// Returns the semantic schema version.
+    #[must_use]
     pub const fn schema_version(&self) -> u16 {
         POLICY_SCHEMA_VERSION
     }
@@ -886,6 +901,7 @@ pub struct SchedulingPolicyBuilder {
 
 impl SchedulingPolicyBuilder {
     /// Creates a builder with production defaults.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             kind: SchedulingPolicyKind::AsSoonAsPossible,
@@ -901,30 +917,35 @@ impl SchedulingPolicyBuilder {
     }
 
     /// Sets the scheduling strategy.
+    #[must_use]
     pub const fn kind(mut self, kind: SchedulingPolicyKind) -> Self {
         self.kind = kind;
         self
     }
 
     /// Sets the primary objective.
+    #[must_use]
     pub const fn objective(mut self, objective: SchedulingObjective) -> Self {
         self.objective = objective;
         self
     }
 
     /// Sets the tie-breaking rule.
+    #[must_use]
     pub const fn tie_break(mut self, tie_break: TieBreakRule) -> Self {
         self.tie_break = tie_break;
         self
     }
 
     /// Sets determinism.
+    #[must_use]
     pub const fn determinism(mut self, determinism: Determinism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Enables or disables deterministic scheduling.
+    #[must_use]
     pub const fn deterministic(mut self, deterministic: bool) -> Self {
         self.determinism = if deterministic {
             Determinism::Deterministic
@@ -938,45 +959,55 @@ impl SchedulingPolicyBuilder {
     ///
     /// This does not load or execute a plugin. Registry resolution belongs to
     /// the plugin layer.
-    pub fn custom_id(
-        mut self,
-        custom_id: impl Into<String>,
-    ) -> Result<Self, PolicyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] when the input violates this function's preconditions.
+    pub fn custom_id(mut self, custom_id: impl Into<String>) -> Result<Self, PolicyError> {
         self.custom_id = Some(CustomPolicyId::new(custom_id)?);
         Ok(self)
     }
 
     /// Removes a custom policy identifier.
-    pub const fn without_custom_id(mut self) -> Self {
+    #[must_use]
+    pub fn without_custom_id(mut self) -> Self {
         self.custom_id = None;
         self
     }
 
     /// Sets explicit operation priority weight.
+    #[must_use]
     pub const fn priority_weight(mut self, weight: u16) -> Self {
         self.priority_weight = weight;
         self
     }
 
     /// Sets critical-path weight.
+    #[must_use]
     pub const fn criticality_weight(mut self, weight: u16) -> Self {
         self.criticality_weight = weight;
         self
     }
 
     /// Sets resource-pressure weight.
+    #[must_use]
     pub const fn resource_weight(mut self, weight: u16) -> Self {
         self.resource_weight = weight;
         self
     }
 
     /// Sets estimated-fidelity weight.
+    #[must_use]
     pub const fn fidelity_weight(mut self, weight: u16) -> Self {
         self.fidelity_weight = weight;
         self
     }
 
     /// Builds and validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] when `validate` fails.
     pub fn build(self) -> Result<SchedulingPolicy, PolicyError> {
         let policy = SchedulingPolicy {
             kind: self.kind,
@@ -1025,6 +1056,7 @@ impl PolicyRequirements {
     const DISTRIBUTED_RESOURCES: u16 = 1 << 8;
 
     /// Creates an empty requirement set.
+    #[must_use]
     pub const fn new() -> Self {
         Self(0)
     }
@@ -1035,16 +1067,19 @@ impl PolicyRequirements {
     }
 
     /// Returns whether a requirement is present.
+    #[must_use]
     pub const fn contains(self, requirement: PolicyRequirement) -> bool {
         self.0 & Self::mask(requirement) != 0
     }
 
     /// Returns whether no requirements are present.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.0 == 0
     }
 
     /// Returns the raw representation for diagnostics/serialization adapters.
+    #[must_use]
     pub const fn bits(self) -> u16 {
         self.0
     }
@@ -1094,12 +1129,8 @@ pub struct PolicyScore {
 
 impl PolicyScore {
     /// Creates a score from normalized components.
-    pub const fn new(
-        priority: i128,
-        criticality: i128,
-        resource: i128,
-        fidelity: i128,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(priority: i128, criticality: i128, resource: i128, fidelity: i128) -> Self {
         Self {
             priority,
             criticality,
@@ -1109,21 +1140,25 @@ impl PolicyScore {
     }
 
     /// Returns explicit-priority contribution.
+    #[must_use]
     pub const fn priority(self) -> i128 {
         self.priority
     }
 
     /// Returns criticality contribution.
+    #[must_use]
     pub const fn criticality(self) -> i128 {
         self.criticality
     }
 
     /// Returns resource contribution.
+    #[must_use]
     pub const fn resource(self) -> i128 {
         self.resource
     }
 
     /// Returns fidelity contribution.
+    #[must_use]
     pub const fn fidelity(self) -> i128 {
         self.fidelity
     }
@@ -1132,6 +1167,10 @@ impl PolicyScore {
     ///
     /// Checked arithmetic is used because scheduler metadata may originate
     /// from very large workloads.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] in these cases: weighted score arithmetic overflowed.
     pub fn weighted(self, policy: &SchedulingPolicy) -> Result<i128, PolicyError> {
         let priority = self
             .priority
@@ -1203,11 +1242,9 @@ impl fmt::Display for PolicyError {
                 formatter.write_str("custom scheduling policy requires a custom policy identifier")
             }
 
-            Self::UnexpectedCustomPolicyId => {
-                formatter.write_str(
-                    "a custom scheduling policy identifier was supplied for a built-in policy",
-                )
-            }
+            Self::UnexpectedCustomPolicyId => formatter.write_str(
+                "a custom scheduling policy identifier was supplied for a built-in policy",
+            ),
 
             Self::EmptyCustomPolicyId => {
                 formatter.write_str("custom scheduling policy identifier must not be empty")
@@ -1216,16 +1253,13 @@ impl fmt::Display for PolicyError {
             Self::CustomPolicyIdTooLong { length, maximum } => {
                 write!(
                     formatter,
-                    "custom scheduling policy identifier is too long: {} bytes; maximum is {}",
-                    length, maximum
+                    "custom scheduling policy identifier is too long: {length} bytes; maximum is {maximum}"
                 )
             }
 
-            Self::CustomPolicyIdNotAscii => {
-                formatter.write_str(
-                    "custom scheduling policy identifier must contain only ASCII characters",
-                )
-            }
+            Self::CustomPolicyIdNotAscii => formatter.write_str(
+                "custom scheduling policy identifier must contain only ASCII characters",
+            ),
 
             Self::ScoreOverflow => {
                 formatter.write_str("scheduling policy score arithmetic overflowed")
@@ -1269,6 +1303,10 @@ pub trait SchedulingPolicyContract {
     fn requirements(&self) -> PolicyRequirements;
 
     /// Validates policy-local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PolicyError`] when validation finds a violated invariant.
     fn validate(&self) -> Result<(), PolicyError>;
 }
 
@@ -1314,6 +1352,7 @@ pub struct PolicyIdentity {
 
 impl PolicyIdentity {
     /// Creates an identity from a policy.
+    #[must_use]
     pub fn from_policy(policy: &SchedulingPolicy) -> Self {
         Self {
             kind: policy.kind(),
@@ -1322,12 +1361,14 @@ impl PolicyIdentity {
     }
 
     /// Returns the policy kind.
+    #[must_use]
     pub const fn kind(&self) -> SchedulingPolicyKind {
         self.kind
     }
 
     /// Returns the custom identifier, if present.
-    pub fn custom_id(&self) -> Option<&CustomPolicyId> {
+    #[must_use]
+    pub const fn custom_id(&self) -> Option<&CustomPolicyId> {
         self.custom_id.as_ref()
     }
 }
@@ -1348,6 +1389,10 @@ impl fmt::Display for PolicyIdentity {
 /// Describes requirements that must be satisfied by the scheduler context
 /// before a policy can be executed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PolicyCompatibility {
     /// Whether dependency information is required.
     pub dependencies: bool,
@@ -1373,6 +1418,11 @@ pub struct PolicyCompatibility {
 
 impl PolicyCompatibility {
     /// Creates compatibility requirements from a policy.
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn from_policy(policy: &SchedulingPolicy) -> Self {
         let requirements = policy.requirements();
 
@@ -1382,10 +1432,8 @@ impl PolicyCompatibility {
             backward_timing: requirements.contains(PolicyRequirement::BackwardTiming),
             resources: requirements.contains(PolicyRequirement::Resources),
             target_metrics: requirements.contains(PolicyRequirement::TargetMetrics),
-            dynamic_execution: requirements
-                .contains(PolicyRequirement::DynamicExecution),
-            distributed_resources: requirements
-                .contains(PolicyRequirement::DistributedResources),
+            dynamic_execution: requirements.contains(PolicyRequirement::DynamicExecution),
+            distributed_resources: requirements.contains(PolicyRequirement::DistributedResources),
         }
     }
 }
@@ -1397,11 +1445,13 @@ impl PolicyCompatibility {
 /// Production-safe default policy.
 ///
 /// This is a semantic constructor, not a machine-specific configuration.
+#[must_use]
 pub const fn default_policy() -> SchedulingPolicy {
     SchedulingPolicy::new(SchedulingPolicyKind::AsSoonAsPossible)
 }
 
 /// Creates a policy optimized for critical-path scheduling.
+#[must_use]
 pub const fn critical_path_policy() -> SchedulingPolicy {
     SchedulingPolicy {
         kind: SchedulingPolicyKind::CriticalPath,
@@ -1417,6 +1467,7 @@ pub const fn critical_path_policy() -> SchedulingPolicy {
 }
 
 /// Creates a policy optimized for resource pressure.
+#[must_use]
 pub const fn resource_aware_policy() -> SchedulingPolicy {
     SchedulingPolicy {
         kind: SchedulingPolicyKind::ResourceAware,
@@ -1436,12 +1487,21 @@ pub const fn resource_aware_policy() -> SchedulingPolicy {
 // =============================================================================
 
 /// Validates a policy without requiring a scheduler context.
+///
+/// # Errors
+///
+/// Returns a [`PolicyError`] when validation finds a violated invariant.
+#[allow(
+    clippy::missing_const_for_fn,
+    reason = "kept non-const because its body may grow non-const calls"
+)]
 pub fn validate_policy(policy: &SchedulingPolicy) -> Result<(), PolicyError> {
     policy.validate()
 }
 
 /// Returns the canonical default policy.
-pub fn production_default() -> SchedulingPolicy {
+#[must_use]
+pub const fn production_default() -> SchedulingPolicy {
     default_policy()
 }
 
@@ -1457,14 +1517,8 @@ mod tests {
     fn default_policy_is_asap() {
         let policy = SchedulingPolicy::default();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
-        assert_eq!(
-            policy.objective(),
-            SchedulingObjective::MinimizeMakespan
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::AsSoonAsPossible);
+        assert_eq!(policy.objective(), SchedulingObjective::MinimizeMakespan);
         assert!(policy.deterministic());
     }
 
@@ -1482,14 +1536,8 @@ mod tests {
             .build()
             .expect("policy must be valid");
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
-        assert_eq!(
-            policy.objective(),
-            SchedulingObjective::MinimizeIdleTime
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::ResourceAware);
+        assert_eq!(policy.objective(), SchedulingObjective::MinimizeIdleTime);
         assert_eq!(policy.priority_weight(), 2);
         assert_eq!(policy.criticality_weight(), 4);
         assert_eq!(policy.resource_weight(), 8);
@@ -1502,10 +1550,7 @@ mod tests {
             .kind(SchedulingPolicyKind::Custom)
             .build();
 
-        assert_eq!(
-            policy,
-            Err(PolicyError::CustomPolicyIdRequired)
-        );
+        assert_eq!(policy, Err(PolicyError::CustomPolicyIdRequired));
     }
 
     #[test]
@@ -1519,10 +1564,7 @@ mod tests {
 
         assert!(policy.is_custom());
         assert_eq!(
-            policy
-                .custom_id()
-                .expect("custom id must exist")
-                .as_str(),
+            policy.custom_id().expect("custom id must exist").as_str(),
             "zamani.experimental.scheduler"
         );
     }
@@ -1535,10 +1577,7 @@ mod tests {
             .expect("identifier itself is valid")
             .build();
 
-        assert_eq!(
-            policy,
-            Err(PolicyError::UnexpectedCustomPolicyId)
-        );
+        assert_eq!(policy, Err(PolicyError::UnexpectedCustomPolicyId));
     }
 
     #[test]
@@ -1557,9 +1596,7 @@ mod tests {
 
     #[test]
     fn requirements_for_asap_are_minimal() {
-        let policy = SchedulingPolicy::new(
-            SchedulingPolicyKind::AsSoonAsPossible,
-        );
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsSoonAsPossible);
 
         let requirements = policy.requirements();
 
@@ -1570,8 +1607,7 @@ mod tests {
 
     #[test]
     fn requirements_for_alap_include_backward_timing() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
 
         let requirements = policy.requirements();
 
@@ -1580,8 +1616,7 @@ mod tests {
 
     #[test]
     fn resource_policy_requires_resources() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
 
         let requirements = policy.requirements();
 
@@ -1590,8 +1625,7 @@ mod tests {
 
     #[test]
     fn critical_path_policy_requires_critical_path() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::CriticalPath);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::CriticalPath);
 
         let requirements = policy.requirements();
 
@@ -1601,8 +1635,7 @@ mod tests {
 
     #[test]
     fn requirements_have_no_heap_dependency() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::Adaptive);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::Adaptive);
 
         let requirements = policy.requirements();
 
@@ -1622,14 +1655,9 @@ mod tests {
 
         let score = PolicyScore::new(10, 20, 30, 40);
 
-        let weighted = score
-            .weighted(&policy)
-            .expect("score must fit");
+        let weighted = score.weighted(&policy).expect("score must fit");
 
-        assert_eq!(
-            weighted,
-            (10 * 2) + (20 * 3) + (30 * 4) + (40 * 5)
-        );
+        assert_eq!(weighted, (10 * 2) + (20 * 3) + (30 * 4) + (40 * 5));
     }
 
     #[test]
@@ -1641,23 +1669,16 @@ mod tests {
 
         let score = PolicyScore::new(i128::MAX, 0, 0, 0);
 
-        assert_eq!(
-            score.weighted(&policy),
-            Err(PolicyError::ScoreOverflow)
-        );
+        assert_eq!(score.weighted(&policy), Err(PolicyError::ScoreOverflow));
     }
 
     #[test]
     fn identity_is_stable() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::ResourceAware);
 
         let identity = PolicyIdentity::from_policy(&policy);
 
-        assert_eq!(
-            identity.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
+        assert_eq!(identity.kind(), SchedulingPolicyKind::ResourceAware);
         assert_eq!(identity.to_string(), "resource_aware");
     }
 
@@ -1672,34 +1693,22 @@ mod tests {
 
         let identity = PolicyIdentity::from_policy(&policy);
 
-        assert_eq!(
-            identity.to_string(),
-            "custom:research.scheduler.v1"
-        );
+        assert_eq!(identity.to_string(), "custom:research.scheduler.v1");
     }
 
     #[test]
     fn default_policy_is_const_constructible() {
         const POLICY: SchedulingPolicy = default_policy();
 
-        assert_eq!(
-            POLICY.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
+        assert_eq!(POLICY.kind(), SchedulingPolicyKind::AsSoonAsPossible);
     }
 
     #[test]
     fn critical_path_preset_is_deterministic() {
         let policy = critical_path_policy();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::CriticalPath
-        );
-        assert_eq!(
-            policy.tie_break(),
-            TieBreakRule::Criticality
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::CriticalPath);
+        assert_eq!(policy.tie_break(), TieBreakRule::Criticality);
         assert!(policy.deterministic());
     }
 
@@ -1707,20 +1716,13 @@ mod tests {
     fn resource_aware_preset_is_resource_oriented() {
         let policy = resource_aware_policy();
 
-        assert_eq!(
-            policy.kind(),
-            SchedulingPolicyKind::ResourceAware
-        );
-        assert_eq!(
-            policy.tie_break(),
-            TieBreakRule::ResourceFootprint
-        );
+        assert_eq!(policy.kind(), SchedulingPolicyKind::ResourceAware);
+        assert_eq!(policy.tie_break(), TieBreakRule::ResourceFootprint);
     }
 
     #[test]
     fn compatibility_is_derived_from_policy() {
-        let policy =
-            SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
+        let policy = SchedulingPolicy::new(SchedulingPolicyKind::AsLateAsPossible);
 
         let compatibility = PolicyCompatibility::from_policy(&policy);
 
@@ -1736,10 +1738,7 @@ mod tests {
 
         let contract: &dyn SchedulingPolicyContract = &policy;
 
-        assert_eq!(
-            contract.kind(),
-            SchedulingPolicyKind::AsSoonAsPossible
-        );
+        assert_eq!(contract.kind(), SchedulingPolicyKind::AsSoonAsPossible);
         assert!(contract.validate().is_ok());
     }
 

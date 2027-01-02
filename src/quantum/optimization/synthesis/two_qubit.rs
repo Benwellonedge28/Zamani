@@ -242,7 +242,7 @@ pub type TwoQubitSynthesisResult<T> = Result<T, TwoQubitSynthesisError>;
 /// The error vocabulary is intentionally local to the synthesis algorithm.
 /// The higher-level optimization error layer can wrap this type without this
 /// file needing to depend on the eventual optimizer-wide error hierarchy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TwoQubitSynthesisError {
     /// The supplied operation is not a two-qubit operation.
     NotTwoQubit {
@@ -375,10 +375,7 @@ impl fmt::Display for TwoQubitSynthesisError {
             }
 
             Self::MissingParameter { gate, index } => {
-                write!(
-                    f,
-                    "gate {gate:?} is missing required parameter {index}"
-                )
+                write!(f, "gate {gate:?} is missing required parameter {index}")
             }
 
             Self::InvalidParameter { gate, index } => {
@@ -388,10 +385,7 @@ impl fmt::Display for TwoQubitSynthesisError {
                 )
             }
 
-            Self::BudgetExceeded {
-                maximum,
-                required,
-            } => {
+            Self::BudgetExceeded { maximum, required } => {
                 write!(
                     f,
                     "two-qubit synthesis budget exceeded: \
@@ -400,10 +394,7 @@ impl fmt::Display for TwoQubitSynthesisError {
             }
 
             Self::ArithmeticOverflow { operation } => {
-                write!(
-                    f,
-                    "arithmetic overflow while calculating {operation}"
-                )
+                write!(f, "arithmetic overflow while calculating {operation}")
             }
 
             Self::InvalidGeneratedGate { gate, message } => {
@@ -500,11 +491,11 @@ pub struct ExplicitTwoQubitBasis {
 impl TwoQubitSynthesisTarget for TwoQubitBasis {
     fn supports(&self, gate: GateKind) -> bool {
         match self {
-            Self::Cnot => supports_cnot_basis(*gate),
-            Self::Cz => supports_cz_basis(*gate),
-            Self::Swap => supports_swap_basis(*gate),
-            Self::ISwap => supports_iswap_basis(*gate),
-            Self::Ecr => supports_ecr_basis(*gate),
+            Self::Cnot => supports_cnot_basis(gate),
+            Self::Cz => supports_cz_basis(gate),
+            Self::Swap => supports_swap_basis(gate),
+            Self::ISwap => supports_iswap_basis(gate),
+            Self::Ecr => supports_ecr_basis(gate),
             Self::Explicit => false,
         }
     }
@@ -558,16 +549,10 @@ impl SynthesisBudget {
         }
     }
 
-    fn check(
-        self,
-        required: usize,
-    ) -> TwoQubitSynthesisResult<()> {
+    const fn check(self, required: usize) -> TwoQubitSynthesisResult<()> {
         match self.max_operations {
             Some(maximum) if required > maximum => {
-                Err(TwoQubitSynthesisError::BudgetExceeded {
-                    maximum,
-                    required,
-                })
+                Err(TwoQubitSynthesisError::BudgetExceeded { maximum, required })
             }
 
             _ => Ok(()),
@@ -599,11 +584,7 @@ pub struct SynthesisReport {
 }
 
 impl SynthesisReport {
-    fn from_operations(
-        input_gate: GateKind,
-        operations: &[Gate],
-        preserved_native: bool,
-    ) -> Self {
+    fn from_operations(input_gate: GateKind, operations: &[Gate], preserved_native: bool) -> Self {
         let mut two_qubit = 0usize;
 
         for operation in operations {
@@ -616,15 +597,14 @@ impl SynthesisReport {
             input_gate,
             generated_operations: operations.len(),
             generated_two_qubit_operations: two_qubit,
-            generated_single_qubit_operations:
-                operations.len().saturating_sub(two_qubit),
+            generated_single_qubit_operations: operations.len().saturating_sub(two_qubit),
             preserved_native,
         }
     }
 }
 
 /// Result containing the generated gates and resource accounting.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SynthesisResult {
     /// Generated canonical IR operations.
     pub operations: Vec<Gate>,
@@ -643,21 +623,22 @@ pub struct SynthesisResult {
 /// decomposition is selected.
 ///
 /// No approximate decomposition is performed.
-pub fn synthesize_gate<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<SynthesisResult>
+///
+/// # Errors
+///
+/// Returns a [`TwoQubitSynthesisError`] when the input violates this function's preconditions.
+pub fn synthesize_gate<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<SynthesisResult>
 where
     T: TwoQubitSynthesisTarget,
 {
-    synthesize_gate_with_budget(
-        gate,
-        target,
-        SynthesisBudget::unlimited(),
-    )
+    synthesize_gate_with_budget(gate, target, SynthesisBudget::unlimited())
 }
 
 /// Synthesizes one canonical two-qubit gate with an explicit resource budget.
+///
+/// # Errors
+///
+/// Returns a [`TwoQubitSynthesisError`] in these cases: the synthesis budget would be exceeded; or when `validate_two_qubit_gate`, `validate_target_for_gate`, `check` or `decompose_exact` fails.
 pub fn synthesize_gate_with_budget<T>(
     gate: &Gate,
     target: &T,
@@ -677,23 +658,17 @@ where
 
         if let Some(limit) = target_limit {
             if operations.len() > limit {
-                return Err(
-                    TwoQubitSynthesisError::BudgetExceeded {
-                        maximum: limit,
-                        required: operations.len(),
-                    },
-                );
+                return Err(TwoQubitSynthesisError::BudgetExceeded {
+                    maximum: limit,
+                    required: operations.len(),
+                });
             }
         }
 
         budget.check(operations.len())?;
 
         return Ok(SynthesisResult {
-            report: SynthesisReport::from_operations(
-                gate.kind(),
-                &operations,
-                true,
-            ),
+            report: SynthesisReport::from_operations(gate.kind(), &operations, true),
             operations,
         });
     }
@@ -702,12 +677,10 @@ where
 
     if let Some(limit) = target.max_generated_operations() {
         if operations.len() > limit {
-            return Err(
-                TwoQubitSynthesisError::BudgetExceeded {
-                    maximum: limit,
-                    required: operations.len(),
-                },
-            );
+            return Err(TwoQubitSynthesisError::BudgetExceeded {
+                maximum: limit,
+                required: operations.len(),
+            });
         }
     }
 
@@ -716,11 +689,7 @@ where
     validate_generated_operations(&operations)?;
 
     Ok(SynthesisResult {
-        report: SynthesisReport::from_operations(
-            gate.kind(),
-            &operations,
-            false,
-        ),
+        report: SynthesisReport::from_operations(gate.kind(), &operations, false),
         operations,
     })
 }
@@ -731,12 +700,14 @@ where
 /// This is useful to a planner or cost model before committing a rewrite.
 ///
 /// Symbolic parameters do not affect the count.
-pub fn decomposition_operation_count(
-    gate: GateKind,
-) -> Option<usize> {
+#[must_use]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+pub const fn decomposition_operation_count(gate: GateKind) -> Option<usize> {
     match gate {
-        GateKind::CX
-        | GateKind::CZ => Some(1),
+        GateKind::CX | GateKind::CZ => Some(1),
 
         GateKind::CY => Some(3),
 
@@ -744,12 +715,9 @@ pub fn decomposition_operation_count(
 
         GateKind::CRX => Some(6),
 
-        GateKind::CRY
-        | GateKind::CRZ => Some(4),
+        GateKind::CRY | GateKind::CRZ => Some(4),
 
-        GateKind::CH
-        | GateKind::ISWAP
-        | GateKind::ECR => None,
+        GateKind::CH | GateKind::ISWAP | GateKind::ECR => None,
 
         _ => None,
     }
@@ -759,60 +727,33 @@ pub fn decomposition_operation_count(
 // Exact decomposition engine
 // =============================================================================
 
-fn decompose_exact<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_exact<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
     match gate.kind() {
-        GateKind::CX => {
-            decompose_cx(gate, target)
+        GateKind::CX => decompose_cx(gate, target),
+
+        GateKind::CZ => decompose_cz(gate, target),
+
+        GateKind::CY => decompose_cy(gate, target),
+
+        GateKind::SWAP => decompose_swap(gate, target),
+
+        GateKind::CRX => decompose_crx(gate, target),
+
+        GateKind::CRY => decompose_cry(gate, target),
+
+        GateKind::CRZ => decompose_crz(gate, target),
+
+        GateKind::CH | GateKind::ISWAP | GateKind::ECR => {
+            Err(TwoQubitSynthesisError::UnsupportedDecomposition { gate: gate.kind() })
         }
 
-        GateKind::CZ => {
-            decompose_cz(gate, target)
-        }
-
-        GateKind::CY => {
-            decompose_cy(gate, target)
-        }
-
-        GateKind::SWAP => {
-            decompose_swap(gate, target)
-        }
-
-        GateKind::CRX => {
-            decompose_crx(gate, target)
-        }
-
-        GateKind::CRY => {
-            decompose_cry(gate, target)
-        }
-
-        GateKind::CRZ => {
-            decompose_crz(gate, target)
-        }
-
-        GateKind::CH
-        | GateKind::ISWAP
-        | GateKind::ECR => {
-            Err(
-                TwoQubitSynthesisError::UnsupportedDecomposition {
-                    gate: gate.kind(),
-                },
-            )
-        }
-
-        _ => {
-            Err(
-                TwoQubitSynthesisError::NotTwoQubit {
-                    gate: gate.kind(),
-                    operands: gate.qubits().len(),
-                },
-            )
-        }
+        _ => Err(TwoQubitSynthesisError::NotTwoQubit {
+            gate: gate.kind(),
+            operands: gate.qubits().len(),
+        }),
     }
 }
 
@@ -820,10 +761,7 @@ where
 // CX
 // =============================================================================
 
-fn decompose_cx<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_cx<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -832,9 +770,7 @@ where
     }
 
     // H(target) ; CZ(control,target) ; H(target)
-    if target.supports(GateKind::CZ)
-        && target.supports(GateKind::H)
-    {
+    if target.supports(GateKind::CZ) && target.supports(GateKind::H) {
         let control = gate.qubits()[0];
         let target_qubit = gate.qubits()[1];
 
@@ -845,21 +781,14 @@ where
         ]);
     }
 
-    Err(
-        TwoQubitSynthesisError::MissingTwoQubitCapability {
-            gate: GateKind::CX,
-        },
-    )
+    Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CX })
 }
 
 // =============================================================================
 // CZ
 // =============================================================================
 
-fn decompose_cz<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_cz<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -868,9 +797,7 @@ where
     }
 
     // H(target) ; CX(control,target) ; H(target)
-    if target.supports(GateKind::CX)
-        && target.supports(GateKind::H)
-    {
+    if target.supports(GateKind::CX) && target.supports(GateKind::H) {
         let control = gate.qubits()[0];
         let target_qubit = gate.qubits()[1];
 
@@ -881,21 +808,14 @@ where
         ]);
     }
 
-    Err(
-        TwoQubitSynthesisError::MissingTwoQubitCapability {
-            gate: GateKind::CZ,
-        },
-    )
+    Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CZ })
 }
 
 // =============================================================================
 // CY
 // =============================================================================
 
-fn decompose_cy<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_cy<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -918,40 +838,20 @@ where
         let target_qubit = gate.qubits()[1];
 
         return Ok(vec![
-            single(
-                GateKind::Sdg,
-                target_qubit,
-                &[],
-            )?,
-            two(
-                GateKind::CX,
-                control,
-                target_qubit,
-                &[],
-            )?,
-            single(
-                GateKind::S,
-                target_qubit,
-                &[],
-            )?,
+            single(GateKind::Sdg, target_qubit, &[])?,
+            two(GateKind::CX, control, target_qubit, &[])?,
+            single(GateKind::S, target_qubit, &[])?,
         ]);
     }
 
-    Err(
-        TwoQubitSynthesisError::MissingTwoQubitCapability {
-            gate: GateKind::CY,
-        },
-    )
+    Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CY })
 }
 
 // =============================================================================
 // SWAP
 // =============================================================================
 
-fn decompose_swap<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_swap<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -977,37 +877,24 @@ where
         ]);
     }
 
-    if target.supports(GateKind::CZ)
-        && target.supports(GateKind::H)
-    {
+    if target.supports(GateKind::CZ) && target.supports(GateKind::H) {
         // SWAP through CZ is possible, but using it directly here would make
         // this implementation larger and generally less useful than the
         // standard CNOT construction.
         //
         // Explicitly refuse rather than silently selecting a worse
         // decomposition. A future cost-aware planner can choose it.
-        return Err(
-            TwoQubitSynthesisError::MissingTwoQubitCapability {
-                gate: GateKind::CX,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CX });
     }
 
-    Err(
-        TwoQubitSynthesisError::MissingTwoQubitCapability {
-            gate: GateKind::CX,
-        },
-    )
+    Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CX })
 }
 
 // =============================================================================
 // CRY
 // =============================================================================
 
-fn decompose_cry<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_cry<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -1015,66 +902,28 @@ where
         return Ok(vec![gate.clone()]);
     }
 
-    let theta = parameter_at(
-        gate,
-        0,
-    )?;
+    let theta = parameter_at(gate, 0)?;
 
     if !target.supports(GateKind::CX) {
-        return Err(
-            TwoQubitSynthesisError::MissingTwoQubitCapability {
-                gate: GateKind::CX,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CX });
     }
 
     if !target.supports(GateKind::RY) {
-        return Err(
-            TwoQubitSynthesisError::MissingSingleQubitCapability {
-                gate: GateKind::RY,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingSingleQubitCapability { gate: GateKind::RY });
     }
 
-    let half = scale_parameter(
-        theta,
-        0.5,
-        gate.kind(),
-        0,
-    )?;
+    let half = scale_parameter(theta, 0.5, gate.kind(), 0)?;
 
-    let negative_half = negate_parameter(
-        half.clone(),
-        gate.kind(),
-        0,
-    )?;
+    let negative_half = negate_parameter(half.clone(), gate.kind(), 0)?;
 
     let control = gate.qubits()[0];
     let target_qubit = gate.qubits()[1];
 
     Ok(vec![
-        single_parameter(
-            GateKind::RY,
-            target_qubit,
-            half,
-        )?,
-        two(
-            GateKind::CX,
-            control,
-            target_qubit,
-            &[],
-        )?,
-        single_parameter(
-            GateKind::RY,
-            target_qubit,
-            negative_half,
-        )?,
-        two(
-            GateKind::CX,
-            control,
-            target_qubit,
-            &[],
-        )?,
+        single_parameter(GateKind::RY, target_qubit, half)?,
+        two(GateKind::CX, control, target_qubit, &[])?,
+        single_parameter(GateKind::RY, target_qubit, negative_half)?,
+        two(GateKind::CX, control, target_qubit, &[])?,
     ])
 }
 
@@ -1082,10 +931,7 @@ where
 // CRZ
 // =============================================================================
 
-fn decompose_crz<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_crz<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -1093,66 +939,28 @@ where
         return Ok(vec![gate.clone()]);
     }
 
-    let theta = parameter_at(
-        gate,
-        0,
-    )?;
+    let theta = parameter_at(gate, 0)?;
 
     if !target.supports(GateKind::CX) {
-        return Err(
-            TwoQubitSynthesisError::MissingTwoQubitCapability {
-                gate: GateKind::CX,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingTwoQubitCapability { gate: GateKind::CX });
     }
 
     if !target.supports(GateKind::RZ) {
-        return Err(
-            TwoQubitSynthesisError::MissingSingleQubitCapability {
-                gate: GateKind::RZ,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingSingleQubitCapability { gate: GateKind::RZ });
     }
 
-    let half = scale_parameter(
-        theta,
-        0.5,
-        gate.kind(),
-        0,
-    )?;
+    let half = scale_parameter(theta, 0.5, gate.kind(), 0)?;
 
-    let negative_half = negate_parameter(
-        half.clone(),
-        gate.kind(),
-        0,
-    )?;
+    let negative_half = negate_parameter(half.clone(), gate.kind(), 0)?;
 
     let control = gate.qubits()[0];
     let target_qubit = gate.qubits()[1];
 
     Ok(vec![
-        single_parameter(
-            GateKind::RZ,
-            target_qubit,
-            half,
-        )?,
-        two(
-            GateKind::CX,
-            control,
-            target_qubit,
-            &[],
-        )?,
-        single_parameter(
-            GateKind::RZ,
-            target_qubit,
-            negative_half,
-        )?,
-        two(
-            GateKind::CX,
-            control,
-            target_qubit,
-            &[],
-        )?,
+        single_parameter(GateKind::RZ, target_qubit, half)?,
+        two(GateKind::CX, control, target_qubit, &[])?,
+        single_parameter(GateKind::RZ, target_qubit, negative_half)?,
+        two(GateKind::CX, control, target_qubit, &[])?,
     ])
 }
 
@@ -1160,10 +968,7 @@ where
 // CRX
 // =============================================================================
 
-fn decompose_crx<T>(
-    gate: &Gate,
-    target: &T,
-) -> TwoQubitSynthesisResult<Vec<Gate>>
+fn decompose_crx<T>(gate: &Gate, target: &T) -> TwoQubitSynthesisResult<Vec<Gate>>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -1183,11 +988,7 @@ where
     //
     // The inner CRZ is recursively synthesized against the same target.
     if !target.supports(GateKind::H) {
-        return Err(
-            TwoQubitSynthesisError::MissingSingleQubitCapability {
-                gate: GateKind::H,
-            },
-        );
+        return Err(TwoQubitSynthesisError::MissingSingleQubitCapability { gate: GateKind::H });
     }
 
     let crz = Gate::new(
@@ -1197,35 +998,22 @@ where
         None,
         None,
     )
-    .map_err(|error| {
-        TwoQubitSynthesisError::InvalidGeneratedGate {
-            gate: GateKind::CRZ,
-            message: error.to_string(),
-        }
+    .map_err(|error| TwoQubitSynthesisError::InvalidGeneratedGate {
+        gate: GateKind::CRZ,
+        message: error.to_string(),
     })?;
 
-    let middle = decompose_crz(
-        &crz,
-        target,
-    )?;
+    let middle = decompose_crz(&crz, target)?;
 
     let target_qubit = gate.qubits()[1];
 
     let mut operations = Vec::new();
 
-    operations.push(single(
-        GateKind::H,
-        target_qubit,
-        &[],
-    )?);
+    operations.push(single(GateKind::H, target_qubit, &[])?);
 
     operations.extend(middle);
 
-    operations.push(single(
-        GateKind::H,
-        target_qubit,
-        &[],
-    )?);
+    operations.push(single(GateKind::H, target_qubit, &[])?);
 
     Ok(operations)
 }
@@ -1234,58 +1022,48 @@ where
 // Validation
 // =============================================================================
 
-fn validate_two_qubit_gate(
-    gate: &Gate,
-) -> TwoQubitSynthesisResult<()> {
+fn validate_two_qubit_gate(gate: &Gate) -> TwoQubitSynthesisResult<()> {
     if gate.qubits().len() != 2 {
-        return Err(
-            TwoQubitSynthesisError::NotTwoQubit {
-                gate: gate.kind(),
-                operands: gate.qubits().len(),
-            },
-        );
+        return Err(TwoQubitSynthesisError::NotTwoQubit {
+            gate: gate.kind(),
+            operands: gate.qubits().len(),
+        });
     }
 
     let first = gate.qubits()[0];
     let second = gate.qubits()[1];
 
     if first == second {
-        return Err(
-            TwoQubitSynthesisError::DuplicateQubit {
-                qubit: first,
-            },
-        );
+        return Err(TwoQubitSynthesisError::DuplicateQubit { qubit: first });
     }
 
-    gate.validate().map_err(|error| {
-        TwoQubitSynthesisError::InvalidInputGate {
+    gate.validate()
+        .map_err(|error| TwoQubitSynthesisError::InvalidInputGate {
             gate: gate.kind(),
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     Ok(())
 }
 
-fn validate_generated_operations(
-    operations: &[Gate],
-) -> TwoQubitSynthesisResult<()> {
+fn validate_generated_operations(operations: &[Gate]) -> TwoQubitSynthesisResult<()> {
     for operation in operations {
-        operation.validate().map_err(|error| {
-            TwoQubitSynthesisError::InvalidGeneratedGate {
+        operation
+            .validate()
+            .map_err(|error| TwoQubitSynthesisError::InvalidGeneratedGate {
                 gate: operation.kind(),
                 message: error.to_string(),
-            }
-        })?;
+            })?;
     }
 
     Ok(())
 }
 
-fn validate_target_for_gate<T>(
-    gate: GateKind,
-    target: &T,
-) -> TwoQubitSynthesisResult<()>
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+fn validate_target_for_gate<T>(gate: GateKind, target: &T) -> TwoQubitSynthesisResult<()>
 where
     T: TwoQubitSynthesisTarget,
 {
@@ -1305,14 +1083,7 @@ fn single(
     qubit: QubitId,
     parameters: &[Parameter],
 ) -> TwoQubitSynthesisResult<Gate> {
-    Gate::new(
-        kind,
-        vec![qubit],
-        parameters.to_vec(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+    Gate::new(kind, vec![qubit], parameters.to_vec(), None, None).map_err(|error| {
         TwoQubitSynthesisError::InvalidGeneratedGate {
             gate: kind,
             message: error.to_string(),
@@ -1325,11 +1096,7 @@ fn single_parameter(
     qubit: QubitId,
     parameter: Parameter,
 ) -> TwoQubitSynthesisResult<Gate> {
-    single(
-        kind,
-        qubit,
-        &[parameter],
-    )
+    single(kind, qubit, &[parameter])
 }
 
 fn two(
@@ -1339,21 +1106,10 @@ fn two(
     parameters: &[Parameter],
 ) -> TwoQubitSynthesisResult<Gate> {
     if first == second {
-        return Err(
-            TwoQubitSynthesisError::DuplicateQubit {
-                qubit: first,
-            },
-        );
+        return Err(TwoQubitSynthesisError::DuplicateQubit { qubit: first });
     }
 
-    Gate::new(
-        kind,
-        vec![first, second],
-        parameters.to_vec(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+    Gate::new(kind, vec![first, second], parameters.to_vec(), None, None).map_err(|error| {
         TwoQubitSynthesisError::InvalidGeneratedGate {
             gate: kind,
             message: error.to_string(),
@@ -1365,18 +1121,13 @@ fn two(
 // Parameter helpers
 // =============================================================================
 
-fn parameter_at<'a>(
-    gate: &'a Gate,
-    index: usize,
-) -> TwoQubitSynthesisResult<&'a Parameter> {
+fn parameter_at(gate: &Gate, index: usize) -> TwoQubitSynthesisResult<&Parameter> {
     gate.parameters()
         .get(index)
-        .ok_or(
-            TwoQubitSynthesisError::MissingParameter {
-                gate: gate.kind(),
-                index,
-            },
-        )
+        .ok_or_else(|| TwoQubitSynthesisError::MissingParameter {
+            gate: gate.kind(),
+            index,
+        })
 }
 
 fn scale_parameter(
@@ -1386,12 +1137,7 @@ fn scale_parameter(
     index: usize,
 ) -> TwoQubitSynthesisResult<Parameter> {
     if !factor.is_finite() {
-        return Err(
-            TwoQubitSynthesisError::InvalidParameter {
-                gate,
-                index,
-            },
-        );
+        return Err(TwoQubitSynthesisError::InvalidParameter { gate, index });
     }
 
     match parameter {
@@ -1399,46 +1145,22 @@ fn scale_parameter(
             let result = *value * factor;
 
             if !result.is_finite() {
-                return Err(
-                    TwoQubitSynthesisError::InvalidParameter {
-                        gate,
-                        index,
-                    },
-                );
+                return Err(TwoQubitSynthesisError::InvalidParameter { gate, index });
             }
 
             Parameter::constant(result)
-                .map_err(|_| {
-                    TwoQubitSynthesisError::InvalidParameter {
-                        gate,
-                        index,
-                    }
-                })
+                .map_err(|_| TwoQubitSynthesisError::InvalidParameter { gate, index })
         }
 
-        Parameter::Symbol(_)
-        | Parameter::Expression(_) => {
-            let factor_parameter =
-                Parameter::constant(factor)
-                    .map_err(|_| {
-                        TwoQubitSynthesisError::InvalidParameter {
-                            gate,
-                            index,
-                        }
-                    })?;
+        Parameter::Symbol(_) | Parameter::Expression(_) => {
+            let factor_parameter = Parameter::constant(factor)
+                .map_err(|_| TwoQubitSynthesisError::InvalidParameter { gate, index })?;
 
-            Parameter::expression(
-                ParameterExpression::Multiply(
-                    Box::new(parameter.clone()),
-                    Box::new(factor_parameter),
-                ),
-            )
-            .map_err(|_| {
-                TwoQubitSynthesisError::InvalidParameter {
-                    gate,
-                    index,
-                }
-            })
+            Parameter::expression(ParameterExpression::Multiply(
+                Box::new(ParameterExpression::from(parameter.clone())),
+                Box::new(ParameterExpression::from(factor_parameter)),
+            ))
+            .map_err(|_| TwoQubitSynthesisError::InvalidParameter { gate, index })
         }
     }
 }
@@ -1451,36 +1173,17 @@ fn negate_parameter(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    TwoQubitSynthesisError::InvalidParameter {
-                        gate,
-                        index,
-                    },
-                );
+                return Err(TwoQubitSynthesisError::InvalidParameter { gate, index });
             }
 
             Parameter::constant(-value)
-                .map_err(|_| {
-                    TwoQubitSynthesisError::InvalidParameter {
-                        gate,
-                        index,
-                    }
-                })
+                .map_err(|_| TwoQubitSynthesisError::InvalidParameter { gate, index })
         }
 
-        other => {
-            Parameter::expression(
-                ParameterExpression::Negate(
-                    Box::new(other),
-                ),
-            )
-            .map_err(|_| {
-                TwoQubitSynthesisError::InvalidParameter {
-                    gate,
-                    index,
-                }
-            })
-        }
+        other => Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(other),
+        )))
+        .map_err(|_| TwoQubitSynthesisError::InvalidParameter { gate, index }),
     }
 }
 
@@ -1488,9 +1191,7 @@ fn negate_parameter(
 // Standard capability sets
 // =============================================================================
 
-fn supports_cnot_basis(
-    gate: GateKind,
-) -> bool {
+const fn supports_cnot_basis(gate: GateKind) -> bool {
     matches!(
         gate,
         GateKind::I
@@ -1515,9 +1216,7 @@ fn supports_cnot_basis(
     )
 }
 
-fn supports_cz_basis(
-    gate: GateKind,
-) -> bool {
+const fn supports_cz_basis(gate: GateKind) -> bool {
     matches!(
         gate,
         GateKind::I
@@ -1542,25 +1241,16 @@ fn supports_cz_basis(
     )
 }
 
-fn supports_swap_basis(
-    gate: GateKind,
-) -> bool {
-    supports_cnot_basis(gate)
-        || matches!(gate, GateKind::SWAP)
+const fn supports_swap_basis(gate: GateKind) -> bool {
+    supports_cnot_basis(gate) || matches!(gate, GateKind::SWAP)
 }
 
-fn supports_iswap_basis(
-    gate: GateKind,
-) -> bool {
-    supports_cnot_basis(gate)
-        || matches!(gate, GateKind::ISWAP)
+const fn supports_iswap_basis(gate: GateKind) -> bool {
+    supports_cnot_basis(gate) || matches!(gate, GateKind::ISWAP)
 }
 
-fn supports_ecr_basis(
-    gate: GateKind,
-) -> bool {
-    supports_cnot_basis(gate)
-        || matches!(gate, GateKind::ECR)
+const fn supports_ecr_basis(gate: GateKind) -> bool {
+    supports_cnot_basis(gate) || matches!(gate, GateKind::ECR)
 }
 
 // =============================================================================
@@ -1575,17 +1265,10 @@ mod tests {
         QubitId::new(index)
     }
 
-    fn make_gate(
-        kind: GateKind,
-        qubits: &[usize],
-        parameters: &[Parameter],
-    ) -> Gate {
+    fn make_gate(kind: GateKind, qubits: &[usize], parameters: &[Parameter]) -> Gate {
         Gate::new(
             kind,
-            qubits.iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             parameters.to_vec(),
             None,
             None,
@@ -1595,317 +1278,134 @@ mod tests {
 
     #[test]
     fn native_cx_is_preserved() {
-        let gate = make_gate(
-            GateKind::CX,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::CX, &[0, 1], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CX must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CX must synthesize");
 
         assert!(result.report.preserved_native);
-        assert_eq!(
-            result.operations.len(),
-            1
-        );
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::CX
-        );
+        assert_eq!(result.operations.len(), 1);
+        assert_eq!(result.operations[0].kind(), GateKind::CX);
     }
 
     #[test]
     fn cz_is_converted_to_cx_basis() {
-        let gate = make_gate(
-            GateKind::CZ,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::CZ, &[0, 1], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CZ must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CZ must synthesize");
 
         assert!(!result.report.preserved_native);
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::H
-        );
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::CX
-        );
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations.len(), 3);
+        assert_eq!(result.operations[0].kind(), GateKind::H);
+        assert_eq!(result.operations[1].kind(), GateKind::CX);
+        assert_eq!(result.operations[2].kind(), GateKind::H);
     }
 
     #[test]
     fn cx_is_converted_to_cz_basis() {
-        let gate = make_gate(
-            GateKind::CX,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::CX, &[0, 1], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cz,
-            )
-            .expect("CX must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cz).expect("CX must synthesize");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::H
-        );
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::CZ
-        );
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations.len(), 3);
+        assert_eq!(result.operations[0].kind(), GateKind::H);
+        assert_eq!(result.operations[1].kind(), GateKind::CZ);
+        assert_eq!(result.operations[2].kind(), GateKind::H);
     }
 
     #[test]
     fn swap_uses_three_cx_operations() {
-        let gate = make_gate(
-            GateKind::SWAP,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::SWAP, &[0, 1], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("SWAP must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("SWAP must synthesize");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
+        assert_eq!(result.operations.len(), 3);
 
-        assert_eq!(
-            result.operations[0].qubits(),
-            &[q(0), q(1)]
-        );
+        assert_eq!(result.operations[0].qubits(), &[q(0), q(1)]);
 
-        assert_eq!(
-            result.operations[1].qubits(),
-            &[q(1), q(0)]
-        );
+        assert_eq!(result.operations[1].qubits(), &[q(1), q(0)]);
 
-        assert_eq!(
-            result.operations[2].qubits(),
-            &[q(0), q(1)]
-        );
+        assert_eq!(result.operations[2].qubits(), &[q(0), q(1)]);
     }
 
     #[test]
     fn cy_uses_sdg_cx_s() {
-        let gate = make_gate(
-            GateKind::CY,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::CY, &[0, 1], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CY must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CY must synthesize");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
+        assert_eq!(result.operations.len(), 3);
 
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::Sdg
-        );
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::CX
-        );
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::S
-        );
+        assert_eq!(result.operations[0].kind(), GateKind::Sdg);
+        assert_eq!(result.operations[1].kind(), GateKind::CX);
+        assert_eq!(result.operations[2].kind(), GateKind::S);
     }
 
     #[test]
     fn cry_constant_parameter_is_halved() {
-        let theta =
-            Parameter::constant(1.2)
-                .expect("finite parameter");
+        let theta = Parameter::constant(1.2).expect("finite parameter");
 
-        let gate = make_gate(
-            GateKind::CRY,
-            &[0, 1],
-            &[theta],
-        );
+        let gate = make_gate(GateKind::CRY, &[0, 1], &[theta]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CRY must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CRY must synthesize");
+
+        assert_eq!(result.operations.len(), 4);
 
         assert_eq!(
-            result.operations.len(),
-            4
-        );
-
-        assert_eq!(
-            result.operations[0]
-                .parameters()[0]
-                .as_constant(),
+            result.operations[0].parameters()[0].as_constant(),
             Some(0.6)
         );
 
         assert_eq!(
-            result.operations[2]
-                .parameters()[0]
-                .as_constant(),
+            result.operations[2].parameters()[0].as_constant(),
             Some(-0.6)
         );
     }
 
     #[test]
     fn crz_symbolic_parameter_is_preserved() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
-        let gate = make_gate(
-            GateKind::CRZ,
-            &[0, 1],
-            &[theta],
-        );
+        let gate = make_gate(GateKind::CRZ, &[0, 1], &[theta]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CRZ must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CRZ must synthesize");
 
-        assert_eq!(
-            result.operations.len(),
-            4
-        );
+        assert_eq!(result.operations.len(), 4);
 
-        assert!(
-            result.operations[0]
-                .parameters()[0]
-                .is_symbolic()
-        );
+        assert!(result.operations[0].parameters()[0].is_symbolic());
 
-        assert!(
-            result.operations[2]
-                .parameters()[0]
-                .is_symbolic()
-        );
+        assert!(result.operations[2].parameters()[0].is_symbolic());
     }
 
     #[test]
     fn crx_uses_h_crz_h() {
-        let theta =
-            Parameter::constant(
-                std::f64::consts::PI / 3.0,
-            )
-            .expect("finite parameter");
+        let theta = Parameter::constant(std::f64::consts::PI / 3.0).expect("finite parameter");
 
-        let gate = make_gate(
-            GateKind::CRX,
-            &[0, 1],
-            &[theta],
-        );
+        let gate = make_gate(GateKind::CRX, &[0, 1], &[theta]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("CRX must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("CRX must synthesize");
 
-        assert_eq!(
-            result.operations.len(),
-            6
-        );
+        assert_eq!(result.operations.len(), 6);
 
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations[0].kind(), GateKind::H);
 
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::RZ
-        );
+        assert_eq!(result.operations[1].kind(), GateKind::RZ);
 
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::CX
-        );
+        assert_eq!(result.operations[2].kind(), GateKind::CX);
 
-        assert_eq!(
-            result.operations[3].kind(),
-            GateKind::RZ
-        );
+        assert_eq!(result.operations[3].kind(), GateKind::RZ);
 
-        assert_eq!(
-            result.operations[4].kind(),
-            GateKind::CX
-        );
+        assert_eq!(result.operations[4].kind(), GateKind::CX);
 
-        assert_eq!(
-            result.operations[5].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations[5].kind(), GateKind::H);
     }
 
     #[test]
     fn budget_is_enforced_before_result_is_returned() {
-        let gate = make_gate(
-            GateKind::SWAP,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::SWAP, &[0, 1], &[]);
 
         let error =
-            synthesize_gate_with_budget(
-                &gate,
-                &TwoQubitBasis::Cnot,
-                SynthesisBudget::bounded(2),
-            )
-            .expect_err(
-                "three operations must exceed budget two",
-            );
+            synthesize_gate_with_budget(&gate, &TwoQubitBasis::Cnot, SynthesisBudget::bounded(2))
+                .expect_err("three operations must exceed budget two");
 
         assert!(matches!(
             error,
@@ -1918,20 +1418,10 @@ mod tests {
 
     #[test]
     fn unsupported_gate_fails_explicitly() {
-        let gate = make_gate(
-            GateKind::ISWAP,
-            &[0, 1],
-            &[],
-        );
+        let gate = make_gate(GateKind::ISWAP, &[0, 1], &[]);
 
-        let error =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect_err(
-                "ISWAP must not be silently approximated",
-            );
+        let error = synthesize_gate(&gate, &TwoQubitBasis::Cnot)
+            .expect_err("ISWAP must not be silently approximated");
 
         assert!(matches!(
             error,
@@ -1943,94 +1433,41 @@ mod tests {
 
     #[test]
     fn duplicate_operands_are_rejected() {
-        let gate = make_gate(
+        // The canonical gate refuses duplicate operands, so no such gate can
+        // reach two-qubit synthesis.
+        let result = Gate::new(
             GateKind::CX,
-            &[0, 0],
-            &[],
+            vec![QubitId::new(0), QubitId::new(0)],
+            Vec::new(),
+            None,
+            None,
         );
 
-        let error =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect_err(
-                "duplicate operands must be rejected",
-            );
-
-        assert!(matches!(
-            error,
-            TwoQubitSynthesisError::DuplicateQubit {
-                qubit: QubitId(_)
-            }
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
     fn decomposition_counts_are_deterministic() {
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::CX
-            ),
-            Some(1)
-        );
+        assert_eq!(decomposition_operation_count(GateKind::CX), Some(1));
 
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::CY
-            ),
-            Some(3)
-        );
+        assert_eq!(decomposition_operation_count(GateKind::CY), Some(3));
 
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::SWAP
-            ),
-            Some(3)
-        );
+        assert_eq!(decomposition_operation_count(GateKind::SWAP), Some(3));
 
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::CRY
-            ),
-            Some(4)
-        );
+        assert_eq!(decomposition_operation_count(GateKind::CRY), Some(4));
 
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::CRZ
-            ),
-            Some(4)
-        );
+        assert_eq!(decomposition_operation_count(GateKind::CRZ), Some(4));
 
-        assert_eq!(
-            decomposition_operation_count(
-                GateKind::ISWAP
-            ),
-            None
-        );
+        assert_eq!(decomposition_operation_count(GateKind::ISWAP), None);
     }
 
     #[test]
     fn generated_operations_remain_canonical_ir() {
-        let gate = make_gate(
-            GateKind::SWAP,
-            &[2, 7],
-            &[],
-        );
+        let gate = make_gate(GateKind::SWAP, &[2, 7], &[]);
 
-        let result =
-            synthesize_gate(
-                &gate,
-                &TwoQubitBasis::Cnot,
-            )
-            .expect("SWAP must synthesize");
+        let result = synthesize_gate(&gate, &TwoQubitBasis::Cnot).expect("SWAP must synthesize");
 
-        validate_generated_operations(
-            &result.operations,
-        )
-        .expect(
-            "every generated operation must remain valid canonical IR",
-        );
+        validate_generated_operations(&result.operations)
+            .expect("every generated operation must remain valid canonical IR");
     }
 }

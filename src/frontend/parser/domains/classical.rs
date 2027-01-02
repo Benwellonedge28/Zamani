@@ -117,9 +117,7 @@ impl ClassicalConstructKind {
         match kind {
             TokenKind::KeywordModule => Some(Self::Module),
 
-            TokenKind::KeywordImport | TokenKind::KeywordUse => {
-                Some(Self::Import)
-            }
+            TokenKind::KeywordImport | TokenKind::KeywordUse => Some(Self::Import),
 
             TokenKind::KeywordFn
             | TokenKind::KeywordLet
@@ -211,10 +209,7 @@ impl<E: fmt::Display> fmt::Display for ClassicalDispatchError<E> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnsupportedStart { token_kind } => {
-                write!(
-                    f,
-                    "no classical production accepts token {token_kind:?}"
-                )
+                write!(f, "no classical production accepts token {token_kind:?}")
             }
             Self::Production(error) => {
                 write!(f, "classical grammar production failed: {error}")
@@ -271,24 +266,40 @@ pub trait ClassicalProductions<'tokens, 'src> {
     type Error;
 
     /// Parse one module declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the module declaration is malformed.
     fn parse_module(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, Self::Error>;
 
     /// Parse one import or use declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the import is malformed.
     fn parse_import(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, Self::Error>;
 
     /// Parse one classical declaration using the shared declaration grammar.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the declaration is malformed.
     fn parse_declaration(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
     ) -> Result<Self::Output, Self::Error>;
 
     /// Parse one statement using the shared statement grammar.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the statement is malformed.
     fn parse_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -299,6 +310,10 @@ pub trait ClassicalProductions<'tokens, 'src> {
     ///
     /// The implementation must apply the shared expression grammar and
     /// the language's existing expression-statement terminator policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the expression statement is malformed.
     fn parse_expression_statement(
         &mut self,
         cursor: &mut TokenCursor<'tokens, 'src>,
@@ -327,6 +342,10 @@ pub trait ClassicalProductions<'tokens, 'src> {
 /// nesting/work budgets remain owned by the parser session and delegated
 /// grammar productions. Production implementations must use the configured
 /// budget-aware cursor operations where required.
+///
+/// # Errors
+///
+/// Returns a [`ClassicalDispatchError`] in these cases: no classical production was selected for the current token; the delegated grammar failed; a production returned success without consuming input.
 pub fn parse_classical_construct<'tokens, 'src, P>(
     productions: &mut P,
     cursor: &mut TokenCursor<'tokens, 'src>,
@@ -344,12 +363,8 @@ where
     let result = match construct {
         ClassicalConstructKind::Module => productions.parse_module(cursor),
         ClassicalConstructKind::Import => productions.parse_import(cursor),
-        ClassicalConstructKind::Declaration => {
-            productions.parse_declaration(cursor)
-        }
-        ClassicalConstructKind::Statement => {
-            productions.parse_statement(cursor)
-        }
+        ClassicalConstructKind::Declaration => productions.parse_declaration(cursor),
+        ClassicalConstructKind::Statement => productions.parse_statement(cursor),
         ClassicalConstructKind::ExpressionStatement => {
             productions.parse_expression_statement(cursor)
         }

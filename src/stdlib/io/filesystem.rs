@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -149,23 +148,9 @@
 use core::fmt;
 
 use std::ffi::OsString;
-use std::fs::{
-    self,
-    File,
-    Metadata,
-    OpenOptions as HostOpenOptions,
-    Permissions,
-};
-use std::io::{
-    self,
-    Read,
-    Seek,
-    Write,
-};
-use std::path::{
-    Path,
-    PathBuf,
-};
+use std::fs::{self, File, Metadata, OpenOptions as HostOpenOptions, Permissions};
+use std::io::{self, Read, Seek, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{
     atomic::{AtomicU64, Ordering},
     Arc,
@@ -173,11 +158,7 @@ use std::sync::{
 use std::time::SystemTime;
 
 use crate::stdlib::context::OperationContext;
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // ============================================================================
 // IDENTIFICATION
@@ -215,10 +196,7 @@ pub const ATOMIC_WRITE_OPERATION: &str = "filesystem.atomic_write";
 /// Zamani error.
 ///
 /// The original operating-system error is retained as the causal source.
-fn convert_io_error(
-    error: io::Error,
-    operation: &'static str,
-) -> Error {
+fn convert_io_error(error: io::Error, operation: &'static str) -> Error {
     let kind = match error.kind() {
         io::ErrorKind::NotFound => ErrorKind::NotFound,
         io::ErrorKind::PermissionDenied => ErrorKind::PermissionDenied,
@@ -239,20 +217,14 @@ fn convert_io_error(
 }
 
 /// Constructs a structured filesystem error.
-fn filesystem_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-    operation: &'static str,
-) -> Error {
+fn filesystem_error(kind: ErrorKind, message: impl Into<String>, operation: &'static str) -> Error {
     Error::new(kind, message)
         .in_component(COMPONENT)
         .during_operation(operation)
 }
 
 /// Checks whether the operation has been cancelled.
-fn check_context(
-    context: &OperationContext,
-) -> Result<()> {
+fn check_context(context: &OperationContext) -> Result<()> {
     context.check_cancelled()
 }
 
@@ -271,11 +243,7 @@ fn check_context(
 /// compatible file handles.
 pub trait FileHandle: Read + Write + Seek + Send {}
 
-impl<T> FileHandle for T
-where
-    T: Read + Write + Seek + Send,
-{
-}
+impl<T> FileHandle for T where T: Read + Write + Seek + Send {}
 
 // ============================================================================
 // FILE OPEN OPTIONS
@@ -526,11 +494,7 @@ pub struct DirectoryEntry {
 /// provider/runtime responsibilities.
 pub trait FilesystemProvider: Send + Sync {
     /// Opens a file using the supplied options.
-    fn open(
-        &self,
-        path: &Path,
-        options: FileOpenOptions,
-    ) -> Result<Box<dyn FileHandle>>;
+    fn open(&self, path: &Path, options: FileOpenOptions) -> Result<Box<dyn FileHandle>>;
 
     /// Creates a directory.
     fn create_dir(&self, path: &Path) -> Result<()>;
@@ -554,25 +518,13 @@ pub trait FilesystemProvider: Send + Sync {
     ) -> Result<Box<dyn Iterator<Item = Result<DirectoryEntry>> + Send>>;
 
     /// Copies a file and returns the number of bytes copied.
-    fn copy(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> Result<u64>;
+    fn copy(&self, from: &Path, to: &Path) -> Result<u64>;
 
     /// Renames a filesystem object.
-    fn rename(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> Result<()>;
+    fn rename(&self, from: &Path, to: &Path) -> Result<()>;
 
     /// Creates a hard link.
-    fn hard_link(
-        &self,
-        existing: &Path,
-        link: &Path,
-    ) -> Result<()>;
+    fn hard_link(&self, existing: &Path, link: &Path) -> Result<()>;
 
     /// Reads a symbolic link without following it.
     fn read_link(&self, path: &Path) -> Result<PathBuf>;
@@ -596,11 +548,7 @@ pub trait FilesystemProvider: Send + Sync {
     ///
     /// This is a portable subset of filesystem permissions.
     /// More detailed access-control policies are provider-specific.
-    fn set_read_only(
-        &self,
-        path: &Path,
-        read_only: bool,
-    ) -> Result<()>;
+    fn set_read_only(&self, path: &Path, read_only: bool) -> Result<()>;
 
     /// Streams content into a temporary file and atomically publishes it.
     ///
@@ -608,11 +556,7 @@ pub trait FilesystemProvider: Send + Sync {
     /// their documented atomic replacement guarantee.
     ///
     /// The input reader is consumed incrementally.
-    fn atomic_write_from(
-        &self,
-        path: &Path,
-        input: &mut dyn Read,
-    ) -> Result<FilesystemMetadata>;
+    fn atomic_write_from(&self, path: &Path, input: &mut dyn Read) -> Result<FilesystemMetadata>;
 }
 
 // ============================================================================
@@ -636,9 +580,7 @@ impl HostFilesystemProvider {
     }
 
     /// Converts standard-library open options into host open options.
-    fn host_open_options(
-        options: FileOpenOptions,
-    ) -> Result<HostOpenOptions> {
+    fn host_open_options(options: FileOpenOptions) -> Result<HostOpenOptions> {
         options.validate()?;
 
         let mut host = HostOpenOptions::new();
@@ -655,11 +597,7 @@ impl HostFilesystemProvider {
 }
 
 impl FilesystemProvider for HostFilesystemProvider {
-    fn open(
-        &self,
-        path: &Path,
-        options: FileOpenOptions,
-    ) -> Result<Box<dyn FileHandle>> {
+    fn open(&self, path: &Path, options: FileOpenOptions) -> Result<Box<dyn FileHandle>> {
         let host_options = Self::host_open_options(options)?;
 
         let file = host_options
@@ -670,18 +608,16 @@ impl FilesystemProvider for HostFilesystemProvider {
     }
 
     fn create_dir(&self, path: &Path) -> Result<()> {
-        fs::create_dir(path)
-            .map_err(|error| convert_io_error(error, CREATE_OPERATION))
+        fs::create_dir(path).map_err(|error| convert_io_error(error, CREATE_OPERATION))
     }
 
     fn create_dir_all(&self, path: &Path) -> Result<()> {
-        fs::create_dir_all(path)
-            .map_err(|error| convert_io_error(error, CREATE_OPERATION))
+        fs::create_dir_all(path).map_err(|error| convert_io_error(error, CREATE_OPERATION))
     }
 
     fn metadata(&self, path: &Path) -> Result<FilesystemMetadata> {
-        let metadata = fs::metadata(path)
-            .map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
+        let metadata =
+            fs::metadata(path).map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
 
         Ok(FilesystemMetadata::from_host(&metadata, true))
     }
@@ -701,8 +637,7 @@ impl FilesystemProvider for HostFilesystemProvider {
             .map_err(|error| convert_io_error(error, READ_DIRECTORY_OPERATION))?;
 
         let mapped = entries.map(|entry| {
-            let entry = entry
-                .map_err(|error| convert_io_error(error, READ_DIRECTORY_OPERATION))?;
+            let entry = entry.map_err(|error| convert_io_error(error, READ_DIRECTORY_OPERATION))?;
 
             let path = entry.path();
 
@@ -719,65 +654,41 @@ impl FilesystemProvider for HostFilesystemProvider {
         Ok(Box::new(mapped))
     }
 
-    fn copy(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> Result<u64> {
-        fs::copy(from, to)
-            .map_err(|error| convert_io_error(error, WRITE_OPERATION))
+    fn copy(&self, from: &Path, to: &Path) -> Result<u64> {
+        fs::copy(from, to).map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
-    fn rename(
-        &self,
-        from: &Path,
-        to: &Path,
-    ) -> Result<()> {
-        fs::rename(from, to)
-            .map_err(|error| convert_io_error(error, WRITE_OPERATION))
+    fn rename(&self, from: &Path, to: &Path) -> Result<()> {
+        fs::rename(from, to).map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
-    fn hard_link(
-        &self,
-        existing: &Path,
-        link: &Path,
-    ) -> Result<()> {
-        fs::hard_link(existing, link)
-            .map_err(|error| convert_io_error(error, CREATE_OPERATION))
+    fn hard_link(&self, existing: &Path, link: &Path) -> Result<()> {
+        fs::hard_link(existing, link).map_err(|error| convert_io_error(error, CREATE_OPERATION))
     }
 
     fn read_link(&self, path: &Path) -> Result<PathBuf> {
-        fs::read_link(path)
-            .map_err(|error| convert_io_error(error, METADATA_OPERATION))
+        fs::read_link(path).map_err(|error| convert_io_error(error, METADATA_OPERATION))
     }
 
     fn canonicalize(&self, path: &Path) -> Result<PathBuf> {
-        fs::canonicalize(path)
-            .map_err(|error| convert_io_error(error, METADATA_OPERATION))
+        fs::canonicalize(path).map_err(|error| convert_io_error(error, METADATA_OPERATION))
     }
 
     fn remove_file(&self, path: &Path) -> Result<()> {
-        fs::remove_file(path)
-            .map_err(|error| convert_io_error(error, WRITE_OPERATION))
+        fs::remove_file(path).map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
     fn remove_dir(&self, path: &Path) -> Result<()> {
-        fs::remove_dir(path)
-            .map_err(|error| convert_io_error(error, WRITE_OPERATION))
+        fs::remove_dir(path).map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
     fn remove_dir_all(&self, path: &Path) -> Result<()> {
-        fs::remove_dir_all(path)
-            .map_err(|error| convert_io_error(error, WRITE_OPERATION))
+        fs::remove_dir_all(path).map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
-    fn set_read_only(
-        &self,
-        path: &Path,
-        read_only: bool,
-    ) -> Result<()> {
-        let metadata = fs::metadata(path)
-            .map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
+    fn set_read_only(&self, path: &Path, read_only: bool) -> Result<()> {
+        let metadata =
+            fs::metadata(path).map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
 
         let mut permissions = metadata.permissions();
 
@@ -787,11 +698,7 @@ impl FilesystemProvider for HostFilesystemProvider {
             .map_err(|error| convert_io_error(error, WRITE_OPERATION))
     }
 
-    fn atomic_write_from(
-        &self,
-        path: &Path,
-        input: &mut dyn Read,
-    ) -> Result<FilesystemMetadata> {
+    fn atomic_write_from(&self, path: &Path, input: &mut dyn Read) -> Result<FilesystemMetadata> {
         atomic_write_host(path, input)
     }
 }
@@ -836,10 +743,7 @@ impl Drop for TemporaryFileGuard {
 ///
 /// The temporary file is created with exclusive creation, so a
 /// collision never causes an existing file to be overwritten.
-fn temporary_path(
-    destination: &Path,
-    sequence: u64,
-) -> Result<PathBuf> {
+fn temporary_path(destination: &Path, sequence: u64) -> Result<PathBuf> {
     let file_name = destination.file_name().ok_or_else(|| {
         filesystem_error(
             ErrorKind::InvalidInput,
@@ -850,11 +754,7 @@ fn temporary_path(
 
     let mut temporary_name = OsString::from(".");
     temporary_name.push(file_name);
-    temporary_name.push(format!(
-        ".zamani-tmp-{}-{}",
-        std::process::id(),
-        sequence,
-    ));
+    temporary_name.push(format!(".zamani-tmp-{}-{}", std::process::id(), sequence,));
 
     let parent = destination
         .parent()
@@ -870,10 +770,7 @@ fn temporary_path(
 /// that the final rename remains on the same filesystem.
 ///
 /// The method does not silently fall back to a non-atomic copy.
-fn atomic_write_host(
-    destination: &Path,
-    input: &mut dyn Read,
-) -> Result<FilesystemMetadata> {
+fn atomic_write_host(destination: &Path, input: &mut dyn Read) -> Result<FilesystemMetadata> {
     let mut sequence = TEMPORARY_FILE_SEQUENCE.load(Ordering::Relaxed);
 
     let (temporary, mut file) = loop {
@@ -906,8 +803,7 @@ fn atomic_write_host(
 
     let mut guard = TemporaryFileGuard::new(temporary.clone());
 
-    io::copy(input, &mut file)
-        .map_err(|error| convert_io_error(error, ATOMIC_WRITE_OPERATION))?;
+    io::copy(input, &mut file).map_err(|error| convert_io_error(error, ATOMIC_WRITE_OPERATION))?;
 
     file.flush()
         .map_err(|error| convert_io_error(error, ATOMIC_WRITE_OPERATION))?;
@@ -922,8 +818,8 @@ fn atomic_write_host(
 
     guard.mark_published();
 
-    let metadata = fs::metadata(destination)
-        .map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
+    let metadata =
+        fs::metadata(destination).map_err(|error| convert_io_error(error, METADATA_OPERATION))?;
 
     Ok(FilesystemMetadata::from_host(&metadata, true))
 }
@@ -1048,10 +944,7 @@ impl Filesystem {
 
     /// Creates a filesystem service with a provider and context.
     #[must_use]
-    pub fn with_provider_and_context<P>(
-        provider: P,
-        context: OperationContext,
-    ) -> Self
+    pub fn with_provider_and_context<P>(provider: P, context: OperationContext) -> Self
     where
         P: FilesystemProvider + 'static,
     {
@@ -1067,10 +960,7 @@ impl Filesystem {
         provider: Arc<dyn FilesystemProvider>,
         context: OperationContext,
     ) -> Self {
-        Self {
-            provider,
-            context,
-        }
+        Self { provider, context }
     }
 
     /// Returns the operation context.
@@ -1096,18 +986,12 @@ impl Filesystem {
     }
 
     /// Opens a file for reading.
-    pub fn open_read(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<Box<dyn FileHandle>> {
+    pub fn open_read(&self, path: impl AsRef<Path>) -> Result<Box<dyn FileHandle>> {
         self.open(path, FileOpenOptions::read())
     }
 
     /// Creates or truncates a file for writing.
-    pub fn create_file(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<Box<dyn FileHandle>> {
+    pub fn create_file(&self, path: impl AsRef<Path>) -> Result<Box<dyn FileHandle>> {
         self.open(
             path,
             FileOpenOptions::write()
@@ -1117,141 +1001,84 @@ impl Filesystem {
     }
 
     /// Creates a new file without replacing an existing file.
-    pub fn create_new_file(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<Box<dyn FileHandle>> {
-        self.open(
-            path,
-            FileOpenOptions::write().with_create_new(true),
-        )
+    pub fn create_new_file(&self, path: impl AsRef<Path>) -> Result<Box<dyn FileHandle>> {
+        self.open(path, FileOpenOptions::write().with_create_new(true))
     }
 
     /// Creates a directory.
-    pub fn create_dir(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn create_dir(&self, path: impl AsRef<Path>) -> Result<()> {
         self.check()?;
         self.provider.create_dir(path.as_ref())
     }
 
     /// Creates a directory and missing parents.
-    pub fn create_dir_all(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn create_dir_all(&self, path: impl AsRef<Path>) -> Result<()> {
         self.check()?;
         self.provider.create_dir_all(path.as_ref())
     }
 
     /// Returns metadata while following symbolic links.
-    pub fn metadata(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<FilesystemMetadata> {
+    pub fn metadata(&self, path: impl AsRef<Path>) -> Result<FilesystemMetadata> {
         self.check()?;
         self.provider.metadata(path.as_ref())
     }
 
     /// Returns metadata without following the final symbolic link.
-    pub fn symlink_metadata(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<FilesystemMetadata> {
+    pub fn symlink_metadata(&self, path: impl AsRef<Path>) -> Result<FilesystemMetadata> {
         self.check()?;
         self.provider.symlink_metadata(path.as_ref())
     }
 
     /// Opens an incremental directory listing.
-    pub fn read_dir(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<DirectoryListing> {
+    pub fn read_dir(&self, path: impl AsRef<Path>) -> Result<DirectoryListing> {
         self.check()?;
 
         let inner = self.provider.read_dir(path.as_ref())?;
 
-        Ok(DirectoryListing::new(
-            inner,
-            self.context.clone(),
-        ))
+        Ok(DirectoryListing::new(inner, self.context.clone()))
     }
 
     /// Copies a file and returns the number of bytes copied.
-    pub fn copy(
-        &self,
-        from: impl AsRef<Path>,
-        to: impl AsRef<Path>,
-    ) -> Result<u64> {
+    pub fn copy(&self, from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<u64> {
         self.check()?;
 
-        self.provider.copy(
-            from.as_ref(),
-            to.as_ref(),
-        )
+        self.provider.copy(from.as_ref(), to.as_ref())
     }
 
     /// Renames a filesystem object.
-    pub fn rename(
-        &self,
-        from: impl AsRef<Path>,
-        to: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn rename(&self, from: impl AsRef<Path>, to: impl AsRef<Path>) -> Result<()> {
         self.check()?;
 
-        self.provider.rename(
-            from.as_ref(),
-            to.as_ref(),
-        )
+        self.provider.rename(from.as_ref(), to.as_ref())
     }
 
     /// Creates a hard link.
-    pub fn hard_link(
-        &self,
-        existing: impl AsRef<Path>,
-        link: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn hard_link(&self, existing: impl AsRef<Path>, link: impl AsRef<Path>) -> Result<()> {
         self.check()?;
 
-        self.provider.hard_link(
-            existing.as_ref(),
-            link.as_ref(),
-        )
+        self.provider.hard_link(existing.as_ref(), link.as_ref())
     }
 
     /// Reads a symbolic link.
-    pub fn read_link(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<PathBuf> {
+    pub fn read_link(&self, path: impl AsRef<Path>) -> Result<PathBuf> {
         self.check()?;
         self.provider.read_link(path.as_ref())
     }
 
     /// Canonicalizes a path.
-    pub fn canonicalize(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<PathBuf> {
+    pub fn canonicalize(&self, path: impl AsRef<Path>) -> Result<PathBuf> {
         self.check()?;
         self.provider.canonicalize(path.as_ref())
     }
 
     /// Removes a file.
-    pub fn remove_file(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn remove_file(&self, path: impl AsRef<Path>) -> Result<()> {
         self.check()?;
         self.provider.remove_file(path.as_ref())
     }
 
     /// Removes an empty directory.
-    pub fn remove_dir(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn remove_dir(&self, path: impl AsRef<Path>) -> Result<()> {
         self.check()?;
         self.provider.remove_dir(path.as_ref())
     }
@@ -1259,26 +1086,16 @@ impl Filesystem {
     /// Removes a directory tree.
     ///
     /// This operation is explicitly destructive.
-    pub fn remove_dir_all(
-        &self,
-        path: impl AsRef<Path>,
-    ) -> Result<()> {
+    pub fn remove_dir_all(&self, path: impl AsRef<Path>) -> Result<()> {
         self.check()?;
         self.provider.remove_dir_all(path.as_ref())
     }
 
     /// Changes the read-only flag.
-    pub fn set_read_only(
-        &self,
-        path: impl AsRef<Path>,
-        read_only: bool,
-    ) -> Result<()> {
+    pub fn set_read_only(&self, path: impl AsRef<Path>, read_only: bool) -> Result<()> {
         self.check()?;
 
-        self.provider.set_read_only(
-            path.as_ref(),
-            read_only,
-        )
+        self.provider.set_read_only(path.as_ref(), read_only)
     }
 
     /// Atomically writes content from a reader.
@@ -1292,10 +1109,7 @@ impl Filesystem {
     ) -> Result<FilesystemMetadata> {
         self.check()?;
 
-        self.provider.atomic_write_from(
-            path.as_ref(),
-            input,
-        )
+        self.provider.atomic_write_from(path.as_ref(), input)
     }
 
     /// Atomically writes a byte slice.
@@ -1429,15 +1243,10 @@ mod tests {
 
         let filesystem = Filesystem::host();
 
-        let metadata = filesystem
-            .atomic_write(&path, b"complete content")
-            .unwrap();
+        let metadata = filesystem.atomic_write(&path, b"complete content").unwrap();
 
         assert!(metadata.is_file);
-        assert_eq!(
-            fs::read(&path).unwrap(),
-            b"complete content"
-        );
+        assert_eq!(fs::read(&path).unwrap(), b"complete content");
 
         fs::remove_dir_all(directory).unwrap();
     }
@@ -1508,17 +1317,11 @@ mod tests {
 
         let filesystem = Filesystem::host();
 
-        assert_eq!(
-            filesystem.copy(&source, &copied).unwrap(),
-            7
-        );
+        assert_eq!(filesystem.copy(&source, &copied).unwrap(), 7);
 
         filesystem.rename(&copied, &renamed).unwrap();
 
-        assert_eq!(
-            fs::read(&renamed).unwrap(),
-            b"copy me"
-        );
+        assert_eq!(fs::read(&renamed).unwrap(), b"copy me");
 
         fs::remove_dir_all(directory).unwrap();
     }

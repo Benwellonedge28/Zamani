@@ -10,10 +10,12 @@
 //!
 //! A Hamiltonian represents semantic quantum evolution such as:
 //!
-//!     H
-//!     H(t)
-//!     H(theta)
-//!     H = Σ_i c_i P_i
+//! ```text
+//! H
+//! H(t)
+//! H(theta)
+//! H = Σ_i c_i P_i
+//! ```
 //!
 //! without deciding:
 //!
@@ -315,11 +317,7 @@
 use std::collections::BTreeSet;
 use std::fmt;
 
-use super::super::core::parameter::{
-    Parameter,
-    ParameterError,
-    ParameterValidationPolicy,
-};
+use super::super::core::parameter::{Parameter, ParameterError, ParameterValidationPolicy};
 use super::super::qubit::QubitId;
 
 // =============================================================================
@@ -334,7 +332,7 @@ pub type HamiltonianResult<T> = Result<T, HamiltonianError>;
 // =============================================================================
 
 /// Errors produced by Hamiltonian construction or local validation.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum HamiltonianError {
     /// A namespace is empty.
     EmptyNamespace,
@@ -412,16 +410,12 @@ impl fmt::Display for HamiltonianError {
                 )
             }
 
-            Self::InvalidPauliFactor => {
-                formatter.write_str("invalid Pauli factor")
-            }
+            Self::InvalidPauliFactor => formatter.write_str("invalid Pauli factor"),
 
-            Self::ExplicitIdentityFactor => {
-                formatter.write_str(
-                    "Pauli identity must not be represented as an explicit \
+            Self::ExplicitIdentityFactor => formatter.write_str(
+                "Pauli identity must not be represented as an explicit \
                      targeted factor",
-                )
-            }
+            ),
 
             Self::TargetArityMismatch { declared, actual } => {
                 write!(
@@ -430,24 +424,18 @@ impl fmt::Display for HamiltonianError {
                 )
             }
 
-            Self::MissingTargets => {
-                formatter.write_str(
-                    "non-identity Hamiltonian operator requires at least one \
+            Self::MissingTargets => formatter.write_str(
+                "non-identity Hamiltonian operator requires at least one \
                      target",
-                )
-            }
+            ),
 
-            Self::NonHermitianTerm => {
-                formatter.write_str(
-                    "non-Hermitian Hamiltonian term is not allowed in strict \
+            Self::NonHermitianTerm => formatter.write_str(
+                "non-Hermitian Hamiltonian term is not allowed in strict \
                      Hermitian construction",
-                )
-            }
+            ),
 
             Self::NonHermitianHamiltonian => {
-                formatter.write_str(
-                    "Hamiltonian contains an explicitly non-Hermitian term",
-                )
+                formatter.write_str("Hamiltonian contains an explicitly non-Hermitian term")
             }
 
             Self::Parameter(error) => {
@@ -607,10 +595,7 @@ impl PauliProduct {
 
     /// Creates a single-qubit Pauli operator.
     #[must_use]
-    pub fn single(
-        qubit: QubitId,
-        factor: PauliFactor,
-    ) -> Self {
+    pub fn single(qubit: QubitId, factor: PauliFactor) -> Self {
         Self {
             factors: vec![(qubit, factor)],
         }
@@ -622,14 +607,15 @@ impl PauliProduct {
     ///
     /// Duplicate qubits are rejected because a canonical Pauli product must
     /// contain at most one single-qubit Pauli factor per target.
-    pub fn new<I>(
-        factors: I,
-    ) -> HamiltonianResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] in these cases: A Pauli product contains the same logical qubit more than once.
+    pub fn new<I>(factors: I) -> HamiltonianResult<Self>
     where
         I: IntoIterator<Item = (QubitId, PauliFactor)>,
     {
-        let mut factors: Vec<(QubitId, PauliFactor)> =
-            factors.into_iter().collect();
+        let mut factors: Vec<(QubitId, PauliFactor)> = factors.into_iter().collect();
 
         factors.sort_by_key(|(qubit, _)| *qubit);
 
@@ -637,9 +623,7 @@ impl PauliProduct {
 
         for (qubit, _) in &factors {
             if !seen.insert(*qubit) {
-                return Err(HamiltonianError::DuplicateQubit {
-                    qubit: *qubit,
-                });
+                return Err(HamiltonianError::DuplicateQubit { qubit: *qubit });
             }
         }
 
@@ -648,13 +632,19 @@ impl PauliProduct {
 
     /// Returns the number of non-identity Pauli factors.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.factors.len()
+    }
+
+    /// Returns whether the product has no non-identity factors.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.factors.is_empty()
     }
 
     /// Returns whether this product is the identity.
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         self.factors.is_empty()
     }
 
@@ -669,18 +659,12 @@ impl PauliProduct {
     /// The returned vector is deterministic and follows canonical qubit order.
     #[must_use]
     pub fn qubits(&self) -> Vec<QubitId> {
-        self.factors
-            .iter()
-            .map(|(qubit, _)| *qubit)
-            .collect()
+        self.factors.iter().map(|(qubit, _)| *qubit).collect()
     }
 
     /// Returns the factor associated with a qubit.
     #[must_use]
-    pub fn factor_at(
-        &self,
-        qubit: QubitId,
-    ) -> Option<PauliFactor> {
+    pub fn factor_at(&self, qubit: QubitId) -> Option<PauliFactor> {
         self.factors
             .binary_search_by_key(&qubit, |(id, _)| *id)
             .ok()
@@ -700,13 +684,13 @@ impl PauliProduct {
     /// silently performing Pauli multiplication and introducing phase factors.
     /// Algebraic Pauli multiplication belongs to a dedicated algebra/optimizer
     /// layer.
-    pub fn tensor_product(
-        &self,
-        other: &Self,
-    ) -> HamiltonianResult<Self> {
-        let mut combined = Vec::with_capacity(
-            self.factors.len().saturating_add(other.factors.len()),
-        );
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] when the input violates this function's preconditions.
+    pub fn tensor_product(&self, other: &Self) -> HamiltonianResult<Self> {
+        let mut combined =
+            Vec::with_capacity(self.factors.len().saturating_add(other.factors.len()));
 
         combined.extend_from_slice(&self.factors);
         combined.extend_from_slice(&other.factors);
@@ -716,12 +700,8 @@ impl PauliProduct {
 
     /// Returns whether this product acts only on the supplied qubit.
     #[must_use]
-    pub fn acts_on_single_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> bool {
-        self.factors.len() == 1
-            && self.factors[0].0 == qubit
+    pub fn acts_on_single_qubit(&self, qubit: QubitId) -> bool {
+        self.factors.len() == 1 && self.factors[0].0 == qubit
     }
 }
 
@@ -732,10 +712,7 @@ impl Default for PauliProduct {
 }
 
 impl fmt::Display for PauliProduct {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.is_identity() {
             return formatter.write_str("I");
         }
@@ -786,6 +763,10 @@ impl OperatorDescriptor {
     /// Creates an operator descriptor.
     ///
     /// `arity` is the semantic number of target resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] in these cases: A namespace is empty; an operator name is empty.
     pub fn new<N, S>(
         namespace: N,
         name: S,
@@ -847,16 +828,8 @@ impl OperatorDescriptor {
 }
 
 impl fmt::Display for OperatorDescriptor {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}",
-            self.namespace,
-            self.name
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}", self.namespace, self.name)
     }
 }
 
@@ -892,6 +865,10 @@ impl HamiltonianOperator {
     ///
     /// The target list is canonicalized by sorting and is checked for
     /// duplicate logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] in these cases: an operator descriptor has an invalid target count; A non-identity operator was created without targets; A generic operator target list contains the same logical qubit more than once.
     pub fn generic(
         descriptor: OperatorDescriptor,
         targets: Vec<QubitId>,
@@ -917,11 +894,7 @@ impl HamiltonianOperator {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(
-                    HamiltonianError::DuplicateOperatorTarget {
-                        qubit: *target,
-                    },
-                );
+                return Err(HamiltonianError::DuplicateOperatorTarget { qubit: *target });
             }
         }
 
@@ -933,27 +906,21 @@ impl HamiltonianOperator {
 
     /// Returns the operator's Hermiticity knowledge.
     #[must_use]
-    pub fn hermiticity(&self) -> Hermiticity {
+    pub const fn hermiticity(&self) -> Hermiticity {
         match self {
             Self::Pauli(product) => product.hermiticity(),
 
-            Self::Generic {
-                descriptor,
-                ..
-            } => descriptor.hermiticity(),
+            Self::Generic { descriptor, .. } => descriptor.hermiticity(),
         }
     }
 
     /// Returns the number of quantum targets.
     #[must_use]
-    pub fn arity(&self) -> usize {
+    pub const fn arity(&self) -> usize {
         match self {
             Self::Pauli(product) => product.len(),
 
-            Self::Generic {
-                targets,
-                ..
-            } => targets.len(),
+            Self::Generic { targets, .. } => targets.len(),
         }
     }
 
@@ -965,16 +932,13 @@ impl HamiltonianOperator {
         match self {
             Self::Pauli(product) => product.qubits(),
 
-            Self::Generic {
-                targets,
-                ..
-            } => targets.clone(),
+            Self::Generic { targets, .. } => targets.clone(),
         }
     }
 
     /// Returns whether this operator is the identity.
     #[must_use]
-    pub fn is_identity(&self) -> bool {
+    pub const fn is_identity(&self) -> bool {
         match self {
             Self::Pauli(product) => product.is_identity(),
 
@@ -987,7 +951,7 @@ impl HamiltonianOperator {
 
     /// Returns the Pauli product if this is a Pauli operator.
     #[must_use]
-    pub fn as_pauli(&self) -> Option<&PauliProduct> {
+    pub const fn as_pauli(&self) -> Option<&PauliProduct> {
         match self {
             Self::Pauli(product) => Some(product),
             Self::Generic { .. } => None,
@@ -997,9 +961,7 @@ impl HamiltonianOperator {
     /// Returns the generic descriptor and targets if this is a generic
     /// operator.
     #[must_use]
-    pub fn as_generic(
-        &self,
-    ) -> Option<(&OperatorDescriptor, &[QubitId])> {
+    pub fn as_generic(&self) -> Option<(&OperatorDescriptor, &[QubitId])> {
         match self {
             Self::Pauli(_) => None,
 
@@ -1012,10 +974,7 @@ impl HamiltonianOperator {
 }
 
 impl fmt::Display for HamiltonianOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Pauli(product) => write!(formatter, "{product}"),
 
@@ -1053,18 +1012,22 @@ impl fmt::Display for HamiltonianOperator {
 ///
 /// Semantically:
 ///
-///     coefficient × operator
+/// ```text
+/// coefficient × operator
+/// ```
 ///
 /// Examples:
 ///
-///     0.5 × Z(q0)
+/// ```text
+/// 0.5 × Z(q0)
 ///
-///     J × X(q0) X(q1)
+/// J × X(q0) X(q1)
 ///
-///     theta × Z(q0) Z(q1)
+/// theta × Z(q0) Z(q1)
 ///
-///     t × custom.operator(q0, q1)
-#[derive(Debug, Clone, PartialEq)]
+/// t × custom.operator(q0, q1)
+/// ```
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HamiltonianTerm {
     coefficient: Parameter,
     operator: HamiltonianOperator,
@@ -1072,10 +1035,8 @@ pub struct HamiltonianTerm {
 
 impl HamiltonianTerm {
     /// Creates a Hamiltonian term.
-    pub fn new(
-        coefficient: Parameter,
-        operator: HamiltonianOperator,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(coefficient: Parameter, operator: HamiltonianOperator) -> Self {
         Self {
             coefficient,
             operator,
@@ -1083,43 +1044,41 @@ impl HamiltonianTerm {
     }
 
     /// Creates a Pauli Hamiltonian term.
-    pub fn pauli(
-        coefficient: Parameter,
-        product: PauliProduct,
-    ) -> Self {
-        Self::new(
-            coefficient,
-            HamiltonianOperator::Pauli(product),
-        )
+    #[must_use]
+    pub const fn pauli(coefficient: Parameter, product: PauliProduct) -> Self {
+        Self::new(coefficient, HamiltonianOperator::Pauli(product))
     }
 
     /// Creates a generic Hamiltonian term.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] when `generic` fails.
     pub fn generic(
         coefficient: Parameter,
         descriptor: OperatorDescriptor,
         targets: Vec<QubitId>,
     ) -> HamiltonianResult<Self> {
-        let operator =
-            HamiltonianOperator::generic(descriptor, targets)?;
+        let operator = HamiltonianOperator::generic(descriptor, targets)?;
 
         Ok(Self::new(coefficient, operator))
     }
 
     /// Returns the coefficient.
     #[must_use]
-    pub fn coefficient(&self) -> &Parameter {
+    pub const fn coefficient(&self) -> &Parameter {
         &self.coefficient
     }
 
     /// Returns the operator.
     #[must_use]
-    pub fn operator(&self) -> &HamiltonianOperator {
+    pub const fn operator(&self) -> &HamiltonianOperator {
         &self.operator
     }
 
     /// Returns the operator's Hermiticity.
     #[must_use]
-    pub fn hermiticity(&self) -> Hermiticity {
+    pub const fn hermiticity(&self) -> Hermiticity {
         self.operator.hermiticity()
     }
 
@@ -1131,13 +1090,13 @@ impl HamiltonianTerm {
 
     /// Returns whether this term is explicitly non-Hermitian.
     #[must_use]
-    pub fn is_non_hermitian(&self) -> bool {
+    pub const fn is_non_hermitian(&self) -> bool {
         self.hermiticity().is_non_hermitian()
     }
 
     /// Returns whether this term is known to be Hermitian.
     #[must_use]
-    pub fn is_hermitian(&self) -> bool {
+    pub const fn is_hermitian(&self) -> bool {
         self.hermiticity().is_hermitian()
     }
 }
@@ -1183,8 +1142,7 @@ impl HamiltonianValidationPolicy {
         Self {
             max_terms: None,
             max_qubit_references: None,
-            parameter_policy:
-                ParameterValidationPolicy::unrestricted(),
+            parameter_policy: ParameterValidationPolicy::unrestricted(),
             require_hermitian: false,
             require_known_hermitian: false,
         }
@@ -1198,8 +1156,7 @@ impl HamiltonianValidationPolicy {
         Self {
             max_terms: None,
             max_qubit_references: None,
-            parameter_policy:
-                ParameterValidationPolicy::unrestricted(),
+            parameter_policy: ParameterValidationPolicy::unrestricted(),
             require_hermitian: true,
             require_known_hermitian: true,
         }
@@ -1236,13 +1193,15 @@ impl Default for HamiltonianValidationPolicy {
 ///
 /// The semantic form is:
 ///
-///     H = Σ_k c_k O_k
+/// ```text
+/// H = Σ_k c_k O_k
+/// ```
 ///
 /// where `c_k` is a symbolic/numeric `Parameter` and `O_k` is a structured
 /// quantum operator.
 ///
 /// An empty Hamiltonian is valid and represents the zero operator.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Hamiltonian {
     terms: Vec<HamiltonianTerm>,
 }
@@ -1251,9 +1210,7 @@ impl Hamiltonian {
     /// Creates an empty, zero Hamiltonian.
     #[must_use]
     pub const fn zero() -> Self {
-        Self {
-            terms: Vec::new(),
-        }
+        Self { terms: Vec::new() }
     }
 
     /// Creates a Hamiltonian from terms.
@@ -1263,27 +1220,25 @@ impl Hamiltonian {
     /// Use `validate_with_policy` when a compiler/security boundary needs an
     /// explicit resource budget.
     #[must_use]
-    pub fn new(terms: Vec<HamiltonianTerm>) -> Self {
+    pub const fn new(terms: Vec<HamiltonianTerm>) -> Self {
         Self { terms }
     }
 
     /// Creates a Hamiltonian containing one term.
     #[must_use]
     pub fn single(term: HamiltonianTerm) -> Self {
-        Self {
-            terms: vec![term],
-        }
+        Self { terms: vec![term] }
     }
 
     /// Returns the number of terms.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.terms.len()
     }
 
     /// Returns whether the Hamiltonian is zero.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.terms.is_empty()
     }
 
@@ -1294,9 +1249,7 @@ impl Hamiltonian {
     }
 
     /// Returns an iterator over terms.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &HamiltonianTerm> {
+    pub fn iter(&self) -> impl Iterator<Item = &HamiltonianTerm> {
         self.terms.iter()
     }
 
@@ -1304,19 +1257,13 @@ impl Hamiltonian {
     ///
     /// Resource policies should be enforced by the caller through
     /// `validate_with_policy`.
-    pub fn push(
-        &mut self,
-        term: HamiltonianTerm,
-    ) {
+    pub fn push(&mut self, term: HamiltonianTerm) {
         self.terms.push(term);
     }
 
     /// Returns a new Hamiltonian with one additional term.
     #[must_use]
-    pub fn with_term(
-        mut self,
-        term: HamiltonianTerm,
-    ) -> Self {
+    pub fn with_term(mut self, term: HamiltonianTerm) -> Self {
         self.push(term);
         self
     }
@@ -1358,36 +1305,38 @@ impl Hamiltonian {
     /// An empty Hamiltonian is considered Hermitian.
     #[must_use]
     pub fn is_known_hermitian(&self) -> bool {
-        self.terms
-            .iter()
-            .all(HamiltonianTerm::is_hermitian)
+        self.terms.iter().all(HamiltonianTerm::is_hermitian)
     }
 
     /// Returns whether any term is explicitly known to be non-Hermitian.
     #[must_use]
     pub fn contains_non_hermitian_term(&self) -> bool {
-        self.terms
-            .iter()
-            .any(HamiltonianTerm::is_non_hermitian)
+        self.terms.iter().any(HamiltonianTerm::is_non_hermitian)
     }
 
     /// Returns whether the Hamiltonian contains an operator whose Hermiticity
     /// is unresolved.
     #[must_use]
     pub fn contains_unknown_hermiticity(&self) -> bool {
-        self.terms.iter().any(|term| {
-            term.hermiticity().is_unknown()
-        })
+        self.terms
+            .iter()
+            .any(|term| term.hermiticity().is_unknown())
     }
 
     /// Validates using the unrestricted semantic policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] when validation finds a violated invariant.
     pub fn validate(&self) -> HamiltonianResult<()> {
-        self.validate_with_policy(
-            HamiltonianValidationPolicy::unrestricted(),
-        )
+        self.validate_with_policy(HamiltonianValidationPolicy::unrestricted())
     }
 
     /// Validates using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] in these cases: A parameter operation failed; an explicitly non-Hermitian term was used where a Hermitian Hamiltonian is required; or when `validate_with_policy` fails.
     pub fn validate_with_policy(
         &self,
         policy: HamiltonianValidationPolicy,
@@ -1396,8 +1345,7 @@ impl Hamiltonian {
             if self.terms.len() > limit {
                 return Err(HamiltonianError::Parameter(
                     ParameterError::InvalidStructure {
-                        reason:
-                            "Hamiltonian term count exceeds the supplied \
+                        reason: "Hamiltonian term count exceeds the supplied \
                              validation policy",
                     },
                 ));
@@ -1407,47 +1355,34 @@ impl Hamiltonian {
         let mut qubit_references = 0usize;
 
         for term in &self.terms {
-            term.coefficient.validate_with_policy(
-                policy.parameter_policy,
-            )?;
+            term.coefficient
+                .validate_with_policy(policy.parameter_policy)?;
 
             let term_qubits = term.qubits();
 
-            qubit_references = qubit_references
-                .checked_add(term_qubits.len())
-                .ok_or(HamiltonianError::Parameter(
-                    ParameterError::InvalidStructure {
-                        reason:
-                            "Hamiltonian qubit-reference count overflowed",
-                    },
-                ))?;
+            qubit_references = qubit_references.checked_add(term_qubits.len()).ok_or(
+                HamiltonianError::Parameter(ParameterError::InvalidStructure {
+                    reason: "Hamiltonian qubit-reference count overflowed",
+                }),
+            )?;
 
             if let Some(limit) = policy.max_qubit_references {
                 if qubit_references > limit {
                     return Err(HamiltonianError::Parameter(
                         ParameterError::InvalidStructure {
-                            reason:
-                                "Hamiltonian qubit-reference count exceeds \
+                            reason: "Hamiltonian qubit-reference count exceeds \
                                  the supplied validation policy",
                         },
                     ));
                 }
             }
 
-            if policy.require_hermitian
-                && term.is_non_hermitian()
-            {
-                return Err(
-                    HamiltonianError::NonHermitianTerm
-                );
+            if policy.require_hermitian && term.is_non_hermitian() {
+                return Err(HamiltonianError::NonHermitianTerm);
             }
 
-            if policy.require_known_hermitian
-                && !term.is_hermitian()
-            {
-                return Err(
-                    HamiltonianError::NonHermitianTerm
-                );
+            if policy.require_known_hermitian && !term.is_hermitian() {
+                return Err(HamiltonianError::NonHermitianTerm);
             }
         }
 
@@ -1458,10 +1393,12 @@ impl Hamiltonian {
     /// evolution.
     ///
     /// This rejects both explicitly non-Hermitian and unknown operators.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HamiltonianError`] when validation finds a violated invariant.
     pub fn validate_hermitian(&self) -> HamiltonianResult<()> {
-        self.validate_with_policy(
-            HamiltonianValidationPolicy::strict_hermitian(),
-        )
+        self.validate_with_policy(HamiltonianValidationPolicy::strict_hermitian())
     }
 
     /// Returns the number of terms acting on exactly one logical qubit.
@@ -1507,22 +1444,17 @@ impl Hamiltonian {
     /// The zero Hamiltonian returns `true`.
     #[must_use]
     pub fn is_identity_only(&self) -> bool {
-        self.terms
-            .iter()
-            .all(|term| term.operator().is_identity())
+        self.terms.iter().all(|term| term.operator().is_identity())
     }
 
     /// Returns a deterministic list of all Pauli factors used by this
     /// Hamiltonian.
     ///
     /// Generic operators are ignored.
-    #[must_use]
-    pub fn pauli_terms(
-        &self,
-    ) -> impl Iterator<Item = &PauliProduct> {
-        self.terms.iter().filter_map(|term| {
-            term.operator().as_pauli()
-        })
+    pub fn pauli_terms(&self) -> impl Iterator<Item = &PauliProduct> {
+        self.terms
+            .iter()
+            .filter_map(|term| term.operator().as_pauli())
     }
 }
 
@@ -1540,35 +1472,34 @@ impl Default for Hamiltonian {
 ///
 /// Equivalent to:
 ///
-///     coefficient × P(qubit)
-pub fn pauli_term(
-    coefficient: Parameter,
-    qubit: QubitId,
-    factor: PauliFactor,
-) -> HamiltonianTerm {
-    HamiltonianTerm::pauli(
-        coefficient,
-        PauliProduct::single(qubit, factor),
-    )
+/// ```text
+/// coefficient × P(qubit)
+/// ```
+#[must_use]
+pub fn pauli_term(coefficient: Parameter, qubit: QubitId, factor: PauliFactor) -> HamiltonianTerm {
+    HamiltonianTerm::pauli(coefficient, PauliProduct::single(qubit, factor))
 }
 
 /// Creates a Pauli-product Hamiltonian term.
 ///
 /// This is useful for:
 ///
-///     X(q0) X(q1)
-///     Z(q0) Z(q1)
-///     X(q0) Y(q3) Z(q7)
+/// ```text
+/// X(q0) X(q1)
+/// Z(q0) Z(q1)
+/// X(q0) Y(q3) Z(q7)
+/// ```
+///
+/// # Errors
+///
+/// Returns a [`HamiltonianError`] when the input violates this function's preconditions.
 pub fn pauli_product_term(
     coefficient: Parameter,
     factors: Vec<(QubitId, PauliFactor)>,
 ) -> HamiltonianResult<HamiltonianTerm> {
     let product = PauliProduct::new(factors)?;
 
-    Ok(HamiltonianTerm::pauli(
-        coefficient,
-        product,
-    ))
+    Ok(HamiltonianTerm::pauli(coefficient, product))
 }
 
 // =============================================================================
@@ -1613,10 +1544,7 @@ mod tests {
 
     #[test]
     fn duplicate_pauli_qubit_is_rejected() {
-        let result = PauliProduct::new(vec![
-            (q(0), PauliFactor::X),
-            (q(0), PauliFactor::Z),
-        ]);
+        let result = PauliProduct::new(vec![(q(0), PauliFactor::X), (q(0), PauliFactor::Z)]);
 
         assert!(matches!(
             result,
@@ -1628,11 +1556,9 @@ mod tests {
 
     #[test]
     fn tensor_product_rejects_overlapping_targets() {
-        let left =
-            PauliProduct::single(q(0), PauliFactor::X);
+        let left = PauliProduct::single(q(0), PauliFactor::X);
 
-        let right =
-            PauliProduct::single(q(0), PauliFactor::Z);
+        let right = PauliProduct::single(q(0), PauliFactor::Z);
 
         assert!(matches!(
             left.tensor_product(&right),
@@ -1644,42 +1570,23 @@ mod tests {
 
     #[test]
     fn tensor_product_accepts_disjoint_targets() {
-        let left =
-            PauliProduct::single(q(0), PauliFactor::X);
+        let left = PauliProduct::single(q(0), PauliFactor::X);
 
-        let right =
-            PauliProduct::single(q(1), PauliFactor::Z);
+        let right = PauliProduct::single(q(1), PauliFactor::Z);
 
-        let combined = left
-            .tensor_product(&right)
-            .expect("disjoint products");
+        let combined = left.tensor_product(&right).expect("disjoint products");
 
         assert_eq!(combined.len(), 2);
-        assert_eq!(
-            combined.factor_at(q(0)),
-            Some(PauliFactor::X)
-        );
-        assert_eq!(
-            combined.factor_at(q(1)),
-            Some(PauliFactor::Z)
-        );
+        assert_eq!(combined.factor_at(q(0)), Some(PauliFactor::X));
+        assert_eq!(combined.factor_at(q(1)), Some(PauliFactor::Z));
     }
 
     #[test]
     fn generic_operator_arity_is_checked() {
-        let descriptor = OperatorDescriptor::new(
-            "test",
-            "operator",
-            2,
-            Hermiticity::Hermitian,
-        )
-        .expect("valid descriptor");
+        let descriptor = OperatorDescriptor::new("test", "operator", 2, Hermiticity::Hermitian)
+            .expect("valid descriptor");
 
-        let result =
-            HamiltonianOperator::generic(
-                descriptor,
-                vec![q(0)],
-            );
+        let result = HamiltonianOperator::generic(descriptor, vec![q(0)]);
 
         assert!(matches!(
             result,
@@ -1692,42 +1599,21 @@ mod tests {
 
     #[test]
     fn generic_operator_targets_are_canonicalized() {
-        let descriptor = OperatorDescriptor::new(
-            "test",
-            "operator",
-            3,
-            Hermiticity::Hermitian,
-        )
-        .expect("valid descriptor");
+        let descriptor = OperatorDescriptor::new("test", "operator", 3, Hermiticity::Hermitian)
+            .expect("valid descriptor");
 
-        let operator =
-            HamiltonianOperator::generic(
-                descriptor,
-                vec![q(9), q(1), q(5)],
-            )
+        let operator = HamiltonianOperator::generic(descriptor, vec![q(9), q(1), q(5)])
             .expect("valid operator");
 
-        assert_eq!(
-            operator.qubits(),
-            vec![q(1), q(5), q(9)]
-        );
+        assert_eq!(operator.qubits(), vec![q(1), q(5), q(9)]);
     }
 
     #[test]
     fn generic_duplicate_target_is_rejected() {
-        let descriptor = OperatorDescriptor::new(
-            "test",
-            "operator",
-            2,
-            Hermiticity::Hermitian,
-        )
-        .expect("valid descriptor");
+        let descriptor = OperatorDescriptor::new("test", "operator", 2, Hermiticity::Hermitian)
+            .expect("valid descriptor");
 
-        let result =
-            HamiltonianOperator::generic(
-                descriptor,
-                vec![q(1), q(1)],
-            );
+        let result = HamiltonianOperator::generic(descriptor, vec![q(1), q(1)]);
 
         assert!(matches!(
             result,
@@ -1741,40 +1627,25 @@ mod tests {
 
     #[test]
     fn single_qubit_term_helper_uses_canonical_qubit_id() {
-        let coefficient =
-            Parameter::constant(0.5)
-                .expect("finite parameter");
+        let coefficient = Parameter::constant(0.5).expect("finite parameter");
 
-        let term = pauli_term(
-            coefficient,
-            q(3),
-            PauliFactor::Z,
-        );
+        let term = pauli_term(coefficient, q(3), PauliFactor::Z);
 
-        assert_eq!(
-            term.qubits(),
-            vec![q(3)]
-        );
+        assert_eq!(term.qubits(), vec![q(3)]);
         assert!(term.is_hermitian());
     }
 
     #[test]
     fn pauli_hamiltonian_is_known_hermitian() {
-        let coefficient =
-            Parameter::constant(0.5)
-                .expect("finite parameter");
+        let coefficient = Parameter::constant(0.5).expect("finite parameter");
 
         let term = pauli_product_term(
             coefficient,
-            vec![
-                (q(0), PauliFactor::Z),
-                (q(1), PauliFactor::Z),
-            ],
+            vec![(q(0), PauliFactor::Z), (q(1), PauliFactor::Z)],
         )
         .expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         assert!(hamiltonian.is_known_hermitian());
         assert!(!hamiltonian.contains_non_hermitian_term());
@@ -1789,18 +1660,11 @@ mod tests {
 
     #[test]
     fn symbolic_coefficient_is_supported() {
-        let coefficient =
-            Parameter::symbol("J")
-                .expect("valid symbol");
+        let coefficient = Parameter::symbol("J").expect("valid symbol");
 
-        let term = pauli_term(
-            coefficient,
-            q(0),
-            PauliFactor::Z,
-        );
+        let term = pauli_term(coefficient, q(0), PauliFactor::Z);
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         hamiltonian
             .validate()
@@ -1809,21 +1673,15 @@ mod tests {
 
     #[test]
     fn symbolic_time_dependent_coefficient_is_supported() {
-        let coefficient =
-            Parameter::symbol("t")
-                .expect("valid symbol");
+        let coefficient = Parameter::symbol("t").expect("valid symbol");
 
         let term = pauli_product_term(
             coefficient,
-            vec![
-                (q(0), PauliFactor::X),
-                (q(1), PauliFactor::X),
-            ],
+            vec![(q(0), PauliFactor::X), (q(1), PauliFactor::X)],
         )
         .expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         assert!(hamiltonian.is_known_hermitian());
         assert_eq!(hamiltonian.max_locality(), 2);
@@ -1845,63 +1703,38 @@ mod tests {
 
     #[test]
     fn qubit_collection_is_unique_and_deterministic() {
-        let coefficient =
-            Parameter::constant(1.0)
-                .expect("finite parameter");
+        let coefficient = Parameter::constant(1.0).expect("finite parameter");
 
         let first = pauli_product_term(
             coefficient.clone(),
-            vec![
-                (q(8), PauliFactor::X),
-                (q(2), PauliFactor::Z),
-            ],
+            vec![(q(8), PauliFactor::X), (q(2), PauliFactor::Z)],
         )
         .expect("valid term");
 
         let second = pauli_product_term(
             coefficient,
-            vec![
-                (q(5), PauliFactor::Y),
-                (q(2), PauliFactor::X),
-            ],
+            vec![(q(5), PauliFactor::Y), (q(2), PauliFactor::X)],
         )
         .expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::new(vec![first, second]);
+        let hamiltonian = Hamiltonian::new(vec![first, second]);
 
-        assert_eq!(
-            hamiltonian.qubits(),
-            vec![q(2), q(5), q(8)]
-        );
+        assert_eq!(hamiltonian.qubits(), vec![q(2), q(5), q(8)]);
 
         assert_eq!(hamiltonian.qubit_count(), 3);
     }
 
     #[test]
     fn unknown_hermiticity_is_distinguished_from_non_hermitian() {
-        let descriptor = OperatorDescriptor::new(
-            "custom",
-            "operator",
-            1,
-            Hermiticity::Unknown,
-        )
-        .expect("valid descriptor");
+        let descriptor = OperatorDescriptor::new("custom", "operator", 1, Hermiticity::Unknown)
+            .expect("valid descriptor");
 
-        let coefficient =
-            Parameter::constant(1.0)
-                .expect("finite parameter");
+        let coefficient = Parameter::constant(1.0).expect("finite parameter");
 
         let term =
-            HamiltonianTerm::generic(
-                coefficient,
-                descriptor,
-                vec![q(0)],
-            )
-            .expect("valid term");
+            HamiltonianTerm::generic(coefficient, descriptor, vec![q(0)]).expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         assert!(!hamiltonian.is_known_hermitian());
         assert!(!hamiltonian.contains_non_hermitian_term());
@@ -1915,28 +1748,16 @@ mod tests {
 
     #[test]
     fn explicitly_non_hermitian_operator_is_rejected_by_strict_policy() {
-        let descriptor = OperatorDescriptor::new(
-            "custom",
-            "operator",
-            1,
-            Hermiticity::NonHermitian,
-        )
-        .expect("valid descriptor");
+        let descriptor =
+            OperatorDescriptor::new("custom", "operator", 1, Hermiticity::NonHermitian)
+                .expect("valid descriptor");
 
-        let coefficient =
-            Parameter::constant(1.0)
-                .expect("finite parameter");
+        let coefficient = Parameter::constant(1.0).expect("finite parameter");
 
         let term =
-            HamiltonianTerm::generic(
-                coefficient,
-                descriptor,
-                vec![q(0)],
-            )
-            .expect("valid term");
+            HamiltonianTerm::generic(coefficient, descriptor, vec![q(0)]).expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         assert!(hamiltonian.contains_non_hermitian_term());
 
@@ -1948,28 +1769,15 @@ mod tests {
 
     #[test]
     fn unrestricted_policy_can_represent_unknown_generic_operator() {
-        let descriptor = OperatorDescriptor::new(
-            "future",
-            "operator",
-            2,
-            Hermiticity::Unknown,
-        )
-        .expect("valid descriptor");
+        let descriptor = OperatorDescriptor::new("future", "operator", 2, Hermiticity::Unknown)
+            .expect("valid descriptor");
 
-        let coefficient =
-            Parameter::symbol("g")
-                .expect("valid parameter");
+        let coefficient = Parameter::symbol("g").expect("valid parameter");
 
-        let term =
-            HamiltonianTerm::generic(
-                coefficient,
-                descriptor,
-                vec![q(0), q(7)],
-            )
+        let term = HamiltonianTerm::generic(coefficient, descriptor, vec![q(0), q(7)])
             .expect("valid term");
 
-        let hamiltonian =
-            Hamiltonian::single(term);
+        let hamiltonian = Hamiltonian::single(term);
 
         hamiltonian
             .validate()
@@ -1978,38 +1786,21 @@ mod tests {
 
     #[test]
     fn no_fixed_qubit_limit_is_encoded() {
-        let high_id =
-            QubitId::new(usize::MAX);
+        let high_id = QubitId::new(usize::MAX);
 
-        let product =
-            PauliProduct::single(
-                high_id,
-                PauliFactor::Z,
-            );
+        let product = PauliProduct::single(high_id, PauliFactor::Z);
 
-        assert_eq!(
-            product.qubits(),
-            vec![high_id]
-        );
+        assert_eq!(product.qubits(), vec![high_id]);
     }
 
     #[test]
     fn helpers_support_many_terms_without_semantic_limit() {
-        let mut hamiltonian =
-            Hamiltonian::zero();
+        let mut hamiltonian = Hamiltonian::zero();
 
         for index in 0..1024usize {
-            let coefficient =
-                Parameter::constant(1.0)
-                    .expect("finite coefficient");
+            let coefficient = Parameter::constant(1.0).expect("finite coefficient");
 
-            hamiltonian.push(
-                pauli_term(
-                    coefficient,
-                    q(index),
-                    PauliFactor::Z,
-                ),
-            );
+            hamiltonian.push(pauli_term(coefficient, q(index), PauliFactor::Z));
         }
 
         assert_eq!(hamiltonian.len(), 1024);
@@ -2019,15 +1810,9 @@ mod tests {
 
     #[test]
     fn display_is_deterministic_for_pauli_product() {
-        let product = PauliProduct::new(vec![
-            (q(5), PauliFactor::Z),
-            (q(1), PauliFactor::X),
-        ])
-        .expect("valid product");
+        let product = PauliProduct::new(vec![(q(5), PauliFactor::Z), (q(1), PauliFactor::X)])
+            .expect("valid product");
 
-        assert_eq!(
-            product.to_string(),
-            "X(q1) Z(q5)"
-        );
+        assert_eq!(product.to_string(), "X(q1) Z(q5)");
     }
 }

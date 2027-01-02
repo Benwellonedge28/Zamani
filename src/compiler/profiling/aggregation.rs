@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -136,21 +135,13 @@ use std::num::NonZeroUsize;
 use std::sync::{Mutex, PoisonError};
 
 use crate::compiler::profiling::measurements::{
-    Measurement,
-    MeasurementStability,
-    MeasurementValue,
+    Measurement, MeasurementStability, MeasurementValue,
 };
 
 use crate::distributed::observability::events::EventTimestamp;
 
 use crate::distributed::observability::metrics::{
-    LabelValue,
-    MetricDescriptor,
-    MetricKind,
-    MetricLabels,
-    MetricName,
-    MetricUnit,
-    MetricsError,
+    LabelValue, MetricDescriptor, MetricKind, MetricLabels, MetricName, MetricUnit, MetricsError,
     MetricsRegistry,
 };
 
@@ -252,30 +243,21 @@ impl AggregationConfig {
 
     /// Sets an optional operational group-count budget.
     #[must_use]
-    pub const fn with_max_groups(
-        mut self,
-        maximum: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_groups(mut self, maximum: Option<NonZeroUsize>) -> Self {
         self.max_groups = maximum;
         self
     }
 
     /// Sets the behavior when the group budget is exhausted.
     #[must_use]
-    pub const fn with_overflow_policy(
-        mut self,
-        policy: AggregationOverflowPolicy,
-    ) -> Self {
+    pub const fn with_overflow_policy(mut self, policy: AggregationOverflowPolicy) -> Self {
         self.overflow_policy = policy;
         self
     }
 
     /// Sets the dimensions used to distinguish aggregate groups.
     #[must_use]
-    pub const fn with_dimensions(
-        mut self,
-        dimensions: AggregationDimensions,
-    ) -> Self {
+    pub const fn with_dimensions(mut self, dimensions: AggregationDimensions) -> Self {
         self.dimensions = dimensions;
         self
     }
@@ -356,15 +338,10 @@ pub enum AggregationError {
 }
 
 impl fmt::Display for AggregationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SynchronizationPoisoned => {
-                formatter.write_str(
-                    "compiler profiling aggregation synchronization was poisoned",
-                )
+                formatter.write_str("compiler profiling aggregation synchronization was poisoned")
             }
 
             Self::GroupBudgetExceeded { maximum } => {
@@ -375,58 +352,38 @@ impl fmt::Display for AggregationError {
             }
 
             Self::CountOverflow => {
-                formatter.write_str(
-                    "compiler profiling aggregate count overflow",
-                )
+                formatter.write_str("compiler profiling aggregate count overflow")
             }
 
             Self::NumericOverflow => {
-                formatter.write_str(
-                    "compiler profiling numeric accumulation overflow",
-                )
+                formatter.write_str("compiler profiling numeric accumulation overflow")
             }
 
-            Self::NumericRepresentationMismatch => {
-                formatter.write_str(
-                    "compiler profiling aggregate has incompatible numeric representations",
-                )
-            }
+            Self::NumericRepresentationMismatch => formatter
+                .write_str("compiler profiling aggregate has incompatible numeric representations"),
 
             Self::NonFiniteResult => {
-                formatter.write_str(
-                    "compiler profiling aggregation produced a non-finite result",
-                )
+                formatter.write_str("compiler profiling aggregation produced a non-finite result")
             }
 
             Self::IncompatibleSnapshot => {
-                formatter.write_str(
-                    "compiler profiling aggregation snapshot is incompatible",
-                )
+                formatter.write_str("compiler profiling aggregation snapshot is incompatible")
             }
 
             Self::DescriptorMismatch => {
-                formatter.write_str(
-                    "metric descriptor does not match the measurement",
-                )
+                formatter.write_str("metric descriptor does not match the measurement")
             }
 
             Self::UnsupportedMetricValue => {
-                formatter.write_str(
-                    "measurement cannot be represented by the selected metric kind",
-                )
+                formatter.write_str("measurement cannot be represented by the selected metric kind")
             }
 
-            Self::NumericPrecisionLoss => {
-                formatter.write_str(
-                    "conversion to floating-point metric representation would lose integer precision",
-                )
-            }
+            Self::NumericPrecisionLoss => formatter.write_str(
+                "conversion to floating-point metric representation would lose integer precision",
+            ),
 
             Self::Metrics(error) => {
-                write!(
-                    formatter,
-                    "distributed metrics registry error: {error}"
-                )
+                write!(formatter, "distributed metrics registry error: {error}")
             }
         }
     }
@@ -639,9 +596,7 @@ impl AggregationSnapshot {
     pub fn observation_count(&self) -> Option<u128> {
         self.groups
             .iter()
-            .try_fold(0_u128, |total, group| {
-                total.checked_add(group.count)
-            })
+            .try_fold(0_u128, |total, group| total.checked_add(group.count))
     }
 }
 
@@ -668,15 +623,9 @@ impl Accumulator {
         let timestamp = measurement.observed_at();
 
         let total = match value {
-            MeasurementValue::Unsigned(value) => {
-                AccumulatedTotal::Unsigned(value)
-            }
-            MeasurementValue::Signed(value) => {
-                AccumulatedTotal::Signed(value)
-            }
-            MeasurementValue::Float(value) => {
-                AccumulatedTotal::Float(value)
-            }
+            MeasurementValue::Unsigned(value) => AccumulatedTotal::Unsigned(value),
+            MeasurementValue::Signed(value) => AccumulatedTotal::Signed(value),
+            MeasurementValue::Float(value) => AccumulatedTotal::Float(value),
         };
 
         Self {
@@ -689,10 +638,7 @@ impl Accumulator {
         }
     }
 
-    fn add(
-        &mut self,
-        measurement: &Measurement,
-    ) -> AggregationResult<()> {
+    fn add(&mut self, measurement: &Measurement) -> AggregationResult<()> {
         let value = measurement.value();
 
         let next_count = self
@@ -701,10 +647,7 @@ impl Accumulator {
             .ok_or(AggregationError::CountOverflow)?;
 
         let next_total = match (self.total, value) {
-            (
-                AccumulatedTotal::Unsigned(current),
-                MeasurementValue::Unsigned(incoming),
-            ) => {
+            (AccumulatedTotal::Unsigned(current), MeasurementValue::Unsigned(incoming)) => {
                 AccumulatedTotal::Unsigned(
                     current
                         .checked_add(incoming)
@@ -712,10 +655,7 @@ impl Accumulator {
                 )
             }
 
-            (
-                AccumulatedTotal::Signed(current),
-                MeasurementValue::Signed(incoming),
-            ) => {
+            (AccumulatedTotal::Signed(current), MeasurementValue::Signed(incoming)) => {
                 AccumulatedTotal::Signed(
                     current
                         .checked_add(incoming)
@@ -723,10 +663,7 @@ impl Accumulator {
                 )
             }
 
-            (
-                AccumulatedTotal::Float(current),
-                MeasurementValue::Float(incoming),
-            ) => {
+            (AccumulatedTotal::Float(current), MeasurementValue::Float(incoming)) => {
                 let result = current + incoming;
 
                 if !result.is_finite() {
@@ -737,9 +674,7 @@ impl Accumulator {
             }
 
             _ => {
-                return Err(
-                    AggregationError::NumericRepresentationMismatch,
-                );
+                return Err(AggregationError::NumericRepresentationMismatch);
             }
         };
 
@@ -752,48 +687,34 @@ impl Accumulator {
         self.total = next_total;
         self.minimum = next_minimum;
         self.maximum = next_maximum;
-        self.first_observed_at =
-            self.first_observed_at.min(timestamp);
-        self.last_observed_at =
-            self.last_observed_at.max(timestamp);
+        self.first_observed_at = self.first_observed_at.min(timestamp);
+        self.last_observed_at = self.last_observed_at.max(timestamp);
 
         Ok(())
     }
 
-    fn merge(
-        &mut self,
-        other: &Self,
-    ) -> AggregationResult<()> {
+    fn merge(&mut self, other: &Self) -> AggregationResult<()> {
         let next_count = self
             .count
             .checked_add(other.count)
             .ok_or(AggregationError::CountOverflow)?;
 
         let next_total = match (self.total, other.total) {
-            (
-                AccumulatedTotal::Unsigned(left),
-                AccumulatedTotal::Unsigned(right),
-            ) => {
+            (AccumulatedTotal::Unsigned(left), AccumulatedTotal::Unsigned(right)) => {
                 AccumulatedTotal::Unsigned(
                     left.checked_add(right)
                         .ok_or(AggregationError::NumericOverflow)?,
                 )
             }
 
-            (
-                AccumulatedTotal::Signed(left),
-                AccumulatedTotal::Signed(right),
-            ) => {
+            (AccumulatedTotal::Signed(left), AccumulatedTotal::Signed(right)) => {
                 AccumulatedTotal::Signed(
                     left.checked_add(right)
                         .ok_or(AggregationError::NumericOverflow)?,
                 )
             }
 
-            (
-                AccumulatedTotal::Float(left),
-                AccumulatedTotal::Float(right),
-            ) => {
+            (AccumulatedTotal::Float(left), AccumulatedTotal::Float(right)) => {
                 let result = left + right;
 
                 if !result.is_finite() {
@@ -804,50 +725,29 @@ impl Accumulator {
             }
 
             _ => {
-                return Err(
-                    AggregationError::NumericRepresentationMismatch,
-                );
+                return Err(AggregationError::NumericRepresentationMismatch);
             }
         };
 
-        let next_minimum = minimum(
-            self.minimum,
-            other.minimum,
-        )?;
+        let next_minimum = minimum(self.minimum, other.minimum)?;
 
-        let next_maximum = maximum(
-            self.maximum,
-            other.maximum,
-        )?;
+        let next_maximum = maximum(self.maximum, other.maximum)?;
 
         self.count = next_count;
         self.total = next_total;
         self.minimum = next_minimum;
         self.maximum = next_maximum;
-        self.first_observed_at = self
-            .first_observed_at
-            .min(other.first_observed_at);
-        self.last_observed_at = self
-            .last_observed_at
-            .max(other.last_observed_at);
+        self.first_observed_at = self.first_observed_at.min(other.first_observed_at);
+        self.last_observed_at = self.last_observed_at.max(other.last_observed_at);
 
         Ok(())
     }
 
-    fn summary(
-        &self,
-        key: AggregateKey,
-    ) -> AggregateSummary {
+    fn summary(&self, key: AggregateKey) -> AggregateSummary {
         let total = match self.total {
-            AccumulatedTotal::Unsigned(value) => {
-                NumericTotal::Unsigned(value)
-            }
-            AccumulatedTotal::Signed(value) => {
-                NumericTotal::Signed(value)
-            }
-            AccumulatedTotal::Float(value) => {
-                NumericTotal::Float(value)
-            }
+            AccumulatedTotal::Unsigned(value) => NumericTotal::Unsigned(value),
+            AccumulatedTotal::Signed(value) => NumericTotal::Signed(value),
+            AccumulatedTotal::Float(value) => NumericTotal::Float(value),
         };
 
         AggregateSummary {
@@ -862,55 +762,39 @@ impl Accumulator {
     }
 }
 
-fn minimum(
-    left: MeasurementValue,
-    right: MeasurementValue,
-) -> AggregationResult<MeasurementValue> {
+fn minimum(left: MeasurementValue, right: MeasurementValue) -> AggregationResult<MeasurementValue> {
     match (left, right) {
-        (
-            MeasurementValue::Unsigned(a),
-            MeasurementValue::Unsigned(b),
-        ) => Ok(MeasurementValue::Unsigned(a.min(b))),
+        (MeasurementValue::Unsigned(a), MeasurementValue::Unsigned(b)) => {
+            Ok(MeasurementValue::Unsigned(a.min(b)))
+        }
 
-        (
-            MeasurementValue::Signed(a),
-            MeasurementValue::Signed(b),
-        ) => Ok(MeasurementValue::Signed(a.min(b))),
+        (MeasurementValue::Signed(a), MeasurementValue::Signed(b)) => {
+            Ok(MeasurementValue::Signed(a.min(b)))
+        }
 
-        (
-            MeasurementValue::Float(a),
-            MeasurementValue::Float(b),
-        ) => Ok(MeasurementValue::Float(a.min(b))),
+        (MeasurementValue::Float(a), MeasurementValue::Float(b)) => {
+            Ok(MeasurementValue::Float(a.min(b)))
+        }
 
-        _ => Err(
-            AggregationError::NumericRepresentationMismatch,
-        ),
+        _ => Err(AggregationError::NumericRepresentationMismatch),
     }
 }
 
-fn maximum(
-    left: MeasurementValue,
-    right: MeasurementValue,
-) -> AggregationResult<MeasurementValue> {
+fn maximum(left: MeasurementValue, right: MeasurementValue) -> AggregationResult<MeasurementValue> {
     match (left, right) {
-        (
-            MeasurementValue::Unsigned(a),
-            MeasurementValue::Unsigned(b),
-        ) => Ok(MeasurementValue::Unsigned(a.max(b))),
+        (MeasurementValue::Unsigned(a), MeasurementValue::Unsigned(b)) => {
+            Ok(MeasurementValue::Unsigned(a.max(b)))
+        }
 
-        (
-            MeasurementValue::Signed(a),
-            MeasurementValue::Signed(b),
-        ) => Ok(MeasurementValue::Signed(a.max(b))),
+        (MeasurementValue::Signed(a), MeasurementValue::Signed(b)) => {
+            Ok(MeasurementValue::Signed(a.max(b)))
+        }
 
-        (
-            MeasurementValue::Float(a),
-            MeasurementValue::Float(b),
-        ) => Ok(MeasurementValue::Float(a.max(b))),
+        (MeasurementValue::Float(a), MeasurementValue::Float(b)) => {
+            Ok(MeasurementValue::Float(a.max(b)))
+        }
 
-        _ => Err(
-            AggregationError::NumericRepresentationMismatch,
-        ),
+        _ => Err(AggregationError::NumericRepresentationMismatch),
     }
 }
 
@@ -958,10 +842,7 @@ impl ProfileAggregator {
     /// Every successful call counts as one observation.
     ///
     /// A failed call leaves the previous aggregate unchanged.
-    pub fn record(
-        &self,
-        measurement: &Measurement,
-    ) -> AggregationResult<AggregationOutcome> {
+    pub fn record(&self, measurement: &Measurement) -> AggregationResult<AggregationOutcome> {
         let key = self.make_key(measurement);
         let mut state = self.state.lock()?;
 
@@ -986,10 +867,7 @@ impl ProfileAggregator {
             }
         }
 
-        state.groups.insert(
-            key,
-            Accumulator::new(measurement),
-        );
+        state.groups.insert(key, Accumulator::new(measurement));
 
         Ok(AggregationOutcome::Recorded)
     }
@@ -1001,10 +879,7 @@ impl ProfileAggregator {
     /// Earlier successful observations remain committed.
     ///
     /// The returned count is the number of accepted observations.
-    pub fn record_all<'a, I>(
-        &self,
-        measurements: I,
-    ) -> AggregationResult<u128>
+    pub fn record_all<'a, I>(&self, measurements: I) -> AggregationResult<u128>
     where
         I: IntoIterator<Item = &'a Measurement>,
     {
@@ -1032,9 +907,7 @@ impl ProfileAggregator {
         let groups = state
             .groups
             .iter()
-            .map(|(key, accumulator)| {
-                accumulator.summary(key.clone())
-            })
+            .map(|(key, accumulator)| accumulator.summary(key.clone()))
             .collect();
 
         Ok(AggregationSnapshot {
@@ -1078,13 +951,8 @@ impl ProfileAggregator {
     /// overflows, or exceeds the group budget, no changes are made.
     ///
     /// Snapshot group ordering is not relied upon for correctness.
-    pub fn merge_snapshot(
-        &self,
-        snapshot: &AggregationSnapshot,
-    ) -> AggregationResult<()> {
-        if snapshot.api_version
-            != COMPILER_PROFILE_AGGREGATION_API_VERSION
-        {
+    pub fn merge_snapshot(&self, snapshot: &AggregationSnapshot) -> AggregationResult<()> {
+        if snapshot.api_version != COMPILER_PROFILE_AGGREGATION_API_VERSION {
             return Err(AggregationError::IncompatibleSnapshot);
         }
 
@@ -1101,11 +969,9 @@ impl ProfileAggregator {
             } else {
                 if let Some(maximum) = self.config.max_groups {
                     if replacement.len() >= maximum.get() {
-                        return Err(
-                            AggregationError::GroupBudgetExceeded {
-                                maximum: maximum.get(),
-                            },
-                        );
+                        return Err(AggregationError::GroupBudgetExceeded {
+                            maximum: maximum.get(),
+                        });
                     }
                 }
 
@@ -1118,10 +984,7 @@ impl ProfileAggregator {
         Ok(())
     }
 
-    fn make_key(
-        &self,
-        measurement: &Measurement,
-    ) -> AggregateKey {
+    fn make_key(&self, measurement: &Measurement) -> AggregateKey {
         let dimensions = self.config.dimensions;
 
         AggregateKey {
@@ -1138,9 +1001,7 @@ impl ProfileAggregator {
 
             stage: dimensions
                 .stage
-                .then(|| measurement.stage().map(|stage| {
-                    stage.as_str().to_owned()
-                }))
+                .then(|| measurement.stage().map(|stage| stage.as_str().to_owned()))
                 .flatten(),
 
             compilation_identity: dimensions
@@ -1151,23 +1012,15 @@ impl ProfileAggregator {
     }
 }
 
-fn accumulator_from_summary(
-    summary: &AggregateSummary,
-) -> AggregationResult<Accumulator> {
+fn accumulator_from_summary(summary: &AggregateSummary) -> AggregationResult<Accumulator> {
     if summary.count == 0 {
         return Err(AggregationError::IncompatibleSnapshot);
     }
 
     let total = match summary.total {
-        NumericTotal::Unsigned(value) => {
-            AccumulatedTotal::Unsigned(value)
-        }
-        NumericTotal::Signed(value) => {
-            AccumulatedTotal::Signed(value)
-        }
-        NumericTotal::Float(value) if value.is_finite() => {
-            AccumulatedTotal::Float(value)
-        }
+        NumericTotal::Unsigned(value) => AccumulatedTotal::Unsigned(value),
+        NumericTotal::Signed(value) => AccumulatedTotal::Signed(value),
+        NumericTotal::Float(value) if value.is_finite() => AccumulatedTotal::Float(value),
         NumericTotal::Float(_) => {
             return Err(AggregationError::NonFiniteResult);
         }
@@ -1225,9 +1078,7 @@ pub fn publish_measurement_to_registry(
     labels: &MetricLabels,
     measurement: &Measurement,
 ) -> AggregationResult<()> {
-    if descriptor.name() != measurement.name()
-        || descriptor.unit() != measurement.unit()
-    {
+    if descriptor.name() != measurement.name() || descriptor.unit() != measurement.unit() {
         return Err(AggregationError::DescriptorMismatch);
     }
 
@@ -1235,66 +1086,43 @@ pub fn publish_measurement_to_registry(
         MetricKind::Counter => {
             let amount = match measurement.value() {
                 MeasurementValue::Unsigned(value) => {
-                    u64::try_from(value)
-                        .map_err(|_| AggregationError::NumericOverflow)?
+                    u64::try_from(value).map_err(|_| AggregationError::NumericOverflow)?
                 }
                 _ => {
-                    return Err(
-                        AggregationError::UnsupportedMetricValue,
-                    );
+                    return Err(AggregationError::UnsupportedMetricValue);
                 }
             };
 
-            registry.increment(
-                measurement.name(),
-                labels,
-                amount,
-            )?;
+            registry.increment(measurement.name(), labels, amount)?;
         }
 
         MetricKind::Gauge => {
             let value = value_as_exact_f64(measurement.value())?;
 
-            registry.set_gauge(
-                measurement.name(),
-                labels,
-                value,
-            )?;
+            registry.set_gauge(measurement.name(), labels, value)?;
         }
 
         MetricKind::Histogram => {
             let value = value_as_exact_f64(measurement.value())?;
 
             if value < 0.0 {
-                return Err(
-                    AggregationError::UnsupportedMetricValue,
-                );
+                return Err(AggregationError::UnsupportedMetricValue);
             }
 
-            registry.observe(
-                measurement.name(),
-                labels,
-                value,
-            )?;
+            registry.observe(measurement.name(), labels, value)?;
         }
     }
 
     Ok(())
 }
 
-fn value_as_exact_f64(
-    value: MeasurementValue,
-) -> AggregationResult<f64> {
+fn value_as_exact_f64(value: MeasurementValue) -> AggregationResult<f64> {
     let converted = match value {
         MeasurementValue::Unsigned(value) => {
             let converted = value as f64;
 
-            if !converted.is_finite()
-                || converted as u128 != value
-            {
-                return Err(
-                    AggregationError::NumericPrecisionLoss,
-                );
+            if !converted.is_finite() || converted as u128 != value {
+                return Err(AggregationError::NumericPrecisionLoss);
             }
 
             converted
@@ -1303,12 +1131,8 @@ fn value_as_exact_f64(
         MeasurementValue::Signed(value) => {
             let converted = value as f64;
 
-            if !converted.is_finite()
-                || converted as i128 != value
-            {
-                return Err(
-                    AggregationError::NumericPrecisionLoss,
-                );
+            if !converted.is_finite() || converted as i128 != value {
+                return Err(AggregationError::NumericPrecisionLoss);
             }
 
             converted
@@ -1330,30 +1154,22 @@ fn value_as_exact_f64(
 mod tests {
     use super::*;
 
-    use crate::compiler::profiling::measurements::{
-        MeasurementSource,
-    };
+    use crate::compiler::profiling::measurements::MeasurementSource;
 
-    fn measurement(
-        name: &str,
-        value: MeasurementValue,
-        timestamp: EventTimestamp,
-    ) -> Measurement {
+    fn measurement(name: &str, value: MeasurementValue, timestamp: EventTimestamp) -> Measurement {
         Measurement::new(
             MetricName::new(name).expect("valid metric name"),
             MetricUnit::new("count").expect("valid unit"),
             value,
             timestamp,
             MeasurementStability::Deterministic,
-            MeasurementSource::new("compiler.tests")
-                .expect("valid measurement source"),
+            MeasurementSource::new("compiler.tests").expect("valid measurement source"),
         )
         .expect("valid measurement")
     }
 
     fn timestamp(seconds: u64) -> EventTimestamp {
-        EventTimestamp::new(seconds, 0)
-            .expect("valid timestamp")
+        EventTimestamp::new(seconds, 0).expect("valid timestamp")
     }
 
     #[test]
@@ -1384,14 +1200,8 @@ mod tests {
 
         assert_eq!(group.count(), 2);
         assert_eq!(group.total(), NumericTotal::Unsigned(10));
-        assert_eq!(
-            group.minimum(),
-            MeasurementValue::Unsigned(4)
-        );
-        assert_eq!(
-            group.maximum(),
-            MeasurementValue::Unsigned(6)
-        );
+        assert_eq!(group.minimum(), MeasurementValue::Unsigned(4));
+        assert_eq!(group.maximum(), MeasurementValue::Unsigned(6));
         assert_eq!(group.mean(), Some(5.0));
     }
 
@@ -1419,16 +1229,12 @@ mod tests {
         let second = aggregator.snapshot().expect("snapshot");
 
         assert_eq!(first, second);
-        assert!(
-            first.groups()[0].key().name().as_str()
-                < first.groups()[1].key().name().as_str()
-        );
+        assert!(first.groups()[0].key().name().as_str() < first.groups()[1].key().name().as_str());
     }
 
     #[test]
     fn group_budget_rejects_new_groups_without_mutation() {
-        let config = AggregationConfig::default()
-            .with_max_groups(NonZeroUsize::new(1));
+        let config = AggregationConfig::default().with_max_groups(NonZeroUsize::new(1));
 
         let aggregator = ProfileAggregator::new(config);
 
@@ -1448,24 +1254,17 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AggregationError::GroupBudgetExceeded {
-                maximum: 1
-            })
+            Err(AggregationError::GroupBudgetExceeded { maximum: 1 })
         ));
 
-        assert_eq!(
-            aggregator.group_count().expect("count"),
-            1
-        );
+        assert_eq!(aggregator.group_count().expect("count"), 1);
     }
 
     #[test]
     fn drop_newest_reports_data_loss_explicitly() {
         let config = AggregationConfig::default()
             .with_max_groups(NonZeroUsize::new(1))
-            .with_overflow_policy(
-                AggregationOverflowPolicy::DropNewest,
-            );
+            .with_overflow_policy(AggregationOverflowPolicy::DropNewest);
 
         let aggregator = ProfileAggregator::new(config);
 
@@ -1485,15 +1284,9 @@ mod tests {
             ))
             .expect("drop is an explicit outcome");
 
-        assert_eq!(
-            outcome,
-            AggregationOutcome::DroppedByBudget
-        );
+        assert_eq!(outcome, AggregationOutcome::DroppedByBudget);
 
-        assert_eq!(
-            aggregator.observation_count().expect("count"),
-            1
-        );
+        assert_eq!(aggregator.observation_count().expect("count"), 1);
     }
 
     #[test]
@@ -1514,10 +1307,7 @@ mod tests {
             timestamp(2),
         ));
 
-        assert_eq!(
-            result,
-            Err(AggregationError::NumericOverflow)
-        );
+        assert_eq!(result, Err(AggregationError::NumericOverflow));
 
         let snapshot = aggregator.snapshot().expect("snapshot");
 
@@ -1547,10 +1337,7 @@ mod tests {
             timestamp(2),
         ));
 
-        assert_eq!(
-            result,
-            Err(AggregationError::NumericRepresentationMismatch)
-        );
+        assert_eq!(result, Err(AggregationError::NumericRepresentationMismatch));
     }
 
     #[test]
@@ -1571,10 +1358,7 @@ mod tests {
             timestamp(2),
         ));
 
-        assert_eq!(
-            result,
-            Err(AggregationError::NonFiniteResult)
-        );
+        assert_eq!(result, Err(AggregationError::NonFiniteResult));
     }
 
     #[test]
@@ -1589,12 +1373,13 @@ mod tests {
         ))
         .expect("left observation");
 
-        right.record(&measurement(
-            "compiler.merge",
-            MeasurementValue::Unsigned(3),
-            timestamp(2),
-        ))
-        .expect("right observation");
+        right
+            .record(&measurement(
+                "compiler.merge",
+                MeasurementValue::Unsigned(3),
+                timestamp(2),
+            ))
+            .expect("right observation");
 
         let right_snapshot = right.snapshot().expect("snapshot");
 
@@ -1619,10 +1404,8 @@ mod tests {
             compilation_identity: true,
         };
 
-        let aggregator = ProfileAggregator::new(
-            AggregationConfig::default()
-                .with_dimensions(dimensions),
-        );
+        let aggregator =
+            ProfileAggregator::new(AggregationConfig::default().with_dimensions(dimensions));
 
         let first = measurement(
             "compiler.build",
@@ -1643,10 +1426,7 @@ mod tests {
         aggregator.record(&first).expect("record");
         aggregator.record(&second).expect("record");
 
-        assert_eq!(
-            aggregator.group_count().expect("count"),
-            2
-        );
+        assert_eq!(aggregator.group_count().expect("count"), 2);
     }
 
     #[test]
@@ -1663,18 +1443,13 @@ mod tests {
 
         aggregator.clear().expect("clear");
 
-        assert_eq!(
-            aggregator.group_count().expect("count"),
-            0
-        );
+        assert_eq!(aggregator.group_count().expect("count"), 0);
     }
 
     #[test]
     fn integer_to_f64_adapter_rejects_precision_loss() {
         assert_eq!(
-            value_as_exact_f64(
-                MeasurementValue::Unsigned(u128::MAX)
-            ),
+            value_as_exact_f64(MeasurementValue::Unsigned(u128::MAX)),
             Err(AggregationError::NumericPrecisionLoss)
         );
     }
@@ -1688,10 +1463,8 @@ mod tests {
             compilation_identity: false,
         };
 
-        let aggregator = ProfileAggregator::new(
-            AggregationConfig::default()
-                .with_dimensions(dimensions),
-        );
+        let aggregator =
+            ProfileAggregator::new(AggregationConfig::default().with_dimensions(dimensions));
 
         let first = measurement(
             "compiler.shared",

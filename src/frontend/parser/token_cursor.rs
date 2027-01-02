@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Validated, deterministic cursor over the canonical Zamani lexer token stream.
@@ -75,11 +74,11 @@
 
 use core::fmt;
 
-use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
-use super::limits::{ParserBudget, ParserLimitKind};
 use super::super::lexer::span::Span;
 use super::super::lexer::token::{Token, TokenChannel};
 use super::super::lexer::token_kind::TokenKind;
+use super::error::{ParseError, ParseErrorClass, ParseErrorKind};
+use super::limits::{ParserBudget, ParserLimitKind};
 
 /// A validated position in a particular token slice.
 ///
@@ -92,7 +91,7 @@ pub struct TokenCursorCheckpoint<'tokens, 'src> {
     index: usize,
 }
 
-impl<'tokens, 'src> TokenCursorCheckpoint<'tokens, 'src> {
+impl TokenCursorCheckpoint<'_, '_> {
     /// Raw token index captured by this checkpoint.
     ///
     /// The index addresses the original token slice, including trivia.
@@ -110,18 +109,13 @@ pub enum TokenCursorCheckpointError {
     ForeignStream,
 
     /// The requested index is outside the valid cursor range.
-    InvalidIndex {
-        index: usize,
-        eof_index: usize,
-    },
+    InvalidIndex { index: usize, eof_index: usize },
 }
 
 impl fmt::Display for TokenCursorCheckpointError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ForeignStream => {
-                f.write_str("token cursor checkpoint belongs to another stream")
-            }
+            Self::ForeignStream => f.write_str("token cursor checkpoint belongs to another stream"),
             Self::InvalidIndex { index, eof_index } => write!(
                 f,
                 "token index {index} is outside the valid range 0..={eof_index}"
@@ -153,6 +147,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     /// Returns a fatal `InvalidTokenStream` error if EOF is missing, appears
     /// more than once, is not the final token, has a non-zero-width span, or
     /// if token spans are out of order or overlap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn new(tokens: &'tokens [Token<'src>]) -> Result<Self, ParseError> {
         if tokens.is_empty() {
             return Err(Self::invalid_stream(
@@ -235,7 +233,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
 
     /// Return the original token slice.
     #[must_use]
-    pub fn tokens(&self) -> &'tokens [Token<'src>] {
+    pub const fn tokens(&self) -> &'tokens [Token<'src>] {
         self.tokens
     }
 
@@ -274,10 +272,9 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
         // The constructor and all cursor movement maintain this invariant.
         // Keep a defensive fallback rather than panicking if a future edit
         // accidentally violates it.
-        match self.tokens.get(self.index) {
-            Some(token) => token,
-            None => &self.tokens[self.eof_index],
-        }
+        self.tokens
+            .get(self.index)
+            .unwrap_or(&self.tokens[self.eof_index])
     }
 
     /// Return the current token's canonical source span.
@@ -308,9 +305,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
             }
 
             index += 1;
-            while index < self.eof_index
-                && self.tokens[index].channel() == TokenChannel::Trivia
-            {
+            while index < self.eof_index && self.tokens[index].channel() == TokenChannel::Trivia {
                 index += 1;
             }
         }
@@ -341,6 +336,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     ///
     /// If budget accounting fails, the cursor position and advancement count
     /// remain unchanged. EOF is returned without charging or advancing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
     pub fn advance_with_budget(
         &mut self,
         budget: &mut ParserBudget,
@@ -364,7 +363,7 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     /// recovery state, or resource-budget usage. Those remain owned by the
     /// parser session and its checkpoint manager.
     #[must_use]
-    pub fn checkpoint(&self) -> TokenCursorCheckpoint<'tokens, 'src> {
+    pub const fn checkpoint(&self) -> TokenCursorCheckpoint<'tokens, 'src> {
         TokenCursorCheckpoint {
             tokens: self.tokens,
             index: self.index,
@@ -376,6 +375,10 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     /// Restoring position does not refund token-budget usage and does not
     /// decrement `consumed_tokens`, because both represent cumulative work
     /// already performed by the parser.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenCursorCheckpointError`] in these cases: the checkpoint was created from another token slice.
     pub fn restore(
         &mut self,
         checkpoint: TokenCursorCheckpoint<'tokens, 'src>,
@@ -395,10 +398,11 @@ impl<'tokens, 'src> TokenCursor<'tokens, 'src> {
     ///
     /// Cumulative budget usage and `consumed_tokens` are intentionally not
     /// rolled back.
-    pub fn restore_index(
-        &mut self,
-        index: usize,
-    ) -> Result<(), TokenCursorCheckpointError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TokenCursorCheckpointError`] in these cases: the requested index is outside the valid cursor range.
+    pub fn restore_index(&mut self, index: usize) -> Result<(), TokenCursorCheckpointError> {
         if index > self.eof_index {
             return Err(TokenCursorCheckpointError::InvalidIndex {
                 index,
@@ -567,9 +571,7 @@ mod tests {
     fn checkpoint_from_another_stream_is_rejected() {
         let first = tokens();
         let second = tokens();
-        let checkpoint = TokenCursor::new(&first)
-            .expect("valid stream")
-            .checkpoint();
+        let checkpoint = TokenCursor::new(&first).expect("valid stream").checkpoint();
         let mut cursor = TokenCursor::new(&second).expect("valid stream");
 
         assert_eq!(
@@ -601,18 +603,13 @@ mod tests {
 
     #[test]
     fn rejects_missing_eof() {
-        let input = vec![Token::borrowed(
-            TokenKind::Identifier,
-            "alpha",
-            span(0, 5),
-        )];
+        let input = vec![Token::borrowed(TokenKind::Identifier, "alpha", span(0, 5))];
+
+        let error = TokenCursor::new(&input).expect_err("a stream without EOF is invalid");
 
         assert!(matches!(
-            TokenCursor::new(&input),
-            Err(ParseError {
-                kind: ParseErrorKind::InvalidTokenStream { .. },
-                ..
-            })
+            error.kind(),
+            ParseErrorKind::InvalidTokenStream { .. }
         ));
     }
 
@@ -664,9 +661,7 @@ mod tests {
         let mut cursor = TokenCursor::new(&input).expect("valid stream");
 
         let limits = ParserLimits {
-            tokens: ResourceLimit::AtMost(
-                NonZeroUsize::new(1).expect("one is non-zero"),
-            ),
+            tokens: ResourceLimit::AtMost(NonZeroUsize::new(1).expect("one is non-zero")),
             ..ParserLimits::unlimited()
         };
         let mut budget = ParserBudget::new(limits);
@@ -689,11 +684,17 @@ mod tests {
         let mut cursor = TokenCursor::new(&input).expect("valid stream");
         let mut budget = ParserBudget::new(ParserLimits::unlimited());
 
-        cursor.advance_with_budget(&mut budget).expect("first token");
-        cursor.advance_with_budget(&mut budget).expect("second token");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("first token");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("second token");
         assert!(cursor.is_eof());
 
-        cursor.advance_with_budget(&mut budget).expect("EOF is stable");
+        cursor
+            .advance_with_budget(&mut budget)
+            .expect("EOF is stable");
         assert_eq!(budget.usage().get(ParserLimitKind::Tokens), 2);
     }
 
@@ -712,8 +713,7 @@ mod tests {
     #[test]
     fn lexical_error_channel_remains_visible() {
         let input = vec![
-            Token::borrowed(TokenKind::Invalid, "?", span(0, 1))
-                .with_channel(TokenChannel::Error),
+            Token::borrowed(TokenKind::Invalid, "?", span(0, 1)).with_channel(TokenChannel::Error),
             Token::synthetic(TokenKind::Eof, span(1, 1)),
         ];
         let cursor = TokenCursor::new(&input).expect("valid stream");

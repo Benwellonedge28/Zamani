@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! # ZUIR value results
@@ -73,12 +72,7 @@ impl<V, O, T> ResultDefinition<V, O, T> {
     ///
     /// This constructor records the supplied facts. Structural consistency
     /// is enforced when the definition is inserted into a result collection.
-    pub const fn new(
-        value_id: V,
-        defining_operation: O,
-        type_id: T,
-        index: ResultIndex,
-    ) -> Self {
+    pub const fn new(value_id: V, defining_operation: O, type_id: T, index: ResultIndex) -> Self {
         Self {
             value_id,
             defining_operation,
@@ -140,10 +134,7 @@ impl fmt::Display for ResultCollectionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DefiningOperationMismatch => {
-                write!(
-                    f,
-                    "result definition belongs to a different operation"
-                )
+                write!(f, "result definition belongs to a different operation")
             }
             Self::UnexpectedResultIndex { expected, actual } => {
                 write!(
@@ -192,7 +183,7 @@ where
     O: Eq,
 {
     /// Create an empty result collection for an operation.
-    pub fn new(owner: O) -> Self {
+    pub const fn new(owner: O) -> Self {
         Self {
             owner,
             definitions: Vec::new(),
@@ -206,12 +197,12 @@ where
     }
 
     /// Return the number of results.
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.definitions.len()
     }
 
     /// Return whether the operation has no results.
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.definitions.is_empty()
     }
 
@@ -219,6 +210,10 @@ where
     ///
     /// Results must be inserted in index order. This makes the stored order
     /// explicit and deterministic rather than silently sorting malformed data.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] in these cases: the result claims an operation other than the collection's owner; the result position is not the next expected position; the same value identity was inserted more than once into a collection.
     pub fn insert(
         &mut self,
         definition: ResultDefinition<V, O, T>,
@@ -246,8 +241,7 @@ where
         self.definitions.reserve(1);
 
         // `expected` is the position the definition must occupy.
-        self.by_value
-            .insert(definition.value_id.clone(), expected);
+        self.by_value.insert(definition.value_id.clone(), expected);
         self.definitions.push(definition);
 
         Ok(())
@@ -260,17 +254,12 @@ where
     }
 
     /// Look up a result by its operation-local position.
-    pub fn get_by_index(
-        &self,
-        index: ResultIndex,
-    ) -> Option<&ResultDefinition<V, O, T>> {
+    pub fn get_by_index(&self, index: ResultIndex) -> Option<&ResultDefinition<V, O, T>> {
         self.definitions.get(index)
     }
 
     /// Iterate over results in their canonical operation-local order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ResultDefinition<V, O, T>> {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &ResultDefinition<V, O, T>> {
         self.definitions.iter()
     }
 
@@ -284,6 +273,10 @@ where
     /// Run this at trust boundaries, after decoding external data, and from
     /// the authoritative IR verifier. Normal insertion already enforces
     /// these rules for collections built exclusively through this API.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] in these cases: a collection's derived index does not match its stored definitions; the result claims an operation other than the collection's owner; the result position is not the next expected position.
     pub fn validate(&self) -> Result<(), ResultCollectionError> {
         if self.definitions.len() != self.by_value.len() {
             return Err(ResultCollectionError::IndexInconsistency);
@@ -318,6 +311,10 @@ where
     }
 
     /// Build a collection from ordered definitions, validating every entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResultCollectionError`] when `insert` or `validate` fails.
     pub fn try_from_ordered(
         owner: O,
         definitions: impl IntoIterator<Item = ResultDefinition<V, O, T>>,
@@ -370,11 +367,11 @@ mod tests {
         results.insert(result(11, 7, 101, 1)).unwrap();
 
         assert_eq!(results.len(), 2);
-        assert_eq!(results.get_by_index(1).unwrap().value_id(), &TestValueId(11));
         assert_eq!(
-            results.get_by_value(&TestValueId(10)).unwrap().index(),
-            0
+            results.get_by_index(1).unwrap().value_id(),
+            &TestValueId(11)
         );
+        assert_eq!(results.get_by_value(&TestValueId(10)).unwrap().index(), 0);
         assert!(results.validate().is_ok());
     }
 
@@ -384,10 +381,7 @@ mod tests {
 
         let error = results.insert(result(10, 8, 100, 0)).unwrap_err();
 
-        assert_eq!(
-            error,
-            ResultCollectionError::DefiningOperationMismatch
-        );
+        assert_eq!(error, ResultCollectionError::DefiningOperationMismatch);
         assert!(results.is_empty());
     }
 

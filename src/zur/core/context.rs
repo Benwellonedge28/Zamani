@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -129,24 +128,15 @@ use core::fmt;
 use std::any::Any;
 use std::sync::Arc;
 
-use crate::stdlib::context::{
-    CancellationSignal,
-    OperationContext,
-};
+use crate::stdlib::context::{CancellationSignal, OperationContext};
 
 use crate::zur::config::RuntimeConfig;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::ids::RuntimeInstanceId;
 
-use crate::zur::policy::{
-    EffectiveRuntimePolicy,
-    RuntimePolicy,
-};
+use crate::zur::policy::{EffectiveRuntimePolicy, RuntimePolicy};
 
 // ============================================================================
 // RUNTIME CONTEXT
@@ -211,9 +201,7 @@ impl RuntimeContext {
     /// composition layer. This method does not create a global
     /// identity allocator.
     #[must_use]
-    pub fn builder(
-        runtime_id: RuntimeInstanceId,
-    ) -> RuntimeContextBuilder {
+    pub fn builder(runtime_id: RuntimeInstanceId) -> RuntimeContextBuilder {
         RuntimeContextBuilder::new(runtime_id)
     }
 
@@ -265,9 +253,7 @@ impl RuntimeContext {
     ///
     /// Cloning the Arc does not clone the underlying policy.
     #[must_use]
-    pub fn shared_effective_policy(
-        &self,
-    ) -> Arc<EffectiveRuntimePolicy> {
+    pub fn shared_effective_policy(&self) -> Arc<EffectiveRuntimePolicy> {
         Arc::clone(&self.effective_policy)
     }
 
@@ -302,9 +288,7 @@ impl RuntimeContext {
     /// The runtime cancellation owner remains responsible for
     /// issuing cancellation requests.
     #[must_use]
-    pub fn cancellation_signal(
-        &self,
-    ) -> Arc<dyn CancellationSignal> {
+    pub fn cancellation_signal(&self) -> Arc<dyn CancellationSignal> {
         self.operation_context.cancellation_signal()
     }
 
@@ -324,16 +308,12 @@ impl RuntimeContext {
         let reason = self
             .operation_context
             .cancellation_reason()
-            .unwrap_or_else(|| {
-                "runtime operation was cancelled".to_owned()
-            });
+            .unwrap_or_else(|| "runtime operation was cancelled".to_owned());
 
-        Err(
-            ZurError::cancelled(reason)
-                .with_component("zur.core.context")
-                .with_operation("check_cancelled")
-                .with_execution(self.runtime_id.to_string()),
-        )
+        Err(ZurError::cancelled(reason)
+            .with_component("zur.core.context")
+            .with_operation("check_cancelled")
+            .with_execution(self.runtime_id.to_string()))
     }
 
     /// Returns an operation-context extension by concrete type.
@@ -403,9 +383,7 @@ impl RuntimeContext {
         self.service_registry
             .as_ref()
             .cloned()
-            .and_then(|registry| {
-                Arc::downcast::<T>(registry).ok()
-            })
+            .and_then(|registry| Arc::downcast::<T>(registry).ok())
     }
 
     // ------------------------------------------------------------------------
@@ -475,19 +453,13 @@ impl RuntimeContext {
 }
 
 impl fmt::Debug for RuntimeContext {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RuntimeContext")
             .field("runtime_id", &self.runtime_id)
             .field("effective_policy", &self.effective_policy)
             .field("operation_context", &self.operation_context)
-            .field(
-                "has_service_registry",
-                &self.has_service_registry(),
-            )
+            .field("has_service_registry", &self.has_service_registry())
             .finish()
     }
 }
@@ -522,9 +494,7 @@ pub struct RuntimeContextBuilder {
 impl RuntimeContextBuilder {
     /// Creates a builder with a mandatory runtime identity.
     #[must_use]
-    pub fn new(
-        runtime_id: RuntimeInstanceId,
-    ) -> Self {
+    pub fn new(runtime_id: RuntimeInstanceId) -> Self {
         Self {
             runtime_id,
 
@@ -542,10 +512,7 @@ impl RuntimeContextBuilder {
     ///
     /// The configuration is validated during build.
     #[must_use]
-    pub fn with_configuration(
-        mut self,
-        configuration: RuntimeConfig,
-    ) -> Self {
+    pub fn with_configuration(mut self, configuration: RuntimeConfig) -> Self {
         self.configuration = configuration;
         self
     }
@@ -554,10 +521,7 @@ impl RuntimeContextBuilder {
     ///
     /// The policy is validated during build.
     #[must_use]
-    pub fn with_policy(
-        mut self,
-        policy: RuntimePolicy,
-    ) -> Self {
+    pub fn with_policy(mut self, policy: RuntimePolicy) -> Self {
         self.policy = policy;
         self
     }
@@ -570,10 +534,7 @@ impl RuntimeContextBuilder {
     ///
     /// The supplied context is shared rather than reconstructed.
     #[must_use]
-    pub fn with_operation_context(
-        mut self,
-        context: OperationContext,
-    ) -> Self {
+    pub fn with_operation_context(mut self, context: OperationContext) -> Self {
         self.operation_context = context;
         self
     }
@@ -587,10 +548,7 @@ impl RuntimeContextBuilder {
     ///
     /// The registry is shared through Arc.
     #[must_use]
-    pub fn with_service_registry<T>(
-        mut self,
-        registry: Arc<T>,
-    ) -> Self
+    pub fn with_service_registry<T>(mut self, registry: Arc<T>) -> Self
     where
         T: Any + Send + Sync,
     {
@@ -602,9 +560,7 @@ impl RuntimeContextBuilder {
     ///
     /// This affects only the context being constructed.
     #[must_use]
-    pub fn without_service_registry(
-        mut self,
-    ) -> Self {
+    pub fn without_service_registry(mut self) -> Self {
         self.service_registry = None;
         self
     }
@@ -627,10 +583,7 @@ impl RuntimeContextBuilder {
     /// Returns a structured ZUR error when configuration or
     /// operational policy validation fails.
     pub fn build(self) -> ZurResult<RuntimeContext> {
-        let effective_policy = EffectiveRuntimePolicy::new(
-            self.policy,
-            self.configuration,
-        )?;
+        let effective_policy = EffectiveRuntimePolicy::new(self.policy, self.configuration)?;
 
         let context = RuntimeContext {
             runtime_id: self.runtime_id,
@@ -649,20 +602,14 @@ impl RuntimeContextBuilder {
 }
 
 impl fmt::Debug for RuntimeContextBuilder {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("RuntimeContextBuilder")
             .field("runtime_id", &self.runtime_id)
             .field("configuration", &self.configuration)
             .field("policy", &self.policy)
             .field("operation_context", &self.operation_context)
-            .field(
-                "has_service_registry",
-                &self.service_registry.is_some(),
-            )
+            .field("has_service_registry", &self.service_registry.is_some())
             .finish()
     }
 }
@@ -677,23 +624,13 @@ mod tests {
 
     use crate::zur::ids::IdNamespace;
 
-    use crate::stdlib::context::{
-        CancellationSignal,
-        OperationContext,
-    };
+    use crate::stdlib::context::{CancellationSignal, OperationContext};
 
-    use std::sync::atomic::{
-        AtomicBool,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     fn runtime_id() -> RuntimeInstanceId {
         RuntimeInstanceId::new(
-            IdNamespace::new(
-                "zamani.runtime.instance",
-            )
-            .expect("valid runtime identity namespace"),
-
+            IdNamespace::new("zamani.runtime.instance").expect("valid runtime identity namespace"),
             vec![1],
         )
         .expect("valid runtime identity")
@@ -713,10 +650,7 @@ mod tests {
     fn builds_default_runtime_context() {
         let context = context();
 
-        assert_eq!(
-            context.runtime_id(),
-            &runtime_id(),
-        );
+        assert_eq!(context.runtime_id(), &runtime_id(),);
 
         assert!(!context.is_cancelled());
 
@@ -727,28 +661,21 @@ mod tests {
     fn default_configuration_is_preserved() {
         let context = context();
 
-        assert!(
-            context.configuration().is_default_configuration()
-        );
+        assert!(context.configuration().is_default_configuration());
     }
 
     #[test]
     fn default_runtime_policy_is_preserved() {
         let context = context();
 
-        assert!(
-            context.runtime_policy().is_default_policy()
-        );
+        assert!(context.runtime_policy().is_default_policy());
     }
 
     #[test]
     fn effective_policy_is_available() {
         let context = context();
 
-        assert!(
-            context.effective_policy().jit_policy()
-                == crate::zur::config::JitPolicy::Disabled
-        );
+        assert!(context.effective_policy().jit_policy() == crate::zur::config::JitPolicy::Disabled);
     }
 
     // ------------------------------------------------------------------------
@@ -757,20 +684,15 @@ mod tests {
 
     #[test]
     fn accepts_custom_configuration() {
-        let configuration = RuntimeConfig::new()
-            .with_jit_policy(
-                crate::zur::config::JitPolicy::Allow,
-            );
+        let configuration =
+            RuntimeConfig::new().with_jit_policy(crate::zur::config::JitPolicy::Allow);
 
         let context = RuntimeContext::builder(runtime_id())
             .with_configuration(configuration)
             .build()
             .expect("valid configuration");
 
-        assert!(
-            context.effective_policy().jit_policy()
-                == crate::zur::config::JitPolicy::Allow
-        );
+        assert!(context.effective_policy().jit_policy() == crate::zur::config::JitPolicy::Allow);
     }
 
     #[test]
@@ -791,12 +713,10 @@ mod tests {
 
         let cloned = original.clone();
 
-        assert!(
-            Arc::ptr_eq(
-                &original.effective_policy,
-                &cloned.effective_policy,
-            )
-        );
+        assert!(Arc::ptr_eq(
+            &original.effective_policy,
+            &cloned.effective_policy,
+        ));
     }
 
     // ------------------------------------------------------------------------
@@ -822,10 +742,7 @@ mod tests {
             Some("zamani.runtime")
         );
 
-        assert_eq!(
-            context.operation_context().operation(),
-            Some("execute")
-        );
+        assert_eq!(context.operation_context().operation(), Some("execute"));
     }
 
     #[test]
@@ -834,14 +751,9 @@ mod tests {
 
         let cloned = original.clone();
 
-        assert!(
-            !cloned.is_cancelled()
-        );
+        assert!(!cloned.is_cancelled());
 
-        assert_eq!(
-            original.extension_count(),
-            cloned.extension_count()
-        );
+        assert_eq!(original.extension_count(), cloned.extension_count());
     }
 
     // ------------------------------------------------------------------------
@@ -916,9 +828,7 @@ mod tests {
 
     #[test]
     fn injects_service_registry() {
-        let registry = Arc::new(TestRegistry {
-            marker: true,
-        });
+        let registry = Arc::new(TestRegistry { marker: true });
 
         let context = RuntimeContext::builder(runtime_id())
             .with_service_registry(registry.clone())
@@ -939,23 +849,17 @@ mod tests {
     #[test]
     fn registry_lookup_rejects_wrong_concrete_type() {
         let context = RuntimeContext::builder(runtime_id())
-            .with_service_registry(
-                Arc::new(TestRegistry::default()),
-            )
+            .with_service_registry(Arc::new(TestRegistry::default()))
             .build()
             .expect("valid context");
 
-        assert!(
-            context.service_registry::<String>().is_none()
-        );
+        assert!(context.service_registry::<String>().is_none());
     }
 
     #[test]
     fn can_explicitly_remove_service_registry() {
         let context = RuntimeContext::builder(runtime_id())
-            .with_service_registry(
-                Arc::new(TestRegistry::default()),
-            )
+            .with_service_registry(Arc::new(TestRegistry::default()))
             .without_service_registry()
             .build()
             .expect("valid context");
@@ -985,28 +889,18 @@ mod tests {
             .child_operation_context("child")
             .expect("valid child operation");
 
-        assert_eq!(
-            child.component(),
-            Some("zamani.runtime")
-        );
+        assert_eq!(child.component(), Some("zamani.runtime"));
 
-        assert_eq!(
-            child.operation(),
-            Some("child")
-        );
+        assert_eq!(child.operation(), Some("child"));
     }
 
     #[test]
     fn rejects_invalid_child_operation_name() {
         let context = context();
 
-        assert!(
-            context.child_operation_context("").is_err()
-        );
+        assert!(context.child_operation_context("").is_err());
 
-        assert!(
-            context.child_operation_context("   ").is_err()
-        );
+        assert!(context.child_operation_context("   ").is_err());
     }
 
     // ------------------------------------------------------------------------
@@ -1026,43 +920,28 @@ mod tests {
 
         let cloned = original.clone();
 
-        assert_eq!(
-            original.runtime_id(),
-            cloned.runtime_id()
-        );
+        assert_eq!(original.runtime_id(), cloned.runtime_id());
     }
 
     #[test]
     fn context_is_independent_between_runtime_instances() {
-        let first = RuntimeContext::builder(runtime_id())
-            .build()
-            .unwrap();
+        let first = RuntimeContext::builder(runtime_id()).build().unwrap();
 
         let second_id = RuntimeInstanceId::new(
-            IdNamespace::new(
-                "zamani.runtime.instance",
-            )
-            .unwrap(),
+            IdNamespace::new("zamani.runtime.instance").unwrap(),
             vec![2],
         )
         .unwrap();
 
-        let second = RuntimeContext::builder(second_id)
-            .build()
-            .unwrap();
+        let second = RuntimeContext::builder(second_id).build().unwrap();
 
-        assert_ne!(
-            first.runtime_id(),
-            second.runtime_id()
-        );
+        assert_ne!(first.runtime_id(), second.runtime_id());
     }
 
     #[test]
     fn debug_does_not_expose_registry_contents() {
         let context = RuntimeContext::builder(runtime_id())
-            .with_service_registry(
-                Arc::new(String::from("private-registry")),
-            )
+            .with_service_registry(Arc::new(String::from("private-registry")))
             .build()
             .unwrap();
 

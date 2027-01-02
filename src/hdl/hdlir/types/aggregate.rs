@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -96,10 +95,10 @@ pub enum AggregateLength {
     Symbol(WidthSymbol),
 
     /// The sum of two extent expressions.
-    Add(Box<AggregateLength>, Box<AggregateLength>),
+    Add(Box<Self>, Box<Self>),
 
     /// The product of two extent expressions.
-    Multiply(Box<AggregateLength>, Box<AggregateLength>),
+    Multiply(Box<Self>, Box<Self>),
 
     /// An extent whose defining expression or binding was not available when
     /// the descriptor was constructed.
@@ -116,6 +115,10 @@ impl AggregateLength {
     /// Construct a symbolic aggregate extent.
     ///
     /// Empty or whitespace-only names are rejected by `WidthSymbol`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the symbolic extent name was empty or whitespace-only.
     pub fn symbol(name: impl Into<String>) -> Result<Self, AggregateLengthError> {
         WidthSymbol::new(name)
             .map(Self::Symbol)
@@ -123,9 +126,11 @@ impl AggregateLength {
     }
 
     /// Construct an explicitly unresolved aggregate extent.
-    pub fn unresolved(
-        name: impl Into<String>,
-    ) -> Result<Self, AggregateLengthError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the symbolic extent name was empty or whitespace-only.
+    pub fn unresolved(name: impl Into<String>) -> Result<Self, AggregateLengthError> {
         WidthSymbol::new(name)
             .map(Self::Unresolved)
             .map_err(AggregateLengthError::InvalidSymbol)
@@ -133,6 +138,10 @@ impl AggregateLength {
 
     /// Construct a symbolic addition without evaluating it.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a symbolic sum node; it does not add values"
+    )]
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self::Add(Box::new(lhs), Box::new(rhs))
     }
@@ -148,10 +157,7 @@ impl AggregateLength {
     pub const fn as_known(&self) -> Option<u128> {
         match self {
             Self::Known(value) => Some(*value),
-            Self::Symbol(_)
-            | Self::Add(_, _)
-            | Self::Multiply(_, _)
-            | Self::Unresolved(_) => None,
+            Self::Symbol(_) | Self::Add(_, _) | Self::Multiply(_, _) | Self::Unresolved(_) => None,
         }
     }
 
@@ -166,6 +172,10 @@ impl AggregateLength {
     /// Evaluation is iterative to avoid recursive evaluation proportional to
     /// expression depth. The node budget counts every visited expression
     /// node, including known values and symbol references.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateLengthError`] in these cases: the visited-node counter overflowed; evaluation exceeded its explicit node budget; no binding was available for a regular symbolic extent; no binding was available for an explicitly unresolved extent; an internal evaluation invariant was violated; or when `pop` fails.
     pub fn evaluate<F>(
         &self,
         budget: AggregateLengthBudget,
@@ -187,9 +197,9 @@ impl AggregateLength {
         while let Some(item) = pending.pop() {
             match item {
                 Visit::Enter(expression) => {
-                    visited = visited.checked_add(1).ok_or(
-                        AggregateLengthError::EvaluationCounterOverflow,
-                    )?;
+                    visited = visited
+                        .checked_add(1)
+                        .ok_or(AggregateLengthError::EvaluationCounterOverflow)?;
 
                     if visited > budget.max_nodes {
                         return Err(AggregateLengthError::BudgetExceeded {
@@ -203,18 +213,14 @@ impl AggregateLength {
 
                         Self::Symbol(symbol) => {
                             let value = resolve(symbol.as_str()).ok_or_else(|| {
-                                AggregateLengthError::UnboundSymbol(
-                                    symbol.as_str().to_owned(),
-                                )
+                                AggregateLengthError::UnboundSymbol(symbol.as_str().to_owned())
                             })?;
                             values.push(value);
                         }
 
                         Self::Unresolved(symbol) => {
                             let value = resolve(symbol.as_str()).ok_or_else(|| {
-                                AggregateLengthError::UnresolvedSymbol(
-                                    symbol.as_str().to_owned(),
-                                )
+                                AggregateLengthError::UnresolvedSymbol(symbol.as_str().to_owned())
                             })?;
                             values.push(value);
                         }
@@ -234,29 +240,31 @@ impl AggregateLength {
                 }
 
                 Visit::ExitAdd => {
-                    let rhs = values.pop().ok_or(
-                        AggregateLengthError::InvalidEvaluationState,
-                    )?;
-                    let lhs = values.pop().ok_or(
-                        AggregateLengthError::InvalidEvaluationState,
-                    )?;
+                    let rhs = values
+                        .pop()
+                        .ok_or(AggregateLengthError::InvalidEvaluationState)?;
+                    let lhs = values
+                        .pop()
+                        .ok_or(AggregateLengthError::InvalidEvaluationState)?;
 
-                    values.push(lhs.checked_add(rhs).ok_or(
-                        AggregateLengthError::ArithmeticOverflow,
-                    )?);
+                    values.push(
+                        lhs.checked_add(rhs)
+                            .ok_or(AggregateLengthError::ArithmeticOverflow)?,
+                    );
                 }
 
                 Visit::ExitMultiply => {
-                    let rhs = values.pop().ok_or(
-                        AggregateLengthError::InvalidEvaluationState,
-                    )?;
-                    let lhs = values.pop().ok_or(
-                        AggregateLengthError::InvalidEvaluationState,
-                    )?;
+                    let rhs = values
+                        .pop()
+                        .ok_or(AggregateLengthError::InvalidEvaluationState)?;
+                    let lhs = values
+                        .pop()
+                        .ok_or(AggregateLengthError::InvalidEvaluationState)?;
 
-                    values.push(lhs.checked_mul(rhs).ok_or(
-                        AggregateLengthError::ArithmeticOverflow,
-                    )?);
+                    values.push(
+                        lhs.checked_mul(rhs)
+                            .ok_or(AggregateLengthError::ArithmeticOverflow)?,
+                    );
                 }
             }
         }
@@ -424,6 +432,10 @@ pub struct AggregateField {
 
 impl AggregateField {
     /// Construct a field with a non-empty name and its value type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] in these cases: a record field name was empty or whitespace-only.
     pub fn new(
         name: impl Into<String>,
         value_type: AggregateValueType,
@@ -519,10 +531,7 @@ pub enum AggregateTypeCompatibility {
 impl AggregateType {
     /// Construct an array aggregate.
     #[must_use]
-    pub fn array(
-        element: AggregateValueType,
-        length: AggregateLength,
-    ) -> Self {
+    pub fn array(element: AggregateValueType, length: AggregateLength) -> Self {
         Self::Array {
             element: Box::new(element),
             length,
@@ -531,7 +540,7 @@ impl AggregateType {
 
     /// Construct a tuple aggregate.
     #[must_use]
-    pub fn tuple(elements: Vec<AggregateValueType>) -> Self {
+    pub const fn tuple(elements: Vec<AggregateValueType>) -> Self {
         Self::Tuple { elements }
     }
 
@@ -539,9 +548,11 @@ impl AggregateType {
     ///
     /// Field order is preserved. Name resolution and language-specific
     /// identifier normalization must already have been handled upstream.
-    pub fn record(
-        fields: Vec<AggregateField>,
-    ) -> Result<Self, AggregateTypeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AggregateTypeError`] in these cases: a record contains the same retained field name more than once.
+    pub fn record(fields: Vec<AggregateField>) -> Result<Self, AggregateTypeError> {
         let mut names: std::collections::HashSet<&str> =
             std::collections::HashSet::with_capacity(fields.len());
 
@@ -567,7 +578,7 @@ impl AggregateType {
 
     /// Return the array extent, or `None` for non-array aggregates.
     #[must_use]
-    pub fn array_length(&self) -> Option<&AggregateLength> {
+    pub const fn array_length(&self) -> Option<&AggregateLength> {
         match self {
             Self::Array { length, .. } => Some(length),
             Self::Tuple { .. } | Self::Record { .. } => None,
@@ -601,10 +612,7 @@ impl AggregateType {
     /// The traversal is iterative so comparisons do not recurse through the
     /// aggregate graph on the Rust call stack.
     #[must_use]
-    pub fn compatibility_with(
-        &self,
-        other: &Self,
-    ) -> AggregateTypeCompatibility {
+    pub fn compatibility_with(&self, other: &Self) -> AggregateTypeCompatibility {
         enum TypePair<'a> {
             Aggregate(&'a AggregateType, &'a AggregateType),
             Value(&'a AggregateValueType, &'a AggregateValueType),
@@ -639,10 +647,7 @@ impl AggregateType {
                         pending.push(TypePair::Value(left_element, right_element));
                     }
 
-                    (
-                        Self::Tuple { elements: left },
-                        Self::Tuple { elements: right },
-                    ) => {
+                    (Self::Tuple { elements: left }, Self::Tuple { elements: right }) => {
                         if left.len() != right.len() {
                             return AggregateTypeCompatibility::Incompatible;
                         }
@@ -654,10 +659,7 @@ impl AggregateType {
                         );
                     }
 
-                    (
-                        Self::Record { fields: left },
-                        Self::Record { fields: right },
-                    ) => {
+                    (Self::Record { fields: left }, Self::Record { fields: right }) => {
                         if left.len() != right.len() {
                             return AggregateTypeCompatibility::Incompatible;
                         }
@@ -702,10 +704,9 @@ impl AggregateType {
                         }
                     }
 
-                    (
-                        AggregateValueType::Aggregate(l),
-                        AggregateValueType::Aggregate(r),
-                    ) => pending.push(TypePair::Aggregate(l, r)),
+                    (AggregateValueType::Aggregate(l), AggregateValueType::Aggregate(r)) => {
+                        pending.push(TypePair::Aggregate(l, r));
+                    }
 
                     (AggregateValueType::Named(l), AggregateValueType::Named(r)) => {
                         if l != r {
@@ -743,9 +744,7 @@ fn length_compatibility(
     }
 
     match (left.as_known(), right.as_known()) {
-        (Some(left), Some(right)) if left != right => {
-            AggregateTypeCompatibility::Incompatible
-        }
+        (Some(left), Some(right)) if left != right => AggregateTypeCompatibility::Incompatible,
         (Some(_), Some(_)) => AggregateTypeCompatibility::Compatible,
         _ => AggregateTypeCompatibility::Indeterminate,
     }
@@ -755,10 +754,8 @@ fn length_compatibility(
 mod tests {
     use super::*;
     use crate::frontend::semantic::domains::hdl::HdlId;
-    use crate::hdl::hdlir::types::logic::{
-        LogicSignedness, LogicStateModel,
-    };
     use crate::hdl::hdlir::types::bit_width::BitWidth;
+    use crate::hdl::hdlir::types::logic::{LogicSignedness, LogicStateModel};
 
     fn logic_bit() -> AggregateValueType {
         AggregateValueType::logic(
@@ -810,24 +807,16 @@ mod tests {
             Err(AggregateLengthError::UnboundSymbol(_))
         ));
 
-        let overflow = AggregateLength::add(
-            AggregateLength::known(u128::MAX),
-            AggregateLength::known(1),
-        )
-        .evaluate(AggregateLengthBudget::new(3), |_| None);
+        let overflow =
+            AggregateLength::add(AggregateLength::known(u128::MAX), AggregateLength::known(1))
+                .evaluate(AggregateLengthBudget::new(3), |_| None);
 
-        assert_eq!(
-            overflow,
-            Err(AggregateLengthError::ArithmeticOverflow)
-        );
+        assert_eq!(overflow, Err(AggregateLengthError::ArithmeticOverflow));
     }
 
     #[test]
     fn reports_budget_exhaustion_without_partial_success() {
-        let expression = AggregateLength::add(
-            AggregateLength::known(1),
-            AggregateLength::known(2),
-        );
+        let expression = AggregateLength::add(AggregateLength::known(1), AggregateLength::known(2));
 
         assert!(matches!(
             expression.evaluate(AggregateLengthBudget::new(1), |_| None),
@@ -864,9 +853,7 @@ mod tests {
 
         assert_eq!(
             AggregateType::record(fields),
-            Err(AggregateTypeError::DuplicateFieldName(
-                "data".to_owned()
-            ))
+            Err(AggregateTypeError::DuplicateFieldName("data".to_owned()))
         );
     }
 
@@ -920,14 +907,8 @@ mod tests {
 
     #[test]
     fn concrete_length_mismatch_is_incompatible() {
-        let left = AggregateType::array(
-            logic_bit(),
-            AggregateLength::known(8),
-        );
-        let right = AggregateType::array(
-            logic_bit(),
-            AggregateLength::known(16),
-        );
+        let left = AggregateType::array(logic_bit(), AggregateLength::known(8));
+        let right = AggregateType::array(logic_bit(), AggregateLength::known(16));
 
         assert_eq!(
             left.compatibility_with(&right),
@@ -937,16 +918,12 @@ mod tests {
 
     #[test]
     fn named_types_use_canonical_identity() {
-        let left = AggregateType::tuple(vec![
-            AggregateValueType::named(
-                HdlId::new("type_a").expect("non-empty identity"),
-            ),
-        ]);
-        let right = AggregateType::tuple(vec![
-            AggregateValueType::named(
-                HdlId::new("type_b").expect("non-empty identity"),
-            ),
-        ]);
+        let left = AggregateType::tuple(vec![AggregateValueType::named(
+            HdlId::new("type_a").expect("non-empty identity"),
+        )]);
+        let right = AggregateType::tuple(vec![AggregateValueType::named(
+            HdlId::new("type_b").expect("non-empty identity"),
+        )]);
 
         assert_eq!(
             left.compatibility_with(&right),

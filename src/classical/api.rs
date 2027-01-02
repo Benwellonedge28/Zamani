@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -98,10 +97,8 @@
 //! Changes require review of existing callers and downstream integrations.
 
 use crate::classical::compatibility::{
-    assess_compatibility as assess_compatibility_contract,
-    CompatibilityDescriptor,
-    CompatibilityProfile,
-    CompatibilityReport,
+    assess_compatibility as assess_compatibility_contract, CompatibilityDescriptor,
+    CompatibilityProfile, CompatibilityReport,
 };
 use crate::classical::config::ClassicalConfig;
 use crate::classical::error::{ClassicalError, ClassicalResult};
@@ -207,10 +204,7 @@ mod tests {
     use super::*;
 
     use crate::classical::compatibility::{
-        CompatibilityDescriptor,
-        CompatibilityProfile,
-        CompatibilityStatus,
-        CompatibilityVersion,
+        CompatibilityDescriptor, CompatibilityProfile, CompatibilityStatus, CompatibilityVersion,
     };
     use crate::classical::error::ClassicalErrorKind;
 
@@ -218,16 +212,17 @@ mod tests {
         CompatibilityVersion::new(major, minor, patch)
     }
 
-    fn artifact(
-        required_features: &[&str],
-        optional_features: &[&str],
-    ) -> CompatibilityDescriptor {
+    fn artifact(required_features: &[&str], optional_features: &[&str]) -> CompatibilityDescriptor {
         CompatibilityDescriptor::new(
             "classical.ir",
             version(1, 0, 0),
             version(1, 0, 0),
-            required_features.iter().map(|feature| (*feature).to_owned()),
-            optional_features.iter().map(|feature| (*feature).to_owned()),
+            required_features
+                .iter()
+                .map(|feature| (*feature).to_owned()),
+            optional_features
+                .iter()
+                .map(|feature| (*feature).to_owned()),
         )
         .expect("test artifact must be valid")
     }
@@ -244,13 +239,8 @@ mod tests {
 
     #[test]
     fn compatible_artifact_passes_strict_gate() {
-        let artifact = artifact(
-            &["classical.numeric.checked_arithmetic"],
-            &[],
-        );
-        let consumer = consumer(
-            &["classical.numeric.checked_arithmetic"],
-        );
+        let artifact = artifact(&["classical.numeric.checked_arithmetic"], &[]);
+        let consumer = consumer(&["classical.numeric.checked_arithmetic"]);
 
         let report = require_artifact_compatibility(&artifact, &consumer)
             .expect("compatible artifact must pass");
@@ -262,10 +252,7 @@ mod tests {
 
     #[test]
     fn missing_required_feature_fails_strict_gate() {
-        let artifact = artifact(
-            &["classical.numeric.arbitrary_precision"],
-            &[],
-        );
+        let artifact = artifact(&["classical.numeric.arbitrary_precision"], &[]);
         let consumer = consumer(&[]);
 
         let error = require_artifact_compatibility(&artifact, &consumer)
@@ -277,19 +264,13 @@ mod tests {
 
     #[test]
     fn optional_feature_warning_does_not_fail_strict_gate() {
-        let artifact = artifact(
-            &[],
-            &["classical.numeric.fast_math"],
-        );
+        let artifact = artifact(&[], &["classical.numeric.fast_math"]);
         let consumer = consumer(&[]);
 
         let report = require_artifact_compatibility(&artifact, &consumer)
             .expect("a non-blocking optional-feature warning must not fail");
 
-        assert_eq!(
-            report.status(),
-            CompatibilityStatus::CompatibleWithWarnings,
-        );
+        assert_eq!(report.status(), CompatibilityStatus::CompatibleWithWarnings,);
         assert!(!report.has_blocking_issues());
         assert_eq!(report.issues().len(), 1);
     }
@@ -297,10 +278,7 @@ mod tests {
     #[test]
     fn assessment_preserves_all_report_details() {
         let artifact = artifact(
-            &[
-                "classical.required.alpha",
-                "classical.required.beta",
-            ],
+            &["classical.required.alpha", "classical.required.beta"],
             &["classical.optional.gamma"],
         );
         let consumer = consumer(&[]);
@@ -328,10 +306,7 @@ mod tests {
     #[test]
     fn assessment_is_deterministic_for_identical_inputs() {
         let artifact = artifact(
-            &[
-                "classical.required.z",
-                "classical.required.a",
-            ],
+            &["classical.required.z", "classical.required.a"],
             &["classical.optional.b"],
         );
         let consumer = consumer(&[]);

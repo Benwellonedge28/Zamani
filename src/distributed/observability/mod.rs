@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -442,65 +441,25 @@ pub mod tracing;
 // Event API.
 
 pub use self::events::{
-    CompositeEventSink,
-    DistributedEvent,
-    EventAttributes,
-    EventCategory,
-    EventContext,
-    EventError,
-    EventName,
-    EventOutcome,
-    EventResult,
-    EventSink,
-    EventSubject,
-    EventTimestamp,
-    EventValue,
+    CompositeEventSink, DistributedEvent, EventAttributes, EventCategory, EventContext, EventError,
+    EventName, EventOutcome, EventResult, EventSink, EventSubject, EventTimestamp, EventValue,
 };
 
 // Metrics API.
 
 pub use self::metrics::{
-    LabelName,
-    LabelValue,
-    MetricDescriptor,
-    MetricKind,
-    MetricLabels,
-    MetricName,
-    MetricSeriesSnapshot,
-    MetricSnapshot,
-    MetricSnapshotValue,
-    MetricUnit,
-    MetricsConfig,
-    MetricsError,
-    MetricsRegistry,
-    MetricsResult,
+    LabelName, LabelValue, MetricDescriptor, MetricKind, MetricLabels, MetricName,
+    MetricSeriesSnapshot, MetricSnapshot, MetricSnapshotValue, MetricUnit, MetricsConfig,
+    MetricsError, MetricsRegistry, MetricsResult,
 };
 
 // Tracing API.
 
 pub use self::tracing::{
-    extract_context,
-    inject_context,
-    insert_attribute,
-    AlwaysRecord,
-    CompletedSpan,
-    ExportFailure,
-    ExportResult,
-    PropagateOnly,
-    SamplingDecision,
-    SpanExporter,
-    SpanSampler,
-    SpanStart,
-    SpanStatus,
-    TraceAttributes,
-    TraceContext,
-    TraceError,
-    TraceErrorKind,
-    TraceFlags,
-    TraceResult,
-    TraceValue,
-    Tracer,
-    TRACE_CONTEXT_EXTENSION,
+    extract_context, inject_context, insert_attribute, AlwaysRecord, CompletedSpan, ExportFailure,
+    ExportResult, PropagateOnly, SamplingDecision, SpanExporter, SpanSampler, SpanStart,
+    SpanStatus, TraceAttributes, TraceContext, TraceError, TraceErrorKind, TraceFlags, TraceResult,
+    TraceValue, Tracer, TRACE_CONTEXT_EXTENSION,
 };
 
 // =============================================================================
@@ -516,11 +475,9 @@ mod tests {
     /// Verify that the event module is publicly composed.
     #[test]
     fn event_api_is_available() {
-        let name = EventName::new("planning.feasibility_checked")
-            .expect("valid event name");
+        let name = EventName::new("planning.feasibility_checked").expect("valid event name");
 
-        let timestamp = EventTimestamp::new(1, 0)
-            .expect("valid timestamp");
+        let timestamp = EventTimestamp::new(1, 0).expect("valid timestamp");
 
         let event = DistributedEvent::new(
             EventCategory::Planning,
@@ -537,31 +494,21 @@ mod tests {
     /// Verify that the metrics module is publicly composed.
     #[test]
     fn metrics_api_is_available() {
-        let registry = MetricsRegistry::new(
-            MetricsConfig::unlimited(),
-        );
+        let registry = MetricsRegistry::new(MetricsConfig::unlimited());
 
-        assert_eq!(
-            registry.series_count().expect("valid registry"),
-            0
-        );
+        assert_eq!(registry.series_count().expect("valid registry"), 0);
     }
 
     /// Verify that the tracing module is publicly composed.
     #[test]
     fn tracing_api_is_available() {
-        let tracer = Tracer::with_fresh_namespace(
-            Arc::new(PropagateOnly),
-        );
+        let tracer = Tracer::with_fresh_namespace(Arc::new(PropagateOnly));
 
         let span = tracer
             .start_root("zamani.distributed.root")
             .expect("valid root span");
 
-        assert_eq!(
-            span.sampling_decision(),
-            SamplingDecision::PropagateOnly
-        );
+        assert_eq!(span.sampling_decision(), SamplingDecision::PropagateOnly);
 
         assert!(span.end_ok().expect("span completion").is_none());
     }
@@ -569,13 +516,11 @@ mod tests {
     /// Verify that public modules remain accessible independently.
     #[test]
     fn child_module_namespaces_are_available() {
-        let _event_module =
-            events::EventCategory::Execution;
-
-        let _metric_module =
-            metrics::MetricKind::Counter;
-
-        let _trace_module =
-            tracing::SpanStatus::Ok;
+        assert_eq!(
+            events::EventCategory::Execution,
+            events::EventCategory::Execution
+        );
+        assert_eq!(metrics::MetricKind::Counter, metrics::MetricKind::Counter);
+        assert_eq!(tracing::SpanStatus::Ok, tracing::SpanStatus::Ok);
     }
 }

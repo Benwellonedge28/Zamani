@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -89,12 +88,7 @@ use std::fmt;
 use crate::zuir::ids::{ModuleId, SymbolId};
 
 use crate::zuir::values::symbols::{
-    Symbol,
-    SymbolKind,
-    SymbolLinkage,
-    SymbolRef,
-    SymbolState,
-    SymbolVisibility,
+    Symbol, SymbolKind, SymbolLinkage, SymbolRef, SymbolState, SymbolVisibility,
 };
 
 // ============================================================================
@@ -167,17 +161,12 @@ impl SymbolDefinition {
     ///
     /// Local symbol validation is performed immediately.
     /// Complete-program semantic validation remains upstream.
-    pub fn new(
-        unit: LinkUnitId,
-        symbol: Symbol,
-    ) -> SymbolLinkResult<Self> {
+    pub fn new(unit: LinkUnitId, symbol: Symbol) -> SymbolLinkResult<Self> {
         symbol
             .validate()
-            .map_err(|error| {
-                SymbolLinkError::InvalidSymbol {
-                    unit: unit.clone(),
-                    reason: error.to_string(),
-                }
+            .map_err(|error| SymbolLinkError::InvalidSymbol {
+                unit: unit.clone(),
+                reason: error.to_string(),
             })?;
 
         Ok(Self { unit, symbol })
@@ -244,14 +233,9 @@ impl DefinitionKey {
 /// External symbols participate in the shared external namespace.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 enum LookupKey {
-    Internal {
-        unit: LinkUnitId,
-        name: String,
-    },
+    Internal { unit: LinkUnitId, name: String },
 
-    External {
-        name: String,
-    },
+    External { name: String },
 }
 
 impl LookupKey {
@@ -264,9 +248,7 @@ impl LookupKey {
                 name,
             },
 
-            SymbolLinkage::External
-            | SymbolLinkage::Exported
-            | SymbolLinkage::Weak => {
+            SymbolLinkage::External | SymbolLinkage::Exported | SymbolLinkage::Weak => {
                 Self::External { name }
             }
         }
@@ -393,14 +375,8 @@ impl SymbolIndex {
     ///
     /// Duplicate strong definitions are rejected.
     /// Multiple weak definitions are permitted and resolved deterministically.
-    pub fn insert(
-        &mut self,
-        definition: SymbolDefinition,
-    ) -> SymbolLinkResult<()> {
-        let key = DefinitionKey::new(
-            definition.unit.clone(),
-            definition.id(),
-        );
+    pub fn insert(&mut self, definition: SymbolDefinition) -> SymbolLinkResult<()> {
+        let key = DefinitionKey::new(definition.unit.clone(), definition.id());
 
         if self.definitions.contains_key(&key) {
             return Err(SymbolLinkError::DuplicateSymbolIdentity {
@@ -432,24 +408,14 @@ impl SymbolIndex {
             .checked_add(usize::from(introduces_unit))
             .ok_or(SymbolLinkError::CounterOverflow)?;
 
-        self.check_budget(
-            next_symbol_count,
-            next_name_bytes,
-            next_unit_count,
-        )?;
+        self.check_budget(next_symbol_count, next_name_bytes, next_unit_count)?;
 
-        self.validate_definition_conflicts(
-            &lookup,
-            &definition,
-        )?;
+        self.validate_definition_conflicts(&lookup, &definition)?;
 
         // All fallible validation has completed.
         // The following operations maintain the index invariants.
 
-        self.names
-            .entry(lookup)
-            .or_default()
-            .insert(key.clone());
+        self.names.entry(lookup).or_default().insert(key.clone());
 
         self.units.insert(definition.unit.clone());
 
@@ -464,10 +430,7 @@ impl SymbolIndex {
     ///
     /// The operation is atomic: if any definition fails, the original
     /// index remains unchanged.
-    pub fn insert_all<I>(
-        &mut self,
-        definitions: I,
-    ) -> SymbolLinkResult<()>
+    pub fn insert_all<I>(&mut self, definitions: I) -> SymbolLinkResult<()>
     where
         I: IntoIterator<Item = SymbolDefinition>,
     {
@@ -492,11 +455,7 @@ impl SymbolIndex {
         name_bytes: usize,
         units: usize,
     ) -> SymbolLinkResult<()> {
-        if self
-            .budget
-            .max_symbols
-            .is_some_and(|limit| symbols > limit)
-        {
+        if self.budget.max_symbols.is_some_and(|limit| symbols > limit) {
             return Err(SymbolLinkError::SymbolBudgetExceeded {
                 requested: symbols,
                 limit: self.budget.max_symbols.unwrap_or_default(),
@@ -514,11 +473,7 @@ impl SymbolIndex {
             });
         }
 
-        if self
-            .budget
-            .max_units
-            .is_some_and(|limit| units > limit)
-        {
+        if self.budget.max_units.is_some_and(|limit| units > limit) {
             return Err(SymbolLinkError::UnitBudgetExceeded {
                 requested: units,
                 limit: self.budget.max_units.unwrap_or_default(),
@@ -542,18 +497,14 @@ impl SymbolIndex {
                 return Err(SymbolLinkError::IndexCorruption);
             };
 
-            if !Self::is_definition(existing)
-                || !Self::is_definition(incoming)
-            {
+            if !Self::is_definition(existing) || !Self::is_definition(incoming) {
                 continue;
             }
 
             let existing_linkage = existing.linkage();
             let incoming_linkage = incoming.linkage();
 
-            if existing_linkage == SymbolLinkage::Weak
-                || incoming_linkage == SymbolLinkage::Weak
-            {
+            if existing_linkage == SymbolLinkage::Weak || incoming_linkage == SymbolLinkage::Weak {
                 continue;
             }
 
@@ -570,8 +521,7 @@ impl SymbolIndex {
     fn is_definition(definition: &SymbolDefinition) -> bool {
         matches!(
             definition.state(),
-            SymbolState::Defined
-                | SymbolState::ExternallyDefined
+            SymbolState::Defined | SymbolState::ExternallyDefined
         )
     }
 
@@ -585,10 +535,7 @@ impl SymbolIndex {
     ///
     /// Strong definitions take precedence over weak definitions.
     /// Multiple weak definitions are resolved by compilation-unit ordering.
-    pub fn resolve_external(
-        &self,
-        name: &str,
-    ) -> SymbolLinkResult<Option<&SymbolDefinition>> {
+    pub fn resolve_external(&self, name: &str) -> SymbolLinkResult<Option<&SymbolDefinition>> {
         let lookup = LookupKey::External {
             name: name.to_owned(),
         };
@@ -617,10 +564,7 @@ impl SymbolIndex {
         self.resolve_external(name)
     }
 
-    fn resolve_key(
-        &self,
-        lookup: &LookupKey,
-    ) -> SymbolLinkResult<Option<&SymbolDefinition>> {
+    fn resolve_key(&self, lookup: &LookupKey) -> SymbolLinkResult<Option<&SymbolDefinition>> {
         let Some(keys) = self.names.get(lookup) else {
             return Ok(None);
         };
@@ -645,23 +589,15 @@ impl SymbolIndex {
                     }
                 }
 
-                SymbolLinkage::Internal
-                | SymbolLinkage::External
-                | SymbolLinkage::Exported => {
+                SymbolLinkage::Internal | SymbolLinkage::External | SymbolLinkage::Exported => {
                     if strong.is_some() {
-                        return Err(
-                            SymbolLinkError::DuplicateStrongDefinition {
-                                name: definition.name(),
-                                first_unit: strong
-                                    .map(|value: &SymbolDefinition| {
-                                        value.unit.clone()
-                                    })
-                                    .unwrap_or_else(|| {
-                                        definition.unit.clone()
-                                    }),
-                                second_unit: definition.unit.clone(),
-                            },
-                        );
+                        return Err(SymbolLinkError::DuplicateStrongDefinition {
+                            name: definition.name(),
+                            first_unit: strong
+                                .map(|value: &SymbolDefinition| value.unit.clone())
+                                .unwrap_or_else(|| definition.unit.clone()),
+                            second_unit: definition.unit.clone(),
+                        });
                     }
 
                     strong = Some(definition);
@@ -681,18 +617,15 @@ impl SymbolIndex {
         unit: &LinkUnitId,
         reference: &SymbolRef,
     ) -> SymbolLinkResult<&SymbolDefinition> {
-        let key = DefinitionKey::new(
-            unit.clone(),
-            reference.id,
-        );
+        let key = DefinitionKey::new(unit.clone(), reference.id);
 
-        let definition = self
-            .definitions
-            .get(&key)
-            .ok_or_else(|| SymbolLinkError::UnresolvedSymbol {
-                unit: unit.clone(),
-                id: reference.id,
-            })?;
+        let definition =
+            self.definitions
+                .get(&key)
+                .ok_or_else(|| SymbolLinkError::UnresolvedSymbol {
+                    unit: unit.clone(),
+                    id: reference.id,
+                })?;
 
         if let Some(expected) = reference.expected_kind {
             if definition.symbol().kind != expected {
@@ -708,14 +641,8 @@ impl SymbolIndex {
     }
 
     /// Return a definition by its unit-scoped identity.
-    pub fn get(
-        &self,
-        unit: &LinkUnitId,
-        id: SymbolId,
-    ) -> Option<&SymbolDefinition> {
-        self.definitions.get(
-            &DefinitionKey::new(unit.clone(), id)
-        )
+    pub fn get(&self, unit: &LinkUnitId, id: SymbolId) -> Option<&SymbolDefinition> {
+        self.definitions.get(&DefinitionKey::new(unit.clone(), id))
     }
 
     // ------------------------------------------------------------------------
@@ -725,9 +652,7 @@ impl SymbolIndex {
     /// Return external declarations that do not have a matching definition.
     ///
     /// Internal declarations are not treated as cross-unit imports.
-    pub fn undefined_external_symbols(
-        &self,
-    ) -> SymbolLinkResult<Vec<&SymbolDefinition>> {
+    pub fn undefined_external_symbols(&self) -> SymbolLinkResult<Vec<&SymbolDefinition>> {
         let mut result = Vec::new();
 
         for definition in self.definitions.values() {
@@ -742,10 +667,7 @@ impl SymbolIndex {
                 continue;
             }
 
-            if self
-                .resolve_external(&definition.name())?
-                .is_none()
-            {
+            if self.resolve_external(&definition.name())?.is_none() {
                 result.push(definition);
             }
         }
@@ -760,16 +682,12 @@ impl SymbolIndex {
     /// Return externally visible definitions.
     ///
     /// Source-level visibility remains distinct from linkage.
-    pub fn exported_symbols(
-        &self,
-    ) -> Vec<&SymbolDefinition> {
+    pub fn exported_symbols(&self) -> Vec<&SymbolDefinition> {
         self.definitions
             .values()
             .filter(|definition| {
-                definition.symbol().visibility
-                    == SymbolVisibility::Public
-                    && definition.linkage()
-                        != SymbolLinkage::Internal
+                definition.symbol().visibility == SymbolVisibility::Public
+                    && definition.linkage() != SymbolLinkage::Internal
                     && Self::is_definition(definition)
             })
             .collect()
@@ -832,16 +750,12 @@ impl SymbolIndex {
     // ------------------------------------------------------------------------
 
     /// Iterate over all definitions in deterministic order.
-    pub fn definitions(
-        &self,
-    ) -> impl Iterator<Item = &SymbolDefinition> {
+    pub fn definitions(&self) -> impl Iterator<Item = &SymbolDefinition> {
         self.definitions.values()
     }
 
     /// Iterate over compilation-unit identities.
-    pub fn units(
-        &self,
-    ) -> impl Iterator<Item = &LinkUnitId> {
+    pub fn units(&self) -> impl Iterator<Item = &LinkUnitId> {
         self.units.iter()
     }
 
@@ -858,26 +772,19 @@ impl SymbolIndex {
 
         let mut expected_units = BTreeSet::new();
 
-        let mut expected_names: BTreeMap<
-            LookupKey,
-            BTreeSet<DefinitionKey>,
-        > = BTreeMap::new();
+        let mut expected_names: BTreeMap<LookupKey, BTreeSet<DefinitionKey>> = BTreeMap::new();
 
         for (key, definition) in &self.definitions {
-            if key.unit != definition.unit
-                || key.id != definition.id()
-            {
+            if key.unit != definition.unit || key.id != definition.id() {
                 return Err(SymbolLinkError::IndexCorruption);
             }
 
             definition
                 .symbol()
                 .validate()
-                .map_err(|error| {
-                    SymbolLinkError::InvalidSymbol {
-                        unit: definition.unit.clone(),
-                        reason: error.to_string(),
-                    }
+                .map_err(|error| SymbolLinkError::InvalidSymbol {
+                    unit: definition.unit.clone(),
+                    reason: error.to_string(),
                 })?;
 
             calculated_name_bytes = calculated_name_bytes
@@ -899,11 +806,7 @@ impl SymbolIndex {
             return Err(SymbolLinkError::IndexCorruption);
         }
 
-        self.check_budget(
-            self.definitions.len(),
-            self.name_bytes,
-            self.units.len(),
-        )?;
+        self.check_budget(self.definitions.len(), self.name_bytes, self.units.len())?;
 
         Ok(())
     }
@@ -1013,17 +916,11 @@ impl fmt::Display for SymbolLinkError {
             }
 
             Self::InvalidSymbol { unit, reason } => {
-                write!(
-                    f,
-                    "invalid symbol in compilation unit '{unit}': {reason}"
-                )
+                write!(f, "invalid symbol in compilation unit '{unit}': {reason}")
             }
 
             Self::DuplicateSymbolIdentity { unit, id } => {
-                write!(
-                    f,
-                    "duplicate symbol identity '{id:?}' in unit '{unit}'"
-                )
+                write!(f, "duplicate symbol identity '{id:?}' in unit '{unit}'")
             }
 
             Self::DuplicateStrongDefinition {
@@ -1039,10 +936,7 @@ impl fmt::Display for SymbolLinkError {
             }
 
             Self::UnresolvedSymbol { unit, id } => {
-                write!(
-                    f,
-                    "unresolved symbol '{id:?}' requested by '{unit}'"
-                )
+                write!(f, "unresolved symbol '{id:?}' requested by '{unit}'")
             }
 
             Self::SymbolKindMismatch {
@@ -1108,16 +1002,10 @@ mod tests {
         LinkUnitId::new(name).expect("valid unit")
     }
 
-    fn symbol(
-        id: u128,
-        name: &str,
-        linkage: SymbolLinkage,
-        state: SymbolState,
-    ) -> Symbol {
+    fn symbol(id: u128, name: &str, linkage: SymbolLinkage, state: SymbolState) -> Symbol {
         let id = SymbolId::new(id).expect("nonzero symbol ID");
 
-        let name = QualifiedName::parse(name)
-            .expect("valid qualified name");
+        let name = QualifiedName::parse(name).expect("valid qualified name");
 
         Symbol::new(id, name, SymbolKind::Function)
             .with_visibility(SymbolVisibility::Public)
@@ -1132,68 +1020,65 @@ mod tests {
         linkage: SymbolLinkage,
         state: SymbolState,
     ) -> SymbolDefinition {
-        SymbolDefinition::new(
-            unit(unit_name),
-            symbol(id, name, linkage, state),
-        )
-        .expect("valid definition")
+        SymbolDefinition::new(unit(unit_name), symbol(id, name, linkage, state))
+            .expect("valid definition")
     }
 
     #[test]
     fn inserts_and_resolves_external_definition() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::calculate",
-            SymbolLinkage::External,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::calculate",
+                SymbolLinkage::External,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
-        assert!(
-            index.resolve_external("math::calculate")
-                .unwrap()
-                .is_some()
-        );
+        assert!(index.resolve_external("math::calculate").unwrap().is_some());
     }
 
     #[test]
     fn internal_symbols_are_unit_scoped() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "internal::helper",
-            SymbolLinkage::Internal,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "internal::helper",
+                SymbolLinkage::Internal,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
-        assert!(
-            index.resolve(&unit("module_a"), "internal::helper")
-                .unwrap()
-                .is_some()
-        );
+        assert!(index
+            .resolve(&unit("module_a"), "internal::helper")
+            .unwrap()
+            .is_some());
 
-        assert!(
-            index.resolve(&unit("module_b"), "internal::helper")
-                .unwrap()
-                .is_none()
-        );
+        assert!(index
+            .resolve(&unit("module_b"), "internal::helper")
+            .unwrap()
+            .is_none());
     }
 
     #[test]
     fn duplicate_strong_definitions_are_rejected() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::calculate",
-            SymbolLinkage::External,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::calculate",
+                SymbolLinkage::External,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
         let result = index.insert(definition(
             "module_b",
@@ -1213,88 +1098,88 @@ mod tests {
     fn weak_definitions_can_coexist() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_b",
-            2,
-            "math::optional",
-            SymbolLinkage::Weak,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_b",
+                2,
+                "math::optional",
+                SymbolLinkage::Weak,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::optional",
-            SymbolLinkage::Weak,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::optional",
+                SymbolLinkage::Weak,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
-        assert!(index
-            .resolve_external("math::optional")
-            .unwrap()
-            .is_some());
+        assert!(index.resolve_external("math::optional").unwrap().is_some());
     }
 
     #[test]
     fn strong_definition_overrides_weak_definition() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::calculate",
-            SymbolLinkage::Weak,
-            SymbolState::Defined,
-        )).unwrap();
-
-        index.insert(definition(
-            "module_b",
-            2,
-            "math::calculate",
-            SymbolLinkage::External,
-            SymbolState::Defined,
-        )).unwrap();
-
-        let resolved = index
-            .resolve_external("math::calculate")
-            .unwrap()
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::calculate",
+                SymbolLinkage::Weak,
+                SymbolState::Defined,
+            ))
             .unwrap();
 
-        assert_eq!(
-            resolved.linkage(),
-            SymbolLinkage::External
-        );
+        index
+            .insert(definition(
+                "module_b",
+                2,
+                "math::calculate",
+                SymbolLinkage::External,
+                SymbolState::Defined,
+            ))
+            .unwrap();
+
+        let resolved = index.resolve_external("math::calculate").unwrap().unwrap();
+
+        assert_eq!(resolved.linkage(), SymbolLinkage::External);
     }
 
     #[test]
     fn declarations_are_reported_as_undefined() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::external",
-            SymbolLinkage::External,
-            SymbolState::Declared,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::external",
+                SymbolLinkage::External,
+                SymbolState::Declared,
+            ))
+            .unwrap();
 
-        assert_eq!(
-            index.undefined_external_symbols().unwrap().len(),
-            1
-        );
+        assert_eq!(index.undefined_external_symbols().unwrap().len(), 1);
     }
 
     #[test]
     fn duplicate_identity_is_rejected() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::first",
-            SymbolLinkage::Internal,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::first",
+                SymbolLinkage::Internal,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
         let result = index.insert(definition(
             "module_a",
@@ -1314,13 +1199,15 @@ mod tests {
     fn insertion_batch_is_atomic() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::calculate",
-            SymbolLinkage::External,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::calculate",
+                SymbolLinkage::External,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
         let result = index.insert_all(vec![
             definition(
@@ -1347,15 +1234,18 @@ mod tests {
     fn removal_preserves_index_consistency() {
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::calculate",
-            SymbolLinkage::External,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::calculate",
+                SymbolLinkage::External,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
-        let removed = index.remove(&unit("module_a"), SymbolId::new(1).unwrap())
+        let removed = index
+            .remove(&unit("module_a"), SymbolId::new(1).unwrap())
             .unwrap();
 
         assert!(removed.is_some());
@@ -1365,21 +1255,17 @@ mod tests {
 
     #[test]
     fn configured_budgets_are_enforced() {
-        let mut index = SymbolIndex::with_budget(
-            SymbolIndexBudget::new(
-                Some(1),
-                None,
-                None,
-            )
-        );
+        let mut index = SymbolIndex::with_budget(SymbolIndexBudget::new(Some(1), None, None));
 
-        index.insert(definition(
-            "module_a",
-            1,
-            "math::first",
-            SymbolLinkage::Internal,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                "math::first",
+                SymbolLinkage::Internal,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
         let result = index.insert(definition(
             "module_a",
@@ -1397,20 +1283,19 @@ mod tests {
 
     #[test]
     fn large_symbol_names_are_not_artificially_limited() {
-        let long_name = format!(
-            "domain::{}",
-            "x".repeat(16_384)
-        );
+        let long_name = format!("domain::{}", "x".repeat(16_384));
 
         let mut index = SymbolIndex::new();
 
-        index.insert(definition(
-            "module_a",
-            1,
-            &long_name,
-            SymbolLinkage::Internal,
-            SymbolState::Defined,
-        )).unwrap();
+        index
+            .insert(definition(
+                "module_a",
+                1,
+                &long_name,
+                SymbolLinkage::Internal,
+                SymbolState::Defined,
+            ))
+            .unwrap();
 
         assert_eq!(index.len(), 1);
     }

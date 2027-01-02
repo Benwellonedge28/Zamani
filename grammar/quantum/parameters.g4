@@ -484,7 +484,7 @@ quantumParameterDefault
  * Constraint satisfiability belongs to semantic analysis.
  */
 quantumParameterConstraint
-    : K_WHERE
+    : WHERE
       expression
     ;
 
@@ -742,7 +742,7 @@ quantumParameterSet
  * subsystem.
  */
 quantumParameterSubstitution
-    : K_SUBSTITUTE
+    : SUBSTITUTE
       identifier
       ASSIGN
       quantumParameterExpression
@@ -763,7 +763,7 @@ quantumParameterSubstitution
  * This rule only establishes the parameter-specialization boundary.
  */
 quantumParameterSpecialization
-    : K_SPECIALIZE
+    : SPECIALIZE
       quantumParameterSpecializationTarget
       quantumOperationArgumentList?
     ;
@@ -797,7 +797,7 @@ quantumParameterSpecializationTarget
  */
 quantumParameterSweep
     : identifier
-      K_IN
+      IN
       quantumParameterExpression
     ;
 
@@ -841,10 +841,10 @@ quantumParameterSweepList
  * remain downstream.
  */
 quantumParameterizedOperationSweep
-    : K_SWEEP
+    : SWEEP
       quantumParameterSpecializationTarget
       quantumOperationArgumentList?
-      K_OVER
+      OVER
       LBRACE
       quantumParameterSweepList?
       RBRACE
@@ -872,7 +872,7 @@ quantumParameterizedOperationSweep
  * The semantic/compiler layer chooses a valid implementation.
  */
 quantumParameterGradientRequest
-    : K_GRADIENT
+    : GRADIENT
       identifier
     ;
 

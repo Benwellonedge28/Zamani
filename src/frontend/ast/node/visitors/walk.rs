@@ -184,22 +184,22 @@ use std::collections::HashSet;
 
 use super::visitor::{AstVisitor, VisitControl};
 
-use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::node::Node;
+use crate::frontend::ast::node::node_id::NodeId;
 
 // =============================================================================
 // Public result/error types
 // =============================================================================
 
 /// Result returned by AST traversal.
-pub type WalkResult<T, E> = Result<T, WalkError<E>>;
+pub type WalkResult<T, E, P = core::convert::Infallible> = Result<T, WalkError<E, P>>;
 
 /// Errors produced by the traversal engine.
 ///
 /// Visitor errors are preserved rather than converted into traversal-specific
 /// errors so callers can recover the original visitor error.
 #[derive(Debug, PartialEq, Eq)]
-pub enum WalkError<E> {
+pub enum WalkError<E, P = core::convert::Infallible> {
     /// The provider could not resolve a referenced node.
     MissingNode {
         /// ID that could not be resolved.
@@ -246,9 +246,12 @@ pub enum WalkError<E> {
 
     /// The visitor returned an error.
     Visitor(E),
+
+    /// The node provider failed while listing a node's children.
+    Provider(P),
 }
 
-impl<E: fmt::Display> fmt::Display for WalkError<E> {
+impl<E: fmt::Display, P: fmt::Display> fmt::Display for WalkError<E, P> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingNode { id } => {
@@ -279,12 +282,25 @@ impl<E: fmt::Display> fmt::Display for WalkError<E> {
             Self::Cancelled => formatter.write_str("AST traversal was cancelled"),
 
             Self::Visitor(error) => write!(formatter, "AST visitor failed: {error}"),
+
+            Self::Provider(error) => write!(formatter, "AST provider failed: {error}"),
         }
     }
 }
 
-impl<E: std::error::Error + 'static> std::error::Error for WalkError<E> {}
-
+impl<E, P> std::error::Error for WalkError<E, P>
+where
+    E: std::error::Error + 'static,
+    P: std::error::Error + 'static,
+{
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Visitor(error) => Some(error),
+            Self::Provider(error) => Some(error),
+            _ => None,
+        }
+    }
+}
 
 // =============================================================================
 // Provider contract
@@ -333,6 +349,10 @@ pub trait AstNodeProvider {
     ///
     /// A boxed iterator is intentionally avoided here because AST traversal is
     /// a hot path and should not require heap allocation for every node.
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the node or its children.
     fn children<'a>(
         &'a self,
         id: NodeId,
@@ -341,7 +361,6 @@ pub trait AstNodeProvider {
     /// Provider-specific error.
     type Error;
 }
-
 
 // =============================================================================
 // Traversal configuration
@@ -435,7 +454,6 @@ impl WalkConfig {
     }
 }
 
-
 // =============================================================================
 // Cancellation
 // =============================================================================
@@ -464,7 +482,6 @@ impl Cancellation for NeverCancelled {
         false
     }
 }
-
 
 // =============================================================================
 // Traversal statistics
@@ -511,7 +528,6 @@ impl WalkStatistics {
     }
 }
 
-
 // =============================================================================
 // Internal traversal frames
 // =============================================================================
@@ -525,19 +541,12 @@ impl WalkStatistics {
 #[derive(Debug)]
 enum Frame {
     /// The node is about to be entered.
-    Enter {
-        id: NodeId,
-        depth: usize,
-    },
+    Enter { id: NodeId, depth: usize },
 
     /// The node's children have been visited and the visitor should receive
     /// its exit event.
-    Exit {
-        id: NodeId,
-        depth: usize,
-    },
+    Exit { id: NodeId, depth: usize },
 }
-
 
 // =============================================================================
 // Public traversal API
@@ -583,11 +592,15 @@ enum Frame {
 ///   count.
 ///
 /// The implementation never allocates one Rust stack frame per AST node.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -605,35 +618,37 @@ where
 ///
 /// This is the preferred API for compiler infrastructure that needs explicit
 /// resource governance.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
     config: WalkConfig,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
 {
-    walk_with_config_and_cancellation(
-        provider,
-        root,
-        visitor,
-        config,
-        &NeverCancelled,
-    )
+    walk_with_config_and_cancellation(provider, root, visitor, config, &NeverCancelled)
 }
 
 /// Walks an AST with explicit traversal policy and cancellation.
 ///
 /// This is the most general public traversal entry point.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_with_config_and_cancellation<P, V, C>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
     config: WalkConfig,
     cancellation: &C,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -653,10 +668,7 @@ where
     //
     // `Vec` grows dynamically if required. There is intentionally no fixed
     // traversal stack size.
-    frames.push(Frame::Enter {
-        id: root,
-        depth: 0,
-    });
+    frames.push(Frame::Enter { id: root, depth: 0 });
 
     let mut visited = HashSet::<NodeId>::new();
 
@@ -682,9 +694,7 @@ where
                     return Err(WalkError::RevisitedNode { id });
                 }
 
-                let node = provider
-                    .node(id)
-                    .ok_or(WalkError::MissingNode { id })?;
+                let node = provider.node(id).ok_or(WalkError::MissingNode { id })?;
 
                 // Defensive provider invariant check.
                 //
@@ -694,19 +704,16 @@ where
                     return Err(WalkError::MissingNode { id });
                 }
 
-                statistics.nodes_visited = statistics
-                    .nodes_visited
-                    .checked_add(1)
-                    .ok_or(WalkError::NodeLimitExceeded {
+                statistics.nodes_visited = statistics.nodes_visited.checked_add(1).ok_or(
+                    WalkError::NodeLimitExceeded {
                         visited: usize::MAX,
                         maximum: usize::MAX,
-                    })?;
+                    },
+                )?;
 
                 statistics.maximum_depth = statistics.maximum_depth.max(depth);
 
-                let control = visitor
-                    .enter(node, depth)
-                    .map_err(WalkError::Visitor)?;
+                let control = visitor.enter(node, depth).map_err(WalkError::Visitor)?;
 
                 match control {
                     VisitControl::Stop => {
@@ -714,13 +721,12 @@ where
                     }
 
                     VisitControl::SkipChildren => {
-                        statistics.nodes_skipped = statistics
-                            .nodes_skipped
-                            .checked_add(1)
-                            .ok_or(WalkError::NodeLimitExceeded {
+                        statistics.nodes_skipped = statistics.nodes_skipped.checked_add(1).ok_or(
+                            WalkError::NodeLimitExceeded {
                                 visited: statistics.nodes_visited,
                                 maximum: usize::MAX,
-                            })?;
+                            },
+                        )?;
 
                         // Even when children are skipped, enter/exit symmetry
                         // remains intact.
@@ -728,16 +734,12 @@ where
                     }
 
                     VisitControl::Continue => {
-                        let children = provider
-                            .children(id)
-                            .map_err(|error| WalkError::Provider(error))?;
+                        let children = provider.children(id).map_err(WalkError::Provider)?;
 
                         let mut child_ids = Vec::new();
 
                         for child_id in children {
-                            if config.check_cancellation
-                                && cancellation.is_cancelled()
-                            {
+                            if config.check_cancellation && cancellation.is_cancelled() {
                                 return Err(WalkError::Cancelled);
                             }
 
@@ -782,13 +784,9 @@ where
                     return Err(WalkError::Cancelled);
                 }
 
-                let node = provider
-                    .node(id)
-                    .ok_or(WalkError::MissingNode { id })?;
+                let node = provider.node(id).ok_or(WalkError::MissingNode { id })?;
 
-                visitor
-                    .exit(node, depth)
-                    .map_err(WalkError::Visitor)?;
+                visitor.exit(node, depth).map_err(WalkError::Visitor)?;
             }
         }
     }
@@ -796,13 +794,12 @@ where
     Ok(statistics)
 }
 
-
 // =============================================================================
 // Error adaptation
 // =============================================================================
 
-impl<E> From<ProviderWalkError<E>> for WalkError<E> {
-    fn from(error: ProviderWalkError<E>) -> Self {
+impl<E, P> From<ProviderWalkError<P>> for WalkError<E, P> {
+    fn from(error: ProviderWalkError<P>) -> Self {
         match error {
             ProviderWalkError::MissingNode { id } => Self::MissingNode { id },
             ProviderWalkError::Provider(error) => Self::Provider(error),
@@ -840,17 +837,6 @@ impl<E: fmt::Display> fmt::Display for ProviderWalkError<E> {
     }
 }
 
-/// Converts a provider error into the public walker error.
-///
-/// The provider itself remains responsible for defining the underlying error
-/// type.
-trait ProviderErrorAdapter {
-    type Error;
-
-    fn adapt(self) -> WalkError<Self::Error>;
-}
-
-
 // =============================================================================
 // Traversal helpers
 // =============================================================================
@@ -861,11 +847,15 @@ trait ProviderErrorAdapter {
 /// infrastructure that does not otherwise need a visitor implementation.
 ///
 /// The visitor still receives every event.
+///
+/// # Errors
+///
+/// Returns an error when a node is missing, a configured limit or cancellation stops the walk, a node is revisited, the provider fails, or the visitor fails.
 pub fn walk_statistics<P, V>(
     provider: &P,
     root: NodeId,
     visitor: &mut V,
-) -> WalkResult<WalkStatistics, WalkError<V::Error>>
+) -> WalkResult<WalkStatistics, V::Error, P::Error>
 where
     P: AstNodeProvider,
     V: AstVisitor,
@@ -877,19 +867,13 @@ where
 /// policy.
 ///
 /// This is useful for preflight validation before an expensive semantic pass.
-pub fn can_walk<P, V>(
-    provider: &P,
-    root: NodeId,
-    visitor: &mut V,
-    config: WalkConfig,
-) -> bool
+pub fn can_walk<P, V>(provider: &P, root: NodeId, visitor: &mut V, config: WalkConfig) -> bool
 where
     P: AstNodeProvider,
     V: AstVisitor,
 {
     walk_with_config(provider, root, visitor, config).is_ok()
 }
-
 
 // =============================================================================
 // Compile-time contract checks
@@ -917,11 +901,7 @@ mod tests {
             }
         }
 
-        fn insert(
-            &mut self,
-            id: NodeId,
-            children: Vec<NodeId>,
-        ) {
+        fn insert(&mut self, id: NodeId, children: Vec<NodeId>) {
             let node = Node::new(
                 id,
                 NodeKind::core(CoreNodeKind::Program),
@@ -964,20 +944,12 @@ mod tests {
     impl AstVisitor for RecordingVisitor {
         type Error = core::convert::Infallible;
 
-        fn enter(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<VisitControl, Self::Error> {
+        fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
             self.entered.push(node.id());
             Ok(VisitControl::Continue)
         }
 
-        fn exit(
-            &mut self,
-            node: &Node,
-            _depth: usize,
-        ) -> Result<(), Self::Error> {
+        fn exit(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
             self.exited.push(node.id());
             Ok(())
         }
@@ -992,32 +964,18 @@ mod tests {
 
         let mut provider = TestProvider::new();
 
-        provider.insert(
-            root,
-            vec![first, second, third],
-        );
+        provider.insert(root, vec![first, second, third]);
         provider.insert(first, Vec::new());
         provider.insert(second, Vec::new());
         provider.insert(third, Vec::new());
 
         let mut visitor = RecordingVisitor::default();
 
-        let statistics = walk(
-            &provider,
-            root,
-            &mut visitor,
-        )
-        .expect("walk should succeed");
+        let statistics = walk(&provider, root, &mut visitor).expect("walk should succeed");
 
-        assert_eq!(
-            visitor.entered,
-            vec![root, first, second, third]
-        );
+        assert_eq!(visitor.entered, vec![root, first, second, third]);
 
-        assert_eq!(
-            visitor.exited,
-            vec![first, second, third, root]
-        );
+        assert_eq!(visitor.exited, vec![first, second, third, root]);
 
         assert_eq!(statistics.nodes_visited, 4);
         assert_eq!(statistics.edges_visited, 3);
@@ -1034,11 +992,7 @@ mod tests {
         impl AstVisitor for SkipVisitor {
             type Error = core::convert::Infallible;
 
-            fn enter(
-                &mut self,
-                node: &Node,
-                _depth: usize,
-            ) -> Result<VisitControl, Self::Error> {
+            fn enter(&mut self, node: &Node, _depth: usize) -> Result<VisitControl, Self::Error> {
                 self.entered.push(node.id());
 
                 if self.entered.len() == 1 {
@@ -1048,11 +1002,7 @@ mod tests {
                 }
             }
 
-            fn exit(
-                &mut self,
-                node: &Node,
-                _depth: usize,
-            ) -> Result<(), Self::Error> {
+            fn exit(&mut self, node: &Node, _depth: usize) -> Result<(), Self::Error> {
                 self.exited.push(node.id());
                 Ok(())
             }
@@ -1071,8 +1021,7 @@ mod tests {
             exited: Vec::new(),
         };
 
-        walk(&provider, root, &mut visitor)
-            .expect("walk should succeed");
+        walk(&provider, root, &mut visitor).expect("walk should succeed");
 
         assert_eq!(visitor.entered, vec![root]);
         assert_eq!(visitor.exited, vec![root]);
@@ -1090,11 +1039,7 @@ mod tests {
 
         let mut visitor = RecordingVisitor::default();
 
-        let result = walk(
-            &provider,
-            root,
-            &mut visitor,
-        );
+        let result = walk(&provider, root, &mut visitor);
 
         assert!(matches!(
             result,

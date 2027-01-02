@@ -61,12 +61,16 @@
 //!
 //! `learning/strategy.rs` answers:
 //!
-//!     "Given the currently available evidence, which already-defined
-//!      resilience strategies should the planner consider first?"
+//! ```text
+//! "Given the currently available evidence, which already-defined
+//!  resilience strategies should the planner consider first?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "How do I perform the recovery?"
+//! ```text
+//! "How do I perform the recovery?"
+//! ```
 //!
 //! That second question belongs to `planning`, `adaptation`, `recovery`,
 //! `mitigation`, `QEC`, `routing`, `scheduling`, or the appropriate
@@ -202,8 +206,7 @@ use std::fmt;
 use std::sync::Arc;
 
 /// Stable semantic schema identifier.
-pub const LEARNED_STRATEGY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.learning.strategy";
+pub const LEARNED_STRATEGY_SCHEMA_ID: &str = "zamani.quantum.resilience.learning.strategy";
 
 /// Current semantic schema version.
 ///
@@ -223,6 +226,10 @@ impl StrategyId {
     ///
     /// Empty or whitespace-only IDs are rejected because they cannot provide
     /// stable provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyIdError`] in these cases: the identifier was empty or whitespace-only.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, StrategyIdError> {
         let value = value.into();
 
@@ -411,7 +418,7 @@ impl fmt::Display for EvidenceTrust {
 /// The value is guaranteed to be finite and within `[0, 1]`.
 ///
 /// This type prevents NaN and infinity from contaminating strategy ordering.
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Probability(f64);
 
 impl Probability {
@@ -422,6 +429,10 @@ impl Probability {
     pub const ONE: Self = Self(1.0);
 
     /// Creates a probability after validating its domain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProbabilityError`] in these cases: the supplied value was NaN or infinite; the supplied value was outside `[0, 1]`.
     pub fn new(value: f64) -> Result<Self, ProbabilityError> {
         if !value.is_finite() {
             return Err(ProbabilityError::NonFinite);
@@ -440,7 +451,11 @@ impl Probability {
     /// point output may have tiny numerical excursions outside the legal range.
     ///
     /// Non-finite values are rejected instead of being silently converted.
-    pub fn clamped(value: f64) -> Result<Self, ProbabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProbabilityError`] in these cases: the supplied value was NaN or infinite.
+    pub const fn clamped(value: f64) -> Result<Self, ProbabilityError> {
         if !value.is_finite() {
             return Err(ProbabilityError::NonFinite);
         }
@@ -463,11 +478,15 @@ impl Default for Probability {
 
 impl Eq for Probability {}
 
+impl PartialOrd for Probability {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl Ord for Probability {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.0
-            .partial_cmp(&other.0)
-            .unwrap_or(Ordering::Equal)
+        self.0.partial_cmp(&other.0).unwrap_or(Ordering::Equal)
     }
 }
 
@@ -496,12 +515,16 @@ impl std::error::Error for ProbabilityError {}
 ///
 /// Utility is deliberately not restricted to `[0, 1]` because different
 /// objectives may combine benefits and costs.
-#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Utility(f64);
 
 impl Utility {
     /// Creates a finite utility value.
-    pub fn new(value: f64) -> Result<Self, UtilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`UtilityError`] in these cases: the supplied value was NaN or infinite.
+    pub const fn new(value: f64) -> Result<Self, UtilityError> {
         if !value.is_finite() {
             return Err(UtilityError::NonFinite);
         }
@@ -518,11 +541,15 @@ impl Utility {
 
 impl Eq for Utility {}
 
+impl PartialOrd for Utility {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
 impl Ord for Utility {
     fn cmp(&self, other: &Self) -> Ordering {
-        self.0
-            .partial_cmp(&other.0)
-            .unwrap_or(Ordering::Equal)
+        self.0.partial_cmp(&other.0).unwrap_or(Ordering::Equal)
     }
 }
 
@@ -562,6 +589,10 @@ pub struct StrategyDescriptor {
 
 impl StrategyDescriptor {
     /// Creates a strategy descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyDescriptorError`] in these cases: the display label is empty.
     pub fn new(
         id: StrategyId,
         kind: StrategyKind,
@@ -578,7 +609,7 @@ impl StrategyDescriptor {
 
     /// Returns the stable strategy ID.
     #[must_use]
-    pub fn id(&self) -> &StrategyId {
+    pub const fn id(&self) -> &StrategyId {
         &self.id
     }
 
@@ -622,7 +653,7 @@ impl std::error::Error for StrategyDescriptorError {}
 ///
 /// This prevents a highly confident prediction from being confused with a
 /// high probability of success.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct StrategyPrediction {
     success_probability: Probability,
     confidence: Probability,
@@ -631,6 +662,7 @@ pub struct StrategyPrediction {
 
 impl StrategyPrediction {
     /// Creates a validated prediction.
+    #[must_use]
     pub const fn new(
         success_probability: Probability,
         confidence: Probability,
@@ -675,7 +707,7 @@ impl Default for StrategyPrediction {
 /// Historical evidence for a strategy.
 ///
 /// Only verified outcomes are allowed to influence the normal learned score.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HistoricalEvidence {
     /// Number of verified successful observations.
     successes: u64,
@@ -692,6 +724,7 @@ pub struct HistoricalEvidence {
 
 impl HistoricalEvidence {
     /// Creates historical evidence.
+    #[must_use]
     pub const fn new(
         successes: u64,
         failures: u64,
@@ -740,6 +773,10 @@ impl HistoricalEvidence {
     ///
     /// No fixed sample-size assumption is made.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn success_rate(self) -> Probability {
         let total = self.successes.saturating_add(self.failures);
 
@@ -794,6 +831,10 @@ impl StrategyWeights {
     ///
     /// Weights may be positive or negative, allowing a caller to express
     /// objective direction explicitly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategyWeightsError`] in these cases: one or more supplied weights were NaN or infinite.
     pub fn new(
         success: f64,
         confidence: f64,
@@ -896,6 +937,7 @@ pub struct StrategySafety {
 
 impl StrategySafety {
     /// Creates a safety configuration.
+    #[must_use]
     pub const fn new(
         allow_unverified_evidence: bool,
         allow_terminal_strategies: bool,
@@ -983,7 +1025,7 @@ impl fmt::Display for StrategyEligibility {
 ///
 /// The selector does not inspect hardware or quantum IR directly. Those
 /// subsystems provide eligibility/evidence through the planner-facing contract.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StrategyCandidate {
     descriptor: StrategyDescriptor,
     prediction: StrategyPrediction,
@@ -994,7 +1036,8 @@ pub struct StrategyCandidate {
 
 impl StrategyCandidate {
     /// Creates a candidate.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         descriptor: StrategyDescriptor,
         prediction: StrategyPrediction,
         history: HistoricalEvidence,
@@ -1019,7 +1062,7 @@ impl StrategyCandidate {
     }
 
     #[must_use]
-    pub fn descriptor(&self) -> &StrategyDescriptor {
+    pub const fn descriptor(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
@@ -1061,7 +1104,8 @@ pub struct StrategySelectionConfig {
 
 impl StrategySelectionConfig {
     /// Creates a validated selection configuration.
-    pub fn new(
+    #[must_use]
+    pub const fn new(
         weights: StrategyWeights,
         safety: StrategySafety,
         minimum_prediction_confidence: Probability,
@@ -1151,7 +1195,7 @@ impl fmt::Display for ExclusionReason {
 }
 
 /// The result of ranking one eligible strategy.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RankedStrategy {
     descriptor: StrategyDescriptor,
     score: Utility,
@@ -1162,7 +1206,7 @@ pub struct RankedStrategy {
 
 impl RankedStrategy {
     #[must_use]
-    pub fn descriptor(&self) -> &StrategyDescriptor {
+    pub const fn descriptor(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
@@ -1190,7 +1234,7 @@ impl RankedStrategy {
 /// An excluded candidate retained for auditability.
 ///
 /// The selector never silently drops a candidate.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ExcludedStrategy {
     descriptor: StrategyDescriptor,
     reason: ExclusionReason,
@@ -1198,7 +1242,7 @@ pub struct ExcludedStrategy {
 
 impl ExcludedStrategy {
     #[must_use]
-    pub fn descriptor(&self) -> &StrategyDescriptor {
+    pub const fn descriptor(&self) -> &StrategyDescriptor {
         &self.descriptor
     }
 
@@ -1212,7 +1256,7 @@ impl ExcludedStrategy {
 ///
 /// Both selected and excluded candidates are retained so planners and
 /// provenance systems can explain why a strategy was or was not considered.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StrategyRanking {
     ranked: Vec<RankedStrategy>,
     excluded: Vec<ExcludedStrategy>,
@@ -1239,13 +1283,13 @@ impl StrategyRanking {
 
     /// Returns whether at least one strategy is available.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.ranked.is_empty()
     }
 
     /// Number of ranked candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.ranked.len()
     }
 }
@@ -1367,6 +1411,14 @@ impl StrategySelector {
     /// 6. assign one-based ranks.
     ///
     /// No execution or recovery action occurs here.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`StrategySelectionError`] in these cases: a supplied strategy collection was too large for the caller-provided execution budget; a strategy ID occurred more than once in the same selection request; or when `compute_score` fails.
+    #[allow(
+        clippy::zero_sized_map_values,
+        reason = "the map is used as an ordered key set with the same API as its sibling maps"
+    )]
     pub fn rank<I>(
         &self,
         candidates: I,
@@ -1376,14 +1428,14 @@ impl StrategySelector {
     where
         I: IntoIterator<Item = StrategyCandidate>,
     {
-        let mut candidates = candidates.into_iter();
+        let candidates = candidates.into_iter();
 
         let mut seen = BTreeMap::<StrategyId, ()>::new();
         let mut ranked = Vec::new();
         let mut excluded = Vec::new();
         let mut inspected = 0usize;
 
-        while let Some(candidate) = candidates.next() {
+        for candidate in candidates {
             if let Some(limit) = budget.candidate_limit {
                 if inspected >= limit {
                     return Err(StrategySelectionError::BudgetExceeded);
@@ -1428,7 +1480,7 @@ impl StrategySelector {
 }
 
 /// Determines whether a candidate must be excluded before learned scoring.
-fn exclusion_reason(
+const fn exclusion_reason(
     candidate: &StrategyCandidate,
     safety: StrategySafety,
 ) -> Option<ExclusionReason> {
@@ -1439,15 +1491,11 @@ fn exclusion_reason(
         StrategyEligibility::Indeterminate => return Some(ExclusionReason::Indeterminate),
     }
 
-    if candidate.descriptor.kind().is_terminal()
-        && !safety.allow_terminal_strategies()
-    {
+    if candidate.descriptor.kind().is_terminal() && !safety.allow_terminal_strategies() {
         return Some(ExclusionReason::TerminalStrategyDenied);
     }
 
-    if candidate.descriptor.kind().is_adaptive()
-        && !safety.allow_non_adaptive_strategies()
-    {
+    if candidate.descriptor.kind().is_adaptive() && !safety.allow_non_adaptive_strategies() {
         return Some(ExclusionReason::AdaptiveStrategyDenied);
     }
 
@@ -1481,34 +1529,25 @@ fn compute_score(
 
     let confidence = prediction.confidence().value();
 
-    let prediction_component = if confidence
-        >= config.minimum_prediction_confidence.value()
-    {
-        prediction.success_probability().value()
-            * confidence
-            * weights.success
+    let prediction_component = if confidence >= config.minimum_prediction_confidence.value() {
+        prediction.success_probability().value() * confidence * weights.success
     } else {
         0.0
     };
 
     let history_component = if history.is_learning_eligible()
-        && history.relevance().value()
-            >= config.minimum_history_relevance.value()
+        && history.relevance().value() >= config.minimum_history_relevance.value()
     {
-        history.success_rate().value()
-            * history.relevance().value()
-            * weights.history
+        history.success_rate().value() * history.relevance().value() * weights.history
     } else {
         0.0
     };
 
     let confidence_component = confidence * weights.confidence;
 
-    let utility_component =
-        prediction.expected_utility().value() * weights.utility;
+    let utility_component = prediction.expected_utility().value() * weights.utility;
 
-    let relevance_component =
-        history.relevance().value() * weights.relevance;
+    let relevance_component = history.relevance().value() * weights.relevance;
 
     let score = prediction_component
         + history_component
@@ -1621,10 +1660,8 @@ impl StrategyFeedback {
     ///
     /// Callers should use this constructor only after the verification layer
     /// has established the outcome.
-    pub const fn verified(
-        strategy_id: StrategyId,
-        outcome: StrategyOutcome,
-    ) -> Self {
+    #[must_use]
+    pub const fn verified(strategy_id: StrategyId, outcome: StrategyOutcome) -> Self {
         Self {
             strategy_id,
             outcome,
@@ -1636,10 +1673,8 @@ impl StrategyFeedback {
     ///
     /// Unverified feedback is retained for diagnostics but must not normally
     /// influence learned strategy selection.
-    pub const fn unverified(
-        strategy_id: StrategyId,
-        outcome: StrategyOutcome,
-    ) -> Self {
+    #[must_use]
+    pub const fn unverified(strategy_id: StrategyId, outcome: StrategyOutcome) -> Self {
         Self {
             strategy_id,
             outcome,
@@ -1649,7 +1684,7 @@ impl StrategyFeedback {
 
     /// Returns strategy identity.
     #[must_use]
-    pub fn strategy_id(&self) -> &StrategyId {
+    pub const fn strategy_id(&self) -> &StrategyId {
         &self.strategy_id
     }
 
@@ -1689,7 +1724,7 @@ impl FeedbackAggregate {
     /// Incorporates one feedback record.
     ///
     /// Only verified outcomes are counted.
-    pub fn observe(&mut self, feedback: &StrategyFeedback) {
+    pub const fn observe(&mut self, feedback: &StrategyFeedback) {
         if !feedback.is_learning_eligible() {
             return;
         }
@@ -1698,8 +1733,7 @@ impl FeedbackAggregate {
             StrategyOutcome::Accepted | StrategyOutcome::DegradedAccepted => {
                 self.successes = self.successes.saturating_add(1);
             }
-            StrategyOutcome::VerificationFailed
-            | StrategyOutcome::ExecutionFailed => {
+            StrategyOutcome::VerificationFailed | StrategyOutcome::ExecutionFailed => {
                 self.failures = self.failures.saturating_add(1);
             }
             StrategyOutcome::PolicyRejected => {
@@ -1736,10 +1770,7 @@ impl FeedbackAggregate {
     /// Relevance is supplied by the caller because freshness/transferability
     /// are domain decisions owned by history/model layers.
     #[must_use]
-    pub const fn historical_evidence(
-        &self,
-        relevance: Probability,
-    ) -> HistoricalEvidence {
+    pub const fn historical_evidence(&self, relevance: Probability) -> HistoricalEvidence {
         HistoricalEvidence::new(
             self.successes,
             self.failures,
@@ -1774,7 +1805,7 @@ impl StrategyRecommendation {
     }
 
     #[must_use]
-    pub fn strategy_id(&self) -> &StrategyId {
+    pub const fn strategy_id(&self) -> &StrategyId {
         &self.strategy_id
     }
 
@@ -1807,19 +1838,11 @@ mod tests {
     }
 
     fn descriptor(value: &str, kind: StrategyKind) -> StrategyDescriptor {
-        StrategyDescriptor::new(
-            strategy_id(value),
-            kind,
-            value,
-        )
-        .expect("test descriptor must be valid")
+        StrategyDescriptor::new(strategy_id(value), kind, value)
+            .expect("test descriptor must be valid")
     }
 
-    fn prediction(
-        success: f64,
-        confidence: f64,
-        utility: f64,
-    ) -> StrategyPrediction {
+    fn prediction(success: f64, confidence: f64, utility: f64) -> StrategyPrediction {
         StrategyPrediction::new(
             Probability::new(success).expect("valid probability"),
             Probability::new(confidence).expect("valid probability"),
@@ -1827,10 +1850,7 @@ mod tests {
         )
     }
 
-    fn verified_history(
-        successes: u64,
-        failures: u64,
-    ) -> HistoricalEvidence {
+    fn verified_history(successes: u64, failures: u64) -> HistoricalEvidence {
         HistoricalEvidence::new(
             successes,
             failures,
@@ -1841,23 +1861,14 @@ mod tests {
 
     #[test]
     fn strategy_id_rejects_empty_values() {
-        assert_eq!(
-            StrategyId::new(""),
-            Err(StrategyIdError::Empty)
-        );
+        assert_eq!(StrategyId::new(""), Err(StrategyIdError::Empty));
 
-        assert_eq!(
-            StrategyId::new("   "),
-            Err(StrategyIdError::Empty)
-        );
+        assert_eq!(StrategyId::new("   "), Err(StrategyIdError::Empty));
     }
 
     #[test]
     fn probability_rejects_non_finite_values() {
-        assert_eq!(
-            Probability::new(f64::NAN),
-            Err(ProbabilityError::NonFinite)
-        );
+        assert_eq!(Probability::new(f64::NAN), Err(ProbabilityError::NonFinite));
 
         assert_eq!(
             Probability::new(f64::INFINITY),
@@ -1867,25 +1878,16 @@ mod tests {
 
     #[test]
     fn probability_rejects_out_of_range_values() {
-        assert_eq!(
-            Probability::new(-0.1),
-            Err(ProbabilityError::OutOfRange)
-        );
+        assert_eq!(Probability::new(-0.1), Err(ProbabilityError::OutOfRange));
 
-        assert_eq!(
-            Probability::new(1.1),
-            Err(ProbabilityError::OutOfRange)
-        );
+        assert_eq!(Probability::new(1.1), Err(ProbabilityError::OutOfRange));
     }
 
     #[test]
     fn historical_success_rate_handles_empty_history() {
         let evidence = HistoricalEvidence::default();
 
-        assert_eq!(
-            evidence.success_rate(),
-            Probability::ZERO
-        );
+        assert_eq!(evidence.success_rate(), Probability::ZERO);
     }
 
     #[test]
@@ -1917,29 +1919,19 @@ mod tests {
         ];
 
         let config = StrategySelectionConfig::new(
-            StrategyWeights::new(
-                1.0,
-                0.0,
-                1.0,
-                0.0,
-                0.0,
-            )
-            .expect("valid weights"),
+            StrategyWeights::new(1.0, 0.0, 1.0, 0.0, 0.0).expect("valid weights"),
             StrategySafety::strict(),
             Probability::ZERO,
             Probability::ZERO,
         );
 
         let ranking = selector
-            .rank(
-                candidates,
-                config,
-                SelectionBudget::unlimited(),
-            )
+            .rank(candidates, config, SelectionBudget::unlimited())
             .expect("ranking must succeed");
 
         assert_eq!(
-            ranking.best()
+            ranking
+                .best()
                 .expect("a best strategy must exist")
                 .descriptor()
                 .id()
@@ -1982,10 +1974,7 @@ mod tests {
         assert_eq!(ranking.ranked().len(), 1);
         assert_eq!(ranking.excluded().len(), 1);
 
-        assert_eq!(
-            ranking.excluded()[0].reason(),
-            ExclusionReason::Infeasible
-        );
+        assert_eq!(ranking.excluded()[0].reason(), ExclusionReason::Infeasible);
     }
 
     #[test]
@@ -2020,6 +2009,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn selector_has_no_fixed_strategy_count() {
         let selector = StrategySelector::new();
 
@@ -2030,11 +2023,7 @@ mod tests {
 
             candidates.push(StrategyCandidate::new(
                 descriptor(&id, StrategyKind::Custom),
-                prediction(
-                    (index as f64 + 1.0) / 65.0,
-                    1.0,
-                    0.0,
-                ),
+                prediction((index as f64 + 1.0) / 65.0, 1.0, 0.0),
                 verified_history(index as u64, 0),
                 StrategyEligibility::Eligible,
             ));
@@ -2141,10 +2130,7 @@ mod tests {
 
         let mut aggregate = FeedbackAggregate::default();
 
-        aggregate.observe(&StrategyFeedback::unverified(
-            id,
-            StrategyOutcome::Accepted,
-        ));
+        aggregate.observe(&StrategyFeedback::unverified(id, StrategyOutcome::Accepted));
 
         assert_eq!(aggregate.successes(), 0);
         assert_eq!(aggregate.failures(), 0);
@@ -2186,10 +2172,7 @@ mod tests {
 
         assert_eq!(first, second);
 
-        assert_eq!(
-            first.ranked()[0].descriptor().id().as_str(),
-            "a"
-        );
+        assert_eq!(first.ranked()[0].descriptor().id().as_str(), "a");
     }
 
     #[test]
@@ -2211,13 +2194,9 @@ mod tests {
             )
             .expect("ranking must succeed");
 
-        let recommendation =
-            StrategyRecommendation::from_ranked(&ranking.ranked()[0]);
+        let recommendation = StrategyRecommendation::from_ranked(&ranking.ranked()[0]);
 
-        assert_eq!(
-            recommendation.strategy_id().as_str(),
-            "resume"
-        );
+        assert_eq!(recommendation.strategy_id().as_str(), "resume");
 
         assert_eq!(recommendation.rank(), 1);
     }

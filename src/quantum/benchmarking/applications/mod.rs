@@ -376,7 +376,6 @@ pub mod deutsch_jozsa;
 /// The source repository currently uses the filename
 /// `Bernstein_vazirani.rs`; the public Rust namespace intentionally remains
 /// lowercase and idiomatic.
-#[path = "Bernstein_vazirani.rs"]
 pub mod bernstein_vazirani;
 
 /// Hidden-Shift application benchmark.
@@ -497,7 +496,7 @@ pub const MONTE_CARLO_ID: &str = "monte_carlo";
 /// Stable identifier for the QAOA benchmark.
 pub const QAOA_ID: &str = "qaoa";
 
-/// Stable identifier for the MaxCut benchmark.
+/// Stable identifier for the `MaxCut` benchmark.
 pub const MAXCUT_ID: &str = "maxcut";
 
 /// Stable identifier for the VQE benchmark.
@@ -540,6 +539,7 @@ pub const BUILTIN_APPLICATION_BENCHMARK_IDS: &[&str] = &[
 /// This is a function rather than exposing mutable/static registry state.
 /// Consequently the application namespace remains process-global-state-free.
 #[inline]
+#[must_use]
 pub const fn builtin_application_benchmark_ids() -> &'static [&'static str] {
     BUILTIN_APPLICATION_BENCHMARK_IDS
 }
@@ -550,10 +550,9 @@ pub const fn builtin_application_benchmark_ids() -> &'static [&'static str] {
 /// This function only performs namespace membership checking. It does not
 /// instantiate or execute a benchmark.
 #[inline]
+#[must_use]
 pub fn is_builtin_application_benchmark(id: &str) -> bool {
-    BUILTIN_APPLICATION_BENCHMARK_IDS
-        .iter()
-        .any(|candidate| *candidate == id)
+    BUILTIN_APPLICATION_BENCHMARK_IDS.contains(&id)
 }
 
 // =============================================================================
@@ -588,10 +587,9 @@ mod tests {
     fn identifiers_are_stable_machine_names() {
         for id in BUILTIN_APPLICATION_BENCHMARK_IDS {
             assert!(
-                id.chars()
-                    .all(|character| character.is_ascii_lowercase()
-                        || character.is_ascii_digit()
-                        || character == '_'),
+                id.chars().all(|character| character.is_ascii_lowercase()
+                    || character.is_ascii_digit()
+                    || character == '_'),
                 "invalid application benchmark identifier: {id}"
             );
         }

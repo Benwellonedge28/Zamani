@@ -304,10 +304,7 @@ impl Program {
     ///
     /// AST storage subsequently owns the concrete nodes identified by
     /// `children`.
-    pub fn try_new(
-        node: Node,
-        children: Vec<NodeId>,
-    ) -> Result<Self, ProgramConstructionError> {
+    pub fn try_new(node: Node, children: Vec<NodeId>) -> Result<Self, ProgramConstructionError> {
         Self::validate_root_node(&node)?;
         Self::validate_child_ids(node.id(), &children)?;
 
@@ -320,6 +317,10 @@ impl Program {
     /// parsing its first top-level item.
     ///
     /// The supplied node must have `CoreNodeKind::Program`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramConstructionError`] when a structural invariant does not hold.
     pub fn empty(node: Node) -> Result<Self, ProgramConstructionError> {
         Self::try_new(node, Vec::new())
     }
@@ -331,17 +332,9 @@ impl Program {
     ///
     /// The constructor does not manufacture a node ID. The caller remains
     /// responsible for deterministic allocation through `NodeIdAllocator`.
-    pub fn new(
-        id: NodeId,
-        span: Span,
-        metadata: NodeMetadata,
-    ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Program),
-            span,
-            metadata,
-        );
+    #[must_use]
+    pub const fn new(id: NodeId, span: Span, metadata: NodeMetadata) -> Self {
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Program), span, metadata);
 
         Self {
             node,
@@ -353,10 +346,8 @@ impl Program {
     ///
     /// The root identity and source span remain explicit because silently
     /// manufacturing them would weaken deterministic source construction.
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-    ) -> Self {
+    #[must_use]
+    pub fn without_metadata(id: NodeId, span: Span) -> Self {
         Self::new(id, span, NodeMetadata::default())
     }
 
@@ -370,13 +361,15 @@ impl Program {
     /// - qubits;
     /// - hardware resources.
     #[inline]
-    pub fn child_count(&self) -> usize {
+    #[must_use]
+    pub const fn child_count(&self) -> usize {
         self.children.len()
     }
 
     /// Returns `true` when the program contains no direct top-level children.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.children.is_empty()
     }
 
@@ -384,6 +377,7 @@ impl Program {
     ///
     /// The returned slice does not expose the program's internal allocation.
     #[inline]
+    #[must_use]
     pub fn children(&self) -> &[NodeId] {
         &self.children
     }
@@ -392,18 +386,21 @@ impl Program {
     ///
     /// Returns `None` when the index is outside the program.
     #[inline]
+    #[must_use]
     pub fn child(&self, index: usize) -> Option<NodeId> {
         self.children.get(index).copied()
     }
 
     /// Returns the first child ID, if one exists.
     #[inline]
+    #[must_use]
     pub fn first_child(&self) -> Option<NodeId> {
         self.children.first().copied()
     }
 
     /// Returns the last child ID, if one exists.
     #[inline]
+    #[must_use]
     pub fn last_child(&self) -> Option<NodeId> {
         self.children.last().copied()
     }
@@ -420,9 +417,7 @@ impl Program {
     ///
     /// Consumers can traverse the program from either end without copying.
     #[inline]
-    pub fn iter_children_reversed(
-        &self,
-    ) -> std::iter::Rev<std::slice::Iter<'_, NodeId>> {
+    pub fn iter_children_reversed(&self) -> std::iter::Rev<std::slice::Iter<'_, NodeId>> {
         self.children.iter().rev()
     }
 
@@ -433,6 +428,7 @@ impl Program {
     /// It is intended for occasional queries. Bulk validation uses a
     /// `HashSet` to avoid quadratic duplicate detection.
     #[inline]
+    #[must_use]
     pub fn contains_child(&self, id: NodeId) -> bool {
         self.children.contains(&id)
     }
@@ -449,10 +445,7 @@ impl Program {
     /// - `id` already exists as a direct child.
     ///
     /// No machine-specific validation is performed here.
-    pub fn push_child(
-        &mut self,
-        id: NodeId,
-    ) -> Result<(), ProgramMutationError> {
+    pub fn push_child(&mut self, id: NodeId) -> Result<(), ProgramMutationError> {
         if id == self.id() {
             return Err(ProgramMutationError::SelfReference { id });
         }
@@ -473,11 +466,11 @@ impl Program {
     /// This method deliberately uses the standard `Vec` insertion semantics;
     /// callers constructing very large programs should prefer append-oriented
     /// construction when source order permits.
-    pub fn insert_child(
-        &mut self,
-        index: usize,
-        id: NodeId,
-    ) -> Result<(), ProgramMutationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramMutationError`] in these cases: a program cannot directly contain itself; a direct child identity is already present; an insertion index lies outside the current child sequence.
+    pub fn insert_child(&mut self, index: usize, id: NodeId) -> Result<(), ProgramMutationError> {
         if id == self.id() {
             return Err(ProgramMutationError::SelfReference { id });
         }
@@ -547,10 +540,11 @@ impl Program {
     /// This is the fallible variant useful to infrastructure that wants to
     /// handle allocation failure as a normal error rather than relying on the
     /// process-level allocation policy.
-    pub fn try_reserve_children(
-        &mut self,
-        additional: usize,
-    ) -> Result<(), ProgramCapacityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramCapacityError`] when a structural invariant does not hold.
+    pub fn try_reserve_children(&mut self, additional: usize) -> Result<(), ProgramCapacityError> {
         self.children
             .try_reserve(additional)
             .map_err(ProgramCapacityError::from)
@@ -573,14 +567,15 @@ impl Program {
     /// Storage-level validation must additionally check that every child ID
     /// resolves to exactly one concrete node and that the resolved node is
     /// structurally legal in a program-root position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProgramValidationError`] in these cases: the root node violates the program-root contract; the program directly contains itself; a direct child occurs more than once.
     pub fn validate(&self) -> Result<(), ProgramValidationError> {
-        Self::validate_root_node(&self.node)
-            .map_err(ProgramValidationError::InvalidRoot)?;
+        Self::validate_root_node(&self.node).map_err(ProgramValidationError::InvalidRoot)?;
 
         if self.children.iter().any(|id| *id == self.id()) {
-            return Err(ProgramValidationError::SelfReference {
-                id: self.id(),
-            });
+            return Err(ProgramValidationError::SelfReference { id: self.id() });
         }
 
         let mut seen = HashSet::with_capacity(self.children.len());
@@ -596,6 +591,7 @@ impl Program {
 
     /// Returns the AST program schema version.
     #[inline]
+    #[must_use]
     pub const fn schema_version() -> u16 {
         PROGRAM_AST_SCHEMA_VERSION
     }
@@ -605,18 +601,17 @@ impl Program {
     /// This intentionally excludes metadata so diagnostics cannot accidentally
     /// materialize potentially large extension payloads.
     #[inline]
+    #[must_use]
     pub fn diagnostic_summary(&self) -> ProgramDiagnosticSummary {
         ProgramDiagnosticSummary {
             id: self.id(),
             child_count: self.child_count(),
-            span: self.span().clone(),
+            span: *self.span(),
         }
     }
 
     /// Validates that a supplied node is the canonical program root.
-    fn validate_root_node(
-        node: &Node,
-    ) -> Result<(), ProgramConstructionError> {
+    fn validate_root_node(node: &Node) -> Result<(), ProgramConstructionError> {
         let expected = NodeKind::core(CoreNodeKind::Program);
 
         if node.kind() != &expected {
@@ -637,15 +632,11 @@ impl Program {
 
         for &child in children {
             if child == root_id {
-                return Err(ProgramConstructionError::SelfReference {
-                    id: child,
-                });
+                return Err(ProgramConstructionError::SelfReference { id: child });
             }
 
             if !seen.insert(child) {
-                return Err(ProgramConstructionError::DuplicateChild {
-                    id: child,
-                });
+                return Err(ProgramConstructionError::DuplicateChild { id: child });
             }
         }
 
@@ -716,8 +707,7 @@ impl fmt::Display for ProgramConstructionError {
         match self {
             Self::InvalidRootKind { actual } => write!(
                 formatter,
-                "invalid AST program root kind: expected zamani::program, got {}",
-                actual
+                "invalid AST program root kind: expected zamani::program, got {actual}"
             ),
             Self::SelfReference { id } => write!(
                 formatter,
@@ -801,10 +791,7 @@ pub enum ProgramValidationError {
 impl fmt::Display for ProgramValidationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidRoot(error) => write!(
-                formatter,
-                "invalid AST program root: {error}"
-            ),
+            Self::InvalidRoot(error) => write!(formatter, "invalid AST program root: {error}"),
             Self::SelfReference { id } => write!(
                 formatter,
                 "AST program contains self-reference through node {id}"
@@ -871,17 +858,15 @@ impl fmt::Display for ProgramDiagnosticSummary {
         write!(
             formatter,
             "program {} with {} top-level nodes at {}",
-            self.id,
-            self.child_count,
-            self.span
+            self.id, self.child_count, self.span
         )
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeIdAllocator;
+    use super::*;
 
     fn test_span() -> Span {
         Span::default()
@@ -891,15 +876,9 @@ mod tests {
     fn new_program_has_program_kind() {
         let id = NodeId::first();
 
-        let program = Program::without_metadata(
-            id,
-            test_span(),
-        );
+        let program = Program::without_metadata(id, test_span());
 
-        assert_eq!(
-            program.kind(),
-            &NodeKind::core(CoreNodeKind::Program)
-        );
+        assert_eq!(program.kind(), &NodeKind::core(CoreNodeKind::Program));
         assert_eq!(program.id(), id);
         assert!(program.is_empty());
         assert_eq!(program.child_count(), 0);
@@ -909,10 +888,7 @@ mod tests {
     fn empty_program_is_structurally_valid() {
         let id = NodeId::first();
 
-        let program = Program::without_metadata(
-            id,
-            test_span(),
-        );
+        let program = Program::without_metadata(id, test_span());
 
         assert!(program.validate().is_ok());
     }
@@ -926,63 +902,41 @@ mod tests {
         let second = allocator.allocate().expect("second child ID");
         let third = allocator.allocate().expect("third child ID");
 
-        let mut program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let mut program = Program::without_metadata(root, test_span());
 
         program.push_child(first).expect("first child");
         program.push_child(second).expect("second child");
         program.push_child(third).expect("third child");
 
-        assert_eq!(
-            program.children(),
-            &[first, second, third]
-        );
+        assert_eq!(program.children(), &[first, second, third]);
     }
 
     #[test]
     fn duplicate_children_are_rejected() {
         let root = NodeId::first();
 
-        let child = root
-            .checked_next()
-            .expect("second ID");
+        let child = root.checked_next().expect("second ID");
 
-        let mut program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let mut program = Program::without_metadata(root, test_span());
 
         program.push_child(child).expect("first insertion");
 
-        let error = program
-            .push_child(child)
-            .expect_err("duplicate must fail");
+        let error = program.push_child(child).expect_err("duplicate must fail");
 
-        assert_eq!(
-            error,
-            ProgramMutationError::DuplicateChild { id: child }
-        );
+        assert_eq!(error, ProgramMutationError::DuplicateChild { id: child });
     }
 
     #[test]
     fn root_self_reference_is_rejected() {
         let root = NodeId::first();
 
-        let mut program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let mut program = Program::without_metadata(root, test_span());
 
         let error = program
             .push_child(root)
             .expect_err("self-reference must fail");
 
-        assert_eq!(
-            error,
-            ProgramMutationError::SelfReference { id: root }
-        );
+        assert_eq!(error, ProgramMutationError::SelfReference { id: root });
     }
 
     #[test]
@@ -994,32 +948,18 @@ mod tests {
         let second = allocator.allocate().expect("second");
         let middle = allocator.allocate().expect("middle");
 
-        let mut program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let mut program = Program::without_metadata(root, test_span());
 
         program.push_child(first).expect("first");
         program.push_child(second).expect("second");
 
-        program
-            .insert_child(1, middle)
-            .expect("middle insertion");
+        program.insert_child(1, middle).expect("middle insertion");
 
-        assert_eq!(
-            program.children(),
-            &[first, middle, second]
-        );
+        assert_eq!(program.children(), &[first, middle, second]);
 
-        assert_eq!(
-            program.remove_child(1),
-            Some(middle)
-        );
+        assert_eq!(program.remove_child(1), Some(middle));
 
-        assert_eq!(
-            program.children(),
-            &[first, second]
-        );
+        assert_eq!(program.children(), &[first, second]);
     }
 
     #[test]
@@ -1030,10 +970,7 @@ mod tests {
         let first = allocator.allocate().expect("first");
         let second = allocator.allocate().expect("second");
 
-        let mut program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let mut program = Program::without_metadata(root, test_span());
 
         program.push_child(first).expect("first");
         program.push_child(second).expect("second");
@@ -1064,9 +1001,7 @@ mod tests {
 
         assert_eq!(
             program.validate(),
-            Err(ProgramValidationError::DuplicateChild {
-                id: first
-            })
+            Err(ProgramValidationError::DuplicateChild { id: first })
         );
     }
 
@@ -1074,10 +1009,7 @@ mod tests {
     fn diagnostic_summary_is_compact() {
         let root = NodeId::first();
 
-        let program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let program = Program::without_metadata(root, test_span());
 
         let summary = program.diagnostic_summary();
 
@@ -1087,10 +1019,7 @@ mod tests {
 
     #[test]
     fn schema_version_is_explicit() {
-        assert_eq!(
-            Program::schema_version(),
-            PROGRAM_AST_SCHEMA_VERSION
-        );
+        assert_eq!(Program::schema_version(), PROGRAM_AST_SCHEMA_VERSION);
     }
 
     #[test]
@@ -1098,38 +1027,22 @@ mod tests {
         let mut left_allocator = NodeIdAllocator::new();
         let mut right_allocator = NodeIdAllocator::new();
 
-        let left_root = left_allocator
-            .allocate()
-            .expect("left root");
+        let left_root = left_allocator.allocate().expect("left root");
 
-        let right_root = right_allocator
-            .allocate()
-            .expect("right root");
+        let right_root = right_allocator.allocate().expect("right root");
 
-        let mut left = Program::without_metadata(
-            left_root,
-            test_span(),
-        );
+        let mut left = Program::without_metadata(left_root, test_span());
 
-        let mut right = Program::without_metadata(
-            right_root,
-            test_span(),
-        );
+        let mut right = Program::without_metadata(right_root, test_span());
 
         for _ in 0..3 {
-            let left_id = left_allocator
-                .allocate()
-                .expect("left child");
+            let left_id = left_allocator.allocate().expect("left child");
 
-            let right_id = right_allocator
-                .allocate()
-                .expect("right child");
+            let right_id = right_allocator.allocate().expect("right child");
 
-            left.push_child(left_id)
-                .expect("left insertion");
+            left.push_child(left_id).expect("left insertion");
 
-            right.push_child(right_id)
-                .expect("right insertion");
+            right.push_child(right_id).expect("right insertion");
         }
 
         assert_eq!(left, right);
@@ -1139,10 +1052,7 @@ mod tests {
     fn ast_node_contract_is_available() {
         let root = NodeId::first();
 
-        let program = Program::without_metadata(
-            root,
-            test_span(),
-        );
+        let program = Program::without_metadata(root, test_span());
 
         assert_eq!(AstNode::id(&program), root);
         assert_eq!(

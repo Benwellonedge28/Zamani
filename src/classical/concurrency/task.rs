@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani classical concurrency: task contracts and lifecycle semantics.
@@ -41,7 +40,7 @@
 //!
 //! No AST, IR, classical value type, or hardware identity is redefined here.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 use std::panic::{catch_unwind, AssertUnwindSafe};
@@ -61,11 +60,13 @@ pub struct TaskId(u128);
 
 impl TaskId {
     /// Construct an identity from an externally allocated value.
+    #[must_use]
     pub const fn new(value: u128) -> Self {
         Self(value)
     }
 
     /// Return the underlying identity value.
+    #[must_use]
     pub const fn get(self) -> u128 {
         self.0
     }
@@ -95,8 +96,9 @@ impl TaskState {
     /// Whether a transition is valid under the task lifecycle contract.
     ///
     /// Terminal states cannot transition back to an executable state.
+    #[must_use]
     pub const fn can_transition_to(self, next: Self) -> bool {
-        use TaskState::*;
+        use TaskState::{Cancelled, Completed, Created, Failed, Ready, Running};
 
         match self {
             Created => matches!(next, Ready | Cancelled | Failed),
@@ -107,6 +109,7 @@ impl TaskState {
     }
 
     /// Whether this state represents a terminal outcome.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(self, Self::Completed | Self::Failed | Self::Cancelled)
     }
@@ -131,14 +134,17 @@ pub struct TaskDependency {
 }
 
 impl TaskDependency {
+    #[must_use]
     pub const fn new(task_id: TaskId, kind: DependencyKind) -> Self {
         Self { task_id, kind }
     }
 
+    #[must_use]
     pub const fn task_id(self) -> TaskId {
         self.task_id
     }
 
+    #[must_use]
     pub const fn kind(self) -> DependencyKind {
         self.kind
     }
@@ -155,20 +161,24 @@ pub struct TaskOptions {
 }
 
 impl TaskOptions {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
+    #[must_use]
     pub fn with_label(mut self, label: impl Into<String>) -> Self {
         self.label = Some(label.into());
         self
     }
 
+    #[must_use]
     pub fn with_dependency(mut self, dependency: TaskDependency) -> Self {
         self.dependencies.push(dependency);
         self
     }
 
+    #[must_use]
     pub fn with_dependencies(
         mut self,
         dependencies: impl IntoIterator<Item = TaskDependency>,
@@ -177,15 +187,21 @@ impl TaskOptions {
         self
     }
 
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         self.label.as_deref()
     }
 
+    #[must_use]
     pub fn dependencies(&self) -> &[TaskDependency] {
         &self.dependencies
     }
 
     /// Check local metadata invariants without consulting a scheduler.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when validation finds a violated invariant.
     pub fn validate(&self, task_id: TaskId) -> Result<(), TaskError> {
         let mut seen = BTreeSet::new();
 
@@ -219,6 +235,7 @@ pub struct CancellationToken {
 }
 
 impl CancellationToken {
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -227,16 +244,22 @@ impl CancellationToken {
     ///
     /// Returns `true` only for the call that first changes the signal from
     /// not-cancelled to cancelled.
+    #[must_use]
     pub fn cancel(&self) -> bool {
         !self.cancelled.swap(true, Ordering::AcqRel)
     }
 
     /// Observe cancellation using acquire ordering.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
 
     /// Return an error if cancellation has been requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when the check fails.
     pub fn check(&self) -> Result<(), TaskError> {
         if self.is_cancelled() {
             Err(TaskError::Cancelled)
@@ -258,21 +281,27 @@ pub struct TaskContext {
 }
 
 impl TaskContext {
-    pub fn new(task_id: TaskId, cancellation: CancellationToken) -> Self {
+    #[must_use]
+    pub const fn new(task_id: TaskId, cancellation: CancellationToken) -> Self {
         Self {
             task_id,
             cancellation,
         }
     }
 
+    #[must_use]
     pub const fn task_id(&self) -> TaskId {
         self.task_id
     }
 
-    pub fn cancellation(&self) -> &CancellationToken {
+    #[must_use]
+    pub const fn cancellation(&self) -> &CancellationToken {
         &self.cancellation
     }
 
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when the check fails.
     pub fn check_cancelled(&self) -> Result<(), TaskError> {
         self.cancellation.check()
     }
@@ -336,10 +365,7 @@ impl fmt::Display for TaskError {
                 task_id,
                 dependency_id,
             } => {
-                write!(
-                    f,
-                    "{task_id} refers to missing dependency {dependency_id}"
-                )
+                write!(f, "{task_id} refers to missing dependency {dependency_id}")
             }
             Self::DependencyCycle { task_ids } => {
                 write!(f, "task dependency graph contains a cycle: {task_ids:?}")
@@ -367,19 +393,25 @@ pub struct TaskDescriptor {
 }
 
 impl TaskDescriptor {
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when `validate` fails.
     pub fn new(id: TaskId, options: TaskOptions) -> Result<Self, TaskError> {
         options.validate(id)?;
         Ok(Self { id, options })
     }
 
+    #[must_use]
     pub const fn id(&self) -> TaskId {
         self.id
     }
 
-    pub fn options(&self) -> &TaskOptions {
+    #[must_use]
+    pub const fn options(&self) -> &TaskOptions {
         &self.options
     }
 
+    #[must_use]
     pub fn dependencies(&self) -> &[TaskDependency] {
         self.options.dependencies()
     }
@@ -392,8 +424,7 @@ impl TaskDescriptor {
 ///
 /// `Send` does not imply that the captured data is safe for arbitrary shared
 /// mutation; Rust's ownership and synchronization rules still apply.
-type TaskBody<T> =
-    Box<dyn FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static>;
+type TaskBody<T> = Box<dyn FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static>;
 
 /// A task definition ready to be consumed by an executor.
 ///
@@ -414,11 +445,11 @@ impl<T> fmt::Debug for TaskDefinition<T> {
 
 impl<T> TaskDefinition<T> {
     /// Create a task with explicit identity, metadata, and an owned body.
-    pub fn new<F>(
-        id: TaskId,
-        options: TaskOptions,
-        body: F,
-    ) -> Result<Self, TaskError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when the arguments are invalid.
+    pub fn new<F>(id: TaskId, options: TaskOptions, body: F) -> Result<Self, TaskError>
     where
         F: FnOnce(TaskContext) -> Result<T, TaskError> + Send + 'static,
     {
@@ -430,10 +461,12 @@ impl<T> TaskDefinition<T> {
         })
     }
 
-    pub fn descriptor(&self) -> &TaskDescriptor {
+    #[must_use]
+    pub const fn descriptor(&self) -> &TaskDescriptor {
         &self.descriptor
     }
 
+    #[must_use]
     pub const fn id(&self) -> TaskId {
         self.descriptor.id()
     }
@@ -447,6 +480,10 @@ impl<T> TaskDefinition<T> {
     ///
     /// With `panic = "abort"`, the process aborts on a panic and no conversion
     /// can occur. A panic hook may also emit output before the panic is caught.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TaskError`] when `check_cancelled` fails.
     pub fn execute(self, context: TaskContext) -> Result<T, TaskError> {
         let id = self.descriptor.id();
 
@@ -469,6 +506,10 @@ impl<T> TaskDefinition<T> {
     }
 }
 
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
     if let Some(message) = payload.downcast_ref::<String>() {
         message.clone()
@@ -488,9 +529,15 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
 /// This function describes dependency validity only. It does not decide
 /// scheduling priority, resource placement, parallelism, or execution order
 /// among independent tasks beyond the deterministic order it returns.
-pub fn validate_task_graph(
-    tasks: &[TaskDescriptor],
-) -> Result<Vec<TaskId>, TaskError> {
+///
+/// # Errors
+///
+/// Returns a [`TaskError`] when `validate` fails.
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
+pub fn validate_task_graph(tasks: &[TaskDescriptor]) -> Result<Vec<TaskId>, TaskError> {
     let mut by_id = BTreeMap::new();
 
     for task in tasks {
@@ -503,8 +550,7 @@ pub fn validate_task_graph(
         }
     }
 
-    let mut indegree: BTreeMap<TaskId, usize> =
-        by_id.keys().copied().map(|id| (id, 0)).collect();
+    let mut indegree: BTreeMap<TaskId, usize> = by_id.keys().copied().map(|id| (id, 0)).collect();
 
     let mut dependents: BTreeMap<TaskId, Vec<TaskId>> = BTreeMap::new();
 
@@ -521,11 +567,11 @@ pub fn validate_task_graph(
                 .get_mut(&task.id)
                 .expect("every descriptor identity was inserted above");
 
-            *degree = degree.checked_add(1).ok_or_else(|| {
-                TaskError::ExecutionFailed {
+            *degree = degree
+                .checked_add(1)
+                .ok_or_else(|| TaskError::ExecutionFailed {
                     message: "dependency count exceeds host representation".into(),
-                }
-            })?;
+                })?;
 
             dependents
                 .entry(dependency.task_id)
@@ -589,11 +635,8 @@ mod tests {
         task_id: TaskId,
         dependencies: impl IntoIterator<Item = TaskDependency>,
     ) -> TaskDescriptor {
-        TaskDescriptor::new(
-            task_id,
-            TaskOptions::new().with_dependencies(dependencies),
-        )
-        .expect("test descriptor should be valid")
+        TaskDescriptor::new(task_id, TaskOptions::new().with_dependencies(dependencies))
+            .expect("test descriptor should be valid")
     }
 
     #[test]
@@ -636,10 +679,8 @@ mod tests {
 
     #[test]
     fn task_rejects_mismatched_context_identity() {
-        let task = TaskDefinition::new(id(1), TaskOptions::new(), |_| {
-            Ok::<_, TaskError>(())
-        })
-        .expect("task construction should succeed");
+        let task = TaskDefinition::new(id(1), TaskOptions::new(), |_| Ok::<_, TaskError>(()))
+            .expect("task construction should succeed");
 
         let error = task
             .execute(TaskContext::new(id(2), CancellationToken::new()))
@@ -664,7 +705,7 @@ mod tests {
         .expect("task construction should succeed");
 
         let token = CancellationToken::new();
-        token.cancel();
+        assert!(token.cancel());
 
         assert_eq!(
             task.execute(TaskContext::new(id(1), token)),
@@ -715,10 +756,7 @@ mod tests {
     fn self_dependency_is_rejected() {
         let result = TaskDescriptor::new(
             id(1),
-            TaskOptions::new().with_dependency(TaskDependency::new(
-                id(1),
-                DependencyKind::Success,
-            )),
+            TaskOptions::new().with_dependency(TaskDependency::new(id(1), DependencyKind::Success)),
         );
 
         assert_eq!(result, Err(TaskError::SelfDependency { task_id: id(1) }));
@@ -729,14 +767,8 @@ mod tests {
         let result = TaskDescriptor::new(
             id(1),
             TaskOptions::new()
-                .with_dependency(TaskDependency::new(
-                    id(2),
-                    DependencyKind::Success,
-                ))
-                .with_dependency(TaskDependency::new(
-                    id(2),
-                    DependencyKind::Completion,
-                )),
+                .with_dependency(TaskDependency::new(id(2), DependencyKind::Success))
+                .with_dependency(TaskDependency::new(id(2), DependencyKind::Completion)),
         );
 
         assert_eq!(
@@ -751,15 +783,9 @@ mod tests {
     #[test]
     fn graph_orders_dependencies_before_dependents() {
         let tasks = vec![
-            descriptor(
-                id(3),
-                [TaskDependency::new(id(2), DependencyKind::Success)],
-            ),
+            descriptor(id(3), [TaskDependency::new(id(2), DependencyKind::Success)]),
             descriptor(id(1), []),
-            descriptor(
-                id(2),
-                [TaskDependency::new(id(1), DependencyKind::Success)],
-            ),
+            descriptor(id(2), [TaskDependency::new(id(1), DependencyKind::Success)]),
         ];
 
         let order = validate_task_graph(&tasks).expect("graph should be valid");
@@ -794,14 +820,8 @@ mod tests {
     #[test]
     fn graph_rejects_cycles() {
         let tasks = vec![
-            descriptor(
-                id(1),
-                [TaskDependency::new(id(2), DependencyKind::Success)],
-            ),
-            descriptor(
-                id(2),
-                [TaskDependency::new(id(1), DependencyKind::Success)],
-            ),
+            descriptor(id(1), [TaskDependency::new(id(2), DependencyKind::Success)]),
+            descriptor(id(2), [TaskDependency::new(id(1), DependencyKind::Success)]),
         ];
 
         assert_eq!(

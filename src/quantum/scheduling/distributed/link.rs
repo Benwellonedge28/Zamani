@@ -281,12 +281,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use crate::quantum::ir::core::identity::ResourceId;
-use crate::quantum::ir::model::distributed::{
-    LinkDirection,
-    LinkId,
-    NodeId,
-    QuantumLinkKind,
-};
+use crate::quantum::ir::model::distributed::{LinkDirection, LinkId, NodeId, QuantumLinkKind};
 use crate::quantum::scheduling::types::Duration;
 
 // =============================================================================
@@ -347,16 +342,18 @@ impl LinkCapacity {
     /// Adds two capacities without overflowing.
     ///
     /// If either operand is unbounded, the result is unbounded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: checked arithmetic overflow occurred.
     pub const fn checked_add(self, other: Self) -> Result<Self, LinkError> {
         match (self, other) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
 
-            (Self::Finite(lhs), Self::Finite(rhs)) => {
-                match lhs.checked_add(rhs) {
-                    Some(value) => Ok(Self::Finite(value)),
-                    None => Err(LinkError::ArithmeticOverflow),
-                }
-            }
+            (Self::Finite(lhs), Self::Finite(rhs)) => match lhs.checked_add(rhs) {
+                Some(value) => Ok(Self::Finite(value)),
+                None => Err(LinkError::ArithmeticOverflow),
+            },
         }
     }
 }
@@ -372,7 +369,7 @@ impl Default for LinkCapacity {
 // =============================================================================
 
 /// Scheduler-visible availability state of a distributed link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LinkAvailability {
     /// The link is available for scheduling.
     Available,
@@ -384,13 +381,8 @@ pub enum LinkAvailability {
     Degraded,
 
     /// Availability has not been established.
+    #[default]
     Unknown,
-}
-
-impl Default for LinkAvailability {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 impl LinkAvailability {
@@ -420,22 +412,17 @@ impl LinkAvailability {
 // =============================================================================
 
 /// Concurrency semantics of a distributed link.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LinkConcurrency {
     /// Only one transfer/use may occupy the link at a time.
     Exclusive,
 
     /// Multiple operations may use the link up to its declared capacity.
+    #[default]
     CapacityLimited,
 
     /// The target declares no finite scheduler-visible concurrency ceiling.
     Unbounded,
-}
-
-impl Default for LinkConcurrency {
-    fn default() -> Self {
-        Self::CapacityLimited
-    }
 }
 
 // =============================================================================
@@ -455,10 +442,7 @@ impl LinkResourceRequirement {
     /// Creates a resource requirement.
     #[must_use]
     pub const fn new(resource: ResourceId, quantity: u64) -> Self {
-        Self {
-            resource,
-            quantity,
-        }
+        Self { resource, quantity }
     }
 
     /// Returns the canonical resource identity.
@@ -531,6 +515,10 @@ impl ScheduledLink {
     ///
     /// A link cannot connect a node to itself because local operations should
     /// not be represented as distributed communication.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: A link connects a node to itself.
     pub fn new(
         id: LinkId,
         source: NodeId,
@@ -564,10 +552,18 @@ impl ScheduledLink {
     ///
     /// Scheduler-specific information is intentionally left unresolved until
     /// supplied by the target/hardware adapter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] when the input is invalid.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn from_ir(
         link: &crate::quantum::ir::model::distributed::QuantumLink,
     ) -> Result<Self, LinkError> {
-        Self::new(
+        Ok(Self::new(
             link.id(),
             link.source().node(),
             link.destination().node(),
@@ -577,7 +573,7 @@ impl ScheduledLink {
         .with_capacity(match link.capacity().as_finite() {
             Some(value) => LinkCapacity::Finite(value),
             None => LinkCapacity::Unbounded,
-        })
+        }))
     }
 
     /// Sets the scheduler-visible capacity.
@@ -589,10 +585,7 @@ impl ScheduledLink {
 
     /// Sets concurrency semantics.
     #[must_use]
-    pub const fn with_concurrency(
-        mut self,
-        concurrency: LinkConcurrency,
-    ) -> Self {
+    pub const fn with_concurrency(mut self, concurrency: LinkConcurrency) -> Self {
         self.concurrency = concurrency;
         self
     }
@@ -613,10 +606,7 @@ impl ScheduledLink {
 
     /// Sets scheduler-visible availability.
     #[must_use]
-    pub const fn with_availability(
-        mut self,
-        availability: LinkAvailability,
-    ) -> Self {
+    pub const fn with_availability(mut self, availability: LinkAvailability) -> Self {
         self.availability = availability;
         self
     }
@@ -632,10 +622,7 @@ impl ScheduledLink {
     ///
     /// Reusing the same resource identity replaces the previous quantity.
     #[must_use]
-    pub fn with_resource(
-        mut self,
-        requirement: LinkResourceRequirement,
-    ) -> Self {
+    pub fn with_resource(mut self, requirement: LinkResourceRequirement) -> Self {
         self.resources
             .insert(requirement.resource(), requirement.quantity());
 
@@ -712,26 +699,21 @@ impl ScheduledLink {
     ///
     /// The map is ordered by canonical resource identity.
     #[must_use]
-    pub fn resources(&self) -> &BTreeMap<ResourceId, u64> {
+    pub const fn resources(&self) -> &BTreeMap<ResourceId, u64> {
         &self.resources
     }
 
     /// Returns the quantity required from a resource.
     #[must_use]
-    pub fn resource_requirement(
-        &self,
-        resource: ResourceId,
-    ) -> Option<u64> {
+    pub fn resource_requirement(&self, resource: ResourceId) -> Option<u64> {
         self.resources.get(&resource).copied()
     }
 
     /// Returns whether this link can carry traffic from the supplied node.
     #[must_use]
-    pub const fn can_transfer_from(&self, node: NodeId) -> bool {
+    pub fn can_transfer_from(&self, node: NodeId) -> bool {
         match self.direction {
-            LinkDirection::Bidirectional => {
-                self.source == node || self.destination == node
-            }
+            LinkDirection::Bidirectional => self.source == node || self.destination == node,
 
             LinkDirection::Directed => self.source == node,
         }
@@ -739,20 +721,14 @@ impl ScheduledLink {
 
     /// Returns whether the supplied ordered pair is a valid transfer.
     #[must_use]
-    pub const fn supports_transfer(
-        &self,
-        source: NodeId,
-        destination: NodeId,
-    ) -> bool {
+    pub fn supports_transfer(&self, source: NodeId, destination: NodeId) -> bool {
         match self.direction {
             LinkDirection::Bidirectional => {
                 (self.source == source && self.destination == destination)
                     || (self.source == destination && self.destination == source)
             }
 
-            LinkDirection::Directed => {
-                self.source == source && self.destination == destination
-            }
+            LinkDirection::Directed => self.source == source && self.destination == destination,
         }
     }
 
@@ -760,11 +736,7 @@ impl ScheduledLink {
     ///
     /// For a bidirectional link, endpoint order does not matter.
     #[must_use]
-    pub const fn connects(
-        &self,
-        first: NodeId,
-        second: NodeId,
-    ) -> bool {
+    pub fn connects(&self, first: NodeId, second: NodeId) -> bool {
         self.supports_transfer(first, second)
             || matches!(self.direction, LinkDirection::Directed)
                 && self.source == second
@@ -777,10 +749,7 @@ impl ScheduledLink {
     /// For directed links this describes graph adjacency only; it does not
     /// imply that data may legally be transferred in the reverse direction.
     #[must_use]
-    pub const fn other_endpoint(
-        &self,
-        node: NodeId,
-    ) -> Option<NodeId> {
+    pub fn other_endpoint(&self, node: NodeId) -> Option<NodeId> {
         if self.source == node {
             Some(self.destination)
         } else if self.destination == node {
@@ -792,10 +761,7 @@ impl ScheduledLink {
 
     /// Returns whether the link has enough declared capacity for a request.
     #[must_use]
-    pub const fn can_satisfy_capacity(
-        &self,
-        requested: u64,
-    ) -> bool {
+    pub const fn can_satisfy_capacity(&self, requested: u64) -> bool {
         self.capacity.can_satisfy(requested)
     }
 
@@ -814,11 +780,13 @@ impl ScheduledLink {
     /// This validates only this descriptor. It does not validate that either
     /// node exists in a network, that the physical link exists, or that a
     /// target actually supports the advertised capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: A link connects a node to itself; A resource requirement has zero quantity; concurrency and capacity declarations disagree.
     pub fn validate(&self) -> Result<(), LinkError> {
         if self.source == self.destination {
-            return Err(LinkError::SelfLink {
-                node: self.source,
-            });
+            return Err(LinkError::SelfLink { node: self.source });
         }
 
         if let Some(duration) = self.duration {
@@ -844,9 +812,7 @@ impl ScheduledLink {
             }
         }
 
-        if self.concurrency == LinkConcurrency::Unbounded
-            && !self.capacity.is_unbounded()
-        {
+        if self.concurrency == LinkConcurrency::Unbounded && !self.capacity.is_unbounded() {
             return Err(LinkError::InconsistentConcurrencyCapacity);
         }
 
@@ -860,7 +826,10 @@ impl ScheduledLink {
     ///
     /// If neither is supplied, `None` is returned because the scheduler does
     /// not have enough information to infer a timing value.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] in these cases: checked arithmetic overflow occurred.
     pub fn total_time(&self) -> Result<Option<Duration>, LinkError> {
         match (self.duration, self.latency) {
             (None, None) => Ok(None),
@@ -898,44 +867,29 @@ impl LinkSet {
     /// Inserts a link.
     ///
     /// Returns the previous link with the same canonical identity, if any.
-    pub fn insert(
-        &mut self,
-        link: ScheduledLink,
-    ) -> Option<ScheduledLink> {
+    pub fn insert(&mut self, link: ScheduledLink) -> Option<ScheduledLink> {
         self.links.insert(link.id(), link)
     }
 
     /// Removes a link.
-    pub fn remove(
-        &mut self,
-        id: LinkId,
-    ) -> Option<ScheduledLink> {
+    pub fn remove(&mut self, id: LinkId) -> Option<ScheduledLink> {
         self.links.remove(&id)
     }
 
     /// Returns a link by canonical identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: LinkId,
-    ) -> Option<&ScheduledLink> {
+    pub fn get(&self, id: LinkId) -> Option<&ScheduledLink> {
         self.links.get(&id)
     }
 
     /// Returns a mutable link.
-    pub fn get_mut(
-        &mut self,
-        id: LinkId,
-    ) -> Option<&mut ScheduledLink> {
+    pub fn get_mut(&mut self, id: LinkId) -> Option<&mut ScheduledLink> {
         self.links.get_mut(&id)
     }
 
     /// Returns whether a link exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        id: LinkId,
-    ) -> bool {
+    pub fn contains(&self, id: LinkId) -> bool {
         self.links.contains_key(&id)
     }
 
@@ -952,37 +906,28 @@ impl LinkSet {
     }
 
     /// Iterates over links in deterministic canonical-ID order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&LinkId, &ScheduledLink)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&LinkId, &ScheduledLink)> {
         self.links.iter()
     }
 
     /// Iterates over link values in deterministic order.
-    pub fn values(
-        &self,
-    ) -> impl Iterator<Item = &ScheduledLink> {
+    pub fn values(&self) -> impl Iterator<Item = &ScheduledLink> {
         self.links.values()
     }
 
     /// Returns the underlying deterministic map.
     #[must_use]
-    pub fn as_map(
-        &self,
-    ) -> &BTreeMap<LinkId, ScheduledLink> {
+    pub const fn as_map(&self) -> &BTreeMap<LinkId, ScheduledLink> {
         &self.links
     }
 
     /// Returns links connected to a node.
     ///
     /// The returned iterator is lazy.
-    pub fn incident_to(
-        &self,
-        node: NodeId,
-    ) -> impl Iterator<Item = &ScheduledLink> {
-        self.links.values().filter(move |link| {
-            link.source() == node || link.destination() == node
-        })
+    pub fn incident_to(&self, node: NodeId) -> impl Iterator<Item = &ScheduledLink> {
+        self.links
+            .values()
+            .filter(move |link| link.source() == node || link.destination() == node)
     }
 
     /// Returns links that support the requested transfer.
@@ -999,13 +944,15 @@ impl LinkSet {
     }
 
     /// Returns currently schedulable links.
-    pub fn schedulable(
-        &self,
-    ) -> impl Iterator<Item = &ScheduledLink> {
+    pub fn schedulable(&self) -> impl Iterator<Item = &ScheduledLink> {
         self.links.values().filter(|link| link.is_schedulable())
     }
 
     /// Validates every link.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LinkError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), LinkError> {
         for link in self.links.values() {
             link.validate()?;
@@ -1042,10 +989,7 @@ pub enum LinkError {
 }
 
 impl fmt::Display for LinkError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::SelfLink { node } => {
                 write!(
@@ -1112,7 +1056,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(LinkError::SelfLink { node }) if node == node(7)
+            Err(LinkError::SelfLink { node: rejected }) if rejected == node(7)
         ));
     }
 
@@ -1173,15 +1117,9 @@ mod tests {
         )
         .expect("valid link");
 
-        assert_eq!(
-            scheduled.other_endpoint(node(1)),
-            Some(node(2))
-        );
+        assert_eq!(scheduled.other_endpoint(node(1)), Some(node(2)));
 
-        assert_eq!(
-            scheduled.other_endpoint(node(2)),
-            Some(node(1))
-        );
+        assert_eq!(scheduled.other_endpoint(node(2)), Some(node(1)));
 
         assert!(!scheduled.supports_transfer(node(2), node(1)));
     }
@@ -1260,21 +1198,14 @@ mod tests {
 
         assert!(capacity.is_unbounded());
         assert!(capacity.can_satisfy(u64::MAX));
-        assert_ne!(
-            capacity,
-            LinkCapacity::finite(u64::MAX)
-        );
+        assert_ne!(capacity, LinkCapacity::finite(u64::MAX));
     }
 
     #[test]
     fn capacity_addition_is_checked() {
-        let result = LinkCapacity::finite(u64::MAX)
-            .checked_add(LinkCapacity::finite(1));
+        let result = LinkCapacity::finite(u64::MAX).checked_add(LinkCapacity::finite(1));
 
-        assert!(matches!(
-            result,
-            Err(LinkError::ArithmeticOverflow)
-        ));
+        assert!(matches!(result, Err(LinkError::ArithmeticOverflow)));
     }
 
     #[test]
@@ -1296,20 +1227,12 @@ mod tests {
             QuantumLinkKind::Hybrid,
         )
         .expect("valid link")
-        .with_resource(
-            LinkResourceRequirement::new(resource(20), 1),
-        )
-        .with_resource(
-            LinkResourceRequirement::new(resource(3), 2),
-        );
+        .with_resource(LinkResourceRequirement::new(resource(20), 1))
+        .with_resource(LinkResourceRequirement::new(resource(3), 2));
 
-        let ids: Vec<ResourceId> =
-            scheduled.resources().keys().copied().collect();
+        let ids: Vec<ResourceId> = scheduled.resources().keys().copied().collect();
 
-        assert_eq!(
-            ids,
-            vec![resource(3), resource(20)]
-        );
+        assert_eq!(ids, vec![resource(3), resource(20)]);
     }
 
     #[test]
@@ -1322,15 +1245,13 @@ mod tests {
             QuantumLinkKind::Quantum,
         )
         .expect("valid link")
-        .with_resource(
-            LinkResourceRequirement::new(resource(5), 0),
-        );
+        .with_resource(LinkResourceRequirement::new(resource(5), 0));
 
         assert!(matches!(
             scheduled.validate(),
             Err(LinkError::ZeroResourceRequirement {
-                resource
-            }) if resource == resource(5)
+                resource: rejected
+            }) if rejected == resource(5)
         ));
     }
 
@@ -1364,10 +1285,7 @@ mod tests {
         )
         .expect("valid link");
 
-        assert_eq!(
-            scheduled.total_time().expect("valid timing"),
-            None
-        );
+        assert_eq!(scheduled.total_time().expect("valid timing"), None);
     }
 
     #[test]
@@ -1422,13 +1340,9 @@ mod tests {
             .expect("valid link"),
         );
 
-        let ids: Vec<LinkId> =
-            links.iter().map(|(id, _)| *id).collect();
+        let ids: Vec<LinkId> = links.iter().map(|(id, _)| *id).collect();
 
-        assert_eq!(
-            ids,
-            vec![link(2), link(11), link(20)]
-        );
+        assert_eq!(ids, vec![link(2), link(11), link(20)]);
     }
 
     #[test]
@@ -1457,10 +1371,7 @@ mod tests {
             .expect("valid link"),
         );
 
-        assert_eq!(
-            links.incident_to(node(1)).count(),
-            1
-        );
+        assert_eq!(links.incident_to(node(1)).count(), 1);
     }
 
     #[test]
@@ -1478,19 +1389,9 @@ mod tests {
             .expect("valid link"),
         );
 
-        assert_eq!(
-            links
-                .supporting_transfer(node(1), node(2))
-                .count(),
-            1
-        );
+        assert_eq!(links.supporting_transfer(node(1), node(2)).count(), 1);
 
-        assert_eq!(
-            links
-                .supporting_transfer(node(2), node(1))
-                .count(),
-            0
-        );
+        assert_eq!(links.supporting_transfer(node(2), node(1)).count(), 0);
     }
 
     #[test]
@@ -1521,8 +1422,7 @@ mod tests {
             .with_availability(LinkAvailability::Unavailable),
         );
 
-        let ids: Vec<LinkId> =
-            links.schedulable().map(ScheduledLink::id).collect();
+        let ids: Vec<LinkId> = links.schedulable().map(ScheduledLink::id).collect();
 
         assert_eq!(ids, vec![link(1)]);
     }

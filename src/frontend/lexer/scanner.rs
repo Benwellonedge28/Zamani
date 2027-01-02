@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Streaming lexical scanner for the Zamani frontend.
@@ -48,9 +47,7 @@ use std::error::Error;
 
 use super::api::TokenSource;
 use super::character::{scan_character_with_limit, CharacterError};
-use super::config::{
-    EofPolicy, LexerConfig, RecoveryPolicy, ResourceLimit, TriviaPolicy,
-};
+use super::config::{EofPolicy, LexerConfig, RecoveryPolicy, TriviaPolicy};
 use super::cursor::{Cursor, CursorPosition};
 use super::identifier::scan_identifier;
 use super::keyword_registry::{KeywordLookup, KeywordRegistry};
@@ -93,9 +90,7 @@ pub enum ScannerErrorKind {
 impl fmt::Display for ScannerErrorKind {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SourceBudgetExceeded => {
-                f.write_str("source exceeds the configured byte budget")
-            }
+            Self::SourceBudgetExceeded => f.write_str("source exceeds the configured byte budget"),
             Self::TokenBudgetExceeded => {
                 f.write_str("token stream exceeds the configured token budget")
             }
@@ -103,18 +98,10 @@ impl fmt::Display for ScannerErrorKind {
                 f.write_str("token exceeds the configured byte budget")
             }
             Self::InvalidLiteral => f.write_str("invalid literal"),
-            Self::UnterminatedBlockComment => {
-                f.write_str("unterminated block comment")
-            }
-            Self::InitialBomNotAllowed => {
-                f.write_str("initial byte-order mark is not allowed")
-            }
-            Self::CounterOverflow => {
-                f.write_str("scanner counter overflow")
-            }
-            Self::InternalInvariant => {
-                f.write_str("scanner internal invariant was violated")
-            }
+            Self::UnterminatedBlockComment => f.write_str("unterminated block comment"),
+            Self::InitialBomNotAllowed => f.write_str("initial byte-order mark is not allowed"),
+            Self::CounterOverflow => f.write_str("scanner counter overflow"),
+            Self::InternalInvariant => f.write_str("scanner internal invariant was violated"),
         }
     }
 }
@@ -133,7 +120,7 @@ pub struct ScannerError {
 }
 
 impl ScannerError {
-    fn new(
+    pub(crate) fn new(
         kind: ScannerErrorKind,
         start: CursorPosition,
         end: CursorPosition,
@@ -167,7 +154,7 @@ impl ScannerError {
 
     /// Returns the half-open UTF-8 byte range.
     #[must_use]
-    pub fn byte_range(&self) -> core::ops::Range<usize> {
+    pub const fn byte_range(&self) -> core::ops::Range<usize> {
         self.start.byte_offset()..self.end.byte_offset()
     }
 
@@ -180,11 +167,7 @@ impl ScannerError {
 
 impl fmt::Display for ScannerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} at {}: {}",
-            self.kind, self.start, self.message
-        )
+        write!(f, "{} at {}: {}", self.kind, self.start, self.message)
     }
 }
 
@@ -243,6 +226,10 @@ impl<'src> Scanner<'src> {
     ///
     /// Configuration-level invariants are validated before scanning starts.
     /// Source-dependent limits are checked when the first token is requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScannerError`] when the configuration fails validation.
     pub fn new(
         source: &'src str,
         config: LexerConfig,
@@ -328,8 +315,10 @@ impl<'src> Scanner<'src> {
 
         let source_len = self.cursor.source_len_bytes();
         if !self.config.limits.source_bytes.permits(source_len) {
+            // The error covers the whole source, which is what is over
+            // budget.
             let start = CursorPosition::default();
-            let end = self.cursor.position();
+            let end = self.cursor.end_position();
             return Err(ScannerError::new(
                 ScannerErrorKind::SourceBudgetExceeded,
                 start,
@@ -488,12 +477,7 @@ impl<'src> Scanner<'src> {
         }
 
         let end = self.cursor.position();
-        self.make_token(
-            TokenKind::LineComment,
-            start,
-            end,
-            TokenChannel::Trivia,
-        )
+        self.make_token(TokenKind::LineComment, start, end, TokenChannel::Trivia)
     }
 
     fn scan_block_comment(&mut self) -> Result<Token<'src>, ScannerError> {
@@ -522,12 +506,7 @@ impl<'src> Scanner<'src> {
                     )
                 })?;
 
-                if self
-                    .config
-                    .limits
-                    .lexical_nesting_depth
-                    .permits(next_depth)
-                {
+                if self.config.limits.lexical_nesting_depth.permits(next_depth) {
                     depth = next_depth;
                     let _ = self.cursor.consume_str("/*");
                 } else {
@@ -547,12 +526,7 @@ impl<'src> Scanner<'src> {
         }
 
         let end = self.cursor.position();
-        self.make_token(
-            TokenKind::BlockComment,
-            start,
-            end,
-            TokenChannel::Trivia,
-        )
+        self.make_token(TokenKind::BlockComment, start, end, TokenChannel::Trivia)
     }
 
     fn scan_one(&mut self) -> Result<Option<Token<'src>>, ScannerError> {
@@ -584,12 +558,7 @@ impl<'src> Scanner<'src> {
 
                 if self.config.trivia == TriviaPolicy::Preserve {
                     return self
-                        .make_token(
-                            TokenKind::Whitespace,
-                            start,
-                            end,
-                            TokenChannel::Trivia,
-                        )
+                        .make_token(TokenKind::Whitespace, start, end, TokenChannel::Trivia)
                         .map(Some);
                 }
 
@@ -612,18 +581,16 @@ impl<'src> Scanner<'src> {
         // Literal recognizers run before numeric, identifier, and operator
         // classification. Each recognizer preserves source spelling.
         if ch == '"' {
-            let literal = scan_string_with_limit(
-                &mut self.cursor,
-                self.config.limits.literal_bytes,
-            )?
-            .ok_or_else(|| {
-                ScannerError::new(
-                    ScannerErrorKind::InternalInvariant,
-                    start,
-                    self.cursor.position(),
-                    "string recognizer declined a double quote",
-                )
-            })?;
+            let literal =
+                scan_string_with_limit(&mut self.cursor, self.config.limits.literal_bytes)?
+                    .ok_or_else(|| {
+                        ScannerError::new(
+                            ScannerErrorKind::InternalInvariant,
+                            start,
+                            self.cursor.position(),
+                            "string recognizer declined a double quote",
+                        )
+                    })?;
 
             return self
                 .make_token(
@@ -635,19 +602,40 @@ impl<'src> Scanner<'src> {
                 .map(Some);
         }
 
-        if ch == '\'' {
-            let literal = scan_character_with_limit(
-                &mut self.cursor,
-                self.config.limits.literal_bytes,
-            )?
-            .ok_or_else(|| {
-                ScannerError::new(
-                    ScannerErrorKind::InternalInvariant,
+        // `'name` not closed by a second apostrophe right after one scalar
+        // is a lifetime (`lifetimeAnnotation : '\'' IDENTIFIER`): emit the
+        // apostrophe alone and let the identifier scan as usual. `'a'` and
+        // escapes such as `'\n'` remain character literals.
+        if ch == '\''
+            && self
+                .cursor
+                .peek_n(1)
+                .is_some_and(super::identifier::is_identifier_start)
+            && self.cursor.peek_n(2) != Some('\'')
+        {
+            self.cursor.consume();
+
+            return self
+                .make_token(
+                    TokenKind::Apostrophe,
                     start,
                     self.cursor.position(),
-                    "character recognizer declined an apostrophe",
+                    TokenChannel::Default,
                 )
-            })?;
+                .map(Some);
+        }
+
+        if ch == '\'' {
+            let literal =
+                scan_character_with_limit(&mut self.cursor, self.config.limits.literal_bytes)?
+                    .ok_or_else(|| {
+                        ScannerError::new(
+                            ScannerErrorKind::InternalInvariant,
+                            start,
+                            self.cursor.position(),
+                            "character recognizer declined an apostrophe",
+                        )
+                    })?;
 
             return self
                 .make_token(
@@ -666,30 +654,20 @@ impl<'src> Scanner<'src> {
                     .peek_n(1)
                     .is_some_and(|next| next.is_ascii_digit()))
         {
-            let number = scan_number_with_limit(
-                &mut self.cursor,
-                self.config.limits.numeric_digits,
-            )?
-            .ok_or_else(|| {
-                ScannerError::new(
-                    ScannerErrorKind::InternalInvariant,
-                    start,
-                    self.cursor.position(),
-                    "numeric recognizer declined a numeric prefix",
-                )
-            })?;
+            let number =
+                scan_number_with_limit(&mut self.cursor, self.config.limits.numeric_digits)?
+                    .ok_or_else(|| {
+                        ScannerError::new(
+                            ScannerErrorKind::InternalInvariant,
+                            start,
+                            self.cursor.position(),
+                            "numeric recognizer declined a numeric prefix",
+                        )
+                    })?;
 
             let kind = match number.kind() {
                 super::number::NumberKind::Integer => TokenKind::IntegerLiteral,
                 super::number::NumberKind::Float => TokenKind::FloatLiteral,
-                _ => {
-                    return Err(ScannerError::new(
-                        ScannerErrorKind::InternalInvariant,
-                        number.start(),
-                        number.end(),
-                        "unrecognized numeric literal category",
-                    ));
-                }
             };
 
             return self
@@ -709,8 +687,10 @@ impl<'src> Scanner<'src> {
                         include_contextual: false,
                     },
                 )
-                .map(|definition| definition.kind())
-                .unwrap_or(TokenKind::Identifier);
+                .map_or(
+                    TokenKind::Identifier,
+                    super::keyword_registry::KeywordDefinition::kind,
+                );
 
             return self
                 .make_token(kind, start, end, TokenChannel::Default)
@@ -750,6 +730,20 @@ impl<'src> Scanner<'src> {
                 .map(Some);
         }
 
+        // `::` is the one two-character punctuation spelling. It is checked
+        // before the single-character table so a path separator is never
+        // split into two colons.
+        if self.cursor.remaining().starts_with("::") && self.cursor.consume_str("::") {
+            return self
+                .make_token(
+                    TokenKind::DoubleColon,
+                    start,
+                    self.cursor.position(),
+                    TokenChannel::Default,
+                )
+                .map(Some);
+        }
+
         if let Some(kind) = punctuation_kind(ch) {
             let _ = self.cursor.consume();
             return self
@@ -779,10 +773,10 @@ impl<'src> Scanner<'src> {
     }
 }
 
-impl TokenSource for Scanner<'_> {
+impl<'src> TokenSource<'src> for Scanner<'src> {
     type Error = ScannerError;
 
-    fn next_token(&mut self) -> Result<Option<Token<'_>>, Self::Error> {
+    fn next_token(&mut self) -> Result<Option<Token<'src>>, Self::Error> {
         self.initialize()?;
 
         if self.eof_emitted {
@@ -797,7 +791,7 @@ impl TokenSource for Scanner<'_> {
 ///
 /// Operators are deliberately handled by `OperatorRegistry` first. Extend
 /// this mapping only when the normative punctuation vocabulary changes.
-fn punctuation_kind(ch: char) -> Option<TokenKind> {
+const fn punctuation_kind(ch: char) -> Option<TokenKind> {
     Some(match ch {
         '(' => TokenKind::LeftParen,
         ')' => TokenKind::RightParen,

@@ -10,11 +10,15 @@
 //! Architectural role:
 //!     This module answers:
 //!
+//! ```text
 //!         "Given an execution/recovery attempt and its explicit evidence,
 //!          is another attempt permitted, and what retry timing should be
 //!          requested?"
+//! ```
 //!
-//!     It DOES NOT perform the retry.
+//! ```text
+//! It DOES NOT perform the retry.
+//! ```
 //!
 //! The actual execution of a retry belongs to the recovery/execution boundary.
 //!
@@ -29,16 +33,18 @@
 //!
 //! Conceptually:
 //!
-//!     retry permitted
-//!         =
-//!     retryable failure
-//!     + semantic validity
-//!     + policy permission
-//!     + resource/capability availability
-//!     + budget availability
-//!     + security validity
-//!     + deadline validity
-//!     + recovery preconditions
+//! ```text
+//! retry permitted
+//!     =
+//! retryable failure
+//! + semantic validity
+//! + policy permission
+//! + resource/capability availability
+//! + budget availability
+//! + security validity
+//! + deadline validity
+//! + recovery preconditions
+//! ```
 //!
 //! A retry policy MUST NEVER turn an unsafe or semantically invalid operation
 //! into a valid one merely because another attempt is available.
@@ -90,11 +96,13 @@
 //!
 //! Retry MUST NOT be assumed equivalent to:
 //!
-//!     restart
-//!     resume
-//!     rollback
-//!     migration
-//!     compensation
+//! ```text
+//! restart
+//! resume
+//! rollback
+//! migration
+//! compensation
+//! ```
 //!
 //! Those actions have separate contracts under `resilience::recovery`.
 //!
@@ -108,12 +116,14 @@
 //!
 //! This module contains no fixed:
 //!
-//!     MAX_RETRIES
-//!     MAX_ATTEMPTS
-//!     MAX_QUBITS
-//!     MAX_BACKENDS
-//!     MAX_EXECUTION_TIME
-//!     MAX_COST
+//! ```text
+//! MAX_RETRIES
+//! MAX_ATTEMPTS
+//! MAX_QUBITS
+//! MAX_BACKENDS
+//! MAX_EXECUTION_TIME
+//! MAX_COST
+//! ```
 //!
 //! An attempt limit is optional policy data.
 //!
@@ -121,15 +131,17 @@
 //! It does NOT mean that execution must retry forever. Other authoritative
 //! boundaries can still terminate retrying:
 //!
-//!     - caller cancellation;
-//!     - deadline;
-//!     - resource exhaustion;
-//!     - budget exhaustion;
-//!     - capability loss;
-//!     - safety policy;
-//!     - semantic invalidity;
-//!     - recovery failure;
-//!     - external escalation.
+//! ```text
+//! - caller cancellation;
+//! - deadline;
+//! - resource exhaustion;
+//! - budget exhaustion;
+//! - capability loss;
+//! - safety policy;
+//! - semantic invalidity;
+//! - recovery failure;
+//! - external escalation.
+//! ```
 //!
 //! Therefore "infinity" means absence of an artificial finite limit, not an
 //! instruction to create an unbounded blocking loop.
@@ -211,8 +223,10 @@
 //!
 //! If future retry evidence needs to identify a quantum resource, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No resilience-specific qubit identifier may be introduced here.
 //!
@@ -282,13 +296,15 @@
 //!
 //! This module intentionally does not depend on:
 //!
-//!     planning/*
-//!     recovery/*
-//!     hardware/*
-//!     routing/*
-//!     scheduling/*
-//!     qec/*
-//!     optimization/*
+//! ```text
+//! planning/*
+//! recovery/*
+//! hardware/*
+//! routing/*
+//! scheduling/*
+//! qec/*
+//! optimization/*
+//! ```
 //!
 //! This keeps policy below planning/execution and prevents circular
 //! dependencies.
@@ -324,8 +340,7 @@ use std::time::Duration;
 // =============================================================================
 
 /// Stable schema identifier for retry policy data.
-pub const RESILIENCE_RETRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.policy.retry";
+pub const RESILIENCE_RETRY_SCHEMA_ID: &str = "zamani.quantum.resilience.policy.retry";
 
 /// Semantic version of the retry policy contract.
 ///
@@ -354,6 +369,7 @@ impl RetryLimit {
     /// Creates a policy with no attempt-count ceiling.
     ///
     /// This does not force an infinite execution loop.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self(None)
     }
@@ -361,6 +377,7 @@ impl RetryLimit {
     /// Creates a policy with an explicit maximum number of retries.
     ///
     /// Zero means that no retry is permitted.
+    #[must_use]
     pub const fn limited(max_retries: u64) -> Self {
         Self(Some(max_retries))
     }
@@ -368,6 +385,7 @@ impl RetryLimit {
     /// Returns the configured limit.
     ///
     /// `None` means no attempt-count ceiling.
+    #[must_use]
     pub const fn get(self) -> Option<u64> {
         self.0
     }
@@ -376,6 +394,7 @@ impl RetryLimit {
     /// boundary.
     ///
     /// `retries_already_performed` counts retries, not the initial attempt.
+    #[must_use]
     pub const fn permits(self, retries_already_performed: u64) -> bool {
         match self.0 {
             Some(limit) => retries_already_performed < limit,
@@ -386,6 +405,7 @@ impl RetryLimit {
     /// Returns the number of retries remaining when the limit is finite.
     ///
     /// `None` means unbounded by this policy dimension.
+    #[must_use]
     pub const fn remaining(self, retries_already_performed: u64) -> Option<u64> {
         match self.0 {
             Some(limit) => {
@@ -416,9 +436,10 @@ impl Default for RetryLimit {
 ///
 /// All values are explicitly configured. There are no hidden provider-specific
 /// timing constants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, Default)]
 pub enum RetryBackoff {
     /// Retry immediately.
+    #[default]
     Immediate,
 
     /// Wait a fixed duration before each retry.
@@ -442,7 +463,9 @@ pub enum RetryBackoff {
     ///
     /// The delay is:
     ///
-    ///     base * multiplier^(retry_number - 1)
+    /// ```text
+    /// base * multiplier^(retry_number - 1)
+    /// ```
     ///
     /// with saturation at `max_delay` when configured.
     ///
@@ -459,13 +482,80 @@ pub enum RetryBackoff {
     },
 }
 
+// Backoff settings are configuration identities, so two settings are equal
+// exactly when every field is bit-for-bit equal. Comparing the multiplier by
+// its bits keeps equality reflexive and consistent with `Hash`.
+impl PartialEq for RetryBackoff {
+    fn eq(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Immediate, Self::Immediate) => true,
+            (Self::Fixed { delay: left }, Self::Fixed { delay: right }) => left == right,
+            (
+                Self::Linear {
+                    base: left_base,
+                    max_delay: left_max,
+                },
+                Self::Linear {
+                    base: right_base,
+                    max_delay: right_max,
+                },
+            ) => left_base == right_base && left_max == right_max,
+            (
+                Self::Exponential {
+                    base: left_base,
+                    multiplier: left_multiplier,
+                    max_delay: left_max,
+                },
+                Self::Exponential {
+                    base: right_base,
+                    multiplier: right_multiplier,
+                    max_delay: right_max,
+                },
+            ) => {
+                left_base == right_base
+                    && left_multiplier.to_bits() == right_multiplier.to_bits()
+                    && left_max == right_max
+            }
+            _ => false,
+        }
+    }
+}
+
+impl Eq for RetryBackoff {}
+
+impl std::hash::Hash for RetryBackoff {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        std::mem::discriminant(self).hash(state);
+
+        match self {
+            Self::Immediate => {}
+            Self::Fixed { delay } => delay.hash(state),
+            Self::Linear { base, max_delay } => {
+                base.hash(state);
+                max_delay.hash(state);
+            }
+            Self::Exponential {
+                base,
+                multiplier,
+                max_delay,
+            } => {
+                base.hash(state);
+                multiplier.to_bits().hash(state);
+                max_delay.hash(state);
+            }
+        }
+    }
+}
+
 impl RetryBackoff {
     /// Creates an immediate retry strategy.
+    #[must_use]
     pub const fn immediate() -> Self {
         Self::Immediate
     }
 
     /// Creates a fixed-delay strategy.
+    #[must_use]
     pub const fn fixed(delay: Duration) -> Self {
         Self::Fixed { delay }
     }
@@ -475,6 +565,7 @@ impl RetryBackoff {
     /// Returns an error when `base` is zero and a nonzero progression is
     /// expected? No: zero is valid and intentionally represents immediate
     /// retries.
+    #[must_use]
     pub const fn linear(base: Duration, max_delay: Option<Duration>) -> Self {
         Self::Linear { base, max_delay }
     }
@@ -482,15 +573,17 @@ impl RetryBackoff {
     /// Creates an exponential strategy.
     ///
     /// The multiplier must be finite and at least `1.0`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RetryPolicyError`] in these cases: exponential backoff multiplier was invalid.
     pub fn exponential(
         base: Duration,
         multiplier: f64,
         max_delay: Option<Duration>,
     ) -> Result<Self, RetryPolicyError> {
         if !multiplier.is_finite() || multiplier < 1.0 {
-            return Err(RetryPolicyError::InvalidBackoffMultiplier {
-                multiplier,
-            });
+            return Err(RetryPolicyError::InvalidBackoffMultiplier { multiplier });
         }
 
         Ok(Self::Exponential {
@@ -504,11 +597,22 @@ impl RetryBackoff {
     ///
     /// `retry_number` is one-based:
     ///
-    ///     1 = first retry
-    ///     2 = second retry
-    ///     ...
+    /// ```text
+    /// 1 = first retry
+    /// 2 = second retry
+    /// ...
+    /// ```
     ///
     /// This function performs no sleeping and has no external side effects.
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn delay_for_retry(self, retry_number: u64) -> Duration {
         if retry_number == 0 {
             return Duration::ZERO;
@@ -536,9 +640,7 @@ impl RetryBackoff {
             } => {
                 let exponent = retry_number.saturating_sub(1);
 
-                let factor = multiplier.powi(
-                    exponent.min(i32::MAX as u64) as i32
-                );
+                let factor = multiplier.powi(exponent.min(i32::MAX as u64) as i32);
 
                 let seconds = base.as_secs_f64() * factor;
 
@@ -560,12 +662,6 @@ impl RetryBackoff {
     }
 }
 
-impl Default for RetryBackoff {
-    fn default() -> Self {
-        Self::Immediate
-    }
-}
-
 // =============================================================================
 // Deadline policy
 // =============================================================================
@@ -579,23 +675,31 @@ pub struct RetryDeadline(Option<Duration>);
 
 impl RetryDeadline {
     /// Creates a policy without a retry-specific elapsed-time ceiling.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self(None)
     }
 
     /// Creates a retry-specific elapsed-time ceiling.
+    #[must_use]
     pub const fn limited(max_elapsed: Duration) -> Self {
         Self(Some(max_elapsed))
     }
 
     /// Returns the configured deadline.
+    #[must_use]
     pub const fn get(self) -> Option<Duration> {
         self.0
     }
 
     /// Returns whether another retry is permitted by the elapsed-time
     /// boundary.
-    pub const fn permits(self, elapsed: Duration) -> bool {
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn permits(self, elapsed: Duration) -> bool {
         match self.0 {
             Some(limit) => elapsed <= limit,
             None => true,
@@ -605,7 +709,8 @@ impl RetryDeadline {
     /// Returns the remaining time.
     ///
     /// `None` means that this policy dimension is unlimited.
-    pub fn remaining(self, elapsed: Duration) -> Option<Duration> {
+    #[must_use]
+    pub const fn remaining(self, elapsed: Duration) -> Option<Duration> {
         match self.0 {
             Some(limit) => Some(limit.saturating_sub(elapsed)),
             None => None,
@@ -667,33 +772,28 @@ impl RetrySemanticState {
     /// perspective.
     ///
     /// This is intentionally conservative.
+    #[must_use]
     pub const fn is_intrinsically_retryable(self) -> bool {
         matches!(
             self,
-            Self::NotStarted
-                | Self::RejectedBeforeExecution
-                | Self::FailedBeforeResult
+            Self::NotStarted | Self::RejectedBeforeExecution | Self::FailedBeforeResult
         )
     }
 
     /// Returns whether retry requires explicit policy permission beyond the
     /// normal retryable-failure path.
+    #[must_use]
     pub const fn requires_explicit_permission(self) -> bool {
         matches!(
             self,
-            Self::ExecutionOutcomeUnknown
-                | Self::PartialExecution
-                | Self::CompletedUnverified
+            Self::ExecutionOutcomeUnknown | Self::PartialExecution | Self::CompletedUnverified
         )
     }
 
     /// Returns whether retry is forbidden by semantic state alone.
+    #[must_use]
     pub const fn is_forbidden(self) -> bool {
-        matches!(
-            self,
-            Self::CompletedVerified
-                | Self::RetryNotEquivalent
-        )
+        matches!(self, Self::CompletedVerified | Self::RetryNotEquivalent)
     }
 }
 
@@ -725,11 +825,13 @@ pub enum RetryabilityEvidence {
 impl RetryabilityEvidence {
     /// Returns whether retry is explicitly allowed by the failure
     /// classification.
+    #[must_use]
     pub const fn is_retryable(self) -> bool {
         matches!(self, Self::Retryable)
     }
 
     /// Returns whether retry is explicitly prohibited.
+    #[must_use]
     pub const fn is_not_retryable(self) -> bool {
         matches!(self, Self::NotRetryable)
     }
@@ -744,9 +846,10 @@ impl RetryabilityEvidence {
 ///
 /// This exists because a timeout or communication failure can occur after a
 /// backend has accepted or executed a quantum job.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum UnknownOutcomePermission {
     /// Never retry when execution outcome is unknown.
+    #[default]
     Deny,
 
     /// Permit retry only when the caller explicitly accepts possible duplicate
@@ -757,12 +860,6 @@ pub enum UnknownOutcomePermission {
     /// step has established that the original execution did not produce an
     /// accepted result.
     RequireReconciliation,
-}
-
-impl Default for UnknownOutcomePermission {
-    fn default() -> Self {
-        Self::Deny
-    }
 }
 
 // =============================================================================
@@ -801,6 +898,7 @@ pub struct RetryPolicy {
 
 impl RetryPolicy {
     /// Creates a policy with explicit configuration.
+    #[must_use]
     pub const fn new(
         limit: RetryLimit,
         backoff: RetryBackoff,
@@ -825,6 +923,7 @@ impl RetryPolicy {
     ///
     /// The policy permits only semantically straightforward retries and
     /// requires all other conditions to be established by higher-level policy.
+    #[must_use]
     pub const fn conservative() -> Self {
         Self {
             limit: RetryLimit::unlimited(),
@@ -837,51 +936,61 @@ impl RetryPolicy {
     }
 
     /// Returns the retry-count limit.
+    #[must_use]
     pub const fn limit(self) -> RetryLimit {
         self.limit
     }
 
     /// Returns the backoff strategy.
+    #[must_use]
     pub const fn backoff(self) -> RetryBackoff {
         self.backoff
     }
 
     /// Returns the retry elapsed-time boundary.
+    #[must_use]
     pub const fn deadline(self) -> RetryDeadline {
         self.deadline
     }
 
     /// Returns unknown-outcome behavior.
+    #[must_use]
     pub const fn unknown_outcome_permission(self) -> UnknownOutcomePermission {
         self.unknown_outcome
     }
 
     /// Returns whether partial execution may be retried.
+    #[must_use]
     pub const fn allows_partial_execution(self) -> bool {
         self.allow_partial_execution
     }
 
     /// Returns whether completed-but-unverified work may be retried.
+    #[must_use]
     pub const fn allows_completed_unverified(self) -> bool {
         self.allow_completed_unverified
     }
 
     /// Returns a copy with a different retry limit.
+    #[must_use]
     pub const fn with_limit(self, limit: RetryLimit) -> Self {
         Self { limit, ..self }
     }
 
     /// Returns a copy with a different backoff strategy.
+    #[must_use]
     pub const fn with_backoff(self, backoff: RetryBackoff) -> Self {
         Self { backoff, ..self }
     }
 
     /// Returns a copy with a different retry deadline.
+    #[must_use]
     pub const fn with_deadline(self, deadline: RetryDeadline) -> Self {
         Self { deadline, ..self }
     }
 
     /// Returns a copy with a different unknown-outcome permission.
+    #[must_use]
     pub const fn with_unknown_outcome_permission(
         self,
         permission: UnknownOutcomePermission,
@@ -893,10 +1002,8 @@ impl RetryPolicy {
     }
 
     /// Returns a copy with partial-execution retry enabled/disabled.
-    pub const fn with_partial_execution(
-        self,
-        allowed: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_partial_execution(self, allowed: bool) -> Self {
         Self {
             allow_partial_execution: allowed,
             ..self
@@ -904,10 +1011,8 @@ impl RetryPolicy {
     }
 
     /// Returns a copy with completed-but-unverified retry enabled/disabled.
-    pub const fn with_completed_unverified(
-        self,
-        allowed: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_completed_unverified(self, allowed: bool) -> Self {
         Self {
             allow_completed_unverified: allowed,
             ..self
@@ -931,6 +1036,7 @@ impl RetryPolicy {
     /// - deadlines owned by the execution context;
     /// - checkpoint/recovery validity;
     /// - verification requirements.
+    #[must_use]
     pub fn evaluate(&self, input: RetryEvaluationInput) -> RetryDecision {
         if input.retryability.is_not_retryable() {
             return RetryDecision::deny(RetryDenialReason::FailureNotRetryable);
@@ -954,9 +1060,7 @@ impl RetryPolicy {
         ) {
             match self.unknown_outcome {
                 UnknownOutcomePermission::Deny => {
-                    return RetryDecision::deny(
-                        RetryDenialReason::UnknownOutcomeNotPermitted,
-                    );
+                    return RetryDecision::deny(RetryDenialReason::UnknownOutcomeNotPermitted);
                 }
 
                 UnknownOutcomePermission::AllowPossibleDuplicate => {}
@@ -974,17 +1078,13 @@ impl RetryPolicy {
         if input.semantic_state == RetrySemanticState::PartialExecution
             && !self.allow_partial_execution
         {
-            return RetryDecision::deny(
-                RetryDenialReason::PartialExecutionNotPermitted,
-            );
+            return RetryDecision::deny(RetryDenialReason::PartialExecutionNotPermitted);
         }
 
         if input.semantic_state == RetrySemanticState::CompletedUnverified
             && !self.allow_completed_unverified
         {
-            return RetryDecision::deny(
-                RetryDenialReason::CompletedUnverifiedRetryNotPermitted,
-            );
+            return RetryDecision::deny(RetryDenialReason::CompletedUnverifiedRetryNotPermitted);
         }
 
         if !self.limit.permits(input.retries_already_performed) {
@@ -995,22 +1095,15 @@ impl RetryPolicy {
             return RetryDecision::deny(RetryDenialReason::RetryDeadlineReached);
         }
 
-        let retry_number = match input.retries_already_performed.checked_add(1) {
-            Some(number) => number,
-            None => {
-                return RetryDecision::deny(
-                    RetryDenialReason::AttemptCounterOverflow,
-                );
-            }
+        let Some(retry_number) = input.retries_already_performed.checked_add(1) else {
+            return RetryDecision::deny(RetryDenialReason::AttemptCounterOverflow);
         };
 
         let delay = self.backoff.delay_for_retry(retry_number);
 
         if let Some(remaining) = self.deadline.remaining(input.elapsed_retry_time) {
             if delay > remaining {
-                return RetryDecision::deny(
-                    RetryDenialReason::BackoffExceedsDeadline,
-                );
+                return RetryDecision::deny(RetryDenialReason::BackoffExceedsDeadline);
             }
         }
 
@@ -1057,6 +1150,7 @@ pub struct RetryEvaluationInput {
 
 impl RetryEvaluationInput {
     /// Creates an evaluation input.
+    #[must_use]
     pub const fn new(
         retryability: RetryabilityEvidence,
         semantic_state: RetrySemanticState,
@@ -1074,6 +1168,7 @@ impl RetryEvaluationInput {
     }
 
     /// Creates the common straightforward-retry case.
+    #[must_use]
     pub const fn retryable_failure(
         retries_already_performed: u64,
         elapsed_retry_time: Duration,
@@ -1116,6 +1211,7 @@ pub enum RetryDecision {
 
 impl RetryDecision {
     /// Creates an allow decision.
+    #[must_use]
     pub const fn allow(retry_number: u64, delay: Duration) -> Self {
         Self::Allow {
             retry_number,
@@ -1124,21 +1220,25 @@ impl RetryDecision {
     }
 
     /// Creates a deny decision.
+    #[must_use]
     pub const fn deny(reason: RetryDenialReason) -> Self {
         Self::Deny { reason }
     }
 
     /// Returns whether retry is allowed by this policy.
+    #[must_use]
     pub const fn is_allowed(self) -> bool {
         matches!(self, Self::Allow { .. })
     }
 
     /// Returns whether retry is denied.
+    #[must_use]
     pub const fn is_denied(self) -> bool {
         matches!(self, Self::Deny { .. })
     }
 
     /// Returns the retry number when allowed.
+    #[must_use]
     pub const fn retry_number(self) -> Option<u64> {
         match self {
             Self::Allow { retry_number, .. } => Some(retry_number),
@@ -1147,6 +1247,7 @@ impl RetryDecision {
     }
 
     /// Returns the requested delay when allowed.
+    #[must_use]
     pub const fn delay(self) -> Option<Duration> {
         match self {
             Self::Allow { delay, .. } => Some(delay),
@@ -1155,6 +1256,7 @@ impl RetryDecision {
     }
 
     /// Returns the denial reason when denied.
+    #[must_use]
     pub const fn denial_reason(self) -> Option<RetryDenialReason> {
         match self {
             Self::Allow { .. } => None,
@@ -1212,6 +1314,7 @@ pub enum RetryDenialReason {
 
 impl RetryDenialReason {
     /// Returns a stable machine-readable reason.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::FailureNotRetryable => "failure_not_retryable",
@@ -1219,12 +1322,8 @@ impl RetryDenialReason {
             Self::SemanticStateForbidsRetry => "semantic_state_forbids_retry",
             Self::SemanticStateUnknown => "semantic_state_unknown",
             Self::UnknownOutcomeNotPermitted => "unknown_outcome_not_permitted",
-            Self::OutcomeReconciliationRequired => {
-                "outcome_reconciliation_required"
-            }
-            Self::PartialExecutionNotPermitted => {
-                "partial_execution_not_permitted"
-            }
+            Self::OutcomeReconciliationRequired => "outcome_reconciliation_required",
+            Self::PartialExecutionNotPermitted => "partial_execution_not_permitted",
             Self::CompletedUnverifiedRetryNotPermitted => {
                 "completed_unverified_retry_not_permitted"
             }
@@ -1290,11 +1389,13 @@ pub struct RetryCapacity {
 
 impl RetryCapacity {
     /// Creates unbounded capacity.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self { remaining: None }
     }
 
     /// Creates finite capacity.
+    #[must_use]
     pub const fn limited(remaining: u64) -> Self {
         Self {
             remaining: Some(remaining),
@@ -1302,11 +1403,13 @@ impl RetryCapacity {
     }
 
     /// Returns remaining capacity.
+    #[must_use]
     pub const fn remaining(self) -> Option<u64> {
         self.remaining
     }
 
     /// Returns whether at least one retry remains.
+    #[must_use]
     pub const fn permits_retry(self) -> bool {
         match self.remaining {
             Some(value) => value > 0,
@@ -1332,17 +1435,12 @@ impl Default for RetryCapacity {
 ///
 /// Budget accounting belongs to `policy/budgets.rs` / the execution
 /// coordinator.
-pub fn apply_capacity(
-    decision: RetryDecision,
-    capacity: RetryCapacity,
-) -> RetryDecision {
+#[must_use]
+pub const fn apply_capacity(decision: RetryDecision, capacity: RetryCapacity) -> RetryDecision {
     match decision {
-        RetryDecision::Allow {
-            retry_number,
-            delay,
-        } if !capacity.permits_retry() => RetryDecision::deny(
-            RetryDenialReason::RetryLimitReached,
-        ),
+        RetryDecision::Allow { .. } if !capacity.permits_retry() => {
+            RetryDecision::deny(RetryDenialReason::RetryLimitReached)
+        }
 
         other => other,
     }
@@ -1382,10 +1480,7 @@ mod tests {
 
     #[test]
     fn immediate_backoff_is_zero() {
-        assert_eq!(
-            RetryBackoff::Immediate.delay_for_retry(1),
-            Duration::ZERO
-        );
+        assert_eq!(RetryBackoff::Immediate.delay_for_retry(1), Duration::ZERO);
         assert_eq!(
             RetryBackoff::Immediate.delay_for_retry(u64::MAX),
             Duration::ZERO
@@ -1404,80 +1499,32 @@ mod tests {
 
     #[test]
     fn linear_backoff_saturates_at_maximum() {
-        let backoff = RetryBackoff::linear(
-            Duration::from_millis(10),
-            Some(Duration::from_millis(25)),
-        );
+        let backoff =
+            RetryBackoff::linear(Duration::from_millis(10), Some(Duration::from_millis(25)));
 
-        assert_eq!(
-            backoff.delay_for_retry(1),
-            Duration::from_millis(10)
-        );
-        assert_eq!(
-            backoff.delay_for_retry(2),
-            Duration::from_millis(20)
-        );
-        assert_eq!(
-            backoff.delay_for_retry(3),
-            Duration::from_millis(25)
-        );
-        assert_eq!(
-            backoff.delay_for_retry(100),
-            Duration::from_millis(25)
-        );
+        assert_eq!(backoff.delay_for_retry(1), Duration::from_millis(10));
+        assert_eq!(backoff.delay_for_retry(2), Duration::from_millis(20));
+        assert_eq!(backoff.delay_for_retry(3), Duration::from_millis(25));
+        assert_eq!(backoff.delay_for_retry(100), Duration::from_millis(25));
     }
 
     #[test]
     fn exponential_backoff_rejects_invalid_multiplier() {
-        assert!(
-            RetryBackoff::exponential(
-                Duration::from_millis(1),
-                0.0,
-                None,
-            )
-            .is_err()
-        );
+        assert!(RetryBackoff::exponential(Duration::from_millis(1), 0.0, None,).is_err());
 
-        assert!(
-            RetryBackoff::exponential(
-                Duration::from_millis(1),
-                f64::NAN,
-                None,
-            )
-            .is_err()
-        );
+        assert!(RetryBackoff::exponential(Duration::from_millis(1), f64::NAN, None,).is_err());
 
-        assert!(
-            RetryBackoff::exponential(
-                Duration::from_millis(1),
-                f64::INFINITY,
-                None,
-            )
-            .is_err()
-        );
+        assert!(RetryBackoff::exponential(Duration::from_millis(1), f64::INFINITY, None,).is_err());
     }
 
     #[test]
     fn exponential_backoff_is_monotonic_for_valid_multiplier() {
-        let backoff = RetryBackoff::exponential(
-            Duration::from_millis(10),
-            2.0,
-            None,
-        )
-        .expect("valid multiplier");
+        let backoff = RetryBackoff::exponential(Duration::from_millis(10), 2.0, None)
+            .expect("valid multiplier");
 
-        assert_eq!(
-            backoff.delay_for_retry(1),
-            Duration::from_millis(10)
-        );
-        assert_eq!(
-            backoff.delay_for_retry(2),
-            Duration::from_millis(20)
-        );
-        assert_eq!(
-            backoff.delay_for_retry(3),
-            Duration::from_millis(40)
-        );
+        assert_eq!(backoff.delay_for_retry(1), Duration::from_millis(10));
+        assert_eq!(backoff.delay_for_retry(2), Duration::from_millis(20));
+        assert_eq!(backoff.delay_for_retry(3), Duration::from_millis(40));
     }
 
     #[test]
@@ -1497,10 +1544,7 @@ mod tests {
     fn conservative_policy_allows_straightforward_retry() {
         let policy = RetryPolicy::conservative();
 
-        let input = RetryEvaluationInput::retryable_failure(
-            0,
-            Duration::ZERO,
-        );
+        let input = RetryEvaluationInput::retryable_failure(0, Duration::ZERO);
 
         let decision = policy.evaluate(input);
 
@@ -1576,9 +1620,7 @@ mod tests {
     #[test]
     fn reconciliation_can_enable_unknown_outcome_retry() {
         let policy = RetryPolicy::conservative()
-            .with_unknown_outcome_permission(
-                UnknownOutcomePermission::RequireReconciliation,
-            );
+            .with_unknown_outcome_permission(UnknownOutcomePermission::RequireReconciliation);
 
         let input = RetryEvaluationInput::new(
             RetryabilityEvidence::Retryable,
@@ -1600,9 +1642,7 @@ mod tests {
     #[test]
     fn possible_duplicate_permission_can_enable_unknown_outcome_retry() {
         let policy = RetryPolicy::conservative()
-            .with_unknown_outcome_permission(
-                UnknownOutcomePermission::AllowPossibleDuplicate,
-            );
+            .with_unknown_outcome_permission(UnknownOutcomePermission::AllowPossibleDuplicate);
 
         let input = RetryEvaluationInput::new(
             RetryabilityEvidence::Retryable,
@@ -1643,8 +1683,7 @@ mod tests {
 
     #[test]
     fn partial_execution_can_be_explicitly_enabled() {
-        let policy = RetryPolicy::conservative()
-            .with_partial_execution(true);
+        let policy = RetryPolicy::conservative().with_partial_execution(true);
 
         let input = RetryEvaluationInput::new(
             RetryabilityEvidence::Retryable,
@@ -1659,29 +1698,13 @@ mod tests {
 
     #[test]
     fn retry_limit_is_enforced() {
-        let policy = RetryPolicy::conservative()
-            .with_limit(RetryLimit::limited(2));
+        let policy = RetryPolicy::conservative().with_limit(RetryLimit::limited(2));
 
-        let first = policy.evaluate(
-            RetryEvaluationInput::retryable_failure(
-                0,
-                Duration::ZERO,
-            ),
-        );
+        let first = policy.evaluate(RetryEvaluationInput::retryable_failure(0, Duration::ZERO));
 
-        let second = policy.evaluate(
-            RetryEvaluationInput::retryable_failure(
-                1,
-                Duration::ZERO,
-            ),
-        );
+        let second = policy.evaluate(RetryEvaluationInput::retryable_failure(1, Duration::ZERO));
 
-        let third = policy.evaluate(
-            RetryEvaluationInput::retryable_failure(
-                2,
-                Duration::ZERO,
-            ),
-        );
+        let third = policy.evaluate(RetryEvaluationInput::retryable_failure(2, Duration::ZERO));
 
         assert!(first.is_allowed());
         assert!(second.is_allowed());
@@ -1697,14 +1720,9 @@ mod tests {
     #[test]
     fn retry_deadline_is_enforced() {
         let policy = RetryPolicy::conservative()
-            .with_deadline(RetryDeadline::limited(
-                Duration::from_secs(5),
-            ));
+            .with_deadline(RetryDeadline::limited(Duration::from_secs(5)));
 
-        let input = RetryEvaluationInput::retryable_failure(
-            0,
-            Duration::from_secs(6),
-        );
+        let input = RetryEvaluationInput::retryable_failure(0, Duration::from_secs(6));
 
         assert_eq!(
             policy.evaluate(input),
@@ -1717,17 +1735,10 @@ mod tests {
     #[test]
     fn backoff_cannot_exceed_retry_deadline() {
         let policy = RetryPolicy::conservative()
-            .with_backoff(RetryBackoff::fixed(
-                Duration::from_secs(4),
-            ))
-            .with_deadline(RetryDeadline::limited(
-                Duration::from_secs(5),
-            ));
+            .with_backoff(RetryBackoff::fixed(Duration::from_secs(4)))
+            .with_deadline(RetryDeadline::limited(Duration::from_secs(5)));
 
-        let input = RetryEvaluationInput::retryable_failure(
-            0,
-            Duration::from_secs(2),
-        );
+        let input = RetryEvaluationInput::retryable_failure(0, Duration::from_secs(2));
 
         assert_eq!(
             policy.evaluate(input),
@@ -1741,10 +1752,7 @@ mod tests {
     fn retry_number_overflow_is_denied() {
         let policy = RetryPolicy::conservative();
 
-        let input = RetryEvaluationInput::retryable_failure(
-            u64::MAX,
-            Duration::ZERO,
-        );
+        let input = RetryEvaluationInput::retryable_failure(u64::MAX, Duration::ZERO);
 
         assert_eq!(
             policy.evaluate(input),
@@ -1756,15 +1764,9 @@ mod tests {
 
     #[test]
     fn capacity_is_an_external_budget_projection() {
-        let decision = RetryDecision::allow(
-            1,
-            Duration::ZERO,
-        );
+        let decision = RetryDecision::allow(1, Duration::ZERO);
 
-        let result = apply_capacity(
-            decision,
-            RetryCapacity::limited(0),
-        );
+        let result = apply_capacity(decision, RetryCapacity::limited(0));
 
         assert_eq!(
             result,
@@ -1776,31 +1778,20 @@ mod tests {
 
     #[test]
     fn unlimited_capacity_does_not_change_allowed_decision() {
-        let decision = RetryDecision::allow(
-            1,
-            Duration::ZERO,
-        );
+        let decision = RetryDecision::allow(1, Duration::ZERO);
 
         assert_eq!(
-            apply_capacity(
-                decision,
-                RetryCapacity::unlimited(),
-            ),
+            apply_capacity(decision, RetryCapacity::unlimited(),),
             decision
         );
     }
 
     #[test]
     fn deny_decision_survives_capacity_application() {
-        let decision = RetryDecision::deny(
-            RetryDenialReason::FailureNotRetryable,
-        );
+        let decision = RetryDecision::deny(RetryDenialReason::FailureNotRetryable);
 
         assert_eq!(
-            apply_capacity(
-                decision,
-                RetryCapacity::unlimited(),
-            ),
+            apply_capacity(decision, RetryCapacity::unlimited(),),
             decision
         );
     }

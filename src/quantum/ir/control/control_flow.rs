@@ -300,7 +300,7 @@ pub enum ControlFlowError {
     /// A nested validation error.
     Nested {
         /// Underlying error.
-        error: Box<ControlFlowError>,
+        error: Box<Self>,
     },
 }
 
@@ -308,28 +308,16 @@ impl fmt::Display for ControlFlowError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyRequiredBlock { block } => {
-                write!(
-                    formatter,
-                    "control-flow block `{block}` must not be empty"
-                )
+                write!(formatter, "control-flow block `{block}` must not be empty")
             }
 
             Self::MissingCondition => {
-                formatter.write_str(
-                    "control-flow construct requires a condition",
-                )
+                formatter.write_str("control-flow construct requires a condition")
             }
 
-            Self::EmptyCondition => {
-                formatter.write_str(
-                    "classical condition must not be empty",
-                )
-            }
+            Self::EmptyCondition => formatter.write_str("classical condition must not be empty"),
 
-            Self::ConditionLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ConditionLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "condition node limit exceeded: requested \
@@ -337,10 +325,7 @@ impl fmt::Display for ControlFlowError {
                 )
             }
 
-            Self::QubitOutOfRange {
-                qubit,
-                num_qubits,
-            } => {
+            Self::QubitOutOfRange { qubit, num_qubits } => {
                 write!(
                     formatter,
                     "logical qubit {qubit} is outside namespace \
@@ -363,38 +348,23 @@ impl fmt::Display for ControlFlowError {
                 write!(formatter, "invalid loop range: {reason}")
             }
 
-            Self::ZeroLoopStep => {
-                formatter.write_str("loop step must not be zero")
-            }
+            Self::ZeroLoopStep => formatter.write_str("loop step must not be zero"),
 
-            Self::InvalidLoopVariable => {
-                formatter.write_str("invalid loop variable")
-            }
+            Self::InvalidLoopVariable => formatter.write_str("invalid loop variable"),
 
             Self::InvalidTransfer { transfer } => {
-                write!(
-                    formatter,
-                    "invalid control transfer: {transfer}"
-                )
+                write!(formatter, "invalid control transfer: {transfer}")
             }
 
             Self::TransferOutsideLoop { transfer } => {
-                write!(
-                    formatter,
-                    "control transfer `{transfer}` is outside a loop"
-                )
+                write!(formatter, "control transfer `{transfer}` is outside a loop")
             }
 
             Self::ReturnOutsideFunction => {
-                formatter.write_str(
-                    "return is outside a function boundary",
-                )
+                formatter.write_str("return is outside a function boundary")
             }
 
-            Self::ControlFlowDepthExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ControlFlowDepthExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "control-flow depth exceeded: requested \
@@ -402,10 +372,7 @@ impl fmt::Display for ControlFlowError {
                 )
             }
 
-            Self::NodeLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::NodeLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "control-flow node limit exceeded: requested \
@@ -421,17 +388,11 @@ impl fmt::Display for ControlFlowError {
             }
 
             Self::InvalidStructure { reason } => {
-                write!(
-                    formatter,
-                    "invalid control-flow structure: {reason}"
-                )
+                write!(formatter, "invalid control-flow structure: {reason}")
             }
 
             Self::InvalidOperationReference { operation } => {
-                write!(
-                    formatter,
-                    "invalid operation reference {operation}"
-                )
+                write!(formatter, "invalid operation reference {operation}")
             }
 
             Self::Nested { error } => {
@@ -470,11 +431,7 @@ pub struct ControlFlowValidationPolicy {
 impl ControlFlowValidationPolicy {
     /// Creates an explicit validation policy.
     #[must_use]
-    pub const fn new(
-        max_nodes: usize,
-        max_depth: usize,
-        max_condition_nodes: usize,
-    ) -> Self {
+    pub const fn new(max_nodes: usize, max_depth: usize, max_condition_nodes: usize) -> Self {
         Self {
             max_nodes,
             max_depth,
@@ -682,10 +639,7 @@ impl ClassicalPredicate {
 
     /// Creates a classical-bit equality predicate.
     #[must_use]
-    pub const fn bit_equals(
-        bit: ClassicalBitId,
-        value: bool,
-    ) -> Self {
+    pub const fn bit_equals(bit: ClassicalBitId, value: bool) -> Self {
         Self::BitEquals {
             bit,
             value: if value {
@@ -698,14 +652,20 @@ impl ClassicalPredicate {
 
     /// Creates logical negation.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn not(predicate: Self) -> Self {
         Self::Not(Box::new(predicate))
     }
 
     /// Creates conjunction.
-    pub fn and(
-        predicates: Vec<Self>,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a predicate has no terms.
+    pub fn and(predicates: Vec<Self>) -> ControlFlowResult<Self> {
         if predicates.is_empty() {
             return Err(ControlFlowError::EmptyCondition);
         }
@@ -714,9 +674,11 @@ impl ClassicalPredicate {
     }
 
     /// Creates disjunction.
-    pub fn or(
-        predicates: Vec<Self>,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a predicate has no terms.
+    pub fn or(predicates: Vec<Self>) -> ControlFlowResult<Self> {
         if predicates.is_empty() {
             return Err(ControlFlowError::EmptyCondition);
         }
@@ -725,9 +687,11 @@ impl ClassicalPredicate {
     }
 
     /// Creates exclusive-or.
-    pub fn xor(
-        predicates: Vec<Self>,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a predicate has no terms.
+    pub fn xor(predicates: Vec<Self>) -> ControlFlowResult<Self> {
         if predicates.is_empty() {
             return Err(ControlFlowError::EmptyCondition);
         }
@@ -736,17 +700,17 @@ impl ClassicalPredicate {
     }
 
     /// Validates structural correctness.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a predicate has no terms; or when `validate` fails.
     pub fn validate(&self) -> ControlFlowResult<()> {
         match self {
-            Self::Constant(_) |
-            Self::Bit(_) |
-            Self::BitEquals { .. } => Ok(()),
+            Self::Constant(_) | Self::Bit(_) | Self::BitEquals { .. } => Ok(()),
 
             Self::Not(predicate) => predicate.validate(),
 
-            Self::And(predicates) |
-            Self::Or(predicates) |
-            Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 if predicates.is_empty() {
                     return Err(ControlFlowError::EmptyCondition);
                 }
@@ -761,21 +725,24 @@ impl ClassicalPredicate {
     }
 
     /// Validates all referenced classical bits.
-    pub fn validate_classical_bits(
-        &self,
-        num_classical_bits: usize,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when `validate` fails.
+    pub fn validate_classical_bits(&self, num_classical_bits: usize) -> ControlFlowResult<()> {
         self.validate()?;
 
         self.validate_bits_recursive(num_classical_bits)
     }
 
     /// Returns the number of predicate nodes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: arithmetic overflow occurred while calculating resource usage; or when `node_count` fails.
     pub fn node_count(&self) -> ControlFlowResult<usize> {
         match self {
-            Self::Constant(_) |
-            Self::Bit(_) |
-            Self::BitEquals { .. } => Ok(1),
+            Self::Constant(_) | Self::Bit(_) | Self::BitEquals { .. } => Ok(1),
 
             Self::Not(predicate) => {
                 predicate
@@ -786,20 +753,15 @@ impl ClassicalPredicate {
                     })
             }
 
-            Self::And(predicates) |
-            Self::Or(predicates) |
-            Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 let mut count = 1usize;
 
                 for predicate in predicates {
-                    count = count
-                        .checked_add(predicate.node_count()?)
-                        .ok_or(
-                            ControlFlowError::ArithmeticOverflow {
-                                calculation:
-                                    "classical predicate node count",
-                            },
-                        )?;
+                    count = count.checked_add(predicate.node_count()?).ok_or(
+                        ControlFlowError::ArithmeticOverflow {
+                            calculation: "classical predicate node count",
+                        },
+                    )?;
                 }
 
                 Ok(count)
@@ -807,40 +769,26 @@ impl ClassicalPredicate {
         }
     }
 
-    fn validate_bits_recursive(
-        &self,
-        num_classical_bits: usize,
-    ) -> ControlFlowResult<()> {
+    fn validate_bits_recursive(&self, num_classical_bits: usize) -> ControlFlowResult<()> {
         match self {
             Self::Constant(_) => Ok(()),
 
-            Self::Bit(bit) |
-            Self::BitEquals { bit, .. } => {
+            Self::Bit(bit) | Self::BitEquals { bit, .. } => {
                 if bit.index() >= num_classical_bits {
-                    return Err(
-                        ControlFlowError::ClassicalBitOutOfRange {
-                            bit: *bit,
-                            num_classical_bits,
-                        },
-                    );
+                    return Err(ControlFlowError::ClassicalBitOutOfRange {
+                        bit: *bit,
+                        num_classical_bits,
+                    });
                 }
 
                 Ok(())
             }
 
-            Self::Not(predicate) => {
-                predicate.validate_bits_recursive(
-                    num_classical_bits,
-                )
-            }
+            Self::Not(predicate) => predicate.validate_bits_recursive(num_classical_bits),
 
-            Self::And(predicates) |
-            Self::Or(predicates) |
-            Self::Xor(predicates) => {
+            Self::And(predicates) | Self::Or(predicates) | Self::Xor(predicates) => {
                 for predicate in predicates {
-                    predicate.validate_bits_recursive(
-                        num_classical_bits,
-                    )?;
+                    predicate.validate_bits_recursive(num_classical_bits)?;
                 }
 
                 Ok(())
@@ -926,11 +874,11 @@ pub struct IntegerLoopRange {
 
 impl IntegerLoopRange {
     /// Creates a half-open range `[start, end)`.
-    pub const fn new(
-        start: i128,
-        end: i128,
-        step: i128,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a loop has a zero step; A loop range is invalid.
+    pub const fn new(start: i128, end: i128, step: i128) -> ControlFlowResult<Self> {
         if step == 0 {
             return Err(ControlFlowError::ZeroLoopStep);
         }
@@ -956,11 +904,11 @@ impl IntegerLoopRange {
     }
 
     /// Creates an inclusive range `[start, end]`.
-    pub const fn inclusive(
-        start: i128,
-        end: i128,
-        step: i128,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a loop has a zero step; A loop range is invalid.
+    pub const fn inclusive(start: i128, end: i128, step: i128) -> ControlFlowResult<Self> {
         if step == 0 {
             return Err(ControlFlowError::ZeroLoopStep);
         }
@@ -1029,96 +977,37 @@ impl IntegerLoopRange {
     /// `u128`.
     ///
     /// The method does not enumerate the loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a loop has a zero step; arithmetic overflow occurred while calculating resource usage.
     pub fn iteration_count(self) -> ControlFlowResult<u128> {
         if self.is_empty() {
             return Ok(0);
         }
 
-        let start = self.start;
-        let end = self.end;
-        let step = self.step;
+        // Work in unsigned magnitudes so ranges spanning the whole `i128`
+        // domain are counted rather than reported as overflow.
+        let distance = self.end.abs_diff(self.start);
+        let step = self.step.unsigned_abs();
 
-        if step > 0 {
-            let distance = end
-                .checked_sub(start)
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation: "positive loop-range distance",
-                })?;
-
-            let step_abs = step;
-
-            let mut count = distance
-                .checked_div(step_abs)
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation: "positive loop-range division",
-                })?;
-
-            let remainder = distance % step_abs;
-
-            if self.inclusive_end {
-                count = count
-                    .checked_add(1)
-                    .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation: "inclusive loop iteration count",
-                    })?;
-
-                if remainder != 0 {
-                    return Ok(count);
-                }
-
-                return Ok(count);
-            }
-
-            if remainder != 0 {
-                count = count
-                    .checked_add(1)
-                    .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation: "exclusive loop iteration count",
-                    })?;
-            }
-
-            Ok(count as u128)
-        } else {
-            let distance = start
-                .checked_sub(end)
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation: "negative loop-range distance",
-                })?;
-
-            let step_abs = step
-                .checked_abs()
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation: "negative loop step absolute value",
-                })?;
-
-            let mut count = distance
-                .checked_div(step_abs)
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation: "negative loop-range division",
-                })?;
-
-            let remainder = distance % step_abs;
-
-            if self.inclusive_end {
-                count = count
-                    .checked_add(1)
-                    .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation: "inclusive reverse-loop iteration count",
-                    })?;
-
-                return Ok(count as u128);
-            }
-
-            if remainder != 0 {
-                count = count
-                    .checked_add(1)
-                    .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation: "exclusive reverse-loop iteration count",
-                    })?;
-            }
-
-            Ok(count as u128)
+        if step == 0 {
+            return Err(ControlFlowError::ZeroLoopStep);
         }
+
+        let whole_steps = distance / step;
+        let partial_step = !distance.is_multiple_of(step);
+
+        // An inclusive range also visits `end` when it lands on a step; an
+        // exclusive range visits one more value whenever a partial step
+        // remains. Either way the first value, `start`, is counted here.
+        let extra = u128::from(self.inclusive_end || partial_step);
+
+        whole_steps
+            .checked_add(extra)
+            .ok_or(ControlFlowError::ArithmeticOverflow {
+                calculation: "loop iteration count",
+            })
     }
 }
 
@@ -1140,10 +1029,11 @@ pub struct QubitLoopRange {
 
 impl QubitLoopRange {
     /// Creates a logical-qubit range `[start, end)`.
-    pub const fn new(
-        start: QubitId,
-        end: QubitId,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a loop range is invalid.
+    pub const fn new(start: QubitId, end: QubitId) -> ControlFlowResult<Self> {
         if start.index() > end.index() {
             return Err(ControlFlowError::InvalidLoopRange {
                 reason: "logical-qubit range has start greater than end",
@@ -1166,13 +1056,16 @@ impl QubitLoopRange {
     }
 
     /// Returns the number of logical qubits in the range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: arithmetic overflow occurred while calculating resource usage.
     pub fn len(self) -> ControlFlowResult<usize> {
-        self.end
-            .index()
-            .checked_sub(self.start.index())
-            .ok_or(ControlFlowError::ArithmeticOverflow {
+        self.end.index().checked_sub(self.start.index()).ok_or(
+            ControlFlowError::ArithmeticOverflow {
                 calculation: "logical-qubit range length",
-            })
+            },
+        )
     }
 
     /// Returns whether the range is empty.
@@ -1182,13 +1075,12 @@ impl QubitLoopRange {
     }
 
     /// Validates the range against a logical-qubit namespace.
-    pub fn validate(
-        self,
-        num_qubits: usize,
-    ) -> ControlFlowResult<()> {
-        if self.start.index() > num_qubits
-            || self.end.index() > num_qubits
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a logical qubit is outside the supplied logical namespace.
+    pub const fn validate(self, num_qubits: usize) -> ControlFlowResult<()> {
+        if self.start.index() > num_qubits || self.end.index() > num_qubits {
             return Err(ControlFlowError::QubitOutOfRange {
                 qubit: if self.start.index() >= num_qubits {
                     self.start
@@ -1225,25 +1117,26 @@ pub enum LoopDomain {
 
 impl LoopDomain {
     /// Returns the statically known iteration count when one exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when `iteration_count` or `len` fails.
     pub fn iteration_count(self) -> ControlFlowResult<Option<u128>> {
         match self {
-            Self::Integer(range) => {
-                Ok(Some(range.iteration_count()?))
-            }
+            Self::Integer(range) => Ok(Some(range.iteration_count()?)),
 
-            Self::Qubits(range) => {
-                Ok(Some(range.len()? as u128))
-            }
+            Self::Qubits(range) => Ok(Some(range.len()? as u128)),
 
             Self::Repeat(count) => Ok(Some(count)),
         }
     }
 
     /// Validates the domain against the logical-qubit namespace.
-    pub fn validate(
-        self,
-        num_qubits: usize,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a loop has a zero step.
+    pub const fn validate(self, num_qubits: usize) -> ControlFlowResult<()> {
         match self {
             Self::Integer(range) => {
                 if range.step() == 0 {
@@ -1380,6 +1273,10 @@ impl ControlFlowNode {
     }
 
     /// Creates an `if` node without an `else`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty; or when `validate` fails.
     pub fn if_then(
         condition: ClassicalPredicate,
         then_block: ControlFlowBlock,
@@ -1387,9 +1284,7 @@ impl ControlFlowNode {
         condition.validate()?;
 
         if then_block.is_empty() {
-            return Err(ControlFlowError::EmptyRequiredBlock {
-                block: "if.then",
-            });
+            return Err(ControlFlowError::EmptyRequiredBlock { block: "if.then" });
         }
 
         Ok(Self::If {
@@ -1400,6 +1295,10 @@ impl ControlFlowNode {
     }
 
     /// Creates an `if` / `else` node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty; or when `validate` fails.
     pub fn if_else(
         condition: ClassicalPredicate,
         then_block: ControlFlowBlock,
@@ -1408,15 +1307,11 @@ impl ControlFlowNode {
         condition.validate()?;
 
         if then_block.is_empty() {
-            return Err(ControlFlowError::EmptyRequiredBlock {
-                block: "if.then",
-            });
+            return Err(ControlFlowError::EmptyRequiredBlock { block: "if.then" });
         }
 
         if else_block.is_empty() {
-            return Err(ControlFlowError::EmptyRequiredBlock {
-                block: "if.else",
-            });
+            return Err(ControlFlowError::EmptyRequiredBlock { block: "if.else" });
         }
 
         Ok(Self::If {
@@ -1427,6 +1322,10 @@ impl ControlFlowNode {
     }
 
     /// Creates a `while` node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty; or when `validate` fails.
     pub fn while_loop(
         condition: ClassicalPredicate,
         body: ControlFlowBlock,
@@ -1443,6 +1342,10 @@ impl ControlFlowNode {
     }
 
     /// Creates a `do while` node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty; or when `validate` fails.
     pub fn do_while(
         body: ControlFlowBlock,
         condition: ClassicalPredicate,
@@ -1459,15 +1362,17 @@ impl ControlFlowNode {
     }
 
     /// Creates a domain-based `for` loop.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty.
     pub fn for_loop(
         variable: LoopVariable,
         domain: LoopDomain,
         body: ControlFlowBlock,
     ) -> ControlFlowResult<Self> {
         if body.is_empty() {
-            return Err(ControlFlowError::EmptyRequiredBlock {
-                block: "for.body",
-            });
+            return Err(ControlFlowError::EmptyRequiredBlock { block: "for.body" });
         }
 
         Ok(Self::For {
@@ -1478,10 +1383,11 @@ impl ControlFlowNode {
     }
 
     /// Creates a repeat loop.
-    pub fn repeat(
-        count: u128,
-        body: ControlFlowBlock,
-    ) -> ControlFlowResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: a required structured body is empty.
+    pub fn repeat(count: u128, body: ControlFlowBlock) -> ControlFlowResult<Self> {
         if body.is_empty() {
             return Err(ControlFlowError::EmptyRequiredBlock {
                 block: "repeat.body",
@@ -1520,31 +1426,24 @@ impl ControlFlowNode {
     pub const fn is_loop(&self) -> bool {
         matches!(
             self,
-            Self::While { .. }
-                | Self::DoWhile { .. }
-                | Self::For { .. }
-                | Self::Repeat { .. }
+            Self::While { .. } | Self::DoWhile { .. } | Self::For { .. } | Self::Repeat { .. }
         )
     }
 
     /// Returns whether this node is a structured transfer.
     #[must_use]
     pub const fn is_transfer(&self) -> bool {
-        matches!(
-            self,
-            Self::Break
-                | Self::Continue
-                | Self::Return(_)
-        )
+        matches!(self, Self::Break | Self::Continue | Self::Return(_))
     }
 
     /// Returns the direct nested-node count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: arithmetic overflow occurred while calculating resource usage; or when `node_count` fails.
     pub fn node_count(&self) -> ControlFlowResult<usize> {
         match self {
-            Self::Operation(_) |
-            Self::Break |
-            Self::Continue |
-            Self::Return(_) => Ok(1),
+            Self::Operation(_) | Self::Break | Self::Continue | Self::Return(_) => Ok(1),
 
             Self::If {
                 then_block,
@@ -1553,36 +1452,31 @@ impl ControlFlowNode {
             } => {
                 let mut count = 1usize;
 
-                count = count
-                    .checked_add(then_block.node_count()?)
-                    .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation:
-                            "if control-flow node count",
-                    })?;
+                count = count.checked_add(then_block.node_count()?).ok_or(
+                    ControlFlowError::ArithmeticOverflow {
+                        calculation: "if control-flow node count",
+                    },
+                )?;
 
                 if let Some(block) = else_block {
-                    count = count
-                        .checked_add(block.node_count()?)
-                        .ok_or(
-                            ControlFlowError::ArithmeticOverflow {
-                                calculation:
-                                    "else control-flow node count",
-                            },
-                        )?;
+                    count = count.checked_add(block.node_count()?).ok_or(
+                        ControlFlowError::ArithmeticOverflow {
+                            calculation: "else control-flow node count",
+                        },
+                    )?;
                 }
 
                 Ok(count)
             }
 
-            Self::While { body, .. } |
-            Self::DoWhile { body, .. } |
-            Self::For { body, .. } |
-            Self::Repeat { body, .. } => {
+            Self::While { body, .. }
+            | Self::DoWhile { body, .. }
+            | Self::For { body, .. }
+            | Self::Repeat { body, .. } => {
                 1usize
                     .checked_add(body.node_count()?)
                     .ok_or(ControlFlowError::ArithmeticOverflow {
-                        calculation:
-                            "loop control-flow node count",
+                        calculation: "loop control-flow node count",
                     })
             }
         }
@@ -1612,19 +1506,19 @@ impl ControlFlowBlock {
     ///
     /// The caller can validate the resulting block with `validate`.
     #[must_use]
-    pub fn from_nodes(nodes: Vec<ControlFlowNode>) -> Self {
+    pub const fn from_nodes(nodes: Vec<ControlFlowNode>) -> Self {
         Self { nodes }
     }
 
     /// Returns the number of direct nodes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.nodes.len()
     }
 
     /// Returns whether the block contains no nodes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.nodes.is_empty()
     }
 
@@ -1649,10 +1543,11 @@ impl ControlFlowBlock {
     }
 
     /// Appends a node.
-    pub fn push(
-        &mut self,
-        node: ControlFlowNode,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when capacity is exhausted or the item is rejected.
+    pub fn push(&mut self, node: ControlFlowNode) -> ControlFlowResult<()> {
         self.nodes.push(node);
         Ok(())
     }
@@ -1661,6 +1556,10 @@ impl ControlFlowBlock {
     ///
     /// If the node would exceed the supplied limit, the block remains
     /// unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: arithmetic overflow occurred while calculating resource usage; the number of control-flow nodes exceeds the supplied policy; or when `node_count` fails.
     pub fn try_push_with_policy(
         &mut self,
         node: ControlFlowNode,
@@ -1669,11 +1568,12 @@ impl ControlFlowBlock {
         let current = self.node_count()?;
         let additional = node.node_count()?;
 
-        let requested = current
-            .checked_add(additional)
-            .ok_or(ControlFlowError::ArithmeticOverflow {
-                calculation: "control-flow block node count",
-            })?;
+        let requested =
+            current
+                .checked_add(additional)
+                .ok_or(ControlFlowError::ArithmeticOverflow {
+                    calculation: "control-flow block node count",
+                })?;
 
         if requested > policy.max_nodes {
             return Err(ControlFlowError::NodeLimitExceeded {
@@ -1697,16 +1597,19 @@ impl ControlFlowBlock {
     }
 
     /// Returns total recursive node count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: arithmetic overflow occurred while calculating resource usage.
     pub fn node_count(&self) -> ControlFlowResult<usize> {
         let mut count = 0usize;
 
         for node in &self.nodes {
-            count = count
-                .checked_add(node.node_count()?)
-                .ok_or(ControlFlowError::ArithmeticOverflow {
-                    calculation:
-                        "recursive control-flow block node count",
-                })?;
+            count = count.checked_add(node.node_count()?).ok_or(
+                ControlFlowError::ArithmeticOverflow {
+                    calculation: "recursive control-flow block node count",
+                },
+            )?;
         }
 
         Ok(count)
@@ -1717,6 +1620,10 @@ impl ControlFlowBlock {
     /// A block containing only operations has depth zero.
     ///
     /// A block containing an `if` whose branch contains a loop has depth two.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when `node_depth` fails.
     pub fn depth(&self) -> ControlFlowResult<usize> {
         let mut maximum = 0usize;
 
@@ -1732,10 +1639,11 @@ impl ControlFlowBlock {
     }
 
     /// Validates the block.
-    pub fn validate(
-        &self,
-        context: ControlFlowValidationContext,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] in these cases: the number of control-flow nodes exceeds the supplied policy; or when `node_count` fails.
+    pub fn validate(&self, context: ControlFlowValidationContext) -> ControlFlowResult<()> {
         let nodes = self.node_count()?;
 
         if nodes > context.policy.max_nodes {
@@ -1773,13 +1681,13 @@ impl ControlFlowRegion {
 
     /// Creates a region from a block.
     #[must_use]
-    pub fn from_block(body: ControlFlowBlock) -> Self {
+    pub const fn from_block(body: ControlFlowBlock) -> Self {
         Self { body }
     }
 
     /// Returns the body.
     #[must_use]
-    pub fn body(&self) -> &ControlFlowBlock {
+    pub const fn body(&self) -> &ControlFlowBlock {
         &self.body
     }
 
@@ -1787,42 +1695,52 @@ impl ControlFlowRegion {
     ///
     /// Revalidation is required after mutation.
     #[must_use]
-    pub fn body_mut(&mut self) -> &mut ControlFlowBlock {
+    pub const fn body_mut(&mut self) -> &mut ControlFlowBlock {
         &mut self.body
     }
 
     /// Appends an operation.
-    pub fn push_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> ControlFlowResult<()> {
-        self.body
-            .push(ControlFlowNode::operation(operation))
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when capacity is exhausted or the item is rejected.
+    pub fn push_operation(&mut self, operation: OperationId) -> ControlFlowResult<()> {
+        self.body.push(ControlFlowNode::operation(operation))
     }
 
     /// Appends a control-flow node.
-    pub fn push(
-        &mut self,
-        node: ControlFlowNode,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when capacity is exhausted or the item is rejected.
+    pub fn push(&mut self, node: ControlFlowNode) -> ControlFlowResult<()> {
         self.body.push(node)
     }
 
     /// Returns total node count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the input violates this function's preconditions.
     pub fn node_count(&self) -> ControlFlowResult<usize> {
         self.body.node_count()
     }
 
     /// Returns maximum nesting depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when the input violates this function's preconditions.
     pub fn depth(&self) -> ControlFlowResult<usize> {
         self.body.depth()
     }
 
     /// Validates the complete region.
-    pub fn validate(
-        &self,
-        context: ControlFlowValidationContext,
-    ) -> ControlFlowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ControlFlowError`] when validation finds a violated invariant.
+    pub fn validate(&self, context: ControlFlowValidationContext) -> ControlFlowResult<()> {
         self.body.validate(context)
     }
 }
@@ -1838,21 +1756,14 @@ fn validate_block(
     in_loop: bool,
 ) -> ControlFlowResult<()> {
     if depth > context.policy.max_depth {
-        return Err(
-            ControlFlowError::ControlFlowDepthExceeded {
-                requested: depth,
-                maximum: context.policy.max_depth,
-            },
-        );
+        return Err(ControlFlowError::ControlFlowDepthExceeded {
+            requested: depth,
+            maximum: context.policy.max_depth,
+        });
     }
 
     for node in block.nodes() {
-        validate_node(
-            node,
-            context,
-            depth,
-            in_loop,
-        )?;
+        validate_node(node, context, depth, in_loop)?;
     }
 
     Ok(())
@@ -1865,9 +1776,7 @@ fn validate_node(
     in_loop: bool,
 ) -> ControlFlowResult<()> {
     match node {
-        ControlFlowNode::Operation(operation) => {
-            validate_operation_reference(*operation)
-        }
+        ControlFlowNode::Operation(operation) => validate_operation_reference(*operation),
 
         ControlFlowNode::If {
             condition,
@@ -1878,55 +1787,22 @@ fn validate_node(
 
             let next_depth = checked_depth(depth)?;
 
-            validate_block(
-                then_block,
-                context,
-                next_depth,
-                in_loop,
-            )?;
+            validate_block(then_block, context, next_depth, in_loop)?;
 
             if let Some(block) = else_block {
-                validate_block(
-                    block,
-                    context,
-                    next_depth,
-                    in_loop,
-                )?;
+                validate_block(block, context, next_depth, in_loop)?;
             }
 
             Ok(())
         }
 
-        ControlFlowNode::While {
-            condition,
-            body,
-        } => {
+        ControlFlowNode::While { condition, body }
+        | ControlFlowNode::DoWhile { body, condition } => {
             validate_condition(condition, context)?;
 
             let next_depth = checked_depth(depth)?;
 
-            validate_block(
-                body,
-                context,
-                next_depth,
-                true,
-            )
-        }
-
-        ControlFlowNode::DoWhile {
-            body,
-            condition,
-        } => {
-            validate_condition(condition, context)?;
-
-            let next_depth = checked_depth(depth)?;
-
-            validate_block(
-                body,
-                context,
-                next_depth,
-                true,
-            )
+            validate_block(body, context, next_depth, true)
         }
 
         ControlFlowNode::For {
@@ -1935,52 +1811,31 @@ fn validate_node(
             body,
         } => {
             if variable.value() == u64::MAX {
-                return Err(
-                    ControlFlowError::InvalidLoopVariable,
-                );
+                return Err(ControlFlowError::InvalidLoopVariable);
             }
 
             domain.validate(context.num_qubits)?;
 
             let next_depth = checked_depth(depth)?;
 
-            validate_block(
-                body,
-                context,
-                next_depth,
-                true,
-            )
+            validate_block(body, context, next_depth, true)
         }
 
-        ControlFlowNode::Repeat {
-            count: _,
-            body,
-        } => {
+        ControlFlowNode::Repeat { count: _, body } => {
             let next_depth = checked_depth(depth)?;
 
-            validate_block(
-                body,
-                context,
-                next_depth,
-                true,
-            )
+            validate_block(body, context, next_depth, true)
         }
 
-        ControlFlowNode::Break |
-        ControlFlowNode::Continue => {
+        ControlFlowNode::Break | ControlFlowNode::Continue => {
             if !in_loop {
-                return Err(
-                    ControlFlowError::TransferOutsideLoop {
-                        transfer: if matches!(
-                            node,
-                            ControlFlowNode::Break
-                        ) {
-                            ControlTransfer::Break
-                        } else {
-                            ControlTransfer::Continue
-                        },
+                return Err(ControlFlowError::TransferOutsideLoop {
+                    transfer: if matches!(node, ControlFlowNode::Break) {
+                        ControlTransfer::Break
+                    } else {
+                        ControlTransfer::Continue
                     },
-                );
+                });
             }
 
             Ok(())
@@ -1988,9 +1843,7 @@ fn validate_node(
 
         ControlFlowNode::Return(value) => {
             if !context.in_function {
-                return Err(
-                    ControlFlowError::ReturnOutsideFunction,
-                );
+                return Err(ControlFlowError::ReturnOutsideFunction);
             }
 
             if let ReturnValue::Value(operation) = value {
@@ -2011,22 +1864,20 @@ fn validate_condition(
     let count = condition.node_count()?;
 
     if count > context.policy.max_condition_nodes {
-        return Err(
-            ControlFlowError::ConditionLimitExceeded {
-                requested: count,
-                maximum: context.policy.max_condition_nodes,
-            },
-        );
+        return Err(ControlFlowError::ConditionLimitExceeded {
+            requested: count,
+            maximum: context.policy.max_condition_nodes,
+        });
     }
 
-    condition.validate_classical_bits(
-        context.num_classical_bits,
-    )
+    condition.validate_classical_bits(context.num_classical_bits)
 }
 
-fn validate_operation_reference(
-    operation: OperationId,
-) -> ControlFlowResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_operation_reference(operation: OperationId) -> ControlFlowResult<()> {
     //
     // OperationId is intentionally opaque.
     //
@@ -2055,14 +1906,12 @@ fn checked_depth(depth: usize) -> ControlFlowResult<usize> {
 // Depth calculation
 // =============================================================================
 
-fn node_depth(
-    node: &ControlFlowNode,
-) -> ControlFlowResult<usize> {
+fn node_depth(node: &ControlFlowNode) -> ControlFlowResult<usize> {
     match node {
-        ControlFlowNode::Operation(_) |
-        ControlFlowNode::Break |
-        ControlFlowNode::Continue |
-        ControlFlowNode::Return(_) => Ok(0),
+        ControlFlowNode::Operation(_)
+        | ControlFlowNode::Break
+        | ControlFlowNode::Continue
+        | ControlFlowNode::Return(_) => Ok(0),
 
         ControlFlowNode::If {
             then_block,
@@ -2084,10 +1933,10 @@ fn node_depth(
                 })
         }
 
-        ControlFlowNode::While { body, .. } |
-        ControlFlowNode::DoWhile { body, .. } |
-        ControlFlowNode::For { body, .. } |
-        ControlFlowNode::Repeat { body, .. } => {
+        ControlFlowNode::While { body, .. }
+        | ControlFlowNode::DoWhile { body, .. }
+        | ControlFlowNode::For { body, .. }
+        | ControlFlowNode::Repeat { body, .. } => {
             body.depth()?
                 .checked_add(1)
                 .ok_or(ControlFlowError::ArithmeticOverflow {
@@ -2107,15 +1956,14 @@ fn node_depth(
 ///
 /// The returned vector is newly allocated and therefore can be used safely by
 /// downstream analyses without aliasing the IR.
-pub fn collect_operations(
-    region: &ControlFlowRegion,
-) -> ControlFlowResult<Vec<OperationId>> {
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowError`] when `collect_operations_from_block` fails.
+pub fn collect_operations(region: &ControlFlowRegion) -> ControlFlowResult<Vec<OperationId>> {
     let mut operations = Vec::new();
 
-    collect_operations_from_block(
-        region.body(),
-        &mut operations,
-    )?;
+    collect_operations_from_block(region.body(), &mut operations)?;
 
     Ok(operations)
 }
@@ -2135,32 +1983,21 @@ fn collect_operations_from_block(
                 else_block,
                 ..
             } => {
-                collect_operations_from_block(
-                    then_block,
-                    output,
-                )?;
+                collect_operations_from_block(then_block, output)?;
 
                 if let Some(block) = else_block {
-                    collect_operations_from_block(
-                        block,
-                        output,
-                    )?;
+                    collect_operations_from_block(block, output)?;
                 }
             }
 
-            ControlFlowNode::While { body, .. } |
-            ControlFlowNode::DoWhile { body, .. } |
-            ControlFlowNode::For { body, .. } |
-            ControlFlowNode::Repeat { body, .. } => {
-                collect_operations_from_block(
-                    body,
-                    output,
-                )?;
+            ControlFlowNode::While { body, .. }
+            | ControlFlowNode::DoWhile { body, .. }
+            | ControlFlowNode::For { body, .. }
+            | ControlFlowNode::Repeat { body, .. } => {
+                collect_operations_from_block(body, output)?;
             }
 
-            ControlFlowNode::Break |
-            ControlFlowNode::Continue |
-            ControlFlowNode::Return(_) => {}
+            ControlFlowNode::Break | ControlFlowNode::Continue | ControlFlowNode::Return(_) => {}
         }
     }
 
@@ -2172,15 +2009,15 @@ fn collect_operations_from_block(
 // =============================================================================
 
 /// Counts operation references recursively without materializing them.
-pub fn operation_count(
-    region: &ControlFlowRegion,
-) -> ControlFlowResult<usize> {
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowError`] when the input violates this function's preconditions.
+pub fn operation_count(region: &ControlFlowRegion) -> ControlFlowResult<usize> {
     count_operations_in_block(region.body())
 }
 
-fn count_operations_in_block(
-    block: &ControlFlowBlock,
-) -> ControlFlowResult<usize> {
+fn count_operations_in_block(block: &ControlFlowBlock) -> ControlFlowResult<usize> {
     let mut count = 0usize;
 
     for node in block.nodes() {
@@ -2192,42 +2029,31 @@ fn count_operations_in_block(
                 else_block,
                 ..
             } => {
-                let mut nested =
-                    count_operations_in_block(then_block)?;
+                let mut nested = count_operations_in_block(then_block)?;
 
                 if let Some(block) = else_block {
                     nested = nested
-                        .checked_add(
-                            count_operations_in_block(block)?,
-                        )
-                        .ok_or(
-                            ControlFlowError::ArithmeticOverflow {
-                                calculation:
-                                    "if operation count",
-                            },
-                        )?;
+                        .checked_add(count_operations_in_block(block)?)
+                        .ok_or(ControlFlowError::ArithmeticOverflow {
+                            calculation: "if operation count",
+                        })?;
                 }
 
                 nested
             }
 
-            ControlFlowNode::While { body, .. } |
-            ControlFlowNode::DoWhile { body, .. } |
-            ControlFlowNode::For { body, .. } |
-            ControlFlowNode::Repeat { body, .. } => {
-                count_operations_in_block(body)?
-            }
+            ControlFlowNode::While { body, .. }
+            | ControlFlowNode::DoWhile { body, .. }
+            | ControlFlowNode::For { body, .. }
+            | ControlFlowNode::Repeat { body, .. } => count_operations_in_block(body)?,
 
-            ControlFlowNode::Break |
-            ControlFlowNode::Continue |
-            ControlFlowNode::Return(_) => 0,
+            ControlFlowNode::Break | ControlFlowNode::Continue | ControlFlowNode::Return(_) => 0,
         };
 
         count = count
             .checked_add(additional)
             .ok_or(ControlFlowError::ArithmeticOverflow {
-                calculation:
-                    "recursive control-flow operation count",
+                calculation: "recursive control-flow operation count",
             })?;
     }
 
@@ -2242,15 +2068,16 @@ fn count_operations_in_block(
 ///
 /// Duplicates are preserved because this is a dependency occurrence list.
 /// Canonical deduplication belongs to the analysis layer.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowError`] when `collect_classical_dependencies_from_block` fails.
 pub fn collect_classical_dependencies(
     region: &ControlFlowRegion,
 ) -> ControlFlowResult<Vec<ClassicalBitId>> {
     let mut dependencies = Vec::new();
 
-    collect_classical_dependencies_from_block(
-        region.body(),
-        &mut dependencies,
-    )?;
+    collect_classical_dependencies_from_block(region.body(), &mut dependencies)?;
 
     Ok(dependencies)
 }
@@ -2261,72 +2088,40 @@ fn collect_classical_dependencies_from_block(
 ) -> ControlFlowResult<()> {
     for node in block.nodes() {
         match node {
-            ControlFlowNode::Operation(_) => {}
-
             ControlFlowNode::If {
                 condition,
                 then_block,
                 else_block,
             } => {
-                collect_predicate_bits(
-                    condition,
-                    output,
-                )?;
+                collect_predicate_bits(condition, output)?;
 
-                collect_classical_dependencies_from_block(
-                    then_block,
-                    output,
-                )?;
+                collect_classical_dependencies_from_block(then_block, output)?;
 
                 if let Some(block) = else_block {
-                    collect_classical_dependencies_from_block(
-                        block,
-                        output,
-                    )?;
+                    collect_classical_dependencies_from_block(block, output)?;
                 }
             }
 
-            ControlFlowNode::While {
-                condition,
-                body,
-            } => {
-                collect_predicate_bits(
-                    condition,
-                    output,
-                )?;
+            ControlFlowNode::While { condition, body } => {
+                collect_predicate_bits(condition, output)?;
 
-                collect_classical_dependencies_from_block(
-                    body,
-                    output,
-                )?;
+                collect_classical_dependencies_from_block(body, output)?;
             }
 
-            ControlFlowNode::DoWhile {
-                body,
-                condition,
-            } => {
-                collect_classical_dependencies_from_block(
-                    body,
-                    output,
-                )?;
+            ControlFlowNode::DoWhile { body, condition } => {
+                collect_classical_dependencies_from_block(body, output)?;
 
-                collect_predicate_bits(
-                    condition,
-                    output,
-                )?;
+                collect_predicate_bits(condition, output)?;
             }
 
-            ControlFlowNode::For { body, .. } |
-            ControlFlowNode::Repeat { body, .. } => {
-                collect_classical_dependencies_from_block(
-                    body,
-                    output,
-                )?;
+            ControlFlowNode::For { body, .. } | ControlFlowNode::Repeat { body, .. } => {
+                collect_classical_dependencies_from_block(body, output)?;
             }
 
-            ControlFlowNode::Break |
-            ControlFlowNode::Continue |
-            ControlFlowNode::Return(_) => {}
+            ControlFlowNode::Operation(_)
+            | ControlFlowNode::Break
+            | ControlFlowNode::Continue
+            | ControlFlowNode::Return(_) => {}
         }
     }
 
@@ -2340,8 +2135,7 @@ fn collect_predicate_bits(
     match predicate {
         ClassicalPredicate::Constant(_) => {}
 
-        ClassicalPredicate::Bit(bit) |
-        ClassicalPredicate::BitEquals { bit, .. } => {
+        ClassicalPredicate::Bit(bit) | ClassicalPredicate::BitEquals { bit, .. } => {
             output.push(*bit);
         }
 
@@ -2349,14 +2143,11 @@ fn collect_predicate_bits(
             collect_predicate_bits(predicate, output)?;
         }
 
-        ClassicalPredicate::And(predicates) |
-        ClassicalPredicate::Or(predicates) |
-        ClassicalPredicate::Xor(predicates) => {
+        ClassicalPredicate::And(predicates)
+        | ClassicalPredicate::Or(predicates)
+        | ClassicalPredicate::Xor(predicates) => {
             for predicate in predicates {
-                collect_predicate_bits(
-                    predicate,
-                    output,
-                )?;
+                collect_predicate_bits(predicate, output)?;
             }
         }
     }
@@ -2372,15 +2163,14 @@ fn collect_predicate_bits(
 ///
 /// This does not inspect the operations referenced by `OperationId`.
 /// Operation operand analysis belongs to the operation layer.
-pub fn collect_loop_qubits(
-    region: &ControlFlowRegion,
-) -> ControlFlowResult<Vec<QubitId>> {
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowError`] when `collect_loop_qubits_from_block` fails.
+pub fn collect_loop_qubits(region: &ControlFlowRegion) -> ControlFlowResult<Vec<QubitId>> {
     let mut qubits = Vec::new();
 
-    collect_loop_qubits_from_block(
-        region.body(),
-        &mut qubits,
-    )?;
+    collect_loop_qubits_from_block(region.body(), &mut qubits)?;
 
     Ok(qubits)
 }
@@ -2391,70 +2181,46 @@ fn collect_loop_qubits_from_block(
 ) -> ControlFlowResult<()> {
     for node in block.nodes() {
         match node {
-            ControlFlowNode::Operation(_) |
-            ControlFlowNode::Break |
-            ControlFlowNode::Continue |
-            ControlFlowNode::Return(_) => {}
+            ControlFlowNode::Operation(_)
+            | ControlFlowNode::Break
+            | ControlFlowNode::Continue
+            | ControlFlowNode::Return(_) => {}
 
             ControlFlowNode::If {
                 then_block,
                 else_block,
                 ..
             } => {
-                collect_loop_qubits_from_block(
-                    then_block,
-                    output,
-                )?;
+                collect_loop_qubits_from_block(then_block, output)?;
 
                 if let Some(block) = else_block {
-                    collect_loop_qubits_from_block(
-                        block,
-                        output,
-                    )?;
+                    collect_loop_qubits_from_block(block, output)?;
                 }
             }
 
-            ControlFlowNode::While { body, .. } |
-            ControlFlowNode::DoWhile { body, .. } => {
-                collect_loop_qubits_from_block(
-                    body,
-                    output,
-                )?;
+            ControlFlowNode::While { body, .. }
+            | ControlFlowNode::DoWhile { body, .. }
+            | ControlFlowNode::Repeat { body, .. } => {
+                collect_loop_qubits_from_block(body, output)?;
             }
 
-            ControlFlowNode::For {
-                domain,
-                body,
-                ..
-            } => {
+            ControlFlowNode::For { domain, body, .. } => {
                 if let LoopDomain::Qubits(range) = domain {
                     let mut index = range.start().index();
 
                     while index < range.end().index() {
                         output.push(QubitId::new(index));
 
-                        index = index
-                            .checked_add(1)
-                            .ok_or(
-                                ControlFlowError::ArithmeticOverflow {
-                                    calculation:
-                                        "logical-qubit range expansion",
-                                },
-                            )?;
+                        index =
+                            index
+                                .checked_add(1)
+                                .ok_or(ControlFlowError::ArithmeticOverflow {
+                                    calculation: "logical-qubit range expansion",
+                                })?;
                     }
                 }
 
-                collect_loop_qubits_from_block(
-                    body,
-                    output,
-                )?;
-            }
-
-            ControlFlowNode::Repeat { body, .. } => {
-                collect_loop_qubits_from_block(
-                    body,
-                    output,
-                )?;
+                collect_loop_qubits_from_block(body, output)?;
             }
         }
     }
@@ -2467,28 +2233,25 @@ fn collect_loop_qubits_from_block(
 // =============================================================================
 
 /// Validates whether a structured transfer is legal in the supplied context.
+///
+/// # Errors
+///
+/// Returns a [`ControlFlowError`] in these cases: `break` or `continue` was used outside a loop; `return` was used outside a function boundary.
 pub const fn validate_transfer(
     transfer: ControlTransfer,
     in_loop: bool,
     in_function: bool,
 ) -> ControlFlowResult<()> {
     match transfer {
-        ControlTransfer::Break |
-        ControlTransfer::Continue => {
+        ControlTransfer::Break | ControlTransfer::Continue => {
             if !in_loop {
-                return Err(
-                    ControlFlowError::TransferOutsideLoop {
-                        transfer,
-                    },
-                );
+                return Err(ControlFlowError::TransferOutsideLoop { transfer });
             }
         }
 
         ControlTransfer::Return => {
             if !in_function {
-                return Err(
-                    ControlFlowError::ReturnOutsideFunction,
-                );
+                return Err(ControlFlowError::ReturnOutsideFunction);
             }
         }
     }
@@ -2516,41 +2279,29 @@ mod tests {
         ControlFlowValidationContext::new(
             16,
             16,
-            ControlFlowValidationPolicy::new(
-                10_000,
-                256,
-                10_000,
-            ),
+            ControlFlowValidationPolicy::new(10_000, 256, 10_000),
             true,
         )
     }
 
     #[test]
     fn predicate_bit_is_valid() {
-        let predicate =
-            ClassicalPredicate::bit(classical_bit(0));
+        let predicate = ClassicalPredicate::bit(classical_bit(0));
 
         assert!(predicate.validate().is_ok());
-        assert!(
-            predicate
-                .validate_classical_bits(1)
-                .is_ok()
-        );
+        assert!(predicate.validate_classical_bits(1).is_ok());
     }
 
     #[test]
     fn predicate_rejects_out_of_range_classical_bit() {
-        let predicate =
-            ClassicalPredicate::bit(classical_bit(4));
+        let predicate = ClassicalPredicate::bit(classical_bit(4));
 
         assert_eq!(
             predicate.validate_classical_bits(4),
-            Err(
-                ControlFlowError::ClassicalBitOutOfRange {
-                    bit: classical_bit(4),
-                    num_classical_bits: 4,
-                }
-            )
+            Err(ControlFlowError::ClassicalBitOutOfRange {
+                bit: classical_bit(4),
+                num_classical_bits: 4,
+            })
         );
     }
 
@@ -2564,41 +2315,23 @@ mod tests {
 
     #[test]
     fn integer_range_counts_without_expansion() {
-        let range =
-            IntegerLoopRange::new(0, 10, 2)
-                .expect("range should be valid");
+        let range = IntegerLoopRange::new(0, 10, 2).expect("range should be valid");
 
-        assert_eq!(
-            range.iteration_count()
-                .expect("count should succeed"),
-            5
-        );
+        assert_eq!(range.iteration_count().expect("count should succeed"), 5);
     }
 
     #[test]
     fn inclusive_integer_range_counts_correctly() {
-        let range =
-            IntegerLoopRange::inclusive(0, 10, 2)
-                .expect("range should be valid");
+        let range = IntegerLoopRange::inclusive(0, 10, 2).expect("range should be valid");
 
-        assert_eq!(
-            range.iteration_count()
-                .expect("count should succeed"),
-            6
-        );
+        assert_eq!(range.iteration_count().expect("count should succeed"), 6);
     }
 
     #[test]
     fn reverse_integer_range_counts_correctly() {
-        let range =
-            IntegerLoopRange::new(10, 0, -2)
-                .expect("range should be valid");
+        let range = IntegerLoopRange::new(10, 0, -2).expect("range should be valid");
 
-        assert_eq!(
-            range.iteration_count()
-                .expect("count should succeed"),
-            5
-        );
+        assert_eq!(range.iteration_count().expect("count should succeed"), 5);
     }
 
     #[test]
@@ -2611,46 +2344,31 @@ mod tests {
 
     #[test]
     fn logical_qubit_range_is_semantic() {
-        let range = QubitLoopRange::new(
-            QubitId::new(2),
-            QubitId::new(10),
-        )
-        .expect("range should be valid");
+        let range =
+            QubitLoopRange::new(QubitId::new(2), QubitId::new(10)).expect("range should be valid");
 
-        assert_eq!(
-            range.len().expect("length should succeed"),
-            8
-        );
+        assert_eq!(range.len().expect("length should succeed"), 8);
     }
 
     #[test]
     fn logical_qubit_range_validates_namespace() {
-        let range = QubitLoopRange::new(
-            QubitId::new(2),
-            QubitId::new(10),
-        )
-        .expect("range should be valid");
+        let range =
+            QubitLoopRange::new(QubitId::new(2), QubitId::new(10)).expect("range should be valid");
 
-        assert!(
-            range.validate(10).is_ok()
-        );
+        assert!(range.validate(10).is_ok());
 
-        assert!(
-            range.validate(9).is_err()
-        );
+        assert!(range.validate(9).is_err());
     }
 
     #[test]
     fn if_else_is_constructed() {
-        let mut then_block =
-            ControlFlowBlock::new();
+        let mut then_block = ControlFlowBlock::new();
 
         then_block
             .push(ControlFlowNode::operation(operation(1)))
             .expect("push should succeed");
 
-        let mut else_block =
-            ControlFlowBlock::new();
+        let mut else_block = ControlFlowBlock::new();
 
         else_block
             .push(ControlFlowNode::operation(operation(2)))
@@ -2674,8 +2392,7 @@ mod tests {
 
     #[test]
     fn break_outside_loop_is_rejected() {
-        let mut block =
-            ControlFlowBlock::new();
+        let mut block = ControlFlowBlock::new();
 
         block
             .push(ControlFlowNode::break_loop())
@@ -2685,83 +2402,63 @@ mod tests {
 
         assert_eq!(
             result,
-            Err(
-                ControlFlowError::TransferOutsideLoop {
-                    transfer: ControlTransfer::Break,
-                }
-            )
+            Err(ControlFlowError::TransferOutsideLoop {
+                transfer: ControlTransfer::Break,
+            })
         );
     }
 
     #[test]
     fn continue_inside_loop_is_valid() {
-        let mut body =
-            ControlFlowBlock::new();
+        let mut body = ControlFlowBlock::new();
 
-        body.push(
-            ControlFlowNode::continue_loop(),
-        )
-        .expect("push should succeed");
-
-        let loop_node =
-            ControlFlowNode::repeat(10, body)
-                .expect("repeat should be valid");
-
-        let mut region =
-            ControlFlowRegion::new();
-
-        region
-            .push(loop_node)
+        body.push(ControlFlowNode::continue_loop())
             .expect("push should succeed");
 
-        assert!(
-            region.validate(context()).is_ok()
-        );
+        let loop_node = ControlFlowNode::repeat(10, body).expect("repeat should be valid");
+
+        let mut region = ControlFlowRegion::new();
+
+        region.push(loop_node).expect("push should succeed");
+
+        assert!(region.validate(context()).is_ok());
     }
 
     #[test]
     fn return_requires_function_context() {
-        let mut region =
-            ControlFlowRegion::new();
+        let mut region = ControlFlowRegion::new();
 
         region
             .push(ControlFlowNode::return_unit())
             .expect("push should succeed");
 
-        let non_function =
-            ControlFlowValidationContext::new(
-                1,
-                1,
-                ControlFlowValidationPolicy::unbounded(),
-                false,
-            );
+        let non_function = ControlFlowValidationContext::new(
+            1,
+            1,
+            ControlFlowValidationPolicy::unbounded(),
+            false,
+        );
 
         assert_eq!(
             region.validate(non_function),
-            Err(
-                ControlFlowError::ReturnOutsideFunction
-            )
+            Err(ControlFlowError::ReturnOutsideFunction)
         );
     }
 
     #[test]
     fn return_is_valid_inside_function() {
-        let mut region =
-            ControlFlowRegion::new();
+        let mut region = ControlFlowRegion::new();
 
         region
             .push(ControlFlowNode::return_unit())
             .expect("push should succeed");
 
-        assert!(
-            region.validate(context()).is_ok()
-        );
+        assert!(region.validate(context()).is_ok());
     }
 
     #[test]
     fn node_limit_is_enforced_atomically() {
-        let mut block =
-            ControlFlowBlock::new();
+        let mut block = ControlFlowBlock::new();
 
         block
             .push(ControlFlowNode::operation(operation(1)))
@@ -2771,317 +2468,184 @@ mod tests {
 
         let result = block.try_push_with_policy(
             ControlFlowNode::operation(operation(2)),
-            ControlFlowValidationPolicy::new(
-                1,
-                10,
-                10,
-            ),
+            ControlFlowValidationPolicy::new(1, 10, 10),
         );
 
         assert!(matches!(
             result,
-            Err(
-                ControlFlowError::NodeLimitExceeded {
-                    requested: 2,
-                    maximum: 1,
-                }
-            )
+            Err(ControlFlowError::NodeLimitExceeded {
+                requested: 2,
+                maximum: 1,
+            })
         ));
 
-        assert_eq!(
-            block.len(),
-            original_len
-        );
+        assert_eq!(block.len(), original_len);
     }
 
     #[test]
     fn nested_depth_is_calculated() {
-        let mut innermost =
-            ControlFlowBlock::new();
+        let mut innermost = ControlFlowBlock::new();
 
         innermost
-            .push(ControlFlowNode::operation(
-                operation(1),
-            ))
+            .push(ControlFlowNode::operation(operation(1)))
             .expect("push should succeed");
 
-        let while_node =
-            ControlFlowNode::while_loop(
-                ClassicalPredicate::always(),
-                innermost,
-            )
+        let while_node = ControlFlowNode::while_loop(ClassicalPredicate::always(), innermost)
             .expect("while should be valid");
 
-        let mut middle =
-            ControlFlowBlock::new();
+        let mut middle = ControlFlowBlock::new();
 
-        middle
-            .push(while_node)
-            .expect("push should succeed");
+        middle.push(while_node).expect("push should succeed");
 
-        let if_node =
-            ControlFlowNode::if_then(
-                ClassicalPredicate::always(),
-                middle,
-            )
+        let if_node = ControlFlowNode::if_then(ClassicalPredicate::always(), middle)
             .expect("if should be valid");
 
-        let mut outer =
-            ControlFlowBlock::new();
+        let mut outer = ControlFlowBlock::new();
 
-        outer
-            .push(if_node)
-            .expect("push should succeed");
+        outer.push(if_node).expect("push should succeed");
 
-        assert_eq!(
-            outer.depth()
-                .expect("depth should succeed"),
-            2
-        );
+        assert_eq!(outer.depth().expect("depth should succeed"), 2);
     }
 
     #[test]
     fn operations_are_collected_in_structural_order() {
-        let mut then_block =
-            ControlFlowBlock::new();
+        let mut then_block = ControlFlowBlock::new();
 
         then_block
-            .push(ControlFlowNode::operation(
-                operation(2),
-            ))
+            .push(ControlFlowNode::operation(operation(2)))
             .expect("push should succeed");
 
-        let mut region =
-            ControlFlowRegion::new();
+        let mut region = ControlFlowRegion::new();
 
         region
-            .push(ControlFlowNode::operation(
-                operation(1),
-            ))
+            .push(ControlFlowNode::operation(operation(1)))
             .expect("push should succeed");
 
         region
             .push(
-                ControlFlowNode::if_then(
-                    ClassicalPredicate::always(),
-                    then_block,
-                )
-                .expect("if should be valid"),
+                ControlFlowNode::if_then(ClassicalPredicate::always(), then_block)
+                    .expect("if should be valid"),
             )
             .expect("push should succeed");
 
         region
-            .push(ControlFlowNode::operation(
-                operation(3),
-            ))
+            .push(ControlFlowNode::operation(operation(3)))
             .expect("push should succeed");
 
         assert_eq!(
-            collect_operations(&region)
-                .expect("collection should succeed"),
-            vec![
-                operation(1),
-                operation(2),
-                operation(3),
-            ]
+            collect_operations(&region).expect("collection should succeed"),
+            vec![operation(1), operation(2), operation(3),]
         );
     }
 
     #[test]
     fn operation_count_does_not_expand_loops() {
-        let mut body =
-            ControlFlowBlock::new();
+        let mut body = ControlFlowBlock::new();
 
-        body.push(
-            ControlFlowNode::operation(operation(1)),
-        )
-        .expect("push should succeed");
-
-        let node =
-            ControlFlowNode::repeat(1_000_000_000_000u128, body)
-                .expect("repeat should be valid");
-
-        let mut region =
-            ControlFlowRegion::new();
-
-        region
-            .push(node)
+        body.push(ControlFlowNode::operation(operation(1)))
             .expect("push should succeed");
 
-        assert_eq!(
-            operation_count(&region)
-                .expect("count should succeed"),
-            1
-        );
+        let node =
+            ControlFlowNode::repeat(1_000_000_000_000u128, body).expect("repeat should be valid");
+
+        let mut region = ControlFlowRegion::new();
+
+        region.push(node).expect("push should succeed");
+
+        assert_eq!(operation_count(&region).expect("count should succeed"), 1);
     }
 
     #[test]
     fn classical_dependencies_are_collected() {
-        let predicate =
-            ClassicalPredicate::and(vec![
-                ClassicalPredicate::bit(
-                    classical_bit(0),
-                ),
-                ClassicalPredicate::not(
-                    ClassicalPredicate::bit(
-                        classical_bit(2),
-                    ),
-                ),
-            ])
-            .expect("predicate should be valid");
+        let predicate = ClassicalPredicate::and(vec![
+            ClassicalPredicate::bit(classical_bit(0)),
+            ClassicalPredicate::not(ClassicalPredicate::bit(classical_bit(2))),
+        ])
+        .expect("predicate should be valid");
 
-        let mut block =
-            ControlFlowBlock::new();
+        let mut block = ControlFlowBlock::new();
 
         block
             .push(
-                ControlFlowNode::if_then(
-                    predicate,
-                    {
-                        let mut body =
-                            ControlFlowBlock::new();
+                ControlFlowNode::if_then(predicate, {
+                    let mut body = ControlFlowBlock::new();
 
-                        body.push(
-                            ControlFlowNode::operation(
-                                operation(1),
-                            ),
-                        )
+                    body.push(ControlFlowNode::operation(operation(1)))
                         .expect("push should succeed");
 
-                        body
-                    },
-                )
+                    body
+                })
                 .expect("if should be valid"),
             )
             .expect("push should succeed");
 
-        let region =
-            ControlFlowRegion::from_block(block);
+        let region = ControlFlowRegion::from_block(block);
 
         assert_eq!(
-            collect_classical_dependencies(
-                &region,
-            )
-            .expect("collection should succeed"),
-            vec![
-                classical_bit(0),
-                classical_bit(2),
-            ]
+            collect_classical_dependencies(&region,).expect("collection should succeed"),
+            vec![classical_bit(0), classical_bit(2),]
         );
     }
 
     #[test]
     fn qubit_loop_domain_is_validated() {
-        let domain =
-            LoopDomain::Qubits(
-                QubitLoopRange::new(
-                    QubitId::new(0),
-                    QubitId::new(8),
-                )
-                .expect("range should be valid"),
-            );
-
-        assert!(
-            domain.validate(8).is_ok()
+        let domain = LoopDomain::Qubits(
+            QubitLoopRange::new(QubitId::new(0), QubitId::new(8)).expect("range should be valid"),
         );
 
-        assert!(
-            domain.validate(7).is_err()
-        );
+        assert!(domain.validate(8).is_ok());
+
+        assert!(domain.validate(7).is_err());
     }
 
     #[test]
     fn nested_control_flow_validates() {
-        let mut loop_body =
-            ControlFlowBlock::new();
+        let mut loop_body = ControlFlowBlock::new();
 
         loop_body
             .push(ControlFlowNode::break_loop())
             .expect("push should succeed");
 
         let loop_node =
-            ControlFlowNode::while_loop(
-                ClassicalPredicate::bit(
-                    classical_bit(0),
-                ),
-                loop_body,
-            )
-            .expect("while should be valid");
+            ControlFlowNode::while_loop(ClassicalPredicate::bit(classical_bit(0)), loop_body)
+                .expect("while should be valid");
 
-        let mut branch_body =
-            ControlFlowBlock::new();
+        let mut branch_body = ControlFlowBlock::new();
 
-        branch_body
-            .push(loop_node)
-            .expect("push should succeed");
+        branch_body.push(loop_node).expect("push should succeed");
 
         let branch =
-            ControlFlowNode::if_then(
-                ClassicalPredicate::bit(
-                    classical_bit(1),
-                ),
-                branch_body,
-            )
-            .expect("if should be valid");
+            ControlFlowNode::if_then(ClassicalPredicate::bit(classical_bit(1)), branch_body)
+                .expect("if should be valid");
 
-        let mut region =
-            ControlFlowRegion::new();
+        let mut region = ControlFlowRegion::new();
 
-        region
-            .push(branch)
-            .expect("push should succeed");
+        region.push(branch).expect("push should succeed");
 
-        assert!(
-            region.validate(context()).is_ok()
-        );
+        assert!(region.validate(context()).is_ok());
     }
 
     #[test]
     fn depth_limit_is_enforced() {
-        let mut body =
-            ControlFlowBlock::new();
+        let mut body = ControlFlowBlock::new();
 
-        body.push(
-            ControlFlowNode::operation(operation(1)),
-        )
-        .expect("push should succeed");
-
-        let node =
-            ControlFlowNode::if_then(
-                ClassicalPredicate::always(),
-                body,
-            )
-            .expect("if should be valid");
-
-        let mut region =
-            ControlFlowRegion::new();
-
-        region
-            .push(node)
+        body.push(ControlFlowNode::operation(operation(1)))
             .expect("push should succeed");
 
-        let policy =
-            ControlFlowValidationPolicy::new(
-                100,
-                0,
-                100,
-            );
+        let node = ControlFlowNode::if_then(ClassicalPredicate::always(), body)
+            .expect("if should be valid");
 
-        let context =
-            ControlFlowValidationContext::new(
-                1,
-                1,
-                policy,
-                true,
-            );
+        let mut region = ControlFlowRegion::new();
+
+        region.push(node).expect("push should succeed");
+
+        let policy = ControlFlowValidationPolicy::new(100, 0, 100);
+
+        let context = ControlFlowValidationContext::new(1, 1, policy, true);
 
         assert!(matches!(
             region.validate(context),
-            Err(
-                ControlFlowError::ControlFlowDepthExceeded {
-                    ..
-                }
-            )
+            Err(ControlFlowError::ControlFlowDepthExceeded { .. })
         ));
     }
 }

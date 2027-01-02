@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -202,10 +201,7 @@ impl IsolationError {
 
     /// Construct an isolation error associated with a particular control.
     #[must_use]
-    pub fn for_control(
-        kind: IsolationErrorKind,
-        control: IsolationIdentifier,
-    ) -> Self {
+    pub fn for_control(kind: IsolationErrorKind, control: IsolationIdentifier) -> Self {
         Self {
             kind,
             control: Some(control),
@@ -226,34 +222,31 @@ impl IsolationError {
 }
 
 impl fmt::Display for IsolationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let description = match self.kind {
-            IsolationErrorKind::InvalidRequest =>
-                "invalid isolation request",
+            IsolationErrorKind::InvalidRequest => "invalid isolation request",
 
-            IsolationErrorKind::ProviderFailure =>
-                "isolation provider operation failed",
+            IsolationErrorKind::ProviderFailure => "isolation provider operation failed",
 
-            IsolationErrorKind::ProviderIdentityMismatch =>
-                "isolation provider identity does not match its evidence",
+            IsolationErrorKind::ProviderIdentityMismatch => {
+                "isolation provider identity does not match its evidence"
+            }
 
-            IsolationErrorKind::SessionInactive =>
-                "isolation session is not active",
+            IsolationErrorKind::SessionInactive => "isolation session is not active",
 
-            IsolationErrorKind::RequiredControlUnsatisfied =>
-                "mandatory isolation control is not satisfied",
+            IsolationErrorKind::RequiredControlUnsatisfied => {
+                "mandatory isolation control is not satisfied"
+            }
 
-            IsolationErrorKind::ProhibitedControlEnabled =>
-                "a prohibited isolation control is enabled",
+            IsolationErrorKind::ProhibitedControlEnabled => {
+                "a prohibited isolation control is enabled"
+            }
 
-            IsolationErrorKind::ControlStateIndeterminate =>
-                "isolation control state is indeterminate",
+            IsolationErrorKind::ControlStateIndeterminate => {
+                "isolation control state is indeterminate"
+            }
 
-            IsolationErrorKind::CleanupFailed =>
-                "isolation session cleanup failed",
+            IsolationErrorKind::CleanupFailed => "isolation session cleanup failed",
         };
 
         match &self.control {
@@ -293,21 +286,16 @@ impl IsolationIdentifier {
     ///
     /// Namespaced identifiers such as `security.network.isolation`
     /// and `future.security.execution_boundary` are supported.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> IsolationResult<Self> {
+    pub fn new(value: impl Into<String>) -> IsolationResult<Self> {
         let value = value.into();
 
         if value.is_empty()
             || value.trim() != value
-            || value.chars().any(|character| {
-                character.is_whitespace()
-                    || character.is_control()
-            })
+            || value
+                .chars()
+                .any(|character| character.is_whitespace() || character.is_control())
         {
-            return Err(IsolationError::new(
-                IsolationErrorKind::InvalidRequest,
-            ));
+            return Err(IsolationError::new(IsolationErrorKind::InvalidRequest));
         }
 
         Ok(Self(value))
@@ -327,10 +315,7 @@ impl IsolationIdentifier {
 }
 
 impl fmt::Display for IsolationIdentifier {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -368,10 +353,7 @@ pub struct IsolationDirective {
 impl IsolationDirective {
     /// Construct an isolation directive.
     #[must_use]
-    pub const fn new(
-        control: IsolationIdentifier,
-        disposition: IsolationDisposition,
-    ) -> Self {
+    pub const fn new(control: IsolationIdentifier, disposition: IsolationDisposition) -> Self {
         Self {
             control,
             disposition,
@@ -424,8 +406,7 @@ impl IsolationRequest {
         subject: IsolationIdentifier,
         directives: Vec<IsolationDirective>,
     ) -> IsolationResult<Self> {
-        let mut dispositions =
-            BTreeMap::<IsolationIdentifier, IsolationDisposition>::new();
+        let mut dispositions = BTreeMap::<IsolationIdentifier, IsolationDisposition>::new();
 
         for directive in &directives {
             if let Some(previous) = dispositions.get(&directive.control) {
@@ -436,10 +417,7 @@ impl IsolationRequest {
                     ));
                 }
             } else {
-                dispositions.insert(
-                    directive.control.clone(),
-                    directive.disposition,
-                );
+                dispositions.insert(directive.control.clone(), directive.disposition);
             }
         }
 
@@ -504,12 +482,9 @@ impl IsolationEvidence {
     /// Repeated identical states are accepted.
     pub fn new(
         provider: IsolationIdentifier,
-        controls: impl IntoIterator<
-            Item = (IsolationIdentifier, IsolationControlState),
-        >,
+        controls: impl IntoIterator<Item = (IsolationIdentifier, IsolationControlState)>,
     ) -> IsolationResult<Self> {
-        let mut states =
-            BTreeMap::<IsolationIdentifier, IsolationControlState>::new();
+        let mut states = BTreeMap::<IsolationIdentifier, IsolationControlState>::new();
 
         for (control, state) in controls {
             if let Some(previous) = states.get(&control) {
@@ -540,10 +515,7 @@ impl IsolationEvidence {
     ///
     /// Missing evidence is treated as `Unknown`.
     #[must_use]
-    pub fn state(
-        &self,
-        control: &IsolationIdentifier,
-    ) -> IsolationControlState {
+    pub fn state(&self, control: &IsolationIdentifier) -> IsolationControlState {
         self.controls
             .get(control)
             .copied()
@@ -552,9 +524,7 @@ impl IsolationEvidence {
 
     /// Return all controls reported by the provider.
     #[must_use]
-    pub fn controls(
-        &self,
-    ) -> &BTreeMap<IsolationIdentifier, IsolationControlState> {
+    pub fn controls(&self) -> &BTreeMap<IsolationIdentifier, IsolationControlState> {
         &self.controls
     }
 }
@@ -635,10 +605,7 @@ pub trait IsolationProvider: Send + Sync {
     ///
     /// The runtime independently checks the provider identity, session
     /// activity and returned control evidence before accepting the session.
-    fn establish(
-        &self,
-        request: &IsolationRequest,
-    ) -> IsolationResult<Box<dyn IsolationSession>>;
+    fn establish(&self, request: &IsolationRequest) -> IsolationResult<Box<dyn IsolationSession>>;
 }
 
 // ============================================================================
@@ -742,10 +709,7 @@ impl IsolationLease {
 }
 
 impl fmt::Debug for IsolationLease {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("IsolationLease")
             .field("report", &self.report)
@@ -813,18 +777,13 @@ impl IsolationManager {
     ///
     /// If validation fails after a session was created, the manager
     /// attempts to close it before returning the error.
-    pub fn establish(
-        &self,
-        request: &IsolationRequest,
-    ) -> IsolationResult<IsolationLease> {
+    pub fn establish(&self, request: &IsolationRequest) -> IsolationResult<IsolationLease> {
         let session = self.provider.establish(request)?;
 
         if session.evidence().provider() != self.provider.id() {
             return Self::reject_session(
                 session,
-                IsolationError::new(
-                    IsolationErrorKind::ProviderIdentityMismatch,
-                ),
+                IsolationError::new(IsolationErrorKind::ProviderIdentityMismatch),
             );
         }
 
@@ -833,9 +792,7 @@ impl IsolationManager {
             Ok(false) => {
                 return Self::reject_session(
                     session,
-                    IsolationError::new(
-                        IsolationErrorKind::SessionInactive,
-                    ),
+                    IsolationError::new(IsolationErrorKind::SessionInactive),
                 );
             }
             Err(error) => {
@@ -874,63 +831,51 @@ impl IsolationManager {
             let state = evidence.state(directive.control());
 
             match directive.disposition() {
-                IsolationDisposition::Required => {
-                    match state {
-                        IsolationControlState::Enabled => {
-                            satisfied_controls.push(
-                                directive.control().clone(),
-                            );
-                        }
-
-                        IsolationControlState::Disabled => {
-                            return Err(IsolationError::for_control(
-                                IsolationErrorKind::RequiredControlUnsatisfied,
-                                directive.control().clone(),
-                            ));
-                        }
-
-                        IsolationControlState::Unknown => {
-                            return Err(IsolationError::for_control(
-                                IsolationErrorKind::ControlStateIndeterminate,
-                                directive.control().clone(),
-                            ));
-                        }
+                IsolationDisposition::Required => match state {
+                    IsolationControlState::Enabled => {
+                        satisfied_controls.push(directive.control().clone());
                     }
-                }
 
-                IsolationDisposition::Prohibited => {
-                    match state {
-                        IsolationControlState::Disabled => {
-                            satisfied_controls.push(
-                                directive.control().clone(),
-                            );
-                        }
-
-                        IsolationControlState::Enabled => {
-                            return Err(IsolationError::for_control(
-                                IsolationErrorKind::ProhibitedControlEnabled,
-                                directive.control().clone(),
-                            ));
-                        }
-
-                        IsolationControlState::Unknown => {
-                            return Err(IsolationError::for_control(
-                                IsolationErrorKind::ControlStateIndeterminate,
-                                directive.control().clone(),
-                            ));
-                        }
+                    IsolationControlState::Disabled => {
+                        return Err(IsolationError::for_control(
+                            IsolationErrorKind::RequiredControlUnsatisfied,
+                            directive.control().clone(),
+                        ));
                     }
-                }
+
+                    IsolationControlState::Unknown => {
+                        return Err(IsolationError::for_control(
+                            IsolationErrorKind::ControlStateIndeterminate,
+                            directive.control().clone(),
+                        ));
+                    }
+                },
+
+                IsolationDisposition::Prohibited => match state {
+                    IsolationControlState::Disabled => {
+                        satisfied_controls.push(directive.control().clone());
+                    }
+
+                    IsolationControlState::Enabled => {
+                        return Err(IsolationError::for_control(
+                            IsolationErrorKind::ProhibitedControlEnabled,
+                            directive.control().clone(),
+                        ));
+                    }
+
+                    IsolationControlState::Unknown => {
+                        return Err(IsolationError::for_control(
+                            IsolationErrorKind::ControlStateIndeterminate,
+                            directive.control().clone(),
+                        ));
+                    }
+                },
 
                 IsolationDisposition::Preferred => {
                     if state == IsolationControlState::Enabled {
-                        satisfied_controls.push(
-                            directive.control().clone(),
-                        );
+                        satisfied_controls.push(directive.control().clone());
                     } else {
-                        unmet_preferences.push(
-                            directive.control().clone(),
-                        );
+                        unmet_preferences.push(directive.control().clone());
                     }
                 }
             }
@@ -952,18 +897,13 @@ impl IsolationManager {
         match session.close() {
             Ok(()) => Err(original_error),
 
-            Err(_) => Err(IsolationError::new(
-                IsolationErrorKind::CleanupFailed,
-            )),
+            Err(_) => Err(IsolationError::new(IsolationErrorKind::CleanupFailed)),
         }
     }
 }
 
 impl fmt::Debug for IsolationManager {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("IsolationManager")
             .field("provider", &self.provider.id())
@@ -979,25 +919,14 @@ impl fmt::Debug for IsolationManager {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicBool,
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     fn identifier(value: &str) -> IsolationIdentifier {
-        IsolationIdentifier::new(value)
-            .expect("test identifier must be valid")
+        IsolationIdentifier::new(value).expect("test identifier must be valid")
     }
 
-    fn directive(
-        control: &str,
-        disposition: IsolationDisposition,
-    ) -> IsolationDirective {
-        IsolationDirective::new(
-            identifier(control),
-            disposition,
-        )
+    fn directive(control: &str, disposition: IsolationDisposition) -> IsolationDirective {
+        IsolationDirective::new(identifier(control), disposition)
     }
 
     struct TestSession {
@@ -1049,11 +978,8 @@ mod tests {
         ) -> Self {
             Self {
                 id: identifier(provider_id),
-                evidence: IsolationEvidence::new(
-                    identifier(evidence_provider_id),
-                    controls,
-                )
-                .expect("test evidence must be valid"),
+                evidence: IsolationEvidence::new(identifier(evidence_provider_id), controls)
+                    .expect("test evidence must be valid"),
                 active: Arc::new(AtomicBool::new(true)),
                 close_calls: Arc::new(AtomicUsize::new(0)),
             }
@@ -1076,67 +1002,41 @@ mod tests {
             Ok(Box::new(TestSession {
                 id: identifier("test.session.instance"),
                 evidence: self.evidence.clone(),
-                active: AtomicBool::new(
-                    self.active.load(Ordering::SeqCst),
-                ),
+                active: AtomicBool::new(self.active.load(Ordering::SeqCst)),
                 close_calls: self.close_calls.clone(),
                 context: "test-provider-context".to_owned(),
             }))
         }
     }
 
-    fn manager(
-        provider: Arc<TestProvider>,
-    ) -> IsolationManager {
+    fn manager(provider: Arc<TestProvider>) -> IsolationManager {
         IsolationManager::new(provider)
     }
 
-    fn request(
-        directives: Vec<IsolationDirective>,
-    ) -> IsolationRequest {
-        IsolationRequest::new(
-            identifier("execution.subject"),
-            directives,
-        )
-        .expect("test request must be valid")
+    fn request(directives: Vec<IsolationDirective>) -> IsolationRequest {
+        IsolationRequest::new(identifier("execution.subject"), directives)
+            .expect("test request must be valid")
     }
 
     #[test]
     fn identifier_rejects_empty_values() {
-        assert!(
-            IsolationIdentifier::new("")
-                .is_err()
-        );
+        assert!(IsolationIdentifier::new("").is_err());
     }
 
     #[test]
     fn identifier_rejects_whitespace_and_control_characters() {
-        assert!(
-            IsolationIdentifier::new("security control")
-                .is_err()
-        );
+        assert!(IsolationIdentifier::new("security control").is_err());
 
-        assert!(
-            IsolationIdentifier::new("security\ncontrol")
-                .is_err()
-        );
+        assert!(IsolationIdentifier::new("security\ncontrol").is_err());
 
-        assert!(
-            IsolationIdentifier::new(" security.control")
-                .is_err()
-        );
+        assert!(IsolationIdentifier::new(" security.control").is_err());
     }
 
     #[test]
     fn namespaced_future_identifiers_are_supported() {
-        let value = identifier(
-            "future.security.confidential_execution",
-        );
+        let value = identifier("future.security.confidential_execution");
 
-        assert_eq!(
-            value.as_str(),
-            "future.security.confidential_execution",
-        );
+        assert_eq!(value.as_str(), "future.security.confidential_execution",);
     }
 
     #[test]
@@ -1144,14 +1044,8 @@ mod tests {
         let result = IsolationRequest::new(
             identifier("execution.subject"),
             vec![
-                directive(
-                    "security.network_access",
-                    IsolationDisposition::Required,
-                ),
-                directive(
-                    "security.network_access",
-                    IsolationDisposition::Prohibited,
-                ),
+                directive("security.network_access", IsolationDisposition::Required),
+                directive("security.network_access", IsolationDisposition::Prohibited),
             ],
         );
 
@@ -1172,21 +1066,16 @@ mod tests {
             )],
         ));
 
-        let request = request(vec![
-            directive(
-                "security.process_isolation",
-                IsolationDisposition::Required,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "security.process_isolation",
+            IsolationDisposition::Required,
+        )]);
 
         let lease = manager(provider)
             .establish(&request)
             .expect("mandatory control should be satisfied");
 
-        assert_eq!(
-            lease.report().satisfied_controls().len(),
-            1,
-        );
+        assert_eq!(lease.report().satisfied_controls().len(), 1,);
 
         assert!(lease.is_active().expect("session status"));
     }
@@ -1199,15 +1088,12 @@ mod tests {
             Vec::new(),
         ));
 
-        let request = request(vec![
-            directive(
-                "security.memory_isolation",
-                IsolationDisposition::Required,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "security.memory_isolation",
+            IsolationDisposition::Required,
+        )]);
 
-        let result = manager(provider.clone())
-            .establish(&request);
+        let result = manager(provider.clone()).establish(&request);
 
         assert_eq!(
             result.expect_err("unknown state must fail").kind(),
@@ -1228,18 +1114,17 @@ mod tests {
             )],
         ));
 
-        let request = request(vec![
-            directive(
-                "security.process_isolation",
-                IsolationDisposition::Required,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "security.process_isolation",
+            IsolationDisposition::Required,
+        )]);
 
-        let result = manager(provider)
-            .establish(&request);
+        let result = manager(provider).establish(&request);
 
         assert_eq!(
-            result.expect_err("disabled mandatory control must fail").kind(),
+            result
+                .expect_err("disabled mandatory control must fail")
+                .kind(),
             IsolationErrorKind::RequiredControlUnsatisfied,
         );
     }
@@ -1255,15 +1140,12 @@ mod tests {
             )],
         ));
 
-        let request = request(vec![
-            directive(
-                "security.network_access",
-                IsolationDisposition::Prohibited,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "security.network_access",
+            IsolationDisposition::Prohibited,
+        )]);
 
-        let result = manager(provider)
-            .establish(&request);
+        let result = manager(provider).establish(&request);
 
         assert_eq!(
             result.expect_err("prohibited control must fail").kind(),
@@ -1282,12 +1164,10 @@ mod tests {
             )],
         ));
 
-        let request = request(vec![
-            directive(
-                "security.confidential_memory",
-                IsolationDisposition::Preferred,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "security.confidential_memory",
+            IsolationDisposition::Preferred,
+        )]);
 
         let lease = manager(provider)
             .establish(&request)
@@ -1307,12 +1187,10 @@ mod tests {
             Vec::new(),
         ));
 
-        let request = request(vec![
-            directive(
-                "future.security.feature",
-                IsolationDisposition::Preferred,
-            ),
-        ]);
+        let request = request(vec![directive(
+            "future.security.feature",
+            IsolationDisposition::Preferred,
+        )]);
 
         let lease = manager(provider)
             .establish(&request)
@@ -1334,8 +1212,7 @@ mod tests {
 
         let request = request(Vec::new());
 
-        let result = manager(provider.clone())
-            .establish(&request);
+        let result = manager(provider.clone()).establish(&request);
 
         assert_eq!(
             result.expect_err("provider mismatch must fail").kind(),

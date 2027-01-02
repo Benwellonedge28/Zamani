@@ -425,10 +425,11 @@ impl PathSegment {
     /// # Panics
     ///
     /// This method does not panic. Invalid input is returned as an error.
-    pub fn try_from_name<N>(
-        name: N,
-        span: Span,
-    ) -> Result<Self, PathSegmentError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] when a structural invariant does not hold.
+    pub fn try_from_name<N>(name: N, span: Span) -> Result<Self, PathSegmentError>
     where
         N: Into<String>,
     {
@@ -447,7 +448,7 @@ impl PathSegment {
     /// The returned bytes are the UTF-8 representation of [`Self::name`].
     #[must_use]
     #[inline]
-    pub fn as_bytes(&self) -> &[u8] {
+    pub const fn as_bytes(&self) -> &[u8] {
         self.name.as_bytes()
     }
 
@@ -464,7 +465,7 @@ impl PathSegment {
     /// limit.
     #[must_use]
     #[inline]
-    pub fn byte_len(&self) -> usize {
+    pub const fn byte_len(&self) -> usize {
         self.name.len()
     }
 
@@ -485,14 +486,14 @@ impl PathSegment {
     /// and makes the invariant directly observable.
     #[must_use]
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.name.is_empty()
     }
 
     /// Returns whether the segment has a non-empty source spelling.
     #[must_use]
     #[inline]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         !self.name.is_empty()
     }
 
@@ -512,7 +513,11 @@ impl PathSegment {
     /// - target support.
     ///
     /// Those checks belong to the appropriate later phase.
-    pub fn validate_structure(&self) -> Result<(), PathSegmentError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] in these cases: the segment spelling was empty.
+    pub const fn validate_structure(&self) -> Result<(), PathSegmentError> {
         if self.name.is_empty() {
             return Err(PathSegmentError::EmptyName);
         }
@@ -547,10 +552,11 @@ impl PathSegment {
     ///
     /// This method validates the replacement spelling and therefore cannot
     /// create an invalid segment.
-    pub fn with_name<N>(
-        self,
-        name: N,
-    ) -> Result<Self, PathSegmentError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PathSegmentError`] when a structural invariant does not hold.
+    pub fn with_name<N>(self, name: N) -> Result<Self, PathSegmentError>
     where
         N: Into<String>,
     {
@@ -623,9 +629,7 @@ pub enum PathSegmentError {
 impl fmt::Display for PathSegmentError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("path segment name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("path segment name cannot be empty"),
         }
     }
 }
@@ -640,10 +644,7 @@ impl std::error::Error for PathSegmentError {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::ast::node::source::{
-        SourceId,
-        SourceOffset,
-    };
+    use crate::frontend::ast::node::source::{SourceId, SourceOffset};
 
     fn span() -> Span {
         Span::new(
@@ -657,8 +658,7 @@ mod tests {
     #[test]
     fn constructs_segment() {
         let segment =
-            PathSegment::new("quantum", span())
-                .expect("non-empty segment must construct");
+            PathSegment::new("quantum", span()).expect("non-empty segment must construct");
 
         assert_eq!(segment.name(), "quantum");
         assert_eq!(segment.as_str(), "quantum");
@@ -672,8 +672,7 @@ mod tests {
     #[test]
     fn supports_unicode_source_names() {
         let segment =
-            PathSegment::new("量子", span())
-                .expect("Unicode source spelling must be preserved");
+            PathSegment::new("量子", span()).expect("Unicode source spelling must be preserved");
 
         assert_eq!(segment.name(), "量子");
         assert_eq!(segment.char_len(), 2);
@@ -684,48 +683,35 @@ mod tests {
     fn rejects_empty_segment() {
         let result = PathSegment::new("", span());
 
-        assert_eq!(
-            result,
-            Err(PathSegmentError::EmptyName)
-        );
+        assert_eq!(result, Err(PathSegmentError::EmptyName));
     }
 
     #[test]
     fn try_from_name_matches_new() {
-        let first =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let first = PathSegment::new("module", span()).expect("segment must construct");
 
-        let second =
-            PathSegment::try_from_name("module", span())
-                .expect("segment must construct");
+        let second = PathSegment::try_from_name("module", span()).expect("segment must construct");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn validates_structure() {
-        let segment =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let segment = PathSegment::new("module", span()).expect("segment must construct");
 
         assert_eq!(segment.validate_structure(), Ok(()));
     }
 
     #[test]
     fn display_preserves_source_spelling() {
-        let segment =
-            PathSegment::new("transform", span())
-                .expect("segment must construct");
+        let segment = PathSegment::new("transform", span()).expect("segment must construct");
 
         assert_eq!(segment.to_string(), "transform");
     }
 
     #[test]
     fn as_ref_exposes_source_name() {
-        let segment =
-            PathSegment::new("State", span())
-                .expect("segment must construct");
+        let segment = PathSegment::new("State", span()).expect("segment must construct");
 
         let value: &str = segment.as_ref();
 
@@ -734,9 +720,7 @@ mod tests {
 
     #[test]
     fn name_comparison_is_exact() {
-        let segment =
-            PathSegment::new("State", span())
-                .expect("segment must construct");
+        let segment = PathSegment::new("State", span()).expect("segment must construct");
 
         assert!(segment.name_is("State"));
         assert!(!segment.name_is("state"));
@@ -744,9 +728,7 @@ mod tests {
 
     #[test]
     fn replacement_name_preserves_span() {
-        let original =
-            PathSegment::new("old", span())
-                .expect("segment must construct");
+        let original = PathSegment::new("old", span()).expect("segment must construct");
 
         let replacement = original
             .with_name("new")
@@ -758,21 +740,16 @@ mod tests {
 
     #[test]
     fn replacement_span_preserves_name() {
-        let original =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let original = PathSegment::new("module", span()).expect("segment must construct");
 
-        let replacement =
-            original.with_span(span());
+        let replacement = original.with_span(span());
 
         assert_eq!(replacement.name(), "module");
     }
 
     #[test]
     fn into_parts_preserves_data() {
-        let original =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let original = PathSegment::new("module", span()).expect("segment must construct");
 
         let (name, segment_span) = original.into_parts();
 
@@ -782,43 +759,30 @@ mod tests {
 
     #[test]
     fn into_name_consumes_only_the_spelling() {
-        let original =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let original = PathSegment::new("module", span()).expect("segment must construct");
 
         assert_eq!(original.into_name(), "module");
     }
 
     #[test]
     fn schema_version_is_explicit() {
-        assert_eq!(
-            PathSegment::schema_version(),
-            PATH_SEGMENT_SCHEMA_VERSION
-        );
+        assert_eq!(PathSegment::schema_version(), PATH_SEGMENT_SCHEMA_VERSION);
     }
 
     #[test]
     fn equality_is_source_structural() {
-        let first =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let first = PathSegment::new("module", span()).expect("segment must construct");
 
-        let second =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let second = PathSegment::new("module", span()).expect("segment must construct");
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_names_are_not_equal() {
-        let first =
-            PathSegment::new("module", span())
-                .expect("segment must construct");
+        let first = PathSegment::new("module", span()).expect("segment must construct");
 
-        let second =
-            PathSegment::new("other", span())
-                .expect("segment must construct");
+        let second = PathSegment::new("other", span()).expect("segment must construct");
 
         assert_ne!(first, second);
     }
@@ -839,13 +803,9 @@ mod tests {
         )
         .expect("test span must be valid");
 
-        let first =
-            PathSegment::new("foo", first_span)
-                .expect("segment must construct");
+        let first = PathSegment::new("foo", first_span).expect("segment must construct");
 
-        let second =
-            PathSegment::new("foo", second_span)
-                .expect("segment must construct");
+        let second = PathSegment::new("foo", second_span).expect("segment must construct");
 
         assert_ne!(first, second);
     }

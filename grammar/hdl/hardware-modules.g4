@@ -584,7 +584,7 @@ options {
  */
 hdlModuleDeclaration
     : hdlAttribute*
-      K_MODULE
+      MODULE
       hdlModuleName
       hardwareGenericParameters?
       hdlModuleBody
@@ -667,7 +667,7 @@ hdlModuleMember
  * No physical device is selected.
  */
 hdlInstanceDeclaration
-    : K_INSTANCE
+    : INSTANCE
       identifier
       COLON
       hdlModuleReference

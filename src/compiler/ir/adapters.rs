@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -168,18 +167,9 @@
 // CANONICAL ADAPTER IMPORTS
 // =============================================================================
 
-use crate::classical::zcir::lowering::from_zuir::{
-    as_zcir,
-    as_zcir_mut,
-    from_zuir,
-};
+use crate::classical::zcir::lowering::from_zuir::{as_zcir, as_zcir_mut, from_zuir};
 
-use crate::classical::zcir::lowering::to_zuir::{
-    as_zuir,
-    as_zuir_mut,
-    to_zuir,
-    ZuirCanonical,
-};
+use crate::classical::zcir::lowering::to_zuir::{as_zuir, as_zuir_mut, to_zuir, ZuirCanonical};
 
 // =============================================================================
 // API VERSION
@@ -326,10 +316,7 @@ impl ConversionGuarantee {
     /// implementation's correctness.
     #[must_use]
     pub const fn declares_semantic_preservation(self) -> bool {
-        matches!(
-            self,
-            Self::Identity | Self::VerifiedSemanticPreservation
-        )
+        matches!(self, Self::Identity | Self::VerifiedSemanticPreservation)
     }
 
     /// Return whether this guarantee describes a potentially
@@ -416,8 +403,7 @@ impl AdapterDescriptor {
     /// Return whether both representation identifiers are well formed.
     #[must_use]
     pub const fn is_well_formed(self) -> bool {
-        self.source.is_well_formed()
-            && self.destination.is_well_formed()
+        self.source.is_well_formed() && self.destination.is_well_formed()
     }
 }
 
@@ -629,10 +615,7 @@ mod tests {
     fn zcir_to_zuir_descriptor_is_identity() {
         assert_eq!(ZCIR_TO_ZUIR.source(), Representation::Zcir);
         assert_eq!(ZCIR_TO_ZUIR.destination(), Representation::Zuir);
-        assert_eq!(
-            ZCIR_TO_ZUIR.guarantee(),
-            ConversionGuarantee::Identity
-        );
+        assert_eq!(ZCIR_TO_ZUIR.guarantee(), ConversionGuarantee::Identity);
         assert!(ZCIR_TO_ZUIR.is_identity());
         assert!(ZCIR_TO_ZUIR.declares_semantic_preservation());
         assert!(ZCIR_TO_ZUIR.is_well_formed());
@@ -642,10 +625,7 @@ mod tests {
     fn zuir_to_zcir_descriptor_is_identity() {
         assert_eq!(ZUIR_TO_ZCIR.source(), Representation::Zuir);
         assert_eq!(ZUIR_TO_ZCIR.destination(), Representation::Zcir);
-        assert_eq!(
-            ZUIR_TO_ZCIR.guarantee(),
-            ConversionGuarantee::Identity
-        );
+        assert_eq!(ZUIR_TO_ZCIR.guarantee(), ConversionGuarantee::Identity);
         assert!(ZUIR_TO_ZCIR.is_identity());
         assert!(ZUIR_TO_ZCIR.is_well_formed());
     }
@@ -713,10 +693,7 @@ mod tests {
     #[test]
     fn zcir_to_zuir_is_reported_as_available() {
         assert_eq!(
-            adapter_availability(
-                Representation::Zcir,
-                Representation::Zuir
-            ),
+            adapter_availability(Representation::Zcir, Representation::Zuir),
             AdapterAvailability::Available(ZCIR_TO_ZUIR)
         );
     }
@@ -724,10 +701,7 @@ mod tests {
     #[test]
     fn zuir_to_zcir_is_reported_as_available() {
         assert_eq!(
-            adapter_availability(
-                Representation::Zuir,
-                Representation::Zcir
-            ),
+            adapter_availability(Representation::Zuir, Representation::Zcir),
             AdapterAvailability::Available(ZUIR_TO_ZCIR)
         );
     }
@@ -735,10 +709,7 @@ mod tests {
     #[test]
     fn quantum_conversion_is_not_falsely_reported_as_available() {
         assert_eq!(
-            adapter_availability(
-                Representation::Quantum,
-                Representation::Zuir
-            ),
+            adapter_availability(Representation::Quantum, Representation::Zuir),
             AdapterAvailability::NotProvided {
                 source: Representation::Quantum,
                 destination: Representation::Zuir,
@@ -749,10 +720,7 @@ mod tests {
     #[test]
     fn hdl_conversion_is_not_falsely_reported_as_available() {
         assert_eq!(
-            adapter_availability(
-                Representation::Hdl,
-                Representation::Zuir
-            ),
+            adapter_availability(Representation::Hdl, Representation::Zuir),
             AdapterAvailability::NotProvided {
                 source: Representation::Hdl,
                 destination: Representation::Zuir,
@@ -786,10 +754,7 @@ mod tests {
     #[test]
     fn legacy_conversion_is_not_assumed() {
         assert!(matches!(
-            adapter_availability(
-                Representation::Legacy,
-                Representation::Zuir
-            ),
+            adapter_availability(Representation::Legacy, Representation::Zuir),
             AdapterAvailability::NotProvided { .. }
         ));
     }
@@ -817,17 +782,13 @@ mod tests {
 
     #[test]
     fn conversion_guarantees_remain_distinct() {
-        assert!(ConversionGuarantee::Identity
-            .declares_semantic_preservation());
+        assert!(ConversionGuarantee::Identity.declares_semantic_preservation());
 
-        assert!(ConversionGuarantee::VerifiedSemanticPreservation
-            .declares_semantic_preservation());
+        assert!(ConversionGuarantee::VerifiedSemanticPreservation.declares_semantic_preservation());
 
-        assert!(!ConversionGuarantee::PotentiallyLossy
-            .declares_semantic_preservation());
+        assert!(!ConversionGuarantee::PotentiallyLossy.declares_semantic_preservation());
 
-        assert!(ConversionGuarantee::PotentiallyLossy
-            .is_potentially_lossy());
+        assert!(ConversionGuarantee::PotentiallyLossy.is_potentially_lossy());
     }
 
     #[test]
@@ -842,10 +803,7 @@ mod tests {
 
         // Descriptive metadata alone does not register an adapter.
         assert!(matches!(
-            adapter_availability(
-                descriptor.source(),
-                descriptor.destination()
-            ),
+            adapter_availability(descriptor.source(), descriptor.destination()),
             AdapterAvailability::NotProvided { .. }
         ));
     }

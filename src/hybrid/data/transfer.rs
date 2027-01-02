@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -75,15 +74,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::hybrid::contract::OwnershipExpectation;
 use crate::hybrid::data::exchange::{
-    CrossDomainExchange,
-    ExchangeOwnership,
-    RepresentationCompatibility,
-    TransferSemantics,
+    CrossDomainExchange, ExchangeOwnership, RepresentationCompatibility, TransferSemantics,
 };
 use crate::hybrid::data::ownership::{
-    CancellationRequirement,
-    CompletionRequirement,
-    OwnershipContract,
+    CancellationRequirement, CompletionRequirement, OwnershipContract,
 };
 use crate::hybrid::data::values::CanonicalEntityRef;
 use crate::hybrid::errors::{HybridError, HybridErrorCode};
@@ -654,9 +648,7 @@ impl TransferContract {
             ));
         }
 
-        if self.mode == TransferMode::ConvertedRepresentation
-            && exchange.conversion().is_none()
-        {
+        if self.mode == TransferMode::ConvertedRepresentation && exchange.conversion().is_none() {
             return Err(transfer_error(
                 HybridErrorCode::InvalidContract,
                 "a converted transfer requires the exchange to reference its canonical conversion",
@@ -778,10 +770,7 @@ fn validate_optional_reference(
     Ok(())
 }
 
-fn transfer_error(
-    code: HybridErrorCode,
-    message: impl Into<String>,
-) -> HybridError {
+fn transfer_error(code: HybridErrorCode, message: impl Into<String>) -> HybridError {
     HybridError::new(code, message).in_component("hybrid data transfer")
 }
 
@@ -800,13 +789,22 @@ mod tests {
 
     #[test]
     fn completion_guarantees_are_not_interchangeable() {
-        assert_ne!(TransferCompletion::BeforeReturn, TransferCompletion::BeforeUse);
-        assert_ne!(TransferCompletion::StreamContract, TransferCompletion::ExternalContract);
+        assert_ne!(
+            TransferCompletion::BeforeReturn,
+            TransferCompletion::BeforeUse
+        );
+        assert_ne!(
+            TransferCompletion::StreamContract,
+            TransferCompletion::ExternalContract
+        );
     }
 
     #[test]
     fn failure_policies_are_explicit() {
-        assert_ne!(TransferFailurePolicy::Fail, TransferFailurePolicy::Propagate);
+        assert_ne!(
+            TransferFailurePolicy::Fail,
+            TransferFailurePolicy::Propagate
+        );
         assert_ne!(
             TransferFailurePolicy::UseDeclaredAlternative,
             TransferFailurePolicy::ExternalContract

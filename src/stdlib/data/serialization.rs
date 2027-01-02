@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -263,10 +262,7 @@ impl SchemaReference {
     /// Creates a schema reference without a specified version.
     #[must_use]
     pub fn new(id: SchemaId) -> Self {
-        Self {
-            id,
-            version: None,
-        }
+        Self { id, version: None }
     }
 
     /// Adds an opaque schema version.
@@ -310,10 +306,7 @@ pub struct FormatDescriptor {
 impl FormatDescriptor {
     /// Creates a format descriptor.
     #[must_use]
-    pub fn new(
-        id: SerializationFormatId,
-        display_name: impl Into<String>,
-    ) -> Self {
+    pub fn new(id: SerializationFormatId, display_name: impl Into<String>) -> Self {
         Self {
             id,
             display_name: display_name.into(),
@@ -402,11 +395,7 @@ impl SerializationOptions {
     ///
     /// Properties are open-world and are not interpreted by this module.
     #[must_use]
-    pub fn with_property(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn with_property(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
         self.properties.insert(key.into(), value.into());
         self
     }
@@ -526,9 +515,7 @@ pub trait SerializationProvider: Send + Sync + 'static {
 /// held while a provider performs encoding or decoding.
 #[derive(Clone, Default)]
 pub struct SerializationRegistry {
-    providers: Arc<
-        RwLock<BTreeMap<SerializationFormatId, Arc<dyn SerializationProvider>>>,
-    >,
+    providers: Arc<RwLock<BTreeMap<SerializationFormatId, Arc<dyn SerializationProvider>>>>,
 }
 
 impl SerializationRegistry {
@@ -560,10 +547,7 @@ impl SerializationRegistry {
     ///
     /// Returns an error if the identifier is already registered or
     /// the registry lock is poisoned.
-    pub fn register_shared(
-        &self,
-        provider: Arc<dyn SerializationProvider>,
-    ) -> Result<()> {
+    pub fn register_shared(&self, provider: Arc<dyn SerializationProvider>) -> Result<()> {
         let id = provider.descriptor().id.clone();
 
         let mut providers = self.providers.write().map_err(|_| {
@@ -595,10 +579,7 @@ impl SerializationRegistry {
     ///
     /// Returns an error if the provider is not registered or the
     /// registry lock is poisoned.
-    pub fn resolve(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<Arc<dyn SerializationProvider>> {
+    pub fn resolve(&self, id: &SerializationFormatId) -> Result<Arc<dyn SerializationProvider>> {
         let providers = self.providers.read().map_err(|_| {
             serialization_error(
                 ErrorKind::Concurrency,
@@ -624,10 +605,7 @@ impl SerializationRegistry {
     ///
     /// Returns an error if the provider is not registered or the
     /// registry lock is poisoned.
-    pub fn unregister(
-        &self,
-        id: &SerializationFormatId,
-    ) -> Result<Arc<dyn SerializationProvider>> {
+    pub fn unregister(&self, id: &SerializationFormatId) -> Result<Arc<dyn SerializationProvider>> {
         let mut providers = self.providers.write().map_err(|_| {
             serialization_error(
                 ErrorKind::Concurrency,
@@ -795,8 +773,7 @@ mod tests {
         fn new() -> Self {
             Self {
                 descriptor: FormatDescriptor::new(
-                    SerializationFormatId::new("test.identity")
-                        .expect("valid format identifier"),
+                    SerializationFormatId::new("test.identity").expect("valid format identifier"),
                     "Identity test codec",
                 )
                 .with_streaming(true)
@@ -867,10 +844,8 @@ mod tests {
 
     #[test]
     fn accepts_open_world_format_identifiers() {
-        let id = SerializationFormatId::new(
-            "organization.future.custom-format",
-        )
-        .expect("valid format identifier");
+        let id = SerializationFormatId::new("organization.future.custom-format")
+            .expect("valid format identifier");
 
         assert_eq!(id.as_str(), "organization.future.custom-format");
     }
@@ -882,15 +857,11 @@ mod tests {
 
     #[test]
     fn preserves_schema_version() {
-        let schema = SchemaReference::new(
-            SchemaId::new("organization.dataset").expect("valid schema"),
-        )
-        .with_version("revision:2026-alpha");
+        let schema =
+            SchemaReference::new(SchemaId::new("organization.dataset").expect("valid schema"))
+                .with_version("revision:2026-alpha");
 
-        assert_eq!(
-            schema.version.as_deref(),
-            Some("revision:2026-alpha")
-        );
+        assert_eq!(schema.version.as_deref(), Some("revision:2026-alpha"));
     }
 
     #[test]
@@ -915,8 +886,7 @@ mod tests {
             .register(IdentityProvider::new())
             .expect("registration succeeds");
 
-        let id = SerializationFormatId::new("test.identity")
-            .expect("valid identifier");
+        let id = SerializationFormatId::new("test.identity").expect("valid identifier");
 
         let provider = registry.resolve(&id).expect("provider exists");
 
@@ -948,8 +918,7 @@ mod tests {
             .register(IdentityProvider::new())
             .expect("registration succeeds");
 
-        let id = SerializationFormatId::new("test.identity")
-            .expect("valid identifier");
+        let id = SerializationFormatId::new("test.identity").expect("valid identifier");
 
         let removed = registry.unregister(&id).expect("provider removed");
 
@@ -961,8 +930,7 @@ mod tests {
     #[test]
     fn encoding_streams_through_registered_provider() {
         let engine = test_engine();
-        let format = SerializationFormatId::new("test.identity")
-            .expect("valid format");
+        let format = SerializationFormatId::new("test.identity").expect("valid format");
 
         let input = b"Zamani portable serialization";
         let mut source = Cursor::new(input.as_slice());
@@ -986,8 +954,7 @@ mod tests {
     #[test]
     fn decoding_streams_through_registered_provider() {
         let engine = test_engine();
-        let format = SerializationFormatId::new("test.identity")
-            .expect("valid format");
+        let format = SerializationFormatId::new("test.identity").expect("valid format");
 
         let input = b"encoded data";
         let mut source = Cursor::new(input.as_slice());
@@ -1009,13 +976,11 @@ mod tests {
     #[test]
     fn schema_is_carried_through_provider_contract() {
         let engine = test_engine();
-        let format = SerializationFormatId::new("test.identity")
-            .expect("valid format");
+        let format = SerializationFormatId::new("test.identity").expect("valid format");
 
-        let schema = SchemaReference::new(
-            SchemaId::new("zamani.data.record").expect("valid schema"),
-        )
-        .with_version("1");
+        let schema =
+            SchemaReference::new(SchemaId::new("zamani.data.record").expect("valid schema"))
+                .with_version("1");
 
         let options = SerializationOptions::new().with_schema(schema.clone());
 
@@ -1032,8 +997,7 @@ mod tests {
     #[test]
     fn rejects_unregistered_format() {
         let engine = SerializationEngine::new(SerializationRegistry::new());
-        let format = SerializationFormatId::new("unknown.format")
-            .expect("valid identifier");
+        let format = SerializationFormatId::new("unknown.format").expect("valid identifier");
 
         let mut source = Cursor::new(b"input".as_slice());
         let mut destination = Vec::new();
@@ -1050,12 +1014,10 @@ mod tests {
 
     #[test]
     fn report_rejects_provider_format_mismatch() {
-        let requested = SerializationFormatId::new("requested.format")
-            .expect("valid identifier");
+        let requested = SerializationFormatId::new("requested.format").expect("valid identifier");
 
         let returned = SerializationReport::new(
-            SerializationFormatId::new("different.format")
-                .expect("valid identifier"),
+            SerializationFormatId::new("different.format").expect("valid identifier"),
             1,
             1,
             None,
@@ -1072,29 +1034,18 @@ mod tests {
 
     #[test]
     fn report_rejects_schema_mismatch() {
-        let format = SerializationFormatId::new("test.identity")
-            .expect("valid identifier");
+        let format = SerializationFormatId::new("test.identity").expect("valid identifier");
 
-        let requested_schema = SchemaReference::new(
-            SchemaId::new("schema.requested").expect("valid schema"),
-        );
+        let requested_schema =
+            SchemaReference::new(SchemaId::new("schema.requested").expect("valid schema"));
 
-        let returned_schema = SchemaReference::new(
-            SchemaId::new("schema.different").expect("valid schema"),
-        );
+        let returned_schema =
+            SchemaReference::new(SchemaId::new("schema.different").expect("valid schema"));
 
-        let options =
-            SerializationOptions::new().with_schema(requested_schema);
+        let options = SerializationOptions::new().with_schema(requested_schema);
 
-        let report =
-            SerializationReport::new(format.clone(), 1, 1, Some(returned_schema));
+        let report = SerializationReport::new(format.clone(), 1, 1, Some(returned_schema));
 
-        assert!(validate_report(
-            &format,
-            &options,
-            &report,
-            "serialization.test",
-        )
-        .is_err());
+        assert!(validate_report(&format, &options, &report, "serialization.test",).is_err());
     }
 }

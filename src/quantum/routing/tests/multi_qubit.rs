@@ -51,7 +51,7 @@
 //!
 //! The current `BasicRouter` deliberately supports the deterministic 1-/2-qubit
 //! routing baseline. Its input validator therefore rejects arity greater than
-//! two with `RoutingError::UnsupportedArity`. This test file freezes that
+//! two with `RoutingError { kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }), .. }`. This test file freezes that
 //! behavior while separately testing the configuration-level
 //! `MultiQubitPolicy` contract so future native multi-qubit-capable algorithms
 //! can be introduced without weakening the safety boundary.
@@ -99,7 +99,7 @@
 //! - pulse synthesis;
 //! - hardware execution;
 //! - QEC decoding;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - compiler frontend behavior;
 //! - provider SDKs;
 //! - scheduling;
@@ -122,7 +122,7 @@
 //!
 //! The tests intentionally do not depend on:
 //!
-//! - HashMap layout;
+//! - `HashMap` layout;
 //! - private router fields;
 //! - algorithm implementation internals;
 //! - compiler IR internals;
@@ -179,21 +179,14 @@
 
 use crate::quantum::routing::algorithms::basic::BasicRouter;
 use crate::quantum::routing::config::{
-    MultiQubitPolicy,
-    RoutingAlgorithm,
-    RoutingConfig,
-    RoutingObjective,
-    VerificationLevel,
+    MultiQubitPolicy, RoutingAlgorithm, RoutingConfig, RoutingObjective, VerificationLevel,
 };
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{OperationError, RoutingErrorKind};
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    QuantumOperation,
-    QubitInteraction,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, QubitInteraction,
 };
 
 // =============================================================================
@@ -214,8 +207,7 @@ fn pq(index: usize) -> PhysicalQubitId {
 /// p0 -- p1 -- p2 -- p3
 /// ```
 fn line_topology(count: usize) -> Topology {
-    Topology::line(count)
-        .expect("test line topology must be valid")
+    Topology::line(count).expect("test line topology must be valid")
 }
 
 /// Creates a deterministic identity mapping.
@@ -253,23 +245,13 @@ fn test_config() -> RoutingConfig {
 }
 
 /// Creates a one-qubit operation.
-fn single_qubit_gate(
-    gate: GateIdentity,
-    qubit: usize,
-) -> QuantumOperation {
+fn single_qubit_gate(gate: GateIdentity, qubit: usize) -> QuantumOperation {
     QuantumOperation::new(gate, vec![lq(qubit)])
 }
 
 /// Creates a two-qubit operation.
-fn two_qubit_gate(
-    gate: GateIdentity,
-    first: usize,
-    second: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![lq(first), lq(second)],
-    )
+fn two_qubit_gate(gate: GateIdentity, first: usize, second: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![lq(first), lq(second)])
 }
 
 /// Creates a three-qubit operation.
@@ -279,14 +261,7 @@ fn three_qubit_gate(
     second: usize,
     third: usize,
 ) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![
-            lq(first),
-            lq(second),
-            lq(third),
-        ],
-    )
+    QuantumOperation::new(gate, vec![lq(first), lq(second), lq(third)])
 }
 
 /// Creates an arbitrary n-qubit operation.
@@ -294,17 +269,11 @@ fn three_qubit_gate(
 /// This deliberately uses a custom gate identity so the test proves that the
 /// routing boundary is based on arity/capability rather than a hard-coded list
 /// of gate names.
-fn n_qubit_gate(
-    arity: usize,
-) -> QuantumOperation {
-    let operands = (0..arity)
-        .map(lq)
-        .collect::<Vec<_>>();
+fn n_qubit_gate(arity: usize) -> QuantumOperation {
+    let operands = (0..arity).map(lq).collect::<Vec<_>>();
 
     QuantumOperation::new(
-        GateIdentity::Custom(format!(
-            "test_n_qubit_gate_{arity}"
-        )),
+        GateIdentity::Custom(format!("test_n_qubit_gate_{arity}")),
         operands,
     )
 }
@@ -314,23 +283,13 @@ fn route(
     operations: &[QuantumOperation],
     topology: &Topology,
     mapping: &QubitMapping,
-) -> Result<
-    crate::quantum::routing::result::RoutingResult,
-    RoutingError,
-> {
-    BasicRouter::new().route_with_mapping(
-        operations,
-        topology,
-        mapping,
-        &test_config(),
-    )
+) -> Result<crate::quantum::routing::result::RoutingResult, RoutingError> {
+    BasicRouter::new().route_with_mapping(operations, topology, mapping, &test_config())
 }
 
 /// Returns the mapping snapshot used by tests to prove that failed routing did
 /// not mutate caller-owned state.
-fn mapping_snapshot(
-    mapping: &QubitMapping,
-) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
+fn mapping_snapshot(mapping: &QubitMapping) -> Vec<(LogicalQubitId, PhysicalQubitId)> {
     mapping
         .logical_qubits()
         .iter()
@@ -350,23 +309,14 @@ fn mapping_snapshot(
 fn native_only_is_the_default_multi_qubit_policy() {
     let config = RoutingConfig::default();
 
-    assert_eq!(
-        config.multi_qubit_policy,
-        MultiQubitPolicy::NativeOnly
-    );
+    assert_eq!(config.multi_qubit_policy, MultiQubitPolicy::NativeOnly);
 }
 
 #[test]
 fn reject_policy_is_explicitly_representable() {
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Reject
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::Reject);
 
-    assert_eq!(
-        config.multi_qubit_policy,
-        MultiQubitPolicy::Reject
-    );
+    assert_eq!(config.multi_qubit_policy, MultiQubitPolicy::Reject);
 
     assert!(
         config.validate().is_ok(),
@@ -376,15 +326,9 @@ fn reject_policy_is_explicitly_representable() {
 
 #[test]
 fn native_only_policy_is_explicitly_representable() {
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::NativeOnly
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::NativeOnly);
 
-    assert_eq!(
-        config.multi_qubit_policy,
-        MultiQubitPolicy::NativeOnly
-    );
+    assert_eq!(config.multi_qubit_policy, MultiQubitPolicy::NativeOnly);
 
     assert!(
         config.validate().is_ok(),
@@ -394,15 +338,9 @@ fn native_only_policy_is_explicitly_representable() {
 
 #[test]
 fn decompose_policy_is_explicitly_representable() {
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Decompose
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::Decompose);
 
-    assert_eq!(
-        config.multi_qubit_policy,
-        MultiQubitPolicy::Decompose
-    );
+    assert_eq!(config.multi_qubit_policy, MultiQubitPolicy::Decompose);
 
     assert!(
         config.validate().is_ok(),
@@ -412,15 +350,9 @@ fn decompose_policy_is_explicitly_representable() {
 
 #[test]
 fn auto_policy_is_explicitly_representable() {
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Auto
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::Auto);
 
-    assert_eq!(
-        config.multi_qubit_policy,
-        MultiQubitPolicy::Auto
-    );
+    assert_eq!(config.multi_qubit_policy, MultiQubitPolicy::Auto);
 
     assert!(
         config.validate().is_ok(),
@@ -430,25 +362,13 @@ fn auto_policy_is_explicitly_representable() {
 
 #[test]
 fn multi_qubit_policy_names_are_stable() {
-    assert_eq!(
-        MultiQubitPolicy::Reject.name(),
-        "reject"
-    );
+    assert_eq!(MultiQubitPolicy::Reject.name(), "reject");
 
-    assert_eq!(
-        MultiQubitPolicy::NativeOnly.name(),
-        "native_only"
-    );
+    assert_eq!(MultiQubitPolicy::NativeOnly.name(), "native_only");
 
-    assert_eq!(
-        MultiQubitPolicy::Decompose.name(),
-        "decompose"
-    );
+    assert_eq!(MultiQubitPolicy::Decompose.name(), "decompose");
 
-    assert_eq!(
-        MultiQubitPolicy::Auto.name(),
-        "auto"
-    );
+    assert_eq!(MultiQubitPolicy::Auto.name(), "auto");
 }
 
 // =============================================================================
@@ -467,29 +387,16 @@ fn three_qubit_interaction_is_classified_as_multi_qubit() {
     assert!(!interaction.is_two_qubit());
     assert!(interaction.is_multi_qubit());
 
-    assert_eq!(
-        interaction.operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(interaction.operands(), &[lq(0), lq(1), lq(2)]);
 
-    assert_eq!(
-        interaction.gate(),
-        &GateIdentity::Ccx
-    );
+    assert_eq!(interaction.gate(), &GateIdentity::Ccx);
 }
 
 #[test]
 fn four_qubit_interaction_is_classified_as_multi_qubit() {
     let interaction = QubitInteraction::new(
-        vec![
-            lq(0),
-            lq(1),
-            lq(2),
-            lq(3),
-        ],
-        GateIdentity::Custom(
-            "test_four_qubit".to_string(),
-        ),
+        vec![lq(0), lq(1), lq(2), lq(3)],
+        GateIdentity::Custom("test_four_qubit".to_string()),
     );
 
     assert_eq!(interaction.arity(), 4);
@@ -499,20 +406,11 @@ fn four_qubit_interaction_is_classified_as_multi_qubit() {
 
 #[test]
 fn interaction_classification_is_based_on_operand_count() {
-    let one = QubitInteraction::new(
-        vec![lq(0)],
-        GateIdentity::H,
-    );
+    let one = QubitInteraction::new(vec![lq(0)], GateIdentity::H);
 
-    let two = QubitInteraction::new(
-        vec![lq(0), lq(1)],
-        GateIdentity::Cx,
-    );
+    let two = QubitInteraction::new(vec![lq(0), lq(1)], GateIdentity::Cx);
 
-    let three = QubitInteraction::new(
-        vec![lq(0), lq(1), lq(2)],
-        GateIdentity::Ccx,
-    );
+    let three = QubitInteraction::new(vec![lq(0), lq(1), lq(2)], GateIdentity::Ccx);
 
     assert!(one.is_single_qubit());
     assert!(!one.is_two_qubit());
@@ -533,54 +431,30 @@ fn interaction_classification_is_based_on_operand_count() {
 
 #[test]
 fn ccx_operation_has_three_operands() {
-    let operation = three_qubit_gate(
-        GateIdentity::Ccx,
-        0,
-        1,
-        2,
-    );
+    let operation = three_qubit_gate(GateIdentity::Ccx, 0, 1, 2);
 
     assert_eq!(operation.arity(), 3);
     assert!(operation.is_multi_qubit());
-    assert_eq!(
-        operation.name(),
-        "ccx"
-    );
+    assert_eq!(operation.name(), "ccx");
 
-    assert_eq!(
-        operation.logical_operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(operation.logical_operands(), &[lq(0), lq(1), lq(2)]);
 }
 
 #[test]
 fn cswap_operation_has_three_operands() {
-    let operation = three_qubit_gate(
-        GateIdentity::CSwap,
-        0,
-        1,
-        2,
-    );
+    let operation = three_qubit_gate(GateIdentity::CSwap, 0, 1, 2);
 
     assert_eq!(operation.arity(), 3);
     assert!(operation.is_multi_qubit());
-    assert_eq!(
-        operation.name(),
-        "cswap"
-    );
+    assert_eq!(operation.name(), "cswap");
 
-    assert_eq!(
-        operation.logical_operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(operation.logical_operands(), &[lq(0), lq(1), lq(2)]);
 }
 
 #[test]
 fn custom_three_qubit_operation_has_three_operands() {
     let operation = three_qubit_gate(
-        GateIdentity::Custom(
-            "native_three_qubit".to_string(),
-        ),
+        GateIdentity::Custom("native_three_qubit".to_string()),
         0,
         1,
         2,
@@ -589,10 +463,7 @@ fn custom_three_qubit_operation_has_three_operands() {
     assert_eq!(operation.arity(), 3);
     assert!(operation.is_multi_qubit());
 
-    assert_eq!(
-        operation.logical_operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(operation.logical_operands(), &[lq(0), lq(1), lq(2)]);
 }
 
 // =============================================================================
@@ -604,27 +475,18 @@ fn ccx_is_rejected_by_two_qubit_basic_router() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 2)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -637,27 +499,18 @@ fn cswap_is_rejected_by_two_qubit_basic_router() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::CSwap,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::CSwap, 0, 1, 2)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -670,29 +523,23 @@ fn custom_three_qubit_gate_is_rejected_by_two_qubit_basic_router() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Custom(
-                "native_three_qubit".to_string(),
-            ),
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(
+        GateIdentity::Custom("native_three_qubit".to_string()),
+        0,
+        1,
+        2,
+    )];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -709,22 +556,18 @@ fn four_qubit_operation_is_rejected() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        n_qubit_gate(4),
-    ];
+    let operations = vec![n_qubit_gate(4)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 4,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 4,
+                    ..
+                }),
                 ..
             })
         ),
@@ -737,22 +580,18 @@ fn five_qubit_operation_is_rejected() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        n_qubit_gate(5),
-    ];
+    let operations = vec![n_qubit_gate(5)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 5,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 5,
+                    ..
+                }),
                 ..
             })
         ),
@@ -765,22 +604,18 @@ fn arbitrary_high_arity_operation_is_rejected_without_special_gate_names() {
     let topology = line_topology(8);
     let mapping = identity_mapping(8);
 
-    let operations = vec![
-        n_qubit_gate(8),
-    ];
+    let operations = vec![n_qubit_gate(8)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 8,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 8,
+                    ..
+                }),
                 ..
             })
         ),
@@ -805,27 +640,18 @@ fn adjacent_ccx_is_still_rejected_by_two_qubit_router() {
     //
     // The qubits are physically connected as a chain, but the router still
     // cannot execute CCX because it only guarantees 1-/2-qubit routing.
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 2)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -838,27 +664,18 @@ fn multi_qubit_rejection_is_independent_of_topology_distance() {
     let topology = line_topology(6);
     let mapping = identity_mapping(6);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            3,
-            5,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 3, 5)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -875,37 +692,22 @@ fn decompose_policy_does_not_make_basic_router_a_synthesis_engine() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 2)];
 
     let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Decompose
-        )
-        .with_verification(
-            VerificationLevel::Strict
-        );
+        .with_multi_qubit_policy(MultiQubitPolicy::Decompose)
+        .with_verification(VerificationLevel::Strict);
 
-    let result = BasicRouter::new()
-        .route_with_mapping(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        );
+    let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -918,37 +720,22 @@ fn auto_policy_does_not_allow_silent_three_qubit_synthesis() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::CSwap,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::CSwap, 0, 1, 2)];
 
     let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Auto
-        )
-        .with_verification(
-            VerificationLevel::Strict
-        );
+        .with_multi_qubit_policy(MultiQubitPolicy::Auto)
+        .with_verification(VerificationLevel::Strict);
 
-    let result = BasicRouter::new()
-        .route_with_mapping(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        );
+    let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -961,34 +748,20 @@ fn reject_policy_does_not_change_the_structured_failure_contract() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 2)];
 
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::Reject
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::Reject);
 
-    let result = BasicRouter::new()
-        .route_with_mapping(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        );
+    let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1007,20 +780,9 @@ fn rejected_multi_qubit_operation_does_not_mutate_mapping() {
 
     let before = mapping_snapshot(&mapping);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            3,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 3)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         result.is_err(),
@@ -1030,8 +792,7 @@ fn rejected_multi_qubit_operation_does_not_mutate_mapping() {
     let after = mapping_snapshot(&mapping);
 
     assert_eq!(
-        before,
-        after,
+        before, after,
         "failed routing must not mutate caller-owned mapping state"
     );
 }
@@ -1041,20 +802,9 @@ fn rejected_multi_qubit_operation_does_not_insert_swaps() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            2,
-            4,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 2, 4)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         result.is_err(),
@@ -1063,12 +813,13 @@ fn rejected_multi_qubit_operation_does_not_insert_swaps() {
 
     // There is deliberately no result to inspect for inserted routing moves.
     // This assertion makes the intended transaction boundary explicit.
-    assert!(
-        matches!(
-            result,
-            Err(RoutingError::UnsupportedArity { .. })
-        )
-    );
+    assert!(matches!(
+        result,
+        Err(RoutingError {
+            kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity { .. }),
+            ..
+        })
+    ));
 }
 
 #[test]
@@ -1078,24 +829,11 @@ fn rejected_multi_qubit_operation_does_not_create_partial_result() {
 
     let operations = vec![
         single_qubit_gate(GateIdentity::H, 0),
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            3,
-        ),
-        two_qubit_gate(
-            GateIdentity::Cx,
-            2,
-            3,
-        ),
+        three_qubit_gate(GateIdentity::Ccx, 0, 1, 3),
+        two_qubit_gate(GateIdentity::Cx, 2, 3),
     ];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         result.is_err(),
@@ -1105,9 +843,11 @@ fn rejected_multi_qubit_operation_does_not_create_partial_result() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1126,31 +866,20 @@ fn unsupported_multi_qubit_operation_is_not_hidden_by_preceding_supported_operat
 
     let operations = vec![
         single_qubit_gate(GateIdentity::H, 0),
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            1,
-        ),
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
+        two_qubit_gate(GateIdentity::Cx, 0, 1),
+        three_qubit_gate(GateIdentity::Ccx, 0, 1, 2),
     ];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1164,32 +893,21 @@ fn unsupported_multi_qubit_operation_is_not_hidden_by_following_supported_operat
     let mapping = identity_mapping(4);
 
     let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
+        three_qubit_gate(GateIdentity::Ccx, 0, 1, 2),
         single_qubit_gate(GateIdentity::H, 3),
-        two_qubit_gate(
-            GateIdentity::Cx,
-            2,
-            3,
-        ),
+        two_qubit_gate(GateIdentity::Cx, 2, 3),
     ];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let result = route(&operations, &topology, &mapping);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1206,23 +924,12 @@ fn three_qubit_operation_with_duplicate_operand_remains_unsupported_arity() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let operation = QuantumOperation::new(
-        GateIdentity::Ccx,
-        vec![
-            lq(0),
-            lq(0),
-            lq(1),
-        ],
-    );
+    let operation = QuantumOperation::new(GateIdentity::Ccx, vec![lq(0), lq(0), lq(1)]);
 
     assert_eq!(operation.arity(), 3);
     assert!(operation.is_multi_qubit());
 
-    let result = route(
-        &[operation],
-        &topology,
-        &mapping,
-    );
+    let result = route(&[operation], &topology, &mapping);
 
     // The operation is still outside the two-qubit routing contract.
     //
@@ -1231,9 +938,11 @@ fn three_qubit_operation_with_duplicate_operand_remains_unsupported_arity() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1250,31 +959,14 @@ fn one_qubit_operation_remains_inside_routing_boundary() {
     let topology = line_topology(2);
     let mapping = identity_mapping(2);
 
-    let operations = vec![
-        single_qubit_gate(
-            GateIdentity::H,
-            0,
-        ),
-    ];
+    let operations = vec![single_qubit_gate(GateIdentity::H, 0)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    )
-    .expect(
-        "one-qubit operations must remain routable",
-    );
+    let result =
+        route(&operations, &topology, &mapping).expect("one-qubit operations must remain routable");
 
-    assert_eq!(
-        result.metrics().original_operations,
-        1
-    );
+    assert_eq!(result.metrics().original_operations, 1);
 
-    assert_eq!(
-        result.metrics().final_operations,
-        1
-    );
+    assert_eq!(result.metrics().final_operations, 1);
 }
 
 #[test]
@@ -1282,37 +974,16 @@ fn two_qubit_operation_remains_inside_routing_boundary() {
     let topology = line_topology(2);
     let mapping = identity_mapping(2);
 
-    let operations = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            1,
-        ),
-    ];
+    let operations = vec![two_qubit_gate(GateIdentity::Cx, 0, 1)];
 
-    let result = route(
-        &operations,
-        &topology,
-        &mapping,
-    )
-    .expect(
-        "two-qubit operations must remain routable",
-    );
+    let result =
+        route(&operations, &topology, &mapping).expect("two-qubit operations must remain routable");
 
-    assert_eq!(
-        result.metrics().original_operations,
-        1
-    );
+    assert_eq!(result.metrics().original_operations, 1);
 
-    assert_eq!(
-        result.metrics().final_operations,
-        1
-    );
+    assert_eq!(result.metrics().final_operations, 1);
 
-    assert_eq!(
-        result.metrics().inserted_swaps,
-        0
-    );
+    assert_eq!(result.metrics().inserted_swaps, 0);
 }
 
 // =============================================================================
@@ -1324,30 +995,14 @@ fn repeated_ccx_failures_are_deterministic() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            2,
-            3,
-        ),
-    ];
+    let operations = vec![three_qubit_gate(GateIdentity::Ccx, 0, 2, 3)];
 
-    let first = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let first = route(&operations, &topology, &mapping);
 
-    let second = route(
-        &operations,
-        &topology,
-        &mapping,
-    );
+    let second = route(&operations, &topology, &mapping);
 
     assert_eq!(
-        first,
-        second,
+        first, second,
         "identical unsupported inputs must produce deterministic routing failures"
     );
 }
@@ -1361,46 +1016,27 @@ fn arity_two_is_the_highest_supported_arity_of_basic_router() {
     let topology = line_topology(3);
     let mapping = identity_mapping(3);
 
-    let supported = vec![
-        two_qubit_gate(
-            GateIdentity::Cx,
-            0,
-            1,
-        ),
-    ];
+    let supported = vec![two_qubit_gate(GateIdentity::Cx, 0, 1)];
 
-    let supported_result = route(
-        &supported,
-        &topology,
-        &mapping,
-    );
+    let supported_result = route(&supported, &topology, &mapping);
 
     assert!(
         supported_result.is_ok(),
         "arity two must remain supported by BasicRouter"
     );
 
-    let unsupported = vec![
-        three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        ),
-    ];
+    let unsupported = vec![three_qubit_gate(GateIdentity::Ccx, 0, 1, 2)];
 
-    let unsupported_result = route(
-        &unsupported,
-        &topology,
-        &mapping,
-    );
+    let unsupported_result = route(&unsupported, &topology, &mapping);
 
     assert!(
         matches!(
             unsupported_result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 3,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 3,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1417,34 +1053,24 @@ fn multi_qubit_rejection_cannot_be_bypassed_by_large_operation_limit() {
     let topology = line_topology(8);
     let mapping = identity_mapping(8);
 
-    let operations = vec![
-        n_qubit_gate(8),
-    ];
+    let operations = vec![n_qubit_gate(8)];
 
-    let config = RoutingConfig::default()
-        .with_multi_qubit_policy(
-            MultiQubitPolicy::NativeOnly
-        );
+    let config = RoutingConfig::default().with_multi_qubit_policy(MultiQubitPolicy::NativeOnly);
 
-    assert!(
-        config.max_operations >= operations.len(),
-        "test must not accidentally fail because of the operation-count limit"
-    );
+    // RoutingConfig has no operation-count limit, so this test cannot fail
+    // because of one.
+    assert!(!operations.is_empty());
 
-    let result = BasicRouter::new()
-        .route_with_mapping(
-            &operations,
-            &topology,
-            &mapping,
-            &config,
-        );
+    let result = BasicRouter::new().route_with_mapping(&operations, &topology, &mapping, &config);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedArity {
-                arity: 8,
-                maximum: 2,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedArity {
+                    arity: 8,
+                    ..
+                }),
                 ..
             })
         ),
@@ -1466,15 +1092,9 @@ fn multi_qubit_policy_does_not_change_the_meaning_of_gate_arity() {
     ];
 
     for policy in policies {
-        let config = RoutingConfig::default()
-            .with_multi_qubit_policy(policy);
+        let config = RoutingConfig::default().with_multi_qubit_policy(policy);
 
-        let operation = three_qubit_gate(
-            GateIdentity::Ccx,
-            0,
-            1,
-            2,
-        );
+        let operation = three_qubit_gate(GateIdentity::Ccx, 0, 1, 2);
 
         assert_eq!(
             operation.arity(),
@@ -1488,8 +1108,7 @@ fn multi_qubit_policy_does_not_change_the_meaning_of_gate_arity() {
         );
 
         assert_eq!(
-            config.multi_qubit_policy,
-            policy,
+            config.multi_qubit_policy, policy,
             "configuration must retain the caller's selected policy"
         );
     }
@@ -1497,42 +1116,17 @@ fn multi_qubit_policy_does_not_change_the_meaning_of_gate_arity() {
 
 #[test]
 fn multi_qubit_gate_identity_is_preserved_before_routing_boundary() {
-    let ccx = three_qubit_gate(
-        GateIdentity::Ccx,
-        0,
-        1,
-        2,
-    );
+    let ccx = three_qubit_gate(GateIdentity::Ccx, 0, 1, 2);
 
-    let cswap = three_qubit_gate(
-        GateIdentity::CSwap,
-        0,
-        1,
-        2,
-    );
+    let cswap = three_qubit_gate(GateIdentity::CSwap, 0, 1, 2);
 
-    assert_eq!(
-        ccx.name(),
-        "ccx"
-    );
+    assert_eq!(ccx.name(), "ccx");
 
-    assert_eq!(
-        cswap.name(),
-        "cswap"
-    );
+    assert_eq!(cswap.name(), "cswap");
 
-    assert_ne!(
-        ccx.name(),
-        cswap.name()
-    );
+    assert_ne!(ccx.name(), cswap.name());
 
-    assert_eq!(
-        ccx.logical_operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(ccx.logical_operands(), &[lq(0), lq(1), lq(2)]);
 
-    assert_eq!(
-        cswap.logical_operands(),
-        &[lq(0), lq(1), lq(2)]
-    );
+    assert_eq!(cswap.logical_operands(), &[lq(0), lq(1), lq(2)]);
 }

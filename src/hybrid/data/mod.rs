@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -136,22 +135,14 @@ pub mod transfer;
 // Canonical value references
 // -------------------------------------------------------------------------
 
-pub use self::values::{
-    CanonicalEntityRef,
-    CanonicalTypeRef,
-    CrossDomainValue,
-    ValueProvenance,
-};
+pub use self::values::{CanonicalEntityRef, CanonicalTypeRef, CrossDomainValue, ValueProvenance};
 
 // -------------------------------------------------------------------------
 // Cross-domain exchange contracts
 // -------------------------------------------------------------------------
 
 pub use self::exchange::{
-    CrossDomainExchange,
-    ExchangeOwnership,
-    RepresentationCompatibility,
-    TransferSemantics,
+    CrossDomainExchange, ExchangeOwnership, RepresentationCompatibility, TransferSemantics,
     ValueAvailability,
 };
 
@@ -160,14 +151,8 @@ pub use self::exchange::{
 // -------------------------------------------------------------------------
 
 pub use self::ownership::{
-    AccessRequirement,
-    CancellationRequirement,
-    CoherenceRequirement,
-    CompletionRequirement,
-    LifetimeKind,
-    OwnershipContract,
-    OwnershipOperation,
-    ReleaseResponsibility,
+    AccessRequirement, CancellationRequirement, CoherenceRequirement, CompletionRequirement,
+    LifetimeKind, OwnershipContract, OwnershipOperation, ReleaseResponsibility,
 };
 
 // -------------------------------------------------------------------------
@@ -175,16 +160,8 @@ pub use self::ownership::{
 // -------------------------------------------------------------------------
 
 pub use self::layout::{
-    AlignmentConstraint,
-    ByteOrder,
-    DataLayout,
-    Dimension,
-    DimensionExpr,
-    DimensionInstruction,
-    DimensionOrder,
-    LayoutMapping,
-    NamespacedKey,
-    RankSpec,
+    AlignmentConstraint, ByteOrder, DataLayout, Dimension, DimensionExpr, DimensionInstruction,
+    DimensionOrder, LayoutMapping, NamespacedKey, RankSpec,
 };
 
 // -------------------------------------------------------------------------
@@ -192,11 +169,6 @@ pub use self::layout::{
 // -------------------------------------------------------------------------
 
 pub use self::transfer::{
-    TransferCancellation,
-    TransferCompletion,
-    TransferContract,
-    TransferFailurePolicy,
-    TransferIntegrity,
-    TransferMode,
-    TransferOrdering,
+    TransferCancellation, TransferCompletion, TransferContract, TransferFailurePolicy,
+    TransferIntegrity, TransferMode, TransferOrdering,
 };

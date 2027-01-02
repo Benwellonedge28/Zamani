@@ -283,7 +283,7 @@ import
     Types,
     Visibility,
     Modifiers,
-    Resources,
+    ResourceDeclarations,
     ZamaniDeclarationAliases
 ;
 
@@ -300,7 +300,7 @@ domainDeclaration
     : attribute*
       visibilityModifier?
       modifierList?
-      K_DOMAIN
+      DOMAIN
       qualifiedName
       domainGenericParameters?
       domainExtendsClause?
@@ -331,11 +331,11 @@ domainDeclaration
  */
 
 domainGenericParameters
-    : LESS_THAN
+    : LESS
       domainGenericParameter
       (COMMA domainGenericParameter)*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 domainGenericParameter
@@ -373,7 +373,7 @@ domainGenericParameterDefault
  */
 
 domainExtendsClause
-    : K_EXTENDS
+    : EXTENDS
       domainParentList
     ;
 
@@ -395,7 +395,7 @@ domainParentList
  */
 
 domainVersionClause
-    : K_VERSION
+    : VERSION_KW
       literal
     ;
 
@@ -507,15 +507,15 @@ domainTypeAliasDeclaration
  */
 
 domainRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       domainRequirementBody
       SEMICOLON
     ;
 
 domainRequirementBody
-    : K_CAPABILITY
+    : CAPABILITY
       capabilityReference
-    | K_RESOURCE
+    | RESOURCE
       qualifiedName
     | expression
     ;
@@ -534,15 +534,15 @@ domainRequirementBody
  */
 
 domainProvisionClause
-    : K_PROVIDES
+    : PROVIDES
       domainProvisionBody
       SEMICOLON
     ;
 
 domainProvisionBody
-    : K_CAPABILITY
+    : CAPABILITY
       capabilityReferenceList
-    | K_RESOURCE
+    | RESOURCE
       domainResourceReferenceList
     ;
 
@@ -570,15 +570,15 @@ domainResourceReferenceList
  */
 
 domainUseClause
-    : K_USES
+    : USES
       domainUseBody
       SEMICOLON
     ;
 
 domainUseBody
-    : K_RESOURCE
+    : RESOURCE
       qualifiedName
-    | K_CAPABILITY
+    | CAPABILITY
       capabilityReference
     | qualifiedName
     ;
@@ -597,7 +597,7 @@ domainUseBody
  */
 
 domainConstraintClause
-    : K_CONSTRAINT
+    : CONSTRAINT
       expression
       SEMICOLON
     ;
@@ -615,7 +615,7 @@ domainConstraintClause
  */
 
 domainPreferenceClause
-    : K_PREFERENCE
+    : PREFERENCE
       expression
       SEMICOLON
     ;
@@ -630,7 +630,7 @@ domainPreferenceClause
  */
 
 domainHintClause
-    : K_HINT
+    : HINT
       expression
       SEMICOLON
     ;

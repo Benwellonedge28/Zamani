@@ -326,7 +326,7 @@ privacyDeclaration
       genericParameters?
       privacyTargetClause?
       privacyBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyTargetClause
@@ -370,7 +370,7 @@ privacyPolicyDeclaration
       genericParameters?
       policyTargetClause?
       privacyPolicyBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyPolicyBody
@@ -413,7 +413,7 @@ privacyRule
     : privacyCondition?
       privacyDecision
       privacyAction?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyCondition
@@ -429,7 +429,7 @@ privacyDecision
     ;
 
 privacyAction
-    : ON
+    : ON_KW
       privacyReference
     ;
 
@@ -445,7 +445,7 @@ privacyRequirementDeclaration
       REQUIREMENT
       identifier?
       privacyRequirement
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyRequirement
@@ -517,7 +517,7 @@ privacyConstraintDeclaration
       CONSTRAINT
       identifier
       privacyConstraintBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyConstraintBody
@@ -557,7 +557,7 @@ privacyPreferenceDeclaration
       PREFERENCE
       identifier
       privacyPreferenceBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyPreferenceBody
@@ -602,7 +602,7 @@ privacyDataUseDeclaration
       privacyDataReference
       privacyPurposeClause?
       privacyConditionClause?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyDataReference
@@ -635,11 +635,11 @@ privacyDisclosureDeclaration
       disclosureTargetClause?
       disclosurePurposeClause?
       disclosureConditionClause?
-      SEMI?
+      SEMICOLON?
     ;
 
 disclosureTargetClause
-    : TO
+    : TO_KW
       privacyReference
     ;
 
@@ -669,7 +669,7 @@ privacyRetentionDeclaration
       privacyDataReference
       privacyRetentionValue?
       privacyConditionClause?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyRetentionValue
@@ -688,7 +688,7 @@ privacyMinimizationDeclaration
     : MINIMIZE
       privacyDataReference?
       privacyMinimizationBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyMinimizationBody
@@ -714,7 +714,7 @@ privacyConsentReference
     : CONSENT
       privacyReference
       privacyConditionClause?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -730,7 +730,7 @@ privacyConsentReference
 privacyJurisdictionReference
     : JURISDICTION
       qualifiedName
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -742,7 +742,7 @@ privacyPurposeDeclaration
     : PURPOSE
       identifier
       privacyPurposeBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyPurposeBody
@@ -778,7 +778,7 @@ privacyClassificationDeclaration
     : CLASSIFICATION
       identifier
       privacyClassificationBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyClassificationBody
@@ -798,7 +798,7 @@ privacyClassificationMember
 privacyClassificationLabel
     : identifier
       (ASSIGN expression)?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyClassificationReference
@@ -815,7 +815,7 @@ privacyObligationDeclaration
     : OBLIGATION
       identifier
       privacyObligationBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 privacyObligationBody
@@ -841,7 +841,7 @@ privacyObligationReference
 privacyActionDeclaration
     : ACTION
       privacyReference
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -853,7 +853,7 @@ privacyProperty
     : identifier
       (COLON typeExpression)?
       (ASSIGN expression)?
-      SEMI
+      SEMICOLON
     ;
 
 privacyPropertyList
@@ -876,7 +876,7 @@ privacyMetadataEntry
     : identifier
       ASSIGN
       expression
-      SEMI?
+      SEMICOLON?
     ;
 
 

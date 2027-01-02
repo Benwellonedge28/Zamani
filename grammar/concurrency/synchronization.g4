@@ -459,6 +459,12 @@
  *
  * The semantic layer determines the synchronization object's actual kind.
  */
+parser grammar Synchronization;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 synchronizationDeclaration
     : SYNCHRONIZATION synchronizationName synchronizationType?
       synchronizationOptions? SEMICOLON
@@ -817,7 +823,7 @@ atomicFetchOperator
     | SUBTRACT
     | AND
     | OR
-    | XOR
+    | CARET
     | MIN
     | MAX
     ;

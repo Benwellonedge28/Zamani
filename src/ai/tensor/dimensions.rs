@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! AI tensor dimension analysis for Zamani.
@@ -60,11 +59,7 @@
 use std::collections::BTreeMap;
 use std::convert::TryFrom;
 
-use crate::frontend::semantic::domains::ai::{
-    AiId,
-    DimensionExpr,
-    TensorShape,
-};
+use crate::frontend::semantic::domains::ai::{AiId, DimensionExpr, TensorShape};
 
 /// Knowledge established about a dimension by semantic analysis.
 ///
@@ -88,21 +83,14 @@ pub enum DimensionKnowledge {
 /// symbolic values.
 pub trait DimensionResolver {
     /// Resolve an expression to a concrete dimension when possible.
-    fn resolve_dimension(
-        &self,
-        expression: &DimensionExpr,
-    ) -> DimensionKnowledge;
+    fn resolve_dimension(&self, expression: &DimensionExpr) -> DimensionKnowledge;
 
     /// Prove whether two expressions are equal.
     ///
     /// - `Some(true)`: equality is established.
     /// - `Some(false)`: inequality is established.
     /// - `None`: insufficient information.
-    fn prove_equal(
-        &self,
-        left: &DimensionExpr,
-        right: &DimensionExpr,
-    ) -> Option<bool>;
+    fn prove_equal(&self, left: &DimensionExpr, right: &DimensionExpr) -> Option<bool>;
 }
 
 /// A resolver that only recognizes canonical constant expressions.
@@ -112,10 +100,7 @@ pub trait DimensionResolver {
 pub struct ConstantResolver;
 
 impl DimensionResolver for ConstantResolver {
-    fn resolve_dimension(
-        &self,
-        expression: &DimensionExpr,
-    ) -> DimensionKnowledge {
+    fn resolve_dimension(&self, expression: &DimensionExpr) -> DimensionKnowledge {
         match evaluate_constant(expression) {
             Ok(Some(value)) => DimensionKnowledge::Known(value),
             Ok(None) => DimensionKnowledge::Unknown,
@@ -123,23 +108,13 @@ impl DimensionResolver for ConstantResolver {
         }
     }
 
-    fn prove_equal(
-        &self,
-        left: &DimensionExpr,
-        right: &DimensionExpr,
-    ) -> Option<bool> {
+    fn prove_equal(&self, left: &DimensionExpr, right: &DimensionExpr) -> Option<bool> {
         if left == right {
             return Some(true);
         }
 
-        match (
-            self.resolve_dimension(left),
-            self.resolve_dimension(right),
-        ) {
-            (
-                DimensionKnowledge::Known(a),
-                DimensionKnowledge::Known(b),
-            ) => Some(a == b),
+        match (self.resolve_dimension(left), self.resolve_dimension(right)) {
+            (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) => Some(a == b),
 
             _ => None,
         }
@@ -174,36 +149,21 @@ pub enum DimensionError {
     AllocationFailure,
 
     /// A concrete dimension cannot be represented by the host.
-    HostDimensionOverflow {
-        value: u128,
-    },
+    HostDimensionOverflow { value: u128 },
 }
 
 impl std::fmt::Display for DimensionError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::ArithmeticOverflow => {
-                formatter.write_str("dimension arithmetic overflow")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("dimension arithmetic overflow"),
 
-            Self::NegativeDimension => {
-                formatter.write_str("dimension subtraction is negative")
-            }
+            Self::NegativeDimension => formatter.write_str("dimension subtraction is negative"),
 
-            Self::DivisionByZero => {
-                formatter.write_str("dimension division by zero")
-            }
+            Self::DivisionByZero => formatter.write_str("dimension division by zero"),
 
-            Self::Unresolved => {
-                formatter.write_str("dimension remains unresolved")
-            }
+            Self::Unresolved => formatter.write_str("dimension remains unresolved"),
 
-            Self::InvalidExpression => {
-                formatter.write_str("invalid dimension expression")
-            }
+            Self::InvalidExpression => formatter.write_str("invalid dimension expression"),
 
             Self::MissingSubstitution(id) => {
                 write!(
@@ -213,13 +173,9 @@ impl std::fmt::Display for DimensionError {
                 )
             }
 
-            Self::CyclicSubstitution => {
-                formatter.write_str("cyclic dimension substitution")
-            }
+            Self::CyclicSubstitution => formatter.write_str("cyclic dimension substitution"),
 
-            Self::AllocationFailure => {
-                formatter.write_str("dimension allocation failed")
-            }
+            Self::AllocationFailure => formatter.write_str("dimension allocation failed"),
 
             Self::HostDimensionOverflow { value } => {
                 write!(
@@ -253,20 +209,11 @@ pub enum DimensionConstraint {
 /// Why two shapes are incompatible.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum ShapeIncompatibility {
-    RankMismatch {
-        left: usize,
-        right: usize,
-    },
+    RankMismatch { left: usize, right: usize },
 
-    DimensionMismatch {
-        left: u128,
-        right: u128,
-    },
+    DimensionMismatch { left: u128, right: u128 },
 
-    BroadcastingMismatch {
-        left: u128,
-        right: u128,
-    },
+    BroadcastingMismatch { left: u128, right: u128 },
 
     InvalidDimension,
 }
@@ -333,43 +280,30 @@ impl ShapeAnalysis {
         }
     }
 
-    fn unresolved(
-        constraints: Vec<DimensionConstraint>,
-    ) -> Self {
+    fn unresolved(constraints: Vec<DimensionConstraint>) -> Self {
         Self {
             shape: None,
-            compatibility: ShapeCompatibility::RequiresResolution {
-                constraints,
-            },
+            compatibility: ShapeCompatibility::RequiresResolution { constraints },
         }
     }
 
-    fn incompatible(
-        axis: Option<usize>,
-        reason: ShapeIncompatibility,
-    ) -> Self {
+    fn incompatible(axis: Option<usize>, reason: ShapeIncompatibility) -> Self {
         Self {
             shape: None,
-            compatibility: ShapeCompatibility::Incompatible {
-                axis,
-                reason,
-            },
+            compatibility: ShapeCompatibility::Incompatible { axis, reason },
         }
     }
 
     fn incomplete(reason: DimensionError) -> Self {
         Self {
             shape: None,
-            compatibility: ShapeCompatibility::Incomplete {
-                reason,
-            },
+            compatibility: ShapeCompatibility::Incomplete { reason },
         }
     }
 
     #[must_use]
     pub fn is_valid(&self) -> bool {
-        self.compatibility.is_compatible()
-            && self.shape.is_some()
+        self.compatibility.is_compatible() && self.shape.is_some()
     }
 }
 
@@ -378,31 +312,19 @@ impl ShapeAnalysis {
 /// Symbolic and constraint expressions return `Ok(None)`.
 ///
 /// Arithmetic is checked. Overflow is never silently wrapped.
-pub fn evaluate_constant(
-    expression: &DimensionExpr,
-) -> Result<Option<u128>, DimensionError> {
+pub fn evaluate_constant(expression: &DimensionExpr) -> Result<Option<u128>, DimensionError> {
     match expression {
-        DimensionExpr::Constant(value) => {
-            Ok(Some(*value))
-        }
+        DimensionExpr::Constant(value) => Ok(Some(*value)),
 
-        DimensionExpr::Symbol(_) | DimensionExpr::Constraint(_) => {
-            Ok(None)
-        }
+        DimensionExpr::Symbol(_) | DimensionExpr::Constraint(_) => Ok(None),
 
-        DimensionExpr::Add(left, right) => {
-            evaluate_binary(left, right, u128::checked_add)
-        }
+        DimensionExpr::Add(left, right) => evaluate_binary(left, right, u128::checked_add),
 
-        DimensionExpr::Multiply(left, right) => {
-            evaluate_binary(left, right, u128::checked_mul)
-        }
+        DimensionExpr::Multiply(left, right) => evaluate_binary(left, right, u128::checked_mul),
 
         DimensionExpr::Subtract(left, right) => {
-            let (Some(left), Some(right)) = (
-                evaluate_constant(left)?,
-                evaluate_constant(right)?,
-            ) else {
+            let (Some(left), Some(right)) = (evaluate_constant(left)?, evaluate_constant(right)?)
+            else {
                 return Ok(None);
             };
 
@@ -412,10 +334,8 @@ pub fn evaluate_constant(
         }
 
         DimensionExpr::Divide(left, right) => {
-            let (Some(left), Some(right)) = (
-                evaluate_constant(left)?,
-                evaluate_constant(right)?,
-            ) else {
+            let (Some(left), Some(right)) = (evaluate_constant(left)?, evaluate_constant(right)?)
+            else {
                 return Ok(None);
             };
 
@@ -433,10 +353,7 @@ fn evaluate_binary(
     right: &DimensionExpr,
     operation: fn(u128, u128) -> Option<u128>,
 ) -> Result<Option<u128>, DimensionError> {
-    let (Some(left), Some(right)) = (
-        evaluate_constant(left)?,
-        evaluate_constant(right)?,
-    ) else {
+    let (Some(left), Some(right)) = (evaluate_constant(left)?, evaluate_constant(right)?) else {
         return Ok(None);
     };
 
@@ -450,16 +367,12 @@ pub struct ShapeBuilder;
 
 impl ShapeBuilder {
     #[must_use]
-    pub fn from_dimensions(
-        dimensions: Vec<DimensionExpr>,
-    ) -> TensorShape {
+    pub fn from_dimensions(dimensions: Vec<DimensionExpr>) -> TensorShape {
         TensorShape::new(dimensions)
     }
 
     #[must_use]
-    pub fn from_constants(
-        dimensions: Vec<u128>,
-    ) -> TensorShape {
+    pub fn from_constants(dimensions: Vec<u128>) -> TensorShape {
         TensorShape::new(
             dimensions
                 .into_iter()
@@ -478,12 +391,7 @@ impl ShapeBuilder {
         shape
             .dimensions
             .iter()
-            .all(|dimension| {
-                matches!(
-                    evaluate_constant(dimension),
-                    Ok(Some(_))
-                )
-            })
+            .all(|dimension| matches!(evaluate_constant(dimension), Ok(Some(_))))
     }
 
     #[must_use]
@@ -507,11 +415,7 @@ pub fn substitute_dimension(
 ) -> Result<DimensionExpr, DimensionError> {
     let mut active = Vec::new();
 
-    substitute_inner(
-        expression,
-        substitutions,
-        &mut active,
-    )
+    substitute_inner(expression, substitutions, &mut active)
 }
 
 fn substitute_inner(
@@ -520,13 +424,9 @@ fn substitute_inner(
     active: &mut Vec<AiId>,
 ) -> Result<DimensionExpr, DimensionError> {
     match expression {
-        DimensionExpr::Constant(value) => {
-            Ok(DimensionExpr::Constant(*value))
-        }
+        DimensionExpr::Constant(value) => Ok(DimensionExpr::Constant(*value)),
 
-        DimensionExpr::Constraint(id) => {
-            Ok(DimensionExpr::Constraint(id.clone()))
-        }
+        DimensionExpr::Constraint(id) => Ok(DimensionExpr::Constraint(id.clone())),
 
         DimensionExpr::Symbol(id) => {
             let Some(replacement) = substitutions.get(id) else {
@@ -543,76 +443,32 @@ fn substitute_inner(
 
             active.push(id.clone());
 
-            let result = substitute_inner(
-                replacement,
-                substitutions,
-                active,
-            );
+            let result = substitute_inner(replacement, substitutions, active);
 
             active.pop();
 
             result
         }
 
-        DimensionExpr::Add(left, right) => {
-            Ok(DimensionExpr::Add(
-                Box::new(substitute_inner(
-                    left,
-                    substitutions,
-                    active,
-                )?),
-                Box::new(substitute_inner(
-                    right,
-                    substitutions,
-                    active,
-                )?),
-            ))
-        }
+        DimensionExpr::Add(left, right) => Ok(DimensionExpr::Add(
+            Box::new(substitute_inner(left, substitutions, active)?),
+            Box::new(substitute_inner(right, substitutions, active)?),
+        )),
 
-        DimensionExpr::Multiply(left, right) => {
-            Ok(DimensionExpr::Multiply(
-                Box::new(substitute_inner(
-                    left,
-                    substitutions,
-                    active,
-                )?),
-                Box::new(substitute_inner(
-                    right,
-                    substitutions,
-                    active,
-                )?),
-            ))
-        }
+        DimensionExpr::Multiply(left, right) => Ok(DimensionExpr::Multiply(
+            Box::new(substitute_inner(left, substitutions, active)?),
+            Box::new(substitute_inner(right, substitutions, active)?),
+        )),
 
-        DimensionExpr::Subtract(left, right) => {
-            Ok(DimensionExpr::Subtract(
-                Box::new(substitute_inner(
-                    left,
-                    substitutions,
-                    active,
-                )?),
-                Box::new(substitute_inner(
-                    right,
-                    substitutions,
-                    active,
-                )?),
-            ))
-        }
+        DimensionExpr::Subtract(left, right) => Ok(DimensionExpr::Subtract(
+            Box::new(substitute_inner(left, substitutions, active)?),
+            Box::new(substitute_inner(right, substitutions, active)?),
+        )),
 
-        DimensionExpr::Divide(left, right) => {
-            Ok(DimensionExpr::Divide(
-                Box::new(substitute_inner(
-                    left,
-                    substitutions,
-                    active,
-                )?),
-                Box::new(substitute_inner(
-                    right,
-                    substitutions,
-                    active,
-                )?),
-            ))
-        }
+        DimensionExpr::Divide(left, right) => Ok(DimensionExpr::Divide(
+            Box::new(substitute_inner(left, substitutions, active)?),
+            Box::new(substitute_inner(right, substitutions, active)?),
+        )),
     }
 }
 
@@ -628,10 +484,7 @@ pub fn substitute_shape(
         .map_err(|_| DimensionError::AllocationFailure)?;
 
     for dimension in &shape.dimensions {
-        dimensions.push(substitute_dimension(
-            dimension,
-            substitutions,
-        )?);
+        dimensions.push(substitute_dimension(dimension, substitutions)?);
     }
 
     Ok(TensorShape::new(dimensions))
@@ -675,42 +528,23 @@ impl ShapeCompatibilityAnalyzer {
                 resolver.resolve_dimension(left_dim),
                 resolver.resolve_dimension(right_dim),
             ) {
-                (
-                    DimensionKnowledge::Invalid,
-                    _,
-                )
-                | (
-                    _,
-                    DimensionKnowledge::Invalid,
-                ) => {
+                (DimensionKnowledge::Invalid, _) | (_, DimensionKnowledge::Invalid) => {
                     return ShapeCompatibility::Incompatible {
                         axis: Some(axis),
                         reason: ShapeIncompatibility::InvalidDimension,
                     };
                 }
 
-                (
-                    DimensionKnowledge::Known(a),
-                    DimensionKnowledge::Known(b),
-                ) if a != b => {
+                (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a != b => {
                     return ShapeCompatibility::Incompatible {
                         axis: Some(axis),
-                        reason: ShapeIncompatibility::DimensionMismatch {
-                            left: a,
-                            right: b,
-                        },
+                        reason: ShapeIncompatibility::DimensionMismatch { left: a, right: b },
                     };
                 }
 
-                (
-                    DimensionKnowledge::Known(a),
-                    DimensionKnowledge::Known(b),
-                ) if a == b => {}
+                (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a == b => {}
 
-                _ => match resolver.prove_equal(
-                    left_dim,
-                    right_dim,
-                ) {
+                _ => match resolver.prove_equal(left_dim, right_dim) {
                     Some(true) => {}
 
                     Some(false) => {
@@ -721,12 +555,10 @@ impl ShapeCompatibilityAnalyzer {
                     }
 
                     None => {
-                        constraints.push(
-                            DimensionConstraint::Equal {
-                                left: left_dim.clone(),
-                                right: right_dim.clone(),
-                            },
-                        );
+                        constraints.push(DimensionConstraint::Equal {
+                            left: left_dim.clone(),
+                            right: right_dim.clone(),
+                        });
                     }
                 },
             }
@@ -735,9 +567,7 @@ impl ShapeCompatibilityAnalyzer {
         if constraints.is_empty() {
             ShapeCompatibility::Compatible
         } else {
-            ShapeCompatibility::RequiresResolution {
-                constraints,
-            }
+            ShapeCompatibility::RequiresResolution { constraints }
         }
     }
 
@@ -757,65 +587,40 @@ impl ShapeCompatibilityAnalyzer {
 
         let mut output = Vec::new();
 
-        if output
-            .try_reserve_exact(result_rank)
-            .is_err()
-        {
-            return ShapeAnalysis::incomplete(
-                DimensionError::AllocationFailure,
-            );
+        if output.try_reserve_exact(result_rank).is_err() {
+            return ShapeAnalysis::incomplete(DimensionError::AllocationFailure);
         }
 
         let mut constraints = Vec::new();
 
         for trailing_axis in 0..result_rank {
-            let left_index = left
-                .rank()
-                .checked_sub(trailing_axis + 1);
+            let left_index = left.rank().checked_sub(trailing_axis + 1);
 
-            let right_index = right
-                .rank()
-                .checked_sub(trailing_axis + 1);
+            let right_index = right.rank().checked_sub(trailing_axis + 1);
 
-            let left_dim = left_index
-                .map(|index| &left.dimensions[index]);
+            let left_dim = left_index.map(|index| &left.dimensions[index]);
 
-            let right_dim = right_index
-                .map(|index| &right.dimensions[index]);
+            let right_dim = right_index.map(|index| &right.dimensions[index]);
 
             let dimension = match (left_dim, right_dim) {
-                (Some(a), Some(b)) => {
-                    match broadcast_dimension(
-                        a,
-                        b,
-                        resolver,
-                    ) {
-                        Ok(Some(value)) => Some(value),
+                (Some(a), Some(b)) => match broadcast_dimension(a, b, resolver) {
+                    Ok(Some(value)) => Some(value),
 
-                        Ok(None) => {
-                            constraints.push(
-                                DimensionConstraint::Broadcastable {
-                                    left: a.clone(),
-                                    right: b.clone(),
-                                },
-                            );
+                    Ok(None) => {
+                        constraints.push(DimensionConstraint::Broadcastable {
+                            left: a.clone(),
+                            right: b.clone(),
+                        });
 
-                            None
-                        }
-
-                        Err(reason) => {
-                            return ShapeAnalysis::incompatible(
-                                Some(trailing_axis),
-                                reason,
-                            );
-                        }
+                        None
                     }
-                }
 
-                (Some(value), None)
-                | (None, Some(value)) => {
-                    Some(value.clone())
-                }
+                    Err(reason) => {
+                        return ShapeAnalysis::incompatible(Some(trailing_axis), reason);
+                    }
+                },
+
+                (Some(value), None) | (None, Some(value)) => Some(value.clone()),
 
                 (None, None) => None,
             };
@@ -839,9 +644,7 @@ impl ShapeCompatibilityAnalyzer {
         } else {
             ShapeAnalysis {
                 shape: Some(partial_shape),
-                compatibility: ShapeCompatibility::RequiresResolution {
-                    constraints,
-                },
+                compatibility: ShapeCompatibility::RequiresResolution { constraints },
             }
         }
     }
@@ -860,39 +663,21 @@ fn broadcast_dimension<R: DimensionResolver>(
     let right_value = resolver.resolve_dimension(right);
 
     match (left_value, right_value) {
-        (
-            DimensionKnowledge::Invalid,
-            _,
-        )
-        | (
-            _,
-            DimensionKnowledge::Invalid,
-        ) => Err(ShapeIncompatibility::InvalidDimension),
+        (DimensionKnowledge::Invalid, _) | (_, DimensionKnowledge::Invalid) => {
+            Err(ShapeIncompatibility::InvalidDimension)
+        }
 
-        (
-            DimensionKnowledge::Known(1),
-            _,
-        ) => Ok(Some(right.clone())),
+        (DimensionKnowledge::Known(1), _) => Ok(Some(right.clone())),
 
-        (
-            _,
-            DimensionKnowledge::Known(1),
-        ) => Ok(Some(left.clone())),
+        (_, DimensionKnowledge::Known(1)) => Ok(Some(left.clone())),
 
-        (
-            DimensionKnowledge::Known(a),
-            DimensionKnowledge::Known(b),
-        ) if a == b => Ok(Some(left.clone())),
+        (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) if a == b => {
+            Ok(Some(left.clone()))
+        }
 
-        (
-            DimensionKnowledge::Known(a),
-            DimensionKnowledge::Known(b),
-        ) => Err(
-            ShapeIncompatibility::BroadcastingMismatch {
-                left: a,
-                right: b,
-            },
-        ),
+        (DimensionKnowledge::Known(a), DimensionKnowledge::Known(b)) => {
+            Err(ShapeIncompatibility::BroadcastingMismatch { left: a, right: b })
+        }
 
         _ => match resolver.prove_equal(left, right) {
             Some(true) => Ok(Some(left.clone())),
@@ -936,24 +721,17 @@ impl ShapeTransformations {
             .try_reserve_exact(new_rank)
             .map_err(|_| DimensionError::AllocationFailure)?;
 
-        dimensions.extend_from_slice(
-            &shape.dimensions[..axis],
-        );
+        dimensions.extend_from_slice(&shape.dimensions[..axis]);
 
         dimensions.push(dimension);
 
-        dimensions.extend_from_slice(
-            &shape.dimensions[axis..],
-        );
+        dimensions.extend_from_slice(&shape.dimensions[axis..]);
 
         Ok(TensorShape::new(dimensions))
     }
 
     /// Remove one axis.
-    pub fn remove_axis(
-        shape: &TensorShape,
-        axis: usize,
-    ) -> Result<TensorShape, DimensionError> {
+    pub fn remove_axis(shape: &TensorShape, axis: usize) -> Result<TensorShape, DimensionError> {
         if axis >= shape.rank() {
             return Err(DimensionError::InvalidExpression);
         }
@@ -964,13 +742,9 @@ impl ShapeTransformations {
             .try_reserve_exact(shape.rank() - 1)
             .map_err(|_| DimensionError::AllocationFailure)?;
 
-        dimensions.extend_from_slice(
-            &shape.dimensions[..axis],
-        );
+        dimensions.extend_from_slice(&shape.dimensions[..axis]);
 
-        dimensions.extend_from_slice(
-            &shape.dimensions[axis + 1..],
-        );
+        dimensions.extend_from_slice(&shape.dimensions[axis + 1..]);
 
         Ok(TensorShape::new(dimensions))
     }
@@ -1010,27 +784,21 @@ impl ShapeTransformations {
 
             *is_seen = true;
 
-            dimensions.push(
-                shape.dimensions[axis].clone(),
-            );
+            dimensions.push(shape.dimensions[axis].clone());
         }
 
         Ok(TensorShape::new(dimensions))
     }
 
     /// Reverse the order of dimensions.
-    pub fn reverse_axes(
-        shape: &TensorShape,
-    ) -> Result<TensorShape, DimensionError> {
+    pub fn reverse_axes(shape: &TensorShape) -> Result<TensorShape, DimensionError> {
         let mut dimensions = Vec::new();
 
         dimensions
             .try_reserve_exact(shape.rank())
             .map_err(|_| DimensionError::AllocationFailure)?;
 
-        dimensions.extend(
-            shape.dimensions.iter().rev().cloned(),
-        );
+        dimensions.extend(shape.dimensions.iter().rev().cloned());
 
         Ok(TensorShape::new(dimensions))
     }
@@ -1052,9 +820,7 @@ impl ShapeValidator {
                 DimensionKnowledge::Unknown => {}
 
                 DimensionKnowledge::Invalid => {
-                    return Err(
-                        DimensionError::InvalidExpression,
-                    );
+                    return Err(DimensionError::InvalidExpression);
                 }
             }
         }
@@ -1079,12 +845,8 @@ impl ShapeValidator {
         for dimension in &shape.dimensions {
             match resolver.resolve_dimension(dimension) {
                 DimensionKnowledge::Known(value) => {
-                    let host_dimension =
-                        usize::try_from(value).map_err(|_| {
-                            DimensionError::HostDimensionOverflow {
-                                value,
-                            }
-                        })?;
+                    let host_dimension = usize::try_from(value)
+                        .map_err(|_| DimensionError::HostDimensionOverflow { value })?;
 
                     dimensions.push(host_dimension);
                 }
@@ -1094,9 +856,7 @@ impl ShapeValidator {
                 }
 
                 DimensionKnowledge::Invalid => {
-                    return Err(
-                        DimensionError::InvalidExpression,
-                    );
+                    return Err(DimensionError::InvalidExpression);
                 }
             }
         }
@@ -1120,10 +880,7 @@ mod tests {
             Box::new(DimensionExpr::Constant(8)),
         );
 
-        assert_eq!(
-            evaluate_constant(&expression),
-            Ok(Some(32)),
-        );
+        assert_eq!(evaluate_constant(&expression), Ok(Some(32)),);
     }
 
     #[test]
@@ -1176,9 +933,7 @@ mod tests {
     #[test]
     fn supports_arbitrary_rank_representation() {
         let dimensions = (0..256)
-            .map(|value| {
-                DimensionExpr::Constant(value)
-            })
+            .map(|value| DimensionExpr::Constant(value))
             .collect();
 
         let shape = ShapeBuilder::from_dimensions(dimensions);
@@ -1190,96 +945,70 @@ mod tests {
     fn broadcasts_equal_shapes() {
         let resolver = ConstantResolver;
 
-        let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &constant_shape(&[2, 3]),
-                &constant_shape(&[2, 3]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::broadcast(
+            &constant_shape(&[2, 3]),
+            &constant_shape(&[2, 3]),
+            &resolver,
+        );
 
         assert!(result.is_valid());
-        assert_eq!(
-            result.shape,
-            Some(constant_shape(&[2, 3])),
-        );
+        assert_eq!(result.shape, Some(constant_shape(&[2, 3])),);
     }
 
     #[test]
     fn broadcasts_singleton_dimension() {
         let resolver = ConstantResolver;
 
-        let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &constant_shape(&[1, 3]),
-                &constant_shape(&[2, 3]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::broadcast(
+            &constant_shape(&[1, 3]),
+            &constant_shape(&[2, 3]),
+            &resolver,
+        );
 
         assert!(result.is_valid());
-        assert_eq!(
-            result.shape,
-            Some(constant_shape(&[2, 3])),
-        );
+        assert_eq!(result.shape, Some(constant_shape(&[2, 3])),);
     }
 
     #[test]
     fn broadcasts_different_ranks() {
         let resolver = ConstantResolver;
 
-        let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &constant_shape(&[3]),
-                &constant_shape(&[2, 3]),
-                &resolver,
-            );
+        let result = ShapeCompatibilityAnalyzer::broadcast(
+            &constant_shape(&[3]),
+            &constant_shape(&[2, 3]),
+            &resolver,
+        );
 
         assert!(result.is_valid());
-        assert_eq!(
-            result.shape,
-            Some(constant_shape(&[2, 3])),
-        );
+        assert_eq!(result.shape, Some(constant_shape(&[2, 3])),);
     }
 
     #[test]
     fn rejects_incompatible_broadcasting() {
         let resolver = ConstantResolver;
 
-        let result =
-            ShapeCompatibilityAnalyzer::broadcast(
-                &constant_shape(&[2, 3]),
-                &constant_shape(&[4, 5]),
-                &resolver,
-            );
-
-        assert!(
-            result.compatibility.is_incompatible(),
+        let result = ShapeCompatibilityAnalyzer::broadcast(
+            &constant_shape(&[2, 3]),
+            &constant_shape(&[4, 5]),
+            &resolver,
         );
+
+        assert!(result.compatibility.is_incompatible(),);
     }
 
     #[test]
     fn substitutes_symbolic_dimensions() {
         let symbol = AiId::new("batch").unwrap();
 
-        let expression =
-            DimensionExpr::Symbol(symbol.clone());
+        let expression = DimensionExpr::Symbol(symbol.clone());
 
-        let mut substitutions =
-            DimensionSubstitutions::new();
+        let mut substitutions = DimensionSubstitutions::new();
 
-        substitutions.insert(
-            symbol,
-            DimensionExpr::Constant(16),
-        );
+        substitutions.insert(symbol, DimensionExpr::Constant(16));
 
-        let result = substitute_dimension(
-            &expression,
-            &substitutions,
-        );
+        let result = substitute_dimension(&expression, &substitutions);
 
-        assert_eq!(
-            result,
-            Ok(DimensionExpr::Constant(16)),
-        );
+        assert_eq!(result, Ok(DimensionExpr::Constant(16)),);
     }
 
     #[test]
@@ -1287,24 +1016,14 @@ mod tests {
         let first = AiId::new("first").unwrap();
         let second = AiId::new("second").unwrap();
 
-        let mut substitutions =
-            DimensionSubstitutions::new();
+        let mut substitutions = DimensionSubstitutions::new();
 
-        substitutions.insert(
-            first.clone(),
-            DimensionExpr::Symbol(second.clone()),
-        );
+        substitutions.insert(first.clone(), DimensionExpr::Symbol(second.clone()));
 
-        substitutions.insert(
-            second,
-            DimensionExpr::Symbol(first.clone()),
-        );
+        substitutions.insert(second, DimensionExpr::Symbol(first.clone()));
 
         assert_eq!(
-            substitute_dimension(
-                &DimensionExpr::Symbol(first),
-                &substitutions,
-            ),
+            substitute_dimension(&DimensionExpr::Symbol(first), &substitutions,),
             Err(DimensionError::CyclicSubstitution),
         );
     }
@@ -1313,23 +1032,12 @@ mod tests {
     fn inserts_and_removes_axis() {
         let shape = constant_shape(&[2, 3]);
 
-        let inserted = ShapeTransformations::insert_axis(
-            &shape,
-            1,
-            DimensionExpr::Constant(7),
-        )
-        .unwrap();
+        let inserted =
+            ShapeTransformations::insert_axis(&shape, 1, DimensionExpr::Constant(7)).unwrap();
 
-        assert_eq!(
-            inserted,
-            constant_shape(&[2, 7, 3]),
-        );
+        assert_eq!(inserted, constant_shape(&[2, 7, 3]),);
 
-        let removed = ShapeTransformations::remove_axis(
-            &inserted,
-            1,
-        )
-        .unwrap();
+        let removed = ShapeTransformations::remove_axis(&inserted, 1).unwrap();
 
         assert_eq!(removed, shape);
     }
@@ -1338,39 +1046,23 @@ mod tests {
     fn permutes_axes() {
         let shape = constant_shape(&[2, 3, 4]);
 
-        let result = ShapeTransformations::permute_axes(
-            &shape,
-            &[2, 0, 1],
-        )
-        .unwrap();
+        let result = ShapeTransformations::permute_axes(&shape, &[2, 0, 1]).unwrap();
 
-        assert_eq!(
-            result,
-            constant_shape(&[4, 2, 3]),
-        );
+        assert_eq!(result, constant_shape(&[4, 2, 3]),);
     }
 
     #[test]
     fn rejects_invalid_axis_permutation() {
         let shape = constant_shape(&[2, 3]);
 
-        assert!(
-            ShapeTransformations::permute_axes(
-                &shape,
-                &[0, 0],
-            )
-            .is_err(),
-        );
+        assert!(ShapeTransformations::permute_axes(&shape, &[0, 0],).is_err(),);
     }
 
     #[test]
     fn converts_concrete_dimensions() {
         let dimensions =
-            ShapeValidator::concrete_dimensions(
-                &constant_shape(&[2, 3, 4]),
-                &ConstantResolver,
-            )
-            .unwrap();
+            ShapeValidator::concrete_dimensions(&constant_shape(&[2, 3, 4]), &ConstantResolver)
+                .unwrap();
 
         assert_eq!(dimensions, vec![2, 3, 4]);
     }
@@ -1379,12 +1071,6 @@ mod tests {
     fn zero_length_dimension_is_valid() {
         let shape = constant_shape(&[0, 3]);
 
-        assert!(
-            ShapeValidator::validate(
-                &shape,
-                &ConstantResolver,
-            )
-            .is_ok(),
-        );
+        assert!(ShapeValidator::validate(&shape, &ConstantResolver,).is_ok(),);
     }
 }

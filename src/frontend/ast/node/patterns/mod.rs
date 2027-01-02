@@ -186,7 +186,10 @@
 //! ├── LiteralPattern
 //! ├── TuplePattern
 //! ├── StructPattern
-//! └── EnumPattern
+//! ├── EnumPattern
+//! ├── OrPattern
+//! ├── RangePattern
+//! └── ReferencePattern
 //! ```
 //!
 //! The aggregate `Pattern` representation belongs to `pattern.rs`.
@@ -420,7 +423,7 @@
 //!
 //! ## External quantum languages
 //!
-//! External languages such as OpenQASM must not be represented by these native
+//! External languages such as `OpenQASM` must not be represented by these native
 //! pattern types merely because they have similar syntax.
 //!
 //! Their frontend-specific ASTs belong under their format/frontend boundaries.
@@ -477,8 +480,8 @@
 //! Re-exporting the concrete nodes provides a stable and discoverable API:
 //!
 //! ```rust
-//! use crate::frontend::ast::node::patterns::IdentifierPattern;
-//! use crate::frontend::ast::node::patterns::WildcardPattern;
+//! use zamani_compiler::frontend::ast::node::patterns::IdentifierPattern;
+//! use zamani_compiler::frontend::ast::node::patterns::WildcardPattern;
 //! ```
 //!
 //! The module must not re-export private implementation details merely to make
@@ -606,6 +609,15 @@ pub mod r#struct;
 /// Source-level enum/constructor pattern.
 pub mod r#enum;
 
+/// Source-level alternative pattern (`a | b`).
+pub mod or;
+
+/// Source-level range pattern (`a..b`, `a..=b`).
+pub mod range;
+
+/// Source-level reference pattern (`&p`, `&mut p`).
+pub mod reference;
+
 // -----------------------------------------------------------------------------
 // Stable public re-exports
 // -----------------------------------------------------------------------------
@@ -619,9 +631,12 @@ pub mod r#enum;
 
 pub use identifier::IdentifierPattern;
 pub use literal::LiteralPattern;
+pub use or::OrPattern;
 pub use pattern::Pattern;
 pub use r#enum::EnumPattern;
 pub use r#struct::StructPattern;
+pub use range::RangePattern;
+pub use reference::ReferencePattern;
 pub use tuple::TuplePattern;
 pub use wildcard::WildcardPattern;
 

@@ -207,21 +207,43 @@
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, VecDeque};
 
+use crate::quantum::routing::config::RoutingAlgorithm;
 use crate::quantum::routing::config::RoutingConfig;
 use crate::quantum::routing::errors::RoutingError;
 use crate::quantum::routing::mapping::QubitMapping;
 use crate::quantum::routing::result::{
-    RoutingInput,
-    RoutingMetrics,
-    RoutingResult,
+    ReproducibilityMetadata, RoutingInput, RoutingMetrics, RoutingResult, VerificationSummary,
 };
 use crate::quantum::routing::topology::Topology;
 use crate::quantum::routing::types::{
-    PhysicalQubitId,
-    QuantumOperation,
-    RoutingMove,
-    RoutingOperation,
+    PhysicalQubitId, QuantumOperation, RouteDisposition, RoutingMove, RoutingOperation, RoutingSeed,
 };
+use std::time::Instant;
+
+/// Version of the lookahead routing implementation recorded in results.
+pub const LOOKAHEAD_ALGORITHM_VERSION: &str = "1.0.0";
+
+/// Builds the routed form of a logical gate under the current mapping.
+fn routed_gate(
+    operation: &QuantumOperation,
+    mapping: &QubitMapping,
+) -> Result<RoutingOperation, RoutingError> {
+    let mut operands = Vec::with_capacity(operation.arity());
+
+    for logical in operation.logical_operands() {
+        let physical = mapping.physical_of(*logical).ok_or_else(|| {
+            RoutingError::invalid_operation(operation.name(), "logical operand is not mapped")
+        })?;
+
+        operands.push(physical);
+    }
+
+    Ok(RoutingOperation::Gate {
+        gate: operation.gate().clone(),
+        operands,
+        logical_operands: operation.logical_operands().to_vec(),
+    })
+}
 
 // =============================================================================
 // Constants
@@ -328,10 +350,7 @@ impl LookaheadRouter {
 
     /// Creates a router with both explicit heuristic weight and beam width.
     #[must_use]
-    pub const fn with_parameters(
-        extended_set_weight: f64,
-        beam_width: usize,
-    ) -> Self {
+    pub const fn with_parameters(extended_set_weight: f64, beam_width: usize) -> Self {
         Self {
             extended_set_weight,
             beam_width,
@@ -362,10 +381,15 @@ impl LookaheadRouter {
     ///
     /// A private mapping is used for all routing decisions. The final mapping
     /// is returned in the `RoutingResult`.
-    pub fn route(
-        &self,
-        input: &RoutingInput<'_>,
-    ) -> Result<RoutingResult, RoutingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when `validate_configuration`, `validate_input`, `build` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    pub fn route(&self, input: &RoutingInput<'_>) -> Result<RoutingResult, RoutingError> {
         self.validate_configuration(input.config)?;
         validate_input(input)?;
 
@@ -375,45 +399,36 @@ impl LookaheadRouter {
 
         let mut mapping = input.initial_mapping.clone();
 
-        mapping
-            .validate()
-            .map_err(RoutingError::from)?;
+        mapping.validate().map_err(RoutingError::from)?;
 
         let initial_mapping = mapping.clone();
 
         let mut completed = vec![false; input.operations.len()];
 
-        let mut operations =
-            Vec::with_capacity(input.operations.len());
+        let mut operations = Vec::with_capacity(input.operations.len());
 
-        let mut metrics = RoutingMetrics::new();
+        let started = Instant::now();
 
-        metrics.original_operation_count =
-            input.operations.len();
+        let logical_qubit_count = initial_mapping.len();
 
-        let max_iterations = input.config.max_iterations;
+        let mut metrics = RoutingMetrics::new(logical_qubit_count, input.topology.qubit_count());
+
+        metrics.original_operations = input.operations.len();
+
+        let max_iterations = input.config.limits.max_iterations;
 
         let mut routing_iterations = 0usize;
 
         while !all_completed(&completed) {
             routing_iterations = routing_iterations
                 .checked_add(1)
-                .ok_or_else(|| {
-                    RoutingError::iteration_limit_exceeded(
-                        max_iterations,
-                    )
-                })?;
+                .ok_or_else(|| RoutingError::iteration_limit_exceeded(max_iterations))?;
 
             if routing_iterations > max_iterations {
-                return Err(
-                    RoutingError::iteration_limit_exceeded(
-                        max_iterations,
-                    ),
-                );
+                return Err(RoutingError::iteration_limit_exceeded(max_iterations));
             }
 
-            let front =
-                dependency_graph.ready_operations(&completed);
+            let front = dependency_graph.ready_operations(&completed);
 
             if front.is_empty() {
                 return Err(
@@ -433,33 +448,24 @@ impl LookaheadRouter {
                     continue;
                 }
 
-                let operation =
-                    &input.operations[index];
+                let operation = &input.operations[index];
 
-                if is_executable(
-                    operation,
-                    input.topology,
-                    &mapping,
-                )? {
-                    let routed =
-                        operation
-                            .clone()
-                            .into_routing_operation()?;
+                if is_executable(operation, input.topology, &mapping)? {
+                    let routed = routed_gate(operation, &mapping)?;
 
                     operations.push(routed);
 
                     completed[index] = true;
                     progress = true;
 
-                    metrics.routed_gate_count =
-                        metrics
-                            .routed_gate_count
+                    if operation.is_two_qubit() {
+                        metrics.routed_two_qubit_operations = metrics
+                            .routed_two_qubit_operations
                             .checked_add(1)
                             .ok_or_else(|| {
-                                RoutingError::internal_invariant(
-                                    "routed gate count overflow",
-                                )
+                                RoutingError::internal_invariant("routed gate count overflow")
                             })?;
+                    }
                 }
             }
 
@@ -470,23 +476,20 @@ impl LookaheadRouter {
             // -----------------------------------------------------------------
             // Nothing in the front layer is executable. Search for SWAPs.
             // -----------------------------------------------------------------
-            let extended =
-                dependency_graph.extended_operations(
-                    &completed,
-                    &front,
-                    input.config.lookahead_depth,
-                );
+            let extended = dependency_graph.extended_operations(
+                &completed,
+                &front,
+                input.config.limits.lookahead_depth,
+            );
 
-            let swap_sequence =
-                self.search_best_swap_sequence(
-                    input,
-                    &mapping,
-                    &front,
-                    &extended,
-                    &distance_matrix,
-                    max_iterations
-                        .saturating_sub(routing_iterations),
-                )?;
+            let swap_sequence = self.search_best_swap_sequence(
+                input,
+                &mapping,
+                &front,
+                &extended,
+                &distance_matrix,
+                max_iterations.saturating_sub(routing_iterations),
+            )?;
 
             if swap_sequence.is_empty() {
                 return Err(RoutingError::no_candidate());
@@ -497,96 +500,130 @@ impl LookaheadRouter {
             // -----------------------------------------------------------------
             for (a, b) in swap_sequence {
                 if !input.topology.is_adjacent(a, b) {
-                    return Err(
-                        RoutingError::internal_invariant(
-                            "lookahead selected a non-adjacent SWAP",
-                        ),
-                    );
+                    return Err(RoutingError::internal_invariant(
+                        "lookahead selected a non-adjacent SWAP",
+                    ));
                 }
 
-                mapping
-                    .swap_physical(a, b)
-                    .map_err(RoutingError::from)?;
+                mapping.swap_physical(a, b).map_err(RoutingError::from)?;
 
-                operations.push(
-                    RoutingOperation::Move(
-                        RoutingMove::Swap { a, b },
-                    ),
-                );
+                operations.push(RoutingOperation::Move(RoutingMove::Swap { a, b }));
 
                 metrics.inserted_swaps =
-                    metrics
-                        .inserted_swaps
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            RoutingError::internal_invariant(
-                                "inserted SWAP count overflow",
-                            )
-                        })?;
+                    metrics.inserted_swaps.checked_add(1).ok_or_else(|| {
+                        RoutingError::internal_invariant("inserted SWAP count overflow")
+                    })?;
 
-                metrics.routing_operation_count =
-                    metrics
-                        .routing_operation_count
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            RoutingError::internal_invariant(
-                                "routing operation count overflow",
-                            )
-                        })?;
+                metrics.inserted_moves =
+                    metrics.inserted_moves.checked_add(1).ok_or_else(|| {
+                        RoutingError::internal_invariant("routing operation count overflow")
+                    })?;
 
-                if let Some(max_swaps) =
-                    input.config.max_swaps
-                {
+                if let Some(max_swaps) = input.config.limits.max_swaps {
                     if metrics.inserted_swaps > max_swaps {
-                        return Err(
-                            RoutingError::timeout(
-                                "lookahead routing exceeded configured maximum SWAP count",
-                            ),
-                        );
+                        return Err(RoutingError::swap_limit_exceeded(max_swaps));
                     }
                 }
             }
         }
 
-        mapping
-            .validate()
-            .map_err(RoutingError::from)?;
+        mapping.validate().map_err(RoutingError::from)?;
 
-        metrics.final_operation_count =
-            operations.len();
+        metrics.routing_iterations = routing_iterations;
 
-        metrics.routing_overhead =
-            metrics
-                .final_operation_count
-                .checked_sub(
-                    metrics.original_operation_count,
+        metrics.final_operations = operations.len();
+
+        metrics.final_gate_operations = operations
+            .iter()
+            .filter(|operation| operation.is_gate())
+            .count();
+
+        metrics.routing_overhead_operations = metrics
+            .final_operations
+            .checked_sub(metrics.original_operations)
+            .ok_or_else(|| {
+                RoutingError::internal_invariant(
+                    "final operation count is smaller than original operation count",
                 )
-                .ok_or_else(|| {
-                    RoutingError::internal_invariant(
-                        "final operation count is smaller than original operation count",
-                    )
-                })?;
+            })?;
 
-        metrics.algorithm =
-            self.name().to_string();
+        for operation in input.operations {
+            match operation.arity() {
+                0 | 1 => metrics.original_single_qubit_operations += 1,
+                2 => metrics.original_two_qubit_operations += 1,
+                _ => metrics.original_multi_qubit_operations += 1,
+            }
+        }
 
-        metrics.seed = input.config.seed;
+        metrics.physical_two_qubit_operations = metrics.routed_two_qubit_operations;
+        metrics.routing_depth = metrics.inserted_swaps;
+        metrics.routing_two_qubit_depth = metrics.inserted_swaps;
+        metrics.final_depth = metrics.original_depth.saturating_add(metrics.routing_depth);
+        metrics.final_two_qubit_depth = metrics
+            .original_two_qubit_depth
+            .saturating_add(metrics.routing_two_qubit_depth);
+        metrics.total_duration = started.elapsed();
+        metrics.routing_duration = metrics.total_duration;
 
-        let result = RoutingResult::new(
+        let disposition = if metrics.inserted_swaps == 0 {
+            RouteDisposition::AlreadyExecutable
+        } else {
+            RouteDisposition::Routed
+        };
+
+        let mut reproducibility = if input.config.deterministic {
+            ReproducibilityMetadata::deterministic()
+        } else {
+            ReproducibilityMetadata::nondeterministic()
+        };
+
+        if let Some(seed) = input.config.seed {
+            reproducibility = reproducibility.with_seed(RoutingSeed::new(seed));
+        }
+
+        reproducibility = reproducibility.with_algorithm_version(LOOKAHEAD_ALGORITHM_VERSION);
+
+        let mut result = RoutingResult::new(
+            disposition,
+            RoutingAlgorithm::Lookahead,
+            input.config.layout.clone(),
+            input.config.objective.clone(),
+            input.config.mode,
+            initial_mapping.snapshot(),
+            mapping.snapshot(),
             operations,
-            initial_mapping,
-            mapping,
             metrics,
+            VerificationSummary::not_requested(),
+            reproducibility,
         );
 
         if input.config.verify_output {
-            result.verify(input)?;
+            let interactions: Vec<_> = input
+                .operations
+                .iter()
+                .map(QuantumOperation::interaction)
+                .collect();
+
+            let level = if input.config.verification.enabled() {
+                input.config.verification
+            } else {
+                crate::quantum::routing::config::VerificationLevel::Standard
+            };
+
+            let report = crate::quantum::routing::verification::RoutingVerifier::new()
+                .verify_result(&result, input.topology, &interactions, level)?;
+
+            result.verification = report.summary();
         }
 
         Ok(result)
     }
 
     /// Convenience API for callers that already have a mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     pub fn route_with_mapping(
         &self,
         operations: &[QuantumOperation],
@@ -594,13 +631,7 @@ impl LookaheadRouter {
         mapping: &QubitMapping,
         config: &RoutingConfig,
     ) -> Result<RoutingResult, RoutingError> {
-        let input =
-            RoutingInput::new(
-                operations,
-                topology,
-                mapping,
-                config,
-            )?;
+        let input = RoutingInput::new(operations, topology, mapping, config)?;
 
         self.route(&input)
     }
@@ -609,58 +640,47 @@ impl LookaheadRouter {
     // Configuration validation
     // =========================================================================
 
-    fn validate_configuration(
-        &self,
-        config: &RoutingConfig,
-    ) -> Result<(), RoutingError> {
-        if !self.extended_set_weight.is_finite()
-            || self.extended_set_weight < 0.0
-        {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "lookahead extended-set weight must be finite and non-negative",
-                ),
-            );
+    fn validate_configuration(&self, config: &RoutingConfig) -> Result<(), RoutingError> {
+        if !self.extended_set_weight.is_finite() || self.extended_set_weight < 0.0 {
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "lookahead extended-set weight must be finite and non-negative",
+            ));
         }
 
         if self.beam_width == 0 {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "lookahead beam width must be greater than zero",
-                ),
-            );
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "lookahead beam width must be greater than zero",
+            ));
         }
 
         if self.beam_width > MAX_BEAM_WIDTH {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "lookahead beam width exceeds the implementation safety limit",
-                ),
-            );
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "lookahead beam width exceeds the implementation safety limit",
+            ));
         }
 
-        if config.lookahead_depth > MAX_SEARCH_DEPTH {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "lookahead depth exceeds the implementation safety limit",
-                ),
-            );
+        if config.limits.lookahead_depth > MAX_SEARCH_DEPTH {
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "lookahead depth exceeds the implementation safety limit",
+            ));
         }
 
-        if config.candidate_limit == 0 {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "candidate limit must be greater than zero",
-                ),
-            );
+        if config.limits.candidate_limit == 0 {
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "candidate limit must be greater than zero",
+            ));
         }
 
-        if config.max_iterations == 0 {
-            return Err(
-                RoutingError::invalid_configuration(
-                    "maximum routing iterations must be greater than zero",
-                ),
-            );
+        if config.limits.max_iterations == 0 {
+            return Err(RoutingError::invalid_configuration(
+                "lookahead",
+                "maximum routing iterations must be greater than zero",
+            ));
         }
 
         Ok(())
@@ -670,6 +690,14 @@ impl LookaheadRouter {
     // Bounded beam search
     // =========================================================================
 
+    #[allow(
+        clippy::manual_clamp,
+        reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn search_best_swap_sequence(
         &self,
         input: &RoutingInput<'_>,
@@ -678,40 +706,29 @@ impl LookaheadRouter {
         extended: &[usize],
         distance_matrix: &DistanceMatrix,
         remaining_iterations: usize,
-    ) -> Result<Vec<(PhysicalQubitId, PhysicalQubitId)>, RoutingError>
-    {
-        let depth =
-            input
-                .config
-                .lookahead_depth
-                .max(1)
-                .min(MAX_SEARCH_DEPTH);
+    ) -> Result<Vec<(PhysicalQubitId, PhysicalQubitId)>, RoutingError> {
+        let depth = input
+            .config
+            .limits
+            .lookahead_depth
+            .max(1)
+            .min(MAX_SEARCH_DEPTH);
 
-        let candidate_limit =
-            input
-                .config
-                .candidate_limit
-                .min(MAX_BEAM_WIDTH);
+        let candidate_limit = input.config.limits.candidate_limit.min(MAX_BEAM_WIDTH);
 
-        let beam_width =
-            self.beam_width.min(candidate_limit);
+        let beam_width = self.beam_width.min(candidate_limit);
 
-        let mut beam = vec![
-            SearchState {
-                mapping: mapping.clone(),
-                swaps: Vec::new(),
-                score: self.score_state(
-                    mapping,
-                    front,
-                    extended,
-                    input,
-                    distance_matrix,
-                )?,
-            },
-        ];
+        let mut beam = vec![SearchState {
+            mapping: mapping.clone(),
+            swaps: Vec::new(),
+            score: self.score_state(mapping, front, extended, input, distance_matrix)?,
+        }];
 
-        let mut best =
-            beam[0].clone();
+        // The best state that moves at least one qubit. The starting state is
+        // not a candidate: a SWAP that brings a pair one step closer gains
+        // exactly the one-SWAP penalty, so measured against doing nothing it
+        // would never be chosen, and the router would stall.
+        let mut best: Option<SearchState> = None;
 
         for level in 0..depth {
             if level >= remaining_iterations {
@@ -721,62 +738,46 @@ impl LookaheadRouter {
             let mut next_states = Vec::new();
 
             for state in &beam {
-                if front_is_executable(
-                    front,
-                    &state.mapping,
-                    input,
-                )? {
+                if front_is_executable(front, &state.mapping, input)? {
                     return Ok(state.swaps.clone());
                 }
 
-                let candidates =
-                    generate_swap_candidates(
-                        front,
-                        &state.mapping,
-                        input.topology,
-                        candidate_limit,
-                    )?;
+                let candidates = generate_candidates_for_operations(
+                    front,
+                    input.operations,
+                    &state.mapping,
+                    input.topology,
+                    candidate_limit,
+                )?;
 
                 for (a, b) in candidates {
-                    let mut candidate_mapping =
-                        state.mapping.clone();
+                    let mut candidate_mapping = state.mapping.clone();
 
                     candidate_mapping
                         .swap_physical(a, b)
                         .map_err(RoutingError::from)?;
 
-                    let mut candidate_swaps =
-                        state.swaps.clone();
+                    let mut candidate_swaps = state.swaps.clone();
 
                     candidate_swaps.push((a, b));
 
-                    let heuristic =
-                        self.score_state(
-                            &candidate_mapping,
-                            front,
-                            extended,
-                            input,
-                            distance_matrix,
-                        )?;
+                    let heuristic = self.score_state(
+                        &candidate_mapping,
+                        front,
+                        extended,
+                        input,
+                        distance_matrix,
+                    )?;
 
-                    let swap_penalty =
-                        candidate_swaps
-                            .len()
-                            as f64;
+                    let swap_penalty = candidate_swaps.len() as f64;
 
-                    let score =
-                        heuristic
-                            + swap_penalty;
+                    let score = heuristic + swap_penalty;
 
-                    next_states.push(
-                        SearchState {
-                            mapping:
-                                candidate_mapping,
-                            swaps:
-                                candidate_swaps,
-                            score,
-                        },
-                    );
+                    next_states.push(SearchState {
+                        mapping: candidate_mapping,
+                        swaps: candidate_swaps,
+                        score,
+                    });
                 }
             }
 
@@ -784,59 +785,37 @@ impl LookaheadRouter {
                 break;
             }
 
-            next_states.sort_by(
-                search_state_order,
-            );
+            next_states.sort_by(search_state_order);
 
             // Remove duplicate mapping states before truncation.
-            let mut unique_states =
-                Vec::with_capacity(
-                    next_states.len(),
-                );
+            let mut unique_states = Vec::with_capacity(next_states.len());
 
             for state in next_states {
-                if unique_states.iter().any(
-                    |existing: &SearchState| {
-                        existing.mapping
-                            == state.mapping
-                    },
-                ) {
+                if unique_states
+                    .iter()
+                    .any(|existing: &SearchState| existing.mapping == state.mapping)
+                {
                     continue;
                 }
 
                 unique_states.push(state);
 
-                if unique_states.len()
-                    >= beam_width
-                {
+                if unique_states.len() >= beam_width {
                     break;
                 }
             }
 
             beam = unique_states;
 
-            if let Some(current_best) =
-                beam.first()
-            {
-                if search_state_order(
-                    current_best,
-                    &best,
-                ) == Ordering::Less
-                {
-                    best =
-                        current_best.clone();
+            if let Some(current_best) = beam.first() {
+                if best.as_ref().is_none_or(|existing| {
+                    search_state_order(current_best, existing) == Ordering::Less
+                }) {
+                    best = Some(current_best.clone());
                 }
 
-                if front_is_executable(
-                    front,
-                    &current_best.mapping,
-                    input,
-                )? {
-                    return Ok(
-                        current_best
-                            .swaps
-                            .clone(),
-                    );
+                if front_is_executable(front, &current_best.mapping, input)? {
+                    return Ok(current_best.swaps.clone());
                 }
             }
         }
@@ -845,7 +824,7 @@ impl LookaheadRouter {
         // it is still useful only when it contains at least one move; the outer
         // router will verify progress on the next iteration. An empty result
         // means no legal movement was found.
-        Ok(best.swaps)
+        Ok(best.map(|state| state.swaps).unwrap_or_default())
     }
 
     // =========================================================================
@@ -860,32 +839,16 @@ impl LookaheadRouter {
         input: &RoutingInput<'_>,
         distances: &DistanceMatrix,
     ) -> Result<f64, RoutingError> {
-        let front_cost =
-            interaction_distance(
-                front,
-                mapping,
-                input.operations,
-                distances,
-            )?;
+        let front_cost = interaction_distance(front, mapping, input.operations, distances)?;
 
-        let extended_cost =
-            interaction_distance(
-                extended,
-                mapping,
-                input.operations,
-                distances,
-            )?;
+        let extended_cost = interaction_distance(extended, mapping, input.operations, distances)?;
 
         // Current/front-layer interactions must dominate the heuristic.
         //
         // The future set is deliberately weighted rather than simply appended
         // so large circuits with many future gates cannot drown out the current
         // routing objective.
-        Ok(
-            front_cost
-                + self.extended_set_weight
-                    * extended_cost,
-        )
+        Ok(self.extended_set_weight.mul_add(extended_cost, front_cost))
     }
 }
 
@@ -900,121 +863,70 @@ struct SearchState {
     score: f64,
 }
 
-fn search_state_order(
-    a: &SearchState,
-    b: &SearchState,
-) -> Ordering {
+fn search_state_order(a: &SearchState, b: &SearchState) -> Ordering {
     a.score
         .partial_cmp(&b.score)
         .unwrap_or(Ordering::Equal)
-        .then_with(|| {
-            a.swaps
-                .len()
-                .cmp(&b.swaps.len())
-        })
-        .then_with(|| {
-            a.swaps
-                .cmp(&b.swaps)
-        })
+        .then_with(|| a.swaps.len().cmp(&b.swaps.len()))
+        .then_with(|| a.swaps.cmp(&b.swaps))
 }
 
 // =============================================================================
 // Input validation
 // =============================================================================
 
-fn validate_input(
-    input: &RoutingInput<'_>,
-) -> Result<(), RoutingError> {
-    input
-        .topology
-        .validate()?;
+fn validate_input(input: &RoutingInput<'_>) -> Result<(), RoutingError> {
+    input.topology.validate()?;
 
     input
         .initial_mapping
         .validate()
         .map_err(RoutingError::from)?;
 
-    if input.operations.len()
-        > input.config.max_operations
-    {
-        return Err(
-            RoutingError::invalid_configuration(
-                "routing input exceeds the configured maximum operation count",
-            ),
-        );
+    if input.operations.len() > MAX_INTERNAL_OPERATIONS {
+        return Err(RoutingError::invalid_configuration(
+            "lookahead",
+            "routing input exceeds the internal operation safety ceiling",
+        ));
     }
 
-    if input.operations.len()
-        > MAX_INTERNAL_OPERATIONS
-    {
-        return Err(
-            RoutingError::invalid_configuration(
-                "routing input exceeds the internal operation safety ceiling",
-            ),
-        );
-    }
-
-    if input.initial_mapping.len()
-        > input.topology.qubit_count()
-    {
-        return Err(
-            RoutingError::insufficient_qubits(
-                input.initial_mapping.len(),
-                input.topology.qubit_count(),
-            ),
-        );
+    if input.initial_mapping.len() > input.topology.qubit_count() {
+        return Err(RoutingError::insufficient_physical_qubits(
+            input.initial_mapping.len(),
+            input.topology.qubit_count(),
+        ));
     }
 
     for operation in input.operations {
-        let arity =
-            operation.arity();
+        let arity = operation.arity();
 
         if arity > 2 {
-            return Err(
-                RoutingError::unsupported_arity(
-                    operation.name(),
-                    arity,
-                ),
-            );
+            return Err(RoutingError::unsupported_arity(operation.name(), arity));
         }
 
-        for logical in
-            operation.logical_operands()
-        {
-            if !input
-                .initial_mapping
-                .contains_logical(*logical)
-            {
-                return Err(
-                    RoutingError::invalid_operation(
-                        operation.name(),
-                        "operation references a logical qubit absent from the initial mapping",
-                    ),
-                );
+        for logical in operation.logical_operands() {
+            if !input.initial_mapping.contains_logical(*logical) {
+                return Err(RoutingError::invalid_operation(
+                    operation.name(),
+                    "operation references a logical qubit absent from the initial mapping",
+                ));
             }
         }
 
         if arity == 2 {
-            let operands =
-                operation.logical_operands();
+            let operands = operation.logical_operands();
 
             if operands.len() != 2 {
-                return Err(
-                    RoutingError::internal_invariant(
-                        "two-qubit operation has an invalid operand count",
-                    ),
-                );
+                return Err(RoutingError::internal_invariant(
+                    "two-qubit operation has an invalid operand count",
+                ));
             }
 
-            if operands[0]
-                == operands[1]
-            {
-                return Err(
-                    RoutingError::invalid_operation(
-                        operation.name(),
-                        "two-qubit operation cannot use the same logical qubit twice",
-                    ),
-                );
+            if operands[0] == operands[1] {
+                return Err(RoutingError::invalid_operation(
+                    operation.name(),
+                    "two-qubit operation cannot use the same logical qubit twice",
+                ));
             }
         }
     }
@@ -1035,44 +947,26 @@ fn is_executable(
         0 | 1 => Ok(true),
 
         2 => {
-            let operands =
-                operation.logical_operands();
+            let operands = operation.logical_operands();
 
-            let a =
-                mapping
-                    .physical_of(operands[0])
-                    .ok_or_else(|| {
-                        RoutingError::invalid_operation(
-                            operation.name(),
-                            "first logical operand is not mapped",
-                        )
-                    })?;
-
-            let b =
-                mapping
-                    .physical_of(operands[1])
-                    .ok_or_else(|| {
-                        RoutingError::invalid_operation(
-                            operation.name(),
-                            "second logical operand is not mapped",
-                        )
-                    })?;
-
-            Ok(
-                topology.supports_gate(
+            let a = mapping.physical_of(operands[0]).ok_or_else(|| {
+                RoutingError::invalid_operation(
                     operation.name(),
-                    a,
-                    b,
-                ),
-            )
+                    "first logical operand is not mapped",
+                )
+            })?;
+
+            let b = mapping.physical_of(operands[1]).ok_or_else(|| {
+                RoutingError::invalid_operation(
+                    operation.name(),
+                    "second logical operand is not mapped",
+                )
+            })?;
+
+            Ok(topology.supports_gate(operation.name(), a, b))
         }
 
-        arity => Err(
-            RoutingError::unsupported_arity(
-                operation.name(),
-                arity,
-            ),
-        ),
+        arity => Err(RoutingError::unsupported_arity(operation.name(), arity)),
     }
 }
 
@@ -1082,11 +976,7 @@ fn front_is_executable(
     input: &RoutingInput<'_>,
 ) -> Result<bool, RoutingError> {
     for &index in front {
-        if is_executable(
-            &input.operations[index],
-            input.topology,
-            mapping,
-        )? {
+        if is_executable(&input.operations[index], input.topology, mapping)? {
             return Ok(true);
         }
     }
@@ -1105,42 +995,7 @@ fn front_is_executable(
 /// the physical distance of a blocked interaction, so excluding it is both a
 /// correctness-preserving search restriction and a major scalability
 /// improvement.
-fn generate_swap_candidates(
-    front: &[usize],
-    mapping: &QubitMapping,
-    topology: &Topology,
-    candidate_limit: usize,
-) -> Result<
-    Vec<(PhysicalQubitId, PhysicalQubitId)>,
-    RoutingError,
-> {
-    let mut endpoints =
-        BTreeSet::new();
-
-    for &operation_index in front {
-        // The caller has already validated the index.
-        //
-        // `front` only contains two-qubit operations when candidate generation
-        // is required, but retaining this defensive check makes the helper
-        // safe when called independently in tests.
-        let _ = operation_index;
-    }
-
-    // The actual logical->physical front endpoints are supplied by the
-    // caller through the mapping. We cannot infer logical operands here
-    // without the operation stream, therefore candidate generation is
-    // performed by `generate_candidates_for_operations`.
-    //
-    // This helper is retained as the physical-edge collector.
-    let _ = endpoints;
-    let _ = candidate_limit;
-
-    // This function is intentionally never used directly; see the overload
-    // below. Keeping candidate construction in one implementation avoids
-    // accidental divergence between normal and speculative search.
-    Ok(Vec::new())
-}
-
+///
 /// Candidate generator used by the search.
 ///
 /// It is separate from the public helper above so the operation list remains
@@ -1151,163 +1006,70 @@ fn generate_candidates_for_operations(
     mapping: &QubitMapping,
     topology: &Topology,
     candidate_limit: usize,
-) -> Result<
-    Vec<(PhysicalQubitId, PhysicalQubitId)>,
-    RoutingError,
-> {
-    let mut physical_front =
-        BTreeSet::new();
+) -> Result<Vec<(PhysicalQubitId, PhysicalQubitId)>, RoutingError> {
+    let mut physical_front = BTreeSet::new();
 
     for &index in front {
-        let operation =
-            &operations[index];
+        let operation = &operations[index];
 
         if operation.arity() != 2 {
             continue;
         }
 
-        for logical in
-            operation.logical_operands()
-        {
-            let physical =
-                mapping
-                    .physical_of(*logical)
-                    .ok_or_else(|| {
-                        RoutingError::invalid_operation(
-                            operation.name(),
-                            "front-layer logical operand is not mapped",
-                        )
-                    })?;
+        for logical in operation.logical_operands() {
+            let physical = mapping.physical_of(*logical).ok_or_else(|| {
+                RoutingError::invalid_operation(
+                    operation.name(),
+                    "front-layer logical operand is not mapped",
+                )
+            })?;
 
-            physical_front.insert(
-                physical,
-            );
+            physical_front.insert(physical);
         }
     }
 
-    let mut candidates =
-        BTreeSet::new();
+    let mut candidates = BTreeSet::new();
 
-    // Current routing topologies use stable integer physical identifiers.
-    // Iterate over the topology's physical index space and use `contains()` to
-    // remain safe when a topology has holes.
-    let qubit_count =
-        topology.qubit_count();
+    let qubit_count = topology.qubit_count();
 
-    for a_index in
-        0..qubit_count
+    // Every topology edge touching a front-layer endpoint is a candidate, in
+    // either direction: moving a front qubit toward a lower-numbered
+    // neighbour is as useful as toward a higher one.
     {
-        let a =
-            PhysicalQubitId::new(
-                a_index,
-            );
-
-        if !topology.contains(a)
-        {
-            continue;
-        }
-
-        if !physical_front
-            .contains(&a)
-        {
-            continue;
-        }
-
-        for b_index in
-            a_index.saturating_add(1)
-                ..qubit_count
-        {
-            let b =
-                PhysicalQubitId::new(
-                    b_index,
-                );
-
-            if !topology.contains(b) {
-                continue;
-            }
-
-            if !physical_front
-                .contains(&b)
-            {
-                continue;
-            }
-
-            if topology.is_adjacent(
-                a,
-                b,
-            ) {
-                candidates.insert(
-                    (a, b),
-                );
-            }
-        }
-    }
-
-    // If neither endpoint of an interaction is directly connected to another
-    // front endpoint, a useful SWAP may still be required. Therefore include
-    // all topology edges incident to at least one front endpoint.
-    if candidates.is_empty() {
-        for a_index in
-            0..qubit_count
-        {
-            let a =
-                PhysicalQubitId::new(
-                    a_index,
-                );
+        for a_index in 0..qubit_count {
+            let a = PhysicalQubitId::new(a_index);
 
             if !topology.contains(a) {
                 continue;
             }
 
-            if !physical_front
-                .contains(&a)
-            {
+            if !physical_front.contains(&a) {
                 continue;
             }
 
-            for b_index in
-                0..qubit_count
-            {
+            for b_index in 0..qubit_count {
                 if a_index == b_index {
                     continue;
                 }
 
-                let b =
-                    PhysicalQubitId::new(
-                        b_index,
-                    );
+                let b = PhysicalQubitId::new(b_index);
 
                 if !topology.contains(b) {
                     continue;
                 }
 
-                if !topology.is_adjacent(
-                    a,
-                    b,
-                ) {
+                if !topology.is_adjacent(a, b) {
                     continue;
                 }
 
-                let pair =
-                    if a < b {
-                        (a, b)
-                    } else {
-                        (b, a)
-                    };
+                let pair = if a < b { (a, b) } else { (b, a) };
 
-                candidates.insert(
-                    pair,
-                );
+                candidates.insert(pair);
             }
         }
     }
 
-    Ok(
-        candidates
-            .into_iter()
-            .take(candidate_limit)
-            .collect(),
-    )
+    Ok(candidates.into_iter().take(candidate_limit).collect())
 }
 
 // =============================================================================
@@ -1323,114 +1085,48 @@ struct DistanceMatrix {
 }
 
 impl DistanceMatrix {
-    fn build(
-        topology: &Topology,
-    ) -> Result<Self, RoutingError> {
-        let n =
-            topology.qubit_count();
+    fn build(topology: &Topology) -> Result<Self, RoutingError> {
+        // Physical identifiers need not be contiguous, so the table is sized
+        // by the largest identifier rather than by the qubit count.
+        let n = topology
+            .qubits()
+            .map(|qubit| qubit.index().saturating_add(1))
+            .max()
+            .unwrap_or(0);
 
-        let mut distances =
-            vec![vec![None; n]; n];
+        let mut distances: Vec<Vec<Option<usize>>> = vec![vec![None; n]; n];
 
-        for start_index in
-            0..n
-        {
-            let start =
-                PhysicalQubitId::new(
-                    start_index,
-                );
+        for start in topology.qubits() {
+            let start_index = start.index();
 
-            if !topology.contains(start) {
-                continue;
-            }
+            let mut queue = VecDeque::new();
 
-            let mut queue =
-                VecDeque::new();
+            distances[start_index][start_index] = Some(0);
 
-            distances[start_index]
-                [start_index] =
-                Some(0);
+            queue.push_back(start);
 
-            queue.push_back(
-                start_index,
-            );
-
-            while let Some(current_index) =
-                queue.pop_front()
-            {
+            while let Some(current) = queue.pop_front() {
                 let current_distance =
-                    distances
-                        [start_index]
-                        [current_index]
-                        .ok_or_else(
-                            || {
-                                RoutingError::internal_invariant(
-                                    "distance queue contained a vertex without a recorded distance",
-                                )
-                            },
-                        )?;
+                    distances[start_index][current.index()].ok_or_else(|| {
+                        RoutingError::internal_invariant(
+                            "distance matrix queued a vertex without a distance",
+                        )
+                    })?;
 
-                for neighbour_index in
-                    0..n
-                {
-                    if current_index
-                        == neighbour_index
-                    {
+                for neighbour in topology.neighbors(current) {
+                    let neighbour_index = neighbour.index();
+
+                    if distances[start_index][neighbour_index].is_some() {
                         continue;
                     }
 
-                    let current =
-                        PhysicalQubitId::new(
-                            current_index,
-                        );
+                    let next_distance = current_distance.checked_add(1).ok_or_else(|| {
+                        RoutingError::internal_invariant("physical distance overflow")
+                    })?;
 
-                    let neighbour =
-                        PhysicalQubitId::new(
-                            neighbour_index,
-                        );
+                    distances[start_index][neighbour_index] = Some(next_distance);
 
-                    if !topology.contains(
-                        neighbour,
-                    ) {
-                        continue;
-                    }
-
-                    if !topology.is_adjacent(
-                        current,
-                        neighbour,
-                    ) {
-                        continue;
-                    }
-
-                    if distances
-                        [start_index]
-                        [neighbour_index]
-                        .is_some()
-                    {
-                        continue;
-                    }
-
-                    let next_distance =
-                        current_distance
-                            .checked_add(1)
-                            .ok_or_else(
-                                || {
-                                    RoutingError::internal_invariant(
-                                        "physical distance overflow",
-                                    )
-                                },
-                            )?;
-
-                    distances
-                        [start_index]
-                        [neighbour_index] =
-                        Some(
-                            next_distance,
-                        );
-
-                    queue.push_back(
-                        neighbour_index,
-                    );
+                    queue.push_back(neighbour);
                 }
             }
         }
@@ -1438,11 +1134,7 @@ impl DistanceMatrix {
         Ok(Self { distances })
     }
 
-    fn distance(
-        &self,
-        a: PhysicalQubitId,
-        b: PhysicalQubitId,
-    ) -> Option<usize> {
+    fn distance(&self, a: PhysicalQubitId, b: PhysicalQubitId) -> Option<usize> {
         let ai = a.index();
         let bi = b.index();
 
@@ -1458,6 +1150,10 @@ impl DistanceMatrix {
 // Heuristic distance
 // =============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn interaction_distance(
     operation_indices: &[usize],
     mapping: &QubitMapping,
@@ -1471,77 +1167,45 @@ fn interaction_distance(
     let mut total = 0.0f64;
     let mut count = 0usize;
 
-    for &index in
-        operation_indices
-    {
-        let operation =
-            &operations[index];
+    for &index in operation_indices {
+        let operation = &operations[index];
 
         if operation.arity() != 2 {
             continue;
         }
 
-        let operands =
-            operation
-                .logical_operands();
+        let operands = operation.logical_operands();
 
-        let a =
-            mapping
-                .physical_of(
-                    operands[0],
-                )
-                .ok_or_else(|| {
-                    RoutingError::invalid_operation(
-                        operation.name(),
-                        "heuristic encountered an unmapped first logical operand",
-                    )
-                })?;
+        let a = mapping.physical_of(operands[0]).ok_or_else(|| {
+            RoutingError::invalid_operation(
+                operation.name(),
+                "heuristic encountered an unmapped first logical operand",
+            )
+        })?;
 
-        let b =
-            mapping
-                .physical_of(
-                    operands[1],
-                )
-                .ok_or_else(|| {
-                    RoutingError::invalid_operation(
-                        operation.name(),
-                        "heuristic encountered an unmapped second logical operand",
-                    )
-                })?;
+        let b = mapping.physical_of(operands[1]).ok_or_else(|| {
+            RoutingError::invalid_operation(
+                operation.name(),
+                "heuristic encountered an unmapped second logical operand",
+            )
+        })?;
 
-        let distance =
-            distances
-                .distance(a, b)
-                .ok_or_else(|| {
-                    RoutingError::no_path(
-                        a,
-                        b,
-                    )
-                })?;
+        let distance = distances
+            .distance(a, b)
+            .ok_or_else(|| RoutingError::no_routing_path(a.index(), b.index()))?;
 
-        total +=
-            distance as f64;
+        total += distance as f64;
 
-        count =
-            count
-                .checked_add(1)
-                .ok_or_else(
-                    || {
-                        RoutingError::internal_invariant(
-                            "heuristic interaction count overflow",
-                        )
-                    },
-                )?;
+        count = count.checked_add(1).ok_or_else(|| {
+            RoutingError::internal_invariant("heuristic interaction count overflow")
+        })?;
     }
 
     if count == 0 {
         return Ok(0.0);
     }
 
-    Ok(
-        total
-            / count as f64,
-    )
+    Ok(total / count as f64)
 }
 
 // =============================================================================
@@ -1554,6 +1218,10 @@ fn interaction_distance(
 /// Dependencies are based on logical-qubit wire order. This is intentionally
 /// independent of compiler-specific DAG implementations.
 #[derive(Debug, Clone)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct DependencyGraph {
     predecessors: Vec<Vec<usize>>,
     successors: Vec<Vec<usize>>,
@@ -1561,81 +1229,50 @@ struct DependencyGraph {
 }
 
 impl DependencyGraph {
-    fn build(
-        operations: &[QuantumOperation],
-    ) -> Result<Self, RoutingError> {
-        let operation_count =
-            operations.len();
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    fn build(operations: &[QuantumOperation]) -> Result<Self, RoutingError> {
+        let operation_count = operations.len();
 
-        let mut predecessors =
-            vec![Vec::new(); operation_count];
+        let mut predecessors = vec![Vec::new(); operation_count];
 
-        let mut successors =
-            vec![Vec::new(); operation_count];
+        let mut successors = vec![Vec::new(); operation_count];
 
-        let mut last_use:
-            std::collections::BTreeMap<
-                crate::quantum::routing::types::LogicalQubitId,
-                usize,
-            > =
-            std::collections::BTreeMap::new();
+        let mut last_use: std::collections::BTreeMap<
+            crate::quantum::routing::types::LogicalQubitId,
+            usize,
+        > = std::collections::BTreeMap::new();
 
-        for index in
-            0..operation_count
-        {
-            let operation =
-                &operations[index];
+        for index in 0..operation_count {
+            let operation = &operations[index];
 
-            for logical in
-                operation.logical_operands()
-            {
-                if let Some(previous) =
-                    last_use.get(
-                        logical,
-                    )
-                {
-                    if !predecessors[index]
-                        .contains(previous)
-                    {
-                        predecessors[index]
-                            .push(*previous);
+            for logical in operation.logical_operands() {
+                if let Some(previous) = last_use.get(logical) {
+                    if !predecessors[index].contains(previous) {
+                        predecessors[index].push(*previous);
                     }
                 }
 
-                last_use.insert(
-                    *logical,
-                    index,
-                );
+                last_use.insert(*logical, index);
             }
         }
 
-        for index in
-            0..operation_count
-        {
-            predecessors[index]
-                .sort_unstable();
+        for index in 0..operation_count {
+            predecessors[index].sort_unstable();
 
-            for &previous in
-                &predecessors[index]
-            {
-                successors[previous]
-                    .push(index);
+            for &previous in &predecessors[index] {
+                successors[previous].push(index);
             }
         }
 
-        for successor_list in
-            &mut successors
-        {
-            successor_list
-                .sort_unstable();
-            successor_list
-                .dedup();
+        for successor_list in &mut successors {
+            successor_list.sort_unstable();
+            successor_list.dedup();
         }
 
-        let layers =
-            compute_layers(
-                &predecessors,
-            )?;
+        let layers = compute_layers(&predecessors)?;
 
         Ok(Self {
             predecessors,
@@ -1644,24 +1281,15 @@ impl DependencyGraph {
         })
     }
 
-    fn ready_operations(
-        &self,
-        completed: &[bool],
-    ) -> Vec<usize> {
-        let mut ready =
-            Vec::new();
+    fn ready_operations(&self, completed: &[bool]) -> Vec<usize> {
+        let mut ready = Vec::new();
 
-        for index in
-            0..self.predecessors.len()
-        {
+        for index in 0..self.predecessors.len() {
             if completed[index] {
                 continue;
             }
 
-            if self.predecessors[index]
-                .iter()
-                .all(|&p| completed[p])
-            {
+            if self.predecessors[index].iter().all(|&p| completed[p]) {
                 ready.push(index);
             }
         }
@@ -1669,12 +1297,11 @@ impl DependencyGraph {
         ready
     }
 
-    fn extended_operations(
-        &self,
-        completed: &[bool],
-        front: &[usize],
-        depth: usize,
-    ) -> Vec<usize> {
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
+    fn extended_operations(&self, completed: &[bool], front: &[usize], depth: usize) -> Vec<usize> {
         if depth == 0 {
             return Vec::new();
         }
@@ -1683,25 +1310,17 @@ impl DependencyGraph {
             return Vec::new();
         }
 
-        let front_layer =
-            front
-                .iter()
-                .map(|&index| {
-                    self.layers[index]
-                })
-                .min()
-                .unwrap_or(0);
+        let front_layer = front
+            .iter()
+            .map(|&index| self.layers[index])
+            .min()
+            .unwrap_or(0);
 
-        let maximum_layer =
-            front_layer
-                .saturating_add(depth);
+        let maximum_layer = front_layer.saturating_add(depth);
 
-        let mut extended =
-            Vec::new();
+        let mut extended = Vec::new();
 
-        for index in
-            0..self.layers.len()
-        {
+        for index in 0..self.layers.len() {
             if completed[index] {
                 continue;
             }
@@ -1710,70 +1329,42 @@ impl DependencyGraph {
                 continue;
             }
 
-            let layer =
-                self.layers[index];
+            let layer = self.layers[index];
 
-            if layer > front_layer
-                && layer
-                    <= maximum_layer
-            {
+            if layer > front_layer && layer <= maximum_layer {
                 extended.push(index);
             }
         }
 
-        extended.sort_unstable_by_key(
-            |&index| {
-                (self.layers[index], index)
-            },
-        );
+        extended.sort_unstable_by_key(|&index| (self.layers[index], index));
 
         extended
     }
 }
 
-fn compute_layers(
-    predecessors: &[Vec<usize>],
-) -> Result<Vec<usize>, RoutingError> {
-    let mut layers =
-        vec![0usize; predecessors.len()];
+fn compute_layers(predecessors: &[Vec<usize>]) -> Result<Vec<usize>, RoutingError> {
+    let mut layers = vec![0usize; predecessors.len()];
 
-    for index in
-        0..predecessors.len()
-    {
-        let mut layer =
-            0usize;
+    for index in 0..predecessors.len() {
+        let mut layer = 0usize;
 
-        for &predecessor in
-            &predecessors[index]
-        {
+        for &predecessor in &predecessors[index] {
             if predecessor >= index {
-                return Err(
-                    RoutingError::internal_invariant(
-                        "operation dependency graph contains a forward or cyclic dependency",
-                    ),
-                );
+                return Err(RoutingError::internal_invariant(
+                    "operation dependency graph contains a forward or cyclic dependency",
+                ));
             }
 
-            let predecessor_layer =
-                layers[predecessor];
+            let predecessor_layer = layers[predecessor];
 
-            let candidate =
-                predecessor_layer
-                    .checked_add(1)
-                    .ok_or_else(
-                        || {
-                            RoutingError::internal_invariant(
-                                "operation dependency layer overflow",
-                            )
-                        },
-                    )?;
+            let candidate = predecessor_layer.checked_add(1).ok_or_else(|| {
+                RoutingError::internal_invariant("operation dependency layer overflow")
+            })?;
 
-            layer =
-                layer.max(candidate);
+            layer = layer.max(candidate);
         }
 
-        layers[index] =
-            layer;
+        layers[index] = layer;
     }
 
     Ok(layers)
@@ -1783,12 +1374,8 @@ fn compute_layers(
 // Helpers
 // =============================================================================
 
-fn all_completed(
-    completed: &[bool],
-) -> bool {
-    completed
-        .iter()
-        .all(|value| *value)
+fn all_completed(completed: &[bool]) -> bool {
+    completed.iter().all(|value| *value)
 }
 
 // =============================================================================
@@ -1796,19 +1383,16 @@ fn all_completed(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    use std::collections::BTreeMap;
-
-    use crate::quantum::routing::config::RoutingConfig;
     use crate::quantum::routing::mapping::QubitMapping;
     use crate::quantum::routing::topology::Topology;
-    use crate::quantum::routing::types::{
-        GateIdentity,
-        LogicalQubitId,
-        QubitInteraction,
-    };
+    use crate::quantum::routing::types::LogicalQubitId;
 
     fn logical(index: usize) -> LogicalQubitId {
         LogicalQubitId::new(index)
@@ -1820,361 +1404,149 @@ mod tests {
 
     #[test]
     fn default_router_has_production_parameters() {
-        let router =
-            LookaheadRouter::new();
+        let router = LookaheadRouter::new();
 
-        assert_eq!(
-            router.name(),
-            "lookahead"
-        );
+        assert_eq!(router.name(), "lookahead");
 
-        assert!(
-            router
-                .extended_set_weight()
-                .is_finite()
-        );
+        assert!(router.extended_set_weight().is_finite());
 
-        assert!(
-            router.beam_width()
-                > 0
-        );
+        assert!(router.beam_width() > 0);
 
-        assert!(
-            router.beam_width()
-                <= MAX_BEAM_WIDTH
-        );
+        assert!(router.beam_width() <= MAX_BEAM_WIDTH);
     }
 
     #[test]
     fn distance_matrix_is_zero_on_diagonal() {
-        let topology =
-            Topology::line(4)
-                .expect("line topology");
+        let topology = Topology::line(4).expect("line topology");
 
-        let matrix =
-            DistanceMatrix::build(
-                &topology,
-            )
-            .expect("distance matrix");
+        let matrix = DistanceMatrix::build(&topology).expect("distance matrix");
 
-        for index in
-            0..4
-        {
-            assert_eq!(
-                matrix.distance(
-                    physical(index),
-                    physical(index),
-                ),
-                Some(0)
-            );
+        for index in 0..4 {
+            assert_eq!(matrix.distance(physical(index), physical(index),), Some(0));
         }
     }
 
     #[test]
     fn line_distance_is_correct() {
-        let topology =
-            Topology::line(5)
-                .expect("line topology");
+        let topology = Topology::line(5).expect("line topology");
 
-        let matrix =
-            DistanceMatrix::build(
-                &topology,
-            )
-            .expect("distance matrix");
+        let matrix = DistanceMatrix::build(&topology).expect("distance matrix");
 
-        assert_eq!(
-            matrix.distance(
-                physical(0),
-                physical(4),
-            ),
-            Some(4)
-        );
+        assert_eq!(matrix.distance(physical(0), physical(4),), Some(4));
 
-        assert_eq!(
-            matrix.distance(
-                physical(1),
-                physical(4),
-            ),
-            Some(3)
-        );
+        assert_eq!(matrix.distance(physical(1), physical(4),), Some(3));
     }
 
     #[test]
     fn dependency_graph_preserves_wire_order() {
-        let operations =
-            vec![
-                QuantumOperation::new(
-                    "h",
-                    vec![logical(0)],
-                ),
-                QuantumOperation::new(
-                    "cx",
-                    vec![
-                        logical(0),
-                        logical(1),
-                    ],
-                ),
-                QuantumOperation::new(
-                    "x",
-                    vec![logical(1)],
-                ),
-            ];
+        let operations = vec![
+            QuantumOperation::new("h".into(), vec![logical(0)]),
+            QuantumOperation::new("cx".into(), vec![logical(0), logical(1)]),
+            QuantumOperation::new("x".into(), vec![logical(1)]),
+        ];
 
-        let graph =
-            DependencyGraph::build(
-                &operations,
-            )
-            .expect("dependency graph");
+        let graph = DependencyGraph::build(&operations).expect("dependency graph");
 
-        assert!(
-            graph.predecessors[1]
-                .contains(&0)
-        );
+        assert!(graph.predecessors[1].contains(&0));
 
-        assert!(
-            graph.predecessors[2]
-                .contains(&1)
-        );
+        assert!(graph.predecessors[2].contains(&1));
     }
 
     #[test]
     fn dependency_graph_allows_independent_wires() {
-        let operations =
-            vec![
-                QuantumOperation::new(
-                    "h",
-                    vec![logical(0)],
-                ),
-                QuantumOperation::new(
-                    "x",
-                    vec![logical(1)],
-                ),
-            ];
+        let operations = vec![
+            QuantumOperation::new("h".into(), vec![logical(0)]),
+            QuantumOperation::new("x".into(), vec![logical(1)]),
+        ];
 
-        let graph =
-            DependencyGraph::build(
-                &operations,
-            )
-            .expect("dependency graph");
+        let graph = DependencyGraph::build(&operations).expect("dependency graph");
 
-        assert!(
-            graph.predecessors[0]
-                .is_empty()
-        );
+        assert!(graph.predecessors[0].is_empty());
 
-        assert!(
-            graph.predecessors[1]
-                .is_empty()
-        );
+        assert!(graph.predecessors[1].is_empty());
     }
 
     #[test]
     fn mapping_swap_is_transactionally_safe_for_search() {
-        let mut mapping =
-            QubitMapping::new();
+        let mut mapping = QubitMapping::new();
+
+        mapping.assign(logical(0), physical(0)).expect("assignment");
+
+        mapping.assign(logical(1), physical(1)).expect("assignment");
+
+        let original = mapping.clone();
 
         mapping
-            .assign(
-                logical(0),
-                physical(0),
-            )
-            .expect("assignment");
-
-        mapping
-            .assign(
-                logical(1),
-                physical(1),
-            )
-            .expect("assignment");
-
-        let original =
-            mapping.clone();
-
-        mapping
-            .swap_physical(
-                physical(0),
-                physical(1),
-            )
+            .swap_physical(physical(0), physical(1))
             .expect("swap");
 
-        assert_eq!(
-            mapping.physical_of(
-                logical(0)
-            ),
-            Some(physical(1))
-        );
+        assert_eq!(mapping.physical_of(logical(0)), Some(physical(1)));
 
-        assert_eq!(
-            mapping.physical_of(
-                logical(1)
-            ),
-            Some(physical(0))
-        );
+        assert_eq!(mapping.physical_of(logical(1)), Some(physical(0)));
 
         // The original clone remains unchanged, which is exactly how
         // speculative beam states are isolated.
-        assert_eq!(
-            original.physical_of(
-                logical(0)
-            ),
-            Some(physical(0))
-        );
+        assert_eq!(original.physical_of(logical(0)), Some(physical(0)));
     }
 
     #[test]
     fn search_state_tie_breaking_is_deterministic() {
-        let mut a =
-            QubitMapping::new();
+        let mut a = QubitMapping::new();
 
-        a.assign(
-            logical(0),
-            physical(0),
-        )
-        .expect("assignment");
+        a.assign(logical(0), physical(0)).expect("assignment");
 
-        let mut b =
-            QubitMapping::new();
+        let mut b = QubitMapping::new();
 
-        b.assign(
-            logical(0),
-            physical(0),
-        )
-        .expect("assignment");
+        b.assign(logical(0), physical(0)).expect("assignment");
 
-        let left =
-            SearchState {
-                mapping: a,
-                swaps: vec![
-                    (
-                        physical(0),
-                        physical(1),
-                    ),
-                ],
-                score: 1.0,
-            };
+        let left = SearchState {
+            mapping: a,
+            swaps: vec![(physical(0), physical(1))],
+            score: 1.0,
+        };
 
-        let right =
-            SearchState {
-                mapping: b,
-                swaps: vec![
-                    (
-                        physical(0),
-                        physical(2),
-                    ),
-                ],
-                score: 1.0,
-            };
+        let right = SearchState {
+            mapping: b,
+            swaps: vec![(physical(0), physical(2))],
+            score: 1.0,
+        };
 
-        assert_ne!(
-            search_state_order(
-                &left,
-                &right,
-            ),
-            Ordering::Equal
-        );
+        assert_ne!(search_state_order(&left, &right,), Ordering::Equal);
     }
 
     #[test]
     fn future_layers_are_bounded() {
-        let operations =
-            vec![
-                QuantumOperation::new(
-                    "cx",
-                    vec![
-                        logical(0),
-                        logical(1),
-                    ],
-                ),
-                QuantumOperation::new(
-                    "cx",
-                    vec![
-                        logical(1),
-                        logical(2),
-                    ],
-                ),
-                QuantumOperation::new(
-                    "cx",
-                    vec![
-                        logical(2),
-                        logical(3),
-                    ],
-                ),
-                QuantumOperation::new(
-                    "cx",
-                    vec![
-                        logical(3),
-                        logical(4),
-                    ],
-                ),
-            ];
+        let operations = vec![
+            QuantumOperation::new("cx".into(), vec![logical(0), logical(1)]),
+            QuantumOperation::new("cx".into(), vec![logical(1), logical(2)]),
+            QuantumOperation::new("cx".into(), vec![logical(2), logical(3)]),
+            QuantumOperation::new("cx".into(), vec![logical(3), logical(4)]),
+        ];
 
-        let graph =
-            DependencyGraph::build(
-                &operations,
-            )
-            .expect("dependency graph");
+        let graph = DependencyGraph::build(&operations).expect("dependency graph");
 
-        let completed =
-            vec![
-                false,
-                false,
-                false,
-                false,
-            ];
+        let completed = vec![false, false, false, false];
 
-        let front =
-            graph.ready_operations(
-                &completed,
-            );
+        let front = graph.ready_operations(&completed);
 
-        let extended =
-            graph.extended_operations(
-                &completed,
-                &front,
-                2,
-            );
+        let extended = graph.extended_operations(&completed, &front, 2);
 
-        assert!(
-            extended.len()
-                <= 2
-        );
+        assert!(extended.len() <= 2);
     }
 
     #[test]
     fn interaction_distance_empty_set_is_zero() {
-        let distances =
-            DistanceMatrix {
-                distances: vec![
-                    vec![
-                        Some(0),
-                        Some(1),
-                    ],
-                    vec![
-                        Some(1),
-                        Some(0),
-                    ],
-                ],
-            };
+        let distances = DistanceMatrix {
+            distances: vec![vec![Some(0), Some(1)], vec![Some(1), Some(0)]],
+        };
 
-        let mapping =
-            QubitMapping::new();
+        let mapping = QubitMapping::new();
 
-        let operations:
-            Vec<QuantumOperation> =
-            Vec::new();
+        let operations: Vec<QuantumOperation> = Vec::new();
 
         let result =
-            interaction_distance(
-                &[],
-                &mapping,
-                &operations,
-                &distances,
-            )
-            .expect("distance");
+            interaction_distance(&[], &mapping, &operations, &distances).expect("distance");
 
-        assert_eq!(
-            result,
-            0.0
-        );
+        assert_eq!(result, 0.0);
     }
 }

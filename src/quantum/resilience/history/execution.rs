@@ -8,29 +8,31 @@
 //!
 //! Architectural position:
 //!
-//!     Zamani program
-//!          |
-//!          v
-//!     Canonical Quantum IR
-//!          |
-//!          v
-//!     compilation / routing / scheduling
-//!          |
-//!          v
-//!     execution runtime / hardware HAL
-//!          |
-//!          +--------------------+
-//!          |                    |
-//!          v                    v
-//!      observations          result
-//!          |                    |
-//!          +---------+----------+
-//!                    |
-//!                    v
-//!             verification
-//!                    |
-//!                    v
-//!          history::execution
+//! ```text
+//! Zamani program
+//!      |
+//!      v
+//! Canonical Quantum IR
+//!      |
+//!      v
+//! compilation / routing / scheduling
+//!      |
+//!      v
+//! execution runtime / hardware HAL
+//!      |
+//!      +--------------------+
+//!      |                    |
+//!      v                    v
+//!  observations          result
+//!      |                    |
+//!      +---------+----------+
+//!                |
+//!                v
+//!         verification
+//!                |
+//!                v
+//!      history::execution
+//! ```
 //!
 //! This module records what happened during an execution.
 //!
@@ -338,8 +340,8 @@
 use core::fmt;
 use std::sync::Arc;
 
-use super::super::errors::codes::ResilienceErrorCode;
 use super::super::model::incident::IncidentId;
+use crate::quantum::resilience::errors::codes::ResilienceErrorCode;
 
 // =============================================================================
 // Stable execution sequence
@@ -490,11 +492,7 @@ impl ExecutionTimestamp {
 
 impl fmt::Display for ExecutionTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.seconds, self.nanoseconds
-        )
+        write!(formatter, "{}.{:09}", self.seconds, self.nanoseconds)
     }
 }
 
@@ -606,10 +604,7 @@ impl VerificationStatus {
     /// Returns whether no definitive verification result exists.
     #[must_use]
     pub const fn is_unknown(self) -> bool {
-        matches!(
-            self,
-            Self::NotPerformed | Self::Inconclusive
-        )
+        matches!(self, Self::NotPerformed | Self::Inconclusive)
     }
 }
 
@@ -633,10 +628,7 @@ impl ExecutionFailure {
     /// Creates a failure with only its stable machine-readable error code.
     #[must_use]
     pub const fn new(code: ResilienceErrorCode) -> Self {
-        Self {
-            code,
-            detail: None,
-        }
+        Self { code, detail: None }
     }
 
     /// Creates a failure with stable error identity and caller-supplied detail.
@@ -668,7 +660,7 @@ impl ExecutionFailure {
 
     /// Returns whether diagnostic detail is present.
     #[must_use]
-    pub fn has_detail(&self) -> bool {
+    pub const fn has_detail(&self) -> bool {
         self.detail.is_some()
     }
 }
@@ -696,6 +688,10 @@ impl ExecutionFailure {
 /// Keeping these values opaque means history can evolve without coupling the
 /// execution record to one cryptographic implementation.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct ExecutionProvenance {
     program_digest: Option<Arc<str>>,
     ir_digest: Option<Arc<str>>,
@@ -817,7 +813,7 @@ impl ExecutionProvenance {
 
     /// Returns whether no provenance fields are present.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.program_digest.is_none()
             && self.ir_digest.is_none()
             && self.target_digest.is_none()
@@ -916,50 +912,35 @@ impl ExecutionHistoryEntry {
 
     /// Records an explicit start timestamp.
     #[must_use]
-    pub const fn with_started_at(
-        mut self,
-        timestamp: ExecutionTimestamp,
-    ) -> Self {
+    pub const fn with_started_at(mut self, timestamp: ExecutionTimestamp) -> Self {
         self.started_at = Some(timestamp);
         self
     }
 
     /// Records an explicit completion timestamp.
     #[must_use]
-    pub const fn with_finished_at(
-        mut self,
-        timestamp: ExecutionTimestamp,
-    ) -> Self {
+    pub const fn with_finished_at(mut self, timestamp: ExecutionTimestamp) -> Self {
         self.finished_at = Some(timestamp);
         self
     }
 
     /// Records verification status.
     #[must_use]
-    pub const fn with_verification(
-        mut self,
-        verification: VerificationStatus,
-    ) -> Self {
+    pub const fn with_verification(mut self, verification: VerificationStatus) -> Self {
         self.verification = verification;
         self
     }
 
     /// Associates a canonical resilience error code with the execution.
     #[must_use]
-    pub const fn with_failure(
-        mut self,
-        failure: ExecutionFailure,
-    ) -> Self {
+    pub fn with_failure(mut self, failure: ExecutionFailure) -> Self {
         self.failure = Some(failure);
         self
     }
 
     /// Associates execution provenance.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: ExecutionProvenance,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: ExecutionProvenance) -> Self {
         self.provenance = provenance;
         self
     }
@@ -1016,7 +997,7 @@ impl ExecutionHistoryEntry {
 
     /// Returns failure information, if recorded.
     #[must_use]
-    pub fn failure(&self) -> Option<&ExecutionFailure> {
+    pub const fn failure(&self) -> Option<&ExecutionFailure> {
         self.failure.as_ref()
     }
 
@@ -1090,11 +1071,9 @@ impl ExecutionHistoryEntry {
             return None;
         }
 
-        let seconds_delta =
-            i128::from(finish.seconds()) - i128::from(start.seconds());
+        let seconds_delta = i128::from(finish.seconds()) - i128::from(start.seconds());
 
-        let nanos_delta = i128::from(finish.nanoseconds())
-            - i128::from(start.nanoseconds());
+        let nanos_delta = i128::from(finish.nanoseconds()) - i128::from(start.nanoseconds());
 
         let total = seconds_delta
             .checked_mul(i128::from(ExecutionTimestamp::NANOS_PER_SECOND))?
@@ -1165,8 +1144,7 @@ impl ExecutionHistoryEntry {
     pub const fn requires_verification(&self) -> bool {
         matches!(
             self.verification,
-            VerificationStatus::NotPerformed
-                | VerificationStatus::Inconclusive
+            VerificationStatus::NotPerformed | VerificationStatus::Inconclusive
         )
     }
 
@@ -1178,10 +1156,7 @@ impl ExecutionHistoryEntry {
     /// execution and post-execution verification as separate immutable
     /// revisions.
     #[must_use]
-    pub const fn with_verification_state(
-        &self,
-        verification: VerificationStatus,
-    ) -> Self {
+    pub fn with_verification_state(&self, verification: VerificationStatus) -> Self {
         Self {
             execution_id: self.execution_id.clone(),
             sequence: self.sequence,
@@ -1200,10 +1175,7 @@ impl ExecutionHistoryEntry {
     ///
     /// The execution identity and outcome remain unchanged.
     #[must_use]
-    pub const fn with_incident_id(
-        &self,
-        incident_id: Option<IncidentId>,
-    ) -> Self {
+    pub fn with_incident_id(&self, incident_id: Option<IncidentId>) -> Self {
         Self {
             execution_id: self.execution_id.clone(),
             sequence: self.sequence,
@@ -1222,6 +1194,10 @@ impl ExecutionHistoryEntry {
     ///
     /// This is useful for persistence adapters and serialization layers.
     #[must_use]
+    #[allow(
+        clippy::type_complexity,
+        reason = "the tuple mirrors the stored fields one to one for persistence adapters"
+    )]
     pub fn into_parts(
         self,
     ) -> (
@@ -1255,14 +1231,11 @@ impl ExecutionHistoryEntry {
 // Convenience conversions
 // =============================================================================
 
-impl<S> From<(S, ExecutionSequence, AttemptNumber, ExecutionStatus)>
-    for ExecutionHistoryEntry
+impl<S> From<(S, ExecutionSequence, AttemptNumber, ExecutionStatus)> for ExecutionHistoryEntry
 where
     S: AsRef<str>,
 {
-    fn from(
-        value: (S, ExecutionSequence, AttemptNumber, ExecutionStatus),
-    ) -> Self {
+    fn from(value: (S, ExecutionSequence, AttemptNumber, ExecutionStatus)) -> Self {
         Self::new(value.0, value.1, value.2, value.3)
     }
 }
@@ -1277,19 +1250,12 @@ mod tests {
 
     #[test]
     fn timestamp_rejects_invalid_nanoseconds() {
-        assert!(
-            ExecutionTimestamp::new(
-                0,
-                ExecutionTimestamp::NANOS_PER_SECOND
-            )
-            .is_none()
-        );
+        assert!(ExecutionTimestamp::new(0, ExecutionTimestamp::NANOS_PER_SECOND).is_none());
     }
 
     #[test]
     fn timestamp_accepts_valid_nanoseconds() {
-        let timestamp =
-            ExecutionTimestamp::new(10, 123_456_789).expect("valid timestamp");
+        let timestamp = ExecutionTimestamp::new(10, 123_456_789).expect("valid timestamp");
 
         assert_eq!(timestamp.seconds(), 10);
         assert_eq!(timestamp.nanoseconds(), 123_456_789);
@@ -1298,8 +1264,7 @@ mod tests {
 
     #[test]
     fn execution_record_is_deterministic() {
-        let timestamp =
-            ExecutionTimestamp::new(100, 0).expect("valid timestamp");
+        let timestamp = ExecutionTimestamp::new(100, 0).expect("valid timestamp");
 
         let first = ExecutionHistoryEntry::new(
             "execution-a",
@@ -1308,10 +1273,7 @@ mod tests {
             ExecutionStatus::Succeeded,
         )
         .with_started_at(timestamp)
-        .with_finished_at(
-            ExecutionTimestamp::new(101, 500_000_000)
-                .expect("valid timestamp"),
-        );
+        .with_finished_at(ExecutionTimestamp::new(101, 500_000_000).expect("valid timestamp"));
 
         let second = ExecutionHistoryEntry::new(
             "execution-a",
@@ -1320,10 +1282,7 @@ mod tests {
             ExecutionStatus::Succeeded,
         )
         .with_started_at(timestamp)
-        .with_finished_at(
-            ExecutionTimestamp::new(101, 500_000_000)
-                .expect("valid timestamp"),
-        );
+        .with_finished_at(ExecutionTimestamp::new(101, 500_000_000).expect("valid timestamp"));
 
         assert_eq!(first, second);
     }
@@ -1336,17 +1295,10 @@ mod tests {
             AttemptNumber::new(0),
             ExecutionStatus::Succeeded,
         )
-        .with_started_at(
-            ExecutionTimestamp::new(10, 100).expect("valid timestamp"),
-        )
-        .with_finished_at(
-            ExecutionTimestamp::new(12, 200).expect("valid timestamp"),
-        );
+        .with_started_at(ExecutionTimestamp::new(10, 100).expect("valid timestamp"))
+        .with_finished_at(ExecutionTimestamp::new(12, 200).expect("valid timestamp"));
 
-        assert_eq!(
-            record.duration_nanoseconds(),
-            Some(2_000_000_100)
-        );
+        assert_eq!(record.duration_nanoseconds(), Some(2_000_000_100));
     }
 
     #[test]
@@ -1357,12 +1309,8 @@ mod tests {
             AttemptNumber::new(0),
             ExecutionStatus::Succeeded,
         )
-        .with_started_at(
-            ExecutionTimestamp::new(20, 0).expect("valid timestamp"),
-        )
-        .with_finished_at(
-            ExecutionTimestamp::new(19, 0).expect("valid timestamp"),
-        );
+        .with_started_at(ExecutionTimestamp::new(20, 0).expect("valid timestamp"))
+        .with_finished_at(ExecutionTimestamp::new(19, 0).expect("valid timestamp"));
 
         assert!(!record.is_structurally_valid());
         assert_eq!(record.duration_nanoseconds(), None);
@@ -1412,8 +1360,7 @@ mod tests {
 
     #[test]
     fn incident_identity_is_preserved_without_copying_faults() {
-        let incident_id =
-            IncidentId::new(42).expect("non-zero incident identifier");
+        let incident_id = IncidentId::new(42).expect("non-zero incident identifier");
 
         let record = ExecutionHistoryEntry::new(
             "execution-a",
@@ -1449,16 +1396,10 @@ mod tests {
     #[test]
     fn failure_uses_canonical_error_code() {
         let code = ResilienceErrorCode::InvalidArgument;
-        let failure = ExecutionFailure::with_detail(
-            code,
-            "execution request was invalid",
-        );
+        let failure = ExecutionFailure::with_detail(code, "execution request was invalid");
 
         assert_eq!(failure.code(), code);
-        assert_eq!(
-            failure.detail(),
-            Some("execution request was invalid")
-        );
+        assert_eq!(failure.detail(), Some("execution request was invalid"));
     }
 
     #[test]
@@ -1470,17 +1411,10 @@ mod tests {
             ExecutionStatus::Succeeded,
         );
 
-        let verified =
-            original.with_verification_state(VerificationStatus::Passed);
+        let verified = original.with_verification_state(VerificationStatus::Passed);
 
-        assert_eq!(
-            original.verification(),
-            VerificationStatus::NotPerformed
-        );
-        assert_eq!(
-            verified.verification(),
-            VerificationStatus::Passed
-        );
+        assert_eq!(original.verification(), VerificationStatus::NotPerformed);
+        assert_eq!(verified.verification(), VerificationStatus::Passed);
     }
 
     #[test]

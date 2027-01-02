@@ -234,15 +234,13 @@ pub const SCHEMA_NAMESPACE: &str = "zamani.quantum.ir.serialization";
 ///
 /// This identifies the complete serialized-document contract rather than an
 /// individual semantic IR object.
-pub const DOCUMENT_SCHEMA_ID: &str =
-    "zamani.quantum.ir.serialization.document";
+pub const DOCUMENT_SCHEMA_ID: &str = "zamani.quantum.ir.serialization.document";
 
 /// Stable identifier for the canonical payload schema.
 ///
 /// The framing header belongs to `serialization.rs`; this identifier describes
 /// the semantic payload contract carried inside that frame.
-pub const PAYLOAD_SCHEMA_ID: &str =
-    "zamani.quantum.ir.serialization.payload";
+pub const PAYLOAD_SCHEMA_ID: &str = "zamani.quantum.ir.serialization.payload";
 
 /// Current schema major version.
 ///
@@ -285,11 +283,8 @@ pub struct SchemaVersion {
 
 impl SchemaVersion {
     /// Creates a schema version.
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -298,26 +293,31 @@ impl SchemaVersion {
     }
 
     /// Returns the major version.
+    #[must_use]
     pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version.
+    #[must_use]
     pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version.
+    #[must_use]
     pub const fn patch(self) -> u16 {
         self.patch
     }
 
     /// Returns the current schema version.
+    #[must_use]
     pub const fn current() -> Self {
         CURRENT_SCHEMA_VERSION
     }
 
     /// Returns whether this is the current schema version.
+    #[must_use]
     pub const fn is_current(self) -> bool {
         self.major == CURRENT_SCHEMA_VERSION.major
             && self.minor == CURRENT_SCHEMA_VERSION.minor
@@ -325,6 +325,7 @@ impl SchemaVersion {
     }
 
     /// Returns whether both versions share the same major contract.
+    #[must_use]
     pub const fn same_major(self, other: Self) -> bool {
         self.major == other.major
     }
@@ -334,26 +335,22 @@ impl SchemaVersion {
     ///
     /// Older minor/patch releases of the same major are potentially readable.
     /// Future releases are not assumed readable.
+    #[must_use]
     pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
-            && (
-                other.minor < self.minor
-                || (
-                    other.minor == self.minor
-                    && other.patch <= self.patch
-                )
-            )
+            && (other.minor < self.minor
+                || (other.minor == self.minor && other.patch <= self.patch))
     }
 
     /// Returns whether two schema versions are exactly equal.
+    #[must_use]
     pub const fn is_exact(self, other: Self) -> bool {
-        self.major == other.major
-            && self.minor == other.minor
-            && self.patch == other.patch
+        self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
     /// Returns whether this version requires an explicit migration to reach
     /// `other`.
+    #[must_use]
     pub const fn requires_migration(self, other: Self) -> bool {
         !self.is_exact(other)
     }
@@ -367,13 +364,7 @@ impl Default for SchemaVersion {
 
 impl fmt::Display for SchemaVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -408,6 +399,7 @@ impl SchemaKind {
     ///
     /// These values are part of the schema metadata contract and must not be
     /// reused for another meaning.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Document => 1,
@@ -502,6 +494,7 @@ pub enum WireKind {
 
 impl WireKind {
     /// Returns a stable numeric discriminant.
+    #[must_use]
     pub const fn discriminant(self) -> u8 {
         match self {
             Self::Unit => 0,
@@ -531,11 +524,11 @@ impl WireKind {
     /// Returns whether this kind has a fixed byte width.
     ///
     /// `None` means the value is variable length.
+    #[must_use]
     pub const fn fixed_width(self) -> Option<u8> {
         match self {
             Self::Unit => Some(0),
-            Self::Bool => Some(1),
-            Self::U8 | Self::I8 => Some(1),
+            Self::Bool | Self::U8 | Self::I8 => Some(1),
             Self::U16 | Self::I16 => Some(2),
             Self::U32 | Self::I32 | Self::F32 => Some(4),
             Self::U64 | Self::I64 | Self::F64 | Self::Identity => Some(8),
@@ -551,11 +544,9 @@ impl WireKind {
     }
 
     /// Returns whether this wire kind can carry arbitrary extension data.
+    #[must_use]
     pub const fn supports_extension_payload(self) -> bool {
-        matches!(
-            self,
-            Self::Bytes | Self::Extension | Self::Object
-        )
+        matches!(self, Self::Bytes | Self::Extension | Self::Object)
     }
 }
 
@@ -580,11 +571,13 @@ impl FieldId {
     /// Zero is reserved and therefore rejected by schema validation rather than
     /// this constructor, because the constructor is intentionally infallible
     /// and useful in `const` declarations.
+    #[must_use]
     pub const fn new(value: u32) -> Self {
         Self(value)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn value(self) -> u32 {
         self.0
     }
@@ -627,11 +620,13 @@ pub enum FieldCardinality {
 
 impl FieldCardinality {
     /// Returns whether the field must be present.
+    #[must_use]
     pub const fn is_required(self) -> bool {
         matches!(self, Self::Required)
     }
 
     /// Returns whether the field can occur multiple times.
+    #[must_use]
     pub const fn is_repeated(self) -> bool {
         matches!(self, Self::Repeated)
     }
@@ -657,11 +652,13 @@ pub enum UnknownFieldPolicy {
 
 impl UnknownFieldPolicy {
     /// Returns whether unknown fields are accepted.
+    #[must_use]
     pub const fn accepts_unknown(self) -> bool {
         !matches!(self, Self::Reject)
     }
 
     /// Returns whether unknown fields must be retained.
+    #[must_use]
     pub const fn preserves_unknown(self) -> bool {
         matches!(self, Self::Preserve)
     }
@@ -690,6 +687,7 @@ pub enum CompatibilityPolicy {
 
 impl CompatibilityPolicy {
     /// Returns whether a migration is mandatory by policy.
+    #[must_use]
     pub const fn requires_migration(self) -> bool {
         matches!(self, Self::MigrationRequired)
     }
@@ -729,6 +727,7 @@ pub struct FieldDescriptor {
 
 impl FieldDescriptor {
     /// Creates a field descriptor.
+    #[must_use]
     pub const fn new(
         id: FieldId,
         name: &'static str,
@@ -785,6 +784,7 @@ pub struct SchemaDescriptor {
 
 impl SchemaDescriptor {
     /// Creates a schema descriptor.
+    #[must_use]
     pub const fn new(
         id: &'static str,
         kind: SchemaKind,
@@ -806,6 +806,7 @@ impl SchemaDescriptor {
     }
 
     /// Finds a field by stable identifier.
+    #[must_use]
     pub fn field(&self, id: FieldId) -> Option<&FieldDescriptor> {
         let mut index = 0;
 
@@ -823,10 +824,8 @@ impl SchemaDescriptor {
     }
 
     /// Finds a field by its stable schema name.
-    pub fn field_by_name(
-        &self,
-        name: &str,
-    ) -> Option<&FieldDescriptor> {
+    #[must_use]
+    pub fn field_by_name(&self, name: &str) -> Option<&FieldDescriptor> {
         let mut index = 0;
 
         while index < self.fields.len() {
@@ -843,11 +842,13 @@ impl SchemaDescriptor {
     }
 
     /// Returns the number of declared fields.
+    #[must_use]
     pub const fn field_count(&self) -> usize {
         self.fields.len()
     }
 
     /// Returns whether the schema declares the supplied field.
+    #[must_use]
     pub fn contains_field(&self, id: FieldId) -> bool {
         self.field(id).is_some()
     }
@@ -856,6 +857,10 @@ impl SchemaDescriptor {
     ///
     /// This checks structural schema invariants without inspecting semantic IR
     /// values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchemaError`] in these cases: the schema identifier was empty; schema identifier contains a prohibited NUL byte; schema contains no fields; A field uses reserved identifier zero; field name is empty.
     pub fn validate(&self) -> Result<(), SchemaError> {
         if self.id.is_empty() {
             return Err(SchemaError::EmptySchemaId);
@@ -866,9 +871,7 @@ impl SchemaDescriptor {
         }
 
         if self.fields.is_empty() {
-            return Err(SchemaError::NoFields {
-                schema: self.id,
-            });
+            return Err(SchemaError::NoFields { schema: self.id });
         }
 
         let mut index = 0;
@@ -884,9 +887,7 @@ impl SchemaDescriptor {
             }
 
             if field.name.is_empty() {
-                return Err(SchemaError::EmptyFieldName {
-                    schema: self.id,
-                });
+                return Err(SchemaError::EmptyFieldName { schema: self.id });
             }
 
             if field.name.as_bytes().contains(&0) {
@@ -925,9 +926,7 @@ impl SchemaDescriptor {
 
             while index < self.fields.len() {
                 if self.fields[index - 1].id > self.fields[index].id {
-                    return Err(SchemaError::FieldsNotCanonical {
-                        schema: self.id,
-                    });
+                    return Err(SchemaError::FieldsNotCanonical { schema: self.id });
                 }
 
                 index += 1;
@@ -1145,84 +1144,64 @@ pub static PAYLOAD_SCHEMA: SchemaDescriptor = SchemaDescriptor::new(
 // modules.
 
 /// Stable schema identifier for a quantum program.
-pub const PROGRAM_SCHEMA_ID: &str =
-    "zamani.quantum.ir.program";
+pub const PROGRAM_SCHEMA_ID: &str = "zamani.quantum.ir.program";
 
 /// Stable schema identifier for a quantum circuit.
-pub const CIRCUIT_SCHEMA_ID: &str =
-    "zamani.quantum.ir.circuit";
+pub const CIRCUIT_SCHEMA_ID: &str = "zamani.quantum.ir.circuit";
 
 /// Stable schema identifier for a quantum operation.
-pub const OPERATION_SCHEMA_ID: &str =
-    "zamani.quantum.ir.operation";
+pub const OPERATION_SCHEMA_ID: &str = "zamani.quantum.ir.operation";
 
 /// Stable schema identifier for a quantum gate invocation.
-pub const GATE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.gate";
+pub const GATE_SCHEMA_ID: &str = "zamani.quantum.ir.gate";
 
 /// Stable schema identifier for a quantum measurement.
-pub const MEASUREMENT_SCHEMA_ID: &str =
-    "zamani.quantum.ir.measurement";
+pub const MEASUREMENT_SCHEMA_ID: &str = "zamani.quantum.ir.measurement";
 
 /// Stable schema identifier for a logical/physical qubit identity object.
-pub const QUBIT_SCHEMA_ID: &str =
-    "zamani.quantum.ir.qubit";
+pub const QUBIT_SCHEMA_ID: &str = "zamani.quantum.ir.qubit";
 
 /// Stable schema identifier for a classical value.
-pub const CLASSICAL_VALUE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.classical.value";
+pub const CLASSICAL_VALUE_SCHEMA_ID: &str = "zamani.quantum.ir.classical.value";
 
 /// Stable schema identifier for a symbolic parameter.
-pub const PARAMETER_SCHEMA_ID: &str =
-    "zamani.quantum.ir.parameter";
+pub const PARAMETER_SCHEMA_ID: &str = "zamani.quantum.ir.parameter";
 
 /// Stable schema identifier for a control-flow object.
-pub const CONTROL_FLOW_SCHEMA_ID: &str =
-    "zamani.quantum.ir.control_flow";
+pub const CONTROL_FLOW_SCHEMA_ID: &str = "zamani.quantum.ir.control_flow";
 
 /// Stable schema identifier for a pulse object.
-pub const PULSE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.pulse";
+pub const PULSE_SCHEMA_ID: &str = "zamani.quantum.ir.pulse";
 
 /// Stable schema identifier for a waveform.
-pub const WAVEFORM_SCHEMA_ID: &str =
-    "zamani.quantum.ir.waveform";
+pub const WAVEFORM_SCHEMA_ID: &str = "zamani.quantum.ir.waveform";
 
 /// Stable schema identifier for a frame.
-pub const FRAME_SCHEMA_ID: &str =
-    "zamani.quantum.ir.frame";
+pub const FRAME_SCHEMA_ID: &str = "zamani.quantum.ir.frame";
 
 /// Stable schema identifier for a channel.
-pub const CHANNEL_SCHEMA_ID: &str =
-    "zamani.quantum.ir.channel";
+pub const CHANNEL_SCHEMA_ID: &str = "zamani.quantum.ir.channel";
 
 /// Stable schema identifier for a timing object.
-pub const TIMING_SCHEMA_ID: &str =
-    "zamani.quantum.ir.timing";
+pub const TIMING_SCHEMA_ID: &str = "zamani.quantum.ir.timing";
 
 /// Stable schema identifier for an abstract resource.
-pub const RESOURCE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.resource";
+pub const RESOURCE_SCHEMA_ID: &str = "zamani.quantum.ir.resource";
 
 /// Stable schema identifier for a capability requirement.
-pub const CAPABILITY_SCHEMA_ID: &str =
-    "zamani.quantum.ir.capability";
+pub const CAPABILITY_SCHEMA_ID: &str = "zamani.quantum.ir.capability";
 
 /// Stable schema identifier for a mapping record.
-pub const MAPPING_SCHEMA_ID: &str =
-    "zamani.quantum.ir.mapping";
+pub const MAPPING_SCHEMA_ID: &str = "zamani.quantum.ir.mapping";
 
 /// Stable schema identifier for a schedule.
-pub const SCHEDULE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.schedule";
+pub const SCHEDULE_SCHEMA_ID: &str = "zamani.quantum.ir.schedule";
 
 /// Stable schema identifier for provenance.
-pub const PROVENANCE_SCHEMA_ID: &str =
-    "zamani.quantum.ir.provenance";
+pub const PROVENANCE_SCHEMA_ID: &str = "zamani.quantum.ir.provenance";
 
 /// Stable schema identifier for an extension object.
-pub const EXTENSION_SCHEMA_ID: &str =
-    "zamani.quantum.ir.extension";
+pub const EXTENSION_SCHEMA_ID: &str = "zamani.quantum.ir.extension";
 
 // =============================================================================
 // Schema registry view
@@ -1262,6 +1241,7 @@ pub static CORE_SCHEMA_IDS: [&str; 18] = [
 ///
 /// This function does not reject unknown schema IDs. Unknown schemas are a
 /// normal requirement for forward-compatible dialects and extensions.
+#[must_use]
 pub fn is_core_schema_id(id: &str) -> bool {
     let mut index = 0;
 
@@ -1379,10 +1359,7 @@ impl fmt::Display for SchemaError {
             }
 
             Self::InvalidSchemaId => {
-                write!(
-                    formatter,
-                    "schema identifier contains an invalid NUL byte"
-                )
+                write!(formatter, "schema identifier contains an invalid NUL byte")
             }
 
             Self::NoFields { schema } => {
@@ -1400,10 +1377,7 @@ impl fmt::Display for SchemaError {
             }
 
             Self::EmptyFieldName { schema } => {
-                write!(
-                    formatter,
-                    "schema `{schema}` contains an empty field name"
-                )
+                write!(formatter, "schema `{schema}` contains an empty field name")
             }
 
             Self::InvalidFieldName { schema, field } => {
@@ -1413,10 +1387,7 @@ impl fmt::Display for SchemaError {
                 )
             }
 
-            Self::DuplicateFieldId {
-                schema,
-                field_id,
-            } => {
+            Self::DuplicateFieldId { schema, field_id } => {
                 write!(
                     formatter,
                     "schema `{schema}` contains duplicate field ID {}",
@@ -1452,10 +1423,7 @@ impl fmt::Display for SchemaError {
                 )
             }
 
-            Self::UnknownField {
-                schema,
-                field_id,
-            } => {
+            Self::UnknownField { schema, field_id } => {
                 write!(
                     formatter,
                     "schema `{schema}` does not define field ID {}",
@@ -1473,26 +1441,25 @@ impl std::error::Error for SchemaError {}
 // =============================================================================
 
 /// Checks whether a reader schema can consume a writer schema.
-pub const fn is_schema_version_compatible(
-    reader: SchemaVersion,
-    writer: SchemaVersion,
-) -> bool {
+#[must_use]
+pub const fn is_schema_version_compatible(reader: SchemaVersion, writer: SchemaVersion) -> bool {
     reader.supports(writer)
 }
 
 /// Validates schema-version compatibility and returns a structured error when
 /// incompatible.
-pub fn require_schema_compatibility(
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: schema versions are incompatible.
+pub const fn require_schema_compatibility(
     reader: SchemaVersion,
     writer: SchemaVersion,
 ) -> Result<(), SchemaError> {
     if reader.supports(writer) {
         Ok(())
     } else {
-        Err(SchemaError::IncompatibleVersion {
-            reader,
-            writer,
-        })
+        Err(SchemaError::IncompatibleVersion { reader, writer })
     }
 }
 
@@ -1500,11 +1467,13 @@ pub fn require_schema_compatibility(
 ///
 /// This function is useful to downstream serialization modules because it
 /// avoids duplicating the current-version constant.
+#[must_use]
 pub const fn current_schema_version() -> SchemaVersion {
     CURRENT_SCHEMA_VERSION
 }
 
 /// Returns the stable schema namespace.
+#[must_use]
 pub const fn schema_namespace() -> &'static str {
     SCHEMA_NAMESPACE
 }
@@ -1519,6 +1488,10 @@ pub const fn schema_namespace() -> &'static str {
 /// integration tests.
 ///
 /// It performs no allocation and does not mutate global state.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] when `validate` fails.
 pub fn validate_core_schemas() -> Result<(), SchemaError> {
     DOCUMENT_SCHEMA.validate()?;
     PAYLOAD_SCHEMA.validate()?;
@@ -1573,6 +1546,7 @@ pub struct SchemaManifest {
 
 impl SchemaManifest {
     /// Returns the canonical manifest.
+    #[must_use]
     pub const fn current() -> Self {
         Self {
             namespace: SCHEMA_NAMESPACE,
@@ -1631,11 +1605,11 @@ pub const RESERVED_FIELD_ID_MIN: u32 = 1;
 pub const RESERVED_FIELD_ID_MAX: u32 = 1024;
 
 /// Returns whether a field ID is in the structural reserved range.
+#[must_use]
 pub const fn is_reserved_structural_field(id: FieldId) -> bool {
     let value = id.value();
 
-    value >= RESERVED_FIELD_ID_MIN
-        && value <= RESERVED_FIELD_ID_MAX
+    value >= RESERVED_FIELD_ID_MIN && value <= RESERVED_FIELD_ID_MAX
 }
 
 // =============================================================================
@@ -1646,6 +1620,10 @@ pub const fn is_reserved_structural_field(id: FieldId) -> bool {
 ///
 /// Schema identifiers are intentionally text-based so new dialects and
 /// extensions do not require modifying a central enum.
+///
+/// # Errors
+///
+/// Returns a [`SchemaError`] in these cases: the schema identifier was empty; schema identifier contains a prohibited NUL byte.
 pub fn validate_schema_id(id: &str) -> Result<(), SchemaError> {
     if id.is_empty() {
         return Err(SchemaError::EmptySchemaId);
@@ -1666,6 +1644,7 @@ pub fn validate_schema_id(id: &str) -> Result<(), SchemaError> {
 ///
 /// This function returns the immutable descriptor by reference and therefore
 /// does not allocate.
+#[must_use]
 pub const fn document_schema() -> &'static SchemaDescriptor {
     &DOCUMENT_SCHEMA
 }
@@ -1674,6 +1653,7 @@ pub const fn document_schema() -> &'static SchemaDescriptor {
 ///
 /// This function returns the immutable descriptor by reference and therefore
 /// does not allocate.
+#[must_use]
 pub const fn payload_schema() -> &'static SchemaDescriptor {
     &PAYLOAD_SCHEMA
 }
@@ -1688,10 +1668,7 @@ mod tests {
 
     #[test]
     fn current_schema_version_is_stable() {
-        assert_eq!(
-            CURRENT_SCHEMA_VERSION,
-            SchemaVersion::new(1, 0, 0)
-        );
+        assert_eq!(CURRENT_SCHEMA_VERSION, SchemaVersion::new(1, 0, 0));
     }
 
     #[test]
@@ -1829,17 +1806,12 @@ mod tests {
             .field_by_name("payload_checksum")
             .expect("checksum field must exist");
 
-        assert_eq!(
-            field.id,
-            FIELD_PAYLOAD_CHECKSUM
-        );
+        assert_eq!(field.id, FIELD_PAYLOAD_CHECKSUM);
     }
 
     #[test]
     fn unknown_schema_ids_are_allowed() {
-        assert!(!is_core_schema_id(
-            "zamani.quantum.future.architecture"
-        ));
+        assert!(!is_core_schema_id("zamani.quantum.future.architecture"));
     }
 
     #[test]
@@ -1861,61 +1833,32 @@ mod tests {
 
     #[test]
     fn structural_field_range_is_explicit() {
-        assert!(is_reserved_structural_field(
-            FieldId::new(1)
-        ));
+        assert!(is_reserved_structural_field(FieldId::new(1)));
 
-        assert!(is_reserved_structural_field(
-            FieldId::new(1024)
-        ));
+        assert!(is_reserved_structural_field(FieldId::new(1024)));
 
-        assert!(!is_reserved_structural_field(
-            FieldId::new(1025)
-        ));
+        assert!(!is_reserved_structural_field(FieldId::new(1025)));
     }
 
     #[test]
     fn schema_manifest_is_stable() {
         let manifest = SchemaManifest::current();
 
-        assert_eq!(
-            manifest.namespace,
-            SCHEMA_NAMESPACE
-        );
+        assert_eq!(manifest.namespace, SCHEMA_NAMESPACE);
 
-        assert_eq!(
-            manifest.document_schema,
-            DOCUMENT_SCHEMA_ID
-        );
+        assert_eq!(manifest.document_schema, DOCUMENT_SCHEMA_ID);
 
-        assert_eq!(
-            manifest.payload_schema,
-            PAYLOAD_SCHEMA_ID
-        );
+        assert_eq!(manifest.payload_schema, PAYLOAD_SCHEMA_ID);
 
-        assert_eq!(
-            manifest.version,
-            CURRENT_SCHEMA_VERSION
-        );
+        assert_eq!(manifest.version, CURRENT_SCHEMA_VERSION);
     }
 
     #[test]
     fn schema_ids_validate() {
-        assert!(
-            validate_schema_id(
-                "zamani.quantum.ir.example"
-            )
-            .is_ok()
-        );
+        assert!(validate_schema_id("zamani.quantum.ir.example").is_ok());
 
-        assert!(
-            validate_schema_id("")
-                .is_err()
-        );
+        assert!(validate_schema_id("").is_err());
 
-        assert!(
-            validate_schema_id("bad\0schema")
-                .is_err()
-        );
+        assert!(validate_schema_id("bad\0schema").is_err());
     }
 }

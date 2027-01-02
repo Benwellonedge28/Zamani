@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -140,9 +139,10 @@
 // files in this directory. Adding a new suite requires adding its source file
 // and defining its ownership and integration contract before registration.
 
-mod fixtures;
+mod compatibility;
 mod conformance;
 mod determinism;
-mod scalability;
+mod fixtures;
 mod malformed_input;
-mod compatibility;
+mod portability;
+mod scalability;

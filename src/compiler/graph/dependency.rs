@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -228,14 +227,8 @@
 //! to migrate immediately.
 
 use crate::compiler::context::dependency_context::{
-    CompilationUnit,
-    CompilationUnitId,
-    CompilationUnitKind,
-    DependencyContext,
-    DependencyContextBuilder,
-    DependencyEdge,
-    DependencyGraphError,
-    DependencyKind,
+    CompilationUnit, CompilationUnitId, CompilationUnitKind, DependencyContext,
+    DependencyContextBuilder, DependencyEdge, DependencyGraphError, DependencyKind,
 };
 
 /// Public API version of the compiler dependency graph facade.
@@ -245,43 +238,35 @@ use crate::compiler::context::dependency_context::{
 pub const DEPENDENCY_GRAPH_API_VERSION: u16 = 1;
 
 /// Stable compiler graph facade identity.
-pub const DEPENDENCY_GRAPH_MODULE_NAME: &str =
-    "zamani.compiler.graph.dependency";
+pub const DEPENDENCY_GRAPH_MODULE_NAME: &str = "zamani.compiler.graph.dependency";
 
 // ============================================================================
 // CANONICAL TYPE EXPORTS
 // ============================================================================
 
 /// Canonical compilation-unit identity.
-pub use crate::compiler::context::dependency_context::CompilationUnitId
-    as GraphUnitId;
+pub use crate::compiler::context::dependency_context::CompilationUnitId as GraphUnitId;
 
 /// Canonical compilation-unit classification.
-pub use crate::compiler::context::dependency_context::CompilationUnitKind
-    as GraphUnitKind;
+pub use crate::compiler::context::dependency_context::CompilationUnitKind as GraphUnitKind;
 
 /// Canonical compilation-unit description.
-pub use crate::compiler::context::dependency_context::CompilationUnit
-    as GraphUnit;
+pub use crate::compiler::context::dependency_context::CompilationUnit as GraphUnit;
 
 /// Canonical typed dependency relationship.
-pub use crate::compiler::context::dependency_context::DependencyEdge
-    as GraphEdge;
+pub use crate::compiler::context::dependency_context::DependencyEdge as GraphEdge;
 
 /// Canonical relationship classification.
-pub use crate::compiler::context::dependency_context::DependencyKind
-    as GraphEdgeKind;
+pub use crate::compiler::context::dependency_context::DependencyKind as GraphEdgeKind;
 
 /// Canonical graph error.
-pub use crate::compiler::context::dependency_context::DependencyGraphError
-    as GraphError;
+pub use crate::compiler::context::dependency_context::DependencyGraphError as GraphError;
 
 /// Canonical graph builder.
 ///
 /// The returned builder builds a DependencyContext, which remains the
 /// authoritative immutable graph representation.
-pub use crate::compiler::context::dependency_context::DependencyContextBuilder
-    as GraphBuilder;
+pub use crate::compiler::context::dependency_context::DependencyContextBuilder as GraphBuilder;
 
 // ============================================================================
 // GRAPH FACADE
@@ -333,9 +318,7 @@ impl DependencyGraph {
     ///
     /// Returns the canonical graph validation error when the graph
     /// contains invalid endpoints or ordering cycles.
-    pub fn from_context(
-        context: DependencyContext,
-    ) -> Result<Self, DependencyGraphError> {
+    pub fn from_context(context: DependencyContext) -> Result<Self, DependencyGraphError> {
         context.validate()?;
 
         Ok(Self { context })
@@ -378,40 +361,28 @@ impl DependencyGraph {
 
     /// Returns a compilation unit by identity.
     #[must_use]
-    pub fn unit(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<&CompilationUnit> {
+    pub fn unit(&self, id: &CompilationUnitId) -> Option<&CompilationUnit> {
         self.context.unit(id)
     }
 
     /// Returns all compilation units in deterministic identity order.
-    pub fn units(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CompilationUnit> {
+    pub fn units(&self) -> impl ExactSizeIterator<Item = &CompilationUnit> {
         self.context.units()
     }
 
     /// Returns all compilation-unit identities in deterministic order.
-    pub fn unit_ids(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CompilationUnitId> {
+    pub fn unit_ids(&self) -> impl ExactSizeIterator<Item = &CompilationUnitId> {
         self.context.unit_ids()
     }
 
     /// Returns all typed dependency edges in deterministic order.
-    pub fn edges(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &DependencyEdge> {
+    pub fn edges(&self) -> impl ExactSizeIterator<Item = &DependencyEdge> {
         self.context.edges()
     }
 
     /// Checks whether a compilation unit exists.
     #[must_use]
-    pub fn contains_unit(
-        &self,
-        id: &CompilationUnitId,
-    ) -> bool {
+    pub fn contains_unit(&self, id: &CompilationUnitId) -> bool {
         self.context.contains_unit(id)
     }
 
@@ -425,10 +396,7 @@ impl DependencyGraph {
     ///
     /// Returns None when the unit is unknown.
     #[must_use]
-    pub fn dependencies_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn dependencies_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.context.dependencies_of(id)
     }
 
@@ -438,10 +406,7 @@ impl DependencyGraph {
     ///
     /// Returns None when the unit is unknown.
     #[must_use]
-    pub fn dependents_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn dependents_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.context.dependents_of(id)
     }
 
@@ -456,10 +421,7 @@ impl DependencyGraph {
 
     /// Returns direct dependents that have compile-order relationships.
     #[must_use]
-    pub fn ordering_dependents_of(
-        &self,
-        id: &CompilationUnitId,
-    ) -> Option<Vec<CompilationUnitId>> {
+    pub fn ordering_dependents_of(&self, id: &CompilationUnitId) -> Option<Vec<CompilationUnitId>> {
         self.context.ordering_dependents_of(id)
     }
 
@@ -472,18 +434,12 @@ impl DependencyGraph {
         dependent: &CompilationUnitId,
         dependency: &CompilationUnitId,
     ) -> Vec<DependencyKind> {
-        self.context.relationships_between(
-            dependent,
-            dependency,
-        )
+        self.context.relationships_between(dependent, dependency)
     }
 
     /// Checks whether a particular typed edge exists.
     #[must_use]
-    pub fn contains_edge(
-        &self,
-        edge: &DependencyEdge,
-    ) -> bool {
+    pub fn contains_edge(&self, edge: &DependencyEdge) -> bool {
         self.context.contains_edge(edge)
     }
 
@@ -554,9 +510,7 @@ impl DependencyGraph {
     ///
     /// Returns DependencyGraphError::OrderingCycle when an ordering
     /// cycle prevents a complete dependency-first order.
-    pub fn dependency_first_order(
-        &self,
-    ) -> Result<Vec<CompilationUnitId>, DependencyGraphError> {
+    pub fn dependency_first_order(&self) -> Result<Vec<CompilationUnitId>, DependencyGraphError> {
         self.context.dependency_first_order()
     }
 
@@ -573,9 +527,7 @@ impl DependencyGraph {
     /// - Ordering-cycle detection.
     ///
     /// Non-ordering cycles are permitted.
-    pub fn validate(
-        &self,
-    ) -> Result<(), DependencyGraphError> {
+    pub fn validate(&self) -> Result<(), DependencyGraphError> {
         self.context.validate()
     }
 
@@ -613,23 +565,19 @@ mod tests {
     use super::*;
 
     fn unit_id(value: &str) -> CompilationUnitId {
-        CompilationUnitId::new(value)
-            .expect("valid compilation-unit identity")
+        CompilationUnitId::new(value).expect("valid compilation-unit identity")
     }
 
     fn unit(value: &str) -> CompilationUnit {
         CompilationUnit::new(
             unit_id(value),
-            CompilationUnitKind::new("source_module")
-                .expect("valid unit kind"),
+            CompilationUnitKind::new("source_module").expect("valid unit kind"),
             value,
         )
         .expect("valid compilation unit")
     }
 
-    fn graph_with_units(
-        identifiers: &[&str],
-    ) -> DependencyGraph {
+    fn graph_with_units(identifiers: &[&str]) -> DependencyGraph {
         let mut builder = DependencyContextBuilder::new();
 
         for identifier in identifiers {
@@ -638,10 +586,8 @@ mod tests {
                 .expect("unit registration");
         }
 
-        DependencyGraph::from_context(
-            builder.build().expect("canonical context"),
-        )
-        .expect("valid dependency graph")
+        DependencyGraph::from_context(builder.build().expect("canonical context"))
+            .expect("valid dependency graph")
     }
 
     #[test]
@@ -661,10 +607,7 @@ mod tests {
         assert_eq!(graph.unit_count(), 1);
         assert!(graph.contains_unit(&unit_id("application")));
 
-        assert_eq!(
-            graph.context().unit_count(),
-            graph.unit_count()
-        );
+        assert_eq!(graph.context().unit_count(), graph.unit_count());
     }
 
     #[test]
@@ -682,10 +625,8 @@ mod tests {
             )
             .expect("dependency");
 
-        let graph = DependencyGraph::from_context(
-            builder.build().expect("context"),
-        )
-        .expect("graph");
+        let graph =
+            DependencyGraph::from_context(builder.build().expect("context")).expect("graph");
 
         assert_eq!(
             graph.dependencies_of(&unit_id("application")),
@@ -722,10 +663,8 @@ mod tests {
             )
             .expect("edge");
 
-        let graph = DependencyGraph::from_context(
-            builder.build().expect("context"),
-        )
-        .expect("graph");
+        let graph =
+            DependencyGraph::from_context(builder.build().expect("context")).expect("graph");
 
         assert_eq!(
             graph.dependency_first_order().expect("order"),
@@ -760,15 +699,10 @@ mod tests {
             )
             .expect("edge");
 
-        let graph = DependencyGraph::from_context(
-            builder.build().expect("context"),
-        )
-        .expect("graph");
+        let graph =
+            DependencyGraph::from_context(builder.build().expect("context")).expect("graph");
 
-        assert_eq!(
-            graph.dependency_first_order().expect("order").len(),
-            2
-        );
+        assert_eq!(graph.dependency_first_order().expect("order").len(), 2);
 
         assert_eq!(
             graph.transitive_dependencies_of(&unit_id("first")),
@@ -780,15 +714,9 @@ mod tests {
     fn unknown_unit_queries_are_explicit() {
         let graph = graph_with_units(&["application"]);
 
-        assert_eq!(
-            graph.dependencies_of(&unit_id("missing")),
-            None
-        );
+        assert_eq!(graph.dependencies_of(&unit_id("missing")), None);
 
-        assert_eq!(
-            graph.dependents_of(&unit_id("missing")),
-            None
-        );
+        assert_eq!(graph.dependents_of(&unit_id("missing")), None);
     }
 
     #[test]
@@ -796,14 +724,9 @@ mod tests {
         let graph = graph_with_units(&["application"]);
         let clone = graph.clone();
 
-        assert_eq!(
-            graph.unit_count(),
-            clone.unit_count()
-        );
+        assert_eq!(graph.unit_count(), clone.unit_count());
 
-        assert!(
-            clone.contains_unit(&unit_id("application"))
-        );
+        assert!(clone.contains_unit(&unit_id("application")));
     }
 
     #[test]
@@ -814,10 +737,8 @@ mod tests {
 
         builder.add_unit(unit("second")).expect("unit");
 
-        let modified = DependencyGraph::from_context(
-            builder.build().expect("context"),
-        )
-        .expect("graph");
+        let modified =
+            DependencyGraph::from_context(builder.build().expect("context")).expect("graph");
 
         assert_eq!(graph.unit_count(), 1);
         assert_eq!(modified.unit_count(), 2);
@@ -825,21 +746,11 @@ mod tests {
 
     #[test]
     fn deterministic_unit_iteration_is_preserved() {
-        let graph = graph_with_units(&[
-            "zeta",
-            "alpha",
-            "middle",
-        ]);
+        let graph = graph_with_units(&["zeta", "alpha", "middle"]);
 
-        let identifiers: Vec<String> = graph
-            .unit_ids()
-            .map(|id| id.as_str().to_owned())
-            .collect();
+        let identifiers: Vec<String> = graph.unit_ids().map(|id| id.as_str().to_owned()).collect();
 
-        assert_eq!(
-            identifiers,
-            vec!["alpha", "middle", "zeta"]
-        );
+        assert_eq!(identifiers, vec!["alpha", "middle", "zeta"]);
     }
 
     #[test]

@@ -725,7 +725,6 @@
 //! If substantial mathematical logic appears here, it is almost certainly in
 //! the wrong layer.
 
-
 // =============================================================================
 // Metric family modules
 // =============================================================================
@@ -780,7 +779,6 @@ pub mod leakage;
 ///
 /// Owns logical-error, logical-fidelity, threshold, and overhead calculations.
 pub mod logical;
-
 
 // =============================================================================
 // Stable metric-family identifiers
@@ -849,6 +847,7 @@ pub const BUILTIN_METRIC_FAMILIES: [&str; BUILTIN_METRIC_FAMILY_COUNT] = [
 /// modules or function pointers. Registry ownership remains outside this
 /// module.
 #[inline]
+#[must_use]
 pub const fn builtin_metric_families() -> &'static [&'static str] {
     &BUILTIN_METRIC_FAMILIES
 }
@@ -858,23 +857,22 @@ pub const fn builtin_metric_families() -> &'static [&'static str] {
 /// Comparison is exact and case-sensitive. This prevents silently accepting
 /// misspelled metric-family identifiers at an API boundary.
 #[inline]
+#[must_use]
 pub fn is_builtin_metric_family(identifier: &str) -> bool {
-    match identifier {
+    matches!(
+        identifier,
         PROBABILITY_FAMILY
-        | FIDELITY_FAMILY
-        | GATE_ERROR_FAMILY
-        | READOUT_FAMILY
-        | RUNTIME_FAMILY
-        | THROUGHPUT_FAMILY
-        | RESOURCE_FAMILY
-        | STABILITY_FAMILY
-        | LEAKAGE_FAMILY
-        | LOGICAL_FAMILY => true,
-
-        _ => false,
-    }
+            | FIDELITY_FAMILY
+            | GATE_ERROR_FAMILY
+            | READOUT_FAMILY
+            | RUNTIME_FAMILY
+            | THROUGHPUT_FAMILY
+            | RESOURCE_FAMILY
+            | STABILITY_FAMILY
+            | LEAKAGE_FAMILY
+            | LOGICAL_FAMILY
+    )
 }
-
 
 // =============================================================================
 // Controlled prelude
@@ -895,19 +893,10 @@ pub fn is_builtin_metric_family(identifier: &str) -> bool {
 /// ```
 pub mod prelude {
     pub use super::{
-        fidelity,
-        gate_error,
-        leakage,
-        logical,
-        probability,
-        readout,
-        resource,
-        runtime,
-        stability,
+        fidelity, gate_error, leakage, logical, probability, readout, resource, runtime, stability,
         throughput,
     };
 }
-
 
 // =============================================================================
 // Compatibility aliases
@@ -948,7 +937,6 @@ pub use leakage as leakage_metrics;
 /// Compatibility namespace for logical metrics.
 pub use logical as logical_metrics;
 
-
 // =============================================================================
 // Architectural tests
 // =============================================================================
@@ -959,10 +947,7 @@ mod tests {
 
     #[test]
     fn builtin_metric_family_count_is_consistent() {
-        assert_eq!(
-            BUILTIN_METRIC_FAMILIES.len(),
-            BUILTIN_METRIC_FAMILY_COUNT
-        );
+        assert_eq!(BUILTIN_METRIC_FAMILIES.len(), BUILTIN_METRIC_FAMILY_COUNT);
     }
 
     #[test]

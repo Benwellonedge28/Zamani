@@ -11,7 +11,9 @@
 //!
 //! It deliberately builds on the foundational:
 //!
-//!     crate::quantum::resilience::model::Confidence
+//! ```text
+//! crate::quantum::resilience::model::Confidence
+//! ```
 //!
 //! rather than defining another normalized floating-point confidence type.
 //!
@@ -140,7 +142,7 @@
 
 use core::fmt;
 
-use crate::quantum::resilience::model::Confidence;
+use crate::quantum::resilience::model::confidence::Confidence;
 
 // =============================================================================
 // Schema
@@ -471,9 +473,7 @@ impl VerificationConfidenceAssessment {
     #[must_use]
     pub fn meets_requirement(self) -> bool {
         match (self.confidence, self.requirement) {
-            (Some(confidence), Some(requirement)) => {
-                requirement.is_satisfied_by(confidence)
-            }
+            (Some(confidence), Some(requirement)) => requirement.is_satisfied_by(confidence),
             _ => false,
         }
     }
@@ -556,16 +556,16 @@ impl fmt::Display for ConfidenceDecision {
 /// Stateless evaluator for verification confidence.
 ///
 /// The evaluator intentionally does not know about:
-//!
-//! - quantum topology;
-//! - qubit counts;
-//! - hardware providers;
-//! - QPU sizes;
-//! - routing;
-//! - scheduling;
-//! - optimization;
-//! - recovery implementation;
-//! - backend implementation.
+///
+/// - quantum topology;
+/// - qubit counts;
+/// - hardware providers;
+/// - QPU sizes;
+/// - routing;
+/// - scheduling;
+/// - optimization;
+/// - recovery implementation;
+/// - backend implementation.
 ///
 /// It only evaluates supplied verification evidence.
 ///
@@ -594,14 +594,9 @@ impl ConfidenceEvaluator {
     /// This prevents an unavailable measurement from being interpreted as
     /// low-confidence-but-usable evidence.
     #[must_use]
-    pub fn evaluate(
-        &self,
-        assessment: VerificationConfidenceAssessment,
-    ) -> ConfidenceDecision {
+    pub fn evaluate(&self, assessment: VerificationConfidenceAssessment) -> ConfidenceDecision {
         match assessment.status() {
-            EvidenceStatus::Failed | EvidenceStatus::Inconsistent => {
-                ConfidenceDecision::Rejected
-            }
+            EvidenceStatus::Failed | EvidenceStatus::Inconsistent => ConfidenceDecision::Rejected,
             EvidenceStatus::Unknown => ConfidenceDecision::Indeterminate,
             EvidenceStatus::Insufficient => ConfidenceDecision::Insufficient,
             EvidenceStatus::Available => {
@@ -690,6 +685,10 @@ impl ConfidenceEvaluator {
 /// mathematical model requires another aggregation rule must implement that
 /// rule in the appropriate domain-specific subsystem.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn minimum_confidence<I>(confidences: I) -> Option<Confidence>
 where
     I: IntoIterator<Item = Confidence>,
@@ -712,6 +711,10 @@ where
 ///
 /// `None` is returned when no confidence values are supplied.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn maximum_confidence<I>(confidences: I) -> Option<Confidence>
 where
     I: IntoIterator<Item = Confidence>,
@@ -738,6 +741,10 @@ where
 ///
 /// This function intentionally does not treat missing confidence as zero.
 #[must_use]
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
 pub fn confidence_meets_requirement(
     confidence: Option<Confidence>,
     requirement: ConfidenceRequirement,
@@ -792,8 +799,7 @@ mod tests {
 
     #[test]
     fn unknown_is_not_zero() {
-        let assessment =
-            VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
+        let assessment = VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
 
         assert_eq!(assessment.confidence(), None);
         assert!(!assessment.is_available());
@@ -810,16 +816,12 @@ mod tests {
 
         let evaluator = ConfidenceEvaluator::new();
 
-        assert_eq!(
-            evaluator.evaluate(assessment),
-            ConfidenceDecision::Rejected
-        );
+        assert_eq!(evaluator.evaluate(assessment), ConfidenceDecision::Rejected);
     }
 
     #[test]
     fn unknown_evidence_is_indeterminate() {
-        let assessment =
-            VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
+        let assessment = VerificationConfidenceAssessment::unknown(EvidenceSource::Result, None);
 
         let evaluator = ConfidenceEvaluator::new();
 

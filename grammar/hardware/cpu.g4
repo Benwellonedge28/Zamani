@@ -204,7 +204,7 @@ cpuDeclaration
     : cpuAnnotation*
       cpuVisibility?
       cpuModifier*
-      K_CPU
+      CPU
       IDENTIFIER
       cpuGenericParameters?
       cpuRequirementClause?
@@ -220,20 +220,20 @@ cpuDeclaration
  * ============================================================================ */
 
 cpuVisibility
-    : K_PUBLIC
-    | K_PRIVATE
-    | K_PROTECTED
-    | K_INTERNAL
+    : PUBLIC
+    | PRIVATE
+    | PROTECTED
+    | INTERNAL
     ;
 
 cpuModifier
-    : K_STATIC
-    | K_CONST
-    | K_EXTERN
-    | K_FINAL
-    | K_ABSTRACT
-    | K_SEALED
-    | K_PARTIAL
+    : STATIC
+    | CONST
+    | EXTERN
+    | FINAL
+    | ABSTRACT
+    | SEALED
+    | PARTIAL
     ;
 
 
@@ -265,9 +265,9 @@ cpuAnnotationArguments
 
 cpuAnnotationArgument
     : IDENTIFIER
-    | STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    | STRING
+    | INTEGER
+    | FLOAT
     | cpuQualifiedName
     | cpuExpression
     ;
@@ -285,13 +285,13 @@ cpuAnnotationArgument
  */
 
 cpuGenericParameters
-    : LT
+    : LESS
       cpuGenericParameter
       (
           COMMA
           cpuGenericParameter
       )*
-      GT
+      GREATER
     ;
 
 cpuGenericParameter
@@ -363,7 +363,7 @@ cpuItem
  * ============================================================================ */
 
 cpuArchitectureDecl
-    : K_ARCHITECTURE
+    : ARCHITECTURE
       cpuValue
       SEMICOLON
     ;
@@ -374,14 +374,14 @@ cpuArchitectureDecl
  * ============================================================================ */
 
 cpuIsaDecl
-    : K_ISA
+    : ISA
       cpuQualifiedName
       cpuVersionSpec?
       SEMICOLON
     ;
 
 cpuIsaExtensionDecl
-    : K_EXTENSION
+    : EXTENSION
       cpuQualifiedName
       cpuVersionSpec?
       cpuFeatureSet?
@@ -389,7 +389,7 @@ cpuIsaExtensionDecl
     ;
 
 cpuFeatureDecl
-    : K_FEATURE
+    : FEATURE
       cpuQualifiedName
       cpuFeatureValue?
       SEMICOLON
@@ -421,13 +421,13 @@ cpuFeatureValue
  * ============================================================================ */
 
 cpuVersionSpec
-    : K_VERSION
+    : VERSION_KW
       cpuVersionValue
     ;
 
 cpuVersionValue
-    : STRING_LITERAL
-    | INTEGER_LITERAL
+    : STRING
+    | INTEGER
     | cpuQualifiedName
     | cpuExpression
     ;
@@ -442,26 +442,26 @@ cpuVersionValue
  */
 
 cpuExecutionResourceDecl
-    : K_EXECUTION
-      K_RESOURCE
+    : EXECUTION
+      RESOURCE
       IDENTIFIER?
       cpuResourceBody
     ;
 
 cpuProcessingResourceDecl
-    : K_PROCESSING
-      K_RESOURCE
+    : PROCESSING
+      RESOURCE
       IDENTIFIER?
       cpuResourceBody
     ;
 
 cpuCoreResourceDecl
-    : K_CORE
+    : CORE
       cpuResourceDeclarationBody
     ;
 
 cpuThreadResourceDecl
-    : K_THREAD
+    : THREAD
       cpuResourceDeclarationBody
     ;
 
@@ -477,27 +477,27 @@ cpuResourceBody
     ;
 
 cpuResourceProperty
-    : K_COUNT
+    : COUNT_KW
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_WIDTH
+    | WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_THROUGHPUT
+    | THROUGHPUT
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       cpuExpression
       SEMICOLON
@@ -517,7 +517,7 @@ cpuResourceProperty
  */
 
 cpuRegisterResourceDecl
-    : K_REGISTER
+    : REGISTER
       IDENTIFIER?
       cpuRegisterBody
     ;
@@ -529,27 +529,27 @@ cpuRegisterBody
     ;
 
 cpuRegisterProperty
-    : K_COUNT
+    : COUNT_KW
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_WIDTH
+    | WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_CLASS
+    | CLASS
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_ALIAS
+    | ALIAS
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       cpuExpression
       SEMICOLON
@@ -577,7 +577,7 @@ cpuRegisterProperty
  */
 
 cpuVectorCapabilityDecl
-    : K_VECTOR
+    : VECTOR
       IDENTIFIER?
       cpuVectorBody
     ;
@@ -589,32 +589,32 @@ cpuVectorBody
     ;
 
 cpuVectorProperty
-    : K_WIDTH
+    : WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_MINIMUM
+    | MINIMUM
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_MAXIMUM
+    | MAXIMUM
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_ELEMENT
+    | ELEMENT
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_LANES
+    | LANES
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
@@ -624,7 +624,7 @@ cpuVectorProperty
     ;
 
 cpuScalarCapabilityDecl
-    : K_SCALAR
+    : SCALAR
       IDENTIFIER?
       cpuCapabilityBody
     ;
@@ -649,7 +649,7 @@ cpuScalarCapabilityDecl
  */
 
 cpuCacheDecl
-    : K_CACHE
+    : CACHE
       IDENTIFIER?
       cpuCacheBody
     ;
@@ -661,43 +661,43 @@ cpuCacheBody
     ;
 
 cpuCacheProperty
-    : K_SIZE
+    : SIZE
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_LINE
-      K_SIZE
+    | LINE
+      SIZE
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_ASSOCIATIVITY
+    | ASSOCIATIVITY
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_BANDWIDTH
+    | BANDWIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_POLICY
+    | POLICY
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_COHERENT
+    | COHERENT
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
 
-    | K_SHARED
+    | SHARED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
@@ -712,8 +712,8 @@ cpuCacheProperty
  * ============================================================================ */
 
 cpuMemoryHierarchyDecl
-    : K_MEMORY
-      K_HIERARCHY
+    : MEMORY
+      HIERARCHY
       IDENTIFIER?
       cpuMemoryHierarchyBody
     ;
@@ -737,8 +737,8 @@ cpuMemoryHierarchyItem
  * ============================================================================ */
 
 cpuMemoryInterfaceDecl
-    : K_MEMORY
-      K_INTERFACE
+    : MEMORY
+      INTERFACE
       IDENTIFIER?
       cpuMemoryInterfaceBody
     ;
@@ -750,37 +750,37 @@ cpuMemoryInterfaceBody
     ;
 
 cpuMemoryInterfaceProperty
-    : K_WIDTH
+    : WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_BANDWIDTH
+    | BANDWIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_LATENCY
+    | LATENCY
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_ADDRESS
+    | ADDRESS
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_DATA
+    | DATA
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_PROTOCOL
+    | PROTOCOL
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_COHERENT
+    | COHERENT
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
@@ -795,7 +795,7 @@ cpuMemoryInterfaceProperty
  * ============================================================================ */
 
 cpuAtomicDecl
-    : K_ATOMIC
+    : ATOMIC
       IDENTIFIER?
       cpuAtomicBody?
       SEMICOLON?
@@ -808,22 +808,22 @@ cpuAtomicBody
     ;
 
 cpuAtomicProperty
-    : K_WIDTH
+    : WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_ORDER
+    | ORDER
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SCOPE
+    | SCOPE
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
@@ -838,7 +838,7 @@ cpuAtomicProperty
  * ============================================================================ */
 
 cpuOrderingDecl
-    : K_ORDERING
+    : ORDERING
       IDENTIFIER?
       cpuOrderingBody
     ;
@@ -850,17 +850,17 @@ cpuOrderingBody
     ;
 
 cpuOrderingProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
 
-    | K_MODEL
+    | MODEL
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SCOPE
+    | SCOPE
       ASSIGN
       cpuQualifiedName
       SEMICOLON
@@ -875,7 +875,7 @@ cpuOrderingProperty
  * ============================================================================ */
 
 cpuCoherencyDecl
-    : K_COHERENCY
+    : COHERENCY
       IDENTIFIER?
       cpuCoherencyBody
     ;
@@ -887,22 +887,22 @@ cpuCoherencyBody
     ;
 
 cpuCoherencyProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
 
-    | K_MODEL
+    | MODEL
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SCOPE
+    | SCOPE
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_PROTOCOL
+    | PROTOCOL
       ASSIGN
       cpuQualifiedName
       SEMICOLON
@@ -917,7 +917,7 @@ cpuCoherencyProperty
  * ============================================================================ */
 
 cpuInterruptDecl
-    : K_INTERRUPT
+    : INTERRUPT
       IDENTIFIER?
       cpuCapabilityBody
     ;
@@ -928,7 +928,7 @@ cpuInterruptDecl
  * ============================================================================ */
 
 cpuPrivilegeDecl
-    : K_PRIVILEGE
+    : PRIVILEGE
       IDENTIFIER?
       cpuPrivilegeBody
     ;
@@ -940,17 +940,17 @@ cpuPrivilegeBody
     ;
 
 cpuPrivilegeProperty
-    : K_LEVEL
+    : LEVEL
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_MODE
+    | MODE
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
@@ -965,7 +965,7 @@ cpuPrivilegeProperty
  * ============================================================================ */
 
 cpuVirtualizationDecl
-    : K_VIRTUALIZATION
+    : VIRTUALIZATION
       IDENTIFIER?
       cpuCapabilityBody
     ;
@@ -976,7 +976,7 @@ cpuVirtualizationDecl
  * ============================================================================ */
 
 cpuSecurityDecl
-    : K_SECURITY
+    : SECURITY
       IDENTIFIER?
       cpuSecurityBody
     ;
@@ -988,16 +988,16 @@ cpuSecurityBody
     ;
 
 cpuSecurityProperty
-    : K_FEATURE
+    : FEATURE
       cpuQualifiedName
       SEMICOLON
 
-    | K_SUPPORTED
+    | SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
 
-    | K_LEVEL
+    | LEVEL
       ASSIGN
       cpuQualifiedName
       SEMICOLON
@@ -1015,25 +1015,25 @@ cpuSecurityProperty
  */
 
 cpuPerformanceDecl
-    : K_PERFORMANCE
+    : PERFORMANCE
       IDENTIFIER?
       cpuMetricBody
     ;
 
 cpuLatencyDecl
-    : K_LATENCY
+    : LATENCY
       IDENTIFIER?
       cpuMetricBody
     ;
 
 cpuEnergyDecl
-    : K_ENERGY
+    : ENERGY
       IDENTIFIER?
       cpuMetricBody
     ;
 
 cpuReliabilityDecl
-    : K_RELIABILITY
+    : RELIABILITY
       IDENTIFIER?
       cpuMetricBody
     ;
@@ -1045,32 +1045,32 @@ cpuMetricBody
     ;
 
 cpuMetricProperty
-    : K_VALUE
+    : VALUE
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_MINIMUM
+    | MINIMUM
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_MAXIMUM
+    | MAXIMUM
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_TARGET
+    | TARGET
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_UNIT
+    | UNIT
       ASSIGN
       cpuQualifiedName
       SEMICOLON
 
-    | K_SCOPE
+    | SCOPE
       ASSIGN
       cpuQualifiedName
       SEMICOLON
@@ -1090,14 +1090,14 @@ cpuMetricProperty
  */
 
 cpuRequirementClause
-    : K_REQUIRES
+    : REQUIRES
       LBRACE
       cpuRequirement*
       RBRACE
     ;
 
 cpuRequirementDecl
-    : K_REQUIRES
+    : REQUIRES
       cpuRequirement
       SEMICOLON
     ;
@@ -1128,21 +1128,21 @@ cpuPropertyRequirement
  */
 
 cpuCapabilityClause
-    : K_CAPABILITIES
+    : CAPABILITIES
       LBRACE
       cpuCapabilityDecl*
       RBRACE
     ;
 
 cpuCapabilityDecl
-    : K_CAPABILITY
+    : CAPABILITY
       cpuQualifiedName
       cpuCapabilityValue?
       SEMICOLON
     ;
 
 cpuCapabilityReference
-    : K_CAPABILITY
+    : CAPABILITY
       LPAREN
       cpuQualifiedName
       RPAREN
@@ -1160,27 +1160,27 @@ cpuCapabilityBody
     ;
 
 cpuCapabilityProperty
-    : K_SUPPORTED
+    : SUPPORTED
       ASSIGN
       cpuBooleanExpression
       SEMICOLON
 
-    | K_VERSION
+    | VERSION_KW
       ASSIGN
       cpuVersionValue
       SEMICOLON
 
-    | K_WIDTH
+    | WIDTH
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_COUNT
+    | COUNT_KW
       ASSIGN
       cpuExpression
       SEMICOLON
 
-    | K_CAPACITY
+    | CAPACITY
       ASSIGN
       cpuExpression
       SEMICOLON
@@ -1199,7 +1199,7 @@ cpuCapabilityProperty
  */
 
 cpuConstraintDecl
-    : K_CONSTRAINT
+    : CONSTRAINT
       IDENTIFIER?
       cpuConstraintBody
     ;
@@ -1232,7 +1232,7 @@ cpuConstraint
  */
 
 cpuPreferenceDecl
-    : K_PREFERENCE
+    : PREFERENCE
       IDENTIFIER?
       cpuPreferenceBody
     ;
@@ -1260,7 +1260,7 @@ cpuPreference
  */
 
 cpuResourceDecl
-    : K_RESOURCE
+    : RESOURCE
       IDENTIFIER?
       cpuResourceBody
     ;
@@ -1276,7 +1276,7 @@ cpuResourceDecl
  */
 
 cpuTargetDecl
-    : K_TARGET
+    : TARGET
       cpuQualifiedName
       cpuTargetBody?
       SEMICOLON?
@@ -1302,7 +1302,7 @@ cpuTargetProperty
  * ============================================================================ */
 
 cpuParameterDecl
-    : K_PARAMETER
+    : PARAMETER
       IDENTIFIER
       (
           COLON
@@ -1316,7 +1316,7 @@ cpuParameterDecl
     ;
 
 cpuConstantDecl
-    : K_CONST
+    : CONST
       IDENTIFIER
       COLON
       cpuTypeReference
@@ -1365,7 +1365,7 @@ cpuPropertyEntry
  */
 
 cpuCompositionDecl
-    : K_COMPOSE
+    : COMPOSE
       IDENTIFIER?
       LBRACE
       cpuCompositionItem*
@@ -1385,9 +1385,9 @@ cpuCompositionItem
  */
 
 cpuConnectionDecl
-    : K_CONNECT
+    : CONNECT
       cpuQualifiedName
-      ARROW
+      THIN_ARROW
       cpuQualifiedName
       cpuConnectionBody?
       SEMICOLON?
@@ -1411,7 +1411,7 @@ cpuConnectionProperty
  */
 
 cpuAssertion
-    : K_ASSERT
+    : ASSERT
       LPAREN
       cpuBooleanExpression
       RPAREN
@@ -1425,10 +1425,10 @@ cpuAssertion
  */
 
 cpuUsingDecl
-    : K_USING
+    : USING_KW
       cpuQualifiedName
       (
-          K_AS
+          AS
           IDENTIFIER
       )?
       SEMICOLON
@@ -1450,12 +1450,12 @@ cpuTypeReference
     ;
 
 cpuPrimitiveType
-    : K_INT
-    | K_FLOAT
-    | K_BOOL
-    | K_STR
-    | K_STRING
-    | K_CHAR
+    : INT
+    | FLOAT
+    | BOOL_TYPE
+    | STR_TYPE
+    | STRING
+    | CHAR
     ;
 
 
@@ -1479,17 +1479,17 @@ cpuQualifiedName
  */
 
 cpuValue
-    : STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : STRING
+    | INTEGER
+    | FLOAT
     | cpuBooleanLiteral
     | cpuQualifiedName
     | cpuExpression
     ;
 
 cpuBooleanLiteral
-    : K_TRUE
-    | K_FALSE
+    : TRUE
+    | FALSE
     ;
 
 
@@ -1528,7 +1528,7 @@ cpuExpression
 cpuConditionalExpression
     : cpuLogicalOrExpression
       (
-          QUESTION
+          '?'
           cpuExpression
           COLON
           cpuExpression
@@ -1629,7 +1629,7 @@ cpuMultiplicativeExpression
           (
               STAR
             | SLASH
-            | PERCENT
+            | MODULO
           )
           cpuUnaryExpression
       )*
@@ -1639,7 +1639,7 @@ cpuUnaryExpression
     : (
           PLUS
         | MINUS
-        | EXCLAMATION
+        | '!'
         | TILDE
       )
       cpuUnaryExpression
@@ -1680,9 +1680,9 @@ cpuArgumentList
     ;
 
 cpuLiteral
-    : INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
+    : INTEGER
+    | FLOAT
+    | STRING
     | cpuBooleanLiteral
     ;
 

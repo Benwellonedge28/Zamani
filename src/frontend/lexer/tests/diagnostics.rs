@@ -65,12 +65,7 @@
 use super::super::config::{LexerLimits, ResourceLimit};
 use super::super::cursor::CursorPosition;
 use super::super::diagnostics::{
-    Diagnostic,
-    DiagnosticBag,
-    DiagnosticCode,
-    DiagnosticSeverity,
-    LabelKind,
-    PushOutcome,
+    Diagnostic, DiagnosticBag, DiagnosticCode, DiagnosticSeverity, LabelKind, PushOutcome,
 };
 use super::super::span::{Span, SpanError};
 
@@ -99,12 +94,7 @@ fn diagnostic(
     Diagnostic::new(code, severity, message, span(start, end))
 }
 
-fn lexical_error(
-    code: DiagnosticCode,
-    message: &str,
-    start: usize,
-    end: usize,
-) -> Diagnostic {
+fn lexical_error(code: DiagnosticCode, message: &str, start: usize, end: usize) -> Diagnostic {
     Diagnostic::error(code, message, span(start, end))
 }
 
@@ -227,11 +217,7 @@ fn severity_classifies_errors_consistently() {
 fn diagnostic_constructors_assign_the_expected_severity() {
     let source_span = span(0, 1);
 
-    let note = Diagnostic::note(
-        DiagnosticCode::Other,
-        "additional information",
-        source_span,
-    );
+    let note = Diagnostic::note(DiagnosticCode::Other, "additional information", source_span);
 
     let warning = Diagnostic::warning(
         DiagnosticCode::InvalidCharacter,
@@ -284,10 +270,7 @@ fn display_contains_machine_code_and_human_message() {
 
 #[test]
 fn diagnostic_preserves_its_primary_source_span() {
-    let source_span = Span::new(
-        position(4, 2, 3),
-        position(9, 2, 8),
-    );
+    let source_span = Span::new(position(4, 2, 3), position(9, 2, 8));
 
     let item = Diagnostic::error(
         DiagnosticCode::InvalidIdentifier,
@@ -320,31 +303,19 @@ fn zero_width_eof_diagnostics_are_supported() {
 
 #[test]
 fn span_construction_rejects_reversed_byte_ranges() {
-    let result = Span::try_new(
-        position(9, 1, 10),
-        position(4, 1, 5),
-    );
+    let result = Span::try_new(position(9, 1, 10), position(4, 1, 5));
 
     assert!(matches!(
         result,
-        Err(SpanError::ReversedByteRange {
-            start: 9,
-            end: 4
-        })
+        Err(SpanError::ReversedByteRange { start: 9, end: 4 })
     ));
 }
 
 #[test]
 fn span_construction_rejects_reversed_positions() {
-    let result = Span::try_new(
-        position(4, 2, 1),
-        position(9, 1, 10),
-    );
+    let result = Span::try_new(position(4, 2, 1), position(9, 1, 10));
 
-    assert!(matches!(
-        result,
-        Err(SpanError::ReversedPositionRange)
-    ));
+    assert!(matches!(result, Err(SpanError::ReversedPositionRange)));
 }
 
 #[test]
@@ -470,9 +441,8 @@ fn diagnostic_help_is_optional_and_preserved() {
 
     assert_eq!(without_help.help(), None);
 
-    let with_help = without_help.with_help(
-        "check the operator spelling in the lexical specification",
-    );
+    let with_help =
+        without_help.with_help("check the operator spelling in the lexical specification");
 
     assert_eq!(
         with_help.help(),
@@ -503,49 +473,22 @@ fn diagnostic_metadata_supports_unicode_messages() {
 
 #[test]
 fn deterministic_ordering_uses_source_offsets_first() {
-    let later = lexical_error(
-        DiagnosticCode::InvalidCharacter,
-        "later",
-        20,
-        21,
-    );
+    let later = lexical_error(DiagnosticCode::InvalidCharacter, "later", 20, 21);
 
-    let earlier = lexical_error(
-        DiagnosticCode::InvalidString,
-        "earlier",
-        2,
-        3,
-    );
+    let earlier = lexical_error(DiagnosticCode::InvalidString, "earlier", 2, 3);
 
-    assert!(
-        earlier.deterministic_cmp(&later).is_lt()
-    );
+    assert!(earlier.deterministic_cmp(&later).is_lt());
 
-    assert!(
-        later.deterministic_cmp(&earlier).is_gt()
-    );
+    assert!(later.deterministic_cmp(&earlier).is_gt());
 }
 
 #[test]
 fn deterministic_ordering_breaks_ties_consistently() {
-    let first = lexical_error(
-        DiagnosticCode::InvalidCharacter,
-        "same location",
-        4,
-        6,
-    );
+    let first = lexical_error(DiagnosticCode::InvalidCharacter, "same location", 4, 6);
 
-    let second = lexical_error(
-        DiagnosticCode::InvalidString,
-        "same location",
-        4,
-        6,
-    );
+    let second = lexical_error(DiagnosticCode::InvalidString, "same location", 4, 6);
 
-    assert_ne!(
-        first.deterministic_cmp(&second),
-        core::cmp::Ordering::Equal
-    );
+    assert_ne!(first.deterministic_cmp(&second), core::cmp::Ordering::Equal);
 
     assert_eq!(
         first.deterministic_cmp(&second),
@@ -564,19 +507,9 @@ fn diagnostic_bag_sorts_deterministically() {
         9,
     ));
 
-    bag.push(lexical_error(
-        DiagnosticCode::InvalidNumber,
-        "first",
-        0,
-        1,
-    ));
+    bag.push(lexical_error(DiagnosticCode::InvalidNumber, "first", 0, 1));
 
-    bag.push(lexical_error(
-        DiagnosticCode::InvalidString,
-        "second",
-        3,
-        4,
-    ));
+    bag.push(lexical_error(DiagnosticCode::InvalidString, "second", 3, 4));
 
     assert_eq!(bag.diagnostics()[0].message(), "third");
 
@@ -608,10 +541,7 @@ fn repeated_diagnostic_construction_produces_equal_values() {
     .with_help("correct the literal");
 
     assert_eq!(first, second);
-    assert_eq!(
-        first.deterministic_cmp(&second),
-        core::cmp::Ordering::Equal
-    );
+    assert_eq!(first.deterministic_cmp(&second), core::cmp::Ordering::Equal);
 }
 
 // ---------------------------------------------------------------------------
@@ -653,22 +583,12 @@ fn bounded_bag_retains_up_to_its_configured_limit() {
     );
 
     assert_eq!(
-        bag.push(lexical_error(
-            DiagnosticCode::InvalidNumber,
-            "second",
-            2,
-            3,
-        )),
+        bag.push(lexical_error(DiagnosticCode::InvalidNumber, "second", 2, 3,)),
         PushOutcome::Added
     );
 
     assert_eq!(
-        bag.push(lexical_error(
-            DiagnosticCode::InvalidString,
-            "third",
-            4,
-            5,
-        )),
+        bag.push(lexical_error(DiagnosticCode::InvalidString, "third", 4, 5,)),
         PushOutcome::LimitReached
     );
 
@@ -682,12 +602,7 @@ fn bounded_bag_does_not_evict_earlier_diagnostics() {
     let limit = ResourceLimit::at_most(1).expect("nonzero limit");
     let mut bag = DiagnosticBag::new(limit);
 
-    let first = lexical_error(
-        DiagnosticCode::InvalidCharacter,
-        "first diagnostic",
-        0,
-        1,
-    );
+    let first = lexical_error(DiagnosticCode::InvalidCharacter, "first diagnostic", 0, 1);
 
     assert_eq!(bag.push(first.clone()), PushOutcome::Added);
 
@@ -726,9 +641,7 @@ fn dropped_diagnostic_count_tracks_rejected_entries() {
 
 #[test]
 fn push_if_permitted_reports_retention_success() {
-    let mut bag = DiagnosticBag::new(
-        ResourceLimit::at_most(1).expect("nonzero limit"),
-    );
+    let mut bag = DiagnosticBag::new(ResourceLimit::at_most(1).expect("nonzero limit"));
 
     assert!(bag.push_if_permitted(lexical_error(
         DiagnosticCode::InvalidCharacter,
@@ -737,12 +650,7 @@ fn push_if_permitted_reports_retention_success() {
         1,
     )));
 
-    assert!(!bag.push_if_permitted(lexical_error(
-        DiagnosticCode::InvalidString,
-        "second",
-        2,
-        3,
-    )));
+    assert!(!bag.push_if_permitted(lexical_error(DiagnosticCode::InvalidString, "second", 2, 3,)));
 
     assert_eq!(bag.len(), 1);
     assert_eq!(bag.dropped_count(), 1);
@@ -779,12 +687,7 @@ fn error_count_excludes_notes_and_warnings() {
         3,
     ));
 
-    bag.push(lexical_error(
-        DiagnosticCode::InvalidNumber,
-        "error",
-        4,
-        5,
-    ));
+    bag.push(lexical_error(DiagnosticCode::InvalidNumber, "error", 4, 5));
 
     bag.push(Diagnostic::fatal(
         DiagnosticCode::InternalInvariant,
@@ -842,9 +745,7 @@ fn clear_resets_entries_and_truncation_but_preserves_limit() {
 
 #[test]
 fn extend_respects_the_receiving_bags_retention_policy() {
-    let mut destination = DiagnosticBag::new(
-        ResourceLimit::at_most(2).expect("nonzero limit"),
-    );
+    let mut destination = DiagnosticBag::new(ResourceLimit::at_most(2).expect("nonzero limit"));
 
     let incoming = [
         lexical_error(DiagnosticCode::InvalidCharacter, "one", 0, 1),
@@ -862,9 +763,7 @@ fn extend_respects_the_receiving_bags_retention_policy() {
 
 #[test]
 fn aggregation_does_not_silently_merge_source_bag_truncation() {
-    let mut source = DiagnosticBag::new(
-        ResourceLimit::at_most(1).expect("nonzero limit"),
-    );
+    let mut source = DiagnosticBag::new(ResourceLimit::at_most(1).expect("nonzero limit"));
 
     source.push(lexical_error(
         DiagnosticCode::InvalidCharacter,
@@ -908,7 +807,7 @@ fn resource_limits_distinguish_unlimited_and_bounded_policies() {
     assert!(unlimited.permits(usize::MAX));
 
     assert!(bounded.is_bounded());
-    assert_eq!(bounded.bound().map(|value| value.get()), Some(4));
+    assert_eq!(bounded.bound().map(std::num::NonZero::get), Some(4));
     assert!(bounded.permits(4));
     assert!(!bounded.permits(5));
     assert!(bounded.is_exceeded_by(5));
@@ -935,8 +834,7 @@ fn lexer_limits_can_be_unlimited_without_changing_language_semantics() {
 #[test]
 fn diagnostic_bag_can_be_constructed_from_lexer_limits() {
     let mut limits = LexerLimits::unlimited();
-    limits.diagnostics =
-        ResourceLimit::at_most(2).expect("nonzero limit");
+    limits.diagnostics = ResourceLimit::at_most(2).expect("nonzero limit");
 
     let mut bag = DiagnosticBag::from_limits(&limits);
 
@@ -949,20 +847,10 @@ fn diagnostic_bag_can_be_constructed_from_lexer_limits() {
         1,
     ));
 
-    bag.push(lexical_error(
-        DiagnosticCode::InvalidNumber,
-        "second",
-        2,
-        3,
-    ));
+    bag.push(lexical_error(DiagnosticCode::InvalidNumber, "second", 2, 3));
 
     assert_eq!(
-        bag.push(lexical_error(
-            DiagnosticCode::InvalidString,
-            "third",
-            4,
-            5,
-        )),
+        bag.push(lexical_error(DiagnosticCode::InvalidString, "third", 4, 5,)),
         PushOutcome::LimitReached
     );
 
@@ -988,12 +876,7 @@ fn diagnostic_codes_are_not_bound_to_a_hardware_domain() {
     ];
 
     for message in samples {
-        let item = lexical_error(
-            DiagnosticCode::InvalidCharacter,
-            message,
-            0,
-            1,
-        );
+        let item = lexical_error(DiagnosticCode::InvalidCharacter, message, 0, 1);
 
         assert_eq!(item.code(), DiagnosticCode::InvalidCharacter);
         assert_eq!(item.code_str(), "LEX001");
@@ -1023,14 +906,10 @@ fn diagnostics_do_not_encode_artificial_hardware_capacities() {
 fn diagnostic_primary_span_remains_authoritative_with_extra_context() {
     let primary = span(10, 13);
 
-    let item = Diagnostic::error(
-        DiagnosticCode::InvalidOperator,
-        "invalid operator",
-        primary,
-    )
-    .with_secondary_label(span(0, 4), "related source")
-    .with_note("operator spelling is invalid")
-    .with_help("check the operator registry");
+    let item = Diagnostic::error(DiagnosticCode::InvalidOperator, "invalid operator", primary)
+        .with_secondary_label(span(0, 4), "related source")
+        .with_note("operator spelling is invalid")
+        .with_help("check the operator registry");
 
     assert_eq!(item.primary_span(), primary);
     assert_eq!(item.labels().len(), 1);
@@ -1058,8 +937,5 @@ fn diagnostics_can_be_cloned_and_aggregated_without_changing_identity() {
 
     assert_eq!(bag.len(), 1);
     assert_eq!(bag.diagnostics()[0], original);
-    assert_eq!(
-        bag.diagnostics()[0].code_str(),
-        original.code_str()
-    );
+    assert_eq!(bag.diagnostics()[0].code_str(), original.code_str());
 }

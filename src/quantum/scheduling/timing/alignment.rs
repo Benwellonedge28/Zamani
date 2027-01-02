@@ -167,9 +167,10 @@ impl AlignmentKind {
 ///
 /// Alignment itself must not silently change a schedule. The caller chooses
 /// whether a shift is permitted.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum AlignmentMode {
     /// Reject an unaligned value.
+    #[default]
     Strict,
 
     /// Round toward the nearest legal point.
@@ -183,12 +184,6 @@ pub enum AlignmentMode {
 
     /// Move to the last legal point at or before the requested value.
     Floor,
-}
-
-impl Default for AlignmentMode {
-    fn default() -> Self {
-        Self::Strict
-    }
 }
 
 /// Semantic domain to which an alignment rule applies.
@@ -323,6 +318,10 @@ impl AlignmentRule {
     /// The conversion to/from the scheduler's public `TimePoint` is kept
     /// outside this module so that this module does not duplicate the
     /// canonical time representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentError`] when the input violates this function's preconditions.
     pub fn is_aligned_attoseconds(&self, attoseconds: u128) -> AlignmentResult<bool> {
         if self.is_none() {
             return Ok(true);
@@ -339,6 +338,10 @@ impl AlignmentRule {
     ///
     /// For `Ceil`, `Floor`, and `Nearest`, the returned value is the legal
     /// target-grid point selected by the requested mode.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentError`] in these cases: A strict alignment rule rejected a time; exact arithmetic exceeded the representable range; or when `is_aligned_attoseconds`, `floor_attoseconds` or `ceil_attoseconds` fails.
     pub fn align_attoseconds(&self, attoseconds: u128) -> AlignmentResult<u128> {
         if self.is_none() {
             return Ok(attoseconds);
@@ -404,6 +407,10 @@ impl AlignmentRule {
     ///
     /// This is useful to the scheduler because the scheduler can account for
     /// the shift as idle time instead of silently changing operation timing.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentError`] in these cases: exact arithmetic exceeded the representable range; or when `ceil_attoseconds` fails.
     pub fn ceil_shift_attoseconds(&self, attoseconds: u128) -> AlignmentResult<u128> {
         let aligned = self
             .resolution
@@ -417,6 +424,10 @@ impl AlignmentRule {
 
     /// Returns the amount by which a time would move when aligned using floor
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentError`] in these cases: exact arithmetic exceeded the representable range; or when `floor_attoseconds` fails.
     pub fn floor_shift_attoseconds(&self, attoseconds: u128) -> AlignmentResult<u128> {
         let aligned = self
             .resolution
@@ -578,7 +589,7 @@ impl AlignmentProfile {
 
     /// Returns `true` when the profile contains no active restrictions.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operation.is_none()
             && self.control.is_none()
             && self.acquisition.is_none()
@@ -681,7 +692,7 @@ impl OperationAlignment {
 
     /// Returns whether no alignment is required.
     #[must_use]
-    pub fn is_unrestricted(&self) -> bool {
+    pub const fn is_unrestricted(&self) -> bool {
         self.start.is_none() && self.end.is_none() && self.duration.is_none()
     }
 
@@ -696,6 +707,10 @@ impl OperationAlignment {
     ///
     /// It does not check dependency or resource constraints. Those belong to
     /// the corresponding scheduler verification modules.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AlignmentError`] in these cases: the requested interval is invalid; exact arithmetic exceeded the representable range; operation start violates alignment; operation end violates alignment; operation duration violates alignment; or when `is_aligned_attoseconds` fails.
     pub fn validate_interval(
         &self,
         start_attoseconds: u128,
@@ -748,6 +763,10 @@ impl OperationAlignment {
 /// This structure makes shifts explicit. The scheduler can therefore account
 /// for alignment-induced idle time and explain why an operation moved.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "field names follow the domain vocabulary"
+)]
 pub struct AlignedInterval {
     original_start_attoseconds: u128,
     original_end_attoseconds: u128,
@@ -800,21 +819,21 @@ impl AlignedInterval {
 
     /// Amount by which the start moved later.
     #[must_use]
-    pub fn start_shift_attoseconds(self) -> Option<u128> {
+    pub const fn start_shift_attoseconds(self) -> Option<u128> {
         self.aligned_start_attoseconds
             .checked_sub(self.original_start_attoseconds)
     }
 
     /// Amount by which the end moved later.
     #[must_use]
-    pub fn end_shift_attoseconds(self) -> Option<u128> {
+    pub const fn end_shift_attoseconds(self) -> Option<u128> {
         self.aligned_end_attoseconds
             .checked_sub(self.original_end_attoseconds)
     }
 
     /// Returns the aligned duration.
     #[must_use]
-    pub fn duration_attoseconds(self) -> Option<u128> {
+    pub const fn duration_attoseconds(self) -> Option<u128> {
         self.aligned_end_attoseconds
             .checked_sub(self.aligned_start_attoseconds)
     }
@@ -844,6 +863,10 @@ impl AlignedInterval {
 ///
 /// A transformation pass may intentionally change duration, but that should
 /// be implemented in `transformations/`, not here.
+///
+/// # Errors
+///
+/// Returns an [`AlignmentError`] in these cases: the requested interval is invalid; exact arithmetic exceeded the representable range; aligning the end would implicitly alter the operation duration; operation duration violates alignment; or when `align_attoseconds` or `is_aligned_attoseconds` fails.
 pub fn align_interval(
     requirements: &OperationAlignment,
     start_attoseconds: u128,
@@ -861,7 +884,19 @@ pub fn align_interval(
         .ok_or(AlignmentError::ArithmeticOverflow)?;
 
     let aligned_start = match requirements.start {
-        Some(rule) => rule.align_attoseconds(start_attoseconds)?,
+        Some(rule) => rule
+            .align_attoseconds(start_attoseconds)
+            .map_err(|error| match error {
+                AlignmentError::UnalignedTime {
+                    attoseconds,
+                    domain,
+                    ..
+                } => AlignmentError::UnalignedStart {
+                    attoseconds,
+                    domain,
+                },
+                other => other,
+            })?,
         None => start_attoseconds,
     };
 
@@ -870,7 +905,20 @@ pub fn align_interval(
         .ok_or(AlignmentError::ArithmeticOverflow)?;
 
     if let Some(rule) = requirements.end {
-        let candidate_end = rule.align_attoseconds(aligned_end)?;
+        // A strict end rule reports the interval's end, not a bare time.
+        let candidate_end = rule
+            .align_attoseconds(aligned_end)
+            .map_err(|error| match error {
+                AlignmentError::UnalignedTime {
+                    attoseconds,
+                    domain,
+                    ..
+                } => AlignmentError::UnalignedEnd {
+                    attoseconds,
+                    domain,
+                },
+                other => other,
+            })?;
 
         if candidate_end != aligned_end {
             // We intentionally do not silently change operation duration.
@@ -1048,10 +1096,10 @@ impl core::fmt::Display for AlignmentError {
 
 impl std::error::Error for AlignmentError {}
 
-impl From<super::resolution::ResolutionError> for AlignmentError {
-    fn from(error: super::resolution::ResolutionError) -> Self {
+impl From<super::resolution::TimingResolutionError> for AlignmentError {
+    fn from(error: super::resolution::TimingResolutionError) -> Self {
         match error {
-            super::resolution::ResolutionError::ArithmeticOverflow => {
+            super::resolution::TimingResolutionError::ArithmeticOverflow => {
                 Self::ArithmeticOverflow
             }
 
@@ -1067,8 +1115,7 @@ mod tests {
     use super::*;
 
     fn resolution(value: u128) -> TimingResolution {
-        TimingResolution::from_attoseconds(value)
-            .expect("test resolution must be valid")
+        TimingResolution::attoseconds(value).expect("test resolution must be valid")
     }
 
     #[test]
@@ -1117,10 +1164,7 @@ mod tests {
             AlignmentMode::Ceil,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(17).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(17).expect("valid"), 20);
     }
 
     #[test]
@@ -1132,10 +1176,7 @@ mod tests {
             AlignmentMode::Floor,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(17).expect("valid"),
-            10
-        );
+        assert_eq!(rule.align_attoseconds(17).expect("valid"), 10);
     }
 
     #[test]
@@ -1147,21 +1188,12 @@ mod tests {
             AlignmentMode::Nearest,
         );
 
-        assert_eq!(
-            rule.align_attoseconds(14).expect("valid"),
-            10
-        );
+        assert_eq!(rule.align_attoseconds(14).expect("valid"), 10);
 
         // Tie resolves upward.
-        assert_eq!(
-            rule.align_attoseconds(15).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(15).expect("valid"), 20);
 
-        assert_eq!(
-            rule.align_attoseconds(16).expect("valid"),
-            20
-        );
+        assert_eq!(rule.align_attoseconds(16).expect("valid"), 20);
     }
 
     #[test]
@@ -1173,10 +1205,7 @@ mod tests {
             AlignmentMode::Ceil,
         );
 
-        assert_eq!(
-            rule.ceil_shift_attoseconds(65).expect("valid"),
-            63
-        );
+        assert_eq!(rule.ceil_shift_attoseconds(65).expect("valid"), 63);
     }
 
     #[test]
@@ -1218,8 +1247,7 @@ mod tests {
             AlignmentMode::Ceil,
         ));
 
-        let result = align_interval(&requirement, 17, 27)
-            .expect("alignment should succeed");
+        let result = align_interval(&requirement, 17, 27).expect("alignment should succeed");
 
         assert_eq!(result.original_start_attoseconds(), 17);
         assert_eq!(result.original_end_attoseconds(), 27);
@@ -1260,8 +1288,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(AlignmentError::DurationWouldChange { .. })
-                | Err(AlignmentError::UnalignedEnd { .. })
+            Err(AlignmentError::DurationWouldChange { .. } | AlignmentError::UnalignedEnd { .. })
         ));
     }
 

@@ -297,7 +297,7 @@ options {
  */
 
 hdlParameterDeclaration
-    : K_PARAMETER
+    : PARAMETER
       identifier
       hdlParameterTypeClause?
       hdlParameterDefaultClause?
@@ -317,7 +317,7 @@ hdlParameterDeclaration
  */
 
 hdlLocalParameterDeclaration
-    : K_LOCALPARAM
+    : LOCALPARAM
       identifier
       hdlParameterTypeClause?
       ASSIGN
@@ -384,8 +384,8 @@ hdlParameterDefaultClause
  */
 
 hdlParameterConstraintClause
-    : K_REQUIRES hdlExpression
-    | K_WHERE hdlExpression
+    : REQUIRES hdlExpression
+    | WHERE hdlExpression
     ;
 
 
@@ -421,11 +421,11 @@ hdlParameterDomain
  */
 
 hdlParameterRangeDomain
-    : K_IN hdlParameterRangeExpression
+    : IN hdlParameterRangeExpression
     ;
 
 hdlParameterRangeExpression
-    : hdlExpression RANGE hdlExpression
+    : hdlExpression RANGE_KW hdlExpression
     ;
 
 
@@ -445,7 +445,7 @@ hdlParameterRangeExpression
  */
 
 hdlParameterSetDomain
-    : K_IN
+    : IN
       LBRACE
       hdlParameterSetElementList?
       RBRACE
@@ -470,7 +470,7 @@ hdlParameterSetElementList
  */
 
 hdlParameterPredicateDomain
-    : K_WHERE hdlExpression
+    : WHERE hdlExpression
     ;
 
 
@@ -485,7 +485,7 @@ hdlParameterPredicateDomain
  */
 
 hdlParameterBlock
-    : K_PARAMETERS
+    : PARAMETERS
       LBRACE
       hdlParameterBlockItem*
       RBRACE
@@ -531,8 +531,8 @@ hdlParameterReference
  */
 
 hdlParameterAliasDeclaration
-    : K_PARAMETER
-      K_ALIAS
+    : PARAMETER
+      ALIAS
       identifier
       ASSIGN
       hdlParameterReference
@@ -593,7 +593,7 @@ hdlParameterBindingList
  */
 
 hdlParameterMap
-    : K_PARAMETERS
+    : PARAMETERS
       LBRACE
       hdlParameterBindingList?
       RBRACE
@@ -616,7 +616,7 @@ hdlParameterMap
  */
 
 hdlParameterOverride
-    : K_WITH
+    : WITH
       LBRACE
       hdlParameterBindingList?
       RBRACE
@@ -638,9 +638,9 @@ hdlParameterOverride
  */
 
 hdlParameterSpecialization
-    : LESS_THAN
+    : LESS
       hdlParameterBindingList?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -691,7 +691,7 @@ hdlParameterRelation
     ;
 
 hdlParameterRelationBlock
-    : K_RELATIONS
+    : RELATIONS
       LBRACE
       hdlParameterRelationEntry*
       RBRACE
@@ -726,7 +726,7 @@ hdlParameterRelationEntry
  */
 
 hdlParameterRequirementBlock
-    : K_REQUIRES
+    : REQUIRES
       LBRACE
       hdlParameterRequirementEntry*
       RBRACE
@@ -748,7 +748,7 @@ hdlParameterRequirementEntry
  */
 
 hdlParameterGuaranteeBlock
-    : K_ENSURES
+    : ENSURES
       LBRACE
       hdlParameterGuaranteeEntry*
       RBRACE
@@ -819,7 +819,7 @@ hdlAnnotatedParameterDeclaration
  */
 
 hdlParameterGroup
-    : K_PARAMETER_GROUP
+    : PARAMETER_GROUP
       identifier?
       LBRACE
       hdlParameterGroupMember*
@@ -850,7 +850,7 @@ hdlParameterGroupMember
  */
 
 hdlParameterElaborationBlock
-    : K_ELABORATES
+    : ELABORATES
       LBRACE
       hdlParameterElaborationEntry*
       RBRACE
@@ -919,7 +919,7 @@ hdlParameterList
  */
 
 hdlResourceParameterDeclaration
-    : K_PARAMETER
+    : PARAMETER
       identifier
       COLON
       hdlTypeExpression
@@ -940,7 +940,7 @@ hdlResourceParameterDeclaration
  */
 
 hdlCapabilityParameterDeclaration
-    : K_PARAMETER
+    : PARAMETER
       identifier
       COLON
       hdlTypeExpression
@@ -961,7 +961,7 @@ hdlCapabilityParameterDeclaration
  */
 
 hdlTargetParameterDeclaration
-    : K_PARAMETER
+    : PARAMETER
       identifier
       COLON
       hdlTypeExpression

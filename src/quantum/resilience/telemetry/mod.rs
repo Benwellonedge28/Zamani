@@ -620,13 +620,18 @@ pub mod metric;
 /// Trace identity remains distinct from event and metric identity.
 pub mod trace;
 
+/// src/quantum/resilience/telemetry/collector.rs.
+pub mod collector;
+
+/// src/quantum/resilience/telemetry/exporter.rs.
+pub mod exporter;
+
 /// Stable namespace for the telemetry subsystem.
 ///
 /// This alias intentionally does not duplicate or flatten child-module APIs.
 /// It exists only as a compile-time-visible marker for documentation and
 /// downstream tooling that needs to reason about the telemetry boundary.
-pub const TELEMETRY_MODULE_PATH: &str =
-    "crate::quantum::resilience::telemetry";
+pub const TELEMETRY_MODULE_PATH: &str = "crate::quantum::resilience::telemetry";
 
 /// Current telemetry module contract version.
 ///
@@ -647,8 +652,8 @@ mod tests {
         let _ = metric::TELEMETRY_METRIC_SCHEMA_ID;
 
         // The modules themselves are the API boundary for health and trace.
-        let _health_module = health::module_path;
-        let _trace_module = trace::module_path;
+        let _ = core::any::type_name::<health::HealthObservationId>();
+        let _ = core::any::type_name::<trace::TraceId>();
     }
 
     #[test]

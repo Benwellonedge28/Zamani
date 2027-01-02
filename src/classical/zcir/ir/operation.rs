@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -124,18 +123,11 @@
 
 /// Canonical operation representation and operation-local error types.
 pub use crate::zuir::ir::operation::{
-    OpaqueOperationPayload,
-    OperationError,
-    OperationResultType,
-    ZuirOperation,
+    OpaqueOperationPayload, OperationError, OperationResultType, ZuirOperation,
 };
 
 /// Canonical operand representation and operand-local errors.
-pub use crate::zuir::ir::operand::{
-    OperandError,
-    OperandResult,
-    OperationOperand,
-};
+pub use crate::zuir::ir::operand::{OperandError, OperandResult, OperationOperand};
 
 /// Canonical typed result representation.
 pub use crate::zuir::ir::result::OperationValueResult;
@@ -246,17 +238,11 @@ mod tests {
     fn result_values_must_be_unique_within_an_operation() {
         let mut op = operation();
 
-        op.add_result(ZcirOperationValueResult::new(
-            value_id(20),
-            type_id(1),
-        ))
-        .expect("first result should be accepted");
+        op.add_result(ZcirOperationValueResult::new(value_id(20), type_id(1)))
+            .expect("first result should be accepted");
 
         let error = op
-            .add_result(ZcirOperationValueResult::new(
-                value_id(20),
-                type_id(2),
-            ))
+            .add_result(ZcirOperationValueResult::new(value_id(20), type_id(2)))
             .expect_err("duplicate result value must be rejected");
 
         assert_eq!(error, ZcirOperationError::DuplicateResult(value_id(20)));

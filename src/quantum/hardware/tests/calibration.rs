@@ -2,7 +2,9 @@
 //!
 //! Production conformance tests for:
 //!
-//!     crate::quantum::hardware::calibration
+//! ```text
+//! crate::quantum::hardware::calibration
+//! ```
 //!
 //! # Purpose
 //!
@@ -27,7 +29,9 @@
 //!
 //! This file depends only on the public calibration API:
 //!
-//!     crate::quantum::hardware::calibration
+//! ```text
+//! crate::quantum::hardware::calibration
+//! ```
 //!
 //! It must NOT depend on:
 //!

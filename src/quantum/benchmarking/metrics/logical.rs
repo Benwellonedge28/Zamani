@@ -167,12 +167,7 @@
 //! No modification to `core::metric` is required because the repository
 //! already defines the logical metric kinds required by this module.
 
-use crate::quantum::benchmarking::core::metric::{
-    Metric,
-    MetricKind,
-    MetricResult,
-    MetricUnit,
-};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricResult, MetricUnit};
 
 const ZERO: f64 = 0.0;
 const ONE: f64 = 1.0;
@@ -192,62 +187,42 @@ const MIN_DISTANCE: u64 = 1;
 /// The canonical `Metric` type is deliberately used as the returned scientific
 /// value. Additional experimental metadata belongs to the benchmark result
 /// and provenance layers rather than being duplicated here.
-fn metric(
-    kind: MetricKind,
-    unit: MetricUnit,
-    value: f64,
-) -> MetricResult<Metric> {
+fn metric(kind: MetricKind, unit: MetricUnit, value: f64) -> MetricResult<Metric> {
     Metric::new(kind, unit, value)
 }
 
 /// Validates a finite normalized probability.
-fn validate_probability(
-    value: f64,
-    name: &'static str,
-) -> Result<f64, LogicalMetricError> {
+fn validate_probability(value: f64, name: &'static str) -> Result<f64, LogicalMetricError> {
     if !value.is_finite() {
-        return Err(LogicalMetricError::NonFinite {
-            field: name,
-            value,
-        });
+        return Err(LogicalMetricError::NonFinite { field: name, value });
     }
 
     if !(ZERO..=ONE).contains(&value) {
-        return Err(LogicalMetricError::OutOfUnitInterval {
-            field: name,
-            value,
-        });
+        return Err(LogicalMetricError::OutOfUnitInterval { field: name, value });
     }
 
     Ok(value)
 }
 
 /// Validates a finite non-negative quantity.
-fn validate_non_negative(
-    value: f64,
-    name: &'static str,
-) -> Result<f64, LogicalMetricError> {
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
+fn validate_non_negative(value: f64, name: &'static str) -> Result<f64, LogicalMetricError> {
     if !value.is_finite() {
-        return Err(LogicalMetricError::NonFinite {
-            field: name,
-            value,
-        });
+        return Err(LogicalMetricError::NonFinite { field: name, value });
     }
 
     if value < ZERO {
-        return Err(LogicalMetricError::Negative {
-            field: name,
-            value,
-        });
+        return Err(LogicalMetricError::Negative { field: name, value });
     }
 
     Ok(value)
 }
 
 /// Validates a positive duration in seconds.
-fn validate_positive_seconds(
-    seconds: f64,
-) -> Result<f64, LogicalMetricError> {
+fn validate_positive_seconds(seconds: f64) -> Result<f64, LogicalMetricError> {
     if !seconds.is_finite() {
         return Err(LogicalMetricError::NonFinite {
             field: "seconds",
@@ -266,7 +241,7 @@ fn validate_positive_seconds(
 }
 
 /// Validates a positive integer resource count.
-fn validate_positive_count(
+const fn validate_positive_count(
     value: u64,
     field: &'static str,
 ) -> Result<u64, LogicalMetricError> {
@@ -278,18 +253,16 @@ fn validate_positive_count(
 }
 
 /// Validates a correction-round count.
-fn validate_rounds(rounds: u64) -> Result<u64, LogicalMetricError> {
+const fn validate_rounds(rounds: u64) -> Result<u64, LogicalMetricError> {
     if rounds < MIN_ROUNDS {
-        return Err(LogicalMetricError::ZeroCount {
-            field: "rounds",
-        });
+        return Err(LogicalMetricError::ZeroCount { field: "rounds" });
     }
 
     Ok(rounds)
 }
 
 /// Validates code distance.
-fn validate_distance(distance: u64) -> Result<u64, LogicalMetricError> {
+const fn validate_distance(distance: u64) -> Result<u64, LogicalMetricError> {
     if distance < MIN_DISTANCE {
         return Err(LogicalMetricError::ZeroCount {
             field: "code_distance",
@@ -300,17 +273,11 @@ fn validate_distance(distance: u64) -> Result<u64, LogicalMetricError> {
 }
 
 /// Validates an error count against a trial count.
-fn validate_error_count(
-    errors: u64,
-    trials: u64,
-) -> Result<(), LogicalMetricError> {
+fn validate_error_count(errors: u64, trials: u64) -> Result<(), LogicalMetricError> {
     validate_positive_count(trials, "trials")?;
 
     if errors > trials {
-        return Err(LogicalMetricError::ErrorsExceedTrials {
-            errors,
-            trials,
-        });
+        return Err(LogicalMetricError::ErrorsExceedTrials { errors, trials });
     }
 
     Ok(())
@@ -325,104 +292,60 @@ fn validate_error_count(
 #[derive(Debug, Clone, PartialEq)]
 pub enum LogicalMetricError {
     /// A floating-point input was NaN or infinite.
-    NonFinite {
-        field: &'static str,
-        value: f64,
-    },
+    NonFinite { field: &'static str, value: f64 },
 
     /// A normalized probability was outside `[0, 1]`.
-    OutOfUnitInterval {
-        field: &'static str,
-        value: f64,
-    },
+    OutOfUnitInterval { field: &'static str, value: f64 },
 
     /// A quantity that cannot be negative was negative.
-    Negative {
-        field: &'static str,
-        value: f64,
-    },
+    Negative { field: &'static str, value: f64 },
 
     /// A quantity requiring a positive value was zero or negative.
-    NotPositive {
-        field: &'static str,
-        value: f64,
-    },
+    NotPositive { field: &'static str, value: f64 },
 
     /// An integer count was zero.
-    ZeroCount {
-        field: &'static str,
-    },
+    ZeroCount { field: &'static str },
 
     /// Number of logical errors exceeded number of trials.
-    ErrorsExceedTrials {
-        errors: u64,
-        trials: u64,
-    },
+    ErrorsExceedTrials { errors: u64, trials: u64 },
 
     /// The symmetric logical-channel conversion cannot represent the input.
-    SymmetricModelDomain {
-        logical_failure_probability: f64,
-    },
+    SymmetricModelDomain { logical_failure_probability: f64 },
 
     /// The mathematical transformation produced an invalid value.
-    InvalidDerivedValue {
-        metric: &'static str,
-        value: f64,
-    },
+    InvalidDerivedValue { metric: &'static str, value: f64 },
 
     /// A division would overflow or become non-finite.
-    NumericalFailure {
-        operation: &'static str,
-    },
+    NumericalFailure { operation: &'static str },
 }
 
 impl std::fmt::Display for LogicalMetricError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NonFinite { field, value } => {
-                write!(formatter, "{} is non-finite: {}", field, value)
+                write!(formatter, "{field} is non-finite: {value}")
             }
 
             Self::OutOfUnitInterval { field, value } => {
-                write!(
-                    formatter,
-                    "{} must be in [0, 1], got {}",
-                    field, value
-                )
+                write!(formatter, "{field} must be in [0, 1], got {value}")
             }
 
             Self::Negative { field, value } => {
-                write!(
-                    formatter,
-                    "{} cannot be negative, got {}",
-                    field, value
-                )
+                write!(formatter, "{field} cannot be negative, got {value}")
             }
 
             Self::NotPositive { field, value } => {
-                write!(
-                    formatter,
-                    "{} must be positive, got {}",
-                    field, value
-                )
+                write!(formatter, "{field} must be positive, got {value}")
             }
 
             Self::ZeroCount { field } => {
-                write!(
-                    formatter,
-                    "{} must be greater than zero",
-                    field
-                )
+                write!(formatter, "{field} must be greater than zero")
             }
 
             Self::ErrorsExceedTrials { errors, trials } => {
                 write!(
                     formatter,
-                    "logical error count {} exceeds trial count {}",
-                    errors, trials
+                    "logical error count {errors} exceeds trial count {trials}"
                 )
             }
 
@@ -431,26 +354,20 @@ impl std::fmt::Display for LogicalMetricError {
             } => {
                 write!(
                     formatter,
-                    "logical failure probability {} is outside the \
-                     symmetric two-state conversion domain",
-                    logical_failure_probability
+                    "logical failure probability {logical_failure_probability} is outside the \
+                     symmetric two-state conversion domain"
                 )
             }
 
             Self::InvalidDerivedValue { metric, value } => {
                 write!(
                     formatter,
-                    "derived metric '{}' produced invalid value {}",
-                    metric, value
+                    "derived metric '{metric}' produced invalid value {value}"
                 )
             }
 
             Self::NumericalFailure { operation } => {
-                write!(
-                    formatter,
-                    "numerical failure during '{}'",
-                    operation
-                )
+                write!(formatter, "numerical failure during '{operation}'")
             }
         }
     }
@@ -474,29 +391,34 @@ pub struct LogicalErrorObservation {
 
 impl LogicalErrorObservation {
     /// Creates a validated logical-error observation.
-    pub fn new(
-        errors: u64,
-        trials: u64,
-    ) -> Result<Self, LogicalMetricError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] when `validate_error_count` fails.
+    pub fn new(errors: u64, trials: u64) -> Result<Self, LogicalMetricError> {
         validate_error_count(errors, trials)?;
 
         Ok(Self { errors, trials })
     }
 
     /// Returns the empirical logical failure probability.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability(&self) -> f64 {
         self.errors as f64 / self.trials as f64
     }
 
     /// Converts the observation into a canonical logical-error-rate metric.
-    pub fn metric(&self) -> MetricResult<Metric> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] when the counts do not form a valid
+    /// probability.
+    pub fn metric(&self) -> Result<Metric, LogicalMetricError> {
         logical_error_rate_from_counts(self.errors, self.trials)
-            .map_err(|error| {
-                crate::quantum::benchmarking::core::metric::MetricError::InvalidValue {
-                    field: "logical_error_rate",
-                    reason: error.to_string(),
-                }
-            })
     }
 }
 
@@ -515,18 +437,22 @@ pub struct LogicalErrorMeasurement {
 
 impl LogicalErrorMeasurement {
     /// Creates a complete logical-error measurement.
-    pub fn new(
-        errors: u64,
-        trials: u64,
-    ) -> Result<Self, LogicalMetricError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; or when `logical_error_rate_from_counts` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn new(errors: u64, trials: u64) -> Result<Self, LogicalMetricError> {
         let observation = LogicalErrorObservation::new(errors, trials)?;
-        let metric = logical_error_rate_from_counts(errors, trials)
-            .map_err(|error| {
-                LogicalMetricError::InvalidDerivedValue {
-                    metric: "logical_error_rate",
-                    value: error.to_string().len() as f64,
-                }
-            })?;
+        let metric = logical_error_rate_from_counts(errors, trials).map_err(|error| {
+            LogicalMetricError::InvalidDerivedValue {
+                metric: "logical_error_rate",
+                value: error.to_string().len() as f64,
+            }
+        })?;
 
         Ok(Self {
             observation,
@@ -543,6 +469,14 @@ impl LogicalErrorMeasurement {
 ///
 /// This is an empirical probability. It does not imply a per-cycle error
 /// rate when the experiment contains multiple error-correction rounds.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] when `validate_error_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn logical_error_probability_from_counts(
     logical_errors: u64,
     trials: u64,
@@ -558,12 +492,15 @@ pub fn logical_error_probability_from_counts(
 ///
 /// The metric is an empirical logical failure probability over the supplied
 /// trial definition.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `logical_error_probability_from_counts` fails.
 pub fn logical_error_rate_from_counts(
     logical_errors: u64,
     trials: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        logical_error_probability_from_counts(logical_errors, trials)?;
+    let probability = logical_error_probability_from_counts(logical_errors, trials)?;
 
     metric(
         MetricKind::LogicalErrorRate,
@@ -583,11 +520,14 @@ pub fn logical_error_rate_from_counts(
 ///
 /// This should be used only when the protocol defines fidelity as the
 /// complement of its accepted logical-failure event.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `validate_probability` fails.
 pub fn logical_fidelity_from_error_probability(
     logical_error_probability: f64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        validate_probability(logical_error_probability, "logical_error_probability")?;
+    let probability = validate_probability(logical_error_probability, "logical_error_probability")?;
 
     let fidelity = ONE - probability;
 
@@ -602,12 +542,15 @@ pub fn logical_fidelity_from_error_probability(
 }
 
 /// Calculates logical fidelity directly from failure counts.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] when `logical_error_probability_from_counts` fails.
 pub fn logical_fidelity_from_counts(
     logical_errors: u64,
     trials: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        logical_error_probability_from_counts(logical_errors, trials)?;
+    let probability = logical_error_probability_from_counts(logical_errors, trials)?;
 
     logical_fidelity_from_error_probability(probability)
 }
@@ -626,14 +569,25 @@ pub fn logical_fidelity_from_counts(
 /// This is a model-dependent conversion. It should not be used when the
 /// experiment's logical noise is known to violate the symmetric two-state
 /// assumption.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the symmetric logical-channel conversion cannot represent the input; A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_rounds` or `validate_probability` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn logical_error_per_cycle_from_failure_probability(
     logical_failure_probability: f64,
     rounds: u64,
 ) -> Result<f64, LogicalMetricError> {
     validate_rounds(rounds)?;
 
-    let p_l =
-        validate_probability(logical_failure_probability, "logical_failure_probability")?;
+    let p_l = validate_probability(logical_failure_probability, "logical_failure_probability")?;
 
     if p_l >= ONE {
         return Err(LogicalMetricError::SymmetricModelDomain {
@@ -674,19 +628,18 @@ pub fn logical_error_per_cycle_from_failure_probability(
 ///
 /// This preserves the distinction between the total experiment failure
 /// probability and the per-cycle error probability.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `logical_error_probability_from_counts` or `logical_error_per_cycle_from_failure_probability` fails.
 pub fn logical_error_per_cycle_from_counts(
     logical_errors: u64,
     trials: u64,
     rounds: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        logical_error_probability_from_counts(logical_errors, trials)?;
+    let probability = logical_error_probability_from_counts(logical_errors, trials)?;
 
-    let per_cycle =
-        logical_error_per_cycle_from_failure_probability(
-            probability,
-            rounds,
-        )?;
+    let per_cycle = logical_error_per_cycle_from_failure_probability(probability, rounds)?;
 
     metric(
         MetricKind::LogicalErrorRate,
@@ -704,15 +657,16 @@ pub fn logical_error_per_cycle_from_counts(
 /// This function exists separately from the count-based version so existing
 /// QEC protocols that already performed statistical analysis do not need to
 /// reconstruct raw counts.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `logical_error_per_cycle_from_failure_probability` fails.
 pub fn logical_error_per_cycle_metric(
     logical_failure_probability: f64,
     rounds: u64,
 ) -> Result<Metric, LogicalMetricError> {
     let per_cycle =
-        logical_error_per_cycle_from_failure_probability(
-            logical_failure_probability,
-            rounds,
-        )?;
+        logical_error_per_cycle_from_failure_probability(logical_failure_probability, rounds)?;
 
     metric(
         MetricKind::LogicalErrorRate,
@@ -726,15 +680,15 @@ pub fn logical_error_per_cycle_metric(
 
 /// Calculates decoder failure probability from decoder failures and decoding
 /// attempts.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `logical_error_probability_from_counts` fails.
 pub fn decoder_failure_probability_from_counts(
     decoder_failures: u64,
     decoding_attempts: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        logical_error_probability_from_counts(
-            decoder_failures,
-            decoding_attempts,
-        )?;
+    let probability = logical_error_probability_from_counts(decoder_failures, decoding_attempts)?;
 
     metric(
         MetricKind::DecoderFailureProbability,
@@ -750,12 +704,15 @@ pub fn decoder_failure_probability_from_counts(
 ///
 /// This function does not define how a physical error was detected. The
 /// caller must provide the protocol-defined physical error events.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `logical_error_probability_from_counts` fails.
 pub fn physical_error_rate_from_counts(
     physical_errors: u64,
     trials: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    let probability =
-        logical_error_probability_from_counts(physical_errors, trials)?;
+    let probability = logical_error_probability_from_counts(physical_errors, trials)?;
 
     metric(
         MetricKind::PhysicalErrorRate,
@@ -784,15 +741,17 @@ pub fn physical_error_rate_from_counts(
 ///
 /// Values below `1` indicate logical suppression for the supplied experiment.
 /// This function does not estimate an asymptotic threshold.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_probability` fails.
 pub fn logical_to_physical_error_ratio(
     logical_error_rate: f64,
     physical_error_rate: f64,
 ) -> Result<Metric, LogicalMetricError> {
-    let logical =
-        validate_probability(logical_error_rate, "logical_error_rate")?;
+    let logical = validate_probability(logical_error_rate, "logical_error_rate")?;
 
-    let physical =
-        validate_probability(physical_error_rate, "physical_error_rate")?;
+    let physical = validate_probability(physical_error_rate, "physical_error_rate")?;
 
     if physical == ZERO {
         if logical == ZERO {
@@ -834,15 +793,17 @@ pub fn logical_to_physical_error_ratio(
 /// ```
 ///
 /// Equality is not considered suppression.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] when `validate_probability` fails.
 pub fn is_below_pseudothreshold(
     logical_error_rate: f64,
     physical_error_rate: f64,
 ) -> Result<bool, LogicalMetricError> {
-    let logical =
-        validate_probability(logical_error_rate, "logical_error_rate")?;
+    let logical = validate_probability(logical_error_rate, "logical_error_rate")?;
 
-    let physical =
-        validate_probability(physical_error_rate, "physical_error_rate")?;
+    let physical = validate_probability(physical_error_rate, "physical_error_rate")?;
 
     Ok(logical < physical)
 }
@@ -858,15 +819,17 @@ pub fn is_below_pseudothreshold(
 /// This is intentionally separate from a threshold estimate. A threshold
 /// requires a family of experiments across physical error rates and usually
 /// across code distances.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_probability` fails.
 pub fn logical_error_suppression_factor(
     logical_error_rate: f64,
     physical_error_rate: f64,
 ) -> Result<Metric, LogicalMetricError> {
-    let logical =
-        validate_probability(logical_error_rate, "logical_error_rate")?;
+    let logical = validate_probability(logical_error_rate, "logical_error_rate")?;
 
-    let physical =
-        validate_probability(physical_error_rate, "physical_error_rate")?;
+    let physical = validate_probability(physical_error_rate, "physical_error_rate")?;
 
     if logical == ZERO {
         return Err(LogicalMetricError::NumericalFailure {
@@ -884,7 +847,7 @@ pub fn logical_error_suppression_factor(
     }
 
     metric(
-        MetricKind::LogicalFidelity,
+        MetricKind::Custom("logical_error_suppression_factor".to_owned()),
         MetricUnit::Dimensionless,
         factor,
     )
@@ -902,19 +865,17 @@ pub fn logical_error_suppression_factor(
 /// ```
 ///
 /// It does not assume that the two distances differ by exactly two.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_distance` or `validate_probability` fails.
 pub fn suppression_factor_between_distances(
     lower_distance_error: f64,
     higher_distance_error: f64,
 ) -> Result<Metric, LogicalMetricError> {
     validate_distance(1)?;
-    validate_probability(
-        lower_distance_error,
-        "lower_distance_error",
-    )?;
-    validate_probability(
-        higher_distance_error,
-        "higher_distance_error",
-    )?;
+    validate_probability(lower_distance_error, "lower_distance_error")?;
+    validate_probability(higher_distance_error, "higher_distance_error")?;
 
     if higher_distance_error == ZERO {
         return Err(LogicalMetricError::NumericalFailure {
@@ -932,7 +893,7 @@ pub fn suppression_factor_between_distances(
     }
 
     metric(
-        MetricKind::LogicalFidelity,
+        MetricKind::Custom("distance_suppression_factor".to_owned()),
         MetricUnit::Dimensionless,
         factor,
     )
@@ -949,14 +910,12 @@ pub fn suppression_factor_between_distances(
 /// ```
 ///
 /// The result is the 1/e characteristic lifetime.
-pub fn logical_lifetime_cycles(
-    logical_error_per_cycle: f64,
-) -> Result<Metric, LogicalMetricError> {
-    let p =
-        validate_probability(
-            logical_error_per_cycle,
-            "logical_error_per_cycle",
-        )?;
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_probability` fails.
+pub fn logical_lifetime_cycles(logical_error_per_cycle: f64) -> Result<Metric, LogicalMetricError> {
+    let p = validate_probability(logical_error_per_cycle, "logical_error_per_cycle")?;
 
     if p == ZERO {
         return Err(LogicalMetricError::NumericalFailure {
@@ -990,7 +949,7 @@ pub fn logical_lifetime_cycles(
     }
 
     metric(
-        MetricKind::LogicalFidelity,
+        MetricKind::Custom("logical_lifetime_cycles".to_owned()),
         MetricUnit::Dimensionless,
         lifetime,
     )
@@ -1005,18 +964,19 @@ pub fn logical_lifetime_cycles(
 /// ```text
 /// lifetime_seconds = lifetime_cycles * cycle_duration_seconds
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; A division would overflow or become non-finite; or when `logical_lifetime_cycles` or `validate_positive_seconds` fails.
 pub fn logical_lifetime_seconds(
     logical_error_per_cycle: f64,
     cycle_duration_seconds: f64,
 ) -> Result<Metric, LogicalMetricError> {
-    let lifetime_cycles =
-        logical_lifetime_cycles(logical_error_per_cycle)?;
+    let lifetime_cycles = logical_lifetime_cycles(logical_error_per_cycle)?;
 
-    let seconds =
-        validate_positive_seconds(cycle_duration_seconds)?;
+    let seconds = validate_positive_seconds(cycle_duration_seconds)?;
 
-    let lifetime =
-        lifetime_cycles.value.get() * seconds;
+    let lifetime = lifetime_cycles.value.get() * seconds;
 
     if !lifetime.is_finite() || lifetime <= ZERO {
         return Err(LogicalMetricError::InvalidDerivedValue {
@@ -1026,7 +986,7 @@ pub fn logical_lifetime_seconds(
     }
 
     metric(
-        MetricKind::LogicalFidelity,
+        MetricKind::Custom("logical_lifetime_seconds".to_owned()),
         MetricUnit::Seconds,
         lifetime,
     )
@@ -1040,22 +1000,23 @@ pub fn logical_lifetime_seconds(
 /// ```text
 /// overhead = physical_qubits / logical_qubits
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; A division would overflow or become non-finite; or when `validate_positive_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn physical_to_logical_qubit_overhead(
     physical_qubits: u64,
     logical_qubits: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    validate_positive_count(
-        physical_qubits,
-        "physical_qubits",
-    )?;
+    validate_positive_count(physical_qubits, "physical_qubits")?;
 
-    validate_positive_count(
-        logical_qubits,
-        "logical_qubits",
-    )?;
+    validate_positive_count(logical_qubits, "logical_qubits")?;
 
-    let overhead =
-        physical_qubits as f64 / logical_qubits as f64;
+    let overhead = physical_qubits as f64 / logical_qubits as f64;
 
     if !overhead.is_finite() || overhead <= ZERO {
         return Err(LogicalMetricError::InvalidDerivedValue {
@@ -1079,22 +1040,23 @@ pub fn physical_to_logical_qubit_overhead(
 /// ```text
 /// overhead = physical_gates / logical_gates
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; A division would overflow or become non-finite; or when `validate_positive_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn physical_to_logical_gate_overhead(
     physical_gates: u64,
     logical_gates: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    validate_positive_count(
-        physical_gates,
-        "physical_gates",
-    )?;
+    validate_positive_count(physical_gates, "physical_gates")?;
 
-    validate_positive_count(
-        logical_gates,
-        "logical_gates",
-    )?;
+    validate_positive_count(logical_gates, "logical_gates")?;
 
-    let overhead =
-        physical_gates as f64 / logical_gates as f64;
+    let overhead = physical_gates as f64 / logical_gates as f64;
 
     if !overhead.is_finite() || overhead <= ZERO {
         return Err(LogicalMetricError::InvalidDerivedValue {
@@ -1118,22 +1080,23 @@ pub fn physical_to_logical_gate_overhead(
 /// ```text
 /// overhead = physical_depth / logical_depth
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; A division would overflow or become non-finite; or when `validate_positive_count` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn physical_to_logical_depth_overhead(
     physical_depth: u64,
     logical_depth: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    validate_positive_count(
-        physical_depth,
-        "physical_depth",
-    )?;
+    validate_positive_count(physical_depth, "physical_depth")?;
 
-    validate_positive_count(
-        logical_depth,
-        "logical_depth",
-    )?;
+    validate_positive_count(logical_depth, "logical_depth")?;
 
-    let overhead =
-        physical_depth as f64 / logical_depth as f64;
+    let overhead = physical_depth as f64 / logical_depth as f64;
 
     if !overhead.is_finite() || overhead <= ZERO {
         return Err(LogicalMetricError::InvalidDerivedValue {
@@ -1157,15 +1120,17 @@ pub fn physical_to_logical_depth_overhead(
 /// ```text
 /// overhead = physical_time / logical_time
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: the mathematical transformation produced an invalid value; A division would overflow or become non-finite; or when `validate_positive_seconds` fails.
 pub fn physical_to_logical_time_overhead(
     physical_time_seconds: f64,
     logical_time_seconds: f64,
 ) -> Result<Metric, LogicalMetricError> {
-    let physical =
-        validate_positive_seconds(physical_time_seconds)?;
+    let physical = validate_positive_seconds(physical_time_seconds)?;
 
-    let logical =
-        validate_positive_seconds(logical_time_seconds)?;
+    let logical = validate_positive_seconds(logical_time_seconds)?;
 
     let overhead = physical / logical;
 
@@ -1195,22 +1160,27 @@ pub fn physical_to_logical_time_overhead(
 /// This is the basic physical space-time resource consumed by a QEC memory
 /// experiment. Protocols may define richer space-time-volume conventions;
 /// those belong in the QEC protocol layer.
+///
+/// # Errors
+///
+/// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; the mathematical transformation produced an invalid value; or when `validate_positive_count` or `validate_rounds` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn space_time_volume(
     physical_qubits: u64,
     correction_rounds: u64,
 ) -> Result<Metric, LogicalMetricError> {
-    validate_positive_count(
-        physical_qubits,
-        "physical_qubits",
-    )?;
+    validate_positive_count(physical_qubits, "physical_qubits")?;
 
     validate_rounds(correction_rounds)?;
 
-    let volume = physical_qubits
-        .checked_mul(correction_rounds)
-        .ok_or(LogicalMetricError::NumericalFailure {
+    let volume = physical_qubits.checked_mul(correction_rounds).ok_or(
+        LogicalMetricError::NumericalFailure {
             operation: "space_time_volume_integer_multiplication",
-        })?;
+        },
+    )?;
 
     let value = volume as f64;
 
@@ -1247,21 +1217,14 @@ pub struct LogicalQualityMetrics {
 
 impl LogicalQualityMetrics {
     /// Creates a logical-quality bundle from failure counts.
-    pub fn from_counts(
-        logical_errors: u64,
-        trials: u64,
-    ) -> Result<Self, LogicalMetricError> {
-        let logical_error_rate =
-            logical_error_rate_from_counts(
-                logical_errors,
-                trials,
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] when `logical_error_rate_from_counts` or `logical_fidelity_from_counts` fails.
+    pub fn from_counts(logical_errors: u64, trials: u64) -> Result<Self, LogicalMetricError> {
+        let logical_error_rate = logical_error_rate_from_counts(logical_errors, trials)?;
 
-        let logical_fidelity =
-            logical_fidelity_from_counts(
-                logical_errors,
-                trials,
-            )?;
+        let logical_fidelity = logical_fidelity_from_counts(logical_errors, trials)?;
 
         Ok(Self {
             logical_error_rate,
@@ -1271,29 +1234,23 @@ impl LogicalQualityMetrics {
 
     /// Creates a logical-quality bundle from an already calculated error
     /// probability.
-    pub fn from_error_probability(
-        logical_error_rate: f64,
-    ) -> Result<Self, LogicalMetricError> {
-        let probability =
-            validate_probability(
-                logical_error_rate,
-                "logical_error_rate",
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] in these cases: A division would overflow or become non-finite; or when `validate_probability`, `metric` or `logical_fidelity_from_error_probability` fails.
+    pub fn from_error_probability(logical_error_rate: f64) -> Result<Self, LogicalMetricError> {
+        let probability = validate_probability(logical_error_rate, "logical_error_rate")?;
 
-        let logical_error_rate_metric =
-            metric(
-                MetricKind::LogicalErrorRate,
-                MetricUnit::Probability,
-                probability,
-            )
-            .map_err(|_| LogicalMetricError::NumericalFailure {
-                operation: "logical_quality_error_metric",
-            })?;
+        let logical_error_rate_metric = metric(
+            MetricKind::LogicalErrorRate,
+            MetricUnit::Probability,
+            probability,
+        )
+        .map_err(|_| LogicalMetricError::NumericalFailure {
+            operation: "logical_quality_error_metric",
+        })?;
 
-        let logical_fidelity =
-            logical_fidelity_from_error_probability(
-                probability,
-            )?;
+        let logical_fidelity = logical_fidelity_from_error_probability(probability)?;
 
         Ok(Self {
             logical_error_rate: logical_error_rate_metric,
@@ -1320,6 +1277,10 @@ pub struct LogicalResourceOverhead {
 
 impl LogicalResourceOverhead {
     /// Creates a resource-overhead bundle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalMetricError`] when `physical_to_logical_qubit_overhead`, `physical_to_logical_gate_overhead`, `physical_to_logical_depth_overhead` or `physical_to_logical_time_overhead` fails.
     pub fn new(
         physical_qubits: u64,
         logical_qubits: u64,
@@ -1327,44 +1288,28 @@ impl LogicalResourceOverhead {
         physical_depth: Option<(u64, u64)>,
         physical_time_seconds: Option<(f64, f64)>,
     ) -> Result<Self, LogicalMetricError> {
-        let qubit_overhead =
-            physical_to_logical_qubit_overhead(
-                physical_qubits,
-                logical_qubits,
-            )?;
+        let qubit_overhead = physical_to_logical_qubit_overhead(physical_qubits, logical_qubits)?;
 
-        let gate_overhead =
-            match physical_gates {
-                Some((physical, logical)) => Some(
-                    physical_to_logical_gate_overhead(
-                        physical,
-                        logical,
-                    )?,
-                ),
-                None => None,
-            };
+        let gate_overhead = match physical_gates {
+            Some((physical, logical)) => {
+                Some(physical_to_logical_gate_overhead(physical, logical)?)
+            }
+            None => None,
+        };
 
-        let depth_overhead =
-            match physical_depth {
-                Some((physical, logical)) => Some(
-                    physical_to_logical_depth_overhead(
-                        physical,
-                        logical,
-                    )?,
-                ),
-                None => None,
-            };
+        let depth_overhead = match physical_depth {
+            Some((physical, logical)) => {
+                Some(physical_to_logical_depth_overhead(physical, logical)?)
+            }
+            None => None,
+        };
 
-        let time_overhead =
-            match physical_time_seconds {
-                Some((physical, logical)) => Some(
-                    physical_to_logical_time_overhead(
-                        physical,
-                        logical,
-                    )?,
-                ),
-                None => None,
-            };
+        let time_overhead = match physical_time_seconds {
+            Some((physical, logical)) => {
+                Some(physical_to_logical_time_overhead(physical, logical)?)
+            }
+            None => None,
+        };
 
         Ok(Self {
             qubit_overhead,
@@ -1376,41 +1321,32 @@ impl LogicalResourceOverhead {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
     #[test]
     fn counts_produce_correct_logical_error_rate() {
-        let metric =
-            logical_error_rate_from_counts(10, 1_000)
-                .expect("valid counts");
+        let metric = logical_error_rate_from_counts(10, 1_000).expect("valid counts");
 
         assert!((metric.value.get() - 0.01).abs() < 1e-12);
-        assert_eq!(
-            metric.kind,
-            MetricKind::LogicalErrorRate
-        );
+        assert_eq!(metric.kind, MetricKind::LogicalErrorRate);
     }
 
     #[test]
     fn zero_errors_are_valid() {
         let probability =
-            logical_error_probability_from_counts(
-                0,
-                1_000,
-            )
-            .expect("zero failures are valid");
+            logical_error_probability_from_counts(0, 1_000).expect("zero failures are valid");
 
         assert_eq!(probability, 0.0);
     }
 
     #[test]
     fn errors_cannot_exceed_trials() {
-        let result =
-            logical_error_probability_from_counts(
-                101,
-                100,
-            );
+        let result = logical_error_probability_from_counts(101, 100);
 
         assert!(matches!(
             result,
@@ -1423,25 +1359,16 @@ mod tests {
 
     #[test]
     fn logical_fidelity_is_complement() {
-        let metric =
-            logical_fidelity_from_error_probability(0.01)
-                .expect("valid probability");
+        let metric = logical_fidelity_from_error_probability(0.01).expect("valid probability");
 
         assert!((metric.value.get() - 0.99).abs() < 1e-12);
-        assert_eq!(
-            metric.kind,
-            MetricKind::LogicalFidelity
-        );
+        assert_eq!(metric.kind, MetricKind::LogicalFidelity);
     }
 
     #[test]
     fn per_cycle_conversion_is_reasonable() {
         let p =
-            logical_error_per_cycle_from_failure_probability(
-                0.1,
-                10,
-            )
-            .expect("valid conversion");
+            logical_error_per_cycle_from_failure_probability(0.1, 10).expect("valid conversion");
 
         assert!(p > 0.0);
         assert!(p < 0.1);
@@ -1449,11 +1376,7 @@ mod tests {
 
     #[test]
     fn zero_failure_has_zero_per_cycle_error() {
-        let p =
-            logical_error_per_cycle_from_failure_probability(
-                0.0,
-                100,
-            )
+        let p = logical_error_per_cycle_from_failure_probability(0.0, 100)
             .expect("zero failure is valid");
 
         assert_eq!(p, 0.0);
@@ -1461,11 +1384,7 @@ mod tests {
 
     #[test]
     fn invalid_symmetric_domain_is_rejected() {
-        let result =
-            logical_error_per_cycle_from_failure_probability(
-                0.5,
-                10,
-            );
+        let result = logical_error_per_cycle_from_failure_probability(0.5, 10);
 
         assert!(matches!(
             result,
@@ -1475,192 +1394,106 @@ mod tests {
 
     #[test]
     fn decoder_failure_probability_is_normalized() {
-        let metric =
-            decoder_failure_probability_from_counts(
-                5,
-                100,
-            )
-            .expect("valid decoder counts");
+        let metric = decoder_failure_probability_from_counts(5, 100).expect("valid decoder counts");
 
         assert!((metric.value.get() - 0.05).abs() < 1e-12);
-        assert_eq!(
-            metric.kind,
-            MetricKind::DecoderFailureProbability
-        );
+        assert_eq!(metric.kind, MetricKind::DecoderFailureProbability);
     }
 
     #[test]
     fn physical_error_rate_is_normalized() {
-        let metric =
-            physical_error_rate_from_counts(
-                2,
-                1_000,
-            )
-            .expect("valid physical counts");
+        let metric = physical_error_rate_from_counts(2, 1_000).expect("valid physical counts");
 
         assert!((metric.value.get() - 0.002).abs() < 1e-12);
-        assert_eq!(
-            metric.kind,
-            MetricKind::PhysicalErrorRate
-        );
+        assert_eq!(metric.kind, MetricKind::PhysicalErrorRate);
     }
 
     #[test]
     fn logical_suppression_is_detected() {
-        let ratio =
-            logical_to_physical_error_ratio(
-                0.001,
-                0.01,
-            )
-            .expect("valid rates");
+        let ratio = logical_to_physical_error_ratio(0.001, 0.01).expect("valid rates");
 
         assert!((ratio.value.get() - 0.1).abs() < 1e-12);
 
-        let suppressed =
-            is_below_pseudothreshold(
-                0.001,
-                0.01,
-            )
-            .expect("valid rates");
+        let suppressed = is_below_pseudothreshold(0.001, 0.01).expect("valid rates");
 
         assert!(suppressed);
     }
 
     #[test]
     fn equal_error_rates_are_not_suppressed() {
-        let suppressed =
-            is_below_pseudothreshold(
-                0.01,
-                0.01,
-            )
-            .expect("valid rates");
+        let suppressed = is_below_pseudothreshold(0.01, 0.01).expect("valid rates");
 
         assert!(!suppressed);
     }
 
     #[test]
     fn suppression_factor_is_inverse_of_ratio() {
-        let factor =
-            logical_error_suppression_factor(
-                0.001,
-                0.01,
-            )
-            .expect("valid rates");
+        let factor = logical_error_suppression_factor(0.001, 0.01).expect("valid rates");
 
         assert!((factor.value.get() - 10.0).abs() < 1e-12);
     }
 
     #[test]
     fn lifetime_increases_as_error_decreases() {
-        let high_error =
-            logical_lifetime_cycles(0.01)
-                .expect("valid error");
+        let high_error = logical_lifetime_cycles(0.01).expect("valid error");
 
-        let low_error =
-            logical_lifetime_cycles(0.001)
-                .expect("valid error");
+        let low_error = logical_lifetime_cycles(0.001).expect("valid error");
 
         assert!(low_error.value.get() > high_error.value.get());
     }
 
     #[test]
     fn lifetime_seconds_scales_with_cycle_time() {
-        let metric =
-            logical_lifetime_seconds(
-                0.01,
-                1e-6,
-            )
-            .expect("valid values");
+        let metric = logical_lifetime_seconds(0.01, 1e-6).expect("valid values");
 
         assert!(metric.value.get() > 0.0);
         assert_eq!(
             metric.kind,
-            MetricKind::LogicalFidelity
+            MetricKind::Custom("logical_lifetime_seconds".to_owned())
         );
-        assert_eq!(
-            metric.unit,
-            MetricUnit::Seconds
-        );
+        assert_eq!(metric.unit, MetricUnit::Seconds);
     }
 
     #[test]
     fn qubit_overhead_is_correct() {
-        let metric =
-            physical_to_logical_qubit_overhead(
-                100,
-                4,
-            )
-            .expect("valid resources");
+        let metric = physical_to_logical_qubit_overhead(100, 4).expect("valid resources");
 
         assert!((metric.value.get() - 25.0).abs() < 1e-12);
-        assert_eq!(
-            metric.kind,
-            MetricKind::ResourceOverhead
-        );
+        assert_eq!(metric.kind, MetricKind::ResourceOverhead);
     }
 
     #[test]
     fn gate_overhead_is_correct() {
-        let metric =
-            physical_to_logical_gate_overhead(
-                1_000,
-                100,
-            )
-            .expect("valid resources");
+        let metric = physical_to_logical_gate_overhead(1_000, 100).expect("valid resources");
 
         assert!((metric.value.get() - 10.0).abs() < 1e-12);
     }
 
     #[test]
     fn depth_overhead_is_correct() {
-        let metric =
-            physical_to_logical_depth_overhead(
-                500,
-                50,
-            )
-            .expect("valid resources");
+        let metric = physical_to_logical_depth_overhead(500, 50).expect("valid resources");
 
         assert!((metric.value.get() - 10.0).abs() < 1e-12);
     }
 
     #[test]
     fn time_overhead_is_correct() {
-        let metric =
-            physical_to_logical_time_overhead(
-                10.0,
-                2.0,
-            )
-            .expect("valid times");
+        let metric = physical_to_logical_time_overhead(10.0, 2.0).expect("valid times");
 
         assert!((metric.value.get() - 5.0).abs() < 1e-12);
     }
 
     #[test]
     fn space_time_volume_is_checked() {
-        let metric =
-            space_time_volume(
-                100,
-                1_000,
-            )
-            .expect("valid space-time volume");
+        let metric = space_time_volume(100, 1_000).expect("valid space-time volume");
 
-        assert_eq!(
-            metric.value.get(),
-            100_000.0
-        );
-        assert_eq!(
-            metric.kind,
-            MetricKind::SpaceTimeVolume
-        );
+        assert_eq!(metric.value.get(), 100_000.0);
+        assert_eq!(metric.kind, MetricKind::SpaceTimeVolume);
     }
 
     #[test]
     fn space_time_volume_rejects_overflow() {
-        let result =
-            space_time_volume(
-                u64::MAX,
-                2,
-            );
+        let result = space_time_volume(u64::MAX, 2);
 
         assert!(matches!(
             result,
@@ -1672,23 +1505,14 @@ mod tests {
 
     #[test]
     fn non_finite_probability_is_rejected() {
-        let result =
-            logical_fidelity_from_error_probability(
-                f64::NAN,
-            );
+        let result = logical_fidelity_from_error_probability(f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(LogicalMetricError::NonFinite { .. })
-        ));
+        assert!(matches!(result, Err(LogicalMetricError::NonFinite { .. })));
     }
 
     #[test]
     fn negative_probability_is_rejected() {
-        let result =
-            logical_fidelity_from_error_probability(
-                -0.1,
-            );
+        let result = logical_fidelity_from_error_probability(-0.1);
 
         assert!(matches!(
             result,
@@ -1698,43 +1522,25 @@ mod tests {
 
     #[test]
     fn quality_bundle_contains_both_metrics() {
-        let bundle =
-            LogicalQualityMetrics::from_counts(
-                10,
-                1_000,
-            )
-            .expect("valid counts");
+        let bundle = LogicalQualityMetrics::from_counts(10, 1_000).expect("valid counts");
 
-        assert!(
-            (bundle.logical_error_rate.value.get() - 0.01)
-                .abs()
-                < 1e-12
-        );
+        assert!((bundle.logical_error_rate.value.get() - 0.01).abs() < 1e-12);
 
-        assert!(
-            (bundle.logical_fidelity.value.get() - 0.99)
-                .abs()
-                < 1e-12
-        );
+        assert!((bundle.logical_fidelity.value.get() - 0.99).abs() < 1e-12);
     }
 
     #[test]
     fn resource_bundle_contains_qubit_overhead() {
-        let bundle =
-            LogicalResourceOverhead::new(
-                100,
-                4,
-                Some((1_000, 100)),
-                Some((500, 50)),
-                Some((10.0, 2.0)),
-            )
-            .expect("valid resource data");
+        let bundle = LogicalResourceOverhead::new(
+            100,
+            4,
+            Some((1_000, 100)),
+            Some((500, 50)),
+            Some((10.0, 2.0)),
+        )
+        .expect("valid resource data");
 
-        assert!(
-            (bundle.qubit_overhead.value.get() - 25.0)
-                .abs()
-                < 1e-12
-        );
+        assert!((bundle.qubit_overhead.value.get() - 25.0).abs() < 1e-12);
 
         assert!(bundle.gate_overhead.is_some());
         assert!(bundle.depth_overhead.is_some());
@@ -1743,19 +1549,10 @@ mod tests {
 
     #[test]
     fn observation_preserves_raw_counts() {
-        let observation =
-            LogicalErrorObservation::new(
-                7,
-                1_000,
-            )
-            .expect("valid observation");
+        let observation = LogicalErrorObservation::new(7, 1_000).expect("valid observation");
 
         assert_eq!(observation.errors, 7);
         assert_eq!(observation.trials, 1_000);
-        assert!(
-            (observation.probability() - 0.007)
-                .abs()
-                < 1e-12
-        );
+        assert!((observation.probability() - 0.007).abs() < 1e-12);
     }
 }

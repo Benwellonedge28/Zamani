@@ -131,12 +131,8 @@ pub mod validation;
 // ---------------------------------------------------------------------------
 
 pub use self::canonical::{
-    canonical_json_bytes,
-    canonical_json_string,
-    write_canonical_json,
-    CanonicalError,
-    CanonicalOptions,
-    CanonicalReport,
+    canonical_json_bytes, canonical_json_string, write_canonical_json, CanonicalError,
+    CanonicalOptions, CanonicalReport,
 };
 
 // ---------------------------------------------------------------------------
@@ -147,13 +143,10 @@ pub use self::canonical::{
 // ---------------------------------------------------------------------------
 
 pub use self::decode::{
-    decode as decode_document,
-    decode_from_reader as decode_document_from_reader,
+    decode as decode_document, decode_from_reader as decode_document_from_reader,
     decode_from_reader_with_options as decode_document_from_reader_with_options,
-    decode_with_options as decode_document_with_options,
-    DecodeError,
+    decode_with_options as decode_document_with_options, DecodeError, DecodeOptions,
     DecodedDocument,
-    DecodeOptions,
 };
 
 // ---------------------------------------------------------------------------
@@ -161,13 +154,10 @@ pub use self::decode::{
 // ---------------------------------------------------------------------------
 
 pub use self::encode::{
-    encode as encode_document,
-    encode_to_writer as encode_document_to_writer,
+    encode as encode_document, encode_to_writer as encode_document_to_writer,
     encode_to_writer_with_options as encode_document_to_writer_with_options,
-    encode_with_options as encode_document_with_options,
-    EncodeError,
+    encode_with_options as encode_document_with_options, EncodeError, EncodeOptions,
     EncodedArtifact,
-    EncodeOptions,
 };
 
 // ---------------------------------------------------------------------------
@@ -175,22 +165,9 @@ pub use self::encode::{
 // ---------------------------------------------------------------------------
 
 pub use self::schema::{
-    CompatibilityPolicy,
-    FieldCardinality,
-    FieldDescriptor,
-    FieldId,
-    SchemaDescriptor,
-    SchemaError,
-    SchemaId,
-    SchemaKind,
-    SchemaManifest,
-    SchemaValidationLimits,
-    SchemaVersion,
-    UnknownFieldPolicy,
-    WireKind,
-    CURRENT_SCHEMA_VERSION,
-    DOCUMENT_SCHEMA_ID,
-    PAYLOAD_SCHEMA_ID,
+    CompatibilityPolicy, FieldCardinality, FieldDescriptor, FieldId, SchemaDescriptor, SchemaError,
+    SchemaId, SchemaKind, SchemaManifest, SchemaValidationLimits, SchemaVersion,
+    UnknownFieldPolicy, WireKind, CURRENT_SCHEMA_VERSION, DOCUMENT_SCHEMA_ID, PAYLOAD_SCHEMA_ID,
     SCHEMA_NAMESPACE,
 };
 
@@ -199,14 +176,8 @@ pub use self::schema::{
 // ---------------------------------------------------------------------------
 
 pub use self::validation::{
-    validate_payload,
-    validate_payload_unbounded,
-    validate_schema,
-    validate_schema_compatibility,
-    ValidationError,
-    ValidationLimits,
-    ValidationReport,
-    ValuePath,
+    validate_payload, validate_payload_unbounded, validate_schema, validate_schema_compatibility,
+    ValidationError, ValidationLimits, ValidationReport, ValuePath,
 };
 
 #[cfg(test)]
@@ -220,11 +191,8 @@ mod tests {
             "a": 2
         });
 
-        let output = canonical_json_string(
-            &value,
-            CanonicalOptions::unbounded(),
-        )
-        .expect("a valid JSON value should be rendered");
+        let output = canonical_json_string(&value, CanonicalOptions::unbounded())
+            .expect("a valid JSON value should be rendered");
 
         assert_eq!(output, r#"{"a":2,"z":1}"#);
     }
@@ -242,9 +210,6 @@ mod tests {
     fn facade_exposes_schema_version_contract() {
         let current = SchemaVersion::current();
 
-        assert_eq!(
-            current,
-            CURRENT_SCHEMA_VERSION,
-        );
+        assert_eq!(current, CURRENT_SCHEMA_VERSION,);
     }
 }

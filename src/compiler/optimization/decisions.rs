@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -83,20 +82,11 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::zuir::pass::contracts::{
-    PassId,
-    PassVersion,
-};
+use crate::zuir::pass::contracts::{PassId, PassVersion};
 
-use super::planning::{
-    OptimizationCandidate,
-    PlanningDecision,
-};
+use super::planning::{OptimizationCandidate, PlanningDecision};
 
-use super::profitability::{
-    ProfitabilityAssessment,
-    ProfitabilityStatus,
-};
+use super::profitability::{ProfitabilityAssessment, ProfitabilityStatus};
 
 // ============================================================================
 // API VERSION
@@ -251,15 +241,9 @@ impl DecisionReason {
             Self::Eligible => "optimization.decision.eligible",
             Self::PlanningRejected => "optimization.decision.planning_rejected",
             Self::NotProfitable => "optimization.decision.not_profitable",
-            Self::ProfitabilityIndeterminate => {
-                "optimization.decision.profitability_indeterminate"
-            }
-            Self::ProfitabilityNotEvaluated => {
-                "optimization.decision.profitability_not_evaluated"
-            }
-            Self::ProfitabilityNotRequired => {
-                "optimization.decision.profitability_not_required"
-            }
+            Self::ProfitabilityIndeterminate => "optimization.decision.profitability_indeterminate",
+            Self::ProfitabilityNotEvaluated => "optimization.decision.profitability_not_evaluated",
+            Self::ProfitabilityNotRequired => "optimization.decision.profitability_not_required",
         }
     }
 }
@@ -308,8 +292,7 @@ impl OptimizationDecisionRecord {
     ) -> DecisionResult<Self> {
         validate_profitability_identity(&pass_id, &profitability)?;
 
-        let (disposition, reason) =
-            classify_decision(&planning_decision, &profitability);
+        let (disposition, reason) = classify_decision(&planning_decision, &profitability);
 
         Ok(Self {
             pass_id,
@@ -426,24 +409,21 @@ fn classify_decision(
             DecisionReason::ProfitabilityNotEvaluated,
         ),
 
-        ProfitabilityEvidence::Evaluated(assessment) => {
-            match assessment.status {
-                ProfitabilityStatus::Profitable => (
-                    DecisionDisposition::EligibleForPassManager,
-                    DecisionReason::Eligible,
-                ),
+        ProfitabilityEvidence::Evaluated(assessment) => match assessment.status {
+            ProfitabilityStatus::Profitable => (
+                DecisionDisposition::EligibleForPassManager,
+                DecisionReason::Eligible,
+            ),
 
-                ProfitabilityStatus::NotProfitable => (
-                    DecisionDisposition::Rejected,
-                    DecisionReason::NotProfitable,
-                ),
-
-                ProfitabilityStatus::Indeterminate => (
-                    DecisionDisposition::Deferred,
-                    DecisionReason::ProfitabilityIndeterminate,
-                ),
+            ProfitabilityStatus::NotProfitable => {
+                (DecisionDisposition::Rejected, DecisionReason::NotProfitable)
             }
-        }
+
+            ProfitabilityStatus::Indeterminate => (
+                DecisionDisposition::Deferred,
+                DecisionReason::ProfitabilityIndeterminate,
+            ),
+        },
     }
 }
 
@@ -532,10 +512,7 @@ impl OptimizationDecisionLedger {
     /// Records a decision.
     ///
     /// Duplicate pass identities are rejected.
-    pub fn record(
-        &mut self,
-        record: OptimizationDecisionRecord,
-    ) -> DecisionResult<()> {
+    pub fn record(&mut self, record: OptimizationDecisionRecord) -> DecisionResult<()> {
         let pass_id = record.pass_id.clone();
 
         if self.records.contains_key(&pass_id) {
@@ -577,10 +554,7 @@ impl OptimizationDecisionLedger {
 
     /// Retrieves a decision by canonical pass identity.
     #[must_use]
-    pub fn get(
-        &self,
-        pass_id: &PassId,
-    ) -> Option<&OptimizationDecisionRecord> {
+    pub fn get(&self, pass_id: &PassId) -> Option<&OptimizationDecisionRecord> {
         self.records.get(pass_id)
     }
 
@@ -599,9 +573,7 @@ impl OptimizationDecisionLedger {
     /// Iterates over records in canonical pass-ID order.
     ///
     /// This ordering is deterministic and independent of insertion order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&PassId, &OptimizationDecisionRecord)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&PassId, &OptimizationDecisionRecord)> {
         self.records.iter()
     }
 
@@ -635,10 +607,7 @@ impl OptimizationDecisionLedger {
     ///
     /// The removed record is returned so the caller can retain or archive
     /// the evidence through its provenance or persistence subsystem.
-    pub fn remove(
-        &mut self,
-        pass_id: &PassId,
-    ) -> Option<OptimizationDecisionRecord> {
+    pub fn remove(&mut self, pass_id: &PassId) -> Option<OptimizationDecisionRecord> {
         self.records.remove(pass_id)
     }
 
@@ -689,15 +658,9 @@ pub enum DecisionError {
 }
 
 impl fmt::Display for DecisionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidCandidate {
-                pass_id,
-                reason,
-            } => write!(
+            Self::InvalidCandidate { pass_id, reason } => write!(
                 formatter,
                 "optimization candidate {pass_id:?} is invalid: {reason}"
             ),
@@ -734,11 +697,7 @@ impl Error for DecisionError {}
 mod tests {
     use super::*;
 
-    use crate::compiler::optimization::cost_model::{
-        MetricId,
-        Quantity,
-        UnitId,
-    };
+    use crate::compiler::optimization::cost_model::{MetricId, Quantity, UnitId};
 
     fn pass_id(value: &str) -> PassId {
         PassId::new(value).expect("valid canonical pass ID")
@@ -748,28 +707,18 @@ mod tests {
         PassVersion::new(1, 0, 0)
     }
 
-    fn assessment(
-        pass: &str,
-        status: ProfitabilityStatus,
-    ) -> ProfitabilityAssessment {
+    fn assessment(pass: &str, status: ProfitabilityStatus) -> ProfitabilityAssessment {
         ProfitabilityAssessment {
             pass_id: pass.to_owned(),
-            metric: MetricId::new("execution.latency")
-                .expect("valid metric"),
-            unit: UnitId::new("seconds")
-                .expect("valid unit"),
+            metric: MetricId::new("execution.latency").expect("valid metric"),
+            unit: UnitId::new("seconds").expect("valid unit"),
             direction: super::super::profitability::ObjectiveDirection::Minimize,
-            baseline_expected: Quantity::new(10.0)
-                .expect("valid quantity"),
-            candidate_expected: Quantity::new(8.0)
-                .expect("valid quantity"),
-            expected_improvement:
-                super::super::profitability::Improvement::new_for_test(2.0),
-            conservative_improvement:
-                super::super::profitability::Improvement::new_for_test(1.0),
+            baseline_expected: Quantity::new(10.0).expect("valid quantity"),
+            candidate_expected: Quantity::new(8.0).expect("valid quantity"),
+            expected_improvement: super::super::profitability::Improvement::new_for_test(2.0),
+            conservative_improvement: super::super::profitability::Improvement::new_for_test(1.0),
             minimum_improvement: Quantity::zero(),
-            uncertainty_mode:
-                super::super::profitability::UncertaintyMode::Conservative,
+            uncertainty_mode: super::super::profitability::UncertaintyMode::Conservative,
             status,
         }
     }
@@ -810,10 +759,7 @@ mod tests {
             DecisionDisposition::EligibleForPassManager
         );
 
-        assert_eq!(
-            record.reason(),
-            DecisionReason::ProfitabilityNotRequired
-        );
+        assert_eq!(record.reason(), DecisionReason::ProfitabilityNotRequired);
     }
 
     #[test]
@@ -826,15 +772,9 @@ mod tests {
         )
         .expect("valid record");
 
-        assert_eq!(
-            record.disposition(),
-            DecisionDisposition::Deferred
-        );
+        assert_eq!(record.disposition(), DecisionDisposition::Deferred);
 
-        assert_eq!(
-            record.reason(),
-            DecisionReason::ProfitabilityNotEvaluated
-        );
+        assert_eq!(record.reason(), DecisionReason::ProfitabilityNotEvaluated);
     }
 
     #[test]
@@ -850,10 +790,7 @@ mod tests {
         )
         .expect("valid record");
 
-        assert_eq!(
-            record.disposition(),
-            DecisionDisposition::Deferred
-        );
+        assert_eq!(record.disposition(), DecisionDisposition::Deferred);
     }
 
     #[test]
@@ -869,10 +806,7 @@ mod tests {
         )
         .expect("valid record");
 
-        assert_eq!(
-            record.disposition(),
-            DecisionDisposition::Rejected
-        );
+        assert_eq!(record.disposition(), DecisionDisposition::Rejected);
     }
 
     #[test]
@@ -888,15 +822,9 @@ mod tests {
         )
         .expect("valid record");
 
-        assert_eq!(
-            record.disposition(),
-            DecisionDisposition::Rejected
-        );
+        assert_eq!(record.disposition(), DecisionDisposition::Rejected);
 
-        assert_eq!(
-            record.reason(),
-            DecisionReason::PlanningRejected
-        );
+        assert_eq!(record.reason(), DecisionReason::PlanningRejected);
     }
 
     #[test]
@@ -981,14 +909,9 @@ mod tests {
 
         ledger.record(initial).expect("initial record");
 
-        let previous = ledger
-            .replace(updated)
-            .expect("replacement");
+        let previous = ledger.replace(updated).expect("replacement");
 
-        assert_eq!(
-            previous.disposition(),
-            DecisionDisposition::Deferred
-        );
+        assert_eq!(previous.disposition(), DecisionDisposition::Deferred);
 
         assert_eq!(
             ledger
@@ -1022,13 +945,9 @@ mod tests {
         ];
 
         for (id, planning, profitability) in records {
-            let record = OptimizationDecisionRecord::new(
-                pass_id(id),
-                version(),
-                planning,
-                profitability,
-            )
-            .expect("valid record");
+            let record =
+                OptimizationDecisionRecord::new(pass_id(id), version(), planning, profitability)
+                    .expect("valid record");
 
             ledger.record(record).expect("unique record");
         }
@@ -1045,11 +964,7 @@ mod tests {
     fn ledger_iteration_is_sorted_by_pass_identity() {
         let mut ledger = OptimizationDecisionLedger::new();
 
-        for id in [
-            "quantum.optimize",
-            "classical.optimize",
-            "tensor.optimize",
-        ] {
+        for id in ["quantum.optimize", "classical.optimize", "tensor.optimize"] {
             let record = OptimizationDecisionRecord::new(
                 pass_id(id),
                 version(),
@@ -1061,18 +976,11 @@ mod tests {
             ledger.record(record).expect("unique record");
         }
 
-        let ids: Vec<&str> = ledger
-            .iter()
-            .map(|(id, _)| id.as_str())
-            .collect();
+        let ids: Vec<&str> = ledger.iter().map(|(id, _)| id.as_str()).collect();
 
         assert_eq!(
             ids,
-            vec![
-                "classical.optimize",
-                "quantum.optimize",
-                "tensor.optimize",
-            ]
+            vec!["classical.optimize", "quantum.optimize", "tensor.optimize",]
         );
     }
 

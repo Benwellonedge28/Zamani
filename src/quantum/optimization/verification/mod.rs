@@ -59,7 +59,7 @@
 //!
 //! Every verification module operates on the canonical Quantum IR:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and, where a qubit identity is required:
 //!
@@ -246,7 +246,7 @@
 //! The expected production flow is:
 //!
 //! ```text
-//! original QuantumCircuit
+//! original GateCircuit
 //!          │
 //!          ├── structural verification
 //!          │
@@ -254,7 +254,7 @@
 //!     optimization pass
 //!          │
 //!          ▼
-//! optimized QuantumCircuit
+//! optimized GateCircuit
 //!          │
 //!          ├── structural verification
 //!          │
@@ -659,8 +659,7 @@ pub mod certificates;
 // =============================================================================
 
 /// Stable identifier for the complete optimization verification subsystem.
-pub const VERIFICATION_SUBSYSTEM_ID: &str =
-    "quantum.optimization.verification";
+pub const VERIFICATION_SUBSYSTEM_ID: &str = "quantum.optimization.verification";
 
 /// Public verification subsystem contract version.
 ///
@@ -670,24 +669,19 @@ pub const VERIFICATION_SUBSYSTEM_ID: &str =
 pub const VERIFICATION_SUBSYSTEM_VERSION: u32 = 1;
 
 /// Stable identifier for structural verification.
-pub const STRUCTURAL_VERIFIER_ID: &str =
-    "quantum.optimization.verification.structural";
+pub const STRUCTURAL_VERIFIER_ID: &str = "quantum.optimization.verification.structural";
 
 /// Stable identifier for semantic verification.
-pub const SEMANTIC_VERIFIER_ID: &str =
-    "quantum.optimization.verification.semantic";
+pub const SEMANTIC_VERIFIER_ID: &str = "quantum.optimization.verification.semantic";
 
 /// Stable identifier for exhaustive verification.
-pub const EXHAUSTIVE_VERIFIER_ID: &str =
-    "quantum.optimization.verification.exhaustive";
+pub const EXHAUSTIVE_VERIFIER_ID: &str = "quantum.optimization.verification.exhaustive";
 
 /// Stable identifier for randomized verification.
-pub const RANDOMIZED_VERIFIER_ID: &str =
-    "quantum.optimization.verification.randomized";
+pub const RANDOMIZED_VERIFIER_ID: &str = "quantum.optimization.verification.randomized";
 
 /// Stable identifier for certificate generation.
-pub const CERTIFICATE_VERIFIER_ID: &str =
-    "quantum.optimization.verification.certificates";
+pub const CERTIFICATE_VERIFIER_ID: &str = "quantum.optimization.verification.certificates";
 
 // =============================================================================
 // Public verification taxonomy
@@ -737,11 +731,8 @@ impl VerificationKind {
     #[must_use]
     pub const fn can_prove_exact_equivalence(self) -> bool {
         match self {
-            Self::Structural => false,
-            Self::Semantic => true,
-            Self::Exhaustive => true,
-            Self::Randomized => false,
-            Self::Certificate => false,
+            Self::Semantic | Self::Exhaustive => true,
+            Self::Structural | Self::Randomized | Self::Certificate => false,
         }
     }
 
@@ -821,7 +812,7 @@ impl VerificationStrength {
 /// Detailed algorithm-specific settings remain in the individual verifier
 /// modules. This type exists only so compiler orchestration can express intent
 /// without depending on implementation details.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum VerificationPolicy {
     /// Do not perform verification.
     ///
@@ -834,6 +825,7 @@ pub enum VerificationPolicy {
 
     /// Request semantic verification using the semantic verifier's automatic
     /// safe method selection.
+    #[default]
     Semantic,
 
     /// Require deterministic exhaustive verification where supported.
@@ -846,12 +838,6 @@ pub enum VerificationPolicy {
     /// Require a proof or fail the compiler operation if proof cannot be
     /// established.
     StrictProof,
-}
-
-impl Default for VerificationPolicy {
-    fn default() -> Self {
-        Self::Semantic
-    }
 }
 
 impl VerificationPolicy {
@@ -872,9 +858,7 @@ impl VerificationPolicy {
     pub const fn requires_semantic(self) -> bool {
         matches!(
             self,
-            Self::Semantic
-                | Self::SemanticWithRandomizedEvidence
-                | Self::StrictProof
+            Self::Semantic | Self::SemanticWithRandomizedEvidence | Self::StrictProof
         )
     }
 
@@ -911,8 +895,8 @@ impl VerificationPolicy {
 type _CanonicalQubitId = crate::quantum::ir::qubit::QubitId;
 
 /// Compile-time marker proving that verification consumes the canonical
-/// QuantumCircuit type.
-type _CanonicalQuantumCircuit = crate::quantum::ir::QuantumCircuit;
+/// `GateCircuit` type.
+type _CanonicalQuantumCircuit = crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // =============================================================================
 // Tests for module-level contracts
@@ -921,16 +905,9 @@ type _CanonicalQuantumCircuit = crate::quantum::ir::QuantumCircuit;
 #[cfg(test)]
 mod tests {
     use super::{
-        VerificationKind,
-        VerificationPolicy,
-        VerificationStrength,
-        CERTIFICATE_VERIFIER_ID,
-        EXHAUSTIVE_VERIFIER_ID,
-        RANDOMIZED_VERIFIER_ID,
-        SEMANTIC_VERIFIER_ID,
-        STRUCTURAL_VERIFIER_ID,
-        VERIFICATION_SUBSYSTEM_ID,
-        VERIFICATION_SUBSYSTEM_VERSION,
+        VerificationKind, VerificationPolicy, VerificationStrength, CERTIFICATE_VERIFIER_ID,
+        EXHAUSTIVE_VERIFIER_ID, RANDOMIZED_VERIFIER_ID, SEMANTIC_VERIFIER_ID,
+        STRUCTURAL_VERIFIER_ID, VERIFICATION_SUBSYSTEM_ID, VERIFICATION_SUBSYSTEM_VERSION,
     };
 
     #[test]
@@ -944,26 +921,11 @@ mod tests {
 
     #[test]
     fn verifier_ids_are_stable() {
-        assert_eq!(
-            VerificationKind::Structural.id(),
-            STRUCTURAL_VERIFIER_ID
-        );
-        assert_eq!(
-            VerificationKind::Semantic.id(),
-            SEMANTIC_VERIFIER_ID
-        );
-        assert_eq!(
-            VerificationKind::Exhaustive.id(),
-            EXHAUSTIVE_VERIFIER_ID
-        );
-        assert_eq!(
-            VerificationKind::Randomized.id(),
-            RANDOMIZED_VERIFIER_ID
-        );
-        assert_eq!(
-            VerificationKind::Certificate.id(),
-            CERTIFICATE_VERIFIER_ID
-        );
+        assert_eq!(VerificationKind::Structural.id(), STRUCTURAL_VERIFIER_ID);
+        assert_eq!(VerificationKind::Semantic.id(), SEMANTIC_VERIFIER_ID);
+        assert_eq!(VerificationKind::Exhaustive.id(), EXHAUSTIVE_VERIFIER_ID);
+        assert_eq!(VerificationKind::Randomized.id(), RANDOMIZED_VERIFIER_ID);
+        assert_eq!(VerificationKind::Certificate.id(), CERTIFICATE_VERIFIER_ID);
     }
 
     #[test]

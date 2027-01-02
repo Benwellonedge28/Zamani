@@ -287,6 +287,7 @@ use std::fmt;
 
 use crate::quantum::ir::circuit::QuantumCircuit;
 use crate::quantum::ir::gate::{Gate, GateKind};
+use crate::quantum::ir::operation::Operation;
 use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
@@ -448,7 +449,7 @@ pub struct PropertyProfile {
 }
 
 impl PropertyProfile {
-    fn empty(declared_qubits: usize) -> Self {
+    const fn empty(declared_qubits: usize) -> Self {
         Self {
             operation_count: 0,
             declared_qubits,
@@ -574,9 +575,7 @@ impl PropertyProfile {
     /// semantic/scheduling marker rather than a mathematical unitary.
     #[must_use]
     pub const fn is_strictly_unitary(&self) -> bool {
-        self.operation_count > 0
-            && self.non_unitary_operations == 0
-            && self.barrier_operations == 0
+        self.operation_count > 0 && self.non_unitary_operations == 0 && self.barrier_operations == 0
     }
 
     /// Returns whether the circuit contains a non-unitary operation.
@@ -683,9 +682,7 @@ impl PropertyProfile {
             CircuitProperty::CanonicalGateSet => self.is_canonical_gate_set(),
             CircuitProperty::NonCanonicalGateSet => self.non_canonical_operations != 0,
             CircuitProperty::SingleDeclaredQubit => self.has_single_declared_qubit(),
-            CircuitProperty::MultipleDeclaredQubits => {
-                self.has_multiple_declared_qubits()
-            }
+            CircuitProperty::MultipleDeclaredQubits => self.has_multiple_declared_qubits(),
             CircuitProperty::NoReferencedQubits => !self.has_referenced_qubits(),
             CircuitProperty::HasReferencedQubits => self.has_referenced_qubits(),
         }
@@ -706,7 +703,7 @@ pub struct CircuitProperties {
 }
 
 impl CircuitProperties {
-    fn from_profile(profile: PropertyProfile) -> Self {
+    const fn from_profile(profile: PropertyProfile) -> Self {
         Self { profile }
     }
 
@@ -941,15 +938,9 @@ pub fn analyze(circuit: &QuantumCircuit) -> CircuitProperties {
     let mut referenced_qubits = std::collections::BTreeSet::<QubitId>::new();
 
     for gate in operations {
-        profile.operation_count = profile
-            .operation_count
-            .saturating_add(1);
+        profile.operation_count = profile.operation_count.saturating_add(1);
 
-        classify_gate(
-            gate,
-            &mut profile,
-            &mut referenced_qubits,
-        );
+        classify_operation(gate, &mut profile, &mut referenced_qubits);
     }
 
     profile.referenced_qubits = referenced_qubits.len();
@@ -997,6 +988,10 @@ pub fn gate_properties(gate: &Gate) -> GateProperties {
 /// abstraction. It exists at the IR-analysis boundary and does not contain
 /// optimization transformation semantics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct GateProperties {
     kind: GateKind,
     operand_count: usize,
@@ -1123,6 +1118,48 @@ impl GateProperties {
 // Internal classification
 // =============================================================================
 
+fn classify_operation(
+    operation: &Operation,
+    profile: &mut PropertyProfile,
+    referenced_qubits: &mut std::collections::BTreeSet<QubitId>,
+) {
+    if let Some(gate) = operation.as_gate() {
+        classify_gate(gate, profile, referenced_qubits);
+        return;
+    }
+
+    let qubits = operation.qubits();
+    let qubit_count = qubits.len();
+    referenced_qubits.extend(qubits);
+
+    // Every non-gate operation is canonical IR and is not a unitary gate.
+    profile.non_unitary_operations = profile.non_unitary_operations.saturating_add(1);
+    profile.canonical_operations = profile.canonical_operations.saturating_add(1);
+
+    // As for measurement gates, a measurement is not counted as a quantum
+    // state change; see `is_state_changing_kind`.
+    if operation.is_measurement() {
+        profile.measurement_operations = profile.measurement_operations.saturating_add(1);
+    }
+
+    if operation.is_reset() {
+        profile.reset_operations = profile.reset_operations.saturating_add(1);
+        profile.state_changing_operations = profile.state_changing_operations.saturating_add(1);
+    }
+
+    if operation.is_barrier() {
+        profile.barrier_operations = profile.barrier_operations.saturating_add(1);
+    }
+
+    if qubit_count > 1 {
+        profile.multi_qubit_operations = profile.multi_qubit_operations.saturating_add(1);
+    }
+
+    if operation.classical_target().is_some() {
+        profile.classical_target_operations = profile.classical_target_operations.saturating_add(1);
+    }
+}
+
 fn classify_gate(
     gate: &Gate,
     profile: &mut PropertyProfile,
@@ -1137,65 +1174,43 @@ fn classify_gate(
     let properties = GateProperties::from_gate(gate);
 
     if properties.is_unitary() {
-        profile.unitary_operations = profile
-            .unitary_operations
-            .saturating_add(1);
+        profile.unitary_operations = profile.unitary_operations.saturating_add(1);
     } else {
-        profile.non_unitary_operations = profile
-            .non_unitary_operations
-            .saturating_add(1);
+        profile.non_unitary_operations = profile.non_unitary_operations.saturating_add(1);
     }
 
     if properties.is_measurement() {
-        profile.measurement_operations = profile
-            .measurement_operations
-            .saturating_add(1);
+        profile.measurement_operations = profile.measurement_operations.saturating_add(1);
     }
 
     if properties.is_reset() {
-        profile.reset_operations = profile
-            .reset_operations
-            .saturating_add(1);
+        profile.reset_operations = profile.reset_operations.saturating_add(1);
     }
 
     if properties.is_barrier() {
-        profile.barrier_operations = profile
-            .barrier_operations
-            .saturating_add(1);
+        profile.barrier_operations = profile.barrier_operations.saturating_add(1);
     }
 
     if properties.is_parameterized() {
-        profile.parameterized_operations = profile
-            .parameterized_operations
-            .saturating_add(1);
+        profile.parameterized_operations = profile.parameterized_operations.saturating_add(1);
     }
 
     if properties.is_multi_qubit() {
-        profile.multi_qubit_operations = profile
-            .multi_qubit_operations
-            .saturating_add(1);
+        profile.multi_qubit_operations = profile.multi_qubit_operations.saturating_add(1);
     }
 
     if properties.has_classical_target() {
-        profile.classical_target_operations = profile
-            .classical_target_operations
-            .saturating_add(1);
+        profile.classical_target_operations = profile.classical_target_operations.saturating_add(1);
     }
 
     if properties.changes_quantum_state() {
-        profile.state_changing_operations = profile
-            .state_changing_operations
-            .saturating_add(1);
+        profile.state_changing_operations = profile.state_changing_operations.saturating_add(1);
     }
 
     if properties.is_canonical() {
-        profile.canonical_operations = profile
-            .canonical_operations
-            .saturating_add(1);
+        profile.canonical_operations = profile.canonical_operations.saturating_add(1);
     } else {
-        profile.non_canonical_operations = profile
-            .non_canonical_operations
-            .saturating_add(1);
+        profile.non_canonical_operations = profile.non_canonical_operations.saturating_add(1);
     }
 
     // Keep this explicit binding so future additions to the canonical gate
@@ -1206,16 +1221,10 @@ fn classify_gate(
 
 const fn is_state_changing_kind(kind: GateKind) -> bool {
     match kind {
-        GateKind::Measure => false,
-        GateKind::Barrier => false,
-
-        // Reset explicitly prepares the qubit and therefore changes its
-        // quantum state semantics.
-        GateKind::Reset => true,
-
-        // All recognized mathematical gates are capable of changing the
-        // state, except identity.
-        GateKind::I => false,
+        // Measurement, barriers and the identity leave the quantum state as it
+        // is. Reset prepares a fresh state, and every other gate can change
+        // the state.
+        GateKind::Measure | GateKind::Barrier | GateKind::I => false,
 
         _ => true,
     }
@@ -1249,10 +1258,7 @@ const fn is_canonical_kind(_kind: GateKind) -> bool {
 ///
 /// The circuit is analyzed once for this call.
 #[must_use]
-pub fn has_property(
-    circuit: &QuantumCircuit,
-    property: CircuitProperty,
-) -> bool {
+pub fn has_property(circuit: &QuantumCircuit, property: CircuitProperty) -> bool {
     analyze(circuit).has_property(property)
 }
 
@@ -1380,7 +1386,7 @@ mod tests {
 
     #[test]
     fn barrier_is_not_strictly_unitary() {
-        assert!(GateKind::Barrier.is_unitary());
+        assert!(!GateKind::Barrier.is_unitary());
 
         let profile = PropertyProfile::empty(0);
         assert!(!profile.is_strictly_unitary());
@@ -1398,6 +1404,7 @@ mod tests {
         let mut profile = PropertyProfile::empty(2);
         profile.operation_count = 1;
         profile.unitary_operations = 1;
+        profile.state_changing_operations = 1;
         profile.referenced_qubits = 1;
 
         assert!(profile.is_non_empty());

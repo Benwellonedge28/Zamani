@@ -8,21 +8,23 @@
 //!
 //! Architectural ownership:
 //!
-//!     quantum::resilience::model::health
-//!         |
-//!         | canonical health semantics
-//!         v
-//!     quantum::resilience::telemetry::health
-//!         |
-//!         +--> telemetry::collector
-//!         +--> telemetry::event
-//!         +--> telemetry::metric
-//!         +--> telemetry::trace
-//!         +--> detection
-//!         +--> diagnosis
-//!         +--> history
-//!         +--> verification::provenance
-//!         +--> telemetry::exporter
+//! ```text
+//! quantum::resilience::model::health
+//!     |
+//!     | canonical health semantics
+//!     v
+//! quantum::resilience::telemetry::health
+//!     |
+//!     +--> telemetry::collector
+//!     +--> telemetry::event
+//!     +--> telemetry::metric
+//!     +--> telemetry::trace
+//!     +--> detection
+//!     +--> diagnosis
+//!     +--> history
+//!     +--> verification::provenance
+//!     +--> telemetry::exporter
+//! ```
 //!
 //! This module records health observations. It does NOT:
 //!
@@ -46,19 +48,25 @@
 //!
 //! Resource identity comes from:
 //!
-//!     crate::quantum::resilience::model::resource::ResourceIdentity
+//! ```text
+//! crate::quantum::resilience::model::resource::ResourceIdentity
+//! ```
 //!
 //! and that model already uses the canonical IR identities:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Consequently this file MUST NOT introduce:
 //!
-//!     TelemetryQubitId
-//!     HealthQubitId
-//!     ObservationQubitId
-//!     ResilienceQubitId
+//! ```text
+//! TelemetryQubitId
+//! HealthQubitId
+//! ObservationQubitId
+//! ResilienceQubitId
+//! ```
 //!
 //! or any equivalent competing identity.
 //!
@@ -66,11 +74,15 @@
 //!
 //! The canonical health state is:
 //!
-//!     crate::quantum::resilience::model::health::HealthState
+//! ```text
+//! crate::quantum::resilience::model::health::HealthState
+//! ```
 //!
 //! The canonical condition category is:
 //!
-//!     crate::quantum::resilience::model::health::HealthConditionKind
+//! ```text
+//! crate::quantum::resilience::model::health::HealthConditionKind
+//! ```
 //!
 //! This module only observes and exposes those values.
 //!
@@ -90,10 +102,12 @@
 //!
 //! There is deliberately no:
 //!
-//!     MAX_QUBITS
-//!     MAX_RESOURCES
-//!     MAX_HEALTH_OBSERVATIONS
-//!     MAX_DEVICES
+//! ```text
+//! MAX_QUBITS
+//! MAX_RESOURCES
+//! MAX_HEALTH_OBSERVATIONS
+//! MAX_DEVICES
+//! ```
 //!
 //! Concrete memory, retention, batching, sampling, and transport limits belong
 //! to the collector, policy, storage, exporter, or deployment configuration.
@@ -186,7 +200,9 @@
 //!
 //! Serialization belongs to:
 //!
-//!     quantum::resilience::serialization
+//! ```text
+//! quantum::resilience::serialization
+//! ```
 //!
 //! This module intentionally does not depend on a serialization format.
 //!
@@ -212,23 +228,15 @@
 use core::fmt;
 use std::sync::Arc;
 
-use crate::quantum::resilience::model::health::{
-    HealthConditionKind,
-    HealthState,
-};
-use crate::quantum::resilience::model::resource::{
-    ResourceIdentity,
-    ResourceKind,
-    ResourceScope,
-};
+use crate::quantum::resilience::model::health::{HealthConditionKind, HealthState};
+use crate::quantum::resilience::model::resource::{ResourceIdentity, ResourceKind, ResourceScope};
 
 // ============================================================================
 // Schema identity
 // ============================================================================
 
 /// Stable semantic schema identifier for resilience health telemetry.
-pub const HEALTH_TELEMETRY_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.telemetry.health";
+pub const HEALTH_TELEMETRY_SCHEMA_ID: &str = "zamani.quantum.resilience.telemetry.health";
 
 /// Current semantic schema version.
 ///
@@ -251,6 +259,10 @@ impl HealthObservationId {
     ///
     /// Empty and whitespace-only identifiers are rejected because they cannot
     /// provide useful correlation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: observation identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, HealthTelemetryError> {
         let value = value.into();
 
@@ -287,6 +299,10 @@ pub struct HealthSourceId(Arc<str>);
 
 impl HealthSourceId {
     /// Creates a source identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: source identifier was empty.
     pub fn new(value: impl Into<Arc<str>>) -> Result<Self, HealthTelemetryError> {
         let value = value.into();
 
@@ -331,10 +347,11 @@ impl HealthTimestamp {
     pub const NANOS_PER_SECOND: u32 = 1_000_000_000;
 
     /// Creates an explicit timestamp.
-    pub const fn new(
-        unix_seconds: i64,
-        nanoseconds: u32,
-    ) -> Result<Self, HealthTelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: timestamp fractional component was invalid.
+    pub const fn new(unix_seconds: i64, nanoseconds: u32) -> Result<Self, HealthTelemetryError> {
         if nanoseconds >= Self::NANOS_PER_SECOND {
             return Err(HealthTelemetryError::InvalidNanoseconds);
         }
@@ -369,12 +386,7 @@ impl HealthTimestamp {
 
 impl fmt::Display for HealthTimestamp {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}",
-            self.unix_seconds,
-            self.nanoseconds
-        )
+        write!(formatter, "{}.{:09}", self.unix_seconds, self.nanoseconds)
     }
 }
 
@@ -520,17 +532,21 @@ impl fmt::Display for HealthSourceKind {
 ///
 /// A health observation is evidence:
 ///
-///     observation
-///         ↓
-///     detection / diagnosis / policy
-///         ↓
-///     possible decision
+/// ```text
+/// observation
+///     ↓
+/// detection / diagnosis / policy
+///     ↓
+/// possible decision
+/// ```
 ///
 /// not:
 ///
-///     observation
-///         ↓
-///     automatic action
+/// ```text
+/// observation
+///     ↓
+/// automatic action
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct HealthObservation {
     observation_id: HealthObservationId,
@@ -554,6 +570,10 @@ impl HealthObservation {
     /// The constructor is deliberately explicit about all identity and
     /// temporal fields so deterministic replay does not depend on hidden
     /// runtime state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: detail was supplied but contained only whitespace; resource identity and declared scope disagree; an invalid observation validity value was explicitly submitted.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         observation_id: HealthObservationId,
@@ -586,10 +606,7 @@ impl HealthObservation {
             });
         }
 
-        if matches!(
-            validity,
-            HealthObservationValidity::Invalid
-        ) {
+        if matches!(validity, HealthObservationValidity::Invalid) {
             return Err(HealthTelemetryError::InvalidObservationValidity);
         }
 
@@ -612,7 +629,7 @@ impl HealthObservation {
 
     /// Returns the observation identity.
     #[must_use]
-    pub fn observation_id(&self) -> &HealthObservationId {
+    pub const fn observation_id(&self) -> &HealthObservationId {
         &self.observation_id
     }
 
@@ -624,7 +641,7 @@ impl HealthObservation {
 
     /// Returns the semantic resource kind.
     #[must_use]
-    pub &ResourceKind {
+    pub const fn resource_kind(&self) -> &ResourceKind {
         &self.resource_kind
     }
 
@@ -660,7 +677,7 @@ impl HealthObservation {
 
     /// Returns the explicit source identity.
     #[must_use]
-    pub &HealthSourceId {
+    pub const fn source_id(&self) -> &HealthSourceId {
         &self.source_id
     }
 
@@ -708,7 +725,7 @@ impl HealthObservation {
     /// Observation identifiers are intentionally included after resource and
     /// time fields so equal-time observations remain deterministically ordered.
     #[must_use]
-    pub fn ordering_key(
+    pub const fn ordering_key(
         &self,
     ) -> (
         ResourceIdentity,
@@ -746,7 +763,7 @@ pub struct HealthSnapshot {
 impl HealthSnapshot {
     /// Creates an empty health snapshot.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             schema_id: HEALTH_TELEMETRY_SCHEMA_ID,
             schema_version: HEALTH_TELEMETRY_SCHEMA_VERSION,
@@ -760,6 +777,10 @@ impl HealthSnapshot {
     ///
     /// No arbitrary capacity limit is imposed. The actual allocation is
     /// naturally bounded by available memory and caller policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: A retired resource was represented by an observation that was not valid evidence.
     pub fn from_observations(
         mut observations: Vec<HealthObservation>,
     ) -> Result<Self, HealthTelemetryError> {
@@ -775,9 +796,7 @@ impl HealthSnapshot {
             }
         }
 
-        observations.sort_by(|left, right| {
-            left.ordering_key().cmp(&right.ordering_key())
-        });
+        observations.sort_by(|left, right| left.ordering_key().cmp(&right.ordering_key()));
 
         Ok(Self {
             schema_id: HEALTH_TELEMETRY_SCHEMA_ID,
@@ -800,13 +819,13 @@ impl HealthSnapshot {
 
     /// Returns the number of observations in the snapshot.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether the snapshot contains no observations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
@@ -838,23 +857,14 @@ impl HealthSnapshot {
     /// "Most recent" is determined by explicit observation timestamp and then
     /// producer sequence. Arrival order is never used.
     #[must_use]
-    pub fn latest_for_resource(
-        &self,
-        resource: ResourceIdentity,
-    ) -> Option<&HealthObservation> {
-        self.for_resource(resource)
-            .max_by(|left, right| {
-                (
-                    left.observed_at(),
-                    left.sequence(),
-                    left.observation_id(),
-                )
-                    .cmp(&(
-                        right.observed_at(),
-                        right.sequence(),
-                        right.observation_id(),
-                    ))
-            })
+    pub fn latest_for_resource(&self, resource: ResourceIdentity) -> Option<&HealthObservation> {
+        self.for_resource(resource).max_by(|left, right| {
+            (left.observed_at(), left.sequence(), left.observation_id()).cmp(&(
+                right.observed_at(),
+                right.sequence(),
+                right.observation_id(),
+            ))
+        })
     }
 
     /// Computes a conservative aggregate health state across usable
@@ -862,7 +872,9 @@ impl HealthSnapshot {
     ///
     /// Important:
     ///
-    ///     UNKNOWN != UNAVAILABLE
+    /// ```text
+    /// UNKNOWN != UNAVAILABLE
+    /// ```
     ///
     /// Therefore unknown observations are not silently converted to
     /// unavailable.
@@ -876,7 +888,9 @@ impl HealthSnapshot {
         let mut unknown_present = false;
 
         for observation in &self.observations {
-            if !observation.is_usable() {
+            // An unusable observation, or a usable one that itself reports
+            // an unknown state, both leave the aggregate uncertain.
+            if !observation.is_usable() || observation.state() == HealthState::Unknown {
                 unknown_present = true;
                 continue;
             }
@@ -901,9 +915,7 @@ impl HealthSnapshot {
     pub fn count_state(&self, state: HealthState) -> usize {
         self.observations
             .iter()
-            .filter(|observation| {
-                observation.is_usable() && observation.state() == state
-            })
+            .filter(|observation| observation.is_usable() && observation.state() == state)
             .count()
     }
 
@@ -912,9 +924,7 @@ impl HealthSnapshot {
     pub fn attention_count(&self) -> usize {
         self.observations
             .iter()
-            .filter(|observation| {
-                observation.is_usable() && observation.requires_attention()
-            })
+            .filter(|observation| observation.is_usable() && observation.requires_attention())
             .count()
     }
 
@@ -967,23 +977,24 @@ impl HealthTelemetry {
 
     /// Returns the number of observations currently retained.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.observations.len()
     }
 
     /// Returns whether no observations are retained.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.observations.is_empty()
     }
 
     /// Adds one immutable observation.
     ///
     /// No existing observation is mutated.
-    pub fn record(
-        &mut self,
-        observation: HealthObservation,
-    ) -> Result<(), HealthTelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: an observation identifier already exists in an accumulator.
+    pub fn record(&mut self, observation: HealthObservation) -> Result<(), HealthTelemetryError> {
         if self
             .observations
             .iter()
@@ -1001,10 +1012,11 @@ impl HealthTelemetry {
     /// The operation is transactional with respect to duplicate identifiers:
     /// if a duplicate is found, no observation from the supplied batch is
     /// appended.
-    pub fn record_batch<I>(
-        &mut self,
-        observations: I,
-    ) -> Result<(), HealthTelemetryError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] in these cases: an observation identifier already exists in an accumulator.
+    pub fn record_batch<I>(&mut self, observations: I) -> Result<(), HealthTelemetryError>
     where
         I: IntoIterator<Item = HealthObservation>,
     {
@@ -1033,6 +1045,10 @@ impl HealthTelemetry {
     }
 
     /// Produces an immutable deterministic snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] when the input violates this function's preconditions.
     pub fn snapshot(&self) -> Result<HealthSnapshot, HealthTelemetryError> {
         HealthSnapshot::from_observations(self.observations.clone())
     }
@@ -1041,6 +1057,10 @@ impl HealthTelemetry {
     ///
     /// This method does not delete durable history because this type owns only
     /// its local in-memory accumulation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HealthTelemetryError`] when the input violates this function's preconditions.
     pub fn drain_snapshot(&mut self) -> Result<HealthSnapshot, HealthTelemetryError> {
         let observations = core::mem::take(&mut self.observations);
         HealthSnapshot::from_observations(observations)
@@ -1211,15 +1231,11 @@ impl fmt::Display for HealthTelemetryError {
                 formatter.write_str("health telemetry source identifier is empty")
             }
 
-            Self::EmptyDetail => {
-                formatter.write_str("health observation detail is empty")
-            }
+            Self::EmptyDetail => formatter.write_str("health observation detail is empty"),
 
-            Self::InvalidNanoseconds => {
-                formatter.write_str(
-                    "health observation timestamp nanoseconds must be less than one billion",
-                )
-            }
+            Self::InvalidNanoseconds => formatter.write_str(
+                "health observation timestamp nanoseconds must be less than one billion",
+            ),
 
             Self::ResourceScopeMismatch { expected, actual } => {
                 write!(
@@ -1229,15 +1245,11 @@ impl fmt::Display for HealthTelemetryError {
             }
 
             Self::InvalidObservationValidity => {
-                formatter.write_str(
-                    "an explicitly invalid health observation cannot be recorded",
-                )
+                formatter.write_str("an explicitly invalid health observation cannot be recorded")
             }
 
             Self::RetiredObservationNotValid => {
-                formatter.write_str(
-                    "a retired-resource health observation must be valid evidence",
-                )
+                formatter.write_str("a retired-resource health observation must be valid evidence")
             }
 
             Self::DuplicateObservationId => {
@@ -1260,29 +1272,22 @@ mod tests {
     use crate::quantum::ir::core::identity::ResourceId;
 
     fn resource() -> ResourceIdentity {
-        ResourceIdentity::ir(ResourceId::new())
+        ResourceIdentity::ir(ResourceId::new(1))
     }
 
     fn resource_kind() -> ResourceKind {
-        ResourceKind::new("test.resource")
-            .expect("test resource kind must be valid")
+        ResourceKind::new("test.resource").expect("test resource kind must be valid")
     }
 
     fn source() -> HealthSourceId {
-        HealthSourceId::new("test-source")
-            .expect("test source must be valid")
+        HealthSourceId::new("test-source").expect("test source must be valid")
     }
 
     fn observation_id(value: &str) -> HealthObservationId {
-        HealthObservationId::new(value)
-            .expect("test observation identifier must be valid")
+        HealthObservationId::new(value).expect("test observation identifier must be valid")
     }
 
-    fn observation(
-        id: &str,
-        state: HealthState,
-        timestamp: i64,
-    ) -> HealthObservation {
+    fn observation(id: &str, state: HealthState, timestamp: i64) -> HealthObservation {
         let identity = resource();
 
         HealthObservation::new(
@@ -1305,10 +1310,7 @@ mod tests {
 
     #[test]
     fn health_timestamp_rejects_invalid_nanoseconds() {
-        let result = HealthTimestamp::new(
-            0,
-            HealthTimestamp::NANOS_PER_SECOND,
-        );
+        let result = HealthTimestamp::new(0, HealthTimestamp::NANOS_PER_SECOND);
 
         assert!(matches!(
             result,
@@ -1350,22 +1352,12 @@ mod tests {
         let first = observation("b", HealthState::Healthy, 2);
         let second = observation("a", HealthState::Healthy, 1);
 
-        let snapshot = HealthSnapshot::from_observations(vec![first, second])
-            .expect("snapshot must be valid");
+        let snapshot =
+            HealthSnapshot::from_observations(vec![first, second]).expect("snapshot must be valid");
 
         assert_eq!(snapshot.len(), 2);
-        assert_eq!(
-            snapshot.observations()[0]
-                .observation_id()
-                .as_str(),
-            "a"
-        );
-        assert_eq!(
-            snapshot.observations()[1]
-                .observation_id()
-                .as_str(),
-            "b"
-        );
+        assert_eq!(snapshot.observations()[0].observation_id().as_str(), "a");
+        assert_eq!(snapshot.observations()[1].observation_id().as_str(), "b");
     }
 
     #[test]
@@ -1444,8 +1436,7 @@ mod tests {
             .record(observation("same", HealthState::Healthy, 1))
             .expect("first observation must succeed");
 
-        let result =
-            telemetry.record(observation("same", HealthState::Degraded, 2));
+        let result = telemetry.record(observation("same", HealthState::Degraded, 2));
 
         assert!(matches!(
             result,
@@ -1485,9 +1476,7 @@ mod tests {
             .record(observation("one", HealthState::Healthy, 1))
             .expect("observation must succeed");
 
-        let snapshot = telemetry
-            .drain_snapshot()
-            .expect("snapshot must succeed");
+        let snapshot = telemetry.drain_snapshot().expect("snapshot must succeed");
 
         assert_eq!(snapshot.len(), 1);
         assert!(telemetry.is_empty());
@@ -1513,9 +1502,8 @@ mod tests {
         )
         .expect("degraded observation must be valid");
 
-        let snapshot =
-            HealthSnapshot::from_observations(vec![healthy, degraded])
-                .expect("snapshot must be valid");
+        let snapshot = HealthSnapshot::from_observations(vec![healthy, degraded])
+            .expect("snapshot must be valid");
 
         let summary = HealthSummary::from_snapshot(&snapshot);
 
@@ -1534,17 +1522,12 @@ mod tests {
 
     #[test]
     fn source_and_observation_ids_are_opaque() {
-        let source = HealthSourceId::new("provider/device/source")
-            .expect("source must be valid");
+        let source = HealthSourceId::new("provider/device/source").expect("source must be valid");
 
-        let observation =
-            HealthObservationId::new("provider-specific-observation")
-                .expect("observation id must be valid");
+        let observation = HealthObservationId::new("provider-specific-observation")
+            .expect("observation id must be valid");
 
         assert_eq!(source.as_str(), "provider/device/source");
-        assert_eq!(
-            observation.as_str(),
-            "provider-specific-observation"
-        );
+        assert_eq!(observation.as_str(), "provider-specific-observation");
     }
 }

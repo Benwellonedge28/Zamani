@@ -127,22 +127,11 @@ use core::fmt;
 use std::collections::BTreeSet;
 
 use super::cancellation::CancellationToken;
-use super::errors::{
-    QecError,
-    QecResult,
-    NumericalOperation,
-    ResourceKind,
-};
+use super::errors::{NumericalOperation, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 use super::syndrome::{
-    DetectionEvent,
-    MeasurementConfidence,
-    MeasurementRound,
-    MeasurementTimestamp,
-    StabilizerId,
-    Syndrome,
-    SyndromeMeasurement,
-    SyndromeOptions,
+    DetectionEvent, MeasurementConfidence, MeasurementRound, MeasurementTimestamp, StabilizerId,
+    Syndrome, SyndromeMeasurement, SyndromeOptions,
 };
 
 /// Conservative accounting estimate for one raw measurement record.
@@ -201,11 +190,7 @@ impl RawSyndromeMeasurement {
     /// Converts this raw record to the canonical syndrome representation.
     #[must_use]
     pub const fn into_syndrome_measurement(self) -> SyndromeMeasurement {
-        SyndromeMeasurement::new(
-            self.stabilizer,
-            self.value,
-            self.confidence,
-        )
+        SyndromeMeasurement::new(self.stabilizer, self.value, self.confidence)
     }
 }
 
@@ -220,7 +205,7 @@ pub struct RawSyndromeBatch {
 impl RawSyndromeBatch {
     /// Creates a raw batch.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         round: MeasurementRound,
         timestamp: MeasurementTimestamp,
         measurements: Vec<RawSyndromeMeasurement>,
@@ -246,24 +231,26 @@ impl RawSyndromeBatch {
 
     /// Returns the number of raw measurements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.measurements.len()
     }
 
     /// Returns whether the batch is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.measurements.is_empty()
     }
 
     /// Returns the raw measurements in backend-supplied order.
-    pub fn measurements(
-        &self,
-    ) -> impl Iterator<Item = RawSyndromeMeasurement> + '_ {
+    pub fn measurements(&self) -> impl Iterator<Item = RawSyndromeMeasurement> + '_ {
         self.measurements.iter().copied()
     }
 
     /// Returns a conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn estimated_memory_bytes(&self) -> QecResult<u64> {
         let count = u64::try_from(self.measurements.len()).map_err(|_| {
             QecError::numerical_failure(
@@ -274,9 +261,7 @@ impl RawSyndromeBatch {
 
         count
             .checked_mul(ESTIMATED_RAW_MEASUREMENT_BYTES)
-            .and_then(|bytes| {
-                bytes.checked_add(ESTIMATED_BATCH_OVERHEAD_BYTES)
-            })
+            .and_then(|bytes| bytes.checked_add(ESTIMATED_BATCH_OVERHEAD_BYTES))
             .ok_or_else(|| {
                 QecError::numerical_failure(
                     NumericalOperation::MemorySizeCalculation,
@@ -290,7 +275,7 @@ impl RawSyndromeBatch {
 ///
 /// This is intentionally independent from QPU authorization. It controls
 /// how already-authorized measurements are interpreted.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct SyndromeExtractionOptions {
     /// Canonical QEC resource policy.
     limits: QecLimits,
@@ -302,16 +287,6 @@ pub struct SyndromeExtractionOptions {
 
     /// Whether an empty measurement batch is rejected.
     require_non_empty: bool,
-}
-
-impl Default for SyndromeExtractionOptions {
-    fn default() -> Self {
-        Self {
-            limits: QecLimits::default(),
-            expected_stabilizers: None,
-            require_non_empty: false,
-        }
-    }
 }
 
 impl SyndromeExtractionOptions {
@@ -326,7 +301,7 @@ impl SyndromeExtractionOptions {
 
     /// Requires a non-empty measurement batch.
     #[must_use]
-    pub fn require_non_empty(mut self) -> Self {
+    pub const fn require_non_empty(mut self) -> Self {
         self.require_non_empty = true;
         self
     }
@@ -334,15 +309,12 @@ impl SyndromeExtractionOptions {
     /// Sets the exact expected stabilizer domain.
     ///
     /// The supplied domain is copied into a deterministic `BTreeSet`.
-    pub fn with_expected_stabilizers<I>(
-        mut self,
-        stabilizers: I,
-    ) -> Self
+    #[must_use]
+    pub fn with_expected_stabilizers<I>(mut self, stabilizers: I) -> Self
     where
         I: IntoIterator<Item = StabilizerId>,
     {
-        self.expected_stabilizers =
-            Some(stabilizers.into_iter().collect());
+        self.expected_stabilizers = Some(stabilizers.into_iter().collect());
 
         self
     }
@@ -355,13 +327,15 @@ impl SyndromeExtractionOptions {
 
     /// Returns the expected stabilizer domain.
     #[must_use]
-    pub fn expected_stabilizers(
-        &self,
-    ) -> Option<&BTreeSet<StabilizerId>> {
+    pub const fn expected_stabilizers(&self) -> Option<&BTreeSet<StabilizerId>> {
         self.expected_stabilizers.as_ref()
     }
 
     /// Validates extraction policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     pub fn validate(&self) -> QecResult<()> {
         self.limits.validate().map_err(|error| {
             QecError::invalid_input(format!(
@@ -425,10 +399,7 @@ pub struct SyndromeExtraction {
 impl SyndromeExtraction {
     /// Creates an extraction result.
     #[must_use]
-    pub const fn new(
-        syndrome: Syndrome,
-        stats: SyndromeExtractionStats,
-    ) -> Self {
+    pub const fn new(syndrome: Syndrome, stats: SyndromeExtractionStats) -> Self {
         Self { syndrome, stats }
     }
 
@@ -464,6 +435,10 @@ pub struct SyndromeExtractor {
 
 impl SyndromeExtractor {
     /// Creates an extractor using canonical default limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new() -> QecResult<Self> {
         Self::with_options(
             SyndromeExtractionOptions::default(),
@@ -472,6 +447,10 @@ impl SyndromeExtractor {
     }
 
     /// Creates an extractor with explicit policy and cancellation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate` fails.
     pub fn with_options(
         options: SyndromeExtractionOptions,
         cancellation: CancellationToken,
@@ -500,10 +479,11 @@ impl SyndromeExtractor {
     ///
     /// The operation is transactional: the output syndrome is not returned
     /// until all validation has succeeded.
-    pub fn extract(
-        &self,
-        batch: &RawSyndromeBatch,
-    ) -> QecResult<SyndromeExtraction> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `estimated_memory_bytes`, `poll` or `from_measurements` fails.
+    pub fn extract(&self, batch: &RawSyndromeBatch) -> QecResult<SyndromeExtraction> {
         self.cancellation.check()?;
 
         let expected = self.options.expected_stabilizers.as_ref();
@@ -539,13 +519,11 @@ impl SyndromeExtractor {
 
         if let Some(expected) = expected {
             if count != expected.len() {
-                return Err(
-                    SyndromeExtractionError::MeasurementCountMismatch {
-                        expected: expected.len(),
-                        actual: count,
-                    }
-                    .into(),
-                );
+                return Err(SyndromeExtractionError::MeasurementCountMismatch {
+                    expected: expected.len(),
+                    actual: count,
+                }
+                .into());
             }
         }
 
@@ -559,22 +537,12 @@ impl SyndromeExtractor {
             let stabilizer = raw.stabilizer();
 
             if !seen.insert(stabilizer) {
-                return Err(
-                    SyndromeExtractionError::DuplicateStabilizer {
-                        stabilizer,
-                    }
-                    .into(),
-                );
+                return Err(SyndromeExtractionError::DuplicateStabilizer { stabilizer }.into());
             }
 
             if let Some(expected) = expected {
                 if !expected.contains(&stabilizer) {
-                    return Err(
-                        SyndromeExtractionError::UnexpectedStabilizer {
-                            stabilizer,
-                        }
-                        .into(),
-                    );
+                    return Err(SyndromeExtractionError::UnexpectedStabilizer { stabilizer }.into());
                 }
             }
 
@@ -598,12 +566,10 @@ impl SyndromeExtractor {
                 self.cancellation.poll()?;
 
                 if !seen.contains(stabilizer) {
-                    return Err(
-                        SyndromeExtractionError::MissingStabilizer {
-                            stabilizer: *stabilizer,
-                        }
-                        .into(),
-                    );
+                    return Err(SyndromeExtractionError::MissingStabilizer {
+                        stabilizer: *stabilizer,
+                    }
+                    .into());
                 }
             }
         }
@@ -615,15 +581,12 @@ impl SyndromeExtractor {
             batch.round(),
             batch.timestamp(),
             measurements,
-            SyndromeOptions::with_limits(
-                self.options.limits,
-            ),
+            SyndromeOptions::with_limits(self.options.limits),
         )?;
 
         syndrome.preflight()?;
 
-        let estimated_memory =
-            syndrome.estimated_memory_bytes()?;
+        let estimated_memory = syndrome.estimated_memory_bytes()?;
 
         Ok(SyndromeExtraction::new(
             syndrome,
@@ -641,24 +604,22 @@ impl SyndromeExtractor {
     ///
     /// This is the preferred bridge used by a QPU adapter when it processes
     /// consecutive rounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `extract`, `check` or `detection_events_against_with_cancellation` fails.
     pub fn extract_detection_events(
         &self,
         batch: &RawSyndromeBatch,
         previous: &Syndrome,
-    ) -> QecResult<(
-        SyndromeExtraction,
-        Vec<DetectionEvent>,
-    )> {
+    ) -> QecResult<(SyndromeExtraction, Vec<DetectionEvent>)> {
         let extraction = self.extract(batch)?;
 
         self.cancellation.check()?;
 
         let events = extraction
             .syndrome()
-            .detection_events_against_with_cancellation(
-                previous,
-                &self.cancellation,
-            )?;
+            .detection_events_against_with_cancellation(previous, &self.cancellation)?;
 
         Ok((extraction, events))
     }
@@ -679,15 +640,16 @@ pub struct StreamingSyndromeExtractor {
 
 impl StreamingSyndromeExtractor {
     /// Creates a streaming extractor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `with_options` fails.
     pub fn new(
         options: SyndromeExtractionOptions,
         cancellation: CancellationToken,
     ) -> QecResult<Self> {
         Ok(Self {
-            extractor: SyndromeExtractor::with_options(
-                options,
-                cancellation,
-            )?,
+            extractor: SyndromeExtractor::with_options(options, cancellation)?,
             previous: None,
             rounds_processed: 0,
             events_generated: 0,
@@ -702,7 +664,7 @@ impl StreamingSyndromeExtractor {
 
     /// Returns the previous extracted syndrome.
     #[must_use]
-    pub fn previous(&self) -> Option<&Syndrome> {
+    pub const fn previous(&self) -> Option<&Syndrome> {
         self.previous.as_ref()
     }
 
@@ -723,26 +685,24 @@ impl StreamingSyndromeExtractor {
     ///
     /// The first successfully extracted round establishes the baseline and
     /// therefore produces no detection events.
-    pub fn push(
-        &mut self,
-        batch: &RawSyndromeBatch,
-    ) -> QecResult<SyndromeExtraction> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `extract` or `detection_events_against_with_cancellation` fails.
+    pub fn push(&mut self, batch: &RawSyndromeBatch) -> QecResult<SyndromeExtraction> {
         self.extractor.cancellation.check()?;
 
-        let next_round_count =
-            self.rounds_processed.checked_add(1).ok_or_else(|| {
-                QecError::resource_limit(
-                    ResourceKind::MeasurementRounds,
-                    u128::MAX,
-                    self.rounds_processed as u128,
-                    self.extractor.options.limits.max_rounds as u128,
-                    "syndrome extraction round counter overflow",
-                )
-            })?;
+        let next_round_count = self.rounds_processed.checked_add(1).ok_or_else(|| {
+            QecError::resource_limit(
+                ResourceKind::MeasurementRounds,
+                u128::MAX,
+                self.rounds_processed as u128,
+                self.extractor.options.limits.max_rounds as u128,
+                "syndrome extraction round counter overflow",
+            )
+        })?;
 
-        if next_round_count
-            > self.extractor.options.limits.max_rounds
-        {
+        if next_round_count > self.extractor.options.limits.max_rounds {
             return Err(QecError::resource_limit(
                 ResourceKind::MeasurementRounds,
                 next_round_count as u128,
@@ -762,34 +722,25 @@ impl StreamingSyndromeExtractor {
                     &self.extractor.cancellation,
                 )?;
 
-            let new_total =
-                self.events_generated
-                    .checked_add(events.len())
-                    .ok_or_else(|| {
-                        QecError::resource_limit(
-                            ResourceKind::SyndromeEvents,
-                            u128::MAX,
-                            self.events_generated as u128,
-                            self.extractor
-                                .options
-                                .limits
-                                .max_syndrome_events
-                                as u128,
-                            "syndrome extraction event counter overflow",
-                        )
-                    })?;
+            let new_total = self
+                .events_generated
+                .checked_add(events.len())
+                .ok_or_else(|| {
+                    QecError::resource_limit(
+                        ResourceKind::SyndromeEvents,
+                        u128::MAX,
+                        self.events_generated as u128,
+                        self.extractor.options.limits.max_syndrome_events as u128,
+                        "syndrome extraction event counter overflow",
+                    )
+                })?;
 
-            if new_total
-                > self.extractor.options.limits.max_syndrome_events
-            {
+            if new_total > self.extractor.options.limits.max_syndrome_events {
                 return Err(QecError::resource_limit(
                     ResourceKind::SyndromeEvents,
                     new_total as u128,
                     self.events_generated as u128,
-                    self.extractor
-                        .options
-                        .limits
-                        .max_syndrome_events as u128,
+                    self.extractor.options.limits.max_syndrome_events as u128,
                     "cumulative syndrome extraction event limit exceeded",
                 ));
             }
@@ -806,13 +757,14 @@ impl StreamingSyndromeExtractor {
     /// Returns detection events for the latest push operation.
     ///
     /// The first round returns an empty vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `extract` or `detection_events_against_with_cancellation` fails.
     pub fn push_with_events(
         &mut self,
         batch: &RawSyndromeBatch,
-    ) -> QecResult<(
-        SyndromeExtraction,
-        Vec<DetectionEvent>,
-    )> {
+    ) -> QecResult<(SyndromeExtraction, Vec<DetectionEvent>)> {
         self.extractor.cancellation.check()?;
 
         let extraction = self.extractor.extract(batch)?;
@@ -828,20 +780,17 @@ impl StreamingSyndromeExtractor {
             Vec::new()
         };
 
-        let next_round_count =
-            self.rounds_processed.checked_add(1).ok_or_else(|| {
-                QecError::resource_limit(
-                    ResourceKind::MeasurementRounds,
-                    u128::MAX,
-                    self.rounds_processed as u128,
-                    self.extractor.options.limits.max_rounds as u128,
-                    "syndrome extraction round counter overflow",
-                )
-            })?;
+        let next_round_count = self.rounds_processed.checked_add(1).ok_or_else(|| {
+            QecError::resource_limit(
+                ResourceKind::MeasurementRounds,
+                u128::MAX,
+                self.rounds_processed as u128,
+                self.extractor.options.limits.max_rounds as u128,
+                "syndrome extraction round counter overflow",
+            )
+        })?;
 
-        if next_round_count
-            > self.extractor.options.limits.max_rounds
-        {
+        if next_round_count > self.extractor.options.limits.max_rounds {
             return Err(QecError::resource_limit(
                 ResourceKind::MeasurementRounds,
                 next_round_count as u128,
@@ -851,35 +800,25 @@ impl StreamingSyndromeExtractor {
             ));
         }
 
-        let new_total =
-            self.events_generated.checked_add(events.len()).ok_or_else(
-                || {
-                    QecError::resource_limit(
-                        ResourceKind::SyndromeEvents,
-                        u128::MAX,
-                        self.events_generated as u128,
-                        self.extractor
-                            .options
-                            .limits
-                            .max_syndrome_events
-                            as u128,
-                        "syndrome extraction event counter overflow",
-                    )
-                },
-            )?;
+        let new_total = self
+            .events_generated
+            .checked_add(events.len())
+            .ok_or_else(|| {
+                QecError::resource_limit(
+                    ResourceKind::SyndromeEvents,
+                    u128::MAX,
+                    self.events_generated as u128,
+                    self.extractor.options.limits.max_syndrome_events as u128,
+                    "syndrome extraction event counter overflow",
+                )
+            })?;
 
-        if new_total
-            > self.extractor.options.limits.max_syndrome_events
-        {
+        if new_total > self.extractor.options.limits.max_syndrome_events {
             return Err(QecError::resource_limit(
                 ResourceKind::SyndromeEvents,
                 new_total as u128,
                 self.events_generated as u128,
-                self.extractor
-                    .options
-                    .limits
-                    .max_syndrome_events
-                    as u128,
+                self.extractor.options.limits.max_syndrome_events as u128,
                 "cumulative syndrome extraction event limit exceeded",
             ));
         }
@@ -911,38 +850,23 @@ impl StreamingSyndromeExtractor {
 pub enum SyndromeExtractionError {
     /// The backend returned a different number of measurements from the
     /// expected stabilizer domain.
-    MeasurementCountMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    MeasurementCountMismatch { expected: usize, actual: usize },
 
     /// The same stabilizer was returned more than once.
-    DuplicateStabilizer {
-        stabilizer: StabilizerId,
-    },
+    DuplicateStabilizer { stabilizer: StabilizerId },
 
     /// A measurement was returned for a stabilizer outside the expected
     /// code domain.
-    UnexpectedStabilizer {
-        stabilizer: StabilizerId,
-    },
+    UnexpectedStabilizer { stabilizer: StabilizerId },
 
     /// A required stabilizer was absent.
-    MissingStabilizer {
-        stabilizer: StabilizerId,
-    },
+    MissingStabilizer { stabilizer: StabilizerId },
 }
 
 impl fmt::Display for SyndromeExtractionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MeasurementCountMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::MeasurementCountMismatch { expected, actual } => write!(
                 formatter,
                 "QPU syndrome measurement count mismatch: \
                  expected {expected}, received {actual}"
@@ -974,31 +898,24 @@ impl std::error::Error for SyndromeExtractionError {}
 impl From<SyndromeExtractionError> for QecError {
     fn from(error: SyndromeExtractionError) -> Self {
         match error {
-            SyndromeExtractionError::MeasurementCountMismatch {
-                expected,
-                actual,
-            } => QecError::invalid_syndrome(format!(
-                "measurement count mismatch: expected {expected}, \
+            SyndromeExtractionError::MeasurementCountMismatch { expected, actual } => {
+                Self::invalid_syndrome(format!(
+                    "measurement count mismatch: expected {expected}, \
                  received {actual}"
-            )),
+                ))
+            }
 
-            SyndromeExtractionError::DuplicateStabilizer {
-                stabilizer,
-            } => QecError::invalid_syndrome(format!(
-                "duplicate stabilizer measurement for {stabilizer}"
-            )),
+            SyndromeExtractionError::DuplicateStabilizer { stabilizer } => {
+                Self::invalid_syndrome(format!("duplicate stabilizer measurement for {stabilizer}"))
+            }
 
-            SyndromeExtractionError::UnexpectedStabilizer {
-                stabilizer,
-            } => QecError::invalid_syndrome(format!(
-                "unexpected stabilizer measurement for {stabilizer}"
-            )),
+            SyndromeExtractionError::UnexpectedStabilizer { stabilizer } => Self::invalid_syndrome(
+                format!("unexpected stabilizer measurement for {stabilizer}"),
+            ),
 
-            SyndromeExtractionError::MissingStabilizer {
-                stabilizer,
-            } => QecError::invalid_syndrome(format!(
-                "required stabilizer measurement missing: {stabilizer}"
-            )),
+            SyndromeExtractionError::MissingStabilizer { stabilizer } => Self::invalid_syndrome(
+                format!("required stabilizer measurement missing: {stabilizer}"),
+            ),
         }
     }
 }
@@ -1012,8 +929,7 @@ mod tests {
     }
 
     fn timestamp(value: u64) -> MeasurementTimestamp {
-        MeasurementTimestamp::new(value)
-            .expect("valid timestamp")
+        MeasurementTimestamp::new(value).expect("valid timestamp")
     }
 
     fn confidence() -> MeasurementConfidence {
@@ -1028,16 +944,8 @@ mod tests {
             round(0),
             timestamp(100),
             vec![
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(7),
-                    true,
-                    confidence(),
-                ),
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(2),
-                    false,
-                    confidence(),
-                ),
+                RawSyndromeMeasurement::new(StabilizerId::new(7), true, confidence()),
+                RawSyndromeMeasurement::new(StabilizerId::new(2), false, confidence()),
             ],
         );
 
@@ -1045,16 +953,8 @@ mod tests {
             round(0),
             timestamp(100),
             vec![
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(2),
-                    false,
-                    confidence(),
-                ),
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(7),
-                    true,
-                    confidence(),
-                ),
+                RawSyndromeMeasurement::new(StabilizerId::new(2), false, confidence()),
+                RawSyndromeMeasurement::new(StabilizerId::new(7), true, confidence()),
             ],
         );
 
@@ -1072,41 +972,23 @@ mod tests {
             round(0),
             timestamp(1),
             vec![
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(1),
-                    false,
-                    confidence(),
-                ),
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(1),
-                    true,
-                    confidence(),
-                ),
+                RawSyndromeMeasurement::new(StabilizerId::new(1), false, confidence()),
+                RawSyndromeMeasurement::new(StabilizerId::new(1), true, confidence()),
             ],
         );
 
         let result = extractor.extract(&batch);
 
-        assert!(matches!(
-            result,
-            Err(QecError::InvalidSyndrome { .. })
-        ));
+        assert!(matches!(result, Err(QecError::InvalidSyndrome { .. })));
     }
 
     #[test]
     fn expected_domain_rejects_missing_measurements() {
-        let options =
-            SyndromeExtractionOptions::default()
-                .with_expected_stabilizers([
-                    StabilizerId::new(0),
-                    StabilizerId::new(1),
-                ]);
+        let options = SyndromeExtractionOptions::default()
+            .with_expected_stabilizers([StabilizerId::new(0), StabilizerId::new(1)]);
 
-        let extractor = SyndromeExtractor::with_options(
-            options,
-            CancellationToken::new(),
-        )
-        .expect("extractor");
+        let extractor =
+            SyndromeExtractor::with_options(options, CancellationToken::new()).expect("extractor");
 
         let batch = RawSyndromeBatch::new(
             round(0),
@@ -1120,42 +1002,23 @@ mod tests {
 
         let result = extractor.extract(&batch);
 
-        assert!(matches!(
-            result,
-            Err(QecError::InvalidSyndrome { .. })
-        ));
+        assert!(matches!(result, Err(QecError::InvalidSyndrome { .. })));
     }
 
     #[test]
     fn consecutive_batches_generate_detection_events() {
-        let options =
-            SyndromeExtractionOptions::default()
-                .with_expected_stabilizers([
-                    StabilizerId::new(0),
-                    StabilizerId::new(1),
-                ]);
+        let options = SyndromeExtractionOptions::default()
+            .with_expected_stabilizers([StabilizerId::new(0), StabilizerId::new(1)]);
 
         let mut extractor =
-            StreamingSyndromeExtractor::new(
-                options,
-                CancellationToken::new(),
-            )
-            .expect("extractor");
+            StreamingSyndromeExtractor::new(options, CancellationToken::new()).expect("extractor");
 
         let first = RawSyndromeBatch::new(
             round(0),
             timestamp(1),
             vec![
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(0),
-                    false,
-                    confidence(),
-                ),
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(1),
-                    false,
-                    confidence(),
-                ),
+                RawSyndromeMeasurement::new(StabilizerId::new(0), false, confidence()),
+                RawSyndromeMeasurement::new(StabilizerId::new(1), false, confidence()),
             ],
         );
 
@@ -1163,43 +1026,28 @@ mod tests {
             round(1),
             timestamp(2),
             vec![
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(0),
-                    true,
-                    confidence(),
-                ),
-                RawSyndromeMeasurement::new(
-                    StabilizerId::new(1),
-                    false,
-                    confidence(),
-                ),
+                RawSyndromeMeasurement::new(StabilizerId::new(0), true, confidence()),
+                RawSyndromeMeasurement::new(StabilizerId::new(1), false, confidence()),
             ],
         );
 
-        let (_, first_events) =
-            extractor.push_with_events(&first).expect("first");
+        let (_, first_events) = extractor.push_with_events(&first).expect("first");
 
         assert!(first_events.is_empty());
 
-        let (_, second_events) =
-            extractor.push_with_events(&second).expect("second");
+        let (_, second_events) = extractor.push_with_events(&second).expect("second");
 
         assert_eq!(second_events.len(), 1);
-        assert_eq!(
-            second_events[0].stabilizer(),
-            StabilizerId::new(0)
-        );
+        assert_eq!(second_events[0].stabilizer(), StabilizerId::new(0));
     }
 
     #[test]
     fn cancellation_is_checked_before_extraction() {
         let token = CancellationToken::new();
 
-        let extractor = SyndromeExtractor::with_options(
-            SyndromeExtractionOptions::default(),
-            token.clone(),
-        )
-        .expect("extractor");
+        let extractor =
+            SyndromeExtractor::with_options(SyndromeExtractionOptions::default(), token)
+                .expect("extractor");
 
         let batch = RawSyndromeBatch::new(
             round(0),
@@ -1218,12 +1066,11 @@ mod tests {
 
     #[test]
     fn first_stream_round_establishes_baseline() {
-        let mut extractor =
-            StreamingSyndromeExtractor::new(
-                SyndromeExtractionOptions::default(),
-                CancellationToken::new(),
-            )
-            .expect("extractor");
+        let mut extractor = StreamingSyndromeExtractor::new(
+            SyndromeExtractionOptions::default(),
+            CancellationToken::new(),
+        )
+        .expect("extractor");
 
         let batch = RawSyndromeBatch::new(
             round(0),
@@ -1235,8 +1082,7 @@ mod tests {
             )],
         );
 
-        let (_, events) =
-            extractor.push_with_events(&batch).expect("push");
+        let (_, events) = extractor.push_with_events(&batch).expect("push");
 
         assert!(events.is_empty());
         assert_eq!(extractor.rounds_processed(), 1);

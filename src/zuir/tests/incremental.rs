@@ -34,8 +34,8 @@
 //!
 //! - src/zuir/incremental/dependencies.rs
 //! - src/zuir/incremental/invalidation.rs
-//! - src/zuir/incremental/cache_keys.rs
-//! - src/zuir/fingerprint/stable_hash.rs
+//! - `src/zuir/incremental/cache_keys.rs`
+//! - `src/zuir/fingerprint/stable_hash.rs`
 //! - src/zuir/version.rs
 //! - src/zuir/ZUIR-SPEC.md
 //! - grammar/DESIGN.md
@@ -65,9 +65,9 @@
 //!
 //! This module consumes the public APIs re-exported from:
 //!
-//! crate::zuir::incremental
-//! crate::zuir::fingerprint::stable_hash
-//! crate::zuir::version
+//! `crate::zuir::incremental`
+//! `crate::zuir::fingerprint::stable_hash`
+//! `crate::zuir::version`
 //!
 //! The parent test module must include this file, and the ZUIR root must
 //! expose the production modules. If the repository's test architecture
@@ -103,26 +103,13 @@
 
 use std::collections::BTreeSet;
 
-use crate::zuir::fingerprint::stable_hash::{
-    fingerprint,
-    Fingerprint,
-};
+use crate::zuir::fingerprint::stable_hash::{fingerprint, Fingerprint};
 use crate::zuir::incremental::{
-    CacheKey,
-    CacheKeyError,
-    CacheKeyInput,
-    DependencyFingerprint,
-    DependencyGraph,
-    DependencyKey,
-    DependencyKind,
-    InvalidationError,
-    InvalidationPlanner,
+    CacheKey, CacheKeyError, CacheKeyInput, DependencyFingerprint, DependencyGraph, DependencyKey,
+    DependencyKind, InvalidationError, InvalidationPlanner,
 };
 use crate::zuir::version::{
-    ZuirFormatVersion,
-    ZuirSchemaVersion,
-    CURRENT_ZUIR_FORMAT_VERSION,
-    CURRENT_ZUIR_SCHEMA_VERSION,
+    ZuirFormatVersion, ZuirSchemaVersion, CURRENT_ZUIR_FORMAT_VERSION, CURRENT_ZUIR_SCHEMA_VERSION,
 };
 
 // ---------------------------------------------------------------------------
@@ -148,9 +135,7 @@ fn add_edge(
     graph
         .add_dependency(key(dependent), key(prerequisite), kind)
         .unwrap_or_else(|error| {
-            panic!(
-                "failed to add dependency {dependent:?} -> {prerequisite:?}: {error}"
-            )
+            panic!("failed to add dependency {dependent:?} -> {prerequisite:?}: {error}")
         });
 }
 
@@ -174,8 +159,7 @@ fn cache_input<'a>(
 }
 
 fn derive_key(input: &CacheKeyInput<'_>) -> CacheKey {
-    CacheKey::derive(input)
-        .unwrap_or_else(|error| panic!("cache-key derivation failed: {error}"))
+    CacheKey::derive(input).unwrap_or_else(|error| panic!("cache-key derivation failed: {error}"))
 }
 
 // ---------------------------------------------------------------------------
@@ -210,27 +194,23 @@ fn registering_the_same_node_is_idempotent() {
 fn duplicate_dependency_insertion_is_idempotent() {
     let mut graph = DependencyGraph::new();
 
-    assert!(
-        graph
-            .add_dependency(
-                key("zuir:main"),
-                key("semantic:main"),
-                DependencyKind::Semantic,
-            )
-            .expect("first edge")
-    );
+    assert!(graph
+        .add_dependency(
+            key("zuir:main"),
+            key("semantic:main"),
+            DependencyKind::Semantic,
+        )
+        .expect("first edge"));
 
     let generation = graph.generation();
 
-    assert!(
-        !graph
-            .add_dependency(
-                key("zuir:main"),
-                key("semantic:main"),
-                DependencyKind::Semantic,
-            )
-            .expect("duplicate edge")
-    );
+    assert!(!graph
+        .add_dependency(
+            key("zuir:main"),
+            key("semantic:main"),
+            DependencyKind::Semantic,
+        )
+        .expect("duplicate edge"));
 
     assert_eq!(graph.generation(), generation);
     assert_eq!(graph.edge_count(), 1);
@@ -277,15 +257,13 @@ fn removing_one_dependency_reason_preserves_other_reasons() {
         DependencyKind::Extension,
     );
 
-    assert!(
-        graph
-            .remove_dependency(
-                &key("zuir:main"),
-                &key("semantic:main"),
-                DependencyKind::Semantic,
-            )
-            .expect("remove semantic edge")
-    );
+    assert!(graph
+        .remove_dependency(
+            &key("zuir:main"),
+            &key("semantic:main"),
+            DependencyKind::Semantic,
+        )
+        .expect("remove semantic edge"));
 
     assert_eq!(graph.edge_count(), 1);
     assert!(graph.validate().is_ok());
@@ -302,12 +280,7 @@ fn removing_one_dependency_reason_preserves_other_reasons() {
 fn removing_a_node_does_not_leave_dangling_edges() {
     let mut graph = DependencyGraph::new();
 
-    add_edge(
-        &mut graph,
-        "ir:main",
-        "semantic:main",
-        DependencyKind::Ir,
-    );
+    add_edge(&mut graph, "ir:main", "semantic:main", DependencyKind::Ir);
 
     add_edge(
         &mut graph,
@@ -322,7 +295,9 @@ fn removing_a_node_does_not_leave_dangling_edges() {
     assert!(!graph.contains_node(&key("ir:main")));
 
     // Removing an absent node is an idempotent no-op.
-    assert!(!graph.remove_node(&key("ir:main")).expect("remove absent node"));
+    assert!(!graph
+        .remove_node(&key("ir:main"))
+        .expect("remove absent node"));
 }
 
 #[test]
@@ -367,14 +342,18 @@ fn dependency_traversal_is_deterministic() {
     assert!(second.validate().is_ok());
 
     assert_eq!(
-        first.prerequisites_of(&key("ir:main")).expect("first traversal"),
+        first
+            .prerequisites_of(&key("ir:main"))
+            .expect("first traversal"),
         second
             .prerequisites_of(&key("ir:main"))
             .expect("second traversal"),
     );
 
     assert_eq!(
-        first.dependents_of(&key("ir:main")).expect("first dependents"),
+        first
+            .dependents_of(&key("ir:main"))
+            .expect("first dependents"),
         second
             .dependents_of(&key("ir:main"))
             .expect("second dependents"),
@@ -478,13 +457,7 @@ fn multi_root_invalidation_is_sorted_deduplicated_and_deterministic() {
         .expect("first multi-root plan");
 
     let second = planner
-        .plan_many(
-            &graph,
-            [
-                key("semantic:main"),
-                key("source:main.zm"),
-            ],
-        )
+        .plan_many(&graph, [key("semantic:main"), key("source:main.zm")])
         .expect("second multi-root plan");
 
     assert_eq!(first, second);
@@ -532,10 +505,7 @@ fn cyclic_dependency_graphs_do_not_cause_unbounded_invalidation() {
 fn empty_invalidation_roots_are_rejected() {
     let graph = DependencyGraph::new();
 
-    let result = InvalidationPlanner::new().plan_many(
-        &graph,
-        std::iter::empty::<DependencyKey>(),
-    );
+    let result = InvalidationPlanner::new().plan_many(&graph, std::iter::empty::<DependencyKey>());
 
     assert!(matches!(result, Err(InvalidationError::EmptyRoots)));
 }
@@ -544,13 +514,9 @@ fn empty_invalidation_roots_are_rejected() {
 fn unknown_invalidation_roots_are_rejected() {
     let graph = DependencyGraph::new();
 
-    let result = InvalidationPlanner::new()
-        .plan(&graph, &key("missing:source"));
+    let result = InvalidationPlanner::new().plan(&graph, &key("missing:source"));
 
-    assert!(matches!(
-        result,
-        Err(InvalidationError::Dependency(_))
-    ));
+    assert!(matches!(result, Err(InvalidationError::Dependency(_))));
 }
 
 #[test]
@@ -563,9 +529,7 @@ fn a_plan_becomes_stale_after_a_graph_mutation() {
 
     let planner = InvalidationPlanner::new();
 
-    let plan = planner
-        .plan(&graph, &key("source:main.zm"))
-        .expect("plan");
+    let plan = planner.plan(&graph, &key("source:main.zm")).expect("plan");
 
     assert!(plan.is_current_for(&graph));
     planner.ensure_current(&graph, &plan).expect("current plan");
@@ -586,12 +550,7 @@ fn a_plan_becomes_stale_after_a_graph_mutation() {
 fn planning_does_not_mutate_the_dependency_graph() {
     let mut graph = DependencyGraph::new();
 
-    add_edge(
-        &mut graph,
-        "ir:main",
-        "semantic:main",
-        DependencyKind::Ir,
-    );
+    add_edge(&mut graph, "ir:main", "semantic:main", DependencyKind::Ir);
 
     let generation_before = graph.generation();
     let nodes_before = graph.node_count();
@@ -935,19 +894,9 @@ fn generated_disconnected_components_do_not_invalidate_unrelated_artifacts() {
         let semantic = format!("semantic:{index}");
         let ir = format!("ir:{index}");
 
-        add_edge(
-            &mut graph,
-            &semantic,
-            &source,
-            DependencyKind::Source,
-        );
+        add_edge(&mut graph, &semantic, &source, DependencyKind::Source);
 
-        add_edge(
-            &mut graph,
-            &ir,
-            &semantic,
-            DependencyKind::Ir,
-        );
+        add_edge(&mut graph, &ir, &semantic, DependencyKind::Ir);
     }
 
     let plan = InvalidationPlanner::new()

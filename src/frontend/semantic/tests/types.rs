@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -61,28 +60,22 @@
 //! - AST resolver and parser-to-semantic integration tests also pass.
 
 use crate::frontend::semantic::types::{
-    aliases,
     coercions::{
-        CoercionContext, CoercionDecision, CoercionProperties, CoercionRegistry,
-        CoercionSite, ExactTypeRule,
+        CoercionContext, CoercionDecision, CoercionProperties, CoercionRegistry, CoercionSite,
+        ExactTypeRule,
     },
     compatibility::{
-        check_compatibility, ArrayLength, Compatibility, CompatibilityPolicy,
-        TypeShape, TypeView,
+        check_compatibility, ArrayLength, Compatibility, CompatibilityPolicy, TypeShape, TypeView,
     },
     constants::{BigInt, ExactDecimal},
     constraints::{
-        ConstraintSet, ConstraintStatus, TypeConstraint, TypeRelation,
-        UnresolvedReason,
+        ConstraintSet, ConstraintStatus, TypeConstraint, TypeRelation, UnresolvedReason,
     },
     ty::{
-        Cardinality, IntegerSignedness, IntegerWidth, PrimitiveType,
-        QualifiedName, SemanticName, SemanticType, TypeLevelValue,
-        TypeValidationError, TypeValidationPolicy, TypeVariableId,
+        Cardinality, IntegerSignedness, IntegerWidth, PrimitiveType, QualifiedName, SemanticName,
+        SemanticType, TypeLevelValue, TypeValidationError, TypeValidationPolicy, TypeVariableId,
     },
-    unification::{
-        TypeUnifier, UnificationConfig, UnificationError,
-    },
+    unification::{TypeUnifier, UnificationConfig, UnificationError},
 };
 
 fn boolean_type() -> SemanticType {
@@ -135,9 +128,7 @@ fn primitive_types_use_the_canonical_semantic_representation() {
 #[test]
 fn named_types_preserve_qualified_identity() {
     let left = SemanticType::named(QualifiedName::from_segments([
-        "package",
-        "module",
-        "Record",
+        "package", "module", "Record",
     ]));
 
     let right = SemanticType::named(QualifiedName::from_segments([
@@ -173,24 +164,18 @@ fn generic_arguments_are_preserved_in_order() {
 #[test]
 fn symbolic_integer_width_is_not_narrowed_to_host_width() {
     let width_expression = "width_parameter * lanes + reserved_bits";
-    let width = IntegerWidth::symbolic(width_expression)
-        .expect("non-empty symbolic width");
+    let width = IntegerWidth::symbolic(width_expression).expect("non-empty symbolic width");
 
     assert_eq!(width.fixed_decimal(), None);
-    assert_eq!(
-        width,
-        IntegerWidth::Symbolic(width_expression.into())
-    );
+    assert_eq!(width, IntegerWidth::Symbolic(width_expression.into()));
     assert!(width.validate().is_ok());
 }
 
 #[test]
 fn arbitrarily_large_fixed_integer_width_is_preserved() {
-    let decimal_width =
-        "123456789012345678901234567890123456789012345678901234567890";
+    let decimal_width = "123456789012345678901234567890123456789012345678901234567890";
 
-    let width =
-        IntegerWidth::bits(decimal_width).expect("valid positive decimal width");
+    let width = IntegerWidth::bits(decimal_width).expect("valid positive decimal width");
 
     assert_eq!(width.fixed_decimal(), Some(decimal_width));
     assert!(width.validate().is_ok());
@@ -216,10 +201,7 @@ fn symbolic_cardinality_is_retained_without_evaluation() {
         ],
     };
 
-    let ty = SemanticType::array(
-        integer_type("64"),
-        Cardinality::Symbolic(symbolic.clone()),
-    );
+    let ty = SemanticType::array(integer_type("64"), Cardinality::Symbolic(symbolic.clone()));
 
     assert_eq!(
         ty,
@@ -236,14 +218,8 @@ fn symbolic_cardinality_is_retained_without_evaluation() {
 
 #[test]
 fn distinct_known_array_lengths_remain_distinct() {
-    let four = SemanticType::array(
-        boolean_type(),
-        known_cardinality("4"),
-    );
-    let five = SemanticType::array(
-        boolean_type(),
-        known_cardinality("5"),
-    );
+    let four = SemanticType::array(boolean_type(), known_cardinality("4"));
+    let five = SemanticType::array(boolean_type(), known_cardinality("5"));
 
     assert_ne!(
         four, five,
@@ -277,13 +253,9 @@ fn type_validation_rejects_invalid_structure() {
 
 #[test]
 fn type_validation_obeys_explicit_operational_depth_budget() {
-    let nested = SemanticType::Optional(Box::new(
-        SemanticType::Optional(Box::new(boolean_type())),
-    ));
+    let nested = SemanticType::Optional(Box::new(SemanticType::Optional(Box::new(boolean_type()))));
 
-    let policy = TypeValidationPolicy {
-        max_depth: Some(0),
-    };
+    let policy = TypeValidationPolicy { max_depth: Some(0) };
 
     assert!(matches!(
         nested.validate(&policy),
@@ -344,8 +316,7 @@ fn unifier_rejects_recursive_type_variable_binding() {
     let mut unifier = TypeUnifier::new();
     let inference_variable = variable(7);
 
-    let recursive_type =
-        SemanticType::Optional(Box::new(inference_variable.clone()));
+    let recursive_type = SemanticType::Optional(Box::new(inference_variable.clone()));
 
     assert!(matches!(
         unifier.unify(&inference_variable, &recursive_type),
@@ -363,15 +334,9 @@ fn unifier_rejects_recursive_type_variable_binding() {
 fn failed_unification_rolls_back_all_partial_bindings() {
     let mut unifier = TypeUnifier::new();
 
-    let left = SemanticType::Tuple(vec![
-        variable(1),
-        named_type("module::Left"),
-    ]);
+    let left = SemanticType::Tuple(vec![variable(1), named_type("module::Left")]);
 
-    let right = SemanticType::Tuple(vec![
-        integer_type("32"),
-        named_type("module::Right"),
-    ]);
+    let right = SemanticType::Tuple(vec![integer_type("32"), named_type("module::Right")]);
 
     assert!(
         unifier.unify(&left, &right).is_err(),
@@ -387,15 +352,9 @@ fn failed_unification_rolls_back_all_partial_bindings() {
 
 #[test]
 fn unifier_rejects_mismatched_known_array_cardinalities() {
-    let left = SemanticType::array(
-        integer_type("64"),
-        known_cardinality("4"),
-    );
+    let left = SemanticType::array(integer_type("64"), known_cardinality("4"));
 
-    let right = SemanticType::array(
-        integer_type("64"),
-        known_cardinality("5"),
-    );
+    let right = SemanticType::array(integer_type("64"), known_cardinality("5"));
 
     assert!(
         unifier_result_is_error(&left, &right),
@@ -403,10 +362,7 @@ fn unifier_rejects_mismatched_known_array_cardinalities() {
     );
 }
 
-fn unifier_result_is_error(
-    left: &SemanticType,
-    right: &SemanticType,
-) -> bool {
+fn unifier_result_is_error(left: &SemanticType, right: &SemanticType) -> bool {
     TypeUnifier::new().unify(left, right).is_err()
 }
 
@@ -425,9 +381,7 @@ fn unifier_does_not_certify_error_recovery_types() {
 #[test]
 fn unifier_rejects_zero_work_budget() {
     assert!(matches!(
-        TypeUnifier::with_config(UnificationConfig {
-            max_work: Some(0),
-        }),
+        TypeUnifier::with_config(UnificationConfig { max_work: Some(0) }),
         Err(UnificationError::InvalidConfiguration)
     ));
 }
@@ -477,9 +431,7 @@ impl TypeShape for CompatibilityFixture {
                 length: ArrayLength::Known(length),
             },
 
-            Self::InferenceVariable(id) => {
-                TypeView::InferenceVariable(*id)
-            }
+            Self::InferenceVariable(id) => TypeView::InferenceVariable(*id),
 
             Self::Unresolved => TypeView::Unresolved,
             Self::Error => TypeView::Error,
@@ -493,11 +445,7 @@ fn compatibility_accepts_equal_resolved_primitives() {
     let expected = CompatibilityFixture::Primitive("core::bool");
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Compatible
     );
 }
@@ -508,11 +456,7 @@ fn compatibility_rejects_different_primitive_types() {
     let expected = CompatibilityFixture::Primitive("core::string");
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Incompatible
     );
 }
@@ -530,11 +474,7 @@ fn compatibility_rejects_different_nominal_identities() {
     };
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Incompatible
     );
 }
@@ -552,20 +492,14 @@ fn compatibility_checks_generic_arguments() {
     };
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Incompatible
     );
 }
 
 #[test]
 fn compatibility_checks_tuple_arity() {
-    let actual = CompatibilityFixture::Tuple(vec![
-        CompatibilityFixture::Primitive("core::bool"),
-    ]);
+    let actual = CompatibilityFixture::Tuple(vec![CompatibilityFixture::Primitive("core::bool")]);
 
     let expected = CompatibilityFixture::Tuple(vec![
         CompatibilityFixture::Primitive("core::bool"),
@@ -573,11 +507,7 @@ fn compatibility_checks_tuple_arity() {
     ]);
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Incompatible
     );
 }
@@ -595,11 +525,7 @@ fn compatibility_checks_array_cardinality() {
     };
 
     assert_eq!(
-        check_compatibility(
-            &actual,
-            &expected,
-            CompatibilityPolicy::exact(),
-        ),
+        check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
         Compatibility::Incompatible
     );
 }
@@ -614,11 +540,7 @@ fn unresolved_and_error_types_are_not_compatibility_proofs() {
         CompatibilityFixture::InferenceVariable(91),
     ] {
         assert_eq!(
-            check_compatibility(
-                &actual,
-                &expected,
-                CompatibilityPolicy::exact(),
-            ),
+            check_compatibility(&actual, &expected, CompatibilityPolicy::exact(),),
             Compatibility::Undetermined,
             "unresolved and tainted types must not be certified compatible"
         );
@@ -630,8 +552,7 @@ fn unresolved_and_error_types_are_not_compatibility_proofs() {
 // =============================================================================
 
 fn test_coercion_site() -> CoercionSite {
-    CoercionSite::new("tests", "types")
-        .expect("static test coercion site must be valid")
+    CoercionSite::new("tests", "types").expect("static test coercion site must be valid")
 }
 
 #[test]
@@ -655,11 +576,7 @@ fn coercion_registry_accepts_identity_without_a_rule() {
     let ty = integer_type("64");
 
     let result = registry
-        .resolve(
-            &ty,
-            &ty,
-            &CoercionContext::new(test_coercion_site()),
-        )
+        .resolve(&ty, &ty, &CoercionContext::new(test_coercion_site()))
         .expect("identity conversion should be decidable");
 
     assert_eq!(result, CoercionDecision::Identity);
@@ -690,10 +607,7 @@ fn coercion_registry_rejects_duplicate_rule_ids() {
         "a duplicate rule ID must not silently replace an existing rule"
     );
 
-    assert_eq!(
-        registry.rule_ids(),
-        vec!["tests.identity-like-rule"]
-    );
+    assert_eq!(registry.rule_ids(), vec!["tests.identity-like-rule"]);
 }
 
 #[test]
@@ -720,11 +634,9 @@ fn coercion_registry_does_not_certify_incomplete_types() {
 
 #[test]
 fn arbitrary_magnitude_integer_round_trips_without_narrowing() {
-    let decimal =
-        "1234567890123456789012345678901234567890123456789012345678901234567890";
+    let decimal = "1234567890123456789012345678901234567890123456789012345678901234567890";
 
-    let value =
-        BigInt::parse_radix(decimal, 10).expect("valid decimal integer");
+    let value = BigInt::parse_radix(decimal, 10).expect("valid decimal integer");
 
     assert_eq!(value.to_string(), decimal);
     assert!(
@@ -735,17 +647,9 @@ fn arbitrary_magnitude_integer_round_trips_without_narrowing() {
 
 #[test]
 fn arbitrary_magnitude_integer_arithmetic_is_exact() {
-    let left = BigInt::parse_radix(
-        "999999999999999999999999999999",
-        10,
-    )
-    .expect("valid integer");
+    let left = BigInt::parse_radix("999999999999999999999999999999", 10).expect("valid integer");
 
-    let right = BigInt::parse_radix(
-        "1",
-        10,
-    )
-    .expect("valid integer");
+    let right = BigInt::parse_radix("1", 10).expect("valid integer");
 
     assert_eq!(
         left.add(&right).to_string(),
@@ -757,8 +661,7 @@ fn arbitrary_magnitude_integer_arithmetic_is_exact() {
 fn decimal_constant_preserves_source_precision_and_spelling() {
     let spelling = "12345678901234567890.0012300e+40";
 
-    let value = ExactDecimal::parse(spelling.to_owned())
-        .expect("valid exact decimal literal");
+    let value = ExactDecimal::parse(spelling.to_owned()).expect("valid exact decimal literal");
 
     assert_eq!(value.spelling(), spelling);
 }
@@ -795,7 +698,7 @@ fn type_constraints_start_unresolved_and_cannot_certify_validity() {
                 left: named_type("module::Left"),
                 right: named_type("module::Right"),
             },
-            Some("types.rs test"),
+            Some("types.rs test".to_owned()),
         )
         .expect("well-formed constraint should be recorded");
 
@@ -816,18 +719,14 @@ fn symbolic_type_obligations_remain_unresolved_until_proven() {
                 relation: TypeRelation::Equal,
                 left: SemanticType::array(
                     boolean_type(),
-                    Cardinality::Symbolic(TypeLevelValue::Parameter(
-                        SemanticName::new("N"),
-                    )),
+                    Cardinality::Symbolic(TypeLevelValue::Parameter(SemanticName::new("N"))),
                 ),
                 right: SemanticType::array(
                     boolean_type(),
-                    Cardinality::Symbolic(TypeLevelValue::Parameter(
-                        SemanticName::new("M"),
-                    )),
+                    Cardinality::Symbolic(TypeLevelValue::Parameter(SemanticName::new("M"))),
                 ),
             },
-            Some("symbolic array equality"),
+            Some("symbolic array equality".to_owned()),
         )
         .expect("symbolic type obligation should be recorded");
 
@@ -872,22 +771,18 @@ fn independent_unifiers_do_not_share_mutable_substitutions() {
     );
 
     assert_eq!(
-        second.resolve(&second_variable).expect("unbound variable remains unresolved"),
+        second
+            .resolve(&second_variable)
+            .expect("unbound variable remains unresolved"),
         second_variable
     );
 }
 
 #[test]
 fn repeated_unification_produces_the_same_resolved_type() {
-    let left = SemanticType::Tuple(vec![
-        variable(11),
-        integer_type("128"),
-    ]);
+    let left = SemanticType::Tuple(vec![variable(11), integer_type("128")]);
 
-    let right = SemanticType::Tuple(vec![
-        boolean_type(),
-        integer_type("128"),
-    ]);
+    let right = SemanticType::Tuple(vec![boolean_type(), integer_type("128")]);
 
     let mut first = TypeUnifier::new();
     let mut second = TypeUnifier::new();
@@ -922,9 +817,7 @@ fn extension_types_can_represent_new_domains_without_core_type_variants() {
             boolean_type(),
             SemanticType::array(
                 integer_type("64"),
-                Cardinality::Symbolic(TypeLevelValue::Parameter(
-                    SemanticName::new("RANK"),
-                )),
+                Cardinality::Symbolic(TypeLevelValue::Parameter(SemanticName::new("RANK"))),
             ),
         ],
         attributes: Vec::new(),
@@ -934,10 +827,10 @@ fn extension_types_can_represent_new_domains_without_core_type_variants() {
     assert!(!tensor_value.is_incomplete());
     assert_ne!(quantum_value, tensor_value);
 
-    assert!(
-        quantum_value.validate(&TypeValidationPolicy::default()).is_ok()
-    );
-    assert!(
-        tensor_value.validate(&TypeValidationPolicy::default()).is_ok()
-    );
+    assert!(quantum_value
+        .validate(&TypeValidationPolicy::default())
+        .is_ok());
+    assert!(tensor_value
+        .validate(&TypeValidationPolicy::default())
+        .is_ok());
 }

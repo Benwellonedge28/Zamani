@@ -243,7 +243,6 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use core::cmp::Ordering;
 use core::fmt;
 use core::str::FromStr;
 
@@ -267,15 +266,11 @@ pub const ZQN_SCHEMA_VERSION: ZqnSchemaVersion = ZqnSchemaVersion::new(1, 0);
 /// A compatibility version is deliberately separate from both package and
 /// semantic versions. It identifies the compatibility guarantees that an
 /// artifact consumer relies upon.
-pub const ZQN_COMPATIBILITY_VERSION: ZqnCompatibilityVersion =
-    ZqnCompatibilityVersion::new(1, 0);
+pub const ZQN_COMPATIBILITY_VERSION: ZqnCompatibilityVersion = ZqnCompatibilityVersion::new(1, 0);
 
 /// Machine-readable metadata describing the currently implemented ZQN contract.
-pub const ZQN_VERSION_METADATA: ZqnVersionMetadata = ZqnVersionMetadata::new(
-    ZQN_VERSION,
-    ZQN_SCHEMA_VERSION,
-    ZQN_COMPATIBILITY_VERSION,
-);
+pub const ZQN_VERSION_METADATA: ZqnVersionMetadata =
+    ZqnVersionMetadata::new(ZQN_VERSION, ZQN_SCHEMA_VERSION, ZQN_COMPATIBILITY_VERSION);
 
 /// A ZQN semantic version.
 ///
@@ -287,17 +282,7 @@ pub const ZQN_VERSION_METADATA: ZqnVersionMetadata = ZqnVersionMetadata::new(
 ///
 /// This type intentionally contains no machine/resource information.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 pub struct ZqnVersion {
     major: u32,
@@ -348,18 +333,14 @@ impl ZqnVersion {
 
     /// Determines whether `self` is compatible with the supplied requirement.
     #[must_use]
-    pub const fn satisfies(self, requirement: VersionRequirement) -> bool {
+    pub fn satisfies(self, requirement: VersionRequirement) -> bool {
         requirement.matches(self)
     }
 }
 
 impl fmt::Display for ZqnVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -378,17 +359,7 @@ impl FromStr for ZqnVersion {
 /// A schema change does not automatically imply that the underlying semantic
 /// model changed; it means the persisted representation contract changed.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 pub struct ZqnSchemaVersion {
     major: u32,
@@ -443,17 +414,7 @@ impl FromStr for ZqnSchemaVersion {
 ///
 /// Compatibility versions intentionally have only major/minor components.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 pub struct ZqnCompatibilityVersion {
     major: u32,
@@ -501,9 +462,7 @@ impl FromStr for ZqnCompatibilityVersion {
     type Err = VersionError;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        parse_schema_version(value).map(|version| {
-            Self::new(version.major(), version.minor())
-        })
+        parse_schema_version(value).map(|version| Self::new(version.major(), version.minor()))
     }
 }
 
@@ -550,9 +509,13 @@ impl ZqnVersionMetadata {
     /// The semantic version itself is not sufficient to establish serialized
     /// compatibility. Schema and compatibility contracts are checked
     /// independently.
+    ///
+    /// A different semantic major version is a breaking change, so it is
+    /// refused whatever the schema and compatibility versions say.
     #[must_use]
     pub const fn accepts(self, candidate: Self) -> bool {
-        candidate.schema.compatible_with(self.schema)
+        candidate.semantic.major() == self.semantic.major()
+            && candidate.schema.compatible_with(self.schema)
             && self.compatibility.satisfies(candidate.compatibility)
     }
 }
@@ -579,11 +542,10 @@ pub enum VersionRequirement {
 impl VersionRequirement {
     /// Returns whether the supplied version satisfies this requirement.
     #[must_use]
-    pub const fn matches(self, version: ZqnVersion) -> bool {
+    pub fn matches(self, version: ZqnVersion) -> bool {
         match self {
             Self::CompatibleWith(required) => {
-                version.major == required.major
-                    && version >= required
+                version.major == required.major && version >= required
             }
             Self::Exact(required) => version == required,
             Self::AtLeast(required) => version >= required,
@@ -636,10 +598,7 @@ impl Compatibility {
 ///
 /// `supported` is the version understood by the consumer.
 #[must_use]
-pub const fn compatibility(
-    candidate: ZqnVersion,
-    supported: ZqnVersion,
-) -> Compatibility {
+pub fn compatibility(candidate: ZqnVersion, supported: ZqnVersion) -> Compatibility {
     if candidate == supported {
         return Compatibility::Exact;
     }
@@ -710,9 +669,7 @@ impl fmt::Display for VersionError {
             Self::Empty => formatter.write_str("ZQN version is empty"),
 
             Self::Whitespace => {
-                formatter.write_str(
-                    "ZQN version must not contain leading or trailing whitespace",
-                )
+                formatter.write_str("ZQN version must not contain leading or trailing whitespace")
             }
 
             Self::InvalidComponentCount { found } => write!(
@@ -725,10 +682,9 @@ impl fmt::Display for VersionError {
                 "ZQN schema version requires exactly 2 components, found {found}"
             ),
 
-            Self::EmptyComponent { index } => write!(
-                formatter,
-                "ZQN version component {index} is empty"
-            ),
+            Self::EmptyComponent { index } => {
+                write!(formatter, "ZQN version component {index} is empty")
+            }
 
             Self::InvalidComponent { index } => write!(
                 formatter,
@@ -740,9 +696,9 @@ impl fmt::Display for VersionError {
                 "ZQN version component {index} exceeds the supported u32 range"
             ),
 
-            Self::UnsupportedQualifier => formatter.write_str(
-                "ZQN versions do not accept prerelease or build qualifiers",
-            ),
+            Self::UnsupportedQualifier => {
+                formatter.write_str("ZQN versions do not accept prerelease or build qualifiers")
+            }
 
             Self::RequirementNotSatisfied { actual } => write!(
                 formatter,
@@ -808,9 +764,7 @@ fn parse_semantic_version(value: &str) -> Result<ZqnVersion, VersionError> {
 }
 
 /// Parses a strict two-component schema version.
-fn parse_schema_version(
-    value: &str,
-) -> Result<ZqnSchemaVersion, VersionError> {
+fn parse_schema_version(value: &str) -> Result<ZqnSchemaVersion, VersionError> {
     if value.is_empty() {
         return Err(VersionError::Empty);
     }
@@ -828,10 +782,7 @@ fn parse_schema_version(
     let first = components.next();
     let second = components.next();
 
-    if components.next().is_some()
-        || first.is_none()
-        || second.is_none()
-    {
+    if components.next().is_some() || first.is_none() || second.is_none() {
         return Err(VersionError::InvalidSchemaComponentCount {
             found: value.split('.').count(),
         });
@@ -844,10 +795,7 @@ fn parse_schema_version(
 }
 
 /// Parses one unsigned decimal version component.
-fn parse_component(
-    component: &str,
-    index: usize,
-) -> Result<u32, VersionError> {
+fn parse_component(component: &str, index: usize) -> Result<u32, VersionError> {
     if component.is_empty() {
         return Err(VersionError::EmptyComponent { index });
     }
@@ -872,10 +820,7 @@ mod tests {
 
     #[test]
     fn current_schema_is_one_zero() {
-        assert_eq!(
-            ZQN_SCHEMA_VERSION,
-            ZqnSchemaVersion::new(1, 0)
-        );
+        assert_eq!(ZQN_SCHEMA_VERSION, ZqnSchemaVersion::new(1, 0));
     }
 
     #[test]
@@ -904,9 +849,7 @@ mod tests {
 
     #[test]
     fn semantic_version_parses_canonically() {
-        let version: ZqnVersion = "7.13.42"
-            .parse()
-            .expect("valid semantic version");
+        let version: ZqnVersion = "7.13.42".parse().expect("valid semantic version");
 
         assert_eq!(version, ZqnVersion::new(7, 13, 42));
     }
@@ -915,9 +858,7 @@ mod tests {
     fn semantic_version_round_trips() {
         let original = ZqnVersion::new(123, 456, 789);
         let encoded = original.to_string();
-        let decoded: ZqnVersion = encoded
-            .parse()
-            .expect("canonical version must parse");
+        let decoded: ZqnVersion = encoded.parse().expect("canonical version must parse");
 
         assert_eq!(original, decoded);
     }
@@ -1008,9 +949,7 @@ mod tests {
 
     #[test]
     fn schema_version_parses_canonically() {
-        let version: ZqnSchemaVersion = "3.7"
-            .parse()
-            .expect("valid schema version");
+        let version: ZqnSchemaVersion = "3.7".parse().expect("valid schema version");
 
         assert_eq!(version, ZqnSchemaVersion::new(3, 7));
     }
@@ -1032,9 +971,7 @@ mod tests {
 
     #[test]
     fn compatibility_version_parses_canonically() {
-        let version: ZqnCompatibilityVersion = "5.9"
-            .parse()
-            .expect("valid compatibility version");
+        let version: ZqnCompatibilityVersion = "5.9".parse().expect("valid compatibility version");
 
         assert_eq!(version, ZqnCompatibilityVersion::new(5, 9));
     }
@@ -1042,10 +979,7 @@ mod tests {
     #[test]
     fn equal_versions_are_exactly_compatible() {
         assert_eq!(
-            compatibility(
-                ZqnVersion::new(1, 0, 0),
-                ZqnVersion::new(1, 0, 0),
-            ),
+            compatibility(ZqnVersion::new(1, 0, 0), ZqnVersion::new(1, 0, 0),),
             Compatibility::Exact
         );
     }
@@ -1053,10 +987,7 @@ mod tests {
     #[test]
     fn newer_minor_version_is_backward_compatible() {
         assert_eq!(
-            compatibility(
-                ZqnVersion::new(1, 2, 0),
-                ZqnVersion::new(1, 1, 0),
-            ),
+            compatibility(ZqnVersion::new(1, 2, 0), ZqnVersion::new(1, 1, 0),),
             Compatibility::BackwardCompatible
         );
     }
@@ -1064,10 +995,7 @@ mod tests {
     #[test]
     fn newer_patch_version_is_backward_compatible() {
         assert_eq!(
-            compatibility(
-                ZqnVersion::new(1, 1, 4),
-                ZqnVersion::new(1, 1, 3),
-            ),
+            compatibility(ZqnVersion::new(1, 1, 4), ZqnVersion::new(1, 1, 3),),
             Compatibility::BackwardCompatible
         );
     }
@@ -1075,10 +1003,7 @@ mod tests {
     #[test]
     fn older_same_major_version_is_forward_compatible() {
         assert_eq!(
-            compatibility(
-                ZqnVersion::new(1, 1, 0),
-                ZqnVersion::new(1, 2, 0),
-            ),
+            compatibility(ZqnVersion::new(1, 1, 0), ZqnVersion::new(1, 2, 0),),
             Compatibility::ForwardCompatible
         );
     }
@@ -1086,10 +1011,7 @@ mod tests {
     #[test]
     fn different_major_versions_are_incompatible() {
         assert_eq!(
-            compatibility(
-                ZqnVersion::new(2, 0, 0),
-                ZqnVersion::new(1, 9, 9),
-            ),
+            compatibility(ZqnVersion::new(2, 0, 0), ZqnVersion::new(1, 9, 9),),
             Compatibility::Incompatible
         );
     }
@@ -1097,104 +1019,62 @@ mod tests {
     #[test]
     fn incompatible_versions_require_explicit_migration_policy() {
         assert!(
-            compatibility(
-                ZqnVersion::new(2, 0, 0),
-                ZqnVersion::new(1, 0, 0),
-            )
-            .requires_migration()
+            compatibility(ZqnVersion::new(2, 0, 0), ZqnVersion::new(1, 0, 0),).requires_migration()
         );
     }
 
     #[test]
     fn compatible_relationship_is_reported_correctly() {
-        assert!(
-            Compatibility::Exact.is_compatible()
-        );
+        assert!(Compatibility::Exact.is_compatible());
 
-        assert!(
-            Compatibility::BackwardCompatible.is_compatible()
-        );
+        assert!(Compatibility::BackwardCompatible.is_compatible());
 
-        assert!(
-            Compatibility::ForwardCompatible.is_compatible()
-        );
+        assert!(Compatibility::ForwardCompatible.is_compatible());
 
-        assert!(
-            !Compatibility::Incompatible.is_compatible()
-        );
+        assert!(!Compatibility::Incompatible.is_compatible());
     }
 
     #[test]
     fn compatible_requirement_accepts_same_major_newer_minor() {
-        let requirement =
-            VersionRequirement::CompatibleWith(
-                ZqnVersion::new(1, 2, 0),
-            );
+        let requirement = VersionRequirement::CompatibleWith(ZqnVersion::new(1, 2, 0));
 
-        assert!(
-            requirement.matches(ZqnVersion::new(1, 3, 0))
-        );
+        assert!(requirement.matches(ZqnVersion::new(1, 3, 0)));
     }
 
     #[test]
     fn compatible_requirement_rejects_different_major() {
-        let requirement =
-            VersionRequirement::CompatibleWith(
-                ZqnVersion::new(1, 0, 0),
-            );
+        let requirement = VersionRequirement::CompatibleWith(ZqnVersion::new(1, 0, 0));
 
-        assert!(
-            !requirement.matches(ZqnVersion::new(2, 0, 0))
-        );
+        assert!(!requirement.matches(ZqnVersion::new(2, 0, 0)));
     }
 
     #[test]
     fn exact_requirement_is_exact() {
-        let requirement =
-            VersionRequirement::Exact(
-                ZqnVersion::new(1, 2, 3),
-            );
+        let requirement = VersionRequirement::Exact(ZqnVersion::new(1, 2, 3));
 
-        assert!(
-            requirement.matches(ZqnVersion::new(1, 2, 3))
-        );
+        assert!(requirement.matches(ZqnVersion::new(1, 2, 3)));
 
-        assert!(
-            !requirement.matches(ZqnVersion::new(1, 2, 4))
-        );
+        assert!(!requirement.matches(ZqnVersion::new(1, 2, 4)));
     }
 
     #[test]
     fn at_least_requirement_is_monotonic() {
-        let requirement =
-            VersionRequirement::AtLeast(
-                ZqnVersion::new(1, 2, 3),
-            );
+        let requirement = VersionRequirement::AtLeast(ZqnVersion::new(1, 2, 3));
 
-        assert!(
-            requirement.matches(ZqnVersion::new(1, 2, 3))
-        );
+        assert!(requirement.matches(ZqnVersion::new(1, 2, 3)));
 
-        assert!(
-            requirement.matches(ZqnVersion::new(1, 9, 0))
-        );
+        assert!(requirement.matches(ZqnVersion::new(1, 9, 0)));
 
-        assert!(
-            requirement.matches(ZqnVersion::new(2, 0, 0))
-        );
+        assert!(requirement.matches(ZqnVersion::new(2, 0, 0)));
 
-        assert!(
-            !requirement.matches(ZqnVersion::new(1, 2, 2))
-        );
+        assert!(!requirement.matches(ZqnVersion::new(1, 2, 2)));
     }
 
     #[test]
     fn never_requirement_rejects_everything() {
         let requirement = VersionRequirement::Never;
 
-        assert!(
-            !requirement.matches(ZqnVersion::new(1, 0, 0))
-        );
+        assert!(!requirement.matches(ZqnVersion::new(1, 0, 0)));
     }
 
     #[test]
@@ -1220,8 +1100,7 @@ mod tests {
 
         assert!(provider.satisfies(required));
 
-        let incompatible =
-            ZqnCompatibilityVersion::new(2, 0);
+        let incompatible = ZqnCompatibilityVersion::new(2, 0);
 
         assert!(!incompatible.satisfies(required));
     }
@@ -1232,10 +1111,7 @@ mod tests {
 
         assert_eq!(metadata.semantic, ZQN_VERSION);
         assert_eq!(metadata.schema, ZQN_SCHEMA_VERSION);
-        assert_eq!(
-            metadata.compatibility,
-            ZQN_COMPATIBILITY_VERSION
-        );
+        assert_eq!(metadata.compatibility, ZQN_COMPATIBILITY_VERSION);
     }
 
     #[test]
@@ -1273,26 +1149,16 @@ mod tests {
 
     #[test]
     fn ordering_is_lexicographic() {
-        assert!(
-            ZqnVersion::new(1, 0, 0)
-                < ZqnVersion::new(1, 1, 0)
-        );
+        assert!(ZqnVersion::new(1, 0, 0) < ZqnVersion::new(1, 1, 0));
 
-        assert!(
-            ZqnVersion::new(1, 1, 0)
-                < ZqnVersion::new(1, 1, 1)
-        );
+        assert!(ZqnVersion::new(1, 1, 0) < ZqnVersion::new(1, 1, 1));
 
-        assert!(
-            ZqnVersion::new(1, 9, 9)
-                < ZqnVersion::new(2, 0, 0)
-        );
+        assert!(ZqnVersion::new(1, 9, 9) < ZqnVersion::new(2, 0, 0));
     }
 
     #[test]
     fn no_allocation_is_required_for_version_creation() {
-        const VERSION: ZqnVersion =
-            ZqnVersion::new(4, 8, 15);
+        const VERSION: ZqnVersion = ZqnVersion::new(4, 8, 15);
 
         assert_eq!(VERSION.major(), 4);
         assert_eq!(VERSION.minor(), 8);

@@ -514,7 +514,7 @@ fn empty_and_nonempty_payloads_have_distinct_hashes() {
 // =============================================================================
 
 #[test]
-fn_streaming_hash_matches_direct_hash() {
+fn streaming_hash_matches_direct_hash() {
     let payload = deterministic_bytes(LARGE_FIXTURE_SIZE);
 
     let direct = hash_raw(HashDomain::Raw, &payload);
@@ -579,11 +579,11 @@ fn one_byte_reader_and_large_reader_produce_identical_hashes() {
 // =============================================================================
 //
 // Qubit identity belongs to:
-//!
-//!     quantum::ir::qubit::QubitId
 //
-//! The hashing layer must consume that canonical type rather than defining
-//! another qubit identity representation.
+//     quantum::ir::qubit::QubitId
+//
+// The hashing layer must consume that canonical type rather than defining
+// another qubit identity representation.
 
 #[test]
 fn canonical_qubit_hashing_is_stable() {

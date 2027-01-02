@@ -400,7 +400,7 @@ loweringSpecificationBody?
 ;
 
 loweringSpecificationBody
-: LEFT_BRACE loweringSpecificationItem* RIGHT_BRACE
+: LBRACE loweringSpecificationItem* RBRACE
 ;
 
 loweringSpecificationItem
@@ -434,8 +434,8 @@ loweringOperationBody?
 ;
 
 loweringOperationBody
-: LEFT_PAREN loweringArgumentList? RIGHT_PAREN
-| LEFT_BRACE loweringOperationItem* RIGHT_BRACE
+: LPAREN loweringArgumentList? RPAREN
+| LBRACE loweringOperationItem* RBRACE
 ;
 
 loweringOperationItem
@@ -478,8 +478,8 @@ loweringTransformationReference
 ;
 
 loweringTransformationBody
-: LEFT_PAREN loweringArgumentList? RIGHT_PAREN
-| LEFT_BRACE loweringPropertyClause* RIGHT_BRACE
+: LPAREN loweringArgumentList? RPAREN
+| LBRACE loweringPropertyClause* RBRACE
 ;
 
 /*
@@ -578,7 +578,7 @@ stageKeyword
 ;
 
 loweringStageBody
-: LEFT_BRACE loweringStageItem* RIGHT_BRACE
+: LBRACE loweringStageItem* RBRACE
 ;
 
 loweringStageItem
@@ -617,7 +617,7 @@ loweringStageItem
 
 loweringPipelineDeclaration
 : pipelineKeyword qualifiedName
-LEFT_BRACE loweringPipelineItem+ RIGHT_BRACE
+LBRACE loweringPipelineItem+ RBRACE
 ;
 
 pipelineKeyword
@@ -727,7 +727,7 @@ provenanceKeyword
 
 loweringProvenanceBody
 : expression
-| LEFT_BRACE loweringPropertyClause* RIGHT_BRACE
+| LBRACE loweringPropertyClause* RBRACE
 ;
 
 /*

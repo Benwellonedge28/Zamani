@@ -44,10 +44,7 @@
 
 use super::super::cursor::{Cursor, CursorPosition};
 use super::super::identifier::{
-    is_identifier,
-    is_identifier_continue,
-    is_identifier_start,
-    scan_identifier,
+    is_identifier, is_identifier_continue, is_identifier_start, scan_identifier,
 };
 
 /// Assert that the supplied spelling is accepted as one complete
@@ -89,15 +86,7 @@ fn accepts_ascii_identifier_forms() {
 #[test]
 fn rejects_empty_and_digit_started_identifiers() {
     for spelling in [
-        "",
-        "0",
-        "1",
-        "123",
-        "123value",
-        "9_name",
-        "0λ",
-        "١name",
-        "９name",
+        "", "0", "1", "123", "123value", "9_name", "0λ", "١name", "９name",
     ] {
         assert_invalid_identifier(spelling);
     }
@@ -139,14 +128,7 @@ fn accepts_underscore_as_identifier_start() {
 
 #[test]
 fn accepts_unicode_decimal_digits_after_the_first_character() {
-    for spelling in [
-        "a0",
-        "a9",
-        "name١",
-        "name२",
-        "名前３",
-        "value９",
-    ] {
+    for spelling in ["a0", "a9", "name١", "name२", "名前３", "value９"] {
         assert_valid_identifier(spelling);
     }
 
@@ -172,11 +154,7 @@ fn accepts_combining_marks_after_a_valid_start() {
 
 #[test]
 fn rejects_combining_marks_as_the_first_character() {
-    for ch in [
-        '\u{0301}',
-        '\u{0327}',
-        '\u{0903}',
-    ] {
+    for ch in ['\u{0301}', '\u{0327}', '\u{0903}'] {
         assert!(
             !is_identifier_start(ch),
             "combining mark must not start an identifier: {ch:?}"
@@ -203,32 +181,8 @@ fn accepts_connector_punctuation_in_continuation_positions() {
 #[test]
 fn rejects_non_identifier_symbols_and_punctuation() {
     for spelling in [
-        "-",
-        ".",
-        "!",
-        "@",
-        "#",
-        "$",
-        "%",
-        "&",
-        "*",
-        "+",
-        "/",
-        ":",
-        ";",
-        "=",
-        "?",
-        "\\",
-        "a-b",
-        "a.b",
-        "a/b",
-        "a:b",
-        "a@b",
-        "a#b",
-        "a$b",
-        "a+b",
-        "a=b",
-        "a?b",
+        "-", ".", "!", "@", "#", "$", "%", "&", "*", "+", "/", ":", ";", "=", "?", "\\", "a-b",
+        "a.b", "a/b", "a:b", "a@b", "a#b", "a$b", "a+b", "a=b", "a?b",
     ] {
         assert_invalid_identifier(spelling);
     }
@@ -302,8 +256,7 @@ fn preserves_identifier_case() {
     let mut cursor = Cursor::new(source);
 
     for expected in ["value", "Value", "VALUE"] {
-        let identifier =
-            scan_identifier(&mut cursor).expect("expected identifier");
+        let identifier = scan_identifier(&mut cursor).expect("expected identifier");
 
         assert_eq!(identifier.spelling(), expected);
         assert_eq!(&source[identifier.byte_range()], expected);
@@ -367,8 +320,7 @@ fn scans_multibyte_unicode_with_correct_byte_ranges() {
     let source = "λ变量42!";
     let mut cursor = Cursor::new(source);
 
-    let identifier =
-        scan_identifier(&mut cursor).expect("Unicode identifier");
+    let identifier = scan_identifier(&mut cursor).expect("Unicode identifier");
 
     assert_eq!(identifier.spelling(), "λ变量42");
     assert_eq!(identifier.byte_range(), 0..10);
@@ -529,8 +481,7 @@ fn scans_identifiers_repeatedly_until_non_identifier_input() {
     let expected = ["alpha", "βeta", "gamma42"];
 
     for spelling in expected {
-        let identifier =
-            scan_identifier(&mut cursor).expect("expected identifier");
+        let identifier = scan_identifier(&mut cursor).expect("expected identifier");
 
         assert_eq!(identifier.spelling(), spelling);
 
@@ -556,8 +507,7 @@ fn handles_long_identifiers_without_a_language_level_length_cap() {
     assert_valid_identifier(&spelling);
 
     let mut cursor = Cursor::new(&spelling);
-    let identifier =
-        scan_identifier(&mut cursor).expect("long identifier");
+    let identifier = scan_identifier(&mut cursor).expect("long identifier");
 
     assert_eq!(identifier.spelling(), spelling);
     assert_eq!(identifier.byte_range(), 0..spelling.len());
@@ -573,8 +523,7 @@ fn handles_long_unicode_identifiers_with_utf8_boundaries() {
     assert_valid_identifier(&spelling);
 
     let mut cursor = Cursor::new(&spelling);
-    let identifier =
-        scan_identifier(&mut cursor).expect("long Unicode identifier");
+    let identifier = scan_identifier(&mut cursor).expect("long Unicode identifier");
 
     assert_eq!(identifier.spelling(), spelling);
     assert_eq!(identifier.byte_range(), 0..spelling.len());
@@ -596,6 +545,7 @@ fn empty_source_is_not_an_identifier_and_does_not_advance_cursor() {
 fn identifiers_are_deterministic_for_identical_source() {
     let source = "alpha λ变量42 e\u{0301} custom_operation";
 
+    #[allow(clippy::items_after_statements, reason = "a helper local to this test")]
     fn collect(source: &str) -> Vec<(String, usize, usize)> {
         let mut cursor = Cursor::new(source);
         let mut found = Vec::new();
@@ -604,11 +554,7 @@ fn identifiers_are_deterministic_for_identical_source() {
             if let Some(identifier) = scan_identifier(&mut cursor) {
                 let range = identifier.byte_range();
 
-                found.push((
-                    identifier.spelling().to_owned(),
-                    range.start,
-                    range.end,
-                ));
+                found.push((identifier.spelling().to_owned(), range.start, range.end));
             } else {
                 let _ = cursor.consume();
             }

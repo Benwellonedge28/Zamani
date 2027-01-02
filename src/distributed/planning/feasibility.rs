@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -47,21 +46,12 @@
 use core::fmt;
 
 use crate::distributed::requirements::{
-    DirectiveKind,
-    DirectiveValue,
-    DistributedDirective,
-    DistributedRequirements,
-    RequirementStrength,
+    DirectiveKind, DistributedDirective, DistributedRequirements, RequirementStrength,
 };
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    EvidenceSubject,
+    CapabilityEvidenceResult, CapabilityEvidenceSet, EvidenceSubject,
 };
-use crate::frontend::semantic::resources::model::{
-    ResourceConstraint,
-    ResourceRequirement,
-};
+use crate::frontend::semantic::resources::model::{ResourceConstraint, ResourceRequirement};
 
 /// Stable in-memory API version for this feasibility module.
 pub const FEASIBILITY_API_VERSION: u16 = 1;
@@ -276,12 +266,20 @@ impl ResourceDecision {
 /// `ResourceDecision::Unknown`, not an invented failure.
 pub trait ResourceFeasibilityEvaluator {
     /// Evaluates one canonical resource requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_requirement(
         &self,
         requirement: &ResourceRequirement,
     ) -> Result<ResourceDecision, FeasibilityEvaluationError>;
 
     /// Evaluates one canonical resource constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_constraint(
         &self,
         constraint: &ResourceConstraint,
@@ -303,6 +301,10 @@ pub trait DirectiveFeasibilityEvaluator {
     /// Return `None` when this evaluator does not own the directive namespace.
     /// Unknown mandatory directives must remain indeterminate; they must
     /// never be treated as satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeasibilityEvaluationError`] when the input violates this function's preconditions.
     fn evaluate_directive(
         &self,
         directive: &DistributedDirective,
@@ -319,10 +321,7 @@ pub struct FeasibilityEvaluationError {
 impl FeasibilityEvaluationError {
     /// Constructs an evaluator failure.
     #[must_use]
-    pub fn new(
-        evaluator: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(evaluator: impl Into<String>, message: impl Into<String>) -> Self {
         Self {
             evaluator: evaluator.into(),
             message: message.into(),
@@ -389,13 +388,13 @@ impl<'a> FeasibilityContext<'a> {
 
     /// Returns the requested capability-evidence scope.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         self.subject
     }
 
     /// Returns the canonical capability evidence.
     #[must_use]
-    pub fn capability_evidence(&self) -> &CapabilityEvidenceSet {
+    pub const fn capability_evidence(&self) -> &CapabilityEvidenceSet {
         self.capability_evidence
     }
 }
@@ -410,6 +409,10 @@ impl<'a> FeasibilityContext<'a> {
 /// A budget exhaustion produces an indeterminate report rather than a
 /// truncated report incorrectly marked feasible.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct FeasibilityBudget {
     max_capability_requirements: Option<usize>,
     max_resource_requirements: Option<usize>,
@@ -431,40 +434,28 @@ impl FeasibilityBudget {
 
     /// Sets the optional capability-requirement budget.
     #[must_use]
-    pub const fn with_max_capability_requirements(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_capability_requirements(mut self, limit: Option<usize>) -> Self {
         self.max_capability_requirements = limit;
         self
     }
 
     /// Sets the optional resource-requirement budget.
     #[must_use]
-    pub const fn with_max_resource_requirements(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_resource_requirements(mut self, limit: Option<usize>) -> Self {
         self.max_resource_requirements = limit;
         self
     }
 
     /// Sets the optional resource-constraint budget.
     #[must_use]
-    pub const fn with_max_resource_constraints(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_resource_constraints(mut self, limit: Option<usize>) -> Self {
         self.max_resource_constraints = limit;
         self
     }
 
     /// Sets the optional directive budget.
     #[must_use]
-    pub const fn with_max_directives(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_directives(mut self, limit: Option<usize>) -> Self {
         self.max_directives = limit;
         self
     }
@@ -564,6 +555,10 @@ impl FeasibilityReport {
 ///
 /// Returns an evaluation error when a resource or directive evaluator fails.
 /// Such a failure is not silently converted into feasibility or infeasibility.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn analyze_feasibility(
     requirements: &DistributedRequirements,
     context: &FeasibilityContext<'_>,
@@ -594,7 +589,6 @@ pub fn analyze_feasibility(
             "distributed.feasibility",
             "An explicitly configured analysis budget was exceeded; no truncated result can be certified feasible.",
         ));
-        indeterminate = true;
 
         return Ok(FeasibilityReport {
             status: FeasibilityStatus::Indeterminate,
@@ -611,7 +605,7 @@ pub fn analyze_feasibility(
 
         let decision = context
             .capability_evidence
-            .evaluate(entry.predicate());
+            .evaluate(context.subject, entry.predicate());
 
         let (severity, message) = match decision {
             CapabilityEvidenceResult::Satisfied => (
@@ -640,11 +634,7 @@ pub fn analyze_feasibility(
         let severity = match (entry.strength(), severity) {
             (
                 RequirementStrength::Preferred | RequirementStrength::Allowed,
-                FindingSeverity::Error,
-            ) => FindingSeverity::Warning,
-            (
-                RequirementStrength::Preferred | RequirementStrength::Allowed,
-                FindingSeverity::Indeterminate,
+                FindingSeverity::Error | FindingSeverity::Indeterminate,
             ) => FindingSeverity::Warning,
             _ => severity,
         };
@@ -658,7 +648,7 @@ pub fn analyze_feasibility(
         findings.push(FeasibilityFinding::new(
             FindingKind::Capability,
             severity,
-            entry.predicate().capability().capability().qualified_name(),
+            entry.predicate().capability().qualified_name(),
             message,
         ));
     }
@@ -770,9 +760,7 @@ fn apply_resource_decision(
     decision: ResourceDecision,
 ) {
     let (severity, message) = match decision {
-        ResourceDecision::Satisfied { explanation } => {
-            (FindingSeverity::Information, explanation)
-        }
+        ResourceDecision::Satisfied { explanation } => (FindingSeverity::Information, explanation),
         ResourceDecision::Unsatisfied { explanation } => {
             *failed = true;
             (FindingSeverity::Error, explanation)
@@ -783,9 +771,7 @@ fn apply_resource_decision(
         }
     };
 
-    findings.push(FeasibilityFinding::new(
-        kind, severity, subject, message,
-    ));
+    findings.push(FeasibilityFinding::new(kind, severity, subject, message));
 }
 
 fn apply_directive_decision(
@@ -797,9 +783,7 @@ fn apply_directive_decision(
     decision: ResourceDecision,
 ) {
     let (severity, message) = match decision {
-        ResourceDecision::Satisfied { explanation } => {
-            (FindingSeverity::Information, explanation)
-        }
+        ResourceDecision::Satisfied { explanation } => (FindingSeverity::Information, explanation),
         ResourceDecision::Unsatisfied { explanation } if mandatory => {
             *failed = true;
             (FindingSeverity::Error, explanation)
@@ -809,9 +793,7 @@ fn apply_directive_decision(
             (FindingSeverity::Indeterminate, explanation)
         }
         ResourceDecision::Unsatisfied { explanation }
-        | ResourceDecision::Unknown { explanation } => {
-            (FindingSeverity::Warning, explanation)
-        }
+        | ResourceDecision::Unknown { explanation } => (FindingSeverity::Warning, explanation),
     };
 
     findings.push(FeasibilityFinding::new(
@@ -862,20 +844,14 @@ mod tests {
     #[test]
     fn empty_complete_requirements_are_feasible_with_complete_evidence_context() {
         let requirements = DistributedRequirements::new();
-        let subject = EvidenceSubject::new("test-scope")
-            .expect("test subject should be valid");
+        let subject = EvidenceSubject::new("test-scope").expect("test subject should be valid");
         let evidence = CapabilityEvidenceSet::new();
         let resources = EmptyResourceEvaluator;
         let directives = UnknownDirectiveEvaluator;
-        let context =
-            FeasibilityContext::new(&subject, &evidence, &resources, &directives);
+        let context = FeasibilityContext::new(&subject, &evidence, &resources, &directives);
 
-        let report = analyze_feasibility(
-            &requirements,
-            &context,
-            FeasibilityBudget::unlimited(),
-        )
-        .expect("analysis should succeed");
+        let report = analyze_feasibility(&requirements, &context, FeasibilityBudget::unlimited())
+            .expect("analysis should succeed");
 
         assert_eq!(report.status(), FeasibilityStatus::Feasible);
         assert!(report.is_feasible());
@@ -884,19 +860,16 @@ mod tests {
     #[test]
     fn analysis_budget_exhaustion_is_indeterminate() {
         let requirements = DistributedRequirements::new();
-        let subject = EvidenceSubject::new("test-scope")
-            .expect("test subject should be valid");
+        let subject = EvidenceSubject::new("test-scope").expect("test subject should be valid");
         let evidence = CapabilityEvidenceSet::new();
         let resources = EmptyResourceEvaluator;
         let directives = UnknownDirectiveEvaluator;
-        let context =
-            FeasibilityContext::new(&subject, &evidence, &resources, &directives);
+        let context = FeasibilityContext::new(&subject, &evidence, &resources, &directives);
 
         let report = analyze_feasibility(
             &requirements,
             &context,
-            FeasibilityBudget::unlimited()
-                .with_max_directives(Some(0)),
+            FeasibilityBudget::unlimited().with_max_directives(Some(0)),
         )
         .expect("analysis should succeed");
 

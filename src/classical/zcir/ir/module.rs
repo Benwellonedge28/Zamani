@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -184,6 +183,9 @@ pub type ZcirModuleResult<T> = Result<T, ZcirModuleError>;
 /// until the repository's public function re-export is finalized.
 pub type ClassicalZcirModule<F> = ZcirModule<F>;
 
+// Canonical names also exported by this module.
+pub use crate::zuir::ir::module::{ModuleError, ModuleName, ZuirModule};
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -209,8 +211,7 @@ mod tests {
         fn accepts_zuir(_: ZuirModule<String>) {}
 
         let module =
-            ZcirModule::<String>::named(module_id(1), "classical.main")
-                .expect("valid module");
+            ZcirModule::<String>::named(module_id(1), "classical.main").expect("valid module");
 
         accepts_zcir(module.clone());
         accepts_zuir(module.clone());
@@ -226,8 +227,8 @@ mod tests {
 
     #[test]
     fn module_construction_validates_names() {
-        let valid = ZcirModule::<String>::named(module_id(1), "classical.math")
-            .expect("valid module name");
+        let valid =
+            ZcirModule::<String>::named(module_id(1), "classical.math").expect("valid module name");
 
         assert!(valid.validate().is_ok());
 
@@ -250,31 +251,29 @@ mod tests {
 
     #[test]
     fn duplicate_function_insertion_does_not_replace_the_original() {
-        let mut module =
-            ZcirModule::named(module_id(1), "classical.main")
-                .expect("valid module");
+        let mut module = ZcirModule::named(module_id(1), "classical.main").expect("valid module");
 
         module
             .insert_function(function_id(1), String::from("original"))
             .expect("first insertion succeeds");
 
-        let result =
-            module.insert_function(function_id(1), String::from("replacement"));
+        let result = module.insert_function(function_id(1), String::from("replacement"));
 
         let (error, rejected_value) =
             result.expect_err("duplicate function identity must be rejected");
 
         assert_eq!(error, ZcirModuleError::DuplicateFunction(function_id(1)));
         assert_eq!(rejected_value, "replacement");
-        assert_eq!(module.function(function_id(1)), Some(&String::from("original")));
+        assert_eq!(
+            module.function(function_id(1)),
+            Some(&String::from("original"))
+        );
         assert_eq!(module.function_count(), 1);
     }
 
     #[test]
     fn functions_have_deterministic_identity_order() {
-        let mut module =
-            ZcirModule::named(module_id(1), "classical.main")
-                .expect("valid module");
+        let mut module = ZcirModule::named(module_id(1), "classical.main").expect("valid module");
 
         module
             .insert_function(function_id(30), String::from("thirty"))
@@ -286,10 +285,7 @@ mod tests {
             .insert_function(function_id(20), String::from("twenty"))
             .expect("insertion succeeds");
 
-        let ids: Vec<_> = module
-            .functions()
-            .map(|(id, _)| id.get())
-            .collect();
+        let ids: Vec<_> = module.functions().map(|(id, _)| id.get()).collect();
 
         assert_eq!(ids, vec![10, 20, 30]);
     }
@@ -297,8 +293,7 @@ mod tests {
     #[test]
     fn imports_exports_and_metadata_use_canonical_storage() {
         let mut module =
-            ZcirModule::named(module_id(1), "classical.main")
-                .expect("valid module");
+            ZcirModule::<()>::named(module_id(1), "classical.main").expect("valid module");
 
         let imported = symbol_id(10);
         let exported = symbol_id(20);
@@ -326,8 +321,7 @@ mod tests {
     #[test]
     fn invalid_metadata_keys_are_rejected() {
         let mut module =
-            ZcirModule::named(module_id(1), "classical.main")
-                .expect("valid module");
+            ZcirModule::<()>::named(module_id(1), "classical.main").expect("valid module");
 
         for key in ["", " leading", "trailing ", "   "] {
             assert!(
@@ -339,9 +333,7 @@ mod tests {
 
     #[test]
     fn mutation_and_removal_preserve_container_invariants() {
-        let mut module =
-            ZcirModule::named(module_id(1), "classical.main")
-                .expect("valid module");
+        let mut module = ZcirModule::named(module_id(1), "classical.main").expect("valid module");
 
         module
             .insert_function(function_id(1), String::from("before"))
@@ -370,8 +362,7 @@ mod tests {
     #[test]
     fn empty_module_is_valid_and_has_no_implicit_capacity_limit() {
         let module =
-            ZcirModule::<String>::named(module_id(1), "classical.empty")
-                .expect("valid module");
+            ZcirModule::<String>::named(module_id(1), "classical.empty").expect("valid module");
 
         assert!(module.is_empty());
         assert_eq!(module.function_count(), 0);

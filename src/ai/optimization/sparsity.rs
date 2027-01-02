@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -119,11 +118,8 @@ use core::fmt;
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ai::error::{AiError, AiErrorKind, AiResult};
+use crate::ai::optimization::transformations::{TransformationId, TransformationVersion};
 use crate::ai::requirements::RequirementKey;
-use crate::ai::optimization::transformations::{
-    TransformationId,
-    TransformationVersion,
-};
 
 // ============================================================================
 // ERROR CONSTRUCTION
@@ -139,9 +135,7 @@ fn evidence_error(message: impl Into<String>) -> AiError {
 
 fn validate_reference(value: &str, description: &str) -> AiResult<()> {
     if value.trim().is_empty() {
-        return Err(sparsity_error(format!(
-            "{description} must not be empty."
-        )));
+        return Err(sparsity_error(format!("{description} must not be empty.")));
     }
 
     if value.chars().any(char::is_control) {
@@ -242,9 +236,7 @@ impl SparseEncoding {
                 }
 
                 if block_shape.iter().any(|dimension| *dimension == 0) {
-                    return Err(sparsity_error(
-                        "Sparse block dimensions must be nonzero.",
-                    ));
+                    return Err(sparsity_error("Sparse block dimensions must be nonzero."));
                 }
 
                 Ok(())
@@ -336,9 +328,7 @@ impl SparsityStructure {
             Self::Unstructured => Ok(()),
 
             Self::BlockStructured { block_shape } => {
-                if block_shape.is_empty()
-                    || block_shape.iter().any(|dimension| *dimension == 0)
-                {
+                if block_shape.is_empty() || block_shape.iter().any(|dimension| *dimension == 0) {
                     return Err(sparsity_error(
                         "Block sparsity requires nonzero block dimensions.",
                     ));
@@ -366,10 +356,7 @@ impl SparsityStructure {
     /// Returns whether the structure requires provider validation.
     #[must_use]
     pub const fn requires_provider_validation(&self) -> bool {
-        matches!(
-            self,
-            Self::Custom { .. } | Self::Dynamic { .. }
-        )
+        matches!(self, Self::Custom { .. } | Self::Dynamic { .. })
     }
 }
 
@@ -436,15 +423,11 @@ impl SparsityDensity {
     /// The denominator must be nonzero and the numerator must not exceed it.
     pub fn new(numerator: u128, denominator: u128) -> AiResult<Self> {
         if denominator == 0 {
-            return Err(sparsity_error(
-                "Density denominator must be nonzero.",
-            ));
+            return Err(sparsity_error("Density denominator must be nonzero."));
         }
 
         if numerator > denominator {
-            return Err(sparsity_error(
-                "Density cannot exceed one.",
-            ));
+            return Err(sparsity_error("Density cannot exceed one."));
         }
 
         Ok(Self {
@@ -616,17 +599,11 @@ impl SparsityProof {
     ///
     /// The reference must identify the independently retained validation
     /// report, proof, test result, or contract evaluation.
-    pub fn new(
-        status: SparsityProofStatus,
-        reference: impl Into<String>,
-    ) -> AiResult<Self> {
+    pub fn new(status: SparsityProofStatus, reference: impl Into<String>) -> AiResult<Self> {
         let reference = reference.into();
         validate_reference(&reference, "Sparsity evidence reference")?;
 
-        Ok(Self {
-            status,
-            reference,
-        })
+        Ok(Self { status, reference })
     }
 
     /// Returns the evidence status.
@@ -691,10 +668,7 @@ impl SparsityValidationEvidence {
         let mut references = BTreeSet::new();
 
         for reference in additional_references {
-            validate_reference(
-                &reference,
-                "Additional sparsity evidence reference",
-            )?;
+            validate_reference(&reference, "Additional sparsity evidence reference")?;
 
             references.insert(reference);
         }
@@ -996,10 +970,7 @@ impl SparsityValidator {
     }
 
     /// Validates a sparse transformation.
-    pub fn validate(
-        &self,
-        transformation: &SparsityTransformation,
-    ) -> AiResult<SparsityLegality> {
+    pub fn validate(&self, transformation: &SparsityTransformation) -> AiResult<SparsityLegality> {
         transformation.source.encoding.validate()?;
         transformation.source.structure.validate()?;
         transformation.destination.encoding.validate()?;
@@ -1010,19 +981,14 @@ impl SparsityValidator {
 
         for (name, proof) in transformation.evidence.obligations() {
             match proof.status {
-                SparsityProofStatus::Proven
-                | SparsityProofStatus::NotApplicable => {}
+                SparsityProofStatus::Proven | SparsityProofStatus::NotApplicable => {}
 
                 SparsityProofStatus::Disproven => {
-                    rejected.push(format!(
-                        "The {name} obligation was disproven."
-                    ));
+                    rejected.push(format!("The {name} obligation was disproven."));
                 }
 
                 SparsityProofStatus::Unknown => {
-                    unresolved.push(format!(
-                        "The {name} obligation has not been established."
-                    ));
+                    unresolved.push(format!("The {name} obligation has not been established."));
                 }
             }
         }
@@ -1035,9 +1001,10 @@ impl SparsityValidator {
                 transformation.evidence.zero_elision.status,
             ];
 
-            if provider_proofs.iter().any(|status| {
-                *status != SparsityProofStatus::Proven
-            }) {
+            if provider_proofs
+                .iter()
+                .any(|status| *status != SparsityProofStatus::Proven)
+            {
                 unresolved.push(
                     "Provider-defined sparse semantics require complete provider validation."
                         .to_string(),
@@ -1046,22 +1013,15 @@ impl SparsityValidator {
         }
 
         if !rejected.is_empty() {
-            return Ok(SparsityLegality::Illegal {
-                reasons: rejected,
-            });
+            return Ok(SparsityLegality::Illegal { reasons: rejected });
         }
 
         if !unresolved.is_empty() {
-            return Ok(SparsityLegality::Indeterminate {
-                unresolved,
-            });
+            return Ok(SparsityLegality::Indeterminate { unresolved });
         }
 
         Ok(SparsityLegality::Legal {
-            evidence_references: transformation
-                .evidence
-                .additional_references
-                .clone(),
+            evidence_references: transformation.evidence.additional_references.clone(),
         })
     }
 
@@ -1078,19 +1038,15 @@ impl SparsityValidator {
         match &result {
             SparsityLegality::Legal { .. } => Ok(result),
 
-            SparsityLegality::Illegal { reasons } => {
-                Err(evidence_error(format!(
-                    "Sparse transformation is illegal: {}",
-                    reasons.join("; ")
-                )))
-            }
+            SparsityLegality::Illegal { reasons } => Err(evidence_error(format!(
+                "Sparse transformation is illegal: {}",
+                reasons.join("; ")
+            ))),
 
-            SparsityLegality::Indeterminate { unresolved } => {
-                Err(evidence_error(format!(
-                    "Sparse transformation legality is indeterminate: {}",
-                    unresolved.join("; ")
-                )))
-            }
+            SparsityLegality::Indeterminate { unresolved } => Err(evidence_error(format!(
+                "Sparse transformation legality is indeterminate: {}",
+                unresolved.join("; ")
+            ))),
         }
     }
 }
@@ -1158,12 +1114,7 @@ impl SparseEncodingExtension {
 
 impl fmt::Display for SparsityDensity {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}/{}",
-            self.numerator,
-            self.denominator
-        )
+        write!(formatter, "{}/{}", self.numerator, self.denominator)
     }
 }
 
@@ -1176,22 +1127,14 @@ mod tests {
     use super::*;
 
     fn key(namespace: &str, name: &str) -> RequirementKey {
-        RequirementKey::new(namespace, name)
-            .expect("test identity must be valid")
+        RequirementKey::new(namespace, name).expect("test identity must be valid")
     }
 
-    fn proof(
-        status: SparsityProofStatus,
-        name: &str,
-    ) -> SparsityProof {
-        SparsityProof::new(status, name)
-            .expect("test evidence reference must be valid")
+    fn proof(status: SparsityProofStatus, name: &str) -> SparsityProof {
+        SparsityProof::new(status, name).expect("test evidence reference must be valid")
     }
 
-    fn contract(
-        encoding: SparseEncoding,
-        structure: SparsityStructure,
-    ) -> SparsityContract {
+    fn contract(encoding: SparseEncoding, structure: SparsityStructure) -> SparsityContract {
         SparsityContract::new(
             encoding,
             structure,
@@ -1202,9 +1145,7 @@ mod tests {
         .expect("test sparse contract must be valid")
     }
 
-    fn evidence(
-        status: SparsityProofStatus,
-    ) -> SparsityValidationEvidence {
+    fn evidence(status: SparsityProofStatus) -> SparsityValidationEvidence {
         SparsityValidationEvidence::new(
             proof(status, "zero-elision"),
             proof(status, "operation-semantics"),
@@ -1222,13 +1163,8 @@ mod tests {
         .expect("test evidence must be valid")
     }
 
-    fn transformation(
-        status: SparsityProofStatus,
-    ) -> SparsityTransformation {
-        let source = contract(
-            SparseEncoding::Coordinate,
-            SparsityStructure::Unstructured,
-        );
+    fn transformation(status: SparsityProofStatus) -> SparsityTransformation {
+        let source = contract(SparseEncoding::Coordinate, SparsityStructure::Unstructured);
 
         let destination = contract(
             SparseEncoding::Compressed { axis: 0 },
@@ -1236,8 +1172,7 @@ mod tests {
         );
 
         SparsityTransformation::new(
-            TransformationId::new("ai.sparsity.convert")
-                .expect("valid transformation identity"),
+            TransformationId::new("ai.sparsity.convert").expect("valid transformation identity"),
             TransformationVersion::new(1, 0, 0),
             source,
             destination,
@@ -1251,9 +1186,7 @@ mod tests {
 
     #[test]
     fn density_accepts_exact_zero_and_one() {
-        assert!(SparsityDensity::new(0, 1)
-            .expect("zero density")
-            .is_zero());
+        assert!(SparsityDensity::new(0, 1).expect("zero density").is_zero());
 
         assert!(SparsityDensity::new(1, 1)
             .expect("dense density")
@@ -1341,8 +1274,7 @@ mod tests {
 
     #[test]
     fn disproven_evidence_is_illegal() {
-        let transformation =
-            transformation(SparsityProofStatus::Disproven);
+        let transformation = transformation(SparsityProofStatus::Disproven);
 
         let result = SparsityValidator::new()
             .validate(&transformation)
@@ -1355,11 +1287,9 @@ mod tests {
     fn unknown_evidence_cannot_be_accepted() {
         let transformation = transformation(SparsityProofStatus::Unknown);
 
-        assert!(
-            SparsityValidator::new()
-                .require_legal(&transformation)
-                .is_err()
-        );
+        assert!(SparsityValidator::new()
+            .require_legal(&transformation)
+            .is_err());
     }
 
     #[test]
@@ -1382,8 +1312,7 @@ mod tests {
 
     #[test]
     fn exact_density_display_is_deterministic() {
-        let density = SparsityDensity::new(1, 3)
-            .expect("valid density");
+        let density = SparsityDensity::new(1, 3).expect("valid density");
 
         assert_eq!(density.to_string(), "1/3");
     }

@@ -75,10 +75,7 @@
 
 use super::super::cursor::{Cursor, CursorPosition};
 use super::super::identifier::{
-    is_identifier,
-    is_identifier_continue,
-    is_identifier_start,
-    scan_identifier,
+    is_identifier, is_identifier_continue, is_identifier_start, scan_identifier,
 };
 
 // ---------------------------------------------------------------------------
@@ -99,12 +96,7 @@ fn assert_invalid_identifier(spelling: &str) {
     );
 }
 
-fn assert_cursor_at(
-    cursor: &Cursor<'_>,
-    byte_offset: usize,
-    line: usize,
-    column: usize,
-) {
+fn assert_cursor_at(cursor: &Cursor<'_>, byte_offset: usize, line: usize, column: usize) {
     assert_eq!(
         cursor.position(),
         CursorPosition::new(byte_offset, line, column),
@@ -143,11 +135,7 @@ fn accepts_letters_from_multiple_unicode_scripts() {
 #[test]
 fn accepts_unicode_letter_numbers_at_identifier_start() {
     // Unicode general category Nl.
-    for spelling in [
-        "Ⅻ",
-        "Ⅳ",
-        "Ⅻname",
-    ] {
+    for spelling in ["Ⅻ", "Ⅳ", "Ⅻname"] {
         assert_valid_identifier(spelling);
     }
 
@@ -222,11 +210,7 @@ fn accepts_combining_marks_after_valid_start_characters() {
 
 #[test]
 fn combining_marks_cannot_start_identifiers() {
-    for ch in [
-        '\u{0301}',
-        '\u{0327}',
-        '\u{0903}',
-    ] {
+    for ch in ['\u{0301}', '\u{0327}', '\u{0903}'] {
         assert!(
             !is_identifier_start(ch),
             "combining mark unexpectedly accepted at start: {ch:?}"
@@ -240,11 +224,7 @@ fn combining_marks_cannot_start_identifiers() {
 
 #[test]
 fn accepts_connector_punctuation_in_continuation_positions() {
-    for spelling in [
-        "first_second",
-        "first\u{203F}second",
-        "first\u{2040}second",
-    ] {
+    for spelling in ["first_second", "first\u{203F}second", "first\u{2040}second"] {
         assert_valid_identifier(spelling);
     }
 
@@ -256,32 +236,8 @@ fn accepts_connector_punctuation_in_continuation_positions() {
 #[test]
 fn rejects_symbols_punctuation_and_non_identifier_characters() {
     for spelling in [
-        "-",
-        ".",
-        "!",
-        "@",
-        "#",
-        "$",
-        "%",
-        "&",
-        "*",
-        "+",
-        "/",
-        ":",
-        ";",
-        "=",
-        "?",
-        "\\",
-        "a-b",
-        "a.b",
-        "a/b",
-        "a:b",
-        "a@b",
-        "a#b",
-        "a$b",
-        "a+b",
-        "a=b",
-        "a?b",
+        "-", ".", "!", "@", "#", "$", "%", "&", "*", "+", "/", ":", ";", "=", "?", "\\", "a-b",
+        "a.b", "a/b", "a:b", "a@b", "a#b", "a$b", "a+b", "a=b", "a?b",
     ] {
         assert_invalid_identifier(spelling);
     }
@@ -381,12 +337,7 @@ fn preserves_identifier_case_without_case_folding() {
 #[test]
 fn preserves_non_bmp_unicode_scalars() {
     // These characters are represented by four bytes in UTF-8.
-    for spelling in [
-        "𐐀name",
-        "𐓐value",
-        "𝒜lgebra",
-        "𠀀文字",
-    ] {
+    for spelling in ["𐐀name", "𐓐value", "𝒜lgebra", "𠀀文字"] {
         assert_valid_identifier(spelling);
     }
 
@@ -629,12 +580,7 @@ fn cursor_tracks_unicode_line_and_paragraph_separators() {
         assert_eq!(cursor.consume(), Some('λ'));
         assert_eq!(cursor.consume(), Some(separator));
 
-        assert_cursor_at(
-            &cursor,
-            "λ".len() + separator.len_utf8(),
-            2,
-            1,
-        );
+        assert_cursor_at(&cursor, "λ".len() + separator.len_utf8(), 2, 1);
 
         assert_eq!(cursor.consume(), Some('界'));
         assert_eq!(cursor.line(), 2);
@@ -811,21 +757,8 @@ fn unicode_identifier_scanning_is_deterministic() {
 #[test]
 fn unicode_character_classification_is_repeatable() {
     let characters = [
-        'a',
-        '_',
-        'λ',
-        '界',
-        'Ⅻ',
-        '0',
-        '９',
-        '\u{0301}',
-        '\u{0903}',
-        '\u{203F}',
-        '\u{200C}',
-        '\u{200D}',
-        '💥',
-        '\u{2028}',
-        '\u{2029}',
+        'a', '_', 'λ', '界', 'Ⅻ', '0', '９', '\u{0301}', '\u{0903}', '\u{203F}', '\u{200C}',
+        '\u{200D}', '💥', '\u{2028}', '\u{2029}',
     ];
 
     for ch in characters {
@@ -884,11 +817,7 @@ fn every_valid_identifier_has_a_valid_start_and_valid_continuation() {
 #[test]
 fn unicode_symbols_do_not_become_identifier_characters_by_default() {
     for ch in [
-        '💥',
-        '→',
-        '∞',
-        '∑',
-        '中' // Letter: valid, included here as a contrast below.
+        '💥', '→', '∞', '∑', '中', // Letter: valid, included here as a contrast below.
     ] {
         if ch == '中' {
             assert!(is_identifier_start(ch));

@@ -361,6 +361,14 @@
  *
  * without moving version semantics into modules.g4.
  */
+parser grammar ModuleVersioning;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
+import Versioning, QualifiedNames;
+
 moduleVersionClause
     : VERSION versionExpression
     ;
@@ -1986,13 +1994,7 @@ moduleVersionReferenceExpression
  * ============================================================================
  */
 
-parser grammar ModuleVersioning;
 
-options {
-    tokenVocab = ZamaniLexer;
-}
-
-import Versioning, QualifiedNames;
 
 
 /*

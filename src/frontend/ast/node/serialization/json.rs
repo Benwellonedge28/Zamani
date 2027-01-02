@@ -6,7 +6,9 @@
 //!
 //! This module belongs to:
 //!
-//!     src/frontend/ast/node/serialization/json.rs
+//! ```text
+//! src/frontend/ast/node/serialization/json.rs
+//! ```
 //!
 //! and owns only the JSON wire representation of AST data.
 //!
@@ -340,7 +342,7 @@ impl<T> AstJsonEnvelope<T> {
 
     /// Returns a reference to the payload.
     #[must_use]
-    pub fn payload(&self) -> &T {
+    pub const fn payload(&self) -> &T {
         &self.payload
     }
 
@@ -397,8 +399,7 @@ impl fmt::Display for AstJsonError {
             Self::InvalidFormat { actual } => {
                 write!(
                     formatter,
-                    "invalid Zamani AST JSON format identifier: expected {:?}, got {:?}",
-                    AST_JSON_FORMAT, actual
+                    "invalid Zamani AST JSON format identifier: expected {AST_JSON_FORMAT:?}, got {actual:?}"
                 )
             }
             Self::UnsupportedFormatVersion {
@@ -412,7 +413,10 @@ impl fmt::Display for AstJsonError {
                 )
             }
             Self::Io(error) => {
-                write!(formatter, "I/O error while processing Zamani AST JSON: {error}")
+                write!(
+                    formatter,
+                    "I/O error while processing Zamani AST JSON: {error}"
+                )
             }
         }
     }
@@ -534,10 +538,11 @@ where
 /// Serialization is streaming with respect to the output writer.
 ///
 /// The AST itself remains in memory as supplied by the caller.
-pub fn to_json_writer_pretty<T, W>(
-    value: &T,
-    writer: &mut W,
-) -> Result<(), AstJsonError>
+///
+/// # Errors
+///
+/// Returns an [`AstJsonError`] in these cases: JSON serialization failed.
+pub fn to_json_writer_pretty<T, W>(value: &T, writer: &mut W) -> Result<(), AstJsonError>
 where
     T: Serialize,
     W: Write,
@@ -599,6 +604,10 @@ where
 ///
 /// Prefer this function over converting a byte buffer to a `String` manually,
 /// because `serde_json` can report malformed input directly.
+///
+/// # Errors
+///
+/// Returns an [`AstJsonError`] in these cases: JSON deserialization failed; or when `from_slice` or `validate_envelope` fails.
 pub fn from_json_bytes<T>(bytes: &[u8]) -> Result<T, AstJsonError>
 where
     T: DeserializeOwned,
@@ -640,8 +649,7 @@ where
     let mut deserializer = serde_json::Deserializer::from_reader(reader);
 
     let envelope: AstJsonEnvelope<T> =
-        serde::Deserialize::deserialize(&mut deserializer)
-            .map_err(AstJsonError::Deserialize)?;
+        serde::Deserialize::deserialize(&mut deserializer).map_err(AstJsonError::Deserialize)?;
 
     validate_envelope(&envelope)?;
 
@@ -654,9 +662,11 @@ where
 /// reuse the exact compatibility policy.
 ///
 /// The function does not validate the AST payload semantically.
-pub fn validate_envelope<T>(
-    envelope: &AstJsonEnvelope<T>,
-) -> Result<(), AstJsonError> {
+///
+/// # Errors
+///
+/// Returns an [`AstJsonError`] in these cases: the input was valid JSON but did not identify the expected Zamani AST JSON format; the document uses a serialization format version unsupported by this implementation.
+pub fn validate_envelope<T>(envelope: &AstJsonEnvelope<T>) -> Result<(), AstJsonError> {
     if envelope.format != AST_JSON_FORMAT {
         return Err(AstJsonError::InvalidFormat {
             actual: envelope.format.clone(),
@@ -754,8 +764,7 @@ mod tests {
         let original = sample_ast();
 
         let encoded = to_json(&original).expect("serialization must succeed");
-        let decoded: TestAst =
-            from_json(&encoded).expect("deserialization must succeed");
+        let decoded: TestAst = from_json(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -764,11 +773,9 @@ mod tests {
     fn round_trip_bytes() {
         let original = sample_ast();
 
-        let encoded =
-            to_json_bytes(&original).expect("serialization must succeed");
+        let encoded = to_json_bytes(&original).expect("serialization must succeed");
 
-        let decoded: TestAst =
-            from_json_bytes(&encoded).expect("deserialization must succeed");
+        let decoded: TestAst = from_json_bytes(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -779,11 +786,9 @@ mod tests {
 
         let mut output = Vec::new();
 
-        to_json_writer(&original, &mut output)
-            .expect("stream serialization must succeed");
+        to_json_writer(&original, &mut output).expect("stream serialization must succeed");
 
-        let decoded: TestAst =
-            from_json_bytes(&output).expect("deserialization must succeed");
+        let decoded: TestAst = from_json_bytes(&output).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -792,8 +797,7 @@ mod tests {
     fn round_trip_reader() {
         let original = sample_ast();
 
-        let encoded =
-            to_json_bytes(&original).expect("serialization must succeed");
+        let encoded = to_json_bytes(&original).expect("serialization must succeed");
 
         let reader = Cursor::new(encoded);
 
@@ -809,16 +813,13 @@ mod tests {
 
         let mut output = Vec::new();
 
-        to_json_writer_pretty(&original, &mut output)
-            .expect("pretty serialization must succeed");
+        to_json_writer_pretty(&original, &mut output).expect("pretty serialization must succeed");
 
-        let decoded: TestAst =
-            from_json_bytes(&output).expect("pretty JSON must deserialize");
+        let decoded: TestAst = from_json_bytes(&output).expect("pretty JSON must deserialize");
 
         assert_eq!(decoded, original);
 
-        let text =
-            String::from_utf8(output).expect("JSON output must be UTF-8");
+        let text = String::from_utf8(output).expect("JSON output must be UTF-8");
 
         assert!(text.contains('\n'));
         assert!(text.contains("  "));
@@ -838,12 +839,12 @@ mod tests {
     }
 
     #[test]
-    fn_zero_version_is_not_supported() {
+    fn zero_version_is_not_supported() {
         assert!(!supports_format_version(0));
     }
 
     #[test]
-    fn_future_version_is_not_supported() {
+    fn future_version_is_not_supported() {
         assert!(!supports_format_version(
             AST_JSON_FORMAT_VERSION.saturating_add(1)
         ));
@@ -857,8 +858,7 @@ mod tests {
             payload: sample_ast(),
         };
 
-        let error =
-            validate_envelope(&envelope).expect_err("wrong format must fail");
+        let error = validate_envelope(&envelope).expect_err("wrong format must fail");
 
         assert!(matches!(error, AstJsonError::InvalidFormat { .. }));
     }
@@ -871,8 +871,7 @@ mod tests {
             payload: sample_ast(),
         };
 
-        let error = validate_envelope(&envelope)
-            .expect_err("future format version must fail");
+        let error = validate_envelope(&envelope).expect_err("future format version must fail");
 
         assert!(matches!(
             error,
@@ -888,8 +887,7 @@ mod tests {
             payload: sample_ast(),
         };
 
-        let error = validate_envelope(&envelope)
-            .expect_err("version zero must fail");
+        let error = validate_envelope(&envelope).expect_err("version zero must fail");
 
         assert!(matches!(
             error,
@@ -899,9 +897,7 @@ mod tests {
 
     #[test]
     fn malformed_json_is_rejected() {
-        let error =
-            from_json::<TestAst>("{not valid json")
-                .expect_err("malformed JSON must fail");
+        let error = from_json::<TestAst>("{not valid json").expect_err("malformed JSON must fail");
 
         assert!(matches!(error, AstJsonError::Deserialize(_)));
     }
@@ -913,8 +909,7 @@ mod tests {
         let mut with_trailing = encoded;
         with_trailing.push_str(" trailing");
 
-        let error = from_json::<TestAst>(&with_trailing)
-            .expect_err("trailing data must fail");
+        let error = from_json::<TestAst>(&with_trailing).expect_err("trailing data must fail");
 
         assert!(matches!(error, AstJsonError::Deserialize(_)));
     }
@@ -925,8 +920,8 @@ mod tests {
 
         let with_trailing = format!("{encoded}{{}}");
 
-        let error = from_json::<TestAst>(&with_trailing)
-            .expect_err("multiple JSON documents must fail");
+        let error =
+            from_json::<TestAst>(&with_trailing).expect_err("multiple JSON documents must fail");
 
         assert!(matches!(error, AstJsonError::Deserialize(_)));
     }
@@ -943,8 +938,7 @@ mod tests {
         };
 
         let encoded = to_json(&original).expect("serialization must succeed");
-        let decoded: TestAst =
-            from_json(&encoded).expect("deserialization must succeed");
+        let decoded: TestAst = from_json(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -958,8 +952,7 @@ mod tests {
         };
 
         let encoded = to_json(&original).expect("serialization must succeed");
-        let decoded: TestAst =
-            from_json(&encoded).expect("deserialization must succeed");
+        let decoded: TestAst = from_json(&encoded).expect("deserialization must succeed");
 
         assert_eq!(decoded, original);
     }
@@ -988,10 +981,8 @@ mod tests {
             metadata: second_map,
         };
 
-        let first_json =
-            to_json(&first).expect("first serialization must succeed");
-        let second_json =
-            to_json(&second).expect("second serialization must succeed");
+        let first_json = to_json(&first).expect("first serialization must succeed");
+        let second_json = to_json(&second).expect("second serialization must succeed");
 
         assert_eq!(first_json, second_json);
     }
@@ -1015,8 +1006,7 @@ mod tests {
             metadata: BTreeMap::new(),
         };
 
-        let encoded =
-            to_json_bytes(&original).expect("large AST serialization must succeed");
+        let encoded = to_json_bytes(&original).expect("large AST serialization must succeed");
 
         let decoded: TestAst =
             from_json_bytes(&encoded).expect("large AST deserialization must succeed");
@@ -1033,8 +1023,7 @@ mod tests {
     fn envelope_round_trip_preserves_payload() {
         let original = AstJsonEnvelope::new(sample_ast());
 
-        let encoded =
-            serde_json::to_string(&original).expect("envelope serialization");
+        let encoded = serde_json::to_string(&original).expect("envelope serialization");
 
         let decoded: AstJsonEnvelope<TestAst> =
             serde_json::from_str(&encoded).expect("envelope deserialization");

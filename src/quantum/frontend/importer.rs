@@ -118,7 +118,7 @@
 use std::fmt;
 
 use super::core::diagnostics::DiagnosticBag;
-use super::core::errors::{FrontendError, FrontendResult};
+use super::core::errors::{FrontendError, FrontendErrorCode, FrontendErrorKind, FrontendResult};
 use super::core::limits::FrontendLimits;
 use super::core::source::{SourceId, SourceMap};
 use super::format::{FormatId, FormatVersion};
@@ -150,6 +150,10 @@ pub struct ImportConfig {
 impl ImportConfig {
     /// Creates a production import configuration.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn new(limits: FrontendLimits) -> Self {
         Self {
             limits,
@@ -191,7 +195,7 @@ impl Default for ImportConfig {
 /// The generic frontend boundary deliberately accepts bytes. Individual
 /// formats decide their own encoding rules.
 ///
-/// OpenQASM, for example, may require UTF-8 and can report a format-specific
+/// `OpenQASM`, for example, may require UTF-8 and can report a format-specific
 /// decoding diagnostic without forcing all future formats to use UTF-8.
 #[derive(Clone, Debug)]
 pub struct ImportInput {
@@ -214,13 +218,17 @@ impl ImportInput {
     /// The source size is checked before the input is accepted.
     ///
     /// The supplied `SourceMap` must contain `source_id`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when the arguments are invalid.
     pub fn new(
         source_id: SourceId,
         source: Vec<u8>,
         source_map: SourceMap,
         config: ImportConfig,
     ) -> FrontendResult<Self> {
-        if source.len() > config.limits().max_source_bytes() {
+        if u64::try_from(source.len()).unwrap_or(u64::MAX) > config.limits().max_source_bytes() {
             return Err(frontend_limit_error(
                 "source_bytes",
                 source.len(),
@@ -288,20 +296,8 @@ impl ImportInput {
 
     /// Consumes the input and returns all components.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        SourceId,
-        Vec<u8>,
-        SourceMap,
-        ImportConfig,
-    ) {
-        (
-            self.source_id,
-            self.source,
-            self.source_map,
-            self.config,
-        )
+    pub fn into_parts(self) -> (SourceId, Vec<u8>, SourceMap, ImportConfig) {
+        (self.source_id, self.source, self.source_map, self.config)
     }
 }
 
@@ -334,6 +330,10 @@ impl ImportOutput {
     ///
     /// `try_new` should be preferred by all production importer
     /// implementations.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_canonical_circuit` fails.
     pub fn try_new(
         circuit: QuantumCircuit,
         format: FormatId,
@@ -360,6 +360,14 @@ impl ImportOutput {
     ///
     /// External users cannot construct an unchecked successful import.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    #[allow(
+        dead_code,
+        reason = "fast path for importers that validated the circuit themselves; the OpenQASM importer uses try_new"
+    )]
     pub(crate) fn from_validated(
         circuit: QuantumCircuit,
         format: FormatId,
@@ -406,20 +414,8 @@ impl ImportOutput {
 
     /// Consumes the result and returns all components.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (
-        QuantumCircuit,
-        FormatId,
-        FormatVersion,
-        DiagnosticBag,
-    ) {
-        (
-            self.circuit,
-            self.format,
-            self.version,
-            self.diagnostics,
-        )
+    pub fn into_parts(self) -> (QuantumCircuit, FormatId, FormatVersion, DiagnosticBag) {
+        (self.circuit, self.format, self.version, self.diagnostics)
     }
 }
 
@@ -468,6 +464,10 @@ pub trait FormatImporter: Send + Sync {
     /// - execute external processes;
     /// - access hardware;
     /// - silently discard unsupported semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     fn import(&self, input: ImportInput) -> ImportResult;
 }
 
@@ -510,10 +510,11 @@ impl ImporterRegistry {
     /// Creates a registry containing one importer.
     ///
     /// Duplicate registration is checked immediately.
-    pub fn with_importer<I>(
-        mut self,
-        importer: I,
-    ) -> FrontendResult<Self>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when `register` fails.
+    pub fn with_importer<I>(mut self, importer: I) -> FrontendResult<Self>
     where
         I: FormatImporter + 'static,
     {
@@ -524,10 +525,11 @@ impl ImporterRegistry {
     /// Registers an importer.
     ///
     /// Duplicate `(FormatId, FormatVersion)` registrations are rejected.
-    pub fn register<I>(
-        &mut self,
-        importer: I,
-    ) -> FrontendResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrontendError`] when registration conflicts with an existing entry.
+    pub fn register<I>(&mut self, importer: I) -> FrontendResult<()>
     where
         I: FormatImporter + 'static,
     {
@@ -537,10 +539,7 @@ impl ImporterRegistry {
         if self
             .importers
             .iter()
-            .any(|existing| {
-                existing.format() == format
-                    && existing.version() == version
-            })
+            .any(|existing| existing.format() == format && existing.version() == version)
         {
             return Err(FrontendError::invalid_input(format!(
                 "an importer for format `{format}` version `{version}` is already registered"
@@ -566,21 +565,18 @@ impl ImporterRegistry {
 
     /// Finds an importer for an exact format/version pair.
     #[must_use]
-    pub fn get(
-        &self,
-        format: &FormatId,
-        version: &FormatVersion,
-    ) -> Option<&dyn FormatImporter> {
+    pub fn get(&self, format: &FormatId, version: &FormatVersion) -> Option<&dyn FormatImporter> {
         self.importers
             .iter()
-            .find(|importer| {
-                importer.format() == *format
-                    && importer.version() == *version
-            })
+            .find(|importer| importer.format() == *format && importer.version() == *version)
             .map(Box::as_ref)
     }
 
     /// Imports using an exact format/version pair.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
     pub fn import(
         &self,
         format: &FormatId,
@@ -598,9 +594,7 @@ impl ImporterRegistry {
 
     /// Iterates over registered importers in deterministic registration
     /// order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &dyn FormatImporter> {
+    pub fn iter(&self) -> impl Iterator<Item = &dyn FormatImporter> {
         self.importers.iter().map(Box::as_ref)
     }
 }
@@ -625,10 +619,7 @@ pub enum ImportSelection {
 impl ImportSelection {
     /// Creates an explicit selection.
     #[must_use]
-    pub const fn explicit(
-        format: FormatId,
-        version: FormatVersion,
-    ) -> Self {
+    pub const fn explicit(format: FormatId, version: FormatVersion) -> Self {
         Self::Explicit { format, version }
     }
 
@@ -653,16 +644,16 @@ impl ImportSelection {
 ///
 /// This is the preferred high-level entry point for callers that already
 /// know the external format.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn import(
     registry: &ImporterRegistry,
     selection: &ImportSelection,
     input: ImportInput,
 ) -> ImportResult {
-    registry.import(
-        selection.format(),
-        selection.version(),
-        input,
-    )
+    registry.import(selection.format(), selection.version(), input)
 }
 
 /// Returns a structured frontend limit error.
@@ -674,12 +665,17 @@ pub fn import(
 /// code/category.
 fn frontend_limit_error(
     resource: &str,
-    actual: usize,
-    maximum: usize,
+    actual: impl fmt::Display,
+    maximum: impl fmt::Display,
 ) -> FrontendError {
-    FrontendError::limit_exceeded(format!(
-        "frontend resource limit exceeded: {resource} is {actual} bytes/elements; maximum is {maximum}"
-    ))
+    FrontendError::new(
+        FrontendErrorKind::LimitExceeded,
+        FrontendErrorCode::LIMIT_EXCEEDED,
+        format!(
+            "frontend resource limit exceeded: {resource} is {actual} bytes/elements; \
+             maximum is {maximum}"
+        ),
+    )
 }
 
 /// Validates canonical Quantum IR before it crosses the successful import
@@ -693,9 +689,7 @@ fn frontend_limit_error(
 /// this function delegates to it. If the repository uses a different public
 /// validation method, only this adapter should need adjustment; the importer
 /// contract itself remains unchanged.
-fn validate_canonical_circuit(
-    circuit: &QuantumCircuit,
-) -> FrontendResult<()> {
+fn validate_canonical_circuit(circuit: &QuantumCircuit) -> FrontendResult<()> {
     circuit.validate().map_err(|error| {
         FrontendError::invalid_input(format!(
             "format importer produced invalid canonical Quantum IR: {error}"
@@ -725,8 +719,7 @@ mod tests {
 
     #[test]
     fn warning_retention_can_be_disabled() {
-        let config = ImportConfig::default()
-            .with_retain_warnings(false);
+        let config = ImportConfig::default().with_retain_warnings(false);
 
         assert!(!config.retain_warnings());
     }
@@ -740,16 +733,11 @@ mod tests {
          * The exact values are not semantically important here; this test
          * verifies that selection is not altered by the generic layer.
          */
-        let format = FormatId::new("test-format")
-            .expect("test format identifier must be valid");
+        let format = FormatId::new("test-format").expect("test format identifier must be valid");
 
         let version = FormatVersion::new(1, 0, 0);
 
-        let selection =
-            ImportSelection::explicit(
-                format.clone(),
-                version,
-            );
+        let selection = ImportSelection::explicit(format.clone(), version);
 
         assert_eq!(selection.format(), &format);
         assert_eq!(selection.version(), &version);

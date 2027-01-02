@@ -216,14 +216,14 @@ pub const BINARY_MAGIC: [u8; 8] = *b"ZASTBIN\0";
 /// Current binary-container format version.
 ///
 /// This is the version of the **container format**, not:
-//!
-//! - the Zamani language version;
-//! - the AST schema version;
-//! - a node representation version;
-//! - the compiler version;
-//! - an extension version;
-//! - a semantic-model version;
-//! - a ZUIR version.
+///
+/// - the Zamani language version;
+/// - the AST schema version;
+/// - a node representation version;
+/// - the compiler version;
+/// - an extension version;
+/// - a semantic-model version;
+/// - a ZUIR version.
 pub const BINARY_FORMAT_VERSION: u16 = 1;
 
 /// No optional binary-container flags are currently defined.
@@ -260,6 +260,7 @@ pub struct BinaryDecodeLimits {
 impl BinaryDecodeLimits {
     /// Creates unlimited decoding limits.
     #[inline]
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_payload_bytes: None,
@@ -270,6 +271,7 @@ impl BinaryDecodeLimits {
     ///
     /// The value is expressed in bytes and is checked before allocation.
     #[inline]
+    #[must_use]
     pub const fn with_max_payload_bytes(max_payload_bytes: u64) -> Self {
         Self {
             max_payload_bytes: Some(max_payload_bytes),
@@ -277,7 +279,7 @@ impl BinaryDecodeLimits {
     }
 
     #[inline]
-    fn check_payload_length(self, length: u64) -> Result<(), BinaryDecodeError> {
+    const fn check_payload_length(self, length: u64) -> Result<(), BinaryDecodeError> {
         if let Some(maximum) = self.max_payload_bytes {
             if length > maximum {
                 return Err(BinaryDecodeError::PayloadLimitExceeded {
@@ -331,7 +333,8 @@ impl BinaryHeader {
 
     /// Returns whether the header has the canonical magic.
     #[inline]
-    pub const fn has_valid_magic(&self) -> bool {
+    #[must_use]
+    pub fn has_valid_magic(&self) -> bool {
         self.magic == BINARY_MAGIC
     }
 
@@ -340,6 +343,7 @@ impl BinaryHeader {
     /// This is a checked conversion because serialized lengths are expressed
     /// as `u64` independently of the host architecture.
     #[inline]
+    #[must_use]
     pub fn encoded_len(&self) -> Option<usize> {
         usize::try_from(self.payload_len)
             .ok()
@@ -554,13 +558,17 @@ impl From<io::Error> for BinaryDecodeError {
 /// # let value = Example {
 /// #     value: "Zamani".to_owned(),
 /// # };
-/// let encoded = zamani::frontend::ast::node::serialization::binary::encode(&value)
+/// let encoded = zamani_compiler::frontend::ast::node::serialization::binary::encode(&value)
 ///     .expect("AST serialization");
 /// # let decoded: Example =
-/// #     zamani::frontend::ast::node::serialization::binary::decode(&encoded)
+/// #     zamani_compiler::frontend::ast::node::serialization::binary::decode(&encoded)
 /// #         .expect("AST deserialization");
 /// # assert_eq!(value, decoded);
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`BinaryEncodeError`] when `to_vec` fails.
 pub fn encode<T>(value: &T) -> Result<Vec<u8>, BinaryEncodeError>
 where
     T: Serialize,
@@ -574,9 +582,13 @@ where
 ///
 /// This is useful when another serialization layer already owns the serde
 /// operation and the binary layer should only provide framing/integrity.
+///
+/// # Errors
+///
+/// Returns a [`BinaryEncodeError`] in these cases: the serialized payload length could not be represented by the wire format.
 pub fn encode_payload(payload: &[u8]) -> Result<Vec<u8>, BinaryEncodeError> {
-    let payload_len = u64::try_from(payload.len())
-        .map_err(|_| BinaryEncodeError::PayloadTooLarge {
+    let payload_len =
+        u64::try_from(payload.len()).map_err(|_| BinaryEncodeError::PayloadTooLarge {
             length: payload.len(),
         })?;
 
@@ -585,11 +597,12 @@ pub fn encode_payload(payload: &[u8]) -> Result<Vec<u8>, BinaryEncodeError> {
         ..BinaryHeader::for_payload(payload)
     };
 
-    let total_len = BINARY_HEADER_LEN
-        .checked_add(payload.len())
-        .ok_or(BinaryEncodeError::PayloadTooLarge {
-            length: payload.len(),
-        })?;
+    let total_len =
+        BINARY_HEADER_LEN
+            .checked_add(payload.len())
+            .ok_or(BinaryEncodeError::PayloadTooLarge {
+                length: payload.len(),
+            })?;
 
     let mut output = Vec::with_capacity(total_len);
 
@@ -604,6 +617,10 @@ pub fn encode_payload(payload: &[u8]) -> Result<Vec<u8>, BinaryEncodeError> {
 /// The default decoder imposes no payload-size limit.
 ///
 /// For untrusted input, prefer [`decode_with_limits`].
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when the input cannot be decoded.
 pub fn decode<T>(bytes: &[u8]) -> Result<T, BinaryDecodeError>
 where
     T: DeserializeOwned,
@@ -616,6 +633,10 @@ where
 /// The complete input must contain exactly one binary container. Trailing bytes
 /// are rejected so concatenation, accidental truncation, or protocol framing
 /// mistakes cannot silently change the interpreted input.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] in these cases: the serialized payload is not valid for the configured serde format; or when `decode_payload_with_limits` fails.
 pub fn decode_with_limits<T>(
     bytes: &[u8],
     limits: BinaryDecodeLimits,
@@ -632,11 +653,19 @@ where
 ///
 /// This function does not interpret the payload as an AST. It is therefore
 /// useful for generic transport/storage layers.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when the input cannot be decoded.
 pub fn decode_payload(bytes: &[u8]) -> Result<&[u8], BinaryDecodeError> {
     decode_payload_with_limits(bytes, BinaryDecodeLimits::unlimited())
 }
 
 /// Decodes and validates the binary envelope with explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] in these cases: the byte stream ended before the fixed header was complete; the file/container does not contain the expected magic; the container version is not supported; unknown container flags were encountered; the declared payload length cannot be represented by the host allocator; or when `read_header` or `check_payload_length` fails.
 pub fn decode_payload_with_limits(
     bytes: &[u8],
     limits: BinaryDecodeLimits,
@@ -674,11 +703,12 @@ pub fn decode_payload_with_limits(
             length: header.payload_len,
         })?;
 
-    let required_len = BINARY_HEADER_LEN
-        .checked_add(payload_len)
-        .ok_or(BinaryDecodeError::HostSizeOverflow {
-            length: header.payload_len,
-        })?;
+    let required_len =
+        BINARY_HEADER_LEN
+            .checked_add(payload_len)
+            .ok_or(BinaryDecodeError::HostSizeOverflow {
+                length: header.payload_len,
+            })?;
 
     if bytes.len() < required_len {
         return Err(BinaryDecodeError::TruncatedPayload {
@@ -719,6 +749,10 @@ pub fn decode_payload_with_limits(
 ///
 /// The caller's configured payload limit is enforced before allocating the
 /// payload buffer.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] in these cases: the file/container does not contain the expected magic; the container version is not supported; unknown container flags were encountered; the declared payload length cannot be represented by the host allocator; the payload checksum does not match; or when `read_header_from_reader`, `check_payload_length`, `try_reserve_exact` or `read_exact` fails.
 pub fn decode_reader<T, R>(
     reader: &mut R,
     limits: BinaryDecodeLimits,
@@ -784,6 +818,10 @@ where
 ///
 /// This function only reads the fixed-size header. Payload validation remains
 /// the responsibility of [`decode_payload_with_limits`].
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] in these cases: the byte stream ended before the fixed header was complete.
 pub fn read_header(bytes: &[u8]) -> Result<BinaryHeader, BinaryDecodeError> {
     if bytes.len() < BINARY_HEADER_LEN {
         return Err(BinaryDecodeError::TruncatedHeader);
@@ -815,6 +853,7 @@ pub fn read_header(bytes: &[u8]) -> Result<BinaryHeader, BinaryDecodeError> {
 ///
 /// This is primarily exposed for integration tests, diagnostics, and streaming
 /// implementations.
+#[must_use]
 pub fn encode_header(header: &BinaryHeader) -> [u8; BINARY_HEADER_LEN] {
     let mut output = [0u8; BINARY_HEADER_LEN];
 
@@ -855,6 +894,7 @@ where
 /// This function is provided for callers that need to compare or cache
 /// serialized payloads without constructing the complete binary container.
 #[inline]
+#[must_use]
 pub fn payload_checksum(payload: &[u8]) -> [u8; CHECKSUM_LEN] {
     let digest = Sha256::digest(payload);
     let mut checksum = [0u8; CHECKSUM_LEN];
@@ -867,6 +907,10 @@ pub fn payload_checksum(payload: &[u8]) -> [u8; CHECKSUM_LEN] {
 /// The container must first be structurally valid. This function intentionally
 /// returns a validation error rather than attempting to guess which bytes are
 /// the payload.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when `decode_payload` fails.
 pub fn container_checksum(bytes: &[u8]) -> Result<[u8; CHECKSUM_LEN], BinaryDecodeError> {
     let payload = decode_payload(bytes)?;
     Ok(payload_checksum(payload))
@@ -876,18 +920,29 @@ pub fn container_checksum(bytes: &[u8]) -> Result<[u8; CHECKSUM_LEN], BinaryDeco
 ///
 /// This is useful for caches and transport layers that only need to establish
 /// framing and integrity before handing the payload to another subsystem.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when `decode_payload` or `read_header` fails.
 pub fn validate(bytes: &[u8]) -> Result<BinaryHeader, BinaryDecodeError> {
     let payload = decode_payload(bytes)?;
     let header = read_header(bytes)?;
 
     // `decode_payload` already checks this, but keeping the comparison here
     // makes this function's postcondition explicit.
-    debug_assert_eq!(header.payload_len as usize, payload.len());
+    debug_assert_eq!(
+        usize::try_from(header.payload_len).ok(),
+        Some(payload.len())
+    );
 
     Ok(header)
 }
 
 /// Validates a binary AST container using explicit resource limits.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when `decode_payload_with_limits` or `read_header` fails.
 pub fn validate_with_limits(
     bytes: &[u8],
     limits: BinaryDecodeLimits,
@@ -907,6 +962,10 @@ pub fn validate_with_limits(
 ///
 /// This helper is useful for tests and small in-memory consumers. It does not
 /// provide a different serialization format.
+///
+/// # Errors
+///
+/// Returns a [`BinaryDecodeError`] when the input cannot be decoded.
 pub fn decode_cursor<T>(
     cursor: &mut Cursor<&[u8]>,
     limits: BinaryDecodeLimits,
@@ -972,10 +1031,7 @@ mod tests {
 
         let error = decode::<TestAst>(&encoded).expect_err("corruption must fail");
 
-        assert!(matches!(
-            error,
-            BinaryDecodeError::ChecksumMismatch { .. }
-        ));
+        assert!(matches!(error, BinaryDecodeError::ChecksumMismatch { .. }));
     }
 
     #[test]
@@ -999,10 +1055,7 @@ mod tests {
 
         let error = decode::<TestAst>(&encoded).expect_err("tampering must fail");
 
-        assert!(matches!(
-            error,
-            BinaryDecodeError::TruncatedPayload { .. }
-        ));
+        assert!(matches!(error, BinaryDecodeError::TruncatedPayload { .. }));
     }
 
     #[test]
@@ -1034,10 +1087,7 @@ mod tests {
 
         let error = decode::<TestAst>(truncated).expect_err("payload truncation must fail");
 
-        assert!(matches!(
-            error,
-            BinaryDecodeError::TruncatedPayload { .. }
-        ));
+        assert!(matches!(error, BinaryDecodeError::TruncatedPayload { .. }));
     }
 
     #[test]
@@ -1105,11 +1155,8 @@ mod tests {
     fn unlimited_mode_accepts_payload() {
         let encoded = encode(&test_ast()).expect("encoding must succeed");
 
-        let decoded: TestAst = decode_with_limits(
-            &encoded,
-            BinaryDecodeLimits::unlimited(),
-        )
-        .expect("unlimited decoding must succeed");
+        let decoded: TestAst = decode_with_limits(&encoded, BinaryDecodeLimits::unlimited())
+            .expect("unlimited decoding must succeed");
 
         assert_eq!(decoded, test_ast());
     }
@@ -1119,8 +1166,7 @@ mod tests {
         let payload = serde_json::to_vec(&test_ast()).expect("payload serialization");
         let encoded = encode_payload(&payload).expect("container encoding");
 
-        let recovered =
-            decode_payload(&encoded).expect("container decoding");
+        let recovered = decode_payload(&encoded).expect("container decoding");
 
         assert_eq!(recovered, payload.as_slice());
     }
@@ -1149,8 +1195,7 @@ mod tests {
         let mut cursor = Cursor::new(encoded.as_slice());
 
         let decoded: TestAst =
-            decode_cursor(&mut cursor, BinaryDecodeLimits::unlimited())
-                .expect("reader decoding");
+            decode_cursor(&mut cursor, BinaryDecodeLimits::unlimited()).expect("reader decoding");
 
         assert_eq!(decoded, test_ast());
     }

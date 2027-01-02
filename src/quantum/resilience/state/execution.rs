@@ -67,27 +67,33 @@
 //!
 //! `state/machine.rs` answers:
 //!
-//!     "Which resilience lifecycle phase are we in?"
+//! ```text
+//! "Which resilience lifecycle phase are we in?"
+//! ```
 //!
 //! This module answers:
 //!
-//!     "What is the execution currently doing and what execution facts are
-//!      known?"
+//! ```text
+//! "What is the execution currently doing and what execution facts are
+//!  known?"
+//! ```
 //!
 //! These are deliberately different concepts.
 //!
 //! The lifecycle machine therefore remains the authoritative owner of:
 //!
-//!     Idle
-//!     Detecting
-//!     Diagnosing
-//!     Planning
-//!     Adapting
-//!     Recovering
-//!     Verifying
-//!     Completed
-//!     Escalated
-//!     Failed
+//! ```text
+//! Idle
+//! Detecting
+//! Diagnosing
+//! Planning
+//! Adapting
+//! Recovering
+//! Verifying
+//! Completed
+//! Escalated
+//! Failed
+//! ```
 //!
 //! This module does not redefine those states.
 //!
@@ -96,8 +102,10 @@
 //! When execution state needs to identify quantum resources, it MUST use the
 //! canonical IR identity types:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! A `QubitId` represents logical program identity.
 //!
@@ -109,7 +117,9 @@
 //!
 //! In particular, this module MUST NOT assume:
 //!
-//!     logical q7 == physical p7
+//! ```text
+//! logical q7 == physical p7
+//! ```
 //!
 //! merely because both identifiers may currently be integer-backed.
 //!
@@ -119,12 +129,14 @@
 //!
 //! There is no:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_OPERATIONS
-//!     MAX_SHOTS
-//!     DEFAULT_RETRIES
-//!     DEFAULT_DEVICE_SIZE
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_OPERATIONS
+//! MAX_SHOTS
+//! DEFAULT_RETRIES
+//! DEFAULT_DEVICE_SIZE
+//! ```
 //!
 //! Resource cardinality is represented by dynamically sized collections and
 //! counters whose limits are determined by the execution environment,
@@ -132,17 +144,19 @@
 //!
 //! The implementation therefore supports the same representation for:
 //!
-//!     one logical qubit
-//!     |
-//!     small QPU
-//!     |
-//!     large QPU
-//!     |
-//!     fault-tolerant logical machine
-//!     |
-//!     multi-QPU execution
-//!     |
-//!     distributed quantum execution
+//! ```text
+//! one logical qubit
+//! |
+//! small QPU
+//! |
+//! large QPU
+//! |
+//! fault-tolerant logical machine
+//! |
+//! multi-QPU execution
+//! |
+//! distributed quantum execution
+//! ```
 //!
 //! "Infinite" means that this module imposes no artificial quantum-machine
 //! ceiling. Every concrete execution remains finite and bounded by available
@@ -244,10 +258,12 @@
 //!
 //! The dependency direction is intentionally one-way:
 //!
-//!     execution state
-//!          ^
-//!          |
-//!     orchestration / recovery / telemetry / persistence
+//! ```text
+//! execution state
+//!      ^
+//!      |
+//! orchestration / recovery / telemetry / persistence
+//! ```
 //!
 //! This prevents this foundational type from becoming coupled to concrete
 //! implementations added later.
@@ -268,8 +284,7 @@ use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 // ============================================================================
 
 /// Stable schema identifier for execution state.
-pub const EXECUTION_STATE_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.state.execution";
+pub const EXECUTION_STATE_SCHEMA_ID: &str = "zamani.quantum.resilience.state.execution";
 
 /// Durable semantic schema version.
 ///
@@ -383,10 +398,7 @@ impl ExecutionStatus {
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Failed
-                | Self::Cancelled
-                | Self::Escalated
+            Self::Completed | Self::Failed | Self::Cancelled | Self::Escalated
         )
     }
 
@@ -399,10 +411,7 @@ impl ExecutionStatus {
     /// Returns whether the execution can legitimately be resumed.
     #[must_use]
     pub const fn is_resumable(self) -> bool {
-        matches!(
-            self,
-            Self::Suspended | Self::Recovering
-        )
+        matches!(self, Self::Suspended | Self::Recovering)
     }
 }
 
@@ -433,9 +442,7 @@ pub enum ExecutionStateError {
     EmptyExecutionId,
 
     /// A semantic hash or identifier is empty where a value was required.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// A status transition is not legal.
     InvalidStatusTransition {
@@ -444,9 +451,7 @@ pub enum ExecutionStateError {
     },
 
     /// A monotonic counter cannot advance without wrapping.
-    CounterOverflow {
-        field: &'static str,
-    },
+    CounterOverflow { field: &'static str },
 
     /// A revision cannot advance without wrapping.
     RevisionOverflow,
@@ -467,9 +472,7 @@ pub enum ExecutionStateError {
 impl fmt::Display for ExecutionStateError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyExecutionId => {
-                formatter.write_str("execution identifier must not be empty")
-            }
+            Self::EmptyExecutionId => formatter.write_str("execution identifier must not be empty"),
 
             Self::EmptyIdentifier { field } => {
                 write!(formatter, "{field} must not be empty")
@@ -486,21 +489,13 @@ impl fmt::Display for ExecutionStateError {
                 write!(formatter, "execution counter overflow: {field}")
             }
 
-            Self::RevisionOverflow => {
-                formatter.write_str("execution state revision overflow")
-            }
+            Self::RevisionOverflow => formatter.write_str("execution state revision overflow"),
 
-            Self::GenerationOverflow => {
-                formatter.write_str("execution generation overflow")
-            }
+            Self::GenerationOverflow => formatter.write_str("execution generation overflow"),
 
-            Self::AttemptOverflow => {
-                formatter.write_str("execution attempt overflow")
-            }
+            Self::AttemptOverflow => formatter.write_str("execution attempt overflow"),
 
-            Self::ResourceEpochOverflow => {
-                formatter.write_str("execution resource epoch overflow")
-            }
+            Self::ResourceEpochOverflow => formatter.write_str("execution resource epoch overflow"),
 
             Self::CheckpointEpochOverflow => {
                 formatter.write_str("execution checkpoint epoch overflow")
@@ -622,7 +617,6 @@ impl ExecutionStateSnapshot {
     ///
     /// Ordering is canonical because the underlying collection is a
     /// `BTreeSet`.
-    #[must_use]
     pub fn logical_qubits(&self) -> impl Iterator<Item = &QubitId> {
         self.logical_qubits.iter()
     }
@@ -636,7 +630,6 @@ impl ExecutionStateSnapshot {
     /// Returns physical qubits associated with this execution.
     ///
     /// Physical identity remains distinct from logical identity.
-    #[must_use]
     pub fn physical_qubits(&self) -> impl Iterator<Item = &PhysicalQubitId> {
         self.physical_qubits.iter()
     }
@@ -724,7 +717,7 @@ pub struct ExecutionState {
 
     /// Requested number of shots, if the execution model specifies shots.
     ///
-    `None` deliberately means "not applicable/unknown", rather than zero.
+    /// `None` deliberately means "not applicable/unknown", rather than zero.
     requested_shots: Option<u64>,
 
     /// Number of shots known to have completed.
@@ -768,6 +761,10 @@ impl ExecutionState {
     ///
     /// No machine-size allocation occurs here. Qubit collections remain empty
     /// until the execution integration layer records actual resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: execution identity is empty.
     pub fn new(execution_id: impl Into<String>) -> Result<Self, ExecutionStateError> {
         let execution_id = execution_id.into();
 
@@ -799,6 +796,7 @@ impl ExecutionState {
     ///
     /// This does not perform checkpoint compatibility validation.
     /// That belongs to `checkpoint::compatibility`.
+    #[must_use]
     pub fn from_snapshot(snapshot: ExecutionStateSnapshot) -> Self {
         Self {
             execution_id: snapshot.execution_id,
@@ -922,7 +920,6 @@ impl ExecutionState {
     // ------------------------------------------------------------------------
 
     /// Returns logical qubits in canonical deterministic order.
-    #[must_use]
     pub fn logical_qubits(&self) -> impl Iterator<Item = &QubitId> {
         self.logical_qubits.iter()
     }
@@ -940,7 +937,6 @@ impl ExecutionState {
     }
 
     /// Returns physical qubits in canonical deterministic order.
-    #[must_use]
     pub fn physical_qubits(&self) -> impl Iterator<Item = &PhysicalQubitId> {
         self.physical_qubits.iter()
     }
@@ -1042,10 +1038,7 @@ impl ExecutionState {
     ///
     /// This method is pure and does not mutate state.
     #[must_use]
-    pub const fn can_transition_to(
-        from: ExecutionStatus,
-        to: ExecutionStatus,
-    ) -> bool {
+    pub const fn can_transition_to(from: ExecutionStatus, to: ExecutionStatus) -> bool {
         match from {
             ExecutionStatus::Pending => matches!(
                 to,
@@ -1100,10 +1093,11 @@ impl ExecutionState {
     }
 
     /// Attempts a legal status transition.
-    pub fn transition_to(
-        &mut self,
-        next: ExecutionStatus,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a status transition is not legal; or when `bump_revision` fails.
+    pub fn transition_to(&mut self, next: ExecutionStatus) -> Result<(), ExecutionStateError> {
         if !Self::can_transition_to(self.status, next) {
             return Err(ExecutionStateError::InvalidStatusTransition {
                 from: self.status,
@@ -1118,21 +1112,37 @@ impl ExecutionState {
     }
 
     /// Starts execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn start(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Running)
     }
 
     /// Suspends execution at a higher-level validated execution boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn suspend(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Suspended)
     }
 
     /// Marks execution as recovering.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn begin_recovery(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Recovering)
     }
 
     /// Marks execution as being verified.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn begin_verification(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Verifying)
     }
@@ -1142,26 +1152,46 @@ impl ExecutionState {
     /// This does NOT mean the resilience verification layer has accepted the
     /// quantum result. The caller must ensure the transition is semantically
     /// justified.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn complete(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Completed)
     }
 
     /// Marks execution failed.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn fail(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Failed)
     }
 
     /// Marks execution cancelled.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn cancel(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Cancelled)
     }
 
     /// Marks execution escalated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn escalate(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Escalated)
     }
 
     /// Resumes execution after a valid suspension/recovery boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the input violates this function's preconditions.
     pub fn resume(&mut self) -> Result<(), ExecutionStateError> {
         self.transition_to(ExecutionStatus::Running)
     }
@@ -1174,6 +1204,10 @@ impl ExecutionState {
     ///
     /// This does not itself authorize a retry. Retry policy and recovery
     /// planning remain higher-level responsibilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: an attempt number cannot advance without wrapping; or when `bump_revision` fails.
     pub fn advance_attempt(&mut self) -> Result<u64, ExecutionStateError> {
         let next = self
             .attempt
@@ -1190,6 +1224,10 @@ impl ExecutionState {
     ///
     /// A generation should be advanced when a higher-level recovery/adaptation
     /// layer replaces the concrete execution representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: an execution generation cannot advance without wrapping; or when `bump_revision` fails.
     pub fn advance_generation(&mut self) -> Result<u64, ExecutionStateError> {
         let next = self
             .generation
@@ -1209,20 +1247,20 @@ impl ExecutionState {
     /// Adds submitted operations.
     ///
     /// The value represents a count, not a particular hardware operation ID.
-    pub fn record_submitted_operations(
-        &mut self,
-        count: u64,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a monotonic counter cannot advance without wrapping; or when `bump_revision` fails.
+    pub fn record_submitted_operations(&mut self, count: u64) -> Result<(), ExecutionStateError> {
         if count == 0 {
             return Ok(());
         }
 
-        let next = self
-            .submitted_operations
-            .checked_add(count)
-            .ok_or(ExecutionStateError::CounterOverflow {
+        let next = self.submitted_operations.checked_add(count).ok_or(
+            ExecutionStateError::CounterOverflow {
                 field: "submitted_operations",
-            })?;
+            },
+        )?;
 
         self.submitted_operations = next;
         self.bump_revision()?;
@@ -1237,20 +1275,20 @@ impl ExecutionState {
     /// distributed or streamed execution can report partial progress.
     ///
     /// Higher-level execution verification may impose stronger invariants.
-    pub fn record_completed_operations(
-        &mut self,
-        count: u64,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a monotonic counter cannot advance without wrapping; or when `bump_revision` fails.
+    pub fn record_completed_operations(&mut self, count: u64) -> Result<(), ExecutionStateError> {
         if count == 0 {
             return Ok(());
         }
 
-        let next = self
-            .completed_operations
-            .checked_add(count)
-            .ok_or(ExecutionStateError::CounterOverflow {
+        let next = self.completed_operations.checked_add(count).ok_or(
+            ExecutionStateError::CounterOverflow {
                 field: "completed_operations",
-            })?;
+            },
+        )?;
 
         self.completed_operations = next;
         self.bump_revision()?;
@@ -1261,29 +1299,30 @@ impl ExecutionState {
     /// Sets the requested shot count.
     ///
     /// `None` means that shots are not applicable or not specified.
-    pub fn set_requested_shots(
-        &mut self,
-        shots: Option<u64>,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] when the new value is rejected.
+    pub fn set_requested_shots(&mut self, shots: Option<u64>) -> Result<(), ExecutionStateError> {
         self.requested_shots = shots;
         self.bump_revision()
     }
 
     /// Adds completed shots.
-    pub fn record_completed_shots(
-        &mut self,
-        count: u64,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a monotonic counter cannot advance without wrapping; or when `bump_revision` fails.
+    pub fn record_completed_shots(&mut self, count: u64) -> Result<(), ExecutionStateError> {
         if count == 0 {
             return Ok(());
         }
 
-        let next = self
-            .completed_shots
-            .checked_add(count)
-            .ok_or(ExecutionStateError::CounterOverflow {
+        let next = self.completed_shots.checked_add(count).ok_or(
+            ExecutionStateError::CounterOverflow {
                 field: "completed_shots",
-            })?;
+            },
+        )?;
 
         self.completed_shots = next;
         self.bump_revision()?;
@@ -1299,6 +1338,10 @@ impl ExecutionState {
     ///
     /// The caller should use this when a new trusted target capability
     /// snapshot becomes authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a resource epoch cannot advance without wrapping; or when `bump_revision` fails.
     pub fn advance_target_epoch(&mut self) -> Result<u64, ExecutionStateError> {
         let next = self
             .target_epoch
@@ -1315,9 +1358,11 @@ impl ExecutionState {
     ///
     /// This does not create a checkpoint. It only records the externally
     /// established checkpoint generation.
-    pub fn advance_checkpoint_epoch(
-        &mut self,
-    ) -> Result<u64, ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a checkpoint epoch cannot advance without wrapping; or when `bump_revision` fails.
+    pub fn advance_checkpoint_epoch(&mut self) -> Result<u64, ExecutionStateError> {
         let next = self
             .checkpoint_epoch
             .checked_add(1)
@@ -1343,10 +1388,11 @@ impl ExecutionState {
     ///
     /// The hash is treated as opaque data. Hash calculation and cryptographic
     /// verification belong elsewhere.
-    pub fn set_semantic_hash(
-        &mut self,
-        value: Option<String>,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a semantic hash or identifier is empty where a value was required.
+    pub fn set_semantic_hash(&mut self, value: Option<String>) -> Result<(), ExecutionStateError> {
         if value.as_deref() == Some("") {
             return Err(ExecutionStateError::EmptyIdentifier {
                 field: "semantic_hash",
@@ -1364,6 +1410,10 @@ impl ExecutionState {
     }
 
     /// Sets the concrete implementation/IR identity hash.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a semantic hash or identifier is empty where a value was required.
     pub fn set_implementation_hash(
         &mut self,
         value: Option<String>,
@@ -1388,10 +1438,11 @@ impl ExecutionState {
     ///
     /// The hash is an opaque result identifier. Verification belongs to the
     /// verification subsystem.
-    pub fn set_result_hash(
-        &mut self,
-        value: Option<String>,
-    ) -> Result<(), ExecutionStateError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionStateError`] in these cases: a semantic hash or identifier is empty where a value was required.
+    pub fn set_result_hash(&mut self, value: Option<String>) -> Result<(), ExecutionStateError> {
         if value.as_deref() == Some("") {
             return Err(ExecutionStateError::EmptyIdentifier {
                 field: "result_hash",
@@ -1425,7 +1476,7 @@ impl ExecutionState {
     /// overflow use `bump_revision` directly. Collection replacement methods
     /// intentionally use this method only after a logically successful
     /// replacement.
-    fn touch_revision(&mut self) {
+    const fn touch_revision(&mut self) {
         if let Some(next) = self.revision.checked_add(1) {
             self.revision = next;
         }
@@ -1441,8 +1492,7 @@ mod tests {
     use super::*;
 
     fn state() -> ExecutionState {
-        ExecutionState::new("execution-1")
-            .expect("test execution identifier must be valid")
+        ExecutionState::new("execution-1").expect("test execution identifier must be valid")
     }
 
     #[test]
@@ -1484,12 +1534,8 @@ mod tests {
         let mut execution = state();
 
         execution.start().expect("pending -> running");
-        execution
-            .begin_recovery()
-            .expect("running -> recovering");
-        execution
-            .resume()
-            .expect("recovering -> running");
+        execution.begin_recovery().expect("running -> recovering");
+        execution.resume().expect("recovering -> running");
         execution
             .begin_verification()
             .expect("running -> verifying");
@@ -1543,19 +1589,9 @@ mod tests {
     fn attempts_are_monotonic() {
         let mut execution = state();
 
-        assert_eq!(
-            execution
-                .advance_attempt()
-                .expect("first attempt"),
-            1
-        );
+        assert_eq!(execution.advance_attempt().expect("first attempt"), 1);
 
-        assert_eq!(
-            execution
-                .advance_attempt()
-                .expect("second attempt"),
-            2
-        );
+        assert_eq!(execution.advance_attempt().expect("second attempt"), 2);
 
         assert_eq!(execution.attempt(), 2);
     }
@@ -1564,17 +1600,10 @@ mod tests {
     fn generations_are_monotonic() {
         let mut execution = state();
 
-        assert_eq!(
-            execution
-                .advance_generation()
-                .expect("first generation"),
-            1
-        );
+        assert_eq!(execution.advance_generation().expect("first generation"), 1);
 
         assert_eq!(
-            execution
-                .advance_generation()
-                .expect("second generation"),
+            execution.advance_generation().expect("second generation"),
             2
         );
 
@@ -1609,9 +1638,7 @@ mod tests {
             .record_completed_operations(0)
             .expect("zero completion");
 
-        execution
-            .record_completed_shots(0)
-            .expect("zero shots");
+        execution.record_completed_shots(0).expect("zero shots");
 
         assert_eq!(execution.revision(), 0);
     }
@@ -1660,18 +1687,11 @@ mod tests {
         execution.add_logical_qubit(QubitId::new(1));
         execution.add_logical_qubit(QubitId::new(5));
 
-        let values: Vec<_> = execution
-            .logical_qubits()
-            .copied()
-            .collect();
+        let values: Vec<_> = execution.logical_qubits().copied().collect();
 
         assert_eq!(
             values,
-            vec![
-                QubitId::new(1),
-                QubitId::new(5),
-                QubitId::new(9),
-            ]
+            vec![QubitId::new(1), QubitId::new(5), QubitId::new(9),]
         );
     }
 
@@ -1688,9 +1708,7 @@ mod tests {
         execution
             .record_completed_operations(40)
             .expect("completed");
-        execution
-            .set_requested_shots(Some(1000))
-            .expect("shots");
+        execution.set_requested_shots(Some(1000)).expect("shots");
         execution
             .record_completed_shots(400)
             .expect("completed shots");
@@ -1759,9 +1777,7 @@ mod tests {
         assert_eq!(ExecutionStatus::Escalated.ordinal(), 8);
 
         for value in 0..=8 {
-            let status =
-                ExecutionStatus::from_ordinal(value)
-                    .expect("stable ordinal must decode");
+            let status = ExecutionStatus::from_ordinal(value).expect("stable ordinal must decode");
 
             assert_eq!(status.ordinal(), value);
         }
@@ -1799,9 +1815,7 @@ mod tests {
         assert_eq!(execution.target_epoch(), 0);
         assert_eq!(execution.checkpoint_epoch(), 0);
 
-        execution
-            .advance_target_epoch()
-            .expect("target epoch");
+        execution.advance_target_epoch().expect("target epoch");
 
         execution
             .advance_checkpoint_epoch()

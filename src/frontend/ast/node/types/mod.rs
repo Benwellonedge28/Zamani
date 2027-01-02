@@ -307,6 +307,8 @@ pub mod result;
 pub mod slice;
 pub mod tuple;
 pub mod type_expr;
+pub mod type_operator;
+pub mod type_parameter;
 pub mod unit;
 
 // =============================================================================
@@ -318,16 +320,8 @@ pub mod unit;
 /// `TypeExpr` is the authoritative representation consumed by the rest of the
 /// frontend AST. Specialised modules provide focused APIs over this type.
 pub use type_expr::{
-    LifetimeName,
-    TypeExpr,
-    TypeExprError,
-    TypeExtension,
-    TypeName,
-    TypeParameterName,
-    TypePath,
-    TypeValidationPolicy,
-    TypeValueExtension,
-    TypeValueExpr,
+    LifetimeName, TypeExpr, TypeExprError, TypeExtension, TypeName, TypeParameterName, TypePath,
+    TypeValidationPolicy, TypeValueExpr, TypeValueExtension,
 };
 
 // =============================================================================
@@ -346,14 +340,14 @@ pub use type_expr::{
 // The canonical `TypeExpr` above remains the single source of truth.
 
 pub use array::ArrayType;
-pub use bounds::TypeBound;
+pub use bounds::TypeBounds;
 pub use function::FunctionType;
 pub use generic::GenericType;
 pub use named::NamedType;
 pub use never::NeverType;
 pub use optional::OptionalType;
 pub use pointer::PointerType;
-pub use primitive::PrimitiveType;
+pub use primitive::{FloatType, IntegerType, PrimitiveType};
 pub use reference::ReferenceType;
 pub use result::ResultType;
 pub use slice::SliceType;

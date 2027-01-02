@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -71,7 +70,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// Stable identity of a statement in one canonical AST.
 ///
-/// The adapter must derive this from canonical NodeId, never from pointer
+/// The adapter must derive this from canonical `NodeId`, never from pointer
 /// addresses, source spelling, or hash-map iteration order.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct StatementId(pub String);
@@ -180,10 +179,7 @@ pub enum StatementKind {
     Match,
     Declaration,
     Error,
-    Extension {
-        namespace: String,
-        name: String,
-    },
+    Extension { namespace: String, name: String },
     Other(String),
 }
 
@@ -203,34 +199,33 @@ impl StatementKind {
             Self::Match => "match",
             Self::Declaration => "declaration",
             Self::Error => "error-recovery",
-            Self::Extension { name, .. } => name,
-            Self::Other(name) => name,
+            Self::Extension { name, .. } | Self::Other(name) => name,
         }
     }
 
-    fn is_loop(&self) -> bool {
+    const fn is_loop(&self) -> bool {
         matches!(self, Self::While | Self::For)
     }
 
-    fn required_roles(&self) -> &'static [ChildRole] {
+    const fn required_roles(&self) -> &'static [ChildRole] {
         use ChildRole as R;
-        use StatementKind as K;
 
         match self {
-            K::Expression => &[R::Expression],
-            K::Let => &[R::BindingPattern],
-            K::Const => &[R::BindingPattern, R::Initializer],
-            K::Return => &[],
-            K::Break => &[],
-            K::Continue => &[],
-            K::If => &[R::Condition, R::ThenBranch],
-            K::While => &[R::Condition, R::LoopBody],
-            K::For => &[R::LoopPattern, R::Iterable, R::LoopBody],
-            K::Block => &[],
-            K::Match => &[R::Scrutinee],
-            K::Declaration => &[R::Declaration],
-            K::Error => &[],
-            K::Extension { .. } | K::Other(_) => &[],
+            Self::Expression => &[R::Expression],
+            Self::Let => &[R::BindingPattern],
+            Self::Const => &[R::BindingPattern, R::Initializer],
+            Self::If => &[R::Condition, R::ThenBranch],
+            Self::While => &[R::Condition, R::LoopBody],
+            Self::For => &[R::LoopPattern, R::Iterable, R::LoopBody],
+            Self::Match => &[R::Scrutinee],
+            Self::Declaration => &[R::Declaration],
+            Self::Return
+            | Self::Break
+            | Self::Continue
+            | Self::Block
+            | Self::Error
+            | Self::Extension { .. }
+            | Self::Other(_) => &[],
         }
     }
 }
@@ -248,7 +243,7 @@ pub struct StatementChild {
 
 impl StatementChild {
     #[must_use]
-    pub fn new(id: StatementId, role: ChildRole, class: NodeClass) -> Self {
+    pub const fn new(id: StatementId, role: ChildRole, class: NodeClass) -> Self {
         Self { id, role, class }
     }
 }
@@ -272,7 +267,7 @@ pub struct StatementNode {
 
 impl StatementNode {
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: StatementId,
         kind: StatementKind,
         location: SourceLocation,
@@ -288,7 +283,7 @@ impl StatementNode {
     }
 
     #[must_use]
-    pub fn with_callable_scope(mut self, opens_callable_scope: bool) -> Self {
+    pub const fn with_callable_scope(mut self, opens_callable_scope: bool) -> Self {
         self.opens_callable_scope = opens_callable_scope;
         self
     }
@@ -450,12 +445,12 @@ pub struct StatementValidationResult {
 
 impl StatementValidationResult {
     #[must_use]
-    pub fn has_errors(&self) -> bool {
+    pub const fn has_errors(&self) -> bool {
         !self.diagnostics.is_empty()
     }
 
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.complete && self.diagnostics.is_empty()
     }
 }
@@ -470,10 +465,11 @@ impl StatementValidationResult {
 /// An outer semantic session should enforce cancellation and configurable
 /// work/memory/diagnostic budgets when processing untrusted input.
 #[must_use]
-pub fn validate_statements<P, C>(
-    provider: &P,
-    checker: &C,
-) -> StatementValidationResult
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
+pub fn validate_statements<P, C>(provider: &P, checker: &C) -> StatementValidationResult
 where
     P: StatementProvider,
     C: StatementSemanticChecker,
@@ -763,17 +759,15 @@ fn validate_child_roles(
     // Roles representing lists may occur more than once. All other roles are
     // single-valued; repeated singleton roles are likely adapter mistakes.
     for (role, count) in roles {
-        let is_repeated_role = matches!(role, ChildRole::BodyStatement
-            | ChildRole::MatchArm
-            | ChildRole::ExtensionChild);
+        let is_repeated_role = matches!(
+            role,
+            ChildRole::BodyStatement | ChildRole::MatchArm | ChildRole::ExtensionChild
+        );
 
         if count > 1 && !is_repeated_role {
             diagnostics.push(StatementDiagnostic::new(
                 StatementDiagnosticCode::DuplicateChildRole,
-                format!(
-                    "Child role {:?} occurs {count} times but is a singleton role.",
-                    role
-                ),
+                format!("Child role {role:?} occurs {count} times but is a singleton role."),
                 Some(node.id.clone()),
                 Some(node.location.clone()),
             ));
@@ -900,12 +894,7 @@ mod tests {
             self.statements.insert(node.id.clone(), node);
         }
 
-        fn insert_other(
-            &mut self,
-            id: &str,
-            class: NodeClass,
-            location: SourceLocation,
-        ) {
+        fn insert_other(&mut self, id: &str, class: NodeClass, location: SourceLocation) {
             let id = StatementId::new(id);
             self.other_nodes.insert(
                 id.clone(),
@@ -995,9 +984,10 @@ mod tests {
         provider.insert_statement(statement);
 
         let result = validate_statements(&provider, &NoopChecker);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop }));
     }
 
     #[test]
@@ -1011,7 +1001,7 @@ mod tests {
             "body",
             StatementKind::Block,
             vec![StatementChild::new(
-                break_id.clone(),
+                break_id,
                 ChildRole::BodyStatement,
                 NodeClass::Statement,
             )],
@@ -1026,11 +1016,7 @@ mod tests {
                     ChildRole::Condition,
                     NodeClass::Expression,
                 ),
-                StatementChild::new(
-                    body.id.clone(),
-                    ChildRole::LoopBody,
-                    NodeClass::Statement,
-                ),
+                StatementChild::new(body.id.clone(), ChildRole::LoopBody, NodeClass::Statement),
             ],
         );
 
@@ -1041,9 +1027,10 @@ mod tests {
         provider.insert_statement(loop_statement);
 
         let result = validate_statements(&provider, &NoopChecker);
-        assert!(!result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop
-        }));
+        assert!(!result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::BreakOutsideLoop }));
     }
 
     #[test]
@@ -1076,9 +1063,10 @@ mod tests {
 
         let result = validate_statements(&provider, &NoopChecker);
         assert!(!result.is_valid());
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == StatementDiagnosticCode::ErrorRecoveryNode
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == StatementDiagnosticCode::ErrorRecoveryNode }));
     }
 
     #[test]

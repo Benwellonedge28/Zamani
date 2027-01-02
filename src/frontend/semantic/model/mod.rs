@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -57,7 +56,7 @@
 //! - this module's identity and schema-version metadata;
 //! - facade-level integration contract tests.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! This module does not own:
 //!
@@ -149,9 +148,8 @@
 //! semantic provenance model.
 //!
 //! `SemanticProgram` supports a generic provenance payload parameter.
-//! Consequently, this facade does not invent a concrete provenance type or
-//! declare `mod provenance` unless an authoritative Rust implementation is
-//! added and reviewed separately.
+//! [`provenance`] supplies the canonical, target-independent provenance
+//! model that domain layers such as HDL use for that payload.
 //!
 //! Quantum provenance must not introduce a competing quantum IR. The
 //! canonical quantum IR remains `quantum::ir`; downstream quantum metadata
@@ -276,6 +274,13 @@ pub mod ids;
 /// Program-level semantic results, obligations, and lifecycle states.
 pub mod program;
 
+/// Target-independent provenance: source origins, derivation, attribution
+/// and verification evidence for semantic entities and artifacts.
+pub mod provenance;
+
+/// Semantic validity: whether analysis results can be trusted, and why not.
+pub mod validity;
+
 // =============================================================================
 // Stable public re-exports
 // =============================================================================
@@ -286,40 +291,17 @@ pub mod program;
 // Do not use wildcard re-exports: they can unintentionally expand the
 // public API when a child module changes.
 
-pub use facts::{
-    FactKey,
-    FactKeyComponent,
-    FactKeyError,
-    SemanticFact,
-};
+pub use facts::{FactKey, FactKeyComponent, FactKeyError, SemanticFact};
 
 pub use ids::{
-    CapabilityId,
-    ContractId,
-    ExtensionId,
-    FactId,
-    ModuleId,
-    ObligationId,
-    ProvenanceId,
-    ResourceId,
-    ScopeId,
-    SemanticId,
-    SemanticIdAllocationError,
-    SemanticIdAllocator,
-    SemanticIdParseError,
-    SemanticIdValue,
-    SymbolId,
-    TypeId,
+    CapabilityId, ContractId, ExtensionId, FactId, ModuleId, ObligationId, ProvenanceId,
+    ResourceId, ScopeId, SemanticId, SemanticIdAllocationError, SemanticIdAllocator,
+    SemanticIdParseError, SemanticIdValue, SymbolId, TypeId,
 };
 
 pub use program::{
-    AnalysisCompletion,
-    NodeFact,
-    Obligation,
-    SemanticProgram,
-    SemanticProgramError,
-    SemanticValidity,
-    SEMANTIC_PROGRAM_SCHEMA_VERSION,
+    AnalysisCompletion, NodeFact, Obligation, SemanticProgram, SemanticProgramError,
+    SemanticValidity, SEMANTIC_PROGRAM_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -358,21 +340,14 @@ mod tests {
 
     #[test]
     fn module_identity_and_schema_are_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.frontend.semantic.model"
-        );
-        assert_eq!(
-            schema_version(),
-            SEMANTIC_MODEL_SCHEMA_VERSION
-        );
+        assert_eq!(module_name(), "zamani.frontend.semantic.model");
+        assert_eq!(schema_version(), SEMANTIC_MODEL_SCHEMA_VERSION);
         assert!(schema_version() > 0);
     }
 
     #[test]
     fn typed_fact_api_is_available_through_the_facade() {
-        let key = FactKey::new("core.types", "inferred-type")
-            .expect("the test key is valid");
+        let key = FactKey::new("core.types", "inferred-type").expect("the test key is valid");
 
         let fact = SemanticFact::new(key.clone(), 42_u64);
 
@@ -415,15 +390,12 @@ mod tests {
 
         assert!(!completion.is_complete());
         assert!(!validity.is_valid());
-        assert!(SEMANTIC_PROGRAM_SCHEMA_VERSION > 0);
+        const { assert!(SEMANTIC_PROGRAM_SCHEMA_VERSION > 0) };
     }
 
     #[test]
     fn model_identity_does_not_encode_a_target_capacity() {
         // Target feasibility is owned by downstream target-aware analysis.
-        assert_eq!(
-            module_name(),
-            "zamani.frontend.semantic.model"
-        );
+        assert_eq!(module_name(), "zamani.frontend.semantic.model");
     }
 }

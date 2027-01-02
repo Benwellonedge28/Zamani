@@ -1,4 +1,8 @@
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "throughput figures are reported as approximate floating-point rates"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Zamani parser recovery benchmark.
@@ -17,10 +21,10 @@
 //!
 //! # Workload configuration
 //!
-//! ZAMANI_RECOVERY_STATEMENTS  Number of generated statements.
-//! ZAMANI_RECOVERY_INTERVAL    Every Nth statement is malformed.
-//! ZAMANI_BENCH_ITERATIONS     Number of timed iterations.
-//! ZAMANI_RECOVERY_NESTING     Expression parser's nesting safety budget.
+//! `ZAMANI_RECOVERY_STATEMENTS`  Number of generated statements.
+//! `ZAMANI_RECOVERY_INTERVAL`    Every Nth statement is malformed.
+//! `ZAMANI_BENCH_ITERATIONS`     Number of timed iterations.
+//! `ZAMANI_RECOVERY_NESTING`     Expression parser's nesting safety budget.
 //!
 //! All settings must be positive integers. There is no fixed workload
 //! ceiling in this benchmark. Actual workloads remain subject to available
@@ -60,16 +64,12 @@ use std::time::{Duration, Instant};
 use zamani_compiler::frontend::lexer::api::TokenSource;
 use zamani_compiler::frontend::lexer::config::LexerConfig;
 use zamani_compiler::frontend::lexer::keyword_registry::KeywordRegistry;
-use zamani_compiler::frontend::lexer::operator_registry::{
-    OperatorDefinition,
-    OperatorRegistry,
-};
+use zamani_compiler::frontend::lexer::operator_registry::{OperatorDefinition, OperatorRegistry};
 use zamani_compiler::frontend::lexer::scanner::Scanner;
 use zamani_compiler::frontend::lexer::token::Token;
 use zamani_compiler::frontend::lexer::token_kind::TokenKind;
 use zamani_compiler::frontend::parser::grammar::expressions::{
-    parse_expression_prefix,
-    ExpressionParserConfig,
+    parse_expression_prefix, ExpressionParserConfig,
 };
 
 type BenchResult<T> = Result<T, Box<dyn Error>>;
@@ -93,32 +93,23 @@ struct BenchmarkConfig {
 impl BenchmarkConfig {
     fn from_environment() -> BenchResult<Self> {
         Ok(Self {
-            statements: read_positive_usize(
-                "ZAMANI_RECOVERY_STATEMENTS",
-                DEFAULT_STATEMENTS,
-            )?,
+            statements: read_positive_usize("ZAMANI_RECOVERY_STATEMENTS", DEFAULT_STATEMENTS)?,
             malformed_interval: read_positive_usize(
                 "ZAMANI_RECOVERY_INTERVAL",
                 DEFAULT_MALFORMED_INTERVAL,
             )?,
-            iterations: read_positive_usize(
-                "ZAMANI_BENCH_ITERATIONS",
-                DEFAULT_ITERATIONS,
-            )?,
-            nesting_budget: read_positive_usize(
-                "ZAMANI_RECOVERY_NESTING",
-                DEFAULT_NESTING_BUDGET,
-            )?,
+            iterations: read_positive_usize("ZAMANI_BENCH_ITERATIONS", DEFAULT_ITERATIONS)?,
+            nesting_budget: read_positive_usize("ZAMANI_RECOVERY_NESTING", DEFAULT_NESTING_BUDGET)?,
         })
     }
 
-    fn expression_parser_config(self) -> ExpressionParserConfig {
+    const fn expression_parser_config(self) -> ExpressionParserConfig {
         ExpressionParserConfig {
             max_nesting: self.nesting_budget,
         }
     }
 
-    fn expected_malformed_statements(self) -> usize {
+    const fn expected_malformed_statements(self) -> usize {
         // The generator marks statement indices interval-1, 2*interval-1,
         // and so on. This formula avoids addition overflow.
         self.statements / self.malformed_interval
@@ -140,14 +131,10 @@ fn read_positive_usize(name: &str, default: usize) -> BenchResult<usize> {
 
     let parsed = value
         .parse::<usize>()
-        .map_err(|error| {
-            benchmark_error(format!("invalid {name} value {value:?}: {error}"))
-        })?;
+        .map_err(|error| benchmark_error(format!("invalid {name} value {value:?}: {error}")))?;
 
     if parsed == 0 {
-        return Err(benchmark_error(format!(
-            "{name} must be greater than zero"
-        )));
+        return Err(benchmark_error(format!("{name} must be greater than zero")));
     }
 
     Ok(parsed)
@@ -161,10 +148,7 @@ fn read_positive_usize(name: &str, default: usize) -> BenchResult<usize> {
 fn build_operator_registry() -> BenchResult<OperatorRegistry> {
     let mut registry = OperatorRegistry::new();
 
-    registry.register(OperatorDefinition::new(
-        "+",
-        TokenKind::Plus,
-    )?)?;
+    registry.register(OperatorDefinition::new("+", TokenKind::Plus)?)?;
 
     registry.validate()?;
     Ok(registry)
@@ -182,10 +166,7 @@ fn build_operator_registry() -> BenchResult<OperatorRegistry> {
 ///
 /// This produces syntax errors without requiring invalid characters or
 /// relying on lexical-error recovery.
-fn generate_source(
-    statement_count: usize,
-    malformed_interval: usize,
-) -> BenchResult<String> {
+fn generate_source(statement_count: usize, malformed_interval: usize) -> BenchResult<String> {
     if statement_count == 0 || malformed_interval == 0 {
         return Err(benchmark_error(
             "statement count and malformed interval must be positive",
@@ -205,10 +186,7 @@ fn generate_source(
         if malformed {
             writeln!(&mut source, "value_{index}_left + ;")?;
         } else {
-            writeln!(
-                &mut source,
-                "value_{index}_left + value_{index}_right;"
-            )?;
+            writeln!(&mut source, "value_{index}_left + value_{index}_right;")?;
         }
     }
 
@@ -219,7 +197,7 @@ fn generate_source(
 ///
 /// The returned tokens borrow lexemes from `source`; callers must keep the
 /// source alive for as long as they use the tokens.
-fn lex_source<'src>(source: &'src str) -> BenchResult<Vec<Token<'src>>> {
+fn lex_source(source: &str) -> BenchResult<Vec<Token<'_>>> {
     let mut scanner = Scanner::new(
         source,
         LexerConfig::new(),
@@ -368,23 +346,17 @@ fn parse_with_recovery(
             Ok((_expression, next_position)) => {
                 if next_position <= starting_position {
                     stats.record_recovery()?;
-                    synchronize_at_statement_boundary(
-                        tokens,
-                        &mut position,
-                        &mut stats,
-                    )?;
+                    synchronize_at_statement_boundary(tokens, &mut position, &mut stats)?;
                     continue;
                 }
 
                 position = next_position;
 
                 match tokens.get(position) {
-                    Some(separator)
-                        if separator.kind() == TokenKind::Semicolon =>
-                    {
-                        position = position.checked_add(1).ok_or_else(|| {
-                            benchmark_error("token position overflow")
-                        })?;
+                    Some(separator) if separator.kind() == TokenKind::Semicolon => {
+                        position = position
+                            .checked_add(1)
+                            .ok_or_else(|| benchmark_error("token position overflow"))?;
 
                         stats.record_expression()?;
                         stats.record_terminated_statement()?;
@@ -401,11 +373,7 @@ fn parse_with_recovery(
 
                     Some(_) => {
                         stats.record_recovery()?;
-                        synchronize_at_statement_boundary(
-                            tokens,
-                            &mut position,
-                            &mut stats,
-                        )?;
+                        synchronize_at_statement_boundary(tokens, &mut position, &mut stats)?;
                     }
 
                     None => {
@@ -424,11 +392,7 @@ fn parse_with_recovery(
                 // but guarantees progress to a known statement boundary.
                 position = starting_position;
 
-                synchronize_at_statement_boundary(
-                    tokens,
-                    &mut position,
-                    &mut stats,
-                )?;
+                synchronize_at_statement_boundary(tokens, &mut position, &mut stats)?;
             }
         }
     }
@@ -446,11 +410,7 @@ fn format_duration(duration: Duration) -> String {
     }
 }
 
-fn measure<F>(
-    name: &str,
-    iterations: usize,
-    mut operation: F,
-) -> BenchResult<Duration>
+fn measure<F>(name: &str, iterations: usize, mut operation: F) -> BenchResult<Duration>
 where
     F: FnMut() -> BenchResult<usize>,
 {
@@ -470,8 +430,7 @@ where
     }
 
     let elapsed = start.elapsed();
-    let nanos_per_iteration =
-        elapsed.as_nanos() / u128::try_from(iterations).unwrap_or(1);
+    let nanos_per_iteration = elapsed.as_nanos() / u128::try_from(iterations).unwrap_or(1);
 
     println!(
         "{name}: total={}, iterations={iterations}, ns/iteration={nanos_per_iteration}",
@@ -483,16 +442,16 @@ where
 
 fn run() -> BenchResult<()> {
     let config = BenchmarkConfig::from_environment()?;
-    let source = generate_source(
-        config.statements,
-        config.malformed_interval,
-    )?;
+    let source = generate_source(config.statements, config.malformed_interval)?;
     let parser_config = config.expression_parser_config();
 
     println!("Zamani parser recovery benchmark");
     println!("Statements: {}", config.statements);
     println!("Malformed interval: {}", config.malformed_interval);
-    println!("Expected malformed statements: {}", config.expected_malformed_statements());
+    println!(
+        "Expected malformed statements: {}",
+        config.expected_malformed_statements()
+    );
     println!("Expression nesting budget: {}", config.nesting_budget);
     println!("Iterations: {}", config.iterations);
     println!("Source bytes: {}", source.len());
@@ -519,8 +478,14 @@ fn run() -> BenchResult<()> {
     println!("Tokens emitted: {}", tokens.len());
     println!("Expressions parsed: {}", baseline.parsed_expressions);
     println!("Recovery events: {}", baseline.recovered_errors);
-    println!("Tokens skipped during synchronization: {}", baseline.skipped_tokens);
-    println!("Statement terminators consumed: {}", baseline.statements_terminated);
+    println!(
+        "Tokens skipped during synchronization: {}",
+        baseline.skipped_tokens
+    );
+    println!(
+        "Statement terminators consumed: {}",
+        baseline.statements_terminated
+    );
     println!();
 
     measure("lex_malformed_source", config.iterations, || {
@@ -528,10 +493,7 @@ fn run() -> BenchResult<()> {
     })?;
 
     measure("recover_pre_tokenized_source", config.iterations, || {
-        let stats = parse_with_recovery(
-            black_box(tokens.as_slice()),
-            parser_config,
-        )?;
+        let stats = parse_with_recovery(black_box(tokens.as_slice()), parser_config)?;
 
         if stats != baseline {
             return Err(benchmark_error(
@@ -544,10 +506,7 @@ fn run() -> BenchResult<()> {
 
     measure("lex_and_recover_source", config.iterations, || {
         let tokens = lex_source(black_box(source.as_str()))?;
-        let stats = parse_with_recovery(
-            black_box(tokens.as_slice()),
-            parser_config,
-        )?;
+        let stats = parse_with_recovery(black_box(tokens.as_slice()), parser_config)?;
 
         if stats != baseline {
             return Err(benchmark_error(

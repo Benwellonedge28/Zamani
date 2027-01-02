@@ -198,10 +198,7 @@ pub struct CompositionMember {
 
 impl CompositionMember {
     /// Creates a member referring to a canonical model definition.
-    pub fn model(
-        id: MemberId,
-        model: ModelRef,
-    ) -> Self {
+    pub fn model(id: MemberId, model: ModelRef) -> Self {
         Self {
             id,
             model,
@@ -210,11 +207,7 @@ impl CompositionMember {
     }
 
     /// Creates a member representing a nested composition.
-    pub fn nested(
-        id: MemberId,
-        model: ModelRef,
-        nested: CompositionId,
-    ) -> Self {
+    pub fn nested(id: MemberId, model: ModelRef, nested: CompositionId) -> Self {
         Self {
             id,
             model,
@@ -223,10 +216,7 @@ impl CompositionMember {
     }
 
     /// Creates a reusable shared-component member.
-    pub fn shared(
-        id: MemberId,
-        model: ModelRef,
-    ) -> Self {
+    pub fn shared(id: MemberId, model: ModelRef) -> Self {
         Self {
             id,
             model,
@@ -411,10 +401,7 @@ impl ModelComposition {
     ///
     /// Duplicate member IDs are rejected. The original member remains
     /// unchanged if insertion fails.
-    pub fn add_member(
-        &mut self,
-        member: CompositionMember,
-    ) -> Result<(), CompositionError> {
+    pub fn add_member(&mut self, member: CompositionMember) -> Result<(), CompositionError> {
         let id = member.id.clone();
 
         if self.members.contains_key(&id) {
@@ -430,10 +417,7 @@ impl ModelComposition {
     /// This method checks endpoint membership and rejects direct self-member
     /// connections. Full port existence, direction, and type checks are
     /// performed by [`ModelResolver`] during validation.
-    pub fn add_connection(
-        &mut self,
-        connection: Connection,
-    ) -> Result<(), CompositionError> {
+    pub fn add_connection(&mut self, connection: Connection) -> Result<(), CompositionError> {
         self.ensure_member_exists(connection.source.member())?;
         self.ensure_member_exists(connection.destination.member())?;
 
@@ -444,19 +428,14 @@ impl ModelComposition {
         }
 
         if !self.connections.insert(connection.clone()) {
-            return Err(CompositionError::DuplicateConnection {
-                connection,
-            });
+            return Err(CompositionError::DuplicateConnection { connection });
         }
 
         Ok(())
     }
 
     /// Binds an external composition input to a member input.
-    pub fn add_input(
-        &mut self,
-        binding: InputBinding,
-    ) -> Result<(), CompositionError> {
+    pub fn add_input(&mut self, binding: InputBinding) -> Result<(), CompositionError> {
         self.ensure_member_exists(binding.destination.member())?;
 
         if self
@@ -474,10 +453,7 @@ impl ModelComposition {
     }
 
     /// Binds a member output to an external composition output.
-    pub fn add_output(
-        &mut self,
-        binding: OutputBinding,
-    ) -> Result<(), CompositionError> {
+    pub fn add_output(&mut self, binding: OutputBinding) -> Result<(), CompositionError> {
         self.ensure_member_exists(binding.source.member())?;
 
         if self
@@ -516,29 +492,19 @@ impl ModelComposition {
         self.ensure_acyclic()
     }
 
-    fn ensure_member_exists(
-        &self,
-        id: &MemberId,
-    ) -> Result<(), CompositionError> {
+    fn ensure_member_exists(&self, id: &MemberId) -> Result<(), CompositionError> {
         if self.members.contains_key(id) {
             Ok(())
         } else {
-            Err(CompositionError::UnknownMember {
-                member: id.clone(),
-            })
+            Err(CompositionError::UnknownMember { member: id.clone() })
         }
     }
 
     fn ensure_acyclic(&self) -> Result<(), CompositionError> {
-        let mut indegree: BTreeMap<MemberId, usize> = self
-            .members
-            .keys()
-            .cloned()
-            .map(|id| (id, 0))
-            .collect();
+        let mut indegree: BTreeMap<MemberId, usize> =
+            self.members.keys().cloned().map(|id| (id, 0)).collect();
 
-        let mut outgoing: BTreeMap<MemberId, BTreeSet<MemberId>> =
-            BTreeMap::new();
+        let mut outgoing: BTreeMap<MemberId, BTreeSet<MemberId>> = BTreeMap::new();
 
         for connection in &self.connections {
             let source = connection.source.member().clone();
@@ -549,25 +515,24 @@ impl ModelComposition {
             // Multiple port connections between the same pair of members
             // represent one graph dependency for cycle detection.
             if neighbors.insert(destination.clone()) {
-                let degree = indegree
-                    .get_mut(&destination)
-                    .ok_or_else(|| CompositionError::UnknownMember {
+                let degree = indegree.get_mut(&destination).ok_or_else(|| {
+                    CompositionError::UnknownMember {
                         member: destination.clone(),
-                    })?;
+                    }
+                })?;
 
-                *degree = degree.checked_add(1).ok_or(
-                    CompositionError::DependencyCountOverflow {
-                        member: destination,
-                    },
-                )?;
+                *degree =
+                    degree
+                        .checked_add(1)
+                        .ok_or(CompositionError::DependencyCountOverflow {
+                            member: destination,
+                        })?;
             }
         }
 
         let mut ready: VecDeque<MemberId> = indegree
             .iter()
-            .filter_map(|(member, degree)| {
-                (*degree == 0).then_some(member.clone())
-            })
+            .filter_map(|(member, degree)| (*degree == 0).then_some(member.clone()))
             .collect();
 
         let mut visited = 0usize;
@@ -677,20 +642,14 @@ pub fn validate<R: ModelResolver>(
                 member: connection.destination.member().clone(),
             })?;
 
-        if !resolver.has_output_port(
-            source.model(),
-            connection.source.port(),
-        ) {
+        if !resolver.has_output_port(source.model(), connection.source.port()) {
             return Err(CompositionError::UnknownOutputPort {
                 member: source.id().clone(),
                 port: connection.source.port().clone(),
             });
         }
 
-        if !resolver.has_input_port(
-            destination.model(),
-            connection.destination.port(),
-        ) {
+        if !resolver.has_input_port(destination.model(), connection.destination.port()) {
             return Err(CompositionError::UnknownInputPort {
                 member: destination.id().clone(),
                 port: connection.destination.port().clone(),
@@ -718,10 +677,7 @@ pub fn validate<R: ModelResolver>(
                 member: input.destination.member().clone(),
             })?;
 
-        if !resolver.has_input_port(
-            member.model(),
-            input.destination.port(),
-        ) {
+        if !resolver.has_input_port(member.model(), input.destination.port()) {
             return Err(CompositionError::UnknownInputPort {
                 member: member.id().clone(),
                 port: input.destination.port().clone(),
@@ -737,10 +693,7 @@ pub fn validate<R: ModelResolver>(
                 member: output.source.member().clone(),
             })?;
 
-        if !resolver.has_output_port(
-            member.model(),
-            output.source.port(),
-        ) {
+        if !resolver.has_output_port(member.model(), output.source.port()) {
             return Err(CompositionError::UnknownOutputPort {
                 member: member.id().clone(),
                 port: output.source.port().clone(),
@@ -838,7 +791,10 @@ impl fmt::Display for CompositionError {
                 write!(formatter, "duplicate external output binding: {port}")
             }
             Self::UnresolvedModel { member, model } => {
-                write!(formatter, "member {member} references unresolved model {model}")
+                write!(
+                    formatter,
+                    "member {member} references unresolved model {model}"
+                )
             }
             Self::UnknownInputPort { member, port } => {
                 write!(formatter, "unknown input port {member}.{port}")
@@ -870,9 +826,7 @@ impl fmt::Display for CompositionError {
             Self::DependencyCountOverflow { member } => {
                 write!(formatter, "dependency count overflow for member {member}")
             }
-            Self::GraphSizeOverflow => {
-                formatter.write_str("composition graph size overflow")
-            }
+            Self::GraphSizeOverflow => formatter.write_str("composition graph size overflow"),
             Self::InvalidDependencyState { member } => {
                 write!(formatter, "invalid dependency state for member {member}")
             }
@@ -926,8 +880,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_member_ids() {
-        let mut composition =
-            ModelComposition::new(CompositionId::new("composition").unwrap());
+        let mut composition = ModelComposition::new(CompositionId::new("composition").unwrap());
 
         composition.add_member(member("same")).unwrap();
 
@@ -941,24 +894,17 @@ mod tests {
 
     #[test]
     fn rejects_cycles() {
-        let mut composition =
-            ModelComposition::new(CompositionId::new("cycle").unwrap());
+        let mut composition = ModelComposition::new(CompositionId::new("cycle").unwrap());
 
         composition.add_member(member("a")).unwrap();
         composition.add_member(member("b")).unwrap();
 
         composition
-            .add_connection(Connection::new(
-                endpoint("a", "out"),
-                endpoint("b", "in"),
-            ))
+            .add_connection(Connection::new(endpoint("a", "out"), endpoint("b", "in")))
             .unwrap();
 
         composition
-            .add_connection(Connection::new(
-                endpoint("b", "out"),
-                endpoint("a", "in"),
-            ))
+            .add_connection(Connection::new(endpoint("b", "out"), endpoint("a", "in")))
             .unwrap();
 
         assert!(matches!(
@@ -969,8 +915,7 @@ mod tests {
 
     #[test]
     fn allows_multiple_connections_between_the_same_members() {
-        let mut composition =
-            ModelComposition::new(CompositionId::new("multi-port").unwrap());
+        let mut composition = ModelComposition::new(CompositionId::new("multi-port").unwrap());
 
         composition.add_member(member("a")).unwrap();
         composition.add_member(member("b")).unwrap();
@@ -994,8 +939,7 @@ mod tests {
 
     #[test]
     fn allows_shared_model_definitions_with_distinct_member_ids() {
-        let mut composition =
-            ModelComposition::new(CompositionId::new("shared").unwrap());
+        let mut composition = ModelComposition::new(CompositionId::new("shared").unwrap());
 
         composition
             .add_member(CompositionMember::shared(
@@ -1017,8 +961,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_external_input_names() {
-        let mut composition =
-            ModelComposition::new(CompositionId::new("bindings").unwrap());
+        let mut composition = ModelComposition::new(CompositionId::new("bindings").unwrap());
 
         composition.add_member(member("model")).unwrap();
 

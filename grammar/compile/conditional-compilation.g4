@@ -394,7 +394,7 @@ conditionalCompilationNotCapabilityPredicate
  * No particular version is hard-coded into the grammar.
  */
 conditionalCompilationVersionPredicate
-    : VERSION LPAREN conditionalCompilationVersionSubject
+    : VERSION_KW LPAREN conditionalCompilationVersionSubject
       conditionalCompilationVersionOperator
       conditionalCompilationVersionValue
       RPAREN
@@ -408,12 +408,12 @@ conditionalCompilationVersionSubject
 
 
 conditionalCompilationVersionOperator
-    : EQUALS
-    | NOT_EQUALS
-    | LESS_THAN
-    | LESS_THAN_EQUAL
-    | GREATER_THAN
-    | GREATER_THAN_EQUAL
+    : ASSIGN
+    | NOT_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 

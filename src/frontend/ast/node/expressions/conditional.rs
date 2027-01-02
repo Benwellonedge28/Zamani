@@ -446,8 +446,7 @@ use super::super::source::Span;
 pub const CONDITIONAL_EXPRESSION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable source-level name for this AST node.
-pub const CONDITIONAL_EXPRESSION_KIND_NAME: &str =
-    "zamani:conditional-expression";
+pub const CONDITIONAL_EXPRESSION_KIND_NAME: &str = "zamani:conditional-expression";
 
 /// A source-level conditional expression.
 ///
@@ -526,21 +525,15 @@ impl fmt::Display for ConditionalValidationError {
             }
 
             Self::SelfReferentialCondition => {
-                formatter.write_str(
-                    "conditional expression cannot use itself as its condition",
-                )
+                formatter.write_str("conditional expression cannot use itself as its condition")
             }
 
             Self::SelfReferentialThenBranch => {
-                formatter.write_str(
-                    "conditional expression cannot use itself as its then branch",
-                )
+                formatter.write_str("conditional expression cannot use itself as its then branch")
             }
 
             Self::SelfReferentialElseBranch => {
-                formatter.write_str(
-                    "conditional expression cannot use itself as its else branch",
-                )
+                formatter.write_str("conditional expression cannot use itself as its else branch")
             }
 
             Self::DuplicateChild { id } => {
@@ -550,23 +543,14 @@ impl fmt::Display for ConditionalValidationError {
                 )
             }
 
-            Self::ConditionAndThenBranchAlias => {
-                formatter.write_str(
-                    "conditional expression condition and then branch must not alias",
-                )
-            }
+            Self::ConditionAndThenBranchAlias => formatter
+                .write_str("conditional expression condition and then branch must not alias"),
 
-            Self::ConditionAndElseBranchAlias => {
-                formatter.write_str(
-                    "conditional expression condition and else branch must not alias",
-                )
-            }
+            Self::ConditionAndElseBranchAlias => formatter
+                .write_str("conditional expression condition and else branch must not alias"),
 
-            Self::ThenAndElseBranchAlias => {
-                formatter.write_str(
-                    "conditional expression then branch and else branch must not alias",
-                )
-            }
+            Self::ThenAndElseBranchAlias => formatter
+                .write_str("conditional expression then branch and else branch must not alias"),
         }
     }
 }
@@ -579,7 +563,7 @@ impl ConditionalExpression {
     /// The supplied node is not rewritten. If it has the wrong node kind,
     /// [`Self::validate_structure`] reports the error.
     #[must_use]
-    pub fn from_node(
+    pub const fn from_node(
         node: Node,
         condition: NodeId,
         then_branch: NodeId,
@@ -599,7 +583,7 @@ impl ConditionalExpression {
     ///
     /// It does not perform semantic validation.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -639,14 +623,14 @@ impl ConditionalExpression {
     /// Returns the common AST node.
     #[must_use]
     #[inline]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the common AST node.
     #[must_use]
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
@@ -675,7 +659,7 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_condition(&mut self, condition: NodeId) -> NodeId {
+    pub const fn replace_condition(&mut self, condition: NodeId) -> NodeId {
         std::mem::replace(&mut self.condition, condition)
     }
 
@@ -683,7 +667,7 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_then_branch(&mut self, then_branch: NodeId) -> NodeId {
+    pub const fn replace_then_branch(&mut self, then_branch: NodeId) -> NodeId {
         std::mem::replace(&mut self.then_branch, then_branch)
     }
 
@@ -691,45 +675,42 @@ impl ConditionalExpression {
     ///
     /// The caller must run structural validation after transformation.
     #[inline]
-    pub fn replace_else_branch(
-        &mut self,
-        else_branch: Option<NodeId>,
-    ) -> Option<NodeId> {
+    pub const fn replace_else_branch(&mut self, else_branch: Option<NodeId>) -> Option<NodeId> {
         std::mem::replace(&mut self.else_branch, else_branch)
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
     #[inline]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[must_use]
     #[inline]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source-level metadata.
     #[must_use]
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the node kind.
     #[must_use]
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
@@ -777,12 +758,8 @@ impl ConditionalExpression {
     ///
     /// The returned iterator never recursively traverses the AST.
     #[must_use]
-    pub fn child_node_ids(&self) -> ConditionalChildIds {
-        ConditionalChildIds::new(
-            self.condition,
-            self.then_branch,
-            self.else_branch,
-        )
+    pub const fn child_node_ids(&self) -> ConditionalChildIds {
+        ConditionalChildIds::new(self.condition, self.then_branch, self.else_branch)
     }
 
     /// Returns the condition and branch IDs as a fixed logical sequence.
@@ -790,7 +767,7 @@ impl ConditionalExpression {
     /// This method is useful to generic AST walkers that prefer an iterator
     /// while avoiding allocation.
     #[must_use]
-    pub fn children(&self) -> ConditionalChildIds {
+    pub const fn children(&self) -> ConditionalChildIds {
         self.child_node_ids()
     }
 
@@ -800,12 +777,12 @@ impl ConditionalExpression {
     ///
     /// It therefore cannot determine whether the child IDs actually resolve
     /// to nodes. The AST graph validator owns that responsibility.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), ConditionalValidationError> {
-        if self.node.kind()
-            != &NodeKind::core(CoreNodeKind::ConditionalExpression)
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalValidationError`] in these cases: the embedded node is not classified as a conditional expression; the condition refers to the conditional expression itself; the true branch refers to the conditional expression itself; the false branch refers to the conditional expression itself; the condition and true branch refer to the same AST node; the condition and false branch refer to the same AST node; the true and false branches refer to the same AST node.
+    pub fn validate_structure(&self) -> Result<(), ConditionalValidationError> {
+        if self.node.kind() != &NodeKind::core(CoreNodeKind::ConditionalExpression) {
             return Err(ConditionalValidationError::InvalidNodeKind {
                 actual: self.node.kind().clone(),
             });
@@ -814,39 +791,27 @@ impl ConditionalExpression {
         let node_id = self.node.id();
 
         if self.condition == node_id {
-            return Err(
-                ConditionalValidationError::SelfReferentialCondition,
-            );
+            return Err(ConditionalValidationError::SelfReferentialCondition);
         }
 
         if self.then_branch == node_id {
-            return Err(
-                ConditionalValidationError::SelfReferentialThenBranch,
-            );
+            return Err(ConditionalValidationError::SelfReferentialThenBranch);
         }
 
         if self.else_branch == Some(node_id) {
-            return Err(
-                ConditionalValidationError::SelfReferentialElseBranch,
-            );
+            return Err(ConditionalValidationError::SelfReferentialElseBranch);
         }
 
         if self.condition == self.then_branch {
-            return Err(
-                ConditionalValidationError::ConditionAndThenBranchAlias,
-            );
+            return Err(ConditionalValidationError::ConditionAndThenBranchAlias);
         }
 
         if self.else_branch == Some(self.condition) {
-            return Err(
-                ConditionalValidationError::ConditionAndElseBranchAlias,
-            );
+            return Err(ConditionalValidationError::ConditionAndElseBranchAlias);
         }
 
         if self.else_branch == Some(self.then_branch) {
-            return Err(
-                ConditionalValidationError::ThenAndElseBranchAlias,
-            );
+            return Err(ConditionalValidationError::ThenAndElseBranchAlias);
         }
 
         Ok(())
@@ -891,11 +856,7 @@ pub struct ConditionalChildIds {
 impl ConditionalChildIds {
     /// Creates a deterministic direct-child iterator.
     #[must_use]
-    pub const fn new(
-        condition: NodeId,
-        then_branch: NodeId,
-        else_branch: Option<NodeId>,
-    ) -> Self {
+    pub const fn new(condition: NodeId, then_branch: NodeId, else_branch: Option<NodeId>) -> Self {
         Self {
             condition,
             then_branch,
@@ -946,8 +907,12 @@ impl std::iter::FusedIterator for ConditionalChildIds {}
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn node_id(value: u64) -> NodeId {
-        NodeId::new(value)
+        nid(value)
     }
 
     fn span() -> Span {
@@ -1010,10 +975,7 @@ mod tests {
 
         let children: Vec<NodeId> = expression.child_node_ids().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3), node_id(4)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3), node_id(4)]);
     }
 
     #[test]
@@ -1062,9 +1024,7 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                ConditionalValidationError::SelfReferentialThenBranch
-            )
+            Err(ConditionalValidationError::SelfReferentialThenBranch)
         );
     }
 
@@ -1074,9 +1034,7 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                ConditionalValidationError::SelfReferentialElseBranch
-            )
+            Err(ConditionalValidationError::SelfReferentialElseBranch)
         );
     }
 
@@ -1086,9 +1044,7 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                ConditionalValidationError::ConditionAndThenBranchAlias
-            )
+            Err(ConditionalValidationError::ConditionAndThenBranchAlias)
         );
     }
 
@@ -1098,9 +1054,7 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                ConditionalValidationError::ConditionAndElseBranchAlias
-            )
+            Err(ConditionalValidationError::ConditionAndElseBranchAlias)
         );
     }
 
@@ -1110,9 +1064,7 @@ mod tests {
 
         assert_eq!(
             expression.validate_structure(),
-            Err(
-                ConditionalValidationError::ThenAndElseBranchAlias
-            )
+            Err(ConditionalValidationError::ThenAndElseBranchAlias)
         );
     }
 
@@ -1120,15 +1072,9 @@ mod tests {
     fn replacement_methods_return_previous_values() {
         let mut expression = conditional(1, 2, 3, Some(4));
 
-        assert_eq!(
-            expression.replace_condition(node_id(5)),
-            node_id(2)
-        );
+        assert_eq!(expression.replace_condition(node_id(5)), node_id(2));
 
-        assert_eq!(
-            expression.replace_then_branch(node_id(6)),
-            node_id(3)
-        );
+        assert_eq!(expression.replace_then_branch(node_id(6)), node_id(3));
 
         assert_eq!(
             expression.replace_else_branch(Some(node_id(7))),
@@ -1144,8 +1090,7 @@ mod tests {
     fn serialization_round_trip_preserves_structure() {
         let expression = conditional(1, 2, 3, Some(4));
 
-        let encoded =
-            serde_json::to_string(&expression).expect("serialization");
+        let encoded = serde_json::to_string(&expression).expect("serialization");
 
         let decoded: ConditionalExpression =
             serde_json::from_str(&encoded).expect("deserialization");
@@ -1157,8 +1102,7 @@ mod tests {
     fn serialization_round_trip_preserves_missing_else() {
         let expression = conditional(1, 2, 3, None);
 
-        let encoded =
-            serde_json::to_string(&expression).expect("serialization");
+        let encoded = serde_json::to_string(&expression).expect("serialization");
 
         let decoded: ConditionalExpression =
             serde_json::from_str(&encoded).expect("deserialization");
@@ -1168,17 +1112,11 @@ mod tests {
 
     #[test]
     fn unicode_and_large_source_independent_ids_are_supported() {
-        let name_like_program_identifier =
-            "条件_квантовый_λογική_🌍";
+        let name_like_program_identifier = "条件_квантовый_λογική_🌍";
 
         assert!(!name_like_program_identifier.is_empty());
 
-        let expression = conditional(
-            1,
-            2,
-            3,
-            Some(4),
-        );
+        let expression = conditional(1, 2, 3, Some(4));
 
         assert!(expression.is_structurally_valid());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -105,17 +104,9 @@ pub mod fixtures;
 // -----------------------------------------------------------------------------
 
 pub use conformance::{
-    run_conformance_suite,
-    validate_semantic_input,
-    ConformanceCaseResult,
-    ConformanceDefinitionError,
-    ConformanceExpectation,
-    ConformanceObservation,
-    ConformanceReport,
-    ConformanceStage,
-    ConformanceStatus,
-    HdlConformanceAdapter,
-    HdlConformanceCase,
+    run_conformance_suite, validate_semantic_input, ConformanceCaseResult,
+    ConformanceDefinitionError, ConformanceExpectation, ConformanceObservation, ConformanceReport,
+    ConformanceStage, ConformanceStatus, HdlConformanceAdapter, HdlConformanceCase,
 };
 
 // -----------------------------------------------------------------------------
@@ -123,14 +114,8 @@ pub use conformance::{
 // -----------------------------------------------------------------------------
 
 pub use fixtures::{
-    find_fixture,
-    fixtures,
-    fixtures_for_stage,
-    fixtures_in_category,
-    Fixture,
-    FixtureCategory,
-    FixtureId,
-    FixtureStage,
+    find_fixture, fixtures, fixtures_for_stage, fixtures_in_category, Fixture, FixtureCategory,
+    FixtureId, FixtureStage,
 };
 
 #[cfg(test)]

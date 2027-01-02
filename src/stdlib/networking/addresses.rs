@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -269,10 +268,7 @@ pub struct AddressError {
 impl AddressError {
     /// Creates a new address error.
     #[must_use]
-    pub fn new(
-        kind: AddressErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: AddressErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -314,8 +310,7 @@ impl fmt::Display for AddressError {
         write!(
             formatter,
             "networking address error [{}]: {}",
-            self.kind,
-            self.message
+            self.kind, self.message
         )
     }
 }
@@ -331,10 +326,7 @@ impl StdError for AddressError {
 /// Result type for address operations.
 pub type AddressResult<T> = std::result::Result<T, AddressError>;
 
-fn error(
-    kind: AddressErrorKind,
-    message: impl Into<String>,
-) -> AddressError {
+fn error(kind: AddressErrorKind, message: impl Into<String>) -> AddressError {
     AddressError::new(kind, message)
 }
 
@@ -356,9 +348,7 @@ fn error(
 /// - `vendor::special_address`
 ///
 /// The validator does not maintain a closed list of known families.
-fn validate_qualified_identifier(
-    value: &str,
-) -> bool {
+fn validate_qualified_identifier(value: &str) -> bool {
     if value.is_empty() || value.trim() != value {
         return false;
     }
@@ -371,14 +361,9 @@ fn validate_qualified_identifier(
 
     components.all(|component| {
         !component.is_empty()
-            && component
-                .bytes()
-                .all(|byte| {
-                    byte.is_ascii_alphanumeric()
-                        || byte == b'_'
-                        || byte == b'-'
-                        || byte == b'.'
-                })
+            && component.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-' || byte == b'.'
+            })
             && component
                 .as_bytes()
                 .first()
@@ -555,10 +540,7 @@ pub struct AddressProperty {
 
 impl AddressProperty {
     /// Creates a validated address property.
-    pub fn new(
-        key: impl Into<String>,
-        value: AddressValue,
-    ) -> AddressResult<Self> {
+    pub fn new(key: impl Into<String>, value: AddressValue) -> AddressResult<Self> {
         let key = key.into();
 
         if !validate_qualified_identifier(&key) {
@@ -607,10 +589,7 @@ pub struct AddressDescriptor {
 impl AddressDescriptor {
     /// Creates a descriptor with a known family and value.
     #[must_use]
-    pub fn new(
-        family: AddressFamilyId,
-        value: AddressValue,
-    ) -> Self {
+    pub fn new(family: AddressFamilyId, value: AddressValue) -> Self {
         Self {
             family,
             value: Some(value),
@@ -648,10 +627,7 @@ impl AddressDescriptor {
     }
 
     /// Adds a property while preserving declaration order.
-    pub fn add_property(
-        &mut self,
-        property: AddressProperty,
-    ) {
+    pub fn add_property(&mut self, property: AddressProperty) {
         self.properties.push(property);
     }
 
@@ -661,10 +637,7 @@ impl AddressDescriptor {
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> AddressResult<Self> {
-        self.add_property(AddressProperty::new(
-            key,
-            AddressValue::new(value)?,
-        )?);
+        self.add_property(AddressProperty::new(key, AddressValue::new(value)?)?);
 
         Ok(self)
     }
@@ -811,10 +784,7 @@ pub struct ResolvedAddress {
 impl ResolvedAddress {
     /// Creates a resolved address.
     #[must_use]
-    pub fn new(
-        family: AddressFamilyId,
-        value: AddressValue,
-    ) -> Self {
+    pub fn new(family: AddressFamilyId, value: AddressValue) -> Self {
         Self { family, value }
     }
 
@@ -950,10 +920,7 @@ pub trait AddressResolver: Send + Sync {
     ///
     /// Returns an [`AddressError`] when resolution cannot be
     /// completed because of an operational failure.
-    fn resolve(
-        &self,
-        request: &ResolutionRequest,
-    ) -> AddressResult<ResolutionOutcome>;
+    fn resolve(&self, request: &ResolutionRequest) -> AddressResult<ResolutionOutcome>;
 }
 
 // ============================================================================
@@ -971,9 +938,7 @@ pub trait AddressResolver: Send + Sync {
 /// - Network access.
 /// - Provider discovery.
 /// - Hardware discovery.
-pub fn validate_descriptor(
-    descriptor: &AddressDescriptor,
-) -> AddressResult<()> {
+pub fn validate_descriptor(descriptor: &AddressDescriptor) -> AddressResult<()> {
     if descriptor.family.as_str().is_empty() {
         return Err(error(
             AddressErrorKind::InvalidDescriptor,
@@ -1012,15 +977,10 @@ mod tests {
 
     #[test]
     fn supports_open_world_address_families() {
-        let family = AddressFamilyId::new(
-            "vendor::future_fabric",
-        )
-        .expect("future address family should be accepted");
+        let family = AddressFamilyId::new("vendor::future_fabric")
+            .expect("future address family should be accepted");
 
-        assert_eq!(
-            family.as_str(),
-            "vendor::future_fabric"
-        );
+        assert_eq!(family.as_str(), "vendor::future_fabric");
     }
 
     #[test]
@@ -1034,45 +994,30 @@ mod tests {
     #[test]
     fn rejects_empty_family_components() {
         assert_eq!(
-            AddressFamilyId::new("network::::ipv4")
-                .unwrap_err()
-                .kind(),
+            AddressFamilyId::new("network::::ipv4").unwrap_err().kind(),
             AddressErrorKind::InvalidFamily
         );
     }
 
     #[test]
     fn supports_arbitrarily_deep_qualified_family_names() {
-        let family = AddressFamilyId::new(
-            "domain::region::fabric::service::address",
-        )
-        .expect("qualified family should be accepted");
+        let family = AddressFamilyId::new("domain::region::fabric::service::address")
+            .expect("qualified family should be accepted");
 
-        assert_eq!(
-            family.as_str(),
-            "domain::region::fabric::service::address"
-        );
+        assert_eq!(family.as_str(), "domain::region::fabric::service::address");
     }
 
     #[test]
     fn preserves_address_values() {
-        let value = AddressValue::new(
-            "logical://compute-service",
-        )
-        .expect("valid address value");
+        let value = AddressValue::new("logical://compute-service").expect("valid address value");
 
-        assert_eq!(
-            value.as_str(),
-            "logical://compute-service"
-        );
+        assert_eq!(value.as_str(), "logical://compute-service");
     }
 
     #[test]
     fn rejects_empty_address_values() {
         assert_eq!(
-            AddressValue::new("")
-                .unwrap_err()
-                .kind(),
+            AddressValue::new("").unwrap_err().kind(),
             AddressErrorKind::InvalidValue
         );
     }
@@ -1090,9 +1035,7 @@ mod tests {
     #[test]
     fn rejects_control_characters() {
         assert_eq!(
-            AddressValue::new("address\nvalue")
-                .unwrap_err()
-                .kind(),
+            AddressValue::new("address\nvalue").unwrap_err().kind(),
             AddressErrorKind::InvalidValue
         );
     }
@@ -1100,23 +1043,18 @@ mod tests {
     #[test]
     fn supports_extensible_address_properties() {
         let descriptor = AddressDescriptor::without_value(
-            AddressFamilyId::new("network::logical")
-                .expect("valid family"),
+            AddressFamilyId::new("network::logical").expect("valid family"),
         )
         .with_property("future::property", "custom-value")
         .expect("valid property");
 
-        assert_eq!(
-            descriptor.properties()[0].key(),
-            "future::property"
-        );
+        assert_eq!(descriptor.properties()[0].key(), "future::property");
     }
 
     #[test]
     fn preserves_duplicate_properties_and_order() {
         let mut descriptor = AddressDescriptor::without_value(
-            AddressFamilyId::new("network::logical")
-                .expect("valid family"),
+            AddressFamilyId::new("network::logical").expect("valid family"),
         );
 
         descriptor = descriptor
@@ -1129,28 +1067,17 @@ mod tests {
 
         assert_eq!(descriptor.properties().len(), 2);
 
-        assert_eq!(
-            descriptor.properties()[0].value().as_str(),
-            "region"
-        );
+        assert_eq!(descriptor.properties()[0].value().as_str(), "region");
 
-        assert_eq!(
-            descriptor.properties()[1].value().as_str(),
-            "global"
-        );
+        assert_eq!(descriptor.properties()[1].value().as_str(), "global");
     }
 
     #[test]
     fn supports_symbolic_address_references() {
-        let reference = AddressReference::new(
-            "services::compute::address",
-        )
-        .expect("valid reference");
+        let reference =
+            AddressReference::new("services::compute::address").expect("valid reference");
 
-        assert_eq!(
-            reference.as_str(),
-            "services::compute::address"
-        );
+        assert_eq!(reference.as_str(), "services::compute::address");
     }
 
     #[test]
@@ -1165,28 +1092,16 @@ mod tests {
 
     #[test]
     fn parses_ipv4_addresses() {
-        let address = StandardIpAddress::parse(
-            "192.0.2.1",
-        )
-        .expect("valid IPv4 address");
+        let address = StandardIpAddress::parse("192.0.2.1").expect("valid IPv4 address");
 
-        assert_eq!(
-            address.to_string(),
-            "192.0.2.1"
-        );
+        assert_eq!(address.to_string(), "192.0.2.1");
     }
 
     #[test]
     fn parses_ipv6_addresses() {
-        let address = StandardIpAddress::parse(
-            "2001:db8::1",
-        )
-        .expect("valid IPv6 address");
+        let address = StandardIpAddress::parse("2001:db8::1").expect("valid IPv6 address");
 
-        assert_eq!(
-            address.to_string(),
-            "2001:db8::1"
-        );
+        assert_eq!(address.to_string(), "2001:db8::1");
     }
 
     #[test]
@@ -1202,10 +1117,8 @@ mod tests {
     #[test]
     fn standard_ip_is_only_one_address_representation() {
         let custom = AddressDescriptor::new(
-            AddressFamilyId::new("vendor::future_network")
-                .expect("valid family"),
-            AddressValue::new("custom-locator")
-                .expect("valid value"),
+            AddressFamilyId::new("vendor::future_network").expect("valid family"),
+            AddressValue::new("custom-locator").expect("valid value"),
         );
 
         assert!(validate_descriptor(&custom).is_ok());
@@ -1214,16 +1127,12 @@ mod tests {
     #[test]
     fn creates_resolved_addresses() {
         let address = ResolvedAddress::new(
-            AddressFamilyId::new("network::ipv4")
-                .expect("valid family"),
-            AddressValue::new("192.0.2.10")
-                .expect("valid value"),
+            AddressFamilyId::new("network::ipv4").expect("valid family"),
+            AddressValue::new("192.0.2.10").expect("valid value"),
         );
 
         assert_eq!(
-            address.as_standard_ip()
-                .expect("valid IP")
-                .to_string(),
+            address.as_standard_ip().expect("valid IP").to_string(),
             "192.0.2.10"
         );
     }
@@ -1231,52 +1140,34 @@ mod tests {
     #[test]
     fn rejects_wrong_representation_conversion() {
         let address = ResolvedAddress::new(
-            AddressFamilyId::new("network::logical")
-                .expect("valid family"),
-            AddressValue::new("service://compute")
-                .expect("valid value"),
+            AddressFamilyId::new("network::logical").expect("valid family"),
+            AddressValue::new("service://compute").expect("valid value"),
         );
 
-        assert!(
-            address.as_standard_ip().is_err()
-        );
+        assert!(address.as_standard_ip().is_err());
     }
 
     #[test]
     fn distinguishes_resolution_outcomes() {
-        assert!(
-            ResolutionOutcome::Resolved(vec![
-                ResolvedAddress::new(
-                    AddressFamilyId::new("network::logical")
-                        .expect("valid family"),
-                    AddressValue::new("service://compute")
-                        .expect("valid value"),
-                )
-            ])
-            .is_resolved()
-        );
+        assert!(ResolutionOutcome::Resolved(vec![ResolvedAddress::new(
+            AddressFamilyId::new("network::logical").expect("valid family"),
+            AddressValue::new("service://compute").expect("valid value"),
+        )])
+        .is_resolved());
 
-        assert!(
-            !ResolutionOutcome::NotFound.is_resolved()
-        );
+        assert!(!ResolutionOutcome::NotFound.is_resolved());
 
-        assert!(
-            !ResolutionOutcome::Deferred.is_resolved()
-        );
+        assert!(!ResolutionOutcome::Deferred.is_resolved());
     }
 
     #[test]
     fn validates_descriptors() {
         let descriptor = AddressDescriptor::new(
-            AddressFamilyId::new("network::logical")
-                .expect("valid family"),
-            AddressValue::new("compute")
-                .expect("valid value"),
+            AddressFamilyId::new("network::logical").expect("valid family"),
+            AddressValue::new("compute").expect("valid value"),
         );
 
-        assert!(
-            validate_descriptor(&descriptor).is_ok()
-        );
+        assert!(validate_descriptor(&descriptor).is_ok());
     }
 
     #[test]
@@ -1286,22 +1177,14 @@ mod tests {
             "provider operation failed",
         );
 
-        assert_eq!(
-            error.kind(),
-            AddressErrorKind::ResolutionFailed
-        );
+        assert_eq!(error.kind(), AddressErrorKind::ResolutionFailed);
 
-        assert!(
-            error.to_string().contains("provider operation failed")
-        );
+        assert!(error.to_string().contains("provider operation failed"));
     }
 
     #[test]
     fn error_classifications_have_stable_names() {
-        assert_eq!(
-            AddressErrorKind::InvalidFamily.as_str(),
-            "invalid_family"
-        );
+        assert_eq!(AddressErrorKind::InvalidFamily.as_str(), "invalid_family");
 
         assert_eq!(
             AddressErrorKind::ResolutionUnavailable.as_str(),

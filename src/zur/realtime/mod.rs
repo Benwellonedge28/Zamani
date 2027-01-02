@@ -278,9 +278,7 @@ impl BoundedDeadlineObservation {
     /// The original deadline is not modified.
     #[must_use]
     pub fn from_deadline(deadline: Deadline) -> Option<Self> {
-        deadline
-            .instant()
-            .map(|deadline_at| Self { deadline_at })
+        deadline.instant().map(|deadline_at| Self { deadline_at })
     }
 
     /// Returns the absolute monotonic deadline instant.
@@ -326,8 +324,7 @@ mod tests {
         let deadline = Deadline::at(instant);
 
         let observation =
-            BoundedDeadlineObservation::from_deadline(deadline)
-                .expect("deadline is bounded");
+            BoundedDeadlineObservation::from_deadline(deadline).expect("deadline is bounded");
 
         assert_eq!(observation.deadline_at(), instant);
     }
@@ -336,10 +333,7 @@ mod tests {
     fn unbounded_deadline_has_no_bounded_monitoring_adapter() {
         let deadline = Deadline::unbounded();
 
-        assert!(
-            BoundedDeadlineObservation::from_deadline(deadline)
-                .is_none()
-        );
+        assert!(BoundedDeadlineObservation::from_deadline(deadline).is_none());
     }
 
     #[test]
@@ -351,8 +345,7 @@ mod tests {
         let deadline = Deadline::at(instant);
 
         let observation =
-            BoundedDeadlineObservation::from_deadline(deadline)
-                .expect("deadline is bounded");
+            BoundedDeadlineObservation::from_deadline(deadline).expect("deadline is bounded");
 
         let trait_object: &dyn DeadlineObservation = &observation;
 
@@ -368,16 +361,13 @@ mod tests {
         let deadline = Deadline::at(instant);
 
         let observation =
-            BoundedDeadlineObservation::from_deadline(deadline)
-                .expect("deadline is bounded");
+            BoundedDeadlineObservation::from_deadline(deadline).expect("deadline is bounded");
 
         let trait_object: &dyn DeadlineObservation = &observation;
 
         assert!(trait_object.is_expired_at(instant));
         assert_eq!(
-            trait_object.remaining_at(
-                instant + Duration::from_secs(1)
-            ),
+            trait_object.remaining_at(instant + Duration::from_secs(1)),
             Duration::ZERO
         );
     }
@@ -386,32 +376,21 @@ mod tests {
     fn deadline_composition_is_available_from_public_module() {
         let origin = Instant::now();
 
-        let earlier = Deadline::at(
-            origin + Duration::from_secs(5)
-        );
+        let earlier = Deadline::at(origin + Duration::from_secs(5));
 
-        let later = Deadline::at(
-            origin + Duration::from_secs(10)
-        );
+        let later = Deadline::at(origin + Duration::from_secs(10));
 
-        let effective = combine_deadlines([
-            earlier,
-            later,
-        ]);
+        let effective = combine_deadlines([earlier, later]);
 
         assert_eq!(effective, earlier);
     }
 
     #[test]
     fn deadline_remaining_time_is_available_from_public_module() {
-        let deadline = Deadline::after(
-            Duration::from_secs(10)
-        )
-        .expect("test deadline must be representable");
+        let deadline =
+            Deadline::after(Duration::from_secs(10)).expect("test deadline must be representable");
 
-        let remaining = deadline
-            .remaining_time()
-            .expect("deadline is bounded");
+        let remaining = deadline.remaining_time().expect("deadline is bounded");
 
         assert!(!remaining.is_exhausted());
     }

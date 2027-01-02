@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -201,10 +200,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::ai::security::identity::{
-    AiExecutionRef,
-    AiIdentityRef,
-};
+use crate::ai::security::identity::{AiExecutionRef, AiIdentityRef};
 
 // ============================================================================
 // RESULT
@@ -300,10 +296,7 @@ impl fmt::Display for AiIsolationError {
             }
 
             Self::InvalidMetadataValue { key } => {
-                write!(
-                    formatter,
-                    "invalid isolation metadata value for key: {key}"
-                )
+                write!(formatter, "invalid isolation metadata value for key: {key}")
             }
         }
     }
@@ -321,18 +314,15 @@ impl Error for AiIsolationError {}
 /// and contain no whitespace or control characters.
 ///
 /// No arbitrary maximum length is imposed.
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> AiIsolationResult<()> {
+fn validate_identifier(field: &'static str, value: &str) -> AiIsolationResult<()> {
     if value.is_empty() {
         return Err(AiIsolationError::EmptyIdentifier { field });
     }
 
     if value.trim() != value
-        || value.chars().any(|character| {
-            character.is_whitespace() || character.is_control()
-        })
+        || value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
     {
         return Err(AiIsolationError::InvalidIdentifier {
             field,
@@ -353,16 +343,7 @@ fn validate_identifier(
 /// It is not a globally unique identity and does not establish trust.
 ///
 /// The namespace is open-world.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct AiIsolationBoundaryId(String);
 
@@ -440,16 +421,7 @@ impl fmt::Display for AiIsolationBoundaryId {
 ///
 /// The actual meaning and enforceability of a control are defined by
 /// the authoritative semantic and enforcement providers.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
 #[serde(transparent)]
 pub struct AiIsolationControlId(String);
 
@@ -517,17 +489,7 @@ impl fmt::Display for AiIsolationControlId {
 /// reference identifies an execution subject within an authority.
 ///
 /// Neither reference proves authentication, ownership or authorization.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiIsolationSubject {
     /// An AI model, agent, dataset, training run, pipeline or artifact.
@@ -545,18 +507,7 @@ pub enum AiIsolationSubject {
 ///
 /// These values describe source-level intent. They are not enforcement
 /// results and do not establish that a target can satisfy the declaration.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum AiIsolationDisposition {
     /// The realization must provide the declared isolation property.
@@ -585,14 +536,7 @@ pub enum AiIsolationDisposition {
 ///
 /// A repeated control is intentionally preserved so that the semantic
 /// layer can diagnose conflicting or repeated source declarations.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct AiIsolationRequirement {
     control: AiIsolationControlId,
 
@@ -601,10 +545,7 @@ pub struct AiIsolationRequirement {
 
 impl AiIsolationRequirement {
     /// Construct an isolation requirement.
-    pub fn new(
-        control: AiIsolationControlId,
-        disposition: AiIsolationDisposition,
-    ) -> Self {
+    pub fn new(control: AiIsolationControlId, disposition: AiIsolationDisposition) -> Self {
         Self {
             control,
             disposition,
@@ -626,25 +567,19 @@ impl AiIsolationRequirement {
 // METADATA VALIDATION
 // ============================================================================
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> AiIsolationResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> AiIsolationResult<()> {
     for (key, value) in metadata {
         if key.is_empty()
             || key.trim() != key
-            || key.chars().any(|character| {
-                character.is_whitespace() || character.is_control()
-            })
+            || key
+                .chars()
+                .any(|character| character.is_whitespace() || character.is_control())
         {
-            return Err(AiIsolationError::InvalidMetadataKey {
-                key: key.clone(),
-            });
+            return Err(AiIsolationError::InvalidMetadataKey { key: key.clone() });
         }
 
         if value.chars().any(char::is_control) {
-            return Err(AiIsolationError::InvalidMetadataValue {
-                key: key.clone(),
-            });
+            return Err(AiIsolationError::InvalidMetadataValue { key: key.clone() });
         }
     }
 
@@ -676,10 +611,7 @@ pub struct AiIsolationBoundary {
 
 impl AiIsolationBoundary {
     /// Construct an empty isolation boundary.
-    pub fn new(
-        id: AiIsolationBoundaryId,
-        subject: AiIsolationSubject,
-    ) -> Self {
+    pub fn new(id: AiIsolationBoundaryId, subject: AiIsolationSubject) -> Self {
         Self {
             id,
             subject,
@@ -712,10 +644,7 @@ impl AiIsolationBoundary {
     ///
     /// Repeated controls are preserved. Conflict detection and semantic
     /// interpretation belong to the frontend semantic authority.
-    pub fn add_requirement(
-        &mut self,
-        requirement: AiIsolationRequirement,
-    ) {
+    pub fn add_requirement(&mut self, requirement: AiIsolationRequirement) {
         self.requirements.push(requirement);
     }
 
@@ -734,9 +663,7 @@ impl AiIsolationBoundary {
         let mut candidate = self.metadata.clone();
 
         if candidate.contains_key(&key) {
-            return Err(AiIsolationError::DuplicateMetadataKey {
-                key,
-            });
+            return Err(AiIsolationError::DuplicateMetadataKey { key });
         }
 
         candidate.insert(key.clone(), value.clone());
@@ -754,15 +681,11 @@ impl AiIsolationBoundary {
 
         for (key, value) in &self.metadata {
             if key.is_empty() {
-                return Err(AiIsolationError::InvalidMetadataKey {
-                    key: key.clone(),
-                });
+                return Err(AiIsolationError::InvalidMetadataKey { key: key.clone() });
             }
 
             if value.chars().any(char::is_control) {
-                return Err(AiIsolationError::InvalidMetadataValue {
-                    key: key.clone(),
-                });
+                return Err(AiIsolationError::InvalidMetadataValue { key: key.clone() });
             }
         }
 
@@ -829,10 +752,7 @@ impl AiIsolationPlan {
     /// Insert a boundary.
     ///
     /// Duplicate identifiers are rejected.
-    pub fn insert(
-        &mut self,
-        boundary: AiIsolationBoundary,
-    ) -> AiIsolationResult<()> {
+    pub fn insert(&mut self, boundary: AiIsolationBoundary) -> AiIsolationResult<()> {
         boundary.validate()?;
 
         let id = boundary.id.clone();
@@ -847,25 +767,17 @@ impl AiIsolationPlan {
     }
 
     /// Get a boundary by identifier.
-    pub fn get(
-        &self,
-        id: &AiIsolationBoundaryId,
-    ) -> Option<&AiIsolationBoundary> {
+    pub fn get(&self, id: &AiIsolationBoundaryId) -> Option<&AiIsolationBoundary> {
         self.boundaries.get(id)
     }
 
     /// Remove a boundary by identifier.
-    pub fn remove(
-        &mut self,
-        id: &AiIsolationBoundaryId,
-    ) -> Option<AiIsolationBoundary> {
+    pub fn remove(&mut self, id: &AiIsolationBoundaryId) -> Option<AiIsolationBoundary> {
         self.boundaries.remove(id)
     }
 
     /// Iterate over boundaries in deterministic identifier order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AiIsolationBoundaryId, &AiIsolationBoundary)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AiIsolationBoundaryId, &AiIsolationBoundary)> {
         self.boundaries.iter()
     }
 
@@ -928,38 +840,25 @@ mod tests {
     use super::*;
 
     fn boundary_id(value: &str) -> AiIsolationBoundaryId {
-        AiIsolationBoundaryId::new(value)
-            .expect("valid boundary identifier")
+        AiIsolationBoundaryId::new(value).expect("valid boundary identifier")
     }
 
     fn control(value: &str) -> AiIsolationControlId {
-        AiIsolationControlId::new(value)
-            .expect("valid control identifier")
+        AiIsolationControlId::new(value).expect("valid control identifier")
     }
 
     fn boundary(value: &str) -> AiIsolationBoundary {
-        use crate::ai::security::identity::{
-            AiEntityRef,
-            IdentityAuthority,
-        };
+        use crate::ai::security::identity::{AiEntityRef, IdentityAuthority};
 
         use crate::ai::ids::AiModelId;
 
-        let authority = IdentityAuthority::new("zamani::test")
-            .expect("valid authority");
+        let authority = IdentityAuthority::new("zamani::test").expect("valid authority");
 
-        let model_id = AiModelId::new(1)
-            .expect("valid model ID");
+        let model_id = AiModelId::new(1).expect("valid model ID");
 
-        let identity = AiIdentityRef::new(
-            authority,
-            AiEntityRef::Model(model_id),
-        );
+        let identity = AiIdentityRef::new(authority, AiEntityRef::Model(model_id));
 
-        AiIsolationBoundary::new(
-            boundary_id(value),
-            AiIsolationSubject::Entity(identity),
-        )
+        AiIsolationBoundary::new(boundary_id(value), AiIsolationSubject::Entity(identity))
     }
 
     #[test]
@@ -970,48 +869,32 @@ mod tests {
         assert!(AiIsolationBoundaryId::new("contains space").is_err());
         assert!(AiIsolationBoundaryId::new("invalid\nname").is_err());
 
-        assert!(
-            AiIsolationBoundaryId::new(
-                "ai::security::model_boundary"
-            )
-            .is_ok()
-        );
+        assert!(AiIsolationBoundaryId::new("ai::security::model_boundary").is_ok());
     }
 
     #[test]
     fn isolation_control_identifiers_are_open_world() {
-        assert!(
-            AiIsolationControlId::new(
-                "future::isolation::mechanism"
-            )
-            .is_ok()
-        );
+        assert!(AiIsolationControlId::new("future::isolation::mechanism").is_ok());
     }
 
     #[test]
     fn boundary_preserves_explicit_requirement_dispositions() {
         let mut boundary = boundary("boundary::model");
 
-        boundary.add_requirement(
-            AiIsolationRequirement::new(
-                control("memory.domain"),
-                AiIsolationDisposition::Required,
-            ),
-        );
+        boundary.add_requirement(AiIsolationRequirement::new(
+            control("memory.domain"),
+            AiIsolationDisposition::Required,
+        ));
 
-        boundary.add_requirement(
-            AiIsolationRequirement::new(
-                control("network.external_access"),
-                AiIsolationDisposition::Prohibited,
-            ),
-        );
+        boundary.add_requirement(AiIsolationRequirement::new(
+            control("network.external_access"),
+            AiIsolationDisposition::Prohibited,
+        ));
 
-        boundary.add_requirement(
-            AiIsolationRequirement::new(
-                control("accelerator.shared_access"),
-                AiIsolationDisposition::Preferred,
-            ),
-        );
+        boundary.add_requirement(AiIsolationRequirement::new(
+            control("accelerator.shared_access"),
+            AiIsolationDisposition::Preferred,
+        ));
 
         assert_eq!(boundary.requirements().len(), 3);
 
@@ -1035,19 +918,15 @@ mod tests {
     fn repeated_controls_are_preserved_for_semantic_analysis() {
         let mut boundary = boundary("boundary::repeated");
 
-        boundary.add_requirement(
-            AiIsolationRequirement::new(
-                control("memory.domain"),
-                AiIsolationDisposition::Required,
-            ),
-        );
+        boundary.add_requirement(AiIsolationRequirement::new(
+            control("memory.domain"),
+            AiIsolationDisposition::Required,
+        ));
 
-        boundary.add_requirement(
-            AiIsolationRequirement::new(
-                control("memory.domain"),
-                AiIsolationDisposition::Prohibited,
-            ),
-        );
+        boundary.add_requirement(AiIsolationRequirement::new(
+            control("memory.domain"),
+            AiIsolationDisposition::Prohibited,
+        ));
 
         assert_eq!(boundary.requirements().len(), 2);
     }
@@ -1056,24 +935,20 @@ mod tests {
     fn metadata_rejects_control_characters() {
         let mut boundary = boundary("boundary::metadata");
 
-        assert!(
-            boundary.add_metadata(
-                "description",
-                "invalid\nvalue",
-            ).is_err()
-        );
+        assert!(boundary
+            .add_metadata("description", "invalid\nvalue",)
+            .is_err());
     }
 
     #[test]
     fn metadata_rejects_duplicate_keys() {
         let mut boundary = boundary("boundary::metadata");
 
-        boundary.add_metadata("owner", "team-a")
+        boundary
+            .add_metadata("owner", "team-a")
             .expect("first metadata value");
 
-        assert!(
-            boundary.add_metadata("owner", "team-b").is_err()
-        );
+        assert!(boundary.add_metadata("owner", "team-b").is_err());
 
         assert_eq!(
             boundary.metadata().get("owner").map(String::as_str),
@@ -1088,37 +963,22 @@ mod tests {
         plan.insert(boundary("boundary::duplicate"))
             .expect("first boundary");
 
-        assert!(
-            plan.insert(boundary("boundary::duplicate")).is_err()
-        );
+        assert!(plan.insert(boundary("boundary::duplicate")).is_err());
     }
 
     #[test]
     fn plan_iteration_is_deterministic() {
         let mut plan = AiIsolationPlan::new();
 
-        plan.insert(boundary("boundary::z"))
-            .expect("boundary z");
+        plan.insert(boundary("boundary::z")).expect("boundary z");
 
-        plan.insert(boundary("boundary::a"))
-            .expect("boundary a");
+        plan.insert(boundary("boundary::a")).expect("boundary a");
 
-        plan.insert(boundary("boundary::m"))
-            .expect("boundary m");
+        plan.insert(boundary("boundary::m")).expect("boundary m");
 
-        let ids: Vec<&str> = plan
-            .iter()
-            .map(|(id, _)| id.as_str())
-            .collect();
+        let ids: Vec<&str> = plan.iter().map(|(id, _)| id.as_str()).collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                "boundary::a",
-                "boundary::m",
-                "boundary::z",
-            ],
-        );
+        assert_eq!(ids, vec!["boundary::a", "boundary::m", "boundary::z",],);
     }
 
     #[test]
@@ -1135,10 +995,8 @@ mod tests {
         let mut plan = AiIsolationPlan::new();
 
         for index in 0..1_000 {
-            plan.insert(
-                boundary(&format!("boundary::{index}"))
-            )
-            .expect("unique boundary");
+            plan.insert(boundary(&format!("boundary::{index}")))
+                .expect("unique boundary");
         }
 
         assert_eq!(plan.len(), 1_000);

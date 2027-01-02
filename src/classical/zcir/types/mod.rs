@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -101,40 +100,26 @@ pub mod scalar;
 // Aggregate types
 // -------------------------------------------------------------------------
 
-pub use aggregate::{
-    AggregateKind,
-    AggregateTypeDescriptor,
-    AggregateTypeError,
-};
+pub use aggregate::{AggregateKind, AggregateTypeDescriptor, AggregateTypeError};
 
 // -------------------------------------------------------------------------
 // Floating-point types
 // -------------------------------------------------------------------------
 
-pub use float::{
-    FloatTypeDescriptor,
-    FloatTypeError,
-};
+pub use float::{FloatTypeDescriptor, FloatTypeError};
 
 // -------------------------------------------------------------------------
 // Function types
 // -------------------------------------------------------------------------
 
-pub use function::{
-    validate_function_type,
-    FunctionTypeDescriptor,
-    FunctionTypeError,
-};
+pub use function::{validate_function_type, FunctionTypeDescriptor, FunctionTypeError};
 
 // -------------------------------------------------------------------------
 // Integer types
 // -------------------------------------------------------------------------
 
 pub use integer::{
-    validate_integer_type,
-    validate_integer_width,
-    IntegerTypeDescriptor,
-    IntegerTypeError,
+    validate_integer_type, validate_integer_width, IntegerTypeDescriptor, IntegerTypeError,
 };
 
 // -------------------------------------------------------------------------
@@ -145,10 +130,7 @@ pub use integer::{
 // -------------------------------------------------------------------------
 
 pub use layout::{
-    ClassicalLayoutError,
-    ClassicalLayoutPolicy,
-    ClassicalLayoutShape,
-    ClassicalTypeLayout,
+    ClassicalLayoutError, ClassicalLayoutPolicy, ClassicalLayoutShape, ClassicalTypeLayout,
 };
 
 // -------------------------------------------------------------------------
@@ -160,19 +142,12 @@ pub use layout::{
 // -------------------------------------------------------------------------
 
 pub use reference::{
-    validate_semantic_reference_type,
-    validate_type_reference,
-    ReferenceTypeDescriptor,
-    ReferenceTypeError,
-    TypeReferenceDescriptor,
+    validate_semantic_reference_type, validate_type_reference, ReferenceTypeDescriptor,
+    ReferenceTypeError, TypeReferenceDescriptor,
 };
 
 // -------------------------------------------------------------------------
 // Scalar types
 // -------------------------------------------------------------------------
 
-pub use scalar::{
-    validate_scalar_kind,
-    ScalarTypeDescriptor,
-    ScalarTypeError,
-};
+pub use scalar::{validate_scalar_kind, ScalarTypeDescriptor, ScalarTypeError};

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -596,9 +595,7 @@ mod tests {
 
         fn accepts_graph(_: &graph::CompilationGraph) {}
 
-        fn accepts_provenance(
-            _: &reproducibility::ProvenanceFingerprint,
-        ) {}
+        fn accepts_provenance(_: &reproducibility::ProvenanceFingerprint) {}
 
         let _ = (
             accepts_api,

@@ -161,24 +161,13 @@
 use std::fmt;
 
 use crate::quantum::benchmarking::core::circuit::{
-    BenchmarkCircuit,
-    BenchmarkCircuitDescriptor,
-    BenchmarkCircuitError,
-    BenchmarkCircuitGeneration,
-    BenchmarkCircuitRole,
+    derived_circuit_id, BenchmarkCircuit, BenchmarkCircuitDescriptor, BenchmarkCircuitError,
+    BenchmarkCircuitGeneration, BenchmarkCircuitRole,
 };
 
-use crate::quantum::benchmarking::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use crate::quantum::benchmarking::core::limits::{BenchmarkLimits, LimitError};
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    QuantumCircuit,
-    QubitId,
-};
+use crate::quantum::ir::{Gate, GateKind, QuantumCircuit, QubitId};
 
 // =============================================================================
 // Constants
@@ -188,8 +177,7 @@ use crate::quantum::ir::{
 ///
 /// This identifier belongs in benchmark provenance. A semantically
 /// incompatible change to the generation algorithm requires a new identifier.
-pub const DETERMINISTIC_GENERATOR_ALGORITHM_ID: &str =
-    "zamani.benchmarking.deterministic.v1";
+pub const DETERMINISTIC_GENERATOR_ALGORITHM_ID: &str = "zamani.benchmarking.deterministic.v1";
 
 /// Current deterministic-generator revision.
 ///
@@ -208,7 +196,7 @@ pub const MAX_IDENTIFIER_LENGTH: usize = 4_096;
 // =============================================================================
 
 /// Deterministic single-qubit gate pattern.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DeterministicSingleQubitGate {
     /// Identity.
     Identity,
@@ -223,6 +211,7 @@ pub enum DeterministicSingleQubitGate {
     Z,
 
     /// Hadamard.
+    #[default]
     H,
 
     /// S gate.
@@ -236,12 +225,6 @@ pub enum DeterministicSingleQubitGate {
 
     /// T-dagger gate.
     Tdg,
-}
-
-impl Default for DeterministicSingleQubitGate {
-    fn default() -> Self {
-        Self::H
-    }
 }
 
 impl DeterministicSingleQubitGate {
@@ -289,9 +272,10 @@ impl fmt::Display for DeterministicSingleQubitGate {
 // =============================================================================
 
 /// Deterministic two-qubit gate pattern.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DeterministicTwoQubitGate {
     /// Controlled-X.
+    #[default]
     CX,
 
     /// Controlled-Z.
@@ -302,12 +286,6 @@ pub enum DeterministicTwoQubitGate {
 
     /// iSWAP.
     ISWAP,
-}
-
-impl Default for DeterministicTwoQubitGate {
-    fn default() -> Self {
-        Self::CX
-    }
 }
 
 impl DeterministicTwoQubitGate {
@@ -345,7 +323,7 @@ impl fmt::Display for DeterministicTwoQubitGate {
 // =============================================================================
 
 /// Strategy used to construct logical layers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum DeterministicLayerStrategy {
     /// Every layer contains only the configured single-qubit operation.
     SingleQubit,
@@ -358,13 +336,8 @@ pub enum DeterministicLayerStrategy {
 
     /// Odd-numbered layers are single-qubit layers and even-numbered layers
     /// are two-qubit layers.
+    #[default]
     Alternating,
-}
-
-impl Default for DeterministicLayerStrategy {
-    fn default() -> Self {
-        Self::Alternating
-    }
 }
 
 impl DeterministicLayerStrategy {
@@ -445,35 +418,27 @@ impl DeterministicCircuitConfig {
     /// - alternating layers;
     /// - generic benchmark metadata;
     /// - seed `0`.
-    pub fn new(
-        qubits: usize,
-        depth: usize,
-    ) -> Result<Self, DeterministicGeneratorError> {
-        Self::builder(qubits, depth)
-            .build()
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when the arguments are invalid.
+    pub fn new(qubits: usize, depth: usize) -> Result<Self, DeterministicGeneratorError> {
+        Self::builder(qubits, depth).build()
     }
 
     /// Starts construction of a deterministic configuration.
-    pub fn builder(
-        qubits: usize,
-        depth: usize,
-    ) -> DeterministicCircuitConfigBuilder {
+    #[must_use]
+    pub fn builder(qubits: usize, depth: usize) -> DeterministicCircuitConfigBuilder {
         DeterministicCircuitConfigBuilder {
             qubits,
             depth,
-            single_qubit_gate:
-                DeterministicSingleQubitGate::default(),
-            two_qubit_gate:
-                DeterministicTwoQubitGate::default(),
-            layer_strategy:
-                DeterministicLayerStrategy::default(),
-            benchmark_id:
-                "deterministic".to_owned(),
-            experiment_id:
-                "deterministic".to_owned(),
+            single_qubit_gate: DeterministicSingleQubitGate::default(),
+            two_qubit_gate: DeterministicTwoQubitGate::default(),
+            layer_strategy: DeterministicLayerStrategy::default(),
+            benchmark_id: "deterministic".to_owned(),
+            experiment_id: "deterministic".to_owned(),
             case_id: None,
-            role:
-                BenchmarkCircuitRole::Generic,
+            role: BenchmarkCircuitRole::Generic,
             seed: 0,
             requires_ideal_reference: false,
         }
@@ -493,25 +458,19 @@ impl DeterministicCircuitConfig {
 
     /// Returns the configured single-qubit gate.
     #[must_use]
-    pub const fn single_qubit_gate(
-        &self,
-    ) -> DeterministicSingleQubitGate {
+    pub const fn single_qubit_gate(&self) -> DeterministicSingleQubitGate {
         self.single_qubit_gate
     }
 
     /// Returns the configured two-qubit gate.
     #[must_use]
-    pub const fn two_qubit_gate(
-        &self,
-    ) -> DeterministicTwoQubitGate {
+    pub const fn two_qubit_gate(&self) -> DeterministicTwoQubitGate {
         self.two_qubit_gate
     }
 
     /// Returns the layer strategy.
     #[must_use]
-    pub const fn layer_strategy(
-        &self,
-    ) -> DeterministicLayerStrategy {
+    pub const fn layer_strategy(&self) -> DeterministicLayerStrategy {
         self.layer_strategy
     }
 
@@ -552,67 +511,49 @@ impl DeterministicCircuitConfig {
     }
 
     /// Validates this configuration against production limits.
-    pub fn validate(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> Result<(), DeterministicGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] in these cases: A production resource limit was exceeded; A configuration field is invalid; an arithmetic operation required for safe generation overflowed; or when `validate`, `check_qubits`, `check_circuit_depth` or `check_gate_count` fails.
+    pub fn validate(&self, limits: &BenchmarkLimits) -> Result<(), DeterministicGeneratorError> {
         limits
             .validate()
             .map_err(DeterministicGeneratorError::Limit)?;
 
         if self.qubits == 0 {
-            return Err(
-                DeterministicGeneratorError::InvalidConfiguration {
-                    field: "qubits",
-                    reason: "must be greater than zero",
-                },
-            );
+            return Err(DeterministicGeneratorError::InvalidConfiguration {
+                field: "qubits",
+                reason: "must be greater than zero",
+            });
         }
 
         if self.depth == 0 {
-            return Err(
-                DeterministicGeneratorError::InvalidConfiguration {
-                    field: "depth",
-                    reason: "must be greater than zero",
-                },
-            );
+            return Err(DeterministicGeneratorError::InvalidConfiguration {
+                field: "depth",
+                reason: "must be greater than zero",
+            });
         }
 
-        if self.benchmark_id.is_empty()
-            || self.benchmark_id.len() > MAX_IDENTIFIER_LENGTH
-        {
-            return Err(
-                DeterministicGeneratorError::InvalidConfiguration {
-                    field: "benchmark_id",
-                    reason:
-                        "must be non-empty and within the identifier size limit",
-                },
-            );
+        if self.benchmark_id.is_empty() || self.benchmark_id.len() > MAX_IDENTIFIER_LENGTH {
+            return Err(DeterministicGeneratorError::InvalidConfiguration {
+                field: "benchmark_id",
+                reason: "must be non-empty and within the identifier size limit",
+            });
         }
 
-        if self.experiment_id.is_empty()
-            || self.experiment_id.len() > MAX_IDENTIFIER_LENGTH
-        {
-            return Err(
-                DeterministicGeneratorError::InvalidConfiguration {
-                    field: "experiment_id",
-                    reason:
-                        "must be non-empty and within the identifier size limit",
-                },
-            );
+        if self.experiment_id.is_empty() || self.experiment_id.len() > MAX_IDENTIFIER_LENGTH {
+            return Err(DeterministicGeneratorError::InvalidConfiguration {
+                field: "experiment_id",
+                reason: "must be non-empty and within the identifier size limit",
+            });
         }
 
         if let Some(case_id) = &self.case_id {
-            if case_id.is_empty()
-                || case_id.len() > MAX_IDENTIFIER_LENGTH
-            {
-                return Err(
-                    DeterministicGeneratorError::InvalidConfiguration {
-                        field: "case_id",
-                        reason:
-                            "must be non-empty and within the identifier size limit",
-                    },
-                );
+            if case_id.is_empty() || case_id.len() > MAX_IDENTIFIER_LENGTH {
+                return Err(DeterministicGeneratorError::InvalidConfiguration {
+                    field: "case_id",
+                    reason: "must be non-empty and within the identifier size limit",
+                });
             }
         }
 
@@ -624,14 +565,11 @@ impl DeterministicCircuitConfig {
             .check_circuit_depth(self.depth)
             .map_err(DeterministicGeneratorError::Limit)?;
 
-        let estimated_operations = self
-            .qubits
-            .checked_mul(self.depth)
-            .ok_or(
-                DeterministicGeneratorError::ArithmeticOverflow {
-                    operation: "qubits × depth",
-                },
-            )?;
+        let estimated_operations = self.qubits.checked_mul(self.depth).ok_or(
+            DeterministicGeneratorError::ArithmeticOverflow {
+                operation: "qubits × depth",
+            },
+        )?;
 
         limits
             .check_gate_count(estimated_operations)
@@ -667,95 +605,73 @@ pub struct DeterministicCircuitConfigBuilder {
 impl DeterministicCircuitConfigBuilder {
     /// Sets the single-qubit gate.
     #[must_use]
-    pub const fn single_qubit_gate(
-        mut self,
-        gate: DeterministicSingleQubitGate,
-    ) -> Self {
+    pub const fn single_qubit_gate(mut self, gate: DeterministicSingleQubitGate) -> Self {
         self.single_qubit_gate = gate;
         self
     }
 
     /// Sets the two-qubit gate.
     #[must_use]
-    pub const fn two_qubit_gate(
-        mut self,
-        gate: DeterministicTwoQubitGate,
-    ) -> Self {
+    pub const fn two_qubit_gate(mut self, gate: DeterministicTwoQubitGate) -> Self {
         self.two_qubit_gate = gate;
         self
     }
 
     /// Sets the layer strategy.
     #[must_use]
-    pub const fn layer_strategy(
-        mut self,
-        strategy: DeterministicLayerStrategy,
-    ) -> Self {
+    pub const fn layer_strategy(mut self, strategy: DeterministicLayerStrategy) -> Self {
         self.layer_strategy = strategy;
         self
     }
 
     /// Sets the benchmark identifier.
-    pub fn benchmark_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn benchmark_id(mut self, value: impl Into<String>) -> Self {
         self.benchmark_id = value.into();
         self
     }
 
     /// Sets the experiment identifier.
-    pub fn experiment_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn experiment_id(mut self, value: impl Into<String>) -> Self {
         self.experiment_id = value.into();
         self
     }
 
     /// Sets an optional case identifier.
-    pub fn case_id(
-        mut self,
-        value: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn case_id(mut self, value: impl Into<String>) -> Self {
         self.case_id = Some(value.into());
         self
     }
 
     /// Sets the benchmark circuit role.
     #[must_use]
-    pub const fn role(
-        mut self,
-        role: BenchmarkCircuitRole,
-    ) -> Self {
+    pub const fn role(mut self, role: BenchmarkCircuitRole) -> Self {
         self.role = role;
         self
     }
 
     /// Sets the provenance/replay seed.
     #[must_use]
-    pub const fn seed(
-        mut self,
-        seed: u64,
-    ) -> Self {
+    pub const fn seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// Indicates that downstream analysis requires an ideal reference.
     #[must_use]
-    pub const fn requires_ideal_reference(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requires_ideal_reference(mut self, required: bool) -> Self {
         self.requires_ideal_reference = required;
         self
     }
 
     /// Validates and creates the immutable configuration.
-    pub fn build(
-        self,
-    ) -> Result<DeterministicCircuitConfig, DeterministicGeneratorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when `validate` fails.
+    pub fn build(self) -> Result<DeterministicCircuitConfig, DeterministicGeneratorError> {
         let config = DeterministicCircuitConfig {
             qubits: self.qubits,
             depth: self.depth,
@@ -767,8 +683,7 @@ impl DeterministicCircuitConfigBuilder {
             case_id: self.case_id,
             role: self.role,
             seed: self.seed,
-            requires_ideal_reference:
-                self.requires_ideal_reference,
+            requires_ideal_reference: self.requires_ideal_reference,
         };
 
         config.validate(&BenchmarkLimits::production())?;
@@ -817,15 +732,9 @@ pub enum DeterministicGeneratorError {
 }
 
 impl fmt::Display for DeterministicGeneratorError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidConfiguration {
-                field,
-                reason,
-            } => {
+            Self::InvalidConfiguration { field, reason } => {
                 write!(
                     f,
                     "invalid deterministic generator configuration \
@@ -834,10 +743,7 @@ impl fmt::Display for DeterministicGeneratorError {
             }
 
             Self::Limit(error) => {
-                write!(
-                    f,
-                    "deterministic generator resource limit: {error}"
-                )
+                write!(f, "deterministic generator resource limit: {error}")
             }
 
             Self::ArithmeticOverflow { operation } => {
@@ -849,10 +755,7 @@ impl fmt::Display for DeterministicGeneratorError {
             }
 
             Self::CircuitConstruction(message) => {
-                write!(
-                    f,
-                    "deterministic circuit construction failed: {message}"
-                )
+                write!(f, "deterministic circuit construction failed: {message}")
             }
 
             Self::BenchmarkCircuit(message) => {
@@ -953,18 +856,23 @@ impl DeterministicCircuitGenerator {
     /// Generates a canonical logical Quantum IR circuit.
     ///
     /// This method does not wrap the circuit in benchmarking metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when the input violates this function's preconditions.
     pub fn generate_circuit(
         &self,
         config: &DeterministicCircuitConfig,
     ) -> Result<QuantumCircuit, DeterministicGeneratorError> {
-        self.generate_circuit_with_limits(
-            config,
-            BenchmarkLimits::production(),
-        )
+        self.generate_circuit_with_limits(config, BenchmarkLimits::production())
     }
 
     /// Generates a canonical logical Quantum IR circuit under explicit
     /// benchmark resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] in these cases: an arithmetic operation required for safe generation overflowed; A production resource limit was exceeded; circuit construction through canonical IR failed; or when `validate`, `check_gate_count`, `generate_layer` or `push` fails.
     pub fn generate_circuit_with_limits(
         &self,
         config: &DeterministicCircuitConfig,
@@ -972,63 +880,82 @@ impl DeterministicCircuitGenerator {
     ) -> Result<QuantumCircuit, DeterministicGeneratorError> {
         config.validate(&limits)?;
 
-        let estimated_operations = config
-            .qubits
-            .checked_mul(config.depth)
-            .ok_or(
-                DeterministicGeneratorError::ArithmeticOverflow {
-                    operation: "qubits × depth",
-                },
-            )?;
+        let estimated_operations = config.qubits.checked_mul(config.depth).ok_or(
+            DeterministicGeneratorError::ArithmeticOverflow {
+                operation: "qubits × depth",
+            },
+        )?;
 
         limits
             .check_gate_count(estimated_operations)
             .map_err(DeterministicGeneratorError::Limit)?;
 
-        let mut operations =
-            Vec::with_capacity(estimated_operations);
+        let mut operations = Vec::with_capacity(estimated_operations);
 
         for layer_index in 0..config.depth {
-            self.generate_layer(
-                config,
-                layer_index,
-                &mut operations,
-                &limits,
-            )?;
+            self.generate_layer(config, layer_index, &mut operations, &limits)?;
         }
 
         limits
             .check_gate_count(operations.len())
             .map_err(DeterministicGeneratorError::Limit)?;
 
-        QuantumCircuit::from_operations(
+        let construction = |error: &dyn fmt::Display| {
+            DeterministicGeneratorError::CircuitConstruction(error.to_string())
+        };
+
+        let mut circuit = QuantumCircuit::new(
+            // The seed is provenance only, so it is left out of the identity:
+            // configurations that differ only by seed build the same circuit.
+            derived_circuit_id(
+                DETERMINISTIC_GENERATOR_ALGORITHM_ID,
+                &format!(
+                    "{}|{}|{:?}|{:?}|{:?}|{}|{}|{:?}|{:?}|{}",
+                    config.qubits,
+                    config.depth,
+                    config.single_qubit_gate,
+                    config.two_qubit_gate,
+                    config.layer_strategy,
+                    config.benchmark_id,
+                    config.experiment_id,
+                    config.case_id,
+                    config.role,
+                    config.requires_ideal_reference,
+                ),
+            ),
             config.qubits,
             0,
-            operations,
         )
-        .map_err(|error| {
-            DeterministicGeneratorError::CircuitConstruction(
-                error.to_string(),
-            )
-        })
+        .map_err(|error| construction(&error))?;
+
+        for gate in operations {
+            circuit.push(gate).map_err(|error| construction(&error))?;
+        }
+
+        Ok(circuit)
     }
 
     /// Generates a complete benchmarking-layer circuit.
     ///
     /// The returned object is the type downstream execution and analysis
     /// modules should consume.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when the input violates this function's preconditions.
     pub fn generate(
         &self,
         config: &DeterministicCircuitConfig,
     ) -> Result<BenchmarkCircuit, DeterministicGeneratorError> {
-        self.generate_with_limits(
-            config,
-            BenchmarkLimits::production(),
-        )
+        self.generate_with_limits(config, BenchmarkLimits::production())
     }
 
     /// Generates a complete benchmarking-layer circuit using an explicit
     /// resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when `validate`, `generate_circuit_with_limits` or `with_case_id` fails.
     pub fn generate_with_limits(
         &self,
         config: &DeterministicCircuitConfig,
@@ -1036,44 +963,34 @@ impl DeterministicCircuitGenerator {
     ) -> Result<BenchmarkCircuit, DeterministicGeneratorError> {
         config.validate(&limits)?;
 
-        let circuit =
-            self.generate_circuit_with_limits(config, limits)?;
+        let circuit = self.generate_circuit_with_limits(config, limits)?;
 
         let generation =
-            BenchmarkCircuitGeneration::new(
-                config.seed,
-                0,
-                DETERMINISTIC_GENERATOR_REVISION,
-            );
+            BenchmarkCircuitGeneration::new(config.seed, 0, DETERMINISTIC_GENERATOR_REVISION);
 
-        let descriptor =
-            BenchmarkCircuitDescriptor::with_case_id(
-                config.benchmark_id.clone(),
-                config.experiment_id.clone(),
-                config.case_id.clone(),
-                config.role,
-                generation,
-            )?
-            .with_ideal_reference(
-                config.requires_ideal_reference,
-            );
+        let descriptor = BenchmarkCircuitDescriptor::with_case_id(
+            config.benchmark_id.clone(),
+            config.experiment_id.clone(),
+            config.case_id.clone(),
+            config.role,
+            generation,
+        )?
+        .with_ideal_reference(config.requires_ideal_reference);
 
-        BenchmarkCircuit::new(circuit, descriptor)
-            .map_err(DeterministicGeneratorError::from)
+        BenchmarkCircuit::new(circuit, descriptor).map_err(DeterministicGeneratorError::from)
     }
 
     /// Generates a deterministic circuit and returns its exact generation
     /// summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DeterministicGeneratorError`] when `generate` fails.
     pub fn generate_with_summary(
         &self,
         config: &DeterministicCircuitConfig,
-    ) -> Result<
-        (
-            BenchmarkCircuit,
-            DeterministicGenerationSummary,
-        ),
-        DeterministicGeneratorError,
-    > {
+    ) -> Result<(BenchmarkCircuit, DeterministicGenerationSummary), DeterministicGeneratorError>
+    {
         let benchmark_circuit = self.generate(config)?;
 
         let resources = benchmark_circuit.resources();
@@ -1082,10 +999,8 @@ impl DeterministicCircuitGenerator {
             qubits: resources.qubits(),
             requested_depth: config.depth,
             operations: resources.operations(),
-            single_qubit_operations:
-                resources.single_qubit_gates(),
-            two_qubit_operations:
-                resources.two_qubit_gates(),
+            single_qubit_operations: resources.single_qubit_gates(),
+            two_qubit_operations: resources.two_qubit_gates(),
             layers: config.depth,
         };
 
@@ -1097,56 +1012,41 @@ impl DeterministicCircuitGenerator {
     // -------------------------------------------------------------------------
 
     fn generate_layer(
-        &self,
+        self,
         config: &DeterministicCircuitConfig,
         layer_index: usize,
         operations: &mut Vec<Gate>,
         limits: &BenchmarkLimits,
     ) -> Result<(), DeterministicGeneratorError> {
-        let use_two_qubit_layer =
-            match config.layer_strategy {
-                DeterministicLayerStrategy::SingleQubit => false,
+        let use_two_qubit_layer = match config.layer_strategy {
+            DeterministicLayerStrategy::SingleQubit => false,
 
-                DeterministicLayerStrategy::TwoQubit => {
-                    config.qubits >= 2
-                }
+            DeterministicLayerStrategy::TwoQubit => config.qubits >= 2,
 
-                DeterministicLayerStrategy::Alternating => {
-                    config.qubits >= 2
-                        && layer_index % 2 == 1
-                }
-            };
+            DeterministicLayerStrategy::Alternating => config.qubits >= 2 && layer_index % 2 == 1,
+        };
 
         if use_two_qubit_layer {
-            self.generate_two_qubit_layer(
-                config,
-                operations,
-                limits,
-            )
+            self.generate_two_qubit_layer(config, operations, limits)
         } else {
-            self.generate_single_qubit_layer(
-                config,
-                operations,
-                limits,
-            )
+            self.generate_single_qubit_layer(config, operations, limits)
         }
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn generate_single_qubit_layer(
-        &self,
+        self,
         config: &DeterministicCircuitConfig,
         operations: &mut Vec<Gate>,
         limits: &BenchmarkLimits,
     ) -> Result<(), DeterministicGeneratorError> {
-        let gate_kind =
-            config.single_qubit_gate.gate_kind();
+        let gate_kind = config.single_qubit_gate.gate_kind();
 
         limits
-            .check_gate_count(
-                operations.len().saturating_add(
-                    config.qubits,
-                ),
-            )
+            .check_gate_count(operations.len().saturating_add(config.qubits))
             .map_err(DeterministicGeneratorError::Limit)?;
 
         for qubit_index in 0..config.qubits {
@@ -1157,11 +1057,7 @@ impl DeterministicCircuitGenerator {
                 None,
                 None,
             )
-            .map_err(|error| {
-                DeterministicGeneratorError::CircuitConstruction(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| DeterministicGeneratorError::CircuitConstruction(error.to_string()))?;
 
             operations.push(gate);
         }
@@ -1169,8 +1065,12 @@ impl DeterministicCircuitGenerator {
         Ok(())
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn generate_two_qubit_layer(
-        &self,
+        self,
         config: &DeterministicCircuitConfig,
         operations: &mut Vec<Gate>,
         limits: &BenchmarkLimits,
@@ -1178,46 +1078,33 @@ impl DeterministicCircuitGenerator {
         let pair_count = config.qubits / 2;
 
         limits
-            .check_gate_count(
-                operations.len().saturating_add(pair_count),
-            )
+            .check_gate_count(operations.len().saturating_add(pair_count))
             .map_err(DeterministicGeneratorError::Limit)?;
 
-        let gate_kind =
-            config.two_qubit_gate.gate_kind();
+        let gate_kind = config.two_qubit_gate.gate_kind();
 
         for pair_index in 0..pair_count {
-            let first = pair_index
-                .checked_mul(2)
-                .ok_or(
-                    DeterministicGeneratorError::ArithmeticOverflow {
-                        operation:
-                            "pair index × 2",
-                    },
-                )?;
-
-            let second = first.checked_add(1).ok_or(
+            let first = pair_index.checked_mul(2).ok_or(
                 DeterministicGeneratorError::ArithmeticOverflow {
-                    operation:
-                        "pair first index + 1",
+                    operation: "pair index × 2",
                 },
             )?;
 
+            let second =
+                first
+                    .checked_add(1)
+                    .ok_or(DeterministicGeneratorError::ArithmeticOverflow {
+                        operation: "pair first index + 1",
+                    })?;
+
             let gate = Gate::new(
                 gate_kind,
-                vec![
-                    QubitId::new(first),
-                    QubitId::new(second),
-                ],
+                vec![QubitId::new(first), QubitId::new(second)],
                 Vec::new(),
                 None,
                 None,
             )
-            .map_err(|error| {
-                DeterministicGeneratorError::CircuitConstruction(
-                    error.to_string(),
-                )
-            })?;
+            .map_err(|error| DeterministicGeneratorError::CircuitConstruction(error.to_string()))?;
 
             operations.push(gate);
         }
@@ -1234,28 +1121,32 @@ impl DeterministicCircuitGenerator {
 ///
 /// This is the simplest entry point for compiler/test code that does not need
 /// a benchmarking metadata wrapper.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicGeneratorError`] when the input violates this function's preconditions.
 pub fn generate_deterministic_circuit(
     qubits: usize,
     depth: usize,
 ) -> Result<QuantumCircuit, DeterministicGeneratorError> {
-    let config =
-        DeterministicCircuitConfig::new(qubits, depth)?;
+    let config = DeterministicCircuitConfig::new(qubits, depth)?;
 
-    DeterministicCircuitGenerator::new()
-        .generate_circuit(&config)
+    DeterministicCircuitGenerator::new().generate_circuit(&config)
 }
 
 /// Generates a deterministic benchmarking circuit using the default
 /// configuration.
+///
+/// # Errors
+///
+/// Returns a [`DeterministicGeneratorError`] when the input violates this function's preconditions.
 pub fn generate_deterministic_benchmark_circuit(
     qubits: usize,
     depth: usize,
 ) -> Result<BenchmarkCircuit, DeterministicGeneratorError> {
-    let config =
-        DeterministicCircuitConfig::new(qubits, depth)?;
+    let config = DeterministicCircuitConfig::new(qubits, depth)?;
 
-    DeterministicCircuitGenerator::new()
-        .generate(&config)
+    DeterministicCircuitGenerator::new().generate(&config)
 }
 
 // =============================================================================
@@ -1266,24 +1157,17 @@ pub fn generate_deterministic_benchmark_circuit(
 mod tests {
     use super::*;
 
-    fn config(
-        qubits: usize,
-        depth: usize,
-    ) -> DeterministicCircuitConfig {
-        DeterministicCircuitConfig::builder(
-            qubits,
-            depth,
-        )
-        .benchmark_id("test")
-        .experiment_id("deterministic")
-        .build()
-        .expect("test configuration must be valid")
+    fn config(qubits: usize, depth: usize) -> DeterministicCircuitConfig {
+        DeterministicCircuitConfig::builder(qubits, depth)
+            .benchmark_id("test")
+            .experiment_id("deterministic")
+            .build()
+            .expect("test configuration must be valid")
     }
 
     #[test]
     fn identical_configurations_produce_identical_circuits() {
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let first = generator
             .generate_circuit(&config(4, 6))
@@ -1298,8 +1182,7 @@ mod tests {
 
     #[test]
     fn identical_configurations_produce_identical_benchmark_circuits() {
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let first = generator
             .generate(&config(4, 6))
@@ -1311,16 +1194,12 @@ mod tests {
 
         assert_eq!(first, second);
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint()
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint());
     }
 
     #[test]
     fn different_depths_produce_different_circuits() {
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let first = generator
             .generate_circuit(&config(4, 4))
@@ -1335,8 +1214,7 @@ mod tests {
 
     #[test]
     fn different_widths_produce_different_circuits() {
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let first = generator
             .generate_circuit(&config(4, 4))
@@ -1351,208 +1229,126 @@ mod tests {
 
     #[test]
     fn generated_circuit_is_canonically_valid() {
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let circuit = generator
             .generate_circuit(&config(8, 10))
             .expect("generation must succeed");
 
-        assert!(
-            crate::quantum::ir::validate_circuit(
-                &circuit
-            )
-            .is_ok()
-        );
+        assert!(crate::quantum::ir::validation::validate_circuit(&circuit).is_ok());
     }
 
     #[test]
     fn single_qubit_strategy_generates_expected_operations() {
-        let configuration =
-            DeterministicCircuitConfig::builder(4, 3)
-                .single_qubit_gate(
-                    DeterministicSingleQubitGate::X,
-                )
-                .layer_strategy(
-                    DeterministicLayerStrategy::SingleQubit,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(4, 3)
+            .single_qubit_gate(DeterministicSingleQubitGate::X)
+            .layer_strategy(DeterministicLayerStrategy::SingleQubit)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
-        let statistics =
-            crate::quantum::ir::analyze(&circuit)
-                .expect("analysis must succeed");
+        let statistics = crate::quantum::ir::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            statistics.qubits(),
-            4
-        );
+        assert_eq!(statistics.qubits(), 4);
 
-        assert_eq!(
-            statistics.operation_count(),
-            12
-        );
+        assert_eq!(statistics.operation_count(), 12);
 
-        assert_eq!(
-            statistics.single_qubit_operations(),
-            12
-        );
+        assert_eq!(statistics.single_qubit_operations(), 12);
 
-        assert_eq!(
-            statistics.two_qubit_operations(),
-            0
-        );
+        assert_eq!(statistics.two_qubit_operations(), 0);
     }
 
     #[test]
     fn two_qubit_strategy_generates_disjoint_pairs() {
-        let configuration =
-            DeterministicCircuitConfig::builder(6, 4)
-                .two_qubit_gate(
-                    DeterministicTwoQubitGate::CZ,
-                )
-                .layer_strategy(
-                    DeterministicLayerStrategy::TwoQubit,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(6, 4)
+            .two_qubit_gate(DeterministicTwoQubitGate::CZ)
+            .layer_strategy(DeterministicLayerStrategy::TwoQubit)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
-        let statistics =
-            crate::quantum::ir::analyze(&circuit)
-                .expect("analysis must succeed");
+        let statistics = crate::quantum::ir::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            statistics.operation_count(),
-            12
-        );
+        assert_eq!(statistics.operation_count(), 12);
 
-        assert_eq!(
-            statistics.two_qubit_operations(),
-            12
-        );
+        assert_eq!(statistics.two_qubit_operations(), 12);
 
-        assert_eq!(
-            statistics.single_qubit_operations(),
-            0
-        );
+        assert_eq!(statistics.single_qubit_operations(), 0);
     }
 
     #[test]
     fn odd_qubit_count_leaves_one_qubit_idle_in_entangling_layers() {
-        let configuration =
-            DeterministicCircuitConfig::builder(5, 2)
-                .layer_strategy(
-                    DeterministicLayerStrategy::TwoQubit,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(5, 2)
+            .layer_strategy(DeterministicLayerStrategy::TwoQubit)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
-        let statistics =
-            crate::quantum::ir::analyze(&circuit)
-                .expect("analysis must succeed");
+        let statistics = crate::quantum::ir::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            statistics.two_qubit_operations(),
-            4
-        );
+        assert_eq!(statistics.two_qubit_operations(), 4);
 
-        assert_eq!(
-            statistics.operation_count(),
-            4
-        );
+        assert_eq!(statistics.operation_count(), 4);
     }
 
     #[test]
     fn one_qubit_two_qubit_strategy_falls_back_to_single_qubit() {
-        let configuration =
-            DeterministicCircuitConfig::builder(1, 4)
-                .layer_strategy(
-                    DeterministicLayerStrategy::TwoQubit,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(1, 4)
+            .layer_strategy(DeterministicLayerStrategy::TwoQubit)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
-        let statistics =
-            crate::quantum::ir::analyze(&circuit)
-                .expect("analysis must succeed");
+        let statistics = crate::quantum::ir::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            statistics.operation_count(),
-            4
-        );
+        assert_eq!(statistics.operation_count(), 4);
 
-        assert_eq!(
-            statistics.single_qubit_operations(),
-            4
-        );
+        assert_eq!(statistics.single_qubit_operations(), 4);
     }
 
     #[test]
     fn alternating_strategy_contains_both_gate_classes() {
-        let configuration =
-            DeterministicCircuitConfig::builder(4, 4)
-                .layer_strategy(
-                    DeterministicLayerStrategy::Alternating,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(4, 4)
+            .layer_strategy(DeterministicLayerStrategy::Alternating)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
-        let statistics =
-            crate::quantum::ir::analyze(&circuit)
-                .expect("analysis must succeed");
+        let statistics = crate::quantum::ir::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            statistics.single_qubit_operations(),
-            8
-        );
+        assert_eq!(statistics.single_qubit_operations(), 8);
 
-        assert_eq!(
-            statistics.two_qubit_operations(),
-            4
-        );
+        assert_eq!(statistics.two_qubit_operations(), 4);
     }
 
     #[test]
     fn seed_is_metadata_and_does_not_change_deterministic_structure() {
-        let first =
-            DeterministicCircuitConfig::builder(4, 4)
-                .seed(1)
-                .build()
-                .expect("configuration must be valid");
+        let first = DeterministicCircuitConfig::builder(4, 4)
+            .seed(1)
+            .build()
+            .expect("configuration must be valid");
 
-        let second =
-            DeterministicCircuitConfig::builder(4, 4)
-                .seed(2)
-                .build()
-                .expect("configuration must be valid");
+        let second = DeterministicCircuitConfig::builder(4, 4)
+            .seed(2)
+            .build()
+            .expect("configuration must be valid");
 
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
         let first_circuit = generator
             .generate_circuit(&first)
@@ -1562,29 +1358,21 @@ mod tests {
             .generate_circuit(&second)
             .expect("generation must succeed");
 
-        assert_eq!(
-            first_circuit,
-            second_circuit
-        );
+        assert_eq!(first_circuit, second_circuit);
     }
 
     #[test]
     fn seed_is_preserved_in_benchmark_metadata() {
-        let configuration =
-            DeterministicCircuitConfig::builder(4, 4)
-                .seed(42)
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(4, 4)
+            .seed(42)
+            .build()
+            .expect("configuration must be valid");
 
-        let benchmark =
-            DeterministicCircuitGenerator::new()
-                .generate(&configuration)
-                .expect("generation must succeed");
+        let benchmark = DeterministicCircuitGenerator::new()
+            .generate(&configuration)
+            .expect("generation must succeed");
 
-        assert_eq!(
-            benchmark.generation().seed(),
-            42
-        );
+        assert_eq!(benchmark.generation().seed(), 42);
 
         assert_eq!(
             benchmark.generation().generator_revision(),
@@ -1594,181 +1382,119 @@ mod tests {
 
     #[test]
     fn ideal_reference_requirement_is_preserved() {
-        let configuration =
-            DeterministicCircuitConfig::builder(3, 3)
-                .requires_ideal_reference(true)
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(3, 3)
+            .requires_ideal_reference(true)
+            .build()
+            .expect("configuration must be valid");
 
-        let benchmark =
-            DeterministicCircuitGenerator::new()
-                .generate(&configuration)
-                .expect("generation must succeed");
+        let benchmark = DeterministicCircuitGenerator::new()
+            .generate(&configuration)
+            .expect("generation must succeed");
 
-        assert!(
-            benchmark
-                .descriptor()
-                .requires_ideal_reference()
-        );
+        assert!(benchmark.descriptor().requires_ideal_reference());
     }
 
     #[test]
     fn configured_gate_patterns_are_respected() {
-        let configuration =
-            DeterministicCircuitConfig::builder(3, 2)
-                .single_qubit_gate(
-                    DeterministicSingleQubitGate::Z,
-                )
-                .layer_strategy(
-                    DeterministicLayerStrategy::SingleQubit,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(3, 2)
+            .single_qubit_gate(DeterministicSingleQubitGate::Z)
+            .layer_strategy(DeterministicLayerStrategy::SingleQubit)
+            .build()
+            .expect("configuration must be valid");
 
-        let circuit =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit(&configuration)
-                .expect("generation must succeed");
+        let circuit = DeterministicCircuitGenerator::new()
+            .generate_circuit(&configuration)
+            .expect("generation must succeed");
 
         for operation in circuit.operations() {
-            assert_eq!(
-                operation.kind(),
-                GateKind::Z
-            );
+            assert_eq!(operation.instruction_kind(), Some(GateKind::Z));
         }
     }
 
     #[test]
     fn zero_qubits_are_rejected() {
-        let result =
-            DeterministicCircuitConfig::new(0, 1);
+        let result = DeterministicCircuitConfig::new(0, 1);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn zero_depth_is_rejected() {
-        let result =
-            DeterministicCircuitConfig::new(1, 0);
+        let result = DeterministicCircuitConfig::new(1, 0);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn excessive_workload_is_rejected_before_generation() {
-        let limits =
-            BenchmarkLimits::production()
-                .with_max_qubits(4)
-                .with_max_circuit_depth(4)
-                .with_max_gate_count(8);
+        let limits = BenchmarkLimits {
+            max_qubits: 4,
+            max_circuit_depth: 4,
+            max_gate_count: 8,
+            ..BenchmarkLimits::production()
+        };
 
-        let configuration =
-            DeterministicCircuitConfig::builder(4, 4)
-                .build()
-                .expect("production configuration must initially be valid");
+        let configuration = DeterministicCircuitConfig::builder(4, 4)
+            .build()
+            .expect("production configuration must initially be valid");
 
-        let result =
-            DeterministicCircuitGenerator::new()
-                .generate_circuit_with_limits(
-                    &configuration,
-                    limits,
-                );
+        let result = DeterministicCircuitGenerator::new()
+            .generate_circuit_with_limits(&configuration, limits);
 
-        assert!(
-            result.is_err()
-        );
+        assert!(result.is_err());
     }
 
     #[test]
     fn summary_matches_generated_resources() {
-        let configuration =
-            DeterministicCircuitConfig::builder(6, 5)
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(6, 5)
+            .build()
+            .expect("configuration must be valid");
 
-        let generator =
-            DeterministicCircuitGenerator::new();
+        let generator = DeterministicCircuitGenerator::new();
 
-        let (benchmark, summary) =
-            generator
-                .generate_with_summary(&configuration)
-                .expect("generation must succeed");
+        let (benchmark, summary) = generator
+            .generate_with_summary(&configuration)
+            .expect("generation must succeed");
 
-        let resources =
-            benchmark.resources();
+        let resources = benchmark.resources();
 
-        assert_eq!(
-            summary.qubits,
-            resources.qubits()
-        );
+        assert_eq!(summary.qubits, resources.qubits());
 
-        assert_eq!(
-            summary.operations,
-            resources.operations()
-        );
+        assert_eq!(summary.operations, resources.operations());
 
         assert_eq!(
             summary.single_qubit_operations,
             resources.single_qubit_gates()
         );
 
-        assert_eq!(
-            summary.two_qubit_operations,
-            resources.two_qubit_gates()
-        );
+        assert_eq!(summary.two_qubit_operations, resources.two_qubit_gates());
 
-        assert_eq!(
-            summary.requested_depth,
-            configuration.depth()
-        );
+        assert_eq!(summary.requested_depth, configuration.depth());
     }
 
     #[test]
     fn generated_benchmark_has_generation_metadata() {
-        let configuration =
-            DeterministicCircuitConfig::builder(4, 4)
-                .benchmark_id("deterministic_test")
-                .experiment_id("experiment_001")
-                .case_id("case_001")
-                .seed(1234)
-                .role(
-                    BenchmarkCircuitRole::Trial,
-                )
-                .build()
-                .expect("configuration must be valid");
+        let configuration = DeterministicCircuitConfig::builder(4, 4)
+            .benchmark_id("deterministic_test")
+            .experiment_id("experiment_001")
+            .case_id("case_001")
+            .seed(1234)
+            .role(BenchmarkCircuitRole::Trial)
+            .build()
+            .expect("configuration must be valid");
 
-        let benchmark =
-            DeterministicCircuitGenerator::new()
-                .generate(&configuration)
-                .expect("generation must succeed");
+        let benchmark = DeterministicCircuitGenerator::new()
+            .generate(&configuration)
+            .expect("generation must succeed");
 
-        assert_eq!(
-            benchmark.benchmark_id(),
-            "deterministic_test"
-        );
+        assert_eq!(benchmark.benchmark_id(), "deterministic_test");
 
-        assert_eq!(
-            benchmark.experiment_id(),
-            "experiment_001"
-        );
+        assert_eq!(benchmark.experiment_id(), "experiment_001");
 
-        assert_eq!(
-            benchmark.case_id(),
-            Some("case_001")
-        );
+        assert_eq!(benchmark.case_id(), Some("case_001"));
 
-        assert_eq!(
-            benchmark.role(),
-            BenchmarkCircuitRole::Trial
-        );
+        assert_eq!(benchmark.role(), BenchmarkCircuitRole::Trial);
 
-        assert_eq!(
-            benchmark.generation().seed(),
-            1234
-        );
+        assert_eq!(benchmark.generation().seed(), 1234);
     }
 }

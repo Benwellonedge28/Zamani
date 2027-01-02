@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -156,21 +155,11 @@ use std::error::Error;
 
 use crate::compiler_types::CompilerConfig;
 
-use super::config::{
-    validate_compiler_config,
-    ConfigurationError,
-    ConfigurationValidationMode,
-};
+use super::config::{validate_compiler_config, ConfigurationError, ConfigurationValidationMode};
 
-use super::policy::{
-    PolicyDocument,
-    PolicyValidationError,
-};
+use super::policy::{PolicyDocument, PolicyValidationError};
 
-use super::target::{
-    TargetDescriptor,
-    TargetError,
-};
+use super::target::{TargetDescriptor, TargetError};
 
 // ============================================================================
 // API VERSION
@@ -209,10 +198,7 @@ pub enum ValidationComponent {
 }
 
 impl fmt::Display for ValidationComponent {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let name = match self {
             Self::CompilerConfiguration => "compiler configuration",
             Self::TargetDescriptor => "target descriptor",
@@ -264,10 +250,7 @@ pub enum ValidationCause {
 }
 
 impl fmt::Display for ValidationCause {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CompilerConfiguration(error) => {
                 write!(formatter, "{error}")
@@ -307,20 +290,14 @@ pub enum ValidationInputError {
 }
 
 impl fmt::Display for ValidationInputError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyText { field } => {
                 write!(formatter, "{field} cannot be empty")
             }
 
             Self::ControlCharacter { field } => {
-                write!(
-                    formatter,
-                    "{field} cannot contain control characters"
-                )
+                write!(formatter, "{field} cannot contain control characters")
             }
         }
     }
@@ -328,10 +305,7 @@ impl fmt::Display for ValidationInputError {
 
 impl Error for ValidationInputError {}
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ValidationInputError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), ValidationInputError> {
     if value.trim().is_empty() {
         return Err(ValidationInputError::EmptyText { field });
     }
@@ -503,10 +477,7 @@ impl ConfigurationValidationReport {
     }
 
     /// Adds a finding while preserving insertion order.
-    pub fn push(
-        &mut self,
-        finding: ValidationFinding,
-    ) {
+    pub fn push(&mut self, finding: ValidationFinding) {
         self.findings.push(finding);
     }
 
@@ -525,25 +496,19 @@ impl ConfigurationValidationReport {
     /// Returns whether the report contains an error.
     #[must_use]
     pub fn has_errors(&self) -> bool {
-        self.findings
-            .iter()
-            .any(ValidationFinding::is_error)
+        self.findings.iter().any(ValidationFinding::is_error)
     }
 
     /// Returns whether the report contains warnings.
     #[must_use]
     pub fn has_warnings(&self) -> bool {
-        self.findings
-            .iter()
-            .any(ValidationFinding::is_warning)
+        self.findings.iter().any(ValidationFinding::is_warning)
     }
 
     /// Returns whether the report contains informational findings.
     #[must_use]
     pub fn has_information(&self) -> bool {
-        self.findings
-            .iter()
-            .any(ValidationFinding::is_information)
+        self.findings.iter().any(ValidationFinding::is_information)
     }
 
     /// Returns the total number of findings.
@@ -593,9 +558,7 @@ impl ConfigurationValidationReport {
     ///
     /// Warnings and informational findings are retained in a successful
     /// report. Any error produces a failure containing the complete report.
-    pub fn into_result(
-        self,
-    ) -> Result<Self, ConfigurationValidationFailure> {
+    pub fn into_result(self) -> Result<Self, ConfigurationValidationFailure> {
         if self.has_errors() {
             Err(ConfigurationValidationFailure::from_report(self))
         } else {
@@ -618,9 +581,7 @@ pub struct ConfigurationValidationFailure {
 }
 
 impl ConfigurationValidationFailure {
-    fn from_report(
-        report: ConfigurationValidationReport,
-    ) -> Self {
+    fn from_report(report: ConfigurationValidationReport) -> Self {
         Self { report }
     }
 
@@ -638,10 +599,7 @@ impl ConfigurationValidationFailure {
 }
 
 impl fmt::Display for ConfigurationValidationFailure {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "compiler configuration validation failed with {} error(s)",
@@ -698,10 +656,7 @@ pub struct ConfigurationValidationRequest<'a> {
 impl<'a> ConfigurationValidationRequest<'a> {
     /// Creates an aggregate validation request.
     #[must_use]
-    pub fn new(
-        compiler_config: &'a CompilerConfig,
-        mode: ConfigurationValidationMode,
-    ) -> Self {
+    pub fn new(compiler_config: &'a CompilerConfig, mode: ConfigurationValidationMode) -> Self {
         Self {
             compiler_config,
             mode,
@@ -715,10 +670,7 @@ impl<'a> ConfigurationValidationRequest<'a> {
     /// This does not establish compatibility with the legacy target field
     /// or prove that the target is available.
     #[must_use]
-    pub fn with_target_descriptor(
-        mut self,
-        target_descriptor: &'a TargetDescriptor,
-    ) -> Self {
+    pub fn with_target_descriptor(mut self, target_descriptor: &'a TargetDescriptor) -> Self {
         self.target_descriptor = Some(target_descriptor);
         self
     }
@@ -728,10 +680,7 @@ impl<'a> ConfigurationValidationRequest<'a> {
     /// Structural validation does not establish authorization or prove
     /// that every policy expression has been semantically evaluated.
     #[must_use]
-    pub fn with_policy_document(
-        mut self,
-        policy_document: &'a PolicyDocument,
-    ) -> Self {
+    pub fn with_policy_document(mut self, policy_document: &'a PolicyDocument) -> Self {
         self.policy_document = Some(policy_document);
         self
     }
@@ -752,10 +701,7 @@ impl<'a> ConfigurationValidationRequest<'a> {
     /// Result, so this method collects one error per failing contract.
     pub fn validate(
         &self,
-    ) -> Result<
-        ConfigurationValidationReport,
-        ConfigurationValidationFailure,
-    > {
+    ) -> Result<ConfigurationValidationReport, ConfigurationValidationFailure> {
         let mut report = ConfigurationValidationReport::new();
 
         self.validate_compiler_configuration(&mut report);
@@ -765,47 +711,29 @@ impl<'a> ConfigurationValidationRequest<'a> {
         report.into_result()
     }
 
-    fn validate_compiler_configuration(
-        &self,
-        report: &mut ConfigurationValidationReport,
-    ) {
-        if let Err(error) = validate_compiler_config(
-            self.compiler_config,
-            self.mode,
-        ) {
-            report.push(
-                finding_from_configuration_error(error),
-            );
+    fn validate_compiler_configuration(&self, report: &mut ConfigurationValidationReport) {
+        if let Err(error) = validate_compiler_config(self.compiler_config, self.mode) {
+            report.push(finding_from_configuration_error(error));
         }
     }
 
-    fn validate_target_descriptor(
-        &self,
-        report: &mut ConfigurationValidationReport,
-    ) {
+    fn validate_target_descriptor(&self, report: &mut ConfigurationValidationReport) {
         let Some(target) = self.target_descriptor else {
             return;
         };
 
         if let Err(error) = target.validate() {
-            report.push(
-                finding_from_target_error(error),
-            );
+            report.push(finding_from_target_error(error));
         }
     }
 
-    fn validate_policy_document(
-        &self,
-        report: &mut ConfigurationValidationReport,
-    ) {
+    fn validate_policy_document(&self, report: &mut ConfigurationValidationReport) {
         let Some(policy) = self.policy_document else {
             return;
         };
 
         if let Err(error) = policy.validate() {
-            report.push(
-                finding_from_policy_error(error),
-            );
+            report.push(finding_from_policy_error(error));
         }
     }
 }
@@ -814,25 +742,17 @@ impl<'a> ConfigurationValidationRequest<'a> {
 // ERROR ADAPTATION
 // ============================================================================
 
-fn finding_from_configuration_error(
-    error: ConfigurationError,
-) -> ValidationFinding {
+fn finding_from_configuration_error(error: ConfigurationError) -> ValidationFinding {
     let code = match &error {
-        ConfigurationError::MissingTarget => {
-            "compiler.configuration.target_missing"
-        }
+        ConfigurationError::MissingTarget => "compiler.configuration.target_missing",
 
-        ConfigurationError::InvalidTarget { .. } => {
-            "compiler.configuration.target_invalid"
-        }
+        ConfigurationError::InvalidTarget { .. } => "compiler.configuration.target_invalid",
 
         ConfigurationError::UnsupportedOptimization { .. } => {
             "compiler.configuration.optimization_unsupported"
         }
 
-        ConfigurationError::InvalidValue { .. } => {
-            "compiler.configuration.value_invalid"
-        }
+        ConfigurationError::InvalidValue { .. } => "compiler.configuration.value_invalid",
     };
 
     ValidationFinding::from_cause(
@@ -842,45 +762,25 @@ fn finding_from_configuration_error(
     )
 }
 
-fn finding_from_target_error(
-    error: TargetError,
-) -> ValidationFinding {
+fn finding_from_target_error(error: TargetError) -> ValidationFinding {
     let code = match &error {
-        TargetError::EmptyField { .. } => {
-            "compiler.target.empty_field"
-        }
+        TargetError::EmptyField { .. } => "compiler.target.empty_field",
 
-        TargetError::ControlCharacter { .. } => {
-            "compiler.target.control_character"
-        }
+        TargetError::ControlCharacter { .. } => "compiler.target.control_character",
 
-        TargetError::InvalidIdentifier { .. } => {
-            "compiler.target.invalid_identifier"
-        }
+        TargetError::InvalidIdentifier { .. } => "compiler.target.invalid_identifier",
 
-        TargetError::InvalidDecimal { .. } => {
-            "compiler.target.invalid_decimal"
-        }
+        TargetError::InvalidDecimal { .. } => "compiler.target.invalid_decimal",
 
-        TargetError::InvalidTargetTriple { .. } => {
-            "compiler.target.invalid_triple"
-        }
+        TargetError::InvalidTargetTriple { .. } => "compiler.target.invalid_triple",
 
-        TargetError::DuplicateProperty { .. } => {
-            "compiler.target.duplicate_property"
-        }
+        TargetError::DuplicateProperty { .. } => "compiler.target.duplicate_property",
 
-        TargetError::UnqualifiedExtension { .. } => {
-            "compiler.target.unqualified_extension"
-        }
+        TargetError::UnqualifiedExtension { .. } => "compiler.target.unqualified_extension",
 
-        TargetError::UnsupportedApiVersion { .. } => {
-            "compiler.target.unsupported_api_version"
-        }
+        TargetError::UnsupportedApiVersion { .. } => "compiler.target.unsupported_api_version",
 
-        TargetError::InvalidLegacyTarget { .. } => {
-            "compiler.target.invalid_legacy_target"
-        }
+        TargetError::InvalidLegacyTarget { .. } => "compiler.target.invalid_legacy_target",
     };
 
     ValidationFinding::from_cause(
@@ -890,37 +790,21 @@ fn finding_from_target_error(
     )
 }
 
-fn finding_from_policy_error(
-    error: PolicyValidationError,
-) -> ValidationFinding {
+fn finding_from_policy_error(error: PolicyValidationError) -> ValidationFinding {
     let code = match &error {
-        PolicyValidationError::EmptyIdentifier => {
-            "compiler.policy.empty_identifier"
-        }
+        PolicyValidationError::EmptyIdentifier => "compiler.policy.empty_identifier",
 
-        PolicyValidationError::EmptyExpression => {
-            "compiler.policy.empty_expression"
-        }
+        PolicyValidationError::EmptyExpression => "compiler.policy.empty_expression",
 
-        PolicyValidationError::EmptyPropertyKey => {
-            "compiler.policy.empty_property_key"
-        }
+        PolicyValidationError::EmptyPropertyKey => "compiler.policy.empty_property_key",
 
-        PolicyValidationError::ControlCharacter { .. } => {
-            "compiler.policy.control_character"
-        }
+        PolicyValidationError::ControlCharacter { .. } => "compiler.policy.control_character",
 
-        PolicyValidationError::ExpressionRequired { .. } => {
-            "compiler.policy.expression_required"
-        }
+        PolicyValidationError::ExpressionRequired { .. } => "compiler.policy.expression_required",
 
-        PolicyValidationError::InvalidRuleAction { .. } => {
-            "compiler.policy.invalid_rule_action"
-        }
+        PolicyValidationError::InvalidRuleAction { .. } => "compiler.policy.invalid_rule_action",
 
-        PolicyValidationError::SelfComposition { .. } => {
-            "compiler.policy.self_composition"
-        }
+        PolicyValidationError::SelfComposition { .. } => "compiler.policy.self_composition",
 
         PolicyValidationError::DuplicateCompositionReference { .. } => {
             "compiler.policy.duplicate_composition_reference"
@@ -947,10 +831,7 @@ fn finding_from_policy_error(
 pub fn validate_compilation_configuration(
     config: &CompilerConfig,
     mode: ConfigurationValidationMode,
-) -> Result<
-    ConfigurationValidationReport,
-    ConfigurationValidationFailure,
-> {
+) -> Result<ConfigurationValidationReport, ConfigurationValidationFailure> {
     ConfigurationValidationRequest::new(config, mode).validate()
 }
 
@@ -972,12 +853,8 @@ pub fn validate_compilation_configuration_with_contracts(
     mode: ConfigurationValidationMode,
     target_descriptor: Option<&TargetDescriptor>,
     policy_document: Option<&PolicyDocument>,
-) -> Result<
-    ConfigurationValidationReport,
-    ConfigurationValidationFailure,
-> {
-    let mut request =
-        ConfigurationValidationRequest::new(config, mode);
+) -> Result<ConfigurationValidationReport, ConfigurationValidationFailure> {
+    let mut request = ConfigurationValidationRequest::new(config, mode);
 
     if let Some(target) = target_descriptor {
         request = request.with_target_descriptor(target);
@@ -996,14 +873,8 @@ pub fn validate_compilation_configuration_with_contracts(
 /// This does not prove that every requested optimization is implemented,
 /// available or semantically legal for every IR dialect.
 #[must_use]
-pub fn is_production_configuration_accepted(
-    config: &CompilerConfig,
-) -> bool {
-    validate_compiler_config(
-        config,
-        ConfigurationValidationMode::Production,
-    )
-    .is_ok()
+pub fn is_production_configuration_accepted(config: &CompilerConfig) -> bool {
+    validate_compiler_config(config, ConfigurationValidationMode::Production).is_ok()
 }
 
 // ============================================================================
@@ -1016,46 +887,30 @@ mod tests {
 
     use crate::compiler::configuration::config::CompilerConfigBuilder;
     use crate::compiler::configuration::policy::{
-        PolicyAction,
-        PolicyDirective,
-        PolicyDirectiveKind,
-        PolicyDocument,
-        PolicyId,
-        PolicyExpression,
-        PolicyRule,
+        PolicyAction, PolicyDirective, PolicyDirectiveKind, PolicyDocument, PolicyExpression,
+        PolicyId, PolicyRule,
     };
-    use crate::compiler::configuration::target::{
-        TargetDescriptor,
-        TargetId,
-    };
-    use crate::compiler_types::{
-        CompilationTarget,
-        OptimizationLevel,
-    };
+    use crate::compiler::configuration::target::{TargetDescriptor, TargetId};
+    use crate::compiler_types::{CompilationTarget, OptimizationLevel};
 
     fn valid_config() -> CompilerConfig {
-        CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .verify(true)
-        .build()
-        .expect("test configuration should be valid")
+        CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .verify(true)
+            .build()
+            .expect("test configuration should be valid")
     }
 
     fn production_config() -> CompilerConfig {
-        CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .optimization_level(OptimizationLevel::Basic)
-        .verify(true)
-        .build()
-        .expect("test production configuration should be valid")
+        CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .optimization_level(OptimizationLevel::Basic)
+            .verify(true)
+            .build()
+            .expect("test production configuration should be valid")
     }
 
     fn valid_target_descriptor() -> TargetDescriptor {
         TargetDescriptor::builder(
-            TargetId::new("test:portable-target")
-                .expect("test target ID should be valid"),
+            TargetId::new("test:portable-target").expect("test target ID should be valid"),
             "Test portable target",
         )
         .build()
@@ -1063,18 +918,12 @@ mod tests {
     }
 
     fn valid_policy_document() -> PolicyDocument {
-        PolicyDocument::new(
-            PolicyId::new("test::policy")
-                .expect("test policy ID should be valid"),
-        )
+        PolicyDocument::new(PolicyId::new("test::policy").expect("test policy ID should be valid"))
     }
 
     #[test]
     fn validation_api_version_is_nonzero() {
-        assert_ne!(
-            CONFIGURATION_VALIDATION_API_VERSION,
-            0
-        );
+        assert_ne!(CONFIGURATION_VALIDATION_API_VERSION, 0);
     }
 
     #[test]
@@ -1198,11 +1047,9 @@ mod tests {
     fn standard_configuration_validation_accepts_basic_config() {
         let config = valid_config();
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .expect("standard configuration should validate");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Standard)
+                .expect("standard configuration should validate");
 
         assert!(report.is_valid());
     }
@@ -1211,30 +1058,24 @@ mod tests {
     fn production_configuration_validation_accepts_basic_config() {
         let config = production_config();
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Production,
-        )
-        .expect("production configuration should validate");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Production)
+                .expect("production configuration should validate");
 
         assert!(report.is_valid());
     }
 
     #[test]
     fn production_validation_preserves_structured_error_cause() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .optimization_level(OptimizationLevel::UltraAGI)
-        .verify(true)
-        .build()
-        .expect("standard configuration construction should succeed");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .optimization_level(OptimizationLevel::UltraAGI)
+            .verify(true)
+            .build()
+            .expect("standard configuration construction should succeed");
 
-        let failure = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Production,
-        )
-        .expect_err("production validation should reject this setting");
+        let failure =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Production)
+                .expect_err("production validation should reject this setting");
 
         assert_eq!(failure.report().error_count(), 1);
 
@@ -1255,37 +1096,29 @@ mod tests {
 
     #[test]
     fn standard_validation_preserves_legacy_optimization_compatibility() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .optimization_level(OptimizationLevel::UltraAGI)
-        .verify(true)
-        .build()
-        .expect("standard configuration construction should succeed");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .optimization_level(OptimizationLevel::UltraAGI)
+            .verify(true)
+            .build()
+            .expect("standard configuration construction should succeed");
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .expect("standard validation should preserve compatibility");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Standard)
+                .expect("standard validation should preserve compatibility");
 
         assert!(report.is_valid());
     }
 
     #[test]
     fn disabled_verification_is_not_misreported_as_pipeline_failure() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .verify(false)
-        .build()
-        .expect("test configuration should be valid");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .verify(false)
+            .build()
+            .expect("test configuration should be valid");
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Production,
-        )
-        .expect("the configuration validator should not infer pipeline behavior");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Production)
+                .expect("the configuration validator should not infer pipeline behavior");
 
         assert!(report.is_valid());
         assert!(!report.has_warnings());
@@ -1296,13 +1129,11 @@ mod tests {
         let config = valid_config();
         let target = valid_target_descriptor();
 
-        let report = ConfigurationValidationRequest::new(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .with_target_descriptor(&target)
-        .validate()
-        .expect("valid target descriptor should pass");
+        let report =
+            ConfigurationValidationRequest::new(&config, ConfigurationValidationMode::Standard)
+                .with_target_descriptor(&target)
+                .validate()
+                .expect("valid target descriptor should pass");
 
         assert!(report.is_valid());
     }
@@ -1312,13 +1143,11 @@ mod tests {
         let config = valid_config();
         let policy = valid_policy_document();
 
-        let report = ConfigurationValidationRequest::new(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .with_policy_document(&policy)
-        .validate()
-        .expect("valid policy document should pass");
+        let report =
+            ConfigurationValidationRequest::new(&config, ConfigurationValidationMode::Standard)
+                .with_policy_document(&policy)
+                .validate()
+                .expect("valid policy document should pass");
 
         assert!(report.is_valid());
     }
@@ -1329,30 +1158,22 @@ mod tests {
 
         let mut policy = valid_policy_document();
 
-        let expression = PolicyExpression::new("true")
-            .expect("test expression should be valid");
+        let expression = PolicyExpression::new("true").expect("test expression should be valid");
 
-        let action = PolicyAction::Directive(
-            PolicyDirective::with_expression(
-                PolicyDirectiveKind::Requirement,
-                expression,
-            ),
-        );
+        let action = PolicyAction::Directive(PolicyDirective::with_expression(
+            PolicyDirectiveKind::Requirement,
+            expression,
+        ));
 
-        let condition = PolicyExpression::new("condition")
-            .expect("test condition should be valid");
+        let condition = PolicyExpression::new("condition").expect("test condition should be valid");
 
-        policy.add_rule(
-            PolicyRule::new(condition, action),
-        );
+        policy.add_rule(PolicyRule::new(condition, action));
 
-        let failure = ConfigurationValidationRequest::new(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .with_policy_document(&policy)
-        .validate()
-        .expect_err("a requirement is not a valid conditional rule action");
+        let failure =
+            ConfigurationValidationRequest::new(&config, ConfigurationValidationMode::Standard)
+                .with_policy_document(&policy)
+                .validate()
+                .expect_err("a requirement is not a valid conditional rule action");
 
         let finding = failure
             .report()
@@ -1360,10 +1181,7 @@ mod tests {
             .next()
             .expect("policy finding should exist");
 
-        assert_eq!(
-            finding.code(),
-            "compiler.policy.invalid_rule_action"
-        );
+        assert_eq!(finding.code(), "compiler.policy.invalid_rule_action");
 
         assert!(matches!(
             finding.cause(),
@@ -1394,11 +1212,9 @@ mod tests {
     fn missing_optional_target_is_not_a_validation_error() {
         let config = valid_config();
 
-        let report = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .expect("target descriptor is optional at this phase");
+        let report =
+            validate_compilation_configuration(&config, ConfigurationValidationMode::Standard)
+                .expect("target descriptor is optional at this phase");
 
         assert!(report.is_valid());
     }
@@ -1411,11 +1227,8 @@ mod tests {
         let original_level = config.opt_level.clone();
         let original_verify = config.verify;
 
-        let _ = validate_compilation_configuration(
-            &config,
-            ConfigurationValidationMode::Standard,
-        )
-        .expect("configuration should validate");
+        let _ = validate_compilation_configuration(&config, ConfigurationValidationMode::Standard)
+            .expect("configuration should validate");
 
         assert_eq!(config.target, original_target);
         assert_eq!(config.opt_level, original_level);
@@ -1426,12 +1239,10 @@ mod tests {
     fn production_acceptance_helper_uses_canonical_config_validator() {
         let accepted = production_config();
 
-        let rejected = CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .optimization_level(OptimizationLevel::UltraAGI)
-        .build()
-        .expect("standard configuration construction should succeed");
+        let rejected = CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .optimization_level(OptimizationLevel::UltraAGI)
+            .build()
+            .expect("standard configuration construction should succeed");
 
         assert!(is_production_configuration_accepted(&accepted));
         assert!(!is_production_configuration_accepted(&rejected));

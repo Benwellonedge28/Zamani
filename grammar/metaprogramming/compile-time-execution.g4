@@ -460,7 +460,7 @@ compileTimeEvaluationStatement
  */
 
 compileTimeValueBinding
-    : identifier ASSIGN expression SEMI?
+    : identifier ASSIGN expression SEMICOLON?
     ;
 
 
@@ -529,8 +529,8 @@ generateKeyword
 
 compileTimeExecutionSequence
     : compileTimeSequenceElement
-      (SEMI compileTimeSequenceElement)*
-      SEMI?
+      (SEMICOLON compileTimeSequenceElement)*
+      SEMICOLON?
     ;
 
 compileTimeSequenceElement
@@ -723,7 +723,7 @@ compileTimeConditionalBody
 
 compileTimeAssertion
     : ASSERT LPAREN expression RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 

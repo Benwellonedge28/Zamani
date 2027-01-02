@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -74,17 +73,11 @@ use std::error::Error;
 use std::fmt;
 
 use super::edges::{
-    CompilationGraphEdge,
-    CompilationGraphEdgeId,
-    CompilationGraphEdgeSet,
-    GraphEdgesError,
+    CompilationGraphEdge, CompilationGraphEdgeId, CompilationGraphEdgeSet, GraphEdgesError,
 };
 
 use super::model::{
-    CanonicalEntityRef,
-    CompilationGraph,
-    CompilationGraphNode,
-    CompilationGraphNodeId,
+    CanonicalEntityRef, CompilationGraph, CompilationGraphNode, CompilationGraphNodeId,
     GraphModelError,
 };
 
@@ -103,8 +96,7 @@ pub const COMPILATION_GRAPH_VALIDATION_SCHEMA_VERSION: u16 = 1;
 // ============================================================================
 
 /// Result type for compilation graph validation.
-pub type GraphValidationResult<T> =
-    Result<T, GraphValidationError>;
+pub type GraphValidationResult<T> = Result<T, GraphValidationError>;
 
 // ============================================================================
 // ERRORS
@@ -115,20 +107,13 @@ pub type GraphValidationResult<T> =
 #[non_exhaustive]
 pub enum GraphValidationError {
     /// The graph model is structurally invalid.
-    GraphModel {
-        source: GraphModelError,
-    },
+    GraphModel { source: GraphModelError },
 
     /// The edge set is structurally invalid.
-    GraphEdges {
-        source: GraphEdgesError,
-    },
+    GraphEdges { source: GraphEdgesError },
 
     /// The edge set belongs to another graph.
-    GraphIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    GraphIdentityMismatch { expected: String, actual: String },
 
     /// An authoritative semantic resolver rejected a graph entity.
     EntitySemanticInvalid {
@@ -148,19 +133,14 @@ pub enum GraphValidationError {
 
     /// The authoritative semantic representation requires a relationship
     /// that is missing or represented incorrectly.
-    RequiredRelationshipsInvalid {
-        reason: String,
-    },
+    RequiredRelationshipsInvalid { reason: String },
 
     /// An internal validation accounting operation overflowed.
     SizeOverflow,
 }
 
 impl fmt::Display for GraphValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::GraphModel { source } => {
                 write!(
@@ -176,10 +156,7 @@ impl fmt::Display for GraphValidationError {
                 )
             }
 
-            Self::GraphIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::GraphIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "edge set belongs to graph '{actual}', \
@@ -214,9 +191,7 @@ impl fmt::Display for GraphValidationError {
                 )
             }
 
-            Self::RequiredRelationshipsInvalid {
-                reason,
-            } => {
+            Self::RequiredRelationshipsInvalid { reason } => {
                 write!(
                     formatter,
                     "required compilation graph relationships are invalid: \
@@ -225,9 +200,7 @@ impl fmt::Display for GraphValidationError {
             }
 
             Self::SizeOverflow => {
-                formatter.write_str(
-                    "compilation graph validation accounting overflowed",
-                )
+                formatter.write_str("compilation graph validation accounting overflowed")
             }
         }
     }
@@ -426,8 +399,7 @@ impl CompilationGraphValidationReport {
     /// requires semantic verification.
     #[must_use]
     pub fn requires_semantic_validation(&self) -> bool {
-        self.structural_validation_completed
-            && !self.is_fully_semantically_valid()
+        self.structural_validation_completed && !self.is_fully_semantically_valid()
     }
 }
 
@@ -468,23 +440,13 @@ impl CompilationGraphValidator {
         graph.validate()?;
         edges.validate_against(graph)?;
 
-        let validated_nodes =
-            Self::usize_to_u128(graph.node_count())?;
+        let validated_nodes = Self::usize_to_u128(graph.node_count())?;
 
-        let validated_edges =
-            Self::usize_to_u128(edges.edge_count())?;
+        let validated_edges = Self::usize_to_u128(edges.edge_count())?;
 
-        let unresolved_entities =
-            graph.nodes()
-                .iter()
-                .map(|node| node.id().clone())
-                .collect();
+        let unresolved_entities = graph.nodes().iter().map(|node| node.id().clone()).collect();
 
-        let unresolved_edges =
-            edges.edges()
-                .iter()
-                .map(|edge| edge.id().clone())
-                .collect();
+        let unresolved_edges = edges.edges().iter().map(|edge| edge.id().clone()).collect();
 
         Ok(CompilationGraphValidationReport {
             graph_id: graph.id().to_string(),
@@ -523,56 +485,47 @@ impl CompilationGraphValidator {
         //
         // A semantic resolver must never be allowed to turn an invalid
         // graph structure into a successful result.
-        let mut report =
-            Self::validate_structure(graph, edges)?;
+        let mut report = Self::validate_structure(graph, edges)?;
 
         // Resolve graph nodes in declaration order.
         for node in graph.nodes() {
             resolver
                 .validate_entity(node, node.entity())
-                .map_err(|reason| {
-                    GraphValidationError::EntitySemanticInvalid {
-                        node_id: node.id().to_string(),
-                        authority: node.entity().authority().to_owned(),
-                        entity_kind: node.entity().entity_kind().to_owned(),
-                        entity_id: node.entity().entity_id().to_owned(),
-                        reason,
-                    }
+                .map_err(|reason| GraphValidationError::EntitySemanticInvalid {
+                    node_id: node.id().to_string(),
+                    authority: node.entity().authority().to_owned(),
+                    entity_kind: node.entity().entity_kind().to_owned(),
+                    entity_id: node.entity().entity_id().to_owned(),
+                    reason,
                 })?;
 
-            report.resolved_entities =
-                report.resolved_entities
-                    .checked_add(1)
-                    .ok_or(GraphValidationError::SizeOverflow)?;
+            report.resolved_entities = report
+                .resolved_entities
+                .checked_add(1)
+                .ok_or(GraphValidationError::SizeOverflow)?;
         }
 
         // Resolve edges in declaration order.
         for edge in edges.edges() {
-            resolver
-                .validate_edge(graph, edge)
-                .map_err(|reason| {
-                    GraphValidationError::EdgeSemanticInvalid {
-                        edge_id: edge.id().to_string(),
-                        edge_kind: edge.kind().as_str().to_owned(),
-                        reason,
-                    }
-                })?;
+            resolver.validate_edge(graph, edge).map_err(|reason| {
+                GraphValidationError::EdgeSemanticInvalid {
+                    edge_id: edge.id().to_string(),
+                    edge_kind: edge.kind().as_str().to_owned(),
+                    reason,
+                }
+            })?;
 
-            report.resolved_edges =
-                report.resolved_edges
-                    .checked_add(1)
-                    .ok_or(GraphValidationError::SizeOverflow)?;
+            report.resolved_edges = report
+                .resolved_edges
+                .checked_add(1)
+                .ok_or(GraphValidationError::SizeOverflow)?;
         }
 
         // Structural presence of edges does not prove completeness.
         // The owning semantic authority must verify required relationships.
         resolver
             .validate_required_relationships(graph, edges)
-            .map_err(|reason| {
-                GraphValidationError::RequiredRelationshipsInvalid {
-                    reason,
-                }
-            })?;
+            .map_err(|reason| GraphValidationError::RequiredRelationshipsInvalid { reason })?;
 
         report.unresolved_entities.clear();
         report.unresolved_edges.clear();
@@ -593,32 +546,22 @@ impl CompilationGraphValidator {
         edges: &CompilationGraphEdgeSet,
         resolver: &dyn CompilationGraphSemanticResolver,
     ) -> GraphValidationResult<()> {
-        let report =
-            Self::validate_with_resolver(
-                graph,
-                edges,
-                resolver,
-            )?;
+        let report = Self::validate_with_resolver(graph, edges, resolver)?;
 
         if !report.is_fully_semantically_valid() {
-            return Err(
-                GraphValidationError::RequiredRelationshipsInvalid {
-                    reason: String::from(
-                        "semantic validation did not establish \
+            return Err(GraphValidationError::RequiredRelationshipsInvalid {
+                reason: String::from(
+                    "semantic validation did not establish \
                          all required validation guarantees",
-                    ),
-                },
-            );
+                ),
+            });
         }
 
         Ok(())
     }
 
-    fn usize_to_u128(
-        value: usize,
-    ) -> GraphValidationResult<u128> {
-        u128::try_from(value)
-            .map_err(|_| GraphValidationError::SizeOverflow)
+    fn usize_to_u128(value: usize) -> GraphValidationResult<u128> {
+        u128::try_from(value).map_err(|_| GraphValidationError::SizeOverflow)
     }
 }
 
@@ -631,10 +574,7 @@ pub fn validate_compilation_graph(
     graph: &CompilationGraph,
     edges: &CompilationGraphEdgeSet,
 ) -> GraphValidationResult<CompilationGraphValidationReport> {
-    CompilationGraphValidator::validate_structure(
-        graph,
-        edges,
-    )
+    CompilationGraphValidator::validate_structure(graph, edges)
 }
 
 /// Validate the structural and semantic integrity of a compilation graph
@@ -644,11 +584,7 @@ pub fn validate_compilation_graph_with_resolver(
     edges: &CompilationGraphEdgeSet,
     resolver: &dyn CompilationGraphSemanticResolver,
 ) -> GraphValidationResult<CompilationGraphValidationReport> {
-    CompilationGraphValidator::validate_with_resolver(
-        graph,
-        edges,
-        resolver,
-    )
+    CompilationGraphValidator::validate_with_resolver(graph, edges, resolver)
 }
 
 // ============================================================================
@@ -661,18 +597,12 @@ mod tests {
 
     #[test]
     fn validation_api_version_is_nonzero() {
-        assert_ne!(
-            COMPILATION_GRAPH_VALIDATION_API_VERSION,
-            0
-        );
+        assert_ne!(COMPILATION_GRAPH_VALIDATION_API_VERSION, 0);
     }
 
     #[test]
     fn validation_schema_version_is_nonzero() {
-        assert_ne!(
-            COMPILATION_GRAPH_VALIDATION_SCHEMA_VERSION,
-            0
-        );
+        assert_ne!(COMPILATION_GRAPH_VALIDATION_SCHEMA_VERSION, 0);
     }
 
     #[test]
@@ -739,10 +669,8 @@ mod tests {
 
     #[test]
     fn unresolved_entities_prevent_full_semantic_validity() {
-        let unresolved = CompilationGraphNodeId::new(
-            "node-unresolved",
-        )
-        .expect("valid node identity");
+        let unresolved =
+            CompilationGraphNodeId::new("node-unresolved").expect("valid node identity");
 
         let report = CompilationGraphValidationReport {
             graph_id: String::from("graph"),
@@ -765,10 +693,8 @@ mod tests {
 
     #[test]
     fn unresolved_edges_prevent_full_semantic_validity() {
-        let unresolved = CompilationGraphEdgeId::new(
-            "edge-unresolved",
-        )
-        .expect("valid edge identity");
+        let unresolved =
+            CompilationGraphEdgeId::new("edge-unresolved").expect("valid edge identity");
 
         let report = CompilationGraphValidationReport {
             graph_id: String::from("graph"),

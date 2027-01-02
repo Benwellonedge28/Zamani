@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -129,7 +128,7 @@ use super::to_zuir::ZuirCanonical;
 /// assert_eq!(received.id(), id);
 /// ```
 #[must_use = "the returned canonical entity must be used"]
-pub fn from_zuir<T: ZuirCanonical>(entity: T) -> T {
+pub const fn from_zuir<T: ZuirCanonical>(entity: T) -> T {
     entity
 }
 
@@ -140,7 +139,7 @@ pub fn from_zuir<T: ZuirCanonical>(entity: T) -> T {
 ///
 /// No clone, allocation, graph traversal, or identity remapping occurs.
 #[must_use]
-pub fn as_zcir<T: ZuirCanonical>(entity: &T) -> &T {
+pub const fn as_zcir<T: ZuirCanonical>(entity: &T) -> &T {
     entity
 }
 
@@ -153,7 +152,7 @@ pub fn as_zcir<T: ZuirCanonical>(entity: &T) -> &T {
 /// The caller is responsible for re-verifying the affected IR wherever
 /// the mutation may invalidate previously established verification results.
 #[must_use]
-pub fn as_zcir_mut<T: ZuirCanonical>(entity: &mut T) -> &mut T {
+pub const fn as_zcir_mut<T: ZuirCanonical>(entity: &mut T) -> &mut T {
     entity
 }
 
@@ -211,7 +210,7 @@ mod tests {
     #[test]
     fn conversion_preserves_block_structure() {
         let id = block_id(4);
-        let mut block = ZuirBlock::new(id);
+        let block = ZuirBlock::new(id);
 
         block
             .validate()

@@ -1,5 +1,3 @@
-"src/quantum/optimization/structure/conditional.rs"
-
 //! Zamani Quantum Optimization — Conditional Control-Flow Structure
 //!
 //! Production-grade representation and analysis contracts for conditional
@@ -14,7 +12,7 @@
 //! quantum::frontend
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! quantum::optimization::circuit
@@ -48,7 +46,7 @@
 //!
 //! The authoritative quantum representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! and the optimizer's canonical access layer remains:
 //!
@@ -426,10 +424,7 @@ impl fmt::Display for ConditionalError {
                 )
             }
 
-            Self::ClassicalSourceOutOfRange {
-                source,
-                available,
-            } => {
+            Self::ClassicalSourceOutOfRange { source, available } => {
                 write!(
                     formatter,
                     "{source} is outside the available classical-source range \
@@ -612,16 +607,16 @@ pub enum Predicate {
     },
 
     /// Logical negation.
-    Not(Box<Predicate>),
+    Not(Box<Self>),
 
     /// Logical conjunction.
-    All(Vec<Predicate>),
+    All(Vec<Self>),
 
     /// Logical disjunction.
-    Any(Vec<Predicate>),
+    Any(Vec<Self>),
 
     /// Exclusive-or of all operands.
-    Xor(Vec<Predicate>),
+    Xor(Vec<Self>),
 }
 
 impl Predicate {
@@ -639,19 +634,13 @@ impl Predicate {
 
     /// Creates a single-bit predicate.
     #[must_use]
-    pub const fn bit_is(
-        source: ClassicalSource,
-        value: bool,
-    ) -> Self {
+    pub const fn bit_is(source: ClassicalSource, value: bool) -> Self {
         Self::BitIs { source, value }
     }
 
     /// Creates an equality predicate.
     #[must_use]
-    pub const fn equals(
-        source: ClassicalSource,
-        value: u64,
-    ) -> Self {
+    pub const fn equals(source: ClassicalSource, value: u64) -> Self {
         Self::Compare {
             source,
             comparison: PredicateComparison::Equal,
@@ -661,10 +650,7 @@ impl Predicate {
 
     /// Creates an inequality predicate.
     #[must_use]
-    pub const fn not_equals(
-        source: ClassicalSource,
-        value: u64,
-    ) -> Self {
+    pub const fn not_equals(source: ClassicalSource, value: u64) -> Self {
         Self::Compare {
             source,
             comparison: PredicateComparison::NotEqual,
@@ -770,11 +756,7 @@ impl Predicate {
         }
 
         if result.is_empty() {
-            return if parity {
-                Self::True
-            } else {
-                Self::False
-            };
+            return if parity { Self::True } else { Self::False };
         }
 
         if parity {
@@ -801,18 +783,13 @@ impl Predicate {
             count = count.saturating_add(1);
 
             match predicate {
-                Self::True
-                | Self::False
-                | Self::BitIs { .. }
-                | Self::Compare { .. } => {}
+                Self::True | Self::False | Self::BitIs { .. } | Self::Compare { .. } => {}
 
                 Self::Not(inner) => {
                     stack.push(inner);
                 }
 
-                Self::All(children)
-                | Self::Any(children)
-                | Self::Xor(children) => {
+                Self::All(children) | Self::Any(children) | Self::Xor(children) => {
                     for child in children.iter().rev() {
                         stack.push(child);
                     }
@@ -836,18 +813,13 @@ impl Predicate {
             maximum = maximum.max(depth);
 
             match predicate {
-                Self::True
-                | Self::False
-                | Self::BitIs { .. }
-                | Self::Compare { .. } => {}
+                Self::True | Self::False | Self::BitIs { .. } | Self::Compare { .. } => {}
 
                 Self::Not(inner) => {
                     stack.push((inner, depth.saturating_add(1)));
                 }
 
-                Self::All(children)
-                | Self::Any(children)
-                | Self::Xor(children) => {
+                Self::All(children) | Self::Any(children) | Self::Xor(children) => {
                     let next_depth = depth.saturating_add(1);
 
                     for child in children.iter().rev() {
@@ -864,6 +836,7 @@ impl Predicate {
     ///
     /// The result preserves first-occurrence order and does not use a hash
     /// set, ensuring deterministic output.
+    #[must_use]
     pub fn sources(&self) -> Vec<ClassicalSource> {
         let mut result = Vec::new();
         let mut stack = vec![self];
@@ -872,8 +845,7 @@ impl Predicate {
             match predicate {
                 Self::True | Self::False => {}
 
-                Self::BitIs { source, .. }
-                | Self::Compare { source, .. } => {
+                Self::BitIs { source, .. } | Self::Compare { source, .. } => {
                     if !result.contains(source) {
                         result.push(*source);
                     }
@@ -883,9 +855,7 @@ impl Predicate {
                     stack.push(inner);
                 }
 
-                Self::All(children)
-                | Self::Any(children)
-                | Self::Xor(children) => {
+                Self::All(children) | Self::Any(children) | Self::Xor(children) => {
                     for child in children.iter().rev() {
                         stack.push(child);
                     }
@@ -910,7 +880,7 @@ impl Predicate {
 
     /// Returns whether this predicate contains runtime classical dependencies.
     #[must_use]
-    pub fn is_runtime_dependent(&self) -> bool {
+    pub const fn is_runtime_dependent(&self) -> bool {
         !matches!(self, Self::True | Self::False)
     }
 
@@ -935,10 +905,7 @@ impl Predicate {
     /// This method only returns `true` for cases that can be proven locally.
     /// Unknown relationships return `false`.
     #[must_use]
-    pub fn known_mutually_exclusive(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn known_mutually_exclusive(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::False, _) | (_, Self::False) => true,
 
@@ -971,30 +938,27 @@ impl Predicate {
     }
 
     /// Validates structural limits.
-    pub fn validate(
-        &self,
-        limits: &PredicateLimits,
-    ) -> ConditionalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A predicate exceeded a caller-provided node limit; A nested predicate exceeded a caller-provided structural limit.
+    pub fn validate(&self, limits: &PredicateLimits) -> ConditionalResult<()> {
         let nodes = self.node_count();
 
         if nodes > limits.max_nodes {
-            return Err(
-                ConditionalError::PredicateNodeLimitExceeded {
-                    nodes,
-                    maximum: limits.max_nodes,
-                },
-            );
+            return Err(ConditionalError::PredicateNodeLimitExceeded {
+                nodes,
+                maximum: limits.max_nodes,
+            });
         }
 
         let depth = self.depth();
 
         if depth > limits.max_depth {
-            return Err(
-                ConditionalError::PredicateDepthExceeded {
-                    depth,
-                    maximum: limits.max_depth,
-                },
-            );
+            return Err(ConditionalError::PredicateDepthExceeded {
+                depth,
+                maximum: limits.max_depth,
+            });
         }
 
         Ok(())
@@ -1027,10 +991,7 @@ impl Default for PredicateLimits {
 impl PredicateLimits {
     /// Creates limits with explicit values.
     #[must_use]
-    pub const fn new(
-        max_nodes: usize,
-        max_depth: usize,
-    ) -> Self {
+    pub const fn new(max_nodes: usize, max_depth: usize) -> Self {
         Self {
             max_nodes,
             max_depth,
@@ -1055,15 +1016,13 @@ pub struct BranchOperationRange {
 
 impl BranchOperationRange {
     /// Creates a validated half-open range.
-    pub fn new(
-        start: usize,
-        end: usize,
-    ) -> ConditionalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A branch contains an invalid operation range.
+    pub const fn new(start: usize, end: usize) -> ConditionalResult<Self> {
         if start > end {
-            return Err(ConditionalError::InvalidOperationRange {
-                start,
-                end,
-            });
+            return Err(ConditionalError::InvalidOperationRange { start, end });
         }
 
         Ok(Self { start, end })
@@ -1127,11 +1086,8 @@ pub struct ConditionalBranch {
 
 impl ConditionalBranch {
     /// Creates a branch.
-    pub fn new(
-        id: BranchId,
-        kind: BranchKind,
-        operations: BranchOperationRange,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(id: BranchId, kind: BranchKind, operations: BranchOperationRange) -> Self {
         Self {
             id,
             kind,
@@ -1168,10 +1124,11 @@ impl ConditionalBranch {
     /// Adds a nested conditional.
     ///
     /// Duplicate identifiers are rejected.
-    pub fn add_nested_conditional(
-        &mut self,
-        conditional: ConditionalId,
-    ) -> ConditionalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata.
+    pub fn add_nested_conditional(&mut self, conditional: ConditionalId) -> ConditionalResult<()> {
         if self.nested_conditionals.contains(&conditional) {
             return Err(ConditionalError::InvalidStructure {
                 message: "duplicate nested conditional identifier",
@@ -1192,10 +1149,7 @@ impl ConditionalBranch {
     /// Sets branch-local optimization eligibility.
     ///
     /// This does not alter semantics.
-    pub const fn set_optimizable(
-        &mut self,
-        optimizable: bool,
-    ) {
+    pub const fn set_optimizable(&mut self, optimizable: bool) {
         self.optimizable = optimizable;
     }
 }
@@ -1205,7 +1159,11 @@ impl ConditionalBranch {
 // ============================================================================
 
 /// Policy governing transformations at a conditional boundary.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ConditionalBoundaryPolicy {
     /// Whether an operation may be moved into the conditional.
     allow_hoist_into_branch: bool,
@@ -1218,17 +1176,6 @@ pub struct ConditionalBoundaryPolicy {
 
     /// Whether an empty branch may be removed.
     allow_empty_branch_elimination: bool,
-}
-
-impl Default for ConditionalBoundaryPolicy {
-    fn default() -> Self {
-        Self {
-            allow_hoist_into_branch: false,
-            allow_sink_out_of_branch: false,
-            allow_branch_merge: false,
-            allow_empty_branch_elimination: false,
-        }
-    }
 }
 
 impl ConditionalBoundaryPolicy {
@@ -1312,20 +1259,23 @@ pub struct Conditional {
 
 impl Conditional {
     /// Creates a conditional containing a mandatory true branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] when the arguments are invalid.
     pub fn new(
         id: ConditionalId,
         predicate: Predicate,
         then_branch: ConditionalBranch,
     ) -> ConditionalResult<Self> {
-        Self::with_else(
-            id,
-            predicate,
-            then_branch,
-            None,
-        )
+        Self::with_else(id, predicate, then_branch, None)
     }
 
     /// Creates a conditional with an optional else branch.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata; the same branch is used as both true and false branch.
     pub fn with_else(
         id: ConditionalId,
         predicate: Predicate,
@@ -1371,7 +1321,7 @@ impl Conditional {
 
     /// Returns the predicate.
     #[must_use]
-    pub fn predicate(&self) -> &Predicate {
+    pub const fn predicate(&self) -> &Predicate {
         &self.predicate
     }
 
@@ -1408,28 +1358,19 @@ impl Conditional {
     /// Sets nesting metadata.
     ///
     /// This changes only optimizer structural metadata, not circuit semantics.
-    pub const fn set_nesting(
-        &mut self,
-        parent: Option<ConditionalId>,
-        depth: usize,
-    ) {
+    pub const fn set_nesting(&mut self, parent: Option<ConditionalId>, depth: usize) {
         self.parent = parent;
         self.depth = depth;
     }
 
     /// Returns the boundary transformation policy.
     #[must_use]
-    pub const fn boundary_policy(
-        &self,
-    ) -> ConditionalBoundaryPolicy {
+    pub const fn boundary_policy(&self) -> ConditionalBoundaryPolicy {
         self.boundary_policy
     }
 
     /// Sets the boundary transformation policy.
-    pub const fn set_boundary_policy(
-        &mut self,
-        policy: ConditionalBoundaryPolicy,
-    ) {
+    pub const fn set_boundary_policy(&mut self, policy: ConditionalBoundaryPolicy) {
         self.boundary_policy = policy;
     }
 
@@ -1450,8 +1391,7 @@ impl Conditional {
         let else_count = self
             .else_branch
             .as_ref()
-            .map(|branch| branch.operations().len())
-            .unwrap_or(0);
+            .map_or(0, |branch| branch.operations().len());
 
         then_count.saturating_add(else_count)
     }
@@ -1463,19 +1403,18 @@ impl Conditional {
             && self
                 .else_branch
                 .as_ref()
-                .map(|branch| branch.operations().is_empty())
-                .unwrap_or(true)
+                .is_none_or(|branch| branch.operations().is_empty())
     }
 
     /// Returns true when the predicate is statically true.
     #[must_use]
-    pub fn is_unconditional(&self) -> bool {
+    pub const fn is_unconditional(&self) -> bool {
         self.predicate.is_true()
     }
 
     /// Returns true when the predicate is statically false.
     #[must_use]
-    pub fn is_dead(&self) -> bool {
+    pub const fn is_dead(&self) -> bool {
         self.predicate.is_false()
     }
 
@@ -1486,11 +1425,14 @@ impl Conditional {
             || self
                 .else_branch
                 .as_ref()
-                .map(|branch| !branch.nested_conditionals().is_empty())
-                .unwrap_or(false)
+                .is_some_and(|branch| !branch.nested_conditionals().is_empty())
     }
 
     /// Validates the conditional and its predicate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A branch nesting depth exceeded a caller-provided structural limit; the same branch is used as both true and false branch; or when `validate` or `validate_branch` fails.
     pub fn validate(
         &self,
         predicate_limits: &PredicateLimits,
@@ -1534,10 +1476,7 @@ impl Conditional {
     ///
     /// The default is false.
     #[must_use]
-    pub fn permits_hoisting(
-        &self,
-        operation_depends_on_predicate: bool,
-    ) -> bool {
+    pub const fn permits_hoisting(&self, operation_depends_on_predicate: bool) -> bool {
         self.boundary_policy.allows_hoist()
             && !operation_depends_on_predicate
             && !self.predicate.is_runtime_dependent()
@@ -1547,12 +1486,8 @@ impl Conditional {
     ///
     /// The default is false.
     #[must_use]
-    pub fn permits_sinking(
-        &self,
-        operation_depends_on_predicate: bool,
-    ) -> bool {
-        self.boundary_policy.allows_sink()
-            && !operation_depends_on_predicate
+    pub const fn permits_sinking(&self, operation_depends_on_predicate: bool) -> bool {
+        self.boundary_policy.allows_sink() && !operation_depends_on_predicate
     }
 
     /// Returns whether the two branches have predicates that can be merged
@@ -1570,19 +1505,13 @@ impl Conditional {
     /// It is intended for compiler-local equality/caching decisions.
     #[must_use]
     pub fn structural_fingerprint(&self) -> u64 {
-        let mut hash = 0xcbf29ce484222325u64;
+        let mut hash = 0xcbf2_9ce4_8422_2325u64;
 
         hash = mix_u64(hash, self.id.index() as u64);
         hash = mix_predicate(hash, &self.predicate);
         hash = mix_u64(hash, self.then_branch.id().index() as u64);
-        hash = mix_u64(
-            hash,
-            self.then_branch.operations().start() as u64,
-        );
-        hash = mix_u64(
-            hash,
-            self.then_branch.operations().end() as u64,
-        );
+        hash = mix_u64(hash, self.then_branch.operations().start() as u64);
+        hash = mix_u64(hash, self.then_branch.operations().end() as u64);
 
         if let Some(branch) = self.else_branch.as_ref() {
             hash = mix_u64(hash, branch.id().index() as u64);
@@ -1608,10 +1537,7 @@ pub struct ClassicalDependency {
 impl ClassicalDependency {
     /// Creates a dependency.
     #[must_use]
-    pub const fn new(
-        predicate: ConditionalId,
-        source: ClassicalSource,
-    ) -> Self {
+    pub const fn new(predicate: ConditionalId, source: ClassicalSource) -> Self {
         Self { source, predicate }
     }
 
@@ -1692,14 +1618,12 @@ pub enum ConditionalAuthorization {
 /// This function intentionally does not prove quantum equivalence. It only
 /// enforces structural safety.
 #[must_use]
-pub fn authorize_transformation(
+pub const fn authorize_transformation(
     conditional: &Conditional,
     transformation: ConditionalTransformation,
 ) -> ConditionalAuthorization {
     match transformation {
-        ConditionalTransformation::BranchLocal => {
-            ConditionalAuthorization::Allowed
-        }
+        ConditionalTransformation::BranchLocal => ConditionalAuthorization::Allowed,
 
         ConditionalTransformation::HoistIntoBranch => {
             if conditional.boundary_policy.allows_hoist() {
@@ -1721,9 +1645,7 @@ pub fn authorize_transformation(
         | ConditionalTransformation::PredicateRewrite
         | ConditionalTransformation::ConditionalElimination
         | ConditionalTransformation::BranchDuplication
-        | ConditionalTransformation::BranchRestructure => {
-            ConditionalAuthorization::RequiresProof
-        }
+        | ConditionalTransformation::BranchRestructure => ConditionalAuthorization::RequiresProof,
     }
 }
 
@@ -1752,23 +1674,24 @@ impl ConditionalSet {
 
     /// Returns the number of conditionals.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.conditionals.len()
     }
 
     /// Returns whether no conditionals are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.conditionals.is_empty()
     }
 
     /// Adds a conditional.
     ///
     /// IDs must be unique within this invocation.
-    pub fn insert(
-        &mut self,
-        conditional: Conditional,
-    ) -> ConditionalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] in these cases: A conditional contains semantically contradictory metadata.
+    pub fn insert(&mut self, conditional: Conditional) -> ConditionalResult<()> {
         if self
             .conditionals
             .iter()
@@ -1786,10 +1709,7 @@ impl ConditionalSet {
 
     /// Returns a conditional by ID.
     #[must_use]
-    pub fn get(
-        &self,
-        id: ConditionalId,
-    ) -> Option<&Conditional> {
+    pub fn get(&self, id: ConditionalId) -> Option<&Conditional> {
         self.conditionals
             .iter()
             .find(|conditional| conditional.id() == id)
@@ -1802,16 +1722,17 @@ impl ConditionalSet {
     }
 
     /// Validates every conditional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConditionalError`] when `validate` fails.
     pub fn validate(
         &self,
         predicate_limits: &PredicateLimits,
         max_branch_depth: usize,
     ) -> ConditionalResult<()> {
         for conditional in &self.conditionals {
-            conditional.validate(
-                predicate_limits,
-                max_branch_depth,
-            )?;
+            conditional.validate(predicate_limits, max_branch_depth)?;
         }
 
         Ok(())
@@ -1822,9 +1743,7 @@ impl ConditionalSet {
 // Internal validation
 // ============================================================================
 
-fn validate_branch(
-    branch: &ConditionalBranch,
-) -> ConditionalResult<()> {
+const fn validate_branch(branch: &ConditionalBranch) -> ConditionalResult<()> {
     let range = branch.operations();
 
     if range.start() > range.end() {
@@ -1841,19 +1760,13 @@ fn validate_branch(
 // Deterministic fingerprinting
 // ============================================================================
 
-fn mix_u64(
-    current: u64,
-    value: u64,
-) -> u64 {
+const fn mix_u64(current: u64, value: u64) -> u64 {
     let mut result = current ^ value;
-    result = result.wrapping_mul(0x100000001b3);
+    result = result.wrapping_mul(0x0100_0000_01b3);
     result
 }
 
-fn mix_predicate(
-    mut hash: u64,
-    predicate: &Predicate,
-) -> u64 {
+fn mix_predicate(mut hash: u64, predicate: &Predicate) -> u64 {
     let mut stack = vec![predicate];
 
     while let Some(node) = stack.pop() {
@@ -1866,10 +1779,7 @@ fn mix_predicate(
                 hash = mix_u64(hash, 2);
             }
 
-            Predicate::BitIs {
-                source,
-                value,
-            } => {
+            Predicate::BitIs { source, value } => {
                 hash = mix_u64(hash, 3);
                 hash = mix_u64(hash, source.id().index() as u64);
                 hash = mix_u64(hash, u64::from(*value));
@@ -1882,10 +1792,7 @@ fn mix_predicate(
             } => {
                 hash = mix_u64(hash, 4);
                 hash = mix_u64(hash, source.id().index() as u64);
-                hash = mix_u64(
-                    hash,
-                    comparison_code(*comparison),
-                );
+                hash = mix_u64(hash, comparison_code(*comparison));
                 hash = mix_u64(hash, *value);
             }
 
@@ -1923,9 +1830,7 @@ fn mix_predicate(
     hash
 }
 
-const fn comparison_code(
-    comparison: PredicateComparison,
-) -> u64 {
+const fn comparison_code(comparison: PredicateComparison) -> u64 {
     match comparison {
         PredicateComparison::Equal => 1,
         PredicateComparison::NotEqual => 2,
@@ -1948,17 +1853,11 @@ mod tests {
         ClassicalSource::Bit(ClassicalSourceId::new(index))
     }
 
-    fn branch(
-        index: usize,
-        kind: BranchKind,
-        start: usize,
-        end: usize,
-    ) -> ConditionalBranch {
+    fn branch(index: usize, kind: BranchKind, start: usize, end: usize) -> ConditionalBranch {
         ConditionalBranch::new(
             BranchId::new(index),
             kind,
-            BranchOperationRange::new(start, end)
-                .expect("test range must be valid"),
+            BranchOperationRange::new(start, end).expect("test range must be valid"),
         )
     }
 
@@ -1984,26 +1883,16 @@ mod tests {
 
     #[test]
     fn negation_folds_constants() {
-        assert_eq!(
-            Predicate::always_true().negate(),
-            Predicate::False
-        );
+        assert_eq!(Predicate::always_true().negate(), Predicate::False);
 
-        assert_eq!(
-            Predicate::always_false().negate(),
-            Predicate::True
-        );
+        assert_eq!(Predicate::always_false().negate(), Predicate::True);
     }
 
     #[test]
     fn double_negation_folds() {
-        let predicate =
-            Predicate::bit_is(bit(0), true);
+        let predicate = Predicate::bit_is(bit(0), true);
 
-        assert_eq!(
-            predicate.clone().negate().negate(),
-            predicate
-        );
+        assert_eq!(predicate.clone().negate().negate(), predicate);
     }
 
     #[test]
@@ -2014,10 +1903,7 @@ mod tests {
             Predicate::True,
         ]);
 
-        assert_eq!(
-            predicate,
-            Predicate::bit_is(bit(0), true)
-        );
+        assert_eq!(predicate, Predicate::bit_is(bit(0), true));
     }
 
     #[test]
@@ -2052,42 +1938,30 @@ mod tests {
 
         let sources = predicate.sources();
 
-        assert_eq!(
-            sources,
-            vec![
-                bit(3),
-                bit(1),
-            ]
-        );
+        assert_eq!(sources, vec![bit(3), bit(1),]);
     }
 
     #[test]
     fn mutually_exclusive_bits_are_detected() {
-        let left =
-            Predicate::bit_is(bit(0), true);
+        let left = Predicate::bit_is(bit(0), true);
 
-        let right =
-            Predicate::bit_is(bit(0), false);
+        let right = Predicate::bit_is(bit(0), false);
 
         assert!(left.known_mutually_exclusive(&right));
     }
 
     #[test]
     fn unrelated_predicates_are_not_assumed_exclusive() {
-        let left =
-            Predicate::bit_is(bit(0), true);
+        let left = Predicate::bit_is(bit(0), true);
 
-        let right =
-            Predicate::bit_is(bit(1), false);
+        let right = Predicate::bit_is(bit(1), false);
 
         assert!(!left.known_mutually_exclusive(&right));
     }
 
     #[test]
     fn valid_branch_range() {
-        let range =
-            BranchOperationRange::new(2, 5)
-                .expect("range should be valid");
+        let range = BranchOperationRange::new(2, 5).expect("range should be valid");
 
         assert_eq!(range.start(), 2);
         assert_eq!(range.end(), 5);
@@ -2097,9 +1971,7 @@ mod tests {
 
     #[test]
     fn empty_branch_range_is_valid() {
-        let range =
-            BranchOperationRange::new(4, 4)
-                .expect("empty range should be valid");
+        let range = BranchOperationRange::new(4, 4).expect("empty range should be valid");
 
         assert!(range.is_empty());
         assert_eq!(range.len(), 0);
@@ -2107,17 +1979,11 @@ mod tests {
 
     #[test]
     fn invalid_branch_range_is_rejected() {
-        let result =
-            BranchOperationRange::new(5, 4);
+        let result = BranchOperationRange::new(5, 4);
 
         assert!(matches!(
             result,
-            Err(
-                ConditionalError::InvalidOperationRange {
-                    start: 5,
-                    end: 4
-                }
-            )
+            Err(ConditionalError::InvalidOperationRange { start: 5, end: 4 })
         ));
     }
 
@@ -2126,12 +1992,7 @@ mod tests {
         let result = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                2,
-            ),
+            branch(0, BranchKind::Then, 0, 2),
         );
 
         assert!(result.is_ok());
@@ -2139,11 +2000,9 @@ mod tests {
 
     #[test]
     fn conditional_rejects_aliased_branches() {
-        let then_branch =
-            branch(0, BranchKind::Then, 0, 2);
+        let then_branch = branch(0, BranchKind::Then, 0, 2);
 
-        let else_branch =
-            branch(0, BranchKind::Else, 2, 4);
+        let else_branch = branch(0, BranchKind::Else, 2, 4);
 
         let result = Conditional::with_else(
             ConditionalId::new(0),
@@ -2165,18 +2024,8 @@ mod tests {
         let result = Conditional::with_else(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                2,
-            ),
-            Some(branch(
-                1,
-                BranchKind::Else,
-                2,
-                4,
-            )),
+            branch(0, BranchKind::Then, 0, 2),
+            Some(branch(1, BranchKind::Else, 2, 4)),
         );
 
         assert!(result.is_ok());
@@ -2184,8 +2033,7 @@ mod tests {
 
     #[test]
     fn default_boundary_policy_is_conservative() {
-        let policy =
-            ConditionalBoundaryPolicy::default();
+        let policy = ConditionalBoundaryPolicy::default();
 
         assert!(!policy.allows_hoist());
         assert!(!policy.allows_sink());
@@ -2198,20 +2046,12 @@ mod tests {
         let conditional = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                2,
-            ),
+            branch(0, BranchKind::Then, 0, 2),
         )
         .expect("conditional should be valid");
 
         assert_eq!(
-            authorize_transformation(
-                &conditional,
-                ConditionalTransformation::BranchLocal,
-            ),
+            authorize_transformation(&conditional, ConditionalTransformation::BranchLocal,),
             ConditionalAuthorization::Allowed
         );
     }
@@ -2221,28 +2061,17 @@ mod tests {
         let conditional = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                2,
-            ),
+            branch(0, BranchKind::Then, 0, 2),
         )
         .expect("conditional should be valid");
 
         assert_eq!(
-            authorize_transformation(
-                &conditional,
-                ConditionalTransformation::HoistIntoBranch,
-            ),
+            authorize_transformation(&conditional, ConditionalTransformation::HoistIntoBranch,),
             ConditionalAuthorization::Denied
         );
 
         assert_eq!(
-            authorize_transformation(
-                &conditional,
-                ConditionalTransformation::PredicateRewrite,
-            ),
+            authorize_transformation(&conditional, ConditionalTransformation::PredicateRewrite,),
             ConditionalAuthorization::RequiresProof
         );
     }
@@ -2252,64 +2081,42 @@ mod tests {
         let conditional = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                2,
-            ),
+            branch(0, BranchKind::Then, 0, 2),
         )
         .expect("conditional should be valid");
 
         conditional
-            .validate(
-                &PredicateLimits::default(),
-                1024,
-            )
+            .validate(&PredicateLimits::default(), 1024)
             .expect("conditional should validate");
     }
 
     #[test]
     fn predicate_limits_are_enforced() {
-        let predicate =
-            Predicate::all(vec![
-                Predicate::bit_is(bit(0), true),
-                Predicate::bit_is(bit(1), true),
-                Predicate::bit_is(bit(2), true),
-            ]);
+        let predicate = Predicate::all(vec![
+            Predicate::bit_is(bit(0), true),
+            Predicate::bit_is(bit(1), true),
+            Predicate::bit_is(bit(2), true),
+        ]);
 
-        let limits =
-            PredicateLimits::new(2, 32);
+        let limits = PredicateLimits::new(2, 32);
 
         assert!(matches!(
             predicate.validate(&limits),
-            Err(
-                ConditionalError::PredicateNodeLimitExceeded {
-                    ..
-                }
-            )
+            Err(ConditionalError::PredicateNodeLimitExceeded { .. })
         ));
     }
 
     #[test]
     fn deeply_nested_predicate_is_iteratively_counted() {
-        let mut predicate =
-            Predicate::bit_is(bit(0), true);
+        let mut predicate = Predicate::bit_is(bit(0), true);
 
         for _ in 0..1_000 {
-            predicate =
-                Predicate::Not(Box::new(predicate));
+            predicate = Predicate::Not(Box::new(predicate));
         }
 
-        assert_eq!(
-            predicate.node_count(),
-            1_001
-        );
+        assert_eq!(predicate.node_count(), 1_001);
 
-        assert_eq!(
-            predicate.depth(),
-            1_001
-        );
+        assert_eq!(predicate.depth(), 1_001);
     }
 
     #[test]
@@ -2317,24 +2124,14 @@ mod tests {
         let first = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(2), true),
-            branch(
-                0,
-                BranchKind::Then,
-                10,
-                20,
-            ),
+            branch(0, BranchKind::Then, 10, 20),
         )
         .expect("conditional should be valid");
 
         let second = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(2), true),
-            branch(
-                0,
-                BranchKind::Then,
-                10,
-                20,
-            ),
+            branch(0, BranchKind::Then, 10, 20),
         )
         .expect("conditional should be valid");
 
@@ -2346,35 +2143,23 @@ mod tests {
 
     #[test]
     fn conditional_set_rejects_duplicate_ids() {
-        let mut set =
-            ConditionalSet::new();
+        let mut set = ConditionalSet::new();
 
         let first = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(0), true),
-            branch(
-                0,
-                BranchKind::Then,
-                0,
-                1,
-            ),
+            branch(0, BranchKind::Then, 0, 1),
         )
         .expect("conditional should be valid");
 
         let second = Conditional::new(
             ConditionalId::new(0),
             Predicate::bit_is(bit(1), true),
-            branch(
-                1,
-                BranchKind::Then,
-                1,
-                2,
-            ),
+            branch(1, BranchKind::Then, 1, 2),
         )
         .expect("conditional should be valid");
 
-        set.insert(first)
-            .expect("first insertion should succeed");
+        set.insert(first).expect("first insertion should succeed");
 
         assert!(matches!(
             set.insert(second),
@@ -2384,6 +2169,3 @@ mod tests {
         ));
     }
 }
-
-
-  

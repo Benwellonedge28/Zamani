@@ -12,7 +12,7 @@
 //! frontend parsing.
 //!
 //! The canonical semantic representation remains
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
 //! ```text
 //! Zamani source / external format
@@ -85,7 +85,7 @@
 //! ## `quantum::ir`
 //!
 //! `OptimizationResult::new` takes ownership of the canonical
-//! `quantum::ir::QuantumCircuit`. No second Quantum IR is introduced.
+//! `quantum::ir::GateCircuit`. No second Quantum IR is introduced.
 //!
 //! ## `optimization::pipeline`
 //!
@@ -142,7 +142,8 @@
 use std::fmt;
 use std::time::Duration;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
+use crate::quantum::optimization::pipeline::PipelineTrace;
 
 // =============================================================================
 // Public result type
@@ -153,7 +154,7 @@ use crate::quantum::ir::QuantumCircuit;
 /// The optimized circuit is always owned by the result. Status and metadata
 /// explain how that circuit was obtained.
 pub struct OptimizationResult {
-    circuit: QuantumCircuit,
+    circuit: GateCircuit,
     status: OptimizationStatus,
     summary: OptimizationSummary,
     metrics: OptimizationMetrics,
@@ -162,6 +163,7 @@ pub struct OptimizationResult {
     passes: Vec<PassResult>,
     diagnostics: Vec<OptimizationDiagnostic>,
     provenance: ProvenanceSnapshot,
+    pipeline_trace: Option<PipelineTrace>,
 }
 
 impl OptimizationResult {
@@ -171,7 +173,7 @@ impl OptimizationResult {
     /// verification. Those responsibilities remain with their owning
     /// subsystems.
     #[must_use]
-    pub fn new(circuit: QuantumCircuit) -> Self {
+    pub fn new(circuit: GateCircuit) -> Self {
         Self {
             circuit,
             status: OptimizationStatus::Unchanged,
@@ -182,18 +184,19 @@ impl OptimizationResult {
             passes: Vec::new(),
             diagnostics: Vec::new(),
             provenance: ProvenanceSnapshot::default(),
+            pipeline_trace: None,
         }
     }
 
     /// Returns the final optimized circuit by shared reference.
     #[must_use]
-    pub fn circuit(&self) -> &QuantumCircuit {
+    pub const fn circuit(&self) -> &GateCircuit {
         &self.circuit
     }
 
     /// Consumes the result and returns the final optimized circuit.
     #[must_use]
-    pub fn into_circuit(self) -> QuantumCircuit {
+    pub fn into_circuit(self) -> GateCircuit {
         self.circuit
     }
 
@@ -264,27 +267,27 @@ impl OptimizationResult {
     }
 
     /// Sets the final status.
-    pub fn set_status(&mut self, status: OptimizationStatus) {
+    pub const fn set_status(&mut self, status: OptimizationStatus) {
         self.status = status;
     }
 
     /// Replaces the result summary.
-    pub fn set_summary(&mut self, summary: OptimizationSummary) {
+    pub const fn set_summary(&mut self, summary: OptimizationSummary) {
         self.summary = summary;
     }
 
     /// Replaces result-facing aggregate metrics.
-    pub fn set_metrics(&mut self, metrics: OptimizationMetrics) {
+    pub const fn set_metrics(&mut self, metrics: OptimizationMetrics) {
         self.metrics = metrics;
     }
 
     /// Replaces the cost snapshot.
-    pub fn set_cost(&mut self, cost: OptimizationCostSnapshot) {
+    pub const fn set_cost(&mut self, cost: OptimizationCostSnapshot) {
         self.cost = cost;
     }
 
     /// Records verification performed by the verification subsystem.
-    pub fn set_verification(&mut self, verification: VerificationSummary) {
+    pub const fn set_verification(&mut self, verification: VerificationSummary) {
         self.verification = verification;
     }
 
@@ -303,10 +306,22 @@ impl OptimizationResult {
         self.provenance = provenance;
     }
 
+    /// Attaches the pipeline's per-pass execution trace.
+    pub fn set_pipeline_trace(&mut self, trace: PipelineTrace) {
+        self.pipeline_trace = Some(trace);
+    }
+
+    /// Returns the pipeline's per-pass execution trace, when one was
+    /// collected.
+    #[must_use]
+    pub const fn pipeline_trace(&self) -> Option<&PipelineTrace> {
+        self.pipeline_trace.as_ref()
+    }
+
     /// Returns mutable access to result-facing metrics.
     ///
     /// The circuit itself remains protected behind the canonical IR API.
-    pub fn metrics_mut(&mut self) -> &mut OptimizationMetrics {
+    pub const fn metrics_mut(&mut self) -> &mut OptimizationMetrics {
         &mut self.metrics
     }
 }
@@ -323,7 +338,10 @@ impl fmt::Debug for OptimizationResult {
             .field("passes", &self.passes)
             .field("diagnostics", &self.diagnostics)
             .field("provenance", &self.provenance)
-            .finish()
+            .field("pipeline_trace", &self.pipeline_trace)
+            // The circuit can be large; its own Debug output is available
+            // through `circuit()`.
+            .finish_non_exhaustive()
     }
 }
 
@@ -357,10 +375,7 @@ impl OptimizationStatus {
     /// Returns true when the result is known to contain a circuit change.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Optimized | Self::PartiallyOptimized
-        )
+        matches!(self, Self::Optimized | Self::PartiallyOptimized)
     }
 
     /// Returns true for normal successful completion.
@@ -372,19 +387,13 @@ impl OptimizationStatus {
     /// Returns true for hard failure states.
     #[must_use]
     pub const fn is_failure(self) -> bool {
-        matches!(
-            self,
-            Self::VerificationFailed | Self::Failed
-        )
+        matches!(self, Self::VerificationFailed | Self::Failed)
     }
 
     /// Returns true when optimization stopped because of a budget.
     #[must_use]
     pub const fn stopped_by_limit(self) -> bool {
-        matches!(
-            self,
-            Self::LimitReached | Self::PartiallyOptimized
-        )
+        matches!(self, Self::LimitReached | Self::PartiallyOptimized)
     }
 }
 
@@ -448,8 +457,7 @@ impl OptimizationSummary {
     /// Returns operations removed, saturating at zero.
     #[must_use]
     pub const fn operations_removed(&self) -> u128 {
-        self.operations_before
-            .saturating_sub(self.operations_after)
+        self.operations_before.saturating_sub(self.operations_after)
     }
 
     /// Returns two-qubit operations removed.
@@ -462,8 +470,7 @@ impl OptimizationSummary {
     /// Returns logical-depth reduction.
     #[must_use]
     pub const fn depth_reduction(&self) -> u128 {
-        self.depth_before
-            .saturating_sub(self.depth_after)
+        self.depth_before.saturating_sub(self.depth_after)
     }
 }
 
@@ -521,15 +528,13 @@ impl OptimizationMetrics {
     /// Returns logical-depth reduction.
     #[must_use]
     pub const fn depth_reduction(&self) -> u128 {
-        self.depth_before
-            .saturating_sub(self.depth_after)
+        self.depth_before.saturating_sub(self.depth_after)
     }
 
     /// Returns T-depth reduction.
     #[must_use]
     pub const fn t_depth_reduction(&self) -> u128 {
-        self.t_depth_before
-            .saturating_sub(self.t_depth_after)
+        self.t_depth_before.saturating_sub(self.t_depth_after)
     }
 
     /// Returns whether at least one resource dimension improved.
@@ -623,9 +628,7 @@ impl OptimizationCostSnapshot {
     pub fn has_comparable_totals(&self) -> bool {
         self.initial_total
             .zip(self.final_total)
-            .is_some_and(|(initial, final_cost)| {
-                initial.is_finite() && final_cost.is_finite()
-            })
+            .is_some_and(|(initial, final_cost)| initial.is_finite() && final_cost.is_finite())
     }
 
     /// Returns `final - initial` when both totals exist.
@@ -770,11 +773,7 @@ pub struct PassResult {
 impl PassResult {
     /// Creates a pass record.
     #[must_use]
-    pub fn new(
-        pass_id: impl Into<String>,
-        phase: PassPhase,
-        outcome: PassOutcome,
-    ) -> Self {
+    pub fn new(pass_id: impl Into<String>, phase: PassPhase, outcome: PassOutcome) -> Self {
         Self {
             pass_id: pass_id.into(),
             phase,
@@ -824,10 +823,7 @@ impl PassOutcome {
     /// Returns true if this pass changed the circuit.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Changed | Self::PartiallyCompleted
-        )
+        matches!(self, Self::Changed | Self::PartiallyCompleted)
     }
 }
 
@@ -925,10 +921,7 @@ pub struct ProvenanceSnapshot {
 
 /// Creates an optimization result from a canonical circuit and final status.
 #[must_use]
-pub fn from_circuit(
-    circuit: QuantumCircuit,
-    status: OptimizationStatus,
-) -> OptimizationResult {
+pub fn from_circuit(circuit: GateCircuit, status: OptimizationStatus) -> OptimizationResult {
     let mut result = OptimizationResult::new(circuit);
     result.set_status(status);
     result
@@ -1008,19 +1001,12 @@ mod tests {
 
         assert!(!verification.is_successful());
         assert!(!verification.failed());
-        assert_eq!(
-            verification.status,
-            VerificationStatus::NotPerformed
-        );
+        assert_eq!(verification.status, VerificationStatus::NotPerformed);
     }
 
     #[test]
     fn pass_result_is_explicit() {
-        let pass = PassResult::new(
-            "local.cancellation",
-            PassPhase::Local,
-            PassOutcome::Changed,
-        );
+        let pass = PassResult::new("local.cancellation", PassPhase::Local, PassOutcome::Changed);
 
         assert_eq!(pass.pass_id, "local.cancellation");
         assert!(pass.outcome.changed());

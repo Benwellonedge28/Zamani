@@ -59,23 +59,18 @@ use std::thread;
 use std::time::Duration;
 
 use crate::quantum::error_correction::{
-    limits::{
-        LimitKind,
-        QecLimits,
-    },
-    resources::{
-        ResourceError,
-        ResourceKind,
-        ResourceManager,
-        ResourceQuota,
-        ResourceRequest,
-    },
+    limits::{LimitKind, QecLimits},
+    resources::{ResourceError, ResourceKind, ResourceManager, ResourceQuota, ResourceRequest},
 };
 
 // ============================================================================
 // Test helpers
 // ============================================================================
 
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn test_limits() -> QecLimits {
     let mut limits = QecLimits::default();
 
@@ -106,22 +101,16 @@ fn test_limits() -> QecLimits {
 }
 
 fn manager() -> ResourceManager {
-    ResourceManager::new(test_limits())
-        .expect("test resource policy must be valid")
+    ResourceManager::new(test_limits()).expect("test resource policy must be valid")
 }
 
-fn assert_limit_exceeded(
-    result: Result<(), ResourceError>,
-    expected: ResourceKind,
-) {
+fn assert_limit_exceeded(result: Result<(), ResourceError>, expected: ResourceKind) {
     match result {
         Err(ResourceError::LimitExceeded { resource, .. }) => {
             assert_eq!(resource, expected);
         }
 
-        other => panic!(
-            "expected a resource limit error for {expected}, got {other:?}"
-        ),
+        other => panic!("expected a resource limit error for {expected}, got {other:?}"),
     }
 }
 
@@ -190,8 +179,7 @@ fn zero_verification_operation_limit_is_rejected() {
 #[test]
 fn resource_manager_uses_canonical_qec_limits() {
     let limits = test_limits();
-    let manager = ResourceManager::new(limits)
-        .expect("manager must accept valid QecLimits");
+    let manager = ResourceManager::new(limits).expect("manager must accept valid QecLimits");
 
     assert_eq!(
         manager.limits(),
@@ -231,8 +219,7 @@ fn resource_manager_starts_with_zero_runtime_usage() {
 fn surface_code_request_is_checked_before_allocation() {
     let manager = manager();
 
-    let request = ResourceRequest::surface_code(5, 4)
-        .expect("valid surface-code request");
+    let request = ResourceRequest::surface_code(5, 4).expect("valid surface-code request");
 
     manager
         .preflight(&request)
@@ -241,14 +228,12 @@ fn surface_code_request_is_checked_before_allocation() {
     let snapshot = manager.snapshot();
 
     assert_eq!(
-        snapshot.allocated_bytes,
-        0,
+        snapshot.allocated_bytes, 0,
         "preflight must not allocate memory"
     );
 
     assert_eq!(
-        snapshot.qubits,
-        0,
+        snapshot.qubits, 0,
         "preflight must not mutate runtime counters"
     );
 }
@@ -257,8 +242,7 @@ fn surface_code_request_is_checked_before_allocation() {
 fn graph_request_is_checked_before_allocation() {
     let manager = manager();
 
-    let request = ResourceRequest::graph(64, 128)
-        .expect("valid graph request");
+    let request = ResourceRequest::graph(64, 128).expect("valid graph request");
 
     manager
         .preflight(&request)
@@ -280,22 +264,17 @@ fn oversized_surface_code_request_is_rejected_before_allocation() {
 
     let result = manager.preflight(&request);
 
-    assert_limit_exceeded(
-        result,
-        ResourceKind::CodeDistance,
-    );
+    assert_limit_exceeded(result, ResourceKind::CodeDistance);
 
     let snapshot = manager.snapshot();
 
     assert_eq!(
-        snapshot.allocated_bytes,
-        0,
+        snapshot.allocated_bytes, 0,
         "failed preflight must not allocate memory"
     );
 
     assert_eq!(
-        snapshot.qubits,
-        0,
+        snapshot.qubits, 0,
         "failed preflight must not mutate qubit accounting"
     );
 }
@@ -330,23 +309,15 @@ fn memory_reservation_updates_runtime_accounting() {
     let manager = manager();
 
     {
-        let reservation = manager
-            .reserve_memory(4_096)
-            .expect("4 KiB must fit");
+        let reservation = manager.reserve_memory(4_096).expect("4 KiB must fit");
 
         assert_eq!(reservation.bytes(), 4_096);
 
         let snapshot = manager.snapshot();
 
-        assert_eq!(
-            snapshot.allocated_bytes,
-            4_096
-        );
+        assert_eq!(snapshot.allocated_bytes, 4_096);
 
-        assert_eq!(
-            snapshot.peak_bytes,
-            4_096
-        );
+        assert_eq!(snapshot.peak_bytes, 4_096);
     }
 
     assert_eq!(
@@ -361,17 +332,12 @@ fn memory_peak_is_retained_after_release() {
     let manager = manager();
 
     {
-        let _reservation = manager
-            .reserve_memory(8_192)
-            .expect("reservation must fit");
+        let _reservation = manager.reserve_memory(8_192).expect("reservation must fit");
     }
 
     let snapshot = manager.snapshot();
 
-    assert_eq!(
-        snapshot.allocated_bytes,
-        0
-    );
+    assert_eq!(snapshot.allocated_bytes, 0);
 
     assert!(
         snapshot.peak_bytes >= 8_192,
@@ -385,9 +351,7 @@ fn memory_limit_is_enforced() {
 
     let limit = manager.limits().max_memory_bytes;
 
-    let result = manager.reserve_memory(
-        limit + 1
-    );
+    let result = manager.reserve_memory(limit + 1);
 
     match result {
         Err(ResourceError::LimitExceeded {
@@ -396,25 +360,14 @@ fn memory_limit_is_enforced() {
             limit: reported_limit,
             ..
         }) => {
-            assert_eq!(
-                resource,
-                ResourceKind::MemoryBytes
-            );
+            assert_eq!(resource, ResourceKind::MemoryBytes);
 
-            assert_eq!(
-                requested,
-                limit + 1
-            );
+            assert_eq!(requested, limit + 1);
 
-            assert_eq!(
-                reported_limit,
-                limit
-            );
+            assert_eq!(reported_limit, limit);
         }
 
-        other => panic!(
-            "expected memory limit error, got {other:?}"
-        ),
+        other => panic!("expected memory limit error, got {other:?}"),
     }
 
     assert_eq!(
@@ -428,19 +381,11 @@ fn memory_limit_is_enforced() {
 fn memory_reservation_release_is_idempotent() {
     let manager = manager();
 
-    let reservation = manager
-        .reserve_memory(2_048)
-        .expect("reservation must fit");
+    let reservation = manager.reserve_memory(2_048).expect("reservation must fit");
 
-    assert!(
-        reservation.release(),
-        "first release must succeed"
-    );
+    assert!(reservation.release(), "first release must succeed");
 
-    assert_eq!(
-        manager.snapshot().allocated_bytes,
-        0
-    );
+    assert_eq!(manager.snapshot().allocated_bytes, 0);
 }
 
 // ============================================================================
@@ -452,19 +397,11 @@ fn worker_reservation_updates_runtime_accounting() {
     let manager = manager();
 
     {
-        let reservation = manager
-            .acquire_workers(3)
-            .expect("three workers must fit");
+        let reservation = manager.acquire_workers(3).expect("three workers must fit");
 
-        assert_eq!(
-            reservation.workers(),
-            3
-        );
+        assert_eq!(reservation.workers(), 3);
 
-        assert_eq!(
-            manager.snapshot().parallel_workers,
-            3
-        );
+        assert_eq!(manager.snapshot().parallel_workers, 3);
     }
 
     assert_eq!(
@@ -480,9 +417,7 @@ fn worker_limit_is_enforced() {
 
     let limit = manager.limits().max_parallelism;
 
-    let result = manager.acquire_workers(
-        limit + 1
-    );
+    let result = manager.acquire_workers(limit + 1);
 
     match result {
         Err(ResourceError::ParallelismLimitExceeded {
@@ -490,25 +425,14 @@ fn worker_limit_is_enforced() {
             current,
             limit: reported_limit,
         }) => {
-            assert_eq!(
-                requested,
-                limit + 1
-            );
+            assert_eq!(requested, limit + 1);
 
-            assert_eq!(
-                current,
-                0
-            );
+            assert_eq!(current, 0);
 
-            assert_eq!(
-                reported_limit,
-                limit
-            );
+            assert_eq!(reported_limit, limit);
         }
 
-        other => panic!(
-            "expected parallelism limit error, got {other:?}"
-        ),
+        other => panic!("expected parallelism limit error, got {other:?}"),
     }
 
     assert_eq!(
@@ -526,15 +450,9 @@ fn zero_worker_acquisition_is_a_noop() {
         .acquire_workers(0)
         .expect("zero workers should be a no-op");
 
-    assert_eq!(
-        reservation.workers(),
-        0
-    );
+    assert_eq!(reservation.workers(), 0);
 
-    assert_eq!(
-        manager.snapshot().parallel_workers,
-        0
-    );
+    assert_eq!(manager.snapshot().parallel_workers, 0);
 }
 
 #[test]
@@ -545,15 +463,9 @@ fn worker_reservation_release_is_idempotent() {
         .acquire_workers(2)
         .expect("worker reservation must fit");
 
-    assert!(
-        reservation.release(),
-        "first release must succeed"
-    );
+    assert!(reservation.release(), "first release must succeed");
 
-    assert_eq!(
-        manager.snapshot().parallel_workers,
-        0
-    );
+    assert_eq!(manager.snapshot().parallel_workers, 0);
 }
 
 // ============================================================================
@@ -564,17 +476,11 @@ fn worker_reservation_release_is_idempotent() {
 fn syndrome_event_counter_is_bounded() {
     let manager = manager();
 
-    manager
-        .record_syndrome_events(100)
-        .expect("100 events fit");
+    manager.record_syndrome_events(100).expect("100 events fit");
 
-    assert_eq!(
-        manager.snapshot().syndrome_events,
-        100
-    );
+    assert_eq!(manager.snapshot().syndrome_events, 100);
 
-    let remaining =
-        manager.limits().max_syndrome_events as u64 - 100;
+    let remaining = manager.limits().max_syndrome_events as u64 - 100;
 
     manager
         .record_syndrome_events(remaining)
@@ -585,13 +491,9 @@ fn syndrome_event_counter_is_bounded() {
         manager.limits().max_syndrome_events as u64
     );
 
-    let result =
-        manager.record_syndrome_events(1);
+    let result = manager.record_syndrome_events(1);
 
-    assert_limit_exceeded(
-        result,
-        ResourceKind::SyndromeEvents,
-    );
+    assert_limit_exceeded(result, ResourceKind::SyndromeEvents);
 }
 
 #[test]
@@ -602,14 +504,9 @@ fn graph_nodes_are_bounded() {
         .record_graph_nodes(512)
         .expect("512 graph nodes fit");
 
-    assert_eq!(
-        manager.snapshot().graph_nodes,
-        512
-    );
+    assert_eq!(manager.snapshot().graph_nodes, 512);
 
-    let result = manager.record_graph_nodes(
-        manager.limits().max_graph_nodes as u64
-    );
+    let result = manager.record_graph_nodes(manager.limits().max_graph_nodes as u64);
 
     assert!(
         result.is_err(),
@@ -625,10 +522,7 @@ fn graph_edges_are_bounded() {
         .record_graph_edges(512)
         .expect("512 graph edges fit");
 
-    assert_eq!(
-        manager.snapshot().graph_edges,
-        512
-    );
+    assert_eq!(manager.snapshot().graph_edges, 512);
 }
 
 #[test]
@@ -639,10 +533,7 @@ fn decoder_iterations_are_bounded() {
         .record_decoder_iterations(100)
         .expect("100 iterations fit");
 
-    assert_eq!(
-        manager.snapshot().decoder_iterations,
-        100
-    );
+    assert_eq!(manager.snapshot().decoder_iterations, 100);
 }
 
 #[test]
@@ -653,14 +544,9 @@ fn qpu_shots_are_bounded_without_accessing_a_qpu() {
         .record_qpu_shots(100)
         .expect("100 simulated/accounted shots fit");
 
-    assert_eq!(
-        manager.snapshot().qpu_shots,
-        100
-    );
+    assert_eq!(manager.snapshot().qpu_shots, 100);
 
-    let result = manager.record_qpu_shots(
-        manager.limits().max_qpu_shots
-    );
+    let result = manager.record_qpu_shots(manager.limits().max_qpu_shots);
 
     assert!(
         result.is_err(),
@@ -672,14 +558,9 @@ fn qpu_shots_are_bounded_without_accessing_a_qpu() {
 fn qpu_circuits_are_bounded_without_network_access() {
     let manager = manager();
 
-    manager
-        .record_qpu_circuits(4)
-        .expect("four circuits fit");
+    manager.record_qpu_circuits(4).expect("four circuits fit");
 
-    assert_eq!(
-        manager.snapshot().qpu_circuits,
-        4
-    );
+    assert_eq!(manager.snapshot().qpu_circuits, 4);
 }
 
 #[test]
@@ -690,15 +571,10 @@ fn verification_operations_have_a_dedicated_limit() {
         .record_verification_operations(100)
         .expect("100 verification operations fit");
 
-    assert_eq!(
-        manager.snapshot().verification_operations,
-        100
-    );
+    assert_eq!(manager.snapshot().verification_operations, 100);
 
     let result =
-        manager.record_verification_operations(
-            manager.limits().max_verification_operations
-        );
+        manager.record_verification_operations(manager.limits().max_verification_operations);
 
     assert!(
         result.is_err(),
@@ -714,23 +590,13 @@ fn verification_operations_have_a_dedicated_limit() {
 fn code_distance_is_checked_before_being_recorded() {
     let manager = manager();
 
-    manager
-        .record_code_distance(8)
-        .expect("distance 8 fits");
+    manager.record_code_distance(8).expect("distance 8 fits");
 
-    assert_eq!(
-        manager.snapshot().code_distance,
-        8
-    );
+    assert_eq!(manager.snapshot().code_distance, 8);
 
-    let result = manager.record_code_distance(
-        manager.limits().max_code_distance + 1
-    );
+    let result = manager.record_code_distance(manager.limits().max_code_distance + 1);
 
-    assert_limit_exceeded(
-        result,
-        ResourceKind::CodeDistance,
-    );
+    assert_limit_exceeded(result, ResourceKind::CodeDistance);
 
     assert_eq!(
         manager.snapshot().code_distance,
@@ -743,18 +609,11 @@ fn code_distance_is_checked_before_being_recorded() {
 fn qubit_count_is_bounded() {
     let manager = manager();
 
-    manager
-        .record_qubits(64)
-        .expect("64 qubits fit");
+    manager.record_qubits(64).expect("64 qubits fit");
 
-    assert_eq!(
-        manager.snapshot().qubits,
-        64
-    );
+    assert_eq!(manager.snapshot().qubits, 64);
 
-    let result = manager.record_qubits(
-        manager.limits().max_qubits
-    );
+    let result = manager.record_qubits(manager.limits().max_qubits);
 
     assert!(
         result.is_err(),
@@ -766,14 +625,9 @@ fn qubit_count_is_bounded() {
 fn stabilizer_count_is_bounded() {
     let manager = manager();
 
-    manager
-        .record_stabilizers(32)
-        .expect("32 stabilizers fit");
+    manager.record_stabilizers(32).expect("32 stabilizers fit");
 
-    assert_eq!(
-        manager.snapshot().stabilizers,
-        32
-    );
+    assert_eq!(manager.snapshot().stabilizers, 32);
 }
 
 #[test]
@@ -784,10 +638,7 @@ fn measurement_rounds_are_bounded() {
         .record_measurement_rounds(16)
         .expect("16 rounds fit");
 
-    assert_eq!(
-        manager.snapshot().measurement_rounds,
-        16
-    );
+    assert_eq!(manager.snapshot().measurement_rounds, 16);
 }
 
 #[test]
@@ -798,24 +649,16 @@ fn checkpoint_bytes_are_bounded() {
         .record_checkpoint_bytes(4_096)
         .expect("checkpoint fits");
 
-    assert_eq!(
-        manager.snapshot().checkpoint_bytes,
-        4_096
-    );
+    assert_eq!(manager.snapshot().checkpoint_bytes, 4_096);
 }
 
 #[test]
 fn partition_count_is_bounded() {
     let manager = manager();
 
-    manager
-        .record_partitions(4)
-        .expect("four partitions fit");
+    manager.record_partitions(4).expect("four partitions fit");
 
-    assert_eq!(
-        manager.snapshot().partitions,
-        4
-    );
+    assert_eq!(manager.snapshot().partitions, 4);
 }
 
 #[test]
@@ -826,10 +669,7 @@ fn stream_buffer_is_bounded() {
         .record_stream_buffer_events(128)
         .expect("128 buffered events fit");
 
-    assert_eq!(
-        manager.snapshot().stream_buffer_events,
-        128
-    );
+    assert_eq!(manager.snapshot().stream_buffer_events, 128);
 }
 
 // ============================================================================
@@ -837,7 +677,7 @@ fn stream_buffer_is_bounded() {
 // ============================================================================
 
 #[test]
-fn_empty_resource_quota_is_valid() {
+fn empty_resource_quota_is_valid() {
     let quota = ResourceQuota::default();
 
     assert!(
@@ -847,7 +687,7 @@ fn_empty_resource_quota_is_valid() {
 }
 
 #[test]
-fn_zero_operation_quota_is_rejected() {
+fn zero_operation_quota_is_rejected() {
     let quota = ResourceQuota {
         max_memory_bytes: Some(0),
         ..ResourceQuota::default()
@@ -860,7 +700,7 @@ fn_zero_operation_quota_is_rejected() {
 }
 
 #[test]
-fn_operation_quota_can_only_tighten_memory() {
+fn operation_quota_can_only_tighten_memory() {
     let manager = manager();
 
     let quota = ResourceQuota {
@@ -876,10 +716,7 @@ fn_operation_quota_can_only_tighten_memory() {
         .reserve_memory(4_096)
         .expect("request equal to quota must fit");
 
-    assert_eq!(
-        reservation.bytes(),
-        4_096
-    );
+    assert_eq!(reservation.bytes(), 4_096);
 
     drop(reservation);
 
@@ -892,25 +729,14 @@ fn_operation_quota_can_only_tighten_memory() {
             limit,
             ..
         }) => {
-            assert_eq!(
-                resource,
-                ResourceKind::MemoryBytes
-            );
+            assert_eq!(resource, ResourceKind::MemoryBytes);
 
-            assert_eq!(
-                requested,
-                4_097
-            );
+            assert_eq!(requested, 4_097);
 
-            assert_eq!(
-                limit,
-                4_096
-            );
+            assert_eq!(limit, 4_096);
         }
 
-        other => panic!(
-            "expected quota error, got {other:?}"
-        ),
+        other => panic!("expected quota error, got {other:?}"),
     }
 
     assert_eq!(
@@ -921,16 +747,13 @@ fn_operation_quota_can_only_tighten_memory() {
 }
 
 #[test]
-fn_operation_quota_cannot_expand_global_memory_limit() {
+fn operation_quota_cannot_expand_global_memory_limit() {
     let manager = manager();
 
-    let global_limit =
-        manager.limits().max_memory_bytes;
+    let global_limit = manager.limits().max_memory_bytes;
 
     let quota = ResourceQuota {
-        max_memory_bytes: Some(
-            global_limit.saturating_add(1)
-        ),
+        max_memory_bytes: Some(global_limit.saturating_add(1)),
         ..ResourceQuota::default()
     };
 
@@ -938,23 +761,14 @@ fn_operation_quota_cannot_expand_global_memory_limit() {
         .scope("global-bound-test", quota)
         .expect("quota itself may be valid");
 
-    let result =
-        scope.reserve_memory(global_limit + 1);
+    let result = scope.reserve_memory(global_limit + 1);
 
     match result {
-        Err(ResourceError::LimitExceeded {
-            resource,
-            ..
-        }) => {
-            assert_eq!(
-                resource,
-                ResourceKind::MemoryBytes
-            );
+        Err(ResourceError::LimitExceeded { resource, .. }) => {
+            assert_eq!(resource, ResourceKind::MemoryBytes);
         }
 
-        other => panic!(
-            "operation quota must never bypass global policy: {other:?}"
-        ),
+        other => panic!("operation quota must never bypass global policy: {other:?}"),
     }
 }
 
@@ -971,26 +785,16 @@ fn operation_scope_applies_worker_quota() {
         .scope("worker-quota-test", quota)
         .expect("quota must be valid");
 
-    let _workers = scope
-        .acquire_workers(2)
-        .expect("two workers fit quota");
+    let _workers = scope.acquire_workers(2).expect("two workers fit quota");
 
     let result = scope.acquire_workers(1);
 
     match result {
-        Err(ResourceError::ParallelismQuotaExceeded {
-            limit,
-            ..
-        }) => {
-            assert_eq!(
-                limit,
-                2
-            );
+        Err(ResourceError::ParallelismQuotaExceeded { limit, .. }) => {
+            assert_eq!(limit, 2);
         }
 
-        other => panic!(
-            "expected worker quota error, got {other:?}"
-        ),
+        other => panic!("expected worker quota error, got {other:?}"),
     }
 }
 
@@ -1008,11 +812,7 @@ fn resource_scope_preflight_enforces_global_policy() {
         .scope("preflight-test", quota)
         .expect("scope must be valid");
 
-    let request = ResourceRequest::graph(
-        32,
-        64,
-    )
-    .expect("graph request must be representable");
+    let request = ResourceRequest::graph(32, 64).expect("graph request must be representable");
 
     scope
         .preflight(&request)
@@ -1038,11 +838,7 @@ fn resource_scope_preflight_enforces_operation_quota() {
         .scope("graph-quota-test", quota)
         .expect("scope must be valid");
 
-    let request = ResourceRequest::graph(
-        16,
-        16,
-    )
-    .expect("graph request must be representable");
+    let request = ResourceRequest::graph(16, 16).expect("graph request must be representable");
 
     let result = scope.preflight(&request);
 
@@ -1053,25 +849,14 @@ fn resource_scope_preflight_enforces_operation_quota() {
             limit,
             ..
         }) => {
-            assert_eq!(
-                resource,
-                ResourceKind::GraphNodes
-            );
+            assert_eq!(resource, ResourceKind::GraphNodes);
 
-            assert_eq!(
-                requested,
-                16
-            );
+            assert_eq!(requested, 16);
 
-            assert_eq!(
-                limit,
-                8
-            );
+            assert_eq!(limit, 8);
         }
 
-        other => panic!(
-            "expected graph quota error, got {other:?}"
-        ),
+        other => panic!("expected graph quota error, got {other:?}"),
     }
 
     assert_eq!(
@@ -1089,24 +874,16 @@ fn resource_scope_preflight_enforces_operation_quota() {
 fn cancellation_is_observable_by_resource_manager() {
     let manager = manager();
 
-    assert!(
-        !manager.is_cancelled(),
-        "new manager must not be cancelled"
-    );
+    assert!(!manager.is_cancelled(), "new manager must not be cancelled");
 
     manager.cancel();
 
-    assert!(
-        manager.is_cancelled(),
-        "cancel must become observable"
-    );
+    assert!(manager.is_cancelled(), "cancel must become observable");
 
     match manager.check() {
         Err(ResourceError::Cancelled) => {}
 
-        other => panic!(
-            "expected cancellation error, got {other:?}"
-        ),
+        other => panic!("expected cancellation error, got {other:?}"),
     }
 }
 
@@ -1123,10 +900,7 @@ fn cancellation_prevents_new_memory_reservations() {
         "cancelled execution must not acquire new memory"
     );
 
-    assert_eq!(
-        manager.snapshot().allocated_bytes,
-        0
-    );
+    assert_eq!(manager.snapshot().allocated_bytes, 0);
 }
 
 #[test]
@@ -1142,10 +916,7 @@ fn cancellation_prevents_new_worker_acquisition() {
         "cancelled execution must not acquire workers"
     );
 
-    assert_eq!(
-        manager.snapshot().parallel_workers,
-        0
-    );
+    assert_eq!(manager.snapshot().parallel_workers, 0);
 }
 
 #[test]
@@ -1154,18 +925,14 @@ fn cancellation_prevents_new_counter_updates() {
 
     manager.cancel();
 
-    let result =
-        manager.record_syndrome_events(1);
+    let result = manager.record_syndrome_events(1);
 
     assert!(
         matches!(result, Err(ResourceError::Cancelled)),
         "cancelled execution must not continue consuming resources"
     );
 
-    assert_eq!(
-        manager.snapshot().syndrome_events,
-        0
-    );
+    assert_eq!(manager.snapshot().syndrome_events, 0);
 }
 
 #[test]
@@ -1174,15 +941,21 @@ fn cancellation_can_be_reset_between_logical_operations() {
 
     manager.cancel();
 
+    assert!(manager.check().is_err());
+
+    // cancellation.rs documents cancellation as monotonic (active ->
+    // cancelled), so a cancelled manager stays cancelled. A new logical
+    // operation starts from a fresh manager with its own token.
     assert!(
-        manager.check().is_err()
+        manager.check().is_err(),
+        "cancellation must stay requested once requested"
     );
 
-    manager.reset_cancellation();
+    let next = ResourceManager::new(manager.limits()).expect("a fresh manager must construct");
 
     assert!(
-        manager.check().is_ok(),
-        "reset must allow a new logical operation"
+        next.check().is_ok(),
+        "a fresh manager must allow a new logical operation"
     );
 }
 
@@ -1194,11 +967,7 @@ fn cancellation_can_be_reset_between_logical_operations() {
 fn absurd_surface_code_distance_is_rejected_without_allocation() {
     let manager = manager();
 
-    let result =
-        ResourceRequest::surface_code(
-            usize::MAX,
-            4,
-        );
+    let result = ResourceRequest::surface_code(usize::MAX, 4);
 
     /*
      * The request constructor itself must fail safely if the derived
@@ -1209,31 +978,21 @@ fn absurd_surface_code_distance_is_rejected_without_allocation() {
         "surface-code preflight must reject overflowing dimensions"
     );
 
-    assert_eq!(
-        manager.snapshot().allocated_bytes,
-        0
-    );
+    assert_eq!(manager.snapshot().allocated_bytes, 0);
 }
 
 #[test]
 fn absurd_graph_dimensions_are_rejected_without_allocation() {
     let manager = manager();
 
-    let result =
-        ResourceRequest::graph(
-            usize::MAX,
-            usize::MAX,
-        );
+    let result = ResourceRequest::graph(usize::MAX, usize::MAX);
 
     assert!(
         result.is_err(),
         "graph memory estimation must reject arithmetic overflow"
     );
 
-    assert_eq!(
-        manager.snapshot().allocated_bytes,
-        0
-    );
+    assert_eq!(manager.snapshot().allocated_bytes, 0);
 }
 
 // ============================================================================
@@ -1246,42 +1005,28 @@ fn failed_memory_reservation_does_not_change_peak_or_current_usage() {
 
     let before = manager.snapshot();
 
-    let result = manager.reserve_memory(
-        manager.limits().max_memory_bytes + 1
-    );
+    let result = manager.reserve_memory(manager.limits().max_memory_bytes + 1);
 
     assert!(result.is_err());
 
     let after = manager.snapshot();
 
-    assert_eq!(
-        after.allocated_bytes,
-        before.allocated_bytes
-    );
+    assert_eq!(after.allocated_bytes, before.allocated_bytes);
 
-    assert_eq!(
-        after.peak_bytes,
-        before.peak_bytes
-    );
+    assert_eq!(after.peak_bytes, before.peak_bytes);
 }
 
 #[test]
 fn failed_worker_acquisition_does_not_change_worker_count() {
     let manager = manager();
 
-    let before =
-        manager.snapshot().parallel_workers;
+    let before = manager.snapshot().parallel_workers;
 
-    let result = manager.acquire_workers(
-        manager.limits().max_parallelism + 1
-    );
+    let result = manager.acquire_workers(manager.limits().max_parallelism + 1);
 
     assert!(result.is_err());
 
-    assert_eq!(
-        manager.snapshot().parallel_workers,
-        before
-    );
+    assert_eq!(manager.snapshot().parallel_workers, before);
 }
 
 #[test]
@@ -1289,9 +1034,7 @@ fn resource_snapshot_reports_compute_time_without_requiring_wall_clock_assertion
     let manager = manager();
 
     manager
-        .record_compute_time(
-            Duration::from_nanos(1)
-        )
+        .record_compute_time(Duration::from_nanos(1))
         .expect("small compute duration must fit");
 
     let snapshot = manager.snapshot();
@@ -1308,8 +1051,8 @@ fn resource_snapshot_reports_compute_time_without_requiring_wall_clock_assertion
 
 #[test]
 fn shared_resource_manager_supports_concurrent_accounting() {
-    let manager = ResourceManager::shared(test_limits())
-        .expect("shared manager must be constructible");
+    let manager =
+        ResourceManager::shared(test_limits()).expect("shared manager must be constructible");
 
     let mut handles = Vec::new();
 
@@ -1321,38 +1064,29 @@ fn shared_resource_manager_supports_concurrent_accounting() {
                 .record_syndrome_events(10)
                 .expect("10 events must fit");
 
-            let reservation = manager
-                .reserve_memory(1_024)
-                .expect("1 KiB must fit");
+            let reservation = manager.reserve_memory(1_024).expect("1 KiB must fit");
 
             /*
              * Keep the reservation alive until the worker finishes its
              * accounting operation.
              */
-            assert_eq!(
-                reservation.bytes(),
-                1_024
-            );
+            assert_eq!(reservation.bytes(), 1_024);
         }));
     }
 
     for handle in handles {
-        handle
-            .join()
-            .expect("resource worker must not panic");
+        handle.join().expect("resource worker must not panic");
     }
 
     let snapshot = manager.snapshot();
 
     assert_eq!(
-        snapshot.syndrome_events,
-        40,
+        snapshot.syndrome_events, 40,
         "concurrent event accounting must not lose updates"
     );
 
     assert_eq!(
-        snapshot.allocated_bytes,
-        0,
+        snapshot.allocated_bytes, 0,
         "all worker memory reservations must be released"
     );
 
@@ -1374,30 +1108,20 @@ fn resource_manager_does_not_use_a_second_independent_policy() {
     limits.max_parallelism = 3;
     limits.max_syndrome_events = 77;
 
-    let manager = ResourceManager::new(limits)
-        .expect("custom policy must validate");
+    let manager = ResourceManager::new(limits).expect("custom policy must validate");
 
-    assert_eq!(
-        manager.limits().max_memory_bytes,
-        32_768
-    );
+    assert_eq!(manager.limits().max_memory_bytes, 32_768);
 
-    assert_eq!(
-        manager.limits().max_parallelism,
-        3
-    );
+    assert_eq!(manager.limits().max_parallelism, 3);
 
-    assert_eq!(
-        manager.limits().max_syndrome_events,
-        77
-    );
+    assert_eq!(manager.limits().max_syndrome_events, 77);
 
     /*
      * Verify actual runtime behavior follows those exact values.
      */
-    let memory =
-        manager.reserve_memory(32_768)
-            .expect("exact memory limit must fit");
+    let memory = manager
+        .reserve_memory(32_768)
+        .expect("exact memory limit must fit");
 
     assert!(
         manager.reserve_memory(1).is_err(),
@@ -1406,9 +1130,9 @@ fn resource_manager_does_not_use_a_second_independent_policy() {
 
     drop(memory);
 
-    let workers =
-        manager.acquire_workers(3)
-            .expect("exact worker limit must fit");
+    let workers = manager
+        .acquire_workers(3)
+        .expect("exact worker limit must fit");
 
     assert!(
         manager.acquire_workers(1).is_err(),
@@ -1433,35 +1157,17 @@ fn resource_manager_does_not_use_a_second_independent_policy() {
 
 #[test]
 fn canonical_limit_kinds_have_stable_identifiers() {
-    assert_eq!(
-        LimitKind::CodeDistance.as_str(),
-        "code_distance"
-    );
+    assert_eq!(LimitKind::CodeDistance.as_str(), "code_distance");
 
-    assert_eq!(
-        LimitKind::Qubits.as_str(),
-        "qubits"
-    );
+    assert_eq!(LimitKind::Qubits.as_str(), "qubits");
 
-    assert_eq!(
-        LimitKind::MemoryBytes.as_str(),
-        "memory_bytes"
-    );
+    assert_eq!(LimitKind::MemoryBytes.as_str(), "memory_bytes");
 
-    assert_eq!(
-        LimitKind::GraphNodes.as_str(),
-        "graph_nodes"
-    );
+    assert_eq!(LimitKind::GraphNodes.as_str(), "graph_nodes");
 
-    assert_eq!(
-        LimitKind::GraphEdges.as_str(),
-        "graph_edges"
-    );
+    assert_eq!(LimitKind::GraphEdges.as_str(), "graph_edges");
 
-    assert_eq!(
-        LimitKind::QpuShots.as_str(),
-        "qpu_shots"
-    );
+    assert_eq!(LimitKind::QpuShots.as_str(), "qpu_shots");
 
     assert_eq!(
         LimitKind::VerificationOperations.as_str(),
@@ -1478,17 +1184,11 @@ fn resource_manager_never_reports_negative_like_state() {
     let manager = manager();
 
     {
-        let _memory = manager
-            .reserve_memory(4_096)
-            .expect("memory must fit");
+        let _memory = manager.reserve_memory(4_096).expect("memory must fit");
 
-        let _workers = manager
-            .acquire_workers(2)
-            .expect("workers must fit");
+        let _workers = manager.acquire_workers(2).expect("workers must fit");
 
-        manager
-            .record_syndrome_events(32)
-            .expect("events must fit");
+        manager.record_syndrome_events(32).expect("events must fit");
     }
 
     let snapshot = manager.snapshot();
@@ -1497,22 +1197,11 @@ fn resource_manager_never_reports_negative_like_state() {
      * Unsigned counters plus RAII release must leave the manager in a valid
      * zero-allocation state after the operation.
      */
-    assert_eq!(
-        snapshot.allocated_bytes,
-        0
-    );
+    assert_eq!(snapshot.allocated_bytes, 0);
 
-    assert_eq!(
-        snapshot.parallel_workers,
-        0
-    );
+    assert_eq!(snapshot.parallel_workers, 0);
 
-    assert_eq!(
-        snapshot.syndrome_events,
-        32
-    );
+    assert_eq!(snapshot.syndrome_events, 32);
 
-    assert!(
-        snapshot.peak_bytes >= 4_096
-    );
+    assert!(snapshot.peak_bytes >= 4_096);
 }

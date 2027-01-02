@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -205,11 +204,8 @@ mod tests {
             "a": 2
         });
 
-        let rendered = canonical_json_string(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical rendering should succeed");
+        let rendered = canonical_json_string(&value, CanonicalOptions::default())
+            .expect("canonical rendering should succeed");
 
         assert_eq!(rendered, r#"{"a":2,"z":1}"#);
     }
@@ -221,17 +217,11 @@ mod tests {
             "values": [1, 2, 3]
         });
 
-        let bytes = canonical_json_bytes(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical byte rendering should succeed");
+        let bytes = canonical_json_bytes(&value, CanonicalOptions::default())
+            .expect("canonical byte rendering should succeed");
 
-        let string = canonical_json_string(
-            &value,
-            CanonicalOptions::default(),
-        )
-        .expect("canonical string rendering should succeed");
+        let string = canonical_json_string(&value, CanonicalOptions::default())
+            .expect("canonical string rendering should succeed");
 
         assert_eq!(bytes, string.as_bytes());
     }
@@ -246,11 +236,10 @@ mod tests {
             ]
         });
 
-        let encoded = encode(&payload)
-            .expect("document encoding should succeed");
+        let encoded = encode(&payload).expect("document encoding should succeed");
 
-        let decoded = decode_document(encoded.as_bytes())
-            .expect("the canonical document should decode");
+        let decoded =
+            decode_document(encoded.as_bytes()).expect("the canonical document should decode");
 
         assert_eq!(decoded.payload(), &payload);
     }

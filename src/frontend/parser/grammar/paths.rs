@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -45,10 +44,8 @@
 //!
 //! No path is normalized or resolved during parsing.
 
-use core::fmt;
-
 use super::super::error::{ParseError, ParseErrorClass, ParseErrorKind};
-use super::super::limits::{ParserBudget, ParserLimitKind};
+use super::super::limits::ParserBudget;
 use super::super::token_cursor::TokenCursor;
 use crate::frontend::lexer::span::Span;
 use crate::frontend::lexer::token_kind::TokenKind;
@@ -86,9 +83,7 @@ impl PathComponent {
     #[must_use]
     pub const fn span(&self) -> Span {
         match self {
-            Self::Named { span, .. }
-            | Self::Current { span }
-            | Self::Parent { span } => *span,
+            Self::Named { span, .. } | Self::Current { span } | Self::Parent { span } => *span,
         }
     }
 }
@@ -124,7 +119,7 @@ impl LogicalPath {
     /// Valid `path` productions are non-empty. This helper is useful for
     /// validating values constructed by integrations or deserialization.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.components.is_empty()
     }
 }
@@ -192,13 +187,10 @@ pub struct LogicalPathList {
 /// `Range` is the canonical lexer representation of `..`; `Dot` represents
 /// `.`. Slash-prefixed absolute paths use the ordinary `Slash` token.
 #[must_use]
-pub fn can_start_path(kind: TokenKind) -> bool {
+pub const fn can_start_path(kind: TokenKind) -> bool {
     matches!(
         kind,
-        TokenKind::Identifier
-            | TokenKind::Slash
-            | TokenKind::Dot
-            | TokenKind::Range
+        TokenKind::Identifier | TokenKind::Slash | TokenKind::Dot | TokenKind::Range
     )
 }
 
@@ -224,6 +216,10 @@ pub fn can_start_path_pattern(kind: TokenKind) -> bool {
 ///
 /// Each consumed token is charged to `budget`. The caller remains responsible
 /// for applying any broader parse-session policy.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_path(
     cursor: &mut TokenCursor<'_, '_>,
     budget: &mut ParserBudget,
@@ -257,10 +253,7 @@ pub fn parse_path(
         push_fallible(&mut components, component, cursor.span())?;
     }
 
-    let end_span = components
-        .last()
-        .map(PathComponent::span)
-        .unwrap_or(first_span);
+    let end_span = components.last().map_or(first_span, PathComponent::span);
 
     Ok(LogicalPath {
         absolute,
@@ -274,6 +267,10 @@ pub fn parse_path(
 /// The caller owns any trailing-comma policy. This production follows the
 /// canonical `pathList : path (COMMA path)*` rule and therefore does not
 /// accept a trailing comma.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_path_list(
     cursor: &mut TokenCursor<'_, '_>,
     budget: &mut ParserBudget,
@@ -287,20 +284,14 @@ pub fn parse_path_list(
         consume_expected(cursor, budget, TokenKind::Comma, ",")?;
 
         if cursor.is_eof() {
-            return Err(expected_error(
-                cursor,
-                "logical path after ','",
-            ));
+            return Err(expected_error(cursor, "logical path after ','"));
         }
 
         let path = parse_path(cursor, budget)?;
         push_fallible(&mut paths, path, cursor.span())?;
     }
 
-    let end_span = paths
-        .last()
-        .map(|path| path.span)
-        .unwrap_or(first_span);
+    let end_span = paths.last().map_or(first_span, |path| path.span);
 
     Ok(LogicalPathList {
         paths,
@@ -318,6 +309,10 @@ pub fn parse_path_list(
 /// Unlike a complete logical path, this production does not accept `.` or
 /// `..` as suffix components because the normative `pathSuffix` rule uses
 /// `pathSegment`, which is an identifier.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_path_suffix(
     cursor: &mut TokenCursor<'_, '_>,
     budget: &mut ParserBudget,
@@ -337,10 +332,7 @@ pub fn parse_path_suffix(
         push_fallible(&mut components, component, cursor.span())?;
     }
 
-    let end_span = components
-        .last()
-        .map(PathComponent::span)
-        .unwrap_or(first_span);
+    let end_span = components.last().map_or(first_span, PathComponent::span);
 
     Ok(LogicalPath {
         // A suffix is not independently an absolute path. Its leading slash
@@ -362,6 +354,10 @@ pub fn parse_path_suffix(
 ///
 /// The pattern grammar deliberately treats `*` as syntax. Pattern matching,
 /// expansion, permissions and resource discovery happen downstream.
+///
+/// # Errors
+///
+/// Returns a [`ParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_path_pattern(
     cursor: &mut TokenCursor<'_, '_>,
     budget: &mut ParserBudget,
@@ -386,8 +382,7 @@ pub fn parse_path_pattern(
 
     let end_span = components
         .last()
-        .map(PathPatternComponent::span)
-        .unwrap_or(first_span);
+        .map_or(first_span, PathPatternComponent::span);
 
     Ok(LogicalPathPattern {
         absolute,
@@ -446,12 +441,7 @@ fn parse_named_component(
     let span = cursor.span();
     let name = cursor.peek().lexeme().to_owned();
 
-    consume_expected(
-        cursor,
-        budget,
-        TokenKind::Identifier,
-        "identifier",
-    )?;
+    consume_expected(cursor, budget, TokenKind::Identifier, "identifier")?;
 
     Ok(PathComponent::Named { name, span })
 }
@@ -470,35 +460,22 @@ fn consume_expected(
     Err(expected_error(cursor, expected_label))
 }
 
-fn expected_error(
-    cursor: &TokenCursor<'_, '_>,
-    expected: &'static str,
-) -> ParseError {
+fn expected_error(cursor: &TokenCursor<'_, '_>, expected: &'static str) -> ParseError {
     let token = cursor.peek();
     let span = cursor.span();
 
     if cursor.is_eof() {
         ParseError::unexpected_eof(span, [expected])
     } else {
-        ParseError::unexpected_token(
-            span,
-            token.lexeme(),
-            [expected],
-        )
+        ParseError::unexpected_token(span, token.lexeme(), [expected])
     }
 }
 
-fn push_fallible<T>(
-    values: &mut Vec<T>,
-    value: T,
-    span: Span,
-) -> Result<(), ParseError> {
+fn push_fallible<T>(values: &mut Vec<T>, value: T, span: Span) -> Result<(), ParseError> {
     values.try_reserve(1).map_err(|error| {
         ParseError::new(
             ParseErrorKind::InternalInvariant {
-                message: format!(
-                    "unable to reserve storage for logical-path syntax: {error}"
-                ),
+                message: format!("unable to reserve storage for logical-path syntax: {error}"),
             },
             ParseErrorClass::Fatal,
         )
@@ -509,21 +486,12 @@ fn push_fallible<T>(
     Ok(())
 }
 
-/// Combine two source spans when their offsets are ordered.
+/// Combine two source spans into the span that covers both.
 ///
-/// Lexer spans use the same source-coordinate contract, but their constructors
-/// are intentionally not recreated here. If spans come from different source
-/// identities or are not ordered, preserve the first span rather than
-/// manufacturing an invalid range.
+/// Lexer spans all belong to one source file. If the two spans cannot be
+/// combined, the first span is kept rather than manufacturing a range.
 fn combine_spans(first: Span, last: Span) -> Span {
-    if first.source() == last.source() && first.start() <= last.end() {
-        match Span::new(first.source(), first.start(), last.end()) {
-            Ok(span) => span,
-            Err(_) => first,
-        }
-    } else {
-        first
-    }
+    first.cover(last).unwrap_or(first)
 }
 
 // The grammar module is deliberately independent of AST builders. A later

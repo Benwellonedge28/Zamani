@@ -830,7 +830,7 @@ networkServiceDeclaration
       networkServiceRefinementClause?
       networkServiceWhereClause?
       networkServiceBody
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -980,7 +980,7 @@ networkServiceOperationDeclaration
       networkServiceOperationClause*
       networkServiceWhereClause?
       networkServiceOperationBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1019,7 +1019,7 @@ networkServiceParameterDefault
  */
 
 networkServiceReturnClause
-    : ARROW
+    : THIN_ARROW
       typeExpression
     ;
 
@@ -1094,7 +1094,7 @@ networkServiceRequestDeclaration
       identifier
       networkServiceMessageTypeClause?
       networkServiceCommunicationReference*
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1106,7 +1106,7 @@ networkServiceRequestMarker
 networkServiceRequestReference
     : REQUEST
       qualifiedName
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1127,7 +1127,7 @@ networkServiceResponseDeclaration
       identifier
       networkServiceMessageTypeClause?
       networkServiceCommunicationReference*
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1139,7 +1139,7 @@ networkServiceResponseMarker
 networkServiceResponseReference
     : RESPONSE
       qualifiedName
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1173,7 +1173,7 @@ networkServiceEventDeclaration
       networkServiceCapability*
       networkServiceContract*
       networkServiceProperty*
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1224,7 +1224,7 @@ networkServiceProtocolReference
     : PROTOCOL
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1246,7 +1246,7 @@ networkServiceChannelReference
     : CHANNEL
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1268,7 +1268,7 @@ networkServiceEndpointReference
     : ENDPOINT
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1299,7 +1299,7 @@ networkServiceRequirement
     : attribute*
       REQUIRES
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1320,7 +1320,7 @@ networkServiceCapability
       CAPABILITY
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1334,7 +1334,7 @@ networkServiceConstraint
     : attribute*
       CONSTRAINT
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1353,7 +1353,7 @@ networkServicePreference
     : attribute*
       PREFER
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1383,7 +1383,7 @@ networkServiceContract
       LBRACE
       contractStatement*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1411,7 +1411,7 @@ networkServicePolicy
       POLICY
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1433,7 +1433,7 @@ networkServiceEffect
       EFFECT
       qualifiedName
       networkServiceReferenceAssignment?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1455,7 +1455,7 @@ networkServiceLifecycle
       lifecycleMarker
       identifier?
       networkServiceLifecycleBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1485,7 +1485,7 @@ networkServiceLifecycleMember
 networkServiceLifecycleClause
     : identifier
       networkServiceLifecycleValue?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1511,7 +1511,7 @@ networkServiceMetadata
       metadataMarker
       identifier
       networkServiceMetadataValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1543,7 +1543,7 @@ networkServiceProperty
       networkServicePropertyName
       networkServicePropertyType?
       networkServicePropertyInitializer?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1584,7 +1584,7 @@ networkServiceExtension
       EXTENSION
       qualifiedName
       networkServiceExtensionBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 

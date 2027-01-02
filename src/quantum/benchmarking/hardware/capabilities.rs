@@ -7,8 +7,10 @@
 //!
 //! This module answers one question:
 //!
-//!     "Can this benchmark workload be meaningfully executed against this
-//!      target, and if not, exactly why not?"
+//! ```text
+//! "Can this benchmark workload be meaningfully executed against this
+//!  target, and if not, exactly why not?"
+//! ```
 //!
 //! It deliberately does NOT:
 //!
@@ -178,6 +180,7 @@ pub enum BackendTechnology {
 
 impl BackendTechnology {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::CpuSimulator => "cpu_simulator",
@@ -247,6 +250,7 @@ pub enum ExecutionModel {
 
 impl ExecutionModel {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -300,6 +304,7 @@ pub enum StateAccess {
 }
 
 impl StateAccess {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::SamplesOnly => "samples_only",
@@ -347,6 +352,7 @@ pub enum MeasurementMode {
 }
 
 impl MeasurementMode {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::ComputationalBasis => "computational_basis",
@@ -378,7 +384,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Circuit execution
     // -------------------------------------------------------------------------
-
     /// Gate/circuit execution.
     GateExecution,
 
@@ -424,7 +429,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // State access
     // -------------------------------------------------------------------------
-
     /// Exact state-vector access.
     StateVector,
 
@@ -446,7 +450,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Physical control
     // -------------------------------------------------------------------------
-
     /// Pulse-level execution.
     PulseControl,
 
@@ -462,7 +465,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Quantum error correction
     // -------------------------------------------------------------------------
-
     /// Physical syndrome extraction.
     SyndromeMeasurement,
 
@@ -487,7 +489,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Verification / benchmarking
     // -------------------------------------------------------------------------
-
     /// Exact ideal-distribution evaluation.
     ExactIdealDistribution,
 
@@ -512,7 +513,6 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Technology-specific
     // -------------------------------------------------------------------------
-
     /// Photon-number detection.
     PhotonNumberDetection,
 
@@ -531,15 +531,15 @@ pub enum Capability {
     // -------------------------------------------------------------------------
     // Extension
     // -------------------------------------------------------------------------
-
     /// Forward-compatible user-defined capability.
     Custom(String),
 }
 
 impl Capability {
     /// Stable machine-readable capability identifier.
+    #[must_use]
     pub fn as_str(&self) -> String {
-        match self {
+        let id = match self {
             Self::GateExecution => "gate_execution",
             Self::ParallelGateExecution => "parallel_gate_execution",
             Self::ParameterizedCircuits => "parameterized_circuits",
@@ -583,8 +583,10 @@ impl Capability {
             Self::FermionicModes => "fermionic_modes",
             Self::QubitEncoding => "qubit_encoding",
             Self::QuditEncoding => "qudit_encoding",
-            Self::Custom(value) => format!("custom:{value}"),
-        }
+            Self::Custom(value) => return format!("custom:{value}"),
+        };
+
+        id.to_owned()
     }
 }
 
@@ -633,6 +635,7 @@ pub struct ResourceLimits {
 
 impl ResourceLimits {
     /// Creates an unconstrained resource envelope.
+    #[must_use]
     pub const fn unlimited() -> Self {
         Self {
             max_qubits: None,
@@ -648,7 +651,7 @@ impl ResourceLimits {
     }
 
     /// Tests an optional maximum.
-    fn allows(limit: Option<u64>, requested: u64) -> bool {
+    const fn allows(limit: Option<u64>, requested: u64) -> bool {
         match limit {
             Some(maximum) => requested <= maximum,
             None => true,
@@ -673,6 +676,10 @@ impl Default for ResourceLimits {
 ///
 /// The structure deliberately contains no execution implementation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BenchmarkRequirements {
     /// Required execution models.
     pub execution_models: BTreeSet<ExecutionModel>,
@@ -743,105 +750,105 @@ impl BenchmarkRequirements {
     }
 
     /// Requires an execution model.
-    pub fn require_execution_model(
-        mut self,
-        model: ExecutionModel,
-    ) -> Self {
+    #[must_use]
+    pub fn require_execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_models.insert(model);
         self
     }
 
     /// Adds an accepted technology.
-    pub fn accept_technology(
-        mut self,
-        technology: BackendTechnology,
-    ) -> Self {
+    #[must_use]
+    pub fn accept_technology(mut self, technology: BackendTechnology) -> Self {
         self.technologies.insert(technology);
         self
     }
 
     /// Requires an atomic capability.
-    pub fn require_capability(
-        mut self,
-        capability: Capability,
-    ) -> Self {
+    #[must_use]
+    pub fn require_capability(mut self, capability: Capability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Requires a measurement mode.
-    pub fn require_measurement(
-        mut self,
-        mode: MeasurementMode,
-    ) -> Self {
+    #[must_use]
+    pub fn require_measurement(mut self, mode: MeasurementMode) -> Self {
         self.measurement_modes.insert(mode);
         self
     }
 
     /// Requires a state-access mode.
-    pub fn require_state_access(
-        mut self,
-        access: StateAccess,
-    ) -> Self {
+    #[must_use]
+    pub fn require_state_access(mut self, access: StateAccess) -> Self {
         self.state_access.insert(access);
         self
     }
 
     /// Requires at least this many qubits.
-    pub fn with_min_qubits(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_qubits(mut self, count: u64) -> Self {
         self.min_qubits = Some(count);
         self
     }
 
     /// Requires at least this many logical qubits.
-    pub fn with_min_logical_qubits(mut self, count: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_logical_qubits(mut self, count: u64) -> Self {
         self.min_logical_qubits = Some(count);
         self
     }
 
     /// Requires the target to support at least this circuit depth.
-    pub fn with_required_max_depth(mut self, depth: u64) -> Self {
+    #[must_use]
+    pub const fn with_required_max_depth(mut self, depth: u64) -> Self {
         self.required_max_depth = Some(depth);
         self
     }
 
     /// Requires at least this number of shots.
-    pub fn with_min_shots(mut self, shots: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_shots(mut self, shots: u64) -> Self {
         self.min_shots = Some(shots);
         self
     }
 
     /// Requires at least this batch size.
-    pub fn with_min_batch_size(mut self, size: u64) -> Self {
+    #[must_use]
+    pub const fn with_min_batch_size(mut self, size: u64) -> Self {
         self.min_batch_size = Some(size);
         self
     }
 
     /// Requires topology metadata.
-    pub fn requiring_topology(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_topology(mut self) -> Self {
         self.requires_topology = true;
         self
     }
 
     /// Requires calibration metadata.
-    pub fn requiring_calibration(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_calibration(mut self) -> Self {
         self.requires_calibration = true;
         self
     }
 
     /// Requires deterministic seed support.
-    pub fn requiring_deterministic_seed(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_deterministic_seed(mut self) -> Self {
         self.requires_deterministic_seed = true;
         self
     }
 
     /// Requires timing information.
-    pub fn requiring_timing(mut self) -> Self {
+    #[must_use]
+    pub const fn requiring_timing(mut self) -> Self {
         self.requires_timing = true;
         self
     }
 
     /// Returns true when no technology restriction was specified.
+    #[must_use]
     pub fn is_technology_neutral(&self) -> bool {
         self.technologies.is_empty()
     }
@@ -949,28 +956,22 @@ impl CapabilityProfile {
     }
 
     /// Adds an execution model.
-    pub fn with_execution_model(
-        mut self,
-        model: ExecutionModel,
-    ) -> Self {
+    #[must_use]
+    pub fn with_execution_model(mut self, model: ExecutionModel) -> Self {
         self.execution_models.insert(model);
         self
     }
 
     /// Adds a capability.
-    pub fn with_capability(
-        mut self,
-        capability: Capability,
-    ) -> Self {
+    #[must_use]
+    pub fn with_capability(mut self, capability: Capability) -> Self {
         self.capabilities.insert(capability);
         self
     }
 
     /// Adds multiple capabilities.
-    pub fn with_capabilities<I>(
-        mut self,
-        capabilities: I,
-    ) -> Self
+    #[must_use]
+    pub fn with_capabilities<I>(mut self, capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
     {
@@ -979,82 +980,64 @@ impl CapabilityProfile {
     }
 
     /// Adds a measurement mode.
-    pub fn with_measurement_mode(
-        mut self,
-        mode: MeasurementMode,
-    ) -> Self {
+    #[must_use]
+    pub fn with_measurement_mode(mut self, mode: MeasurementMode) -> Self {
         self.measurement_modes.insert(mode);
         self
     }
 
     /// Adds a state-access mode.
-    pub fn with_state_access(
-        mut self,
-        access: StateAccess,
-    ) -> Self {
+    #[must_use]
+    pub fn with_state_access(mut self, access: StateAccess) -> Self {
         self.state_access.insert(access);
         self
     }
 
     /// Sets resource limits.
-    pub fn with_limits(
-        mut self,
-        limits: ResourceLimits,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_limits(mut self, limits: ResourceLimits) -> Self {
         self.limits = limits;
         self
     }
 
     /// Sets physical qubit count.
-    pub fn with_qubit_count(
-        mut self,
-        count: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_qubit_count(mut self, count: u64) -> Self {
         self.qubit_count = Some(count);
         self
     }
 
     /// Sets logical qubit count.
-    pub fn with_logical_qubit_count(
-        mut self,
-        count: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_logical_qubit_count(mut self, count: u64) -> Self {
         self.logical_qubit_count = Some(count);
         self
     }
 
     /// Marks topology metadata as available.
-    pub fn with_topology(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_topology(mut self, available: bool) -> Self {
         self.has_topology = available;
         self
     }
 
     /// Marks calibration metadata as available.
-    pub fn with_calibration(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_calibration(mut self, available: bool) -> Self {
         self.has_calibration = available;
         self
     }
 
     /// Marks timing information as available.
-    pub fn with_timing(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_timing(mut self, available: bool) -> Self {
         self.has_timing = available;
         self
     }
 
     /// Adds a native gate.
-    pub fn with_native_gate(
-        mut self,
-        gate: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_native_gate(mut self, gate: impl Into<String>) -> Self {
         let normalized = normalize_gate_name(&gate.into());
 
         if !normalized.is_empty() {
@@ -1065,10 +1048,8 @@ impl CapabilityProfile {
     }
 
     /// Adds a custom tag.
-    pub fn with_custom_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_custom_tag(mut self, tag: impl Into<String>) -> Self {
         let tag = tag.into();
 
         if !tag.is_empty() {
@@ -1079,52 +1060,38 @@ impl CapabilityProfile {
     }
 
     /// Tests a single atomic capability.
-    pub fn supports(
-        &self,
-        capability: &Capability,
-    ) -> bool {
+    #[must_use]
+    pub fn supports(&self, capability: &Capability) -> bool {
         self.capabilities.contains(capability)
     }
 
     /// Tests an execution model.
-    pub fn supports_execution_model(
-        &self,
-        model: ExecutionModel,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_execution_model(&self, model: ExecutionModel) -> bool {
         self.execution_models.contains(&model)
     }
 
     /// Tests a measurement mode.
-    pub fn supports_measurement(
-        &self,
-        mode: MeasurementMode,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_measurement(&self, mode: MeasurementMode) -> bool {
         self.measurement_modes.contains(&mode)
     }
 
     /// Tests a state-access mode.
-    pub fn supports_state_access(
-        &self,
-        access: StateAccess,
-    ) -> bool {
+    #[must_use]
+    pub fn supports_state_access(&self, access: StateAccess) -> bool {
         self.state_access.contains(&access)
     }
 
     /// Tests native gate support.
-    pub fn supports_native_gate(
-        &self,
-        gate: &str,
-    ) -> bool {
-        self.native_gates.contains(
-            &normalize_gate_name(gate),
-        )
+    #[must_use]
+    pub fn supports_native_gate(&self, gate: &str) -> bool {
+        self.native_gates.contains(&normalize_gate_name(gate))
     }
 
     /// Returns all missing capabilities for a benchmark.
-    pub fn missing_capabilities(
-        &self,
-        requirements: &BenchmarkRequirements,
-    ) -> Vec<Capability> {
+    #[must_use]
+    pub fn missing_capabilities(&self, requirements: &BenchmarkRequirements) -> Vec<Capability> {
         requirements
             .capabilities
             .iter()
@@ -1134,6 +1101,7 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing execution models.
+    #[must_use]
     pub fn missing_execution_models(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1147,6 +1115,7 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing measurement modes.
+    #[must_use]
     pub fn missing_measurement_modes(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1160,10 +1129,8 @@ impl CapabilityProfile {
     }
 
     /// Returns all missing state-access modes.
-    pub fn missing_state_access(
-        &self,
-        requirements: &BenchmarkRequirements,
-    ) -> Vec<StateAccess> {
+    #[must_use]
+    pub fn missing_state_access(&self, requirements: &BenchmarkRequirements) -> Vec<StateAccess> {
         requirements
             .state_access
             .iter()
@@ -1175,6 +1142,14 @@ impl CapabilityProfile {
     /// Performs complete benchmark compatibility validation.
     ///
     /// No execution is attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `validate_profile` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(
         &self,
         requirements: &BenchmarkRequirements,
@@ -1189,9 +1164,7 @@ impl CapabilityProfile {
 
         for model in &requirements.execution_models {
             if !self.supports_execution_model(*model) {
-                failures.push(CompatibilityFailure::MissingExecutionModel {
-                    required: *model,
-                });
+                failures.push(CompatibilityFailure::MissingExecutionModel { required: *model });
             }
         }
 
@@ -1202,12 +1175,10 @@ impl CapabilityProfile {
         if !requirements.technologies.is_empty()
             && !requirements.technologies.contains(&self.technology)
         {
-            failures.push(
-                CompatibilityFailure::UnsupportedTechnology {
-                    required: requirements.technologies.clone(),
-                    actual: self.technology,
-                },
-            );
+            failures.push(CompatibilityFailure::UnsupportedTechnology {
+                required: requirements.technologies.clone(),
+                actual: self.technology,
+            });
         }
 
         // ---------------------------------------------------------------------
@@ -1216,11 +1187,9 @@ impl CapabilityProfile {
 
         for capability in &requirements.capabilities {
             if !self.supports(capability) {
-                failures.push(
-                    CompatibilityFailure::MissingCapability {
-                        capability: capability.clone(),
-                    },
-                );
+                failures.push(CompatibilityFailure::MissingCapability {
+                    capability: capability.clone(),
+                });
             }
         }
 
@@ -1230,11 +1199,7 @@ impl CapabilityProfile {
 
         for mode in &requirements.measurement_modes {
             if !self.supports_measurement(*mode) {
-                failures.push(
-                    CompatibilityFailure::MissingMeasurementMode {
-                        mode: *mode,
-                    },
-                );
+                failures.push(CompatibilityFailure::MissingMeasurementMode { mode: *mode });
             }
         }
 
@@ -1244,11 +1209,7 @@ impl CapabilityProfile {
 
         for access in &requirements.state_access {
             if !self.supports_state_access(*access) {
-                failures.push(
-                    CompatibilityFailure::MissingStateAccess {
-                        access: *access,
-                    },
-                );
+                failures.push(CompatibilityFailure::MissingStateAccess { access: *access });
             }
         }
 
@@ -1260,19 +1221,15 @@ impl CapabilityProfile {
             match self.qubit_count {
                 Some(actual) if actual >= required => {}
                 Some(actual) => {
-                    failures.push(
-                        CompatibilityFailure::InsufficientQubits {
-                            required,
-                            available: actual,
-                        },
-                    );
+                    failures.push(CompatibilityFailure::InsufficientQubits {
+                        required,
+                        available: actual,
+                    });
                 }
                 None => {
-                    failures.push(
-                        CompatibilityFailure::UnknownResource {
-                            resource: ResourceKind::PhysicalQubits,
-                        },
-                    );
+                    failures.push(CompatibilityFailure::UnknownResource {
+                        resource: ResourceKind::PhysicalQubits,
+                    });
                 }
             }
         }
@@ -1285,19 +1242,15 @@ impl CapabilityProfile {
             match self.logical_qubit_count {
                 Some(actual) if actual >= required => {}
                 Some(actual) => {
-                    failures.push(
-                        CompatibilityFailure::InsufficientLogicalQubits {
-                            required,
-                            available: actual,
-                        },
-                    );
+                    failures.push(CompatibilityFailure::InsufficientLogicalQubits {
+                        required,
+                        available: actual,
+                    });
                 }
                 None => {
-                    failures.push(
-                        CompatibilityFailure::UnknownResource {
-                            resource: ResourceKind::LogicalQubits,
-                        },
-                    );
+                    failures.push(CompatibilityFailure::UnknownResource {
+                        resource: ResourceKind::LogicalQubits,
+                    });
                 }
             }
         }
@@ -1306,60 +1259,30 @@ impl CapabilityProfile {
         // Resource limits
         // ---------------------------------------------------------------------
 
-        if let Some(required_depth) =
-            requirements.required_max_depth
-        {
-            if !ResourceLimits::allows(
-                self.limits.max_circuit_depth,
-                required_depth,
-            ) {
-                failures.push(
-                    CompatibilityFailure::CircuitDepthLimitExceeded {
-                        required: required_depth,
-                        maximum: self
-                            .limits
-                            .max_circuit_depth
-                            .unwrap_or(0),
-                    },
-                );
+        if let Some(required_depth) = requirements.required_max_depth {
+            if !ResourceLimits::allows(self.limits.max_circuit_depth, required_depth) {
+                failures.push(CompatibilityFailure::CircuitDepthLimitExceeded {
+                    required: required_depth,
+                    maximum: self.limits.max_circuit_depth.unwrap_or(0),
+                });
             }
         }
 
-        if let Some(required_shots) =
-            requirements.min_shots
-        {
-            if !ResourceLimits::allows(
-                self.limits.max_shots,
-                required_shots,
-            ) {
-                failures.push(
-                    CompatibilityFailure::ShotLimitTooSmall {
-                        required: required_shots,
-                        maximum: self
-                            .limits
-                            .max_shots
-                            .unwrap_or(0),
-                    },
-                );
+        if let Some(required_shots) = requirements.min_shots {
+            if !ResourceLimits::allows(self.limits.max_shots, required_shots) {
+                failures.push(CompatibilityFailure::ShotLimitTooSmall {
+                    required: required_shots,
+                    maximum: self.limits.max_shots.unwrap_or(0),
+                });
             }
         }
 
-        if let Some(required_batch) =
-            requirements.min_batch_size
-        {
-            if !ResourceLimits::allows(
-                self.limits.max_circuits_per_batch,
-                required_batch,
-            ) {
-                failures.push(
-                    CompatibilityFailure::BatchLimitTooSmall {
-                        required: required_batch,
-                        maximum: self
-                            .limits
-                            .max_circuits_per_batch
-                            .unwrap_or(0),
-                    },
-                );
+        if let Some(required_batch) = requirements.min_batch_size {
+            if !ResourceLimits::allows(self.limits.max_circuits_per_batch, required_batch) {
+                failures.push(CompatibilityFailure::BatchLimitTooSmall {
+                    required: required_batch,
+                    maximum: self.limits.max_circuits_per_batch.unwrap_or(0),
+                });
             }
         }
 
@@ -1367,40 +1290,24 @@ impl CapabilityProfile {
         // Metadata
         // ---------------------------------------------------------------------
 
-        if requirements.requires_topology
-            && !self.has_topology
-        {
-            failures.push(
-                CompatibilityFailure::MissingTopologyMetadata,
-            );
+        if requirements.requires_topology && !self.has_topology {
+            failures.push(CompatibilityFailure::MissingTopologyMetadata);
         }
 
-        if requirements.requires_calibration
-            && !self.has_calibration
-        {
-            failures.push(
-                CompatibilityFailure::MissingCalibrationMetadata,
-            );
+        if requirements.requires_calibration && !self.has_calibration {
+            failures.push(CompatibilityFailure::MissingCalibrationMetadata);
         }
 
         if requirements.requires_deterministic_seed
-            && !self.supports(
-                &Capability::DeterministicSeed,
-            )
+            && !self.supports(&Capability::DeterministicSeed)
         {
-            failures.push(
-                CompatibilityFailure::MissingCapability {
-                    capability: Capability::DeterministicSeed,
-                },
-            );
+            failures.push(CompatibilityFailure::MissingCapability {
+                capability: Capability::DeterministicSeed,
+            });
         }
 
-        if requirements.requires_timing
-            && !self.has_timing
-        {
-            failures.push(
-                CompatibilityFailure::MissingTimingInformation,
-            );
+        if requirements.requires_timing && !self.has_timing {
+            failures.push(CompatibilityFailure::MissingTimingInformation);
         }
 
         Ok(CompatibilityReport {
@@ -1431,6 +1338,7 @@ pub enum ResourceKind {
 }
 
 impl ResourceKind {
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::PhysicalQubits => "physical_qubits",
@@ -1512,61 +1420,48 @@ pub enum CompatibilityFailure {
 
 impl CompatibilityFailure {
     /// Stable machine-readable identifier.
-    pub fn code(&self) -> &'static str {
+    #[must_use]
+    pub const fn code(&self) -> &'static str {
         match self {
-            Self::MissingExecutionModel { .. } =>
-                "missing_execution_model",
+            Self::MissingExecutionModel { .. } => "missing_execution_model",
 
-            Self::UnsupportedTechnology { .. } =>
-                "unsupported_technology",
+            Self::UnsupportedTechnology { .. } => "unsupported_technology",
 
-            Self::MissingCapability { .. } =>
-                "missing_capability",
+            Self::MissingCapability { .. } => "missing_capability",
 
-            Self::MissingMeasurementMode { .. } =>
-                "missing_measurement_mode",
+            Self::MissingMeasurementMode { .. } => "missing_measurement_mode",
 
-            Self::MissingStateAccess { .. } =>
-                "missing_state_access",
+            Self::MissingStateAccess { .. } => "missing_state_access",
 
-            Self::InsufficientQubits { .. } =>
-                "insufficient_qubits",
+            Self::InsufficientQubits { .. } => "insufficient_qubits",
 
-            Self::InsufficientLogicalQubits { .. } =>
-                "insufficient_logical_qubits",
+            Self::InsufficientLogicalQubits { .. } => "insufficient_logical_qubits",
 
-            Self::UnknownResource { .. } =>
-                "unknown_resource",
+            Self::UnknownResource { .. } => "unknown_resource",
 
-            Self::CircuitDepthLimitExceeded { .. } =>
-                "circuit_depth_limit_exceeded",
+            Self::CircuitDepthLimitExceeded { .. } => "circuit_depth_limit_exceeded",
 
-            Self::ShotLimitTooSmall { .. } =>
-                "shot_limit_too_small",
+            Self::ShotLimitTooSmall { .. } => "shot_limit_too_small",
 
-            Self::BatchLimitTooSmall { .. } =>
-                "batch_limit_too_small",
+            Self::BatchLimitTooSmall { .. } => "batch_limit_too_small",
 
-            Self::MissingTopologyMetadata =>
-                "missing_topology_metadata",
+            Self::MissingTopologyMetadata => "missing_topology_metadata",
 
-            Self::MissingCalibrationMetadata =>
-                "missing_calibration_metadata",
+            Self::MissingCalibrationMetadata => "missing_calibration_metadata",
 
-            Self::MissingTimingInformation =>
-                "missing_timing_information",
+            Self::MissingTimingInformation => "missing_timing_information",
 
-            Self::InvalidProfile { .. } =>
-                "invalid_profile",
+            Self::InvalidProfile { .. } => "invalid_profile",
         }
     }
 }
 
 impl fmt::Display for CompatibilityFailure {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingExecutionModel { required } => {
                 write!(
@@ -1576,10 +1471,7 @@ impl fmt::Display for CompatibilityFailure {
                 )
             }
 
-            Self::UnsupportedTechnology {
-                required,
-                actual,
-            } => {
+            Self::UnsupportedTechnology { required, actual } => {
                 write!(
                     formatter,
                     "backend technology `{}` is not one of the required technologies: ",
@@ -1630,9 +1522,7 @@ impl fmt::Display for CompatibilityFailure {
             } => {
                 write!(
                     formatter,
-                    "benchmark requires {} physical qubits but only {} are available",
-                    required,
-                    available
+                    "benchmark requires {required} physical qubits but only {available} are available"
                 )
             }
 
@@ -1642,9 +1532,7 @@ impl fmt::Display for CompatibilityFailure {
             } => {
                 write!(
                     formatter,
-                    "benchmark requires {} logical qubits but only {} are available",
-                    required,
-                    available
+                    "benchmark requires {required} logical qubits but only {available} are available"
                 )
             }
 
@@ -1656,69 +1544,41 @@ impl fmt::Display for CompatibilityFailure {
                 )
             }
 
-            Self::CircuitDepthLimitExceeded {
-                required,
-                maximum,
-            } => {
+            Self::CircuitDepthLimitExceeded { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires circuit depth {} but backend advertises maximum depth {}",
-                    required,
-                    maximum
+                    "benchmark requires circuit depth {required} but backend advertises maximum depth {maximum}"
                 )
             }
 
-            Self::ShotLimitTooSmall {
-                required,
-                maximum,
-            } => {
+            Self::ShotLimitTooSmall { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires {} shots but backend advertises maximum {} shots",
-                    required,
-                    maximum
+                    "benchmark requires {required} shots but backend advertises maximum {maximum} shots"
                 )
             }
 
-            Self::BatchLimitTooSmall {
-                required,
-                maximum,
-            } => {
+            Self::BatchLimitTooSmall { required, maximum } => {
                 write!(
                     formatter,
-                    "benchmark requires batch size {} but backend advertises maximum {} circuits",
-                    required,
-                    maximum
+                    "benchmark requires batch size {required} but backend advertises maximum {maximum} circuits"
                 )
             }
 
             Self::MissingTopologyMetadata => {
-                write!(
-                    formatter,
-                    "benchmark requires topology metadata"
-                )
+                write!(formatter, "benchmark requires topology metadata")
             }
 
             Self::MissingCalibrationMetadata => {
-                write!(
-                    formatter,
-                    "benchmark requires calibration metadata"
-                )
+                write!(formatter, "benchmark requires calibration metadata")
             }
 
             Self::MissingTimingInformation => {
-                write!(
-                    formatter,
-                    "benchmark requires backend timing information"
-                )
+                write!(formatter, "benchmark requires backend timing information")
             }
 
             Self::InvalidProfile { reason } => {
-                write!(
-                    formatter,
-                    "invalid capability profile: {}",
-                    reason
-                )
+                write!(formatter, "invalid capability profile: {reason}")
             }
         }
     }
@@ -1742,10 +1602,7 @@ pub struct CompatibilityReport {
 
 impl CompatibilityReport {
     /// Creates a successful report.
-    pub fn compatible(
-        benchmark_id: impl Into<String>,
-        backend_id: impl Into<String>,
-    ) -> Self {
+    pub fn compatible(benchmark_id: impl Into<String>, backend_id: impl Into<String>) -> Self {
         Self {
             benchmark_id: benchmark_id.into(),
             backend_id: backend_id.into(),
@@ -1755,12 +1612,14 @@ impl CompatibilityReport {
     }
 
     /// Returns true when no incompatibility was found.
-    pub fn is_compatible(&self) -> bool {
+    #[must_use]
+    pub const fn is_compatible(&self) -> bool {
         self.compatible
     }
 
     /// Returns the number of compatibility failures.
-    pub fn failure_count(&self) -> usize {
+    #[must_use]
+    pub const fn failure_count(&self) -> usize {
         self.failures.len()
     }
 
@@ -1773,15 +1632,15 @@ impl CompatibilityReport {
     }
 
     /// Converts the report into a hard error when incompatible.
-    pub fn into_result(
-        self,
-    ) -> Result<Self, CapabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when the input violates this function's preconditions.
+    pub const fn into_result(self) -> Result<Self, CapabilityError> {
         if self.compatible {
             Ok(self)
         } else {
-            Err(CapabilityError::Incompatible {
-                report: self,
-            })
+            Err(CapabilityError::Incompatible { report: self })
         }
     }
 }
@@ -1797,9 +1656,7 @@ impl CompatibilityReport {
 /// file to be rewritten.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CapabilityError {
-    InvalidProfile {
-        reason: String,
-    },
+    InvalidProfile { reason: String },
 
     EmptyBackendId,
 
@@ -1807,64 +1664,39 @@ pub enum CapabilityError {
 
     EmptyProviderId,
 
-    UnsupportedSchemaVersion {
-        version: u16,
-    },
+    UnsupportedSchemaVersion { version: u16 },
 
-    Incompatible {
-        report: CompatibilityReport,
-    },
+    Incompatible { report: CompatibilityReport },
 }
 
 impl fmt::Display for CapabilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidProfile { reason } => {
-                write!(
-                    formatter,
-                    "invalid capability profile: {}",
-                    reason
-                )
+                write!(formatter, "invalid capability profile: {reason}")
             }
 
             Self::EmptyBackendId => {
-                write!(
-                    formatter,
-                    "backend identifier cannot be empty"
-                )
+                write!(formatter, "backend identifier cannot be empty")
             }
 
             Self::EmptyBackendName => {
-                write!(
-                    formatter,
-                    "backend name cannot be empty"
-                )
+                write!(formatter, "backend name cannot be empty")
             }
 
             Self::EmptyProviderId => {
-                write!(
-                    formatter,
-                    "provider identifier cannot be empty"
-                )
+                write!(formatter, "provider identifier cannot be empty")
             }
 
             Self::UnsupportedSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported capability schema version {}",
-                    version
-                )
+                write!(formatter, "unsupported capability schema version {version}")
             }
 
             Self::Incompatible { report } => {
                 write!(
                     formatter,
                     "benchmark `{}` is incompatible with backend `{}`",
-                    report.benchmark_id,
-                    report.backend_id
+                    report.benchmark_id, report.backend_id
                 )
             }
         }
@@ -1882,15 +1714,15 @@ impl std::error::Error for CapabilityError {}
 /// This is deliberately separate from benchmark compatibility validation:
 /// a malformed backend description is different from a valid backend that
 /// simply cannot run a particular benchmark.
-pub fn validate_profile(
-    profile: &CapabilityProfile,
-) -> Result<(), CapabilityError> {
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when validation finds a violated invariant.
+pub fn validate_profile(profile: &CapabilityProfile) -> Result<(), CapabilityError> {
     if profile.schema_version != CAPABILITY_SCHEMA_VERSION {
-        return Err(
-            CapabilityError::UnsupportedSchemaVersion {
-                version: profile.schema_version,
-            },
-        );
+        return Err(CapabilityError::UnsupportedSchemaVersion {
+            version: profile.schema_version,
+        });
     }
 
     if profile.backend_id.trim().is_empty() {
@@ -1907,46 +1739,28 @@ pub fn validate_profile(
 
     // Logical qubits cannot be advertised as available without the logical
     // execution capability.
-    if profile.logical_qubit_count.is_some()
-        && !profile.supports(
-            &Capability::LogicalQubits,
-        )
-    {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "logical qubit count is advertised without LogicalQubits capability"
-                        .to_string(),
-            },
-        );
+    if profile.logical_qubit_count.is_some() && !profile.supports(&Capability::LogicalQubits) {
+        return Err(CapabilityError::InvalidProfile {
+            reason: "logical qubit count is advertised without LogicalQubits capability"
+                .to_string(),
+        });
     }
 
     // Logical operations require logical qubits.
-    if profile.supports(&Capability::LogicalGates)
-        && !profile.supports(&Capability::LogicalQubits)
+    if profile.supports(&Capability::LogicalGates) && !profile.supports(&Capability::LogicalQubits)
     {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "LogicalGates requires LogicalQubits capability"
-                        .to_string(),
-            },
-        );
+        return Err(CapabilityError::InvalidProfile {
+            reason: "LogicalGates requires LogicalQubits capability".to_string(),
+        });
     }
 
     // Logical measurements require logical qubits.
-    if profile.supports(
-        &Capability::LogicalMeasurements,
-    ) && !profile.supports(
-        &Capability::LogicalQubits,
-    ) {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "LogicalMeasurements requires LogicalQubits capability"
-                        .to_string(),
-            },
-        );
+    if profile.supports(&Capability::LogicalMeasurements)
+        && !profile.supports(&Capability::LogicalQubits)
+    {
+        return Err(CapabilityError::InvalidProfile {
+            reason: "LogicalMeasurements requires LogicalQubits capability".to_string(),
+        });
     }
 
     // Dynamic circuits necessarily require the underlying ability to execute
@@ -1954,42 +1768,25 @@ pub fn validate_profile(
     if profile.supports(&Capability::DynamicCircuits)
         && !profile.supports(&Capability::GateExecution)
     {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "DynamicCircuits requires GateExecution capability"
-                        .to_string(),
-            },
-        );
+        return Err(CapabilityError::InvalidProfile {
+            reason: "DynamicCircuits requires GateExecution capability".to_string(),
+        });
     }
 
     // Exact ideal distributions are verification capabilities, not ordinary
     // hardware capabilities. They should only be advertised by a target that
     // has some state/distribution access mechanism.
-    if profile.supports(
-        &Capability::ExactIdealDistribution,
-    ) && profile.state_access.is_empty()
-    {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "ExactIdealDistribution requires at least one state-access mode"
-                        .to_string(),
-            },
-        );
+    if profile.supports(&Capability::ExactIdealDistribution) && profile.state_access.is_empty() {
+        return Err(CapabilityError::InvalidProfile {
+            reason: "ExactIdealDistribution requires at least one state-access mode".to_string(),
+        });
     }
 
     // Measurement capability must correspond to at least one measurement mode.
-    if profile.supports(&Capability::Measurement)
-        && profile.measurement_modes.is_empty()
-    {
-        return Err(
-            CapabilityError::InvalidProfile {
-                reason:
-                    "Measurement capability requires at least one measurement mode"
-                        .to_string(),
-            },
-        );
+    if profile.supports(&Capability::Measurement) && profile.measurement_modes.is_empty() {
+        return Err(CapabilityError::InvalidProfile {
+            reason: "Measurement capability requires at least one measurement mode".to_string(),
+        });
     }
 
     // Topology/calibration/timing are metadata declarations and can safely
@@ -2019,101 +1816,73 @@ impl CapabilityProfileBuilder {
         technology: BackendTechnology,
     ) -> Self {
         Self {
-            profile: CapabilityProfile::new(
-                backend_id,
-                backend_name,
-                provider_id,
-                technology,
-            ),
+            profile: CapabilityProfile::new(backend_id, backend_name, provider_id, technology),
         }
     }
 
-    pub fn execution_model(
-        mut self,
-        model: ExecutionModel,
-    ) -> Self {
+    #[must_use]
+    pub fn execution_model(mut self, model: ExecutionModel) -> Self {
         self.profile.execution_models.insert(model);
         self
     }
 
-    pub fn capability(
-        mut self,
-        capability: Capability,
-    ) -> Self {
+    #[must_use]
+    pub fn capability(mut self, capability: Capability) -> Self {
         self.profile.capabilities.insert(capability);
         self
     }
 
-    pub fn measurement_mode(
-        mut self,
-        mode: MeasurementMode,
-    ) -> Self {
+    #[must_use]
+    pub fn measurement_mode(mut self, mode: MeasurementMode) -> Self {
         self.profile.measurement_modes.insert(mode);
         self
     }
 
-    pub fn state_access(
-        mut self,
-        access: StateAccess,
-    ) -> Self {
+    #[must_use]
+    pub fn state_access(mut self, access: StateAccess) -> Self {
         self.profile.state_access.insert(access);
         self
     }
 
-    pub fn limits(
-        mut self,
-        limits: ResourceLimits,
-    ) -> Self {
+    #[must_use]
+    pub const fn limits(mut self, limits: ResourceLimits) -> Self {
         self.profile.limits = limits;
         self
     }
 
-    pub fn qubit_count(
-        mut self,
-        count: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn qubit_count(mut self, count: u64) -> Self {
         self.profile.qubit_count = Some(count);
         self
     }
 
-    pub fn logical_qubit_count(
-        mut self,
-        count: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn logical_qubit_count(mut self, count: u64) -> Self {
         self.profile.logical_qubit_count = Some(count);
         self
     }
 
-    pub fn topology(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn topology(mut self, available: bool) -> Self {
         self.profile.has_topology = available;
         self
     }
 
-    pub fn calibration(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn calibration(mut self, available: bool) -> Self {
         self.profile.has_calibration = available;
         self
     }
 
-    pub fn timing(
-        mut self,
-        available: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn timing(mut self, available: bool) -> Self {
         self.profile.has_timing = available;
         self
     }
 
-    pub fn native_gate(
-        mut self,
-        gate: impl Into<String>,
-    ) -> Self {
-        let normalized =
-            normalize_gate_name(&gate.into());
+    #[must_use]
+    pub fn native_gate(mut self, gate: impl Into<String>) -> Self {
+        let normalized = normalize_gate_name(&gate.into());
 
         if !normalized.is_empty() {
             self.profile.native_gates.insert(normalized);
@@ -2122,10 +1891,8 @@ impl CapabilityProfileBuilder {
         self
     }
 
-    pub fn custom_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn custom_tag(mut self, tag: impl Into<String>) -> Self {
         let tag = tag.into();
 
         if !tag.is_empty() {
@@ -2136,9 +1903,11 @@ impl CapabilityProfileBuilder {
     }
 
     /// Validates and returns the finished profile.
-    pub fn build(
-        self,
-    ) -> Result<CapabilityProfile, CapabilityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityError`] when `validate_profile` fails.
+    pub fn build(self) -> Result<CapabilityProfile, CapabilityError> {
         validate_profile(&self.profile)?;
 
         Ok(self.profile)
@@ -2150,6 +1919,10 @@ impl CapabilityProfileBuilder {
 // =============================================================================
 
 /// Creates a conservative generic state-vector simulator profile.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn state_vector_simulator_profile(
     backend_id: impl Into<String>,
     backend_name: impl Into<String>,
@@ -2196,6 +1969,10 @@ pub fn state_vector_simulator_profile(
 }
 
 /// Creates a conservative generic density-matrix simulator profile.
+///
+/// # Errors
+///
+/// Returns a [`CapabilityError`] when the input violates this function's preconditions.
 pub fn density_matrix_simulator_profile(
     backend_id: impl Into<String>,
     backend_name: impl Into<String>,
@@ -2248,9 +2025,8 @@ pub fn density_matrix_simulator_profile(
 ///
 /// Gate aliases/decomposition semantics belong to the compiler/IR layer,
 /// not this capability layer.
-pub fn normalize_gate_name(
-    gate: &str,
-) -> String {
+#[must_use]
+pub fn normalize_gate_name(gate: &str) -> String {
     gate.trim().to_ascii_lowercase()
 }
 
@@ -2263,39 +2039,22 @@ mod tests {
     use super::*;
 
     fn simulator() -> CapabilityProfile {
-        state_vector_simulator_profile(
-            "local-statevector",
-            "Local State Vector",
-            "zamani",
-            32,
-        )
-        .unwrap()
+        state_vector_simulator_profile("local-statevector", "Local State Vector", "zamani", 32)
+            .unwrap()
     }
 
     #[test]
     fn schema_version_is_stable() {
-        assert_eq!(
-            CAPABILITY_SCHEMA_VERSION,
-            1
-        );
+        assert_eq!(CAPABILITY_SCHEMA_VERSION, 1);
     }
 
     #[test]
     fn capability_names_are_stable() {
-        assert_eq!(
-            Capability::GateExecution.as_str(),
-            "gate_execution"
-        );
+        assert_eq!(Capability::GateExecution.as_str(), "gate_execution");
 
-        assert_eq!(
-            Capability::LogicalQubits.as_str(),
-            "logical_qubits"
-        );
+        assert_eq!(Capability::LogicalQubits.as_str(), "logical_qubits");
 
-        assert_eq!(
-            Capability::Custom("foo".to_string()).as_str(),
-            "custom:foo"
-        );
+        assert_eq!(Capability::Custom("foo".to_string()).as_str(), "custom:foo");
     }
 
     #[test]
@@ -2305,180 +2064,109 @@ mod tests {
             "superconducting"
         );
 
-        assert_eq!(
-            BackendTechnology::NeutralAtom.as_str(),
-            "neutral_atom"
-        );
+        assert_eq!(BackendTechnology::NeutralAtom.as_str(), "neutral_atom");
     }
 
     #[test]
     fn execution_model_names_are_stable() {
-        assert_eq!(
-            ExecutionModel::GateModel.as_str(),
-            "gate_model"
-        );
+        assert_eq!(ExecutionModel::GateModel.as_str(), "gate_model");
 
-        assert_eq!(
-            ExecutionModel::Annealing.as_str(),
-            "annealing"
-        );
+        assert_eq!(ExecutionModel::Annealing.as_str(), "annealing");
     }
 
     #[test]
     fn standard_statevector_profile_is_valid() {
         let profile = simulator();
 
-        assert_eq!(
-            profile.backend_id,
-            "local-statevector"
-        );
+        assert_eq!(profile.backend_id, "local-statevector");
 
-        assert_eq!(
-            profile.qubit_count,
-            Some(32)
-        );
+        assert_eq!(profile.qubit_count, Some(32));
 
-        assert!(
-            profile.supports(
-                &Capability::StateVector
-            )
-        );
+        assert!(profile.supports(&Capability::StateVector));
 
-        assert!(
-            profile.supports_state_access(
-                StateAccess::StateVector
-            )
-        );
+        assert!(profile.supports_state_access(StateAccess::StateVector));
     }
 
     #[test]
     fn gate_model_benchmark_can_be_validated() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "quantum_volume",
-            )
-            .require_execution_model(
-                ExecutionModel::GateModel,
-            )
-            .require_capability(
-                Capability::GateExecution,
-            )
-            .require_capability(
-                Capability::Sampling,
-            )
-            .require_measurement(
-                MeasurementMode::ComputationalBasis,
-            )
+        let requirements = BenchmarkRequirements::new("quantum_volume")
+            .require_execution_model(ExecutionModel::GateModel)
+            .require_capability(Capability::GateExecution)
+            .require_capability(Capability::Sampling)
+            .require_measurement(MeasurementMode::ComputationalBasis)
             .with_min_qubits(8)
             .with_min_shots(1)
             .requiring_deterministic_seed();
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(report.is_compatible());
-        assert_eq!(
-            report.failure_count(),
-            0
-        );
+        assert_eq!(report.failure_count(), 0);
     }
 
     #[test]
     fn incompatible_capability_is_reported() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "logical_error_rate",
-            )
-            .require_capability(
-                Capability::LogicalQubits,
-            )
+        let requirements = BenchmarkRequirements::new("logical_error_rate")
+            .require_capability(Capability::LogicalQubits)
             .with_min_logical_qubits(1);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
 
-        assert!(
-            report
-                .failures
-                .iter()
-                .any(|failure| {
-                    matches!(
-                        failure,
-                        CompatibilityFailure::MissingCapability {
-                            capability: Capability::LogicalQubits
-                        }
-                    )
-                })
-        );
+        assert!(report.failures.iter().any(|failure| {
+            matches!(
+                failure,
+                CompatibilityFailure::MissingCapability {
+                    capability: Capability::LogicalQubits
+                }
+            )
+        }));
     }
 
     #[test]
     fn insufficient_physical_qubits_are_reported() {
-        let profile =
-            state_vector_simulator_profile(
-                "sim",
-                "Simulator",
-                "zamani",
-                4,
-            )
-            .unwrap();
+        let profile = state_vector_simulator_profile("sim", "Simulator", "zamani", 4).unwrap();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "qv",
-            )
-            .with_min_qubits(8);
+        let requirements = BenchmarkRequirements::new("qv").with_min_qubits(8);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
 
         assert_eq!(
             report.failures,
-            vec![
-                CompatibilityFailure::InsufficientQubits {
-                    required: 8,
-                    available: 4
-                }
-            ]
+            vec![CompatibilityFailure::InsufficientQubits {
+                required: 8,
+                available: 4
+            }]
         );
     }
 
     #[test]
     fn unknown_resource_is_not_treated_as_unlimited() {
-        let profile =
-            CapabilityProfile::new(
-                "unknown",
-                "Unknown Backend",
-                "provider",
-                BackendTechnology::Custom,
-            );
+        let profile = CapabilityProfile::new(
+            "unknown",
+            "Unknown Backend",
+            "provider",
+            BackendTechnology::Custom,
+        );
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "benchmark",
-            )
-            .with_min_qubits(1);
+        let requirements = BenchmarkRequirements::new("benchmark").with_min_qubits(1);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
 
         assert_eq!(
             report.failures,
-            vec![
-                CompatibilityFailure::UnknownResource {
-                    resource: ResourceKind::PhysicalQubits
-                }
-            ]
+            vec![CompatibilityFailure::UnknownResource {
+                resource: ResourceKind::PhysicalQubits
+            }]
         );
     }
 
@@ -2486,27 +2174,19 @@ mod tests {
     fn technology_filter_is_enforced() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "hardware_only",
-            )
-            .accept_technology(
-                BackendTechnology::Superconducting,
-            );
+        let requirements = BenchmarkRequirements::new("hardware_only")
+            .accept_technology(BackendTechnology::Superconducting);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
 
         assert!(matches!(
             report.failures.first(),
-            Some(
-                CompatibilityFailure::UnsupportedTechnology {
-                    actual: BackendTechnology::StateVectorSimulator,
-                    ..
-                }
-            )
+            Some(CompatibilityFailure::UnsupportedTechnology {
+                actual: BackendTechnology::StateVectorSimulator,
+                ..
+            })
         ));
     }
 
@@ -2514,13 +2194,9 @@ mod tests {
     fn technology_empty_set_means_any_technology() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "technology_neutral",
-            );
+        let requirements = BenchmarkRequirements::new("technology_neutral");
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(report.is_compatible());
     }
@@ -2529,16 +2205,10 @@ mod tests {
     fn measurement_requirement_is_enforced() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "analog_benchmark",
-            )
-            .require_measurement(
-                MeasurementMode::Analog,
-            );
+        let requirements = BenchmarkRequirements::new("analog_benchmark")
+            .require_measurement(MeasurementMode::Analog);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
     }
@@ -2547,202 +2217,136 @@ mod tests {
     fn state_access_requirement_is_enforced() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "density_matrix_analysis",
-            )
-            .require_state_access(
-                StateAccess::DensityMatrix,
-            );
+        let requirements = BenchmarkRequirements::new("density_matrix_analysis")
+            .require_state_access(StateAccess::DensityMatrix);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
     }
 
     #[test]
     fn logical_profile_invariants_are_enforced() {
-        let profile =
-            CapabilityProfileBuilder::new(
-                "invalid",
-                "Invalid",
-                "zamani",
-                BackendTechnology::LogicalQuantumSystem,
-            )
-            .logical_qubit_count(4)
-            .build();
+        let profile = CapabilityProfileBuilder::new(
+            "invalid",
+            "Invalid",
+            "zamani",
+            BackendTechnology::LogicalQuantumSystem,
+        )
+        .logical_qubit_count(4)
+        .build();
 
         assert!(matches!(
             profile,
-            Err(
-                CapabilityError::InvalidProfile { .. }
-            )
+            Err(CapabilityError::InvalidProfile { .. })
         ));
     }
 
     #[test]
     fn logical_gate_requires_logical_qubits() {
-        let profile =
-            CapabilityProfileBuilder::new(
-                "invalid",
-                "Invalid",
-                "zamani",
-                BackendTechnology::LogicalQuantumSystem,
-            )
-            .capability(
-                Capability::LogicalGates,
-            )
-            .build();
+        let profile = CapabilityProfileBuilder::new(
+            "invalid",
+            "Invalid",
+            "zamani",
+            BackendTechnology::LogicalQuantumSystem,
+        )
+        .capability(Capability::LogicalGates)
+        .build();
 
         assert!(profile.is_err());
     }
 
     #[test]
     fn dynamic_circuit_requires_gate_execution() {
-        let profile =
-            CapabilityProfileBuilder::new(
-                "invalid",
-                "Invalid",
-                "zamani",
-                BackendTechnology::Custom,
-            )
-            .capability(
-                Capability::DynamicCircuits,
-            )
-            .build();
+        let profile = CapabilityProfileBuilder::new(
+            "invalid",
+            "Invalid",
+            "zamani",
+            BackendTechnology::Custom,
+        )
+        .capability(Capability::DynamicCircuits)
+        .build();
 
         assert!(profile.is_err());
     }
 
     #[test]
     fn measurement_requires_measurement_mode() {
-        let profile =
-            CapabilityProfileBuilder::new(
-                "invalid",
-                "Invalid",
-                "zamani",
-                BackendTechnology::Custom,
-            )
-            .capability(
-                Capability::Measurement,
-            )
-            .build();
+        let profile = CapabilityProfileBuilder::new(
+            "invalid",
+            "Invalid",
+            "zamani",
+            BackendTechnology::Custom,
+        )
+        .capability(Capability::Measurement)
+        .build();
 
         assert!(profile.is_err());
     }
 
     #[test]
     fn native_gate_names_are_normalized() {
-        let profile =
-            CapabilityProfile::new(
-                "backend",
-                "Backend",
-                "provider",
-                BackendTechnology::GateModel,
-            )
-            .with_native_gate(" CX ");
+        let profile = CapabilityProfile::new(
+            "backend",
+            "Backend",
+            "provider",
+            BackendTechnology::GateModel,
+        )
+        .with_native_gate(" CX ");
 
-        assert!(
-            profile.supports_native_gate("cx")
-        );
+        assert!(profile.supports_native_gate("cx"));
 
-        assert!(
-            profile.supports_native_gate(" CX ")
-        );
+        assert!(profile.supports_native_gate(" CX "));
     }
 
     #[test]
     fn custom_capabilities_are_supported() {
-        let capability =
-            Capability::Custom(
-                "future_capability".to_string(),
-            );
+        let capability = Capability::Custom("future_capability".to_string());
 
         let profile =
-            CapabilityProfile::new(
-                "backend",
-                "Backend",
-                "provider",
-                BackendTechnology::Custom,
-            )
-            .with_capability(
-                capability.clone(),
-            );
+            CapabilityProfile::new("backend", "Backend", "provider", BackendTechnology::Custom)
+                .with_capability(capability.clone());
 
-        assert!(
-            profile.supports(&capability)
-        );
+        assert!(profile.supports(&capability));
     }
 
     #[test]
     fn failure_codes_are_machine_readable() {
-        let failure =
-            CompatibilityFailure::MissingCapability {
-                capability:
-                    Capability::Sampling,
-            };
+        let failure = CompatibilityFailure::MissingCapability {
+            capability: Capability::Sampling,
+        };
 
-        assert_eq!(
-            failure.code(),
-            "missing_capability"
-        );
+        assert_eq!(failure.code(), "missing_capability");
     }
 
     #[test]
     fn compatibility_report_can_be_converted_to_error() {
-        let report =
-            CompatibilityReport {
-                benchmark_id:
-                    "test".to_string(),
-                backend_id:
-                    "backend".to_string(),
-                compatible: false,
-                failures: vec![
-                    CompatibilityFailure::MissingCapability {
-                        capability:
-                            Capability::Sampling,
-                    }
-                ],
-            };
+        let report = CompatibilityReport {
+            benchmark_id: "test".to_string(),
+            backend_id: "backend".to_string(),
+            compatible: false,
+            failures: vec![CompatibilityFailure::MissingCapability {
+                capability: Capability::Sampling,
+            }],
+        };
 
-        assert!(
-            report.into_result().is_err()
-        );
+        assert!(report.into_result().is_err());
     }
 
     #[test]
     fn standard_profile_supports_qv_basics() {
         let profile = simulator();
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "quantum_volume",
-            )
-            .require_execution_model(
-                ExecutionModel::GateModel,
-            )
-            .require_capability(
-                Capability::GateExecution,
-            )
-            .require_capability(
-                Capability::Sampling,
-            )
-            .require_capability(
-                Capability::DeterministicSeed,
-            )
-            .require_measurement(
-                MeasurementMode::ComputationalBasis,
-            )
+        let requirements = BenchmarkRequirements::new("quantum_volume")
+            .require_execution_model(ExecutionModel::GateModel)
+            .require_capability(Capability::GateExecution)
+            .require_capability(Capability::Sampling)
+            .require_capability(Capability::DeterministicSeed)
+            .require_measurement(MeasurementMode::ComputationalBasis)
             .with_min_qubits(4)
             .with_min_shots(100);
 
-        assert!(
-            profile
-                .validate(&requirements)
-                .unwrap()
-                .is_compatible()
-        );
+        assert!(profile.validate(&requirements).unwrap().is_compatible());
     }
 
     #[test]
@@ -2760,73 +2364,44 @@ mod tests {
         };
 
         let profile =
-            CapabilityProfile::new(
-                "limited",
-                "Limited",
-                "provider",
-                BackendTechnology::Custom,
-            )
-            .with_capability(
-                Capability::GateExecution,
-            )
-            .with_measurement_mode(
-                MeasurementMode::ComputationalBasis,
-            )
-            .with_qubit_count(10)
-            .with_limits(limits);
+            CapabilityProfile::new("limited", "Limited", "provider", BackendTechnology::Custom)
+                .with_capability(Capability::GateExecution)
+                .with_measurement_mode(MeasurementMode::ComputationalBasis)
+                .with_qubit_count(10)
+                .with_limits(limits);
 
-        let requirements =
-            BenchmarkRequirements::new(
-                "large",
-            )
-            .with_min_qubits(11);
+        let requirements = BenchmarkRequirements::new("large").with_min_qubits(11);
 
-        let report =
-            profile.validate(&requirements).unwrap();
+        let report = profile.validate(&requirements).unwrap();
 
         assert!(!report.is_compatible());
     }
 
     #[test]
     fn profile_is_deterministically_ordered() {
-        let profile =
-            CapabilityProfile::new(
-                "backend",
-                "Backend",
-                "provider",
-                BackendTechnology::GateModel,
-            )
-            .with_capability(
-                Capability::Sampling,
-            )
-            .with_capability(
-                Capability::GateExecution,
-            )
-            .with_native_gate("z")
-            .with_native_gate("cx")
-            .with_native_gate("x");
+        let profile = CapabilityProfile::new(
+            "backend",
+            "Backend",
+            "provider",
+            BackendTechnology::GateModel,
+        )
+        .with_capability(Capability::Sampling)
+        .with_capability(Capability::GateExecution)
+        .with_native_gate("z")
+        .with_native_gate("cx")
+        .with_native_gate("x");
 
-        let capabilities: Vec<String> =
-            profile
-                .capabilities
-                .iter()
-                .map(Capability::as_str)
-                .collect();
+        let capabilities: Vec<String> = profile
+            .capabilities
+            .iter()
+            .map(Capability::as_str)
+            .collect();
 
         assert_eq!(
             capabilities,
-            vec![
-                "gate_execution".to_string(),
-                "sampling".to_string(),
-            ]
+            vec!["gate_execution".to_string(), "sampling".to_string(),]
         );
 
-        let gates: Vec<&String> =
-            profile.native_gates.iter().collect();
-
-        assert_eq!(
-            gates.len(),
-            3
-        );
+        assert_eq!(profile.native_gates.len(), 3);
     }
 }

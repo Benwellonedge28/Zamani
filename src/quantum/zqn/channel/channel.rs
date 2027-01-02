@@ -352,13 +352,12 @@ impl fmt::Display for ChannelError {
             Self::EmptySupport => write!(f, "quantum channel support is empty"),
 
             Self::DuplicateQubit(qubit) => {
-                write!(f, "quantum channel contains duplicate qubit {:?}", qubit)
+                write!(f, "quantum channel contains duplicate qubit {qubit:?}")
             }
 
             Self::InvalidDimension { index, dimension } => write!(
                 f,
-                "invalid subsystem dimension {} at support position {}",
-                dimension, index
+                "invalid subsystem dimension {dimension} at support position {index}"
             ),
 
             Self::DomainMismatch {
@@ -366,20 +365,19 @@ impl fmt::Display for ChannelError {
                 output_arity,
             } => write!(
                 f,
-                "channel input/output arity mismatch: input={}, output={}",
-                input_arity, output_arity
+                "channel input/output arity mismatch: input={input_arity}, output={output_arity}"
             ),
 
             Self::UnsupportedRepresentation(representation) => {
-                write!(f, "unsupported channel representation: {}", representation)
+                write!(f, "unsupported channel representation: {representation}")
             }
 
             Self::UnsupportedOperation(operation) => {
-                write!(f, "unsupported channel operation: {}", operation)
+                write!(f, "unsupported channel operation: {operation}")
             }
 
             Self::NotPhysical(reason) => {
-                write!(f, "channel is not physically valid: {}", reason)
+                write!(f, "channel is not physically valid: {reason}")
             }
 
             Self::NotValidated => {
@@ -399,7 +397,10 @@ impl fmt::Display for ChannelError {
             }
 
             Self::IncompatibleComposition => {
-                write!(f, "channels cannot be composed under the requested semantics")
+                write!(
+                    f,
+                    "channels cannot be composed under the requested semantics"
+                )
             }
 
             Self::InvalidIdentity => {
@@ -407,7 +408,10 @@ impl fmt::Display for ChannelError {
             }
 
             Self::MissingCapability(capability) => {
-                write!(f, "required channel capability is unavailable: {}", capability)
+                write!(
+                    f,
+                    "required channel capability is unavailable: {capability}"
+                )
             }
 
             Self::ResourceRequirementUnavailable => {
@@ -423,7 +427,7 @@ impl fmt::Display for ChannelError {
             }
 
             Self::PropertyUndetermined(property) => {
-                write!(f, "channel property could not be determined: {}", property)
+                write!(f, "channel property could not be determined: {property}")
             }
         }
     }
@@ -545,7 +549,11 @@ pub struct ChannelSubsystem {
 
 impl ChannelSubsystem {
     /// Creates a validated subsystem descriptor.
-    pub fn new(id: ChannelSubsystemId, dimension: usize) -> ChannelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a subsystem dimension is invalid.
+    pub const fn new(id: ChannelSubsystemId, dimension: usize) -> ChannelResult<Self> {
         if dimension < 2 {
             return Err(ChannelError::InvalidDimension {
                 index: 0,
@@ -602,10 +610,11 @@ impl ChannelSupport {
     ///
     /// Duplicate subsystem identities are rejected because a single subsystem
     /// cannot occupy the same tensor-product slot twice.
-    pub fn new(
-        input: Vec<ChannelSubsystem>,
-        output: Vec<ChannelSubsystem>,
-    ) -> ChannelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; or when `validate_unique_support` fails.
+    pub fn new(input: Vec<ChannelSubsystem>, output: Vec<ChannelSubsystem>) -> ChannelResult<Self> {
         if input.is_empty() || output.is_empty() {
             return Err(ChannelError::EmptySupport);
         }
@@ -618,6 +627,10 @@ impl ChannelSupport {
 
     /// Creates a channel support for the same subsystem set on input and
     /// output.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
     pub fn square(subsystems: Vec<ChannelSubsystem>) -> ChannelResult<Self> {
         Self::new(subsystems.clone(), subsystems)
     }
@@ -636,13 +649,13 @@ impl ChannelSupport {
 
     /// Returns the number of input subsystems.
     #[must_use]
-    pub fn input_arity(&self) -> usize {
+    pub const fn input_arity(&self) -> usize {
         self.input.len()
     }
 
     /// Returns the number of output subsystems.
     #[must_use]
-    pub fn output_arity(&self) -> usize {
+    pub const fn output_arity(&self) -> usize {
         self.output.len()
     }
 
@@ -665,7 +678,6 @@ impl ChannelSupport {
     /// Returns all canonical logical qubits participating in the input.
     ///
     /// Non-qubit subsystems are ignored.
-    #[must_use]
     pub fn input_qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.input.iter().filter_map(|subsystem| subsystem.qubit())
     }
@@ -673,7 +685,6 @@ impl ChannelSupport {
     /// Returns all canonical logical qubits participating in the output.
     ///
     /// Non-qubit subsystems are ignored.
-    #[must_use]
     pub fn output_qubits(&self) -> impl Iterator<Item = QubitId> + '_ {
         self.output.iter().filter_map(|subsystem| subsystem.qubit())
     }
@@ -691,6 +702,10 @@ impl ChannelSupport {
     }
 
     /// Performs representation-independent structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has no valid support; a subsystem dimension is invalid; or when `validate_unique_support` fails.
     pub fn validate(&self) -> ChannelResult<()> {
         if self.input.is_empty() || self.output.is_empty() {
             return Err(ChannelError::EmptySupport);
@@ -888,6 +903,10 @@ impl ChannelAccuracy {
     }
 
     /// Constructs an approximate accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the requested approximation tolerance is invalid; or when `validate_finite_non_negative` fails.
     pub fn approximate(tolerance: f64) -> ChannelResult<Self> {
         validate_finite_non_negative(tolerance, ChannelError::InvalidTolerance)?;
 
@@ -895,6 +914,10 @@ impl ChannelAccuracy {
     }
 
     /// Constructs a bounded accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the requested error bound is invalid; or when `validate_finite_non_negative` fails.
     pub fn bounded(error_bound: f64) -> ChannelResult<Self> {
         validate_finite_non_negative(error_bound, ChannelError::InvalidErrorBound)?;
 
@@ -902,6 +925,10 @@ impl ChannelAccuracy {
     }
 
     /// Constructs a statistical accuracy contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the requested approximation tolerance is invalid.
     pub fn statistical(confidence: f64) -> ChannelResult<Self> {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(ChannelError::InvalidTolerance);
@@ -912,7 +939,7 @@ impl ChannelAccuracy {
 
     /// Returns the declared numerical bound when one exists.
     #[must_use]
-    pub fn bound(self) -> Option<f64> {
+    pub const fn bound(self) -> Option<f64> {
         match self {
             Self::Exact => Some(0.0),
             Self::Approximate { tolerance } => Some(tolerance),
@@ -1077,6 +1104,10 @@ pub struct ChannelDescriptor {
 
 impl ChannelDescriptor {
     /// Creates a descriptor after validating its structural fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a declared channel identity is invalid; or when `validate` fails.
     pub fn new(
         id: ChannelId,
         name: Option<String>,
@@ -1169,16 +1200,29 @@ pub trait QuantumChannel: fmt::Debug + Send + Sync {
     fn resource_requirements(&self) -> ChannelResourceRequirements;
 
     /// Performs representation-independent structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the requested error bound is invalid; or when `validate` fails.
     fn validate(&self) -> ChannelResult<()> {
         self.support().validate()?;
+        self.validate_accuracy()
+    }
 
-        if let Some(bound) = self.accuracy().bound() {
-            if !bound.is_finite() || bound < 0.0 {
-                return Err(ChannelError::InvalidErrorBound);
+    /// Validates the accuracy contract: an error bound must be finite and
+    /// non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ChannelError::InvalidErrorBound`] when the bound is negative,
+    /// infinite or NaN.
+    fn validate_accuracy(&self) -> ChannelResult<()> {
+        match self.accuracy().bound() {
+            Some(bound) if !bound.is_finite() || bound < 0.0 => {
+                Err(ChannelError::InvalidErrorBound)
             }
+            _ => Ok(()),
         }
-
-        Ok(())
     }
 
     /// Validates that the channel is physically usable under the current
@@ -1187,17 +1231,21 @@ pub trait QuantumChannel: fmt::Debug + Send + Sync {
     /// Concrete representations should override this method when they can
     /// establish complete positivity, trace preservation and other required
     /// conditions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: the channel has not been validated sufficiently for the requested operation; the channel is known not to satisfy the requested physical property.
     fn validate_physicality(&self) -> ChannelResult<()> {
         match self.physicality() {
             ChannelPhysicality::Validated => Ok(()),
 
-            ChannelPhysicality::Unvalidated => Err(ChannelError::NotValidated),
-
-            ChannelPhysicality::NonPhysical => {
-                Err(ChannelError::NotPhysical("implementation marked channel non-physical"))
+            ChannelPhysicality::Unvalidated | ChannelPhysicality::Conditional => {
+                Err(ChannelError::NotValidated)
             }
 
-            ChannelPhysicality::Conditional => Err(ChannelError::NotValidated),
+            ChannelPhysicality::NonPhysical => Err(ChannelError::NotPhysical(
+                "implementation marked channel non-physical",
+            )),
         }
     }
 
@@ -1269,6 +1317,10 @@ pub trait QuantumChannel: fmt::Debug + Send + Sync {
 ///
 /// The function checks semantic domain compatibility without inspecting the
 /// concrete mathematical representation.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] in these cases: input and output domains are incompatible; a composition cannot be represented without violating an explicit semantic constraint; or when `validate` fails.
 pub fn validate_sequential_composition(
     first: &dyn QuantumChannel,
     second: &dyn QuantumChannel,
@@ -1300,6 +1352,10 @@ pub fn validate_sequential_composition(
 /// Tensor-product composition permits unrelated subsystem supports but rejects
 /// overlapping subsystem identities because overlap would represent correlated
 /// or sequential semantics rather than an independent tensor product.
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when `validate` fails.
 pub fn validate_tensor_product(
     first: &dyn QuantumChannel,
     second: &dyn QuantumChannel,
@@ -1332,20 +1388,9 @@ fn validate_unique_support(support: &[ChannelSubsystem]) -> ChannelResult<()> {
 }
 
 /// Validates that two supports do not overlap.
-fn validate_disjoint_support(
-    first: &ChannelSupport,
-    second: &ChannelSupport,
-) -> ChannelResult<()> {
-    for left in first
-        .input()
-        .iter()
-        .chain(first.output().iter())
-    {
-        for right in second
-            .input()
-            .iter()
-            .chain(second.output().iter())
-        {
+fn validate_disjoint_support(first: &ChannelSupport, second: &ChannelSupport) -> ChannelResult<()> {
+    for left in first.input().iter().chain(first.output().iter()) {
+        for right in second.input().iter().chain(second.output().iter()) {
             if left.id() == right.id() {
                 if let Some(qubit) = left.qubit() {
                     return Err(ChannelError::DuplicateQubit(qubit));
@@ -1373,10 +1418,7 @@ fn checked_dimension_product(subsystems: &[ChannelSubsystem]) -> Option<usize> {
 }
 
 /// Validates a non-negative finite floating-point value.
-fn validate_finite_non_negative(
-    value: f64,
-    error: ChannelError,
-) -> ChannelResult<()> {
+fn validate_finite_non_negative(value: f64, error: ChannelError) -> ChannelResult<()> {
     if !value.is_finite() {
         return Err(ChannelError::NonFiniteParameter);
     }
@@ -1396,7 +1438,8 @@ fn validate_finite_non_negative(
 ///
 /// This is the preferred constructor whenever a ZQN channel operates on a
 /// canonical Zamani logical qubit.
-pub fn qubit_subsystem(id: QubitId) -> ChannelSubsystem {
+#[must_use]
+pub const fn qubit_subsystem(id: QubitId) -> ChannelSubsystem {
     // Qubits are two-dimensional by definition.
     //
     // This constant describes the mathematical dimension of a qubit, not a
@@ -1411,7 +1454,11 @@ pub fn qubit_subsystem(id: QubitId) -> ChannelSubsystem {
 ///
 /// This is useful for qudits, modes, bosonic truncations and future quantum
 /// technologies whose subsystem dimension is not two.
-pub fn subsystem(
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub const fn subsystem(
     id: ChannelSubsystemId,
     dimension: usize,
 ) -> ChannelResult<ChannelSubsystem> {
@@ -1419,9 +1466,11 @@ pub fn subsystem(
 }
 
 /// Creates a square channel support over the supplied subsystems.
-pub fn square_support(
-    subsystems: Vec<ChannelSubsystem>,
-) -> ChannelResult<ChannelSupport> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn square_support(subsystems: Vec<ChannelSubsystem>) -> ChannelResult<ChannelSupport> {
     ChannelSupport::square(subsystems)
 }
 
@@ -1545,10 +1594,7 @@ mod tests {
     fn duplicate_qubits_are_rejected() {
         let qubit = QubitId::new(3);
 
-        let result = ChannelSupport::square(vec![
-            qubit_subsystem(qubit),
-            qubit_subsystem(qubit),
-        ]);
+        let result = ChannelSupport::square(vec![qubit_subsystem(qubit), qubit_subsystem(qubit)]);
 
         assert!(matches!(
             result,
@@ -1587,8 +1633,7 @@ mod tests {
     fn overflowing_dimension_product_is_not_wrapped() {
         let first = subsystem(ChannelSubsystemId::opaque(1), usize::MAX)
             .expect("large semantic dimension is valid");
-        let second =
-            subsystem(ChannelSubsystemId::opaque(2), 2).expect("valid subsystem");
+        let second = subsystem(ChannelSubsystemId::opaque(2), 2).expect("valid subsystem");
 
         let support =
             ChannelSupport::square(vec![first, second]).expect("support is structurally valid");
@@ -1643,11 +1688,11 @@ mod tests {
 
     #[test]
     fn sequential_composition_requires_matching_dimensions() {
-        let first_support = ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-            .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-            .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1666,15 +1711,17 @@ mod tests {
 
     #[test]
     fn sequential_composition_rejects_different_dimensions() {
-        let first_support = ChannelSupport::square(vec![
-            subsystem(ChannelSubsystemId::opaque(1), 2).expect("valid subsystem"),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![
+                subsystem(ChannelSubsystemId::opaque(1), 2).expect("valid subsystem")
+            ])
+            .expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            subsystem(ChannelSubsystemId::opaque(2), 3).expect("valid subsystem"),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![
+                subsystem(ChannelSubsystemId::opaque(2), 3).expect("valid subsystem")
+            ])
+            .expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1696,15 +1743,11 @@ mod tests {
 
     #[test]
     fn tensor_product_requires_disjoint_support() {
-        let first_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(1)),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(1))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1723,15 +1766,11 @@ mod tests {
 
     #[test]
     fn tensor_product_rejects_overlapping_support() {
-        let first_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let first_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
-        let second_support = ChannelSupport::square(vec![
-            qubit_subsystem(QubitId::new(0)),
-        ])
-        .expect("valid support");
+        let second_support =
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let first = TestChannel::new(
             ChannelId::from_u128(1),
@@ -1755,8 +1794,7 @@ mod tests {
     #[test]
     fn unvalidated_channel_does_not_claim_physicality() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let descriptor = ChannelDescriptor::new(
             ChannelId::from_u128(7),
@@ -1784,8 +1822,7 @@ mod tests {
     #[test]
     fn physical_channel_can_validate() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let channel = TestChannel::new(
             ChannelId::from_u128(8),
@@ -1827,8 +1864,7 @@ mod tests {
     #[test]
     fn descriptor_rejects_empty_name() {
         let support =
-            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))])
-                .expect("valid support");
+            ChannelSupport::square(vec![qubit_subsystem(QubitId::new(0))]).expect("valid support");
 
         let result = ChannelDescriptor::new(
             ChannelId::from_u128(1),

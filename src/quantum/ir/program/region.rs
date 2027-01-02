@@ -226,9 +226,7 @@ fn region_error<S: Into<String>>(reason: S) -> IrSemanticError {
 
 /// Converts a failed collection reservation into a canonical IR error.
 fn allocation_error(context: &'static str) -> IrSemanticError {
-    region_error(format!(
-        "unable to reserve memory for {context}"
-    ))
+    region_error(format!("unable to reserve memory for {context}"))
 }
 
 // =============================================================================
@@ -239,12 +237,13 @@ fn allocation_error(context: &'static str) -> IrSemanticError {
 ///
 /// These variants describe the role of a region in a program. They do not
 /// describe a hardware instruction set.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RegionKind {
     /// Root region of a complete program.
     Root,
 
     /// Generic structured region.
+    #[default]
     Generic,
 
     /// Function body.
@@ -288,12 +287,6 @@ pub enum RegionKind {
 
     /// Extension-defined region.
     Extension,
-}
-
-impl Default for RegionKind {
-    fn default() -> Self {
-        Self::Generic
-    }
 }
 
 impl fmt::Display for RegionKind {
@@ -473,7 +466,7 @@ impl Region {
     ///
     /// No block is implicitly created.
     #[must_use]
-    pub fn new(id: RegionId, kind: RegionKind) -> Self {
+    pub const fn new(id: RegionId, kind: RegionKind) -> Self {
         Self {
             id,
             kind,
@@ -489,13 +482,13 @@ impl Region {
 
     /// Creates an empty generic region.
     #[must_use]
-    pub fn generic(id: RegionId) -> Self {
+    pub const fn generic(id: RegionId) -> Self {
         Self::new(id, RegionKind::Generic)
     }
 
     /// Creates an empty root region.
     #[must_use]
-    pub fn root(id: RegionId) -> Self {
+    pub const fn root(id: RegionId) -> Self {
         Self::new(id, RegionKind::Root)
     }
 
@@ -518,7 +511,7 @@ impl Region {
     /// Changes the semantic region kind.
     ///
     /// This operation does not modify blocks, children, or qubit ports.
-    pub fn set_kind(&mut self, kind: RegionKind) {
+    pub const fn set_kind(&mut self, kind: RegionKind) {
         self.kind = kind;
     }
 
@@ -539,11 +532,13 @@ impl Region {
     /// relationship.
     ///
     /// A region may not be its own parent.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the new value is rejected.
     pub fn set_parent(&mut self, parent: Option<RegionId>) -> RegionResult<()> {
         if parent == Some(self.id) {
-            return Err(region_error(
-                "a region cannot be its own parent",
-            ));
+            return Err(region_error("a region cannot be its own parent"));
         }
 
         self.parent = parent;
@@ -551,7 +546,7 @@ impl Region {
     }
 
     /// Clears the parent relationship.
-    pub fn clear_parent(&mut self) {
+    pub const fn clear_parent(&mut self) {
         self.parent = None;
     }
 
@@ -567,13 +562,13 @@ impl Region {
 
     /// Returns the number of child regions.
     #[must_use]
-    pub fn child_region_count(&self) -> usize {
+    pub const fn child_region_count(&self) -> usize {
         self.child_regions.len()
     }
 
     /// Returns whether the region has no child regions.
     #[must_use]
-    pub fn has_no_children(&self) -> bool {
+    pub const fn has_no_children(&self) -> bool {
         self.child_regions.is_empty()
     }
 
@@ -590,6 +585,10 @@ impl Region {
     /// This method records only the child side of the relationship. The caller
     /// must also set the child's parent through the program-level graph
     /// management API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `try_reserve` fails.
     pub fn add_child_region(&mut self, child: RegionId) -> RegionResult<()> {
         if child == self.id {
             return Err(region_error(
@@ -650,13 +649,13 @@ impl Region {
 
     /// Returns the number of blocks.
     #[must_use]
-    pub fn block_count(&self) -> usize {
+    pub const fn block_count(&self) -> usize {
         self.blocks.len()
     }
 
     /// Returns whether the region contains no blocks.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.blocks.is_empty()
     }
 
@@ -669,14 +668,16 @@ impl Region {
     /// Returns the zero-based position of a block.
     #[must_use]
     pub fn block_position(&self, block: BlockId) -> Option<usize> {
-        self.blocks
-            .iter()
-            .position(|candidate| *candidate == block)
+        self.blocks.iter().position(|candidate| *candidate == block)
     }
 
     /// Appends a block to the region.
     ///
     /// Duplicate block identities are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `try_reserve` fails.
     pub fn add_block(&mut self, block: BlockId) -> RegionResult<()> {
         if self.blocks.contains(&block) {
             return Err(region_error(format!(
@@ -697,11 +698,11 @@ impl Region {
     /// Inserts a block at `index`.
     ///
     /// Existing block order is preserved around the insertion point.
-    pub fn insert_block(
-        &mut self,
-        index: usize,
-        block: BlockId,
-    ) -> RegionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `try_reserve` fails.
+    pub fn insert_block(&mut self, index: usize, block: BlockId) -> RegionResult<()> {
         if self.blocks.contains(&block) {
             return Err(region_error(format!(
                 "region {} already contains block {}",
@@ -732,11 +733,7 @@ impl Region {
     ///
     /// The concrete block object is not removed from the program registry.
     pub fn remove_block(&mut self, block: BlockId) -> bool {
-        let Some(index) = self
-            .blocks
-            .iter()
-            .position(|candidate| *candidate == block)
-        else {
+        let Some(index) = self.blocks.iter().position(|candidate| *candidate == block) else {
             return false;
         };
 
@@ -775,6 +772,10 @@ impl Region {
     /// Sets the entry block.
     ///
     /// The block must already belong to this region.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the new value is rejected.
     pub fn set_entry(&mut self, block: BlockId) -> RegionResult<()> {
         if !self.blocks.contains(&block) {
             return Err(region_error(format!(
@@ -789,7 +790,7 @@ impl Region {
     }
 
     /// Clears the entry block.
-    pub fn clear_entry(&mut self) {
+    pub const fn clear_entry(&mut self) {
         self.entry = None;
     }
 
@@ -806,6 +807,10 @@ impl Region {
     /// Sets the exit block.
     ///
     /// The block must already belong to this region.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when the new value is rejected.
     pub fn set_exit(&mut self, block: BlockId) -> RegionResult<()> {
         if !self.blocks.contains(&block) {
             return Err(region_error(format!(
@@ -820,7 +825,7 @@ impl Region {
     }
 
     /// Clears the exit block.
-    pub fn clear_exit(&mut self) {
+    pub const fn clear_exit(&mut self) {
         self.exit = None;
     }
 
@@ -836,13 +841,13 @@ impl Region {
 
     /// Returns the number of input ports.
     #[must_use]
-    pub fn input_count(&self) -> usize {
+    pub const fn input_count(&self) -> usize {
         self.inputs.len()
     }
 
     /// Returns whether the region has no input ports.
     #[must_use]
-    pub fn has_no_inputs(&self) -> bool {
+    pub const fn has_no_inputs(&self) -> bool {
         self.inputs.is_empty()
     }
 
@@ -855,6 +860,10 @@ impl Region {
     /// Adds an input qubit port.
     ///
     /// Duplicate ports are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `try_reserve` fails.
     pub fn add_input<P>(&mut self, port: P) -> RegionResult<()>
     where
         P: Into<RegionQubitPort>,
@@ -907,13 +916,13 @@ impl Region {
 
     /// Returns the number of output ports.
     #[must_use]
-    pub fn output_count(&self) -> usize {
+    pub const fn output_count(&self) -> usize {
         self.outputs.len()
     }
 
     /// Returns whether the region has no output ports.
     #[must_use]
-    pub fn has_no_outputs(&self) -> bool {
+    pub const fn has_no_outputs(&self) -> bool {
         self.outputs.is_empty()
     }
 
@@ -926,6 +935,10 @@ impl Region {
     /// Adds an output qubit port.
     ///
     /// Duplicate ports are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `try_reserve` fails.
     pub fn add_output<P>(&mut self, port: P) -> RegionResult<()>
     where
         P: Into<RegionQubitPort>,
@@ -953,11 +966,7 @@ impl Region {
     ///
     /// Returns `true` when the port existed.
     pub fn remove_output(&mut self, port: RegionQubitPort) -> bool {
-        if let Some(index) = self
-            .outputs
-            .iter()
-            .position(|candidate| *candidate == port)
-        {
+        if let Some(index) = self.outputs.iter().position(|candidate| *candidate == port) {
             self.outputs.remove(index);
             true
         } else {
@@ -978,6 +987,10 @@ impl Region {
     ///
     /// This is useful for regions that operate on an existing qubit without
     /// changing ownership of that semantic resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when `add_input` or `add_output` fails.
     pub fn add_inout<P>(&mut self, port: P) -> RegionResult<()>
     where
         P: Into<RegionQubitPort> + Copy,
@@ -990,52 +1003,36 @@ impl Region {
 
     /// Returns whether the region has an input/output interface.
     #[must_use]
-    pub fn has_interface(&self) -> bool {
+    pub const fn has_interface(&self) -> bool {
         !self.inputs.is_empty() || !self.outputs.is_empty()
     }
 
     /// Returns all logical qubits appearing in the input interface.
     ///
     /// The returned iterator preserves input-port order.
-    pub fn logical_inputs(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.inputs
-            .iter()
-            .filter_map(|port| port.logical_qubit())
+    pub fn logical_inputs(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.inputs.iter().filter_map(|port| port.logical_qubit())
     }
 
     /// Returns all logical qubits appearing in the output interface.
     ///
     /// The returned iterator preserves output-port order.
-    pub fn logical_outputs(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.outputs
-            .iter()
-            .filter_map(|port| port.logical_qubit())
+    pub fn logical_outputs(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.outputs.iter().filter_map(|port| port.logical_qubit())
     }
 
     /// Returns all physical qubits appearing in the input interface.
     ///
     /// The returned iterator preserves input-port order.
-    pub fn physical_inputs(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
-        self.inputs
-            .iter()
-            .filter_map(|port| port.physical_qubit())
+    pub fn physical_inputs(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+        self.inputs.iter().filter_map(|port| port.physical_qubit())
     }
 
     /// Returns all physical qubits appearing in the output interface.
     ///
     /// The returned iterator preserves output-port order.
-    pub fn physical_outputs(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
-        self.outputs
-            .iter()
-            .filter_map(|port| port.physical_qubit())
+    pub fn physical_outputs(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+        self.outputs.iter().filter_map(|port| port.physical_qubit())
     }
 
     // =========================================================================
@@ -1050,7 +1047,7 @@ impl Region {
 
     /// Returns whether the region has exactly one block.
     #[must_use]
-    pub fn is_single_block(&self) -> bool {
+    pub const fn is_single_block(&self) -> bool {
         self.blocks.len() == 1
     }
 
@@ -1063,7 +1060,7 @@ impl Region {
     /// - no inputs;
     /// - no outputs.
     #[must_use]
-    pub fn is_structurally_empty(&self) -> bool {
+    pub const fn is_structurally_empty(&self) -> bool {
         self.blocks.is_empty()
             && self.child_regions.is_empty()
             && self.inputs.is_empty()
@@ -1104,14 +1101,16 @@ impl Region {
     /// - whether operations belong to referenced blocks;
     ///
     /// belong to the global IR validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when validation finds a violated invariant.
     pub fn validate_local(&self) -> RegionResult<()> {
         if self.parent == Some(self.id) {
-            return Err(region_error(
-                "region cannot reference itself as its parent",
-            ));
+            return Err(region_error("region cannot reference itself as its parent"));
         }
 
-        if self.child_regions.iter().any(|child| *child == self.id) {
+        if self.child_regions.contains(&self.id) {
             return Err(region_error(
                 "region cannot contain itself as a direct child",
             ));
@@ -1177,6 +1176,10 @@ impl Region {
     ///
     /// The supplied amount is a collection capacity request, not a semantic
     /// quantum-machine limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when capacity is exhausted.
     pub fn reserve_blocks(&mut self, additional: usize) -> RegionResult<()> {
         self.blocks
             .try_reserve(additional)
@@ -1184,16 +1187,21 @@ impl Region {
     }
 
     /// Reserves capacity for additional child regions.
-    pub fn reserve_child_regions(
-        &mut self,
-        additional: usize,
-    ) -> RegionResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when capacity is exhausted.
+    pub fn reserve_child_regions(&mut self, additional: usize) -> RegionResult<()> {
         self.child_regions
             .try_reserve(additional)
             .map_err(|_| allocation_error("child regions"))
     }
 
     /// Reserves capacity for additional input ports.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when capacity is exhausted.
     pub fn reserve_inputs(&mut self, additional: usize) -> RegionResult<()> {
         self.inputs
             .try_reserve(additional)
@@ -1201,6 +1209,10 @@ impl Region {
     }
 
     /// Reserves capacity for additional output ports.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when capacity is exhausted.
     pub fn reserve_outputs(&mut self, additional: usize) -> RegionResult<()> {
         self.outputs
             .try_reserve(additional)
@@ -1215,7 +1227,7 @@ impl Region {
     ///
     /// The returned view borrows the region and therefore does not allocate.
     #[must_use]
-    pub fn view(&self) -> RegionView<'_> {
+    pub const fn view(&self) -> RegionView<'_> {
         RegionView { region: self }
     }
 }
@@ -1291,6 +1303,10 @@ impl<'a> RegionView<'a> {
     }
 
     /// Performs local structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IrSemanticError`] when validation finds a violated invariant.
     pub fn validate_local(self) -> RegionResult<()> {
         self.region.validate_local()
     }
@@ -1312,14 +1328,11 @@ fn has_duplicates<T>(values: &[T]) -> bool
 where
     T: PartialEq,
 {
-    values
-        .iter()
-        .enumerate()
-        .any(|(index, value)| {
-            values[index + 1..]
-                .iter()
-                .any(|candidate| candidate == value)
-        })
+    values.iter().enumerate().any(|(index, value)| {
+        values[index + 1..]
+            .iter()
+            .any(|candidate| candidate == value)
+    })
 }
 
 // =============================================================================
@@ -1416,10 +1429,7 @@ mod tests {
         region.add_block(block(20)).expect("block insertion");
         region.add_block(block(30)).expect("block insertion");
 
-        assert_eq!(
-            region.blocks(),
-            &[block(10), block(20), block(30)]
-        );
+        assert_eq!(region.blocks(), &[block(10), block(20), block(30)]);
     }
 
     #[test]
@@ -1428,14 +1438,9 @@ mod tests {
 
         region.add_block(block(10)).expect("block insertion");
         region.add_block(block(30)).expect("block insertion");
-        region
-            .insert_block(1, block(20))
-            .expect("block insertion");
+        region.insert_block(1, block(20)).expect("block insertion");
 
-        assert_eq!(
-            region.blocks(),
-            &[block(10), block(20), block(30)]
-        );
+        assert_eq!(region.blocks(), &[block(10), block(20), block(30)]);
     }
 
     #[test]
@@ -1501,55 +1506,34 @@ mod tests {
     fn preserves_child_order() {
         let mut region = region(1);
 
-        region
-            .add_child_region(child(2))
-            .expect("child insertion");
-        region
-            .add_child_region(child(3))
-            .expect("child insertion");
+        region.add_child_region(child(2)).expect("child insertion");
+        region.add_child_region(child(3)).expect("child insertion");
 
-        assert_eq!(
-            region.child_regions(),
-            &[child(2), child(3)]
-        );
+        assert_eq!(region.child_regions(), &[child(2), child(3)]);
     }
 
     #[test]
     fn supports_logical_and_physical_ports() {
         let mut region = region(1);
 
-        region
-            .add_input(logical(0))
-            .expect("logical input");
-        region
-            .add_output(physical(4))
-            .expect("physical output");
+        region.add_input(logical(0)).expect("logical input");
+        region.add_output(physical(4)).expect("physical output");
 
-        assert_eq!(
-            region.inputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.inputs(), &[RegionQubitPort::Logical(logical(0))]);
 
-        assert_eq!(
-            region.outputs(),
-            &[RegionQubitPort::Physical(physical(4))]
-        );
+        assert_eq!(region.outputs(), &[RegionQubitPort::Physical(physical(4))]);
     }
 
     #[test]
     fn rejects_duplicate_ports() {
         let mut region = region(1);
 
-        region
-            .add_input(logical(0))
-            .expect("first input");
+        region.add_input(logical(0)).expect("first input");
 
         assert!(region.add_input(logical(0)).is_err());
         assert_eq!(region.input_count(), 1);
 
-        region
-            .add_output(logical(1))
-            .expect("first output");
+        region.add_output(logical(1)).expect("first output");
 
         assert!(region.add_output(logical(1)).is_err());
         assert_eq!(region.output_count(), 1);
@@ -1561,15 +1545,9 @@ mod tests {
 
         region.add_inout(logical(0)).expect("inout");
 
-        assert_eq!(
-            region.inputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.inputs(), &[RegionQubitPort::Logical(logical(0))]);
 
-        assert_eq!(
-            region.outputs(),
-            &[RegionQubitPort::Logical(logical(0))]
-        );
+        assert_eq!(region.outputs(), &[RegionQubitPort::Logical(logical(0))]);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -190,12 +189,7 @@
 /// the current manager implementation still consumes.
 pub mod canonical {
     pub use crate::zuir::pass::contracts::{
-        PassDescriptor,
-        PassError,
-        PassErrorKind,
-        PassId,
-        PassOutcome,
-        PassVersion,
+        PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion,
     };
 }
 
@@ -205,23 +199,11 @@ pub mod canonical {
 /// The `Legacy` prefix on the pass trait and contract types is intentional:
 /// the current ZUIR manager still defines its own versions of those types.
 pub use crate::zuir::pass::manager::{
-    AnalysisState,
-    CancellationToken,
-    ExecutionBudget,
-    IrVerifier,
-    Pass as LegacyPass,
-    PassContext,
-    PassDescriptor as LegacyPassDescriptor,
-    PassError as LegacyPassError,
-    PassErrorKind as LegacyPassErrorKind,
-    PassExecutionRecord,
-    PassId as LegacyPassId,
-    PassManager as ZcirPassManager,
-    PassManagerConfig,
-    PassOutcome as LegacyPassOutcome,
-    PassVersion as LegacyPassVersion,
-    PipelineReport,
-    VerificationPolicy,
+    AnalysisState, CancellationToken, ExecutionBudget, IrVerifier, Pass as LegacyPass, PassContext,
+    PassDescriptor as LegacyPassDescriptor, PassError as LegacyPassError,
+    PassErrorKind as LegacyPassErrorKind, PassExecutionRecord, PassId as LegacyPassId,
+    PassManager as ZcirPassManager, PassManagerConfig, PassOutcome as LegacyPassOutcome,
+    PassVersion as LegacyPassVersion, PipelineReport, VerificationPolicy,
 };
 
 /// Shared ZUIR pass-registry implementation.
@@ -232,9 +214,7 @@ pub use crate::zuir::pass::registry::PassRegistry;
 
 /// Shared pass determinism policy and assessment APIs.
 pub use crate::zuir::pass::determinism::{
-    assess_pipeline_determinism,
-    validate_pass_determinism,
-    DeterminismAssessment,
+    assess_pipeline_determinism, validate_pass_determinism, DeterminismAssessment,
     DeterminismPolicy,
 };
 
@@ -250,8 +230,7 @@ mod tests {
 
     #[test]
     fn canonical_contract_namespace_is_accessible() {
-        let id = canonical::PassId::new("classical.test")
-            .expect("test pass ID must be valid");
+        let id = canonical::PassId::new("classical.test").expect("test pass ID must be valid");
 
         let descriptor = canonical::PassDescriptor::new(
             id,

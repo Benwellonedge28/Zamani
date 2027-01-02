@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -168,8 +167,7 @@ use crate::ai::ids::AiAgentId;
 // ============================================================================
 
 /// Result type for agent communication operations.
-pub type AgentCommunicationResult<T> =
-    Result<T, AgentCommunicationError>;
+pub type AgentCommunicationResult<T> = Result<T, AgentCommunicationError>;
 
 // ============================================================================
 // COMMUNICATION NAME
@@ -195,18 +193,11 @@ impl CommunicationName {
     ///
     /// The complete Zamani identifier grammar remains owned by the
     /// canonical frontend.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCommunicationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCommunicationResult<Self> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
-            return Err(
-                AgentCommunicationError::InvalidName(value),
-            );
+        if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+            return Err(AgentCommunicationError::InvalidName(value));
         }
 
         Ok(Self(value))
@@ -226,10 +217,7 @@ impl CommunicationName {
 }
 
 impl fmt::Display for CommunicationName {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -252,20 +240,11 @@ pub struct CommunicationTypeRef(String);
 
 impl CommunicationTypeRef {
     /// Construct an opaque semantic type reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCommunicationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCommunicationResult<Self> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
-            return Err(
-                AgentCommunicationError::InvalidTypeReference(
-                    value,
-                ),
-            );
+        if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+            return Err(AgentCommunicationError::InvalidTypeReference(value));
         }
 
         Ok(Self(value))
@@ -279,10 +258,7 @@ impl CommunicationTypeRef {
 }
 
 impl fmt::Display for CommunicationTypeRef {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -304,20 +280,11 @@ pub struct CommunicationReference(String);
 
 impl CommunicationReference {
     /// Construct a logical communication reference.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCommunicationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCommunicationResult<Self> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
-            return Err(
-                AgentCommunicationError::InvalidReference(
-                    value,
-                ),
-            );
+        if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+            return Err(AgentCommunicationError::InvalidReference(value));
         }
 
         Ok(Self(value))
@@ -331,10 +298,7 @@ impl CommunicationReference {
 }
 
 impl fmt::Display for CommunicationReference {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
@@ -354,20 +318,11 @@ pub struct CommunicationValueRef(String);
 
 impl CommunicationValueRef {
     /// Construct a reference to a canonical expression or value.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> AgentCommunicationResult<Self> {
+    pub fn new(value: impl Into<String>) -> AgentCommunicationResult<Self> {
         let value = value.into();
 
-        if value.is_empty()
-            || value.trim() != value
-            || value.chars().any(char::is_control)
-        {
-            return Err(
-                AgentCommunicationError::InvalidValueReference(
-                    value,
-                ),
-            );
+        if value.is_empty() || value.trim() != value || value.chars().any(char::is_control) {
+            return Err(AgentCommunicationError::InvalidValueReference(value));
         }
 
         Ok(Self(value))
@@ -491,10 +446,7 @@ impl AgentMessageContract {
     /// establish whether the inferred or dynamically resolved payload
     /// is valid.
     #[must_use]
-    pub fn new(
-        name: CommunicationName,
-        payload_type: Option<CommunicationTypeRef>,
-    ) -> Self {
+    pub fn new(name: CommunicationName, payload_type: Option<CommunicationTypeRef>) -> Self {
         Self {
             name,
             payload_type,
@@ -505,20 +457,14 @@ impl AgentMessageContract {
 
     /// Set the requested delivery guarantee.
     #[must_use]
-    pub fn with_delivery(
-        mut self,
-        delivery: DeliveryGuarantee,
-    ) -> Self {
+    pub fn with_delivery(mut self, delivery: DeliveryGuarantee) -> Self {
         self.delivery = delivery;
         self
     }
 
     /// Set the requested ordering guarantee.
     #[must_use]
-    pub fn with_ordering(
-        mut self,
-        ordering: OrderingGuarantee,
-    ) -> Self {
+    pub fn with_ordering(mut self, ordering: OrderingGuarantee) -> Self {
         self.ordering = ordering;
         self
     }
@@ -531,9 +477,7 @@ impl AgentMessageContract {
 
     /// Return the optional payload type reference.
     #[must_use]
-    pub fn payload_type(
-        &self,
-    ) -> Option<&CommunicationTypeRef> {
+    pub fn payload_type(&self) -> Option<&CommunicationTypeRef> {
         self.payload_type.as_ref()
     }
 
@@ -596,9 +540,7 @@ impl AgentCommunicationEndpoint {
 
     /// Return the optional canonical message type reference.
     #[must_use]
-    pub fn message_type(
-        &self,
-    ) -> Option<&CommunicationTypeRef> {
+    pub fn message_type(&self) -> Option<&CommunicationTypeRef> {
         self.message_type.as_ref()
     }
 }
@@ -626,10 +568,7 @@ pub struct AgentCommunicationChannel {
 impl AgentCommunicationChannel {
     /// Construct a logical communication channel.
     #[must_use]
-    pub fn new(
-        name: CommunicationName,
-        message_type: Option<CommunicationTypeRef>,
-    ) -> Self {
+    pub fn new(name: CommunicationName, message_type: Option<CommunicationTypeRef>) -> Self {
         Self {
             name,
             message_type,
@@ -640,20 +579,14 @@ impl AgentCommunicationChannel {
 
     /// Set the requested delivery guarantee.
     #[must_use]
-    pub fn with_delivery(
-        mut self,
-        delivery: DeliveryGuarantee,
-    ) -> Self {
+    pub fn with_delivery(mut self, delivery: DeliveryGuarantee) -> Self {
         self.delivery = delivery;
         self
     }
 
     /// Set the requested ordering guarantee.
     #[must_use]
-    pub fn with_ordering(
-        mut self,
-        ordering: OrderingGuarantee,
-    ) -> Self {
+    pub fn with_ordering(mut self, ordering: OrderingGuarantee) -> Self {
         self.ordering = ordering;
         self
     }
@@ -666,9 +599,7 @@ impl AgentCommunicationChannel {
 
     /// Return the optional message type.
     #[must_use]
-    pub fn message_type(
-        &self,
-    ) -> Option<&CommunicationTypeRef> {
+    pub fn message_type(&self) -> Option<&CommunicationTypeRef> {
         self.message_type.as_ref()
     }
 
@@ -706,10 +637,7 @@ pub struct AgentCommunicationStream {
 impl AgentCommunicationStream {
     /// Construct a logical communication stream.
     #[must_use]
-    pub fn new(
-        name: CommunicationName,
-        item_type: Option<CommunicationTypeRef>,
-    ) -> Self {
+    pub fn new(name: CommunicationName, item_type: Option<CommunicationTypeRef>) -> Self {
         Self {
             name,
             item_type,
@@ -719,10 +647,7 @@ impl AgentCommunicationStream {
 
     /// Set the requested ordering guarantee.
     #[must_use]
-    pub fn with_ordering(
-        mut self,
-        ordering: OrderingGuarantee,
-    ) -> Self {
+    pub fn with_ordering(mut self, ordering: OrderingGuarantee) -> Self {
         self.ordering = ordering;
         self
     }
@@ -735,9 +660,7 @@ impl AgentCommunicationStream {
 
     /// Return the optional stream item type.
     #[must_use]
-    pub fn item_type(
-        &self,
-    ) -> Option<&CommunicationTypeRef> {
+    pub fn item_type(&self) -> Option<&CommunicationTypeRef> {
         self.item_type.as_ref()
     }
 
@@ -853,33 +776,25 @@ impl AgentCommunicationProfile {
 
     /// Return all logical endpoints.
     #[must_use]
-    pub fn endpoints(
-        &self,
-    ) -> &[AgentCommunicationEndpoint] {
+    pub fn endpoints(&self) -> &[AgentCommunicationEndpoint] {
         &self.endpoints
     }
 
     /// Return all logical channels.
     #[must_use]
-    pub fn channels(
-        &self,
-    ) -> &[AgentCommunicationChannel] {
+    pub fn channels(&self) -> &[AgentCommunicationChannel] {
         &self.channels
     }
 
     /// Return all logical streams.
     #[must_use]
-    pub fn streams(
-        &self,
-    ) -> &[AgentCommunicationStream] {
+    pub fn streams(&self) -> &[AgentCommunicationStream] {
         &self.streams
     }
 
     /// Return all message contracts.
     #[must_use]
-    pub fn messages(
-        &self,
-    ) -> &[AgentMessageContract] {
+    pub fn messages(&self) -> &[AgentMessageContract] {
         &self.messages
     }
 
@@ -905,14 +820,12 @@ impl AgentCommunicationProfile {
     ) -> AgentCommunicationResult<()> {
         let name = endpoint.name().as_str();
 
-        if self.endpoints.iter().any(
-            |existing| existing.name().as_str() == name,
-        ) {
-            return Err(
-                AgentCommunicationError::DuplicateEndpoint(
-                    name.to_owned(),
-                ),
-            );
+        if self
+            .endpoints
+            .iter()
+            .any(|existing| existing.name().as_str() == name)
+        {
+            return Err(AgentCommunicationError::DuplicateEndpoint(name.to_owned()));
         }
 
         self.endpoints.push(endpoint);
@@ -921,10 +834,7 @@ impl AgentCommunicationProfile {
 
     /// Find an endpoint by its logical name.
     #[must_use]
-    pub fn find_endpoint(
-        &self,
-        name: &CommunicationName,
-    ) -> Option<&AgentCommunicationEndpoint> {
+    pub fn find_endpoint(&self, name: &CommunicationName) -> Option<&AgentCommunicationEndpoint> {
         self.endpoints
             .iter()
             .find(|endpoint| endpoint.name() == name)
@@ -935,7 +845,8 @@ impl AgentCommunicationProfile {
         &mut self,
         name: &CommunicationName,
     ) -> Option<AgentCommunicationEndpoint> {
-        let index = self.endpoints
+        let index = self
+            .endpoints
             .iter()
             .position(|endpoint| endpoint.name() == name)?;
 
@@ -955,14 +866,12 @@ impl AgentCommunicationProfile {
     ) -> AgentCommunicationResult<()> {
         let name = channel.name().as_str();
 
-        if self.channels.iter().any(
-            |existing| existing.name().as_str() == name,
-        ) {
-            return Err(
-                AgentCommunicationError::DuplicateChannel(
-                    name.to_owned(),
-                ),
-            );
+        if self
+            .channels
+            .iter()
+            .any(|existing| existing.name().as_str() == name)
+        {
+            return Err(AgentCommunicationError::DuplicateChannel(name.to_owned()));
         }
 
         self.channels.push(channel);
@@ -971,13 +880,8 @@ impl AgentCommunicationProfile {
 
     /// Find a channel by its logical name.
     #[must_use]
-    pub fn find_channel(
-        &self,
-        name: &CommunicationName,
-    ) -> Option<&AgentCommunicationChannel> {
-        self.channels
-            .iter()
-            .find(|channel| channel.name() == name)
+    pub fn find_channel(&self, name: &CommunicationName) -> Option<&AgentCommunicationChannel> {
+        self.channels.iter().find(|channel| channel.name() == name)
     }
 
     /// Remove a channel by its logical name.
@@ -985,7 +889,8 @@ impl AgentCommunicationProfile {
         &mut self,
         name: &CommunicationName,
     ) -> Option<AgentCommunicationChannel> {
-        let index = self.channels
+        let index = self
+            .channels
             .iter()
             .position(|channel| channel.name() == name)?;
 
@@ -999,20 +904,15 @@ impl AgentCommunicationProfile {
     /// Add a logical stream.
     ///
     /// Duplicate stream names within this profile are rejected.
-    pub fn add_stream(
-        &mut self,
-        stream: AgentCommunicationStream,
-    ) -> AgentCommunicationResult<()> {
+    pub fn add_stream(&mut self, stream: AgentCommunicationStream) -> AgentCommunicationResult<()> {
         let name = stream.name().as_str();
 
-        if self.streams.iter().any(
-            |existing| existing.name().as_str() == name,
-        ) {
-            return Err(
-                AgentCommunicationError::DuplicateStream(
-                    name.to_owned(),
-                ),
-            );
+        if self
+            .streams
+            .iter()
+            .any(|existing| existing.name().as_str() == name)
+        {
+            return Err(AgentCommunicationError::DuplicateStream(name.to_owned()));
         }
 
         self.streams.push(stream);
@@ -1021,21 +921,14 @@ impl AgentCommunicationProfile {
 
     /// Find a stream by its logical name.
     #[must_use]
-    pub fn find_stream(
-        &self,
-        name: &CommunicationName,
-    ) -> Option<&AgentCommunicationStream> {
-        self.streams
-            .iter()
-            .find(|stream| stream.name() == name)
+    pub fn find_stream(&self, name: &CommunicationName) -> Option<&AgentCommunicationStream> {
+        self.streams.iter().find(|stream| stream.name() == name)
     }
 
     /// Remove a stream by its logical name.
-    pub fn remove_stream(
-        &mut self,
-        name: &CommunicationName,
-    ) -> Option<AgentCommunicationStream> {
-        let index = self.streams
+    pub fn remove_stream(&mut self, name: &CommunicationName) -> Option<AgentCommunicationStream> {
+        let index = self
+            .streams
             .iter()
             .position(|stream| stream.name() == name)?;
 
@@ -1055,14 +948,14 @@ impl AgentCommunicationProfile {
     ) -> AgentCommunicationResult<()> {
         let name = message.name().as_str();
 
-        if self.messages.iter().any(
-            |existing| existing.name().as_str() == name,
-        ) {
-            return Err(
-                AgentCommunicationError::DuplicateMessageContract(
-                    name.to_owned(),
-                ),
-            );
+        if self
+            .messages
+            .iter()
+            .any(|existing| existing.name().as_str() == name)
+        {
+            return Err(AgentCommunicationError::DuplicateMessageContract(
+                name.to_owned(),
+            ));
         }
 
         self.messages.push(message);
@@ -1071,13 +964,8 @@ impl AgentCommunicationProfile {
 
     /// Find a message contract by its logical name.
     #[must_use]
-    pub fn find_message_contract(
-        &self,
-        name: &CommunicationName,
-    ) -> Option<&AgentMessageContract> {
-        self.messages
-            .iter()
-            .find(|message| message.name() == name)
+    pub fn find_message_contract(&self, name: &CommunicationName) -> Option<&AgentMessageContract> {
+        self.messages.iter().find(|message| message.name() == name)
     }
 
     /// Remove a message contract by its logical name.
@@ -1085,7 +973,8 @@ impl AgentCommunicationProfile {
         &mut self,
         name: &CommunicationName,
     ) -> Option<AgentMessageContract> {
-        let index = self.messages
+        let index = self
+            .messages
             .iter()
             .position(|message| message.name() == name)?;
 
@@ -1114,30 +1003,22 @@ impl AgentCommunicationProfile {
     /// execution infrastructure.
     pub fn validate(&self) -> AgentCommunicationResult<()> {
         validate_unique_names(
-            self.endpoints.iter().map(
-                |item| item.name().as_str(),
-            ),
+            self.endpoints.iter().map(|item| item.name().as_str()),
             "endpoint",
         )?;
 
         validate_unique_names(
-            self.channels.iter().map(
-                |item| item.name().as_str(),
-            ),
+            self.channels.iter().map(|item| item.name().as_str()),
             "channel",
         )?;
 
         validate_unique_names(
-            self.streams.iter().map(
-                |item| item.name().as_str(),
-            ),
+            self.streams.iter().map(|item| item.name().as_str()),
             "stream",
         )?;
 
         validate_unique_names(
-            self.messages.iter().map(
-                |item| item.name().as_str(),
-            ),
+            self.messages.iter().map(|item| item.name().as_str()),
             "message contract",
         )?;
 
@@ -1155,17 +1036,12 @@ impl AgentCommunicationProfile {
     /// conflicts with an existing declaration.
     ///
     /// The method does not merge profiles belonging to different agents.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> AgentCommunicationResult<()> {
+    pub fn merge(&mut self, other: &Self) -> AgentCommunicationResult<()> {
         if self.agent_id != other.agent_id {
-            return Err(
-                AgentCommunicationError::AgentMismatch {
-                    expected: self.agent_id,
-                    actual: other.agent_id,
-                },
-            );
+            return Err(AgentCommunicationError::AgentMismatch {
+                expected: self.agent_id,
+                actual: other.agent_id,
+            });
         }
 
         let mut merged = self.clone();
@@ -1206,12 +1082,10 @@ fn validate_unique_names<'a>(
 
     for name in names {
         if !seen.insert(name) {
-            return Err(
-                AgentCommunicationError::DuplicateDeclaration {
-                    category,
-                    name: name.to_owned(),
-                },
-            );
+            return Err(AgentCommunicationError::DuplicateDeclaration {
+                category,
+                name: name.to_owned(),
+            });
         }
     }
 
@@ -1269,81 +1143,45 @@ pub enum AgentCommunicationError {
 }
 
 impl fmt::Display for AgentCommunicationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidName(value) => {
-                write!(
-                    f,
-                    "invalid communication name: {value:?}"
-                )
+                write!(f, "invalid communication name: {value:?}")
             }
 
             Self::InvalidTypeReference(value) => {
-                write!(
-                    f,
-                    "invalid communication type reference: {value:?}"
-                )
+                write!(f, "invalid communication type reference: {value:?}")
             }
 
             Self::InvalidReference(value) => {
-                write!(
-                    f,
-                    "invalid communication reference: {value:?}"
-                )
+                write!(f, "invalid communication reference: {value:?}")
             }
 
             Self::InvalidValueReference(value) => {
-                write!(
-                    f,
-                    "invalid communication value reference: {value:?}"
-                )
+                write!(f, "invalid communication value reference: {value:?}")
             }
 
             Self::DuplicateEndpoint(name) => {
-                write!(
-                    f,
-                    "duplicate communication endpoint: {name}"
-                )
+                write!(f, "duplicate communication endpoint: {name}")
             }
 
             Self::DuplicateChannel(name) => {
-                write!(
-                    f,
-                    "duplicate communication channel: {name}"
-                )
+                write!(f, "duplicate communication channel: {name}")
             }
 
             Self::DuplicateStream(name) => {
-                write!(
-                    f,
-                    "duplicate communication stream: {name}"
-                )
+                write!(f, "duplicate communication stream: {name}")
             }
 
             Self::DuplicateMessageContract(name) => {
-                write!(
-                    f,
-                    "duplicate message contract: {name}"
-                )
+                write!(f, "duplicate message contract: {name}")
             }
 
-            Self::DuplicateDeclaration {
-                category,
-                name,
-            } => {
-                write!(
-                    f,
-                    "duplicate {category} declaration: {name}"
-                )
+            Self::DuplicateDeclaration { category, name } => {
+                write!(f, "duplicate {category} declaration: {name}")
             }
 
-            Self::AgentMismatch {
-                expected,
-                actual,
-            } => {
+            Self::AgentMismatch { expected, actual } => {
                 write!(
                     f,
                     "communication profile agent mismatch: \
@@ -1365,20 +1203,16 @@ mod tests {
     use super::*;
 
     fn agent_id(value: u128) -> AiAgentId {
-        AiAgentId::new(value)
-            .expect("nonzero agent identity")
+        AiAgentId::new(value).expect("nonzero agent identity")
     }
 
     fn name(value: &str) -> CommunicationName {
-        CommunicationName::new(value)
-            .expect("valid communication name")
+        CommunicationName::new(value).expect("valid communication name")
     }
 
     #[test]
     fn creates_empty_profile() {
-        let profile = AgentCommunicationProfile::new(
-            agent_id(1),
-        );
+        let profile = AgentCommunicationProfile::new(agent_id(1));
 
         assert_eq!(profile.agent_id(), agent_id(1));
         assert!(profile.is_empty());
@@ -1387,64 +1221,42 @@ mod tests {
 
     #[test]
     fn rejects_empty_communication_names() {
-        assert!(
-            CommunicationName::new("").is_err()
-        );
+        assert!(CommunicationName::new("").is_err());
     }
 
     #[test]
     fn rejects_surrounding_whitespace() {
-        assert!(
-            CommunicationName::new(" channel ").is_err()
-        );
+        assert!(CommunicationName::new(" channel ").is_err());
     }
 
     #[test]
     fn accepts_open_world_names() {
-        let value = name(
-            "future.quantum.agent.communication",
-        );
+        let value = name("future.quantum.agent.communication");
 
-        assert_eq!(
-            value.as_str(),
-            "future.quantum.agent.communication"
-        );
+        assert_eq!(value.as_str(), "future.quantum.agent.communication");
     }
 
     #[test]
     fn registers_endpoint() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
-        let endpoint = AgentCommunicationEndpoint::new(
-            name("inbox"),
-            EndpointDirection::Inbound,
-            None,
-        );
+        let endpoint =
+            AgentCommunicationEndpoint::new(name("inbox"), EndpointDirection::Inbound, None);
 
-        assert!(
-            profile.add_endpoint(endpoint).is_ok()
-        );
+        assert!(profile.add_endpoint(endpoint).is_ok());
 
         assert_eq!(profile.endpoints().len(), 1);
     }
 
     #[test]
     fn rejects_duplicate_endpoints() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
-        let first = AgentCommunicationEndpoint::new(
-            name("inbox"),
-            EndpointDirection::Inbound,
-            None,
-        );
+        let first =
+            AgentCommunicationEndpoint::new(name("inbox"), EndpointDirection::Inbound, None);
 
-        let second = AgentCommunicationEndpoint::new(
-            name("inbox"),
-            EndpointDirection::Bidirectional,
-            None,
-        );
+        let second =
+            AgentCommunicationEndpoint::new(name("inbox"), EndpointDirection::Bidirectional, None);
 
         assert!(profile.add_endpoint(first).is_ok());
 
@@ -1456,26 +1268,15 @@ mod tests {
 
     #[test]
     fn registers_channels_and_streams() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
-        assert!(
-            profile.add_channel(
-                AgentCommunicationChannel::new(
-                    name("research"),
-                    None,
-                )
-            ).is_ok()
-        );
+        assert!(profile
+            .add_channel(AgentCommunicationChannel::new(name("research"), None,))
+            .is_ok());
 
-        assert!(
-            profile.add_stream(
-                AgentCommunicationStream::new(
-                    name("observations"),
-                    None,
-                )
-            ).is_ok()
-        );
+        assert!(profile
+            .add_stream(AgentCommunicationStream::new(name("observations"), None,))
+            .is_ok());
 
         assert_eq!(profile.channels().len(), 1);
         assert_eq!(profile.streams().len(), 1);
@@ -1483,52 +1284,35 @@ mod tests {
 
     #[test]
     fn registers_message_contracts() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
         let message = AgentMessageContract::new(
             name("research_result"),
             Some(
-                CommunicationTypeRef::new(
-                    "zamani::ResearchResult",
-                )
-                .expect("valid type reference"),
+                CommunicationTypeRef::new("zamani::ResearchResult").expect("valid type reference"),
             ),
         )
         .with_delivery(DeliveryGuarantee::AtLeastOnce)
         .with_ordering(OrderingGuarantee::PerChannel);
 
-        assert!(
-            profile.add_message_contract(message).is_ok()
-        );
+        assert!(profile.add_message_contract(message).is_ok());
 
         assert_eq!(profile.messages().len(), 1);
     }
 
     #[test]
     fn rejects_duplicate_message_contracts() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
-        let first = AgentMessageContract::new(
-            name("result"),
-            None,
-        );
+        let first = AgentMessageContract::new(name("result"), None);
 
-        let second = AgentMessageContract::new(
-            name("result"),
-            None,
-        );
+        let second = AgentMessageContract::new(name("result"), None);
 
-        assert!(
-            profile.add_message_contract(first).is_ok()
-        );
+        assert!(profile.add_message_contract(first).is_ok());
 
         assert!(matches!(
             profile.add_message_contract(second),
-            Err(
-                AgentCommunicationError::DuplicateMessageContract(_)
-            )
+            Err(AgentCommunicationError::DuplicateMessageContract(_))
         ));
     }
 
@@ -1536,36 +1320,25 @@ mod tests {
     fn preserves_message_argument_order() {
         let invocation = AgentMessageInvocation::new(
             agent_id(1),
-            CommunicationReference::new("research_agent")
-                .expect("valid target"),
+            CommunicationReference::new("research_agent").expect("valid target"),
             vec![
-                CommunicationValueRef::new("value_a")
-                    .expect("valid reference"),
-                CommunicationValueRef::new("value_b")
-                    .expect("valid reference"),
+                CommunicationValueRef::new("value_a").expect("valid reference"),
+                CommunicationValueRef::new("value_b").expect("valid reference"),
             ],
         );
 
         assert_eq!(invocation.arguments().len(), 2);
 
-        assert_eq!(
-            invocation.arguments()[0].as_str(),
-            "value_a"
-        );
+        assert_eq!(invocation.arguments()[0].as_str(), "value_a");
 
-        assert_eq!(
-            invocation.arguments()[1].as_str(),
-            "value_b"
-        );
+        assert_eq!(invocation.arguments()[1].as_str(), "value_b");
     }
 
     #[test]
     fn rejects_merge_between_different_agents() {
-        let mut first =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut first = AgentCommunicationProfile::new(agent_id(1));
 
-        let second =
-            AgentCommunicationProfile::new(agent_id(2));
+        let second = AgentCommunicationProfile::new(agent_id(2));
 
         assert!(matches!(
             first.merge(&second),
@@ -1577,25 +1350,17 @@ mod tests {
 
     #[test]
     fn merge_is_atomic_on_duplicate_declarations() {
-        let mut first =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut first = AgentCommunicationProfile::new(agent_id(1));
 
-        let mut second =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut second = AgentCommunicationProfile::new(agent_id(1));
 
-        first.add_channel(
-            AgentCommunicationChannel::new(
-                name("shared"),
-                None,
-            ),
-        ).expect("first channel");
+        first
+            .add_channel(AgentCommunicationChannel::new(name("shared"), None))
+            .expect("first channel");
 
-        second.add_channel(
-            AgentCommunicationChannel::new(
-                name("shared"),
-                None,
-            ),
-        ).expect("second channel");
+        second
+            .add_channel(AgentCommunicationChannel::new(name("shared"), None))
+            .expect("second channel");
 
         assert!(first.merge(&second).is_err());
 
@@ -1604,26 +1369,21 @@ mod tests {
 
     #[test]
     fn merges_profiles_for_the_same_agent() {
-        let mut first =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut first = AgentCommunicationProfile::new(agent_id(1));
 
-        let mut second =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut second = AgentCommunicationProfile::new(agent_id(1));
 
-        first.add_endpoint(
-            AgentCommunicationEndpoint::new(
+        first
+            .add_endpoint(AgentCommunicationEndpoint::new(
                 name("inbox"),
                 EndpointDirection::Inbound,
                 None,
-            ),
-        ).expect("endpoint");
+            ))
+            .expect("endpoint");
 
-        second.add_channel(
-            AgentCommunicationChannel::new(
-                name("events"),
-                None,
-            ),
-        ).expect("channel");
+        second
+            .add_channel(AgentCommunicationChannel::new(name("events"), None))
+            .expect("channel");
 
         assert!(first.merge(&second).is_ok());
 
@@ -1633,49 +1393,29 @@ mod tests {
 
     #[test]
     fn removes_endpoint_by_name() {
-        let mut profile =
-            AgentCommunicationProfile::new(agent_id(1));
+        let mut profile = AgentCommunicationProfile::new(agent_id(1));
 
-        profile.add_endpoint(
-            AgentCommunicationEndpoint::new(
+        profile
+            .add_endpoint(AgentCommunicationEndpoint::new(
                 name("inbox"),
                 EndpointDirection::Inbound,
                 None,
-            ),
-        ).expect("endpoint");
+            ))
+            .expect("endpoint");
 
-        assert!(
-            profile.remove_endpoint(&name("inbox")).is_some()
-        );
+        assert!(profile.remove_endpoint(&name("inbox")).is_some());
 
         assert!(profile.endpoints().is_empty());
     }
 
     #[test]
     fn supports_custom_delivery_and_ordering_semantics() {
-        let message = AgentMessageContract::new(
-            name("custom"),
-            None,
-        )
-        .with_delivery(
-            DeliveryGuarantee::Custom(
-                name("future_delivery_semantics"),
-            ),
-        )
-        .with_ordering(
-            OrderingGuarantee::Custom(
-                name("future_ordering_semantics"),
-            ),
-        );
+        let message = AgentMessageContract::new(name("custom"), None)
+            .with_delivery(DeliveryGuarantee::Custom(name("future_delivery_semantics")))
+            .with_ordering(OrderingGuarantee::Custom(name("future_ordering_semantics")));
 
-        assert!(matches!(
-            message.delivery(),
-            DeliveryGuarantee::Custom(_)
-        ));
+        assert!(matches!(message.delivery(), DeliveryGuarantee::Custom(_)));
 
-        assert!(matches!(
-            message.ordering(),
-            OrderingGuarantee::Custom(_)
-        ));
+        assert!(matches!(message.ordering(), OrderingGuarantee::Custom(_)));
     }
 }

@@ -448,18 +448,10 @@ use std::collections::{BTreeMap, BTreeSet, BinaryHeap};
 
 use crate::quantum::ir::core::identity::OperationId;
 use crate::quantum::scheduling::planners::list::{
-    ListDependencyModel,
-    ListOperation,
-    ListPriority,
-    ListPriorityModel,
-    ListReservationToken,
-    ListResourceModel,
-    ListScheduledOperation,
-    ListSchedulingError,
-    ListSchedulingResult,
-    ListSchedulerLimits,
+    ListDependencyModel, ListOperation, ListPriority, ListPriorityModel, ListReservationToken,
+    ListResourceModel, ListScheduledOperation, ListSchedulerLimits, ListSchedulingError,
 };
-use crate::quantum::scheduling::types::{Duration, TimePoint};
+use crate::quantum::scheduling::types::TimePoint;
 
 // ============================================================================
 // Public errors
@@ -560,18 +552,12 @@ impl From<ListSchedulingError> for EventSchedulingError {
             ListSchedulingError::UnknownOperation { operation } => {
                 Self::UnknownOperation { operation }
             }
-            ListSchedulingError::CycleDetected { operation } => {
-                Self::CycleDetected { operation }
-            }
-            ListSchedulingError::MissingDuration { operation } => {
+            ListSchedulingError::CycleDetected { operation } => Self::CycleDetected { operation },
+            ListSchedulingError::MissingDuration { operation }
+            | ListSchedulingError::InvalidTimingWindow { operation } => {
                 Self::InvalidTimingWindow { operation }
             }
-            ListSchedulingError::InvalidTimingWindow { operation } => {
-                Self::InvalidTimingWindow { operation }
-            }
-            ListSchedulingError::TimeOverflow { operation } => {
-                Self::TimeOverflow { operation }
-            }
+            ListSchedulingError::TimeOverflow { operation } => Self::TimeOverflow { operation },
             ListSchedulingError::UnschedulableResource { operation } => {
                 Self::UnschedulableResource { operation }
             }
@@ -589,22 +575,14 @@ impl From<ListSchedulingError> for EventSchedulingError {
 impl std::fmt::Display for EventSchedulingError {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::EmptyProblem => {
-                formatter.write_str("event scheduler received an empty problem")
-            }
+            Self::EmptyProblem => formatter.write_str("event scheduler received an empty problem"),
 
             Self::DuplicateOperation { operation } => {
-                write!(
-                    formatter,
-                    "duplicate scheduling operation `{operation}`"
-                )
+                write!(formatter, "duplicate scheduling operation `{operation}`")
             }
 
             Self::UnknownOperation { operation } => {
-                write!(
-                    formatter,
-                    "unknown scheduling operation `{operation}`"
-                )
+                write!(formatter, "unknown scheduling operation `{operation}`")
             }
 
             Self::CycleDetected { operation } => {
@@ -657,10 +635,7 @@ impl std::fmt::Display for EventSchedulingError {
             }
 
             Self::LimitExceeded { limit } => {
-                write!(
-                    formatter,
-                    "event scheduler limit exceeded: {limit}"
-                )
+                write!(formatter, "event scheduler limit exceeded: {limit}")
             }
 
             Self::InvalidPriority { operation } => {
@@ -713,6 +688,10 @@ pub struct CompletionEvent {
 
 impl CompletionEvent {
     /// Creates a validated completion event.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventSchedulingError`] in these cases: A completion event was internally inconsistent; resource reservation did not produce a matching token.
     pub fn new(
         operation: OperationId,
         start: TimePoint,
@@ -720,15 +699,11 @@ impl CompletionEvent {
         reservation: ListReservationToken,
     ) -> EventSchedulingResult<Self> {
         if finish < start {
-            return Err(EventSchedulingError::InvalidEvent {
-                operation,
-            });
+            return Err(EventSchedulingError::InvalidEvent { operation });
         }
 
         if reservation.operation() != operation {
-            return Err(EventSchedulingError::ReservationFailed {
-                operation,
-            });
+            return Err(EventSchedulingError::ReservationFailed { operation });
         }
 
         Ok(Self {
@@ -752,10 +727,7 @@ impl Ord for CompletionEvent {
 }
 
 impl PartialOrd for CompletionEvent {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -776,10 +748,7 @@ struct EventCandidate {
 }
 
 impl Ord for EventCandidate {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         // BinaryHeap is a max-heap. Reverse the start comparison so the
         // earliest legal start wins.
         other
@@ -790,10 +759,7 @@ impl Ord for EventCandidate {
 }
 
 impl PartialOrd for EventCandidate {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
@@ -822,7 +788,7 @@ pub struct EventSchedule {
 }
 
 impl EventSchedule {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             operations: Vec::new(),
             by_operation: BTreeMap::new(),
@@ -855,8 +821,7 @@ impl EventSchedule {
         let index = self.operations.len();
 
         self.operations.push(scheduled);
-        self.by_operation
-            .insert(scheduled.operation, index);
+        self.by_operation.insert(scheduled.operation, index);
 
         self.completions.push(completion);
 
@@ -881,10 +846,7 @@ impl EventSchedule {
 
     /// Returns a scheduled operation by canonical operation identity.
     #[must_use]
-    pub fn operation(
-        &self,
-        operation: OperationId,
-    ) -> Option<ListScheduledOperation> {
+    pub fn operation(&self, operation: OperationId) -> Option<ListScheduledOperation> {
         self.by_operation
             .get(&operation)
             .and_then(|index| self.operations.get(*index))
@@ -899,13 +861,13 @@ impl EventSchedule {
 
     /// Returns the number of scheduled operations.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.operations.len()
     }
 
     /// Returns whether the schedule contains no operations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operations.is_empty()
     }
 }
@@ -942,30 +904,21 @@ impl EventSchedulerConfig {
 
     /// Sets empty-workload handling.
     #[must_use]
-    pub const fn with_allow_empty(
-        mut self,
-        allow_empty: bool,
-    ) -> Self {
+    pub const fn with_allow_empty(mut self, allow_empty: bool) -> Self {
         self.allow_empty = allow_empty;
         self
     }
 
     /// Sets the scheduling origin.
     #[must_use]
-    pub const fn with_origin(
-        mut self,
-        origin: TimePoint,
-    ) -> Self {
+    pub const fn with_origin(mut self, origin: TimePoint) -> Self {
         self.origin = origin;
         self
     }
 
     /// Sets explicit work limits.
     #[must_use]
-    pub const fn with_limits(
-        mut self,
-        limits: ListSchedulerLimits,
-    ) -> Self {
+    pub const fn with_limits(mut self, limits: ListSchedulerLimits) -> Self {
         self.limits = limits;
         self
     }
@@ -1017,14 +970,8 @@ where
 {
     /// Creates an event scheduler with an explicit priority model.
     #[must_use]
-    pub const fn with_priority(
-        config: EventSchedulerConfig,
-        priority: P,
-    ) -> Self {
-        Self {
-            config,
-            priority,
-        }
+    pub const fn with_priority(config: EventSchedulerConfig, priority: P) -> Self {
+        Self { config, priority }
     }
 
     /// Returns the scheduler configuration.
@@ -1056,6 +1003,14 @@ where
     /// 11. continue until every operation is scheduled and completed.
     ///
     /// Resource feasibility is entirely delegated to `ListResourceModel`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EventSchedulingError`] in these cases: the input contains no operations and empty schedules are disabled; the dependency provider returned inconsistent information; an explicit invocation limit was reached; A dependency references an operation outside the scheduling universe; an operation has invalid timing bounds; or when `validate_operations`, `build_predecessor_counts`, `release_completed_events` or `find_best_candidate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn schedule<D, R>(
         &self,
         dependencies: &D,
@@ -1077,46 +1032,33 @@ where
 
         let operation_map = self.validate_operations(operations)?;
         let mut remaining_predecessors =
-            self.build_predecessor_counts(
-                dependencies,
-                &operation_map,
-            )?;
+            self.build_predecessor_counts(dependencies, &operation_map)?;
 
-        let mut finish_times =
-            BTreeMap::<OperationId, TimePoint>::new();
+        let mut finish_times = BTreeMap::<OperationId, TimePoint>::new();
 
-        let mut ready =
-            BTreeSet::<OperationId>::new();
+        let mut ready = BTreeSet::<OperationId>::new();
 
         for operation in operations {
-            let count = remaining_predecessors
-                .get(&operation.id)
-                .copied()
-                .ok_or(
-                    EventSchedulingError::InvalidDependencyModel {
-                        operation: operation.id,
-                    },
-                )?;
+            let count = remaining_predecessors.get(&operation.id).copied().ok_or(
+                EventSchedulingError::InvalidDependencyModel {
+                    operation: operation.id,
+                },
+            )?;
 
             if count == 0 {
                 ready.insert(operation.id);
             }
         }
 
-        let mut events =
-            BinaryHeap::<CompletionEvent>::new();
+        let mut events = BinaryHeap::<CompletionEvent>::new();
 
-        let mut scheduled =
-            BTreeSet::<OperationId>::new();
+        let mut scheduled = BTreeSet::<OperationId>::new();
 
-        let mut completed =
-            BTreeSet::<OperationId>::new();
+        let mut completed = BTreeSet::<OperationId>::new();
 
-        let mut schedule =
-            EventSchedule::new();
+        let mut schedule = EventSchedule::new();
 
-        let mut current_time =
-            self.config.origin;
+        let mut current_time = self.config.origin;
 
         let mut decisions = 0_u64;
         let mut resource_attempts = 0_u64;
@@ -1141,34 +1083,24 @@ where
                 resources,
                 &mut resource_attempts,
             )? {
-                if !self
-                    .config
-                    .limits
-                    .decision_allowed(decisions)
-                {
-                    return Err(
-                        EventSchedulingError::LimitExceeded {
-                            limit: "max_decisions",
-                        },
-                    );
+                if !self.config.limits.decision_allowed(decisions) {
+                    return Err(EventSchedulingError::LimitExceeded {
+                        limit: "max_decisions",
+                    });
                 }
 
-                decisions = decisions
-                    .checked_add(1)
-                    .ok_or(
-                        EventSchedulingError::LimitExceeded {
+                decisions =
+                    decisions
+                        .checked_add(1)
+                        .ok_or(EventSchedulingError::LimitExceeded {
                             limit: "decision-counter-overflow",
-                        },
-                    )?;
+                        })?;
 
-                let operation = operation_map
-                    .get(&candidate.operation)
-                    .copied()
-                    .ok_or(
-                        EventSchedulingError::UnknownOperation {
-                            operation: candidate.operation,
-                        },
-                    )?;
+                let operation = operation_map.get(&candidate.operation).copied().ok_or(
+                    EventSchedulingError::UnknownOperation {
+                        operation: candidate.operation,
+                    },
+                )?;
 
                 if scheduled.contains(&operation.id) {
                     ready.remove(&operation.id);
@@ -1177,15 +1109,11 @@ where
 
                 let start = candidate.start;
 
-                if let Some(latest_start) =
-                    operation.timing.latest_start
-                {
+                if let Some(latest_start) = operation.timing.latest_start {
                     if start > latest_start {
-                        return Err(
-                            EventSchedulingError::InvalidTimingWindow {
-                                operation: operation.id,
-                            },
-                        );
+                        return Err(EventSchedulingError::InvalidTimingWindow {
+                            operation: operation.id,
+                        });
                     }
                 }
 
@@ -1193,55 +1121,34 @@ where
                     .finish(start)
                     .map_err(EventSchedulingError::from)?;
 
-                if let Some(deadline) =
-                    operation.timing.deadline
-                {
+                if let Some(deadline) = operation.timing.deadline {
                     if finish > deadline {
-                        return Err(
-                            EventSchedulingError::DeadlineExceeded {
-                                operation: operation.id,
-                            },
-                        );
+                        return Err(EventSchedulingError::DeadlineExceeded {
+                            operation: operation.id,
+                        });
                     }
                 }
 
                 let reservation = resources
-                    .reserve(
-                        operation.id,
-                        start,
-                        operation.duration,
-                    )
+                    .reserve(operation.id, start, operation.duration)
                     .map_err(EventSchedulingError::from)?;
 
-                if reservation.operation()
-                    != operation.id
-                {
-                    return Err(
-                        EventSchedulingError::ReservationFailed {
-                            operation: operation.id,
-                        },
-                    );
+                if reservation.operation() != operation.id {
+                    return Err(EventSchedulingError::ReservationFailed {
+                        operation: operation.id,
+                    });
                 }
 
-                let completion = CompletionEvent::new(
-                    operation.id,
+                let completion = CompletionEvent::new(operation.id, start, finish, reservation)?;
+
+                let scheduled_operation = ListScheduledOperation {
+                    operation: operation.id,
                     start,
                     finish,
                     reservation,
-                )?;
+                };
 
-                let scheduled_operation =
-                    ListScheduledOperation {
-                        operation: operation.id,
-                        start,
-                        finish,
-                        reservation,
-                    };
-
-                schedule.push(
-                    scheduled_operation,
-                    completion,
-                )?;
+                schedule.push(scheduled_operation, completion)?;
 
                 scheduled.insert(operation.id);
                 ready.remove(&operation.id);
@@ -1261,10 +1168,7 @@ where
             //
             // The only correct way forward is to advance to the next
             // meaningful completion event.
-            let next_event_time =
-                events
-                    .peek()
-                    .map(|event| event.finish);
+            let next_event_time = events.peek().map(|event| event.finish);
 
             match next_event_time {
                 Some(next_time) if next_time >= current_time => {
@@ -1283,16 +1187,11 @@ where
                 }
 
                 Some(_) => {
-                    return Err(
-                        EventSchedulingError::InvalidEvent {
-                            operation: events
-                                .peek()
-                                .map(|event| event.operation)
-                                .unwrap_or_else(|| {
-                                    OperationId::from(0)
-                                }),
-                        },
-                    );
+                    return Err(EventSchedulingError::InvalidEvent {
+                        operation: events
+                            .peek()
+                            .map_or_else(|| OperationId::from(0), |event| event.operation),
+                    });
                 }
 
                 None => {
@@ -1302,20 +1201,14 @@ where
                     let unresolved = operations
                         .iter()
                         .map(|operation| operation.id)
-                        .find(|operation| {
-                            !scheduled.contains(operation)
-                        })
-                        .ok_or(
-                            EventSchedulingError::InvalidDependencyModel {
-                                operation: OperationId::from(0),
-                            },
-                        )?;
+                        .find(|operation| !scheduled.contains(operation))
+                        .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
+                            operation: OperationId::from(0),
+                        })?;
 
-                    return Err(
-                        EventSchedulingError::CycleDetected {
-                            operation: unresolved,
-                        },
-                    );
+                    return Err(EventSchedulingError::CycleDetected {
+                        operation: unresolved,
+                    });
                 }
             }
         }
@@ -1324,16 +1217,8 @@ where
         // after every operation has been dispatched. We additionally process
         // all completion events so `completed` represents the full execution
         // state of the produced schedule.
-        if let Some(last_finish) =
-            events
-                .iter()
-                .map(|event| event.finish)
-                .max()
-        {
-            current_time = max_time(
-                current_time,
-                last_finish,
-            );
+        if let Some(last_finish) = events.iter().map(|event| event.finish).max() {
+            current_time = max_time(current_time, last_finish);
         }
 
         self.release_completed_events(
@@ -1352,17 +1237,13 @@ where
                 .iter()
                 .map(|operation| operation.id)
                 .find(|operation| !completed.contains(operation))
-                .ok_or(
-                    EventSchedulingError::InvalidDependencyModel {
-                        operation: OperationId::from(0),
-                    },
-                )?;
+                .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
+                    operation: OperationId::from(0),
+                })?;
 
-            return Err(
-                EventSchedulingError::InvalidEvent {
-                    operation: unresolved,
-                },
-            );
+            return Err(EventSchedulingError::InvalidEvent {
+                operation: unresolved,
+            });
         }
 
         if schedule.len() != operations.len() {
@@ -1370,17 +1251,13 @@ where
                 .iter()
                 .map(|operation| operation.id)
                 .find(|operation| !scheduled.contains(operation))
-                .ok_or(
-                    EventSchedulingError::InvalidDependencyModel {
-                        operation: OperationId::from(0),
-                    },
-                )?;
+                .ok_or_else(|| EventSchedulingError::InvalidDependencyModel {
+                    operation: OperationId::from(0),
+                })?;
 
-            return Err(
-                EventSchedulingError::CycleDetected {
-                    operation: unresolved,
-                },
-            );
+            return Err(EventSchedulingError::CycleDetected {
+                operation: unresolved,
+            });
         }
 
         Ok(schedule)
@@ -1390,84 +1267,67 @@ where
     // Validation
     // ========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_operations(
         &self,
         operations: &[ListOperation],
-    ) -> EventSchedulingResult<
-        BTreeMap<OperationId, ListOperation>,
-    > {
+    ) -> EventSchedulingResult<BTreeMap<OperationId, ListOperation>> {
         let mut map = BTreeMap::new();
 
         for operation in operations {
             if !operation.timing.is_valid() {
-                return Err(
-                    EventSchedulingError::InvalidTimingWindow {
-                        operation: operation.id,
-                    },
-                );
+                return Err(EventSchedulingError::InvalidTimingWindow {
+                    operation: operation.id,
+                });
             }
 
-            if map
-                .insert(operation.id, *operation)
-                .is_some()
-            {
-                return Err(
-                    EventSchedulingError::DuplicateOperation {
-                        operation: operation.id,
-                    },
-                );
+            if map.insert(operation.id, *operation).is_some() {
+                return Err(EventSchedulingError::DuplicateOperation {
+                    operation: operation.id,
+                });
             }
         }
 
         Ok(map)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn build_predecessor_counts<D>(
         &self,
         dependencies: &D,
-        operations: &BTreeMap<
-            OperationId,
-            ListOperation,
-        >,
-    ) -> EventSchedulingResult<
-        BTreeMap<OperationId, usize>,
-    >
+        operations: &BTreeMap<OperationId, ListOperation>,
+    ) -> EventSchedulingResult<BTreeMap<OperationId, usize>>
     where
         D: ListDependencyModel,
     {
         let mut counts = BTreeMap::new();
 
         for operation in operations.keys().copied() {
-            let predecessors =
-                dependencies.predecessors(operation)?;
+            let predecessors = dependencies.predecessors(operation)?;
 
-            let mut unique =
-                BTreeSet::<OperationId>::new();
+            let mut unique = BTreeSet::<OperationId>::new();
 
             for predecessor in predecessors {
                 if !operations.contains_key(&predecessor) {
-                    return Err(
-                        EventSchedulingError::UnknownOperation {
-                            operation: predecessor,
-                        },
-                    );
+                    return Err(EventSchedulingError::UnknownOperation {
+                        operation: predecessor,
+                    });
                 }
 
                 if predecessor == operation {
-                    return Err(
-                        EventSchedulingError::CycleDetected {
-                            operation,
-                        },
-                    );
+                    return Err(EventSchedulingError::CycleDetected { operation });
                 }
 
                 unique.insert(predecessor);
             }
 
-            counts.insert(
-                operation,
-                unique.len(),
-            );
+            counts.insert(operation, unique.len());
         }
 
         Ok(counts)
@@ -1480,14 +1340,8 @@ where
     fn find_best_candidate<R>(
         &self,
         ready: &BTreeSet<OperationId>,
-        operations: &BTreeMap<
-            OperationId,
-            ListOperation,
-        >,
-        finish_times: &BTreeMap<
-            OperationId,
-            TimePoint,
-        >,
+        operations: &BTreeMap<OperationId, ListOperation>,
+        finish_times: &BTreeMap<OperationId, TimePoint>,
         current_time: TimePoint,
         resources: &R,
         resource_attempts: &mut u64,
@@ -1495,44 +1349,24 @@ where
     where
         R: ListResourceModel,
     {
-        let mut candidates =
-            BinaryHeap::<EventCandidate>::new();
+        let mut candidates = BinaryHeap::<EventCandidate>::new();
 
         for operation_id in ready.iter().copied() {
-            let operation =
-                operations
-                    .get(&operation_id)
-                    .copied()
-                    .ok_or(
-                        EventSchedulingError::UnknownOperation {
-                            operation: operation_id,
-                        },
-                    )?;
+            let operation = operations.get(&operation_id).copied().ok_or(
+                EventSchedulingError::UnknownOperation {
+                    operation: operation_id,
+                },
+            )?;
 
-            let dependency_ready =
-                self.dependency_ready_time(
-                    operation.id,
-                    finish_times,
-                )?;
+            let dependency_ready = self.dependency_ready_time(operation.id, finish_times)?;
 
-            let mut earliest =
-                max_time(
-                    current_time,
-                    dependency_ready,
-                );
+            let mut earliest = max_time(current_time, dependency_ready);
 
-            if let Some(release) =
-                operation.timing.earliest_start
-            {
-                earliest = max_time(
-                    earliest,
-                    release,
-                );
+            if let Some(release) = operation.timing.earliest_start {
+                earliest = max_time(earliest, release);
             }
 
-            if let Some(latest_start) =
-                operation.timing.latest_start
-            {
+            if let Some(latest_start) = operation.timing.latest_start {
                 if earliest > latest_start {
                     continue;
                 }
@@ -1541,76 +1375,52 @@ where
             if !self
                 .config
                 .limits
-                .resource_attempt_allowed(
-                    *resource_attempts,
-                )
+                .resource_attempt_allowed(*resource_attempts)
             {
-                return Err(
-                    EventSchedulingError::LimitExceeded {
-                        limit: "max_resource_attempts",
-                    },
-                );
+                return Err(EventSchedulingError::LimitExceeded {
+                    limit: "max_resource_attempts",
+                });
             }
 
             *resource_attempts =
                 resource_attempts
                     .checked_add(1)
-                    .ok_or(
-                        EventSchedulingError::LimitExceeded {
-                            limit:
-                                "resource-attempt-counter-overflow",
-                        },
-                    )?;
+                    .ok_or(EventSchedulingError::LimitExceeded {
+                        limit: "resource-attempt-counter-overflow",
+                    })?;
 
-            let resource_start =
-                resources
-                    .earliest_start(
-                        operation.id,
-                        earliest,
-                        operation.duration,
-                    )
-                    .map_err(EventSchedulingError::from)?;
+            let resource_start = resources
+                .earliest_start(operation.id, earliest, operation.duration)
+                .map_err(EventSchedulingError::from)?;
 
-            let resource_start =
-                match resource_start {
-                    Some(value) => value,
-                    None => continue,
-                };
+            let Some(resource_start) = resource_start else {
+                continue;
+            };
 
-            let start =
-                max_time(
-                    earliest,
-                    resource_start,
-                );
+            let start = max_time(earliest, resource_start);
 
-            if let Some(latest_start) =
-                operation.timing.latest_start
-            {
+            if let Some(latest_start) = operation.timing.latest_start {
                 if start > latest_start {
                     continue;
                 }
             }
 
-            let priority =
-                self.priority
-                    .priority(&operation)
-                    .map_err(EventSchedulingError::from)?;
+            let priority = self
+                .priority
+                .priority(&operation)
+                .map_err(EventSchedulingError::from)?;
 
             if priority.operation != operation.id {
-                return Err(
-                    EventSchedulingError::InvalidPriority {
-                        operation: operation.id,
-                    },
-                );
+                return Err(EventSchedulingError::InvalidPriority {
+                    operation: operation.id,
+                });
             }
 
-            candidates.push(
-                EventCandidate {
-                    operation: operation.id,
-                    start,
-                    priority,
-                },
-            );
+            candidates.push(EventCandidate {
+                operation: operation.id,
+                start,
+                priority,
+            });
         }
 
         Ok(candidates.pop())
@@ -1620,16 +1430,16 @@ where
     // Dependency readiness
     // ========================================================================
 
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
     fn dependency_ready_time(
         &self,
         operation: OperationId,
-        finish_times: &BTreeMap<
-            OperationId,
-            TimePoint,
-        >,
+        finish_times: &BTreeMap<OperationId, TimePoint>,
     ) -> EventSchedulingResult<TimePoint> {
-        let mut ready =
-            self.config.origin;
+        let mut ready = self.config.origin;
 
         // Dependency completion is incorporated by the caller through
         // `finish_times`. This method only returns the latest completion already
@@ -1652,40 +1462,30 @@ where
         Ok(ready)
     }
 
+    #[allow(
+        dead_code,
+        reason = "unused in the default build; kept with its module for code still behind the full switch"
+    )]
     fn dependency_ready_time_from_model<D>(
         &self,
         dependencies: &D,
         operation: OperationId,
-        finish_times: &BTreeMap<
-            OperationId,
-            TimePoint,
-        >,
+        finish_times: &BTreeMap<OperationId, TimePoint>,
     ) -> EventSchedulingResult<TimePoint>
     where
         D: ListDependencyModel,
     {
-        let predecessors =
-            dependencies.predecessors(operation)?;
+        let predecessors = dependencies.predecessors(operation)?;
 
-        let mut ready =
-            self.config.origin;
+        let mut ready = self.config.origin;
 
         for predecessor in predecessors {
-            let finish =
-                finish_times
-                    .get(&predecessor)
-                    .copied()
-                    .ok_or(
-                        EventSchedulingError::InvalidDependencyModel {
-                            operation,
-                        },
-                    )?;
+            let finish = finish_times
+                .get(&predecessor)
+                .copied()
+                .ok_or(EventSchedulingError::InvalidDependencyModel { operation })?;
 
-            ready =
-                max_time(
-                    ready,
-                    finish,
-                );
+            ready = max_time(ready, finish);
         }
 
         Ok(ready)
@@ -1695,24 +1495,23 @@ where
     // Event release
     // ========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn release_completed_events<D>(
         &self,
         current_time: TimePoint,
         events: &mut BinaryHeap<CompletionEvent>,
         completed: &mut BTreeSet<OperationId>,
-        finish_times: &mut BTreeMap<
-            OperationId,
-            TimePoint,
-        >,
+        finish_times: &mut BTreeMap<OperationId, TimePoint>,
         dependencies: &D,
-        remaining_predecessors: &mut BTreeMap<
-            OperationId,
-            usize,
-        >,
-        operations: &BTreeMap<
-            OperationId,
-            ListOperation,
-        >,
+        remaining_predecessors: &mut BTreeMap<OperationId, usize>,
+        operations: &BTreeMap<OperationId, ListOperation>,
         ready: &mut BTreeSet<OperationId>,
     ) -> EventSchedulingResult<()>
     where
@@ -1723,63 +1522,44 @@ where
                 break;
             }
 
-            let event =
-                events
-                    .pop()
-                    .ok_or(
-                        EventSchedulingError::InvalidEvent {
-                            operation: OperationId::from(0),
-                        },
-                    )?;
+            let event = events
+                .pop()
+                .ok_or_else(|| EventSchedulingError::InvalidEvent {
+                    operation: OperationId::from(0),
+                })?;
 
             if !completed.insert(event.operation) {
-                return Err(
-                    EventSchedulingError::InvalidEvent {
-                        operation: event.operation,
-                    },
-                );
+                return Err(EventSchedulingError::InvalidEvent {
+                    operation: event.operation,
+                });
             }
 
-            finish_times.insert(
-                event.operation,
-                event.finish,
-            );
+            finish_times.insert(event.operation, event.finish);
 
-            let successors =
-                dependencies
-                    .successors(event.operation)?;
+            let successors = dependencies.successors(event.operation)?;
 
             for successor in successors {
                 if !operations.contains_key(&successor) {
-                    return Err(
-                        EventSchedulingError::UnknownOperation {
-                            operation: successor,
-                        },
-                    );
+                    return Err(EventSchedulingError::UnknownOperation {
+                        operation: successor,
+                    });
                 }
 
-                let count =
-                    remaining_predecessors
-                        .get_mut(&successor)
-                        .ok_or(
-                            EventSchedulingError::InvalidDependencyModel {
-                                operation: successor,
-                            },
-                        )?;
+                let count = remaining_predecessors.get_mut(&successor).ok_or(
+                    EventSchedulingError::InvalidDependencyModel {
+                        operation: successor,
+                    },
+                )?;
 
                 if *count == 0 {
-                    return Err(
-                        EventSchedulingError::InvalidDependencyModel {
-                            operation: successor,
-                        },
-                    );
+                    return Err(EventSchedulingError::InvalidDependencyModel {
+                        operation: successor,
+                    });
                 }
 
                 *count -= 1;
 
-                if *count == 0
-                    && !completed.contains(&successor)
-                {
+                if *count == 0 && !completed.contains(&successor) {
                     ready.insert(successor);
                 }
             }
@@ -1793,10 +1573,7 @@ where
 // Utilities
 // ============================================================================
 
-fn max_time(
-    left: TimePoint,
-    right: TimePoint,
-) -> TimePoint {
+fn max_time(left: TimePoint, right: TimePoint) -> TimePoint {
     if left >= right {
         left
     } else {
@@ -1811,42 +1588,28 @@ fn max_time(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::scheduling::planners::list::ListSchedulingResult;
+    use crate::quantum::scheduling::types::Duration;
 
     use std::collections::BTreeMap;
 
     #[derive(Debug)]
     struct TestDependencies {
         operations: Vec<ListOperation>,
-        predecessors: BTreeMap<
-            OperationId,
-            Vec<OperationId>,
-        >,
-        successors: BTreeMap<
-            OperationId,
-            Vec<OperationId>,
-        >,
+        predecessors: BTreeMap<OperationId, Vec<OperationId>>,
+        successors: BTreeMap<OperationId, Vec<OperationId>>,
     }
 
     impl TestDependencies {
-        fn new(
-            operations: Vec<ListOperation>,
-        ) -> Self {
-            let mut predecessors =
-                BTreeMap::new();
+        fn new(operations: Vec<ListOperation>) -> Self {
+            let mut predecessors = BTreeMap::new();
 
-            let mut successors =
-                BTreeMap::new();
+            let mut successors = BTreeMap::new();
 
             for operation in &operations {
-                predecessors.insert(
-                    operation.id,
-                    Vec::new(),
-                );
+                predecessors.insert(operation.id, Vec::new());
 
-                successors.insert(
-                    operation.id,
-                    Vec::new(),
-                );
+                successors.insert(operation.id, Vec::new());
             }
 
             Self {
@@ -1856,11 +1619,7 @@ mod tests {
             }
         }
 
-        fn edge(
-            &mut self,
-            from: OperationId,
-            to: OperationId,
-        ) {
+        fn edge(&mut self, from: OperationId, to: OperationId) {
             self.successors
                 .get_mut(&from)
                 .expect("source must exist")
@@ -1873,60 +1632,34 @@ mod tests {
         }
     }
 
-    impl ListDependencyModel
-        for TestDependencies
-    {
-        fn operations(
-            &self,
-        ) -> &[ListOperation] {
+    impl ListDependencyModel for TestDependencies {
+        fn operations(&self) -> &[ListOperation] {
             &self.operations
         }
 
-        fn predecessors(
-            &self,
-            operation: OperationId,
-        ) -> ListSchedulingResult<
-            Vec<OperationId>,
-        > {
+        fn predecessors(&self, operation: OperationId) -> ListSchedulingResult<Vec<OperationId>> {
             self.predecessors
                 .get(&operation)
                 .cloned()
-                .ok_or(
-                    ListSchedulingError::UnknownOperation {
-                        operation,
-                    },
-                )
+                .ok_or(ListSchedulingError::UnknownOperation { operation })
         }
 
-        fn successors(
-            &self,
-            operation: OperationId,
-        ) -> ListSchedulingResult<
-            Vec<OperationId>,
-        > {
+        fn successors(&self, operation: OperationId) -> ListSchedulingResult<Vec<OperationId>> {
             self.successors
                 .get(&operation)
                 .cloned()
-                .ok_or(
-                    ListSchedulingError::UnknownOperation {
-                        operation,
-                    },
-                )
+                .ok_or(ListSchedulingError::UnknownOperation { operation })
         }
     }
 
     #[derive(Debug, Default)]
     struct TestResources;
 
-    impl ListResourceModel
-        for TestResources
-    {
+    impl ListResourceModel for TestResources {
         fn requirements(
             &self,
             _operation: OperationId,
-        ) -> ListSchedulingResult<
-            Vec<super::super::list::ListResourceRequirement>,
-        > {
+        ) -> ListSchedulingResult<Vec<super::super::list::ListResourceRequirement>> {
             Ok(Vec::new())
         }
 
@@ -1935,9 +1668,7 @@ mod tests {
             _operation: OperationId,
             earliest: TimePoint,
             _duration: Duration,
-        ) -> ListSchedulingResult<
-            Option<TimePoint>,
-        > {
+        ) -> ListSchedulingResult<Option<TimePoint>> {
             Ok(Some(earliest))
         }
 
@@ -1946,184 +1677,107 @@ mod tests {
             operation: OperationId,
             _start: TimePoint,
             _duration: Duration,
-        ) -> ListSchedulingResult<
-            ListReservationToken,
-        > {
-            Ok(ListReservationToken::new(
-                operation,
-            ))
+        ) -> ListSchedulingResult<ListReservationToken> {
+            Ok(ListReservationToken::new(operation))
         }
     }
 
-    fn operation(
-        value: u64,
-        duration: u128,
-    ) -> ListOperation {
-        ListOperation::new(
-            OperationId::from(value),
-            Duration::new(duration),
-        )
+    fn operation(value: u64, duration: u128) -> ListOperation {
+        ListOperation::new(OperationId::from(value), Duration::new(duration))
     }
 
     #[test]
     fn empty_problem_is_valid_by_default() {
-        let dependencies =
-            TestDependencies::new(
-                Vec::new(),
-            );
+        let dependencies = TestDependencies::new(Vec::new());
 
-        let mut resources =
-            TestResources::default();
+        let mut resources = TestResources;
 
-        let scheduler =
-            EventScheduler::new();
+        let scheduler = EventScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule(
-                    &dependencies,
-                    &mut resources,
-                )
-                .expect(
-                    "empty problem should succeed",
-                );
+        let schedule = scheduler
+            .schedule(&dependencies, &mut resources)
+            .expect("empty problem should succeed");
 
         assert!(schedule.is_empty());
 
-        assert_eq!(
-            schedule.makespan(),
-            TimePoint::ZERO
-        );
+        assert_eq!(schedule.makespan(), TimePoint::ZERO);
     }
 
     #[test]
     fn independent_operations_can_start_together() {
-        let dependencies =
-            TestDependencies::new(
-                vec![
-                    operation(1, 10),
-                    operation(2, 20),
-                ],
-            );
+        let dependencies = TestDependencies::new(vec![operation(1, 10), operation(2, 20)]);
 
-        let mut resources =
-            TestResources::default();
+        let mut resources = TestResources;
 
-        let scheduler =
-            EventScheduler::new();
+        let scheduler = EventScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule(
-                    &dependencies,
-                    &mut resources,
-                )
-                .expect(
-                    "independent operations should schedule",
-                );
+        let schedule = scheduler
+            .schedule(&dependencies, &mut resources)
+            .expect("independent operations should schedule");
 
         assert_eq!(
-            schedule.operation(
-                OperationId::from(1),
-            )
-            .expect("operation 1")
-            .start,
+            schedule
+                .operation(OperationId::from(1),)
+                .expect("operation 1")
+                .start,
             TimePoint::ZERO
         );
 
         assert_eq!(
-            schedule.operation(
-                OperationId::from(2),
-            )
-            .expect("operation 2")
-            .start,
+            schedule
+                .operation(OperationId::from(2),)
+                .expect("operation 2")
+                .start,
             TimePoint::ZERO
         );
 
-        assert_eq!(
-            schedule.makespan(),
-            TimePoint::new(20)
-        );
+        assert_eq!(schedule.makespan(), TimePoint::new(20));
     }
 
     #[test]
     fn dependency_releases_successor_at_completion() {
-        let mut dependencies =
-            TestDependencies::new(
-                vec![
-                    operation(1, 10),
-                    operation(2, 5),
-                ],
-            );
+        let mut dependencies = TestDependencies::new(vec![operation(1, 10), operation(2, 5)]);
 
-        dependencies.edge(
-            OperationId::from(1),
-            OperationId::from(2),
-        );
+        dependencies.edge(OperationId::from(1), OperationId::from(2));
 
-        let mut resources =
-            TestResources::default();
+        let mut resources = TestResources;
 
-        let scheduler =
-            EventScheduler::new();
+        let scheduler = EventScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule(
-                    &dependencies,
-                    &mut resources,
-                )
-                .expect(
-                    "dependent operations should schedule",
-                );
+        let schedule = scheduler
+            .schedule(&dependencies, &mut resources)
+            .expect("dependent operations should schedule");
 
         assert_eq!(
-            schedule.operation(
-                OperationId::from(1),
-            )
-            .expect("operation 1")
-            .start,
+            schedule
+                .operation(OperationId::from(1),)
+                .expect("operation 1")
+                .start,
             TimePoint::ZERO
         );
 
         assert_eq!(
-            schedule.operation(
-                OperationId::from(2),
-            )
-            .expect("operation 2")
-            .start,
+            schedule
+                .operation(OperationId::from(2),)
+                .expect("operation 2")
+                .start,
             TimePoint::new(10)
         );
 
-        assert_eq!(
-            schedule.makespan(),
-            TimePoint::new(15)
-        );
+        assert_eq!(schedule.makespan(), TimePoint::new(15));
     }
 
     #[test]
     fn self_dependency_is_rejected() {
-        let mut dependencies =
-            TestDependencies::new(
-                vec![operation(1, 10)],
-            );
+        let mut dependencies = TestDependencies::new(vec![operation(1, 10)]);
 
-        dependencies.edge(
-            OperationId::from(1),
-            OperationId::from(1),
-        );
+        dependencies.edge(OperationId::from(1), OperationId::from(1));
 
-        let mut resources =
-            TestResources::default();
+        let mut resources = TestResources;
 
-        let scheduler =
-            EventScheduler::new();
+        let scheduler = EventScheduler::new();
 
-        let result =
-            scheduler.schedule(
-                &dependencies,
-                &mut resources,
-            );
+        let result = scheduler.schedule(&dependencies, &mut resources);
 
         assert!(matches!(
             result,

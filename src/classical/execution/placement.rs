@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -342,7 +341,7 @@ impl PlacementRequest {
 
     /// Return the number of clauses in this request.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.clauses.len()
     }
 
@@ -352,7 +351,7 @@ impl PlacementRequest {
     /// particular source construct. That decision belongs to semantic
     /// validation rather than this data container.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.clauses.is_empty()
     }
 
@@ -389,7 +388,9 @@ impl PlacementRequest {
         &self,
         kind: PlacementClauseKind,
     ) -> impl Iterator<Item = &PlacementClause> {
-        self.clauses.iter().filter(move |clause| clause.kind == kind)
+        self.clauses
+            .iter()
+            .filter(move |clause| clause.kind == kind)
     }
 
     /// Return whether this request contains a clause for the given property.
@@ -464,10 +465,7 @@ fn validate_non_empty(field: &'static str, value: &str) -> PlacementResult<()> {
     Ok(())
 }
 
-fn validate_no_control_characters(
-    field: &'static str,
-    value: &str,
-) -> PlacementResult<()> {
+fn validate_no_control_characters(field: &'static str, value: &str) -> PlacementResult<()> {
     if value.chars().any(char::is_control) {
         return Err(PlacementError::ControlCharacter { field });
     }
@@ -491,16 +489,8 @@ mod tests {
         PlacementValue::new(value).expect("test value should be valid")
     }
 
-    fn clause(
-        kind: PlacementClauseKind,
-        property_name: &str,
-        expression: &str,
-    ) -> PlacementClause {
-        PlacementClause::new(
-            kind,
-            property(property_name),
-            value(expression),
-        )
+    fn clause(kind: PlacementClauseKind, property_name: &str, expression: &str) -> PlacementClause {
+        PlacementClause::new(kind, property(property_name), value(expression))
     }
 
     #[test]
@@ -528,10 +518,7 @@ mod tests {
         ));
 
         assert_eq!(request.len(), 2);
-        assert_eq!(
-            request.clauses()[0].property().as_str(),
-            "placement::scope"
-        );
+        assert_eq!(request.clauses()[0].property().as_str(), "placement::scope");
         assert_eq!(
             request.clauses()[1].property().as_str(),
             "placement::locality"
@@ -602,14 +589,8 @@ mod tests {
         left.append(&right).expect("subjects should match");
 
         assert_eq!(left.len(), 2);
-        assert_eq!(
-            left.clauses()[0].kind(),
-            PlacementClauseKind::Requirement
-        );
-        assert_eq!(
-            left.clauses()[1].kind(),
-            PlacementClauseKind::Preference
-        );
+        assert_eq!(left.clauses()[0].kind(), PlacementClauseKind::Requirement);
+        assert_eq!(left.clauses()[1].kind(), PlacementClauseKind::Preference);
     }
 
     #[test]
@@ -642,12 +623,8 @@ mod tests {
             "symbolic_value",
         ));
 
-        assert!(request.contains_property(&property(
-            "future::placement::property"
-        )));
-        assert!(!request.contains_property(&property(
-            "placement::unknown"
-        )));
+        assert!(request.contains_property(&property("future::placement::property")));
+        assert!(!request.contains_property(&property("placement::unknown")));
     }
 
     #[test]

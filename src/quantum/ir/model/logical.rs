@@ -338,8 +338,8 @@
 //!
 //! New code must use:
 //!
-//! ```rust
-//! crate::quantum::ir::qubit::QubitId
+//! ```text
+//! zamani_compiler::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! Do not introduce:
@@ -487,26 +487,16 @@ impl fmt::Display for LogicalError {
                 formatter.write_str("logical operation name cannot be empty")
             }
 
-            Self::EmptyNamespace => {
-                formatter.write_str("logical namespace cannot be empty")
-            }
+            Self::EmptyNamespace => formatter.write_str("logical namespace cannot be empty"),
 
             Self::EmptyEncodingNamespace => {
-                formatter.write_str(
-                    "logical encoding namespace cannot be empty",
-                )
+                formatter.write_str("logical encoding namespace cannot be empty")
             }
 
-            Self::EmptyEncodingName => {
-                formatter.write_str(
-                    "logical encoding name cannot be empty",
-                )
-            }
+            Self::EmptyEncodingName => formatter.write_str("logical encoding name cannot be empty"),
 
             Self::EmptyParameterName => {
-                formatter.write_str(
-                    "logical encoding parameter name cannot be empty",
-                )
+                formatter.write_str("logical encoding parameter name cannot be empty")
             }
 
             Self::DuplicateParameter { name } => {
@@ -521,33 +511,31 @@ impl fmt::Display for LogicalError {
                 minimum,
                 maximum,
                 actual,
-            } => {
-                match maximum {
-                    Some(maximum) if minimum == *maximum => {
-                        write!(
-                            formatter,
-                            "logical operation `{operation}` requires \
+            } => match maximum {
+                Some(maximum) if *minimum == *maximum => {
+                    write!(
+                        formatter,
+                        "logical operation `{operation}` requires \
                              exactly {minimum} target(s), got {actual}"
-                        )
-                    }
-
-                    Some(maximum) => {
-                        write!(
-                            formatter,
-                            "logical operation `{operation}` requires \
-                             {minimum}..={maximum} target(s), got {actual}"
-                        )
-                    }
-
-                    None => {
-                        write!(
-                            formatter,
-                            "logical operation `{operation}` requires \
-                             at least {minimum} target(s), got {actual}"
-                        )
-                    }
+                    )
                 }
-            }
+
+                Some(maximum) => {
+                    write!(
+                        formatter,
+                        "logical operation `{operation}` requires \
+                             {minimum}..={maximum} target(s), got {actual}"
+                    )
+                }
+
+                None => {
+                    write!(
+                        formatter,
+                        "logical operation `{operation}` requires \
+                             at least {minimum} target(s), got {actual}"
+                    )
+                }
+            },
 
             Self::MissingTargets { operation } => {
                 write!(
@@ -557,19 +545,13 @@ impl fmt::Display for LogicalError {
             }
 
             Self::EmptyMeasurementDestination => {
-                formatter.write_str(
-                    "logical measurement destination cannot be empty",
-                )
+                formatter.write_str("logical measurement destination cannot be empty")
             }
 
-            Self::EmptyRegisterName => {
-                formatter.write_str("logical register name cannot be empty")
-            }
+            Self::EmptyRegisterName => formatter.write_str("logical register name cannot be empty"),
 
             Self::EmptyRegister => {
-                formatter.write_str(
-                    "logical register must contain at least one qubit",
-                )
+                formatter.write_str("logical register must contain at least one qubit")
             }
 
             Self::ResourceCountOverflow { resource } => {
@@ -580,10 +562,7 @@ impl fmt::Display for LogicalError {
             }
 
             Self::InvalidRequirement { message } => {
-                write!(
-                    formatter,
-                    "invalid logical resource requirement: {message}"
-                )
+                write!(formatter, "invalid logical resource requirement: {message}")
             }
 
             Self::DisabledLogicalQubit { qubit } => {
@@ -607,9 +586,10 @@ impl std::error::Error for LogicalError {}
 /// This is IR bookkeeping only.
 ///
 /// It does not represent a simulator state vector or physical QEC state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum LogicalQubitStatus {
     /// The logical resource is available for semantic operations.
+    #[default]
     Available,
 
     /// The logical resource has been measured.
@@ -620,12 +600,6 @@ pub enum LogicalQubitStatus {
 
     /// The logical resource is explicitly unavailable.
     Disabled,
-}
-
-impl Default for LogicalQubitStatus {
-    fn default() -> Self {
-        Self::Available
-    }
 }
 
 impl LogicalQubitStatus {
@@ -670,10 +644,11 @@ pub struct EncodingParameter {
 
 impl EncodingParameter {
     /// Creates an encoding parameter.
-    pub fn new(
-        name: impl Into<String>,
-        value: impl Into<String>,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A code parameter name has no content.
+    pub fn new(name: impl Into<String>, value: impl Into<String>) -> LogicalResult<Self> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -711,7 +686,7 @@ impl EncodingParameter {
 /// codes. New codes can therefore be introduced without modifying this file.
 ///
 /// Physical realization is resolved by the QEC and target-compilation layers.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct LogicalEncoding {
     namespace: String,
     name: String,
@@ -720,10 +695,11 @@ pub struct LogicalEncoding {
 
 impl LogicalEncoding {
     /// Creates an encoding descriptor without parameters.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an encoding namespace has no content; an encoding name has no content.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> LogicalResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -756,7 +732,7 @@ impl LogicalEncoding {
 
     /// Returns all encoding parameters in deterministic order.
     #[must_use]
-    pub fn parameters(&self) -> &BTreeMap<String, String> {
+    pub const fn parameters(&self) -> &BTreeMap<String, String> {
         &self.parameters
     }
 
@@ -769,6 +745,10 @@ impl LogicalEncoding {
     /// Adds or replaces a parameter.
     ///
     /// Parameter names must not be empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A code parameter name has no content.
     pub fn set_parameter(
         &mut self,
         name: impl Into<String>,
@@ -785,28 +765,32 @@ impl LogicalEncoding {
     }
 
     /// Adds a parameter and rejects duplicate names.
-    pub fn add_parameter(
-        &mut self,
-        parameter: EncodingParameter,
-    ) -> LogicalResult<()> {
-        if self
-            .parameters
-            .contains_key(parameter.name())
-        {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A code parameter was defined twice.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn add_parameter(&mut self, parameter: EncodingParameter) -> LogicalResult<()> {
+        if self.parameters.contains_key(parameter.name()) {
             return Err(LogicalError::DuplicateParameter {
                 name: parameter.name().to_owned(),
             });
         }
 
-        self.parameters.insert(
-            parameter.name().to_owned(),
-            parameter.value().to_owned(),
-        );
+        self.parameters
+            .insert(parameter.name().to_owned(), parameter.value().to_owned());
 
         Ok(())
     }
 
     /// Validates the encoding descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an encoding namespace has no content; an encoding name has no content; A code parameter name has no content.
     pub fn validate(&self) -> LogicalResult<()> {
         if self.namespace.trim().is_empty() {
             return Err(LogicalError::EmptyEncodingNamespace);
@@ -828,12 +812,7 @@ impl LogicalEncoding {
 
 impl fmt::Display for LogicalEncoding {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -866,10 +845,11 @@ impl LogicalQubit {
     }
 
     /// Creates a logical qubit with an explicit encoding.
-    pub fn encoded(
-        id: QubitId,
-        encoding: LogicalEncoding,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate` fails.
+    pub fn encoded(id: QubitId, encoding: LogicalEncoding) -> LogicalResult<Self> {
         encoding.validate()?;
 
         Ok(Self {
@@ -887,7 +867,7 @@ impl LogicalQubit {
 
     /// Returns the encoding, if any.
     #[must_use]
-    pub fn encoding(&self) -> Option<&LogicalEncoding> {
+    pub const fn encoding(&self) -> Option<&LogicalEncoding> {
         self.encoding.as_ref()
     }
 
@@ -899,7 +879,7 @@ impl LogicalQubit {
 
     /// Returns whether the qubit is encoded.
     #[must_use]
-    pub fn is_encoded(&self) -> bool {
+    pub const fn is_encoded(&self) -> bool {
         self.encoding.is_some()
     }
 
@@ -910,10 +890,11 @@ impl LogicalQubit {
     }
 
     /// Changes the encoding descriptor.
-    pub fn set_encoding(
-        &mut self,
-        encoding: Option<LogicalEncoding>,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate` fails.
+    pub fn set_encoding(&mut self, encoding: Option<LogicalEncoding>) -> LogicalResult<()> {
         if let Some(ref value) = encoding {
             value.validate()?;
         }
@@ -961,6 +942,10 @@ impl LogicalRegister {
     /// Creates an empty register.
     ///
     /// Empty registers are useful during incremental construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A register name has no content.
     pub fn new(name: impl Into<String>) -> LogicalResult<Self> {
         let name = name.into();
 
@@ -975,10 +960,11 @@ impl LogicalRegister {
     }
 
     /// Creates a register from logical qubits.
-    pub fn from_qubits(
-        name: impl Into<String>,
-        qubits: Vec<LogicalQubit>,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `insert` fails.
+    pub fn from_qubits(name: impl Into<String>, qubits: Vec<LogicalQubit>) -> LogicalResult<Self> {
         let mut register = Self::new(name)?;
 
         for qubit in qubits {
@@ -1002,13 +988,13 @@ impl LogicalRegister {
 
     /// Returns the number of logical qubits.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns whether the register is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 
@@ -1019,24 +1005,18 @@ impl LogicalRegister {
     }
 
     /// Finds a mutable logical qubit by canonical ID.
-    pub fn get_mut(
-        &mut self,
-        id: QubitId,
-    ) -> Option<&mut LogicalQubit> {
-        self.qubits
-            .iter_mut()
-            .find(|qubit| qubit.id() == id)
+    pub fn get_mut(&mut self, id: QubitId) -> Option<&mut LogicalQubit> {
+        self.qubits.iter_mut().find(|qubit| qubit.id() == id)
     }
 
     /// Inserts a logical qubit.
-    pub fn insert(
-        &mut self,
-        qubit: LogicalQubit,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical identifier was duplicated.
+    pub fn insert(&mut self, qubit: LogicalQubit) -> LogicalResult<()> {
         if self.get(qubit.id()).is_some() {
-            return Err(LogicalError::DuplicateLogicalQubit {
-                qubit: qubit.id(),
-            });
+            return Err(LogicalError::DuplicateLogicalQubit { qubit: qubit.id() });
         }
 
         self.qubits.push(qubit);
@@ -1044,6 +1024,10 @@ impl LogicalRegister {
     }
 
     /// Validates the register.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A register name has no content; A logical identifier was duplicated; or when `validate` fails.
     pub fn validate(&self) -> LogicalResult<()> {
         if self.name.trim().is_empty() {
             return Err(LogicalError::EmptyRegisterName);
@@ -1053,9 +1037,7 @@ impl LogicalRegister {
 
         for qubit in &self.qubits {
             if !ids.insert(qubit.id()) {
-                return Err(LogicalError::DuplicateLogicalQubit {
-                    qubit: qubit.id(),
-                });
+                return Err(LogicalError::DuplicateLogicalQubit { qubit: qubit.id() });
             }
 
             if let Some(encoding) = qubit.encoding() {
@@ -1100,10 +1082,11 @@ impl LogicalArity {
     }
 
     /// Creates a bounded inclusive target count.
-    pub const fn range(
-        minimum: usize,
-        maximum: usize,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical requirement is internally contradictory.
+    pub const fn range(minimum: usize, maximum: usize) -> LogicalResult<Self> {
         if minimum > maximum {
             return Err(LogicalError::InvalidRequirement {
                 message: "logical operation arity minimum exceeds maximum",
@@ -1159,10 +1142,11 @@ pub struct LogicalOperationKind {
 
 impl LogicalOperationKind {
     /// Creates an operation kind.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> LogicalResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation namespace has no content; an operation name has no content.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> LogicalResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
@@ -1198,12 +1182,7 @@ impl LogicalOperationKind {
 
 impl fmt::Display for LogicalOperationKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(formatter, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -1226,6 +1205,10 @@ pub struct LogicalOperation {
 
 impl LogicalOperation {
     /// Creates an operation with explicit target arity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical operation has an invalid target count; or when `validate_unique_targets` fails.
     pub fn new(
         kind: LogicalOperationKind,
         targets: Vec<QubitId>,
@@ -1252,45 +1235,37 @@ impl LogicalOperation {
 
     /// Creates an unrestricted logical operation requiring at least one
     /// target.
-    pub fn at_least_one(
-        kind: LogicalOperationKind,
-        targets: Vec<QubitId>,
-    ) -> LogicalResult<Self> {
-        Self::new(
-            kind,
-            targets,
-            LogicalArity::at_least(1),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn at_least_one(kind: LogicalOperationKind, targets: Vec<QubitId>) -> LogicalResult<Self> {
+        Self::new(kind, targets, LogicalArity::at_least(1))
     }
 
     /// Creates an operation with no targets.
     ///
     /// This is useful for purely classical/logical markers or operations whose
     /// semantic operands are represented elsewhere.
-    pub fn targetless(
-        kind: LogicalOperationKind,
-    ) -> LogicalResult<Self> {
-        Self::new(
-            kind,
-            Vec::new(),
-            LogicalArity::exact(0),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn targetless(kind: LogicalOperationKind) -> LogicalResult<Self> {
+        Self::new(kind, Vec::new(), LogicalArity::exact(0))
     }
 
     /// Adds a logical control.
     ///
     /// Controls are kept separate from targets so later lowering passes can
     /// distinguish semantic roles.
-    pub fn add_control(
-        &mut self,
-        control: QubitId,
-    ) -> LogicalResult<()> {
-        if self.targets.contains(&control)
-            || self.controls.contains(&control)
-        {
-            return Err(LogicalError::DuplicateOperationTarget {
-                qubit: control,
-            });
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation contained a duplicate target.
+    pub fn add_control(&mut self, control: QubitId) -> LogicalResult<()> {
+        if self.targets.contains(&control) || self.controls.contains(&control) {
+            return Err(LogicalError::DuplicateOperationTarget { qubit: control });
         }
 
         self.controls.push(control);
@@ -1299,7 +1274,7 @@ impl LogicalOperation {
 
     /// Returns the operation kind.
     #[must_use]
-    pub fn kind(&self) -> &LogicalOperationKind {
+    pub const fn kind(&self) -> &LogicalOperationKind {
         &self.kind
     }
 
@@ -1323,16 +1298,23 @@ impl LogicalOperation {
 
     /// Returns the total number of logical resources directly referenced by
     /// the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A resource count cannot be represented by the host representation.
     pub fn resource_count(&self) -> LogicalResult<usize> {
-        self.targets
-            .len()
-            .checked_add(self.controls.len())
-            .ok_or(LogicalError::ResourceCountOverflow {
+        self.targets.len().checked_add(self.controls.len()).ok_or(
+            LogicalError::ResourceCountOverflow {
                 resource: "logical operation resources",
-            })
+            },
+        )
     }
 
     /// Validates local operation invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation namespace has no content; an operation name has no content; A logical operation has an invalid target count; an operation contained a duplicate target; or when `validate_unique_targets` fails.
     pub fn validate(&self) -> LogicalResult<()> {
         if self.kind.namespace().trim().is_empty() {
             return Err(LogicalError::EmptyNamespace);
@@ -1361,25 +1343,19 @@ impl LogicalOperation {
 
         for control in &self.controls {
             if !resources.insert(*control) {
-                return Err(LogicalError::DuplicateOperationTarget {
-                    qubit: *control,
-                });
+                return Err(LogicalError::DuplicateOperationTarget { qubit: *control });
             }
         }
 
         Ok(())
     }
 
-    fn validate_unique_targets(
-        targets: &[QubitId],
-    ) -> LogicalResult<()> {
+    fn validate_unique_targets(targets: &[QubitId]) -> LogicalResult<()> {
         let mut seen = BTreeSet::new();
 
         for target in targets {
             if !seen.insert(*target) {
-                return Err(LogicalError::DuplicateOperationTarget {
-                    qubit: *target,
-                });
+                return Err(LogicalError::DuplicateOperationTarget { qubit: *target });
             }
         }
 
@@ -1411,6 +1387,10 @@ pub enum LogicalMeasurementBasis {
 
 impl LogicalMeasurementBasis {
     /// Creates a named basis.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation name has no content.
     pub fn named(name: impl Into<String>) -> LogicalResult<Self> {
         let name = name.into();
 
@@ -1435,6 +1415,10 @@ pub struct LogicalMeasurement {
 
 impl LogicalMeasurement {
     /// Creates a logical measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation requires at least one target; A measurement has no destination identifier; an operation contained a duplicate target.
     pub fn new(
         targets: Vec<QubitId>,
         basis: LogicalMeasurementBasis,
@@ -1456,9 +1440,7 @@ impl LogicalMeasurement {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(LogicalError::DuplicateOperationTarget {
-                    qubit: *target,
-                });
+                return Err(LogicalError::DuplicateOperationTarget { qubit: *target });
             }
         }
 
@@ -1477,7 +1459,7 @@ impl LogicalMeasurement {
 
     /// Returns the measurement basis.
     #[must_use]
-    pub fn basis(&self) -> &LogicalMeasurementBasis {
+    pub const fn basis(&self) -> &LogicalMeasurementBasis {
         &self.basis
     }
 
@@ -1510,6 +1492,10 @@ pub enum LogicalInitialization {
 
 impl LogicalInitialization {
     /// Creates a named initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation name has no content.
     pub fn named(name: impl Into<String>) -> LogicalResult<Self> {
         let name = name.into();
 
@@ -1533,6 +1519,10 @@ pub struct LogicalReset {
 
 impl LogicalReset {
     /// Creates a reset over logical qubits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: an operation requires at least one target; an operation contained a duplicate target.
     pub fn new(targets: Vec<QubitId>) -> LogicalResult<Self> {
         if targets.is_empty() {
             return Err(LogicalError::MissingTargets {
@@ -1544,9 +1534,7 @@ impl LogicalReset {
 
         for target in &targets {
             if !seen.insert(*target) {
-                return Err(LogicalError::DuplicateOperationTarget {
-                    qubit: *target,
-                });
+                return Err(LogicalError::DuplicateOperationTarget { qubit: *target });
             }
         }
 
@@ -1594,65 +1582,53 @@ impl LogicalResourceRequirement {
     }
 
     /// Sets the minimum logical-qubit count.
-    pub const fn with_minimum_logical_qubits(
-        mut self,
-        count: usize,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_minimum_logical_qubits(mut self, count: usize) -> Self {
         self.minimum_logical_qubits = Some(count);
         self
     }
 
     /// Sets the minimum logical depth.
-    pub const fn with_minimum_logical_depth(
-        mut self,
-        depth: usize,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_minimum_logical_depth(mut self, depth: usize) -> Self {
         self.minimum_logical_depth = Some(depth);
         self
     }
 
     /// Requires fault-tolerant execution.
-    pub const fn requiring_fault_tolerance(
-        mut self,
-        required: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn requiring_fault_tolerance(mut self, required: bool) -> Self {
         self.requires_fault_tolerance = required;
         self
     }
 
     /// Requires mid-circuit measurement.
-    pub const fn requiring_mid_circuit_measurement(
-        mut self,
-        required: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn requiring_mid_circuit_measurement(mut self, required: bool) -> Self {
         self.requires_mid_circuit_measurement = required;
         self
     }
 
     /// Requires dynamic classical control.
-    pub const fn requiring_dynamic_control(
-        mut self,
-        required: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn requiring_dynamic_control(mut self, required: bool) -> Self {
         self.requires_dynamic_control = required;
         self
     }
 
     /// Adds a required encoding.
-    pub fn require_encoding(
-        &mut self,
-        encoding: LogicalEncoding,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate` fails.
+    pub fn require_encoding(&mut self, encoding: LogicalEncoding) -> LogicalResult<()> {
         encoding.validate()?;
         self.required_encodings.insert(encoding);
         Ok(())
     }
 
     /// Adds a required logical operation.
-    pub fn require_operation(
-        &mut self,
-        operation: LogicalOperationKind,
-    ) {
+    pub fn require_operation(&mut self, operation: LogicalOperationKind) {
         self.required_operations.insert(operation);
     }
 
@@ -1688,25 +1664,26 @@ impl LogicalResourceRequirement {
 
     /// Returns required encodings.
     #[must_use]
-    pub fn required_encodings(&self) -> &BTreeSet<LogicalEncoding> {
+    pub const fn required_encodings(&self) -> &BTreeSet<LogicalEncoding> {
         &self.required_encodings
     }
 
     /// Returns required logical operations.
     #[must_use]
-    pub fn required_operations(
-        &self,
-    ) -> &BTreeSet<LogicalOperationKind> {
+    pub const fn required_operations(&self) -> &BTreeSet<LogicalOperationKind> {
         &self.required_operations
     }
 
     /// Validates the requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical requirement is internally contradictory; or when `validate` fails.
     pub fn validate(&self) -> LogicalResult<()> {
         if let Some(count) = self.minimum_logical_qubits {
             if count == 0 {
                 return Err(LogicalError::InvalidRequirement {
-                    message:
-                        "a minimum logical-qubit requirement must be \
+                    message: "a minimum logical-qubit requirement must be \
                          meaningful when specified",
                 });
             }
@@ -1756,7 +1733,7 @@ impl LogicalProgram {
 
     /// Returns all logical qubits in deterministic ID order.
     #[must_use]
-    pub fn qubits(&self) -> &BTreeMap<QubitId, LogicalQubit> {
+    pub const fn qubits(&self) -> &BTreeMap<QubitId, LogicalQubit> {
         &self.qubits
     }
 
@@ -1774,9 +1751,7 @@ impl LogicalProgram {
 
     /// Returns logical initializations keyed by qubit identity.
     #[must_use]
-    pub fn initializations(
-        &self,
-    ) -> &BTreeMap<QubitId, LogicalInitialization> {
+    pub const fn initializations(&self) -> &BTreeMap<QubitId, LogicalInitialization> {
         &self.initializations
     }
 
@@ -1788,7 +1763,7 @@ impl LogicalProgram {
 
     /// Returns logical resource requirements.
     #[must_use]
-    pub fn requirement(&self) -> &LogicalResourceRequirement {
+    pub const fn requirement(&self) -> &LogicalResourceRequirement {
         &self.requirement
     }
 
@@ -1800,29 +1775,27 @@ impl LogicalProgram {
 
     /// Returns the number of logical operations.
     #[must_use]
-    pub fn operation_count(&self) -> usize {
+    pub const fn operation_count(&self) -> usize {
         self.operations.len()
     }
 
     /// Adds a logical register atomically.
     ///
     /// All qubits are validated before the register is committed.
-    pub fn add_register(
-        &mut self,
-        register: LogicalRegister,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical identifier was duplicated; or when `validate` fails.
+    pub fn add_register(&mut self, register: LogicalRegister) -> LogicalResult<()> {
         register.validate()?;
 
         for qubit in register.qubits() {
             if self.qubits.contains_key(&qubit.id()) {
-                return Err(LogicalError::DuplicateLogicalQubit {
-                    qubit: qubit.id(),
-                });
+                return Err(LogicalError::DuplicateLogicalQubit { qubit: qubit.id() });
             }
         }
 
-        let register_qubits =
-            register.qubits().iter().cloned().collect::<Vec<_>>();
+        let register_qubits = register.qubits().to_vec();
 
         self.registers.push(register);
 
@@ -1834,14 +1807,13 @@ impl LogicalProgram {
     }
 
     /// Adds a single logical qubit.
-    pub fn add_qubit(
-        &mut self,
-        qubit: LogicalQubit,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical identifier was duplicated; or when `validate` fails.
+    pub fn add_qubit(&mut self, qubit: LogicalQubit) -> LogicalResult<()> {
         if self.qubits.contains_key(&qubit.id()) {
-            return Err(LogicalError::DuplicateLogicalQubit {
-                qubit: qubit.id(),
-            });
+            return Err(LogicalError::DuplicateLogicalQubit { qubit: qubit.id() });
         }
 
         if let Some(encoding) = qubit.encoding() {
@@ -1853,10 +1825,11 @@ impl LogicalProgram {
     }
 
     /// Adds a logical operation atomically.
-    pub fn add_operation(
-        &mut self,
-        operation: LogicalOperation,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate` or `validate_operation_resources` fails.
+    pub fn add_operation(&mut self, operation: LogicalOperation) -> LogicalResult<()> {
         operation.validate()?;
 
         self.validate_operation_resources(&operation)?;
@@ -1867,10 +1840,11 @@ impl LogicalProgram {
     }
 
     /// Adds a logical measurement.
-    pub fn add_measurement(
-        &mut self,
-        measurement: LogicalMeasurement,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `require_usable_qubit` fails.
+    pub fn add_measurement(&mut self, measurement: LogicalMeasurement) -> LogicalResult<()> {
         for qubit in measurement.targets() {
             self.require_usable_qubit(*qubit)?;
         }
@@ -1881,6 +1855,10 @@ impl LogicalProgram {
     }
 
     /// Adds a logical initialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `require_usable_qubit` fails.
     pub fn initialize(
         &mut self,
         qubit: QubitId,
@@ -1894,10 +1872,11 @@ impl LogicalProgram {
     }
 
     /// Adds a logical reset.
-    pub fn add_reset(
-        &mut self,
-        reset: LogicalReset,
-    ) -> LogicalResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `require_usable_qubit` fails.
+    pub fn add_reset(&mut self, reset: LogicalReset) -> LogicalResult<()> {
         for qubit in reset.targets() {
             self.require_usable_qubit(*qubit)?;
         }
@@ -1908,6 +1887,10 @@ impl LogicalProgram {
     }
 
     /// Replaces the resource requirements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when `validate` fails.
     pub fn set_requirement(
         &mut self,
         requirement: LogicalResourceRequirement,
@@ -1919,18 +1902,12 @@ impl LogicalProgram {
 
     /// Returns a logical qubit by ID.
     #[must_use]
-    pub fn qubit(
-        &self,
-        id: QubitId,
-    ) -> Option<&LogicalQubit> {
+    pub fn qubit(&self, id: QubitId) -> Option<&LogicalQubit> {
         self.qubits.get(&id)
     }
 
     /// Returns a mutable logical qubit by ID.
-    pub fn qubit_mut(
-        &mut self,
-        id: QubitId,
-    ) -> Option<&mut LogicalQubit> {
+    pub fn qubit_mut(&mut self, id: QubitId) -> Option<&mut LogicalQubit> {
         self.qubits.get_mut(&id)
     }
 
@@ -1941,6 +1918,10 @@ impl LogicalProgram {
     }
 
     /// Performs complete local validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] in these cases: A logical identifier was duplicated; A logical requirement is internally contradictory; or when `validate`, `validate_operation_resources` or `require_usable_qubit` fails.
     pub fn validate(&self) -> LogicalResult<()> {
         self.requirement.validate()?;
 
@@ -1951,9 +1932,7 @@ impl LogicalProgram {
 
             for qubit in register.qubits() {
                 if !register_ids.insert(qubit.id()) {
-                    return Err(LogicalError::DuplicateLogicalQubit {
-                        qubit: qubit.id(),
-                    });
+                    return Err(LogicalError::DuplicateLogicalQubit { qubit: qubit.id() });
                 }
             }
         }
@@ -1961,8 +1940,7 @@ impl LogicalProgram {
         for (id, qubit) in &self.qubits {
             if *id != qubit.id() {
                 return Err(LogicalError::InvalidRequirement {
-                    message:
-                        "logical-qubit map key does not match logical-qubit \
+                    message: "logical-qubit map key does not match logical-qubit \
                          identity",
                 });
             }
@@ -1996,10 +1974,7 @@ impl LogicalProgram {
         Ok(())
     }
 
-    fn validate_operation_resources(
-        &self,
-        operation: &LogicalOperation,
-    ) -> LogicalResult<()> {
+    fn validate_operation_resources(&self, operation: &LogicalOperation) -> LogicalResult<()> {
         for qubit in operation.targets() {
             self.require_usable_qubit(*qubit)?;
         }
@@ -2011,10 +1986,7 @@ impl LogicalProgram {
         Ok(())
     }
 
-    fn require_usable_qubit(
-        &self,
-        qubit: QubitId,
-    ) -> LogicalResult<()> {
+    fn require_usable_qubit(&self, qubit: QubitId) -> LogicalResult<()> {
         match self.qubits.get(&qubit) {
             Some(resource) if resource.is_usable() => Ok(()),
 
@@ -2043,15 +2015,16 @@ pub struct LogicalStatistics {
 
 impl LogicalStatistics {
     /// Computes statistics without modifying the program.
-    pub fn from_program(
-        program: &LogicalProgram,
-    ) -> LogicalResult<Self> {
-        let encoded_logical_qubits =
-            program
-                .qubits()
-                .values()
-                .filter(|qubit| qubit.is_encoded())
-                .count();
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input is invalid.
+    pub fn from_program(program: &LogicalProgram) -> LogicalResult<Self> {
+        let encoded_logical_qubits = program
+            .qubits()
+            .values()
+            .filter(|qubit| qubit.is_encoded())
+            .count();
 
         let mut kinds = BTreeSet::new();
 
@@ -2122,18 +2095,10 @@ impl LogicalStatistics {
 /// These helpers are convenience constructors only. They do not define the
 /// complete logical operation universe.
 pub mod standard {
-    use super::{
-        LogicalArity,
-        LogicalOperation,
-        LogicalOperationKind,
-        LogicalResult,
-    };
+    use super::{LogicalArity, LogicalOperation, LogicalOperationKind, LogicalResult};
     use crate::quantum::ir::qubit::QubitId;
 
-    fn single(
-        name: &'static str,
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    fn single(name: &'static str, target: QubitId) -> LogicalResult<LogicalOperation> {
         LogicalOperation::new(
             LogicalOperationKind::new("logical", name)?,
             vec![target],
@@ -2158,60 +2123,74 @@ pub mod standard {
     }
 
     /// Logical X.
-    pub fn x(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn x(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("x", target)
     }
 
     /// Logical Y.
-    pub fn y(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn y(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("y", target)
     }
 
     /// Logical Z.
-    pub fn z(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn z(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("z", target)
     }
 
     /// Logical H.
-    pub fn h(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn h(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("h", target)
     }
 
     /// Logical S.
-    pub fn s(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn s(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("s", target)
     }
 
     /// Logical T.
-    pub fn t(
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn t(target: QubitId) -> LogicalResult<LogicalOperation> {
         single("t", target)
     }
 
     /// Logical controlled-X.
-    pub fn cx(
-        control: QubitId,
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn cx(control: QubitId, target: QubitId) -> LogicalResult<LogicalOperation> {
         pair("cx", control, target)
     }
 
     /// Logical controlled-Z.
-    pub fn cz(
-        control: QubitId,
-        target: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn cz(control: QubitId, target: QubitId) -> LogicalResult<LogicalOperation> {
         pair("cz", control, target)
     }
 
@@ -2219,10 +2198,11 @@ pub mod standard {
     ///
     /// SWAP is represented as a two-target logical operation rather than
     /// being decomposed into physical gates.
-    pub fn swap(
-        first: QubitId,
-        second: QubitId,
-    ) -> LogicalResult<LogicalOperation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LogicalError`] when the input violates this function's preconditions.
+    pub fn swap(first: QubitId, second: QubitId) -> LogicalResult<LogicalOperation> {
         LogicalOperation::new(
             LogicalOperationKind::new("logical", "swap")?,
             vec![first, second],
@@ -2249,11 +2229,7 @@ mod tests {
 
     #[test]
     fn encoding_is_extensible() {
-        let mut encoding =
-            LogicalEncoding::new(
-                "quantum.error_correction",
-                "surface",
-            )
+        let mut encoding = LogicalEncoding::new("quantum.error_correction", "surface")
             .expect("encoding must be valid");
 
         encoding
@@ -2270,15 +2246,9 @@ mod tests {
 
     #[test]
     fn duplicate_encoding_parameter_is_rejected() {
-        let parameter =
-            EncodingParameter::new("distance", "7")
-                .expect("parameter must be valid");
+        let parameter = EncodingParameter::new("distance", "7").expect("parameter must be valid");
 
-        let mut encoding =
-            LogicalEncoding::new(
-                "quantum.error_correction",
-                "surface",
-            )
+        let mut encoding = LogicalEncoding::new("quantum.error_correction", "surface")
             .expect("encoding must be valid");
 
         encoding
@@ -2297,9 +2267,7 @@ mod tests {
     fn duplicate_logical_qubits_are_rejected() {
         let id = QubitId::new(0);
 
-        let mut register =
-            LogicalRegister::new("q")
-                .expect("register must be valid");
+        let mut register = LogicalRegister::new("q").expect("register must be valid");
 
         register
             .insert(LogicalQubit::new(id))
@@ -2307,9 +2275,7 @@ mod tests {
 
         assert_eq!(
             register.insert(LogicalQubit::new(id)),
-            Err(LogicalError::DuplicateLogicalQubit {
-                qubit: id,
-            })
+            Err(LogicalError::DuplicateLogicalQubit { qubit: id })
         );
     }
 
@@ -2318,18 +2284,11 @@ mod tests {
         let id = QubitId::new(0);
 
         let kind =
-            LogicalOperationKind::new("logical", "test")
-                .expect("operation kind must be valid");
+            LogicalOperationKind::new("logical", "test").expect("operation kind must be valid");
 
         assert_eq!(
-            LogicalOperation::new(
-                kind,
-                vec![id, id],
-                LogicalArity::exact(2),
-            ),
-            Err(LogicalError::DuplicateOperationTarget {
-                qubit: id,
-            })
+            LogicalOperation::new(kind, vec![id, id], LogicalArity::exact(2),),
+            Err(LogicalError::DuplicateOperationTarget { qubit: id })
         );
     }
 
@@ -2343,19 +2302,10 @@ mod tests {
             QubitId::new(4),
         ];
 
-        let kind =
-            LogicalOperationKind::new(
-                "future.logical",
-                "global_operation",
-            )
+        let kind = LogicalOperationKind::new("future.logical", "global_operation")
             .expect("operation kind must be valid");
 
-        let operation =
-            LogicalOperation::new(
-                kind,
-                targets,
-                LogicalArity::at_least(1),
-            )
+        let operation = LogicalOperation::new(kind, targets, LogicalArity::at_least(1))
             .expect("operation must be valid");
 
         assert_eq!(operation.targets().len(), 5);
@@ -2369,9 +2319,7 @@ mod tests {
             .add_qubit(LogicalQubit::new(QubitId::new(0)))
             .expect("qubit must be added");
 
-        let operation =
-            standard::x(QubitId::new(1))
-                .expect("operation construction must succeed");
+        let operation = standard::x(QubitId::new(1)).expect("operation construction must succeed");
 
         assert_eq!(
             program.add_operation(operation),
@@ -2386,14 +2334,9 @@ mod tests {
         let control = QubitId::new(0);
         let target = QubitId::new(1);
 
-        let operation =
-            standard::cx(control, target)
-                .expect("CX must be constructible");
+        let operation = standard::cx(control, target).expect("CX must be constructible");
 
-        assert_eq!(
-            operation.kind().qualified_name(),
-            "logical::cx"
-        );
+        assert_eq!(operation.kind().qualified_name(), "logical::cx");
 
         assert_eq!(operation.controls(), &[control]);
         assert_eq!(operation.targets(), &[target]);
@@ -2404,27 +2347,20 @@ mod tests {
         let mut program = LogicalProgram::new();
 
         program
-            .add_qubit(Qubit::new(QubitId::new(0)))
+            .add_qubit(LogicalQubit::new(QubitId::new(0)))
             .expect("qubit must be added");
 
         program
-            .add_qubit(Qubit::new(QubitId::new(1)))
+            .add_qubit(LogicalQubit::new(QubitId::new(1)))
             .expect("qubit must be added");
 
         program
-            .add_operation(
-                standard::h(QubitId::new(0))
-                    .expect("H must be constructible"),
-            )
+            .add_operation(standard::h(QubitId::new(0)).expect("H must be constructible"))
             .expect("H must be added");
 
         program
             .add_operation(
-                standard::cx(
-                    QubitId::new(0),
-                    QubitId::new(1),
-                )
-                .expect("CX must be constructible"),
+                standard::cx(QubitId::new(0), QubitId::new(1)).expect("CX must be constructible"),
             )
             .expect("CX must be added");
 
@@ -2436,33 +2372,25 @@ mod tests {
         let mut program = LogicalProgram::new();
 
         program
-            .add_qubit(Qubit::new(QubitId::new(0)))
+            .add_qubit(LogicalQubit::new(QubitId::new(0)))
             .expect("qubit must be added");
 
         program
-            .add_qubit(Qubit::new(QubitId::new(1)))
+            .add_qubit(LogicalQubit::new(QubitId::new(1)))
             .expect("qubit must be added");
 
         program
-            .add_operation(
-                standard::h(QubitId::new(0))
-                    .expect("H must be constructible"),
-            )
+            .add_operation(standard::h(QubitId::new(0)).expect("H must be constructible"))
             .expect("H must be added");
 
         program
             .add_operation(
-                standard::cx(
-                    QubitId::new(0),
-                    QubitId::new(1),
-                )
-                .expect("CX must be constructible"),
+                standard::cx(QubitId::new(0), QubitId::new(1)).expect("CX must be constructible"),
             )
             .expect("CX must be added");
 
         let statistics =
-            LogicalStatistics::from_program(&program)
-                .expect("statistics must be computable");
+            LogicalStatistics::from_program(&program).expect("statistics must be computable");
 
         assert_eq!(statistics.logical_qubits(), 2);
         assert_eq!(statistics.operations(), 2);
@@ -2480,18 +2408,10 @@ mod tests {
 
     #[test]
     fn logical_encoding_does_not_allocate_physical_qubits() {
-        let encoding =
-            LogicalEncoding::new(
-                "quantum.error_correction",
-                "future_code",
-            )
+        let encoding = LogicalEncoding::new("quantum.error_correction", "future_code")
             .expect("encoding must be valid");
 
-        let qubit =
-            LogicalQubit::encoded(
-                QubitId::new(1000),
-                encoding,
-            )
+        let qubit = LogicalQubit::encoded(QubitId::new(1000), encoding)
             .expect("encoded qubit must be valid");
 
         assert!(qubit.is_encoded());

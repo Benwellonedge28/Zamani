@@ -448,9 +448,10 @@ impl fmt::Display for RoundOrdinal {
 /// A code-specific implementation may use `Custom` without modifying the
 /// scheduler core.
 #[non_exhaustive]
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum RoundKind {
     /// General syndrome-extraction round.
+    #[default]
     SyndromeExtraction,
 
     /// Initialization/preparation round.
@@ -478,7 +479,7 @@ pub enum RoundKind {
 impl RoundKind {
     /// Returns a stable machine-readable classification.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::SyndromeExtraction => "syndrome_extraction",
             Self::Preparation => "preparation",
@@ -489,12 +490,6 @@ impl RoundKind {
             Self::Verification => "verification",
             Self::Custom(value) => value.as_str(),
         }
-    }
-}
-
-impl Default for RoundKind {
-    fn default() -> Self {
-        Self::SyndromeExtraction
     }
 }
 
@@ -601,7 +596,7 @@ impl RoundDependency {
 /// These are requirements, not a schedule.
 ///
 /// Actual placement is owned by the generic scheduling planner.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct RoundTiming {
     /// Earliest permitted start.
     release_time: Option<TimePoint>,
@@ -704,10 +699,12 @@ impl RoundTiming {
     /// Validates the local temporal requirements.
     ///
     /// This does not determine whether the target can satisfy them.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: the local timing requirements contradict one another.
     pub fn validate(&self) -> Result<(), RoundError> {
-        if let (Some(minimum), Some(maximum)) =
-            (self.minimum_duration, self.maximum_duration)
-        {
+        if let (Some(minimum), Some(maximum)) = (self.minimum_duration, self.maximum_duration) {
             if minimum > maximum {
                 return Err(RoundError::InvalidTiming {
                     reason: "minimum duration exceeds maximum duration",
@@ -842,11 +839,7 @@ impl RoundSpec {
     ///
     /// The caller subsequently adds participants, operations, and dependencies.
     #[must_use]
-    pub fn new(
-        id: RoundId,
-        ordinal: RoundOrdinal,
-        kind: RoundKind,
-    ) -> Self {
+    pub fn new(id: RoundId, ordinal: RoundOrdinal, kind: RoundKind) -> Self {
         Self {
             id,
             ordinal,
@@ -954,10 +947,11 @@ impl RoundSpec {
     /// Adds a logical qubit.
     ///
     /// Duplicate logical qubits are rejected immediately.
-    pub fn add_logical_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> Result<(), RoundError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: the same logical qubit occurs more than once within a round.
+    pub fn add_logical_qubit(&mut self, qubit: QubitId) -> Result<(), RoundError> {
         if self.logical_qubits.contains(&qubit) {
             return Err(RoundError::DuplicateLogicalQubit { qubit });
         }
@@ -969,10 +963,11 @@ impl RoundSpec {
     /// Adds a physical qubit.
     ///
     /// Duplicate physical qubits are rejected immediately.
-    pub fn add_physical_qubit(
-        &mut self,
-        qubit: PhysicalQubitId,
-    ) -> Result<(), RoundError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: the same physical qubit occurs more than once within a round.
+    pub fn add_physical_qubit(&mut self, qubit: PhysicalQubitId) -> Result<(), RoundError> {
         if self.physical_qubits.contains(&qubit) {
             return Err(RoundError::DuplicatePhysicalQubit { qubit });
         }
@@ -984,10 +979,11 @@ impl RoundSpec {
     /// Adds a canonical IR operation.
     ///
     /// An operation may belong to only one position within this round.
-    pub fn add_operation(
-        &mut self,
-        operation: OperationId,
-    ) -> Result<(), RoundError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: the same operation occurs more than once within a round.
+    pub fn add_operation(&mut self, operation: OperationId) -> Result<(), RoundError> {
         if self.operations.contains(&operation) {
             return Err(RoundError::DuplicateOperation { operation });
         }
@@ -999,10 +995,11 @@ impl RoundSpec {
     /// Adds an explicit predecessor dependency.
     ///
     /// Self-dependencies are rejected immediately.
-    pub fn add_dependency(
-        &mut self,
-        dependency: RoundDependency,
-    ) -> Result<(), RoundError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: A round depends on itself; the same dependency is declared more than once.
+    pub fn add_dependency(&mut self, dependency: RoundDependency) -> Result<(), RoundError> {
         if dependency.predecessor == self.id {
             return Err(RoundError::SelfDependency { round: self.id });
         }
@@ -1019,40 +1016,48 @@ impl RoundSpec {
     }
 
     /// Validates the complete local round specification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: A repetition offset cannot be represented; the same logical qubit occurs more than once within a round; the same physical qubit occurs more than once within a round; the same operation occurs more than once within a round; A round depends on itself; or when `validate` or `validate_unique` fails.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn validate(&self) -> Result<(), RoundError> {
         self.timing.validate()?;
 
         if let Some(repetition) = self.repetition {
             if repetition.checked_final_offset().is_none() {
-                return Err(RoundError::RepetitionOverflow {
-                    round: self.id,
-                });
+                return Err(RoundError::RepetitionOverflow { round: self.id });
             }
         }
 
-        validate_unique(&self.logical_qubits)
-            .map_err(|_| RoundError::DuplicateLogicalQubit {
-                qubit: self.logical_qubits
-                    .first()
-                    .copied()
-                    .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+        validate_unique(&self.logical_qubits).map_err(|()| RoundError::DuplicateLogicalQubit {
+            qubit: self
+                .logical_qubits
+                .first()
+                .copied()
+                .expect("duplicate validation cannot identify an empty collection"),
+        })?;
 
-        validate_unique(&self.physical_qubits)
-            .map_err(|_| RoundError::DuplicatePhysicalQubit {
-                qubit: self.physical_qubits
+        validate_unique(&self.physical_qubits).map_err(|()| {
+            RoundError::DuplicatePhysicalQubit {
+                qubit: self
+                    .physical_qubits
                     .first()
                     .copied()
                     .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+            }
+        })?;
 
-        validate_unique(&self.operations)
-            .map_err(|_| RoundError::DuplicateOperation {
-                operation: self.operations
-                    .first()
-                    .copied()
-                    .expect("duplicate validation cannot identify an empty collection"),
-            })?;
+        validate_unique(&self.operations).map_err(|()| RoundError::DuplicateOperation {
+            operation: self
+                .operations
+                .first()
+                .copied()
+                .expect("duplicate validation cannot identify an empty collection"),
+        })?;
 
         let mut dependencies = HashSet::with_capacity(self.dependencies.len());
 
@@ -1102,13 +1107,13 @@ impl RoundPlan {
     /// This is NOT necessarily the number of materialized QEC executions when
     /// repetition is used.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.rounds.len()
     }
 
     /// Returns whether the explicit plan contains no round specifications.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.rounds.is_empty()
     }
 
@@ -1128,6 +1133,10 @@ impl RoundPlan {
     /// Adds a round specification.
     ///
     /// Round IDs must be unique within a plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: two explicit rounds use the same stable identity; or when `validate` fails.
     pub fn push(&mut self, round: RoundSpec) -> Result<(), RoundError> {
         if self.rounds.iter().any(|existing| existing.id == round.id) {
             return Err(RoundError::DuplicateRound { round: round.id });
@@ -1157,6 +1166,10 @@ impl RoundPlan {
     /// Dependency cycles are intentionally NOT detected here because cycle
     /// detection belongs to the scheduler dependency graph. A round plan can
     /// legitimately be assembled incrementally before all rounds are present.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoundError`] in these cases: two explicit rounds use the same stable identity; A dependency refers to a round not present in the plan; or when `validate` fails.
     pub fn validate(&self) -> Result<(), RoundError> {
         let mut ids = HashSet::with_capacity(self.rounds.len());
 
@@ -1206,6 +1219,10 @@ impl RoundPlan {
     /// A plan containing repeated rounds may therefore describe substantially
     /// more executions than `len()` suggests.
     #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn materialized_round_count(&self) -> Option<u64> {
         let mut total = 0_u64;
 
@@ -1344,20 +1361,14 @@ impl fmt::Display for RoundError {
                 write!(formatter, "QEC round cannot depend on itself: {round}")
             }
 
-            Self::DuplicateDependency {
-                predecessor,
-                kind,
-            } => {
+            Self::DuplicateDependency { predecessor, kind } => {
                 write!(
                     formatter,
                     "duplicate QEC round dependency from {predecessor} ({kind})"
                 )
             }
 
-            Self::UnknownPredecessor {
-                round,
-                predecessor,
-            } => {
+            Self::UnknownPredecessor { round, predecessor } => {
                 write!(
                     formatter,
                     "QEC round {round} depends on unknown predecessor {predecessor}"
@@ -1432,16 +1443,14 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(RoundError::SelfDependency {
-                round: RoundId(1)
-            })
+            Err(RoundError::SelfDependency { round: RoundId(1) })
         ));
     }
 
     #[test]
     fn duplicate_logical_qubit_is_rejected() {
         let mut value = round(1, 0);
-        let qubit = QubitId::from(7_u64);
+        let qubit = QubitId::new(7);
 
         assert!(value.add_logical_qubit(qubit).is_ok());
         assert!(matches!(
@@ -1529,8 +1538,7 @@ mod tests {
     fn plan_accepts_explicit_dependency() {
         let mut plan = RoundPlan::new();
 
-        plan.push(round(1, 0))
-            .expect("first round should be valid");
+        plan.push(round(1, 0)).expect("first round should be valid");
 
         let mut second = round(2, 1);
 
@@ -1541,8 +1549,7 @@ mod tests {
             ))
             .expect("dependency should be accepted");
 
-        plan.push(second)
-            .expect("second round should be valid");
+        plan.push(second).expect("second round should be valid");
 
         assert!(plan.validate().is_ok());
         assert_eq!(
@@ -1555,13 +1562,10 @@ mod tests {
     fn materialized_count_is_checked() {
         let mut plan = RoundPlan::new();
 
-        plan.push(
-            round(1, 0).with_repetition(RoundRepetition::new(10, 1)),
-        )
-        .expect("round should be valid");
-
-        plan.push(round(2, 10))
+        plan.push(round(1, 0).with_repetition(RoundRepetition::new(10, 1)))
             .expect("round should be valid");
+
+        plan.push(round(2, 10)).expect("round should be valid");
 
         assert_eq!(plan.materialized_round_count(), Some(11));
     }

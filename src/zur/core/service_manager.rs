@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -130,27 +129,15 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use crate::zur::config::{
-    RuntimeConfig,
-    ServiceActivation,
-    ServiceKey,
-};
+use crate::zur::config::{RuntimeConfig, ServiceActivation, ServiceKey};
 
 use crate::zur::contracts::service::{
-    DependencyRequirement,
-    ReadinessRequirement,
-    RegisteredService,
+    DependencyRequirement, ReadinessRequirement, RegisteredService,
 };
 
-use crate::zur::core::service_registry::{
-    ResolvedServiceGraph,
-    ServiceRegistry,
-};
+use crate::zur::core::service_registry::{ResolvedServiceGraph, ServiceRegistry};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::ids::ServiceInstanceId;
 
@@ -172,8 +159,7 @@ const COMPONENT: &str = "zur.core.service_manager";
 /// compatible multithreaded executor.
 ///
 /// The manager does not provide an asynchronous executor.
-pub type ServiceFuture<'a> =
-    Pin<Box<dyn Future<Output = ZurResult<()>> + Send + 'a>>;
+pub type ServiceFuture<'a> = Pin<Box<dyn Future<Output = ZurResult<()>> + Send + 'a>>;
 
 // ============================================================================
 // SERVICE IMPLEMENTATION CONTRACT
@@ -193,7 +179,6 @@ pub type ServiceFuture<'a> =
 /// - Preserve their descriptor identity and version.
 /// - Avoid retaining borrowed operation contexts beyond their lifetime.
 pub trait ManagedRuntimeService: Send + Sync {
-
     /// Initializes the service.
     ///
     /// Dependencies must already be initialized and ready.
@@ -201,10 +186,7 @@ pub trait ManagedRuntimeService: Send + Sync {
     /// # Errors
     ///
     /// Returns the actual initialization failure.
-    fn initialize<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ServiceFuture<'a>;
+    fn initialize<'a>(&'a self, context: &'a OperationContext) -> ServiceFuture<'a>;
 
     /// Establishes explicit operational readiness.
     ///
@@ -217,10 +199,7 @@ pub trait ManagedRuntimeService: Send + Sync {
     /// # Errors
     ///
     /// Returns a readiness-check failure.
-    fn check_readiness<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ServiceFuture<'a>;
+    fn check_readiness<'a>(&'a self, context: &'a OperationContext) -> ServiceFuture<'a>;
 
     /// Shuts down the service.
     ///
@@ -229,10 +208,7 @@ pub trait ManagedRuntimeService: Send + Sync {
     /// # Errors
     ///
     /// Returns the actual shutdown failure.
-    fn shutdown<'a>(
-        &'a self,
-        context: &'a OperationContext,
-    ) -> ServiceFuture<'a>;
+    fn shutdown<'a>(&'a self, context: &'a OperationContext) -> ServiceFuture<'a>;
 }
 
 // ============================================================================
@@ -243,7 +219,6 @@ pub trait ManagedRuntimeService: Send + Sync {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum ManagedServiceState {
-
     /// Registered but not initialized.
     Registered,
 
@@ -277,11 +252,7 @@ struct ServiceEntry {
 }
 
 impl ServiceEntry {
-
-    fn new(
-        registered: RegisteredService,
-        implementation: Arc<dyn ManagedRuntimeService>,
-    ) -> Self {
+    fn new(registered: RegisteredService, implementation: Arc<dyn ManagedRuntimeService>) -> Self {
         Self {
             registered,
             implementation,
@@ -306,22 +277,12 @@ struct ServiceAccounting {
 }
 
 impl ServiceAccounting {
-
-    fn state(
-        &self,
-        identity: &ServiceInstanceId,
-    ) -> Option<ManagedServiceState> {
+    fn state(&self, identity: &ServiceInstanceId) -> Option<ManagedServiceState> {
         self.states.get(identity).copied()
     }
 
-    fn lease_count(
-        &self,
-        identity: &ServiceInstanceId,
-    ) -> usize {
-        self.lease_counts
-            .get(identity)
-            .copied()
-            .unwrap_or_default()
+    fn lease_count(&self, identity: &ServiceInstanceId) -> usize {
+        self.lease_counts.get(identity).copied().unwrap_or_default()
     }
 }
 
@@ -329,10 +290,7 @@ impl ServiceAccounting {
 // LOCK HELPERS
 // ============================================================================
 
-fn accounting_error(
-    operation: &'static str,
-) -> ZurError {
-
+fn accounting_error(operation: &'static str) -> ZurError {
     ZurError::new(
         crate::zur::error::ErrorKind::Concurrency,
         "ZUR service accounting lock is poisoned",
@@ -344,13 +302,8 @@ fn accounting_error(
 fn lock_accounting(
     accounting: &Mutex<ServiceAccounting>,
     operation: &'static str,
-) -> ZurResult<
-    std::sync::MutexGuard<'_, ServiceAccounting>
-> {
-
-    accounting
-        .lock()
-        .map_err(|_| accounting_error(operation))
+) -> ZurResult<std::sync::MutexGuard<'_, ServiceAccounting>> {
+    accounting.lock().map_err(|_| accounting_error(operation))
 }
 
 fn manager_error(
@@ -359,13 +312,8 @@ fn manager_error(
     message: impl Into<String>,
     operation: &'static str,
 ) -> ZurError {
-
     ZurError::with_code(kind, code, message)
-        .unwrap_or_else(|_| {
-            ZurError::invalid_data(
-                "unable to construct service-manager error",
-            )
-        })
+        .unwrap_or_else(|_| ZurError::invalid_data("unable to construct service-manager error"))
         .with_component(COMPONENT)
         .with_operation(operation)
 }
@@ -385,7 +333,6 @@ fn manager_error(
 /// Lease release does not automatically execute asynchronous shutdown.
 /// Shutdown is explicitly coordinated by the service manager.
 pub struct ServiceLease {
-
     root: ServiceInstanceId,
 
     services: Vec<ServiceInstanceId>,
@@ -394,7 +341,6 @@ pub struct ServiceLease {
 }
 
 impl ServiceLease {
-
     /// Returns the root service instance identity.
     #[must_use]
     pub fn root(&self) -> &ServiceInstanceId {
@@ -426,17 +372,10 @@ impl ServiceLease {
     /// Returns an error if accounting is unavailable or a service
     /// is no longer eligible for a lease.
     pub fn try_clone(&self) -> ZurResult<Self> {
-
-        let mut accounting = lock_accounting(
-            &self.accounting,
-            "clone_lease",
-        )?;
+        let mut accounting = lock_accounting(&self.accounting, "clone_lease")?;
 
         for identity in &self.services {
-
-            if accounting.state(identity)
-                != Some(ManagedServiceState::Ready)
-            {
+            if accounting.state(identity) != Some(ManagedServiceState::Ready) {
                 return Err(manager_error(
                     crate::zur::error::ErrorKind::Lifecycle,
                     "zur.service_manager.lease_unavailable",
@@ -447,11 +386,7 @@ impl ServiceLease {
         }
 
         for identity in &self.services {
-
-            let count = accounting
-                .lease_counts
-                .entry(identity.clone())
-                .or_default();
+            let count = accounting.lease_counts.entry(identity.clone()).or_default();
 
             *count = count.checked_add(1).ok_or_else(|| {
                 manager_error(
@@ -472,18 +407,13 @@ impl ServiceLease {
 }
 
 impl Drop for ServiceLease {
-
     fn drop(&mut self) {
-
         let Ok(mut accounting) = self.accounting.lock() else {
             return;
         };
 
         for identity in &self.services {
-
-            if let Some(count) =
-                accounting.lease_counts.get_mut(identity)
-            {
+            if let Some(count) = accounting.lease_counts.get_mut(identity) {
                 *count = count.saturating_sub(1);
 
                 if *count == 0 {
@@ -495,12 +425,7 @@ impl Drop for ServiceLease {
 }
 
 impl std::fmt::Debug for ServiceLease {
-
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
-
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ServiceLease")
             .field("root", &self.root)
@@ -529,21 +454,16 @@ impl std::fmt::Debug for ServiceLease {
 ///
 /// No accounting lock is held while external service callbacks run.
 pub struct ServiceManager {
-
     registry: Arc<ServiceRegistry>,
 
     configuration: Arc<RuntimeConfig>,
 
-    implementations: BTreeMap<
-        ServiceInstanceId,
-        ServiceEntry,
-    >,
+    implementations: BTreeMap<ServiceInstanceId, ServiceEntry>,
 
     accounting: Arc<Mutex<ServiceAccounting>>,
 }
 
 impl ServiceManager {
-
     /// Creates a service manager.
     ///
     /// Construction performs no service initialization.
@@ -551,18 +471,12 @@ impl ServiceManager {
     /// No hardware discovery, resource reservation, provider
     /// discovery or service activation takes place.
     #[must_use]
-    pub fn new(
-        registry: Arc<ServiceRegistry>,
-        configuration: Arc<RuntimeConfig>,
-    ) -> Self {
-
+    pub fn new(registry: Arc<ServiceRegistry>, configuration: Arc<RuntimeConfig>) -> Self {
         Self {
             registry,
             configuration,
             implementations: BTreeMap::new(),
-            accounting: Arc::new(
-                Mutex::new(ServiceAccounting::default())
-            ),
+            accounting: Arc::new(Mutex::new(ServiceAccounting::default())),
         }
     }
 
@@ -584,13 +498,11 @@ impl ServiceManager {
         registered: RegisteredService,
         implementation: Arc<dyn ManagedRuntimeService>,
     ) -> ZurResult<()> {
-
         let identity = registered.instance_id().clone();
 
-        let authoritative = self.registry.get(
-            registered.identity(),
-            registered.version(),
-        )?;
+        let authoritative = self
+            .registry
+            .get(registered.identity(), registered.version())?;
 
         let Some(authoritative) = authoritative else {
             return Err(manager_error(
@@ -619,25 +531,16 @@ impl ServiceManager {
             ));
         }
 
-        let mut accounting = lock_accounting(
-            &self.accounting,
-            "register_implementation",
-        )?;
+        let mut accounting = lock_accounting(&self.accounting, "register_implementation")?;
 
-        accounting.states.insert(
-            identity.clone(),
-            ManagedServiceState::Registered,
-        );
+        accounting
+            .states
+            .insert(identity.clone(), ManagedServiceState::Registered);
 
         drop(accounting);
 
-        self.implementations.insert(
-            identity,
-            ServiceEntry::new(
-                registered,
-                implementation,
-            ),
-        );
+        self.implementations
+            .insert(identity, ServiceEntry::new(registered, implementation));
 
         Ok(())
     }
@@ -649,29 +552,15 @@ impl ServiceManager {
     /// Returns the operational state of a service instance.
     ///
     /// Registration alone does not imply readiness.
-    pub fn state(
-        &self,
-        identity: &ServiceInstanceId,
-    ) -> ZurResult<Option<ManagedServiceState>> {
-
-        let accounting = lock_accounting(
-            &self.accounting,
-            "state",
-        )?;
+    pub fn state(&self, identity: &ServiceInstanceId) -> ZurResult<Option<ManagedServiceState>> {
+        let accounting = lock_accounting(&self.accounting, "state")?;
 
         Ok(accounting.state(identity))
     }
 
     /// Returns the active lease count for a service.
-    pub fn lease_count(
-        &self,
-        identity: &ServiceInstanceId,
-    ) -> ZurResult<usize> {
-
-        let accounting = lock_accounting(
-            &self.accounting,
-            "lease_count",
-        )?;
+    pub fn lease_count(&self, identity: &ServiceInstanceId) -> ZurResult<usize> {
+        let accounting = lock_accounting(&self.accounting, "lease_count")?;
 
         Ok(accounting.lease_count(identity))
     }
@@ -680,14 +569,8 @@ impl ServiceManager {
     // ACTIVATION POLICY
     // ------------------------------------------------------------------------
 
-    fn activation_policy(
-        &self,
-        service: &RegisteredService,
-    ) -> ServiceActivation {
-
-        self.configuration.service_policy(
-            service.identity()
-        )
+    fn activation_policy(&self, service: &RegisteredService) -> ServiceActivation {
+        self.configuration.service_policy(service.identity())
     }
 
     fn validate_activation(
@@ -696,22 +579,15 @@ impl ServiceManager {
         is_root: bool,
         requirement: DependencyRequirement,
     ) -> ZurResult<bool> {
-
         let policy = self.activation_policy(service);
 
         match policy {
-
             ServiceActivation::Disabled => {
-
                 if is_root || requirement == DependencyRequirement::Required {
-
                     return Err(manager_error(
                         crate::zur::error::ErrorKind::ServiceUnavailable,
                         "zur.service_manager.service_disabled",
-                        format!(
-                            "required service `{}` is disabled",
-                            service.identity()
-                        ),
+                        format!("required service `{}` is disabled", service.identity()),
                         "activate",
                     ));
                 }
@@ -720,8 +596,7 @@ impl ServiceManager {
                 Ok(false)
             }
 
-            ServiceActivation::OnDemand |
-            ServiceActivation::Eager => Ok(true),
+            ServiceActivation::OnDemand | ServiceActivation::Eager => Ok(true),
         }
     }
 
@@ -762,23 +637,15 @@ impl ServiceManager {
         version: &crate::zur::version::ServiceContractVersion,
         context: &OperationContext,
     ) -> ZurResult<ServiceLease> {
-
         context.check_cancelled().map_err(|error| {
-            ZurError::new(
-                crate::zur::error::ErrorKind::Cancelled,
-                error.to_string(),
-            )
-            .with_component(COMPONENT)
-            .with_operation("activate")
+            ZurError::new(crate::zur::error::ErrorKind::Cancelled, error.to_string())
+                .with_component(COMPONENT)
+                .with_operation("activate")
         })?;
 
-        let graph: ResolvedServiceGraph =
-            self.registry.resolve(identity, version)?;
+        let graph: ResolvedServiceGraph = self.registry.resolve(identity, version)?;
 
-        self.activate_graph(
-            graph,
-            context,
-        ).await
+        self.activate_graph(graph, context).await
     }
 
     async fn activate_graph(
@@ -786,7 +653,6 @@ impl ServiceManager {
         graph: ResolvedServiceGraph,
         context: &OperationContext,
     ) -> ZurResult<ServiceLease> {
-
         let mut activated = Vec::new();
 
         let order = graph.initialization_order();
@@ -794,14 +660,10 @@ impl ServiceManager {
         let root_id = graph.root().instance_id().clone();
 
         for service in order {
-
             context.check_cancelled().map_err(|error| {
-                ZurError::new(
-                    crate::zur::error::ErrorKind::Cancelled,
-                    error.to_string(),
-                )
-                .with_component(COMPONENT)
-                .with_operation("activate")
+                ZurError::new(crate::zur::error::ErrorKind::Cancelled, error.to_string())
+                    .with_component(COMPONENT)
+                    .with_operation("activate")
             })?;
 
             let is_root = service.instance_id() == &root_id;
@@ -813,20 +675,14 @@ impl ServiceManager {
                 .map(|dependency| dependency.requirement())
                 .unwrap_or(DependencyRequirement::Required);
 
-            if !self.validate_activation(
-                service,
-                is_root,
-                requirement,
-            )? {
+            if !self.validate_activation(service, is_root, requirement)? {
                 continue;
             }
 
             let instance_id = service.instance_id().clone();
 
             if !self.implementations.contains_key(&instance_id) {
-
-                let optional = !is_root
-                    && requirement == DependencyRequirement::Optional;
+                let optional = !is_root && requirement == DependencyRequirement::Optional;
 
                 if optional {
                     continue;
@@ -873,33 +729,23 @@ impl ServiceManager {
             }
 
             {
-                let mut accounting = lock_accounting(
-                    &self.accounting,
-                    "begin_initialization",
-                )?;
+                let mut accounting = lock_accounting(&self.accounting, "begin_initialization")?;
 
-                accounting.states.insert(
-                    instance_id.clone(),
-                    ManagedServiceState::Initializing,
-                );
+                accounting
+                    .states
+                    .insert(instance_id.clone(), ManagedServiceState::Initializing);
             }
 
-            let entry = self.implementations
-                .get(&instance_id)
-                .ok_or_else(|| {
-                    manager_error(
-                        crate::zur::error::ErrorKind::ServiceUnavailable,
-                        "zur.service_manager.implementation_missing",
-                        "service implementation disappeared during activation",
-                        "activate",
-                    )
-                })?;
+            let entry = self.implementations.get(&instance_id).ok_or_else(|| {
+                manager_error(
+                    crate::zur::error::ErrorKind::ServiceUnavailable,
+                    "zur.service_manager.implementation_missing",
+                    "service implementation disappeared during activation",
+                    "activate",
+                )
+            })?;
 
-            if let Err(error) = entry
-                .implementation
-                .initialize(context)
-                .await
-            {
+            if let Err(error) = entry.implementation.initialize(context).await {
                 self.mark_failed(&instance_id);
 
                 self.rollback(&activated, context).await;
@@ -908,28 +754,17 @@ impl ServiceManager {
             }
 
             {
-                let mut accounting = lock_accounting(
-                    &self.accounting,
-                    "mark_initialized",
-                )?;
+                let mut accounting = lock_accounting(&self.accounting, "mark_initialized")?;
 
-                accounting.states.insert(
-                    instance_id.clone(),
-                    ManagedServiceState::Initialized,
-                );
+                accounting
+                    .states
+                    .insert(instance_id.clone(), ManagedServiceState::Initialized);
             }
 
-            let readiness = service.descriptor()
-                .lifecycle()
-                .readiness();
+            let readiness = service.descriptor().lifecycle().readiness();
 
             if readiness == ReadinessRequirement::Explicit {
-
-                if let Err(error) = entry
-                    .implementation
-                    .check_readiness(context)
-                    .await
-                {
+                if let Err(error) = entry.implementation.check_readiness(context).await {
                     self.mark_failed(&instance_id);
 
                     self.rollback(&activated, context).await;
@@ -939,28 +774,20 @@ impl ServiceManager {
             }
 
             {
-                let mut accounting = lock_accounting(
-                    &self.accounting,
-                    "mark_ready",
-                )?;
+                let mut accounting = lock_accounting(&self.accounting, "mark_ready")?;
 
-                accounting.states.insert(
-                    instance_id.clone(),
-                    ManagedServiceState::Ready,
-                );
+                accounting
+                    .states
+                    .insert(instance_id.clone(), ManagedServiceState::Ready);
 
-                accounting.activation_order.push(
-                    instance_id.clone()
-                );
+                accounting.activation_order.push(instance_id.clone());
             }
 
             activated.push(instance_id);
         }
 
         // The requested root must be ready.
-        if self.state(&root_id)?
-            != Some(ManagedServiceState::Ready)
-        {
+        if self.state(&root_id)? != Some(ManagedServiceState::Ready) {
             self.rollback(&activated, context).await;
 
             return Err(manager_error(
@@ -975,24 +802,16 @@ impl ServiceManager {
         let services: Vec<ServiceInstanceId> = order
             .iter()
             .filter(|service| {
-                self.state(service.instance_id()).ok()
-                    == Some(Some(ManagedServiceState::Ready))
+                self.state(service.instance_id()).ok() == Some(Some(ManagedServiceState::Ready))
             })
             .map(|service| service.instance_id().clone())
             .collect();
 
         {
-            let mut accounting = lock_accounting(
-                &self.accounting,
-                "acquire_lease",
-            )?;
+            let mut accounting = lock_accounting(&self.accounting, "acquire_lease")?;
 
             for service in &services {
-
-                let count = accounting
-                    .lease_counts
-                    .entry(service.clone())
-                    .or_default();
+                let count = accounting.lease_counts.entry(service.clone()).or_default();
 
                 *count = count.checked_add(1).ok_or_else(|| {
                     manager_error(
@@ -1016,47 +835,29 @@ impl ServiceManager {
     // FAILURE MANAGEMENT
     // ------------------------------------------------------------------------
 
-    fn mark_failed(
-        &self,
-        identity: &ServiceInstanceId,
-    ) {
-
+    fn mark_failed(&self, identity: &ServiceInstanceId) {
         if let Ok(mut accounting) = self.accounting.lock() {
-
-            accounting.states.insert(
-                identity.clone(),
-                ManagedServiceState::Failed,
-            );
+            accounting
+                .states
+                .insert(identity.clone(), ManagedServiceState::Failed);
         }
     }
 
-    async fn rollback(
-        &mut self,
-        activated: &[ServiceInstanceId],
-        context: &OperationContext,
-    ) {
-
+    async fn rollback(&mut self, activated: &[ServiceInstanceId], context: &OperationContext) {
         for identity in activated.iter().rev() {
-
             let Some(entry) = self.implementations.get(identity) else {
                 continue;
             };
 
             if let Ok(mut accounting) = self.accounting.lock() {
-
-                accounting.states.insert(
-                    identity.clone(),
-                    ManagedServiceState::Stopping,
-                );
+                accounting
+                    .states
+                    .insert(identity.clone(), ManagedServiceState::Stopping);
             }
 
-            let result = entry
-                .implementation
-                .shutdown(context)
-                .await;
+            let result = entry.implementation.shutdown(context).await;
 
             if let Ok(mut accounting) = self.accounting.lock() {
-
                 accounting.states.insert(
                     identity.clone(),
                     if result.is_ok() {
@@ -1082,28 +883,17 @@ impl ServiceManager {
     /// # Errors
     ///
     /// Returns the first initialization or readiness failure.
-    pub async fn initialize_eager(
-        &mut self,
-        context: &OperationContext,
-    ) -> ZurResult<()> {
-
+    pub async fn initialize_eager(&mut self, context: &OperationContext) -> ZurResult<()> {
         let eager: Vec<RegisteredService> = self
             .implementations
             .values()
-            .filter(|entry| {
-                self.activation_policy(&entry.registered)
-                    == ServiceActivation::Eager
-            })
+            .filter(|entry| self.activation_policy(&entry.registered) == ServiceActivation::Eager)
             .map(|entry| entry.registered.clone())
             .collect();
 
         for service in eager {
-
-            self.activate(
-                service.identity(),
-                service.version(),
-                context,
-            ).await?;
+            self.activate(service.identity(), service.version(), context)
+                .await?;
         }
 
         Ok(())
@@ -1127,29 +917,17 @@ impl ServiceManager {
     ///
     /// Returns an error if active leases remain or a shutdown callback
     /// fails.
-    pub async fn shutdown(
-        &mut self,
-        context: &OperationContext,
-    ) -> ZurResult<()> {
-
+    pub async fn shutdown(&mut self, context: &OperationContext) -> ZurResult<()> {
         context.check_cancelled().map_err(|error| {
-            ZurError::new(
-                crate::zur::error::ErrorKind::Cancelled,
-                error.to_string(),
-            )
-            .with_component(COMPONENT)
-            .with_operation("shutdown")
+            ZurError::new(crate::zur::error::ErrorKind::Cancelled, error.to_string())
+                .with_component(COMPONENT)
+                .with_operation("shutdown")
         })?;
 
         {
-            let mut accounting = lock_accounting(
-                &self.accounting,
-                "shutdown",
-            )?;
+            let mut accounting = lock_accounting(&self.accounting, "shutdown")?;
 
-            if accounting.shutdown_started
-                && accounting.activation_order.is_empty()
-            {
+            if accounting.shutdown_started && accounting.activation_order.is_empty() {
                 return Ok(());
             }
 
@@ -1157,9 +935,7 @@ impl ServiceManager {
                 .lease_counts
                 .iter()
                 .filter(|(_, count)| **count > 0)
-                .map(|(identity, count)| {
-                    (identity.clone(), *count)
-                })
+                .map(|(identity, count)| (identity.clone(), *count))
                 .collect();
 
             if !active.is_empty() {
@@ -1178,10 +954,7 @@ impl ServiceManager {
         }
 
         let order = {
-            let accounting = lock_accounting(
-                &self.accounting,
-                "shutdown",
-            )?;
+            let accounting = lock_accounting(&self.accounting, "shutdown")?;
 
             accounting.activation_order.clone()
         };
@@ -1189,43 +962,28 @@ impl ServiceManager {
         let mut failures = Vec::new();
 
         for identity in order.iter().rev() {
-
             let Some(entry) = self.implementations.get(identity) else {
                 continue;
             };
 
             {
-                let mut accounting = lock_accounting(
-                    &self.accounting,
-                    "begin_shutdown",
-                )?;
+                let mut accounting = lock_accounting(&self.accounting, "begin_shutdown")?;
 
-                accounting.states.insert(
-                    identity.clone(),
-                    ManagedServiceState::Stopping,
-                );
+                accounting
+                    .states
+                    .insert(identity.clone(), ManagedServiceState::Stopping);
             }
 
-            match entry
-                .implementation
-                .shutdown(context)
-                .await
-            {
+            match entry.implementation.shutdown(context).await {
                 Ok(()) => {
+                    let mut accounting = lock_accounting(&self.accounting, "complete_shutdown")?;
 
-                    let mut accounting = lock_accounting(
-                        &self.accounting,
-                        "complete_shutdown",
-                    )?;
-
-                    accounting.states.insert(
-                        identity.clone(),
-                        ManagedServiceState::Stopped,
-                    );
+                    accounting
+                        .states
+                        .insert(identity.clone(), ManagedServiceState::Stopped);
                 }
 
                 Err(error) => {
-
                     self.mark_failed(identity);
 
                     failures.push(error.to_string());
@@ -1234,10 +992,7 @@ impl ServiceManager {
         }
 
         {
-            let mut accounting = lock_accounting(
-                &self.accounting,
-                "finalize_shutdown",
-            )?;
+            let mut accounting = lock_accounting(&self.accounting, "finalize_shutdown")?;
 
             accounting.activation_order.clear();
 
@@ -1245,7 +1000,6 @@ impl ServiceManager {
         }
 
         if !failures.is_empty() {
-
             return Err(manager_error(
                 crate::zur::error::ErrorKind::Lifecycle,
                 "zur.service_manager.shutdown_failed",
@@ -1290,22 +1044,11 @@ impl ServiceManager {
 // ============================================================================
 
 impl std::fmt::Debug for ServiceManager {
-
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
-
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ServiceManager")
-            .field(
-                "implementation_count",
-                &self.implementations.len(),
-            )
-            .field(
-                "registry",
-                &"injected",
-            )
+            .field("implementation_count", &self.implementations.len())
+            .field("registry", &"injected")
             .finish()
     }
 }

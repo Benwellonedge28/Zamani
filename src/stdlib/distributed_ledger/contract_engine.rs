@@ -30,7 +30,13 @@ impl ContractEngine {
     }
 
     pub fn execute_contract(&self, address: &str, method: &str) -> Result<String, String> {
-        let _code = self.deployed_contracts.get(address).ok_or("Contract not found")?;
-        Ok(format!("Successfully executed method '{}' on contract at {}", method, address))
+        let _code = self
+            .deployed_contracts
+            .get(address)
+            .ok_or("Contract not found")?;
+        Ok(format!(
+            "Successfully executed method '{}' on contract at {}",
+            method, address
+        ))
     }
 }

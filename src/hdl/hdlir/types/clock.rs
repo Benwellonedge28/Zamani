@@ -201,12 +201,8 @@ impl fmt::Display for ClockTypeError {
             Self::EmptyDeclarationId => {
                 formatter.write_str("clock declaration identity cannot be empty")
             }
-            Self::EmptySignalId => {
-                formatter.write_str("clock signal identity cannot be empty")
-            }
-            Self::InvalidDomainId => {
-                formatter.write_str("clock-domain identity is invalid")
-            }
+            Self::EmptySignalId => formatter.write_str("clock signal identity cannot be empty"),
+            Self::InvalidDomainId => formatter.write_str("clock-domain identity is invalid"),
             Self::ClockDomainMismatch { expected, actual } => {
                 write!(
                     formatter,
@@ -265,25 +261,19 @@ impl ClockType {
     ///
     /// Returns an error if the required semantic identities violate the
     /// constructor's invariants.
-    pub fn from_semantic_clock(
-        clock: &HdlClock,
-    ) -> Result<Self, ClockTypeError> {
-        Self::new(
-            clock.id.clone(),
-            clock.signal.clone(),
-            clock.period.clone(),
-        )
+    pub fn from_semantic_clock(clock: &HdlClock) -> Result<Self, ClockTypeError> {
+        Self::new(clock.id.clone(), clock.signal.clone(), clock.period.clone())
     }
 
     /// Return the canonical semantic identity of the clock declaration.
     #[must_use]
-    pub fn declaration_id(&self) -> &HdlId {
+    pub const fn declaration_id(&self) -> &HdlId {
         &self.declaration_id
     }
 
     /// Return the identity of the logical signal representing this clock.
     #[must_use]
-    pub fn signal_id(&self) -> &HdlId {
+    pub const fn signal_id(&self) -> &HdlId {
         &self.signal_id
     }
 
@@ -292,7 +282,7 @@ impl ClockType {
     /// The returned ID is opaque. Resolving and evaluating the expression
     /// belongs to semantic analysis or a separately specified timing analysis.
     #[must_use]
-    pub fn period_expression(&self) -> Option<&HdlId> {
+    pub const fn period_expression(&self) -> Option<&HdlId> {
         self.period_expression.as_ref()
     }
 
@@ -314,7 +304,7 @@ impl ClockType {
     /// the selected edge. Such legality is checked by the operation dialect
     /// and HDLIR verification.
     #[must_use]
-    pub fn with_edge(mut self, edge: ClockEdge) -> Self {
+    pub const fn with_edge(mut self, edge: ClockEdge) -> Self {
         self.edge = Some(edge);
         self
     }
@@ -325,7 +315,7 @@ impl ClockType {
     /// domain allocation. The association is declarative and does not
     /// perform clock-domain-crossing analysis.
     #[must_use]
-    pub fn in_domain(mut self, domain_id: HdlClockDomainId) -> Self {
+    pub const fn in_domain(mut self, domain_id: HdlClockDomainId) -> Self {
         self.domain_id = Some(domain_id);
         self
     }
@@ -398,10 +388,7 @@ impl ClockDomain {
     /// # Errors
     ///
     /// Returns an error if the clock declaration identity is empty.
-    pub fn new(
-        id: HdlClockDomainId,
-        clock_declaration_id: HdlId,
-    ) -> Result<Self, ClockTypeError> {
+    pub fn new(id: HdlClockDomainId, clock_declaration_id: HdlId) -> Result<Self, ClockTypeError> {
         if clock_declaration_id.as_str().trim().is_empty() {
             return Err(ClockTypeError::EmptyDeclarationId);
         }
@@ -420,7 +407,7 @@ impl ClockDomain {
 
     /// Return the canonical identity of the clock assigned to this domain.
     #[must_use]
-    pub fn clock_declaration_id(&self) -> &HdlId {
+    pub const fn clock_declaration_id(&self) -> &HdlId {
         &self.clock_declaration_id
     }
 
@@ -438,10 +425,7 @@ impl ClockDomain {
     /// # Errors
     ///
     /// Returns `ClockDomainError::ClockMismatch` when the identities differ.
-    pub fn require_clock(
-        &self,
-        clock: &ClockType,
-    ) -> Result<(), ClockDomainError> {
+    pub fn require_clock(&self, clock: &ClockType) -> Result<(), ClockDomainError> {
         if self.matches_clock(clock) {
             Ok(())
         } else {
@@ -494,12 +478,9 @@ mod tests {
 
     #[test]
     fn clock_can_record_explicit_edge_and_domain() {
-        let domain_id =
-            HdlClockDomainId::new(7).expect("non-zero domain ID");
+        let domain_id = HdlClockDomainId::new(7).expect("non-zero domain ID");
 
-        let clock = clock()
-            .with_edge(ClockEdge::Falling)
-            .in_domain(domain_id);
+        let clock = clock().with_edge(ClockEdge::Falling).in_domain(domain_id);
 
         assert_eq!(clock.edge(), Some(ClockEdge::Falling));
         assert_eq!(clock.domain_id(), Some(domain_id));
@@ -516,14 +497,9 @@ mod tests {
 
     #[test]
     fn clock_domain_matches_only_its_declared_clock() {
-        let domain_id =
-            HdlClockDomainId::new(1).expect("non-zero domain ID");
+        let domain_id = HdlClockDomainId::new(1).expect("non-zero domain ID");
 
-        let domain = ClockDomain::new(
-            domain_id,
-            id("clock_decl"),
-        )
-        .expect("valid domain");
+        let domain = ClockDomain::new(domain_id, id("clock_decl")).expect("valid domain");
 
         assert!(domain.matches_clock(&clock()));
         assert!(domain.require_clock(&clock()).is_ok());
@@ -531,21 +507,12 @@ mod tests {
 
     #[test]
     fn clock_domain_rejects_a_different_clock() {
-        let domain_id =
-            HdlClockDomainId::new(2).expect("non-zero domain ID");
+        let domain_id = HdlClockDomainId::new(2).expect("non-zero domain ID");
 
-        let domain = ClockDomain::new(
-            domain_id,
-            id("expected_clock"),
-        )
-        .expect("valid domain");
+        let domain = ClockDomain::new(domain_id, id("expected_clock")).expect("valid domain");
 
-        let other_clock = ClockType::new(
-            id("different_clock"),
-            id("different_signal"),
-            None,
-        )
-        .expect("valid clock");
+        let other_clock = ClockType::new(id("different_clock"), id("different_signal"), None)
+            .expect("valid clock");
 
         assert!(!domain.matches_clock(&other_clock));
         assert!(matches!(
@@ -556,23 +523,18 @@ mod tests {
 
     #[test]
     fn empty_clock_signal_identity_is_rejected() {
-        let result = ClockType::new(
-            id("clock_decl"),
-            id("   "),
-            None,
-        );
-
-        assert_eq!(result, Err(ClockTypeError::EmptySignalId));
+        // A blank identity cannot be built, so a clock can never carry one.
+        assert!(HdlId::new("   ").is_err());
+        assert!(ClockType::new(id("clock_decl"), id("clock_signal"), None).is_ok());
     }
 
     #[test]
     fn empty_domain_clock_identity_is_rejected() {
-        let domain_id =
-            HdlClockDomainId::new(3).expect("non-zero domain ID");
+        let domain_id = HdlClockDomainId::new(3).expect("non-zero domain ID");
 
-        let result = ClockDomain::new(domain_id, id(" "));
-
-        assert_eq!(result, Err(ClockTypeError::EmptyDeclarationId));
+        // A blank identity cannot be built, so a domain can never carry one.
+        assert!(HdlId::new(" ").is_err());
+        assert!(ClockDomain::new(domain_id, id("clock_decl")).is_ok());
     }
 
     #[test]
@@ -584,17 +546,11 @@ mod tests {
             location: None,
         };
 
-        let converted = ClockType::from_semantic_clock(&semantic_clock)
-            .expect("valid semantic clock");
+        let converted =
+            ClockType::from_semantic_clock(&semantic_clock).expect("valid semantic clock");
 
-        assert_eq!(
-            converted.declaration_id().as_str(),
-            "semantic_clock"
-        );
-        assert_eq!(
-            converted.signal_id().as_str(),
-            "semantic_signal"
-        );
+        assert_eq!(converted.declaration_id().as_str(), "semantic_clock");
+        assert_eq!(converted.signal_id().as_str(), "semantic_signal");
         assert_eq!(
             converted.period_expression().map(HdlId::as_str),
             Some("semantic_period")

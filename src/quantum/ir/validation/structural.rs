@@ -152,7 +152,7 @@
 //! quantum::ir::qubit::QubitId
 //! ```
 //!
-//! There is intentionally no `quantum::ir::qubits::QubitId`.
+//! There is intentionally no `quantum::ir::qubit::QubitId`.
 //!
 //! # Rust compatibility
 //!
@@ -179,13 +179,13 @@
 //!
 //! The intended integration is:
 //!
-//! ```rust
+//! ```text
 //! pub mod structural;
 //! ```
 //!
 //! followed by:
 //!
-//! ```rust
+//! ```text
 //! structural::validate_circuit(circuit)?;
 //! ```
 //!
@@ -259,12 +259,12 @@
 
 use std::collections::BTreeSet;
 
-use super::classical::ClassicalBitId;
-use super::errors::{IrError, IrResult};
-use super::gate::Gate;
-use super::measurement::Measurement;
-use super::operation::{Operation, OperationBody};
-use super::qubit::QubitId;
+use crate::quantum::ir::classical::bit::ClassicalBitId;
+use crate::quantum::ir::errors::{IrError, IrResult};
+use crate::quantum::ir::gate::Gate;
+use crate::quantum::ir::measurement::Measurement;
+use crate::quantum::ir::operation::{Operation, OperationBody};
+use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
 // Public circuit validator
@@ -292,15 +292,14 @@ use super::qubit::QubitId;
 /// - O(C) namespace checks.
 ///
 /// No storage proportional to the declared machine size is allocated.
-pub fn validate_circuit(
-    circuit: &super::circuit::QuantumCircuit,
-) -> IrResult<()> {
-    validate_namespace_sizes(
-        circuit.num_qubits(),
-        circuit.num_classical_bits(),
-    )?;
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_namespace_sizes`, `validate_unique_operation_ids` or `validate_operation_in_namespace` fails.
+pub fn validate_circuit(circuit: &crate::quantum::ir::circuit::QuantumCircuit) -> IrResult<()> {
+    validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
-    validate_unique_operation_ids(circuit.operations())?;
+    validate_unique_operation_ids(circuit.operation_slice())?;
 
     for operation in circuit.operations() {
         validate_operation_in_namespace(
@@ -329,7 +328,11 @@ pub fn validate_circuit(
 ///
 /// Whether a particular higher-level program requires at least one resource is
 /// a semantic/program policy question.
-pub fn validate_namespace_sizes(
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub const fn validate_namespace_sizes(
     num_qubits: usize,
     num_classical_bits: usize,
 ) -> IrResult<()> {
@@ -360,9 +363,11 @@ pub fn validate_namespace_sizes(
 ///
 /// This is essential for transformations that preserve operation identity
 /// across insertion, deletion, cloning or replacement.
-pub fn validate_unique_operation_ids(
-    operations: &[Operation],
-) -> IrResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub fn validate_unique_operation_ids(operations: &[Operation]) -> IrResult<()> {
     let mut seen = BTreeSet::new();
 
     for operation in operations {
@@ -399,21 +404,18 @@ pub fn validate_unique_operation_ids(
 /// It does not validate whether referenced IDs such as a pulse, waveform,
 /// schedule or resource exist in their respective registries; that belongs to
 /// resource/reference validation once those registries are available.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_namespace_sizes` fails.
 pub fn validate_operation(
     operation: &Operation,
     num_qubits: usize,
     num_classical_bits: usize,
 ) -> IrResult<()> {
-    validate_namespace_sizes(
-        num_qubits,
-        num_classical_bits,
-    )?;
+    validate_namespace_sizes(num_qubits, num_classical_bits)?;
 
-    validate_operation_in_namespace(
-        operation,
-        num_qubits,
-        num_classical_bits,
-    )
+    validate_operation_in_namespace(operation, num_qubits, num_classical_bits)
 }
 
 // =============================================================================
@@ -429,47 +431,25 @@ fn validate_operation_in_namespace(
     //
     // The conversion is deliberately performed here instead of assuming that
     // Operation::new() was used.
-    operation
-        .validate()
-        .map_err(|error| {
-            IrError::invalid_structure(format!(
-                "operation {} failed local structural validation: {}",
-                operation.id(),
-                error
-            ))
-        })?;
+    operation.validate().map_err(|error| {
+        IrError::invalid_structure(format!(
+            "operation {} failed local structural validation: {}",
+            operation.id(),
+            error
+        ))
+    })?;
 
     match operation.body() {
-        OperationBody::Gate(gate) => {
-            validate_gate(
-                gate,
-                num_qubits,
-                num_classical_bits,
-            )
-        }
+        OperationBody::Gate(gate) => validate_gate(gate, num_qubits, num_classical_bits),
 
         OperationBody::Measurement(measurement) => {
-            validate_measurement(
-                measurement,
-                num_qubits,
-                num_classical_bits,
-            )
+            validate_measurement(measurement, num_qubits, num_classical_bits)
         }
 
-        OperationBody::Reset { qubit } => {
-            validate_reset(
-                *qubit,
-                num_qubits,
-            )
-        }
+        OperationBody::Reset { qubit } => validate_reset(*qubit, num_qubits),
 
         OperationBody::Barrier { qubits } => {
-            validate_qubit_collection(
-                "barrier",
-                qubits,
-                num_qubits,
-                true,
-            )
+            validate_qubit_collection("barrier", qubits, num_qubits, true)
         }
 
         OperationBody::Delay { .. } => {
@@ -503,56 +483,26 @@ fn validate_operation_in_namespace(
         }
 
         OperationBody::ClassicalAssign { destination } => {
-            validate_classical_bit(
-                *destination,
-                num_classical_bits,
-            )
+            validate_classical_bit(*destination, num_classical_bits)
         }
 
-        OperationBody::Conditional {
-            condition,
-            target,
-        } => {
-            validate_classical_bit(
-                condition.bit(),
-                num_classical_bits,
-            )?;
+        OperationBody::Conditional { condition, target } => {
+            validate_classical_bit(condition.bit(), num_classical_bits)?;
 
-            validate_conditional_target(
-                operation,
-                *target,
-            )
+            validate_conditional_target(operation, *target)
         }
 
         OperationBody::AllocateQubits { qubits } => {
-            validate_qubit_collection(
-                "qubit allocation",
-                qubits,
-                num_qubits,
-                true,
-            )
+            validate_qubit_collection("qubit allocation", qubits, num_qubits, true)
         }
 
         OperationBody::ReleaseQubits { qubits } => {
-            validate_qubit_collection(
-                "qubit release",
-                qubits,
-                num_qubits,
-                true,
-            )
+            validate_qubit_collection("qubit release", qubits, num_qubits, true)
         }
 
-        OperationBody::Logical { .. } => {
-            // Resource identity existence is deliberately outside this layer.
-            Ok(())
-        }
-
-        OperationBody::Analog { .. } => {
-            // Resource identity existence is deliberately outside this layer.
-            Ok(())
-        }
-
-        OperationBody::Annealing { .. } => {
+        OperationBody::Logical { .. }
+        | OperationBody::Analog { .. }
+        | OperationBody::Annealing { .. } => {
             // Resource identity existence is deliberately outside this layer.
             Ok(())
         }
@@ -588,24 +538,23 @@ fn validate_operation_in_namespace(
 ///
 /// This wrapper exists so that the structural validation layer has a stable
 /// public API without duplicating gate semantics.
-pub fn validate_gate(
-    gate: &Gate,
-    num_qubits: usize,
-    num_classical_bits: usize,
-) -> IrResult<()> {
-    gate
-        .validate_complete(
-            &super::limits::QuantumIrLimits::unbounded(),
-            num_qubits,
-            num_classical_bits,
-        )
-        .map_err(|error| {
-            IrError::invalid_structure(format!(
-                "invalid logical gate {}: {}",
-                gate.kind().as_str(),
-                error
-            ))
-        })?;
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub fn validate_gate(gate: &Gate, num_qubits: usize, num_classical_bits: usize) -> IrResult<()> {
+    gate.validate_complete(
+        &crate::quantum::ir::limits::QuantumIrLimits::unbounded(),
+        num_qubits,
+        num_classical_bits,
+    )
+    .map_err(|error| {
+        IrError::invalid_structure(format!(
+            "invalid logical gate {}: {}",
+            gate.kind().as_str(),
+            error
+        ))
+    })?;
 
     Ok(())
 }
@@ -622,41 +571,28 @@ pub fn validate_gate(
 ///
 /// The function explicitly checks every qubit touched by a joint measurement,
 /// not merely the measurement's primary qubit.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_unique_qubits`, `validate_qubit` or `validate_classical_bit` fails.
 pub fn validate_measurement(
     measurement: &Measurement,
     num_qubits: usize,
     num_classical_bits: usize,
 ) -> IrResult<()> {
     measurement
-        .validate(
-            num_qubits,
-            num_classical_bits,
-        )
-        .map_err(|error| {
-            IrError::invalid_structure(format!(
-                "invalid measurement: {}",
-                error
-            ))
-        })?;
+        .validate(num_qubits, num_classical_bits)
+        .map_err(|error| IrError::invalid_structure(format!("invalid measurement: {error}")))?;
 
     let qubits = measurement.qubits();
 
-    validate_unique_qubits(
-        "measurement",
-        &qubits,
-    )?;
+    validate_unique_qubits("measurement", &qubits)?;
 
     for qubit in qubits {
-        validate_qubit(
-            qubit,
-            num_qubits,
-        )?;
+        validate_qubit(qubit, num_qubits)?;
     }
 
-    validate_classical_bit(
-        measurement.classical_bit(),
-        num_classical_bits,
-    )?;
+    validate_classical_bit(measurement.classical_bit(), num_classical_bits)?;
 
     Ok(())
 }
@@ -665,14 +601,8 @@ pub fn validate_measurement(
 // Reset validation
 // =============================================================================
 
-fn validate_reset(
-    qubit: QubitId,
-    num_qubits: usize,
-) -> IrResult<()> {
-    validate_qubit(
-        qubit,
-        num_qubits,
-    )
+fn validate_reset(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
+    validate_qubit(qubit, num_qubits)
 }
 
 // =============================================================================
@@ -686,12 +616,13 @@ fn validate_reset(
 /// This function intentionally uses the canonical:
 ///
 /// ```text
-/// super::qubit::QubitId
+/// crate::quantum::ir::qubit::QubitId
 /// ```
-pub fn validate_qubit(
-    qubit: QubitId,
-    num_qubits: usize,
-) -> IrResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub fn validate_qubit(qubit: QubitId, num_qubits: usize) -> IrResult<()> {
     if qubit.index() >= num_qubits {
         return Err(IrError::invalid_structure(format!(
             "logical qubit {qubit} is outside logical namespace 0..{num_qubits}"
@@ -706,10 +637,11 @@ pub fn validate_qubit(
 // =============================================================================
 
 /// Validates that a classical bit belongs to the supplied classical namespace.
-pub fn validate_classical_bit(
-    bit: ClassicalBitId,
-    num_classical_bits: usize,
-) -> IrResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub fn validate_classical_bit(bit: ClassicalBitId, num_classical_bits: usize) -> IrResult<()> {
     if bit.index() >= num_classical_bits {
         return Err(IrError::invalid_structure(format!(
             "classical bit {bit} is outside classical namespace 0..{num_classical_bits}"
@@ -733,6 +665,10 @@ pub fn validate_classical_bit(
 /// The implementation uses `BTreeSet` rather than a fixed-size bitmap or
 /// vector, so validation memory is proportional to operands actually present
 /// in the operation rather than the declared machine size.
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when `validate_unique_qubits` or `validate_qubit` fails.
 pub fn validate_qubit_collection(
     operation_kind: &str,
     qubits: &[QubitId],
@@ -745,16 +681,10 @@ pub fn validate_qubit_collection(
         )));
     }
 
-    validate_unique_qubits(
-        operation_kind,
-        qubits,
-    )?;
+    validate_unique_qubits(operation_kind, qubits)?;
 
     for &qubit in qubits {
-        validate_qubit(
-            qubit,
-            num_qubits,
-        )?;
+        validate_qubit(qubit, num_qubits)?;
     }
 
     Ok(())
@@ -766,10 +696,11 @@ pub fn validate_qubit_collection(
 
 /// Validates that no logical qubit occurs more than once in one structural
 /// operand collection.
-pub fn validate_unique_qubits(
-    operation_kind: &str,
-    qubits: &[QubitId],
-) -> IrResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IrError`] when validation finds a violated invariant.
+pub fn validate_unique_qubits(operation_kind: &str, qubits: &[QubitId]) -> IrResult<()> {
     let mut seen = BTreeSet::new();
 
     for &qubit in qubits {
@@ -789,7 +720,7 @@ pub fn validate_unique_qubits(
 
 fn validate_conditional_target(
     operation: &Operation,
-    target: super::identity::OperationId,
+    target: crate::quantum::ir::identity::OperationId,
 ) -> IrResult<()> {
     if target == operation.id() {
         return Err(IrError::invalid_structure(format!(
@@ -807,9 +738,11 @@ fn validate_conditional_target(
 // Circuit-level conditional references
 // =============================================================================
 
-fn validate_conditional_targets_exist(
-    operations: &[Operation],
-) -> IrResult<()> {
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
+fn validate_conditional_targets_exist(operations: &[Operation]) -> IrResult<()> {
     let mut ids = BTreeSet::new();
 
     for operation in operations {
@@ -817,11 +750,7 @@ fn validate_conditional_targets_exist(
     }
 
     for operation in operations {
-        if let OperationBody::Conditional {
-            target,
-            ..
-        } = operation.body()
-        {
+        if let OperationBody::Conditional { target, .. } = operation.body() {
             if !ids.contains(target) {
                 return Err(IrError::invalid_structure(format!(
                     "conditional operation {} references nonexistent operation {}",
@@ -843,15 +772,16 @@ fn validate_conditional_targets_exist(
 ///
 /// This is kept separate from [`validate_circuit`] internally so the order of
 /// checks is explicit and stable.
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_circuit_complete(
-    circuit: &super::circuit::QuantumCircuit,
+    circuit: &crate::quantum::ir::circuit::QuantumCircuit,
 ) -> IrResult<()> {
-    validate_namespace_sizes(
-        circuit.num_qubits(),
-        circuit.num_classical_bits(),
-    )?;
+    validate_namespace_sizes(circuit.num_qubits(), circuit.num_classical_bits())?;
 
-    let operations = circuit.operations();
+    let operations = circuit.operation_slice();
 
     validate_unique_operation_ids(operations)?;
 
@@ -895,349 +825,189 @@ mod tests {
 
     #[test]
     fn zero_sized_namespaces_are_structurally_valid() {
-        assert!(
-            validate_namespace_sizes(0, 0).is_ok()
-        );
+        assert!(validate_namespace_sizes(0, 0).is_ok());
     }
 
     #[test]
     fn qubit_inside_namespace_is_valid() {
-        assert!(
-            validate_qubit(q(0), 1).is_ok()
-        );
+        assert!(validate_qubit(q(0), 1).is_ok());
 
-        assert!(
-            validate_qubit(q(7), 8).is_ok()
-        );
+        assert!(validate_qubit(q(7), 8).is_ok());
     }
 
     #[test]
     fn qubit_outside_namespace_is_rejected() {
-        assert!(
-            validate_qubit(q(8), 8).is_err()
-        );
+        assert!(validate_qubit(q(8), 8).is_err());
     }
 
     #[test]
     fn classical_bit_inside_namespace_is_valid() {
-        assert!(
-            validate_classical_bit(c(0), 1).is_ok()
-        );
+        assert!(validate_classical_bit(c(0), 1).is_ok());
     }
 
     #[test]
     fn classical_bit_outside_namespace_is_rejected() {
-        assert!(
-            validate_classical_bit(c(4), 4).is_err()
-        );
+        assert!(validate_classical_bit(c(4), 4).is_err());
     }
 
     #[test]
     fn duplicate_qubits_are_rejected() {
         let qubits = vec![q(0), q(1), q(0)];
 
-        assert!(
-            validate_unique_qubits(
-                "test operation",
-                &qubits,
-            )
-            .is_err()
-        );
+        assert!(validate_unique_qubits("test operation", &qubits,).is_err());
     }
 
     #[test]
     fn unique_qubits_are_accepted() {
         let qubits = vec![q(0), q(1), q(2)];
 
-        assert!(
-            validate_unique_qubits(
-                "test operation",
-                &qubits,
-            )
-            .is_ok()
-        );
+        assert!(validate_unique_qubits("test operation", &qubits,).is_ok());
     }
 
     #[test]
     fn empty_required_collection_is_rejected() {
         let qubits = Vec::new();
 
-        assert!(
-            validate_qubit_collection(
-                "barrier",
-                &qubits,
-                0,
-                true,
-            )
-            .is_err()
-        );
+        assert!(validate_qubit_collection("barrier", &qubits, 0, true,).is_err());
     }
 
     #[test]
     fn operation_ids_need_not_be_contiguous() {
         let op0 = Operation::gate(
             operation_id(10),
-            Gate::simple(
-                GateKind::X,
-                vec![q(0)],
-            )
-            .expect("valid gate"),
+            Gate::simple(GateKind::X, vec![q(0)]).expect("valid gate"),
         )
         .expect("valid operation");
 
         let op1 = Operation::gate(
             operation_id(1000),
-            Gate::simple(
-                GateKind::H,
-                vec![q(0)],
-            )
-            .expect("valid gate"),
+            Gate::simple(GateKind::H, vec![q(0)]).expect("valid gate"),
         )
         .expect("valid operation");
 
         let operations = vec![op0, op1];
 
-        assert!(
-            validate_unique_operation_ids(
-                &operations
-            )
-            .is_ok()
-        );
+        assert!(validate_unique_operation_ids(&operations).is_ok());
     }
 
     #[test]
     fn duplicate_operation_ids_are_rejected() {
         let op0 = Operation::gate(
             operation_id(1),
-            Gate::simple(
-                GateKind::X,
-                vec![q(0)],
-            )
-            .expect("valid gate"),
+            Gate::simple(GateKind::X, vec![q(0)]).expect("valid gate"),
         )
         .expect("valid operation");
 
         let op1 = Operation::gate(
             operation_id(1),
-            Gate::simple(
-                GateKind::H,
-                vec![q(0)],
-            )
-            .expect("valid gate"),
+            Gate::simple(GateKind::H, vec![q(0)]).expect("valid gate"),
         )
         .expect("valid operation");
 
         let operations = vec![op0, op1];
 
-        assert!(
-            validate_unique_operation_ids(
-                &operations
-            )
-            .is_err()
-        );
+        assert!(validate_unique_operation_ids(&operations).is_err());
     }
 
     #[test]
     fn ordinary_measurement_is_structurally_valid() {
-        let measurement =
-            Measurement::new(
-                q(0),
-                c(0),
-            );
+        let measurement = Measurement::new(q(0), c(0));
 
-        assert!(
-            validate_measurement(
-                &measurement,
-                1,
-                1,
-            )
-            .is_ok()
-        );
+        assert!(validate_measurement(&measurement, 1, 1,).is_ok());
     }
 
     #[test]
     fn measurement_with_invalid_qubit_is_rejected() {
-        let measurement =
-            Measurement::new(
-                q(2),
-                c(0),
-            );
+        let measurement = Measurement::new(q(2), c(0));
 
-        assert!(
-            validate_measurement(
-                &measurement,
-                2,
-                1,
-            )
-            .is_err()
-        );
+        assert!(validate_measurement(&measurement, 2, 1,).is_err());
     }
 
     #[test]
     fn measurement_with_invalid_classical_target_is_rejected() {
-        let measurement =
-            Measurement::new(
-                q(0),
-                c(2),
-            );
+        let measurement = Measurement::new(q(0), c(2));
 
-        assert!(
-            validate_measurement(
-                &measurement,
-                1,
-                2,
-            )
-            .is_err()
-        );
+        assert!(validate_measurement(&measurement, 1, 2,).is_err());
     }
 
     #[test]
     fn measurement_operation_is_structurally_valid() {
-        let measurement =
-            Measurement::new(
-                q(0),
-                c(0),
-            );
+        let measurement = Measurement::new(q(0), c(0));
 
         let operation =
-            Operation::measurement(
-                operation_id(0),
-                measurement,
-            )
-            .expect("valid operation");
+            Operation::measurement(operation_id(0), measurement).expect("valid operation");
 
-        assert!(
-            validate_operation(
-                &operation,
-                1,
-                1,
-            )
-            .is_ok()
-        );
+        assert!(validate_operation(&operation, 1, 1,).is_ok());
     }
 
     #[test]
     fn reset_is_valid_for_existing_qubit() {
-        let operation =
-            Operation::reset(
-                operation_id(0),
-                q(0),
-            )
-            .expect("valid reset");
+        let operation = Operation::reset(operation_id(0), q(0)).expect("valid reset");
 
-        assert!(
-            validate_operation(
-                &operation,
-                1,
-                0,
-            )
-            .is_ok()
-        );
+        assert!(validate_operation(&operation, 1, 0,).is_ok());
     }
 
     #[test]
     fn reset_outside_namespace_is_rejected() {
-        let operation =
-            Operation::reset(
-                operation_id(0),
-                q(1),
-            )
-            .expect("locally valid reset");
+        let operation = Operation::reset(operation_id(0), q(1)).expect("locally valid reset");
 
-        assert!(
-            validate_operation(
-                &operation,
-                1,
-                0,
-            )
-            .is_err()
-        );
+        assert!(validate_operation(&operation, 1, 0,).is_err());
     }
 
     #[test]
     fn circuit_conditional_reference_must_exist() {
-        let condition =
-            super::super::operation::OperationCondition::when_true(
-                c(0),
-            );
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
-        let operation =
-            Operation::new(
-                operation_id(0),
-                OperationBody::Conditional {
-                    condition,
-                    target: operation_id(99),
-                },
-            )
-            .expect("locally valid conditional");
+        let operation = Operation::new(
+            operation_id(0),
+            OperationBody::Conditional {
+                condition,
+                target: operation_id(99),
+            },
+        )
+        .expect("locally valid conditional");
 
         let operations = vec![operation];
 
-        assert!(
-            validate_conditional_targets_exist(
-                &operations
-            )
-            .is_err()
-        );
+        assert!(validate_conditional_targets_exist(&operations).is_err());
     }
 
     #[test]
     fn circuit_conditional_reference_to_existing_operation_is_valid() {
-        let target =
-            Operation::gate(
-                operation_id(10),
-                Gate::simple(
-                    GateKind::X,
-                    vec![q(0)],
-                )
-                .expect("valid gate"),
-            )
-            .expect("valid operation");
+        let target = Operation::gate(
+            operation_id(10),
+            Gate::simple(GateKind::X, vec![q(0)]).expect("valid gate"),
+        )
+        .expect("valid operation");
 
-        let condition =
-            super::super::operation::OperationCondition::when_true(
-                c(0),
-            );
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
-        let conditional =
-            Operation::new(
-                operation_id(20),
-                OperationBody::Conditional {
-                    condition,
-                    target: operation_id(10),
-                },
-            )
-            .expect("valid conditional");
+        let conditional = Operation::new(
+            operation_id(20),
+            OperationBody::Conditional {
+                condition,
+                target: operation_id(10),
+            },
+        )
+        .expect("valid conditional");
 
-        let operations =
-            vec![target, conditional];
+        let operations = vec![target, conditional];
 
-        assert!(
-            validate_conditional_targets_exist(
-                &operations
-            )
-            .is_ok()
-        );
+        assert!(validate_conditional_targets_exist(&operations).is_ok());
     }
 
     #[test]
     fn self_conditional_reference_is_rejected() {
-        let condition =
-            super::super::operation::OperationCondition::when_true(
-                c(0),
-            );
+        let condition = crate::quantum::ir::operation::OperationCondition::when_true(c(0));
 
-        let operation =
-            Operation::new(
-                operation_id(10),
-                OperationBody::Conditional {
-                    condition,
-                    target: operation_id(10),
-                },
-            );
-
-        assert!(
-            operation.is_err()
+        let operation = Operation::new(
+            operation_id(10),
+            OperationBody::Conditional {
+                condition,
+                target: operation_id(10),
+            },
         );
+
+        assert!(operation.is_err());
     }
 }

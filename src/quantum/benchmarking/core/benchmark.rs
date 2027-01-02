@@ -105,9 +105,9 @@
 //!
 //! - `config.rs` → `BenchmarkConfig`
 //! - `errors.rs` → `BenchmarkError`
-//! - `experiment.rs` → `BenchmarkExperiment`
+//! - `experiment.rs` → `Experiment`
 //! - `execution.rs` → `BenchmarkExecutor`
-//! - `observation.rs` → `BenchmarkObservationSet`
+//! - `observation.rs` → `ObservationSet`
 //! - `result.rs` → `BenchmarkResult`
 //!
 //! The benchmark protocol implementation should normally live under
@@ -161,9 +161,15 @@ use std::time::{Duration, Instant};
 
 use super::config::BenchmarkConfig;
 use super::errors::BenchmarkError;
-use super::execution::BenchmarkExecutor;
-use super::experiment::BenchmarkExperiment;
-use super::observation::BenchmarkObservationSet;
+use super::execution::{
+    BenchmarkExecutor, ExecutionObservation, ExecutionRequest, ExecutionRequestId,
+    ExecutionResponse,
+};
+use super::experiment::Experiment;
+use super::observation::{
+    BitString, CountsObservation, ExpectationValue, ExpectationValuesObservation, Observation,
+    ObservationId, ObservationPayload, ObservationSet, OutcomeCount, ProbabilityDistribution,
+};
 use super::result::BenchmarkResult;
 
 // =============================================================================
@@ -206,6 +212,10 @@ pub struct BenchmarkId(String);
 
 impl BenchmarkId {
     /// Creates a validated benchmark identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, BenchmarkError> {
         let value = value.into();
 
@@ -216,12 +226,14 @@ impl BenchmarkId {
 
     /// Returns the identifier as a string slice.
     #[inline]
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its owned string.
     #[inline]
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -263,6 +275,7 @@ pub struct BenchmarkVersion {
 impl BenchmarkVersion {
     /// Creates a semantic benchmark version.
     #[inline]
+    #[must_use]
     pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
@@ -273,6 +286,7 @@ impl BenchmarkVersion {
 
     /// Returns the version as `(major, minor, patch)`.
     #[inline]
+    #[must_use]
     pub const fn components(self) -> (u16, u16, u16) {
         (self.major, self.minor, self.patch)
     }
@@ -329,6 +343,7 @@ pub enum BenchmarkCategory {
 
 impl BenchmarkCategory {
     /// Returns a stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Device => "device",
@@ -389,6 +404,7 @@ pub enum BenchmarkPhase {
 
 impl BenchmarkPhase {
     /// Returns a stable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Created => "created",
@@ -413,6 +429,10 @@ impl BenchmarkPhase {
 /// Protocol implementations should construct this once and return a stable
 /// reference from [`Benchmark::metadata`].
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct BenchmarkMetadata {
     /// Stable benchmark identifier.
     pub id: BenchmarkId,
@@ -444,6 +464,10 @@ pub struct BenchmarkMetadata {
 
 impl BenchmarkMetadata {
     /// Creates validated benchmark metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new(
         id: BenchmarkId,
         version: BenchmarkVersion,
@@ -483,28 +507,28 @@ impl BenchmarkMetadata {
 
     /// Marks the benchmark as supporting deterministic generation.
     #[must_use]
-    pub fn with_deterministic_generation(mut self, supported: bool) -> Self {
+    pub const fn with_deterministic_generation(mut self, supported: bool) -> Self {
         self.deterministic_generation = supported;
         self
     }
 
     /// Marks the benchmark as supporting offline analysis.
     #[must_use]
-    pub fn with_offline_analysis(mut self, supported: bool) -> Self {
+    pub const fn with_offline_analysis(mut self, supported: bool) -> Self {
         self.offline_analysis = supported;
         self
     }
 
     /// Marks simulator support.
     #[must_use]
-    pub fn with_simulator_support(mut self, supported: bool) -> Self {
+    pub const fn with_simulator_support(mut self, supported: bool) -> Self {
         self.simulator_supported = supported;
         self
     }
 
     /// Marks physical-hardware support.
     #[must_use]
-    pub fn with_hardware_support(mut self, supported: bool) -> Self {
+    pub const fn with_hardware_support(mut self, supported: bool) -> Self {
         self.hardware_supported = supported;
         self
     }
@@ -546,6 +570,7 @@ impl BenchmarkLifecycle {
 
     /// Returns the current phase.
     #[inline]
+    #[must_use]
     pub const fn phase(&self) -> BenchmarkPhase {
         self.phase
     }
@@ -558,13 +583,13 @@ impl BenchmarkLifecycle {
         self.phase = phase;
 
         if self.events.len() < MAX_LIFECYCLE_EVENTS {
-            self.events
-                .push(BenchmarkLifecycleEvent { phase, elapsed });
+            self.events.push(BenchmarkLifecycleEvent { phase, elapsed });
         }
     }
 
     /// Returns the recorded lifecycle events.
     #[inline]
+    #[must_use]
     pub fn events(&self) -> &[BenchmarkLifecycleEvent] {
         &self.events
     }
@@ -597,11 +622,8 @@ pub struct BenchmarkRun {
 impl BenchmarkRun {
     /// Creates a completed run.
     #[must_use]
-    pub fn completed(result: BenchmarkResult, lifecycle: BenchmarkLifecycle) -> Self {
-        Self {
-            result,
-            lifecycle,
-        }
+    pub const fn completed(result: BenchmarkResult, lifecycle: BenchmarkLifecycle) -> Self {
+        Self { result, lifecycle }
     }
 }
 
@@ -655,6 +677,10 @@ pub trait Benchmark: Send + Sync {
     /// - reject incompatible execution requirements;
     /// - perform no external execution;
     /// - perform no irreversible mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     fn validate(&self, config: &BenchmarkConfig) -> Result<(), BenchmarkError>;
 
     /// Generates a benchmark experiment.
@@ -664,10 +690,11 @@ pub trait Benchmark: Send + Sync {
     /// generation.
     ///
     /// Generation must not communicate with hardware.
-    fn generate(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> Result<BenchmarkExperiment, BenchmarkError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
+    fn generate(&self, config: &BenchmarkConfig) -> Result<Experiment, BenchmarkError>;
 
     /// Executes an already-generated experiment through the supplied executor.
     ///
@@ -682,12 +709,16 @@ pub trait Benchmark: Send + Sync {
     /// - cancellation;
     /// - transport failures;
     /// - backend normalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the input violates this function's preconditions.
     fn execute(
         &self,
-        experiment: &BenchmarkExperiment,
+        experiment: &Experiment,
         executor: &dyn BenchmarkExecutor,
-    ) -> Result<BenchmarkObservationSet, BenchmarkError> {
-        executor.execute(experiment)
+    ) -> Result<ObservationSet, BenchmarkError> {
+        execute_experiment(experiment, executor)
     }
 
     /// Analyzes observations and produces the universal benchmark result.
@@ -695,11 +726,15 @@ pub trait Benchmark: Send + Sync {
     /// This MUST be a pure analysis operation from the benchmark's
     /// perspective: no backend execution, no hidden network access, and no
     /// mutation of global state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `generate`, `execute` or `analyze` fails.
     fn analyze(
         &self,
         config: &BenchmarkConfig,
-        experiment: &BenchmarkExperiment,
-        observations: &BenchmarkObservationSet,
+        experiment: &Experiment,
+        observations: &ObservationSet,
     ) -> Result<BenchmarkResult, BenchmarkError>;
 
     /// Runs the complete benchmark lifecycle.
@@ -709,6 +744,10 @@ pub trait Benchmark: Send + Sync {
     /// The method deliberately performs generation before executor access,
     /// allowing configuration failures and generation failures to occur
     /// without contacting hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `generate`, `execute` or `analyze` fails.
     fn run(
         &self,
         config: &BenchmarkConfig,
@@ -758,16 +797,23 @@ pub trait Benchmark: Send + Sync {
     ///
     /// A benchmark implementation that does not support offline analysis
     /// should return `BenchmarkError::UnsupportedOperation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     fn analyze_existing(
         &self,
         config: &BenchmarkConfig,
-        experiment: &BenchmarkExperiment,
-        observations: &BenchmarkObservationSet,
+        experiment: &Experiment,
+        observations: &ObservationSet,
     ) -> Result<BenchmarkResult, BenchmarkError> {
         if !self.metadata().offline_analysis {
             return Err(BenchmarkError::UnsupportedOperation {
                 operation: "offline benchmark analysis".to_owned(),
-                benchmark: self.metadata().id.as_str().to_owned(),
+                reason: format!(
+                    "benchmark '{}' does not support offline analysis",
+                    self.metadata().id.as_str()
+                ),
             });
         }
 
@@ -825,11 +871,16 @@ pub struct BenchmarkRunner;
 impl BenchmarkRunner {
     /// Creates a stateless benchmark runner.
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self
     }
 
     /// Runs one benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when a pass fails.
     #[inline]
     pub fn run(
         &self,
@@ -842,6 +893,10 @@ impl BenchmarkRunner {
 
     /// Validates a benchmark configuration without generating or executing
     /// anything.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
     #[inline]
     pub fn validate(
         &self,
@@ -852,24 +907,32 @@ impl BenchmarkRunner {
     }
 
     /// Generates a benchmark experiment without executing it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     #[inline]
     pub fn generate(
         &self,
         benchmark: &dyn Benchmark,
         config: &BenchmarkConfig,
-    ) -> Result<BenchmarkExperiment, BenchmarkError> {
+    ) -> Result<Experiment, BenchmarkError> {
         benchmark.validate(config)?;
         benchmark.generate(config)
     }
 
     /// Analyzes previously captured observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the analysis input is invalid.
     #[inline]
     pub fn analyze_existing(
         &self,
         benchmark: &dyn Benchmark,
         config: &BenchmarkConfig,
-        experiment: &BenchmarkExperiment,
-        observations: &BenchmarkObservationSet,
+        experiment: &Experiment,
+        observations: &ObservationSet,
     ) -> Result<BenchmarkResult, BenchmarkError> {
         benchmark.analyze_existing(config, experiment, observations)
     }
@@ -917,10 +980,9 @@ fn validate_identifier(value: &str) -> Result<(), BenchmarkError> {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "benchmark.id".to_owned(),
                 reason: format!(
-                    "invalid character at byte {}: benchmark identifiers may \
+                    "invalid character at byte {index}: benchmark identifiers may \
                      contain only lowercase ASCII letters, digits, '_', '-' \
-                     and '.'",
-                    index
+                     and '.'"
                 ),
             });
         }
@@ -939,10 +1001,14 @@ fn validate_result_identity(
     metadata: &BenchmarkMetadata,
     result: &BenchmarkResult,
 ) -> Result<(), BenchmarkError> {
-    if result.benchmark_id() != metadata.id.as_str() {
-        return Err(BenchmarkError::ResultIdentityMismatch {
-            expected: metadata.id.as_str().to_owned(),
-            actual: result.benchmark_id().to_owned(),
+    if result.benchmark.benchmark_id != metadata.id.as_str() {
+        return Err(BenchmarkError::ValidationFailed {
+            invariant: "result benchmark identity".to_owned(),
+            reason: format!(
+                "expected benchmark '{}', got '{}'",
+                metadata.id.as_str(),
+                result.benchmark.benchmark_id
+            ),
         });
     }
 
@@ -952,6 +1018,164 @@ fn validate_result_identity(
 // =============================================================================
 // Tests
 // =============================================================================
+
+// =============================================================================
+// Experiment execution bridge
+// =============================================================================
+
+/// Executes every circuit of an experiment through `executor`.
+///
+/// Each circuit becomes one [`ExecutionRequest`] whose identity is
+/// `<experiment>:<ordinal>`, so responses can always be traced back to the
+/// circuit that produced them. The per-circuit seed is the experiment seed
+/// offset by the circuit ordinal, which keeps replays deterministic without
+/// giving every circuit the same random stream.
+///
+/// Counts, probabilities and expectation values are converted into canonical
+/// observations. Other observation kinds are rejected rather than silently
+/// dropped, and the returned set is marked incomplete when any response was
+/// partial.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when a request cannot be built, the executor
+/// rejects or fails a request, or a response cannot be represented.
+pub fn execute_experiment(
+    experiment: &Experiment,
+    executor: &dyn BenchmarkExecutor,
+) -> Result<ObservationSet, BenchmarkError> {
+    let metadata = executor.metadata();
+    let mut observations = Vec::new();
+    let mut complete = true;
+
+    for circuit in experiment.circuits() {
+        let request_id =
+            ExecutionRequestId::new(format!("{}:{}", experiment.id(), circuit.ordinal))
+                .map_err(|error| execution_failed(metadata.backend_id.as_str(), &error))?;
+
+        let ordinal = u64::try_from(circuit.ordinal).unwrap_or(u64::MAX);
+
+        let request = ExecutionRequest::new(
+            request_id,
+            metadata.backend_id.clone(),
+            metadata.execution_mode,
+            std::sync::Arc::new(circuit.circuit.circuit().clone()),
+        )
+        .and_then(|request| request.with_shots(circuit.effective_shots(experiment.execution())))
+        .map(|request| request.with_seed(experiment.seed().value().wrapping_add(ordinal)))
+        .map_err(|error| execution_failed(metadata.backend_id.as_str(), &error))?;
+
+        executor
+            .validate(&request)
+            .map_err(|error| execution_failed(metadata.backend_id.as_str(), &error))?;
+
+        let response = executor
+            .execute(&request)
+            .map_err(|error| execution_failed(metadata.backend_id.as_str(), &error))?;
+
+        if !response.status.may_contain_observations() {
+            return Err(BenchmarkError::ExecutionFailed {
+                backend: metadata.backend_id.as_str().to_owned(),
+                operation: "execute benchmark circuit".to_owned(),
+                reason: format!(
+                    "circuit {} finished with status {:?}",
+                    circuit.ordinal, response.status
+                ),
+            });
+        }
+
+        if response.completed_shots < response.requested_shots {
+            complete = false;
+        }
+
+        convert_response(&response, circuit.ordinal, &mut observations)?;
+    }
+
+    ObservationSet::new(observations, complete).map_err(invalid_observation)
+}
+
+fn convert_response(
+    response: &ExecutionResponse,
+    ordinal: usize,
+    observations: &mut Vec<Observation>,
+) -> Result<(), BenchmarkError> {
+    let shots = u64::try_from(response.completed_shots).unwrap_or(u64::MAX);
+
+    for (index, observation) in response.observations.iter().enumerate() {
+        let payload = match observation {
+            ExecutionObservation::Counts(counts) => {
+                let mut outcomes = Vec::with_capacity(counts.len());
+
+                for (outcome, count) in counts {
+                    let bits =
+                        BitString::from_binary_string(outcome).map_err(invalid_observation)?;
+                    outcomes.push(OutcomeCount::new(
+                        bits,
+                        u64::try_from(*count).unwrap_or(u64::MAX),
+                    ));
+                }
+
+                ObservationPayload::Counts(
+                    CountsObservation::new(shots, outcomes).map_err(invalid_observation)?,
+                )
+            }
+
+            ExecutionObservation::Probabilities(probabilities) => {
+                ObservationPayload::Probabilities(
+                    ProbabilityDistribution::new(probabilities.clone(), shots)
+                        .map_err(invalid_observation)?,
+                )
+            }
+
+            ExecutionObservation::ExpectationValues(values) => {
+                let values = values
+                    .iter()
+                    .map(|(observable, value)| ExpectationValue::new(observable.clone(), *value))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(invalid_observation)?;
+
+                ObservationPayload::ExpectationValues(
+                    ExpectationValuesObservation::new(values).map_err(invalid_observation)?,
+                )
+            }
+
+            other => {
+                return Err(BenchmarkError::UnsupportedOperation {
+                    operation: "convert execution observation".to_owned(),
+                    reason: format!(
+                        "observation kind {:?} has no canonical benchmark form yet",
+                        other.kind()
+                    ),
+                });
+            }
+        };
+
+        let id = ObservationId::new(format!(
+            "{}:{ordinal}:{index}",
+            response.request_id.as_str()
+        ))
+        .map_err(invalid_observation)?;
+
+        observations.push(Observation::new(id, payload).map_err(invalid_observation)?);
+    }
+
+    Ok(())
+}
+
+fn execution_failed(backend: &str, error: &dyn fmt::Display) -> BenchmarkError {
+    BenchmarkError::ExecutionFailed {
+        backend: backend.to_owned(),
+        operation: "execute benchmark circuit".to_owned(),
+        reason: error.to_string(),
+    }
+}
+
+fn invalid_observation(error: impl fmt::Display) -> BenchmarkError {
+    BenchmarkError::InvalidObservation {
+        field: "execution response".to_owned(),
+        reason: error.to_string(),
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -1005,10 +1229,7 @@ mod tests {
             BenchmarkCategory::FaultTolerance.as_str(),
             "fault_tolerance"
         );
-        assert_eq!(
-            BenchmarkCategory::Application.as_str(),
-            "application"
-        );
+        assert_eq!(BenchmarkCategory::Application.as_str(), "application");
     }
 
     #[test]
@@ -1024,17 +1245,11 @@ mod tests {
         let mut lifecycle = BenchmarkLifecycle::new();
 
         for _ in 0..64 {
-            lifecycle.transition(
-                BenchmarkPhase::Validating,
-                Duration::from_millis(1),
-            );
+            lifecycle.transition(BenchmarkPhase::Validating, Duration::from_millis(1));
         }
 
         assert_eq!(lifecycle.phase(), BenchmarkPhase::Validating);
-        assert_eq!(
-            lifecycle.events().len(),
-            MAX_LIFECYCLE_EVENTS
-        );
+        assert_eq!(lifecycle.events().len(), MAX_LIFECYCLE_EVENTS);
     }
 
     #[test]
@@ -1092,14 +1307,8 @@ mod tests {
 
     #[test]
     fn contract_version_is_stable() {
-        assert_eq!(
-            BENCHMARK_CONTRACT_VERSION,
-            "1.0.0"
-        );
+        assert_eq!(BENCHMARK_CONTRACT_VERSION, "1.0.0");
 
-        assert_eq!(
-            BENCHMARK_COMPONENT_ID,
-            "zamani.quantum.benchmark"
-        );
+        assert_eq!(BENCHMARK_COMPONENT_ID, "zamani.quantum.benchmark");
     }
 }

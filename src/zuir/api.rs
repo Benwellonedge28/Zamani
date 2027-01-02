@@ -101,29 +101,17 @@
 //! - Public API integration tests exercise actual owning subsystems.
 //! - Formatting, compilation, tests, and Clippy pass on the supported toolchain.
 
-use crate::zuir::config::ZuirConfig;
-
 // ---------------------------------------------------------------------------
 // Public configuration and error contracts
 // ---------------------------------------------------------------------------
 
 pub use crate::zuir::config::{
-    BudgetKind,
-    CompatibilityPolicy,
-    DiagnosticLimitPolicy,
-    ExtensionPolicy,
-    VerificationPolicy,
-    WorkBudget,
-    ZuirConfig,
+    BudgetKind, CompatibilityPolicy, DiagnosticLimitPolicy, ExtensionPolicy, VerificationPolicy,
+    WorkBudget, ZuirConfig,
 };
 
 pub use crate::zuir::errors::{
-    ErrorPhase,
-    ErrorSubject,
-    ZuirError,
-    ZuirErrorCode,
-    ZuirErrorKind,
-    ZuirResult,
+    ErrorPhase, ErrorSubject, ZuirError, ZuirErrorCode, ZuirErrorKind, ZuirResult,
 };
 
 // ---------------------------------------------------------------------------
@@ -164,6 +152,10 @@ impl ZuirApi {
     ///
     /// Configuration is validated before the facade is returned. No
     /// compilation or IR-processing work is started by this constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate` fails.
     pub fn with_config(config: ZuirConfig) -> ZuirResult<Self> {
         config.validate()?;
         Ok(Self { config })
@@ -179,6 +171,10 @@ impl ZuirApi {
     ///
     /// This method is useful when a caller wants to validate its configuration
     /// immediately before handing it to another subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when validation finds a violated invariant.
     pub fn validate_config(&self) -> ZuirResult<()> {
         self.config.validate()
     }
@@ -196,19 +192,18 @@ impl ZuirApi {
     ///
     /// If the closure returns an error, its kind, message, and existing
     /// context are retained; an API-operation note is added.
-    pub fn run<T, F>(
-        &self,
-        operation: &str,
-        action: F,
-    ) -> ZuirResult<T>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_request` fails.
+    pub fn run<T, F>(&self, operation: &str, action: F) -> ZuirResult<T>
     where
         F: FnOnce(&ZuirConfig) -> ZuirResult<T>,
     {
         self.validate_request(operation)?;
 
-        action(&self.config).map_err(|error| {
-            error.with_note(format!("ZUIR API operation: {operation}"))
-        })
+        action(&self.config)
+            .map_err(|error| error.with_note(format!("ZUIR API operation: {operation}")))
     }
 
     /// Execute work with a fallback error phase.
@@ -219,12 +214,11 @@ impl ZuirApi {
     ///
     /// Prefer [`Self::run`] when the delegated subsystem already reports
     /// precise error phases.
-    pub fn run_in_phase<T, F>(
-        &self,
-        phase: ErrorPhase,
-        operation: &str,
-        action: F,
-    ) -> ZuirResult<T>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_request` fails.
+    pub fn run_in_phase<T, F>(&self, phase: ErrorPhase, operation: &str, action: F) -> ZuirResult<T>
     where
         F: FnOnce(&ZuirConfig) -> ZuirResult<T>,
     {
@@ -245,6 +239,10 @@ impl ZuirApi {
     ///
     /// This method is public so adapters can apply the same boundary checks
     /// before performing setup that precedes a call to [`Self::run`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZuirError`] when `validate_operation_label` fails.
     pub fn validate_request(&self, operation: &str) -> ZuirResult<()> {
         validate_operation_label(operation)?;
 
@@ -275,6 +273,10 @@ impl From<ZuirConfig> for ZuirApi {
 // ---------------------------------------------------------------------------
 
 /// Validate a configuration without retaining an API facade.
+///
+/// # Errors
+///
+/// Returns a [`ZuirError`] when validation finds a violated invariant.
 pub fn validate_config(config: &ZuirConfig) -> ZuirResult<()> {
     config.validate()
 }
@@ -283,6 +285,10 @@ pub fn validate_config(config: &ZuirConfig) -> ZuirResult<()> {
 ///
 /// The label is diagnostic context only. It does not select a backend,
 /// authorize an extension, or grant permission to execute an operation.
+///
+/// # Errors
+///
+/// Returns a [`ZuirError`] when validation finds a violated invariant.
 pub fn validate_operation_label(operation: &str) -> ZuirResult<()> {
     if operation.trim().is_empty() {
         return Err(api_input_error(
@@ -338,10 +344,7 @@ mod tests {
 
         let result = api.run("test.operation", |config| {
             assert!(config.deterministic());
-            assert_eq!(
-                config.verification_policy(),
-                VerificationPolicy::Standard
-            );
+            assert_eq!(config.verification_policy(), VerificationPolicy::Standard);
             Ok(42_u64)
         });
 
@@ -399,50 +402,36 @@ mod tests {
     fn run_in_phase_adds_a_phase_when_the_error_has_none() {
         let api = ZuirApi::default();
 
-        let result: ZuirResult<()> = api.run_in_phase(
-            ErrorPhase::Verification,
-            "test.verification",
-            |_config| {
+        let result: ZuirResult<()> =
+            api.run_in_phase(ErrorPhase::Verification, "test.verification", |_config| {
                 Err(ZuirError::new(
                     ZuirErrorKind::VerificationFailed,
                     "verification failed",
                 ))
-            },
-        );
+            });
 
         let error = result.expect_err("verification should fail");
 
         assert_eq!(error.kind(), ZuirErrorKind::VerificationFailed);
-        assert_eq!(
-            error.context().phase(),
-            Some(ErrorPhase::Verification)
-        );
+        assert_eq!(error.context().phase(), Some(ErrorPhase::Verification));
     }
 
     #[test]
     fn run_in_phase_preserves_an_existing_precise_phase() {
         let api = ZuirApi::default();
 
-        let result: ZuirResult<()> = api.run_in_phase(
-            ErrorPhase::Verification,
-            "test.serialization",
-            |_config| {
-                Err(
-                    ZuirError::new(
-                        ZuirErrorKind::UnsupportedVersion,
-                        "unsupported serialized version",
-                    )
-                    .with_phase(ErrorPhase::Deserialization),
+        let result: ZuirResult<()> =
+            api.run_in_phase(ErrorPhase::Verification, "test.serialization", |_config| {
+                Err(ZuirError::new(
+                    ZuirErrorKind::UnsupportedVersion,
+                    "unsupported serialized version",
                 )
-            },
-        );
+                .with_phase(ErrorPhase::Deserialization))
+            });
 
         let error = result.expect_err("the unsupported version must fail");
 
-        assert_eq!(
-            error.context().phase(),
-            Some(ErrorPhase::Deserialization)
-        );
+        assert_eq!(error.context().phase(), Some(ErrorPhase::Deserialization));
     }
 
     #[test]
@@ -459,16 +448,11 @@ mod tests {
     fn absent_budgets_do_not_impose_hardware_capacity_limits() {
         let api = ZuirApi::default();
 
-        assert!(
-            api.config()
-                .budget(&BudgetKind::IrEntities)
-                .is_unlimited()
-        );
-        assert!(
-            api.config()
-                .budget(&BudgetKind::SerializedBytes)
-                .is_unlimited()
-        );
+        assert!(api.config().budget(&BudgetKind::IrEntities).is_unlimited());
+        assert!(api
+            .config()
+            .budget(&BudgetKind::SerializedBytes)
+            .is_unlimited());
     }
 
     #[test]

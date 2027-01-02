@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -152,24 +151,16 @@ pub enum MetadataError {
     },
 
     /// A key cannot be represented in the namespaced storage format.
-    InvalidStorageKey {
-        value: String,
-    },
+    InvalidStorageKey { value: String },
 
     /// A metadata entry already exists with a different value.
-    ConflictingValue {
-        key: String,
-    },
+    ConflictingValue { key: String },
 
     /// A metadata value could not be serialized.
-    Serialization {
-        message: String,
-    },
+    Serialization { message: String },
 
     /// A metadata value could not be deserialized.
-    Deserialization {
-        message: String,
-    },
+    Deserialization { message: String },
 }
 
 impl fmt::Display for MetadataError {
@@ -180,38 +171,23 @@ impl fmt::Display for MetadataError {
                 value,
                 reason,
             } => {
-                write!(
-                    f,
-                    "invalid metadata {field} `{value}`: {reason}"
-                )
+                write!(f, "invalid metadata {field} `{value}`: {reason}")
             }
 
             Self::InvalidStorageKey { value } => {
-                write!(
-                    f,
-                    "invalid namespaced metadata storage key `{value}`"
-                )
+                write!(f, "invalid namespaced metadata storage key `{value}`")
             }
 
             Self::ConflictingValue { key } => {
-                write!(
-                    f,
-                    "conflicting metadata value for key `{key}`"
-                )
+                write!(f, "conflicting metadata value for key `{key}`")
             }
 
             Self::Serialization { message } => {
-                write!(
-                    f,
-                    "metadata serialization failed: {message}"
-                )
+                write!(f, "metadata serialization failed: {message}")
             }
 
             Self::Deserialization { message } => {
-                write!(
-                    f,
-                    "metadata deserialization failed: {message}"
-                )
+                write!(f, "metadata deserialization failed: {message}")
             }
         }
     }
@@ -234,10 +210,7 @@ pub type MetadataResult<T> = Result<T, MetadataError>;
 ///
 /// The colon character is reserved as the separator between
 /// a metadata namespace and its key.
-fn validate_component(
-    value: &str,
-    field: &'static str,
-) -> MetadataResult<()> {
+fn validate_component(value: &str, field: &'static str) -> MetadataResult<()> {
     if value.is_empty() {
         return Err(MetadataError::InvalidIdentifier {
             field,
@@ -250,8 +223,7 @@ fn validate_component(
         return Err(MetadataError::InvalidIdentifier {
             field,
             value: value.to_owned(),
-            reason: "leading or trailing whitespace is forbidden"
-                .to_owned(),
+            reason: "leading or trailing whitespace is forbidden".to_owned(),
         });
     }
 
@@ -370,10 +342,7 @@ pub struct MetadataKey {
 
 impl MetadataKey {
     /// Creates a namespaced metadata key.
-    pub fn new(
-        namespace: MetadataNamespace,
-        name: impl Into<String>,
-    ) -> MetadataResult<Self> {
+    pub fn new(namespace: MetadataNamespace, name: impl Into<String>) -> MetadataResult<Self> {
         let name = name.into();
 
         validate_component(&name, "key")?;
@@ -452,10 +421,7 @@ impl MetadataAccess {
     }
 
     /// Retrieves a string value.
-    pub fn get_text<'a>(
-        metadata: &'a ArtifactMetadata,
-        key: &MetadataKey,
-    ) -> Option<&'a str> {
+    pub fn get_text<'a>(metadata: &'a ArtifactMetadata, key: &MetadataKey) -> Option<&'a str> {
         metadata.get(&key.storage_key())
     }
 
@@ -468,11 +434,10 @@ impl MetadataAccess {
         key: &MetadataKey,
         value: &serde_json::Value,
     ) -> MetadataResult<Option<String>> {
-        let encoded = serde_json::to_string(value).map_err(|error| {
-            MetadataError::Serialization {
+        let encoded =
+            serde_json::to_string(value).map_err(|error| MetadataError::Serialization {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         Self::insert_text(metadata, key, encoded)
     }
@@ -486,28 +451,21 @@ impl MetadataAccess {
             return Ok(None);
         };
 
-        let parsed = serde_json::from_str(value).map_err(|error| {
-            MetadataError::Deserialization {
+        let parsed =
+            serde_json::from_str(value).map_err(|error| MetadataError::Deserialization {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         Ok(Some(parsed))
     }
 
     /// Removes a namespaced metadata value.
-    pub fn remove(
-        metadata: &mut ArtifactMetadata,
-        key: &MetadataKey,
-    ) -> Option<String> {
+    pub fn remove(metadata: &mut ArtifactMetadata, key: &MetadataKey) -> Option<String> {
         metadata.remove(&key.storage_key())
     }
 
     /// Checks whether a namespaced metadata value exists.
-    pub fn contains(
-        metadata: &ArtifactMetadata,
-        key: &MetadataKey,
-    ) -> bool {
+    pub fn contains(metadata: &ArtifactMetadata, key: &MetadataKey) -> bool {
         metadata.get(&key.storage_key()).is_some()
     }
 }
@@ -548,30 +506,21 @@ impl MetadataValidationPolicy {
 
     /// Sets an optional metadata-entry budget.
     #[must_use]
-    pub fn with_max_entries(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub fn with_max_entries(mut self, limit: Option<usize>) -> Self {
         self.max_entries = limit;
         self
     }
 
     /// Sets an optional storage-key byte budget.
     #[must_use]
-    pub fn with_max_key_bytes(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub fn with_max_key_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_key_bytes = limit;
         self
     }
 
     /// Sets an optional value byte budget.
     #[must_use]
-    pub fn with_max_value_bytes(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub fn with_max_value_bytes(mut self, limit: Option<usize>) -> Self {
         self.max_value_bytes = limit;
         self
     }
@@ -592,10 +541,7 @@ impl MetadataValidationPolicy {
 
     /// Requires every metadata key to use `namespace:key` form.
     #[must_use]
-    pub fn requiring_namespaced_keys(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub fn requiring_namespaced_keys(mut self, required: bool) -> Self {
         self.require_namespaced_keys = required;
         self
     }
@@ -723,9 +669,7 @@ impl MetadataValidationReport {
     pub fn error_count(&self) -> usize {
         self.issues
             .iter()
-            .filter(|issue| {
-                issue.severity() == MetadataIssueSeverity::Error
-            })
+            .filter(|issue| issue.severity() == MetadataIssueSeverity::Error)
             .count()
     }
 
@@ -733,9 +677,7 @@ impl MetadataValidationReport {
     pub fn warning_count(&self) -> usize {
         self.issues
             .iter()
-            .filter(|issue| {
-                issue.severity() == MetadataIssueSeverity::Warning
-            })
+            .filter(|issue| issue.severity() == MetadataIssueSeverity::Warning)
             .count()
     }
 }
@@ -985,8 +927,7 @@ mod tests {
         let original = key("zamani.compiler", "optimization");
 
         let encoded = original.storage_key();
-        let decoded = MetadataKey::parse(&encoded)
-            .expect("valid storage key");
+        let decoded = MetadataKey::parse(&encoded).expect("valid storage key");
 
         assert_eq!(original, decoded);
     }
@@ -998,8 +939,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_key() {
-        let namespace = MetadataNamespace::new("zamani.compiler")
-            .expect("valid namespace");
+        let namespace = MetadataNamespace::new("zamani.compiler").expect("valid namespace");
 
         assert!(MetadataKey::new(namespace, "").is_err());
     }
@@ -1008,18 +948,14 @@ mod tests {
     fn rejects_reserved_separator_inside_components() {
         assert!(MetadataNamespace::new("zamani:compiler").is_err());
 
-        let namespace = MetadataNamespace::new("zamani.compiler")
-            .expect("valid namespace");
+        let namespace = MetadataNamespace::new("zamani.compiler").expect("valid namespace");
 
         assert!(MetadataKey::new(namespace, "build:mode").is_err());
     }
 
     #[test]
     fn supports_future_namespaces() {
-        let future = key(
-            "future.photonic.computing",
-            "realization",
-        );
+        let future = key("future.photonic.computing", "realization");
 
         assert_eq!(
             future.storage_key(),
@@ -1031,17 +967,10 @@ mod tests {
     fn typed_text_access_uses_canonical_storage() {
         let mut metadata = ArtifactMetadata::new();
 
-        let metadata_key = key(
-            ARTIFACT_METADATA_NAMESPACE,
-            "description",
-        );
+        let metadata_key = key(ARTIFACT_METADATA_NAMESPACE, "description");
 
-        MetadataAccess::insert_text(
-            &mut metadata,
-            &metadata_key,
-            "Portable artifact",
-        )
-        .expect("insert succeeds");
+        MetadataAccess::insert_text(&mut metadata, &metadata_key, "Portable artifact")
+            .expect("insert succeeds");
 
         assert_eq!(
             MetadataAccess::get_text(&metadata, &metadata_key),
@@ -1055,10 +984,7 @@ mod tests {
     fn json_values_round_trip() {
         let mut metadata = ArtifactMetadata::new();
 
-        let metadata_key = key(
-            ARTIFACT_METADATA_NAMESPACE,
-            "custom-properties",
-        );
+        let metadata_key = key(ARTIFACT_METADATA_NAMESPACE, "custom-properties");
 
         let original = serde_json::json!({
             "enabled": true,
@@ -1066,19 +992,12 @@ mod tests {
             "description": "future extension"
         });
 
-        MetadataAccess::insert_json(
-            &mut metadata,
-            &metadata_key,
-            &original,
-        )
-        .expect("JSON insertion succeeds");
+        MetadataAccess::insert_json(&mut metadata, &metadata_key, &original)
+            .expect("JSON insertion succeeds");
 
-        let restored = MetadataAccess::get_json(
-            &metadata,
-            &metadata_key,
-        )
-        .expect("JSON retrieval succeeds")
-        .expect("value exists");
+        let restored = MetadataAccess::get_json(&metadata, &metadata_key)
+            .expect("JSON retrieval succeeds")
+            .expect("value exists");
 
         assert_eq!(restored, original);
     }
@@ -1087,14 +1006,10 @@ mod tests {
     fn missing_json_value_returns_none() {
         let metadata = ArtifactMetadata::new();
 
-        let metadata_key = key(
-            ARTIFACT_METADATA_NAMESPACE,
-            "missing",
-        );
+        let metadata_key = key(ARTIFACT_METADATA_NAMESPACE, "missing");
 
         assert_eq!(
-            MetadataAccess::get_json(&metadata, &metadata_key)
-                .expect("lookup succeeds"),
+            MetadataAccess::get_json(&metadata, &metadata_key).expect("lookup succeeds"),
             None
         );
     }
@@ -1107,10 +1022,7 @@ mod tests {
             .insert("legacy-key", "legacy-value")
             .expect("legacy key is accepted by canonical storage");
 
-        let report = validate_metadata(
-            &metadata,
-            &MetadataValidationPolicy::default(),
-        );
+        let report = validate_metadata(&metadata, &MetadataValidationPolicy::default());
 
         assert!(report.is_valid());
         assert_eq!(report.warning_count(), 1);
@@ -1124,8 +1036,7 @@ mod tests {
             .insert("legacy-key", "legacy-value")
             .expect("legacy key is accepted by canonical storage");
 
-        let policy = MetadataValidationPolicy::unrestricted()
-            .requiring_namespaced_keys(true);
+        let policy = MetadataValidationPolicy::unrestricted().requiring_namespaced_keys(true);
 
         let report = validate_metadata(&metadata, &policy);
 
@@ -1137,23 +1048,19 @@ mod tests {
     fn validates_entry_budget() {
         let mut metadata = ArtifactMetadata::new();
 
-        metadata
-            .insert("one", "1")
-            .expect("insert succeeds");
+        metadata.insert("one", "1").expect("insert succeeds");
 
-        metadata
-            .insert("two", "2")
-            .expect("insert succeeds");
+        metadata.insert("two", "2").expect("insert succeeds");
 
-        let policy = MetadataValidationPolicy::unrestricted()
-            .with_max_entries(Some(1));
+        let policy = MetadataValidationPolicy::unrestricted().with_max_entries(Some(1));
 
         let report = validate_metadata(&metadata, &policy);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == &MetadataIssueKind::EntryBudgetExceeded
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == &MetadataIssueKind::EntryBudgetExceeded }));
     }
 
     #[test]
@@ -1164,15 +1071,15 @@ mod tests {
             .insert("description", "a longer description")
             .expect("insert succeeds");
 
-        let policy = MetadataValidationPolicy::unrestricted()
-            .with_max_value_bytes(Some(5));
+        let policy = MetadataValidationPolicy::unrestricted().with_max_value_bytes(Some(5));
 
         let report = validate_metadata(&metadata, &policy);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == &MetadataIssueKind::ValueBudgetExceeded
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == &MetadataIssueKind::ValueBudgetExceeded }));
     }
 
     #[test]
@@ -1181,27 +1088,22 @@ mod tests {
 
         let metadata_key = key("zamani.compiler", "mode");
 
-        MetadataAccess::insert_text(
-            &mut metadata,
-            &metadata_key,
-            "release",
-        )
-        .expect("insert succeeds");
+        MetadataAccess::insert_text(&mut metadata, &metadata_key, "release")
+            .expect("insert succeeds");
 
-        let allowed = BTreeSet::from([
-            MetadataNamespace::new("zamani.artifact")
-                .expect("valid namespace"),
-        ]);
+        let allowed =
+            BTreeSet::from([MetadataNamespace::new("zamani.artifact").expect("valid namespace")]);
 
-        let policy = MetadataValidationPolicy::unrestricted()
-            .with_allowed_namespaces(Some(allowed));
+        let policy =
+            MetadataValidationPolicy::unrestricted().with_allowed_namespaces(Some(allowed));
 
         let report = validate_metadata(&metadata, &policy);
 
         assert!(!report.is_valid());
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind() == &MetadataIssueKind::NamespaceNotAllowed
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind() == &MetadataIssueKind::NamespaceNotAllowed }));
     }
 
     #[test]
@@ -1213,9 +1115,7 @@ mod tests {
             .insert("existing", "one")
             .expect("insert succeeds");
 
-        source
-            .insert("new", "two")
-            .expect("insert succeeds");
+        source.insert("new", "two").expect("insert succeeds");
 
         let report = merge_metadata(
             &mut destination,
@@ -1237,9 +1137,7 @@ mod tests {
             .insert("conflict", "old")
             .expect("insert succeeds");
 
-        source
-            .insert("another", "new")
-            .expect("insert succeeds");
+        source.insert("another", "new").expect("insert succeeds");
 
         source
             .insert("conflict", "different")
@@ -1266,9 +1164,7 @@ mod tests {
             .insert("mode", "debug")
             .expect("insert succeeds");
 
-        source
-            .insert("mode", "release")
-            .expect("insert succeeds");
+        source.insert("mode", "release").expect("insert succeeds");
 
         let report = merge_metadata(
             &mut destination,
@@ -1290,9 +1186,7 @@ mod tests {
             .insert("mode", "debug")
             .expect("insert succeeds");
 
-        source
-            .insert("mode", "release")
-            .expect("insert succeeds");
+        source.insert("mode", "release").expect("insert succeeds");
 
         let report = merge_metadata(
             &mut destination,
@@ -1307,19 +1201,12 @@ mod tests {
 
     #[test]
     fn no_fixed_identifier_length_is_imposed() {
-        let long_namespace = format!(
-            "future.{}",
-            "extension".repeat(512)
-        );
+        let long_namespace = format!("future.{}", "extension".repeat(512));
 
         let namespace = MetadataNamespace::new(long_namespace.clone())
             .expect("no arbitrary namespace length limit");
 
-        let metadata_key = MetadataKey::new(
-            namespace,
-            "descriptor",
-        )
-        .expect("valid metadata key");
+        let metadata_key = MetadataKey::new(namespace, "descriptor").expect("valid metadata key");
 
         assert!(metadata_key.storage_key().starts_with(&long_namespace));
     }

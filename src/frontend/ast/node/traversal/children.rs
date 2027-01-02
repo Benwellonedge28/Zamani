@@ -480,10 +480,11 @@ pub trait AstChildrenProvider {
     ///
     /// Returning an error means the provider could not enumerate the requested
     /// node's children.
-    fn children<'a>(
-        &'a self,
-        node_id: NodeId,
-    ) -> Result<Self::Children<'a>, Self::Error>;
+    ///
+    /// # Errors
+    ///
+    /// Returns the provider's own error when it cannot supply the node or its children.
+    fn children(&self, node_id: NodeId) -> Result<Self::Children<'_>, Self::Error>;
 }
 
 // =============================================================================
@@ -565,11 +566,8 @@ impl fmt::Display for ChildCursorError {
                 )
             }
 
-            Self::CountOverflow => {
-                formatter.write_str(
-                    "AST child enumeration count exceeded host usize representation",
-                )
-            }
+            Self::CountOverflow => formatter
+                .write_str("AST child enumeration count exceeded host usize representation"),
         }
     }
 }
@@ -637,7 +635,7 @@ where
     /// the provider.
     #[inline]
     #[must_use]
-    pub fn new(iterator: I) -> Self {
+    pub const fn new(iterator: I) -> Self {
         Self {
             iterator,
             enumeration: ChildEnumeration::new(),
@@ -650,10 +648,7 @@ where
     /// A limit of `Some(0)` means that no child may be yielded.
     #[inline]
     #[must_use]
-    pub const fn with_maximum(
-        iterator: I,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_maximum(iterator: I, maximum: Option<usize>) -> Self {
         Self {
             iterator,
             enumeration: ChildEnumeration::new(),
@@ -694,9 +689,11 @@ where
     /// fail while producing children should encode that failure at the
     /// provider boundary before constructing the cursor, or use a dedicated
     /// fallible iterator adapter in their storage layer.
-    pub fn next_child(
-        &mut self,
-    ) -> Result<Option<NodeId>, ChildCursorError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChildCursorError`] when: the host `usize` representation cannot represent another child count.
+    pub fn next_child(&mut self) -> Result<Option<NodeId>, ChildCursorError> {
         if let Some(maximum) = self.maximum {
             if self.enumeration.yielded() >= maximum {
                 return Ok(None);
@@ -747,18 +744,14 @@ where
     fn size_hint(&self) -> (usize, Option<usize>) {
         let (lower, upper) = self.iterator.size_hint();
 
-        match self.maximum {
-            None => (lower, upper),
+        self.maximum.map_or((lower, upper), |maximum| {
+            let remaining = maximum.saturating_sub(self.enumeration.yielded());
 
-            Some(maximum) => {
-                let remaining = maximum.saturating_sub(self.enumeration.yielded());
-
-                let lower = lower.min(remaining);
-                let upper = upper.map(|value| value.min(remaining));
-
-                (lower, upper)
-            }
-        }
+            (
+                lower.min(remaining),
+                upper.map(|value| value.min(remaining)),
+            )
+        })
     }
 }
 
@@ -779,9 +772,7 @@ where
 /// ```
 #[inline]
 #[must_use]
-pub fn child_cursor<I>(
-    iterator: I,
-) -> ChildCursor<I>
+pub const fn child_cursor<I>(iterator: I) -> ChildCursor<I>
 where
     I: Iterator<Item = NodeId>,
 {
@@ -793,10 +784,7 @@ where
 /// The maximum is an operational safety policy. It is not a language limit.
 #[inline]
 #[must_use]
-pub fn child_cursor_with_maximum<I>(
-    iterator: I,
-    maximum: Option<usize>,
-) -> ChildCursor<I>
+pub const fn child_cursor_with_maximum<I>(iterator: I, maximum: Option<usize>) -> ChildCursor<I>
 where
     I: Iterator<Item = NodeId>,
 {
@@ -809,7 +797,7 @@ where
 ///
 /// It is intentionally allocation-free.
 #[inline]
-pub fn no_children() -> std::iter::Empty<NodeId> {
+pub const fn no_children() -> std::iter::Empty<NodeId> {
     std::iter::empty()
 }
 
@@ -821,8 +809,12 @@ pub fn no_children() -> std::iter::Empty<NodeId> {
 mod tests {
     use super::*;
 
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
+
     fn id(value: u64) -> NodeId {
-        NodeId::from_u64(value)
+        nid(value)
     }
 
     #[test]
@@ -835,12 +827,7 @@ mod tests {
 
     #[test]
     fn cursor_preserves_provider_order() {
-        let children = [
-            id(1),
-            id(2),
-            id(3),
-            id(4),
-        ];
+        let children = [id(1), id(2), id(3), id(4)];
 
         let mut cursor = ChildCursor::new(children.into_iter());
 
@@ -855,32 +842,20 @@ mod tests {
 
     #[test]
     fn cursor_does_not_deduplicate_children() {
-        let children = [
-            id(7),
-            id(7),
-            id(9),
-        ];
+        let children = [id(7), id(7), id(9)];
 
         let collected: Vec<_> = ChildCursor::new(children.into_iter())
             .map(|result| result.expect("cursor must succeed"))
             .collect();
 
-        assert_eq!(
-            collected,
-            vec![id(7), id(7), id(9)]
-        );
+        assert_eq!(collected, vec![id(7), id(7), id(9)]);
     }
 
     #[test]
     fn cursor_can_be_bounded_by_caller_policy() {
-        let children = [
-            id(1),
-            id(2),
-            id(3),
-        ];
+        let children = [id(1), id(2), id(3)];
 
-        let mut cursor =
-            ChildCursor::with_maximum(children.into_iter(), Some(2));
+        let mut cursor = ChildCursor::with_maximum(children.into_iter(), Some(2));
 
         assert_eq!(cursor.next_child(), Ok(Some(id(1))));
         assert_eq!(cursor.next_child(), Ok(Some(id(2))));
@@ -893,15 +868,12 @@ mod tests {
 
     #[test]
     fn unlimited_cursor_has_no_artificial_limit() {
-        let children = (0_u64..10_000).map(NodeId::from_u64);
+        let children = (1_u64..=10_000).map(nid);
 
         let mut cursor = ChildCursor::new(children);
 
-        for expected in 0_u64..10_000 {
-            assert_eq!(
-                cursor.next_child(),
-                Ok(Some(id(expected)))
-            );
+        for expected in 1_u64..=10_000 {
+            assert_eq!(cursor.next_child(), Ok(Some(id(expected))));
         }
 
         assert_eq!(cursor.next_child(), Ok(None));
@@ -910,31 +882,18 @@ mod tests {
 
     #[test]
     fn iterator_adapter_preserves_results() {
-        let children = [
-            id(10),
-            id(20),
-            id(30),
-        ];
+        let children = [id(10), id(20), id(30)];
 
-        let collected: Vec<_> =
-            ChildCursor::new(children.into_iter()).collect();
+        let collected: Vec<_> = ChildCursor::new(children.into_iter()).collect();
 
-        assert_eq!(
-            collected,
-            vec![
-                Ok(id(10)),
-                Ok(id(20)),
-                Ok(id(30)),
-            ]
-        );
+        assert_eq!(collected, vec![Ok(id(10)), Ok(id(20)), Ok(id(30)),]);
     }
 
     #[test]
     fn size_hint_respects_explicit_limit() {
         let children = [id(1), id(2), id(3), id(4)];
 
-        let mut cursor =
-            ChildCursor::with_maximum(children.into_iter(), Some(2));
+        let mut cursor = ChildCursor::with_maximum(children.into_iter(), Some(2));
 
         assert_eq!(cursor.size_hint(), (2, Some(2)));
 

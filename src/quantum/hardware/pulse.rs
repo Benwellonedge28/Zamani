@@ -317,18 +317,7 @@ pub const MAX_CUSTOM_CHANNEL_KIND_LENGTH: usize = 128;
 // =============================================================================
 
 /// Non-negative integer number of pulse-clock ticks.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PulseTicks(u64);
 
@@ -337,16 +326,19 @@ impl PulseTicks {
     pub const ZERO: Self = Self(0);
 
     /// Creates a tick count.
+    #[must_use]
     pub const fn new(ticks: u64) -> Self {
         Self(ticks)
     }
 
     /// Returns the underlying tick count.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Checked addition.
+    #[must_use]
     pub const fn checked_add(self, other: Self) -> Option<Self> {
         match self.0.checked_add(other.0) {
             Some(value) => Some(Self(value)),
@@ -355,6 +347,7 @@ impl PulseTicks {
     }
 
     /// Checked multiplication.
+    #[must_use]
     pub const fn checked_mul(self, other: u64) -> Option<Self> {
         match self.0.checked_mul(other) {
             Some(value) => Some(Self(value)),
@@ -363,6 +356,7 @@ impl PulseTicks {
     }
 
     /// Returns whether this duration is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
@@ -378,31 +372,26 @@ impl fmt::Display for PulseTicks {
 ///
 /// Frequency is represented as `f64` because physical control systems commonly
 /// expose fractional frequencies. Validation rejects NaN and infinities.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FrequencyHz(f64);
 
 impl FrequencyHz {
     /// Creates a validated frequency.
-    pub fn new(value_hz: f64) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid frequency.
+    pub const fn new(value_hz: f64) -> Result<Self, PulseError> {
         if !value_hz.is_finite() {
-            return Err(PulseError::InvalidFrequency {
-                value_hz,
-            });
+            return Err(PulseError::InvalidFrequency { value_hz });
         }
 
         Ok(Self(value_hz))
     }
 
     /// Returns the frequency in hertz.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.0
     }
@@ -415,21 +404,17 @@ impl fmt::Display for FrequencyHz {
 }
 
 /// Phase in radians.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct PhaseRadians(f64);
 
 impl PhaseRadians {
     /// Creates a validated phase.
-    pub fn new(value: f64) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid phase.
+    pub const fn new(value: f64) -> Result<Self, PulseError> {
         if !value.is_finite() {
             return Err(PulseError::InvalidPhase { value });
         }
@@ -438,6 +423,7 @@ impl PhaseRadians {
     }
 
     /// Returns the phase in radians.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.0
     }
@@ -450,31 +436,26 @@ impl fmt::Display for PhaseRadians {
 }
 
 /// Sample rate in samples/second.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, PartialOrd, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct SampleRateHz(f64);
 
 impl SampleRateHz {
     /// Creates a positive finite sample rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid sample rate.
     pub fn new(value_hz: f64) -> Result<Self, PulseError> {
         if !value_hz.is_finite() || value_hz <= 0.0 {
-            return Err(PulseError::InvalidSampleRate {
-                value_hz,
-            });
+            return Err(PulseError::InvalidSampleRate { value_hz });
         }
 
         Ok(Self(value_hz))
     }
 
     /// Returns samples/second.
+    #[must_use]
     pub const fn get(self) -> f64 {
         self.0
     }
@@ -495,7 +476,11 @@ pub struct PulseClock {
 
 impl PulseClock {
     /// Creates a clock.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid clock granularity.
+    pub const fn new(
         sample_rate: SampleRateHz,
         granularity_ticks: u64,
     ) -> Result<Self, PulseError> {
@@ -510,11 +495,17 @@ impl PulseClock {
     }
 
     /// Returns the duration of one tick in seconds.
+    #[must_use]
     pub fn tick_seconds(self) -> f64 {
         1.0 / self.sample_rate.get()
     }
 
     /// Converts ticks into seconds.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn ticks_to_seconds(self, ticks: PulseTicks) -> f64 {
         ticks.get() as f64 / self.sample_rate.get()
     }
@@ -527,14 +518,7 @@ impl PulseClock {
 /// Complex IQ sample.
 ///
 /// `i` is the in-phase component and `q` is the quadrature component.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct IQSample {
     /// In-phase component.
     pub i: f64,
@@ -545,7 +529,11 @@ pub struct IQSample {
 
 impl IQSample {
     /// Creates a validated IQ sample.
-    pub fn new(i: f64, q: f64) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid sample component.
+    pub const fn new(i: f64, q: f64) -> Result<Self, PulseError> {
         if !i.is_finite() {
             return Err(PulseError::InvalidSampleComponent {
                 component: "i",
@@ -564,20 +552,23 @@ impl IQSample {
     }
 
     /// Zero-valued IQ sample.
+    #[must_use]
     pub const fn zero() -> Self {
         Self { i: 0.0, q: 0.0 }
     }
 
     /// Magnitude of the complex sample.
+    #[must_use]
     pub fn magnitude(self) -> f64 {
         self.i.hypot(self.q)
     }
 
     /// Validates the sample against optional amplitude limits.
-    pub fn validate(
-        self,
-        limits: Option<AmplitudeLimits>,
-    ) -> Result<(), PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `validate_magnitude` fails.
+    pub fn validate(self, limits: Option<AmplitudeLimits>) -> Result<(), PulseError> {
         Self::new(self.i, self.q)?;
 
         if let Some(limits) = limits {
@@ -601,6 +592,10 @@ pub struct AmplitudeLimits {
 
 impl AmplitudeLimits {
     /// Creates amplitude limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid amplitude limit.
     pub fn new(max_magnitude: f64) -> Result<Self, PulseError> {
         if !max_magnitude.is_finite() || max_magnitude <= 0.0 {
             return Err(PulseError::InvalidAmplitudeLimit {
@@ -687,6 +682,10 @@ pub enum Waveform {
 
 impl Waveform {
     /// Creates an explicit waveform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: empty waveform; waveform exceeds resource limit; or when `validate` fails.
     pub fn samples(samples: Vec<IQSample>) -> Result<Self, PulseError> {
         if samples.is_empty() {
             return Err(PulseError::EmptyWaveform);
@@ -707,10 +706,15 @@ impl Waveform {
     }
 
     /// Creates a constant waveform.
-    pub fn constant(
-        value: IQSample,
-        length: u64,
-    ) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: zero waveform length; waveform exceeds resource limit; or when `validate` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn constant(value: IQSample, length: u64) -> Result<Self, PulseError> {
         if length == 0 {
             return Err(PulseError::ZeroWaveformLength);
         }
@@ -728,11 +732,15 @@ impl Waveform {
     }
 
     /// Creates a Gaussian waveform.
-    pub fn gaussian(
-        length: u64,
-        amplitude: IQSample,
-        sigma: f64,
-    ) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: zero waveform length; waveform exceeds resource limit; invalid waveform parameter; or when `validate` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn gaussian(length: u64, amplitude: IQSample, sigma: f64) -> Result<Self, PulseError> {
         if length == 0 {
             return Err(PulseError::ZeroWaveformLength);
         }
@@ -761,6 +769,14 @@ impl Waveform {
     }
 
     /// Creates a Gaussian derivative waveform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: zero waveform length; waveform exceeds resource limit; invalid waveform parameter; or when `validate` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn gaussian_derivative(
         length: u64,
         amplitude: IQSample,
@@ -803,6 +819,10 @@ impl Waveform {
     }
 
     /// Creates a symbolic waveform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: invalid waveform parameter; or when `normalize_identifier` or `validate_identifier` fails.
     pub fn symbolic(
         name: impl Into<String>,
         parameters: BTreeMap<String, f64>,
@@ -814,11 +834,7 @@ impl Waveform {
         )?;
 
         for (key, value) in &parameters {
-            validate_identifier(
-                "waveform parameter",
-                key,
-                MAX_WAVEFORM_ID_LENGTH,
-            )?;
+            validate_identifier("waveform parameter", key, MAX_WAVEFORM_ID_LENGTH)?;
 
             if !value.is_finite() {
                 return Err(PulseError::InvalidWaveformParameter {
@@ -834,21 +850,27 @@ impl Waveform {
     /// Returns the number of samples if statically known.
     ///
     /// Symbolic waveforms may not have a statically known sample count.
-    pub fn sample_count(&self) -> Option<u64> {
+    #[must_use]
+    pub const fn sample_count(&self) -> Option<u64> {
         match self {
             Self::Samples(samples) => Some(samples.len() as u64),
-            Self::Constant { length, .. } => Some(*length),
-            Self::Gaussian { length, .. } => Some(*length),
-            Self::GaussianDerivative { length, .. } => Some(*length),
+            Self::Constant { length, .. }
+            | Self::Gaussian { length, .. }
+            | Self::GaussianDerivative { length, .. } => Some(*length),
             Self::Symbolic { .. } => None,
         }
     }
 
     /// Validates the waveform.
-    pub fn validate(
-        &self,
-        amplitude_limits: Option<AmplitudeLimits>,
-    ) -> Result<(), PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: empty waveform; waveform exceeds resource limit; zero waveform length; invalid waveform parameter; or when `validate` or `validate_identifier` fails.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn validate(&self, amplitude_limits: Option<AmplitudeLimits>) -> Result<(), PulseError> {
         match self {
             Self::Samples(samples) => {
                 if samples.is_empty() {
@@ -935,22 +957,11 @@ impl Waveform {
                 amplitude.validate(amplitude_limits)?;
             }
 
-            Self::Symbolic {
-                name,
-                parameters,
-            } => {
-                validate_identifier(
-                    "waveform symbolic name",
-                    name,
-                    MAX_WAVEFORM_ID_LENGTH,
-                )?;
+            Self::Symbolic { name, parameters } => {
+                validate_identifier("waveform symbolic name", name, MAX_WAVEFORM_ID_LENGTH)?;
 
                 for (key, value) in parameters {
-                    validate_identifier(
-                        "waveform parameter",
-                        key,
-                        MAX_WAVEFORM_ID_LENGTH,
-                    )?;
+                    validate_identifier("waveform parameter", key, MAX_WAVEFORM_ID_LENGTH)?;
 
                     if !value.is_finite() {
                         return Err(PulseError::InvalidWaveformParameter {
@@ -1000,7 +1011,8 @@ pub enum ChannelKind {
 
 impl ChannelKind {
     /// Stable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Drive => "drive",
             Self::Measure => "measure",
@@ -1015,17 +1027,14 @@ impl ChannelKind {
 
     fn validate(&self) -> Result<(), PulseError> {
         if let Self::Custom(value) = self {
-            validate_identifier(
-                "custom channel kind",
-                value,
-                MAX_CUSTOM_CHANNEL_KIND_LENGTH,
-            )?;
+            validate_identifier("custom channel kind", value, MAX_CUSTOM_CHANNEL_KIND_LENGTH)?;
         }
 
         Ok(())
     }
 
     /// Returns whether this channel can carry waveform output.
+    #[must_use]
     pub const fn is_signal_channel(&self) -> bool {
         matches!(
             self,
@@ -1034,16 +1043,15 @@ impl ChannelKind {
     }
 
     /// Returns whether this is an acquisition channel.
+    #[must_use]
     pub const fn is_acquisition(&self) -> bool {
         matches!(self, Self::Acquire)
     }
 
     /// Returns whether this is a classical destination.
+    #[must_use]
     pub const fn is_classical(&self) -> bool {
-        matches!(
-            self,
-            Self::ClassicalRegister | Self::Memory
-        )
+        matches!(self, Self::ClassicalRegister | Self::Memory)
     }
 }
 
@@ -1069,11 +1077,11 @@ pub struct PulseChannel {
 
 impl PulseChannel {
     /// Creates a channel.
-    pub fn new(
-        kind: ChannelKind,
-        index: u32,
-        resources: Vec<u32>,
-    ) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: too many channel resources; duplicate channel resource; or when `validate` fails.
+    pub fn new(kind: ChannelKind, index: u32, resources: Vec<u32>) -> Result<Self, PulseError> {
         kind.validate()?;
 
         if resources.len() > MAX_CONTROL_SOURCES {
@@ -1088,9 +1096,7 @@ impl PulseChannel {
 
         for pair in canonical_resources.windows(2) {
             if pair[0] == pair[1] {
-                return Err(PulseError::DuplicateChannelResource {
-                    resource: pair[0],
-                });
+                return Err(PulseError::DuplicateChannelResource { resource: pair[0] });
             }
         }
 
@@ -1103,40 +1109,43 @@ impl PulseChannel {
     }
 
     /// Creates a channel with one physical quantum resource.
-    pub fn for_resource(
-        kind: ChannelKind,
-        index: u32,
-        resource: u32,
-    ) -> Result<Self, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when the input violates this function's preconditions.
+    pub fn for_resource(kind: ChannelKind, index: u32, resource: u32) -> Result<Self, PulseError> {
         Self::new(kind, index, vec![resource])
     }
 
     /// Sets a descriptive label.
-    pub fn with_label(
-        mut self,
-        label: impl Into<String>,
-    ) -> Result<Self, PulseError> {
-        let label = normalize_identifier(
-            "channel label",
-            &label.into(),
-            MAX_CHANNEL_ID_LENGTH,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `normalize_identifier` fails.
+    pub fn with_label(mut self, label: impl Into<String>) -> Result<Self, PulseError> {
+        let label = normalize_identifier("channel label", &label.into(), MAX_CHANNEL_ID_LENGTH)?;
 
         self.label = Some(label);
         Ok(self)
     }
 
     /// Returns whether this channel addresses a resource.
+    #[must_use]
     pub fn addresses_resource(&self, resource: u32) -> bool {
         self.resources.binary_search(&resource).is_ok()
     }
 
     /// Returns a stable identifier.
+    #[must_use]
     pub fn stable_id(&self) -> String {
         format!("{}{}", self.kind.as_str(), self.index)
     }
 
     /// Validates the channel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: too many channel resources; channel resources are not canonical; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), PulseError> {
         self.kind.validate()?;
 
@@ -1154,11 +1163,7 @@ impl PulseChannel {
         }
 
         if let Some(label) = &self.label {
-            validate_identifier(
-                "channel label",
-                label,
-                MAX_CHANNEL_ID_LENGTH,
-            )?;
+            validate_identifier("channel label", label, MAX_CHANNEL_ID_LENGTH)?;
         }
 
         Ok(())
@@ -1187,17 +1192,17 @@ pub struct PulseFrame {
 
 impl PulseFrame {
     /// Creates a frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `normalize_identifier` or `validate` fails.
     pub fn new(
         id: impl Into<String>,
         channel: PulseChannel,
         frequency: FrequencyHz,
         phase: PhaseRadians,
     ) -> Result<Self, PulseError> {
-        let id = normalize_identifier(
-            "frame id",
-            &id.into(),
-            MAX_FRAME_ID_LENGTH,
-        )?;
+        let id = normalize_identifier("frame id", &id.into(), MAX_FRAME_ID_LENGTH)?;
 
         channel.validate()?;
 
@@ -1210,6 +1215,10 @@ impl PulseFrame {
     }
 
     /// Validates the frame.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), PulseError> {
         validate_identifier("frame id", &self.id, MAX_FRAME_ID_LENGTH)?;
         self.channel.validate()?;
@@ -1352,6 +1361,7 @@ pub enum PulseInstruction {
 
 impl PulseInstruction {
     /// Returns the instruction start time.
+    #[must_use]
     pub const fn start(&self) -> PulseTicks {
         match self {
             Self::Play { start, .. }
@@ -1369,27 +1379,28 @@ impl PulseInstruction {
     /// Returns the instruction duration.
     ///
     /// For phase/frequency changes and barriers, the duration is zero.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: unknown waveform; symbolic waveform has no statically known duration.
     pub fn duration(
         &self,
         waveforms: &BTreeMap<String, Waveform>,
     ) -> Result<PulseTicks, PulseError> {
         match self {
-            Self::Play {
-                waveform,
-                ..
-            } => {
-                let waveform = waveforms
-                    .get(waveform)
-                    .ok_or_else(|| PulseError::UnknownWaveform {
-                        waveform: waveform.clone(),
-                    })?;
+            Self::Play { waveform, .. } => {
+                let waveform =
+                    waveforms
+                        .get(waveform)
+                        .ok_or_else(|| PulseError::UnknownWaveform {
+                            waveform: waveform.clone(),
+                        })?;
 
-                waveform
-                    .sample_count()
-                    .map(PulseTicks::new)
-                    .ok_or_else(|| PulseError::SymbolicWaveformDurationUnknown {
+                waveform.sample_count().map(PulseTicks::new).ok_or_else(|| {
+                    PulseError::SymbolicWaveformDurationUnknown {
                         waveform: waveform_name(waveform),
-                    })
+                    }
+                })
             }
 
             Self::Delay { duration, .. }
@@ -1405,16 +1416,18 @@ impl PulseInstruction {
     }
 
     /// Returns the end time.
-    pub fn end(
-        &self,
-        waveforms: &BTreeMap<String, Waveform>,
-    ) -> Result<PulseTicks, PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: timing arithmetic overflowed; or when `duration` fails.
+    pub fn end(&self, waveforms: &BTreeMap<String, Waveform>) -> Result<PulseTicks, PulseError> {
         self.start()
             .checked_add(self.duration(waveforms)?)
             .ok_or(PulseError::TimingOverflow)
     }
 
     /// Returns all signal/classical channels used by the instruction.
+    #[must_use]
     pub fn channels(&self) -> Vec<PulseChannel> {
         match self {
             Self::Play { channel, .. }
@@ -1432,18 +1445,20 @@ impl PulseInstruction {
     }
 
     /// Validates the instruction independent of waveform lookup.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: instruction cannot use a particular channel; instruction has zero duration when positive duration is required; invalid phase; invalid frequency; empty barrier; or when `validate_identifier` or `validate` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn validate(&self) -> Result<(), PulseError> {
         match self {
             Self::Play {
-                waveform,
-                channel,
-                ..
+                waveform, channel, ..
             } => {
-                validate_identifier(
-                    "waveform reference",
-                    waveform,
-                    MAX_WAVEFORM_ID_LENGTH,
-                )?;
+                validate_identifier("waveform reference", waveform, MAX_WAVEFORM_ID_LENGTH)?;
 
                 channel.validate()?;
 
@@ -1455,7 +1470,9 @@ impl PulseInstruction {
                 }
             }
 
-            Self::Delay { channel, duration, .. } => {
+            Self::Delay {
+                channel, duration, ..
+            } => {
                 channel.validate()?;
 
                 if duration.is_zero() {
@@ -1466,9 +1483,7 @@ impl PulseInstruction {
             }
 
             Self::Acquire {
-                channel,
-                duration,
-                ..
+                channel, duration, ..
             } => {
                 channel.validate()?;
 
@@ -1487,25 +1502,15 @@ impl PulseInstruction {
             }
 
             Self::SetPhase {
-                frame_id,
-                phase,
-                ..
+                frame_id, phase, ..
             }
             | Self::ShiftPhase {
-                frame_id,
-                phase,
-                ..
+                frame_id, phase, ..
             } => {
-                validate_identifier(
-                    "frame reference",
-                    frame_id,
-                    MAX_FRAME_ID_LENGTH,
-                )?;
+                validate_identifier("frame reference", frame_id, MAX_FRAME_ID_LENGTH)?;
 
                 if !phase.get().is_finite() {
-                    return Err(PulseError::InvalidPhase {
-                        value: phase.get(),
-                    });
+                    return Err(PulseError::InvalidPhase { value: phase.get() });
                 }
             }
 
@@ -1519,11 +1524,7 @@ impl PulseInstruction {
                 frequency,
                 ..
             } => {
-                validate_identifier(
-                    "frame reference",
-                    frame_id,
-                    MAX_FRAME_ID_LENGTH,
-                )?;
+                validate_identifier("frame reference", frame_id, MAX_FRAME_ID_LENGTH)?;
 
                 if !frequency.get().is_finite() {
                     return Err(PulseError::InvalidFrequency {
@@ -1563,11 +1564,7 @@ impl PulseInstruction {
             } => {
                 channel.validate()?;
 
-                validate_identifier(
-                    "marker",
-                    marker,
-                    MAX_INSTRUCTION_ID_LENGTH,
-                )?;
+                validate_identifier("marker", marker, MAX_INSTRUCTION_ID_LENGTH)?;
 
                 if duration.is_zero() {
                     return Err(PulseError::ZeroDuration {
@@ -1627,6 +1624,7 @@ pub struct PulseSchedule {
 
 impl PulseSchedule {
     /// Creates an empty pulse schedule.
+    #[must_use]
     pub fn new(clock: PulseClock) -> Self {
         Self {
             schema_id: PULSE_SCHEMA_ID.to_owned(),
@@ -1642,21 +1640,22 @@ impl PulseSchedule {
     }
 
     /// Sets an optional target.
-    pub fn with_target(
-        mut self,
-        target: impl Into<String>,
-    ) -> Result<Self, PulseError> {
-        let target = normalize_identifier(
-            "pulse target",
-            &target.into(),
-            MAX_CHANNEL_ID_LENGTH,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `normalize_identifier` fails.
+    pub fn with_target(mut self, target: impl Into<String>) -> Result<Self, PulseError> {
+        let target = normalize_identifier("pulse target", &target.into(), MAX_CHANNEL_ID_LENGTH)?;
 
         self.target = Some(target);
         Ok(self)
     }
 
     /// Adds a waveform.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: waveform count exceeded; duplicate waveform; or when `normalize_identifier` or `validate` fails.
     pub fn add_waveform(
         &mut self,
         id: impl Into<String>,
@@ -1669,18 +1668,12 @@ impl PulseSchedule {
             });
         }
 
-        let id = normalize_identifier(
-            "waveform id",
-            &id.into(),
-            MAX_WAVEFORM_ID_LENGTH,
-        )?;
+        let id = normalize_identifier("waveform id", &id.into(), MAX_WAVEFORM_ID_LENGTH)?;
 
         waveform.validate(None)?;
 
         if self.waveforms.contains_key(&id) {
-            return Err(PulseError::DuplicateWaveform {
-                waveform: id,
-            });
+            return Err(PulseError::DuplicateWaveform { waveform: id });
         }
 
         self.waveforms.insert(id, waveform);
@@ -1689,10 +1682,11 @@ impl PulseSchedule {
     }
 
     /// Adds a channel.
-    pub fn add_channel(
-        &mut self,
-        channel: PulseChannel,
-    ) -> Result<(), PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: channel count exceeded; duplicate channel; or when `validate` fails.
+    pub fn add_channel(&mut self, channel: PulseChannel) -> Result<(), PulseError> {
         if self.channels.len() >= MAX_CHANNELS {
             return Err(PulseError::ChannelCountExceeded {
                 requested: self.channels.len() + 1,
@@ -1705,9 +1699,7 @@ impl PulseSchedule {
         let id = channel.stable_id();
 
         if self.channels.contains_key(&id) {
-            return Err(PulseError::DuplicateChannel {
-                channel: id,
-            });
+            return Err(PulseError::DuplicateChannel { channel: id });
         }
 
         self.channels.insert(id, channel);
@@ -1716,10 +1708,11 @@ impl PulseSchedule {
     }
 
     /// Adds a frame.
-    pub fn add_frame(
-        &mut self,
-        frame: PulseFrame,
-    ) -> Result<(), PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: frame count exceeded; duplicate frame; or when `validate` fails.
+    pub fn add_frame(&mut self, frame: PulseFrame) -> Result<(), PulseError> {
         if self.frames.len() >= MAX_FRAMES {
             return Err(PulseError::FrameCountExceeded {
                 requested: self.frames.len() + 1,
@@ -1730,9 +1723,7 @@ impl PulseSchedule {
         frame.validate()?;
 
         if self.frames.contains_key(&frame.id) {
-            return Err(PulseError::DuplicateFrame {
-                frame: frame.id,
-            });
+            return Err(PulseError::DuplicateFrame { frame: frame.id });
         }
 
         self.frames.insert(frame.id.clone(), frame);
@@ -1741,6 +1732,10 @@ impl PulseSchedule {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: metadata count exceeded; metadata value too long; or when `normalize_identifier` fails.
     pub fn add_metadata(
         &mut self,
         key: impl Into<String>,
@@ -1753,18 +1748,14 @@ impl PulseSchedule {
             });
         }
 
-        let key = normalize_identifier(
-            "pulse metadata key",
-            &key.into(),
-            MAX_METADATA_KEY_LENGTH,
-        )?;
+        let key = normalize_identifier("pulse metadata key", &key.into(), MAX_METADATA_KEY_LENGTH)?;
 
         let value = value.into();
 
-        if value.as_bytes().len() > MAX_METADATA_VALUE_LENGTH {
+        if value.len() > MAX_METADATA_VALUE_LENGTH {
             return Err(PulseError::MetadataValueTooLong {
                 key,
-                length: value.as_bytes().len(),
+                length: value.len(),
                 maximum: MAX_METADATA_VALUE_LENGTH,
             });
         }
@@ -1775,10 +1766,11 @@ impl PulseSchedule {
     }
 
     /// Appends an instruction.
-    pub fn push(
-        &mut self,
-        instruction: PulseInstruction,
-    ) -> Result<(), PulseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: instruction count exceeded; or when `validate` fails.
+    pub fn push(&mut self, instruction: PulseInstruction) -> Result<(), PulseError> {
         if self.instructions.len() >= MAX_INSTRUCTIONS {
             return Err(PulseError::InstructionCountExceeded {
                 requested: self.instructions.len() + 1,
@@ -1794,6 +1786,10 @@ impl PulseSchedule {
     }
 
     /// Validates the entire schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: schema mismatch; unsupported schema version; waveform count exceeded; frame count exceeded; channel count exceeded; or when `validate_identifier`, `validate`, `validate_instruction_references` or `validate_channel_conflicts` fails.
     pub fn validate(&self) -> Result<(), PulseError> {
         if self.schema_id != PULSE_SCHEMA_ID {
             return Err(PulseError::SchemaMismatch {
@@ -1809,11 +1805,7 @@ impl PulseSchedule {
         }
 
         if let Some(target) = &self.target {
-            validate_identifier(
-                "pulse target",
-                target,
-                MAX_CHANNEL_ID_LENGTH,
-            )?;
+            validate_identifier("pulse target", target, MAX_CHANNEL_ID_LENGTH)?;
         }
 
         if self.waveforms.len() > MAX_WAVEFORMS {
@@ -1852,21 +1844,13 @@ impl PulseSchedule {
         }
 
         for (id, waveform) in &self.waveforms {
-            validate_identifier(
-                "waveform id",
-                id,
-                MAX_WAVEFORM_ID_LENGTH,
-            )?;
+            validate_identifier("waveform id", id, MAX_WAVEFORM_ID_LENGTH)?;
 
             waveform.validate(None)?;
         }
 
         for (id, channel) in &self.channels {
-            validate_identifier(
-                "channel id",
-                id,
-                MAX_CHANNEL_ID_LENGTH,
-            )?;
+            validate_identifier("channel id", id, MAX_CHANNEL_ID_LENGTH)?;
 
             channel.validate()?;
 
@@ -1890,16 +1874,12 @@ impl PulseSchedule {
         }
 
         for (key, value) in &self.metadata {
-            validate_identifier(
-                "pulse metadata key",
-                key,
-                MAX_METADATA_KEY_LENGTH,
-            )?;
+            validate_identifier("pulse metadata key", key, MAX_METADATA_KEY_LENGTH)?;
 
-            if value.as_bytes().len() > MAX_METADATA_VALUE_LENGTH {
+            if value.len() > MAX_METADATA_VALUE_LENGTH {
                 return Err(PulseError::MetadataValueTooLong {
                     key: key.clone(),
-                    length: value.as_bytes().len(),
+                    length: value.len(),
                     maximum: MAX_METADATA_VALUE_LENGTH,
                 });
             }
@@ -1925,9 +1905,7 @@ impl PulseSchedule {
 
             if let Some(declared) = self.channels.get(&id) {
                 if declared != &channel {
-                    return Err(PulseError::ChannelDefinitionMismatch {
-                        channel: id,
-                    });
+                    return Err(PulseError::ChannelDefinitionMismatch { channel: id });
                 }
             }
         }
@@ -1967,9 +1945,7 @@ impl PulseSchedule {
 
             if let Some(channel) = self.channels.get(&id) {
                 if channel != &frame.channel {
-                    return Err(PulseError::ChannelDefinitionMismatch {
-                        channel: id,
-                    });
+                    return Err(PulseError::ChannelDefinitionMismatch { channel: id });
                 }
             }
         }
@@ -1980,9 +1956,12 @@ impl PulseSchedule {
     /// Detects overlapping instructions on the same channel.
     ///
     /// Zero-duration instructions are permitted at the same timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: schedule contains overlapping instructions; or when `end` fails.
     pub fn validate_channel_conflicts(&self) -> Result<(), PulseError> {
-        let mut per_channel: BTreeMap<String, Vec<(PulseTicks, PulseTicks)>> =
-            BTreeMap::new();
+        let mut per_channel: BTreeMap<String, Vec<(PulseTicks, PulseTicks)>> = BTreeMap::new();
 
         for instruction in &self.instructions {
             let start = instruction.start();
@@ -2013,6 +1992,10 @@ impl PulseSchedule {
     }
 
     /// Returns the total schedule duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `end` fails.
     pub fn duration(&self) -> Result<PulseTicks, PulseError> {
         let mut maximum = PulseTicks::ZERO;
 
@@ -2028,28 +2011,34 @@ impl PulseSchedule {
     }
 
     /// Returns whether the schedule is empty.
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.instructions.is_empty()
     }
 
     /// Serializes the schedule deterministically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: serialization failure; or when `validate` fails.
     pub fn to_json(&self) -> Result<String, PulseError> {
         self.validate()?;
 
-        serde_json::to_string(self).map_err(|error| {
-            PulseError::Serialization {
-                message: error.to_string(),
-            }
+        serde_json::to_string(self).map_err(|error| PulseError::Serialization {
+            message: error.to_string(),
         })
     }
 
     /// Deserializes and validates a schedule.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] in these cases: serialization failure; or when `from_str` or `validate` fails.
     pub fn from_json(json: &str) -> Result<Self, PulseError> {
-        let schedule: Self = serde_json::from_str(json).map_err(|error| {
-            PulseError::Serialization {
+        let schedule: Self =
+            serde_json::from_str(json).map_err(|error| PulseError::Serialization {
                 message: error.to_string(),
-            }
-        })?;
+            })?;
 
         schedule.validate()?;
 
@@ -2061,6 +2050,10 @@ impl PulseSchedule {
     /// This fingerprint provides content identity/integrity.
     ///
     /// It is NOT a digital signature and does not authenticate the provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PulseError`] when `to_json` fails.
     pub fn fingerprint(&self) -> Result<String, PulseError> {
         let json = self.to_json()?;
 
@@ -2079,14 +2072,10 @@ impl PulseSchedule {
 #[derive(Debug, Clone, PartialEq)]
 pub enum PulseError {
     /// Invalid identifier.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// Empty identifier.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// Identifier exceeds its bound.
     IdentifierTooLong {
@@ -2096,39 +2085,25 @@ pub enum PulseError {
     },
 
     /// Invalid frequency.
-    InvalidFrequency {
-        value_hz: f64,
-    },
+    InvalidFrequency { value_hz: f64 },
 
     /// Invalid phase.
-    InvalidPhase {
-        value: f64,
-    },
+    InvalidPhase { value: f64 },
 
     /// Invalid sample rate.
-    InvalidSampleRate {
-        value_hz: f64,
-    },
+    InvalidSampleRate { value_hz: f64 },
 
     /// Invalid clock granularity.
     InvalidClockGranularity,
 
     /// Invalid sample component.
-    InvalidSampleComponent {
-        component: &'static str,
-        value: f64,
-    },
+    InvalidSampleComponent { component: &'static str, value: f64 },
 
     /// Invalid amplitude limit.
-    InvalidAmplitudeLimit {
-        value: f64,
-    },
+    InvalidAmplitudeLimit { value: f64 },
 
     /// Sample exceeds amplitude limit.
-    AmplitudeOutOfRange {
-        magnitude: f64,
-        maximum: f64,
-    },
+    AmplitudeOutOfRange { magnitude: f64, maximum: f64 },
 
     /// Empty waveform.
     EmptyWaveform,
@@ -2137,50 +2112,31 @@ pub enum PulseError {
     ZeroWaveformLength,
 
     /// Waveform exceeds resource limit.
-    WaveformTooLarge {
-        requested: usize,
-        maximum: usize,
-    },
+    WaveformTooLarge { requested: usize, maximum: usize },
 
     /// Invalid waveform parameter.
-    InvalidWaveformParameter {
-        parameter: &'static str,
-        value: f64,
-    },
+    InvalidWaveformParameter { parameter: &'static str, value: f64 },
 
     /// Symbolic waveform has no statically known duration.
-    SymbolicWaveformDurationUnknown {
-        waveform: String,
-    },
+    SymbolicWaveformDurationUnknown { waveform: String },
 
     /// Too many channel resources.
-    TooManyChannelResources {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManyChannelResources { requested: usize, maximum: usize },
 
     /// Duplicate channel resource.
-    DuplicateChannelResource {
-        resource: u32,
-    },
+    DuplicateChannelResource { resource: u32 },
 
     /// Channel resources are not canonical.
     NonCanonicalChannelResources,
 
     /// Duplicate waveform.
-    DuplicateWaveform {
-        waveform: String,
-    },
+    DuplicateWaveform { waveform: String },
 
     /// Duplicate channel.
-    DuplicateChannel {
-        channel: String,
-    },
+    DuplicateChannel { channel: String },
 
     /// Duplicate frame.
-    DuplicateFrame {
-        frame: String,
-    },
+    DuplicateFrame { frame: String },
 
     /// Duplicate barrier channel.
     DuplicateBarrierChannel,
@@ -2189,10 +2145,7 @@ pub enum PulseError {
     EmptyBarrier,
 
     /// Too many instruction operands.
-    TooManyInstructionOperands {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManyInstructionOperands { requested: usize, maximum: usize },
 
     /// Instruction cannot use a particular channel.
     InvalidChannelForInstruction {
@@ -2201,19 +2154,13 @@ pub enum PulseError {
     },
 
     /// Instruction has zero duration when positive duration is required.
-    ZeroDuration {
-        instruction: &'static str,
-    },
+    ZeroDuration { instruction: &'static str },
 
     /// Unknown waveform.
-    UnknownWaveform {
-        waveform: String,
-    },
+    UnknownWaveform { waveform: String },
 
     /// Unknown frame.
-    UnknownFrame {
-        frame: String,
-    },
+    UnknownFrame { frame: String },
 
     /// Symbolic waveform duration unavailable.
     SymbolicDurationUnavailable,
@@ -2222,56 +2169,31 @@ pub enum PulseError {
     TimingOverflow,
 
     /// Schedule contains overlapping instructions.
-    ChannelOverlap {
-        channel: String,
-    },
+    ChannelOverlap { channel: String },
 
     /// Schedule channel differs from declaration.
-    ChannelDefinitionMismatch {
-        channel: String,
-    },
+    ChannelDefinitionMismatch { channel: String },
 
     /// Schedule map key differs from channel identifier.
-    ChannelKeyMismatch {
-        key: String,
-        expected: String,
-    },
+    ChannelKeyMismatch { key: String, expected: String },
 
     /// Schedule frame map key differs from frame identifier.
-    FrameKeyMismatch {
-        key: String,
-        expected: String,
-    },
+    FrameKeyMismatch { key: String, expected: String },
 
     /// Waveform count exceeded.
-    WaveformCountExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    WaveformCountExceeded { requested: usize, maximum: usize },
 
     /// Channel count exceeded.
-    ChannelCountExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ChannelCountExceeded { requested: usize, maximum: usize },
 
     /// Frame count exceeded.
-    FrameCountExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    FrameCountExceeded { requested: usize, maximum: usize },
 
     /// Instruction count exceeded.
-    InstructionCountExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    InstructionCountExceeded { requested: usize, maximum: usize },
 
     /// Metadata count exceeded.
-    MetadataCountExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    MetadataCountExceeded { requested: usize, maximum: usize },
 
     /// Metadata value too long.
     MetadataValueTooLong {
@@ -2287,17 +2209,17 @@ pub enum PulseError {
     },
 
     /// Unsupported schema version.
-    UnsupportedSchemaVersion {
-        version: u16,
-    },
+    UnsupportedSchemaVersion { version: u16 },
 
     /// Serialization failure.
-    Serialization {
-        message: String,
-    },
+    Serialization { message: String },
 }
 
 impl fmt::Display for PulseError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { field } => {
@@ -2336,41 +2258,27 @@ impl fmt::Display for PulseError {
             }
 
             Self::InvalidSampleComponent { component, value } => {
-                write!(
-                    formatter,
-                    "invalid IQ {component} component: {value}"
-                )
+                write!(formatter, "invalid IQ {component} component: {value}")
             }
 
             Self::InvalidAmplitudeLimit { value } => {
-                write!(
-                    formatter,
-                    "invalid amplitude limit: {value}"
-                )
+                write!(formatter, "invalid amplitude limit: {value}")
             }
 
-            Self::AmplitudeOutOfRange {
-                magnitude,
-                maximum,
-            } => {
+            Self::AmplitudeOutOfRange { magnitude, maximum } => {
                 write!(
                     formatter,
                     "IQ magnitude {magnitude} exceeds maximum {maximum}"
                 )
             }
 
-            Self::EmptyWaveform => {
-                formatter.write_str("waveform cannot be empty")
-            }
+            Self::EmptyWaveform => formatter.write_str("waveform cannot be empty"),
 
             Self::ZeroWaveformLength => {
                 formatter.write_str("waveform length must be greater than zero")
             }
 
-            Self::WaveformTooLarge {
-                requested,
-                maximum,
-            } => {
+            Self::WaveformTooLarge { requested, maximum } => {
                 write!(
                     formatter,
                     "waveform contains {requested} samples; maximum is {maximum}"
@@ -2378,10 +2286,7 @@ impl fmt::Display for PulseError {
             }
 
             Self::InvalidWaveformParameter { parameter, value } => {
-                write!(
-                    formatter,
-                    "invalid waveform parameter {parameter}: {value}"
-                )
+                write!(formatter, "invalid waveform parameter {parameter}: {value}")
             }
 
             Self::SymbolicWaveformDurationUnknown { waveform } => {
@@ -2391,10 +2296,7 @@ impl fmt::Display for PulseError {
                 )
             }
 
-            Self::TooManyChannelResources {
-                requested,
-                maximum,
-            } => {
+            Self::TooManyChannelResources { requested, maximum } => {
                 write!(
                     formatter,
                     "channel contains {requested} resources; maximum is {maximum}"
@@ -2402,16 +2304,11 @@ impl fmt::Display for PulseError {
             }
 
             Self::DuplicateChannelResource { resource } => {
-                write!(
-                    formatter,
-                    "channel contains duplicate resource {resource}"
-                )
+                write!(formatter, "channel contains duplicate resource {resource}")
             }
 
             Self::NonCanonicalChannelResources => {
-                formatter.write_str(
-                    "channel resources must be strictly increasing",
-                )
+                formatter.write_str("channel resources must be strictly increasing")
             }
 
             Self::DuplicateWaveform { waveform } => {
@@ -2430,14 +2327,9 @@ impl fmt::Display for PulseError {
                 formatter.write_str("barrier contains a duplicate channel")
             }
 
-            Self::EmptyBarrier => {
-                formatter.write_str("barrier must contain at least one channel")
-            }
+            Self::EmptyBarrier => formatter.write_str("barrier must contain at least one channel"),
 
-            Self::TooManyInstructionOperands {
-                requested,
-                maximum,
-            } => {
+            Self::TooManyInstructionOperands { requested, maximum } => {
                 write!(
                     formatter,
                     "instruction contains {requested} operands; maximum is {maximum}"
@@ -2470,14 +2362,10 @@ impl fmt::Display for PulseError {
             }
 
             Self::SymbolicDurationUnavailable => {
-                formatter.write_str(
-                    "symbolic waveform duration cannot be determined",
-                )
+                formatter.write_str("symbolic waveform duration cannot be determined")
             }
 
-            Self::TimingOverflow => {
-                formatter.write_str("pulse schedule timing overflow")
-            }
+            Self::TimingOverflow => formatter.write_str("pulse schedule timing overflow"),
 
             Self::ChannelOverlap { channel } => {
                 write!(
@@ -2507,50 +2395,35 @@ impl fmt::Display for PulseError {
                 )
             }
 
-            Self::WaveformCountExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::WaveformCountExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "schedule contains {requested} waveforms; maximum is {maximum}"
                 )
             }
 
-            Self::ChannelCountExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::ChannelCountExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "schedule contains {requested} channels; maximum is {maximum}"
                 )
             }
 
-            Self::FrameCountExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::FrameCountExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "schedule contains {requested} frames; maximum is {maximum}"
                 )
             }
 
-            Self::InstructionCountExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::InstructionCountExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "schedule contains {requested} instructions; maximum is {maximum}"
                 )
             }
 
-            Self::MetadataCountExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataCountExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "schedule contains {requested} metadata fields; maximum is {maximum}"
@@ -2576,17 +2449,11 @@ impl fmt::Display for PulseError {
             }
 
             Self::UnsupportedSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "unsupported pulse schema version {version}"
-                )
+                write!(formatter, "unsupported pulse schema version {version}")
             }
 
             Self::Serialization { message } => {
-                write!(
-                    formatter,
-                    "pulse serialization error: {message}"
-                )
+                write!(formatter, "pulse serialization error: {message}")
             }
         }
     }
@@ -2598,19 +2465,15 @@ impl std::error::Error for PulseError {}
 // Helpers
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-    maximum: usize,
-) -> Result<(), PulseError> {
+fn validate_identifier(field: &'static str, value: &str, maximum: usize) -> Result<(), PulseError> {
     if value.trim().is_empty() {
         return Err(PulseError::EmptyIdentifier { field });
     }
 
-    if value.as_bytes().len() > maximum {
+    if value.len() > maximum {
         return Err(PulseError::IdentifierTooLong {
             field,
-            length: value.as_bytes().len(),
+            length: value.len(),
             maximum,
         });
     }
@@ -2639,9 +2502,7 @@ fn waveform_name(waveform: &Waveform) -> String {
         Waveform::Samples(_) => "samples".to_owned(),
         Waveform::Constant { .. } => "constant".to_owned(),
         Waveform::Gaussian { .. } => "gaussian".to_owned(),
-        Waveform::GaussianDerivative { .. } => {
-            "gaussian_derivative".to_owned()
-        }
+        Waveform::GaussianDerivative { .. } => "gaussian_derivative".to_owned(),
         Waveform::Symbolic { name, .. } => name.clone(),
     }
 }
@@ -2655,29 +2516,16 @@ mod tests {
     use super::*;
 
     fn clock() -> PulseClock {
-        PulseClock::new(
-            SampleRateHz::new(1.0e9).expect("valid sample rate"),
-            1,
-        )
-        .expect("valid clock")
+        PulseClock::new(SampleRateHz::new(1.0e9).expect("valid sample rate"), 1)
+            .expect("valid clock")
     }
 
     fn drive() -> PulseChannel {
-        PulseChannel::for_resource(
-            ChannelKind::Drive,
-            0,
-            0,
-        )
-        .expect("valid drive")
+        PulseChannel::for_resource(ChannelKind::Drive, 0, 0).expect("valid drive")
     }
 
     fn acquire() -> PulseChannel {
-        PulseChannel::for_resource(
-            ChannelKind::Acquire,
-            0,
-            0,
-        )
-        .expect("valid acquire")
+        PulseChannel::for_resource(ChannelKind::Acquire, 0, 0).expect("valid acquire")
     }
 
     #[test]
@@ -2690,87 +2538,59 @@ mod tests {
             9
         );
 
-        assert!(
-            PulseTicks::new(u64::MAX)
-                .checked_add(PulseTicks::new(1))
-                .is_none()
-        );
+        assert!(PulseTicks::new(u64::MAX)
+            .checked_add(PulseTicks::new(1))
+            .is_none());
     }
 
     #[test]
     fn iq_samples_reject_non_finite_values() {
-        assert!(
-            IQSample::new(f64::NAN, 0.0).is_err()
-        );
+        assert!(IQSample::new(f64::NAN, 0.0).is_err());
 
-        assert!(
-            IQSample::new(0.0, f64::INFINITY).is_err()
-        );
+        assert!(IQSample::new(0.0, f64::INFINITY).is_err());
     }
 
     #[test]
     fn waveform_is_validated() {
-        let sample = IQSample::new(0.5, 0.0)
-            .expect("valid sample");
+        let sample = IQSample::new(0.5, 0.0).expect("valid sample");
 
-        let waveform = Waveform::samples(vec![sample; 4])
-            .expect("valid waveform");
+        let waveform = Waveform::samples(vec![sample; 4]).expect("valid waveform");
 
         assert_eq!(waveform.sample_count(), Some(4));
     }
 
     #[test]
     fn waveform_rejects_empty_samples() {
-        assert!(
-            Waveform::samples(Vec::new()).is_err()
-        );
+        assert!(Waveform::samples(Vec::new()).is_err());
     }
 
     #[test]
     fn amplitude_limits_are_enforced() {
-        let sample = IQSample::new(0.9, 0.0)
-            .expect("valid sample");
+        let sample = IQSample::new(0.9, 0.0).expect("valid sample");
 
-        let limits = AmplitudeLimits::new(0.5)
-            .expect("valid limits");
+        let limits = AmplitudeLimits::new(0.5).expect("valid limits");
 
         assert!(sample.validate(Some(limits)).is_err());
     }
 
     #[test]
     fn channel_ids_are_stable() {
-        let channel = PulseChannel::for_resource(
-            ChannelKind::Drive,
-            7,
-            3,
-        )
-        .expect("valid channel");
+        let channel = PulseChannel::for_resource(ChannelKind::Drive, 7, 3).expect("valid channel");
 
         assert_eq!(channel.stable_id(), "drive7");
     }
 
     #[test]
     fn channel_resources_are_canonicalized() {
-        let channel = PulseChannel::new(
-            ChannelKind::Control,
-            0,
-            vec![4, 1, 3],
-        )
-        .expect("valid channel");
+        let channel =
+            PulseChannel::new(ChannelKind::Control, 0, vec![4, 1, 3]).expect("valid channel");
 
         assert_eq!(channel.resources, vec![1, 3, 4]);
     }
 
     #[test]
     fn duplicate_channel_resources_are_rejected() {
-        assert!(
-            PulseChannel::new(
-                ChannelKind::Control,
-                0,
-                vec![1, 1],
-            )
-            .is_err()
-        );
+        assert!(PulseChannel::new(ChannelKind::Control, 0, vec![1, 1],).is_err());
     }
 
     #[test]
@@ -2800,19 +2620,12 @@ mod tests {
     fn schedule_can_be_built_and_validated() {
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive())
-            .expect("channel");
+        schedule.add_channel(drive()).expect("channel");
 
-        let waveform = Waveform::constant(
-            IQSample::new(0.2, 0.0).expect("sample"),
-            16,
-        )
-        .expect("waveform");
+        let waveform =
+            Waveform::constant(IQSample::new(0.2, 0.0).expect("sample"), 16).expect("waveform");
 
-        schedule
-            .add_waveform("w0", waveform)
-            .expect("waveform");
+        schedule.add_waveform("w0", waveform).expect("waveform");
 
         schedule
             .push(PulseInstruction::Play {
@@ -2824,29 +2637,19 @@ mod tests {
 
         schedule.validate().expect("valid schedule");
 
-        assert_eq!(
-            schedule.duration().expect("duration").get(),
-            16
-        );
+        assert_eq!(schedule.duration().expect("duration").get(), 16);
     }
 
     #[test]
     fn overlapping_instructions_are_rejected() {
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive())
-            .expect("channel");
+        schedule.add_channel(drive()).expect("channel");
 
         schedule
             .add_waveform(
                 "w0",
-                Waveform::constant(
-                    IQSample::new(0.1, 0.0)
-                        .expect("sample"),
-                    10,
-                )
-                .expect("waveform"),
+                Waveform::constant(IQSample::new(0.1, 0.0).expect("sample"), 10).expect("waveform"),
             )
             .expect("waveform");
 
@@ -2866,28 +2669,19 @@ mod tests {
             })
             .expect("second instruction");
 
-        assert!(
-            schedule.validate_channel_conflicts().is_err()
-        );
+        assert!(schedule.validate_channel_conflicts().is_err());
     }
 
     #[test]
     fn non_overlapping_instructions_are_valid() {
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive())
-            .expect("channel");
+        schedule.add_channel(drive()).expect("channel");
 
         schedule
             .add_waveform(
                 "w0",
-                Waveform::constant(
-                    IQSample::new(0.1, 0.0)
-                        .expect("sample"),
-                    10,
-                )
-                .expect("waveform"),
+                Waveform::constant(IQSample::new(0.1, 0.0).expect("sample"), 10).expect("waveform"),
             )
             .expect("waveform");
 
@@ -2907,46 +2701,25 @@ mod tests {
             })
             .expect("second instruction");
 
-        schedule
-            .validate()
-            .expect("schedule should be valid");
+        schedule.validate().expect("schedule should be valid");
     }
 
     #[test]
     fn different_channels_can_overlap() {
-        let drive0 = PulseChannel::for_resource(
-            ChannelKind::Drive,
-            0,
-            0,
-        )
-        .expect("drive0");
+        let drive0 = PulseChannel::for_resource(ChannelKind::Drive, 0, 0).expect("drive0");
 
-        let drive1 = PulseChannel::for_resource(
-            ChannelKind::Drive,
-            1,
-            1,
-        )
-        .expect("drive1");
+        let drive1 = PulseChannel::for_resource(ChannelKind::Drive, 1, 1).expect("drive1");
 
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive0.clone())
-            .expect("drive0");
+        schedule.add_channel(drive0.clone()).expect("drive0");
 
-        schedule
-            .add_channel(drive1.clone())
-            .expect("drive1");
+        schedule.add_channel(drive1.clone()).expect("drive1");
 
         schedule
             .add_waveform(
                 "w0",
-                Waveform::constant(
-                    IQSample::new(0.1, 0.0)
-                        .expect("sample"),
-                    10,
-                )
-                .expect("waveform"),
+                Waveform::constant(IQSample::new(0.1, 0.0).expect("sample"), 10).expect("waveform"),
             )
             .expect("waveform");
 
@@ -2966,9 +2739,7 @@ mod tests {
             })
             .expect("second");
 
-        schedule
-            .validate()
-            .expect("parallel execution is valid");
+        schedule.validate().expect("parallel execution is valid");
     }
 
     #[test]
@@ -2988,13 +2759,7 @@ mod tests {
             20
         );
 
-        assert_eq!(
-            instruction
-                .end(&BTreeMap::new())
-                .expect("end")
-                .get(),
-            30
-        );
+        assert_eq!(instruction.end(&BTreeMap::new()).expect("end").get(), 30);
     }
 
     #[test]
@@ -3004,22 +2769,16 @@ mod tests {
         let frame = PulseFrame::new(
             "f0",
             frame_channel,
-            FrequencyHz::new(5.0e9)
-                .expect("frequency"),
-            PhaseRadians::new(0.0)
-                .expect("phase"),
+            FrequencyHz::new(5.0e9).expect("frequency"),
+            PhaseRadians::new(0.0).expect("phase"),
         )
         .expect("frame");
 
-        assert_eq!(
-            frame.channel.stable_id(),
-            "drive0"
-        );
+        assert_eq!(frame.channel.stable_id(), "drive0");
 
         let instruction = PulseInstruction::SetPhase {
             frame_id: "f0".to_owned(),
-            phase: PhaseRadians::new(1.0)
-                .expect("phase"),
+            phase: PhaseRadians::new(1.0).expect("phase"),
             start: PulseTicks::ZERO,
         };
 
@@ -3036,19 +2795,12 @@ mod tests {
     fn schedule_round_trips_through_json() {
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive())
-            .expect("channel");
+        schedule.add_channel(drive()).expect("channel");
 
         schedule
             .add_waveform(
                 "w0",
-                Waveform::constant(
-                    IQSample::new(0.25, 0.0)
-                        .expect("sample"),
-                    8,
-                )
-                .expect("waveform"),
+                Waveform::constant(IQSample::new(0.25, 0.0).expect("sample"), 8).expect("waveform"),
             )
             .expect("waveform");
 
@@ -3060,12 +2812,9 @@ mod tests {
             })
             .expect("instruction");
 
-        let json = schedule
-            .to_json()
-            .expect("serialize");
+        let json = schedule.to_json().expect("serialize");
 
-        let restored = PulseSchedule::from_json(&json)
-            .expect("deserialize");
+        let restored = PulseSchedule::from_json(&json).expect("deserialize");
 
         assert_eq!(schedule, restored);
     }
@@ -3074,19 +2823,12 @@ mod tests {
     fn schedule_fingerprint_is_stable() {
         let mut first = PulseSchedule::new(clock());
 
-        first
-            .add_channel(drive())
-            .expect("channel");
+        first.add_channel(drive()).expect("channel");
 
         first
             .add_waveform(
                 "w0",
-                Waveform::constant(
-                    IQSample::new(0.25, 0.0)
-                        .expect("sample"),
-                    8,
-                )
-                .expect("waveform"),
+                Waveform::constant(IQSample::new(0.25, 0.0).expect("sample"), 8).expect("waveform"),
             )
             .expect("waveform");
 
@@ -3098,10 +2840,7 @@ mod tests {
             })
             .expect("instruction");
 
-        let second = PulseSchedule::from_json(
-            &first.to_json().expect("json"),
-        )
-        .expect("restored");
+        let second = PulseSchedule::from_json(&first.to_json().expect("json")).expect("restored");
 
         assert_eq!(
             first.fingerprint().expect("fingerprint"),
@@ -3111,23 +2850,16 @@ mod tests {
 
     #[test]
     fn symbolic_waveforms_require_adapter_supplied_duration() {
-        let waveform = Waveform::symbolic(
-            "provider_specific",
-            BTreeMap::new(),
-        )
-        .expect("symbolic waveform");
+        let waveform =
+            Waveform::symbolic("provider_specific", BTreeMap::new()).expect("symbolic waveform");
 
         assert_eq!(waveform.sample_count(), None);
 
         let mut schedule = PulseSchedule::new(clock());
 
-        schedule
-            .add_channel(drive())
-            .expect("channel");
+        schedule.add_channel(drive()).expect("channel");
 
-        schedule
-            .add_waveform("w0", waveform)
-            .expect("waveform");
+        schedule.add_waveform("w0", waveform).expect("waveform");
 
         schedule
             .push(PulseInstruction::Play {
@@ -3137,8 +2869,6 @@ mod tests {
             })
             .expect("instruction");
 
-        assert!(
-            schedule.duration().is_err()
-        );
+        assert!(schedule.duration().is_err());
     }
 }

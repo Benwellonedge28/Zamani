@@ -591,7 +591,7 @@ pub struct PaddingSpec {
 impl PaddingSpec {
     /// Creates a before-padding request.
     #[must_use]
-    pub const fn before(duration: Duration) -> Self {
+    pub const fn only_before(duration: Duration) -> Self {
         Self {
             placement: PaddingPlacement::Before,
             before: duration,
@@ -601,7 +601,7 @@ impl PaddingSpec {
 
     /// Creates an after-padding request.
     #[must_use]
-    pub const fn after(duration: Duration) -> Self {
+    pub const fn only_after(duration: Duration) -> Self {
         Self {
             placement: PaddingPlacement::After,
             before: Duration::ZERO,
@@ -639,7 +639,7 @@ impl PaddingSpec {
 
     /// Returns whether any non-zero padding was requested.
     #[must_use]
-    pub fn is_non_zero(self) -> bool {
+    pub const fn is_non_zero(self) -> bool {
         !self.before.is_zero() || !self.after.is_zero()
     }
 }
@@ -653,19 +653,14 @@ impl PaddingSpec {
 /// Padding does not implicitly inherit resources from the operation because
 /// doing so could accidentally reserve control/readout resources that are not
 /// actually required by an idle interval.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum PaddingResources {
     /// Padding is purely temporal and has no explicit resource reservation.
+    #[default]
     None,
 
     /// Padding explicitly reserves the supplied resources.
     Explicit(Vec<ScheduleResource>),
-}
-
-impl Default for PaddingResources {
-    fn default() -> Self {
-        Self::None
-    }
 }
 
 impl PaddingResources {
@@ -680,9 +675,7 @@ impl PaddingResources {
     /// Resource order is canonicalized and duplicate resources are rejected by
     /// the transformation when the specification is applied.
     #[must_use]
-    pub fn explicit(
-        resources: impl IntoIterator<Item = ScheduleResource>,
-    ) -> Self {
+    pub fn explicit(resources: impl IntoIterator<Item = ScheduleResource>) -> Self {
         Self::Explicit(resources.into_iter().collect())
     }
 
@@ -694,7 +687,7 @@ impl PaddingResources {
 
     /// Returns the explicitly supplied resources, if any.
     #[must_use]
-    pub fn resources(&self) -> Option<&[ScheduleResource]> {
+    pub const fn resources(&self) -> Option<&[ScheduleResource]> {
         match self {
             Self::None => None,
             Self::Explicit(resources) => Some(resources.as_slice()),
@@ -717,10 +710,7 @@ pub struct PaddingRequest {
 impl PaddingRequest {
     /// Creates a padding request using no explicit resource reservation.
     #[must_use]
-    pub fn new(
-        operation: &ScheduledOperation,
-        specification: PaddingSpec,
-    ) -> Self {
+    pub const fn new(operation: &ScheduledOperation, specification: PaddingSpec) -> Self {
         Self {
             operation_id: operation.operation_id(),
             specification,
@@ -730,7 +720,7 @@ impl PaddingRequest {
 
     /// Creates a padding request with explicit resources.
     #[must_use]
-    pub fn with_resources(
+    pub const fn with_resources(
         operation: &ScheduledOperation,
         specification: PaddingSpec,
         resources: PaddingResources,
@@ -744,9 +734,7 @@ impl PaddingRequest {
 
     /// Returns the associated operation identity.
     #[must_use]
-    pub const fn operation_id(
-        &self,
-    ) -> crate::quantum::ir::core::identity::OperationId {
+    pub const fn operation_id(&self) -> crate::quantum::ir::core::identity::OperationId {
         self.operation_id
     }
 
@@ -758,7 +746,7 @@ impl PaddingRequest {
 
     /// Returns the padding resource policy.
     #[must_use]
-    pub fn resources(&self) -> &PaddingResources {
+    pub const fn resources(&self) -> &PaddingResources {
         &self.resources
     }
 }
@@ -777,17 +765,15 @@ impl PaddingRequest {
 pub struct PaddingInterval {
     interval: TimeInterval,
     resources: Vec<ScheduleResource>,
-    adjacent_operation:
-        crate::quantum::ir::core::identity::OperationId,
+    adjacent_operation: crate::quantum::ir::core::identity::OperationId,
     side: PaddingSide,
 }
 
 impl PaddingInterval {
-    fn new(
+    const fn new(
         interval: TimeInterval,
         resources: Vec<ScheduleResource>,
-        adjacent_operation:
-            crate::quantum::ir::core::identity::OperationId,
+        adjacent_operation: crate::quantum::ir::core::identity::OperationId,
         side: PaddingSide,
     ) -> Self {
         Self {
@@ -818,7 +804,7 @@ impl PaddingInterval {
 
     /// Returns the padding duration.
     #[must_use]
-    pub fn duration(&self) -> Duration {
+    pub const fn duration(&self) -> Duration {
         self.interval.duration()
     }
 
@@ -830,9 +816,7 @@ impl PaddingInterval {
 
     /// Returns the operation adjacent to this padding.
     #[must_use]
-    pub const fn adjacent_operation(
-        &self,
-    ) -> crate::quantum::ir::core::identity::OperationId {
+    pub const fn adjacent_operation(&self) -> crate::quantum::ir::core::identity::OperationId {
         self.adjacent_operation
     }
 
@@ -873,7 +857,7 @@ pub struct PaddedOperation {
 }
 
 impl PaddedOperation {
-    fn new(
+    const fn new(
         operation: ScheduledOperation,
         before: Option<PaddingInterval>,
         after: Option<PaddingInterval>,
@@ -887,7 +871,7 @@ impl PaddedOperation {
 
     /// Returns the unchanged scheduled operation.
     #[must_use]
-    pub fn operation(&self) -> &ScheduledOperation {
+    pub const fn operation(&self) -> &ScheduledOperation {
         &self.operation
     }
 
@@ -899,26 +883,25 @@ impl PaddedOperation {
 
     /// Returns the before-padding interval, if one was requested and non-zero.
     #[must_use]
-    pub fn before(&self) -> Option<&PaddingInterval> {
+    pub const fn before(&self) -> Option<&PaddingInterval> {
         self.before.as_ref()
     }
 
     /// Returns the after-padding interval, if one was requested and non-zero.
     #[must_use]
-    pub fn after(&self) -> Option<&PaddingInterval> {
+    pub const fn after(&self) -> Option<&PaddingInterval> {
         self.after.as_ref()
     }
 
     /// Returns the number of non-empty padding intervals.
     #[must_use]
     pub fn interval_count(&self) -> usize {
-        usize::from(self.before.is_some())
-            + usize::from(self.after.is_some())
+        usize::from(self.before.is_some()) + usize::from(self.after.is_some())
     }
 
     /// Returns whether this request produced no non-empty padding.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.before.is_none() && self.after.is_none()
     }
 }
@@ -964,8 +947,7 @@ pub enum PaddingError {
     /// origin.
     StartUnderflow {
         /// Operation being padded.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Original operation start.
         start: TimePoint,
@@ -977,8 +959,7 @@ pub enum PaddingError {
     /// An after-padding addition would exceed the representable time domain.
     EndOverflow {
         /// Operation being padded.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Original operation end.
         end: TimePoint,
@@ -990,8 +971,7 @@ pub enum PaddingError {
     /// A constructed interval was rejected by the canonical timing model.
     InvalidInterval {
         /// Operation being padded.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Proposed start.
         start: TimePoint,
@@ -1003,8 +983,7 @@ pub enum PaddingError {
     /// An explicit resource was supplied more than once.
     DuplicateResource {
         /// Operation adjacent to the padding.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Duplicated resource.
         resource: ScheduleResource,
@@ -1015,8 +994,7 @@ pub enum PaddingError {
     /// Padding must be outside the operation interval.
     OverlapsOperation {
         /// Operation adjacent to the padding.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Operation interval.
         operation_interval: TimeInterval,
@@ -1028,8 +1006,7 @@ pub enum PaddingError {
     /// An exact padding interval is not adjacent to the requested side.
     NotAdjacent {
         /// Operation adjacent to the padding.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
 
         /// Requested side.
         side: PaddingPlacement,
@@ -1047,16 +1024,12 @@ pub enum PaddingError {
     /// intended to represent an actual padding region.
     EmptyExactWindow {
         /// Operation adjacent to the padding.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     },
 }
 
 impl fmt::Display for PaddingError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::StartUnderflow {
                 operation,
@@ -1214,10 +1187,7 @@ pub struct PaddingTransformResult {
 }
 
 impl PaddingTransformResult {
-    fn new(
-        operations: Vec<PaddedOperation>,
-        statistics: PaddingStatistics,
-    ) -> Self {
+    const fn new(operations: Vec<PaddedOperation>, statistics: PaddingStatistics) -> Self {
         Self {
             operations,
             statistics,
@@ -1266,50 +1236,51 @@ impl PaddingTransformation {
     /// The operation itself is returned unchanged.
     ///
     /// Only additional `PaddingInterval` artifacts are created.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] when `normalize_resources`, `make_before_padding` or `make_after_padding` fails.
     pub fn apply(
         &self,
         operation: &ScheduledOperation,
         specification: PaddingSpec,
         resources: &PaddingResources,
     ) -> PaddingResult<PaddedOperation> {
-        let normalized_resources =
-            normalize_resources(operation.operation_id(), resources)?;
+        let normalized_resources = normalize_resources(operation.operation_id(), resources)?;
 
-        let before = if specification.placement().includes_before()
-            && !specification.before().is_zero()
-        {
-            Some(self.make_before_padding(
-                operation,
-                specification.before(),
-                normalized_resources.as_slice(),
-            )?)
-        } else {
-            None
-        };
+        let before =
+            if specification.placement().includes_before() && !specification.before().is_zero() {
+                Some(self.make_before_padding(
+                    operation,
+                    specification.before(),
+                    normalized_resources.as_slice(),
+                )?)
+            } else {
+                None
+            };
 
-        let after = if specification.placement().includes_after()
-            && !specification.after().is_zero()
-        {
-            Some(self.make_after_padding(
-                operation,
-                specification.after(),
-                normalized_resources.as_slice(),
-            )?)
-        } else {
-            None
-        };
+        let after =
+            if specification.placement().includes_after() && !specification.after().is_zero() {
+                Some(self.make_after_padding(
+                    operation,
+                    specification.after(),
+                    normalized_resources.as_slice(),
+                )?)
+            } else {
+                None
+            };
 
-        Ok(PaddedOperation::new(
-            operation.clone(),
-            before,
-            after,
-        ))
+        Ok(PaddedOperation::new(operation.clone(), before, after))
     }
 
     /// Applies the same padding specification to a collection of operations.
     ///
     /// The input order is preserved. No schedule sorting or dependency
     /// inference is performed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] in these cases: A constructed interval was rejected by the canonical timing model; or when `normalize_resources_for_collection` or `apply` fails.
     pub fn apply_many<'a, I>(
         &self,
         operations: I,
@@ -1319,8 +1290,7 @@ impl PaddingTransformation {
     where
         I: IntoIterator<Item = &'a ScheduledOperation>,
     {
-        let normalized_resources =
-            normalize_resources_for_collection(resources)?;
+        let normalized_resources = normalize_resources_for_collection(resources)?;
 
         let mut transformed = Vec::new();
         let mut statistics = PaddingStatistics::new();
@@ -1346,11 +1316,7 @@ impl PaddingTransformation {
                     }
                 })?;
 
-            let padded = self.apply(
-                operation,
-                specification,
-                &normalized_resources,
-            )?;
+            let padded = self.apply(operation, specification, &normalized_resources)?;
 
             if !padded.is_empty() {
                 statistics.operations_with_padding = statistics
@@ -1428,13 +1394,14 @@ impl PaddingTransformation {
             transformed.push(padded);
         }
 
-        Ok(PaddingTransformResult::new(
-            transformed,
-            statistics,
-        ))
+        Ok(PaddingTransformResult::new(transformed, statistics))
     }
 
     /// Creates a validated before-padding interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] when `normalize_resources` or `make_before_padding` fails.
     pub fn before(
         &self,
         operation: &ScheduledOperation,
@@ -1445,8 +1412,7 @@ impl PaddingTransformation {
             return Ok(None);
         }
 
-        let normalized =
-            normalize_resources(operation.operation_id(), resources)?;
+        let normalized = normalize_resources(operation.operation_id(), resources)?;
 
         Ok(Some(self.make_before_padding(
             operation,
@@ -1456,6 +1422,10 @@ impl PaddingTransformation {
     }
 
     /// Creates a validated after-padding interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] when `normalize_resources` or `make_after_padding` fails.
     pub fn after(
         &self,
         operation: &ScheduledOperation,
@@ -1466,8 +1436,7 @@ impl PaddingTransformation {
             return Ok(None);
         }
 
-        let normalized =
-            normalize_resources(operation.operation_id(), resources)?;
+        let normalized = normalize_resources(operation.operation_id(), resources)?;
 
         Ok(Some(self.make_after_padding(
             operation,
@@ -1477,37 +1446,39 @@ impl PaddingTransformation {
     }
 
     /// Validates an exact padding interval before an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] when validation finds a violated invariant.
     pub fn validate_exact_before(
         &self,
         operation: &ScheduledOperation,
         window: ExactPaddingWindow,
         resources: &PaddingResources,
     ) -> PaddingResult<PaddingInterval> {
-        self.validate_exact(
-            operation,
-            window.interval(),
-            PaddingSide::Before,
-            resources,
-        )
+        self.validate_exact(operation, window.interval(), PaddingSide::Before, resources)
     }
 
     /// Validates an exact padding interval after an operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PaddingError`] when validation finds a violated invariant.
     pub fn validate_exact_after(
         &self,
         operation: &ScheduledOperation,
         window: ExactPaddingWindow,
         resources: &PaddingResources,
     ) -> PaddingResult<PaddingInterval> {
-        self.validate_exact(
-            operation,
-            window.interval(),
-            PaddingSide::After,
-            resources,
-        )
+        self.validate_exact(operation, window.interval(), PaddingSide::After, resources)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn make_before_padding(
-        &self,
+        self,
         operation: &ScheduledOperation,
         duration: Duration,
         resources: &[ScheduleResource],
@@ -1515,16 +1486,16 @@ impl PaddingTransformation {
         let start = operation.start();
 
         let padding_start =
-            start.checked_sub(duration).ok_or_else(|| {
-                PaddingError::StartUnderflow {
+            start
+                .checked_sub(duration)
+                .map_err(|_| PaddingError::StartUnderflow {
                     operation: operation.operation_id(),
                     start,
                     padding: duration,
-                }
-            })?;
+                })?;
 
-        let interval = TimeInterval::new(padding_start, start)
-            .map_err(|_| PaddingError::InvalidInterval {
+        let interval =
+            TimeInterval::new(padding_start, start).map_err(|_| PaddingError::InvalidInterval {
                 operation: operation.operation_id(),
                 start: padding_start,
                 end: start,
@@ -1538,25 +1509,28 @@ impl PaddingTransformation {
         ))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn make_after_padding(
-        &self,
+        self,
         operation: &ScheduledOperation,
         duration: Duration,
         resources: &[ScheduleResource],
     ) -> PaddingResult<PaddingInterval> {
         let end = operation.end();
 
-        let padding_end =
-            end.checked_add(duration).ok_or_else(|| {
-                PaddingError::EndOverflow {
-                    operation: operation.operation_id(),
-                    end,
-                    padding: duration,
-                }
+        let padding_end = end
+            .checked_add(duration)
+            .map_err(|_| PaddingError::EndOverflow {
+                operation: operation.operation_id(),
+                end,
+                padding: duration,
             })?;
 
-        let interval = TimeInterval::new(end, padding_end)
-            .map_err(|_| PaddingError::InvalidInterval {
+        let interval =
+            TimeInterval::new(end, padding_end).map_err(|_| PaddingError::InvalidInterval {
                 operation: operation.operation_id(),
                 start: end,
                 end: padding_end,
@@ -1570,8 +1544,12 @@ impl PaddingTransformation {
         ))
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_exact(
-        &self,
+        self,
         operation: &ScheduledOperation,
         padding_interval: TimeInterval,
         side: PaddingSide,
@@ -1594,12 +1572,8 @@ impl PaddingTransformation {
         }
 
         let adjacent = match side {
-            PaddingSide::Before => {
-                padding_interval.end() == operation_interval.start()
-            }
-            PaddingSide::After => {
-                padding_interval.start() == operation_interval.end()
-            }
+            PaddingSide::Before => padding_interval.end() == operation_interval.start(),
+            PaddingSide::After => padding_interval.start() == operation_interval.end(),
         };
 
         if !adjacent {
@@ -1616,8 +1590,7 @@ impl PaddingTransformation {
             });
         }
 
-        let normalized =
-            normalize_resources(operation.operation_id(), resources)?;
+        let normalized = normalize_resources(operation.operation_id(), resources)?;
 
         Ok(PaddingInterval::new(
             padding_interval,
@@ -1633,8 +1606,7 @@ impl PaddingTransformation {
 // =============================================================================
 
 fn normalize_resources(
-    operation:
-        crate::quantum::ir::core::identity::OperationId,
+    operation: crate::quantum::ir::core::identity::OperationId,
     resources: &PaddingResources,
 ) -> PaddingResult<Vec<ScheduleResource>> {
     let mut normalized = match resources {
@@ -1701,55 +1673,63 @@ fn normalize_resources_for_collection(
 // =============================================================================
 
 /// Applies padding to one scheduled operation.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when the input violates this function's preconditions.
 pub fn pad_operation(
     operation: &ScheduledOperation,
     specification: PaddingSpec,
 ) -> PaddingResult<PaddedOperation> {
-    PaddingTransformation::new().apply(
-        operation,
-        specification,
-        &PaddingResources::None,
-    )
+    PaddingTransformation::new().apply(operation, specification, &PaddingResources::None)
 }
 
 /// Applies padding to one scheduled operation with explicit resources.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when the input violates this function's preconditions.
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
 pub fn pad_operation_with_resources(
     operation: &ScheduledOperation,
     specification: PaddingSpec,
     resources: PaddingResources,
 ) -> PaddingResult<PaddedOperation> {
-    PaddingTransformation::new().apply(
-        operation,
-        specification,
-        &resources,
-    )
+    PaddingTransformation::new().apply(operation, specification, &resources)
 }
 
 /// Creates before-padding around a scheduled operation.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when the input violates this function's preconditions.
 pub fn pad_before(
     operation: &ScheduledOperation,
     duration: Duration,
 ) -> PaddingResult<Option<PaddingInterval>> {
-    PaddingTransformation::new().before(
-        operation,
-        duration,
-        &PaddingResources::None,
-    )
+    PaddingTransformation::new().before(operation, duration, &PaddingResources::None)
 }
 
 /// Creates after-padding around a scheduled operation.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when the input violates this function's preconditions.
 pub fn pad_after(
     operation: &ScheduledOperation,
     duration: Duration,
 ) -> PaddingResult<Option<PaddingInterval>> {
-    PaddingTransformation::new().after(
-        operation,
-        duration,
-        &PaddingResources::None,
-    )
+    PaddingTransformation::new().after(operation, duration, &PaddingResources::None)
 }
 
 /// Validates an exact before-padding interval.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when validation finds a violated invariant.
 pub fn validate_before(
     operation: &ScheduledOperation,
     interval: TimeInterval,
@@ -1762,6 +1742,10 @@ pub fn validate_before(
 }
 
 /// Validates an exact after-padding interval.
+///
+/// # Errors
+///
+/// Returns a [`PaddingError`] when validation finds a violated invariant.
 pub fn validate_after(
     operation: &ScheduledOperation,
     interval: TimeInterval,
@@ -1783,11 +1767,7 @@ mod tests {
 
     use crate::quantum::ir::core::identity::OperationId;
 
-    fn operation(
-        id: u64,
-        start: u128,
-        end: u128,
-    ) -> ScheduledOperation {
+    fn operation(id: u64, start: u128, end: u128) -> ScheduledOperation {
         ScheduledOperation::new(
             OperationId::new(id),
             TimeInterval::new(
@@ -1804,61 +1784,33 @@ mod tests {
     fn before_padding_is_adjacent() {
         let op = operation(1, 100, 140);
 
-        let result = pad_before(
-            &op,
-            Duration::from_attoseconds(20),
-        )
-        .expect("padding must succeed")
-        .expect("non-zero padding must exist");
+        let result = pad_before(&op, Duration::from_attoseconds(20))
+            .expect("padding must succeed")
+            .expect("non-zero padding must exist");
 
-        assert_eq!(
-            result.start().attoseconds(),
-            80
-        );
-        assert_eq!(
-            result.end().attoseconds(),
-            100
-        );
-        assert_eq!(
-            result.duration().attoseconds(),
-            20
-        );
+        assert_eq!(result.start().attoseconds(), 80);
+        assert_eq!(result.end().attoseconds(), 100);
+        assert_eq!(result.duration().attoseconds(), 20);
     }
 
     #[test]
     fn after_padding_is_adjacent() {
         let op = operation(1, 100, 140);
 
-        let result = pad_after(
-            &op,
-            Duration::from_attoseconds(30),
-        )
-        .expect("padding must succeed")
-        .expect("non-zero padding must exist");
+        let result = pad_after(&op, Duration::from_attoseconds(30))
+            .expect("padding must succeed")
+            .expect("non-zero padding must exist");
 
-        assert_eq!(
-            result.start().attoseconds(),
-            140
-        );
-        assert_eq!(
-            result.end().attoseconds(),
-            170
-        );
-        assert_eq!(
-            result.duration().attoseconds(),
-            30
-        );
+        assert_eq!(result.start().attoseconds(), 140);
+        assert_eq!(result.end().attoseconds(), 170);
+        assert_eq!(result.duration().attoseconds(), 30);
     }
 
     #[test]
     fn zero_padding_creates_no_interval() {
         let op = operation(1, 100, 140);
 
-        let result = pad_before(
-            &op,
-            Duration::ZERO,
-        )
-        .expect("zero padding must be accepted");
+        let result = pad_before(&op, Duration::ZERO).expect("zero padding must be accepted");
 
         assert!(result.is_none());
     }
@@ -1918,10 +1870,7 @@ mod tests {
 
         let result = validate_before(&op, interval);
 
-        assert!(matches!(
-            result,
-            Err(PaddingError::NotAdjacent { .. })
-        ));
+        assert!(matches!(result, Err(PaddingError::NotAdjacent { .. })));
     }
 
     #[test]
@@ -1936,10 +1885,7 @@ mod tests {
 
         let result = validate_after(&op, interval);
 
-        assert!(matches!(
-            result,
-            Err(PaddingError::NotAdjacent { .. })
-        ));
+        assert!(matches!(result, Err(PaddingError::NotAdjacent { .. })));
     }
 
     #[test]
@@ -1971,9 +1917,7 @@ mod tests {
 
         let result = pad_operation_with_resources(
             &op,
-            PaddingSpec::before(
-                Duration::from_attoseconds(10),
-            ),
+            PaddingSpec::only_before(Duration::from_attoseconds(10)),
             resources,
         );
 
@@ -1994,9 +1938,7 @@ mod tests {
 
         let padded = pad_operation_with_resources(
             &op,
-            PaddingSpec::before(
-                Duration::from_attoseconds(10),
-            ),
+            PaddingSpec::only_before(Duration::from_attoseconds(10)),
             resources,
         )
         .expect("padding must succeed");
@@ -2005,10 +1947,7 @@ mod tests {
 
         assert_eq!(
             interval.resources(),
-            &[
-                ScheduleResource::Channel(2),
-                ScheduleResource::Channel(9),
-            ]
+            &[ScheduleResource::Channel(2), ScheduleResource::Channel(9),]
         );
     }
 
@@ -2020,9 +1959,7 @@ mod tests {
         let result = PaddingTransformation::new()
             .apply_many(
                 [&first, &second],
-                PaddingSpec::after(
-                    Duration::from_attoseconds(10),
-                ),
+                PaddingSpec::only_after(Duration::from_attoseconds(10)),
                 &PaddingResources::None,
             )
             .expect("collection padding must succeed");

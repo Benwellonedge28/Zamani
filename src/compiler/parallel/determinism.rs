@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -129,13 +128,8 @@ use std::error::Error;
 use std::fmt;
 
 use crate::classical::concurrency::{
-    DeterminismError,
-    DeterminismPolicy,
-    DeterminismMode,
-    NumericReproducibility,
-    ObservableOrder,
-    OrderKey,
-    OrderedEvents,
+    DeterminismError, DeterminismMode, DeterminismPolicy, NumericReproducibility, ObservableOrder,
+    OrderKey, OrderedEvents,
 };
 
 use crate::compiler::context::dependency_context::CompilationUnitId;
@@ -157,43 +151,28 @@ pub const PARALLEL_DETERMINISM_API_VERSION: u16 = 1;
 #[non_exhaustive]
 pub enum ParallelDeterminismError {
     /// A compilation unit occurs more than once in a dependency plan.
-    DuplicatePlannedUnit {
-        unit: CompilationUnitId,
-    },
+    DuplicatePlannedUnit { unit: CompilationUnitId },
 
     /// A result was supplied for a unit not present in the dependency plan.
-    UnknownResultUnit {
-        unit: CompilationUnitId,
-    },
+    UnknownResultUnit { unit: CompilationUnitId },
 
     /// More than one result was supplied for the same compilation unit.
-    DuplicateResult {
-        unit: CompilationUnitId,
-    },
+    DuplicateResult { unit: CompilationUnitId },
 
     /// A planned compilation unit did not produce a result.
-    MissingResult {
-        unit: CompilationUnitId,
-    },
+    MissingResult { unit: CompilationUnitId },
 
     /// The dependency plan's reported count does not match its ordering.
-    PlanCountMismatch {
-        reported: usize,
-        actual: usize,
-    },
+    PlanCountMismatch { reported: usize, actual: usize },
 
     /// The host cannot represent the generated logical ordering index.
     ///
     /// This is a representation failure, not a language-level capacity
     /// restriction.
-    OrderingIndexOverflow {
-        index: usize,
-    },
+    OrderingIndexOverflow { index: usize },
 
     /// The canonical ordered-event collection rejected an ordering key.
-    CanonicalOrdering {
-        source: DeterminismError,
-    },
+    CanonicalOrdering { source: DeterminismError },
 }
 
 impl fmt::Display for ParallelDeterminismError {
@@ -227,10 +206,7 @@ impl fmt::Display for ParallelDeterminismError {
                 )
             }
 
-            Self::PlanCountMismatch {
-                reported,
-                actual,
-            } => {
+            Self::PlanCountMismatch { reported, actual } => {
                 write!(
                     formatter,
                     "dependency plan reports {reported} units but contains {actual}"
@@ -285,10 +261,7 @@ impl<T> OrderedCompilationResult<T> {
     /// Creates an ordered compilation result.
     #[must_use]
     pub fn new(unit: CompilationUnitId, value: T) -> Self {
-        Self {
-            unit,
-            value,
-        }
+        Self { unit, value }
     }
 
     /// Returns the compilation-unit identity.
@@ -329,9 +302,7 @@ impl ParallelDeterminism {
     /// Creates an adapter from the canonical determinism policy.
     #[must_use]
     pub const fn new(policy: DeterminismPolicy) -> Self {
-        Self {
-            policy,
-        }
+        Self { policy }
     }
 
     /// Creates an adapter with the canonical unspecified policy.
@@ -361,10 +332,7 @@ impl ParallelDeterminism {
     /// Whether the policy requires source-order observability.
     #[must_use]
     pub const fn requires_source_order(&self) -> bool {
-        matches!(
-            self.policy.observable_order(),
-            ObservableOrder::SourceOrder
-        )
+        matches!(self.policy.observable_order(), ObservableOrder::SourceOrder)
     }
 
     /// Whether the policy requires logical-key observable ordering.
@@ -400,10 +368,7 @@ impl ParallelDeterminism {
         &self,
         plan: &DependencyPlan,
     ) -> Result<ParallelDeterminismPlan, ParallelDeterminismError> {
-        ParallelDeterminismPlan::from_dependency_plan(
-            self.policy,
-            plan,
-        )
+        ParallelDeterminismPlan::from_dependency_plan(self.policy, plan)
     }
 }
 
@@ -441,12 +406,10 @@ impl ParallelDeterminismPlan {
         let ordered_units = plan.ordered_units();
 
         if ordered_units.len() != plan.unit_count() {
-            return Err(
-                ParallelDeterminismError::PlanCountMismatch {
-                    reported: plan.unit_count(),
-                    actual: ordered_units.len(),
-                },
-            );
+            return Err(ParallelDeterminismError::PlanCountMismatch {
+                reported: plan.unit_count(),
+                actual: ordered_units.len(),
+            });
         }
 
         let mut seen = BTreeSet::new();
@@ -454,23 +417,13 @@ impl ParallelDeterminismPlan {
 
         for (index, unit) in ordered_units.iter().enumerate() {
             if !seen.insert(unit.clone()) {
-                return Err(
-                    ParallelDeterminismError::DuplicatePlannedUnit {
-                        unit: unit.clone(),
-                    },
-                );
+                return Err(ParallelDeterminismError::DuplicatePlannedUnit { unit: unit.clone() });
             }
 
-            let component = u128::try_from(index).map_err(|_| {
-                ParallelDeterminismError::OrderingIndexOverflow {
-                    index,
-                }
-            })?;
+            let component = u128::try_from(index)
+                .map_err(|_| ParallelDeterminismError::OrderingIndexOverflow { index })?;
 
-            order_keys.insert(
-                unit.clone(),
-                OrderKey::from(component),
-            );
+            order_keys.insert(unit.clone(), OrderKey::from(component));
         }
 
         Ok(Self {
@@ -506,10 +459,7 @@ impl ParallelDeterminismPlan {
 
     /// Returns the canonical logical ordering key for a compilation unit.
     #[must_use]
-    pub fn order_key(
-        &self,
-        unit: &CompilationUnitId,
-    ) -> Option<&OrderKey> {
+    pub fn order_key(&self, unit: &CompilationUnitId) -> Option<&OrderKey> {
         self.order_keys.get(unit)
     }
 
@@ -538,41 +488,22 @@ impl ParallelDeterminismPlan {
 
         for (unit, value) in results {
             let Some(order_key) = self.order_keys.get(&unit) else {
-                return Err(
-                    ParallelDeterminismError::UnknownResultUnit {
-                        unit,
-                    },
-                );
+                return Err(ParallelDeterminismError::UnknownResultUnit { unit });
             };
 
             if !seen.insert(unit.clone()) {
-                return Err(
-                    ParallelDeterminismError::DuplicateResult {
-                        unit,
-                    },
-                );
+                return Err(ParallelDeterminismError::DuplicateResult { unit });
             }
 
-            events
-                .insert(
-                    order_key.clone(),
-                    (unit, value),
-                )
-                .map_err(|(source, _rejected_value)| {
-                    ParallelDeterminismError::CanonicalOrdering {
-                        source,
-                    }
-                })?;
+            events.insert(order_key.clone(), (unit, value)).map_err(
+                |(source, _rejected_value)| ParallelDeterminismError::CanonicalOrdering { source },
+            )?;
         }
 
         // A successful report must account for every planned unit.
         for unit in &self.ordered_units {
             if !seen.contains(unit) {
-                return Err(
-                    ParallelDeterminismError::MissingResult {
-                        unit: unit.clone(),
-                    },
-                );
+                return Err(ParallelDeterminismError::MissingResult { unit: unit.clone() });
             }
         }
 
@@ -584,10 +515,7 @@ impl ParallelDeterminismPlan {
             .map(|event| {
                 let (_key, (unit, value)) = event.into_parts();
 
-                OrderedCompilationResult {
-                    unit,
-                    value,
-                }
+                OrderedCompilationResult { unit, value }
             })
             .collect())
     }
@@ -602,33 +530,26 @@ mod tests {
     use super::*;
 
     use crate::compiler::context::dependency_context::{
-        CompilationUnit,
-        CompilationUnitKind,
-        DependencyContext,
-        DependencyContextBuilder,
+        CompilationUnit, CompilationUnitKind, DependencyContext, DependencyContextBuilder,
         DependencyKind,
     };
 
     use crate::compiler::parallel::dependencies::DependencyPlan;
 
     fn id(value: &str) -> CompilationUnitId {
-        CompilationUnitId::new(value)
-            .expect("test identifier must be valid")
+        CompilationUnitId::new(value).expect("test identifier must be valid")
     }
 
     fn unit(value: &str) -> CompilationUnit {
         CompilationUnit::new(
             id(value),
-            CompilationUnitKind::new("source")
-                .expect("test kind must be valid"),
+            CompilationUnitKind::new("source").expect("test kind must be valid"),
             value,
         )
         .expect("test compilation unit must be valid")
     }
 
-    fn plan_with_units(
-        identifiers: &[&str],
-    ) -> DependencyPlan {
+    fn plan_with_units(identifiers: &[&str]) -> DependencyPlan {
         let mut builder = DependencyContextBuilder::new();
 
         for identifier in identifiers {
@@ -641,8 +562,7 @@ mod tests {
             .build()
             .expect("test dependency context must be valid");
 
-        DependencyPlan::from_context(&context)
-            .expect("test dependency plan must be valid")
+        DependencyPlan::from_context(&context).expect("test dependency plan must be valid")
     }
 
     fn policy() -> DeterminismPolicy {
@@ -673,35 +593,22 @@ mod tests {
 
     #[test]
     fn dependency_plan_defines_result_order() {
-        let plan = plan_with_units(&[
-            "application",
-            "library",
-            "utility",
-        ]);
+        let plan = plan_with_units(&["application", "library", "utility"]);
 
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("collection plan");
 
-        assert_eq!(
-            collection.ordered_units(),
-            plan.ordered_units()
-        );
+        assert_eq!(collection.ordered_units(), plan.ordered_units());
     }
 
     #[test]
     fn result_collection_ignores_arrival_order() {
-        let plan = plan_with_units(&[
-            "application",
-            "library",
-            "utility",
-        ]);
+        let plan = plan_with_units(&["application", "library", "utility"]);
 
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("collection plan");
 
         let results = vec![
             (id("utility"), 30),
@@ -722,16 +629,12 @@ mod tests {
             .ordered_units()
             .iter()
             .cloned()
-            .zip(
-                plan.ordered_units()
-                    .iter()
-                    .map(|unit| match unit.as_str() {
-                        "application" => 10,
-                        "library" => 20,
-                        "utility" => 30,
-                        _ => unreachable!("known test unit"),
-                    }),
-            )
+            .zip(plan.ordered_units().iter().map(|unit| match unit.as_str() {
+                "application" => 10,
+                "library" => 20,
+                "utility" => 30,
+                _ => unreachable!("known test unit"),
+            }))
             .collect();
 
         assert_eq!(actual, expected);
@@ -740,15 +643,11 @@ mod tests {
     #[test]
     fn duplicate_result_is_rejected() {
         let plan = plan_with_units(&["module"]);
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("collection plan");
 
-        let result = collection.collect_results(vec![
-            (id("module"), 1),
-            (id("module"), 2),
-        ]);
+        let result = collection.collect_results(vec![(id("module"), 1), (id("module"), 2)]);
 
         assert!(matches!(
             result,
@@ -759,13 +658,11 @@ mod tests {
     #[test]
     fn unknown_result_is_rejected() {
         let plan = plan_with_units(&["module"]);
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("collection plan");
 
-        let result =
-            collection.collect_results(vec![(id("unknown"), 1)]);
+        let result = collection.collect_results(vec![(id("unknown"), 1)]);
 
         assert!(matches!(
             result,
@@ -776,15 +673,13 @@ mod tests {
     #[test]
     fn missing_result_is_rejected() {
         let plan = plan_with_units(&["first", "second"]);
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("collection plan");
 
         let first = plan.ordered_units()[0].clone();
 
-        let result =
-            collection.collect_results(vec![(first, 1)]);
+        let result = collection.collect_results(vec![(first, 1)]);
 
         assert!(matches!(
             result,
@@ -795,13 +690,11 @@ mod tests {
     #[test]
     fn empty_plan_accepts_empty_results() {
         let context = DependencyContext::new();
-        let plan = DependencyPlan::from_context(&context)
-            .expect("empty dependency plan");
+        let plan = DependencyPlan::from_context(&context).expect("empty dependency plan");
 
-        let collection =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("empty collection plan");
+        let collection = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("empty collection plan");
 
         assert!(collection.is_empty());
 
@@ -814,27 +707,18 @@ mod tests {
 
     #[test]
     fn ordering_keys_are_unique_and_stable() {
-        let plan = plan_with_units(&[
-            "application",
-            "library",
-            "utility",
-        ]);
+        let plan = plan_with_units(&["application", "library", "utility"]);
 
-        let first =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("first collection plan");
+        let first = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("first collection plan");
 
-        let second =
-            ParallelDeterminism::new(policy())
-                .for_dependency_plan(&plan)
-                .expect("second collection plan");
+        let second = ParallelDeterminism::new(policy())
+            .for_dependency_plan(&plan)
+            .expect("second collection plan");
 
         for unit in plan.ordered_units() {
-            assert_eq!(
-                first.order_key(unit),
-                second.order_key(unit)
-            );
+            assert_eq!(first.order_key(unit), second.order_key(unit));
         }
 
         let keys: BTreeSet<_> = plan
@@ -869,10 +753,7 @@ mod tests {
 
     #[test]
     fn compilation_result_preserves_its_unit_identity() {
-        let result = OrderedCompilationResult::new(
-            id("module"),
-            "compiled",
-        );
+        let result = OrderedCompilationResult::new(id("module"), "compiled");
 
         assert_eq!(result.unit().as_str(), "module");
         assert_eq!(result.value(), &"compiled");

@@ -435,7 +435,7 @@ effectDeclaration
 effectDeclarationPrefix
     : attributes?
       visibilityModifier?
-      K_EFFECT
+      EFFECT
     ;
 
 
@@ -534,7 +534,7 @@ effectBody
 
 effectOperationDeclaration
     : effectOperationAttributes*
-      K_FN
+      FN
       effectOperationName
       effectGenericParameters?
       LPAREN
@@ -567,7 +567,7 @@ effectOperationDeclaration
  */
 
 effectOperationAttributes
-    : K_ASYNC
+    : ASYNC
     | attribute
     ;
 
@@ -593,7 +593,7 @@ effectOperationName
 
 effectOperationSignature
     : effectOperationAttributes*
-      K_FN
+      FN
       effectOperationName
       effectGenericParameters?
       LPAREN
@@ -671,7 +671,7 @@ effectParameter
  */
 
 effectParameterModifier
-    : K_MUT
+    : MUT
     ;
 
 
@@ -697,7 +697,7 @@ effectParameterType
  */
 
 effectParameterDefault
-    : EQUALS
+    : ASSIGN
       expression
     ;
 
@@ -736,11 +736,11 @@ effectReturnClause
  */
 
 effectGenericParameters
-    : LESS_THAN
+    : LESS
       effectGenericParameter
       (COMMA effectGenericParameter)*
       COMMA?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -820,7 +820,7 @@ effectGenericBound
  */
 
 effectWhereClause
-    : K_WHERE
+    : WHERE
       effectWherePredicate
       (COMMA effectWherePredicate)*
       COMMA?

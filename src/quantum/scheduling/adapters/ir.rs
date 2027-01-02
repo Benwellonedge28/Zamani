@@ -117,6 +117,7 @@
 //! Hardware, routing, QEC, and timing-specific specialization belongs outside
 //! this adapter.
 
+use crate::quantum::ir::operation::Operation;
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::ir::{Gate, QuantumCircuit};
 use crate::quantum::scheduling::ir::{
@@ -162,11 +163,7 @@ impl IrAdapter {
     /// owned by the canonical IR and can be recovered through the canonical
     /// operation provenance maintained by the scheduling layer.
     #[must_use]
-    pub fn adapt_operation(
-        &self,
-        operation_id: OperationId,
-        gate: &Gate,
-    ) -> SchedulingOperation {
+    pub fn adapt_operation(&self, operation_id: OperationId, gate: &Gate) -> SchedulingOperation {
         let operands = gate
             .qubits()
             .iter()
@@ -175,11 +172,7 @@ impl IrAdapter {
             .collect::<Vec<_>>()
             .into();
 
-        SchedulingOperation::from_canonical_ir(
-            operation_id,
-            OperationClass::Quantum,
-            operands,
-        )
+        SchedulingOperation::from_canonical_ir(operation_id, OperationClass::Quantum, operands)
     }
 
     /// Converts a canonical circuit into a lazy iterator of scheduling
@@ -189,15 +182,43 @@ impl IrAdapter {
     /// allocate a second circuit-sized collection.
     ///
     /// The yielded operation order is exactly the canonical circuit order.
-    pub fn iter<'a>(
-        &self,
-        circuit: &'a QuantumCircuit,
-    ) -> IrOperationIter<'a> {
+    #[must_use]
+    pub fn iter<'a>(&self, circuit: &'a QuantumCircuit) -> IrOperationIter<'a> {
         IrOperationIter {
             adapter: *self,
-            operations: circuit.operations().iter(),
-            next_index: 0,
+            operations: circuit.operation_slice().iter(),
         }
+    }
+
+    /// Converts one canonical circuit operation into a scheduler operation,
+    /// keeping its identity, qubits and class (gate, measurement, reset,
+    /// barrier, pulse, classical or conditional work).
+    #[must_use]
+    pub fn adapt_ir_operation(&self, operation: &Operation) -> SchedulingOperation {
+        let operands = operation
+            .qubits()
+            .into_iter()
+            .map(QubitOperand::new)
+            .collect::<Vec<_>>()
+            .into();
+
+        let class = if operation.is_measurement() {
+            OperationClass::Measurement
+        } else if operation.is_reset() {
+            OperationClass::Reset
+        } else if operation.is_barrier() {
+            OperationClass::Synchronization
+        } else if operation.is_conditional() {
+            OperationClass::Conditional
+        } else if operation.is_pulse() {
+            OperationClass::Pulse
+        } else if operation.class().is_quantum() {
+            OperationClass::Quantum
+        } else {
+            OperationClass::Classical
+        };
+
+        SchedulingOperation::from_canonical_ir(operation.id(), class, operands)
     }
 
     /// Converts a canonical circuit into owned scheduler operations.
@@ -208,10 +229,7 @@ impl IrAdapter {
     /// For very large programs, prefer [`Self::iter`] and stream operations
     /// directly into the scheduling dependency/resource graph.
     #[must_use]
-    pub fn adapt_circuit(
-        &self,
-        circuit: &QuantumCircuit,
-    ) -> Vec<SchedulingOperation> {
+    pub fn adapt_circuit(&self, circuit: &QuantumCircuit) -> Vec<SchedulingOperation> {
         self.iter(circuit).collect()
     }
 
@@ -232,13 +250,13 @@ impl IrAdapter {
     /// callers that explicitly choose to materialize the adapted representation.
     #[must_use]
     pub fn operation_count(circuit: &QuantumCircuit) -> usize {
-        circuit.operations().len()
+        circuit.operation_slice().len()
     }
 
     /// Returns whether the canonical circuit contains no operations.
     #[must_use]
     pub fn is_empty(circuit: &QuantumCircuit) -> bool {
-        circuit.operations().is_empty()
+        circuit.operation_slice().is_empty()
     }
 }
 
@@ -255,27 +273,18 @@ impl IrAdapter {
 #[derive(Debug)]
 pub struct IrOperationIter<'a> {
     adapter: IrAdapter,
-    operations: std::slice::Iter<'a, Gate>,
-    next_index: usize,
+    operations: std::slice::Iter<'a, Operation>,
 }
 
-impl<'a> Iterator for IrOperationIter<'a> {
+impl Iterator for IrOperationIter<'_> {
     type Item = SchedulingOperation;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let gate = self.operations.next()?;
+        // Circuit operations carry their own canonical identities, so the
+        // scheduler sees the same identity the IR uses.
+        let operation = self.operations.next()?;
 
-        let index = self.next_index;
-
-        // The iterator itself cannot be constructed with an invalid usize
-        // index. OperationId::new is the canonical scheduler identity
-        // constructor used throughout the repository.
-        self.next_index = self.next_index.saturating_add(1);
-
-        Some(
-            self.adapter
-                .adapt_operation(OperationId::new(index), gate),
-        )
+        Some(self.adapter.adapt_ir_operation(operation))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -310,19 +319,15 @@ pub fn adapt(circuit: &QuantumCircuit) -> Vec<SchedulingOperation> {
 /// Returns a lazy scheduling-operation iterator for a canonical circuit.
 ///
 /// This should be preferred by scalable compiler pipelines.
-pub fn iter(
-    circuit: &QuantumCircuit,
-) -> IrOperationIter<'_> {
+#[must_use]
+pub fn iter(circuit: &QuantumCircuit) -> IrOperationIter<'_> {
     IrAdapter::new().iter(circuit)
 }
 
 /// Converts one canonical gate into a scheduler operation using the default
 /// adapter.
 #[must_use]
-pub fn adapt_operation(
-    operation_id: OperationId,
-    gate: &Gate,
-) -> SchedulingOperation {
+pub fn adapt_operation(operation_id: OperationId, gate: &Gate) -> SchedulingOperation {
     IrAdapter::new().adapt_operation(operation_id, gate)
 }
 
@@ -375,15 +380,38 @@ mod tests {
     fn iterator_size_hint_is_exact_for_empty_iterator() {
         // This test intentionally exercises the iterator contract without
         // requiring construction of a target-specific QuantumCircuit.
-        let operations: &[Gate] = &[];
+        let operations: &[Operation] = &[];
 
         let mut iterator = IrOperationIter {
             adapter: IrAdapter::new(),
             operations: operations.iter(),
-            next_index: 0,
         };
 
         assert_eq!(iterator.size_hint(), (0, Some(0)));
         assert_eq!(iterator.next(), None);
+    }
+
+    #[test]
+    fn circuit_operations_keep_identity_qubits_and_class() {
+        use crate::quantum::ir::identity::CircuitId;
+
+        let mut circuit = QuantumCircuit::new(CircuitId::new(1), 2, 0).expect("circuit is valid");
+        let hadamard = circuit
+            .append_gate(Gate::h(QubitId::new(0)).expect("gate is valid"))
+            .expect("gate fits");
+        let entangle = circuit
+            .append_gate(Gate::cx(QubitId::new(0), QubitId::new(1)).expect("gate is valid"))
+            .expect("gate fits");
+        let reset = circuit.append_reset(QubitId::new(1)).expect("reset fits");
+
+        let adapted = IrAdapter::new().adapt_circuit(&circuit);
+
+        assert_eq!(adapted.len(), 3);
+        assert_eq!(IrAdapter::operation_count(&circuit), 3);
+        assert_eq!(adapted[0].id(), hadamard);
+        assert_eq!(adapted[1].id(), entangle);
+        assert_eq!(adapted[2].id(), reset);
+        assert_eq!(adapted[0].class(), OperationClass::Quantum);
+        assert_eq!(adapted[2].class(), OperationClass::Reset);
     }
 }

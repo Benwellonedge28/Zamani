@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical quantum-literal recognizer for the Zamani frontend.
@@ -158,6 +157,10 @@ impl QuantumLiteral {
     ///
     /// The cursor may have advanced since this literal was scanned; slicing
     /// is based on the stored absolute source positions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CursorError`](super::cursor::CursorError) when the stored range does not fit `cursor`'s source.
     pub fn spelling<'src>(
         self,
         cursor: &Cursor<'src>,
@@ -181,14 +184,10 @@ impl fmt::Display for QuantumLiteralErrorKind {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ByteBudgetExceeded => {
-                formatter.write_str(
-                    "quantum literal exceeds the configured byte budget",
-                )
+                formatter.write_str("quantum literal exceeds the configured byte budget")
             }
             Self::PositionInvariant => {
-                formatter.write_str(
-                    "quantum literal source-position invariant failed",
-                )
+                formatter.write_str("quantum literal source-position invariant failed")
             }
         }
     }
@@ -203,7 +202,7 @@ pub struct QuantumLiteralError {
 }
 
 impl QuantumLiteralError {
-    fn new(
+    const fn new(
         kind: QuantumLiteralErrorKind,
         start: CursorPosition,
         end: CursorPosition,
@@ -248,6 +247,8 @@ impl fmt::Display for QuantumLiteralError {
 
 impl std::error::Error for QuantumLiteralError {}
 
+impl std::error::Error for QuantumLiteralErrorKind {}
+
 /// Recognizes a canonical compact quantum-state literal at the current
 /// cursor position.
 ///
@@ -260,6 +261,10 @@ impl std::error::Error for QuantumLiteralError {}
 ///
 /// This convenience function does not impose an explicit literal-size
 /// budget. Use `scan_quantum_literal_with_limit` when the caller requires one.
+///
+/// # Errors
+///
+/// Returns a [`QuantumLiteralError`] when the input starts like a quantum literal but is malformed.
 pub fn scan_quantum_literal(
     cursor: &mut Cursor<'_>,
 ) -> Result<Option<QuantumLiteral>, QuantumLiteralError> {
@@ -283,6 +288,10 @@ pub fn scan_quantum_literal(
 ///
 /// This recognizer intentionally does not classify malformed notation as a
 /// valid quantum literal.
+///
+/// # Errors
+///
+/// Returns a [`QuantumLiteralError`] when the literal is malformed or exceeds the byte budget.
 pub fn scan_quantum_literal_with_limit(
     cursor: &mut Cursor<'_>,
     byte_limit: ResourceLimit,
@@ -330,8 +339,8 @@ pub fn scan_quantum_literal_with_limit(
 #[cfg(test)]
 mod tests {
     use super::{
-        scan_quantum_literal, scan_quantum_literal_with_limit,
-        QuantumLiteralErrorKind, QuantumStateSymbol,
+        scan_quantum_literal, scan_quantum_literal_with_limit, QuantumLiteralErrorKind,
+        QuantumStateSymbol,
     };
     use crate::frontend::lexer::config::ResourceLimit;
     use crate::frontend::lexer::cursor::Cursor;
@@ -394,11 +403,9 @@ mod tests {
     fn does_not_recognize_a_bra_as_a_ket_literal() {
         let mut cursor = Cursor::new("⟨0|");
 
-        assert!(
-            scan_quantum_literal(&mut cursor)
-                .expect("recognition should succeed")
-                .is_none()
-        );
+        assert!(scan_quantum_literal(&mut cursor)
+            .expect("recognition should succeed")
+            .is_none());
 
         assert_eq!(cursor.byte_offset(), 0);
     }
@@ -434,8 +441,8 @@ mod tests {
     fn byte_budget_accepts_exact_length() {
         let source = "|0⟩";
         let mut cursor = Cursor::new(source);
-        let budget = ResourceLimit::at_most(source.len())
-            .expect("literal length is a positive budget");
+        let budget =
+            ResourceLimit::at_most(source.len()).expect("literal length is a positive budget");
 
         let literal = scan_quantum_literal_with_limit(&mut cursor, budget)
             .expect("literal is within budget")
@@ -448,16 +455,12 @@ mod tests {
     fn byte_budget_rejects_a_smaller_budget() {
         let source = "|0⟩";
         let mut cursor = Cursor::new(source);
-        let budget = ResourceLimit::at_most(1)
-            .expect("positive budget is valid");
+        let budget = ResourceLimit::at_most(1).expect("positive budget is valid");
 
         let error = scan_quantum_literal_with_limit(&mut cursor, budget)
             .expect_err("literal exceeds the configured budget");
 
-        assert_eq!(
-            error.kind(),
-            QuantumLiteralErrorKind::ByteBudgetExceeded
-        );
+        assert_eq!(error.kind(), QuantumLiteralErrorKind::ByteBudgetExceeded);
         assert!(cursor.is_eof());
     }
 

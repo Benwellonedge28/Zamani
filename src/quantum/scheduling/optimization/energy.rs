@@ -10,9 +10,11 @@
 //!
 //! It answers:
 //!
-//!     "Given target-supplied energy estimates for a candidate schedule,
-//!      how energetically expensive is that schedule, and which candidate
-//!      should a scheduler prefer?"
+//! ```text
+//! "Given target-supplied energy estimates for a candidate schedule,
+//!  how energetically expensive is that schedule, and which candidate
+//!  should a scheduler prefer?"
+//! ```
 //!
 //! This module deliberately does NOT:
 //!
@@ -77,15 +79,21 @@
 //!
 //! Routing answers:
 //!
-//!     WHERE?
+//! ```text
+//! WHERE?
+//! ```
 //!
 //! Scheduling answers:
 //!
-//!     WHEN?
+//! ```text
+//! WHEN?
+//! ```
 //!
 //! This module answers:
 //!
-//!     HOW ENERGETICALLY EXPENSIVE?
+//! ```text
+//! HOW ENERGETICALLY EXPENSIVE?
+//! ```
 //!
 //! It must never become a second scheduler.
 //!
@@ -134,7 +142,9 @@
 //!
 //! In particular:
 //!
-//!     waveform mathematical energy != automatically physical energy
+//! ```text
+//! waveform mathematical energy != automatically physical energy
+//! ```
 //!
 //! The upstream model must perform the physical interpretation.
 //!
@@ -166,7 +176,9 @@
 //!
 //! The fundamental quantity is:
 //!
-//!     energy >= 0
+//! ```text
+//! energy >= 0
+//! ```
 //!
 //! Contributions may be represented directly in a common unit selected by the
 //! caller.
@@ -175,13 +187,17 @@
 //!
 //! Therefore:
 //!
-//!     joule + joule
+//! ```text
+//! joule + joule
+//! ```
 //!
 //! is valid,
 //!
 //! while:
 //!
-//!     joule + femtojoule
+//! ```text
+//! joule + femtojoule
+//! ```
 //!
 //! must first be normalized by the producing adapter.
 //!
@@ -191,12 +207,14 @@
 //!
 //! Energy may be one dimension of a larger objective:
 //!
-//!     total_cost =
-//!         w_time   * time_cost
-//!       + w_energy * energy_cost
-//!       + w_fidelity * fidelity_cost
-//!       + w_idle   * idle_cost
-//!       + ...
+//! ```text
+//! total_cost =
+//!     w_time   * time_cost
+//!   + w_energy * energy_cost
+//!   + w_fidelity * fidelity_cost
+//!   + w_idle   * idle_cost
+//!   + ...
+//! ```
 //!
 //! This file therefore exposes a normalized energy objective cost rather than
 //! pretending that energy itself can be directly compared to unrelated
@@ -354,8 +372,10 @@
 //!
 //! It must never contain code such as:
 //!
-//!     power = 5.0;
-//!     energy = power * duration;
+//! ```text
+//! power = 5.0;
+//! energy = power * duration;
+//! ```
 //!
 //! unless those values have explicitly arrived from a target model.
 //!
@@ -375,7 +395,9 @@
 //!
 //! This module does not import:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! because energy aggregation does not require ownership of qubit identity.
 //!
@@ -383,7 +405,9 @@
 //! canonical qubit, that association belongs in the adapter or diagnostic
 //! record and must use the canonical:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! It must not introduce a scheduler-local qubit identity.
 //!
@@ -410,7 +434,9 @@
 //!
 //! Additional integration tests belong under:
 //!
-//!     src/quantum/scheduling/tests/
+//! ```text
+//! src/quantum/scheduling/tests/
+//! ```
 //!
 //! and must exercise the real scheduling context, hardware adapter, and
 //! multi-objective planner.
@@ -642,11 +668,11 @@ pub struct EnergyContribution {
 
 impl EnergyContribution {
     /// Creates a validated energy contribution.
-    pub fn new(
-        ordinal: u64,
-        category: EnergyCategory,
-        energy: f64,
-    ) -> EnergyResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate_energy` fails.
+    pub fn new(ordinal: u64, category: EnergyCategory, energy: f64) -> EnergyResult<Self> {
         validate_energy(ordinal, energy)?;
 
         Ok(Self {
@@ -708,6 +734,7 @@ impl Default for EnergyWeights {
 
 impl EnergyWeights {
     /// Creates equal weighting for every energy category.
+    #[must_use]
     pub const fn uniform(weight: f64) -> Self {
         Self {
             operation: weight,
@@ -724,11 +751,16 @@ impl EnergyWeights {
     }
 
     /// Creates zero weighting for all categories.
+    #[must_use]
     pub const fn zero() -> Self {
         Self::uniform(0.0)
     }
 
     /// Validates the complete weight configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate_weight` fails.
     pub fn validate(self) -> EnergyResult<()> {
         let weights = [
             (EnergyCategory::Operation, self.operation),
@@ -739,10 +771,7 @@ impl EnergyWeights {
             (EnergyCategory::Classical, self.classical),
             (EnergyCategory::Resource, self.resource),
             (EnergyCategory::Target, self.target),
-            (
-                EnergyCategory::Infrastructure,
-                self.infrastructure,
-            ),
+            (EnergyCategory::Infrastructure, self.infrastructure),
             (EnergyCategory::Custom(0), self.custom),
         ];
 
@@ -972,6 +1001,10 @@ impl EnergyBreakdown {
     }
 
     /// Returns the total unweighted energy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `add` fails.
     pub fn total(self) -> EnergyResult<f64> {
         let mut accumulator = CompensatedSum::default();
 
@@ -990,6 +1023,10 @@ impl EnergyBreakdown {
     }
 
     /// Computes weighted energy from this breakdown.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate` or `add` fails.
     pub fn weighted(self, weights: EnergyWeights) -> EnergyResult<f64> {
         weights.validate()?;
 
@@ -1003,26 +1040,23 @@ impl EnergyBreakdown {
         accumulator.add(self.classical * weights.classical)?;
         accumulator.add(self.resource * weights.resource)?;
         accumulator.add(self.target * weights.target)?;
-        accumulator.add(
-            self.infrastructure * weights.infrastructure,
-        )?;
+        accumulator.add(self.infrastructure * weights.infrastructure)?;
         accumulator.add(self.custom * weights.custom)?;
 
         accumulator.finish("weighted energy")
     }
 
     /// Combines two breakdowns.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when the input violates this function's preconditions.
     pub fn combine(self, other: Self) -> EnergyResult<Self> {
         let mut combined = self;
 
-        combined.operation = checked_add(
-            combined.operation,
-            other.operation,
-            "operation energy",
-        )?;
+        combined.operation = checked_add(combined.operation, other.operation, "operation energy")?;
 
-        combined.idle =
-            checked_add(combined.idle, other.idle, "idle energy")?;
+        combined.idle = checked_add(combined.idle, other.idle, "idle energy")?;
 
         combined.measurement = checked_add(
             combined.measurement,
@@ -1030,8 +1064,7 @@ impl EnergyBreakdown {
             "measurement energy",
         )?;
 
-        combined.reset =
-            checked_add(combined.reset, other.reset, "reset energy")?;
+        combined.reset = checked_add(combined.reset, other.reset, "reset energy")?;
 
         combined.communication = checked_add(
             combined.communication,
@@ -1039,20 +1072,11 @@ impl EnergyBreakdown {
             "communication energy",
         )?;
 
-        combined.classical = checked_add(
-            combined.classical,
-            other.classical,
-            "classical energy",
-        )?;
+        combined.classical = checked_add(combined.classical, other.classical, "classical energy")?;
 
-        combined.resource = checked_add(
-            combined.resource,
-            other.resource,
-            "resource energy",
-        )?;
+        combined.resource = checked_add(combined.resource, other.resource, "resource energy")?;
 
-        combined.target =
-            checked_add(combined.target, other.target, "target energy")?;
+        combined.target = checked_add(combined.target, other.target, "target energy")?;
 
         combined.infrastructure = checked_add(
             combined.infrastructure,
@@ -1060,8 +1084,7 @@ impl EnergyBreakdown {
             "infrastructure energy",
         )?;
 
-        combined.custom =
-            checked_add(combined.custom, other.custom, "custom energy")?;
+        combined.custom = checked_add(combined.custom, other.custom, "custom energy")?;
 
         Ok(combined)
     }
@@ -1097,27 +1120,23 @@ pub struct EnergyScore {
 
 impl EnergyScore {
     /// Creates a validated score.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] in these cases: a score contains an invalid internal value; or when `validate_non_negative_finite` or `total` fails.
     pub fn new(
         total_energy: f64,
         weighted_cost: f64,
         breakdown: EnergyBreakdown,
         contribution_count: u64,
     ) -> EnergyResult<Self> {
-        validate_non_negative_finite(
-            total_energy,
-            "total energy",
-        )?;
+        validate_non_negative_finite(total_energy, "total energy")?;
 
-        validate_non_negative_finite(
-            weighted_cost,
-            "weighted energy cost",
-        )?;
+        validate_non_negative_finite(weighted_cost, "weighted energy cost")?;
 
         let breakdown_total = breakdown.total()?;
 
-        if (breakdown_total - total_energy).abs()
-            > energy_consistency_tolerance(total_energy)
-        {
+        if (breakdown_total - total_energy).abs() > energy_consistency_tolerance(total_energy) {
             return Err(EnergyError::InvalidScore {
                 field: "breakdown does not agree with total energy",
             });
@@ -1166,17 +1185,17 @@ impl EnergyScore {
     /// Combines two independent partial scores.
     ///
     /// This is useful for partitioned or distributed scheduling.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] in these cases: two scores could not be combined because their contribution counts overflowed the representable counter; or when `combine` fails.
     pub fn combine(self, other: Self) -> EnergyResult<Self> {
         let contribution_count = self
             .contribution_count
             .checked_add(other.contribution_count)
             .ok_or(EnergyError::ContributionCountOverflow)?;
 
-        let total_energy = checked_add(
-            self.total_energy,
-            other.total_energy,
-            "total energy",
-        )?;
+        let total_energy = checked_add(self.total_energy, other.total_energy, "total energy")?;
 
         let weighted_cost = checked_add(
             self.weighted_cost,
@@ -1186,12 +1205,7 @@ impl EnergyScore {
 
         let breakdown = self.breakdown.combine(other.breakdown)?;
 
-        Self::new(
-            total_energy,
-            weighted_cost,
-            breakdown,
-            contribution_count,
-        )
+        Self::new(total_energy, weighted_cost, breakdown, contribution_count)
     }
 }
 
@@ -1233,20 +1247,14 @@ impl EnergyObjectiveConfig {
 
     /// Creates a configuration with explicit weights.
     #[must_use]
-    pub const fn with_weights(
-        mut self,
-        weights: EnergyWeights,
-    ) -> Self {
+    pub const fn with_weights(mut self, weights: EnergyWeights) -> Self {
         self.weights = weights;
         self
     }
 
     /// Enables or disables zero-energy schedules.
     #[must_use]
-    pub const fn allow_zero(
-        mut self,
-        allow_zero: bool,
-    ) -> Self {
+    pub const fn allow_zero(mut self, allow_zero: bool) -> Self {
         self.allow_zero = allow_zero;
         self
     }
@@ -1264,6 +1272,10 @@ impl EnergyObjectiveConfig {
     }
 
     /// Validates this objective configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] in these cases: a candidate does not contain a valid energy score; or when `validate` fails.
     pub fn validate(self) -> EnergyResult<()> {
         self.weights.validate()?;
 
@@ -1310,9 +1322,11 @@ impl EnergyObjective {
     }
 
     /// Creates an energy objective from explicit configuration.
-    pub fn from_config(
-        config: EnergyObjectiveConfig,
-    ) -> EnergyResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate` fails.
+    pub fn from_config(config: EnergyObjectiveConfig) -> EnergyResult<Self> {
         config.validate()?;
 
         Ok(Self { config })
@@ -1330,10 +1344,11 @@ impl EnergyObjective {
     ///
     /// The caller remains responsible for ensuring that all contributions use
     /// the same normalized energy unit.
-    pub fn evaluate<I>(
-        &self,
-        contributions: I,
-    ) -> EnergyResult<EnergyScore>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] in these cases: a candidate does not contain a valid energy score; two scores could not be combined because their contribution counts overflowed the representable counter; or when `validate`, `validate_energy`, `validate_weight` or `add` fails.
+    pub fn evaluate<I>(&self, contributions: I) -> EnergyResult<EnergyScore>
     where
         I: IntoIterator<Item = EnergyContribution>,
     {
@@ -1345,10 +1360,7 @@ impl EnergyObjective {
         let mut count = 0_u64;
 
         for contribution in contributions {
-            validate_energy(
-                contribution.ordinal,
-                contribution.energy,
-            )?;
+            validate_energy(contribution.ordinal, contribution.energy)?;
 
             if !self.config.allow_zero && contribution.energy == 0.0 {
                 return Err(EnergyError::InvalidCandidate {
@@ -1356,21 +1368,13 @@ impl EnergyObjective {
                 });
             }
 
-            let category_weight =
-                self.config.weights.weight_for(
-                    contribution.category,
-                );
+            let category_weight = self.config.weights.weight_for(contribution.category);
 
-            validate_weight(
-                contribution.category,
-                category_weight,
-            )?;
+            validate_weight(contribution.category, category_weight)?;
 
             total.add(contribution.energy)?;
 
-            weighted.add(
-                contribution.energy * category_weight,
-            )?;
+            weighted.add(contribution.energy * category_weight)?;
 
             breakdown.add(contribution)?;
 
@@ -1380,22 +1384,17 @@ impl EnergyObjective {
         }
 
         let total_energy = total.finish("total energy")?;
-        let weighted_cost =
-            weighted.finish("weighted energy objective")?;
+        let weighted_cost = weighted.finish("weighted energy objective")?;
 
-        EnergyScore::new(
-            total_energy,
-            weighted_cost,
-            breakdown,
-            count,
-        )
+        EnergyScore::new(total_energy, weighted_cost, breakdown, count)
     }
 
     /// Evaluates a single contribution.
-    pub fn evaluate_one(
-        &self,
-        contribution: EnergyContribution,
-    ) -> EnergyResult<EnergyScore> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when the input violates this function's preconditions.
+    pub fn evaluate_one(&self, contribution: EnergyContribution) -> EnergyResult<EnergyScore> {
         self.evaluate(std::iter::once(contribution))
     }
 
@@ -1403,10 +1402,11 @@ impl EnergyObjective {
     ///
     /// This method is primarily useful when a score has been transported or
     /// stored and needs to be interpreted by the same objective configuration.
-    pub fn cost(
-        &self,
-        score: EnergyScore,
-    ) -> EnergyResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate` fails.
+    pub fn cost(&self, score: EnergyScore) -> EnergyResult<f64> {
         self.config.validate()?;
         score.breakdown.weighted(self.config.weights)
     }
@@ -1416,23 +1416,14 @@ impl EnergyObjective {
     /// Returns `Ordering::Less` when `left` is preferred, `Greater` when
     /// `right` is preferred, and `Equal` when their objective costs are equal.
     #[must_use]
-    pub fn compare(
-        &self,
-        left: EnergyScore,
-        right: EnergyScore,
-    ) -> std::cmp::Ordering {
+    pub fn compare(&self, left: EnergyScore, right: EnergyScore) -> std::cmp::Ordering {
         left.weighted_cost.total_cmp(&right.weighted_cost)
     }
 
     /// Returns whether `candidate` is better than `incumbent`.
     #[must_use]
-    pub fn is_better(
-        &self,
-        candidate: EnergyScore,
-        incumbent: EnergyScore,
-    ) -> bool {
-        self.compare(candidate, incumbent)
-            == std::cmp::Ordering::Less
+    pub fn is_better(&self, candidate: EnergyScore, incumbent: EnergyScore) -> bool {
+        self.compare(candidate, incumbent) == std::cmp::Ordering::Less
     }
 }
 
@@ -1456,19 +1447,14 @@ pub struct EnergyCandidate {
 
 impl EnergyCandidate {
     /// Creates a candidate.
-    pub fn new(
-        ordinal: u64,
-        score: EnergyScore,
-    ) -> EnergyResult<Self> {
-        validate_non_negative_finite(
-            score.total_energy,
-            "candidate total energy",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnergyError`] when `validate_non_negative_finite` fails.
+    pub fn new(ordinal: u64, score: EnergyScore) -> EnergyResult<Self> {
+        validate_non_negative_finite(score.total_energy, "candidate total energy")?;
 
-        validate_non_negative_finite(
-            score.weighted_cost,
-            "candidate weighted energy cost",
-        )?;
+        validate_non_negative_finite(score.weighted_cost, "candidate weighted energy cost")?;
 
         Ok(Self { ordinal, score })
     }
@@ -1531,16 +1517,11 @@ impl CompensatedSum {
     }
 
     /// Finishes the sum.
-    fn finish(
-        self,
-        calculation: &'static str,
-    ) -> EnergyResult<f64> {
+    fn finish(self, calculation: &'static str) -> EnergyResult<f64> {
         let result = self.sum + self.compensation;
 
         if !result.is_finite() || result < 0.0 {
-            return Err(EnergyError::AccumulationOverflow {
-                calculation,
-            });
+            return Err(EnergyError::AccumulationOverflow { calculation });
         }
 
         Ok(result)
@@ -1552,10 +1533,7 @@ impl CompensatedSum {
 // =============================================================================
 
 /// Validates an energy contribution.
-fn validate_energy(
-    ordinal: u64,
-    energy: f64,
-) -> EnergyResult<()> {
+fn validate_energy(ordinal: u64, energy: f64) -> EnergyResult<()> {
     if !energy.is_finite() {
         return Err(EnergyError::NonFiniteEnergy {
             ordinal,
@@ -1574,10 +1552,7 @@ fn validate_energy(
 }
 
 /// Validates a weight.
-fn validate_weight(
-    category: EnergyCategory,
-    weight: f64,
-) -> EnergyResult<()> {
+fn validate_weight(category: EnergyCategory, weight: f64) -> EnergyResult<()> {
     if !weight.is_finite() {
         return Err(EnergyError::NonFiniteWeight {
             category,
@@ -1596,10 +1571,7 @@ fn validate_weight(
 }
 
 /// Validates a generic finite non-negative value.
-fn validate_non_negative_finite(
-    value: f64,
-    field: &'static str,
-) -> EnergyResult<()> {
+fn validate_non_negative_finite(value: f64, field: &'static str) -> EnergyResult<()> {
     if !value.is_finite() || value < 0.0 {
         return Err(EnergyError::InvalidScore { field });
     }
@@ -1608,23 +1580,15 @@ fn validate_non_negative_finite(
 }
 
 /// Adds two validated non-negative floating-point values.
-fn checked_add(
-    left: f64,
-    right: f64,
-    calculation: &'static str,
-) -> EnergyResult<f64> {
+fn checked_add(left: f64, right: f64, calculation: &'static str) -> EnergyResult<f64> {
     if !left.is_finite() || !right.is_finite() {
-        return Err(EnergyError::AccumulationOverflow {
-            calculation,
-        });
+        return Err(EnergyError::AccumulationOverflow { calculation });
     }
 
     let result = left + right;
 
     if !result.is_finite() || result < 0.0 {
-        return Err(EnergyError::AccumulationOverflow {
-            calculation,
-        });
+        return Err(EnergyError::AccumulationOverflow { calculation });
     }
 
     Ok(result)
@@ -1635,9 +1599,7 @@ fn checked_add(
 ///
 /// This is only a consistency guard against floating-point accumulation; it
 /// is not a physical measurement tolerance.
-fn energy_consistency_tolerance(
-    total: f64,
-) -> f64 {
+fn energy_consistency_tolerance(total: f64) -> f64 {
     let scale = total.abs().max(1.0);
 
     64.0 * f64::EPSILON * scale
@@ -1648,20 +1610,15 @@ fn energy_consistency_tolerance(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    fn contribution(
-        ordinal: u64,
-        category: EnergyCategory,
-        energy: f64,
-    ) -> EnergyContribution {
-        EnergyContribution::new(
-            ordinal,
-            category,
-            energy,
-        )
-        .expect("test contribution must be valid")
+    fn contribution(ordinal: u64, category: EnergyCategory, energy: f64) -> EnergyContribution {
+        EnergyContribution::new(ordinal, category, energy).expect("test contribution must be valid")
     }
 
     #[test]
@@ -1682,11 +1639,7 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let score = objective
-            .evaluate_one(contribution(
-                0,
-                EnergyCategory::Operation,
-                10.0,
-            ))
+            .evaluate_one(contribution(0, EnergyCategory::Operation, 10.0))
             .expect("valid contribution");
 
         assert_eq!(score.total_energy(), 10.0);
@@ -1725,11 +1678,9 @@ mod tests {
             .with_operation(2.0)
             .with_idle(0.5);
 
-        let config = EnergyObjectiveConfig::new()
-            .with_weights(weights);
+        let config = EnergyObjectiveConfig::new().with_weights(weights);
 
-        let objective = EnergyObjective::from_config(config)
-            .expect("valid configuration");
+        let objective = EnergyObjective::from_config(config).expect("valid configuration");
 
         let contributions = [
             contribution(0, EnergyCategory::Operation, 10.0),
@@ -1746,14 +1697,11 @@ mod tests {
 
     #[test]
     fn zero_weight_preserves_unweighted_energy() {
-        let weights = EnergyWeights::uniform(0.0)
-            .with_operation(1.0);
+        let weights = EnergyWeights::uniform(0.0).with_operation(1.0);
 
-        let objective = EnergyObjective::from_config(
-            EnergyObjectiveConfig::new()
-                .with_weights(weights),
-        )
-        .expect("operation weight is active");
+        let objective =
+            EnergyObjective::from_config(EnergyObjectiveConfig::new().with_weights(weights))
+                .expect("operation weight is active");
 
         let contributions = [
             contribution(0, EnergyCategory::Operation, 10.0),
@@ -1773,11 +1721,7 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let score = objective
-            .evaluate_one(contribution(
-                0,
-                EnergyCategory::Operation,
-                0.0,
-            ))
+            .evaluate_one(contribution(0, EnergyCategory::Operation, 0.0))
             .expect("zero energy is valid");
 
         assert_eq!(score.total_energy(), 0.0);
@@ -1785,50 +1729,28 @@ mod tests {
 
     #[test]
     fn negative_energy_is_rejected() {
-        let result = EnergyContribution::new(
-            0,
-            EnergyCategory::Operation,
-            -1.0,
-        );
+        let result = EnergyContribution::new(0, EnergyCategory::Operation, -1.0);
 
-        assert!(matches!(
-            result,
-            Err(EnergyError::NegativeEnergy { .. })
-        ));
+        assert!(matches!(result, Err(EnergyError::NegativeEnergy { .. })));
     }
 
     #[test]
     fn nan_energy_is_rejected() {
-        let result = EnergyContribution::new(
-            0,
-            EnergyCategory::Operation,
-            f64::NAN,
-        );
+        let result = EnergyContribution::new(0, EnergyCategory::Operation, f64::NAN);
 
-        assert!(matches!(
-            result,
-            Err(EnergyError::NonFiniteEnergy { .. })
-        ));
+        assert!(matches!(result, Err(EnergyError::NonFiniteEnergy { .. })));
     }
 
     #[test]
     fn infinite_energy_is_rejected() {
-        let result = EnergyContribution::new(
-            0,
-            EnergyCategory::Operation,
-            f64::INFINITY,
-        );
+        let result = EnergyContribution::new(0, EnergyCategory::Operation, f64::INFINITY);
 
-        assert!(matches!(
-            result,
-            Err(EnergyError::NonFiniteEnergy { .. })
-        ));
+        assert!(matches!(result, Err(EnergyError::NonFiniteEnergy { .. })));
     }
 
     #[test]
     fn negative_weight_is_rejected() {
-        let weights =
-            EnergyWeights::uniform(-1.0);
+        let weights = EnergyWeights::uniform(-1.0);
 
         assert!(matches!(
             weights.validate(),
@@ -1838,8 +1760,7 @@ mod tests {
 
     #[test]
     fn nan_weight_is_rejected() {
-        let weights =
-            EnergyWeights::uniform(f64::NAN);
+        let weights = EnergyWeights::uniform(f64::NAN);
 
         assert!(matches!(
             weights.validate(),
@@ -1849,9 +1770,7 @@ mod tests {
 
     #[test]
     fn zero_active_weights_are_rejected_for_objective() {
-        let config =
-            EnergyObjectiveConfig::new()
-                .with_weights(EnergyWeights::zero());
+        let config = EnergyObjectiveConfig::new().with_weights(EnergyWeights::zero());
 
         assert!(EnergyObjective::from_config(config).is_err());
     }
@@ -1861,28 +1780,14 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let left = objective
-            .evaluate([
-                contribution(
-                    0,
-                    EnergyCategory::Operation,
-                    10.0,
-                ),
-            ])
+            .evaluate([contribution(0, EnergyCategory::Operation, 10.0)])
             .expect("left score");
 
         let right = objective
-            .evaluate([
-                contribution(
-                    1,
-                    EnergyCategory::Measurement,
-                    5.0,
-                ),
-            ])
+            .evaluate([contribution(1, EnergyCategory::Measurement, 5.0)])
             .expect("right score");
 
-        let combined = left
-            .combine(right)
-            .expect("scores must combine");
+        let combined = left.combine(right).expect("scores must combine");
 
         assert_eq!(combined.total_energy(), 15.0);
         assert_eq!(combined.weighted_cost(), 15.0);
@@ -1894,19 +1799,11 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let lower = objective
-            .evaluate_one(contribution(
-                0,
-                EnergyCategory::Operation,
-                10.0,
-            ))
+            .evaluate_one(contribution(0, EnergyCategory::Operation, 10.0))
             .expect("lower candidate");
 
         let higher = objective
-            .evaluate_one(contribution(
-                1,
-                EnergyCategory::Operation,
-                20.0,
-            ))
+            .evaluate_one(contribution(1, EnergyCategory::Operation, 20.0))
             .expect("higher candidate");
 
         assert!(objective.is_better(lower, higher));
@@ -1918,16 +1815,10 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let score = objective
-            .evaluate_one(contribution(
-                42,
-                EnergyCategory::Operation,
-                1.0,
-            ))
+            .evaluate_one(contribution(42, EnergyCategory::Operation, 1.0))
             .expect("score");
 
-        let candidate =
-            EnergyCandidate::new(100, score)
-                .expect("candidate");
+        let candidate = EnergyCandidate::new(100, score).expect("candidate");
 
         assert_eq!(candidate.ordinal(), 100);
         assert_eq!(candidate.score().total_energy(), 1.0);
@@ -1935,21 +1826,14 @@ mod tests {
 
     #[test]
     fn custom_category_is_supported() {
-        let weights = EnergyWeights::uniform(1.0)
-            .with_custom(3.0);
+        let weights = EnergyWeights::uniform(1.0).with_custom(3.0);
 
-        let objective = EnergyObjective::from_config(
-            EnergyObjectiveConfig::new()
-                .with_weights(weights),
-        )
-        .expect("valid objective");
+        let objective =
+            EnergyObjective::from_config(EnergyObjectiveConfig::new().with_weights(weights))
+                .expect("valid objective");
 
         let score = objective
-            .evaluate_one(contribution(
-                0,
-                EnergyCategory::Custom(77),
-                5.0,
-            ))
+            .evaluate_one(contribution(0, EnergyCategory::Custom(77), 5.0))
             .expect("custom category");
 
         assert_eq!(score.total_energy(), 5.0);
@@ -1963,13 +1847,7 @@ mod tests {
         let score = objective
             .evaluate(
                 (0_u64..10_000)
-                    .map(|ordinal| {
-                        contribution(
-                            ordinal,
-                            EnergyCategory::Operation,
-                            0.001,
-                        )
-                    }),
+                    .map(|ordinal| contribution(ordinal, EnergyCategory::Operation, 0.001)),
             )
             .expect("streaming evaluation");
 
@@ -1982,43 +1860,24 @@ mod tests {
         let objective = EnergyObjective::new();
 
         let left = objective
-            .evaluate_one(contribution(
-                0,
-                EnergyCategory::Operation,
-                1.0,
-            ))
+            .evaluate_one(contribution(0, EnergyCategory::Operation, 1.0))
             .expect("left");
 
         let right = objective
-            .evaluate_one(contribution(
-                1,
-                EnergyCategory::Operation,
-                2.0,
-            ))
+            .evaluate_one(contribution(1, EnergyCategory::Operation, 2.0))
             .expect("right");
 
-        assert_eq!(
-            objective.compare(left, right),
-            std::cmp::Ordering::Less
-        );
+        assert_eq!(objective.compare(left, right), std::cmp::Ordering::Less);
     }
 
     #[test]
     fn no_fixed_machine_limit_exists() {
         let objective = EnergyObjective::new();
 
-        let contributions = (0_u64..100_000)
-            .map(|ordinal| {
-                contribution(
-                    ordinal,
-                    EnergyCategory::Operation,
-                    1.0,
-                )
-            });
+        let contributions =
+            (0_u64..100_000).map(|ordinal| contribution(ordinal, EnergyCategory::Operation, 1.0));
 
-        let score = objective
-            .evaluate(contributions)
-            .expect("large stream");
+        let score = objective.evaluate(contributions).expect("large stream");
 
         assert_eq!(score.contribution_count(), 100_000);
         assert_eq!(score.total_energy(), 100_000.0);

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -179,17 +178,8 @@
 /// These are re-exports. Their implementations and type identities
 /// remain owned by `crate::compiler::api`.
 pub use crate::compiler::api::{
-    CompilationRequest,
-    CompilationResponse,
-    CompilationTarget,
-    CompilerApi,
-    CompilerConfig,
-    CompilerError,
-    CompilerOutput,
-    CompilerResult,
-    CompilerService,
-    OptimizationLevel,
-    SourceInput,
+    CompilationRequest, CompilationResponse, CompilationTarget, CompilerApi, CompilerConfig,
+    CompilerError, CompilerOutput, CompilerResult, CompilerService, OptimizationLevel, SourceInput,
 };
 
 /// Canonical compiler API compatibility functions.
@@ -197,8 +187,7 @@ pub use crate::compiler::api::{
 /// The aliases make their legacy status explicit at the
 /// standard-library integration boundary.
 pub use crate::compiler::api::{
-    compile as compile_legacy,
-    compile_source as compile_source_legacy,
+    compile as compile_legacy, compile_source as compile_source_legacy,
     compile_with_config as compile_with_config_legacy,
 };
 
@@ -206,9 +195,7 @@ pub use crate::compiler::api::{
 ///
 /// This is the compiler's version, not a separately maintained
 /// standard-library version.
-pub use crate::compiler::{
-    COMPILER_API_VERSION as CANONICAL_COMPILER_API_VERSION,
-};
+pub use crate::compiler::COMPILER_API_VERSION as CANONICAL_COMPILER_API_VERSION;
 
 /// Version of this standard-library-to-compiler integration
 /// contract.
@@ -265,10 +252,7 @@ mod tests {
 
     #[test]
     fn integration_api_version_is_nonzero() {
-        assert_ne!(
-            STDLIB_COMPILER_INTEGRATION_API_VERSION,
-            0
-        );
+        assert_ne!(STDLIB_COMPILER_INTEGRATION_API_VERSION, 0);
     }
 
     #[test]
@@ -281,10 +265,7 @@ mod tests {
 
     #[test]
     fn compiler_version_comes_from_canonical_authority() {
-        assert_eq!(
-            compiler_api_version(),
-            crate::compiler::api_version()
-        );
+        assert_eq!(compiler_api_version(), crate::compiler::api_version());
 
         assert_eq!(
             CANONICAL_COMPILER_API_VERSION,
@@ -336,9 +317,7 @@ mod tests {
 
     #[test]
     fn canonical_result_type_is_reused() {
-        fn accepts_result(
-            result: CompilerResult<()>,
-        ) -> CompilerResult<()> {
+        fn accepts_result(result: CompilerResult<()>) -> CompilerResult<()> {
             result
         }
 

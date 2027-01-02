@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -75,7 +74,9 @@ pub const HDLIR_FORMAT_VERSION: HdlirVersion = HdlirVersion::new(1, 0, 0);
 ///
 /// The components are numeric and cannot contain invalid states.
 /// This type is deliberately independent of the crate's package version.
-#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(
+    Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd, serde::Serialize, serde::Deserialize,
+)]
 pub struct HdlirVersion {
     major: u32,
     minor: u32,
@@ -127,10 +128,7 @@ impl HdlirVersion {
     ///
     /// Returns [`VersionCompatibilityError::ArtifactMinorTooNew`] if the
     /// artifact's minor version exceeds the reader's minor version.
-    pub fn ensure_readable_by(
-        self,
-        reader: HdlirVersion,
-    ) -> Result<(), VersionCompatibilityError> {
+    pub const fn ensure_readable_by(self, reader: Self) -> Result<(), VersionCompatibilityError> {
         if self.major != reader.major {
             return Err(VersionCompatibilityError::MajorVersionMismatch {
                 artifact_major: self.major,
@@ -154,7 +152,7 @@ impl HdlirVersion {
     /// This is a convenience check. Use [`Self::ensure_readable_by`] when
     /// the caller needs a reason for incompatibility.
     #[must_use]
-    pub fn is_readable_by(self, reader: HdlirVersion) -> bool {
+    pub const fn is_readable_by(self, reader: Self) -> bool {
         self.ensure_readable_by(reader).is_ok()
     }
 }
@@ -168,11 +166,7 @@ impl Default for HdlirVersion {
 
 impl fmt::Display for HdlirVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -202,19 +196,11 @@ impl fmt::Display for VersionParseError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
             Self::Empty => "version string is empty",
-            Self::WrongComponentCount => {
-                "version must contain exactly three components"
-            }
+            Self::WrongComponentCount => "version must contain exactly three components",
             Self::EmptyComponent => "version contains an empty component",
-            Self::InvalidDigit => {
-                "version components must contain ASCII decimal digits only"
-            }
-            Self::LeadingZero => {
-                "version components must not contain leading zeros"
-            }
-            Self::ComponentOverflow => {
-                "version component exceeds the u32 range"
-            }
+            Self::InvalidDigit => "version components must contain ASCII decimal digits only",
+            Self::LeadingZero => "version components must not contain leading zeros",
+            Self::ComponentOverflow => "version component exceeds the u32 range",
         };
 
         formatter.write_str(message)
@@ -251,16 +237,14 @@ impl fmt::Display for VersionCompatibilityError {
                 reader_major,
             } => write!(
                 formatter,
-                "incompatible HDLIR major version: artifact uses {}, reader supports {}",
-                artifact_major, reader_major
+                "incompatible HDLIR major version: artifact uses {artifact_major}, reader supports {reader_major}"
             ),
             Self::ArtifactMinorTooNew {
                 artifact_minor,
                 reader_minor,
             } => write!(
                 formatter,
-                "unsupported HDLIR minor version: artifact uses {}, reader supports at most {}",
-                artifact_minor, reader_minor
+                "unsupported HDLIR minor version: artifact uses {artifact_minor}, reader supports at most {reader_minor}"
             ),
         }
     }
@@ -285,13 +269,19 @@ impl FromStr for HdlirVersion {
         let mut components = input.split('.');
 
         let major = parse_component(
-            components.next().ok_or(VersionParseError::WrongComponentCount)?,
+            components
+                .next()
+                .ok_or(VersionParseError::WrongComponentCount)?,
         )?;
         let minor = parse_component(
-            components.next().ok_or(VersionParseError::WrongComponentCount)?,
+            components
+                .next()
+                .ok_or(VersionParseError::WrongComponentCount)?,
         )?;
         let patch = parse_component(
-            components.next().ok_or(VersionParseError::WrongComponentCount)?,
+            components
+                .next()
+                .ok_or(VersionParseError::WrongComponentCount)?,
         )?;
 
         if components.next().is_some() {
@@ -306,6 +296,11 @@ impl FromStr for HdlirVersion {
 fn parse_component(component: &str) -> Result<u32, VersionParseError> {
     if component.is_empty() {
         return Err(VersionParseError::EmptyComponent);
+    }
+
+    // Report a character that is not a digit before judging the digits.
+    if !component.bytes().all(|byte| byte.is_ascii_digit()) {
+        return Err(VersionParseError::InvalidDigit);
     }
 
     if component.len() > 1 && component.starts_with('0') {
@@ -332,10 +327,7 @@ fn parse_component(component: &str) -> Result<u32, VersionParseError> {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        HdlirVersion, VersionCompatibilityError, VersionParseError,
-        HDLIR_FORMAT_VERSION,
-    };
+    use super::{HdlirVersion, VersionCompatibilityError, VersionParseError, HDLIR_FORMAT_VERSION};
     use core::str::FromStr;
 
     #[test]
@@ -363,10 +355,7 @@ mod tests {
 
     #[test]
     fn accepts_maximum_component_values() {
-        let version = HdlirVersion::from_str(
-            "4294967295.4294967295.4294967295",
-        )
-        .unwrap();
+        let version = HdlirVersion::from_str("4294967295.4294967295.4294967295").unwrap();
 
         assert_eq!(version.major(), u32::MAX);
         assert_eq!(version.minor(), u32::MAX);
@@ -375,10 +364,7 @@ mod tests {
 
     #[test]
     fn rejects_empty_or_malformed_versions() {
-        assert_eq!(
-            HdlirVersion::from_str(""),
-            Err(VersionParseError::Empty)
-        );
+        assert_eq!(HdlirVersion::from_str(""), Err(VersionParseError::Empty));
         assert_eq!(
             HdlirVersion::from_str("1.0"),
             Err(VersionParseError::WrongComponentCount)

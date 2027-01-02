@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -122,26 +121,17 @@ use core::fmt;
 use std::error::Error;
 
 use crate::frontend::semantic::capabilities::{
-    evaluate_compatibility,
-    CapabilityCompatibilityError,
-    CapabilityCompatibilityReport,
-    CapabilityEvidenceError,
-    CapabilityEvidenceSet,
-    CapabilityRequirements,
-    EvidenceSubject,
+    evaluate_compatibility, CapabilityCompatibilityError, CapabilityCompatibilityReport,
+    CapabilityEvidenceError, CapabilityEvidenceSet, CapabilityRequirements, EvidenceSubject,
 };
 
 use crate::hdl::capabilities::HdlCapabilityEvidence;
 use crate::hdl::targets::model::{
-    HdlTargetDescription,
-    HdlTargetModelError,
-    TargetDescriptionStatus,
-    TargetId,
+    HdlTargetDescription, HdlTargetModelError, TargetDescriptionStatus, TargetId,
 };
 
 /// Stable architectural name for this module.
-pub const HDL_TARGET_CAPABILITIES_MODULE_NAME: &str =
-    "zamani.hdl.targets.capabilities";
+pub const HDL_TARGET_CAPABILITIES_MODULE_NAME: &str = "zamani.hdl.targets.capabilities";
 
 /// Version of this module's in-memory assessment contract.
 ///
@@ -165,7 +155,7 @@ pub struct HdlTargetCapabilityAssessment {
 impl HdlTargetCapabilityAssessment {
     /// Return the identity of the target description that was assessed.
     #[must_use]
-    pub fn target_id(&self) -> &TargetId {
+    pub const fn target_id(&self) -> &TargetId {
         &self.target_id
     }
 
@@ -180,7 +170,7 @@ impl HdlTargetCapabilityAssessment {
 
     /// Return the exact evidence scope that was evaluated.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         &self.subject
     }
 
@@ -189,7 +179,7 @@ impl HdlTargetCapabilityAssessment {
     /// Inspect its individual records and summary. An empty report means
     /// there were no requirements to evaluate; it is not capability proof.
     #[must_use]
-    pub fn report(&self) -> &CapabilityCompatibilityReport {
+    pub const fn report(&self) -> &CapabilityCompatibilityReport {
         &self.report
     }
 
@@ -198,19 +188,19 @@ impl HdlTargetCapabilityAssessment {
     /// `true` means the assessment was vacuous, not that a capability was
     /// established or that the target is feasible.
     #[must_use]
-    pub fn is_vacuous(&self) -> bool {
+    pub const fn is_vacuous(&self) -> bool {
         self.report.is_empty()
     }
 
     /// Return the number of capability requirements evaluated.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.report.len()
     }
 
     /// Return whether no capability requirements were evaluated.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.report.is_empty()
     }
 }
@@ -243,7 +233,10 @@ impl fmt::Display for HdlTargetCapabilityError {
                 write!(formatter, "invalid HDL target capability evidence: {error}")
             }
             Self::Compatibility(error) => {
-                write!(formatter, "HDL target capability evaluation failed: {error}")
+                write!(
+                    formatter,
+                    "HDL target capability evaluation failed: {error}"
+                )
             }
         }
     }
@@ -348,25 +341,17 @@ mod tests {
     fn empty_requirements_are_explicitly_vacuous() {
         let target = target();
         let requirements = CapabilityRequirements::new();
-        let subject = EvidenceSubject::new("test.profile")
-            .expect("valid evidence subject");
+        let subject = EvidenceSubject::new("test.profile").expect("valid evidence subject");
 
-        let assessment = assess_target_capabilities(
-            &target,
-            &requirements,
-            &subject,
-        )
-        .expect("an empty assessment should be representable");
+        let assessment = assess_target_capabilities(&target, &requirements, &subject)
+            .expect("an empty assessment should be representable");
 
         assert!(assessment.is_vacuous());
         assert!(assessment.is_empty());
         assert_eq!(assessment.len(), 0);
         assert_eq!(assessment.target_id().as_str(), "test.target");
         assert_eq!(assessment.subject(), &subject);
-        assert_eq!(
-            assessment.target_status(),
-            TargetDescriptionStatus::Partial
-        );
+        assert_eq!(assessment.target_status(), TargetDescriptionStatus::Partial);
     }
 
     #[test]
@@ -375,62 +360,42 @@ mod tests {
         target.set_status(TargetDescriptionStatus::Unknown);
 
         let requirements = CapabilityRequirements::new();
-        let subject = EvidenceSubject::new("test.profile")
-            .expect("valid evidence subject");
+        let subject = EvidenceSubject::new("test.profile").expect("valid evidence subject");
 
-        let assessment = assess_target_capabilities(
-            &target,
-            &requirements,
-            &subject,
-        )
-        .expect("an empty assessment should be representable");
+        let assessment = assess_target_capabilities(&target, &requirements, &subject)
+            .expect("an empty assessment should be representable");
 
-        assert_eq!(
-            assessment.target_status(),
-            TargetDescriptionStatus::Unknown
-        );
+        assert_eq!(assessment.target_status(), TargetDescriptionStatus::Unknown);
     }
 
     #[test]
     fn target_scope_filter_does_not_import_other_subjects() {
         use crate::frontend::semantic::capabilities::{
-            CapabilityEvidence,
-            CapabilityEvidenceStatus,
-            CapabilityId,
-            CapabilityVersion,
+            CapabilityEvidence, CapabilityEvidenceStatus, CapabilityId, CapabilityVersion,
             EvidenceOrigin,
         };
 
-        let capability = CapabilityId::new(
-            "zamani.hdl",
-            "combinational_logic",
-        )
-        .expect("valid capability ID");
+        let capability =
+            CapabilityId::new("zamani.hdl", "combinational_logic").expect("valid capability ID");
 
-        let other_subject = EvidenceSubject::new("another.profile")
-            .expect("valid evidence subject");
+        let other_subject =
+            EvidenceSubject::new("another.profile").expect("valid evidence subject");
 
-        let origin = EvidenceOrigin::new(
-            "test",
-            "unit-test",
-            None,
-        )
-        .expect("valid evidence origin");
+        let origin = EvidenceOrigin::new("test", "unit-test", None).expect("valid evidence origin");
 
         let record = CapabilityEvidence::new(
             capability,
             other_subject.clone(),
             CapabilityEvidenceStatus::Supported,
             None::<CapabilityVersion>,
-            Default::default(),
+            std::collections::BTreeMap::default(),
             origin,
         )
         .expect("valid evidence");
 
         let evidence = scoped_evidence(
             &[record],
-            &EvidenceSubject::new("requested.profile")
-                .expect("valid requested subject"),
+            &EvidenceSubject::new("requested.profile").expect("valid requested subject"),
         )
         .expect("valid scoped evidence");
 

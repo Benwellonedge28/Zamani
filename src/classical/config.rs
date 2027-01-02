@@ -204,6 +204,7 @@ impl Error for ClassicalConfigError {}
 /// registered pass set, legality checks, and target-independent analyses.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum OptimizationLevel {
     /// Preserve the input representation except for mandatory correctness
     /// transformations and validation.
@@ -213,6 +214,7 @@ pub enum OptimizationLevel {
     Basic,
 
     /// Apply the implementation's standard legal optimization pipeline.
+    #[default]
     Standard,
 
     /// Permit additional legal transformations when their preconditions hold.
@@ -224,12 +226,6 @@ pub enum OptimizationLevel {
     /// Prefer transformations compatible with the configured reproducibility
     /// and determinism requirements.
     Deterministic,
-}
-
-impl Default for OptimizationLevel {
-    fn default() -> Self {
-        Self::Standard
-    }
 }
 
 /// Explicit selection overrides for extensible optimization passes.
@@ -253,6 +249,7 @@ pub struct PassSelection {
 
 impl PassSelection {
     /// Constructs an empty selection, leaving pass choice to the profile.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -272,11 +269,13 @@ impl PassSelection {
     }
 
     /// Returns whether a pass has an explicit enable override.
+    #[must_use]
     pub fn is_enabled_explicitly(&self, identifier: &str) -> bool {
         self.enabled.contains(identifier)
     }
 
     /// Returns whether a pass has an explicit disable override.
+    #[must_use]
     pub fn is_disabled_explicitly(&self, identifier: &str) -> bool {
         self.disabled.contains(identifier)
     }
@@ -313,9 +312,11 @@ impl Default for OptimizationPolicy {
 /// Defines the behavior required when integer arithmetic overflows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum IntegerOverflowPolicy {
     /// Report overflow according to the language's checked-arithmetic
     /// semantics. The consumer must not silently wrap or truncate.
+    #[default]
     Checked,
 
     /// Permit wrapping only when the language operation explicitly specifies
@@ -328,20 +329,16 @@ pub enum IntegerOverflowPolicy {
     ExpandWhenSupported,
 }
 
-impl Default for IntegerOverflowPolicy {
-    fn default() -> Self {
-        Self::Checked
-    }
-}
-
 /// Specifies the floating-point semantic contract.
 ///
 /// This setting does not itself implement floating-point arithmetic.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum FloatSemantics {
     /// Follow the floating-point semantics specified by the language and
     /// the selected representation.
+    #[default]
     LanguageDefined,
 
     /// Require strict behavior and prohibit transformations that would violate
@@ -353,17 +350,13 @@ pub enum FloatSemantics {
     Relaxed,
 }
 
-impl Default for FloatSemantics {
-    fn default() -> Self {
-        Self::LanguageDefined
-    }
-}
-
 /// Specifies the reproducibility requirements for numerical computation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum NumericalReproducibility {
     /// Use the semantics required by the program and language specification.
+    #[default]
     LanguageDefined,
 
     /// Require stable operation ordering where the implementation can
@@ -374,12 +367,6 @@ pub enum NumericalReproducibility {
     /// implementations and targets; reject a realization that cannot satisfy
     /// that contract.
     CrossTarget,
-}
-
-impl Default for NumericalReproducibility {
-    fn default() -> Self {
-        Self::LanguageDefined
-    }
 }
 
 /// Numerical behavior policy for classical computations.
@@ -419,9 +406,11 @@ impl Default for NumericalPolicy {
 /// threads, or guarantee that a target can execute in parallel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case", tag = "mode", content = "workers")]
+#[derive(Default)]
 pub enum ParallelismPolicy {
     /// Let the execution planner choose parallelism from dependencies,
     /// capabilities, workload characteristics, and available resources.
+    #[default]
     Auto,
 
     /// Prefer sequential execution and do not request parallel expansion.
@@ -434,17 +423,13 @@ pub enum ParallelismPolicy {
     Limit(u64),
 }
 
-impl Default for ParallelismPolicy {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 /// Controls verification requests for classical transformations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum VerificationPolicy {
     /// Perform mandatory structural and semantic correctness checks.
+    #[default]
     Required,
 
     /// Request additional verification when supported by the implementation.
@@ -456,17 +441,13 @@ pub enum VerificationPolicy {
     ReportUnavailable,
 }
 
-impl Default for VerificationPolicy {
-    fn default() -> Self {
-        Self::Required
-    }
-}
-
 /// Controls the determinism expected from configuration-driven processing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+#[derive(Default)]
 pub enum DeterminismPolicy {
     /// Preserve language-defined behavior; do not add stronger guarantees.
+    #[default]
     LanguageDefined,
 
     /// Require deterministic decisions and output wherever the implementation
@@ -476,12 +457,6 @@ pub enum DeterminismPolicy {
     /// Require deterministic decisions and canonical output across supported
     /// implementations under the same documented inputs and environment.
     CrossImplementation,
-}
-
-impl Default for DeterminismPolicy {
-    fn default() -> Self {
-        Self::LanguageDefined
-    }
 }
 
 /// Optional operational budgets for a classical processing operation.
@@ -523,6 +498,7 @@ impl ResourceBudget {
     /// Returns a budget with no configuration-imposed limits.
     ///
     /// This does not bypass host, target, or security restrictions.
+    #[must_use]
     pub const fn unbounded() -> Self {
         Self {
             max_elapsed_time_ms: None,
@@ -536,6 +512,10 @@ impl ResourceBudget {
     }
 
     /// Validates all configured budgets.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
     pub fn validate(&self) -> ClassicalConfigResult<()> {
         let fields = [
             ("max_elapsed_time_ms", self.max_elapsed_time_ms),
@@ -603,6 +583,7 @@ impl Default for ClassicalConfig {
 
 impl ClassicalConfig {
     /// Creates the default configuration.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
@@ -610,6 +591,7 @@ impl ClassicalConfig {
     /// Creates a configuration with optimization disabled.
     ///
     /// Mandatory validation and correctness checks remain enabled.
+    #[must_use]
     pub fn without_optimizations() -> Self {
         Self {
             optimization: OptimizationPolicy {
@@ -627,6 +609,10 @@ impl ClassicalConfig {
     /// Call this after deserializing configuration from a file, network
     /// request, environment, or another untrusted source, and before passing
     /// it to a compiler or execution subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `validate_pass_selection` fails.
     pub fn validate(&self) -> ClassicalConfigResult<()> {
         if self.schema_version != CONFIG_SCHEMA_VERSION {
             return Err(ClassicalConfigError::UnsupportedSchemaVersion {
@@ -635,7 +621,7 @@ impl ClassicalConfig {
             });
         }
 
-        if let ParallelismPolicy::Limit(0) = self.parallelism {
+        if self.parallelism == ParallelismPolicy::Limit(0) {
             return Err(ClassicalConfigError::ZeroWorkerLimit);
         }
 
@@ -647,6 +633,7 @@ impl ClassicalConfig {
 
     /// Returns whether the configuration requests no optimization passes
     /// beyond mandatory correctness processing.
+    #[must_use]
     pub fn optimization_disabled(&self) -> bool {
         self.optimization.level == OptimizationLevel::None
             && self.optimization.passes.enabled.is_empty()
@@ -694,8 +681,7 @@ impl ClassicalConfig {
 fn is_valid_pass_identifier(identifier: &str) -> bool {
     !identifier.is_empty()
         && identifier.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'_' | b'-' | b'.' | b':' | b'/')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-' | b'.' | b':' | b'/')
         })
 }
 
@@ -819,10 +805,9 @@ mod tests {
             ..ClassicalConfig::default()
         };
 
-        let encoded = serde_json::to_string(&config)
-            .expect("configuration should serialize");
-        let decoded: ClassicalConfig = serde_json::from_str(&encoded)
-            .expect("configuration should deserialize");
+        let encoded = serde_json::to_string(&config).expect("configuration should serialize");
+        let decoded: ClassicalConfig =
+            serde_json::from_str(&encoded).expect("configuration should deserialize");
 
         assert_eq!(decoded, config);
         assert!(decoded.validate().is_ok());

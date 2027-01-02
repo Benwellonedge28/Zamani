@@ -357,10 +357,10 @@ pub enum WhileStatementError {
         actual: NodeKind,
     },
 
-    /// The condition reference is invalid.
+    /// The condition is the statement itself.
     InvalidConditionReference,
 
-    /// The body reference is invalid.
+    /// The body is the statement itself, or the same node as the condition.
     InvalidBodyReference,
 }
 
@@ -376,15 +376,11 @@ impl fmt::Display for WhileStatementError {
             }
 
             Self::InvalidConditionReference => {
-                formatter.write_str(
-                    "while statement contains an invalid condition node reference",
-                )
+                formatter.write_str("while statement contains an invalid condition node reference")
             }
 
             Self::InvalidBodyReference => {
-                formatter.write_str(
-                    "while statement contains an invalid body node reference",
-                )
+                formatter.write_str("while statement contains an invalid body node reference")
             }
         }
     }
@@ -427,11 +423,11 @@ impl WhileStatement {
     ///
     /// This function performs local structural validation only. It does not
     /// inspect the AST graph or perform semantic analysis.
-    pub fn new(
-        node: Node,
-        condition: NodeId,
-        body: NodeId,
-    ) -> WhileStatementResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`condition`] when a structural invariant does not hold.
+    pub fn new(node: Node, condition: NodeId, body: NodeId) -> WhileStatementResult<Self> {
         let statement = Self {
             node,
             condition,
@@ -446,7 +442,7 @@ impl WhileStatement {
     /// Returns the common AST node.
     #[inline]
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -455,28 +451,28 @@ impl WhileStatement {
     /// Changing the node kind may invalidate this statement's invariant.
     /// Call [`Self::validate_structure`] after structural mutation.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node identity.
     #[inline]
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the source span.
     #[inline]
     #[must_use]
-    pub fn span(&self) -> &super::super::source::Span {
+    pub const fn span(&self) -> &super::super::source::Span {
         self.node.span()
     }
 
     /// Returns source-level metadata.
     #[inline]
     #[must_use]
-    pub fn metadata(&self) -> &super::super::metadata::NodeMetadata {
+    pub const fn metadata(&self) -> &super::super::metadata::NodeMetadata {
         self.node.metadata()
     }
 
@@ -497,11 +493,17 @@ impl WhileStatement {
     /// Replaces the condition reference.
     ///
     /// The supplied ID is validated locally before replacement.
-    pub fn replace_condition(
-        &mut self,
-        condition: NodeId,
-    ) -> WhileStatementResult<NodeId> {
-        validate_node_id(condition, WhileStatementError::InvalidConditionReference)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`self`] when a structural invariant does not hold.
+    pub fn replace_condition(&mut self, condition: NodeId) -> WhileStatementResult<NodeId> {
+        check_reference(
+            condition,
+            self.node.id(),
+            self.body,
+            WhileStatementError::InvalidConditionReference,
+        )?;
 
         Ok(core::mem::replace(&mut self.condition, condition))
     }
@@ -509,11 +511,17 @@ impl WhileStatement {
     /// Replaces the body reference.
     ///
     /// The supplied ID is validated locally before replacement.
-    pub fn replace_body(
-        &mut self,
-        body: NodeId,
-    ) -> WhileStatementResult<NodeId> {
-        validate_node_id(body, WhileStatementError::InvalidBodyReference)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`self`] when a structural invariant does not hold.
+    pub fn replace_body(&mut self, body: NodeId) -> WhileStatementResult<NodeId> {
+        check_reference(
+            body,
+            self.node.id(),
+            self.condition,
+            WhileStatementError::InvalidBodyReference,
+        )?;
 
         Ok(core::mem::replace(&mut self.body, body))
     }
@@ -538,7 +546,7 @@ impl WhileStatement {
     /// [condition, body]
     /// ```
     #[must_use]
-    pub fn child_node_ids(&self) -> [NodeId; 2] {
+    pub const fn child_node_ids(&self) -> [NodeId; 2] {
         [self.condition, self.body]
     }
 
@@ -548,6 +556,10 @@ impl WhileStatement {
     ///
     /// Graph existence and child-node-kind validation belongs to the enclosing
     /// AST validation subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`WhileStatementError`] when a structural invariant does not hold.
     pub fn validate_structure(&self) -> WhileStatementResult<()> {
         if self.node.kind().as_core() != Some(CoreNodeKind::WhileStatement) {
             return Err(WhileStatementError::InvalidNodeKind {
@@ -555,13 +567,14 @@ impl WhileStatement {
             });
         }
 
-        validate_node_id(
-            self.condition,
-            WhileStatementError::InvalidConditionReference,
-        )?;
+        if self.condition == self.node.id() {
+            return Err(WhileStatementError::InvalidConditionReference);
+        }
 
-        validate_node_id(
+        check_reference(
             self.body,
+            self.node.id(),
+            self.condition,
             WhileStatementError::InvalidBodyReference,
         )?;
 
@@ -591,11 +604,14 @@ impl AstNode for WhileStatement {
     }
 }
 
-fn validate_node_id(
+/// Rejects a child that is the statement itself or the statement's other child.
+fn check_reference(
     id: NodeId,
+    statement: NodeId,
+    sibling: NodeId,
     error: WhileStatementError,
 ) -> WhileStatementResult<()> {
-    if id.get() == 0 {
+    if id == statement || id == sibling {
         return Err(error);
     }
 
@@ -617,11 +633,15 @@ impl fmt::Display for WhileStatement {
 mod tests {
     use super::*;
     use crate::frontend::ast::node::metadata::NodeMetadata;
-    use crate::frontend::ast::source::Span;
+    use crate::frontend::ast::node::source::Span;
+
+    fn nid(raw: u64) -> crate::frontend::ast::node::node_id::NodeId {
+        crate::frontend::ast::node::node_id::NodeId::new(raw).expect("test node IDs are non-zero")
+    }
 
     fn node(id: u64) -> Node {
         Node::without_metadata(
-            NodeId::new(id),
+            nid(id),
             NodeKind::core(CoreNodeKind::WhileStatement),
             Span::default(),
         )
@@ -629,12 +649,8 @@ mod tests {
 
     #[test]
     fn constructs_valid_while_statement() {
-        let statement = WhileStatement::new(
-            node(1),
-            NodeId::new(2),
-            NodeId::new(3),
-        )
-        .expect("valid while statement");
+        let statement =
+            WhileStatement::new(node(1), nid(2), nid(3)).expect("valid while statement");
 
         assert_eq!(statement.id().get(), 1);
         assert_eq!(statement.condition().get(), 2);
@@ -644,60 +660,21 @@ mod tests {
 
     #[test]
     fn preserves_deterministic_child_order() {
-        let statement = WhileStatement::new(
-            node(1),
-            NodeId::new(10),
-            NodeId::new(20),
-        )
-        .expect("valid while statement");
+        let statement =
+            WhileStatement::new(node(1), nid(10), nid(20)).expect("valid while statement");
 
-        assert_eq!(
-            statement.child_node_ids(),
-            [NodeId::new(10), NodeId::new(20)]
-        );
-    }
-
-    #[test]
-    fn rejects_zero_condition_id() {
-        let result = WhileStatement::new(
-            node(1),
-            NodeId::default(),
-            NodeId::new(3),
-        );
-
-        assert_eq!(
-            result,
-            Err(WhileStatementError::InvalidConditionReference)
-        );
-    }
-
-    #[test]
-    fn rejects_zero_body_id() {
-        let result = WhileStatement::new(
-            node(1),
-            NodeId::new(2),
-            NodeId::default(),
-        );
-
-        assert_eq!(
-            result,
-            Err(WhileStatementError::InvalidBodyReference)
-        );
+        assert_eq!(statement.child_node_ids(), [nid(10), nid(20)]);
     }
 
     #[test]
     fn rejects_wrong_node_kind() {
         let wrong_node = Node::without_metadata(
-            NodeId::new(1),
+            nid(1),
             NodeKind::core(CoreNodeKind::Statement),
             Span::default(),
         );
 
-        let result = WhileStatement::new(
-            wrong_node,
-            NodeId::new(2),
-            NodeId::new(3),
-        );
+        let result = WhileStatement::new(wrong_node, nid(2), nid(3));
 
         assert!(matches!(
             result,
@@ -707,12 +684,8 @@ mod tests {
 
     #[test]
     fn accepts_arbitrarily_large_node_ids_supported_by_node_id() {
-        let statement = WhileStatement::new(
-            node(1),
-            NodeId::new(u64::MAX),
-            NodeId::new(u64::MAX - 1),
-        )
-        .expect("large IDs are structural, not machine-size limits");
+        let statement = WhileStatement::new(node(1), nid(u64::MAX), nid(u64::MAX - 1))
+            .expect("large IDs are structural, not machine-size limits");
 
         assert_eq!(statement.condition().get(), u64::MAX);
         assert_eq!(statement.body().get(), u64::MAX - 1);
@@ -720,26 +693,20 @@ mod tests {
 
     #[test]
     fn replacement_preserves_invariants() {
-        let mut statement = WhileStatement::new(
-            node(1),
-            NodeId::new(2),
-            NodeId::new(3),
-        )
-        .expect("valid while statement");
+        let mut statement =
+            WhileStatement::new(node(1), nid(2), nid(3)).expect("valid while statement");
 
         let previous = statement
-            .replace_condition(NodeId::new(20))
+            .replace_condition(nid(20))
             .expect("valid condition");
 
-        assert_eq!(previous, NodeId::new(2));
-        assert_eq!(statement.condition(), NodeId::new(20));
+        assert_eq!(previous, nid(2));
+        assert_eq!(statement.condition(), nid(20));
 
-        let previous = statement
-            .replace_body(NodeId::new(30))
-            .expect("valid body");
+        let previous = statement.replace_body(nid(30)).expect("valid body");
 
-        assert_eq!(previous, NodeId::new(3));
-        assert_eq!(statement.body(), NodeId::new(30));
+        assert_eq!(previous, nid(3));
+        assert_eq!(statement.body(), nid(30));
 
         statement
             .validate_structure()
@@ -748,18 +715,14 @@ mod tests {
 
     #[test]
     fn implements_ast_node_contract() {
-        let statement = WhileStatement::new(
-            node(1),
-            NodeId::new(2),
-            NodeId::new(3),
-        )
-        .expect("valid while statement");
+        let statement =
+            WhileStatement::new(node(1), nid(2), nid(3)).expect("valid while statement");
 
         assert_eq!(
             statement.kind().as_core(),
             Some(CoreNodeKind::WhileStatement)
         );
-        assert_eq!(statement.id(), NodeId::new(1));
+        assert_eq!(statement.id(), nid(1));
     }
 
     #[test]
@@ -769,17 +732,10 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        let statement = WhileStatement::new(
-            node(1),
-            NodeId::new(2),
-            NodeId::new(3),
-        )
-        .expect("valid while statement");
+        let statement =
+            WhileStatement::new(node(1), nid(2), nid(3)).expect("valid while statement");
 
-        assert_eq!(
-            statement.to_string(),
-            "while(condition=2, body=3)"
-        );
+        assert_eq!(statement.to_string(), "while(condition=2, body=3)");
     }
 
     #[test]
@@ -787,19 +743,40 @@ mod tests {
         let metadata = NodeMetadata::default();
 
         let ast_node = Node::new(
-            NodeId::new(1),
+            nid(1),
             NodeKind::core(CoreNodeKind::WhileStatement),
             Span::default(),
             metadata.clone(),
         );
 
-        let statement = WhileStatement::new(
-            ast_node,
-            NodeId::new(2),
-            NodeId::new(3),
-        )
-        .expect("valid while statement");
+        let statement =
+            WhileStatement::new(ast_node, nid(2), nid(3)).expect("valid while statement");
 
         assert_eq!(statement.metadata(), &metadata);
+    }
+
+    #[test]
+    fn rejects_a_condition_that_is_the_statement() {
+        let result = WhileStatement::new(node(1), nid(1), nid(3));
+
+        assert_eq!(result, Err(WhileStatementError::InvalidConditionReference));
+    }
+
+    #[test]
+    fn rejects_a_body_that_is_the_condition() {
+        let result = WhileStatement::new(node(1), nid(2), nid(2));
+
+        assert_eq!(result, Err(WhileStatementError::InvalidBodyReference));
+    }
+
+    #[test]
+    fn replacing_the_body_with_the_condition_is_rejected() {
+        let mut statement = WhileStatement::new(node(1), nid(2), nid(3)).expect("valid loop");
+
+        assert_eq!(
+            statement.replace_body(nid(2)),
+            Err(WhileStatementError::InvalidBodyReference)
+        );
+        assert_eq!(statement.body(), nid(3));
     }
 }

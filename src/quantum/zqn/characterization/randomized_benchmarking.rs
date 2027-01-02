@@ -326,10 +326,10 @@ use std::error::Error;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::zqn::characterization::protocol::{
-    AnalysisContract, CharacterizationLimits, CharacterizationObjective,
-    CharacterizationProtocol, CharacterizationRequirements, CharacterizationScope,
-    ExperimentPlan, ObservationRequirements, ProtocolDescriptor, ProtocolError,
-    ProtocolId, ProtocolResult, ProtocolVersion, RandomnessContract, WorkloadQuantity,
+    AnalysisContract, CharacterizationLimits, CharacterizationObjective, CharacterizationProtocol,
+    CharacterizationRequirements, CharacterizationScope, ExperimentPlan, ObservationRequirements,
+    ProtocolDescriptor, ProtocolError, ProtocolId, ProtocolResult, ProtocolVersion,
+    RandomnessContract, WorkloadQuantity,
 };
 
 // ============================================================================
@@ -337,8 +337,7 @@ use crate::quantum::zqn::characterization::protocol::{
 // ============================================================================
 
 /// Stable standard-RB protocol identifier.
-pub const RANDOMIZED_BENCHMARKING_ID: &str =
-    "randomized_benchmarking";
+pub const RANDOMIZED_BENCHMARKING_ID: &str = "randomized_benchmarking";
 
 /// Stable semantic schema version.
 pub const RANDOMIZED_BENCHMARKING_SCHEMA_VERSION: u32 = 1;
@@ -347,8 +346,7 @@ pub const RANDOMIZED_BENCHMARKING_SCHEMA_VERSION: u32 = 1;
 ///
 /// This identifier MUST change when the mathematical fitting model or another
 /// scientifically meaningful part of the analysis changes.
-pub const RANDOMIZED_BENCHMARKING_ALGORITHM_ID: &str =
-    "zamani.rb.standard.decay.v1";
+pub const RANDOMIZED_BENCHMARKING_ALGORITHM_ID: &str = "zamani.rb.standard.decay.v1";
 
 // ============================================================================
 // Error type
@@ -492,28 +490,35 @@ impl fmt::Display for RandomizedBenchmarkingError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfiguration { reason } => {
-                write!(formatter, "invalid randomized benchmarking configuration: {reason}")
+                write!(
+                    formatter,
+                    "invalid randomized benchmarking configuration: {reason}"
+                )
             }
 
             Self::InvalidSequenceLength { length } => {
-                write!(formatter, "invalid randomized benchmarking sequence length: {length}")
+                write!(
+                    formatter,
+                    "invalid randomized benchmarking sequence length: {length}"
+                )
             }
 
             Self::DuplicateSequenceLength { length } => {
-                write!(formatter, "duplicate randomized benchmarking sequence length: {length}")
+                write!(
+                    formatter,
+                    "duplicate randomized benchmarking sequence length: {length}"
+                )
             }
 
             Self::EmptySequenceLengths => {
                 formatter.write_str("randomized benchmarking requires sequence lengths")
             }
 
-            Self::ZeroSequencesPerLength => {
-                formatter.write_str("randomized benchmarking requires at least one sequence per length")
-            }
+            Self::ZeroSequencesPerLength => formatter
+                .write_str("randomized benchmarking requires at least one sequence per length"),
 
-            Self::ZeroShotsPerSequence => {
-                formatter.write_str("randomized benchmarking requires at least one shot per sequence")
-            }
+            Self::ZeroShotsPerSequence => formatter
+                .write_str("randomized benchmarking requires at least one shot per sequence"),
 
             Self::ResourceLimitExceeded {
                 resource,
@@ -611,8 +616,7 @@ impl fmt::Display for RandomizedBenchmarkingError {
 impl Error for RandomizedBenchmarkingError {}
 
 /// Result type for this module.
-pub type RandomizedBenchmarkingResult<T> =
-    Result<T, RandomizedBenchmarkingError>;
+pub type RandomizedBenchmarkingResult<T> = Result<T, RandomizedBenchmarkingError>;
 
 // ============================================================================
 // Scope
@@ -640,14 +644,11 @@ pub enum RbScope {
 
 impl RbScope {
     /// Returns the corresponding generic characterization scope.
+    #[must_use]
     pub fn protocol_scope(&self) -> CharacterizationScope {
         match self {
-            Self::Logical(resources) | Self::Physical(_) if resources_len(self) == 1 => {
+            Self::Logical(_) | Self::Physical(_) if resources_len(self) == 1 => {
                 CharacterizationScope::Single
-            }
-
-            Self::Logical(resources) | Self::Physical(_) if !resources.is_empty() => {
-                CharacterizationScope::Explicit
             }
 
             Self::Logical(_) | Self::Physical(_) => CharacterizationScope::Explicit,
@@ -659,6 +660,10 @@ impl RbScope {
     }
 
     /// Validates the resource identity collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when validation finds a violated invariant.
     pub fn validate(&self) -> RandomizedBenchmarkingResult<()> {
         match self {
             Self::Logical(resources) => validate_unique_resources(resources),
@@ -668,7 +673,8 @@ impl RbScope {
     }
 
     /// Returns the explicit number of resources when known.
-    pub fn explicit_resource_count(&self) -> Option<usize> {
+    #[must_use]
+    pub const fn explicit_resource_count(&self) -> Option<usize> {
         match self {
             Self::Logical(resources) => Some(resources.len()),
             Self::Physical(resources) => Some(resources.len()),
@@ -685,7 +691,7 @@ fn validate_unique_resources<T>(resources: &[T]) -> RandomizedBenchmarkingResult
 where
     T: Ord,
 {
-    let mut ordered = resources.to_vec();
+    let mut ordered: Vec<&T> = resources.iter().collect();
     ordered.sort();
 
     for pair in ordered.windows(2) {
@@ -732,6 +738,10 @@ pub struct RandomizedBenchmarkingConfig {
 
 impl RandomizedBenchmarkingConfig {
     /// Creates a configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when `validate` fails.
     pub fn new(
         scope: RbScope,
         sequence_lengths: Vec<u64>,
@@ -755,6 +765,10 @@ impl RandomizedBenchmarkingConfig {
     }
 
     /// Validates intrinsic configuration invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: the supplied sequence-length collection is empty; A sequence length is invalid; duplicate sequence lengths are not allowed; no random sequences were requested; no shots were requested; or when `validate` fails.
     pub fn validate(&self) -> RandomizedBenchmarkingResult<()> {
         self.scope.validate()?;
 
@@ -796,20 +810,32 @@ impl RandomizedBenchmarkingConfig {
     }
 
     /// Number of randomized sequences in the experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: workload arithmetic overflowed.
     pub fn total_sequences(&self) -> RandomizedBenchmarkingResult<u128> {
         (self.sequence_lengths.len() as u128)
-            .checked_mul(self.sequences_per_length as u128)
+            .checked_mul(u128::from(self.sequences_per_length))
             .ok_or(RandomizedBenchmarkingError::WorkloadOverflow)
     }
 
     /// Total number of shots in the reference experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: workload arithmetic overflowed; or when `total_sequences` fails.
     pub fn total_shots(&self) -> RandomizedBenchmarkingResult<u128> {
         self.total_sequences()?
-            .checked_mul(self.shots_per_sequence as u128)
+            .checked_mul(u128::from(self.shots_per_sequence))
             .ok_or(RandomizedBenchmarkingError::WorkloadOverflow)
     }
 
     /// Validates this experiment against generic ZQN resource limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: the configuration contains an invalid value; A configured workload exceeds a caller-supplied resource limit; or when `validate`, `total_sequences` or `total_shots` fails.
     pub fn validate_against_limits(
         &self,
         limits: &CharacterizationLimits,
@@ -825,11 +851,11 @@ impl RandomizedBenchmarkingConfig {
         let total_shots = self.total_shots()?;
 
         if let Some(maximum) = limits.max_experiments {
-            if total_sequences > maximum as u128 {
+            if total_sequences > u128::from(maximum) {
                 return Err(RandomizedBenchmarkingError::ResourceLimitExceeded {
                     resource: "sequences",
                     requested: total_sequences,
-                    maximum: maximum as u128,
+                    maximum: u128::from(maximum),
                 });
             }
         }
@@ -838,8 +864,8 @@ impl RandomizedBenchmarkingConfig {
             if self.shots_per_sequence > maximum {
                 return Err(RandomizedBenchmarkingError::ResourceLimitExceeded {
                     resource: "shots per sequence",
-                    requested: self.shots_per_sequence as u128,
-                    maximum: maximum as u128,
+                    requested: u128::from(self.shots_per_sequence),
+                    maximum: u128::from(maximum),
                 });
             }
         }
@@ -849,19 +875,19 @@ impl RandomizedBenchmarkingConfig {
                 if length > maximum {
                     return Err(RandomizedBenchmarkingError::ResourceLimitExceeded {
                         resource: "sequence length",
-                        requested: length as u128,
-                        maximum: maximum as u128,
+                        requested: u128::from(length),
+                        maximum: u128::from(maximum),
                     });
                 }
             }
         }
 
         if let Some(maximum) = limits.max_observations {
-            if total_sequences > maximum as u128 {
+            if total_sequences > u128::from(maximum) {
                 return Err(RandomizedBenchmarkingError::ResourceLimitExceeded {
                     resource: "observations",
                     requested: total_sequences,
-                    maximum: maximum as u128,
+                    maximum: u128::from(maximum),
                 });
             }
         }
@@ -899,11 +925,8 @@ pub struct RbSequencePlan {
 
 impl RbSequencePlan {
     /// Creates a deterministic sequence plan.
-    pub fn new(
-        seed: u128,
-        length: u64,
-        sample_index: u64,
-    ) -> Self {
+    #[must_use]
+    pub fn new(seed: u128, length: u64, sample_index: u64) -> Self {
         Self {
             length,
             sample_index,
@@ -917,11 +940,11 @@ impl RbSequencePlan {
 ///
 /// This is a stable non-cryptographic identity function. It is NOT intended
 /// to provide cryptographic randomness.
-fn derive_sequence_id(
-    seed: u128,
-    length: u64,
-    sample_index: u64,
-) -> u128 {
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+fn derive_sequence_id(seed: u128, length: u64, sample_index: u64) -> u128 {
     let mut low = seed as u64;
     let mut high = (seed >> 64) as u64;
 
@@ -931,24 +954,26 @@ fn derive_sequence_id(
     low = split_mix64(low);
     high = split_mix64(high ^ low);
 
-    ((high as u128) << 64) | low as u128
+    (u128::from(high) << 64) | u128::from(low)
 }
 
-fn split_mix64(mut value: u64) -> u64 {
+const fn split_mix64(mut value: u64) -> u64 {
     value = value.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
     let mut result = value;
 
-    result = (result ^ (result >> 30))
-        .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    result = (result ^ (result >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-    result = (result ^ (result >> 27))
-        .wrapping_mul(0x94D0_49BB_1331_11EB);
+    result = (result ^ (result >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
     result ^ (result >> 31)
 }
 
 /// Produces sequence plans without materializing circuits.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedBenchmarkingError`] in these cases: A configured workload exceeds a caller-supplied resource limit; or when `validate` or `total_sequences` fails.
 pub fn plan_sequences(
     configuration: &RandomizedBenchmarkingConfig,
 ) -> RandomizedBenchmarkingResult<Vec<RbSequencePlan>> {
@@ -956,13 +981,12 @@ pub fn plan_sequences(
 
     let total = configuration.total_sequences()?;
 
-    let capacity = usize::try_from(total).map_err(|_| {
-        RandomizedBenchmarkingError::ResourceLimitExceeded {
+    let capacity =
+        usize::try_from(total).map_err(|_| RandomizedBenchmarkingError::ResourceLimitExceeded {
             resource: "materialized sequence plans",
             requested: total,
             maximum: usize::MAX as u128,
-        }
-    })?;
+        })?;
 
     let mut plans = Vec::with_capacity(capacity);
 
@@ -1004,7 +1028,11 @@ pub struct RbObservation {
 
 impl RbObservation {
     /// Validates the observation.
-    pub fn validate(&self) -> RandomizedBenchmarkingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: A sequence length is invalid; an observation contains more successes than shots.
+    pub const fn validate(&self) -> RandomizedBenchmarkingResult<()> {
         if self.sequence_length == 0 {
             return Err(RandomizedBenchmarkingError::InvalidSequenceLength {
                 length: self.sequence_length,
@@ -1023,11 +1051,18 @@ impl RbObservation {
     }
 
     /// Returns the survival probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when `validate` or `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn survival_probability(&self) -> RandomizedBenchmarkingResult<f64> {
         self.validate()?;
 
-        let probability =
-            self.successful_shots as f64 / self.shots as f64;
+        let probability = self.successful_shots as f64 / self.shots as f64;
 
         validate_probability("survival probability", probability)?;
 
@@ -1053,6 +1088,14 @@ pub struct RbLengthAggregate {
 
 impl RbLengthAggregate {
     /// Returns the aggregate survival probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: the configuration contains an invalid value; or when `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn survival_probability(&self) -> RandomizedBenchmarkingResult<f64> {
         if self.shots == 0 || self.successful_shots > self.shots {
             return Err(RandomizedBenchmarkingError::InvalidConfiguration {
@@ -1060,8 +1103,7 @@ impl RbLengthAggregate {
             });
         }
 
-        let probability =
-            self.successful_shots as f64 / self.shots as f64;
+        let probability = self.successful_shots as f64 / self.shots as f64;
 
         validate_probability("aggregate survival probability", probability)?;
 
@@ -1086,15 +1128,17 @@ pub struct RbAccumulator {
 
 impl RbAccumulator {
     /// Creates an empty accumulator.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Adds one observation.
-    pub fn push(
-        &mut self,
-        observation: RbObservation,
-    ) -> RandomizedBenchmarkingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: workload arithmetic overflowed; or when `validate` fails.
+    pub fn push(&mut self, observation: RbObservation) -> RandomizedBenchmarkingResult<()> {
         observation.validate()?;
 
         let entry = self
@@ -1109,12 +1153,12 @@ impl RbAccumulator {
 
         entry.successful_shots = entry
             .successful_shots
-            .checked_add(observation.successful_shots as u128)
+            .checked_add(u128::from(observation.successful_shots))
             .ok_or(RandomizedBenchmarkingError::WorkloadOverflow)?;
 
         entry.shots = entry
             .shots
-            .checked_add(observation.shots as u128)
+            .checked_add(u128::from(observation.shots))
             .ok_or(RandomizedBenchmarkingError::WorkloadOverflow)?;
 
         entry.sequences = entry
@@ -1129,20 +1173,21 @@ impl RbAccumulator {
     ///
     /// The caller controls merge order. For reproducible parallel analysis,
     /// merge partitions in a stable deterministic order.
-    pub fn merge(
-        &mut self,
-        other: &Self,
-    ) -> RandomizedBenchmarkingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: workload arithmetic overflowed.
+    pub fn merge(&mut self, other: &Self) -> RandomizedBenchmarkingResult<()> {
         for aggregate in other.aggregates.values() {
-            let entry = self
-                .aggregates
-                .entry(aggregate.sequence_length)
-                .or_insert(RbLengthAggregate {
-                    sequence_length: aggregate.sequence_length,
-                    successful_shots: 0,
-                    shots: 0,
-                    sequences: 0,
-                });
+            let entry =
+                self.aggregates
+                    .entry(aggregate.sequence_length)
+                    .or_insert(RbLengthAggregate {
+                        sequence_length: aggregate.sequence_length,
+                        successful_shots: 0,
+                        shots: 0,
+                        sequences: 0,
+                    });
 
             entry.successful_shots = entry
                 .successful_shots
@@ -1169,18 +1214,28 @@ impl RbAccumulator {
     }
 
     /// Returns the number of distinct sequence lengths.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.aggregates.len()
     }
 
     /// Returns whether no sequence lengths have been accumulated.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.aggregates.is_empty()
     }
 
     /// Converts the accumulator into a sorted vector.
+    #[must_use]
     pub fn into_sorted(self) -> Vec<RbLengthAggregate> {
         self.aggregates.into_values().collect()
+    }
+
+    /// The aggregates in sequence-length order, without consuming the
+    /// accumulator.
+    #[must_use]
+    pub fn sorted(&self) -> Vec<RbLengthAggregate> {
+        self.aggregates.values().copied().collect()
     }
 }
 
@@ -1251,10 +1306,11 @@ impl Default for RbFitConfig {
 
 impl RbFitConfig {
     /// Validates fitting parameters.
-    pub fn validate(
-        &self,
-        dimension: u128,
-    ) -> RandomizedBenchmarkingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: the configuration contains an invalid value; the decay parameter is outside the configured search interval; or when `lower_bound` fails.
+    pub fn validate(&self, dimension: u128) -> RandomizedBenchmarkingResult<()> {
         if self.grid_points < 8 {
             return Err(RandomizedBenchmarkingError::InvalidConfiguration {
                 reason: "RB decay grid requires at least eight points",
@@ -1267,25 +1323,19 @@ impl RbFitConfig {
             });
         }
 
-        if !self.pivot_tolerance.is_finite()
-            || self.pivot_tolerance <= 0.0
-        {
+        if !self.pivot_tolerance.is_finite() || self.pivot_tolerance <= 0.0 {
             return Err(RandomizedBenchmarkingError::InvalidConfiguration {
                 reason: "RB pivot tolerance must be positive and finite",
             });
         }
 
-        if !self.decay_upper.is_finite()
-            || self.decay_upper > 1.0
-        {
+        if !self.decay_upper.is_finite() || self.decay_upper > 1.0 {
             return Err(RandomizedBenchmarkingError::InvalidDecayBounds);
         }
 
         let lower = self.lower_bound(dimension)?;
 
-        if !lower.is_finite()
-            || lower >= self.decay_upper
-        {
+        if !lower.is_finite() || lower >= self.decay_upper {
             return Err(RandomizedBenchmarkingError::InvalidDecayBounds);
         }
 
@@ -1301,40 +1351,41 @@ impl RbFitConfig {
     }
 
     /// Returns the effective lower decay bound.
-    pub fn lower_bound(
-        &self,
-        dimension: u128,
-    ) -> RandomizedBenchmarkingResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] in these cases: A dimension is invalid; A numerical value is non-finite.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn lower_bound(&self, dimension: u128) -> RandomizedBenchmarkingResult<f64> {
         if dimension < 2 {
-            return Err(RandomizedBenchmarkingError::InvalidDimension {
-                dimension,
-            });
+            return Err(RandomizedBenchmarkingError::InvalidDimension { dimension });
         }
 
-        match self.decay_lower {
-            Some(value) => {
-                if !value.is_finite() {
-                    return Err(RandomizedBenchmarkingError::NonFiniteValue {
-                        field: "decay lower bound",
-                    });
-                }
-
-                Ok(value)
+        if let Some(value) = self.decay_lower {
+            if !value.is_finite() {
+                return Err(RandomizedBenchmarkingError::NonFiniteValue {
+                    field: "decay lower bound",
+                });
             }
 
-            None => {
-                let d = dimension as f64;
-                let denominator = d * d - 1.0;
-
-                if !denominator.is_finite() || denominator <= 0.0 {
-                    return Err(RandomizedBenchmarkingError::InvalidDimension {
-                        dimension,
-                    });
-                }
-
-                Ok(-1.0 / denominator)
-            }
+            return Ok(value);
         }
+
+        let d = dimension as f64;
+        let denominator = d * d - 1.0;
+
+        if !denominator.is_finite() || denominator <= 0.0 {
+            return Err(RandomizedBenchmarkingError::InvalidDimension { dimension });
+        }
+
+        Ok(-1.0 / denominator)
     }
 }
 
@@ -1453,6 +1504,14 @@ pub struct RbAnalysisResult {
 ///
 /// This function never needs individual shot observations after they have
 /// been aggregated into `RbObservation`.
+///
+/// # Errors
+///
+/// Returns a [`RandomizedBenchmarkingError`] in these cases: no observations were supplied; an observation has an invalid sequence length; not enough distinct sequence lengths are available for the selected fitting model; workload arithmetic overflowed; A physically interpreted result is invalid; or when `validate`, `survival_probability`, `validate_weight` or `fit_decay` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn analyze(
     configuration: &RandomizedBenchmarkingConfig,
     accumulator: &RbAccumulator,
@@ -1465,7 +1524,7 @@ pub fn analyze(
         return Err(RandomizedBenchmarkingError::EmptyObservations);
     }
 
-    let aggregates = accumulator.into_sorted();
+    let aggregates = accumulator.sorted();
 
     for aggregate in &aggregates {
         if !configuration
@@ -1481,12 +1540,10 @@ pub fn analyze(
     }
 
     if aggregates.len() < 3 {
-        return Err(
-            RandomizedBenchmarkingError::InsufficientSequenceLengths {
-                available: aggregates.len(),
-                required: 3,
-            },
-        );
+        return Err(RandomizedBenchmarkingError::InsufficientSequenceLengths {
+            available: aggregates.len(),
+            required: 3,
+        });
     }
 
     let mut points = Vec::with_capacity(aggregates.len());
@@ -1524,25 +1581,18 @@ pub fn analyze(
             .ok_or(RandomizedBenchmarkingError::WorkloadOverflow)?;
     }
 
-    let fit = fit_decay(
-        &points,
-        configuration.dimension,
-        fit_config,
-    )?;
+    let fit = fit_decay(&points, configuration.dimension, fit_config)?;
 
-    let error_per_clifford =
-        calculate_error_per_clifford(configuration.dimension, &fit)?;
+    let error_per_clifford = calculate_error_per_clifford(configuration.dimension, &fit)?;
 
     let mut warnings = Vec::new();
 
-    if fit.condition_estimate.is_none()
-        || fit.condition_estimate
-            .is_some_and(|value| {
-                fit_config
-                    .condition_warning_limit
-                    .is_some_and(|limit| value > limit)
-            })
-    {
+    // An unknown condition number counts as poor conditioning.
+    if fit.condition_estimate.is_none_or(|value| {
+        fit_config
+            .condition_warning_limit
+            .is_some_and(|limit| value > limit)
+    }) {
         warnings.push(RbWarning::PoorConditioning);
     }
 
@@ -1554,11 +1604,7 @@ pub fn analyze(
         warnings.push(RbWarning::PhysicalPredictionViolation);
 
         if fit_config.strict_physical_predictions {
-            return Err(
-                RandomizedBenchmarkingError::InvalidPhysicalResult {
-                    value: fit.decay,
-                },
-            );
+            return Err(RandomizedBenchmarkingError::InvalidPhysicalResult { value: fit.decay });
         }
     }
 
@@ -1594,16 +1640,15 @@ struct FitPoint {
 }
 
 impl RbFit {
-    fn predictions_outside_unit_interval(
-        &self,
-        points: &[FitPoint],
-    ) -> bool {
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    fn predictions_outside_unit_interval(&self, points: &[FitPoint]) -> bool {
         points.iter().any(|point| {
-            let prediction =
-                self.amplitude * pow_u64(self.decay, point.length)
-                    + self.offset;
+            let prediction = self.amplitude * pow_u64(self.decay, point.length) + self.offset;
 
-            prediction < -1.0e-10 || prediction > 1.0 + 1.0e-10
+            !(-1.0e-10..=1.0 + 1.0e-10).contains(&prediction)
         })
     }
 }
@@ -1612,18 +1657,28 @@ impl RbFit {
 // Profiled nonlinear least-squares fitting
 // ============================================================================
 
+#[allow(
+    clippy::useless_let_if_seq,
+    reason = "the flag is set across several later statements"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn fit_decay(
     points: &[FitPoint],
     dimension: u128,
     configuration: &RbFitConfig,
 ) -> RandomizedBenchmarkingResult<RbFit> {
     if points.len() < 3 {
-        return Err(
-            RandomizedBenchmarkingError::InsufficientSequenceLengths {
-                available: points.len(),
-                required: 3,
-            },
-        );
+        return Err(RandomizedBenchmarkingError::InsufficientSequenceLengths {
+            available: points.len(),
+            required: 3,
+        });
     }
 
     let lower = configuration.lower_bound(dimension)?;
@@ -1641,19 +1696,14 @@ fn fit_decay(
     let mut best_grid_index = 0_usize;
 
     for index in 0..grid_count {
-        let fraction =
-            index as f64 / (grid_count - 1) as f64;
+        let fraction = index as f64 / (grid_count - 1) as f64;
 
         let decay = lower + span * fraction;
 
-        if let Some(candidate) =
-            evaluate_candidate(points, decay, configuration)?
-        {
+        if let Some(candidate) = evaluate_candidate(points, decay, configuration)? {
             if best
                 .as_ref()
-                .is_none_or(|current| {
-                    candidate.weighted_sse < current.weighted_sse
-                })
+                .is_none_or(|current| candidate.weighted_sse < current.weighted_sse)
             {
                 best = Some(candidate);
                 best_grid_index = index;
@@ -1667,45 +1717,30 @@ fn fit_decay(
 
     let mut refined = best;
 
-    if best_grid_index > 0
-        && best_grid_index + 1 < grid_count
-    {
-        let left =
-            lower + span * ((best_grid_index - 1) as f64)
-                / ((grid_count - 1) as f64);
+    if best_grid_index > 0 && best_grid_index + 1 < grid_count {
+        let left = lower + span * ((best_grid_index - 1) as f64) / ((grid_count - 1) as f64);
 
-        let right =
-            lower + span * ((best_grid_index + 1) as f64)
-                / ((grid_count - 1) as f64);
+        let right = lower + span * ((best_grid_index + 1) as f64) / ((grid_count - 1) as f64);
 
-        refined = golden_section_search(
-            points,
-            left,
-            right,
-            configuration,
-            best,
-        )?;
+        refined = golden_section_search(points, left, right, configuration, best)?;
     }
 
-    let covariance =
-        estimate_parameter_uncertainty(points, &refined, configuration)?;
+    let covariance = estimate_parameter_uncertainty(points, &refined, configuration)?;
 
-    let degrees_of_freedom =
-        points.len().saturating_sub(3);
+    let degrees_of_freedom = points.len().saturating_sub(3);
 
-    let condition_estimate =
-        covariance.as_ref().and_then(|value| value.condition_estimate);
+    let condition_estimate = covariance
+        .as_ref()
+        .and_then(|value| value.condition_estimate);
 
-    let (amplitude_standard_error, decay_standard_error, offset_standard_error) =
-        covariance
-            .map(|value| {
-                (
-                    value.standard_errors[0],
-                    value.standard_errors[1],
-                    value.standard_errors[2],
-                )
-            })
-            .unwrap_or((None, None, None));
+    let (amplitude_standard_error, decay_standard_error, offset_standard_error) = covariance
+        .map_or((None, None, None), |value| {
+            (
+                value.standard_errors[0],
+                value.standard_errors[1],
+                value.standard_errors[2],
+            )
+        });
 
     Ok(RbFit {
         amplitude: refined.amplitude,
@@ -1723,6 +1758,10 @@ fn fit_decay(
 }
 
 #[derive(Debug, Clone, Copy)]
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 struct CandidateFit {
     amplitude: f64,
     decay: f64,
@@ -1733,6 +1772,22 @@ struct CandidateFit {
     condition_estimate: Option<f64>,
 }
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+#[allow(
+    clippy::suspicious_operation_groupings,
+    reason = "the formula is correct as written"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::similar_names,
+    reason = "names follow the notation of the published formula"
+)]
 fn evaluate_candidate(
     points: &[FitPoint],
     decay: f64,
@@ -1762,26 +1817,17 @@ fn evaluate_candidate(
         s_1y += point.weight * point.survival;
     }
 
-    let determinant =
-        s_xx * s_11 - s_x1 * s_x1;
+    let determinant = s_xx * s_11 - s_x1 * s_x1;
 
-    let scale =
-        s_xx.abs().max(s_11.abs()).max(1.0);
+    let scale = s_xx.abs().max(s_11.abs()).max(1.0);
 
-    if !determinant.is_finite()
-        || determinant.abs()
-            <= configuration.pivot_tolerance * scale
-    {
+    if !determinant.is_finite() || determinant.abs() <= configuration.pivot_tolerance * scale {
         return Ok(None);
     }
 
-    let amplitude =
-        (s_xy * s_11 - s_1y * s_x1)
-            / determinant;
+    let amplitude = (s_xy * s_11 - s_1y * s_x1) / determinant;
 
-    let offset =
-        (s_xx * s_1y - s_x1 * s_xy)
-            / determinant;
+    let offset = (s_xx * s_1y - s_x1 * s_xy) / determinant;
 
     if !amplitude.is_finite() || !offset.is_finite() {
         return Ok(None);
@@ -1791,20 +1837,15 @@ fn evaluate_candidate(
     let mut sse = 0.0;
 
     for point in points {
-        let prediction =
-            amplitude * pow_u64(decay, point.length)
-                + offset;
+        let prediction = amplitude * pow_u64(decay, point.length) + offset;
 
-        let residual =
-            point.survival - prediction;
+        let residual = point.survival - prediction;
 
         weighted_sse += point.weight * residual * residual;
         sse += residual * residual;
     }
 
-    if !weighted_sse.is_finite()
-        || !sse.is_finite()
-    {
+    if !weighted_sse.is_finite() || !sse.is_finite() {
         return Ok(None);
     }
 
@@ -1821,6 +1862,14 @@ fn evaluate_candidate(
     }))
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn golden_section_search(
     points: &[FitPoint],
     mut left: f64,
@@ -1830,17 +1879,13 @@ fn golden_section_search(
 ) -> RandomizedBenchmarkingResult<CandidateFit> {
     let golden_ratio = 0.618_033_988_749_894_9_f64;
 
-    let mut x1 =
-        right - golden_ratio * (right - left);
+    let mut x1 = right - golden_ratio * (right - left);
 
-    let mut x2 =
-        left + golden_ratio * (right - left);
+    let mut x2 = left + golden_ratio * (right - left);
 
-    let mut f1 =
-        evaluate_candidate(points, x1, configuration)?;
+    let mut f1 = evaluate_candidate(points, x1, configuration)?;
 
-    let mut f2 =
-        evaluate_candidate(points, x2, configuration)?;
+    let mut f2 = evaluate_candidate(points, x2, configuration)?;
 
     let mut best = initial;
 
@@ -1858,61 +1903,50 @@ fn golden_section_search(
         }
 
         if (right - left).abs()
-            <= configuration.pivot_tolerance
-                * (1.0 + left.abs().max(right.abs()))
+            <= configuration.pivot_tolerance * (1.0 + left.abs().max(right.abs()))
         {
             break;
         }
 
-        let score1 =
-            f1.as_ref().map(|candidate| candidate.weighted_sse);
+        let score1 = f1.as_ref().map(|candidate| candidate.weighted_sse);
 
-        let score2 =
-            f2.as_ref().map(|candidate| candidate.weighted_sse);
+        let score2 = f2.as_ref().map(|candidate| candidate.weighted_sse);
 
         match (score1, score2) {
             (Some(first), Some(second)) if first <= second => {
                 right = x2;
                 x2 = x1;
                 f2 = f1;
-                x1 =
-                    right - golden_ratio * (right - left);
+                x1 = right - golden_ratio * (right - left);
 
-                f1 =
-                    evaluate_candidate(points, x1, configuration)?;
+                f1 = evaluate_candidate(points, x1, configuration)?;
             }
 
             (Some(_), Some(_)) => {
                 left = x1;
                 x1 = x2;
                 f1 = f2;
-                x2 =
-                    left + golden_ratio * (right - left);
+                x2 = left + golden_ratio * (right - left);
 
-                f2 =
-                    evaluate_candidate(points, x2, configuration)?;
+                f2 = evaluate_candidate(points, x2, configuration)?;
             }
 
             (Some(_), None) => {
                 right = x2;
                 x2 = x1;
                 f2 = f1;
-                x1 =
-                    right - golden_ratio * (right - left);
+                x1 = right - golden_ratio * (right - left);
 
-                f1 =
-                    evaluate_candidate(points, x1, configuration)?;
+                f1 = evaluate_candidate(points, x1, configuration)?;
             }
 
             (None, Some(_)) => {
                 left = x1;
                 x1 = x2;
                 f1 = f2;
-                x2 =
-                    left + golden_ratio * (right - left);
+                x2 = left + golden_ratio * (right - left);
 
-                f2 =
-                    evaluate_candidate(points, x2, configuration)?;
+                f2 = evaluate_candidate(points, x2, configuration)?;
             }
 
             (None, None) => break,
@@ -1932,6 +1966,14 @@ struct CovarianceEstimate {
     condition_estimate: Option<f64>,
 }
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn estimate_parameter_uncertainty(
     points: &[FitPoint],
     candidate: &CandidateFit,
@@ -1944,24 +1986,16 @@ fn estimate_parameter_uncertainty(
     let mut normal = [[0.0_f64; 3]; 3];
 
     for point in points {
-        let x =
-            pow_u64(candidate.decay, point.length);
+        let x = pow_u64(candidate.decay, point.length);
 
         let derivative_decay =
-            derivative_decay(
-                candidate.amplitude,
-                candidate.decay,
-                point.length,
-            )?;
+            derivative_decay(candidate.amplitude, candidate.decay, point.length)?;
 
         let jacobian = [x, derivative_decay, 1.0];
 
         for row in 0..3 {
             for column in 0..3 {
-                normal[row][column] +=
-                    point.weight
-                        * jacobian[row]
-                        * jacobian[column];
+                normal[row][column] += point.weight * jacobian[row] * jacobian[column];
             }
         }
     }
@@ -1974,61 +2008,44 @@ fn estimate_parameter_uncertainty(
         let mut rhs = [0.0_f64; 3];
         rhs[column] = 1.0;
 
-        let solved =
-            solve_3x3(
-                normal,
-                rhs,
-                configuration.pivot_tolerance,
-            );
+        let solved = solve_3x3(normal, rhs, configuration.pivot_tolerance);
 
-        let (solution, pivots) = match solved {
-            Some(value) => value,
-            None => return Ok(None),
+        let Some((solution, pivots)) = solved else {
+            return Ok(None);
         };
 
         for pivot in pivots {
-            minimum_pivot =
-                minimum_pivot.min(pivot.abs());
+            minimum_pivot = minimum_pivot.min(pivot.abs());
 
-            maximum_pivot =
-                maximum_pivot.max(pivot.abs());
+            maximum_pivot = maximum_pivot.max(pivot.abs());
         }
 
-        inverse_diagonal[column] =
-            Some(solution[column]);
+        inverse_diagonal[column] = Some(solution[column]);
     }
 
     let condition_estimate =
-        if minimum_pivot.is_finite()
-            && minimum_pivot > 0.0
-            && maximum_pivot.is_finite()
-        {
+        if minimum_pivot.is_finite() && minimum_pivot > 0.0 && maximum_pivot.is_finite() {
             Some(maximum_pivot / minimum_pivot)
         } else {
             None
         };
 
-    let variance =
-        candidate.weighted_sse
-            / (points.len() - 3) as f64;
+    let variance = candidate.weighted_sse / (points.len() - 3) as f64;
 
-    if !variance.is_finite()
-        || variance < 0.0
-    {
+    if !variance.is_finite() || variance < 0.0 {
         return Ok(None);
     }
 
     let standard_errors = inverse_diagonal.map(|diagonal| {
-        diagonal
-            .and_then(|value| {
-                let scaled = variance * value;
+        diagonal.and_then(|value| {
+            let scaled = variance * value;
 
-                if scaled.is_finite() && scaled >= 0.0 {
-                    Some(scaled.sqrt())
-                } else {
-                    None
-                }
-            })
+            if scaled.is_finite() && scaled >= 0.0 {
+                Some(scaled.sqrt())
+            } else {
+                None
+            }
+        })
     });
 
     Ok(Some(CovarianceEstimate {
@@ -2037,15 +2054,13 @@ fn estimate_parameter_uncertainty(
     }))
 }
 
-fn derivative_decay(
-    amplitude: f64,
-    decay: f64,
-    length: u64,
-) -> RandomizedBenchmarkingResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn derivative_decay(amplitude: f64, decay: f64, length: u64) -> RandomizedBenchmarkingResult<f64> {
     if length == 0 {
-        return Err(RandomizedBenchmarkingError::InvalidSequenceLength {
-            length,
-        });
+        return Err(RandomizedBenchmarkingError::InvalidSequenceLength { length });
     }
 
     let power = if length == 1 {
@@ -2054,8 +2069,7 @@ fn derivative_decay(
         pow_u64(decay, length - 1)
     };
 
-    let derivative =
-        amplitude * length as f64 * power;
+    let derivative = amplitude * length as f64 * power;
 
     if !derivative.is_finite() {
         return Err(RandomizedBenchmarkingError::NonFiniteValue {
@@ -2070,14 +2084,16 @@ fn derivative_decay(
 // EPC
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn calculate_error_per_clifford(
     dimension: u128,
     fit: &RbFit,
 ) -> RandomizedBenchmarkingResult<RbErrorEstimate> {
     if dimension < 2 {
-        return Err(RandomizedBenchmarkingError::InvalidDimension {
-            dimension,
-        });
+        return Err(RandomizedBenchmarkingError::InvalidDimension { dimension });
     }
 
     if !fit.decay.is_finite() {
@@ -2088,17 +2104,13 @@ fn calculate_error_per_clifford(
 
     let factor = (d - 1.0) / d;
 
-    let error_per_clifford =
-        factor * (1.0 - fit.decay);
+    let error_per_clifford = factor * (1.0 - fit.decay);
 
     if !error_per_clifford.is_finite() {
         return Err(RandomizedBenchmarkingError::NonFiniteFit);
     }
 
-    let standard_error =
-        fit.decay_standard_error.map(|value| {
-            factor * value
-        });
+    let standard_error = fit.decay_standard_error.map(|value| factor * value);
 
     Ok(RbErrorEstimate {
         dimension,
@@ -2119,10 +2131,7 @@ fn calculate_error_per_clifford(
 ///
 /// For RB decay values in the configured physical interval this is bounded
 /// numerically by the underlying floating-point representation.
-fn pow_u64(
-    mut base: f64,
-    mut exponent: u64,
-) -> f64 {
+fn pow_u64(mut base: f64, mut exponent: u64) -> f64 {
     let mut result = 1.0_f64;
 
     while exponent != 0 {
@@ -2144,6 +2153,14 @@ fn pow_u64(
 // Small deterministic linear algebra
 // ============================================================================
 
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 fn solve_3x3(
     mut matrix: [[f64; 3]; 3],
     mut rhs: [f64; 3],
@@ -2153,12 +2170,10 @@ fn solve_3x3(
 
     for column in 0..3 {
         let mut pivot_row = column;
-        let mut pivot_value =
-            matrix[column][column].abs();
+        let mut pivot_value = matrix[column][column].abs();
 
         for row in (column + 1)..3 {
-            let candidate =
-                matrix[row][column].abs();
+            let candidate = matrix[row][column].abs();
 
             if candidate > pivot_value {
                 pivot_value = candidate;
@@ -2166,9 +2181,7 @@ fn solve_3x3(
             }
         }
 
-        if !pivot_value.is_finite()
-            || pivot_value <= tolerance
-        {
+        if !pivot_value.is_finite() || pivot_value <= tolerance {
             return None;
         }
 
@@ -2177,14 +2190,12 @@ fn solve_3x3(
             rhs.swap(column, pivot_row);
         }
 
-        let pivot =
-            matrix[column][column];
+        let pivot = matrix[column][column];
 
         pivots[column] = pivot;
 
         for row in (column + 1)..3 {
-            let factor =
-                matrix[row][column] / pivot;
+            let factor = matrix[row][column] / pivot;
 
             if !factor.is_finite() {
                 return None;
@@ -2193,8 +2204,7 @@ fn solve_3x3(
             matrix[row][column] = 0.0;
 
             for next_column in (column + 1)..3 {
-                matrix[row][next_column] -=
-                    factor * matrix[column][next_column];
+                matrix[row][next_column] -= factor * matrix[column][next_column];
             }
 
             rhs[row] -= factor * rhs[column];
@@ -2207,22 +2217,16 @@ fn solve_3x3(
         let mut value = rhs[row];
 
         for column in (row + 1)..3 {
-            value -=
-                matrix[row][column]
-                    * solution[column];
+            value -= matrix[row][column] * solution[column];
         }
 
-        let diagonal =
-            matrix[row][row];
+        let diagonal = matrix[row][row];
 
-        if !diagonal.is_finite()
-            || diagonal.abs() <= tolerance
-        {
+        if !diagonal.is_finite() || diagonal.abs() <= tolerance {
             return None;
         }
 
-        solution[row] =
-            value / diagonal;
+        solution[row] = value / diagonal;
 
         if !solution[row].is_finite() {
             return None;
@@ -2236,33 +2240,21 @@ fn solve_3x3(
 // Validation helpers
 // ============================================================================
 
-fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> RandomizedBenchmarkingResult<()> {
+fn validate_probability(field: &'static str, value: f64) -> RandomizedBenchmarkingResult<()> {
     if !value.is_finite() {
-        return Err(RandomizedBenchmarkingError::NonFiniteValue {
-            field,
-        });
+        return Err(RandomizedBenchmarkingError::NonFiniteValue { field });
     }
 
-    if value < 0.0 || value > 1.0 {
-        return Err(RandomizedBenchmarkingError::InvalidProbability {
-            field,
-            value,
-        });
+    if !(0.0..=1.0).contains(&value) {
+        return Err(RandomizedBenchmarkingError::InvalidProbability { field, value });
     }
 
     Ok(())
 }
 
-fn validate_weight(
-    value: f64,
-) -> RandomizedBenchmarkingResult<()> {
+fn validate_weight(value: f64) -> RandomizedBenchmarkingResult<()> {
     if !value.is_finite() || value <= 0.0 {
-        return Err(RandomizedBenchmarkingError::InvalidWeight {
-            value,
-        });
+        return Err(RandomizedBenchmarkingError::InvalidWeight { value });
     }
 
     Ok(())
@@ -2281,41 +2273,48 @@ pub struct RandomizedBenchmarkingProtocol {
 
 impl RandomizedBenchmarkingProtocol {
     /// Creates the protocol.
-    pub fn new(
-        configuration: RandomizedBenchmarkingConfig,
-    ) -> RandomizedBenchmarkingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when `validate` fails.
+    pub fn new(configuration: RandomizedBenchmarkingConfig) -> RandomizedBenchmarkingResult<Self> {
         configuration.validate()?;
 
         Ok(Self { configuration })
     }
 
     /// Validates against caller-provided resource policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when validation finds a violated invariant.
     pub fn validate_with_limits(
         &self,
         limits: &CharacterizationLimits,
     ) -> RandomizedBenchmarkingResult<()> {
-        self.configuration
-            .validate_against_limits(limits)
+        self.configuration.validate_against_limits(limits)
     }
 
     /// Returns deterministic sequence metadata.
-    pub fn sequence_plans(
-        &self,
-    ) -> RandomizedBenchmarkingResult<Vec<RbSequencePlan>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when the input violates this function's preconditions.
+    pub fn sequence_plans(&self) -> RandomizedBenchmarkingResult<Vec<RbSequencePlan>> {
         plan_sequences(&self.configuration)
     }
 
     /// Analyzes an accumulated observation set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RandomizedBenchmarkingError`] when the analysis input is invalid.
     pub fn analyze(
         &self,
         accumulator: &RbAccumulator,
         fit_config: &RbFitConfig,
     ) -> RandomizedBenchmarkingResult<RbAnalysisResult> {
-        analyze(
-            &self.configuration,
-            accumulator,
-            fit_config,
-        )
+        analyze(&self.configuration, accumulator, fit_config)
     }
 }
 
@@ -2326,16 +2325,10 @@ impl CharacterizationProtocol for RandomizedBenchmarkingProtocol {
 
         ProtocolDescriptor {
             id,
-            version: ProtocolVersion::new(
-                1,
-                0,
-                0,
-            ),
+            version: ProtocolVersion::new(1, 0, 0),
             objective: CharacterizationObjective::Process,
             scope: self.configuration.scope.protocol_scope(),
-            name: String::from(
-                "Standard Randomized Benchmarking",
-            ),
+            name: String::from("Standard Randomized Benchmarking"),
             description: String::from(
                 "Backend-independent randomized benchmarking \
                  for estimating exponential decay and \
@@ -2376,9 +2369,7 @@ impl CharacterizationProtocol for RandomizedBenchmarkingProtocol {
 
     fn analysis_contract(&self) -> AnalysisContract {
         AnalysisContract {
-            quantity: String::from(
-                "randomized-benchmarking decay and error-per-Clifford",
-            ),
+            quantity: String::from("randomized-benchmarking decay and error-per-Clifford"),
             requires_uncertainty: true,
             requires_raw_observations: true,
             scalar_result: false,
@@ -2386,43 +2377,29 @@ impl CharacterizationProtocol for RandomizedBenchmarkingProtocol {
     }
 
     fn randomness_contract(&self) -> RandomnessContract {
-        RandomnessContract::deterministic(
-            RANDOMIZED_BENCHMARKING_ALGORITHM_ID,
-        )
-        .expect("the built-in RB randomness domain is valid")
+        RandomnessContract::deterministic(RANDOMIZED_BENCHMARKING_ALGORITHM_ID)
+            .expect("the built-in RB randomness domain is valid")
     }
 
-    fn validate(
-        &self,
-        limits: &CharacterizationLimits,
-    ) -> ProtocolResult<()> {
+    fn validate(&self, limits: &CharacterizationLimits) -> ProtocolResult<()> {
         self.validate_with_limits(limits)
             .map_err(map_rb_error_to_protocol_error)
     }
 
-    fn plan(
-        &self,
-        limits: &CharacterizationLimits,
-    ) -> ProtocolResult<ExperimentPlan> {
+    fn plan(&self, limits: &CharacterizationLimits) -> ProtocolResult<ExperimentPlan> {
         self.validate(limits)?;
 
-        let total_sequences =
-            self.configuration
-                .total_sequences()
-                .map_err(map_rb_error_to_protocol_error)?;
+        let total_sequences = self
+            .configuration
+            .total_sequences()
+            .map_err(map_rb_error_to_protocol_error)?;
 
         let quantities = vec![
             WorkloadQuantity::new(
-                u64::try_from(total_sequences).map_err(|_| {
-                    ProtocolError::InvalidResourceCount
-                })?,
+                u64::try_from(total_sequences).map_err(|_| ProtocolError::InvalidResourceCount)?,
                 "randomized_sequence",
             )?,
-            WorkloadQuantity::new(
-                self.configuration
-                    .shots_per_sequence,
-                "shot_per_sequence",
-            )?,
+            WorkloadQuantity::new(self.configuration.shots_per_sequence, "shot_per_sequence")?,
         ];
 
         let plan = ExperimentPlan {
@@ -2440,9 +2417,11 @@ impl CharacterizationProtocol for RandomizedBenchmarkingProtocol {
     }
 }
 
-fn map_rb_error_to_protocol_error(
-    error: RandomizedBenchmarkingError,
-) -> ProtocolError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+const fn map_rb_error_to_protocol_error(error: RandomizedBenchmarkingError) -> ProtocolError {
     match error {
         RandomizedBenchmarkingError::ResourceLimitExceeded { .. } => {
             ProtocolError::ResourceLimitExceeded
@@ -2455,9 +2434,7 @@ fn map_rb_error_to_protocol_error(
         | RandomizedBenchmarkingError::InvalidSequenceLength { .. }
         | RandomizedBenchmarkingError::DuplicateSequenceLength { .. }
         | RandomizedBenchmarkingError::InvalidDimension { .. }
-        | RandomizedBenchmarkingError::WorkloadOverflow => {
-            ProtocolError::InvalidConfiguration
-        }
+        | RandomizedBenchmarkingError::WorkloadOverflow => ProtocolError::InvalidConfiguration,
 
         _ => ProtocolError::InconsistentContract,
     }
@@ -2468,6 +2445,10 @@ fn map_rb_error_to_protocol_error(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -2486,48 +2467,30 @@ mod tests {
     #[test]
     fn configuration_rejects_duplicate_lengths() {
         let result =
-            RandomizedBenchmarkingConfig::new(
-                RbScope::TargetDefined,
-                vec![1, 2, 2],
-                1,
-                10,
-                0,
-                2,
-            );
+            RandomizedBenchmarkingConfig::new(RbScope::TargetDefined, vec![1, 2, 2], 1, 10, 0, 2);
 
         assert!(matches!(
             result,
-            Err(
-                RandomizedBenchmarkingError::DuplicateSequenceLength {
-                    length: 2
-                }
-            )
+            Err(RandomizedBenchmarkingError::DuplicateSequenceLength { length: 2 })
         ));
     }
 
     #[test]
     fn sequence_identity_is_deterministic() {
-        let first =
-            RbSequencePlan::new(42, 100, 7);
+        let first = RbSequencePlan::new(42, 100, 7);
 
-        let second =
-            RbSequencePlan::new(42, 100, 7);
+        let second = RbSequencePlan::new(42, 100, 7);
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn changing_sequence_inputs_changes_identity() {
-        let first =
-            RbSequencePlan::new(42, 100, 7);
+        let first = RbSequencePlan::new(42, 100, 7);
 
-        let second =
-            RbSequencePlan::new(42, 101, 7);
+        let second = RbSequencePlan::new(42, 101, 7);
 
-        assert_ne!(
-            first.sequence_id,
-            second.sequence_id
-        );
+        assert_ne!(first.sequence_id, second.sequence_id);
     }
 
     #[test]
@@ -2590,126 +2553,81 @@ mod tests {
 
     #[test]
     fn invalid_probability_is_rejected() {
-        let result =
-            validate_probability(
-                "test",
-                f64::NAN,
-            );
+        let result = validate_probability("test", f64::NAN);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn zero_success_probability_is_valid() {
-        let observation =
-            RbObservation {
-                sequence_id: 1,
-                sequence_length: 1,
-                successful_shots: 0,
-                shots: 100,
-            };
+        let observation = RbObservation {
+            sequence_id: 1,
+            sequence_length: 1,
+            successful_shots: 0,
+            shots: 100,
+        };
 
-        assert_eq!(
-            observation
-                .survival_probability()
-                .unwrap(),
-            0.0
-        );
+        assert_eq!(observation.survival_probability().unwrap(), 0.0);
     }
 
     #[test]
     fn perfect_success_probability_is_valid() {
-        let observation =
-            RbObservation {
-                sequence_id: 1,
-                sequence_length: 1,
-                successful_shots: 100,
-                shots: 100,
-            };
+        let observation = RbObservation {
+            sequence_id: 1,
+            sequence_length: 1,
+            successful_shots: 100,
+            shots: 100,
+        };
 
-        assert_eq!(
-            observation
-                .survival_probability()
-                .unwrap(),
-            1.0
-        );
+        assert_eq!(observation.survival_probability().unwrap(), 1.0);
     }
 
     #[test]
     fn plan_is_resource_validated_before_materialization() {
-        let protocol =
-            RandomizedBenchmarkingProtocol::new(
-                configuration(),
-            )
-            .unwrap();
+        let protocol = RandomizedBenchmarkingProtocol::new(configuration()).unwrap();
 
-        let mut limits =
-            CharacterizationLimits::default();
+        let limits = CharacterizationLimits {
+            max_experiments: Some(1),
+            ..CharacterizationLimits::default()
+        };
 
-        limits.max_experiments = Some(1);
-
-        assert!(
-            protocol
-                .validate_with_limits(&limits)
-                .is_err()
-        );
+        assert!(protocol.validate_with_limits(&limits).is_err());
     }
 
     #[test]
     fn standard_rb_can_recover_a_synthetic_decay() {
-        let configuration =
-            configuration();
+        let configuration = configuration();
 
         let true_amplitude = 0.5_f64;
         let true_decay = 0.93_f64;
         let true_offset = 0.5_f64;
 
-        let mut accumulator =
-            RbAccumulator::new();
+        let mut accumulator = RbAccumulator::new();
 
-        for &length
-            in &configuration.sequence_lengths
-        {
-            let probability =
-                true_amplitude
-                    * pow_u64(
-                        true_decay,
-                        length,
-                    )
-                    + true_offset;
+        for &length in &configuration.sequence_lengths {
+            let probability = true_amplitude.mul_add(pow_u64(true_decay, length), true_offset);
 
-            let successes =
-                (probability * 100_000.0)
-                    as u64;
+            #[allow(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "probability is in [0, 1], so the count fits in u64"
+            )]
+            let successes = (probability * 100_000.0) as u64;
 
             accumulator
                 .push(RbObservation {
-                    sequence_id:
-                        derive_sequence_id(
-                            configuration.seed,
-                            length,
-                            0,
-                        ),
-                    sequence_length:
-                        length,
-                    successful_shots:
-                        successes,
+                    sequence_id: derive_sequence_id(configuration.seed, length, 0),
+                    sequence_length: length,
+                    successful_shots: successes,
                     shots: 100_000,
                 })
                 .unwrap();
         }
 
-        let result =
-            analyze(
-                &configuration,
-                &accumulator,
-                &RbFitConfig::default(),
-            )
-            .unwrap();
+        let result = analyze(&configuration, &accumulator, &RbFitConfig::default()).unwrap();
 
         assert!(
-            (result.fit.decay - true_decay).abs()
-                < 0.01,
+            (result.fit.decay - true_decay).abs() < 0.01,
             "fitted decay={}",
             result.fit.decay
         );
@@ -2717,38 +2635,28 @@ mod tests {
 
     #[test]
     fn epc_formula_is_dimension_aware() {
-        let fit =
-            RbFit {
-                amplitude: 0.5,
-                decay: 0.9,
-                offset: 0.5,
-                weighted_sse: 0.0,
-                sse: 0.0,
-                degrees_of_freedom: 1,
-                rank: 3,
-                condition_estimate: None,
-                amplitude_standard_error: None,
-                decay_standard_error: None,
-                offset_standard_error: None,
-            };
+        let fit = RbFit {
+            amplitude: 0.5,
+            decay: 0.9,
+            offset: 0.5,
+            weighted_sse: 0.0,
+            sse: 0.0,
+            degrees_of_freedom: 1,
+            rank: 3,
+            condition_estimate: None,
+            amplitude_standard_error: None,
+            decay_standard_error: None,
+            offset_standard_error: None,
+        };
 
-        let result =
-            calculate_error_per_clifford(
-                2,
-                &fit,
-            )
-            .unwrap();
+        let result = calculate_error_per_clifford(2, &fit).unwrap();
 
-        assert!(
-            (result.error_per_clifford - 0.05).abs()
-                < 1.0e-12
-        );
+        assert!((result.error_per_clifford - 0.05).abs() < 1.0e-12);
     }
 
     #[test]
     fn power_function_handles_large_exponents_without_narrowing() {
-        let value =
-            pow_u64(0.999, u64::MAX);
+        let value = pow_u64(0.999, u64::MAX);
 
         assert!(value.is_finite());
         assert!(value >= 0.0);
@@ -2756,30 +2664,14 @@ mod tests {
 
     #[test]
     fn protocol_contract_is_valid() {
-        let protocol =
-            RandomizedBenchmarkingProtocol::new(
-                configuration(),
-            )
-            .unwrap();
+        let protocol = RandomizedBenchmarkingProtocol::new(configuration()).unwrap();
 
-        let descriptor =
-            protocol.descriptor();
+        let descriptor = protocol.descriptor();
 
-        assert_eq!(
-            descriptor.id.as_str(),
-            RANDOMIZED_BENCHMARKING_ID
-        );
+        assert_eq!(descriptor.id.as_str(), RANDOMIZED_BENCHMARKING_ID);
 
-        assert!(
-            protocol
-                .requirements()
-                .measurement
-        );
+        assert!(protocol.requirements().measurement);
 
-        assert!(
-            protocol
-                .randomness_contract()
-                .replayable
-        );
+        assert!(protocol.randomness_contract().replayable);
     }
 }

@@ -970,17 +970,17 @@ dialectVersionConstraint
 
 dialectVersionOperator
     : ASSIGN
-    | EQ
-    | LT
-    | LE
-    | GT
-    | GE
+    | EQUAL_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 dialectVersionValue
-    : STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : STRING
+    | INTEGER
+    | FLOAT
     | identifier
     ;
 
@@ -1007,11 +1007,11 @@ dialectPredicateAtom
     ;
 
 dialectPredicateOperator
-    : EQ
-    | LT
-    | LE
-    | GT
-    | GE
+    : EQUAL_EQUAL
+    | LESS
+    | LESS_EQUAL
+    | GREATER
+    | GREATER_EQUAL
     ;
 
 dialectPredicateGroup
@@ -1041,9 +1041,9 @@ dialectValue
     ;
 
 dialectLiteral
-    : STRING_LITERAL
-    | INTEGER_LITERAL
-    | FLOAT_LITERAL
+    : STRING
+    | INTEGER
+    | FLOAT
     | TRUE
     | FALSE
     | identifier

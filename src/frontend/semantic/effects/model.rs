@@ -170,9 +170,7 @@ impl fmt::Display for EffectModelError {
             Self::ControlCharacter { field } => {
                 write!(f, "{field} must not contain control characters")
             }
-            Self::InvalidVariableName => {
-                f.write_str("invalid effect-variable name")
-            }
+            Self::InvalidVariableName => f.write_str("invalid effect-variable name"),
             Self::DuplicateVariable { name } => {
                 write!(f, "duplicate effect variable `{name}`")
             }
@@ -185,10 +183,7 @@ impl fmt::Display for EffectModelError {
 
 impl Error for EffectModelError {}
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), EffectModelError> {
+fn validate_text(field: &'static str, value: &str) -> Result<(), EffectModelError> {
     if value.is_empty() {
         return Err(EffectModelError::EmptyValue { field });
     }
@@ -225,6 +220,10 @@ impl TypeKey {
     ///
     /// This validates structure only. It does not resolve or prove the
     /// existence of the referenced type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, EffectModelError> {
         let value = value.into();
         validate_text("type key", &value)?;
@@ -255,6 +254,10 @@ pub struct DeclarationKey(String);
 
 impl DeclarationKey {
     /// Creates a key from a canonical declaration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, EffectModelError> {
         let value = value.into();
         validate_text("declaration key", &value)?;
@@ -285,6 +288,10 @@ pub struct ConstantKey(String);
 
 impl ConstantKey {
     /// Creates a symbolic constant key.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate_text` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, EffectModelError> {
         let value = value.into();
         validate_text("constant key", &value)?;
@@ -335,6 +342,10 @@ pub enum EffectArgument {
 
 impl EffectArgument {
     /// Creates a symbolic argument after structural validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate_text` fails.
     pub fn symbolic(value: impl Into<String>) -> Result<Self, EffectModelError> {
         let value = value.into();
         validate_text("symbolic effect argument", &value)?;
@@ -342,18 +353,16 @@ impl EffectArgument {
     }
 
     /// Validates the structural contents of the argument.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when it breaks one of its structural invariants.
     pub fn validate(&self) -> Result<(), EffectModelError> {
         match self {
             Self::Type(key) => validate_text("type key", key.as_str()),
-            Self::Declaration(key) => {
-                validate_text("declaration key", key.as_str())
-            }
-            Self::Constant(key) => {
-                validate_text("constant key", key.as_str())
-            }
-            Self::Symbolic(value) => {
-                validate_text("symbolic effect argument", value)
-            }
+            Self::Declaration(key) => validate_text("declaration key", key.as_str()),
+            Self::Constant(key) => validate_text("constant key", key.as_str()),
+            Self::Symbolic(value) => validate_text("symbolic effect argument", value),
         }
     }
 }
@@ -392,10 +401,11 @@ pub struct EffectInstance {
 impl EffectInstance {
     /// Constructs an effect instance from a canonical effect kind and its
     /// already-resolved arguments.
-    pub fn new(
-        kind: EffectKind,
-        arguments: Vec<EffectArgument>,
-    ) -> Result<Self, EffectModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate` fails.
+    pub fn new(kind: EffectKind, arguments: Vec<EffectArgument>) -> Result<Self, EffectModelError> {
         for argument in &arguments {
             argument.validate()?;
         }
@@ -405,7 +415,7 @@ impl EffectInstance {
 
     /// Constructs an unparameterized effect instance.
     #[must_use]
-    pub fn simple(kind: EffectKind) -> Self {
+    pub const fn simple(kind: EffectKind) -> Self {
         Self {
             kind,
             arguments: Vec::new(),
@@ -414,7 +424,7 @@ impl EffectInstance {
 
     /// Returns the canonical open-world effect identity.
     #[must_use]
-    pub fn kind(&self) -> &EffectKind {
+    pub const fn kind(&self) -> &EffectKind {
         &self.kind
     }
 
@@ -426,18 +436,22 @@ impl EffectInstance {
 
     /// Returns whether this instance has no arguments.
     #[must_use]
-    pub fn is_unparameterized(&self) -> bool {
+    pub const fn is_unparameterized(&self) -> bool {
         self.arguments.is_empty()
     }
 
     /// Validates the structure of this instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] in these cases: a serialized or externally constructed value is internally inconsistent; or when `validate` fails.
     pub fn validate(&self) -> Result<(), EffectModelError> {
         // Re-validate because serde deserialization can bypass constructors.
-        EffectKind::new(self.kind.namespace(), self.kind.name()).map_err(
-            |error| EffectModelError::InvalidStructure {
+        EffectKind::new(self.kind.namespace(), self.kind.name()).map_err(|error| {
+            EffectModelError::InvalidStructure {
                 message: format!("invalid effect kind: {error}"),
-            },
-        )?;
+            }
+        })?;
 
         for argument in &self.arguments {
             argument.validate()?;
@@ -491,6 +505,10 @@ impl EffectVariable {
     ///
     /// The identifier is preserved exactly. Identifier normalization and
     /// language-specific name rules belong to the symbol/type subsystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] in these cases: an effect variable has an invalid identifier; or when `validate_text` fails.
     pub fn new(name: impl Into<String>) -> Result<Self, EffectModelError> {
         let name = name.into();
         validate_text("effect variable", &name)?;
@@ -538,6 +556,10 @@ impl EffectSet {
     ///
     /// Structurally identical instances are deduplicated. Invalid instances
     /// return an error instead of entering the set.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate` fails.
     pub fn from_effects(
         effects: impl IntoIterator<Item = EffectInstance>,
     ) -> Result<Self, EffectModelError> {
@@ -554,10 +576,11 @@ impl EffectSet {
     /// Inserts one effect instance.
     ///
     /// Returns `true` if the set changed.
-    pub fn insert(
-        &mut self,
-        effect: EffectInstance,
-    ) -> Result<bool, EffectModelError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate` fails.
+    pub fn insert(&mut self, effect: EffectInstance) -> Result<bool, EffectModelError> {
         effect.validate()?;
         Ok(self.effects.insert(effect))
     }
@@ -589,6 +612,7 @@ impl EffectSet {
     }
 
     /// Iterates over effects in deterministic order.
+    #[must_use]
     pub fn iter(&self) -> impl ExactSizeIterator<Item = &EffectInstance> {
         self.effects.iter()
     }
@@ -605,11 +629,7 @@ impl EffectSet {
     #[must_use]
     pub fn intersection(&self, other: &Self) -> Self {
         Self {
-            effects: self
-                .effects
-                .intersection(&other.effects)
-                .cloned()
-                .collect(),
+            effects: self.effects.intersection(&other.effects).cloned().collect(),
         }
     }
 
@@ -621,11 +641,7 @@ impl EffectSet {
     #[must_use]
     pub fn difference(&self, other: &Self) -> Self {
         Self {
-            effects: self
-                .effects
-                .difference(&other.effects)
-                .cloned()
-                .collect(),
+            effects: self.effects.difference(&other.effects).cloned().collect(),
         }
     }
 
@@ -642,6 +658,10 @@ impl EffectSet {
     ///
     /// This is useful after deserialization, since serde can construct values
     /// without calling the public constructors.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), EffectModelError> {
         for effect in &self.effects {
             effect.validate()?;
@@ -682,6 +702,10 @@ impl EffectRow {
     }
 
     /// Creates a closed row from concrete effects.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `from_effects` fails.
     pub fn closed(
         effects: impl IntoIterator<Item = EffectInstance>,
     ) -> Result<Self, EffectModelError> {
@@ -696,6 +720,10 @@ impl EffectRow {
     /// Duplicate variables are rejected explicitly rather than silently
     /// normalized away, because duplicate binders can indicate a malformed
     /// source or an incorrect inference result.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] in these cases: an effect variable was declared more than once in one row; or when `from_effects` or `validate_text` fails.
     pub fn new(
         effects: impl IntoIterator<Item = EffectInstance>,
         variables: impl IntoIterator<Item = EffectVariable>,
@@ -721,14 +749,13 @@ impl EffectRow {
 
     /// Returns the concrete effects in deterministic order.
     #[must_use]
-    pub fn effects(&self) -> &EffectSet {
+    pub const fn effects(&self) -> &EffectSet {
         &self.effects
     }
 
     /// Iterates over open variables in deterministic order.
-    pub fn variables(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &EffectVariable> {
+    #[must_use]
+    pub fn variables(&self) -> impl ExactSizeIterator<Item = &EffectVariable> {
         self.variables.iter()
     }
 
@@ -766,15 +793,15 @@ impl EffectRow {
     pub fn union(&self, other: &Self) -> Self {
         Self {
             effects: self.effects.union(&other.effects),
-            variables: self
-                .variables
-                .union(&other.variables)
-                .cloned()
-                .collect(),
+            variables: self.variables.union(&other.variables).cloned().collect(),
         }
     }
 
     /// Validates the row's structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EffectModelError`] when `validate` or `validate_text` fails.
     pub fn validate(&self) -> Result<(), EffectModelError> {
         self.effects.validate()?;
 
@@ -821,8 +848,7 @@ mod tests {
     use super::*;
 
     fn kind(namespace: &str, name: &str) -> EffectKind {
-        EffectKind::new(namespace, name)
-            .expect("test effect kind must be valid")
+        EffectKind::new(namespace, name).expect("test effect kind must be valid")
     }
 
     fn effect(namespace: &str, name: &str) -> EffectInstance {
@@ -849,11 +875,8 @@ mod tests {
         )
         .unwrap();
 
-        let second = EffectInstance::new(
-            kind,
-            vec![EffectArgument::symbolic("shape_b").unwrap()],
-        )
-        .unwrap();
+        let second =
+            EffectInstance::new(kind, vec![EffectArgument::symbolic("shape_b").unwrap()]).unwrap();
 
         assert_ne!(first, second);
     }
@@ -868,17 +891,11 @@ mod tests {
 
     #[test]
     fn set_union_and_difference_are_deterministic() {
-        let first = EffectSet::from_effects([
-            effect("domain", "a"),
-            effect("domain", "b"),
-        ])
-        .unwrap();
+        let first =
+            EffectSet::from_effects([effect("domain", "a"), effect("domain", "b")]).unwrap();
 
-        let second = EffectSet::from_effects([
-            effect("domain", "b"),
-            effect("domain", "c"),
-        ])
-        .unwrap();
+        let second =
+            EffectSet::from_effects([effect("domain", "b"), effect("domain", "c")]).unwrap();
 
         let union = first.union(&second);
         let difference = first.difference(&second);
@@ -905,10 +922,7 @@ mod tests {
     fn duplicate_row_variables_are_rejected() {
         let variable = EffectVariable::new("e").unwrap();
 
-        let result = EffectRow::new(
-            [],
-            [variable.clone(), variable],
-        );
+        let result = EffectRow::new([], [variable.clone(), variable]);
 
         assert!(matches!(
             result,
@@ -924,11 +938,7 @@ mod tests {
 
     #[test]
     fn row_format_is_stable() {
-        let row = EffectRow::closed([
-            effect("domain", "z"),
-            effect("domain", "a"),
-        ])
-        .unwrap();
+        let row = EffectRow::closed([effect("domain", "z"), effect("domain", "a")]).unwrap();
 
         assert_eq!(row.to_string(), "{domain:a, domain:z}");
     }

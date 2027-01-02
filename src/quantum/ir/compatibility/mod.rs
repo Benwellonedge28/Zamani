@@ -256,21 +256,13 @@ mod tests {
     fn compatibility_namespaces_are_public() {
         // These paths intentionally reference only the modules themselves.
         // The implementation contracts remain owned by the child modules.
-        let _aliases: fn() = || {
-            let _ = core::any::TypeId::of::<super::aliases::AliasMapping>();
-        };
+        let types = [
+            core::any::TypeId::of::<super::aliases::AliasMapping>(),
+            core::any::TypeId::of::<super::legacy::CompatibilityKind>(),
+            core::any::TypeId::of::<super::migration::MigrationDirection>(),
+        ];
 
-        let _legacy: fn() = || {
-            let _ = core::any::TypeId::of::<super::legacy::CompatibilityKind>();
-        };
-
-        let _migration: fn() = || {
-            let _ = core::any::TypeId::of::<super::migration::MigrationKind>();
-        };
-
-        _aliases();
-        _legacy();
-        _migration();
+        assert!(types[0] != types[1] && types[1] != types[2]);
     }
 
     #[test]

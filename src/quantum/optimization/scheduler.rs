@@ -53,7 +53,7 @@
 //!
 //! It does NOT own:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - quantum execution timing;
 //! - hardware topology;
 //! - QPU execution;
@@ -71,7 +71,7 @@
 //!
 //! Optimization passes operate on:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! This scheduler never introduces another circuit representation.
 //!
@@ -91,7 +91,7 @@
 //! - requirements and invalidations create ordering edges;
 //! - original pipeline order remains a valid deterministic tie-breaker.
 //!
-//! This is safer than pretending that two arbitrary `&mut QuantumCircuit`
+//! This is safer than pretending that two arbitrary `&mut GateCircuit`
 //! operations can be parallelized merely because their high-level algorithms
 //! appear independent.
 //!
@@ -300,16 +300,11 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::{BTreeSet, VecDeque};
+use std::collections::BTreeSet;
 use std::fmt;
 
 use super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassKind,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassKind, PassScope,
 };
 
 // =============================================================================
@@ -324,11 +319,12 @@ pub type SchedulerResult<T> = Result<T, SchedulerError>;
 // =============================================================================
 
 /// Policy controlling how the optimization-pass scheduler constructs a plan.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SchedulingPolicy {
     /// Preserve planner order and serialize every transformation.
     ///
     /// This is the safest production default.
+    #[default]
     Conservative,
 
     /// Allow independent read-only analysis passes to share a wave.
@@ -342,12 +338,6 @@ pub enum SchedulingPolicy {
     /// It does NOT assume that two arbitrary transformation passes are
     /// thread-safe or region-disjoint.
     Aggressive,
-}
-
-impl Default for SchedulingPolicy {
-    fn default() -> Self {
-        Self::Conservative
-    }
 }
 
 impl SchedulingPolicy {
@@ -468,40 +458,28 @@ impl SchedulerConfig {
 
     /// Sets the scheduler-local pass-count ceiling.
     #[must_use]
-    pub const fn with_max_scheduled_passes(
-        mut self,
-        maximum: u64,
-    ) -> Self {
+    pub const fn with_max_scheduled_passes(mut self, maximum: u64) -> Self {
         self.max_scheduled_passes = maximum;
         self
     }
 
     /// Sets the scheduler-local dependency-edge ceiling.
     #[must_use]
-    pub const fn with_max_dependency_edges(
-        mut self,
-        maximum: u64,
-    ) -> Self {
+    pub const fn with_max_dependency_edges(mut self, maximum: u64) -> Self {
         self.max_dependency_edges = maximum;
         self
     }
 
     /// Sets the maximum number of passes in a wave.
     #[must_use]
-    pub const fn with_max_wave_size(
-        mut self,
-        maximum: u64,
-    ) -> Self {
+    pub const fn with_max_wave_size(mut self, maximum: u64) -> Self {
         self.max_wave_size = maximum;
         self
     }
 
     /// Enables or disables strict large-circuit metadata validation.
     #[must_use]
-    pub const fn reject_non_scalable_large_circuit_passes(
-        mut self,
-        reject: bool,
-    ) -> Self {
+    pub const fn reject_non_scalable_large_circuit_passes(mut self, reject: bool) -> Self {
         self.reject_non_scalable_large_circuit_passes = reject;
         self
     }
@@ -532,9 +510,7 @@ impl SchedulerConfig {
 
     /// Returns whether strict large-circuit metadata checking is enabled.
     #[must_use]
-    pub const fn rejects_non_scalable_large_circuit_passes(
-        self,
-    ) -> bool {
+    pub const fn rejects_non_scalable_large_circuit_passes(self) -> bool {
         self.reject_non_scalable_large_circuit_passes
     }
 }
@@ -653,16 +629,10 @@ impl fmt::Display for SchedulerError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptySchedule => {
-                formatter.write_str(
-                    "optimization scheduler received an empty pass set",
-                )
+                formatter.write_str("optimization scheduler received an empty pass set")
             }
 
-            Self::NullPass => {
-                formatter.write_str(
-                    "optimization scheduler received a null pass",
-                )
-            }
+            Self::NullPass => formatter.write_str("optimization scheduler received a null pass"),
 
             Self::InvalidPassMetadata { pass_id, message } => {
                 write!(
@@ -678,10 +648,7 @@ impl fmt::Display for SchedulerError {
                 )
             }
 
-            Self::PassLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::PassLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "optimization scheduler pass limit exceeded: \
@@ -689,10 +656,7 @@ impl fmt::Display for SchedulerError {
                 )
             }
 
-            Self::DependencyEdgeLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::DependencyEdgeLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "optimization scheduler dependency-edge limit exceeded: \
@@ -720,10 +684,7 @@ impl fmt::Display for SchedulerError {
                 )
             }
 
-            Self::InvalidCapabilityCombination {
-                pass_id,
-                message,
-            } => {
+            Self::InvalidCapabilityCombination { pass_id, message } => {
                 write!(
                     formatter,
                     "invalid scheduler capability metadata for `{pass_id}`: {message}"
@@ -761,10 +722,7 @@ impl fmt::Display for SchedulerError {
             }
 
             Self::InvalidSchedule { message } => {
-                write!(
-                    formatter,
-                    "invalid optimization schedule: {message}"
-                )
+                write!(formatter, "invalid optimization schedule: {message}")
             }
         }
     }
@@ -851,19 +809,11 @@ impl fmt::Display for DependencyReason {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::AnalysisInvalidation { analysis } => {
-                write!(
-                    formatter,
-                    "{}({analysis})",
-                    self.as_str()
-                )
+                write!(formatter, "{}({analysis})", self.as_str())
             }
 
             Self::PropertyInvalidation { property } => {
-                write!(
-                    formatter,
-                    "{}({property})",
-                    self.as_str()
-                )
+                write!(formatter, "{}({property})", self.as_str())
             }
 
             other => formatter.write_str(other.as_str()),
@@ -888,11 +838,7 @@ pub struct DependencyEdge {
 impl DependencyEdge {
     /// Creates an edge.
     #[must_use]
-    pub const fn new(
-        before: usize,
-        after: usize,
-        reason: DependencyReason,
-    ) -> Self {
+    pub const fn new(before: usize, after: usize, reason: DependencyReason) -> Self {
         Self {
             before,
             after,
@@ -1021,7 +967,7 @@ impl ScheduledPass {
 /// metadata model*.
 ///
 /// It does NOT by itself authorize concurrent execution on one mutable
-/// `QuantumCircuit`.
+/// `GateCircuit`.
 ///
 /// The pipeline/execution layer must still honor its execution policy.
 ///
@@ -1062,13 +1008,13 @@ impl ScheduleWave {
 
     /// Returns the number of passes in this wave.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.passes.len()
     }
 
     /// Returns whether the wave is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.passes.is_empty()
     }
 }
@@ -1095,11 +1041,7 @@ pub struct OptimizationSchedule {
 
 impl OptimizationSchedule {
     /// Creates a schedule from validated components.
-    fn new(
-        waves: Vec<ScheduleWave>,
-        edges: Vec<DependencyEdge>,
-        pass_count: usize,
-    ) -> Self {
+    const fn new(waves: Vec<ScheduleWave>, edges: Vec<DependencyEdge>, pass_count: usize) -> Self {
         Self {
             edge_count: edges.len(),
             waves,
@@ -1134,13 +1076,13 @@ impl OptimizationSchedule {
 
     /// Returns the number of waves.
     #[must_use]
-    pub fn wave_count(&self) -> usize {
+    pub const fn wave_count(&self) -> usize {
         self.waves.len()
     }
 
     /// Returns whether the schedule contains no passes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.pass_count == 0
     }
 
@@ -1159,12 +1101,15 @@ impl OptimizationSchedule {
     }
 
     /// Validates internal schedule invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] in these cases: A schedule failed internal consistency validation; A schedule contained an invalid dependency index.
     pub fn validate(&self) -> SchedulerResult<()> {
         if self.pass_count == 0 {
             if !self.waves.is_empty() {
                 return Err(SchedulerError::InvalidSchedule {
-                    message:
-                        "empty schedule contains execution waves".to_string(),
+                    message: "empty schedule contains execution waves".to_string(),
                 });
             }
 
@@ -1179,18 +1124,14 @@ impl OptimizationSchedule {
                     return Err(SchedulerError::InvalidSchedule {
                         message: format!(
                             "scheduled pass index {} is outside pass count {}",
-                            pass.index,
-                            self.pass_count
+                            pass.index, self.pass_count
                         ),
                     });
                 }
 
                 if !seen.insert(pass.index) {
                     return Err(SchedulerError::InvalidSchedule {
-                        message: format!(
-                            "pass index {} appears more than once",
-                            pass.index
-                        ),
+                        message: format!("pass index {} appears more than once", pass.index),
                     });
                 }
             }
@@ -1223,10 +1164,7 @@ impl OptimizationSchedule {
 
             if edge.before == edge.after {
                 return Err(SchedulerError::InvalidSchedule {
-                    message: format!(
-                        "pass {} depends on itself",
-                        edge.before
-                    ),
+                    message: format!("pass {} depends on itself", edge.before),
                 });
             }
         }
@@ -1277,31 +1215,26 @@ impl OptimizationScheduler {
     /// Builds a deterministic schedule from planner-selected passes.
     ///
     /// The input order is preserved as the primary deterministic tie-breaker.
-    pub fn schedule<'a, I>(
-        &self,
-        passes: I,
-    ) -> SchedulerResult<OptimizationSchedule>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when `validate_input`, `build_dependency_graph`, `build_waves` or `validate` fails.
+    pub fn schedule<'a, I>(&self, passes: I) -> SchedulerResult<OptimizationSchedule>
     where
         I: IntoIterator<Item = &'a dyn OptimizationPass>,
     {
-        let pass_list: Vec<&'a dyn OptimizationPass> =
-            passes.into_iter().collect();
+        let pass_list: Vec<&'a dyn OptimizationPass> = passes.into_iter().collect();
 
         self.validate_input(&pass_list)?;
 
         if pass_list.is_empty() {
-            return Ok(OptimizationSchedule::new(
-                Vec::new(),
-                Vec::new(),
-                0,
-            ));
+            return Ok(OptimizationSchedule::new(Vec::new(), Vec::new(), 0));
         }
 
         let edges = self.build_dependency_graph(&pass_list)?;
         let waves = self.build_waves(&pass_list, &edges)?;
 
-        let schedule =
-            OptimizationSchedule::new(waves, edges, pass_list.len());
+        let schedule = OptimizationSchedule::new(waves, edges, pass_list.len());
 
         schedule.validate()?;
 
@@ -1309,15 +1242,15 @@ impl OptimizationScheduler {
     }
 
     /// Validates planner-selected passes without constructing a schedule.
-    pub fn validate_passes<'a, I>(
-        &self,
-        passes: I,
-    ) -> SchedulerResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SchedulerError`] when validation finds a violated invariant.
+    pub fn validate_passes<'a, I>(&self, passes: I) -> SchedulerResult<()>
     where
         I: IntoIterator<Item = &'a dyn OptimizationPass>,
     {
-        let pass_list: Vec<&'a dyn OptimizationPass> =
-            passes.into_iter().collect();
+        let pass_list: Vec<&'a dyn OptimizationPass> = passes.into_iter().collect();
 
         self.validate_input(&pass_list)
     }
@@ -1326,20 +1259,13 @@ impl OptimizationScheduler {
     // Input validation
     // =========================================================================
 
-    fn validate_input(
-        &self,
-        passes: &[&dyn OptimizationPass],
-    ) -> SchedulerResult<()> {
-        let count = u64::try_from(passes.len()).map_err(|_| {
-            SchedulerError::PassLimitExceeded {
-                requested: u64::MAX,
-                maximum: self.config.max_scheduled_passes,
-            }
+    fn validate_input(&self, passes: &[&dyn OptimizationPass]) -> SchedulerResult<()> {
+        let count = u64::try_from(passes.len()).map_err(|_| SchedulerError::PassLimitExceeded {
+            requested: u64::MAX,
+            maximum: self.config.max_scheduled_passes,
         })?;
 
-        if self.config.max_scheduled_passes != 0
-            && count > self.config.max_scheduled_passes
-        {
+        if self.config.max_scheduled_passes != 0 && count > self.config.max_scheduled_passes {
             return Err(SchedulerError::PassLimitExceeded {
                 requested: count,
                 maximum: self.config.max_scheduled_passes,
@@ -1366,9 +1292,7 @@ impl OptimizationScheduler {
 
             self.validate_capability_contract(*pass)?;
 
-            if self
-                .config
-                .rejects_non_scalable_large_circuit_passes()
+            if self.config.rejects_non_scalable_large_circuit_passes()
                 && !metadata.supports_large_circuits()
             {
                 return Err(SchedulerError::NonScalablePass {
@@ -1381,26 +1305,22 @@ impl OptimizationScheduler {
         Ok(())
     }
 
-    fn validate_capability_contract(
-        &self,
-        pass: &dyn OptimizationPass,
-    ) -> SchedulerResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_capability_contract(&self, pass: &dyn OptimizationPass) -> SchedulerResult<()> {
         let id = pass.id().as_str().to_string();
 
         let capabilities = pass.capabilities();
 
-        let has_analysis_only =
-            capabilities.contains(&PassCapability::AnalysisOnly);
+        let has_analysis_only = capabilities.contains(&PassCapability::AnalysisOnly);
 
         if pass.kind() == PassKind::Analysis && !has_analysis_only {
-            return Err(
-                SchedulerError::InvalidCapabilityCombination {
-                    pass_id: id,
-                    message:
-                        "analysis passes must declare AnalysisOnly"
-                            .to_string(),
-                },
-            );
+            return Err(SchedulerError::InvalidCapabilityCombination {
+                pass_id: id,
+                message: "analysis passes must declare AnalysisOnly".to_string(),
+            });
         }
 
         if has_analysis_only
@@ -1418,57 +1338,44 @@ impl OptimizationScheduler {
                 )
             })
         {
-            return Err(
-                SchedulerError::InvalidCapabilityCombination {
-                    pass_id: id,
-                    message:
-                        "a pass marked AnalysisOnly cannot also declare \
+            return Err(SchedulerError::InvalidCapabilityCombination {
+                pass_id: id,
+                message: "a pass marked AnalysisOnly cannot also declare \
                          circuit-mutating capabilities"
-                            .to_string(),
-                },
-            );
+                    .to_string(),
+            });
         }
 
         if pass.determinism() == PassDeterminism::Seeded
             && !pass.has_capability(PassCapability::UsesRandomness)
         {
-            return Err(
-                SchedulerError::InvalidCapabilityCombination {
-                    pass_id: pass.id().as_str().to_string(),
-                    message:
-                        "seeded passes must declare UsesRandomness"
-                            .to_string(),
-                },
-            );
+            return Err(SchedulerError::InvalidCapabilityCombination {
+                pass_id: pass.id().as_str().to_string(),
+                message: "seeded passes must declare UsesRandomness".to_string(),
+            });
         }
 
         if pass.determinism() == PassDeterminism::Nondeterministic
             && pass.semantic_preserving()
             && !pass.has_capability(PassCapability::Approximate)
         {
-            return Err(
-                SchedulerError::InvalidCapabilityCombination {
-                    pass_id: pass.id().as_str().to_string(),
-                    message:
-                        "nondeterministic semantic-preserving passes must \
+            return Err(SchedulerError::InvalidCapabilityCombination {
+                pass_id: pass.id().as_str().to_string(),
+                message: "nondeterministic semantic-preserving passes must \
                          declare Approximate"
-                            .to_string(),
-                },
-            );
+                    .to_string(),
+            });
         }
 
         if pass.scope() == PassScope::Operation
             && pass.has_capability(PassCapability::ChangesQubitUsage)
         {
-            return Err(
-                SchedulerError::InvalidCapabilityCombination {
-                    pass_id: pass.id().as_str().to_string(),
-                    message:
-                        "operation-scoped passes cannot declare global \
+            return Err(SchedulerError::InvalidCapabilityCombination {
+                pass_id: pass.id().as_str().to_string(),
+                message: "operation-scoped passes cannot declare global \
                          qubit-usage changes"
-                            .to_string(),
-                },
-            );
+                    .to_string(),
+            });
         }
 
         Ok(())
@@ -1502,16 +1409,10 @@ impl OptimizationScheduler {
                 let before_pass = passes[before];
                 let after_pass = passes[after];
 
-                let reasons =
-                    self.dependency_reasons(before_pass, after_pass);
+                let reasons = self.dependency_reasons(before_pass, after_pass);
 
                 for reason in reasons {
-                    self.push_edge(
-                        &mut edges,
-                        before,
-                        after,
-                        reason,
-                    )?;
+                    self.push_edge(&mut edges, before, after, reason)?;
                 }
             }
         }
@@ -1528,10 +1429,7 @@ impl OptimizationScheduler {
         if self.config.policy() == SchedulingPolicy::Conservative {
             for after in 0..passes.len() {
                 for before in 0..after {
-                    if self.requires_stable_order_barrier(
-                        passes[before],
-                        passes[after],
-                    ) {
+                    if self.requires_stable_order_barrier(passes[before], passes[after]) {
                         self.push_edge(
                             &mut edges,
                             before,
@@ -1555,48 +1453,40 @@ impl OptimizationScheduler {
     ) -> SchedulerResult<()> {
         if before == after {
             return Err(SchedulerError::InvalidSchedule {
-                message: format!(
-                    "attempted to create self-dependency for pass {before}"
-                ),
+                message: format!("attempted to create self-dependency for pass {before}"),
             });
         }
 
-        if edges.iter().any(|edge| {
-            edge.before == before && edge.after == after
-        }) {
+        if edges
+            .iter()
+            .any(|edge| edge.before == before && edge.after == after)
+        {
             return Ok(());
         }
 
-        let next_count = edges.len().checked_add(1).ok_or_else(|| {
+        let next_count = edges.len().checked_add(1).ok_or({
             SchedulerError::DependencyEdgeLimitExceeded {
                 requested: u64::MAX,
                 maximum: self.config.max_dependency_edges,
             }
         })?;
 
-        let next_count_u64 = u64::try_from(next_count).map_err(|_| {
-            SchedulerError::DependencyEdgeLimitExceeded {
+        let next_count_u64 =
+            u64::try_from(next_count).map_err(|_| SchedulerError::DependencyEdgeLimitExceeded {
                 requested: u64::MAX,
                 maximum: self.config.max_dependency_edges,
-            }
-        })?;
+            })?;
 
         if self.config.max_dependency_edges != 0
             && next_count_u64 > self.config.max_dependency_edges
         {
-            return Err(
-                SchedulerError::DependencyEdgeLimitExceeded {
-                    requested: next_count_u64,
-                    maximum: self.config.max_dependency_edges,
-                },
-            );
+            return Err(SchedulerError::DependencyEdgeLimitExceeded {
+                requested: next_count_u64,
+                maximum: self.config.max_dependency_edges,
+            });
         }
 
-        edges.push(DependencyEdge::new(
-            before,
-            after,
-            reason,
-        ));
+        edges.push(DependencyEdge::new(before, after, reason));
 
         Ok(())
     }
@@ -1614,31 +1504,20 @@ impl OptimizationScheduler {
          */
         for invalidation in before.effects().invalidated_analyses() {
             for requirement in after.requirements().analyses() {
-                if invalidation.identifier()
-                    == requirement.identifier()
-                {
-                    reasons.push(
-                        DependencyReason::AnalysisInvalidation {
-                            analysis: invalidation.identifier().to_string(),
-                        },
-                    );
+                if invalidation.identifier() == requirement.identifier() {
+                    reasons.push(DependencyReason::AnalysisInvalidation {
+                        analysis: invalidation.identifier().to_string(),
+                    });
                 }
             }
         }
 
         for invalidation in before.effects().invalidated_properties() {
             for requirement in after.requirements().properties() {
-                if invalidation.identifier()
-                    == requirement.identifier()
-                {
-                    reasons.push(
-                        DependencyReason::PropertyInvalidation {
-                            property: invalidation
-                                .identifier()
-                                .as_str()
-                                .to_string(),
-                        },
-                    );
+                if invalidation.identifier() == requirement.identifier() {
+                    reasons.push(DependencyReason::PropertyInvalidation {
+                        property: invalidation.identifier().as_str().to_string(),
+                    });
                 }
             }
         }
@@ -1649,76 +1528,44 @@ impl OptimizationScheduler {
          *
          * This is the critical safety rule preventing the scheduler from
          * accidentally parallelizing two transformations that both receive
-         * `&mut QuantumCircuit`.
+         * `&mut GateCircuit`.
          */
         if self.mutates_circuit(before) {
             reasons.push(DependencyReason::CircuitMutation);
         }
 
-        if before.has_capability(
-            PassCapability::ReordersOperations,
-        ) {
-            reasons.push(
-                DependencyReason::OperationReordering,
-            );
+        if before.has_capability(PassCapability::ReordersOperations) {
+            reasons.push(DependencyReason::OperationReordering);
         }
 
-        if before.has_capability(
-            PassCapability::ChangesQubitUsage,
-        ) {
-            reasons.push(
-                DependencyReason::QubitUsageChange,
-            );
+        if before.has_capability(PassCapability::ChangesQubitUsage) {
+            reasons.push(DependencyReason::QubitUsageChange);
         }
 
-        if before.has_capability(
-            PassCapability::IntroducesAncillas,
-        ) || before.has_capability(
-            PassCapability::EliminatesAncillas,
-        ) {
-            reasons.push(
-                DependencyReason::AncillaChange,
-            );
+        if before.has_capability(PassCapability::IntroducesAncillas)
+            || before.has_capability(PassCapability::EliminatesAncillas)
+        {
+            reasons.push(DependencyReason::AncillaChange);
         }
 
-        if before.has_capability(
-            PassCapability::ChangesArity,
-        ) {
-            reasons.push(
-                DependencyReason::ArityChange,
-            );
+        if before.has_capability(PassCapability::ChangesArity) {
+            reasons.push(DependencyReason::ArityChange);
         }
 
-        if before.has_capability(
-            PassCapability::ChangesParameters,
-        ) {
-            reasons.push(
-                DependencyReason::ParameterChange,
-            );
+        if before.has_capability(PassCapability::ChangesParameters) {
+            reasons.push(DependencyReason::ParameterChange);
         }
 
-        if before.has_capability(
-            PassCapability::TargetAware,
-        ) {
-            reasons.push(
-                DependencyReason::TargetAwareTransformation,
-            );
+        if before.has_capability(PassCapability::TargetAware) {
+            reasons.push(DependencyReason::TargetAwareTransformation);
         }
 
-        if before.has_capability(
-            PassCapability::UsesRandomness,
-        ) {
-            reasons.push(
-                DependencyReason::StochasticTransformation,
-            );
+        if before.has_capability(PassCapability::UsesRandomness) {
+            reasons.push(DependencyReason::StochasticTransformation);
         }
 
-        if before.has_capability(
-            PassCapability::UsesSynthesis,
-        ) {
-            reasons.push(
-                DependencyReason::Resynthesis,
-            );
+        if before.has_capability(PassCapability::UsesSynthesis) {
+            reasons.push(DependencyReason::Resynthesis);
         }
 
         reasons
@@ -1733,9 +1580,7 @@ impl OptimizationScheduler {
          * Analysis-only passes are the one category for which reordering is
          * generally safe, subject to requirements and cache semantics.
          */
-        if self.is_analysis_only(before)
-            && self.is_analysis_only(after)
-        {
+        if self.is_analysis_only(before) && self.is_analysis_only(after) {
             return false;
         }
 
@@ -1749,54 +1594,32 @@ impl OptimizationScheduler {
         true
     }
 
-    fn mutates_circuit(
-        &self,
-        pass: &dyn OptimizationPass,
-    ) -> bool {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn mutates_circuit(&self, pass: &dyn OptimizationPass) -> bool {
         if pass.has_capability(PassCapability::AnalysisOnly) {
             return false;
         }
 
         pass.has_capability(PassCapability::RemovesOperations)
             || pass.has_capability(PassCapability::AddsOperations)
-            || pass.has_capability(
-                PassCapability::ReplacesOperations,
-            )
-            || pass.has_capability(
-                PassCapability::ReordersOperations,
-            )
-            || pass.has_capability(
-                PassCapability::FusesOperations,
-            )
-            || pass.has_capability(
-                PassCapability::DecomposesOperations,
-            )
-            || pass.has_capability(
-                PassCapability::ChangesArity,
-            )
-            || pass.has_capability(
-                PassCapability::IntroducesAncillas,
-            )
-            || pass.has_capability(
-                PassCapability::EliminatesAncillas,
-            )
-            || pass.has_capability(
-                PassCapability::ChangesQubitUsage,
-            )
-            || pass.has_capability(
-                PassCapability::ChangesParameters,
-            )
+            || pass.has_capability(PassCapability::ReplacesOperations)
+            || pass.has_capability(PassCapability::ReordersOperations)
+            || pass.has_capability(PassCapability::FusesOperations)
+            || pass.has_capability(PassCapability::DecomposesOperations)
+            || pass.has_capability(PassCapability::ChangesArity)
+            || pass.has_capability(PassCapability::IntroducesAncillas)
+            || pass.has_capability(PassCapability::EliminatesAncillas)
+            || pass.has_capability(PassCapability::ChangesQubitUsage)
+            || pass.has_capability(PassCapability::ChangesParameters)
             || pass.kind() != PassKind::Analysis
     }
 
-    fn is_analysis_only(
-        &self,
-        pass: &dyn OptimizationPass,
-    ) -> bool {
+    fn is_analysis_only(&self, pass: &dyn OptimizationPass) -> bool {
         pass.kind() == PassKind::Analysis
-            && pass.has_capability(
-                PassCapability::AnalysisOnly,
-            )
+            && pass.has_capability(PassCapability::AnalysisOnly)
             && !self.mutates_circuit(pass)
     }
 
@@ -1804,6 +1627,14 @@ impl OptimizationScheduler {
     // Wave construction
     // =========================================================================
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::needless_range_loop,
+        reason = "the index addresses several parallel arrays at once"
+    )]
     fn build_waves(
         &self,
         passes: &[&dyn OptimizationPass],
@@ -1813,38 +1644,28 @@ impl OptimizationScheduler {
 
         let mut indegree = vec![0usize; count];
 
-        let mut outgoing: Vec<Vec<usize>> =
-            (0..count).map(|_| Vec::new()).collect();
+        let mut outgoing: Vec<Vec<usize>> = (0..count).map(|_| Vec::new()).collect();
 
         for edge in edges {
             if edge.before >= count {
-                return Err(
-                    SchedulerError::InvalidDependencyIndex {
-                        pass_index: edge.after,
-                        dependency_index: edge.before,
-                    },
-                );
+                return Err(SchedulerError::InvalidDependencyIndex {
+                    pass_index: edge.after,
+                    dependency_index: edge.before,
+                });
             }
 
             if edge.after >= count {
-                return Err(
-                    SchedulerError::InvalidDependencyIndex {
-                        pass_index: edge.before,
-                        dependency_index: edge.after,
-                    },
-                );
+                return Err(SchedulerError::InvalidDependencyIndex {
+                    pass_index: edge.before,
+                    dependency_index: edge.after,
+                });
             }
 
-            indegree[edge.after] =
-                indegree[edge.after]
-                    .checked_add(1)
-                    .ok_or_else(|| {
-                        SchedulerError::InvalidSchedule {
-                            message:
-                                "dependency indegree overflow"
-                                    .to_string(),
-                        }
-                    })?;
+            indegree[edge.after] = indegree[edge.after].checked_add(1).ok_or_else(|| {
+                SchedulerError::InvalidSchedule {
+                    message: "dependency indegree overflow".to_string(),
+                }
+            })?;
 
             outgoing[edge.before].push(edge.after);
         }
@@ -1872,33 +1693,23 @@ impl OptimizationScheduler {
              * through the scheduling policy without mutating the dependency
              * graph during selection.
              */
-            let ready_snapshot: Vec<usize> =
-                ready.iter().copied().collect();
+            let ready_snapshot: Vec<usize> = ready.iter().copied().collect();
 
             for index in ready_snapshot {
-                if !self.can_share_wave(
-                    &current_wave,
-                    index,
-                    passes,
-                ) {
+                if !self.can_share_wave(&current_wave, index, passes) {
                     continue;
                 }
 
                 if self.config.max_wave_size() != 0 {
-                    let current_len =
-                        u64::try_from(current_wave.len())
-                            .map_err(|_| {
-                                SchedulerError::WaveSizeLimitExceeded {
-                                    wave: waves.len(),
-                                    requested: u64::MAX,
-                                    maximum:
-                                        self.config.max_wave_size(),
-                                }
-                            })?;
+                    let current_len = u64::try_from(current_wave.len()).map_err(|_| {
+                        SchedulerError::WaveSizeLimitExceeded {
+                            wave: waves.len(),
+                            requested: u64::MAX,
+                            maximum: self.config.max_wave_size(),
+                        }
+                    })?;
 
-                    if current_len
-                        >= self.config.max_wave_size()
-                    {
+                    if current_len >= self.config.max_wave_size() {
                         break;
                     }
                 }
@@ -1911,18 +1722,12 @@ impl OptimizationScheduler {
              * select the earliest ready pass alone.
              */
             if current_wave.is_empty() {
-                if let Some(index) =
-                    ready.iter().next().copied()
-                {
+                if let Some(index) = ready.iter().next().copied() {
                     current_wave.push(index);
                 } else {
-                    return Err(
-                        SchedulerError::InvalidSchedule {
-                            message:
-                                "scheduler failed to select a ready pass"
-                                    .to_string(),
-                        },
-                    );
+                    return Err(SchedulerError::InvalidSchedule {
+                        message: "scheduler failed to select a ready pass".to_string(),
+                    });
                 }
             }
 
@@ -1935,25 +1740,20 @@ impl OptimizationScheduler {
             }
 
             for index in &current_wave {
-                scheduled = scheduled.checked_add(1).ok_or_else(|| {
-                    SchedulerError::InvalidSchedule {
-                        message:
-                            "scheduled pass counter overflow"
-                                .to_string(),
-                    }
-                })?;
+                scheduled =
+                    scheduled
+                        .checked_add(1)
+                        .ok_or_else(|| SchedulerError::InvalidSchedule {
+                            message: "scheduled pass counter overflow".to_string(),
+                        })?;
 
                 for successor in &outgoing[*index] {
                     indegree[*successor] =
-                        indegree[*successor]
-                            .checked_sub(1)
-                            .ok_or_else(|| {
-                                SchedulerError::InvalidSchedule {
-                                    message:
-                                        "dependency indegree underflow"
-                                            .to_string(),
-                                }
-                            })?;
+                        indegree[*successor].checked_sub(1).ok_or_else(|| {
+                            SchedulerError::InvalidSchedule {
+                                message: "dependency indegree underflow".to_string(),
+                            }
+                        })?;
 
                     if indegree[*successor] == 0 {
                         ready.insert(*successor);
@@ -1961,21 +1761,16 @@ impl OptimizationScheduler {
                 }
             }
 
-            let mut scheduled_passes = Vec::with_capacity(
-                current_wave.len(),
-            );
+            let mut scheduled_passes = Vec::with_capacity(current_wave.len());
 
             for index in &current_wave {
-                scheduled_passes.push(
-                    self.scheduled_pass(passes[*index], *index),
-                );
+                scheduled_passes.push(self.scheduled_pass(passes[*index], *index));
             }
 
-            let parallel_analysis_eligible =
-                scheduled_passes.iter().all(|pass| {
-                    let original = passes[pass.index()];
-                    self.is_analysis_only(original)
-                });
+            let parallel_analysis_eligible = scheduled_passes.iter().all(|pass| {
+                let original = passes[pass.index()];
+                self.is_analysis_only(original)
+            });
 
             let wave_number = waves.len();
 
@@ -1991,9 +1786,7 @@ impl OptimizationScheduler {
 
             for index in 0..count {
                 if indegree[index] != 0 {
-                    unresolved.push(
-                        passes[index].id().as_str().to_string(),
-                    );
+                    unresolved.push(passes[index].id().as_str().to_string());
                 }
             }
 
@@ -2020,8 +1813,7 @@ impl OptimizationScheduler {
         match self.config.policy() {
             SchedulingPolicy::Conservative => false,
 
-            SchedulingPolicy::AnalysisParallel
-            | SchedulingPolicy::Aggressive => {
+            SchedulingPolicy::AnalysisParallel | SchedulingPolicy::Aggressive => {
                 /*
                  * Current architecture permits only analysis-only parallel
                  * waves. This is intentionally strict until a future pass
@@ -2032,16 +1824,11 @@ impl OptimizationScheduler {
                 }
 
                 for existing in current_wave {
-                    if !self.is_analysis_only(
-                        passes[*existing],
-                    ) {
+                    if !self.is_analysis_only(passes[*existing]) {
                         return false;
                     }
 
-                    if !self.analysis_passes_can_share(
-                        passes[*existing],
-                        candidate_pass,
-                    ) {
+                    if !self.analysis_passes_can_share(passes[*existing], candidate_pass) {
                         return false;
                     }
                 }
@@ -2066,9 +1853,7 @@ impl OptimizationScheduler {
          *
          * The current scheduler deliberately does not make that assumption.
          */
-        if !self.is_analysis_only(first)
-            || !self.is_analysis_only(second)
-        {
+        if !self.is_analysis_only(first) || !self.is_analysis_only(second) {
             return false;
         }
 
@@ -2081,10 +1866,7 @@ impl OptimizationScheduler {
                 .requirements()
                 .analyses()
                 .iter()
-                .any(|requirement| {
-                    requirement.identifier()
-                        == invalidation.identifier()
-                })
+                .any(|requirement| requirement.identifier() == invalidation.identifier())
             {
                 return false;
             }
@@ -2095,10 +1877,7 @@ impl OptimizationScheduler {
                 .requirements()
                 .analyses()
                 .iter()
-                .any(|requirement| {
-                    requirement.identifier()
-                        == invalidation.identifier()
-                })
+                .any(|requirement| requirement.identifier() == invalidation.identifier())
             {
                 return false;
             }
@@ -2109,10 +1888,7 @@ impl OptimizationScheduler {
                 .requirements()
                 .properties()
                 .iter()
-                .any(|requirement| {
-                    requirement.identifier()
-                        == invalidation.identifier()
-                })
+                .any(|requirement| requirement.identifier() == invalidation.identifier())
             {
                 return false;
             }
@@ -2123,10 +1899,7 @@ impl OptimizationScheduler {
                 .requirements()
                 .properties()
                 .iter()
-                .any(|requirement| {
-                    requirement.identifier()
-                        == invalidation.identifier()
-                })
+                .any(|requirement| requirement.identifier() == invalidation.identifier())
             {
                 return false;
             }
@@ -2135,11 +1908,11 @@ impl OptimizationScheduler {
         true
     }
 
-    fn scheduled_pass(
-        &self,
-        pass: &dyn OptimizationPass,
-        index: usize,
-    ) -> ScheduledPass {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn scheduled_pass(&self, pass: &dyn OptimizationPass, index: usize) -> ScheduledPass {
         ScheduledPass {
             index,
             pass_id: pass.id().as_str().to_string(),
@@ -2162,15 +1935,15 @@ impl OptimizationScheduler {
 ///
 /// This is useful for diagnostics, planner introspection, visualization, and
 /// future incremental compilation.
-pub fn build_dependency_graph<'a, I>(
-    passes: I,
-) -> SchedulerResult<Vec<DependencyEdge>>
+///
+/// # Errors
+///
+/// Returns a [`SchedulerError`] when the built value is invalid.
+pub fn build_dependency_graph<'a, I>(passes: I) -> SchedulerResult<Vec<DependencyEdge>>
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
 {
-    OptimizationScheduler::new().build_dependency_graph(
-        &passes.into_iter().collect::<Vec<_>>(),
-    )
+    OptimizationScheduler::new().build_dependency_graph(&passes.into_iter().collect::<Vec<_>>())
 }
 
 // =============================================================================
@@ -2179,51 +1952,38 @@ where
 
 /// Returns true when every pass in a schedule is strictly deterministic.
 #[must_use]
-pub fn schedule_is_deterministic(
-    schedule: &OptimizationSchedule,
-) -> bool {
+pub fn schedule_is_deterministic(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
-        .all(|pass| {
-            pass.determinism() == PassDeterminism::Deterministic
-        })
+        .flat_map(ScheduleWave::passes)
+        .all(|pass| pass.determinism() == PassDeterminism::Deterministic)
 }
 
 /// Returns true when every pass is reproducible with a seed if necessary.
 #[must_use]
-pub fn schedule_is_reproducible(
-    schedule: &OptimizationSchedule,
-) -> bool {
+pub fn schedule_is_reproducible(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
-        .all(|pass| {
-            pass.determinism()
-                .is_reproducible_with_seed()
-        })
+        .flat_map(ScheduleWave::passes)
+        .all(|pass| pass.determinism().is_reproducible_with_seed())
 }
 
 /// Returns the highest complexity declared by any scheduled pass.
 #[must_use]
-pub fn maximum_schedule_complexity(
-    schedule: &OptimizationSchedule,
-) -> Option<PassComplexity> {
+pub fn maximum_schedule_complexity(schedule: &OptimizationSchedule) -> Option<PassComplexity> {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .map(ScheduledPass::complexity)
         .max_by_key(|complexity| complexity.rank())
 }
 
 /// Returns the number of analysis-only waves.
 #[must_use]
-pub fn analysis_wave_count(
-    schedule: &OptimizationSchedule,
-) -> usize {
+pub fn analysis_wave_count(schedule: &OptimizationSchedule) -> usize {
     schedule
         .waves()
         .iter()
@@ -2233,17 +1993,14 @@ pub fn analysis_wave_count(
 
 /// Returns whether a schedule contains any stochastic pass.
 #[must_use]
-pub fn schedule_uses_randomness(
-    schedule: &OptimizationSchedule,
-) -> bool {
+pub fn schedule_uses_randomness(schedule: &OptimizationSchedule) -> bool {
     schedule
         .waves()
         .iter()
-        .flat_map(|wave| wave.passes())
+        .flat_map(ScheduleWave::passes)
         .any(|pass| {
             pass.determinism() == PassDeterminism::Seeded
-                || pass.determinism()
-                    == PassDeterminism::Nondeterministic
+                || pass.determinism() == PassDeterminism::Nondeterministic
         })
 }
 
@@ -2255,165 +2012,105 @@ pub fn schedule_uses_randomness(
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::QuantumCircuit;
-    use crate::quantum::optimization::errors::{
-        OptimizationError,
-        OptimizationResult,
-    };
-    use crate::quantum::optimization::pass::{
-        AnalysisInvalidation,
-        AnalysisRequirement,
-        PassExecutionResult,
-        PassMetadata,
-        PassOutcome,
-        PassRequirements,
-        PassEffects,
-        PropertyInvalidation,
-        PropertyRequirement,
-    };
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::errors::OptimizationError;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
+    use crate::quantum::optimization::pass::{
+        AnalysisInvalidation, AnalysisRequirement, PassEffects, PassExecutionResult, PassMetadata,
+        PassOutcome, PassRequirements, PropertyInvalidation, PropertyRequirement,
+    };
 
     struct TestPass {
         metadata: PassMetadata,
     }
 
     impl TestPass {
-        fn new(
-            id: &str,
-            kind: PassKind,
-        ) -> Self {
-            let pass_id =
-                crate::quantum::optimization::errors::PassIdentifier::new(
-                    id,
-                )
+        fn new(id: &str, kind: PassKind) -> Self {
+            let pass_id = crate::quantum::optimization::errors::PassIdentifier::new(id)
                 .expect("test pass identifier must be valid");
 
             let metadata =
-                PassMetadata::new(
-                    pass_id,
-                    id,
-                    kind,
-                )
-                .expect("test metadata must be valid");
+                PassMetadata::new(pass_id, id, kind).expect("test metadata must be valid");
 
             Self { metadata }
         }
 
         fn analysis(id: &str) -> Self {
-            Self::new(id, PassKind::Analysis)
-                .with_analysis_capability()
+            Self::new(id, PassKind::Analysis).with_analysis_capability()
         }
 
         fn transform(id: &str) -> Self {
-            Self::new(id, PassKind::LocalRewrite)
-                .with_transform_capabilities()
+            Self::new(id, PassKind::LocalRewrite).with_transform_capabilities()
         }
     }
 
     impl TestPass {
-        fn with_analysis_capability(
-            mut self,
-        ) -> Self {
-            self.metadata = self
-                .metadata
-                .with_capability(
-                    PassCapability::AnalysisOnly,
-                );
+        fn with_complexity(mut self, complexity: PassComplexity) -> Self {
+            self.metadata = self.metadata.with_complexity(complexity);
             self
         }
 
-        fn with_transform_capabilities(
-            mut self,
-        ) -> Self {
-            self.metadata = self
-                .metadata
-                .with_capabilities([
-                    PassCapability::RemovesOperations,
-                    PassCapability::ChangesGateCount,
-                ]);
+        fn with_analysis_capability(mut self) -> Self {
+            self.metadata = self.metadata.with_capability(PassCapability::AnalysisOnly);
             self
         }
 
-        fn require_analysis(
-            mut self,
-            identifier: &str,
-        ) -> Self {
+        fn with_transform_capabilities(mut self) -> Self {
+            self.metadata = self.metadata.with_capabilities([
+                PassCapability::RemovesOperations,
+                PassCapability::ChangesGateCount,
+            ]);
+            self
+        }
+
+        fn require_analysis(mut self, identifier: &str) -> Self {
             let requirement =
-                AnalysisRequirement::new(identifier)
-                    .expect("analysis identifier valid");
+                AnalysisRequirement::new(identifier).expect("analysis identifier valid");
 
-            let mut requirements =
-                PassRequirements::new();
+            let mut requirements = PassRequirements::new();
 
-            requirements
-                .require_analysis(requirement);
+            requirements.require_analysis(requirement);
 
-            self.metadata =
-                self.metadata
-                    .with_requirements(requirements);
+            self.metadata = self.metadata.with_requirements(requirements);
 
             self
         }
 
-        fn invalidate_analysis(
-            mut self,
-            identifier: &str,
-        ) -> Self {
+        fn invalidate_analysis(mut self, identifier: &str) -> Self {
             let invalidation =
-                AnalysisInvalidation::new(identifier)
-                    .expect("analysis identifier valid");
+                AnalysisInvalidation::new(identifier).expect("analysis identifier valid");
 
-            let mut effects =
-                PassEffects::new();
+            let mut effects = PassEffects::new();
 
-            effects.invalidate_analysis(
-                invalidation,
-            );
+            effects.invalidate_analysis(invalidation);
 
-            self.metadata =
-                self.metadata.with_effects(effects);
+            self.metadata = self.metadata.with_effects(effects);
 
             self
         }
 
-        fn require_property(
-            mut self,
-            identifier: &str,
-        ) -> Self {
+        fn require_property(mut self, identifier: &str) -> Self {
             let requirement =
-                PropertyRequirement::new(identifier)
-                    .expect("property identifier valid");
+                PropertyRequirement::new(identifier).expect("property identifier valid");
 
-            let mut requirements =
-                PassRequirements::new();
+            let mut requirements = PassRequirements::new();
 
-            requirements
-                .require_property(requirement);
+            requirements.require_property(requirement);
 
-            self.metadata =
-                self.metadata
-                    .with_requirements(requirements);
+            self.metadata = self.metadata.with_requirements(requirements);
 
             self
         }
 
-        fn invalidate_property(
-            mut self,
-            identifier: &str,
-        ) -> Self {
+        fn invalidate_property(mut self, identifier: &str) -> Self {
             let invalidation =
-                PropertyInvalidation::new(identifier)
-                    .expect("property identifier valid");
+                PropertyInvalidation::new(identifier).expect("property identifier valid");
 
-            let mut effects =
-                PassEffects::new();
+            let mut effects = PassEffects::new();
 
-            effects.invalidate_property(
-                invalidation,
-            );
+            effects.invalidate_property(invalidation);
 
-            self.metadata =
-                self.metadata.with_effects(effects);
+            self.metadata = self.metadata.with_effects(effects);
 
             self
         }
@@ -2426,38 +2123,29 @@ mod tests {
 
         fn run(
             &self,
-            circuit: &mut QuantumCircuit,
+            circuit: &mut GateCircuit,
             _context: &mut OptimizationContext,
         ) -> PassExecutionResult {
-            let operations =
-                circuit.operations().len();
+            let operations = circuit.operations().len();
 
-            let operations =
-                u64::try_from(operations)
-                    .map_err(|_| {
-                        OptimizationError::internal(
-                            "test operation count overflow",
-                        )
-                    })?;
+            let operations = u64::try_from(operations).map_err(|_| {
+                OptimizationError::internal(
+                    crate::quantum::optimization::errors::OptimizationStage::Pipeline,
+                    "test operation count overflow",
+                )
+            })?;
 
-            Ok(PassOutcome::unchanged(
-                operations,
-                operations,
-            ))
+            Ok(PassOutcome::unchanged(operations, operations))
         }
     }
 
     #[test]
     fn empty_schedule_is_valid() {
-        let scheduler =
-            OptimizationScheduler::new();
+        let scheduler = OptimizationScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule(
-                    std::iter::empty::<&dyn OptimizationPass>(),
-                )
-                .expect("empty schedule should be valid");
+        let schedule = scheduler
+            .schedule(std::iter::empty::<&dyn OptimizationPass>())
+            .expect("empty schedule should be valid");
 
         assert!(schedule.is_empty());
         assert_eq!(schedule.pass_count(), 0);
@@ -2465,22 +2153,18 @@ mod tests {
 
     #[test]
     fn transformation_passes_are_serialized() {
-        let first =
-            TestPass::transform("test.first");
+        let first = TestPass::transform("test.first");
 
-        let second =
-            TestPass::transform("test.second");
+        let second = TestPass::transform("test.second");
 
-        let scheduler =
-            OptimizationScheduler::new();
+        let scheduler = OptimizationScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         assert_eq!(schedule.wave_count(), 2);
         assert_eq!(schedule.pass_count(), 2);
@@ -2488,114 +2172,81 @@ mod tests {
 
     #[test]
     fn analysis_passes_can_share_analysis_parallel_wave() {
-        let first =
-            TestPass::analysis("test.analysis_a");
+        let first = TestPass::analysis("test.analysis_a");
 
-        let second =
-            TestPass::analysis("test.analysis_b");
+        let second = TestPass::analysis("test.analysis_b");
 
-        let scheduler =
-            OptimizationScheduler::with_config(
-                SchedulerConfig::analysis_parallel(),
-            );
+        let scheduler = OptimizationScheduler::with_config(SchedulerConfig::analysis_parallel());
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         assert_eq!(schedule.wave_count(), 1);
-        assert_eq!(
-            schedule.waves()[0]
-                .parallel_analysis_eligible(),
-            true
-        );
+        assert!(schedule.waves()[0].parallel_analysis_eligible());
     }
 
     #[test]
     fn analysis_invalidation_creates_dependency() {
-        let first =
-            TestPass::analysis("test.producer")
-                .invalidate_analysis("depth");
+        let first = TestPass::analysis("test.producer").invalidate_analysis("depth");
 
-        let second =
-            TestPass::analysis("test.consumer")
-                .require_analysis("depth");
+        let second = TestPass::analysis("test.consumer").require_analysis("depth");
 
-        let scheduler =
-            OptimizationScheduler::with_config(
-                SchedulerConfig::analysis_parallel(),
-            );
+        let scheduler = OptimizationScheduler::with_config(SchedulerConfig::analysis_parallel());
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         assert_eq!(schedule.wave_count(), 2);
 
-        assert!(
-            schedule.edges().iter().any(|edge| {
-                edge.before() == 0
-                    && edge.after() == 1
-            })
-        );
+        assert!(schedule
+            .edges()
+            .iter()
+            .any(|edge| { edge.before() == 0 && edge.after() == 1 }));
     }
 
     #[test]
     fn property_invalidation_creates_dependency() {
-        let first =
-            TestPass::analysis("test.property_producer")
-                .invalidate_property("normalized");
+        let first = TestPass::analysis("test.property_producer").invalidate_property("normalized");
 
-        let second =
-            TestPass::analysis("test.property_consumer")
-                .require_property("normalized");
+        let second = TestPass::analysis("test.property_consumer").require_property("normalized");
 
-        let scheduler =
-            OptimizationScheduler::with_config(
-                SchedulerConfig::analysis_parallel(),
-            );
+        let scheduler = OptimizationScheduler::with_config(SchedulerConfig::analysis_parallel());
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         assert_eq!(schedule.wave_count(), 2);
     }
 
     #[test]
     fn deterministic_order_is_preserved() {
-        let first =
-            TestPass::transform("test.a");
+        let first = TestPass::transform("test.a");
 
-        let second =
-            TestPass::transform("test.b");
+        let second = TestPass::transform("test.b");
 
-        let third =
-            TestPass::transform("test.c");
+        let third = TestPass::transform("test.c");
 
-        let scheduler =
-            OptimizationScheduler::new();
+        let scheduler = OptimizationScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                    &third as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+                &third as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         let ids: Vec<&str> = schedule
             .ordered_passes()
@@ -2603,68 +2254,44 @@ mod tests {
             .map(ScheduledPass::pass_id)
             .collect();
 
-        assert_eq!(
-            ids,
-            vec![
-                "test.a",
-                "test.b",
-                "test.c",
-            ]
-        );
+        assert_eq!(ids, vec!["test.a", "test.b", "test.c",]);
     }
 
     #[test]
     fn schedule_is_deterministic_for_deterministic_passes() {
-        let first =
-            TestPass::transform("test.deterministic_a");
+        let first = TestPass::transform("test.deterministic_a");
 
-        let second =
-            TestPass::transform("test.deterministic_b");
+        let second = TestPass::transform("test.deterministic_b");
 
-        let scheduler =
-            OptimizationScheduler::new();
+        let scheduler = OptimizationScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
-        assert!(
-            schedule_is_deterministic(&schedule)
-        );
+        assert!(schedule_is_deterministic(&schedule));
 
-        assert!(
-            schedule_is_reproducible(&schedule)
-        );
+        assert!(schedule_is_reproducible(&schedule));
     }
 
     #[test]
     fn schedule_reports_maximum_complexity() {
-        let first =
-            TestPass::transform("test.linear")
-                .with_complexity(
-                    PassComplexity::Linear,
-                );
+        let first = TestPass::transform("test.linear").with_complexity(PassComplexity::Linear);
 
         let second =
-            TestPass::transform("test.quadratic")
-                .with_complexity(
-                    PassComplexity::Quadratic,
-                );
+            TestPass::transform("test.quadratic").with_complexity(PassComplexity::Quadratic);
 
-        let scheduler =
-            OptimizationScheduler::new();
+        let scheduler = OptimizationScheduler::new();
 
-        let schedule =
-            scheduler
-                .schedule([
-                    &first as &dyn OptimizationPass,
-                    &second as &dyn OptimizationPass,
-                ])
-                .expect("schedule should succeed");
+        let schedule = scheduler
+            .schedule([
+                &first as &dyn OptimizationPass,
+                &second as &dyn OptimizationPass,
+            ])
+            .expect("schedule should succeed");
 
         assert_eq!(
             maximum_schedule_complexity(&schedule),

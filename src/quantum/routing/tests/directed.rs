@@ -165,11 +165,11 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::routing::errors::RoutingError;
-use crate::quantum::routing::path::PathFinder;
-use crate::quantum::routing::topology::{
-    PhysicalTopology,
-    TopologyBuilder,
+use crate::quantum::routing::errors::{
+    MappingError, OperationError, RoutingErrorKind, TopologyError,
 };
+use crate::quantum::routing::path::PathFinder;
+use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::PhysicalQubitId;
 
 // =============================================================================
@@ -343,10 +343,7 @@ fn path_finder_respects_forward_direction() {
         .shortest_path(&topology, q(0), q(3))
         .expect("0 -> 3 must be reachable");
 
-    assert_eq!(
-        path.vertices(),
-        &[q(0), q(1), q(2), q(3)]
-    );
+    assert_eq!(path.vertices(), &[q(0), q(1), q(2), q(3)]);
 
     assert_eq!(path.edge_count(), 3);
     assert_eq!(path.distance(), 3);
@@ -460,17 +457,9 @@ fn explicit_forward_gate_support_is_executable() {
         .build()
         .expect("topology must build");
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
@@ -483,17 +472,9 @@ fn explicit_forward_gate_support_does_not_enable_reverse_gate() {
         .build()
         .expect("topology must build");
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 }
 
 #[test]
@@ -508,46 +489,22 @@ fn explicit_unsupported_reverse_gate_overrides_structural_connection() {
         .build()
         .expect("topology must build");
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(0), q(1)));
 
-    assert!(topology.has_explicit_gate_support(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(topology.has_explicit_gate_support("cx", q(1), q(0)));
 }
 
 #[test]
 fn both_directions_can_be_explicitly_supported() {
     let topology = bidirectional_gate_topology();
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(topology.supports_gate("cx", q(1), q(0)));
 }
 
 #[test]
@@ -560,29 +517,13 @@ fn directional_gate_support_is_case_insensitive_and_trimmed() {
         .build()
         .expect("topology must build");
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        "CX",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("CX", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        " cX ",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate(" cX ", q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 }
 
 // =============================================================================
@@ -614,16 +555,15 @@ fn validate_gate_rejects_unsupported_reverse_operation() {
         .build()
         .expect("topology must build");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(1),
-        q(0),
-    );
+    let result = topology.validate_gate("cx", q(1), q(0));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
         ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
@@ -641,16 +581,15 @@ fn validate_gate_rejects_explicitly_unsupported_reverse_operation() {
         .build()
         .expect("topology must build");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(1),
-        q(0),
-    );
+    let result = topology.validate_gate("cx", q(1), q(0));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
         ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
@@ -666,16 +605,15 @@ fn validate_gate_rejects_non_adjacent_directional_operation() {
         .build()
         .expect("topology must build");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(0),
-        q(2),
-    );
+    let result = topology.validate_gate("cx", q(0), q(2));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedDirectedGate { .. })
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::GateDirectionUnsupported { .. }),
+                ..
+            })
         ),
         "expected UnsupportedDirectedGate, got {result:?}"
     );
@@ -683,14 +621,9 @@ fn validate_gate_rejects_non_adjacent_directional_operation() {
 
 #[test]
 fn validate_gate_rejects_same_physical_qubit() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(0),
-        q(0),
-    );
+    let result = topology.validate_gate("cx", q(0), q(0));
 
     assert!(
         result.is_err(),
@@ -700,19 +633,17 @@ fn validate_gate_rejects_same_physical_qubit() {
 
 #[test]
 fn validate_gate_rejects_unknown_source_qubit() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(99),
-        q(1),
-    );
+    let result = topology.validate_gate("cx", q(99), q(1));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidPhysicalQubit(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
         ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
@@ -720,19 +651,17 @@ fn validate_gate_rejects_unknown_source_qubit() {
 
 #[test]
 fn validate_gate_rejects_unknown_target_qubit() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
-    let result = topology.validate_gate(
-        "cx",
-        q(0),
-        q(99),
-    );
+    let result = topology.validate_gate("cx", q(0), q(99));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidPhysicalQubit(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
         ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
@@ -740,19 +669,17 @@ fn validate_gate_rejects_unknown_target_qubit() {
 
 #[test]
 fn validate_gate_rejects_empty_gate_name() {
-    let topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
-    let result = topology.validate_gate(
-        "   ",
-        q(0),
-        q(1),
-    );
+    let result = topology.validate_gate("   ", q(0), q(1));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::UnsupportedGate(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Operation(OperationError::UnsupportedGate { .. }),
+                ..
+            })
         ),
         "expected UnsupportedGate, got {result:?}"
     );
@@ -764,8 +691,7 @@ fn validate_gate_rejects_empty_gate_name() {
 
 #[test]
 fn unavailable_target_qubit_cannot_execute_directional_gate() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let mut topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
     topology
         .set_qubit_available(q(1), false)
@@ -774,17 +700,12 @@ fn unavailable_target_qubit_cannot_execute_directional_gate() {
     assert!(topology.is_adjacent(q(0), q(1)));
     assert!(!topology.is_available(q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
 fn unavailable_source_qubit_cannot_execute_directional_gate() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let mut topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
     topology
         .set_qubit_available(q(0), false)
@@ -792,17 +713,12 @@ fn unavailable_source_qubit_cannot_execute_directional_gate() {
 
     assert!(!topology.is_available(q(0)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
 fn making_a_qubit_unavailable_does_not_delete_directed_connectivity() {
-    let mut topology = PhysicalTopology::line(2)
-        .expect("line topology must be valid");
+    let mut topology = PhysicalTopology::line(2).expect("line topology must be valid");
 
     assert!(topology.is_adjacent(q(0), q(1)));
     assert!(topology.is_adjacent(q(1), q(0)));
@@ -814,11 +730,7 @@ fn making_a_qubit_unavailable_does_not_delete_directed_connectivity() {
     assert!(topology.is_adjacent(q(0), q(1)));
     assert!(topology.is_adjacent(q(1), q(0)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 // =============================================================================
@@ -839,11 +751,7 @@ fn unavailable_directed_edge_remains_structurally_present() {
     assert!(topology.has_connection(q(0), q(1)));
     assert!(topology.is_adjacent(q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
@@ -858,11 +766,7 @@ fn unavailable_directed_edge_does_not_create_reverse_reachability() {
 
     let finder = PathFinder::new();
 
-    let reverse = finder.shortest_path(
-        &topology,
-        q(1),
-        q(0),
-    );
+    let reverse = finder.shortest_path(&topology, q(1), q(0));
 
     assert!(
         reverse.is_err(),
@@ -874,16 +778,15 @@ fn unavailable_directed_edge_does_not_create_reverse_reachability() {
 fn changing_unknown_directed_edge_availability_is_rejected() {
     let mut topology = one_way_topology();
 
-    let result = topology.set_edge_available(
-        q(0),
-        q(99),
-        false,
-    );
+    let result = topology.set_edge_available(q(0), q(99), false);
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidTopology(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ),
         "expected InvalidTopology, got {result:?}"
     );
@@ -906,18 +809,10 @@ fn adjacency_does_not_mean_every_gate_is_supported() {
     assert!(topology.is_adjacent(q(0), q(1)));
     assert!(topology.has_connection(q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cz",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cz", q(0), q(1)));
 
     // A different gate may still be structurally/executably available.
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 }
 
 #[test]
@@ -932,11 +827,7 @@ fn explicitly_unsupported_gate_does_not_change_structural_connectivity() {
 
     assert!(topology.is_adjacent(q(0), q(1)));
     assert!(topology.has_connection(q(0), q(1)));
-    assert!(!topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(0), q(1)));
 }
 
 // =============================================================================
@@ -962,24 +853,14 @@ fn directional_gate_support_entries_are_deterministic() {
     let first = topology
         .gate_support_entries()
         .map(|(gate, source, target, properties)| {
-            (
-                gate.to_owned(),
-                source,
-                target,
-                properties.supported,
-            )
+            (gate.to_owned(), source, target, properties.supported)
         })
         .collect::<Vec<_>>();
 
     let second = topology
         .gate_support_entries()
         .map(|(gate, source, target, properties)| {
-            (
-                gate.to_owned(),
-                source,
-                target,
-                properties.supported,
-            )
+            (gate.to_owned(), source, target, properties.supported)
         })
         .collect::<Vec<_>>();
 
@@ -1015,15 +896,9 @@ fn directed_and_undirected_edges_have_distinct_semantics() {
     assert!(undirected.is_adjacent(q(0), q(1)));
     assert!(undirected.is_adjacent(q(1), q(0)));
 
-    assert!(!directed.is_bidirectionally_adjacent(
-        q(0),
-        q(1)
-    ));
+    assert!(!directed.is_bidirectionally_adjacent(q(0), q(1)));
 
-    assert!(undirected.is_bidirectionally_adjacent(
-        q(0),
-        q(1)
-    ));
+    assert!(undirected.is_bidirectionally_adjacent(q(0), q(1)));
 }
 
 #[test]
@@ -1039,23 +914,12 @@ fn explicit_gate_direction_can_be_more_restrictive_than_undirected_hardware() {
         .expect("topology must build");
 
     // The physical connection itself is bidirectional.
-    assert!(topology.is_bidirectionally_adjacent(
-        q(0),
-        q(1)
-    ));
+    assert!(topology.is_bidirectionally_adjacent(q(0), q(1)));
 
     // The gate is not.
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 }
 
 // =============================================================================
@@ -1064,13 +928,15 @@ fn explicit_gate_direction_can_be_more_restrictive_than_undirected_hardware() {
 
 #[test]
 fn directed_edge_rejects_self_loop() {
-    let result = builder_with_qubits(1)
-        .directed_edge(q(0), q(0));
+    let result = builder_with_qubits(1).directed_edge(q(0), q(0));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidTopology(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ),
         "expected InvalidTopology, got {result:?}"
     );
@@ -1078,13 +944,15 @@ fn directed_edge_rejects_self_loop() {
 
 #[test]
 fn directed_edge_rejects_unknown_source() {
-    let result = builder_with_qubits(1)
-        .directed_edge(q(99), q(0));
+    let result = builder_with_qubits(1).directed_edge(q(99), q(0));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidPhysicalQubit(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
         ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
@@ -1092,13 +960,15 @@ fn directed_edge_rejects_unknown_source() {
 
 #[test]
 fn directed_edge_rejects_unknown_target() {
-    let result = builder_with_qubits(1)
-        .directed_edge(q(0), q(99));
+    let result = builder_with_qubits(1).directed_edge(q(0), q(99));
 
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidPhysicalQubit(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Mapping(MappingError::UnknownPhysicalQubit { .. }),
+                ..
+            })
         ),
         "expected InvalidPhysicalQubit, got {result:?}"
     );
@@ -1116,7 +986,10 @@ fn duplicate_directed_edge_is_rejected() {
     assert!(
         matches!(
             result,
-            Err(RoutingError::InvalidTopology(_))
+            Err(RoutingError {
+                kind: RoutingErrorKind::Topology(_),
+                ..
+            })
         ),
         "expected InvalidTopology, got {result:?}"
     );
@@ -1148,11 +1021,7 @@ fn reverse_gate_is_not_made_legal_by_structural_connection_alone() {
     //
     // because the latter contains operation-direction semantics.
     assert!(topology.has_connection(q(1), q(0)));
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 }
 
 #[test]
@@ -1175,34 +1044,15 @@ fn directed_path_and_gate_direction_agree() {
         .shortest_path(&topology, q(0), q(2))
         .expect("0 -> 2 path must exist");
 
-    assert_eq!(
-        path.vertices(),
-        &[q(0), q(1), q(2)]
-    );
+    assert_eq!(path.vertices(), &[q(0), q(1), q(2)]);
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(0),
-        q(1)
-    ));
+    assert!(topology.supports_gate("cx", q(0), q(1)));
 
-    assert!(topology.supports_gate(
-        "cx",
-        q(1),
-        q(2)
-    ));
+    assert!(topology.supports_gate("cx", q(1), q(2)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(1),
-        q(0)
-    ));
+    assert!(!topology.supports_gate("cx", q(1), q(0)));
 
-    assert!(!topology.supports_gate(
-        "cx",
-        q(2),
-        q(1)
-    ));
+    assert!(!topology.supports_gate("cx", q(2), q(1)));
 }
 
 #[test]
@@ -1219,15 +1069,7 @@ fn directed_topology_does_not_allow_reverse_path_even_when_structurally_connecte
 
     let finder = PathFinder::new();
 
-    assert!(
-        finder
-            .shortest_path(&topology, q(0), q(2))
-            .is_ok()
-    );
+    assert!(finder.shortest_path(&topology, q(0), q(2)).is_ok());
 
-    assert!(
-        finder
-            .shortest_path(&topology, q(2), q(0))
-            .is_err()
-    );
+    assert!(finder.shortest_path(&topology, q(2), q(0)).is_err());
 }

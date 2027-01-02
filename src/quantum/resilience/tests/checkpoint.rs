@@ -13,7 +13,7 @@
 //!     - semantic boundaries;
 //!     - restore semantics;
 //!     - reconstructibility;
-//!     - canonical QubitId integration;
+//!     - canonical `QubitId` integration;
 //!     - dynamic/sparse resource scopes;
 //!     - payload descriptors;
 //!     - integrity metadata;
@@ -29,65 +29,81 @@
 //!
 //! Architectural rule:
 //!
-//!     These tests verify contracts. They must not depend on a particular
-//!     quantum provider, QPU topology, number of qubits, storage vendor,
-//!     compiler implementation, scheduler implementation, routing algorithm,
-//!     QEC implementation, or retry count.
+//! ```text
+//! These tests verify contracts. They must not depend on a particular
+//! quantum provider, QPU topology, number of qubits, storage vendor,
+//! compiler implementation, scheduler implementation, routing algorithm,
+//! QEC implementation, or retry count.
+//! ```
 //!
 //! Scalability:
 //!
-//!     The tests deliberately avoid production-size constants such as:
+//! ```text
+//! The tests deliberately avoid production-size constants such as:
 //!
-//!         MAX_QUBITS
-//!         MAX_CHECKPOINTS
-//!         MAX_ARTIFACTS
-//!         MAX_DEVICES
+//!     MAX_QUBITS
+//!     MAX_CHECKPOINTS
+//!     MAX_ARTIFACTS
+//!     MAX_DEVICES
 //!
-//!     Test data uses generated collections and boundary identifiers only.
-//!     Any concrete allocation remains bounded by the test process resources.
+//! Test data uses generated collections and boundary identifiers only.
+//! Any concrete allocation remains bounded by the test process resources.
+//! ```
 //!
 //! Canonical quantum identity:
 //!
-//!     All quantum resource tests use:
+//! ```text
+//! All quantum resource tests use:
 //!
-//!         crate::quantum::ir::qubit::QubitId
+//!     crate::quantum::ir::qubit::QubitId
 //!
-//!     The checkpoint subsystem must never introduce a competing QubitId.
+//! The checkpoint subsystem must never introduce a competing QubitId.
+//! ```
 //!
 //! Quantum correctness:
 //!
-//!     These tests explicitly verify that an arbitrary unknown quantum state
-//!     cannot be represented as though it were automatically restorable.
+//! ```text
+//! These tests explicitly verify that an arbitrary unknown quantum state
+//! cannot be represented as though it were automatically restorable.
+//! ```
 //!
 //! Safety:
 //!
-//!     This file contains no unsafe code.
+//! ```text
+//! This file contains no unsafe code.
+//! ```
 //!
 //! Rust:
 //!
-//!     Rust 1.97 / 1.97.1
-//!     Rust 2021
-//!     stable Rust
+//! ```text
+//! Rust 1.97 / 1.97.1
+//! Rust 2021
+//! stable Rust
+//! ```
 //!
 //! Integration:
 //!
-//!     `src/quantum/resilience/tests/mod.rs` must expose this module with:
+//! ```text
+//! `src/quantum/resilience/tests/mod.rs` must expose this module with:
 //!
-//!         #[cfg(test)]
-//!         mod checkpoint;
+//!     #[cfg(test)]
+//!     mod checkpoint;
 //!
-//!     The tests consume only public checkpoint contracts so that later
-//!     implementation changes remain localized.
+//! The tests consume only public checkpoint contracts so that later
+//! implementation changes remain localized.
+//! ```
 //!
 //! Related modules:
 //!
-//!     quantum::resilience::checkpoint::checkpoint
-//!     quantum::resilience::checkpoint::manifest
-//!     quantum::resilience::checkpoint::storage
-//!     quantum::resilience::checkpoint::integrity
-//!     quantum::resilience::checkpoint::compatibility
-//!     quantum::resilience::recovery
-//!     quantum::resilience::verification
+//! ```text
+//! quantum::resilience::checkpoint::checkpoint
+//! quantum::resilience::checkpoint::manifest
+//! quantum::resilience::checkpoint::storage
+//! quantum::resilience::checkpoint::integrity
+//! quantum::resilience::checkpoint::compatibility
+//! quantum::resilience::recovery
+//! quantum::resilience::verification
+//! ```
 //!
 //! No test in this file should become a hidden implementation dependency.
 
@@ -101,49 +117,21 @@ use std::time::{Duration, UNIX_EPOCH};
 use crate::quantum::ir::qubit::QubitId;
 
 use crate::quantum::resilience::checkpoint::checkpoint::{
-    ArtifactId,
-    Checkpoint,
-    CheckpointAuthorization,
-    CheckpointBoundary,
-    CheckpointCreateRequest,
-    CheckpointEligibility,
-    CheckpointError,
-    CheckpointFactory,
-    CheckpointId,
-    CheckpointLifecycle,
-    CheckpointPayload,
-    CheckpointPayloadLocation,
-    CheckpointProvenance,
-    CheckpointResourceScope,
-    CheckpointStateKind,
-    CheckpointTimestamp,
-    CompressionDescriptor,
-    DefaultCheckpointFactory,
-    EncryptionDescriptor,
-    ExecutionId,
-    ExecutionPosition,
-    IntegrityDescriptor,
-    OperationId,
-    ProgramId,
-    RestoreSemantics,
-    TargetId,
+    ArtifactId, Checkpoint, CheckpointAuthorization, CheckpointBoundary, CheckpointCreateRequest,
+    CheckpointEligibility, CheckpointError, CheckpointFactory, CheckpointId, CheckpointLifecycle,
+    CheckpointPayload, CheckpointPayloadLocation, CheckpointProvenance, CheckpointResourceScope,
+    CheckpointStateKind, CheckpointTimestamp, CompressionDescriptor, DefaultCheckpointFactory,
+    EncryptionDescriptor, ExecutionId, ExecutionPosition, IntegrityDescriptor, OperationId,
+    ProgramId, RestoreSemantics, TargetId,
 };
 
 use crate::quantum::resilience::checkpoint::manifest::{
-    CheckpointManifest,
-    ManifestArtifact,
-    ManifestArtifactRole,
-    ManifestId,
-    ManifestLineage,
-    ManifestSchemaVersion,
-    ManifestState,
+    CheckpointManifest, ManifestArtifact, ManifestArtifactRole, ManifestId, ManifestLineage,
+    ManifestSchemaVersion, ManifestState,
 };
 
 use crate::quantum::resilience::checkpoint::storage::{
-    StorageNamespace,
-    StorageObjectId,
-    StorageObjectReference,
-    StorageVersion,
+    StorageNamespace, StorageObjectId, StorageObjectReference, StorageVersion,
 };
 
 // ============================================================================
@@ -175,8 +163,7 @@ fn manifest_id(value: &str) -> ManifestId {
 }
 
 fn test_timestamp() -> CheckpointTimestamp {
-    CheckpointTimestamp::new(1_000, 123_456_789)
-        .expect("test timestamp must be valid")
+    CheckpointTimestamp::new(1_000, 123_456_789).expect("test timestamp must be valid")
 }
 
 fn test_provenance() -> CheckpointProvenance {
@@ -208,6 +195,12 @@ fn test_payload() -> CheckpointPayload {
         compression: CompressionDescriptor::None,
         encryption: EncryptionDescriptor::None,
     }
+}
+
+fn program_start_request_expiring(expires_at: CheckpointTimestamp) -> CheckpointCreateRequest {
+    let mut request = program_start_request();
+    request.expires_at = Some(expires_at);
+    request
 }
 
 fn program_start_request() -> CheckpointCreateRequest {
@@ -255,10 +248,7 @@ fn identifiers_are_opaque_and_round_trip() {
 
     assert_eq!(id.as_str(), "checkpoint/opaque/identity");
     assert_eq!(id.to_string(), "checkpoint/opaque/identity");
-    assert_eq!(
-        id.clone().into_string(),
-        "checkpoint/opaque/identity".to_owned()
-    );
+    assert_eq!(id.into_string(), "checkpoint/opaque/identity".to_owned());
 }
 
 // ============================================================================
@@ -267,15 +257,13 @@ fn identifiers_are_opaque_and_round_trip() {
 
 #[test]
 fn timestamp_round_trips_after_unix_epoch() {
-    let timestamp = CheckpointTimestamp::new(123, 456_789)
-        .expect("timestamp must be valid");
+    // Windows `SystemTime` counts in 100 ns steps, so stay on that grid.
+    let timestamp = CheckpointTimestamp::new(123, 456_700).expect("timestamp must be valid");
 
-    let system_time = timestamp
-        .to_system_time()
-        .expect("timestamp must convert");
+    let system_time = timestamp.to_system_time().expect("timestamp must convert");
 
-    let restored = CheckpointTimestamp::from_system_time(system_time)
-        .expect("timestamp must round-trip");
+    let restored =
+        CheckpointTimestamp::from_system_time(system_time).expect("timestamp must round-trip");
 
     assert_eq!(timestamp, restored);
 }
@@ -288,21 +276,17 @@ fn timestamp_rejects_invalid_nanoseconds() {
 
 #[test]
 fn timestamp_supports_unix_epoch() {
-    let timestamp =
-        CheckpointTimestamp::new(0, 0).expect("epoch timestamp is valid");
+    let timestamp = CheckpointTimestamp::new(0, 0).expect("epoch timestamp is valid");
 
     assert_eq!(
-        timestamp
-            .to_system_time()
-            .expect("epoch must convert"),
+        timestamp.to_system_time().expect("epoch must convert"),
         UNIX_EPOCH
     );
 }
 
 #[test]
 fn timestamp_supports_negative_epoch_seconds() {
-    let timestamp =
-        CheckpointTimestamp::new(-10, 0).expect("negative timestamp is valid");
+    let timestamp = CheckpointTimestamp::new(-10, 0).expect("negative timestamp is valid");
 
     let system_time = timestamp
         .to_system_time()
@@ -323,8 +307,7 @@ fn timestamp_supports_negative_seconds_with_fractional_nanoseconds() {
     // The test intentionally verifies the canonical mathematical
     // representation rather than merely testing positive timestamps.
     let timestamp =
-        CheckpointTimestamp::new(-1, 500_000_000)
-            .expect("fractional negative timestamp is valid");
+        CheckpointTimestamp::new(-1, 500_000_000).expect("fractional negative timestamp is valid");
 
     let system_time = timestamp
         .to_system_time()
@@ -338,7 +321,7 @@ fn timestamp_supports_negative_seconds_with_fractional_nanoseconds() {
     assert_eq!(
         system_time,
         UNIX_EPOCH
-            .checked_sub(Duration::from_nanos(500_000_000))
+            .checked_sub(Duration::from_millis(500))
             .expect("test time must be representable")
     );
 }
@@ -357,11 +340,7 @@ fn execution_scope_is_unbounded_by_machine_size() {
 
 #[test]
 fn logical_resource_scope_uses_canonical_qubit_identity() {
-    let qubits = [
-        QubitId::new(0),
-        QubitId::new(1),
-        QubitId::new(2),
-    ];
+    let qubits = [QubitId::new(0), QubitId::new(1), QubitId::new(2)];
 
     let scope = CheckpointResourceScope::logical_qubits(qubits)
         .expect("unique canonical qubits must be accepted");
@@ -374,11 +353,7 @@ fn logical_resource_scope_uses_canonical_qubit_identity() {
 
 #[test]
 fn physical_resource_scope_uses_canonical_qubit_identity() {
-    let qubits = [
-        QubitId::new(7),
-        QubitId::new(42),
-        QubitId::new(usize::MAX),
-    ];
+    let qubits = [QubitId::new(7), QubitId::new(42), QubitId::new(usize::MAX)];
 
     let scope = CheckpointResourceScope::physical_qubits(qubits)
         .expect("sparse canonical qubits must be accepted");
@@ -391,32 +366,20 @@ fn physical_resource_scope_uses_canonical_qubit_identity() {
 
 #[test]
 fn duplicate_logical_qubits_are_rejected() {
-    let duplicate = [
-        QubitId::new(4),
-        QubitId::new(4),
-    ];
+    let duplicate = [QubitId::new(4), QubitId::new(4)];
 
     let result = CheckpointResourceScope::logical_qubits(duplicate);
 
-    assert!(matches!(
-        result,
-        Err(CheckpointError::DuplicateQubit)
-    ));
+    assert!(matches!(result, Err(CheckpointError::DuplicateQubit)));
 }
 
 #[test]
 fn duplicate_physical_qubits_are_rejected() {
-    let duplicate = [
-        QubitId::new(usize::MAX),
-        QubitId::new(usize::MAX),
-    ];
+    let duplicate = [QubitId::new(usize::MAX), QubitId::new(usize::MAX)];
 
     let result = CheckpointResourceScope::physical_qubits(duplicate);
 
-    assert!(matches!(
-        result,
-        Err(CheckpointError::DuplicateQubit)
-    ));
+    assert!(matches!(result, Err(CheckpointError::DuplicateQubit)));
 }
 
 #[test]
@@ -427,8 +390,8 @@ fn sparse_qubit_identifiers_are_not_treated_as_machine_size() {
         QubitId::new(usize::MAX),
     ];
 
-    let scope = CheckpointResourceScope::logical_qubits(qubits)
-        .expect("sparse identifiers must be valid");
+    let scope =
+        CheckpointResourceScope::logical_qubits(qubits).expect("sparse identifiers must be valid");
 
     assert_eq!(
         scope
@@ -493,7 +456,7 @@ fn encrypted_payload_requires_algorithm_and_key_reference() {
     let mut payload = test_payload();
 
     payload.encryption = EncryptionDescriptor::Encrypted {
-        algorithm: "".to_owned(),
+        algorithm: String::new(),
         key_reference: "key".to_owned(),
     };
 
@@ -501,7 +464,7 @@ fn encrypted_payload_requires_algorithm_and_key_reference() {
 
     payload.encryption = EncryptionDescriptor::Encrypted {
         algorithm: "test-encryption".to_owned(),
-        key_reference: "".to_owned(),
+        key_reference: String::new(),
     };
 
     assert!(payload.validate().is_err());
@@ -512,7 +475,7 @@ fn compressed_payload_requires_algorithm() {
     let mut payload = test_payload();
 
     payload.compression = CompressionDescriptor::Algorithm {
-        algorithm: "".to_owned(),
+        algorithm: String::new(),
     };
 
     assert!(payload.validate().is_err());
@@ -562,10 +525,7 @@ fn execution_position_can_reference_an_operation() {
         .expect("position must be valid")
         .with_operation(operation_id("operation-1"));
 
-    assert_eq!(
-        position.operation_id,
-        Some(operation_id("operation-1"))
-    );
+    assert_eq!(position.operation_id, Some(operation_id("operation-1")));
 }
 
 // ============================================================================
@@ -579,15 +539,9 @@ fn program_start_checkpoint_is_valid_and_recoverable() {
     assert!(checkpoint.validate().is_ok());
     assert!(checkpoint.locally_recoverable());
 
-    assert_eq!(
-        checkpoint.eligibility(),
-        CheckpointEligibility::Eligible
-    );
+    assert_eq!(checkpoint.eligibility(), CheckpointEligibility::Eligible);
 
-    assert_eq!(
-        checkpoint.lifecycle,
-        CheckpointLifecycle::Committed
-    );
+    assert_eq!(checkpoint.lifecycle, CheckpointLifecycle::Committed);
 
     assert_eq!(
         checkpoint.authorization,
@@ -707,10 +661,8 @@ fn provider_snapshot_is_not_assumed_to_be_generic_replay() {
     request.state_kind = CheckpointStateKind::SupportedQuantumSnapshot;
     request.restore_semantics = RestoreSemantics::ProviderSnapshot;
     request.payload = CheckpointPayload {
-        location: CheckpointPayloadLocation::provider_managed(
-            "provider-snapshot",
-        )
-        .expect("provider reference must be valid"),
+        location: CheckpointPayloadLocation::provider_managed("provider-snapshot")
+            .expect("provider reference must be valid"),
         ..test_payload()
     };
 
@@ -723,9 +675,7 @@ fn provider_snapshot_is_not_assumed_to_be_generic_replay() {
         CheckpointEligibility::RequiresTargetSupport
     );
 
-    assert!(
-        checkpoint.boundary.is_provider_snapshot()
-    );
+    assert!(checkpoint.boundary.is_provider_snapshot());
 }
 
 // ============================================================================
@@ -762,21 +712,21 @@ fn mismatched_program_provenance_is_rejected() {
 
 #[test]
 fn expiration_before_creation_is_rejected() {
-    let created =
-        CheckpointTimestamp::new(100, 0).expect("timestamp must be valid");
+    let created = CheckpointTimestamp::new(100, 0).expect("timestamp must be valid");
 
-    let expired =
-        CheckpointTimestamp::new(99, 0).expect("timestamp must be valid");
+    let expired = CheckpointTimestamp::new(99, 0).expect("timestamp must be valid");
 
     let mut request = program_start_request();
     request.expires_at = Some(expired);
 
-    assert!(request.validate().is_err());
+    // Committing at a creation time after the expiry is refused.
+    assert!(program_start_request_expiring(expired)
+        .commit(created)
+        .is_err());
 
     let checkpoint = Checkpoint {
-        schema_id:
-            crate::quantum::resilience::checkpoint::checkpoint::CHECKPOINT_SCHEMA_ID
-                .to_owned(),
+        schema_id: crate::quantum::resilience::checkpoint::checkpoint::CHECKPOINT_SCHEMA_ID
+            .to_owned(),
         schema_version:
             crate::quantum::resilience::checkpoint::checkpoint::CHECKPOINT_SCHEMA_VERSION,
         checkpoint_id: request.checkpoint_id,
@@ -803,21 +753,18 @@ fn expiration_before_creation_is_rejected() {
 fn non_expiring_checkpoint_is_never_expired() {
     let checkpoint = create_program_start_checkpoint();
 
-    let now =
-        CheckpointTimestamp::new(i64::MAX, 999_999_999)
-            .expect("maximum representable test timestamp must be valid");
+    let now = CheckpointTimestamp::new(i64::MAX, 999_999_999)
+        .expect("maximum representable test timestamp must be valid");
 
-    assert!(
-        !checkpoint
-            .is_expired_at(now)
-            .expect("expiration check must succeed")
-    );
+    assert!(!checkpoint
+        .is_expired_at(now)
+        .expect("expiration check must succeed"));
 }
 
 #[test]
 fn expiration_boundary_is_not_expired_at_exact_expiration() {
-    let expiration =
-        CheckpointTimestamp::new(100, 0).expect("timestamp must be valid");
+    // Expiry must fall after creation (`test_timestamp` is at 1,000 s).
+    let expiration = CheckpointTimestamp::new(2_000, 0).expect("timestamp must be valid");
 
     let mut request = program_start_request();
     request.expires_at = Some(expiration);
@@ -826,20 +773,15 @@ fn expiration_boundary_is_not_expired_at_exact_expiration() {
         .commit(test_timestamp())
         .expect("checkpoint must be created");
 
-    assert!(
-        !checkpoint
-            .is_expired_at(expiration)
-            .expect("expiration check must succeed")
-    );
+    assert!(!checkpoint
+        .is_expired_at(expiration)
+        .expect("expiration check must succeed"));
 
-    let later =
-        CheckpointTimestamp::new(101, 0).expect("timestamp must be valid");
+    let later = CheckpointTimestamp::new(2_000, 1).expect("timestamp must be valid");
 
-    assert!(
-        checkpoint
-            .is_expired_at(later)
-            .expect("expiration check must succeed")
-    );
+    assert!(checkpoint
+        .is_expired_at(later)
+        .expect("expiration check must succeed"));
 }
 
 // ============================================================================
@@ -862,10 +804,7 @@ fn revoked_checkpoint_is_not_locally_recoverable() {
     checkpoint.authorization = CheckpointAuthorization::Revoked;
 
     assert!(!checkpoint.locally_recoverable());
-    assert_eq!(
-        checkpoint.eligibility(),
-        CheckpointEligibility::Ineligible
-    );
+    assert_eq!(checkpoint.eligibility(), CheckpointEligibility::Ineligible);
 }
 
 #[test]
@@ -875,10 +814,7 @@ fn retired_checkpoint_is_not_locally_recoverable() {
     checkpoint.lifecycle = CheckpointLifecycle::Retired;
 
     assert!(!checkpoint.locally_recoverable());
-    assert_eq!(
-        checkpoint.eligibility(),
-        CheckpointEligibility::Ineligible
-    );
+    assert_eq!(checkpoint.eligibility(), CheckpointEligibility::Ineligible);
 }
 
 #[test]
@@ -900,18 +836,14 @@ fn lifecycle_transition_rejects_invalid_transition() {
 fn lifecycle_transition_revoke_changes_authorization() {
     let checkpoint = create_program_start_checkpoint();
 
-    let revoked =
-        crate::quantum::resilience::checkpoint::checkpoint::transition(
-            &checkpoint,
-            crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Revoke,
-        )
-        .expect("committed checkpoint must be revocable");
+    let revoked = crate::quantum::resilience::checkpoint::checkpoint::transition(
+        &checkpoint,
+        crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Revoke,
+    )
+    .expect("committed checkpoint must be revocable");
 
     assert_eq!(revoked.lifecycle, CheckpointLifecycle::Revoked);
-    assert_eq!(
-        revoked.authorization,
-        CheckpointAuthorization::Revoked
-    );
+    assert_eq!(revoked.authorization, CheckpointAuthorization::Revoked);
     assert!(!revoked.locally_recoverable());
 }
 
@@ -919,19 +851,17 @@ fn lifecycle_transition_revoke_changes_authorization() {
 fn lifecycle_transition_retire_is_only_valid_after_revoke() {
     let checkpoint = create_program_start_checkpoint();
 
-    let revoked =
-        crate::quantum::resilience::checkpoint::checkpoint::transition(
-            &checkpoint,
-            crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Revoke,
-        )
-        .expect("checkpoint must be revocable");
+    let revoked = crate::quantum::resilience::checkpoint::checkpoint::transition(
+        &checkpoint,
+        crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Revoke,
+    )
+    .expect("checkpoint must be revocable");
 
-    let retired =
-        crate::quantum::resilience::checkpoint::checkpoint::transition(
-            &revoked,
-            crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Retire,
-        )
-        .expect("revoked checkpoint must be retireable");
+    let retired = crate::quantum::resilience::checkpoint::checkpoint::transition(
+        &revoked,
+        crate::quantum::resilience::checkpoint::checkpoint::CheckpointTransition::Retire,
+    )
+    .expect("revoked checkpoint must be retireable");
 
     assert_eq!(retired.lifecycle, CheckpointLifecycle::Retired);
 }
@@ -969,8 +899,7 @@ fn checkpoint_rejects_future_schema_version() {
     let mut checkpoint = create_program_start_checkpoint();
 
     checkpoint.schema_version =
-        crate::quantum::resilience::checkpoint::checkpoint::CHECKPOINT_SCHEMA_VERSION
-            + 1;
+        crate::quantum::resilience::checkpoint::checkpoint::CHECKPOINT_SCHEMA_VERSION + 1;
 
     assert!(matches!(
         checkpoint.validate(),
@@ -1002,21 +931,14 @@ fn storage_version_rejects_empty_value() {
 
 #[test]
 fn storage_object_reference_preserves_opaque_identity() {
-    let namespace =
-        StorageNamespace::new("checkpoint-test")
-            .expect("namespace must be valid");
+    let namespace = StorageNamespace::new("checkpoint-test").expect("namespace must be valid");
 
-    let object =
-        StorageObjectId::new("object-opaque-id")
-            .expect("object ID must be valid");
+    let object = StorageObjectId::new("object-opaque-id").expect("object ID must be valid");
 
-    let version =
-        StorageVersion::new("generation-opaque-id")
-            .expect("version must be valid");
+    let version = StorageVersion::new("generation-opaque-id").expect("version must be valid");
 
-    let reference =
-        StorageObjectReference::new(namespace.clone(), object.clone())
-            .with_version(version.clone());
+    let reference = StorageObjectReference::new(namespace.clone(), object.clone())
+        .with_version(version.clone());
 
     assert_eq!(reference.namespace, namespace);
     assert_eq!(reference.object_id, object);
@@ -1050,7 +972,8 @@ fn manifest_can_reference_checkpoint_artifacts_without_payload_bytes() {
     assert_eq!(manifest.artifact_count(), 1);
     assert!(!manifest.is_empty());
     assert_eq!(
-        manifest.artifact(&checkpoint.payload.artifact_id)
+        manifest
+            .artifact(&checkpoint.payload.artifact_id)
             .expect("artifact must be discoverable")
             .role,
         ManifestArtifactRole::ProgramRepresentation
@@ -1122,10 +1045,7 @@ fn manifest_can_use_sparse_large_sequence_numbers() {
     )
     .expect("manifest must support sparse sequence values");
 
-    assert_eq!(
-        manifest.artifacts()[1].sequence,
-        u64::MAX
-    );
+    assert_eq!(manifest.artifacts()[1].sequence, u64::MAX);
 }
 
 #[test]
@@ -1153,11 +1073,7 @@ fn manifest_lineage_rejects_self_reference() {
 
 #[test]
 fn manifest_schema_version_is_explicit() {
-    assert!(
-        ManifestSchemaVersion::CURRENT.compatible_major(
-            ManifestSchemaVersion::CURRENT
-        )
-    );
+    assert!(ManifestSchemaVersion::CURRENT.compatible_major(ManifestSchemaVersion::CURRENT));
 
     assert_eq!(
         ManifestSchemaVersion::CURRENT.major,
@@ -1170,8 +1086,8 @@ fn manifest_metadata_is_deterministically_ordered() {
     let checkpoint = create_program_start_checkpoint();
 
     let mut metadata = BTreeMap::new();
-    metadata.insert("z".to_owned(), "last".to_owned());
-    metadata.insert("a".to_owned(), "first".to_owned());
+    let _ = metadata.insert("z".to_owned(), "last".to_owned());
+    let _ = metadata.insert("a".to_owned(), "first".to_owned());
 
     let mut manifest = CheckpointManifest::new(
         manifest_id("manifest-metadata"),
@@ -1182,17 +1098,14 @@ fn manifest_metadata_is_deterministically_ordered() {
     .expect("manifest must be constructible");
 
     for (key, value) in metadata {
-        manifest
+        let _ = manifest
             .insert_metadata(key, value)
             .expect("draft manifest must accept metadata");
     }
 
     let keys = manifest.metadata.keys().cloned().collect::<Vec<_>>();
 
-    assert_eq!(
-        keys,
-        vec!["a".to_owned(), "z".to_owned()]
-    );
+    assert_eq!(keys, vec!["a".to_owned(), "z".to_owned()]);
 }
 
 // ============================================================================
@@ -1203,15 +1116,11 @@ fn manifest_metadata_is_deterministically_ordered() {
 fn checkpoint_is_json_serializable() {
     let checkpoint = create_program_start_checkpoint();
 
-    let encoded =
-        serde_json::to_string(&checkpoint)
-            .expect("checkpoint must serialize");
+    let encoded = serde_json::to_string(&checkpoint).expect("checkpoint must serialize");
 
     assert!(!encoded.is_empty());
 
-    let decoded: Checkpoint =
-        serde_json::from_str(&encoded)
-            .expect("checkpoint must deserialize");
+    let decoded: Checkpoint = serde_json::from_str(&encoded).expect("checkpoint must deserialize");
 
     assert_eq!(checkpoint, decoded);
 }
@@ -1220,13 +1129,9 @@ fn checkpoint_is_json_serializable() {
 fn checkpoint_serialization_is_deterministic_for_identical_values() {
     let checkpoint = create_program_start_checkpoint();
 
-    let first =
-        serde_json::to_string(&checkpoint)
-            .expect("checkpoint must serialize");
+    let first = serde_json::to_string(&checkpoint).expect("checkpoint must serialize");
 
-    let second =
-        serde_json::to_string(&checkpoint)
-            .expect("checkpoint must serialize");
+    let second = serde_json::to_string(&checkpoint).expect("checkpoint must serialize");
 
     assert_eq!(first, second);
 }
@@ -1249,13 +1154,10 @@ fn manifest_is_json_serializable() {
     )
     .expect("manifest must be valid");
 
-    let encoded =
-        serde_json::to_string(&manifest)
-            .expect("manifest must serialize");
+    let encoded = serde_json::to_string(&manifest).expect("manifest must serialize");
 
     let decoded: CheckpointManifest =
-        serde_json::from_str(&encoded)
-            .expect("manifest must deserialize");
+        serde_json::from_str(&encoded).expect("manifest must deserialize");
 
     assert_eq!(manifest, decoded);
 }
@@ -1269,21 +1171,16 @@ fn unknown_quantum_state_cannot_be_accepted_as_checkpoint() {
     let mut request = program_start_request();
 
     request.state_kind = CheckpointStateKind::Unknown;
-    request.boundary =
-        CheckpointBoundary::ProviderSupportedSnapshot;
-    request.restore_semantics =
-        RestoreSemantics::ProviderSnapshot;
+    request.boundary = CheckpointBoundary::ProviderSupportedSnapshot;
+    request.restore_semantics = RestoreSemantics::ProviderSnapshot;
 
     request.payload = CheckpointPayload {
-        location: CheckpointPayloadLocation::provider_managed(
-            "opaque-provider-state",
-        )
-        .expect("reference must be valid"),
+        location: CheckpointPayloadLocation::provider_managed("opaque-provider-state")
+            .expect("reference must be valid"),
         ..test_payload()
     };
 
-    let result =
-        DefaultCheckpointFactory.create_checkpoint(request);
+    let result = DefaultCheckpointFactory.create_checkpoint(request);
 
     assert!(result.is_err());
 }
@@ -1292,18 +1189,13 @@ fn unknown_quantum_state_cannot_be_accepted_as_checkpoint() {
 fn supported_quantum_snapshot_requires_explicit_restore_semantics() {
     let mut request = program_start_request();
 
-    request.boundary =
-        CheckpointBoundary::ProviderSupportedSnapshot;
-    request.state_kind =
-        CheckpointStateKind::SupportedQuantumSnapshot;
-    request.restore_semantics =
-        RestoreSemantics::Replay;
+    request.boundary = CheckpointBoundary::ProviderSupportedSnapshot;
+    request.state_kind = CheckpointStateKind::SupportedQuantumSnapshot;
+    request.restore_semantics = RestoreSemantics::Replay;
 
     request.payload = CheckpointPayload {
-        location: CheckpointPayloadLocation::provider_managed(
-            "provider-snapshot",
-        )
-        .expect("reference must be valid"),
+        location: CheckpointPayloadLocation::provider_managed("provider-snapshot")
+            .expect("reference must be valid"),
         ..test_payload()
     };
 
@@ -1340,21 +1232,23 @@ fn generated_qubit_scope_has_no_fixed_machine_width_assumption() {
 
 #[test]
 fn empty_explicit_resource_scope_is_supported_without_inventing_qubits() {
-    let logical =
-        CheckpointResourceScope::logical_qubits([])
-            .expect("empty logical scope must be representable");
+    let logical = CheckpointResourceScope::logical_qubits([])
+        .expect("empty logical scope must be representable");
 
-    let physical =
-        CheckpointResourceScope::physical_qubits([])
-            .expect("empty physical scope must be representable");
+    let physical = CheckpointResourceScope::physical_qubits([])
+        .expect("empty physical scope must be representable");
 
     assert_eq!(
-        logical.qubits().expect("logical scope must expose collection"),
+        logical
+            .qubits()
+            .expect("logical scope must expose collection"),
         &[]
     );
 
     assert_eq!(
-        physical.qubits().expect("physical scope must expose collection"),
+        physical
+            .qubits()
+            .expect("physical scope must expose collection"),
         &[]
     );
 }
@@ -1365,43 +1259,22 @@ fn empty_explicit_resource_scope_is_supported_without_inventing_qubits() {
 
 #[test]
 fn provider_snapshot_boundary_is_target_dependent() {
-    assert!(
-        CheckpointBoundary::ProviderSupportedSnapshot
-            .requires_explicit_restore_support()
-    );
+    assert!(CheckpointBoundary::ProviderSupportedSnapshot.requires_explicit_restore_support());
 
-    assert!(
-        CheckpointBoundary::LogicalQec
-            .requires_explicit_restore_support()
-    );
+    assert!(CheckpointBoundary::LogicalQec.requires_explicit_restore_support());
 
-    assert!(
-        !CheckpointBoundary::ProgramStart
-            .requires_explicit_restore_support()
-    );
+    assert!(!CheckpointBoundary::ProgramStart.requires_explicit_restore_support());
 }
 
 #[test]
 fn restore_semantics_report_target_dependencies() {
-    assert!(
-        RestoreSemantics::ProviderSnapshot
-            .requires_target_support()
-    );
+    assert!(RestoreSemantics::ProviderSnapshot.requires_target_support());
 
-    assert!(
-        RestoreSemantics::LogicalQecState
-            .requires_target_support()
-    );
+    assert!(RestoreSemantics::LogicalQecState.requires_target_support());
 
-    assert!(
-        RestoreSemantics::RuntimeSnapshot
-            .requires_target_support()
-    );
+    assert!(RestoreSemantics::RuntimeSnapshot.requires_target_support());
 
-    assert!(
-        !RestoreSemantics::Replay
-            .requires_target_support()
-    );
+    assert!(!RestoreSemantics::Replay.requires_target_support());
 }
 
 // ============================================================================
@@ -1410,54 +1283,51 @@ fn restore_semantics_report_target_dependencies() {
 
 #[test]
 fn validation_context_requires_ir_schema() {
-    let context =
-        crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
-            execution_id: execution_id("execution"),
-            program_id: program_id("program"),
-            ir_schema_version: String::new(),
-            target_id: TargetId::new("target").expect("target must be valid"),
-            capability_fingerprint: "capability".to_owned(),
-            restoration_supported: true,
-            provider_snapshot_supported: false,
-            logical_qec_supported: false,
-            runtime_reconstruction_supported: true,
-        };
+    let context = crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
+        execution_id: execution_id("execution"),
+        program_id: program_id("program"),
+        ir_schema_version: String::new(),
+        target_id: TargetId::new("target").expect("target must be valid"),
+        capability_fingerprint: "capability".to_owned(),
+        restoration_supported: true,
+        provider_snapshot_supported: false,
+        logical_qec_supported: false,
+        runtime_reconstruction_supported: true,
+    };
 
     assert!(context.validate().is_err());
 }
 
 #[test]
 fn validation_context_requires_capability_fingerprint() {
-    let context =
-        crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
-            execution_id: execution_id("execution"),
-            program_id: program_id("program"),
-            ir_schema_version: "zamani.ir.v1".to_owned(),
-            target_id: TargetId::new("target").expect("target must be valid"),
-            capability_fingerprint: String::new(),
-            restoration_supported: true,
-            provider_snapshot_supported: false,
-            logical_qec_supported: false,
-            runtime_reconstruction_supported: true,
-        };
+    let context = crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
+        execution_id: execution_id("execution"),
+        program_id: program_id("program"),
+        ir_schema_version: "zamani.ir.v1".to_owned(),
+        target_id: TargetId::new("target").expect("target must be valid"),
+        capability_fingerprint: String::new(),
+        restoration_supported: true,
+        provider_snapshot_supported: false,
+        logical_qec_supported: false,
+        runtime_reconstruction_supported: true,
+    };
 
     assert!(context.validate().is_err());
 }
 
 #[test]
 fn validation_context_rejects_unsupported_restoration() {
-    let context =
-        crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
-            execution_id: execution_id("execution"),
-            program_id: program_id("program"),
-            ir_schema_version: "zamani.ir.v1".to_owned(),
-            target_id: TargetId::new("target").expect("target must be valid"),
-            capability_fingerprint: "capability".to_owned(),
-            restoration_supported: false,
-            provider_snapshot_supported: false,
-            logical_qec_supported: false,
-            runtime_reconstruction_supported: false,
-        };
+    let context = crate::quantum::resilience::checkpoint::checkpoint::CheckpointValidationContext {
+        execution_id: execution_id("execution"),
+        program_id: program_id("program"),
+        ir_schema_version: "zamani.ir.v1".to_owned(),
+        target_id: TargetId::new("target").expect("target must be valid"),
+        capability_fingerprint: "capability".to_owned(),
+        restoration_supported: false,
+        provider_snapshot_supported: false,
+        logical_qec_supported: false,
+        runtime_reconstruction_supported: false,
+    };
 
     assert!(matches!(
         context.validate(),
@@ -1495,9 +1365,7 @@ fn only_draft_manifest_is_mutable() {
 fn checkpoint_does_not_encode_provider_identity() {
     let checkpoint = create_program_start_checkpoint();
 
-    let encoded =
-        serde_json::to_string(&checkpoint)
-            .expect("checkpoint must serialize");
+    let encoded = serde_json::to_string(&checkpoint).expect("checkpoint must serialize");
 
     assert!(!encoded.contains("IBM"));
     assert!(!encoded.contains("AWS"));
@@ -1522,10 +1390,7 @@ fn checkpoint_does_not_require_physical_qubit_enumeration_for_execution_scope() 
 fn checkpoint_preserves_full_provenance_chain_fields() {
     let checkpoint = create_program_start_checkpoint();
 
-    assert_eq!(
-        checkpoint.provenance.ir_schema_version,
-        "zamani.ir.v1"
-    );
+    assert_eq!(checkpoint.provenance.ir_schema_version, "zamani.ir.v1");
 
     assert_eq!(
         checkpoint.provenance.program_fingerprint,
@@ -1533,42 +1398,27 @@ fn checkpoint_preserves_full_provenance_chain_fields() {
     );
 
     assert_eq!(
-        checkpoint
-            .provenance
-            .compilation_fingerprint
-            .as_deref(),
+        checkpoint.provenance.compilation_fingerprint.as_deref(),
         Some("compilation-fingerprint")
     );
 
     assert_eq!(
-        checkpoint
-            .provenance
-            .routing_fingerprint
-            .as_deref(),
+        checkpoint.provenance.routing_fingerprint.as_deref(),
         Some("routing-fingerprint")
     );
 
     assert_eq!(
-        checkpoint
-            .provenance
-            .scheduling_fingerprint
-            .as_deref(),
+        checkpoint.provenance.scheduling_fingerprint.as_deref(),
         Some("scheduling-fingerprint")
     );
 
     assert_eq!(
-        checkpoint
-            .provenance
-            .optimization_fingerprint
-            .as_deref(),
+        checkpoint.provenance.optimization_fingerprint.as_deref(),
         Some("optimization-fingerprint")
     );
 
     assert_eq!(
-        checkpoint
-            .provenance
-            .qec_fingerprint
-            .as_deref(),
+        checkpoint.provenance.qec_fingerprint.as_deref(),
         Some("qec-fingerprint")
     );
 }
@@ -1577,18 +1427,12 @@ fn checkpoint_preserves_full_provenance_chain_fields() {
 fn checkpoint_payload_integrity_metadata_is_not_storage_implementation() {
     let checkpoint = create_program_start_checkpoint();
 
-    assert_eq!(
-        checkpoint.payload.integrity.algorithm,
-        "test-integrity"
-    );
+    assert_eq!(checkpoint.payload.integrity.algorithm, "test-integrity");
+
+    assert_eq!(checkpoint.payload.integrity.digest, "test-digest");
 
     assert_eq!(
-        checkpoint.payload.integrity.digest,
-        "test-digest"
-    );
-
-    assert!(
-        checkpoint.payload.location
-            == CheckpointPayloadLocation::Reconstructible
+        checkpoint.payload.location,
+        CheckpointPayloadLocation::Reconstructible
     );
 }

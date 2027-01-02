@@ -1,6 +1,6 @@
-//! OpenQASM 3 standard-library gate catalogue.
+//! `OpenQASM` 3 standard-library gate catalogue.
 //!
-//! This module is the single source of truth for the OpenQASM 3
+//! This module is the single source of truth for the `OpenQASM` 3
 //! `stdgates.inc` namespace as understood by the Zamani frontend.
 //!
 //! # Architectural boundary
@@ -30,11 +30,11 @@
 //! canonical quantum::ir::GateKind
 //! ```
 //!
-//! This module owns only the OpenQASM standard-library catalogue.
+//! This module owns only the `OpenQASM` standard-library catalogue.
 //!
 //! It deliberately does NOT:
 //!
-//! - parse OpenQASM;
+//! - parse `OpenQASM`;
 //! - resolve arbitrary include files;
 //! - access the filesystem;
 //! - access the network;
@@ -51,45 +51,45 @@
 //!
 //! # Standard-library boundary
 //!
-//! OpenQASM 3 has a standard include file named:
+//! `OpenQASM` 3 has a standard include file named:
 //!
 //! ```text
 //! include "stdgates.inc";
 //! ```
 //!
-//! The standard library is versioned with OpenQASM itself. Therefore this
+//! The standard library is versioned with `OpenQASM` itself. Therefore this
 //! catalogue must never claim that an entry is available merely because a
 //! future language version happens to have a greater numeric version.
 //!
-//! The current production baseline is OpenQASM 3.0 and 3.1.
+//! The current production baseline is `OpenQASM` 3.0 and 3.1.
 //!
 //! # Important distinction
 //!
 //! A gate can be:
 //!
-//! 1. a real OpenQASM standard-library gate;
+//! 1. a real `OpenQASM` standard-library gate;
 //! 2. directly representable by the current Zamani Quantum IR;
 //! 3. syntactically/semantically valid but unsupported by the current IR.
 //!
 //! These are deliberately separate concepts.
 //!
-//! For example, `sx`, `cp`, and `cu` are real OpenQASM standard-library
+//! For example, `sx`, `cp`, and `cu` are real `OpenQASM` standard-library
 //! gates, but the current Zamani IR does not have corresponding canonical
 //! `GateKind` variants. They therefore remain visible in this catalogue and
 //! return `StandardGateLowering::Unsupported`.
 //!
 //! They must NOT be silently decomposed into other gates here.
 //!
-//! # OpenQASM built-ins are intentionally excluded
+//! # `OpenQASM` built-ins are intentionally excluded
 //!
-//! `U` and `gphase` are OpenQASM language built-ins rather than entries of
+//! `U` and `gphase` are `OpenQASM` language built-ins rather than entries of
 //! `stdgates.inc`. They therefore do not belong in [`STANDARD_GATES`].
 //!
-//! The OpenQASM validator already treats these as language-level constructs.
+//! The `OpenQASM` validator already treats these as language-level constructs.
 //!
 //! # Compatibility aliases
 //!
-//! The OpenQASM 3 standard library also carries several OpenQASM 2
+//! The `OpenQASM` 3 standard library also carries several `OpenQASM` 2
 //! compatibility aliases:
 //!
 //! - `CX`
@@ -105,15 +105,15 @@
 //!
 //! # Version policy
 //!
-//! Every entry currently has an introduction version of OpenQASM 3.0 because
+//! Every entry currently has an introduction version of `OpenQASM` 3.0 because
 //! the current standard library entries in this catalogue were introduced in
-//! OpenQASM 3.0.
+//! `OpenQASM` 3.0.
 //!
 //! `available_in()` deliberately rejects:
 //!
-//! - OpenQASM 2.x;
-//! - unknown future OpenQASM 3.x versions;
-//! - OpenQASM 4.x and later.
+//! - `OpenQASM` 2.x;
+//! - unknown future `OpenQASM` 3.x versions;
+//! - `OpenQASM` 4.x and later.
 //!
 //! This prevents the dangerous assumption that a future language version has
 //! exactly the same standard-library namespace.
@@ -127,11 +127,11 @@
 //!
 //! # Specification
 //!
-//! The catalogue follows the OpenQASM 3 standard-library specification:
+//! The catalogue follows the `OpenQASM` 3 standard-library specification:
 //!
 //! <https://openqasm.com/language/standard_library.html>
 //!
-//! The OpenQASM specification defines `stdgates.inc` as the standard library
+//! The `OpenQASM` specification defines `stdgates.inc` as the standard library
 //! and requires implementations to make available exactly the gates belonging
 //! to the selected language version.
 //!
@@ -158,20 +158,20 @@
 //! Future format frontends must not depend on this module.
 //!
 //! This file is therefore independently completable and frozen as the
-//! OpenQASM standard-library contract.
+//! `OpenQASM` standard-library contract.
 
 use crate::quantum::ir::GateKind;
 
-/// Canonical OpenQASM standard-library include name.
+/// Canonical `OpenQASM` standard-library include name.
 pub const STANDARD_LIBRARY_INCLUDE: &str = "stdgates.inc";
 
-/// OpenQASM major version implemented by this catalogue.
+/// `OpenQASM` major version implemented by this catalogue.
 pub const OPENQASM_MAJOR_VERSION: u16 = 3;
 
-/// First supported OpenQASM minor version.
+/// First supported `OpenQASM` minor version.
 pub const OPENQASM_MIN_MINOR_VERSION: u16 = 0;
 
-/// Last OpenQASM minor version for which this catalogue has an explicit
+/// Last `OpenQASM` minor version for which this catalogue has an explicit
 /// standard-library definition.
 pub const OPENQASM_MAX_MINOR_VERSION: u16 = 1;
 
@@ -187,17 +187,17 @@ pub const STANDARD_LIBRARY_MAX_MAJOR: u16 = 3;
 /// Maximum language minor version represented by this catalogue.
 pub const STANDARD_LIBRARY_MAX_MINOR: u16 = 1;
 
-/// Describes how an OpenQASM standard-library gate maps into the canonical
+/// Describes how an `OpenQASM` standard-library gate maps into the canonical
 /// Zamani Quantum IR.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum StandardGateLowering {
-    /// The OpenQASM operation has a directly corresponding canonical IR gate.
+    /// The `OpenQASM` operation has a directly corresponding canonical IR gate.
     ///
     /// This does not imply that the importer may ignore other semantic
     /// properties such as parameters, operands, modifiers, or global phase.
     Direct(GateKind),
 
-    /// The operation is part of the OpenQASM standard library but the current
+    /// The operation is part of the `OpenQASM` standard library but the current
     /// canonical IR has no semantically equivalent operation.
     ///
     /// The reason is static and machine-readable. Source spans and diagnostic
@@ -232,12 +232,12 @@ impl StandardGateLowering {
     }
 }
 
-/// Immutable description of one OpenQASM standard-library gate.
+/// Immutable description of one `OpenQASM` standard-library gate.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct StandardGate {
-    /// Exact OpenQASM source spelling.
+    /// Exact `OpenQASM` source spelling.
     ///
-    /// OpenQASM identifiers are case-sensitive.
+    /// `OpenQASM` identifiers are case-sensitive.
     name: &'static str,
 
     /// Canonical standard-library spelling.
@@ -251,10 +251,10 @@ pub struct StandardGate {
     /// Number of source-level parameters.
     parameter_count: usize,
 
-    /// First OpenQASM major version containing this entry.
+    /// First `OpenQASM` major version containing this entry.
     introduced_major: u16,
 
-    /// First OpenQASM minor version containing this entry.
+    /// First `OpenQASM` minor version containing this entry.
     introduced_minor: u16,
 
     /// Canonical IR lowering capability.
@@ -283,7 +283,7 @@ impl StandardGate {
         }
     }
 
-    /// Exact OpenQASM spelling.
+    /// Exact `OpenQASM` spelling.
     #[must_use]
     pub const fn name(self) -> &'static str {
         self.name
@@ -307,13 +307,13 @@ impl StandardGate {
         self.parameter_count
     }
 
-    /// First OpenQASM major version containing the gate.
+    /// First `OpenQASM` major version containing the gate.
     #[must_use]
     pub const fn introduced_major(self) -> u16 {
         self.introduced_major
     }
 
-    /// First OpenQASM minor version containing the gate.
+    /// First `OpenQASM` minor version containing the gate.
     #[must_use]
     pub const fn introduced_minor(self) -> u16 {
         self.introduced_minor
@@ -345,7 +345,7 @@ impl StandardGate {
     }
 
     /// Returns whether this entry is available in the explicitly supported
-    /// OpenQASM language version.
+    /// `OpenQASM` language version.
     ///
     /// Future language versions are rejected until their standard-library
     /// contents have been explicitly audited and added to this catalogue.
@@ -363,10 +363,10 @@ impl StandardGate {
     }
 }
 
-/// Complete OpenQASM 3.0/3.1 `stdgates.inc` catalogue.
+/// Complete `OpenQASM` 3.0/3.1 `stdgates.inc` catalogue.
 ///
 /// The entries correspond to the standard-library namespace, not to every
-/// quantum operation understood by OpenQASM itself.
+/// quantum operation understood by `OpenQASM` itself.
 ///
 /// In particular, the following are deliberately NOT present here:
 ///
@@ -378,7 +378,7 @@ impl StandardGate {
 /// - `delay` — language operation.
 ///
 /// Those constructs belong to the AST/semantic layer and are handled by the
-/// appropriate OpenQASM frontend modules.
+/// appropriate `OpenQASM` frontend modules.
 ///
 /// The catalogue is intentionally kept as a static table:
 ///
@@ -717,9 +717,9 @@ pub const fn all() -> &'static [StandardGate] {
     STANDARD_GATES
 }
 
-/// Looks up an exact, case-sensitive OpenQASM standard-library name.
+/// Looks up an exact, case-sensitive `OpenQASM` standard-library name.
 ///
-/// OpenQASM identifiers are case-sensitive:
+/// `OpenQASM` identifiers are case-sensitive:
 ///
 /// ```text
 /// cx  != CX
@@ -779,7 +779,7 @@ pub fn unsupported() -> Vec<StandardGate> {
 }
 
 /// Returns whether the named entry belongs to `stdgates.inc` for the supplied
-/// explicitly supported OpenQASM language version.
+/// explicitly supported `OpenQASM` language version.
 ///
 /// Unknown future versions return `false`.
 #[must_use]
@@ -820,6 +820,10 @@ pub fn is_alias(name: &str) -> bool {
 /// Returns whether the supplied version is explicitly supported by this
 /// standard-library catalogue.
 #[must_use]
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 pub const fn is_supported_language_version(major: u16, minor: u16) -> bool {
     major == OPENQASM_MAJOR_VERSION
         && minor >= OPENQASM_MIN_MINOR_VERSION
@@ -868,9 +872,8 @@ pub fn catalogue_is_consistent() -> bool {
             return false;
         }
 
-        let canonical = match lookup(gate.canonical_name()) {
-            Some(value) => value,
-            None => return false,
+        let Some(canonical) = lookup(gate.canonical_name()) else {
+            return false;
         };
 
         if canonical.canonical_name() != gate.canonical_name() {
@@ -941,7 +944,7 @@ mod tests {
 
     #[test]
     fn catalogue_is_consistent() {
-        assert!(catalogue_is_consistent());
+        assert!(super::catalogue_is_consistent());
     }
 
     #[test]
@@ -970,38 +973,9 @@ mod tests {
     #[test]
     fn official_standard_library_members_are_present() {
         let expected = [
-            "p",
-            "x",
-            "y",
-            "z",
-            "h",
-            "s",
-            "sdg",
-            "t",
-            "tdg",
-            "sx",
-            "rx",
-            "ry",
-            "rz",
-            "cx",
-            "cy",
-            "cz",
-            "cp",
-            "crx",
-            "cry",
-            "crz",
-            "ch",
-            "cu",
-            "swap",
-            "ccx",
-            "cswap",
-            "CX",
-            "phase",
-            "cphase",
-            "id",
-            "u1",
-            "u2",
-            "u3",
+            "p", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "sx", "rx", "ry", "rz", "cx", "cy",
+            "cz", "cp", "crx", "cry", "crz", "ch", "cu", "swap", "ccx", "cswap", "CX", "phase",
+            "cphase", "id", "u1", "u2", "u3",
         ];
 
         for name in expected {
@@ -1065,14 +1039,9 @@ mod tests {
         ];
 
         for (name, qubits, parameters) in expected {
-            let gate = lookup(name)
-                .unwrap_or_else(|| panic!("missing standard gate: {name}"));
+            let gate = lookup(name).unwrap_or_else(|| panic!("missing standard gate: {name}"));
 
-            assert_eq!(
-                gate.qubit_count(),
-                qubits,
-                "wrong qubit count for {name}"
-            );
+            assert_eq!(gate.qubit_count(), qubits, "wrong qubit count for {name}");
 
             assert_eq!(
                 gate.parameter_count(),
@@ -1084,11 +1053,7 @@ mod tests {
 
     #[test]
     fn canonical_aliases_resolve_correctly() {
-        let aliases = [
-            ("CX", "cx"),
-            ("phase", "p"),
-            ("cphase", "cp"),
-        ];
+        let aliases = [("CX", "cx"), ("phase", "p"), ("cphase", "cp")];
 
         for (source, canonical) in aliases {
             let gate = lookup(source).expect("alias must exist");
@@ -1096,8 +1061,7 @@ mod tests {
             assert_eq!(gate.canonical_name(), canonical);
             assert!(gate.is_alias());
 
-            let canonical_gate =
-                lookup_canonical(source).expect("canonical gate must exist");
+            let canonical_gate = lookup_canonical(source).expect("canonical gate must exist");
 
             assert_eq!(canonical_gate.name(), canonical);
             assert_eq!(canonical_gate.canonical_name(), canonical);
@@ -1156,13 +1120,9 @@ mod tests {
     #[test]
     fn unsupported_standard_gates_are_explicit() {
         for name in ["sx", "cp", "cu"] {
-            let gate =
-                lookup(name).expect("standard-library gate must exist");
+            let gate = lookup(name).expect("standard-library gate must exist");
 
-            assert!(
-                !gate.is_supported(),
-                "{name} must not be silently lowered"
-            );
+            assert!(!gate.is_supported(), "{name} must not be silently lowered");
 
             assert!(
                 gate.lowering().unsupported_reason().is_some(),
@@ -1250,22 +1210,18 @@ mod tests {
             .filter(|gate| !gate.is_supported())
             .count();
 
-        assert_eq!(
-            supported_count + unsupported_count,
-            STANDARD_GATES.len()
-        );
+        assert_eq!(supported_count + unsupported_count, STANDARD_GATES.len());
     }
 
     #[test]
     fn every_canonical_name_resolves_to_itself() {
         for gate in STANDARD_GATES {
-            let canonical = lookup(gate.canonical_name())
-                .unwrap_or_else(|| {
-                    panic!(
-                        "canonical name {} has no catalogue entry",
-                        gate.canonical_name()
-                    )
-                });
+            let canonical = lookup(gate.canonical_name()).unwrap_or_else(|| {
+                panic!(
+                    "canonical name {} has no catalogue entry",
+                    gate.canonical_name()
+                )
+            });
 
             assert_eq!(
                 canonical.canonical_name(),
@@ -1282,8 +1238,8 @@ mod tests {
                 continue;
             }
 
-            let canonical = lookup_canonical(gate.name())
-                .expect("alias must resolve to canonical entry");
+            let canonical =
+                lookup_canonical(gate.name()).expect("alias must resolve to canonical entry");
 
             if gate.is_supported() {
                 assert_eq!(

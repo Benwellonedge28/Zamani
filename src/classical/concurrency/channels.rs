@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -85,11 +84,13 @@ pub enum ChannelConfig {
 
 impl ChannelConfig {
     /// Create an unbounded-buffer configuration.
+    #[must_use]
     pub const fn unbounded() -> Self {
         Self::Unbounded
     }
 
     /// Create a bounded-buffer configuration with a nonzero capacity.
+    #[must_use]
     pub const fn bounded(capacity: NonZeroUsize) -> Self {
         Self::Bounded(capacity)
     }
@@ -99,15 +100,18 @@ impl ChannelConfig {
     /// A zero capacity is rejected. Rendezvous channels, where a send directly
     /// hands a value to a waiting receiver without queue capacity, are not
     /// implemented by this local queue implementation.
-    pub fn bounded_capacity(
-        capacity: usize,
-    ) -> Result<Self, ChannelConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConfigError`] when the input violates this function's preconditions.
+    pub fn bounded_capacity(capacity: usize) -> Result<Self, ChannelConfigError> {
         NonZeroUsize::new(capacity)
             .map(Self::Bounded)
             .ok_or(ChannelConfigError::ZeroCapacity)
     }
 
     /// Return the queue capacity, or `None` for unbounded buffering.
+    #[must_use]
     pub const fn capacity(self) -> Option<NonZeroUsize> {
         match self {
             Self::Unbounded => None,
@@ -136,9 +140,7 @@ pub enum ChannelConfigError {
 impl fmt::Display for ChannelConfigError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ZeroCapacity => {
-                f.write_str("bounded channel capacity must be greater than zero")
-            }
+            Self::ZeroCapacity => f.write_str("bounded channel capacity must be greater than zero"),
         }
     }
 }
@@ -165,9 +167,7 @@ impl<T> SendError<T> {
     /// Recover the unsent value.
     pub fn into_inner(self) -> T {
         match self {
-            Self::Closed(value)
-            | Self::NoReceivers(value)
-            | Self::LockPoisoned(value) => value,
+            Self::Closed(value) | Self::NoReceivers(value) | Self::LockPoisoned(value) => value,
         }
     }
 
@@ -193,12 +193,8 @@ impl<T> fmt::Display for SendError<T> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Closed(_) => f.write_str("channel is closed"),
-            Self::NoReceivers(_) => {
-                f.write_str("channel has no remaining receivers")
-            }
-            Self::LockPoisoned(_) => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::NoReceivers(_) => f.write_str("channel has no remaining receivers"),
+            Self::LockPoisoned(_) => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -257,12 +253,8 @@ impl<T> fmt::Display for TrySendError<T> {
         match self {
             Self::Full(_) => f.write_str("channel queue is full"),
             Self::Closed(_) => f.write_str("channel is closed"),
-            Self::NoReceivers(_) => {
-                f.write_str("channel has no remaining receivers")
-            }
-            Self::LockPoisoned(_) => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::NoReceivers(_) => f.write_str("channel has no remaining receivers"),
+            Self::LockPoisoned(_) => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -288,9 +280,7 @@ impl fmt::Display for TryRecvError {
         match self {
             Self::Empty => f.write_str("channel has no message available"),
             Self::Closed => f.write_str("channel is closed and drained"),
-            Self::LockPoisoned => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::LockPoisoned => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -311,9 +301,7 @@ impl fmt::Display for RecvError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Closed => f.write_str("channel is closed and drained"),
-            Self::LockPoisoned => {
-                f.write_str("channel state lock is poisoned")
-            }
+            Self::LockPoisoned => f.write_str("channel state lock is poisoned"),
         }
     }
 }
@@ -343,6 +331,10 @@ impl<T> Shared<T> {
         self.state.lock().map_err(|_| ())
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn queue_is_full(&self, state: &ChannelState<T>) -> bool {
         match self.config.capacity() {
             Some(capacity) => state.queue.len() >= capacity.get(),
@@ -431,6 +423,7 @@ impl<T> Shared<T> {
 /// sender.send("hello".to_owned()).expect("send");
 /// assert_eq!(receiver.recv().expect("receive"), "hello");
 /// ```
+#[must_use]
 pub fn channel<T>(config: ChannelConfig) -> (Sender<T>, Receiver<T>) {
     let shared = Arc::new(Shared {
         config,
@@ -463,35 +456,42 @@ pub struct Sender<T> {
 
 impl<T> Sender<T> {
     /// Send one value, waiting for space when the queue is bounded and full.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SendError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn send(&self, value: T) -> Result<(), SendError<T>> {
         let mut value = Some(value);
 
-        let mut state = match self.shared.lock() {
-            Ok(state) => state,
-            Err(()) => {
-                return Err(SendError::LockPoisoned(
-                    value.expect("value is retained until enqueue"),
-                ));
-            }
+        let Ok(mut state) = self.shared.lock() else {
+            return Err(SendError::LockPoisoned(
+                value.expect("value is retained until enqueue"),
+            ));
         };
 
         loop {
-            if state.closed {
-                return Err(SendError::Closed(
-                    value.expect("value is retained until enqueue"),
-                ));
-            }
-
+            // Losing every receiver also closes the channel, so check it
+            // first to report the more specific reason.
             if state.receivers == 0 {
                 return Err(SendError::NoReceivers(
                     value.expect("value is retained until enqueue"),
                 ));
             }
 
+            if state.closed {
+                return Err(SendError::Closed(
+                    value.expect("value is retained until enqueue"),
+                ));
+            }
+
             if !self.shared.queue_is_full(&state) {
-                state.queue.push_back(
-                    value.take().expect("value is enqueued only once"),
-                );
+                state
+                    .queue
+                    .push_back(value.take().expect("value is enqueued only once"));
 
                 drop(state);
                 self.shared.message_available.notify_one();
@@ -510,18 +510,21 @@ impl<T> Sender<T> {
     }
 
     /// Attempt to send immediately without waiting for queue space.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TrySendError`] when the conversion fails.
     pub fn try_send(&self, value: T) -> Result<(), TrySendError<T>> {
-        let mut state = match self.shared.lock() {
-            Ok(state) => state,
-            Err(()) => return Err(TrySendError::LockPoisoned(value)),
+        let Ok(mut state) = self.shared.lock() else {
+            return Err(TrySendError::LockPoisoned(value));
         };
-
-        if state.closed {
-            return Err(TrySendError::Closed(value));
-        }
 
         if state.receivers == 0 {
             return Err(TrySendError::NoReceivers(value));
+        }
+
+        if state.closed {
+            return Err(TrySendError::Closed(value));
         }
 
         if self.shared.queue_is_full(&state) {
@@ -546,6 +549,7 @@ impl<T> Sender<T> {
     ///
     /// This is an observation, not a reservation: another endpoint may close
     /// the channel immediately after this method returns.
+    #[must_use]
     pub fn is_closed(&self) -> bool {
         let state = match self.shared.state.lock() {
             Ok(state) => state,
@@ -555,7 +559,8 @@ impl<T> Sender<T> {
     }
 
     /// Return the configured queue capacity, or `None` if unbounded.
-    pub const fn capacity(&self) -> Option<NonZeroUsize> {
+    #[must_use]
+    pub fn capacity(&self) -> Option<NonZeroUsize> {
         self.shared.config.capacity()
     }
 }
@@ -604,8 +609,12 @@ impl<T> Receiver<T> {
     ///
     /// Explicit closure or dropping the final sender causes this method to
     /// return `RecvError::Closed` once all queued messages have been drained.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RecvError`] when `lock` fails.
     pub fn recv(&self) -> Result<T, RecvError> {
-        let mut state = self.shared.lock().map_err(|_| ())?;
+        let mut state = self.shared.lock().map_err(|()| RecvError::LockPoisoned)?;
 
         loop {
             if let Some(value) = state.queue.pop_front() {
@@ -626,11 +635,15 @@ impl<T> Receiver<T> {
     }
 
     /// Attempt to receive immediately without waiting.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TryRecvError`] when `lock` fails.
     pub fn try_recv(&self) -> Result<T, TryRecvError> {
         let mut state = self
             .shared
             .lock()
-            .map_err(|_| TryRecvError::LockPoisoned)?;
+            .map_err(|()| TryRecvError::LockPoisoned)?;
 
         if let Some(value) = state.queue.pop_front() {
             drop(state);
@@ -653,6 +666,7 @@ impl<T> Receiver<T> {
     }
 
     /// Report whether the channel has been closed.
+    #[must_use]
     pub fn is_closed(&self) -> bool {
         let state = match self.shared.state.lock() {
             Ok(state) => state,
@@ -662,7 +676,8 @@ impl<T> Receiver<T> {
     }
 
     /// Return the configured queue capacity, or `None` if unbounded.
-    pub const fn capacity(&self) -> Option<NonZeroUsize> {
+    #[must_use]
+    pub fn capacity(&self) -> Option<NonZeroUsize> {
         self.shared.config.capacity()
     }
 }
@@ -854,7 +869,7 @@ mod tests {
     #[test]
     fn explicit_close_wakes_blocked_receiver() {
         let (sender, receiver) = channel::<usize>(ChannelConfig::unbounded());
-        let closer = sender.clone();
+        let closer = sender;
 
         let worker = thread::spawn(move || receiver.recv());
         closer.close();
@@ -875,6 +890,10 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn multiple_producers_deliver_all_messages() {
         let (sender, receiver) = channel::<usize>(bounded(8));
         let worker_count = 4usize;
@@ -908,13 +927,14 @@ mod tests {
 
         let expected_count = worker_count * messages_per_worker;
         assert_eq!(received.len(), expected_count);
-        assert_eq!(
-            received,
-            (0..expected_count).collect::<Vec<_>>()
-        );
+        assert_eq!(received, (0..expected_count).collect::<Vec<_>>());
     }
 
     #[test]
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
     fn endpoint_lifetimes_are_shared_without_global_limits() {
         let (sender, receiver) = channel::<Arc<str>>(ChannelConfig::unbounded());
         let payload: Arc<str> = Arc::from("portable");

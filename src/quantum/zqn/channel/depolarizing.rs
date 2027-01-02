@@ -215,7 +215,24 @@
 //! # Integration
 //!
 //! ```text
-//! quantum::ir::qubit\n//!         │\n//!         ▼\n//! ChannelSubsystem\n//!         │\n//!         ▼\n//! ChannelSupport\n//!         │\n//!         ▼\n//! DepolarizingChannel\n//!         │\n//!   ┌─────┼──────────────┐\n//!   ▼     ▼              ▼\n//! simulator  routing     scheduling\n//!   │                       │\n//!   ▼                       ▼\n//! QEC / benchmarking     hardware\n//! ```
+//! quantum::ir::qubit
+//!         │
+//!         ▼
+//! ChannelSubsystem
+//!         │
+//!         ▼
+//! ChannelSupport
+//!         │
+//!         ▼
+//! DepolarizingChannel
+//!         │
+//!   ┌─────┼──────────────┐
+//!   ▼     ▼              ▼
+//! simulator  routing     scheduling
+//!   │                       │
+//!   ▼                       ▼
+//! QEC / benchmarking     hardware
+//! ```
 //!
 //! The implementation is independent of all downstream consumers.
 //!
@@ -353,21 +370,15 @@ use core::fmt;
 use crate::quantum::ir::qubit::QubitId;
 
 use crate::quantum::zqn::channel::channel::{
-    ChannelAccuracy,
-    ChannelDescriptor,
-    ChannelId,
-    ChannelPhysicality,
-    ChannelRepresentation,
-    ChannelResult,
-    ChannelSupport,
-    QuantumChannel,
+    ChannelAccuracy, ChannelCapability, ChannelDescriptor, ChannelId, ChannelPhysicality,
+    ChannelRepresentation, ChannelResult, ChannelSupport, QuantumChannel,
 };
 
 use crate::quantum::zqn::probability::Probability;
 
 /// Errors specific to depolarizing-channel construction and derived
 /// calculations.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DepolarizingError {
     /// A derived dimension/count cannot be represented by the chosen portable
     /// integer representation.
@@ -431,7 +442,7 @@ impl std::error::Error for DepolarizingError {}
 /// ```
 ///
 /// This avoids exponential allocation for large multi-qubit systems.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DepolarizingChannel {
     /// Stable semantic channel identity.
     id: ChannelId,
@@ -451,6 +462,10 @@ impl DepolarizingChannel {
     ///
     /// The support's input and output domains must be compatible. A
     /// depolarizing channel is dimension preserving.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: input and output domains are incompatible; or when `validate` fails.
     pub fn new(
         id: ChannelId,
         name: impl Into<String>,
@@ -460,10 +475,12 @@ impl DepolarizingChannel {
         support.validate()?;
 
         if support.input().len() != support.output().len() {
-            return Err(crate::quantum::zqn::channel::channel::ChannelError::DomainMismatch {
-                input_arity: support.input().len(),
-                output_arity: support.output().len(),
-            });
+            return Err(
+                crate::quantum::zqn::channel::channel::ChannelError::DomainMismatch {
+                    input_arity: support.input().len(),
+                    output_arity: support.output().len(),
+                },
+            );
         }
 
         for (input, output) in support.input().iter().zip(support.output().iter()) {
@@ -490,25 +507,23 @@ impl DepolarizingChannel {
     /// Every supplied `QubitId` becomes a dimension-2 subsystem.
     ///
     /// The qubit IDs are canonical IDs owned by `quantum::ir::qubit`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input is invalid.
     pub fn from_logical_qubits(
         id: ChannelId,
         name: impl Into<String>,
         qubits: Vec<QubitId>,
         probability: Probability,
     ) -> ChannelResult<Self> {
-        use crate::quantum::zqn::channel::channel::{
-            ChannelSubsystem,
-            ChannelSubsystemId,
-        };
+        use crate::quantum::zqn::channel::channel::{ChannelSubsystem, ChannelSubsystemId};
 
         let mut input = Vec::with_capacity(qubits.len());
         let mut output = Vec::with_capacity(qubits.len());
 
         for qubit in qubits {
-            let subsystem = ChannelSubsystem::new(
-                ChannelSubsystemId::qubit(qubit),
-                2,
-            )?;
+            let subsystem = ChannelSubsystem::new(ChannelSubsystemId::qubit(qubit), 2)?;
 
             input.push(subsystem);
             output.push(subsystem);
@@ -561,6 +576,10 @@ impl DepolarizingChannel {
     /// For an `n`-qubit support this is `2^n`.
     ///
     /// The calculation is checked and never wraps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] when the input violates this function's preconditions.
     pub fn dimension(&self) -> Result<u128, DepolarizingError> {
         checked_support_dimension(&self.support)
     }
@@ -572,6 +591,10 @@ impl DepolarizingChannel {
     /// ```
     ///
     /// This is a count only. No elements are materialized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: A derived dimension/count cannot be represented by the chosen portable integer representation; or when `dimension` fails.
     pub fn non_identity_operator_count(&self) -> Result<u128, DepolarizingError> {
         let dimension = self.dimension()?;
         let square = dimension
@@ -592,9 +615,15 @@ impl DepolarizingChannel {
     ///
     /// This method computes the value analytically and does not enumerate the
     /// operator basis.
-    pub fn non_identity_operator_probability(
-        &self,
-    ) -> Result<Probability, DepolarizingError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: A derived probability could not be represented as a valid ZQN probability; or when `non_identity_operator_count` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    pub fn non_identity_operator_probability(&self) -> Result<Probability, DepolarizingError> {
         let count = self.non_identity_operator_count()?;
 
         if count == 0 {
@@ -612,7 +641,7 @@ impl DepolarizingChannel {
     /// P(I) = 1 - p
     /// ```
     #[must_use]
-    pub const fn identity_probability(&self) -> Probability {
+    pub fn identity_probability(&self) -> Probability {
         self.probability.complement()
     }
 
@@ -623,6 +652,18 @@ impl DepolarizingChannel {
     /// ```text
     /// F_avg = 1 - p (d - 1) / d
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: A derived dimension/count cannot be represented by the chosen portable integer representation; A derived probability could not be represented as a valid ZQN probability; or when `dimension` fails.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn average_fidelity(&self) -> Result<f64, DepolarizingError> {
         let dimension = self.dimension()?;
 
@@ -631,8 +672,7 @@ impl DepolarizingChannel {
         }
 
         let d = dimension as f64;
-        let fidelity =
-            1.0 - self.probability.value() * ((d - 1.0) / d);
+        let fidelity = 1.0 - self.probability.value() * ((d - 1.0) / d);
 
         if !fidelity.is_finite() || !(0.0..=1.0).contains(&fidelity) {
             return Err(DepolarizingError::DerivedProbabilityOutOfRange);
@@ -651,6 +691,14 @@ impl DepolarizingChannel {
     /// ```
     ///
     /// This constructor uses the state-mixing convention defined by this file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: average fidelity was invalid; A derived probability could not be represented as a valid ZQN probability.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn probability_from_average_fidelity(
         dimension: u128,
         average_fidelity: f64,
@@ -664,14 +712,16 @@ impl DepolarizingChannel {
 
         let d = dimension as f64;
 
-        let probability =
-            d / (d - 1.0) * (1.0 - average_fidelity);
+        let probability = d / (d - 1.0) * (1.0 - average_fidelity);
 
-        Probability::new(probability)
-            .map_err(|_| DepolarizingError::DerivedProbabilityOutOfRange)
+        Probability::new(probability).map_err(|_| DepolarizingError::DerivedProbabilityOutOfRange)
     }
 
     /// Constructs a depolarizing channel from an average-fidelity estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: the two channels do not act on compatible dimensions/supports; or when `checked_support_dimension` or `probability_from_average_fidelity` fails.
     pub fn from_average_fidelity(
         id: ChannelId,
         name: impl Into<String>,
@@ -679,11 +729,7 @@ impl DepolarizingChannel {
         average_fidelity: f64,
     ) -> Result<Self, DepolarizingError> {
         let dimension = checked_support_dimension(&support)?;
-        let probability =
-            Self::probability_from_average_fidelity(
-                dimension,
-                average_fidelity,
-            )?;
+        let probability = Self::probability_from_average_fidelity(dimension, average_fidelity)?;
 
         Self::new(id, name, support, probability)
             .map_err(|_| DepolarizingError::IncompatibleChannels)
@@ -697,6 +743,14 @@ impl DepolarizingChannel {
     ///
     /// = D_(1 - (1-p1)(1-p2))
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DepolarizingError`] in these cases: the two channels do not act on compatible dimensions/supports; A derived probability could not be represented as a valid ZQN probability.
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     pub fn compose_after(
         &self,
         first: &Self,
@@ -724,7 +778,7 @@ impl DepolarizingChannel {
     /// This is intended for diagnostics/documentation and does not perform
     /// execution.
     #[must_use]
-    pub fn semantic_formula(&self) -> &'static str {
+    pub const fn semantic_formula(&self) -> &'static str {
         "D_p(rho) = (1-p) rho + p I/d"
     }
 
@@ -741,7 +795,18 @@ impl DepolarizingChannel {
     }
 }
 
+/// Depolarizing channels act on any arity and are exact and validated.
+const DEPOLARIZING_CAPABILITIES: [ChannelCapability; 3] = [
+    ChannelCapability::ArbitraryArity,
+    ChannelCapability::ExactRepresentation,
+    ChannelCapability::PhysicalValidation,
+];
+
 impl QuantumChannel for DepolarizingChannel {
+    fn required_capabilities(&self) -> &[ChannelCapability] {
+        &DEPOLARIZING_CAPABILITIES
+    }
+
     fn id(&self) -> ChannelId {
         self.id
     }
@@ -759,7 +824,7 @@ impl QuantumChannel for DepolarizingChannel {
          * represented through the general channel abstraction until a dedicated
          * analytical representation is introduced centrally.
          */
-        ChannelRepresentation::Pauli
+        ChannelRepresentation::PauliTransfer
     }
 
     fn physicality(&self) -> ChannelPhysicality {
@@ -778,7 +843,7 @@ impl QuantumChannel for DepolarizingChannel {
          */
         ChannelDescriptor::new(
             self.id,
-            self.name.clone(),
+            Some(self.name.clone()),
             self.support.clone(),
             self.representation(),
             self.physicality(),
@@ -801,8 +866,9 @@ impl QuantumChannel for DepolarizingChannel {
          * scalar representation without introducing a machine-size limit.
          */
         crate::quantum::zqn::channel::channel::ChannelResourceRequirements::known(
-            1,
-            0,
+            Some(1),
+            Some(core::mem::size_of::<f64>() as u128),
+            None,
         )
     }
 }
@@ -811,9 +877,7 @@ impl QuantumChannel for DepolarizingChannel {
 ///
 /// This is intentionally independent of the number of physical machine qubits.
 /// It only describes the supplied semantic support.
-fn checked_support_dimension(
-    support: &ChannelSupport,
-) -> Result<u128, DepolarizingError> {
+fn checked_support_dimension(support: &ChannelSupport) -> Result<u128, DepolarizingError> {
     let mut dimension = 1_u128;
 
     for subsystem in support.input() {
@@ -834,29 +898,19 @@ mod tests {
     use super::*;
 
     use crate::quantum::zqn::channel::channel::{
-        ChannelSubsystem,
-        ChannelSubsystemId,
-        ChannelSupport,
+        ChannelSubsystem, ChannelSubsystemId, ChannelSupport,
     };
 
     fn logical_support(qubit: QubitId) -> ChannelSupport {
-        let subsystem = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(qubit),
-            2,
-        )
-        .expect("qubit subsystem must be valid");
+        let subsystem = ChannelSubsystem::new(ChannelSubsystemId::qubit(qubit), 2)
+            .expect("qubit subsystem must be valid");
 
-        ChannelSupport::new(
-            vec![subsystem],
-            vec![subsystem],
-        )
-        .expect("support must be valid")
+        ChannelSupport::new(vec![subsystem], vec![subsystem]).expect("support must be valid")
     }
 
     #[test]
     fn zero_probability_is_identity() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(1),
@@ -867,20 +921,13 @@ mod tests {
         .expect("valid channel");
 
         assert!(channel.is_identity());
-        assert_eq!(
-            channel.identity_probability(),
-            Probability::ONE
-        );
-        assert_eq!(
-            channel.shrinking_factor(),
-            Probability::ONE
-        );
+        assert_eq!(channel.identity_probability(), Probability::ONE);
+        assert_eq!(channel.shrinking_factor(), Probability::ONE);
     }
 
     #[test]
     fn full_probability_is_completely_depolarizing() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(2),
@@ -891,20 +938,13 @@ mod tests {
         .expect("valid channel");
 
         assert!(channel.is_fully_depolarizing());
-        assert_eq!(
-            channel.identity_probability(),
-            Probability::ZERO
-        );
-        assert_eq!(
-            channel.shrinking_factor(),
-            Probability::ZERO
-        );
+        assert_eq!(channel.identity_probability(), Probability::ZERO);
+        assert_eq!(channel.shrinking_factor(), Probability::ZERO);
     }
 
     #[test]
     fn one_qubit_has_dimension_two() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(3),
@@ -914,21 +954,14 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            2
-        );
+        assert_eq!(channel.dimension().unwrap(), 2);
 
-        assert_eq!(
-            channel.non_identity_operator_count().unwrap(),
-            3
-        );
+        assert_eq!(channel.non_identity_operator_count().unwrap(), 3);
     }
 
     #[test]
     fn one_qubit_pauli_weight_is_p_over_three() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(4),
@@ -938,35 +971,18 @@ mod tests {
         )
         .unwrap();
 
-        let weight =
-            channel
-                .non_identity_operator_probability()
-                .unwrap();
+        let weight = channel.non_identity_operator_probability().unwrap();
 
-        assert!(
-            (weight.value() - 0.1).abs() < 1.0e-15
-        );
+        assert!((weight.value() - 0.1).abs() < 1.0e-15);
     }
 
     #[test]
     fn multi_qubit_dimension_is_derived() {
-        let q0 = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(QubitId::new(0)),
-            2,
-        )
-        .unwrap();
+        let q0 = ChannelSubsystem::new(ChannelSubsystemId::qubit(QubitId::new(0)), 2).unwrap();
 
-        let q1 = ChannelSubsystem::new(
-            ChannelSubsystemId::qubit(QubitId::new(1)),
-            2,
-        )
-        .unwrap();
+        let q1 = ChannelSubsystem::new(ChannelSubsystemId::qubit(QubitId::new(1)), 2).unwrap();
 
-        let support = ChannelSupport::new(
-            vec![q0, q1],
-            vec![q0, q1],
-        )
-        .unwrap();
+        let support = ChannelSupport::new(vec![q0, q1], vec![q0, q1]).unwrap();
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(5),
@@ -976,33 +992,21 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            4
-        );
+        assert_eq!(channel.dimension().unwrap(), 4);
 
-        assert_eq!(
-            channel.non_identity_operator_count().unwrap(),
-            15
-        );
+        assert_eq!(channel.non_identity_operator_count().unwrap(), 15);
 
         let expected = 0.2 / 15.0;
 
         assert!(
-            (channel
-                .non_identity_operator_probability()
-                .unwrap()
-                .value()
-                - expected)
-                .abs()
+            (channel.non_identity_operator_probability().unwrap().value() - expected).abs()
                 < 1.0e-15
         );
     }
 
     #[test]
     fn average_fidelity_conversion_is_inverse() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let channel = DepolarizingChannel::new(
             ChannelId::from_u128(6),
@@ -1012,26 +1016,17 @@ mod tests {
         )
         .unwrap();
 
-        let fidelity =
-            channel.average_fidelity().unwrap();
+        let fidelity = channel.average_fidelity().unwrap();
 
         let recovered =
-            DepolarizingChannel::probability_from_average_fidelity(
-                2,
-                fidelity,
-            )
-            .unwrap();
+            DepolarizingChannel::probability_from_average_fidelity(2, fidelity).unwrap();
 
-        assert!(
-            (recovered.value() - 0.25).abs()
-                < 1.0e-14
-        );
+        assert!((recovered.value() - 0.25).abs() < 1.0e-14);
     }
 
     #[test]
     fn composition_is_exact_at_semantic_level() {
-        let support =
-            logical_support(QubitId::new(0));
+        let support = logical_support(QubitId::new(0));
 
         let first = DepolarizingChannel::new(
             ChannelId::from_u128(7),
@@ -1050,19 +1045,12 @@ mod tests {
         .unwrap();
 
         let composed = second
-            .compose_after(
-                &first,
-                ChannelId::from_u128(9),
-                "composed",
-            )
+            .compose_after(&first, ChannelId::from_u128(9), "composed")
             .unwrap();
 
-        let expected = 1.0 - 0.8 * 0.7;
+        let expected = 0.8_f64.mul_add(-0.7, 1.0);
 
-        assert!(
-            (composed.probability().value() - expected).abs()
-                < 1.0e-15
-        );
+        assert!((composed.probability().value() - expected).abs() < 1.0e-15);
     }
 
     #[test]
@@ -1086,19 +1074,14 @@ mod tests {
         )
         .unwrap();
 
-        assert_eq!(
-            channel.dimension().unwrap(),
-            1_u128 << 32
-        );
+        assert_eq!(channel.dimension().unwrap(), 1_u128 << 32);
 
         /*
          * The implementation only calculates the count. It does not allocate
          * 4^32 Pauli terms.
          */
         assert_eq!(
-            channel
-                .non_identity_operator_count()
-                .unwrap(),
+            channel.non_identity_operator_count().unwrap(),
             (1_u128 << 64) - 1
         );
     }

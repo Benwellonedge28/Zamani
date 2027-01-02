@@ -96,39 +96,17 @@ pub mod preservation;
 // -----------------------------------------------------------------------------
 
 pub use contracts::{
-    AnalysisFreshness,
-    AnalysisRequirement,
-    ConditionEvaluation,
-    ConditionStrength,
-    ContractCondition,
-    ContractEvaluationReport,
-    ContractKey,
-    DeterminismGuarantee,
-    PassContract,
-    PassContractBuilder,
-    PassIdentity,
-    PassVersion,
-    PreservationGuarantee,
-    SemanticGuarantee,
+    AnalysisFreshness, AnalysisRequirement, ConditionEvaluation, ConditionStrength,
+    ContractCondition, ContractEvaluationReport, ContractKey, DeterminismGuarantee, PassContract,
+    PassContractBuilder, PassIdentity, PassVersion, PreservationGuarantee, SemanticGuarantee,
 };
 
 pub use manager::{
-    AnalysisCoordinator,
-    ConditionDiagnostic,
-    ConditionResult,
-    ConditionStage,
-    ContractEvaluator as PassConditionEvaluator,
-    HdlirPass,
-    PassExecutionReport,
-    PassManager,
+    AnalysisCoordinator, ConditionDiagnostic, ConditionResult, ConditionStage,
+    ContractEvaluator as PassConditionEvaluator, HdlirPass, PassExecutionReport, PassManager,
 };
 
 pub use preservation::{
-    PreservationChecker,
-    PreservationEvidence,
-    PreservationEvidenceProvider,
-    PreservationEvaluation,
-    PreservationOutcome,
-    PreservationReport,
-    PreservationStatus,
+    PreservationChecker, PreservationEvaluation, PreservationEvidence,
+    PreservationEvidenceProvider, PreservationOutcome, PreservationReport, PreservationStatus,
 };

@@ -922,7 +922,7 @@ qirEntryPointBody
 
 qirEntryPointItem
     : 'name' ASSIGN expression SEMICOLON
-    | 'signature' ASSIGN typeExpr SEMICOLON
+    | 'signature' ASSIGN typeExpression SEMICOLON
     | CAPABILITY ASSIGN expression SEMICOLON
     | PROPERTY identifier ASSIGN expression SEMICOLON
     ;

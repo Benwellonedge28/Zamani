@@ -410,20 +410,11 @@ use core::fmt;
 
 use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::ids::{
-    ChannelId,
-    FaultId,
-    NoiseModelId,
-    NoiseParameterId,
-    ZqnObjectId,
-};
 use crate::quantum::zqn::core::context::ZqnContext;
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::ids::{
+    ChannelId, FaultId, NoiseModelId, NoiseParameterId, ZqnObjectId,
+};
 
 // ============================================================================
 // Model revision
@@ -482,11 +473,7 @@ impl Default for NoiseModelRevision {
 
 impl fmt::Display for NoiseModelRevision {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -595,6 +582,10 @@ impl fmt::Display for NoiseModelScope {
 ///
 /// A target may later reject a model even when the model itself is valid.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct NoiseModelCapabilities {
     correlated: bool,
     temporal: bool,
@@ -784,6 +775,10 @@ impl NoiseModelDescriptor {
     /// Creates a validated descriptor.
     ///
     /// The name must be non-empty and must not contain control characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(
         id: NoiseModelId,
         name: impl Into<String>,
@@ -855,11 +850,7 @@ impl NoiseModelDescriptor {
     }
 
     fn invalid(code: ZqnErrorCode, message: &'static str) -> ZqnError {
-        ZqnError::new(
-            ZqnErrorKind::Noise,
-            code,
-            message,
-        )
+        ZqnError::new(ZqnErrorKind::Noise, code, message)
     }
 }
 
@@ -931,7 +922,7 @@ impl NoiseApplicationRequest {
     ///
     /// An empty request is useful for execution-wide/global models.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             operation: None,
             targets: Vec::new(),
@@ -941,7 +932,7 @@ impl NoiseApplicationRequest {
 
     /// Associates the request with a canonical IR operation.
     #[must_use]
-    pub fn with_operation(mut self, operation: OperationId) -> Self {
+    pub const fn with_operation(mut self, operation: OperationId) -> Self {
         self.operation = Some(operation);
         self
     }
@@ -980,11 +971,19 @@ impl NoiseApplicationRequest {
 
     /// Returns whether the request has no operation and no targets.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.operation.is_none() && self.targets.is_empty()
     }
 
     /// Validates structural invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn validate(&self) -> ZqnResult<()> {
         if self.is_empty() {
             // Empty requests are valid for global models.
@@ -1089,15 +1088,13 @@ impl NoiseSelection {
         match self {
             Self::None => true,
             Self::Single(effect) => effect.is_none(),
-            Self::Composite(effects) => {
-                effects.iter().all(|effect| effect.is_none())
-            }
+            Self::Composite(effects) => effects.iter().all(|effect| effect.is_none()),
         }
     }
 
     /// Returns the number of selected effect references.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         match self {
             Self::None => 0,
             Self::Single(_) => 1,
@@ -1107,6 +1104,10 @@ impl NoiseSelection {
 
     /// Returns true if no effect references are present.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -1170,6 +1171,10 @@ pub trait NoiseModel {
     /// Validates the model against the supplied ZQN execution context.
     ///
     /// Implementations must not mutate global state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     fn validate(&self, context: &ZqnContext) -> ZqnResult<()>;
 
     /// Determines whether this model can semantically consider the request.
@@ -1179,10 +1184,11 @@ pub trait NoiseModel {
     /// This is different from an error: malformed model state should return an
     /// error from `validate`, while a valid model that simply does not apply
     /// to one request may return `false`.
-    fn applies_to(
-        &self,
-        request: &NoiseApplicationRequest,
-    ) -> ZqnResult<bool>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
+    fn applies_to(&self, request: &NoiseApplicationRequest) -> ZqnResult<bool>;
 
     /// Selects abstract noise effects for the requested scope.
     ///
@@ -1192,6 +1198,10 @@ pub trait NoiseModel {
     /// A stochastic implementation may delegate actual random realization to
     /// the explicit ZQN sampling subsystem. It must not silently create hidden
     /// RNG state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the input violates this function's preconditions.
     fn select(
         &self,
         request: &NoiseApplicationRequest,
@@ -1232,6 +1242,10 @@ pub trait NoiseModel {
 /// This function is intentionally outside the trait implementation so the
 /// same validation sequence is available to registries, application adapters,
 /// simulation, routing, scheduling, and hardware integration.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate_model_request(
     model: &dyn NoiseModel,
     request: &NoiseApplicationRequest,
@@ -1246,6 +1260,10 @@ pub fn validate_model_request(
 ///
 /// This function is the preferred entry point for downstream integrations that
 /// do not need to implement their own validation ordering.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate_model_request`, `select` or `validate_selection` fails.
 pub fn select_noise(
     model: &dyn NoiseModel,
     request: &NoiseApplicationRequest,
@@ -1263,13 +1281,15 @@ pub fn select_noise(
 }
 
 /// Validates structural invariants of a selected noise effect.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate_effect` fails.
 pub fn validate_selection(selection: &NoiseSelection) -> ZqnResult<()> {
     match selection {
         NoiseSelection::None => Ok(()),
 
-        NoiseSelection::Single(effect) => {
-            validate_effect(*effect)
-        }
+        NoiseSelection::Single(effect) => validate_effect(*effect),
 
         NoiseSelection::Composite(effects) => {
             for effect in effects {
@@ -1281,7 +1301,15 @@ pub fn validate_selection(selection: &NoiseSelection) -> ZqnResult<()> {
     }
 }
 
-fn validate_effect(effect: NoiseEffect) -> ZqnResult<()> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+const fn validate_effect(effect: NoiseEffect) -> ZqnResult<()> {
     match effect {
         NoiseEffect::None => Ok(()),
 
@@ -1308,6 +1336,10 @@ pub struct NoNoiseModel {
 
 impl NoNoiseModel {
     /// Creates an explicit no-noise model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when the arguments are invalid.
     pub fn new(id: NoiseModelId) -> ZqnResult<Self> {
         let descriptor = NoiseModelDescriptor::new(
             id,
@@ -1331,10 +1363,7 @@ impl NoiseModel for NoNoiseModel {
         Ok(())
     }
 
-    fn applies_to(
-        &self,
-        _request: &NoiseApplicationRequest,
-    ) -> ZqnResult<bool> {
+    fn applies_to(&self, _request: &NoiseApplicationRequest) -> ZqnResult<bool> {
         Ok(true)
     }
 
@@ -1406,10 +1435,7 @@ mod tests {
         .expect("descriptor should be valid");
 
         assert_eq!(descriptor.id(), NoiseModelId::new(42));
-        assert_eq!(
-            descriptor.revision(),
-            NoiseModelRevision::new(1, 2, 3)
-        );
+        assert_eq!(descriptor.revision(), NoiseModelRevision::new(1, 2, 3));
         assert_eq!(descriptor.name(), "example");
         assert_eq!(descriptor.scope(), NoiseModelScope::Operation);
     }
@@ -1417,79 +1443,53 @@ mod tests {
     #[test]
     fn canonical_resource_types_are_used() {
         let logical = NoiseTarget::logical_qubit(QubitId::new(7));
-        let physical =
-            NoiseTarget::physical_qubit(PhysicalQubitId::new(7));
-        let operation =
-            NoiseTarget::operation(OperationId::new(7));
+        let physical = NoiseTarget::physical_qubit(PhysicalQubitId::new(7));
+        let operation = NoiseTarget::operation(OperationId::new(7));
 
-        assert_eq!(
-            logical,
-            NoiseTarget::LogicalQubit(QubitId::new(7))
-        );
+        assert_eq!(logical, NoiseTarget::LogicalQubit(QubitId::new(7)));
 
         assert_eq!(
             physical,
             NoiseTarget::PhysicalQubit(PhysicalQubitId::new(7))
         );
 
-        assert_eq!(
-            operation,
-            NoiseTarget::Operation(OperationId::new(7))
-        );
+        assert_eq!(operation, NoiseTarget::Operation(OperationId::new(7)));
     }
 
     #[test]
     fn request_is_immutable_value_data() {
         let request = NoiseApplicationRequest::new()
             .with_operation(OperationId::new(10))
-            .with_target(
-                NoiseTarget::logical_qubit(QubitId::new(3)),
-            )
-            .with_target(
-                NoiseTarget::physical_qubit(
-                    PhysicalQubitId::new(8),
-                ),
-            )
+            .with_target(NoiseTarget::logical_qubit(QubitId::new(3)))
+            .with_target(NoiseTarget::physical_qubit(PhysicalQubitId::new(8)))
             .with_parameter(NoiseParameterId::new(99));
 
-        assert_eq!(
-            request.operation(),
-            Some(OperationId::new(10))
-        );
+        assert_eq!(request.operation(), Some(OperationId::new(10)));
         assert_eq!(request.targets().len(), 2);
         assert_eq!(request.parameters().len(), 1);
     }
 
     #[test]
     fn selection_normalizes_empty_composite() {
-        assert_eq!(
-            NoiseSelection::composite(Vec::new()),
-            NoiseSelection::None
-        );
+        assert_eq!(NoiseSelection::composite(Vec::new()), NoiseSelection::None);
     }
 
     #[test]
     fn selection_normalizes_single_composite() {
-        let selection =
-            NoiseSelection::composite(vec![
-                NoiseEffect::Channel(ChannelId::new(1)),
-            ]);
+        let selection = NoiseSelection::composite(vec![NoiseEffect::Channel(ChannelId::new(1))]);
 
         assert_eq!(
             selection,
-            NoiseSelection::Single(
-                NoiseEffect::Channel(ChannelId::new(1))
-            )
+            NoiseSelection::Single(NoiseEffect::Channel(ChannelId::new(1)))
         );
     }
 
     #[test]
     fn selection_preserves_multiple_effects() {
-        let selection =
-            NoiseSelection::composite(vec![
-                NoiseEffect::Channel(ChannelId::new(1)),
-                NoiseEffect::Fault(FaultId::new(2)),
-            ]);
+        let selection = NoiseSelection::composite(vec![
+            NoiseEffect::Channel(ChannelId::new(1)),
+            NoiseEffect::Fault(FaultId::new(2)),
+        ]);
 
         assert_eq!(selection.len(), 2);
         assert!(!selection.is_empty());
@@ -1498,14 +1498,11 @@ mod tests {
 
     #[test]
     fn no_noise_model_is_an_explicit_identity_model() {
-        let model = NoNoiseModel::new(NoiseModelId::new(1))
-            .expect("no-noise model should be valid");
+        let model =
+            NoNoiseModel::new(NoiseModelId::new(1)).expect("no-noise model should be valid");
 
         assert_eq!(model.id(), NoiseModelId::new(1));
-        assert_eq!(
-            model.descriptor().scope(),
-            NoiseModelScope::Global
-        );
+        assert_eq!(model.descriptor().scope(), NoiseModelScope::Global);
 
         let request = NoiseApplicationRequest::new();
 

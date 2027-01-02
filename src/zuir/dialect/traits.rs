@@ -89,21 +89,10 @@
 //! - Registry and versioning consumers use these contracts where appropriate.
 
 use crate::zuir::dialect::definition::{
-    DialectCompatibility,
-    DialectDefinition,
-    DialectDefinitionError,
-    DialectDependency,
-    DialectExport,
-    DialectExportName,
-    DialectImplementation,
-    DialectName,
-    DialectTrust,
-    ExportKind,
+    DialectCompatibility, DialectDefinition, DialectDefinitionError, DialectDependency,
+    DialectExport, DialectExportName, DialectImplementation, DialectName, DialectTrust, ExportKind,
 };
-use crate::zuir::schema::types::{
-    QualifiedName,
-    SchemaTypeError,
-};
+use crate::zuir::schema::types::{QualifiedName, SchemaTypeError};
 use crate::zuir::version::DialectVersion;
 
 // =============================================================================
@@ -128,6 +117,10 @@ pub trait ValidateContract {
     /// Validate local invariants.
     ///
     /// This method must not mutate the value or perform external I/O.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when validation finds a violated invariant.
     fn validate_contract(&self) -> Result<(), Self::Error>;
 }
 
@@ -355,31 +348,19 @@ impl HasTrustRequirement for DialectImplementation {
 /// component must provide. It does not identify a specific device or vendor.
 pub trait LoweringRequirements {
     /// Whether the implementation declares this required lowering interface.
-    fn requires_lowering_interface(
-        &self,
-        interface: &QualifiedName,
-    ) -> bool;
+    fn requires_lowering_interface(&self, interface: &QualifiedName) -> bool;
 
     /// Whether the implementation declares this required capability.
-    fn requires_capability(
-        &self,
-        capability: &QualifiedName,
-    ) -> bool;
+    fn requires_capability(&self, capability: &QualifiedName) -> bool;
 }
 
 impl LoweringRequirements for DialectImplementation {
-    fn requires_lowering_interface(
-        &self,
-        interface: &QualifiedName,
-    ) -> bool {
+    fn requires_lowering_interface(&self, interface: &QualifiedName) -> bool {
         self.lowering_interfaces()
             .any(|declared| declared == interface)
     }
 
-    fn requires_capability(
-        &self,
-        capability: &QualifiedName,
-    ) -> bool {
+    fn requires_capability(&self, capability: &QualifiedName) -> bool {
         self.required_capabilities()
             .any(|declared| declared == capability)
     }
@@ -400,23 +381,16 @@ impl LoweringRequirements for DialectImplementation {
 ///
 /// This trait intentionally does not expose mutable manifest internals.
 pub trait DialectManifest:
-    ValidateContract<Error = DialectDefinitionError>
-    + HasDialectVersion
+    ValidateContract<Error = DialectDefinitionError> + HasDialectVersion
 {
     /// Return the canonical dialect name.
     fn dialect_name(&self) -> &DialectName;
 
     /// Look up an export by its qualified name.
-    fn declared_export(
-        &self,
-        name: &DialectExportName,
-    ) -> Option<&DialectExport>;
+    fn declared_export(&self, name: &DialectExportName) -> Option<&DialectExport>;
 
     /// Look up a dependency by dialect identity.
-    fn declared_dependency(
-        &self,
-        name: &DialectName,
-    ) -> Option<&DialectDependency>;
+    fn declared_dependency(&self, name: &DialectName) -> Option<&DialectDependency>;
 
     /// Return the dialect's compatibility declaration.
     fn compatibility_declaration(&self) -> &DialectCompatibility;
@@ -425,11 +399,7 @@ pub trait DialectManifest:
     fn implementation_declaration(&self) -> &DialectImplementation;
 
     /// Whether an export with this name and kind is declared.
-    fn declares_export(
-        &self,
-        name: &DialectExportName,
-        kind: ExportKind,
-    ) -> bool;
+    fn declares_export(&self, name: &DialectExportName, kind: ExportKind) -> bool;
 
     /// Whether this dialect declares the given interface.
     fn declares_interface(&self, interface: &QualifiedName) -> bool;
@@ -440,17 +410,11 @@ impl DialectManifest for DialectDefinition {
         self.name()
     }
 
-    fn declared_export(
-        &self,
-        name: &DialectExportName,
-    ) -> Option<&DialectExport> {
+    fn declared_export(&self, name: &DialectExportName) -> Option<&DialectExport> {
         self.export(name)
     }
 
-    fn declared_dependency(
-        &self,
-        name: &DialectName,
-    ) -> Option<&DialectDependency> {
+    fn declared_dependency(&self, name: &DialectName) -> Option<&DialectDependency> {
         self.dependency(name)
     }
 
@@ -462,11 +426,7 @@ impl DialectManifest for DialectDefinition {
         self.implementation()
     }
 
-    fn declares_export(
-        &self,
-        name: &DialectExportName,
-        kind: ExportKind,
-    ) -> bool {
+    fn declares_export(&self, name: &DialectExportName, kind: ExportKind) -> bool {
         self.has_export(name, kind)
     }
 
@@ -484,10 +444,7 @@ mod tests {
     use super::*;
 
     use crate::zuir::dialect::definition::{
-        DialectCompatibility,
-        DialectImplementation,
-        DialectTrust,
-        VersionRequirement,
+        DialectCompatibility, DialectImplementation, DialectTrust, VersionRequirement,
     };
     use crate::zuir::version::INITIAL_DIALECT_VERSION;
 
@@ -501,27 +458,17 @@ mod tests {
         )
         .expect("valid compatibility declaration");
 
-        let implementation =
-            DialectImplementation::new(DialectTrust::DeclarativeOnly);
+        let implementation = DialectImplementation::new(DialectTrust::DeclarativeOnly);
 
-        DialectDefinition::new(
-            name,
-            INITIAL_DIALECT_VERSION,
-            compatibility,
-            implementation,
-        )
-        .expect("valid dialect definition")
+        DialectDefinition::new(name, INITIAL_DIALECT_VERSION, compatibility, implementation)
+            .expect("valid dialect definition")
     }
 
     #[test]
     fn canonical_identity_is_stable_for_validated_names() {
-        let name = DialectName::parse("quantum::operations")
-            .expect("valid dialect name");
+        let name = DialectName::parse("quantum::operations").expect("valid dialect name");
 
-        assert_eq!(
-            name.canonical_identity(),
-            name.canonical_string()
-        );
+        assert_eq!(name.canonical_identity(), name.canonical_string());
     }
 
     #[test]
@@ -533,21 +480,18 @@ mod tests {
             "test::portable"
         );
 
-        assert_eq!(
-            definition.dialect_version(),
-            INITIAL_DIALECT_VERSION
-        );
+        assert_eq!(definition.dialect_version(), INITIAL_DIALECT_VERSION);
 
         assert!(definition.validate_contract().is_ok());
     }
 
     #[test]
     fn export_trait_preserves_declaration_kind() {
-        let export_name = DialectExportName::parse("compute::transform")
-            .expect("valid export name");
+        let export_name =
+            DialectExportName::parse("compute::transform").expect("valid export name");
 
-        let export = DialectExport::new(export_name.clone(), ExportKind::Operation)
-            .expect("valid export");
+        let export =
+            DialectExport::new(export_name.clone(), ExportKind::Operation).expect("valid export");
 
         assert_eq!(export.export_name(), &export_name);
         assert_eq!(export.export_kind(), ExportKind::Operation);
@@ -558,8 +502,7 @@ mod tests {
 
     #[test]
     fn implementation_trait_does_not_grant_trust() {
-        let implementation =
-            DialectImplementation::new(DialectTrust::DeclarativeOnly);
+        let implementation = DialectImplementation::new(DialectTrust::DeclarativeOnly);
 
         assert_eq!(
             implementation.trust_requirement(),
@@ -569,24 +512,19 @@ mod tests {
 
     #[test]
     fn undeclared_capabilities_are_not_assumed() {
-        let implementation =
-            DialectImplementation::new(DialectTrust::DeclarativeOnly);
+        let implementation = DialectImplementation::new(DialectTrust::DeclarativeOnly);
 
         let capability =
-            QualifiedName::parse("quantum::measurement")
-                .expect("valid capability name");
+            QualifiedName::parse("quantum::measurement").expect("valid capability name");
 
         assert!(!implementation.requires_capability(&capability));
     }
 
     #[test]
     fn undeclared_lowering_interfaces_are_not_assumed() {
-        let implementation =
-            DialectImplementation::new(DialectTrust::DeclarativeOnly);
+        let implementation = DialectImplementation::new(DialectTrust::DeclarativeOnly);
 
-        let interface =
-            QualifiedName::parse("lowering::portable")
-                .expect("valid interface name");
+        let interface = QualifiedName::parse("lowering::portable").expect("valid interface name");
 
         assert!(!implementation.requires_lowering_interface(&interface));
     }
@@ -595,9 +533,7 @@ mod tests {
     fn manifest_does_not_claim_undeclared_exports() {
         let definition = test_definition();
 
-        let export =
-            DialectExportName::parse("future::operation")
-                .expect("valid export name");
+        let export = DialectExportName::parse("future::operation").expect("valid export name");
 
         assert!(definition.declared_export(&export).is_none());
         assert!(!definition.declares_export(&export, ExportKind::Operation));
@@ -607,9 +543,7 @@ mod tests {
     fn manifest_does_not_claim_undeclared_interfaces() {
         let definition = test_definition();
 
-        let interface =
-            QualifiedName::parse("future::interface")
-                .expect("valid interface name");
+        let interface = QualifiedName::parse("future::interface").expect("valid interface name");
 
         assert!(!definition.declares_interface(&interface));
     }

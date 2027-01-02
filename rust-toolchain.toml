@@ -6,4 +6,4 @@ components = [
 "clippy",
 "rust-src",
 ]
-targets = []
+targets = ["wasm32-unknown-unknown"]

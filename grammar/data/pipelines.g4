@@ -1372,7 +1372,7 @@ dataPipelineInvocationOptions
 dataPipelineExpression
 : dataPipelineExpressionBase
 (
-PIPE_FORWARD
+'|>'
 dataPipelineStageExpression
 )+
 ;
@@ -1566,7 +1566,7 @@ SEMICOLON
   */
 
 dataPipelineMaterialization
-: MATERIALIZE
+: MATERIALIZE_KW
 LPAREN
 expression
 RPAREN
@@ -1590,7 +1590,7 @@ SEMICOLON
   */
 
 dataPipelinePartitioning
-: PARTITION
+: PARTITION_KW
 BY
 expression
 SEMICOLON

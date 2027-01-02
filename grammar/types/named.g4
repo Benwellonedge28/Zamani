@@ -642,5 +642,5 @@ typePath
  * Semantic interpretation belongs to name/type resolution.
  */
 typePathSegment
-    : IDENT
+    : IDENTIFIER
     ;

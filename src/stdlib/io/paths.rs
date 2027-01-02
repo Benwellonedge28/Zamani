@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -216,8 +215,7 @@ impl PortablePath {
             ));
         }
 
-        let trailing_separator =
-            !value.is_empty() && value.ends_with('/');
+        let trailing_separator = !value.is_empty() && value.ends_with('/');
 
         let (root, remainder) = parse_root(value)?;
 
@@ -227,21 +225,13 @@ impl PortablePath {
             .map(str::to_owned)
             .collect();
 
-        Ok(Self::from_parts(
-            root,
-            components,
-            trailing_separator,
-        ))
+        Ok(Self::from_parts(root, components, trailing_separator))
     }
 
     /// Creates an empty relative path.
     #[must_use]
     pub fn empty() -> Self {
-        Self::from_parts(
-            PathRoot::Relative,
-            Vec::new(),
-            false,
-        )
+        Self::from_parts(PathRoot::Relative, Vec::new(), false)
     }
 
     /// Creates a relative path from individual components.
@@ -264,10 +254,7 @@ impl PortablePath {
         for component in components {
             let component = component.into();
 
-            if component.is_empty()
-                || component.contains('/')
-                || component.contains('\0')
-            {
+            if component.is_empty() || component.contains('/') || component.contains('\0') {
                 return Err(path_error(
                     ErrorKind::InvalidInput,
                     "path component is empty or contains an invalid character",
@@ -278,11 +265,7 @@ impl PortablePath {
             values.push(component);
         }
 
-        Ok(Self::from_parts(
-            PathRoot::Relative,
-            values,
-            false,
-        ))
+        Ok(Self::from_parts(PathRoot::Relative, values, false))
     }
 
     /// Creates a provider-namespaced path.
@@ -314,10 +297,7 @@ impl PortablePath {
             ));
         }
 
-        if authority.is_empty()
-            || authority.contains('/')
-            || authority.contains('\0')
-        {
+        if authority.is_empty() || authority.contains('/') || authority.contains('\0') {
             return Err(path_error(
                 ErrorKind::InvalidInput,
                 "namespace authority is invalid",
@@ -328,10 +308,7 @@ impl PortablePath {
         let mut values = Vec::new();
 
         for component in components {
-            if component.is_empty()
-                || component.contains('/')
-                || component.contains('\0')
-            {
+            if component.is_empty() || component.contains('/') || component.contains('\0') {
                 return Err(path_error(
                     ErrorKind::InvalidInput,
                     "namespace path contains an invalid component",
@@ -343,10 +320,7 @@ impl PortablePath {
         }
 
         Ok(Self::from_parts(
-            PathRoot::Namespace {
-                scheme,
-                authority,
-            },
+            PathRoot::Namespace { scheme, authority },
             values,
             false,
         ))
@@ -454,11 +428,7 @@ impl PortablePath {
         let mut components = self.components.clone();
         components.pop();
 
-        Some(Self::from_parts(
-            self.root.clone(),
-            components,
-            false,
-        ))
+        Some(Self::from_parts(self.root.clone(), components, false))
     }
 
     /// Joins another path using conventional logical path semantics.
@@ -478,11 +448,7 @@ impl PortablePath {
         let mut components = self.components.clone();
         components.extend(other.components.iter().cloned());
 
-        Self::from_parts(
-            self.root.clone(),
-            components,
-            other.trailing_separator,
-        )
+        Self::from_parts(self.root.clone(), components, other.trailing_separator)
     }
 
     /// Joins a relative path while rejecting lexical traversal.
@@ -544,10 +510,7 @@ impl PortablePath {
                 "" | "." => {}
 
                 ".." => {
-                    if normalized
-                        .last()
-                        .is_some_and(|last| last != "..")
-                    {
+                    if normalized.last().is_some_and(|last| last != "..") {
                         normalized.pop();
                     } else if self.is_relative() {
                         normalized.push("..".to_owned());
@@ -580,8 +543,7 @@ impl PortablePath {
     pub fn starts_with(&self, base: &Self) -> bool {
         self.root == base.root
             && self.components.len() >= base.components.len()
-            && self.components[..base.components.len()]
-                == base.components[..]
+            && self.components[..base.components.len()] == base.components[..]
     }
 
     /// Removes a component-aware prefix.
@@ -600,8 +562,7 @@ impl PortablePath {
             ));
         }
 
-        let components = self.components[base.components.len()..]
-            .to_vec();
+        let components = self.components[base.components.len()..].to_vec();
 
         Ok(Self::from_parts(
             PathRoot::Relative,
@@ -641,9 +602,7 @@ impl PortablePath {
             components.push("..".to_owned());
         }
 
-        components.extend(
-            self.components[common..].iter().cloned(),
-        );
+        components.extend(self.components[common..].iter().cloned());
 
         Ok(Self::from_parts(
             PathRoot::Relative,
@@ -731,38 +690,26 @@ impl PortablePath {
 
     /// Constructs a path from its internal parts and canonicalizes
     /// only its textual separator representation.
-    fn from_parts(
-        root: PathRoot,
-        components: Vec<String>,
-        trailing_separator: bool,
-    ) -> Self {
+    fn from_parts(root: PathRoot, components: Vec<String>, trailing_separator: bool) -> Self {
         let mut representation = match &root {
             PathRoot::Relative => String::new(),
 
             PathRoot::Rooted => "/".to_owned(),
 
-            PathRoot::Namespace {
-                scheme,
-                authority,
-            } => format!("{scheme}://{authority}"),
+            PathRoot::Namespace { scheme, authority } => format!("{scheme}://{authority}"),
         };
 
         let has_root_prefix = !root.is_relative();
 
         if !components.is_empty() {
-            if has_root_prefix
-                && !representation.ends_with('/')
-            {
+            if has_root_prefix && !representation.ends_with('/') {
                 representation.push('/');
             }
 
             representation.push_str(&components.join("/"));
         }
 
-        if trailing_separator
-            && !representation.is_empty()
-            && !representation.ends_with('/')
-        {
+        if trailing_separator && !representation.is_empty() && !representation.ends_with('/') {
             representation.push('/');
         }
 
@@ -784,10 +731,7 @@ impl FromStr for PortablePath {
 }
 
 impl fmt::Display for PortablePath {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.representation)
     }
 }
@@ -852,10 +796,7 @@ impl AsRef<StdPath> for HostPath {
 }
 
 impl fmt::Display for HostPath {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.inner.display().fmt(formatter)
     }
 }
@@ -875,9 +816,7 @@ fn parse_root(value: &str) -> Result<(PathRoot, &str)> {
 
         let remainder = &value[separator + 3..];
 
-        let authority_end = remainder
-            .find('/')
-            .unwrap_or(remainder.len());
+        let authority_end = remainder.find('/').unwrap_or(remainder.len());
 
         let authority = &remainder[..authority_end];
 
@@ -923,18 +862,12 @@ fn valid_scheme(value: &str) -> bool {
         return false;
     }
 
-    characters.all(|character| {
-        character.is_ascii_alphanumeric()
-            || matches!(character, '+' | '-' | '.')
-    })
+    characters
+        .all(|character| character.is_ascii_alphanumeric() || matches!(character, '+' | '-' | '.'))
 }
 
 /// Constructs a structured path error.
-fn path_error(
-    kind: ErrorKind,
-    message: impl Into<String>,
-    operation: &'static str,
-) -> Error {
+fn path_error(kind: ErrorKind, message: impl Into<String>, operation: &'static str) -> Error {
     Error::new(kind, message)
         .in_component(COMPONENT)
         .during_operation(operation)
@@ -950,25 +883,19 @@ mod tests {
 
     #[test]
     fn parses_relative_path() {
-        let path = PortablePath::parse("src/stdlib/io")
-            .expect("valid path");
+        let path = PortablePath::parse("src/stdlib/io").expect("valid path");
 
         assert!(path.is_relative());
         assert_eq!(path.as_str(), "src/stdlib/io");
         assert_eq!(
             path.components(),
-            &[
-                "src".to_owned(),
-                "stdlib".to_owned(),
-                "io".to_owned()
-            ]
+            &["src".to_owned(), "stdlib".to_owned(), "io".to_owned()]
         );
     }
 
     #[test]
     fn parses_rooted_path() {
-        let path = PortablePath::parse("/var/data")
-            .expect("valid path");
+        let path = PortablePath::parse("/var/data").expect("valid path");
 
         assert!(path.is_absolute());
         assert_eq!(path.as_str(), "/var/data");
@@ -976,10 +903,8 @@ mod tests {
 
     #[test]
     fn parses_provider_namespace() {
-        let path = PortablePath::parse(
-            "object://tenant-a/datasets/experiment",
-        )
-        .expect("valid namespace");
+        let path =
+            PortablePath::parse("object://tenant-a/datasets/experiment").expect("valid namespace");
 
         assert_eq!(
             path.root(),
@@ -989,118 +914,89 @@ mod tests {
             }
         );
 
-        assert_eq!(
-            path.as_str(),
-            "object://tenant-a/datasets/experiment"
-        );
+        assert_eq!(path.as_str(), "object://tenant-a/datasets/experiment");
     }
 
     #[test]
     fn preserves_dot_components_until_normalization() {
-        let path = PortablePath::parse("a/./b/../c")
-            .expect("valid path");
+        let path = PortablePath::parse("a/./b/../c").expect("valid path");
 
         assert_eq!(path.as_str(), "a/./b/../c");
 
-        let normalized = path.normalize()
-            .expect("normalization succeeds");
+        let normalized = path.normalize().expect("normalization succeeds");
 
         assert_eq!(normalized.as_str(), "a/c");
     }
 
     #[test]
     fn preserves_leading_parent_components_in_relative_paths() {
-        let path = PortablePath::parse("../../a")
-            .expect("valid path");
+        let path = PortablePath::parse("../../a").expect("valid path");
 
-        let normalized = path.normalize()
-            .expect("relative normalization succeeds");
+        let normalized = path.normalize().expect("relative normalization succeeds");
 
         assert_eq!(normalized.as_str(), "../../a");
     }
 
     #[test]
     fn rejects_traversal_above_root() {
-        let path = PortablePath::parse("/../../a")
-            .expect("parsing preserves components");
+        let path = PortablePath::parse("/../../a").expect("parsing preserves components");
 
         assert!(path.normalize().is_err());
     }
 
     #[test]
     fn joins_relative_paths() {
-        let base = PortablePath::parse("workspace/project")
-            .expect("valid base");
+        let base = PortablePath::parse("workspace/project").expect("valid base");
 
-        let child = PortablePath::parse("src/main.rs")
-            .expect("valid child");
+        let child = PortablePath::parse("src/main.rs").expect("valid child");
 
-        assert_eq!(
-            base.join(&child).as_str(),
-            "workspace/project/src/main.rs"
-        );
+        assert_eq!(base.join(&child).as_str(), "workspace/project/src/main.rs");
     }
 
     #[test]
     fn rooted_join_replaces_base() {
-        let base = PortablePath::parse("workspace/project")
-            .expect("valid base");
+        let base = PortablePath::parse("workspace/project").expect("valid base");
 
-        let rooted = PortablePath::parse("/var/data")
-            .expect("valid rooted path");
+        let rooted = PortablePath::parse("/var/data").expect("valid rooted path");
 
-        assert_eq!(
-            base.join(&rooted).as_str(),
-            "/var/data"
-        );
+        assert_eq!(base.join(&rooted).as_str(), "/var/data");
     }
 
     #[test]
     fn safe_relative_join_rejects_parent_traversal() {
-        let base = PortablePath::parse("workspace")
-            .expect("valid base");
+        let base = PortablePath::parse("workspace").expect("valid base");
 
-        let child = PortablePath::parse("../outside")
-            .expect("valid relative path");
+        let child = PortablePath::parse("../outside").expect("valid relative path");
 
         assert!(base.join_relative(&child).is_err());
     }
 
     #[test]
     fn safe_relative_join_accepts_normal_child() {
-        let base = PortablePath::parse("workspace")
-            .expect("valid base");
+        let base = PortablePath::parse("workspace").expect("valid base");
 
-        let child = PortablePath::parse("src/main.rs")
-            .expect("valid child");
+        let child = PortablePath::parse("src/main.rs").expect("valid child");
 
         assert_eq!(
-            base.join_relative(&child)
-                .expect("safe join")
-                .as_str(),
+            base.join_relative(&child).expect("safe join").as_str(),
             "workspace/src/main.rs"
         );
     }
 
     #[test]
     fn parent_and_filename_are_component_aware() {
-        let path = PortablePath::parse("src/stdlib/io/paths.rs")
-            .expect("valid path");
+        let path = PortablePath::parse("src/stdlib/io/paths.rs").expect("valid path");
 
         assert_eq!(path.file_name(), Some("paths.rs"));
         assert_eq!(path.extension(), Some("rs"));
         assert_eq!(path.file_stem(), Some("paths"));
 
-        assert_eq!(
-            path.parent().expect("parent").as_str(),
-            "src/stdlib/io"
-        );
+        assert_eq!(path.parent().expect("parent").as_str(), "src/stdlib/io");
     }
 
     #[test]
     fn hidden_file_has_no_extension() {
-        let path = PortablePath::parse(".config")
-            .expect("valid path");
+        let path = PortablePath::parse(".config").expect("valid path");
 
         assert_eq!(path.extension(), None);
         assert_eq!(path.file_stem(), Some(".config"));
@@ -1108,58 +1004,42 @@ mod tests {
 
     #[test]
     fn prefix_comparison_uses_components() {
-        let path = PortablePath::parse("workspace/project-old")
-            .expect("valid path");
+        let path = PortablePath::parse("workspace/project-old").expect("valid path");
 
-        let prefix = PortablePath::parse("workspace/project")
-            .expect("valid prefix");
+        let prefix = PortablePath::parse("workspace/project").expect("valid prefix");
 
         assert!(!path.starts_with(&prefix));
     }
 
     #[test]
     fn strips_component_prefix() {
-        let path = PortablePath::parse(
-            "workspace/project/src/main.rs",
-        )
-        .expect("valid path");
+        let path = PortablePath::parse("workspace/project/src/main.rs").expect("valid path");
 
-        let prefix = PortablePath::parse(
-            "workspace/project",
-        )
-        .expect("valid prefix");
+        let prefix = PortablePath::parse("workspace/project").expect("valid prefix");
 
         assert_eq!(
-            path.strip_prefix(&prefix)
-                .expect("prefix matches")
-                .as_str(),
+            path.strip_prefix(&prefix).expect("prefix matches").as_str(),
             "src/main.rs"
         );
     }
 
     #[test]
     fn computes_relative_path() {
-        let base = PortablePath::parse("a/b/c")
-            .expect("valid base");
+        let base = PortablePath::parse("a/b/c").expect("valid base");
 
-        let target = PortablePath::parse("a/d/e")
-            .expect("valid target");
+        let target = PortablePath::parse("a/d/e").expect("valid target");
 
         assert_eq!(
-            target.relative_to(&base)
-                .expect("same root")
-                .as_str(),
+            target.relative_to(&base).expect("same root").as_str(),
             "../../d/e"
         );
     }
 
     #[test]
     fn rejects_different_roots_for_relative_path() {
-        let base = PortablePath::parse("/a/b")
-            .expect("valid base");
+        let base = PortablePath::parse("/a/b").expect("valid base");
 
-        let target = PortablePath::parse("a/b")
-            .expect("valid target");
+        let target = PortablePath::parse("a/b").expect("valid target");
 
         assert!(target.relative_to(&base).is_err());
     }
@@ -1171,16 +1051,14 @@ mod tests {
 
     #[test]
     fn repeated_separators_are_canonicalized() {
-        let path = PortablePath::parse("a//b///c")
-            .expect("valid path");
+        let path = PortablePath::parse("a//b///c").expect("valid path");
 
         assert_eq!(path.as_str(), "a/b/c");
     }
 
     #[test]
     fn preserves_trailing_separator() {
-        let path = PortablePath::parse("a/b/")
-            .expect("valid path");
+        let path = PortablePath::parse("a/b/").expect("valid path");
 
         assert!(path.has_trailing_separator());
         assert_eq!(path.as_str(), "a/b/");
@@ -1188,43 +1066,32 @@ mod tests {
 
     #[test]
     fn namespace_cannot_be_converted_without_provider_resolution() {
-        let path = PortablePath::parse("object://tenant/data")
-            .expect("valid namespace");
+        let path = PortablePath::parse("object://tenant/data").expect("valid namespace");
 
         assert!(path.to_host_path().is_err());
     }
 
     #[test]
     fn host_path_round_trip_for_portable_relative_path() {
-        let path = PortablePath::parse("workspace/src/main.rs")
-            .expect("valid path");
+        let path = PortablePath::parse("workspace/src/main.rs").expect("valid path");
 
-        let host = path.to_host_path()
-            .expect("relative host path");
+        let host = path.to_host_path().expect("relative host path");
 
-        let restored = host.to_portable()
-            .expect("portable host path");
+        let restored = host.to_portable().expect("portable host path");
 
         assert_eq!(restored.as_str(), path.as_str());
     }
 
     #[test]
     fn namespace_scheme_validation_is_extensible() {
-        assert!(
-            PortablePath::parse("future+storage://authority/object")
-                .is_ok()
-        );
+        assert!(PortablePath::parse("future+storage://authority/object").is_ok());
 
-        assert!(
-            PortablePath::parse("1invalid://authority/object")
-                .is_err()
-        );
+        assert!(PortablePath::parse("1invalid://authority/object").is_err());
     }
 
     #[test]
     fn root_has_no_parent() {
-        let root = PortablePath::parse("/")
-            .expect("root");
+        let root = PortablePath::parse("/").expect("root");
 
         assert!(root.parent().is_none());
     }
@@ -1232,8 +1099,7 @@ mod tests {
     #[test]
     fn empty_relative_path_is_distinct_from_root() {
         let empty = PortablePath::empty();
-        let root = PortablePath::parse("/")
-            .expect("root");
+        let root = PortablePath::parse("/").expect("root");
 
         assert!(empty.is_empty());
         assert!(!root.is_empty());

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -103,10 +102,7 @@ use crate::frontend::ast::node::generics::parameter::TypeParameter;
 use crate::frontend::ast::node::generics::where_clause::WhereClause;
 
 use crate::frontend::semantic::types::generics::{
-    bind_type_arguments,
-    GenericBinding,
-    GenericTypeSystem,
-    PendingConstraint,
+    bind_type_arguments, GenericBinding, GenericTypeSystem, PendingConstraint,
 };
 
 // =============================================================================
@@ -117,8 +113,7 @@ use crate::frontend::semantic::types::generics::{
 ///
 /// Changing the canonical identity encoding requires a deliberate schema
 /// version change.
-pub const MONOMORPHIZATION_IDENTITY_DOMAIN: &str =
-    "zamani.compiler.monomorphization.v1";
+pub const MONOMORPHIZATION_IDENTITY_DOMAIN: &str = "zamani.compiler.monomorphization.v1";
 
 /// Current specialization identity schema.
 pub const MONOMORPHIZATION_SCHEMA_VERSION: u16 = 1;
@@ -160,20 +155,14 @@ impl MonomorphizationConfig {
 
     /// Create a configuration with an explicit specialization-count budget.
     #[must_use]
-    pub const fn with_max_specializations(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_specializations(mut self, maximum: usize) -> Self {
         self.max_specializations = Some(maximum);
         self
     }
 
     /// Create a configuration with an explicit identity-size budget.
     #[must_use]
-    pub const fn with_max_identity_bytes(
-        mut self,
-        maximum: usize,
-    ) -> Self {
+    pub const fn with_max_identity_bytes(mut self, maximum: usize) -> Self {
         self.max_identity_bytes = Some(maximum);
         self
     }
@@ -188,42 +177,28 @@ impl MonomorphizationConfig {
 #[non_exhaustive]
 pub enum MonomorphizationError {
     /// A declaration identity is empty or structurally invalid.
-    InvalidDeclarationIdentity {
-        identity: String,
-    },
+    InvalidDeclarationIdentity { identity: String },
 
     /// A semantic type identity supplied by the canonical type system
     /// is empty or invalid.
-    InvalidTypeIdentity {
-        index: usize,
-    },
+    InvalidTypeIdentity { index: usize },
 
     /// Identity-size arithmetic overflowed.
     IdentitySizeOverflow,
 
     /// An explicitly configured identity-size budget was exceeded.
-    IdentityBudgetExceeded {
-        actual: usize,
-        maximum: usize,
-    },
+    IdentityBudgetExceeded { actual: usize, maximum: usize },
 
     /// An explicitly configured specialization-count budget was exceeded.
-    SpecializationBudgetExceeded {
-        current: usize,
-        maximum: usize,
-    },
+    SpecializationBudgetExceeded { current: usize, maximum: usize },
 
     /// A specialization identity collided with a different key.
     ///
     /// The engine refuses to reuse an identity for a different instance.
-    IdentityCollision {
-        specialized_name: String,
-    },
+    IdentityCollision { specialized_name: String },
 
     /// Canonical semantic generic binding failed.
-    GenericBinding {
-        message: String,
-    },
+    GenericBinding { message: String },
 }
 
 impl fmt::Display for MonomorphizationError {
@@ -244,9 +219,7 @@ impl fmt::Display for MonomorphizationError {
             }
 
             Self::IdentitySizeOverflow => {
-                formatter.write_str(
-                    "specialization identity size arithmetic overflowed",
-                )
+                formatter.write_str("specialization identity size arithmetic overflowed")
             }
 
             Self::IdentityBudgetExceeded { actual, maximum } => {
@@ -273,10 +246,7 @@ impl fmt::Display for MonomorphizationError {
             }
 
             Self::GenericBinding { message } => {
-                write!(
-                    formatter,
-                    "canonical generic binding failed: {message}"
-                )
+                write!(formatter, "canonical generic binding failed: {message}")
             }
         }
     }
@@ -345,8 +315,7 @@ pub enum SpecializationOutcome<T> {
         specialization: Specialization,
 
         /// Canonical declaration-local semantic substitutions.
-        substitutions:
-            crate::frontend::semantic::types::generics::GenericSubstitution<T>,
+        substitutions: crate::frontend::semantic::types::generics::GenericSubstitution<T>,
     },
 
     /// One or more generic obligations remain unresolved.
@@ -488,15 +457,12 @@ impl Monomorphizer {
 
         // Binding, arity checking, bound checking, and deferred obligations
         // remain owned by the canonical semantic subsystem.
-        let binding = bind_type_arguments(
-            parameters,
-            arguments,
-            where_clause,
-            system,
-        )
-        .map_err(|error| MonomorphizationError::GenericBinding {
-            message: error.to_string(),
-        })?;
+        let binding =
+            bind_type_arguments(parameters, arguments, where_clause, system).map_err(|error| {
+                MonomorphizationError::GenericBinding {
+                    message: error.to_string(),
+                }
+            })?;
 
         // Deferred constraints are not proof. Do not cache or materialize
         // an instance until all required generic obligations are resolved.
@@ -507,14 +473,11 @@ impl Monomorphizer {
         let mut canonical_arguments = Vec::with_capacity(arguments.len());
 
         for (index, argument) in arguments.iter().enumerate() {
-            let identity = type_identity(argument).map_err(|message| {
-                MonomorphizationError::GenericBinding { message }
-            })?;
+            let identity = type_identity(argument)
+                .map_err(|message| MonomorphizationError::GenericBinding { message })?;
 
             if identity.is_empty() || identity.contains('\0') {
-                return Err(
-                    MonomorphizationError::InvalidTypeIdentity { index },
-                );
+                return Err(MonomorphizationError::InvalidTypeIdentity { index });
             }
 
             canonical_arguments.push(identity);
@@ -543,20 +506,11 @@ impl Monomorphizer {
 
         let fingerprint = fingerprint_key(&key)?;
 
-        let specialized_name = format!(
-            "__zamani_mono_{}",
-            encode_hex(&fingerprint)
-        );
+        let specialized_name = format!("__zamani_mono_{}", encode_hex(&fingerprint));
 
-        if let Some(existing_key) =
-            self.generated_names.get(&specialized_name)
-        {
+        if let Some(existing_key) = self.generated_names.get(&specialized_name) {
             if existing_key != &key {
-                return Err(
-                    MonomorphizationError::IdentityCollision {
-                        specialized_name,
-                    },
-                );
+                return Err(MonomorphizationError::IdentityCollision { specialized_name });
             }
         }
 
@@ -568,15 +522,9 @@ impl Monomorphizer {
             schema_version: MONOMORPHIZATION_SCHEMA_VERSION,
         };
 
-        self.generated_names.insert(
-            specialized_name,
-            key.clone(),
-        );
+        self.generated_names.insert(specialized_name, key.clone());
 
-        self.specializations.insert(
-            key,
-            specialization.clone(),
-        );
+        self.specializations.insert(key, specialization.clone());
 
         let (substitutions, _) = binding.into_parts();
 
@@ -590,29 +538,22 @@ impl Monomorphizer {
     // BUDGETS
     // =========================================================================
 
-    fn check_specialization_budget(
-        &self,
-    ) -> Result<(), MonomorphizationError> {
+    fn check_specialization_budget(&self) -> Result<(), MonomorphizationError> {
         if let Some(maximum) = self.config.max_specializations {
             let current = self.specializations.len();
 
             if current >= maximum {
-                return Err(
-                    MonomorphizationError::SpecializationBudgetExceeded {
-                        current,
-                        maximum,
-                    },
-                );
+                return Err(MonomorphizationError::SpecializationBudgetExceeded {
+                    current,
+                    maximum,
+                });
             }
         }
 
         Ok(())
     }
 
-    fn check_identity_budget(
-        &self,
-        key: &SpecializationKey,
-    ) -> Result<(), MonomorphizationError> {
+    fn check_identity_budget(&self, key: &SpecializationKey) -> Result<(), MonomorphizationError> {
         let Some(maximum) = self.config.max_identity_bytes else {
             return Ok(());
         };
@@ -620,18 +561,16 @@ impl Monomorphizer {
         let mut total = key.declaration_identity.len();
 
         for argument in &key.type_arguments {
-            total = total.checked_add(argument.len()).ok_or(
-                MonomorphizationError::IdentitySizeOverflow,
-            )?;
+            total = total
+                .checked_add(argument.len())
+                .ok_or(MonomorphizationError::IdentitySizeOverflow)?;
         }
 
         if total > maximum {
-            return Err(
-                MonomorphizationError::IdentityBudgetExceeded {
-                    actual: total,
-                    maximum,
-                },
-            );
+            return Err(MonomorphizationError::IdentityBudgetExceeded {
+                actual: total,
+                maximum,
+            });
         }
 
         Ok(())
@@ -642,15 +581,11 @@ impl Monomorphizer {
 // IDENTITY ENCODING
 // =============================================================================
 
-fn validate_declaration_identity(
-    identity: &str,
-) -> Result<(), MonomorphizationError> {
+fn validate_declaration_identity(identity: &str) -> Result<(), MonomorphizationError> {
     if identity.trim().is_empty() || identity.contains('\0') {
-        return Err(
-            MonomorphizationError::InvalidDeclarationIdentity {
-                identity: identity.to_owned(),
-            },
-        );
+        return Err(MonomorphizationError::InvalidDeclarationIdentity {
+            identity: identity.to_owned(),
+        });
     }
 
     Ok(())
@@ -663,33 +598,19 @@ fn validate_declaration_identity(
 ///     ["ab", "c"] != ["a", "bc"]
 ///
 /// The declaration and argument order are part of the identity.
-fn fingerprint_key(
-    key: &SpecializationKey,
-) -> Result<[u8; 32], MonomorphizationError> {
+fn fingerprint_key(key: &SpecializationKey) -> Result<[u8; 32], MonomorphizationError> {
     let mut hasher = Sha256::new();
 
-    hash_field(
-        &mut hasher,
-        MONOMORPHIZATION_IDENTITY_DOMAIN.as_bytes(),
-    )?;
+    hash_field(&mut hasher, MONOMORPHIZATION_IDENTITY_DOMAIN.as_bytes())?;
 
-    hash_field(
-        &mut hasher,
-        &MONOMORPHIZATION_SCHEMA_VERSION.to_be_bytes(),
-    )?;
+    hash_field(&mut hasher, &MONOMORPHIZATION_SCHEMA_VERSION.to_be_bytes())?;
 
-    hash_field(
-        &mut hasher,
-        key.declaration_identity.as_bytes(),
-    )?;
+    hash_field(&mut hasher, key.declaration_identity.as_bytes())?;
 
     let argument_count = u64::try_from(key.type_arguments.len())
         .map_err(|_| MonomorphizationError::IdentitySizeOverflow)?;
 
-    hash_field(
-        &mut hasher,
-        &argument_count.to_be_bytes(),
-    )?;
+    hash_field(&mut hasher, &argument_count.to_be_bytes())?;
 
     for argument in &key.type_arguments {
         hash_field(&mut hasher, argument.as_bytes())?;
@@ -703,12 +624,9 @@ fn fingerprint_key(
     Ok(result)
 }
 
-fn hash_field(
-    hasher: &mut Sha256,
-    value: &[u8],
-) -> Result<(), MonomorphizationError> {
-    let length = u64::try_from(value.len())
-        .map_err(|_| MonomorphizationError::IdentitySizeOverflow)?;
+fn hash_field(hasher: &mut Sha256, value: &[u8]) -> Result<(), MonomorphizationError> {
+    let length =
+        u64::try_from(value.len()).map_err(|_| MonomorphizationError::IdentitySizeOverflow)?;
 
     hasher.update(length.to_be_bytes());
     hasher.update(value);
@@ -737,15 +655,9 @@ fn encode_hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
-    use crate::frontend::ast::node::types::type_expr::{
-        TypeExpr,
-        TypePath,
-    };
+    use crate::frontend::ast::node::types::type_expr::{TypeExpr, TypePath};
 
-    use crate::frontend::semantic::types::generics::{
-        ConstraintEvaluation,
-        GenericSubstitution,
-    };
+    use crate::frontend::semantic::types::generics::{ConstraintEvaluation, GenericSubstitution};
 
     #[derive(Clone, Debug, PartialEq, Eq)]
     struct TestType(String);
@@ -754,10 +666,7 @@ mod tests {
     struct TestError(String);
 
     impl fmt::Display for TestError {
-        fn fmt(
-            &self,
-            formatter: &mut fmt::Formatter<'_>,
-        ) -> fmt::Result {
+        fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
             formatter.write_str(&self.0)
         }
     }
@@ -776,19 +685,13 @@ mod tests {
             substitutions: &GenericSubstitution<Self::Type>,
         ) -> Result<Self::Type, Self::Error> {
             match expression {
-                TypeExpr::GenericParameter(name) => substitutions
-                    .get(name.as_str())
-                    .cloned()
-                    .ok_or_else(|| {
-                        TestError(format!(
-                            "unresolved generic parameter `{}`",
-                            name.as_str()
-                        ))
-                    }),
-
-                TypeExpr::Identifier(path) => {
-                    Ok(TestType(path.to_string()))
+                TypeExpr::GenericParameter(name) => {
+                    substitutions.get(name.as_str()).cloned().ok_or_else(|| {
+                        TestError(format!("unresolved generic parameter `{}`", name.as_str()))
+                    })
                 }
+
+                TypeExpr::Identifier(path) => Ok(TestType(path.to_string())),
 
                 other => Ok(TestType(other.to_string())),
             }
@@ -808,9 +711,7 @@ mod tests {
                 });
             }
 
-            if name == "Numeric"
-                && (actual.0 == "i32" || actual.0 == "f64")
-            {
+            if name == "Numeric" && (actual.0 == "i32" || actual.0 == "f64") {
                 return Ok(ConstraintEvaluation::Satisfied);
             }
 
@@ -861,18 +762,14 @@ mod tests {
             .expect("specialization should succeed");
 
         let first_name = match first_result {
-            SpecializationOutcome::Ready {
-                specialization, ..
-            } => specialization.specialized_name,
+            SpecializationOutcome::Ready { specialization, .. } => specialization.specialized_name,
             SpecializationOutcome::Deferred { .. } => {
                 panic!("test constraints should be complete");
             }
         };
 
         let second_name = match second_result {
-            SpecializationOutcome::Ready {
-                specialization, ..
-            } => specialization.specialized_name,
+            SpecializationOutcome::Ready { specialization, .. } => specialization.specialized_name,
             SpecializationOutcome::Deferred { .. } => {
                 panic!("test constraints should be complete");
             }
@@ -932,14 +829,10 @@ mod tests {
             )
             .expect("second specialization should succeed");
 
-        let name = |outcome: SpecializationOutcome<TestType>| {
-            match outcome {
-                SpecializationOutcome::Ready {
-                    specialization, ..
-                } => specialization.specialized_name,
-                SpecializationOutcome::Deferred { .. } => {
-                    panic!("test constraints should be complete");
-                }
+        let name = |outcome: SpecializationOutcome<TestType>| match outcome {
+            SpecializationOutcome::Ready { specialization, .. } => specialization.specialized_name,
+            SpecializationOutcome::Deferred { .. } => {
+                panic!("test constraints should be complete");
             }
         };
 
@@ -967,10 +860,7 @@ mod tests {
             )
             .expect("deferred constraints must remain representable");
 
-        assert!(matches!(
-            outcome,
-            SpecializationOutcome::Deferred { .. }
-        ));
+        assert!(matches!(outcome, SpecializationOutcome::Deferred { .. }));
 
         assert_eq!(engine.specialization_count(), 0);
     }
@@ -979,10 +869,7 @@ mod tests {
     fn rejects_proven_unsatisfied_constraints() {
         let mut engine = Monomorphizer::new();
 
-        let parameters = vec![TypeParameter::with_bounds(
-            "T",
-            vec![named_type("Numeric")],
-        )];
+        let parameters = vec![TypeParameter::with_bounds("T", vec![named_type("Numeric")])];
 
         let result = engine.specialize(
             "example::numeric",
@@ -999,8 +886,7 @@ mod tests {
 
     #[test]
     fn enforces_only_explicit_specialization_budgets() {
-        let config = MonomorphizationConfig::unlimited()
-            .with_max_specializations(1);
+        let config = MonomorphizationConfig::unlimited().with_max_specializations(1);
 
         let mut engine = Monomorphizer::with_config(config);
 
@@ -1028,10 +914,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(MonomorphizationError::SpecializationBudgetExceeded {
-                maximum: 1,
-                ..
-            })
+            Err(MonomorphizationError::SpecializationBudgetExceeded { maximum: 1, .. })
         ));
     }
 

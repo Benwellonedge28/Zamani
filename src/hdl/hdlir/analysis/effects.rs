@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -109,6 +108,10 @@ impl ResourceKey {
     ///
     /// Empty keys are rejected because they cannot reliably identify a
     /// logical resource. No assumptions are made about the key's syntax.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> HdlirResult<Self> {
         let value = value.into();
 
@@ -169,6 +172,10 @@ impl EffectObservation {
     ///
     /// `operation` should identify the IR operation instance or another
     /// stable identity within the analyzed design.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
     pub fn declared(
         operation: impl Into<String>,
         resource: Option<ResourceKey>,
@@ -191,6 +198,10 @@ impl EffectObservation {
     }
 
     /// Create an observation whose effect semantics are unknown.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
     pub fn unknown(
         operation: impl Into<String>,
         resource: Option<ResourceKey>,
@@ -228,13 +239,13 @@ impl EffectObservation {
 
     /// Return the optional logical resource identity.
     #[must_use]
-    pub fn resource(&self) -> Option<&ResourceKey> {
+    pub const fn resource(&self) -> Option<&ResourceKey> {
         self.resource.as_ref()
     }
 
     /// Return the effect knowledge supplied by the producer.
     #[must_use]
-    pub fn knowledge(&self) -> &EffectKnowledge {
+    pub const fn knowledge(&self) -> &EffectKnowledge {
         &self.knowledge
     }
 }
@@ -282,7 +293,7 @@ pub struct ResourceEffect {
 impl ResourceEffect {
     /// Return the affected logical resource.
     #[must_use]
-    pub fn resource(&self) -> &ResourceKey {
+    pub const fn resource(&self) -> &ResourceKey {
         &self.resource
     }
 
@@ -310,7 +321,7 @@ pub struct EffectSummary {
 }
 
 impl EffectSummary {
-    fn new() -> Self {
+    const fn new() -> Self {
         Self {
             status: EffectAnalysisStatus::Complete,
             observations_processed: 0,
@@ -325,14 +336,14 @@ impl EffectSummary {
 
     /// Return the completeness status.
     #[must_use]
-    pub fn status(&self) -> &EffectAnalysisStatus {
+    pub const fn status(&self) -> &EffectAnalysisStatus {
         &self.status
     }
 
     /// Return whether all processed observations were known and all supplied
     /// observations were processed.
     #[must_use]
-    pub fn is_complete(&self) -> bool {
+    pub const fn is_complete(&self) -> bool {
         self.status.is_complete()
     }
 
@@ -344,26 +355,26 @@ impl EffectSummary {
 
     /// Return the logical resources read by at least one declared effect.
     #[must_use]
-    pub fn reads(&self) -> &BTreeSet<ResourceKey> {
+    pub const fn reads(&self) -> &BTreeSet<ResourceKey> {
         &self.reads
     }
 
     /// Return the logical resources written by at least one declared effect.
     #[must_use]
-    pub fn writes(&self) -> &BTreeSet<ResourceKey> {
+    pub const fn writes(&self) -> &BTreeSet<ResourceKey> {
         &self.writes
     }
 
     /// Return the logical resources with declared state-transition effects.
     #[must_use]
-    pub fn state_transitions(&self) -> &BTreeSet<ResourceKey> {
+    pub const fn state_transitions(&self) -> &BTreeSet<ResourceKey> {
         &self.state_transitions
     }
 
     /// Return resource-specific effects not covered by the dedicated read,
     /// write, or state-transition sets.
     #[must_use]
-    pub fn other_effects(&self) -> &BTreeSet<ResourceEffect> {
+    pub const fn other_effects(&self) -> &BTreeSet<ResourceEffect> {
         &self.other_effects
     }
 
@@ -371,26 +382,23 @@ impl EffectSummary {
     ///
     /// These effects remain visible and must not be treated as resource-free.
     #[must_use]
-    pub fn operation_wide_effects(&self) -> &BTreeSet<OperationEffect> {
+    pub const fn operation_wide_effects(&self) -> &BTreeSet<OperationEffect> {
         &self.operation_wide_effects
     }
 
     /// Return operation identities for which effects could not be established.
     #[must_use]
-    pub fn unknown_operations(&self) -> &BTreeSet<String> {
+    pub const fn unknown_operations(&self) -> &BTreeSet<String> {
         &self.unknown_operations
     }
 
-    fn record(
-        &mut self,
-        observation: EffectObservation,
-    ) -> HdlirResult<()> {
-        self.observations_processed = self
-            .observations_processed
-            .checked_add(1)
-            .ok_or_else(|| HdlirError::ArithmeticOverflow {
-                operation: "counting effect observations",
-                context: Some("EffectSummary.observations_processed".to_owned()),
+    fn record(&mut self, observation: EffectObservation) -> HdlirResult<()> {
+        self.observations_processed =
+            self.observations_processed.checked_add(1).ok_or_else(|| {
+                HdlirError::ArithmeticOverflow {
+                    operation: "counting effect observations",
+                    context: Some("EffectSummary.observations_processed".to_owned()),
+                }
             })?;
 
         match observation.knowledge {
@@ -398,42 +406,32 @@ impl EffectSummary {
                 self.unknown_operations.insert(operation);
                 self.refresh_status(false);
             }
-            EffectKnowledge::Declared(effect) => {
-                match observation.resource {
-                    Some(resource) => match effect {
-                        OperationEffect::Read | OperationEffect::MemoryAccess => {
-                            self.reads.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        OperationEffect::Write => {
-                            self.writes.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        OperationEffect::StateTransition => {
-                            self.state_transitions.insert(resource.clone());
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                        _ => {
-                            self.other_effects.insert(ResourceEffect {
-                                resource,
-                                effect,
-                            });
-                        }
-                    },
-                    None => {
-                        self.operation_wide_effects.insert(effect);
+            EffectKnowledge::Declared(effect) => match observation.resource {
+                Some(resource) => match effect {
+                    OperationEffect::Read | OperationEffect::MemoryAccess => {
+                        self.reads.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
                     }
+                    OperationEffect::Write => {
+                        self.writes.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                    OperationEffect::StateTransition => {
+                        self.state_transitions.insert(resource.clone());
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                    _ => {
+                        self.other_effects
+                            .insert(ResourceEffect { resource, effect });
+                    }
+                },
+                None => {
+                    self.operation_wide_effects.insert(effect);
                 }
-            }
+            },
         }
 
         Ok(())
@@ -571,21 +569,16 @@ mod tests {
             ),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::unlimited(),
-        )
-        .expect("analysis must succeed");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::unlimited())
+            .expect("analysis must succeed");
 
         assert!(summary.is_complete());
         assert_eq!(summary.observations_processed(), 3);
         assert!(summary.reads().contains(&resource("signal.data")));
         assert!(summary.writes().contains(&resource("signal.result")));
-        assert!(
-            summary
-                .state_transitions()
-                .contains(&resource("register.state"))
-        );
+        assert!(summary
+            .state_transitions()
+            .contains(&resource("register.state")));
     }
 
     #[test]
@@ -597,22 +590,12 @@ mod tests {
         )
         .expect("unknown observation must be valid");
 
-        let summary = analyze_effects(
-            [unknown],
-            EffectAnalysisConfig::unlimited(),
-        )
-        .expect("analysis should return an incomplete summary");
+        let summary = analyze_effects([unknown], EffectAnalysisConfig::unlimited())
+            .expect("analysis should return an incomplete summary");
 
         assert!(!summary.is_complete());
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::UnknownEffects
-        );
-        assert!(
-            summary
-                .unknown_operations()
-                .contains("extension.operation")
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::UnknownEffects);
+        assert!(summary.unknown_operations().contains("extension.operation"));
     }
 
     #[test]
@@ -622,17 +605,11 @@ mod tests {
             declared("op.b", None, OperationEffect::Write),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(1),
-        )
-        .expect("budget exhaustion is a summary status");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(1))
+            .expect("budget exhaustion is a summary status");
 
         assert_eq!(summary.observations_processed(), 1);
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::BudgetExhausted
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::BudgetExhausted);
         assert!(!summary.is_complete());
     }
 
@@ -643,11 +620,8 @@ mod tests {
             declared("op.b", None, OperationEffect::Write),
         ];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(2),
-        )
-        .expect("exactly fitting input must complete");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(2))
+            .expect("exactly fitting input must complete");
 
         assert_eq!(summary.observations_processed(), 2);
         assert!(summary.is_complete());
@@ -655,21 +629,13 @@ mod tests {
 
     #[test]
     fn zero_budget_processes_no_observations() {
-        let observations = [
-            declared("op.a", None, OperationEffect::Read),
-        ];
+        let observations = [declared("op.a", None, OperationEffect::Read)];
 
-        let summary = analyze_effects(
-            observations,
-            EffectAnalysisConfig::with_max_observations(0),
-        )
-        .expect("budget exhaustion must be reported in the summary");
+        let summary = analyze_effects(observations, EffectAnalysisConfig::with_max_observations(0))
+            .expect("budget exhaustion must be reported in the summary");
 
         assert_eq!(summary.observations_processed(), 0);
-        assert_eq!(
-            summary.status(),
-            &EffectAnalysisStatus::BudgetExhausted
-        );
+        assert_eq!(summary.status(), &EffectAnalysisStatus::BudgetExhausted);
     }
 
     #[test]
@@ -680,11 +646,9 @@ mod tests {
         )
         .expect("analysis must succeed");
 
-        assert!(
-            summary
-                .operation_wide_effects()
-                .contains(&OperationEffect::ClockOrReset)
-        );
+        assert!(summary
+            .operation_wide_effects()
+            .contains(&OperationEffect::ClockOrReset));
         assert!(summary.is_complete());
     }
 
@@ -704,8 +668,7 @@ mod tests {
 
         assert!(summary.reads().contains(&key));
         assert!(summary.other_effects().iter().any(|effect| {
-            effect.resource() == &key
-                && effect.effect() == OperationEffect::MemoryAccess
+            effect.resource() == &key && effect.effect() == OperationEffect::MemoryAccess
         }));
     }
 
@@ -716,21 +679,12 @@ mod tests {
 
     #[test]
     fn empty_operation_identity_is_rejected() {
-        assert!(
-            EffectObservation::declared(
-                "",
-                None,
-                OperationEffect::Read,
-            )
-            .is_err()
-        );
+        assert!(EffectObservation::declared("", None, OperationEffect::Read,).is_err());
     }
 
     #[test]
     fn empty_unknown_effect_reason_is_rejected() {
-        assert!(
-            EffectObservation::unknown("op.unknown", None, "  ").is_err()
-        );
+        assert!(EffectObservation::unknown("op.unknown", None, "  ").is_err());
     }
 
     #[test]

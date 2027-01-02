@@ -280,19 +280,14 @@
 
 use std::collections::BTreeSet;
 
+use super::super::core::circuit::derived_circuit_id;
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
 use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    CircuitWorkload,
-    WorkloadError,
-    WorkloadId,
+    ApplicationParameter, ApplicationWorkload, CircuitWorkload, WorkloadError,
 };
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
-    ApplicationGenerationRequest,
 };
 
 use crate::quantum::ir::{
@@ -408,12 +403,8 @@ impl DeutschJozsaOracle {
     #[must_use]
     pub const fn classification(&self) -> DeutschJozsaClassification {
         match self {
-            Self::ConstantZero | Self::ConstantOne => {
-                DeutschJozsaClassification::Constant
-            }
-            Self::BalancedParity { .. } => {
-                DeutschJozsaClassification::Balanced
-            }
+            Self::ConstantZero | Self::ConstantOne => DeutschJozsaClassification::Constant,
+            Self::BalancedParity { .. } => DeutschJozsaClassification::Balanced,
         }
     }
 
@@ -431,15 +422,16 @@ impl DeutschJozsaOracle {
     ///
     /// Every non-empty parity function is balanced.
     #[must_use]
-    pub fn is_balanced(&self) -> bool {
+    pub const fn is_balanced(&self) -> bool {
         matches!(self, Self::BalancedParity { qubits } if !qubits.is_empty())
     }
 
     /// Validates the oracle against an input-register size.
-    pub fn validate(
-        &self,
-        input_qubits: usize,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+    pub fn validate(&self, input_qubits: usize) -> BenchmarkResult<()> {
         if input_qubits == 0 {
             return Err(invalid_configuration(
                 "problem_size",
@@ -490,7 +482,7 @@ impl DeutschJozsaOracle {
 
     /// Returns the number of oracle CX operations.
     #[must_use]
-    pub fn oracle_gate_count(&self) -> usize {
+    pub const fn oracle_gate_count(&self) -> usize {
         match self {
             Self::ConstantZero => 0,
             Self::ConstantOne => 1,
@@ -499,6 +491,7 @@ impl DeutschJozsaOracle {
     }
 
     /// Returns a deterministic textual representation of the oracle subset.
+    #[must_use]
     pub fn balanced_qubits_string(&self) -> Option<String> {
         match self {
             Self::BalancedParity { qubits } => {
@@ -562,18 +555,24 @@ pub struct DeutschJozsaWorkloadDescription {
 
 impl DeutschJozsaWorkloadDescription {
     /// Builds a validated workload description.
-    pub fn new(
-        input_qubits: usize,
-        oracle: DeutschJozsaOracle,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    pub fn new(input_qubits: usize, oracle: DeutschJozsaOracle) -> BenchmarkResult<Self> {
         oracle.validate(input_qubits)?;
 
         let ancilla_qubits = 1usize;
         let classical_bits = input_qubits;
 
+        // n input Hadamards, n final Hadamards, and the ancilla's X and H.
         let preparation_and_final_hadamards = input_qubits
             .checked_mul(2)
-            .and_then(|value| value.checked_add(1))
+            .and_then(|value| value.checked_add(2))
             .ok_or_else(|| numerical_overflow("Deutsch–Jozsa Hadamard count"))?;
 
         let measurements = input_qubits;
@@ -581,14 +580,11 @@ impl DeutschJozsaWorkloadDescription {
         let logical_operation_count = preparation_and_final_hadamards
             .checked_add(oracle.oracle_gate_count())
             .and_then(|value| value.checked_add(measurements))
-            .ok_or_else(|| numerical_overflow(
-                "Deutsch–Jozsa logical operation count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Deutsch–Jozsa logical operation count"))?;
 
         let logical_two_qubit_gate_count = match &oracle {
             DeutschJozsaOracle::BalancedParity { qubits } => qubits.len(),
-            DeutschJozsaOracle::ConstantZero
-            | DeutschJozsaOracle::ConstantOne => 0,
+            DeutschJozsaOracle::ConstantZero | DeutschJozsaOracle::ConstantOne => 0,
         };
 
         Ok(Self {
@@ -605,7 +601,7 @@ impl DeutschJozsaWorkloadDescription {
 
     /// Returns the total logical qubit count.
     #[must_use]
-    pub fn total_qubits(&self) -> usize {
+    pub const fn total_qubits(&self) -> usize {
         self.input_qubits + self.ancilla_qubits
     }
 }
@@ -625,6 +621,10 @@ pub struct DeutschJozsaBenchmarkGenerator {
 
 impl DeutschJozsaBenchmarkGenerator {
     /// Creates the canonical Deutsch–Jozsa generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
         let descriptor = ApplicationGeneratorDescriptor::new(
             DEUTSCH_JOZSA_BENCHMARK_ID,
@@ -650,6 +650,10 @@ impl DeutschJozsaBenchmarkGenerator {
     /// Parses an application generation request into a typed oracle.
     ///
     /// Unknown parameters and duplicate parameters are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `parse_balanced_qubits` fails.
     pub fn oracle_from_request(
         &self,
         request: &ApplicationGenerationRequest,
@@ -680,9 +684,7 @@ impl DeutschJozsaBenchmarkGenerator {
                         ));
                     }
 
-                    if parameter.value().len()
-                        > MAX_BALANCED_QUBITS_PARAMETER_BYTES
-                    {
+                    if parameter.value().len() > MAX_BALANCED_QUBITS_PARAMETER_BYTES {
                         return Err(invalid_configuration(
                             "balanced_qubits",
                             "balanced_qubits parameter is too large",
@@ -730,31 +732,32 @@ impl DeutschJozsaBenchmarkGenerator {
             }
 
             "balanced" => {
-                let qubits = match balanced_qubits {
-                    Some(value) => parse_balanced_qubits(
-                        &value,
-                        request.problem_size(),
-                    )?,
-
-                    None => {
-                        // Deterministic default:
-                        //
-                        // seed + sequence_index selects one input qubit.
-                        //
-                        // A single-input parity function is balanced and
-                        // scales to arbitrary problem sizes without requiring
-                        // an exponentially large truth table or a fixed-width
-                        // integer mask.
-                        let index = request
-                            .metadata()
-                            .seed()
-                            .wrapping_add(
-                                request.metadata().sequence_index(),
+                let qubits = if let Some(value) = balanced_qubits {
+                    parse_balanced_qubits(&value, request.problem_size())?
+                } else {
+                    // Deterministic default:
+                    //
+                    // seed + sequence_index selects one input qubit.
+                    //
+                    // A single-input parity function is balanced and
+                    // scales to arbitrary problem sizes without requiring
+                    // an exponentially large truth table or a fixed-width
+                    // integer mask.
+                    let problem_size = u64::try_from(request.problem_size()).unwrap_or(u64::MAX);
+                    let index = request
+                        .metadata()
+                        .seed()
+                        .wrapping_add(request.metadata().sequence_index())
+                        .checked_rem(problem_size)
+                        .and_then(|index| usize::try_from(index).ok())
+                        .ok_or_else(|| {
+                            invalid_configuration(
+                                "problem_size",
+                                "balanced oracle needs at least one input qubit",
                             )
-                            % request.problem_size();
+                        })?;
 
-                        vec![index]
-                    }
+                    vec![index]
                 };
 
                 DeutschJozsaOracle::BalancedParity { qubits }
@@ -783,16 +786,17 @@ impl DeutschJozsaBenchmarkGenerator {
     /// - testing;
     /// - reporting;
     /// - benchmark planning.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `oracle_from_request` fails.
     pub fn describe(
         &self,
         request: &ApplicationGenerationRequest,
     ) -> BenchmarkResult<DeutschJozsaWorkloadDescription> {
         let oracle = self.oracle_from_request(request)?;
 
-        DeutschJozsaWorkloadDescription::new(
-            request.problem_size(),
-            oracle,
-        )
+        DeutschJozsaWorkloadDescription::new(request.problem_size(), oracle)
     }
 
     /// Generates the canonical Quantum IR circuit for a request.
@@ -810,6 +814,10 @@ impl DeutschJozsaBenchmarkGenerator {
     /// ```
     ///
     /// logical classical bits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `describe`, `set_source`, `push` or `validate` fails.
     pub fn generate_circuit(
         &self,
         request: &ApplicationGenerationRequest,
@@ -819,38 +827,34 @@ impl DeutschJozsaBenchmarkGenerator {
         let total_qubits = description
             .input_qubits
             .checked_add(description.ancilla_qubits)
-            .ok_or_else(|| numerical_overflow(
-                "Deutsch–Jozsa total qubit count",
-            ))?;
+            .ok_or_else(|| numerical_overflow("Deutsch–Jozsa total qubit count"))?;
 
         let mut circuit = QuantumCircuit::new(
+            derived_circuit_id(DEUTSCH_JOZSA_APPLICATION_ID, request.instance_id().as_str()),
             total_qubits,
             description.classical_bits,
         )
-        .map_err(|error| circuit_error(
-            "unable to construct Deutsch–Jozsa Quantum IR circuit",
-            error,
-        ))?;
+        .map_err(|error| {
+            circuit_error(
+                "unable to construct Deutsch–Jozsa Quantum IR circuit",
+                error,
+            )
+        })?;
 
         circuit
             .set_name(Some(format!(
                 "deutsch_jozsa_{}",
                 request.instance_id().as_str()
             )))
-            .map_err(|error| circuit_error(
-                "unable to assign Deutsch–Jozsa circuit name",
-                error,
-            ))?;
+            .map_err(|error| circuit_error("unable to assign Deutsch–Jozsa circuit name", error))?;
 
         circuit
             .set_source(Some(
-                "zamani.quantum.benchmarking.applications.deutsch_jozsa"
-                    .to_owned(),
+                "zamani.quantum.benchmarking.applications.deutsch_jozsa".to_owned(),
             ))
-            .map_err(|error| circuit_error(
-                "unable to assign Deutsch–Jozsa circuit source",
-                error,
-            ))?;
+            .map_err(|error| {
+                circuit_error("unable to assign Deutsch–Jozsa circuit source", error)
+            })?;
 
         let ancilla = description.input_qubits;
 
@@ -871,29 +875,24 @@ impl DeutschJozsaBenchmarkGenerator {
         // The ordering is deterministic: q0, q1, ..., q(n-1), ancilla.
 
         for input in 0..description.input_qubits {
-            circuit.push(single_qubit_gate(
-                GateKind::H,
-                input,
-            )?)
-            .map_err(|error| circuit_error(
-                "unable to append Deutsch–Jozsa input Hadamard",
-                error,
-            ))?;
+            circuit
+                .push(single_qubit_gate(GateKind::H, input)?)
+                .map_err(|error| {
+                    circuit_error("unable to append Deutsch–Jozsa input Hadamard", error)
+                })?;
         }
 
         circuit
             .push(single_qubit_gate(GateKind::X, ancilla)?)
-            .map_err(|error| circuit_error(
-                "unable to append Deutsch–Jozsa ancilla X gate",
-                error,
-            ))?;
+            .map_err(|error| {
+                circuit_error("unable to append Deutsch–Jozsa ancilla X gate", error)
+            })?;
 
         circuit
             .push(single_qubit_gate(GateKind::H, ancilla)?)
-            .map_err(|error| circuit_error(
-                "unable to append Deutsch–Jozsa ancilla Hadamard",
-                error,
-            ))?;
+            .map_err(|error| {
+                circuit_error("unable to append Deutsch–Jozsa ancilla Hadamard", error)
+            })?;
 
         // ---------------------------------------------------------------------
         // Oracle
@@ -908,24 +907,18 @@ impl DeutschJozsaBenchmarkGenerator {
                 // Applying X to |-> produces the required global phase flip.
                 circuit
                     .push(single_qubit_gate(GateKind::X, ancilla)?)
-                    .map_err(|error| circuit_error(
-                        "unable to append Deutsch–Jozsa constant-one oracle",
-                        error,
-                    ))?;
+                    .map_err(|error| {
+                        circuit_error("unable to append Deutsch–Jozsa constant-one oracle", error)
+                    })?;
             }
 
             DeutschJozsaOracle::BalancedParity { qubits } => {
                 for &input in qubits {
                     circuit
-                        .push(two_qubit_gate(
-                            GateKind::CX,
-                            input,
-                            ancilla,
-                        )?)
-                        .map_err(|error| circuit_error(
-                            "unable to append Deutsch–Jozsa balanced oracle",
-                            error,
-                        ))?;
+                        .push(two_qubit_gate(GateKind::CX, input, ancilla)?)
+                        .map_err(|error| {
+                            circuit_error("unable to append Deutsch–Jozsa balanced oracle", error)
+                        })?;
                 }
             }
         }
@@ -936,14 +929,10 @@ impl DeutschJozsaBenchmarkGenerator {
 
         for input in 0..description.input_qubits {
             circuit
-                .push(single_qubit_gate(
-                    GateKind::H,
-                    input,
-                )?)
-                .map_err(|error| circuit_error(
-                    "unable to append Deutsch–Jozsa final Hadamard",
-                    error,
-                ))?;
+                .push(single_qubit_gate(GateKind::H, input)?)
+                .map_err(|error| {
+                    circuit_error("unable to append Deutsch–Jozsa final Hadamard", error)
+                })?;
         }
 
         // ---------------------------------------------------------------------
@@ -962,22 +951,21 @@ impl DeutschJozsaBenchmarkGenerator {
         for input in 0..description.input_qubits {
             circuit
                 .push(measurement_gate(input, input)?)
-                .map_err(|error| circuit_error(
-                    "unable to append Deutsch–Jozsa measurement",
-                    error,
-                ))?;
+                .map_err(|error| {
+                    circuit_error("unable to append Deutsch–Jozsa measurement", error)
+                })?;
         }
 
         // The circuit has already passed per-operation validation through
         // `push`. The final validation is nevertheless useful because this
         // boundary may eventually receive transformations from external
         // generation layers.
-        circuit
-            .validate()
-            .map_err(|error| circuit_error(
+        circuit.validate().map_err(|error| {
+            circuit_error(
                 "generated Deutsch–Jozsa circuit failed final validation",
                 error,
-            ))?;
+            )
+        })?;
 
         Ok(circuit)
     }
@@ -986,6 +974,10 @@ impl DeutschJozsaBenchmarkGenerator {
     ///
     /// This is the direct application-specific construction API used by the
     /// `ApplicationBenchmarkGenerator` implementation below.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `oracle_from_request`, `generate_circuit` or `from_circuit` fails.
     pub fn generate_application_workload(
         &self,
         request: &ApplicationGenerationRequest,
@@ -993,31 +985,24 @@ impl DeutschJozsaBenchmarkGenerator {
         self.validate(request)?;
 
         let oracle = self.oracle_from_request(request)?;
-        let description = DeutschJozsaWorkloadDescription::new(
-            request.problem_size(),
-            oracle.clone(),
-        )?;
+        let description =
+            DeutschJozsaWorkloadDescription::new(request.problem_size(), oracle.clone())?;
 
         let circuit = self.generate_circuit(request)?;
 
-        let circuit_workload = CircuitWorkload::from_circuit(
-            circuit,
-            request.instance_id().clone(),
-        )
-        .map_err(|error| workload_error(
-            "unable to create Deutsch–Jozsa circuit workload",
-            error,
-        ))?;
+        let circuit_workload =
+            CircuitWorkload::from_circuit(circuit, request.instance_id().clone()).map_err(
+                |error| workload_error("unable to create Deutsch–Jozsa circuit workload", error),
+            )?;
 
         let mut workload = ApplicationWorkload::new(
             DEUTSCH_JOZSA_APPLICATION_ID,
             request.instance_id().clone(),
             request.problem_size(),
         )
-        .map_err(|error| workload_error(
-            "unable to create Deutsch–Jozsa application workload",
-            error,
-        ))?
+        .map_err(|error| {
+            workload_error("unable to create Deutsch–Jozsa application workload", error)
+        })?
         .with_circuit(circuit_workload);
 
         // ---------------------------------------------------------------------
@@ -1031,11 +1016,7 @@ impl DeutschJozsaBenchmarkGenerator {
         // The strongly typed `DeutschJozsaWorkloadDescription` remains
         // available to Rust callers that need structured access.
 
-        add_parameter(
-            &mut workload,
-            "oracle_kind",
-            oracle.kind_id(),
-        )?;
+        add_parameter(&mut workload, "oracle_kind", oracle.kind_id())?;
 
         add_parameter(
             &mut workload,
@@ -1074,11 +1055,7 @@ impl DeutschJozsaBenchmarkGenerator {
         )?;
 
         if let Some(qubits) = oracle.balanced_qubits_string() {
-            add_parameter(
-                &mut workload,
-                "balanced_qubits",
-                &qubits,
-            )?;
+            add_parameter(&mut workload, "balanced_qubits", &qubits)?;
         }
 
         add_parameter(
@@ -1102,13 +1079,8 @@ impl ApplicationBenchmarkGenerator for DeutschJozsaBenchmarkGenerator {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
-        if request.application_id()
-            != DEUTSCH_JOZSA_APPLICATION_ID
-        {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
+        if request.application_id() != DEUTSCH_JOZSA_APPLICATION_ID {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "request.application_id".to_owned(),
                 second: "deutsch_jozsa.application_id".to_owned(),
@@ -1168,6 +1140,10 @@ impl DeutschJozsaBenchmarkGenerator {
 
     /// Internal oracle parser that assumes the common generator request has
     /// already been validated.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn oracle_from_request_after_common_validation(
         &self,
         request: &ApplicationGenerationRequest,
@@ -1234,25 +1210,24 @@ impl DeutschJozsaBenchmarkGenerator {
             }
 
             "balanced" => {
-                let qubits = match balanced_qubits {
-                    Some(value) => {
-                        parse_balanced_qubits(
-                            value,
-                            request.problem_size(),
-                        )?
-                    }
-
-                    None => {
-                        let index = request
-                            .metadata()
-                            .seed()
-                            .wrapping_add(
-                                request.metadata().sequence_index(),
+                let qubits = if let Some(value) = balanced_qubits {
+                    parse_balanced_qubits(value, request.problem_size())?
+                } else {
+                    let problem_size = u64::try_from(request.problem_size()).unwrap_or(u64::MAX);
+                    let index = request
+                        .metadata()
+                        .seed()
+                        .wrapping_add(request.metadata().sequence_index())
+                        .checked_rem(problem_size)
+                        .and_then(|index| usize::try_from(index).ok())
+                        .ok_or_else(|| {
+                            invalid_configuration(
+                                "problem_size",
+                                "balanced oracle needs at least one input qubit",
                             )
-                            % request.problem_size();
+                        })?;
 
-                        vec![index]
-                    }
+                    vec![index]
                 };
 
                 DeutschJozsaOracle::BalancedParity { qubits }
@@ -1277,10 +1252,7 @@ impl DeutschJozsaBenchmarkGenerator {
 // =============================================================================
 
 /// Parses a bounded comma-separated balanced parity qubit list.
-fn parse_balanced_qubits(
-    value: &str,
-    input_qubits: usize,
-) -> BenchmarkResult<Vec<usize>> {
+fn parse_balanced_qubits(value: &str, input_qubits: usize) -> BenchmarkResult<Vec<usize>> {
     if value.trim().is_empty() {
         return Err(invalid_configuration(
             "balanced_qubits",
@@ -1350,31 +1322,14 @@ fn parse_balanced_qubits(
 }
 
 /// Creates a one-qubit gate with no parameters.
-fn single_qubit_gate(
-    kind: GateKind,
-    qubit: usize,
-) -> BenchmarkResult<Gate> {
-    Gate::new(
-        kind,
-        vec![QubitId::new(qubit)],
-        Vec::new(),
-        None,
-        None,
-    )
-    .map_err(|error| {
-        invalid_workload(
-            "Deutsch–Jozsa generated invalid single-qubit gate",
-            error,
-        )
+fn single_qubit_gate(kind: GateKind, qubit: usize) -> BenchmarkResult<Gate> {
+    Gate::new(kind, vec![QubitId::new(qubit)], Vec::new(), None, None).map_err(|error| {
+        invalid_workload("Deutsch–Jozsa generated invalid single-qubit gate", error)
     })
 }
 
 /// Creates a two-qubit gate with no parameters.
-fn two_qubit_gate(
-    kind: GateKind,
-    first: usize,
-    second: usize,
-) -> BenchmarkResult<Gate> {
+fn two_qubit_gate(kind: GateKind, first: usize, second: usize) -> BenchmarkResult<Gate> {
     if first == second {
         return Err(invalid_configuration(
             "oracle",
@@ -1384,27 +1339,16 @@ fn two_qubit_gate(
 
     Gate::new(
         kind,
-        vec![
-            QubitId::new(first),
-            QubitId::new(second),
-        ],
+        vec![QubitId::new(first), QubitId::new(second)],
         Vec::new(),
         None,
         None,
     )
-    .map_err(|error| {
-        invalid_workload(
-            "Deutsch–Jozsa generated invalid two-qubit gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("Deutsch–Jozsa generated invalid two-qubit gate", error))
 }
 
 /// Creates a computational-basis measurement gate.
-fn measurement_gate(
-    qubit: usize,
-    classical_bit: usize,
-) -> BenchmarkResult<Gate> {
+fn measurement_gate(qubit: usize, classical_bit: usize) -> BenchmarkResult<Gate> {
     Gate::new(
         GateKind::Measure,
         vec![QubitId::new(qubit)],
@@ -1415,12 +1359,7 @@ fn measurement_gate(
             ClassicalBitId::new(classical_bit),
         )),
     )
-    .map_err(|error| {
-        invalid_workload(
-            "Deutsch–Jozsa generated invalid measurement gate",
-            error,
-        )
-    })
+    .map_err(|error| invalid_workload("Deutsch–Jozsa generated invalid measurement gate", error))
 }
 
 /// Adds an application parameter through the canonical workload API.
@@ -1429,32 +1368,17 @@ fn add_parameter(
     name: &str,
     value: &str,
 ) -> BenchmarkResult<()> {
-    let parameter = ApplicationParameter::new(
-        name,
-        value,
-    )
-    .map_err(|error| {
-        workload_error(
-            "unable to encode Deutsch–Jozsa application metadata",
-            error,
-        )
+    let parameter = ApplicationParameter::new(name, value).map_err(|error| {
+        workload_error("unable to encode Deutsch–Jozsa application metadata", error)
     })?;
 
-    workload
-        .add_parameter(parameter)
-        .map_err(|error| {
-            workload_error(
-                "unable to attach Deutsch–Jozsa application metadata",
-                error,
-            )
-        })
+    workload.add_parameter(parameter).map_err(|error| {
+        workload_error("unable to attach Deutsch–Jozsa application metadata", error)
+    })
 }
 
 /// Converts a configuration problem into the canonical benchmark error type.
-fn invalid_configuration(
-    field: &'static str,
-    reason: &'static str,
-) -> BenchmarkError {
+fn invalid_configuration(field: &'static str, reason: &'static str) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: reason.to_owned(),
@@ -1463,10 +1387,7 @@ fn invalid_configuration(
 
 /// Converts a workload-generation problem into the canonical benchmark error
 /// vocabulary.
-fn invalid_workload(
-    reason: &'static str,
-    error: impl std::fmt::Display,
-) -> BenchmarkError {
+fn invalid_workload(reason: &'static str, error: impl std::fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: DEUTSCH_JOZSA_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1474,10 +1395,11 @@ fn invalid_workload(
 }
 
 /// Converts a canonical workload-model error.
-fn workload_error(
-    reason: &'static str,
-    error: WorkloadError,
-) -> BenchmarkError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn workload_error(reason: &'static str, error: WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: DEUTSCH_JOZSA_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1485,10 +1407,7 @@ fn workload_error(
 }
 
 /// Converts a Quantum IR construction error into the benchmark error boundary.
-fn circuit_error(
-    reason: &'static str,
-    error: impl std::fmt::Display,
-) -> BenchmarkError {
+fn circuit_error(reason: &'static str, error: impl std::fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
         workload: DEUTSCH_JOZSA_APPLICATION_ID.to_owned(),
         reason: format!("{reason}: {error}"),
@@ -1496,9 +1415,7 @@ fn circuit_error(
 }
 
 /// Creates a canonical numerical-overflow error.
-fn numerical_overflow(
-    operation: &'static str,
-) -> BenchmarkError {
+fn numerical_overflow(operation: &'static str) -> BenchmarkError {
     BenchmarkError::NumericalOverflow {
         operation: operation.to_owned(),
         value: None,
@@ -1512,21 +1429,17 @@ fn numerical_overflow(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::benchmarking::core::workload::WorkloadId;
 
-    fn request(
-        problem_size: usize,
-    ) -> ApplicationGenerationRequest {
+    fn request(problem_size: usize) -> ApplicationGenerationRequest {
         ApplicationGenerationRequest::new(
             DEUTSCH_JOZSA_APPLICATION_ID,
-            WorkloadId::new("instance_0")
-                .expect("test workload ID must be valid"),
+            WorkloadId::new("instance_0").expect("test workload ID must be valid"),
             problem_size,
             42,
         )
         .expect("test request must be valid")
-        .with_generator_revision(
-            DEUTSCH_JOZSA_GENERATOR_REVISION,
-        )
+        .with_generator_revision(DEUTSCH_JOZSA_GENERATOR_REVISION)
     }
 
     fn request_with_parameters(
@@ -1538,11 +1451,7 @@ mod tests {
         for (name, value) in parameters {
             request = request
                 .with_parameter(
-                    ApplicationParameter::new(
-                        name,
-                        value,
-                    )
-                    .expect("test parameter must be valid"),
+                    ApplicationParameter::new(name, value).expect("test parameter must be valid"),
                 )
                 .expect("test parameter must be accepted");
         }
@@ -1552,9 +1461,7 @@ mod tests {
 
     #[test]
     fn default_generator_descriptor_is_stable() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         assert_eq!(
             generator.descriptor().generator_id(),
@@ -1571,28 +1478,18 @@ mod tests {
             DEUTSCH_JOZSA_GENERATOR_VERSION
         );
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::Deterministic
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Deterministic));
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::ClassicallyVerifiable
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::ClassicallyVerifiable));
     }
 
     #[test]
     fn default_oracle_is_balanced() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         let request = request(4);
 
@@ -1619,23 +1516,15 @@ mod tests {
 
     #[test]
     fn constant_zero_oracle_is_supported() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            3,
-            vec![("oracle", "constant_zero")],
-        );
+        let request = request_with_parameters(3, vec![("oracle", "constant_zero")]);
 
         let oracle = generator
             .oracle_from_request(&request)
             .expect("constant-zero oracle must be valid");
 
-        assert_eq!(
-            oracle,
-            DeutschJozsaOracle::ConstantZero
-        );
+        assert_eq!(oracle, DeutschJozsaOracle::ConstantZero);
 
         assert_eq!(
             oracle.classification(),
@@ -1645,23 +1534,15 @@ mod tests {
 
     #[test]
     fn constant_one_oracle_is_supported() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            3,
-            vec![("oracle", "constant_one")],
-        );
+        let request = request_with_parameters(3, vec![("oracle", "constant_one")]);
 
         let oracle = generator
             .oracle_from_request(&request)
             .expect("constant-one oracle must be valid");
 
-        assert_eq!(
-            oracle,
-            DeutschJozsaOracle::ConstantOne
-        );
+        assert_eq!(oracle, DeutschJozsaOracle::ConstantOne);
 
         assert_eq!(
             oracle.classification(),
@@ -1671,16 +1552,11 @@ mod tests {
 
     #[test]
     fn explicit_balanced_oracle_is_validated() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         let request = request_with_parameters(
             6,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "0,2,5"),
-            ],
+            vec![("oracle", "balanced"), ("balanced_qubits", "0,2,5")],
         );
 
         let oracle = generator
@@ -1699,119 +1575,61 @@ mod tests {
 
     #[test]
     fn balanced_oracle_rejects_empty_subset() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            4,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", ""),
-            ],
-        );
+        let request =
+            request_with_parameters(4, vec![("oracle", "balanced"), ("balanced_qubits", "")]);
 
-        assert!(
-            generator
-                .oracle_from_request(&request)
-                .is_err()
-        );
+        assert!(generator.oracle_from_request(&request).is_err());
     }
 
     #[test]
     fn balanced_oracle_rejects_out_of_range_qubit() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            4,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "0,4"),
-            ],
-        );
+        let request =
+            request_with_parameters(4, vec![("oracle", "balanced"), ("balanced_qubits", "0,4")]);
 
-        assert!(
-            generator
-                .oracle_from_request(&request)
-                .is_err()
-        );
+        assert!(generator.oracle_from_request(&request).is_err());
     }
 
     #[test]
     fn balanced_oracle_rejects_duplicate_qubits() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         let request = request_with_parameters(
             4,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "0,2,2"),
-            ],
+            vec![("oracle", "balanced"), ("balanced_qubits", "0,2,2")],
         );
 
-        assert!(
-            generator
-                .oracle_from_request(&request)
-                .is_err()
-        );
+        assert!(generator.oracle_from_request(&request).is_err());
     }
 
     #[test]
     fn unknown_application_parameter_is_rejected() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            4,
-            vec![("oracl", "balanced")],
-        );
+        let request = request_with_parameters(4, vec![("oracl", "balanced")]);
 
-        assert!(
-            generator
-                .generate_application_workload(&request)
-                .is_err()
-        );
+        assert!(generator.generate_application_workload(&request).is_err());
     }
 
     #[test]
     fn duplicate_oracle_parameter_is_rejected() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            4,
-            vec![
-                ("oracle", "balanced"),
-                ("oracle", "constant_zero"),
-            ],
-        );
+        let request =
+            request_with_parameters(4, vec![("oracle", "balanced"), ("oracle", "constant_zero")]);
 
-        assert!(
-            generator
-                .generate_application_workload(&request)
-                .is_err()
-        );
+        assert!(generator.generate_application_workload(&request).is_err());
     }
 
     #[test]
     fn balanced_circuit_has_expected_structure() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            3,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "0,2"),
-            ],
-        );
+        let request =
+            request_with_parameters(3, vec![("oracle", "balanced"), ("balanced_qubits", "0,2")]);
 
         let circuit = generator
             .generate_circuit(&request)
@@ -1840,41 +1658,26 @@ mod tests {
 
         let two_qubit_count = circuit
             .operations()
-            .iter()
-            .filter(|gate| {
-                gate.kind() == GateKind::CX
-            })
+            .filter(|gate| gate.instruction_kind() == Some(GateKind::CX))
             .count();
 
         assert_eq!(two_qubit_count, 2);
 
         let measurement_count = circuit
             .operations()
-            .iter()
-            .filter(|gate| {
-                gate.kind() == GateKind::Measure
-            })
+            .filter(|gate| gate.instruction_kind() == Some(GateKind::Measure))
             .count();
 
         assert_eq!(measurement_count, 3);
 
-        assert!(
-            circuit
-                .validate()
-                .is_ok()
-        );
+        assert!(circuit.validate().is_ok());
     }
 
     #[test]
     fn constant_zero_has_no_oracle_gate() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            3,
-            vec![("oracle", "constant_zero")],
-        );
+        let request = request_with_parameters(3, vec![("oracle", "constant_zero")]);
 
         let circuit = generator
             .generate_circuit(&request)
@@ -1883,18 +1686,14 @@ mod tests {
         assert_eq!(
             circuit
                 .operations()
-                .iter()
                 .filter(|gate| {
-                    gate.kind() == GateKind::CX
-                        || (
-                            gate.kind() == GateKind::X
-                                && gate.qubit()
-                                    .map(|qubit| {
-                                        qubit.index()
-                                            == 3
-                                    })
-                                    .unwrap_or(false)
-                        )
+                    gate.instruction_kind() == Some(GateKind::CX)
+                        || (gate.instruction_kind() == Some(GateKind::X)
+                            && gate
+                                .qubits()
+                                .first()
+                                .copied()
+                                .is_some_and(|qubit| qubit.index() == 3))
                 })
                 .count(),
             1
@@ -1903,14 +1702,9 @@ mod tests {
 
     #[test]
     fn constant_one_has_ancilla_oracle_x() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            2,
-            vec![("oracle", "constant_one")],
-        );
+        let request = request_with_parameters(2, vec![("oracle", "constant_one")]);
 
         let circuit = generator
             .generate_circuit(&request)
@@ -1918,13 +1712,13 @@ mod tests {
 
         let ancilla_x_count = circuit
             .operations()
-            .iter()
             .filter(|gate| {
-                gate.kind() == GateKind::X
+                gate.instruction_kind() == Some(GateKind::X)
                     && gate
-                        .qubit()
-                        .map(|qubit| qubit.index() == 2)
-                        .unwrap_or(false)
+                        .qubits()
+                        .first()
+                        .copied()
+                        .is_some_and(|qubit| qubit.index() == 2)
             })
             .count();
 
@@ -1934,9 +1728,7 @@ mod tests {
 
     #[test]
     fn measurements_map_input_qubits_to_matching_classical_bits() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         let request = request(4);
 
@@ -1946,27 +1738,18 @@ mod tests {
 
         let measurements: Vec<_> = circuit
             .operations()
-            .iter()
-            .filter(|gate| {
-                gate.kind() == GateKind::Measure
-            })
+            .filter(|gate| gate.instruction_kind() == Some(GateKind::Measure))
             .collect();
 
         assert_eq!(measurements.len(), 4);
 
         for (index, gate) in measurements.iter().enumerate() {
-            assert_eq!(
-                gate.qubits()[0].index(),
-                index
-            );
+            assert_eq!(gate.qubits()[0].index(), index);
+
+            assert_eq!(gate.classical_target(), Some(index));
 
             assert_eq!(
-                gate.classical_target(),
-                Some(index)
-            );
-
-            assert_eq!(
-                gate.measurement()
+                gate.as_measurement()
                     .expect("measurement payload must exist")
                     .qubit()
                     .index(),
@@ -1974,7 +1757,7 @@ mod tests {
             );
 
             assert_eq!(
-                gate.measurement()
+                gate.as_measurement()
                     .expect("measurement payload must exist")
                     .classical_bit()
                     .index(),
@@ -1985,106 +1768,47 @@ mod tests {
 
     #[test]
     fn workload_contains_canonical_application_metadata() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let request = request_with_parameters(
-            3,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "0,2"),
-            ],
-        );
+        let request =
+            request_with_parameters(3, vec![("oracle", "balanced"), ("balanced_qubits", "0,2")]);
 
         let workload = generator
             .generate_application_workload(&request)
             .expect("workload must generate");
 
-        assert_eq!(
-            workload.application_id(),
-            DEUTSCH_JOZSA_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), DEUTSCH_JOZSA_APPLICATION_ID);
 
-        assert_eq!(
-            workload.problem_size(),
-            3
-        );
+        assert_eq!(workload.problem_size(), 3);
 
-        assert!(
-            workload.circuit().is_some()
-        );
+        assert!(workload.circuit().is_some());
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "oracle_kind"
-                        && parameter.value()
-                            == "balanced"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "oracle_kind" && parameter.value() == "balanced"
+        }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "expected_classification"
-                        && parameter.value()
-                            == "balanced"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "expected_classification" && parameter.value() == "balanced"
+        }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "expected_measurement"
-                        && parameter.value()
-                            == "000"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "expected_measurement" && parameter.value() == "000"
+        }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "balanced_qubits"
-                        && parameter.value()
-                            == "0,2"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "balanced_qubits" && parameter.value() == "0,2"
+        }));
     }
 
     #[test]
     fn generation_is_reproducible_for_identical_requests() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
-        let first = request_with_parameters(
-            5,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "1,4"),
-            ],
-        );
+        let first =
+            request_with_parameters(5, vec![("oracle", "balanced"), ("balanced_qubits", "1,4")]);
 
-        let second = request_with_parameters(
-            5,
-            vec![
-                ("oracle", "balanced"),
-                ("balanced_qubits", "1,4"),
-            ],
-        );
+        let second =
+            request_with_parameters(5, vec![("oracle", "balanced"), ("balanced_qubits", "1,4")]);
 
         let first_circuit = generator
             .generate_circuit(&first)
@@ -2094,22 +1818,16 @@ mod tests {
             .generate_circuit(&second)
             .expect("second circuit must generate");
 
-        assert_eq!(
-            first_circuit,
-            second_circuit
-        );
+        assert_eq!(first_circuit, second_circuit);
     }
 
     #[test]
     fn different_sequence_indices_can_select_different_default_balanced_qubits() {
-        let generator =
-            DeutschJozsaBenchmarkGenerator::new()
-                .expect("generator must construct");
+        let generator = DeutschJozsaBenchmarkGenerator::new().expect("generator must construct");
 
         let first = request(4);
 
-        let second = request(4)
-            .with_sequence_index(1);
+        let second = request(4).with_sequence_index(1);
 
         let first_oracle = generator
             .oracle_from_request(&first)
@@ -2119,80 +1837,51 @@ mod tests {
             .oracle_from_request(&second)
             .expect("second oracle must generate");
 
-        assert_ne!(
-            first_oracle,
-            second_oracle
-        );
+        assert_ne!(first_oracle, second_oracle);
     }
 
     #[test]
     fn description_has_linear_resource_counts() {
-        let oracle =
-            DeutschJozsaOracle::BalancedParity {
-                qubits: vec![0, 2, 4],
-            };
+        let oracle = DeutschJozsaOracle::BalancedParity {
+            qubits: vec![0, 2, 4],
+        };
 
         let description =
-            DeutschJozsaWorkloadDescription::new(
-                5,
-                oracle,
-            )
-            .expect("description must generate");
+            DeutschJozsaWorkloadDescription::new(5, oracle).expect("description must generate");
 
-        assert_eq!(
-            description.total_qubits(),
-            6
-        );
+        assert_eq!(description.total_qubits(), 6);
 
-        assert_eq!(
-            description.classical_bits,
-            5
-        );
+        assert_eq!(description.classical_bits, 5);
 
-        // 2n + 1 Hadamards/X preparation
+        // n input H + ancilla X and H
         // + |S| oracle CX
         // + n final H
         // + n measurements.
         //
-        // 2*5 + 1 + 3 + 5 + 5 = 24.
-        assert_eq!(
-            description.logical_operation_count,
-            24
-        );
+        // 5 + 2 + 3 + 5 + 5 = 20.
+        assert_eq!(description.logical_operation_count, 20);
 
-        assert_eq!(
-            description.logical_two_qubit_gate_count,
-            3
-        );
+        assert_eq!(description.logical_two_qubit_gate_count, 3);
     }
 
     #[test]
     fn zero_problem_size_is_rejected() {
-        let result =
-            ApplicationGenerationRequest::new(
-                DEUTSCH_JOZSA_APPLICATION_ID,
-                WorkloadId::new("instance_0")
-                    .expect("test workload ID"),
-                0,
-                42,
-            );
+        let result = ApplicationGenerationRequest::new(
+            DEUTSCH_JOZSA_APPLICATION_ID,
+            WorkloadId::new("instance_0").expect("test workload ID"),
+            0,
+            42,
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn balanced_oracle_is_never_constructed_from_an_empty_set() {
-        let oracle =
-            DeutschJozsaOracle::BalancedParity {
-                qubits: Vec::new(),
-            };
+        let oracle = DeutschJozsaOracle::BalancedParity { qubits: Vec::new() };
 
-        assert!(
-            oracle.validate(4).is_err()
-        );
+        assert!(oracle.validate(4).is_err());
 
-        assert!(
-            !oracle.is_balanced()
-        );
+        assert!(!oracle.is_balanced());
     }
 }

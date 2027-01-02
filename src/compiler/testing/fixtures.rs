@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -270,10 +269,7 @@ pub const FIXTURE_CATALOG_API_VERSION: u16 = 1;
 /// Control characters are rejected.
 ///
 /// No arbitrary string-length limit is imposed.
-fn validate_label(
-    value: &str,
-    field: &'static str,
-) -> Result<(), FixtureError> {
+fn validate_label(value: &str, field: &'static str) -> Result<(), FixtureError> {
     if value.trim().is_empty() {
         return Err(FixtureError::EmptyField { field });
     }
@@ -305,15 +301,7 @@ fn validate_label(
 /// - `distributed.execution`
 ///
 /// These examples do not constitute a closed registry.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct FixtureId(String);
 
 impl FixtureId {
@@ -354,16 +342,7 @@ impl fmt::Display for FixtureId {
 /// This enum describes testing methodology, not computing domains.
 ///
 /// Computing domains are represented by extensible string identifiers.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[non_exhaustive]
 pub enum FixtureCategory {
     /// Basic compiler smoke tests.
@@ -449,11 +428,7 @@ impl FixtureExpectation {
         stage: impl Into<String>,
         rationale: impl Into<String>,
     ) -> Result<Self, FixtureError> {
-        Self::with_stage(
-            ExpectedDisposition::Reject,
-            stage,
-            rationale,
-        )
+        Self::with_stage(ExpectedDisposition::Reject, stage, rationale)
     }
 
     /// Creates an incomplete-analysis expectation.
@@ -463,20 +438,14 @@ impl FixtureExpectation {
         stage: impl Into<String>,
         rationale: impl Into<String>,
     ) -> Result<Self, FixtureError> {
-        Self::with_stage(
-            ExpectedDisposition::Incomplete,
-            stage,
-            rationale,
-        )
+        Self::with_stage(ExpectedDisposition::Incomplete, stage, rationale)
     }
 
     /// Creates a target-dependent expectation.
     ///
     /// The rationale should identify the relevant capability or
     /// compatibility condition.
-    pub fn target_dependent(
-        rationale: impl Into<String>,
-    ) -> Result<Self, FixtureError> {
+    pub fn target_dependent(rationale: impl Into<String>) -> Result<Self, FixtureError> {
         let rationale = rationale.into();
 
         validate_label(&rationale, "expectation rationale")?;
@@ -560,10 +529,7 @@ impl fmt::Display for FixtureError {
             }
 
             Self::ControlCharacter { field } => {
-                write!(
-                    formatter,
-                    "{field} cannot contain control characters"
-                )
+                write!(formatter, "{field} cannot contain control characters")
             }
 
             Self::DuplicateFixture { id } => {
@@ -642,10 +608,7 @@ impl Fixture {
     ///
     /// Examples include `classical`, `quantum`, `ai`, `hdl`,
     /// `hybrid`, `distributed` and future domain identifiers.
-    pub fn with_domain(
-        mut self,
-        domain: impl Into<String>,
-    ) -> FixtureResult<Self> {
+    pub fn with_domain(mut self, domain: impl Into<String>) -> FixtureResult<Self> {
         let domain = domain.into();
 
         validate_label(&domain, "fixture domain")?;
@@ -656,10 +619,7 @@ impl Fixture {
     }
 
     /// Adds a descriptive fixture tag.
-    pub fn with_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> FixtureResult<Self> {
+    pub fn with_tag(mut self, tag: impl Into<String>) -> FixtureResult<Self> {
         let tag = tag.into();
 
         validate_label(&tag, "fixture tag")?;
@@ -675,10 +635,7 @@ impl Fixture {
     /// the actual compiler pipeline.
     ///
     /// This module does not create another pipeline-stage registry.
-    pub fn with_required_stage(
-        mut self,
-        stage: impl Into<String>,
-    ) -> FixtureResult<Self> {
+    pub fn with_required_stage(mut self, stage: impl Into<String>) -> FixtureResult<Self> {
         let stage = stage.into();
 
         validate_label(&stage, "required stage")?;
@@ -788,10 +745,7 @@ impl FixtureSelector {
     }
 
     /// Adds a domain filter.
-    pub fn with_domain(
-        mut self,
-        domain: impl Into<String>,
-    ) -> FixtureResult<Self> {
+    pub fn with_domain(mut self, domain: impl Into<String>) -> FixtureResult<Self> {
         let domain = domain.into();
 
         validate_label(&domain, "selector domain")?;
@@ -802,10 +756,7 @@ impl FixtureSelector {
     }
 
     /// Adds a tag filter.
-    pub fn with_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> FixtureResult<Self> {
+    pub fn with_tag(mut self, tag: impl Into<String>) -> FixtureResult<Self> {
         let tag = tag.into();
 
         validate_label(&tag, "selector tag")?;
@@ -816,18 +767,17 @@ impl FixtureSelector {
     }
 
     fn matches(&self, fixture: &Fixture) -> bool {
-        let category_matches = self.categories.is_empty()
-            || self.categories.contains(&fixture.category);
+        let category_matches =
+            self.categories.is_empty() || self.categories.contains(&fixture.category);
 
         let domain_matches = self.domains.is_empty()
-            || self.domains.iter().any(|domain| {
-                fixture.domains.contains(domain)
-            });
+            || self
+                .domains
+                .iter()
+                .any(|domain| fixture.domains.contains(domain));
 
-        let tags_match = self.tags.is_empty()
-            || self.tags.iter().all(|tag| {
-                fixture.tags.contains(tag)
-            });
+        let tags_match =
+            self.tags.is_empty() || self.tags.iter().all(|tag| fixture.tags.contains(tag));
 
         category_matches && domain_matches && tags_match
     }
@@ -884,10 +834,7 @@ impl FixtureCatalog {
             });
         }
 
-        self.fixtures.insert(
-            fixture.id().clone(),
-            fixture,
-        );
+        self.fixtures.insert(fixture.id().clone(), fixture);
 
         Ok(())
     }
@@ -943,30 +890,21 @@ impl FixtureCatalog {
     }
 
     /// Returns fixtures belonging to a computing domain.
-    pub fn by_domain(
-        &self,
-        domain: &str,
-    ) -> impl Iterator<Item = &Fixture> {
+    pub fn by_domain(&self, domain: &str) -> impl Iterator<Item = &Fixture> {
         self.fixtures
             .values()
             .filter(move |fixture| fixture.belongs_to_domain(domain))
     }
 
     /// Returns fixtures belonging to a category.
-    pub fn by_category(
-        &self,
-        category: FixtureCategory,
-    ) -> impl Iterator<Item = &Fixture> {
+    pub fn by_category(&self, category: FixtureCategory) -> impl Iterator<Item = &Fixture> {
         self.fixtures
             .values()
             .filter(move |fixture| fixture.category == category)
     }
 
     /// Returns fixtures carrying a particular tag.
-    pub fn by_tag(
-        &self,
-        tag: &str,
-    ) -> impl Iterator<Item = &Fixture> {
+    pub fn by_tag(&self, tag: &str) -> impl Iterator<Item = &Fixture> {
         self.fixtures
             .values()
             .filter(move |fixture| fixture.has_tag(tag))
@@ -1061,13 +999,7 @@ pub fn builtin_fixtures() -> FixtureResult<Vec<Fixture>> {
     .with_tag("portability")?
     .with_required_stage("frontend.parse")?;
 
-    Ok(vec![
-        empty,
-        minimal,
-        arithmetic,
-        malformed,
-        portable,
-    ])
+    Ok(vec![empty, minimal, arithmetic, malformed, portable])
 }
 
 // ============================================================================
@@ -1103,13 +1035,9 @@ mod tests {
 
     #[test]
     fn fixture_identifier_preserves_namespace() {
-        let id = FixtureId::new("hybrid.classical_quantum")
-            .expect("valid identifier");
+        let id = FixtureId::new("hybrid.classical_quantum").expect("valid identifier");
 
-        assert_eq!(
-            id.as_str(),
-            "hybrid.classical_quantum"
-        );
+        assert_eq!(id.as_str(), "hybrid.classical_quantum");
     }
 
     #[test]
@@ -1152,14 +1080,9 @@ mod tests {
             .register(sample_fixture("core.example"))
             .expect("first registration");
 
-        let result = catalog.register(
-            sample_fixture("core.example")
-        );
+        let result = catalog.register(sample_fixture("core.example"));
 
-        assert!(matches!(
-            result,
-            Err(FixtureError::DuplicateFixture { .. })
-        ));
+        assert!(matches!(result, Err(FixtureError::DuplicateFixture { .. })));
 
         assert_eq!(catalog.len(), 1);
     }
@@ -1172,9 +1095,7 @@ mod tests {
             .register(sample_fixture("core.lookup"))
             .expect("registration");
 
-        let fixture = catalog
-            .get_by_name("core.lookup")
-            .expect("fixture exists");
+        let fixture = catalog.get_by_name("core.lookup").expect("fixture exists");
 
         assert_eq!(fixture.name(), "Sample fixture");
     }
@@ -1196,10 +1117,7 @@ mod tests {
             .map(|fixture| fixture.id().as_str())
             .collect();
 
-        assert_eq!(
-            identifiers,
-            vec!["core.a", "core.z"]
-        );
+        assert_eq!(identifiers, vec!["core.a", "core.z"]);
     }
 
     #[test]
@@ -1212,15 +1130,9 @@ mod tests {
 
         catalog.register(fixture).expect("registration");
 
-        assert_eq!(
-            catalog.by_domain("quantum").count(),
-            1
-        );
+        assert_eq!(catalog.by_domain("quantum").count(), 1);
 
-        assert_eq!(
-            catalog.by_domain("classical").count(),
-            0
-        );
+        assert_eq!(catalog.by_domain("classical").count(), 0);
     }
 
     #[test]
@@ -1233,10 +1145,7 @@ mod tests {
 
         catalog.register(fixture).expect("registration");
 
-        assert_eq!(
-            catalog.by_tag("regression").count(),
-            1
-        );
+        assert_eq!(catalog.by_tag("regression").count(), 1);
     }
 
     #[test]
@@ -1258,10 +1167,7 @@ mod tests {
             .with_tag("portability")
             .expect("selector tag");
 
-        assert_eq!(
-            catalog.select(&selector).count(),
-            1
-        );
+        assert_eq!(catalog.select(&selector).count(), 1);
     }
 
     #[test]
@@ -1272,23 +1178,16 @@ mod tests {
         )
         .expect("expectation");
 
-        assert_eq!(
-            expectation.disposition(),
-            ExpectedDisposition::Incomplete
-        );
+        assert_eq!(expectation.disposition(), ExpectedDisposition::Incomplete);
 
-        assert_eq!(
-            expectation.stage(),
-            Some("ir.verification")
-        );
+        assert_eq!(expectation.stage(), Some("ir.verification"));
     }
 
     #[test]
     fn target_dependent_expectations_preserve_rationale() {
-        let expectation = FixtureExpectation::target_dependent(
-            "The target must provide the required operation.",
-        )
-        .expect("expectation");
+        let expectation =
+            FixtureExpectation::target_dependent("The target must provide the required operation.")
+                .expect("expectation");
 
         assert_eq!(
             expectation.disposition(),
@@ -1300,39 +1199,24 @@ mod tests {
 
     #[test]
     fn builtin_catalog_is_valid() {
-        let catalog = FixtureCatalog::with_builtins()
-            .expect("built-in catalog");
+        let catalog = FixtureCatalog::with_builtins().expect("built-in catalog");
 
         assert!(!catalog.is_empty());
 
-        assert!(catalog.contains(
-            &FixtureId::new("core.minimal_function")
-                .expect("identifier")
-        ));
+        assert!(catalog.contains(&FixtureId::new("core.minimal_function").expect("identifier")));
 
-        assert!(catalog.contains(
-            &FixtureId::new("poco.portable_scalar")
-                .expect("identifier")
-        ));
+        assert!(catalog.contains(&FixtureId::new("poco.portable_scalar").expect("identifier")));
     }
 
     #[test]
     fn builtin_fixture_order_is_stable() {
-        let first = FixtureCatalog::with_builtins()
-            .expect("first catalog");
+        let first = FixtureCatalog::with_builtins().expect("first catalog");
 
-        let second = FixtureCatalog::with_builtins()
-            .expect("second catalog");
+        let second = FixtureCatalog::with_builtins().expect("second catalog");
 
-        let first_ids: Vec<_> = first
-            .iter()
-            .map(|fixture| fixture.id().clone())
-            .collect();
+        let first_ids: Vec<_> = first.iter().map(|fixture| fixture.id().clone()).collect();
 
-        let second_ids: Vec<_> = second
-            .iter()
-            .map(|fixture| fixture.id().clone())
-            .collect();
+        let second_ids: Vec<_> = second.iter().map(|fixture| fixture.id().clone()).collect();
 
         assert_eq!(first_ids, second_ids);
     }
@@ -1341,9 +1225,6 @@ mod tests {
     fn catalog_api_version_is_available() {
         let catalog = FixtureCatalog::new();
 
-        assert_eq!(
-            catalog.api_version(),
-            FIXTURE_CATALOG_API_VERSION
-        );
+        assert_eq!(catalog.api_version(), FIXTURE_CATALOG_API_VERSION);
     }
 }

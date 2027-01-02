@@ -684,6 +684,10 @@
 ///
 /// This is the semantic root of the fault subsystem. Specialized modules
 /// consume this representation rather than defining competing fault models.
+#[allow(
+    clippy::module_inception,
+    reason = "the inner module keeps the original file layout"
+)]
 pub mod fault;
 
 /// Canonical locations affected by a fault.
@@ -785,9 +789,9 @@ mod tests {
         let _ = core::any::type_name::<super::location::FaultLocation>();
         let _ = core::any::type_name::<super::classification::FaultEffectKind>();
         let _ = core::any::type_name::<super::correlated::CorrelatedFault>();
-        let _ = core::any::type_name::<super::leakage::Leakage>();
+        let _ = core::any::type_name::<super::leakage::LeakageDestination>();
         let _ = core::any::type_name::<super::erasure::Erasure>();
-        let _ = core::any::type_name::<super::loss::Loss>();
+        let _ = core::any::type_name::<super::loss::LossFault>();
         let _ = core::any::type_name::<super::batch::FaultBatch>();
     }
 }

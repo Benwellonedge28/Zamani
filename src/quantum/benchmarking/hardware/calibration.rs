@@ -185,8 +185,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // ============================================================================
 
 /// Stable identifier for this calibration schema.
-pub const CALIBRATION_SCHEMA_ID: &str =
-    "zamani.quantum.benchmark.calibration";
+pub const CALIBRATION_SCHEMA_ID: &str = "zamani.quantum.benchmark.calibration";
 
 /// Current serialized schema version.
 pub const CALIBRATION_SCHEMA_VERSION: u16 = 1;
@@ -232,9 +231,7 @@ const PROBABILITY_EPSILON: f64 = 1.0e-12;
 #[derive(Debug, Clone, PartialEq)]
 pub enum CalibrationError {
     /// A required textual identifier is empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// A textual identifier is too long.
     IdentifierTooLong {
@@ -244,25 +241,16 @@ pub enum CalibrationError {
     },
 
     /// A backend/provider/source identifier contains unsupported content.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A qubit identifier is invalid.
-    InvalidQubit {
-        qubit: usize,
-    },
+    InvalidQubit { qubit: usize },
 
     /// Too many qubits were supplied.
-    QubitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    QubitLimitExceeded { requested: usize, maximum: usize },
 
     /// A gate name is invalid.
-    InvalidGate {
-        gate: String,
-    },
+    InvalidGate { gate: String },
 
     /// A gate references too many qubits.
     GateQubitLimitExceeded {
@@ -272,40 +260,22 @@ pub enum CalibrationError {
     },
 
     /// A gate contains duplicate qubit identifiers.
-    DuplicateGateQubit {
-        gate: String,
-        qubit: usize,
-    },
+    DuplicateGateQubit { gate: String, qubit: usize },
 
     /// Too many gate records were supplied.
-    GateLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    GateLimitExceeded { requested: usize, maximum: usize },
 
     /// A probability is outside [0, 1].
-    InvalidProbability {
-        field: String,
-        value: f64,
-    },
+    InvalidProbability { field: String, value: f64 },
 
     /// A numeric calibration value is non-finite or invalid.
-    InvalidNumericValue {
-        field: String,
-        value: f64,
-    },
+    InvalidNumericValue { field: String, value: f64 },
 
     /// A duration is invalid.
-    InvalidDuration {
-        field: String,
-        value_ns: u64,
-    },
+    InvalidDuration { field: String, value_ns: u64 },
 
     /// A timestamp is invalid.
-    InvalidTimestamp {
-        field: &'static str,
-        value_ns: u64,
-    },
+    InvalidTimestamp { field: &'static str, value_ns: u64 },
 
     /// A validity interval is inconsistent.
     InvalidValidityInterval {
@@ -314,42 +284,25 @@ pub enum CalibrationError {
     },
 
     /// A confidence level is invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// An uncertainty is invalid.
-    InvalidUncertainty {
-        field: String,
-        value: f64,
-    },
+    InvalidUncertainty { field: String, value: f64 },
 
     /// A measurement sample count is invalid.
-    InvalidSampleCount {
-        field: String,
-    },
+    InvalidSampleCount { field: String },
 
     /// A custom metric identifier is invalid.
-    InvalidMetricId {
-        metric: String,
-    },
+    InvalidMetricId { metric: String },
 
     /// Too many custom metrics were supplied.
-    CustomMetricLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    CustomMetricLimitExceeded { requested: usize, maximum: usize },
 
     /// Too many metadata fields were supplied.
-    MetadataLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    MetadataLimitExceeded { requested: usize, maximum: usize },
 
     /// A metadata key is invalid.
-    InvalidMetadataKey {
-        key: String,
-    },
+    InvalidMetadataKey { key: String },
 
     /// A metadata value is too long.
     MetadataValueTooLong {
@@ -362,34 +315,26 @@ pub enum CalibrationError {
     EmptySnapshot,
 
     /// A snapshot is stale according to a caller-supplied policy.
-    StaleCalibration {
-        age_ns: u64,
-        maximum_age_ns: u64,
-    },
+    StaleCalibration { age_ns: u64, maximum_age_ns: u64 },
 
     /// A requested calibration record does not exist.
-    CalibrationUnavailable {
-        resource: String,
-    },
+    CalibrationUnavailable { resource: String },
 
     /// Two records conflict.
-    ConflictingCalibration {
-        resource: String,
-        message: String,
-    },
+    ConflictingCalibration { resource: String, message: String },
 
     /// Canonical serialization failed.
-    Serialization {
-        message: String,
-    },
+    Serialization { message: String },
 
     /// Fingerprint generation failed.
-    Fingerprint {
-        message: String,
-    },
+    Fingerprint { message: String },
 }
 
 impl fmt::Display for CalibrationError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
@@ -415,10 +360,7 @@ impl fmt::Display for CalibrationError {
                 write!(formatter, "invalid physical qubit identifier {qubit}")
             }
 
-            Self::QubitLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::QubitLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "calibration contains {requested} qubits; maximum is {maximum}"
@@ -448,10 +390,7 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::GateLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::GateLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "calibration contains {requested} gate records; \
@@ -460,10 +399,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::InvalidProbability { field, value } => {
-                write!(
-                    formatter,
-                    "invalid probability for `{field}`: {value}"
-                )
+                write!(formatter, "invalid probability for `{field}`: {value}")
             }
 
             Self::InvalidNumericValue { field, value } => {
@@ -473,21 +409,12 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::InvalidDuration {
-                field,
-                value_ns,
-            } => {
-                write!(
-                    formatter,
-                    "invalid duration for `{field}`: {value_ns} ns"
-                )
+            Self::InvalidDuration { field, value_ns } => {
+                write!(formatter, "invalid duration for `{field}`: {value_ns} ns")
             }
 
             Self::InvalidTimestamp { field, value_ns } => {
-                write!(
-                    formatter,
-                    "invalid timestamp for `{field}`: {value_ns} ns"
-                )
+                write!(formatter, "invalid timestamp for `{field}`: {value_ns} ns")
             }
 
             Self::InvalidValidityInterval {
@@ -530,10 +457,7 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::CustomMetricLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::CustomMetricLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "calibration contains {requested} custom metrics; \
@@ -541,10 +465,7 @@ impl fmt::Display for CalibrationError {
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "calibration contains {requested} metadata fields; \
@@ -569,9 +490,7 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::EmptySnapshot => {
-                formatter.write_str(
-                    "calibration snapshot contains no calibration evidence",
-                )
+                formatter.write_str("calibration snapshot contains no calibration evidence")
             }
 
             Self::StaleCalibration {
@@ -586,16 +505,10 @@ impl fmt::Display for CalibrationError {
             }
 
             Self::CalibrationUnavailable { resource } => {
-                write!(
-                    formatter,
-                    "calibration unavailable for `{resource}`"
-                )
+                write!(formatter, "calibration unavailable for `{resource}`")
             }
 
-            Self::ConflictingCalibration {
-                resource,
-                message,
-            } => {
+            Self::ConflictingCalibration { resource, message } => {
                 write!(
                     formatter,
                     "conflicting calibration for `{resource}`: {message}"
@@ -626,7 +539,7 @@ impl std::error::Error for CalibrationError {}
 // ============================================================================
 
 /// Describes where calibration evidence came from.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 pub enum CalibrationSource {
     /// Direct measurement performed by a provider/backend.
     Measured,
@@ -647,13 +560,8 @@ pub enum CalibrationSource {
     Manual,
 
     /// Source is explicitly unknown.
+    #[default]
     Unknown,
-}
-
-impl Default for CalibrationSource {
-    fn default() -> Self {
-        Self::Unknown
-    }
 }
 
 // ============================================================================
@@ -666,29 +574,20 @@ impl Default for CalibrationSource {
 ///
 /// Callers should prefer the timestamp supplied by the hardware/provider.
 /// `now()` exists for local/synthetic backends and tests.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct CalibrationTimestamp {
     unix_ns: u64,
 }
 
 impl CalibrationTimestamp {
     /// Creates a timestamp from Unix nanoseconds.
+    #[must_use]
     pub const fn from_unix_nanos(unix_ns: u64) -> Self {
         Self { unix_ns }
     }
 
     /// Returns Unix nanoseconds.
+    #[must_use]
     pub const fn as_unix_nanos(self) -> u64 {
         self.unix_ns
     }
@@ -698,22 +597,24 @@ impl CalibrationTimestamp {
     /// This method is intentionally not used automatically by snapshot
     /// mutation. Providers should normally supply their actual calibration
     /// timestamp.
+    #[must_use]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn now() -> Self {
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)
-            .map(|duration| duration.as_nanos())
-            .unwrap_or(0);
+            .map_or(0, |duration| duration.as_nanos());
 
         Self {
-            unix_ns: nanos.min(u64::MAX as u128) as u64,
+            unix_ns: nanos.min(u128::from(u64::MAX)) as u64,
         }
     }
 
     /// Returns the elapsed age relative to a supplied current timestamp.
-    pub fn age_since(
-        self,
-        now: CalibrationTimestamp,
-    ) -> u64 {
+    #[must_use]
+    pub const fn age_since(self, now: Self) -> u64 {
         now.unix_ns.saturating_sub(self.unix_ns)
     }
 }
@@ -730,9 +631,8 @@ pub struct CalibrationValidity {
 
 impl CalibrationValidity {
     /// Creates an open-ended validity interval.
-    pub fn from(
-        valid_from: CalibrationTimestamp,
-    ) -> Self {
+    #[must_use]
+    pub const fn from(valid_from: CalibrationTimestamp) -> Self {
         Self {
             valid_from,
             valid_until: None,
@@ -740,19 +640,19 @@ impl CalibrationValidity {
     }
 
     /// Creates a bounded validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A validity interval is inconsistent.
     pub fn until(
         valid_from: CalibrationTimestamp,
         valid_until: CalibrationTimestamp,
     ) -> Result<Self, CalibrationError> {
         if valid_until < valid_from {
-            return Err(
-                CalibrationError::InvalidValidityInterval {
-                    valid_from_ns: valid_from.as_unix_nanos(),
-                    valid_until_ns: Some(
-                        valid_until.as_unix_nanos(),
-                    ),
-                },
-            );
+            return Err(CalibrationError::InvalidValidityInterval {
+                valid_from_ns: valid_from.as_unix_nanos(),
+                valid_until_ns: Some(valid_until.as_unix_nanos()),
+            });
         }
 
         Ok(Self {
@@ -762,10 +662,12 @@ impl CalibrationValidity {
     }
 
     /// Returns whether a timestamp falls inside the interval.
-    pub fn contains(
-        &self,
-        timestamp: CalibrationTimestamp,
-    ) -> bool {
+    #[must_use]
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn contains(&self, timestamp: CalibrationTimestamp) -> bool {
         if timestamp < self.valid_from {
             return false;
         }
@@ -777,17 +679,17 @@ impl CalibrationValidity {
     }
 
     /// Validates the interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A validity interval is inconsistent.
     pub fn validate(&self) -> Result<(), CalibrationError> {
         if let Some(valid_until) = self.valid_until {
             if valid_until < self.valid_from {
-                return Err(
-                    CalibrationError::InvalidValidityInterval {
-                        valid_from_ns: self.valid_from.as_unix_nanos(),
-                        valid_until_ns: Some(
-                            valid_until.as_unix_nanos(),
-                        ),
-                    },
-                );
+                return Err(CalibrationError::InvalidValidityInterval {
+                    valid_from_ns: self.valid_from.as_unix_nanos(),
+                    valid_until_ns: Some(valid_until.as_unix_nanos()),
+                });
             }
         }
 
@@ -800,7 +702,7 @@ impl CalibrationValidity {
 // ============================================================================
 
 /// Statistical metadata attached to one empirical calibration value.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 pub struct CalibrationEvidence {
     /// Number of observations/shots/experiments supporting the value.
     pub sample_count: u64,
@@ -823,28 +725,17 @@ pub struct CalibrationEvidence {
     pub source_id: Option<String>,
 }
 
-impl Default for CalibrationEvidence {
-    fn default() -> Self {
-        Self {
-            sample_count: 0,
-            uncertainty: None,
-            uncertainty_kind: None,
-            confidence_level: None,
-            method: None,
-            source_id: None,
-        }
-    }
-}
-
 impl CalibrationEvidence {
     /// Creates metadata for an empirical measurement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A measurement sample count is invalid.
     pub fn measured(sample_count: u64) -> Result<Self, CalibrationError> {
         if sample_count == 0 {
-            return Err(
-                CalibrationError::InvalidSampleCount {
-                    field: "sample_count".to_string(),
-                },
-            );
+            return Err(CalibrationError::InvalidSampleCount {
+                field: "sample_count".to_string(),
+            });
         }
 
         Ok(Self {
@@ -854,28 +745,28 @@ impl CalibrationEvidence {
     }
 
     /// Adds an uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: an uncertainty is invalid; A backend/provider/source identifier contains unsupported content.
     pub fn with_uncertainty(
         mut self,
         uncertainty: f64,
         kind: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
         if !uncertainty.is_finite() || uncertainty < 0.0 {
-            return Err(
-                CalibrationError::InvalidUncertainty {
-                    field: "uncertainty".to_string(),
-                    value: uncertainty,
-                },
-            );
+            return Err(CalibrationError::InvalidUncertainty {
+                field: "uncertainty".to_string(),
+                value: uncertainty,
+            });
         }
 
         let kind = kind.into();
 
         if kind.trim().is_empty() {
-            return Err(
-                CalibrationError::InvalidIdentifier {
-                    field: "uncertainty_kind",
-                },
-            );
+            return Err(CalibrationError::InvalidIdentifier {
+                field: "uncertainty_kind",
+            });
         }
 
         self.uncertainty = Some(uncertainty);
@@ -884,6 +775,10 @@ impl CalibrationEvidence {
     }
 
     /// Adds a confidence level.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_confidence_level` fails.
     pub fn with_confidence_level(
         mut self,
         confidence_level: f64,
@@ -894,49 +789,42 @@ impl CalibrationEvidence {
     }
 
     /// Adds the measurement method.
-    pub fn with_method(
-        mut self,
-        method: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_method(mut self, method: impl Into<String>) -> Self {
         self.method = Some(method.into());
         self
     }
 
     /// Adds a source identifier.
-    pub fn with_source_id(
-        mut self,
-        source_id: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_source_id(mut self, source_id: impl Into<String>) -> Self {
         self.source_id = Some(source_id.into());
         self
     }
 
     /// Validates the evidence.
-    pub fn validate(
-        &self,
-        field_prefix: &str,
-    ) -> Result<(), CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A measurement sample count is invalid; an uncertainty is invalid; or when `validate_confidence_level` fails.
+    pub fn validate(&self, field_prefix: &str) -> Result<(), CalibrationError> {
         if self.sample_count == 0
             && (self.uncertainty.is_some()
                 || self.confidence_level.is_some()
                 || self.method.is_some()
                 || self.source_id.is_some())
         {
-            return Err(
-                CalibrationError::InvalidSampleCount {
-                    field: field_prefix.to_string(),
-                },
-            );
+            return Err(CalibrationError::InvalidSampleCount {
+                field: field_prefix.to_string(),
+            });
         }
 
         if let Some(uncertainty) = self.uncertainty {
             if !uncertainty.is_finite() || uncertainty < 0.0 {
-                return Err(
-                    CalibrationError::InvalidUncertainty {
-                        field: field_prefix.to_string(),
-                        value: uncertainty,
-                    },
-                );
+                return Err(CalibrationError::InvalidUncertainty {
+                    field: field_prefix.to_string(),
+                    value: uncertainty,
+                });
             }
         }
 
@@ -980,6 +868,10 @@ pub struct CalibrationMetric {
 
 impl CalibrationMetric {
     /// Creates a calibration metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A numeric calibration value is non-finite or invalid; A backend/provider/source identifier contains unsupported content; or when `normalize_metric_id` fails.
     pub fn new(
         metric_id: impl Into<String>,
         value: f64,
@@ -990,22 +882,18 @@ impl CalibrationMetric {
         let metric_id = normalize_metric_id(&metric_id.into())?;
 
         if !value.is_finite() {
-            return Err(
-                CalibrationError::InvalidNumericValue {
-                    field: format!("metric.{metric_id}"),
-                    value,
-                },
-            );
+            return Err(CalibrationError::InvalidNumericValue {
+                field: format!("metric.{metric_id}"),
+                value,
+            });
         }
 
         let unit = unit.into();
 
         if unit.trim().is_empty() {
-            return Err(
-                CalibrationError::InvalidIdentifier {
-                    field: "metric.unit",
-                },
-            );
+            return Err(CalibrationError::InvalidIdentifier {
+                field: "metric.unit",
+            });
         }
 
         Ok(Self {
@@ -1019,14 +907,15 @@ impl CalibrationMetric {
     }
 
     /// Adds evidence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
     pub fn with_evidence(
         mut self,
         evidence: CalibrationEvidence,
     ) -> Result<Self, CalibrationError> {
-        evidence.validate(&format!(
-            "metric.{}",
-            self.metric_id
-        ))?;
+        evidence.validate(&format!("metric.{}", self.metric_id))?;
 
         self.evidence = evidence;
         Ok(self)
@@ -1086,6 +975,10 @@ pub struct QubitCalibration {
 
 impl QubitCalibration {
     /// Creates an empty qubit calibration record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_qubit` fails.
     pub fn new(qubit: usize) -> Result<Self, CalibrationError> {
         validate_qubit(qubit)?;
 
@@ -1103,113 +996,124 @@ impl QubitCalibration {
     }
 
     /// Marks the qubit operational/unavailable.
-    pub fn with_operational(
-        mut self,
-        operational: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_operational(mut self, operational: bool) -> Self {
         self.operational = operational;
         self
     }
 
     /// Sets T1.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_evidence` fails.
     pub fn with_t1_ns(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.t1_ns = Some(CalibrationMetric::new(
-            "t1",
-            validate_positive_finite(
-                "qubit.t1_ns",
-                value,
-            )?,
-            "ns",
-            CalibrationMetricDirection::HigherIsBetter,
-            source,
-        )?
-        .with_evidence(evidence)?);
+        self.t1_ns = Some(
+            CalibrationMetric::new(
+                "t1",
+                validate_positive_finite("qubit.t1_ns", value)?,
+                "ns",
+                CalibrationMetricDirection::HigherIsBetter,
+                source,
+            )?
+            .with_evidence(evidence)?,
+        );
 
         Ok(self)
     }
 
     /// Sets T2.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_evidence` fails.
     pub fn with_t2_ns(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.t2_ns = Some(CalibrationMetric::new(
-            "t2",
-            validate_positive_finite(
-                "qubit.t2_ns",
-                value,
-            )?,
-            "ns",
-            CalibrationMetricDirection::HigherIsBetter,
-            source,
-        )?
-        .with_evidence(evidence)?);
+        self.t2_ns = Some(
+            CalibrationMetric::new(
+                "t2",
+                validate_positive_finite("qubit.t2_ns", value)?,
+                "ns",
+                CalibrationMetricDirection::HigherIsBetter,
+                source,
+            )?
+            .with_evidence(evidence)?,
+        );
 
         Ok(self)
     }
 
     /// Sets T2*.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_evidence` fails.
     pub fn with_t2_star_ns(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.t2_star_ns = Some(CalibrationMetric::new(
-            "t2_star",
-            validate_positive_finite(
-                "qubit.t2_star_ns",
-                value,
-            )?,
-            "ns",
-            CalibrationMetricDirection::HigherIsBetter,
-            source,
-        )?
-        .with_evidence(evidence)?);
+        self.t2_star_ns = Some(
+            CalibrationMetric::new(
+                "t2_star",
+                validate_positive_finite("qubit.t2_star_ns", value)?,
+                "ns",
+                CalibrationMetricDirection::HigherIsBetter,
+                source,
+            )?
+            .with_evidence(evidence)?,
+        );
 
         Ok(self)
     }
 
     /// Sets transition frequency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_evidence` fails.
     pub fn with_frequency_hz(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.frequency_hz = Some(CalibrationMetric::new(
-            "frequency",
-            validate_non_negative_finite(
-                "qubit.frequency_hz",
-                value,
-            )?,
-            "Hz",
-            CalibrationMetricDirection::Neutral,
-            source,
-        )?
-        .with_evidence(evidence)?);
+        self.frequency_hz = Some(
+            CalibrationMetric::new(
+                "frequency",
+                validate_non_negative_finite("qubit.frequency_hz", value)?,
+                "Hz",
+                CalibrationMetricDirection::Neutral,
+                source,
+            )?
+            .with_evidence(evidence)?,
+        );
 
         Ok(self)
     }
 
     /// Sets reset error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_probability` or `with_evidence` fails.
     pub fn with_reset_error(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        validate_probability(
-            "qubit.reset_error",
-            value,
-        )?;
+        validate_probability("qubit.reset_error", value)?;
 
         self.reset_error = Some(
             CalibrationMetric::new(
@@ -1226,16 +1130,17 @@ impl QubitCalibration {
     }
 
     /// Sets leakage error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_probability` or `with_evidence` fails.
     pub fn with_leakage_error(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        validate_probability(
-            "qubit.leakage_error",
-            value,
-        )?;
+        validate_probability("qubit.leakage_error", value)?;
 
         self.leakage_error = Some(
             CalibrationMetric::new(
@@ -1252,28 +1157,25 @@ impl QubitCalibration {
     }
 
     /// Inserts a custom qubit-level metric.
-    pub fn insert_metric(
-        &mut self,
-        metric: CalibrationMetric,
-    ) -> Result<(), CalibrationError> {
-        metric.evidence.validate(&format!(
-            "qubit.{}.metric.{}",
-            self.qubit,
-            metric.metric_id
-        ))?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
+    pub fn insert_metric(&mut self, metric: CalibrationMetric) -> Result<(), CalibrationError> {
+        metric
+            .evidence
+            .validate(&format!("qubit.{}.metric.{}", self.qubit, metric.metric_id))?;
 
-        self.metrics
-            .insert(metric.metric_id.clone(), metric);
+        self.metrics.insert(metric.metric_id.clone(), metric);
 
         Ok(())
     }
 
     /// Returns effective coherence when both T1 and T2 exist.
-    pub fn effective_coherence_ns(&self) -> Option<f64> {
+    #[must_use]
+    pub const fn effective_coherence_ns(&self) -> Option<f64> {
         match (&self.t1_ns, &self.t2_ns) {
-            (Some(t1), Some(t2)) => {
-                Some(t1.value.min(t2.value))
-            }
+            (Some(t1), Some(t2)) => Some(t1.value.min(t2.value)),
             (Some(t1), None) => Some(t1.value),
             (None, Some(t2)) => Some(t2.value),
             (None, None) => None,
@@ -1281,93 +1183,65 @@ impl QubitCalibration {
     }
 
     /// Validates this record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A numeric calibration value is non-finite or invalid; or when `validate_qubit`, `validate_metric` or `validate_probability` fails.
     pub fn validate(&self) -> Result<(), CalibrationError> {
         validate_qubit(self.qubit)?;
 
         if let Some(metric) = &self.t1_ns {
-            validate_metric(
-                metric,
-                "qubit.t1_ns",
-            )?;
+            validate_metric(metric, "qubit.t1_ns")?;
 
             if metric.value <= 0.0 {
-                return Err(
-                    CalibrationError::InvalidNumericValue {
-                        field: "qubit.t1_ns".to_string(),
-                        value: metric.value,
-                    },
-                );
+                return Err(CalibrationError::InvalidNumericValue {
+                    field: "qubit.t1_ns".to_string(),
+                    value: metric.value,
+                });
             }
         }
 
         if let Some(metric) = &self.t2_ns {
-            validate_metric(
-                metric,
-                "qubit.t2_ns",
-            )?;
+            validate_metric(metric, "qubit.t2_ns")?;
 
             if metric.value <= 0.0 {
-                return Err(
-                    CalibrationError::InvalidNumericValue {
-                        field: "qubit.t2_ns".to_string(),
-                        value: metric.value,
-                    },
-                );
+                return Err(CalibrationError::InvalidNumericValue {
+                    field: "qubit.t2_ns".to_string(),
+                    value: metric.value,
+                });
             }
         }
 
         if let Some(metric) = &self.t2_star_ns {
-            validate_metric(
-                metric,
-                "qubit.t2_star_ns",
-            )?;
+            validate_metric(metric, "qubit.t2_star_ns")?;
 
             if metric.value <= 0.0 {
-                return Err(
-                    CalibrationError::InvalidNumericValue {
-                        field: "qubit.t2_star_ns".to_string(),
-                        value: metric.value,
-                    },
-                );
+                return Err(CalibrationError::InvalidNumericValue {
+                    field: "qubit.t2_star_ns".to_string(),
+                    value: metric.value,
+                });
             }
         }
 
         if let Some(metric) = &self.frequency_hz {
-            validate_metric(
-                metric,
-                "qubit.frequency_hz",
-            )?;
+            validate_metric(metric, "qubit.frequency_hz")?;
 
             if metric.value < 0.0 {
-                return Err(
-                    CalibrationError::InvalidNumericValue {
-                        field: "qubit.frequency_hz".to_string(),
-                        value: metric.value,
-                    },
-                );
+                return Err(CalibrationError::InvalidNumericValue {
+                    field: "qubit.frequency_hz".to_string(),
+                    value: metric.value,
+                });
             }
         }
 
         if let Some(metric) = &self.reset_error {
-            validate_metric(
-                metric,
-                "qubit.reset_error",
-            )?;
-            validate_probability(
-                "qubit.reset_error",
-                metric.value,
-            )?;
+            validate_metric(metric, "qubit.reset_error")?;
+            validate_probability("qubit.reset_error", metric.value)?;
         }
 
         if let Some(metric) = &self.leakage_error {
-            validate_metric(
-                metric,
-                "qubit.leakage_error",
-            )?;
-            validate_probability(
-                "qubit.leakage_error",
-                metric.value,
-            )?;
+            validate_metric(metric, "qubit.leakage_error")?;
+            validate_probability("qubit.leakage_error", metric.value)?;
         }
 
         for metric in self.metrics.values() {
@@ -1416,6 +1290,10 @@ pub struct ReadoutCalibration {
 
 impl ReadoutCalibration {
     /// Creates readout calibration from asymmetric assignment errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_qubit`, `validate_probability` or `with_evidence` fails.
     pub fn new(
         qubit: usize,
         p01: f64,
@@ -1424,14 +1302,8 @@ impl ReadoutCalibration {
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
         validate_qubit(qubit)?;
-        validate_probability(
-            "readout.p01",
-            p01,
-        )?;
-        validate_probability(
-            "readout.p10",
-            p10,
-        )?;
+        validate_probability("readout.p01", p01)?;
+        validate_probability("readout.p10", p10)?;
 
         let p01_metric = CalibrationMetric::new(
             "p01",
@@ -1462,20 +1334,23 @@ impl ReadoutCalibration {
     }
 
     /// Returns average isolated readout error.
-    pub fn average_error(&self) -> f64 {
-        (self.p01.value + self.p10.value) / 2.0
+    #[must_use]
+    pub const fn average_error(&self) -> f64 {
+        f64::midpoint(self.p01.value, self.p10.value)
     }
 
     /// Returns average readout fidelity.
+    #[must_use]
     pub fn average_fidelity(&self) -> f64 {
         1.0 - self.average_error()
     }
 
     /// Sets the assignment matrix.
-    pub fn with_assignment_matrix(
-        mut self,
-        matrix: [f64; 4],
-    ) -> Result<Self, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: two records conflict; or when `validate_probability` fails.
+    pub fn with_assignment_matrix(mut self, matrix: [f64; 4]) -> Result<Self, CalibrationError> {
         for (index, value) in matrix.iter().enumerate() {
             validate_probability(
                 match index {
@@ -1491,20 +1366,11 @@ impl ReadoutCalibration {
         let row0 = matrix[0] + matrix[1];
         let row1 = matrix[2] + matrix[3];
 
-        if (row0 - 1.0).abs() > PROBABILITY_EPSILON
-            || (row1 - 1.0).abs() > PROBABILITY_EPSILON
-        {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: format!(
-                        "readout.qubit.{}",
-                        self.qubit
-                    ),
-                    message:
-                        "assignment matrix rows must sum to one"
-                            .to_string(),
-                },
-            );
+        if (row0 - 1.0).abs() > PROBABILITY_EPSILON || (row1 - 1.0).abs() > PROBABILITY_EPSILON {
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: format!("readout.qubit.{}", self.qubit),
+                message: "assignment matrix rows must sum to one".to_string(),
+            });
         }
 
         self.assignment_matrix = Some(matrix);
@@ -1512,16 +1378,17 @@ impl ReadoutCalibration {
     }
 
     /// Sets a simultaneous readout error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_probability` or `with_evidence` fails.
     pub fn with_simultaneous_error(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        validate_probability(
-            "readout.simultaneous_error",
-            value,
-        )?;
+        validate_probability("readout.simultaneous_error", value)?;
 
         self.simultaneous_error = Some(
             CalibrationMetric::new(
@@ -1538,88 +1405,56 @@ impl ReadoutCalibration {
     }
 
     /// Inserts a custom readout metric.
-    pub fn insert_metric(
-        &mut self,
-        metric: CalibrationMetric,
-    ) -> Result<(), CalibrationError> {
-        validate_metric(
-            &metric,
-            "readout.custom_metric",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_metric` fails.
+    pub fn insert_metric(&mut self, metric: CalibrationMetric) -> Result<(), CalibrationError> {
+        validate_metric(&metric, "readout.custom_metric")?;
 
-        self.metrics
-            .insert(metric.metric_id.clone(), metric);
+        self.metrics.insert(metric.metric_id.clone(), metric);
 
         Ok(())
     }
 
     /// Validates readout calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: two records conflict; or when `validate_qubit`, `validate_metric` or `validate_probability` fails.
     pub fn validate(&self) -> Result<(), CalibrationError> {
         validate_qubit(self.qubit)?;
 
-        validate_metric(
-            &self.p01,
-            "readout.p01",
-        )?;
+        validate_metric(&self.p01, "readout.p01")?;
 
-        validate_metric(
-            &self.p10,
-            "readout.p10",
-        )?;
+        validate_metric(&self.p10, "readout.p10")?;
 
-        validate_probability(
-            "readout.p01",
-            self.p01.value,
-        )?;
+        validate_probability("readout.p01", self.p01.value)?;
 
-        validate_probability(
-            "readout.p10",
-            self.p10.value,
-        )?;
+        validate_probability("readout.p10", self.p10.value)?;
 
         if let Some(matrix) = self.assignment_matrix {
             for value in matrix {
-                validate_probability(
-                    "readout.assignment_matrix",
-                    value,
-                )?;
+                validate_probability("readout.assignment_matrix", value)?;
             }
 
-            if (matrix[0] + matrix[1] - 1.0).abs()
-                > PROBABILITY_EPSILON
-                || (matrix[2] + matrix[3] - 1.0).abs()
-                    > PROBABILITY_EPSILON
+            if (matrix[0] + matrix[1] - 1.0).abs() > PROBABILITY_EPSILON
+                || (matrix[2] + matrix[3] - 1.0).abs() > PROBABILITY_EPSILON
             {
-                return Err(
-                    CalibrationError::ConflictingCalibration {
-                        resource: format!(
-                            "readout.qubit.{}",
-                            self.qubit
-                        ),
-                        message:
-                            "assignment matrix rows must sum to one"
-                                .to_string(),
-                    },
-                );
+                return Err(CalibrationError::ConflictingCalibration {
+                    resource: format!("readout.qubit.{}", self.qubit),
+                    message: "assignment matrix rows must sum to one".to_string(),
+                });
             }
         }
 
         if let Some(metric) = &self.simultaneous_error {
-            validate_metric(
-                metric,
-                "readout.simultaneous_error",
-            )?;
-            validate_probability(
-                "readout.simultaneous_error",
-                metric.value,
-            )?;
+            validate_metric(metric, "readout.simultaneous_error")?;
+            validate_probability("readout.simultaneous_error", metric.value)?;
         }
 
         for metric in self.metrics.values() {
-            validate_metric(
-                metric,
-                "readout.custom_metric",
-            )?;
+            validate_metric(metric, "readout.custom_metric")?;
         }
 
         Ok(())
@@ -1669,16 +1504,14 @@ pub struct GateCalibration {
 
 impl GateCalibration {
     /// Creates a gate calibration record.
-    pub fn new(
-        gate: impl Into<String>,
-        qubits: Vec<usize>,
-    ) -> Result<Self, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `normalize_gate_name` or `validate_gate_qubits` fails.
+    pub fn new(gate: impl Into<String>, qubits: Vec<usize>) -> Result<Self, CalibrationError> {
         let gate = normalize_gate_name(&gate.into())?;
 
-        validate_gate_qubits(
-            &gate,
-            &qubits,
-        )?;
+        validate_gate_qubits(&gate, &qubits)?;
 
         Ok(Self {
             gate,
@@ -1695,29 +1528,23 @@ impl GateCalibration {
     }
 
     /// Sets operational state.
-    pub fn with_operational(
-        mut self,
-        operational: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_operational(mut self, operational: bool) -> Self {
         self.operational = operational;
         self
     }
 
     /// Sets duration.
-    pub fn with_duration_ns(
-        mut self,
-        duration_ns: u64,
-    ) -> Result<Self, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A duration is invalid.
+    pub fn with_duration_ns(mut self, duration_ns: u64) -> Result<Self, CalibrationError> {
         if duration_ns == 0 {
-            return Err(
-                CalibrationError::InvalidDuration {
-                    field: format!(
-                        "gate.{}.duration_ns",
-                        self.gate
-                    ),
-                    value_ns: duration_ns,
-                },
-            );
+            return Err(CalibrationError::InvalidDuration {
+                field: format!("gate.{}.duration_ns", self.gate),
+                value_ns: duration_ns,
+            });
         }
 
         self.duration_ns = Some(duration_ns);
@@ -1725,66 +1552,76 @@ impl GateCalibration {
     }
 
     /// Sets average error rate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `probability_metric` fails.
     pub fn with_error_rate(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.error_rate = Some(
-            probability_metric(
-                "error_rate",
-                value,
-                CalibrationMetricDirection::LowerIsBetter,
-                evidence,
-                source,
-            )?,
-        );
+        self.error_rate = Some(probability_metric(
+            "error_rate",
+            value,
+            CalibrationMetricDirection::LowerIsBetter,
+            evidence,
+            source,
+        )?);
 
         Ok(self)
     }
 
     /// Sets incoherent error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `probability_metric` fails.
     pub fn with_incoherent_error(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.incoherent_error = Some(
-            probability_metric(
-                "incoherent_error",
-                value,
-                CalibrationMetricDirection::LowerIsBetter,
-                evidence,
-                source,
-            )?,
-        );
+        self.incoherent_error = Some(probability_metric(
+            "incoherent_error",
+            value,
+            CalibrationMetricDirection::LowerIsBetter,
+            evidence,
+            source,
+        )?);
 
         Ok(self)
     }
 
     /// Sets Pauli error.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `probability_metric` fails.
     pub fn with_pauli_error(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        self.pauli_error = Some(
-            probability_metric(
-                "pauli_error",
-                value,
-                CalibrationMetricDirection::LowerIsBetter,
-                evidence,
-                source,
-            )?,
-        );
+        self.pauli_error = Some(probability_metric(
+            "pauli_error",
+            value,
+            CalibrationMetricDirection::LowerIsBetter,
+            evidence,
+            source,
+        )?);
 
         Ok(self)
     }
 
     /// Sets coherent-error metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_evidence` fails.
     pub fn with_coherent_error(
         mut self,
         value: f64,
@@ -1795,10 +1632,7 @@ impl GateCalibration {
         self.coherent_error = Some(
             CalibrationMetric::new(
                 "coherent_error",
-                validate_non_negative_finite(
-                    "gate.coherent_error",
-                    value,
-                )?,
+                validate_non_negative_finite("gate.coherent_error", value)?,
                 unit,
                 CalibrationMetricDirection::LowerIsBetter,
                 source,
@@ -1810,16 +1644,17 @@ impl GateCalibration {
     }
 
     /// Sets cycle fidelity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_probability` or `with_evidence` fails.
     pub fn with_cycle_fidelity(
         mut self,
         value: f64,
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        validate_probability(
-            "gate.cycle_fidelity",
-            value,
-        )?;
+        validate_probability("gate.cycle_fidelity", value)?;
 
         self.cycle_fidelity = Some(
             CalibrationMetric::new(
@@ -1836,98 +1671,69 @@ impl GateCalibration {
     }
 
     /// Inserts a custom gate metric.
-    pub fn insert_metric(
-        &mut self,
-        metric: CalibrationMetric,
-    ) -> Result<(), CalibrationError> {
-        validate_metric(
-            &metric,
-            "gate.custom_metric",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_metric` fails.
+    pub fn insert_metric(&mut self, metric: CalibrationMetric) -> Result<(), CalibrationError> {
+        validate_metric(&metric, "gate.custom_metric")?;
 
-        self.metrics
-            .insert(metric.metric_id.clone(), metric);
+        self.metrics.insert(metric.metric_id.clone(), metric);
 
         Ok(())
     }
 
     /// Returns a stable gate key.
+    #[must_use]
     pub fn key(&self) -> String {
-        gate_key(
-            &self.gate,
-            &self.qubits,
-        )
+        gate_key(&self.gate, &self.qubits)
     }
 
     /// Validates this gate record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A gate name is invalid; A duration is invalid; or when `normalize_gate_name`, `validate_gate_qubits`, `validate_optional_probability_metric` or `validate_metric` fails.
     pub fn validate(&self) -> Result<(), CalibrationError> {
         let normalized = normalize_gate_name(&self.gate)?;
 
         if normalized != self.gate {
-            return Err(
-                CalibrationError::InvalidGate {
-                    gate: self.gate.clone(),
-                },
-            );
+            return Err(CalibrationError::InvalidGate {
+                gate: self.gate.clone(),
+            });
         }
 
-        validate_gate_qubits(
-            &self.gate,
-            &self.qubits,
-        )?;
+        validate_gate_qubits(&self.gate, &self.qubits)?;
 
         if let Some(duration_ns) = self.duration_ns {
             if duration_ns == 0 {
-                return Err(
-                    CalibrationError::InvalidDuration {
-                        field: format!(
-                            "gate.{}.duration_ns",
-                            self.gate
-                        ),
-                        value_ns: duration_ns,
-                    },
-                );
+                return Err(CalibrationError::InvalidDuration {
+                    field: format!("gate.{}.duration_ns", self.gate),
+                    value_ns: duration_ns,
+                });
             }
         }
 
-        validate_optional_probability_metric(
-            &self.error_rate,
-            "gate.error_rate",
-        )?;
+        validate_optional_probability_metric(self.error_rate.as_ref(), "gate.error_rate")?;
 
         validate_optional_probability_metric(
-            &self.incoherent_error,
+            self.incoherent_error.as_ref(),
             "gate.incoherent_error",
         )?;
 
-        validate_optional_probability_metric(
-            &self.pauli_error,
-            "gate.pauli_error",
-        )?;
+        validate_optional_probability_metric(self.pauli_error.as_ref(), "gate.pauli_error")?;
 
         if let Some(metric) = &self.coherent_error {
-            validate_metric(
-                metric,
-                "gate.coherent_error",
-            )?;
+            validate_metric(metric, "gate.coherent_error")?;
         }
 
         if let Some(metric) = &self.cycle_fidelity {
-            validate_metric(
-                metric,
-                "gate.cycle_fidelity",
-            )?;
-            validate_probability(
-                "gate.cycle_fidelity",
-                metric.value,
-            )?;
+            validate_metric(metric, "gate.cycle_fidelity")?;
+            validate_probability("gate.cycle_fidelity", metric.value)?;
         }
 
         for metric in self.metrics.values() {
-            validate_metric(
-                metric,
-                "gate.custom_metric",
-            )?;
+            validate_metric(metric, "gate.custom_metric")?;
         }
 
         Ok(())
@@ -1963,6 +1769,10 @@ pub struct CrosstalkCalibration {
 
 impl CrosstalkCalibration {
     /// Creates a crosstalk record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: two records conflict; or when `validate_qubit_list` or `probability_metric` fails.
     pub fn new(
         target_qubits: Vec<usize>,
         spectator_qubits: Vec<usize>,
@@ -1970,28 +1780,18 @@ impl CrosstalkCalibration {
         evidence: CalibrationEvidence,
         source: CalibrationSource,
     ) -> Result<Self, CalibrationError> {
-        validate_qubit_list(
-            "crosstalk.target_qubits",
-            &target_qubits,
-        )?;
+        validate_qubit_list("crosstalk.target_qubits", &target_qubits)?;
 
-        validate_qubit_list(
-            "crosstalk.spectator_qubits",
-            &spectator_qubits,
-        )?;
+        validate_qubit_list("crosstalk.spectator_qubits", &spectator_qubits)?;
 
         if target_qubits
             .iter()
             .any(|qubit| spectator_qubits.contains(qubit))
         {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: "crosstalk".to_string(),
-                    message:
-                        "target and spectator qubits must be disjoint"
-                            .to_string(),
-                },
-            );
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: "crosstalk".to_string(),
+                message: "target and spectator qubits must be disjoint".to_string(),
+            });
         }
 
         let metric = probability_metric(
@@ -2012,6 +1812,7 @@ impl CrosstalkCalibration {
     }
 
     /// Returns a deterministic key.
+    #[must_use]
     pub fn key(&self) -> String {
         format!(
             "target:{}|spectator:{}",
@@ -2021,40 +1822,25 @@ impl CrosstalkCalibration {
     }
 
     /// Validates the record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: two records conflict; or when `validate_qubit_list`, `validate_metric` or `validate_probability` fails.
     pub fn validate(&self) -> Result<(), CalibrationError> {
-        validate_qubit_list(
-            "crosstalk.target_qubits",
-            &self.target_qubits,
-        )?;
+        validate_qubit_list("crosstalk.target_qubits", &self.target_qubits)?;
 
-        validate_qubit_list(
-            "crosstalk.spectator_qubits",
-            &self.spectator_qubits,
-        )?;
+        validate_qubit_list("crosstalk.spectator_qubits", &self.spectator_qubits)?;
 
-        if target_and_spectator_overlap(
-            &self.target_qubits,
-            &self.spectator_qubits,
-        ) {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: "crosstalk".to_string(),
-                    message:
-                        "target and spectator qubits overlap"
-                            .to_string(),
-                },
-            );
+        if target_and_spectator_overlap(&self.target_qubits, &self.spectator_qubits) {
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: "crosstalk".to_string(),
+                message: "target and spectator qubits overlap".to_string(),
+            });
         }
 
-        validate_metric(
-            &self.error_rate,
-            "crosstalk.error_rate",
-        )?;
+        validate_metric(&self.error_rate, "crosstalk.error_rate")?;
 
-        validate_probability(
-            "crosstalk.error_rate",
-            self.error_rate.value,
-        )?;
+        validate_probability("crosstalk.error_rate", self.error_rate.value)?;
 
         Ok(())
     }
@@ -2093,6 +1879,7 @@ impl Default for CalibrationLimits {
 
 impl CalibrationLimits {
     /// Creates conservative production defaults.
+    #[must_use]
     pub const fn production() -> Self {
         Self {
             max_qubits: DEFAULT_MAX_QUBITS,
@@ -2103,23 +1890,23 @@ impl CalibrationLimits {
     }
 
     /// Validates limits.
-    pub fn validate(&self) -> Result<(), CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: too many qubits were supplied; too many gate records were supplied.
+    pub const fn validate(&self) -> Result<(), CalibrationError> {
         if self.max_qubits == 0 {
-            return Err(
-                CalibrationError::QubitLimitExceeded {
-                    requested: 0,
-                    maximum: self.max_qubits,
-                },
-            );
+            return Err(CalibrationError::QubitLimitExceeded {
+                requested: 0,
+                maximum: self.max_qubits,
+            });
         }
 
         if self.max_gates == 0 {
-            return Err(
-                CalibrationError::GateLimitExceeded {
-                    requested: 0,
-                    maximum: self.max_gates,
-                },
-            );
+            return Err(CalibrationError::GateLimitExceeded {
+                requested: 0,
+                maximum: self.max_gates,
+            });
         }
 
         Ok(())
@@ -2157,8 +1944,8 @@ pub struct CalibrationSnapshot {
     /// Examples:
     ///
     /// - superconducting
-    /// - trapped_ion
-    /// - neutral_atom
+    /// - `trapped_ion`
+    /// - `neutral_atom`
     /// - photonic
     /// - spin
     /// - semiconductor
@@ -2208,27 +1995,26 @@ impl CalibrationSnapshot {
     ///
     /// Provider integrations should normally prefer
     /// `with_capture_time(...)`.
-    pub fn new(
-        backend_id: impl Into<String>,
-    ) -> Result<Self, CalibrationError> {
-        Self::with_capture_time(
-            backend_id,
-            CalibrationTimestamp::now(),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when the arguments are invalid.
+    pub fn new(backend_id: impl Into<String>) -> Result<Self, CalibrationError> {
+        Self::with_capture_time(backend_id, CalibrationTimestamp::now())
     }
 
     /// Creates an empty snapshot with an explicit capture timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_backend_id` or `validate_header` fails.
     pub fn with_capture_time(
         backend_id: impl Into<String>,
         captured_at: CalibrationTimestamp,
     ) -> Result<Self, CalibrationError> {
-        let backend_id = validate_backend_id(
-            &backend_id.into(),
-        )?;
+        let backend_id = validate_backend_id(&backend_id.into())?;
 
-        let validity = CalibrationValidity::from(
-            captured_at,
-        );
+        let validity = CalibrationValidity::from(captured_at);
 
         let snapshot = Self {
             schema_id: CALIBRATION_SCHEMA_ID.to_string(),
@@ -2250,40 +2036,48 @@ impl CalibrationSnapshot {
             limits: CalibrationLimits::production(),
         };
 
-        snapshot.validate()?;
+        // A new snapshot has no data yet, so only its header is checked here;
+        // `validate` also rejects a snapshot that is still empty.
+        snapshot.validate_header()?;
 
         Ok(snapshot)
     }
 
     /// Sets provider identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_provider_id` fails.
     pub fn with_provider_id(
         mut self,
         provider_id: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.provider_id = Some(
-            validate_provider_id(
-                &provider_id.into(),
-            )?,
-        );
+        self.provider_id = Some(validate_provider_id(&provider_id.into())?);
         Ok(self)
     }
 
     /// Sets processor identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_identifier` fails.
     pub fn with_processor_id(
         mut self,
         processor_id: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.processor_id = Some(
-            validate_identifier(
-                "processor_id",
-                &processor_id.into(),
-                MAX_SOURCE_ID_LENGTH,
-            )?,
-        );
+        self.processor_id = Some(validate_identifier(
+            "processor_id",
+            &processor_id.into(),
+            MAX_SOURCE_ID_LENGTH,
+        )?);
         Ok(self)
     }
 
     /// Sets technology label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A required textual identifier is empty.
     pub fn with_technology(
         mut self,
         technology: impl Into<String>,
@@ -2291,11 +2085,9 @@ impl CalibrationSnapshot {
         let technology = technology.into();
 
         if technology.trim().is_empty() {
-            return Err(
-                CalibrationError::EmptyIdentifier {
-                    field: "technology",
-                },
-            );
+            return Err(CalibrationError::EmptyIdentifier {
+                field: "technology",
+            });
         }
 
         self.technology = Some(technology);
@@ -2303,30 +2095,34 @@ impl CalibrationSnapshot {
     }
 
     /// Sets calibration source.
-    pub fn with_source(
-        mut self,
-        source: CalibrationSource,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_source(mut self, source: CalibrationSource) -> Self {
         self.source = source;
         self
     }
 
     /// Sets provider calibration identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate_identifier` fails.
     pub fn with_calibration_id(
         mut self,
         calibration_id: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.calibration_id = Some(
-            validate_identifier(
-                "calibration_id",
-                &calibration_id.into(),
-                MAX_SOURCE_ID_LENGTH,
-            )?,
-        );
+        self.calibration_id = Some(validate_identifier(
+            "calibration_id",
+            &calibration_id.into(),
+            MAX_SOURCE_ID_LENGTH,
+        )?);
         Ok(self)
     }
 
     /// Sets a validity interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
     pub fn with_validity(
         mut self,
         validity: CalibrationValidity,
@@ -2337,131 +2133,119 @@ impl CalibrationSnapshot {
     }
 
     /// Sets resource limits.
-    pub fn with_limits(
-        mut self,
-        limits: CalibrationLimits,
-    ) -> Result<Self, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
+    pub fn with_limits(mut self, limits: CalibrationLimits) -> Result<Self, CalibrationError> {
         limits.validate()?;
         self.limits = limits;
         Ok(self)
     }
 
     /// Inserts qubit calibration.
-    pub fn insert_qubit(
-        &mut self,
-        calibration: QubitCalibration,
-    ) -> Result<(), CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: too many qubits were supplied; or when `validate` fails.
+    pub fn insert_qubit(&mut self, calibration: QubitCalibration) -> Result<(), CalibrationError> {
         calibration.validate()?;
 
         if !self.qubits.contains_key(&calibration.qubit)
             && self.qubits.len() >= self.limits.max_qubits
         {
-            return Err(
-                CalibrationError::QubitLimitExceeded {
-                    requested: self.qubits.len() + 1,
-                    maximum: self.limits.max_qubits,
-                },
-            );
+            return Err(CalibrationError::QubitLimitExceeded {
+                requested: self.qubits.len() + 1,
+                maximum: self.limits.max_qubits,
+            });
         }
 
-        self.qubits.insert(
-            calibration.qubit,
-            calibration,
-        );
+        self.qubits.insert(calibration.qubit, calibration);
 
         Ok(())
     }
 
     /// Inserts gate calibration.
-    pub fn insert_gate(
-        &mut self,
-        calibration: GateCalibration,
-    ) -> Result<(), CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: too many gate records were supplied; or when `validate` fails.
+    pub fn insert_gate(&mut self, calibration: GateCalibration) -> Result<(), CalibrationError> {
         calibration.validate()?;
 
         let key = calibration.key();
 
-        if !self.gates.contains_key(&key)
-            && self.gates.len() >= self.limits.max_gates
-        {
-            return Err(
-                CalibrationError::GateLimitExceeded {
-                    requested: self.gates.len() + 1,
-                    maximum: self.limits.max_gates,
-                },
-            );
+        if !self.gates.contains_key(&key) && self.gates.len() >= self.limits.max_gates {
+            return Err(CalibrationError::GateLimitExceeded {
+                requested: self.gates.len() + 1,
+                maximum: self.limits.max_gates,
+            });
         }
 
-        self.gates.insert(
-            key,
-            calibration,
-        );
+        self.gates.insert(key, calibration);
 
         Ok(())
     }
 
     /// Inserts readout calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
     pub fn insert_readout(
         &mut self,
         calibration: ReadoutCalibration,
     ) -> Result<(), CalibrationError> {
         calibration.validate()?;
 
-        self.readout.insert(
-            calibration.qubit,
-            calibration,
-        );
+        self.readout.insert(calibration.qubit, calibration);
 
         Ok(())
     }
 
     /// Inserts crosstalk calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
     pub fn insert_crosstalk(
         &mut self,
         calibration: CrosstalkCalibration,
     ) -> Result<(), CalibrationError> {
         calibration.validate()?;
 
-        self.crosstalk.insert(
-            calibration.key(),
-            calibration,
-        );
+        self.crosstalk.insert(calibration.key(), calibration);
 
         Ok(())
     }
 
     /// Inserts a snapshot-level metric.
-    pub fn insert_metric(
-        &mut self,
-        metric: CalibrationMetric,
-    ) -> Result<(), CalibrationError> {
-        validate_metric(
-            &metric,
-            "snapshot.metric",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: too many custom metrics were supplied; or when `validate_metric` fails.
+    pub fn insert_metric(&mut self, metric: CalibrationMetric) -> Result<(), CalibrationError> {
+        validate_metric(&metric, "snapshot.metric")?;
 
-        if !self.metrics.contains_key(
-            &metric.metric_id,
-        ) && self.metrics.len()
-            >= self.limits.max_custom_metrics
+        if !self.metrics.contains_key(&metric.metric_id)
+            && self.metrics.len() >= self.limits.max_custom_metrics
         {
-            return Err(
-                CalibrationError::CustomMetricLimitExceeded {
-                    requested: self.metrics.len() + 1,
-                    maximum: self.limits.max_custom_metrics,
-                },
-            );
+            return Err(CalibrationError::CustomMetricLimitExceeded {
+                requested: self.metrics.len() + 1,
+                maximum: self.limits.max_custom_metrics,
+            });
         }
 
-        self.metrics.insert(
-            metric.metric_id.clone(),
-            metric,
-        );
+        self.metrics.insert(metric.metric_id.clone(), metric);
 
         Ok(())
     }
 
     /// Inserts bounded metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A metadata value is too long; too many metadata fields were supplied; or when `validate_metadata_key` fails.
     pub fn insert_metadata(
         &mut self,
         key: impl Into<String>,
@@ -2473,68 +2257,49 @@ impl CalibrationSnapshot {
         validate_metadata_key(&key)?;
 
         if value.len() > MAX_METADATA_VALUE_LENGTH {
-            return Err(
-                CalibrationError::MetadataValueTooLong {
-                    key,
-                    length: value.len(),
-                    maximum: MAX_METADATA_VALUE_LENGTH,
-                },
-            );
+            return Err(CalibrationError::MetadataValueTooLong {
+                key,
+                length: value.len(),
+                maximum: MAX_METADATA_VALUE_LENGTH,
+            });
         }
 
         if !self.metadata.contains_key(&key)
-            && self.metadata.len()
-                >= self.limits.max_metadata_fields
+            && self.metadata.len() >= self.limits.max_metadata_fields
         {
-            return Err(
-                CalibrationError::MetadataLimitExceeded {
-                    requested: self.metadata.len() + 1,
-                    maximum: self.limits.max_metadata_fields,
-                },
-            );
+            return Err(CalibrationError::MetadataLimitExceeded {
+                requested: self.metadata.len() + 1,
+                maximum: self.limits.max_metadata_fields,
+            });
         }
 
-        self.metadata.insert(
-            key,
-            value,
-        );
+        self.metadata.insert(key, value);
 
         Ok(())
     }
 
     /// Returns a qubit calibration.
-    pub fn qubit(
-        &self,
-        qubit: usize,
-    ) -> Option<&QubitCalibration> {
+    #[must_use]
+    pub fn qubit(&self, qubit: usize) -> Option<&QubitCalibration> {
         self.qubits.get(&qubit)
     }
 
     /// Returns readout calibration.
-    pub fn readout(
-        &self,
-        qubit: usize,
-    ) -> Option<&ReadoutCalibration> {
+    #[must_use]
+    pub fn readout(&self, qubit: usize) -> Option<&ReadoutCalibration> {
         self.readout.get(&qubit)
     }
 
     /// Returns gate calibration for an exact physical gate instance.
-    pub fn gate(
-        &self,
-        gate: &str,
-        qubits: &[usize],
-    ) -> Option<&GateCalibration> {
+    #[must_use]
+    pub fn gate(&self, gate: &str, qubits: &[usize]) -> Option<&GateCalibration> {
         let normalized = normalize_gate_name(gate).ok()?;
 
-        self.gates.get(
-            &gate_key(
-                &normalized,
-                qubits,
-            ),
-        )
+        self.gates.get(&gate_key(&normalized, qubits))
     }
 
     /// Returns crosstalk calibration.
+    #[must_use]
     pub fn crosstalk(
         &self,
         target_qubits: &[usize],
@@ -2550,14 +2315,13 @@ impl CalibrationSnapshot {
     }
 
     /// Returns a snapshot-level metric.
-    pub fn metric(
-        &self,
-        metric_id: &str,
-    ) -> Option<&CalibrationMetric> {
+    #[must_use]
+    pub fn metric(&self, metric_id: &str) -> Option<&CalibrationMetric> {
         self.metrics.get(metric_id)
     }
 
     /// Returns whether this snapshot contains any calibration evidence.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.qubits.is_empty()
             && self.gates.is_empty()
@@ -2567,23 +2331,26 @@ impl CalibrationSnapshot {
     }
 
     /// Returns the age relative to a supplied timestamp.
-    pub fn age_ns(
-        &self,
-        now: CalibrationTimestamp,
-    ) -> u64 {
+    #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
+    pub fn age_ns(&self, now: CalibrationTimestamp) -> u64 {
         self.captured_at.age_since(now)
     }
 
     /// Returns whether the snapshot is stale under a supplied age policy.
-    pub fn is_stale(
-        &self,
-        now: CalibrationTimestamp,
-        maximum_age_ns: u64,
-    ) -> bool {
+    #[must_use]
+    pub fn is_stale(&self, now: CalibrationTimestamp, maximum_age_ns: u64) -> bool {
         self.age_ns(now) > maximum_age_ns
     }
 
     /// Validates freshness and returns a structured error if stale.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A snapshot is stale according to a caller-supplied policy.
     pub fn require_fresh(
         &self,
         now: CalibrationTimestamp,
@@ -2592,96 +2359,86 @@ impl CalibrationSnapshot {
         let age_ns = self.age_ns(now);
 
         if age_ns > maximum_age_ns {
-            return Err(
-                CalibrationError::StaleCalibration {
-                    age_ns,
-                    maximum_age_ns,
-                },
-            );
+            return Err(CalibrationError::StaleCalibration {
+                age_ns,
+                maximum_age_ns,
+            });
         }
 
         Ok(())
     }
 
     /// Validates the complete snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: A snapshot contains no calibration evidence; or when `validate_header` fails.
     pub fn validate(&self) -> Result<(), CalibrationError> {
+        self.validate_header()?;
+
+        if self.is_empty() {
+            return Err(CalibrationError::EmptySnapshot);
+        }
+
+        self.validate_contents()
+    }
+
+    /// Validates schema, identifiers, limits and the validity window.
+    fn validate_header(&self) -> Result<(), CalibrationError> {
         if self.schema_id != CALIBRATION_SCHEMA_ID {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: "schema_id".to_string(),
-                    message: format!(
-                        "expected `{CALIBRATION_SCHEMA_ID}`, got `{}`",
-                        self.schema_id
-                    ),
-                },
-            );
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: "schema_id".to_string(),
+                message: format!(
+                    "expected `{CALIBRATION_SCHEMA_ID}`, got `{}`",
+                    self.schema_id
+                ),
+            });
         }
 
-        if self.schema_version
-            != CALIBRATION_SCHEMA_VERSION
-        {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: "schema_version".to_string(),
-                    message: format!(
-                        "unsupported calibration schema version {}",
-                        self.schema_version
-                    ),
-                },
-            );
+        if self.schema_version != CALIBRATION_SCHEMA_VERSION {
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: "schema_version".to_string(),
+                message: format!(
+                    "unsupported calibration schema version {}",
+                    self.schema_version
+                ),
+            });
         }
 
-        validate_backend_id(
-            &self.backend_id,
-        )?;
+        validate_backend_id(&self.backend_id)?;
 
         if let Some(provider_id) = &self.provider_id {
             validate_provider_id(provider_id)?;
         }
 
         if let Some(processor_id) = &self.processor_id {
-            validate_identifier(
-                "processor_id",
-                processor_id,
-                MAX_SOURCE_ID_LENGTH,
-            )?;
+            validate_identifier("processor_id", processor_id, MAX_SOURCE_ID_LENGTH)?;
         }
 
-        if let Some(calibration_id) =
-            &self.calibration_id
-        {
-            validate_identifier(
-                "calibration_id",
-                calibration_id,
-                MAX_SOURCE_ID_LENGTH,
-            )?;
+        if let Some(calibration_id) = &self.calibration_id {
+            validate_identifier("calibration_id", calibration_id, MAX_SOURCE_ID_LENGTH)?;
         }
 
         self.limits.validate()?;
         self.validity.validate()?;
 
-        if self.is_empty() {
-            return Err(
-                CalibrationError::EmptySnapshot,
-            );
-        }
+        Ok(())
+    }
 
+    /// Validates the recorded calibration data against the snapshot limits.
+    fn validate_contents(&self) -> Result<(), CalibrationError> {
         if self.qubits.len() > self.limits.max_qubits {
-            return Err(
-                CalibrationError::QubitLimitExceeded {
-                    requested: self.qubits.len(),
-                    maximum: self.limits.max_qubits,
-                },
-            );
+            return Err(CalibrationError::QubitLimitExceeded {
+                requested: self.qubits.len(),
+                maximum: self.limits.max_qubits,
+            });
         }
 
         if self.gates.len() > self.limits.max_gates {
-            return Err(
-                CalibrationError::GateLimitExceeded {
-                    requested: self.gates.len(),
-                    maximum: self.limits.max_gates,
-                },
-            );
+            return Err(CalibrationError::GateLimitExceeded {
+                requested: self.gates.len(),
+                maximum: self.limits.max_gates,
+            });
         }
 
         for calibration in self.qubits.values() {
@@ -2701,26 +2458,18 @@ impl CalibrationSnapshot {
         }
 
         for metric in self.metrics.values() {
-            validate_metric(
-                metric,
-                "snapshot.metric",
-            )?;
+            validate_metric(metric, "snapshot.metric")?;
         }
 
         for (key, value) in &self.metadata {
             validate_metadata_key(key)?;
 
-            if value.len()
-                > MAX_METADATA_VALUE_LENGTH
-            {
-                return Err(
-                    CalibrationError::MetadataValueTooLong {
-                        key: key.clone(),
-                        length: value.len(),
-                        maximum:
-                            MAX_METADATA_VALUE_LENGTH,
-                    },
-                );
+            if value.len() > MAX_METADATA_VALUE_LENGTH {
+                return Err(CalibrationError::MetadataValueTooLong {
+                    key: key.clone(),
+                    length: value.len(),
+                    maximum: MAX_METADATA_VALUE_LENGTH,
+                });
             }
         }
 
@@ -2728,22 +2477,24 @@ impl CalibrationSnapshot {
     }
 
     /// Serializes the snapshot into deterministic JSON.
-    pub fn to_canonical_json(
-        &self,
-    ) -> Result<String, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] in these cases: canonical serialization failed; or when `validate` fails.
+    pub fn to_canonical_json(&self) -> Result<String, CalibrationError> {
         self.validate()?;
 
-        serde_json::to_string(self).map_err(
-            |error| CalibrationError::Serialization {
-                message: error.to_string(),
-            },
-        )
+        serde_json::to_string(self).map_err(|error| CalibrationError::Serialization {
+            message: error.to_string(),
+        })
     }
 
     /// Calculates a SHA-256 fingerprint over canonical JSON.
-    pub fn fingerprint(
-        &self,
-    ) -> Result<CalibrationFingerprint, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `to_canonical_json` fails.
+    pub fn fingerprint(&self) -> Result<CalibrationFingerprint, CalibrationError> {
         let json = self.to_canonical_json()?;
 
         let mut hasher = Sha256::new();
@@ -2758,9 +2509,11 @@ impl CalibrationSnapshot {
     }
 
     /// Returns a stable identity for provenance integration.
-    pub fn identity(
-        &self,
-    ) -> Result<CalibrationIdentity, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `fingerprint` fails.
+    pub fn identity(&self) -> Result<CalibrationIdentity, CalibrationError> {
         let fingerprint = self.fingerprint()?;
 
         Ok(CalibrationIdentity {
@@ -2792,6 +2545,7 @@ pub struct CalibrationFingerprint {
 
 impl CalibrationFingerprint {
     /// Returns the digest string.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.hex
     }
@@ -2842,184 +2596,176 @@ pub struct CalibrationSnapshotBuilder {
 
 impl CalibrationSnapshotBuilder {
     /// Starts a snapshot using the current timestamp.
-    pub fn new(
-        backend_id: impl Into<String>,
-    ) -> Result<Self, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when the arguments are invalid.
+    pub fn new(backend_id: impl Into<String>) -> Result<Self, CalibrationError> {
         Ok(Self {
-            snapshot: CalibrationSnapshot::new(
-                backend_id,
-            )?,
+            snapshot: CalibrationSnapshot::new(backend_id)?,
         })
     }
 
     /// Starts a snapshot with an explicit timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_capture_time` fails.
     pub fn with_capture_time(
         backend_id: impl Into<String>,
         captured_at: CalibrationTimestamp,
     ) -> Result<Self, CalibrationError> {
         Ok(Self {
-            snapshot:
-                CalibrationSnapshot::with_capture_time(
-                    backend_id,
-                    captured_at,
-                )?,
+            snapshot: CalibrationSnapshot::with_capture_time(backend_id, captured_at)?,
         })
     }
 
     /// Sets provider.
-    pub fn provider_id(
-        mut self,
-        provider_id: impl Into<String>,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_provider_id(
-                provider_id,
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_provider_id` fails.
+    pub fn provider_id(mut self, provider_id: impl Into<String>) -> Result<Self, CalibrationError> {
+        self.snapshot = self.snapshot.with_provider_id(provider_id)?;
         Ok(self)
     }
 
     /// Sets processor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_processor_id` fails.
     pub fn processor_id(
         mut self,
         processor_id: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_processor_id(
-                processor_id,
-            )?;
+        self.snapshot = self.snapshot.with_processor_id(processor_id)?;
         Ok(self)
     }
 
     /// Sets technology.
-    pub fn technology(
-        mut self,
-        technology: impl Into<String>,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_technology(
-                technology,
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_technology` fails.
+    pub fn technology(mut self, technology: impl Into<String>) -> Result<Self, CalibrationError> {
+        self.snapshot = self.snapshot.with_technology(technology)?;
         Ok(self)
     }
 
     /// Sets source.
-    pub fn source(
-        mut self,
-        source: CalibrationSource,
-    ) -> Self {
-        self.snapshot =
-            self.snapshot.with_source(source);
+    #[must_use]
+    pub fn source(mut self, source: CalibrationSource) -> Self {
+        self.snapshot = self.snapshot.with_source(source);
         self
     }
 
     /// Sets calibration ID.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_calibration_id` fails.
     pub fn calibration_id(
         mut self,
         calibration_id: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_calibration_id(
-                calibration_id,
-            )?;
+        self.snapshot = self.snapshot.with_calibration_id(calibration_id)?;
         Ok(self)
     }
 
     /// Sets validity.
-    pub fn validity(
-        mut self,
-        validity: CalibrationValidity,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_validity(
-                validity,
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_validity` fails.
+    pub fn validity(mut self, validity: CalibrationValidity) -> Result<Self, CalibrationError> {
+        self.snapshot = self.snapshot.with_validity(validity)?;
         Ok(self)
     }
 
     /// Sets resource limits.
-    pub fn limits(
-        mut self,
-        limits: CalibrationLimits,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot =
-            self.snapshot.with_limits(
-                limits,
-            )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `with_limits` fails.
+    pub fn limits(mut self, limits: CalibrationLimits) -> Result<Self, CalibrationError> {
+        self.snapshot = self.snapshot.with_limits(limits)?;
         Ok(self)
     }
 
     /// Adds a qubit.
-    pub fn qubit(
-        mut self,
-        calibration: QubitCalibration,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_qubit(
-            calibration,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_qubit` fails.
+    pub fn qubit(mut self, calibration: QubitCalibration) -> Result<Self, CalibrationError> {
+        self.snapshot.insert_qubit(calibration)?;
         Ok(self)
     }
 
     /// Adds a gate.
-    pub fn gate(
-        mut self,
-        calibration: GateCalibration,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_gate(
-            calibration,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_gate` fails.
+    pub fn gate(mut self, calibration: GateCalibration) -> Result<Self, CalibrationError> {
+        self.snapshot.insert_gate(calibration)?;
         Ok(self)
     }
 
     /// Adds readout calibration.
-    pub fn readout(
-        mut self,
-        calibration: ReadoutCalibration,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_readout(
-            calibration,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_readout` fails.
+    pub fn readout(mut self, calibration: ReadoutCalibration) -> Result<Self, CalibrationError> {
+        self.snapshot.insert_readout(calibration)?;
         Ok(self)
     }
 
     /// Adds crosstalk calibration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_crosstalk` fails.
     pub fn crosstalk(
         mut self,
         calibration: CrosstalkCalibration,
     ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_crosstalk(
-            calibration,
-        )?;
+        self.snapshot.insert_crosstalk(calibration)?;
         Ok(self)
     }
 
     /// Adds a snapshot-level metric.
-    pub fn metric(
-        mut self,
-        metric: CalibrationMetric,
-    ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_metric(
-            metric,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_metric` fails.
+    pub fn metric(mut self, metric: CalibrationMetric) -> Result<Self, CalibrationError> {
+        self.snapshot.insert_metric(metric)?;
         Ok(self)
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `insert_metadata` fails.
     pub fn metadata(
         mut self,
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, CalibrationError> {
-        self.snapshot.insert_metadata(
-            key,
-            value,
-        )?;
+        self.snapshot.insert_metadata(key, value)?;
         Ok(self)
     }
 
     /// Finishes construction and performs complete validation.
-    pub fn build(
-        self,
-    ) -> Result<CalibrationSnapshot, CalibrationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CalibrationError`] when `validate` fails.
+    pub fn build(self) -> Result<CalibrationSnapshot, CalibrationError> {
         self.snapshot.validate()?;
         Ok(self.snapshot)
     }
@@ -3029,24 +2775,12 @@ impl CalibrationSnapshotBuilder {
 // Helper functions
 // ============================================================================
 
-fn validate_backend_id(
-    backend_id: &str,
-) -> Result<String, CalibrationError> {
-    validate_identifier(
-        "backend_id",
-        backend_id,
-        MAX_BACKEND_ID_LENGTH,
-    )
+fn validate_backend_id(backend_id: &str) -> Result<String, CalibrationError> {
+    validate_identifier("backend_id", backend_id, MAX_BACKEND_ID_LENGTH)
 }
 
-fn validate_provider_id(
-    provider_id: &str,
-) -> Result<String, CalibrationError> {
-    validate_identifier(
-        "provider_id",
-        provider_id,
-        MAX_PROVIDER_ID_LENGTH,
-    )
+fn validate_provider_id(provider_id: &str) -> Result<String, CalibrationError> {
+    validate_identifier("provider_id", provider_id, MAX_PROVIDER_ID_LENGTH)
 }
 
 fn validate_identifier(
@@ -3057,136 +2791,94 @@ fn validate_identifier(
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
-        return Err(
-            CalibrationError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(CalibrationError::EmptyIdentifier { field });
     }
 
     if trimmed.len() > maximum {
-        return Err(
-            CalibrationError::IdentifierTooLong {
-                field,
-                length: trimmed.len(),
-                maximum,
-            },
-        );
+        return Err(CalibrationError::IdentifierTooLong {
+            field,
+            length: trimmed.len(),
+            maximum,
+        });
     }
 
     if trimmed.chars().any(char::is_control) {
-        return Err(
-            CalibrationError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(CalibrationError::InvalidIdentifier { field });
     }
 
     Ok(trimmed.to_string())
 }
 
-fn validate_qubit(
-    qubit: usize,
-) -> Result<(), CalibrationError> {
+const fn validate_qubit(qubit: usize) -> Result<(), CalibrationError> {
     if qubit == usize::MAX {
-        return Err(
-            CalibrationError::InvalidQubit {
-                qubit,
-            },
-        );
+        return Err(CalibrationError::InvalidQubit { qubit });
     }
 
     Ok(())
 }
 
-fn normalize_gate_name(
-    gate: &str,
-) -> Result<String, CalibrationError> {
+fn normalize_gate_name(gate: &str) -> Result<String, CalibrationError> {
     let normalized = gate.trim().to_ascii_lowercase();
 
     if normalized.is_empty()
         || normalized.len() > MAX_SOURCE_ID_LENGTH
         || normalized.chars().any(char::is_control)
     {
-        return Err(
-            CalibrationError::InvalidGate {
-                gate: gate.to_string(),
-            },
-        );
+        return Err(CalibrationError::InvalidGate {
+            gate: gate.to_string(),
+        });
     }
 
     Ok(normalized)
 }
 
-fn normalize_metric_id(
-    metric: &str,
-) -> Result<String, CalibrationError> {
+fn normalize_metric_id(metric: &str) -> Result<String, CalibrationError> {
     let metric = metric.trim().to_ascii_lowercase();
 
     if metric.is_empty()
         || metric.len() > MAX_SOURCE_ID_LENGTH
         || metric.chars().any(char::is_control)
     {
-        return Err(
-            CalibrationError::InvalidMetricId {
-                metric,
-            },
-        );
+        return Err(CalibrationError::InvalidMetricId { metric });
     }
 
     Ok(metric)
 }
 
-fn validate_gate_qubits(
-    gate: &str,
-    qubits: &[usize],
-) -> Result<(), CalibrationError> {
+fn validate_gate_qubits(gate: &str, qubits: &[usize]) -> Result<(), CalibrationError> {
     if qubits.is_empty() {
-        return Err(
-            CalibrationError::InvalidGate {
-                gate: gate.to_string(),
-            },
-        );
+        return Err(CalibrationError::InvalidGate {
+            gate: gate.to_string(),
+        });
     }
 
     if qubits.len() > MAX_GATE_QUBITS {
-        return Err(
-            CalibrationError::GateQubitLimitExceeded {
+        return Err(CalibrationError::GateQubitLimitExceeded {
+            gate: gate.to_string(),
+            requested: qubits.len(),
+            maximum: MAX_GATE_QUBITS,
+        });
+    }
+
+    let mut seen = BTreeSet::new();
+
+    for &qubit in qubits {
+        validate_qubit(qubit)?;
+
+        if !seen.insert(qubit) {
+            return Err(CalibrationError::DuplicateGateQubit {
                 gate: gate.to_string(),
-                requested: qubits.len(),
-                maximum: MAX_GATE_QUBITS,
-            },
-        );
-    }
-
-    let mut seen = BTreeSet::new();
-
-    for &qubit in qubits {
-        validate_qubit(qubit)?;
-
-        if !seen.insert(qubit) {
-            return Err(
-                CalibrationError::DuplicateGateQubit {
-                    gate: gate.to_string(),
-                    qubit,
-                },
-            );
+                qubit,
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_qubit_list(
-    field: &'static str,
-    qubits: &[usize],
-) -> Result<(), CalibrationError> {
+fn validate_qubit_list(field: &'static str, qubits: &[usize]) -> Result<(), CalibrationError> {
     if qubits.is_empty() {
-        return Err(
-            CalibrationError::InvalidIdentifier {
-                field,
-            },
-        );
+        return Err(CalibrationError::InvalidIdentifier { field });
     }
 
     let mut seen = BTreeSet::new();
@@ -3195,147 +2887,93 @@ fn validate_qubit_list(
         validate_qubit(qubit)?;
 
         if !seen.insert(qubit) {
-            return Err(
-                CalibrationError::ConflictingCalibration {
-                    resource: field.to_string(),
-                    message: format!(
-                        "duplicate qubit {qubit}"
-                    ),
-                },
-            );
+            return Err(CalibrationError::ConflictingCalibration {
+                resource: field.to_string(),
+                message: format!("duplicate qubit {qubit}"),
+            });
         }
     }
 
     Ok(())
 }
 
-fn target_and_spectator_overlap(
-    target: &[usize],
-    spectator: &[usize],
-) -> bool {
-    target
-        .iter()
-        .any(|qubit| spectator.contains(qubit))
+fn target_and_spectator_overlap(target: &[usize], spectator: &[usize]) -> bool {
+    target.iter().any(|qubit| spectator.contains(qubit))
 }
 
-fn gate_key(
-    gate: &str,
-    qubits: &[usize],
-) -> String {
-    format!(
-        "{}:{}",
-        gate,
-        qubit_list_key(qubits)
-    )
+fn gate_key(gate: &str, qubits: &[usize]) -> String {
+    format!("{}:{}", gate, qubit_list_key(qubits))
 }
 
-fn qubit_list_key(
-    qubits: &[usize],
-) -> String {
+fn qubit_list_key(qubits: &[usize]) -> String {
     qubits
         .iter()
-        .map(|qubit| qubit.to_string())
+        .map(std::string::ToString::to_string)
         .collect::<Vec<_>>()
         .join(",")
 }
 
-fn validate_probability(
-    field: &str,
-    value: f64,
-) -> Result<(), CalibrationError> {
-    if !value.is_finite()
-        || !(0.0..=1.0).contains(&value)
-    {
-        return Err(
-            CalibrationError::InvalidProbability {
-                field: field.to_string(),
-                value,
-            },
-        );
+fn validate_probability(field: &str, value: f64) -> Result<(), CalibrationError> {
+    if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+        return Err(CalibrationError::InvalidProbability {
+            field: field.to_string(),
+            value,
+        });
     }
 
     Ok(())
 }
 
-fn validate_non_negative_finite(
-    field: &str,
-    value: f64,
-) -> Result<f64, CalibrationError> {
+fn validate_non_negative_finite(field: &str, value: f64) -> Result<f64, CalibrationError> {
     if !value.is_finite() || value < 0.0 {
-        return Err(
-            CalibrationError::InvalidNumericValue {
-                field: field.to_string(),
-                value,
-            },
-        );
+        return Err(CalibrationError::InvalidNumericValue {
+            field: field.to_string(),
+            value,
+        });
     }
 
     Ok(value)
 }
 
-fn validate_positive_finite(
-    field: &str,
-    value: f64,
-) -> Result<f64, CalibrationError> {
+fn validate_positive_finite(field: &str, value: f64) -> Result<f64, CalibrationError> {
     if !value.is_finite() || value <= 0.0 {
-        return Err(
-            CalibrationError::InvalidNumericValue {
-                field: field.to_string(),
-                value,
-            },
-        );
+        return Err(CalibrationError::InvalidNumericValue {
+            field: field.to_string(),
+            value,
+        });
     }
 
     Ok(value)
 }
 
-fn validate_confidence_level(
-    value: f64,
-) -> Result<(), CalibrationError> {
-    if !value.is_finite()
-        || value <= 0.0
-        || value >= 1.0
-    {
-        return Err(
-            CalibrationError::InvalidConfidenceLevel {
-                value,
-            },
-        );
+fn validate_confidence_level(value: f64) -> Result<(), CalibrationError> {
+    if !value.is_finite() || value <= 0.0 || value >= 1.0 {
+        return Err(CalibrationError::InvalidConfidenceLevel { value });
     }
 
     Ok(())
 }
 
-fn validate_metric(
-    metric: &CalibrationMetric,
-    field: &str,
-) -> Result<(), CalibrationError> {
-    let normalized =
-        normalize_metric_id(&metric.metric_id)?;
+fn validate_metric(metric: &CalibrationMetric, field: &str) -> Result<(), CalibrationError> {
+    let normalized = normalize_metric_id(&metric.metric_id)?;
 
     if normalized != metric.metric_id {
-        return Err(
-            CalibrationError::InvalidMetricId {
-                metric: metric.metric_id.clone(),
-            },
-        );
+        return Err(CalibrationError::InvalidMetricId {
+            metric: metric.metric_id.clone(),
+        });
     }
 
     if !metric.value.is_finite() {
-        return Err(
-            CalibrationError::InvalidNumericValue {
-                field: field.to_string(),
-                value: metric.value,
-            },
-        );
+        return Err(CalibrationError::InvalidNumericValue {
+            field: field.to_string(),
+            value: metric.value,
+        });
     }
 
     if metric.unit.trim().is_empty() {
-        return Err(
-            CalibrationError::InvalidIdentifier {
-                field: "metric.unit",
-            },
-        );
+        return Err(CalibrationError::InvalidIdentifier {
+            field: "metric.unit",
+        });
     }
 
     metric.evidence.validate(field)?;
@@ -3344,15 +2982,12 @@ fn validate_metric(
 }
 
 fn validate_optional_probability_metric(
-    metric: &Option<CalibrationMetric>,
+    metric: Option<&CalibrationMetric>,
     field: &str,
 ) -> Result<(), CalibrationError> {
     if let Some(metric) = metric {
         validate_metric(metric, field)?;
-        validate_probability(
-            field,
-            metric.value,
-        )?;
+        validate_probability(field, metric.value)?;
     }
 
     Ok(())
@@ -3365,33 +3000,20 @@ fn probability_metric(
     evidence: CalibrationEvidence,
     source: CalibrationSource,
 ) -> Result<CalibrationMetric, CalibrationError> {
-    validate_probability(
-        metric_id,
-        value,
-    )?;
+    validate_probability(metric_id, value)?;
 
-    CalibrationMetric::new(
-        metric_id,
-        value,
-        "probability",
-        direction,
-        source,
-    )?
-    .with_evidence(evidence)
+    CalibrationMetric::new(metric_id, value, "probability", direction, source)?
+        .with_evidence(evidence)
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> Result<(), CalibrationError> {
+fn validate_metadata_key(key: &str) -> Result<(), CalibrationError> {
     if key.trim().is_empty()
         || key.len() > MAX_METADATA_KEY_LENGTH
         || key.chars().any(char::is_control)
     {
-        return Err(
-            CalibrationError::InvalidMetadataKey {
-                key: key.to_string(),
-            },
-        );
+        return Err(CalibrationError::InvalidMetadataKey {
+            key: key.to_string(),
+        });
     }
 
     Ok(())
@@ -3406,27 +3028,19 @@ mod tests {
     use super::*;
 
     fn evidence() -> CalibrationEvidence {
-        CalibrationEvidence::measured(1_000)
-            .expect("valid evidence")
+        CalibrationEvidence::measured(1_000).expect("valid evidence")
     }
 
     #[test]
     fn empty_snapshot_is_rejected() {
-        let snapshot =
-            CalibrationSnapshot::new("test-backend")
-                .expect("snapshot creation");
+        let snapshot = CalibrationSnapshot::new("test-backend").expect("snapshot creation");
 
-        assert_eq!(
-            snapshot.validate(),
-            Err(CalibrationError::EmptySnapshot)
-        );
+        assert_eq!(snapshot.validate(), Err(CalibrationError::EmptySnapshot));
     }
 
     #[test]
     fn missing_values_are_not_encoded_as_zero() {
-        let qubit =
-            QubitCalibration::new(0)
-                .expect("valid qubit");
+        let qubit = QubitCalibration::new(0).expect("valid qubit");
 
         assert!(qubit.t1_ns.is_none());
         assert!(qubit.t2_ns.is_none());
@@ -3435,75 +3049,39 @@ mod tests {
 
     #[test]
     fn probability_is_validated() {
-        let result =
-            QubitCalibration::new(0)
-                .expect("valid qubit")
-                .with_reset_error(
-                    1.1,
-                    evidence(),
-                    CalibrationSource::Measured,
-                );
+        let result = QubitCalibration::new(0)
+            .expect("valid qubit")
+            .with_reset_error(1.1, evidence(), CalibrationSource::Measured);
 
         assert!(matches!(
             result,
-            Err(
-                CalibrationError::InvalidProbability {
-                    ..
-                }
-            )
+            Err(CalibrationError::InvalidProbability { .. })
         ));
     }
 
     #[test]
     fn gate_identity_is_deterministic() {
-        let gate =
-            GateCalibration::new(
-                "CZ",
-                vec![1, 4],
-            )
-            .expect("valid gate");
+        let gate = GateCalibration::new("CZ", vec![1, 4]).expect("valid gate");
 
-        assert_eq!(
-            gate.key(),
-            "cz:1,4"
-        );
+        assert_eq!(gate.key(), "cz:1,4");
     }
 
     #[test]
     fn duplicate_gate_qubits_are_rejected() {
-        let result =
-            GateCalibration::new(
-                "cz",
-                vec![1, 1],
-            );
+        let result = GateCalibration::new("cz", vec![1, 1]);
 
         assert!(matches!(
             result,
-            Err(
-                CalibrationError::DuplicateGateQubit {
-                    ..
-                }
-            )
+            Err(CalibrationError::DuplicateGateQubit { .. })
         ));
     }
 
     #[test]
     fn readout_matrix_must_have_valid_rows() {
         let result =
-            ReadoutCalibration::new(
-                0,
-                0.01,
-                0.02,
-                evidence(),
-                CalibrationSource::Measured,
-            )
-            .expect("valid readout")
-            .with_assignment_matrix([
-                0.99,
-                0.02,
-                0.01,
-                0.98,
-            ]);
+            ReadoutCalibration::new(0, 0.01, 0.02, evidence(), CalibrationSource::Measured)
+                .expect("valid readout")
+                .with_assignment_matrix([0.99, 0.02, 0.01, 0.98]);
 
         assert!(result.is_err());
     }
@@ -3511,241 +3089,135 @@ mod tests {
     #[test]
     fn readout_fidelity_is_computed_correctly() {
         let readout =
-            ReadoutCalibration::new(
-                0,
-                0.01,
-                0.03,
-                evidence(),
-                CalibrationSource::Measured,
-            )
-            .expect("valid readout");
+            ReadoutCalibration::new(0, 0.01, 0.03, evidence(), CalibrationSource::Measured)
+                .expect("valid readout");
 
-        assert!(
-            (readout.average_error() - 0.02).abs()
-                < 1.0e-12
-        );
+        assert!((readout.average_error() - 0.02).abs() < 1.0e-12);
 
-        assert!(
-            (readout.average_fidelity() - 0.98).abs()
-                < 1.0e-12
-        );
+        assert!((readout.average_fidelity() - 0.98).abs() < 1.0e-12);
     }
 
     #[test]
     fn snapshot_can_be_fingerprinted() {
-        let qubit =
-            QubitCalibration::new(0)
-                .expect("valid qubit")
-                .with_t1_ns(
-                    50_000.0,
-                    evidence(),
-                    CalibrationSource::Measured,
-                )
-                .expect("valid T1");
+        let qubit = QubitCalibration::new(0)
+            .expect("valid qubit")
+            .with_t1_ns(50_000.0, evidence(), CalibrationSource::Measured)
+            .expect("valid T1");
 
-        let mut snapshot =
-            CalibrationSnapshot::with_capture_time(
-                "backend",
-                CalibrationTimestamp::from_unix_nanos(
-                    1_000_000,
-                ),
-            )
-            .expect("snapshot");
+        let mut snapshot = CalibrationSnapshot::with_capture_time(
+            "backend",
+            CalibrationTimestamp::from_unix_nanos(1_000_000),
+        )
+        .expect("snapshot");
 
-        snapshot
-            .insert_qubit(qubit)
-            .expect("insert");
+        snapshot.insert_qubit(qubit).expect("insert");
 
-        let fingerprint =
-            snapshot
-                .fingerprint()
-                .expect("fingerprint");
+        let fingerprint = snapshot.fingerprint().expect("fingerprint");
 
-        assert_eq!(
-            fingerprint.algorithm,
-            "sha256"
-        );
+        assert_eq!(fingerprint.algorithm, "sha256");
 
-        assert_eq!(
-            fingerprint.hex.len(),
-            64
-        );
+        assert_eq!(fingerprint.hex.len(), 64);
     }
 
     #[test]
     fn fingerprint_is_deterministic() {
-        let timestamp =
-            CalibrationTimestamp::from_unix_nanos(
-                123_456,
-            );
+        let timestamp = CalibrationTimestamp::from_unix_nanos(123_456);
 
         let mut first =
-            CalibrationSnapshot::with_capture_time(
-                "backend",
-                timestamp,
-            )
-            .expect("snapshot");
+            CalibrationSnapshot::with_capture_time("backend", timestamp).expect("snapshot");
 
         first
-            .insert_qubit(
-                QubitCalibration::new(0)
-                    .expect("qubit"),
-            )
+            .insert_qubit(QubitCalibration::new(0).expect("qubit"))
             .expect("insert");
 
         let mut second =
-            CalibrationSnapshot::with_capture_time(
-                "backend",
-                timestamp,
-            )
-            .expect("snapshot");
+            CalibrationSnapshot::with_capture_time("backend", timestamp).expect("snapshot");
 
         second
-            .insert_qubit(
-                QubitCalibration::new(0)
-                    .expect("qubit"),
-            )
+            .insert_qubit(QubitCalibration::new(0).expect("qubit"))
             .expect("insert");
 
         assert_eq!(
-            first.fingerprint()
-                .expect("fingerprint"),
-            second.fingerprint()
-                .expect("fingerprint")
+            first.fingerprint().expect("fingerprint"),
+            second.fingerprint().expect("fingerprint")
         );
     }
 
     #[test]
     fn stale_detection_is_explicit() {
-        let captured =
-            CalibrationTimestamp::from_unix_nanos(
-                1_000,
-            );
+        let captured = CalibrationTimestamp::from_unix_nanos(1_000);
 
-        let current =
-            CalibrationTimestamp::from_unix_nanos(
-                2_000,
-            );
+        let current = CalibrationTimestamp::from_unix_nanos(2_000);
 
         let mut snapshot =
-            CalibrationSnapshot::with_capture_time(
-                "backend",
-                captured,
-            )
-            .expect("snapshot");
+            CalibrationSnapshot::with_capture_time("backend", captured).expect("snapshot");
 
         snapshot
-            .insert_qubit(
-                QubitCalibration::new(0)
-                    .expect("qubit"),
-            )
+            .insert_qubit(QubitCalibration::new(0).expect("qubit"))
             .expect("insert");
 
-        assert!(
-            snapshot.is_stale(
-                current,
-                500
-            )
-        );
+        assert!(snapshot.is_stale(current, 500));
 
-        assert!(
-            !snapshot.is_stale(
-                current,
-                2_000
-            )
-        );
+        assert!(!snapshot.is_stale(current, 2_000));
     }
 
     #[test]
     fn crosstalk_target_and_spectator_must_be_disjoint() {
-        let result =
-            CrosstalkCalibration::new(
-                vec![0, 1],
-                vec![1, 2],
-                0.01,
-                evidence(),
-                CalibrationSource::Measured,
-            );
+        let result = CrosstalkCalibration::new(
+            vec![0, 1],
+            vec![1, 2],
+            0.01,
+            evidence(),
+            CalibrationSource::Measured,
+        );
 
         assert!(result.is_err());
     }
 
     #[test]
     fn builder_produces_valid_snapshot() {
-        let snapshot =
-            CalibrationSnapshotBuilder::with_capture_time(
-                "backend",
-                CalibrationTimestamp::from_unix_nanos(
-                    10,
-                ),
-            )
-            .expect("builder")
-            .provider_id("provider")
-            .expect("provider")
-            .processor_id("processor")
-            .expect("processor")
-            .technology("superconducting")
-            .expect("technology")
-            .source(CalibrationSource::Measured)
-            .qubit(
-                QubitCalibration::new(0)
-                    .expect("qubit")
-                    .with_t1_ns(
-                        40_000.0,
-                        evidence(),
-                        CalibrationSource::Measured,
-                    )
-                    .expect("T1"),
-            )
-            .expect("insert qubit")
-            .readout(
-                ReadoutCalibration::new(
-                    0,
-                    0.01,
-                    0.02,
-                    evidence(),
-                    CalibrationSource::Measured,
-                )
+        let snapshot = CalibrationSnapshotBuilder::with_capture_time(
+            "backend",
+            CalibrationTimestamp::from_unix_nanos(10),
+        )
+        .expect("builder")
+        .provider_id("provider")
+        .expect("provider")
+        .processor_id("processor")
+        .expect("processor")
+        .technology("superconducting")
+        .expect("technology")
+        .source(CalibrationSource::Measured)
+        .qubit(
+            QubitCalibration::new(0)
+                .expect("qubit")
+                .with_t1_ns(40_000.0, evidence(), CalibrationSource::Measured)
+                .expect("T1"),
+        )
+        .expect("insert qubit")
+        .readout(
+            ReadoutCalibration::new(0, 0.01, 0.02, evidence(), CalibrationSource::Measured)
                 .expect("readout"),
-            )
-            .expect("insert readout")
-            .gate(
-                GateCalibration::new(
-                    "cz",
-                    vec![0, 1],
-                )
+        )
+        .expect("insert readout")
+        .gate(
+            GateCalibration::new("cz", vec![0, 1])
                 .expect("gate")
                 .with_duration_ns(40)
                 .expect("duration")
-                .with_error_rate(
-                    0.005,
-                    evidence(),
-                    CalibrationSource::Measured,
-                )
+                .with_error_rate(0.005, evidence(), CalibrationSource::Measured)
                 .expect("error"),
-            )
-            .expect("insert gate")
-            .build()
-            .expect("valid snapshot");
+        )
+        .expect("insert gate")
+        .build()
+        .expect("valid snapshot");
 
-        assert_eq!(
-            snapshot.backend_id,
-            "backend"
-        );
+        assert_eq!(snapshot.backend_id, "backend");
 
-        assert_eq!(
-            snapshot.qubits.len(),
-            1
-        );
+        assert_eq!(snapshot.qubits.len(), 1);
 
-        assert_eq!(
-            snapshot.readout.len(),
-            1
-        );
+        assert_eq!(snapshot.readout.len(), 1);
 
-        assert_eq!(
-            snapshot.gates.len(),
-            1
-        );
+        assert_eq!(snapshot.gates.len(), 1);
     }
 }

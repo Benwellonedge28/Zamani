@@ -261,6 +261,10 @@ impl ResourceKind {
     ///
     /// No fixed vocabulary is imposed here so that the model remains
     /// extensible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: the semantic resource kind was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, ResourceError> {
         let value = value.into();
 
@@ -617,6 +621,10 @@ impl Resource {
     /// The scope is derived from the canonical resource identity, preventing
     /// callers from accidentally constructing a logical resource with a
     /// physical scope or vice versa.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_quantity_relationship` fails.
     pub fn new(
         identity: ResourceIdentity,
         kind: ResourceKind,
@@ -635,21 +643,24 @@ impl Resource {
     }
 
     /// Creates a resource observation from an IR resource identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_ir_resource(
         id: ResourceId,
         kind: ResourceKind,
         capacity: ResourceQuantity,
         available: ResourceQuantity,
     ) -> Result<Self, ResourceError> {
-        Self::new(
-            ResourceIdentity::Ir(id),
-            kind,
-            capacity,
-            available,
-        )
+        Self::new(ResourceIdentity::Ir(id), kind, capacity, available)
     }
 
     /// Creates a logical-qubit resource observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_logical_qubit(
         id: QubitId,
         kind: ResourceKind,
@@ -665,6 +676,10 @@ impl Resource {
     }
 
     /// Creates a physical-qubit resource observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input is invalid.
     pub fn from_physical_qubit(
         id: PhysicalQubitId,
         kind: ResourceKind,
@@ -687,7 +702,7 @@ impl Resource {
 
     /// Returns the semantic resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -759,18 +774,19 @@ impl Resource {
         }
     }
 
-    fn validate_quantity_relationship(
+    const fn validate_quantity_relationship(
         capacity: ResourceQuantity,
         available: ResourceQuantity,
     ) -> Result<(), ResourceError> {
         match (capacity, available) {
-            (
-                ResourceQuantity::Finite(capacity),
-                ResourceQuantity::Finite(available),
-            ) if available > capacity => Err(ResourceError::AvailableExceedsCapacity {
-                capacity,
-                available,
-            }),
+            (ResourceQuantity::Finite(capacity), ResourceQuantity::Finite(available))
+                if available > capacity =>
+            {
+                Err(ResourceError::AvailableExceedsCapacity {
+                    capacity: ResourceQuantity::Finite(capacity),
+                    available: ResourceQuantity::Finite(available),
+                })
+            }
 
             (ResourceQuantity::Finite(_), ResourceQuantity::Unbounded) => {
                 Err(ResourceError::UnboundedAvailabilityWithFiniteCapacity)
@@ -851,6 +867,10 @@ impl ResourceSet {
     }
 
     /// Creates a resource set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(resources: I) -> Self
     where
         I: IntoIterator<Item = ResourceRef>,
@@ -949,9 +969,7 @@ pub enum ResourceError {
 impl fmt::Display for ResourceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyKind => {
-                formatter.write_str("resource kind must not be empty")
-            }
+            Self::EmptyKind => formatter.write_str("resource kind must not be empty"),
 
             Self::AvailableExceedsCapacity {
                 capacity,
@@ -963,11 +981,8 @@ impl fmt::Display for ResourceError {
                 )
             }
 
-            Self::UnboundedAvailabilityWithFiniteCapacity => {
-                formatter.write_str(
-                    "unbounded availability cannot be combined with finite capacity",
-                )
-            }
+            Self::UnboundedAvailabilityWithFiniteCapacity => formatter
+                .write_str("unbounded availability cannot be combined with finite capacity"),
         }
     }
 }
@@ -988,15 +1003,9 @@ mod tests {
 
     #[test]
     fn resource_kind_rejects_empty_values() {
-        assert_eq!(
-            ResourceKind::new(""),
-            Err(ResourceError::EmptyKind)
-        );
+        assert_eq!(ResourceKind::new(""), Err(ResourceError::EmptyKind));
 
-        assert_eq!(
-            ResourceKind::new("   "),
-            Err(ResourceError::EmptyKind)
-        );
+        assert_eq!(ResourceKind::new("   "), Err(ResourceError::EmptyKind));
     }
 
     #[test]
@@ -1024,10 +1033,7 @@ mod tests {
         let logical = ResourceIdentity::logical_qubit(QubitId::new(1));
         let physical = ResourceIdentity::physical_qubit(PhysicalQubitId::new(1));
 
-        assert_eq!(
-            ResourceScope::for_identity(logical),
-            ResourceScope::Logical
-        );
+        assert_eq!(ResourceScope::for_identity(logical), ResourceScope::Logical);
 
         assert_eq!(
             ResourceScope::for_identity(physical),
@@ -1037,10 +1043,7 @@ mod tests {
 
     #[test]
     fn finite_quantities_are_supported_without_machine_constants() {
-        assert_eq!(
-            ResourceQuantity::finite(1),
-            ResourceQuantity::Finite(1)
-        );
+        assert_eq!(ResourceQuantity::finite(1), ResourceQuantity::Finite(1));
 
         assert_eq!(
             ResourceQuantity::finite(u128::MAX),
@@ -1122,7 +1125,7 @@ mod tests {
         .unwrap();
 
         assert!(resource.is_unbounded());
-        assert!(resource.capacity_is_unknown() == false);
+        assert!(!resource.capacity_is_unknown());
     }
 
     #[test]
@@ -1157,10 +1160,7 @@ mod tests {
         let id = QubitId::new(11);
         let reference = ResourceRef::logical_qubit(id);
 
-        assert_eq!(
-            reference.identity(),
-            ResourceIdentity::LogicalQubit(id)
-        );
+        assert_eq!(reference.identity(), ResourceIdentity::LogicalQubit(id));
     }
 
     #[test]

@@ -981,7 +981,7 @@
  * ============================================================================
  */
 
-parser grammar ConditionalsParser;
+parser grammar ExpressionConditionals;
 
 options {
     tokenVocab = ZamaniLexer;
@@ -1072,5 +1072,5 @@ elseExpressionBranch
  * by the surrounding expression grammar.
  */
 ternaryConditionalExpression
-    : rangeExpression QUESTION expression COLON conditionalExpression
+    : rangeExpression '?' expression COLON conditionalExpression
     ;

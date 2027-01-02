@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -98,7 +97,9 @@ pub trait TypeShape {
 ///
 /// Strings identifying primitives and nominal types must be canonical
 /// semantic identities, not merely display strings that may be ambiguous.
-#[derive(Clone, Copy, Debug)]
+// Clone and Copy are written by hand: the view only borrows `T`, so it is
+// copyable whatever `T` is, which a derive would not express.
+#[derive(Debug)]
 pub enum TypeView<'a, T> {
     /// A primitive semantic type, identified by a canonical key.
     ///
@@ -132,25 +133,16 @@ pub enum TypeView<'a, T> {
     },
 
     /// A reference or borrow.
-    Reference {
-        mutable: bool,
-        inner: &'a T,
-    },
+    Reference { mutable: bool, inner: &'a T },
 
     /// A pointer type.
-    Pointer {
-        mutable: bool,
-        inner: &'a T,
-    },
+    Pointer { mutable: bool, inner: &'a T },
 
     /// An optional value.
     Optional(&'a T),
 
     /// A result with success and error types.
-    Result {
-        ok: &'a T,
-        error: &'a T,
-    },
+    Result { ok: &'a T, error: &'a T },
 
     /// The never type.
     Never,
@@ -195,6 +187,14 @@ pub enum TypeView<'a, T> {
         arguments: &'a [T],
     },
 }
+
+impl<T> Clone for TypeView<'_, T> {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+impl<T> Copy for TypeView<'_, T> {}
 
 /// A semantic array cardinality.
 ///
@@ -390,6 +390,14 @@ pub fn is_assignable<T: TypeShape>(actual: &T, expected: &T) -> Compatibility {
     check_compatibility(actual, expected, CompatibilityPolicy::assignable())
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the construct; splitting it would scatter shared state"
+)]
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm documents its own rule, so equal arms stay apart"
+)]
 fn compare_views<'a, T: TypeShape>(
     actual: TypeView<'a, T>,
     expected: TypeView<'a, T>,
@@ -402,7 +410,7 @@ fn compare_views<'a, T: TypeShape>(
 
     // A tainted or unresolved type is not evidence of compatibility.
     match (actual, expected) {
-        (V::Error, _) | (_, V::Error) | (V::Unresolved, _) | (_, V::Unresolved) => {
+        (V::Error | V::Unresolved, _) | (_, V::Error | V::Unresolved) => {
             return Undetermined;
         }
         (V::InferenceVariable(left), V::InferenceVariable(right)) if left == right => {
@@ -427,7 +435,11 @@ fn compare_views<'a, T: TypeShape>(
 
     match (actual, expected) {
         (V::Primitive(a), V::Primitive(e)) => {
-            if a == e { Compatible } else { Incompatible }
+            if a == e {
+                Compatible
+            } else {
+                Incompatible
+            }
         }
 
         (
@@ -693,9 +705,7 @@ impl fmt::Display for CompatibilityFailure {
 /// A compatible result has no failure category. This helper deliberately
 /// does not manufacture source spans or diagnostic codes.
 #[must_use]
-pub const fn failure_for(
-    result: Compatibility,
-) -> Option<CompatibilityFailure> {
+pub const fn failure_for(result: Compatibility) -> Option<CompatibilityFailure> {
     match result {
         Compatibility::Compatible => None,
         Compatibility::Incompatible => Some(CompatibilityFailure::IncompatibleTypes),
@@ -714,6 +724,9 @@ mod tests {
     #[derive(Clone, Debug)]
     struct TestType(TestKind);
 
+    // Every shape of `TypeView` has a variant here, including shapes that no
+    // current test builds, so that the adapter below covers the whole view.
+    #[allow(dead_code, reason = "mirrors every TypeView shape")]
     #[derive(Clone, Debug)]
     enum TestKind {
         Primitive(&'static str),
@@ -836,28 +849,16 @@ mod tests {
 
     #[test]
     fn tuple_arity_and_order_are_semantic() {
-        let pair = TestType(TestKind::Tuple(vec![
-            primitive("i32"),
-            primitive("bool"),
-        ]));
-        let reversed = TestType(TestKind::Tuple(vec![
-            primitive("bool"),
-            primitive("i32"),
-        ]));
+        let pair = TestType(TestKind::Tuple(vec![primitive("i32"), primitive("bool")]));
+        let reversed = TestType(TestKind::Tuple(vec![primitive("bool"), primitive("i32")]));
         let triple = TestType(TestKind::Tuple(vec![
             primitive("i32"),
             primitive("bool"),
             primitive("i32"),
         ]));
 
-        assert_eq!(
-            types_equal(&pair, &reversed),
-            Compatibility::Incompatible
-        );
-        assert_eq!(
-            types_equal(&pair, &triple),
-            Compatibility::Incompatible
-        );
+        assert_eq!(types_equal(&pair, &reversed), Compatibility::Incompatible);
+        assert_eq!(types_equal(&pair, &triple), Compatibility::Incompatible);
     }
 
     #[test]
@@ -875,37 +876,22 @@ mod tests {
             ArrayLength::Symbolic("N"),
         ));
 
-        assert_eq!(
-            types_equal(&four, &eight),
-            Compatibility::Incompatible
-        );
-        assert_eq!(
-            types_equal(&four, &symbolic),
-            Compatibility::Incompatible
-        );
+        assert_eq!(types_equal(&four, &eight), Compatibility::Incompatible);
+        assert_eq!(types_equal(&four, &symbolic), Compatibility::Incompatible);
     }
 
     #[test]
     fn unresolved_and_error_types_do_not_prove_compatibility() {
         assert_eq!(
-            is_assignable(
-                &TestType(TestKind::Unresolved),
-                &primitive("i32")
-            ),
+            is_assignable(&TestType(TestKind::Unresolved), &primitive("i32")),
             Compatibility::Undetermined
         );
         assert_eq!(
-            is_assignable(
-                &TestType(TestKind::Error),
-                &primitive("i32")
-            ),
+            is_assignable(&TestType(TestKind::Error), &primitive("i32")),
             Compatibility::Undetermined
         );
         assert_eq!(
-            is_assignable(
-                &TestType(TestKind::Variable(1)),
-                &primitive("i32")
-            ),
+            is_assignable(&TestType(TestKind::Variable(1)), &primitive("i32")),
             Compatibility::Undetermined
         );
     }
@@ -917,10 +903,7 @@ mod tests {
 
         assert_eq!(types_equal(&left, &right), Compatibility::Compatible);
         assert_eq!(
-            types_equal(
-                &left,
-                &TestType(TestKind::Variable(8))
-            ),
+            types_equal(&left, &TestType(TestKind::Variable(8))),
             Compatibility::Undetermined
         );
     }
@@ -930,30 +913,15 @@ mod tests {
         let never = TestType(TestKind::Never);
         let integer = primitive("i32");
 
-        assert_eq!(
-            is_assignable(&never, &integer),
-            Compatibility::Compatible
-        );
-        assert_eq!(
-            types_equal(&never, &integer),
-            Compatibility::Incompatible
-        );
-        assert_eq!(
-            is_assignable(&integer, &never),
-            Compatibility::Incompatible
-        );
+        assert_eq!(is_assignable(&never, &integer), Compatibility::Compatible);
+        assert_eq!(types_equal(&never, &integer), Compatibility::Incompatible);
+        assert_eq!(is_assignable(&integer, &never), Compatibility::Incompatible);
     }
 
     #[test]
     fn mutable_references_are_invariant_by_default() {
-        let mutable_i32 = TestType(TestKind::Reference(
-            true,
-            Box::new(primitive("i32")),
-        ));
-        let immutable_i32 = TestType(TestKind::Reference(
-            false,
-            Box::new(primitive("i32")),
-        ));
+        let mutable_i32 = TestType(TestKind::Reference(true, Box::new(primitive("i32"))));
+        let immutable_i32 = TestType(TestKind::Reference(false, Box::new(primitive("i32"))));
 
         assert_eq!(
             is_assignable(&mutable_i32, &immutable_i32),
@@ -1027,6 +995,15 @@ mod tests {
         }
 
         assert_eq!(types_equal(&left, &right), Compatibility::Compatible);
+
+        // The derived drop of a nested box recurses once per level, so
+        // unwrap the chains one level at a time instead.
+        for value in [left, right] {
+            let mut current = value;
+            while let TestType(TestKind::Optional(inner)) = current {
+                current = *inner;
+            }
+        }
     }
 
     #[test]
@@ -1045,10 +1022,7 @@ mod tests {
         let linear = TestType(TestKind::Linear(Box::new(primitive("Resource"))));
         let affine = TestType(TestKind::Affine(Box::new(primitive("Resource"))));
 
-        assert_eq!(
-            types_equal(&linear, &affine),
-            Compatibility::Incompatible
-        );
+        assert_eq!(types_equal(&linear, &affine), Compatibility::Incompatible);
     }
 
     #[test]
@@ -1070,10 +1044,7 @@ mod tests {
 
     #[test]
     fn diagnostics_mapping_is_machine_readable() {
-        assert_eq!(
-            failure_for(Compatibility::Compatible),
-            None
-        );
+        assert_eq!(failure_for(Compatibility::Compatible), None);
         assert_eq!(
             failure_for(Compatibility::Incompatible),
             Some(CompatibilityFailure::IncompatibleTypes)

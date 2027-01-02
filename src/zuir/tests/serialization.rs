@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -67,36 +66,13 @@ use std::io::{self, Cursor, Read, Write};
 use serde_json::{json, Value};
 
 use crate::zuir::serialization::{
-    canonical_json_bytes,
-    canonical_json_string,
-    decode_document,
-    decode_document_from_reader,
-    decode_document_from_reader_with_options,
-    decode_document_with_options,
-    encode_document,
-    encode_document_to_writer,
-    encode_document_to_writer_with_options,
-    encode_document_with_options,
-    validate_payload,
-    validate_payload_unbounded,
-    CanonicalOptions,
-    DecodeError,
-    DecodeOptions,
-    EncodeError,
-    EncodeOptions,
-    FieldCardinality,
-    FieldDescriptor,
-    FieldId,
-    SchemaDescriptor,
-    SchemaId,
-    SchemaKind,
-    SchemaVersion,
-    UnknownFieldPolicy,
-    ValidationError,
-    ValidationLimits,
-    WireKind,
-    CURRENT_SCHEMA_VERSION,
-    DOCUMENT_SCHEMA_ID,
+    canonical_json_bytes, canonical_json_string, decode_document, decode_document_from_reader,
+    decode_document_from_reader_with_options, decode_document_with_options, encode_document,
+    encode_document_to_writer, encode_document_to_writer_with_options,
+    encode_document_with_options, validate_payload, validate_payload_unbounded, CanonicalOptions,
+    DecodeError, DecodeOptions, EncodeError, EncodeOptions, FieldCardinality, FieldDescriptor,
+    FieldId, SchemaDescriptor, SchemaId, SchemaKind, SchemaVersion, UnknownFieldPolicy,
+    ValidationError, ValidationLimits, WireKind, CURRENT_SCHEMA_VERSION, DOCUMENT_SCHEMA_ID,
 };
 
 // ---------------------------------------------------------------------------
@@ -159,12 +135,7 @@ fn schema_with_fields(
     )
 }
 
-fn field(
-    id: u32,
-    name: &str,
-    kind: WireKind,
-    cardinality: FieldCardinality,
-) -> FieldDescriptor {
+fn field(id: u32, name: &str, kind: WireKind, cardinality: FieldCardinality) -> FieldDescriptor {
     FieldDescriptor::new(
         FieldId::new(id).expect("field identifiers must be nonzero"),
         name,
@@ -176,12 +147,8 @@ fn field(
     .expect("test field descriptor should be valid")
 }
 
-fn rewrite_document(
-    document: &[u8],
-    mutate: impl FnOnce(&mut Value),
-) -> Vec<u8> {
-    let mut value: Value =
-        serde_json::from_slice(document).expect("encoded envelope is JSON");
+fn rewrite_document(document: &[u8], mutate: impl FnOnce(&mut Value)) -> Vec<u8> {
+    let mut value: Value = serde_json::from_slice(document).expect("encoded envelope is JSON");
 
     mutate(&mut value);
 
@@ -210,10 +177,7 @@ struct FailingReader;
 
 impl Read for FailingReader {
     fn read(&mut self, _buffer: &mut [u8]) -> io::Result<usize> {
-        Err(io::Error::new(
-            io::ErrorKind::Other,
-            "intentional deserialization-test failure",
-        ))
+        Err(io::Error::other("intentional deserialization-test failure"))
     }
 }
 
@@ -223,31 +187,18 @@ impl Read for FailingReader {
 
 #[test]
 fn canonical_json_sorts_object_keys_deterministically() {
-    let first: Value =
-        serde_json::from_str(r#"{"z":3,"a":1,"m":2}"#)
-            .expect("valid JSON");
+    let first: Value = serde_json::from_str(r#"{"z":3,"a":1,"m":2}"#).expect("valid JSON");
 
-    let second: Value =
-        serde_json::from_str(r#"{"m":2,"z":3,"a":1}"#)
-            .expect("valid JSON");
+    let second: Value = serde_json::from_str(r#"{"m":2,"z":3,"a":1}"#).expect("valid JSON");
 
-    let first_bytes = canonical_json_bytes(
-        &first,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical rendering should succeed");
+    let first_bytes = canonical_json_bytes(&first, CanonicalOptions::unbounded())
+        .expect("canonical rendering should succeed");
 
-    let second_bytes = canonical_json_bytes(
-        &second,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical rendering should succeed");
+    let second_bytes = canonical_json_bytes(&second, CanonicalOptions::unbounded())
+        .expect("canonical rendering should succeed");
 
     assert_eq!(first_bytes, second_bytes);
-    assert_eq!(
-        first_bytes,
-        br#"{"a":1,"m":2,"z":3}"#
-    );
+    assert_eq!(first_bytes, br#"{"a":1,"m":2,"z":3}"#);
 }
 
 #[test]
@@ -255,21 +206,14 @@ fn canonical_json_preserves_array_order() {
     let first = json!({"operations": [1, 2, 3]});
     let second = json!({"operations": [3, 2, 1]});
 
-    let first_bytes = canonical_json_bytes(
-        &first,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical rendering should succeed");
+    let first_bytes = canonical_json_bytes(&first, CanonicalOptions::unbounded())
+        .expect("canonical rendering should succeed");
 
-    let second_bytes = canonical_json_bytes(
-        &second,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("canonical rendering should succeed");
+    let second_bytes = canonical_json_bytes(&second, CanonicalOptions::unbounded())
+        .expect("canonical rendering should succeed");
 
     assert_ne!(
-        first_bytes,
-        second_bytes,
+        first_bytes, second_bytes,
         "canonicalization must not reorder semantic sequences"
     );
 }
@@ -281,14 +225,10 @@ fn canonical_json_handles_unicode_and_escaping() {
         "escaped": "quote: \" newline:\n backslash:\\"
     });
 
-    let rendered = canonical_json_string(
-        &input,
-        CanonicalOptions::unbounded(),
-    )
-    .expect("valid strings should render");
+    let rendered = canonical_json_string(&input, CanonicalOptions::unbounded())
+        .expect("valid strings should render");
 
-    let reparsed: Value =
-        serde_json::from_str(&rendered).expect("canonical JSON is valid");
+    let reparsed: Value = serde_json::from_str(&rendered).expect("canonical JSON is valid");
 
     assert_eq!(reparsed, input);
 }
@@ -304,11 +244,8 @@ fn canonical_json_supports_scalar_and_empty_values() {
     ];
 
     for (input, expected) in cases {
-        let rendered = canonical_json_string(
-            &input,
-            CanonicalOptions::unbounded(),
-        )
-        .expect("supported JSON value should render");
+        let rendered = canonical_json_string(&input, CanonicalOptions::unbounded())
+            .expect("supported JSON value should render");
 
         assert_eq!(rendered, expected);
     }
@@ -344,8 +281,7 @@ fn canonical_json_enforces_node_depth_and_output_budgets() {
 
     let exact = canonical_json_bytes(
         &json!("x"),
-        CanonicalOptions::unbounded()
-            .with_max_output_bytes(Some(3)),
+        CanonicalOptions::unbounded().with_max_output_bytes(Some(3)),
     )
     .expect("three bytes should fit");
 
@@ -354,8 +290,7 @@ fn canonical_json_enforces_node_depth_and_output_budgets() {
     assert!(
         canonical_json_bytes(
             &json!("x"),
-            CanonicalOptions::unbounded()
-                .with_max_output_bytes(Some(2)),
+            CanonicalOptions::unbounded().with_max_output_bytes(Some(2)),
         )
         .is_err(),
         "one byte over budget must fail"
@@ -369,16 +304,12 @@ fn canonical_json_enforces_node_depth_and_output_budgets() {
 #[test]
 fn encoder_emits_the_required_versioned_envelope() {
     let payload = example_payload();
-    let artifact = encode_document(&payload)
-        .expect("valid payload should encode");
+    let artifact = encode_document(&payload).expect("valid payload should encode");
 
-    let envelope: Value = serde_json::from_slice(artifact.as_bytes())
-        .expect("encoded artifact must be valid JSON");
+    let envelope: Value =
+        serde_json::from_slice(artifact.as_bytes()).expect("encoded artifact must be valid JSON");
 
-    assert_eq!(
-        envelope["schema_id"],
-        DOCUMENT_SCHEMA_ID
-    );
+    assert_eq!(envelope["schema_id"], DOCUMENT_SCHEMA_ID);
 
     assert_eq!(
         envelope["schema_version"]["major"],
@@ -405,13 +336,9 @@ fn encoder_emits_the_required_versioned_envelope() {
 
 #[test]
 fn encoder_is_deterministic_for_equivalent_payloads() {
-    let first: Value =
-        serde_json::from_str(r#"{"z":9,"a":{"y":2,"b":1}}"#)
-            .expect("valid JSON");
+    let first: Value = serde_json::from_str(r#"{"z":9,"a":{"y":2,"b":1}}"#).expect("valid JSON");
 
-    let second: Value =
-        serde_json::from_str(r#"{"a":{"b":1,"y":2},"z":9}"#)
-            .expect("valid JSON");
+    let second: Value = serde_json::from_str(r#"{"a":{"b":1,"y":2},"z":9}"#).expect("valid JSON");
 
     let first_bytes = encode_document(&first)
         .expect("first payload should encode")
@@ -444,29 +371,22 @@ fn encoder_preserves_ordered_payload_sequences() {
 fn encoder_obeys_exact_and_exceeded_output_budgets() {
     let payload = example_payload();
 
-    let unrestricted = encode_document(&payload)
-        .expect("payload should encode");
+    let unrestricted = encode_document(&payload).expect("payload should encode");
 
     let exact_limit = unrestricted.len();
 
-    let exact_options = EncodeOptions::default()
-        .with_max_output_bytes(Some(exact_limit));
+    let exact_options = EncodeOptions::default().with_max_output_bytes(Some(exact_limit));
 
     let exact = encode_document_with_options(&payload, &exact_options)
         .expect("artifact fitting the exact budget should encode");
 
     assert_eq!(exact.len(), exact_limit);
 
-    let insufficient_options = EncodeOptions::default()
-        .with_max_output_bytes(Some(
-            exact_limit.saturating_sub(1),
-        ));
+    let insufficient_options =
+        EncodeOptions::default().with_max_output_bytes(Some(exact_limit.saturating_sub(1)));
 
-    let error = encode_document_with_options(
-        &payload,
-        &insufficient_options,
-    )
-    .expect_err("undersized output budget must fail");
+    let error = encode_document_with_options(&payload, &insufficient_options)
+        .expect_err("undersized output budget must fail");
 
     assert!(
         matches!(error, EncodeError::OutputBudgetExceeded { .. }),
@@ -492,22 +412,14 @@ fn encoder_propagates_writer_failures() {
 fn bounded_writer_encoding_does_not_publish_an_artifact_on_failure() {
     let payload = example_payload();
 
-    let options = EncodeOptions::default()
-        .with_max_output_bytes(Some(1));
+    let options = EncodeOptions::default().with_max_output_bytes(Some(1));
 
     let mut destination = Vec::new();
 
-    let error = encode_document_to_writer_with_options(
-        &payload,
-        &options,
-        &mut destination,
-    )
-    .expect_err("insufficient budget must fail");
+    let error = encode_document_to_writer_with_options(&payload, &options, &mut destination)
+        .expect_err("insufficient budget must fail");
 
-    assert!(matches!(
-        error,
-        EncodeError::OutputBudgetExceeded { .. }
-    ));
+    assert!(matches!(error, EncodeError::OutputBudgetExceeded { .. }));
 
     assert!(
         destination.is_empty(),
@@ -523,21 +435,13 @@ fn bounded_writer_encoding_does_not_publish_an_artifact_on_failure() {
 fn encode_decode_round_trip_preserves_payload_meaning() {
     let payload = example_payload();
 
-    let artifact = encode_document(&payload)
-        .expect("payload should encode");
+    let artifact = encode_document(&payload).expect("payload should encode");
 
-    let decoded = decode_document(artifact.as_bytes())
-        .expect("encoded artifact should decode");
+    let decoded = decode_document(artifact.as_bytes()).expect("encoded artifact should decode");
 
     assert_eq!(decoded.payload(), &payload);
-    assert_eq!(
-        decoded.schema_id().as_str(),
-        DOCUMENT_SCHEMA_ID
-    );
-    assert_eq!(
-        decoded.schema_version(),
-        CURRENT_SCHEMA_VERSION
-    );
+    assert_eq!(decoded.schema_id().as_str(), DOCUMENT_SCHEMA_ID);
+    assert_eq!(decoded.schema_version(), CURRENT_SCHEMA_VERSION);
 }
 
 #[test]
@@ -545,13 +449,12 @@ fn reader_and_slice_decoding_agree() {
     let payload = example_payload();
     let document = make_document(&payload);
 
-    let from_slice = decode_document(&document)
-        .expect("slice decoding should succeed");
+    let from_slice = decode_document(&document).expect("slice decoding should succeed");
 
     let mut reader = Cursor::new(document.as_slice());
 
-    let from_reader = decode_document_from_reader(&mut reader)
-        .expect("reader decoding should succeed");
+    let from_reader =
+        decode_document_from_reader(&mut reader).expect("reader decoding should succeed");
 
     assert_eq!(from_slice, from_reader);
 }
@@ -560,8 +463,7 @@ fn reader_and_slice_decoding_agree() {
 fn decoder_accepts_an_input_exactly_at_its_byte_budget() {
     let document = make_document(&example_payload());
 
-    let options = DecodeOptions::default()
-        .with_max_input_bytes(Some(document.len()));
+    let options = DecodeOptions::default().with_max_input_bytes(Some(document.len()));
 
     let decoded = decode_document_with_options(&document, &options)
         .expect("input at the exact limit should be accepted");
@@ -573,49 +475,36 @@ fn decoder_accepts_an_input_exactly_at_its_byte_budget() {
 fn decoder_rejects_an_input_over_its_byte_budget() {
     let document = make_document(&example_payload());
 
-    let options = DecodeOptions::default()
-        .with_max_input_bytes(Some(
-            document.len().saturating_sub(1),
-        ));
+    let options =
+        DecodeOptions::default().with_max_input_bytes(Some(document.len().saturating_sub(1)));
 
     let error = decode_document_with_options(&document, &options)
         .expect_err("input one byte over the limit must fail");
 
-    assert!(matches!(
-        error,
-        DecodeError::InputBudgetExceeded { .. }
-    ));
+    assert!(matches!(error, DecodeError::InputBudgetExceeded { .. }));
 }
 
 #[test]
 fn reader_decoder_enforces_the_input_budget() {
     let document = make_document(&example_payload());
 
-    let options = DecodeOptions::default()
-        .with_max_input_bytes(Some(
-            document.len().saturating_sub(1),
-        ));
+    let options =
+        DecodeOptions::default().with_max_input_bytes(Some(document.len().saturating_sub(1)));
 
     let mut reader = Cursor::new(document);
 
-    let error = decode_document_from_reader_with_options(
-        &mut reader,
-        &options,
-    )
-    .expect_err("reader must not bypass the input budget");
+    let error = decode_document_from_reader_with_options(&mut reader, &options)
+        .expect_err("reader must not bypass the input budget");
 
-    assert!(matches!(
-        error,
-        DecodeError::InputBudgetExceeded { .. }
-    ));
+    assert!(matches!(error, DecodeError::InputBudgetExceeded { .. }));
 }
 
 #[test]
 fn decoder_propagates_reader_failures() {
     let mut reader = FailingReader;
 
-    let error = decode_document_from_reader(&mut reader)
-        .expect_err("reader I/O failures must propagate");
+    let error =
+        decode_document_from_reader(&mut reader).expect_err("reader I/O failures must propagate");
 
     assert!(
         matches!(error, DecodeError::Io(_)),
@@ -625,8 +514,7 @@ fn decoder_propagates_reader_failures() {
 
 #[test]
 fn decoder_rejects_malformed_json() {
-    let error = decode_document(b"{not-json")
-        .expect_err("malformed JSON must be rejected");
+    let error = decode_document(b"{not-json").expect_err("malformed JSON must be rejected");
 
     assert!(
         matches!(error, DecodeError::Json(_)),
@@ -653,8 +541,7 @@ fn decoder_rejects_unknown_envelope_fields() {
         envelope["unexpected_extension"] = json!(true);
     });
 
-    let error = decode_document(&modified)
-        .expect_err("unknown envelope fields must be rejected");
+    let error = decode_document(&modified).expect_err("unknown envelope fields must be rejected");
 
     assert!(matches!(error, DecodeError::Json(_)));
 }
@@ -664,12 +551,10 @@ fn decoder_rejects_an_unexpected_schema_identity() {
     let document = make_document(&json!({"value": 1}));
 
     let modified = rewrite_document(&document, |envelope| {
-        envelope["schema_id"] =
-            json!("zamani.zuir.serialization.unrecognized");
+        envelope["schema_id"] = json!("zamani.zuir.serialization.unrecognized");
     });
 
-    let error = decode_document(&modified)
-        .expect_err("unexpected schema must be rejected");
+    let error = decode_document(&modified).expect_err("unexpected schema must be rejected");
 
     assert!(
         matches!(error, DecodeError::UnexpectedSchema { .. }),
@@ -685,8 +570,8 @@ fn decoder_rejects_an_unsupported_format_version() {
         envelope["format_version"]["major"] = json!(u32::MAX);
     });
 
-    let error = decode_document(&modified)
-        .expect_err("unsupported format version must be rejected");
+    let error =
+        decode_document(&modified).expect_err("unsupported format version must be rejected");
 
     assert!(matches!(
         error,
@@ -702,8 +587,8 @@ fn decoder_rejects_an_incompatible_schema_major_version() {
         envelope["schema_version"]["major"] = json!(u32::MAX);
     });
 
-    let error = decode_document(&modified)
-        .expect_err("incompatible schema version must be rejected");
+    let error =
+        decode_document(&modified).expect_err("incompatible schema version must be rejected");
 
     assert!(matches!(
         error,
@@ -724,17 +609,11 @@ fn decoder_preserves_payload_array_order() {
 
     let document = make_document(&payload);
 
-    let decoded = decode_document(&document)
-        .expect("document should decode");
+    let decoded = decode_document(&document).expect("document should decode");
 
     assert_eq!(
         decoded.payload()["operations"],
-        json!([
-            "prepare",
-            "entangle",
-            "measure",
-            "return"
-        ])
+        json!(["prepare", "entangle", "measure", "return"])
     );
 }
 
@@ -746,18 +625,8 @@ fn decoder_preserves_payload_array_order() {
 fn validation_accepts_a_payload_matching_its_schema() {
     let schema = schema_with_fields(
         vec![
-            field(
-                1,
-                "name",
-                WireKind::String,
-                FieldCardinality::Required,
-            ),
-            field(
-                2,
-                "enabled",
-                WireKind::Bool,
-                FieldCardinality::Optional,
-            ),
+            field(1, "name", WireKind::String, FieldCardinality::Required),
+            field(2, "enabled", WireKind::Bool, FieldCardinality::Optional),
         ],
         UnknownFieldPolicy::Reject,
     );
@@ -767,8 +636,8 @@ fn validation_accepts_a_payload_matching_its_schema() {
         "enabled": true
     });
 
-    let report = validate_payload_unbounded(&payload, &schema)
-        .expect("payload should satisfy its schema");
+    let report =
+        validate_payload_unbounded(&payload, &schema).expect("payload should satisfy its schema");
 
     assert!(report.nodes_visited > 0);
     assert_eq!(report.unknown_fields, 0);
@@ -797,21 +666,13 @@ fn validation_rejects_a_missing_required_field() {
 
 #[test]
 fn validation_rejects_an_unknown_field_when_policy_requires_it() {
-    let schema = schema_with_fields(
-        vec![],
-        UnknownFieldPolicy::Reject,
-    );
+    let schema = schema_with_fields(vec![], UnknownFieldPolicy::Reject);
 
-    let error = validate_payload_unbounded(
-        &json!({"unknown": "must not be silently ignored"}),
-        &schema,
-    )
-    .expect_err("unknown field must be rejected");
+    let error =
+        validate_payload_unbounded(&json!({"unknown": "must not be silently ignored"}), &schema)
+            .expect_err("unknown field must be rejected");
 
-    assert!(matches!(
-        error,
-        ValidationError::UnknownField { .. }
-    ));
+    assert!(matches!(error, ValidationError::UnknownField { .. }));
 }
 
 #[test]
@@ -826,39 +687,26 @@ fn validation_rejects_a_payload_with_the_wrong_wire_kind() {
         UnknownFieldPolicy::Reject,
     );
 
-    let error = validate_payload_unbounded(
-        &json!({"enabled": "true"}),
-        &schema,
-    )
-    .expect_err("string is not a boolean");
+    let error = validate_payload_unbounded(&json!({"enabled": "true"}), &schema)
+        .expect_err("string is not a boolean");
 
-    assert!(matches!(
-        error,
-        ValidationError::WrongFieldKind { .. }
-    ));
+    assert!(matches!(error, ValidationError::WrongWireKind { .. }));
 }
 
 #[test]
 fn validation_enforces_configured_node_budgets() {
-    let schema = schema_with_fields(
-        vec![],
-        UnknownFieldPolicy::Preserve,
-    );
+    let schema = schema_with_fields(vec![], UnknownFieldPolicy::Preserve);
 
     let payload = json!({
         "values": [1, 2, 3, 4, 5]
     });
 
-    let limits = ValidationLimits::unbounded()
-        .with_max_nodes(2);
+    let limits = ValidationLimits::unbounded().with_max_nodes(2);
 
-    let error = validate_payload(&payload, &schema, &limits)
-        .expect_err("node budget should be enforced");
+    let error =
+        validate_payload(&payload, &schema, &limits).expect_err("node budget should be enforced");
 
-    assert!(matches!(
-        error,
-        ValidationError::BudgetExceeded { .. }
-    ));
+    assert!(matches!(error, ValidationError::BudgetExceeded { .. }));
 }
 
 #[test]
@@ -885,10 +733,7 @@ fn validation_does_not_confuse_unknown_fields_with_known_semantics() {
         .expect("preserved extension data should be accepted");
 
     assert_eq!(report.unknown_fields, 1);
-    assert_eq!(
-        payload["future_extension"]["opaque"],
-        json!(true)
-    );
+    assert_eq!(payload["future_extension"]["opaque"], json!(true));
 }
 
 // ---------------------------------------------------------------------------
@@ -921,16 +766,13 @@ fn dynamically_sized_payload_round_trips_without_fixed_entity_limits() {
         "operations": operations
     });
 
-    let first = encode_document(&payload)
-        .expect("finite stress payload should encode");
+    let first = encode_document(&payload).expect("finite stress payload should encode");
 
-    let decoded = decode_document(first.as_bytes())
-        .expect("finite stress payload should decode");
+    let decoded = decode_document(first.as_bytes()).expect("finite stress payload should decode");
 
     assert_eq!(decoded.payload(), &payload);
 
-    let second = encode_document(decoded.payload())
-        .expect("decoded payload should re-encode");
+    let second = encode_document(decoded.payload()).expect("decoded payload should re-encode");
 
     assert_eq!(
         first.as_bytes(),
@@ -976,14 +818,9 @@ fn serialization_round_trip_does_not_require_a_concrete_hardware_target() {
     });
 
     let document = make_document(&payload);
-    let decoded = decode_document(&document)
-        .expect("portable payload should decode");
+    let decoded = decode_document(&document).expect("portable payload should decode");
 
     assert_eq!(decoded.payload(), &payload);
-    assert!(decoded.payload()["logical_computation"]
-        ["physical_device"]
-        .is_null());
-    assert!(decoded.payload()["resource_requirements"]
-        ["qubits"]["minimum"]
-        .is_string());
+    assert!(decoded.payload()["logical_computation"]["physical_device"].is_null());
+    assert!(decoded.payload()["resource_requirements"]["qubits"]["minimum"].is_string());
 }

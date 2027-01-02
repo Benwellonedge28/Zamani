@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -233,7 +232,7 @@ impl LegacyAssessment {
     /// This is a report property only. It is not a canonical IR verification
     /// result and does not authorize conversion or execution.
     #[must_use]
-    pub fn has_findings(&self) -> bool {
+    pub const fn has_findings(&self) -> bool {
         !self.findings.is_empty()
     }
 
@@ -343,6 +342,10 @@ pub fn assess_legacy_module(module: &IrModule) -> LegacyAssessment {
 }
 
 /// Inspect a legacy function without changing it.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
 fn inspect_function(
     function_index: usize,
     function: &IrFunction,
@@ -505,11 +508,7 @@ fn inspect_function(
 }
 
 /// Inspect a legacy type descriptor for nested target-sensitive structures.
-fn inspect_type(
-    ty: &IrType,
-    location: &str,
-    findings: &mut Vec<LegacyFinding>,
-) {
+fn inspect_type(ty: &IrType, location: &str, findings: &mut Vec<LegacyFinding>) {
     match ty {
         IrType::Ptr(inner) => {
             push_once_per_code(
@@ -576,19 +575,12 @@ fn push_once_per_code(
         return;
     }
 
-    findings.push(LegacyFinding::new(
-        code,
-        location,
-        explanation,
-        action,
-    ));
+    findings.push(LegacyFinding::new(code, location, explanation, action));
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        assess_legacy_module, LegacyFindingCode,
-    };
+    use super::{assess_legacy_module, LegacyFindingCode};
     use crate::ir_gen::IrModule;
 
     #[test]
@@ -621,14 +613,12 @@ mod tests {
         assert!(report
             .findings()
             .iter()
-            .any(|finding| finding.code()
-                == LegacyFindingCode::TargetSpecificMetadata));
+            .any(|finding| finding.code() == LegacyFindingCode::TargetSpecificMetadata));
 
         assert!(report
             .findings()
             .iter()
-            .any(|finding| finding.code()
-                == LegacyFindingCode::LosslessConversionNotEstablished));
+            .any(|finding| finding.code() == LegacyFindingCode::LosslessConversionNotEstablished));
     }
 
     #[test]

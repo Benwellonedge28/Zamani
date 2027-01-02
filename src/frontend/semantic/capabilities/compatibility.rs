@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -105,15 +104,11 @@ use std::error::Error;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::source::span::Span;
 use crate::frontend::semantic::capabilities::evidence::{
-    CapabilityEvidenceError,
-    CapabilityEvidenceResult,
-    CapabilityEvidenceSet,
-    EvidenceSubject,
+    CapabilityEvidenceError, CapabilityEvidenceResult, CapabilityEvidenceSet, EvidenceSubject,
 };
 use crate::frontend::semantic::capabilities::model::CapabilityRequirement;
 use crate::frontend::semantic::capabilities::requirements::{
-    CapabilityRequirementRecord,
-    CapabilityRequirements,
+    CapabilityRequirementRecord, CapabilityRequirements,
 };
 
 /// Stable architectural identifier for this module.
@@ -163,9 +158,7 @@ impl CapabilityCompatibilityStatus {
     pub const fn is_unresolved(self) -> bool {
         matches!(
             self,
-            Self::NoEvidence
-                | Self::Indeterminate
-                | Self::ConflictingEvidence
+            Self::NoEvidence | Self::Indeterminate | Self::ConflictingEvidence
         )
     }
 }
@@ -177,9 +170,7 @@ impl fmt::Display for CapabilityCompatibilityStatus {
             Self::Incompatible => formatter.write_str("incompatible"),
             Self::NoEvidence => formatter.write_str("no evidence"),
             Self::Indeterminate => formatter.write_str("indeterminate"),
-            Self::ConflictingEvidence => {
-                formatter.write_str("conflicting evidence")
-            }
+            Self::ConflictingEvidence => formatter.write_str("conflicting evidence"),
         }
     }
 }
@@ -204,7 +195,7 @@ impl CapabilityCompatibilityRecord {
     ) -> Self {
         Self {
             source_node: record.source_node(),
-            source_span: record.source_span().clone(),
+            source_span: *record.source_span(),
             requirement: record.requirement().clone(),
             status,
         }
@@ -246,7 +237,7 @@ pub struct CapabilityCompatibilitySummary {
 }
 
 impl CapabilityCompatibilitySummary {
-    fn include(&mut self, status: CapabilityCompatibilityStatus) {
+    const fn include(&mut self, status: CapabilityCompatibilityStatus) {
         match status {
             CapabilityCompatibilityStatus::Satisfied => {
                 self.satisfied += 1;
@@ -312,8 +303,7 @@ impl CapabilityCompatibilitySummary {
     /// not evidence that a target satisfies a non-empty program's needs.
     #[must_use]
     pub const fn all_satisfied(&self) -> bool {
-        self.total() > 0
-            && self.satisfied == self.total()
+        self.total() > 0 && self.satisfied == self.total()
     }
 
     /// Whether at least one requirement is known to be incompatible.
@@ -325,9 +315,7 @@ impl CapabilityCompatibilitySummary {
     /// Whether any requirement remains unresolved.
     #[must_use]
     pub const fn has_unresolved_requirements(&self) -> bool {
-        self.no_evidence > 0
-            || self.indeterminate > 0
-            || self.conflicting_evidence > 0
+        self.no_evidence > 0 || self.indeterminate > 0 || self.conflicting_evidence > 0
     }
 }
 
@@ -364,20 +352,19 @@ impl CapabilityCompatibilityReport {
 
     /// Return the number of evaluated requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Whether there were no requirements to evaluate.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// Iterate over results in deterministic source-node order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CapabilityCompatibilityRecord> {
+    #[must_use]
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &CapabilityCompatibilityRecord> {
         self.records.iter()
     }
 
@@ -398,12 +385,9 @@ impl CapabilityCompatibilityReport {
 
     /// Find the result associated with a source AST node.
     #[must_use]
-    pub fn get(
-        &self,
-        source_node: NodeId,
-    ) -> Option<&CapabilityCompatibilityRecord> {
+    pub fn get(&self, source_node: NodeId) -> Option<&CapabilityCompatibilityRecord> {
         self.records
-            .binary_search_by_key(&source_node, |record| record.source_node())
+            .binary_search_by_key(&source_node, CapabilityCompatibilityRecord::source_node)
             .ok()
             .map(|index| &self.records[index])
     }
@@ -476,10 +460,7 @@ pub fn evaluate_compatibility(
     let mut report = CapabilityCompatibilityReport::new(subject);
 
     for requirement_record in requirements.iter() {
-        let evidence_result = evidence.evaluate(
-            subject,
-            requirement_record.requirement(),
-        );
+        let evidence_result = evidence.evaluate(subject, requirement_record.requirement());
 
         let status = map_evidence_result(evidence_result);
         report.push(CapabilityCompatibilityRecord::from_requirement(
@@ -491,22 +472,12 @@ pub fn evaluate_compatibility(
     Ok(report)
 }
 
-fn map_evidence_result(
-    result: CapabilityEvidenceResult,
-) -> CapabilityCompatibilityStatus {
+const fn map_evidence_result(result: CapabilityEvidenceResult) -> CapabilityCompatibilityStatus {
     match result {
-        CapabilityEvidenceResult::Satisfied => {
-            CapabilityCompatibilityStatus::Satisfied
-        }
-        CapabilityEvidenceResult::NotSatisfied => {
-            CapabilityCompatibilityStatus::Incompatible
-        }
-        CapabilityEvidenceResult::NoEvidence => {
-            CapabilityCompatibilityStatus::NoEvidence
-        }
-        CapabilityEvidenceResult::Indeterminate => {
-            CapabilityCompatibilityStatus::Indeterminate
-        }
+        CapabilityEvidenceResult::Satisfied => CapabilityCompatibilityStatus::Satisfied,
+        CapabilityEvidenceResult::NotSatisfied => CapabilityCompatibilityStatus::Incompatible,
+        CapabilityEvidenceResult::NoEvidence => CapabilityCompatibilityStatus::NoEvidence,
+        CapabilityEvidenceResult::Indeterminate => CapabilityCompatibilityStatus::Indeterminate,
         CapabilityEvidenceResult::ConflictingEvidence => {
             CapabilityCompatibilityStatus::ConflictingEvidence
         }
@@ -518,58 +489,42 @@ mod tests {
     use super::*;
 
     use crate::frontend::ast::node::capabilities::capability::Capability;
+    use crate::frontend::ast::node::source::span::SourceId;
     use crate::frontend::ast::node::NodeMetadata;
     use crate::frontend::semantic::capabilities::evidence::{
-        CapabilityEvidence,
-        CapabilityEvidenceSet,
-        CapabilityEvidenceStatus,
-        EvidenceOrigin,
+        CapabilityEvidence, CapabilityEvidenceSet, CapabilityEvidenceStatus, EvidenceOrigin,
         EvidenceSubject,
     };
     use crate::frontend::semantic::capabilities::model::{
-        CapabilityId,
-        CapabilityVersion,
-        CapabilityVersionConstraint,
+        CapabilityId, CapabilityVersion, CapabilityVersionConstraint,
     };
     use crate::frontend::semantic::capabilities::requirements::CapabilityRequirements;
-    use crate::frontend::ast::node::source::span::SourceId;
 
     fn subject() -> EvidenceSubject {
-        EvidenceSubject::new("test.target.profile")
-            .expect("valid test subject")
+        EvidenceSubject::new("test.target.profile").expect("valid test subject")
     }
 
     fn origin(issuer: &str) -> EvidenceOrigin {
-        EvidenceOrigin::new("test.fixture", issuer, None)
-            .expect("valid test origin")
+        EvidenceOrigin::new("test.fixture", issuer, None).expect("valid test origin")
     }
 
     fn capability_id() -> CapabilityId {
-        CapabilityId::new("zamani.quantum", "dynamic_control")
-            .expect("valid capability identity")
+        CapabilityId::new("zamani.quantum", "dynamic_control").expect("valid capability identity")
     }
 
     fn requirements() -> CapabilityRequirements {
         let capability = Capability::without_metadata(
             NodeId::new(1).expect("valid test node ID"),
-            Span::from_usize(
-                SourceId::from_raw(1),
-                0,
-                12,
-            )
-            .expect("valid test span"),
+            Span::from_usize(SourceId::from_raw(1), 0, 12).expect("valid test span"),
             "zamani.quantum",
             "dynamic_control",
         )
         .expect("valid AST capability");
 
-        CapabilityRequirements::from_ast([&capability])
-            .expect("valid capability requirements")
+        CapabilityRequirements::from_ast([&capability]).expect("valid capability requirements")
     }
 
-    fn supported_evidence(
-        version: Option<CapabilityVersion>,
-    ) -> CapabilityEvidence {
+    fn supported_evidence(version: Option<CapabilityVersion>) -> CapabilityEvidence {
         CapabilityEvidence::new(
             capability_id(),
             subject(),
@@ -594,12 +549,8 @@ mod tests {
         let requirements = requirements();
         let evidence = CapabilityEvidenceSet::new();
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("empty evidence is valid");
+        let report = evaluate_compatibility(&requirements, &subject(), &evidence)
+            .expect("empty evidence is valid");
 
         assert_eq!(report.len(), 1);
         assert_eq!(
@@ -615,25 +566,17 @@ mod tests {
         let requirements = requirements();
         let evidence = evidence_set([supported_evidence(None)]);
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("valid evidence");
+        let report =
+            evaluate_compatibility(&requirements, &subject(), &evidence).expect("valid evidence");
 
         assert!(report.all_satisfied());
-        assert_eq!(
-            report.summary().satisfied(),
-            1
-        );
+        assert_eq!(report.summary().satisfied(), 1);
     }
 
     #[test]
     fn evidence_from_another_scope_is_not_combined() {
         let requirements = requirements();
-        let other_scope = EvidenceSubject::new("other.target.profile")
-            .expect("valid other scope");
+        let other_scope = EvidenceSubject::new("other.target.profile").expect("valid other scope");
 
         let other_evidence = CapabilityEvidence::new(
             capability_id(),
@@ -647,12 +590,8 @@ mod tests {
 
         let evidence = evidence_set([other_evidence]);
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("valid evidence");
+        let report =
+            evaluate_compatibility(&requirements, &subject(), &evidence).expect("valid evidence");
 
         assert_eq!(
             report.iter().next().expect("one result").status(),
@@ -665,17 +604,15 @@ mod tests {
         let requirements = requirements();
         let evidence = evidence_set([supported_evidence(None)]);
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("valid evidence");
+        let report =
+            evaluate_compatibility(&requirements, &subject(), &evidence).expect("valid evidence");
 
         let result = report.iter().next().expect("one result");
         assert_eq!(result.source_node(), NodeId::new(1).expect("node ID"));
         assert_eq!(
-            report.get(result.source_node()).map(|item| item.status()),
+            report
+                .get(result.source_node())
+                .map(super::CapabilityCompatibilityRecord::status),
             Some(CapabilityCompatibilityStatus::Satisfied)
         );
     }
@@ -685,12 +622,8 @@ mod tests {
         let requirements = CapabilityRequirements::new();
         let evidence = CapabilityEvidenceSet::new();
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("valid empty evidence");
+        let report = evaluate_compatibility(&requirements, &subject(), &evidence)
+            .expect("valid empty evidence");
 
         assert!(report.is_empty());
         assert!(!report.all_satisfied());
@@ -701,34 +634,23 @@ mod tests {
     fn version_mismatch_is_reported_as_incompatible() {
         let capability = Capability::with_version(
             NodeId::new(2).expect("valid test node ID"),
-            Span::from_usize(
-                SourceId::from_raw(1),
-                0,
-                12,
-            )
-            .expect("valid test span"),
+            Span::from_usize(SourceId::from_raw(1), 0, 12).expect("valid test span"),
             NodeMetadata::default(),
             "zamani.quantum",
             "dynamic_control",
-            crate::frontend::ast::node::capabilities::capability::CapabilityVersion::new(
-                2, 0, 0,
+            crate::frontend::ast::node::capabilities::capability::CapabilityVersionConstraint::Exact(
+                crate::frontend::ast::node::capabilities::capability::CapabilityVersion::new(2, 0, 0),
             ),
         )
         .expect("valid AST capability");
 
-        let requirements = CapabilityRequirements::from_ast([&capability])
-            .expect("valid requirements");
+        let requirements =
+            CapabilityRequirements::from_ast([&capability]).expect("valid requirements");
 
-        let evidence = evidence_set([supported_evidence(Some(
-            CapabilityVersion::new(1, 0, 0),
-        ))]);
+        let evidence = evidence_set([supported_evidence(Some(CapabilityVersion::new(1, 0, 0)))]);
 
-        let report = evaluate_compatibility(
-            &requirements,
-            &subject(),
-            &evidence,
-        )
-        .expect("valid evidence");
+        let report =
+            evaluate_compatibility(&requirements, &subject(), &evidence).expect("valid evidence");
 
         assert_eq!(
             report.iter().next().expect("one result").status(),
@@ -739,9 +661,9 @@ mod tests {
         // Keep the version constraint API represented in this test module:
         // a version mismatch is an evidence compatibility result, not a
         // source-language validity decision.
-        assert!(CapabilityVersionConstraint::AtLeast(
-            CapabilityVersion::new(2, 0, 0)
-        )
-        .matches(CapabilityVersion::new(2, 1, 0)));
+        assert!(
+            CapabilityVersionConstraint::AtLeast(CapabilityVersion::new(2, 0, 0))
+                .matches(CapabilityVersion::new(2, 1, 0))
+        );
     }
 }

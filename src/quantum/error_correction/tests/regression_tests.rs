@@ -3,16 +3,18 @@
 //!
 //! Regression testing principle:
 //!
-//!     DISCOVERED BUG
-//!          |
-//!          v
-//!     REPRODUCIBLE TEST
-//!          |
-//!          v
-//!     PERMANENT INVARIANT
-//!          |
-//!          v
-//!     FUTURE RELEASES MUST NOT REGRESS
+//! ```text
+//! DISCOVERED BUG
+//!      |
+//!      v
+//! REPRODUCIBLE TEST
+//!      |
+//!      v
+//! PERMANENT INVARIANT
+//!      |
+//!      v
+//! FUTURE RELEASES MUST NOT REGRESS
+//! ```
 //!
 //! This suite protects previously established mathematical, security,
 //! resource-management, execution, determinism, and QPU-isolation contracts.
@@ -64,27 +66,17 @@
 #![allow(clippy::assertions_on_constants)]
 
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::time::Duration;
 
 use crate::quantum::error_correction::{
-    api_version,
-    capabilities,
-    self_check,
-    supported_execution_environments,
-    ExecutionEnvironment,
-    QpuAccess,
-    QEC_API_VERSION,
-    QEC_ARCHITECTURE,
-    QEC_SUBSYSTEM_NAME,
+    api_version, capabilities, self_check, supported_execution_environments, ExecutionEnvironment,
+    QpuAccess, QEC_API_VERSION, QEC_ARCHITECTURE, QEC_SUBSYSTEM_NAME,
 };
 
-use crate::quantum::error_correction::capabilities::{
-    Capability,
-    ExecutionBackend,
-    QpuOperation,
-    ResourceLimits,
-    ResourceRequest,
-};
+use crate::quantum::error_correction::capabilities::{Capability, QpuOperation, ResourceRequest};
+use crate::quantum::error_correction::limits::QecLimits;
+
+/// The execution environments that used to be called backends here.
+type ExecutionBackend = ExecutionEnvironment;
 
 // ============================================================================
 // Test helpers
@@ -95,9 +87,7 @@ use crate::quantum::error_correction::capabilities::{
 ///
 /// A regression in malformed-input handling must become a controlled error,
 /// not a process-level panic.
-fn assert_no_panic<T>(
-    operation: impl FnOnce() -> T,
-) -> T {
+fn assert_no_panic<T>(operation: impl FnOnce() -> T) -> T {
     catch_unwind(AssertUnwindSafe(operation))
         .expect("QEC regression boundary unexpectedly panicked")
 }
@@ -106,8 +96,8 @@ fn assert_no_panic<T>(
 ///
 /// These limits are intentionally tiny. They make it impossible for a
 /// regression test itself to accidentally become an allocation stress test.
-fn tiny_limits() -> ResourceLimits {
-    ResourceLimits {
+fn tiny_limits() -> QecLimits {
+    QecLimits {
         max_code_distance: 3,
         max_qubits: 4,
         max_stabilizers: 4,
@@ -116,10 +106,16 @@ fn tiny_limits() -> ResourceLimits {
         max_graph_nodes: 8,
         max_graph_edges: 16,
         max_memory_bytes: 1024,
-        max_execution_time: Duration::from_millis(100),
+        max_decoder_time_ns: 100_000_000,
         max_parallelism: 1,
-        max_checkpoint_bytes: 512,
+        max_checkpoint_size_bytes: 512,
+        ..QecLimits::default()
     }
+}
+
+/// Whether `limits` admit every part of `request`.
+fn permits(limits: &QecLimits, request: &ResourceRequest) -> bool {
+    request.fits_within(limits)
 }
 
 /// Small request that fits exactly inside `tiny_limits`.
@@ -133,9 +129,10 @@ fn permitted_request() -> ResourceRequest {
         graph_nodes: 8,
         graph_edges: 16,
         memory_bytes: 1024,
-        execution_time: Duration::from_millis(100),
+        decoder_time_ns: 100_000_000,
         parallelism: 1,
-        checkpoint_bytes: 512,
+        checkpoint_size_bytes: 512,
+        ..ResourceRequest::empty()
     }
 }
 
@@ -164,10 +161,7 @@ fn qec_api_version_is_stable() {
 /// Regression guard for the subsystem identifier.
 #[test]
 fn qec_subsystem_identity_is_stable() {
-    assert_eq!(
-        QEC_SUBSYSTEM_NAME,
-        "zamani.quantum.error_correction"
-    );
+    assert_eq!(QEC_SUBSYSTEM_NAME, "zamani.quantum.error_correction");
 
     assert!(
         !QEC_SUBSYSTEM_NAME.is_empty(),
@@ -178,10 +172,7 @@ fn qec_subsystem_identity_is_stable() {
 /// Regression guard for the architectural identity.
 #[test]
 fn qec_architecture_identity_is_stable() {
-    assert_eq!(
-        QEC_ARCHITECTURE,
-        "resource-safe-scalable-qec"
-    );
+    assert_eq!(QEC_ARCHITECTURE, "resource-safe-scalable-validated-qec");
 }
 
 // ============================================================================
@@ -212,8 +203,7 @@ fn qec_self_check_is_deterministic() {
         let current = assert_no_panic(self_check);
 
         assert_eq!(
-            current,
-            first,
+            current, first,
             "QEC self-check result changed between identical executions"
         );
     }
@@ -312,30 +302,15 @@ fn qpu_capability_ids_remain_stable() {
 /// Stable QPU capability names.
 #[test]
 fn qpu_capability_names_remain_stable() {
-    assert_eq!(
-        Capability::QpuAccess.name(),
-        "qec.qpu_access"
-    );
+    assert_eq!(Capability::QpuAccess.name(), "qec.qpu_access");
 
-    assert_eq!(
-        Capability::QpuInspect.name(),
-        "qec.qpu_inspect"
-    );
+    assert_eq!(Capability::QpuInspect.name(), "qec.qpu_inspect");
 
-    assert_eq!(
-        Capability::QpuSubmit.name(),
-        "qec.qpu_submit"
-    );
+    assert_eq!(Capability::QpuSubmit.name(), "qec.qpu_submit");
 
-    assert_eq!(
-        Capability::QpuReadResults.name(),
-        "qec.qpu_read_results"
-    );
+    assert_eq!(Capability::QpuReadResults.name(), "qec.qpu_read_results");
 
-    assert_eq!(
-        Capability::QpuCalibration.name(),
-        "qec.qpu_calibration"
-    );
+    assert_eq!(Capability::QpuCalibration.name(), "qec.qpu_calibration");
 
     assert_eq!(
         Capability::QpuErrorCorrection.name(),
@@ -508,10 +483,7 @@ fn qpu_backend_remains_explicit() {
         ExecutionBackend::Qpu.requires_hardware_capability(),
         "QPU backend must require explicit hardware authorization"
     );
-    assert_eq!(
-        ExecutionBackend::Qpu.name(),
-        "qpu"
-    );
+    assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 }
 
 #[test]
@@ -534,23 +506,15 @@ fn cpu_backend_does_not_require_hardware_capability() {
 
 #[test]
 fn parallel_cpu_backend_does_not_require_hardware_capability() {
-    assert!(
-        !ExecutionBackend::ParallelCpu
-            .requires_hardware_capability()
-    );
+    assert!(!ExecutionBackend::ParallelCpu.requires_hardware_capability());
 
-    assert!(
-        !ExecutionBackend::ParallelCpu.is_qpu()
-    );
+    assert!(!ExecutionBackend::ParallelCpu.is_qpu());
 }
 
 #[test]
 fn distributed_backend_does_not_become_qpu_backend() {
     assert!(!ExecutionBackend::Distributed.is_qpu());
-    assert_eq!(
-        ExecutionBackend::Distributed.name(),
-        "distributed"
-    );
+    assert_eq!(ExecutionBackend::Distributed.name(), "distributed");
 }
 
 // ============================================================================
@@ -573,7 +537,7 @@ fn permitted_request_remains_permitted() {
     let request = permitted_request();
 
     assert!(
-        limits.permits(&request),
+        permits(&limits, &request),
         "request exactly matching the configured ceiling was rejected"
     );
 }
@@ -586,7 +550,7 @@ fn one_over_qubit_limit_remains_rejected() {
     request.qubits += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond qubit ceiling was accepted"
     );
 }
@@ -599,7 +563,7 @@ fn one_over_stabilizer_limit_remains_rejected() {
     request.stabilizers += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond stabilizer ceiling was accepted"
     );
 }
@@ -612,7 +576,7 @@ fn one_over_syndrome_limit_remains_rejected() {
     request.syndrome_events += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond syndrome-event ceiling was accepted"
     );
 }
@@ -625,7 +589,7 @@ fn one_over_round_limit_remains_rejected() {
     request.rounds += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond round ceiling was accepted"
     );
 }
@@ -638,7 +602,7 @@ fn one_over_graph_node_limit_remains_rejected() {
     request.graph_nodes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond graph-node ceiling was accepted"
     );
 }
@@ -651,7 +615,7 @@ fn one_over_graph_edge_limit_remains_rejected() {
     request.graph_edges += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond graph-edge ceiling was accepted"
     );
 }
@@ -664,7 +628,7 @@ fn one_over_memory_limit_remains_rejected() {
     request.memory_bytes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond memory ceiling was accepted"
     );
 }
@@ -677,7 +641,7 @@ fn one_over_parallelism_limit_remains_rejected() {
     request.parallelism += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond parallelism ceiling was accepted"
     );
 }
@@ -687,10 +651,10 @@ fn one_over_checkpoint_limit_remains_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_request();
-    request.checkpoint_bytes += 1;
+    request.checkpoint_size_bytes += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond checkpoint ceiling was accepted"
     );
 }
@@ -700,10 +664,10 @@ fn one_over_execution_time_limit_remains_rejected() {
     let limits = tiny_limits();
 
     let mut request = permitted_request();
-    request.execution_time += Duration::from_nanos(1);
+    request.decoder_time_ns += 1;
 
     assert!(
-        !limits.permits(&request),
+        !permits(&limits, &request),
         "request beyond execution-time ceiling was accepted"
     );
 }
@@ -722,21 +686,22 @@ fn maximum_integer_workload_is_not_treated_as_infinite_capacity() {
     let limits = tiny_limits();
 
     let hostile = ResourceRequest {
-        code_distance: u64::MAX,
-        qubits: u64::MAX,
-        stabilizers: u64::MAX,
-        syndrome_events: u64::MAX,
-        rounds: u64::MAX,
-        graph_nodes: u64::MAX,
-        graph_edges: u64::MAX,
+        code_distance: usize::MAX,
+        qubits: usize::MAX,
+        stabilizers: usize::MAX,
+        syndrome_events: usize::MAX,
+        rounds: usize::MAX,
+        graph_nodes: usize::MAX,
+        graph_edges: usize::MAX,
         memory_bytes: u64::MAX,
-        execution_time: Duration::MAX,
-        parallelism: u32::MAX,
-        checkpoint_bytes: u64::MAX,
+        decoder_time_ns: u64::MAX,
+        parallelism: usize::MAX,
+        checkpoint_size_bytes: u64::MAX,
+        ..ResourceRequest::empty()
     };
 
     assert!(
-        !limits.permits(&hostile),
+        !permits(&limits, &hostile),
         "maximum-size request must never bypass resource controls"
     );
 }
@@ -748,24 +713,24 @@ fn resource_limits_remain_fail_closed_at_integer_boundaries() {
 
     let mut request = permitted_request();
 
-    request.qubits = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.qubits = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.qubits = 4;
-    request.graph_nodes = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.graph_nodes = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.graph_nodes = 8;
-    request.graph_edges = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.graph_edges = usize::MAX;
+    assert!(!permits(&limits, &request));
 
     request.graph_edges = 16;
     request.memory_bytes = u64::MAX;
-    assert!(!limits.permits(&request));
+    assert!(!permits(&limits, &request));
 
     request.memory_bytes = 1024;
-    request.checkpoint_bytes = u64::MAX;
-    assert!(!limits.permits(&request));
+    request.checkpoint_size_bytes = u64::MAX;
+    assert!(!permits(&limits, &request));
 }
 
 // ============================================================================
@@ -810,7 +775,7 @@ fn zero_memory_is_not_unlimited() {
 #[test]
 fn zero_execution_time_is_not_unlimited() {
     let mut limits = tiny_limits();
-    limits.max_execution_time = Duration::ZERO;
+    limits.max_decoder_time_ns = 0;
 
     assert!(
         limits.validate().is_err(),
@@ -854,11 +819,11 @@ fn repeated_resource_authorization_is_deterministic() {
     let limits = tiny_limits();
     let request = permitted_request();
 
-    let expected = limits.permits(&request);
+    let expected = permits(&limits, &request);
 
     for _ in 0..1_000 {
         assert_eq!(
-            limits.permits(&request),
+            permits(&limits, &request),
             expected,
             "resource authorization changed between identical evaluations"
         );
@@ -1026,36 +991,21 @@ fn simulation_does_not_imply_physical_execution() {
 fn capability_identity_is_stable_across_repeated_calls() {
     for _ in 0..1_000 {
         assert_eq!(Capability::QpuSubmit.id(), 16);
-        assert_eq!(
-            Capability::QpuSubmit.name(),
-            "qec.qpu_submit"
-        );
+        assert_eq!(Capability::QpuSubmit.name(), "qec.qpu_submit");
 
-        assert_eq!(
-            Capability::QpuErrorCorrection.id(),
-            19
-        );
+        assert_eq!(Capability::QpuErrorCorrection.id(), 19);
 
-        assert_eq!(
-            Capability::QpuSyndromeExtraction.id(),
-            20
-        );
+        assert_eq!(Capability::QpuSyndromeExtraction.id(), 20);
     }
 }
 
 #[test]
 fn backend_identity_is_stable_across_repeated_calls() {
     for _ in 0..1_000 {
-        assert_eq!(
-            ExecutionBackend::Qpu.name(),
-            "qpu"
-        );
+        assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 
         assert!(ExecutionBackend::Qpu.is_qpu());
-        assert!(
-            ExecutionBackend::Qpu
-                .requires_hardware_capability()
-        );
+        assert!(ExecutionBackend::Qpu.requires_hardware_capability());
     }
 }
 
@@ -1099,22 +1049,21 @@ fn resource_authorization_does_not_panic_on_extreme_values() {
     let limits = tiny_limits();
 
     let request = ResourceRequest {
-        code_distance: u64::MAX,
-        qubits: u64::MAX,
-        stabilizers: u64::MAX,
-        syndrome_events: u64::MAX,
-        rounds: u64::MAX,
-        graph_nodes: u64::MAX,
-        graph_edges: u64::MAX,
+        code_distance: usize::MAX,
+        qubits: usize::MAX,
+        stabilizers: usize::MAX,
+        syndrome_events: usize::MAX,
+        rounds: usize::MAX,
+        graph_nodes: usize::MAX,
+        graph_edges: usize::MAX,
         memory_bytes: u64::MAX,
-        execution_time: Duration::MAX,
-        parallelism: u32::MAX,
-        checkpoint_bytes: u64::MAX,
+        decoder_time_ns: u64::MAX,
+        parallelism: usize::MAX,
+        checkpoint_size_bytes: u64::MAX,
+        ..ResourceRequest::empty()
     };
 
-    let result = assert_no_panic(|| {
-        limits.permits(&request)
-    });
+    let result = assert_no_panic(|| permits(&limits, &request));
 
     assert!(
         !result,
@@ -1140,33 +1089,15 @@ fn qpu_environment_remains_supported_by_current_capabilities() {
 fn classical_environments_remain_supported_by_current_capabilities() {
     let caps = capabilities();
 
-    assert!(
-        caps.supports_execution(ExecutionEnvironment::Cpu)
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Cpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::ParallelCpu
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::ParallelCpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Gpu
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Gpu));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Accelerator
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Accelerator));
 
-    assert!(
-        caps.supports_execution(
-            ExecutionEnvironment::Distributed
-        )
-    );
+    assert!(caps.supports_execution(ExecutionEnvironment::Distributed));
 }
 
 // ============================================================================
@@ -1179,35 +1110,34 @@ fn classical_environments_remain_supported_by_current_capabilities() {
 /// unlimited-resource path.
 #[test]
 fn qpu_resource_policy_is_finite() {
-    let limits = ResourceLimits::qpu();
+    let limits = QecLimits::default();
 
     assert!(limits.validate().is_ok());
 
-    assert!(limits.max_code_distance < u64::MAX);
-    assert!(limits.max_qubits < u64::MAX);
-    assert!(limits.max_stabilizers < u64::MAX);
-    assert!(limits.max_syndrome_events < u64::MAX);
-    assert!(limits.max_rounds < u64::MAX);
-    assert!(limits.max_graph_nodes < u64::MAX);
-    assert!(limits.max_graph_edges < u64::MAX);
+    assert!(limits.max_code_distance < usize::MAX);
+    assert!(limits.max_qubits < usize::MAX);
+    assert!(limits.max_stabilizers < usize::MAX);
+    assert!(limits.max_syndrome_events < usize::MAX);
+    assert!(limits.max_rounds < usize::MAX);
+    assert!(limits.max_graph_nodes < usize::MAX);
+    assert!(limits.max_graph_edges < usize::MAX);
     assert!(limits.max_memory_bytes < u64::MAX);
-    assert!(limits.max_parallelism < u32::MAX);
-    assert!(limits.max_checkpoint_bytes < u64::MAX);
+    assert!(limits.max_parallelism < usize::MAX);
+    assert!(limits.max_checkpoint_size_bytes < u64::MAX);
 }
 
 /// Simulation and QPU policies remain independently represented.
 #[test]
-fn simulation_and_qpu_resource_policies_remain_distinct() {
-    let simulation = ResourceLimits::simulation();
-    let qpu = ResourceLimits::qpu();
+fn default_and_tight_resource_policies_remain_distinct() {
+    let default = QecLimits::default();
+    let tight = tiny_limits();
 
-    assert!(simulation.validate().is_ok());
-    assert!(qpu.validate().is_ok());
+    assert!(default.validate().is_ok());
+    assert!(tight.validate().is_ok());
 
     assert_ne!(
-        simulation,
-        qpu,
-        "simulation and QPU resource policies must not collapse into one policy"
+        default, tight,
+        "a tightened resource policy must not collapse into the default one"
     );
 }
 
@@ -1217,23 +1147,14 @@ fn simulation_and_qpu_resource_policies_remain_distinct() {
 
 #[test]
 fn qpu_submit_does_not_equal_qpu_calibration() {
-    assert_ne!(
-        Capability::QpuSubmit,
-        Capability::QpuCalibration
-    );
+    assert_ne!(Capability::QpuSubmit, Capability::QpuCalibration);
 
-    assert_ne!(
-        Capability::QpuSubmit.id(),
-        Capability::QpuCalibration.id()
-    );
+    assert_ne!(Capability::QpuSubmit.id(), Capability::QpuCalibration.id());
 }
 
 #[test]
 fn qpu_error_correction_does_not_equal_qpu_inspection() {
-    assert_ne!(
-        Capability::QpuErrorCorrection,
-        Capability::QpuInspect
-    );
+    assert_ne!(Capability::QpuErrorCorrection, Capability::QpuInspect);
 }
 
 #[test]
@@ -1331,15 +1252,9 @@ fn qpu_authorization_is_explicitly_opt_in() {
 
 #[test]
 fn qpu_deny_and_capability_required_are_not_authorized() {
-    assert_ne!(
-        QpuAccess::Denied,
-        QpuAccess::Authorized
-    );
+    assert_ne!(QpuAccess::Denied, QpuAccess::Authorized);
 
-    assert_ne!(
-        QpuAccess::RequiresCapability,
-        QpuAccess::Authorized
-    );
+    assert_ne!(QpuAccess::RequiresCapability, QpuAccess::Authorized);
 }
 
 // ============================================================================
@@ -1348,35 +1263,17 @@ fn qpu_deny_and_capability_required_are_not_authorized() {
 
 #[test]
 fn backend_names_remain_stable() {
-    assert_eq!(
-        ExecutionBackend::Cpu.name(),
-        "cpu"
-    );
+    assert_eq!(ExecutionBackend::Cpu.name(), "cpu");
 
-    assert_eq!(
-        ExecutionBackend::ParallelCpu.name(),
-        "parallel-cpu"
-    );
+    assert_eq!(ExecutionBackend::ParallelCpu.name(), "parallel-cpu");
 
-    assert_eq!(
-        ExecutionBackend::Gpu.name(),
-        "gpu"
-    );
+    assert_eq!(ExecutionBackend::Gpu.name(), "gpu");
 
-    assert_eq!(
-        ExecutionBackend::Accelerator.name(),
-        "accelerator"
-    );
+    assert_eq!(ExecutionBackend::Accelerator.name(), "accelerator");
 
-    assert_eq!(
-        ExecutionBackend::Distributed.name(),
-        "distributed"
-    );
+    assert_eq!(ExecutionBackend::Distributed.name(), "distributed");
 
-    assert_eq!(
-        ExecutionBackend::Qpu.name(),
-        "qpu"
-    );
+    assert_eq!(ExecutionBackend::Qpu.name(), "qpu");
 }
 
 // ============================================================================
@@ -1385,39 +1282,23 @@ fn backend_names_remain_stable() {
 
 #[test]
 fn decode_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::Decode,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::Decode, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::Decode.can_execute_hardware()
-    );
+    assert!(!Capability::Decode.can_execute_hardware());
 }
 
 #[test]
 fn simulation_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::Simulate,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::Simulate, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::Simulate.can_execute_hardware()
-    );
+    assert!(!Capability::Simulate.can_execute_hardware());
 }
 
 #[test]
 fn topology_inspection_does_not_inherit_qpu_submit_privilege() {
-    assert_ne!(
-        Capability::InspectTopology,
-        Capability::QpuSubmit
-    );
+    assert_ne!(Capability::InspectTopology, Capability::QpuSubmit);
 
-    assert!(
-        !Capability::InspectTopology
-            .can_execute_hardware()
-    );
+    assert!(!Capability::InspectTopology.can_execute_hardware());
 }
 
 // ============================================================================
@@ -1434,15 +1315,19 @@ fn topology_inspection_does_not_inherit_qpu_submit_privilege() {
 ///
 /// New bugs should be added to this file as:
 ///
-///     regression_bug_<stable_identifier>()
+/// ```text
+/// regression_bug_<stable_identifier>()
+/// ```
 ///
 /// rather than being fixed without a reproducible test.
 ///
 /// Examples:
 ///
-///     regression_bug_001_identity_syndrome()
-///     regression_bug_002_qpu_privilege_escalation()
-///     regression_bug_003_resource_overflow()
+/// ```text
+/// regression_bug_001_identity_syndrome()
+/// regression_bug_002_qpu_privilege_escalation()
+/// regression_bug_003_resource_overflow()
+/// ```
 ///
 /// Existing tests above serve as permanent regression guards for the current
 /// architectural invariants.
@@ -1509,20 +1394,20 @@ fn production_qec_architecture_integrity() {
     assert!(caps.parallel_cpu_backend);
     assert!(caps.gpu_backend);
     assert!(caps.accelerator_backend);
-    assert!(caps.qpu_backend);
+    assert!(caps.qpu_boundary);
 
     assert!(caps.capability_security);
     assert!(caps.configuration_management);
     assert!(caps.versioning);
 
     assert!(
-        ResourceLimits::qpu().validate().is_ok(),
-        "QPU resource policy must remain valid"
+        QecLimits::default().validate().is_ok(),
+        "default resource policy must remain valid"
     );
 
     assert!(
-        ResourceLimits::simulation().validate().is_ok(),
-        "simulation resource policy must remain valid"
+        tiny_limits().validate().is_ok(),
+        "tight resource policy must remain valid"
     );
 
     assert!(

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -159,11 +158,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::zuir::fingerprint::stable_hash::{
-    Fingerprint,
-    FingerprintError,
-    StableHashBuilder,
-};
+use crate::zuir::fingerprint::stable_hash::{Fingerprint, FingerprintError, StableHashBuilder};
 
 // ============================================================================
 // VERSIONING
@@ -280,9 +275,7 @@ pub struct EnvironmentKey(String);
 
 impl EnvironmentKey {
     /// Constructs a validated environment key.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> Result<Self, EnvironmentError> {
+    pub fn new(value: impl Into<String>) -> Result<Self, EnvironmentError> {
         let value = value.into();
 
         validate_identifier(&value, "environment key")?;
@@ -298,10 +291,7 @@ impl EnvironmentKey {
 }
 
 impl fmt::Display for EnvironmentKey {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -388,10 +378,7 @@ pub struct ToolchainIdentity {
 
 impl ToolchainIdentity {
     /// Creates a toolchain identity from an authoritative fingerprint.
-    pub fn new(
-        identifier: EnvironmentKey,
-        fingerprint: Fingerprint,
-    ) -> Self {
+    pub fn new(identifier: EnvironmentKey, fingerprint: Fingerprint) -> Self {
         Self {
             identifier,
             fingerprint,
@@ -454,23 +441,14 @@ pub enum EnvironmentError {
 }
 
 impl fmt::Display for EnvironmentError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidIdentifier { description } => {
-                write!(
-                    formatter,
-                    "invalid compilation environment {description}"
-                )
+                write!(formatter, "invalid compilation environment {description}")
             }
 
             Self::DuplicateFact { key } => {
-                write!(
-                    formatter,
-                    "duplicate compilation environment fact: {key}"
-                )
+                write!(formatter, "duplicate compilation environment fact: {key}")
             }
 
             Self::DuplicateToolchain { identifier } => {
@@ -482,15 +460,11 @@ impl fmt::Display for EnvironmentError {
             }
 
             Self::MissingTargetFingerprint => {
-                formatter.write_str(
-                    "target-specific environment requires a target fingerprint",
-                )
+                formatter.write_str("target-specific environment requires a target fingerprint")
             }
 
             Self::UnexpectedTargetFingerprint => {
-                formatter.write_str(
-                    "portable environment must not contain a target fingerprint",
-                )
+                formatter.write_str("portable environment must not contain a target fingerprint")
             }
 
             Self::CountOverflow { collection } => {
@@ -529,20 +503,13 @@ impl From<FingerprintError> for EnvironmentError {
 // IDENTIFIER VALIDATION
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    description: &'static str,
-) -> Result<(), EnvironmentError> {
+fn validate_identifier(value: &str, description: &'static str) -> Result<(), EnvironmentError> {
     if value.trim().is_empty() {
-        return Err(EnvironmentError::InvalidIdentifier {
-            description,
-        });
+        return Err(EnvironmentError::InvalidIdentifier { description });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(EnvironmentError::InvalidIdentifier {
-            description,
-        });
+        return Err(EnvironmentError::InvalidIdentifier { description });
     }
 
     Ok(())
@@ -673,33 +640,23 @@ impl CompilationEnvironment {
 
     /// Retrieves a toolchain fingerprint.
     #[must_use]
-    pub fn toolchain(
-        &self,
-        identifier: &EnvironmentKey,
-    ) -> Option<Fingerprint> {
+    pub fn toolchain(&self, identifier: &EnvironmentKey) -> Option<Fingerprint> {
         self.toolchains.get(identifier).copied()
     }
 
     /// Iterates toolchains in deterministic identifier order.
-    pub fn toolchains(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&EnvironmentKey, &Fingerprint)> {
+    pub fn toolchains(&self) -> impl ExactSizeIterator<Item = (&EnvironmentKey, &Fingerprint)> {
         self.toolchains.iter()
     }
 
     /// Retrieves an environment fact.
     #[must_use]
-    pub fn fact(
-        &self,
-        key: &EnvironmentKey,
-    ) -> Option<&EnvironmentFact> {
+    pub fn fact(&self, key: &EnvironmentKey) -> Option<&EnvironmentFact> {
         self.facts.get(key)
     }
 
     /// Iterates environment facts in deterministic identifier order.
-    pub fn facts(
-        &self,
-    ) -> impl ExactSizeIterator<Item = (&EnvironmentKey, &EnvironmentFact)> {
+    pub fn facts(&self) -> impl ExactSizeIterator<Item = (&EnvironmentKey, &EnvironmentFact)> {
         self.facts.iter()
     }
 
@@ -708,9 +665,7 @@ impl CompilationEnvironment {
     pub fn output_affecting_fact_count(&self) -> usize {
         self.facts
             .values()
-            .filter(|fact| {
-                fact.impact == EnvironmentFactImpact::OutputAffecting
-            })
+            .filter(|fact| fact.impact == EnvironmentFactImpact::OutputAffecting)
             .count()
     }
 
@@ -722,10 +677,7 @@ impl CompilationEnvironment {
     ///
     /// It does not prove semantic equivalence of arbitrary programs.
     #[must_use]
-    pub fn has_same_compilation_identity(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn has_same_compilation_identity(&self, other: &Self) -> bool {
         self.fingerprint == other.fingerprint
     }
 
@@ -786,10 +738,7 @@ impl CompilationEnvironmentBuilder {
     ///
     /// Only valid for EnvironmentScope::TargetSpecific.
     #[must_use]
-    pub fn target_fingerprint(
-        mut self,
-        fingerprint: Fingerprint,
-    ) -> Self {
+    pub fn target_fingerprint(mut self, fingerprint: Fingerprint) -> Self {
         self.target_fingerprint = Some(fingerprint);
         self
     }
@@ -812,10 +761,7 @@ impl CompilationEnvironmentBuilder {
             });
         }
 
-        self.toolchains.insert(
-            identifier,
-            toolchain.fingerprint,
-        );
+        self.toolchains.insert(identifier, toolchain.fingerprint);
 
         Ok(self)
     }
@@ -825,10 +771,7 @@ impl CompilationEnvironmentBuilder {
     /// Duplicate keys are rejected.
     ///
     /// Values are stored exactly as supplied.
-    pub fn add_fact(
-        &mut self,
-        fact: EnvironmentFact,
-    ) -> Result<&mut Self, EnvironmentError> {
+    pub fn add_fact(&mut self, fact: EnvironmentFact) -> Result<&mut Self, EnvironmentError> {
         let key = fact.key.clone();
 
         if self.facts.contains_key(&key) {
@@ -849,26 +792,18 @@ impl CompilationEnvironmentBuilder {
         value: impl Into<String>,
         impact: EnvironmentFactImpact,
     ) -> Result<&mut Self, EnvironmentError> {
-        self.add_fact(EnvironmentFact::new(
-            key,
-            value.into().into_bytes(),
-            impact,
-        ))
+        self.add_fact(EnvironmentFact::new(key, value.into().into_bytes(), impact))
     }
 
     /// Constructs and fingerprints the immutable environment.
     pub fn build(self) -> Result<CompilationEnvironment, EnvironmentError> {
         match (self.scope, self.target_fingerprint) {
             (EnvironmentScope::Portable, Some(_)) => {
-                return Err(
-                    EnvironmentError::UnexpectedTargetFingerprint
-                );
+                return Err(EnvironmentError::UnexpectedTargetFingerprint);
             }
 
             (EnvironmentScope::TargetSpecific, None) => {
-                return Err(
-                    EnvironmentError::MissingTargetFingerprint
-                );
+                return Err(EnvironmentError::MissingTargetFingerprint);
             }
 
             _ => {}
@@ -902,15 +837,8 @@ impl CompilationEnvironmentBuilder {
 // ============================================================================
 
 /// Converts a collection size into the canonical fingerprint count type.
-fn canonical_count(
-    count: usize,
-    collection: &'static str,
-) -> Result<u64, EnvironmentError> {
-    u64::try_from(count).map_err(|_| {
-        EnvironmentError::CountOverflow {
-            collection,
-        }
-    })
+fn canonical_count(count: usize, collection: &'static str) -> Result<u64, EnvironmentError> {
+    u64::try_from(count).map_err(|_| EnvironmentError::CountOverflow { collection })
 }
 
 /// Constructs the canonical environment fingerprint.
@@ -935,39 +863,22 @@ fn fingerprint_environment(
     toolchains: &BTreeMap<EnvironmentKey, Fingerprint>,
     facts: &BTreeMap<EnvironmentKey, EnvironmentFact>,
 ) -> Result<Fingerprint, EnvironmentError> {
-    let mut builder = StableHashBuilder::new(
-        COMPILATION_ENVIRONMENT_FINGERPRINT_DOMAIN,
-    )?;
+    let mut builder = StableHashBuilder::new(COMPILATION_ENVIRONMENT_FINGERPRINT_DOMAIN)?;
 
-    builder.field_u32(
-        "schema_version",
-        COMPILATION_ENVIRONMENT_SCHEMA_VERSION,
-    )?;
+    builder.field_u32("schema_version", COMPILATION_ENVIRONMENT_SCHEMA_VERSION)?;
 
     builder.field_str(
         "fingerprint_algorithm",
         crate::zuir::fingerprint::stable_hash::FINGERPRINT_ALGORITHM,
     )?;
 
-    builder.field_str(
-        "scope",
-        scope.as_str(),
-    )?;
+    builder.field_str("scope", scope.as_str())?;
 
-    builder.field_fingerprint(
-        "compiler_fingerprint",
-        compiler_fingerprint,
-    )?;
+    builder.field_fingerprint("compiler_fingerprint", compiler_fingerprint)?;
 
-    builder.field_fingerprint(
-        "grammar_fingerprint",
-        grammar_fingerprint,
-    )?;
+    builder.field_fingerprint("grammar_fingerprint", grammar_fingerprint)?;
 
-    builder.field_fingerprint(
-        "semantic_model_fingerprint",
-        semantic_model_fingerprint,
-    )?;
+    builder.field_fingerprint("semantic_model_fingerprint", semantic_model_fingerprint)?;
 
     match target_fingerprint {
         Some(target) => {
@@ -984,26 +895,14 @@ fn fingerprint_environment(
     // Toolchain identities
     // ------------------------------------------------------------------------
 
-    let toolchain_count = canonical_count(
-        toolchains.len(),
-        "toolchain",
-    )?;
+    let toolchain_count = canonical_count(toolchains.len(), "toolchain")?;
 
-    builder.field_u64(
-        "toolchain_count",
-        toolchain_count,
-    )?;
+    builder.field_u64("toolchain_count", toolchain_count)?;
 
     for (identifier, fingerprint) in toolchains {
-        builder.field_str(
-            "toolchain_identifier",
-            identifier.as_str(),
-        )?;
+        builder.field_str("toolchain_identifier", identifier.as_str())?;
 
-        builder.field_fingerprint(
-            "toolchain_fingerprint",
-            *fingerprint,
-        )?;
+        builder.field_fingerprint("toolchain_fingerprint", *fingerprint)?;
     }
 
     // ------------------------------------------------------------------------
@@ -1012,35 +911,21 @@ fn fingerprint_environment(
 
     let output_affecting_count = facts
         .values()
-        .filter(|fact| {
-            fact.impact == EnvironmentFactImpact::OutputAffecting
-        })
+        .filter(|fact| fact.impact == EnvironmentFactImpact::OutputAffecting)
         .count();
 
-    let fact_count = canonical_count(
-        output_affecting_count,
-        "output-affecting environment fact",
-    )?;
+    let fact_count = canonical_count(output_affecting_count, "output-affecting environment fact")?;
 
-    builder.field_u64(
-        "output_affecting_fact_count",
-        fact_count,
-    )?;
+    builder.field_u64("output_affecting_fact_count", fact_count)?;
 
     for (key, fact) in facts {
         if fact.impact != EnvironmentFactImpact::OutputAffecting {
             continue;
         }
 
-        builder.field_str(
-            "environment_fact_key",
-            key.as_str(),
-        )?;
+        builder.field_str("environment_fact_key", key.as_str())?;
 
-        builder.field_bytes(
-            "environment_fact_value",
-            &fact.value,
-        )?;
+        builder.field_bytes("environment_fact_value", &fact.value)?;
     }
 
     Ok(builder.finish())
@@ -1075,13 +960,9 @@ mod tests {
     }
 
     fn portable_environment() -> CompilationEnvironment {
-        CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .build()
-        .expect("valid portable environment")
+        CompilationEnvironment::portable(compiler(), grammar(), semantics())
+            .build()
+            .expect("valid portable environment")
     }
 
     #[test]
@@ -1090,44 +971,28 @@ mod tests {
 
         assert!(environment.is_portable());
 
-        assert_eq!(
-            environment.scope(),
-            EnvironmentScope::Portable,
-        );
+        assert_eq!(environment.scope(), EnvironmentScope::Portable,);
 
         assert!(environment.target_fingerprint().is_none());
     }
 
     #[test]
     fn creates_target_specific_environment() {
-        let environment = CompilationEnvironment::target_specific(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .target_fingerprint(fingerprint(4))
-        .build()
-        .expect("valid target-specific environment");
+        let environment =
+            CompilationEnvironment::target_specific(compiler(), grammar(), semantics())
+                .target_fingerprint(fingerprint(4))
+                .build()
+                .expect("valid target-specific environment");
 
-        assert_eq!(
-            environment.scope(),
-            EnvironmentScope::TargetSpecific,
-        );
+        assert_eq!(environment.scope(), EnvironmentScope::TargetSpecific,);
 
-        assert_eq!(
-            environment.target_fingerprint(),
-            Some(fingerprint(4)),
-        );
+        assert_eq!(environment.target_fingerprint(), Some(fingerprint(4)),);
     }
 
     #[test]
     fn target_specific_environment_requires_target_identity() {
-        let result = CompilationEnvironment::target_specific(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .build();
+        let result =
+            CompilationEnvironment::target_specific(compiler(), grammar(), semantics()).build();
 
         assert!(matches!(
             result,
@@ -1137,13 +1002,9 @@ mod tests {
 
     #[test]
     fn portable_environment_rejects_target_identity() {
-        let result = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .target_fingerprint(fingerprint(4))
-        .build();
+        let result = CompilationEnvironment::portable(compiler(), grammar(), semantics())
+            .target_fingerprint(fingerprint(4))
+            .build();
 
         assert!(matches!(
             result,
@@ -1156,253 +1017,171 @@ mod tests {
         let first = portable_environment();
         let second = portable_environment();
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn compiler_identity_changes_environment_identity() {
-        let first = CompilationEnvironment::portable(
-            fingerprint(1),
-            grammar(),
-            semantics(),
-        )
-        .build()
-        .unwrap();
+        let first = CompilationEnvironment::portable(fingerprint(1), grammar(), semantics())
+            .build()
+            .unwrap();
 
-        let second = CompilationEnvironment::portable(
-            fingerprint(9),
-            grammar(),
-            semantics(),
-        )
-        .build()
-        .unwrap();
+        let second = CompilationEnvironment::portable(fingerprint(9), grammar(), semantics())
+            .build()
+            .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn grammar_identity_changes_environment_identity() {
-        let first = CompilationEnvironment::portable(
-            compiler(),
-            fingerprint(2),
-            semantics(),
-        )
-        .build()
-        .unwrap();
+        let first = CompilationEnvironment::portable(compiler(), fingerprint(2), semantics())
+            .build()
+            .unwrap();
 
-        let second = CompilationEnvironment::portable(
-            compiler(),
-            fingerprint(8),
-            semantics(),
-        )
-        .build()
-        .unwrap();
+        let second = CompilationEnvironment::portable(compiler(), fingerprint(8), semantics())
+            .build()
+            .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn semantic_model_identity_changes_environment_identity() {
-        let first = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            fingerprint(3),
-        )
-        .build()
-        .unwrap();
+        let first = CompilationEnvironment::portable(compiler(), grammar(), fingerprint(3))
+            .build()
+            .unwrap();
 
-        let second = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            fingerprint(8),
-        )
-        .build()
-        .unwrap();
+        let second = CompilationEnvironment::portable(compiler(), grammar(), fingerprint(8))
+            .build()
+            .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn toolchains_are_included_in_environment_identity() {
-        let mut first = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut first = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        first.add_toolchain(
-            ToolchainIdentity::new(
-                key("llvm"),
-                fingerprint(5),
-            ),
-        ).unwrap();
+        first
+            .add_toolchain(ToolchainIdentity::new(key("llvm"), fingerprint(5)))
+            .unwrap();
 
         let first = first.build().unwrap();
 
-        let mut second = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut second = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        second.add_toolchain(
-            ToolchainIdentity::new(
-                key("llvm"),
-                fingerprint(6),
-            ),
-        ).unwrap();
+        second
+            .add_toolchain(ToolchainIdentity::new(key("llvm"), fingerprint(6)))
+            .unwrap();
 
         let second = second.build().unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn duplicate_toolchains_are_rejected() {
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_toolchain(
-            ToolchainIdentity::new(
-                key("llvm"),
-                fingerprint(5),
-            ),
-        ).unwrap();
+        builder
+            .add_toolchain(ToolchainIdentity::new(key("llvm"), fingerprint(5)))
+            .unwrap();
 
         assert!(matches!(
-            builder.add_toolchain(
-                ToolchainIdentity::new(
-                    key("llvm"),
-                    fingerprint(6),
-                ),
-            ),
+            builder.add_toolchain(ToolchainIdentity::new(key("llvm"), fingerprint(6),),),
             Err(EnvironmentError::DuplicateToolchain { .. })
         ));
     }
 
     #[test]
     fn output_affecting_facts_change_identity() {
-        let mut first = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut first = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        first.add_text_fact(
-            key("compiler.mode"),
-            "strict",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        first
+            .add_text_fact(
+                key("compiler.mode"),
+                "strict",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
         let first = first.build().unwrap();
 
-        let mut second = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut second = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        second.add_text_fact(
-            key("compiler.mode"),
-            "permissive",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        second
+            .add_text_fact(
+                key("compiler.mode"),
+                "permissive",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
         let second = second.build().unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn observational_facts_do_not_change_identity() {
         let first = portable_environment();
 
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_text_fact(
-            key("display.description"),
-            "Build on machine A",
-            EnvironmentFactImpact::Observational,
-        ).unwrap();
+        builder
+            .add_text_fact(
+                key("display.description"),
+                "Build on machine A",
+                EnvironmentFactImpact::Observational,
+            )
+            .unwrap();
 
         let second = builder.build().unwrap();
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint(),);
 
         assert_eq!(second.fact_count(), 1);
     }
 
     #[test]
     fn observational_and_semantic_fact_counts_are_distinct() {
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_text_fact(
-            key("compiler.mode"),
-            "strict",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        builder
+            .add_text_fact(
+                key("compiler.mode"),
+                "strict",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
-        builder.add_text_fact(
-            key("display.name"),
-            "Development build",
-            EnvironmentFactImpact::Observational,
-        ).unwrap();
+        builder
+            .add_text_fact(
+                key("display.name"),
+                "Development build",
+                EnvironmentFactImpact::Observational,
+            )
+            .unwrap();
 
         let environment = builder.build().unwrap();
 
         assert_eq!(environment.fact_count(), 2);
 
-        assert_eq!(
-            environment.output_affecting_fact_count(),
-            1,
-        );
+        assert_eq!(environment.output_affecting_fact_count(), 1,);
     }
 
     #[test]
     fn duplicate_environment_facts_are_rejected() {
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_text_fact(
-            key("compiler.mode"),
-            "strict",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        builder
+            .add_text_fact(
+                key("compiler.mode"),
+                "strict",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
         assert!(matches!(
             builder.add_text_fact(
@@ -1416,91 +1195,73 @@ mod tests {
 
     #[test]
     fn insertion_order_does_not_change_identity() {
-        let mut first = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut first = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        first.add_text_fact(
-            key("z.domain"),
-            "value-z",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        first
+            .add_text_fact(
+                key("z.domain"),
+                "value-z",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
-        first.add_text_fact(
-            key("a.domain"),
-            "value-a",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        first
+            .add_text_fact(
+                key("a.domain"),
+                "value-a",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
         let first = first.build().unwrap();
 
-        let mut second = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut second = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        second.add_text_fact(
-            key("a.domain"),
-            "value-a",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        second
+            .add_text_fact(
+                key("a.domain"),
+                "value-a",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
-        second.add_text_fact(
-            key("z.domain"),
-            "value-z",
-            EnvironmentFactImpact::OutputAffecting,
-        ).unwrap();
+        second
+            .add_text_fact(
+                key("z.domain"),
+                "value-z",
+                EnvironmentFactImpact::OutputAffecting,
+            )
+            .unwrap();
 
         let second = second.build().unwrap();
 
-        assert_eq!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_eq!(first.fingerprint(), second.fingerprint(),);
     }
 
     #[test]
     fn different_environment_scopes_have_different_identities() {
-        let portable = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .build()
-        .unwrap();
+        let portable = CompilationEnvironment::portable(compiler(), grammar(), semantics())
+            .build()
+            .unwrap();
 
-        let targeted = CompilationEnvironment::target_specific(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .target_fingerprint(fingerprint(4))
-        .build()
-        .unwrap();
+        let targeted = CompilationEnvironment::target_specific(compiler(), grammar(), semantics())
+            .target_fingerprint(fingerprint(4))
+            .build()
+            .unwrap();
 
-        assert_ne!(
-            portable.fingerprint(),
-            targeted.fingerprint(),
-        );
+        assert_ne!(portable.fingerprint(), targeted.fingerprint(),);
     }
 
     #[test]
     fn supports_future_toolchain_identifiers() {
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_toolchain(
-            ToolchainIdentity::new(
+        builder
+            .add_toolchain(ToolchainIdentity::new(
                 key("future.photonic.compiler"),
                 fingerprint(7),
-            ),
-        ).unwrap();
+            ))
+            .unwrap();
 
         let environment = builder.build().unwrap();
 
@@ -1509,22 +1270,21 @@ mod tests {
 
     #[test]
     fn supports_binary_environment_values() {
-        let mut builder = CompilationEnvironment::portable(
-            compiler(),
-            grammar(),
-            semantics(),
-        );
+        let mut builder = CompilationEnvironment::portable(compiler(), grammar(), semantics());
 
-        builder.add_fact(EnvironmentFact::new(
-            key("binary.toolchain.descriptor"),
-            vec![0, 1, 2, 255],
-            EnvironmentFactImpact::OutputAffecting,
-        )).unwrap();
+        builder
+            .add_fact(EnvironmentFact::new(
+                key("binary.toolchain.descriptor"),
+                vec![0, 1, 2, 255],
+                EnvironmentFactImpact::OutputAffecting,
+            ))
+            .unwrap();
 
         let environment = builder.build().unwrap();
 
         assert_eq!(
-            environment.fact(&key("binary.toolchain.descriptor"))
+            environment
+                .fact(&key("binary.toolchain.descriptor"))
                 .unwrap()
                 .value(),
             &[0, 1, 2, 255],
@@ -1567,34 +1327,21 @@ mod tests {
         let first = portable_environment();
         let second = portable_environment();
 
-        assert!(
-            first.has_same_compilation_identity(&second)
-        );
+        assert!(first.has_same_compilation_identity(&second));
     }
 
     #[test]
     fn target_specific_identity_changes_when_target_changes() {
-        let first = CompilationEnvironment::target_specific(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .target_fingerprint(fingerprint(10))
-        .build()
-        .unwrap();
+        let first = CompilationEnvironment::target_specific(compiler(), grammar(), semantics())
+            .target_fingerprint(fingerprint(10))
+            .build()
+            .unwrap();
 
-        let second = CompilationEnvironment::target_specific(
-            compiler(),
-            grammar(),
-            semantics(),
-        )
-        .target_fingerprint(fingerprint(11))
-        .build()
-        .unwrap();
+        let second = CompilationEnvironment::target_specific(compiler(), grammar(), semantics())
+            .target_fingerprint(fingerprint(11))
+            .build()
+            .unwrap();
 
-        assert_ne!(
-            first.fingerprint(),
-            second.fingerprint(),
-        );
+        assert_ne!(first.fingerprint(), second.fingerprint(),);
     }
 }

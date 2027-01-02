@@ -222,10 +222,7 @@ impl CompletionFailure {
     /// Empty or whitespace-only values are rejected. No fixed maximum string
     /// length is imposed here; deployments may apply explicit metadata
     /// budgets at their input-validation boundary.
-    pub fn new(
-        code: impl Into<String>,
-        message: impl Into<String>,
-    ) -> Result<Self, HybridError> {
+    pub fn new(code: impl Into<String>, message: impl Into<String>) -> Result<Self, HybridError> {
         let code = code.into();
         let message = message.into();
 
@@ -390,10 +387,7 @@ impl CompletionRecord {
         let next_revision = self.revision.checked_add(1).ok_or_else(|| {
             HybridError::new(
                 HybridErrorCode::CompletionFailure,
-                format!(
-                    "completion revision exhausted for event {}",
-                    self.event_id
-                ),
+                format!("completion revision exhausted for event {}", self.event_id),
             )
         })?;
 
@@ -441,10 +435,7 @@ impl CompletionTracker {
     ///
     /// The event must belong to this tracker's graph and must not already
     /// have a record in this tracker.
-    pub fn register(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn register(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.validate_event_graph(event_id)?;
 
         if self.records.contains_key(&event_id) {
@@ -462,10 +453,7 @@ impl CompletionTracker {
 
     /// Returns the completion record for an event, if registered.
     #[must_use]
-    pub fn get(
-        &self,
-        event_id: SynchronizationEventId,
-    ) -> Option<&CompletionRecord> {
+    pub fn get(&self, event_id: SynchronizationEventId) -> Option<&CompletionRecord> {
         self.records.get(&event_id)
     }
 
@@ -482,9 +470,7 @@ impl CompletionTracker {
     }
 
     /// Iterates over records in deterministic event-ID order.
-    pub fn records(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &CompletionRecord> {
+    pub fn records(&self) -> impl ExactSizeIterator<Item = &CompletionRecord> {
         self.records.values()
     }
 
@@ -513,18 +499,12 @@ impl CompletionTracker {
     }
 
     /// Records successful submission.
-    pub fn mark_submitted(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_submitted(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CompletionStatus::Submitted, None)
     }
 
     /// Records that execution has started.
-    pub fn mark_running(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_running(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CompletionStatus::Running, None)
     }
 
@@ -533,10 +513,7 @@ impl CompletionTracker {
     /// This does not create or transfer a result payload. The owning domain
     /// contract remains responsible for the result's representation and
     /// lifetime.
-    pub fn mark_completed(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_completed(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CompletionStatus::Completed, None)
     }
 
@@ -546,28 +523,18 @@ impl CompletionTracker {
         event_id: SynchronizationEventId,
         failure: CompletionFailure,
     ) -> Result<(), HybridError> {
-        self.transition(
-            event_id,
-            CompletionStatus::Failed,
-            Some(failure),
-        )
+        self.transition(event_id, CompletionStatus::Failed, Some(failure))
     }
 
     /// Records cancellation after the responsible execution layer confirms
     /// that the operation has been cancelled.
     ///
     /// Calling this method does not itself issue a cancellation request.
-    pub fn mark_cancelled(
-        &mut self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    pub fn mark_cancelled(&mut self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         self.transition(event_id, CompletionStatus::Cancelled, None)
     }
 
-    fn validate_event_graph(
-        &self,
-        event_id: SynchronizationEventId,
-    ) -> Result<(), HybridError> {
+    fn validate_event_graph(&self, event_id: SynchronizationEventId) -> Result<(), HybridError> {
         if event_id.graph() != self.graph_id {
             return Err(HybridError::invalid_reference(format!(
                 "event {event_id} belongs to graph {}, not tracker graph {}",

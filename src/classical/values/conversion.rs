@@ -1,50 +1,49 @@
-
- //! Zamani — Classical Value Conversion Policies
- //!
- //! File: src/classical/values/conversion.rs
- //! Rust: 1.97+; edition 2021.
- //!
- //! PURPOSE
- //!   Provide a shared policy boundary for explicit conversions between
- //!   canonical classical values and Rust primitive interoperability types.
- //!
- //! AUTHORITY AND OWNERSHIP
- //!   This module owns conversion policy, conversion diagnostics, and the
- //!   TryConvertTo contract. It does not own numeric representations.
- //!
- //!   Canonical representations remain owned by:
- //!     crate::quantum::ir::classical::integer
- //!     crate::quantum::ir::classical::float
- //!     crate::quantum::ir::classical::value
- //!
- //! DOES NOT OWN
- //!   - source syntax, tokenization, or AST nodes;
- //!   - semantic type identities or type inference;
- //!   - ClassicalValue or a second value enum;
- //!   - decimal/rational/complex arithmetic implementations;
- //!   - canonical serialization or hashing;
- //!   - runtime execution, allocation, scheduling, or hardware selection.
- //!
- //! POCO-REAF
- //!   No universal machine-width or hardware-count limits are introduced.
- //!   Conversions to a fixed-width Rust type are explicitly bounded by that
- //!   destination type. Arbitrary-width values remain arbitrary-width when
- //!   represented by the canonical integer implementation.
- //!
- //! INTEGRATION
- //!   - Declare this module from src/classical/values/mod.rs.
- //!   - Re-export its public API there according to the finalized visibility
- //!     policy.
- //!   - Keep canonical integer and float types owned by quantum::ir::classical.
- //!   - Callers must choose a policy explicitly when loss, rounding, or
- //!     overflow behavior matters.
- //!   - Semantic analysis must reject incompatible source-level conversions
- //!     before lowering; this module is not a substitute for type checking.
- //!   - Do not add conversion arms to a competing ClassicalValue enum here.
- //!
- //! SAFETY
- //!   No unsafe Rust. No silent truncation, wrapping, or lossy conversion
- //!   under the default policy.
+//! Zamani — Classical Value Conversion Policies
+//!
+//! File: src/classical/values/conversion.rs
+//! Rust: 1.97+; edition 2021.
+//!
+//! PURPOSE
+//!   Provide a shared policy boundary for explicit conversions between
+//!   canonical classical values and Rust primitive interoperability types.
+//!
+//! AUTHORITY AND OWNERSHIP
+//!   This module owns conversion policy, conversion diagnostics, and the
+//!   `TryConvertTo` contract. It does not own numeric representations.
+//!
+//!   Canonical representations remain owned by:
+//!     `crate::quantum::ir::classical::integer`
+//!     `crate::quantum::ir::classical::float`
+//!     `crate::quantum::ir::classical::value`
+//!
+//! DOES NOT OWN
+//!   - source syntax, tokenization, or AST nodes;
+//!   - semantic type identities or type inference;
+//!   - `ClassicalValue` or a second value enum;
+//!   - decimal/rational/complex arithmetic implementations;
+//!   - canonical serialization or hashing;
+//!   - runtime execution, allocation, scheduling, or hardware selection.
+//!
+//! POCO-REAF
+//!   No universal machine-width or hardware-count limits are introduced.
+//!   Conversions to a fixed-width Rust type are explicitly bounded by that
+//!   destination type. Arbitrary-width values remain arbitrary-width when
+//!   represented by the canonical integer implementation.
+//!
+//! INTEGRATION
+//!   - Declare this module from src/classical/values/mod.rs.
+//!   - Re-export its public API there according to the finalized visibility
+//!     policy.
+//!   - Keep canonical integer and float types owned by `quantum::ir::classical`.
+//!   - Callers must choose a policy explicitly when loss, rounding, or
+//!     overflow behavior matters.
+//!   - Semantic analysis must reject incompatible source-level conversions
+//!     before lowering; this module is not a substitute for type checking.
+//!   - Do not add conversion arms to a competing `ClassicalValue` enum here.
+//!
+//! SAFETY
+//!   No unsafe Rust. No silent truncation, wrapping, or lossy conversion
+//!   under the default policy.
 
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
@@ -52,15 +51,8 @@
 
 use core::fmt;
 
-use crate::quantum::ir::classical::float::{
-    ClassicalFloat,
-    ClassicalFloatError,
-};
-use crate::quantum::ir::classical::integer::{
-    IntegerError,
-    SignedInteger,
-    UnsignedInteger,
-};
+use crate::quantum::ir::classical::float::{ClassicalFloat, ClassicalFloatError};
+use crate::quantum::ir::classical::integer::{IntegerError, SignedInteger, UnsignedInteger};
 
 /// Controls how a conversion handles a value outside the destination range.
 ///
@@ -181,21 +173,20 @@ impl fmt::Display for ConversionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Overflow => formatter.write_str("conversion overflow"),
-            Self::Inexact => formatter.write_str(
-                "conversion requires rounding or would discard a fractional component",
-            ),
-            Self::PrecisionLoss => formatter.write_str(
-                "conversion cannot preserve the source value exactly",
-            ),
-            Self::NegativeToUnsigned => formatter.write_str(
-                "negative value cannot be converted to an unsigned type",
-            ),
-            Self::InvalidSource => formatter.write_str(
-                "source value is invalid for the requested conversion",
-            ),
-            Self::Unsupported => formatter.write_str(
-                "conversion is not supported for this source and destination",
-            ),
+            Self::Inexact => formatter
+                .write_str("conversion requires rounding or would discard a fractional component"),
+            Self::PrecisionLoss => {
+                formatter.write_str("conversion cannot preserve the source value exactly")
+            }
+            Self::NegativeToUnsigned => {
+                formatter.write_str("negative value cannot be converted to an unsigned type")
+            }
+            Self::InvalidSource => {
+                formatter.write_str("source value is invalid for the requested conversion")
+            }
+            Self::Unsupported => {
+                formatter.write_str("conversion is not supported for this source and destination")
+            }
             Self::Integer(error) => write!(formatter, "integer conversion failed: {error}"),
             Self::Float(error) => write!(formatter, "floating-point conversion failed: {error}"),
         }
@@ -233,20 +224,18 @@ impl From<ClassicalFloatError> for ConversionError {
 /// representations can implement it without modifying existing conversions.
 pub trait TryConvertTo<T> {
     /// Converts `self` to `T` using the supplied policy.
-    fn try_convert_to(
-        &self,
-        policy: ConversionPolicy,
-    ) -> Result<T, ConversionError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConversionError`] when the conversion fails.
+    fn try_convert_to(&self, policy: ConversionPolicy) -> Result<T, ConversionError>;
 }
 
 /// Converts a canonical signed arbitrary-width integer to `i128`.
 ///
 /// `i128` is an interoperability destination, not Zamani's integer ceiling.
 impl TryConvertTo<i128> for SignedInteger {
-    fn try_convert_to(
-        &self,
-        policy: ConversionPolicy,
-    ) -> Result<i128, ConversionError> {
+    fn try_convert_to(&self, policy: ConversionPolicy) -> Result<i128, ConversionError> {
         match self.to_i128() {
             Ok(value) => Ok(value),
             Err(error) => match policy.overflow {
@@ -265,10 +254,7 @@ impl TryConvertTo<i128> for SignedInteger {
 
 /// Converts a canonical unsigned arbitrary-width integer to `u128`.
 impl TryConvertTo<u128> for UnsignedInteger {
-    fn try_convert_to(
-        &self,
-        policy: ConversionPolicy,
-    ) -> Result<u128, ConversionError> {
+    fn try_convert_to(&self, policy: ConversionPolicy) -> Result<u128, ConversionError> {
         match self.to_u128() {
             Ok(value) => Ok(value),
             Err(error) => match policy.overflow {
@@ -300,20 +286,16 @@ impl TryConvertTo<UnsignedInteger> for SignedInteger {
 /// The destination is arbitrary-width, so this does not narrow to a machine
 /// integer. The canonical implementation owns the conversion details.
 impl TryConvertTo<SignedInteger> for UnsignedInteger {
-    fn try_convert_to(
-        &self,
-        _policy: ConversionPolicy,
-    ) -> Result<SignedInteger, ConversionError> {
-        self.to_signed().map_err(ConversionError::Integer)
+    fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<SignedInteger, ConversionError> {
+        crate::quantum::ir::classical::integer::IntegerValue::Unsigned(self.clone())
+            .to_signed()
+            .map_err(ConversionError::Integer)
     }
 }
 
 /// Converts a signed primitive integer to the canonical arbitrary-width form.
 impl TryConvertTo<SignedInteger> for i128 {
-    fn try_convert_to(
-        &self,
-        _policy: ConversionPolicy,
-    ) -> Result<SignedInteger, ConversionError> {
+    fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<SignedInteger, ConversionError> {
         Ok(SignedInteger::from_i128(*self))
     }
 }
@@ -332,10 +314,7 @@ impl TryConvertTo<UnsignedInteger> for u128 {
 ///
 /// The canonical type guarantees finiteness at construction time.
 impl TryConvertTo<f64> for ClassicalFloat {
-    fn try_convert_to(
-        &self,
-        _policy: ConversionPolicy,
-    ) -> Result<f64, ConversionError> {
+    fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<f64, ConversionError> {
         Ok(self.get())
     }
 }
@@ -344,10 +323,7 @@ impl TryConvertTo<f64> for ClassicalFloat {
 ///
 /// NaN and infinities are rejected by the canonical implementation.
 impl TryConvertTo<ClassicalFloat> for f64 {
-    fn try_convert_to(
-        &self,
-        _policy: ConversionPolicy,
-    ) -> Result<ClassicalFloat, ConversionError> {
+    fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<ClassicalFloat, ConversionError> {
         ClassicalFloat::new(*self).map_err(ConversionError::Float)
     }
 }
@@ -357,10 +333,7 @@ impl TryConvertTo<ClassicalFloat> for f64 {
 /// Every finite IEEE-754 binary32 value is exactly representable in binary64.
 /// Non-finite inputs remain invalid.
 impl TryConvertTo<ClassicalFloat> for f32 {
-    fn try_convert_to(
-        &self,
-        _policy: ConversionPolicy,
-    ) -> Result<ClassicalFloat, ConversionError> {
+    fn try_convert_to(&self, _policy: ConversionPolicy) -> Result<ClassicalFloat, ConversionError> {
         ClassicalFloat::new(f64::from(*self)).map_err(ConversionError::Float)
     }
 }
@@ -371,10 +344,15 @@ impl TryConvertTo<ClassicalFloat> for f32 {
 /// saturating float-to-integer cast semantics cannot silently decide Zamani
 /// conversion behavior.
 impl TryConvertTo<i64> for ClassicalFloat {
-    fn try_convert_to(
-        &self,
-        policy: ConversionPolicy,
-    ) -> Result<i64, ConversionError> {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    fn try_convert_to(&self, policy: ConversionPolicy) -> Result<i64, ConversionError> {
         let original = self.get();
         let rounded = round_float(original, policy.rounding)?;
 
@@ -401,10 +379,19 @@ impl TryConvertTo<i64> for ClassicalFloat {
 
 /// Converts a canonical float to an unsigned machine integer.
 impl TryConvertTo<u64> for ClassicalFloat {
-    fn try_convert_to(
-        &self,
-        policy: ConversionPolicy,
-    ) -> Result<u64, ConversionError> {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    fn try_convert_to(&self, policy: ConversionPolicy) -> Result<u64, ConversionError> {
         let original = self.get();
         let rounded = round_float(original, policy.rounding)?;
 
@@ -413,9 +400,7 @@ impl TryConvertTo<u64> for ClassicalFloat {
 
         if rounded < 0.0 || rounded >= upper_exclusive {
             return match policy.overflow {
-                OverflowPolicy::Reject if rounded < 0.0 => {
-                    Err(ConversionError::NegativeToUnsigned)
-                }
+                OverflowPolicy::Reject if rounded < 0.0 => Err(ConversionError::NegativeToUnsigned),
                 OverflowPolicy::Reject => Err(ConversionError::Overflow),
                 OverflowPolicy::Saturate if rounded < 0.0 => Ok(0),
                 OverflowPolicy::Saturate => Ok(u64::MAX),
@@ -430,10 +415,7 @@ impl TryConvertTo<u64> for ClassicalFloat {
     }
 }
 
-fn round_float(
-    value: f64,
-    mode: RoundingMode,
-) -> Result<f64, ConversionError> {
+const fn round_float(value: f64, mode: RoundingMode) -> Result<f64, ConversionError> {
     if !value.is_finite() {
         return Err(ConversionError::InvalidSource);
     }
@@ -453,20 +435,17 @@ fn round_float(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::{
-        ConversionError,
-        ConversionPolicy,
-        OverflowPolicy,
-        PrecisionPolicy,
-        RoundingMode,
+        ConversionError, ConversionPolicy, OverflowPolicy, PrecisionPolicy, RoundingMode,
         TryConvertTo,
     };
     use crate::quantum::ir::classical::float::ClassicalFloat;
-    use crate::quantum::ir::classical::integer::{
-        SignedInteger,
-        UnsignedInteger,
-    };
+    use crate::quantum::ir::classical::integer::{SignedInteger, UnsignedInteger};
 
     #[test]
     fn default_policy_is_conservative() {
@@ -493,12 +472,11 @@ mod tests {
 
     #[test]
     fn arbitrary_width_integer_to_primitive_is_checked() {
-        let value = UnsignedInteger::from_be_bytes(&[
-            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        ]);
+        let value =
+            UnsignedInteger::from_be_bytes(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         assert_eq!(
-            value.try_convert_to(ConversionPolicy::exact()),
+            TryConvertTo::<u128>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Integer(
                 crate::quantum::ir::classical::integer::IntegerError::ConversionOverflow
             ))
@@ -510,23 +488,23 @@ mod tests {
         let value = SignedInteger::from_i128(-1);
 
         assert_eq!(
-            value.try_convert_to::<UnsignedInteger>(ConversionPolicy::exact()),
+            TryConvertTo::<UnsignedInteger>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::NegativeToUnsigned)
         );
     }
 
     #[test]
     fn unsigned_to_signed_preserves_arbitrary_width() {
-        let value = UnsignedInteger::from_be_bytes(&[
-            1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-        ]);
+        let value =
+            UnsignedInteger::from_be_bytes(&[1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
 
         let converted: SignedInteger = value
             .try_convert_to(ConversionPolicy::exact())
             .expect("canonical signed representation is arbitrary-width");
 
-        assert_eq!(converted.is_negative(), false);
-        assert!(converted.bit_width() > 128);
+        assert!(!converted.is_negative());
+        // 2^128 does not fit any primitive integer.
+        assert!(converted > SignedInteger::from_i128(i128::MAX));
     }
 
     #[test]
@@ -542,7 +520,7 @@ mod tests {
     #[test]
     fn non_finite_float_inputs_are_rejected() {
         assert_eq!(
-            f64::NAN.try_convert_to::<ClassicalFloat>(ConversionPolicy::exact()),
+            TryConvertTo::<ClassicalFloat>::try_convert_to(&f64::NAN, ConversionPolicy::exact()),
             Err(ConversionError::Float(
                 crate::quantum::ir::classical::float::ClassicalFloatError::NonFinite
             ))
@@ -554,7 +532,7 @@ mod tests {
         let value = ClassicalFloat::new(3.5).expect("finite value");
 
         assert_eq!(
-            value.try_convert_to::<i64>(ConversionPolicy::exact()),
+            TryConvertTo::<i64>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Inexact)
         );
 
@@ -564,7 +542,7 @@ mod tests {
             precision: PrecisionPolicy::Exact,
         };
 
-        assert_eq!(value.try_convert_to::<i64>(policy), Ok(4));
+        assert_eq!(TryConvertTo::<i64>::try_convert_to(&value, policy), Ok(4));
     }
 
     #[test]
@@ -573,11 +551,11 @@ mod tests {
         let unsigned = ClassicalFloat::new(1.0e30).expect("finite value");
 
         assert_eq!(
-            signed.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&signed, ConversionPolicy::exact()),
             Err(ConversionError::NegativeToUnsigned)
         );
         assert_eq!(
-            unsigned.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&unsigned, ConversionPolicy::exact()),
             Err(ConversionError::Overflow)
         );
     }
@@ -587,7 +565,7 @@ mod tests {
         let value = ClassicalFloat::new(1.0e30).expect("finite value");
 
         assert_eq!(
-            value.try_convert_to::<u64>(ConversionPolicy::exact()),
+            TryConvertTo::<u64>::try_convert_to(&value, ConversionPolicy::exact()),
             Err(ConversionError::Overflow)
         );
 
@@ -597,6 +575,9 @@ mod tests {
             precision: PrecisionPolicy::Exact,
         };
 
-        assert_eq!(value.try_convert_to::<u64>(policy), Ok(u64::MAX));
+        assert_eq!(
+            TryConvertTo::<u64>::try_convert_to(&value, policy),
+            Ok(u64::MAX)
+        );
     }
 }

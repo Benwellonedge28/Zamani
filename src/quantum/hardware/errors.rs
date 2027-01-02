@@ -228,8 +228,7 @@ use std::fmt;
 use super::topology::TopologyError;
 
 /// Stable schema identifier for the canonical hardware error model.
-pub const HARDWARE_ERROR_SCHEMA_ID: &str =
-    "zamani.quantum.hardware.errors";
+pub const HARDWARE_ERROR_SCHEMA_ID: &str = "zamani.quantum.hardware.errors";
 
 /// Semantic version of the canonical hardware error model.
 pub const HARDWARE_ERROR_SCHEMA_VERSION: u16 = 1;
@@ -332,6 +331,7 @@ pub enum HardwareErrorCategory {
 
 impl HardwareErrorCategory {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Identity => "identity",
@@ -391,6 +391,7 @@ pub enum HardwareErrorSeverity {
 
 impl HardwareErrorSeverity {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Info => "info",
@@ -401,6 +402,7 @@ impl HardwareErrorSeverity {
     }
 
     /// Returns whether this severity represents an unsuccessful operation.
+    #[must_use]
     pub const fn is_failure(self) -> bool {
         matches!(self, Self::Error | Self::Critical)
     }
@@ -435,6 +437,7 @@ pub enum Retryability {
 
 impl Retryability {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Never => "never",
@@ -445,6 +448,7 @@ impl Retryability {
     }
 
     /// Returns whether automatic retry may be considered.
+    #[must_use]
     pub const fn may_retry(self) -> bool {
         matches!(self, Self::Conditional | Self::Recommended)
     }
@@ -492,6 +496,7 @@ pub enum HardwareErrorSource {
 
 impl HardwareErrorSource {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Zamani => "zamani",
@@ -528,7 +533,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Identity
     // -------------------------------------------------------------------------
-
     /// Backend identifier is invalid.
     InvalidBackendId,
 
@@ -544,7 +548,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Metadata/security
     // -------------------------------------------------------------------------
-
     /// Metadata field is invalid.
     InvalidMetadata,
 
@@ -560,7 +563,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Resource/workload
     // -------------------------------------------------------------------------
-
     /// Requested shot count is zero or otherwise invalid.
     InvalidShots,
 
@@ -594,7 +596,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Capability
     // -------------------------------------------------------------------------
-
     /// Backend does not support the requested workload.
     UnsupportedWorkload,
 
@@ -658,7 +659,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Topology
     // -------------------------------------------------------------------------
-
     /// Requested qubit/resource does not exist.
     InvalidQubit,
 
@@ -680,7 +680,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Calibration
     // -------------------------------------------------------------------------
-
     /// Calibration data is unavailable.
     CalibrationUnavailable,
 
@@ -696,7 +695,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Timing
     // -------------------------------------------------------------------------
-
     /// Hardware timing requirement is invalid.
     InvalidTiming,
 
@@ -706,7 +704,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Backend availability
     // -------------------------------------------------------------------------
-
     /// Backend is unavailable.
     BackendUnavailable,
 
@@ -719,7 +716,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Submission/execution
     // -------------------------------------------------------------------------
-
     /// Execution is not available.
     ExecutionUnavailable,
 
@@ -744,7 +740,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Jobs/queues
     // -------------------------------------------------------------------------
-
     /// Job identifier is invalid.
     InvalidJobId,
 
@@ -769,7 +764,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Results
     // -------------------------------------------------------------------------
-
     /// Result is unavailable.
     ResultUnavailable,
 
@@ -791,7 +785,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Authentication/authorization
     // -------------------------------------------------------------------------
-
     /// Authentication failed.
     AuthenticationFailed,
 
@@ -807,7 +800,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Transport/provider
     // -------------------------------------------------------------------------
-
     /// Network/transport operation failed.
     TransportFailed,
 
@@ -823,7 +815,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Serialization
     // -------------------------------------------------------------------------
-
     /// Serialization failed.
     SerializationFailed,
 
@@ -836,7 +827,6 @@ pub enum HardwareErrorCode {
     // -------------------------------------------------------------------------
     // Internal/unsupported
     // -------------------------------------------------------------------------
-
     /// Internal invariant was violated.
     InternalInvariantViolation,
 
@@ -846,167 +836,88 @@ pub enum HardwareErrorCode {
 
 impl HardwareErrorCode {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::InvalidBackendId => "hardware.backend.invalid_id",
             Self::InvalidIdentifier => "hardware.identifier.invalid",
             Self::IdentifierTooLong => "hardware.identifier.too_long",
-            Self::InvalidBackendDescriptor => {
-                "hardware.backend.invalid_descriptor"
-            }
+            Self::InvalidBackendDescriptor => "hardware.backend.invalid_descriptor",
 
             Self::InvalidMetadata => "hardware.metadata.invalid",
-            Self::MetadataLimitExceeded => {
-                "hardware.metadata.limit_exceeded"
-            }
+            Self::MetadataLimitExceeded => "hardware.metadata.limit_exceeded",
             Self::SecretLikeMetadata => "hardware.metadata.secret_like",
-            Self::SensitiveErrorContext => {
-                "hardware.error_context.sensitive"
-            }
+            Self::SensitiveErrorContext => "hardware.error_context.sensitive",
 
             Self::InvalidShots => "hardware.workload.shots.invalid",
             Self::ZeroQubits => "hardware.workload.qubits.zero",
-            Self::QubitLimitExceeded => {
-                "hardware.resource.qubits.limit_exceeded"
-            }
-            Self::LogicalQubitLimitExceeded => {
-                "hardware.resource.logical_qubits.limit_exceeded"
-            }
-            Self::CircuitDepthExceeded => {
-                "hardware.resource.depth.limit_exceeded"
-            }
-            Self::OperationLimitExceeded => {
-                "hardware.resource.operations.limit_exceeded"
-            }
-            Self::ShotLimitExceeded => {
-                "hardware.resource.shots.limit_exceeded"
-            }
-            Self::ClassicalBitLimitExceeded => {
-                "hardware.resource.classical_bits.limit_exceeded"
-            }
+            Self::QubitLimitExceeded => "hardware.resource.qubits.limit_exceeded",
+            Self::LogicalQubitLimitExceeded => "hardware.resource.logical_qubits.limit_exceeded",
+            Self::CircuitDepthExceeded => "hardware.resource.depth.limit_exceeded",
+            Self::OperationLimitExceeded => "hardware.resource.operations.limit_exceeded",
+            Self::ShotLimitExceeded => "hardware.resource.shots.limit_exceeded",
+            Self::ClassicalBitLimitExceeded => "hardware.resource.classical_bits.limit_exceeded",
             Self::InvalidWorkload => "hardware.workload.invalid",
-            Self::InconsistentWorkloadKind => {
-                "hardware.workload.kind.inconsistent"
-            }
+            Self::InconsistentWorkloadKind => "hardware.workload.kind.inconsistent",
 
-            Self::UnsupportedWorkload => {
-                "hardware.capability.workload.unsupported"
-            }
-            Self::UnsupportedCapability => {
-                "hardware.capability.unsupported"
-            }
+            Self::UnsupportedWorkload => "hardware.capability.workload.unsupported",
+            Self::UnsupportedCapability => "hardware.capability.unsupported",
             Self::ExperimentalCapabilityNotAccepted => {
                 "hardware.capability.experimental_not_accepted"
             }
-            Self::UnsupportedInstruction => {
-                "hardware.instruction.unsupported"
-            }
+            Self::UnsupportedInstruction => "hardware.instruction.unsupported",
             Self::UnsupportedGate => "hardware.gate.unsupported",
-            Self::MeasurementUnsupported => {
-                "hardware.measurement.unsupported"
-            }
+            Self::MeasurementUnsupported => "hardware.measurement.unsupported",
             Self::ResetUnsupported => "hardware.reset.unsupported",
             Self::MidCircuitMeasurementUnsupported => {
                 "hardware.mid_circuit_measurement.unsupported"
             }
-            Self::ClassicalControlUnsupported => {
-                "hardware.classical_control.unsupported"
-            }
-            Self::DynamicCircuitUnsupported => {
-                "hardware.dynamic_circuit.unsupported"
-            }
-            Self::PulseControlUnsupported => {
-                "hardware.pulse.unsupported"
-            }
-            Self::AnalogControlUnsupported => {
-                "hardware.analog.unsupported"
-            }
-            Self::AnnealingUnsupported => {
-                "hardware.annealing.unsupported"
-            }
-            Self::LogicalQubitsUnsupported => {
-                "hardware.logical_qubits.unsupported"
-            }
-            Self::FaultToleranceUnsupported => {
-                "hardware.fault_tolerance.unsupported"
-            }
-            Self::DeterministicSeedingUnsupported => {
-                "hardware.deterministic_seeding.unsupported"
-            }
-            Self::StateVectorUnsupported => {
-                "hardware.result.state_vector.unsupported"
-            }
-            Self::DensityMatrixUnsupported => {
-                "hardware.result.density_matrix.unsupported"
-            }
-            Self::ExpectationValuesUnsupported => {
-                "hardware.result.expectation_values.unsupported"
-            }
-            Self::NativeInstructionSetUnavailable => {
-                "hardware.instruction_set.unavailable"
-            }
+            Self::ClassicalControlUnsupported => "hardware.classical_control.unsupported",
+            Self::DynamicCircuitUnsupported => "hardware.dynamic_circuit.unsupported",
+            Self::PulseControlUnsupported => "hardware.pulse.unsupported",
+            Self::AnalogControlUnsupported => "hardware.analog.unsupported",
+            Self::AnnealingUnsupported => "hardware.annealing.unsupported",
+            Self::LogicalQubitsUnsupported => "hardware.logical_qubits.unsupported",
+            Self::FaultToleranceUnsupported => "hardware.fault_tolerance.unsupported",
+            Self::DeterministicSeedingUnsupported => "hardware.deterministic_seeding.unsupported",
+            Self::StateVectorUnsupported => "hardware.result.state_vector.unsupported",
+            Self::DensityMatrixUnsupported => "hardware.result.density_matrix.unsupported",
+            Self::ExpectationValuesUnsupported => "hardware.result.expectation_values.unsupported",
+            Self::NativeInstructionSetUnavailable => "hardware.instruction_set.unavailable",
 
             Self::InvalidQubit => "hardware.topology.qubit.invalid",
-            Self::UnsupportedConnection => {
-                "hardware.topology.connection.unsupported"
-            }
-            Self::TopologyUnavailable => {
-                "hardware.topology.unavailable"
-            }
+            Self::UnsupportedConnection => "hardware.topology.connection.unsupported",
+            Self::TopologyUnavailable => "hardware.topology.unavailable",
             Self::InvalidTopology => "hardware.topology.invalid",
-            Self::RequiredTopologyEdgeLimitExceeded => {
-                "hardware.topology.edge_limit_exceeded"
-            }
-            Self::RequiredInstructionLimitExceeded => {
-                "hardware.instruction.limit_exceeded"
-            }
+            Self::RequiredTopologyEdgeLimitExceeded => "hardware.topology.edge_limit_exceeded",
+            Self::RequiredInstructionLimitExceeded => "hardware.instruction.limit_exceeded",
 
-            Self::CalibrationUnavailable => {
-                "hardware.calibration.unavailable"
-            }
-            Self::FreshCalibrationRequired => {
-                "hardware.calibration.fresh_required"
-            }
+            Self::CalibrationUnavailable => "hardware.calibration.unavailable",
+            Self::FreshCalibrationRequired => "hardware.calibration.fresh_required",
             Self::InvalidCalibration => "hardware.calibration.invalid",
             Self::StaleCalibration => "hardware.calibration.stale",
 
             Self::InvalidTiming => "hardware.timing.invalid",
-            Self::TimingConstraintViolation => {
-                "hardware.timing.constraint_violation"
-            }
+            Self::TimingConstraintViolation => "hardware.timing.constraint_violation",
 
             Self::BackendUnavailable => "hardware.backend.unavailable",
             Self::BackendRetired => "hardware.backend.retired",
             Self::BackendMaintenance => "hardware.backend.maintenance",
 
-            Self::ExecutionUnavailable => {
-                "hardware.execution.unavailable"
-            }
+            Self::ExecutionUnavailable => "hardware.execution.unavailable",
             Self::ExecutionRejected => "hardware.execution.rejected",
-            Self::InvalidExecutionRequest => {
-                "hardware.execution.request.invalid"
-            }
-            Self::SubmissionRejected => {
-                "hardware.execution.submission.rejected"
-            }
-            Self::SubmissionFailed => {
-                "hardware.execution.submission.failed"
-            }
+            Self::InvalidExecutionRequest => "hardware.execution.request.invalid",
+            Self::SubmissionRejected => "hardware.execution.submission.rejected",
+            Self::SubmissionFailed => "hardware.execution.submission.failed",
             Self::ExecutionFailed => "hardware.execution.failed",
             Self::Timeout => "hardware.execution.timeout",
 
             Self::InvalidJobId => "hardware.job.id.invalid",
-            Self::InvalidJobStateTransition => {
-                "hardware.job.state.invalid_transition"
-            }
+            Self::InvalidJobStateTransition => "hardware.job.state.invalid_transition",
             Self::QueueUnavailable => "hardware.queue.unavailable",
             Self::JobCancelled => "hardware.job.cancelled",
-            Self::CancellationRejected => {
-                "hardware.cancellation.rejected"
-            }
-            Self::CancellationFailed => {
-                "hardware.cancellation.failed"
-            }
+            Self::CancellationRejected => "hardware.cancellation.rejected",
+            Self::CancellationFailed => "hardware.cancellation.failed",
             Self::JobExpired => "hardware.job.expired",
 
             Self::ResultUnavailable => "hardware.result.unavailable",
@@ -1016,61 +927,42 @@ impl HardwareErrorCode {
             Self::ResultShotsExceeded => "hardware.result.shots_exceeded",
             Self::InvalidBitstring => "hardware.result.bitstring.invalid",
 
-            Self::AuthenticationFailed => {
-                "hardware.authentication.failed"
-            }
-            Self::CredentialsUnavailable => {
-                "hardware.authentication.credentials_unavailable"
-            }
-            Self::AuthorizationDenied => {
-                "hardware.authorization.denied"
-            }
-            Self::AccountUnavailable => {
-                "hardware.authorization.account_unavailable"
-            }
+            Self::AuthenticationFailed => "hardware.authentication.failed",
+            Self::CredentialsUnavailable => "hardware.authentication.credentials_unavailable",
+            Self::AuthorizationDenied => "hardware.authorization.denied",
+            Self::AccountUnavailable => "hardware.authorization.account_unavailable",
 
             Self::TransportFailed => "hardware.transport.failed",
             Self::ProviderError => "hardware.provider.error",
-            Self::ProviderResponseInvalid => {
-                "hardware.provider.response_invalid"
-            }
-            Self::ProviderApiIncompatible => {
-                "hardware.provider.api_incompatible"
-            }
+            Self::ProviderResponseInvalid => "hardware.provider.response_invalid",
+            Self::ProviderApiIncompatible => "hardware.provider.api_incompatible",
 
-            Self::SerializationFailed => {
-                "hardware.serialization.failed"
-            }
-            Self::DeserializationFailed => {
-                "hardware.serialization.deserialization_failed"
-            }
-            Self::UnsupportedSchemaVersion => {
-                "hardware.serialization.unsupported_schema"
-            }
+            Self::SerializationFailed => "hardware.serialization.failed",
+            Self::DeserializationFailed => "hardware.serialization.deserialization_failed",
+            Self::UnsupportedSchemaVersion => "hardware.serialization.unsupported_schema",
 
-            Self::InternalInvariantViolation => {
-                "hardware.internal.invariant_violation"
-            }
+            Self::InternalInvariantViolation => "hardware.internal.invariant_violation",
             Self::NotImplemented => "hardware.unsupported.not_implemented",
         }
     }
 
     /// Returns the category associated with this code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn category(self) -> HardwareErrorCategory {
         match self {
             Self::InvalidBackendId
             | Self::InvalidIdentifier
             | Self::IdentifierTooLong
-            | Self::InvalidBackendDescriptor => {
-                HardwareErrorCategory::Identity
-            }
+            | Self::InvalidBackendDescriptor => HardwareErrorCategory::Identity,
 
             Self::InvalidMetadata
             | Self::MetadataLimitExceeded
             | Self::SecretLikeMetadata
-            | Self::SensitiveErrorContext => {
-                HardwareErrorCategory::Identity
-            }
+            | Self::SensitiveErrorContext => HardwareErrorCategory::Identity,
 
             Self::InvalidShots
             | Self::ZeroQubits
@@ -1079,15 +971,11 @@ impl HardwareErrorCode {
             | Self::CircuitDepthExceeded
             | Self::OperationLimitExceeded
             | Self::ShotLimitExceeded
-            | Self::ClassicalBitLimitExceeded => {
-                HardwareErrorCategory::Resource
-            }
+            | Self::ClassicalBitLimitExceeded => HardwareErrorCategory::Resource,
 
             Self::InvalidWorkload
             | Self::InconsistentWorkloadKind
-            | Self::InvalidExecutionRequest => {
-                HardwareErrorCategory::Validation
-            }
+            | Self::InvalidExecutionRequest => HardwareErrorCategory::Validation,
 
             Self::UnsupportedWorkload
             | Self::UnsupportedCapability
@@ -1108,55 +996,38 @@ impl HardwareErrorCode {
             | Self::StateVectorUnsupported
             | Self::DensityMatrixUnsupported
             | Self::ExpectationValuesUnsupported
-            | Self::NativeInstructionSetUnavailable => {
-                HardwareErrorCategory::Capability
-            }
+            | Self::NativeInstructionSetUnavailable => HardwareErrorCategory::Capability,
 
             Self::InvalidQubit
             | Self::UnsupportedConnection
             | Self::TopologyUnavailable
             | Self::InvalidTopology
             | Self::RequiredTopologyEdgeLimitExceeded
-            | Self::RequiredInstructionLimitExceeded => {
-                HardwareErrorCategory::Topology
-            }
+            | Self::RequiredInstructionLimitExceeded => HardwareErrorCategory::Topology,
 
             Self::CalibrationUnavailable
             | Self::FreshCalibrationRequired
             | Self::InvalidCalibration
-            | Self::StaleCalibration => {
-                HardwareErrorCategory::Calibration
-            }
+            | Self::StaleCalibration => HardwareErrorCategory::Calibration,
 
-            Self::InvalidTiming | Self::TimingConstraintViolation => {
-                HardwareErrorCategory::Timing
-            }
+            Self::InvalidTiming | Self::TimingConstraintViolation => HardwareErrorCategory::Timing,
 
-            Self::BackendUnavailable
-            | Self::BackendRetired
-            | Self::BackendMaintenance => {
+            Self::BackendUnavailable | Self::BackendRetired | Self::BackendMaintenance => {
                 HardwareErrorCategory::Execution
             }
 
             Self::ExecutionUnavailable
             | Self::ExecutionRejected
-            | Self::InvalidExecutionRequest
             | Self::SubmissionRejected
-            | Self::SubmissionFailed => {
-                HardwareErrorCategory::Submission
+            | Self::SubmissionFailed => HardwareErrorCategory::Submission,
+
+            Self::ExecutionFailed | Self::Timeout => HardwareErrorCategory::Execution,
+
+            Self::InvalidJobId | Self::InvalidJobStateTransition | Self::QueueUnavailable => {
+                HardwareErrorCategory::Queue
             }
 
-            Self::ExecutionFailed | Self::Timeout => {
-                HardwareErrorCategory::Execution
-            }
-
-            Self::InvalidJobId
-            | Self::InvalidJobStateTransition
-            | Self::QueueUnavailable => HardwareErrorCategory::Queue,
-
-            Self::JobCancelled
-            | Self::CancellationRejected
-            | Self::CancellationFailed => {
+            Self::JobCancelled | Self::CancellationRejected | Self::CancellationFailed => {
                 HardwareErrorCategory::Cancellation
             }
 
@@ -1169,8 +1040,7 @@ impl HardwareErrorCode {
             | Self::ResultShotsExceeded
             | Self::InvalidBitstring => HardwareErrorCategory::Result,
 
-            Self::AuthenticationFailed
-            | Self::CredentialsUnavailable => {
+            Self::AuthenticationFailed | Self::CredentialsUnavailable => {
                 HardwareErrorCategory::Authentication
             }
 
@@ -1180,27 +1050,26 @@ impl HardwareErrorCode {
 
             Self::TransportFailed => HardwareErrorCategory::Transport,
 
-            Self::ProviderError
-            | Self::ProviderResponseInvalid
-            | Self::ProviderApiIncompatible => {
+            Self::ProviderError | Self::ProviderResponseInvalid | Self::ProviderApiIncompatible => {
                 HardwareErrorCategory::Provider
             }
 
             Self::SerializationFailed
             | Self::DeserializationFailed
-            | Self::UnsupportedSchemaVersion => {
-                HardwareErrorCategory::Serialization
-            }
+            | Self::UnsupportedSchemaVersion => HardwareErrorCategory::Serialization,
 
-            Self::InternalInvariantViolation => {
-                HardwareErrorCategory::Internal
-            }
+            Self::InternalInvariantViolation => HardwareErrorCategory::Internal,
 
             Self::NotImplemented => HardwareErrorCategory::Unsupported,
         }
     }
 
     /// Returns the default severity for this error code.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn default_severity(self) -> HardwareErrorSeverity {
         match self {
             Self::InternalInvariantViolation => HardwareErrorSeverity::Critical,
@@ -1212,15 +1081,18 @@ impl HardwareErrorCode {
             | Self::InvalidBackendId
             | Self::InvalidIdentifier
             | Self::IdentifierTooLong
-            | Self::InvalidBackendDescriptor => {
-                HardwareErrorSeverity::Error
-            }
+            | Self::InvalidBackendDescriptor => HardwareErrorSeverity::Error,
 
             _ => HardwareErrorSeverity::Error,
         }
     }
 
     /// Returns the conservative default retryability.
+    #[must_use]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub const fn default_retryability(self) -> Retryability {
         match self {
             // Never retry malformed caller input.
@@ -1341,10 +1213,15 @@ pub struct ErrorContext {
 
 impl ErrorContext {
     /// Creates a safe context entry.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HardwareError`] when `validate_context_field` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Result<Self, HardwareError> {
         let key = key.into();
         let value = value.into();
 
@@ -1361,11 +1238,13 @@ impl ErrorContext {
     }
 
     /// Returns the context key.
+    #[must_use]
     pub fn key(&self) -> &str {
         &self.key
     }
 
     /// Returns the context value.
+    #[must_use]
     pub fn value(&self) -> &str {
         &self.value
     }
@@ -1425,10 +1304,7 @@ pub struct HardwareError {
 
 impl HardwareError {
     /// Creates a canonical error using the code's default classification.
-    pub fn new(
-        code: HardwareErrorCode,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(code: HardwareErrorCode, message: impl Into<String>) -> Self {
         Self {
             schema_id: HARDWARE_ERROR_SCHEMA_ID,
             schema_version: HARDWARE_ERROR_SCHEMA_VERSION,
@@ -1471,22 +1347,28 @@ impl HardwareError {
     }
 
     /// Changes the error source.
-    pub fn with_source(mut self, source: HardwareErrorSource) -> Self {
+    #[must_use]
+    pub const fn with_source(mut self, source: HardwareErrorSource) -> Self {
         self.source = source;
         self
     }
 
     /// Adds a safe provider error code.
-    pub fn with_provider_code(
-        mut self,
-        provider_code: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_provider_code` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_provider_code(mut self, provider_code: impl Into<String>) -> Result<Self, Self> {
         let provider_code = provider_code.into();
 
         validate_provider_code(&provider_code)?;
 
         if looks_sensitive(&provider_code) {
-            return Err(HardwareError::new(
+            return Err(Self::new(
                 HardwareErrorCode::SensitiveErrorContext,
                 "provider error code appears to contain sensitive material",
             ));
@@ -1497,72 +1379,82 @@ impl HardwareError {
     }
 
     /// Adds a backend identifier.
-    pub fn with_backend_id(
-        mut self,
-        backend_id: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_backend_id(mut self, backend_id: impl Into<String>) -> Result<Self, Self> {
         let backend_id = backend_id.into();
 
-        validate_identifier(
-            "backend_id",
-            &backend_id,
-            MAX_ERROR_BACKEND_ID_LENGTH,
-        )?;
+        validate_identifier("backend_id", &backend_id, MAX_ERROR_BACKEND_ID_LENGTH)?;
 
         self.backend_id = Some(backend_id);
         Ok(self)
     }
 
     /// Adds a job identifier.
-    pub fn with_job_id(
-        mut self,
-        job_id: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, Self> {
         let job_id = job_id.into();
 
-        validate_identifier(
-            "job_id",
-            &job_id,
-            MAX_ERROR_JOB_ID_LENGTH,
-        )?;
+        validate_identifier("job_id", &job_id, MAX_ERROR_JOB_ID_LENGTH)?;
 
         self.job_id = Some(job_id);
         Ok(self)
     }
 
     /// Adds a caller request identifier.
-    pub fn with_request_id(
-        mut self,
-        request_id: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when `validate_identifier` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_request_id(mut self, request_id: impl Into<String>) -> Result<Self, Self> {
         let request_id = request_id.into();
 
-        validate_identifier(
-            "request_id",
-            &request_id,
-            MAX_ERROR_REQUEST_ID_LENGTH,
-        )?;
+        validate_identifier("request_id", &request_id, MAX_ERROR_REQUEST_ID_LENGTH)?;
 
         self.request_id = Some(request_id);
         Ok(self)
     }
 
     /// Adds safe structured context.
-    pub fn with_context(
-        mut self,
-        context: ErrorContext,
-    ) -> Result<Self, HardwareError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when the value is rejected.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
+    pub fn with_context(mut self, context: ErrorContext) -> Result<Self, Self> {
         if self.context.len() >= MAX_ERROR_CONTEXT_FIELDS {
-            return Err(HardwareError::new(
+            return Err(Self::new(
                 HardwareErrorCode::MetadataLimitExceeded,
                 "hardware error context field limit exceeded",
             ));
         }
 
-        if self.context.iter().any(|existing| {
-            existing.key() == context.key()
-        }) {
-            return Err(HardwareError::new(
+        if self
+            .context
+            .iter()
+            .any(|existing| existing.key() == context.key())
+        {
+            return Err(Self::new(
                 HardwareErrorCode::InvalidMetadata,
                 "duplicate hardware error context key",
             ));
@@ -1575,57 +1467,74 @@ impl HardwareError {
     }
 
     /// Adds a context key/value pair after security validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`Self`] when the value is rejected.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn with_context_value(
         self,
         key: impl Into<String>,
         value: impl Into<String>,
-    ) -> Result<Self, HardwareError> {
+    ) -> Result<Self, Self> {
         let context = ErrorContext::new(key, value)?;
         self.with_context(context)
     }
 
     /// Returns true when automatic retry may be considered.
+    #[must_use]
     pub const fn is_retryable(&self) -> bool {
         self.retryability.may_retry()
     }
 
     /// Returns true when the error represents a critical condition.
+    #[must_use]
     pub const fn is_critical(&self) -> bool {
         matches!(self.severity, HardwareErrorSeverity::Critical)
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> HardwareErrorCode {
         self.code
     }
 
     /// Returns the stable code string.
+    #[must_use]
     pub const fn code_str(&self) -> &'static str {
         self.code.as_str()
     }
 
     /// Returns the category.
+    #[must_use]
     pub const fn category(&self) -> HardwareErrorCategory {
         self.category
     }
 
     /// Returns the severity.
+    #[must_use]
     pub const fn severity(&self) -> HardwareErrorSeverity {
         self.severity
     }
 
     /// Returns retryability.
+    #[must_use]
     pub const fn retryability(&self) -> Retryability {
         self.retryability
     }
 
     /// Returns the safe human-readable message.
+    #[must_use]
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// Returns whether this error contains a job identifier.
-    pub fn has_job_id(&self) -> bool {
+    #[must_use]
+    pub const fn has_job_id(&self) -> bool {
         self.job_id.is_some()
     }
 
@@ -1633,13 +1542,9 @@ impl HardwareError {
     ///
     /// This intentionally excludes provider credentials and never exposes
     /// arbitrary raw payloads.
+    #[must_use]
     pub fn safe_summary(&self) -> String {
-        let mut summary = format!(
-            "{} [{}] {}",
-            self.code,
-            self.severity,
-            self.message
-        );
+        let mut summary = format!("{} [{}] {}", self.code, self.severity, self.message);
 
         if let Some(backend_id) = &self.backend_id {
             summary.push_str("; backend=");
@@ -1657,12 +1562,7 @@ impl HardwareError {
 
 impl fmt::Display for HardwareError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}: {}",
-            self.code.as_str(),
-            self.message
-        )
+        write!(formatter, "{}: {}", self.code.as_str(), self.message)
     }
 }
 
@@ -1673,36 +1573,33 @@ impl Error for HardwareError {}
 // =============================================================================
 
 impl From<TopologyError> for HardwareError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn from(error: TopologyError) -> Self {
         let message = error.to_string();
 
         let code = match error {
-            TopologyError::ZeroQubits
-            | TopologyError::ZeroResources => HardwareErrorCode::ZeroQubits,
+            TopologyError::ZeroQubits | TopologyError::ZeroResources => {
+                HardwareErrorCode::ZeroQubits
+            }
 
-            TopologyError::InvalidQubit { .. }
-            | TopologyError::InvalidResource { .. } => {
+            TopologyError::InvalidQubit { .. } | TopologyError::InvalidResource { .. } => {
                 HardwareErrorCode::InvalidQubit
             }
 
             TopologyError::SelfCoupling { .. }
             | TopologyError::DuplicateCoupling { .. }
             | TopologyError::MissingCoupling { .. }
-            | TopologyError::NoPath { .. } => {
-                HardwareErrorCode::UnsupportedConnection
-            }
+            | TopologyError::NoPath { .. } => HardwareErrorCode::UnsupportedConnection,
 
-            TopologyError::InvalidTopology { .. } => {
-                HardwareErrorCode::InvalidTopology
-            }
+            TopologyError::InvalidTopology { .. } => HardwareErrorCode::InvalidTopology,
 
-            TopologyError::NumericOverflow { .. } => {
-                HardwareErrorCode::InvalidTopology
-            }
+            TopologyError::NumericOverflow { .. } => HardwareErrorCode::InvalidTopology,
         };
 
-        Self::new(code, message)
-            .with_source(HardwareErrorSource::Subsystem)
+        Self::new(code, message).with_source(HardwareErrorSource::Subsystem)
     }
 }
 
@@ -1712,6 +1609,7 @@ impl From<TopologyError> for HardwareError {
 
 impl HardwareError {
     /// Invalid backend identifier.
+    #[must_use]
     pub fn invalid_backend_id() -> Self {
         Self::new(
             HardwareErrorCode::InvalidBackendId,
@@ -1720,6 +1618,7 @@ impl HardwareError {
     }
 
     /// Backend unavailable.
+    #[must_use]
     pub fn backend_unavailable() -> Self {
         Self::classified(
             HardwareErrorCode::BackendUnavailable,
@@ -1730,17 +1629,12 @@ impl HardwareError {
     }
 
     /// Unsupported capability.
-    pub fn unsupported_capability(
-        capability: impl Into<String>,
-    ) -> Self {
+    pub fn unsupported_capability(capability: impl Into<String>) -> Self {
         let capability = sanitize_message(capability.into());
 
         Self::new(
             HardwareErrorCode::UnsupportedCapability,
-            format!(
-                "backend does not support required capability '{}'",
-                capability
-            ),
+            format!("backend does not support required capability '{capability}'"),
         )
     }
 
@@ -1750,7 +1644,7 @@ impl HardwareError {
 
         Self::new(
             HardwareErrorCode::UnsupportedGate,
-            format!("backend does not support gate '{}'", gate),
+            format!("backend does not support gate '{gate}'"),
         )
     }
 
@@ -1758,7 +1652,10 @@ impl HardwareError {
     pub fn invalid_workload(message: impl Into<String>) -> Self {
         Self::new(
             HardwareErrorCode::InvalidWorkload,
-            format!("invalid quantum workload: {}", sanitize_message(message.into())),
+            format!(
+                "invalid quantum workload: {}",
+                sanitize_message(message.into())
+            ),
         )
     }
 
@@ -1768,7 +1665,10 @@ impl HardwareError {
             HardwareErrorCode::ExecutionUnavailable,
             HardwareErrorSeverity::Error,
             Retryability::Conditional,
-            format!("execution unavailable: {}", sanitize_message(message.into())),
+            format!(
+                "execution unavailable: {}",
+                sanitize_message(message.into())
+            ),
         )
     }
 
@@ -1783,6 +1683,7 @@ impl HardwareError {
     }
 
     /// Authentication failure.
+    #[must_use]
     pub fn authentication_failed() -> Self {
         Self::classified(
             HardwareErrorCode::AuthenticationFailed,
@@ -1793,6 +1694,7 @@ impl HardwareError {
     }
 
     /// Authorization failure.
+    #[must_use]
     pub fn authorization_denied() -> Self {
         Self::new(
             HardwareErrorCode::AuthorizationDenied,
@@ -1815,10 +1717,7 @@ impl HardwareError {
     }
 
     /// Provider error.
-    pub fn provider_error(
-        provider_code: Option<String>,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn provider_error(provider_code: Option<String>, message: impl Into<String>) -> Self {
         let mut error = Self::classified(
             HardwareErrorCode::ProviderError,
             HardwareErrorSeverity::Error,
@@ -1828,9 +1727,7 @@ impl HardwareError {
         .with_source(HardwareErrorSource::Provider);
 
         if let Some(code) = provider_code {
-            if validate_provider_code(&code).is_ok()
-                && !looks_sensitive(&code)
-            {
+            if validate_provider_code(&code).is_ok() && !looks_sensitive(&code) {
                 error.provider_code = Some(code);
             }
         }
@@ -1844,11 +1741,15 @@ impl HardwareError {
             HardwareErrorCode::Timeout,
             HardwareErrorSeverity::Error,
             Retryability::Conditional,
-            format!("hardware operation timed out: {}", sanitize_message(message.into())),
+            format!(
+                "hardware operation timed out: {}",
+                sanitize_message(message.into())
+            ),
         )
     }
 
     /// Result unavailable.
+    #[must_use]
     pub fn result_unavailable() -> Self {
         Self::classified(
             HardwareErrorCode::ResultUnavailable,
@@ -1887,6 +1788,10 @@ impl HardwareError {
 // Validation helpers
 // =============================================================================
 
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 fn validate_identifier(
     field: &'static str,
     value: &str,
@@ -1897,33 +1802,32 @@ fn validate_identifier(
             HardwareErrorCode::InvalidIdentifier,
             HardwareErrorSeverity::Error,
             Retryability::Never,
-            format!("{} identifier cannot be empty", field),
+            format!("{field} identifier cannot be empty"),
         ));
     }
 
     if value.len() > maximum {
         return Err(HardwareError::new(
             HardwareErrorCode::IdentifierTooLong,
-            format!(
-                "{} identifier exceeds maximum length {}",
-                field, maximum
-            ),
+            format!("{field} identifier exceeds maximum length {maximum}"),
         ));
     }
 
     if value.chars().any(char::is_control) {
         return Err(HardwareError::new(
             HardwareErrorCode::InvalidIdentifier,
-            format!("{} identifier contains control characters", field),
+            format!("{field} identifier contains control characters"),
         ));
     }
 
     Ok(())
 }
 
-fn validate_provider_code(
-    provider_code: &str,
-) -> Result<(), HardwareError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn validate_provider_code(provider_code: &str) -> Result<(), HardwareError> {
     if provider_code.trim().is_empty() {
         return Err(HardwareError::new(
             HardwareErrorCode::ProviderError,
@@ -1948,10 +1852,11 @@ fn validate_provider_code(
     Ok(())
 }
 
-fn validate_context_field(
-    key: &str,
-    value: &str,
-) -> Result<(), HardwareError> {
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
+fn validate_context_field(key: &str, value: &str) -> Result<(), HardwareError> {
     if key.trim().is_empty() {
         return Err(HardwareError::new(
             HardwareErrorCode::InvalidMetadata,
@@ -1973,9 +1878,7 @@ fn validate_context_field(
         ));
     }
 
-    if key.chars().any(char::is_control)
-        || value.chars().any(char::is_control)
-    {
+    if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
         return Err(HardwareError::new(
             HardwareErrorCode::InvalidMetadata,
             "error context contains control characters",
@@ -1989,6 +1892,10 @@ fn validate_context_field(
 ///
 /// This is deliberately conservative. False positives are preferable to
 /// accidentally placing credentials into logs.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn looks_sensitive(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 
@@ -2032,10 +1939,7 @@ fn sanitize_message(mut message: String) -> String {
 
     message
         .chars()
-        .filter(|character| {
-            !character.is_control()
-                || matches!(character, '\n' | '\r' | '\t')
-        })
+        .filter(|character| !character.is_control() || matches!(character, '\n' | '\r' | '\t'))
         .collect()
 }
 
@@ -2121,41 +2025,29 @@ mod tests {
 
     #[test]
     fn error_context_rejects_sensitive_keys() {
-        let result = ErrorContext::new(
-            "api_key",
-            "secret-value",
-        );
+        let result = ErrorContext::new("api_key", "secret-value");
 
         assert!(result.is_err());
 
         let error = result.unwrap_err();
 
-        assert_eq!(
-            error.code(),
-            HardwareErrorCode::SensitiveErrorContext
-        );
+        assert_eq!(error.code(), HardwareErrorCode::SensitiveErrorContext);
     }
 
     #[test]
     fn error_context_rejects_control_characters() {
-        let result = ErrorContext::new(
-            "provider",
-            "bad\nvalue",
-        );
+        let result = ErrorContext::new("provider", "bad\nvalue");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn error_context_is_deterministically_sorted() {
-        let error = HardwareError::new(
-            HardwareErrorCode::ProviderError,
-            "provider failure",
-        )
-        .with_context_value("z", "last")
-        .unwrap()
-        .with_context_value("a", "first")
-        .unwrap();
+        let error = HardwareError::new(HardwareErrorCode::ProviderError, "provider failure")
+            .with_context_value("z", "last")
+            .unwrap()
+            .with_context_value("a", "first")
+            .unwrap();
 
         assert_eq!(error.context[0].key(), "a");
         assert_eq!(error.context[1].key(), "z");
@@ -2163,17 +2055,12 @@ mod tests {
 
     #[test]
     fn backend_identifier_is_bounded() {
-        let error = HardwareError::new(
-            HardwareErrorCode::BackendUnavailable,
-            "backend unavailable",
-        )
-        .with_backend_id("local://simulator")
-        .unwrap();
+        let error =
+            HardwareError::new(HardwareErrorCode::BackendUnavailable, "backend unavailable")
+                .with_backend_id("local://simulator")
+                .unwrap();
 
-        assert_eq!(
-            error.backend_id.as_deref(),
-            Some("local://simulator")
-        );
+        assert_eq!(error.backend_id.as_deref(), Some("local://simulator"));
     }
 
     #[test]
@@ -2183,10 +2070,7 @@ mod tests {
             "provider rejected request",
         );
 
-        assert_eq!(
-            error.provider_code.as_deref(),
-            Some("DEVICE_BUSY")
-        );
+        assert_eq!(error.provider_code.as_deref(), Some("DEVICE_BUSY"));
     }
 
     #[test]
@@ -2204,10 +2088,7 @@ mod tests {
         let topology_error = TopologyError::ZeroQubits;
         let hardware_error: HardwareError = topology_error.into();
 
-        assert_eq!(
-            hardware_error.code(),
-            HardwareErrorCode::ZeroQubits
-        );
+        assert_eq!(hardware_error.code(), HardwareErrorCode::ZeroQubits);
     }
 
     #[test]
@@ -2218,24 +2099,18 @@ mod tests {
 
         let hardware_error: HardwareError = topology_error.into();
 
-        assert_eq!(
-            hardware_error.code(),
-            HardwareErrorCode::InvalidTopology
-        );
+        assert_eq!(hardware_error.code(), HardwareErrorCode::InvalidTopology);
     }
 
     #[test]
     fn safe_summary_contains_no_raw_context_values() {
-        let error = HardwareError::new(
-            HardwareErrorCode::ExecutionFailed,
-            "execution failed",
-        )
-        .with_backend_id("local://test")
-        .unwrap()
-        .with_job_id("job-123")
-        .unwrap()
-        .with_context_value("provider", "local")
-        .unwrap();
+        let error = HardwareError::new(HardwareErrorCode::ExecutionFailed, "execution failed")
+            .with_backend_id("local://test")
+            .unwrap()
+            .with_job_id("job-123")
+            .unwrap()
+            .with_context_value("provider", "local")
+            .unwrap();
 
         let summary = error.safe_summary();
 
@@ -2255,74 +2130,42 @@ mod tests {
 
     #[test]
     fn critical_invariant_is_never_retryable() {
-        let error = HardwareError::internal_invariant(
-            "backend invariant violated",
-        );
+        let error = HardwareError::internal_invariant("backend invariant violated");
 
         assert!(error.is_critical());
-        assert_eq!(
-            error.retryability(),
-            Retryability::Never
-        );
+        assert_eq!(error.retryability(), Retryability::Never);
     }
 
     #[test]
     fn execution_error_has_expected_classification() {
-        let error = HardwareError::new(
-            HardwareErrorCode::ExecutionFailed,
-            "execution failed",
-        );
+        let error = HardwareError::new(HardwareErrorCode::ExecutionFailed, "execution failed");
 
-        assert_eq!(
-            error.category(),
-            HardwareErrorCategory::Execution
-        );
+        assert_eq!(error.category(), HardwareErrorCategory::Execution);
 
-        assert_eq!(
-            error.severity(),
-            HardwareErrorSeverity::Error
-        );
+        assert_eq!(error.severity(), HardwareErrorSeverity::Error);
     }
 
     #[test]
     fn schema_is_stable() {
-        let error = HardwareError::new(
-            HardwareErrorCode::InvalidWorkload,
-            "invalid workload",
-        );
+        let error = HardwareError::new(HardwareErrorCode::InvalidWorkload, "invalid workload");
 
-        assert_eq!(
-            error.schema_id,
-            HARDWARE_ERROR_SCHEMA_ID
-        );
+        assert_eq!(error.schema_id, HARDWARE_ERROR_SCHEMA_ID);
 
-        assert_eq!(
-            error.schema_version,
-            HARDWARE_ERROR_SCHEMA_VERSION
-        );
+        assert_eq!(error.schema_version, HARDWARE_ERROR_SCHEMA_VERSION);
     }
 
     #[test]
     fn messages_are_bounded() {
         let message = "x".repeat(MAX_ERROR_MESSAGE_LENGTH + 100);
 
-        let error = HardwareError::new(
-            HardwareErrorCode::ProviderError,
-            message,
-        );
+        let error = HardwareError::new(HardwareErrorCode::ProviderError, message);
 
-        assert_eq!(
-            error.message.len(),
-            MAX_ERROR_MESSAGE_LENGTH
-        );
+        assert_eq!(error.message.len(), MAX_ERROR_MESSAGE_LENGTH);
     }
 
     #[test]
     fn control_characters_are_sanitized() {
-        let error = HardwareError::new(
-            HardwareErrorCode::ProviderError,
-            "bad\u{0000}message",
-        );
+        let error = HardwareError::new(HardwareErrorCode::ProviderError, "bad\u{0000}message");
 
         assert!(!error.message.contains('\u{0000}'));
     }

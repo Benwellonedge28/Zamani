@@ -572,9 +572,9 @@ interfaceDeclarationModifier
  *     <T: Numeric + Serializable, U: Shape>
  */
 interfaceGenericParameters
-    : LESS_THAN
+    : LESS
       interfaceGenericParameterList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -788,9 +788,9 @@ interfaceMethodModifiers
  * ========================================================================== */
 
 interfaceMethodGenericParameters
-    : LESS_THAN
+    : LESS
       interfaceMethodGenericParameterList
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -866,7 +866,7 @@ interfaceParameterDefault
  * ========================================================================== */
 
 interfaceReturnType
-    : ARROW
+    : THIN_ARROW
       typeExpression
     ;
 
@@ -944,7 +944,7 @@ interfaceRequiresClause
       LPAREN
       expression
       RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -953,7 +953,7 @@ interfaceEnsuresClause
       LPAREN
       expression
       RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -962,7 +962,7 @@ interfaceInvariantClause
       LPAREN
       expression
       RPAREN
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -982,7 +982,7 @@ interfaceInvariantClause
  * semantics to every method.
  */
 interfaceMethodBody
-    : SEMI
+    : SEMICOLON
     | block
     ;
 
@@ -1012,7 +1012,7 @@ interfaceProperty
       COLON
       typeExpression
       interfacePropertyAccessorBlock?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1036,8 +1036,8 @@ interfacePropertyAccessorBlock
 
 
 interfacePropertyAccessor
-    : GET SEMI
-    | SET SEMI
+    : GET SEMICOLON
+    | SET_KW SEMICOLON
     ;
 
 
@@ -1064,7 +1064,7 @@ interfaceAssociatedType
     : TYPE
       identifier
       interfaceAssociatedTypeBounds?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1096,7 +1096,7 @@ interfaceAssociatedConstant
       COLON
       typeExpression
       interfaceAssociatedConstantInitializer?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1184,7 +1184,7 @@ interfaceBlockItem
 
 
 interfaceBlockExpressionStatement
-    : expression SEMI?
+    : expression SEMICOLON?
     ;
 
 

@@ -381,8 +381,8 @@
 //! # Example
 //!
 //! ```rust
-//! use crate::quantum::ir::core::identity::ResourceId;
-//! use crate::quantum::scheduling::resources::pool::ResourcePool;
+//! use zamani_compiler::quantum::ir::core::identity::ResourceId;
+//! use zamani_compiler::quantum::scheduling::resources::pool::ResourcePool;
 //!
 //! let mut pool = ResourcePool::new();
 //!
@@ -443,14 +443,8 @@ pub struct ResourcePoolEntry {
 impl ResourcePoolEntry {
     /// Creates a resource-pool entry.
     #[must_use]
-    pub const fn new(
-        resource: ResourceId,
-        capacity: ResourceCapacity,
-    ) -> Self {
-        Self {
-            resource,
-            capacity,
-        }
+    pub const fn new(resource: ResourceId, capacity: ResourceCapacity) -> Self {
+        Self { resource, capacity }
     }
 
     /// Returns the canonical resource identity.
@@ -473,16 +467,8 @@ impl ResourcePoolEntry {
 }
 
 impl fmt::Display for ResourcePoolEntry {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{} capacity={}",
-            self.resource,
-            self.capacity
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} capacity={}", self.resource, self.capacity)
     }
 }
 
@@ -490,58 +476,43 @@ impl fmt::Display for ResourcePoolEntry {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourcePoolError {
     /// An insertion attempted to add a resource that already exists.
-    DuplicateResource {
-        resource: ResourceId,
-    },
+    DuplicateResource { resource: ResourceId },
 
     /// An operation referred to a resource that is not in the pool.
-    UnknownResource {
-        resource: ResourceId,
-    },
+    UnknownResource { resource: ResourceId },
 
     /// A batch contains the same resource more than once.
-    DuplicateResourceInBatch {
-        resource: ResourceId,
-    },
+    DuplicateResourceInBatch { resource: ResourceId },
 
     /// A batch update referred to a resource that does not exist.
-    MissingResourceInBatch {
-        resource: ResourceId,
-    },
+    MissingResourceInBatch { resource: ResourceId },
 }
 
 impl fmt::Display for ResourcePoolError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateResource { resource } => {
                 write!(
                     formatter,
-                    "resource {} already exists in the resource pool",
-                    resource
+                    "resource {resource} already exists in the resource pool"
                 )
             }
             Self::UnknownResource { resource } => {
                 write!(
                     formatter,
-                    "resource {} does not exist in the resource pool",
-                    resource
+                    "resource {resource} does not exist in the resource pool"
                 )
             }
             Self::DuplicateResourceInBatch { resource } => {
                 write!(
                     formatter,
-                    "resource {} occurs more than once in the resource batch",
-                    resource
+                    "resource {resource} occurs more than once in the resource batch"
                 )
             }
             Self::MissingResourceInBatch { resource } => {
                 write!(
                     formatter,
-                    "resource {} required by the batch does not exist",
-                    resource
+                    "resource {resource} required by the batch does not exist"
                 )
             }
         }
@@ -566,7 +537,7 @@ pub struct ResourcePoolSnapshot {
 impl ResourcePoolSnapshot {
     /// Creates an empty snapshot.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -576,9 +547,7 @@ impl ResourcePoolSnapshot {
     ///
     /// This constructor is private to the pool so that snapshot invariants are
     /// established through validated pool operations.
-    fn from_entries(
-        entries: BTreeMap<ResourceId, ResourceCapacity>,
-    ) -> Self {
+    const fn from_entries(entries: BTreeMap<ResourceId, ResourceCapacity>) -> Self {
         Self { entries }
     }
 
@@ -596,10 +565,7 @@ impl ResourcePoolSnapshot {
 
     /// Returns the configured capacity of a resource.
     #[must_use]
-    pub fn capacity(
-        &self,
-        resource: ResourceId,
-    ) -> Option<ResourceCapacity> {
+    pub fn capacity(&self, resource: ResourceId) -> Option<ResourceCapacity> {
         self.entries.get(&resource).copied()
     }
 
@@ -610,14 +576,10 @@ impl ResourcePoolSnapshot {
     }
 
     /// Returns an iterator over resources in deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = ResourcePoolEntry> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = ResourcePoolEntry> + '_ {
         self.entries
             .iter()
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns the total configured capacity using checked arithmetic.
@@ -626,9 +588,9 @@ impl ResourcePoolSnapshot {
     /// `u64`.
     #[must_use]
     pub fn checked_total_capacity(&self) -> Option<ResourceCapacity> {
-        self.entries.values().try_fold(0_u64, |total, capacity| {
-            total.checked_add(*capacity)
-        })
+        self.entries
+            .values()
+            .try_fold(0_u64, |total, capacity| total.checked_add(*capacity))
     }
 }
 
@@ -661,6 +623,10 @@ impl ResourcePoolBuilder {
     /// Adds one resource to the builder.
     ///
     /// Returns an error if the resource already exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an insertion attempted to add a resource that already exists.
     pub fn insert(
         &mut self,
         resource: ResourceId,
@@ -678,6 +644,10 @@ impl ResourcePoolBuilder {
     ///
     /// This method intentionally returns `Result<Self, ...>` rather than
     /// silently replacing a previous resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `insert` fails.
     pub fn with_resource(
         mut self,
         resource: ResourceId,
@@ -737,7 +707,7 @@ pub struct ResourcePool {
 impl ResourcePool {
     /// Creates an empty resource pool.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: BTreeMap::new(),
         }
@@ -750,9 +720,11 @@ impl ResourcePool {
     /// This is useful for hardware adapters because they can prepare their
     /// complete target description without exposing a partially built pool to
     /// the scheduler.
-    pub fn try_from_entries<I>(
-        entries: I,
-    ) -> Result<Self, ResourcePoolError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `insert` fails.
+    pub fn try_from_entries<I>(entries: I) -> Result<Self, ResourcePoolError>
     where
         I: IntoIterator<Item = (ResourceId, ResourceCapacity)>,
     {
@@ -785,10 +757,7 @@ impl ResourcePool {
 
     /// Returns whether the pool contains a particular resource.
     #[must_use]
-    pub fn contains(
-        &self,
-        resource: ResourceId,
-    ) -> bool {
+    pub fn contains(&self, resource: ResourceId) -> bool {
         self.entries.contains_key(&resource)
     }
 
@@ -796,19 +765,13 @@ impl ResourcePool {
     ///
     /// `None` means the resource is not present.
     #[must_use]
-    pub fn capacity(
-        &self,
-        resource: ResourceId,
-    ) -> Option<ResourceCapacity> {
+    pub fn capacity(&self, resource: ResourceId) -> Option<ResourceCapacity> {
         self.entries.get(&resource).copied()
     }
 
     /// Returns an entry describing one resource.
     #[must_use]
-    pub fn entry(
-        &self,
-        resource: ResourceId,
-    ) -> Option<ResourcePoolEntry> {
+    pub fn entry(&self, resource: ResourceId) -> Option<ResourcePoolEntry> {
         self.entries
             .get(&resource)
             .copied()
@@ -818,6 +781,10 @@ impl ResourcePool {
     /// Inserts a new resource.
     ///
     /// Existing resources are never silently replaced.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an insertion attempted to add a resource that already exists.
     pub fn insert(
         &mut self,
         resource: ResourceId,
@@ -834,6 +801,14 @@ impl ResourcePool {
     /// Updates an existing resource's capacity.
     ///
     /// This operation cannot create a new resource accidentally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an operation referred to a resource that is not in the pool.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn set_capacity(
         &mut self,
         resource: ResourceId,
@@ -849,14 +824,17 @@ impl ResourcePool {
     }
 
     /// Removes a resource and returns its previous entry.
-    pub fn remove(
-        &mut self,
-        resource: ResourceId,
-    ) -> Result<ResourcePoolEntry, ResourcePoolError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] in these cases: an operation referred to a resource that is not in the pool.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
+    pub fn remove(&mut self, resource: ResourceId) -> Result<ResourcePoolEntry, ResourcePoolError> {
         match self.entries.remove(&resource) {
-            Some(capacity) => {
-                Ok(ResourcePoolEntry::new(resource, capacity))
-            }
+            Some(capacity) => Ok(ResourcePoolEntry::new(resource, capacity)),
             None => Err(ResourcePoolError::UnknownResource { resource }),
         }
     }
@@ -865,31 +843,22 @@ impl ResourcePool {
     ///
     /// This is intentionally distinct from [`Self::remove`]:
     /// callers performing cleanup can explicitly choose idempotent behavior.
-    pub fn remove_if_present(
-        &mut self,
-        resource: ResourceId,
-    ) -> Option<ResourcePoolEntry> {
+    pub fn remove_if_present(&mut self, resource: ResourceId) -> Option<ResourcePoolEntry> {
         self.entries
             .remove(&resource)
             .map(|capacity| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns an iterator over entries in canonical deterministic order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = ResourcePoolEntry> + '_ {
+    pub fn iter(&self) -> impl Iterator<Item = ResourcePoolEntry> + '_ {
         self.entries
             .iter()
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns an iterator over canonical resource identifiers in deterministic
     /// order.
-    pub fn resource_ids(
-        &self,
-    ) -> impl Iterator<Item = ResourceId> + '_ {
+    pub fn resource_ids(&self) -> impl Iterator<Item = ResourceId> + '_ {
         self.entries.keys().copied()
     }
 
@@ -901,9 +870,9 @@ impl ResourcePool {
     /// This method does not change the pool and never wraps.
     #[must_use]
     pub fn checked_total_capacity(&self) -> Option<ResourceCapacity> {
-        self.entries.values().try_fold(0_u64, |total, capacity| {
-            total.checked_add(*capacity)
-        })
+        self.entries
+            .values()
+            .try_fold(0_u64, |total, capacity| total.checked_add(*capacity))
     }
 
     /// Returns an immutable snapshot of this pool.
@@ -958,9 +927,7 @@ impl ResourcePool {
                     .cmp(capacity_b)
                     .then_with(|| resource_a.cmp(resource_b))
             })
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns the resource with the largest configured capacity.
@@ -976,9 +943,7 @@ impl ResourcePool {
                     .cmp(capacity_b)
                     .then_with(|| resource_b.cmp(resource_a))
             })
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns whether a requested amount can fit within configured capacity.
@@ -1003,11 +968,7 @@ impl ResourcePool {
     ///
     /// The latter belongs to the reservation/calendar layer.
     #[must_use]
-    pub fn can_accommodate(
-        &self,
-        resource: ResourceId,
-        requested: ResourceCapacity,
-    ) -> bool {
+    pub fn can_accommodate(&self, resource: ResourceId, requested: ResourceCapacity) -> bool {
         self.capacity(resource)
             .is_some_and(|capacity| requested <= capacity)
     }
@@ -1023,18 +984,13 @@ impl ResourcePool {
     /// a normalized resource requirement representation when multiple requests
     /// for the same resource are semantically additive.
     #[must_use]
-    pub fn can_accommodate_all<I>(
-        &self,
-        requests: I,
-    ) -> bool
+    pub fn can_accommodate_all<I>(&self, requests: I) -> bool
     where
         I: IntoIterator<Item = (ResourceId, ResourceCapacity)>,
     {
         requests
             .into_iter()
-            .all(|(resource, requested)| {
-                self.can_accommodate(resource, requested)
-            })
+            .all(|(resource, requested)| self.can_accommodate(resource, requested))
     }
 
     /// Replaces the entire pool with a validated set of entries.
@@ -1042,10 +998,11 @@ impl ResourcePool {
     /// The replacement is atomic from the caller's perspective: the new map is
     /// constructed independently and only installed after all validation has
     /// succeeded.
-    pub fn replace<I>(
-        &mut self,
-        entries: I,
-    ) -> Result<(), ResourcePoolError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourcePoolError`] when `try_from_entries` fails.
+    pub fn replace<I>(&mut self, entries: I) -> Result<(), ResourcePoolError>
     where
         I: IntoIterator<Item = (ResourceId, ResourceCapacity)>,
     {
@@ -1071,9 +1028,7 @@ impl ResourcePool {
     /// Callers must not rely on the underlying container type as a long-term
     /// serialization contract.
     #[must_use]
-    pub fn as_map(
-        &self,
-    ) -> &BTreeMap<ResourceId, ResourceCapacity> {
+    pub const fn as_map(&self) -> &BTreeMap<ResourceId, ResourceCapacity> {
         &self.entries
     }
 
@@ -1083,9 +1038,7 @@ impl ResourcePool {
     pub fn first(&self) -> Option<ResourcePoolEntry> {
         self.entries
             .first_key_value()
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns the last resource entry, according to deterministic resource
@@ -1094,9 +1047,7 @@ impl ResourcePool {
     pub fn last(&self) -> Option<ResourcePoolEntry> {
         self.entries
             .last_key_value()
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     /// Returns the number of resources in a capacity range.
@@ -1114,9 +1065,7 @@ impl ResourcePool {
 
         self.entries
             .values()
-            .filter(|capacity| {
-                **capacity >= minimum && **capacity <= maximum
-            })
+            .filter(|capacity| **capacity >= minimum && **capacity <= maximum)
             .count()
     }
 }
@@ -1143,15 +1092,13 @@ pub struct ResourcePoolIter<'a> {
     inner: btree_map::Iter<'a, ResourceId, ResourceCapacity>,
 }
 
-impl<'a> Iterator for ResourcePoolIter<'a> {
+impl Iterator for ResourcePoolIter<'_> {
     type Item = ResourcePoolEntry;
 
     fn next(&mut self) -> Option<Self::Item> {
         self.inner
             .next()
-            .map(|(&resource, &capacity)| {
-                ResourcePoolEntry::new(resource, capacity)
-            })
+            .map(|(&resource, &capacity)| ResourcePoolEntry::new(resource, capacity))
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -1162,19 +1109,13 @@ impl<'a> Iterator for ResourcePoolIter<'a> {
 impl ExactSizeIterator for ResourcePoolIter<'_> {}
 
 impl fmt::Display for ResourcePool {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "ResourcePool(resources={}, capacity={})",
             self.len(),
             self.checked_total_capacity()
-                .map_or_else(
-                    || "overflow".to_owned(),
-                    |capacity| capacity.to_string()
-                )
+                .map_or_else(|| "overflow".to_owned(), |capacity| capacity.to_string())
         )
     }
 }
@@ -1274,10 +1215,7 @@ mod tests {
 
         let removed = pool.remove(resource(3)).unwrap();
 
-        assert_eq!(
-            removed,
-            ResourcePoolEntry::new(resource(3), 11)
-        );
+        assert_eq!(removed, ResourcePoolEntry::new(resource(3), 11));
         assert!(!pool.contains(resource(3)));
         assert!(pool.is_empty());
     }
@@ -1300,10 +1238,7 @@ mod tests {
     fn remove_if_present_is_idempotent() {
         let mut pool = ResourcePool::new();
 
-        assert_eq!(
-            pool.remove_if_present(resource(1)),
-            None
-        );
+        assert_eq!(pool.remove_if_present(resource(1)), None);
 
         pool.insert(resource(1), 5).unwrap();
 
@@ -1312,10 +1247,7 @@ mod tests {
             Some(ResourcePoolEntry::new(resource(1), 5))
         );
 
-        assert_eq!(
-            pool.remove_if_present(resource(1)),
-            None
-        );
+        assert_eq!(pool.remove_if_present(resource(1)), None);
     }
 
     #[test]
@@ -1328,10 +1260,7 @@ mod tests {
 
         let ids: Vec<_> = pool.resource_ids().collect();
 
-        assert_eq!(
-            ids,
-            vec![resource(2), resource(7), resource(9)]
-        );
+        assert_eq!(ids, vec![resource(2), resource(7), resource(9)]);
     }
 
     #[test]
@@ -1437,11 +1366,8 @@ mod tests {
 
     #[test]
     fn batch_construction_rejects_duplicate_without_partial_pool() {
-        let result = ResourcePool::try_from_entries([
-            (resource(1), 2),
-            (resource(2), 3),
-            (resource(1), 7),
-        ]);
+        let result =
+            ResourcePool::try_from_entries([(resource(1), 2), (resource(2), 3), (resource(1), 7)]);
 
         assert!(matches!(
             result,
@@ -1455,10 +1381,7 @@ mod tests {
 
         pool.insert(resource(1), 10).unwrap();
 
-        let result = pool.replace([
-            (resource(2), 20),
-            (resource(2), 30),
-        ]);
+        let result = pool.replace([(resource(2), 20), (resource(2), 30)]);
 
         assert!(result.is_err());
 
@@ -1475,15 +1398,9 @@ mod tests {
         pool.insert(resource(2), 2).unwrap();
         pool.insert(resource(7), 3).unwrap();
 
-        assert_eq!(
-            pool.first(),
-            Some(ResourcePoolEntry::new(resource(2), 2))
-        );
+        assert_eq!(pool.first(), Some(ResourcePoolEntry::new(resource(2), 2)));
 
-        assert_eq!(
-            pool.last(),
-            Some(ResourcePoolEntry::new(resource(10), 1))
-        );
+        assert_eq!(pool.last(), Some(ResourcePoolEntry::new(resource(10), 1)));
     }
 
     #[test]
@@ -1554,9 +1471,6 @@ mod tests {
         pool.insert(resource(1), 2).unwrap();
         pool.insert(resource(2), 3).unwrap();
 
-        assert_eq!(
-            pool.to_string(),
-            "ResourcePool(resources=2, capacity=5)"
-        );
+        assert_eq!(pool.to_string(), "ResourcePool(resources=2, capacity=5)");
     }
 }

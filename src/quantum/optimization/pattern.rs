@@ -160,13 +160,7 @@ use std::fmt;
 
 use crate::quantum::ir::GateKind;
 
-use super::rules::{
-    ParameterConstraint,
-    ParameterSlot,
-    PatternOperation,
-    QubitSlot,
-    RulePattern,
-};
+use super::rules::{ParameterConstraint, ParameterSlot, PatternOperation, QubitSlot, RulePattern};
 
 // =============================================================================
 // Constants
@@ -262,17 +256,17 @@ impl PatternLimits {
     }
 
     #[inline]
-    fn accepts_operations(self, value: usize) -> bool {
+    const fn accepts_operations(self, value: usize) -> bool {
         self.max_operations == 0 || value <= self.max_operations
     }
 
     #[inline]
-    fn accepts_qubit_slots(self, value: usize) -> bool {
+    const fn accepts_qubit_slots(self, value: usize) -> bool {
         self.max_qubit_slots == 0 || value <= self.max_qubit_slots
     }
 
     #[inline]
-    fn accepts_parameter_slots(self, value: usize) -> bool {
+    const fn accepts_parameter_slots(self, value: usize) -> bool {
         self.max_parameter_slots == 0 || value <= self.max_parameter_slots
     }
 }
@@ -288,7 +282,7 @@ impl Default for PatternLimits {
 // =============================================================================
 
 /// Errors produced while validating or compiling optimization patterns.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum PatternError {
     /// The pattern contains no operations.
     EmptyPattern,
@@ -428,11 +422,13 @@ pub enum PatternError {
 }
 
 impl fmt::Display for PatternError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyPattern => {
-                formatter.write_str("optimization pattern is empty")
-            }
+            Self::EmptyPattern => formatter.write_str("optimization pattern is empty"),
 
             Self::OperationLimitExceeded { limit, actual } => {
                 write!(
@@ -482,20 +478,14 @@ impl fmt::Display for PatternError {
                 )
             }
 
-            Self::QubitSlotCountMismatch {
-                declared,
-                required,
-            } => {
+            Self::QubitSlotCountMismatch { declared, required } => {
                 write!(
                     formatter,
                     "pattern declares {declared} qubit slots but requires {required}"
                 )
             }
 
-            Self::ParameterSlotCountMismatch {
-                declared,
-                required,
-            } => {
+            Self::ParameterSlotCountMismatch { declared, required } => {
                 write!(
                     formatter,
                     "pattern declares {declared} parameter slots but requires {required}"
@@ -574,13 +564,13 @@ pub type PatternResult<T> = Result<T, PatternError>;
 ///
 /// The identifier is derived from the complete structural content of the
 /// pattern, including:
-//!
-//! - gate kinds;
-//! - qubit slots;
-//! - parameter slots;
-//! - parameter constraints;
-//! - declared slot counts;
-//! - operation ordering.
+///
+/// - gate kinds;
+/// - qubit slots;
+/// - parameter slots;
+/// - parameter constraints;
+/// - declared slot counts;
+/// - operation ordering.
 ///
 /// A future registry can therefore use it as a deterministic lookup key.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -722,7 +712,7 @@ pub struct GateKindIndex {
 impl GateKindIndex {
     /// Returns an empty index.
     #[must_use]
-    pub fn empty() -> Self {
+    pub const fn empty() -> Self {
         Self {
             entries: Vec::new(),
         }
@@ -736,13 +726,13 @@ impl GateKindIndex {
 
     /// Returns the number of distinct gate kinds.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns true when no gate kinds are indexed.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -809,7 +799,7 @@ pub struct PatternOperationMetadata {
 /// The object is immutable after construction and can safely be shared through
 /// ordinary Rust ownership (`Arc`, `&`, etc.) by higher-level compiler code.
 /// No global cache is required.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CompiledPattern {
     rule_pattern: RulePattern,
 
@@ -827,10 +817,11 @@ impl CompiledPattern {
     ///
     /// Compilation performs all structural checks that can be established
     /// without inspecting a circuit.
-    pub fn compile(
-        pattern: RulePattern,
-        limits: PatternLimits,
-    ) -> PatternResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatternError`] when `validate_rule_pattern` fails.
+    pub fn compile(pattern: RulePattern, limits: PatternLimits) -> PatternResult<Self> {
         validate_rule_pattern(pattern, limits)?;
 
         let fingerprint = fingerprint_rule_pattern(pattern);
@@ -851,16 +842,20 @@ impl CompiledPattern {
     }
 
     /// Compiles a pattern using the standard compiler limits.
-    pub fn compile_default(
-        pattern: RulePattern,
-    ) -> PatternResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatternError`] when the input violates this function's preconditions.
+    pub fn compile_default(pattern: RulePattern) -> PatternResult<Self> {
         Self::compile(pattern, PatternLimits::default())
     }
 
     /// Compiles a pattern without artificial pattern-size limits.
-    pub fn compile_unlimited(
-        pattern: RulePattern,
-    ) -> PatternResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatternError`] when the input violates this function's preconditions.
+    pub fn compile_unlimited(pattern: RulePattern) -> PatternResult<Self> {
         Self::compile(pattern, PatternLimits::unlimited())
     }
 
@@ -890,7 +885,7 @@ impl CompiledPattern {
 
     /// Returns the gate-kind index.
     #[must_use]
-    pub fn gate_index(&self) -> &GateKindIndex {
+    pub const fn gate_index(&self) -> &GateKindIndex {
         &self.gate_index
     }
 
@@ -902,10 +897,7 @@ impl CompiledPattern {
 
     /// Returns one operation's metadata.
     #[must_use]
-    pub fn operation(
-        &self,
-        index: usize,
-    ) -> Option<PatternOperationMetadata> {
+    pub fn operation(&self, index: usize) -> Option<PatternOperationMetadata> {
         self.operations.get(index).copied()
     }
 
@@ -939,8 +931,7 @@ impl CompiledPattern {
             let count = self
                 .gate_index
                 .get(operation.gate)
-                .map(|entry| entry.count)
-                .unwrap_or(usize::MAX);
+                .map_or(usize::MAX, |entry| entry.count);
 
             match best {
                 None => {
@@ -948,10 +939,7 @@ impl CompiledPattern {
                 }
 
                 Some((best_index, best_count)) => {
-                    if count < best_count
-                        || (count == best_count
-                            && operation.index < best_index)
-                    {
+                    if count < best_count || (count == best_count && operation.index < best_index) {
                         best = Some((operation.index, count));
                     }
                 }
@@ -1011,10 +999,11 @@ impl PatternView {
     }
 
     /// Validates the pattern with explicit limits.
-    pub fn validate(
-        self,
-        limits: PatternLimits,
-    ) -> PatternResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatternError`] when validation finds a violated invariant.
+    pub fn validate(self, limits: PatternLimits) -> PatternResult<()> {
         validate_rule_pattern(self.pattern, limits)
     }
 
@@ -1022,10 +1011,11 @@ impl PatternView {
     ///
     /// The pattern is validated first so callers never accidentally assign a
     /// stable identity to structurally invalid data.
-    pub fn fingerprint(
-        self,
-        limits: PatternLimits,
-    ) -> PatternResult<PatternFingerprint> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PatternError`] when `validate` fails.
+    pub fn fingerprint(self, limits: PatternLimits) -> PatternResult<PatternFingerprint> {
         self.validate(limits)?;
         Ok(fingerprint_rule_pattern(self.pattern))
     }
@@ -1036,28 +1026,37 @@ impl PatternView {
 // =============================================================================
 
 /// Validates a declarative rule pattern using default compiler limits.
-pub fn validate(
-    pattern: RulePattern,
-) -> PatternResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when validation finds a violated invariant.
+pub fn validate(pattern: RulePattern) -> PatternResult<()> {
     validate_with_limits(pattern, PatternLimits::default())
 }
 
 /// Validates a declarative rule pattern with explicit limits.
-pub fn validate_with_limits(
-    pattern: RulePattern,
-    limits: PatternLimits,
-) -> PatternResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when validation finds a violated invariant.
+pub fn validate_with_limits(pattern: RulePattern, limits: PatternLimits) -> PatternResult<()> {
     validate_rule_pattern(pattern, limits)
 }
 
 /// Compiles a declarative rule pattern using default compiler limits.
-pub fn compile(
-    pattern: RulePattern,
-) -> PatternResult<CompiledPattern> {
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when the input violates this function's preconditions.
+pub fn compile(pattern: RulePattern) -> PatternResult<CompiledPattern> {
     CompiledPattern::compile_default(pattern)
 }
 
 /// Compiles a declarative rule pattern with explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when the input violates this function's preconditions.
 pub fn compile_with_limits(
     pattern: RulePattern,
     limits: PatternLimits,
@@ -1070,20 +1069,28 @@ pub fn compile_with_limits(
 ///
 /// This is appropriate for trusted generated rule sets when the surrounding
 /// compiler already owns resource limits.
-pub fn compile_unlimited(
-    pattern: RulePattern,
-) -> PatternResult<CompiledPattern> {
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when the input violates this function's preconditions.
+pub fn compile_unlimited(pattern: RulePattern) -> PatternResult<CompiledPattern> {
     CompiledPattern::compile_unlimited(pattern)
 }
 
 /// Calculates a deterministic fingerprint after validation.
-pub fn fingerprint(
-    pattern: RulePattern,
-) -> PatternResult<PatternFingerprint> {
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when the input violates this function's preconditions.
+pub fn fingerprint(pattern: RulePattern) -> PatternResult<PatternFingerprint> {
     fingerprint_with_limits(pattern, PatternLimits::default())
 }
 
 /// Calculates a deterministic fingerprint using explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`PatternError`] when `validate_rule_pattern` fails.
 pub fn fingerprint_with_limits(
     pattern: RulePattern,
     limits: PatternLimits,
@@ -1096,10 +1103,7 @@ pub fn fingerprint_with_limits(
 // Internal validation
 // =============================================================================
 
-fn validate_rule_pattern(
-    pattern: RulePattern,
-    limits: PatternLimits,
-) -> PatternResult<()> {
+fn validate_rule_pattern(pattern: RulePattern, limits: PatternLimits) -> PatternResult<()> {
     let operation_count = pattern.operations.len();
 
     if operation_count == 0 {
@@ -1142,9 +1146,7 @@ fn validate_rule_pattern(
     let mut required_qubit_slots = 0usize;
     let mut required_parameter_slots = 0usize;
 
-    for (operation_index, operation) in
-        pattern.operations.iter().enumerate()
-    {
+    for (operation_index, operation) in pattern.operations.iter().enumerate() {
         validate_operation(
             operation_index,
             operation,
@@ -1168,14 +1170,8 @@ fn validate_rule_pattern(
             }
         }
 
-        if let Some(constraint) =
-            operation.parameter_constraint
-        {
-            validate_parameter_constraint(
-                operation_index,
-                constraint,
-                pattern.parameter_slots,
-            )?;
+        if let Some(constraint) = operation.parameter_constraint {
+            validate_parameter_constraint(operation_index, constraint, pattern.parameter_slots)?;
         }
     }
 
@@ -1213,8 +1209,7 @@ fn validate_operation(
         });
     }
 
-    let expected_parameters =
-        operation.gate.parameter_count();
+    let expected_parameters = operation.gate.parameter_count();
 
     if expected_parameters != operation.parameters.len() {
         return Err(PatternError::ParameterArityMismatch {
@@ -1225,9 +1220,7 @@ fn validate_operation(
         });
     }
 
-    for (left_index, left) in
-        operation.qubits.iter().enumerate()
-    {
+    for (left_index, left) in operation.qubits.iter().enumerate() {
         let left_value = left.index();
 
         if usize::from(left_value) >= declared_qubit_slots {
@@ -1238,9 +1231,7 @@ fn validate_operation(
             });
         }
 
-        for right in
-            operation.qubits.iter().skip(left_index + 1)
-        {
+        for right in operation.qubits.iter().skip(left_index + 1) {
             if left == right {
                 return Err(PatternError::DuplicateQubitSlot {
                     operation: operation_index,
@@ -1251,9 +1242,7 @@ fn validate_operation(
     }
 
     for slot in operation.parameters {
-        if usize::from(slot.index())
-            >= declared_parameter_slots
-        {
+        if usize::from(slot.index()) >= declared_parameter_slots {
             return Err(PatternError::InvalidParameterSlot {
                 operation: operation_index,
                 slot: slot.index(),
@@ -1262,19 +1251,17 @@ fn validate_operation(
         }
     }
 
-    if let Some(constraint) =
-        operation.parameter_constraint
-    {
-        validate_parameter_constraint(
-            operation_index,
-            constraint,
-            declared_parameter_slots,
-        )?;
+    if let Some(constraint) = operation.parameter_constraint {
+        validate_parameter_constraint(operation_index, constraint, declared_parameter_slots)?;
     }
 
     Ok(())
 }
 
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
 fn validate_parameter_constraint(
     operation_index: usize,
     constraint: ParameterConstraint,
@@ -1284,65 +1271,30 @@ fn validate_parameter_constraint(
         ParameterConstraint::Any => {}
 
         ParameterConstraint::Zero(slot) => {
-            validate_constraint_slot(
-                operation_index,
-                slot,
-                declared_parameter_slots,
-            )?;
+            validate_constraint_slot(operation_index, slot, declared_parameter_slots)?;
         }
 
-        ParameterConstraint::Constant {
-            slot,
-            value,
-        } => {
-            validate_constraint_slot(
-                operation_index,
-                slot,
-                declared_parameter_slots,
-            )?;
+        ParameterConstraint::Constant { slot, value } => {
+            validate_constraint_slot(operation_index, slot, declared_parameter_slots)?;
 
             if !value.is_finite() {
-                return Err(
-                    PatternError::NonFiniteConstraint {
-                        operation: operation_index,
-                        value,
-                    },
-                );
+                return Err(PatternError::NonFiniteConstraint {
+                    operation: operation_index,
+                    value,
+                });
             }
         }
 
-        ParameterConstraint::Equal {
-            left,
-            right,
-        } => {
-            validate_constraint_slot(
-                operation_index,
-                left,
-                declared_parameter_slots,
-            )?;
+        ParameterConstraint::Equal { left, right } => {
+            validate_constraint_slot(operation_index, left, declared_parameter_slots)?;
 
-            validate_constraint_slot(
-                operation_index,
-                right,
-                declared_parameter_slots,
-            )?;
+            validate_constraint_slot(operation_index, right, declared_parameter_slots)?;
         }
 
-        ParameterConstraint::NegationPair {
-            left,
-            right,
-        } => {
-            validate_constraint_slot(
-                operation_index,
-                left,
-                declared_parameter_slots,
-            )?;
+        ParameterConstraint::NegationPair { left, right } => {
+            validate_constraint_slot(operation_index, left, declared_parameter_slots)?;
 
-            validate_constraint_slot(
-                operation_index,
-                right,
-                declared_parameter_slots,
-            )?;
+            validate_constraint_slot(operation_index, right, declared_parameter_slots)?;
         }
     }
 
@@ -1354,9 +1306,7 @@ fn validate_constraint_slot(
     slot: ParameterSlot,
     declared_parameter_slots: usize,
 ) -> PatternResult<()> {
-    if usize::from(slot.index())
-        >= declared_parameter_slots
-    {
+    if usize::from(slot.index()) >= declared_parameter_slots {
         return Err(PatternError::InvalidParameterConstraint {
             operation: operation_index,
         });
@@ -1369,9 +1319,7 @@ fn validate_constraint_slot(
 // Statistics
 // =============================================================================
 
-fn calculate_statistics(
-    pattern: RulePattern,
-) -> PatternStatistics {
+fn calculate_statistics(pattern: RulePattern) -> PatternStatistics {
     let mut qubit_references = 0usize;
     let mut parameter_references = 0usize;
     let mut constrained_operations = 0usize;
@@ -1382,28 +1330,21 @@ fn calculate_statistics(
     let mut gate_kinds = Vec::<GateKind>::new();
 
     for operation in pattern.operations {
-        qubit_references = qubit_references
-            .saturating_add(operation.qubits.len());
+        qubit_references = qubit_references.saturating_add(operation.qubits.len());
 
-        parameter_references = parameter_references
-            .saturating_add(operation.parameters.len());
+        parameter_references = parameter_references.saturating_add(operation.parameters.len());
 
         if operation.parameter_constraint.is_some() {
-            constrained_operations =
-                constrained_operations.saturating_add(1);
+            constrained_operations = constrained_operations.saturating_add(1);
         }
 
         if operation.gate.is_parameterized() {
-            parameterized_operations =
-                parameterized_operations.saturating_add(1);
+            parameterized_operations = parameterized_operations.saturating_add(1);
         }
 
-        maximum_operand_arity =
-            maximum_operand_arity.max(operation.qubits.len());
+        maximum_operand_arity = maximum_operand_arity.max(operation.qubits.len());
 
-        maximum_parameter_arity =
-            maximum_parameter_arity
-                .max(operation.parameters.len());
+        maximum_parameter_arity = maximum_parameter_arity.max(operation.parameters.len());
 
         if !gate_kinds.contains(&operation.gate) {
             gate_kinds.push(operation.gate);
@@ -1428,21 +1369,15 @@ fn calculate_statistics(
 // Gate-kind indexing
 // =============================================================================
 
-fn build_gate_index(
-    pattern: RulePattern,
-) -> GateKindIndex {
-    let mut entries =
-        Vec::<GateKindOccurrence>::new();
+fn build_gate_index(pattern: RulePattern) -> GateKindIndex {
+    let mut entries = Vec::<GateKindOccurrence>::new();
 
-    for (operation_index, operation) in
-        pattern.operations.iter().enumerate()
-    {
+    for (operation_index, operation) in pattern.operations.iter().enumerate() {
         if let Some(entry) = entries
             .iter_mut()
             .find(|entry| entry.gate == operation.gate)
         {
-            entry.count =
-                entry.count.saturating_add(1);
+            entry.count = entry.count.saturating_add(1);
         } else {
             entries.push(GateKindOccurrence {
                 gate: operation.gate,
@@ -1452,9 +1387,7 @@ fn build_gate_index(
         }
     }
 
-    entries.sort_by_key(|entry| {
-        gate_kind_rank(entry.gate)
-    });
+    entries.sort_by_key(|entry| gate_kind_rank(entry.gate));
 
     entries.shrink_to_fit();
 
@@ -1506,28 +1439,19 @@ const fn gate_kind_rank(gate: GateKind) -> u16 {
 // Operation metadata
 // =============================================================================
 
-fn build_operation_metadata(
-    pattern: RulePattern,
-) -> Vec<PatternOperationMetadata> {
-    let mut operations =
-        Vec::with_capacity(pattern.operations.len());
+fn build_operation_metadata(pattern: RulePattern) -> Vec<PatternOperationMetadata> {
+    let mut operations = Vec::with_capacity(pattern.operations.len());
 
-    for (index, operation) in
-        pattern.operations.iter().enumerate()
-    {
+    for (index, operation) in pattern.operations.iter().enumerate() {
         operations.push(PatternOperationMetadata {
             index,
             gate: operation.gate,
             qubit_arity: operation.qubits.len(),
             parameter_arity: operation.parameters.len(),
-            has_parameter_constraint:
-                operation.parameter_constraint.is_some(),
-            is_parameterized:
-                operation.gate.is_parameterized(),
-            first_qubit_slot:
-                operation.qubits.first().copied(),
-            first_parameter_slot:
-                operation.parameters.first().copied(),
+            has_parameter_constraint: operation.parameter_constraint.is_some(),
+            is_parameterized: operation.gate.is_parameterized(),
+            first_qubit_slot: operation.qubits.first().copied(),
+            first_parameter_slot: operation.parameters.first().copied(),
         });
     }
 
@@ -1538,49 +1462,31 @@ fn build_operation_metadata(
 // Deterministic fingerprint
 // =============================================================================
 
-fn fingerprint_rule_pattern(
-    pattern: RulePattern,
-) -> PatternFingerprint {
-    let mut hasher =
-        StablePatternHasher::new();
+fn fingerprint_rule_pattern(pattern: RulePattern) -> PatternFingerprint {
+    let mut hasher = StablePatternHasher::new();
 
-    hasher.write_u64(
-        pattern.qubit_slots as u64
-    );
+    hasher.write_u64(pattern.qubit_slots as u64);
 
-    hasher.write_u64(
-        pattern.parameter_slots as u64
-    );
+    hasher.write_u64(pattern.parameter_slots as u64);
 
-    hasher.write_u64(
-        pattern.operations.len() as u64
-    );
+    hasher.write_u64(pattern.operations.len() as u64);
 
     for operation in pattern.operations {
-        hasher.write_u16(
-            gate_kind_rank(operation.gate)
-        );
+        hasher.write_u16(gate_kind_rank(operation.gate));
 
-        hasher.write_u64(
-            operation.qubits.len() as u64
-        );
+        hasher.write_u64(operation.qubits.len() as u64);
 
         for slot in operation.qubits {
             hasher.write_u16(slot.index());
         }
 
-        hasher.write_u64(
-            operation.parameters.len() as u64
-        );
+        hasher.write_u64(operation.parameters.len() as u64);
 
         for slot in operation.parameters {
             hasher.write_u16(slot.index());
         }
 
-        write_parameter_constraint(
-            &mut hasher,
-            operation.parameter_constraint,
-        );
+        write_parameter_constraint(&mut hasher, operation.parameter_constraint);
     }
 
     PatternFingerprint(hasher.finish())
@@ -1604,28 +1510,19 @@ fn write_parameter_constraint(
             hasher.write_u16(slot.index());
         }
 
-        Some(ParameterConstraint::Constant {
-            slot,
-            value,
-        }) => {
+        Some(ParameterConstraint::Constant { slot, value }) => {
             hasher.write_byte(3);
             hasher.write_u16(slot.index());
             hasher.write_u64(value.to_bits());
         }
 
-        Some(ParameterConstraint::Equal {
-            left,
-            right,
-        }) => {
+        Some(ParameterConstraint::Equal { left, right }) => {
             hasher.write_byte(4);
             hasher.write_u16(left.index());
             hasher.write_u16(right.index());
         }
 
-        Some(ParameterConstraint::NegationPair {
-            left,
-            right,
-        }) => {
+        Some(ParameterConstraint::NegationPair { left, right }) => {
             hasher.write_byte(5);
             hasher.write_u16(left.index());
             hasher.write_u16(right.index());
@@ -1652,30 +1549,20 @@ impl StablePatternHasher {
     }
 
     #[inline]
-    fn write_byte(
-        &mut self,
-        value: u8,
-    ) {
+    fn write_byte(&mut self, value: u8) {
         self.state ^= u64::from(value);
-        self.state =
-            self.state.wrapping_mul(FNV_PRIME);
+        self.state = self.state.wrapping_mul(FNV_PRIME);
     }
 
     #[inline]
-    fn write_u16(
-        &mut self,
-        value: u16,
-    ) {
+    fn write_u16(&mut self, value: u16) {
         for byte in value.to_le_bytes() {
             self.write_byte(byte);
         }
     }
 
     #[inline]
-    fn write_u64(
-        &mut self,
-        value: u64,
-    ) {
+    fn write_u64(&mut self, value: u64) {
         for byte in value.to_le_bytes() {
             self.write_byte(byte);
         }
@@ -1697,21 +1584,14 @@ impl StablePatternHasher {
 /// This does not perform semantic circuit equivalence checking. It only checks
 /// whether the pattern descriptions themselves are structurally identical.
 #[must_use]
-pub fn structurally_equal(
-    left: RulePattern,
-    right: RulePattern,
-) -> bool {
+pub fn structurally_equal(left: RulePattern, right: RulePattern) -> bool {
     left == right
 }
 
 /// Returns whether two compiled patterns have identical structural content.
 #[must_use]
-pub fn compiled_structurally_equal(
-    left: &CompiledPattern,
-    right: &CompiledPattern,
-) -> bool {
-    left.fingerprint == right.fingerprint
-        && left.rule_pattern == right.rule_pattern
+pub fn compiled_structurally_equal(left: &CompiledPattern, right: &CompiledPattern) -> bool {
+    left.fingerprint == right.fingerprint && left.rule_pattern == right.rule_pattern
 }
 
 // =============================================================================
@@ -1724,19 +1604,13 @@ pub fn compiled_structurally_equal(
 ///
 /// The value is saturated at `usize::MAX` rather than overflowing.
 #[must_use]
-pub fn reference_count(
-    pattern: RulePattern,
-) -> usize {
+pub fn reference_count(pattern: RulePattern) -> usize {
     let mut total = 0usize;
 
     for operation in pattern.operations {
-        total = total.saturating_add(
-            operation.qubits.len(),
-        );
+        total = total.saturating_add(operation.qubits.len());
 
-        total = total.saturating_add(
-            operation.parameters.len(),
-        );
+        total = total.saturating_add(operation.parameters.len());
     }
 
     total
@@ -1757,124 +1631,53 @@ mod tests {
     const P1: ParameterSlot = ParameterSlot::new(1);
 
     const H_PATTERN_OPERATION: PatternOperation =
-        PatternOperation::new(
-            GateKind::H,
-            &[Q0],
-            &[],
-            None,
-        );
+        PatternOperation::new(GateKind::H, &[Q0], &[], None);
 
-    const XX_PATTERN_OPERATIONS: &[PatternOperation] =
-        &[
-            PatternOperation::new(
-                GateKind::X,
-                &[Q0],
-                &[],
-                None,
-            ),
-            PatternOperation::new(
-                GateKind::X,
-                &[Q0],
-                &[],
-                None,
-            ),
-        ];
+    const XX_PATTERN_OPERATIONS: &[PatternOperation] = &[
+        PatternOperation::new(GateKind::X, &[Q0], &[], None),
+        PatternOperation::new(GateKind::X, &[Q0], &[], None),
+    ];
 
-    const ROTATION_PATTERN_OPERATIONS: &[PatternOperation] =
-        &[
-            PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[P0],
-                None,
-            ),
-            PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[P1],
-                None,
-            ),
-        ];
+    const ROTATION_PATTERN_OPERATIONS: &[PatternOperation] = &[
+        PatternOperation::new(GateKind::RZ, &[Q0], &[P0], None),
+        PatternOperation::new(GateKind::RZ, &[Q0], &[P1], None),
+    ];
 
-    const CX_PATTERN_OPERATIONS: &[PatternOperation] =
-        &[
-            PatternOperation::new(
-                GateKind::CX,
-                &[Q0, Q1],
-                &[],
-                None,
-            ),
-            PatternOperation::new(
-                GateKind::CX,
-                &[Q0, Q1],
-                &[],
-                None,
-            ),
-        ];
+    const CX_PATTERN_OPERATIONS: &[PatternOperation] = &[
+        PatternOperation::new(GateKind::CX, &[Q0, Q1], &[], None),
+        PatternOperation::new(GateKind::CX, &[Q0, Q1], &[], None),
+    ];
 
     #[test]
     fn validates_single_gate_pattern() {
-        let pattern = RulePattern::new(
-            &[H_PATTERN_OPERATION],
-            1,
-            0,
-        );
+        let pattern = RulePattern::new(&[H_PATTERN_OPERATION], 1, 0);
 
-        validate(pattern)
-            .expect("single-gate pattern should validate");
+        validate(pattern).expect("single-gate pattern should validate");
     }
 
     #[test]
     fn compiles_single_gate_pattern() {
-        let pattern = RulePattern::new(
-            &[H_PATTERN_OPERATION],
-            1,
-            0,
-        );
+        let pattern = RulePattern::new(&[H_PATTERN_OPERATION], 1, 0);
 
-        let compiled =
-            compile(pattern)
-                .expect("pattern should compile");
+        let compiled = compile(pattern).expect("pattern should compile");
 
         assert_eq!(compiled.len(), 1);
-        assert_eq!(
-            compiled.statistics().qubit_slots,
-            1
-        );
-        assert_eq!(
-            compiled.statistics().parameter_slots,
-            0
-        );
-        assert_eq!(
-            compiled.anchor_gate(),
-            Some(GateKind::H)
-        );
+        assert_eq!(compiled.statistics().qubit_slots, 1);
+        assert_eq!(compiled.statistics().parameter_slots, 0);
+        assert_eq!(compiled.anchor_gate(), Some(GateKind::H));
     }
 
     #[test]
     fn validates_two_qubit_pattern() {
-        let pattern = RulePattern::new(
-            CX_PATTERN_OPERATIONS,
-            2,
-            0,
-        );
+        let pattern = RulePattern::new(CX_PATTERN_OPERATIONS, 2, 0);
 
-        validate(pattern)
-            .expect("CX pattern should validate");
+        validate(pattern).expect("CX pattern should validate");
 
-        let compiled =
-            compile(pattern)
-                .expect("CX pattern should compile");
+        let compiled = compile(pattern).expect("CX pattern should compile");
 
-        assert_eq!(
-            compiled.statistics().operations,
-            2
-        );
+        assert_eq!(compiled.statistics().operations, 2);
 
-        assert_eq!(
-            compiled.statistics().maximum_operand_arity,
-            2
-        );
+        assert_eq!(compiled.statistics().maximum_operand_arity, 2);
 
         assert_eq!(
             compiled
@@ -1887,61 +1690,36 @@ mod tests {
 
     #[test]
     fn validates_parameterized_pattern() {
-        let pattern = RulePattern::new(
-            ROTATION_PATTERN_OPERATIONS,
-            1,
-            2,
-        );
+        let pattern = RulePattern::new(ROTATION_PATTERN_OPERATIONS, 1, 2);
 
-        validate(pattern)
-            .expect(
-                "parameterized pattern should validate",
-            );
+        validate(pattern).expect("parameterized pattern should validate");
 
-        let compiled =
-            compile(pattern)
-                .expect(
-                    "parameterized pattern should compile",
-                );
+        let compiled = compile(pattern).expect("parameterized pattern should compile");
 
-        assert_eq!(
-            compiled.statistics().parameter_slots,
-            2
-        );
+        assert_eq!(compiled.statistics().parameter_slots, 2);
 
-        assert_eq!(
-            compiled.statistics().parameter_references,
-            2
-        );
+        assert_eq!(compiled.statistics().parameter_references, 2);
 
-        assert!(
-            compiled.statistics().is_parameterized()
-        );
+        assert!(compiled.statistics().is_parameterized());
     }
 
     #[test]
     fn rejects_empty_pattern() {
-        let pattern =
-            RulePattern::new(&[], 0, 0);
+        let pattern = RulePattern::new(&[], 0, 0);
 
-        assert_eq!(
-            validate(pattern),
-            Err(PatternError::EmptyPattern)
-        );
+        assert_eq!(validate(pattern), Err(PatternError::EmptyPattern));
     }
 
     #[test]
     fn rejects_invalid_qubit_slot() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::H,
-                &[QubitSlot::new(1)],
-                &[],
-                None,
-            )];
+        const OPERATIONS: &[PatternOperation] = &[PatternOperation::new(
+            GateKind::H,
+            &[QubitSlot::new(1)],
+            &[],
+            None,
+        )];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
         assert!(matches!(
             validate(pattern),
@@ -1955,41 +1733,27 @@ mod tests {
 
     #[test]
     fn rejects_invalid_parameter_slot() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[P1],
-                None,
-            )];
+        const OPERATIONS: &[PatternOperation] =
+            &[PatternOperation::new(GateKind::RZ, &[Q0], &[P1], None)];
 
-        let pattern =
-            RulePattern::new(operations, 1, 1);
+        let pattern = RulePattern::new(OPERATIONS, 1, 1);
 
         assert!(matches!(
             validate(pattern),
-            Err(
-                PatternError::InvalidParameterSlot {
-                    operation: 0,
-                    slot: 1,
-                    declared: 1,
-                }
-            )
+            Err(PatternError::InvalidParameterSlot {
+                operation: 0,
+                slot: 1,
+                declared: 1,
+            })
         ));
     }
 
     #[test]
     fn rejects_duplicate_qubit_slot() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::CX,
-                &[Q0, Q0],
-                &[],
-                None,
-            )];
+        const OPERATIONS: &[PatternOperation] =
+            &[PatternOperation::new(GateKind::CX, &[Q0, Q0], &[], None)];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
         assert!(matches!(
             validate(pattern),
@@ -2002,16 +1766,10 @@ mod tests {
 
     #[test]
     fn rejects_wrong_parameter_arity() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[],
-                None,
-            )];
+        const OPERATIONS: &[PatternOperation] =
+            &[PatternOperation::new(GateKind::RZ, &[Q0], &[], None)];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
         assert!(matches!(
             validate(pattern),
@@ -2026,16 +1784,10 @@ mod tests {
 
     #[test]
     fn rejects_wrong_operand_arity() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::CX,
-                &[Q0],
-                &[],
-                None,
-            )];
+        const OPERATIONS: &[PatternOperation] =
+            &[PatternOperation::new(GateKind::CX, &[Q0], &[], None)];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
         assert!(matches!(
             validate(pattern),
@@ -2050,328 +1802,184 @@ mod tests {
 
     #[test]
     fn rejects_parameter_constraint_outside_namespace() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[P0],
-                Some(
-                    ParameterConstraint::Equal {
-                        left: P0,
-                        right: P1,
-                    },
-                ),
-            )];
+        const OPERATIONS: &[PatternOperation] = &[PatternOperation::new(
+            GateKind::RZ,
+            &[Q0],
+            &[P0],
+            Some(ParameterConstraint::Equal {
+                left: P0,
+                right: P1,
+            }),
+        )];
 
-        let pattern =
-            RulePattern::new(operations, 1, 1);
+        let pattern = RulePattern::new(OPERATIONS, 1, 1);
 
         assert!(matches!(
             validate(pattern),
-            Err(
-                PatternError::InvalidParameterConstraint {
-                    operation: 0
-                }
-            )
+            Err(PatternError::InvalidParameterConstraint { operation: 0 })
         ));
     }
 
     #[test]
     fn rejects_non_finite_constant_constraint() {
-        let operations: &[PatternOperation] =
-            &[PatternOperation::new(
-                GateKind::RZ,
-                &[Q0],
-                &[P0],
-                Some(
-                    ParameterConstraint::Constant {
-                        slot: P0,
-                        value: f64::NAN,
-                    },
-                ),
-            )];
+        const OPERATIONS: &[PatternOperation] = &[PatternOperation::new(
+            GateKind::RZ,
+            &[Q0],
+            &[P0],
+            Some(ParameterConstraint::Constant {
+                slot: P0,
+                value: f64::NAN,
+            }),
+        )];
 
-        let pattern =
-            RulePattern::new(operations, 1, 1);
+        let pattern = RulePattern::new(OPERATIONS, 1, 1);
 
         assert!(matches!(
             validate(pattern),
-            Err(PatternError::NonFiniteConstraint {
-                operation: 0,
-                ..
-            })
+            Err(PatternError::NonFiniteConstraint { operation: 0, .. })
         ));
     }
 
     #[test]
     fn respects_operation_limit() {
-        let pattern = RulePattern::new(
-            XX_PATTERN_OPERATIONS,
-            1,
-            0,
-        );
+        let pattern = RulePattern::new(XX_PATTERN_OPERATIONS, 1, 0);
 
-        let limits =
-            PatternLimits::new(1, 0, 0);
+        let limits = PatternLimits::new(1, 0, 0);
 
         assert!(matches!(
-            validate_with_limits(
-                pattern,
-                limits
-            ),
-            Err(
-                PatternError::OperationLimitExceeded {
-                    limit: 1,
-                    actual: 2,
-                }
-            )
+            validate_with_limits(pattern, limits),
+            Err(PatternError::OperationLimitExceeded {
+                limit: 1,
+                actual: 2,
+            })
         ));
     }
 
     #[test]
     fn respects_qubit_slot_limit() {
-        let pattern = RulePattern::new(
-            CX_PATTERN_OPERATIONS,
-            2,
-            0,
-        );
+        let pattern = RulePattern::new(CX_PATTERN_OPERATIONS, 2, 0);
 
-        let limits =
-            PatternLimits::new(0, 1, 0);
+        let limits = PatternLimits::new(0, 1, 0);
 
         assert!(matches!(
-            validate_with_limits(
-                pattern,
-                limits
-            ),
-            Err(
-                PatternError::QubitSlotLimitExceeded {
-                    limit: 1,
-                    actual: 2,
-                }
-            )
+            validate_with_limits(pattern, limits),
+            Err(PatternError::QubitSlotLimitExceeded {
+                limit: 1,
+                actual: 2,
+            })
         ));
     }
 
     #[test]
     fn respects_parameter_slot_limit() {
-        let pattern = RulePattern::new(
-            ROTATION_PATTERN_OPERATIONS,
-            1,
-            2,
-        );
+        let pattern = RulePattern::new(ROTATION_PATTERN_OPERATIONS, 1, 2);
 
-        let limits =
-            PatternLimits::new(0, 0, 1);
+        let limits = PatternLimits::new(0, 0, 1);
 
         assert!(matches!(
-            validate_with_limits(
-                pattern,
-                limits
-            ),
-            Err(
-                PatternError::ParameterSlotLimitExceeded {
-                    limit: 1,
-                    actual: 2,
-                }
-            )
+            validate_with_limits(pattern, limits),
+            Err(PatternError::ParameterSlotLimitExceeded {
+                limit: 1,
+                actual: 2,
+            })
         ));
     }
 
     #[test]
     fn fingerprint_is_deterministic() {
-        let pattern = RulePattern::new(
-            XX_PATTERN_OPERATIONS,
-            1,
-            0,
-        );
+        let pattern = RulePattern::new(XX_PATTERN_OPERATIONS, 1, 0);
 
-        let first =
-            fingerprint(pattern)
-                .expect("fingerprint should succeed");
+        let first = fingerprint(pattern).expect("fingerprint should succeed");
 
-        let second =
-            fingerprint(pattern)
-                .expect("fingerprint should succeed");
+        let second = fingerprint(pattern).expect("fingerprint should succeed");
 
         assert_eq!(first, second);
-        assert_eq!(
-            first.pattern_id().value(),
-            first.value()
-        );
+        assert_eq!(first.pattern_id().value(), first.value());
     }
 
     #[test]
     fn different_patterns_have_different_structural_fingerprints() {
-        let h_pattern =
-            RulePattern::new(
-                &[H_PATTERN_OPERATION],
-                1,
-                0,
-            );
+        const X_OPERATIONS: &[PatternOperation] =
+            &[PatternOperation::new(GateKind::X, &[Q0], &[], None)];
 
-        let x_pattern =
-            RulePattern::new(
-                &[PatternOperation::new(
-                    GateKind::X,
-                    &[Q0],
-                    &[],
-                    None,
-                )],
-                1,
-                0,
-            );
+        let h_pattern = RulePattern::new(&[H_PATTERN_OPERATION], 1, 0);
 
-        let h =
-            fingerprint(h_pattern)
-                .expect("fingerprint should succeed");
+        let x_pattern = RulePattern::new(X_OPERATIONS, 1, 0);
 
-        let x =
-            fingerprint(x_pattern)
-                .expect("fingerprint should succeed");
+        let h = fingerprint(h_pattern).expect("fingerprint should succeed");
+
+        let x = fingerprint(x_pattern).expect("fingerprint should succeed");
 
         assert_ne!(h, x);
     }
 
     #[test]
     fn structural_equality_is_not_semantic_equivalence() {
-        let first = RulePattern::new(
-            XX_PATTERN_OPERATIONS,
-            1,
-            0,
-        );
+        let first = RulePattern::new(XX_PATTERN_OPERATIONS, 1, 0);
 
-        let second = RulePattern::new(
-            XX_PATTERN_OPERATIONS,
-            1,
-            0,
-        );
+        let second = RulePattern::new(XX_PATTERN_OPERATIONS, 1, 0);
 
-        assert!(structurally_equal(
-            first,
-            second
-        ));
+        assert!(structurally_equal(first, second));
     }
 
     #[test]
     fn gate_kind_index_is_deterministic() {
-        let operations: &[PatternOperation] =
-            &[
-                PatternOperation::new(
-                    GateKind::Z,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-                PatternOperation::new(
-                    GateKind::H,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-                PatternOperation::new(
-                    GateKind::Z,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-            ];
+        const OPERATIONS: &[PatternOperation] = &[
+            PatternOperation::new(GateKind::Z, &[Q0], &[], None),
+            PatternOperation::new(GateKind::H, &[Q0], &[], None),
+            PatternOperation::new(GateKind::Z, &[Q0], &[], None),
+        ];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
-        let compiled =
-            compile(pattern)
-                .expect("pattern should compile");
+        let compiled = compile(pattern).expect("pattern should compile");
 
-        let entries =
-            compiled.gate_index().entries();
+        let entries = compiled.gate_index().entries();
 
+        // Entries follow `GateKind`'s order, in which Z comes before H.
         assert_eq!(entries.len(), 2);
-        assert_eq!(entries[0].gate, GateKind::H);
-        assert_eq!(entries[1].gate, GateKind::Z);
-        assert_eq!(entries[1].count, 2);
+        assert_eq!(entries[0].gate, GateKind::Z);
+        assert_eq!(entries[0].count, 2);
+        assert_eq!(entries[1].gate, GateKind::H);
     }
 
     #[test]
     fn rare_gate_is_selected_as_anchor() {
-        let operations: &[PatternOperation] =
-            &[
-                PatternOperation::new(
-                    GateKind::H,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-                PatternOperation::new(
-                    GateKind::H,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-                PatternOperation::new(
-                    GateKind::T,
-                    &[Q0],
-                    &[],
-                    None,
-                ),
-            ];
+        const OPERATIONS: &[PatternOperation] = &[
+            PatternOperation::new(GateKind::H, &[Q0], &[], None),
+            PatternOperation::new(GateKind::H, &[Q0], &[], None),
+            PatternOperation::new(GateKind::T, &[Q0], &[], None),
+        ];
 
-        let pattern =
-            RulePattern::new(operations, 1, 0);
+        let pattern = RulePattern::new(OPERATIONS, 1, 0);
 
-        let compiled =
-            compile(pattern)
-                .expect("pattern should compile");
+        let compiled = compile(pattern).expect("pattern should compile");
 
-        assert_eq!(
-            compiled.anchor_operation(),
-            Some(2)
-        );
+        assert_eq!(compiled.anchor_operation(), Some(2));
 
-        assert_eq!(
-            compiled.anchor_gate(),
-            Some(GateKind::T)
-        );
+        assert_eq!(compiled.anchor_gate(), Some(GateKind::T));
     }
 
     #[test]
     fn reference_count_is_saturating() {
-        let pattern = RulePattern::new(
-            ROTATION_PATTERN_OPERATIONS,
-            1,
-            2,
-        );
+        let pattern = RulePattern::new(ROTATION_PATTERN_OPERATIONS, 1, 2);
 
-        assert_eq!(
-            reference_count(pattern),
-            4
-        );
+        assert_eq!(reference_count(pattern), 4);
     }
 
     #[test]
     fn pattern_view_validates_and_fingerprints() {
-        let pattern =
-            RulePattern::new(
-                XX_PATTERN_OPERATIONS,
-                1,
-                0,
-            );
+        let pattern = RulePattern::new(XX_PATTERN_OPERATIONS, 1, 0);
 
-        let view =
-            PatternView::new(pattern);
+        let view = PatternView::new(pattern);
 
         assert_eq!(view.len(), 2);
 
-        view.validate(
-            PatternLimits::unlimited(),
-        )
-        .expect("view validation should succeed");
+        view.validate(PatternLimits::unlimited())
+            .expect("view validation should succeed");
 
         let fingerprint = view
-            .fingerprint(
-                PatternLimits::unlimited(),
-            )
+            .fingerprint(PatternLimits::unlimited())
             .expect("fingerprint should succeed");
 
         assert_ne!(fingerprint.value(), 0);
@@ -2379,18 +1987,9 @@ mod tests {
 
     #[test]
     fn unlimited_compilation_accepts_large_declared_limits() {
-        let pattern =
-            RulePattern::new(
-                &[H_PATTERN_OPERATION],
-                1,
-                0,
-            );
+        let pattern = RulePattern::new(&[H_PATTERN_OPERATION], 1, 0);
 
-        let compiled =
-            compile_unlimited(pattern)
-                .expect(
-                    "unlimited compilation should succeed",
-                );
+        let compiled = compile_unlimited(pattern).expect("unlimited compilation should succeed");
 
         assert_eq!(compiled.len(), 1);
     }

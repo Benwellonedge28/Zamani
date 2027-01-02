@@ -126,12 +126,11 @@
 //!
 //! # Serialization
 //!
-//! `NodeId` deliberately uses a primitive integer representation so that it
-//! can be serialized by the enclosing AST serialization layer without
-//! requiring this module to depend on a particular serialization framework.
+//! `NodeId` serializes through serde as a plain `u64`, and deserializing
+//! rejects zero, so a deserialized ID always satisfies the non-zero rule.
 //!
 //! The AST serialization layer is responsible for recording its schema
-//! version and validating serialized IDs.
+//! version.
 //!
 //! # Rust compatibility
 //!
@@ -139,7 +138,6 @@
 //!
 //! This file uses only stable standard-library facilities and contains no
 //! `unsafe` code.
-//! ```
 
 use core::fmt;
 use core::num::NonZeroU64;
@@ -170,7 +168,10 @@ const FIRST_NODE_ID: u64 = 1;
 ///
 /// Persistent cross-compilation identities belong to a separate layer and
 /// should not be conflated with AST node identity.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64", into = "u64")]
 pub struct NodeId(NonZeroU64);
 
 impl NodeId {
@@ -179,6 +180,7 @@ impl NodeId {
     /// Returns `None` for zero because zero is reserved as the invalid/unset
     /// representation.
     #[inline]
+    #[must_use]
     pub const fn new(value: u64) -> Option<Self> {
         match NonZeroU64::new(value) {
             Some(value) => Some(Self(value)),
@@ -188,6 +190,7 @@ impl NodeId {
 
     /// Creates the first valid node ID.
     #[inline]
+    #[must_use]
     pub const fn first() -> Self {
         // SAFETY: FIRST_NODE_ID is a compile-time constant equal to one.
         //
@@ -210,12 +213,14 @@ impl NodeId {
     ///
     /// It must not be interpreted as a memory address or hardware identity.
     #[inline]
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0.get()
     }
 
     /// Returns whether this ID is the first valid AST node ID.
     #[inline]
+    #[must_use]
     pub const fn is_first(self) -> bool {
         self.get() == FIRST_NODE_ID
     }
@@ -228,6 +233,7 @@ impl NodeId {
     /// Production compilers should treat exhaustion as an allocation failure,
     /// not wrap around and silently reuse an existing identity.
     #[inline]
+    #[must_use]
     pub const fn checked_next(self) -> Option<Self> {
         match self.get().checked_add(1) {
             Some(value) => match NonZeroU64::new(value) {
@@ -245,6 +251,7 @@ impl NodeId {
     /// `u64` and therefore does not inherit the address-space width of the
     /// compilation host.
     #[inline]
+    #[must_use]
     pub fn try_as_usize(self) -> Option<usize> {
         usize::try_from(self.get()).ok()
     }
@@ -263,10 +270,7 @@ impl Default for NodeId {
 
 impl fmt::Debug for NodeId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        formatter
-            .debug_tuple("NodeId")
-            .field(&self.get())
-            .finish()
+        formatter.debug_tuple("NodeId").field(&self.get()).finish()
     }
 }
 
@@ -363,7 +367,7 @@ impl std::error::Error for NodeIdAllocationError {}
 /// # Example
 ///
 /// ```
-/// use zamani::frontend::ast::node::node_id::NodeIdAllocator;
+/// use zamani_compiler::frontend::ast::node::node_id::NodeIdAllocator;
 ///
 /// let mut allocator = NodeIdAllocator::new();
 ///
@@ -378,12 +382,16 @@ impl std::error::Error for NodeIdAllocationError {}
 /// type itself deliberately has no dependency on the enclosing crate layout.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeIdAllocator {
+    /// The next ID to hand out, or `0` once `u64::MAX` has been handed out.
+    ///
+    /// Zero is never a valid ID, so it doubles as the exhausted state.
     next: u64,
 }
 
 impl NodeIdAllocator {
     /// Creates a deterministic allocator beginning with [`NodeId::first`].
     #[inline]
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             next: FIRST_NODE_ID,
@@ -397,10 +405,9 @@ impl NodeIdAllocator {
     /// This constructor is useful for deterministic construction of
     /// independently allocated AST fragments.
     #[inline]
-    pub fn starting_at(first: NodeId) -> Self {
-        Self {
-            next: first.get(),
-        }
+    #[must_use]
+    pub const fn starting_at(first: NodeId) -> Self {
+        Self { next: first.get() }
     }
 
     /// Creates an allocator from a raw starting value.
@@ -408,6 +415,10 @@ impl NodeIdAllocator {
     /// This is the checked counterpart to `starting_at` and is convenient for
     /// deserialization or compiler infrastructure that stores allocator state
     /// as an integer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeIdParseError`] when `first` is zero.
     #[inline]
     pub fn try_starting_at(first: u64) -> Result<Self, NodeIdParseError> {
         NodeId::try_from(first).map(Self::starting_at)
@@ -416,14 +427,17 @@ impl NodeIdAllocator {
     /// Allocates the next deterministic node ID.
     ///
     /// Allocation is monotonic and never wraps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeIdAllocationError`] when the ID space is exhausted.
     #[inline]
     pub fn allocate(&mut self) -> Result<NodeId, NodeIdAllocationError> {
         let id = NodeId::new(self.next).ok_or(NodeIdAllocationError::Exhausted)?;
 
-        self.next = match self.next.checked_add(1) {
-            Some(next) => next,
-            None => u64::MAX,
-        };
+        // After `u64::MAX` the allocator is exhausted. Saturating here would
+        // hand out `u64::MAX` a second time.
+        self.next = self.next.checked_add(1).unwrap_or(0);
 
         Ok(id)
     }
@@ -437,11 +451,12 @@ impl NodeIdAllocator {
     ///
     /// The operation is atomic with respect to this allocator: if the entire
     /// requested range cannot be represented, the allocator is left unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NodeIdAllocationError`] when the range would run past the last ID. A `count` of zero returns an empty range.
     #[inline]
-    pub fn allocate_range(
-        &mut self,
-        count: u64,
-    ) -> Result<NodeIdRange, NodeIdAllocationError> {
+    pub fn allocate_range(&mut self, count: u64) -> Result<NodeIdRange, NodeIdAllocationError> {
         if count == 0 {
             return Ok(NodeIdRange::empty());
         }
@@ -456,9 +471,7 @@ impl NodeIdAllocator {
         // The next allocation after the requested range must also be
         // representable.  If the range ends at u64::MAX, this allocator is
         // exhausted after the range, which is a valid state.
-        self.next = end_value
-            .checked_add(1)
-            .unwrap_or(u64::MAX);
+        self.next = end_value.checked_add(1).unwrap_or(0);
 
         Ok(NodeIdRange {
             start,
@@ -471,7 +484,8 @@ impl NodeIdAllocator {
     ///
     /// Returns `None` after exhaustion.
     #[inline]
-    pub fn peek(&self) -> Option<NodeId> {
+    #[must_use]
+    pub const fn peek(&self) -> Option<NodeId> {
         NodeId::new(self.next)
     }
 
@@ -483,16 +497,24 @@ impl NodeIdAllocator {
     /// The result is checked because the allocator can represent the terminal
     /// exhausted state.
     #[inline]
-    pub fn allocated_count(&self) -> u64 {
-        self.next.saturating_sub(FIRST_NODE_ID)
+    #[must_use]
+    pub const fn allocated_count(&self) -> u64 {
+        if self.next == 0 {
+            u64::MAX
+        } else {
+            self.next - FIRST_NODE_ID
+        }
     }
 
     /// Returns the allocator's next raw numeric value.
+    ///
+    /// The value is `0` once the allocator is exhausted.
     ///
     /// This method exists for deterministic serialization of compiler
     /// construction state.  The surrounding serialization layer must version
     /// that representation.
     #[inline]
+    #[must_use]
     pub const fn next_raw(&self) -> u64 {
         self.next
     }
@@ -532,6 +554,7 @@ impl NodeIdRange {
     ///
     /// Returns `None` for an empty range.
     #[inline]
+    #[must_use]
     pub const fn start(&self) -> Option<NodeId> {
         if self.count == 0 {
             None
@@ -544,6 +567,7 @@ impl NodeIdRange {
     ///
     /// Returns `None` for an empty range.
     #[inline]
+    #[must_use]
     pub const fn end(&self) -> Option<NodeId> {
         if self.count == 0 {
             None
@@ -554,12 +578,14 @@ impl NodeIdRange {
 
     /// Returns the number of IDs represented by the range.
     #[inline]
+    #[must_use]
     pub const fn len(&self) -> u64 {
         self.count
     }
 
     /// Returns whether the range contains no IDs.
     #[inline]
+    #[must_use]
     pub const fn is_empty(&self) -> bool {
         self.count == 0
     }
@@ -569,11 +595,21 @@ impl NodeIdRange {
     /// The iterator is lazy and therefore does not allocate storage
     /// proportional to the range size.
     #[inline]
-    pub fn iter(&self) -> NodeIdRangeIter {
+    #[must_use]
+    pub const fn iter(&self) -> NodeIdRangeIter {
         NodeIdRangeIter {
             next: self.start(),
             remaining: self.count,
         }
+    }
+}
+
+impl IntoIterator for &NodeIdRange {
+    type Item = NodeId;
+    type IntoIter = NodeIdRangeIter;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
     }
 }
 
@@ -611,10 +647,7 @@ impl Iterator for NodeIdRangeIter {
     fn size_hint(&self) -> (usize, Option<usize>) {
         let remaining = self.remaining;
 
-        match usize::try_from(remaining) {
-            Ok(value) => (value, Some(value)),
-            Err(_) => (usize::MAX, None),
-        }
+        usize::try_from(remaining).map_or((usize::MAX, None), |value| (value, Some(value)))
     }
 }
 
@@ -643,6 +676,7 @@ pub struct NodeIdCheckpoint {
 impl NodeIdCheckpoint {
     /// Returns the raw allocator position represented by this checkpoint.
     #[inline]
+    #[must_use]
     pub const fn next_raw(self) -> u64 {
         self.next
     }
@@ -651,6 +685,7 @@ impl NodeIdCheckpoint {
 impl NodeIdAllocator {
     /// Creates a checkpoint of the current allocation state.
     #[inline]
+    #[must_use]
     pub const fn checkpoint(&self) -> NodeIdCheckpoint {
         NodeIdCheckpoint { next: self.next }
     }
@@ -663,7 +698,7 @@ impl NodeIdAllocator {
     /// This method is intentionally explicit because reusing IDs that are
     /// already present in a live AST would violate AST identity uniqueness.
     #[inline]
-    pub fn restore(&mut self, checkpoint: NodeIdCheckpoint) {
+    pub const fn restore(&mut self, checkpoint: NodeIdCheckpoint) {
         self.next = checkpoint.next;
     }
 }
@@ -675,10 +710,7 @@ mod tests {
     #[test]
     fn zero_is_not_a_valid_node_id() {
         assert_eq!(NodeId::new(0), None);
-        assert!(matches!(
-            NodeId::try_from(0),
-            Err(NodeIdParseError::Zero)
-        ));
+        assert!(matches!(NodeId::try_from(0), Err(NodeIdParseError::Zero)));
     }
 
     #[test]
@@ -690,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn IDs_are_deterministic() {
+    fn ids_are_deterministic() {
         let mut left = NodeIdAllocator::new();
         let mut right = NodeIdAllocator::new();
 
@@ -700,7 +732,7 @@ mod tests {
     }
 
     #[test]
-    fn IDs_are_monotonic() {
+    fn ids_are_monotonic() {
         let mut allocator = NodeIdAllocator::new();
 
         let first = allocator.allocate().expect("first ID");
@@ -783,10 +815,7 @@ mod tests {
 
     #[test]
     fn zero_text_is_rejected() {
-        assert!(matches!(
-            "0".parse::<NodeId>(),
-            Err(NodeIdParseError::Zero)
-        ));
+        assert!(matches!("0".parse::<NodeId>(), Err(NodeIdParseError::Zero)));
     }
 
     #[test]
@@ -802,7 +831,10 @@ mod tests {
         let id = NodeId::new(u64::MAX - 1).expect("valid ID");
 
         assert_eq!(id.checked_next().expect("next").get(), u64::MAX);
-        assert_eq!(NodeId::new(u64::MAX).expect("valid ID").checked_next(), None);
+        assert_eq!(
+            NodeId::new(u64::MAX).expect("valid ID").checked_next(),
+            None
+        );
     }
 
     #[test]
@@ -920,5 +952,20 @@ mod tests {
         // The module intentionally constructs NonZeroU64 values through
         // checked constructors and contains no unsafe blocks.
         assert_eq!(NodeId::first().get(), 1);
+    }
+
+    #[test]
+    fn the_last_id_is_handed_out_once() {
+        let mut allocator = NodeIdAllocator::starting_at(NodeId::new(u64::MAX).expect("non-zero"));
+
+        assert_eq!(allocator.allocate().map(NodeId::get), Ok(u64::MAX));
+        assert_eq!(allocator.allocate(), Err(NodeIdAllocationError::Exhausted));
+        assert_eq!(allocator.peek(), None);
+        assert_eq!(allocator.allocated_count(), u64::MAX);
+
+        let mut ranged = NodeIdAllocator::starting_at(NodeId::new(u64::MAX - 1).expect("non-zero"));
+
+        assert!(ranged.allocate_range(2).is_ok());
+        assert_eq!(ranged.allocate(), Err(NodeIdAllocationError::Exhausted));
     }
 }

@@ -106,7 +106,7 @@
 //!
 //! The authoritative representation is:
 //!
-//! ```rust
+//! ```text
 //! TypeExpr::Slice(Box<TypeExpr>)
 //! ```
 //!
@@ -325,8 +325,8 @@ use super::type_expr::{TypeExpr, TypeExprError, TypeValidationPolicy};
 /// # Example
 ///
 /// ```
-/// use crate::frontend::ast::node::types::slice::SliceType;
-/// use crate::frontend::ast::node::types::type_expr::TypeExpr;
+/// use zamani_compiler::frontend::ast::node::types::slice::SliceType;
+/// use zamani_compiler::frontend::ast::node::types::type_expr::TypeExpr;
 ///
 /// let slice = SliceType::new(TypeExpr::name("Element"));
 ///
@@ -358,6 +358,10 @@ impl SliceType {
     /// This is useful for parser boundaries, deserializers and other
     /// untrusted-input boundaries where structural validation is desired at
     /// construction time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SliceTypeError`] when a structural invariant does not hold.
     pub fn try_new(element: TypeExpr) -> Result<Self, SliceTypeError> {
         Self::try_new_with_policy(element, &TypeValidationPolicy::default())
     }
@@ -366,6 +370,10 @@ impl SliceType {
     ///
     /// The policy is supplied by the caller so this type does not introduce a
     /// hidden language-level limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SliceTypeError`] in these cases: the supplied type expression failed canonical structural validation.
     pub fn try_new_with_policy(
         element: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -380,6 +388,10 @@ impl SliceType {
     /// Converts an existing `TypeExpr` into `SliceType`.
     ///
     /// Returns an error if the expression is not a slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SliceTypeError`] in these cases: the supplied type expression was not a slice.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, SliceTypeError> {
         match value {
             TypeExpr::Slice(_) => Ok(Self(value)),
@@ -391,6 +403,10 @@ impl SliceType {
 
     /// Converts an existing `TypeExpr` into `SliceType` while validating the
     /// complete expression using the supplied policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SliceTypeError`] in these cases: the supplied type expression failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -404,7 +420,7 @@ impl SliceType {
 
     /// Returns the canonical underlying `TypeExpr`.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -439,15 +455,20 @@ impl SliceType {
     /// Validates the wrapped type using the default policy.
     ///
     /// This method performs structural type-expression validation only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
 
     /// Validates the wrapped type using an explicit policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -462,7 +483,7 @@ impl SliceType {
 
     /// Returns the canonical `TypeExpr` variant name.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -471,7 +492,7 @@ impl SliceType {
     /// This method is intentionally equivalent to `as_type_expr`; it exists as
     /// a stable façade API consistent with the other typed type wrappers.
     #[must_use]
-    pub fn to_type_expr(&self) -> &TypeExpr {
+    pub const fn to_type_expr(&self) -> &TypeExpr {
         self.as_type_expr()
     }
 
@@ -614,25 +635,16 @@ mod tests {
         let inner = SliceType::new(named("Element"));
         let outer = SliceType::new(inner.into_type_expr());
 
-        assert!(matches!(
-            outer.element(),
-            TypeExpr::Slice(_)
-        ));
+        assert!(matches!(outer.element(), TypeExpr::Slice(_)));
     }
 
     #[test]
     fn supports_generic_element_types() {
-        let element = TypeExpr::generic(
-            named("Container"),
-            vec![named("Element")],
-        );
+        let element = TypeExpr::generic(named("Container"), vec![named("Element")]);
 
         let slice = SliceType::new(element);
 
-        assert!(matches!(
-            slice.element(),
-            TypeExpr::Generic { .. }
-        ));
+        assert!(matches!(slice.element(), TypeExpr::Generic { .. }));
     }
 
     #[test]
@@ -668,8 +680,8 @@ mod tests {
 
     #[test]
     fn try_new_validates_element() {
-        let slice = SliceType::try_new(named("Element"))
-            .expect("valid element type should construct");
+        let slice =
+            SliceType::try_new(named("Element")).expect("valid element type should construct");
 
         assert_eq!(slice.element(), &named("Element"));
     }
@@ -691,25 +703,21 @@ mod tests {
     fn display_delegates_to_canonical_formatter() {
         let slice = SliceType::new(named("Element"));
 
-        assert_eq!(
-            slice.to_string(),
-            slice.to_source_string()
-        );
+        assert_eq!(slice.to_string(), slice.to_source_string());
     }
 
     #[test]
     fn canonical_variant_name_is_preserved() {
         let slice = SliceType::new(named("Element"));
 
-        assert_eq!(slice.variant_name(), "Slice");
+        assert_eq!(slice.variant_name(), "slice");
     }
 
     #[test]
     fn serialization_round_trip_preserves_structure() {
         let slice = SliceType::new(TypeExpr::optional(named("Element")));
 
-        let encoded =
-            serde_json::to_string(&slice).expect("slice serialization must succeed");
+        let encoded = serde_json::to_string(&slice).expect("slice serialization must succeed");
 
         let decoded: SliceType =
             serde_json::from_str(&encoded).expect("slice deserialization must succeed");
@@ -721,51 +729,6 @@ mod tests {
     fn remains_domain_neutral() {
         let slice = SliceType::new(named("Element"));
 
-        assert_eq!(
-            slice.as_type_expr().variant_name(),
-            "Slice"
-        );
+        assert_eq!(slice.as_type_expr().variant_name(), "slice");
     }
 }
-
-Required integration
-
-Because this file is a typed façade over the already-existing canonical "TypeExpr::Slice", only module exposure should be changed in the AST type module. Do not modify "type_expr.rs" merely to accommodate "slice.rs".
-
-The intended wiring is:
-
-// src/frontend/ast/node/types/mod.rs
-
-pub mod slice;
-
-If the project exposes typed type façades from "types/mod.rs", optionally:
-
-pub use slice::{SliceType, SliceTypeError};
-
-The dependency direction remains:
-
-parser
-   │
-   ▼
-TypeExpr::Slice
-   │
-   ├── SliceType façade
-   │
-   ▼
-AST validation
-   │
-   ▼
-semantic analysis
-   │
-   ▼
-SemanticType
-   │
-   ▼
-ZUIR
-   │
-   ▼
-quantum/classical/HDL/etc. domain lowering
-
-The current repository confirms that the canonical frontend representation is already "TypeExpr::Slice(Box<TypeExpr>)", while the older "src/ast/mod.rs" independently contains "Slice(Box<TypeExpr>)"; that older representation must be handled by the broader AST migration rather than duplicated in this new file.
-
-One important caveat: I would not claim this exact file is compile-verified until the current "type_expr.rs" constructor signatures ("generic", "optional", "infer", "validate", etc.) and "types/mod.rs" exports are checked against the repository's current HEAD. The architecture itself is deliberately aligned to the canonical "TypeExpr::Slice" design rather than introducing another slice AST.

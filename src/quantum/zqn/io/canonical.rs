@@ -444,11 +444,13 @@ impl CanonicalLimits {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> Result<(), CanonicalError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CanonicalError`] in these cases: the caller supplied an invalid resource policy.
+    pub const fn validate(self) -> Result<(), CanonicalError> {
         if self.max_nodes == 0 {
-            return Err(CanonicalError::InvalidLimits {
-                field: "max_nodes",
-            });
+            return Err(CanonicalError::InvalidLimits { field: "max_nodes" });
         }
 
         if self.max_object_members == 0 {
@@ -571,38 +573,23 @@ impl fmt::Display for CanonicalError {
             Self::InvalidLimits { field } => {
                 write!(formatter, "invalid canonicalization limit `{field}`")
             }
-            Self::NodeLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::NodeLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "canonicalization node limit exceeded: {requested} > {maximum}"
             ),
-            Self::ObjectMemberLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::ObjectMemberLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "canonicalization object-member limit exceeded: {requested} > {maximum}"
             ),
-            Self::ArrayElementLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::ArrayElementLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "canonicalization array-element limit exceeded: {requested} > {maximum}"
             ),
-            Self::StringLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::StringLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "canonicalization string limit exceeded: {requested} > {maximum}"
             ),
-            Self::NestingLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::NestingLimitExceeded { requested, maximum } => write!(
                 formatter,
                 "canonicalization nesting limit exceeded: {requested} > {maximum}"
             ),
@@ -655,15 +642,17 @@ pub fn canonicalize_value(value: Value) -> Value {
             Value::Object(canonical)
         }
 
-        Value::Array(values) => {
-            Value::Array(values.into_iter().map(canonicalize_value).collect())
-        }
+        Value::Array(values) => Value::Array(values.into_iter().map(canonicalize_value).collect()),
 
         scalar => scalar,
     }
 }
 
 /// Canonicalizes a JSON value while enforcing explicit resource limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `validate` fails.
 pub fn canonicalize_value_with_limits(
     value: Value,
     limits: CanonicalLimits,
@@ -681,9 +670,7 @@ fn canonicalize_inner(
 ) -> Result<Value, CanonicalError> {
     let current_depth = depth
         .checked_add(1)
-        .ok_or(CanonicalError::CounterOverflow {
-            counter: "depth",
-        })?;
+        .ok_or(CanonicalError::CounterOverflow { counter: "depth" })?;
 
     if current_depth > state.limits.max_nesting_depth {
         return Err(CanonicalError::NestingLimitExceeded {
@@ -717,8 +704,7 @@ fn canonicalize_inner(
             for (key, value) in entries {
                 check_string_len(&key, state.limits.max_string_bytes)?;
 
-                let canonical_value =
-                    canonicalize_inner(value, current_depth, state)?;
+                let canonical_value = canonicalize_inner(value, current_depth, state)?;
 
                 canonical.insert(key, canonical_value);
             }
@@ -742,11 +728,7 @@ fn canonicalize_inner(
             let mut canonical = Vec::with_capacity(values.len());
 
             for value in values {
-                canonical.push(canonicalize_inner(
-                    value,
-                    current_depth,
-                    state,
-                )?);
+                canonical.push(canonicalize_inner(value, current_depth, state)?);
             }
 
             Ok(Value::Array(canonical))
@@ -762,10 +744,9 @@ fn canonicalize_inner(
 }
 
 fn check_string_len(string: &str, maximum: u64) -> Result<(), CanonicalError> {
-    let length =
-        u64::try_from(string.len()).map_err(|_| CanonicalError::CounterOverflow {
-            counter: "string_bytes",
-        })?;
+    let length = u64::try_from(string.len()).map_err(|_| CanonicalError::CounterOverflow {
+        counter: "string_bytes",
+    })?;
 
     if length > maximum {
         return Err(CanonicalError::StringLimitExceeded {
@@ -783,7 +764,7 @@ struct TraversalState {
 }
 
 impl TraversalState {
-    fn new(limits: CanonicalLimits) -> Self {
+    const fn new(limits: CanonicalLimits) -> Self {
         Self { limits, nodes: 0 }
     }
 
@@ -791,9 +772,7 @@ impl TraversalState {
         self.nodes = self
             .nodes
             .checked_add(1)
-            .ok_or(CanonicalError::CounterOverflow {
-                counter: "nodes",
-            })?;
+            .ok_or(CanonicalError::CounterOverflow { counter: "nodes" })?;
 
         if self.nodes > self.limits.max_nodes {
             return Err(CanonicalError::NodeLimitExceeded {
@@ -813,22 +792,26 @@ impl TraversalState {
 /// Converts any Serde-serializable value into a canonical JSON value.
 ///
 /// This is the main generic entry point for semantic ZQN objects.
-pub fn to_canonical_value<T>(
-    value: &T,
-) -> Result<Value, CanonicalError>
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: serde could not convert a value into JSON; or when `to_value` fails.
+pub fn to_canonical_value<T>(value: &T) -> Result<Value, CanonicalError>
 where
     T: Serialize,
 {
-    let json = serde_json::to_value(value).map_err(|error| {
-        CanonicalError::JsonSerialization {
-            message: error.to_string(),
-        }
+    let json = serde_json::to_value(value).map_err(|error| CanonicalError::JsonSerialization {
+        message: error.to_string(),
     })?;
 
     Ok(canonicalize_value(json))
 }
 
 /// Converts a Serde value into a canonical JSON value under explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: serde could not convert a value into JSON; or when `to_value` fails.
 pub fn to_canonical_value_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -836,10 +819,8 @@ pub fn to_canonical_value_with_limits<T>(
 where
     T: Serialize,
 {
-    let json = serde_json::to_value(value).map_err(|error| {
-        CanonicalError::JsonSerialization {
-            message: error.to_string(),
-        }
+    let json = serde_json::to_value(value).map_err(|error| CanonicalError::JsonSerialization {
+        message: error.to_string(),
     })?;
 
     canonicalize_value_with_limits(json, limits)
@@ -849,22 +830,26 @@ where
 ///
 /// The resulting bytes are the canonical semantic payload used by
 /// `serialization.rs`.
-pub fn serialize_canonical<T>(
-    value: &T,
-) -> Result<Vec<u8>, CanonicalError>
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; or when `to_canonical_value` fails.
+pub fn serialize_canonical<T>(value: &T) -> Result<Vec<u8>, CanonicalError>
 where
     T: Serialize,
 {
     let canonical = to_canonical_value(value)?;
 
-    serde_json::to_vec(&canonical).map_err(|error| {
-        CanonicalError::JsonEncoding {
-            message: error.to_string(),
-        }
+    serde_json::to_vec(&canonical).map_err(|error| CanonicalError::JsonEncoding {
+        message: error.to_string(),
     })
 }
 
 /// Returns canonical compact JSON bytes under explicit limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; or when `to_canonical_value_with_limits` fails.
 pub fn serialize_canonical_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -874,10 +859,8 @@ where
 {
     let canonical = to_canonical_value_with_limits(value, limits)?;
 
-    serde_json::to_vec(&canonical).map_err(|error| {
-        CanonicalError::JsonEncoding {
-            message: error.to_string(),
-        }
+    serde_json::to_vec(&canonical).map_err(|error| CanonicalError::JsonEncoding {
+        message: error.to_string(),
     })
 }
 
@@ -897,9 +880,11 @@ pub fn digest_bytes(bytes: &[u8]) -> [u8; DIGEST_LEN] {
 }
 
 /// Computes the SHA-256 digest of a canonical JSON value.
-pub fn canonical_digest<T>(
-    value: &T,
-) -> Result<[u8; DIGEST_LEN], CanonicalError>
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical` fails.
+pub fn canonical_digest<T>(value: &T) -> Result<[u8; DIGEST_LEN], CanonicalError>
 where
     T: Serialize,
 {
@@ -908,6 +893,10 @@ where
 }
 
 /// Computes the digest of a value using explicit canonicalization limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical_with_limits` fails.
 pub fn canonical_digest_with_limits<T>(
     value: &T,
     limits: CanonicalLimits,
@@ -928,17 +917,23 @@ where
 /// This function does not silently rewrite the input.
 ///
 /// A JSON document is accepted only when:
-//!
-//! 1. it is valid JSON;
-//! 2. its semantic value can be canonicalized;
-//! 3. re-encoding the canonical value produces exactly the supplied bytes.
-pub fn validate_canonical_bytes(
-    bytes: &[u8],
-) -> Result<(), CanonicalError> {
+///
+/// 1. it is valid JSON;
+/// 2. its semantic value can be canonicalized;
+/// 3. re-encoding the canonical value produces exactly the supplied bytes.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when validation finds a violated invariant.
+pub fn validate_canonical_bytes(bytes: &[u8]) -> Result<(), CanonicalError> {
     validate_canonical_bytes_with_limits(bytes, CanonicalLimits::unbounded())
 }
 
 /// Validates canonical JSON bytes under explicit resource limits.
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] in these cases: JSON could not be encoded as canonical bytes; supplied bytes are valid JSON but are not canonical ZQN JSON; or when `validate`, `from_slice`, `canonicalize_value_with_limits` or `to_vec` fails.
 pub fn validate_canonical_bytes_with_limits(
     bytes: &[u8],
     limits: CanonicalLimits,
@@ -981,10 +976,11 @@ pub fn is_canonical_bytes(bytes: &[u8]) -> bool {
 ///
 /// This does not claim mathematical equivalence of arbitrary quantum objects.
 /// It only establishes equality of their canonical serialized representation.
-pub fn canonical_eq<T, U>(
-    left: &T,
-    right: &U,
-) -> Result<bool, CanonicalError>
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `serialize_canonical` fails.
+pub fn canonical_eq<T, U>(left: &T, right: &U) -> Result<bool, CanonicalError>
 where
     T: Serialize,
     U: Serialize,
@@ -1000,10 +996,11 @@ where
 /// This is useful for artifact identity but should not be used as a substitute
 /// for byte comparison when cryptographic collision resistance is not an
 /// acceptable assumption for the caller.
-pub fn canonical_digest_eq<T, U>(
-    left: &T,
-    right: &U,
-) -> Result<bool, CanonicalError>
+///
+/// # Errors
+///
+/// Returns a [`CanonicalError`] when `canonical_digest` fails.
+pub fn canonical_digest_eq<T, U>(left: &T, right: &U) -> Result<bool, CanonicalError>
 where
     T: Serialize,
     U: Serialize,
@@ -1030,13 +1027,9 @@ mod tests {
             "m": 3
         });
 
-        let bytes =
-            serialize_canonical(&value).expect("canonical serialization must succeed");
+        let bytes = serialize_canonical(&value).expect("canonical serialization must succeed");
 
-        assert_eq!(
-            bytes,
-            br#"{"a":2,"m":3,"z":1}"#
-        );
+        assert_eq!(bytes, br#"{"a":2,"m":3,"z":1}"#);
     }
 
     #[test]
@@ -1048,13 +1041,9 @@ mod tests {
             }
         });
 
-        let bytes =
-            serialize_canonical(&value).expect("canonical serialization must succeed");
+        let bytes = serialize_canonical(&value).expect("canonical serialization must succeed");
 
-        assert_eq!(
-            bytes,
-            br#"{"outer":{"a":2,"z":1}}"#
-        );
+        assert_eq!(bytes, br#"{"outer":{"a":2,"z":1}}"#);
     }
 
     #[test]
@@ -1063,13 +1052,9 @@ mod tests {
             "values": [3, 1, 2]
         });
 
-        let bytes =
-            serialize_canonical(&value).expect("canonical serialization must succeed");
+        let bytes = serialize_canonical(&value).expect("canonical serialization must succeed");
 
-        assert_eq!(
-            bytes,
-            br#"{"values":[3,1,2]}"#
-        );
+        assert_eq!(bytes, br#"{"values":[3,1,2]}"#);
     }
 
     #[test]
@@ -1082,11 +1067,9 @@ mod tests {
             "a": [3, 2, 1]
         });
 
-        let first =
-            canonicalize_value(value.clone());
+        let first = canonicalize_value(value);
 
-        let second =
-            canonicalize_value(first.clone());
+        let second = canonicalize_value(first.clone());
 
         assert_eq!(first, second);
     }
@@ -1102,11 +1085,9 @@ mod tests {
             }
         });
 
-        let first =
-            serialize_canonical(&value).expect("first serialization must succeed");
+        let first = serialize_canonical(&value).expect("first serialization must succeed");
 
-        let second =
-            serialize_canonical(&value).expect("second serialization must succeed");
+        let second = serialize_canonical(&value).expect("second serialization must succeed");
 
         assert_eq!(first, second);
     }
@@ -1118,11 +1099,9 @@ mod tests {
             "a": 2
         });
 
-        let first =
-            canonical_digest(&value).expect("digest must succeed");
+        let first = canonical_digest(&value).expect("digest must succeed");
 
-        let second =
-            canonical_digest(&value).expect("digest must succeed");
+        let second = canonical_digest(&value).expect("digest must succeed");
 
         assert_eq!(first, second);
     }
@@ -1162,9 +1141,7 @@ mod tests {
     fn canonical_bytes_validate() {
         let bytes = br#"{"a":1,"b":{"c":2}}"#;
 
-        assert!(
-            validate_canonical_bytes(bytes).is_ok()
-        );
+        assert!(validate_canonical_bytes(bytes).is_ok());
     }
 
     #[test]
@@ -1211,16 +1188,9 @@ mod tests {
             }
         });
 
-        let limits = CanonicalLimits::new(
-            2,
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-        );
+        let limits = CanonicalLimits::new(2, u64::MAX, u64::MAX, u64::MAX, u64::MAX);
 
-        let result =
-            canonicalize_value_with_limits(value, limits);
+        let result = canonicalize_value_with_limits(value, limits);
 
         assert!(matches!(
             result,
@@ -1236,16 +1206,9 @@ mod tests {
             "c": 3
         });
 
-        let limits = CanonicalLimits::new(
-            u64::MAX,
-            2,
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-        );
+        let limits = CanonicalLimits::new(u64::MAX, 2, u64::MAX, u64::MAX, u64::MAX);
 
-        let result =
-            canonicalize_value_with_limits(value, limits);
+        let result = canonicalize_value_with_limits(value, limits);
 
         assert!(matches!(
             result,
@@ -1257,16 +1220,9 @@ mod tests {
     fn array_limit_is_enforced() {
         let value = json!([1, 2, 3]);
 
-        let limits = CanonicalLimits::new(
-            u64::MAX,
-            u64::MAX,
-            2,
-            u64::MAX,
-            u64::MAX,
-        );
+        let limits = CanonicalLimits::new(u64::MAX, u64::MAX, 2, u64::MAX, u64::MAX);
 
-        let result =
-            canonicalize_value_with_limits(value, limits);
+        let result = canonicalize_value_with_limits(value, limits);
 
         assert!(matches!(
             result,
@@ -1280,16 +1236,9 @@ mod tests {
             "value": "abcdef"
         });
 
-        let limits = CanonicalLimits::new(
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-            3,
-            u64::MAX,
-        );
+        let limits = CanonicalLimits::new(u64::MAX, u64::MAX, u64::MAX, 3, u64::MAX);
 
-        let result =
-            canonicalize_value_with_limits(value, limits);
+        let result = canonicalize_value_with_limits(value, limits);
 
         assert!(matches!(
             result,
@@ -1307,16 +1256,9 @@ mod tests {
             }
         });
 
-        let limits = CanonicalLimits::new(
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-            u64::MAX,
-            2,
-        );
+        let limits = CanonicalLimits::new(u64::MAX, u64::MAX, u64::MAX, u64::MAX, 2);
 
-        let result =
-            canonicalize_value_with_limits(value, limits);
+        let result = canonicalize_value_with_limits(value, limits);
 
         assert!(matches!(
             result,
@@ -1332,14 +1274,9 @@ mod tests {
         value.insert("a", 2_u64);
         value.insert("m", 3_u64);
 
-        let bytes =
-            serialize_canonical(&value)
-                .expect("BTreeMap serialization must succeed");
+        let bytes = serialize_canonical(&value).expect("BTreeMap serialization must succeed");
 
-        assert_eq!(
-            bytes,
-            br#"{"a":2,"m":3,"z":1}"#
-        );
+        assert_eq!(bytes, br#"{"a":2,"m":3,"z":1}"#);
     }
 
     #[derive(Debug, Serialize)]
@@ -1357,14 +1294,9 @@ mod tests {
             nested: vec![3, 2, 1],
         };
 
-        let bytes =
-            serialize_canonical(&value)
-                .expect("Serde value must serialize");
+        let bytes = serialize_canonical(&value).expect("Serde value must serialize");
 
-        assert_eq!(
-            bytes,
-            br#"{"a":20,"nested":[3,2,1],"z":10}"#
-        );
+        assert_eq!(bytes, br#"{"a":20,"nested":[3,2,1],"z":10}"#);
     }
 
     #[test]
@@ -1379,10 +1311,7 @@ mod tests {
             "b": 2
         });
 
-        assert!(
-            canonical_eq(&first, &second)
-                .expect("canonical equality must succeed")
-        );
+        assert!(canonical_eq(&first, &second).expect("canonical equality must succeed"));
     }
 
     #[test]
@@ -1397,10 +1326,7 @@ mod tests {
             "b": 2
         });
 
-        assert!(
-            canonical_digest_eq(&first, &second)
-                .expect("digest equality must succeed")
-        );
+        assert!(canonical_digest_eq(&first, &second).expect("digest equality must succeed"));
     }
 
     #[test]

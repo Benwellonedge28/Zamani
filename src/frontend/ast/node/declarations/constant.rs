@@ -622,12 +622,7 @@ impl Constant {
         }
 
         Ok(Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Constant),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Constant), span, metadata),
             name,
             type_annotation,
             initializer,
@@ -645,6 +640,10 @@ impl Constant {
     ///
     /// The source span and node identity remain explicit inputs so the
     /// constructor never silently manufactures source information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -680,10 +679,11 @@ impl Constant {
     ///
     /// This performs only the local non-empty-name invariant. Lexical
     /// identifier validity remains the parser's responsibility.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), ConstantError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a constant must have a non-empty source name.
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), ConstantError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -697,20 +697,20 @@ impl Constant {
     /// Returns the optional explicit type-expression node.
     #[inline]
     #[must_use]
-    pub fn type_annotation(&self) -> Option<NodeId> {
+    pub const fn type_annotation(&self) -> Option<NodeId> {
         self.type_annotation
     }
 
     /// Sets or replaces the explicit type-expression node.
     #[inline]
-    pub fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
+    pub const fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
         self.type_annotation = type_annotation;
     }
 
     /// Returns the initializer expression node.
     #[inline]
     #[must_use]
-    pub fn initializer(&self) -> NodeId {
+    pub const fn initializer(&self) -> NodeId {
         self.initializer
     }
 
@@ -718,20 +718,20 @@ impl Constant {
     ///
     /// This method does not evaluate or semantically validate the expression.
     #[inline]
-    pub fn set_initializer(&mut self, initializer: NodeId) {
+    pub const fn set_initializer(&mut self, initializer: NodeId) {
         self.initializer = initializer;
     }
 
     /// Returns the optional visibility node.
     #[inline]
     #[must_use]
-    pub fn visibility(&self) -> Option<NodeId> {
+    pub const fn visibility(&self) -> Option<NodeId> {
         self.visibility
     }
 
     /// Sets or clears the source-level visibility node.
     #[inline]
-    pub fn set_visibility(&mut self, visibility: Option<NodeId>) {
+    pub const fn set_visibility(&mut self, visibility: Option<NodeId>) {
         self.visibility = visibility;
     }
 
@@ -890,9 +890,9 @@ impl Constant {
     #[inline]
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.type_annotation.is_some() as usize
+        usize::from(self.type_annotation.is_some())
             + 1
-            + self.visibility.is_some() as usize
+            + usize::from(self.visibility.is_some())
             + self.generics.len()
             + self.modifiers.len()
             + self.attributes.len()
@@ -907,6 +907,10 @@ impl Constant {
     /// the complete AST graph/store is outside this type's ownership.
     ///
     /// Cross-node validation must be performed by the AST validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstantError`] in these cases: a constant must have a non-empty source name; the supplied node kind was not the native constant kind.
     pub fn validate_structure(&self) -> Result<(), ConstantError> {
         if self.name.is_empty() {
             return Err(ConstantError::EmptyName);
@@ -923,7 +927,7 @@ impl Constant {
     /// Returns `true` when this declaration has an explicit type annotation.
     #[inline]
     #[must_use]
-    pub fn has_explicit_type(&self) -> bool {
+    pub const fn has_explicit_type(&self) -> bool {
         self.type_annotation.is_some()
     }
 
@@ -931,7 +935,7 @@ impl Constant {
     /// information attached.
     #[inline]
     #[must_use]
-    pub fn has_visibility(&self) -> bool {
+    pub const fn has_visibility(&self) -> bool {
         self.visibility.is_some()
     }
 
@@ -976,33 +980,19 @@ mod tests {
 
     #[test]
     fn constructs_constant_with_required_initializer() {
-        let constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "ANSWER",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be structurally constructible");
+        let constant =
+            Constant::without_metadata(test_id(1), test_span(), "ANSWER", None, test_id(2))
+                .expect("constant should be structurally constructible");
 
         assert_eq!(constant.name(), "ANSWER");
         assert_eq!(constant.initializer(), test_id(2));
         assert!(!constant.has_explicit_type());
-        assert_eq!(
-            constant.kind(),
-            &NodeKind::core(CoreNodeKind::Constant)
-        );
+        assert_eq!(constant.kind(), &NodeKind::core(CoreNodeKind::Constant));
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "",
-            None,
-            test_id(2),
-        );
+        let result = Constant::without_metadata(test_id(1), test_span(), "", None, test_id(2));
 
         assert_eq!(result, Err(ConstantError::EmptyName));
     }
@@ -1024,14 +1014,9 @@ mod tests {
 
     #[test]
     fn supports_unbounded_source_ordered_collections() {
-        let mut constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "VALUE",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let mut constant =
+            Constant::without_metadata(test_id(1), test_span(), "VALUE", None, test_id(2))
+                .expect("constant should be constructible");
 
         for value in 3..=102 {
             constant.push_attribute(test_id(value));
@@ -1081,28 +1066,18 @@ mod tests {
 
     #[test]
     fn structural_validation_accepts_valid_constant() {
-        let constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "VALUE",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let constant =
+            Constant::without_metadata(test_id(1), test_span(), "VALUE", None, test_id(2))
+                .expect("constant should be constructible");
 
         assert!(constant.validate_structure().is_ok());
     }
 
     #[test]
     fn replacing_name_preserves_structure() {
-        let mut constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "OLD",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let mut constant =
+            Constant::without_metadata(test_id(1), test_span(), "OLD", None, test_id(2))
+                .expect("constant should be constructible");
 
         constant
             .set_name("NEW")
@@ -1110,22 +1085,14 @@ mod tests {
 
         assert_eq!(constant.name(), "NEW");
         assert_eq!(constant.initializer(), test_id(2));
-        assert_eq!(
-            constant.kind(),
-            &NodeKind::core(CoreNodeKind::Constant)
-        );
+        assert_eq!(constant.kind(), &NodeKind::core(CoreNodeKind::Constant));
     }
 
     #[test]
     fn replacing_name_rejects_empty_value_without_corrupting_node() {
-        let mut constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "VALUE",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let mut constant =
+            Constant::without_metadata(test_id(1), test_span(), "VALUE", None, test_id(2))
+                .expect("constant should be constructible");
 
         let result = constant.set_name("");
 
@@ -1135,14 +1102,9 @@ mod tests {
 
     #[test]
     fn supports_source_level_visibility_reference() {
-        let mut constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "VALUE",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let mut constant =
+            Constant::without_metadata(test_id(1), test_span(), "VALUE", None, test_id(2))
+                .expect("constant should be constructible");
 
         assert!(!constant.has_visibility());
 
@@ -1159,14 +1121,9 @@ mod tests {
 
     #[test]
     fn cloning_preserves_ast_identity() {
-        let constant = Constant::without_metadata(
-            test_id(1),
-            test_span(),
-            "VALUE",
-            None,
-            test_id(2),
-        )
-        .expect("constant should be constructible");
+        let constant =
+            Constant::without_metadata(test_id(1), test_span(), "VALUE", None, test_id(2))
+                .expect("constant should be constructible");
 
         let cloned = constant.clone();
 

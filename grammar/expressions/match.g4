@@ -844,7 +844,7 @@ matchExpression
  *
  *     match x {
  *         _ => value
- *     /* missing closing brace */
+ *     /* missing closing brace * /
  *
  * BOUNDARY:
  *

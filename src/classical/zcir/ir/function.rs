@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -228,21 +227,18 @@ pub type ClassicalZcirFunction = ZcirFunction;
 /// This is an alias, not a second signature model.
 pub type ClassicalZcirFunctionSignature = ZcirFunctionSignature;
 
+// Canonical names also exported by this module.
+pub use crate::zuir::ir::function::{
+    FunctionBody, FunctionError, FunctionLinkage, FunctionParameter, FunctionSignature,
+    ZuirFunction,
+};
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use crate::zuir::ids::{
-        FunctionId,
-        RegionId,
-        SymbolId,
-        TypeId,
-        ValueId,
-    };
-    use crate::zuir::ir::function::{
-        FunctionSignature,
-        ZuirFunction,
-    };
+    use crate::zuir::ids::{FunctionId, RegionId, SymbolId, TypeId, ValueId};
+    use crate::zuir::ir::function::ZuirFunction;
 
     fn function_id(value: u128) -> FunctionId {
         FunctionId::new(value).expect("function ID must be nonzero")
@@ -270,8 +266,7 @@ mod tests {
         fn accepts_zuir(_: ZuirFunction) {}
 
         let signature = ZcirFunctionSignature::new(Vec::new(), Vec::new());
-        let function =
-            ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let function = ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         accepts_zcir(function.clone());
         accepts_zuir(function.clone());
@@ -292,17 +287,11 @@ mod tests {
 
     #[test]
     fn declaration_preserves_signature_and_has_no_body_regions() {
-        let parameter = ZcirFunctionParameter::new(
-            value_id(10),
-            type_id(20),
-            None,
-        );
+        let parameter = ZcirFunctionParameter::new(value_id(10), type_id(20), None);
 
-        let signature =
-            ZcirFunctionSignature::new(vec![parameter], vec![type_id(30)]);
+        let signature = ZcirFunctionSignature::new(vec![parameter], vec![type_id(30)]);
 
-        let function =
-            ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let function = ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         assert!(function.body().is_declaration());
         assert!(function.body().regions().is_empty());
@@ -336,35 +325,18 @@ mod tests {
     fn invalid_definition_is_rejected_by_canonical_constructor() {
         let signature = ZcirFunctionSignature::new(Vec::new(), Vec::new());
 
-        let result = ZcirFunction::defined(
-            function_id(1),
-            symbol_id(2),
-            signature,
-            Vec::new(),
-        );
+        let result = ZcirFunction::defined(function_id(1), symbol_id(2), signature, Vec::new());
 
-        assert_eq!(
-            result,
-            Err(ZcirFunctionError::DefinitionWithoutRegions),
-        );
+        assert_eq!(result, Err(ZcirFunctionError::DefinitionWithoutRegions),);
     }
 
     #[test]
     fn duplicate_parameter_values_are_rejected() {
-        let first = ZcirFunctionParameter::new(
-            value_id(10),
-            type_id(20),
-            None,
-        );
+        let first = ZcirFunctionParameter::new(value_id(10), type_id(20), None);
 
-        let second = ZcirFunctionParameter::new(
-            value_id(10),
-            type_id(21),
-            None,
-        );
+        let second = ZcirFunctionParameter::new(value_id(10), type_id(21), None);
 
-        let signature =
-            ZcirFunctionSignature::new(vec![first, second], Vec::new());
+        let signature = ZcirFunctionSignature::new(vec![first, second], Vec::new());
 
         assert_eq!(
             signature.validate(),
@@ -376,8 +348,7 @@ mod tests {
     fn function_validation_is_delegated_to_the_canonical_implementation() {
         let signature = ZcirFunctionSignature::new(Vec::new(), Vec::new());
 
-        let function =
-            ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let function = ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         let canonical: &ZuirFunction = &function;
         assert!(canonical.validate().is_ok());
@@ -387,16 +358,13 @@ mod tests {
     fn linkage_and_effect_contracts_are_preserved() {
         let signature = ZcirFunctionSignature::new(Vec::new(), Vec::new());
 
-        let mut function =
-            ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let mut function = ZcirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         function.set_linkage(ZcirFunctionLinkage::External);
         assert_eq!(function.linkage(), ZcirFunctionLinkage::External);
 
-        let effect = crate::zuir::schema::types::QualifiedName::new(
-            vec!["core", "io"],
-        )
-        .expect("valid effect name");
+        let effect = crate::zuir::schema::types::QualifiedName::new(vec!["core", "io"])
+            .expect("valid effect name");
 
         assert!(function.add_effect(effect.clone()).is_ok());
         assert!(function.declares_effect(&effect));

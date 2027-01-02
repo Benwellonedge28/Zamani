@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -128,10 +127,7 @@ use crate::hybrid::interchange::schema::HybridDocument;
 /// This cannot guarantee recovery from every possible process-level
 /// out-of-memory condition. Rust and the host operating system remain
 /// subject to their actual resource limits.
-pub fn encode(
-    document: &HybridDocument,
-    config: &HybridConfig,
-) -> Result<Vec<u8>, HybridError> {
+pub fn encode(document: &HybridDocument, config: &HybridConfig) -> Result<Vec<u8>, HybridError> {
     check_document_budgets(document, config)?;
 
     document.validate().map_err(|error| {
@@ -141,9 +137,7 @@ pub fn encode(
         .in_component("hybrid.interchange.encode")
     })?;
 
-    let mut writer = BudgetedVecWriter::new(
-        config.budget_limit(BudgetKind::EncodedBytes),
-    );
+    let mut writer = BudgetedVecWriter::new(config.budget_limit(BudgetKind::EncodedBytes));
 
     let serialization_result = serde_json::to_writer(&mut writer, document);
 
@@ -201,17 +195,11 @@ fn check_document_budgets(
         .map_err(|error| error.in_component("hybrid.interchange.encode"))?;
 
     config
-        .check_budget(
-            BudgetKind::GraphNodes,
-            composition.nodes.len() as u128,
-        )
+        .check_budget(BudgetKind::GraphNodes, composition.nodes.len() as u128)
         .map_err(|error| error.in_component("hybrid.interchange.encode"))?;
 
     config
-        .check_budget(
-            BudgetKind::GraphEdges,
-            composition.edges.len() as u128,
-        )
+        .check_budget(BudgetKind::GraphEdges, composition.edges.len() as u128)
         .map_err(|error| error.in_component("hybrid.interchange.encode"))?;
 
     let validation_steps = estimate_validation_work(document);

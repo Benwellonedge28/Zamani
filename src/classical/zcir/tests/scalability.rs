@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -68,12 +67,8 @@
 
 use crate::zuir::ids::{BlockId, FunctionId, OperationId, RegionId};
 use crate::zuir::ir::block::ZuirBlock;
-use crate::zuir::ir::region::{
-    RegionIsolation, RegionKind, RegionOwner, ZuirRegion,
-};
-use crate::zuir::verify::control_flow::{
-    verify_control_flow, ControlFlowInput,
-};
+use crate::zuir::ir::region::{RegionIsolation, RegionKind, RegionOwner, ZuirRegion};
+use crate::zuir::verify::control_flow::{verify_control_flow, ControlFlowInput};
 
 // These are deliberately finite test budgets. They must never be reused as
 // production limits or exposed as language-wide maximums.

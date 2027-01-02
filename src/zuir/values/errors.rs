@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -166,54 +165,30 @@ impl ValueErrorKind {
     #[must_use]
     pub const fn code(self) -> &'static str {
         match self {
-            Self::InvalidInteger =>
-                "ZMN-IR-VALUE-INVALID-INTEGER",
-            Self::InvalidFloatFormat =>
-                "ZMN-IR-VALUE-INVALID-FLOAT-FORMAT",
-            Self::InvalidFloatBits =>
-                "ZMN-IR-VALUE-INVALID-FLOAT-BITS",
-            Self::NonCanonicalFloatBits =>
-                "ZMN-IR-VALUE-NONCANONICAL-FLOAT-BITS",
-            Self::InvalidDecimal =>
-                "ZMN-IR-VALUE-INVALID-DECIMAL",
-            Self::InvalidByteEncoding =>
-                "ZMN-IR-VALUE-INVALID-BYTE-ENCODING",
-            Self::InvalidExtensionIdentity =>
-                "ZMN-IR-VALUE-INVALID-EXTENSION-IDENTITY",
-            Self::InvalidExtensionPayload =>
-                "ZMN-IR-VALUE-INVALID-EXTENSION-PAYLOAD",
-            Self::InvalidAggregate =>
-                "ZMN-IR-VALUE-INVALID-AGGREGATE",
-            Self::InvalidLiteral =>
-                "ZMN-IR-VALUE-INVALID-LITERAL",
-            Self::InvalidExpression =>
-                "ZMN-IR-VALUE-INVALID-EXPRESSION",
-            Self::InvalidQualifiedName =>
-                "ZMN-IR-VALUE-INVALID-QUALIFIED-NAME",
-            Self::InvalidFieldName =>
-                "ZMN-IR-VALUE-INVALID-FIELD-NAME",
-            Self::InvalidValueReference =>
-                "ZMN-IR-VALUE-INVALID-VALUE-REFERENCE",
-            Self::InvalidSymbolReference =>
-                "ZMN-IR-VALUE-INVALID-SYMBOL-REFERENCE",
-            Self::MalformedValue =>
-                "ZMN-IR-VALUE-MALFORMED",
-            Self::UnsupportedValueKind =>
-                "ZMN-IR-VALUE-UNSUPPORTED-KIND",
-            Self::InvalidTypeRepresentation =>
-                "ZMN-IR-VALUE-INVALID-TYPE-REPRESENTATION",
-            Self::NodeBudgetExceeded =>
-                "ZMN-IR-VALUE-NODE-BUDGET-EXCEEDED",
-            Self::DepthBudgetExceeded =>
-                "ZMN-IR-VALUE-DEPTH-BUDGET-EXCEEDED",
-            Self::TextBudgetExceeded =>
-                "ZMN-IR-VALUE-TEXT-BUDGET-EXCEEDED",
-            Self::CounterOverflow =>
-                "ZMN-IR-VALUE-COUNTER-OVERFLOW",
-            Self::InvalidValidationBudget =>
-                "ZMN-IR-VALUE-INVALID-VALIDATION-BUDGET",
-            Self::InternalFailure =>
-                "ZMN-IR-VALUE-INTERNAL-FAILURE",
+            Self::InvalidInteger => "ZMN-IR-VALUE-INVALID-INTEGER",
+            Self::InvalidFloatFormat => "ZMN-IR-VALUE-INVALID-FLOAT-FORMAT",
+            Self::InvalidFloatBits => "ZMN-IR-VALUE-INVALID-FLOAT-BITS",
+            Self::NonCanonicalFloatBits => "ZMN-IR-VALUE-NONCANONICAL-FLOAT-BITS",
+            Self::InvalidDecimal => "ZMN-IR-VALUE-INVALID-DECIMAL",
+            Self::InvalidByteEncoding => "ZMN-IR-VALUE-INVALID-BYTE-ENCODING",
+            Self::InvalidExtensionIdentity => "ZMN-IR-VALUE-INVALID-EXTENSION-IDENTITY",
+            Self::InvalidExtensionPayload => "ZMN-IR-VALUE-INVALID-EXTENSION-PAYLOAD",
+            Self::InvalidAggregate => "ZMN-IR-VALUE-INVALID-AGGREGATE",
+            Self::InvalidLiteral => "ZMN-IR-VALUE-INVALID-LITERAL",
+            Self::InvalidExpression => "ZMN-IR-VALUE-INVALID-EXPRESSION",
+            Self::InvalidQualifiedName => "ZMN-IR-VALUE-INVALID-QUALIFIED-NAME",
+            Self::InvalidFieldName => "ZMN-IR-VALUE-INVALID-FIELD-NAME",
+            Self::InvalidValueReference => "ZMN-IR-VALUE-INVALID-VALUE-REFERENCE",
+            Self::InvalidSymbolReference => "ZMN-IR-VALUE-INVALID-SYMBOL-REFERENCE",
+            Self::MalformedValue => "ZMN-IR-VALUE-MALFORMED",
+            Self::UnsupportedValueKind => "ZMN-IR-VALUE-UNSUPPORTED-KIND",
+            Self::InvalidTypeRepresentation => "ZMN-IR-VALUE-INVALID-TYPE-REPRESENTATION",
+            Self::NodeBudgetExceeded => "ZMN-IR-VALUE-NODE-BUDGET-EXCEEDED",
+            Self::DepthBudgetExceeded => "ZMN-IR-VALUE-DEPTH-BUDGET-EXCEEDED",
+            Self::TextBudgetExceeded => "ZMN-IR-VALUE-TEXT-BUDGET-EXCEEDED",
+            Self::CounterOverflow => "ZMN-IR-VALUE-COUNTER-OVERFLOW",
+            Self::InvalidValidationBudget => "ZMN-IR-VALUE-INVALID-VALIDATION-BUDGET",
+            Self::InternalFailure => "ZMN-IR-VALUE-INTERNAL-FAILURE",
         }
     }
 
@@ -262,8 +237,7 @@ impl fmt::Display for ValueErrorKind {
             Self::InvalidInteger => "invalid integer representation",
             Self::InvalidFloatFormat => "invalid floating-point format",
             Self::InvalidFloatBits => "invalid floating-point bit pattern",
-            Self::NonCanonicalFloatBits =>
-                "noncanonical floating-point bit pattern",
+            Self::NonCanonicalFloatBits => "noncanonical floating-point bit pattern",
             Self::InvalidDecimal => "invalid exact decimal representation",
             Self::InvalidByteEncoding => "invalid byte encoding",
             Self::InvalidExtensionIdentity => "invalid extension identity",
@@ -395,10 +369,7 @@ impl ValueError {
 
     /// Creates a value error with a more specific explanatory message.
     #[must_use]
-    pub fn new(
-        kind: ValueErrorKind,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn new(kind: ValueErrorKind, message: impl Into<String>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -426,7 +397,7 @@ impl ValueError {
 
     /// Returns structured context.
     #[must_use]
-    pub fn context(&self) -> &ValueErrorContext {
+    pub const fn context(&self) -> &ValueErrorContext {
         &self.context
     }
 
@@ -462,14 +433,11 @@ impl ValueError {
             ZuirErrorKind::ResourceExhausted
         } else {
             match self.kind {
-                ValueErrorKind::UnsupportedValueKind =>
-                    ZuirErrorKind::UnsupportedOperation,
+                ValueErrorKind::UnsupportedValueKind => ZuirErrorKind::UnsupportedOperation,
 
-                ValueErrorKind::InvalidValidationBudget =>
-                    ZuirErrorKind::ConfigurationInvalid,
+                ValueErrorKind::InvalidValidationBudget => ZuirErrorKind::ConfigurationInvalid,
 
-                ValueErrorKind::InternalFailure =>
-                    ZuirErrorKind::InternalFailure,
+                ValueErrorKind::InternalFailure => ZuirErrorKind::InternalFailure,
 
                 _ => ZuirErrorKind::MalformedRepresentation,
             }
@@ -553,13 +521,9 @@ mod tests {
 
     #[test]
     fn representation_errors_are_distinct_from_budget_errors() {
-        assert!(
-            ValueErrorKind::InvalidInteger.is_representation_failure()
-        );
+        assert!(ValueErrorKind::InvalidInteger.is_representation_failure());
 
-        assert!(
-            !ValueErrorKind::NodeBudgetExceeded.is_representation_failure()
-        );
+        assert!(!ValueErrorKind::NodeBudgetExceeded.is_representation_failure());
 
         assert!(ValueErrorKind::NodeBudgetExceeded.is_resource_limit());
         assert!(!ValueErrorKind::InvalidInteger.is_resource_limit());
@@ -573,10 +537,7 @@ mod tests {
             .with_detail("integer is not canonical");
 
         assert_eq!(error.context().path().len(), 2);
-        assert_eq!(
-            error.context().detail(),
-            Some("integer is not canonical")
-        );
+        assert_eq!(error.context().detail(), Some("integer is not canonical"));
 
         let rendered = error.to_string();
         assert!(rendered.contains("field(payload)"));
@@ -589,19 +550,13 @@ mod tests {
         let canonical: ZuirError = error.into();
 
         assert_eq!(canonical.kind(), ZuirErrorKind::ResourceExhausted);
-        assert!(
-            canonical
-                .to_string()
-                .contains("ZMN-IR-RESOURCE-EXHAUSTED")
-        );
+        assert!(canonical.to_string().contains("ZMN-IR-RESOURCE-EXHAUSTED"));
 
-        assert!(
-            canonical
-                .context()
-                .notes()
-                .iter()
-                .any(|note| note.contains("ZMN-IR-VALUE-NODE-BUDGET-EXCEEDED"))
-        );
+        assert!(canonical
+            .context()
+            .notes()
+            .iter()
+            .any(|note| note.contains("ZMN-IR-VALUE-NODE-BUDGET-EXCEEDED")));
     }
 
     #[test]
@@ -609,10 +564,7 @@ mod tests {
         let error = ValueError::from_kind(ValueErrorKind::InvalidInteger);
         let canonical = error.into_zui_error();
 
-        assert_eq!(
-            canonical.kind(),
-            ZuirErrorKind::MalformedRepresentation
-        );
+        assert_eq!(canonical.kind(), ZuirErrorKind::MalformedRepresentation);
     }
 
     #[test]
@@ -620,11 +572,9 @@ mod tests {
         let error = ValueError::from_kind(ValueErrorKind::InvalidAggregate)
             .with_path_segment(ValuePathSegment::Field("items".into()));
 
-        let encoded =
-            serde_json::to_string(&error).expect("serialization succeeds");
+        let encoded = serde_json::to_string(&error).expect("serialization succeeds");
 
-        let decoded: ValueError =
-            serde_json::from_str(&encoded).expect("deserialization succeeds");
+        let decoded: ValueError = serde_json::from_str(&encoded).expect("deserialization succeeds");
 
         assert_eq!(decoded, error);
     }

@@ -305,46 +305,6 @@
 //! boundary. This provides ergonomic imports without moving ownership away
 //! from the child modules.
 //!
-//! # File-name compatibility
-//!
-//! The repository currently contains the operation implementation under a
-//! filename with a trailing space:
-//!
-//! ```text
-//! operation.rs 
-//! ```
-//!
-//! A normal Rust module declaration expects:
-//!
-//! ```text
-//! operation.rs
-//! ```
-//!
-//! Therefore this module temporarily uses an explicit `#[path]` declaration
-//! for compatibility with the repository's current tree.
-//!
-//! The production repository should rename the file to:
-//!
-//! ```text
-//! src/quantum/scheduling/ir/operation.rs
-//! ```
-//!
-//! After that repository hygiene correction, the declaration should be changed
-//! from:
-//!
-//! ```rust
-//! #[path = "operation.rs "]
-//! pub mod operation;
-//! ```
-//!
-//! to:
-//!
-//! ```rust
-//! pub mod operation;
-//! ```
-//!
-//! No semantic changes to this module should be required by that rename.
-//!
 //! # Why this module is intentionally small
 //!
 //! `mod.rs` is a composition root, not an implementation dumping ground.
@@ -495,19 +455,11 @@
 // Child modules
 // =============================================================================
 
-// IMPORTANT:
-// The current repository contains `operation.rs ` (with a trailing space).
-// Keep this explicit path until the repository file is renamed to the normal
-// `operation.rs` filename.
-//
-// Production tree target:
-//     src/quantum/scheduling/ir/operation.rs
-#[path = "operation.rs "]
 pub mod operation;
 
+pub mod critical_path;
 pub mod dependency;
 pub mod graph;
-pub mod critical_path;
 
 // =============================================================================
 // Stable scheduler-IR exports
@@ -520,31 +472,21 @@ pub mod critical_path;
 
 // Operation model.
 pub use operation::{
-    ClassicalDependencyId,
-    OperationClass,
-    OperationMetadata,
-    OperationProvenance,
-    OperandRole,
-    QubitOperand,
-    SchedulingOperation,
+    ClassicalDependencyId, OperandRole, OperationClass, OperationMetadata, OperationProvenance,
+    QubitOperand, SchedulingOperation,
 };
 
 // Dependency model.
-pub use dependency::{
-    Dependency,
-    DependencyAnalysis,
-    DependencyAnalyzer,
-    DependencyError,
-    DependencyKind,
-    DependencyRef,
-};
+pub use dependency::{DependencyCycle, DependencyGraphStats};
+
+// Dependency vocabulary is owned by the scheduler's shared types.
+pub use super::types::{DependencyKind, DependencyRef};
+
+// Operation identity is the canonical IR identity.
+pub use crate::quantum::ir::core::identity::OperationId;
 
 // Graph model.
-pub use graph::{
-    DependencyGraph,
-    DependencyGraphError,
-    DependencyGraphResult,
-};
+pub use graph::{DependencyGraph, DependencyGraphError, DependencyGraphResult};
 
 // Critical-path model.
 //
@@ -554,7 +496,7 @@ pub use graph::{
 //
 // `OperationCriticalPathInfo` is part of the current implementation's public
 // analysis vocabulary.
-pub use critical_path::OperationCriticalPathInfo;
+pub use critical_path::{CriticalPathAnalyzer, CriticalPathEntry, CriticalPathResult};
 
 // =============================================================================
 // Canonical identity guidance

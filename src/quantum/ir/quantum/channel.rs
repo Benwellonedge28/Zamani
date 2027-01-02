@@ -414,6 +414,10 @@ pub enum ChannelKind {
 
 impl ChannelKind {
     /// Creates a validated custom channel kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate_non_empty_name` fails.
     pub fn custom(name: impl Into<String>) -> ChannelResult<Self> {
         let name = name.into();
         validate_non_empty_name(&name, "custom channel kind")?;
@@ -422,7 +426,7 @@ impl ChannelKind {
 
     /// Returns the stable semantic name.
     #[must_use]
-    pub fn name(&self) -> &str {
+    pub const fn name(&self) -> &str {
         match self {
             Self::Drive => "drive",
             Self::Control => "control",
@@ -444,13 +448,13 @@ impl ChannelKind {
 
     /// Returns whether this is an extension-defined kind.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 
     /// Returns whether this kind is normally used for control.
     #[must_use]
-    pub fn is_control_kind(&self) -> bool {
+    pub const fn is_control_kind(&self) -> bool {
         matches!(
             self,
             Self::Drive
@@ -467,13 +471,10 @@ impl ChannelKind {
     /// Returns whether this kind is normally used for acquisition or
     /// measurement.
     #[must_use]
-    pub fn is_measurement_kind(&self) -> bool {
+    pub const fn is_measurement_kind(&self) -> bool {
         matches!(
             self,
-            Self::Measure
-                | Self::Acquire
-                | Self::Readout
-                | Self::Syndrome
+            Self::Measure | Self::Acquire | Self::Readout | Self::Syndrome
         )
     }
 }
@@ -492,9 +493,10 @@ impl fmt::Display for ChannelKind {
 ///
 /// Scope describes how a channel relates to its targets. It does not perform
 /// allocation or routing.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ChannelScope {
     /// Channel is independent of an explicit quantum target.
+    #[default]
     Global,
 
     /// Channel is associated with exactly one explicit target.
@@ -508,12 +510,6 @@ pub enum ChannelScope {
 
     /// Scope is defined by an extension or downstream dialect.
     Custom,
-}
-
-impl Default for ChannelScope {
-    fn default() -> Self {
-        Self::Global
-    }
 }
 
 impl fmt::Display for ChannelScope {
@@ -535,7 +531,7 @@ impl fmt::Display for ChannelScope {
 // =============================================================================
 
 /// Semantic information/control direction.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ChannelDirection {
     /// Control/information flows into the target.
     Input,
@@ -547,13 +543,8 @@ pub enum ChannelDirection {
     Bidirectional,
 
     /// Direction has no applicable semantic interpretation.
+    #[default]
     Unspecified,
-}
-
-impl Default for ChannelDirection {
-    fn default() -> Self {
-        Self::Unspecified
-    }
 }
 
 impl fmt::Display for ChannelDirection {
@@ -577,9 +568,10 @@ impl fmt::Display for ChannelDirection {
 ///
 /// This does not schedule operations. It tells the scheduling layer what
 /// semantic resource conflict model must be respected.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ChannelAccess {
     /// One active use at a time.
+    #[default]
     Exclusive,
 
     /// Multiple compatible users may share the channel.
@@ -593,12 +585,6 @@ pub enum ChannelAccess {
 
     /// Access policy is supplied by the target/dialect.
     TargetDefined,
-}
-
-impl Default for ChannelAccess {
-    fn default() -> Self {
-        Self::Exclusive
-    }
 }
 
 impl fmt::Display for ChannelAccess {
@@ -666,6 +652,10 @@ impl ChannelTarget {
     /// Creates a validated multi-qubit target.
     ///
     /// Duplicate qubit identities are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a multi-target channel was created with no targets; or when `validate_unique_qubits` fails.
     pub fn qubits(qubits: Vec<QubitRef>) -> ChannelResult<Self> {
         if qubits.is_empty() {
             return Err(ChannelError::EmptyTarget);
@@ -683,6 +673,10 @@ impl ChannelTarget {
     }
 
     /// Creates a custom semantic target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate_non_empty_name` fails.
     pub fn custom(target: impl Into<String>) -> ChannelResult<Self> {
         let target = target.into();
         validate_non_empty_name(&target, "custom channel target")?;
@@ -706,7 +700,7 @@ impl ChannelTarget {
     /// Global/resource/custom targets return zero because they do not encode
     /// an explicit qubit collection.
     #[must_use]
-    pub fn qubit_count(&self) -> usize {
+    pub const fn qubit_count(&self) -> usize {
         match self {
             Self::Global | Self::Resource(_) | Self::Custom(_) => 0,
             Self::Qubit(_) => 1,
@@ -715,18 +709,14 @@ impl ChannelTarget {
     }
 
     /// Returns an iterator over explicitly represented qubits.
-    pub fn qubits(&self) -> impl Iterator<Item = QubitRef> + '_ {
-        match self {
-            Self::Global | Self::Resource(_) | Self::Custom(_) => {
-                None.into_iter().flatten()
-            }
-            Self::Qubit(qubit) => Some(std::iter::once(*qubit))
-                .into_iter()
-                .flatten(),
-            Self::Qubits(qubits) => Some(qubits.iter().copied())
-                .into_iter()
-                .flatten(),
-        }
+    pub fn qubit_refs(&self) -> impl Iterator<Item = QubitRef> + '_ {
+        let (single, many): (Option<QubitRef>, &[QubitRef]) = match self {
+            Self::Global | Self::Resource(_) | Self::Custom(_) => (None, &[]),
+            Self::Qubit(qubit) => (Some(*qubit), &[]),
+            Self::Qubits(qubits) => (None, qubits.as_slice()),
+        };
+
+        single.into_iter().chain(many.iter().copied())
     }
 }
 
@@ -765,7 +755,7 @@ impl ChannelRequirement {
 
     /// Returns the required channel kind.
     #[must_use]
-    pub fn kind(&self) -> &ChannelKind {
+    pub const fn kind(&self) -> &ChannelKind {
         &self.kind
     }
 
@@ -799,6 +789,10 @@ impl ChannelRequirement {
 /// `maximum_targets = None` explicitly means that the channel imposes no
 /// semantic maximum.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ChannelConstraints {
     minimum_targets: usize,
     maximum_targets: Option<usize>,
@@ -847,10 +841,7 @@ impl ChannelConstraints {
 
     /// Sets the optional maximum explicit qubit target count.
     #[must_use]
-    pub const fn with_maximum_targets(
-        mut self,
-        value: Option<usize>,
-    ) -> Self {
+    pub const fn with_maximum_targets(mut self, value: Option<usize>) -> Self {
         self.maximum_targets = value;
         self
     }
@@ -933,6 +924,10 @@ impl ChannelConstraints {
     }
 
     /// Validates one target against these constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: global target use is forbidden by the channel constraints; target count is below the semantic minimum; target count exceeds the explicitly declared semantic maximum; abstract resource target use is forbidden; custom target use is forbidden; or when `validate_qubit` fails.
     pub fn validate(&self, target: &ChannelTarget) -> ChannelResult<()> {
         if target.is_global() {
             if !self.allow_global_target {
@@ -968,8 +963,6 @@ impl ChannelConstraints {
         }
 
         match target {
-            ChannelTarget::Global => {}
-
             ChannelTarget::Qubit(qubit) => {
                 self.validate_qubit(*qubit)?;
             }
@@ -984,19 +977,17 @@ impl ChannelConstraints {
                 return Err(ChannelError::ResourceTargetNotAllowed);
             }
 
-            ChannelTarget::Resource(_) => {}
-
             ChannelTarget::Custom(_) if !self.allow_custom_targets => {
                 return Err(ChannelError::CustomTargetNotAllowed);
             }
 
-            ChannelTarget::Custom(_) => {}
+            ChannelTarget::Global | ChannelTarget::Resource(_) | ChannelTarget::Custom(_) => {}
         }
 
         Ok(())
     }
 
-    fn validate_qubit(&self, qubit: QubitRef) -> ChannelResult<()> {
+    const fn validate_qubit(&self, qubit: QubitRef) -> ChannelResult<()> {
         match qubit {
             QubitRef::Logical(_) if !self.allow_logical_targets => {
                 Err(ChannelError::LogicalTargetNotAllowed)
@@ -1040,6 +1031,10 @@ impl ChannelMetadata {
     /// Empty keys are rejected.
     ///
     /// Existing keys are replaced deterministically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate_non_empty_name` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1112,6 +1107,10 @@ impl Channel {
     /// Creates and validates a complete channel.
     ///
     /// This is the primary constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate` fails.
     pub fn try_new(
         id: ChannelId,
         requirement: ChannelRequirement,
@@ -1133,10 +1132,11 @@ impl Channel {
     }
 
     /// Creates a global channel with the supplied semantic requirement.
-    pub fn global(
-        id: ChannelId,
-        requirement: ChannelRequirement,
-    ) -> ChannelResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when the input violates this function's preconditions.
+    pub fn global(id: ChannelId, requirement: ChannelRequirement) -> ChannelResult<Self> {
         Self::try_new(
             id,
             requirement,
@@ -1154,13 +1154,13 @@ impl Channel {
 
     /// Returns the complete semantic requirement.
     #[must_use]
-    pub fn requirement(&self) -> &ChannelRequirement {
+    pub const fn requirement(&self) -> &ChannelRequirement {
         &self.requirement
     }
 
     /// Returns the channel kind.
     #[must_use]
-    pub fn kind(&self) -> &ChannelKind {
+    pub const fn kind(&self) -> &ChannelKind {
         self.requirement.kind()
     }
 
@@ -1184,7 +1184,7 @@ impl Channel {
 
     /// Returns the semantic target.
     #[must_use]
-    pub fn target(&self) -> &ChannelTarget {
+    pub const fn target(&self) -> &ChannelTarget {
         &self.target
     }
 
@@ -1202,37 +1202,41 @@ impl Channel {
 
     /// Returns the number of explicitly targeted qubits.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.target.qubit_count()
     }
 
     /// Returns whether this is a global channel.
     #[must_use]
-    pub fn is_global(&self) -> bool {
+    pub const fn is_global(&self) -> bool {
         self.target.is_global()
     }
 
     /// Returns whether this is a drive channel.
     #[must_use]
-    pub fn is_drive(&self) -> bool {
+    pub const fn is_drive(&self) -> bool {
         matches!(self.kind(), ChannelKind::Drive)
     }
 
     /// Returns whether this is a measurement/acquisition channel.
     #[must_use]
-    pub fn is_measurement(&self) -> bool {
+    pub const fn is_measurement(&self) -> bool {
         self.kind().is_measurement_kind()
     }
 
     /// Returns whether this is a control channel.
     #[must_use]
-    pub fn is_control(&self) -> bool {
+    pub const fn is_control(&self) -> bool {
         self.kind().is_control_kind()
     }
 
     /// Validates local semantic invariants.
     ///
     /// This deliberately does not validate target hardware.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: direction and access semantics are contradictory; or when `validate` or `validate_scope_target` fails.
     pub fn validate(&self) -> ChannelResult<()> {
         self.constraints.validate(&self.target)?;
         validate_scope_target(self.scope(), &self.target)?;
@@ -1277,6 +1281,10 @@ impl ChannelSet {
     /// Inserts a channel.
     ///
     /// Duplicate identities are rejected rather than silently overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] in these cases: a channel identity already exists in a channel set; or when `validate` fails.
     pub fn insert(&mut self, channel: Channel) -> ChannelResult<()> {
         channel.validate()?;
 
@@ -1336,6 +1344,10 @@ impl ChannelSet {
     }
 
     /// Validates every channel in the collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelError`] when `validate` fails.
     pub fn validate(&self) -> ChannelResult<()> {
         for channel in self.channels.values() {
             channel.validate()?;
@@ -1353,10 +1365,11 @@ impl ChannelSet {
 ///
 /// The target may be logical or physical because channel semantics are
 /// independent from routing.
-pub fn drive_channel(
-    id: ChannelId,
-    qubit: QubitRef,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn drive_channel(id: ChannelId, qubit: QubitRef) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1374,10 +1387,11 @@ pub fn drive_channel(
 }
 
 /// Creates a semantic single-target control channel.
-pub fn control_channel(
-    id: ChannelId,
-    qubit: QubitRef,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn control_channel(id: ChannelId, qubit: QubitRef) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1395,10 +1409,11 @@ pub fn control_channel(
 }
 
 /// Creates a semantic measurement-interaction channel.
-pub fn measure_channel(
-    id: ChannelId,
-    qubit: QubitRef,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn measure_channel(id: ChannelId, qubit: QubitRef) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1416,10 +1431,11 @@ pub fn measure_channel(
 }
 
 /// Creates a semantic acquisition channel.
-pub fn acquire_channel(
-    id: ChannelId,
-    qubit: QubitRef,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn acquire_channel(id: ChannelId, qubit: QubitRef) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1437,10 +1453,11 @@ pub fn acquire_channel(
 }
 
 /// Creates a semantic readout channel.
-pub fn readout_channel(
-    id: ChannelId,
-    qubit: QubitRef,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn readout_channel(id: ChannelId, qubit: QubitRef) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1458,9 +1475,11 @@ pub fn readout_channel(
 }
 
 /// Creates a global synchronization channel.
-pub fn synchronization_channel(
-    id: ChannelId,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn synchronization_channel(id: ChannelId) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1476,9 +1495,11 @@ pub fn synchronization_channel(
 }
 
 /// Creates a global communication channel.
-pub fn communication_channel(
-    id: ChannelId,
-) -> ChannelResult<Channel> {
+///
+/// # Errors
+///
+/// Returns a [`ChannelError`] when the input violates this function's preconditions.
+pub fn communication_channel(id: ChannelId) -> ChannelResult<Channel> {
     Channel::try_new(
         id,
         ChannelRequirement::new(
@@ -1497,10 +1518,7 @@ pub fn communication_channel(
 // Validation helpers
 // =============================================================================
 
-fn validate_non_empty_name(
-    value: &str,
-    field: &'static str,
-) -> ChannelResult<()> {
+fn validate_non_empty_name(value: &str, field: &'static str) -> ChannelResult<()> {
     if value.trim().is_empty() {
         return Err(ChannelError::EmptyName { field });
     }
@@ -1508,9 +1526,7 @@ fn validate_non_empty_name(
     Ok(())
 }
 
-fn validate_unique_qubits(
-    qubits: &[QubitRef],
-) -> ChannelResult<()> {
+fn validate_unique_qubits(qubits: &[QubitRef]) -> ChannelResult<()> {
     let mut seen = BTreeSet::new();
 
     for qubit in qubits {
@@ -1522,10 +1538,7 @@ fn validate_unique_qubits(
     Ok(())
 }
 
-fn validate_scope_target(
-    scope: ChannelScope,
-    target: &ChannelTarget,
-) -> ChannelResult<()> {
+const fn validate_scope_target(scope: ChannelScope, target: &ChannelTarget) -> ChannelResult<()> {
     match scope {
         ChannelScope::Global => {
             if !target.is_global() {
@@ -1568,17 +1581,13 @@ fn validate_scope_target(
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ChannelError {
     /// A required semantic name was empty.
-    EmptyName {
-        field: &'static str,
-    },
+    EmptyName { field: &'static str },
 
     /// A multi-target channel was created with no targets.
     EmptyTarget,
 
     /// A qubit appears more than once in one channel target.
-    DuplicateTarget {
-        target: QubitRef,
-    },
+    DuplicateTarget { target: QubitRef },
 
     /// Logical target use is forbidden by the channel constraints.
     LogicalTargetNotAllowed,
@@ -1596,29 +1605,19 @@ pub enum ChannelError {
     CustomTargetNotAllowed,
 
     /// Target count is below the semantic minimum.
-    InsufficientTargets {
-        minimum: usize,
-        actual: usize,
-    },
+    InsufficientTargets { minimum: usize, actual: usize },
 
     /// Target count exceeds the explicitly declared semantic maximum.
-    TooManyTargets {
-        maximum: usize,
-        actual: usize,
-    },
+    TooManyTargets { maximum: usize, actual: usize },
 
     /// Channel scope does not match target structure.
-    ScopeTargetMismatch {
-        scope: ChannelScope,
-    },
+    ScopeTargetMismatch { scope: ChannelScope },
 
     /// Direction and access semantics are contradictory.
     DirectionAccessMismatch,
 
     /// A channel identity already exists in a channel set.
-    DuplicateChannelId {
-        id: ChannelId,
-    },
+    DuplicateChannelId { id: ChannelId },
 }
 
 impl fmt::Display for ChannelError {
@@ -1633,10 +1632,7 @@ impl fmt::Display for ChannelError {
             }
 
             Self::DuplicateTarget { target } => {
-                write!(
-                    formatter,
-                    "channel target {target} appears more than once"
-                )
+                write!(formatter, "channel target {target} appears more than once")
             }
 
             Self::LogicalTargetNotAllowed => {
@@ -1703,10 +1699,7 @@ impl fmt::Display for ChannelError {
             }
 
             Self::DuplicateChannelId { id } => {
-                write!(
-                    formatter,
-                    "channel identity {id} already exists"
-                )
+                write!(formatter, "channel identity {id} already exists")
             }
         }
     }
@@ -1720,11 +1713,8 @@ impl std::error::Error for ChannelError {}
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::qubit::{PhysicalQubitId, QubitId};
     use super::*;
-    use super::super::super::qubit::{
-        PhysicalQubitId,
-        QubitId,
-    };
 
     fn channel_id(value: u64) -> ChannelId {
         ChannelId::new(value)
@@ -1743,13 +1733,13 @@ mod tests {
         let id = channel_id(42);
 
         assert_eq!(id.value(), 42);
-        assert_eq!(id.to_string(), "channel42");
+        assert_eq!(id.to_string(), "channel:42");
     }
 
     #[test]
     fn drive_channel_uses_canonical_qubit_reference() {
-        let channel = drive_channel(channel_id(1), logical(0))
-            .expect("drive channel must be valid");
+        let channel =
+            drive_channel(channel_id(1), logical(0)).expect("drive channel must be valid");
 
         assert!(channel.is_drive());
         assert_eq!(channel.target_count(), 1);
@@ -1771,20 +1761,14 @@ mod tests {
 
         let result = ChannelTarget::qubits(vec![q, q]);
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::DuplicateTarget { .. })
-        ));
+        assert!(matches!(result, Err(ChannelError::DuplicateTarget { .. })));
     }
 
     #[test]
     fn empty_multi_target_is_rejected() {
         let result = ChannelTarget::qubits(Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::EmptyTarget)
-        ));
+        assert!(matches!(result, Err(ChannelError::EmptyTarget)));
     }
 
     #[test]
@@ -1859,15 +1843,11 @@ mod tests {
                 ChannelAccess::Exclusive,
             ),
             ChannelTarget::qubit(logical(0)),
-            ChannelConstraints::new()
-                .with_logical_targets(false),
+            ChannelConstraints::new().with_logical_targets(false),
             ChannelMetadata::new(),
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::LogicalTargetNotAllowed)
-        ));
+        assert!(matches!(result, Err(ChannelError::LogicalTargetNotAllowed)));
     }
 
     #[test]
@@ -1881,8 +1861,7 @@ mod tests {
                 ChannelAccess::Exclusive,
             ),
             ChannelTarget::qubit(physical(0)),
-            ChannelConstraints::new()
-                .with_physical_targets(false),
+            ChannelConstraints::new().with_physical_targets(false),
             ChannelMetadata::new(),
         );
 
@@ -1927,14 +1906,12 @@ mod tests {
 
     #[test]
     fn custom_channel_target_is_supported() {
-        let target = ChannelTarget::custom("photonic.mode.group")
-            .expect("custom target should be valid");
+        let target =
+            ChannelTarget::custom("photonic.mode.group").expect("custom target should be valid");
 
         assert_eq!(
             target,
-            ChannelTarget::Custom(
-                "photonic.mode.group".to_owned()
-            )
+            ChannelTarget::Custom("photonic.mode.group".to_owned())
         );
     }
 
@@ -1952,13 +1929,7 @@ mod tests {
 
         let values: Vec<_> = metadata.iter().collect();
 
-        assert_eq!(
-            values,
-            vec![
-                ("a", "first"),
-                ("z", "last"),
-            ]
-        );
+        assert_eq!(values, vec![("a", "first"), ("z", "last"),]);
     }
 
     #[test]
@@ -1979,16 +1950,14 @@ mod tests {
 
     #[test]
     fn channel_set_rejects_duplicate_identity() {
-        let first = drive_channel(channel_id(10), logical(0))
-            .expect("first channel must be valid");
+        let first = drive_channel(channel_id(10), logical(0)).expect("first channel must be valid");
 
         let second = drive_channel(channel_id(10), logical(1))
             .expect("second channel must be locally valid");
 
         let mut set = ChannelSet::new();
 
-        set.insert(first)
-            .expect("first insertion must succeed");
+        set.insert(first).expect("first insertion must succeed");
 
         assert!(matches!(
             set.insert(second),
@@ -1997,31 +1966,29 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     fn channel_set_is_deterministic() {
         let mut set = ChannelSet::new();
 
         for id in [30_u64, 10_u64, 20_u64] {
             set.insert(
-                drive_channel(channel_id(id), logical(id as usize))
-                    .expect("channel must be valid"),
+                drive_channel(channel_id(id), logical(id as usize)).expect("channel must be valid"),
             )
             .expect("insertion must succeed");
         }
 
-        let ids: Vec<u64> = set
-            .iter()
-            .map(|(id, _)| id.value())
-            .collect();
+        let ids: Vec<u64> = set.iter().map(|(id, _)| id.value()).collect();
 
         assert_eq!(ids, vec![10, 20, 30]);
     }
 
     #[test]
     fn very_large_identity_remains_representable() {
-        let channel = synchronization_channel(
-            ChannelId::new(u64::MAX),
-        )
-        .expect("large channel identity must be representable");
+        let channel = synchronization_channel(ChannelId::new(u64::MAX))
+            .expect("large channel identity must be representable");
 
         assert_eq!(channel.id().value(), u64::MAX);
     }
@@ -2032,8 +1999,7 @@ mod tests {
 
         for value in 0_u64..1024 {
             set.insert(
-                synchronization_channel(ChannelId::new(value))
-                    .expect("channel must be valid"),
+                synchronization_channel(ChannelId::new(value)).expect("channel must be valid"),
             )
             .expect("channel insertion must succeed");
         }
@@ -2043,26 +2009,20 @@ mod tests {
 
     #[test]
     fn measurement_channel_has_input_semantics() {
-        let channel = measure_channel(channel_id(20), logical(7))
-            .expect("measurement channel must be valid");
+        let channel =
+            measure_channel(channel_id(20), logical(7)).expect("measurement channel must be valid");
 
         assert!(channel.is_measurement());
-        assert_eq!(
-            channel.direction(),
-            ChannelDirection::Input
-        );
+        assert_eq!(channel.direction(), ChannelDirection::Input);
     }
 
     #[test]
     fn acquisition_channel_has_output_semantics() {
-        let channel = acquire_channel(channel_id(21), logical(7))
-            .expect("acquisition channel must be valid");
+        let channel =
+            acquire_channel(channel_id(21), logical(7)).expect("acquisition channel must be valid");
 
         assert!(channel.is_measurement());
-        assert_eq!(
-            channel.direction(),
-            ChannelDirection::Output
-        );
+        assert_eq!(channel.direction(), ChannelDirection::Output);
     }
 
     #[test]
@@ -2080,10 +2040,7 @@ mod tests {
             ChannelMetadata::new(),
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelError::DirectionAccessMismatch)
-        ));
+        assert!(matches!(result, Err(ChannelError::DirectionAccessMismatch)));
     }
 
     #[test]
@@ -2092,13 +2049,8 @@ mod tests {
             .with_minimum_targets(1)
             .with_maximum_targets(None);
 
-        let target = ChannelTarget::qubits(vec![
-            logical(0),
-            logical(1),
-            logical(2),
-            logical(3),
-        ])
-        .expect("targets must be valid");
+        let target = ChannelTarget::qubits(vec![logical(0), logical(1), logical(2), logical(3)])
+            .expect("targets must be valid");
 
         constraints
             .validate(&target)
@@ -2107,36 +2059,20 @@ mod tests {
 
     #[test]
     fn target_order_is_preserved() {
-        let target = ChannelTarget::qubits(vec![
-            logical(3),
-            logical(1),
-            logical(2),
-        ])
-        .expect("targets must be valid");
+        let target = ChannelTarget::qubits(vec![logical(3), logical(1), logical(2)])
+            .expect("targets must be valid");
 
-        let values: Vec<_> = target.qubits().collect();
+        let values: Vec<_> = target.qubit_refs().collect();
 
-        assert_eq!(
-            values,
-            vec![
-                logical(3),
-                logical(1),
-                logical(2),
-            ]
-        );
+        assert_eq!(values, vec![logical(3), logical(1), logical(2),]);
     }
 
     #[test]
     fn channel_validation_is_idempotent() {
-        let channel = drive_channel(channel_id(30), logical(4))
-            .expect("channel must be valid");
+        let channel = drive_channel(channel_id(30), logical(4)).expect("channel must be valid");
 
-        channel
-            .validate()
-            .expect("first validation must succeed");
+        channel.validate().expect("first validation must succeed");
 
-        channel
-            .validate()
-            .expect("second validation must succeed");
+        channel.validate().expect("second validation must succeed");
     }
 }

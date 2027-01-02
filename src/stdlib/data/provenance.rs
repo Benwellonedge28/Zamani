@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -145,27 +144,14 @@
 use core::fmt;
 
 use crate::frontend::semantic::model::provenance::{
-    ArtifactReference,
-    ExternalOrigin,
-    GeneratedOrigin,
-    ProvenanceError,
-    ProvenanceGraph,
-    ProvenanceOrigin,
-    ProvenanceRecord,
-    ProvenanceRelation,
-    ProvenanceRelationKind,
-    ProvenanceSubject,
-    SourceOrigin,
-    PROVENANCE_MODEL_SCHEMA_VERSION,
+    ArtifactReference, ExternalOrigin, GeneratedOrigin, ProvenanceError, ProvenanceGraph,
+    ProvenanceOrigin, ProvenanceRecord, ProvenanceRelation, ProvenanceRelationKind,
+    ProvenanceSubject, SourceOrigin, PROVENANCE_MODEL_SCHEMA_VERSION,
 };
 
 use crate::frontend::semantic::model::ids::ProvenanceId;
 
-use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+use crate::stdlib::error::{Error, ErrorKind, Result};
 
 // ============================================================================
 // PUBLIC CANONICAL RE-EXPORTS
@@ -175,56 +161,44 @@ use crate::stdlib::error::{
 pub use crate::frontend::semantic::model::ids::ProvenanceId as DataProvenanceId;
 
 /// Canonical semantic provenance subject.
-pub use crate::frontend::semantic::model::provenance::ProvenanceSubject
-    as DataProvenanceSubject;
+pub use crate::frontend::semantic::model::provenance::ProvenanceSubject as DataProvenanceSubject;
 
 /// Canonical semantic provenance origin.
-pub use crate::frontend::semantic::model::provenance::ProvenanceOrigin
-    as DataProvenanceOrigin;
+pub use crate::frontend::semantic::model::provenance::ProvenanceOrigin as DataProvenanceOrigin;
 
 /// Canonical semantic provenance record.
-pub use crate::frontend::semantic::model::provenance::ProvenanceRecord
-    as DataProvenanceRecord;
+pub use crate::frontend::semantic::model::provenance::ProvenanceRecord as DataProvenanceRecord;
 
 /// Canonical semantic provenance relationship.
-pub use crate::frontend::semantic::model::provenance::ProvenanceRelation
-    as DataProvenanceRelation;
+pub use crate::frontend::semantic::model::provenance::ProvenanceRelation as DataProvenanceRelation;
 
 /// Canonical semantic provenance relationship kind.
-pub use crate::frontend::semantic::model::provenance::ProvenanceRelationKind
-    as DataProvenanceRelationKind;
+pub use crate::frontend::semantic::model::provenance::ProvenanceRelationKind as DataProvenanceRelationKind;
 
 /// Canonical semantic provenance graph.
-pub use crate::frontend::semantic::model::provenance::ProvenanceGraph
-    as DataProvenanceGraph;
+pub use crate::frontend::semantic::model::provenance::ProvenanceGraph as DataProvenanceGraph;
 
 /// Canonical semantic provenance error.
-pub use crate::frontend::semantic::model::provenance::ProvenanceError
-    as DataProvenanceError;
+pub use crate::frontend::semantic::model::provenance::ProvenanceError as DataProvenanceError;
 
 /// Canonical artifact reference.
-pub use crate::frontend::semantic::model::provenance::ArtifactReference
-    as DataArtifactReference;
+pub use crate::frontend::semantic::model::provenance::ArtifactReference as DataArtifactReference;
 
 /// Canonical source-origin information.
-pub use crate::frontend::semantic::model::provenance::SourceOrigin
-    as DataSourceOrigin;
+pub use crate::frontend::semantic::model::provenance::SourceOrigin as DataSourceOrigin;
 
 /// Canonical generated-origin information.
-pub use crate::frontend::semantic::model::provenance::GeneratedOrigin
-    as DataGeneratedOrigin;
+pub use crate::frontend::semantic::model::provenance::GeneratedOrigin as DataGeneratedOrigin;
 
 /// Canonical external-origin information.
-pub use crate::frontend::semantic::model::provenance::ExternalOrigin
-    as DataExternalOrigin;
+pub use crate::frontend::semantic::model::provenance::ExternalOrigin as DataExternalOrigin;
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable identity of the data provenance module.
-pub const DATA_PROVENANCE_MODULE_NAME: &str =
-    "zamani.stdlib.data.provenance";
+pub const DATA_PROVENANCE_MODULE_NAME: &str = "zamani.stdlib.data.provenance";
 
 /// Version of the data provenance facade contract.
 ///
@@ -260,10 +234,7 @@ pub const fn semantic_schema_version() -> u16 {
 /// The original semantic error is preserved as the causal source.
 ///
 /// This function does not discard the original error classification.
-fn adapt_error(
-    error: ProvenanceError,
-    operation: &'static str,
-) -> Error {
+fn adapt_error(error: ProvenanceError, operation: &'static str) -> Error {
     let message = error.to_string();
 
     Error::new(ErrorKind::InvalidData, message)
@@ -345,9 +316,7 @@ impl DataProvenance {
     ///
     /// Returns a structured standard-library error if the graph
     /// contains missing references or derivation cycles.
-    pub fn try_from_semantic_graph(
-        graph: ProvenanceGraph,
-    ) -> Result<Self> {
+    pub fn try_from_semantic_graph(graph: ProvenanceGraph) -> Result<Self> {
         graph
             .validate()
             .map_err(|error| adapt_error(error, "graph.import"))?;
@@ -375,21 +344,14 @@ impl DataProvenance {
 
     /// Retrieves a canonical provenance record.
     #[must_use]
-    pub fn get(
-        &self,
-        id: ProvenanceId,
-    ) -> Option<&ProvenanceRecord> {
+    pub fn get(&self, id: ProvenanceId) -> Option<&ProvenanceRecord> {
         self.graph.get(id)
     }
 
     /// Iterates over provenance records in canonical ID order.
     ///
     /// This does not clone records or allocate a snapshot.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<
-        Item = (&ProvenanceId, &ProvenanceRecord),
-    > {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = (&ProvenanceId, &ProvenanceRecord)> {
         self.graph.iter()
     }
 
@@ -406,10 +368,7 @@ impl DataProvenance {
     /// # Errors
     ///
     /// Returns an error when the identity already exists.
-    pub fn insert(
-        &mut self,
-        record: ProvenanceRecord,
-    ) -> Result<()> {
+    pub fn insert(&mut self, record: ProvenanceRecord) -> Result<()> {
         self.graph
             .insert(record)
             .map_err(|error| adapt_error(error, "record.insert"))
@@ -431,10 +390,7 @@ impl DataProvenance {
     ///
     /// Returns an error for duplicate identities, missing references,
     /// or derivation cycles.
-    pub fn insert_validated(
-        &mut self,
-        record: ProvenanceRecord,
-    ) -> Result<()> {
+    pub fn insert_validated(&mut self, record: ProvenanceRecord) -> Result<()> {
         let mut candidate = self.graph.clone();
 
         candidate
@@ -458,10 +414,7 @@ impl DataProvenance {
     /// referentially complete graph.
     ///
     /// Returns the removed canonical record, if present.
-    pub fn remove(
-        &mut self,
-        id: ProvenanceId,
-    ) -> Option<ProvenanceRecord> {
+    pub fn remove(&mut self, id: ProvenanceId) -> Option<ProvenanceRecord> {
         self.graph.remove(id)
     }
 
@@ -505,9 +458,7 @@ impl DataProvenance {
     pub fn validate_derivation_acyclic(&self) -> Result<()> {
         self.graph
             .validate_derivation_acyclic()
-            .map_err(|error| {
-                adapt_error(error, "graph.validate_derivation_acyclic")
-            })
+            .map_err(|error| adapt_error(error, "graph.validate_derivation_acyclic"))
     }
 
     /// Returns an immutable reference to the canonical semantic graph.
@@ -558,9 +509,7 @@ impl DataProvenance {
 /// # Errors
 ///
 /// Returns a structured standard-library error for invalid graphs.
-pub fn validate_graph(
-    graph: &ProvenanceGraph,
-) -> Result<()> {
+pub fn validate_graph(graph: &ProvenanceGraph) -> Result<()> {
     graph
         .validate()
         .map_err(|error| adapt_error(error, "graph.validate"))
@@ -571,14 +520,10 @@ pub fn validate_graph(
 /// # Errors
 ///
 /// Returns an error when a referenced provenance record is absent.
-pub fn validate_graph_references(
-    graph: &ProvenanceGraph,
-) -> Result<()> {
+pub fn validate_graph_references(graph: &ProvenanceGraph) -> Result<()> {
     graph
         .validate_references()
-        .map_err(|error| {
-            adapt_error(error, "graph.validate_references")
-        })
+        .map_err(|error| adapt_error(error, "graph.validate_references"))
 }
 
 // ============================================================================
@@ -614,16 +559,11 @@ impl ProvenanceIntegration {
 }
 
 impl fmt::Display for ProvenanceIntegration {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "{} (API {}, semantic schema {})",
-            self.module_name,
-            self.api_version,
-            self.semantic_schema_version,
+            self.module_name, self.api_version, self.semantic_schema_version,
         )
     }
 }
@@ -637,31 +577,21 @@ mod tests {
     use super::*;
 
     fn id(value: u64) -> ProvenanceId {
-        ProvenanceId::new(value)
-            .expect("test identity must be non-zero")
+        ProvenanceId::new(value).expect("test identity must be non-zero")
     }
 
     fn subject(name: &str) -> ProvenanceSubject {
-        ProvenanceSubject::artifact(
-            "test.dataset",
-            name,
-        )
-        .expect("test artifact reference must be valid")
+        ProvenanceSubject::artifact("test.dataset", name)
+            .expect("test artifact reference must be valid")
     }
 
     fn record(value: u64) -> ProvenanceRecord {
-        ProvenanceRecord::new(
-            id(value),
-            subject(&format!("artifact-{value}")),
-        )
+        ProvenanceRecord::new(id(value), subject(&format!("artifact-{value}")))
     }
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_name(),
-            "zamani.stdlib.data.provenance",
-        );
+        assert_eq!(module_name(), "zamani.stdlib.data.provenance",);
 
         assert_eq!(api_version(), 1);
         assert_eq!(semantic_schema_version(), 1);
@@ -703,12 +633,10 @@ mod tests {
     fn supports_staged_forward_references() {
         let mut provenance = DataProvenance::new();
 
-        let derived = record(2).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(1),
-            ),
-        );
+        let derived = record(2).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(1),
+        ));
 
         provenance.insert(derived).unwrap();
 
@@ -725,12 +653,10 @@ mod tests {
 
         provenance.insert(record(1)).unwrap();
 
-        let derived = record(2).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(1),
-            ),
-        );
+        let derived = record(2).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(1),
+        ));
 
         provenance.insert(derived).unwrap();
 
@@ -741,19 +667,15 @@ mod tests {
     fn rejects_derivation_cycles() {
         let mut provenance = DataProvenance::new();
 
-        let first = record(1).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(2),
-            ),
-        );
+        let first = record(1).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(2),
+        ));
 
-        let second = record(2).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(1),
-            ),
-        );
+        let second = record(2).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(1),
+        ));
 
         provenance.insert(first).unwrap();
         provenance.insert(second).unwrap();
@@ -765,12 +687,10 @@ mod tests {
     fn validated_insertion_is_atomic() {
         let mut provenance = DataProvenance::new();
 
-        let invalid = record(2).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(99),
-            ),
-        );
+        let invalid = record(2).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(99),
+        ));
 
         let result = provenance.insert_validated(invalid);
 
@@ -784,16 +704,12 @@ mod tests {
 
         provenance.insert(record(1)).unwrap();
 
-        let derived = record(2).with_relation(
-            ProvenanceRelation::new(
-                ProvenanceRelationKind::WasDerivedFrom,
-                id(1),
-            ),
-        );
+        let derived = record(2).with_relation(ProvenanceRelation::new(
+            ProvenanceRelationKind::WasDerivedFrom,
+            id(1),
+        ));
 
-        provenance
-            .insert_validated(derived)
-            .unwrap();
+        provenance.insert_validated(derived).unwrap();
 
         assert_eq!(provenance.len(), 2);
         assert!(provenance.validate().is_ok());
@@ -815,9 +731,7 @@ mod tests {
 
         provenance.insert(record(1)).unwrap();
 
-        assert!(provenance
-            .as_semantic_graph()
-            .contains(id(1)));
+        assert!(provenance.as_semantic_graph().contains(id(1)));
     }
 
     #[test]
@@ -829,8 +743,7 @@ mod tests {
         let graph = provenance.into_semantic_graph();
 
         let restored =
-            DataProvenance::try_from_semantic_graph(graph)
-                .expect("valid graph must be accepted");
+            DataProvenance::try_from_semantic_graph(graph).expect("valid graph must be accepted");
 
         assert_eq!(restored.len(), 1);
     }
@@ -855,10 +768,7 @@ mod tests {
     fn integration_descriptor_matches_module() {
         let descriptor = ProvenanceIntegration::current();
 
-        assert_eq!(
-            descriptor.module_name,
-            DATA_PROVENANCE_MODULE_NAME,
-        );
+        assert_eq!(descriptor.module_name, DATA_PROVENANCE_MODULE_NAME,);
 
         assert_eq!(
             descriptor.semantic_schema_version,

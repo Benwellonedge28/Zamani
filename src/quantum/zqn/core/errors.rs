@@ -232,7 +232,7 @@ pub type ZqnDiagnosticResult<T> = Result<T, ZqnError>;
 /// `ZqnError` normally represents an actual failure and therefore has
 /// `Error` severity, but the severity field exists because the same diagnostic
 /// vocabulary is also useful to validation and analysis layers.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ZqnErrorSeverity {
     /// Informational diagnostic.
     Info,
@@ -242,13 +242,8 @@ pub enum ZqnErrorSeverity {
 
     /// Failure that prevents the requested operation from completing
     /// correctly.
+    #[default]
     Error,
-}
-
-impl Default for ZqnErrorSeverity {
-    fn default() -> Self {
-        Self::Error
-    }
 }
 
 impl fmt::Display for ZqnErrorSeverity {
@@ -421,7 +416,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Limits
     // ------------------------------------------------------------------------
-
     /// An explicit configured limit was exceeded.
     LimitExceeded,
 
@@ -440,7 +434,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Identity
     // ------------------------------------------------------------------------
-
     /// An identifier is invalid.
     InvalidIdentifier,
 
@@ -456,7 +449,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Probability
     // ------------------------------------------------------------------------
-
     /// A probability is outside its semantic domain.
     InvalidProbability,
 
@@ -475,10 +467,16 @@ pub enum ZqnErrorCode {
     /// Sampling configuration is invalid.
     InvalidSamplingConfiguration,
 
+    /// A numerical value that must be finite is NaN or infinite.
+    NonFiniteValue,
+
+    /// A numerical computation failed (no convergence, cancellation or an
+    /// ill-conditioned input).
+    NumericalFailure,
+
     // ------------------------------------------------------------------------
     // Statistics
     // ------------------------------------------------------------------------
-
     /// A statistical observation is invalid.
     InvalidObservation,
 
@@ -494,7 +492,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Channel
     // ------------------------------------------------------------------------
-
     /// A quantum channel is invalid.
     InvalidChannel,
 
@@ -519,7 +516,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Representations
     // ------------------------------------------------------------------------
-
     /// A channel representation is invalid.
     InvalidRepresentation,
 
@@ -536,7 +532,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Faults
     // ------------------------------------------------------------------------
-
     /// A fault is invalid.
     InvalidFault,
 
@@ -555,13 +550,15 @@ pub enum ZqnErrorCode {
     /// Erasure specification is invalid.
     InvalidErasure,
 
+    /// The effect a fault has on its resources is invalid.
+    InvalidFaultEffect,
+
     /// Loss specification is invalid.
     InvalidLoss,
 
     // ------------------------------------------------------------------------
     // Noise
     // ------------------------------------------------------------------------
-
     /// A noise model is invalid.
     InvalidNoiseModel,
 
@@ -583,7 +580,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Correlation
     // ------------------------------------------------------------------------
-
     /// Correlation specification is invalid.
     InvalidCorrelation,
 
@@ -599,7 +595,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Temporal / spatial / crosstalk
     // ------------------------------------------------------------------------
-
     /// Temporal model is invalid.
     InvalidTemporalModel,
 
@@ -621,7 +616,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Calibration
     // ------------------------------------------------------------------------
-
     /// Calibration snapshot is invalid.
     InvalidCalibration,
 
@@ -643,7 +637,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Characterization
     // ------------------------------------------------------------------------
-
     /// Characterization experiment is invalid.
     InvalidCharacterizationExperiment,
 
@@ -662,7 +655,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Simulation / sampling
     // ------------------------------------------------------------------------
-
     /// Simulation configuration is invalid.
     InvalidSimulationConfiguration,
 
@@ -684,7 +676,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Determinism
     // ------------------------------------------------------------------------
-
     /// Deterministic execution requirements were violated.
     DeterminismViolation,
 
@@ -700,7 +691,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Propagation
     // ------------------------------------------------------------------------
-
     /// Error-budget specification is invalid.
     InvalidErrorBudget,
 
@@ -719,7 +709,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Target / capability
     // ------------------------------------------------------------------------
-
     /// Target capability description is invalid.
     InvalidTargetCapability,
 
@@ -738,7 +727,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Compatibility
     // ------------------------------------------------------------------------
-
     /// ZQN versions are incompatible.
     IncompatibleVersion,
 
@@ -754,7 +742,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Integration
     // ------------------------------------------------------------------------
-
     /// Integration with canonical quantum IR failed.
     IrIntegrationFailed,
 
@@ -782,7 +769,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Serialization
     // ------------------------------------------------------------------------
-
     /// Serialization failed.
     SerializationFailed,
 
@@ -804,7 +790,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Version
     // ------------------------------------------------------------------------
-
     /// ZQN version is invalid.
     InvalidVersion,
 
@@ -817,7 +802,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Provenance
     // ------------------------------------------------------------------------
-
     /// Provenance is invalid.
     InvalidProvenance,
 
@@ -830,7 +814,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Extensions
     // ------------------------------------------------------------------------
-
     /// Extension is invalid.
     InvalidExtension,
 
@@ -843,7 +826,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Support
     // ------------------------------------------------------------------------
-
     /// Requested functionality is unsupported.
     UnsupportedFeature,
 
@@ -859,7 +841,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Structure / invariants
     // ------------------------------------------------------------------------
-
     /// Generic structural representation is invalid.
     InvalidStructure,
 
@@ -875,7 +856,6 @@ pub enum ZqnErrorCode {
     // ------------------------------------------------------------------------
     // Internal
     // ------------------------------------------------------------------------
-
     /// An internal implementation invariant failed.
     InternalInvariant,
 
@@ -888,6 +868,11 @@ impl ZqnErrorCode {
     ///
     /// These strings are suitable for logs, telemetry, structured diagnostic
     /// output and external tooling.
+    #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::LimitExceeded => "ZQN-LIMIT-001",
@@ -907,6 +892,8 @@ impl ZqnErrorCode {
             Self::DistributionNotNormalized => "ZQN-PROB-004",
             Self::InvalidDistribution => "ZQN-PROB-005",
             Self::InvalidSamplingConfiguration => "ZQN-PROB-006",
+            Self::NonFiniteValue => "ZQN-PROB-007",
+            Self::NumericalFailure => "ZQN-PROB-008",
 
             Self::InvalidObservation => "ZQN-STAT-001",
             Self::InvalidEstimate => "ZQN-STAT-002",
@@ -933,6 +920,7 @@ impl ZqnErrorCode {
             Self::InvalidLeakage => "ZQN-FAULT-005",
             Self::InvalidErasure => "ZQN-FAULT-006",
             Self::InvalidLoss => "ZQN-FAULT-007",
+            Self::InvalidFaultEffect => "ZQN-FAULT-008",
 
             Self::InvalidNoiseModel => "ZQN-NOISE-001",
             Self::InvalidNoiseSpecification => "ZQN-NOISE-002",
@@ -1080,6 +1068,7 @@ impl SourceSpan {
     /// Creates a span from byte offsets.
     ///
     /// Returns `None` when `end < start`.
+    #[must_use]
     pub const fn new(start: u64, end: u64) -> Option<Self> {
         if end < start {
             None
@@ -1096,12 +1085,8 @@ impl SourceSpan {
     /// Creates a span with line/column information.
     ///
     /// Returns `None` when `end < start`.
-    pub const fn with_location(
-        start: u64,
-        end: u64,
-        line: u64,
-        column: u64,
-    ) -> Option<Self> {
+    #[must_use]
+    pub const fn with_location(start: u64, end: u64, line: u64, column: u64) -> Option<Self> {
         if end < start {
             None
         } else {
@@ -1115,11 +1100,13 @@ impl SourceSpan {
     }
 
     /// Returns the byte length of the span.
+    #[must_use]
     pub const fn len(self) -> u64 {
         self.end - self.start
     }
 
     /// Returns whether the span is empty.
+    #[must_use]
     pub const fn is_empty(self) -> bool {
         self.start == self.end
     }
@@ -1178,11 +1165,13 @@ impl ZqnErrorContext {
     }
 
     /// Returns the context key.
+    #[must_use]
     pub fn key(&self) -> &str {
         &self.key
     }
 
     /// Returns the context value.
+    #[must_use]
     pub fn value(&self) -> &str {
         &self.value
     }
@@ -1228,11 +1217,7 @@ pub struct ZqnError {
 
 impl ZqnError {
     /// Creates a canonical error.
-    pub fn new<M>(
-        kind: ZqnErrorKind,
-        code: ZqnErrorCode,
-        message: M,
-    ) -> Self
+    pub fn new<M>(kind: ZqnErrorKind, code: ZqnErrorCode, message: M) -> Self
     where
         M: Into<String>,
     {
@@ -1247,11 +1232,7 @@ impl ZqnError {
     }
 
     /// Creates an informational diagnostic.
-    pub fn info<M>(
-        kind: ZqnErrorKind,
-        code: ZqnErrorCode,
-        message: M,
-    ) -> Self
+    pub fn info<M>(kind: ZqnErrorKind, code: ZqnErrorCode, message: M) -> Self
     where
         M: Into<String>,
     {
@@ -1266,11 +1247,7 @@ impl ZqnError {
     }
 
     /// Creates a warning diagnostic.
-    pub fn warning<M>(
-        kind: ZqnErrorKind,
-        code: ZqnErrorCode,
-        message: M,
-    ) -> Self
+    pub fn warning<M>(kind: ZqnErrorKind, code: ZqnErrorCode, message: M) -> Self
     where
         M: Into<String>,
     {
@@ -1285,42 +1262,50 @@ impl ZqnError {
     }
 
     /// Returns the high-level error category.
+    #[must_use]
     pub const fn kind(&self) -> ZqnErrorKind {
         self.kind
     }
 
     /// Returns the stable machine-readable error code.
+    #[must_use]
     pub const fn code(&self) -> ZqnErrorCode {
         self.code
     }
 
     /// Returns the stable textual error code.
+    #[must_use]
     pub const fn code_str(&self) -> &'static str {
         self.code.as_str()
     }
 
     /// Returns the diagnostic severity.
+    #[must_use]
     pub const fn severity(&self) -> ZqnErrorSeverity {
         self.severity
     }
 
     /// Returns the human-readable diagnostic message.
+    #[must_use]
     pub fn message(&self) -> &str {
         &self.message
     }
 
     /// Returns the optional source/artifact span.
+    #[must_use]
     pub const fn span(&self) -> Option<SourceSpan> {
         self.span
     }
 
     /// Returns structured diagnostic context in deterministic insertion order.
+    #[must_use]
     pub fn context(&self) -> &[ZqnErrorContext] {
         &self.context
     }
 
     /// Attaches a source/artifact span.
-    pub fn with_span(mut self, span: SourceSpan) -> Self {
+    #[must_use]
+    pub const fn with_span(mut self, span: SourceSpan) -> Self {
         self.span = Some(span);
         self
     }
@@ -1328,6 +1313,7 @@ impl ZqnError {
     /// Attaches a context entry.
     ///
     /// Empty keys are ignored rather than creating malformed diagnostics.
+    #[must_use]
     pub fn with_context<K, V>(mut self, key: K, value: V) -> Self
     where
         K: Into<String>,
@@ -1341,6 +1327,7 @@ impl ZqnError {
     }
 
     /// Attaches a context entry from an already constructed value.
+    #[must_use]
     pub fn with_context_entry(mut self, entry: ZqnErrorContext) -> Self {
         self.context.push(entry);
         self
@@ -1350,6 +1337,7 @@ impl ZqnError {
     ///
     /// This is intentionally textual so that this foundational module does
     /// not depend on `quantum::ir::qubit` or any other identity owner.
+    #[must_use]
     pub fn with_identity<S>(self, domain: &str, identity: S) -> Self
     where
         S: Into<String>,
@@ -1359,6 +1347,7 @@ impl ZqnError {
     }
 
     /// Adds a resource name/context value.
+    #[must_use]
     pub fn with_resource<S>(self, resource: S) -> Self
     where
         S: Into<String>,
@@ -1367,6 +1356,7 @@ impl ZqnError {
     }
 
     /// Adds an operation identity/context value.
+    #[must_use]
     pub fn with_operation<S>(self, operation: S) -> Self
     where
         S: Into<String>,
@@ -1375,6 +1365,7 @@ impl ZqnError {
     }
 
     /// Adds a model identity/context value.
+    #[must_use]
     pub fn with_model<S>(self, model: S) -> Self
     where
         S: Into<String>,
@@ -1383,6 +1374,7 @@ impl ZqnError {
     }
 
     /// Adds a target identity/context value.
+    #[must_use]
     pub fn with_target<S>(self, target: S) -> Self
     where
         S: Into<String>,
@@ -1391,6 +1383,7 @@ impl ZqnError {
     }
 
     /// Adds a calibration identity/context value.
+    #[must_use]
     pub fn with_calibration<S>(self, calibration: S) -> Self
     where
         S: Into<String>,
@@ -1399,6 +1392,7 @@ impl ZqnError {
     }
 
     /// Adds a correlation-domain context value.
+    #[must_use]
     pub fn with_correlation<S>(self, correlation: S) -> Self
     where
         S: Into<String>,
@@ -1407,6 +1401,7 @@ impl ZqnError {
     }
 
     /// Adds a numerical-value context.
+    #[must_use]
     pub fn with_value<S>(self, value: S) -> Self
     where
         S: Into<String>,
@@ -1415,16 +1410,19 @@ impl ZqnError {
     }
 
     /// Returns whether this diagnostic represents an error.
+    #[must_use]
     pub const fn is_error(&self) -> bool {
         matches!(self.severity, ZqnErrorSeverity::Error)
     }
 
     /// Returns whether this diagnostic represents a warning.
+    #[must_use]
     pub const fn is_warning(&self) -> bool {
         matches!(self.severity, ZqnErrorSeverity::Warning)
     }
 
     /// Returns whether this diagnostic represents informational output.
+    #[must_use]
     pub const fn is_info(&self) -> bool {
         matches!(self.severity, ZqnErrorSeverity::Info)
     }
@@ -1438,11 +1436,7 @@ impl ZqnError {
     where
         M: Into<String>,
     {
-        Self::new(
-            ZqnErrorKind::Limits,
-            ZqnErrorCode::LimitExceeded,
-            message,
-        )
+        Self::new(ZqnErrorKind::Limits, ZqnErrorCode::LimitExceeded, message)
     }
 
     /// Creates a resource-overflow error.
@@ -1462,11 +1456,7 @@ impl ZqnError {
     where
         M: Into<String>,
     {
-        Self::new(
-            ZqnErrorKind::Limits,
-            ZqnErrorCode::SizeOverflow,
-            message,
-        )
+        Self::new(ZqnErrorKind::Limits, ZqnErrorCode::SizeOverflow, message)
     }
 
     /// Creates an allocation-policy rejection.
@@ -1486,11 +1476,7 @@ impl ZqnError {
     where
         M: Into<String>,
     {
-        Self::new(
-            ZqnErrorKind::Limits,
-            ZqnErrorCode::Cancelled,
-            message,
-        )
+        Self::new(ZqnErrorKind::Limits, ZqnErrorCode::Cancelled, message)
     }
 
     // ========================================================================
@@ -1642,11 +1628,7 @@ impl ZqnError {
     where
         M: Into<String>,
     {
-        Self::new(
-            ZqnErrorKind::Channel,
-            ZqnErrorCode::InvalidChannel,
-            message,
-        )
+        Self::new(ZqnErrorKind::Channel, ZqnErrorCode::InvalidChannel, message)
     }
 
     /// Creates a complete-positivity failure.
@@ -1742,11 +1724,7 @@ impl ZqnError {
     where
         M: Into<String>,
     {
-        Self::new(
-            ZqnErrorKind::Fault,
-            ZqnErrorCode::InvalidFault,
-            message,
-        )
+        Self::new(ZqnErrorKind::Fault, ZqnErrorCode::InvalidFault, message)
     }
 
     /// Creates an invalid-fault-location error.
@@ -1843,6 +1821,74 @@ impl ZqnError {
             ZqnErrorCode::InvalidCorrelation,
             message,
         )
+    }
+
+    /// Creates an invalid-correlation-domain error.
+    pub fn invalid_correlation_domain<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Correlation,
+            ZqnErrorCode::InvalidCorrelationDomain,
+            message,
+        )
+    }
+
+    /// Creates an invalid-fault-classification error.
+    pub fn invalid_fault_classification<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Fault,
+            ZqnErrorCode::InvalidFaultClassification,
+            message,
+        )
+    }
+
+    /// Creates an invalid-fault-effect error.
+    pub fn invalid_fault_effect<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Fault,
+            ZqnErrorCode::InvalidFaultEffect,
+            message,
+        )
+    }
+
+    /// Creates a non-finite-value error.
+    pub fn non_finite_value<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Probability,
+            ZqnErrorCode::NonFiniteValue,
+            message,
+        )
+    }
+
+    /// Creates a numerical-failure error.
+    pub fn numerical_failure<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::new(
+            ZqnErrorKind::Probability,
+            ZqnErrorCode::NumericalFailure,
+            message,
+        )
+    }
+
+    /// Creates a resource-limit error; the same as [`Self::limit_exceeded`].
+    pub fn resource_limit_exceeded<M>(message: M) -> Self
+    where
+        M: Into<String>,
+    {
+        Self::limit_exceeded(message)
     }
 
     // ========================================================================
@@ -2232,13 +2278,7 @@ impl ZqnError {
 
 impl fmt::Display for ZqnError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "[{}] {}: {}",
-            self.code(),
-            self.kind(),
-            self.message
-        )?;
+        write!(f, "[{}] {}: {}", self.code(), self.kind(), self.message)?;
 
         if let Some(span) = self.span {
             write!(f, " @ {span}")?;
@@ -2286,11 +2326,7 @@ where
 ///
 /// This is useful for dependencies whose error type does not implement
 /// `std::error::Error`.
-pub fn external_display_error<E>(
-    kind: ZqnErrorKind,
-    code: ZqnErrorCode,
-    error: E,
-) -> ZqnError
+pub fn external_display_error<E>(kind: ZqnErrorKind, code: ZqnErrorCode, error: E) -> ZqnError
 where
     E: fmt::Display,
 {
@@ -2316,15 +2352,9 @@ mod tests {
 
     #[test]
     fn error_code_is_stable() {
-        assert_eq!(
-            ZqnErrorCode::InvalidProbability.as_str(),
-            "ZQN-PROB-001"
-        );
+        assert_eq!(ZqnErrorCode::InvalidProbability.as_str(), "ZQN-PROB-001");
 
-        assert_eq!(
-            ZqnErrorCode::InvalidChannel.as_str(),
-            "ZQN-CHANNEL-001"
-        );
+        assert_eq!(ZqnErrorCode::InvalidChannel.as_str(), "ZQN-CHANNEL-001");
 
         assert_eq!(
             ZqnErrorCode::TargetCapabilityMismatch.as_str(),
@@ -2387,22 +2417,10 @@ mod tests {
         let error = ZqnError::invalid_fault("invalid physical fault")
             .with_identity("physical_qubit", "q17");
 
-        assert_eq!(
-            error.context()[0].key(),
-            "identity_domain"
-        );
-        assert_eq!(
-            error.context()[0].value(),
-            "physical_qubit"
-        );
-        assert_eq!(
-            error.context()[1].key(),
-            "identity"
-        );
-        assert_eq!(
-            error.context()[1].value(),
-            "q17"
-        );
+        assert_eq!(error.context()[0].key(), "identity_domain");
+        assert_eq!(error.context()[0].value(), "physical_qubit");
+        assert_eq!(error.context()[1].key(), "identity");
+        assert_eq!(error.context()[1].value(), "q17");
     }
 
     #[test]
@@ -2434,11 +2452,7 @@ mod tests {
             "warning",
         );
 
-        let info = ZqnError::info(
-            ZqnErrorKind::Noise,
-            ZqnErrorCode::InvalidNoiseModel,
-            "info",
-        );
+        let info = ZqnError::info(ZqnErrorKind::Noise, ZqnErrorCode::InvalidNoiseModel, "info");
 
         assert!(error.is_error());
         assert!(!error.is_warning());
@@ -2457,14 +2471,8 @@ mod tests {
     fn common_constructors_have_matching_categories_and_codes() {
         let probability = ZqnError::invalid_probability("bad");
 
-        assert_eq!(
-            probability.kind(),
-            ZqnErrorKind::Probability
-        );
-        assert_eq!(
-            probability.code(),
-            ZqnErrorCode::InvalidProbability
-        );
+        assert_eq!(probability.kind(), ZqnErrorKind::Probability);
+        assert_eq!(probability.code(), ZqnErrorCode::InvalidProbability);
 
         let channel = ZqnError::invalid_channel("bad");
 
@@ -2479,19 +2487,14 @@ mod tests {
         let calibration = ZqnError::invalid_calibration("bad");
 
         assert_eq!(calibration.kind(), ZqnErrorKind::Calibration);
-        assert_eq!(
-            calibration.code(),
-            ZqnErrorCode::InvalidCalibration
-        );
+        assert_eq!(calibration.code(), ZqnErrorCode::InvalidCalibration);
     }
 
     #[test]
     fn display_with_span_is_deterministic() {
-        let span = SourceSpan::with_location(10, 20, 4, 7)
-            .expect("valid span");
+        let span = SourceSpan::with_location(10, 20, 4, 7).expect("valid span");
 
-        let error = ZqnError::invalid_noise_model("bad")
-            .with_span(span);
+        let error = ZqnError::invalid_noise_model("bad").with_span(span);
 
         assert_eq!(
             error.to_string(),
@@ -2508,15 +2511,9 @@ mod tests {
             "runtime unavailable",
         );
 
-        assert_eq!(
-            error.kind(),
-            ZqnErrorKind::Integration
-        );
+        assert_eq!(error.kind(), ZqnErrorKind::Integration);
 
-        assert_eq!(
-            error.code(),
-            ZqnErrorCode::RuntimeIntegrationFailed
-        );
+        assert_eq!(error.code(), ZqnErrorCode::RuntimeIntegrationFailed);
 
         assert_eq!(error.message(), "runtime unavailable");
     }
@@ -2531,9 +2528,6 @@ mod tests {
         );
 
         assert_eq!(error.kind(), ZqnErrorKind::Limits);
-        assert_eq!(
-            error.code(),
-            ZqnErrorCode::LimitExceeded
-        );
+        assert_eq!(error.code(), ZqnErrorCode::LimitExceeded);
     }
 }

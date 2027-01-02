@@ -454,12 +454,8 @@ pub mod backend;
 // -----------------------------------------------------------------------------
 
 pub use self::detector::{
-    DetectorKey,
-    DetectorRegistrationResult,
-    DetectorRegistry,
-    DetectorUnregistrationResult,
-    DETECTOR_REGISTRY_SCHEMA_ID,
-    DETECTOR_REGISTRY_SCHEMA_VERSION,
+    DetectorKey, DetectorRegistrationResult, DetectorRegistry, DetectorUnregistrationResult,
+    DETECTOR_REGISTRY_SCHEMA_ID, DETECTOR_REGISTRY_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -467,10 +463,7 @@ pub use self::detector::{
 // -----------------------------------------------------------------------------
 
 pub use self::strategy::{
-    StrategyKey,
-    StrategyRegistry,
-    STRATEGY_REGISTRY_SCHEMA_ID,
-    STRATEGY_REGISTRY_SCHEMA_VERSION,
+    StrategyKey, StrategyRegistry, STRATEGY_REGISTRY_SCHEMA_ID, STRATEGY_REGISTRY_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -478,13 +471,8 @@ pub use self::strategy::{
 // -----------------------------------------------------------------------------
 
 pub use self::recovery::{
-    RecoveryImplementation,
-    RecoveryImplementationId,
-    RecoveryRegistration,
-    RecoveryRegistry,
-    RecoveryRegistryKey,
-    RECOVERY_REGISTRY_SCHEMA_ID,
-    RECOVERY_REGISTRY_SCHEMA_VERSION,
+    RecoveryImplementation, RecoveryImplementationId, RecoveryRegistration, RecoveryRegistry,
+    RecoveryRegistryKey, RECOVERY_REGISTRY_SCHEMA_ID, RECOVERY_REGISTRY_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -492,10 +480,7 @@ pub use self::recovery::{
 // -----------------------------------------------------------------------------
 
 pub use self::backend::{
-    BackendRegistration,
-    BackendRegistry,
-    BackendRegistryKey,
-    BACKEND_REGISTRY_SCHEMA_ID,
+    BackendRegistration, BackendRegistry, BackendRegistryKey, BACKEND_REGISTRY_SCHEMA_ID,
     BACKEND_REGISTRY_SCHEMA_VERSION,
 };
 
@@ -507,8 +492,7 @@ pub use self::backend::{
 ///
 /// This identifies the composition boundary rather than any individual
 /// detector, strategy, recovery implementation, or backend adapter.
-pub const REGISTRY_FAMILY_ID: &str =
-    "zamani.quantum.resilience.registry";
+pub const REGISTRY_FAMILY_ID: &str = "zamani.quantum.resilience.registry";
 
 /// Semantic version of the registry-family composition boundary.
 ///

@@ -402,29 +402,26 @@ pub struct MetricName(String);
 
 impl MetricName {
     /// Creates a validated metric name.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: invalid metric name; or when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, TelemetryError> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "metric_name",
-            MAX_METRIC_NAME_LENGTH,
-        )?;
+        validate_identifier(&value, "metric_name", MAX_METRIC_NAME_LENGTH)?;
 
-        if value
-            .chars()
-            .any(|character| !(character.is_ascii_alphanumeric()
-                || matches!(character, '_' | '.' | ':' | '-')))
-        {
-            return Err(TelemetryError::InvalidMetricName {
-                value,
-            });
+        if value.chars().any(|character| {
+            !(character.is_ascii_alphanumeric() || matches!(character, '_' | '.' | ':' | '-'))
+        }) {
+            return Err(TelemetryError::InvalidMetricName { value });
         }
 
         Ok(Self(value))
     }
 
     /// Returns the stable string representation.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -446,68 +443,54 @@ impl fmt::Display for MetricName {
 /// core Zamani components can share stable semantics.
 pub mod metrics {
     /// Number of execution submissions.
-    pub const EXECUTION_SUBMISSIONS: &str =
-        "zamani.quantum.hardware.execution.submissions";
+    pub const EXECUTION_SUBMISSIONS: &str = "zamani.quantum.hardware.execution.submissions";
 
     /// Number of successfully completed executions.
-    pub const EXECUTION_SUCCESSES: &str =
-        "zamani.quantum.hardware.execution.successes";
+    pub const EXECUTION_SUCCESSES: &str = "zamani.quantum.hardware.execution.successes";
 
     /// Number of failed executions.
-    pub const EXECUTION_FAILURES: &str =
-        "zamani.quantum.hardware.execution.failures";
+    pub const EXECUTION_FAILURES: &str = "zamani.quantum.hardware.execution.failures";
 
     /// Number of cancelled executions.
-    pub const EXECUTION_CANCELLATIONS: &str =
-        "zamani.quantum.hardware.execution.cancellations";
+    pub const EXECUTION_CANCELLATIONS: &str = "zamani.quantum.hardware.execution.cancellations";
 
     /// Number of retries.
-    pub const EXECUTION_RETRIES: &str =
-        "zamani.quantum.hardware.execution.retries";
+    pub const EXECUTION_RETRIES: &str = "zamani.quantum.hardware.execution.retries";
 
     /// Submission latency.
     pub const SUBMISSION_LATENCY_MICROS: &str =
         "zamani.quantum.hardware.execution.submission_latency_us";
 
     /// Queue latency.
-    pub const QUEUE_LATENCY_MICROS: &str =
-        "zamani.quantum.hardware.execution.queue_latency_us";
+    pub const QUEUE_LATENCY_MICROS: &str = "zamani.quantum.hardware.execution.queue_latency_us";
 
     /// Execution latency.
     pub const EXECUTION_LATENCY_MICROS: &str =
         "zamani.quantum.hardware.execution.execution_latency_us";
 
     /// Result retrieval latency.
-    pub const RESULT_LATENCY_MICROS: &str =
-        "zamani.quantum.hardware.execution.result_latency_us";
+    pub const RESULT_LATENCY_MICROS: &str = "zamani.quantum.hardware.execution.result_latency_us";
 
     /// Total end-to-end latency.
-    pub const TOTAL_LATENCY_MICROS: &str =
-        "zamani.quantum.hardware.execution.total_latency_us";
+    pub const TOTAL_LATENCY_MICROS: &str = "zamani.quantum.hardware.execution.total_latency_us";
 
     /// Queue depth.
-    pub const QUEUE_DEPTH: &str =
-        "zamani.quantum.hardware.queue.depth";
+    pub const QUEUE_DEPTH: &str = "zamani.quantum.hardware.queue.depth";
 
     /// Queue position.
-    pub const QUEUE_POSITION: &str =
-        "zamani.quantum.hardware.queue.position";
+    pub const QUEUE_POSITION: &str = "zamani.quantum.hardware.queue.position";
 
     /// Backend availability observations.
-    pub const BACKEND_AVAILABILITY: &str =
-        "zamani.quantum.hardware.backend.availability";
+    pub const BACKEND_AVAILABILITY: &str = "zamani.quantum.hardware.backend.availability";
 
     /// Backend health score.
-    pub const BACKEND_HEALTH_SCORE: &str =
-        "zamani.quantum.hardware.backend.health_score";
+    pub const BACKEND_HEALTH_SCORE: &str = "zamani.quantum.hardware.backend.health_score";
 
     /// Calibration age.
-    pub const CALIBRATION_AGE_SECONDS: &str =
-        "zamani.quantum.hardware.calibration.age_seconds";
+    pub const CALIBRATION_AGE_SECONDS: &str = "zamani.quantum.hardware.calibration.age_seconds";
 
     /// Provider errors.
-    pub const PROVIDER_ERRORS: &str =
-        "zamani.quantum.hardware.provider.errors";
+    pub const PROVIDER_ERRORS: &str = "zamani.quantum.hardware.provider.errors";
 
     /// Authentication failures.
     pub const AUTHENTICATION_FAILURES: &str =
@@ -518,16 +501,13 @@ pub mod metrics {
         "zamani.quantum.hardware.provider.authorization_failures";
 
     /// Timeout count.
-    pub const TIMEOUTS: &str =
-        "zamani.quantum.hardware.execution.timeouts";
+    pub const TIMEOUTS: &str = "zamani.quantum.hardware.execution.timeouts";
 
     /// Rate-limit count.
-    pub const RATE_LIMITS: &str =
-        "zamani.quantum.hardware.provider.rate_limits";
+    pub const RATE_LIMITS: &str = "zamani.quantum.hardware.provider.rate_limits";
 
     /// Transport-failure count.
-    pub const TRANSPORT_FAILURES: &str =
-        "zamani.quantum.hardware.provider.transport_failures";
+    pub const TRANSPORT_FAILURES: &str = "zamani.quantum.hardware.provider.transport_failures";
 }
 
 // =============================================================================
@@ -535,18 +515,7 @@ pub mod metrics {
 // =============================================================================
 
 /// Aggregation kind for a telemetry metric.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum MetricKind {
     /// Monotonically increasing counter.
     Counter,
@@ -560,6 +529,7 @@ pub enum MetricKind {
 
 impl MetricKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Counter => "counter",
@@ -585,7 +555,7 @@ impl fmt::Display for MetricKind {
 ///
 /// High-cardinality identifiers such as job IDs should normally remain event
 /// context rather than becoming labels.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct MetricLabels(BTreeMap<String, String>);
 
 impl Default for MetricLabels {
@@ -596,11 +566,16 @@ impl Default for MetricLabels {
 
 impl MetricLabels {
     /// Creates an empty label set.
-    pub fn new() -> Self {
+    #[must_use]
+    pub const fn new() -> Self {
         Self(BTreeMap::new())
     }
 
     /// Adds a validated label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: too many labels were supplied; or when `validate_label` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -627,22 +602,27 @@ impl MetricLabels {
     }
 
     /// Returns the number of labels.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.0.len()
     }
 
     /// Returns whether no labels exist.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.0.is_empty()
     }
 
     /// Returns deterministic label iteration.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &str)> {
-        self.0.iter().map(|(key, value)| (key.as_str(), value.as_str()))
+        self.0
+            .iter()
+            .map(|(key, value)| (key.as_str(), value.as_str()))
     }
 
     /// Returns the underlying deterministic map by reference.
-    pub fn as_map(&self) -> &BTreeMap<String, String> {
+    #[must_use]
+    pub const fn as_map(&self) -> &BTreeMap<String, String> {
         &self.0
     }
 }
@@ -660,6 +640,7 @@ pub struct CounterSnapshot {
 
 impl CounterSnapshot {
     /// Creates a counter snapshot.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self { value }
     }
@@ -682,7 +663,7 @@ pub struct HistogramBucket {
 }
 
 /// Immutable histogram snapshot.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct HistogramSnapshot {
     /// Number of observations.
     pub count: u64,
@@ -702,6 +683,11 @@ pub struct HistogramSnapshot {
 
 impl HistogramSnapshot {
     /// Returns the arithmetic mean when observations exist.
+    #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn mean(&self) -> Option<f64> {
         if self.count == 0 {
             return None;
@@ -714,6 +700,19 @@ impl HistogramSnapshot {
     ///
     /// This is an upper-bound estimate rather than an exact raw-sample
     /// quantile. Raw samples are intentionally not retained.
+    #[must_use]
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn quantile(&self, quantile: f64) -> Option<u64> {
         if self.count == 0 || !quantile.is_finite() {
             return None;
@@ -741,16 +740,19 @@ impl HistogramSnapshot {
     }
 
     /// Estimates the median.
+    #[must_use]
     pub fn median(&self) -> Option<u64> {
         self.quantile(0.5)
     }
 
     /// Estimates p95.
+    #[must_use]
     pub fn p95(&self) -> Option<u64> {
         self.quantile(0.95)
     }
 
     /// Estimates p99.
+    #[must_use]
     pub fn p99(&self) -> Option<u64> {
         self.quantile(0.99)
     }
@@ -761,18 +763,7 @@ impl HistogramSnapshot {
 // =============================================================================
 
 /// Provider-neutral event category.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TelemetryEventKind {
     /// Backend discovered.
     BackendDiscovered,
@@ -831,6 +822,7 @@ pub enum TelemetryEventKind {
 
 impl TelemetryEventKind {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::BackendDiscovered => "backend_discovered",
@@ -866,18 +858,7 @@ impl fmt::Display for TelemetryEventKind {
 // =============================================================================
 
 /// Provider-independent error classification.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TelemetryErrorClass {
     /// No classification is available.
     Unknown,
@@ -933,6 +914,7 @@ pub enum TelemetryErrorClass {
 
 impl TelemetryErrorClass {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Unknown => "unknown",
@@ -956,6 +938,7 @@ impl TelemetryErrorClass {
     }
 
     /// Conservative retry classification.
+    #[must_use]
     pub const fn is_retryable(self) -> bool {
         matches!(
             self,
@@ -982,7 +965,7 @@ impl fmt::Display for TelemetryErrorClass {
 ///
 /// Events are diagnostic context. Aggregate metrics should be used for
 /// monitoring and alerting because event retention is intentionally bounded.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TelemetryEvent {
     /// Event category.
     pub kind: TelemetryEventKind,
@@ -1028,10 +1011,8 @@ pub struct TelemetryEvent {
 
 impl TelemetryEvent {
     /// Creates an event with no contextual identifiers.
-    pub fn new(
-        kind: TelemetryEventKind,
-        timestamp_unix_micros: u64,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(kind: TelemetryEventKind, timestamp_unix_micros: u64) -> Self {
         Self {
             kind,
             timestamp_unix_micros,
@@ -1049,6 +1030,10 @@ impl TelemetryEvent {
     }
 
     /// Sets the provider identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
     pub fn with_provider_id(
         mut self,
         provider_id: impl Into<String>,
@@ -1062,6 +1047,10 @@ impl TelemetryEvent {
     }
 
     /// Sets the backend identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
     pub fn with_backend_id(
         mut self,
         backend_id: impl Into<String>,
@@ -1075,10 +1064,11 @@ impl TelemetryEvent {
     }
 
     /// Sets the device identifier.
-    pub fn with_device_id(
-        mut self,
-        device_id: impl Into<String>,
-    ) -> Result<Self, TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
+    pub fn with_device_id(mut self, device_id: impl Into<String>) -> Result<Self, TelemetryError> {
         self.device_id = Some(validate_identifier(
             &device_id.into(),
             "device_id",
@@ -1088,10 +1078,11 @@ impl TelemetryEvent {
     }
 
     /// Sets the job identifier.
-    pub fn with_job_id(
-        mut self,
-        job_id: impl Into<String>,
-    ) -> Result<Self, TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
+    pub fn with_job_id(mut self, job_id: impl Into<String>) -> Result<Self, TelemetryError> {
         self.job_id = Some(validate_identifier(
             &job_id.into(),
             "job_id",
@@ -1101,6 +1092,10 @@ impl TelemetryEvent {
     }
 
     /// Sets the request identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
     pub fn with_request_id(
         mut self,
         request_id: impl Into<String>,
@@ -1114,6 +1109,10 @@ impl TelemetryEvent {
     }
 
     /// Adds a provider error classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate_identifier` fails.
     pub fn with_error(
         mut self,
         class: TelemetryErrorClass,
@@ -1135,17 +1134,14 @@ impl TelemetryEvent {
     }
 
     /// Adds a bounded sanitized message.
-    pub fn with_message(
-        mut self,
-        message: impl Into<String>,
-    ) -> Result<Self, TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: A secret-looking value was supplied; or when `validate_text` fails.
+    pub fn with_message(mut self, message: impl Into<String>) -> Result<Self, TelemetryError> {
         let message = message.into();
 
-        validate_text(
-            &message,
-            "message",
-            MAX_EVENT_MESSAGE_LENGTH,
-        )?;
+        validate_text(&message, "message", MAX_EVENT_MESSAGE_LENGTH)?;
 
         if contains_secret_marker(&message) {
             return Err(TelemetryError::SecretRejected {
@@ -1158,6 +1154,10 @@ impl TelemetryEvent {
     }
 
     /// Adds a structured non-secret field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: too many labels were supplied; or when `validate_label` fails.
     pub fn insert_field(
         &mut self,
         key: impl Into<String>,
@@ -1216,6 +1216,7 @@ pub enum AvailabilityObservation {
 
 impl AvailabilityObservation {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Available => "available",
@@ -1231,6 +1232,7 @@ impl AvailabilityObservation {
     }
 
     /// Returns one for states eligible for normal submission.
+    #[must_use]
     pub const fn is_submission_eligible(self) -> bool {
         matches!(self, Self::Available | Self::Degraded)
     }
@@ -1241,18 +1243,7 @@ impl AvailabilityObservation {
 // =============================================================================
 
 /// Validated non-negative duration represented in microseconds.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct DurationMicros(u64);
 
 impl DurationMicros {
@@ -1260,6 +1251,10 @@ impl DurationMicros {
     pub const ZERO: Self = Self(0);
 
     /// Creates a validated duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: numeric value is outside the supported range.
     pub const fn new(value: u64) -> Result<Self, TelemetryError> {
         if value > MAX_DURATION_MICROS {
             return Err(TelemetryError::ValueOutOfRange {
@@ -1271,10 +1266,18 @@ impl DurationMicros {
     }
 
     /// Converts a standard duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: numeric value is outside the supported range.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn from_duration(duration: Duration) -> Result<Self, TelemetryError> {
         let micros = duration.as_micros();
 
-        if micros > MAX_DURATION_MICROS as u128 {
+        if micros > u128::from(MAX_DURATION_MICROS) {
             return Err(TelemetryError::ValueOutOfRange {
                 field: "duration_micros",
             });
@@ -1284,11 +1287,13 @@ impl DurationMicros {
     }
 
     /// Returns microseconds.
+    #[must_use]
     pub const fn as_micros(self) -> u64 {
         self.0
     }
 
     /// Converts into `Duration`.
+    #[must_use]
     pub const fn as_duration(self) -> Duration {
         Duration::from_micros(self.0)
     }
@@ -1307,9 +1312,11 @@ pub struct HistogramConfig {
 
 impl HistogramConfig {
     /// Creates a validated histogram configuration.
-    pub fn new(
-        mut upper_bounds: Vec<u64>,
-    ) -> Result<Self, TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: histogram configuration is invalid; histogram bucket count is too large; numeric value is outside the supported range.
+    pub fn new(mut upper_bounds: Vec<u64>) -> Result<Self, TelemetryError> {
         if upper_bounds.is_empty() {
             return Err(TelemetryError::InvalidHistogramConfiguration);
         }
@@ -1339,6 +1346,7 @@ impl HistogramConfig {
     }
 
     /// Standard latency buckets in microseconds.
+    #[must_use]
     pub fn standard_latency() -> Self {
         // These values intentionally cover sub-millisecond through one day.
         Self {
@@ -1369,6 +1377,7 @@ impl HistogramConfig {
     }
 
     /// Standard queue-depth buckets.
+    #[must_use]
     pub fn standard_queue_depth() -> Self {
         Self {
             upper_bounds: vec![
@@ -1437,6 +1446,10 @@ impl Default for TelemetryConfig {
 
 impl TelemetryConfig {
     /// Validates configuration invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: configuration violates a production limit.
     pub fn validate(&self) -> Result<(), TelemetryError> {
         if self.max_recent_events > 1_000_000 {
             return Err(TelemetryError::ConfigurationLimitExceeded {
@@ -1484,6 +1497,10 @@ impl HistogramState {
         }
     }
 
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     fn observe(&mut self, value: u64) -> Result<(), TelemetryError> {
         if value > MAX_DURATION_MICROS {
             return Err(TelemetryError::ValueOutOfRange {
@@ -1492,7 +1509,7 @@ impl HistogramState {
         }
 
         self.count = self.count.saturating_add(1);
-        self.sum = self.sum.saturating_add(value as u128);
+        self.sum = self.sum.saturating_add(u128::from(value));
 
         self.min = Some(match self.min {
             Some(current) => current.min(value),
@@ -1514,8 +1531,7 @@ impl HistogramState {
             }
             Err(index) => {
                 if index < self.counts.len() {
-                    self.counts[index] =
-                        self.counts[index].saturating_add(1);
+                    self.counts[index] = self.counts[index].saturating_add(1);
                 } else {
                     self.overflow = self.overflow.saturating_add(1);
                 }
@@ -1567,7 +1583,7 @@ struct MetricState {
 }
 
 impl MetricState {
-    fn counter() -> Self {
+    const fn counter() -> Self {
         Self {
             kind: MetricKind::Counter,
             counter: 0,
@@ -1576,7 +1592,7 @@ impl MetricState {
         }
     }
 
-    fn gauge() -> Self {
+    const fn gauge() -> Self {
         Self {
             kind: MetricKind::Gauge,
             counter: 0,
@@ -1636,6 +1652,7 @@ pub enum TelemetryHealth {
 
 impl TelemetryHealth {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Healthy => "healthy",
@@ -1685,75 +1702,49 @@ pub struct TelemetrySnapshot {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum TelemetryError {
     /// Invalid identifier.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// Invalid metric name.
-    InvalidMetricName {
-        value: String,
-    },
+    InvalidMetricName { value: String },
 
     /// Text exceeded a configured bound.
-    TextTooLong {
-        field: &'static str,
-    },
+    TextTooLong { field: &'static str },
 
     /// Control characters were found.
-    InvalidText {
-        field: &'static str,
-    },
+    InvalidText { field: &'static str },
 
     /// A secret-looking value was supplied.
-    SecretRejected {
-        field: String,
-    },
+    SecretRejected { field: String },
 
     /// Too many labels were supplied.
-    LabelLimitExceeded {
-        maximum: usize,
-    },
+    LabelLimitExceeded { maximum: usize },
 
     /// Histogram configuration is invalid.
     InvalidHistogramConfiguration,
 
     /// Histogram bucket count is too large.
-    HistogramBucketLimitExceeded {
-        maximum: usize,
-    },
+    HistogramBucketLimitExceeded { maximum: usize },
 
     /// Numeric value is outside the supported range.
-    ValueOutOfRange {
-        field: &'static str,
-    },
+    ValueOutOfRange { field: &'static str },
 
     /// Non-finite floating-point value.
-    NonFiniteValue {
-        field: &'static str,
-    },
+    NonFiniteValue { field: &'static str },
 
     /// Configuration violates a production limit.
-    ConfigurationLimitExceeded {
-        field: &'static str,
-    },
+    ConfigurationLimitExceeded { field: &'static str },
 
     /// Metric kind does not match its existing registration.
-    MetricKindConflict {
-        metric: String,
-    },
+    MetricKindConflict { metric: String },
 
     /// Histogram configuration does not match an existing metric.
-    HistogramConfigurationConflict {
-        metric: String,
-    },
+    HistogramConfigurationConflict { metric: String },
 
     /// Internal telemetry lock was poisoned.
     LockPoisoned,
 
     /// A metric cannot be used in the requested operation.
-    MetricOperationMismatch {
-        metric: String,
-    },
+    MetricOperationMismatch { metric: String },
 }
 
 impl fmt::Display for TelemetryError {
@@ -1799,14 +1790,9 @@ impl fmt::Display for TelemetryError {
                 write!(formatter, "metric kind conflict: {metric}")
             }
             Self::HistogramConfigurationConflict { metric } => {
-                write!(
-                    formatter,
-                    "histogram configuration conflict: {metric}"
-                )
+                write!(formatter, "histogram configuration conflict: {metric}")
             }
-            Self::LockPoisoned => {
-                formatter.write_str("telemetry state lock poisoned")
-            }
+            Self::LockPoisoned => formatter.write_str("telemetry state lock poisoned"),
             Self::MetricOperationMismatch { metric } => {
                 write!(formatter, "invalid operation for metric: {metric}")
             }
@@ -1854,6 +1840,10 @@ impl Default for Telemetry {
 
 impl Telemetry {
     /// Creates a validated telemetry collector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `validate` fails.
     pub fn new(config: TelemetryConfig) -> Result<Self, TelemetryError> {
         config.validate()?;
 
@@ -1882,15 +1872,23 @@ impl Telemetry {
     }
 
     /// Increments a counter metric by one.
-    pub fn increment(
-        &self,
-        name: MetricName,
-        labels: MetricLabels,
-    ) -> Result<(), TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when the input violates this function's preconditions.
+    pub fn increment(&self, name: MetricName, labels: MetricLabels) -> Result<(), TelemetryError> {
         self.increment_by(name, labels, 1)
     }
 
     /// Increments a counter metric by an arbitrary bounded amount.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: metric kind does not match its existing registration; or when `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn increment_by(
         &self,
         name: MetricName,
@@ -1909,13 +1907,10 @@ impl Telemetry {
             .or_insert_with(MetricState::counter);
 
         if metric.kind != MetricKind::Counter {
-            state.rejected_observations =
-                state.rejected_observations.saturating_add(1);
+            state.rejected_observations = state.rejected_observations.saturating_add(1);
             state.health = TelemetryHealth::Degraded;
 
-            return Err(TelemetryError::MetricKindConflict {
-                metric: name.0,
-            });
+            return Err(TelemetryError::MetricKindConflict { metric: name.0 });
         }
 
         metric.counter = metric.counter.saturating_add(amount);
@@ -1924,6 +1919,14 @@ impl Telemetry {
     }
 
     /// Sets a gauge metric.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: non-finite floating-point value; metric kind does not match its existing registration; or when `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn set_gauge(
         &self,
         name: MetricName,
@@ -1931,9 +1934,7 @@ impl Telemetry {
         value: f64,
     ) -> Result<(), TelemetryError> {
         if !value.is_finite() {
-            return self.reject(TelemetryError::NonFiniteValue {
-                field: "gauge",
-            });
+            return self.reject(TelemetryError::NonFiniteValue { field: "gauge" });
         }
 
         if !self.config.enabled {
@@ -1948,13 +1949,10 @@ impl Telemetry {
             .or_insert_with(MetricState::gauge);
 
         if metric.kind != MetricKind::Gauge {
-            state.rejected_observations =
-                state.rejected_observations.saturating_add(1);
+            state.rejected_observations = state.rejected_observations.saturating_add(1);
             state.health = TelemetryHealth::Degraded;
 
-            return Err(TelemetryError::MetricKindConflict {
-                metric: name.0,
-            });
+            return Err(TelemetryError::MetricKindConflict { metric: name.0 });
         }
 
         metric.gauge = value;
@@ -1963,6 +1961,18 @@ impl Telemetry {
     }
 
     /// Records a histogram observation using the supplied configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: metric kind does not match its existing registration; A metric cannot be used in the requested operation; histogram configuration does not match an existing metric; or when `lock_state`, `as_mut` or `observe` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     pub fn observe(
         &self,
         name: MetricName,
@@ -1978,35 +1988,31 @@ impl Telemetry {
 
         let key = (name.clone(), labels);
 
-        let metric = state.metrics.entry(key).or_insert_with(|| {
-            MetricState::histogram(histogram_config.clone())
-        });
+        let metric = state
+            .metrics
+            .entry(key)
+            .or_insert_with(|| MetricState::histogram(histogram_config.clone()));
 
         if metric.kind != MetricKind::Histogram {
-            state.rejected_observations =
-                state.rejected_observations.saturating_add(1);
+            state.rejected_observations = state.rejected_observations.saturating_add(1);
             state.health = TelemetryHealth::Degraded;
 
-            return Err(TelemetryError::MetricKindConflict {
-                metric: name.0,
-            });
+            return Err(TelemetryError::MetricKindConflict { metric: name.0 });
         }
 
-        let histogram = metric
-            .histogram
-            .as_mut()
-            .ok_or_else(|| TelemetryError::MetricOperationMismatch {
-                metric: name.0.clone(),
-            })?;
+        let histogram =
+            metric
+                .histogram
+                .as_mut()
+                .ok_or_else(|| TelemetryError::MetricOperationMismatch {
+                    metric: name.0.clone(),
+                })?;
 
         if histogram.config != histogram_config {
-            state.rejected_observations =
-                state.rejected_observations.saturating_add(1);
+            state.rejected_observations = state.rejected_observations.saturating_add(1);
             state.health = TelemetryHealth::Degraded;
 
-            return Err(TelemetryError::HistogramConfigurationConflict {
-                metric: name.0,
-            });
+            return Err(TelemetryError::HistogramConfigurationConflict { metric: name.0 });
         }
 
         histogram.observe(value)?;
@@ -2015,6 +2021,10 @@ impl Telemetry {
     }
 
     /// Records a duration in microseconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when the input violates this function's preconditions.
     pub fn observe_duration(
         &self,
         name: MetricName,
@@ -2030,6 +2040,10 @@ impl Telemetry {
     }
 
     /// Records queue depth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: numeric value is outside the supported range.
     pub fn observe_queue_depth(
         &self,
         labels: MetricLabels,
@@ -2043,18 +2057,17 @@ impl Telemetry {
 
         let name = MetricName::new(metrics::QUEUE_DEPTH)?;
 
-        self.observe(
-            name,
-            labels,
-            depth,
-            self.config.queue_histogram.clone(),
-        )
+        self.observe(name, labels, depth, self.config.queue_histogram.clone())
     }
 
     /// Records backend availability as a gauge value.
     ///
     /// `1.0` means submission-eligible, `0.0` means not submission-eligible.
     /// The detailed state remains available through the event stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `insert` fails.
     pub fn observe_availability(
         &self,
         labels: MetricLabels,
@@ -2062,10 +2075,7 @@ impl Telemetry {
     ) -> Result<(), TelemetryError> {
         let mut availability_labels = labels;
 
-        availability_labels.insert(
-            "state",
-            availability.as_str(),
-        )?;
+        availability_labels.insert("state", availability.as_str())?;
 
         let name = MetricName::new(metrics::BACKEND_AVAILABILITY)?;
 
@@ -2081,6 +2091,10 @@ impl Telemetry {
     }
 
     /// Records a backend health score in the range 0..=100.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: non-finite floating-point value; numeric value is outside the supported range.
     pub fn observe_health_score(
         &self,
         labels: MetricLabels,
@@ -2106,6 +2120,14 @@ impl Telemetry {
     }
 
     /// Records calibration age in seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] in these cases: numeric value is outside the supported range.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn observe_calibration_age(
         &self,
         labels: MetricLabels,
@@ -2119,18 +2141,19 @@ impl Telemetry {
 
         let name = MetricName::new(metrics::CALIBRATION_AGE_SECONDS)?;
 
-        self.set_gauge(
-            name,
-            labels,
-            age_seconds as f64,
-        )
+        self.set_gauge(name, labels, age_seconds as f64)
     }
 
     /// Records an immutable telemetry event.
-    pub fn record_event(
-        &self,
-        mut event: TelemetryEvent,
-    ) -> Result<(), TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
+    pub fn record_event(&self, mut event: TelemetryEvent) -> Result<(), TelemetryError> {
         if !self.config.enabled {
             return Ok(());
         }
@@ -2147,8 +2170,7 @@ impl Telemetry {
 
         if state.recent_events.len() >= self.config.max_recent_events {
             state.recent_events.pop_front();
-            state.dropped_events =
-                state.dropped_events.saturating_add(1);
+            state.dropped_events = state.dropped_events.saturating_add(1);
         }
 
         state.recent_events.push_back(event);
@@ -2157,6 +2179,10 @@ impl Telemetry {
     }
 
     /// Records a provider error and increments its aggregate counters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `with_error`, `record_event` or `increment` fails.
     pub fn record_error(
         &self,
         labels: MetricLabels,
@@ -2166,29 +2192,15 @@ impl Telemetry {
         timestamp_unix_micros: u64,
     ) -> Result<(), TelemetryError> {
         let event_kind = match class {
-            TelemetryErrorClass::Authentication => {
-                TelemetryEventKind::AuthenticationFailure
-            }
-            TelemetryErrorClass::Authorization => {
-                TelemetryEventKind::AuthorizationFailure
-            }
-            TelemetryErrorClass::RateLimited => {
-                TelemetryEventKind::RateLimited
-            }
-            TelemetryErrorClass::Transport => {
-                TelemetryEventKind::TransportFailure
-            }
-            TelemetryErrorClass::Timeout => {
-                TelemetryEventKind::ExecutionTimedOut
-            }
+            TelemetryErrorClass::Authentication => TelemetryEventKind::AuthenticationFailure,
+            TelemetryErrorClass::Authorization => TelemetryEventKind::AuthorizationFailure,
+            TelemetryErrorClass::RateLimited => TelemetryEventKind::RateLimited,
+            TelemetryErrorClass::Transport => TelemetryEventKind::TransportFailure,
+            TelemetryErrorClass::Timeout => TelemetryEventKind::ExecutionTimedOut,
             _ => TelemetryEventKind::ProviderError,
         };
 
-        let event = TelemetryEvent::new(
-            event_kind,
-            timestamp_unix_micros,
-        )
-        .with_error(
+        let event = TelemetryEvent::new(event_kind, timestamp_unix_micros).with_error(
             class,
             provider_error_code,
             retryable,
@@ -2196,27 +2208,16 @@ impl Telemetry {
 
         self.record_event(event)?;
 
-        let provider_error_name =
-            MetricName::new(metrics::PROVIDER_ERRORS)?;
+        let provider_error_name = MetricName::new(metrics::PROVIDER_ERRORS)?;
 
         self.increment(provider_error_name, labels.clone())?;
 
         let specific_metric = match class {
-            TelemetryErrorClass::Authentication => {
-                Some(metrics::AUTHENTICATION_FAILURES)
-            }
-            TelemetryErrorClass::Authorization => {
-                Some(metrics::AUTHORIZATION_FAILURES)
-            }
-            TelemetryErrorClass::RateLimited => {
-                Some(metrics::RATE_LIMITS)
-            }
-            TelemetryErrorClass::Transport => {
-                Some(metrics::TRANSPORT_FAILURES)
-            }
-            TelemetryErrorClass::Timeout => {
-                Some(metrics::TIMEOUTS)
-            }
+            TelemetryErrorClass::Authentication => Some(metrics::AUTHENTICATION_FAILURES),
+            TelemetryErrorClass::Authorization => Some(metrics::AUTHORIZATION_FAILURES),
+            TelemetryErrorClass::RateLimited => Some(metrics::RATE_LIMITS),
+            TelemetryErrorClass::Transport => Some(metrics::TRANSPORT_FAILURES),
+            TelemetryErrorClass::Timeout => Some(metrics::TIMEOUTS),
             _ => None,
         };
 
@@ -2228,6 +2229,10 @@ impl Telemetry {
     }
 
     /// Produces an immutable deterministic snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `lock_state` fails.
     pub fn snapshot(
         &self,
         timestamp_unix_micros: u64,
@@ -2238,10 +2243,7 @@ impl Telemetry {
             .metrics
             .iter()
             .map(|((name, labels), metric)| {
-                let histogram = metric
-                    .histogram
-                    .as_ref()
-                    .map(HistogramState::snapshot);
+                let histogram = metric.histogram.as_ref().map(HistogramState::snapshot);
 
                 MetricSnapshot {
                     name: name.clone(),
@@ -2275,6 +2277,10 @@ impl Telemetry {
     }
 
     /// Returns the current telemetry health.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `lock_state` fails.
     pub fn health(&self) -> Result<TelemetryHealth, TelemetryError> {
         Ok(self.lock_state()?.health)
     }
@@ -2284,6 +2290,14 @@ impl Telemetry {
     /// This is useful for test isolation and explicit metric epochs.
     ///
     /// It does not change configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `lock_state` fails.
+    #[allow(
+        clippy::significant_drop_tightening,
+        reason = "the guard is held for the whole update on purpose, so readers never see a half-applied change"
+    )]
     pub fn reset(&self) -> Result<(), TelemetryError> {
         let mut state = self.lock_state()?;
 
@@ -2297,18 +2311,12 @@ impl Telemetry {
     }
 
     fn lock_state(&self) -> Result<MutexGuard<'_, TelemetryState>, TelemetryError> {
-        self.state
-            .lock()
-            .map_err(|_| TelemetryError::LockPoisoned)
+        self.state.lock().map_err(|_| TelemetryError::LockPoisoned)
     }
 
-    fn reject<T>(
-        &self,
-        error: TelemetryError,
-    ) -> Result<T, TelemetryError> {
+    fn reject<T>(&self, error: TelemetryError) -> Result<T, TelemetryError> {
         if let Ok(mut state) = self.state.lock() {
-            state.rejected_observations =
-                state.rejected_observations.saturating_add(1);
+            state.rejected_observations = state.rejected_observations.saturating_add(1);
             state.health = TelemetryHealth::Degraded;
         }
 
@@ -2345,6 +2353,7 @@ pub struct ExecutionTiming {
 
 impl ExecutionTiming {
     /// Creates an empty timing record.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             submission: None,
@@ -2356,6 +2365,10 @@ impl ExecutionTiming {
     }
 
     /// Records all available execution timing metrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when `observe_duration` fails.
     pub fn record(
         &self,
         telemetry: &Telemetry,
@@ -2416,16 +2429,7 @@ impl Default for ExecutionTiming {
 // =============================================================================
 
 /// Normalized execution outcome for telemetry.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ExecutionOutcome {
     /// Accepted/submitted.
     Submitted,
@@ -2445,11 +2449,11 @@ pub enum ExecutionOutcome {
 
 impl ExecutionOutcome {
     /// Records the aggregate outcome.
-    pub fn record(
-        self,
-        telemetry: &Telemetry,
-        labels: MetricLabels,
-    ) -> Result<(), TelemetryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TelemetryError`] when the record is rejected.
+    pub fn record(self, telemetry: &Telemetry, labels: MetricLabels) -> Result<(), TelemetryError> {
         let metric = match self {
             Self::Submitted => metrics::EXECUTION_SUBMISSIONS,
             Self::Succeeded => metrics::EXECUTION_SUCCESSES,
@@ -2462,6 +2466,7 @@ impl ExecutionOutcome {
     }
 
     /// Returns the corresponding event kind.
+    #[must_use]
     pub const fn event_kind(self) -> TelemetryEventKind {
         match self {
             Self::Submitted => TelemetryEventKind::ExecutionSubmitted,
@@ -2478,22 +2483,21 @@ impl ExecutionOutcome {
 // =============================================================================
 
 /// Records a retry observation.
+///
+/// # Errors
+///
+/// Returns a [`TelemetryError`] when `increment` fails.
 pub fn record_retry(
     telemetry: &Telemetry,
     labels: MetricLabels,
     timestamp_unix_micros: u64,
 ) -> Result<(), TelemetryError> {
-    telemetry.increment(
-        MetricName::new(metrics::EXECUTION_RETRIES)?,
-        labels.clone(),
-    )?;
+    telemetry.increment(MetricName::new(metrics::EXECUTION_RETRIES)?, labels)?;
 
-    telemetry.record_event(
-        TelemetryEvent::new(
-            TelemetryEventKind::ExecutionRetried,
-            timestamp_unix_micros,
-        ),
-    )
+    telemetry.record_event(TelemetryEvent::new(
+        TelemetryEventKind::ExecutionRetried,
+        timestamp_unix_micros,
+    ))
 }
 
 // =============================================================================
@@ -2504,6 +2508,10 @@ pub fn record_retry(
 ///
 /// This function deliberately excludes job/request IDs to avoid high
 /// cardinality.
+///
+/// # Errors
+///
+/// Returns a [`TelemetryError`] when `insert` fails.
 pub fn backend_labels(
     provider_id: Option<&str>,
     backend_id: &str,
@@ -2513,21 +2521,13 @@ pub fn backend_labels(
     if let Some(provider_id) = provider_id {
         labels.insert(
             "provider",
-            validate_identifier(
-                provider_id,
-                "provider_id",
-                MAX_PROVIDER_ID_LENGTH,
-            )?,
+            validate_identifier(provider_id, "provider_id", MAX_PROVIDER_ID_LENGTH)?,
         )?;
     }
 
     labels.insert(
         "backend",
-        validate_identifier(
-            backend_id,
-            "backend_id",
-            MAX_BACKEND_ID_LENGTH,
-        )?,
+        validate_identifier(backend_id, "backend_id", MAX_BACKEND_ID_LENGTH)?,
     )?;
 
     Ok(labels)
@@ -2545,7 +2545,7 @@ fn validate_identifier(
     if value.is_empty()
         || value.len() > maximum
         || value.trim() != value
-        || value.chars().any(|character| character.is_control())
+        || value.chars().any(char::is_control)
     {
         return Err(TelemetryError::InvalidIdentifier { field });
     }
@@ -2559,30 +2559,20 @@ fn validate_identifier(
     Ok(value.to_owned())
 }
 
-fn validate_text(
-    value: &str,
-    field: &'static str,
-    maximum: usize,
-) -> Result<(), TelemetryError> {
+fn validate_text(value: &str, field: &'static str, maximum: usize) -> Result<(), TelemetryError> {
     if value.len() > maximum {
         return Err(TelemetryError::TextTooLong { field });
     }
 
-    if value.chars().any(|character| character.is_control()) {
+    if value.chars().any(char::is_control) {
         return Err(TelemetryError::InvalidText { field });
     }
 
     Ok(())
 }
 
-fn validate_label(
-    key: &str,
-    value: &str,
-) -> Result<(), TelemetryError> {
-    if key.is_empty()
-        || key.len() > MAX_LABEL_KEY_LENGTH
-        || value.len() > MAX_LABEL_VALUE_LENGTH
-    {
+fn validate_label(key: &str, value: &str) -> Result<(), TelemetryError> {
+    if key.is_empty() || key.len() > MAX_LABEL_KEY_LENGTH || value.len() > MAX_LABEL_VALUE_LENGTH {
         return Err(TelemetryError::InvalidIdentifier {
             field: "metric_label",
         });
@@ -2594,9 +2584,7 @@ fn validate_label(
         });
     }
 
-    if key.chars().any(|character| character.is_control())
-        || value.chars().any(|character| character.is_control())
-    {
+    if key.chars().any(char::is_control) || value.chars().any(char::is_control) {
         return Err(TelemetryError::InvalidText {
             field: "metric_label",
         });
@@ -2611,6 +2599,10 @@ fn validate_label(
     Ok(())
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn contains_secret_marker(value: &str) -> bool {
     let normalized = value.to_ascii_lowercase();
 
@@ -2652,8 +2644,7 @@ mod tests {
 
     #[test]
     fn metric_name_is_deterministic() {
-        let name = MetricName::new("zamani.test.counter")
-            .expect("metric name should be valid");
+        let name = MetricName::new("zamani.test.counter").expect("metric name should be valid");
 
         assert_eq!(name.as_str(), "zamani.test.counter");
         assert_eq!(name.to_string(), "zamani.test.counter");
@@ -2669,17 +2660,9 @@ mod tests {
     fn secret_label_is_rejected() {
         let mut labels = MetricLabels::new();
 
-        assert!(
-            labels
-                .insert("api_key", "secret-value")
-                .is_err()
-        );
+        assert!(labels.insert("api_key", "secret-value").is_err());
 
-        assert!(
-            labels
-                .insert("normal", "contains_api_key")
-                .is_err()
-        );
+        assert!(labels.insert("normal", "contains_api_key").is_err());
     }
 
     #[test]
@@ -2688,32 +2671,21 @@ mod tests {
 
         for index in 0..MAX_LABELS {
             labels
-                .insert(
-                    format!("key{index}"),
-                    "value",
-                )
+                .insert(format!("key{index}"), "value")
                 .expect("label should fit");
         }
 
-        assert!(
-            labels
-                .insert("one-too-many", "value")
-                .is_err()
-        );
+        assert!(labels.insert("one-too-many", "value").is_err());
     }
 
     #[test]
     fn histogram_rejects_duplicate_buckets() {
-        assert!(
-            HistogramConfig::new(vec![1, 1, 2])
-                .is_err()
-        );
+        assert!(HistogramConfig::new(vec![1, 1, 2]).is_err());
     }
 
     #[test]
     fn histogram_records_values() {
-        let config = HistogramConfig::new(vec![10, 20, 30])
-            .expect("configuration should be valid");
+        let config = HistogramConfig::new(vec![10, 20, 30]).expect("configuration should be valid");
 
         let mut state = HistogramState::new(config);
 
@@ -2733,8 +2705,8 @@ mod tests {
 
     #[test]
     fn histogram_quantiles_are_available() {
-        let config = HistogramConfig::new(vec![10, 20, 30, 40])
-            .expect("configuration should be valid");
+        let config =
+            HistogramConfig::new(vec![10, 20, 30, 40]).expect("configuration should be valid");
 
         let mut state = HistogramState::new(config);
 
@@ -2755,33 +2727,26 @@ mod tests {
 
         telemetry
             .increment(
-                MetricName::new("test.counter")
-                    .expect("valid name"),
+                MetricName::new("test.counter").expect("valid name"),
                 MetricLabels::new(),
             )
             .expect("increment should work");
 
         telemetry
             .increment_by(
-                MetricName::new("test.counter")
-                    .expect("valid name"),
+                MetricName::new("test.counter").expect("valid name"),
                 MetricLabels::new(),
                 4,
             )
             .expect("increment should work");
 
-        let snapshot = telemetry
-            .snapshot(123)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(123).expect("snapshot should work");
 
         assert_eq!(snapshot.metrics.len(), 1);
 
         let metric = &snapshot.metrics[0];
 
-        assert_eq!(
-            metric.counter,
-            Some(CounterSnapshot::new(5))
-        );
+        assert_eq!(metric.counter, Some(CounterSnapshot::new(5)));
     }
 
     #[test]
@@ -2790,37 +2755,28 @@ mod tests {
 
         telemetry
             .set_gauge(
-                MetricName::new("test.gauge")
-                    .expect("valid name"),
+                MetricName::new("test.gauge").expect("valid name"),
                 MetricLabels::new(),
                 42.5,
             )
             .expect("gauge should work");
 
-        let snapshot = telemetry
-            .snapshot(123)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(123).expect("snapshot should work");
 
-        assert_eq!(
-            snapshot.metrics[0].gauge,
-            Some(42.5)
-        );
+        assert_eq!(snapshot.metrics[0].gauge, Some(42.5));
     }
 
     #[test]
     fn non_finite_gauge_is_rejected() {
         let telemetry = telemetry();
 
-        assert!(
-            telemetry
-                .set_gauge(
-                    MetricName::new("test.gauge")
-                        .expect("valid name"),
-                    MetricLabels::new(),
-                    f64::NAN,
-                )
-                .is_err()
-        );
+        assert!(telemetry
+            .set_gauge(
+                MetricName::new("test.gauge").expect("valid name"),
+                MetricLabels::new(),
+                f64::NAN,
+            )
+            .is_err());
 
         assert_eq!(
             telemetry.health().expect("health should work"),
@@ -2832,25 +2788,15 @@ mod tests {
     fn metric_kind_conflict_is_rejected() {
         let telemetry = telemetry();
 
-        let name = MetricName::new("same.metric")
-            .expect("valid name");
+        let name = MetricName::new("same.metric").expect("valid name");
 
         telemetry
-            .increment(
-                name.clone(),
-                MetricLabels::new(),
-            )
+            .increment(name.clone(), MetricLabels::new())
             .expect("counter should work");
 
-        assert!(
-            telemetry
-                .set_gauge(
-                    name,
-                    MetricLabels::new(),
-                    1.0,
-                )
-                .is_err()
-        );
+        assert!(telemetry
+            .set_gauge(name, MetricLabels::new(), 1.0,)
+            .is_err());
     }
 
     #[test]
@@ -2860,35 +2806,23 @@ mod tests {
             ..TelemetryConfig::default()
         };
 
-        let telemetry =
-            Telemetry::new(config)
-                .expect("configuration should work");
+        let telemetry = Telemetry::new(config).expect("configuration should work");
 
         for timestamp in 0..4 {
             telemetry
-                .record_event(
-                    TelemetryEvent::new(
-                        TelemetryEventKind::ExecutionStarted,
-                        timestamp,
-                    ),
-                )
+                .record_event(TelemetryEvent::new(
+                    TelemetryEventKind::ExecutionStarted,
+                    timestamp,
+                ))
                 .expect("event should work");
         }
 
-        let snapshot = telemetry
-            .snapshot(100)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(100).expect("snapshot should work");
 
         assert_eq!(snapshot.recent_events.len(), 2);
         assert_eq!(snapshot.dropped_events, 2);
-        assert_eq!(
-            snapshot.recent_events[0].timestamp_unix_micros,
-            2
-        );
-        assert_eq!(
-            snapshot.recent_events[1].timestamp_unix_micros,
-            3
-        );
+        assert_eq!(snapshot.recent_events[0].timestamp_unix_micros, 2);
+        assert_eq!(snapshot.recent_events[1].timestamp_unix_micros, 3);
     }
 
     #[test]
@@ -2898,38 +2832,22 @@ mod tests {
             ..TelemetryConfig::default()
         };
 
-        let telemetry =
-            Telemetry::new(config)
-                .expect("configuration should work");
+        let telemetry = Telemetry::new(config).expect("configuration should work");
 
-        let event = TelemetryEvent::new(
-            TelemetryEventKind::ExecutionCompleted,
-            1,
-        )
-        .with_message("safe diagnostic message")
-        .expect("message should work");
+        let event = TelemetryEvent::new(TelemetryEventKind::ExecutionCompleted, 1)
+            .with_message("safe diagnostic message")
+            .expect("message should work");
 
-        telemetry
-            .record_event(event)
-            .expect("event should work");
+        telemetry.record_event(event).expect("event should work");
 
-        let snapshot = telemetry
-            .snapshot(2)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(2).expect("snapshot should work");
 
-        assert_eq!(
-            snapshot.recent_events[0].message,
-            None
-        );
+        assert_eq!(snapshot.recent_events[0].message, None);
     }
 
     #[test]
     fn backend_labels_do_not_include_high_cardinality_ids() {
-        let labels = backend_labels(
-            Some("provider"),
-            "backend",
-        )
-        .expect("labels should work");
+        let labels = backend_labels(Some("provider"), "backend").expect("labels should work");
 
         assert_eq!(labels.get("provider"), Some("provider"));
         assert_eq!(labels.get("backend"), Some("backend"));
@@ -2941,41 +2859,25 @@ mod tests {
         let telemetry = telemetry();
 
         telemetry
-            .observe_availability(
-                MetricLabels::new(),
-                AvailabilityObservation::Available,
-            )
+            .observe_availability(MetricLabels::new(), AvailabilityObservation::Available)
             .expect("availability should work");
 
-        let snapshot = telemetry
-            .snapshot(1)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(1).expect("snapshot should work");
 
         assert_eq!(snapshot.metrics.len(), 1);
-        assert_eq!(
-            snapshot.metrics[0].gauge,
-            Some(1.0)
-        );
+        assert_eq!(snapshot.metrics[0].gauge, Some(1.0));
     }
 
     #[test]
     fn health_score_is_bounded() {
         let telemetry = telemetry();
 
-        assert!(
-            telemetry
-                .observe_health_score(
-                    MetricLabels::new(),
-                    101.0,
-                )
-                .is_err()
-        );
+        assert!(telemetry
+            .observe_health_score(MetricLabels::new(), 101.0,)
+            .is_err());
 
         telemetry
-            .observe_health_score(
-                MetricLabels::new(),
-                75.0,
-            )
+            .observe_health_score(MetricLabels::new(), 75.0)
             .expect("valid score should work");
     }
 
@@ -2984,20 +2886,12 @@ mod tests {
         let telemetry = telemetry();
 
         telemetry
-            .observe_calibration_age(
-                MetricLabels::new(),
-                100,
-            )
+            .observe_calibration_age(MetricLabels::new(), 100)
             .expect("valid age should work");
 
-        assert!(
-            telemetry
-                .observe_calibration_age(
-                    MetricLabels::new(),
-                    MAX_CALIBRATION_AGE_SECONDS + 1,
-                )
-                .is_err()
-        );
+        assert!(telemetry
+            .observe_calibration_age(MetricLabels::new(), MAX_CALIBRATION_AGE_SECONDS + 1,)
+            .is_err());
     }
 
     #[test]
@@ -3005,15 +2899,10 @@ mod tests {
         let telemetry = telemetry();
 
         ExecutionOutcome::Succeeded
-            .record(
-                &telemetry,
-                MetricLabels::new(),
-            )
+            .record(&telemetry, MetricLabels::new())
             .expect("outcome should work");
 
-        let snapshot = telemetry
-            .snapshot(1)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(1).expect("snapshot should work");
 
         assert_eq!(
             snapshot.metrics[0].name.as_str(),
@@ -3026,55 +2915,29 @@ mod tests {
         let telemetry = telemetry();
 
         let timing = ExecutionTiming {
-            submission: Some(
-                DurationMicros::new(100)
-                    .expect("duration should work"),
-            ),
-            queue: Some(
-                DurationMicros::new(200)
-                    .expect("duration should work"),
-            ),
-            execution: Some(
-                DurationMicros::new(300)
-                    .expect("duration should work"),
-            ),
-            result: Some(
-                DurationMicros::new(400)
-                    .expect("duration should work"),
-            ),
-            total: Some(
-                DurationMicros::new(1_000)
-                    .expect("duration should work"),
-            ),
+            submission: Some(DurationMicros::new(100).expect("duration should work")),
+            queue: Some(DurationMicros::new(200).expect("duration should work")),
+            execution: Some(DurationMicros::new(300).expect("duration should work")),
+            result: Some(DurationMicros::new(400).expect("duration should work")),
+            total: Some(DurationMicros::new(1_000).expect("duration should work")),
         };
 
         timing
-            .record(
-                &telemetry,
-                MetricLabels::new(),
-            )
+            .record(&telemetry, MetricLabels::new())
             .expect("timing should work");
 
-        let snapshot = telemetry
-            .snapshot(1)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(1).expect("snapshot should work");
 
         assert_eq!(snapshot.metrics.len(), 5);
     }
 
     #[test]
     fn provider_error_classification_is_retryable_when_expected() {
-        assert!(
-            TelemetryErrorClass::Transport.is_retryable()
-        );
+        assert!(TelemetryErrorClass::Transport.is_retryable());
 
-        assert!(
-            TelemetryErrorClass::RateLimited.is_retryable()
-        );
+        assert!(TelemetryErrorClass::RateLimited.is_retryable());
 
-        assert!(
-            !TelemetryErrorClass::Authentication.is_retryable()
-        );
+        assert!(!TelemetryErrorClass::Authentication.is_retryable());
     }
 
     #[test]
@@ -3091,24 +2954,14 @@ mod tests {
             )
             .expect("error should be recorded");
 
-        let snapshot = telemetry
-            .snapshot(456)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(456).expect("snapshot should work");
 
-        assert!(
-            snapshot
-                .metrics
-                .iter()
-                .any(|metric| {
-                    metric.name.as_str()
-                        == metrics::PROVIDER_ERRORS
-                })
-        );
+        assert!(snapshot
+            .metrics
+            .iter()
+            .any(|metric| { metric.name.as_str() == metrics::PROVIDER_ERRORS }));
 
-        assert_eq!(
-            snapshot.recent_events.len(),
-            1
-        );
+        assert_eq!(snapshot.recent_events.len(), 1);
 
         assert_eq!(
             snapshot.recent_events[0].kind,
@@ -3120,26 +2973,14 @@ mod tests {
     fn retry_is_recorded() {
         let telemetry = telemetry();
 
-        record_retry(
-            &telemetry,
-            MetricLabels::new(),
-            100,
-        )
-        .expect("retry should work");
+        record_retry(&telemetry, MetricLabels::new(), 100).expect("retry should work");
 
-        let snapshot = telemetry
-            .snapshot(200)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(200).expect("snapshot should work");
 
-        assert!(
-            snapshot
-                .metrics
-                .iter()
-                .any(|metric| {
-                    metric.name.as_str()
-                        == metrics::EXECUTION_RETRIES
-                })
-        );
+        assert!(snapshot
+            .metrics
+            .iter()
+            .any(|metric| { metric.name.as_str() == metrics::EXECUTION_RETRIES }));
 
         assert_eq!(
             snapshot.recent_events[0].kind,
@@ -3154,21 +2995,16 @@ mod tests {
             ..TelemetryConfig::default()
         };
 
-        let telemetry =
-            Telemetry::new(config)
-                .expect("configuration should work");
+        let telemetry = Telemetry::new(config).expect("configuration should work");
 
         telemetry
             .increment(
-                MetricName::new("disabled.counter")
-                    .expect("valid name"),
+                MetricName::new("disabled.counter").expect("valid name"),
                 MetricLabels::new(),
             )
             .expect("disabled telemetry should be harmless");
 
-        let snapshot = telemetry
-            .snapshot(1)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(1).expect("snapshot should work");
 
         assert!(snapshot.metrics.is_empty());
         assert!(snapshot.recent_events.is_empty());
@@ -3180,19 +3016,14 @@ mod tests {
 
         telemetry
             .increment(
-                MetricName::new("test.counter")
-                    .expect("valid name"),
+                MetricName::new("test.counter").expect("valid name"),
                 MetricLabels::new(),
             )
             .expect("counter should work");
 
-        telemetry
-            .reset()
-            .expect("reset should work");
+        telemetry.reset().expect("reset should work");
 
-        let snapshot = telemetry
-            .snapshot(1)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(1).expect("snapshot should work");
 
         assert!(snapshot.metrics.is_empty());
         assert!(snapshot.recent_events.is_empty());
@@ -3206,44 +3037,33 @@ mod tests {
 
         telemetry
             .increment(
-                MetricName::new("serialization.counter")
-                    .expect("valid name"),
+                MetricName::new("serialization.counter").expect("valid name"),
                 MetricLabels::new(),
             )
             .expect("counter should work");
 
-        let snapshot = telemetry
-            .snapshot(123)
-            .expect("snapshot should work");
+        let snapshot = telemetry.snapshot(123).expect("snapshot should work");
 
-        let json =
-            serde_json::to_string(&snapshot)
-                .expect("serialization should work");
+        let json = serde_json::to_string(&snapshot).expect("serialization should work");
 
         let restored: TelemetrySnapshot =
-            serde_json::from_str(&json)
-                .expect("deserialization should work");
+            serde_json::from_str(&json).expect("deserialization should work");
 
         assert_eq!(snapshot, restored);
     }
 
     #[test]
     fn secret_event_message_is_rejected() {
-        let result = TelemetryEvent::new(
-            TelemetryEventKind::ProviderError,
-            1,
-        )
-        .with_message("api_key=do-not-store");
+        let result = TelemetryEvent::new(TelemetryEventKind::ProviderError, 1)
+            .with_message("api_key=do-not-store");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn duration_from_std_duration_works() {
-        let duration = DurationMicros::from_duration(
-            Duration::from_millis(5),
-        )
-        .expect("duration should work");
+        let duration =
+            DurationMicros::from_duration(Duration::from_millis(5)).expect("duration should work");
 
         assert_eq!(duration.as_micros(), 5_000);
     }

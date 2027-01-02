@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -187,9 +186,9 @@ impl fmt::Display for FactKeyError {
                 "invalid fact namespace: expected non-empty dot-separated \
                  ASCII identifier segments",
             ),
-            Self::InvalidName => f.write_str(
-                "invalid fact name: expected a non-empty ASCII identifier",
-            ),
+            Self::InvalidName => {
+                f.write_str("invalid fact name: expected a non-empty ASCII identifier")
+            }
         }
     }
 }
@@ -213,10 +212,7 @@ impl FactKey {
     ///
     /// Returns `FactKeyError::InvalidName` if the name is empty or contains
     /// characters outside the accepted name grammar.
-    pub fn new(
-        namespace: impl AsRef<str>,
-        name: impl AsRef<str>,
-    ) -> Result<Self, FactKeyError> {
+    pub fn new(namespace: impl AsRef<str>, name: impl AsRef<str>) -> Result<Self, FactKeyError> {
         let namespace = namespace.as_ref();
         let name = name.as_ref();
 
@@ -254,9 +250,7 @@ impl FactKey {
     /// it for internal lookups.
     #[must_use]
     pub fn qualified_name(&self) -> String {
-        let mut result = String::with_capacity(
-            self.namespace.len() + 1 + self.name.len(),
-        );
+        let mut result = String::with_capacity(self.namespace.len() + 1 + self.name.len());
         result.push_str(&self.namespace);
         result.push(':');
         result.push_str(&self.name);
@@ -325,7 +319,7 @@ impl<T> SemanticFact<T> {
     /// semantic-model invariants or any cached analysis result. Prefer
     /// constructing a replacement fact when a change should be tracked as a
     /// new semantic result.
-    pub fn payload_mut(&mut self) -> &mut T {
+    pub const fn payload_mut(&mut self) -> &mut T {
         &mut self.payload
     }
 
@@ -349,7 +343,7 @@ impl<T> SemanticFact<T> {
 
     /// Borrow the fact as a view containing the same key and payload reference.
     #[must_use]
-    pub const fn as_ref(&self) -> SemanticFact<&T> {
+    pub fn as_ref(&self) -> SemanticFact<&T> {
         SemanticFact {
             key: self.key.clone(),
             payload: &self.payload,
@@ -386,9 +380,7 @@ fn is_valid_identifier(value: &str) -> bool {
         return false;
     }
 
-    chars.all(|ch| {
-        ch.is_ascii_alphanumeric() || ch == '_' || ch == '-'
-    })
+    chars.all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '-')
 }
 
 #[cfg(test)]
@@ -436,10 +428,7 @@ mod tests {
             "fáct",
         ] {
             assert!(
-                matches!(
-                    FactKey::new("core", name),
-                    Err(FactKeyError::InvalidName)
-                ),
+                matches!(FactKey::new("core", name), Err(FactKeyError::InvalidName)),
                 "name should be rejected: {name:?}",
             );
         }
@@ -447,8 +436,7 @@ mod tests {
 
     #[test]
     fn key_format_is_stable() {
-        let key = FactKey::new("core.types", "inferred-type")
-            .expect("valid key");
+        let key = FactKey::new("core.types", "inferred-type").expect("valid key");
 
         assert_eq!(key.namespace(), "core.types");
         assert_eq!(key.name(), "inferred-type");
@@ -458,12 +446,9 @@ mod tests {
 
     #[test]
     fn key_equality_and_order_are_value_based() {
-        let first =
-            FactKey::new("core.types", "inferred-type").expect("valid key");
-        let same =
-            FactKey::new("core.types", "inferred-type").expect("valid key");
-        let later =
-            FactKey::new("core.types", "resolved-type").expect("valid key");
+        let first = FactKey::new("core.types", "inferred-type").expect("valid key");
+        let same = FactKey::new("core.types", "inferred-type").expect("valid key");
+        let later = FactKey::new("core.types", "resolved-type").expect("valid key");
 
         assert_eq!(first, same);
         assert_ne!(first, later);
@@ -472,9 +457,7 @@ mod tests {
 
     #[test]
     fn fact_preserves_typed_payload() {
-        let key =
-            FactKey::new("core.names", "resolved-declaration")
-                .expect("valid key");
+        let key = FactKey::new("core.names", "resolved-declaration").expect("valid key");
         let fact = SemanticFact::new(key.clone(), 42_u64);
 
         assert_eq!(fact.key(), &key);
@@ -483,9 +466,7 @@ mod tests {
 
     #[test]
     fn fact_can_be_consumed_into_parts() {
-        let key =
-            FactKey::new("core.types", "inferred-type")
-                .expect("valid key");
+        let key = FactKey::new("core.types", "inferred-type").expect("valid key");
         let fact = SemanticFact::new(key.clone(), String::from("ExampleType"));
 
         let (actual_key, payload) = fact.into_parts();
@@ -496,9 +477,7 @@ mod tests {
 
     #[test]
     fn mapping_changes_payload_without_changing_key() {
-        let key =
-            FactKey::new("core.constants", "evaluated-value")
-                .expect("valid key");
+        let key = FactKey::new("core.constants", "evaluated-value").expect("valid key");
         let fact = SemanticFact::new(key.clone(), 21_u32);
 
         let mapped = fact.map(|value| value * 2);
@@ -509,9 +488,7 @@ mod tests {
 
     #[test]
     fn borrowed_view_preserves_key_and_borrows_payload() {
-        let key =
-            FactKey::new("core.types", "inferred-type")
-                .expect("valid key");
+        let key = FactKey::new("core.types", "inferred-type").expect("valid key");
         let fact = SemanticFact::new(key.clone(), String::from("Tensor"));
         let view = fact.as_ref();
 
@@ -522,12 +499,8 @@ mod tests {
 
     #[test]
     fn key_does_not_restrict_domain_names_to_a_closed_list() {
-        let first =
-            FactKey::new("quantum", "operation-validation")
-                .expect("valid key");
-        let future =
-            FactKey::new("future.photonic.compute", "mode-constraint")
-                .expect("valid key");
+        let first = FactKey::new("quantum", "operation-validation").expect("valid key");
+        let future = FactKey::new("future.photonic.compute", "mode-constraint").expect("valid key");
 
         assert_ne!(first, future);
         assert_eq!(future.namespace(), "future.photonic.compute");

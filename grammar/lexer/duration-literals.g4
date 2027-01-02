@@ -258,6 +258,8 @@
  * The duration unit is deliberately explicit so that ordinary identifiers
  * cannot silently become durations.
  */
+lexer grammar ZamaniDurationLiterals;
+
 DURATION_LITERAL
     : DURATION_NUMBER DURATION_UNIT
     ;

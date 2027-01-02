@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -102,7 +101,7 @@ pub struct FallbackAttempt<E> {
 
 impl<E> FallbackAttempt<E> {
     /// Construct a failed-attempt record.
-    fn new(id: String, registration_index: usize, error: E) -> Self {
+    const fn new(id: String, registration_index: usize, error: E) -> Self {
         Self {
             id,
             registration_index,
@@ -124,7 +123,7 @@ impl<E> FallbackAttempt<E> {
 
     /// Borrow the error returned by this candidate.
     #[must_use]
-    pub fn error(&self) -> &E {
+    pub const fn error(&self) -> &E {
         &self.error
     }
 
@@ -146,12 +145,20 @@ pub struct FallbackSuccess<T, E> {
     selected: SelectedStrategy,
     primary_error: Option<E>,
     failed_attempts: Vec<FallbackAttempt<E>>,
+    skipped_candidates: Vec<String>,
 }
 
 impl<T, E> FallbackSuccess<T, E> {
+    /// Return identifiers of candidates rejected by their eligibility
+    /// predicates before the selected strategy ran, in registration order.
+    #[must_use]
+    pub fn skipped_candidates(&self) -> &[String] {
+        &self.skipped_candidates
+    }
+
     /// Return the successful result by reference.
     #[must_use]
-    pub fn value(&self) -> &T {
+    pub const fn value(&self) -> &T {
         &self.value
     }
 
@@ -163,13 +170,13 @@ impl<T, E> FallbackSuccess<T, E> {
 
     /// Return the selected execution strategy.
     #[must_use]
-    pub fn selected_strategy(&self) -> &SelectedStrategy {
+    pub const fn selected_strategy(&self) -> &SelectedStrategy {
         &self.selected
     }
 
     /// Return the primary error, if the primary operation failed.
     #[must_use]
-    pub fn primary_error(&self) -> Option<&E> {
+    pub const fn primary_error(&self) -> Option<&E> {
         self.primary_error.as_ref()
     }
 
@@ -181,13 +188,13 @@ impl<T, E> FallbackSuccess<T, E> {
 
     /// Return whether a fallback, rather than the primary, succeeded.
     #[must_use]
-    pub fn used_fallback(&self) -> bool {
+    pub const fn used_fallback(&self) -> bool {
         matches!(self.selected, SelectedStrategy::Fallback { .. })
     }
 
     /// Return the number of fallback candidates that failed.
     #[must_use]
-    pub fn failed_attempt_count(&self) -> usize {
+    pub const fn failed_attempt_count(&self) -> usize {
         self.failed_attempts.len()
     }
 
@@ -211,7 +218,7 @@ pub struct FallbackFailure<E> {
 }
 
 impl<E> FallbackFailure<E> {
-    fn new(
+    const fn new(
         primary_error: E,
         failed_attempts: Vec<FallbackAttempt<E>>,
         skipped_candidates: Vec<String>,
@@ -225,7 +232,7 @@ impl<E> FallbackFailure<E> {
 
     /// Borrow the error from the primary operation.
     #[must_use]
-    pub fn primary_error(&self) -> &E {
+    pub const fn primary_error(&self) -> &E {
         &self.primary_error
     }
 
@@ -250,7 +257,7 @@ impl<E> FallbackFailure<E> {
 
     /// Return the number of candidates whose operations failed.
     #[must_use]
-    pub fn failed_attempt_count(&self) -> usize {
+    pub const fn failed_attempt_count(&self) -> usize {
         self.failed_attempts.len()
     }
 
@@ -281,6 +288,10 @@ impl<E> Error for FallbackFailure<E>
 where
     E: Error + 'static,
 {
+    #[allow(
+        clippy::type_complexity,
+        reason = "the tuple mirrors the stored fields one to one for persistence adapters"
+    )]
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         Some(&self.primary_error)
     }
@@ -295,10 +306,13 @@ where
 /// Eligibility predicates must be side-effect-free where possible. A
 /// predicate returning `false` skips the operation; it does not indicate
 /// that the candidate itself failed.
+type EligibilityPredicate<E> = Box<dyn Fn(&E) -> bool + Send + Sync>;
+type FallbackOperation<T, E> = Box<dyn Fn(&E) -> Result<T, E> + Send + Sync>;
+
 struct Candidate<T, E> {
     id: String,
-    eligible: Box<dyn Fn(&E) -> bool + Send + Sync>,
-    operation: Box<dyn Fn(&E) -> Result<T, E> + Send + Sync>,
+    eligible: EligibilityPredicate<E>,
+    operation: FallbackOperation<T, E>,
 }
 
 /// An ordered fallback chain for a single result type and error type.
@@ -328,19 +342,22 @@ impl<T, E> FallbackChain<T, E> {
 
     /// Return the number of registered candidates.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.candidates.len()
     }
 
     /// Return whether no fallback candidates are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.candidates.is_empty()
     }
 
     /// Return registered identifiers in attempt order.
+    #[must_use]
     pub fn candidate_ids(&self) -> impl ExactSizeIterator<Item = &str> {
-        self.candidates.iter().map(|candidate| candidate.id.as_str())
+        self.candidates
+            .iter()
+            .map(|candidate| candidate.id.as_str())
     }
 
     /// Register a fallback candidate.
@@ -398,6 +415,10 @@ impl<T, E> FallbackChain<T, E> {
     /// Errors from unsuccessful attempts are retained. No failure is silently
     /// discarded, and a fallback result is never treated as evidence that
     /// resource or capability requirements have been met.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FallbackFailure`] when the input violates this function's preconditions.
     pub fn execute<Primary>(
         &self,
         primary: Primary,
@@ -412,6 +433,7 @@ impl<T, E> FallbackChain<T, E> {
                     selected: SelectedStrategy::Primary,
                     primary_error: None,
                     failed_attempts: Vec::new(),
+                    skipped_candidates: Vec::new(),
                 });
             }
             Err(error) => error,
@@ -436,6 +458,7 @@ impl<T, E> FallbackChain<T, E> {
                         },
                         primary_error: Some(primary_error),
                         failed_attempts,
+                        skipped_candidates,
                     });
                 }
                 Err(error) => {
@@ -473,11 +496,12 @@ pub enum FallbackRegistrationError {
 impl fmt::Display for FallbackRegistrationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier => {
-                formatter.write_str("fallback identifier must not be empty")
-            }
+            Self::EmptyIdentifier => formatter.write_str("fallback identifier must not be empty"),
             Self::DuplicateIdentifier { id } => {
-                write!(formatter, "fallback identifier `{id}` is already registered")
+                write!(
+                    formatter,
+                    "fallback identifier `{id}` is already registered"
+                )
             }
         }
     }
@@ -497,9 +521,7 @@ mod tests {
             .register("alternate", |_| true, |_| Ok(99))
             .expect("registration should succeed");
 
-        let result = chain
-            .execute(|| Ok(42))
-            .expect("primary should succeed");
+        let result = chain.execute(|| Ok(42)).expect("primary should succeed");
 
         assert_eq!(*result.value(), 42);
         assert_eq!(result.selected_strategy(), &SelectedStrategy::Primary);
@@ -516,7 +538,11 @@ mod tests {
             .expect("registration should succeed");
 
         chain
-            .register("portable-software", |error| *error == "unavailable", |_| Ok(42))
+            .register(
+                "portable-software",
+                |error| *error == "unavailable",
+                |_| Ok(42),
+            )
             .expect("registration should succeed");
 
         let result = chain
@@ -533,7 +559,7 @@ mod tests {
             }
         );
         assert_eq!(result.primary_error(), Some(&"unavailable"));
-        assert_eq!(result.skipped_candidates(), None);
+        assert_eq!(result.skipped_candidates(), &["not-for-this-error"]);
     }
 
     #[test]
@@ -650,10 +676,7 @@ mod tests {
             .register("b", |_| true, |_| Ok(2))
             .expect("registration should succeed");
 
-        assert_eq!(
-            chain.candidate_ids().collect::<Vec<_>>(),
-            vec!["a", "b"]
-        );
+        assert_eq!(chain.candidate_ids().collect::<Vec<_>>(), vec!["a", "b"]);
 
         let result = chain
             .execute(|| Err("primary failed"))
@@ -670,11 +693,7 @@ mod tests {
         let mut chain = FallbackChain::<u32, NonCloneError>::new();
 
         chain
-            .register(
-                "recover",
-                |_| true,
-                |_| Ok(5),
-            )
+            .register("recover", |_| true, |_| Ok(5))
             .expect("registration should succeed");
 
         let result = chain

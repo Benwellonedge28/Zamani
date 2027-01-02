@@ -56,19 +56,10 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
-use crate::zuir::dialect::definition::{
-    DialectExportName,
-    DialectName,
-};
+use crate::zuir::dialect::definition::{DialectExportName, DialectName};
 use crate::zuir::dialect::interfaces::InterfaceRequirement;
-use crate::zuir::schema::attributes::{
-    AttributeSchema,
-    UnknownAttributePolicy,
-};
-use crate::zuir::schema::types::{
-    QualifiedName,
-    SchemaType,
-};
+use crate::zuir::schema::attributes::{AttributeSchema, UnknownAttributePolicy};
+use crate::zuir::schema::types::{QualifiedName, SchemaType};
 use crate::zuir::version::DialectVersion;
 
 // =============================================================================
@@ -86,16 +77,10 @@ pub enum OperationSchemaError {
     InvalidIdentity(String),
 
     #[error("invalid schema name `{name}`: {reason}")]
-    InvalidName {
-        name: String,
-        reason: String,
-    },
+    InvalidName { name: String, reason: String },
 
     #[error("invalid cardinality: minimum {minimum} exceeds maximum {maximum}")]
-    InvalidCardinality {
-        minimum: usize,
-        maximum: usize,
-    },
+    InvalidCardinality { minimum: usize, maximum: usize },
 
     #[error("duplicate {category} group name `{name}`")]
     DuplicateGroup {
@@ -119,10 +104,7 @@ pub enum OperationSchemaError {
     InvalidTerminator(String),
 
     #[error("group-count list has {actual} entries; schema requires {expected}")]
-    GroupCountLength {
-        expected: usize,
-        actual: usize,
-    },
+    GroupCountLength { expected: usize, actual: usize },
 
     #[error("group `{name}` accepts {minimum}..={maximum:?} entries, received {actual}")]
     GroupCardinality {
@@ -162,16 +144,14 @@ pub struct Cardinality {
 
 impl Cardinality {
     /// Construct a validated cardinality contract.
-    pub fn new(
-        minimum: usize,
-        maximum: Option<usize>,
-    ) -> Result<Self, OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when the arguments are invalid.
+    pub const fn new(minimum: usize, maximum: Option<usize>) -> Result<Self, OperationSchemaError> {
         if let Some(maximum) = maximum {
             if minimum > maximum {
-                return Err(OperationSchemaError::InvalidCardinality {
-                    minimum,
-                    maximum,
-                });
+                return Err(OperationSchemaError::InvalidCardinality { minimum, maximum });
             }
         }
 
@@ -225,7 +205,11 @@ impl Cardinality {
     }
 
     /// Validate the contract, including after deserialization.
-    pub fn validate(self) -> Result<(), OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), OperationSchemaError> {
         if let Some(maximum) = self.maximum {
             if self.minimum > maximum {
                 return Err(OperationSchemaError::InvalidCardinality {
@@ -239,6 +223,10 @@ impl Cardinality {
     }
 
     /// Check one observed count against this contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn validate_count(
         self,
         name: impl Into<String>,
@@ -246,9 +234,7 @@ impl Cardinality {
     ) -> Result<(), OperationSchemaError> {
         self.validate()?;
 
-        if actual < self.minimum
-            || self.maximum.is_some_and(|maximum| actual > maximum)
-        {
+        if actual < self.minimum || self.maximum.is_some_and(|maximum| actual > maximum) {
             return Err(OperationSchemaError::GroupCardinality {
                 name: name.into(),
                 minimum: self.minimum,
@@ -278,20 +264,22 @@ pub struct OperandGroup {
 }
 
 impl OperandGroup {
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn new(
         name: QualifiedName,
         value_type: SchemaType,
         cardinality: Cardinality,
     ) -> Result<Self, OperationSchemaError> {
-        name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        name.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        value_type.validate().map_err(|error| {
-            OperationSchemaError::InvalidSchemaType(error.to_string())
-        })?;
+            })?;
+        value_type
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidSchemaType(error.to_string()))?;
         cardinality.validate()?;
 
         Ok(Self {
@@ -303,12 +291,12 @@ impl OperandGroup {
     }
 
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     #[must_use]
-    pub fn value_type(&self) -> &SchemaType {
+    pub const fn value_type(&self) -> &SchemaType {
         &self.value_type
     }
 
@@ -318,45 +306,47 @@ impl OperandGroup {
     }
 
     #[must_use]
-    pub fn role(&self) -> Option<&QualifiedName> {
+    pub const fn role(&self) -> Option<&QualifiedName> {
         self.role.as_ref()
     }
 
     /// Assign a namespaced role, such as a domain-defined control role.
-    pub fn with_role(
-        mut self,
-        role: QualifiedName,
-    ) -> Result<Self, OperationSchemaError> {
-        role.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
+    pub fn with_role(mut self, role: QualifiedName) -> Result<Self, OperationSchemaError> {
+        role.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: role.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         self.role = Some(role);
         Ok(self)
     }
 
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), OperationSchemaError> {
-        self.name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        self.name
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        self.value_type.validate().map_err(|error| {
-            OperationSchemaError::InvalidSchemaType(error.to_string())
-        })?;
+            })?;
+        self.value_type
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidSchemaType(error.to_string()))?;
         self.cardinality.validate()?;
 
         if let Some(role) = &self.role {
-            role.validate().map_err(|error| {
-                OperationSchemaError::InvalidName {
+            role.validate()
+                .map_err(|error| OperationSchemaError::InvalidName {
                     name: role.canonical_string(),
                     reason: error.to_string(),
-                }
-            })?;
+                })?;
         }
 
         Ok(())
@@ -375,20 +365,22 @@ pub struct ResultGroup {
 }
 
 impl ResultGroup {
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn new(
         name: QualifiedName,
         value_type: SchemaType,
         cardinality: Cardinality,
     ) -> Result<Self, OperationSchemaError> {
-        name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        name.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        value_type.validate().map_err(|error| {
-            OperationSchemaError::InvalidSchemaType(error.to_string())
-        })?;
+            })?;
+        value_type
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidSchemaType(error.to_string()))?;
         cardinality.validate()?;
 
         Ok(Self {
@@ -399,12 +391,12 @@ impl ResultGroup {
     }
 
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     #[must_use]
-    pub fn value_type(&self) -> &SchemaType {
+    pub const fn value_type(&self) -> &SchemaType {
         &self.value_type
     }
 
@@ -413,16 +405,19 @@ impl ResultGroup {
         self.cardinality
     }
 
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), OperationSchemaError> {
-        self.name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        self.name
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        self.value_type.validate().map_err(|error| {
-            OperationSchemaError::InvalidSchemaType(error.to_string())
-        })?;
+            })?;
+        self.value_type
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidSchemaType(error.to_string()))?;
         self.cardinality.validate()
     }
 }
@@ -444,23 +439,24 @@ pub struct RegionGroup {
 }
 
 impl RegionGroup {
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn new(
         name: QualifiedName,
         kind: QualifiedName,
         cardinality: Cardinality,
     ) -> Result<Self, OperationSchemaError> {
-        name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        name.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        kind.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+            })?;
+        kind.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: kind.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
         cardinality.validate()?;
 
         Ok(Self {
@@ -471,12 +467,12 @@ impl RegionGroup {
     }
 
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         &self.name
     }
 
     #[must_use]
-    pub fn kind(&self) -> &QualifiedName {
+    pub const fn kind(&self) -> &QualifiedName {
         &self.kind
     }
 
@@ -485,19 +481,22 @@ impl RegionGroup {
         self.cardinality
     }
 
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), OperationSchemaError> {
-        self.name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        self.name
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: self.name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
-        self.kind.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+            })?;
+        self.kind
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: self.kind.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
         self.cardinality.validate()
     }
 }
@@ -527,15 +526,19 @@ pub enum EffectDeclaration {
 
 impl EffectDeclaration {
     /// Construct a known effect set after validating all effect identifiers.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when the input violates this function's preconditions.
     pub fn known(
         effects: impl IntoIterator<Item = QualifiedName>,
     ) -> Result<Self, OperationSchemaError> {
         let mut validated = BTreeSet::new();
 
         for effect in effects {
-            effect.validate().map_err(|error| {
-                OperationSchemaError::InvalidEffect(error.to_string())
-            })?;
+            effect
+                .validate()
+                .map_err(|error| OperationSchemaError::InvalidEffect(error.to_string()))?;
             validated.insert(effect);
         }
 
@@ -553,19 +556,22 @@ impl EffectDeclaration {
     }
 
     #[must_use]
-    pub fn effects(&self) -> Option<&BTreeSet<QualifiedName>> {
+    pub const fn effects(&self) -> Option<&BTreeSet<QualifiedName>> {
         match self {
             Self::Known(effects) => Some(effects),
             Self::Unknown => None,
         }
     }
 
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), OperationSchemaError> {
         if let Self::Known(effects) = self {
             for effect in effects {
-                effect.validate().map_err(|error| {
-                    OperationSchemaError::InvalidEffect(error.to_string())
-                })?;
+                effect
+                    .validate()
+                    .map_err(|error| OperationSchemaError::InvalidEffect(error.to_string()))?;
             }
         }
 
@@ -584,6 +590,9 @@ pub struct TerminatorContract {
 }
 
 impl TerminatorContract {
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn new(
         successor_count: Cardinality,
         requires_edge_arguments: bool,
@@ -597,7 +606,8 @@ impl TerminatorContract {
     }
 
     /// Contract for a terminator with no control-flow successors.
-    pub fn exit() -> Self {
+    #[must_use]
+    pub const fn exit() -> Self {
         Self {
             successor_count: Cardinality {
                 minimum: 0,
@@ -617,7 +627,10 @@ impl TerminatorContract {
         self.requires_edge_arguments
     }
 
-    pub fn validate(&self) -> Result<(), OperationSchemaError> {
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
+    pub const fn validate(&self) -> Result<(), OperationSchemaError> {
         self.successor_count.validate()
     }
 }
@@ -659,17 +672,20 @@ impl OperationDefinition {
     /// New schemas default to unknown effects. A dialect author must explicitly
     /// declare known effects before a consumer can treat the operation as
     /// effect-free.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when the arguments are invalid.
     pub fn new(
         dialect: DialectName,
         name: DialectExportName,
         version: DialectVersion,
     ) -> Result<Self, OperationSchemaError> {
-        dialect.validate().map_err(|error| {
-            OperationSchemaError::InvalidIdentity(error.to_string())
-        })?;
-        name.validate().map_err(|error| {
-            OperationSchemaError::InvalidIdentity(error.to_string())
-        })?;
+        dialect
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidIdentity(error.to_string()))?;
+        name.validate()
+            .map_err(|error| OperationSchemaError::InvalidIdentity(error.to_string()))?;
 
         Ok(Self {
             dialect,
@@ -695,13 +711,13 @@ impl OperationDefinition {
 
     /// Return the owning dialect.
     #[must_use]
-    pub fn dialect(&self) -> &DialectName {
+    pub const fn dialect(&self) -> &DialectName {
         &self.dialect
     }
 
     /// Return the exported operation name.
     #[must_use]
-    pub fn name(&self) -> &DialectExportName {
+    pub const fn name(&self) -> &DialectExportName {
         &self.name
     }
 
@@ -727,12 +743,12 @@ impl OperationDefinition {
     }
 
     #[must_use]
-    pub fn attributes(&self) -> &AttributeSchema {
+    pub const fn attributes(&self) -> &AttributeSchema {
         &self.attributes
     }
 
     #[must_use]
-    pub fn effects(&self) -> &EffectDeclaration {
+    pub const fn effects(&self) -> &EffectDeclaration {
         &self.effects
     }
 
@@ -742,7 +758,7 @@ impl OperationDefinition {
     }
 
     #[must_use]
-    pub fn terminator(&self) -> Option<&TerminatorContract> {
+    pub const fn terminator(&self) -> Option<&TerminatorContract> {
         self.terminator.as_ref()
     }
 
@@ -752,10 +768,11 @@ impl OperationDefinition {
     }
 
     /// Append an operand group.
-    pub fn add_operand_group(
-        &mut self,
-        group: OperandGroup,
-    ) -> Result<(), OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` or `ensure_unique_name` fails.
+    pub fn add_operand_group(&mut self, group: OperandGroup) -> Result<(), OperationSchemaError> {
         group.validate()?;
         ensure_unique_name(
             "operand",
@@ -767,10 +784,11 @@ impl OperationDefinition {
     }
 
     /// Append a result group.
-    pub fn add_result_group(
-        &mut self,
-        group: ResultGroup,
-    ) -> Result<(), OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` or `ensure_unique_name` fails.
+    pub fn add_result_group(&mut self, group: ResultGroup) -> Result<(), OperationSchemaError> {
         group.validate()?;
         ensure_unique_name(
             "result",
@@ -782,10 +800,11 @@ impl OperationDefinition {
     }
 
     /// Append a region group.
-    pub fn add_region_group(
-        &mut self,
-        group: RegionGroup,
-    ) -> Result<(), OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` or `ensure_unique_name` fails.
+    pub fn add_region_group(&mut self, group: RegionGroup) -> Result<(), OperationSchemaError> {
         group.validate()?;
         ensure_unique_name(
             "region",
@@ -797,29 +816,38 @@ impl OperationDefinition {
     }
 
     /// Replace the operation's attribute schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when the new value is rejected.
     pub fn set_attribute_schema(
         &mut self,
         attributes: AttributeSchema,
     ) -> Result<(), OperationSchemaError> {
-        attributes.validate().map_err(|error| {
-            OperationSchemaError::InvalidAttributeSchema(error.to_string())
-        })?;
+        attributes
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidAttributeSchema(error.to_string()))?;
 
         self.attributes = attributes;
         Ok(())
     }
 
     /// Declare the complete effect contract.
-    pub fn set_effects(
-        &mut self,
-        effects: EffectDeclaration,
-    ) -> Result<(), OperationSchemaError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
+    pub fn set_effects(&mut self, effects: EffectDeclaration) -> Result<(), OperationSchemaError> {
         effects.validate()?;
         self.effects = effects;
         Ok(())
     }
 
     /// Add a required interface contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when the input violates this function's preconditions.
     pub fn require_interface(
         &mut self,
         requirement: InterfaceRequirement,
@@ -828,15 +856,15 @@ impl OperationDefinition {
             OperationSchemaError::InvalidInterfaceRequirement(error.to_string())
         })?;
 
-        if self.interfaces.iter().any(|existing| {
-            existing.name() == requirement.name()
-        }) {
-            return Err(OperationSchemaError::InvalidInterfaceRequirement(
-                format!(
-                    "duplicate interface requirement `{}`",
-                    requirement.name()
-                ),
-            ));
+        if self
+            .interfaces
+            .iter()
+            .any(|existing| existing.name() == requirement.name())
+        {
+            return Err(OperationSchemaError::InvalidInterfaceRequirement(format!(
+                "duplicate interface requirement `{}`",
+                requirement.name()
+            )));
         }
 
         self.interfaces.push(requirement);
@@ -844,6 +872,10 @@ impl OperationDefinition {
     }
 
     /// Declare that this operation terminates a block.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` fails.
     pub fn set_terminator(
         &mut self,
         contract: TerminatorContract,
@@ -857,23 +889,27 @@ impl OperationDefinition {
     ///
     /// This changes the schema contract and should only be used during
     /// construction before registration.
-    pub fn clear_terminator(&mut self) {
+    pub const fn clear_terminator(&mut self) {
         self.terminator = None;
     }
 
     /// Validate the complete declaration, including values reconstructed
     /// through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when `validate` or `validate_unique_names` fails.
     pub fn validate(&self) -> Result<(), OperationSchemaError> {
-        self.dialect.validate().map_err(|error| {
-            OperationSchemaError::InvalidIdentity(error.to_string())
-        })?;
-        self.name.validate().map_err(|error| {
-            OperationSchemaError::InvalidIdentity(error.to_string())
-        })?;
+        self.dialect
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidIdentity(error.to_string()))?;
+        self.name
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidIdentity(error.to_string()))?;
 
-        self.attributes.validate().map_err(|error| {
-            OperationSchemaError::InvalidAttributeSchema(error.to_string())
-        })?;
+        self.attributes
+            .validate()
+            .map_err(|error| OperationSchemaError::InvalidAttributeSchema(error.to_string()))?;
         self.effects.validate()?;
 
         if let Some(description) = &self.description {
@@ -884,26 +920,17 @@ impl OperationDefinition {
             }
         }
 
-        validate_unique_names(
-            "operand",
-            self.operands.iter().map(OperandGroup::name),
-        )?;
+        validate_unique_names("operand", self.operands.iter().map(OperandGroup::name))?;
         for group in &self.operands {
             group.validate()?;
         }
 
-        validate_unique_names(
-            "result",
-            self.results.iter().map(ResultGroup::name),
-        )?;
+        validate_unique_names("result", self.results.iter().map(ResultGroup::name))?;
         for group in &self.results {
             group.validate()?;
         }
 
-        validate_unique_names(
-            "region",
-            self.regions.iter().map(RegionGroup::name),
-        )?;
+        validate_unique_names("region", self.regions.iter().map(RegionGroup::name))?;
         for group in &self.regions {
             group.validate()?;
         }
@@ -915,12 +942,10 @@ impl OperationDefinition {
             })?;
 
             if !seen_interfaces.insert(requirement.name().clone()) {
-                return Err(OperationSchemaError::InvalidInterfaceRequirement(
-                    format!(
-                        "duplicate interface requirement `{}`",
-                        requirement.name()
-                    ),
-                ));
+                return Err(OperationSchemaError::InvalidInterfaceRequirement(format!(
+                    "duplicate interface requirement `{}`",
+                    requirement.name()
+                )));
             }
         }
 
@@ -936,62 +961,70 @@ impl OperationDefinition {
     /// This is a useful coarse check. When an operation instance preserves
     /// group boundaries, prefer `validate_operand_group_counts` so each group
     /// is checked individually.
-    pub fn validate_operand_count(
-        &self,
-        actual: usize,
-    ) -> Result<(), OperationSchemaError> {
-        validate_total_cardinality(
-            self.operands.iter().map(OperandGroup::cardinality),
-            actual,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
+    pub fn validate_operand_count(&self, actual: usize) -> Result<(), OperationSchemaError> {
+        validate_total_cardinality(self.operands.iter().map(OperandGroup::cardinality), actual)
     }
 
     /// Validate operand counts for each declared group.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
     pub fn validate_operand_group_counts(
         &self,
         counts: &[usize],
     ) -> Result<(), OperationSchemaError> {
         validate_group_counts(
-            self.operands.iter().map(|group| {
-                (group.name(), group.cardinality())
-            }),
+            self.operands
+                .iter()
+                .map(|group| (group.name(), group.cardinality())),
             counts,
         )
     }
 
     /// Validate the total result count against the sum of declared groups.
-    pub fn validate_result_count(
-        &self,
-        actual: usize,
-    ) -> Result<(), OperationSchemaError> {
-        validate_total_cardinality(
-            self.results.iter().map(ResultGroup::cardinality),
-            actual,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
+    pub fn validate_result_count(&self, actual: usize) -> Result<(), OperationSchemaError> {
+        validate_total_cardinality(self.results.iter().map(ResultGroup::cardinality), actual)
     }
 
     /// Validate result counts for each declared group.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
     pub fn validate_result_group_counts(
         &self,
         counts: &[usize],
     ) -> Result<(), OperationSchemaError> {
         validate_group_counts(
-            self.results.iter().map(|group| {
-                (group.name(), group.cardinality())
-            }),
+            self.results
+                .iter()
+                .map(|group| (group.name(), group.cardinality())),
             counts,
         )
     }
 
     /// Validate region counts for each declared group.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OperationSchemaError`] when validation finds a violated invariant.
     pub fn validate_region_group_counts(
         &self,
         counts: &[usize],
     ) -> Result<(), OperationSchemaError> {
         validate_group_counts(
-            self.regions.iter().map(|group| {
-                (group.name(), group.cardinality())
-            }),
+            self.regions
+                .iter()
+                .map(|group| (group.name(), group.cardinality())),
             counts,
         )
     }
@@ -1023,12 +1056,11 @@ fn validate_unique_names<'a>(
     let mut seen = BTreeSet::new();
 
     for name in names {
-        name.validate().map_err(|error| {
-            OperationSchemaError::InvalidName {
+        name.validate()
+            .map_err(|error| OperationSchemaError::InvalidName {
                 name: name.canonical_string(),
                 reason: error.to_string(),
-            }
-        })?;
+            })?;
 
         if !seen.insert(name.clone()) {
             return Err(OperationSchemaError::DuplicateGroup {
@@ -1147,12 +1179,9 @@ mod tests {
     fn operation_names_are_not_a_closed_operation_enum() {
         let mut schema = operation();
 
-        let operand = OperandGroup::new(
-            qname("input"),
-            SchemaType::Any,
-            Cardinality::one_or_more(),
-        )
-        .expect("valid operand schema");
+        let operand =
+            OperandGroup::new(qname("input"), SchemaType::Any, Cardinality::one_or_more())
+                .expect("valid operand schema");
 
         schema
             .add_operand_group(operand)
@@ -1182,19 +1211,12 @@ mod tests {
     fn duplicate_operand_groups_are_rejected() {
         let mut schema = operation();
 
-        let first = OperandGroup::new(
-            qname("input"),
-            SchemaType::Any,
-            Cardinality::one(),
-        )
-        .expect("valid first group");
+        let first = OperandGroup::new(qname("input"), SchemaType::Any, Cardinality::one())
+            .expect("valid first group");
 
-        let second = OperandGroup::new(
-            qname("input"),
-            SchemaType::Boolean,
-            Cardinality::optional(),
-        )
-        .expect("valid second group");
+        let second =
+            OperandGroup::new(qname("input"), SchemaType::Boolean, Cardinality::optional())
+                .expect("valid second group");
 
         schema.add_operand_group(first).expect("first group");
 

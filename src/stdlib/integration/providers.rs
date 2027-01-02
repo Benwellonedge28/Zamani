@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -285,8 +284,7 @@
 pub const PROVIDER_INTEGRATION_API_VERSION: u16 = 1;
 
 /// Stable identity of this integration component.
-pub const PROVIDER_INTEGRATION_NAME: &str =
-    "zamani.stdlib.integration.providers";
+pub const PROVIDER_INTEGRATION_NAME: &str = "zamani.stdlib.integration.providers";
 
 /// Returns the stable integration component identity.
 #[must_use]
@@ -309,31 +307,16 @@ pub const fn integration_api_version() -> u16 {
 /// quantum provider identities.
 pub mod standard_library {
     pub use crate::stdlib::provider::{
-        capability_status,
-        Provider,
-        ProviderContractId,
-        ProviderDescriptor,
-        ProviderFuture,
-        ProviderId,
-        ProviderKind,
-        ProviderLifecycle,
-        ProviderOperationDescriptor,
-        ProviderOperationId,
-        ProviderStatus,
+        capability_status, Provider, ProviderContractId, ProviderDescriptor, ProviderFuture,
+        ProviderId, ProviderKind, ProviderLifecycle, ProviderOperationDescriptor,
+        ProviderOperationId, ProviderStatus,
     };
 
     pub use crate::stdlib::registry::{
-        ProviderRegistry,
-        RegisteredProvider,
-        RegistrationReceipt,
-        RegistrySnapshot,
+        ProviderRegistry, RegisteredProvider, RegistrationReceipt, RegistrySnapshot,
     };
 
-    pub use crate::stdlib::capability::{
-        Capability,
-        CapabilityId,
-        CapabilitySnapshot,
-    };
+    pub use crate::stdlib::capability::{Capability, CapabilityId, CapabilitySnapshot};
 
     pub use crate::stdlib::context::OperationContext;
 }
@@ -386,10 +369,7 @@ mod tests {
 
     #[test]
     fn integration_identity_is_stable() {
-        assert_eq!(
-            integration_name(),
-            "zamani.stdlib.integration.providers"
-        );
+        assert_eq!(integration_name(), "zamani.stdlib.integration.providers");
     }
 
     #[test]
@@ -403,17 +383,13 @@ mod tests {
 
         assert!(!invariants.is_empty());
 
-        assert!(
-            invariants.iter().any(|item| {
-                item.contains("identities remain subsystem-owned")
-            })
-        );
+        assert!(invariants
+            .iter()
+            .any(|item| { item.contains("identities remain subsystem-owned") }));
 
-        assert!(
-            invariants.iter().any(|item| {
-                item.contains("no universal hardware capacity ceilings")
-            })
-        );
+        assert!(invariants
+            .iter()
+            .any(|item| { item.contains("no universal hardware capacity ceilings") }));
     }
 
     #[test]
@@ -421,20 +397,14 @@ mod tests {
         // Compile-time type assertion: the integration exposes the
         // existing canonical provider identity rather than defining
         // another ProviderId.
-        fn accepts_id(
-            _: standard_library::ProviderId
-        ) {
-        }
+        fn accepts_id(_: standard_library::ProviderId) {}
 
         let _ = accepts_id;
     }
 
     #[test]
     fn standard_library_registry_is_the_existing_registry() {
-        fn accepts_registry(
-            _: &standard_library::ProviderRegistry
-        ) {
-        }
+        fn accepts_registry(_: &standard_library::ProviderRegistry) {}
 
         let _ = accepts_registry;
     }

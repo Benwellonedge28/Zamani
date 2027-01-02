@@ -196,6 +196,7 @@ impl FrontendErrorCode {
     ///
     /// This is the extension point for independently removable formats.
     /// Format modules should normally expose their codes as constants.
+    #[must_use]
     pub const fn new(code: &'static str) -> Self {
         Self(code)
     }
@@ -213,10 +214,10 @@ impl FrontendErrorCode {
     #[must_use]
     pub fn is_well_formed(self) -> bool {
         !self.0.is_empty()
-            && self.0.bytes().all(|byte| {
-                byte.is_ascii_alphanumeric()
-                    || matches!(byte, b'-' | b'_' | b'.')
-            })
+            && self
+                .0
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.'))
     }
 }
 
@@ -246,10 +247,7 @@ pub struct FrontendErrorContext {
 impl FrontendErrorContext {
     /// Creates a context item.
     #[must_use]
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             value: value.into(),
@@ -402,9 +400,7 @@ impl FrontendError {
     /// Creates a resource-limit error using the canonical limit model from
     /// `limits.rs`.
     #[must_use]
-    pub fn limit_exceeded(
-        violation: FrontendLimitViolation,
-    ) -> Self {
+    pub fn limit_exceeded(violation: FrontendLimitViolation) -> Self {
         Self {
             kind: FrontendErrorKind::LimitExceeded,
             code: FrontendErrorCode::LIMIT_EXCEEDED,
@@ -414,20 +410,22 @@ impl FrontendError {
         }
     }
 
+    /// Creates a limit error raised while lowering, before a specific
+    /// [`FrontendLimitViolation`] can be named.
+    #[must_use]
+    pub fn lowering_limit(message: impl Into<String>) -> Self {
+        Self::new(
+            FrontendErrorKind::LimitExceeded,
+            FrontendErrorCode::LIMIT_EXCEEDED,
+            message,
+        )
+        .context("phase", "lowering")
+    }
+
     /// Creates a resource-limit error directly from its identity and values.
     #[must_use]
-    pub fn limit(
-        kind: FrontendLimitKind,
-        actual: u64,
-        maximum: u64,
-    ) -> Self {
-        Self::limit_exceeded(
-            FrontendLimitViolation::new(
-                kind,
-                actual,
-                maximum,
-            ),
-        )
+    pub fn limit(kind: FrontendLimitKind, actual: u64, maximum: u64) -> Self {
+        Self::limit_exceeded(FrontendLimitViolation::new(kind, actual, maximum))
     }
 
     /// Creates an error using a caller-supplied stable code.
@@ -444,23 +442,14 @@ impl FrontendError {
 
     /// Adds deterministic structured context.
     #[must_use]
-    pub fn context(
-        mut self,
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Self {
-        self.contexts.push(
-            FrontendErrorContext::new(key, value)
-        );
+    pub fn context(mut self, key: impl Into<String>, value: impl Into<String>) -> Self {
+        self.contexts.push(FrontendErrorContext::new(key, value));
         self
     }
 
     /// Adds an existing context item.
     #[must_use]
-    pub fn with_context(
-        mut self,
-        context: FrontendErrorContext,
-    ) -> Self {
+    pub fn with_context(mut self, context: FrontendErrorContext) -> Self {
         self.contexts.push(context);
         self
     }
@@ -491,9 +480,7 @@ impl FrontendError {
 
     /// Returns structured limit information when this is a limit error.
     #[must_use]
-    pub fn limit_violation(
-        &self,
-    ) -> Option<&FrontendLimitViolation> {
+    pub const fn limit_violation(&self) -> Option<&FrontendLimitViolation> {
         self.limit.as_ref()
     }
 
@@ -501,28 +488,19 @@ impl FrontendError {
     /// representation.
     #[must_use]
     pub const fn is_unsupported(&self) -> bool {
-        matches!(
-            self.kind,
-            FrontendErrorKind::Unsupported
-        )
+        matches!(self.kind, FrontendErrorKind::Unsupported)
     }
 
     /// Returns whether a configured frontend limit was exceeded.
     #[must_use]
     pub const fn is_limit_exceeded(&self) -> bool {
-        matches!(
-            self.kind,
-            FrontendErrorKind::LimitExceeded
-        )
+        matches!(self.kind, FrontendErrorKind::LimitExceeded)
     }
 
     /// Returns whether an internal frontend invariant failed.
     #[must_use]
     pub const fn is_internal(&self) -> bool {
-        matches!(
-            self.kind,
-            FrontendErrorKind::Internal
-        )
+        matches!(self.kind, FrontendErrorKind::Internal)
     }
 
     /// Returns whether this error represents a lexical or syntactic
@@ -541,21 +519,10 @@ impl FrontendError {
 
 impl fmt::Display for FrontendError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{} [{}]: {}",
-            self.kind,
-            self.code,
-            self.message
-        )?;
+        write!(f, "{} [{}]: {}", self.kind, self.code, self.message)?;
 
         for context in &self.contexts {
-            write!(
-                f,
-                "; {}={}",
-                context.key(),
-                context.value()
-            )?;
+            write!(f, "; {}={}", context.key(), context.value())?;
         }
 
         Ok(())
@@ -569,10 +536,29 @@ impl Error for FrontendError {}
 /// This conversion does not perform I/O. It only classifies an already
 /// observed standard-library error. Format-specific include resolvers may add
 /// bounded context after conversion.
+/// A frontend limit violation is a limit-exceeded error.
+impl From<FrontendLimitViolation> for FrontendError {
+    fn from(violation: FrontendLimitViolation) -> Self {
+        Self::limit_exceeded(violation)
+    }
+}
+
+/// A canonical Quantum IR limit reached while lowering is a limit-exceeded
+/// error at the frontend boundary.
+impl From<crate::quantum::ir::LimitsError> for FrontendError {
+    fn from(error: crate::quantum::ir::LimitsError) -> Self {
+        Self::new(
+            FrontendErrorKind::LimitExceeded,
+            FrontendErrorCode::LIMIT_EXCEEDED,
+            format!("Quantum IR limit: {error}"),
+        )
+        .context("limit_domain", "quantum_ir")
+    }
+}
+
 impl From<std::io::Error> for FrontendError {
     fn from(error: std::io::Error) -> Self {
-        Self::import(error.to_string())
-            .context("source", "io")
+        Self::import(error.to_string()).context("source", "io")
     }
 }
 
@@ -582,252 +568,145 @@ mod tests {
 
     #[test]
     fn error_codes_are_stable_and_displayable() {
-        assert_eq!(
-            FrontendErrorCode::INVALID_INPUT.as_str(),
-            "FE-001"
-        );
+        assert_eq!(FrontendErrorCode::INVALID_INPUT.as_str(), "FE-001");
 
-        assert_eq!(
-            FrontendErrorCode::UNSUPPORTED.to_string(),
-            "FE-002"
-        );
+        assert_eq!(FrontendErrorCode::UNSUPPORTED.to_string(), "FE-002");
 
-        assert!(
-            FrontendErrorCode::INVALID_INPUT
-                .is_well_formed()
-        );
+        assert!(FrontendErrorCode::INVALID_INPUT.is_well_formed());
     }
 
     #[test]
     fn format_specific_codes_require_no_central_registry_change() {
-        const QASM_SYNTAX: FrontendErrorCode =
-            FrontendErrorCode::new("QASM-E001");
+        const QASM_SYNTAX: FrontendErrorCode = FrontendErrorCode::new("QASM-E001");
 
-        let error = FrontendError::with_code(
-            FrontendErrorKind::Syntax,
-            QASM_SYNTAX,
-            "expected ';'",
-        );
+        let error =
+            FrontendError::with_code(FrontendErrorKind::Syntax, QASM_SYNTAX, "expected ';'");
 
-        assert_eq!(
-            error.code().as_str(),
-            "QASM-E001"
-        );
+        assert_eq!(error.code().as_str(), "QASM-E001");
 
-        assert_eq!(
-            error.kind(),
-            FrontendErrorKind::Syntax
-        );
+        assert_eq!(error.kind(), FrontendErrorKind::Syntax);
 
-        assert_eq!(
-            error.message(),
-            "expected ';'"
-        );
+        assert_eq!(error.message(), "expected ';'");
 
         assert!(error.is_parse_failure());
     }
 
     #[test]
     fn context_formatting_is_deterministic() {
-        let error = FrontendError::invalid_input(
-            "invalid source",
-        )
-        .context("format", "OpenQASM")
-        .context("version", "3.1");
+        let error = FrontendError::invalid_input("invalid source")
+            .context("format", "OpenQASM")
+            .context("version", "3.1");
 
         assert_eq!(
             error.to_string(),
             "invalid_input [FE-001]: invalid source; \
              format=OpenQASM; version=3.1"
-                .replace("\n", "")
+                .replace('\n', "")
                 .replace("             ", " ")
         );
     }
 
     #[test]
     fn limit_errors_use_the_single_canonical_limit_type() {
-        let violation =
-            FrontendLimitViolation::new(
-                FrontendLimitKind::SourceBytes,
-                1025,
-                1024,
-            );
+        let violation = FrontendLimitViolation::new(FrontendLimitKind::SourceBytes, 1025, 1024);
 
-        let error =
-            FrontendError::limit_exceeded(violation);
+        let error = FrontendError::limit_exceeded(violation);
 
         assert!(error.is_limit_exceeded());
 
-        assert_eq!(
-            error.code(),
-            FrontendErrorCode::LIMIT_EXCEEDED
-        );
+        assert_eq!(error.code(), FrontendErrorCode::LIMIT_EXCEEDED);
 
         assert_eq!(
-            error
-                .limit_violation()
-                .map(|value| value.kind()),
+            error.limit_violation().map(|value| value.kind()),
             Some(FrontendLimitKind::SourceBytes)
         );
 
         assert_eq!(
-            error
-                .limit_violation()
-                .map(|value| value.actual()),
+            error.limit_violation().map(|value| value.actual()),
             Some(1025)
         );
 
         assert_eq!(
-            error
-                .limit_violation()
-                .map(|value| value.maximum()),
+            error.limit_violation().map(|value| value.maximum()),
             Some(1024)
         );
     }
 
     #[test]
     fn direct_limit_constructor_is_deterministic() {
-        let error = FrontendError::limit(
-            FrontendLimitKind::Tokens,
-            11,
-            10,
-        );
+        let error = FrontendError::limit(FrontendLimitKind::Tokens, 11, 10);
 
         assert_eq!(
             error.to_string(),
             "limit_exceeded [FE-003]: frontend resource limit \
              `tokens` exceeded: 11 > 10"
-                .replace("\n", "")
+                .replace('\n', "")
                 .replace("             ", " ")
         );
     }
 
     #[test]
     fn io_errors_become_import_errors() {
-        let error = FrontendError::from(
-            std::io::Error::new(
-                std::io::ErrorKind::NotFound,
-                "missing source",
-            ),
-        );
+        let error = FrontendError::from(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "missing source",
+        ));
 
-        assert_eq!(
-            error.kind(),
-            FrontendErrorKind::Import
-        );
+        assert_eq!(error.kind(), FrontendErrorKind::Import);
 
-        assert_eq!(
-            error.code(),
-            FrontendErrorCode::IMPORT
-        );
+        assert_eq!(error.code(), FrontendErrorCode::IMPORT);
 
-        assert_eq!(
-            error.message(),
-            "missing source"
-        );
+        assert_eq!(error.message(), "missing source");
 
-        assert_eq!(
-            error.contexts()[0].key(),
-            "source"
-        );
+        assert_eq!(error.contexts()[0].key(), "source");
 
-        assert_eq!(
-            error.contexts()[0].value(),
-            "io"
-        );
+        assert_eq!(error.contexts()[0].value(), "io");
     }
 
     #[test]
     fn errors_are_cloneable_and_comparable() {
-        let error = FrontendError::unsupported(
-            "calibration block",
-        )
-        .context("format", "OpenQASM")
-        .context("version", "3.1");
+        let error = FrontendError::unsupported("calibration block")
+            .context("format", "OpenQASM")
+            .context("version", "3.1");
 
         assert_eq!(error.clone(), error);
     }
 
     #[test]
     fn error_kind_display_and_predicates_are_stable() {
-        assert_eq!(
-            FrontendErrorKind::Lexical.to_string(),
-            "lexical"
-        );
+        assert_eq!(FrontendErrorKind::Lexical.to_string(), "lexical");
 
-        assert_eq!(
-            FrontendErrorKind::Syntax.to_string(),
-            "syntax"
-        );
+        assert_eq!(FrontendErrorKind::Syntax.to_string(), "syntax");
 
-        assert_eq!(
-            FrontendErrorKind::Semantic.to_string(),
-            "semantic"
-        );
+        assert_eq!(FrontendErrorKind::Semantic.to_string(), "semantic");
 
-        assert_eq!(
-            FrontendErrorKind::Unsupported.to_string(),
-            "unsupported"
-        );
+        assert_eq!(FrontendErrorKind::Unsupported.to_string(), "unsupported");
 
         assert_eq!(
             FrontendErrorKind::LimitExceeded.to_string(),
             "limit_exceeded"
         );
 
-        assert_eq!(
-            FrontendErrorKind::Lowering.to_string(),
-            "lowering"
-        );
+        assert_eq!(FrontendErrorKind::Lowering.to_string(), "lowering");
 
-        assert!(
-            FrontendErrorKind::Lexical
-                .is_parse_failure()
-        );
+        assert!(FrontendErrorKind::Lexical.is_parse_failure());
 
-        assert!(
-            FrontendErrorKind::Syntax
-                .is_parse_failure()
-        );
+        assert!(FrontendErrorKind::Syntax.is_parse_failure());
 
-        assert!(
-            FrontendErrorKind::Semantic
-                .is_semantic_failure()
-        );
+        assert!(FrontendErrorKind::Semantic.is_semantic_failure());
 
-        assert!(
-            FrontendErrorKind::LimitExceeded
-                .is_limit_failure()
-        );
+        assert!(FrontendErrorKind::LimitExceeded.is_limit_failure());
     }
 
     #[test]
     fn custom_context_is_preserved_in_order() {
-        let error = FrontendError::internal(
-            "invariant",
-        )
-        .with_context(
-            FrontendErrorContext::new(
-                "stage",
-                "lowering",
-            ),
-        )
-        .with_context(
-            FrontendErrorContext::new(
-                "format",
-                "OpenQASM",
-            ),
-        );
+        let error = FrontendError::internal("invariant")
+            .with_context(FrontendErrorContext::new("stage", "lowering"))
+            .with_context(FrontendErrorContext::new("format", "OpenQASM"));
 
-        assert_eq!(
-            error.contexts()[0].key(),
-            "stage"
-        );
+        assert_eq!(error.contexts()[0].key(), "stage");
 
-        assert_eq!(
-            error.contexts()[1].key(),
-            "format"
-        );
+        assert_eq!(error.contexts()[1].key(), "format");
     }
 
     #[test]
@@ -837,10 +716,7 @@ mod tests {
             FrontendErrorKind::Lexical
         );
 
-        assert_eq!(
-            FrontendError::syntax("x").kind(),
-            FrontendErrorKind::Syntax
-        );
+        assert_eq!(FrontendError::syntax("x").kind(), FrontendErrorKind::Syntax);
 
         assert_eq!(
             FrontendError::semantic("x").kind(),
@@ -857,15 +733,9 @@ mod tests {
             FrontendErrorKind::Unsupported
         );
 
-        assert_eq!(
-            FrontendError::import("x").kind(),
-            FrontendErrorKind::Import
-        );
+        assert_eq!(FrontendError::import("x").kind(), FrontendErrorKind::Import);
 
-        assert_eq!(
-            FrontendError::export("x").kind(),
-            FrontendErrorKind::Export
-        );
+        assert_eq!(FrontendError::export("x").kind(), FrontendErrorKind::Export);
 
         assert_eq!(
             FrontendError::lowering("x").kind(),

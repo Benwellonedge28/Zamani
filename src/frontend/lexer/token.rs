@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Canonical Zamani frontend token representation.
@@ -56,8 +55,10 @@ use super::token_kind::TokenKind;
 /// not decide whether a particular spelling is a comment or whitespace.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[non_exhaustive]
+#[derive(Default)]
 pub enum TokenChannel {
     /// Ordinary tokens consumed by the parser.
+    #[default]
     Default,
 
     /// Whitespace and comments retained for tooling but normally skipped
@@ -69,12 +70,6 @@ pub enum TokenChannel {
 
     /// A token representing malformed or unrecognized source.
     Error,
-}
-
-impl Default for TokenChannel {
-    fn default() -> Self {
-        Self::Default
-    }
 }
 
 /// One token emitted by the Zamani lexical frontend.
@@ -101,7 +96,7 @@ impl<'src> Token<'src> {
     /// represented by `span`. This constructor does not guess source offsets
     /// or rewrite the spelling.
     #[must_use]
-    pub fn borrowed(kind: TokenKind, lexeme: &'src str, span: Span) -> Self {
+    pub const fn borrowed(kind: TokenKind, lexeme: &'src str, span: Span) -> Self {
         Self {
             kind,
             lexeme: Cow::Borrowed(lexeme),
@@ -115,7 +110,7 @@ impl<'src> Token<'src> {
     /// Use this for synthetic tokens, generated text, or when the source
     /// spelling cannot safely be borrowed for the required lifetime.
     #[must_use]
-    pub fn owned(kind: TokenKind, lexeme: String, span: Span) -> Self {
+    pub const fn owned(kind: TokenKind, lexeme: String, span: Span) -> Self {
         Self {
             kind,
             lexeme: Cow::Owned(lexeme),
@@ -129,11 +124,7 @@ impl<'src> Token<'src> {
     /// This is useful when the caller already manages borrowing versus
     /// ownership. Prefer `borrowed` or `owned` when the choice is known.
     #[must_use]
-    pub fn new(
-        kind: TokenKind,
-        lexeme: impl Into<Cow<'src, str>>,
-        span: Span,
-    ) -> Self {
+    pub fn new(kind: TokenKind, lexeme: impl Into<Cow<'src, str>>, span: Span) -> Self {
         Self {
             kind,
             lexeme: lexeme.into(),
@@ -147,7 +138,7 @@ impl<'src> Token<'src> {
     /// Typically used for EOF or parser recovery. The caller supplies the
     /// zero-width or otherwise appropriate span.
     #[must_use]
-    pub fn synthetic(kind: TokenKind, span: Span) -> Self {
+    pub const fn synthetic(kind: TokenKind, span: Span) -> Self {
         Self {
             kind,
             lexeme: Cow::Borrowed(""),
@@ -160,7 +151,7 @@ impl<'src> Token<'src> {
     ///
     /// This builder does not change the token's kind, lexeme or span.
     #[must_use]
-    pub fn with_channel(mut self, channel: TokenChannel) -> Self {
+    pub const fn with_channel(mut self, channel: TokenChannel) -> Self {
         self.channel = channel;
         self
     }
@@ -179,7 +170,7 @@ impl<'src> Token<'src> {
 
     /// Return the lexeme as a `Cow`, preserving whether it is borrowed.
     #[must_use]
-    pub fn lexeme_cow(&self) -> &Cow<'src, str> {
+    pub const fn lexeme_cow(&self) -> &Cow<'src, str> {
         &self.lexeme
     }
 
@@ -264,7 +255,7 @@ impl<'src> Token<'src> {
     /// Change the channel while preserving all other token data.
     ///
     /// Provided for code that prefers mutation over builder-style creation.
-    pub fn set_channel(&mut self, channel: TokenChannel) {
+    pub const fn set_channel(&mut self, channel: TokenChannel) {
         self.channel = channel;
     }
 }
@@ -275,12 +266,7 @@ impl fmt::Display for Token<'_> {
     /// This representation is intended for diagnostics and debugging, not
     /// as a serialization format or a replacement for source reconstruction.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{:?}({:?})",
-            self.kind,
-            self.lexeme.as_ref()
-        )
+        write!(formatter, "{:?}({:?})", self.kind, self.lexeme.as_ref())
     }
 }
 
@@ -326,12 +312,8 @@ mod tests {
 
     #[test]
     fn channel_builder_preserves_token_identity() {
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            "commented_name",
-            test_span(),
-        )
-        .with_channel(TokenChannel::Trivia);
+        let token = Token::borrowed(TokenKind::Identifier, "commented_name", test_span())
+            .with_channel(TokenChannel::Trivia);
 
         assert_eq!(token.kind(), TokenKind::Identifier);
         assert_eq!(token.lexeme(), "commented_name");
@@ -350,11 +332,7 @@ mod tests {
 
     #[test]
     fn display_contains_kind_and_lexeme() {
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            "sample",
-            test_span(),
-        );
+        let token = Token::borrowed(TokenKind::Identifier, "sample", test_span());
 
         let rendered = token.to_string();
 

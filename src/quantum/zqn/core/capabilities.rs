@@ -52,8 +52,10 @@
 //!
 //! The canonical identities are:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The surrounding repository explicitly establishes `quantum::ir::qubit` as
 //! the authoritative identity boundary.
@@ -97,12 +99,16 @@
 //!
 //! Example:
 //!
-//!     CapabilityId::new("zqn.noise.my_future_capability")
+//! ```text
+//! CapabilityId::new("zqn.noise.my_future_capability")
+//! ```
 //!
 //! Vendor-specific identifiers should normally live in an adapter namespace,
 //! for example:
 //!
-//!     provider.example.capability.some_feature
+//! ```text
+//! provider.example.capability.some_feature
+//! ```
 //!
 //! rather than being added to the ZQN core vocabulary.
 //!
@@ -205,19 +211,21 @@
 //!
 //! Expected direction:
 //!
-//!     semantic requirement
-//!              │
-//!              ▼
-//!     ZQN capability requirement
-//!              │
-//!              ▼
-//!     target capability set
-//!              │
-//!              ▼
-//!     compatibility evaluation
-//!              │
-//!       ┌──────┴──────┐
-//!       ▼             ▼
+//! ```text
+//! semantic requirement
+//!          │
+//!          ▼
+//! ZQN capability requirement
+//!          │
+//!          ▼
+//! target capability set
+//!          │
+//!          ▼
+//! compatibility evaluation
+//!          │
+//!   ┌──────┴──────┐
+//!   ▼             ▼
+//! ```
 //!    compatible   incompatible
 //!
 //! This file does not invoke any of those consumers directly.
@@ -268,6 +276,10 @@ impl CapabilityId {
     ///
     /// The method does not restrict the namespace so that future providers and
     /// experimental implementations can define their own capabilities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityIdError`] when `validate_capability_identifier` fails.
     pub fn new<S>(value: S) -> Result<Self, CapabilityIdError>
     where
         S: Into<String>,
@@ -283,6 +295,10 @@ impl CapabilityId {
     ///
     /// This constructor is intentionally stricter than `new`: the resulting
     /// identifier must live in the reserved `zqn.` namespace.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityIdError`] in these cases: identifier is empty.
     pub fn zqn<S>(name: S) -> Result<Self, CapabilityIdError>
     where
         S: AsRef<str>,
@@ -708,6 +724,10 @@ impl CapabilityScope {
     ///
     /// Empty identifiers are rejected because an empty resource name cannot
     /// provide a deterministic integration identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ScopeError`] in these cases: resource identifier was empty; resource identifier contains boundary whitespace; resource identifier contains an ASCII control character.
     pub fn resource<S>(identifier: S) -> Result<Self, ScopeError>
     where
         S: Into<String>,
@@ -755,7 +775,7 @@ impl CapabilityScope {
 
     /// Returns the arbitrary resource identifier when applicable.
     #[must_use]
-    pub fn resource_identifier(&self) -> Option<&str> {
+    pub const fn resource_identifier(&self) -> Option<&str> {
         match self {
             Self::Resource(identifier) => Some(identifier.as_str()),
             _ => None,
@@ -818,7 +838,7 @@ impl std::error::Error for ScopeError {}
 /// realized exactly.
 ///
 /// Higher-level policy decides whether an approximation is acceptable.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum SupportLevel {
     /// Capability is directly provided by the target.
     Native,
@@ -832,6 +852,7 @@ pub enum SupportLevel {
     Approximate,
 
     /// Capability is not supported.
+    #[default]
     Unsupported,
 }
 
@@ -876,12 +897,6 @@ impl SupportLevel {
     }
 }
 
-impl Default for SupportLevel {
-    fn default() -> Self {
-        Self::Unsupported
-    }
-}
-
 impl fmt::Display for SupportLevel {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -903,9 +918,11 @@ impl fmt::Display for SupportLevel {
 ///
 /// A declaration says:
 ///
-///     capability X
-///     at scope Y
-///     has realization Z
+/// ```text
+/// capability X
+/// at scope Y
+/// has realization Z
+/// ```
 ///
 /// It does not contain hardware capacity, calibration values or execution
 /// state.
@@ -919,16 +936,8 @@ pub struct Capability {
 impl Capability {
     /// Creates a capability declaration.
     #[must_use]
-    pub const fn new(
-        id: CapabilityId,
-        scope: CapabilityScope,
-        support: SupportLevel,
-    ) -> Self {
-        Self {
-            id,
-            scope,
-            support,
-        }
+    pub const fn new(id: CapabilityId, scope: CapabilityScope, support: SupportLevel) -> Self {
+        Self { id, scope, support }
     }
 
     /// Creates an exact native capability.
@@ -982,11 +991,7 @@ impl Capability {
 
 impl fmt::Display for Capability {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} @ {} ({})",
-            self.id, self.scope, self.support
-        )
+        write!(formatter, "{} @ {} ({})", self.id, self.scope, self.support)
     }
 }
 
@@ -998,12 +1003,13 @@ impl fmt::Display for Capability {
 ///
 /// This is deliberately separate from `SupportLevel` so a requirement can
 /// express policy independently of what a target happens to provide.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, Default)]
 pub enum SupportRequirement {
     /// Native implementation is required.
     Native,
 
     /// Any exact realization is acceptable, including emulation.
+    #[default]
     Exact,
 
     /// Approximate realization is acceptable.
@@ -1021,15 +1027,8 @@ impl SupportRequirement {
         match self {
             Self::Native => matches!(actual, SupportLevel::Native),
             Self::Exact => actual.is_exact(),
-            Self::Approximate => actual.is_supported(),
-            Self::Any => actual.is_supported(),
+            Self::Approximate | Self::Any => actual.is_supported(),
         }
-    }
-}
-
-impl Default for SupportRequirement {
-    fn default() -> Self {
-        Self::Exact
     }
 }
 
@@ -1075,11 +1074,7 @@ impl CapabilityRequirement {
         scope: CapabilityScope,
         support: SupportRequirement,
     ) -> Self {
-        Self {
-            id,
-            scope,
-            support,
-        }
+        Self { id, scope, support }
     }
 
     /// Requires native support.
@@ -1127,11 +1122,7 @@ impl CapabilityRequirement {
 
 impl fmt::Display for CapabilityRequirement {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} @ {} ({})",
-            self.id, self.scope, self.support
-        )
+        write!(formatter, "{} @ {} ({})", self.id, self.scope, self.support)
     }
 }
 
@@ -1166,6 +1157,10 @@ impl CapabilitySet {
     }
 
     /// Creates a capability set from an iterator.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(capabilities: I) -> Self
     where
         I: IntoIterator<Item = Capability>,
@@ -1215,11 +1210,10 @@ impl CapabilitySet {
     }
 
     /// Finds all declarations matching an identifier.
-    pub fn by_id<'a>(
-        &'a self,
-        id: &'a CapabilityId,
-    ) -> impl Iterator<Item = &'a Capability> + 'a {
-        self.entries.iter().filter(move |capability| capability.id() == id)
+    pub fn by_id<'a>(&'a self, id: &'a CapabilityId) -> impl Iterator<Item = &'a Capability> + 'a {
+        self.entries
+            .iter()
+            .filter(move |capability| capability.id() == id)
     }
 
     /// Returns whether the exact capability is supported at the required
@@ -1233,10 +1227,7 @@ impl CapabilitySet {
     ///
     /// The result is deterministic because the underlying set is ordered.
     #[must_use]
-    pub fn match_requirement(
-        &self,
-        requirement: &CapabilityRequirement,
-    ) -> Option<&Capability> {
+    pub fn match_requirement(&self, requirement: &CapabilityRequirement) -> Option<&Capability> {
         self.entries.iter().find(|capability| {
             capability.id() == requirement.id()
                 && capability.scope() == requirement.scope()
@@ -1249,10 +1240,7 @@ impl CapabilitySet {
     /// The returned vector contains only unsatisfied requirements and therefore
     /// provides deterministic diagnostics.
     #[must_use]
-    pub fn missing(
-        &self,
-        requirements: &[CapabilityRequirement],
-    ) -> Vec<CapabilityRequirement> {
+    pub fn missing(&self, requirements: &[CapabilityRequirement]) -> Vec<CapabilityRequirement> {
         requirements
             .iter()
             .filter(|requirement| !self.satisfies(requirement))
@@ -1263,7 +1251,9 @@ impl CapabilitySet {
     /// Returns whether all requirements are satisfied.
     #[must_use]
     pub fn satisfies_all(&self, requirements: &[CapabilityRequirement]) -> bool {
-        requirements.iter().all(|requirement| self.satisfies(requirement))
+        requirements
+            .iter()
+            .all(|requirement| self.satisfies(requirement))
     }
 
     /// Returns a cloned vector in deterministic order.
@@ -1320,19 +1310,19 @@ pub enum CapabilityMatch {
 impl CapabilityMatch {
     /// Returns whether the requirement is fully satisfied exactly.
     #[must_use]
-    pub fn is_exact(&self) -> bool {
+    pub const fn is_exact(&self) -> bool {
         matches!(self, Self::Satisfied { .. })
     }
 
     /// Returns whether the result is an explicit approximation.
     #[must_use]
-    pub fn is_approximate(&self) -> bool {
+    pub const fn is_approximate(&self) -> bool {
         matches!(self, Self::Approximate { .. })
     }
 
     /// Returns whether the capability is missing.
     #[must_use]
-    pub fn is_missing(&self) -> bool {
+    pub const fn is_missing(&self) -> bool {
         matches!(self, Self::Missing { .. })
     }
 }
@@ -1351,21 +1341,22 @@ pub fn evaluate_requirement(
     capabilities: &CapabilitySet,
     requirement: &CapabilityRequirement,
 ) -> CapabilityMatch {
-    if let Some(capability) = capabilities.match_requirement(requirement) {
-        if capability.support().is_approximate() {
-            CapabilityMatch::Approximate {
-                capability: capability.clone(),
-            }
-        } else {
-            CapabilityMatch::Satisfied {
-                capability: capability.clone(),
-            }
-        }
-    } else {
-        CapabilityMatch::Missing {
+    capabilities.match_requirement(requirement).map_or_else(
+        || CapabilityMatch::Missing {
             requirement: requirement.clone(),
-        }
-    }
+        },
+        |capability| {
+            if capability.support().is_approximate() {
+                CapabilityMatch::Approximate {
+                    capability: capability.clone(),
+                }
+            } else {
+                CapabilityMatch::Satisfied {
+                    capability: capability.clone(),
+                }
+            }
+        },
+    )
 }
 
 // =============================================================================
@@ -1425,10 +1416,7 @@ pub fn generic_noise_profile() -> CapabilitySet {
 
     CapabilitySet::from_iter([
         Capability::native(CapabilityId::quantum_channels(), global.clone()),
-        Capability::native(
-            CapabilityId::reproducible_sampling(),
-            global.clone(),
-        ),
+        Capability::native(CapabilityId::reproducible_sampling(), global.clone()),
         Capability::native(CapabilityId::provenance(), global),
     ])
 }
@@ -1443,10 +1431,7 @@ mod tests {
 
     #[test]
     fn capability_identifier_rejects_empty_values() {
-        assert_eq!(
-            CapabilityId::new(""),
-            Err(CapabilityIdError::Empty)
-        );
+        assert_eq!(CapabilityId::new(""), Err(CapabilityIdError::Empty));
     }
 
     #[test]
@@ -1491,15 +1476,9 @@ mod tests {
         let logical = CapabilityScope::LogicalQubit(QubitId::new(7));
         let physical = CapabilityScope::PhysicalQubit(PhysicalQubitId::new(11));
 
-        assert_eq!(
-            logical.logical_qubit(),
-            Some(QubitId::new(7))
-        );
+        assert_eq!(logical.logical_qubit(), Some(QubitId::new(7)));
 
-        assert_eq!(
-            physical.physical_qubit(),
-            Some(PhysicalQubitId::new(11))
-        );
+        assert_eq!(physical.physical_qubit(), Some(PhysicalQubitId::new(11)));
     }
 
     #[test]
@@ -1512,55 +1491,40 @@ mod tests {
 
     #[test]
     fn native_requirement_accepts_native_support() {
-        let capability = Capability::native(
-            CapabilityId::noise_readout(),
-            CapabilityScope::Global,
-        );
+        let capability = Capability::native(CapabilityId::noise_readout(), CapabilityScope::Global);
 
-        let requirement = CapabilityRequirement::native(
-            CapabilityId::noise_readout(),
-            CapabilityScope::Global,
-        );
+        let requirement =
+            CapabilityRequirement::native(CapabilityId::noise_readout(), CapabilityScope::Global);
 
         assert!(requirement.support().accepts(capability.support()));
     }
 
     #[test]
     fn exact_requirement_accepts_emulation() {
-        let capability = Capability::emulated(
-            CapabilityId::channel_choi(),
-            CapabilityScope::Global,
-        );
+        let capability =
+            Capability::emulated(CapabilityId::channel_choi(), CapabilityScope::Global);
 
-        let requirement = CapabilityRequirement::exact(
-            CapabilityId::channel_choi(),
-            CapabilityScope::Global,
-        );
+        let requirement =
+            CapabilityRequirement::exact(CapabilityId::channel_choi(), CapabilityScope::Global);
 
         assert!(requirement.support().accepts(capability.support()));
     }
 
     #[test]
     fn exact_requirement_rejects_approximation() {
-        let capability = Capability::approximate(
-            CapabilityId::channel_choi(),
-            CapabilityScope::Global,
-        );
+        let capability =
+            Capability::approximate(CapabilityId::channel_choi(), CapabilityScope::Global);
 
-        let requirement = CapabilityRequirement::exact(
-            CapabilityId::channel_choi(),
-            CapabilityScope::Global,
-        );
+        let requirement =
+            CapabilityRequirement::exact(CapabilityId::channel_choi(), CapabilityScope::Global);
 
         assert!(!requirement.support().accepts(capability.support()));
     }
 
     #[test]
     fn approximate_requirement_explicitly_accepts_approximation() {
-        let capability = Capability::approximate(
-            CapabilityId::channel_choi(),
-            CapabilityScope::Global,
-        );
+        let capability =
+            Capability::approximate(CapabilityId::channel_choi(), CapabilityScope::Global);
 
         let requirement = CapabilityRequirement::approximate(
             CapabilityId::channel_choi(),
@@ -1572,10 +1536,7 @@ mod tests {
 
     #[test]
     fn capability_set_deduplicates_exact_entries() {
-        let capability = Capability::native(
-            CapabilityId::noise_readout(),
-            CapabilityScope::Global,
-        );
+        let capability = Capability::native(CapabilityId::noise_readout(), CapabilityScope::Global);
 
         let mut set = CapabilitySet::new();
 
@@ -1587,23 +1548,15 @@ mod tests {
 
     #[test]
     fn capability_set_matches_requirement() {
-        let capability = Capability::native(
-            CapabilityId::noise_readout(),
-            CapabilityScope::Global,
-        );
+        let capability = Capability::native(CapabilityId::noise_readout(), CapabilityScope::Global);
 
         let mut set = CapabilitySet::new();
         set.insert(capability.clone());
 
-        let requirement = CapabilityRequirement::exact(
-            CapabilityId::noise_readout(),
-            CapabilityScope::Global,
-        );
+        let requirement =
+            CapabilityRequirement::exact(CapabilityId::noise_readout(), CapabilityScope::Global);
 
-        assert_eq!(
-            set.match_requirement(&requirement),
-            Some(&capability)
-        );
+        assert_eq!(set.match_requirement(&requirement), Some(&capability));
     }
 
     #[test]
@@ -1634,23 +1587,14 @@ mod tests {
         ));
 
         let requirements = vec![
-            CapabilityRequirement::exact(
-                CapabilityId::noise_readout(),
-                CapabilityScope::Global,
-            ),
-            CapabilityRequirement::exact(
-                CapabilityId::noise_crosstalk(),
-                CapabilityScope::Global,
-            ),
+            CapabilityRequirement::exact(CapabilityId::noise_readout(), CapabilityScope::Global),
+            CapabilityRequirement::exact(CapabilityId::noise_crosstalk(), CapabilityScope::Global),
         ];
 
         let missing = set.missing(&requirements);
 
         assert_eq!(missing.len(), 1);
-        assert_eq!(
-            missing[0].id(),
-            &CapabilityId::noise_crosstalk()
-        );
+        assert_eq!(missing[0].id(), &CapabilityId::noise_crosstalk());
     }
 
     #[test]
@@ -1700,18 +1644,9 @@ mod tests {
         let mut second = CapabilitySet::new();
 
         let entries = [
-            Capability::native(
-                CapabilityId::noise_readout(),
-                CapabilityScope::Global,
-            ),
-            Capability::native(
-                CapabilityId::noise_gate(),
-                CapabilityScope::Global,
-            ),
-            Capability::native(
-                CapabilityId::noise_idle(),
-                CapabilityScope::Global,
-            ),
+            Capability::native(CapabilityId::noise_readout(), CapabilityScope::Global),
+            Capability::native(CapabilityId::noise_gate(), CapabilityScope::Global),
+            Capability::native(CapabilityId::noise_idle(), CapabilityScope::Global),
         ];
 
         for entry in entries.iter().cloned() {
@@ -1727,20 +1662,12 @@ mod tests {
 
     #[test]
     fn arbitrary_future_capabilities_do_not_require_core_changes() {
-        let id = CapabilityId::new(
-            "future.quantum.technology.non_markovian_environment",
-        )
-        .expect("future capability identifier should be valid");
+        let id = CapabilityId::new("future.quantum.technology.non_markovian_environment")
+            .expect("future capability identifier should be valid");
 
-        let capability = Capability::native(
-            id.clone(),
-            CapabilityScope::Global,
-        );
+        let capability = Capability::native(id.clone(), CapabilityScope::Global);
 
-        let requirement = CapabilityRequirement::exact(
-            id,
-            CapabilityScope::Global,
-        );
+        let requirement = CapabilityRequirement::exact(id, CapabilityScope::Global);
 
         let mut set = CapabilitySet::new();
         set.insert(capability);

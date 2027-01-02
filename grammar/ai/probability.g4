@@ -2012,7 +2012,7 @@ Expressions
 * )
 * 
 * The first expression is always the subject/event.
-  /
+  */
   probabilityRelationship
   : probabilityValue
   (
@@ -2055,13 +2055,13 @@ Expressions
 * Open-ended.
 * 
 * There is no finite argument count.
-  /
+  */
   probabilityArgumentList
   : probabilityArgument
   (
   COMMA
   probabilityArgument
-  )
+  )*
   ;
 
 /*
@@ -2169,7 +2169,7 @@ Expressions
 * 
 * Therefore this grammar uses the canonical named-argument form rather than
 * introducing another reserved word.
-  /
+  */
   probabilityGivenClause
   : LPAREN
   probabilityGivenArgument
@@ -2237,13 +2237,13 @@ Expressions
 * ============================================================================
 * OBSERVATION ARGUMENT LIST
 * ============================================================================
-  /
+  */
   probabilityObservationArgumentList
   : probabilityArgument
   (
   COMMA
   probabilityArgument
-  )
+  )*
   ;
 
 /*

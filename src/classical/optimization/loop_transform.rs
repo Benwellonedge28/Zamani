@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -65,8 +64,8 @@ use std::error::Error;
 use std::num::NonZeroUsize;
 
 use super::legality::{
-    assess_legality, LegalityError, LegalityEvidence, LegalityProperty,
-    LegalityReport, LegalityStatus, ProofEvidence, TransformationContract,
+    assess_legality, LegalityError, LegalityEvidence, LegalityProperty, LegalityReport,
+    LegalityStatus, ProofEvidence, TransformationContract,
 };
 use super::passes::PassId;
 
@@ -164,24 +163,21 @@ impl LoopTransformRequest {
             Self::Interchange { permutation } => {
                 if permutation.is_empty() {
                     return Err(LoopTransformError::InvalidParameter {
-                        detail: "interchange permutation must not be empty"
-                            .to_owned(),
+                        detail: "interchange permutation must not be empty".to_owned(),
                     });
                 }
 
                 let unique: BTreeSet<_> = permutation.iter().copied().collect();
                 if unique.len() != permutation.len() {
                     return Err(LoopTransformError::InvalidParameter {
-                        detail: "interchange permutation contains duplicate dimensions"
-                            .to_owned(),
+                        detail: "interchange permutation contains duplicate dimensions".to_owned(),
                     });
                 }
             }
             Self::Tile { tile_sizes } => {
                 if tile_sizes.is_empty() {
                     return Err(LoopTransformError::InvalidParameter {
-                        detail: "tiling requires at least one tile dimension"
-                            .to_owned(),
+                        detail: "tiling requires at least one tile dimension".to_owned(),
                     });
                 }
             }
@@ -231,21 +227,19 @@ pub enum LoopTripCount {
 impl LoopTripCount {
     /// Creates an unknown trip-count description.
     #[must_use]
-    pub fn unknown() -> Self {
+    pub const fn unknown() -> Self {
         Self::Unknown
     }
 
     /// Creates a description for a proven zero trip count.
     #[must_use]
-    pub fn zero() -> Self {
+    pub const fn zero() -> Self {
         Self::Zero
     }
 
     /// Creates a description from proven exact-multiple factors.
     #[must_use]
-    pub fn exact_multiples(
-        factors: impl IntoIterator<Item = NonZeroUsize>,
-    ) -> Self {
+    pub fn exact_multiples(factors: impl IntoIterator<Item = NonZeroUsize>) -> Self {
         Self::ExactMultiples(factors.into_iter().collect())
     }
 
@@ -281,6 +275,10 @@ impl LoopTransformCandidate {
     /// effects, memory safety, aliasing, control flow, and exception/trap
     /// preservation. Dependence-sensitive transformations also require the
     /// extension property `loop-dependence-preservation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate` or `custom` fails.
     pub fn new(
         id: impl Into<String>,
         request: LoopTransformRequest,
@@ -318,9 +316,7 @@ impl LoopTransformCandidate {
             | LoopTransformKind::Fusion
             | LoopTransformKind::Fission
             | LoopTransformKind::Tile => {
-                contract.require(
-                    LegalityProperty::custom("loop-dependence-preservation")?,
-                );
+                contract.require(LegalityProperty::custom("loop-dependence-preservation")?);
             }
             LoopTransformKind::Unswitch => {
                 contract.require(LegalityProperty::Determinism);
@@ -344,7 +340,7 @@ impl LoopTransformCandidate {
 
     /// Returns the requested transformation.
     #[must_use]
-    pub fn request(&self) -> &LoopTransformRequest {
+    pub const fn request(&self) -> &LoopTransformRequest {
         &self.request
     }
 
@@ -356,19 +352,19 @@ impl LoopTransformCandidate {
 
     /// Returns the legality contract.
     #[must_use]
-    pub fn contract(&self) -> &TransformationContract {
+    pub const fn contract(&self) -> &TransformationContract {
         &self.contract
     }
 
     /// Returns the supplied analysis evidence.
     #[must_use]
-    pub fn evidence(&self) -> &LegalityEvidence {
+    pub const fn evidence(&self) -> &LegalityEvidence {
         &self.evidence
     }
 
     /// Returns the current trip-count knowledge.
     #[must_use]
-    pub fn trip_count(&self) -> &LoopTripCount {
+    pub const fn trip_count(&self) -> &LoopTripCount {
         &self.trip_count
     }
 
@@ -384,11 +380,7 @@ impl LoopTransformCandidate {
     ///
     /// This method records evidence; it does not prove the property. The
     /// caller is responsible for evidence provenance and revision matching.
-    pub fn record_evidence(
-        &mut self,
-        property: LegalityProperty,
-        evidence: ProofEvidence,
-    ) {
+    pub fn record_evidence(&mut self, property: LegalityProperty, evidence: ProofEvidence) {
         self.evidence.record(property, evidence);
     }
 
@@ -424,7 +416,7 @@ impl LoopTransformPlan {
 
     /// Returns the accepted request and parameters.
     #[must_use]
-    pub fn request(&self) -> &LoopTransformRequest {
+    pub const fn request(&self) -> &LoopTransformRequest {
         &self.request
     }
 
@@ -436,7 +428,7 @@ impl LoopTransformPlan {
 
     /// Returns the associated optimization pass identifier.
     #[must_use]
-    pub fn pass_id(&self) -> &PassId {
+    pub const fn pass_id(&self) -> &PassId {
         &self.pass_id
     }
 }
@@ -460,6 +452,10 @@ pub enum LoopTransformDecision {
 ///
 /// Exact-multiple unrolling additionally requires proven divisibility when
 /// `UnrollRemainder::ExactMultipleOnly` is selected.
+///
+/// # Errors
+///
+/// Returns an error when the input violates this function's preconditions.
 pub fn plan_loop_transform(
     candidate: &LoopTransformCandidate,
 ) -> LoopTransformResult<LoopTransformDecision> {
@@ -509,6 +505,10 @@ pub trait LoopTransformAdapter {
     ///
     /// Returning `Ok` means the adapter committed the change and its required
     /// post-transformation verification succeeded.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the change cannot be applied.
     fn apply_transactionally(
         &mut self,
         plan: &LoopTransformPlan,
@@ -539,12 +539,13 @@ impl LoopTransformOutcome {
     }
 
     /// Creates an outcome reporting committed changes.
-    #[must_use]
-    pub fn changed(changes: u64) -> LoopTransformResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the input violates this function's preconditions.
+    pub const fn changed(changes: u64) -> LoopTransformResult<Self> {
         if changes == 0 {
-            return Err(LoopTransformError::InvalidOutcome {
-                changes,
-            });
+            return Err(LoopTransformError::InvalidOutcome { changes });
         }
 
         Ok(Self {
@@ -555,12 +556,16 @@ impl LoopTransformOutcome {
 
     /// Returns whether any transformation units were committed.
     #[must_use]
-    pub fn has_changes(&self) -> bool {
+    pub const fn has_changes(&self) -> bool {
         self.changes > 0
     }
 
     /// Validates that the outcome reports a consistent change count.
-    pub fn validate(&self) -> LoopTransformResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when validation finds a violated invariant.
+    pub const fn validate(&self) -> LoopTransformResult<()> {
         // Zero changes is valid and means that no transformation was applied.
         // Positive counts represent committed changes.
         Ok(())
@@ -652,8 +657,7 @@ mod tests {
     use super::*;
 
     fn pass_id() -> PassId {
-        PassId::new("classical.loop-transform")
-            .expect("test pass identifier must be valid")
+        PassId::new("classical.loop-transform").expect("test pass identifier must be valid")
     }
 
     fn candidate(request: LoopTransformRequest) -> LoopTransformCandidate {
@@ -662,8 +666,7 @@ mod tests {
     }
 
     fn prove_all(candidate: &mut LoopTransformCandidate) {
-        let obligations: Vec<_> =
-            candidate.contract().obligations().iter().cloned().collect();
+        let obligations: Vec<_> = candidate.contract().obligations().iter().cloned().collect();
 
         for property in obligations {
             candidate.record_evidence(
@@ -676,13 +679,9 @@ mod tests {
     #[test]
     fn missing_evidence_blocks_a_loop_transform() {
         let candidate = candidate(LoopTransformRequest::Fusion);
-        let decision =
-            plan_loop_transform(&candidate).expect("assessment should succeed");
+        let decision = plan_loop_transform(&candidate).expect("assessment should succeed");
 
-        assert!(matches!(
-            decision,
-            LoopTransformDecision::NotLegal(_)
-        ));
+        assert!(matches!(decision, LoopTransformDecision::NotLegal(_)));
     }
 
     #[test]
@@ -693,13 +692,9 @@ mod tests {
         });
         prove_all(&mut candidate);
 
-        let decision =
-            plan_loop_transform(&candidate).expect("planning should succeed");
+        let decision = plan_loop_transform(&candidate).expect("planning should succeed");
 
-        assert!(matches!(
-            decision,
-            LoopTransformDecision::Planned(_)
-        ));
+        assert!(matches!(decision, LoopTransformDecision::Planned(_)));
     }
 
     #[test]
@@ -728,13 +723,9 @@ mod tests {
         prove_all(&mut candidate);
         candidate.set_trip_count(LoopTripCount::exact_multiples([factor]));
 
-        let decision =
-            plan_loop_transform(&candidate).expect("planning should succeed");
+        let decision = plan_loop_transform(&candidate).expect("planning should succeed");
 
-        assert!(matches!(
-            decision,
-            LoopTransformDecision::Planned(_)
-        ));
+        assert!(matches!(decision, LoopTransformDecision::Planned(_)));
     }
 
     #[test]
@@ -798,17 +789,10 @@ mod tests {
     #[test]
     fn very_large_tile_sizes_are_not_rejected_by_a_universal_ceiling() {
         let candidate = LoopTransformRequest::Tile {
-            tile_sizes: vec![
-                NonZeroUsize::new(usize::MAX).expect("usize::MAX is nonzero"),
-            ],
+            tile_sizes: vec![NonZeroUsize::new(usize::MAX).expect("usize::MAX is nonzero")],
         };
 
-        assert!(LoopTransformCandidate::new(
-            "large-tile",
-            candidate,
-            pass_id(),
-        )
-        .is_ok());
+        assert!(LoopTransformCandidate::new("large-tile", candidate, pass_id(),).is_ok());
     }
 
     #[test]

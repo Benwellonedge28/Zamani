@@ -135,23 +135,14 @@ pub mod manager;
 // Canonical contract exports
 // -----------------------------------------------------------------------------
 
-pub use contracts::{
-    PassDescriptor,
-    PassError,
-    PassErrorKind,
-    PassId,
-    PassOutcome,
-    PassVersion,
-};
+pub use contracts::{PassDescriptor, PassError, PassErrorKind, PassId, PassOutcome, PassVersion};
 
 // -----------------------------------------------------------------------------
 // Determinism API
 // -----------------------------------------------------------------------------
 
 pub use determinism::{
-    assess_pipeline_determinism,
-    validate_pass_determinism,
-    DeterminismAssessment,
+    assess_pipeline_determinism, validate_pass_determinism, DeterminismAssessment,
     DeterminismPolicy,
 };
 
@@ -176,21 +167,9 @@ pub use registry::PassRegistry;
 // the transition visible and avoids silently shadowing canonical exports.
 
 pub use manager::{
-    AnalysisState,
-    CancellationToken,
-    ExecutionBudget,
-    IrVerifier,
-    Pass as LegacyPass,
-    PassContext,
-    PassDescriptor as LegacyPassDescriptor,
-    PassError as LegacyPassError,
-    PassErrorKind as LegacyPassErrorKind,
-    PassExecutionRecord,
-    PassId as LegacyPassId,
-    PassManager,
-    PassManagerConfig,
-    PassOutcome as LegacyPassOutcome,
-    PassVersion as LegacyPassVersion,
-    PipelineReport,
-    VerificationPolicy,
+    AnalysisState, CancellationToken, ExecutionBudget, IrVerifier, Pass as LegacyPass, PassContext,
+    PassDescriptor as LegacyPassDescriptor, PassError as LegacyPassError,
+    PassErrorKind as LegacyPassErrorKind, PassExecutionRecord, PassId as LegacyPassId, PassManager,
+    PassManagerConfig, PassOutcome as LegacyPassOutcome, PassVersion as LegacyPassVersion,
+    PipelineReport, VerificationPolicy,
 };

@@ -485,25 +485,11 @@
 use core::fmt;
 
 use crate::quantum::zqn::core::context::ZqnContext;
-use crate::quantum::zqn::core::errors::{
-    ZqnError,
-    ZqnErrorCode,
-    ZqnErrorKind,
-    ZqnResult,
-};
-use crate::quantum::zqn::core::ids::{
-    NoiseApplicationId,
-    NoiseModelId,
-};
+use crate::quantum::zqn::core::errors::{ZqnError, ZqnErrorCode, ZqnErrorKind, ZqnResult};
+use crate::quantum::zqn::core::ids::{NoiseApplicationId, NoiseModelId};
 use crate::quantum::zqn::noise::model::{
-    select_noise,
-    validate_selection,
-    NoiseApplicationRequest,
-    NoiseEffect,
-    NoiseModel,
-    NoiseModelRevision,
-    NoiseSemanticGuarantee,
-    NoiseSelection,
+    select_noise, validate_selection, NoiseApplicationRequest, NoiseEffect, NoiseModel,
+    NoiseModelRevision, NoiseSelection, NoiseSemanticGuarantee,
 };
 
 // ============================================================================
@@ -598,6 +584,10 @@ impl NoiseApplication {
     ///
     /// Prefer [`NoiseApplication::from_model`] when constructing an
     /// application from a live `NoiseModel`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_selection` fails.
     pub fn new(
         id: NoiseApplicationId,
         model_id: NoiseModelId,
@@ -628,6 +618,10 @@ impl NoiseApplication {
     /// before it is attached to the application.
     ///
     /// No channel or fault is executed by this function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `select_noise` fails.
     pub fn from_model(
         id: NoiseApplicationId,
         model: &dyn NoiseModel,
@@ -667,13 +661,13 @@ impl NoiseApplication {
 
     /// Returns the original immutable application request.
     #[must_use]
-    pub fn request(&self) -> &NoiseApplicationRequest {
+    pub const fn request(&self) -> &NoiseApplicationRequest {
         &self.request
     }
 
     /// Returns the selected immutable noise semantics.
     #[must_use]
-    pub fn selection(&self) -> &NoiseSelection {
+    pub const fn selection(&self) -> &NoiseSelection {
         &self.selection
     }
 
@@ -685,7 +679,7 @@ impl NoiseApplication {
 
     /// Returns the application status.
     #[must_use]
-    pub const fn status(&self) -> NoiseApplicationStatus {
+    pub fn status(&self) -> NoiseApplicationStatus {
         if self.selection.is_none() {
             NoiseApplicationStatus::NoEffect
         } else {
@@ -707,6 +701,10 @@ impl NoiseApplication {
 
     /// Returns the number of selected effect references.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn effect_count(&self) -> usize {
         self.selection.len()
     }
@@ -725,25 +723,19 @@ impl NoiseApplication {
     /// Returns the canonical IR operation associated with this application,
     /// when one exists.
     #[must_use]
-    pub const fn operation(
-        &self,
-    ) -> Option<crate::quantum::ir::identity::OperationId> {
+    pub const fn operation(&self) -> Option<crate::quantum::ir::identity::OperationId> {
         self.request.operation()
     }
 
     /// Returns all requested noise targets.
     #[must_use]
-    pub fn targets(
-        &self,
-    ) -> &[crate::quantum::zqn::noise::model::NoiseTarget] {
+    pub fn targets(&self) -> &[crate::quantum::zqn::noise::model::NoiseTarget] {
         self.request.targets()
     }
 
     /// Returns the model parameter identities used by the request.
     #[must_use]
-    pub fn parameters(
-        &self,
-    ) -> &[crate::quantum::zqn::core::ids::NoiseParameterId] {
+    pub fn parameters(&self) -> &[crate::quantum::zqn::core::ids::NoiseParameterId] {
         self.request.parameters()
     }
 
@@ -751,6 +743,10 @@ impl NoiseApplication {
     ///
     /// This function is intentionally cheap and deterministic. It does not
     /// query hardware, registries, calibration, or execution state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate` or `validate_selection` fails.
     pub fn validate(&self) -> ZqnResult<()> {
         self.request.validate()?;
         validate_selection(&self.selection)?;
@@ -875,6 +871,10 @@ impl NoiseApplicationSummary {
 /// It exists so downstream integrations can depend on a function rather than
 /// directly coupling themselves to the construction details of
 /// `NoiseApplication`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the change cannot be applied.
 pub fn apply(
     id: NoiseApplicationId,
     model: &dyn NoiseModel,
@@ -895,9 +895,11 @@ pub fn apply(
 /// ZQN → QEC
 /// ZQN → benchmarking
 /// ```
-pub fn validate_application(
-    application: &NoiseApplication,
-) -> ZqnResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when validation finds a violated invariant.
+pub fn validate_application(application: &NoiseApplication) -> ZqnResult<()> {
     application.validate()
 }
 
@@ -917,9 +919,11 @@ pub fn validate_application(
 ///
 /// This explicit behavior prevents an approximate model from silently becoming
 /// an exact execution merely because a caller forgot to check its guarantee.
-pub fn require_exact(
-    application: &NoiseApplication,
-) -> ZqnResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
+pub fn require_exact(application: &NoiseApplication) -> ZqnResult<()> {
     application.validate()?;
 
     if application.guarantee() != NoiseSemanticGuarantee::Exact {
@@ -943,6 +947,10 @@ pub fn require_exact(
 ///
 /// `RequiresCompatibilityDecision` is never silently accepted because it
 /// explicitly means that another compatibility decision is required.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `validate` fails.
 pub fn validate_semantic_policy(
     application: &NoiseApplication,
     allow_approximate: bool,
@@ -960,37 +968,29 @@ pub fn validate_semantic_policy(
 
         NoiseSemanticGuarantee::Statistical if allow_statistical => Ok(()),
 
-        NoiseSemanticGuarantee::RequiresCompatibilityDecision => {
-            Err(ZqnError::new(
-                ZqnErrorKind::Compatibility,
-                ZqnErrorCode::InvalidNoiseApplication,
-                "noise application requires an explicit compatibility decision",
-            ))
-        }
+        NoiseSemanticGuarantee::RequiresCompatibilityDecision => Err(ZqnError::new(
+            ZqnErrorKind::Compatibility,
+            ZqnErrorCode::InvalidNoiseApplication,
+            "noise application requires an explicit compatibility decision",
+        )),
 
-        NoiseSemanticGuarantee::Approximate => Err(
-            ZqnError::new(
-                ZqnErrorKind::Compatibility,
-                ZqnErrorCode::InvalidNoiseApplication,
-                "approximate noise semantics are not permitted by the current application policy",
-            ),
-        ),
+        NoiseSemanticGuarantee::Approximate => Err(ZqnError::new(
+            ZqnErrorKind::Compatibility,
+            ZqnErrorCode::InvalidNoiseApplication,
+            "approximate noise semantics are not permitted by the current application policy",
+        )),
 
-        NoiseSemanticGuarantee::Bounded => Err(
-            ZqnError::new(
-                ZqnErrorKind::Compatibility,
-                ZqnErrorCode::InvalidNoiseApplication,
-                "bounded noise semantics are not permitted by the current application policy",
-            ),
-        ),
+        NoiseSemanticGuarantee::Bounded => Err(ZqnError::new(
+            ZqnErrorKind::Compatibility,
+            ZqnErrorCode::InvalidNoiseApplication,
+            "bounded noise semantics are not permitted by the current application policy",
+        )),
 
-        NoiseSemanticGuarantee::Statistical => Err(
-            ZqnError::new(
-                ZqnErrorKind::Compatibility,
-                ZqnErrorCode::InvalidNoiseApplication,
-                "statistical noise semantics are not permitted by the current application policy",
-            ),
-        ),
+        NoiseSemanticGuarantee::Statistical => Err(ZqnError::new(
+            ZqnErrorKind::Compatibility,
+            ZqnErrorCode::InvalidNoiseApplication,
+            "statistical noise semantics are not permitted by the current application policy",
+        )),
     }
 }
 
@@ -1014,6 +1014,10 @@ pub fn validate_semantic_policy(
 /// Mathematical channel composition belongs to `zqn::channel::composition`.
 ///
 /// Fault combination semantics belong to `zqn::fault`.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when `reserve_effect_capacity` fails.
 pub fn compose(
     id: NoiseApplicationId,
     first: &NoiseApplication,
@@ -1053,11 +1057,7 @@ pub fn compose(
 
     let mut effects = Vec::new();
 
-    reserve_effect_capacity(
-        &mut effects,
-        first.effect_count(),
-        second.effect_count(),
-    )?;
+    reserve_effect_capacity(&mut effects, first.effect_count(), second.effect_count())?;
 
     first.for_each_effect(|effect| effects.push(effect));
     second.for_each_effect(|effect| effects.push(effect));
@@ -1076,6 +1076,10 @@ pub fn compose(
 /// collection allocation when either application contains no effects.
 ///
 /// This remains an immutable semantic operation.
+///
+/// # Errors
+///
+/// Returns a [`ZqnError`] when the input violates this function's preconditions.
 pub fn compose_if_needed(
     id: NoiseApplicationId,
     first: &NoiseApplication,
@@ -1144,9 +1148,7 @@ pub fn contains_fault(application: &NoiseApplication) -> bool {
 /// structurally empty selection from a selection that explicitly contains
 /// `NoiseEffect::None`.
 #[must_use]
-pub fn contains_only_none_effects(
-    application: &NoiseApplication,
-) -> bool {
+pub fn contains_only_none_effects(application: &NoiseApplication) -> bool {
     if application.selection().is_empty() {
         return true;
     }
@@ -1221,19 +1223,11 @@ mod tests {
     use crate::quantum::ir::identity::OperationId;
     use crate::quantum::ir::qubit::QubitId;
     use crate::quantum::zqn::core::ids::{
-        ChannelId,
-        FaultId,
-        NoiseApplicationId,
-        NoiseModelId,
-        NoiseParameterId,
+        ChannelId, FaultId, NoiseApplicationId, NoiseModelId, NoiseParameterId,
     };
     use crate::quantum::zqn::noise::model::{
-        NoiseModel,
-        NoiseModelCapabilities,
-        NoiseModelDescriptor,
-        NoiseModelRevision,
-        NoiseModelScope,
-        NoiseSemanticGuarantee,
+        NoiseModel, NoiseModelCapabilities, NoiseModelDescriptor, NoiseModelRevision,
+        NoiseModelScope, NoiseSemanticGuarantee,
     };
 
     // ------------------------------------------------------------------------
@@ -1281,10 +1275,7 @@ mod tests {
             Ok(())
         }
 
-        fn applies_to(
-            &self,
-            _request: &NoiseApplicationRequest,
-        ) -> ZqnResult<bool> {
+        fn applies_to(&self, _request: &NoiseApplicationRequest) -> ZqnResult<bool> {
             Ok(self.applies)
         }
 
@@ -1315,9 +1306,7 @@ mod tests {
         let request = NoiseApplicationRequest::new()
             .with_operation(OperationId::new(7))
             .with_target(
-                crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(
-                    QubitId::new(3),
-                ),
+                crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(QubitId::new(3)),
             )
             .with_parameter(NoiseParameterId::new(11));
 
@@ -1326,9 +1315,7 @@ mod tests {
             NoiseModelId::new(200),
             NoiseModelRevision::new(2, 3, 4),
             request.clone(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(300),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(300))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("application must be valid");
@@ -1342,14 +1329,8 @@ mod tests {
         assert_eq!(application.request(), &request);
         assert_eq!(application.effect_count(), 1);
         assert_eq!(application.status(), NoiseApplicationStatus::Selected);
-        assert_eq!(
-            application.guarantee(),
-            NoiseSemanticGuarantee::Exact
-        );
-        assert_eq!(
-            application.operation(),
-            Some(OperationId::new(7))
-        );
+        assert_eq!(application.guarantee(), NoiseSemanticGuarantee::Exact);
+        assert_eq!(application.operation(), Some(OperationId::new(7)));
         assert_eq!(application.targets().len(), 1);
         assert_eq!(application.parameters().len(), 1);
     }
@@ -1369,10 +1350,7 @@ mod tests {
         assert!(application.is_no_effect());
         assert!(!application.has_effects());
         assert_eq!(application.effect_count(), 0);
-        assert_eq!(
-            application.status(),
-            NoiseApplicationStatus::NoEffect
-        );
+        assert_eq!(application.status(), NoiseApplicationStatus::NoEffect);
         assert!(application.validate().is_ok());
     }
 
@@ -1383,9 +1361,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("channel application must be valid");
@@ -1398,9 +1374,7 @@ mod tests {
             NoiseModelId::new(5),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Fault(
-                FaultId::new(6),
-            )),
+            NoiseSelection::single(NoiseEffect::Fault(FaultId::new(6))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("fault application must be valid");
@@ -1416,10 +1390,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::composite(vec![
-                NoiseEffect::None,
-                NoiseEffect::None,
-            ]),
+            NoiseSelection::composite(vec![NoiseEffect::None, NoiseEffect::None]),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("explicit-none application must be valid");
@@ -1432,28 +1403,19 @@ mod tests {
     fn model_application_preserves_model_identity_and_guarantee() {
         let model = TestModel::new(
             NoiseModelId::new(10),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(20),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(20))),
             true,
             NoiseSemanticGuarantee::Exact,
         );
 
-        let request = NoiseApplicationRequest::new()
-            .with_operation(OperationId::new(30));
+        let request = NoiseApplicationRequest::new().with_operation(OperationId::new(30));
 
         // The concrete ZqnContext constructor belongs to core::context.
         // This test verifies only types and invariants that do not require
         // constructing a policy-specific execution context.
         assert_eq!(model.id(), NoiseModelId::new(10));
-        assert_eq!(
-            model.guarantee(),
-            NoiseSemanticGuarantee::Exact
-        );
-        assert_eq!(
-            request.operation(),
-            Some(OperationId::new(30))
-        );
+        assert_eq!(model.guarantee(), NoiseSemanticGuarantee::Exact);
+        assert_eq!(request.operation(), Some(OperationId::new(30)));
     }
 
     #[test]
@@ -1463,9 +1425,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("application must be valid");
@@ -1480,9 +1440,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::Approximate,
         )
         .expect("application must be structurally valid");
@@ -1497,32 +1455,14 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::Approximate,
         )
         .expect("application must be structurally valid");
 
-        assert!(
-            validate_semantic_policy(
-                &application,
-                true,
-                false,
-                false,
-            )
-            .is_ok()
-        );
+        assert!(validate_semantic_policy(&application, true, false, false,).is_ok());
 
-        assert!(
-            validate_semantic_policy(
-                &application,
-                false,
-                false,
-                false,
-            )
-            .is_err()
-        );
+        assert!(validate_semantic_policy(&application, false, false, false,).is_err());
     }
 
     #[test]
@@ -1532,22 +1472,12 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::RequiresCompatibilityDecision,
         )
         .expect("application must be structurally valid");
 
-        assert!(
-            validate_semantic_policy(
-                &application,
-                true,
-                true,
-                true,
-            )
-            .is_err()
-        );
+        assert!(validate_semantic_policy(&application, true, true, true,).is_err());
     }
 
     #[test]
@@ -1557,9 +1487,7 @@ mod tests {
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(11),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(11))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("first application must be valid");
@@ -1569,21 +1497,12 @@ mod tests {
             NoiseModelId::new(20),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(21),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(21))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("second application must be valid");
 
-        assert!(
-            compose(
-                NoiseApplicationId::new(30),
-                &first,
-                &second,
-            )
-            .is_err()
-        );
+        assert!(compose(NoiseApplicationId::new(30), &first, &second,).is_err());
     }
 
     #[test]
@@ -1592,11 +1511,8 @@ mod tests {
             NoiseApplicationId::new(1),
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
-            NoiseApplicationRequest::new()
-                .with_operation(OperationId::new(1)),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(11),
-            )),
+            NoiseApplicationRequest::new().with_operation(OperationId::new(1)),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(11))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("first application must be valid");
@@ -1605,38 +1521,25 @@ mod tests {
             NoiseApplicationId::new(2),
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
-            NoiseApplicationRequest::new()
-                .with_operation(OperationId::new(2)),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(21),
-            )),
+            NoiseApplicationRequest::new().with_operation(OperationId::new(2)),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(21))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("second application must be valid");
 
-        assert!(
-            compose(
-                NoiseApplicationId::new(30),
-                &first,
-                &second,
-            )
-            .is_err()
-        );
+        assert!(compose(NoiseApplicationId::new(30), &first, &second,).is_err());
     }
 
     #[test]
     fn composition_combines_effect_references_without_executing_them() {
-        let request = NoiseApplicationRequest::new()
-            .with_operation(OperationId::new(1));
+        let request = NoiseApplicationRequest::new().with_operation(OperationId::new(1));
 
         let first = NoiseApplication::new(
             NoiseApplicationId::new(1),
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
             request.clone(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(11),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(11))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("first application must be valid");
@@ -1646,19 +1549,13 @@ mod tests {
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
             request.clone(),
-            NoiseSelection::single(NoiseEffect::Fault(
-                FaultId::new(21),
-            )),
+            NoiseSelection::single(NoiseEffect::Fault(FaultId::new(21))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("second application must be valid");
 
-        let combined = compose(
-            NoiseApplicationId::new(30),
-            &first,
-            &second,
-        )
-        .expect("applications should compose");
+        let combined = compose(NoiseApplicationId::new(30), &first, &second)
+            .expect("applications should compose");
 
         assert_eq!(combined.effect_count(), 2);
         assert!(contains_channel(&combined));
@@ -1683,19 +1580,13 @@ mod tests {
             NoiseModelId::new(10),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(20),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(20))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("populated application must be valid");
 
-        let result = compose_if_needed(
-            NoiseApplicationId::new(3),
-            &empty,
-            &populated,
-        )
-        .expect("composition should succeed");
+        let result = compose_if_needed(NoiseApplicationId::new(3), &empty, &populated)
+            .expect("composition should succeed");
 
         assert_eq!(result.effect_count(), 1);
         assert!(contains_channel(&result));
@@ -1710,14 +1601,10 @@ mod tests {
             NoiseApplicationRequest::new()
                 .with_operation(OperationId::new(4))
                 .with_target(
-                    crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(
-                        QubitId::new(5),
-                    ),
+                    crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(QubitId::new(5)),
                 )
                 .with_parameter(NoiseParameterId::new(6)),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(7),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(7))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("application must be valid");
@@ -1726,10 +1613,7 @@ mod tests {
 
         assert_eq!(summary.id(), NoiseApplicationId::new(1));
         assert_eq!(summary.model_id(), NoiseModelId::new(2));
-        assert_eq!(
-            summary.model_revision(),
-            NoiseModelRevision::new(1, 2, 3)
-        );
+        assert_eq!(summary.model_revision(), NoiseModelRevision::new(1, 2, 3));
         assert_eq!(summary.status(), NoiseApplicationStatus::Selected);
         assert_eq!(summary.effect_count(), 1);
         assert!(summary.has_operation());
@@ -1740,12 +1624,9 @@ mod tests {
     #[test]
     fn canonical_qubit_identity_is_used_directly() {
         let target =
-            crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(
-                QubitId::new(99),
-            );
+            crate::quantum::zqn::noise::model::NoiseTarget::logical_qubit(QubitId::new(99));
 
-        let request =
-            NoiseApplicationRequest::new().with_target(target);
+        let request = NoiseApplicationRequest::new().with_target(target);
 
         let application = NoiseApplication::new(
             NoiseApplicationId::new(1),
@@ -1767,9 +1648,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Channel(
-                ChannelId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Channel(ChannelId::new(3))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("application must be valid");
@@ -1786,9 +1665,7 @@ mod tests {
             NoiseModelId::new(2),
             NoiseModelRevision::default(),
             NoiseApplicationRequest::new(),
-            NoiseSelection::single(NoiseEffect::Fault(
-                FaultId::new(3),
-            )),
+            NoiseSelection::single(NoiseEffect::Fault(FaultId::new(3))),
             NoiseSemanticGuarantee::Exact,
         )
         .expect("application must be valid");

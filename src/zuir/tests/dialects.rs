@@ -32,7 +32,7 @@
 //! schema validation, dependency handling, registry atomicity, export
 //! resolution, deterministic enumeration, and dynamic growth.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! These tests do not implement dialect registration, operation semantics,
 //! source parsing, semantic analysis, executable plugin loading, whole-program
@@ -45,7 +45,7 @@
 //! - interfaces.rs owns interface contracts.
 //! - registry.rs owns registry state and cross-dialect validation.
 //! - versioning.rs owns compatibility decisions and migration plans.
-//! - schema/types.rs owns QualifiedName and SchemaType.
+//! - schema/types.rs owns `QualifiedName` and `SchemaType`.
 //! - version.rs owns version identities.
 //! - The source grammar and semantic model remain authoritative for language
 //!   syntax and source-level meaning.
@@ -82,55 +82,30 @@
 use std::collections::BTreeSet;
 
 use crate::zuir::dialect::definition::{
-    DialectCompatibility,
-    DialectDefinition,
-    DialectDependency,
-    DialectExport,
-    DialectExportName,
-    DialectImplementation,
-    DialectName,
-    DialectTrust,
-    ExportKind,
-    VersionRequirement,
+    DialectCompatibility, DialectDefinition, DialectDependency, DialectExport, DialectExportName,
+    DialectImplementation, DialectName, DialectTrust, ExportKind, VersionRequirement,
 };
 use crate::zuir::dialect::operation::{
-    Cardinality,
-    EffectDeclaration,
-    OperandGroup,
-    OperationDefinition,
-    ResultGroup,
+    Cardinality, EffectDeclaration, OperandGroup, OperationDefinition, ResultGroup,
 };
-use crate::zuir::dialect::registry::{
-    DialectRegistry,
-    ExportReference,
-    RegistryError,
-};
-use crate::zuir::schema::types::{
-    QualifiedName,
-    SchemaType,
-};
-use crate::zuir::version::{
-    DialectVersion,
-    INITIAL_DIALECT_VERSION,
-};
+use crate::zuir::dialect::registry::{DialectRegistry, ExportReference, RegistryError};
+use crate::zuir::schema::types::{QualifiedName, SchemaType};
+use crate::zuir::version::{DialectVersion, INITIAL_DIALECT_VERSION};
 
 // -----------------------------------------------------------------------------
 // Shared test fixtures
 // -----------------------------------------------------------------------------
 
 fn qualified_name(value: &str) -> QualifiedName {
-    QualifiedName::parse(value)
-        .expect("test qualified name must be valid")
+    QualifiedName::parse(value).expect("test qualified name must be valid")
 }
 
 fn dialect_name(value: &str) -> DialectName {
-    DialectName::parse(value)
-        .expect("test dialect name must be valid")
+    DialectName::parse(value).expect("test dialect name must be valid")
 }
 
 fn export_name(value: &str) -> DialectExportName {
-    DialectExportName::parse(value)
-        .expect("test export name must be valid")
+    DialectExportName::parse(value).expect("test export name must be valid")
 }
 
 fn compatibility() -> DialectCompatibility {
@@ -153,14 +128,10 @@ fn dialect_definition(name: &str) -> DialectDefinition {
 }
 
 fn dialect_export(name: &str, kind: ExportKind) -> DialectExport {
-    DialectExport::new(export_name(name), kind)
-        .expect("test export declaration must be valid")
+    DialectExport::new(export_name(name), kind).expect("test export declaration must be valid")
 }
 
-fn operation_definition(
-    dialect: &str,
-    operation: &str,
-) -> OperationDefinition {
+fn operation_definition(dialect: &str, operation: &str) -> OperationDefinition {
     OperationDefinition::new(
         dialect_name(dialect),
         export_name(operation),
@@ -169,10 +140,7 @@ fn operation_definition(
     .expect("test operation definition must be valid")
 }
 
-fn register(
-    registry: &mut DialectRegistry,
-    definition: DialectDefinition,
-) {
+fn register(registry: &mut DialectRegistry, definition: DialectDefinition) {
     registry
         .register(definition)
         .expect("valid test dialect must register");
@@ -195,10 +163,7 @@ fn creates_and_validates_an_empty_dialect() {
 fn supports_namespaced_dialect_names() {
     let definition = dialect_definition("vendor::scientific::compute");
 
-    assert_eq!(
-        definition.name().to_string(),
-        "vendor::scientific::compute"
-    );
+    assert_eq!(definition.name().to_string(), "vendor::scientific::compute");
     assert!(definition.validate().is_ok());
 }
 
@@ -234,11 +199,7 @@ fn rejects_duplicate_exports() {
 fn keeps_exports_in_deterministic_name_order() {
     let mut definition = dialect_definition("example");
 
-    for name in [
-        "example::zeta",
-        "example::alpha",
-        "example::middle",
-    ] {
+    for name in ["example::zeta", "example::alpha", "example::middle"] {
         definition
             .add_export(dialect_export(name, ExportKind::Operation))
             .expect("unique export must succeed");
@@ -251,11 +212,7 @@ fn keeps_exports_in_deterministic_name_order() {
 
     assert_eq!(
         names,
-        vec![
-            "example::alpha",
-            "example::middle",
-            "example::zeta",
-        ]
+        vec!["example::alpha", "example::middle", "example::zeta",]
     );
 }
 
@@ -264,10 +221,7 @@ fn distinguishes_export_categories() {
     let mut definition = dialect_definition("example");
 
     definition
-        .add_export(dialect_export(
-            "example::payload",
-            ExportKind::Type,
-        ))
+        .add_export(dialect_export("example::payload", ExportKind::Type))
         .expect("type export must succeed");
 
     let name = export_name("example::payload");
@@ -363,21 +317,16 @@ fn rejects_invalid_metadata_keys() {
 
 #[test]
 fn creates_a_valid_operation_schema() {
-    let definition =
-        operation_definition("classical", "classical::calculate");
+    let definition = operation_definition("classical", "classical::calculate");
 
     assert_eq!(definition.dialect(), &dialect_name("classical"));
-    assert_eq!(
-        definition.name(),
-        &export_name("classical::calculate")
-    );
+    assert_eq!(definition.name(), &export_name("classical::calculate"));
     assert!(definition.validate().is_ok());
 }
 
 #[test]
 fn operation_schemas_default_to_unknown_effects() {
-    let definition =
-        operation_definition("example", "example::external_operation");
+    let definition = operation_definition("example", "example::external_operation");
 
     assert!(!definition.effects().is_known());
     assert!(definition.effects().effects().is_none());
@@ -386,28 +335,22 @@ fn operation_schemas_default_to_unknown_effects() {
 
 #[test]
 fn allows_an_explicitly_known_empty_effect_set() {
-    let mut definition =
-        operation_definition("example", "example::pure_operation");
+    let mut definition = operation_definition("example", "example::pure_operation");
 
     definition
         .set_effects(
-            EffectDeclaration::known(std::iter::empty())
-                .expect("empty effect set must be valid"),
+            EffectDeclaration::known(std::iter::empty()).expect("empty effect set must be valid"),
         )
         .expect("effect declaration must be accepted");
 
     assert!(definition.effects().is_known());
-    assert_eq!(
-        definition.effects().effects(),
-        Some(&BTreeSet::new())
-    );
+    assert_eq!(definition.effects().effects(), Some(&BTreeSet::new()));
     assert!(definition.validate().is_ok());
 }
 
 #[test]
 fn supports_extension_defined_effect_names() {
-    let mut definition =
-        operation_definition("hybrid", "hybrid::custom_operation");
+    let mut definition = operation_definition("hybrid", "hybrid::custom_operation");
 
     definition
         .set_effects(
@@ -431,8 +374,7 @@ fn supports_extension_defined_effect_names() {
 
 #[test]
 fn supports_variadic_operand_and_result_groups() {
-    let mut definition =
-        operation_definition("tensor", "tensor::transform");
+    let mut definition = operation_definition("tensor", "tensor::transform");
 
     let operand = OperandGroup::new(
         qualified_name("input"),
@@ -591,10 +533,7 @@ fn registers_a_valid_dependency_batch_atomically() {
         .expect("dependency must be accepted");
 
     registry
-        .register_batch([
-            consumer,
-            dialect_definition("provider"),
-        ])
+        .register_batch([consumer, dialect_definition("provider")])
         .expect("batch should resolve dependencies");
 
     assert_eq!(registry.len(), 2);
@@ -613,10 +552,7 @@ fn failed_batch_registration_preserves_existing_state() {
         dialect_definition("existing"),
     ]);
 
-    assert!(matches!(
-        result,
-        Err(RegistryError::DuplicateDialect(_))
-    ));
+    assert!(matches!(result, Err(RegistryError::DuplicateDialect(_))));
 
     assert_eq!(registry.len(), 1);
     assert!(registry.get_by_name("existing").is_some());
@@ -629,10 +565,7 @@ fn resolves_a_declared_export() {
     let mut definition = dialect_definition("quantum");
 
     definition
-        .add_export(dialect_export(
-            "quantum::measure",
-            ExportKind::Operation,
-        ))
+        .add_export(dialect_export("quantum::measure", ExportKind::Operation))
         .expect("operation export must be valid");
 
     register(&mut registry, definition);
@@ -656,10 +589,7 @@ fn rejects_export_resolution_when_category_does_not_match() {
     let mut definition = dialect_definition("example");
 
     definition
-        .add_export(dialect_export(
-            "example::payload",
-            ExportKind::Type,
-        ))
+        .add_export(dialect_export("example::payload", ExportKind::Type))
         .expect("type export must be valid");
 
     register(&mut registry, definition);
@@ -763,10 +693,7 @@ fn registry_enumeration_is_deterministic() {
         register(&mut registry, dialect_definition(name));
     }
 
-    let names: Vec<String> = registry
-        .names()
-        .map(ToString::to_string)
-        .collect();
+    let names: Vec<String> = registry.names().map(ToString::to_string).collect();
 
     assert_eq!(names, vec!["alpha", "beta", "middle", "zeta"]);
 }
@@ -777,9 +704,8 @@ fn accepts_a_dynamically_sized_set_of_dialects() {
     let count: usize = 128;
     let mut registry = DialectRegistry::new();
 
-    let definitions = (0..count).map(|index| {
-        dialect_definition(&format!("test_domain::dialect_{index}"))
-    });
+    let definitions =
+        (0..count).map(|index| dialect_definition(&format!("test_domain::dialect_{index}")));
 
     registry
         .register_batch(definitions)

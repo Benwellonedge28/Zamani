@@ -68,7 +68,7 @@
 //! - layout selection;
 //! - hardware-provider APIs;
 //! - compiler IR mutation;
-//! - OpenQASM parsing;
+//! - `OpenQASM` parsing;
 //! - gate decomposition;
 //! - scheduling;
 //! - pulse generation;
@@ -87,7 +87,7 @@
 //!
 //! # Determinism
 //!
-//! No test relies on HashMap iteration order.
+//! No test relies on `HashMap` iteration order.
 //!
 //! Equal-length paths must have deterministic tie-breaking.
 //!
@@ -151,19 +151,12 @@
 #![deny(unused_must_use)]
 
 use crate::quantum::routing::algorithms::shortest_path::{
-    ShortestPathRouter,
-    SHORTEST_PATH_ALGORITHM_NAME,
-    SHORTEST_PATH_ALGORITHM_VERSION,
+    ShortestPathRouter, SHORTEST_PATH_ALGORITHM_NAME, SHORTEST_PATH_ALGORITHM_VERSION,
 };
 use crate::quantum::routing::errors::RoutingError;
-use crate::quantum::routing::path::{
-    PathFinder,
-    PathSearchConfig,
-};
-use crate::quantum::routing::topology::{
-    PhysicalTopology,
-    TopologyBuilder,
-};
+use crate::quantum::routing::errors::RoutingErrorKind;
+use crate::quantum::routing::path::{PathFinder, PathSearchConfig};
+use crate::quantum::routing::topology::{PhysicalTopology, TopologyBuilder};
 use crate::quantum::routing::types::PhysicalQubitId;
 
 // =============================================================================
@@ -175,8 +168,7 @@ fn q(index: usize) -> PhysicalQubitId {
 }
 
 fn line_topology(count: usize) -> PhysicalTopology {
-    PhysicalTopology::line(count)
-        .expect("test line topology must be valid")
+    PhysicalTopology::line(count).expect("test line topology must be valid")
 }
 
 fn builder_with_qubits(count: usize) -> TopologyBuilder {
@@ -205,9 +197,11 @@ fn diamond_topology() -> PhysicalTopology {
         .expect("diamond topology must be valid")
 }
 
-fn assert_disconnected<T>(
-    result: Result<T, RoutingError>,
-) {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn assert_disconnected<T>(result: Result<T, RoutingError>) {
     assert!(
         result.is_err(),
         "expected shortest-path search to fail for disconnected qubits"
@@ -227,10 +221,7 @@ fn shortest_path_finds_minimum_hop_path_on_line() {
         .shortest_path(&topology, q(0), q(4))
         .expect("0 -> 4 must be reachable");
 
-    assert_eq!(
-        result.vertices(),
-        &[q(0), q(1), q(2), q(3), q(4)]
-    );
+    assert_eq!(result.vertices(), &[q(0), q(1), q(2), q(3), q(4)]);
 
     assert_eq!(result.edge_count(), 4);
     assert_eq!(result.distance(), 4);
@@ -265,10 +256,7 @@ fn shortest_path_works_in_reverse_direction_on_undirected_topology() {
         .shortest_path(&topology, q(4), q(0))
         .expect("4 -> 0 must be reachable");
 
-    assert_eq!(
-        result.vertices(),
-        &[q(4), q(3), q(2), q(1), q(0)]
-    );
+    assert_eq!(result.vertices(), &[q(4), q(3), q(2), q(1), q(0)]);
 
     assert_eq!(result.edge_count(), 4);
     assert_eq!(result.distance(), 4);
@@ -344,10 +332,7 @@ fn equal_length_paths_use_deterministic_tie_breaking() {
      * deterministic physical-qubit ordering, therefore the lower-ID branch
      * must be selected.
      */
-    assert_eq!(
-        result.vertices(),
-        &[q(0), q(1), q(3)]
-    );
+    assert_eq!(result.vertices(), &[q(0), q(1), q(3)]);
 
     assert_eq!(result.distance(), 2);
 }
@@ -411,11 +396,7 @@ fn shortest_path_rejects_disconnected_qubits() {
 
     let finder = PathFinder::new();
 
-    let result = finder.shortest_path(
-        &topology,
-        q(0),
-        q(3),
-    );
+    let result = finder.shortest_path(&topology, q(0), q(3));
 
     assert_disconnected(result);
 }
@@ -432,11 +413,7 @@ fn shortest_distance_rejects_disconnected_qubits() {
 
     let finder = PathFinder::new();
 
-    let result = finder.shortest_distance(
-        &topology,
-        q(0),
-        q(3),
-    );
+    let result = finder.shortest_distance(&topology, q(0), q(3));
 
     assert!(
         result.is_err(),
@@ -453,16 +430,9 @@ fn shortest_path_rejects_unknown_source_qubit() {
     let topology = line_topology(4);
     let finder = PathFinder::new();
 
-    let result = finder.shortest_path(
-        &topology,
-        q(99),
-        q(0),
-    );
+    let result = finder.shortest_path(&topology, q(99), q(0));
 
-    assert!(
-        result.is_err(),
-        "unknown source qubit must be rejected"
-    );
+    assert!(result.is_err(), "unknown source qubit must be rejected");
 }
 
 #[test]
@@ -470,16 +440,9 @@ fn shortest_path_rejects_unknown_target_qubit() {
     let topology = line_topology(4);
     let finder = PathFinder::new();
 
-    let result = finder.shortest_path(
-        &topology,
-        q(0),
-        q(99),
-    );
+    let result = finder.shortest_path(&topology, q(0), q(99));
 
-    assert!(
-        result.is_err(),
-        "unknown target qubit must be rejected"
-    );
+    assert!(result.is_err(), "unknown target qubit must be rejected");
 }
 
 #[test]
@@ -487,11 +450,7 @@ fn shortest_distance_rejects_unknown_source_qubit() {
     let topology = line_topology(4);
     let finder = PathFinder::new();
 
-    let result = finder.shortest_distance(
-        &topology,
-        q(99),
-        q(0),
-    );
+    let result = finder.shortest_distance(&topology, q(99), q(0));
 
     assert!(
         result.is_err(),
@@ -504,11 +463,7 @@ fn shortest_distance_rejects_unknown_target_qubit() {
     let topology = line_topology(4);
     let finder = PathFinder::new();
 
-    let result = finder.shortest_distance(
-        &topology,
-        q(0),
-        q(99),
-    );
+    let result = finder.shortest_distance(&topology, q(0), q(99));
 
     assert!(
         result.is_err(),
@@ -547,50 +502,55 @@ fn default_path_search_configuration_is_valid() {
 
 #[test]
 fn zero_max_visited_vertices_is_rejected() {
-    let config = PathSearchConfig::default()
-        .with_max_visited_vertices(0);
+    let config = PathSearchConfig::default().with_max_visited_vertices(0);
 
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero visited-vertex limit must be rejected, got {result:?}"
     );
 }
 
 #[test]
 fn zero_max_path_edges_is_rejected() {
-    let config = PathSearchConfig::default()
-        .with_max_path_edges(Some(0));
+    let config = PathSearchConfig::default().with_max_path_edges(Some(0));
 
     let result = config.validate();
 
     assert!(
-        matches!(result, Err(RoutingError::InvalidConfiguration(_))),
+        matches!(
+            result,
+            Err(RoutingError {
+                kind: RoutingErrorKind::Configuration(_),
+                ..
+            })
+        ),
         "zero path-edge limit must be rejected, got {result:?}"
     );
 }
 
 #[test]
 fn finite_max_path_edges_allows_exact_limit() {
-    let config = PathSearchConfig::default()
-        .with_max_path_edges(Some(4));
+    let config = PathSearchConfig::default().with_max_path_edges(Some(4));
 
     assert!(
         config.validate().is_ok(),
         "positive path-edge limit must validate"
     );
 
-    let finder = PathFinder::with_config(config)
-        .expect("valid path-search configuration must construct");
+    let finder =
+        PathFinder::with_config(config).expect("valid path-search configuration must construct");
 
     let topology = line_topology(5);
 
-    let result = finder.shortest_path(
-        &topology,
-        q(0),
-        q(4),
-    );
+    let result = finder.shortest_path(&topology, q(0), q(4));
 
     assert!(
         result.is_ok(),
@@ -603,20 +563,15 @@ fn finite_max_path_edges_allows_exact_limit() {
 }
 
 #[test]
-fn_max_path_edges_below_required_route_rejects_route() {
-    let config = PathSearchConfig::default()
-        .with_max_path_edges(Some(3));
+fn max_path_edges_below_required_route_rejects_route() {
+    let config = PathSearchConfig::default().with_max_path_edges(Some(3));
 
-    let finder = PathFinder::with_config(config)
-        .expect("valid path-search configuration must construct");
+    let finder =
+        PathFinder::with_config(config).expect("valid path-search configuration must construct");
 
     let topology = line_topology(5);
 
-    let result = finder.shortest_path(
-        &topology,
-        q(0),
-        q(4),
-    );
+    let result = finder.shortest_path(&topology, q(0), q(4));
 
     assert!(
         result.is_err(),
@@ -626,19 +581,14 @@ fn_max_path_edges_below_required_route_rejects_route() {
 
 #[test]
 fn max_visited_vertices_limit_is_enforced() {
-    let config = PathSearchConfig::default()
-        .with_max_visited_vertices(1);
+    let config = PathSearchConfig::default().with_max_visited_vertices(1);
 
-    let finder = PathFinder::with_config(config)
-        .expect("positive visited-vertex limit must construct");
+    let finder =
+        PathFinder::with_config(config).expect("positive visited-vertex limit must construct");
 
     let topology = line_topology(5);
 
-    let result = finder.shortest_path(
-        &topology,
-        q(0),
-        q(4),
-    );
+    let result = finder.shortest_path(&topology, q(0), q(4));
 
     assert!(
         result.is_err(),
@@ -656,8 +606,7 @@ fn path_search_builder_configuration_is_reusable() {
 
     assert!(config.validate().is_ok());
 
-    let finder = PathFinder::with_config(config)
-        .expect("configured path finder must construct");
+    let finder = PathFinder::with_config(config).expect("configured path finder must construct");
 
     let topology = line_topology(9);
 
@@ -690,8 +639,7 @@ fn shortest_path_handles_large_linear_topology() {
 
 #[test]
 fn shortest_path_handles_single_qubit_topology() {
-    let topology = PhysicalTopology::isolated(1)
-        .expect("single-qubit topology must be valid");
+    let topology = PhysicalTopology::isolated(1).expect("single-qubit topology must be valid");
 
     let finder = PathFinder::new();
 
@@ -705,6 +653,10 @@ fn shortest_path_handles_single_qubit_topology() {
 }
 
 #[test]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
 fn shortest_path_handles_many_queries_without_state_leakage() {
     let topology = line_topology(32);
     let finder = PathFinder::new();
@@ -715,15 +667,9 @@ fn shortest_path_handles_many_queries_without_state_leakage() {
                 .shortest_path(&topology, q(source), q(target))
                 .expect("every pair in a line must be connected");
 
-            assert_eq!(
-                result.distance() as usize,
-                source.abs_diff(target)
-            );
+            assert_eq!(result.distance() as usize, source.abs_diff(target));
 
-            assert_eq!(
-                result.edge_count(),
-                source.abs_diff(target)
-            );
+            assert_eq!(result.edge_count(), source.abs_diff(target));
 
             assert_eq!(result.source(), q(source));
             assert_eq!(result.target(), q(target));
@@ -746,11 +692,7 @@ fn shortest_path_does_not_mutate_topology() {
         .shortest_path(&topology, q(0), q(3))
         .expect("diamond route must succeed");
 
-    assert_eq!(
-        topology,
-        before,
-        "path search must never mutate topology"
-    );
+    assert_eq!(topology, before, "path search must never mutate topology");
 }
 
 #[test]
@@ -767,8 +709,7 @@ fn repeated_queries_do_not_change_topology() {
     }
 
     assert_eq!(
-        topology,
-        before,
+        topology, before,
         "repeated path searches must be side-effect free"
     );
 }
@@ -788,15 +729,9 @@ fn path_result_contains_both_endpoints() {
 
     let vertices = result.vertices();
 
-    assert_eq!(
-        vertices.first().copied(),
-        Some(q(1))
-    );
+    assert_eq!(vertices.first().copied(), Some(q(1)));
 
-    assert_eq!(
-        vertices.last().copied(),
-        Some(q(5))
-    );
+    assert_eq!(vertices.last().copied(), Some(q(5)));
 }
 
 #[test]
@@ -808,10 +743,7 @@ fn path_result_edge_count_is_vertex_count_minus_one() {
         .shortest_path(&topology, q(2), q(8))
         .expect("route must succeed");
 
-    assert_eq!(
-        result.edge_count(),
-        result.vertices().len() - 1
-    );
+    assert_eq!(result.edge_count(), result.vertices().len() - 1);
 }
 
 #[test]
@@ -823,10 +755,7 @@ fn path_result_distance_matches_edge_count_for_unweighted_search() {
         .shortest_path(&topology, q(3), q(17))
         .expect("route must succeed");
 
-    assert_eq!(
-        result.distance(),
-        result.edge_count() as u64
-    );
+    assert_eq!(result.distance(), result.edge_count() as u64);
 }
 
 #[test]
@@ -857,25 +786,16 @@ fn returned_path_contains_only_adjacent_edges() {
 fn shortest_path_algorithm_has_stable_name() {
     let router = ShortestPathRouter::new();
 
-    assert_eq!(
-        router.name(),
-        SHORTEST_PATH_ALGORITHM_NAME
-    );
+    assert_eq!(router.name(), SHORTEST_PATH_ALGORITHM_NAME);
 
-    assert_eq!(
-        router.name(),
-        "shortest_path"
-    );
+    assert_eq!(router.name(), "shortest_path");
 }
 
 #[test]
 fn shortest_path_algorithm_has_stable_version() {
     let router = ShortestPathRouter::new();
 
-    assert_eq!(
-        router.version(),
-        SHORTEST_PATH_ALGORITHM_VERSION
-    );
+    assert_eq!(router.version(), SHORTEST_PATH_ALGORITHM_VERSION);
 
     assert!(
         !router.version().is_empty(),
@@ -970,10 +890,7 @@ fn sorted_neighbor_order_is_required_for_deterministic_binary_search() {
         .shortest_path(&topology, q(1), q(4))
         .expect("route must succeed");
 
-    assert_eq!(
-        result.vertices(),
-        &[q(1), q(0), q(4)]
-    );
+    assert_eq!(result.vertices(), &[q(1), q(0), q(4)]);
 
     assert_eq!(result.distance(), 2);
 }
@@ -1004,10 +921,7 @@ fn shortest_path_does_not_use_non_shortest_detour() {
         .shortest_path(&topology, q(0), q(5))
         .expect("direct route must succeed");
 
-    assert_eq!(
-        result.vertices(),
-        &[q(0), q(5)]
-    );
+    assert_eq!(result.vertices(), &[q(0), q(5)]);
 
     assert_eq!(result.distance(), 1);
 }

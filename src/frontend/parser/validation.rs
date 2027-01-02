@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -124,16 +123,10 @@ impl fmt::Display for ValidationIssueKind {
             Self::NonMonotonicTokenSpans => "token spans are not ordered",
             Self::InvalidTokenSpan => "invalid token source range",
             Self::SpanOutOfBounds => "token source range exceeds source length",
-            Self::InvalidUtf8Boundary => {
-                "token source range is not on a UTF-8 boundary"
-            }
+            Self::InvalidUtf8Boundary => "token source range is not on a UTF-8 boundary",
             Self::InvalidToken => "invalid lexical token",
-            Self::UnexpectedClosingDelimiter => {
-                "closing delimiter has no matching opener"
-            }
-            Self::MismatchedDelimiter => {
-                "closing delimiter does not match its opener"
-            }
+            Self::UnexpectedClosingDelimiter => "closing delimiter has no matching opener",
+            Self::MismatchedDelimiter => "closing delimiter does not match its opener",
             Self::UnclosedDelimiter => "opening delimiter is not closed",
             Self::TrailingInput => "input remains after the parsed construct",
             Self::InvalidConsumptionPosition => {
@@ -205,11 +198,7 @@ impl ValidationIssue {
         }
     }
 
-    fn with_delimiters(
-        mut self,
-        expected: impl Into<String>,
-        found: impl Into<String>,
-    ) -> Self {
+    fn with_delimiters(mut self, expected: impl Into<String>, found: impl Into<String>) -> Self {
         self.expected = Some(expected.into());
         self.found = Some(found.into());
         self
@@ -232,6 +221,10 @@ impl ValidationIssue {
 /// valid Zamani program. When the cap is reached, the report marks itself
 /// as truncated.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each flag switches one independent check"
+)]
 pub struct ValidationPolicy {
     /// Require exactly one EOF token, positioned at the end.
     pub require_eof: bool,
@@ -299,7 +292,7 @@ impl ValidationReport {
 
     /// Return the number of retained findings.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.issues.len()
     }
 
@@ -308,19 +301,19 @@ impl ValidationReport {
     /// An empty report with `is_truncated() == true` is not proof that the
     /// input was valid.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.issues.is_empty()
     }
 
     /// Return whether validation retained no findings and did not truncate.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.issues.is_empty() && !self.truncated
     }
 
     /// Return whether some findings may have been omitted.
     #[must_use]
-    pub fn is_truncated(&self) -> bool {
+    pub const fn is_truncated(&self) -> bool {
         self.truncated
     }
 
@@ -348,7 +341,7 @@ struct OpeningDelimiter {
     end: usize,
 }
 
-fn opening_delimiter(kind: TokenKind) -> Option<TokenKind> {
+const fn opening_delimiter(kind: TokenKind) -> Option<TokenKind> {
     match kind {
         TokenKind::LeftParen => Some(TokenKind::RightParen),
         TokenKind::LeftBrace => Some(TokenKind::RightBrace),
@@ -357,14 +350,14 @@ fn opening_delimiter(kind: TokenKind) -> Option<TokenKind> {
     }
 }
 
-fn closing_delimiter(kind: TokenKind) -> bool {
+const fn closing_delimiter(kind: TokenKind) -> bool {
     matches!(
         kind,
         TokenKind::RightParen | TokenKind::RightBrace | TokenKind::RightBracket
     )
 }
 
-fn delimiter_name(kind: TokenKind) -> &'static str {
+const fn delimiter_name(kind: TokenKind) -> &'static str {
     match kind {
         TokenKind::LeftParen => "(",
         TokenKind::RightParen => ")",
@@ -394,6 +387,10 @@ fn delimiter_name(kind: TokenKind) -> &'static str {
 /// If EOF is required, the stream must contain exactly one EOF token and it
 /// must be the last token. A parser-facing token stream should not append
 /// significant tokens after EOF.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass over the stream with a check per policy flag"
+)]
 pub fn validate_token_stream(
     tokens: &[Token<'_>],
     source: Option<&str>,
@@ -459,8 +456,7 @@ pub fn validate_token_stream(
                 );
             } else if policy.check_utf8_boundaries
                 && end <= source_text.len()
-                && ( !source_text.is_char_boundary(start)
-                    || !source_text.is_char_boundary(end))
+                && (!source_text.is_char_boundary(start) || !source_text.is_char_boundary(end))
             {
                 report.push(
                     ValidationIssue::at_token(
@@ -496,9 +492,7 @@ pub fn validate_token_stream(
                         index,
                         start,
                         end,
-                        format!(
-                            "EOF token at index {index} follows EOF at index {first_eof}"
-                        ),
+                        format!("EOF token at index {index} follows EOF at index {first_eof}"),
                     ),
                     policy.max_issues,
                 );
@@ -559,13 +553,13 @@ pub fn validate_token_stream(
                                     end,
                                     format!(
                                         "expected '{}' to close delimiter '{}' opened at token index {}",
-                                        expected.map(delimiter_name).unwrap_or("?"),
+                                        expected.map_or("?", delimiter_name),
                                         delimiter_name(opening.kind),
                                         opening.index
                                     ),
                                 )
                                 .with_delimiters(
-                                    expected.map(delimiter_name).unwrap_or("?"),
+                                    expected.map_or("?", delimiter_name),
                                     delimiter_name(token.kind()),
                                 ),
                                 policy.max_issues,
@@ -593,9 +587,7 @@ pub fn validate_token_stream(
                 report.push(
                     ValidationIssue::stream(
                         ValidationIssueKind::TokensAfterEof,
-                        format!(
-                            "EOF at token index {index} is not the final token"
-                        ),
+                        format!("EOF at token index {index} is not the final token"),
                     ),
                     policy.max_issues,
                 );
@@ -633,6 +625,7 @@ pub fn validate_token_stream(
 ///
 /// This function does not require the token stream to be lexically valid.
 /// Call `validate_token_stream` separately when stream validation is needed.
+#[must_use]
 pub fn validate_full_consumption(
     tokens: &[Token<'_>],
     consumed_position: usize,
@@ -687,6 +680,10 @@ pub fn validate_full_consumption(
 /// to the existing AST subsystem. It does not implement a second AST walker.
 ///
 /// The provider must implement the repository's `AstWalkProvider` contract.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] describing why the request was rejected.
 pub fn validate_ast_fragment<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
@@ -706,6 +703,10 @@ where
 /// This is separate from fragment validation because parser recovery,
 /// incremental compilation, generated nodes, and syntax transformations can
 /// legitimately produce AST fragments that are not program roots.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] describing why the request was rejected.
 pub fn validate_program_ast<P>(
     provider: &P,
     root: crate::frontend::ast::node::node_id::NodeId,
@@ -730,8 +731,8 @@ mod tests {
     fn token(kind: TokenKind, lexeme: &str, start: usize, end: usize) -> Token<'_> {
         let start_position = CursorPosition::new(start, 1, start.saturating_add(1));
         let end_position = CursorPosition::new(end, 1, end.saturating_add(1));
-        let span = Span::try_new(start_position, end_position)
-            .expect("test token span should be valid");
+        let span =
+            Span::try_new(start_position, end_position).expect("test token span should be valid");
 
         Token::borrowed(kind, lexeme, span)
     }
@@ -750,8 +751,7 @@ mod tests {
     #[test]
     fn eof_at_end_is_valid_for_stream_integrity() {
         let tokens = [token(TokenKind::Eof, "", 0, 0)];
-        let report =
-            validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
+        let report = validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
 
         assert!(report.is_valid(), "{:?}", report.issues());
     }
@@ -763,8 +763,7 @@ mod tests {
             token(TokenKind::Eof, "", 0, 0),
         ];
 
-        let report =
-            validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
+        let report = validate_token_stream(&tokens, Some(""), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -780,11 +779,7 @@ mod tests {
             token(TokenKind::Eof, "", 2, 2),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("()}"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("()}"), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -799,11 +794,7 @@ mod tests {
             token(TokenKind::Eof, "", 1, 1),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("["),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("["), &ValidationPolicy::default());
 
         assert!(report
             .issues()
@@ -818,15 +809,12 @@ mod tests {
             token(TokenKind::Eof, "", 1, 1),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some(")"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some(")"), &ValidationPolicy::default());
 
-        assert!(report.issues().iter().any(|issue| {
-            issue.kind == ValidationIssueKind::UnexpectedClosingDelimiter
-        }));
+        assert!(report
+            .issues()
+            .iter()
+            .any(|issue| { issue.kind == ValidationIssueKind::UnexpectedClosingDelimiter }));
     }
 
     #[test]
@@ -836,11 +824,7 @@ mod tests {
             token(TokenKind::Eof, "", 4, 4),
         ];
 
-        let report = validate_token_stream(
-            &tokens,
-            Some("abc"),
-            &ValidationPolicy::default(),
-        );
+        let report = validate_token_stream(&tokens, Some("abc"), &ValidationPolicy::default());
 
         assert!(report
             .issues()

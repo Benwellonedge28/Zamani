@@ -222,6 +222,7 @@ impl QuantumTechnology {
     /// - telemetry labels.
     ///
     /// They must remain stable across Rust releases and provider adapters.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Superconducting => "superconducting",
@@ -249,6 +250,7 @@ impl QuantumTechnology {
     }
 
     /// Returns a stable human-readable name.
+    #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::Superconducting => "Superconducting",
@@ -283,11 +285,13 @@ impl QuantumTechnology {
     /// `Logical` intentionally returns `true`: a logical target can represent
     /// a real fault-tolerant quantum system even though its computational
     /// resources are logical rather than raw physical qubits.
+    #[must_use]
     pub const fn is_physical(self) -> bool {
         !matches!(self, Self::Simulator | Self::Emulator)
     }
 
     /// Returns whether this is software-only.
+    #[must_use]
     pub const fn is_software(self) -> bool {
         matches!(self, Self::Simulator | Self::Emulator)
     }
@@ -298,6 +302,7 @@ impl QuantumTechnology {
     ///
     /// A technology returning `true` is NOT proof that a particular backend
     /// supports a particular gate or instruction.
+    #[must_use]
     pub const fn is_gate_model_family(self) -> bool {
         matches!(
             self,
@@ -317,47 +322,49 @@ impl QuantumTechnology {
     }
 
     /// Returns whether the technology is primarily analog-oriented.
+    #[must_use]
     pub const fn is_analog_family(self) -> bool {
-        matches!(
-            self,
-            Self::NeutralAtom | Self::Analog
-        )
+        matches!(self, Self::NeutralAtom | Self::Analog)
     }
 
     /// Returns whether the technology is primarily annealing-oriented.
+    #[must_use]
     pub const fn is_annealing(self) -> bool {
         matches!(self, Self::Annealing)
     }
 
     /// Returns whether the technology is photonic or bosonic.
+    #[must_use]
     pub const fn is_photonic_or_bosonic(self) -> bool {
         matches!(self, Self::Photonic | Self::Bosonic)
     }
 
     /// Returns whether the technology naturally supports a continuous-variable
     /// computational model.
+    #[must_use]
     pub const fn is_continuous_variable_family(self) -> bool {
         matches!(
             self,
-            Self::Photonic
-                | Self::Bosonic
-                | Self::ContinuousVariable
+            Self::Photonic | Self::Bosonic | Self::ContinuousVariable
         )
     }
 
     /// Returns whether the technology represents distributed quantum
     /// computation as its primary architectural model.
+    #[must_use]
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
 
     /// Returns whether the technology combines multiple technologies.
+    #[must_use]
     pub const fn is_hybrid(self) -> bool {
         matches!(self, Self::Hybrid)
     }
 
     /// Returns whether this technology represents a logical/fault-tolerant
     /// computational layer.
+    #[must_use]
     pub const fn is_logical(self) -> bool {
         matches!(self, Self::Logical)
     }
@@ -365,6 +372,7 @@ impl QuantumTechnology {
     /// Returns whether this technology is an abstract/non-physical target.
     ///
     /// This is useful for registry and discovery code.
+    #[must_use]
     pub const fn is_virtual(self) -> bool {
         matches!(self, Self::Simulator | Self::Emulator)
     }
@@ -373,6 +381,7 @@ impl QuantumTechnology {
     ///
     /// The family is intentionally coarse and is useful for compatibility
     /// filtering without pretending that two technologies are equivalent.
+    #[must_use]
     pub const fn family(self) -> TechnologyFamily {
         match self {
             Self::Superconducting
@@ -385,9 +394,9 @@ impl QuantumTechnology {
             | Self::Topological
             | Self::GateModelOther => TechnologyFamily::GateModel,
 
-            Self::Photonic
-            | Self::Bosonic
-            | Self::ContinuousVariable => TechnologyFamily::PhotonicAndBosonic,
+            Self::Photonic | Self::Bosonic | Self::ContinuousVariable => {
+                TechnologyFamily::PhotonicAndBosonic
+            }
 
             Self::Annealing => TechnologyFamily::Annealing,
 
@@ -415,85 +424,61 @@ impl QuantumTechnology {
     /// variants where doing so is unambiguous.
     ///
     /// Unknown values return `TechnologyParseError::UnknownTechnology`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TechnologyParseError`] in these cases: input is not a known technology identifier; or when `normalize_identifier` fails.
     pub fn parse(value: &str) -> Result<Self, TechnologyParseError> {
         let normalized = normalize_identifier(value)?;
 
-        match normalized.as_str() {
-            "superconducting" | "superconductors" => {
-                Ok(Self::Superconducting)
+        // "QPU spin" and "spin QPU" name the same technology as "spin".
+        let name = normalized
+            .strip_prefix("qpu_")
+            .or_else(|| normalized.strip_suffix("_qpu"))
+            .unwrap_or(&normalized);
+
+        match name {
+            "superconducting" | "superconductors" => Ok(Self::Superconducting),
+
+            "trapped_ion" | "trappedion" | "ion_trap" | "iontrap" => Ok(Self::TrappedIon),
+
+            "neutral_atom" | "neutralatom" | "neutral_atoms" => Ok(Self::NeutralAtom),
+
+            "photonic" | "photon" | "photons" => Ok(Self::Photonic),
+
+            "spin" | "spin_qubit" | "spin_qubits" | "semiconductor" => Ok(Self::Spin),
+
+            "quantum_dot" | "quantumdot" | "quantum_dots" => Ok(Self::QuantumDot),
+
+            "donor_spin" | "donorspin" | "donor" => Ok(Self::DonorSpin),
+
+            "color_center" | "colorcenter" | "color_centers" => Ok(Self::ColorCenter),
+
+            "topological" | "topological_quantum" => Ok(Self::Topological),
+
+            "bosonic" | "boson" | "bosonic_quantum" => Ok(Self::Bosonic),
+
+            "continuous_variable" | "continuousvariable" | "continuous_variable_quantum" | "cv" => {
+                Ok(Self::ContinuousVariable)
             }
 
-            "trapped_ion" | "trappedion" | "ion_trap" | "iontrap" => {
-                Ok(Self::TrappedIon)
+            "molecular" | "chemical" | "molecular_quantum" => Ok(Self::Molecular),
+
+            "annealing" | "quantum_annealing" | "quantumannealing" => Ok(Self::Annealing),
+
+            "analog" | "analog_quantum" | "analog_quantum_computing" => Ok(Self::Analog),
+
+            "gate_model_other" | "gate_model" | "other_gate_model" => Ok(Self::GateModelOther),
+
+            "distributed" | "distributed_quantum" | "quantum_network" | "quantum_networked" => {
+                Ok(Self::Distributed)
             }
-
-            "neutral_atom" | "neutralatom" | "neutral_atoms" => {
-                Ok(Self::NeutralAtom)
-            }
-
-            "photonic" | "photon" | "photons" => {
-                Ok(Self::Photonic)
-            }
-
-            "spin" | "spin_qubit" | "spin_qubits" | "semiconductor" => {
-                Ok(Self::Spin)
-            }
-
-            "quantum_dot" | "quantumdot" | "quantum_dots" => {
-                Ok(Self::QuantumDot)
-            }
-
-            "donor_spin" | "donorspin" | "donor" => {
-                Ok(Self::DonorSpin)
-            }
-
-            "color_center" | "colorcenter" | "color_centers" => {
-                Ok(Self::ColorCenter)
-            }
-
-            "topological" | "topological_quantum" => {
-                Ok(Self::Topological)
-            }
-
-            "bosonic" | "boson" | "bosonic_quantum" => {
-                Ok(Self::Bosonic)
-            }
-
-            "continuous_variable"
-            | "continuousvariable"
-            | "continuous_variable_quantum"
-            | "cv" => Ok(Self::ContinuousVariable),
-
-            "molecular" | "chemical" | "molecular_quantum" => {
-                Ok(Self::Molecular)
-            }
-
-            "annealing" | "quantum_annealing" | "quantumannealing" => {
-                Ok(Self::Annealing)
-            }
-
-            "analog" | "analog_quantum" | "analog_quantum_computing" => {
-                Ok(Self::Analog)
-            }
-
-            "gate_model_other" | "gate_model" | "other_gate_model" => {
-                Ok(Self::GateModelOther)
-            }
-
-            "distributed"
-            | "distributed_quantum"
-            | "quantum_network"
-            | "quantum_networked" => Ok(Self::Distributed),
 
             "hybrid" | "hybrid_quantum" => Ok(Self::Hybrid),
 
-            "simulator" | "simulation" | "quantum_simulator" => {
-                Ok(Self::Simulator)
-            }
+            "simulator" | "simulation" | "quantum_simulator" => Ok(Self::Simulator),
 
-            "emulator" | "quantum_emulator" | "hardware_emulator" => {
-                Ok(Self::Emulator)
-            }
+            "emulator" | "quantum_emulator" | "hardware_emulator" => Ok(Self::Emulator),
 
             "logical"
             | "logical_quantum"
@@ -501,9 +486,7 @@ impl QuantumTechnology {
             | "fault_tolerant_quantum"
             | "ftqc" => Ok(Self::Logical),
 
-            "other" | "custom" | "research" | "experimental" => {
-                Ok(Self::Other)
-            }
+            "other" | "custom" | "research" | "experimental" => Ok(Self::Other),
 
             _ => Err(TechnologyParseError::UnknownTechnology {
                 value: value.trim().to_owned(),
@@ -585,6 +568,7 @@ pub enum TechnologyFamily {
 
 impl TechnologyFamily {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -602,6 +586,7 @@ impl TechnologyFamily {
     }
 
     /// Human-readable name.
+    #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::GateModel => "Gate Model",
@@ -672,6 +657,7 @@ pub enum QuantumExecutionModel {
 
 impl QuantumExecutionModel {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -689,6 +675,7 @@ impl QuantumExecutionModel {
     }
 
     /// Human-readable name.
+    #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::GateModel => "Gate Model",
@@ -709,57 +696,62 @@ impl QuantumExecutionModel {
     ///
     /// Dynamic circuits are included because they remain circuit programs
     /// with runtime classical control.
+    #[must_use]
     pub const fn is_circuit_model(self) -> bool {
-        matches!(
-            self,
-            Self::GateModel
-                | Self::DynamicCircuit
-                | Self::Logical
-        )
+        matches!(self, Self::GateModel | Self::DynamicCircuit | Self::Logical)
     }
 
     /// Returns whether this model is pulse-level.
+    #[must_use]
     pub const fn is_pulse(self) -> bool {
         matches!(self, Self::Pulse)
     }
 
     /// Returns whether this model is analog.
+    #[must_use]
     pub const fn is_analog(self) -> bool {
         matches!(self, Self::Analog)
     }
 
     /// Returns whether this model is annealing-based.
+    #[must_use]
     pub const fn is_annealing(self) -> bool {
         matches!(self, Self::Annealing)
     }
 
     /// Returns whether this model is sampling-oriented.
+    #[must_use]
     pub const fn is_sampling(self) -> bool {
         matches!(self, Self::Sampling)
     }
 
     /// Returns whether this model is logical/fault-tolerant.
+    #[must_use]
     pub const fn is_logical(self) -> bool {
         matches!(self, Self::Logical)
     }
 
     /// Returns whether this model requires a distributed quantum resource.
+    #[must_use]
     pub const fn is_distributed(self) -> bool {
         matches!(self, Self::Distributed)
     }
 
     /// Returns whether this model is a continuous-variable model.
+    #[must_use]
     pub const fn is_continuous_variable(self) -> bool {
         matches!(self, Self::ContinuousVariable)
     }
 
     /// Returns whether this model is bosonic.
+    #[must_use]
     pub const fn is_bosonic(self) -> bool {
         matches!(self, Self::Bosonic)
     }
 
     /// Returns whether this model explicitly combines quantum and classical
     /// execution semantics.
+    #[must_use]
     pub const fn is_hybrid(self) -> bool {
         matches!(self, Self::Hybrid)
     }
@@ -768,13 +760,11 @@ impl QuantumExecutionModel {
     /// gate/circuit intermediate representation.
     ///
     /// This is a classification aid only. It is not a backend capability test.
+    #[must_use]
     pub const fn has_circuit_representation(self) -> bool {
         matches!(
             self,
-            Self::GateModel
-                | Self::DynamicCircuit
-                | Self::Logical
-                | Self::Hybrid
+            Self::GateModel | Self::DynamicCircuit | Self::Logical | Self::Hybrid
         )
     }
 }
@@ -828,6 +818,7 @@ pub enum QuantumEncoding {
 
 impl QuantumEncoding {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Qubit => "qubit",
@@ -844,25 +835,26 @@ impl QuantumEncoding {
     }
 
     /// Returns whether the encoding is fundamentally a qubit encoding.
+    #[must_use]
     pub const fn is_qubit(self) -> bool {
         matches!(self, Self::Qubit | Self::LogicalQubit)
     }
 
     /// Returns whether the encoding is multi-level.
+    #[must_use]
     pub const fn is_qudit(self) -> bool {
         matches!(self, Self::Qudit)
     }
 
     /// Returns whether the encoding represents a mode rather than a discrete
     /// qubit/qudit.
+    #[must_use]
     pub const fn is_mode(self) -> bool {
-        matches!(
-            self,
-            Self::PhotonicMode | Self::BosonicMode
-        )
+        matches!(self, Self::PhotonicMode | Self::BosonicMode)
     }
 
     /// Returns whether the encoding is continuous-variable.
+    #[must_use]
     pub const fn is_continuous(self) -> bool {
         matches!(self, Self::ContinuousVariable)
     }
@@ -906,9 +898,8 @@ pub struct TechnologyDescriptor {
 
 impl TechnologyDescriptor {
     /// Constructs the canonical descriptor for a technology.
-    pub const fn for_technology(
-        technology: QuantumTechnology,
-    ) -> Self {
+    #[must_use]
+    pub const fn for_technology(technology: QuantumTechnology) -> Self {
         Self {
             technology,
             family: technology.family(),
@@ -937,14 +928,10 @@ pub enum TechnologyParseError {
     Empty,
 
     /// Input contains an unsupported control character.
-    InvalidCharacter {
-        character: char,
-    },
+    InvalidCharacter { character: char },
 
     /// Input is not a known technology identifier.
-    UnknownTechnology {
-        value: String,
-    },
+    UnknownTechnology { value: String },
 }
 
 impl fmt::Display for TechnologyParseError {
@@ -964,11 +951,7 @@ impl fmt::Display for TechnologyParseError {
             }
 
             Self::UnknownTechnology { value } => {
-                write!(
-                    f,
-                    "unknown quantum technology '{}'",
-                    value
-                )
+                write!(f, "unknown quantum technology '{value}'")
             }
         }
     }
@@ -992,9 +975,7 @@ impl std::error::Error for TechnologyParseError {}
 /// - rejects an empty result.
 ///
 /// This deliberately does not perform fuzzy matching.
-fn normalize_identifier(
-    value: &str,
-) -> Result<String, TechnologyParseError> {
+fn normalize_identifier(value: &str) -> Result<String, TechnologyParseError> {
     let trimmed = value.trim();
 
     if trimmed.is_empty() {
@@ -1007,9 +988,7 @@ fn normalize_identifier(
 
     for character in trimmed.chars() {
         if character.is_control() {
-            return Err(TechnologyParseError::InvalidCharacter {
-                character,
-            });
+            return Err(TechnologyParseError::InvalidCharacter { character });
         }
 
         let normalized = match character {
@@ -1044,10 +1023,18 @@ fn normalize_identifier(
 /// Returns a conservative default encoding for a technology.
 ///
 /// This is a semantic classification, not a backend capability claim.
-const fn default_encoding(
-    technology: QuantumTechnology,
-) -> QuantumEncoding {
+const fn default_encoding(technology: QuantumTechnology) -> QuantumEncoding {
     match technology {
+        QuantumTechnology::Photonic => QuantumEncoding::PhotonicMode,
+
+        QuantumTechnology::Bosonic => QuantumEncoding::BosonicMode,
+
+        QuantumTechnology::ContinuousVariable => QuantumEncoding::ContinuousVariable,
+
+        QuantumTechnology::Molecular => QuantumEncoding::Qudit,
+
+        QuantumTechnology::Annealing => QuantumEncoding::IsingVariable,
+
         QuantumTechnology::Superconducting
         | QuantumTechnology::TrappedIon
         | QuantumTechnology::NeutralAtom
@@ -1058,37 +1045,12 @@ const fn default_encoding(
         | QuantumTechnology::Topological
         | QuantumTechnology::GateModelOther
         | QuantumTechnology::Simulator
-        | QuantumTechnology::Emulator => QuantumEncoding::Qubit,
+        | QuantumTechnology::Emulator
+        | QuantumTechnology::Analog => QuantumEncoding::Qubit,
 
-        QuantumTechnology::Photonic => {
-            QuantumEncoding::PhotonicMode
-        }
+        QuantumTechnology::Distributed | QuantumTechnology::Hybrid => QuantumEncoding::Hybrid,
 
-        QuantumTechnology::Bosonic => {
-            QuantumEncoding::BosonicMode
-        }
-
-        QuantumTechnology::ContinuousVariable => {
-            QuantumEncoding::ContinuousVariable
-        }
-
-        QuantumTechnology::Molecular => QuantumEncoding::Qudit,
-
-        QuantumTechnology::Annealing => {
-            QuantumEncoding::IsingVariable
-        }
-
-        QuantumTechnology::Analog => QuantumEncoding::Qubit,
-
-        QuantumTechnology::Distributed => {
-            QuantumEncoding::Hybrid
-        }
-
-        QuantumTechnology::Hybrid => QuantumEncoding::Hybrid,
-
-        QuantumTechnology::Logical => {
-            QuantumEncoding::LogicalQubit
-        }
+        QuantumTechnology::Logical => QuantumEncoding::LogicalQubit,
 
         QuantumTechnology::Other => QuantumEncoding::Other,
     }
@@ -1109,28 +1071,19 @@ mod tests {
             "superconducting"
         );
 
-        assert_eq!(
-            QuantumTechnology::TrappedIon.as_str(),
-            "trapped_ion"
-        );
+        assert_eq!(QuantumTechnology::TrappedIon.as_str(), "trapped_ion");
 
         assert_eq!(
             QuantumTechnology::ContinuousVariable.as_str(),
             "continuous_variable"
         );
 
-        assert_eq!(
-            QuantumTechnology::QuantumDot.as_str(),
-            "quantum_dot"
-        );
+        assert_eq!(QuantumTechnology::QuantumDot.as_str(), "quantum_dot");
     }
 
     #[test]
     fn display_names_are_human_readable() {
-        assert_eq!(
-            QuantumTechnology::TrappedIon.display_name(),
-            "Trapped Ion"
-        );
+        assert_eq!(QuantumTechnology::TrappedIon.display_name(), "Trapped Ion");
 
         assert_eq!(
             QuantumTechnology::NeutralAtom.display_name(),
@@ -1196,9 +1149,7 @@ mod tests {
     fn technology_parsing_rejects_control_characters() {
         assert_eq!(
             QuantumTechnology::parse("superconducting\nqpu"),
-            Err(TechnologyParseError::InvalidCharacter {
-                character: '\n',
-            })
+            Err(TechnologyParseError::InvalidCharacter { character: '\n' })
         );
     }
 
@@ -1222,30 +1173,15 @@ mod tests {
 
     #[test]
     fn gate_model_classification_is_not_a_capability_claim() {
-        assert!(
-            QuantumTechnology::Superconducting
-                .is_gate_model_family()
-        );
+        assert!(QuantumTechnology::Superconducting.is_gate_model_family());
 
-        assert!(
-            QuantumTechnology::TrappedIon
-                .is_gate_model_family()
-        );
+        assert!(QuantumTechnology::TrappedIon.is_gate_model_family());
 
-        assert!(
-            QuantumTechnology::Simulator
-                .is_gate_model_family()
-        );
+        assert!(QuantumTechnology::Simulator.is_gate_model_family());
 
-        assert!(
-            QuantumTechnology::Logical
-                .is_gate_model_family()
-        );
+        assert!(QuantumTechnology::Logical.is_gate_model_family());
 
-        assert!(
-            !QuantumTechnology::Annealing
-                .is_gate_model_family()
-        );
+        assert!(!QuantumTechnology::Annealing.is_gate_model_family());
     }
 
     #[test]
@@ -1265,10 +1201,7 @@ mod tests {
             TechnologyFamily::Annealing
         );
 
-        assert_eq!(
-            QuantumTechnology::Analog.family(),
-            TechnologyFamily::Analog
-        );
+        assert_eq!(QuantumTechnology::Analog.family(), TechnologyFamily::Analog);
 
         assert_eq!(
             QuantumTechnology::Distributed.family(),
@@ -1283,10 +1216,7 @@ mod tests {
 
     #[test]
     fn execution_model_identifiers_are_stable() {
-        assert_eq!(
-            QuantumExecutionModel::GateModel.as_str(),
-            "gate_model"
-        );
+        assert_eq!(QuantumExecutionModel::GateModel.as_str(), "gate_model");
 
         assert_eq!(
             QuantumExecutionModel::DynamicCircuit.as_str(),
@@ -1301,91 +1231,47 @@ mod tests {
 
     #[test]
     fn execution_model_classification_is_correct() {
-        assert!(
-            QuantumExecutionModel::GateModel
-                .is_circuit_model()
-        );
+        assert!(QuantumExecutionModel::GateModel.is_circuit_model());
 
-        assert!(
-            QuantumExecutionModel::DynamicCircuit
-                .is_circuit_model()
-        );
+        assert!(QuantumExecutionModel::DynamicCircuit.is_circuit_model());
 
-        assert!(
-            QuantumExecutionModel::Logical
-                .is_circuit_model()
-        );
+        assert!(QuantumExecutionModel::Logical.is_circuit_model());
 
-        assert!(
-            !QuantumExecutionModel::Pulse
-                .is_circuit_model()
-        );
+        assert!(!QuantumExecutionModel::Pulse.is_circuit_model());
 
-        assert!(
-            QuantumExecutionModel::Pulse.is_pulse()
-        );
+        assert!(QuantumExecutionModel::Pulse.is_pulse());
 
-        assert!(
-            QuantumExecutionModel::Analog.is_analog()
-        );
+        assert!(QuantumExecutionModel::Analog.is_analog());
 
-        assert!(
-            QuantumExecutionModel::Annealing.is_annealing()
-        );
+        assert!(QuantumExecutionModel::Annealing.is_annealing());
 
-        assert!(
-            QuantumExecutionModel::Distributed.is_distributed()
-        );
+        assert!(QuantumExecutionModel::Distributed.is_distributed());
     }
 
     #[test]
     fn encoding_classification_is_correct() {
-        assert!(
-            QuantumEncoding::Qubit.is_qubit()
-        );
+        assert!(QuantumEncoding::Qubit.is_qubit());
 
-        assert!(
-            QuantumEncoding::LogicalQubit.is_qubit()
-        );
+        assert!(QuantumEncoding::LogicalQubit.is_qubit());
 
-        assert!(
-            QuantumEncoding::Qudit.is_qudit()
-        );
+        assert!(QuantumEncoding::Qudit.is_qudit());
 
-        assert!(
-            QuantumEncoding::PhotonicMode.is_mode()
-        );
+        assert!(QuantumEncoding::PhotonicMode.is_mode());
 
-        assert!(
-            QuantumEncoding::BosonicMode.is_mode()
-        );
+        assert!(QuantumEncoding::BosonicMode.is_mode());
 
-        assert!(
-            QuantumEncoding::ContinuousVariable.is_continuous()
-        );
+        assert!(QuantumEncoding::ContinuousVariable.is_continuous());
     }
 
     #[test]
     fn descriptors_are_derived_from_authoritative_technology() {
-        let descriptor =
-            TechnologyDescriptor::for_technology(
-                QuantumTechnology::Superconducting,
-            );
+        let descriptor = TechnologyDescriptor::for_technology(QuantumTechnology::Superconducting);
 
-        assert_eq!(
-            descriptor.technology,
-            QuantumTechnology::Superconducting
-        );
+        assert_eq!(descriptor.technology, QuantumTechnology::Superconducting);
 
-        assert_eq!(
-            descriptor.family,
-            TechnologyFamily::GateModel
-        );
+        assert_eq!(descriptor.family, TechnologyFamily::GateModel);
 
-        assert_eq!(
-            descriptor.encoding,
-            QuantumEncoding::Qubit
-        );
+        assert_eq!(descriptor.encoding, QuantumEncoding::Qubit);
 
         assert!(descriptor.physical);
         assert!(!descriptor.software);
@@ -1394,15 +1280,9 @@ mod tests {
 
     #[test]
     fn simulator_descriptor_is_safe_by_default() {
-        let descriptor =
-            TechnologyDescriptor::for_technology(
-                QuantumTechnology::Simulator,
-            );
+        let descriptor = TechnologyDescriptor::for_technology(QuantumTechnology::Simulator);
 
-        assert_eq!(
-            descriptor.encoding,
-            QuantumEncoding::Qubit
-        );
+        assert_eq!(descriptor.encoding, QuantumEncoding::Qubit);
 
         assert!(!descriptor.physical);
         assert!(descriptor.software);
@@ -1410,15 +1290,9 @@ mod tests {
 
     #[test]
     fn logical_descriptor_is_not_treated_as_software() {
-        let descriptor =
-            TechnologyDescriptor::for_technology(
-                QuantumTechnology::Logical,
-            );
+        let descriptor = TechnologyDescriptor::for_technology(QuantumTechnology::Logical);
 
-        assert_eq!(
-            descriptor.encoding,
-            QuantumEncoding::LogicalQubit
-        );
+        assert_eq!(descriptor.encoding, QuantumEncoding::LogicalQubit);
 
         assert!(descriptor.physical);
         assert!(!descriptor.software);
@@ -1426,10 +1300,7 @@ mod tests {
 
     #[test]
     fn default_technology_is_simulator() {
-        assert_eq!(
-            QuantumTechnology::default(),
-            QuantumTechnology::Simulator
-        );
+        assert_eq!(QuantumTechnology::default(), QuantumTechnology::Simulator);
     }
 
     #[test]
@@ -1464,14 +1335,8 @@ mod tests {
             "dynamic_circuit"
         );
 
-        assert_eq!(
-            QuantumEncoding::PhotonicMode.to_string(),
-            "photonic_mode"
-        );
+        assert_eq!(QuantumEncoding::PhotonicMode.to_string(), "photonic_mode");
 
-        assert_eq!(
-            TechnologyFamily::GateModel.to_string(),
-            "gate_model"
-        );
+        assert_eq!(TechnologyFamily::GateModel.to_string(), "gate_model");
     }
 }

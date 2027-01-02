@@ -132,30 +132,18 @@
 use std::fmt;
 
 use super::super::core::config::{
-    BackendSelection,
-    BenchmarkConfig,
-    BenchmarkIdentity,
-    DimensionRange,
-    ExecutionMode,
-    ExecutionPermission,
-    ResourceLimits,
+    BackendSelection, BenchmarkConfig, BenchmarkIdentity, DimensionRange, ExecutionMode,
+    ExecutionPermission, ResourceLimits,
 };
-use super::super::core::errors::{
-    BenchmarkError,
-    BenchmarkResult,
-};
-use super::super::core::limits::{
-    BenchmarkLimits,
-    LimitError,
-};
+use super::super::core::errors::{BenchmarkError, BenchmarkResult};
+use super::super::core::limits::{BenchmarkLimits, LimitError};
 
 // =============================================================================
 // Public constants
 // =============================================================================
 
 /// Stable component identifier.
-pub const INPUT_VALIDATOR_COMPONENT_ID: &str =
-    "zamani.quantum.benchmark.validation.input";
+pub const INPUT_VALIDATOR_COMPONENT_ID: &str = "zamani.quantum.benchmark.validation.input";
 
 /// Stable input-validator contract version.
 ///
@@ -167,8 +155,7 @@ pub const INPUT_VALIDATOR_VERSION: &str = "1.0.0";
 /// validation operation.
 ///
 /// The actual metadata value limit remains owned by `core::config`.
-pub const MAX_INPUT_VALIDATION_METADATA_BYTES: usize =
-    16 * 1024 * 1024;
+pub const MAX_INPUT_VALIDATION_METADATA_BYTES: usize = 16 * 1024 * 1024;
 
 /// Maximum number of explicit dimension values accepted by this validator.
 ///
@@ -186,6 +173,10 @@ pub const MAX_INPUT_DIMENSION_VALUES: usize = 4_096;
 /// This type is intentionally small and copyable so callers can construct it
 /// without allocation or global state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct InputValidationPolicy {
     /// Global production resource ceiling.
     ///
@@ -244,11 +235,13 @@ impl InputValidationPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         if self.enforce_production_limits {
-            self.production_limits
-                .validate()
-                .map_err(map_limit_error)?;
+            self.production_limits.validate().map_err(map_limit_error)?;
         }
 
         Ok(())
@@ -285,6 +278,7 @@ impl InputValidator {
     }
 
     /// Creates a validator using an explicit policy.
+    #[must_use]
     pub const fn new(policy: InputValidationPolicy) -> Self {
         Self { policy }
     }
@@ -299,10 +293,11 @@ impl InputValidator {
     ///
     /// This is the primary API downstream modules should call before
     /// generation or execution.
-    pub fn validate(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `validate_benchmark_identity`, `validate_dimension` or `validate_sampling` fails.
+    pub fn validate(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         self.policy.validate()?;
 
         // ---------------------------------------------------------------------
@@ -355,10 +350,7 @@ impl InputValidator {
         // Execution policy
         // ---------------------------------------------------------------------
 
-        self.validate_execution_policy(
-            config.execution_mode,
-            config.execution_permission,
-        )?;
+        self.validate_execution_policy(config.execution_mode, config.execution_permission)?;
 
         // ---------------------------------------------------------------------
         // Backend selection
@@ -392,9 +384,11 @@ impl InputValidator {
     }
 
     /// Validates a benchmark configuration using the production policy.
-    pub fn validate_config(
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+    pub fn validate_config(config: &BenchmarkConfig) -> BenchmarkResult<()> {
         Self::production().validate(config)
     }
 
@@ -403,21 +397,23 @@ impl InputValidator {
     ///
     /// This is primarily useful for tests that intentionally exercise values
     /// above the production envelope.
-    pub fn validate_configuration_only(
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
-        Self::new(InputValidationPolicy::configuration_only())
-            .validate(config)
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+    pub fn validate_configuration_only(config: &BenchmarkConfig) -> BenchmarkResult<()> {
+        Self::new(InputValidationPolicy::configuration_only()).validate(config)
     }
 
     // =========================================================================
     // Benchmark identity
     // =========================================================================
 
-    fn validate_benchmark_identity(
-        &self,
-        identity: &BenchmarkIdentity,
-    ) -> BenchmarkResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_benchmark_identity(&self, identity: &BenchmarkIdentity) -> BenchmarkResult<()> {
         validate_identifier(
             "benchmark.id",
             identity.id(),
@@ -438,6 +434,10 @@ impl InputValidator {
     // Dimension validation
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_dimension(
         &self,
         dimension: &DimensionRange,
@@ -469,11 +469,7 @@ impl InputValidator {
                 if range.start > range.end {
                     return Err(BenchmarkError::InvalidRange {
                         field: field.to_owned(),
-                        value: format!(
-                            "{}..{}",
-                            range.start,
-                            range.end
-                        ),
+                        value: format!("{}..{}", range.start, range.end),
                         minimum: Some("start <= end".to_owned()),
                         maximum: None,
                     });
@@ -496,18 +492,11 @@ impl InputValidator {
                     });
                 }
 
-                let cardinality = range_cardinality(
-                    range.start,
-                    range.end,
-                    range.step,
-                )?;
+                let cardinality = range_cardinality(range.start, range.end, range.step)?;
 
                 if cardinality > MAX_INPUT_DIMENSION_VALUES {
                     return Err(BenchmarkError::ResourceLimitExceeded {
-                        resource: format!(
-                            "{}_dimension_values",
-                            field
-                        ),
+                        resource: format!("{field}_dimension_values"),
                         requested: cardinality as u64,
                         maximum: MAX_INPUT_DIMENSION_VALUES as u64,
                     });
@@ -525,10 +514,7 @@ impl InputValidator {
 
                 if values.len() > MAX_INPUT_DIMENSION_VALUES {
                     return Err(BenchmarkError::ResourceLimitExceeded {
-                        resource: format!(
-                            "{}_dimension_values",
-                            field
-                        ),
+                        resource: format!("{field}_dimension_values"),
                         requested: values.len() as u64,
                         maximum: MAX_INPUT_DIMENSION_VALUES as u64,
                     });
@@ -542,9 +528,7 @@ impl InputValidator {
                             field: field.to_owned(),
                             value: "0".to_owned(),
                             minimum: Some("1".to_owned()),
-                            maximum: Some(
-                                production_maximum.to_string()
-                            ),
+                            maximum: Some(production_maximum.to_string()),
                         });
                     }
 
@@ -557,21 +541,12 @@ impl InputValidator {
                     }
 
                     if previous != 0 && value <= previous {
-                        return Err(
-                            BenchmarkError::InvalidRange {
-                                field: field.to_owned(),
-                                value: format!(
-                                    "{} after {}",
-                                    value,
-                                    previous
-                                ),
-                                minimum: Some(
-                                    "strictly increasing values"
-                                        .to_owned(),
-                                ),
-                                maximum: None,
-                            },
-                        );
+                        return Err(BenchmarkError::InvalidRange {
+                            field: field.to_owned(),
+                            value: format!("{value} after {previous}"),
+                            minimum: Some("strictly increasing values".to_owned()),
+                            maximum: None,
+                        });
                     }
 
                     previous = value;
@@ -586,10 +561,7 @@ impl InputValidator {
     // Sampling validation
     // =========================================================================
 
-    fn validate_sampling(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    fn validate_sampling(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         if config.circuits == 0 {
             return Err(BenchmarkError::MissingValue {
                 field: "circuits".to_owned(),
@@ -615,10 +587,7 @@ impl InputValidator {
         let total_shots = self
             .policy
             .production_limits
-            .check_total_shots(
-                config.circuits as u64,
-                config.shots as u64,
-            )
+            .check_total_shots(config.circuits as u64, config.shots as u64)
             .map_err(map_limit_error)?;
 
         if total_shots > self.policy.production_limits.max_observations {
@@ -636,10 +605,7 @@ impl InputValidator {
     // Configured resource ceiling
     // =========================================================================
 
-    fn validate_configured_limits(
-        &self,
-        limits: &ResourceLimits,
-    ) -> BenchmarkResult<()> {
+    fn validate_configured_limits(&self, limits: &ResourceLimits) -> BenchmarkResult<()> {
         let production = &self.policy.production_limits;
 
         // A configuration may choose a stricter limit, but must never enlarge
@@ -683,7 +649,7 @@ impl InputValidator {
         check_configured_ceiling(
             "limits.max_bootstrap_samples",
             limits.max_bootstrap_samples,
-            production.max_bootstrap_samples as usize,
+            production.max_bootstrap_samples,
         )?;
 
         check_configured_ceiling(
@@ -705,6 +671,10 @@ impl InputValidator {
     // Execution policy
     // =========================================================================
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_execution_policy(
         &self,
         mode: ExecutionMode,
@@ -713,29 +683,20 @@ impl InputValidator {
         match permission {
             ExecutionPermission::PlanOnly => {
                 if !matches!(mode, ExecutionMode::PlanOnly) {
-                    return Err(
-                        BenchmarkError::InconsistentConfiguration {
-                            first: "execution_mode".to_owned(),
-                            second: "execution_permission".to_owned(),
-                            reason:
-                                "PlanOnly permission requires PlanOnly execution mode"
-                                    .to_owned(),
-                        },
-                    );
+                    return Err(BenchmarkError::InconsistentConfiguration {
+                        first: "execution_mode".to_owned(),
+                        second: "execution_permission".to_owned(),
+                        reason: "PlanOnly permission requires PlanOnly execution mode".to_owned(),
+                    });
                 }
             }
 
             ExecutionPermission::NonQpuOnly => {
                 if matches!(mode, ExecutionMode::Qpu) {
-                    return Err(
-                        BenchmarkError::UnsupportedOperation {
-                            operation:
-                                "physical_qpu_execution".to_owned(),
-                            reason:
-                                "execution permission is NonQpuOnly"
-                                    .to_owned(),
-                        },
-                    );
+                    return Err(BenchmarkError::UnsupportedOperation {
+                        operation: "physical_qpu_execution".to_owned(),
+                        reason: "execution permission is NonQpuOnly".to_owned(),
+                    });
                 }
             }
 
@@ -749,10 +710,11 @@ impl InputValidator {
     // Backend selection
     // =========================================================================
 
-    fn validate_backend_selection(
-        &self,
-        backend: &BackendSelection,
-    ) -> BenchmarkResult<()> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_backend_selection(&self, backend: &BackendSelection) -> BenchmarkResult<()> {
         match backend {
             BackendSelection::Auto => Ok(()),
 
@@ -767,11 +729,7 @@ impl InputValidator {
             }
 
             BackendSelection::Named(id) => {
-                validate_identifier(
-                    "backend",
-                    id,
-                    MAX_BACKEND_IDENTIFIER_BYTES,
-                )
+                validate_identifier("backend", id, MAX_BACKEND_IDENTIFIER_BYTES)
             }
         }
     }
@@ -780,13 +738,12 @@ impl InputValidator {
     // Metadata
     // =========================================================================
 
-    fn validate_metadata(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
-        if config.metadata.len()
-            > config.limits.max_metadata_entries
-        {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn validate_metadata(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
+        if config.metadata.len() > config.limits.max_metadata_entries {
             return Err(BenchmarkError::ResourceLimitExceeded {
                 resource: "metadata_entries".to_owned(),
                 requested: config.metadata.len() as u64,
@@ -797,11 +754,7 @@ impl InputValidator {
         let mut total_bytes = 0usize;
 
         for (key, value) in &config.metadata {
-            validate_identifier(
-                "metadata.key",
-                key,
-                MAX_METADATA_KEY_BYTES,
-            )?;
+            validate_identifier("metadata.key", key, MAX_METADATA_KEY_BYTES)?;
 
             validate_metadata_value(value)?;
 
@@ -809,8 +762,7 @@ impl InputValidator {
                 .checked_add(key.len())
                 .and_then(|size| size.checked_add(value.len()))
                 .ok_or_else(|| BenchmarkError::NumericalOverflow {
-                    operation: "metadata byte-size calculation"
-                        .to_owned(),
+                    operation: "metadata byte-size calculation".to_owned(),
                     value: None,
                 })?;
 
@@ -818,8 +770,7 @@ impl InputValidator {
                 return Err(BenchmarkError::ResourceLimitExceeded {
                     resource: "metadata_bytes".to_owned(),
                     requested: total_bytes as u64,
-                    maximum:
-                        MAX_INPUT_VALIDATION_METADATA_BYTES as u64,
+                    maximum: MAX_INPUT_VALIDATION_METADATA_BYTES as u64,
                 });
             }
         }
@@ -831,39 +782,28 @@ impl InputValidator {
     // Statistical validation
     // =========================================================================
 
-    fn validate_statistics(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    fn validate_statistics(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         let statistics = &config.statistics;
 
-        validate_confidence_level(
-            statistics.confidence_level,
-        )?;
+        validate_confidence_level(statistics.confidence_level)?;
 
         if statistics.minimum_samples == 0 {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "statistics.minimum_samples".to_owned(),
-                reason:
-                    "minimum sample count must be greater than zero"
-                        .to_owned(),
+                reason: "minimum sample count must be greater than zero".to_owned(),
             });
         }
 
         if statistics.bootstrap_samples == 0 {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "statistics.bootstrap_samples".to_owned(),
-                reason:
-                    "bootstrap sample count must be greater than zero"
-                        .to_owned(),
+                reason: "bootstrap sample count must be greater than zero".to_owned(),
             });
         }
 
         self.policy
             .production_limits
-            .check_bootstrap_samples(
-                statistics.bootstrap_samples as u64
-            )
+            .check_bootstrap_samples(statistics.bootstrap_samples as u64)
             .map_err(map_limit_error)?;
 
         Ok(())
@@ -873,10 +813,7 @@ impl InputValidator {
     // Reporting validation
     // =========================================================================
 
-    fn validate_reporting(
-        &self,
-        config: &BenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    fn validate_reporting(&self, config: &BenchmarkConfig) -> BenchmarkResult<()> {
         let bytes = config.reporting.max_report_bytes as u64;
 
         self.policy
@@ -896,9 +833,11 @@ impl InputValidator {
 ///
 /// This is the primary free-function API for callers that do not need to keep
 /// a validator instance.
-pub fn validate_config(
-    config: &BenchmarkConfig,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_config(config: &BenchmarkConfig) -> BenchmarkResult<()> {
     InputValidator::production().validate(config)
 }
 
@@ -907,21 +846,28 @@ pub fn validate_config(
 /// This intentionally skips the additional global production-envelope
 /// comparison and is mainly useful for tests and tooling that needs to inspect
 /// configuration semantics independently of deployment policy.
-pub fn validate_configuration_only(
-    config: &BenchmarkConfig,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_configuration_only(config: &BenchmarkConfig) -> BenchmarkResult<()> {
     InputValidator::validate_configuration_only(config)
 }
 
 /// Validates a benchmark identity without requiring a complete configuration.
-pub fn validate_benchmark_identity(
-    identity: &BenchmarkIdentity,
-) -> BenchmarkResult<()> {
-    InputValidator::production()
-        .validate_benchmark_identity(identity)
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_benchmark_identity(identity: &BenchmarkIdentity) -> BenchmarkResult<()> {
+    InputValidator::production().validate_benchmark_identity(identity)
 }
 
 /// Validates a stable benchmark/backend/metadata identifier.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_identifier(
     field: &'static str,
     value: &str,
@@ -939,7 +885,7 @@ pub fn validate_identifier(
             field: field.to_owned(),
             value: format!("{} bytes", value.len()),
             minimum: Some("1".to_owned()),
-            maximum: Some(format!("{} bytes", maximum_bytes)),
+            maximum: Some(format!("{maximum_bytes} bytes")),
         });
     }
 
@@ -953,11 +899,7 @@ pub fn validate_identifier(
     }
 
     for byte in bytes.iter().copied() {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'-'
-            || byte == b'_')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-' || byte == b'_') {
             return Err(BenchmarkError::InvalidIdentifier {
                 field: field.to_owned(),
                 value: value.to_owned(),
@@ -969,25 +911,24 @@ pub fn validate_identifier(
 }
 
 /// Validates a metadata value independently of a complete configuration.
-pub fn validate_metadata_value(
-    value: &str,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_metadata_value(value: &str) -> BenchmarkResult<()> {
     if value.len() > MAX_METADATA_VALUE_BYTES {
         return Err(BenchmarkError::InvalidRange {
             field: "metadata.value".to_owned(),
             value: format!("{} bytes", value.len()),
             minimum: Some("0 bytes".to_owned()),
-            maximum: Some(
-                MAX_METADATA_VALUE_BYTES.to_string()
-            ),
+            maximum: Some(MAX_METADATA_VALUE_BYTES.to_string()),
         });
     }
 
     if value.as_bytes().contains(&0) {
         return Err(BenchmarkError::InvalidConfiguration {
             field: "metadata.value".to_owned(),
-            reason: "metadata values must not contain NUL bytes"
-                .to_owned(),
+            reason: "metadata values must not contain NUL bytes".to_owned(),
         });
     }
 
@@ -995,10 +936,11 @@ pub fn validate_metadata_value(
 }
 
 /// Validates a probability that must lie in the closed interval `[0, 1]`.
-pub fn validate_probability(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_probability(field: &'static str, value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
             field: field.to_owned(),
@@ -1019,16 +961,18 @@ pub fn validate_probability(
 /// Validates a confidence level.
 ///
 /// Confidence levels are strictly inside `(0, 1)`.
-pub fn validate_confidence_level(
-    value: f64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_confidence_level(value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::InvalidConfidenceLevel {
             value: value.to_string(),
         });
     }
 
-    if !(0.0..1.0).contains(&value) {
+    if value <= 0.0 || value >= 1.0 {
         return Err(BenchmarkError::InvalidConfidenceLevel {
             value: value.to_string(),
         });
@@ -1038,10 +982,11 @@ pub fn validate_confidence_level(
 }
 
 /// Validates a finite floating-point quantity.
-pub fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
     if !value.is_finite() {
         return Err(BenchmarkError::NonFiniteValue {
             field: field.to_owned(),
@@ -1053,10 +998,11 @@ pub fn validate_finite(
 }
 
 /// Validates a non-negative finite floating-point quantity.
-pub fn validate_non_negative_finite(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when `validate_finite` fails.
+pub fn validate_non_negative_finite(field: &'static str, value: f64) -> BenchmarkResult<()> {
     validate_finite(field, value)?;
 
     if value < 0.0 {
@@ -1075,14 +1021,19 @@ pub fn validate_non_negative_finite(
 ///
 /// This is deliberately an alias with semantic naming for metric/protocol
 /// code.
-pub fn validate_unit_interval(
-    field: &'static str,
-    value: f64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_unit_interval(field: &'static str, value: f64) -> BenchmarkResult<()> {
     validate_probability(field, value)
 }
 
 /// Validates an unsigned count and an optional upper bound.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_count(
     field: &'static str,
     value: u64,
@@ -1113,6 +1064,10 @@ pub fn validate_count(
 ///
 /// This is useful for quantities such as "number of errors" where zero is a
 /// legitimate result.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_non_negative_count(
     field: &'static str,
     value: u64,
@@ -1132,6 +1087,10 @@ pub fn validate_non_negative_count(
 }
 
 /// Validates that a sample count is sufficient for a requested analysis.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_sample_count(
     context: &'static str,
     required: usize,
@@ -1140,9 +1099,7 @@ pub fn validate_sample_count(
     if required == 0 {
         return Err(BenchmarkError::InvalidConfiguration {
             field: "required_samples".to_owned(),
-            reason:
-                "required sample count must be greater than zero"
-                    .to_owned(),
+            reason: "required sample count must be greater than zero".to_owned(),
         });
     }
 
@@ -1158,9 +1115,11 @@ pub fn validate_sample_count(
 }
 
 /// Validates a timeout against the production safety ceiling.
-pub fn validate_timeout_ms(
-    timeout_ms: u64,
-) -> BenchmarkResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_timeout_ms(timeout_ms: u64) -> BenchmarkResult<()> {
     BenchmarkLimits::production()
         .check_timeout_ms(timeout_ms)
         .map_err(map_limit_error)
@@ -1170,6 +1129,10 @@ pub fn validate_timeout_ms(
 ///
 /// This is useful for generators that know the concrete circuit dimensions
 /// before constructing the actual Quantum IR object.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_circuit_resources(
     qubits: usize,
     depth: usize,
@@ -1177,29 +1140,26 @@ pub fn validate_circuit_resources(
     two_qubit_gates: usize,
 ) -> BenchmarkResult<()> {
     BenchmarkLimits::production()
-        .check_circuit(
-            qubits,
-            depth,
-            gate_count,
-            two_qubit_gates,
-        )
+        .check_circuit(qubits, depth, gate_count, two_qubit_gates)
         .map_err(map_limit_error)
 }
 
 /// Validates aggregate benchmark shots without allowing arithmetic overflow.
-pub fn validate_total_shots(
-    circuits: u64,
-    shots_per_circuit: u64,
-) -> BenchmarkResult<u64> {
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+pub fn validate_total_shots(circuits: u64, shots_per_circuit: u64) -> BenchmarkResult<u64> {
     BenchmarkLimits::production()
-        .check_total_shots(
-            circuits,
-            shots_per_circuit,
-        )
+        .check_total_shots(circuits, shots_per_circuit)
         .map_err(map_limit_error)
 }
 
 /// Performs an overflow-safe product and checks it against a production limit.
+///
+/// # Errors
+///
+/// Returns a [`BenchmarkError`] when validation finds a violated invariant.
 pub fn validate_product(
     resource: &'static str,
     left: u64,
@@ -1207,12 +1167,7 @@ pub fn validate_product(
     maximum: u64,
 ) -> BenchmarkResult<u64> {
     BenchmarkLimits::production()
-        .check_product(
-            resource,
-            left,
-            right,
-            maximum,
-        )
+        .check_product(resource, left, right, maximum)
         .map_err(map_limit_error)
 }
 
@@ -1240,29 +1195,21 @@ pub const MAX_METADATA_VALUE_BYTES: usize = 4_096;
 // Internal helpers
 // =============================================================================
 
-fn check_configured_ceiling(
+fn check_configured_ceiling<C, P>(
     field: &'static str,
-    configured: usize,
-    production_maximum: usize,
-) -> BenchmarkResult<()> {
-    if configured == 0 {
-        return Err(BenchmarkError::InvalidConfiguration {
-            field: field.to_owned(),
-            reason:
-                "configured resource limits must be greater than zero"
-                    .to_owned(),
-        });
-    }
-
-    if configured > production_maximum {
-        return Err(BenchmarkError::ResourceLimitExceeded {
-            resource: field.to_owned(),
-            requested: configured as u64,
-            maximum: production_maximum as u64,
-        });
-    }
-
-    Ok(())
+    configured: C,
+    production_maximum: P,
+) -> BenchmarkResult<()>
+where
+    C: TryInto<u64>,
+    P: TryInto<u64>,
+{
+    // A value that does not fit in u64 is larger than any production ceiling.
+    check_configured_ceiling_u64(
+        field,
+        configured.try_into().unwrap_or(u64::MAX),
+        production_maximum.try_into().unwrap_or(u64::MAX),
+    )
 }
 
 fn check_configured_ceiling_u64(
@@ -1273,9 +1220,7 @@ fn check_configured_ceiling_u64(
     if configured == 0 {
         return Err(BenchmarkError::InvalidConfiguration {
             field: field.to_owned(),
-            reason:
-                "configured resource limits must be greater than zero"
-                    .to_owned(),
+            reason: "configured resource limits must be greater than zero".to_owned(),
         });
     }
 
@@ -1290,18 +1235,11 @@ fn check_configured_ceiling_u64(
     Ok(())
 }
 
-fn range_cardinality(
-    start: usize,
-    end: usize,
-    step: usize,
-) -> BenchmarkResult<usize> {
+fn range_cardinality(start: usize, end: usize, step: usize) -> BenchmarkResult<usize> {
     if start == 0 || end == 0 || step == 0 {
         return Err(BenchmarkError::InvalidRange {
             field: "dimension".to_owned(),
-            value: format!(
-                "start={}, end={}, step={}",
-                start, end, step
-            ),
+            value: format!("start={start}, end={end}, step={step}"),
             minimum: Some("all values must be non-zero".to_owned()),
             maximum: None,
         });
@@ -1310,7 +1248,7 @@ fn range_cardinality(
     if start > end {
         return Err(BenchmarkError::InvalidRange {
             field: "dimension".to_owned(),
-            value: format!("{}..{}", start, end),
+            value: format!("{start}..{end}"),
             minimum: Some("start <= end".to_owned()),
             maximum: None,
         });
@@ -1340,14 +1278,10 @@ fn range_cardinality(
 
 fn map_limit_error(error: LimitError) -> BenchmarkError {
     match error {
-        LimitError::ZeroValue { resource } => {
-            BenchmarkError::InvalidConfiguration {
-                field: resource.to_owned(),
-                reason:
-                    "resource value must be greater than zero"
-                        .to_owned(),
-            }
-        }
+        LimitError::ZeroValue { resource } => BenchmarkError::InvalidConfiguration {
+            field: resource.to_owned(),
+            reason: "resource value must be greater than zero".to_owned(),
+        },
 
         LimitError::Exceeded {
             resource,
@@ -1359,34 +1293,21 @@ fn map_limit_error(error: LimitError) -> BenchmarkError {
             maximum,
         },
 
-        LimitError::ArithmeticOverflow { resource } => {
-            BenchmarkError::NumericalOverflow {
-                operation: format!(
-                    "resource calculation for {}",
-                    resource
-                ),
-                value: None,
-            }
-        }
+        LimitError::ArithmeticOverflow { resource } => BenchmarkError::NumericalOverflow {
+            operation: format!("resource calculation for {resource}"),
+            value: None,
+        },
 
-        LimitError::InvalidTimeout { milliseconds } => {
-            BenchmarkError::InvalidRange {
-                field: "timeout_ms".to_owned(),
-                value: milliseconds.to_string(),
-                minimum: Some("1".to_owned()),
-                maximum: Some(
-                    super::super::core::limits::MAX_DURATION_MS
-                        .to_string(),
-                ),
-            }
-        }
+        LimitError::InvalidTimeout { milliseconds } => BenchmarkError::InvalidRange {
+            field: "timeout_ms".to_owned(),
+            value: milliseconds.to_string(),
+            minimum: Some("1".to_owned()),
+            maximum: Some(super::super::core::limits::MAX_DURATION_MS.to_string()),
+        },
     }
 }
 
-fn map_config_error(
-    field: &'static str,
-    error: impl fmt::Display,
-) -> BenchmarkError {
+fn map_config_error(field: &'static str, error: impl fmt::Display) -> BenchmarkError {
     BenchmarkError::InvalidConfiguration {
         field: field.to_owned(),
         reason: error.to_string(),
@@ -1402,31 +1323,29 @@ mod tests {
     use super::*;
 
     use crate::quantum::benchmarking::core::config::{
-        BenchmarkConfig,
-        DimensionRange,
-        InclusiveRange,
+        BenchmarkConfig, DimensionRange, InclusiveRange,
     };
 
     #[test]
     fn production_validator_accepts_default_configuration() {
         let config = BenchmarkConfig::default();
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_ok()
-        );
+        let r = InputValidator::production().validate(&config);
+        assert!(r.is_ok(), "{r:?}");
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn production_validator_rejects_zero_circuits() {
         let mut config = BenchmarkConfig::default();
         config.circuits = 0;
 
-        let error =
-            InputValidator::production()
-                .validate(&config)
-                .expect_err("zero circuits must be rejected");
+        let error = InputValidator::production()
+            .validate(&config)
+            .expect_err("zero circuits must be rejected");
 
         assert_eq!(
             error.kind(),
@@ -1435,37 +1354,30 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn production_validator_rejects_zero_shots() {
         let mut config = BenchmarkConfig::default();
         config.shots = 0;
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_err()
-        );
+        assert!(InputValidator::production().validate(&config).is_err());
     }
 
     #[test]
     fn production_validator_rejects_excessive_qubits() {
         let range = InclusiveRange::new(
             1,
-            super::super::super::core::limits::DEFAULT_MAX_QUBITS
-                + 1,
+            super::super::super::core::limits::DEFAULT_MAX_QUBITS + 1,
             1,
         )
-        .expect_err(
-            "the configuration-level range must reject an excessive size",
-        );
+        .expect_err("the configuration-level range must reject an excessive size");
 
         assert!(matches!(
             range,
-            super::super::super::core::config::ConfigError::DimensionLimitExceeded {
-                ..
-            }
-                | super::super::super::core::config::ConfigError::RangeTooLarge {
-                    ..
-                }
+            super::super::super::core::config::ConfigError::DimensionLimitExceeded { .. }
+                | super::super::super::core::config::ConfigError::RangeTooLarge { .. }
         ));
     }
 
@@ -1477,191 +1389,102 @@ mod tests {
 
     #[test]
     fn probability_rejects_negative() {
-        assert!(
-            validate_probability("p", -0.001).is_err()
-        );
+        assert!(validate_probability("p", -0.001).is_err());
     }
 
     #[test]
     fn probability_rejects_above_one() {
-        assert!(
-            validate_probability("p", 1.001).is_err()
-        );
+        assert!(validate_probability("p", 1.001).is_err());
     }
 
     #[test]
     fn probability_rejects_nan() {
-        assert!(
-            validate_probability("p", f64::NAN).is_err()
-        );
+        assert!(validate_probability("p", f64::NAN).is_err());
     }
 
     #[test]
     fn probability_rejects_infinity() {
-        assert!(
-            validate_probability("p", f64::INFINITY).is_err()
-        );
+        assert!(validate_probability("p", f64::INFINITY).is_err());
     }
 
     #[test]
     fn confidence_requires_open_unit_interval() {
-        assert!(
-            validate_confidence_level(0.95).is_ok()
-        );
+        assert!(validate_confidence_level(0.95).is_ok());
 
-        assert!(
-            validate_confidence_level(0.0).is_err()
-        );
+        assert!(validate_confidence_level(0.0).is_err());
 
-        assert!(
-            validate_confidence_level(1.0).is_err()
-        );
+        assert!(validate_confidence_level(1.0).is_err());
     }
 
     #[test]
     fn identifiers_are_lowercase_machine_identifiers() {
-        assert!(
-            validate_identifier(
-                "benchmark",
-                "quantum_volume",
-                MAX_BENCHMARK_IDENTIFIER_BYTES,
-            )
-            .is_ok()
-        );
+        assert!(validate_identifier(
+            "benchmark",
+            "quantum_volume",
+            MAX_BENCHMARK_IDENTIFIER_BYTES,
+        )
+        .is_ok());
 
         assert!(
-            validate_identifier(
-                "benchmark",
-                "QuantumVolume",
-                MAX_BENCHMARK_IDENTIFIER_BYTES,
-            )
-            .is_err()
+            validate_identifier("benchmark", "QuantumVolume", MAX_BENCHMARK_IDENTIFIER_BYTES,)
+                .is_err()
         );
 
-        assert!(
-            validate_identifier(
-                "benchmark",
-                "quantum.volume",
-                MAX_BENCHMARK_IDENTIFIER_BYTES,
-            )
-            .is_err()
-        );
+        assert!(validate_identifier(
+            "benchmark",
+            "quantum.volume",
+            MAX_BENCHMARK_IDENTIFIER_BYTES,
+        )
+        .is_err());
     }
 
     #[test]
     fn metadata_rejects_nul() {
-        assert!(
-            validate_metadata_value("abc\0def")
-                .is_err()
-        );
+        assert!(validate_metadata_value("abc\0def").is_err());
     }
 
     #[test]
     fn metadata_accepts_empty_value() {
-        assert!(
-            validate_metadata_value("").is_ok()
-        );
+        assert!(validate_metadata_value("").is_ok());
     }
 
     #[test]
     fn sample_count_requires_enough_observations() {
-        assert!(
-            validate_sample_count(
-                "test",
-                10,
-                10,
-            )
-            .is_ok()
-        );
+        assert!(validate_sample_count("test", 10, 10,).is_ok());
 
-        assert!(
-            validate_sample_count(
-                "test",
-                10,
-                9,
-            )
-            .is_err()
-        );
+        assert!(validate_sample_count("test", 10, 9,).is_err());
     }
 
     #[test]
     fn total_shots_is_overflow_safe() {
-        assert!(
-            validate_total_shots(
-                1_000,
-                1_000,
-            )
-            .is_ok()
-        );
+        assert!(validate_total_shots(1_000, 1_000,).is_ok());
 
-        assert!(
-            validate_total_shots(
-                u64::MAX,
-                2,
-            )
-            .is_err()
-        );
+        assert!(validate_total_shots(u64::MAX, 2,).is_err());
     }
 
     #[test]
     fn product_is_limit_checked() {
         assert_eq!(
-            validate_product(
-                "test",
-                10,
-                10,
-                100,
-            )
-            .expect("100 is within the limit"),
+            validate_product("test", 10, 10, 100,).expect("100 is within the limit"),
             100
         );
 
-        assert!(
-            validate_product(
-                "test",
-                10,
-                11,
-                100,
-            )
-            .is_err()
-        );
+        assert!(validate_product("test", 10, 11, 100,).is_err());
     }
 
     #[test]
     fn circuit_resources_are_checked_before_generation() {
-        assert!(
-            validate_circuit_resources(
-                10,
-                100,
-                1_000,
-                100,
-            )
-            .is_ok()
-        );
+        assert!(validate_circuit_resources(10, 100, 1_000, 100,).is_ok());
 
-        assert!(
-            validate_circuit_resources(
-                10,
-                100,
-                100,
-                101,
-            )
-            .is_err()
-        );
+        assert!(validate_circuit_resources(10, 100, 100, 101,).is_err());
     }
 
     #[test]
     fn timeout_is_checked_against_global_limit() {
-        assert!(
-            validate_timeout_ms(1_000).is_ok()
-        );
+        assert!(validate_timeout_ms(1_000).is_ok());
 
         assert!(
-            validate_timeout_ms(
-                super::super::super::core::limits::MAX_DURATION_MS
-                    + 1
-            )
-            .is_err()
+            validate_timeout_ms(super::super::super::core::limits::MAX_DURATION_MS + 1).is_err()
         );
     }
 
@@ -1669,136 +1492,91 @@ mod tests {
     fn explicit_dimensions_must_be_increasing() {
         let config = BenchmarkConfig::default();
 
-        let invalid =
-            DimensionRange::explicit(vec![1, 3, 2]);
+        let invalid = DimensionRange::explicit(vec![1, 3, 2]);
 
         assert!(invalid.is_err());
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_ok()
-        );
+        assert!(InputValidator::production().validate(&config).is_ok());
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn plan_only_permission_requires_plan_only_mode() {
         let mut config = BenchmarkConfig::default();
 
-        config.execution_permission =
-            ExecutionPermission::PlanOnly;
+        config.execution_permission = ExecutionPermission::PlanOnly;
 
-        config.execution_mode =
-            ExecutionMode::Simulator;
+        config.execution_mode = ExecutionMode::Simulator;
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_err()
-        );
+        assert!(InputValidator::production().validate(&config).is_err());
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn non_qpu_permission_rejects_qpu_mode() {
         let mut config = BenchmarkConfig::default();
 
-        config.execution_permission =
-            ExecutionPermission::NonQpuOnly;
+        config.execution_permission = ExecutionPermission::NonQpuOnly;
 
-        config.execution_mode =
-            ExecutionMode::Qpu;
+        config.execution_mode = ExecutionMode::Qpu;
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_err()
-        );
+        assert!(InputValidator::production().validate(&config).is_err());
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn qpu_permission_allows_qpu_mode_at_input_boundary() {
         let mut config = BenchmarkConfig::default();
 
-        config.execution_permission =
-            ExecutionPermission::AllowQpu;
+        config.execution_permission = ExecutionPermission::AllowQpu;
 
-        config.execution_mode =
-            ExecutionMode::Qpu;
+        config.execution_mode = ExecutionMode::Qpu;
 
-        assert!(
-            InputValidator::production()
-                .validate(&config)
-                .is_ok()
-        );
+        assert!(InputValidator::production().validate(&config).is_ok());
     }
 
     #[test]
     fn named_backend_must_use_stable_identifier_syntax() {
-        let valid =
-            BackendSelection::named("local_simulator");
+        let valid = BackendSelection::named("local_simulator");
 
         assert!(valid.is_ok());
 
-        let invalid =
-            BackendSelection::named("Local Simulator");
+        let invalid = BackendSelection::named("Local Simulator");
 
         assert!(invalid.is_err());
     }
 
     #[test]
     fn non_negative_count_allows_zero() {
-        assert!(
-            validate_non_negative_count(
-                "errors",
-                0,
-                Some(100),
-            )
-            .is_ok()
-        );
+        assert!(validate_non_negative_count("errors", 0, Some(100),).is_ok());
     }
 
     #[test]
     fn positive_count_rejects_zero() {
-        assert!(
-            validate_count(
-                "shots",
-                0,
-                Some(100),
-            )
-            .is_err()
-        );
+        assert!(validate_count("shots", 0, Some(100),).is_err());
     }
 
     #[test]
     fn finite_validation_rejects_nan() {
-        assert!(
-            validate_finite(
-                "metric",
-                f64::NAN,
-            )
-            .is_err()
-        );
+        assert!(validate_finite("metric", f64::NAN,).is_err());
     }
 
     #[test]
     fn non_negative_finite_rejects_negative() {
-        assert!(
-            validate_non_negative_finite(
-                "duration",
-                -1.0,
-            )
-            .is_err()
-        );
+        assert!(validate_non_negative_finite("duration", -1.0,).is_err());
     }
 
     #[test]
     fn non_negative_finite_accepts_zero() {
-        assert!(
-            validate_non_negative_finite(
-                "duration",
-                0.0,
-            )
-            .is_ok()
-        );
+        assert!(validate_non_negative_finite("duration", 0.0,).is_ok());
     }
 }

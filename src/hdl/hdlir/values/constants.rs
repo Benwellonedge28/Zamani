@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -95,10 +94,7 @@ use core::fmt;
 
 use crate::hdl::values::four_state::LogicState;
 
-use super::super::types::logic::{
-    LogicStateModel,
-    LogicType,
-};
+use super::super::types::logic::LogicType;
 
 /// A concrete logic bit vector with an associated HDLIR logic type.
 ///
@@ -128,7 +124,7 @@ pub enum ConstantValue {
     Logic(LogicConstant),
 
     /// An ordered aggregate of nested constant values.
-    Aggregate(Vec<ConstantValue>),
+    Aggregate(Vec<Self>),
 
     /// A UTF-8 text constant.
     Text(String),
@@ -196,11 +192,8 @@ pub enum ConstantError {
 impl fmt::Display for ConstantError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::SymbolicWidth => {
-                formatter.write_str(
-                    "cannot validate a concrete logic constant against a symbolic width",
-                )
-            }
+            Self::SymbolicWidth => formatter
+                .write_str("cannot validate a concrete logic constant against a symbolic width"),
             Self::WidthMismatch { expected, actual } => {
                 write!(
                     formatter,
@@ -208,14 +201,10 @@ impl fmt::Display for ConstantError {
                 )
             }
             Self::UnknownStateNotAllowed => {
-                formatter.write_str(
-                    "the logic type does not permit the unknown state",
-                )
+                formatter.write_str("the logic type does not permit the unknown state")
             }
             Self::HighImpedanceNotAllowed => {
-                formatter.write_str(
-                    "the logic type does not permit the high-impedance state",
-                )
+                formatter.write_str("the logic type does not permit the high-impedance state")
             }
             Self::InvalidLogicCharacter {
                 character,
@@ -227,10 +216,7 @@ impl fmt::Display for ConstantError {
                 )
             }
             Self::NumericValueDoesNotFit { width } => {
-                write!(
-                    formatter,
-                    "numeric value does not fit in {width} bits"
-                )
+                write!(formatter, "numeric value does not fit in {width} bits")
             }
             Self::WidthBudgetExceeded { requested, budget } => {
                 write!(
@@ -245,9 +231,7 @@ impl fmt::Display for ConstantError {
                 )
             }
             Self::AllocationFailed => {
-                formatter.write_str(
-                    "unable to reserve storage for the requested logic constant",
-                )
+                formatter.write_str("unable to reserve storage for the requested logic constant")
             }
         }
     }
@@ -270,18 +254,11 @@ impl LogicConstant {
     ///
     /// Returns an error for symbolic widths, width mismatches, or states
     /// that the selected type cannot represent.
-    pub fn new(
-        ty: LogicType,
-        bits: Vec<LogicState>,
-    ) -> Result<Self, ConstantError> {
-        let width = ty
-            .width()
-            .as_known()
-            .ok_or(ConstantError::SymbolicWidth)?;
+    pub fn new(ty: LogicType, bits: Vec<LogicState>) -> Result<Self, ConstantError> {
+        let width = ty.width().as_known().ok_or(ConstantError::SymbolicWidth)?;
 
-        let actual = u128::try_from(bits.len()).map_err(|_| {
-            ConstantError::WidthNotRepresentableOnHost { width }
-        })?;
+        let actual = u128::try_from(bits.len())
+            .map_err(|_| ConstantError::WidthNotRepresentableOnHost { width })?;
 
         if width != actual {
             return Err(ConstantError::WidthMismatch {
@@ -292,16 +269,16 @@ impl LogicConstant {
 
         for state in &bits {
             match state {
-                LogicState::Zero | LogicState::One => {}
                 LogicState::Unknown if !ty.state_model().supports_unknown() => {
                     return Err(ConstantError::UnknownStateNotAllowed);
                 }
-                LogicState::HighImpedance
-                    if !ty.state_model().supports_high_impedance() =>
-                {
+                LogicState::HighImpedance if !ty.state_model().supports_high_impedance() => {
                     return Err(ConstantError::HighImpedanceNotAllowed);
                 }
-                LogicState::Unknown | LogicState::HighImpedance => {}
+                LogicState::Zero
+                | LogicState::One
+                | LogicState::Unknown
+                | LogicState::HighImpedance => {}
             }
         }
 
@@ -320,10 +297,7 @@ impl LogicConstant {
     /// Returns an error if the text contains an invalid character, its
     /// length differs from the concrete type width, or the selected type
     /// cannot represent one of its logic states.
-    pub fn from_msb_text(
-        ty: LogicType,
-        text: &str,
-    ) -> Result<Self, ConstantError> {
+    pub fn from_msb_text(ty: LogicType, text: &str) -> Result<Self, ConstantError> {
         let mut bits = Vec::new();
 
         bits.try_reserve_exact(text.chars().count())
@@ -378,10 +352,7 @@ impl LogicConstant {
             });
         }
 
-        let width = ty
-            .width()
-            .as_known()
-            .ok_or(ConstantError::SymbolicWidth)?;
+        let width = ty.width().as_known().ok_or(ConstantError::SymbolicWidth)?;
 
         if width > max_bits as u128 {
             return Err(ConstantError::WidthBudgetExceeded {
@@ -391,11 +362,9 @@ impl LogicConstant {
         }
 
         let width_usize = usize::try_from(width)
-            .map_err(|_| ConstantError::WidthNotRepresentableOnHost {
-                width,
-            })?;
+            .map_err(|_| ConstantError::WidthNotRepresentableOnHost { width })?;
 
-        if width < u128::BITS as u128 && (value >> width) != 0 {
+        if width < u128::from(u128::BITS) && (value >> width) != 0 {
             return Err(ConstantError::NumericValueDoesNotFit { width });
         }
 
@@ -405,9 +374,7 @@ impl LogicConstant {
             .map_err(|_| ConstantError::AllocationFailed)?;
 
         for index in 0..width_usize {
-            let state = if index < u128::BITS as usize
-                && ((value >> index) & 1) != 0
-            {
+            let state = if index < u128::BITS as usize && ((value >> index) & 1) != 0 {
                 LogicState::One
             } else {
                 LogicState::Zero
@@ -436,7 +403,7 @@ impl LogicConstant {
     /// This is the length of the stored bit pattern, not an estimate of
     /// physical storage or a target resource allocation.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.bits.len()
     }
 
@@ -463,7 +430,7 @@ impl ConstantValue {
     /// Element count and element types are checked against the declared
     /// aggregate type by the relevant verifier, not by this constructor.
     #[must_use]
-    pub fn aggregate(elements: Vec<ConstantValue>) -> Self {
+    pub const fn aggregate(elements: Vec<Self>) -> Self {
         Self::Aggregate(elements)
     }
 
@@ -484,7 +451,7 @@ impl ConstantValue {
 
     /// Return the aggregate elements, if this is an aggregate value.
     #[must_use]
-    pub fn as_aggregate(&self) -> Option<&[ConstantValue]> {
+    pub fn as_aggregate(&self) -> Option<&[Self]> {
         match self {
             Self::Aggregate(elements) => Some(elements),
             Self::Logic(_) | Self::Text(_) => None,
@@ -505,9 +472,8 @@ impl ConstantValue {
 mod tests {
     use super::*;
     use crate::hdl::hdlir::types::bit_width::BitWidth;
-    use crate::hdl::hdlir::types::logic::{
-        LogicSignedness,
-    };
+    use crate::hdl::hdlir::types::logic::LogicSignedness;
+    use crate::hdl::hdlir::types::logic::LogicStateModel;
 
     fn four_state_vector(width: u128) -> LogicType {
         LogicType::vector(
@@ -520,11 +486,8 @@ mod tests {
 
     #[test]
     fn parses_and_formats_msb_first_without_losing_states() {
-        let value = LogicConstant::from_msb_text(
-            four_state_vector(4),
-            "10xz",
-        )
-        .expect("four-state vector should be valid");
+        let value = LogicConstant::from_msb_text(four_state_vector(4), "10xz")
+            .expect("four-state vector should be valid");
 
         assert_eq!(value.to_msb_text(), "10xz");
         assert_eq!(value.width(), 4);
@@ -541,8 +504,7 @@ mod tests {
 
     #[test]
     fn rejects_width_mismatch_instead_of_truncating() {
-        let result =
-            LogicConstant::from_msb_text(four_state_vector(4), "101");
+        let result = LogicConstant::from_msb_text(four_state_vector(4), "101");
 
         assert!(matches!(
             result,
@@ -555,19 +517,14 @@ mod tests {
 
     #[test]
     fn rejects_unknown_state_for_two_state_type() {
-        let result =
-            LogicConstant::from_msb_text(LogicType::bit(), "x");
+        let result = LogicConstant::from_msb_text(LogicType::bit(), "x");
 
-        assert_eq!(
-            result,
-            Err(ConstantError::UnknownStateNotAllowed)
-        );
+        assert_eq!(result, Err(ConstantError::UnknownStateNotAllowed));
     }
 
     #[test]
     fn rejects_invalid_logic_character() {
-        let result =
-            LogicConstant::from_msb_text(four_state_vector(1), "2");
+        let result = LogicConstant::from_msb_text(four_state_vector(1), "2");
 
         assert!(matches!(
             result,
@@ -580,23 +537,15 @@ mod tests {
 
     #[test]
     fn numeric_constructor_preserves_exact_unsigned_value() {
-        let value = LogicConstant::from_unsigned_with_budget(
-            four_state_vector(8),
-            0b1010_0101,
-            8,
-        )
-        .expect("value fits in eight bits");
+        let value = LogicConstant::from_unsigned_with_budget(four_state_vector(8), 0b1010_0101, 8)
+            .expect("value fits in eight bits");
 
         assert_eq!(value.to_msb_text(), "10100101");
     }
 
     #[test]
     fn numeric_constructor_reports_budget_exhaustion() {
-        let result = LogicConstant::from_unsigned_with_budget(
-            four_state_vector(8),
-            1,
-            4,
-        );
+        let result = LogicConstant::from_unsigned_with_budget(four_state_vector(8), 1, 4);
 
         assert!(matches!(
             result,

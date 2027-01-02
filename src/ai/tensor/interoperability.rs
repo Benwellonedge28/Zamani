@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -120,19 +119,9 @@ use core::fmt;
 
 use crate::ai::tensor::dtypes::DType;
 use crate::ai::tensor::layouts::TensorLayout;
-use crate::classical::collections::array::{
-    ClassicalArrayShape,
-    ClassicalArrayStorageKind,
-};
-use crate::classical::collections::tensor::{
-    ClassicalTensor,
-    ClassicalTensorError,
-};
-use crate::frontend::semantic::domains::ai::{
-    AiOrigin,
-    DimensionExpr,
-    TensorShape,
-};
+use crate::classical::collections::array::{ClassicalArrayShape, ClassicalArrayStorageKind};
+use crate::classical::collections::tensor::{ClassicalTensor, ClassicalTensorError};
+use crate::frontend::semantic::domains::ai::{AiOrigin, DimensionExpr, TensorShape};
 
 // ============================================================================
 // REPRESENTATION IDENTITY
@@ -202,12 +191,7 @@ pub struct TensorDescriptor {
 impl TensorDescriptor {
     /// Constructs a tensor descriptor without allocating tensor elements.
     #[must_use]
-    pub fn new(
-        shape: TensorShape,
-        dtype: DType,
-        layout: TensorLayout,
-        origin: AiOrigin,
-    ) -> Self {
+    pub fn new(shape: TensorShape, dtype: DType, layout: TensorLayout, origin: AiOrigin) -> Self {
         Self {
             shape,
             dtype,
@@ -312,20 +296,13 @@ pub enum InteroperabilityError {
 
     /// The requested conversion would discard information under a
     /// lossless conversion policy.
-    InformationLoss {
-        properties: Vec<LostTensorProperty>,
-    },
+    InformationLoss { properties: Vec<LostTensorProperty> },
 
     /// A symbolic dimension has not been resolved.
-    UnresolvedDimension {
-        axis: usize,
-    },
+    UnresolvedDimension { axis: usize },
 
     /// A dimension cannot be represented by the destination's integer type.
-    DimensionNotRepresentable {
-        axis: usize,
-        value: u128,
-    },
+    DimensionNotRepresentable { axis: usize, value: u128 },
 
     /// The destination representation cannot represent scalar tensors.
     ScalarNotRepresentable,
@@ -345,17 +322,13 @@ pub enum InteroperabilityError {
 
     /// The supplied dimension resolver established that a dimension
     /// is invalid.
-    InvalidDimension {
-        axis: usize,
-    },
+    InvalidDimension { axis: usize },
 
     /// An adapter or metadata collection could not reserve memory.
     AllocationFailure,
 
     /// A destination rejected a conversion.
-    AdapterFailure {
-        message: String,
-    },
+    AdapterFailure { message: String },
 
     /// The canonical classical tensor implementation rejected an operation.
     ClassicalTensor(ClassicalTensorError),
@@ -383,10 +356,7 @@ impl fmt::Display for InteroperabilityError {
             }
 
             Self::UnresolvedDimension { axis } => {
-                write!(
-                    formatter,
-                    "tensor dimension at axis {axis} is unresolved"
-                )
+                write!(formatter, "tensor dimension at axis {axis} is unresolved")
             }
 
             Self::DimensionNotRepresentable { axis, value } => {
@@ -397,12 +367,10 @@ impl fmt::Display for InteroperabilityError {
                 )
             }
 
-            Self::ScalarNotRepresentable => {
-                formatter.write_str(
-                    "the destination tensor representation does not support \
-                     rank-zero scalar shapes"
-                )
-            }
+            Self::ScalarNotRepresentable => formatter.write_str(
+                "the destination tensor representation does not support \
+                     rank-zero scalar shapes",
+            ),
 
             Self::ShapeMismatch {
                 expected_rank,
@@ -428,20 +396,18 @@ impl fmt::Display for InteroperabilityError {
             }
 
             Self::InvalidDimension { axis } => {
-                write!(
-                    formatter,
-                    "tensor dimension at axis {axis} is invalid"
-                )
+                write!(formatter, "tensor dimension at axis {axis} is invalid")
             }
 
             Self::AllocationFailure => {
-                formatter.write_str(
-                    "unable to reserve memory for tensor interoperability metadata"
-                )
+                formatter.write_str("unable to reserve memory for tensor interoperability metadata")
             }
 
             Self::AdapterFailure { message } => {
-                write!(formatter, "tensor interoperability adapter failed: {message}")
+                write!(
+                    formatter,
+                    "tensor interoperability adapter failed: {message}"
+                )
             }
 
             Self::ClassicalTensor(error) => {
@@ -492,10 +458,7 @@ pub enum InteropDimensionKnowledge {
 /// competing symbolic evaluator.
 pub trait InteropDimensionResolver {
     /// Resolves the supplied canonical dimension expression.
-    fn resolve(
-        &self,
-        expression: &DimensionExpr,
-    ) -> InteropDimensionKnowledge;
+    fn resolve(&self, expression: &DimensionExpr) -> InteropDimensionKnowledge;
 }
 
 // ============================================================================
@@ -532,34 +495,23 @@ where
             InteropDimensionKnowledge::Known(value) => value,
 
             InteropDimensionKnowledge::Unknown => {
-                return Err(
-                    InteroperabilityError::UnresolvedDimension { axis },
-                );
+                return Err(InteroperabilityError::UnresolvedDimension { axis });
             }
 
             InteropDimensionKnowledge::Invalid => {
-                return Err(
-                    InteroperabilityError::InvalidDimension { axis },
-                );
+                return Err(InteroperabilityError::InvalidDimension { axis });
             }
         };
 
-        let dimension = usize::try_from(value).map_err(|_| {
-            InteroperabilityError::DimensionNotRepresentable {
-                axis,
-                value,
-            }
-        })?;
+        let dimension = usize::try_from(value)
+            .map_err(|_| InteroperabilityError::DimensionNotRepresentable { axis, value })?;
 
         dimensions.push(dimension);
     }
 
-    ClassicalArrayShape::new(dimensions)
-        .map_err(|error| {
-            InteroperabilityError::AdapterFailure {
-                message: error.to_string(),
-            }
-        })
+    ClassicalArrayShape::new(dimensions).map_err(|error| InteroperabilityError::AdapterFailure {
+        message: error.to_string(),
+    })
 }
 
 /// Converts a concrete classical shape into the canonical semantic shape.
@@ -614,15 +566,11 @@ where
             InteropDimensionKnowledge::Known(value) => value,
 
             InteropDimensionKnowledge::Unknown => {
-                return Err(
-                    InteroperabilityError::UnresolvedDimension { axis },
-                );
+                return Err(InteroperabilityError::UnresolvedDimension { axis });
             }
 
             InteropDimensionKnowledge::Invalid => {
-                return Err(
-                    InteroperabilityError::InvalidDimension { axis },
-                );
+                return Err(InteroperabilityError::InvalidDimension { axis });
             }
         };
 
@@ -663,10 +611,7 @@ impl<'a, T> ClassicalTensorView<'a, T> {
     {
         validate_classical_tensor(tensor, descriptor, resolver)?;
 
-        Ok(Self {
-            tensor,
-            descriptor,
-        })
+        Ok(Self { tensor, descriptor })
     }
 
     /// Returns the canonical classical tensor.
@@ -740,10 +685,7 @@ pub struct TensorConversionRequest {
 impl TensorConversionRequest {
     /// Creates a conversion request.
     #[must_use]
-    pub fn new(
-        destination: TensorRepresentationId,
-        fidelity: ConversionFidelity,
-    ) -> Self {
+    pub fn new(destination: TensorRepresentationId, fidelity: ConversionFidelity) -> Self {
         Self {
             destination,
             fidelity,
@@ -758,9 +700,7 @@ pub fn validate_conversion_report(
     report: &ConversionReport,
     fidelity: ConversionFidelity,
 ) -> Result<(), InteroperabilityError> {
-    if fidelity == ConversionFidelity::Lossless
-        && !report.is_lossless()
-    {
+    if fidelity == ConversionFidelity::Lossless && !report.is_lossless() {
         return Err(InteroperabilityError::InformationLoss {
             properties: report.lost_properties.clone(),
         });
@@ -780,14 +720,9 @@ mod tests {
     struct TestResolver;
 
     impl InteropDimensionResolver for TestResolver {
-        fn resolve(
-            &self,
-            expression: &DimensionExpr,
-        ) -> InteropDimensionKnowledge {
+        fn resolve(&self, expression: &DimensionExpr) -> InteropDimensionKnowledge {
             match expression {
-                DimensionExpr::Constant(value) => {
-                    InteropDimensionKnowledge::Known(*value)
-                }
+                DimensionExpr::Constant(value) => InteropDimensionKnowledge::Known(*value),
 
                 _ => InteropDimensionKnowledge::Unknown,
             }
@@ -805,31 +740,23 @@ mod tests {
 
     #[test]
     fn concrete_shape_converts_to_classical_shape() {
-        let shape = TensorShape::new(vec![
-            DimensionExpr::Constant(3),
-            DimensionExpr::Constant(5),
-        ]);
+        let shape = TensorShape::new(vec![DimensionExpr::Constant(3), DimensionExpr::Constant(5)]);
 
-        let converted = to_classical_shape(&shape, &TestResolver)
-            .expect("concrete dimensions should convert");
+        let converted =
+            to_classical_shape(&shape, &TestResolver).expect("concrete dimensions should convert");
 
         assert_eq!(converted.dimensions(), &[3, 5]);
     }
 
     #[test]
     fn classical_shape_converts_to_canonical_shape() {
-        let shape = ClassicalArrayShape::new(vec![3, 5])
-            .expect("non-scalar classical shape");
+        let shape = ClassicalArrayShape::new(vec![3, 5]).expect("non-scalar classical shape");
 
-        let converted = from_classical_shape(&shape)
-            .expect("classical dimensions should convert");
+        let converted = from_classical_shape(&shape).expect("classical dimensions should convert");
 
         assert_eq!(
             converted.dimensions,
-            vec![
-                DimensionExpr::Constant(3),
-                DimensionExpr::Constant(5),
-            ]
+            vec![DimensionExpr::Constant(3), DimensionExpr::Constant(5),]
         );
     }
 
@@ -847,20 +774,15 @@ mod tests {
 
     #[test]
     fn unresolved_dimensions_are_rejected() {
-        let shape = TensorShape::new(vec![
-            DimensionExpr::Symbol(
-                crate::frontend::semantic::domains::ai::AiId::new("batch")
-                    .expect("valid identity"),
-            ),
-        ]);
+        let shape = TensorShape::new(vec![DimensionExpr::Symbol(
+            crate::frontend::semantic::domains::ai::AiId::new("batch").expect("valid identity"),
+        )]);
 
         let result = to_classical_shape(&shape, &TestResolver);
 
         assert!(matches!(
             result,
-            Err(InteroperabilityError::UnresolvedDimension {
-                axis: 0
-            })
+            Err(InteroperabilityError::UnresolvedDimension { axis: 0 })
         ));
     }
 
@@ -876,16 +798,11 @@ mod tests {
     fn lossless_conversion_rejects_metadata_loss() {
         let report = ConversionReport {
             lost_properties: vec![LostTensorProperty::Layout],
-            explanations: vec![
-                "destination does not preserve logical layout".to_owned(),
-            ],
+            explanations: vec!["destination does not preserve logical layout".to_owned()],
         };
 
         assert!(matches!(
-            validate_conversion_report(
-                &report,
-                ConversionFidelity::Lossless
-            ),
+            validate_conversion_report(&report, ConversionFidelity::Lossless),
             Err(InteroperabilityError::InformationLoss { .. })
         ));
     }
@@ -898,31 +815,21 @@ mod tests {
         };
 
         assert!(
-            validate_conversion_report(
-                &report,
-                ConversionFidelity::AllowDeclaredMetadataLoss
-            )
-            .is_ok()
+            validate_conversion_report(&report, ConversionFidelity::AllowDeclaredMetadataLoss)
+                .is_ok()
         );
     }
 
     #[test]
     fn representation_identity_rejects_empty_values() {
-        assert!(
-            TensorRepresentationId::new("").is_err()
-        );
+        assert!(TensorRepresentationId::new("").is_err());
     }
 
     #[test]
     fn representation_identity_preserves_extension_names() {
-        let identity = TensorRepresentationId::new(
-            "org.example.tensor.custom",
-        )
-        .expect("valid extension identity");
+        let identity = TensorRepresentationId::new("org.example.tensor.custom")
+            .expect("valid extension identity");
 
-        assert_eq!(
-            identity.as_str(),
-            "org.example.tensor.custom"
-        );
+        assert_eq!(identity.as_str(), "org.example.tensor.custom");
     }
 }

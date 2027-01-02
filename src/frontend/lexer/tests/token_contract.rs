@@ -2,7 +2,7 @@
 
 //! Contract tests for the canonical Zamani frontend token model.
 //!
-//! File: src/frontend/lexer/tests/token_contract.rs
+//! File: `src/frontend/lexer/tests/token_contract.rs`
 //! Edition: Rust 2021
 //! Minimum Rust version: 1.97
 //! Safety: Safe Rust only.
@@ -80,11 +80,7 @@ fn span(start: usize, end: usize) -> Span {
 fn borrowed_token_preserves_exact_source_spelling() {
     let source = "quantum_register";
 
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        source,
-        span(0, source.len()),
-    );
+    let token = Token::borrowed(TokenKind::Identifier, source, span(0, source.len()));
 
     assert_eq!(token.kind(), TokenKind::Identifier);
     assert_eq!(token.lexeme(), source);
@@ -124,11 +120,7 @@ fn owned_token_preserves_generated_spelling() {
 fn generic_constructor_preserves_borrowed_lexemes() {
     let source = "custom_operation";
 
-    let token = Token::new(
-        TokenKind::Identifier,
-        source,
-        span(0, source.len()),
-    );
+    let token = Token::new(TokenKind::Identifier, source, span(0, source.len()));
 
     assert_eq!(token.lexeme(), source);
     assert!(token.borrows_source());
@@ -151,10 +143,7 @@ fn synthetic_eof_has_an_empty_lexeme_and_zero_width_span() {
 
 #[test]
 fn synthetic_non_eof_tokens_are_not_mistaken_for_eof() {
-    let token = Token::synthetic(
-        TokenKind::Invalid,
-        Span::default(),
-    );
+    let token = Token::synthetic(TokenKind::Invalid, Span::default());
 
     assert!(!token.is_eof());
     assert!(token.has_empty_lexeme());
@@ -166,12 +155,8 @@ fn token_channel_changes_do_not_change_token_identity() {
     let source = "documentation";
     let original_span = span(0, source.len());
 
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        source,
-        original_span,
-    )
-    .with_channel(TokenChannel::Documentation);
+    let token = Token::borrowed(TokenKind::Identifier, source, original_span)
+        .with_channel(TokenChannel::Documentation);
 
     assert_eq!(token.kind(), TokenKind::Identifier);
     assert_eq!(token.lexeme(), source);
@@ -186,11 +171,7 @@ fn mutable_channel_update_preserves_kind_lexeme_and_span() {
     let source = "retained_comment";
     let original_span = span(0, source.len());
 
-    let mut token = Token::borrowed(
-        TokenKind::Identifier,
-        source,
-        original_span,
-    );
+    let mut token = Token::borrowed(TokenKind::Identifier, source, original_span);
 
     token.set_channel(TokenChannel::Trivia);
 
@@ -205,26 +186,16 @@ fn all_declared_channels_have_consistent_predicates() {
     let cases = [
         (TokenChannel::Default, true, false, false, false),
         (TokenChannel::Trivia, false, true, false, false),
-        (
-            TokenChannel::Documentation,
-            false,
-            false,
-            true,
-            false,
-        ),
+        (TokenChannel::Documentation, false, false, true, false),
         (TokenChannel::Error, false, false, false, true),
     ];
 
     for (channel, is_default, is_trivia, is_documentation, is_error) in cases {
-        let token = Token::synthetic(TokenKind::Identifier, Span::default())
-            .with_channel(channel);
+        let token = Token::synthetic(TokenKind::Identifier, Span::default()).with_channel(channel);
 
         assert_eq!(token.is_default_channel(), is_default);
         assert_eq!(token.is_trivia_channel(), is_trivia);
-        assert_eq!(
-            token.is_documentation_channel(),
-            is_documentation
-        );
+        assert_eq!(token.is_documentation_channel(), is_documentation);
         assert_eq!(token.is_error_channel(), is_error);
         assert_eq!(token.channel(), channel);
     }
@@ -235,16 +206,9 @@ fn token_span_uses_half_open_utf8_byte_ranges() {
     let source = "aλ界";
 
     // UTF-8 widths: 'a' = 1 byte, 'λ' = 2 bytes, '界' = 3 bytes.
-    let token_span = Span::new(
-        CursorPosition::new(1, 1, 2),
-        CursorPosition::new(3, 1, 3),
-    );
+    let token_span = Span::new(CursorPosition::new(1, 1, 2), CursorPosition::new(3, 1, 3));
 
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        &source[1..3],
-        token_span,
-    );
+    let token = Token::borrowed(TokenKind::Identifier, &source[1..3], token_span);
 
     assert_eq!(token.lexeme(), "λ");
     assert_eq!(token.span().byte_range(), 1..3);
@@ -254,11 +218,7 @@ fn token_span_uses_half_open_utf8_byte_ranges() {
 
 #[test]
 fn empty_spelling_does_not_implicitly_mean_eof() {
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        "",
-        Span::default(),
-    );
+    let token = Token::borrowed(TokenKind::Identifier, "", Span::default());
 
     assert!(token.has_empty_lexeme());
     assert!(!token.is_eof());
@@ -270,12 +230,8 @@ fn owned_conversion_preserves_the_complete_token_contract() {
     let source = String::from("quantum");
     let original_span = span(0, source.len());
 
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        source.as_str(),
-        original_span,
-    )
-    .with_channel(TokenChannel::Default);
+    let token = Token::borrowed(TokenKind::Identifier, source.as_str(), original_span)
+        .with_channel(TokenChannel::Default);
 
     let owned = token.into_owned();
 
@@ -301,36 +257,16 @@ fn consuming_a_token_can_extract_its_lexeme() {
 fn token_equality_includes_kind_lexeme_span_and_channel() {
     let first_span = span(0, 4);
 
-    let first = Token::borrowed(
-        TokenKind::Identifier,
-        "name",
-        first_span,
-    );
+    let first = Token::borrowed(TokenKind::Identifier, "name", first_span);
 
-    let same = Token::borrowed(
-        TokenKind::Identifier,
-        "name",
-        first_span,
-    );
+    let same = Token::borrowed(TokenKind::Identifier, "name", first_span);
 
-    let different_kind = Token::borrowed(
-        TokenKind::StringLiteral,
-        "name",
-        first_span,
-    );
+    let different_kind = Token::borrowed(TokenKind::StringLiteral, "name", first_span);
 
-    let different_span = Token::borrowed(
-        TokenKind::Identifier,
-        "name",
-        span(1, 5),
-    );
+    let different_span = Token::borrowed(TokenKind::Identifier, "name", span(1, 5));
 
-    let different_channel = Token::borrowed(
-        TokenKind::Identifier,
-        "name",
-        first_span,
-    )
-    .with_channel(TokenChannel::Trivia);
+    let different_channel = Token::borrowed(TokenKind::Identifier, "name", first_span)
+        .with_channel(TokenChannel::Trivia);
 
     assert_eq!(first, same);
     assert_ne!(first, different_kind);
@@ -340,11 +276,7 @@ fn token_equality_includes_kind_lexeme_span_and_channel() {
 
 #[test]
 fn token_display_is_diagnostic_text_not_source_serialization() {
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        "sample",
-        span(0, 6),
-    );
+    let token = Token::borrowed(TokenKind::Identifier, "sample", span(0, 6));
 
     let rendered = token.to_string();
 
@@ -357,64 +289,34 @@ fn token_display_is_diagnostic_text_not_source_serialization() {
 
 #[test]
 fn core_lexical_categories_are_consistent() {
-    assert_eq!(
-        TokenKind::Identifier.category(),
-        TokenCategory::Identifier
-    );
+    assert_eq!(TokenKind::Identifier.category(), TokenCategory::Identifier);
 
-    assert_eq!(
-        TokenKind::IntegerLiteral.category(),
-        TokenCategory::Literal
-    );
+    assert_eq!(TokenKind::IntegerLiteral.category(), TokenCategory::Literal);
 
-    assert_eq!(
-        TokenKind::StringLiteral.category(),
-        TokenCategory::Literal
-    );
+    assert_eq!(TokenKind::StringLiteral.category(), TokenCategory::Literal);
 
-    assert_eq!(
-        TokenKind::QuantumLiteral.category(),
-        TokenCategory::Literal
-    );
+    assert_eq!(TokenKind::QuantumLiteral.category(), TokenCategory::Literal);
 
-    assert_eq!(
-        TokenKind::Annotation.category(),
-        TokenCategory::Annotation
-    );
+    assert_eq!(TokenKind::Annotation.category(), TokenCategory::Annotation);
 
-    assert_eq!(
-        TokenKind::LineComment.category(),
-        TokenCategory::Comment
-    );
+    assert_eq!(TokenKind::LineComment.category(), TokenCategory::Comment);
 
-    assert_eq!(
-        TokenKind::BlockComment.category(),
-        TokenCategory::Comment
-    );
+    assert_eq!(TokenKind::BlockComment.category(), TokenCategory::Comment);
 
-    assert_eq!(
-        TokenKind::Whitespace.category(),
-        TokenCategory::Whitespace
-    );
+    assert_eq!(TokenKind::Whitespace.category(), TokenCategory::Whitespace);
 
-    assert_eq!(
-        TokenKind::Eof.category(),
-        TokenCategory::EndOfInput
-    );
+    assert_eq!(TokenKind::Eof.category(), TokenCategory::EndOfInput);
 
-    assert_eq!(
-        TokenKind::Invalid.category(),
-        TokenCategory::Invalid
-    );
+    assert_eq!(TokenKind::Invalid.category(), TokenCategory::Invalid);
 }
 
 #[test]
 fn token_kind_predicates_agree_with_categories() {
-    assert!(TokenKind::Identifier.is_trivia() == false);
-    assert!(TokenKind::Identifier.is_literal() == false);
-    assert!(TokenKind::Identifier.is_operator() == false);
-    assert!(TokenKind::Identifier.is_delimiter() == false);
-    assert!(TokenKind::Identifier.is_keyword() == false);
+    assert!(!TokenKind::Identifier.is_trivia());
+    assert!(!TokenKind::Identifier.is_literal());
+    assert!(!TokenKind::Identifier.is_operator());
+    assert!(!TokenKind::Identifier.is_delimiter());
+    assert!(!TokenKind::Identifier.is_keyword());
 
     assert!(TokenKind::IntegerLiteral.is_literal());
     assert!(TokenKind::Plus.is_operator());
@@ -445,11 +347,7 @@ fn lexical_identity_does_not_depend_on_computational_domain() {
     ];
 
     for spelling in identifiers {
-        let token = Token::borrowed(
-            TokenKind::Identifier,
-            spelling,
-            span(0, spelling.len()),
-        );
+        let token = Token::borrowed(TokenKind::Identifier, spelling, span(0, spelling.len()));
 
         assert_eq!(token.kind(), TokenKind::Identifier);
         assert_eq!(token.lexeme(), spelling);
@@ -507,11 +405,7 @@ fn token_contract_has_no_domain_specific_capacity_assumption() {
     // introducing artificial "large hardware" constants into the suite.
     let spelling = "operation_defined_by_an_extension";
 
-    let token = Token::borrowed(
-        TokenKind::Identifier,
-        spelling,
-        span(0, spelling.len()),
-    );
+    let token = Token::borrowed(TokenKind::Identifier, spelling, span(0, spelling.len()));
 
     assert_eq!(token.lexeme(), spelling);
     assert_eq!(token.kind(), TokenKind::Identifier);

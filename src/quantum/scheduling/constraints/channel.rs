@@ -180,15 +180,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
 use crate::quantum::ir::core::identity::{ChannelId, ResourceId};
-use crate::quantum::ir::qubit::QubitRef;
 use crate::quantum::ir::quantum::channel::{
-    Channel,
-    ChannelAccess,
-    ChannelDirection,
-    ChannelKind,
-    ChannelScope,
-    ChannelTarget,
+    Channel, ChannelAccess, ChannelDirection, ChannelKind, ChannelScope, ChannelTarget,
 };
+use crate::quantum::ir::qubit::QubitRef;
 
 // =============================================================================
 // Result
@@ -277,15 +272,9 @@ impl fmt::Display for ChannelConflictKind {
             Self::AccessMode => formatter.write_str("access-mode"),
             Self::TargetExclusivity => formatter.write_str("target-exclusivity"),
             Self::ScopeOverlap => formatter.write_str("scope-overlap"),
-            Self::TargetDefinedSharing => {
-                formatter.write_str("target-defined-sharing")
-            }
-            Self::RequirementMismatch => {
-                formatter.write_str("requirement-mismatch")
-            }
-            Self::ExplicitConstraint => {
-                formatter.write_str("explicit-constraint")
-            }
+            Self::TargetDefinedSharing => formatter.write_str("target-defined-sharing"),
+            Self::RequirementMismatch => formatter.write_str("requirement-mismatch"),
+            Self::ExplicitConstraint => formatter.write_str("explicit-constraint"),
             Self::CustomRule(name) => {
                 write!(formatter, "custom-rule:{name}")
             }
@@ -303,9 +292,9 @@ impl fmt::Display for ChannelConflictKind {
 /// schedule representation.
 ///
 /// `ChannelUse` answers:
-//!
-//! > "What channel does this operation require and how does it intend to use
-//! > it?"
+///
+/// > "What channel does this operation require and how does it intend to use
+/// > it?"
 ///
 /// The operation itself is identified through the canonical `ResourceId`
 /// boundary where an operation/resource relationship has already been lowered.
@@ -328,10 +317,14 @@ impl ChannelUse {
     /// Creates a channel use directly from canonical channel semantics.
     ///
     /// The channel is validated before its semantic properties are captured.
-    pub fn from_channel(
-        channel: &Channel,
-    ) -> ChannelConstraintResult<Self> {
-        channel.validate().map_err(ChannelConstraintError::Channel)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] in these cases: canonical channel validation failed; or when `validate` fails.
+    pub fn from_channel(channel: &Channel) -> ChannelConstraintResult<Self> {
+        channel
+            .validate()
+            .map_err(ChannelConstraintError::Channel)?;
 
         Ok(Self {
             channel_id: channel.id(),
@@ -349,6 +342,10 @@ impl ChannelUse {
     /// identity.
     ///
     /// The resource identity is deliberately separate from `ChannelId`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `from_channel` fails.
     pub fn with_resource(
         channel: &Channel,
         resource_id: ResourceId,
@@ -363,6 +360,10 @@ impl ChannelUse {
     /// This constructor is useful for adapters and custom scheduling dialects
     /// that already possess canonical channel semantics but do not need to
     /// construct a second `Channel`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when the arguments are invalid.
     pub fn new(
         channel_id: ChannelId,
         kind: ChannelKind,
@@ -371,18 +372,14 @@ impl ChannelUse {
         access: ChannelAccess,
         target: ChannelTarget,
     ) -> ChannelConstraintResult<Self> {
-        Self::new_with_quantity(
-            channel_id,
-            kind,
-            scope,
-            direction,
-            access,
-            target,
-            1,
-        )
+        Self::new_with_quantity(channel_id, kind, scope, direction, access, target, 1)
     }
 
     /// Creates a channel use with an explicit non-zero capacity quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] in these cases: A channel-use quantity was zero; or when `validate_scope_and_target` fails.
     pub fn new_with_quantity(
         channel_id: ChannelId,
         kind: ChannelKind,
@@ -424,7 +421,7 @@ impl ChannelUse {
 
     /// Returns the channel semantic kind.
     #[must_use]
-    pub fn kind(&self) -> &ChannelKind {
+    pub const fn kind(&self) -> &ChannelKind {
         &self.kind
     }
 
@@ -448,7 +445,7 @@ impl ChannelUse {
 
     /// Returns the semantic target.
     #[must_use]
-    pub fn target(&self) -> &ChannelTarget {
+    pub const fn target(&self) -> &ChannelTarget {
         &self.target
     }
 
@@ -467,7 +464,7 @@ impl ChannelUse {
 
     /// Returns the explicit qubits targeted by this channel use.
     pub fn qubits(&self) -> impl Iterator<Item = QubitRef> + '_ {
-        self.target.qubits()
+        self.target.qubit_refs()
     }
 
     /// Returns whether this use explicitly targets a qubit.
@@ -527,7 +524,7 @@ impl ChannelConflict {
 
     /// Returns the conflict category.
     #[must_use]
-    pub fn kind(&self) -> &ChannelConflictKind {
+    pub const fn kind(&self) -> &ChannelConflictKind {
         &self.kind
     }
 
@@ -543,10 +540,7 @@ impl fmt::Display for ChannelConflict {
         write!(
             formatter,
             "channel conflict between {} and {}: {} ({})",
-            self.left_channel,
-            self.right_channel,
-            self.kind,
-            self.reason
+            self.left_channel, self.right_channel, self.kind, self.reason
         )
     }
 }
@@ -584,7 +578,7 @@ impl ChannelConstraint {
     ///
     /// `None` means that scalar capacity is not imposed by this constraint.
     #[must_use]
-    pub fn new(channel_id: ChannelId) -> Self {
+    pub const fn new(channel_id: ChannelId) -> Self {
         Self {
             channel_id,
             capacity: None,
@@ -597,7 +591,7 @@ impl ChannelConstraint {
 
     /// Creates an exclusive channel policy.
     #[must_use]
-    pub fn exclusive(channel_id: ChannelId) -> Self {
+    pub const fn exclusive(channel_id: ChannelId) -> Self {
         Self {
             channel_id,
             capacity: Some(1),
@@ -613,35 +607,35 @@ impl ChannelConstraint {
     /// Zero capacity is rejected when validation is requested; construction
     /// itself remains infallible so builders can be assembled incrementally.
     #[must_use]
-    pub fn with_capacity(mut self, capacity: u128) -> Self {
+    pub const fn with_capacity(mut self, capacity: u128) -> Self {
         self.capacity = Some(capacity);
         self
     }
 
     /// Removes the scalar capacity restriction.
     #[must_use]
-    pub fn with_unlimited_capacity(mut self) -> Self {
+    pub const fn with_unlimited_capacity(mut self) -> Self {
         self.capacity = None;
         self
     }
 
     /// Sets whether overlapping uses of the same target conflict.
     #[must_use]
-    pub fn with_exclusive_targets(mut self, exclusive: bool) -> Self {
+    pub const fn with_exclusive_targets(mut self, exclusive: bool) -> Self {
         self.exclusive_targets = exclusive;
         self
     }
 
     /// Sets whether multiple uses of the same target may overlap.
     #[must_use]
-    pub fn with_same_target_overlap(mut self, allowed: bool) -> Self {
+    pub const fn with_same_target_overlap(mut self, allowed: bool) -> Self {
         self.allow_same_target_overlap = allowed;
         self
     }
 
     /// Sets whether uses on different targets may overlap.
     #[must_use]
-    pub fn with_cross_target_overlap(mut self, allowed: bool) -> Self {
+    pub const fn with_cross_target_overlap(mut self, allowed: bool) -> Self {
         self.allow_cross_target_overlap = allowed;
         self
     }
@@ -651,20 +645,10 @@ impl ChannelConstraint {
     /// The relation is made symmetric so callers do not need to add both
     /// `(A, B)` and `(B, A)`.
     #[must_use]
-    pub fn with_access_conflict(
-        mut self,
-        left: ChannelAccess,
-        right: ChannelAccess,
-    ) -> Self {
-        self.access_overrides
-            .entry(left)
-            .or_default()
-            .insert(right);
+    pub fn with_access_conflict(mut self, left: ChannelAccess, right: ChannelAccess) -> Self {
+        self.access_overrides.entry(left).or_default().insert(right);
 
-        self.access_overrides
-            .entry(right)
-            .or_default()
-            .insert(left);
+        self.access_overrides.entry(right).or_default().insert(left);
 
         self
     }
@@ -700,7 +684,11 @@ impl ChannelConstraint {
     }
 
     /// Validates the constraint itself.
-    pub fn validate(&self) -> ChannelConstraintResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] in these cases: A channel constraint declared zero capacity.
+    pub const fn validate(&self) -> ChannelConstraintResult<()> {
         if matches!(self.capacity, Some(0)) {
             return Err(ChannelConstraintError::ZeroCapacity {
                 channel_id: self.channel_id,
@@ -711,10 +699,11 @@ impl ChannelConstraint {
     }
 
     /// Checks whether one channel use is individually valid for this policy.
-    pub fn validate_use(
-        &self,
-        usage: &ChannelUse,
-    ) -> ChannelConstraintResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] in these cases: A use does not belong to the constraint being applied; A single channel use exceeds its declared capacity; or when `validate` fails.
+    pub fn validate_use(&self, usage: &ChannelUse) -> ChannelConstraintResult<()> {
         self.validate()?;
 
         if usage.channel_id() != self.channel_id {
@@ -738,6 +727,10 @@ impl ChannelConstraint {
     }
 
     /// Compares two uses governed by this constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `validate` or `validate_use` fails.
     pub fn compare(
         &self,
         left: &ChannelUse,
@@ -779,6 +772,10 @@ impl ChannelConstraint {
     }
 
     /// Determines whether two uses conflict.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `compare` fails.
     pub fn conflicts(
         &self,
         left: &ChannelUse,
@@ -787,11 +784,7 @@ impl ChannelConstraint {
         Ok(self.compare(left, right)?.is_conflicting())
     }
 
-    fn access_conflicts(
-        &self,
-        left: ChannelAccess,
-        right: ChannelAccess,
-    ) -> bool {
+    fn access_conflicts(&self, left: ChannelAccess, right: ChannelAccess) -> bool {
         if self
             .access_overrides
             .get(&left)
@@ -826,10 +819,11 @@ impl ChannelConstraintSet {
     /// Inserts a channel constraint.
     ///
     /// Duplicate channel identities are rejected.
-    pub fn insert(
-        &mut self,
-        constraint: ChannelConstraint,
-    ) -> ChannelConstraintResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] in these cases: the same channel identity already has a constraint; or when `validate` fails.
+    pub fn insert(&mut self, constraint: ChannelConstraint) -> ChannelConstraintResult<()> {
         constraint.validate()?;
 
         let id = constraint.channel_id();
@@ -847,13 +841,16 @@ impl ChannelConstraintSet {
     ///
     /// This operation is deterministic and is intended for target snapshots
     /// that are progressively materialized.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `validate` fails.
     pub fn insert_or_replace(
         &mut self,
         constraint: ChannelConstraint,
     ) -> ChannelConstraintResult<()> {
         constraint.validate()?;
-        self.constraints
-            .insert(constraint.channel_id(), constraint);
+        self.constraints.insert(constraint.channel_id(), constraint);
         Ok(())
     }
 
@@ -864,18 +861,12 @@ impl ChannelConstraintSet {
     }
 
     /// Returns a mutable constraint.
-    pub fn get_mut(
-        &mut self,
-        channel_id: ChannelId,
-    ) -> Option<&mut ChannelConstraint> {
+    pub fn get_mut(&mut self, channel_id: ChannelId) -> Option<&mut ChannelConstraint> {
         self.constraints.get_mut(&channel_id)
     }
 
     /// Removes a constraint.
-    pub fn remove(
-        &mut self,
-        channel_id: ChannelId,
-    ) -> Option<ChannelConstraint> {
+    pub fn remove(&mut self, channel_id: ChannelId) -> Option<ChannelConstraint> {
         self.constraints.remove(&channel_id)
     }
 
@@ -898,13 +889,15 @@ impl ChannelConstraintSet {
     }
 
     /// Returns deterministic iteration.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&ChannelId, &ChannelConstraint)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&ChannelId, &ChannelConstraint)> {
         self.constraints.iter()
     }
 
     /// Validates every stored constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `validate` fails.
     pub fn validate(&self) -> ChannelConstraintResult<()> {
         for constraint in self.constraints.values() {
             constraint.validate()?;
@@ -917,6 +910,10 @@ impl ChannelConstraintSet {
     ///
     /// If no explicit constraint exists, the canonical channel access semantics
     /// are used as a conservative fallback.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when the input violates this function's preconditions.
     pub fn compare(
         &self,
         left: &ChannelUse,
@@ -937,6 +934,10 @@ impl ChannelConstraintSet {
     ///
     /// This method does not inspect time. Callers use it when they already know
     /// that two candidate intervals overlap.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `compare` fails.
     pub fn conflict(
         &self,
         left: &ChannelUse,
@@ -979,6 +980,10 @@ impl ChannelConstraintSet {
     ///
     /// Results are deterministic because the input collection is traversed in
     /// caller-defined order and the returned vector preserves that order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ChannelConstraintError`] when `conflict` fails.
     pub fn conflicts_with<'a, I>(
         &self,
         candidate: &ChannelUse,
@@ -1009,37 +1014,20 @@ pub const fn access_compatibility(
     left: ChannelAccess,
     right: ChannelAccess,
 ) -> ChannelAccessCompatibility {
-    use ChannelAccess::{
-        Exclusive,
-        ReadOnly,
-        Shared,
-        TargetDefined,
-        WriteOnly,
-    };
+    use ChannelAccess::{Exclusive, ReadOnly, Shared, TargetDefined, WriteOnly};
 
     match (left, right) {
-        (TargetDefined, _) | (_, TargetDefined) => {
-            ChannelAccessCompatibility::TargetDependent
+        (TargetDefined, _) | (_, TargetDefined) => ChannelAccessCompatibility::TargetDependent,
+
+        (Shared, Shared) | (ReadOnly, ReadOnly) | (WriteOnly, WriteOnly) => {
+            ChannelAccessCompatibility::Compatible
         }
 
-        (Shared, Shared) => ChannelAccessCompatibility::Compatible,
-
-        (ReadOnly, ReadOnly) => ChannelAccessCompatibility::Compatible,
-
-        (WriteOnly, WriteOnly) => ChannelAccessCompatibility::Compatible,
-
-        (Exclusive, _) | (_, Exclusive) => {
+        (Exclusive, _) | (_, Exclusive) | (ReadOnly, WriteOnly) | (WriteOnly, ReadOnly) => {
             ChannelAccessCompatibility::Conflicting
         }
 
-        (ReadOnly, WriteOnly) | (WriteOnly, ReadOnly) => {
-            ChannelAccessCompatibility::Conflicting
-        }
-
-        (ReadOnly, Shared)
-        | (Shared, ReadOnly)
-        | (WriteOnly, Shared)
-        | (Shared, WriteOnly) => {
+        (ReadOnly | WriteOnly, Shared) | (Shared, ReadOnly | WriteOnly) => {
             ChannelAccessCompatibility::TargetDependent
         }
     }
@@ -1056,16 +1044,11 @@ pub const fn access_compatibility(
 /// Qubit targets overlap when they contain at least one identical canonical
 /// `QubitRef`.
 #[must_use]
-pub fn targets_overlap(
-    left: &ChannelTarget,
-    right: &ChannelTarget,
-) -> bool {
+pub fn targets_overlap(left: &ChannelTarget, right: &ChannelTarget) -> bool {
     match (left, right) {
         (ChannelTarget::Global, _) | (_, ChannelTarget::Global) => true,
 
-        (ChannelTarget::Qubit(left), ChannelTarget::Qubit(right)) => {
-            left == right
-        }
+        (ChannelTarget::Qubit(left), ChannelTarget::Qubit(right)) => left == right,
 
         (ChannelTarget::Qubit(left), ChannelTarget::Qubits(right))
         | (ChannelTarget::Qubits(right), ChannelTarget::Qubit(left)) => {
@@ -1076,13 +1059,9 @@ pub fn targets_overlap(
             left.iter().any(|candidate| right.contains(candidate))
         }
 
-        (ChannelTarget::Resource(left), ChannelTarget::Resource(right)) => {
-            left == right
-        }
+        (ChannelTarget::Resource(left), ChannelTarget::Resource(right)) => left == right,
 
-        (ChannelTarget::Custom(left), ChannelTarget::Custom(right)) => {
-            left == right
-        }
+        (ChannelTarget::Custom(left), ChannelTarget::Custom(right)) => left == right,
 
         _ => false,
     }
@@ -1091,24 +1070,25 @@ pub fn targets_overlap(
 /// Returns whether two channel uses are semantically compatible in the absence
 /// of an explicit channel constraint.
 #[must_use]
-pub fn fallback_compatibility(
-    left: &ChannelUse,
-    right: &ChannelUse,
-) -> ChannelAccessCompatibility {
+pub fn fallback_compatibility(left: &ChannelUse, right: &ChannelUse) -> ChannelAccessCompatibility {
     if left.channel_id() != right.channel_id() {
         return ChannelAccessCompatibility::Compatible;
     }
 
     match access_compatibility(left.access(), right.access()) {
-        ChannelAccessCompatibility::Conflicting => {
-            ChannelAccessCompatibility::Conflicting
-        }
+        ChannelAccessCompatibility::Conflicting => ChannelAccessCompatibility::Conflicting,
 
-        ChannelAccessCompatibility::TargetDependent => {
-            ChannelAccessCompatibility::TargetDependent
-        }
+        ChannelAccessCompatibility::TargetDependent => ChannelAccessCompatibility::TargetDependent,
 
         ChannelAccessCompatibility::Compatible => {
+            // Shared access is declared shareable, whatever the scope or
+            // target.
+            if matches!(left.access(), ChannelAccess::Shared)
+                && matches!(right.access(), ChannelAccess::Shared)
+            {
+                return ChannelAccessCompatibility::Compatible;
+            }
+
             if matches!(left.scope(), ChannelScope::Global)
                 || matches!(right.scope(), ChannelScope::Global)
             {
@@ -1134,7 +1114,7 @@ pub fn fallback_compatibility(
 // Scope validation
 // =============================================================================
 
-fn validate_scope_and_target(
+const fn validate_scope_and_target(
     scope: ChannelScope,
     target: &ChannelTarget,
 ) -> ChannelConstraintResult<()> {
@@ -1143,33 +1123,25 @@ fn validate_scope_and_target(
     match scope {
         ChannelScope::Global => {
             if !target.is_global() {
-                return Err(ChannelConstraintError::ScopeTargetMismatch {
-                    scope,
-                });
+                return Err(ChannelConstraintError::ScopeTargetMismatch { scope });
             }
         }
 
         ChannelScope::PerTarget => {
             if target_count != 1 {
-                return Err(ChannelConstraintError::ScopeTargetMismatch {
-                    scope,
-                });
+                return Err(ChannelConstraintError::ScopeTargetMismatch { scope });
             }
         }
 
         ChannelScope::MultiTarget => {
             if target_count == 0 {
-                return Err(ChannelConstraintError::ScopeTargetMismatch {
-                    scope,
-                });
+                return Err(ChannelConstraintError::ScopeTargetMismatch { scope });
             }
         }
 
         ChannelScope::Pairwise => {
             if target_count != 2 {
-                return Err(ChannelConstraintError::ScopeTargetMismatch {
-                    scope,
-                });
+                return Err(ChannelConstraintError::ScopeTargetMismatch { scope });
             }
         }
 
@@ -1193,9 +1165,7 @@ pub enum ChannelConstraintError {
     ZeroQuantity,
 
     /// A channel constraint declared zero capacity.
-    ZeroCapacity {
-        channel_id: ChannelId,
-    },
+    ZeroCapacity { channel_id: ChannelId },
 
     /// A use does not belong to the constraint being applied.
     WrongChannel {
@@ -1211,14 +1181,10 @@ pub enum ChannelConstraintError {
     },
 
     /// The same channel identity already has a constraint.
-    DuplicateConstraint {
-        id: ChannelId,
-    },
+    DuplicateConstraint { id: ChannelId },
 
     /// A scope does not match its semantic target.
-    ScopeTargetMismatch {
-        scope: ChannelScope,
-    },
+    ScopeTargetMismatch { scope: ChannelScope },
 }
 
 impl fmt::Display for ChannelConstraintError {
@@ -1285,13 +1251,10 @@ mod tests {
     use super::*;
 
     use crate::quantum::ir::core::identity::ChannelId;
-    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
     use crate::quantum::ir::quantum::channel::{
-        Channel,
-        ChannelConstraints,
-        ChannelMetadata,
-        ChannelRequirement,
+        Channel, ChannelConstraints, ChannelMetadata, ChannelRequirement,
     };
+    use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
     fn channel_id(value: u64) -> ChannelId {
         ChannelId::new(value)
@@ -1305,10 +1268,7 @@ mod tests {
         QubitRef::Physical(PhysicalQubitId::new(index))
     }
 
-    fn drive_channel(
-        id: ChannelId,
-        target: QubitRef,
-    ) -> Channel {
+    fn drive_channel(id: ChannelId, target: QubitRef) -> Channel {
         Channel::try_new(
             id,
             ChannelRequirement::new(
@@ -1342,8 +1302,7 @@ mod tests {
     #[test]
     fn canonical_qubit_identity_is_used() {
         let channel = drive_channel(channel_id(1), logical(7));
-        let usage =
-            ChannelUse::from_channel(&channel).expect("channel use must be valid");
+        let usage = ChannelUse::from_channel(&channel).expect("channel use must be valid");
 
         assert_eq!(usage.qubit_count_for_test(), 1);
         assert!(usage.targets_qubits());
@@ -1352,43 +1311,32 @@ mod tests {
     #[test]
     fn physical_qubits_are_supported() {
         let channel = drive_channel(channel_id(1), physical(9));
-        let usage =
-            ChannelUse::from_channel(&channel).expect("channel use must be valid");
+        let usage = ChannelUse::from_channel(&channel).expect("channel use must be valid");
 
-        assert_eq!(
-            usage.target(),
-            &ChannelTarget::qubit(physical(9))
-        );
+        assert_eq!(usage.target(), &ChannelTarget::qubit(physical(9)));
     }
 
     #[test]
     fn identical_exclusive_channel_uses_conflict() {
         let channel = drive_channel(channel_id(1), logical(0));
 
-        let left =
-            ChannelUse::from_channel(&channel).expect("left use must be valid");
-        let right =
-            ChannelUse::from_channel(&channel).expect("right use must be valid");
+        let left = ChannelUse::from_channel(&channel).expect("left use must be valid");
+        let right = ChannelUse::from_channel(&channel).expect("right use must be valid");
 
-        let constraints =
-            ChannelConstraint::exclusive(channel_id(1));
+        let constraints = ChannelConstraint::exclusive(channel_id(1));
 
-        assert!(
-            constraints
-                .conflicts(&left, &right)
-                .expect("comparison must succeed")
-        );
+        assert!(constraints
+            .conflicts(&left, &right)
+            .expect("comparison must succeed"));
     }
 
     #[test]
-    fn_distinct_channels_do_not_conflict() {
+    fn distinct_channels_do_not_conflict() {
         let left_channel = drive_channel(channel_id(1), logical(0));
         let right_channel = drive_channel(channel_id(2), logical(0));
 
-        let left =
-            ChannelUse::from_channel(&left_channel).expect("left use must be valid");
-        let right =
-            ChannelUse::from_channel(&right_channel).expect("right use must be valid");
+        let left = ChannelUse::from_channel(&left_channel).expect("left use must be valid");
+        let right = ChannelUse::from_channel(&right_channel).expect("right use must be valid");
 
         let constraints = ChannelConstraintSet::new();
 
@@ -1404,10 +1352,8 @@ mod tests {
     fn shared_channel_can_overlap_shared_access() {
         let channel = shared_channel(channel_id(5));
 
-        let left =
-            ChannelUse::from_channel(&channel).expect("left use must be valid");
-        let right =
-            ChannelUse::from_channel(&channel).expect("right use must be valid");
+        let left = ChannelUse::from_channel(&channel).expect("left use must be valid");
+        let right = ChannelUse::from_channel(&channel).expect("right use must be valid");
 
         assert_eq!(
             fallback_compatibility(&left, &right),
@@ -1419,81 +1365,57 @@ mod tests {
     fn global_channel_is_target_dependent_without_capacity_information() {
         let channel = shared_channel(channel_id(5));
 
-        let left =
-            ChannelUse::from_channel(&channel).expect("left use must be valid");
-        let right =
-            ChannelUse::from_channel(&channel).expect("right use must be valid");
+        let left = ChannelUse::from_channel(&channel).expect("left use must be valid");
+        let right = ChannelUse::from_channel(&channel).expect("right use must be valid");
 
         let compatibility = fallback_compatibility(&left, &right);
 
-        assert!(
-            compatibility.is_compatible()
-                || compatibility.is_target_dependent()
-        );
+        assert!(compatibility.is_compatible() || compatibility.is_target_dependent());
     }
 
     #[test]
     fn overlapping_qubit_targets_are_detected() {
-        let left = ChannelTarget::qubits(vec![
-            logical(0),
-            logical(1),
-        ])
-        .expect("target must be valid");
+        let left =
+            ChannelTarget::qubits(vec![logical(0), logical(1)]).expect("target must be valid");
 
-        let right = ChannelTarget::qubits(vec![
-            logical(1),
-            logical(2),
-        ])
-        .expect("target must be valid");
+        let right =
+            ChannelTarget::qubits(vec![logical(1), logical(2)]).expect("target must be valid");
 
         assert!(targets_overlap(&left, &right));
     }
 
     #[test]
     fn disjoint_qubit_targets_do_not_overlap() {
-        let left = ChannelTarget::qubits(vec![
-            logical(0),
-            logical(1),
-        ])
-        .expect("target must be valid");
+        let left =
+            ChannelTarget::qubits(vec![logical(0), logical(1)]).expect("target must be valid");
 
-        let right = ChannelTarget::qubits(vec![
-            logical(2),
-            logical(3),
-        ])
-        .expect("target must be valid");
+        let right =
+            ChannelTarget::qubits(vec![logical(2), logical(3)]).expect("target must be valid");
 
         assert!(!targets_overlap(&left, &right));
     }
 
     #[test]
     fn identical_resource_targets_overlap() {
-        let left =
-            ChannelTarget::resource(ResourceId::new(10));
-        let right =
-            ChannelTarget::resource(ResourceId::new(10));
+        let left = ChannelTarget::resource(ResourceId::new(10));
+        let right = ChannelTarget::resource(ResourceId::new(10));
 
         assert!(targets_overlap(&left, &right));
     }
 
     #[test]
     fn different_resource_targets_do_not_overlap() {
-        let left =
-            ChannelTarget::resource(ResourceId::new(10));
-        let right =
-            ChannelTarget::resource(ResourceId::new(11));
+        let left = ChannelTarget::resource(ResourceId::new(10));
+        let right = ChannelTarget::resource(ResourceId::new(11));
 
         assert!(!targets_overlap(&left, &right));
     }
 
     #[test]
     fn custom_targets_overlap_only_when_equal() {
-        let left =
-            ChannelTarget::custom("target-a").expect("target must be valid");
-        let right =
-            ChannelTarget::custom("target-a").expect("target must be valid");
-        let other =
-            ChannelTarget::custom("target-b").expect("target must be valid");
+        let left = ChannelTarget::custom("target-a").expect("target must be valid");
+        let right = ChannelTarget::custom("target-a").expect("target must be valid");
+        let other = ChannelTarget::custom("target-b").expect("target must be valid");
 
         assert!(targets_overlap(&left, &right));
         assert!(!targets_overlap(&left, &other));
@@ -1548,51 +1470,29 @@ mod tests {
         set.insert(ChannelConstraint::exclusive(id))
             .expect("first constraint must succeed");
 
-        set.insert_or_replace(
-            ChannelConstraint::new(id).with_unlimited_capacity(),
-        )
-        .expect("replacement must succeed");
+        set.insert_or_replace(ChannelConstraint::new(id).with_unlimited_capacity())
+            .expect("replacement must succeed");
 
-        assert_eq!(
-            set.get(id)
-                .expect("constraint must exist")
-                .capacity(),
-            None
-        );
+        assert_eq!(set.get(id).expect("constraint must exist").capacity(), None);
     }
 
     #[test]
     fn explicit_access_conflict_is_symmetric() {
         let id = channel_id(1);
         let constraint = ChannelConstraint::new(id)
-            .with_access_conflict(
-                ChannelAccess::ReadOnly,
-                ChannelAccess::WriteOnly,
-            );
+            .with_access_conflict(ChannelAccess::ReadOnly, ChannelAccess::WriteOnly);
 
-        assert!(
-            constraint.access_conflicts(
-                ChannelAccess::ReadOnly,
-                ChannelAccess::WriteOnly,
-            )
-        );
+        assert!(constraint.access_conflicts(ChannelAccess::ReadOnly, ChannelAccess::WriteOnly,));
 
-        assert!(
-            constraint.access_conflicts(
-                ChannelAccess::WriteOnly,
-                ChannelAccess::ReadOnly,
-            )
-        );
+        assert!(constraint.access_conflicts(ChannelAccess::WriteOnly, ChannelAccess::ReadOnly,));
     }
 
     #[test]
     fn wrong_channel_is_rejected() {
         let channel = drive_channel(channel_id(1), logical(0));
-        let usage =
-            ChannelUse::from_channel(&channel).expect("usage must be valid");
+        let usage = ChannelUse::from_channel(&channel).expect("usage must be valid");
 
-        let constraint =
-            ChannelConstraint::exclusive(channel_id(2));
+        let constraint = ChannelConstraint::exclusive(channel_id(2));
 
         let result = constraint.validate_use(&usage);
 
@@ -1614,16 +1514,12 @@ mod tests {
             0,
         );
 
-        assert!(matches!(
-            result,
-            Err(ChannelConstraintError::ZeroQuantity)
-        ));
+        assert!(matches!(result, Err(ChannelConstraintError::ZeroQuantity)));
     }
 
     #[test]
     fn zero_capacity_is_rejected() {
-        let constraint =
-            ChannelConstraint::new(channel_id(1)).with_capacity(0);
+        let constraint = ChannelConstraint::new(channel_id(1)).with_capacity(0);
 
         assert!(matches!(
             constraint.validate(),
@@ -1672,11 +1568,9 @@ mod tests {
     #[test]
     fn conflict_contains_structured_reason() {
         let channel = drive_channel(channel_id(1), logical(0));
-        let usage =
-            ChannelUse::from_channel(&channel).expect("usage must be valid");
+        let usage = ChannelUse::from_channel(&channel).expect("usage must be valid");
 
-        let constraints =
-            ChannelConstraintSet::new();
+        let constraints = ChannelConstraintSet::new();
 
         let conflict = constraints
             .conflict(&usage, &usage)
@@ -1691,17 +1585,11 @@ mod tests {
     #[test]
     fn conflict_collection_is_deterministic() {
         let channel = drive_channel(channel_id(1), logical(0));
-        let candidate =
-            ChannelUse::from_channel(&channel).expect("candidate must be valid");
+        let candidate = ChannelUse::from_channel(&channel).expect("candidate must be valid");
 
-        let existing = vec![
-            candidate.clone(),
-            candidate.clone(),
-            candidate.clone(),
-        ];
+        let existing = [candidate.clone(), candidate.clone(), candidate.clone()];
 
-        let constraints =
-            ChannelConstraintSet::new();
+        let constraints = ChannelConstraintSet::new();
 
         let conflicts = constraints
             .conflicts_with(&candidate, existing.iter())

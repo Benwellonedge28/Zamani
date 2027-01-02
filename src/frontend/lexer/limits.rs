@@ -167,9 +167,7 @@ impl fmt::Display for LimitFailure {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Exceeded => formatter.write_str("resource budget exceeded"),
-            Self::CounterOverflow => {
-                formatter.write_str("resource usage counter overflow")
-            }
+            Self::CounterOverflow => formatter.write_str("resource usage counter overflow"),
         }
     }
 }
@@ -190,11 +188,7 @@ pub struct LimitViolation {
 impl LimitViolation {
     /// Creates a violation for an explicit limit.
     #[must_use]
-    pub const fn exceeded(
-        resource: ResourceKind,
-        limit: ResourceLimit,
-        observed: usize,
-    ) -> Self {
+    pub const fn exceeded(resource: ResourceKind, limit: ResourceLimit, observed: usize) -> Self {
         Self {
             resource,
             limit,
@@ -205,10 +199,7 @@ impl LimitViolation {
 
     /// Creates a violation caused by checked arithmetic overflow.
     #[must_use]
-    pub const fn counter_overflow(
-        resource: ResourceKind,
-        limit: ResourceLimit,
-    ) -> Self {
+    pub const fn counter_overflow(resource: ResourceKind, limit: ResourceLimit) -> Self {
         Self {
             resource,
             limit,
@@ -343,14 +334,7 @@ impl ResourceUsage {
     /// Returns the recorded value for a resource category.
     #[must_use]
     pub const fn get(&self, resource: ResourceKind) -> usize {
-        match resource {
-            Self::resource_kind_source_bytes() => 0,
-            _ => self.get_non_source(resource),
-        }
-    }
-
-    const fn resource_kind_source_bytes() -> ResourceKind {
-        ResourceKind::SourceBytes
+        self.get_non_source(resource)
     }
 
     const fn get_non_source(&self, resource: ResourceKind) -> usize {
@@ -405,6 +389,10 @@ impl BudgetTracker {
     /// Returns whether a proposed value is permitted by the selected budget.
     ///
     /// This check does not modify usage counters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when `value` is over the selected budget.
     pub const fn check(
         &self,
         resource: ResourceKind,
@@ -424,10 +412,11 @@ impl BudgetTracker {
     /// This is a set-once-style operation: calling it again replaces the
     /// previously recorded source size after validating the new value.
     /// Callers should invoke it once during scanner initialization.
-    pub fn set_source_bytes(
-        &mut self,
-        bytes: usize,
-    ) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when the source is larger than the source budget.
+    pub fn set_source_bytes(&mut self, bytes: usize) -> Result<(), LimitViolation> {
         self.check(ResourceKind::SourceBytes, bytes)?;
         self.usage.source_bytes = bytes;
         Ok(())
@@ -437,12 +426,13 @@ impl BudgetTracker {
     ///
     /// The token count is incremented only when the next count is both
     /// representable and within the configured budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when one more token would exceed the token budget.
     pub fn record_token(&mut self) -> Result<(), LimitViolation> {
         let next = self.usage.tokens.checked_add(1).ok_or_else(|| {
-            LimitViolation::counter_overflow(
-                ResourceKind::Tokens,
-                self.limits.tokens,
-            )
+            LimitViolation::counter_overflow(ResourceKind::Tokens, self.limits.tokens)
         })?;
 
         self.check(ResourceKind::Tokens, next)?;
@@ -453,10 +443,11 @@ impl BudgetTracker {
     /// Records an individual token's source byte length.
     ///
     /// This field is a maximum-observed size, not a cumulative byte count.
-    pub fn record_token_bytes(
-        &mut self,
-        bytes: usize,
-    ) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when the token is larger than the per-token budget.
+    pub fn record_token_bytes(&mut self, bytes: usize) -> Result<(), LimitViolation> {
         self.check(ResourceKind::TokenBytes, bytes)?;
         self.usage.token_bytes = self.usage.token_bytes.max(bytes);
         Ok(())
@@ -466,10 +457,11 @@ impl BudgetTracker {
     ///
     /// The count is cumulative for the current lexical input. A recognizer
     /// should account for each digit exactly once.
-    pub fn record_numeric_digits(
-        &mut self,
-        digits: usize,
-    ) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when the running digit count would exceed the numeric-digit budget.
+    pub fn record_numeric_digits(&mut self, digits: usize) -> Result<(), LimitViolation> {
         let next = self
             .usage
             .numeric_digits
@@ -489,10 +481,11 @@ impl BudgetTracker {
     /// Records an individual literal's source byte length.
     ///
     /// This field is a maximum-observed size, not a cumulative byte count.
-    pub fn record_literal_bytes(
-        &mut self,
-        bytes: usize,
-    ) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when the literal is larger than the literal budget.
+    pub fn record_literal_bytes(&mut self, bytes: usize) -> Result<(), LimitViolation> {
         self.check(ResourceKind::LiteralBytes, bytes)?;
         self.usage.literal_bytes = self.usage.literal_bytes.max(bytes);
         Ok(())
@@ -503,23 +496,24 @@ impl BudgetTracker {
     /// The maximum-observed depth changes only after the budget check passes.
     /// The caller remains responsible for tracking and unwinding current
     /// nesting state when scanning nested constructs.
-    pub fn observe_nesting_depth(
-        &mut self,
-        depth: usize,
-    ) -> Result<(), LimitViolation> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when `depth` exceeds the nesting budget.
+    pub fn observe_nesting_depth(&mut self, depth: usize) -> Result<(), LimitViolation> {
         self.check(ResourceKind::LexicalNestingDepth, depth)?;
-        self.usage.lexical_nesting_depth =
-            self.usage.lexical_nesting_depth.max(depth);
+        self.usage.lexical_nesting_depth = self.usage.lexical_nesting_depth.max(depth);
         Ok(())
     }
 
     /// Records one emitted or retained diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LimitViolation`] when one more diagnostic would exceed the diagnostic budget.
     pub fn record_diagnostic(&mut self) -> Result<(), LimitViolation> {
         let next = self.usage.diagnostics.checked_add(1).ok_or_else(|| {
-            LimitViolation::counter_overflow(
-                ResourceKind::Diagnostics,
-                self.limits.diagnostics,
-            )
+            LimitViolation::counter_overflow(ResourceKind::Diagnostics, self.limits.diagnostics)
         })?;
 
         self.check(ResourceKind::Diagnostics, next)?;
@@ -532,7 +526,7 @@ impl BudgetTracker {
     ///
     /// Do not reset a tracker while a scanner is still processing the input
     /// whose usage it accounts for.
-    pub fn reset(&mut self) {
+    pub const fn reset(&mut self) {
         self.usage = ResourceUsage::new();
     }
 }
@@ -549,14 +543,10 @@ mod tests {
     use core::num::NonZeroUsize;
 
     fn bounded_limit(value: usize) -> ResourceLimit {
-        ResourceLimit::at_most(value)
-            .expect("test limits must be non-zero")
+        ResourceLimit::at_most(value).expect("test limits must be non-zero")
     }
 
-    fn limits_with(
-        resource: ResourceKind,
-        value: usize,
-    ) -> LexerLimits {
+    fn limits_with(resource: ResourceKind, value: usize) -> LexerLimits {
         let mut limits = LexerLimits::unlimited();
 
         match resource {
@@ -603,8 +593,7 @@ mod tests {
 
     #[test]
     fn explicit_budget_is_inclusive() {
-        let tracker =
-            BudgetTracker::new(limits_with(ResourceKind::Tokens, 3));
+        let tracker = BudgetTracker::new(limits_with(ResourceKind::Tokens, 3));
 
         assert!(tracker.check(ResourceKind::Tokens, 0).is_ok());
         assert!(tracker.check(ResourceKind::Tokens, 3).is_ok());
@@ -620,8 +609,7 @@ mod tests {
 
     #[test]
     fn failed_token_accounting_does_not_mutate_usage() {
-        let mut tracker =
-            BudgetTracker::new(limits_with(ResourceKind::Tokens, 1));
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::Tokens, 1));
 
         tracker.record_token().expect("first token is permitted");
 
@@ -635,8 +623,7 @@ mod tests {
 
     #[test]
     fn source_size_is_checked_before_it_is_recorded() {
-        let mut tracker =
-            BudgetTracker::new(limits_with(ResourceKind::SourceBytes, 8));
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::SourceBytes, 8));
 
         tracker
             .set_source_bytes(8)
@@ -663,8 +650,7 @@ mod tests {
 
     #[test]
     fn numeric_digits_are_cumulative() {
-        let mut tracker =
-            BudgetTracker::new(limits_with(ResourceKind::NumericDigits, 5));
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::NumericDigits, 5));
 
         tracker
             .record_numeric_digits(2)
@@ -681,9 +667,7 @@ mod tests {
 
     #[test]
     fn nesting_depth_records_the_high_water_mark() {
-        let mut tracker = BudgetTracker::new(
-            limits_with(ResourceKind::LexicalNestingDepth, 4),
-        );
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::LexicalNestingDepth, 4));
 
         tracker
             .observe_nesting_depth(2)
@@ -702,8 +686,7 @@ mod tests {
 
     #[test]
     fn diagnostics_obey_the_configured_budget() {
-        let mut tracker =
-            BudgetTracker::new(limits_with(ResourceKind::Diagnostics, 1));
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::Diagnostics, 1));
 
         tracker
             .record_diagnostic()
@@ -715,8 +698,7 @@ mod tests {
 
     #[test]
     fn reset_clears_usage_without_changing_limits() {
-        let mut tracker =
-            BudgetTracker::new(limits_with(ResourceKind::Tokens, 2));
+        let mut tracker = BudgetTracker::new(limits_with(ResourceKind::Tokens, 2));
 
         tracker.record_token().expect("first token");
         tracker.record_token().expect("second token");
@@ -725,9 +707,7 @@ mod tests {
         assert_eq!(tracker.usage().tokens(), 0);
         assert_eq!(
             tracker.limits().tokens,
-            ResourceLimit::AtMost(
-                NonZeroUsize::new(2).expect("non-zero test limit")
-            )
+            ResourceLimit::AtMost(NonZeroUsize::new(2).expect("non-zero test limit"))
         );
     }
 

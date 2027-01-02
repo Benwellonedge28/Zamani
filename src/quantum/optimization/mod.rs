@@ -58,7 +58,7 @@
 //! ```
 //!
 //! Optimization MUST NOT define a competing `QuantumGate`, `QuantumOperation`,
-//! `QuantumCircuit`, `QubitId`, or equivalent semantic representation.
+//! `GateCircuit`, `QubitId`, or equivalent semantic representation.
 //!
 //! In particular, code requiring qubit identifiers MUST use the canonical:
 //!
@@ -69,7 +69,7 @@
 //! and not:
 //!
 //! ```text
-//! crate::quantum::ir::qubits::QubitId
+//! crate::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! The canonical repository module is `quantum::ir::qubit` because the
@@ -390,7 +390,7 @@
 //! quantum::ir::validation
 //! ```
 //!
-//! Optimization consumes those facilities. 
+//! Optimization consumes those facilities.
 //!
 //! The optimizer must not duplicate their semantics.
 //!
@@ -504,7 +504,7 @@
 //! ```
 //!
 //! The quantum root explicitly defines benchmarking as a consumer/orchestration
-//! subsystem rather than a dependency of lower semantic layers. 
+//! subsystem rather than a dependency of lower semantic layers.
 //!
 //! # Integration with reproducibility
 //!
@@ -567,24 +567,24 @@
 //! └── verification/
 //! ```
 //!
-//! These files are already present in the repository. 
+//! These files are already present in the repository.
 //!
 //! The nested namespaces likewise already have their production module
 //! boundaries. For example, local optimization exposes cancellation,
 //! commutation, fusion, identity, inverse, peephole, rotation, and templates.
-//! 
+//!
 //!
 //! Fault-tolerant optimization contains Clifford+T, logical cost, magic-state,
-//! T-count, T-depth, and T-gate reduction components. 
+//! T-count, T-depth, and T-gate reduction components.
 //!
 //! Parameter optimization contains binding, constant folding, symbolic
-//! simplification, and general simplification. 
+//! simplification, and general simplification.
 //!
 //! Target optimization contains constraints, gate sets, target definitions,
-//! and target profiles. 
+//! and target profiles.
 //!
 //! Verification contains semantic, structural, randomized, exhaustive, and
-//! certificate-based verification. 
+//! certificate-based verification.
 //!
 //! # Public namespace policy
 //!
@@ -666,7 +666,7 @@
 //! `QuantumGate` definitions is not permitted in the production architecture.
 //!
 //! The current local namespace explicitly documents that it must not introduce
-//! an alternative quantum IR. 
+//! an alternative quantum IR.
 //!
 //! # Module declarations
 //!
@@ -695,6 +695,9 @@ pub mod canonical;
 
 /// Optimization-specific circuit views and transactional editing facilities.
 pub mod circuit;
+
+/// Gate-level working circuit and lossless split/rebuild of IR circuits.
+pub mod gate_circuit;
 
 /// User/compiler-facing optimization configuration.
 pub mod config;
@@ -800,6 +803,26 @@ pub mod verification;
 ///
 /// The `tests/mod.rs` file owns its own test-module composition, keeping this
 /// root namespace independent from individual test files.
+/// Builds a valid gate of any kind for tests: every parameter is zero and a
+/// measuring gate writes classical bit 0.
+#[cfg(test)]
+pub(crate) fn test_gate(
+    kind: crate::quantum::ir::gate::GateKind,
+    qubits: &[usize],
+) -> crate::quantum::ir::gate::Gate {
+    use crate::quantum::ir::parameter::Parameter;
+    use crate::quantum::ir::QubitId;
+
+    let operands = qubits.iter().copied().map(QubitId::new).collect();
+    let parameters = (0..kind.parameter_count())
+        .map(|_| Parameter::from(0.0))
+        .collect();
+    let classical_target = kind.requires_classical_target().then_some(0);
+
+    crate::quantum::ir::gate::Gate::new(kind, operands, parameters, classical_target, None)
+        .expect("valid test gate")
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -1001,10 +1024,7 @@ mod architecture_tests {
 
     #[test]
     fn subsystem_identity_is_stable() {
-        assert_eq!(
-            OPTIMIZATION_SUBSYSTEM_ID,
-            "zamani.quantum.optimization"
-        );
+        assert_eq!(OPTIMIZATION_SUBSYSTEM_ID, "zamani.quantum.optimization");
     }
 
     #[test]
@@ -1013,6 +1033,10 @@ mod architecture_tests {
     }
 
     #[test]
+    #[allow(
+        clippy::assertions_on_constants,
+        reason = "checks configuration constants when the tests run"
+    )]
     fn unsafe_code_is_forbidden() {
         assert!(!UNSAFE_CODE_ALLOWED);
     }
@@ -1020,10 +1044,7 @@ mod architecture_tests {
     #[test]
     fn canonical_ir_is_authoritative() {
         assert!(uses_canonical_quantum_ir());
-        assert_eq!(
-            canonical_ir_path(),
-            "crate::quantum::ir"
-        );
+        assert_eq!(canonical_ir_path(), "crate::quantum::ir");
     }
 
     #[test]
@@ -1051,30 +1072,18 @@ mod architecture_tests {
 
         for (index, capability) in all.iter().enumerate() {
             for other in all.iter().skip(index + 1) {
-                assert_ne!(
-                    capability.as_str(),
-                    other.as_str()
-                );
+                assert_ne!(capability.as_str(), other.as_str());
             }
         }
     }
 
     #[test]
     fn integration_boundaries_are_stable() {
-        assert_eq!(
-            routing_module_path(),
-            "crate::quantum::routing"
-        );
+        assert_eq!(routing_module_path(), "crate::quantum::routing");
 
-        assert_eq!(
-            scheduling_module_path(),
-            "crate::quantum::scheduling"
-        );
+        assert_eq!(scheduling_module_path(), "crate::quantum::scheduling");
 
-        assert_eq!(
-            benchmarking_module_path(),
-            "crate::quantum::benchmarking"
-        );
+        assert_eq!(benchmarking_module_path(), "crate::quantum::benchmarking");
 
         assert_eq!(
             error_correction_module_path(),

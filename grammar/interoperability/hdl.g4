@@ -374,7 +374,7 @@ import HDL;
  */
 
 hdlInteroperability
-    : hdlDesign
+    : hdlSourceElement+  /* hdlDesign ends at EOF and only fits a whole HDL source file */
     ;
 
 

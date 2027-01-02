@@ -216,26 +216,16 @@ pub enum AttributionError {
     EmptyFactorDescription,
 
     /// A numeric value was not finite.
-    NonFiniteValue {
-        field: &'static str,
-        value: f64,
-    },
+    NonFiniteValue { field: &'static str, value: f64 },
 
     /// A normalized value is invalid.
-    InvalidNormalizedValue {
-        field: &'static str,
-        value: f64,
-    },
+    InvalidNormalizedValue { field: &'static str, value: f64 },
 
     /// A confidence value is outside [0, 1].
-    InvalidConfidence {
-        value: f64,
-    },
+    InvalidConfidence { value: f64 },
 
     /// A contribution weight is invalid.
-    InvalidWeight {
-        value: f64,
-    },
+    InvalidWeight { value: f64 },
 
     /// No metrics were supplied.
     EmptyMetricSnapshot,
@@ -244,44 +234,29 @@ pub enum AttributionError {
     EmptyFactorSet,
 
     /// A factor refers to a metric that does not exist.
-    MissingMetric {
-        metric: String,
-        factor_id: String,
-    },
+    MissingMetric { metric: String, factor_id: String },
 
     /// A duplicate metric was supplied.
-    DuplicateMetric {
-        metric: String,
-    },
+    DuplicateMetric { metric: String },
 
     /// A duplicate factor ID was supplied.
-    DuplicateFactor {
-        factor_id: String,
-    },
+    DuplicateFactor { factor_id: String },
 
     /// The requested attribution target does not exist.
-    MissingTargetMetric {
-        metric: String,
-    },
+    MissingTargetMetric { metric: String },
 
     /// A target metric cannot be attributed because its baseline value is zero
     /// and relative change was requested.
-    ZeroBaselineForRelativeChange {
-        metric: String,
-    },
+    ZeroBaselineForRelativeChange { metric: String },
 
     /// A metric's direction is inconsistent with its specification.
     InvalidDirection,
 
     /// An attribution model cannot be computed.
-    InvalidModel {
-        message: String,
-    },
+    InvalidModel { message: String },
 
     /// A result contains an impossible value.
-    InvalidResult {
-        message: String,
-    },
+    InvalidResult { message: String },
 }
 
 impl fmt::Display for AttributionError {
@@ -300,36 +275,24 @@ impl fmt::Display for AttributionError {
             }
 
             Self::NonFiniteValue { field, value } => {
-                write!(
-                    formatter,
-                    "{} must be finite, got {}",
-                    field,
-                    value
-                )
+                write!(formatter, "{field} must be finite, got {value}")
             }
 
             Self::InvalidNormalizedValue { field, value } => {
                 write!(
                     formatter,
-                    "{} must be finite and non-negative, got {}",
-                    field,
-                    value
+                    "{field} must be finite and non-negative, got {value}"
                 )
             }
 
             Self::InvalidConfidence { value } => {
-                write!(
-                    formatter,
-                    "confidence must be in [0, 1], got {}",
-                    value
-                )
+                write!(formatter, "confidence must be in [0, 1], got {value}")
             }
 
             Self::InvalidWeight { value } => {
                 write!(
                     formatter,
-                    "attribution weight must be finite and non-negative, got {}",
-                    value
+                    "attribution weight must be finite and non-negative, got {value}"
                 )
             }
 
@@ -344,33 +307,26 @@ impl fmt::Display for AttributionError {
             Self::MissingMetric { metric, factor_id } => {
                 write!(
                     formatter,
-                    "factor '{}' references missing metric '{}'",
-                    factor_id,
-                    metric
+                    "factor '{factor_id}' references missing metric '{metric}'"
                 )
             }
 
             Self::DuplicateMetric { metric } => {
-                write!(formatter, "duplicate metric '{}'", metric)
+                write!(formatter, "duplicate metric '{metric}'")
             }
 
             Self::DuplicateFactor { factor_id } => {
-                write!(formatter, "duplicate attribution factor '{}'", factor_id)
+                write!(formatter, "duplicate attribution factor '{factor_id}'")
             }
 
             Self::MissingTargetMetric { metric } => {
-                write!(
-                    formatter,
-                    "target metric '{}' is missing",
-                    metric
-                )
+                write!(formatter, "target metric '{metric}' is missing")
             }
 
             Self::ZeroBaselineForRelativeChange { metric } => {
                 write!(
                     formatter,
-                    "cannot calculate relative change for '{}' because baseline is zero",
-                    metric
+                    "cannot calculate relative change for '{metric}' because baseline is zero"
                 )
             }
 
@@ -379,11 +335,11 @@ impl fmt::Display for AttributionError {
             }
 
             Self::InvalidModel { message } => {
-                write!(formatter, "invalid attribution model: {}", message)
+                write!(formatter, "invalid attribution model: {message}")
             }
 
             Self::InvalidResult { message } => {
-                write!(formatter, "invalid attribution result: {}", message)
+                write!(formatter, "invalid attribution result: {message}")
             }
         }
     }
@@ -405,6 +361,10 @@ pub struct MetricId(String);
 
 impl MetricId {
     /// Create a metric identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: a metric name is empty.
     pub fn new(value: impl Into<String>) -> Result<Self, AttributionError> {
         let value = value.into();
 
@@ -416,11 +376,13 @@ impl MetricId {
     }
 
     /// Return the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consume the identifier and return its string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -451,12 +413,14 @@ pub enum MetricDirection {
 
 impl MetricDirection {
     /// Return whether an increase represents degradation.
-    pub fn increase_is_degradation(self) -> bool {
+    #[must_use]
+    pub const fn increase_is_degradation(self) -> bool {
         matches!(self, Self::LowerIsBetter)
     }
 
     /// Return whether a decrease represents degradation.
-    pub fn decrease_is_degradation(self) -> bool {
+    #[must_use]
+    pub const fn decrease_is_degradation(self) -> bool {
         matches!(self, Self::HigherIsBetter)
     }
 }
@@ -492,6 +456,10 @@ pub struct MetricValue {
 
 impl MetricValue {
     /// Construct a metric value.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: a numeric value was not finite.
     pub fn new(
         id: MetricId,
         value: f64,
@@ -513,6 +481,7 @@ impl MetricValue {
     }
 
     /// Set a unit.
+    #[must_use]
     pub fn with_unit(mut self, unit: impl Into<String>) -> Self {
         self.unit = Some(unit.into());
         self
@@ -543,10 +512,11 @@ impl MetricSnapshot {
     }
 
     /// Create a snapshot from a collection of metrics.
-    pub fn from_metrics<I>(
-        id: impl Into<String>,
-        metrics: I,
-    ) -> Result<Self, AttributionError>
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when `validate` fails.
+    pub fn from_metrics<I>(id: impl Into<String>, metrics: I) -> Result<Self, AttributionError>
     where
         I: IntoIterator<Item = MetricValue>,
     {
@@ -563,6 +533,10 @@ impl MetricSnapshot {
     /// Add one metric.
     ///
     /// Validation is performed immediately.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: a duplicate metric was supplied.
     pub fn push(&mut self, metric: MetricValue) -> Result<(), AttributionError> {
         if self.metrics.iter().any(|existing| existing.id == metric.id) {
             return Err(AttributionError::DuplicateMetric {
@@ -576,6 +550,10 @@ impl MetricSnapshot {
     }
 
     /// Validate the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: no metrics were supplied; a numeric value was not finite; a duplicate metric was supplied.
     pub fn validate(&self) -> Result<(), AttributionError> {
         if self.metrics.is_empty() {
             return Err(AttributionError::EmptyMetricSnapshot);
@@ -604,11 +582,13 @@ impl MetricSnapshot {
     }
 
     /// Look up a metric.
+    #[must_use]
     pub fn get(&self, id: &MetricId) -> Option<&MetricValue> {
         self.metrics.iter().find(|metric| &metric.id == id)
     }
 
     /// Look up a metric by string identifier.
+    #[must_use]
     pub fn get_by_name(&self, name: &str) -> Option<&MetricValue> {
         self.metrics
             .iter()
@@ -654,6 +634,10 @@ pub struct MetricDelta {
 
 impl MetricDelta {
     /// Calculate a delta between two metric values.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: an attribution model cannot be computed; a numeric value was not finite.
     pub fn between(
         baseline: &MetricValue,
         current: &MetricValue,
@@ -662,8 +646,7 @@ impl MetricDelta {
             return Err(AttributionError::InvalidModel {
                 message: format!(
                     "cannot compare different metrics '{}' and '{}'",
-                    baseline.id,
-                    current.id
+                    baseline.id, current.id
                 ),
             });
         }
@@ -712,11 +695,11 @@ impl MetricDelta {
     /// If the baseline is zero, the absolute magnitude is returned instead.
     pub fn change_magnitude(&self) -> f64 {
         self.relative_change
-            .map(f64::abs)
-            .unwrap_or_else(|| self.absolute_change.abs())
+            .map_or_else(|| self.absolute_change.abs(), f64::abs)
     }
 
     /// Return whether the change is materially different from zero.
+    #[must_use]
     pub fn is_material(&self, threshold: f64) -> bool {
         self.change_magnitude() > threshold
     }
@@ -795,7 +778,8 @@ pub enum AttributionSource {
 
 impl AttributionSource {
     /// Stable identifier.
-    pub fn as_str(&self) -> &str {
+    #[must_use]
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Compilation => "compilation",
             Self::Routing => "routing",
@@ -858,11 +842,9 @@ impl EvidenceType {
     /// Even controlled evidence should only be interpreted as causal when the
     /// caller explicitly marks the evidence as causal through
     /// `EvidenceAssessment`.
-    pub fn permits_causal_claim(self) -> bool {
-        matches!(
-            self,
-            Self::ControlledExperiment | Self::Mechanistic
-        )
+    #[must_use]
+    pub const fn permits_causal_claim(self) -> bool {
+        matches!(self, Self::ControlledExperiment | Self::Mechanistic)
     }
 }
 
@@ -894,19 +876,19 @@ pub struct EvidenceAssessment {
 
 impl EvidenceAssessment {
     /// Construct an observational evidence assessment.
-    pub fn observational(
-        confidence: f64,
-        sample_count: usize,
-    ) -> Result<Self, AttributionError> {
-        Self::new(
-            EvidenceType::Observational,
-            confidence,
-            sample_count,
-            false,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when the input violates this function's preconditions.
+    pub fn observational(confidence: f64, sample_count: usize) -> Result<Self, AttributionError> {
+        Self::new(EvidenceType::Observational, confidence, sample_count, false)
     }
 
     /// Construct a controlled-experiment assessment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when the input violates this function's preconditions.
     pub fn controlled_experiment(
         confidence: f64,
         sample_count: usize,
@@ -921,6 +903,10 @@ impl EvidenceAssessment {
     }
 
     /// Construct an assessment.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when `validate_confidence` fails.
     pub fn new(
         evidence_type: EvidenceType,
         confidence: f64,
@@ -939,12 +925,14 @@ impl EvidenceAssessment {
     }
 
     /// Add an explanatory note.
+    #[must_use]
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
         self.note = Some(note.into());
         self
     }
 
     /// Determine the effective evidence strength.
+    #[must_use]
     pub fn effective_confidence(&self) -> f64 {
         let mut confidence = self.confidence;
 
@@ -1001,6 +989,10 @@ pub struct AttributionFactor {
 
 impl AttributionFactor {
     /// Construct a factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: a factor identifier is empty; a factor description is empty; a contribution weight is invalid.
     pub fn new(
         id: impl Into<String>,
         source: AttributionSource,
@@ -1038,7 +1030,8 @@ impl AttributionFactor {
     }
 
     /// Mark this factor as controlled by the supplied experiment.
-    pub fn controlled(mut self, controlled: bool) -> Self {
+    #[must_use]
+    pub const fn controlled(mut self, controlled: bool) -> Self {
         self.controlled = controlled;
         self
     }
@@ -1067,7 +1060,7 @@ pub enum FactorRelationship {
 // ============================================================================
 
 /// Mathematical model used to distribute observed target degradation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AttributionModel {
     /// Allocate the target degradation according to normalized factor
     /// magnitudes, weights, and evidence.
@@ -1075,13 +1068,8 @@ pub enum AttributionModel {
 
     /// Same as weighted observed change but only count factors whose observed
     /// direction agrees with the configured relationship.
+    #[default]
     DirectionalWeightedChange,
-}
-
-impl Default for AttributionModel {
-    fn default() -> Self {
-        Self::DirectionalWeightedChange
-    }
 }
 
 // ============================================================================
@@ -1134,6 +1122,7 @@ pub struct AttributionFinding {
 
 impl AttributionFinding {
     /// Whether this finding has a meaningful attribution.
+    #[must_use]
     pub fn is_material(&self, threshold: f64) -> bool {
         self.attributed_target_change.abs() > threshold
     }
@@ -1208,6 +1197,7 @@ impl AttributionReport {
     ///
     /// The returned collection is a clone so callers cannot accidentally
     /// mutate the canonical report ordering.
+    #[must_use]
     pub fn ranked_findings(&self) -> Vec<AttributionFinding> {
         let mut findings = self.findings.clone();
 
@@ -1224,6 +1214,7 @@ impl AttributionReport {
     }
 
     /// Return the strongest finding.
+    #[must_use]
     pub fn top_finding(&self) -> Option<&AttributionFinding> {
         self.findings.iter().max_by(|left, right| {
             left.attributed_target_change
@@ -1234,10 +1225,8 @@ impl AttributionReport {
     }
 
     /// Return only materially attributed findings.
-    pub fn material_findings(
-        &self,
-        threshold: f64,
-    ) -> Vec<&AttributionFinding> {
+    #[must_use]
+    pub fn material_findings(&self, threshold: f64) -> Vec<&AttributionFinding> {
         self.findings
             .iter()
             .filter(|finding| finding.is_material(threshold))
@@ -1245,6 +1234,10 @@ impl AttributionReport {
     }
 
     /// Validate report invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: a result contains an impossible value.
     pub fn validate(&self) -> Result<(), AttributionError> {
         if !self.unattributed_share.is_finite()
             || self.unattributed_share < 0.0
@@ -1270,9 +1263,7 @@ impl AttributionReport {
         }
 
         for finding in &self.findings {
-            if !finding.normalized_share.is_finite()
-                || finding.normalized_share < 0.0
-            {
+            if !finding.normalized_share.is_finite() || finding.normalized_share < 0.0 {
                 return Err(AttributionError::InvalidResult {
                     message: format!(
                         "invalid normalized share for factor '{}'",
@@ -1334,16 +1325,14 @@ impl Default for AttributionConfig {
 
 impl AttributionConfig {
     /// Validate configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when `validate_non_negative` fails.
     pub fn validate(&self) -> Result<(), AttributionError> {
-        validate_non_negative(
-            self.minimum_material_change,
-            "minimum_material_change",
-        )?;
+        validate_non_negative(self.minimum_material_change, "minimum_material_change")?;
 
-        validate_non_negative(
-            self.minimum_contribution,
-            "minimum_contribution",
-        )?;
+        validate_non_negative(self.minimum_contribution, "minimum_contribution")?;
 
         Ok(())
     }
@@ -1365,6 +1354,7 @@ pub struct AttributionAnalyzer {
 
 impl AttributionAnalyzer {
     /// Construct an analyzer using production defaults.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             config: AttributionConfig::default(),
@@ -1372,9 +1362,11 @@ impl AttributionAnalyzer {
     }
 
     /// Construct an analyzer from explicit configuration.
-    pub fn with_config(
-        config: AttributionConfig,
-    ) -> Result<Self, AttributionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] when `validate` fails.
+    pub fn with_config(config: AttributionConfig) -> Result<Self, AttributionError> {
         config.validate()?;
 
         Ok(Self { config })
@@ -1383,6 +1375,10 @@ impl AttributionAnalyzer {
     /// Analyze a target metric using explicit attribution factors.
     ///
     /// This is the primary public API.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: the requested attribution target does not exist; a factor refers to a metric that does not exist; or when `validate_inputs`, `between` or `validate` fails.
     pub fn analyze(
         &self,
         baseline: &MetricSnapshot,
@@ -1390,27 +1386,23 @@ impl AttributionAnalyzer {
         target_metric: &MetricId,
         factors: &[AttributionFactor],
     ) -> Result<AttributionReport, AttributionError> {
-        self.validate_inputs(
-            baseline,
-            current,
-            target_metric,
-            factors,
-        )?;
+        self.validate_inputs(baseline, current, target_metric, factors)?;
 
-        let baseline_target = baseline
-            .get(target_metric)
-            .ok_or_else(|| AttributionError::MissingTargetMetric {
-                metric: target_metric.to_string(),
-            })?;
+        let baseline_target =
+            baseline
+                .get(target_metric)
+                .ok_or_else(|| AttributionError::MissingTargetMetric {
+                    metric: target_metric.to_string(),
+                })?;
 
-        let current_target = current
-            .get(target_metric)
-            .ok_or_else(|| AttributionError::MissingTargetMetric {
-                metric: target_metric.to_string(),
-            })?;
+        let current_target =
+            current
+                .get(target_metric)
+                .ok_or_else(|| AttributionError::MissingTargetMetric {
+                    metric: target_metric.to_string(),
+                })?;
 
-        let target_delta =
-            MetricDelta::between(baseline_target, current_target)?;
+        let target_delta = MetricDelta::between(baseline_target, current_target)?;
 
         let mut candidate_findings = Vec::new();
 
@@ -1431,15 +1423,11 @@ impl AttributionAnalyzer {
                         factor_id: factor.id.clone(),
                     })?;
 
-            let factor_delta =
-                MetricDelta::between(baseline_metric, current_metric)?;
+            let factor_delta = MetricDelta::between(baseline_metric, current_metric)?;
 
-            let materially_changed =
-                factor_delta.is_material(self.config.minimum_material_change);
+            let materially_changed = factor_delta.is_material(self.config.minimum_material_change);
 
-            if !materially_changed
-                && !self.config.include_zero_change_factors
-            {
+            if !materially_changed && !self.config.include_zero_change_factors {
                 continue;
             }
 
@@ -1449,18 +1437,10 @@ impl AttributionAnalyzer {
                 continue;
             }
 
-            let raw_magnitude = self.raw_factor_magnitude(
-                factor,
-                &factor_delta,
-                target_delta.is_degradation,
-            );
+            let raw_magnitude =
+                self.raw_factor_magnitude(factor, &factor_delta, target_delta.is_degradation);
 
-            candidate_findings.push((
-                factor,
-                factor_delta,
-                materially_changed,
-                raw_magnitude,
-            ));
+            candidate_findings.push((factor, factor_delta, materially_changed, raw_magnitude));
         }
 
         let total_weighted_magnitude = candidate_findings
@@ -1479,28 +1459,19 @@ impl AttributionAnalyzer {
             .map(|finding| finding.normalized_share)
             .sum::<f64>();
 
-        let unattributed_share =
-            (1.0 - attributed_share).clamp(0.0, 1.0);
+        let unattributed_share = (1.0 - attributed_share).clamp(0.0, 1.0);
 
         let claim = determine_claim(&findings);
 
-        let confidence = determine_report_confidence(
-            &findings,
-            attributed_share,
-        );
+        let confidence = determine_report_confidence(&findings, attributed_share);
 
         let mut warnings = Vec::new();
 
         if findings.is_empty() {
-            warnings.push(
-                "No materially changed attribution factor was available."
-                    .to_string(),
-            );
+            warnings.push("No materially changed attribution factor was available.".to_string());
         }
 
-        if unattributed_share
-            > DEFAULT_MIN_CONTRIBUTION
-        {
+        if unattributed_share > DEFAULT_MIN_CONTRIBUTION {
             warnings.push(format!(
                 "{:.2}% of the target change remains unattributed.",
                 unattributed_share * 100.0
@@ -1539,6 +1510,10 @@ impl AttributionAnalyzer {
     }
 
     /// Validate analyzer inputs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AttributionError`] in these cases: no attribution factors were supplied; the requested attribution target does not exist; a factor identifier is empty; a factor description is empty; a contribution weight is invalid; or when `validate` fails.
     pub fn validate_inputs(
         &self,
         baseline: &MetricSnapshot,
@@ -1555,9 +1530,7 @@ impl AttributionAnalyzer {
             return Err(AttributionError::EmptyFactorSet);
         }
 
-        if baseline.get(target_metric).is_none()
-            || current.get(target_metric).is_none()
-        {
+        if baseline.get(target_metric).is_none() || current.get(target_metric).is_none() {
             return Err(AttributionError::MissingTargetMetric {
                 metric: target_metric.to_string(),
             });
@@ -1623,20 +1596,15 @@ impl AttributionAnalyzer {
             return 0.0;
         }
 
-        let directionally_consistent = relationship_matches(
-            factor.relationship,
-            delta,
-            target_is_degradation,
-        );
+        let directionally_consistent =
+            relationship_matches(factor.relationship, delta, target_is_degradation);
 
         let evidence = factor.evidence.effective_confidence();
 
         let weight = factor.weight;
 
         match self.config.model {
-            AttributionModel::WeightedObservedChange => {
-                magnitude * weight * evidence
-            }
+            AttributionModel::WeightedObservedChange => magnitude * weight * evidence,
 
             AttributionModel::DirectionalWeightedChange => {
                 if directionally_consistent {
@@ -1649,51 +1617,31 @@ impl AttributionAnalyzer {
     }
 
     /// Construct findings from raw factor magnitudes.
-    fn build_findings<'a>(
+    fn build_findings(
         &self,
-        candidates: Vec<(
-            &'a AttributionFactor,
-            MetricDelta,
-            bool,
-            f64,
-        )>,
+        candidates: Vec<(&AttributionFactor, MetricDelta, bool, f64)>,
         total_magnitude: f64,
         target_change_magnitude: f64,
     ) -> Vec<AttributionFinding> {
-        if total_magnitude <= 0.0
-            || !total_magnitude.is_finite()
-        {
+        if total_magnitude <= 0.0 || !total_magnitude.is_finite() {
             return Vec::new();
         }
 
         let mut findings = candidates
             .into_iter()
             .filter_map(
-                |(
-                    factor,
-                    factor_delta,
-                    materially_changed,
-                    raw_magnitude,
-                )| {
-                    if raw_magnitude <= 0.0
-                        || !raw_magnitude.is_finite()
-                    {
+                |(factor, factor_delta, materially_changed, raw_magnitude)| {
+                    if raw_magnitude <= 0.0 || !raw_magnitude.is_finite() {
                         return None;
                     }
 
-                    let normalized_share =
-                        (raw_magnitude / total_magnitude)
-                            .clamp(0.0, 1.0);
+                    let normalized_share = (raw_magnitude / total_magnitude).clamp(0.0, 1.0);
 
-                    if normalized_share
-                        < self.config.minimum_contribution
-                    {
+                    if normalized_share < self.config.minimum_contribution {
                         return None;
                     }
 
-                    let attributed_target_change =
-                        target_change_magnitude
-                            * normalized_share;
+                    let attributed_target_change = target_change_magnitude * normalized_share;
 
                     Some(AttributionFinding {
                         factor_id: factor.id.clone(),
@@ -1704,17 +1652,11 @@ impl AttributionAnalyzer {
                         raw_factor_magnitude: raw_magnitude,
                         normalized_share,
                         attributed_target_change,
-                        evidence_confidence:
-                            factor.evidence.effective_confidence(),
-                        evidence_type:
-                            factor.evidence.evidence_type,
-                        causal_claim_supported:
-                            factor.controlled
-                                && factor.evidence
-                                    .evidence_type
-                                    .permits_causal_claim()
-                                && factor.evidence
-                                    .confounders_controlled,
+                        evidence_confidence: factor.evidence.effective_confidence(),
+                        evidence_type: factor.evidence.evidence_type,
+                        causal_claim_supported: factor.controlled
+                            && factor.evidence.evidence_type.permits_causal_claim()
+                            && factor.evidence.confounders_controlled,
                         materially_changed,
                     })
                 },
@@ -1725,13 +1667,9 @@ impl AttributionAnalyzer {
             right
                 .attributed_target_change
                 .abs()
-                .partial_cmp(
-                    &left.attributed_target_change.abs(),
-                )
+                .partial_cmp(&left.attributed_target_change.abs())
                 .unwrap_or(Ordering::Equal)
-                .then_with(|| {
-                    left.factor_id.cmp(&right.factor_id)
-                })
+                .then_with(|| left.factor_id.cmp(&right.factor_id))
         });
 
         findings
@@ -1749,21 +1687,24 @@ impl Default for AttributionAnalyzer {
 // ============================================================================
 
 /// Analyze attribution using production defaults.
+///
+/// # Errors
+///
+/// Returns an [`AttributionError`] when the input violates this function's preconditions.
 pub fn attribute(
     baseline: &MetricSnapshot,
     current: &MetricSnapshot,
     target_metric: &MetricId,
     factors: &[AttributionFactor],
 ) -> Result<AttributionReport, AttributionError> {
-    AttributionAnalyzer::new().analyze(
-        baseline,
-        current,
-        target_metric,
-        factors,
-    )
+    AttributionAnalyzer::new().analyze(baseline, current, target_metric, factors)
 }
 
 /// Calculate a metric delta.
+///
+/// # Errors
+///
+/// Returns an [`AttributionError`] when the input violates this function's preconditions.
 pub fn calculate_delta(
     baseline: &MetricValue,
     current: &MetricValue,
@@ -1775,7 +1716,7 @@ pub fn calculate_delta(
 // Internal relationship logic
 // ============================================================================
 
-fn relationship_matches(
+const fn relationship_matches(
     relationship: FactorRelationship,
     delta: &MetricDelta,
     target_is_degradation: bool,
@@ -1801,17 +1742,14 @@ fn relationship_matches(
     }
 }
 
-fn determine_claim(
-    findings: &[AttributionFinding],
-) -> AttributionClaim {
+fn determine_claim(findings: &[AttributionFinding]) -> AttributionClaim {
     if findings.is_empty() {
         return AttributionClaim::InsufficientEvidence;
     }
 
-    let has_causal = findings.iter().any(|finding| {
-        finding.causal_claim_supported
-            && finding.evidence_confidence > 0.0
-    });
+    let has_causal = findings
+        .iter()
+        .any(|finding| finding.causal_claim_supported && finding.evidence_confidence > 0.0);
 
     if has_causal {
         AttributionClaim::Causal
@@ -1820,49 +1758,30 @@ fn determine_claim(
     }
 }
 
-fn determine_report_confidence(
-    findings: &[AttributionFinding],
-    attributed_share: f64,
-) -> f64 {
+fn determine_report_confidence(findings: &[AttributionFinding], attributed_share: f64) -> f64 {
     if findings.is_empty() {
         return 0.0;
     }
 
     let weighted_confidence = findings
         .iter()
-        .map(|finding| {
-            finding.normalized_share
-                * finding.evidence_confidence
-        })
+        .map(|finding| finding.normalized_share * finding.evidence_confidence)
         .sum::<f64>();
 
-    (weighted_confidence * attributed_share)
-        .clamp(MIN_CONFIDENCE, MAX_CONFIDENCE)
+    (weighted_confidence * attributed_share).clamp(MIN_CONFIDENCE, MAX_CONFIDENCE)
 }
 
-fn validate_confidence(
-    value: f64,
-) -> Result<(), AttributionError> {
-    if !value.is_finite()
-        || !(MIN_CONFIDENCE..=MAX_CONFIDENCE).contains(&value)
-    {
-        return Err(AttributionError::InvalidConfidence {
-            value,
-        });
+fn validate_confidence(value: f64) -> Result<(), AttributionError> {
+    if !value.is_finite() || !(MIN_CONFIDENCE..=MAX_CONFIDENCE).contains(&value) {
+        return Err(AttributionError::InvalidConfidence { value });
     }
 
     Ok(())
 }
 
-fn validate_non_negative(
-    value: f64,
-    field: &'static str,
-) -> Result<(), AttributionError> {
+fn validate_non_negative(value: f64, field: &'static str) -> Result<(), AttributionError> {
     if !value.is_finite() || value < 0.0 {
-        return Err(AttributionError::NonFiniteValue {
-            field,
-            value,
-        });
+        return Err(AttributionError::NonFiniteValue { field, value });
     }
 
     Ok(())
@@ -1873,27 +1792,19 @@ fn validate_non_negative(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
-    fn metric(
-        name: &str,
-        value: f64,
-        direction: MetricDirection,
-    ) -> MetricValue {
-        MetricValue::new(
-            MetricId::new(name).expect("valid metric"),
-            value,
-            direction,
-        )
-        .expect("valid metric value")
+    fn metric(name: &str, value: f64, direction: MetricDirection) -> MetricValue {
+        MetricValue::new(MetricId::new(name).expect("valid metric"), value, direction)
+            .expect("valid metric value")
     }
 
-    fn factor(
-        id: &str,
-        metric_name: &str,
-        weight: f64,
-    ) -> AttributionFactor {
+    fn factor(id: &str, metric_name: &str, weight: f64) -> AttributionFactor {
         AttributionFactor::new(
             id,
             AttributionSource::TwoQubitGateError,
@@ -1901,11 +1812,8 @@ mod tests {
             MetricId::new(metric_name).expect("valid metric"),
             weight,
             FactorRelationship::SameDirection,
-            EvidenceAssessment::observational(
-                DEFAULT_OBSERVATIONAL_CONFIDENCE,
-                100,
-            )
-            .expect("valid evidence"),
+            EvidenceAssessment::observational(DEFAULT_OBSERVATIONAL_CONFIDENCE, 100)
+                .expect("valid evidence"),
         )
         .expect("valid factor")
     }
@@ -1920,59 +1828,38 @@ mod tests {
         let mut snapshot = MetricSnapshot::new("baseline");
 
         snapshot
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("first metric");
 
         assert!(snapshot
-            .push(metric(
-                "fidelity",
-                0.98,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.98, MetricDirection::HigherIsBetter,))
             .is_err());
     }
 
     #[test]
     fn delta_detects_fidelity_degradation() {
-        let baseline = metric(
-            "fidelity",
-            0.99,
-            MetricDirection::HigherIsBetter,
-        );
+        let baseline = metric("fidelity", 0.99, MetricDirection::HigherIsBetter);
 
-        let current = metric(
-            "fidelity",
-            0.90,
-            MetricDirection::HigherIsBetter,
-        );
+        let current = metric("fidelity", 0.90, MetricDirection::HigherIsBetter);
 
-        let delta =
-            MetricDelta::between(&baseline, &current)
-                .expect("delta");
+        let delta = MetricDelta::between(&baseline, &current).expect("delta");
 
         assert!(delta.is_degradation);
         assert!(delta.absolute_change < 0.0);
-        assert_eq!(
-            delta.relative_change,
-            Some(-0.09 / 0.99)
+        let relative = delta.relative_change.expect("relative change");
+        assert!(
+            (relative - (0.90 - 0.99) / 0.99).abs() < 1.0e-12,
+            "got {relative}"
         );
     }
 
     #[test]
     fn delta_detects_latency_degradation() {
-        let baseline =
-            metric("latency", 10.0, MetricDirection::LowerIsBetter);
+        let baseline = metric("latency", 10.0, MetricDirection::LowerIsBetter);
 
-        let current =
-            metric("latency", 12.0, MetricDirection::LowerIsBetter);
+        let current = metric("latency", 12.0, MetricDirection::LowerIsBetter);
 
-        let delta =
-            MetricDelta::between(&baseline, &current)
-                .expect("delta");
+        let delta = MetricDelta::between(&baseline, &current).expect("delta");
 
         assert!(delta.is_degradation);
         assert_eq!(delta.absolute_change, 2.0);
@@ -1980,15 +1867,11 @@ mod tests {
 
     #[test]
     fn zero_baseline_uses_absolute_change() {
-        let baseline =
-            metric("error", 0.0, MetricDirection::LowerIsBetter);
+        let baseline = metric("error", 0.0, MetricDirection::LowerIsBetter);
 
-        let current =
-            metric("error", 0.01, MetricDirection::LowerIsBetter);
+        let current = metric("error", 0.01, MetricDirection::LowerIsBetter);
 
-        let delta =
-            MetricDelta::between(&baseline, &current)
-                .expect("delta");
+        let delta = MetricDelta::between(&baseline, &current).expect("delta");
 
         assert_eq!(delta.relative_change, None);
         assert_eq!(delta.change_magnitude(), 0.01);
@@ -2000,11 +1883,7 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         baseline
@@ -2018,11 +1897,7 @@ mod tests {
         let mut current = MetricSnapshot::new("current");
 
         current
-            .push(metric(
-                "fidelity",
-                0.90,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.90, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         current
@@ -2037,18 +1912,11 @@ mod tests {
             &baseline,
             &current,
             &MetricId::new("fidelity").expect("metric"),
-            &[factor(
-                "two_qubit_error_factor",
-                "two_qubit_error",
-                1.0,
-            )],
+            &[factor("two_qubit_error_factor", "two_qubit_error", 1.0)],
         )
         .expect("attribution");
 
-        assert_eq!(
-            report.claim,
-            AttributionClaim::Association
-        );
+        assert_eq!(report.claim, AttributionClaim::Association);
 
         assert_eq!(report.findings.len(), 1);
 
@@ -2060,46 +1928,25 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         baseline
-            .push(metric(
-                "gate_error",
-                0.01,
-                MetricDirection::LowerIsBetter,
-            ))
+            .push(metric("gate_error", 0.01, MetricDirection::LowerIsBetter))
             .expect("gate error");
 
         let mut current = MetricSnapshot::new("current");
 
         current
-            .push(metric(
-                "fidelity",
-                0.90,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.90, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         current
-            .push(metric(
-                "gate_error",
-                0.03,
-                MetricDirection::LowerIsBetter,
-            ))
+            .push(metric("gate_error", 0.03, MetricDirection::LowerIsBetter))
             .expect("gate error");
 
         let evidence =
-            EvidenceAssessment::controlled_experiment(
-                0.95,
-                1000,
-                true,
-            )
-            .expect("evidence");
+            EvidenceAssessment::controlled_experiment(0.95, 1000, true).expect("evidence");
 
         let factor = AttributionFactor::new(
             "gate_error_factor",
@@ -2121,15 +1968,9 @@ mod tests {
         )
         .expect("report");
 
-        assert_eq!(
-            report.claim,
-            AttributionClaim::Causal
-        );
+        assert_eq!(report.claim, AttributionClaim::Causal);
 
-        assert!(
-            report.findings[0]
-                .causal_claim_supported
-        );
+        assert!(report.findings[0].causal_claim_supported);
     }
 
     #[test]
@@ -2137,37 +1978,21 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.90,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.90, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         baseline
-            .push(metric(
-                "throughput",
-                100.0,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("throughput", 100.0, MetricDirection::HigherIsBetter))
             .expect("throughput");
 
         let mut current = MetricSnapshot::new("current");
 
         current
-            .push(metric(
-                "fidelity",
-                0.80,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.80, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         current
-            .push(metric(
-                "throughput",
-                110.0,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("throughput", 110.0, MetricDirection::HigherIsBetter))
             .expect("throughput");
 
         let factor = AttributionFactor::new(
@@ -2177,8 +2002,7 @@ mod tests {
             MetricId::new("throughput").expect("metric"),
             1.0,
             FactorRelationship::SameDirection,
-            EvidenceAssessment::observational(0.8, 100)
-                .expect("evidence"),
+            EvidenceAssessment::observational(0.8, 100).expect("evidence"),
         )
         .expect("factor");
 
@@ -2190,10 +2014,7 @@ mod tests {
         )
         .expect("report");
 
-        assert!(
-            report.findings.is_empty()
-                || report.unattributed_share > 0.0
-        );
+        assert!(report.findings.is_empty() || report.unattributed_share > 0.0);
     }
 
     #[test]
@@ -2201,19 +2022,11 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         baseline
-            .push(metric(
-                "gate_error",
-                0.01,
-                MetricDirection::LowerIsBetter,
-            ))
+            .push(metric("gate_error", 0.01, MetricDirection::LowerIsBetter))
             .expect("gate");
 
         baseline
@@ -2227,19 +2040,11 @@ mod tests {
         let mut current = MetricSnapshot::new("current");
 
         current
-            .push(metric(
-                "fidelity",
-                0.90,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.90, MetricDirection::HigherIsBetter))
             .expect("fidelity");
 
         current
-            .push(metric(
-                "gate_error",
-                0.02,
-                MetricDirection::LowerIsBetter,
-            ))
+            .push(metric("gate_error", 0.02, MetricDirection::LowerIsBetter))
             .expect("gate");
 
         current
@@ -2256,15 +2061,11 @@ mod tests {
                 "readout",
                 AttributionSource::ReadoutError,
                 "Readout error.",
-                MetricId::new("readout_error")
-                    .expect("metric"),
+                MetricId::new("readout_error").expect("metric"),
                 1.0,
                 FactorRelationship::SameDirection,
-                EvidenceAssessment::observational(
-                    DEFAULT_OBSERVATIONAL_CONFIDENCE,
-                    100,
-                )
-                .expect("evidence"),
+                EvidenceAssessment::observational(DEFAULT_OBSERVATIONAL_CONFIDENCE, 100)
+                    .expect("evidence"),
             )
             .expect("factor"),
         ];
@@ -2283,15 +2084,9 @@ mod tests {
             .map(|finding| finding.normalized_share)
             .sum::<f64>();
 
-        assert!(
-            (share_sum - 1.0).abs()
-                < 1.0e-12
-        );
+        assert!((share_sum - 1.0).abs() < 1.0e-12);
 
-        assert!(
-            report.unattributed_share.abs()
-                < 1.0e-12
-        );
+        assert!(report.unattributed_share.abs() < 1.0e-12);
     }
 
     #[test]
@@ -2374,37 +2169,19 @@ mod tests {
 
     #[test]
     fn insufficient_evidence_has_zero_effective_confidence() {
-        let evidence = EvidenceAssessment::new(
-            EvidenceType::Insufficient,
-            1.0,
-            100,
-            true,
-        )
-        .expect("evidence");
+        let evidence =
+            EvidenceAssessment::new(EvidenceType::Insufficient, 1.0, 100, true).expect("evidence");
 
-        assert_eq!(
-            evidence.effective_confidence(),
-            0.0
-        );
+        assert_eq!(evidence.effective_confidence(), 0.0);
     }
 
     #[test]
     fn evidence_confidence_is_bounded() {
-        let evidence = EvidenceAssessment::observational(
-            1.0,
-            0,
-        )
-        .expect("evidence");
+        let evidence = EvidenceAssessment::observational(1.0, 0).expect("evidence");
 
-        assert!(
-            evidence.effective_confidence()
-                <= 1.0
-        );
+        assert!(evidence.effective_confidence() <= 1.0);
 
-        assert!(
-            evidence.effective_confidence()
-                >= 0.0
-        );
+        assert!(evidence.effective_confidence() >= 0.0);
     }
 
     #[test]
@@ -2412,11 +2189,7 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("metric");
 
         let current = baseline.clone();
@@ -2428,10 +2201,7 @@ mod tests {
             &[],
         );
 
-        assert!(matches!(
-            result,
-            Err(AttributionError::EmptyFactorSet)
-        ));
+        assert!(matches!(result, Err(AttributionError::EmptyFactorSet)));
     }
 
     #[test]
@@ -2439,20 +2209,12 @@ mod tests {
         let mut baseline = MetricSnapshot::new("baseline");
 
         baseline
-            .push(metric(
-                "fidelity",
-                0.99,
-                MetricDirection::HigherIsBetter,
-            ))
+            .push(metric("fidelity", 0.99, MetricDirection::HigherIsBetter))
             .expect("metric");
 
         let current = baseline.clone();
 
-        let factor = factor(
-            "missing",
-            "does_not_exist",
-            1.0,
-        );
+        let factor = factor("missing", "does_not_exist", 1.0);
 
         let result = attribute(
             &baseline,
@@ -2480,15 +2242,9 @@ mod tests {
 
     #[test]
     fn custom_sources_are_supported() {
-        let source =
-            AttributionSource::Custom(
-                "my_custom_factor".to_string(),
-            );
+        let source = AttributionSource::Custom("my_custom_factor".to_string());
 
-        assert_eq!(
-            source.as_str(),
-            "my_custom_factor"
-        );
+        assert_eq!(source.as_str(), "my_custom_factor");
     }
 
     #[test]
@@ -2508,11 +2264,9 @@ mod tests {
             analysis_id: ATTRIBUTION_ANALYSIS_ID,
             baseline_id: "baseline".to_string(),
             current_id: "current".to_string(),
-            target_metric: MetricId::new("fidelity")
-                .expect("metric"),
+            target_metric: MetricId::new("fidelity").expect("metric"),
             target_delta: MetricDelta {
-                metric: MetricId::new("fidelity")
-                    .expect("metric"),
+                metric: MetricId::new("fidelity").expect("metric"),
                 baseline: 0.99,
                 current: 0.90,
                 absolute_change: -0.09,
@@ -2525,9 +2279,7 @@ mod tests {
             unattributed_share: 1.0,
             claim: AttributionClaim::InsufficientEvidence,
             confidence: 0.0,
-            warnings: vec![
-                "No attribution available.".to_string()
-            ],
+            warnings: vec!["No attribution available.".to_string()],
         };
 
         assert!(report.validate().is_ok());

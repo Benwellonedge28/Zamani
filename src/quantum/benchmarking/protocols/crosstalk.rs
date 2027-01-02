@@ -514,10 +514,17 @@ pub enum CrosstalkError {
 }
 
 impl fmt::Display for CrosstalkError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoContexts => {
-                write!(formatter, "crosstalk analysis requires at least one context")
+                write!(
+                    formatter,
+                    "crosstalk analysis requires at least one context"
+                )
             }
 
             Self::EmptyContextId => {
@@ -527,28 +534,25 @@ impl fmt::Display for CrosstalkError {
             Self::ContextIdTooLong { length } => {
                 write!(
                     formatter,
-                    "crosstalk context ID is too long: {} characters",
-                    length
+                    "crosstalk context ID is too long: {length} characters"
                 )
             }
 
             Self::DuplicateContextId { context_id } => {
-                write!(formatter, "duplicate crosstalk context ID '{}'", context_id)
+                write!(formatter, "duplicate crosstalk context ID '{context_id}'")
             }
 
             Self::TooManyMetadataEntries { actual, maximum } => {
                 write!(
                     formatter,
-                    "context metadata contains {} entries; maximum is {}",
-                    actual, maximum
+                    "context metadata contains {actual} entries; maximum is {maximum}"
                 )
             }
 
             Self::NoVictims { context_id } => {
                 write!(
                     formatter,
-                    "crosstalk context '{}' has no victim targets",
-                    context_id
+                    "crosstalk context '{context_id}' has no victim targets"
                 )
             }
 
@@ -557,50 +561,42 @@ impl fmt::Display for CrosstalkError {
             }
 
             Self::DuplicateVictimId { victim_id } => {
-                write!(formatter, "duplicate victim ID '{}'", victim_id)
+                write!(formatter, "duplicate victim ID '{victim_id}'")
             }
 
             Self::TooManyVictims { actual, maximum } => {
                 write!(
                     formatter,
-                    "context contains {} victims; maximum is {}",
-                    actual, maximum
+                    "context contains {actual} victims; maximum is {maximum}"
                 )
             }
 
             Self::InvalidQubitId { qubit } => {
-                write!(formatter, "invalid qubit identifier {}", qubit)
+                write!(formatter, "invalid qubit identifier {qubit}")
             }
 
             Self::VictimContextOverlap { victim_id, qubit } => {
                 write!(
                     formatter,
-                    "victim '{}' overlaps contextual qubit {}",
-                    victim_id, qubit
+                    "victim '{victim_id}' overlaps contextual qubit {qubit}"
                 )
             }
 
             Self::DuplicateContextQubit { qubit } => {
                 write!(
                     formatter,
-                    "context contains duplicate qubit identifier {}",
-                    qubit
+                    "context contains duplicate qubit identifier {qubit}"
                 )
             }
 
             Self::EmptyObservations { context_id } => {
-                write!(
-                    formatter,
-                    "context '{}' has no observations",
-                    context_id
-                )
+                write!(formatter, "context '{context_id}' has no observations")
             }
 
             Self::TooManyObservations { actual, maximum } => {
                 write!(
                     formatter,
-                    "context contains {} observations; maximum is {}",
-                    actual, maximum
+                    "context contains {actual} observations; maximum is {maximum}"
                 )
             }
 
@@ -611,62 +607,44 @@ impl fmt::Display for CrosstalkError {
             Self::SuccessesExceedShots { successes, shots } => {
                 write!(
                     formatter,
-                    "success count {} exceeds shot count {}",
-                    successes, shots
+                    "success count {successes} exceeds shot count {shots}"
                 )
             }
 
             Self::InvalidProbability { value } => {
-                write!(
-                    formatter,
-                    "probability must be in [0, 1], got {}",
-                    value
-                )
+                write!(formatter, "probability must be in [0, 1], got {value}")
             }
 
             Self::InvalidErrorRate { value } => {
-                write!(
-                    formatter,
-                    "error rate must be in [0, 1], got {}",
-                    value
-                )
+                write!(formatter, "error rate must be in [0, 1], got {value}")
             }
 
             Self::NonFiniteValue { field, value } => {
-                write!(
-                    formatter,
-                    "{} must be finite, got {}",
-                    field, value
-                )
+                write!(formatter, "{field} must be finite, got {value}")
             }
 
             Self::InvalidConfidenceLevel { value } => {
                 write!(
                     formatter,
-                    "confidence level {} is outside [{}, {}]",
-                    value,
-                    MIN_CONFIDENCE_LEVEL,
-                    MAX_CONFIDENCE_LEVEL
+                    "confidence level {value} is outside [{MIN_CONFIDENCE_LEVEL}, {MAX_CONFIDENCE_LEVEL}]"
                 )
             }
 
             Self::IncompatibleConditions { reason } => {
-                write!(formatter, "incompatible experimental conditions: {}", reason)
+                write!(formatter, "incompatible experimental conditions: {reason}")
             }
 
             Self::MissingBaseline { victim_id } => {
                 write!(
                     formatter,
-                    "baseline observation is missing for victim '{}'",
-                    victim_id
+                    "baseline observation is missing for victim '{victim_id}'"
                 )
             }
 
             Self::MissingContextObservation { victim_id } => {
                 write!(
                     formatter,
-                    "contextual observation is missing for victim '{}'",
-                    victim_id
+                    "contextual observation is missing for victim '{victim_id}'"
                 )
             }
 
@@ -680,17 +658,12 @@ impl fmt::Display for CrosstalkError {
             Self::InvalidNormalQuantile { confidence } => {
                 write!(
                     formatter,
-                    "unable to calculate normal quantile for confidence {}",
-                    confidence
+                    "unable to calculate normal quantile for confidence {confidence}"
                 )
             }
 
             Self::NonFiniteStatistic { name } => {
-                write!(
-                    formatter,
-                    "crosstalk statistic '{}' is non-finite",
-                    name
-                )
+                write!(formatter, "crosstalk statistic '{name}' is non-finite")
             }
 
             Self::EmptyAggregation => {
@@ -700,8 +673,7 @@ impl fmt::Display for CrosstalkError {
             Self::InvalidWeight { victim_id, weight } => {
                 write!(
                     formatter,
-                    "weight for victim '{}' must be finite and positive, got {}",
-                    victim_id, weight
+                    "weight for victim '{victim_id}' must be finite and positive, got {weight}"
                 )
             }
 
@@ -712,8 +684,7 @@ impl fmt::Display for CrosstalkError {
             Self::UnsupportedObservationModel { model } => {
                 write!(
                     formatter,
-                    "unsupported crosstalk observation model '{}'",
-                    model
+                    "unsupported crosstalk observation model '{model}'"
                 )
             }
 
@@ -730,8 +701,7 @@ impl fmt::Display for CrosstalkError {
             } => {
                 write!(
                     formatter,
-                    "condition identity mismatch: baseline='{}', contextual='{}'",
-                    baseline, contextual
+                    "condition identity mismatch: baseline='{baseline}', contextual='{contextual}'"
                 )
             }
         }
@@ -810,6 +780,10 @@ pub struct CrosstalkContext {
 
 impl CrosstalkContext {
     /// Creates a validated contextual operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(
         id: impl Into<String>,
         role: ContextRole,
@@ -829,6 +803,10 @@ impl CrosstalkContext {
     }
 
     /// Adds metadata while preserving the validation contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: context metadata exceeds the configured limit.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -847,6 +825,10 @@ impl CrosstalkContext {
     }
 
     /// Validates the contextual operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: context contains duplicate qubit identifiers; context metadata exceeds the configured limit; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         validate_identifier(&self.id, "context")?;
 
@@ -895,6 +877,10 @@ pub struct CrosstalkVictim {
 
 impl CrosstalkVictim {
     /// Creates a victim.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(
         id: impl Into<String>,
         qubits: Vec<usize>,
@@ -912,6 +898,10 @@ impl CrosstalkVictim {
     }
 
     /// Adds metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: context metadata exceeds the configured limit.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -930,6 +920,10 @@ impl CrosstalkVictim {
     }
 
     /// Validates this victim.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: invalid qubit identifier; context contains duplicate qubit identifiers; context metadata exceeds the configured limit; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         validate_identifier(&self.id, "victim")?;
 
@@ -1006,6 +1000,10 @@ pub struct ConditionIdentity {
 
 impl ConditionIdentity {
     /// Validates the condition identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: the context is missing an explicit experimental-condition identity; or when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         let fields = [
             ("workload_id", self.workload_id.as_str()),
@@ -1068,6 +1066,10 @@ pub struct CrosstalkObservation {
 
 impl CrosstalkObservation {
     /// Creates an observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(successes: u64, shots: u64) -> Result<Self, CrosstalkError> {
         let observation = Self {
             successes,
@@ -1080,6 +1082,10 @@ impl CrosstalkObservation {
     }
 
     /// Sets an explicit aggregation weight.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: a supplied weight is invalid; or when `validate_finite` fails.
     pub fn with_weight(mut self, weight: f64) -> Result<Self, CrosstalkError> {
         validate_finite(weight, "observation.weight")?;
 
@@ -1095,6 +1101,10 @@ impl CrosstalkObservation {
     }
 
     /// Validates the observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: zero shots are not meaningful; successes cannot exceed shots; a supplied weight is invalid; or when `validate_finite` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         if self.shots == 0 {
             return Err(CrosstalkError::ZeroShots);
@@ -1122,6 +1132,14 @@ impl CrosstalkObservation {
     }
 
     /// Returns empirical success probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` or `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn success_probability(&self) -> Result<f64, CrosstalkError> {
         self.validate()?;
 
@@ -1132,6 +1150,10 @@ impl CrosstalkObservation {
     }
 
     /// Returns empirical error probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `success_probability` or `validate_error_rate` fails.
     pub fn error_rate(&self) -> Result<f64, CrosstalkError> {
         let error = 1.0 - self.success_probability()?;
 
@@ -1157,14 +1179,18 @@ pub struct VictimObservation {
     pub observations: Vec<CrosstalkObservation>,
 
     /// Optional sequence/circuit-depth label.
-///
-/// This is deliberately opaque. If the input comes from RB, it can represent
-/// an already-aggregated RB result rather than individual RB sequence lengths.
+    ///
+    /// This is deliberately opaque. If the input comes from RB, it can represent
+    /// an already-aggregated RB result rather than individual RB sequence lengths.
     pub experiment_label: Option<String>,
 }
 
 impl VictimObservation {
     /// Creates a victim observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(
         victim_id: impl Into<String>,
         condition: ConditionIdentity,
@@ -1189,6 +1215,10 @@ impl VictimObservation {
     }
 
     /// Validates the observation collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: empty observation set; too many observations; or when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         validate_identifier(&self.victim_id, "victim")?;
         self.condition.validate()?;
@@ -1217,6 +1247,10 @@ impl VictimObservation {
     ///
     /// Pooling is appropriate when all observations represent the same
     /// condition and observable.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: an arithmetic result became non-finite; or when `validate` fails.
     pub fn pooled(&self) -> Result<CrosstalkObservation, CrosstalkError> {
         self.validate()?;
 
@@ -1230,11 +1264,12 @@ impl VictimObservation {
                 },
             )?;
 
-            shots = shots.checked_add(observation.shots).ok_or(
-                CrosstalkError::NonFiniteStatistic {
-                    name: "pooled_shots",
-                },
-            )?;
+            shots =
+                shots
+                    .checked_add(observation.shots)
+                    .ok_or(CrosstalkError::NonFiniteStatistic {
+                        name: "pooled_shots",
+                    })?;
         }
 
         CrosstalkObservation::new(successes, shots)
@@ -1313,10 +1348,11 @@ impl CrosstalkConfig {
     }
 
     /// Adds a victim.
-    pub fn add_victim(
-        &mut self,
-        victim: CrosstalkVictim,
-    ) -> Result<(), CrosstalkError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: victim IDs must be unique within a context; or when `validate` fails.
+    pub fn add_victim(&mut self, victim: CrosstalkVictim) -> Result<(), CrosstalkError> {
         victim.validate()?;
 
         if self.victims.iter().any(|existing| existing.id == victim.id) {
@@ -1330,10 +1366,11 @@ impl CrosstalkConfig {
     }
 
     /// Adds a contextual condition.
-    pub fn add_context(
-        &mut self,
-        context: CrosstalkContext,
-    ) -> Result<(), CrosstalkError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: too many observations; context IDs must be unique; or when `validate` fails.
+    pub fn add_context(&mut self, context: CrosstalkContext) -> Result<(), CrosstalkError> {
         context.validate()?;
 
         if self.contexts.len() >= self.max_contexts {
@@ -1358,6 +1395,10 @@ impl CrosstalkConfig {
     }
 
     /// Validates the complete experiment configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: baseline and contextual observations are incompatible; a context has no victims; no contexts were supplied; too many observations; context IDs must be unique; or when `validate_identifier`, `validate_confidence_level` or `validate` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         if self.schema_version == 0 {
             return Err(CrosstalkError::IncompatibleConditions {
@@ -1439,6 +1480,10 @@ pub struct CrosstalkPair {
 
 impl CrosstalkPair {
     /// Creates and validates a paired comparison.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(
         victim: CrosstalkVictim,
         baseline: VictimObservation,
@@ -1455,6 +1500,10 @@ impl CrosstalkPair {
     }
 
     /// Validates comparability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: baseline observation is missing; contextual observation is missing; baseline and contextual condition identities do not match; or when `validate` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         self.victim.validate()?;
         self.baseline.validate()?;
@@ -1487,6 +1536,10 @@ impl CrosstalkPair {
     }
 
     /// Calculates the crosstalk result for this victim.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate`, `validate_confidence_level` or `pooled` fails.
     pub fn analyze(
         &self,
         context_id: impl Into<String>,
@@ -1533,6 +1586,10 @@ pub struct ConfidenceInterval {
 
 impl ConfidenceInterval {
     /// Creates a validated interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: baseline and contextual observations are incompatible; or when `validate_finite` or `validate_confidence_level` fails.
     pub fn new(
         estimate: f64,
         lower: f64,
@@ -1717,7 +1774,7 @@ pub struct CrosstalkContextResult {
 impl CrosstalkContextResult {
     /// Returns number of victims.
     #[must_use]
-    pub fn victim_count(&self) -> usize {
+    pub const fn victim_count(&self) -> usize {
         self.victims.len()
     }
 }
@@ -1764,11 +1821,15 @@ pub struct CorrelationDiagnostic {
 
 impl CorrelationDiagnostic {
     /// Calculates a correlation diagnostic.
-    pub fn new(
-        p_a: f64,
-        p_b: f64,
-        p_ab: f64,
-    ) -> Result<Self, CrosstalkError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate_probability` or `validate_finite` fails.
+    #[allow(
+        clippy::similar_names,
+        reason = "names follow the notation of the published formula"
+    )]
+    pub fn new(p_a: f64, p_b: f64, p_ab: f64) -> Result<Self, CrosstalkError> {
         validate_probability(p_a)?;
         validate_probability(p_b)?;
         validate_probability(p_ab)?;
@@ -1832,6 +1893,10 @@ pub struct CrosstalkResult {
 
 impl CrosstalkResult {
     /// Creates a result from context results.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: an aggregate cannot be calculated; or when `validate_confidence_level` fails.
     pub fn new(
         experiment_id: impl Into<String>,
         confidence_level: f64,
@@ -1855,6 +1920,10 @@ impl CrosstalkResult {
     }
 
     /// Adds a correlation diagnostic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate_identifier` fails.
     pub fn add_correlation(
         &mut self,
         id: impl Into<String>,
@@ -1868,6 +1937,7 @@ impl CrosstalkResult {
     }
 
     /// Returns the worst contextual degradation.
+    #[must_use]
     pub fn worst_context(&self) -> Option<&CrosstalkContextResult> {
         self.contexts.iter().max_by(|a, b| {
             a.mean_error_degradation
@@ -1877,6 +1947,7 @@ impl CrosstalkResult {
     }
 
     /// Returns the best contextual result.
+    #[must_use]
     pub fn best_context(&self) -> Option<&CrosstalkContextResult> {
         self.contexts.iter().min_by(|a, b| {
             a.mean_error_degradation
@@ -1887,6 +1958,14 @@ impl CrosstalkResult {
 
     /// Returns the fraction of contexts with at least one statistically
     /// detected harmful victim.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] in these cases: an aggregate cannot be calculated; or when `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn affected_context_fraction(&self) -> Result<f64, CrosstalkError> {
         if self.contexts.is_empty() {
             return Err(CrosstalkError::EmptyAggregation);
@@ -1914,6 +1993,10 @@ impl CrosstalkResult {
 // ============================================================================
 
 /// Analyze one baseline/context pair.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] when `validate_confidence_level`, `validate`, `validate_identifier` or `success_probability` fails.
 pub fn analyze_pair(
     context_id: impl Into<String>,
     victim_id: impl Into<String>,
@@ -1951,8 +2034,7 @@ pub fn analyze_pair(
         None
     };
 
-    let baseline_interval =
-        wilson_interval(baseline.successes, baseline.shots, confidence_level)?;
+    let baseline_interval = wilson_interval(baseline.successes, baseline.shots, confidence_level)?;
 
     let contextual_interval =
         wilson_interval(contextual.successes, contextual.shots, confidence_level)?;
@@ -1997,6 +2079,18 @@ pub fn analyze_pair(
 }
 
 /// Analyze all victim pairs for one context.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] in these cases: a context has no victims; too many victims; victim IDs must be unique within a context; baseline and contextual observations are incompatible; baseline observation is missing; or when `validate`, `validate_confidence_level`, `analyze` or `weighted_mean` fails.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn analyze_context(
     context: CrosstalkContext,
     victims: &[CrosstalkVictim],
@@ -2009,7 +2103,7 @@ pub fn analyze_context(
 
     if victims.is_empty() {
         return Err(CrosstalkError::NoVictims {
-            context_id: context.id.clone(),
+            context_id: context.id,
         });
     }
 
@@ -2025,10 +2119,7 @@ pub fn analyze_context(
     for victim in victims {
         victim.validate()?;
 
-        if victim_map
-            .insert(victim.id.clone(), victim)
-            .is_some()
-        {
+        if victim_map.insert(victim.id.clone(), victim).is_some() {
             return Err(CrosstalkError::DuplicateVictimId {
                 victim_id: victim.id.clone(),
             });
@@ -2074,17 +2165,18 @@ pub fn analyze_context(
     let mut results = Vec::with_capacity(victims.len());
 
     for victim in victims {
-        let baseline_observation = baseline_map
-            .get(&victim.id)
-            .ok_or_else(|| CrosstalkError::MissingBaseline {
-                victim_id: victim.id.clone(),
-            })?;
+        let baseline_observation =
+            baseline_map
+                .get(&victim.id)
+                .ok_or_else(|| CrosstalkError::MissingBaseline {
+                    victim_id: victim.id.clone(),
+                })?;
 
-        let contextual_observation = contextual_map
-            .get(&victim.id)
-            .ok_or_else(|| CrosstalkError::MissingContextObservation {
+        let contextual_observation = contextual_map.get(&victim.id).ok_or_else(|| {
+            CrosstalkError::MissingContextObservation {
                 victim_id: victim.id.clone(),
-            })?;
+            }
+        })?;
 
         let pair = CrosstalkPair::new(
             victim.clone(),
@@ -2092,10 +2184,7 @@ pub fn analyze_context(
             (*contextual_observation).clone(),
         )?;
 
-        results.push(pair.analyze(
-            context.id.clone(),
-            confidence_level,
-        )?);
+        results.push(pair.analyze(context.id.clone(), confidence_level)?);
     }
 
     let mean_error_degradation = weighted_mean(
@@ -2106,8 +2195,7 @@ pub fn analyze_context(
                     result.error_degradation,
                     result
                         .baseline_shots
-                        .saturating_add(result.contextual_shots)
-                        as f64,
+                        .saturating_add(result.contextual_shots) as f64,
                 )
             })
             .collect::<Vec<_>>(),
@@ -2116,17 +2204,14 @@ pub fn analyze_context(
     let relative_values = results
         .iter()
         .filter_map(|result| {
-            result
-                .relative_error_degradation
-                .map(|value| {
-                    (
-                        value,
-                        result
-                            .baseline_shots
-                            .saturating_add(result.contextual_shots)
-                            as f64,
-                    )
-                })
+            result.relative_error_degradation.map(|value| {
+                (
+                    value,
+                    result
+                        .baseline_shots
+                        .saturating_add(result.contextual_shots) as f64,
+                )
+            })
         })
         .collect::<Vec<_>>();
 
@@ -2159,6 +2244,10 @@ pub fn analyze_context(
 ///
 /// `baseline` and `contextual` contain observations indexed by context/victim
 /// through the supplied `CrosstalkObservationRecord`.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] in these cases: an aggregate cannot be calculated; contextual observation is missing; or when `validate` or `analyze_context` fails.
 pub fn analyze_experiment(
     config: &CrosstalkConfig,
     records: &[CrosstalkObservationRecord],
@@ -2234,6 +2323,10 @@ pub struct CrosstalkObservationRecord {
 
 impl CrosstalkObservationRecord {
     /// Creates a record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate` fails.
     pub fn new(
         context_id: impl Into<String>,
         contextual: bool,
@@ -2250,6 +2343,10 @@ impl CrosstalkObservationRecord {
     }
 
     /// Validates the record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CrosstalkError`] when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), CrosstalkError> {
         validate_identifier(&self.context_id, "context")?;
         self.observation.validate()?;
@@ -2265,6 +2362,14 @@ impl CrosstalkObservationRecord {
 ///
 /// This is used for individual success-probability estimates because it
 /// behaves substantially better than the simple Wald interval near 0 and 1.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] in these cases: zero shots are not meaningful; successes cannot exceed shots; or when `validate_confidence_level` or `normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn wilson_interval(
     successes: u64,
     shots: u64,
@@ -2275,10 +2380,7 @@ pub fn wilson_interval(
     }
 
     if successes > shots {
-        return Err(CrosstalkError::SuccessesExceedShots {
-            successes,
-            shots,
-        });
+        return Err(CrosstalkError::SuccessesExceedShots { successes, shots });
     }
 
     validate_confidence_level(confidence_level)?;
@@ -2299,13 +2401,7 @@ pub fn wilson_interval(
     let lower = (centre - margin).max(0.0);
     let upper = (centre + margin).min(1.0);
 
-    ConfidenceInterval::new(
-        p,
-        lower,
-        upper,
-        confidence_level,
-        false,
-    )
+    ConfidenceInterval::new(p, lower, upper, confidence_level, false)
 }
 
 // ============================================================================
@@ -2320,6 +2416,14 @@ pub fn wilson_interval(
 /// For paired experiments with circuit-by-circuit matched outcomes, the
 /// execution/statistics layer should eventually supply a paired estimator.
 /// This function intentionally does not claim to be an exact paired test.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] in these cases: zero shots are not meaningful; or when `validate_probability`, `validate_confidence_level` or `normal_quantile` fails.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 pub fn difference_interval(
     baseline: f64,
     contextual: f64,
@@ -2350,13 +2454,7 @@ pub fn difference_interval(
     let lower = estimate - margin;
     let upper = estimate + margin;
 
-    ConfidenceInterval::new(
-        estimate,
-        lower,
-        upper,
-        confidence_level,
-        true,
-    )
+    ConfidenceInterval::new(estimate, lower, upper, confidence_level, true)
 }
 
 // ============================================================================
@@ -2378,6 +2476,10 @@ fn classify_difference(interval: &ConfidenceInterval) -> Significance {
 // ============================================================================
 
 /// Weighted arithmetic mean.
+///
+/// # Errors
+///
+/// Returns a [`CrosstalkError`] in these cases: an aggregate cannot be calculated; aggregation weights sum to zero; or when `validate_finite` fails.
 pub fn weighted_mean(values: &[(f64, f64)]) -> Result<f64, CrosstalkError> {
     if values.is_empty() {
         return Err(CrosstalkError::EmptyAggregation);
@@ -2394,7 +2496,7 @@ pub fn weighted_mean(values: &[(f64, f64)]) -> Result<f64, CrosstalkError> {
             return Err(CrosstalkError::ZeroTotalWeight);
         }
 
-        weighted_sum += value * weight;
+        weighted_sum = value.mul_add(weight, weighted_sum);
         total_weight += weight;
     }
 
@@ -2420,6 +2522,10 @@ pub fn weighted_mean(values: &[(f64, f64)]) -> Result<f64, CrosstalkError> {
 ///
 /// Accuracy is sufficient for benchmark confidence intervals across the
 /// supported confidence range.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn normal_quantile(probability: f64) -> Result<f64, CrosstalkError> {
     validate_finite(probability, "normal_probability")?;
 
@@ -2461,20 +2567,42 @@ fn normal_quantile(probability: f64) -> Result<f64, CrosstalkError> {
     let result = if probability < LOWER {
         let q = (-2.0 * probability.ln()).sqrt();
 
-        (((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
-            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
+        C1.mul_add(q, C2)
+            .mul_add(q, C3)
+            .mul_add(q, C4)
+            .mul_add(q, C5)
+            .mul_add(q, C6)
+            / D1.mul_add(q, D2)
+                .mul_add(q, D3)
+                .mul_add(q, D4)
+                .mul_add(q, 1.0)
     } else if probability <= UPPER {
         let q = probability - 0.5;
         let r = q * q;
 
-        (((((A1 * r + A2) * r + A3) * r + A4) * r + A5) * r + A6)
+        A1.mul_add(r, A2)
+            .mul_add(r, A3)
+            .mul_add(r, A4)
+            .mul_add(r, A5)
+            .mul_add(r, A6)
             * q
-            / (((((B1 * r + B2) * r + B3) * r + B4) * r + B5) * r + 1.0)
+            / B1.mul_add(r, B2)
+                .mul_add(r, B3)
+                .mul_add(r, B4)
+                .mul_add(r, B5)
+                .mul_add(r, 1.0)
     } else {
         let q = (-2.0 * (1.0 - probability).ln()).sqrt();
 
-        -(((((C1 * q + C2) * q + C3) * q + C4) * q + C5) * q + C6)
-            / ((((D1 * q + D2) * q + D3) * q + D4) * q + 1.0)
+        -C1.mul_add(q, C2)
+            .mul_add(q, C3)
+            .mul_add(q, C4)
+            .mul_add(q, C5)
+            .mul_add(q, C6)
+            / D1.mul_add(q, D2)
+                .mul_add(q, D3)
+                .mul_add(q, D4)
+                .mul_add(q, 1.0)
     };
 
     if result.is_finite() {
@@ -2490,10 +2618,7 @@ fn normal_quantile(probability: f64) -> Result<f64, CrosstalkError> {
 // Validation helpers
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> Result<(), CrosstalkError> {
+fn validate_identifier(value: &str, field: &'static str) -> Result<(), CrosstalkError> {
     if value.trim().is_empty() {
         return match field {
             "context" => Err(CrosstalkError::EmptyContextId),
@@ -2510,20 +2635,14 @@ fn validate_identifier(
         }
 
         return Err(CrosstalkError::IncompatibleConditions {
-            reason: format!(
-                "{} identifier exceeds maximum length",
-                field
-            ),
+            reason: format!("{field} identifier exceeds maximum length"),
         });
     }
 
     Ok(())
 }
 
-fn validate_finite(
-    value: f64,
-    field: &'static str,
-) -> Result<(), CrosstalkError> {
+const fn validate_finite(value: f64, field: &'static str) -> Result<(), CrosstalkError> {
     if !value.is_finite() {
         return Err(CrosstalkError::NonFiniteValue { field, value });
     }
@@ -2534,9 +2653,7 @@ fn validate_finite(
 fn validate_probability(value: f64) -> Result<(), CrosstalkError> {
     validate_finite(value, "probability")?;
 
-    if value < -UNIT_INTERVAL_EPSILON
-        || value > 1.0 + UNIT_INTERVAL_EPSILON
-    {
+    if !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value) {
         return Err(CrosstalkError::InvalidProbability { value });
     }
 
@@ -2546,26 +2663,20 @@ fn validate_probability(value: f64) -> Result<(), CrosstalkError> {
 fn validate_error_rate(value: f64) -> Result<(), CrosstalkError> {
     validate_finite(value, "error_rate")?;
 
-    if value < -UNIT_INTERVAL_EPSILON
-        || value > 1.0 + UNIT_INTERVAL_EPSILON
-    {
+    if !(-UNIT_INTERVAL_EPSILON..=1.0 + UNIT_INTERVAL_EPSILON).contains(&value) {
         return Err(CrosstalkError::InvalidErrorRate { value });
     }
 
     Ok(())
 }
 
-fn validate_confidence_level(
-    value: f64,
-) -> Result<(), CrosstalkError> {
+fn validate_confidence_level(value: f64) -> Result<(), CrosstalkError> {
     validate_finite(value, "confidence_level")?;
 
     if value + CONFIDENCE_EPSILON < MIN_CONFIDENCE_LEVEL
         || value - CONFIDENCE_EPSILON > MAX_CONFIDENCE_LEVEL
     {
-        return Err(CrosstalkError::InvalidConfidenceLevel {
-            value,
-        });
+        return Err(CrosstalkError::InvalidConfidenceLevel { value });
     }
 
     Ok(())
@@ -2593,32 +2704,23 @@ mod tests {
     }
 
     fn victim() -> CrosstalkVictim {
-        CrosstalkVictim::new(
-            "q0",
-            vec![0],
-            Some("x".to_owned()),
-        )
-        .expect("valid victim")
+        CrosstalkVictim::new("q0", vec![0], Some("x".to_owned())).expect("valid victim")
     }
 
     #[test]
     fn observation_probability_is_correct() {
-        let observation =
-            CrosstalkObservation::new(900, 1000).expect("valid observation");
+        let observation = CrosstalkObservation::new(900, 1000).expect("valid observation");
 
-        let probability =
-            observation.success_probability().expect("probability");
+        let probability = observation.success_probability().expect("probability");
 
         assert!((probability - 0.9).abs() < 1.0e-12);
     }
 
     #[test]
     fn observation_error_is_correct() {
-        let observation =
-            CrosstalkObservation::new(900, 1000).expect("valid observation");
+        let observation = CrosstalkObservation::new(900, 1000).expect("valid observation");
 
-        let error =
-            observation.error_rate().expect("error");
+        let error = observation.error_rate().expect("error");
 
         assert!((error - 0.1).abs() < 1.0e-12);
     }
@@ -2627,10 +2729,7 @@ mod tests {
     fn zero_shots_are_rejected() {
         let result = CrosstalkObservation::new(0, 0);
 
-        assert!(matches!(
-            result,
-            Err(CrosstalkError::ZeroShots)
-        ));
+        assert!(matches!(result, Err(CrosstalkError::ZeroShots)));
     }
 
     #[test]
@@ -2645,8 +2744,7 @@ mod tests {
 
     #[test]
     fn wilson_interval_is_inside_unit_interval() {
-        let interval =
-            wilson_interval(900, 1000, 0.95).expect("valid interval");
+        let interval = wilson_interval(900, 1000, 0.95).expect("valid interval");
 
         assert!(interval.lower >= 0.0);
         assert!(interval.upper <= 1.0);
@@ -2656,8 +2754,7 @@ mod tests {
 
     #[test]
     fn perfect_success_has_valid_interval() {
-        let interval =
-            wilson_interval(1000, 1000, 0.95).expect("valid interval");
+        let interval = wilson_interval(1000, 1000, 0.95).expect("valid interval");
 
         assert!(interval.lower >= 0.0);
         assert!(interval.upper <= 1.0);
@@ -2666,31 +2763,18 @@ mod tests {
 
     #[test]
     fn difference_interval_contains_zero_for_equal_rates() {
-        let interval =
-            difference_interval(0.9, 0.9, 1000, 1000, 0.95)
-                .expect("valid interval");
+        let interval = difference_interval(0.9, 0.9, 1000, 1000, 0.95).expect("valid interval");
 
         assert!(interval.contains_zero());
     }
 
     #[test]
     fn crosstalk_is_detected_when_error_increases() {
-        let baseline =
-            CrosstalkObservation::new(9900, 10_000)
-                .expect("baseline");
+        let baseline = CrosstalkObservation::new(9900, 10_000).expect("baseline");
 
-        let contextual =
-            CrosstalkObservation::new(9700, 10_000)
-                .expect("context");
+        let contextual = CrosstalkObservation::new(9700, 10_000).expect("context");
 
-        let result = analyze_pair(
-            "context",
-            "q0",
-            baseline,
-            contextual,
-            0.95,
-        )
-        .expect("analysis");
+        let result = analyze_pair("context", "q0", baseline, contextual, 0.95).expect("analysis");
 
         assert!(result.error_degradation > 0.0);
         assert!(result.success_degradation < 0.0);
@@ -2699,22 +2783,11 @@ mod tests {
 
     #[test]
     fn crosstalk_improvement_is_detectable() {
-        let baseline =
-            CrosstalkObservation::new(9700, 10_000)
-                .expect("baseline");
+        let baseline = CrosstalkObservation::new(9700, 10_000).expect("baseline");
 
-        let contextual =
-            CrosstalkObservation::new(9900, 10_000)
-                .expect("context");
+        let contextual = CrosstalkObservation::new(9900, 10_000).expect("context");
 
-        let result = analyze_pair(
-            "context",
-            "q0",
-            baseline,
-            contextual,
-            0.95,
-        )
-        .expect("analysis");
+        let result = analyze_pair("context", "q0", baseline, contextual, 0.95).expect("analysis");
 
         assert!(result.error_degradation < 0.0);
         assert!(result.success_degradation > 0.0);
@@ -2723,49 +2796,26 @@ mod tests {
 
     #[test]
     fn relative_degradation_is_calculated() {
-        let baseline =
-            CrosstalkObservation::new(9900, 10_000)
-                .expect("baseline");
+        let baseline = CrosstalkObservation::new(9900, 10_000).expect("baseline");
 
-        let contextual =
-            CrosstalkObservation::new(9800, 10_000)
-                .expect("context");
+        let contextual = CrosstalkObservation::new(9800, 10_000).expect("context");
 
-        let result = analyze_pair(
-            "context",
-            "q0",
-            baseline,
-            contextual,
-            0.95,
-        )
-        .expect("analysis");
+        let result = analyze_pair("context", "q0", baseline, contextual, 0.95).expect("analysis");
 
-        let relative =
-            result
-                .relative_error_degradation
-                .expect("relative degradation");
+        let relative = result
+            .relative_error_degradation
+            .expect("relative degradation");
 
         assert!((relative - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn zero_baseline_error_has_no_relative_degradation() {
-        let baseline =
-            CrosstalkObservation::new(10_000, 10_000)
-                .expect("baseline");
+        let baseline = CrosstalkObservation::new(10_000, 10_000).expect("baseline");
 
-        let contextual =
-            CrosstalkObservation::new(9990, 10_000)
-                .expect("context");
+        let contextual = CrosstalkObservation::new(9990, 10_000).expect("context");
 
-        let result = analyze_pair(
-            "context",
-            "q0",
-            baseline,
-            contextual,
-            0.95,
-        )
-        .expect("analysis");
+        let result = analyze_pair("context", "q0", baseline, contextual, 0.95).expect("analysis");
 
         assert!(result.relative_error_degradation.is_none());
     }
@@ -2784,13 +2834,9 @@ mod tests {
 
         let mut config = CrosstalkConfig::new("experiment");
 
-        config
-            .add_victim(victim)
-            .expect("victim accepted");
+        config.add_victim(victim).expect("victim accepted");
 
-        config
-            .add_context(context)
-            .expect("context accepted");
+        config.add_context(context).expect("context accepted");
 
         assert!(matches!(
             config.validate(),
@@ -2812,22 +2858,16 @@ mod tests {
 
         let mut config = CrosstalkConfig::new("experiment");
 
-        config
-            .add_victim(victim)
-            .expect("victim accepted");
+        config.add_victim(victim).expect("victim accepted");
 
-        config
-            .add_context(context)
-            .expect("context accepted");
+        config.add_context(context).expect("context accepted");
 
         assert!(config.validate().is_ok());
     }
 
     #[test]
     fn correlation_for_independent_probabilities_is_zero() {
-        let diagnostic =
-            CorrelationDiagnostic::new(0.9, 0.8, 0.72)
-                .expect("valid correlation");
+        let diagnostic = CorrelationDiagnostic::new(0.9, 0.8, 0.72).expect("valid correlation");
 
         assert!(diagnostic.joint_success_excess.abs() < 1.0e-12);
         assert!(diagnostic.covariance.abs() < 1.0e-12);
@@ -2835,17 +2875,10 @@ mod tests {
 
     #[test]
     fn correlation_detects_positive_joint_excess() {
-        let diagnostic =
-            CorrelationDiagnostic::new(0.9, 0.8, 0.78)
-                .expect("valid correlation");
+        let diagnostic = CorrelationDiagnostic::new(0.9, 0.8, 0.78).expect("valid correlation");
 
         assert!(diagnostic.joint_success_excess > 0.0);
-        assert!(
-            diagnostic
-                .correlation_coefficient
-                .expect("correlation")
-                > 0.0
-        );
+        assert!(diagnostic.correlation_coefficient.expect("correlation") > 0.0);
     }
 
     #[test]
@@ -2854,16 +2887,13 @@ mod tests {
             "q0",
             condition(),
             vec![
-                CrosstalkObservation::new(90, 100)
-                    .expect("observation"),
-                CrosstalkObservation::new(180, 200)
-                    .expect("observation"),
+                CrosstalkObservation::new(90, 100).expect("observation"),
+                CrosstalkObservation::new(180, 200).expect("observation"),
             ],
         )
         .expect("victim observation");
 
-        let pooled =
-            observation.pooled().expect("pooled");
+        let pooled = observation.pooled().expect("pooled");
 
         assert_eq!(pooled.successes, 270);
         assert_eq!(pooled.shots, 300);
@@ -2871,17 +2901,14 @@ mod tests {
 
     #[test]
     fn normal_quantile_is_reasonable() {
-        let q95 =
-            normal_quantile(0.975).expect("quantile");
+        let q95 = normal_quantile(0.975).expect("quantile");
 
-        assert!((q95 - 1.959963984).abs() < 1.0e-6);
+        assert!((q95 - 1.959_963_984).abs() < 1.0e-6);
     }
 
     #[test]
     fn weighted_mean_is_correct() {
-        let value =
-            weighted_mean(&[(0.1, 1.0), (0.3, 3.0)])
-                .expect("mean");
+        let value = weighted_mean(&[(0.1, 1.0), (0.3, 3.0)]).expect("mean");
 
         assert!((value - 0.25).abs() < 1.0e-12);
     }
@@ -2893,29 +2920,19 @@ mod tests {
         let mut contextual_condition = condition();
         contextual_condition.backend_id = "different-backend".to_owned();
 
-        let baseline = vec![
-            VictimObservation::new(
-                "q0",
-                condition(),
-                vec![
-                    CrosstalkObservation::new(990, 1000)
-                        .expect("observation"),
-                ],
-            )
-            .expect("baseline"),
-        ];
+        let baseline = vec![VictimObservation::new(
+            "q0",
+            condition(),
+            vec![CrosstalkObservation::new(990, 1000).expect("observation")],
+        )
+        .expect("baseline")];
 
-        let contextual = vec![
-            VictimObservation::new(
-                "q0",
-                contextual_condition,
-                vec![
-                    CrosstalkObservation::new(980, 1000)
-                        .expect("observation"),
-                ],
-            )
-            .expect("context"),
-        ];
+        let contextual = vec![VictimObservation::new(
+            "q0",
+            contextual_condition,
+            vec![CrosstalkObservation::new(980, 1000).expect("observation")],
+        )
+        .expect("context")];
 
         let context = CrosstalkContext::new(
             "q1-active",
@@ -2925,14 +2942,7 @@ mod tests {
         )
         .expect("context");
 
-        let result =
-            analyze_context(
-                context,
-                &[victim],
-                &baseline,
-                &contextual,
-                0.95,
-            );
+        let result = analyze_context(context, &[victim], &baseline, &contextual, 0.95);
 
         assert!(matches!(
             result,

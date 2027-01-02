@@ -225,7 +225,7 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-use std::fmt::{self, Write};
+use std::fmt;
 
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
@@ -339,25 +339,13 @@ impl DebugConfig {
     /// These values are output-policy defaults only and are not IR limits.
     #[must_use]
     pub const fn standard() -> Self {
-        Self::new(
-            256,
-            4096,
-            1 << 20,
-            64,
-            false,
-        )
+        Self::new(256, 4096, 1 << 20, 64, false)
     }
 
     /// Returns a configuration intended for compact logs.
     #[must_use]
     pub const fn compact() -> Self {
-        Self::new(
-            64,
-            1024,
-            64 * 1024,
-            32,
-            false,
-        )
+        Self::new(64, 1024, 64 * 1024, 32, false)
     }
 
     /// Returns a configuration suitable for trusted developer inspection.
@@ -366,13 +354,7 @@ impl DebugConfig {
     /// redacted.
     #[must_use]
     pub const fn developer() -> Self {
-        Self::new(
-            1024,
-            16 * 1024,
-            4 * 1024 * 1024,
-            128,
-            true,
-        )
+        Self::new(1024, 16 * 1024, 4 * 1024 * 1024, 128, true)
     }
 
     /// Returns the maximum number of fields.
@@ -538,18 +520,19 @@ pub struct DebugField {
 
 impl DebugField {
     /// Creates an ordinary debug field.
-    pub fn new(
-        name: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Result<Self, DebugError> {
-        Self::with_kind(
-            name,
-            DebugFieldKind::Normal,
-            value,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the arguments are invalid.
+    pub fn new(name: impl Into<String>, value: impl Into<String>) -> Result<Self, DebugError> {
+        Self::with_kind(name, DebugFieldKind::Normal, value)
     }
 
     /// Creates a field with an explicit sensitivity classification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] in these cases: A required debug name is empty.
     pub fn with_kind(
         name: impl Into<String>,
         kind: DebugFieldKind,
@@ -558,44 +541,36 @@ impl DebugField {
         let name = name.into();
 
         if name.is_empty() {
-            return Err(DebugError::EmptyName {
-                field: "name",
-            });
+            return Err(DebugError::EmptyName { field: "name" });
         }
 
         let value = value.into();
 
-        Ok(Self {
-            name,
-            kind,
-            value,
-        })
+        Ok(Self { name, kind, value })
     }
 
     /// Creates a redacted sensitive field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     pub fn sensitive(
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, DebugError> {
-        Self::with_kind(
-            name,
-            DebugFieldKind::Sensitive,
-            value,
-        )
+        Self::with_kind(name, DebugFieldKind::Sensitive, value)
     }
 
     /// Creates a secret field.
     ///
     /// The original value is immediately replaced with the stable redaction
     /// marker. This means a later renderer cannot accidentally recover it.
-    pub fn secret(
-        name: impl Into<String>,
-    ) -> Result<Self, DebugError> {
-        Self::with_kind(
-            name,
-            DebugFieldKind::Secret,
-            REDACTED_MARKER,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
+    pub fn secret(name: impl Into<String>) -> Result<Self, DebugError> {
+        Self::with_kind(name, DebugFieldKind::Secret, REDACTED_MARKER)
     }
 
     /// Returns the field name.
@@ -641,18 +616,20 @@ impl DebugField {
 pub struct DebugNode {
     name: String,
     fields: Vec<DebugField>,
-    children: Vec<DebugNode>,
+    children: Vec<Self>,
 }
 
 impl DebugNode {
     /// Creates a named debug node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] in these cases: A required debug name is empty.
     pub fn new(name: impl Into<String>) -> Result<Self, DebugError> {
         let name = name.into();
 
         if name.is_empty() {
-            return Err(DebugError::EmptyName {
-                field: "node name",
-            });
+            return Err(DebugError::EmptyName { field: "node name" });
         }
 
         Ok(Self {
@@ -676,11 +653,15 @@ impl DebugNode {
 
     /// Returns child nodes.
     #[must_use]
-    pub fn children(&self) -> &[DebugNode] {
+    pub fn children(&self) -> &[Self] {
         &self.children
     }
 
     /// Adds an ordinary field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     pub fn field(
         mut self,
         name: impl Into<String>,
@@ -691,30 +672,47 @@ impl DebugNode {
     }
 
     /// Adds a classified field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `with_kind` fails.
     pub fn classified_field(
         mut self,
         name: impl Into<String>,
         kind: DebugFieldKind,
         value: impl Into<String>,
     ) -> Result<Self, DebugError> {
-        self.fields.push(DebugField::with_kind(
-            name,
-            kind,
-            value,
-        )?);
+        self.fields.push(DebugField::with_kind(name, kind, value)?);
         Ok(self)
     }
 
     /// Adds a child node.
-    pub fn child(
-        mut self,
-        child: DebugNode,
-    ) -> Self {
+    #[must_use]
+    pub fn child(mut self, child: Self) -> Self {
         self.children.push(child);
         self
     }
 
+    /// Appends a classified field in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `with_kind` fails.
+    pub fn push_classified_field(
+        &mut self,
+        name: impl Into<String>,
+        kind: DebugFieldKind,
+        value: impl Into<String>,
+    ) -> Result<(), DebugError> {
+        self.fields.push(DebugField::with_kind(name, kind, value)?);
+        Ok(())
+    }
+
     /// Appends an ordinary field in-place.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when capacity is exhausted or the item is rejected.
     pub fn push_field(
         &mut self,
         name: impl Into<String>,
@@ -725,16 +723,13 @@ impl DebugNode {
     }
 
     /// Appends a child node in-place.
-    pub fn push_child(
-        &mut self,
-        child: DebugNode,
-    ) {
+    pub fn push_child(&mut self, child: Self) {
         self.children.push(child);
     }
 
     /// Returns whether this node has no fields and no children.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.fields.is_empty() && self.children.is_empty()
     }
 }
@@ -760,6 +755,10 @@ impl DebugNode {
 /// contract.
 pub trait DebugRenderable {
     /// Builds the semantic debug representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the input violates this function's preconditions.
     fn debug_node(&self) -> Result<DebugNode, DebugError>;
 }
 
@@ -785,7 +784,7 @@ pub struct DebugReport {
 impl DebugReport {
     /// Creates a report.
     #[must_use]
-    fn new(
+    const fn new(
         text: String,
         truncated: bool,
         rendered_fields: usize,
@@ -868,10 +867,11 @@ impl DebugRenderer {
     ///
     /// If the configured output budget is reached, rendering stops and the
     /// returned report is explicitly marked as truncated.
-    pub fn render(
-        &self,
-        node: &DebugNode,
-    ) -> Result<DebugReport, DebugError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `render_node` fails.
+    pub fn render(&self, node: &DebugNode) -> Result<DebugReport, DebugError> {
         let mut output = String::new();
 
         let mut state = RenderState {
@@ -880,12 +880,7 @@ impl DebugRenderer {
             truncated: false,
         };
 
-        self.render_node(
-            node,
-            0,
-            &mut output,
-            &mut state,
-        )?;
+        self.render_node(node, 0, &mut output, &mut state)?;
 
         Ok(DebugReport::new(
             output,
@@ -896,10 +891,11 @@ impl DebugRenderer {
     }
 
     /// Renders any [`DebugRenderable`] object.
-    pub fn render_value<T>(
-        &self,
-        value: &T,
-    ) -> Result<DebugReport, DebugError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `debug_node` fails.
+    pub fn render_value<T>(&self, value: &T) -> Result<DebugReport, DebugError>
     where
         T: DebugRenderable,
     {
@@ -924,15 +920,9 @@ impl DebugRenderer {
             return Ok(());
         }
 
-        self.write_indent(
-            output,
-            depth,
-        )?;
+        self.write_indent(output, depth)?;
 
-        self.write_bounded(
-            output,
-            node.name(),
-        )?;
+        self.write_bounded(output, node.name())?;
 
         output.push('\n');
 
@@ -949,22 +939,14 @@ impl DebugRenderer {
                 break;
             }
 
-            self.render_field(
-                field,
-                depth + 1,
-                output,
-                state,
-            )?;
+            self.render_field(field, depth + 1, output, state)?;
 
             rendered_fields += 1;
             state.fields += 1;
         }
 
         if rendered_fields < node.fields().len() {
-            self.render_truncation_line(
-                depth + 1,
-                output,
-            )?;
+            self.render_truncation_line(depth + 1, output)?;
         }
 
         let mut rendered_children = 0usize;
@@ -975,12 +957,7 @@ impl DebugRenderer {
                 break;
             }
 
-            self.render_node(
-                child,
-                depth + 1,
-                output,
-                state,
-            )?;
+            self.render_node(child, depth + 1, output, state)?;
 
             rendered_children += 1;
             state.children += 1;
@@ -991,10 +968,7 @@ impl DebugRenderer {
         }
 
         if rendered_children < node.children().len() {
-            self.render_truncation_line(
-                depth + 1,
-                output,
-            )?;
+            self.render_truncation_line(depth + 1, output)?;
         }
 
         Ok(())
@@ -1007,32 +981,20 @@ impl DebugRenderer {
         output: &mut String,
         state: &mut RenderState,
     ) -> Result<(), DebugError> {
-        self.write_indent(
-            output,
-            depth,
-        )?;
+        self.write_indent(output, depth)?;
 
-        self.write_bounded(
-            output,
-            field.name(),
-        )?;
+        self.write_bounded(output, field.name())?;
 
         output.push_str(": ");
 
         match field.kind() {
             DebugFieldKind::Normal => {
-                self.write_value(
-                    output,
-                    field.value(),
-                )?;
+                self.write_value(output, field.value())?;
             }
 
             DebugFieldKind::Sensitive => {
                 if self.config.allow_sensitive() {
-                    self.write_value(
-                        output,
-                        field.value(),
-                    )?;
+                    self.write_value(output, field.value())?;
                 } else {
                     output.push_str(REDACTED_MARKER);
                 }
@@ -1052,16 +1014,9 @@ impl DebugRenderer {
         Ok(())
     }
 
-    fn write_value(
-        &self,
-        output: &mut String,
-        value: &str,
-    ) -> Result<(), DebugError> {
+    fn write_value(&self, output: &mut String, value: &str) -> Result<(), DebugError> {
         if value.len() <= self.config.max_value_bytes() {
-            self.write_bounded(
-                output,
-                value,
-            )?;
+            self.write_bounded(output, value)?;
             return Ok(());
         }
 
@@ -1072,10 +1027,7 @@ impl DebugRenderer {
             return Ok(());
         }
 
-        let prefix = utf8_prefix(
-            value,
-            limit,
-        );
+        let prefix = utf8_prefix(value, limit);
 
         output.push_str(prefix);
         output.push_str(TRUNCATED_MARKER);
@@ -1083,11 +1035,7 @@ impl DebugRenderer {
         Ok(())
     }
 
-    fn write_bounded(
-        &self,
-        output: &mut String,
-        value: &str,
-    ) -> Result<(), DebugError> {
+    fn write_bounded(&self, output: &mut String, value: &str) -> Result<(), DebugError> {
         let maximum = self.config.max_output_bytes();
 
         if output.len() >= maximum {
@@ -1104,10 +1052,7 @@ impl DebugRenderer {
             return Ok(());
         }
 
-        let prefix = utf8_prefix(
-            value,
-            remaining,
-        );
+        let prefix = utf8_prefix(value, remaining);
 
         output.push_str(prefix);
 
@@ -1122,11 +1067,7 @@ impl DebugRenderer {
         Ok(())
     }
 
-    fn write_indent(
-        &self,
-        output: &mut String,
-        depth: usize,
-    ) -> Result<(), DebugError> {
+    fn write_indent(&self, output: &mut String, depth: usize) -> Result<(), DebugError> {
         let indentation = depth.saturating_mul(2);
 
         if indentation == 0 {
@@ -1152,24 +1093,14 @@ impl DebugRenderer {
         Ok(())
     }
 
-    fn render_truncation_line(
-        &self,
-        depth: usize,
-        output: &mut String,
-    ) -> Result<(), DebugError> {
+    fn render_truncation_line(&self, depth: usize, output: &mut String) -> Result<(), DebugError> {
         if output.len() >= self.config.max_output_bytes() {
             return Ok(());
         }
 
-        self.write_indent(
-            output,
-            depth,
-        )?;
+        self.write_indent(output, depth)?;
 
-        self.write_bounded(
-            output,
-            TRUNCATED_MARKER,
-        )?;
+        self.write_bounded(output, TRUNCATED_MARKER)?;
 
         output.push('\n');
 
@@ -1195,9 +1126,11 @@ struct RenderState {
 // =============================================================================
 
 /// Builds and renders a debug representation using the default configuration.
-pub fn render<T>(
-    value: &T,
-) -> Result<DebugReport, DebugError>
+///
+/// # Errors
+///
+/// Returns a [`DebugError`] when the input violates this function's preconditions.
+pub fn render<T>(value: &T) -> Result<DebugReport, DebugError>
 where
     T: DebugRenderable,
 {
@@ -1205,10 +1138,11 @@ where
 }
 
 /// Builds and renders a debug representation using an explicit configuration.
-pub fn render_with_config<T>(
-    value: &T,
-    config: DebugConfig,
-) -> Result<DebugReport, DebugError>
+///
+/// # Errors
+///
+/// Returns a [`DebugError`] when the input violates this function's preconditions.
+pub fn render_with_config<T>(value: &T, config: DebugConfig) -> Result<DebugReport, DebugError>
 where
     T: DebugRenderable,
 {
@@ -1223,9 +1157,7 @@ where
 ///
 /// This function deliberately does not create a replacement identifier type.
 #[must_use]
-pub fn format_qubit(
-    qubit: QubitId,
-) -> String {
+pub fn format_qubit(qubit: QubitId) -> String {
     qubit.to_string()
 }
 
@@ -1234,17 +1166,17 @@ pub fn format_qubit(
 ///
 /// The function is intentionally explicit about the physical namespace.
 #[must_use]
-pub fn format_physical_qubit(
-    qubit: PhysicalQubitId,
-) -> String {
+pub fn format_physical_qubit(qubit: PhysicalQubitId) -> String {
     qubit.to_string()
 }
 
 /// Formats an optional logical qubit.
 #[must_use]
-pub fn format_optional_qubit(
-    qubit: Option<QubitId>,
-) -> String {
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+pub fn format_optional_qubit(qubit: Option<QubitId>) -> String {
     match qubit {
         Some(value) => format_qubit(value),
         None => UNAVAILABLE_MARKER.to_owned(),
@@ -1253,9 +1185,11 @@ pub fn format_optional_qubit(
 
 /// Formats an optional physical qubit.
 #[must_use]
-pub fn format_optional_physical_qubit(
-    qubit: Option<PhysicalQubitId>,
-) -> String {
+#[allow(
+    clippy::option_if_let_else,
+    reason = "the branches read more clearly as an if let"
+)]
+pub fn format_optional_physical_qubit(qubit: Option<PhysicalQubitId>) -> String {
     match qubit {
         Some(value) => format_physical_qubit(value),
         None => UNAVAILABLE_MARKER.to_owned(),
@@ -1266,9 +1200,7 @@ pub fn format_optional_physical_qubit(
 ///
 /// This helper is intentionally iterator-based so callers can decide how
 /// identifiers are sourced.
-pub fn format_qubits<I>(
-    qubits: I,
-) -> String
+pub fn format_qubits<I>(qubits: I) -> String
 where
     I: IntoIterator<Item = QubitId>,
 {
@@ -1292,9 +1224,7 @@ where
 }
 
 /// Formats physical qubit identifiers without imposing a semantic size limit.
-pub fn format_physical_qubits<I>(
-    qubits: I,
-) -> String
+pub fn format_physical_qubits<I>(qubits: I) -> String
 where
     I: IntoIterator<Item = PhysicalQubitId>,
 {
@@ -1357,62 +1287,62 @@ pub struct DebugNodeBuilder {
 
 impl DebugNodeBuilder {
     /// Starts a new builder.
-    pub fn new(
-        name: impl Into<String>,
-    ) -> Result<Self, DebugError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when the arguments are invalid.
+    pub fn new(name: impl Into<String>) -> Result<Self, DebugError> {
         Ok(Self {
             node: DebugNode::new(name)?,
         })
     }
 
     /// Adds a normal field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_field` fails.
     pub fn field(
         mut self,
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, DebugError> {
-        self.node.push_field(
-            name,
-            value,
-        )?;
+        self.node.push_field(name, value)?;
 
         Ok(self)
     }
 
     /// Adds a sensitive field.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_classified_field` fails.
     pub fn sensitive(
         mut self,
         name: impl Into<String>,
         value: impl Into<String>,
     ) -> Result<Self, DebugError> {
-        self.node.classified_field(
-            name,
-            DebugFieldKind::Sensitive,
-            value,
-        )?;
+        self.node
+            .push_classified_field(name, DebugFieldKind::Sensitive, value)?;
 
         Ok(self)
     }
 
     /// Adds a secret field.
-    pub fn secret(
-        mut self,
-        name: impl Into<String>,
-    ) -> Result<Self, DebugError> {
-        self.node.classified_field(
-            name,
-            DebugFieldKind::Secret,
-            REDACTED_MARKER,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DebugError`] when `push_classified_field` fails.
+    pub fn secret(mut self, name: impl Into<String>) -> Result<Self, DebugError> {
+        self.node
+            .push_classified_field(name, DebugFieldKind::Secret, REDACTED_MARKER)?;
 
         Ok(self)
     }
 
     /// Adds a child.
-    pub fn child(
-        mut self,
-        child: DebugNode,
-    ) -> Self {
+    #[must_use]
+    pub fn child(mut self, child: DebugNode) -> Self {
         self.node.push_child(child);
         self
     }
@@ -1431,10 +1361,7 @@ impl DebugNodeBuilder {
 impl DebugRenderable for QubitId {
     fn debug_node(&self) -> Result<DebugNode, DebugError> {
         DebugNodeBuilder::new("qubit")?
-            .field(
-                "id",
-                format_qubit(*self),
-            )?
+            .field("id", format_qubit(*self))?
             .finish()
             .pipe(Ok)
     }
@@ -1443,10 +1370,7 @@ impl DebugRenderable for QubitId {
 impl DebugRenderable for PhysicalQubitId {
     fn debug_node(&self) -> Result<DebugNode, DebugError> {
         DebugNodeBuilder::new("physical_qubit")?
-            .field(
-                "id",
-                format_physical_qubit(*self),
-            )?
+            .field("id", format_physical_qubit(*self))?
             .finish()
             .pipe(Ok)
     }
@@ -1458,10 +1382,7 @@ impl DebugRenderable for PhysicalQubitId {
 
 trait Pipe: Sized {
     /// Passes a value through a closure.
-    fn pipe<T>(
-        self,
-        function: impl FnOnce(Self) -> T,
-    ) -> T {
+    fn pipe<T>(self, function: impl FnOnce(Self) -> T) -> T {
         function(self)
     }
 }
@@ -1473,6 +1394,10 @@ impl<T> Pipe for T {}
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -1502,31 +1427,18 @@ mod tests {
 
     #[test]
     fn empty_field_name_is_rejected() {
-        let result = DebugField::new(
-            "",
-            "value",
-        );
+        let result = DebugField::new("", "value");
 
-        assert!(matches!(
-            result,
-            Err(DebugError::EmptyName { .. })
-        ));
+        assert!(matches!(result, Err(DebugError::EmptyName { .. })));
     }
 
     #[test]
     fn secret_field_is_redacted_at_construction() {
-        let field = DebugField::secret("token")
-            .expect("valid field");
+        let field = DebugField::secret("token").expect("valid field");
 
-        assert_eq!(
-            field.value(),
-            REDACTED_MARKER
-        );
+        assert_eq!(field.value(), REDACTED_MARKER);
 
-        assert_eq!(
-            field.kind(),
-            DebugFieldKind::Secret
-        );
+        assert_eq!(field.kind(), DebugFieldKind::Secret);
     }
 
     // -------------------------------------------------------------------------
@@ -1550,20 +1462,11 @@ mod tests {
             .child(child)
             .finish();
 
-        assert_eq!(
-            node.name(),
-            "root"
-        );
+        assert_eq!(node.name(), "root");
 
-        assert_eq!(
-            node.fields().len(),
-            2
-        );
+        assert_eq!(node.fields().len(), 2);
 
-        assert_eq!(
-            node.children().len(),
-            1
-        );
+        assert_eq!(node.children().len(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1582,28 +1485,18 @@ mod tests {
 
         let renderer = DebugRenderer::default();
 
-        let first = renderer
-            .render(&node)
-            .expect("render succeeds");
+        let first = renderer.render(&node).expect("render succeeds");
 
-        let second = renderer
-            .render(&node)
-            .expect("render succeeds");
+        let second = renderer.render(&node).expect("render succeeds");
 
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn sensitive_values_are_redacted_by_default() {
         let node = DebugNodeBuilder::new("artifact")
             .expect("valid node")
-            .sensitive(
-                "metadata",
-                "sensitive-value",
-            )
+            .sensitive("metadata", "sensitive-value")
             .expect("valid field")
             .finish();
 
@@ -1619,18 +1512,13 @@ mod tests {
     fn sensitive_values_can_be_enabled() {
         let node = DebugNodeBuilder::new("artifact")
             .expect("valid node")
-            .sensitive(
-                "metadata",
-                "sensitive-value",
-            )
+            .sensitive("metadata", "sensitive-value")
             .expect("valid field")
             .finish();
 
-        let report = DebugRenderer::new(
-            DebugConfig::developer(),
-        )
-        .render(&node)
-        .expect("render succeeds");
+        let report = DebugRenderer::new(DebugConfig::developer())
+            .render(&node)
+            .expect("render succeeds");
 
         assert!(report.text().contains("sensitive-value"));
     }
@@ -1643,11 +1531,9 @@ mod tests {
             .expect("valid field")
             .finish();
 
-        let report = DebugRenderer::new(
-            DebugConfig::developer(),
-        )
-        .render(&node)
-        .expect("render succeeds");
+        let report = DebugRenderer::new(DebugConfig::developer())
+            .render(&node)
+            .expect("render succeeds");
 
         assert!(!report.text().contains("private_key="));
         assert!(report.text().contains(REDACTED_MARKER));
@@ -1661,20 +1547,11 @@ mod tests {
     fn value_rendering_is_bounded() {
         let node = DebugNodeBuilder::new("large")
             .expect("valid node")
-            .field(
-                "value",
-                "abcdefghijklmnopqrstuvwxyz",
-            )
+            .field("value", "abcdefghijklmnopqrstuvwxyz")
             .expect("valid field")
             .finish();
 
-        let config = DebugConfig::new(
-            16,
-            4,
-            1024,
-            8,
-            false,
-        );
+        let config = DebugConfig::new(16, 4, 1024, 8, false);
 
         let report = DebugRenderer::new(config)
             .render(&node)
@@ -1699,22 +1576,13 @@ mod tests {
             .child(child)
             .finish();
 
-        let config = DebugConfig::new(
-            16,
-            1024,
-            4096,
-            0,
-            false,
-        );
+        let config = DebugConfig::new(16, 1024, 4096, 0, false);
 
         let report = DebugRenderer::new(config)
             .render(&root)
             .expect("render succeeds");
 
-        assert_eq!(
-            report.text().lines().count(),
-            1
-        );
+        assert_eq!(report.text().lines().count(), 1);
     }
 
     // -------------------------------------------------------------------------
@@ -1725,14 +1593,9 @@ mod tests {
     fn logical_qubit_uses_canonical_qubit_type() {
         let qubit = QubitId::new(7);
 
-        assert_eq!(
-            format_qubit(qubit),
-            "q7"
-        );
+        assert_eq!(format_qubit(qubit), "q7");
 
-        let node = qubit
-            .debug_node()
-            .expect("renderable");
+        let node = qubit.debug_node().expect("renderable");
 
         let report = DebugRenderer::default()
             .render(&node)
@@ -1745,14 +1608,9 @@ mod tests {
     fn physical_qubit_uses_canonical_qubit_type() {
         let qubit = PhysicalQubitId::new(11);
 
-        assert_eq!(
-            format_physical_qubit(qubit),
-            "p11"
-        );
+        assert_eq!(format_physical_qubit(qubit), "p11");
 
-        let node = qubit
-            .debug_node()
-            .expect("renderable");
+        let node = qubit.debug_node().expect("renderable");
 
         let report = DebugRenderer::default()
             .render(&node)
@@ -1763,10 +1621,7 @@ mod tests {
 
     #[test]
     fn optional_qubit_is_explicit_when_absent() {
-        assert_eq!(
-            format_optional_qubit(None),
-            UNAVAILABLE_MARKER
-        );
+        assert_eq!(format_optional_qubit(None), UNAVAILABLE_MARKER);
     }
 
     // -------------------------------------------------------------------------
@@ -1775,29 +1630,16 @@ mod tests {
 
     #[test]
     fn qubit_collection_formatting_is_ordered() {
-        let qubits = [
-            QubitId::new(0),
-            QubitId::new(2),
-            QubitId::new(5),
-        ];
+        let qubits = [QubitId::new(0), QubitId::new(2), QubitId::new(5)];
 
-        assert_eq!(
-            format_qubits(qubits),
-            "[q0, q2, q5]"
-        );
+        assert_eq!(format_qubits(qubits), "[q0, q2, q5]");
     }
 
     #[test]
     fn physical_qubit_collection_formatting_is_ordered() {
-        let qubits = [
-            PhysicalQubitId::new(1),
-            PhysicalQubitId::new(3),
-        ];
+        let qubits = [PhysicalQubitId::new(1), PhysicalQubitId::new(3)];
 
-        assert_eq!(
-            format_physical_qubits(qubits),
-            "[p1, p3]"
-        );
+        assert_eq!(format_physical_qubits(qubits), "[p1, p3]");
     }
 
     // -------------------------------------------------------------------------
@@ -1810,10 +1652,7 @@ mod tests {
     impl DebugRenderable for ExampleIrObject {
         fn debug_node(&self) -> Result<DebugNode, DebugError> {
             DebugNodeBuilder::new("example")
-                .and_then(|builder| {
-                    builder
-                        .field("kind", "test")
-                })
+                .and_then(|builder| builder.field("kind", "test"))
                 .map(DebugNodeBuilder::finish)
         }
     }
@@ -1822,8 +1661,7 @@ mod tests {
     fn generic_renderable_integration_works() {
         let object = ExampleIrObject;
 
-        let report = render(&object)
-            .expect("render succeeds");
+        let report = render(&object).expect("render succeeds");
 
         assert!(report.text().contains("example"));
         assert!(report.text().contains("test"));
@@ -1837,20 +1675,11 @@ mod tests {
     fn unicode_value_is_not_split_at_invalid_utf8_boundary() {
         let node = DebugNodeBuilder::new("unicode")
             .expect("valid node")
-            .field(
-                "value",
-                "量子计算",
-            )
+            .field("value", "量子计算")
             .expect("valid field")
             .finish();
 
-        let config = DebugConfig::new(
-            8,
-            3,
-            4096,
-            8,
-            false,
-        );
+        let config = DebugConfig::new(8, 3, 4096, 8, false);
 
         let report = DebugRenderer::new(config)
             .render(&node)
@@ -1866,10 +1695,11 @@ mod tests {
 
 /// Returns the largest valid UTF-8 prefix whose byte length does not exceed
 /// `maximum`.
-fn utf8_prefix(
-    value: &str,
-    maximum: usize,
-) -> &str {
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
+fn utf8_prefix(value: &str, maximum: usize) -> &str {
     if value.len() <= maximum {
         return value;
     }

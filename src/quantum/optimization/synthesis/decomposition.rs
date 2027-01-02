@@ -75,7 +75,7 @@
 //! - `crate::quantum::ir::gate::Gate`;
 //! - `crate::quantum::ir::gate::GateKind`;
 //! - `crate::quantum::ir::parameter::Parameter`;
-//! - `crate::quantum::ir::qubits::QubitId`.
+//! - `crate::quantum::ir::qubit::QubitId`.
 //!
 //! # Responsibilities explicitly excluded
 //!
@@ -219,26 +219,22 @@ use std::error::Error;
 use std::fmt;
 
 use crate::quantum::ir::gate::{Gate, GateKind};
-use crate::quantum::ir::parameter::{
-    Parameter,
-    ParameterExpression,
-};
-use crate::quantum::ir::qubits::QubitId;
+use crate::quantum::ir::parameter::{Parameter, ParameterExpression};
+use crate::quantum::ir::qubit::QubitId;
 
 // =============================================================================
 // Result
 // =============================================================================
 
 /// Result type for generic decomposition.
-pub type DecompositionResult<T> =
-    Result<T, DecompositionError>;
+pub type DecompositionResult<T> = Result<T, DecompositionError>;
 
 // =============================================================================
 // Errors
 // =============================================================================
 
 /// Structured failures produced by the generic decomposition engine.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DecompositionError {
     /// The supplied operation failed canonical IR validation.
     InvalidInput {
@@ -346,59 +342,32 @@ pub enum DecompositionError {
 }
 
 impl fmt::Display for DecompositionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidInput {
-                gate,
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "invalid input gate {gate:?}: {message}"
-                )
+            Self::InvalidInput { gate, message } => {
+                write!(formatter, "invalid input gate {gate:?}: {message}")
             }
 
-            Self::InvalidGeneratedGate {
-                gate,
-                message,
-            } => {
-                write!(
-                    formatter,
-                    "generated gate {gate:?} is invalid: {message}"
-                )
+            Self::InvalidGeneratedGate { gate, message } => {
+                write!(formatter, "generated gate {gate:?} is invalid: {message}")
             }
 
             Self::Unsupported { gate } => {
-                write!(
-                    formatter,
-                    "no exact decomposition available for {gate:?}"
-                )
+                write!(formatter, "no exact decomposition available for {gate:?}")
             }
 
             Self::InvalidTarget { message } => {
-                write!(
-                    formatter,
-                    "invalid decomposition target: {message}"
-                )
+                write!(formatter, "invalid decomposition target: {message}")
             }
 
-            Self::RuleMismatch {
-                rule_id,
-                gate,
-            } => {
+            Self::RuleMismatch { rule_id, gate } => {
                 write!(
                     formatter,
                     "decomposition rule {rule_id} does not accept {gate:?}"
                 )
             }
 
-            Self::InvalidParameter {
-                gate,
-                index,
-            } => {
+            Self::InvalidParameter { gate, index } => {
                 write!(
                     formatter,
                     "invalid parameter transformation for {gate:?} \
@@ -406,27 +375,15 @@ impl fmt::Display for DecompositionError {
                 )
             }
 
-            Self::MissingParameter {
-                gate,
-                index,
-            } => {
-                write!(
-                    formatter,
-                    "gate {gate:?} is missing parameter {index}"
-                )
+            Self::MissingParameter { gate, index } => {
+                write!(formatter, "gate {gate:?} is missing parameter {index}")
             }
 
             Self::DuplicateQubit { qubit } => {
-                write!(
-                    formatter,
-                    "operation contains duplicate qubit {qubit:?}"
-                )
+                write!(formatter, "operation contains duplicate qubit {qubit:?}")
             }
 
-            Self::DepthExceeded {
-                maximum,
-                actual,
-            } => {
+            Self::DepthExceeded { maximum, actual } => {
                 write!(
                     formatter,
                     "decomposition depth exceeded: maximum {maximum}, \
@@ -434,10 +391,7 @@ impl fmt::Display for DecompositionError {
                 )
             }
 
-            Self::OperationLimitExceeded {
-                maximum,
-                required,
-            } => {
+            Self::OperationLimitExceeded { maximum, required } => {
                 write!(
                     formatter,
                     "decomposition operation limit exceeded: maximum \
@@ -445,10 +399,7 @@ impl fmt::Display for DecompositionError {
                 )
             }
 
-            Self::RuleLimitExceeded {
-                maximum,
-                required,
-            } => {
+            Self::RuleLimitExceeded { maximum, required } => {
                 write!(
                     formatter,
                     "decomposition rule limit exceeded: maximum \
@@ -457,10 +408,7 @@ impl fmt::Display for DecompositionError {
             }
 
             Self::RecursiveCycle { chain } => {
-                write!(
-                    formatter,
-                    "recursive decomposition cycle detected: "
-                )?;
+                write!(formatter, "recursive decomposition cycle detected: ")?;
 
                 for (index, gate) in chain.iter().enumerate() {
                     if index != 0 {
@@ -532,9 +480,7 @@ pub struct StaticDecompositionTarget {
 impl StaticDecompositionTarget {
     /// Creates an unlimited static target.
     #[must_use]
-    pub const fn new(
-        gates: &'static [GateKind],
-    ) -> Self {
+    pub const fn new(gates: &'static [GateKind]) -> Self {
         Self {
             gates,
             max_generated_operations: None,
@@ -543,21 +489,17 @@ impl StaticDecompositionTarget {
 
     /// Creates a bounded static target.
     #[must_use]
-    pub const fn with_limit(
-        gates: &'static [GateKind],
-        max_generated_operations: usize,
-    ) -> Self {
+    pub const fn with_limit(gates: &'static [GateKind], max_generated_operations: usize) -> Self {
         Self {
             gates,
-            max_generated_operations:
-                Some(max_generated_operations),
+            max_generated_operations: Some(max_generated_operations),
         }
     }
 }
 
 impl DecompositionTarget for StaticDecompositionTarget {
     fn supports(&self, gate: GateKind) -> bool {
-        self.gates.iter().any(|candidate| *candidate == gate)
+        self.gates.contains(&gate)
     }
 
     fn max_generated_operations(&self) -> Option<usize> {
@@ -633,9 +575,7 @@ impl DecompositionBudget {
 
     /// Creates a budget with only an operation limit.
     #[must_use]
-    pub const fn operations(
-        maximum: usize,
-    ) -> Self {
+    pub const fn operations(maximum: usize) -> Self {
         Self {
             max_depth: None,
             max_operations: Some(maximum),
@@ -645,9 +585,7 @@ impl DecompositionBudget {
 
     /// Creates a budget with only a depth limit.
     #[must_use]
-    pub const fn depth(
-        maximum: usize,
-    ) -> Self {
+    pub const fn depth(maximum: usize) -> Self {
         Self {
             max_depth: Some(maximum),
             max_operations: None,
@@ -706,8 +644,7 @@ pub struct DecompositionRule {
 }
 
 /// Function signature used by decomposition rules.
-pub type RuleFunction =
-    fn(&Gate) -> DecompositionResult<Vec<Gate>>;
+pub type RuleFunction = fn(&Gate) -> DecompositionResult<Vec<Gate>>;
 
 // =============================================================================
 // Rule application record
@@ -766,8 +703,8 @@ pub struct DecompositionReport {
 // =============================================================================
 
 /// Result of decomposing one canonical IR operation.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DecompositionResult {
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DecompositionOutcome {
     /// Final canonical IR operations.
     pub operations: Vec<Gate>,
 
@@ -788,9 +725,7 @@ struct DecompositionState {
 }
 
 impl DecompositionState {
-    fn new(
-        budget: DecompositionBudget,
-    ) -> Self {
+    const fn new(budget: DecompositionBudget) -> Self {
         Self {
             budget,
             operations: Vec::new(),
@@ -800,105 +735,62 @@ impl DecompositionState {
         }
     }
 
-    fn check_depth(
-        &self,
-        depth: usize,
-    ) -> DecompositionResult<()> {
+    const fn check_depth(&self, depth: usize) -> DecompositionResult<()> {
         if let Some(maximum) = self.budget.max_depth {
             if depth > maximum {
-                return Err(
-                    DecompositionError::DepthExceeded {
-                        maximum,
-                        actual: depth,
-                    },
-                );
+                return Err(DecompositionError::DepthExceeded {
+                    maximum,
+                    actual: depth,
+                });
             }
         }
 
         Ok(())
     }
 
-    fn check_operation_limit(
-        &self,
-        additional: usize,
-    ) -> DecompositionResult<()> {
-        let required = self
-            .operations
-            .len()
-            .checked_add(additional)
-            .ok_or(
-                DecompositionError::ArithmeticOverflow {
-                    operation:
-                        "decomposition operation count",
-                },
-            )?;
+    fn check_operation_limit(&self, additional: usize) -> DecompositionResult<()> {
+        let required = self.operations.len().checked_add(additional).ok_or(
+            DecompositionError::ArithmeticOverflow {
+                operation: "decomposition operation count",
+            },
+        )?;
 
-        if let Some(maximum) =
-            self.budget.max_operations
-        {
+        if let Some(maximum) = self.budget.max_operations {
             if required > maximum {
-                return Err(
-                    DecompositionError::
-                        OperationLimitExceeded {
-                            maximum,
-                            required,
-                        },
-                );
+                return Err(DecompositionError::OperationLimitExceeded { maximum, required });
             }
         }
 
         Ok(())
     }
 
-    fn check_rule_limit(
-        &self,
-    ) -> DecompositionResult<()> {
-        let required = self
-            .rules
-            .len()
-            .checked_add(1)
-            .ok_or(
-                DecompositionError::ArithmeticOverflow {
-                    operation:
-                        "decomposition rule count",
-                },
-            )?;
+    fn check_rule_limit(&self) -> DecompositionResult<()> {
+        let required =
+            self.rules
+                .len()
+                .checked_add(1)
+                .ok_or(DecompositionError::ArithmeticOverflow {
+                    operation: "decomposition rule count",
+                })?;
 
-        if let Some(maximum) =
-            self.budget.max_rules
-        {
+        if let Some(maximum) = self.budget.max_rules {
             if required > maximum {
-                return Err(
-                    DecompositionError::
-                        RuleLimitExceeded {
-                            maximum,
-                            required,
-                        },
-                );
+                return Err(DecompositionError::RuleLimitExceeded { maximum, required });
             }
         }
 
         Ok(())
     }
 
-    fn enter(
-        &mut self,
-        gate: GateKind,
-        depth: usize,
-    ) -> DecompositionResult<()> {
+    fn enter(&mut self, gate: GateKind, depth: usize) -> DecompositionResult<()> {
         self.check_depth(depth)?;
 
         if self.active_chain.contains(&gate) {
-            let mut chain =
-                self.active_chain.clone();
+            let mut chain = self.active_chain.clone();
 
             chain.push(gate);
 
-            return Err(
-                DecompositionError::RecursiveCycle {
-                    chain,
-                },
-            );
+            return Err(DecompositionError::RecursiveCycle { chain });
         }
 
         self.active_chain.push(gate);
@@ -925,10 +817,11 @@ impl DecompositionState {
 ///
 /// Unsupported operations fail explicitly rather than being silently
 /// approximated.
-pub fn decompose_gate<T>(
-    gate: &Gate,
-    target: &T,
-) -> DecompositionResult
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when the input violates this function's preconditions.
+pub fn decompose_gate<T>(gate: &Gate, target: &T) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
@@ -941,20 +834,19 @@ where
 }
 
 /// Decomposes one gate with an explicit budget.
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when the input violates this function's preconditions.
 pub fn decompose_gate_with_budget<T>(
     gate: &Gate,
     target: &T,
     budget: DecompositionBudget,
-) -> DecompositionResult
+) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
-    decompose_gate_with_rules(
-        gate,
-        target,
-        budget,
-        builtin_rules(),
-    )
+    decompose_gate_with_rules(gate, target, budget, builtin_rules())
 }
 
 /// Decomposes one gate using caller-provided rules.
@@ -963,12 +855,16 @@ where
 ///
 /// A new synthesis algorithm does not need to modify the recursive engine.
 /// It can provide its own rule slice.
+///
+/// # Errors
+///
+/// Returns a [`DecompositionError`] when `validate_gate`, `validate_rules`, `expand_gate` or `validate_output` fails.
 pub fn decompose_gate_with_rules<T>(
     gate: &Gate,
     target: &T,
     budget: DecompositionBudget,
     rules: &[DecompositionRule],
-) -> DecompositionResult
+) -> DecompositionResult<DecompositionOutcome>
 where
     T: DecompositionTarget,
 {
@@ -976,29 +872,21 @@ where
 
     validate_rules(rules)?;
 
-    let mut state =
-        DecompositionState::new(budget);
+    let mut state = DecompositionState::new(budget);
 
-    expand_gate(
-        gate,
-        target,
-        rules,
-        &mut state,
-        0,
-    )?;
+    expand_gate(gate, target, rules, &mut state, 0)?;
 
     validate_output(&state.operations)?;
 
-    let report =
-        build_report(
-            gate.kind(),
-            &state.operations,
-            &state.rules,
-            state.maximum_depth,
-            target.supports(gate.kind()),
-        );
+    let report = build_report(
+        gate.kind(),
+        &state.operations,
+        &state.rules,
+        state.maximum_depth,
+        target.supports(gate.kind()),
+    );
 
-    Ok(DecompositionResult {
+    Ok(DecompositionOutcome {
         operations: state.operations,
         report,
     })
@@ -1014,12 +902,8 @@ pub fn builtin_rules() -> &'static [DecompositionRule] {
 
 /// Finds the built-in exact rule for a gate kind.
 #[must_use]
-pub fn builtin_rule(
-    gate: GateKind,
-) -> Option<&'static DecompositionRule> {
-    BUILTIN_RULES
-        .iter()
-        .find(|rule| rule.source == gate)
+pub fn builtin_rule(gate: GateKind) -> Option<&'static DecompositionRule> {
+    BUILTIN_RULES.iter().find(|rule| rule.source == gate)
 }
 
 /// Returns the number of direct operations produced by the selected
@@ -1027,11 +911,8 @@ pub fn builtin_rule(
 ///
 /// This does not account for recursive lowering.
 #[must_use]
-pub fn direct_rule_operation_count(
-    gate: GateKind,
-) -> Option<usize> {
-    builtin_rule(gate)
-        .map(|rule| rule.output_operations)
+pub fn direct_rule_operation_count(gate: GateKind) -> Option<usize> {
+    builtin_rule(gate).map(|rule| rule.output_operations)
 }
 
 // =============================================================================
@@ -1061,55 +942,32 @@ where
         return Ok(());
     }
 
-    let rule =
-        rules.iter().find(|candidate| {
-            candidate.source == gate.kind()
-        });
+    let rule = rules
+        .iter()
+        .find(|candidate| candidate.source == gate.kind());
 
-    let rule = match rule {
-        Some(rule) => rule,
-        None => {
-            return Err(
-                DecompositionError::Unsupported {
-                    gate: gate.kind(),
-                },
-            );
-        }
+    let Some(rule) = rule else {
+        return Err(DecompositionError::Unsupported { gate: gate.kind() });
     };
 
     state.check_rule_limit()?;
 
-    state.enter(
-        gate.kind(),
-        depth,
-    )?;
+    state.enter(gate.kind(), depth)?;
 
-    let generated =
-        (rule.apply)(gate)?;
+    let generated = (rule.apply)(gate)?;
 
     state.leave();
 
-    state.check_operation_limit(
-        generated.len(),
-    )?;
+    state.check_operation_limit(generated.len())?;
 
-    state.rules.push(
-        AppliedRule {
-            id: rule.id,
-            source: rule.source,
-            generated_operations:
-                generated.len(),
-        },
-    );
+    state.rules.push(AppliedRule {
+        id: rule.id,
+        source: rule.source,
+        generated_operations: generated.len(),
+    });
 
     for operation in generated {
-        expand_gate(
-            &operation,
-            target,
-            rules,
-            state,
-            depth.saturating_add(1),
-        )?;
+        expand_gate(&operation, target, rules, state, depth.saturating_add(1))?;
     }
 
     Ok(())
@@ -1119,38 +977,25 @@ where
 // Validation
 // =============================================================================
 
-fn validate_gate(
-    gate: &Gate,
-) -> DecompositionResult<()> {
-    gate.validate().map_err(|error| {
-        DecompositionError::InvalidInput {
+fn validate_gate(gate: &Gate) -> DecompositionResult<()> {
+    gate.validate()
+        .map_err(|error| DecompositionError::InvalidInput {
             gate: gate.kind(),
             message: error.to_string(),
-        }
-    })?;
+        })?;
 
     validate_unique_qubits(gate)
 }
 
-fn validate_unique_qubits(
-    gate: &Gate,
-) -> DecompositionResult<()> {
+fn validate_unique_qubits(gate: &Gate) -> DecompositionResult<()> {
     let qubits = gate.qubits();
 
     for first_index in 0..qubits.len() {
-        for second_index
-            in (first_index + 1)..qubits.len()
-        {
-            if qubits[first_index]
-                == qubits[second_index]
-            {
-                return Err(
-                    DecompositionError::
-                        DuplicateQubit {
-                            qubit:
-                                qubits[first_index],
-                        },
-                );
+        for second_index in (first_index + 1)..qubits.len() {
+            if qubits[first_index] == qubits[second_index] {
+                return Err(DecompositionError::DuplicateQubit {
+                    qubit: qubits[first_index],
+                });
             }
         }
     }
@@ -1158,20 +1003,14 @@ fn validate_unique_qubits(
     Ok(())
 }
 
-fn validate_output(
-    operations: &[Gate],
-) -> DecompositionResult<()> {
+fn validate_output(operations: &[Gate]) -> DecompositionResult<()> {
     for operation in operations {
-        operation.validate().map_err(
-            |error| {
-                DecompositionError::
-                    InvalidGeneratedGate {
-                        gate: operation.kind(),
-                        message:
-                            error.to_string(),
-                    }
-            },
-        )?;
+        operation
+            .validate()
+            .map_err(|error| DecompositionError::InvalidGeneratedGate {
+                gate: operation.kind(),
+                message: error.to_string(),
+            })?;
 
         validate_unique_qubits(operation)?;
     }
@@ -1179,28 +1018,18 @@ fn validate_output(
     Ok(())
 }
 
-fn validate_rules(
-    rules: &[DecompositionRule],
-) -> DecompositionResult<()> {
+fn validate_rules(rules: &[DecompositionRule]) -> DecompositionResult<()> {
     for first_index in 0..rules.len() {
-        for second_index
-            in (first_index + 1)..rules.len()
-        {
-            if rules[first_index].source
-                == rules[second_index].source
-            {
+        for second_index in (first_index + 1)..rules.len() {
+            if rules[first_index].source == rules[second_index].source {
                 // Duplicate source rules would make deterministic rule
                 // selection dependent on registration order.
                 //
                 // Rejecting them is safer than silently choosing one.
-                return Err(
-                    DecompositionError::
-                        InvalidTarget {
-                            message:
-                                "duplicate decomposition rule \
+                return Err(DecompositionError::InvalidTarget {
+                    message: "duplicate decomposition rule \
                                  for the same source gate",
-                        },
-                );
+                });
             }
         }
     }
@@ -1226,34 +1055,26 @@ fn build_report(
     for operation in operations {
         match operation.qubits().len() {
             0 | 1 => {
-                single =
-                    single.saturating_add(1);
+                single = single.saturating_add(1);
             }
 
             2 => {
-                two =
-                    two.saturating_add(1);
+                two = two.saturating_add(1);
             }
 
             _ => {
-                multi =
-                    multi.saturating_add(1);
+                multi = multi.saturating_add(1);
             }
         }
     }
 
     DecompositionReport {
         input_gate,
-        generated_operations:
-            operations.len(),
-        generated_single_qubit_operations:
-            single,
-        generated_two_qubit_operations:
-            two,
-        generated_multi_qubit_operations:
-            multi,
-        rules_applied:
-            rules.len(),
+        generated_operations: operations.len(),
+        generated_single_qubit_operations: single,
+        generated_two_qubit_operations: two,
+        generated_multi_qubit_operations: multi,
+        rules_applied: rules.len(),
         maximum_depth,
         preserved_native,
         rules: rules.to_vec(),
@@ -1274,87 +1095,67 @@ fn build_report(
 // collection of backend-specific cases.
 //
 
-static BUILTIN_RULES: [
-    DecompositionRule;
-    9
-] = [
+static BUILTIN_RULES: [DecompositionRule; 9] = [
     DecompositionRule {
         id: "cx_to_cz",
         source: GateKind::CX,
-        class:
-            DecompositionRuleClass::ExactClifford,
+        class: DecompositionRuleClass::ExactClifford,
         output_operations: 3,
         apply: rule_cx_to_cz,
     },
-
     DecompositionRule {
         id: "cz_to_cx",
         source: GateKind::CZ,
-        class:
-            DecompositionRuleClass::ExactClifford,
+        class: DecompositionRuleClass::ExactClifford,
         output_operations: 3,
         apply: rule_cz_to_cx,
     },
-
     DecompositionRule {
         id: "cy_to_cx",
         source: GateKind::CY,
-        class:
-            DecompositionRuleClass::ExactClifford,
+        class: DecompositionRuleClass::ExactClifford,
         output_operations: 3,
         apply: rule_cy_to_cx,
     },
-
     DecompositionRule {
         id: "swap_to_cx",
         source: GateKind::SWAP,
-        class:
-            DecompositionRuleClass::ExactPermutation,
+        class: DecompositionRuleClass::ExactPermutation,
         output_operations: 3,
         apply: rule_swap_to_cx,
     },
-
     DecompositionRule {
         id: "crz_to_cx_rz",
         source: GateKind::CRZ,
-        class:
-            DecompositionRuleClass::ExactControlled,
+        class: DecompositionRuleClass::ExactControlled,
         output_operations: 4,
         apply: rule_crz_to_cx,
     },
-
     DecompositionRule {
         id: "cry_to_cx_ry",
         source: GateKind::CRY,
-        class:
-            DecompositionRuleClass::ExactControlled,
+        class: DecompositionRuleClass::ExactControlled,
         output_operations: 4,
         apply: rule_cry_to_cx,
     },
-
     DecompositionRule {
         id: "crx_to_h_crz_h",
         source: GateKind::CRX,
-        class:
-            DecompositionRuleClass::ExactControlled,
+        class: DecompositionRuleClass::ExactControlled,
         output_operations: 6,
         apply: rule_crx_to_h_crz_h,
     },
-
     DecompositionRule {
         id: "ccx_to_clifford_t",
         source: GateKind::CCX,
-        class:
-            DecompositionRuleClass::ExactClifford,
+        class: DecompositionRuleClass::ExactClifford,
         output_operations: 15,
         apply: rule_ccx_to_clifford_t,
     },
-
     DecompositionRule {
         id: "cswap_to_ccx_cx",
         source: GateKind::CSWAP,
-        class:
-            DecompositionRuleClass::ExactPermutation,
+        class: DecompositionRuleClass::ExactPermutation,
         output_operations: 8,
         apply: rule_cswap_to_ccx_cx,
     },
@@ -1364,59 +1165,29 @@ static BUILTIN_RULES: [
 // CX ↔ CZ
 // =============================================================================
 
-fn rule_cx_to_cz(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_cx_to_cz(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
     let control = gate.qubits()[0];
     let target = gate.qubits()[1];
 
     Ok(vec![
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
-        make_two(
-            GateKind::CZ,
-            control,
-            target,
-            &[],
-        )?,
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
+        make_single(GateKind::H, target, &[])?,
+        make_two(GateKind::CZ, control, target, &[])?,
+        make_single(GateKind::H, target, &[])?,
     ])
 }
 
-fn rule_cz_to_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_cz_to_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
     let control = gate.qubits()[0];
     let target = gate.qubits()[1];
 
     Ok(vec![
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
+        make_single(GateKind::H, target, &[])?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_single(GateKind::H, target, &[])?,
     ])
 }
 
@@ -1424,9 +1195,7 @@ fn rule_cz_to_cx(
 // CY
 // =============================================================================
 
-fn rule_cy_to_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_cy_to_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
     let control = gate.qubits()[0];
@@ -1443,22 +1212,9 @@ fn rule_cy_to_cx(
     // The order is important. `Sdg ; CX ; S` would implement -Y rather
     // than Y.
     Ok(vec![
-        make_single(
-            GateKind::S,
-            target,
-            &[],
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_single(
-            GateKind::Sdg,
-            target,
-            &[],
-        )?,
+        make_single(GateKind::S, target, &[])?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_single(GateKind::Sdg, target, &[])?,
     ])
 }
 
@@ -1466,33 +1222,16 @@ fn rule_cy_to_cx(
 // SWAP
 // =============================================================================
 
-fn rule_swap_to_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_swap_to_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
     let first = gate.qubits()[0];
     let second = gate.qubits()[1];
 
     Ok(vec![
-        make_two(
-            GateKind::CX,
-            first,
-            second,
-            &[],
-        )?,
-        make_two(
-            GateKind::CX,
-            second,
-            first,
-            &[],
-        )?,
-        make_two(
-            GateKind::CX,
-            first,
-            second,
-            &[],
-        )?,
+        make_two(GateKind::CX, first, second, &[])?,
+        make_two(GateKind::CX, second, first, &[])?,
+        make_two(GateKind::CX, first, second, &[])?,
     ])
 }
 
@@ -1500,55 +1239,23 @@ fn rule_swap_to_cx(
 // CRZ
 // =============================================================================
 
-fn rule_crz_to_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_crz_to_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
-    let theta =
-        parameter_at(gate, 0)?;
+    let theta = parameter_at(gate, 0)?;
 
-    let half =
-        scale_parameter(
-            theta,
-            0.5,
-            gate.kind(),
-            0,
-        )?;
+    let half = scale_parameter(theta, 0.5, gate.kind(), 0)?;
 
-    let negative_half =
-        negate_parameter(
-            half.clone(),
-            gate.kind(),
-            0,
-        )?;
+    let negative_half = negate_parameter(half.clone(), gate.kind(), 0)?;
 
     let control = gate.qubits()[0];
     let target = gate.qubits()[1];
 
     Ok(vec![
-        make_parameterized_single(
-            GateKind::RZ,
-            target,
-            half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_parameterized_single(
-            GateKind::RZ,
-            target,
-            negative_half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
+        make_parameterized_single(GateKind::RZ, target, half)?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_parameterized_single(GateKind::RZ, target, negative_half)?,
+        make_two(GateKind::CX, control, target, &[])?,
     ])
 }
 
@@ -1556,55 +1263,23 @@ fn rule_crz_to_cx(
 // CRY
 // =============================================================================
 
-fn rule_cry_to_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_cry_to_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
-    let theta =
-        parameter_at(gate, 0)?;
+    let theta = parameter_at(gate, 0)?;
 
-    let half =
-        scale_parameter(
-            theta,
-            0.5,
-            gate.kind(),
-            0,
-        )?;
+    let half = scale_parameter(theta, 0.5, gate.kind(), 0)?;
 
-    let negative_half =
-        negate_parameter(
-            half.clone(),
-            gate.kind(),
-            0,
-        )?;
+    let negative_half = negate_parameter(half.clone(), gate.kind(), 0)?;
 
     let control = gate.qubits()[0];
     let target = gate.qubits()[1];
 
     Ok(vec![
-        make_parameterized_single(
-            GateKind::RY,
-            target,
-            half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_parameterized_single(
-            GateKind::RY,
-            target,
-            negative_half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
+        make_parameterized_single(GateKind::RY, target, half)?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_parameterized_single(GateKind::RY, target, negative_half)?,
+        make_two(GateKind::CX, control, target, &[])?,
     ])
 }
 
@@ -1612,28 +1287,14 @@ fn rule_cry_to_cx(
 // CRX
 // =============================================================================
 
-fn rule_crx_to_h_crz_h(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_crx_to_h_crz_h(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 2)?;
 
-    let theta =
-        parameter_at(gate, 0)?;
+    let theta = parameter_at(gate, 0)?;
 
-    let half =
-        scale_parameter(
-            theta,
-            0.5,
-            gate.kind(),
-            0,
-        )?;
+    let half = scale_parameter(theta, 0.5, gate.kind(), 0)?;
 
-    let negative_half =
-        negate_parameter(
-            half.clone(),
-            gate.kind(),
-            0,
-        )?;
+    let negative_half = negate_parameter(half.clone(), gate.kind(), 0)?;
 
     let control = gate.qubits()[0];
     let target = gate.qubits()[1];
@@ -1651,38 +1312,12 @@ fn rule_crx_to_h_crz_h(
     //
     // This is exact under the canonical rotation convention used by the IR.
     Ok(vec![
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
-        make_parameterized_single(
-            GateKind::RZ,
-            target,
-            half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_parameterized_single(
-            GateKind::RZ,
-            target,
-            negative_half,
-        )?,
-        make_two(
-            GateKind::CX,
-            control,
-            target,
-            &[],
-        )?,
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
+        make_single(GateKind::H, target, &[])?,
+        make_parameterized_single(GateKind::RZ, target, half)?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_parameterized_single(GateKind::RZ, target, negative_half)?,
+        make_two(GateKind::CX, control, target, &[])?,
+        make_single(GateKind::H, target, &[])?,
     ])
 }
 
@@ -1701,9 +1336,7 @@ fn rule_crx_to_h_crz_h(
 //
 // =============================================================================
 
-fn rule_ccx_to_clifford_t(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_ccx_to_clifford_t(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 3)?;
 
     let control_a = gate.qubits()[0];
@@ -1715,101 +1348,21 @@ fn rule_ccx_to_clifford_t(
     // The exact sequence is kept explicit so it remains auditable and
     // independently verifiable.
     Ok(vec![
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_b,
-            target,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::Tdg,
-            target,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_a,
-            target,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::T,
-            target,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_b,
-            target,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::Tdg,
-            target,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_a,
-            target,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::T,
-            control_b,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::T,
-            target,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::H,
-            target,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_a,
-            control_b,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::T,
-            control_a,
-            &[],
-        )?,
-
-        make_single(
-            GateKind::Tdg,
-            control_b,
-            &[],
-        )?,
-
-        make_two(
-            GateKind::CX,
-            control_a,
-            control_b,
-            &[],
-        )?,
+        make_single(GateKind::H, target, &[])?,
+        make_two(GateKind::CX, control_b, target, &[])?,
+        make_single(GateKind::Tdg, target, &[])?,
+        make_two(GateKind::CX, control_a, target, &[])?,
+        make_single(GateKind::T, target, &[])?,
+        make_two(GateKind::CX, control_b, target, &[])?,
+        make_single(GateKind::Tdg, target, &[])?,
+        make_two(GateKind::CX, control_a, target, &[])?,
+        make_single(GateKind::T, control_b, &[])?,
+        make_single(GateKind::T, target, &[])?,
+        make_single(GateKind::H, target, &[])?,
+        make_two(GateKind::CX, control_a, control_b, &[])?,
+        make_single(GateKind::T, control_a, &[])?,
+        make_single(GateKind::Tdg, control_b, &[])?,
+        make_two(GateKind::CX, control_a, control_b, &[])?,
     ])
 }
 
@@ -1817,9 +1370,7 @@ fn rule_ccx_to_clifford_t(
 // CSWAP / Fredkin
 // =============================================================================
 
-fn rule_cswap_to_ccx_cx(
-    gate: &Gate,
-) -> DecompositionResult<Vec<Gate>> {
+fn rule_cswap_to_ccx_cx(gate: &Gate) -> DecompositionResult<Vec<Gate>> {
     require_qubits(gate, 3)?;
 
     let control = gate.qubits()[0];
@@ -1838,32 +1389,10 @@ fn rule_cswap_to_ccx_cx(
     // The generic engine recursively lowers CCX if the target does not
     // support it.
     Ok(vec![
-        make_two(
-            GateKind::CX,
-            second,
-            first,
-            &[],
-        )?,
-        make_three(
-            GateKind::CCX,
-            control,
-            first,
-            second,
-            &[],
-        )?,
-        make_two(
-            GateKind::CX,
-            second,
-            first,
-            &[],
-        )?,
-        make_three(
-            GateKind::CCX,
-            control,
-            first,
-            second,
-            &[],
-        )?,
+        make_two(GateKind::CX, second, first, &[])?,
+        make_three(GateKind::CCX, control, first, second, &[])?,
+        make_two(GateKind::CX, second, first, &[])?,
+        make_three(GateKind::CCX, control, first, second, &[])?,
     ])
 }
 
@@ -1876,14 +1405,7 @@ fn make_single(
     qubit: QubitId,
     parameters: &[Parameter],
 ) -> DecompositionResult<Gate> {
-    Gate::new(
-        kind,
-        vec![qubit],
-        parameters.to_vec(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+    Gate::new(kind, vec![qubit], parameters.to_vec(), None, None).map_err(|error| {
         DecompositionError::InvalidGeneratedGate {
             gate: kind,
             message: error.to_string(),
@@ -1896,11 +1418,7 @@ fn make_parameterized_single(
     qubit: QubitId,
     parameter: Parameter,
 ) -> DecompositionResult<Gate> {
-    make_single(
-        kind,
-        qubit,
-        &[parameter],
-    )
+    make_single(kind, qubit, &[parameter])
 }
 
 fn make_two(
@@ -1910,21 +1428,10 @@ fn make_two(
     parameters: &[Parameter],
 ) -> DecompositionResult<Gate> {
     if first == second {
-        return Err(
-            DecompositionError::DuplicateQubit {
-                qubit: first,
-            },
-        );
+        return Err(DecompositionError::DuplicateQubit { qubit: first });
     }
 
-    Gate::new(
-        kind,
-        vec![first, second],
-        parameters.to_vec(),
-        None,
-        None,
-    )
-    .map_err(|error| {
+    Gate::new(kind, vec![first, second], parameters.to_vec(), None, None).map_err(|error| {
         DecompositionError::InvalidGeneratedGate {
             gate: kind,
             message: error.to_string(),
@@ -1940,27 +1447,15 @@ fn make_three(
     parameters: &[Parameter],
 ) -> DecompositionResult<Gate> {
     if first == second {
-        return Err(
-            DecompositionError::DuplicateQubit {
-                qubit: first,
-            },
-        );
+        return Err(DecompositionError::DuplicateQubit { qubit: first });
     }
 
     if first == third {
-        return Err(
-            DecompositionError::DuplicateQubit {
-                qubit: first,
-            },
-        );
+        return Err(DecompositionError::DuplicateQubit { qubit: first });
     }
 
     if second == third {
-        return Err(
-            DecompositionError::DuplicateQubit {
-                qubit: second,
-            },
-        );
+        return Err(DecompositionError::DuplicateQubit { qubit: second });
     }
 
     Gate::new(
@@ -1970,11 +1465,9 @@ fn make_three(
         None,
         None,
     )
-    .map_err(|error| {
-        DecompositionError::InvalidGeneratedGate {
-            gate: kind,
-            message: error.to_string(),
-        }
+    .map_err(|error| DecompositionError::InvalidGeneratedGate {
+        gate: kind,
+        message: error.to_string(),
     })
 }
 
@@ -1982,18 +1475,13 @@ fn make_three(
 // Parameter helpers
 // =============================================================================
 
-fn parameter_at<'a>(
-    gate: &'a Gate,
-    index: usize,
-) -> DecompositionResult<&'a Parameter> {
+fn parameter_at(gate: &Gate, index: usize) -> DecompositionResult<&Parameter> {
     gate.parameters()
         .get(index)
-        .ok_or(
-            DecompositionError::MissingParameter {
-                gate: gate.kind(),
-                index,
-            },
-        )
+        .ok_or_else(|| DecompositionError::MissingParameter {
+            gate: gate.kind(),
+            index,
+        })
 }
 
 fn scale_parameter(
@@ -2003,68 +1491,30 @@ fn scale_parameter(
     index: usize,
 ) -> DecompositionResult<Parameter> {
     if !factor.is_finite() {
-        return Err(
-            DecompositionError::InvalidParameter {
-                gate,
-                index,
-            },
-        );
+        return Err(DecompositionError::InvalidParameter { gate, index });
     }
 
     match parameter {
         Parameter::Constant(value) => {
-            let result =
-                *value * factor;
+            let result = *value * factor;
 
             if !result.is_finite() {
-                return Err(
-                    DecompositionError::
-                        InvalidParameter {
-                            gate,
-                            index,
-                        },
-                );
+                return Err(DecompositionError::InvalidParameter { gate, index });
             }
 
             Parameter::constant(result)
-                .map_err(|_| {
-                    DecompositionError::
-                        InvalidParameter {
-                            gate,
-                            index,
-                        }
-                })
+                .map_err(|_| DecompositionError::InvalidParameter { gate, index })
         }
 
-        Parameter::Symbol(_)
-        | Parameter::Expression(_) => {
-            let factor_parameter =
-                Parameter::constant(factor)
-                    .map_err(|_| {
-                        DecompositionError::
-                            InvalidParameter {
-                                gate,
-                                index,
-                            }
-                    })?;
+        Parameter::Symbol(_) | Parameter::Expression(_) => {
+            let factor_parameter = Parameter::constant(factor)
+                .map_err(|_| DecompositionError::InvalidParameter { gate, index })?;
 
-            Parameter::expression(
-                ParameterExpression::Multiply(
-                    Box::new(
-                        parameter.clone(),
-                    ),
-                    Box::new(
-                        factor_parameter,
-                    ),
-                ),
-            )
-            .map_err(|_| {
-                DecompositionError::
-                    InvalidParameter {
-                        gate,
-                        index,
-                    }
-            })
+            Parameter::expression(ParameterExpression::Multiply(
+                Box::new(ParameterExpression::from(parameter.clone())),
+                Box::new(ParameterExpression::from(factor_parameter)),
+            ))
+            .map_err(|_| DecompositionError::InvalidParameter { gate, index })
         }
     }
 }
@@ -2077,39 +1527,17 @@ fn negate_parameter(
     match parameter {
         Parameter::Constant(value) => {
             if !value.is_finite() {
-                return Err(
-                    DecompositionError::
-                        InvalidParameter {
-                            gate,
-                            index,
-                        },
-                );
+                return Err(DecompositionError::InvalidParameter { gate, index });
             }
 
             Parameter::constant(-value)
-                .map_err(|_| {
-                    DecompositionError::
-                        InvalidParameter {
-                            gate,
-                            index,
-                        }
-                })
+                .map_err(|_| DecompositionError::InvalidParameter { gate, index })
         }
 
-        other => {
-            Parameter::expression(
-                ParameterExpression::Negate(
-                    Box::new(other),
-                ),
-            )
-            .map_err(|_| {
-                DecompositionError::
-                    InvalidParameter {
-                        gate,
-                        index,
-                    }
-            })
-        }
+        other => Parameter::expression(ParameterExpression::Negate(Box::new(
+            ParameterExpression::from(other),
+        )))
+        .map_err(|_| DecompositionError::InvalidParameter { gate, index }),
     }
 }
 
@@ -2117,18 +1545,12 @@ fn negate_parameter(
 // Operand validation helpers
 // =============================================================================
 
-fn require_qubits(
-    gate: &Gate,
-    expected: usize,
-) -> DecompositionResult<()> {
+fn require_qubits(gate: &Gate, expected: usize) -> DecompositionResult<()> {
     if gate.qubits().len() != expected {
-        return Err(
-            DecompositionError::RuleMismatch {
-                rule_id:
-                    "operand-count-check",
-                gate: gate.kind(),
-            },
-        );
+        return Err(DecompositionError::RuleMismatch {
+            rule_id: "operand-count-check",
+            gate: gate.kind(),
+        });
     }
 
     validate_unique_qubits(gate)
@@ -2175,18 +1597,10 @@ mod tests {
         QubitId::new(index)
     }
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-        parameters: &[Parameter],
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: &[usize], parameters: &[Parameter]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(QubitId::new)
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             parameters.to_vec(),
             None,
             None,
@@ -2196,325 +1610,144 @@ mod tests {
 
     #[test]
     fn native_gate_is_preserved() {
-        let input =
-            gate(
-                GateKind::CX,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::CX, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("native gate must succeed");
+        let result = decompose_gate(&input, &target).expect("native gate must succeed");
 
-        assert_eq!(
-            result.operations.len(),
-            1
-        );
+        assert_eq!(result.operations.len(), 1);
 
-        assert!(
-            result.report.preserved_native
-        );
+        assert!(result.report.preserved_native);
 
-        assert_eq!(
-            result.report.rules_applied,
-            0
-        );
+        assert_eq!(result.report.rules_applied, 0);
     }
 
     #[test]
     fn cx_lowers_to_cz_basis() {
-        const GATES: &[GateKind] = &[
-            GateKind::H,
-            GateKind::CZ,
-        ];
+        const GATES: &[GateKind] = &[GateKind::H, GateKind::CZ];
 
-        let input =
-            gate(
-                GateKind::CX,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::CX, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                GATES,
-            );
+        let target = StaticDecompositionTarget::new(GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CX must lower to CZ");
+        let result = decompose_gate(&input, &target).expect("CX must lower to CZ");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
+        assert_eq!(result.operations.len(), 3);
 
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations[0].kind(), GateKind::H);
 
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::CZ
-        );
+        assert_eq!(result.operations[1].kind(), GateKind::CZ);
 
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::H
-        );
+        assert_eq!(result.operations[2].kind(), GateKind::H);
     }
 
     #[test]
     fn cy_uses_correct_conjugation_order() {
-        let input =
-            gate(
-                GateKind::CY,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::CY, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CY must lower");
+        let result = decompose_gate(&input, &target).expect("CY must lower");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
+        assert_eq!(result.operations.len(), 3);
 
-        assert_eq!(
-            result.operations[0].kind(),
-            GateKind::S
-        );
+        assert_eq!(result.operations[0].kind(), GateKind::S);
 
-        assert_eq!(
-            result.operations[1].kind(),
-            GateKind::CX
-        );
+        assert_eq!(result.operations[1].kind(), GateKind::CX);
 
-        assert_eq!(
-            result.operations[2].kind(),
-            GateKind::Sdg
-        );
+        assert_eq!(result.operations[2].kind(), GateKind::Sdg);
     }
 
     #[test]
     fn swap_lowers_to_three_cx() {
-        let input =
-            gate(
-                GateKind::SWAP,
-                &[3, 7],
-                &[],
-            );
+        let input = gate(GateKind::SWAP, &[3, 7], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("SWAP must lower");
+        let result = decompose_gate(&input, &target).expect("SWAP must lower");
 
-        assert_eq!(
-            result.operations.len(),
-            3
-        );
+        assert_eq!(result.operations.len(), 3);
 
-        assert_eq!(
-            result.operations[0]
-                .qubits(),
-            &[q(3), q(7)]
-        );
+        assert_eq!(result.operations[0].qubits(), &[q(3), q(7)]);
 
-        assert_eq!(
-            result.operations[1]
-                .qubits(),
-            &[q(7), q(3)]
-        );
+        assert_eq!(result.operations[1].qubits(), &[q(7), q(3)]);
 
-        assert_eq!(
-            result.operations[2]
-                .qubits(),
-            &[q(3), q(7)]
-        );
+        assert_eq!(result.operations[2].qubits(), &[q(3), q(7)]);
     }
 
     #[test]
     fn symbolic_crz_is_preserved() {
-        let theta =
-            Parameter::symbol("theta")
-                .expect("valid symbol");
+        let theta = Parameter::symbol("theta").expect("valid symbol");
 
-        let input =
-            gate(
-                GateKind::CRZ,
-                &[0, 1],
-                &[theta],
-            );
+        let input = gate(GateKind::CRZ, &[0, 1], &[theta]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CRZ must lower");
+        let result = decompose_gate(&input, &target).expect("CRZ must lower");
 
-        assert_eq!(
-            result.operations.len(),
-            4
-        );
+        assert_eq!(result.operations.len(), 4);
 
-        assert!(
-            result.operations[0]
-                .parameters()[0]
-                .is_symbolic()
-        );
+        assert!(result.operations[0].parameters()[0].is_symbolic());
 
-        assert!(
-            result.operations[2]
-                .parameters()[0]
-                .is_symbolic()
-        );
+        assert!(result.operations[2].parameters()[0].is_symbolic());
     }
 
     #[test]
     fn constant_crz_is_halved() {
-        let theta =
-            Parameter::constant(1.2)
-                .expect("finite parameter");
+        let theta = Parameter::constant(1.2).expect("finite parameter");
 
-        let input =
-            gate(
-                GateKind::CRZ,
-                &[0, 1],
-                &[theta],
-            );
+        let input = gate(GateKind::CRZ, &[0, 1], &[theta]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CRZ must lower");
+        let result = decompose_gate(&input, &target).expect("CRZ must lower");
 
         assert_eq!(
-            result.operations[0]
-                .parameters()[0]
-                .as_constant(),
+            result.operations[0].parameters()[0].as_constant(),
             Some(0.6)
         );
 
         assert_eq!(
-            result.operations[2]
-                .parameters()[0]
-                .as_constant(),
+            result.operations[2].parameters()[0].as_constant(),
             Some(-0.6)
         );
     }
 
     #[test]
     fn recursive_ccx_lowering_works() {
-        let input =
-            gate(
-                GateKind::CCX,
-                &[0, 1, 2],
-                &[],
-            );
+        let input = gate(GateKind::CCX, &[0, 1, 2], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CLIFFORD_T_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CLIFFORD_T_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CCX must lower");
+        let result = decompose_gate(&input, &target).expect("CCX must lower");
 
-        assert!(
-            !result.operations.is_empty()
-        );
+        assert!(!result.operations.is_empty());
 
-        for operation
-            in &result.operations
-        {
-            assert!(
-                matches!(
-                    operation.kind(),
-                    GateKind::I
-                        | GateKind::X
-                        | GateKind::Y
-                        | GateKind::Z
-                        | GateKind::H
-                        | GateKind::S
-                        | GateKind::Sdg
-                        | GateKind::T
-                        | GateKind::Tdg
-                        | GateKind::CX
-                )
-            );
+        for operation in &result.operations {
+            assert!(matches!(
+                operation.kind(),
+                GateKind::I
+                    | GateKind::X
+                    | GateKind::Y
+                    | GateKind::Z
+                    | GateKind::H
+                    | GateKind::S
+                    | GateKind::Sdg
+                    | GateKind::T
+                    | GateKind::Tdg
+                    | GateKind::CX
+            ));
         }
     }
 
     #[test]
     fn unsupported_gate_fails_explicitly() {
-        let input =
-            gate(
-                GateKind::ISWAP,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::ISWAP, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let error =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect_err(
-                "unsupported gate must fail",
-            );
+        let error = decompose_gate(&input, &target).expect_err("unsupported gate must fail");
 
         assert!(matches!(
             error,
@@ -2526,215 +1759,115 @@ mod tests {
 
     #[test]
     fn operation_budget_is_enforced() {
-        let input =
-            gate(
-                GateKind::SWAP,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::SWAP, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let error =
-            decompose_gate_with_budget(
-                &input,
-                &target,
-                DecompositionBudget {
-                    max_depth: None,
-                    max_operations: Some(2),
-                    max_rules: None,
-                },
-            )
-            .expect_err(
-                "SWAP requires three operations",
-            );
+        let error = decompose_gate_with_budget(
+            &input,
+            &target,
+            DecompositionBudget {
+                max_depth: None,
+                max_operations: Some(2),
+                max_rules: None,
+            },
+        )
+        .expect_err("SWAP requires three operations");
 
         assert!(matches!(
             error,
-            DecompositionError::
-                OperationLimitExceeded {
-                    maximum: 2,
-                    ..
-                }
+            DecompositionError::OperationLimitExceeded { maximum: 2, .. }
         ));
     }
 
     #[test]
     fn rule_budget_is_enforced() {
-        let input =
-            gate(
-                GateKind::SWAP,
-                &[0, 1],
-                &[],
-            );
+        let input = gate(GateKind::SWAP, &[0, 1], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let error =
-            decompose_gate_with_budget(
-                &input,
-                &target,
-                DecompositionBudget {
-                    max_depth: None,
-                    max_operations: None,
-                    max_rules: Some(0),
-                },
-            )
-            .expect_err(
-                "rule budget must reject rewrite",
-            );
+        let error = decompose_gate_with_budget(
+            &input,
+            &target,
+            DecompositionBudget {
+                max_depth: None,
+                max_operations: None,
+                max_rules: Some(0),
+            },
+        )
+        .expect_err("rule budget must reject rewrite");
 
         assert!(matches!(
             error,
-            DecompositionError::
-                RuleLimitExceeded {
-                    maximum: 0,
-                    ..
-                }
+            DecompositionError::RuleLimitExceeded { maximum: 0, .. }
         ));
     }
 
     #[test]
     fn duplicate_qubits_are_rejected() {
-        let input =
-            gate(
-                GateKind::CX,
-                &[0, 0],
-                &[],
-            );
+        // The canonical gate refuses duplicate operands, so no such gate can
+        // reach decomposition.
+        let result = Gate::new(
+            GateKind::CX,
+            vec![QubitId::new(0), QubitId::new(0)],
+            Vec::new(),
+            None,
+            None,
+        );
 
-        let target =
-            CanonicalIrTarget;
-
-        let error =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect_err(
-                "duplicate operands must fail",
-            );
-
-        assert!(matches!(
-            error,
-            DecompositionError::
-                InvalidInput { .. }
-        ));
+        assert!(result.is_err());
     }
 
     #[test]
     fn production_budget_is_configurable() {
-        let budget =
-            DecompositionBudget::production_default();
+        let budget = DecompositionBudget::production_default();
 
-        assert_eq!(
-            budget.max_depth,
-            Some(64)
-        );
+        assert_eq!(budget.max_depth, Some(64));
 
-        assert_eq!(
-            budget.max_operations,
-            Some(1_000_000)
-        );
+        assert_eq!(budget.max_operations, Some(1_000_000));
 
-        assert_eq!(
-            budget.max_rules,
-            Some(1_000_000)
-        );
+        assert_eq!(budget.max_rules, Some(1_000_000));
     }
 
     #[test]
     fn builtin_rule_lookup_is_deterministic() {
-        let first =
-            builtin_rule(GateKind::SWAP)
-                .expect("SWAP rule");
+        let first = builtin_rule(GateKind::SWAP).expect("SWAP rule");
 
-        let second =
-            builtin_rule(GateKind::SWAP)
-                .expect("SWAP rule");
+        let second = builtin_rule(GateKind::SWAP).expect("SWAP rule");
 
-        assert_eq!(
-            first.id,
-            second.id
-        );
+        assert_eq!(first.id, second.id);
 
-        assert_eq!(
-            first.output_operations,
-            3
-        );
+        assert_eq!(first.output_operations, 3);
     }
 
     #[test]
     fn output_is_canonical_ir() {
-        let input =
-            gate(
-                GateKind::SWAP,
-                &[2, 9],
-                &[],
-            );
+        let input = gate(GateKind::SWAP, &[2, 9], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CX_TARGET_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CX_TARGET_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("SWAP must lower");
+        let result = decompose_gate(&input, &target).expect("SWAP must lower");
 
-        for operation
-            in result.operations
-        {
-            operation
-                .validate()
-                .expect(
-                    "generated operation must \
+        for operation in result.operations {
+            operation.validate().expect(
+                "generated operation must \
                      remain canonical IR",
-                );
+            );
         }
     }
 
     #[test]
     fn cswap_can_lower_recursively() {
-        let input =
-            gate(
-                GateKind::CSWAP,
-                &[0, 1, 2],
-                &[],
-            );
+        let input = gate(GateKind::CSWAP, &[0, 1, 2], &[]);
 
-        let target =
-            StaticDecompositionTarget::new(
-                CLIFFORD_T_GATES,
-            );
+        let target = StaticDecompositionTarget::new(CLIFFORD_T_GATES);
 
-        let result =
-            decompose_gate(
-                &input,
-                &target,
-            )
-            .expect("CSWAP must lower");
+        let result = decompose_gate(&input, &target).expect("CSWAP must lower");
 
-        assert!(
-            !result.operations.is_empty()
-        );
+        assert!(!result.operations.is_empty());
 
-        for operation
-            in result.operations
-        {
-            assert!(
-                operation.qubits().len()
-                    <= 2
-            );
+        for operation in result.operations {
+            assert!(operation.qubits().len() <= 2);
         }
     }
 }

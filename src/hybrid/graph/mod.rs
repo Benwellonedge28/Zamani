@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -153,37 +152,16 @@ pub mod verify;
 // -----------------------------------------------------------------------------
 
 /// Read-only analysis results and query interface.
-pub use analysis::{
-    GraphAnalysisSummary,
-    HybridGraphAnalysis,
-    TopologicalOrder,
-};
+pub use analysis::{GraphAnalysisSummary, HybridGraphAnalysis, TopologicalOrder};
 
 /// Graph construction results and builder interface.
-pub use builder::{
-    BuiltHybridGraph,
-    HybridGraphBuilder,
-};
+pub use builder::{BuiltHybridGraph, HybridGraphBuilder};
 
 /// Canonical edge representation, extension identity, and validation report.
-pub use edges::{
-    EdgeKind,
-    EdgeValidationReport,
-    ExtensionEdgeKind,
-    HybridEdge,
-    HybridEdgeSet,
-};
+pub use edges::{EdgeKind, EdgeValidationReport, ExtensionEdgeKind, HybridEdge, HybridEdgeSet};
 
 /// Canonical graph, node, and external-IR reference representation.
-pub use model::{
-    CanonicalIrRef,
-    HybridGraph,
-    HybridNode,
-};
+pub use model::{CanonicalIrRef, HybridGraph, HybridNode};
 
 /// Whole-graph verification interface and result types.
-pub use verify::{
-    HybridGraphVerifier,
-    HybridSemanticResolver,
-    VerificationReport,
-};
+pub use verify::{HybridGraphVerifier, HybridSemanticResolver, VerificationReport};

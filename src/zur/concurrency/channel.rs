@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -242,8 +241,7 @@ mod tests {
 
     #[test]
     fn zur_api_supports_bounded_backpressure() {
-        let (sender, receiver) =
-            bounded_channel::<usize>(1).expect("valid capacity");
+        let (sender, receiver) = bounded_channel::<usize>(1).expect("valid capacity");
 
         sender.send(10).expect("first message should fit");
 
@@ -278,10 +276,7 @@ mod tests {
         }
 
         for expected in 0..32 {
-            assert_eq!(
-                receiver.recv().expect("receive should succeed"),
-                expected
-            );
+            assert_eq!(receiver.recv().expect("receive should succeed"), expected);
         }
     }
 
@@ -292,9 +287,7 @@ mod tests {
 
         sender.send(1).expect("first sender");
 
-        another_sender
-            .send(2)
-            .expect("cloned sender");
+        another_sender.send(2).expect("cloned sender");
 
         assert_eq!(receiver.recv().expect("first receive"), 1);
         assert_eq!(receiver.recv().expect("second receive"), 2);
@@ -309,9 +302,7 @@ mod tests {
         sender.send(2).expect("second message");
 
         let first = receiver.recv().expect("first consumer");
-        let second = another_receiver
-            .recv()
-            .expect("second consumer");
+        let second = another_receiver.recv().expect("second consumer");
 
         assert_ne!(first, second);
         assert_eq!(first + second, 3);
@@ -328,9 +319,7 @@ mod tests {
             None
         );
 
-        sender
-            .send(42)
-            .expect("message should be sent");
+        sender.send(42).expect("message should be sent");
 
         assert_eq!(
             receiver
@@ -361,13 +350,9 @@ mod tests {
         assert_eq!(unbounded_sender.capacity(), None);
         assert_eq!(unbounded_receiver.capacity(), None);
 
-        let (bounded_sender, bounded_receiver) =
-            bounded_channel::<u64>(8).expect("valid capacity");
+        let (bounded_sender, bounded_receiver) = bounded_channel::<u64>(8).expect("valid capacity");
 
-        assert_eq!(
-            bounded_sender.capacity().map(|value| value.get()),
-            Some(8)
-        );
+        assert_eq!(bounded_sender.capacity().map(|value| value.get()), Some(8));
 
         assert_eq!(
             bounded_receiver.capacity().map(|value| value.get()),

@@ -246,7 +246,7 @@
 
 use std::fmt;
 
-use super::qubit::{PhysicalQubitId, QubitId};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 // =============================================================================
 // Locality arity
@@ -328,8 +328,7 @@ impl LocalityArity {
     #[must_use]
     pub const fn min(self) -> u64 {
         match self {
-            Self::Exact(value) => value,
-            Self::AtLeast(value) => value,
+            Self::Exact(value) | Self::AtLeast(value) => value,
             Self::Between { min, .. } => min,
             Self::Any => 0,
         }
@@ -340,9 +339,8 @@ impl LocalityArity {
     pub const fn max(self) -> Option<u64> {
         match self {
             Self::Exact(value) => Some(value),
-            Self::AtLeast(_) => None,
+            Self::AtLeast(_) | Self::Any => None,
             Self::Between { max, .. } => Some(max),
-            Self::Any => None,
         }
     }
 
@@ -386,8 +384,8 @@ impl LocalityArity {
 
     /// Returns whether the arity permits more than one resource.
     #[must_use]
-    pub const fn permits_multiple(self) -> bool {
-        self.max().map_or(true, |maximum| maximum > 1)
+    pub fn permits_multiple(self) -> bool {
+        self.max().is_none_or(|maximum| maximum > 1)
     }
 }
 
@@ -458,10 +456,7 @@ impl LocalityScope {
     /// Returns `true` when this scope represents finite locality.
     #[must_use]
     pub const fn is_local(self) -> bool {
-        matches!(
-            self,
-            Self::Local | Self::Pairwise | Self::MultiResource
-        )
+        matches!(self, Self::Local | Self::Pairwise | Self::MultiResource)
     }
 
     /// Returns `true` when this scope is explicitly global.
@@ -665,19 +660,15 @@ impl fmt::Display for LocalityError {
                 )
             }
 
-            Self::ArityExceeded { arity, actual } => {
-                write!(
-                    formatter,
-                    "locality arity {arity} does not accept {actual} participants"
-                )
-            }
+            Self::ArityExceeded { arity, actual } => write!(
+                formatter,
+                "{actual} participants are more than locality arity {arity} allows"
+            ),
 
-            Self::ArityInsufficient { arity, actual } => {
-                write!(
-                    formatter,
-                    "locality arity {arity} does not accept {actual} participants"
-                )
-            }
+            Self::ArityInsufficient { arity, actual } => write!(
+                formatter,
+                "{actual} participants are fewer than locality arity {arity} requires"
+            ),
 
             Self::DuplicateLogicalQubit(qubit) => {
                 write!(formatter, "duplicate logical qubit in locality: {qubit}")
@@ -723,7 +714,7 @@ impl std::error::Error for LocalityError {}
 /// A two-qubit interaction:
 ///
 /// ```
-/// use crate::quantum::ir::resources::locality::{
+/// use zamani_compiler::quantum::ir::resources::locality::{
 ///     LocalityArity,
 ///     LocalityRequirement,
 ///     LocalityScope,
@@ -748,10 +739,11 @@ pub struct LocalityRequirement {
 
 impl LocalityRequirement {
     /// Creates a validated locality requirement.
-    pub const fn new(
-        scope: LocalityScope,
-        arity: LocalityArity,
-    ) -> Result<Self, LocalityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] in these cases: A pairwise locality requirement did not receive exactly two participants.
+    pub const fn new(scope: LocalityScope, arity: LocalityArity) -> Result<Self, LocalityError> {
         match scope {
             LocalityScope::Pairwise => {
                 if !matches!(arity, LocalityArity::Exact(2)) {
@@ -761,14 +753,12 @@ impl LocalityRequirement {
 
             LocalityScope::Local
             | LocalityScope::MultiResource
-            | LocalityScope::Distributed => {
+            | LocalityScope::Distributed
+            | LocalityScope::Global
+            | LocalityScope::NonLocal
+            | LocalityScope::Unknown => {
                 // These scopes permit a broad range of finite or unbounded
                 // participant counts.
-            }
-
-            LocalityScope::Global | LocalityScope::NonLocal | LocalityScope::Unknown => {
-                // These scopes intentionally do not impose a fixed finite
-                // participant count.
             }
         }
 
@@ -776,44 +766,73 @@ impl LocalityRequirement {
     }
 
     /// Creates a unary locality requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn unary() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::Local, LocalityArity::Exact(1))
     }
 
     /// Creates a pairwise locality requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn pairwise() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::Pairwise, LocalityArity::Exact(2))
     }
 
     /// Creates a finite k-local requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn k_local(k: u64) -> Result<Self, LocalityError> {
         Self::new(LocalityScope::MultiResource, LocalityArity::Exact(k))
     }
 
     /// Creates an at-least-k local requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn at_least(k: u64) -> Result<Self, LocalityError> {
-        Self::new(
-            LocalityScope::Local,
-            LocalityArity::AtLeast(k),
-        )
+        Self::new(LocalityScope::Local, LocalityArity::AtLeast(k))
     }
 
     /// Creates a globally acting requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn global() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::Global, LocalityArity::Any)
     }
 
     /// Creates a distributed requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn distributed() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::Distributed, LocalityArity::Any)
     }
 
     /// Creates a locality-free requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn non_local() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::NonLocal, LocalityArity::Any)
     }
 
     /// Creates an unresolved locality requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn unknown() -> Result<Self, LocalityError> {
         Self::new(LocalityScope::Unknown, LocalityArity::Any)
     }
@@ -850,21 +869,17 @@ impl LocalityRequirement {
 
             LocalityScope::Unknown => LocalityKind::Unknown,
 
-            LocalityScope::Local | LocalityScope::MultiResource => {
-                match self.arity {
-                    LocalityArity::Exact(1) => LocalityKind::Unary,
+            LocalityScope::Local | LocalityScope::MultiResource => match self.arity {
+                LocalityArity::Exact(1) => LocalityKind::Unary,
 
-                    LocalityArity::Exact(2) => LocalityKind::Binary,
+                LocalityArity::Exact(2) => LocalityKind::Binary,
 
-                    LocalityArity::Exact(_) => LocalityKind::MultiQubit,
+                LocalityArity::Exact(_) => LocalityKind::MultiQubit,
 
-                    LocalityArity::AtLeast(_) => LocalityKind::KLocal,
-
-                    LocalityArity::Between { .. } => LocalityKind::KLocal,
-
-                    LocalityArity::Any => LocalityKind::KLocal,
+                LocalityArity::AtLeast(_) | LocalityArity::Between { .. } | LocalityArity::Any => {
+                    LocalityKind::KLocal
                 }
-            }
+            },
         }
     }
 
@@ -998,6 +1013,10 @@ impl QubitInteraction {
     ///
     /// Duplicate qubits are rejected because an interaction participant list
     /// must identify distinct logical resources.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] in these cases: duplicate logical resources were supplied where unique participants are required.
     pub fn new<I>(qubits: I) -> Result<Self, LocalityError>
     where
         I: IntoIterator<Item = QubitId>,
@@ -1016,6 +1035,7 @@ impl QubitInteraction {
     }
 
     /// Creates a unary interaction.
+    #[must_use]
     pub fn unary(qubit: QubitId) -> Self {
         Self {
             qubits: vec![qubit],
@@ -1025,22 +1045,23 @@ impl QubitInteraction {
     /// Creates a pairwise interaction.
     ///
     /// Returns an error if both arguments identify the same logical qubit.
-    pub fn pairwise(
-        first: QubitId,
-        second: QubitId,
-    ) -> Result<Self, LocalityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
+    pub fn pairwise(first: QubitId, second: QubitId) -> Result<Self, LocalityError> {
         Self::new([first, second])
     }
 
     /// Returns the number of participants.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns whether the interaction contains no participants.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 
@@ -1063,10 +1084,11 @@ impl QubitInteraction {
     }
 
     /// Validates the interaction against a locality requirement.
-    pub fn validate_against(
-        &self,
-        requirement: LocalityRequirement,
-    ) -> Result<(), LocalityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] in these cases: A concrete participant list contains fewer entries than required; A concrete participant list contains more entries than its declared finite arity.
+    pub fn validate_against(&self, requirement: LocalityRequirement) -> Result<(), LocalityError> {
         let count = u64::try_from(self.qubits.len()).unwrap_or(u64::MAX);
 
         if requirement.accepts_participant_count(count) {
@@ -1124,6 +1146,10 @@ impl PhysicalQubitInteraction {
     /// Creates an interaction from physical qubits.
     ///
     /// Duplicate physical resources are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] in these cases: duplicate physical resources were supplied where unique participants are required.
     pub fn new<I>(qubits: I) -> Result<Self, LocalityError>
     where
         I: IntoIterator<Item = PhysicalQubitId>,
@@ -1143,13 +1169,13 @@ impl PhysicalQubitInteraction {
 
     /// Returns the number of participants.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.qubits.len()
     }
 
     /// Returns whether the interaction is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_empty()
     }
 
@@ -1171,10 +1197,11 @@ impl PhysicalQubitInteraction {
     }
 
     /// Validates the interaction against a locality requirement.
-    pub fn validate_against(
-        &self,
-        requirement: LocalityRequirement,
-    ) -> Result<(), LocalityError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] in these cases: A concrete participant list contains fewer entries than required; A concrete participant list contains more entries than its declared finite arity.
+    pub fn validate_against(&self, requirement: LocalityRequirement) -> Result<(), LocalityError> {
         let count = u64::try_from(self.qubits.len()).unwrap_or(u64::MAX);
 
         if requirement.accepts_participant_count(count) {
@@ -1301,10 +1328,7 @@ pub struct LocalityConstraint {
 impl LocalityConstraint {
     /// Creates a locality constraint.
     #[must_use]
-    pub const fn new(
-        requirement: LocalityRequirement,
-        relation: LocalityRelation,
-    ) -> Self {
+    pub const fn new(requirement: LocalityRequirement, relation: LocalityRelation) -> Self {
         Self {
             requirement,
             relation,
@@ -1312,45 +1336,49 @@ impl LocalityConstraint {
     }
 
     /// Creates a unary local constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn unary() -> Result<Self, LocalityError> {
         match LocalityRequirement::unary() {
-            Ok(requirement) => Ok(Self::new(
-                requirement,
-                LocalityRelation::Local,
-            )),
+            Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Local)),
             Err(error) => Err(error),
         }
     }
 
     /// Creates a pairwise local constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn pairwise() -> Result<Self, LocalityError> {
         match LocalityRequirement::pairwise() {
-            Ok(requirement) => Ok(Self::new(
-                requirement,
-                LocalityRelation::Local,
-            )),
+            Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Local)),
             Err(error) => Err(error),
         }
     }
 
     /// Creates a global constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn global() -> Result<Self, LocalityError> {
         match LocalityRequirement::global() {
-            Ok(requirement) => Ok(Self::new(
-                requirement,
-                LocalityRelation::Unrestricted,
-            )),
+            Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Unrestricted)),
             Err(error) => Err(error),
         }
     }
 
     /// Creates a distributed constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn distributed() -> Result<Self, LocalityError> {
         match LocalityRequirement::distributed() {
-            Ok(requirement) => Ok(Self::new(
-                requirement,
-                LocalityRelation::Distributed,
-            )),
+            Ok(requirement) => Ok(Self::new(requirement, LocalityRelation::Distributed)),
             Err(error) => Err(error),
         }
     }
@@ -1416,6 +1444,10 @@ impl LocalityDescriptor {
     }
 
     /// Creates a unary descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn unary() -> Result<Self, LocalityError> {
         match LocalityConstraint::unary() {
             Ok(value) => Ok(Self::new(value)),
@@ -1424,6 +1456,10 @@ impl LocalityDescriptor {
     }
 
     /// Creates a pairwise descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn pairwise() -> Result<Self, LocalityError> {
         match LocalityConstraint::pairwise() {
             Ok(value) => Ok(Self::new(value)),
@@ -1432,6 +1468,10 @@ impl LocalityDescriptor {
     }
 
     /// Creates a global descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn global() -> Result<Self, LocalityError> {
         match LocalityConstraint::global() {
             Ok(value) => Ok(Self::new(value)),
@@ -1440,6 +1480,10 @@ impl LocalityDescriptor {
     }
 
     /// Creates a distributed descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LocalityError`] when the input violates this function's preconditions.
     pub const fn distributed() -> Result<Self, LocalityError> {
         match LocalityConstraint::distributed() {
             Ok(value) => Ok(Self::new(value)),
@@ -1479,6 +1523,10 @@ impl LocalityDescriptor {
 /// Validates a logical-qubit interaction against a locality requirement.
 ///
 /// This helper is intentionally pure. It does not inspect hardware topology.
+///
+/// # Errors
+///
+/// Returns a [`LocalityError`] when validation finds a violated invariant.
 pub fn validate_logical_interaction(
     interaction: &QubitInteraction,
     requirement: LocalityRequirement,
@@ -1492,6 +1540,10 @@ pub fn validate_logical_interaction(
 ///
 /// A successful result means only that the number of participants satisfies
 /// the semantic locality requirement.
+///
+/// # Errors
+///
+/// Returns a [`LocalityError`] when validation finds a violated invariant.
 pub fn validate_physical_interaction(
     interaction: &PhysicalQubitInteraction,
     requirement: LocalityRequirement,
@@ -1503,6 +1555,10 @@ pub fn validate_physical_interaction(
 /// constraint.
 ///
 /// Hardware topology is intentionally not consulted.
+///
+/// # Errors
+///
+/// Returns a [`LocalityError`] when validation finds a violated invariant.
 pub fn validate_logical_constraint(
     interaction: &QubitInteraction,
     constraint: LocalityConstraint,
@@ -1514,6 +1570,10 @@ pub fn validate_logical_constraint(
 /// constraint.
 ///
 /// Hardware topology is intentionally not consulted.
+///
+/// # Errors
+///
+/// Returns a [`LocalityError`] when validation finds a violated invariant.
 pub fn validate_physical_constraint(
     interaction: &PhysicalQubitInteraction,
     constraint: LocalityConstraint,
@@ -1625,8 +1685,7 @@ mod tests {
 
     #[test]
     fn unary_requirement_is_unary() {
-        let requirement = LocalityRequirement::unary()
-            .expect("unary locality must be valid");
+        let requirement = LocalityRequirement::unary().expect("unary locality must be valid");
 
         assert_eq!(requirement.kind(), LocalityKind::Unary);
         assert!(requirement.is_local());
@@ -1636,8 +1695,7 @@ mod tests {
 
     #[test]
     fn pairwise_requirement_is_binary() {
-        let requirement = LocalityRequirement::pairwise()
-            .expect("pairwise locality must be valid");
+        let requirement = LocalityRequirement::pairwise().expect("pairwise locality must be valid");
 
         assert_eq!(requirement.kind(), LocalityKind::Binary);
         assert!(requirement.accepts_participant_count(2));
@@ -1647,21 +1705,14 @@ mod tests {
 
     #[test]
     fn pairwise_rejects_non_binary_arity() {
-        let result = LocalityRequirement::new(
-            LocalityScope::Pairwise,
-            LocalityArity::exact(3),
-        );
+        let result = LocalityRequirement::new(LocalityScope::Pairwise, LocalityArity::exact(3));
 
-        assert_eq!(
-            result,
-            Err(LocalityError::PairwiseRequiresTwoParticipants)
-        );
+        assert_eq!(result, Err(LocalityError::PairwiseRequiresTwoParticipants));
     }
 
     #[test]
     fn global_requirement_is_unbounded() {
-        let requirement =
-            LocalityRequirement::global().expect("global locality must be valid");
+        let requirement = LocalityRequirement::global().expect("global locality must be valid");
 
         assert!(requirement.is_global());
         assert!(requirement.arity().is_unbounded());
@@ -1672,8 +1723,8 @@ mod tests {
 
     #[test]
     fn distributed_requirement_is_unbounded() {
-        let requirement = LocalityRequirement::distributed()
-            .expect("distributed locality must be valid");
+        let requirement =
+            LocalityRequirement::distributed().expect("distributed locality must be valid");
 
         assert!(requirement.is_distributed());
         assert!(requirement.arity().is_unbounded());
@@ -1685,10 +1736,7 @@ mod tests {
 
         let result = QubitInteraction::new([q0, q0]);
 
-        assert_eq!(
-            result,
-            Err(LocalityError::DuplicateLogicalQubit(q0))
-        );
+        assert_eq!(result, Err(LocalityError::DuplicateLogicalQubit(q0)));
     }
 
     #[test]
@@ -1697,10 +1745,7 @@ mod tests {
 
         let result = PhysicalQubitInteraction::new([q0, q0]);
 
-        assert_eq!(
-            result,
-            Err(LocalityError::DuplicatePhysicalQubit(q0))
-        );
+        assert_eq!(result, Err(LocalityError::DuplicatePhysicalQubit(q0)));
     }
 
     #[test]
@@ -1709,12 +1754,9 @@ mod tests {
         let q1 = QubitId::new(1);
 
         let interaction =
-            QubitInteraction::pairwise(q0, q1)
-                .expect("distinct qubits must form a pair");
+            QubitInteraction::pairwise(q0, q1).expect("distinct qubits must form a pair");
 
-        let locality =
-            LocalityRequirement::pairwise()
-                .expect("pairwise locality must be valid");
+        let locality = LocalityRequirement::pairwise().expect("pairwise locality must be valid");
 
         assert!(interaction.validate_against(locality).is_ok());
     }
@@ -1725,9 +1767,7 @@ mod tests {
 
         let interaction = QubitInteraction::unary(q0);
 
-        let locality =
-            LocalityRequirement::pairwise()
-                .expect("pairwise locality must be valid");
+        let locality = LocalityRequirement::pairwise().expect("pairwise locality must be valid");
 
         assert!(matches!(
             interaction.validate_against(locality),
@@ -1745,12 +1785,9 @@ mod tests {
         ];
 
         let interaction =
-            QubitInteraction::new(qubits)
-                .expect("unique qubits must form an interaction");
+            QubitInteraction::new(qubits).expect("unique qubits must form an interaction");
 
-        let locality =
-            LocalityRequirement::k_local(4)
-                .expect("4-local locality must be valid");
+        let locality = LocalityRequirement::k_local(4).expect("4-local locality must be valid");
 
         assert!(interaction.validate_against(locality).is_ok());
         assert_eq!(interaction.len(), 4);
@@ -1758,14 +1795,11 @@ mod tests {
 
     #[test]
     fn locality_supports_large_semantic_arity_without_machine_limit() {
-        let locality =
-            LocalityRequirement::at_least(1_000_000_000);
+        let locality = LocalityRequirement::at_least(1_000_000_000);
 
-        assert!(
-            locality
-                .expect("large locality must be representable")
-                .accepts_participant_count(1_000_000_000)
-        );
+        assert!(locality
+            .expect("large locality must be representable")
+            .accepts_participant_count(1_000_000_000));
     }
 
     #[test]
@@ -1783,42 +1817,25 @@ mod tests {
         let logical_participant = LocalityParticipant::from(logical);
         let physical_participant = LocalityParticipant::from(physical);
 
-        assert_eq!(
-            logical_participant.logical_qubit(),
-            Some(logical)
-        );
+        assert_eq!(logical_participant.logical_qubit(), Some(logical));
 
-        assert_eq!(
-            physical_participant.physical_qubit(),
-            Some(physical)
-        );
+        assert_eq!(physical_participant.physical_qubit(), Some(physical));
     }
 
     #[test]
     fn locality_constraint_preserves_relation() {
-        let requirement =
-            LocalityRequirement::pairwise()
-                .expect("pairwise locality must be valid");
+        let requirement = LocalityRequirement::pairwise().expect("pairwise locality must be valid");
 
-        let constraint =
-            LocalityConstraint::new(
-                requirement,
-                LocalityRelation::Local,
-            );
+        let constraint = LocalityConstraint::new(requirement, LocalityRelation::Local);
 
         assert!(constraint.is_local());
         assert_eq!(constraint.kind(), LocalityKind::Binary);
-        assert_eq!(
-            constraint.relation(),
-            LocalityRelation::Local
-        );
+        assert_eq!(constraint.relation(), LocalityRelation::Local);
     }
 
     #[test]
     fn descriptor_is_copy_and_semantically_stable() {
-        let descriptor =
-            LocalityDescriptor::pairwise()
-                .expect("pairwise descriptor must be valid");
+        let descriptor = LocalityDescriptor::pairwise().expect("pairwise descriptor must be valid");
 
         let copied = descriptor;
 
@@ -1832,13 +1849,10 @@ mod tests {
         let p0 = PhysicalQubitId::new(0);
         let p1000 = PhysicalQubitId::new(1000);
 
-        let interaction =
-            PhysicalQubitInteraction::new([p0, p1000])
-                .expect("distinct physical identifiers are valid");
+        let interaction = PhysicalQubitInteraction::new([p0, p1000])
+            .expect("distinct physical identifiers are valid");
 
-        let locality =
-            LocalityRequirement::pairwise()
-                .expect("pairwise locality must be valid");
+        let locality = LocalityRequirement::pairwise().expect("pairwise locality must be valid");
 
         // This test intentionally verifies only semantic arity.
         //

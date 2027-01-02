@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -99,9 +98,7 @@ use core::str::FromStr;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::collections::{BTreeMap, BTreeSet};
 
-use crate::hdl::hdlir::version::{
-    HdlirVersion, VersionCompatibilityError, HDLIR_FORMAT_VERSION,
-};
+use crate::hdl::hdlir::version::{HdlirVersion, VersionCompatibilityError, HDLIR_FORMAT_VERSION};
 
 /// Canonical identifier for the HDLIR artifact family.
 ///
@@ -129,6 +126,10 @@ impl DefinitionRequirement {
     /// Construct a definition requirement.
     ///
     /// The name must be a non-empty canonical qualified identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `validate_qualified_name` fails.
     pub fn new(
         name: impl Into<String>,
         version: HdlirVersion,
@@ -216,6 +217,10 @@ impl PayloadIntegrity {
     ///
     /// The digest length is determined by the selected algorithm rather than
     /// by an arbitrary artifact-size or hardware-capacity limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `validate_digest` fails.
     pub fn new(
         algorithm: IntegrityAlgorithm,
         digest_hex: impl Into<String>,
@@ -319,31 +324,31 @@ impl ArtifactFormat {
 
     /// Return required feature identifiers in canonical order.
     #[must_use]
-    pub fn required_features(&self) -> &BTreeSet<String> {
+    pub const fn required_features(&self) -> &BTreeSet<String> {
         &self.required_features
     }
 
     /// Return optional feature identifiers in canonical order.
     #[must_use]
-    pub fn optional_features(&self) -> &BTreeSet<String> {
+    pub const fn optional_features(&self) -> &BTreeSet<String> {
         &self.optional_features
     }
 
     /// Return schema requirements in canonical name order.
     #[must_use]
-    pub fn schemas(&self) -> &BTreeMap<String, DefinitionRequirement> {
+    pub const fn schemas(&self) -> &BTreeMap<String, DefinitionRequirement> {
         &self.schemas
     }
 
     /// Return dialect requirements in canonical name order.
     #[must_use]
-    pub fn dialects(&self) -> &BTreeMap<String, DefinitionRequirement> {
+    pub const fn dialects(&self) -> &BTreeMap<String, DefinitionRequirement> {
         &self.dialects
     }
 
     /// Return optional payload integrity metadata.
     #[must_use]
-    pub fn integrity(&self) -> Option<&PayloadIntegrity> {
+    pub const fn integrity(&self) -> Option<&PayloadIntegrity> {
         self.integrity.as_ref()
     }
 
@@ -357,7 +362,7 @@ impl ArtifactFormat {
     ///
     /// Writers should normally retain [`HDLIR_FORMAT_VERSION`]. This setter
     /// exists for explicitly specified migration and compatibility tooling.
-    pub fn set_format_version(&mut self, version: HdlirVersion) {
+    pub const fn set_format_version(&mut self, version: HdlirVersion) {
         self.format_version = version;
     }
 
@@ -365,10 +370,11 @@ impl ArtifactFormat {
     ///
     /// Feature names are canonical qualified identifiers. Duplicate insertion
     /// is idempotent. A feature cannot be both required and optional.
-    pub fn require_feature(
-        &mut self,
-        feature: impl Into<String>,
-    ) -> Result<(), FormatError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] in these cases: a feature was classified as both required and optional; or when `validate_qualified_name` fails.
+    pub fn require_feature(&mut self, feature: impl Into<String>) -> Result<(), FormatError> {
         let feature = feature.into();
         validate_qualified_name(&feature, "feature identifier")?;
 
@@ -384,6 +390,10 @@ impl ArtifactFormat {
     ///
     /// Feature names are canonical qualified identifiers. Duplicate insertion
     /// is idempotent. A feature cannot be both required and optional.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] in these cases: a feature was classified as both required and optional; or when `validate_qualified_name` fails.
     pub fn declare_optional_feature(
         &mut self,
         feature: impl Into<String>,
@@ -403,10 +413,11 @@ impl ArtifactFormat {
     ///
     /// Duplicate names are rejected rather than silently replacing an earlier
     /// version or required/optional classification.
-    pub fn add_schema(
-        &mut self,
-        requirement: DefinitionRequirement,
-    ) -> Result<(), FormatError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the item cannot be added, for example because it is already present.
+    pub fn add_schema(&mut self, requirement: DefinitionRequirement) -> Result<(), FormatError> {
         insert_requirement(&mut self.schemas, requirement, "schema")
     }
 
@@ -414,18 +425,16 @@ impl ArtifactFormat {
     ///
     /// Duplicate names are rejected rather than silently replacing an earlier
     /// version or required/optional classification.
-    pub fn add_dialect(
-        &mut self,
-        requirement: DefinitionRequirement,
-    ) -> Result<(), FormatError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when the item cannot be added, for example because it is already present.
+    pub fn add_dialect(&mut self, requirement: DefinitionRequirement) -> Result<(), FormatError> {
         insert_requirement(&mut self.dialects, requirement, "dialect")
     }
 
     /// Declare the serialized payload's integrity digest.
-    pub fn set_integrity(
-        &mut self,
-        integrity: Option<PayloadIntegrity>,
-    ) {
+    pub fn set_integrity(&mut self, integrity: Option<PayloadIntegrity>) {
         self.integrity = integrity;
     }
 
@@ -433,6 +442,10 @@ impl ArtifactFormat {
     ///
     /// The supplied value must be non-empty, lowercase hexadecimal. The
     /// algorithm identity is defined by the surrounding fingerprint contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] when `validate_hex` fails.
     pub fn set_semantic_fingerprint(
         &mut self,
         fingerprint_hex: Option<String>,
@@ -449,20 +462,20 @@ impl ArtifactFormat {
     ///
     /// This function does not check whether a particular reader supports
     /// the declared version, features, schemas, or dialects.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] in these cases: the artifact declares an unsupported format identifier; a feature was classified as both required and optional; or when `validate_qualified_name`, `validate_requirements`, `validate_digest` or `validate_hex` fails.
     pub fn validate(&self) -> Result<(), FormatError> {
         if self.format_id != HDLIR_ARTIFACT_FORMAT_ID {
-            return Err(FormatError::UnknownFormatId(
-                self.format_id.clone(),
-            ));
+            return Err(FormatError::UnknownFormatId(self.format_id.clone()));
         }
 
         for feature in &self.required_features {
             validate_qualified_name(feature, "required feature")?;
 
             if self.optional_features.contains(feature) {
-                return Err(FormatError::FeatureClassificationConflict(
-                    feature.clone(),
-                ));
+                return Err(FormatError::FeatureClassificationConflict(feature.clone()));
             }
         }
 
@@ -489,10 +502,11 @@ impl ArtifactFormat {
     /// This checks only version-level compatibility. It does not establish
     /// support for required features, schema definitions, dialect semantics,
     /// or payload contents.
-    pub fn ensure_version_readable_by(
-        &self,
-        reader: HdlirVersion,
-    ) -> Result<(), FormatError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FormatError`] in these cases: the artifact version is incompatible with the reader.
+    pub fn ensure_version_readable_by(&self, reader: HdlirVersion) -> Result<(), FormatError> {
         self.format_version
             .ensure_readable_by(reader)
             .map_err(FormatError::VersionIncompatible)
@@ -629,10 +643,7 @@ fn validate_requirements(
 /// Each dot-separated segment starts with a lowercase ASCII letter or
 /// underscore. Remaining characters may also contain digits and hyphens.
 /// Unicode normalization and case folding are deliberately avoided.
-fn validate_qualified_name(
-    value: &str,
-    kind: &'static str,
-) -> Result<(), FormatError> {
+fn validate_qualified_name(value: &str, kind: &'static str) -> Result<(), FormatError> {
     let valid = !value.is_empty()
         && value.split('.').all(|segment| {
             let mut bytes = segment.bytes();
@@ -675,10 +686,7 @@ fn validate_hex(value: &str, kind: &'static str) -> Result<(), FormatError> {
     }
 }
 
-fn validate_digest(
-    algorithm: IntegrityAlgorithm,
-    value: &str,
-) -> Result<(), FormatError> {
+fn validate_digest(algorithm: IntegrityAlgorithm, value: &str) -> Result<(), FormatError> {
     validate_hex(value, "payload digest")?;
 
     let expected = match algorithm {
@@ -701,21 +709,16 @@ fn validate_digest(
 /// `HdlirVersion` remains owned by `version.rs`; this module does not
 /// introduce a competing version type or change the version API.
 mod version_serde {
-    use super::*;
+    use super::{Deserialize, Deserializer, FromStr, HdlirVersion, Serializer};
 
-    pub fn serialize<S>(
-        version: &HdlirVersion,
-        serializer: S,
-    ) -> Result<S::Ok, S::Error>
+    pub fn serialize<S>(version: &HdlirVersion, serializer: S) -> Result<S::Ok, S::Error>
     where
         S: Serializer,
     {
         serializer.serialize_str(&version.to_string())
     }
 
-    pub fn deserialize<'de, D>(
-        deserializer: D,
-    ) -> Result<HdlirVersion, D::Error>
+    pub fn deserialize<'de, D>(deserializer: D) -> Result<HdlirVersion, D::Error>
     where
         D: Deserializer<'de>,
     {
@@ -735,10 +738,7 @@ mod tests {
 
         assert_eq!(format.format_id(), HDLIR_ARTIFACT_FORMAT_ID);
         assert_eq!(format.format_version(), HDLIR_FORMAT_VERSION);
-        assert_eq!(
-            format.ordering(),
-            CanonicalOrdering::CanonicalIdentifiers
-        );
+        assert_eq!(format.ordering(), CanonicalOrdering::CanonicalIdentifiers);
         assert!(format.validate().is_ok());
     }
 
@@ -748,23 +748,15 @@ mod tests {
 
         format
             .add_schema(
-                DefinitionRequirement::new(
-                    "hardware.signal",
-                    HdlirVersion::new(1, 0, 0),
-                    true,
-                )
-                .unwrap(),
+                DefinitionRequirement::new("hardware.signal", HdlirVersion::new(1, 0, 0), true)
+                    .unwrap(),
             )
             .unwrap();
 
         format
             .add_schema(
-                DefinitionRequirement::new(
-                    "hardware.module",
-                    HdlirVersion::new(1, 0, 0),
-                    true,
-                )
-                .unwrap(),
+                DefinitionRequirement::new("hardware.module", HdlirVersion::new(1, 0, 0), true)
+                    .unwrap(),
             )
             .unwrap();
 
@@ -776,21 +768,15 @@ mod tests {
     #[test]
     fn duplicate_schema_requirement_is_rejected() {
         let mut format = ArtifactFormat::new();
-        let requirement = DefinitionRequirement::new(
-            "hardware.signal",
-            HdlirVersion::new(1, 0, 0),
-            true,
-        )
-        .unwrap();
+        let requirement =
+            DefinitionRequirement::new("hardware.signal", HdlirVersion::new(1, 0, 0), true)
+                .unwrap();
 
         format.add_schema(requirement.clone()).unwrap();
 
         assert!(matches!(
             format.add_schema(requirement),
-            Err(FormatError::DuplicateRequirement {
-                kind: "schema",
-                ..
-            })
+            Err(FormatError::DuplicateRequirement { kind: "schema", .. })
         ));
     }
 
@@ -834,23 +820,11 @@ mod tests {
     fn sha256_digest_requires_exact_lowercase_hex_length() {
         let valid = "a".repeat(64);
 
-        assert!(PayloadIntegrity::new(
-            IntegrityAlgorithm::Sha256,
-            valid
-        )
-        .is_ok());
+        assert!(PayloadIntegrity::new(IntegrityAlgorithm::Sha256, valid).is_ok());
 
-        assert!(PayloadIntegrity::new(
-            IntegrityAlgorithm::Sha256,
-            "abc"
-        )
-        .is_err());
+        assert!(PayloadIntegrity::new(IntegrityAlgorithm::Sha256, "abc").is_err());
 
-        assert!(PayloadIntegrity::new(
-            IntegrityAlgorithm::Sha256,
-            "A".repeat(64)
-        )
-        .is_err());
+        assert!(PayloadIntegrity::new(IntegrityAlgorithm::Sha256, "A".repeat(64)).is_err());
     }
 
     #[test]
@@ -877,12 +851,8 @@ mod tests {
 
         format
             .add_dialect(
-                DefinitionRequirement::new(
-                    "hardware.structural",
-                    HdlirVersion::new(1, 0, 0),
-                    true,
-                )
-                .unwrap(),
+                DefinitionRequirement::new("hardware.structural", HdlirVersion::new(1, 0, 0), true)
+                    .unwrap(),
             )
             .unwrap();
 
@@ -914,7 +884,9 @@ mod tests {
     #[test]
     fn invalid_feature_metadata_is_rejected() {
         let mut format = ArtifactFormat::new();
-        format.required_features.insert("Invalid Feature".to_owned());
+        format
+            .required_features
+            .insert("Invalid Feature".to_owned());
 
         assert!(format.validate().is_err());
     }

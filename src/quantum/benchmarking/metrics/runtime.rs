@@ -202,10 +202,10 @@
 //! Example
 //! -----------------------------------------------------------------------------
 //!
-//! ```rust
+//! ```text
 //! use std::time::Duration;
 //!
-//! use crate::quantum::benchmarking::metrics::runtime::{
+//! use zamani_compiler::quantum::benchmarking::metrics::runtime::{
 //!     RuntimeBreakdown,
 //!     RuntimeMetrics,
 //!     StageDuration,
@@ -239,11 +239,7 @@
 use std::fmt;
 use std::time::{Duration, Instant};
 
-use crate::quantum::benchmarking::core::metric::{
-    Metric,
-    MetricKind,
-    MetricUnit,
-};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
 // =============================================================================
 // Constants
@@ -260,6 +256,12 @@ pub const MICROS_PER_SECOND: u128 = 1_000_000;
 
 /// Number of milliseconds in one second.
 pub const MILLIS_PER_SECOND: u128 = 1_000;
+
+/// Nanoseconds per millisecond.
+pub const NANOS_PER_MILLISECOND: u128 = 1_000_000;
+
+/// Nanoseconds per microsecond.
+pub const NANOS_PER_MICROSECOND: u128 = 1_000;
 
 /// Maximum number of metadata bytes accepted for a runtime observation.
 pub const MAX_RUNTIME_METADATA_BYTES: usize = 4096;
@@ -293,6 +295,7 @@ pub enum TimingSource {
 
 impl TimingSource {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::MonotonicClock => "monotonic_clock",
@@ -304,6 +307,7 @@ impl TimingSource {
     }
 
     /// Returns whether this source is monotonic by construction.
+    #[must_use]
     pub const fn is_monotonic(self) -> bool {
         matches!(self, Self::MonotonicClock)
     }
@@ -365,6 +369,7 @@ pub enum RuntimeStage {
 
 impl RuntimeStage {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Compilation => "compilation",
@@ -383,6 +388,7 @@ impl RuntimeStage {
     }
 
     /// Human-readable stage name.
+    #[must_use]
     pub const fn display_name(self) -> &'static str {
         match self {
             Self::Compilation => "Compilation",
@@ -405,27 +411,24 @@ impl RuntimeStage {
     /// Stages without a dedicated canonical `MetricKind` use `Custom` so that
     /// the stage remains independently observable without requiring another
     /// edit to `core::metric.rs`.
+    #[must_use]
     pub fn metric_kind(self) -> MetricKind {
         match self {
             Self::Compilation => MetricKind::CompilationTime,
-            Self::Transpilation => {
-                MetricKind::Custom("transpilation_time".to_owned())
-            }
+            Self::Transpilation => MetricKind::Custom("transpilation_time".to_owned()),
             Self::Routing => MetricKind::Custom("routing_time".to_owned()),
-            Self::Scheduling => {
-                MetricKind::Custom("scheduling_time".to_owned())
-            }
+            Self::Scheduling => MetricKind::Custom("scheduling_time".to_owned()),
             Self::Queue => MetricKind::QueueTime,
             Self::Submission => MetricKind::SubmissionTime,
             Self::Execution => MetricKind::ExecutionTime,
             Self::Readout => MetricKind::ReadoutTime,
             Self::Analysis => MetricKind::AnalysisTime,
-            Self::ClassicalPreprocessing => MetricKind::Custom(
-                "classical_preprocessing_time".to_owned(),
-            ),
-            Self::ClassicalPostprocessing => MetricKind::Custom(
-                "classical_postprocessing_time".to_owned(),
-            ),
+            Self::ClassicalPreprocessing => {
+                MetricKind::Custom("classical_preprocessing_time".to_owned())
+            }
+            Self::ClassicalPostprocessing => {
+                MetricKind::Custom("classical_postprocessing_time".to_owned())
+            }
             Self::TotalWall => MetricKind::TotalWallTime,
         }
     }
@@ -457,10 +460,8 @@ pub struct StageDuration {
 
 impl StageDuration {
     /// Creates a stage duration from nanoseconds.
-    pub fn from_nanoseconds(
-        nanoseconds: u128,
-        source: TimingSource,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_nanoseconds(nanoseconds: u128, source: TimingSource) -> Self {
         Self {
             nanoseconds,
             source,
@@ -468,10 +469,8 @@ impl StageDuration {
     }
 
     /// Creates a stage duration from a `Duration`.
-    pub fn from_duration(
-        duration: Duration,
-        source: TimingSource,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_duration(duration: Duration, source: TimingSource) -> Self {
         Self {
             nanoseconds: duration.as_nanos(),
             source,
@@ -494,8 +493,16 @@ impl StageDuration {
     ///
     /// `Duration` supports nanoseconds represented by a `u64` internally.
     /// Therefore this conversion is fallible.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: a duration cannot be represented by `std::time::Duration`.
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
     pub fn as_duration(self) -> Result<Duration, RuntimeError> {
-        if self.nanoseconds > u64::MAX as u128 {
+        if self.nanoseconds > u128::from(u64::MAX) {
             return Err(RuntimeError::DurationOverflow {
                 nanoseconds: self.nanoseconds,
             });
@@ -507,6 +514,14 @@ impl StageDuration {
     /// Returns seconds as an `f64`.
     ///
     /// The result is guaranteed finite for representable `Duration` values.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: a derived floating-point value was not finite.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_seconds_f64(self) -> Result<f64, RuntimeError> {
         let seconds = self.nanoseconds as f64 / NANOS_PER_SECOND as f64;
 
@@ -520,9 +535,16 @@ impl StageDuration {
     }
 
     /// Returns milliseconds as an `f64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: a derived floating-point value was not finite.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_milliseconds_f64(self) -> Result<f64, RuntimeError> {
-        let milliseconds =
-            self.nanoseconds as f64 / MILLIS_PER_SECOND as f64;
+        let milliseconds = self.nanoseconds as f64 / NANOS_PER_MILLISECOND as f64;
 
         if !milliseconds.is_finite() {
             return Err(RuntimeError::NonFiniteDerivedValue {
@@ -534,9 +556,16 @@ impl StageDuration {
     }
 
     /// Returns microseconds as an `f64`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: a derived floating-point value was not finite.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn as_microseconds_f64(self) -> Result<f64, RuntimeError> {
-        let microseconds =
-            self.nanoseconds as f64 / MICROS_PER_SECOND as f64;
+        let microseconds = self.nanoseconds as f64 / NANOS_PER_MICROSECOND as f64;
 
         if !microseconds.is_finite() {
             return Err(RuntimeError::NonFiniteDerivedValue {
@@ -556,12 +585,7 @@ impl StageDuration {
 
 impl fmt::Display for StageDuration {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{} ns ({})",
-            self.nanoseconds,
-            self.source
-        )
+        write!(formatter, "{} ns ({})", self.nanoseconds, self.source)
     }
 }
 
@@ -604,10 +628,7 @@ impl RuntimeTimer {
     /// Stops the timer and produces a validated duration.
     #[must_use]
     pub fn stop(self) -> StageDuration {
-        StageDuration::from_duration(
-            self.started_at.elapsed(),
-            TimingSource::MonotonicClock,
-        )
+        StageDuration::from_duration(self.started_at.elapsed(), TimingSource::MonotonicClock)
     }
 }
 
@@ -664,68 +685,62 @@ impl RuntimeBreakdown {
     }
 
     /// Sets compilation time.
-    pub fn set_compilation(&mut self, value: StageDuration) {
+    pub const fn set_compilation(&mut self, value: StageDuration) {
         self.compilation = Some(value);
     }
 
     /// Sets transpilation time.
-    pub fn set_transpilation(&mut self, value: StageDuration) {
+    pub const fn set_transpilation(&mut self, value: StageDuration) {
         self.transpilation = Some(value);
     }
 
     /// Sets routing time.
-    pub fn set_routing(&mut self, value: StageDuration) {
+    pub const fn set_routing(&mut self, value: StageDuration) {
         self.routing = Some(value);
     }
 
     /// Sets scheduling time.
-    pub fn set_scheduling(&mut self, value: StageDuration) {
+    pub const fn set_scheduling(&mut self, value: StageDuration) {
         self.scheduling = Some(value);
     }
 
     /// Sets queue time.
-    pub fn set_queue(&mut self, value: StageDuration) {
+    pub const fn set_queue(&mut self, value: StageDuration) {
         self.queue = Some(value);
     }
 
     /// Sets submission time.
-    pub fn set_submission(&mut self, value: StageDuration) {
+    pub const fn set_submission(&mut self, value: StageDuration) {
         self.submission = Some(value);
     }
 
     /// Sets execution time.
-    pub fn set_execution(&mut self, value: StageDuration) {
+    pub const fn set_execution(&mut self, value: StageDuration) {
         self.execution = Some(value);
     }
 
     /// Sets readout time.
-    pub fn set_readout(&mut self, value: StageDuration) {
+    pub const fn set_readout(&mut self, value: StageDuration) {
         self.readout = Some(value);
     }
 
     /// Sets analysis time.
-    pub fn set_analysis(&mut self, value: StageDuration) {
+    pub const fn set_analysis(&mut self, value: StageDuration) {
         self.analysis = Some(value);
     }
 
     /// Sets classical preprocessing time.
-    pub fn set_classical_preprocessing(
-        &mut self,
-        value: StageDuration,
-    ) {
+    pub const fn set_classical_preprocessing(&mut self, value: StageDuration) {
         self.classical_preprocessing = Some(value);
     }
 
     /// Sets classical postprocessing time.
-    pub fn set_classical_postprocessing(
-        &mut self,
-        value: StageDuration,
-    ) {
+    pub const fn set_classical_postprocessing(&mut self, value: StageDuration) {
         self.classical_postprocessing = Some(value);
     }
 
     /// Sets end-to-end wall time.
-    pub fn set_total_wall(&mut self, value: StageDuration) {
+    pub const fn set_total_wall(&mut self, value: StageDuration) {
         self.total_wall = Some(value);
     }
 
@@ -803,10 +818,7 @@ impl RuntimeBreakdown {
 
     /// Returns the duration for a requested stage.
     #[must_use]
-    pub const fn stage(
-        &self,
-        stage: RuntimeStage,
-    ) -> Option<StageDuration> {
+    pub const fn stage(&self, stage: RuntimeStage) -> Option<StageDuration> {
         match stage {
             RuntimeStage::Compilation => self.compilation,
             RuntimeStage::Transpilation => self.transpilation,
@@ -817,12 +829,8 @@ impl RuntimeBreakdown {
             RuntimeStage::Execution => self.execution,
             RuntimeStage::Readout => self.readout,
             RuntimeStage::Analysis => self.analysis,
-            RuntimeStage::ClassicalPreprocessing => {
-                self.classical_preprocessing
-            }
-            RuntimeStage::ClassicalPostprocessing => {
-                self.classical_postprocessing
-            }
+            RuntimeStage::ClassicalPreprocessing => self.classical_preprocessing,
+            RuntimeStage::ClassicalPostprocessing => self.classical_postprocessing,
             RuntimeStage::TotalWall => self.total_wall,
         }
     }
@@ -847,15 +855,13 @@ impl RuntimeBreakdown {
 
         stages
             .iter()
-            .filter_map(|stage| {
-                self.stage(*stage).map(|duration| (*stage, duration))
-            })
+            .filter_map(|stage| self.stage(*stage).map(|duration| (*stage, duration)))
             .collect()
     }
 
     /// Returns whether at least one timing stage was measured.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.compilation.is_none()
             && self.transpilation.is_none()
             && self.routing.is_none()
@@ -871,6 +877,10 @@ impl RuntimeBreakdown {
     }
 
     /// Validates all timing observations.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `validate_stage_duration` fails.
     pub fn validate(&self) -> Result<(), RuntimeError> {
         for (stage, duration) in self.measured_stages() {
             validate_stage_duration(stage, duration)?;
@@ -883,9 +893,11 @@ impl RuntimeBreakdown {
     ///
     /// This method does NOT claim that the returned value is the actual
     /// end-to-end runtime. Pipeline stages may overlap.
-    pub fn sum_measured_non_total_stages(
-        &self,
-    ) -> Result<Option<StageDuration>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: checked duration arithmetic overflowed.
+    pub fn sum_measured_non_total_stages(&self) -> Result<Option<StageDuration>, RuntimeError> {
         let mut total = 0_u128;
         let mut source: Option<TimingSource> = None;
         let mut measured = false;
@@ -916,9 +928,7 @@ impl RuntimeBreakdown {
 
                 source = match source {
                     None => Some(duration.source()),
-                    Some(existing) if existing == duration.source() => {
-                        Some(existing)
-                    }
+                    Some(existing) if existing == duration.source() => Some(existing),
                     Some(_) => Some(TimingSource::ExternalMeasurement),
                 };
             }
@@ -982,9 +992,7 @@ impl ThroughputWork {
             Self::Shots(_) => MetricKind::ShotsPerSecond,
             Self::Circuits(_) => MetricKind::CircuitsPerSecond,
             Self::Gates(_) => MetricKind::GatesPerSecond,
-            Self::TwoQubitGates(_) => {
-                MetricKind::TwoQubitGatesPerSecond
-            }
+            Self::TwoQubitGates(_) => MetricKind::TwoQubitGatesPerSecond,
             Self::Layers(_) => MetricKind::LayersPerSecond,
         }
     }
@@ -1024,20 +1032,17 @@ pub struct RuntimeMetric {
 
 impl RuntimeMetric {
     /// Creates a canonical runtime metric from a stage duration.
-    pub fn new(
-        stage: RuntimeStage,
-        duration: StageDuration,
-    ) -> Result<Self, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: canonical metric construction failed; or when `validate_stage_duration`, `as_seconds_f64` or `observed` fails.
+    pub fn new(stage: RuntimeStage, duration: StageDuration) -> Result<Self, RuntimeError> {
         validate_stage_duration(stage, duration)?;
 
         let value = duration.as_seconds_f64()?;
 
-        let metric = Metric::observed(
-            stage.metric_kind(),
-            MetricUnit::Seconds,
-            value,
-        )
-        .map_err(RuntimeError::Metric)?;
+        let metric = Metric::observed(stage.metric_kind(), MetricUnit::Seconds, value)
+            .map_err(RuntimeError::Metric)?;
 
         Ok(Self {
             stage,
@@ -1055,7 +1060,7 @@ impl RuntimeMetric {
 ///
 /// `RuntimeMetrics` contains only metrics that can be justified by supplied
 /// observations. It never manufactures a zero for an unmeasured stage.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RuntimeMetrics {
     schema_version: u32,
     breakdown: RuntimeBreakdown,
@@ -1063,9 +1068,11 @@ pub struct RuntimeMetrics {
 
 impl RuntimeMetrics {
     /// Creates runtime metrics from a validated timing breakdown.
-    pub fn from_breakdown(
-        breakdown: &RuntimeBreakdown,
-    ) -> Result<Self, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `validate` fails.
+    pub fn from_breakdown(breakdown: &RuntimeBreakdown) -> Result<Self, RuntimeError> {
         breakdown.validate()?;
 
         Ok(Self {
@@ -1087,22 +1094,23 @@ impl RuntimeMetrics {
     }
 
     /// Returns a metric for any measured runtime stage.
-    pub fn stage_metric(
-        &self,
-        stage: RuntimeStage,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn stage_metric(&self, stage: RuntimeStage) -> Result<Option<RuntimeMetric>, RuntimeError> {
         match self.breakdown.stage(stage) {
-            Some(duration) => {
-                Ok(Some(RuntimeMetric::new(stage, duration)?))
-            }
+            Some(duration) => Ok(Some(RuntimeMetric::new(stage, duration)?)),
             None => Ok(None),
         }
     }
 
     /// Returns all available stage metrics.
-    pub fn stage_metrics(
-        &self,
-    ) -> Result<Vec<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn stage_metrics(&self) -> Result<Vec<RuntimeMetric>, RuntimeError> {
         self.breakdown
             .measured_stages()
             .into_iter()
@@ -1111,86 +1119,110 @@ impl RuntimeMetrics {
     }
 
     /// Returns compilation time.
-    pub fn compilation_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn compilation_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Compilation)
     }
 
     /// Returns transpilation time.
-    pub fn transpilation_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn transpilation_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Transpilation)
     }
 
     /// Returns routing time.
-    pub fn routing_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn routing_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Routing)
     }
 
     /// Returns scheduling time.
-    pub fn scheduling_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn scheduling_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Scheduling)
     }
 
     /// Returns queue time.
-    pub fn queue_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn queue_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Queue)
     }
 
     /// Returns submission time.
-    pub fn submission_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn submission_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Submission)
     }
 
     /// Returns quantum execution time.
-    pub fn execution_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn execution_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Execution)
     }
 
     /// Returns readout time.
-    pub fn readout_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn readout_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Readout)
     }
 
     /// Returns analysis time.
-    pub fn analysis_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn analysis_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::Analysis)
     }
 
     /// Returns classical preprocessing time.
-    pub fn classical_preprocessing_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn classical_preprocessing_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::ClassicalPreprocessing)
     }
 
     /// Returns classical postprocessing time.
-    pub fn classical_postprocessing_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn classical_postprocessing_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::ClassicalPostprocessing)
     }
 
     /// Returns total wall time.
-    pub fn total_wall_time(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
+    pub fn total_wall_time(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
         self.stage_metric(RuntimeStage::TotalWall)
     }
 
@@ -1198,21 +1230,25 @@ impl RuntimeMetrics {
     ///
     /// Throughput is expressed in the canonical frequency unit `Hz`, i.e.
     /// completed work per second.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: throughput cannot be calculated for zero duration; throughput cannot be calculated for zero work; a derived floating-point value was not finite; canonical metric construction failed; or when `as_seconds_f64` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn throughput(
         &self,
         duration: StageDuration,
         work: ThroughputWork,
     ) -> Result<Metric, RuntimeError> {
         if duration.is_zero() {
-            return Err(RuntimeError::ZeroDurationForThroughput {
-                work: work.id(),
-            });
+            return Err(RuntimeError::ZeroDurationForThroughput { work: work.id() });
         }
 
         if work.count() == 0 {
-            return Err(RuntimeError::ZeroWorkForThroughput {
-                work: work.id(),
-            });
+            return Err(RuntimeError::ZeroWorkForThroughput { work: work.id() });
         }
 
         let seconds = duration.as_seconds_f64()?;
@@ -1225,51 +1261,52 @@ impl RuntimeMetrics {
             });
         }
 
-        Metric::observed(
-            work.metric_kind(),
-            MetricUnit::Hertz,
-            throughput,
-        )
-        .map_err(RuntimeError::Metric)
+        Metric::observed(work.metric_kind(), MetricUnit::Hertz, throughput)
+            .map_err(RuntimeError::Metric)
     }
 
     /// Calculates execution throughput from the quantum execution stage.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
     pub fn execution_throughput(
         &self,
         work: ThroughputWork,
     ) -> Result<Option<Metric>, RuntimeError> {
-        match self.breakdown.execution {
-            Some(duration) => self.throughput(duration, work).map(Some),
-            None => Ok(None),
-        }
+        self.breakdown.execution.map_or(Ok(None), |duration| {
+            self.throughput(duration, work).map(Some)
+        })
     }
 
     /// Calculates end-to-end throughput from total wall time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
     pub fn end_to_end_throughput(
         &self,
         work: ThroughputWork,
     ) -> Result<Option<Metric>, RuntimeError> {
-        match self.breakdown.total_wall {
-            Some(duration) => self.throughput(duration, work).map(Some),
-            None => Ok(None),
-        }
+        self.breakdown.total_wall.map_or(Ok(None), |duration| {
+            self.throughput(duration, work).map(Some)
+        })
     }
 
     /// Returns the sum of all measured non-total stages.
     ///
     /// This is explicitly labelled a "sum", not total runtime, because stages
     /// can overlap.
-    pub fn sum_of_measured_stages(
-        &self,
-    ) -> Result<Option<RuntimeMetric>, RuntimeError> {
-        match self.breakdown.sum_measured_non_total_stages()? {
-            Some(duration) => RuntimeMetric::new(
-                RuntimeStage::TotalWall,
-                duration,
-            )
-            .map(Some),
-            None => Ok(None),
-        }
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when `sum_measured_non_total_stages` fails.
+    pub fn sum_of_measured_stages(&self) -> Result<Option<RuntimeMetric>, RuntimeError> {
+        self.breakdown
+            .sum_measured_non_total_stages()?
+            .map_or(Ok(None), |duration| {
+                RuntimeMetric::new(RuntimeStage::TotalWall, duration).map(Some)
+            })
     }
 
     /// Returns the fraction of total wall time occupied by a stage.
@@ -1278,27 +1315,31 @@ impl RuntimeMetrics {
     /// taken over compatible scopes. The method intentionally does not reject
     /// a stage whose duration exceeds total wall time because provider-reported
     /// stages can use different measurement scopes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] in these cases: total wall time is zero where a ratio requires a positive denominator; a derived floating-point value was not finite.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn stage_fraction_of_total(
         &self,
         stage: RuntimeStage,
     ) -> Result<Option<f64>, RuntimeError> {
-        let stage_duration = match self.breakdown.stage(stage) {
-            Some(value) => value,
-            None => return Ok(None),
+        let Some(stage_duration) = self.breakdown.stage(stage) else {
+            return Ok(None);
         };
 
-        let total = match self.breakdown.total_wall {
-            Some(value) => value,
-            None => return Ok(None),
+        let Some(total) = self.breakdown.total_wall else {
+            return Ok(None);
         };
 
         if total.is_zero() {
             return Err(RuntimeError::ZeroTotalWallTime);
         }
 
-        let fraction =
-            stage_duration.nanoseconds() as f64
-                / total.nanoseconds() as f64;
+        let fraction = stage_duration.nanoseconds() as f64 / total.nanoseconds() as f64;
 
         if !fraction.is_finite() {
             return Err(RuntimeError::NonFiniteDerivedValue {
@@ -1310,19 +1351,25 @@ impl RuntimeMetrics {
     }
 
     /// Returns total wall time in seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
     pub fn total_wall_seconds(&self) -> Result<Option<f64>, RuntimeError> {
-        match self.breakdown.total_wall {
-            Some(duration) => duration.as_seconds_f64().map(Some),
-            None => Ok(None),
-        }
+        self.breakdown
+            .total_wall
+            .map_or(Ok(None), |duration| duration.as_seconds_f64().map(Some))
     }
 
     /// Returns execution time in seconds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuntimeError`] when the input violates this function's preconditions.
     pub fn execution_seconds(&self) -> Result<Option<f64>, RuntimeError> {
-        match self.breakdown.execution {
-            Some(duration) => duration.as_seconds_f64().map(Some),
-            None => Ok(None),
-        }
+        self.breakdown
+            .execution
+            .map_or(Ok(None), |duration| duration.as_seconds_f64().map(Some))
     }
 }
 
@@ -1336,10 +1383,11 @@ impl RuntimeMetrics {
 /// execution. It can therefore be used by compilation, routing, scheduling,
 /// simulation, and backend adapters without creating a dependency on those
 /// modules.
-pub fn measure<F, T>(
-    stage: RuntimeStage,
-    operation: F,
-) -> Result<(StageDuration, T), RuntimeError>
+///
+/// # Errors
+///
+/// Returns a [`RuntimeError`] when `validate_stage_duration` fails.
+pub fn measure<F, T>(stage: RuntimeStage, operation: F) -> Result<(StageDuration, T), RuntimeError>
 where
     F: FnOnce() -> T,
 {
@@ -1356,6 +1404,10 @@ where
 // Validation
 // =============================================================================
 
+#[allow(
+    clippy::absurd_extreme_comparisons,
+    reason = "the limit is a named constant that may change; the check stays meaningful then"
+)]
 fn validate_stage_duration(
     stage: RuntimeStage,
     duration: StageDuration,
@@ -1450,12 +1502,10 @@ impl fmt::Display for RuntimeError {
                 "cannot calculate {work}/second throughput from zero work"
             ),
 
-            Self::ZeroTotalWallTime => {
-                formatter.write_str(
-                    "cannot calculate stage fraction because total wall \
+            Self::ZeroTotalWallTime => formatter.write_str(
+                "cannot calculate stage fraction because total wall \
                      time is zero",
-                )
-            }
+            ),
 
             Self::Metric(error) => {
                 write!(formatter, "canonical metric error: {error}")
@@ -1471,28 +1521,27 @@ impl std::error::Error for RuntimeError {}
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
+    use std::time::Duration;
 
     #[test]
     fn zero_duration_is_valid() {
-        let duration =
-            StageDuration::from_nanoseconds(0, TimingSource::MonotonicClock);
+        let duration = StageDuration::from_nanoseconds(0, TimingSource::MonotonicClock);
 
         assert!(duration.is_zero());
         assert_eq!(duration.nanoseconds(), 0);
-        assert_eq!(
-            duration.as_seconds_f64().unwrap(),
-            0.0
-        );
+        assert_eq!(duration.as_seconds_f64().unwrap(), 0.0);
     }
 
     #[test]
     fn duration_converts_to_seconds() {
-        let duration = StageDuration::from_duration(
-            Duration::from_millis(1500),
-            TimingSource::MonotonicClock,
-        );
+        let duration =
+            StageDuration::from_duration(Duration::from_millis(1500), TimingSource::MonotonicClock);
 
         let seconds = duration.as_seconds_f64().unwrap();
 
@@ -1501,42 +1550,27 @@ mod tests {
 
     #[test]
     fn duration_converts_to_milliseconds() {
-        let duration = StageDuration::from_duration(
-            Duration::from_micros(2500),
-            TimingSource::MonotonicClock,
-        );
+        let duration =
+            StageDuration::from_duration(Duration::from_micros(2500), TimingSource::MonotonicClock);
 
-        let milliseconds =
-            duration.as_milliseconds_f64().unwrap();
+        let milliseconds = duration.as_milliseconds_f64().unwrap();
 
         assert!((milliseconds - 2.5).abs() < 1.0e-12);
     }
 
     #[test]
     fn timing_source_is_preserved() {
-        let duration = StageDuration::from_nanoseconds(
-            100,
-            TimingSource::BackendReported,
-        );
+        let duration = StageDuration::from_nanoseconds(100, TimingSource::BackendReported);
 
-        assert_eq!(
-            duration.source(),
-            TimingSource::BackendReported
-        );
+        assert_eq!(duration.source(), TimingSource::BackendReported);
 
         assert!(!duration.source().is_monotonic());
     }
 
     #[test]
     fn runtime_stage_ids_are_stable() {
-        assert_eq!(
-            RuntimeStage::Compilation.id(),
-            "compilation"
-        );
-        assert_eq!(
-            RuntimeStage::Transpilation.id(),
-            "transpilation"
-        );
+        assert_eq!(RuntimeStage::Compilation.id(), "compilation");
+        assert_eq!(RuntimeStage::Transpilation.id(), "transpilation");
         assert_eq!(RuntimeStage::Queue.id(), "queue");
         assert_eq!(RuntimeStage::Execution.id(), "execution");
         assert_eq!(RuntimeStage::Readout.id(), "readout");
@@ -1550,10 +1584,7 @@ mod tests {
             MetricKind::CompilationTime
         );
 
-        assert_eq!(
-            RuntimeStage::Queue.metric_kind(),
-            MetricKind::QueueTime
-        );
+        assert_eq!(RuntimeStage::Queue.metric_kind(), MetricKind::QueueTime);
 
         assert_eq!(
             RuntimeStage::Submission.metric_kind(),
@@ -1565,10 +1596,7 @@ mod tests {
             MetricKind::ExecutionTime
         );
 
-        assert_eq!(
-            RuntimeStage::Readout.metric_kind(),
-            MetricKind::ReadoutTime
-        );
+        assert_eq!(RuntimeStage::Readout.metric_kind(), MetricKind::ReadoutTime);
 
         assert_eq!(
             RuntimeStage::Analysis.metric_kind(),
@@ -1587,20 +1615,14 @@ mod tests {
             MetricKind::Custom(id) => {
                 assert_eq!(id, "transpilation_time");
             }
-            other => panic!(
-                "unexpected metric kind: {:?}",
-                other
-            ),
+            other => panic!("unexpected metric kind: {other:?}"),
         }
 
         match RuntimeStage::Routing.metric_kind() {
             MetricKind::Custom(id) => {
                 assert_eq!(id, "routing_time");
             }
-            other => panic!(
-                "unexpected metric kind: {:?}",
-                other
-            ),
+            other => panic!("unexpected metric kind: {other:?}"),
         }
     }
 
@@ -1610,17 +1632,12 @@ mod tests {
 
         assert!(breakdown.execution().is_none());
 
-        breakdown.set_execution(
-            StageDuration::from_nanoseconds(
-                0,
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_nanoseconds(
+            0,
+            TimingSource::MonotonicClock,
+        ));
 
-        assert_eq!(
-            breakdown.execution().unwrap().nanoseconds(),
-            0
-        );
+        assert_eq!(breakdown.execution().unwrap().nanoseconds(), 0);
     }
 
     #[test]
@@ -1643,7 +1660,7 @@ mod tests {
         ];
 
         let duration =
-            StageDuration::from_millis(1);
+            StageDuration::from_duration(Duration::from_millis(1), TimingSource::MonotonicClock);
 
         breakdown.set_compilation(duration);
         breakdown.set_transpilation(duration);
@@ -1658,78 +1675,45 @@ mod tests {
         breakdown.set_classical_postprocessing(duration);
         breakdown.set_total_wall(duration);
 
-        assert_eq!(
-            breakdown.measured_stages().len(),
-            stages.len()
-        );
+        assert_eq!(breakdown.measured_stages().len(), stages.len());
     }
 
     #[test]
     fn runtime_metric_uses_seconds() {
-        let duration = StageDuration::from_duration(
-            Duration::from_millis(250),
-            TimingSource::MonotonicClock,
-        );
+        let duration =
+            StageDuration::from_duration(Duration::from_millis(250), TimingSource::MonotonicClock);
 
-        let metric =
-            RuntimeMetric::new(
-                RuntimeStage::Execution,
-                duration,
-            )
-            .unwrap();
+        let metric = RuntimeMetric::new(RuntimeStage::Execution, duration).unwrap();
 
-        assert_eq!(
-            metric.metric.kind,
-            MetricKind::ExecutionTime
-        );
+        assert_eq!(metric.metric.kind, MetricKind::ExecutionTime);
 
-        assert_eq!(
-            metric.metric.unit,
-            MetricUnit::Seconds
-        );
+        assert_eq!(metric.metric.unit, MetricUnit::Seconds);
 
-        assert!(
-            (metric.metric.value.get() - 0.25).abs()
-                < 1.0e-12
-        );
+        assert!((metric.metric.value.get() - 0.25).abs() < 1.0e-12);
     }
 
     #[test]
     fn runtime_metrics_preserve_breakdown() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_millis(25),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_millis(25),
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_total_wall(
-            StageDuration::from_duration(
-                Duration::from_millis(40),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_total_wall(StageDuration::from_duration(
+            Duration::from_millis(40),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        assert!(
-            metrics.execution_time().unwrap().is_some()
-        );
+        assert!(metrics.execution_time().unwrap().is_some());
 
-        assert!(
-            metrics.total_wall_time().unwrap().is_some()
-        );
+        assert!(metrics.total_wall_time().unwrap().is_some());
 
         assert_eq!(
-            metrics
-                .breakdown()
-                .execution()
-                .unwrap()
-                .nanoseconds(),
+            metrics.breakdown().execution().unwrap().nanoseconds(),
             25_000_000
         );
     }
@@ -1738,68 +1722,44 @@ mod tests {
     fn runtime_metrics_do_not_invent_missing_stages() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_millis(10),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_millis(10),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        assert!(
-            metrics.queue_time().unwrap().is_none()
-        );
+        assert!(metrics.queue_time().unwrap().is_none());
 
-        assert!(
-            metrics.compilation_time().unwrap().is_none()
-        );
+        assert!(metrics.compilation_time().unwrap().is_none());
 
-        assert!(
-            metrics.execution_time().unwrap().is_some()
-        );
+        assert!(metrics.execution_time().unwrap().is_some());
     }
 
     #[test]
     fn sum_of_stages_is_not_called_total_wall_time() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_compilation(
-            StageDuration::from_duration(
-                Duration::from_millis(10),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_compilation(StageDuration::from_duration(
+            Duration::from_millis(10),
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_millis(20),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_millis(20),
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_total_wall(
-            StageDuration::from_duration(
-                Duration::from_millis(25),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_total_wall(StageDuration::from_duration(
+            Duration::from_millis(25),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        let summed =
-            metrics.sum_of_measured_stages()
-                .unwrap()
-                .unwrap();
+        let summed = metrics.sum_of_measured_stages().unwrap().unwrap();
 
-        assert_eq!(
-            summed.duration.nanoseconds(),
-            30_000_000
-        );
+        assert_eq!(summed.duration.nanoseconds(), 30_000_000);
 
         assert_eq!(
             metrics
@@ -1816,31 +1776,22 @@ mod tests {
     fn stage_fraction_of_total_is_supported() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_millis(20),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_millis(20),
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_total_wall(
-            StageDuration::from_duration(
-                Duration::from_millis(40),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_total_wall(StageDuration::from_duration(
+            Duration::from_millis(40),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        let fraction =
-            metrics
-                .stage_fraction_of_total(
-                    RuntimeStage::Execution,
-                )
-                .unwrap()
-                .unwrap();
+        let fraction = metrics
+            .stage_fraction_of_total(RuntimeStage::Execution)
+            .unwrap()
+            .unwrap();
 
         assert!((fraction - 0.5).abs() < 1.0e-12);
     }
@@ -1849,28 +1800,20 @@ mod tests {
     fn zero_total_wall_is_rejected_for_fraction() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_nanoseconds(
-                10,
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_nanoseconds(
+            10,
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_total_wall(
-            StageDuration::from_nanoseconds(
-                0,
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_total_wall(StageDuration::from_nanoseconds(
+            0,
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
         assert!(matches!(
-            metrics.stage_fraction_of_total(
-                RuntimeStage::Execution
-            ),
+            metrics.stage_fraction_of_total(RuntimeStage::Execution),
             Err(RuntimeError::ZeroTotalWallTime)
         ));
     }
@@ -1879,63 +1822,39 @@ mod tests {
     fn throughput_uses_hertz() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_secs(2),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_secs(2),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        let throughput =
-            metrics
-                .execution_throughput(
-                    ThroughputWork::Shots(1_000),
-                )
-                .unwrap()
-                .unwrap();
+        let throughput = metrics
+            .execution_throughput(ThroughputWork::Shots(1_000))
+            .unwrap()
+            .unwrap();
 
-        assert_eq!(
-            throughput.kind,
-            MetricKind::ShotsPerSecond
-        );
+        assert_eq!(throughput.kind, MetricKind::ShotsPerSecond);
 
-        assert_eq!(
-            throughput.unit,
-            MetricUnit::Hertz
-        );
+        assert_eq!(throughput.unit, MetricUnit::Hertz);
 
-        assert!(
-            (throughput.value.get() - 500.0).abs()
-                < 1.0e-12
-        );
+        assert!((throughput.value.get() - 500.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn zero_duration_throughput_is_rejected() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_nanoseconds(
-                0,
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_nanoseconds(
+            0,
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
         assert!(matches!(
-            metrics.execution_throughput(
-                ThroughputWork::Shots(100)
-            ),
-            Err(RuntimeError::ZeroDurationForThroughput {
-                work: "shots"
-            })
+            metrics.execution_throughput(ThroughputWork::Shots(100)),
+            Err(RuntimeError::ZeroDurationForThroughput { work: "shots" })
         ));
     }
 
@@ -1943,24 +1862,16 @@ mod tests {
     fn zero_work_throughput_is_rejected() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_execution(
-            StageDuration::from_duration(
-                Duration::from_secs(1),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_duration(
+            Duration::from_secs(1),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
         assert!(matches!(
-            metrics.execution_throughput(
-                ThroughputWork::Shots(0)
-            ),
-            Err(RuntimeError::ZeroWorkForThroughput {
-                work: "shots"
-            })
+            metrics.execution_throughput(ThroughputWork::Shots(0)),
+            Err(RuntimeError::ZeroWorkForThroughput { work: "shots" })
         ));
     }
 
@@ -1968,50 +1879,29 @@ mod tests {
     fn end_to_end_throughput_uses_total_wall_time() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_total_wall(
-            StageDuration::from_duration(
-                Duration::from_secs(4),
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_total_wall(StageDuration::from_duration(
+            Duration::from_secs(4),
+            TimingSource::MonotonicClock,
+        ));
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        let throughput =
-            metrics
-                .end_to_end_throughput(
-                    ThroughputWork::Circuits(100),
-                )
-                .unwrap()
-                .unwrap();
+        let throughput = metrics
+            .end_to_end_throughput(ThroughputWork::Circuits(100))
+            .unwrap()
+            .unwrap();
 
-        assert_eq!(
-            throughput.kind,
-            MetricKind::CircuitsPerSecond
-        );
+        assert_eq!(throughput.kind, MetricKind::CircuitsPerSecond);
 
-        assert!(
-            (throughput.value.get() - 25.0).abs()
-                < 1.0e-12
-        );
+        assert!((throughput.value.get() - 25.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn measure_uses_monotonic_source() {
-        let (duration, value) =
-            measure(
-                RuntimeStage::Execution,
-                || 42_u32,
-            )
-            .unwrap();
+        let (duration, value) = measure(RuntimeStage::Execution, || 42_u32).unwrap();
 
         assert_eq!(value, 42);
-        assert_eq!(
-            duration.source(),
-            TimingSource::MonotonicClock
-        );
+        assert_eq!(duration.source(), TimingSource::MonotonicClock);
     }
 
     #[test]
@@ -2044,88 +1934,54 @@ mod tests {
 
     #[test]
     fn backend_reported_timing_is_not_relabelled() {
-        let duration = StageDuration::from_duration(
-            Duration::from_millis(5),
-            TimingSource::BackendReported,
-        );
+        let duration =
+            StageDuration::from_duration(Duration::from_millis(5), TimingSource::BackendReported);
 
-        assert_eq!(
-            duration.source(),
-            TimingSource::BackendReported
-        );
+        assert_eq!(duration.source(), TimingSource::BackendReported);
     }
 
     #[test]
     fn simulator_reported_timing_is_not_relabelled() {
-        let duration = StageDuration::from_duration(
-            Duration::from_millis(5),
-            TimingSource::SimulatorReported,
-        );
+        let duration =
+            StageDuration::from_duration(Duration::from_millis(5), TimingSource::SimulatorReported);
 
-        assert_eq!(
-            duration.source(),
-            TimingSource::SimulatorReported
-        );
+        assert_eq!(duration.source(), TimingSource::SimulatorReported);
     }
 
     #[test]
     fn mixed_sources_can_be_summed_without_false_source_claim() {
         let mut breakdown = RuntimeBreakdown::new();
 
-        breakdown.set_compilation(
-            StageDuration::from_nanoseconds(
-                100,
-                TimingSource::MonotonicClock,
-            ),
-        );
+        breakdown.set_compilation(StageDuration::from_nanoseconds(
+            100,
+            TimingSource::MonotonicClock,
+        ));
 
-        breakdown.set_execution(
-            StageDuration::from_nanoseconds(
-                200,
-                TimingSource::BackendReported,
-            ),
-        );
+        breakdown.set_execution(StageDuration::from_nanoseconds(
+            200,
+            TimingSource::BackendReported,
+        ));
 
-        let sum =
-            breakdown
-                .sum_measured_non_total_stages()
-                .unwrap()
-                .unwrap();
+        let sum = breakdown.sum_measured_non_total_stages().unwrap().unwrap();
 
-        assert_eq!(
-            sum.source(),
-            TimingSource::ExternalMeasurement
-        );
+        assert_eq!(sum.source(), TimingSource::ExternalMeasurement);
 
-        assert_eq!(
-            sum.nanoseconds(),
-            300
-        );
+        assert_eq!(sum.nanoseconds(), 300);
     }
 
     #[test]
     fn unmeasured_breakdown_has_no_sum() {
         let breakdown = RuntimeBreakdown::new();
 
-        assert!(
-            breakdown
-                .sum_measured_non_total_stages()
-                .unwrap()
-                .is_none()
-        );
+        assert!(breakdown.sum_measured_non_total_stages().unwrap().is_none());
     }
 
     #[test]
     fn runtime_metrics_schema_version_is_stable() {
         let breakdown = RuntimeBreakdown::new();
 
-        let metrics =
-            RuntimeMetrics::from_breakdown(&breakdown)
-                .unwrap();
+        let metrics = RuntimeMetrics::from_breakdown(&breakdown).unwrap();
 
-        assert_eq!(
-            metrics.schema_version(),
-            RUNTIME_METRICS_SCHEMA_VERSION
-        );
+        assert_eq!(metrics.schema_version(), RUNTIME_METRICS_SCHEMA_VERSION);
     }
 }

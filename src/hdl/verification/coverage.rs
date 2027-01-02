@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -140,6 +139,10 @@ impl CoverageGoal {
     ///
     /// This constructor does not resolve the expression or property and does
     /// not establish semantic validity or reachability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CoverageInputError`] in these cases: a label was present but contained only whitespace.
     pub fn new(
         id: HdlId,
         label: Option<String>,
@@ -216,7 +219,7 @@ impl CoverageObservation {
     /// Goal existence, outcome consistency, provider authenticity, and
     /// observation scope are checked by the appropriate integration layer.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         goal_id: HdlId,
         outcome: CoverageObservationOutcome,
         occurrences: u128,
@@ -486,6 +489,10 @@ impl std::error::Error for CoverageInputError {}
 /// are checked before analysis begins; exceeding either prevents partial
 /// certification of the supplied scope.
 #[must_use]
+#[allow(
+    clippy::too_many_lines,
+    reason = "one pass that keeps its worklist, budget and findings together"
+)]
 pub fn analyze_coverage(
     goals: &[CoverageGoal],
     observations: &[CoverageObservation],
@@ -493,21 +500,7 @@ pub fn analyze_coverage(
 ) -> CoverageAnalysisResult {
     let mut summary = CoverageSummary::default();
     let mut statuses = BTreeMap::<HdlId, CoverageGoalStatus>::new();
-    let mut diagnostics = Vec::<CoverageDiagnostic>::new();
-    let mut complete = true;
-    let mut diagnostic_limit_reached = false;
-
-    let mut emit = |diagnostic: CoverageDiagnostic| {
-        if limits
-            .max_diagnostics
-            .is_some_and(|maximum| diagnostics.len() >= maximum)
-        {
-            diagnostic_limit_reached = true;
-            complete = false;
-        } else {
-            diagnostics.push(diagnostic);
-        }
-    };
+    let mut sink = DiagnosticSink::new(limits.max_diagnostics);
 
     let goals_exceed_limit = limits
         .max_goals
@@ -524,7 +517,7 @@ pub fn analyze_coverage(
             (false, false) => unreachable!(),
         };
 
-        emit(CoverageDiagnostic {
+        sink.emit(CoverageDiagnostic {
             code: CoverageDiagnosticCode::BudgetExceeded,
             severity: CoverageDiagnosticSeverity::Error,
             goal_id: None,
@@ -533,18 +526,10 @@ pub fn analyze_coverage(
         });
 
         summary.goals = goals.len();
-        complete = false;
+        sink.complete = false;
+        let (_, diagnostics) = sink.finish();
 
-        if diagnostic_limit_reached {
-            diagnostics.clear();
-        }
-
-        return CoverageAnalysisResult::from_parts(
-            false,
-            summary,
-            statuses,
-            diagnostics,
-        );
+        return CoverageAnalysisResult::from_parts(false, summary, statuses, diagnostics);
     }
 
     let mut goal_by_id = BTreeMap::<HdlId, &CoverageGoal>::new();
@@ -558,7 +543,7 @@ pub fn analyze_coverage(
             duplicate_goals.insert(goal.id.clone());
             statuses.insert(goal.id.clone(), CoverageGoalStatus::Invalid);
 
-            emit(CoverageDiagnostic {
+            sink.emit(CoverageDiagnostic {
                 code: CoverageDiagnosticCode::DuplicateGoalIdentity,
                 severity: CoverageDiagnosticSeverity::Error,
                 goal_id: Some(goal.id.clone()),
@@ -573,13 +558,11 @@ pub fn analyze_coverage(
             if !label.trim().is_empty() {
                 if let Some(previous_id) = labels.insert(label.to_owned(), goal.id.clone()) {
                     if previous_id != goal.id {
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::DuplicateLabel,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal.id.clone()),
-                            message: format!(
-                                "coverage label `{label}` is used by multiple goals"
-                            ),
+                            message: format!("coverage label `{label}` is used by multiple goals"),
                             location: goal.location.clone(),
                         });
                         statuses.insert(goal.id.clone(), CoverageGoalStatus::Invalid);
@@ -596,7 +579,7 @@ pub fn analyze_coverage(
 
     for observation in observations {
         if !goal_by_id.contains_key(&observation.goal_id) {
-            emit(CoverageDiagnostic {
+            sink.emit(CoverageDiagnostic {
                 code: CoverageDiagnosticCode::UnknownGoal,
                 severity: CoverageDiagnosticSeverity::Error,
                 goal_id: Some(observation.goal_id.clone()),
@@ -639,7 +622,7 @@ pub fn analyze_coverage(
                 CoverageObservationOutcome::Hit => {
                     if observation.occurrences == 0 {
                         goal_invalid = true;
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::HitWithoutOccurrence,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
@@ -649,20 +632,19 @@ pub fn analyze_coverage(
                         });
                     } else {
                         saw_hit = true;
-                        match hit_total.checked_add(observation.occurrences) {
-                            Some(total) => hit_total = total,
-                            None => {
-                                saw_incomplete = true;
-                                complete = false;
-                                emit(CoverageDiagnostic {
-                                    code: CoverageDiagnosticCode::CountOverflow,
-                                    severity: CoverageDiagnosticSeverity::Error,
-                                    goal_id: Some(goal_id.clone()),
-                                    message: "aggregate coverage occurrence count overflowed"
-                                        .to_owned(),
-                                    location: observation.location.clone(),
-                                });
-                            }
+                        if let Some(total) = hit_total.checked_add(observation.occurrences) {
+                            hit_total = total;
+                        } else {
+                            saw_incomplete = true;
+                            sink.complete = false;
+                            sink.emit(CoverageDiagnostic {
+                                code: CoverageDiagnosticCode::CountOverflow,
+                                severity: CoverageDiagnosticSeverity::Error,
+                                goal_id: Some(goal_id.clone()),
+                                message: "aggregate coverage occurrence count overflowed"
+                                    .to_owned(),
+                                location: observation.location.clone(),
+                            });
                         }
                     }
                 }
@@ -670,12 +652,11 @@ pub fn analyze_coverage(
                     saw_miss = true;
                     if observation.occurrences != 0 {
                         goal_invalid = true;
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::UnexpectedOccurrences,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
-                            message: "a miss observation cannot report hit occurrences"
-                                .to_owned(),
+                            message: "a miss observation cannot report hit occurrences".to_owned(),
                             location: observation.location.clone(),
                         });
                     }
@@ -684,7 +665,7 @@ pub fn analyze_coverage(
                     saw_unknown = true;
                     if observation.occurrences != 0 {
                         goal_invalid = true;
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::UnexpectedOccurrences,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
@@ -696,10 +677,10 @@ pub fn analyze_coverage(
                 }
                 CoverageObservationOutcome::Incomplete => {
                     saw_incomplete = true;
-                    complete = false;
+                    sink.complete = false;
                     if observation.occurrences != 0 {
                         goal_invalid = true;
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::UnexpectedOccurrences,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
@@ -713,7 +694,7 @@ pub fn analyze_coverage(
                     saw_not_measured = true;
                     if observation.occurrences != 0 {
                         goal_invalid = true;
-                        emit(CoverageDiagnostic {
+                        sink.emit(CoverageDiagnostic {
                             code: CoverageDiagnosticCode::UnexpectedOccurrences,
                             severity: CoverageDiagnosticSeverity::Error,
                             goal_id: Some(goal_id.clone()),
@@ -727,12 +708,11 @@ pub fn analyze_coverage(
         }
 
         if saw_hit && (saw_miss || saw_unknown || saw_incomplete || saw_not_measured) {
-            emit(CoverageDiagnostic {
+            sink.emit(CoverageDiagnostic {
                 code: CoverageDiagnosticCode::ConflictingObservations,
                 severity: CoverageDiagnosticSeverity::Warning,
                 goal_id: Some(goal_id.clone()),
-                message: "coverage goal has a hit and one or more non-hit observations"
-                    .to_owned(),
+                message: "coverage goal has a hit and one or more non-hit observations".to_owned(),
                 location: goal.location.clone(),
             });
         }
@@ -756,18 +736,17 @@ pub fn analyze_coverage(
         statuses.insert(goal_id.clone(), status);
 
         if saw_hit && !goal_invalid {
-            match summary.total_occurrences.checked_add(hit_total) {
-                Some(total) => summary.total_occurrences = total,
-                None => {
-                    complete = false;
-                    emit(CoverageDiagnostic {
-                        code: CoverageDiagnosticCode::CountOverflow,
-                        severity: CoverageDiagnosticSeverity::Error,
-                        goal_id: Some(goal_id.clone()),
-                        message: "total coverage occurrence count overflowed".to_owned(),
-                        location: goal.location.clone(),
-                    });
-                }
+            if let Some(total) = summary.total_occurrences.checked_add(hit_total) {
+                summary.total_occurrences = total;
+            } else {
+                sink.complete = false;
+                sink.emit(CoverageDiagnostic {
+                    code: CoverageDiagnosticCode::CountOverflow,
+                    severity: CoverageDiagnosticSeverity::Error,
+                    goal_id: Some(goal_id.clone()),
+                    message: "total coverage occurrence count overflowed".to_owned(),
+                    location: goal.location.clone(),
+                });
             }
         }
     }
@@ -800,44 +779,86 @@ pub fn analyze_coverage(
         }
     }
 
-    if diagnostic_limit_reached {
-        complete = false;
-        // Do not retain a partial diagnostic list that appears complete when
-        // the configured limit suppressed additional diagnostics.
-        emit(CoverageDiagnostic {
-            code: CoverageDiagnosticCode::BudgetExceeded,
-            severity: CoverageDiagnosticSeverity::Warning,
-            goal_id: None,
-            message: "coverage diagnostic budget was reached; diagnostics are incomplete"
-                .to_owned(),
-            location: None,
-        });
-        if diagnostic_limit_reached {
-            diagnostics.truncate(limits.max_diagnostics.unwrap_or(usize::MAX));
-        }
-    }
-
-    if !complete
-        && !diagnostics.iter().any(|diagnostic| {
-            matches!(
-                diagnostic.code,
-                CoverageDiagnosticCode::BudgetExceeded
-                    | CoverageDiagnosticCode::IncompleteAnalysis
-            )
-        })
-    {
-        emit(CoverageDiagnostic {
-            code: CoverageDiagnosticCode::IncompleteAnalysis,
-            severity: CoverageDiagnosticSeverity::Warning,
-            goal_id: None,
-            message: "coverage analysis did not complete".to_owned(),
-            location: None,
-        });
-    }
-
+    let (complete, diagnostics) = sink.finish();
     CoverageAnalysisResult::from_parts(complete, summary, statuses, diagnostics)
 }
 
+/// Collects diagnostics up to an optional limit and records whether the
+/// analysis stayed complete.
+struct DiagnosticSink {
+    diagnostics: Vec<CoverageDiagnostic>,
+    max: Option<usize>,
+    complete: bool,
+    limit_reached: bool,
+}
+
+impl DiagnosticSink {
+    const fn new(max: Option<usize>) -> Self {
+        Self {
+            diagnostics: Vec::new(),
+            max,
+            complete: true,
+            limit_reached: false,
+        }
+    }
+
+    fn emit(&mut self, diagnostic: CoverageDiagnostic) {
+        if self
+            .max
+            .is_some_and(|maximum| self.diagnostics.len() >= maximum)
+        {
+            self.limit_reached = true;
+            self.complete = false;
+        } else {
+            self.diagnostics.push(diagnostic);
+        }
+    }
+
+    /// Push a closing notice, dropping the last diagnostic if needed so the
+    /// list stays within its limit.
+    fn push_notice(&mut self, notice: CoverageDiagnostic) {
+        if let Some(maximum) = self.max {
+            if maximum == 0 {
+                return;
+            }
+            self.diagnostics.truncate(maximum - 1);
+        }
+        self.diagnostics.push(notice);
+    }
+
+    /// Finish collection. A partial list never looks complete: it ends with
+    /// a notice that diagnostics or the analysis were cut short.
+    fn finish(mut self) -> (bool, Vec<CoverageDiagnostic>) {
+        if self.limit_reached {
+            self.push_notice(CoverageDiagnostic {
+                code: CoverageDiagnosticCode::BudgetExceeded,
+                severity: CoverageDiagnosticSeverity::Warning,
+                goal_id: None,
+                message: "coverage diagnostic budget was reached; diagnostics are incomplete"
+                    .to_owned(),
+                location: None,
+            });
+        } else if !self.complete
+            && !self.diagnostics.iter().any(|diagnostic| {
+                matches!(
+                    diagnostic.code,
+                    CoverageDiagnosticCode::BudgetExceeded
+                        | CoverageDiagnosticCode::IncompleteAnalysis
+                )
+            })
+        {
+            self.push_notice(CoverageDiagnostic {
+                code: CoverageDiagnosticCode::IncompleteAnalysis,
+                severity: CoverageDiagnosticSeverity::Warning,
+                goal_id: None,
+                message: "coverage analysis did not complete".to_owned(),
+                location: None,
+            });
+        }
+
+        (self.complete, self.diagnostics)
+    }
+}
 // -----------------------------------------------------------------------------
 // Tests
 // -----------------------------------------------------------------------------
@@ -893,7 +914,10 @@ mod tests {
         );
 
         assert_eq!(result.status, CoverageAnalysisStatus::AllCovered);
-        assert_eq!(result.goals.get(&id("ready")), Some(&CoverageGoalStatus::Covered));
+        assert_eq!(
+            result.goals.get(&id("ready")),
+            Some(&CoverageGoalStatus::Covered)
+        );
         assert_eq!(result.summary.total_occurrences, 3);
     }
 
@@ -942,7 +966,11 @@ mod tests {
     fn incomplete_observation_makes_analysis_incomplete() {
         let result = analyze_coverage(
             &[goal("ready")],
-            &[observation("ready", CoverageObservationOutcome::Incomplete, 0)],
+            &[observation(
+                "ready",
+                CoverageObservationOutcome::Incomplete,
+                0,
+            )],
             &CoverageLimits::default(),
         );
 
@@ -974,9 +1002,10 @@ mod tests {
         );
 
         assert_eq!(result.status, CoverageAnalysisStatus::Invalid);
-        assert!(result.diagnostics.iter().any(|diagnostic| {
-            diagnostic.code == CoverageDiagnosticCode::UnknownGoal
-        }));
+        assert!(result
+            .diagnostics
+            .iter()
+            .any(|diagnostic| { diagnostic.code == CoverageDiagnosticCode::UnknownGoal }));
     }
 
     #[test]

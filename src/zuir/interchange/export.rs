@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -74,8 +73,7 @@ use std::io::{self, Write};
 use std::sync::Arc;
 
 use super::format::{
-    FormatDescriptor, FormatError, FormatId, FormatRequirement, FormatVersion,
-    InterchangeFormat,
+    FormatDescriptor, FormatError, FormatId, FormatRequirement, FormatVersion, InterchangeFormat,
 };
 
 /// Policy applied to one export operation.
@@ -130,18 +128,13 @@ pub enum ExportError {
     },
 
     /// The adapter failed for a format-specific reason.
-    Adapter {
-        id: FormatId,
-        message: String,
-    },
+    Adapter { id: FormatId, message: String },
 
     /// The destination writer failed.
     Io(io::Error),
 
     /// An adapter attempted to exceed the configured output budget.
-    OutputLimitExceeded {
-        limit: u64,
-    },
+    OutputLimitExceeded { limit: u64 },
 
     /// The byte counter could not represent the output size.
     OutputSizeOverflow,
@@ -150,10 +143,7 @@ pub enum ExportError {
 impl ExportError {
     /// Construct a format-specific adapter error.
     #[must_use]
-    pub fn adapter(
-        id: FormatId,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn adapter(id: FormatId, message: impl Into<String>) -> Self {
         Self::Adapter {
             id,
             message: message.into(),
@@ -176,11 +166,12 @@ impl fmt::Display for ExportError {
             }
             Self::Io(error) => write!(f, "export destination failed: {error}"),
             Self::OutputLimitExceeded { limit } => {
-                write!(f, "export exceeded the configured output limit of {limit} bytes")
+                write!(
+                    f,
+                    "export exceeded the configured output limit of {limit} bytes"
+                )
             }
-            Self::OutputSizeOverflow => {
-                f.write_str("export output byte count overflowed")
-            }
+            Self::OutputSizeOverflow => f.write_str("export output byte count overflowed"),
         }
     }
 }
@@ -229,6 +220,10 @@ pub trait ExportAdapter<T>: InterchangeFormat {
     /// Encode `value` into `output` using this adapter's declared format.
     ///
     /// This method must not close or flush the caller-owned writer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] when the input violates this function's preconditions.
     fn export(
         &self,
         value: &T,
@@ -288,6 +283,10 @@ impl<T> ExportRegistry<T> {
     /// The descriptor is validated before registration. Registering another
     /// adapter for the same exact ID and version is an error; callers must
     /// resolve the conflict explicitly rather than relying on insertion order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: another adapter already owns this exact format ID and version; or when `validate` fails.
     pub fn register<A>(&mut self, adapter: A) -> Result<(), ExportError>
     where
         A: ExportAdapter<T> + 'static,
@@ -295,10 +294,7 @@ impl<T> ExportRegistry<T> {
         let descriptor = adapter.descriptor();
         descriptor.validate()?;
 
-        let key = (
-            descriptor.id().clone(),
-            descriptor.version(),
-        );
+        let key = (descriptor.id().clone(), descriptor.version());
 
         if self.adapters.contains_key(&key) {
             return Err(ExportError::DuplicateAdapter {
@@ -318,6 +314,10 @@ impl<T> ExportRegistry<T> {
     /// syncing, closing, and publishing the destination.
     ///
     /// No fallback to another format or version is attempted.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportError`] in these cases: a format descriptor or requested format was invalid or unsupported; an adapter attempted to exceed the configured output budget; or when `validate` or `matches_exact` fails.
     pub fn export_to(
         &self,
         value: &T,
@@ -325,10 +325,7 @@ impl<T> ExportRegistry<T> {
         output: &mut dyn Write,
         context: &ExportContext,
     ) -> Result<u64, ExportError> {
-        let key = (
-            requirement.id().clone(),
-            requirement.version(),
-        );
+        let key = (requirement.id().clone(), requirement.version());
 
         let adapter = self.adapters.get(&key).ok_or_else(|| {
             ExportError::Format(FormatError::UnsupportedFormat {
@@ -343,21 +340,15 @@ impl<T> ExportRegistry<T> {
         descriptor.validate()?;
         requirement.matches_exact(descriptor)?;
 
-        let mut budgeted = BudgetedWriter::new(
-            output,
-            context.max_output_bytes(),
-        );
+        let mut budgeted = BudgetedWriter::new(output, context.max_output_bytes());
 
         let adapter_result = adapter.export(value, &mut budgeted, context);
 
         // Check the budget before propagating the adapter error. An adapter
         // must not turn a swallowed writer-limit error into apparent success.
-        if budgeted.exceeded {
-            return Err(ExportError::OutputLimitExceeded {
-                limit: context
-                    .max_output_bytes()
-                    .expect("exceeded is set only when a limit exists"),
-            });
+        // `exceeded` is set only when a limit exists.
+        if let (true, Some(limit)) = (budgeted.exceeded, context.max_output_bytes()) {
+            return Err(ExportError::OutputLimitExceeded { limit });
         }
 
         adapter_result?;
@@ -368,6 +359,7 @@ impl<T> ExportRegistry<T> {
     ///
     /// This is useful for tooling and diagnostics. The returned descriptors
     /// are snapshots; export requests still require an explicit requirement.
+    #[must_use]
     pub fn descriptors(&self) -> Vec<FormatDescriptor> {
         self.adapters
             .values()
@@ -433,15 +425,12 @@ impl Write for BudgetedWriter<'_> {
             )
         })?;
 
-        self.bytes_written = self
-            .bytes_written
-            .checked_add(written_u64)
-            .ok_or_else(|| {
-                io::Error::new(
-                    io::ErrorKind::InvalidData,
-                    "export output byte count overflowed",
-                )
-            })?;
+        self.bytes_written = self.bytes_written.checked_add(written_u64).ok_or_else(|| {
+            io::Error::new(
+                io::ErrorKind::InvalidData,
+                "export output byte count overflowed",
+            )
+        })?;
 
         Ok(written)
     }
@@ -468,16 +457,13 @@ mod tests {
     impl TextAdapter {
         fn new() -> Self {
             let id = FormatId::new("example.text").expect("valid format ID");
-            let capability =
-                CapabilityId::new("semantics.text").expect("valid capability");
+            let capability = CapabilityId::new("semantics.text").expect("valid capability");
 
             let mut capabilities = FormatCapabilities::new();
             capabilities.insert(capability);
 
             let descriptor = FormatDescriptor::new(id, FORMAT_VERSION)
-                .with_capability(
-                    CapabilityId::new("semantics.text").expect("valid capability"),
-                );
+                .with_capability(CapabilityId::new("semantics.text").expect("valid capability"));
 
             let _ = capabilities;
 
@@ -522,15 +508,15 @@ mod tests {
             FormatId::new("example.text").expect("valid format ID"),
             FORMAT_VERSION,
         )
-        .requiring(
-            CapabilityId::new("semantics.text").expect("valid capability"),
-        )
+        .requiring(CapabilityId::new("semantics.text").expect("valid capability"))
     }
 
     #[test]
     fn exports_with_an_exact_registered_format() {
         let mut registry = ExportRegistry::<String>::new();
-        registry.register(TextAdapter::new()).expect("register adapter");
+        registry
+            .register(TextAdapter::new())
+            .expect("register adapter");
 
         let mut output = Vec::new();
         let written = registry
@@ -549,7 +535,9 @@ mod tests {
     #[test]
     fn rejects_duplicate_format_and_version() {
         let mut registry = ExportRegistry::<String>::new();
-        registry.register(TextAdapter::new()).expect("first registration");
+        registry
+            .register(TextAdapter::new())
+            .expect("first registration");
 
         assert!(matches!(
             registry.register(TextAdapter::new()),
@@ -561,7 +549,9 @@ mod tests {
     #[test]
     fn rejects_unknown_versions_without_fallback() {
         let mut registry = ExportRegistry::<String>::new();
-        registry.register(TextAdapter::new()).expect("register adapter");
+        registry
+            .register(TextAdapter::new())
+            .expect("register adapter");
 
         let other_version = FormatRequirement::new(
             FormatId::new("example.text").expect("valid format ID"),
@@ -584,7 +574,9 @@ mod tests {
     #[test]
     fn enforces_configured_output_budget() {
         let mut registry = ExportRegistry::<String>::new();
-        registry.register(TextAdapter::new()).expect("register adapter");
+        registry
+            .register(TextAdapter::new())
+            .expect("register adapter");
 
         let mut output = Vec::new();
         let result = registry.export_to(
@@ -625,7 +617,9 @@ mod tests {
     #[test]
     fn reports_registered_descriptors_deterministically() {
         let mut registry = ExportRegistry::<String>::new();
-        registry.register(TextAdapter::new()).expect("register adapter");
+        registry
+            .register(TextAdapter::new())
+            .expect("register adapter");
 
         let descriptors = registry.descriptors();
         assert_eq!(descriptors.len(), 1);

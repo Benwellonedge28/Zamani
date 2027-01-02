@@ -767,6 +767,12 @@
  *
  * The spelling is not hard-coded here.
  */
+parser grammar Neural;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 neuralConstruct
     : neuralDeclaration
     | neuralComponent
@@ -978,7 +984,7 @@ neuralConnection
  * operators rather than introducing neural-specific lexical tokens.
  */
 neuralConnectionOperator
-    : ARROW
+    : THIN_ARROW
     ;
 
 
@@ -1776,7 +1782,7 @@ neuralSource
  */
 neuralEdge
     : neuralSource
-      ARROW
+      THIN_ARROW
       neuralTarget
     ;
 

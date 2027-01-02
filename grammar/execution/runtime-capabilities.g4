@@ -1183,7 +1183,7 @@ runtimeCapabilityArgumentList
 runtimeCapabilityRequirement
     : REQUIRES
       runtimeCapabilitySpec
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1199,7 +1199,7 @@ runtimeCapabilityRequirement
 runtimeCapabilityPreference
     : PREFER
       runtimeCapabilitySpec
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1215,7 +1215,7 @@ runtimeCapabilityPreference
 runtimeCapabilityHint
     : HINT
       runtimeCapabilitySpec
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1231,7 +1231,7 @@ runtimeCapabilityHint
 runtimeCapabilityConstraint
     : CONSTRAINT
       runtimeCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1255,7 +1255,7 @@ runtimeCapabilityAvailability
     : AVAILABILITY
       runtimeCapabilitySpec
       runtimeCapabilityAvailabilityBody?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1277,7 +1277,7 @@ runtimeCapabilityAvailabilityBody
 runtimeCapabilityAssertion
     : ASSERT
       runtimeCapabilityPredicate
-      SEMI
+      SEMICOLON
     ;
 
 

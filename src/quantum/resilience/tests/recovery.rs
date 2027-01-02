@@ -8,22 +8,24 @@
 //!
 //! This test module verifies the contract between:
 //!
-//!     planning
-//!         |
-//!         v
-//!     RecoveryPlan
-//!         |
-//!         v
-//!     RecoveryOrchestrator
-//!         |
-//!         +--> ownership
-//!         +--> environment
-//!         +--> recovery executor
-//!         +--> verification
-//!         +--> telemetry/event sink
-//!         |
-//!         v
-//!     RecoveryReport
+//! ```text
+//! planning
+//!     |
+//!     v
+//! RecoveryPlan
+//!     |
+//!     v
+//! RecoveryOrchestrator
+//!     |
+//!     +--> ownership
+//!     +--> environment
+//!     +--> recovery executor
+//!     +--> verification
+//!     +--> telemetry/event sink
+//!     |
+//!     v
+//! RecoveryReport
+//! ```
 //!
 //! The tests intentionally use deterministic in-memory implementations.
 //! They do not model a particular QPU, provider, topology, qubit count,
@@ -51,7 +53,7 @@
 //!
 //! 9. Ownership is released after execution.
 //!
-//! 10. Action execution is delegated to RecoveryExecutor.
+//! 10. Action execution is delegated to `RecoveryExecutor`.
 //!
 //! 11. Action preconditions are checked immediately before execution.
 //!
@@ -93,7 +95,7 @@
 //!
 //! 30. Canonical quantum identity remains owned by the canonical IR.
 //!
-//! 31. No resilience-local QubitId is introduced.
+//! 31. No resilience-local `QubitId` is introduced.
 //!
 //! 32. Identical inputs and deterministic dependencies produce identical
 //!     recovery behavior.
@@ -121,14 +123,16 @@
 //!
 //! These tests deliberately avoid:
 //!
-//!     MAX_QUBITS
-//!     MAX_DEVICES
-//!     MAX_BACKENDS
-//!     MAX_ACTIONS
-//!     MAX_RETRIES
-//!     fixed physical qubit IDs
-//!     provider names
-//!     fixed topology sizes
+//! ```text
+//! MAX_QUBITS
+//! MAX_DEVICES
+//! MAX_BACKENDS
+//! MAX_ACTIONS
+//! MAX_RETRIES
+//! fixed physical qubit IDs
+//! provider names
+//! fixed topology sizes
+//! ```
 //!
 //! Any finite number appearing in a test is a test input or an explicit
 //! caller-supplied execution budget. It is never an architectural limit.
@@ -146,7 +150,9 @@
 //! If future recovery tests need explicit quantum-resource identity, the
 //! canonical type MUST be used:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! This file intentionally does not define another qubit identifier.
 //!
@@ -173,42 +179,18 @@ use std::sync::{Arc, Mutex};
 
 use crate::quantum::resilience::errors::ResilienceError;
 use crate::quantum::resilience::planning::action::{
-    ActionId,
-    ActionKind,
-    ActionReason,
-    ActionScope,
-    RecoveryAction,
+    ActionId, ActionKind, ActionReason, ActionScope, RecoveryAction,
 };
-use crate::quantum::resilience::planning::cost::RecoveryCost;
+use crate::quantum::resilience::planning::cost::PlanCost;
 use crate::quantum::resilience::planning::plan::{
-    IncidentRef,
-    PlanId,
-    PlanProvenance,
-    PlanState,
-    PlanValidity,
-    RecoveryPlan,
-    RecoveryPlanBuilder,
-    SnapshotRef,
-    VerificationRequirements,
+    IncidentRef, PlanId, PlanProvenance, PlanState, PlanValidity, RecoveryPlan,
+    RecoveryPlanBuilder, SnapshotRef, VerificationRequirements,
 };
 use crate::quantum::resilience::recovery::recoverer::{
-    ActionOutcome,
-    ExecutionId,
-    NoopRecoveryEventSink,
-    PlanFreshness,
-    RecoveryEnvironment,
-    RecoveryEvent,
-    RecoveryEventSink,
-    RecoveryExecutor,
-    RecoveryLimits,
-    RecoveryOperationId,
-    RecoveryOrchestrator,
-    RecoveryOutcome,
-    RecoveryOwnership,
-    RecoveryReport,
-    RecoveryState,
-    RecoveryVerifier,
-    VerificationOutcome,
+    ActionOutcome, ExecutionId, NoopRecoveryEventSink, PlanFreshness, RecoveryEnvironment,
+    RecoveryEvent, RecoveryEventSink, RecoveryExecutor, RecoveryLimits, RecoveryOperationId,
+    RecoveryOrchestrator, RecoveryOutcome, RecoveryOwnership, RecoveryReport, RecoveryState,
+    RecoveryVerifier, VerificationOutcome,
 };
 
 // ============================================================================
@@ -357,10 +339,7 @@ impl RecoveryOwnership for TestOwnership {
         Ok(TestOwnershipHandle)
     }
 
-    fn release(
-        &self,
-        _handle: &Self::Handle,
-    ) -> Result<(), ResilienceError> {
+    fn release(&self, _handle: &Self::Handle) -> Result<(), ResilienceError> {
         self.log.push(TestOperation::ReleaseOwnership);
 
         if self.fail_release {
@@ -420,10 +399,7 @@ impl TestEnvironment {
         }
     }
 
-    fn becomes_stale_after(
-        log: Arc<TestOperationLog>,
-        successful_checks: u64,
-    ) -> Self {
+    fn becomes_stale_after(log: Arc<TestOperationLog>, successful_checks: u64) -> Self {
         Self {
             log,
             freshness: FreshnessMode::Fresh,
@@ -466,9 +442,7 @@ impl RecoveryEnvironment for TestEnvironment {
         match self.freshness {
             FreshnessMode::Fresh => Ok(PlanFreshness::Fresh),
 
-            FreshnessMode::Stale => Ok(PlanFreshness::Stale(Arc::from(
-                "test plan is stale",
-            ))),
+            FreshnessMode::Stale => Ok(PlanFreshness::Stale(Arc::from("test plan is stale"))),
 
             FreshnessMode::Unknown => Ok(PlanFreshness::Unknown(Arc::from(
                 "test freshness is unknown",
@@ -490,8 +464,7 @@ impl RecoveryEnvironment for TestEnvironment {
         _execution_id: &ExecutionId,
         action: &RecoveryAction,
     ) -> Result<(), ResilienceError> {
-        self.log
-            .push(TestOperation::ValidateAction(action.kind()));
+        self.log.push(TestOperation::ValidateAction(action.kind()));
 
         Ok(())
     }
@@ -529,10 +502,7 @@ struct TestExecutor {
 }
 
 impl TestExecutor {
-    fn new(
-        log: Arc<TestOperationLog>,
-        mode: ExecutorMode,
-    ) -> Self {
+    fn new(log: Arc<TestOperationLog>, mode: ExecutorMode) -> Self {
         Self { log, mode }
     }
 }
@@ -548,35 +518,25 @@ impl RecoveryExecutor for TestExecutor {
         match self.mode {
             ExecutorMode::Applied => Ok(ActionOutcome::Applied),
 
-            ExecutorMode::AppliedDegraded => {
-                Ok(ActionOutcome::AppliedDegraded)
-            }
+            ExecutorMode::AppliedDegraded => Ok(ActionOutcome::AppliedDegraded),
 
-            ExecutorMode::PreconditionsFailed => {
-                Ok(ActionOutcome::PreconditionsFailed(Arc::from(
-                    "test action precondition failure",
-                )))
-            }
-
-            ExecutorMode::FailedRecoverable => {
-                Ok(ActionOutcome::FailedRecoverable(Arc::from(
-                    "test recoverable action failure",
-                )))
-            }
-
-            ExecutorMode::FailedFatal => {
-                Ok(ActionOutcome::FailedFatal(Arc::from(
-                    "test fatal action failure",
-                )))
-            }
-
-            ExecutorMode::Skipped => Ok(ActionOutcome::Skipped(Arc::from(
-                "test action was skipped",
+            ExecutorMode::PreconditionsFailed => Ok(ActionOutcome::PreconditionsFailed(Arc::from(
+                "test action precondition failure",
             ))),
 
-            ExecutorMode::Error => Err(ResilienceError::invalid_argument(
-                "test executor failure",
-            )),
+            ExecutorMode::FailedRecoverable => Ok(ActionOutcome::FailedRecoverable(Arc::from(
+                "test recoverable action failure",
+            ))),
+
+            ExecutorMode::FailedFatal => Ok(ActionOutcome::FailedFatal(Arc::from(
+                "test fatal action failure",
+            ))),
+
+            ExecutorMode::Skipped => {
+                Ok(ActionOutcome::Skipped(Arc::from("test action was skipped")))
+            }
+
+            ExecutorMode::Error => Err(ResilienceError::invalid_argument("test executor failure")),
         }
     }
 }
@@ -601,10 +561,7 @@ struct TestVerifier {
 }
 
 impl TestVerifier {
-    fn new(
-        log: Arc<TestOperationLog>,
-        mode: VerifierMode,
-    ) -> Self {
+    fn new(log: Arc<TestOperationLog>, mode: VerifierMode) -> Self {
         Self { log, mode }
     }
 }
@@ -620,27 +577,19 @@ impl RecoveryVerifier for TestVerifier {
         match self.mode {
             VerifierMode::Accepted => Ok(VerificationOutcome::Accepted),
 
-            VerifierMode::AcceptedDegraded => {
-                Ok(VerificationOutcome::AcceptedDegraded)
-            }
+            VerifierMode::AcceptedDegraded => Ok(VerificationOutcome::AcceptedDegraded),
 
-            VerifierMode::NeedsReplan => {
-                Ok(VerificationOutcome::NeedsReplan(Arc::from(
-                    "test verification requires replanning",
-                )))
-            }
+            VerifierMode::NeedsReplan => Ok(VerificationOutcome::NeedsReplan(Arc::from(
+                "test verification requires replanning",
+            ))),
 
-            VerifierMode::Rejected => {
-                Ok(VerificationOutcome::Rejected(Arc::from(
-                    "test semantic verification rejected the result",
-                )))
-            }
+            VerifierMode::Rejected => Ok(VerificationOutcome::Rejected(Arc::from(
+                "test semantic verification rejected the result",
+            ))),
 
-            VerifierMode::Failed => {
-                Ok(VerificationOutcome::Failed(Arc::from(
-                    "test verifier failed",
-                )))
-            }
+            VerifierMode::Failed => Ok(VerificationOutcome::Failed(Arc::from(
+                "test verifier failed",
+            ))),
         }
     }
 }
@@ -650,18 +599,15 @@ impl RecoveryVerifier for TestVerifier {
 // ============================================================================
 
 fn operation_id() -> RecoveryOperationId {
-    RecoveryOperationId::new(OPERATION_ID)
-        .expect("test operation identity must be valid")
+    RecoveryOperationId::new(OPERATION_ID).expect("test operation identity must be valid")
 }
 
 fn execution_id() -> ExecutionId {
-    ExecutionId::new(EXECUTION_ID)
-        .expect("test execution identity must be valid")
+    ExecutionId::new(EXECUTION_ID).expect("test execution identity must be valid")
 }
 
 fn action_id(value: u64) -> ActionId {
-    ActionId::new(value)
-        .expect("test action ID must be valid")
+    ActionId::new(value).expect("test action ID must be valid")
 }
 
 fn retry_action(value: u64) -> RecoveryAction {
@@ -684,28 +630,19 @@ fn restart_action(value: u64) -> RecoveryAction {
 
 fn base_plan_builder() -> RecoveryPlanBuilder {
     let capability_snapshot =
-        SnapshotRef::new(CAPABILITY_SNAPSHOT_ID)
-            .expect("capability snapshot must be valid");
+        SnapshotRef::new(CAPABILITY_SNAPSHOT_ID).expect("capability snapshot must be valid");
 
-    let provenance =
-        PlanProvenance::new(capability_snapshot, PLANNER_ID)
-            .expect("test provenance must be valid");
+    let provenance = PlanProvenance::new(capability_snapshot, PLANNER_ID)
+        .expect("test provenance must be valid");
 
     RecoveryPlanBuilder::new()
-        .plan_id(
-            PlanId::new(PLAN_ID)
-                .expect("test plan ID must be valid"),
-        )
-        .incident(
-            IncidentRef::new(INCIDENT_ID)
-                .expect("test incident ID must be valid"),
-        )
+        .plan_id(PlanId::new(PLAN_ID).expect("test plan ID must be valid"))
+        .incident(IncidentRef::new(INCIDENT_ID).expect("test incident ID must be valid"))
         .state_snapshot(
-            SnapshotRef::new(STATE_SNAPSHOT_ID)
-                .expect("test state snapshot must be valid"),
+            SnapshotRef::new(STATE_SNAPSHOT_ID).expect("test state snapshot must be valid"),
         )
         .provenance(provenance)
-        .cost(RecoveryCost::default())
+        .cost(PlanCost::default())
         .verification(VerificationRequirements::strict())
         .state(PlanState::Validated)
         .validity(PlanValidity::Valid)
@@ -731,12 +668,7 @@ fn plan_with_actions(actions: Vec<RecoveryAction>) -> RecoveryPlan {
 }
 
 fn limits_for_actions(max_actions: u64) -> RecoveryLimits {
-    RecoveryLimits::new(
-        max_actions,
-        max_actions,
-        max_actions,
-        false,
-    )
+    RecoveryLimits::new(max_actions, max_actions, max_actions, false)
 }
 
 fn orchestrator<'a, O, E, X, V, S>(
@@ -781,14 +713,7 @@ fn successful_orchestrator<'a>(
     TestVerifier,
     TestEventLog,
 > {
-    orchestrator(
-        ownership,
-        environment,
-        executor,
-        verifier,
-        events,
-        limits,
-    )
+    orchestrator(ownership, environment, executor, verifier, events, limits)
 }
 
 // ============================================================================
@@ -797,11 +722,9 @@ fn successful_orchestrator<'a>(
 
 #[test]
 fn recovery_operation_id_is_deterministic_and_non_empty() {
-    let first = RecoveryOperationId::new(OPERATION_ID)
-        .expect("valid operation identity");
+    let first = RecoveryOperationId::new(OPERATION_ID).expect("valid operation identity");
 
-    let second = RecoveryOperationId::new(OPERATION_ID)
-        .expect("valid operation identity");
+    let second = RecoveryOperationId::new(OPERATION_ID).expect("valid operation identity");
 
     assert_eq!(first, second);
     assert_eq!(first.as_str(), OPERATION_ID);
@@ -818,13 +741,9 @@ fn empty_recovery_operation_id_is_rejected() {
 
 #[test]
 fn execution_id_is_deterministic_and_non_empty() {
-    let first =
-        ExecutionId::new(EXECUTION_ID)
-            .expect("valid execution identity");
+    let first = ExecutionId::new(EXECUTION_ID).expect("valid execution identity");
 
-    let second =
-        ExecutionId::new(EXECUTION_ID)
-            .expect("valid execution identity");
+    let second = ExecutionId::new(EXECUTION_ID).expect("valid execution identity");
 
     assert_eq!(first, second);
     assert_eq!(first.as_str(), EXECUTION_ID);
@@ -855,12 +774,7 @@ fn recovery_limits_are_explicit_caller_supplied_budgets() {
 #[test]
 fn recovery_limits_do_not_encode_machine_size() {
     let tiny = RecoveryLimits::new(1, 1, 1, false);
-    let large = RecoveryLimits::new(
-        u64::MAX,
-        u64::MAX,
-        u64::MAX,
-        false,
-    );
+    let large = RecoveryLimits::new(u64::MAX, u64::MAX, u64::MAX, false);
 
     assert_eq!(tiny.max_actions(), 1);
     assert_eq!(large.max_actions(), u64::MAX);
@@ -895,10 +809,7 @@ fn plan_action_order_is_preserved() {
     let first = retry_action(1);
     let second = restart_action(2);
 
-    let plan = plan_with_actions(vec![
-        first.clone(),
-        second.clone(),
-    ]);
+    let plan = plan_with_actions(vec![first.clone(), second.clone()]);
 
     assert_eq!(plan.action_count(), 2);
     assert_eq!(plan.actions()[0], first);
@@ -930,10 +841,8 @@ fn successful_recovery_executes_and_verifies() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -948,22 +857,12 @@ fn successful_recovery_executes_and_verifies() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("successful recovery must return a report");
 
-    assert_eq!(
-        report.outcome(),
-        &RecoveryOutcome::Accepted
-    );
+    assert_eq!(report.outcome(), &RecoveryOutcome::Accepted);
 
-    assert_eq!(
-        report.state(),
-        RecoveryState::Accepted
-    );
+    assert_eq!(report.state(), RecoveryState::Accepted);
 
     assert!(report.outcome().is_accepted());
     assert_eq!(report.actions_attempted(), 1);
@@ -982,19 +881,12 @@ fn successful_recovery_executes_and_verifies() {
 
     let acquire_index = operations
         .iter()
-        .position(|item| {
-            matches!(item, TestOperation::AcquireOwnership)
-        })
+        .position(|item| matches!(item, TestOperation::AcquireOwnership))
         .expect("ownership acquisition must occur");
 
     let execute_index = operations
         .iter()
-        .position(|item| {
-            matches!(
-                item,
-                TestOperation::Execute(ActionKind::Retry)
-            )
-        })
+        .position(|item| matches!(item, TestOperation::Execute(ActionKind::Retry)))
         .expect("action execution must occur");
 
     let verify_index = operations
@@ -1017,10 +909,8 @@ fn successful_recovery_emits_deterministic_event_sequence() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1035,27 +925,16 @@ fn successful_recovery_emits_deterministic_event_sequence() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
     let emitted = events.snapshot();
 
     assert_eq!(emitted, report.events());
 
-    assert!(
-        matches!(emitted.first(), Some(RecoveryEvent::Started))
-    );
+    assert!(matches!(emitted.first(), Some(RecoveryEvent::Started)));
 
-    assert!(
-        matches!(
-            emitted.last(),
-            Some(RecoveryEvent::Completed)
-        )
-    );
+    assert!(matches!(emitted.last(), Some(RecoveryEvent::Completed)));
 }
 
 #[test]
@@ -1065,10 +944,8 @@ fn repeated_deterministic_recovery_produces_identical_reports() {
 
         let ownership = TestOwnership::new(log.clone());
         let environment = TestEnvironment::fresh(log.clone());
-        let executor =
-            TestExecutor::new(log.clone(), ExecutorMode::Applied);
-        let verifier =
-            TestVerifier::new(log.clone(), VerifierMode::Accepted);
+        let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+        let verifier = TestVerifier::new(log, VerifierMode::Accepted);
         let events = TestEventLog::default();
 
         let plan = plan_with_action(retry_action(1));
@@ -1083,11 +960,7 @@ fn repeated_deterministic_recovery_produces_identical_reports() {
         );
 
         runner
-            .recover(
-                operation_id(),
-                execution_id(),
-                &plan,
-            )
+            .recover(operation_id(), execution_id(), &plan)
             .expect("deterministic recovery must succeed")
     }
 
@@ -1107,10 +980,8 @@ fn stale_plan_is_rejected_before_containment_and_execution() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::stale(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1124,42 +995,23 @@ fn stale_plan_is_rejected_before_containment_and_execution() {
         limits_for_actions(1),
     );
 
-    let result = runner.recover(
-        operation_id(),
-        execution_id(),
-        &plan,
-    );
+    let result = runner.recover(operation_id(), execution_id(), &plan);
 
-    assert!(
-        result.is_err(),
-        "stale plans must not be executed"
-    );
+    assert!(result.is_err(), "stale plans must not be executed");
 
     let operations = log.snapshot();
 
-    assert!(
-        !operations
-            .iter()
-            .any(|item| matches!(item, TestOperation::Contain))
-    );
+    assert!(!operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::Contain)));
 
-    assert!(
-        !operations
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::AcquireOwnership
-            ))
-    );
+    assert!(!operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::AcquireOwnership)));
 
-    assert!(
-        !operations
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(_)
-            ))
-    );
+    assert!(!operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(_))));
 }
 
 #[test]
@@ -1168,10 +1020,8 @@ fn unknown_plan_freshness_is_not_treated_as_fresh() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::unknown(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1187,25 +1037,16 @@ fn unknown_plan_freshness_is_not_treated_as_fresh() {
 
     assert!(
         runner
-            .recover(
-                operation_id(),
-                execution_id(),
-                &plan,
-            )
+            .recover(operation_id(), execution_id(), &plan,)
             .is_err(),
         "unknown freshness must fail closed"
     );
 
     let operations = log.snapshot();
 
-    assert!(
-        !operations
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(_)
-            ))
-    );
+    assert!(!operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(_))));
 }
 
 #[test]
@@ -1216,21 +1057,15 @@ fn plan_staleness_during_execution_stops_future_actions() {
 
     // The first freshness check validates the plan.
     // The next check occurs before the first action and makes the plan stale.
-    let environment =
-        TestEnvironment::becomes_stale_after(log.clone(), 2);
+    let environment = TestEnvironment::becomes_stale_after(log.clone(), 1);
 
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
-    let plan = plan_with_actions(vec![
-        retry_action(1),
-        restart_action(2),
-    ]);
+    let plan = plan_with_actions(vec![retry_action(1), restart_action(2)]);
 
     let runner = successful_orchestrator(
         &ownership,
@@ -1241,11 +1076,7 @@ fn plan_staleness_during_execution_stops_future_actions() {
         limits_for_actions(2),
     );
 
-    let result = runner.recover(
-        operation_id(),
-        execution_id(),
-        &plan,
-    );
+    let result = runner.recover(operation_id(), execution_id(), &plan);
 
     assert!(
         result.is_err(),
@@ -1256,16 +1087,10 @@ fn plan_staleness_during_execution_stops_future_actions() {
 
     let executed_actions = operations
         .iter()
-        .filter(|operation| {
-            matches!(operation, TestOperation::Execute(_))
-        })
+        .filter(|operation| matches!(operation, TestOperation::Execute(_)))
         .count();
 
-    assert_eq!(
-        executed_actions,
-        0,
-        "stale plan must not execute an action"
-    );
+    assert_eq!(executed_actions, 0, "stale plan must not execute an action");
 }
 
 // ============================================================================
@@ -1276,16 +1101,13 @@ fn plan_staleness_during_execution_stops_future_actions() {
 fn ownership_acquisition_failure_prevents_execution() {
     let log = Arc::new(TestOperationLog::default());
 
-    let ownership =
-        TestOwnership::failing_acquire(log.clone());
+    let ownership = TestOwnership::failing_acquire(log.clone());
 
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1300,11 +1122,7 @@ fn ownership_acquisition_failure_prevents_execution() {
         limits_for_actions(1),
     );
 
-    let result = runner.recover(
-        operation_id(),
-        execution_id(),
-        &plan,
-    );
+    let result = runner.recover(operation_id(), execution_id(), &plan);
 
     assert!(
         result.is_err(),
@@ -1313,14 +1131,9 @@ fn ownership_acquisition_failure_prevents_execution() {
 
     let operations = log.snapshot();
 
-    assert!(
-        !operations
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(_)
-            ))
-    );
+    assert!(!operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(_))));
 }
 
 #[test]
@@ -1329,10 +1142,8 @@ fn ownership_is_released_after_successful_execution() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1346,28 +1157,20 @@ fn ownership_is_released_after_successful_execution() {
         limits_for_actions(1),
     );
 
-    runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+    let _ = runner
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
     let operations = log.snapshot();
 
     let acquire_index = operations
         .iter()
-        .position(|item| {
-            matches!(item, TestOperation::AcquireOwnership)
-        })
+        .position(|item| matches!(item, TestOperation::AcquireOwnership))
         .expect("ownership acquisition must be recorded");
 
     let release_index = operations
         .iter()
-        .position(|item| {
-            matches!(item, TestOperation::ReleaseOwnership)
-        })
+        .position(|item| matches!(item, TestOperation::ReleaseOwnership))
         .expect("ownership release must be recorded");
 
     assert!(acquire_index < release_index);
@@ -1383,10 +1186,8 @@ fn retry_action_is_delegated_to_executor() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1400,22 +1201,14 @@ fn retry_action_is_delegated_to_executor() {
         limits_for_actions(1),
     );
 
-    runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+    let _ = runner
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
-    assert!(
-        log.snapshot()
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(ActionKind::Retry)
-            ))
-    );
+    assert!(log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(ActionKind::Retry))));
 }
 
 #[test]
@@ -1424,10 +1217,8 @@ fn restart_action_is_delegated_to_executor() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(restart_action(1));
@@ -1441,22 +1232,14 @@ fn restart_action_is_delegated_to_executor() {
         limits_for_actions(1),
     );
 
-    runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+    let _ = runner
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
-    assert!(
-        log.snapshot()
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(ActionKind::Restart)
-            ))
-    );
+    assert!(log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(ActionKind::Restart))));
 }
 
 #[test]
@@ -1465,10 +1248,8 @@ fn action_preconditions_are_validated_before_execution() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1482,34 +1263,20 @@ fn action_preconditions_are_validated_before_execution() {
         limits_for_actions(1),
     );
 
-    runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+    let _ = runner
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
     let operations = log.snapshot();
 
     let validate_index = operations
         .iter()
-        .position(|item| {
-            matches!(
-                item,
-                TestOperation::ValidateAction(ActionKind::Retry)
-            )
-        })
+        .position(|item| matches!(item, TestOperation::ValidateAction(ActionKind::Retry)))
         .expect("action validation must occur");
 
     let execute_index = operations
         .iter()
-        .position(|item| {
-            matches!(
-                item,
-                TestOperation::Execute(ActionKind::Retry)
-            )
-        })
+        .position(|item| matches!(item, TestOperation::Execute(ActionKind::Retry)))
         .expect("action execution must occur");
 
     assert!(validate_index < execute_index);
@@ -1526,14 +1293,9 @@ fn precondition_failure_requests_replanning() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(
-            log.clone(),
-            ExecutorMode::PreconditionsFailed,
-        );
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::PreconditionsFailed);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1549,22 +1311,86 @@ fn precondition_failure_requests_replanning() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("precondition failure is a structured outcome");
 
     assert!(report.outcome().requires_replanning());
 
-    assert!(matches!(
-        report.outcome(),
-        RecoveryOutcome::NeedsReplan(_)
-    ));
+    assert!(matches!(report.outcome(), RecoveryOutcome::NeedsReplan(_)));
 
     assert_eq!(report.actions_attempted(), 1);
     assert_eq!(report.actions_failed(), 1);
+}
+
+#[test]
+fn skipped_action_requests_replanning() {
+    let log = Arc::new(TestOperationLog::default());
+
+    let ownership = TestOwnership::new(log.clone());
+    let environment = TestEnvironment::fresh(log.clone());
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Skipped);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let events = TestEventLog::default();
+
+    let plan = plan_with_action(retry_action(1));
+
+    let runner = successful_orchestrator(
+        &ownership,
+        &environment,
+        &executor,
+        &verifier,
+        &events,
+        limits_for_actions(1),
+    );
+
+    let report = runner
+        .recover(operation_id(), execution_id(), &plan)
+        .expect("a skipped action is a structured outcome");
+
+    // A skipped action did nothing, so it must never read as recovery.
+    assert!(matches!(report.outcome(), RecoveryOutcome::NeedsReplan(_)));
+    assert_eq!(report.actions_attempted(), 1);
+    assert_eq!(report.actions_succeeded(), 0);
+    assert_eq!(report.actions_failed(), 1);
+
+    // Nothing was applied, so nothing is verified.
+    assert!(!log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Verify)));
+}
+
+#[test]
+fn ownership_release_failure_is_reported_after_successful_execution() {
+    let log = Arc::new(TestOperationLog::default());
+
+    let ownership = TestOwnership::failing_release(log.clone());
+    let environment = TestEnvironment::fresh(log.clone());
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let events = TestEventLog::default();
+
+    let plan = plan_with_action(retry_action(1));
+
+    let runner = successful_orchestrator(
+        &ownership,
+        &environment,
+        &executor,
+        &verifier,
+        &events,
+        limits_for_actions(1),
+    );
+
+    // A lock that could not be released must not be hidden behind a
+    // successful recovery report.
+    assert!(runner
+        .recover(operation_id(), execution_id(), &plan)
+        .is_err());
+
+    let operations = log.snapshot();
+    assert!(operations
+        .iter()
+        .any(|item| matches!(item, TestOperation::ReleaseOwnership)));
 }
 
 #[test]
@@ -1574,14 +1400,9 @@ fn recoverable_action_failure_requests_replanning() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(
-            log.clone(),
-            ExecutorMode::FailedRecoverable,
-        );
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::FailedRecoverable);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1597,11 +1418,7 @@ fn recoverable_action_failure_requests_replanning() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recoverable failure is a structured outcome");
 
     assert!(report.outcome().requires_replanning());
@@ -1625,11 +1442,9 @@ fn fatal_action_failure_escalates() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::FailedFatal);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::FailedFatal);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1645,31 +1460,23 @@ fn fatal_action_failure_escalates() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("fatal failure must produce structured escalation");
 
     assert!(report.outcome().requires_escalation());
 
-    assert_eq!(
-        report.state(),
-        RecoveryState::Escalated
-    );
+    assert_eq!(report.state(), RecoveryState::Escalated);
 
     assert_eq!(report.actions_attempted(), 1);
     assert_eq!(report.actions_failed(), 1);
 
-    assert!(
-        !report.outcome().is_accepted()
-    );
+    assert!(!report.outcome().is_accepted());
 
     assert!(
-        !report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::Completed)
-        }),
+        !report
+            .events()
+            .iter()
+            .any(|event| { matches!(event, RecoveryEvent::Completed) }),
         "failed recovery must not emit successful completion"
     );
 }
@@ -1681,11 +1488,9 @@ fn executor_error_escalates_without_false_success() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Error);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Error);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1701,11 +1506,7 @@ fn executor_error_escalates_without_false_success() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("executor error should become structured escalation");
 
     assert!(report.outcome().requires_escalation());
@@ -1722,10 +1523,8 @@ fn accepted_result_requires_verification() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1740,23 +1539,15 @@ fn accepted_result_requires_verification() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("verified recovery must succeed");
 
-    assert!(
-        log.snapshot()
-            .iter()
-            .any(|item| matches!(item, TestOperation::Verify))
-    );
+    assert!(log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Verify)));
 
-    assert_eq!(
-        report.outcome(),
-        &RecoveryOutcome::Accepted
-    );
+    assert_eq!(report.outcome(), &RecoveryOutcome::Accepted);
 }
 
 #[test]
@@ -1765,13 +1556,8 @@ fn verification_can_accept_explicit_degradation() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(
-            log.clone(),
-            VerifierMode::AcceptedDegraded,
-        );
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log, VerifierMode::AcceptedDegraded);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -1786,23 +1572,13 @@ fn verification_can_accept_explicit_degradation() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("degraded verified recovery must succeed");
 
-    assert_eq!(
-        report.outcome(),
-        &RecoveryOutcome::Degraded
-    );
+    assert_eq!(report.outcome(), &RecoveryOutcome::Degraded);
 
     assert!(report.outcome().is_accepted());
-    assert_eq!(
-        report.state(),
-        RecoveryState::Degraded
-    );
+    assert_eq!(report.state(), RecoveryState::Degraded);
 }
 
 #[test]
@@ -1811,14 +1587,9 @@ fn verification_replanning_is_not_acceptance() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(
-            log.clone(),
-            VerifierMode::NeedsReplan,
-        );
+    let verifier = TestVerifier::new(log, VerifierMode::NeedsReplan);
 
     let events = TestEventLog::default();
 
@@ -1834,26 +1605,18 @@ fn verification_replanning_is_not_acceptance() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("replanning is a structured verification outcome");
 
     assert!(report.outcome().requires_replanning());
     assert!(!report.outcome().is_accepted());
 
-    assert_eq!(
-        report.state(),
-        RecoveryState::NeedsReplan
-    );
+    assert_eq!(report.state(), RecoveryState::NeedsReplan);
 
-    assert!(
-        report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::Replanning(_))
-        })
-    );
+    assert!(report
+        .events()
+        .iter()
+        .any(|event| { matches!(event, RecoveryEvent::Replanning(_)) }));
 }
 
 #[test]
@@ -1862,14 +1625,9 @@ fn verification_rejection_is_not_acceptance() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(
-            log.clone(),
-            VerifierMode::Rejected,
-        );
+    let verifier = TestVerifier::new(log, VerifierMode::Rejected);
 
     let events = TestEventLog::default();
 
@@ -1885,29 +1643,18 @@ fn verification_rejection_is_not_acceptance() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("verification rejection is a structured outcome");
 
-    assert!(matches!(
-        report.outcome(),
-        RecoveryOutcome::Rejected(_)
-    ));
+    assert!(matches!(report.outcome(), RecoveryOutcome::Rejected(_)));
 
     assert!(!report.outcome().is_accepted());
-    assert_eq!(
-        report.state(),
-        RecoveryState::Rejected
-    );
+    assert_eq!(report.state(), RecoveryState::Rejected);
 
-    assert!(
-        report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::Rejected(_))
-        })
-    );
+    assert!(report
+        .events()
+        .iter()
+        .any(|event| { matches!(event, RecoveryEvent::Rejected(_)) }));
 }
 
 #[test]
@@ -1916,14 +1663,9 @@ fn verification_failure_escalates() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(
-            log.clone(),
-            VerifierMode::Failed,
-        );
+    let verifier = TestVerifier::new(log, VerifierMode::Failed);
 
     let events = TestEventLog::default();
 
@@ -1939,25 +1681,17 @@ fn verification_failure_escalates() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("verification failure is a structured escalation");
 
     assert!(report.outcome().requires_escalation());
-    assert_eq!(
-        report.state(),
-        RecoveryState::Escalated
-    );
+    assert_eq!(report.state(), RecoveryState::Escalated);
     assert!(!report.outcome().is_accepted());
 
-    assert!(
-        report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::Escalated(_))
-        })
-    );
+    assert!(report
+        .events()
+        .iter()
+        .any(|event| { matches!(event, RecoveryEvent::Escalated(_)) }));
 }
 
 // ============================================================================
@@ -1971,14 +1705,9 @@ fn executor_can_return_explicit_degraded_outcome() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(
-            log.clone(),
-            ExecutorMode::AppliedDegraded,
-        );
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::AppliedDegraded);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -1994,34 +1723,24 @@ fn executor_can_return_explicit_degraded_outcome() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("explicit degradation must be represented safely");
 
-    assert_eq!(
-        report.outcome(),
-        &RecoveryOutcome::Degraded
-    );
+    assert_eq!(report.outcome(), &RecoveryOutcome::Degraded);
 
     // Because the executor explicitly returned degradation, the recoverer
     // must not silently turn it into ordinary success.
-    assert_eq!(
-        report.state(),
-        RecoveryState::Degraded
-    );
+    assert_eq!(report.state(), RecoveryState::Degraded);
 
-    assert!(
-        report.outcome().is_accepted()
-    );
+    assert!(report.outcome().is_accepted());
 
+    // A degraded execution is still verified before it is accepted; the
+    // degradation is carried through to the final outcome.
     assert!(
-        !log.snapshot()
+        log.snapshot()
             .iter()
             .any(|item| matches!(item, TestOperation::Verify)),
-        "current recoverer contract terminates explicitly degraded action execution before final verification"
+        "degraded execution must still pass final verification before acceptance"
     );
 }
 
@@ -2036,18 +1755,13 @@ fn action_budget_is_enforced_by_caller_supplied_limit() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
-    let plan = plan_with_actions(vec![
-        retry_action(1),
-        restart_action(2),
-    ]);
+    let plan = plan_with_actions(vec![retry_action(1), restart_action(2)]);
 
     // The plan contains two actions, but the caller only authorizes one.
     let runner = successful_orchestrator(
@@ -2060,11 +1774,7 @@ fn action_budget_is_enforced_by_caller_supplied_limit() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("budget exhaustion must be represented as a report");
 
     assert!(report.outcome().requires_escalation());
@@ -2075,14 +1785,10 @@ fn action_budget_is_enforced_by_caller_supplied_limit() {
         "the recoverer validates the complete plan action count before executing it"
     );
 
-    assert!(
-        !log.snapshot()
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(_)
-            ))
-    );
+    assert!(!log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(_))));
 }
 
 // ============================================================================
@@ -2098,8 +1804,7 @@ fn recovery_supports_resource_driven_action_sequences_without_fixed_size() {
     let action_count = 32_u64;
 
     let mut actions = Vec::with_capacity(
-        usize::try_from(action_count)
-            .expect("test action count must fit the test process"),
+        usize::try_from(action_count).expect("test action count must fit the test process"),
     );
 
     for index in 0..action_count {
@@ -2108,17 +1813,9 @@ fn recovery_supports_resource_driven_action_sequences_without_fixed_size() {
 
     let plan = plan_with_actions(actions);
 
-    assert_eq!(
-        plan.action_count() as u64,
-        action_count
-    );
+    assert_eq!(plan.action_count() as u64, action_count);
 
-    let limits = RecoveryLimits::new(
-        action_count,
-        action_count,
-        action_count,
-        false,
-    );
+    let limits = RecoveryLimits::new(action_count, action_count, action_count, false);
 
     assert_eq!(limits.max_actions(), action_count);
 }
@@ -2139,47 +1836,22 @@ fn action_identifiers_remain_independent_of_machine_size() {
 
 #[test]
 fn accepted_and_degraded_are_the_only_accepted_outcomes() {
-    assert!(
-        RecoveryOutcome::Accepted.is_accepted()
-    );
+    assert!(RecoveryOutcome::Accepted.is_accepted());
 
-    assert!(
-        RecoveryOutcome::Degraded.is_accepted()
-    );
+    assert!(RecoveryOutcome::Degraded.is_accepted());
 
-    assert!(
-        !RecoveryOutcome::NeedsReplan(
-            Arc::from("replan"),
-        )
-        .is_accepted()
-    );
+    assert!(!RecoveryOutcome::NeedsReplan(Arc::from("replan"),).is_accepted());
 
-    assert!(
-        !RecoveryOutcome::Escalated(
-            Arc::from("escalate"),
-        )
-        .is_accepted()
-    );
+    assert!(!RecoveryOutcome::Escalated(Arc::from("escalate"),).is_accepted());
 
-    assert!(
-        !RecoveryOutcome::Rejected(
-            Arc::from("reject"),
-        )
-        .is_accepted()
-    );
+    assert!(!RecoveryOutcome::Rejected(Arc::from("reject"),).is_accepted());
 }
 
 #[test]
 fn replanning_and_escalation_are_distinct_control_paths() {
-    let replan =
-        RecoveryOutcome::NeedsReplan(
-            Arc::from("changed capabilities"),
-        );
+    let replan = RecoveryOutcome::NeedsReplan(Arc::from("changed capabilities"));
 
-    let escalation =
-        RecoveryOutcome::Escalated(
-            Arc::from("unsafe automatic recovery"),
-        );
+    let escalation = RecoveryOutcome::Escalated(Arc::from("unsafe automatic recovery"));
 
     assert!(replan.requires_replanning());
     assert!(!replan.requires_escalation());
@@ -2223,14 +1895,9 @@ fn recovery_does_not_define_a_resilience_local_qubit_identity() {
     //
     // Keep this test intentionally type-level/documentational rather than
     // manufacturing a second qubit representation in resilience.
-    let canonical_identity =
-        std::any::type_name::<
-            crate::quantum::ir::qubit::QubitId
-        >();
+    let canonical_identity = std::any::type_name::<crate::quantum::ir::qubit::QubitId>();
 
-    assert!(
-        canonical_identity.contains("QubitId")
-    );
+    assert!(canonical_identity.contains("QubitId"));
 }
 
 // ============================================================================
@@ -2243,10 +1910,8 @@ fn noop_event_sink_is_a_valid_embedded_integration() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
 
     let events = NoopRecoveryEventSink;
 
@@ -2262,27 +1927,17 @@ fn noop_event_sink_is_a_valid_embedded_integration() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("noop event sink must support recovery");
 
-    assert!(
-        report.outcome().is_accepted()
-    );
+    assert!(report.outcome().is_accepted());
 
     // The in-memory operation log remains available independently of the
     // telemetry/event sink.
-    assert!(
-        log.snapshot()
-            .iter()
-            .any(|item| matches!(
-                item,
-                TestOperation::Execute(ActionKind::Retry)
-            ))
-    );
+    assert!(log
+        .snapshot()
+        .iter()
+        .any(|item| matches!(item, TestOperation::Execute(ActionKind::Retry))));
 }
 
 // ============================================================================
@@ -2296,14 +1951,9 @@ fn failed_recovery_emits_failure_event_without_success_completion() {
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
 
-    let executor =
-        TestExecutor::new(
-            log.clone(),
-            ExecutorMode::FailedFatal,
-        );
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::FailedFatal);
 
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
 
     let events = TestEventLog::default();
 
@@ -2319,24 +1969,18 @@ fn failed_recovery_emits_failure_event_without_success_completion() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("fatal recovery failure must be structured");
 
-    assert!(
-        report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::ActionFailed { .. })
-        })
-    );
+    assert!(report
+        .events()
+        .iter()
+        .any(|event| { matches!(event, RecoveryEvent::ActionFailed { .. }) }));
 
-    assert!(
-        !report.events().iter().any(|event| {
-            matches!(event, RecoveryEvent::Completed)
-        })
-    );
+    assert!(!report
+        .events()
+        .iter()
+        .any(|event| { matches!(event, RecoveryEvent::Completed) }));
 }
 
 #[test]
@@ -2345,10 +1989,8 @@ fn ownership_events_have_explicit_acquire_and_release() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -2362,28 +2004,20 @@ fn ownership_events_have_explicit_acquire_and_release() {
         limits_for_actions(1),
     );
 
-    runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+    let _ = runner
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
     let event_sequence = events.snapshot();
 
     let acquired = event_sequence
         .iter()
-        .position(|event| {
-            matches!(event, RecoveryEvent::OwnershipAcquired)
-        })
+        .position(|event| matches!(event, RecoveryEvent::OwnershipAcquired))
         .expect("ownership acquisition event must exist");
 
     let released = event_sequence
         .iter()
-        .position(|event| {
-            matches!(event, RecoveryEvent::OwnershipReleased)
-        })
+        .position(|event| matches!(event, RecoveryEvent::OwnershipReleased))
         .expect("ownership release event must exist");
 
     assert!(acquired < released);
@@ -2399,10 +2033,8 @@ fn recovery_report_preserves_plan_identity_and_execution_identity() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log, VerifierMode::Accepted);
     let events = TestEventLog::default();
 
     let plan = plan_with_action(retry_action(1));
@@ -2417,27 +2049,14 @@ fn recovery_report_preserves_plan_identity_and_execution_identity() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
-    assert_eq!(
-        report.operation_id().as_str(),
-        OPERATION_ID
-    );
+    assert_eq!(report.operation_id().as_str(), OPERATION_ID);
 
-    assert_eq!(
-        report.execution_id().as_str(),
-        EXECUTION_ID
-    );
+    assert_eq!(report.execution_id().as_str(), EXECUTION_ID);
 
-    assert_eq!(
-        report.plan_id(),
-        PLAN_ID
-    );
+    assert_eq!(report.plan_id(), PLAN_ID);
 }
 
 // ============================================================================
@@ -2450,16 +2069,11 @@ fn successful_action_accounting_is_exact() {
 
     let ownership = TestOwnership::new(log.clone());
     let environment = TestEnvironment::fresh(log.clone());
-    let executor =
-        TestExecutor::new(log.clone(), ExecutorMode::Applied);
-    let verifier =
-        TestVerifier::new(log.clone(), VerifierMode::Accepted);
+    let executor = TestExecutor::new(log.clone(), ExecutorMode::Applied);
+    let verifier = TestVerifier::new(log.clone(), VerifierMode::Accepted);
     let events = TestEventLog::default();
 
-    let plan = plan_with_actions(vec![
-        retry_action(1),
-        restart_action(2),
-    ]);
+    let plan = plan_with_actions(vec![retry_action(1), restart_action(2)]);
 
     let runner = successful_orchestrator(
         &ownership,
@@ -2471,11 +2085,7 @@ fn successful_action_accounting_is_exact() {
     );
 
     let report = runner
-        .recover(
-            operation_id(),
-            execution_id(),
-            &plan,
-        )
+        .recover(operation_id(), execution_id(), &plan)
         .expect("recovery must succeed");
 
     assert_eq!(report.actions_attempted(), 2);
@@ -2485,9 +2095,7 @@ fn successful_action_accounting_is_exact() {
     let executions = log
         .snapshot()
         .into_iter()
-        .filter(|item| {
-            matches!(item, TestOperation::Execute(_))
-        })
+        .filter(|item| matches!(item, TestOperation::Execute(_)))
         .count();
 
     assert_eq!(executions, 2);
@@ -2515,21 +2123,14 @@ fn recovery_actions_are_declarative_execution_operations() {
             })
     );
 
-    assert!(
-        retry.requires_semantic_preservation()
-    );
+    assert!(retry.requires_semantic_preservation());
 
-    assert!(
-        retry
-            .expected_effects()
-            .iter()
-            .any(|effect| {
-                matches!(
-                    effect,
-                    crate::quantum::resilience::planning::action::ExpectedEffect::VerificationRequired
-                )
-            })
-    );
+    assert!(retry.expected_effects().iter().any(|effect| {
+        matches!(
+            effect,
+            crate::quantum::resilience::planning::action::ExpectedEffect::VerificationRequired
+        )
+    }));
 }
 
 // ============================================================================
@@ -2544,15 +2145,10 @@ fn recovery_test_contract_contains_no_provider_specific_execution_logic() {
 
     // The action model is provider-neutral. Actual provider/device selection
     // belongs behind the hardware/execution boundary.
-    assert!(
-        action
-            .preconditions()
-            .iter()
-            .all(|precondition| {
-                !matches!(
-                    precondition,
-                    crate::quantum::resilience::planning::action::ActionPrecondition::ExternalCondition(_)
-                )
-            })
-    );
+    assert!(action.preconditions().iter().all(|precondition| {
+        !matches!(
+            precondition,
+            crate::quantum::resilience::planning::action::ActionPrecondition::ExternalCondition(_)
+        )
+    }));
 }

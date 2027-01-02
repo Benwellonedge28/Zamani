@@ -107,10 +107,7 @@ pub struct Span {
 #[non_exhaustive]
 pub enum SpanError {
     /// The end byte offset precedes the start byte offset.
-    ReversedByteRange {
-        start: usize,
-        end: usize,
-    },
+    ReversedByteRange { start: usize, end: usize },
 
     /// The end source position precedes the start source position.
     ReversedPositionRange,
@@ -136,9 +133,7 @@ impl fmt::Display for SpanError {
                     "span end byte offset {end} precedes start byte offset {start}"
                 )
             }
-            Self::ReversedPositionRange => {
-                f.write_str("span end position precedes start position")
-            }
+            Self::ReversedPositionRange => f.write_str("span end position precedes start position"),
             Self::OutsideParent {
                 parent_start,
                 parent_end,
@@ -183,10 +178,11 @@ impl Span {
     /// This validates ordering only. It cannot verify source-file identity,
     /// UTF-8 character boundaries, or whether line and column values match
     /// the source text because the source text is not stored in a span.
-    pub fn try_new(
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `end` comes before `start`, by byte offset or by line and column.
+    pub fn try_new(start: CursorPosition, end: CursorPosition) -> Result<Self, SpanError> {
         if end.byte_offset() < start.byte_offset() {
             return Err(SpanError::ReversedByteRange {
                 start: start.byte_offset(),
@@ -194,7 +190,9 @@ impl Span {
             });
         }
 
-        if end < start {
+        // Byte order is checked above, so compare line and column here; a
+        // position whose line or column runs backwards is inconsistent.
+        if (end.line, end.column) < (start.line, start.column) {
             return Err(SpanError::ReversedPositionRange);
         }
 
@@ -241,7 +239,7 @@ impl Span {
     ///
     /// The range is relative to the source from which this span originated.
     #[must_use]
-    pub fn byte_range(&self) -> Range<usize> {
+    pub const fn byte_range(&self) -> Range<usize> {
         self.start_byte()..self.end_byte()
     }
 
@@ -302,8 +300,7 @@ impl Span {
     /// both spans belong to the same source.
     #[must_use]
     pub const fn contains_span(&self, other: &Self) -> bool {
-        self.start_byte() <= other.start_byte()
-            && other.end_byte() <= self.end_byte()
+        self.start_byte() <= other.start_byte() && other.end_byte() <= self.end_byte()
     }
 
     /// Return whether the byte ranges overlap.
@@ -311,15 +308,13 @@ impl Span {
     /// Adjacent ranges do not overlap. Empty spans do not overlap any range.
     #[must_use]
     pub const fn overlaps(&self, other: &Self) -> bool {
-        self.start_byte() < other.end_byte()
-            && other.start_byte() < self.end_byte()
+        self.start_byte() < other.end_byte() && other.start_byte() < self.end_byte()
     }
 
     /// Return whether this span ends exactly where another span begins.
     #[must_use]
     pub const fn is_adjacent_to(&self, other: &Self) -> bool {
-        self.end_byte() == other.start_byte()
-            || other.end_byte() == self.start_byte()
+        self.end_byte() == other.start_byte() || other.end_byte() == self.start_byte()
     }
 
     /// Create a subspan using absolute source positions.
@@ -327,11 +322,11 @@ impl Span {
     /// Both endpoints must lie within this span. This method checks byte
     /// range containment and position ordering; it cannot verify UTF-8
     /// boundaries without access to the source.
-    pub fn subspan(
-        &self,
-        start: CursorPosition,
-        end: CursorPosition,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the endpoints are reversed or fall outside this span.
+    pub fn subspan(&self, start: CursorPosition, end: CursorPosition) -> Result<Self, SpanError> {
         let child = Self::try_new(start, end)?;
 
         if !self.contains_span(&child) {
@@ -352,6 +347,10 @@ impl Span {
     /// verified because source identity is intentionally not stored here.
     ///
     /// Returns a span from the first span's start to the second span's end.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `other` starts before this span ends.
     pub fn join(self, other: Self) -> Result<Self, SpanError> {
         if self.end_byte() > other.start_byte() {
             return Err(SpanError::ReversedByteRange {
@@ -372,21 +371,20 @@ impl Span {
     /// This operation is useful for diagnostics covering multiple source
     /// constructs. It must not be used to imply that intervening text is
     /// part of a particular token.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the enclosing range cannot be formed.
     pub fn cover(self, other: Self) -> Result<Self, SpanError> {
-        let (start, end) = if self.start_byte() <= other.start_byte() {
-            let end = if self.end_byte() >= other.end_byte() {
-                self.end
-            } else {
-                other.end
-            };
-            (self.start, end)
+        let start = if self.start_byte() <= other.start_byte() {
+            self.start
         } else {
-            let end = if self.end_byte() >= other.end_byte() {
-                self.end
-            } else {
-                other.end
-            };
-            (other.start, end)
+            other.start
+        };
+        let end = if self.end_byte() >= other.end_byte() {
+            self.end
+        } else {
+            other.end
         };
 
         Self::try_new(start, end)
@@ -452,10 +450,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(SpanError::ReversedByteRange {
-                start: 5,
-                end: 4
-            })
+            Err(SpanError::ReversedByteRange { start: 5, end: 4 })
         ));
     }
 
@@ -463,10 +458,7 @@ mod tests {
     fn rejects_reversed_positions() {
         let result = Span::try_new(position(3, 2, 1), position(4, 1, 2));
 
-        assert!(matches!(
-            result,
-            Err(SpanError::ReversedPositionRange)
-        ));
+        assert!(matches!(result, Err(SpanError::ReversedPositionRange)));
     }
 
     #[test]

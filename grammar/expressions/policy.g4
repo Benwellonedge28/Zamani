@@ -214,7 +214,7 @@ policyExpression
  * required by context.
  */
 policyBody
-    : LeftBrace policyClause* RightBrace
+    : LBRACE policyClause* RBRACE
     ;
 
 
@@ -231,7 +231,7 @@ policyBody
  * The directive itself remains extensible.
  */
 policyClause
-    : policyDirective policyCondition? Terminator
+    : policyDirective policyCondition? SEMICOLON
     | policyDirective policyCondition?
     ;
 
@@ -286,7 +286,7 @@ policyDirective
  * The semantic layer determines whether a directive exists and what it means.
  */
 policyDirectiveName
-    : Identifier
+    : IDENTIFIER
     | qualifiedPolicyName
     ;
 
@@ -303,7 +303,7 @@ policyDirectiveName
  * than maintaining a duplicate.
  */
 qualifiedPolicyName
-    : Identifier (Dot Identifier)+
+    : IDENTIFIER (DOT IDENTIFIER)+
     ;
 
 
@@ -323,7 +323,7 @@ qualifiedPolicyName
  * The exact meaning belongs to semantic analysis.
  */
 policyBinding
-    : As Identifier
+    : As IDENTIFIER
     ;
 
 
@@ -350,9 +350,9 @@ policyBinding
  * without duplicating those grammars here.
  */
 policyDirectiveArguments
-    : LeftParen
+    : LPAREN
       policyArgumentList?
-      RightParen
+      RPAREN
     ;
 
 
@@ -363,7 +363,7 @@ policyDirectiveArguments
  * Comma-separated generic expressions.
  */
 policyArgumentList
-    : policyValue (Comma policyValue)*
+    : policyValue (COMMA policyValue)*
     ;
 
 
@@ -395,7 +395,7 @@ policySelector
  * A scope can be represented by a name or qualified name.
  */
 policyScope
-    : Identifier
+    : IDENTIFIER
     | qualifiedPolicyName
     ;
 
@@ -434,7 +434,7 @@ policyCondition
  * independently while preserving a single semantic value model.
  */
 policyValue
-    : Identifier
+    : IDENTIFIER
     | qualifiedPolicyName
     | policyLiteral
     | policyCollection
@@ -450,7 +450,7 @@ policyValue
  * entities without embedding any particular entity category.
  */
 policyReference
-    : At Identifier
+    : AT IDENTIFIER
     ;
 
 
@@ -465,11 +465,11 @@ policyReference
  * instead of duplicating these alternatives.
  */
 policyLiteral
-    : IntegerLiteral
-    | FloatingPointLiteral
-    | StringLiteral
-    | BooleanLiteral
-    | NullLiteral
+    : INTEGER
+    | FLOAT
+    | STRING
+    | ( TRUE | FALSE )
+    | NONE
     ;
 
 
@@ -483,12 +483,12 @@ policyLiteral
  * are determined by available resources rather than grammar constants.
  */
 policyCollection
-    : LeftBracket
+    : LBRACKET
       policyArgumentList?
-      RightBracket
-    | LeftBrace
+      RBRACKET
+    | LBRACE
       policyNamedValueList?
-      RightBrace
+      RBRACE
     ;
 
 
@@ -499,12 +499,12 @@ policyCollection
  * Named metadata/options are useful for extensible policy providers.
  */
 policyNamedValueList
-    : policyNamedValue (Comma policyNamedValue)*
+    : policyNamedValue (COMMA policyNamedValue)*
     ;
 
 
 policyNamedValue
-    : Identifier Colon policyValue
+    : IDENTIFIER COLON policyValue
     ;
 
 

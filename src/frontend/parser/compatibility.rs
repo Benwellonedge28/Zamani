@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Language-version and syntax-feature compatibility for the Zamani parser.
@@ -70,6 +69,7 @@
 use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
+use std::fmt::Write as _;
 use std::str::FromStr;
 
 /// Numeric Zamani language version.
@@ -181,9 +181,8 @@ fn parse_version_component(
     component: Option<&str>,
     whole_input: &str,
 ) -> Result<u64, VersionParseError> {
-    let value = component.ok_or_else(|| {
-        VersionParseError::InvalidFormat(whole_input.to_owned())
-    })?;
+    let value =
+        component.ok_or_else(|| VersionParseError::InvalidFormat(whole_input.to_owned()))?;
 
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err(VersionParseError::InvalidComponent(value.to_owned()));
@@ -212,6 +211,10 @@ impl FeatureId {
     /// Identifiers must be non-empty, have no surrounding whitespace, and
     /// contain no control characters. The naming convention beyond these
     /// basic checks is owned by the compatibility metadata contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FeatureIdError`] describing why the request was rejected.
     pub fn new(value: impl Into<String>) -> Result<Self, FeatureIdError> {
         let value = value.into();
 
@@ -318,7 +321,7 @@ pub struct FeatureRule {
 impl FeatureRule {
     /// Create a rule with a required identifier and lifecycle status.
     #[must_use]
-    pub fn new(id: FeatureId, status: FeatureStatus) -> Self {
+    pub const fn new(id: FeatureId, status: FeatureStatus) -> Self {
         Self {
             id,
             status,
@@ -332,21 +335,21 @@ impl FeatureRule {
 
     /// Set the first language version in which this feature is available.
     #[must_use]
-    pub fn introduced_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn introduced_in(mut self, version: LanguageVersion) -> Self {
         self.introduced_in = Some(version);
         self
     }
 
     /// Set the version from which deprecation policy applies.
     #[must_use]
-    pub fn deprecated_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn deprecated_in(mut self, version: LanguageVersion) -> Self {
         self.deprecated_in = Some(version);
         self
     }
 
     /// Set the first version in which this feature is unavailable.
     #[must_use]
-    pub fn removed_in(mut self, version: LanguageVersion) -> Self {
+    pub const fn removed_in(mut self, version: LanguageVersion) -> Self {
         self.removed_in = Some(version);
         self
     }
@@ -366,7 +369,7 @@ impl FeatureRule {
     }
 
     #[must_use]
-    pub fn id(&self) -> &FeatureId {
+    pub const fn id(&self) -> &FeatureId {
         &self.id
     }
 
@@ -467,7 +470,9 @@ impl CompatibilityPolicy {
         lifecycle.insert(FeatureStatus::Proposed, FeatureDisposition::Reject);
         lifecycle.insert(FeatureStatus::Experimental, FeatureDisposition::Warn);
         lifecycle.insert(FeatureStatus::Planned, FeatureDisposition::Reject);
-        lifecycle.insert(FeatureStatus::Deprecated, FeatureDisposition::Warn);
+        // Deprecation has its own policy (`deprecated`), so the lifecycle
+        // table allows it rather than warning a second time.
+        lifecycle.insert(FeatureStatus::Deprecated, FeatureDisposition::Allow);
         lifecycle.insert(FeatureStatus::Historical, FeatureDisposition::Reject);
         lifecycle.insert(FeatureStatus::Rejected, FeatureDisposition::Reject);
 
@@ -487,17 +492,14 @@ impl CompatibilityPolicy {
 
     /// Configure treatment of deprecated syntax.
     #[must_use]
-    pub fn with_deprecation_policy(mut self, policy: DeprecationPolicy) -> Self {
+    pub const fn with_deprecation_policy(mut self, policy: DeprecationPolicy) -> Self {
         self.deprecated = policy;
         self
     }
 
     /// Configure treatment of feature IDs absent from the registry.
     #[must_use]
-    pub fn with_unknown_feature_policy(
-        mut self,
-        policy: UnknownFeaturePolicy,
-    ) -> Self {
+    pub const fn with_unknown_feature_policy(mut self, policy: UnknownFeaturePolicy) -> Self {
         self.unknown_feature = policy;
         self
     }
@@ -524,10 +526,7 @@ impl CompatibilityPolicy {
     }
 
     #[must_use]
-    pub fn status_disposition(
-        &self,
-        status: FeatureStatus,
-    ) -> FeatureDisposition {
+    pub fn status_disposition(&self, status: FeatureStatus) -> FeatureDisposition {
         self.lifecycle
             .get(&status)
             .copied()
@@ -548,7 +547,7 @@ pub struct FeatureUse {
 
 impl FeatureUse {
     #[must_use]
-    pub fn new(id: FeatureId) -> Self {
+    pub const fn new(id: FeatureId) -> Self {
         Self {
             id,
             source_range: None,
@@ -556,7 +555,7 @@ impl FeatureUse {
     }
 
     #[must_use]
-    pub fn at(id: FeatureId, source_range: std::ops::Range<usize>) -> Self {
+    pub const fn at(id: FeatureId, source_range: std::ops::Range<usize>) -> Self {
         Self {
             id,
             source_range: Some(source_range),
@@ -564,7 +563,7 @@ impl FeatureUse {
     }
 
     #[must_use]
-    pub fn id(&self) -> &FeatureId {
+    pub const fn id(&self) -> &FeatureId {
         &self.id
     }
 
@@ -621,7 +620,7 @@ impl CompatibilityIssue {
     }
 
     #[must_use]
-    pub fn feature(&self) -> &FeatureId {
+    pub const fn feature(&self) -> &FeatureId {
         &self.feature
     }
 
@@ -769,10 +768,11 @@ impl CompatibilityRegistry {
     /// Duplicate IDs are rejected rather than silently overwritten. This
     /// prevents extension registration order from changing compatibility
     /// behavior.
-    pub fn register(
-        &mut self,
-        rule: FeatureRule,
-    ) -> Result<(), CompatibilityRegistryError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CompatibilityRegistryError`] describing why the request was rejected.
+    pub fn register(&mut self, rule: FeatureRule) -> Result<(), CompatibilityRegistryError> {
         validate_rule(&rule)?;
 
         if self.rules.contains_key(&rule.id) {
@@ -833,6 +833,7 @@ impl CompatibilityRegistry {
         report
     }
 
+    #[allow(clippy::too_many_lines, reason = "one branch per compatibility rule")]
     fn check_into(
         &self,
         feature_use: &FeatureUse,
@@ -929,12 +930,15 @@ impl CompatibilityRegistry {
             }
         }
 
-        let deprecated_by_status = rule.status == FeatureStatus::Deprecated;
-        let deprecated_by_version = rule
+        // A declared deprecation version decides when the deprecation takes
+        // effect; without one, the deprecated status applies everywhere.
+        let deprecated = rule
             .deprecated_in
-            .is_some_and(|deprecated| version >= deprecated);
+            .map_or(rule.status == FeatureStatus::Deprecated, |deprecated| {
+                version >= deprecated
+            });
 
-        if deprecated_by_status || deprecated_by_version {
+        if deprecated {
             match policy.deprecated {
                 DeprecationPolicy::Allow => {}
                 DeprecationPolicy::Warn => report.push(issue(
@@ -1001,21 +1005,18 @@ fn lifecycle_message(rule: &FeatureRule) -> String {
         );
     }
 
-    format!(
-        "feature {} has lifecycle status {:?}",
-        rule.id, rule.status
-    )
+    format!("feature {} has lifecycle status {:?}", rule.id, rule.status)
 }
 
 fn deprecation_message(rule: &FeatureRule) -> String {
     let mut message = format!("feature {} is deprecated", rule.id);
 
     if let Some(version) = rule.deprecated_in {
-        message.push_str(&format!(" since language version {version}"));
+        let _ = write!(message, " since language version {version}");
     }
 
     if let Some(replacement) = rule.replacement.as_deref() {
-        message.push_str(&format!("; use {replacement} instead"));
+        let _ = write!(message, "; use {replacement} instead");
     }
 
     message
@@ -1090,7 +1091,10 @@ mod tests {
         assert!(FeatureId::new(" feature").is_err());
         assert!(FeatureId::new("feature ").is_err());
         assert!(FeatureId::new("feature\nname").is_err());
-        assert_eq!(id("vendor.quantum.operation").as_str(), "vendor.quantum.operation");
+        assert_eq!(
+            id("vendor.quantum.operation").as_str(),
+            "vendor.quantum.operation"
+        );
     }
 
     #[test]
@@ -1180,10 +1184,16 @@ mod tests {
     fn proposed_and_historical_features_are_rejected_by_default() {
         let mut registry = CompatibilityRegistry::new();
         registry
-            .register(FeatureRule::new(id("future.syntax"), FeatureStatus::Proposed))
+            .register(FeatureRule::new(
+                id("future.syntax"),
+                FeatureStatus::Proposed,
+            ))
             .unwrap();
         registry
-            .register(FeatureRule::new(id("old.syntax"), FeatureStatus::Historical))
+            .register(FeatureRule::new(
+                id("old.syntax"),
+                FeatureStatus::Historical,
+            ))
             .unwrap();
 
         let policy = CompatibilityPolicy::conservative(version("1.0.0"));
@@ -1214,10 +1224,16 @@ mod tests {
     fn findings_are_sorted_deterministically_by_source_range() {
         let mut registry = CompatibilityRegistry::new();
         registry
-            .register(FeatureRule::new(id("experimental.z"), FeatureStatus::Experimental))
+            .register(FeatureRule::new(
+                id("experimental.z"),
+                FeatureStatus::Experimental,
+            ))
             .unwrap();
         registry
-            .register(FeatureRule::new(id("experimental.a"), FeatureStatus::Experimental))
+            .register(FeatureRule::new(
+                id("experimental.a"),
+                FeatureStatus::Experimental,
+            ))
             .unwrap();
 
         let policy = CompatibilityPolicy::conservative(version("1.0.0"));

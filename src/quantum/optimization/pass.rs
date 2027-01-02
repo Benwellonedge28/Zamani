@@ -1,7 +1,7 @@
 //! Zamani Quantum Optimization — Optimization Pass Contract
 //!
 //! Production-grade abstraction for optimization passes operating on the
-//! canonical `crate::quantum::ir::QuantumCircuit`.
+//! canonical `GateCircuit`.
 //!
 //! # Architectural position
 //!
@@ -38,7 +38,7 @@
 //!
 //! - `QuantumGate`;
 //! - `QuantumOperation`;
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - another circuit IR;
 //! - routing;
 //! - scheduling;
@@ -50,7 +50,7 @@
 //!
 //! The authoritative circuit representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! The pass contract merely gives optimization algorithms a stable interface
 //! through which they transform that canonical representation.
@@ -127,7 +127,7 @@
 //! Passes may use `CircuitView`, `CircuitEditPlan`, and `CircuitEditor` when
 //! they require transactional editing.
 //!
-//! The pass contract itself operates on the canonical `QuantumCircuit` so the
+//! The pass contract itself operates on the canonical `GateCircuit` so the
 //! pipeline remains independent of a particular editing strategy.
 //!
 //! ## `analysis/*`
@@ -283,14 +283,10 @@
 
 use std::fmt;
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::context::OptimizationContext;
-use super::errors::{
-    OptimizationError,
-    OptimizationResult,
-    PassIdentifier,
-};
+use super::errors::{OptimizationResult, PassIdentifier};
 
 // =============================================================================
 // Public aliases
@@ -393,9 +389,10 @@ impl fmt::Display for PassKind {
 // =============================================================================
 
 /// Determinism guarantees supplied by a pass.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PassDeterminism {
     /// The pass is deterministic for the same input/context configuration.
+    #[default]
     Deterministic,
 
     /// The pass uses a deterministic seed supplied by the optimization
@@ -435,12 +432,6 @@ impl PassDeterminism {
     }
 }
 
-impl Default for PassDeterminism {
-    fn default() -> Self {
-        Self::Deterministic
-    }
-}
-
 // =============================================================================
 // Pass complexity
 // =============================================================================
@@ -450,9 +441,10 @@ impl Default for PassDeterminism {
 /// This metadata is not a substitute for actual runtime measurement. It gives
 /// the planner enough information to avoid obviously unsuitable passes when
 /// operating under constrained resources.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PassComplexity {
     /// Approximately linear in the number of operations.
+    #[default]
     Linear,
 
     /// Approximately n log n.
@@ -514,18 +506,12 @@ impl PassComplexity {
     }
 }
 
-impl Default for PassComplexity {
-    fn default() -> Self {
-        Self::Linear
-    }
-}
-
 // =============================================================================
 // Pass scope
 // =============================================================================
 
 /// Describes the circuit scope a pass may inspect or transform.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PassScope {
     /// A pass operates independently on individual operations.
     Operation,
@@ -537,6 +523,7 @@ pub enum PassScope {
     Region,
 
     /// A pass may inspect the complete circuit.
+    #[default]
     Circuit,
 
     /// A pass may operate across multiple circuit regions.
@@ -560,12 +547,6 @@ impl PassScope {
             Self::Circuit => "circuit",
             Self::Global => "global",
         }
-    }
-}
-
-impl Default for PassScope {
-    fn default() -> Self {
-        Self::Circuit
     }
 }
 
@@ -668,6 +649,10 @@ pub struct AnalysisRequirement {
 
 impl AnalysisRequirement {
     /// Creates an analysis requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty.
     pub fn new(identifier: impl Into<String>) -> Result<Self, PassMetadataError> {
         let identifier = identifier.into();
 
@@ -684,6 +669,10 @@ impl AnalysisRequirement {
     }
 
     /// Creates a requirement with an explicit freshness policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the value is rejected.
     pub fn with_freshness(
         identifier: impl Into<String>,
         freshness: AnalysisFreshness,
@@ -731,6 +720,10 @@ pub struct AnalysisInvalidation {
 
 impl AnalysisInvalidation {
     /// Creates an invalidation declaration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty.
     pub fn new(identifier: impl Into<String>) -> Result<Self, PassMetadataError> {
         let identifier = identifier.into();
 
@@ -763,6 +756,10 @@ pub struct PropertyIdentifier(String);
 
 impl PropertyIdentifier {
     /// Creates a property identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty.
     pub fn new(value: impl Into<String>) -> Result<Self, PassMetadataError> {
         let value = value.into();
 
@@ -802,9 +799,11 @@ pub struct PropertyRequirement {
 
 impl PropertyRequirement {
     /// Creates a property requirement.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, PassMetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
+    pub fn new(identifier: impl Into<String>) -> Result<Self, PassMetadataError> {
         Ok(Self {
             identifier: PropertyIdentifier::new(identifier)?,
         })
@@ -812,7 +811,7 @@ impl PropertyRequirement {
 
     /// Returns the identifier.
     #[must_use]
-    pub fn identifier(&self) -> &PropertyIdentifier {
+    pub const fn identifier(&self) -> &PropertyIdentifier {
         &self.identifier
     }
 }
@@ -825,9 +824,11 @@ pub struct PropertyInvalidation {
 
 impl PropertyInvalidation {
     /// Creates a property invalidation.
-    pub fn new(
-        identifier: impl Into<String>,
-    ) -> Result<Self, PassMetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when the arguments are invalid.
+    pub fn new(identifier: impl Into<String>) -> Result<Self, PassMetadataError> {
         Ok(Self {
             identifier: PropertyIdentifier::new(identifier)?,
         })
@@ -835,7 +836,7 @@ impl PropertyInvalidation {
 
     /// Returns the identifier.
     #[must_use]
-    pub fn identifier(&self) -> &PropertyIdentifier {
+    pub const fn identifier(&self) -> &PropertyIdentifier {
         &self.identifier
     }
 }
@@ -862,19 +863,13 @@ impl PassRequirements {
     }
 
     /// Adds one analysis requirement.
-    pub fn require_analysis(
-        &mut self,
-        requirement: AnalysisRequirement,
-    ) -> &mut Self {
+    pub fn require_analysis(&mut self, requirement: AnalysisRequirement) -> &mut Self {
         self.analyses.push(requirement);
         self
     }
 
     /// Adds one property requirement.
-    pub fn require_property(
-        &mut self,
-        requirement: PropertyRequirement,
-    ) -> &mut Self {
+    pub fn require_property(&mut self, requirement: PropertyRequirement) -> &mut Self {
         self.properties.push(requirement);
         self
     }
@@ -893,7 +888,7 @@ impl PassRequirements {
 
     /// Returns true when there are no requirements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.analyses.is_empty() && self.properties.is_empty()
     }
 }
@@ -920,19 +915,13 @@ impl PassEffects {
     }
 
     /// Declares an analysis invalidated by the pass.
-    pub fn invalidate_analysis(
-        &mut self,
-        invalidation: AnalysisInvalidation,
-    ) -> &mut Self {
+    pub fn invalidate_analysis(&mut self, invalidation: AnalysisInvalidation) -> &mut Self {
         self.invalidated_analyses.push(invalidation);
         self
     }
 
     /// Declares a property invalidated by the pass.
-    pub fn invalidate_property(
-        &mut self,
-        invalidation: PropertyInvalidation,
-    ) -> &mut Self {
+    pub fn invalidate_property(&mut self, invalidation: PropertyInvalidation) -> &mut Self {
         self.invalidated_properties.push(invalidation);
         self
     }
@@ -951,9 +940,8 @@ impl PassEffects {
 
     /// Returns true when the pass declares no invalidations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.invalidated_analyses.is_empty()
-            && self.invalidated_properties.is_empty()
+    pub const fn is_empty(&self) -> bool {
+        self.invalidated_analyses.is_empty() && self.invalidated_properties.is_empty()
     }
 }
 
@@ -966,6 +954,10 @@ impl PassEffects {
 /// The registry, planner, scheduler, provenance system, diagnostics, and
 /// pipeline can consume this metadata without knowing the pass implementation.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct PassMetadata {
     id: PassId,
     name: String,
@@ -990,6 +982,10 @@ impl PassMetadata {
     /// Creates pass metadata with conservative production defaults.
     ///
     /// The builder methods should be used to describe specialized behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty.
     pub fn new(
         id: PassId,
         name: impl Into<String>,
@@ -998,9 +994,7 @@ impl PassMetadata {
         let name = name.into();
 
         if name.trim().is_empty() {
-            return Err(PassMetadataError::EmptyIdentifier {
-                field: "pass name",
-            });
+            return Err(PassMetadataError::EmptyIdentifier { field: "pass name" });
         }
 
         Ok(Self {
@@ -1025,6 +1019,10 @@ impl PassMetadata {
     }
 
     /// Sets a human-readable description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -1050,30 +1048,21 @@ impl PassMetadata {
 
     /// Sets the complexity classification.
     #[must_use]
-    pub const fn with_complexity(
-        mut self,
-        complexity: PassComplexity,
-    ) -> Self {
+    pub const fn with_complexity(mut self, complexity: PassComplexity) -> Self {
         self.complexity = complexity;
         self
     }
 
     /// Sets the determinism classification.
     #[must_use]
-    pub const fn with_determinism(
-        mut self,
-        determinism: PassDeterminism,
-    ) -> Self {
+    pub const fn with_determinism(mut self, determinism: PassDeterminism) -> Self {
         self.determinism = determinism;
         self
     }
 
     /// Replaces the requirement declaration.
     #[must_use]
-    pub fn with_requirements(
-        mut self,
-        requirements: PassRequirements,
-    ) -> Self {
+    pub fn with_requirements(mut self, requirements: PassRequirements) -> Self {
         self.requirements = requirements;
         self
     }
@@ -1110,68 +1099,56 @@ impl PassMetadata {
 
     /// Marks whether the pass is semantically preserving.
     #[must_use]
-    pub const fn with_semantic_preservation(
-        mut self,
-        semantic_preserving: bool,
-    ) -> Self {
+    pub const fn with_semantic_preservation(mut self, semantic_preserving: bool) -> Self {
         self.semantic_preserving = semantic_preserving;
         self
     }
 
     /// Sets whether an empty circuit is supported.
     #[must_use]
-    pub const fn supports_empty_circuit(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    pub const fn with_supports_empty_circuit(mut self, supported: bool) -> Self {
         self.supports_empty_circuit = supported;
         self
     }
 
     /// Sets whether a one-operation circuit is supported.
     #[must_use]
-    pub const fn supports_single_operation(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    pub const fn with_supports_single_operation(mut self, supported: bool) -> Self {
         self.supports_single_operation = supported;
         self
     }
 
     /// Sets whether large circuits are supported.
     #[must_use]
-    pub const fn supports_large_circuits(
-        mut self,
-        supported: bool,
-    ) -> Self {
+    pub const fn with_supports_large_circuits(mut self, supported: bool) -> Self {
         self.supports_large_circuits = supported;
         self
     }
 
     /// Marks whether a target is required.
     #[must_use]
-    pub const fn requires_target(mut self, required: bool) -> Self {
+    pub const fn with_requires_target(mut self, required: bool) -> Self {
         self.requires_target = required;
         self
     }
 
     /// Marks whether external semantic verification is required.
     #[must_use]
-    pub const fn requires_verification(mut self, required: bool) -> Self {
+    pub const fn with_requires_verification(mut self, required: bool) -> Self {
         self.requires_verification = required;
         self
     }
 
     /// Marks whether the pass is safe for fixed-point repetition.
     #[must_use]
-    pub const fn fixed_point_safe(mut self, safe: bool) -> Self {
+    pub const fn with_fixed_point_safe(mut self, safe: bool) -> Self {
         self.fixed_point_safe = safe;
         self
     }
 
     /// Returns the stable pass identifier.
     #[must_use]
-    pub fn id(&self) -> &PassId {
+    pub const fn id(&self) -> &PassId {
         &self.id
     }
 
@@ -1284,6 +1261,10 @@ impl PassMetadata {
     }
 
     /// Validates internal metadata invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] in these cases: A required identifier is empty; two metadata settings conflict.
     pub fn validate(&self) -> PassMetadataResult<()> {
         if self.id.as_str().trim().is_empty() {
             return Err(PassMetadataError::EmptyIdentifier {
@@ -1292,17 +1273,12 @@ impl PassMetadata {
         }
 
         if self.name.trim().is_empty() {
-            return Err(PassMetadataError::EmptyIdentifier {
-                field: "pass name",
-            });
+            return Err(PassMetadataError::EmptyIdentifier { field: "pass name" });
         }
 
-        if self.kind == PassKind::Analysis
-            && !self.has_capability(PassCapability::AnalysisOnly)
-        {
+        if self.kind == PassKind::Analysis && !self.has_capability(PassCapability::AnalysisOnly) {
             return Err(PassMetadataError::InvalidCombination {
-                message:
-                    "analysis passes must declare AnalysisOnly capability",
+                message: "analysis passes must declare AnalysisOnly capability",
             });
         }
 
@@ -1310,8 +1286,7 @@ impl PassMetadata {
             && !self.has_capability(PassCapability::UsesRandomness)
         {
             return Err(PassMetadataError::InvalidCombination {
-                message:
-                    "seeded passes must declare UsesRandomness capability",
+                message: "seeded passes must declare UsesRandomness capability",
             });
         }
 
@@ -1325,19 +1300,15 @@ impl PassMetadata {
             });
         }
 
-        if self.requires_target
-            && !self.has_capability(PassCapability::TargetAware)
-        {
+        if self.requires_target && !self.has_capability(PassCapability::TargetAware) {
             return Err(PassMetadataError::InvalidCombination {
-                message:
-                    "target-requiring passes must declare TargetAware capability",
+                message: "target-requiring passes must declare TargetAware capability",
             });
         }
 
         if self.requires_verification && !self.semantic_preserving {
             return Err(PassMetadataError::InvalidCombination {
-                message:
-                    "a non-semantic-preserving pass cannot require semantic verification",
+                message: "a non-semantic-preserving pass cannot require semantic verification",
             });
         }
 
@@ -1379,9 +1350,7 @@ impl fmt::Display for PassMetadataError {
                 write!(formatter, "{field} must not be empty")
             }
 
-            Self::InvalidCombination { message } => {
-                formatter.write_str(message)
-            }
+            Self::InvalidCombination { message } => formatter.write_str(message),
 
             Self::InvalidPassIdentifier { message } => {
                 write!(formatter, "invalid pass identifier: {message}")
@@ -1426,10 +1395,7 @@ impl PassChange {
     /// Returns true when the circuit may have changed.
     #[must_use]
     pub const fn changed(self) -> bool {
-        matches!(
-            self,
-            Self::Changed | Self::PartiallyChanged
-        )
+        matches!(self, Self::Changed | Self::PartiallyChanged)
     }
 
     /// Returns true when the pass completed without an error.
@@ -1465,10 +1431,7 @@ pub struct PassOutcome {
 impl PassOutcome {
     /// Creates an unchanged outcome.
     #[must_use]
-    pub const fn unchanged(
-        operations_before: u64,
-        operations_after: u64,
-    ) -> Self {
+    pub const fn unchanged(operations_before: u64, operations_after: u64) -> Self {
         Self {
             change: PassChange::Unchanged,
             operations_before,
@@ -1486,10 +1449,7 @@ impl PassOutcome {
 
     /// Creates a changed outcome.
     #[must_use]
-    pub const fn changed(
-        operations_before: u64,
-        operations_after: u64,
-    ) -> Self {
+    pub const fn modified(operations_before: u64, operations_after: u64) -> Self {
         Self {
             change: PassChange::Changed,
             operations_before,
@@ -1507,10 +1467,7 @@ impl PassOutcome {
 
     /// Creates a skipped outcome.
     #[must_use]
-    pub const fn skipped(
-        operations_before: u64,
-        operations_after: u64,
-    ) -> Self {
+    pub const fn skipped(operations_before: u64, operations_after: u64) -> Self {
         Self {
             change: PassChange::Skipped,
             operations_before,
@@ -1528,10 +1485,7 @@ impl PassOutcome {
 
     /// Creates a no-improvement outcome.
     #[must_use]
-    pub const fn no_improvement(
-        operations_before: u64,
-        operations_after: u64,
-    ) -> Self {
+    pub const fn no_improvement(operations_before: u64, operations_after: u64) -> Self {
         Self {
             change: PassChange::NoImprovement,
             operations_before,
@@ -1556,30 +1510,21 @@ impl PassOutcome {
 
     /// Records operation removals.
     #[must_use]
-    pub const fn with_operations_removed(
-        mut self,
-        count: u64,
-    ) -> Self {
+    pub const fn with_operations_removed(mut self, count: u64) -> Self {
         self.operations_removed = count;
         self
     }
 
     /// Records operation additions.
     #[must_use]
-    pub const fn with_operations_added(
-        mut self,
-        count: u64,
-    ) -> Self {
+    pub const fn with_operations_added(mut self, count: u64) -> Self {
         self.operations_added = count;
         self
     }
 
     /// Records operation replacements.
     #[must_use]
-    pub const fn with_operations_replaced(
-        mut self,
-        count: u64,
-    ) -> Self {
+    pub const fn with_operations_replaced(mut self, count: u64) -> Self {
         self.operations_replaced = count;
         self
     }
@@ -1600,30 +1545,21 @@ impl PassOutcome {
 
     /// Records analysis requests.
     #[must_use]
-    pub const fn with_analyses_requested(
-        mut self,
-        count: u64,
-    ) -> Self {
+    pub const fn with_analyses_requested(mut self, count: u64) -> Self {
         self.analyses_requested = count;
         self
     }
 
     /// Marks whether semantic verification is requested.
     #[must_use]
-    pub const fn with_verification_requested(
-        mut self,
-        requested: bool,
-    ) -> Self {
+    pub const fn with_verification_requested(mut self, requested: bool) -> Self {
         self.verification_requested = requested;
         self
     }
 
     /// Adds an informational message.
     #[must_use]
-    pub fn with_message(
-        mut self,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn with_message(mut self, message: impl Into<String>) -> Self {
         self.message = Some(message.into());
         self
     }
@@ -1704,6 +1640,10 @@ impl PassOutcome {
     ///
     /// This does not validate circuit semantics. That remains the responsibility
     /// of the IR and verification subsystems.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassOutcomeError`] in these cases: arithmetic overflow occurred while validating counters; added/removed/replaced operation counts cannot describe the reported result; the change classification contradicts the reported circuit sizes.
     pub fn validate(&self) -> Result<(), PassOutcomeError> {
         let expected = self
             .operations_before
@@ -1751,22 +1691,14 @@ impl fmt::Display for PassOutcomeError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "optimization pass outcome counter overflow",
-                )
+                formatter.write_str("optimization pass outcome counter overflow")
             }
 
-            Self::InvalidOperationAccounting => {
-                formatter.write_str(
-                    "optimization pass outcome contains inconsistent operation accounting",
-                )
-            }
+            Self::InvalidOperationAccounting => formatter
+                .write_str("optimization pass outcome contains inconsistent operation accounting"),
 
-            Self::InvalidChangeClassification => {
-                formatter.write_str(
-                    "optimization pass outcome contains inconsistent change classification",
-                )
-            }
+            Self::InvalidChangeClassification => formatter
+                .write_str("optimization pass outcome contains inconsistent change classification"),
         }
     }
 }
@@ -1781,9 +1713,10 @@ impl std::error::Error for PassOutcomeError {}
 ///
 /// These hints do not override the global optimization configuration or
 /// resource limits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum PassExecutionPolicy {
     /// Run normally.
+    #[default]
     Normal,
 
     /// Prefer early termination when no improvement is found.
@@ -1797,12 +1730,6 @@ pub enum PassExecutionPolicy {
 
     /// Run only when semantic verification is enabled.
     VerifiedOnly,
-}
-
-impl Default for PassExecutionPolicy {
-    fn default() -> Self {
-        Self::Normal
-    }
 }
 
 // =============================================================================
@@ -1843,9 +1770,17 @@ pub trait OptimizationPass: Send + Sync {
     /// - verification;
     /// - provenance;
     /// - final result construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a pass fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult;
 
@@ -1916,6 +1851,10 @@ pub trait OptimizationPass: Send + Sync {
     }
 
     /// Performs pass metadata validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when validation finds a violated invariant.
     fn validate(&self) -> PassMetadataResult<()> {
         self.metadata().validate()
     }
@@ -1936,6 +1875,24 @@ pub trait OptimizationPass: Send + Sync {
     }
 }
 
+impl From<crate::quantum::optimization::errors::InvalidIdentifierError> for PassMetadataError {
+    fn from(error: crate::quantum::optimization::errors::InvalidIdentifierError) -> Self {
+        Self::InvalidPassIdentifier {
+            message: error.to_string(),
+        }
+    }
+}
+
+impl fmt::Debug for dyn OptimizationPass {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("OptimizationPass")
+            .field("id", self.id())
+            .field("kind", &self.metadata().kind())
+            .finish_non_exhaustive()
+    }
+}
+
 // =============================================================================
 // Pass object helpers
 // =============================================================================
@@ -1944,13 +1901,25 @@ pub trait OptimizationPass: Send + Sync {
 /// registry origin.
 ///
 /// This type is intentionally small and does not own pipeline state.
-#[derive(Debug)]
 pub struct OwnedPass {
     pass: Box<dyn OptimizationPass>,
 }
 
+impl fmt::Debug for OwnedPass {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("OwnedPass")
+            .field("metadata", self.pass.metadata())
+            .finish()
+    }
+}
+
 impl OwnedPass {
     /// Creates an owned optimization pass.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `validate` fails.
     pub fn new<P>(pass: P) -> Result<Self, PassMetadataError>
     where
         P: OptimizationPass + 'static,
@@ -1963,9 +1932,11 @@ impl OwnedPass {
     }
 
     /// Creates an owned pass from an already boxed implementation.
-    pub fn from_boxed(
-        pass: Box<dyn OptimizationPass>,
-    ) -> Result<Self, PassMetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassMetadataError`] when `validate` fails.
+    pub fn from_boxed(pass: Box<dyn OptimizationPass>) -> Result<Self, PassMetadataError> {
         pass.validate()?;
 
         Ok(Self { pass })
@@ -1997,9 +1968,11 @@ impl OwnedPass {
 /// Validates a collection of passes before a pipeline is constructed.
 ///
 /// This function deliberately does not execute passes or mutate a circuit.
-pub fn validate_passes<'a, I>(
-    passes: I,
-) -> PassMetadataResult<()>
+///
+/// # Errors
+///
+/// Returns a [`PassMetadataError`] when `validate` fails.
+pub fn validate_passes<'a, I>(passes: I) -> PassMetadataResult<()>
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
 {
@@ -2012,9 +1985,7 @@ where
 
 /// Returns whether all supplied passes are deterministic/reproducible.
 #[must_use]
-pub fn all_passes_reproducible<'a, I>(
-    passes: I,
-) -> bool
+pub fn all_passes_reproducible<'a, I>(passes: I) -> bool
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
 {
@@ -2025,9 +1996,7 @@ where
 
 /// Returns whether all supplied passes are strictly deterministic.
 #[must_use]
-pub fn all_passes_deterministic<'a, I>(
-    passes: I,
-) -> bool
+pub fn all_passes_deterministic<'a, I>(passes: I) -> bool
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
 {
@@ -2038,9 +2007,7 @@ where
 
 /// Returns the highest declared complexity among a collection of passes.
 #[must_use]
-pub fn maximum_pass_complexity<'a, I>(
-    passes: I,
-) -> Option<PassComplexity>
+pub fn maximum_pass_complexity<'a, I>(passes: I) -> Option<PassComplexity>
 where
     I: IntoIterator<Item = &'a dyn OptimizationPass>,
 {
@@ -2064,18 +2031,14 @@ mod tests {
 
     impl NoOpPass {
         fn new() -> Self {
-            let id = PassIdentifier::new("test.noop")
-                .expect("static test pass identifier is valid");
+            let id =
+                PassIdentifier::new("test.noop").expect("static test pass identifier is valid");
 
-            let metadata = PassMetadata::new(
-                id,
-                "Test No-Op",
-                PassKind::Analysis,
-            )
-            .expect("static test metadata is valid")
-            .with_scope(PassScope::Circuit)
-            .with_complexity(PassComplexity::Linear)
-            .with_capability(PassCapability::AnalysisOnly);
+            let metadata = PassMetadata::new(id, "Test No-Op", PassKind::Analysis)
+                .expect("static test metadata is valid")
+                .with_scope(PassScope::Circuit)
+                .with_complexity(PassComplexity::Linear)
+                .with_capability(PassCapability::AnalysisOnly);
 
             Self { metadata }
         }
@@ -2088,21 +2051,17 @@ mod tests {
 
         fn run(
             &self,
-            circuit: &mut QuantumCircuit,
+            circuit: &mut GateCircuit,
             _context: &mut OptimizationContext,
         ) -> PassExecutionResult {
-            let operations = circuit
-                .operations()
-                .len()
-                .try_into()
-                .map_err(|_| OptimizationError::internal(
+            let operations = circuit.operations().len().try_into().map_err(|_| {
+                crate::quantum::optimization::errors::OptimizationError::internal(
+                    crate::quantum::optimization::errors::OptimizationStage::Pipeline,
                     "test operation count does not fit u64",
-                ))?;
+                )
+            })?;
 
-            Ok(PassOutcome::unchanged(
-                operations,
-                operations,
-            ))
+            Ok(PassOutcome::unchanged(operations, operations))
         }
     }
 
@@ -2124,7 +2083,7 @@ mod tests {
 
     #[test]
     fn outcome_accounting_is_valid() {
-        let outcome = PassOutcome::changed(10, 8)
+        let outcome = PassOutcome::modified(10, 8)
             .with_operations_removed(2)
             .with_rewrites(1);
 
@@ -2144,25 +2103,18 @@ mod tests {
 
     #[test]
     fn metadata_capabilities_are_deduplicated() {
-        let id = PassIdentifier::new("test.capabilities")
-            .expect("static identifier is valid");
+        let id = PassIdentifier::new("test.capabilities").expect("static identifier is valid");
 
-        let metadata = PassMetadata::new(
-            id,
-            "Capability Test",
-            PassKind::LocalRewrite,
-        )
-        .expect("metadata is valid")
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::RemovesOperations);
+        let metadata = PassMetadata::new(id, "Capability Test", PassKind::LocalRewrite)
+            .expect("metadata is valid")
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::RemovesOperations);
 
         assert_eq!(
             metadata
                 .capabilities()
                 .iter()
-                .filter(|capability| {
-                    **capability == PassCapability::RemovesOperations
-                })
+                .filter(|capability| { **capability == PassCapability::RemovesOperations })
                 .count(),
             1
         );
@@ -2170,15 +2122,10 @@ mod tests {
 
     #[test]
     fn deterministic_pass_is_reproducible() {
-        let id = PassIdentifier::new("test.deterministic")
-            .expect("static identifier is valid");
+        let id = PassIdentifier::new("test.deterministic").expect("static identifier is valid");
 
-        let metadata = PassMetadata::new(
-            id,
-            "Deterministic Test",
-            PassKind::Normalization,
-        )
-        .expect("metadata is valid");
+        let metadata = PassMetadata::new(id, "Deterministic Test", PassKind::Normalization)
+            .expect("metadata is valid");
 
         assert!(metadata.determinism().is_deterministic());
         assert!(metadata.determinism().is_reproducible_with_seed());
@@ -2186,16 +2133,11 @@ mod tests {
 
     #[test]
     fn seeded_pass_requires_randomness_capability() {
-        let id = PassIdentifier::new("test.seeded")
-            .expect("static identifier is valid");
+        let id = PassIdentifier::new("test.seeded").expect("static identifier is valid");
 
-        let metadata = PassMetadata::new(
-            id,
-            "Seeded Test",
-            PassKind::Stochastic,
-        )
-        .expect("metadata is valid")
-        .with_determinism(PassDeterminism::Seeded);
+        let metadata = PassMetadata::new(id, "Seeded Test", PassKind::Stochastic)
+            .expect("metadata is valid")
+            .with_determinism(PassDeterminism::Seeded);
 
         assert!(matches!(
             metadata.validate(),
@@ -2232,16 +2174,10 @@ mod tests {
         let pass = NoOpPass::new();
 
         assert!(validate_passes([&pass as &dyn OptimizationPass]).is_ok());
-        assert!(all_passes_deterministic([
-            &pass as &dyn OptimizationPass
-        ]));
-        assert!(all_passes_reproducible([
-            &pass as &dyn OptimizationPass
-        ]));
+        assert!(all_passes_deterministic([&pass as &dyn OptimizationPass]));
+        assert!(all_passes_reproducible([&pass as &dyn OptimizationPass]));
         assert_eq!(
-            maximum_pass_complexity([
-                &pass as &dyn OptimizationPass
-            ]),
+            maximum_pass_complexity([&pass as &dyn OptimizationPass]),
             Some(PassComplexity::Linear)
         );
     }

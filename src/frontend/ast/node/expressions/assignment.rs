@@ -400,7 +400,7 @@
 //! - LLVM;
 //! - QIR;
 //! - MLIR;
-//! - OpenQASM ASTs.
+//! - `OpenQASM` ASTs.
 //!
 //! ## Integration contract
 //!
@@ -522,8 +522,7 @@ use super::super::source::Span;
 pub const ASSIGNMENT_EXPRESSION_SCHEMA_VERSION: u16 = 1;
 
 /// Stable source-level diagnostic/tooling name.
-pub const ASSIGNMENT_EXPRESSION_KIND_NAME: &str =
-    "zamani:assignment-expression";
+pub const ASSIGNMENT_EXPRESSION_KIND_NAME: &str = "zamani:assignment-expression";
 
 /// Source-level compound-assignment operator.
 ///
@@ -596,8 +595,7 @@ impl CompoundOperator {
             Self::ShiftLeft => "<<=".to_owned(),
             Self::ShiftRight => ">>=".to_owned(),
             Self::Extension { namespace, name } => {
-                let mut result =
-                    String::with_capacity(namespace.len() + 1 + name.len());
+                let mut result = String::with_capacity(namespace.len() + 1 + name.len());
 
                 result.push_str(namespace);
                 result.push(':');
@@ -616,12 +614,14 @@ impl CompoundOperator {
     /// Validates the source-level structure of the operator identity.
     ///
     /// This does not resolve the operator.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] in these cases: extension operator namespace is empty; extension operator name is empty.
     pub fn validate(&self) -> Result<(), AssignmentValidationError> {
         if let Self::Extension { namespace, name } = self {
             if namespace.trim().is_empty() {
-                return Err(
-                    AssignmentValidationError::EmptyExtensionNamespace,
-                );
+                return Err(AssignmentValidationError::EmptyExtensionNamespace);
             }
 
             if name.trim().is_empty() {
@@ -644,6 +644,20 @@ pub enum AssignmentKind {
 }
 
 impl AssignmentKind {
+    /// Validates a compound operator's identity; a simple assignment has
+    /// nothing to check.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] when an extension operator
+    /// has an empty namespace or name.
+    pub fn validate(&self) -> Result<(), AssignmentValidationError> {
+        match self {
+            Self::Simple => Ok(()),
+            Self::Compound(operator) => operator.validate(),
+        }
+    }
+
     /// Returns `true` for ordinary assignment.
     #[must_use]
     pub const fn is_simple(&self) -> bool {
@@ -696,7 +710,7 @@ impl AssignmentExpression {
     /// This constructor establishes the canonical
     /// `CoreNodeKind::Assignment` classification.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -704,12 +718,7 @@ impl AssignmentExpression {
         value: NodeId,
     ) -> Self {
         Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Assignment),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Assignment), span, metadata),
             target,
             value,
             kind: AssignmentKind::Simple,
@@ -718,19 +727,8 @@ impl AssignmentExpression {
 
     /// Creates an ordinary assignment using default metadata.
     #[must_use]
-    pub fn without_metadata(
-        id: NodeId,
-        span: Span,
-        target: NodeId,
-        value: NodeId,
-    ) -> Self {
-        Self::new(
-            id,
-            span,
-            NodeMetadata::default(),
-            target,
-            value,
-        )
+    pub fn without_metadata(id: NodeId, span: Span, target: NodeId, value: NodeId) -> Self {
+        Self::new(id, span, NodeMetadata::default(), target, value)
     }
 
     /// Creates a compound assignment.
@@ -738,7 +736,7 @@ impl AssignmentExpression {
     /// The operator remains a source-level identity. Its semantic meaning is
     /// resolved later.
     #[must_use]
-    pub fn new_compound(
+    pub const fn new_compound(
         id: NodeId,
         span: Span,
         metadata: NodeMetadata,
@@ -747,12 +745,7 @@ impl AssignmentExpression {
         value: NodeId,
     ) -> Self {
         Self {
-            node: Node::new(
-                id,
-                NodeKind::core(CoreNodeKind::Assignment),
-                span,
-                metadata,
-            ),
+            node: Node::new(id, NodeKind::core(CoreNodeKind::Assignment), span, metadata),
             target,
             value,
             kind: AssignmentKind::Compound(operator),
@@ -768,14 +761,7 @@ impl AssignmentExpression {
         operator: CompoundOperator,
         value: NodeId,
     ) -> Self {
-        Self::new_compound(
-            id,
-            span,
-            NodeMetadata::default(),
-            target,
-            operator,
-            value,
-        )
+        Self::new_compound(id, span, NodeMetadata::default(), target, operator, value)
     }
 
     /// Creates an assignment from an existing common AST node.
@@ -783,7 +769,7 @@ impl AssignmentExpression {
     /// This constructor is useful when the parser or AST builder already owns
     /// construction of the common node.
     #[must_use]
-    pub fn from_node(
+    pub const fn from_node(
         node: Node,
         target: NodeId,
         value: NodeId,
@@ -808,37 +794,37 @@ impl AssignmentExpression {
     /// Only common metadata/span/kind infrastructure is exposed by `Node`;
     /// semantic state is never stored here.
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the stable AST node ID.
     #[must_use]
-    pub fn id(&self) -> NodeId {
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns the AST node kind.
     #[must_use]
-    pub fn node_kind(&self) -> &NodeKind {
+    pub const fn node_kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns the source span.
     #[must_use]
-    pub fn span(&self) -> &Span {
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns source metadata.
     #[must_use]
-    pub fn metadata(&self) -> &NodeMetadata {
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable source metadata.
     #[must_use]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
@@ -886,9 +872,7 @@ impl AssignmentExpression {
     /// 2. value.
     ///
     /// The returned iterator performs no recursive traversal.
-    pub fn child_node_ids(
-        &self,
-    ) -> impl Iterator<Item = NodeId> + '_ {
+    pub fn child_node_ids(&self) -> impl Iterator<Item = NodeId> + '_ {
         [self.target, self.value].into_iter()
     }
 
@@ -906,35 +890,27 @@ impl AssignmentExpression {
     ///
     /// Existence of `target` and `value` in the graph is validated by the
     /// graph-level AST validator.
-    pub fn validate_structure(
-        &self,
-    ) -> Result<(), AssignmentValidationError> {
-        if self.node.kind()
-            != &NodeKind::core(CoreNodeKind::Assignment)
-        {
-            return Err(
-                AssignmentValidationError::InvalidNodeKind {
-                    actual: self.node.kind_owned(),
-                },
-            );
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] in these cases: the common AST node is not classified as an assignment; the assignment refers to itself as its target; the assignment refers to itself as its value; target and value are the same AST node.
+    pub fn validate_structure(&self) -> Result<(), AssignmentValidationError> {
+        if self.node.kind() != &NodeKind::core(CoreNodeKind::Assignment) {
+            return Err(AssignmentValidationError::InvalidNodeKind {
+                actual: self.node.kind_owned(),
+            });
         }
 
         if self.target == self.id() {
-            return Err(
-                AssignmentValidationError::SelfReferentialTarget,
-            );
+            return Err(AssignmentValidationError::SelfReferentialTarget);
         }
 
         if self.value == self.id() {
-            return Err(
-                AssignmentValidationError::SelfReferentialValue,
-            );
+            return Err(AssignmentValidationError::SelfReferentialValue);
         }
 
         if self.target == self.value {
-            return Err(
-                AssignmentValidationError::TargetValueAlias,
-            );
+            return Err(AssignmentValidationError::TargetValueAlias);
         }
 
         self.kind.validate()?;
@@ -946,6 +922,10 @@ impl AssignmentExpression {
     ///
     /// The current policy is intentionally small because assignment has no
     /// variable-sized structural collections.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`AssignmentValidationError`] when a structural invariant does not hold.
     pub fn validate_with_policy(
         &self,
         _policy: AssignmentValidationPolicy,
@@ -1021,10 +1001,7 @@ pub enum AssignmentValidationError {
 }
 
 impl fmt::Display for AssignmentValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidNodeKind { actual } => {
                 write!(
@@ -1034,33 +1011,23 @@ impl fmt::Display for AssignmentValidationError {
             }
 
             Self::SelfReferentialTarget => {
-                formatter.write_str(
-                    "assignment expression cannot use itself as its target",
-                )
+                formatter.write_str("assignment expression cannot use itself as its target")
             }
 
             Self::SelfReferentialValue => {
-                formatter.write_str(
-                    "assignment expression cannot use itself as its value",
-                )
+                formatter.write_str("assignment expression cannot use itself as its value")
             }
 
-            Self::TargetValueAlias => {
-                formatter.write_str(
-                    "assignment target and value must not alias at the assignment node level",
-                )
-            }
+            Self::TargetValueAlias => formatter.write_str(
+                "assignment target and value must not alias at the assignment node level",
+            ),
 
             Self::EmptyExtensionNamespace => {
-                formatter.write_str(
-                    "assignment extension operator namespace is empty",
-                )
+                formatter.write_str("assignment extension operator namespace is empty")
             }
 
             Self::EmptyExtensionName => {
-                formatter.write_str(
-                    "assignment extension operator name is empty",
-                )
+                formatter.write_str("assignment extension operator name is empty")
             }
         }
     }
@@ -1072,10 +1039,7 @@ impl std::error::Error for AssignmentValidationError {}
 ///
 /// This is intentionally parser-independent.
 impl fmt::Display for CompoundOperator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.source_name())
     }
 }
@@ -1094,12 +1058,8 @@ mod tests {
 
     #[test]
     fn simple_assignment_has_canonical_kind() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         assert_eq!(
             assignment.node_kind(),
@@ -1111,22 +1071,19 @@ mod tests {
 
     #[test]
     fn compound_assignment_preserves_operator() {
-        let assignment =
-            AssignmentExpression::compound_without_metadata(
-                node_id(1),
-                span(),
-                node_id(2),
-                CompoundOperator::Add,
-                node_id(3),
-            );
+        let assignment = AssignmentExpression::compound_without_metadata(
+            node_id(1),
+            span(),
+            node_id(2),
+            CompoundOperator::Add,
+            node_id(3),
+        );
 
         assert!(assignment.is_compound());
+        assert_eq!(assignment.compound_operator(), Some(&CompoundOperator::Add));
         assert_eq!(
-            assignment.compound_operator(),
-            Some(&CompoundOperator::Add)
-        );
-        assert_eq!(
-            assignment.compound_operator()
+            assignment
+                .compound_operator()
                 .expect("compound operator")
                 .source_name(),
             "+="
@@ -1135,70 +1092,44 @@ mod tests {
 
     #[test]
     fn child_order_is_deterministic() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
-        let children: Vec<NodeId> =
-            assignment.child_node_ids().collect();
+        let children: Vec<NodeId> = assignment.child_node_ids().collect();
 
-        assert_eq!(
-            children,
-            vec![node_id(2), node_id(3)]
-        );
+        assert_eq!(children, vec![node_id(2), node_id(3)]);
     }
 
     #[test]
     fn self_referential_target_is_rejected() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(1),
-            node_id(3),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(1), node_id(3));
 
         assert_eq!(
             assignment.validate_structure(),
-            Err(
-                AssignmentValidationError::SelfReferentialTarget
-            )
+            Err(AssignmentValidationError::SelfReferentialTarget)
         );
     }
 
     #[test]
     fn self_referential_value_is_rejected() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(1),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(1));
 
         assert_eq!(
             assignment.validate_structure(),
-            Err(
-                AssignmentValidationError::SelfReferentialValue
-            )
+            Err(AssignmentValidationError::SelfReferentialValue)
         );
     }
 
     #[test]
     fn target_value_alias_is_rejected() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(2),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(2));
 
         assert_eq!(
             assignment.validate_structure(),
-            Err(
-                AssignmentValidationError::TargetValueAlias
-            )
+            Err(AssignmentValidationError::TargetValueAlias)
         );
     }
 
@@ -1211,9 +1142,7 @@ mod tests {
 
         assert_eq!(
             empty_namespace.validate(),
-            Err(
-                AssignmentValidationError::EmptyExtensionNamespace
-            )
+            Err(AssignmentValidationError::EmptyExtensionNamespace)
         );
 
         let empty_name = CompoundOperator::Extension {
@@ -1223,9 +1152,7 @@ mod tests {
 
         assert_eq!(
             empty_name.validate(),
-            Err(
-                AssignmentValidationError::EmptyExtensionName
-            )
+            Err(AssignmentValidationError::EmptyExtensionName)
         );
     }
 
@@ -1237,10 +1164,7 @@ mod tests {
         };
 
         assert!(operator.is_extension());
-        assert_eq!(
-            operator.source_name(),
-            "example.language:merge_assign"
-        );
+        assert_eq!(operator.source_name(), "example.language:merge_assign");
     }
 
     #[test]
@@ -1253,12 +1177,8 @@ mod tests {
 
     #[test]
     fn clone_preserves_identity() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         let cloned = assignment.clone();
 
@@ -1269,12 +1189,8 @@ mod tests {
 
     #[test]
     fn no_dynamic_assignment_collection_exists() {
-        let assignment = AssignmentExpression::without_metadata(
-            node_id(1),
-            span(),
-            node_id(2),
-            node_id(3),
-        );
+        let assignment =
+            AssignmentExpression::without_metadata(node_id(1), span(), node_id(2), node_id(3));
 
         assert_eq!(assignment.child_count(), 2);
     }

@@ -395,12 +395,7 @@ impl ProducerTime {
 
 impl fmt::Display for ProducerTime {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{:09}Z",
-            self.seconds,
-            self.nanoseconds
-        )
+        write!(formatter, "{}.{:09}Z", self.seconds, self.nanoseconds)
     }
 }
 
@@ -525,10 +520,7 @@ impl IncidentHistoryEvent {
     /// representing a new incident revision or a reopening.
     #[must_use]
     pub const fn is_terminal(self) -> bool {
-        matches!(
-            self,
-            Self::Resolved | Self::Rejected | Self::Superseded
-        )
+        matches!(self, Self::Resolved | Self::Rejected | Self::Superseded)
     }
 }
 
@@ -635,12 +627,20 @@ impl IncidentHistoryRecord {
 
     /// Returns the number of faults in the historical incident snapshot.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn fault_count(&self) -> usize {
         self.incident.fault_count()
     }
 
     /// Returns whether the historical incident snapshot contains no faults.
     #[must_use]
+    #[allow(
+        clippy::missing_const_for_fn,
+        reason = "kept non-const because its body may grow non-const calls"
+    )]
     pub fn is_empty(&self) -> bool {
         self.incident.is_empty()
     }
@@ -672,7 +672,7 @@ impl IncidentHistoryRecord {
     ///
     /// The incident snapshot and event semantics are unchanged.
     #[must_use]
-    pub const fn with_sequence(&self, sequence: HistorySequence) -> Self {
+    pub fn with_sequence(&self, sequence: HistorySequence) -> Self {
         Self {
             sequence,
             incident: self.incident.clone(),
@@ -684,7 +684,7 @@ impl IncidentHistoryRecord {
     /// Returns a structurally equivalent record with a different explicit
     /// producer timestamp.
     #[must_use]
-    pub const fn with_producer_time(&self, producer_time: Option<ProducerTime>) -> Self {
+    pub fn with_producer_time(&self, producer_time: Option<ProducerTime>) -> Self {
         Self {
             sequence: self.sequence,
             incident: self.incident.clone(),
@@ -713,7 +713,7 @@ impl IncidentHistoryRecord {
     /// historical fact. This method exists for transformations performed by
     /// serialization/reconciliation layers before persistence.
     #[must_use]
-    pub const fn with_event(&self, event: IncidentHistoryEvent) -> Self {
+    pub fn with_event(&self, event: IncidentHistoryEvent) -> Self {
         Self {
             sequence: self.sequence,
             incident: self.incident.clone(),
@@ -732,12 +732,7 @@ impl IncidentHistoryRecord {
         IncidentHistoryEvent,
         Option<ProducerTime>,
     ) {
-        (
-            self.sequence,
-            self.incident,
-            self.event,
-            self.producer_time,
-        )
+        (self.sequence, self.incident, self.event, self.producer_time)
     }
 
     /// Consumes the record and returns the incident snapshot.
@@ -940,10 +935,7 @@ pub const fn record_resolved(
 ///
 /// This compares only `IncidentId`, not the complete incident snapshot.
 #[must_use]
-pub const fn same_incident(
-    left: &IncidentHistoryRecord,
-    right: &IncidentHistoryRecord,
-) -> bool {
+pub const fn same_incident(left: &IncidentHistoryRecord, right: &IncidentHistoryRecord) -> bool {
     left.incident_id().value() == right.incident_id().value()
 }
 
@@ -952,10 +944,7 @@ pub const fn same_incident(
 /// The sequence is deliberately included because two identical event kinds
 /// may legitimately occur at different points in the lifecycle.
 #[must_use]
-pub fn same_history_event(
-    left: &IncidentHistoryRecord,
-    right: &IncidentHistoryRecord,
-) -> bool {
+pub fn same_history_event(left: &IncidentHistoryRecord, right: &IncidentHistoryRecord) -> bool {
     left.sequence() == right.sequence()
         && left.incident_id() == right.incident_id()
         && left.event() == right.event()
@@ -981,10 +970,7 @@ where
 /// The implementation is streaming and therefore does not allocate a
 /// secondary collection.
 #[must_use]
-pub fn latest_for_incident<I>(
-    records: I,
-    incident_id: IncidentId,
-) -> Option<IncidentHistoryRecord>
+pub fn latest_for_incident<I>(records: I, incident_id: IncidentId) -> Option<IncidentHistoryRecord>
 where
     I: IntoIterator<Item = IncidentHistoryRecord>,
 {
@@ -1000,10 +986,7 @@ where
 /// This is intentionally generic over `IntoIterator` so a persistent history
 /// backend can provide a streaming iterator.
 #[must_use]
-pub fn count_for_incident<I>(
-    records: I,
-    incident_id: IncidentId,
-) -> usize
+pub fn count_for_incident<I>(records: I, incident_id: IncidentId) -> usize
 where
     I: IntoIterator<Item = IncidentHistoryRecord>,
 {
@@ -1016,10 +999,7 @@ where
 /// Returns whether an incident has at least one historical record in the
 /// supplied stream.
 #[must_use]
-pub fn contains_incident<I>(
-    records: I,
-    incident_id: IncidentId,
-) -> bool
+pub fn contains_incident<I>(records: I, incident_id: IncidentId) -> bool
 where
     I: IntoIterator<Item = IncidentHistoryRecord>,
 {
@@ -1062,19 +1042,12 @@ mod tests {
 
     #[test]
     fn producer_time_rejects_invalid_nanoseconds() {
-        assert!(
-            ProducerTime::new(
-                0,
-                ProducerTime::NANOS_PER_SECOND
-            )
-            .is_none()
-        );
+        assert!(ProducerTime::new(0, ProducerTime::NANOS_PER_SECOND).is_none());
     }
 
     #[test]
     fn producer_time_accepts_canonical_nanoseconds() {
-        let time = ProducerTime::new(123, 456_789_000)
-            .expect("valid producer time");
+        let time = ProducerTime::new(123, 456_789_000).expect("valid producer time");
 
         assert_eq!(time.seconds(), 123);
         assert_eq!(time.nanoseconds(), 456_789_000);
@@ -1082,10 +1055,7 @@ mod tests {
 
     #[test]
     fn event_names_are_stable() {
-        assert_eq!(
-            IncidentHistoryEvent::Detected.as_str(),
-            "incident.detected"
-        );
+        assert_eq!(IncidentHistoryEvent::Detected.as_str(), "incident.detected");
 
         assert_eq!(
             IncidentHistoryEvent::RecoveryCompleted.as_str(),
@@ -1097,19 +1067,12 @@ mod tests {
     fn history_record_is_immutable_by_api() {
         let incident = empty_incident(1);
 
-        let record = IncidentHistoryRecord::new(
-            sequence(1),
-            incident,
-            IncidentHistoryEvent::Detected,
-            None,
-        );
+        let record =
+            IncidentHistoryRecord::new(sequence(1), incident, IncidentHistoryEvent::Detected, None);
 
         assert_eq!(record.sequence().value(), 1);
         assert_eq!(record.incident_id().value(), 1);
-        assert_eq!(
-            record.event(),
-            IncidentHistoryEvent::Detected
-        );
+        assert_eq!(record.event(), IncidentHistoryEvent::Detected);
     }
 
     #[test]
@@ -1139,12 +1102,8 @@ mod tests {
             None,
         );
 
-        let second = IncidentHistoryRecord::new(
-            sequence(2),
-            incident,
-            IncidentHistoryEvent::Resolved,
-            None,
-        );
+        let second =
+            IncidentHistoryRecord::new(sequence(2), incident, IncidentHistoryEvent::Resolved, None);
 
         assert!(first < second);
     }
@@ -1189,12 +1148,8 @@ mod tests {
             None,
         );
 
-        let different = IncidentHistoryRecord::new(
-            sequence(2),
-            incident,
-            IncidentHistoryEvent::Detected,
-            None,
-        );
+        let different =
+            IncidentHistoryRecord::new(sequence(2), incident, IncidentHistoryEvent::Detected, None);
 
         assert!(same_history_event(&first, &same));
         assert!(!same_history_event(&first, &different));
@@ -1225,14 +1180,10 @@ mod tests {
             ),
         ];
 
-        let latest = latest_record(records)
-            .expect("records are non-empty");
+        let latest = latest_record(records).expect("records are non-empty");
 
         assert_eq!(latest.sequence().value(), 3);
-        assert_eq!(
-            latest.event(),
-            IncidentHistoryEvent::Resolved
-        );
+        assert_eq!(latest.event(), IncidentHistoryEvent::Resolved);
     }
 
     #[test]
@@ -1258,17 +1209,10 @@ mod tests {
             ),
         ];
 
-        let latest = latest_for_incident(
-            records,
-            incident_id(1),
-        )
-        .expect("incident 1 exists");
+        let latest = latest_for_incident(records, incident_id(1)).expect("incident 1 exists");
 
         assert_eq!(latest.sequence().value(), 3);
-        assert_eq!(
-            latest.event(),
-            IncidentHistoryEvent::Resolved
-        );
+        assert_eq!(latest.event(), IncidentHistoryEvent::Resolved);
     }
 
     #[test]
@@ -1294,36 +1238,29 @@ mod tests {
             ),
         ];
 
-        assert_eq!(
-            count_for_incident(records, incident_id(1)),
-            2
-        );
+        assert_eq!(count_for_incident(records, incident_id(1)), 2);
     }
 
     #[test]
     fn contains_incident_works() {
-        let records = vec![
-            IncidentHistoryRecord::new(
-                sequence(1),
-                empty_incident(9),
-                IncidentHistoryEvent::Detected,
-                None,
-            ),
-        ];
+        let records = vec![IncidentHistoryRecord::new(
+            sequence(1),
+            empty_incident(9),
+            IncidentHistoryEvent::Detected,
+            None,
+        )];
 
         assert!(contains_incident(records, incident_id(9)));
     }
 
     #[test]
     fn contains_incident_returns_false_for_missing_incident() {
-        let records = vec![
-            IncidentHistoryRecord::new(
-                sequence(1),
-                empty_incident(9),
-                IncidentHistoryEvent::Detected,
-                None,
-            ),
-        ];
+        let records = vec![IncidentHistoryRecord::new(
+            sequence(1),
+            empty_incident(9),
+            IncidentHistoryEvent::Detected,
+            None,
+        )];
 
         assert!(!contains_incident(records, incident_id(10)));
     }
@@ -1332,44 +1269,19 @@ mod tests {
     fn record_helpers_construct_expected_events() {
         let incident = empty_incident(1);
 
-        let detected = record_detected(
-            sequence(1),
-            incident.clone(),
-            None,
-        );
+        let detected = record_detected(sequence(1), incident.clone(), None);
 
-        let recovery = record_recovery_started(
-            sequence(2),
-            incident.clone(),
-            None,
-        );
+        let recovery = record_recovery_started(sequence(2), incident.clone(), None);
 
-        let completed = record_recovery_completed(
-            sequence(3),
-            incident.clone(),
-            None,
-        );
+        let completed = record_recovery_completed(sequence(3), incident.clone(), None);
 
-        let verified = record_verification_completed(
-            sequence(4),
-            incident,
-            None,
-        );
+        let verified = record_verification_completed(sequence(4), incident, None);
 
-        assert_eq!(
-            detected.event(),
-            IncidentHistoryEvent::Detected
-        );
+        assert_eq!(detected.event(), IncidentHistoryEvent::Detected);
 
-        assert_eq!(
-            recovery.event(),
-            IncidentHistoryEvent::RecoveryStarted
-        );
+        assert_eq!(recovery.event(), IncidentHistoryEvent::RecoveryStarted);
 
-        assert_eq!(
-            completed.event(),
-            IncidentHistoryEvent::RecoveryCompleted
-        );
+        assert_eq!(completed.event(), IncidentHistoryEvent::RecoveryCompleted);
 
         assert_eq!(
             verified.event(),
@@ -1417,28 +1329,16 @@ mod tests {
             None,
         );
 
-        let changed = original.with_event(
-            IncidentHistoryEvent::Resolved,
-        );
+        let changed = original.with_event(IncidentHistoryEvent::Resolved);
 
-        assert_eq!(
-            original.event(),
-            IncidentHistoryEvent::Detected
-        );
+        assert_eq!(original.event(), IncidentHistoryEvent::Detected);
 
-        assert_eq!(
-            changed.event(),
-            IncidentHistoryEvent::Resolved
-        );
+        assert_eq!(changed.event(), IncidentHistoryEvent::Resolved);
     }
 
     #[test]
     fn producer_time_is_preserved() {
-        let time = ProducerTime::new(
-            1_000,
-            123_456_789,
-        )
-        .expect("valid time");
+        let time = ProducerTime::new(1_000, 123_456_789).expect("valid time");
 
         let record = IncidentHistoryRecord::new(
             sequence(1),
@@ -1461,15 +1361,11 @@ mod tests {
             None,
         );
 
-        let (sequence, incident, event, time) =
-            record.into_parts();
+        let (sequence, incident, event, time) = record.into_parts();
 
         assert_eq!(sequence.value(), 7);
         assert_eq!(incident.id().value(), 42);
-        assert_eq!(
-            event,
-            IncidentHistoryEvent::Diagnosed
-        );
+        assert_eq!(event, IncidentHistoryEvent::Diagnosed);
         assert_eq!(time, None);
     }
 }

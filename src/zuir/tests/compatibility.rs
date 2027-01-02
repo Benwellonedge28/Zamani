@@ -34,7 +34,7 @@
 //! not own compatibility policy, version algorithms, serialization
 //! implementations, or migrations.
 //!
-//! DOES_NOT_OWN
+//! `DOES_NOT_OWN`
 //!
 //! - Source grammar, AST construction, or semantic analysis.
 //! - IR construction or verification.
@@ -67,21 +67,17 @@
 
 use std::collections::BTreeSet;
 
-use serde::{Deserialize, Serialize};
-
 use crate::zuir::spec::compatibility::{
     compare_version_triples, ChangeClass, ChangeImpact, CompatibilityDimension,
-    CompatibilityPolicy as ReportPolicy, CompatibilityReason as ReportReason,
-    CompatibilityReport, CompatibilityStatus, DimensionDecision, MigrationRequirement,
-    REQUIRED_CONFORMANCE,
+    CompatibilityPolicy as ReportPolicy, CompatibilityReason as ReportReason, CompatibilityReport,
+    CompatibilityStatus, DimensionDecision, MigrationRequirement, REQUIRED_CONFORMANCE,
 };
 
 use crate::zuir::version::{
-    check_format_compatibility, check_schema_compatibility, compare_versions,
-    same_dialect_major, Compatibility as VersionCompatibility,
-    CompatibilityPolicy as VersionPolicy, CompatibilityReason as VersionReason,
-    DialectVersion, LanguageVersion, VersionIdentity, VersionTriple,
-    ZuirFormatVersion, ZuirSchemaVersion, CURRENT_ZUIR_FORMAT_VERSION,
+    check_format_compatibility, check_schema_compatibility, compare_versions, same_dialect_major,
+    Compatibility as VersionCompatibility, CompatibilityPolicy as VersionPolicy,
+    CompatibilityReason as VersionReason, DialectVersion, LanguageVersion, VersionIdentity,
+    VersionTriple, ZuirFormatVersion, ZuirSchemaVersion, CURRENT_ZUIR_FORMAT_VERSION,
     CURRENT_ZUIR_SCHEMA_VERSION, INITIAL_DIALECT_VERSION,
 };
 
@@ -173,8 +169,10 @@ fn all_known_dimensions() -> [CompatibilityDimension; 30] {
 #[test]
 fn compatibility_dimension_identifiers_are_unique_and_non_empty() {
     let dimensions = all_known_dimensions();
-    let identifiers: BTreeSet<&str> =
-        dimensions.iter().map(|dimension| dimension.as_str()).collect();
+    let identifiers: BTreeSet<&str> = dimensions
+        .iter()
+        .map(|dimension| dimension.as_str())
+        .collect();
 
     assert_eq!(
         identifiers.len(),
@@ -296,10 +294,11 @@ fn future_version_is_rejected_even_when_older_versions_are_allowed() {
 
 #[test]
 fn major_version_mismatch_is_rejected() {
+    // An older major version that the supported range does not reach.
     let result = compare_version_triples(
-        VersionTriple::new(2, 0, 0),
         VersionTriple::new(1, 9, 9),
-        VersionTriple::new(1, 0, 0),
+        VersionTriple::new(2, 0, 0),
+        VersionTriple::new(2, 0, 0),
         true,
     );
 
@@ -341,10 +340,7 @@ fn exact_version_policy_rejects_older_versions_without_migration() {
 
     let result = policy.check(VersionTriple::new(2, 9, 9));
 
-    assert_eq!(
-        result.compatibility(),
-        VersionCompatibility::Incompatible
-    );
+    assert_eq!(result.compatibility(), VersionCompatibility::Incompatible);
     assert_eq!(result.reason(), VersionReason::MajorVersionMismatch);
     assert!(result.must_reject_without_migration());
 }
@@ -356,26 +352,17 @@ fn version_policy_distinguishes_future_versions() {
 
     let result = policy.check(VersionTriple::new(4, 0, 0));
 
-    assert_eq!(
-        result.compatibility(),
-        VersionCompatibility::Incompatible
-    );
+    assert_eq!(result.compatibility(), VersionCompatibility::Incompatible);
     assert_eq!(result.reason(), VersionReason::MajorVersionMismatch);
 }
 
 #[test]
 fn schema_and_format_versions_are_checked_independently() {
-    let schema_policy = VersionPolicy::exact(
-        CURRENT_ZUIR_SCHEMA_VERSION.components(),
-    );
-    let format_policy = VersionPolicy::exact(
-        CURRENT_ZUIR_FORMAT_VERSION.components(),
-    );
+    let schema_policy = VersionPolicy::exact(CURRENT_ZUIR_SCHEMA_VERSION.components());
+    let format_policy = VersionPolicy::exact(CURRENT_ZUIR_FORMAT_VERSION.components());
 
-    let schema_result =
-        check_schema_compatibility(CURRENT_ZUIR_SCHEMA_VERSION, schema_policy);
-    let format_result =
-        check_format_compatibility(CURRENT_ZUIR_FORMAT_VERSION, format_policy);
+    let schema_result = check_schema_compatibility(CURRENT_ZUIR_SCHEMA_VERSION, schema_policy);
+    let format_result = check_format_compatibility(CURRENT_ZUIR_FORMAT_VERSION, format_policy);
 
     assert_eq!(
         schema_result.compatibility(),
@@ -645,8 +632,7 @@ fn migration_requirement_is_explicit_and_requires_pre_interpretation_migration()
         migration_id: "zuir.schema.v1_to_v2".to_owned(),
         from: VersionTriple::new(1, 0, 0),
         to: VersionTriple::new(2, 0, 0),
-        rationale: "Convert the old schema before interpreting its meaning."
-            .to_owned(),
+        rationale: "Convert the old schema before interpreting its meaning.".to_owned(),
         required_before_interpretation: true,
     };
 
@@ -734,10 +720,8 @@ fn sorted_compatibility_reports_serialize_deterministically() {
     first.sort_deterministically();
     second.sort_deterministically();
 
-    let first_bytes =
-        serde_json::to_vec(&first).expect("first report must serialize");
-    let second_bytes =
-        serde_json::to_vec(&second).expect("second report must serialize");
+    let first_bytes = serde_json::to_vec(&first).expect("first report must serialize");
+    let second_bytes = serde_json::to_vec(&second).expect("second report must serialize");
 
     assert_eq!(first_bytes, second_bytes);
 }
@@ -761,8 +745,7 @@ fn serialized_report_round_trip_preserves_decisions_and_migrations() {
     ));
     report.sort_deterministically();
 
-    let encoded =
-        serde_json::to_vec(&report).expect("report serialization must succeed");
+    let encoded = serde_json::to_vec(&report).expect("report serialization must succeed");
     let decoded: CompatibilityReport =
         serde_json::from_slice(&encoded).expect("report deserialization must succeed");
 
@@ -773,8 +756,7 @@ fn serialized_report_round_trip_preserves_decisions_and_migrations() {
 #[test]
 fn serialized_version_wrappers_round_trip_without_changing_components() {
     let schema = ZuirSchemaVersion::new(7, 12, 4);
-    let encoded =
-        serde_json::to_vec(&schema).expect("schema version must serialize");
+    let encoded = serde_json::to_vec(&schema).expect("schema version must serialize");
     let decoded: ZuirSchemaVersion =
         serde_json::from_slice(&encoded).expect("schema version must deserialize");
 
@@ -801,27 +783,16 @@ fn report_status_is_independent_of_insertion_order() {
 
     let mut forward = CompatibilityReport::new();
     for (status, reason) in statuses {
-        forward.push(decision(
-            CompatibilityDimension::Semantics,
-            status,
-            reason,
-        ));
+        forward.push(decision(CompatibilityDimension::Semantics, status, reason));
     }
 
     let mut reverse = CompatibilityReport::new();
     for (status, reason) in statuses.into_iter().rev() {
-        reverse.push(decision(
-            CompatibilityDimension::Semantics,
-            status,
-            reason,
-        ));
+        reverse.push(decision(CompatibilityDimension::Semantics, status, reason));
     }
 
     assert_eq!(forward.status(), reverse.status());
-    assert_eq!(
-        forward.status(),
-        CompatibilityStatus::ResourceExhausted
-    );
+    assert_eq!(forward.status(), CompatibilityStatus::ResourceExhausted);
 }
 
 // ---------------------------------------------------------------------------
@@ -830,12 +801,12 @@ fn report_status_is_independent_of_insertion_order() {
 
 #[test]
 fn required_conformance_contract_declares_critical_guarantees() {
-    assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation);
-    assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations);
-    assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics);
-    assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion);
-    assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports);
-    assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code);
+    const { assert!(REQUIRED_CONFORMANCE.requires_semantic_preservation) };
+    const { assert!(REQUIRED_CONFORMANCE.requires_explicit_migrations) };
+    const { assert!(REQUIRED_CONFORMANCE.rejects_unknown_required_semantics) };
+    const { assert!(REQUIRED_CONFORMANCE.separates_resource_exhaustion) };
+    const { assert!(REQUIRED_CONFORMANCE.requires_deterministic_reports) };
+    const { assert!(REQUIRED_CONFORMANCE.forbids_unsafe_code) };
 }
 
 #[test]
@@ -866,8 +837,7 @@ fn compatibility_report_handles_large_dynamic_decision_sets() {
     assert_eq!(report.decisions.len(), expected_count);
     assert_eq!(report.status(), CompatibilityStatus::Compatible);
 
-    let encoded =
-        serde_json::to_vec(&report).expect("large report must serialize");
+    let encoded = serde_json::to_vec(&report).expect("large report must serialize");
     let decoded: CompatibilityReport =
         serde_json::from_slice(&encoded).expect("large report must deserialize");
 

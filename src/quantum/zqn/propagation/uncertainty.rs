@@ -293,7 +293,7 @@
 //!
 //! QEC remains responsible for decoding and correction.
 //!
-//! # Integration with error_budget.rs
+//! # Integration with `error_budget.rs`
 //!
 //! `error_budget.rs` should consume `PropagationResult` and combine it with
 //! its own allocation/aggregation semantics.
@@ -380,8 +380,7 @@ use core::fmt;
 // ============================================================================
 
 /// Stable semantic schema identifier.
-pub const UNCERTAINTY_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.propagation.uncertainty";
+pub const UNCERTAINTY_SCHEMA_ID: &str = "zamani.quantum.zqn.propagation.uncertainty";
 
 /// Semantic version of this module's public contract.
 pub const UNCERTAINTY_SCHEMA_VERSION: u32 = 1;
@@ -518,10 +517,7 @@ impl fmt::Display for PropagationUncertaintyError {
                 write!(f, "standard uncertainty cannot be negative: {value}")
             }
             Self::InvalidInterval { lower, upper } => {
-                write!(
-                    f,
-                    "invalid uncertainty interval [{lower}, {upper}]"
-                )
+                write!(f, "invalid uncertainty interval [{lower}, {upper}]")
             }
             Self::CovarianceDimensionMismatch { expected, actual } => {
                 write!(
@@ -530,20 +526,10 @@ impl fmt::Display for PropagationUncertaintyError {
                 )
             }
             Self::CovarianceNotSquare { rows, columns } => {
-                write!(
-                    f,
-                    "covariance matrix is not square: {rows}x{columns}"
-                )
+                write!(f, "covariance matrix is not square: {rows}x{columns}")
             }
-            Self::InvalidCovariance {
-                row,
-                column,
-                value,
-            } => {
-                write!(
-                    f,
-                    "invalid covariance entry ({row}, {column}) = {value}"
-                )
+            Self::InvalidCovariance { row, column, value } => {
+                write!(f, "invalid covariance entry ({row}, {column}) = {value}")
             }
             Self::CovarianceNotSymmetric {
                 row,
@@ -561,10 +547,7 @@ impl fmt::Display for PropagationUncertaintyError {
                 right,
                 context,
             } => {
-                write!(
-                    f,
-                    "dimension mismatch in {context}: {left} != {right}"
-                )
+                write!(f, "dimension mismatch in {context}: {left} != {right}")
             }
             Self::SizeOverflow { context } => {
                 write!(f, "size arithmetic overflow in {context}")
@@ -589,10 +572,7 @@ impl fmt::Display for PropagationUncertaintyError {
                 write!(f, "unsupported uncertainty propagation method: {method}")
             }
             Self::ApproximationNotAllowed { method } => {
-                write!(
-                    f,
-                    "approximate propagation method is not allowed: {method}"
-                )
+                write!(f, "approximate propagation method is not allowed: {method}")
             }
         }
     }
@@ -601,28 +581,22 @@ impl fmt::Display for PropagationUncertaintyError {
 impl std::error::Error for PropagationUncertaintyError {}
 
 /// Result alias for this module.
-pub type PropagationResult<T> =
-    Result<T, PropagationUncertaintyError>;
+pub type PropagationResult<T> = Result<T, PropagationUncertaintyError>;
 
 // ============================================================================
 // Policy
 // ============================================================================
 
 /// Controls which uncertainty propagation methods are permitted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum PropagationPolicy {
     /// Only mathematically conservative/non-approximate operations are
     /// permitted.
     ExactOrConservative,
 
     /// First-order approximations are permitted.
+    #[default]
     AllowFirstOrderApproximation,
-}
-
-impl Default for PropagationPolicy {
-    fn default() -> Self {
-        Self::AllowFirstOrderApproximation
-    }
 }
 
 // ============================================================================
@@ -633,7 +607,7 @@ impl Default for PropagationPolicy {
 ///
 /// These are execution-policy limits, not semantic limits on quantum-system
 /// size.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct PropagationLimits {
     /// Optional maximum number of scalar output values.
     pub max_output_values: Option<u128>,
@@ -641,15 +615,6 @@ pub struct PropagationLimits {
     /// Optional maximum number of scalar matrix elements that an operation
     /// may inspect or produce.
     pub max_matrix_elements: Option<u128>,
-}
-
-impl Default for PropagationLimits {
-    fn default() -> Self {
-        Self {
-            max_output_values: None,
-            max_matrix_elements: None,
-        }
-    }
 }
 
 impl PropagationLimits {
@@ -662,29 +627,23 @@ impl PropagationLimits {
         }
     }
 
-    fn check_output_values(&self, count: usize) -> PropagationResult<()> {
+    const fn check_output_values(&self, count: usize) -> PropagationResult<()> {
         if let Some(maximum) = self.max_output_values {
             let requested = count as u128;
 
             if requested > maximum {
-                return Err(
-                    PropagationUncertaintyError::ResourceLimitExceeded {
-                        requested,
-                        maximum,
-                        resource: "output_values",
-                    },
-                );
+                return Err(PropagationUncertaintyError::ResourceLimitExceeded {
+                    requested,
+                    maximum,
+                    resource: "output_values",
+                });
             }
         }
 
         Ok(())
     }
 
-    fn check_matrix_elements(
-        &self,
-        rows: usize,
-        columns: usize,
-    ) -> PropagationResult<()> {
+    fn check_matrix_elements(&self, rows: usize, columns: usize) -> PropagationResult<()> {
         let count = rows
             .checked_mul(columns)
             .ok_or(PropagationUncertaintyError::SizeOverflow {
@@ -695,13 +654,11 @@ impl PropagationLimits {
             let requested = count as u128;
 
             if requested > maximum {
-                return Err(
-                    PropagationUncertaintyError::ResourceLimitExceeded {
-                        requested,
-                        maximum,
-                        resource: "matrix_elements",
-                    },
-                );
+                return Err(PropagationUncertaintyError::ResourceLimitExceeded {
+                    requested,
+                    maximum,
+                    resource: "matrix_elements",
+                });
             }
         }
 
@@ -747,6 +704,10 @@ pub struct UncertainValue {
 
 impl UncertainValue {
     /// Creates a value without an attached uncertainty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] when `validate_finite` fails.
     pub fn exact(value: f64) -> PropagationResult<Self> {
         validate_finite("value", value)?;
 
@@ -758,10 +719,11 @@ impl UncertainValue {
     }
 
     /// Creates a value with a standard uncertainty.
-    pub fn standard(
-        value: f64,
-        standard_uncertainty: f64,
-    ) -> PropagationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] when `validate_finite` or `validate_standard_uncertainty` fails.
+    pub fn standard(value: f64, standard_uncertainty: f64) -> PropagationResult<Self> {
         validate_finite("value", value)?;
         validate_standard_uncertainty(standard_uncertainty)?;
 
@@ -773,10 +735,11 @@ impl UncertainValue {
     }
 
     /// Creates a value with deterministic bounds.
-    pub fn bounded(
-        value: f64,
-        bounds: UncertaintyInterval,
-    ) -> PropagationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: an interval has invalid ordering; or when `validate_finite` fails.
+    pub fn bounded(value: f64, bounds: UncertaintyInterval) -> PropagationResult<Self> {
         validate_finite("value", value)?;
 
         if !bounds.contains(value) {
@@ -795,6 +758,10 @@ impl UncertainValue {
 
     /// Creates a value with both standard uncertainty and deterministic
     /// bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: an interval has invalid ordering; or when `validate_finite` or `validate_standard_uncertainty` fails.
     pub fn standard_and_bounded(
         value: f64,
         standard_uncertainty: f64,
@@ -840,9 +807,8 @@ impl UncertainValue {
     pub const fn kind(&self) -> UncertaintyKind {
         match (self.standard_uncertainty, self.bounds) {
             (Some(_), Some(_)) => UncertaintyKind::StandardAndBounded,
-            (Some(_), None) => UncertaintyKind::Standard,
+            (Some(_) | None, None) => UncertaintyKind::Standard,
             (None, Some(_)) => UncertaintyKind::Bounded,
-            (None, None) => UncertaintyKind::Standard,
         }
     }
 
@@ -868,15 +834,16 @@ pub struct UncertaintyInterval {
 
 impl UncertaintyInterval {
     /// Creates a validated closed interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: an interval has invalid ordering; or when `validate_finite` fails.
     pub fn new(lower: f64, upper: f64) -> PropagationResult<Self> {
         validate_finite("lower", lower)?;
         validate_finite("upper", upper)?;
 
         if lower > upper {
-            return Err(PropagationUncertaintyError::InvalidInterval {
-                lower,
-                upper,
-            });
+            return Err(PropagationUncertaintyError::InvalidInterval { lower, upper });
         }
 
         Ok(Self { lower, upper })
@@ -897,7 +864,7 @@ impl UncertaintyInterval {
     /// Returns the midpoint.
     #[must_use]
     pub fn midpoint(&self) -> f64 {
-        self.lower + (self.upper - self.lower) * 0.5
+        (self.upper - self.lower).mul_add(0.5, self.lower)
     }
 
     /// Returns the half-width.
@@ -937,17 +904,19 @@ pub struct CovarianceMatrix {
 
 impl CovarianceMatrix {
     /// Creates a zero covariance matrix.
-    pub fn zeros(
-        dimension: usize,
-        limits: PropagationLimits,
-    ) -> PropagationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: matrix/vector size arithmetic overflowed; or when `check_matrix_elements` fails.
+    pub fn zeros(dimension: usize, limits: PropagationLimits) -> PropagationResult<Self> {
         limits.check_matrix_elements(dimension, dimension)?;
 
-        let count = dimension.checked_mul(dimension).ok_or(
-            PropagationUncertaintyError::SizeOverflow {
-                context: "covariance matrix allocation",
-            },
-        )?;
+        let count =
+            dimension
+                .checked_mul(dimension)
+                .ok_or(PropagationUncertaintyError::SizeOverflow {
+                    context: "covariance matrix allocation",
+                })?;
 
         Ok(Self {
             dimension,
@@ -956,6 +925,10 @@ impl CovarianceMatrix {
     }
 
     /// Creates a covariance matrix from row-major elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: matrix/vector size arithmetic overflowed; covariance matrix has an invalid dimension; covariance matrix contains invalid values; covariance matrix is not sufficiently symmetric; or when `validate_tolerance` or `check_matrix_elements` fails.
     pub fn from_elements(
         dimension: usize,
         elements: Vec<f64>,
@@ -965,19 +938,18 @@ impl CovarianceMatrix {
         validate_tolerance(tolerance)?;
         limits.check_matrix_elements(dimension, dimension)?;
 
-        let expected = dimension.checked_mul(dimension).ok_or(
-            PropagationUncertaintyError::SizeOverflow {
-                context: "covariance matrix dimension",
-            },
-        )?;
+        let expected =
+            dimension
+                .checked_mul(dimension)
+                .ok_or(PropagationUncertaintyError::SizeOverflow {
+                    context: "covariance matrix dimension",
+                })?;
 
         if elements.len() != expected {
-            return Err(
-                PropagationUncertaintyError::CovarianceDimensionMismatch {
-                    expected,
-                    actual: elements.len(),
-                },
-            );
+            return Err(PropagationUncertaintyError::CovarianceDimensionMismatch {
+                expected,
+                actual: elements.len(),
+            });
         }
 
         for row in 0..dimension {
@@ -986,13 +958,11 @@ impl CovarianceMatrix {
                 let value = elements[index];
 
                 if !value.is_finite() || value < 0.0 && row == column {
-                    return Err(
-                        PropagationUncertaintyError::InvalidCovariance {
-                            row,
-                            column,
-                            value,
-                        },
-                    );
+                    return Err(PropagationUncertaintyError::InvalidCovariance {
+                        row,
+                        column,
+                        value,
+                    });
                 }
             }
         }
@@ -1003,14 +973,12 @@ impl CovarianceMatrix {
                 let rhs = elements[column * dimension + row];
 
                 if (lhs - rhs).abs() > tolerance {
-                    return Err(
-                        PropagationUncertaintyError::CovarianceNotSymmetric {
-                            row,
-                            column,
-                            lhs,
-                            rhs,
-                        },
-                    );
+                    return Err(PropagationUncertaintyError::CovarianceNotSymmetric {
+                        row,
+                        column,
+                        lhs,
+                        rhs,
+                    });
                 }
             }
         }
@@ -1056,33 +1024,29 @@ impl CovarianceMatrix {
     }
 
     /// Creates a diagonal covariance matrix from standard uncertainties.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: matrix/vector size arithmetic overflowed; a covariance operation would require an unsupported numerical representation; or when `check_matrix_elements` or `validate_standard_uncertainty` fails.
     pub fn from_standard_uncertainties(
         uncertainties: &[f64],
         limits: PropagationLimits,
     ) -> PropagationResult<Self> {
-        limits.check_matrix_elements(
-            uncertainties.len(),
-            uncertainties.len(),
-        )?;
+        limits.check_matrix_elements(uncertainties.len(), uncertainties.len())?;
 
         let mut elements = vec![
             0.0;
-            uncertainties
-                .len()
-                .checked_mul(uncertainties.len())
-                .ok_or(
-                    PropagationUncertaintyError::SizeOverflow {
-                        context: "diagonal covariance allocation",
-                    },
-                )?
+            uncertainties.len().checked_mul(uncertainties.len()).ok_or(
+                PropagationUncertaintyError::SizeOverflow {
+                    context: "diagonal covariance allocation",
+                },
+            )?
         ];
 
-        for (index, uncertainty) in uncertainties.iter().copied().enumerate()
-        {
+        for (index, uncertainty) in uncertainties.iter().copied().enumerate() {
             validate_standard_uncertainty(uncertainty)?;
 
-            elements[index * uncertainties.len() + index] =
-                uncertainty * uncertainty;
+            elements[index * uncertainties.len() + index] = uncertainty * uncertainty;
 
             if !elements[index * uncertainties.len() + index].is_finite() {
                 return Err(PropagationUncertaintyError::NumericalFailure {
@@ -1091,12 +1055,7 @@ impl CovarianceMatrix {
             }
         }
 
-        Self::from_elements(
-            uncertainties.len(),
-            elements,
-            DEFAULT_TOLERANCE,
-            limits,
-        )
+        Self::from_elements(uncertainties.len(), elements, DEFAULT_TOLERANCE, limits)
     }
 }
 
@@ -1136,9 +1095,8 @@ impl PropagatedUncertainty {
     pub const fn kind(&self) -> UncertaintyKind {
         match (self.standard_uncertainty, self.bounds) {
             (Some(_), Some(_)) => UncertaintyKind::StandardAndBounded,
-            (Some(_), None) => UncertaintyKind::Standard,
+            (Some(_) | None, None) => UncertaintyKind::Standard,
             (None, Some(_)) => UncertaintyKind::Bounded,
-            (None, None) => UncertaintyKind::Standard,
         }
     }
 }
@@ -1177,19 +1135,25 @@ pub struct Jacobian {
 
 impl Jacobian {
     /// Creates a Jacobian from row-major elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: matrix/vector size arithmetic overflowed; dimensions of a propagation operation do not agree; or when `check_matrix_elements` or `validate_finite` fails.
     pub fn new(
         outputs: usize,
         inputs: usize,
         elements: Vec<f64>,
         limits: PropagationLimits,
     ) -> PropagationResult<Self> {
+        limits.check_output_values(outputs)?;
         limits.check_matrix_elements(outputs, inputs)?;
 
-        let expected = outputs.checked_mul(inputs).ok_or(
-            PropagationUncertaintyError::SizeOverflow {
-                context: "Jacobian dimensions",
-            },
-        )?;
+        let expected =
+            outputs
+                .checked_mul(inputs)
+                .ok_or(PropagationUncertaintyError::SizeOverflow {
+                    context: "Jacobian dimensions",
+                })?;
 
         if elements.len() != expected {
             return Err(PropagationUncertaintyError::DimensionMismatch {
@@ -1211,16 +1175,26 @@ impl Jacobian {
     }
 
     /// Returns a zero Jacobian.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropagationUncertaintyError`] in these cases: matrix/vector size arithmetic overflowed.
     pub fn zeros(
         outputs: usize,
         inputs: usize,
         limits: PropagationLimits,
     ) -> PropagationResult<Self> {
-        let count = outputs.checked_mul(inputs).ok_or(
-            PropagationUncertaintyError::SizeOverflow {
-                context: "Jacobian allocation",
-            },
-        )?;
+        // Check the policy before allocating, so a refused size never
+        // allocates.
+        limits.check_output_values(outputs)?;
+        limits.check_matrix_elements(outputs, inputs)?;
+
+        let count =
+            outputs
+                .checked_mul(inputs)
+                .ok_or(PropagationUncertaintyError::SizeOverflow {
+                    context: "Jacobian allocation",
+                })?;
 
         Self::new(outputs, inputs, vec![0.0; count], limits)
     }
@@ -1274,6 +1248,10 @@ impl Jacobian {
 /// ```
 ///
 /// This is explicitly an approximation.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a requested approximation is not permitted by policy; dimensions of a propagation operation do not agree; a covariance operation would require an unsupported numerical representation; or when `validate_finite` or `validate_standard_uncertainty` fails.
 pub fn propagate_independent(
     derivatives: &[f64],
     uncertainties: &[f64],
@@ -1281,11 +1259,9 @@ pub fn propagate_independent(
     policy: PropagationPolicy,
 ) -> PropagationResult<PropagatedUncertainty> {
     if policy == PropagationPolicy::ExactOrConservative {
-        return Err(
-            PropagationUncertaintyError::ApproximationNotAllowed {
-                method: "first-order independent propagation",
-            },
-        );
+        return Err(PropagationUncertaintyError::ApproximationNotAllowed {
+            method: "first-order independent propagation",
+        });
     }
 
     validate_finite("output_value", output_value)?;
@@ -1300,14 +1276,11 @@ pub fn propagate_independent(
 
     let mut variance = 0.0;
 
-    for (derivative, uncertainty) in
-        derivatives.iter().zip(uncertainties.iter())
-    {
+    for (derivative, uncertainty) in derivatives.iter().zip(uncertainties.iter()) {
         validate_finite("derivative", *derivative)?;
         validate_standard_uncertainty(*uncertainty)?;
 
-        let contribution =
-            (*derivative * *uncertainty) * (*derivative * *uncertainty);
+        let contribution = (*derivative * *uncertainty) * (*derivative * *uncertainty);
 
         if !contribution.is_finite() {
             return Err(PropagationUncertaintyError::NumericalFailure {
@@ -1354,6 +1327,14 @@ pub fn propagate_independent(
 /// ```
 ///
 /// where `J` is the derivative row vector.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a requested approximation is not permitted by policy; dimensions of a propagation operation do not agree; a covariance operation would require an unsupported numerical representation; or when `validate_finite` or `covariance` fails.
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn propagate_with_covariance(
     derivatives: &[f64],
     covariance: &CovarianceMatrix,
@@ -1361,11 +1342,9 @@ pub fn propagate_with_covariance(
     policy: PropagationPolicy,
 ) -> PropagationResult<PropagatedUncertainty> {
     if policy == PropagationPolicy::ExactOrConservative {
-        return Err(
-            PropagationUncertaintyError::ApproximationNotAllowed {
-                method: "first-order covariance propagation",
-            },
-        );
+        return Err(PropagationUncertaintyError::ApproximationNotAllowed {
+            method: "first-order covariance propagation",
+        });
     }
 
     validate_finite("output_value", output_value)?;
@@ -1386,24 +1365,20 @@ pub fn propagate_with_covariance(
         validate_finite("derivative", derivative_row)?;
 
         for column in 0..covariance.dimension() {
-            let covariance_value =
-                covariance.covariance(row, column).ok_or(
-                    PropagationUncertaintyError::DimensionMismatch {
-                        left: covariance.dimension(),
-                        right: covariance.dimension(),
-                        context: "covariance access",
-                    },
-                )?;
+            let covariance_value = covariance.covariance(row, column).ok_or_else(|| {
+                PropagationUncertaintyError::DimensionMismatch {
+                    left: covariance.dimension(),
+                    right: covariance.dimension(),
+                    context: "covariance access",
+                }
+            })?;
 
-            variance +=
-                derivative_row * covariance_value * derivatives[column];
+            variance = (derivative_row * covariance_value).mul_add(derivatives[column], variance);
 
             if !variance.is_finite() {
-                return Err(
-                    PropagationUncertaintyError::NumericalFailure {
-                        operation: "covariance variance accumulation",
-                    },
-                );
+                return Err(PropagationUncertaintyError::NumericalFailure {
+                    operation: "covariance variance accumulation",
+                });
             }
         }
     }
@@ -1416,11 +1391,9 @@ pub fn propagate_with_covariance(
         if variance >= -DEFAULT_TOLERANCE {
             variance = 0.0;
         } else {
-            return Err(
-                PropagationUncertaintyError::NumericalFailure {
-                    operation: "negative propagated variance",
-                },
-            );
+            return Err(PropagationUncertaintyError::NumericalFailure {
+                operation: "negative propagated variance",
+            });
         }
     }
 
@@ -1458,6 +1431,10 @@ pub fn propagate_with_covariance(
 /// The function does not assume that the dimensions correspond to qubits.
 /// They may represent arbitrary parameters, modes, resources, channels,
 /// calibration values, or other quantities.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a requested approximation is not permitted by policy; dimensions of a propagation operation do not agree; a covariance operation would require an unsupported numerical representation; or when `check_output_values`, `check_matrix_elements`, `validate_finite` or `zeros` fails.
 pub fn propagate_covariance(
     values: &[f64],
     covariance: &CovarianceMatrix,
@@ -1466,11 +1443,9 @@ pub fn propagate_covariance(
     limits: PropagationLimits,
 ) -> PropagationResult<PropagatedVector> {
     if policy == PropagationPolicy::ExactOrConservative {
-        return Err(
-            PropagationUncertaintyError::ApproximationNotAllowed {
-                method: "first-order covariance propagation",
-            },
-        );
+        return Err(PropagationUncertaintyError::ApproximationNotAllowed {
+            method: "first-order covariance propagation",
+        });
     }
 
     if values.len() != covariance.dimension() {
@@ -1490,10 +1465,7 @@ pub fn propagate_covariance(
     }
 
     limits.check_output_values(jacobian.outputs())?;
-    limits.check_matrix_elements(
-        jacobian.outputs(),
-        jacobian.outputs(),
-    )?;
+    limits.check_matrix_elements(jacobian.outputs(), jacobian.outputs())?;
 
     for value in values {
         validate_finite("input value", *value)?;
@@ -1512,54 +1484,44 @@ pub fn propagate_covariance(
     // For physical use, prefer `propagate_covariance_with_outputs`.
     output_values.resize(outputs, 0.0);
 
-    let mut output_covariance =
-        CovarianceMatrix::zeros(outputs, limits)?;
+    let mut output_covariance = CovarianceMatrix::zeros(outputs, limits)?;
 
     for output_row in 0..outputs {
         for output_column in 0..outputs {
             let mut value = 0.0;
 
             for input_row in 0..inputs {
-                let j_left = jacobian
-                    .get(output_row, input_row)
-                    .ok_or(
+                let j_left = jacobian.get(output_row, input_row).ok_or(
+                    PropagationUncertaintyError::DimensionMismatch {
+                        left: output_row,
+                        right: outputs,
+                        context: "Jacobian row access",
+                    },
+                )?;
+
+                for input_column in 0..inputs {
+                    let covariance_value = covariance.covariance(input_row, input_column).ok_or(
                         PropagationUncertaintyError::DimensionMismatch {
-                            left: output_row,
-                            right: outputs,
-                            context: "Jacobian row access",
+                            left: input_row,
+                            right: inputs,
+                            context: "covariance access",
                         },
                     )?;
 
-                for input_column in 0..inputs {
-                    let covariance_value =
-                        covariance
-                            .covariance(input_row, input_column)
-                            .ok_or(
-                                PropagationUncertaintyError::DimensionMismatch {
-                                    left: input_row,
-                                    right: inputs,
-                                    context: "covariance access",
-                                },
-                            )?;
+                    let j_right = jacobian.get(output_column, input_column).ok_or(
+                        PropagationUncertaintyError::DimensionMismatch {
+                            left: output_column,
+                            right: outputs,
+                            context: "Jacobian column access",
+                        },
+                    )?;
 
-                    let j_right = jacobian
-                        .get(output_column, input_column)
-                        .ok_or(
-                            PropagationUncertaintyError::DimensionMismatch {
-                                left: output_column,
-                                right: outputs,
-                                context: "Jacobian column access",
-                            },
-                        )?;
-
-                    value += j_left * covariance_value * j_right;
+                    value = (j_left * covariance_value).mul_add(j_right, value);
 
                     if !value.is_finite() {
-                        return Err(
-                            PropagationUncertaintyError::NumericalFailure {
-                                operation: "vector covariance propagation",
-                            },
-                        );
+                        return Err(PropagationUncertaintyError::NumericalFailure {
+                            operation: "vector covariance propagation",
+                        });
                     }
                 }
             }
@@ -1568,11 +1530,9 @@ pub fn propagate_covariance(
                 if value >= -DEFAULT_TOLERANCE {
                     value = 0.0;
                 } else {
-                    return Err(
-                        PropagationUncertaintyError::NumericalFailure {
-                            operation: "negative output variance",
-                        },
-                    );
+                    return Err(PropagationUncertaintyError::NumericalFailure {
+                        operation: "negative output variance",
+                    });
                 }
             }
 
@@ -1594,6 +1554,10 @@ pub fn propagate_covariance(
 ///
 /// This is the preferred vector API when the caller already evaluated the
 /// underlying function.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a requested approximation is not permitted by policy; dimensions of a propagation operation do not agree; or when `validate_finite` fails.
 pub fn propagate_covariance_with_outputs(
     output_values: Vec<f64>,
     covariance: &CovarianceMatrix,
@@ -1602,11 +1566,9 @@ pub fn propagate_covariance_with_outputs(
     limits: PropagationLimits,
 ) -> PropagationResult<PropagatedVector> {
     if policy == PropagationPolicy::ExactOrConservative {
-        return Err(
-            PropagationUncertaintyError::ApproximationNotAllowed {
-                method: "first-order covariance propagation",
-            },
-        );
+        return Err(PropagationUncertaintyError::ApproximationNotAllowed {
+            method: "first-order covariance propagation",
+        });
     }
 
     if output_values.len() != jacobian.outputs() {
@@ -1621,25 +1583,16 @@ pub fn propagate_covariance_with_outputs(
         validate_finite("output value", *value)?;
     }
 
-    let mut result =
-        propagate_covariance(
-            &[],
-            covariance,
-            jacobian,
-            policy,
-            limits,
-        );
+    let mut result = propagate_covariance(&[], covariance, jacobian, policy, limits);
 
     match &mut result {
         Ok(propagated) => {
             propagated.values = output_values;
         }
-        Err(
-            PropagationUncertaintyError::DimensionMismatch {
-                context: "input values and covariance",
-                ..
-            },
-        ) => {
+        Err(PropagationUncertaintyError::DimensionMismatch {
+            context: "input values and covariance",
+            ..
+        }) => {
             // The underlying covariance propagation only needs the covariance
             // dimension for this operation. Re-run the matrix computation
             // through the dimension-safe helper below.
@@ -1665,11 +1618,9 @@ fn propagate_covariance_matrix_only(
     limits: PropagationLimits,
 ) -> PropagationResult<PropagatedVector> {
     if policy == PropagationPolicy::ExactOrConservative {
-        return Err(
-            PropagationUncertaintyError::ApproximationNotAllowed {
-                method: "first-order covariance propagation",
-            },
-        );
+        return Err(PropagationUncertaintyError::ApproximationNotAllowed {
+            method: "first-order covariance propagation",
+        });
     }
 
     if jacobian.inputs() != covariance.dimension() {
@@ -1681,10 +1632,7 @@ fn propagate_covariance_matrix_only(
     }
 
     limits.check_output_values(output_values.len())?;
-    limits.check_matrix_elements(
-        jacobian.outputs(),
-        jacobian.outputs(),
-    )?;
+    limits.check_matrix_elements(jacobian.outputs(), jacobian.outputs())?;
 
     let outputs = jacobian.outputs();
     let inputs = jacobian.inputs();
@@ -1712,35 +1660,28 @@ fn propagate_covariance_matrix_only(
                 )?;
 
                 for input_column in 0..inputs {
-                    let covariance_value =
-                        covariance
-                            .covariance(input_row, input_column)
-                            .ok_or(
-                                PropagationUncertaintyError::DimensionMismatch {
-                                    left: input_row,
-                                    right: inputs,
-                                    context: "covariance access",
-                                },
-                            )?;
+                    let covariance_value = covariance.covariance(input_row, input_column).ok_or(
+                        PropagationUncertaintyError::DimensionMismatch {
+                            left: input_row,
+                            right: inputs,
+                            context: "covariance access",
+                        },
+                    )?;
 
-                    let j_right =
-                        jacobian.get(column, input_column).ok_or(
-                            PropagationUncertaintyError::DimensionMismatch {
-                                left: column,
-                                right: outputs,
-                                context: "Jacobian access",
-                            },
-                        )?;
+                    let j_right = jacobian.get(column, input_column).ok_or(
+                        PropagationUncertaintyError::DimensionMismatch {
+                            left: column,
+                            right: outputs,
+                            context: "Jacobian access",
+                        },
+                    )?;
 
-                    propagated +=
-                        j_left * covariance_value * j_right;
+                    propagated = (j_left * covariance_value).mul_add(j_right, propagated);
 
                     if !propagated.is_finite() {
-                        return Err(
-                            PropagationUncertaintyError::NumericalFailure {
-                                operation: "covariance matrix propagation",
-                            },
-                        );
+                        return Err(PropagationUncertaintyError::NumericalFailure {
+                            operation: "covariance matrix propagation",
+                        });
                     }
                 }
             }
@@ -1749,11 +1690,9 @@ fn propagate_covariance_matrix_only(
                 if propagated >= -DEFAULT_TOLERANCE {
                     propagated = 0.0;
                 } else {
-                    return Err(
-                        PropagationUncertaintyError::NumericalFailure {
-                            operation: "negative propagated variance",
-                        },
-                    );
+                    return Err(PropagationUncertaintyError::NumericalFailure {
+                        operation: "negative propagated variance",
+                    });
                 }
             }
 
@@ -1761,12 +1700,8 @@ fn propagate_covariance_matrix_only(
         }
     }
 
-    let propagated_covariance = CovarianceMatrix::from_elements(
-        outputs,
-        elements,
-        DEFAULT_TOLERANCE,
-        limits,
-    )?;
+    let propagated_covariance =
+        CovarianceMatrix::from_elements(outputs, elements, DEFAULT_TOLERANCE, limits)?;
 
     Ok(PropagatedVector {
         values: output_values,
@@ -1780,6 +1715,10 @@ fn propagate_covariance_matrix_only(
 // ============================================================================
 
 /// Propagates addition of two deterministic intervals.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a covariance operation would require an unsupported numerical representation.
 pub fn add_intervals(
     lhs: UncertaintyInterval,
     rhs: UncertaintyInterval,
@@ -1797,6 +1736,10 @@ pub fn add_intervals(
 }
 
 /// Propagates subtraction of two deterministic intervals.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a covariance operation would require an unsupported numerical representation.
 pub fn subtract_intervals(
     lhs: UncertaintyInterval,
     rhs: UncertaintyInterval,
@@ -1817,6 +1760,10 @@ pub fn subtract_intervals(
 ///
 /// All four endpoint products are evaluated because neither interval is
 /// assumed to have a fixed sign.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a covariance operation would require an unsupported numerical representation.
 pub fn multiply_intervals(
     lhs: UncertaintyInterval,
     rhs: UncertaintyInterval,
@@ -1852,6 +1799,10 @@ pub fn multiply_intervals(
 /// Division is rejected when the denominator interval contains zero because
 /// the result is then unbounded and cannot be represented by a finite
 /// interval.
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] in these cases: a covariance operation would require an unsupported numerical representation.
 pub fn divide_intervals(
     numerator: UncertaintyInterval,
     denominator: UncertaintyInterval,
@@ -1862,10 +1813,7 @@ pub fn divide_intervals(
         });
     }
 
-    let reciprocals = [
-        1.0 / denominator.lower,
-        1.0 / denominator.upper,
-    ];
+    let reciprocals = [1.0 / denominator.lower, 1.0 / denominator.upper];
 
     if reciprocals.iter().any(|value| !value.is_finite()) {
         return Err(PropagationUncertaintyError::NumericalFailure {
@@ -1886,6 +1834,10 @@ pub fn divide_intervals(
 /// ```text
 /// y = a*x + b
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`PropagationUncertaintyError`] when `validate_finite` or `add_intervals` fails.
 pub fn affine_interval(
     input: UncertaintyInterval,
     a: f64,
@@ -1895,21 +1847,12 @@ pub fn affine_interval(
     validate_finite("b", b)?;
 
     let scaled = if a >= 0.0 {
-        UncertaintyInterval::new(
-            a * input.lower,
-            a * input.upper,
-        )?
+        UncertaintyInterval::new(a * input.lower, a * input.upper)?
     } else {
-        UncertaintyInterval::new(
-            a * input.upper,
-            a * input.lower,
-        )?
+        UncertaintyInterval::new(a * input.upper, a * input.lower)?
     };
 
-    let result = add_intervals(
-        scaled,
-        UncertaintyInterval::new(b, b)?,
-    )?;
+    let result = add_intervals(scaled, UncertaintyInterval::new(b, b)?)?;
 
     Ok(result)
 }
@@ -1918,31 +1861,19 @@ pub fn affine_interval(
 // Helper functions
 // ============================================================================
 
-fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> PropagationResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> PropagationResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
-        Err(PropagationUncertaintyError::NonFinite {
-            field,
-            value,
-        })
+        Err(PropagationUncertaintyError::NonFinite { field, value })
     }
 }
 
-fn validate_standard_uncertainty(
-    value: f64,
-) -> PropagationResult<()> {
+fn validate_standard_uncertainty(value: f64) -> PropagationResult<()> {
     validate_finite("standard_uncertainty", value)?;
 
     if value < 0.0 {
-        return Err(
-            PropagationUncertaintyError::NegativeStandardUncertainty {
-                value,
-            },
-        );
+        return Err(PropagationUncertaintyError::NegativeStandardUncertainty { value });
     }
 
     Ok(())
@@ -1952,9 +1883,7 @@ fn validate_tolerance(value: f64) -> PropagationResult<()> {
     validate_finite("tolerance", value)?;
 
     if value <= 0.0 {
-        return Err(PropagationUncertaintyError::InvalidTolerance {
-            value,
-        });
+        return Err(PropagationUncertaintyError::InvalidTolerance { value });
     }
 
     Ok(())
@@ -1965,6 +1894,10 @@ fn validate_tolerance(value: f64) -> PropagationResult<()> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -1980,8 +1913,7 @@ mod tests {
 
     #[test]
     fn standard_uncertainty_is_preserved() {
-        let value =
-            UncertainValue::standard(3.0, 0.2).expect("valid uncertainty");
+        let value = UncertainValue::standard(3.0, 0.2).expect("valid uncertainty");
 
         assert_eq!(value.value(), 3.0);
         assert_eq!(value.standard_uncertainty(), Some(0.2));
@@ -1994,11 +1926,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                PropagationUncertaintyError::NegativeStandardUncertainty {
-                    ..
-                }
-            )
+            Err(PropagationUncertaintyError::NegativeStandardUncertainty { .. })
         ));
     }
 
@@ -2024,8 +1952,7 @@ mod tests {
 
     #[test]
     fn interval_contains_value() {
-        let interval =
-            UncertaintyInterval::new(-1.0, 2.0).expect("valid interval");
+        let interval = UncertaintyInterval::new(-1.0, 2.0).expect("valid interval");
 
         assert!(interval.contains(0.0));
         assert!(interval.contains(-1.0));
@@ -2035,12 +1962,11 @@ mod tests {
 
     #[test]
     fn diagonal_covariance_is_constructed_correctly() {
-        let covariance =
-            CovarianceMatrix::from_standard_uncertainties(
-                &[2.0, 3.0],
-                PropagationLimits::unlimited(),
-            )
-            .expect("valid covariance");
+        let covariance = CovarianceMatrix::from_standard_uncertainties(
+            &[2.0, 3.0],
+            PropagationLimits::unlimited(),
+        )
+        .expect("valid covariance");
 
         assert_eq!(covariance.dimension(), 2);
         assert_eq!(covariance.variance(0), Some(4.0));
@@ -2058,44 +1984,31 @@ mod tests {
         )
         .expect("valid propagation");
 
-        let expected = (4.0 * 0.25 + 9.0).sqrt();
+        let expected = 4.0_f64.mul_add(0.25, 9.0).sqrt();
 
-        assert!((result.standard_uncertainty.unwrap() - expected).abs()
-            < 1.0e-12);
+        assert!((result.standard_uncertainty.unwrap() - expected).abs() < 1.0e-12);
     }
 
     #[test]
     fn exact_policy_rejects_first_order_propagation() {
-        let result = propagate_independent(
-            &[1.0],
-            &[1.0],
-            1.0,
-            PropagationPolicy::ExactOrConservative,
-        );
+        let result =
+            propagate_independent(&[1.0], &[1.0], 1.0, PropagationPolicy::ExactOrConservative);
 
         assert!(matches!(
             result,
-            Err(
-                PropagationUncertaintyError::ApproximationNotAllowed {
-                    ..
-                }
-            )
+            Err(PropagationUncertaintyError::ApproximationNotAllowed { .. })
         ));
     }
 
     #[test]
     fn correlated_propagation_includes_covariance() {
-        let covariance =
-            CovarianceMatrix::from_elements(
-                2,
-                vec![
-                    1.0, 0.5,
-                    0.5, 1.0,
-                ],
-                DEFAULT_TOLERANCE,
-                PropagationLimits::unlimited(),
-            )
-            .expect("valid covariance");
+        let covariance = CovarianceMatrix::from_elements(
+            2,
+            vec![1.0, 0.5, 0.5, 1.0],
+            DEFAULT_TOLERANCE,
+            PropagationLimits::unlimited(),
+        )
+        .expect("valid covariance");
 
         let result = propagate_with_covariance(
             &[1.0, 1.0],
@@ -2106,40 +2019,27 @@ mod tests {
         .expect("valid propagation");
 
         // variance = 1 + 1 + 2*0.5 = 3
-        assert!((result.standard_uncertainty.unwrap() - 3.0_f64.sqrt()).abs()
-            < 1.0e-12);
+        assert!((result.standard_uncertainty.unwrap() - 3.0_f64.sqrt()).abs() < 1.0e-12);
     }
 
     #[test]
     fn covariance_matrix_rejects_asymmetry() {
         let result = CovarianceMatrix::from_elements(
             2,
-            vec![
-                1.0, 0.2,
-                0.3, 1.0,
-            ],
+            vec![1.0, 0.2, 0.3, 1.0],
             DEFAULT_TOLERANCE,
             PropagationLimits::unlimited(),
         );
 
         assert!(matches!(
             result,
-            Err(
-                PropagationUncertaintyError::CovarianceNotSymmetric {
-                    ..
-                }
-            )
+            Err(PropagationUncertaintyError::CovarianceNotSymmetric { .. })
         ));
     }
 
     #[test]
     fn jacobian_validates_dimension() {
-        let result = Jacobian::new(
-            2,
-            3,
-            vec![1.0, 0.0, 0.0],
-            PropagationLimits::unlimited(),
-        );
+        let result = Jacobian::new(2, 3, vec![1.0, 0.0, 0.0], PropagationLimits::unlimited());
 
         assert!(matches!(
             result,
@@ -2149,10 +2049,8 @@ mod tests {
 
     #[test]
     fn interval_addition_is_conservative() {
-        let lhs =
-            UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
-        let rhs =
-            UncertaintyInterval::new(3.0, 5.0).expect("valid interval");
+        let lhs = UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
+        let rhs = UncertaintyInterval::new(3.0, 5.0).expect("valid interval");
 
         let result = add_intervals(lhs, rhs).expect("valid propagation");
 
@@ -2162,13 +2060,10 @@ mod tests {
 
     #[test]
     fn interval_subtraction_is_conservative() {
-        let lhs =
-            UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
-        let rhs =
-            UncertaintyInterval::new(3.0, 5.0).expect("valid interval");
+        let lhs = UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
+        let rhs = UncertaintyInterval::new(3.0, 5.0).expect("valid interval");
 
-        let result =
-            subtract_intervals(lhs, rhs).expect("valid propagation");
+        let result = subtract_intervals(lhs, rhs).expect("valid propagation");
 
         assert_eq!(result.lower(), -4.0);
         assert_eq!(result.upper(), -1.0);
@@ -2176,13 +2071,10 @@ mod tests {
 
     #[test]
     fn interval_multiplication_handles_sign_changes() {
-        let lhs =
-            UncertaintyInterval::new(-2.0, 3.0).expect("valid interval");
-        let rhs =
-            UncertaintyInterval::new(-4.0, 5.0).expect("valid interval");
+        let lhs = UncertaintyInterval::new(-2.0, 3.0).expect("valid interval");
+        let rhs = UncertaintyInterval::new(-4.0, 5.0).expect("valid interval");
 
-        let result =
-            multiply_intervals(lhs, rhs).expect("valid propagation");
+        let result = multiply_intervals(lhs, rhs).expect("valid propagation");
 
         assert_eq!(result.lower(), -12.0);
         assert_eq!(result.upper(), 15.0);
@@ -2190,10 +2082,8 @@ mod tests {
 
     #[test]
     fn interval_division_rejects_zero_denominator() {
-        let numerator =
-            UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
-        let denominator =
-            UncertaintyInterval::new(-1.0, 1.0).expect("valid interval");
+        let numerator = UncertaintyInterval::new(1.0, 2.0).expect("valid interval");
+        let denominator = UncertaintyInterval::new(-1.0, 1.0).expect("valid interval");
 
         let result = divide_intervals(numerator, denominator);
 
@@ -2205,11 +2095,9 @@ mod tests {
 
     #[test]
     fn affine_interval_preserves_order_for_negative_slope() {
-        let input =
-            UncertaintyInterval::new(1.0, 3.0).expect("valid interval");
+        let input = UncertaintyInterval::new(1.0, 3.0).expect("valid interval");
 
-        let result =
-            affine_interval(input, -2.0, 4.0).expect("valid propagation");
+        let result = affine_interval(input, -2.0, 4.0).expect("valid propagation");
 
         assert_eq!(result.lower(), -2.0);
         assert_eq!(result.upper(), 2.0);
@@ -2226,12 +2114,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                PropagationUncertaintyError::ResourceLimitExceeded {
-                    resource: "output_values",
-                    ..
-                }
-            )
+            Err(PropagationUncertaintyError::ResourceLimitExceeded {
+                resource: "output_values",
+                ..
+            })
         ));
     }
 

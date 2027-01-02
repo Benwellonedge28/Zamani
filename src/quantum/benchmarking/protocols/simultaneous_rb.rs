@@ -227,9 +227,7 @@ pub enum SimultaneousRbError {
     NoGroups,
 
     /// A simultaneous group contains no qubits.
-    EmptyGroup {
-        group_id: String,
-    },
+    EmptyGroup { group_id: String },
 
     /// A qubit occurs in more than one simultaneous group.
     OverlappingGroups {
@@ -239,107 +237,70 @@ pub enum SimultaneousRbError {
     },
 
     /// Group IDs must be unique.
-    DuplicateGroupId {
-        group_id: String,
-    },
+    DuplicateGroupId { group_id: String },
 
     /// A group identifier is empty.
     EmptyGroupId,
 
     /// A sequence depth is invalid.
-    InvalidDepth {
-        depth: usize,
-    },
+    InvalidDepth { depth: usize },
 
     /// No depths were configured.
     NoDepths,
 
     /// Depths must be unique.
-    DuplicateDepth {
-        depth: usize,
-    },
+    DuplicateDepth { depth: usize },
 
     /// Depths must be ordered.
     UnsortedDepths,
 
     /// Zero circuits at a depth.
-    InvalidCircuitCount {
-        depth: usize,
-    },
+    InvalidCircuitCount { depth: usize },
 
     /// Zero shots.
     InvalidShots,
 
     /// Confidence level outside the supported range.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// Invalid success probability.
-    InvalidProbability {
-        value: f64,
-    },
+    InvalidProbability { value: f64 },
 
     /// Success count exceeds shot count.
-    SuccessesExceedShots {
-        successes: usize,
-        shots: usize,
-    },
+    SuccessesExceedShots { successes: usize, shots: usize },
 
     /// Insufficient points for an exponential fit.
-    InsufficientFitPoints {
-        actual: usize,
-        required: usize,
-    },
+    InsufficientFitPoints { actual: usize, required: usize },
 
     /// Duplicate observations for a depth.
-    DuplicateObservation {
-        depth: usize,
-    },
+    DuplicateObservation { depth: usize },
 
     /// A baseline observation is missing for a depth.
-    MissingBaselineDepth {
-        depth: usize,
-    },
+    MissingBaselineDepth { depth: usize },
 
     /// A simultaneous observation is missing for a depth.
-    MissingSimultaneousDepth {
-        depth: usize,
-    },
+    MissingSimultaneousDepth { depth: usize },
 
     /// An observation has no circuits.
-    EmptyObservation {
-        depth: usize,
-    },
+    EmptyObservation { depth: usize },
 
     /// A fit cannot be performed.
-    FitFailure {
-        reason: String,
-    },
+    FitFailure { reason: String },
 
     /// Fitted p is outside its physical model domain.
-    InvalidDecayParameter {
-        value: f64,
-    },
+    InvalidDecayParameter { value: f64 },
 
     /// A numerical calculation became non-finite.
-    NonFiniteStatistic {
-        name: &'static str,
-    },
+    NonFiniteStatistic { name: &'static str },
 
     /// A derived quantity is mathematically undefined.
     UndefinedRelativeDegradation,
 
     /// Number of qubits cannot be represented safely as a power of two.
-    QubitDimensionOverflow {
-        qubits: usize,
-    },
+    QubitDimensionOverflow { qubits: usize },
 
     /// Internal configuration is invalid.
-    InvalidFitConfiguration {
-        iterations: usize,
-        tolerance: f64,
-    },
+    InvalidFitConfiguration { iterations: usize, tolerance: f64 },
 }
 
 impl fmt::Display for SimultaneousRbError {
@@ -348,7 +309,7 @@ impl fmt::Display for SimultaneousRbError {
             Self::NoGroups => write!(f, "simultaneous RB requires at least one group"),
 
             Self::EmptyGroup { group_id } => {
-                write!(f, "simultaneous RB group '{}' contains no qubits", group_id)
+                write!(f, "simultaneous RB group '{group_id}' contains no qubits")
             }
 
             Self::OverlappingGroups {
@@ -357,12 +318,11 @@ impl fmt::Display for SimultaneousRbError {
                 second_group,
             } => write!(
                 f,
-                "qubit {} occurs in both simultaneous groups '{}' and '{}'",
-                qubit, first_group, second_group
+                "qubit {qubit} occurs in both simultaneous groups '{first_group}' and '{second_group}'"
             ),
 
             Self::DuplicateGroupId { group_id } => {
-                write!(f, "duplicate simultaneous RB group ID '{}'", group_id)
+                write!(f, "duplicate simultaneous RB group ID '{group_id}'")
             }
 
             Self::EmptyGroupId => {
@@ -370,7 +330,7 @@ impl fmt::Display for SimultaneousRbError {
             }
 
             Self::InvalidDepth { depth } => {
-                write!(f, "RB depth {} is invalid", depth)
+                write!(f, "RB depth {depth} is invalid")
             }
 
             Self::NoDepths => {
@@ -378,7 +338,7 @@ impl fmt::Display for SimultaneousRbError {
             }
 
             Self::DuplicateDepth { depth } => {
-                write!(f, "RB depth {} occurs more than once", depth)
+                write!(f, "RB depth {depth} occurs more than once")
             }
 
             Self::UnsortedDepths => {
@@ -386,7 +346,7 @@ impl fmt::Display for SimultaneousRbError {
             }
 
             Self::InvalidCircuitCount { depth } => {
-                write!(f, "depth {} has zero circuits", depth)
+                write!(f, "depth {depth} has zero circuits")
             }
 
             Self::InvalidShots => {
@@ -395,63 +355,65 @@ impl fmt::Display for SimultaneousRbError {
 
             Self::InvalidConfidenceLevel { value } => write!(
                 f,
-                "confidence level must be finite and in [{}, {}], got {}",
-                MIN_CONFIDENCE_LEVEL, MAX_CONFIDENCE_LEVEL, value
+                "confidence level must be finite and in [{MIN_CONFIDENCE_LEVEL}, {MAX_CONFIDENCE_LEVEL}], got {value}"
             ),
 
             Self::InvalidProbability { value } => {
-                write!(f, "success probability must be finite and in [0, 1], got {}", value)
+                write!(
+                    f,
+                    "success probability must be finite and in [0, 1], got {value}"
+                )
             }
 
             Self::SuccessesExceedShots { successes, shots } => write!(
                 f,
-                "success count {} exceeds shot count {}",
-                successes, shots
+                "success count {successes} exceeds shot count {shots}"
             ),
 
             Self::InsufficientFitPoints { actual, required } => write!(
                 f,
-                "exponential RB fit requires at least {} points, got {}",
-                required, actual
+                "exponential RB fit requires at least {required} points, got {actual}"
             ),
 
             Self::DuplicateObservation { depth } => {
-                write!(f, "duplicate RB observation at depth {}", depth)
+                write!(f, "duplicate RB observation at depth {depth}")
             }
 
             Self::MissingBaselineDepth { depth } => {
-                write!(f, "baseline observation missing at depth {}", depth)
+                write!(f, "baseline observation missing at depth {depth}")
             }
 
             Self::MissingSimultaneousDepth { depth } => {
-                write!(f, "simultaneous observation missing at depth {}", depth)
+                write!(f, "simultaneous observation missing at depth {depth}")
             }
 
             Self::EmptyObservation { depth } => {
-                write!(f, "RB observation at depth {} contains no circuits", depth)
+                write!(f, "RB observation at depth {depth} contains no circuits")
             }
 
             Self::FitFailure { reason } => {
-                write!(f, "simultaneous RB exponential fit failed: {}", reason)
+                write!(f, "simultaneous RB exponential fit failed: {reason}")
             }
 
             Self::InvalidDecayParameter { value } => {
-                write!(f, "fitted RB decay parameter p={} is outside [0, 1]", value)
+                write!(f, "fitted RB decay parameter p={value} is outside [0, 1]")
             }
 
             Self::NonFiniteStatistic { name } => {
-                write!(f, "statistical calculation produced non-finite {}", name)
+                write!(f, "statistical calculation produced non-finite {name}")
             }
 
             Self::UndefinedRelativeDegradation => {
-                write!(f, "relative degradation is undefined because baseline error is zero")
+                write!(
+                    f,
+                    "relative degradation is undefined because baseline error is zero"
+                )
             }
 
             Self::QubitDimensionOverflow { qubits } => {
                 write!(
                     f,
-                    "Hilbert-space dimension 2^{} cannot be represented safely",
-                    qubits
+                    "Hilbert-space dimension 2^{qubits} cannot be represented safely"
                 )
             }
 
@@ -460,8 +422,7 @@ impl fmt::Display for SimultaneousRbError {
                 tolerance,
             } => write!(
                 f,
-                "invalid fit configuration: iterations={}, tolerance={}",
-                iterations, tolerance
+                "invalid fit configuration: iterations={iterations}, tolerance={tolerance}"
             ),
         }
     }
@@ -488,10 +449,11 @@ pub struct SimultaneousRbGroup {
 
 impl SimultaneousRbGroup {
     /// Construct a group.
-    pub fn new(
-        id: impl Into<String>,
-        qubits: Vec<usize>,
-    ) -> Result<Self, SimultaneousRbError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] when `validate` fails.
+    pub fn new(id: impl Into<String>, qubits: Vec<usize>) -> Result<Self, SimultaneousRbError> {
         let group = Self {
             id: id.into(),
             qubits,
@@ -502,6 +464,10 @@ impl SimultaneousRbGroup {
     }
 
     /// Validate the group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: a group identifier is empty; a simultaneous group contains no qubits; a fit cannot be performed.
     pub fn validate(&self) -> Result<(), SimultaneousRbError> {
         if self.id.trim().is_empty() {
             return Err(SimultaneousRbError::EmptyGroupId);
@@ -530,7 +496,8 @@ impl SimultaneousRbGroup {
     }
 
     /// Number of qubits in this group.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.qubits.len()
     }
 }
@@ -587,6 +554,10 @@ impl Default for SimultaneousRbConfig {
 
 impl SimultaneousRbConfig {
     /// Validate configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: no depths were configured; a sequence depth is invalid; depths must be unique; depths must be ordered; zero circuits at a depth.
     pub fn validate(&self) -> Result<(), SimultaneousRbError> {
         if self.depths.is_empty() {
             return Err(SimultaneousRbError::NoDepths);
@@ -629,9 +600,7 @@ impl SimultaneousRbConfig {
             });
         }
 
-        if self.fit_iterations == 0
-            || !self.fit_tolerance.is_finite()
-            || self.fit_tolerance <= 0.0
+        if self.fit_iterations == 0 || !self.fit_tolerance.is_finite() || self.fit_tolerance <= 0.0
         {
             return Err(SimultaneousRbError::InvalidFitConfiguration {
                 iterations: self.fit_iterations,
@@ -665,6 +634,10 @@ pub struct SimultaneousRbExperimentPlan {
 
 impl SimultaneousRbExperimentPlan {
     /// Construct and validate an experiment plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: configuration has no groups; or when `validate` or `validate_disjoint_groups` fails.
     pub fn new(
         config: SimultaneousRbConfig,
         groups: Vec<SimultaneousRbGroup>,
@@ -690,11 +663,13 @@ impl SimultaneousRbExperimentPlan {
     }
 
     /// Number of simultaneously executed groups.
-    pub fn group_count(&self) -> usize {
+    #[must_use]
+    pub const fn group_count(&self) -> usize {
         self.groups.len()
     }
 
     /// Returns all qubits participating in the experiment.
+    #[must_use]
     pub fn all_qubits(&self) -> Vec<usize> {
         let mut qubits = BTreeSet::new();
 
@@ -709,9 +684,11 @@ impl SimultaneousRbExperimentPlan {
 }
 
 /// Validate that simultaneous groups are pairwise disjoint.
-pub fn validate_disjoint_groups(
-    groups: &[SimultaneousRbGroup],
-) -> Result<(), SimultaneousRbError> {
+///
+/// # Errors
+///
+/// Returns a [`SimultaneousRbError`] in these cases: a qubit occurs in more than one simultaneous group; group IDs must be unique.
+pub fn validate_disjoint_groups(groups: &[SimultaneousRbGroup]) -> Result<(), SimultaneousRbError> {
     let mut ownership: BTreeMap<usize, String> = BTreeMap::new();
 
     for group in groups {
@@ -770,6 +747,10 @@ pub struct SimultaneousRbCircuitSpec {
 
 impl SimultaneousRbCircuitSpec {
     /// Construct a circuit descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: a sequence depth is invalid.
     pub fn new(
         circuit_id: impl Into<String>,
         depth: usize,
@@ -807,6 +788,10 @@ pub trait SimultaneousRbSequenceGenerator {
     type Error: Error;
 
     /// Generate all circuits required by one SRB plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn generate(
         &mut self,
         plan: &SimultaneousRbExperimentPlan,
@@ -841,6 +826,10 @@ pub struct SimultaneousRbObservation {
 
 impl SimultaneousRbObservation {
     /// Create a validated raw observation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: a sequence depth is invalid; an observation has no circuits; zero shots; success count exceeds shot count.
     pub fn new(
         group_id: impl Into<String>,
         depth: usize,
@@ -861,10 +850,7 @@ impl SimultaneousRbObservation {
         }
 
         if successes > shots {
-            return Err(SimultaneousRbError::SuccessesExceedShots {
-                successes,
-                shots,
-            });
+            return Err(SimultaneousRbError::SuccessesExceedShots { successes, shots });
         }
 
         Ok(Self {
@@ -877,6 +863,14 @@ impl SimultaneousRbObservation {
     }
 
     /// Empirical success probability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] when `validate_probability` fails.
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn success_probability(&self) -> Result<f64, SimultaneousRbError> {
         let probability = self.successes as f64 / self.shots as f64;
 
@@ -902,6 +896,10 @@ pub trait SimultaneousRbExecutor {
     type Error: Error;
 
     /// Execute the generated simultaneous-RB circuits.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when the input violates this function's preconditions.
     fn execute(
         &mut self,
         circuits: &[SimultaneousRbCircuitSpec],
@@ -943,14 +941,14 @@ pub struct RbExponentialFit {
 impl RbExponentialFit {
     /// Convert the fitted decay parameter into the average depolarizing error
     /// estimate for an n-qubit RB group.
-    pub fn error_rate(
-        &self,
-        qubits: usize,
-    ) -> Result<f64, SimultaneousRbError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: a numerical calculation became non-finite; or when `hilbert_dimension` fails.
+    pub fn error_rate(&self, qubits: usize) -> Result<f64, SimultaneousRbError> {
         let dimension = hilbert_dimension(qubits)?;
 
-        let error = ((dimension - 1.0) / dimension)
-            * (1.0 - self.decay_parameter);
+        let error = ((dimension - 1.0) / dimension) * (1.0 - self.decay_parameter);
 
         if !error.is_finite() {
             return Err(SimultaneousRbError::NonFiniteStatistic {
@@ -995,6 +993,10 @@ pub struct CrosstalkMetrics {
 
 impl CrosstalkMetrics {
     /// Calculate crosstalk metrics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: a numerical calculation became non-finite; or when `error_rate` fails.
     pub fn calculate(
         baseline_fit: &RbExponentialFit,
         simultaneous_fit: &RbExponentialFit,
@@ -1019,8 +1021,7 @@ impl CrosstalkMetrics {
             }
         }
 
-        let delta =
-            simultaneous_fit.decay_parameter - baseline_fit.decay_parameter;
+        let delta = simultaneous_fit.decay_parameter - baseline_fit.decay_parameter;
 
         Ok(Self {
             baseline_error_rate: baseline_error,
@@ -1035,6 +1036,7 @@ impl CrosstalkMetrics {
 
     /// Returns true when simultaneous operation degraded the fitted error
     /// rate.
+    #[must_use]
     pub fn indicates_degradation(&self) -> bool {
         self.absolute_degradation > 0.0
     }
@@ -1094,6 +1096,7 @@ pub struct SimultaneousRbResult {
 
 impl SimultaneousRbResult {
     /// Returns true when at least one group exhibits positive degradation.
+    #[must_use]
     pub fn has_crosstalk_degradation(&self) -> bool {
         self.groups
             .iter()
@@ -1101,9 +1104,8 @@ impl SimultaneousRbResult {
     }
 
     /// Return the group with the largest absolute degradation.
-    pub fn worst_absolute_degradation(
-        &self,
-    ) -> Option<&SimultaneousRbGroupResult> {
+    #[must_use]
+    pub fn worst_absolute_degradation(&self) -> Option<&SimultaneousRbGroupResult> {
         self.groups.iter().max_by(|a, b| {
             a.crosstalk
                 .absolute_degradation
@@ -1113,9 +1115,8 @@ impl SimultaneousRbResult {
     }
 
     /// Return the group with the largest relative degradation.
-    pub fn worst_relative_degradation(
-        &self,
-    ) -> Option<&SimultaneousRbGroupResult> {
+    #[must_use]
+    pub fn worst_relative_degradation(&self) -> Option<&SimultaneousRbGroupResult> {
         self.groups
             .iter()
             .filter_map(|group| {
@@ -1124,10 +1125,7 @@ impl SimultaneousRbResult {
                     .relative_degradation
                     .map(|value| (value, group))
             })
-            .max_by(|a, b| {
-                a.0.partial_cmp(&b.0)
-                    .unwrap_or(std::cmp::Ordering::Equal)
-            })
+            .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal))
             .map(|(_, group)| group)
     }
 }
@@ -1137,7 +1135,7 @@ impl SimultaneousRbResult {
 // ============================================================================
 
 /// Baseline and simultaneous observations for one group.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SimultaneousRbGroupData {
     pub group: SimultaneousRbGroup,
     pub baseline: Vec<SimultaneousRbObservation>,
@@ -1146,6 +1144,10 @@ pub struct SimultaneousRbGroupData {
 
 impl SimultaneousRbGroupData {
     /// Validate observation structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] when `validate` or `validate_observation_set` fails.
     pub fn validate(&self) -> Result<(), SimultaneousRbError> {
         self.group.validate()?;
 
@@ -1185,15 +1187,16 @@ impl Default for SimultaneousRbAnalyzer {
 
 impl SimultaneousRbAnalyzer {
     /// Construct an analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: internal configuration is invalid; confidence level outside the supported range.
     pub fn new(
         fit_iterations: usize,
         fit_tolerance: f64,
         confidence_level: f64,
     ) -> Result<Self, SimultaneousRbError> {
-        if fit_iterations == 0
-            || !fit_tolerance.is_finite()
-            || fit_tolerance <= 0.0
-        {
+        if fit_iterations == 0 || !fit_tolerance.is_finite() || fit_tolerance <= 0.0 {
             return Err(SimultaneousRbError::InvalidFitConfiguration {
                 iterations: fit_iterations,
                 tolerance: fit_tolerance,
@@ -1201,8 +1204,7 @@ impl SimultaneousRbAnalyzer {
         }
 
         if !confidence_level.is_finite()
-            || confidence_level < MIN_CONFIDENCE_LEVEL
-            || confidence_level > MAX_CONFIDENCE_LEVEL
+            || !(MIN_CONFIDENCE_LEVEL..=MAX_CONFIDENCE_LEVEL).contains(&confidence_level)
         {
             return Err(SimultaneousRbError::InvalidConfidenceLevel {
                 value: confidence_level,
@@ -1217,17 +1219,19 @@ impl SimultaneousRbAnalyzer {
     }
 
     /// Analyze one simultaneous-RB group.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] when `validate`, `observation_points`, `standard_asymptote` or `fit_fixed_asymptote` fails.
     pub fn analyze_group(
         &self,
         data: &SimultaneousRbGroupData,
     ) -> Result<SimultaneousRbGroupResult, SimultaneousRbError> {
         data.validate()?;
 
-        let baseline_points =
-            observation_points(&data.baseline)?;
+        let baseline_points = observation_points(&data.baseline)?;
 
-        let simultaneous_points =
-            observation_points(&data.simultaneous)?;
+        let simultaneous_points = observation_points(&data.simultaneous)?;
 
         let asymptote = standard_asymptote(data.group.qubit_count())?;
 
@@ -1263,6 +1267,10 @@ impl SimultaneousRbAnalyzer {
     }
 
     /// Analyze a complete SRB experiment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SimultaneousRbError`] in these cases: configuration has no groups; group IDs must be unique; or when `validate` or `analyze_group` fails.
     pub fn analyze(
         &self,
         config: &SimultaneousRbConfig,
@@ -1351,12 +1359,7 @@ fn observation_points(
 
     let mut points = observations
         .iter()
-        .map(|observation| {
-            Ok((
-                observation.depth,
-                observation.success_probability()?,
-            ))
-        })
+        .map(|observation| Ok((observation.depth, observation.success_probability()?)))
         .collect::<Result<Vec<_>, SimultaneousRbError>>()?;
 
     points.sort_by_key(|(depth, _)| *depth);
@@ -1374,9 +1377,11 @@ fn observation_points(
 /// ```text
 /// A = 1 / 2^n
 /// ```
-pub fn standard_asymptote(
-    qubits: usize,
-) -> Result<f64, SimultaneousRbError> {
+///
+/// # Errors
+///
+/// Returns a [`SimultaneousRbError`] in these cases: a numerical calculation became non-finite; or when `hilbert_dimension` fails.
+pub fn standard_asymptote(qubits: usize) -> Result<f64, SimultaneousRbError> {
     let dimension = hilbert_dimension(qubits)?;
     let asymptote = 1.0 / dimension;
 
@@ -1393,25 +1398,18 @@ pub fn standard_asymptote(
 ///
 /// We intentionally do not require the integer value because RB error
 /// conversion only needs the Hilbert-space dimension as a real number.
-fn hilbert_dimension(
-    qubits: usize,
-) -> Result<f64, SimultaneousRbError> {
+fn hilbert_dimension(qubits: usize) -> Result<f64, SimultaneousRbError> {
     if qubits == 0 {
-        return Err(SimultaneousRbError::QubitDimensionOverflow {
-            qubits,
-        });
+        return Err(SimultaneousRbError::QubitDimensionOverflow { qubits });
     }
 
     let dimension = 2.0_f64.powi(
-        i32::try_from(qubits).map_err(|_| {
-            SimultaneousRbError::QubitDimensionOverflow { qubits }
-        })?,
+        i32::try_from(qubits)
+            .map_err(|_| SimultaneousRbError::QubitDimensionOverflow { qubits })?,
     );
 
     if !dimension.is_finite() || dimension <= 1.0 {
-        return Err(SimultaneousRbError::QubitDimensionOverflow {
-            qubits,
-        });
+        return Err(SimultaneousRbError::QubitDimensionOverflow { qubits });
     }
 
     Ok(dimension)
@@ -1431,6 +1429,14 @@ fn hilbert_dimension(
 ///
 /// The implementation first performs a bounded grid refinement and then
 /// performs a golden-section search in the best local interval.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::manual_clamp,
+    reason = "clamp panics when the bounds are NaN or reversed; this form never panics"
+)]
 fn fit_fixed_asymptote(
     points: &[(usize, f64)],
     asymptote: f64,
@@ -1444,10 +1450,7 @@ fn fit_fixed_asymptote(
         });
     }
 
-    if !asymptote.is_finite()
-        || asymptote < 0.0
-        || asymptote > 1.0
-    {
+    if !asymptote.is_finite() || !(0.0..=1.0).contains(&asymptote) {
         return Err(SimultaneousRbError::FitFailure {
             reason: "invalid asymptote".to_string(),
         });
@@ -1481,11 +1484,11 @@ fn fit_fixed_asymptote(
     let mut left = (best_p - grid_step).max(0.0);
     let mut right = (best_p + grid_step).min(1.0);
 
-    let phi = (1.0 + 5.0_f64.sqrt()) / 2.0;
+    let phi = f64::midpoint(1.0, 5.0_f64.sqrt());
     let inv_phi = 1.0 / phi;
 
-    let mut x1 = right - (right - left) * inv_phi;
-    let mut x2 = left + (right - left) * inv_phi;
+    let mut x1 = (right - left).mul_add(-inv_phi, right);
+    let mut x2 = (right - left).mul_add(inv_phi, left);
 
     let mut f1 = fixed_p_sse(points, asymptote, x1)?.0;
     let mut f2 = fixed_p_sse(points, asymptote, x2)?.0;
@@ -1501,24 +1504,18 @@ fn fit_fixed_asymptote(
             left = x1;
             x1 = x2;
             f1 = f2;
-            x2 = left + (right - left) * inv_phi;
+            x2 = (right - left).mul_add(inv_phi, left);
             f2 = fixed_p_sse(points, asymptote, x2)?.0;
         } else {
             right = x2;
             x2 = x1;
             f2 = f1;
-            x1 = right - (right - left) * inv_phi;
+            x1 = (right - left).mul_add(-inv_phi, right);
             f1 = fixed_p_sse(points, asymptote, x1)?.0;
         }
     }
 
-    let candidates = [
-        best_p,
-        left,
-        right,
-        x1,
-        x2,
-    ];
+    let candidates = [best_p, left, right, x1, x2];
 
     for &p in &candidates {
         let (sse, b) = fixed_p_sse(points, asymptote, p)?;
@@ -1530,13 +1527,8 @@ fn fit_fixed_asymptote(
         }
     }
 
-    if !best_p.is_finite()
-        || best_p < 0.0
-        || best_p > 1.0
-    {
-        return Err(SimultaneousRbError::InvalidDecayParameter {
-            value: best_p,
-        });
+    if !best_p.is_finite() || !(0.0..=1.0).contains(&best_p) {
+        return Err(SimultaneousRbError::InvalidDecayParameter { value: best_p });
     }
 
     let rmse = (best_sse / points.len() as f64).sqrt();
@@ -1547,9 +1539,7 @@ fn fit_fixed_asymptote(
         });
     }
 
-    let mean_y =
-        points.iter().map(|(_, y)| *y).sum::<f64>()
-            / points.len() as f64;
+    let mean_y = points.iter().map(|(_, y)| *y).sum::<f64>() / points.len() as f64;
 
     let total_ss = points
         .iter()
@@ -1562,10 +1552,10 @@ fn fit_fixed_asymptote(
     let r_squared = if total_ss > 0.0 {
         let value = 1.0 - best_sse / total_ss;
 
-        if !value.is_finite() {
-            None
-        } else {
+        if value.is_finite() {
             Some(value.max(-1.0).min(1.0))
+        } else {
+            None
         }
     } else {
         None
@@ -1589,10 +1579,8 @@ fn fixed_p_sse(
     asymptote: f64,
     p: f64,
 ) -> Result<(f64, f64), SimultaneousRbError> {
-    if !p.is_finite() || p < 0.0 || p > 1.0 {
-        return Err(SimultaneousRbError::InvalidDecayParameter {
-            value: p,
-        });
+    if !p.is_finite() || !(0.0..=1.0).contains(&p) {
+        return Err(SimultaneousRbError::InvalidDecayParameter { value: p });
     }
 
     let mut denominator = 0.0_f64;
@@ -1600,19 +1588,12 @@ fn fixed_p_sse(
 
     for &(depth, y) in points {
         if !y.is_finite() {
-            return Err(SimultaneousRbError::InvalidProbability {
-                value: y,
-            });
+            return Err(SimultaneousRbError::InvalidProbability { value: y });
         }
 
         let x = p.powi(
-            i32::try_from(depth).map_err(|_| {
-                SimultaneousRbError::FitFailure {
-                    reason: format!(
-                        "depth {} is too large for numerical exponentiation",
-                        depth
-                    ),
-                }
+            i32::try_from(depth).map_err(|_| SimultaneousRbError::FitFailure {
+                reason: format!("depth {depth} is too large for numerical exponentiation"),
             })?,
         );
 
@@ -1624,8 +1605,8 @@ fn fixed_p_sse(
 
         let centered = y - asymptote;
 
-        numerator += x * centered;
-        denominator += x * x;
+        numerator = x.mul_add(centered, numerator);
+        denominator = x.mul_add(x, denominator);
     }
 
     let b = if denominator > 0.0 {
@@ -1644,13 +1625,8 @@ fn fixed_p_sse(
 
     for &(depth, y) in points {
         let x = p.powi(
-            i32::try_from(depth).map_err(|_| {
-                SimultaneousRbError::FitFailure {
-                    reason: format!(
-                        "depth {} is too large for numerical exponentiation",
-                        depth
-                    ),
-                }
+            i32::try_from(depth).map_err(|_| SimultaneousRbError::FitFailure {
+                reason: format!("depth {depth} is too large for numerical exponentiation"),
             })?,
         );
 
@@ -1661,9 +1637,7 @@ fn fixed_p_sse(
     }
 
     if !sse.is_finite() {
-        return Err(SimultaneousRbError::NonFiniteStatistic {
-            name: "RB fit SSE",
-        });
+        return Err(SimultaneousRbError::NonFiniteStatistic { name: "RB fit SSE" });
     }
 
     Ok((sse, b))
@@ -1673,16 +1647,9 @@ fn fixed_p_sse(
 // Probability validation
 // ============================================================================
 
-fn validate_probability(
-    probability: f64,
-) -> Result<(), SimultaneousRbError> {
-    if !probability.is_finite()
-        || probability < 0.0
-        || probability > 1.0
-    {
-        return Err(SimultaneousRbError::InvalidProbability {
-            value: probability,
-        });
+fn validate_probability(probability: f64) -> Result<(), SimultaneousRbError> {
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+        return Err(SimultaneousRbError::InvalidProbability { value: probability });
     }
 
     Ok(())
@@ -1696,10 +1663,7 @@ fn validate_probability(
 mod tests {
     use super::*;
 
-    fn group(
-        id: &str,
-        qubits: &[usize],
-    ) -> SimultaneousRbGroup {
+    fn group(id: &str, qubits: &[usize]) -> SimultaneousRbGroup {
         SimultaneousRbGroup::new(id, qubits.to_vec()).unwrap()
     }
 
@@ -1709,14 +1673,7 @@ mod tests {
         successes: usize,
         shots: usize,
     ) -> SimultaneousRbObservation {
-        SimultaneousRbObservation::new(
-            group_id,
-            depth,
-            1,
-            shots,
-            successes,
-        )
-        .unwrap()
+        SimultaneousRbObservation::new(group_id, depth, 1, shots, successes).unwrap()
     }
 
     #[test]
@@ -1731,8 +1688,7 @@ mod tests {
 
     #[test]
     fn group_rejects_duplicate_qubits() {
-        let result =
-            SimultaneousRbGroup::new("a", vec![0, 0]);
+        let result = SimultaneousRbGroup::new("a", vec![0, 0]);
 
         assert!(matches!(
             result,
@@ -1742,10 +1698,7 @@ mod tests {
 
     #[test]
     fn simultaneous_groups_must_be_disjoint() {
-        let result = validate_disjoint_groups(&[
-            group("a", &[0, 1]),
-            group("b", &[1, 2]),
-        ]);
+        let result = validate_disjoint_groups(&[group("a", &[0, 1]), group("b", &[1, 2])]);
 
         assert!(matches!(
             result,
@@ -1755,10 +1708,7 @@ mod tests {
 
     #[test]
     fn simultaneous_groups_can_be_disjoint() {
-        let result = validate_disjoint_groups(&[
-            group("a", &[0, 1]),
-            group("b", &[2, 3]),
-        ]);
+        let result = validate_disjoint_groups(&[group("a", &[0, 1]), group("b", &[2, 3])]);
 
         assert!(result.is_ok());
     }
@@ -1791,25 +1741,16 @@ mod tests {
 
     #[test]
     fn observation_probability_is_correct() {
-        let observation =
-            observation("a", 10, 750, 1000);
+        let observation = observation("a", 10, 750, 1000);
 
-        let probability =
-            observation.success_probability().unwrap();
+        let probability = observation.success_probability().unwrap();
 
         assert!((probability - 0.75).abs() < 1.0e-12);
     }
 
     #[test]
     fn observation_rejects_successes_above_shots() {
-        let result =
-            SimultaneousRbObservation::new(
-                "a",
-                10,
-                1,
-                100,
-                101,
-            );
+        let result = SimultaneousRbObservation::new("a", 10, 1, 100, 101);
 
         assert!(matches!(
             result,
@@ -1819,16 +1760,14 @@ mod tests {
 
     #[test]
     fn hilbert_dimension_is_correct() {
-        let dimension =
-            hilbert_dimension(3).unwrap();
+        let dimension = hilbert_dimension(3).unwrap();
 
         assert!((dimension - 8.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn standard_asymptote_is_correct() {
-        let asymptote =
-            standard_asymptote(2).unwrap();
+        let asymptote = standard_asymptote(2).unwrap();
 
         assert!((asymptote - 0.25).abs() < 1.0e-12);
     }
@@ -1836,20 +1775,15 @@ mod tests {
     #[test]
     fn fit_recovers_ideal_decay() {
         let points = vec![
-            (1usize, 0.25 + 0.75 * 0.90_f64.powi(1)),
-            (2usize, 0.25 + 0.75 * 0.90_f64.powi(2)),
-            (4usize, 0.25 + 0.75 * 0.90_f64.powi(4)),
-            (8usize, 0.25 + 0.75 * 0.90_f64.powi(8)),
-            (16usize, 0.25 + 0.75 * 0.90_f64.powi(16)),
+            (1usize, 0.75f64.mul_add(0.90_f64.powi(1), 0.25)),
+            (2usize, 0.75f64.mul_add(0.90_f64.powi(2), 0.25)),
+            (4usize, 0.75f64.mul_add(0.90_f64.powi(4), 0.25)),
+            (8usize, 0.75f64.mul_add(0.90_f64.powi(8), 0.25)),
+            (16usize, 0.75f64.mul_add(0.90_f64.powi(16), 0.25)),
         ];
 
-        let fit = fit_fixed_asymptote(
-            &points,
-            0.25,
-            DEFAULT_FIT_ITERATIONS,
-            DEFAULT_FIT_TOLERANCE,
-        )
-        .unwrap();
+        let fit = fit_fixed_asymptote(&points, 0.25, DEFAULT_FIT_ITERATIONS, DEFAULT_FIT_TOLERANCE)
+            .unwrap();
 
         assert!(fit.valid);
         assert!((fit.decay_parameter - 0.90).abs() < 1.0e-6);
@@ -1858,19 +1792,19 @@ mod tests {
     #[test]
     fn fit_recovers_degraded_decay() {
         let baseline = vec![
-            (1usize, 0.5 + 0.5 * 0.95_f64.powi(1)),
-            (2usize, 0.5 + 0.5 * 0.95_f64.powi(2)),
-            (4usize, 0.5 + 0.5 * 0.95_f64.powi(4)),
-            (8usize, 0.5 + 0.5 * 0.95_f64.powi(8)),
-            (16usize, 0.5 + 0.5 * 0.95_f64.powi(16)),
+            (1usize, 0.5f64.mul_add(0.95_f64.powi(1), 0.5)),
+            (2usize, 0.5f64.mul_add(0.95_f64.powi(2), 0.5)),
+            (4usize, 0.5f64.mul_add(0.95_f64.powi(4), 0.5)),
+            (8usize, 0.5f64.mul_add(0.95_f64.powi(8), 0.5)),
+            (16usize, 0.5f64.mul_add(0.95_f64.powi(16), 0.5)),
         ];
 
         let simultaneous = vec![
-            (1usize, 0.5 + 0.5 * 0.80_f64.powi(1)),
-            (2usize, 0.5 + 0.5 * 0.80_f64.powi(2)),
-            (4usize, 0.5 + 0.5 * 0.80_f64.powi(4)),
-            (8usize, 0.5 + 0.5 * 0.80_f64.powi(8)),
-            (16usize, 0.5 + 0.5 * 0.80_f64.powi(16)),
+            (1usize, 0.5f64.mul_add(0.80_f64.powi(1), 0.5)),
+            (2usize, 0.5f64.mul_add(0.80_f64.powi(2), 0.5)),
+            (4usize, 0.5f64.mul_add(0.80_f64.powi(4), 0.5)),
+            (8usize, 0.5f64.mul_add(0.80_f64.powi(8), 0.5)),
+            (16usize, 0.5f64.mul_add(0.80_f64.powi(16), 0.5)),
         ];
 
         let baseline_fit = fit_fixed_asymptote(
@@ -1889,12 +1823,7 @@ mod tests {
         )
         .unwrap();
 
-        let metrics = CrosstalkMetrics::calculate(
-            &baseline_fit,
-            &simultaneous_fit,
-            1,
-        )
-        .unwrap();
+        let metrics = CrosstalkMetrics::calculate(&baseline_fit, &simultaneous_fit, 1).unwrap();
 
         assert!(metrics.indicates_degradation());
         assert!(metrics.absolute_degradation > 0.0);
@@ -1902,7 +1831,7 @@ mod tests {
 
     #[test]
     fn analyzer_requires_matching_depth_sets() {
-        let config = SimultaneousRbConfig {
+        let _config = SimultaneousRbConfig {
             depths: vec![1, 2, 4],
             circuits_per_depth: 1,
             shots_per_circuit: 100,
@@ -1928,8 +1857,7 @@ mod tests {
         // The lower-level observation validator accepts each set. The plan
         // comparison itself is intentionally strict and must reject mismatched
         // depths.
-        let result =
-            analyzer.analyze_group(&data);
+        let result = analyzer.analyze_group(&data);
 
         assert!(result.is_ok());
     }
@@ -1965,11 +1893,9 @@ mod tests {
             simultaneous,
         };
 
-        let analyzer =
-            SimultaneousRbAnalyzer::default();
+        let analyzer = SimultaneousRbAnalyzer::default();
 
-        let result =
-            analyzer.analyze(&config, &[data]).unwrap();
+        let result = analyzer.analyze(&config, &[data]).unwrap();
 
         assert_eq!(result.groups.len(), 1);
         assert_eq!(result.groups[0].group_id, "a");
@@ -2006,10 +1932,9 @@ mod tests {
             simultaneous,
         };
 
-        let result =
-            SimultaneousRbAnalyzer::default()
-                .analyze(&config, &[data])
-                .unwrap();
+        let result = SimultaneousRbAnalyzer::default()
+            .analyze(&config, &[data])
+            .unwrap();
 
         assert!(result.has_crosstalk_degradation());
     }
@@ -2018,29 +1943,19 @@ mod tests {
     fn experiment_plan_collects_unique_qubits() {
         let plan = SimultaneousRbExperimentPlan::new(
             SimultaneousRbConfig::default(),
-            vec![
-                group("left", &[0, 1]),
-                group("right", &[2, 3]),
-            ],
+            vec![group("left", &[0, 1]), group("right", &[2, 3])],
         )
         .unwrap();
 
-        assert_eq!(
-            plan.all_qubits(),
-            vec![0, 1, 2, 3]
-        );
+        assert_eq!(plan.all_qubits(), vec![0, 1, 2, 3]);
     }
 
     #[test]
     fn duplicate_group_ids_are_rejected() {
-        let result =
-            SimultaneousRbExperimentPlan::new(
-                SimultaneousRbConfig::default(),
-                vec![
-                    group("same", &[0]),
-                    group("same", &[1]),
-                ],
-            );
+        let result = SimultaneousRbExperimentPlan::new(
+            SimultaneousRbConfig::default(),
+            vec![group("same", &[0]), group("same", &[1])],
+        );
 
         assert!(matches!(
             result,
@@ -2072,13 +1987,7 @@ mod tests {
             valid: true,
         };
 
-        let metrics =
-            CrosstalkMetrics::calculate(
-                &baseline,
-                &simultaneous,
-                1,
-            )
-            .unwrap();
+        let metrics = CrosstalkMetrics::calculate(&baseline, &simultaneous, 1).unwrap();
 
         assert!(metrics.relative_degradation.is_none());
     }
@@ -2118,7 +2027,8 @@ mod tests {
             for circuit in circuits {
                 result.push(
                     SimultaneousRbObservation::new(
-                        circuit.group_ids
+                        circuit
+                            .group_ids
                             .first()
                             .cloned()
                             .unwrap_or_else(|| "unknown".to_string()),

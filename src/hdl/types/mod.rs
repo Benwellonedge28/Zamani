@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -155,11 +154,7 @@ pub mod packed;
 // The canonical definitions remain owned by `crate::zuir::types`.
 // -------------------------------------------------------------------------
 
-pub use aggregate::{
-    AggregateKind,
-    AggregateTypeDescriptor,
-    AggregateTypeError,
-};
+pub use aggregate::{AggregateKind, AggregateTypeDescriptor, AggregateTypeError};
 
 // -------------------------------------------------------------------------
 // Integer type API
@@ -168,10 +163,7 @@ pub use aggregate::{
 // -------------------------------------------------------------------------
 
 pub use integer::{
-    IntegerSignedness,
-    IntegerType,
-    IntegerTypeCompatibility,
-    IntegerTypeError,
+    IntegerSignedness, IntegerType, IntegerTypeCompatibility, IntegerTypeError,
     IntegerWidthRelation,
 };
 
@@ -181,13 +173,7 @@ pub use integer::{
 // These are logical layout facts, not target ABI or physical layout.
 // -------------------------------------------------------------------------
 
-pub use layout::{
-    HdlLayoutError,
-    HdlLayoutKind,
-    HdlTypeLayout,
-    LayoutExtent,
-    LayoutExtentExpr,
-};
+pub use layout::{HdlLayoutError, HdlLayoutKind, HdlTypeLayout, LayoutExtent, LayoutExtentExpr};
 
 // -------------------------------------------------------------------------
 // Digital logic type API
@@ -195,12 +181,7 @@ pub use layout::{
 // Type semantics are separate from the actual logic values in a design.
 // -------------------------------------------------------------------------
 
-pub use logic::{
-    LogicStateModel,
-    LogicType,
-    LogicTypeCompatibility,
-    LogicTypeError,
-};
+pub use logic::{LogicStateModel, LogicType, LogicTypeCompatibility, LogicTypeError};
 
 // -------------------------------------------------------------------------
 // Packed layout API
@@ -209,11 +190,6 @@ pub use logic::{
 // -------------------------------------------------------------------------
 
 pub use packed::{
-    PackedExtent,
-    PackedExtentExpr,
-    PackedFieldLayout,
-    PackedFieldSpec,
-    PackedLayout,
-    PackedLayoutError,
-    PackedOrder,
+    PackedExtent, PackedExtentExpr, PackedFieldLayout, PackedFieldSpec, PackedLayout,
+    PackedLayoutError, PackedOrder,
 };

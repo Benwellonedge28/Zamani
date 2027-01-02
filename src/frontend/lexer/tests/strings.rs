@@ -27,19 +27,18 @@
 //!
 //!     mod strings;
 //!
-//! The tests exercise string.rs and its Cursor and ResourceLimit contracts.
+//! The tests exercise string.rs and its Cursor and `ResourceLimit` contracts.
 //! They do not duplicate scanning logic or introduce a second string grammar.
 
 use crate::frontend::lexer::config::ResourceLimit;
 use crate::frontend::lexer::cursor::{Cursor, CursorPosition};
 use crate::frontend::lexer::string::{
-    scan_string,
-    scan_string_with_limit,
-    StringErrorKind,
-    StringLiteral,
+    scan_string, scan_string_with_limit, StringErrorKind, StringLiteral,
 };
 
-fn scan(source: &str) -> Result<Option<StringLiteral<'_>>, crate::frontend::lexer::string::StringError> {
+fn scan(
+    source: &str,
+) -> Result<Option<StringLiteral<'_>>, crate::frontend::lexer::string::StringError> {
     scan_string(&mut Cursor::new(source))
 }
 
@@ -67,16 +66,13 @@ fn assert_valid_string(source: &str) -> StringLiteral<'_> {
     literal
 }
 
-fn assert_error_restores_cursor(
-    source: &str,
-    expected_kind: StringErrorKind,
-) {
+fn assert_error_restores_cursor(source: &str, expected_kind: StringErrorKind) {
     let mut cursor = Cursor::new(source);
     let initial_position = cursor.position();
     let initial_remaining = cursor.remaining();
 
-    let error = scan_string(&mut cursor)
-        .expect_err("malformed string must produce a structured error");
+    let error =
+        scan_string(&mut cursor).expect_err("malformed string must produce a structured error");
 
     assert_eq!(
         error.kind(),
@@ -121,7 +117,7 @@ fn preserves_content_without_decoding_or_normalizing() {
         (r#""plain text""#, "plain text"),
         (r#""line\nnext""#, r"line\nnext"),
         (r#""tab\tend""#, r"tab\tend"),
-        (r#""quote: \""#, r#"quote: \"#),
+        (r#""quote: \"""#, r#"quote: \""#),
         (r#""backslash: \\""#, r"backslash: \\"),
         (r#""unicode: \u03BB""#, r"unicode: \u03BB"),
         (r#""unicode: \u{03BB}""#, r"unicode: \u{03BB}"),
@@ -193,10 +189,7 @@ fn counts_escape_sequences_not_escape_characters() {
     let literal = assert_valid_string(source);
 
     assert_eq!(literal.escape_count(), 4);
-    assert_eq!(
-        literal.raw_content(),
-        r"a\nb\u0041c\u{1F680}d\\"
-    );
+    assert_eq!(literal.raw_content(), r"a\nb\u0041c\u{1F680}d\\");
 }
 
 #[test]
@@ -245,23 +238,14 @@ fn reports_the_content_range_without_delimiters() {
 
 #[test]
 fn rejects_unknown_simple_escapes() {
-    for source in [
-        r#""\q""#,
-        r#""\x41""#,
-        r#""\z""#,
-        r#""\a""#,
-        r#""\e""#,
-    ] {
+    for source in [r#""\q""#, r#""\x41""#, r#""\z""#, r#""\a""#, r#""\e""#] {
         assert_error_restores_cursor(source, StringErrorKind::InvalidEscape);
     }
 }
 
 #[test]
 fn rejects_incomplete_escape_at_end_of_input() {
-    assert_error_restores_cursor(
-        "\"unfinished\\",
-        StringErrorKind::IncompleteEscape,
-    );
+    assert_error_restores_cursor("\"unfinished\\", StringErrorKind::IncompleteEscape);
 }
 
 #[test]
@@ -284,12 +268,7 @@ fn rejects_invalid_unicode_escape_syntax() {
 
 #[test]
 fn rejects_unterminated_strings() {
-    for source in [
-        "\"",
-        "\"hello",
-        "\"hello world",
-        "\"hello\\n",
-    ] {
+    for source in ["\"", "\"hello", "\"hello world", "\"hello\\n"] {
         assert_error_restores_cursor(source, StringErrorKind::Unterminated);
     }
 }
@@ -338,8 +317,8 @@ fn does_not_consume_input_that_does_not_start_with_a_quote() {
         let initial = cursor.position();
         let remaining = cursor.remaining();
 
-        let result = scan_string(&mut cursor)
-            .expect("non-string input is not a string-scanning error");
+        let result =
+            scan_string(&mut cursor).expect("non-string input is not a string-scanning error");
 
         assert!(result.is_none(), "unexpected recognition for {source:?}");
         assert_eq!(cursor.position(), initial);
@@ -360,6 +339,8 @@ fn scans_one_string_and_leaves_following_source_untouched() {
     assert_eq!(cursor.remaining(), " next \"second\"");
 
     cursor.consume_while(char::is_whitespace);
+    assert!(cursor.consume_str("next"));
+    cursor.consume_while(char::is_whitespace);
 
     let next = scan_string(&mut cursor)
         .expect("second string is valid")
@@ -375,8 +356,7 @@ fn byte_budget_includes_both_delimiters_and_is_inclusive() {
     let source = "\"abc\"";
 
     let mut too_small_cursor = Cursor::new(source);
-    let too_small = ResourceLimit::at_most(source.len() - 1)
-        .expect("the test budget is nonzero");
+    let too_small = ResourceLimit::at_most(source.len() - 1).expect("the test budget is nonzero");
 
     let error = scan_string_with_limit(&mut too_small_cursor, too_small)
         .expect_err("literal must exceed a budget one byte below its length");
@@ -386,8 +366,7 @@ fn byte_budget_includes_both_delimiters_and_is_inclusive() {
     assert_eq!(too_small_cursor.byte_offset(), 0);
 
     let mut exact_cursor = Cursor::new(source);
-    let exact = ResourceLimit::at_most(source.len())
-        .expect("the test budget is nonzero");
+    let exact = ResourceLimit::at_most(source.len()).expect("the test budget is nonzero");
 
     let literal = scan_string_with_limit(&mut exact_cursor, exact)
         .expect("a literal exactly at the budget is valid")
@@ -469,12 +448,7 @@ fn errors_have_consistent_ranges_and_observed_byte_counts() {
 
 #[test]
 fn display_messages_are_available_for_diagnostics() {
-    for source in [
-        "\"unterminated",
-        r#""\q""#,
-        r#""\u{}""#,
-        "\"raw\nnewline\"",
-    ] {
+    for source in ["\"unterminated", r#""\q""#, r#""\u{}""#, "\"raw\nnewline\""] {
         let error = scan(source).expect_err("expected malformed string");
         assert!(
             !error.to_string().is_empty(),

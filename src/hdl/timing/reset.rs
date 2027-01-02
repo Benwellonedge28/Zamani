@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -39,6 +38,10 @@ impl HdlResetPropertyName {
     ///
     /// This validation checks the lexical shape of an identifier. It does
     /// not determine whether the property is semantically supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlResetModelError`] in these cases: a declaration or property name is not a valid identifier.
     pub fn new(value: impl Into<String>) -> Result<Self, HdlResetModelError> {
         let value = value.into();
 
@@ -53,6 +56,7 @@ impl HdlResetPropertyName {
     }
 
     /// Returns the original property spelling.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -61,6 +65,7 @@ impl HdlResetPropertyName {
     ///
     /// An unrecognized property returns `None`; its original spelling is
     /// retained by this value.
+    #[must_use]
     pub fn standard_kind(&self) -> Option<StandardResetProperty> {
         StandardResetProperty::from_name(self.as_str())
     }
@@ -117,6 +122,7 @@ pub enum StandardResetProperty {
 
 impl StandardResetProperty {
     /// Returns the standard property associated with a spelling.
+    #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
             "active_high" => Some(Self::ActiveHigh),
@@ -170,10 +176,8 @@ pub struct HdlResetProperty {
 
 impl HdlResetProperty {
     /// Creates a reset property without a value expression.
-    pub fn flag(
-        node_id: NodeId,
-        name: HdlResetPropertyName,
-    ) -> Self {
+    #[must_use]
+    pub const fn flag(node_id: NodeId, name: HdlResetPropertyName) -> Self {
         Self {
             node_id,
             name,
@@ -182,7 +186,8 @@ impl HdlResetProperty {
     }
 
     /// Creates a reset property with a canonical AST value expression.
-    pub fn expression(
+    #[must_use]
+    pub const fn expression(
         node_id: NodeId,
         name: HdlResetPropertyName,
         value_expression: NodeId,
@@ -195,21 +200,25 @@ impl HdlResetProperty {
     }
 
     /// Returns the canonical AST node identifying this property.
-    pub fn node_id(&self) -> NodeId {
+    #[must_use]
+    pub const fn node_id(&self) -> NodeId {
         self.node_id
     }
 
     /// Returns this property's original name.
-    pub fn name(&self) -> &HdlResetPropertyName {
+    #[must_use]
+    pub const fn name(&self) -> &HdlResetPropertyName {
         &self.name
     }
 
     /// Returns the AST node for its value expression, if present.
-    pub fn value_expression(&self) -> Option<NodeId> {
+    #[must_use]
+    pub const fn value_expression(&self) -> Option<NodeId> {
         self.value_expression
     }
 
     /// Returns the recognized property classification, if any.
+    #[must_use]
     pub fn standard_kind(&self) -> Option<StandardResetProperty> {
         self.name.standard_kind()
     }
@@ -234,6 +243,10 @@ impl HdlResetDeclaration {
     /// This constructor does not resolve references, check clock-domain
     /// compatibility, determine physical implementation, or replace the
     /// canonical semantic validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlResetModelError`] in these cases: a declaration or property name is not a valid identifier; an AST node identifier was reused within one declaration model.
     pub fn new(
         source_node: NodeId,
         name: HdlId,
@@ -284,21 +297,25 @@ impl HdlResetDeclaration {
     }
 
     /// Returns the declaration's canonical source AST node.
-    pub fn source_node(&self) -> NodeId {
+    #[must_use]
+    pub const fn source_node(&self) -> NodeId {
         self.source_node
     }
 
     /// Returns the shared semantic identifier for this declaration.
-    pub fn name(&self) -> &HdlId {
+    #[must_use]
+    pub const fn name(&self) -> &HdlId {
         &self.name
     }
 
     /// Returns the optional type expression's AST node.
-    pub fn type_expression(&self) -> Option<NodeId> {
+    #[must_use]
+    pub const fn type_expression(&self) -> Option<NodeId> {
         self.type_expression
     }
 
     /// Returns all properties in their original order, including duplicates.
+    #[must_use]
     pub fn properties(&self) -> &[HdlResetProperty] {
         &self.properties
     }
@@ -324,10 +341,7 @@ impl HdlResetDeclaration {
     }
 
     /// Iterates over all value-expression references for a named property.
-    pub fn property_values<'a>(
-        &'a self,
-        name: &'a str,
-    ) -> impl Iterator<Item = NodeId> + 'a {
+    pub fn property_values<'a>(&'a self, name: &'a str) -> impl Iterator<Item = NodeId> + 'a {
         self.properties_named(name)
             .filter_map(HdlResetProperty::value_expression)
     }
@@ -337,32 +351,24 @@ impl HdlResetDeclaration {
     /// This preserves all matching properties rather than silently choosing
     /// one when multiple properties are present.
     pub fn assertion_modes(&self) -> impl Iterator<Item = ResetAssertionMode> + '_ {
-        self.properties.iter().filter_map(|property| {
-            match property.standard_kind() {
-                Some(StandardResetProperty::Synchronous) => {
-                    Some(ResetAssertionMode::Synchronous)
-                }
-                Some(StandardResetProperty::Asynchronous) => {
-                    Some(ResetAssertionMode::Asynchronous)
-                }
+        self.properties
+            .iter()
+            .filter_map(|property| match property.standard_kind() {
+                Some(StandardResetProperty::Synchronous) => Some(ResetAssertionMode::Synchronous),
+                Some(StandardResetProperty::Asynchronous) => Some(ResetAssertionMode::Asynchronous),
                 _ => None,
-            }
-        })
+            })
     }
 
     /// Returns recognized active-high/active-low declarations.
     pub fn polarities(&self) -> impl Iterator<Item = ResetPolarity> + '_ {
-        self.properties.iter().filter_map(|property| {
-            match property.standard_kind() {
-                Some(StandardResetProperty::ActiveHigh) => {
-                    Some(ResetPolarity::ActiveHigh)
-                }
-                Some(StandardResetProperty::ActiveLow) => {
-                    Some(ResetPolarity::ActiveLow)
-                }
+        self.properties
+            .iter()
+            .filter_map(|property| match property.standard_kind() {
+                Some(StandardResetProperty::ActiveHigh) => Some(ResetPolarity::ActiveHigh),
+                Some(StandardResetProperty::ActiveLow) => Some(ResetPolarity::ActiveLow),
                 _ => None,
-            }
-        })
+            })
     }
 
     /// Returns AST references from `clock` properties.
@@ -443,10 +449,8 @@ fn is_identifier(value: &str) -> bool {
 mod tests {
     use super::*;
 
-    // Adapt this helper to the actual NodeId constructor if the repository's
-    // canonical NodeId API differs.
     fn node(value: u64) -> NodeId {
-        NodeId::new(value)
+        NodeId::new(value).expect("test node IDs are non-zero")
     }
 
     fn property_name(value: &str) -> HdlResetPropertyName {
@@ -485,10 +489,7 @@ mod tests {
             .map(|property| property.name().as_str())
             .collect();
 
-        assert_eq!(
-            names,
-            vec!["active_low", "active_low", "vendor_extension"]
-        );
+        assert_eq!(names, vec!["active_low", "active_low", "vendor_extension"]);
     }
 
     #[test]
@@ -521,37 +522,30 @@ mod tests {
             reset_id("system_reset"),
             None,
             vec![
-                HdlResetProperty::expression(
-                    node(2),
-                    property_name("clock"),
-                    node(20),
-                ),
-                HdlResetProperty::expression(
-                    node(3),
-                    property_name("parent"),
-                    node(21),
-                ),
-                HdlResetProperty::expression(
-                    node(4),
-                    property_name("depends_on"),
-                    node(22),
-                ),
-                HdlResetProperty::expression(
-                    node(5),
-                    property_name("domain"),
-                    node(23),
-                ),
+                HdlResetProperty::expression(node(2), property_name("clock"), node(20)),
+                HdlResetProperty::expression(node(3), property_name("parent"), node(21)),
+                HdlResetProperty::expression(node(4), property_name("depends_on"), node(22)),
+                HdlResetProperty::expression(node(5), property_name("domain"), node(23)),
             ],
         )
         .expect("distinct AST nodes should be accepted");
 
-        assert_eq!(declaration.clock_references().collect::<Vec<_>>(), vec![node(20)]);
-        assert_eq!(declaration.parent_references().collect::<Vec<_>>(), vec![node(21)]);
+        assert_eq!(
+            declaration.clock_references().collect::<Vec<_>>(),
+            vec![node(20)]
+        );
+        assert_eq!(
+            declaration.parent_references().collect::<Vec<_>>(),
+            vec![node(21)]
+        );
         assert_eq!(
             declaration.dependency_references().collect::<Vec<_>>(),
             vec![node(22)]
         );
-        assert_eq!(declaration.domain_references().collect::<Vec<_>>(), vec![node(23)]);
+        assert_eq!(
+            declaration.domain_references().collect::<Vec<_>>(),
+            vec![node(23)]
+        );
     }
 
     #[test]
@@ -562,16 +556,9 @@ mod tests {
 
         // The shared identifier type may accept broader non-empty names.
         // The reset declaration model must still reject a non-identifier.
-        let name = HdlId::new("reset name")
-            .expect("the shared ID type permits non-empty names");
+        let name = HdlId::new("reset name").expect("the shared ID type permits non-empty names");
 
-        assert!(HdlResetDeclaration::new(
-            node(1),
-            name,
-            None,
-            Vec::new(),
-        )
-        .is_err());
+        assert!(HdlResetDeclaration::new(node(1), name, None, Vec::new(),).is_err());
     }
 
     #[test]

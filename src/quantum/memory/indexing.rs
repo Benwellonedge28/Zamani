@@ -146,17 +146,11 @@ pub type IndexResult<T> = Result<T, IndexingError>;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum IndexingError {
     /// A qubit index is outside the representable machine-bit range.
-    QubitIndexOutOfRange {
-        qubit: usize,
-        maximum: usize,
-    },
+    QubitIndexOutOfRange { qubit: usize, maximum: usize },
 
     /// A requested number of qubits cannot be represented as an indexable
     /// basis-state space on the current target.
-    QubitCountTooLarge {
-        qubits: usize,
-        maximum: usize,
-    },
+    QubitCountTooLarge { qubits: usize, maximum: usize },
 
     /// A basis-state index is outside `[0, 2^qubits)`.
     BasisIndexOutOfRange {
@@ -166,29 +160,19 @@ pub enum IndexingError {
     },
 
     /// A requested amplitude index is invalid.
-    AmplitudeIndexOutOfRange {
-        index: usize,
-        amplitudes: usize,
-    },
+    AmplitudeIndexOutOfRange { index: usize, amplitudes: usize },
 
     /// A stride cannot be represented.
-    StrideOverflow {
-        qubits: usize,
-        stride_qubits: usize,
-    },
+    StrideOverflow { qubits: usize, stride_qubits: usize },
 
     /// An arithmetic operation overflowed.
-    ArithmeticOverflow {
-        operation: &'static str,
-    },
+    ArithmeticOverflow { operation: &'static str },
 
     /// A tensor has no dimensions when an operation requires at least one.
     EmptyTensorShape,
 
     /// A tensor dimension is zero.
-    ZeroTensorDimension {
-        axis: usize,
-    },
+    ZeroTensorDimension { axis: usize },
 
     /// A tensor coordinate does not belong to its corresponding dimension.
     TensorCoordinateOutOfRange {
@@ -198,32 +182,19 @@ pub enum IndexingError {
     },
 
     /// The number of tensor dimensions and coordinates differ.
-    TensorRankMismatch {
-        rank: usize,
-        coordinates: usize,
-    },
+    TensorRankMismatch { rank: usize, coordinates: usize },
 
     /// The number of dimensions and supplied strides differ.
-    TensorStrideRankMismatch {
-        rank: usize,
-        strides: usize,
-    },
+    TensorStrideRankMismatch { rank: usize, strides: usize },
 
     /// Tensor shape multiplication exceeds the representable index space.
-    TensorSizeOverflow {
-        operation: &'static str,
-    },
+    TensorSizeOverflow { operation: &'static str },
 
     /// A permutation does not contain exactly one occurrence of every axis.
-    InvalidPermutation {
-        axis: usize,
-        rank: usize,
-    },
+    InvalidPermutation { axis: usize, rank: usize },
 
     /// A permutation contains a duplicate axis.
-    DuplicatePermutationAxis {
-        axis: usize,
-    },
+    DuplicatePermutationAxis { axis: usize },
 
     /// A requested range is invalid.
     InvalidRange {
@@ -345,6 +316,7 @@ impl std::error::Error for IndexingError {}
 /// This does **not** mean a state vector containing that many qubits is
 /// practical. Resource limits must be enforced separately by
 /// `memory::limits`.
+#[must_use]
 pub const fn maximum_mask_qubit_index() -> usize {
     MAX_MASK_QUBIT_INDEX
 }
@@ -354,6 +326,7 @@ pub const fn maximum_mask_qubit_index() -> usize {
 ///
 /// Because `2^usize::BITS` cannot be represented in `usize`, the maximum
 /// representable state-space exponent is `usize::BITS - 1`.
+#[must_use]
 pub const fn maximum_indexable_qubit_count() -> usize {
     MAX_MASK_QUBIT_INDEX
 }
@@ -366,13 +339,14 @@ pub const fn maximum_indexable_qubit_count() -> usize {
 /// # Examples
 ///
 /// ```
-/// use zamani::quantum::memory::indexing::required_bits_for_count;
+/// use zamani_compiler::quantum::memory::indexing::required_bits_for_count;
 ///
 /// assert_eq!(required_bits_for_count(1), 0);
 /// assert_eq!(required_bits_for_count(2), 1);
 /// assert_eq!(required_bits_for_count(4), 2);
 /// assert_eq!(required_bits_for_count(5), 3);
 /// ```
+#[must_use]
 pub const fn required_bits_for_count(count: usize) -> usize {
     if count <= 1 {
         0
@@ -384,6 +358,10 @@ pub const fn required_bits_for_count(count: usize) -> usize {
 /// Returns `2^qubits` if the result is representable as a `usize`.
 ///
 /// This is the canonical checked basis-space dimension calculation.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested number of qubits cannot be represented as an indexable basis-state space on the current target.
 pub const fn basis_state_count(qubits: usize) -> IndexResult<usize> {
     if qubits > maximum_indexable_qubit_count() {
         return Err(IndexingError::QubitCountTooLarge {
@@ -400,11 +378,19 @@ pub const fn basis_state_count(qubits: usize) -> IndexResult<usize> {
 ///
 /// This function is an explicit alias for [`basis_state_count`] intended for
 /// callers whose terminology is "dimension".
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the input violates this function's preconditions.
 pub const fn basis_dimension(qubits: usize) -> IndexResult<usize> {
     basis_state_count(qubits)
 }
 
 /// Validates a qubit index against the machine bit representation.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A qubit index is outside the representable machine-bit range.
 pub const fn validate_qubit_index(qubit: usize) -> IndexResult<()> {
     if qubit > maximum_mask_qubit_index() {
         Err(IndexingError::QubitIndexOutOfRange {
@@ -417,10 +403,11 @@ pub const fn validate_qubit_index(qubit: usize) -> IndexResult<()> {
 }
 
 /// Validates a qubit index against a specific register size.
-pub const fn validate_qubit_in_register(
-    qubit: usize,
-    qubits: usize,
-) -> IndexResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A qubit index is outside the representable machine-bit range.
+pub const fn validate_qubit_in_register(qubit: usize, qubits: usize) -> IndexResult<()> {
     if qubit >= qubits {
         return Err(IndexingError::QubitIndexOutOfRange {
             qubit,
@@ -443,6 +430,10 @@ pub const fn validate_qubit_in_register(
 /// qubit 2 -> 0100
 /// qubit 3 -> 1000
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the input violates this function's preconditions.
 pub const fn qubit_mask(qubit: usize) -> IndexResult<usize> {
     match validate_qubit_index(qubit) {
         Ok(()) => Ok(1usize << qubit),
@@ -455,6 +446,10 @@ pub const fn qubit_mask(qubit: usize) -> IndexResult<usize> {
 /// Duplicate qubit indices are harmless because the resulting mask represents
 /// a set, but callers that need uniqueness should use their own semantic
 /// validation or `validate_unique_qubits`.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `qubit_mask` fails.
 pub fn qubit_mask_set(qubits: &[usize]) -> IndexResult<usize> {
     let mut mask = 0usize;
 
@@ -466,31 +461,41 @@ pub fn qubit_mask_set(qubits: &[usize]) -> IndexResult<usize> {
 }
 
 /// Returns whether a particular qubit bit is set in a basis-state index.
-pub const fn is_bit_set(basis_index: usize, qubit: usize) -> IndexResult<bool> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `qubit_mask` fails.
+pub fn is_bit_set(basis_index: usize, qubit: usize) -> IndexResult<bool> {
     let mask = qubit_mask(qubit)?;
     Ok((basis_index & mask) != 0)
 }
 
 /// Returns a basis-state index with the selected qubit set to `1`.
-pub const fn set_bit(basis_index: usize, qubit: usize) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `qubit_mask` fails.
+pub fn set_bit(basis_index: usize, qubit: usize) -> IndexResult<usize> {
     let mask = qubit_mask(qubit)?;
     Ok(basis_index | mask)
 }
 
 /// Returns a basis-state index with the selected qubit set to `0`.
-pub const fn clear_bit(
-    basis_index: usize,
-    qubit: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `qubit_mask` fails.
+pub fn clear_bit(basis_index: usize, qubit: usize) -> IndexResult<usize> {
     let mask = qubit_mask(qubit)?;
     Ok(basis_index & !mask)
 }
 
 /// Returns a basis-state index with the selected qubit toggled.
-pub const fn toggle_bit(
-    basis_index: usize,
-    qubit: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `qubit_mask` fails.
+pub fn toggle_bit(basis_index: usize, qubit: usize) -> IndexResult<usize> {
     let mask = qubit_mask(qubit)?;
     Ok(basis_index ^ mask)
 }
@@ -499,11 +504,11 @@ pub const fn toggle_bit(
 /// `bit`.
 ///
 /// `bit` must be `0` or `1`.
-pub const fn replace_bit(
-    basis_index: usize,
-    qubit: usize,
-    bit: bool,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the replacement is rejected.
+pub fn replace_bit(basis_index: usize, qubit: usize, bit: bool) -> IndexResult<usize> {
     if bit {
         set_bit(basis_index, qubit)
     } else {
@@ -516,10 +521,11 @@ pub const fn replace_bit(
 // =============================================================================
 
 /// Validates a basis-state index for a given number of qubits.
-pub const fn validate_basis_index(
-    basis_index: usize,
-    qubits: usize,
-) -> IndexResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A basis-state index is outside `[0, 2^qubits)`.
+pub const fn validate_basis_index(basis_index: usize, qubits: usize) -> IndexResult<()> {
     let dimension = match basis_state_count(qubits) {
         Ok(value) => value,
         Err(error) => return Err(error),
@@ -543,10 +549,11 @@ pub const fn validate_basis_index(
 /// explicit and to provide a single validation boundary.
 ///
 /// The function deliberately does not return a raw unchecked index.
-pub const fn amplitude_index(
-    basis_index: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the input violates this function's preconditions.
+pub const fn amplitude_index(basis_index: usize, qubits: usize) -> IndexResult<usize> {
     match validate_basis_index(basis_index, qubits) {
         Ok(()) => Ok(basis_index),
         Err(error) => Err(error),
@@ -557,15 +564,13 @@ pub const fn amplitude_index(
 ///
 /// `amplitudes` must be the actual allocated logical length of the amplitude
 /// buffer.
-pub const fn validate_amplitude_index(
-    index: usize,
-    amplitudes: usize,
-) -> IndexResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested amplitude index is invalid.
+pub const fn validate_amplitude_index(index: usize, amplitudes: usize) -> IndexResult<()> {
     if index >= amplitudes {
-        Err(IndexingError::AmplitudeIndexOutOfRange {
-            index,
-            amplitudes,
-        })
+        Err(IndexingError::AmplitudeIndexOutOfRange { index, amplitudes })
     } else {
         Ok(())
     }
@@ -586,6 +591,10 @@ pub const fn validate_amplitude_index(
 /// q2 -> 4
 /// q3 -> 8
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the input violates this function's preconditions.
 pub const fn qubit_stride(qubit: usize) -> IndexResult<usize> {
     match validate_qubit_index(qubit) {
         Ok(()) => Ok(1usize << qubit),
@@ -605,11 +614,11 @@ pub const fn qubit_stride(qubit: usize) -> IndexResult<usize> {
 ///      ↓
 /// index = 0b0111
 /// ```
-pub const fn paired_index(
-    basis_index: usize,
-    qubit: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index` or `validate_qubit_in_register` fails.
+pub fn paired_index(basis_index: usize, qubit: usize, qubits: usize) -> IndexResult<usize> {
     validate_basis_index(basis_index, qubits)?;
     validate_qubit_in_register(qubit, qubits)?;
     toggle_bit(basis_index, qubit)
@@ -620,11 +629,11 @@ pub const fn paired_index(
 /// For a single-qubit operation, every amplitude belongs to a pair whose
 /// members differ only in the target qubit. This returns the member where the
 /// target bit is zero.
-pub const fn lower_pair_index(
-    basis_index: usize,
-    qubit: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index` or `validate_qubit_in_register` fails.
+pub fn lower_pair_index(basis_index: usize, qubit: usize, qubits: usize) -> IndexResult<usize> {
     validate_basis_index(basis_index, qubits)?;
     validate_qubit_in_register(qubit, qubits)?;
     clear_bit(basis_index, qubit)
@@ -633,11 +642,11 @@ pub const fn lower_pair_index(
 /// Returns the upper member of a qubit pair.
 ///
 /// This returns the member where the target qubit bit is one.
-pub const fn upper_pair_index(
-    basis_index: usize,
-    qubit: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index` or `validate_qubit_in_register` fails.
+pub fn upper_pair_index(basis_index: usize, qubit: usize, qubits: usize) -> IndexResult<usize> {
     validate_basis_index(basis_index, qubits)?;
     validate_qubit_in_register(qubit, qubits)?;
     set_bit(basis_index, qubit)
@@ -653,6 +662,10 @@ pub const fn upper_pair_index(
 /// ```text
 /// (block_start, offset_inside_block)
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: an arithmetic operation overflowed; or when `validate_basis_index`, `validate_qubit_in_register` or `qubit_stride` fails.
 pub fn qubit_block_position(
     basis_index: usize,
     qubit: usize,
@@ -668,11 +681,11 @@ pub fn qubit_block_position(
             operation: "qubit block width",
         })?;
 
-    let block_start = (basis_index / block_width)
-        .checked_mul(block_width)
-        .ok_or(IndexingError::ArithmeticOverflow {
+    let block_start = (basis_index / block_width).checked_mul(block_width).ok_or(
+        IndexingError::ArithmeticOverflow {
             operation: "qubit block start",
-        })?;
+        },
+    )?;
 
     let offset = basis_index
         .checked_sub(block_start)
@@ -693,6 +706,10 @@ pub fn qubit_block_position(
 ///
 /// It is intended for small operation arities such as one-, two-, three-, or
 /// four-qubit operations. It does not impose an arbitrary arity limit.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: an arithmetic operation overflowed; or when `validate_qubit_index` fails.
 pub fn validate_unique_qubits(qubits: &[usize]) -> IndexResult<()> {
     for (position, &qubit) in qubits.iter().enumerate() {
         validate_qubit_index(qubit)?;
@@ -712,6 +729,10 @@ pub fn validate_unique_qubits(qubits: &[usize]) -> IndexResult<()> {
 /// Returns the combined mask for a unique set of qubits.
 ///
 /// Duplicate qubits are rejected.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_unique_qubits` fails.
 pub fn unique_qubit_mask(qubits: &[usize]) -> IndexResult<usize> {
     validate_unique_qubits(qubits)?;
     qubit_mask_set(qubits)
@@ -734,6 +755,10 @@ pub fn unique_qubit_mask(qubits: &[usize]) -> IndexResult<usize> {
 ///          1  1
 ///        = 3
 /// ```
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index`, `validate_unique_qubits`, `validate_qubit_in_register` or `is_bit_set` fails.
 pub fn extract_bits(
     basis_index: usize,
     qubits: &[usize],
@@ -763,6 +788,10 @@ pub fn extract_bits(
 /// The order of `qubits` defines the order of bits in `packed_bits`.
 ///
 /// Bits outside the selected range in `packed_bits` are rejected.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A basis-state index is outside `[0, 2^qubits)`; or when `validate_basis_index`, `validate_unique_qubits`, `basis_state_count` or `validate_qubit_in_register` fails.
 pub fn insert_bits(
     basis_index: usize,
     qubits: &[usize],
@@ -797,22 +826,25 @@ pub fn insert_bits(
 
 /// Returns the basis index produced by setting selected qubits to the supplied
 /// packed bit pattern.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the value is rejected.
 pub fn with_selected_bits(
     basis_index: usize,
     qubits: &[usize],
     packed_bits: usize,
     register_qubits: usize,
 ) -> IndexResult<usize> {
-    insert_bits(
-        basis_index,
-        qubits,
-        packed_bits,
-        register_qubits,
-    )
+    insert_bits(basis_index, qubits, packed_bits, register_qubits)
 }
 
 /// Returns the complement of selected qubit bits while preserving all other
 /// bits.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index`, `validate_unique_qubits` or `unique_qubit_mask` fails.
 pub fn toggle_selected_bits(
     basis_index: usize,
     qubits: &[usize],
@@ -833,6 +865,10 @@ pub fn toggle_selected_bits(
 /// Returns the dimension of a square density matrix for `qubits`.
 ///
 /// A density matrix has dimension `2^n × 2^n`.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when the input violates this function's preconditions.
 pub const fn matrix_dimension(qubits: usize) -> IndexResult<usize> {
     basis_state_count(qubits)
 }
@@ -843,6 +879,10 @@ pub const fn matrix_dimension(qubits: usize) -> IndexResult<usize> {
 ///
 /// This function exists specifically so callers can perform checked resource
 /// estimation before allocating a density matrix.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: an arithmetic operation overflowed.
 pub const fn matrix_element_count(qubits: usize) -> IndexResult<usize> {
     let dimension = match matrix_dimension(qubits) {
         Ok(value) => value,
@@ -864,11 +904,11 @@ pub const fn matrix_element_count(qubits: usize) -> IndexResult<usize> {
 /// ```text
 /// index = row * dimension + column
 /// ```
-pub const fn matrix_index(
-    row: usize,
-    column: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A basis-state index is outside `[0, 2^qubits)`; an arithmetic operation overflowed.
+pub const fn matrix_index(row: usize, column: usize, qubits: usize) -> IndexResult<usize> {
     let dimension = match matrix_dimension(qubits) {
         Ok(value) => value,
         Err(error) => return Err(error),
@@ -890,13 +930,10 @@ pub const fn matrix_index(
         });
     }
 
-    let base = match row.checked_mul(dimension) {
-        Some(value) => value,
-        None => {
-            return Err(IndexingError::ArithmeticOverflow {
-                operation: "matrix row offset",
-            })
-        }
+    let Some(base) = row.checked_mul(dimension) else {
+        return Err(IndexingError::ArithmeticOverflow {
+            operation: "matrix row offset",
+        });
     };
 
     match base.checked_add(column) {
@@ -908,17 +945,18 @@ pub const fn matrix_index(
 }
 
 /// Decomposes a row-major square matrix index into `(row, column)`.
-pub const fn matrix_coordinates(
-    index: usize,
-    qubits: usize,
-) -> IndexResult<(usize, usize)> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: an arithmetic operation overflowed; A requested amplitude index is invalid; or when `matrix_dimension` fails.
+pub fn matrix_coordinates(index: usize, qubits: usize) -> IndexResult<(usize, usize)> {
     let dimension = matrix_dimension(qubits)?;
 
-    let elements = dimension.checked_mul(dimension).ok_or(
-        IndexingError::ArithmeticOverflow {
+    let elements = dimension
+        .checked_mul(dimension)
+        .ok_or(IndexingError::ArithmeticOverflow {
             operation: "matrix element count",
-        },
-    )?;
+        })?;
 
     if index >= elements {
         return Err(IndexingError::AmplitudeIndexOutOfRange {
@@ -949,6 +987,10 @@ impl TensorShape {
     ///
     /// Empty shapes are rejected because this module is intended for quantum
     /// memory tensors where rank is explicit.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] in these cases: A tensor has no dimensions when an operation requires at least one; A tensor dimension is zero; or when `checked_size` fails.
     pub fn new(dimensions: Vec<usize>) -> IndexResult<Self> {
         if dimensions.is_empty() {
             return Err(IndexingError::EmptyTensorShape);
@@ -966,40 +1008,53 @@ impl TensorShape {
     }
 
     /// Creates a tensor shape from a slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] when the input is invalid.
     pub fn from_slice(dimensions: &[usize]) -> IndexResult<Self> {
         Self::new(dimensions.to_vec())
     }
 
     /// Returns the tensor rank.
-    pub fn rank(&self) -> usize {
+    #[must_use]
+    pub const fn rank(&self) -> usize {
         self.dimensions.len()
     }
 
     /// Returns the dimensions.
+    #[must_use]
     pub fn dimensions(&self) -> &[usize] {
         &self.dimensions
     }
 
     /// Returns one dimension.
+    #[must_use]
     pub fn dimension(&self, axis: usize) -> Option<usize> {
         self.dimensions.get(axis).copied()
     }
 
     /// Returns the total number of tensor elements.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] when the input violates this function's preconditions.
     pub fn size(&self) -> IndexResult<usize> {
         Self::checked_size(&self.dimensions)
     }
 
     /// Returns whether the tensor contains exactly one element.
+    #[must_use]
     pub fn is_scalar_sized(&self) -> bool {
         self.dimensions.iter().all(|&dimension| dimension == 1)
     }
 
     /// Validates a coordinate against this shape.
-    pub fn validate_coordinates(
-        &self,
-        coordinates: &[usize],
-    ) -> IndexResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] in these cases: the number of tensor dimensions and coordinates differ; A tensor coordinate does not belong to its corresponding dimension.
+    pub fn validate_coordinates(&self, coordinates: &[usize]) -> IndexResult<()> {
         if coordinates.len() != self.rank() {
             return Err(IndexingError::TensorRankMismatch {
                 rank: self.rank(),
@@ -1007,10 +1062,8 @@ impl TensorShape {
             });
         }
 
-        for (axis, (&coordinate, &dimension)) in coordinates
-            .iter()
-            .zip(self.dimensions.iter())
-            .enumerate()
+        for (axis, (&coordinate, &dimension)) in
+            coordinates.iter().zip(self.dimensions.iter()).enumerate()
         {
             if coordinate >= dimension {
                 return Err(IndexingError::TensorCoordinateOutOfRange {
@@ -1028,11 +1081,11 @@ impl TensorShape {
         let mut size = 1usize;
 
         for &dimension in dimensions {
-            size = size.checked_mul(dimension).ok_or(
-                IndexingError::TensorSizeOverflow {
+            size = size
+                .checked_mul(dimension)
+                .ok_or(IndexingError::TensorSizeOverflow {
                     operation: "tensor element count",
-                },
-            )?;
+                })?;
         }
 
         Ok(size)
@@ -1059,6 +1112,10 @@ pub struct TensorStrides {
 
 impl TensorStrides {
     /// Computes row-major strides for a validated shape.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] in these cases: tensor shape multiplication exceeds the representable index space.
     pub fn from_shape(shape: &TensorShape) -> IndexResult<Self> {
         let rank = shape.rank();
         let mut strides = vec![0usize; rank];
@@ -1079,10 +1136,11 @@ impl TensorStrides {
     }
 
     /// Creates validated explicit strides.
-    pub fn new(
-        shape: &TensorShape,
-        strides: Vec<usize>,
-    ) -> IndexResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`IndexingError`] in these cases: the number of dimensions and supplied strides differ.
+    pub fn new(shape: &TensorShape, strides: Vec<usize>) -> IndexResult<Self> {
         if strides.len() != shape.rank() {
             return Err(IndexingError::TensorStrideRankMismatch {
                 rank: shape.rank(),
@@ -1094,22 +1152,33 @@ impl TensorStrides {
     }
 
     /// Returns the rank.
-    pub fn rank(&self) -> usize {
+    #[must_use]
+    pub const fn rank(&self) -> usize {
         self.strides.len()
     }
 
     /// Returns the strides.
+    #[must_use]
     pub fn as_slice(&self) -> &[usize] {
         &self.strides
     }
 
     /// Returns one stride.
+    #[must_use]
     pub fn stride(&self, axis: usize) -> Option<usize> {
         self.strides.get(axis).copied()
     }
 }
 
 /// Calculates a row-major tensor offset from coordinates and strides.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: the number of dimensions and supplied strides differ; an arithmetic operation overflowed; or when `validate_coordinates` or `size` fails.
+#[allow(
+    clippy::needless_range_loop,
+    reason = "the index addresses several parallel arrays at once"
+)]
 pub fn tensor_offset(
     shape: &TensorShape,
     strides: &TensorStrides,
@@ -1152,13 +1221,13 @@ pub fn tensor_offset(
 }
 
 /// Calculates canonical row-major strides directly from dimensions.
-pub fn tensor_strides(
-    dimensions: &[usize],
-) -> IndexResult<Vec<usize>> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `from_slice` or `from_shape` fails.
+pub fn tensor_strides(dimensions: &[usize]) -> IndexResult<Vec<usize>> {
     let shape = TensorShape::from_slice(dimensions)?;
-    Ok(TensorStrides::from_shape(&shape)?
-        .as_slice()
-        .to_vec())
+    Ok(TensorStrides::from_shape(&shape)?.as_slice().to_vec())
 }
 
 // =============================================================================
@@ -1166,10 +1235,11 @@ pub fn tensor_strides(
 // =============================================================================
 
 /// Converts a row-major tensor offset into coordinates.
-pub fn tensor_coordinates(
-    shape: &TensorShape,
-    index: usize,
-) -> IndexResult<Vec<usize>> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested amplitude index is invalid; A tensor coordinate does not belong to its corresponding dimension; or when `size` or `from_shape` fails.
+pub fn tensor_coordinates(shape: &TensorShape, index: usize) -> IndexResult<Vec<usize>> {
     let size = shape.size()?;
 
     if index >= size {
@@ -1210,6 +1280,10 @@ pub fn tensor_coordinates(
 ///
 /// A valid permutation of rank `n` contains every integer in `0..n` exactly
 /// once.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A permutation does not contain exactly one occurrence of every axis; A permutation contains a duplicate axis.
 pub fn validate_permutation(permutation: &[usize]) -> IndexResult<()> {
     let rank = permutation.len();
 
@@ -1239,10 +1313,11 @@ pub fn validate_permutation(permutation: &[usize]) -> IndexResult<()> {
 /// ```text
 /// output_axis[i] = input_axis[permutation[i]]
 /// ```
-pub fn permuted_shape(
-    shape: &TensorShape,
-    permutation: &[usize],
-) -> IndexResult<TensorShape> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: the number of tensor dimensions and coordinates differ; or when `validate_permutation` fails.
+pub fn permuted_shape(shape: &TensorShape, permutation: &[usize]) -> IndexResult<TensorShape> {
     validate_permutation(permutation)?;
 
     if permutation.len() != shape.rank() {
@@ -1270,6 +1345,10 @@ pub fn permuted_shape(
 ///
 /// Therefore, given output coordinates, the returned vector is indexed in
 /// input-axis order.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: the number of tensor dimensions and coordinates differ; or when `validate_permutation` fails.
 pub fn inverse_permuted_coordinates(
     output_coordinates: &[usize],
     permutation: &[usize],
@@ -1299,11 +1378,11 @@ pub fn inverse_permuted_coordinates(
 // =============================================================================
 
 /// Validates a half-open range `[start, end)` against an upper bound.
-pub const fn validate_range(
-    start: usize,
-    end: usize,
-    upper_bound: usize,
-) -> IndexResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested range is invalid.
+pub const fn validate_range(start: usize, end: usize, upper_bound: usize) -> IndexResult<()> {
     if start > end || end > upper_bound {
         return Err(IndexingError::InvalidRange {
             start,
@@ -1316,11 +1395,11 @@ pub const fn validate_range(
 }
 
 /// Returns the number of elements in a checked half-open range.
-pub const fn checked_range_len(
-    start: usize,
-    end: usize,
-    upper_bound: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_range` fails.
+pub fn checked_range_len(start: usize, end: usize, upper_bound: usize) -> IndexResult<usize> {
     validate_range(start, end, upper_bound)?;
 
     Ok(end - start)
@@ -1342,19 +1421,21 @@ pub const fn checked_range_len(
 /// q2 -> 2
 /// ...
 /// ```
-pub const fn register_index(
-    qubit: usize,
-    register_qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_qubit_in_register` fails.
+pub fn register_index(qubit: usize, register_qubits: usize) -> IndexResult<usize> {
     validate_qubit_in_register(qubit, register_qubits)?;
     Ok(qubit)
 }
 
 /// Converts a register index into a logical qubit index after validating it.
-pub const fn register_qubit(
-    index: usize,
-    register_qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A qubit index is outside the representable machine-bit range; or when `validate_qubit_index` fails.
+pub fn register_qubit(index: usize, register_qubits: usize) -> IndexResult<usize> {
     if index >= register_qubits {
         return Err(IndexingError::QubitIndexOutOfRange {
             qubit: index,
@@ -1371,10 +1452,11 @@ pub const fn register_qubit(
 // =============================================================================
 
 /// Validates every basis index in a slice.
-pub fn validate_basis_indices(
-    indices: &[usize],
-    qubits: usize,
-) -> IndexResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index` fails.
+pub fn validate_basis_indices(indices: &[usize], qubits: usize) -> IndexResult<()> {
     for &index in indices {
         validate_basis_index(index, qubits)?;
     }
@@ -1385,10 +1467,11 @@ pub fn validate_basis_indices(
 /// Converts a slice of basis indices into validated amplitude indices.
 ///
 /// This performs no allocation if validation fails.
-pub fn amplitude_indices(
-    indices: &[usize],
-    qubits: usize,
-) -> IndexResult<Vec<usize>> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_indices` fails.
+pub fn amplitude_indices(indices: &[usize], qubits: usize) -> IndexResult<Vec<usize>> {
     validate_basis_indices(indices, qubits)?;
 
     Ok(indices.to_vec())
@@ -1403,9 +1486,11 @@ pub fn amplitude_indices(
 ///
 /// A state vector with `n` qubits contains `2^(n-1)` pairs for any selected
 /// qubit.
-pub const fn single_qubit_pair_count(
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested number of qubits cannot be represented as an indexable basis-state space on the current target.
+pub const fn single_qubit_pair_count(qubits: usize) -> IndexResult<usize> {
     if qubits == 0 {
         return Err(IndexingError::QubitCountTooLarge {
             qubits,
@@ -1419,11 +1504,11 @@ pub const fn single_qubit_pair_count(
 /// Returns the first index of the `pair`-th single-qubit pair for `qubit`.
 ///
 /// The pair ordering follows the standard little-endian dense layout.
-pub fn single_qubit_pair_start(
-    pair: usize,
-    qubit: usize,
-    qubits: usize,
-) -> IndexResult<usize> {
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] in these cases: A requested number of qubits cannot be represented as an indexable basis-state space on the current target; A requested amplitude index is invalid; an arithmetic operation overflowed; or when `validate_qubit_in_register`, `single_qubit_pair_count` or `qubit_stride` fails.
+pub fn single_qubit_pair_start(pair: usize, qubit: usize, qubits: usize) -> IndexResult<usize> {
     if qubits == 0 {
         return Err(IndexingError::QubitCountTooLarge {
             qubits,
@@ -1479,6 +1564,10 @@ pub fn single_qubit_pair_start(
 /// ```
 ///
 /// The selected qubits are interpreted in the order supplied by `qubits`.
+///
+/// # Errors
+///
+/// Returns an [`IndexingError`] when `validate_basis_index`, `validate_unique_qubits`, `validate_qubit_in_register` or `clear_bit` fails.
 pub fn two_qubit_subspace(
     base_index: usize,
     qubits: [usize; 2],
@@ -1490,19 +1579,13 @@ pub fn two_qubit_subspace(
     validate_qubit_in_register(qubits[0], register_qubits)?;
     validate_qubit_in_register(qubits[1], register_qubits)?;
 
-    let cleared = clear_bit(
-        clear_bit(base_index, qubits[0])?,
-        qubits[1],
-    )?;
+    let cleared = clear_bit(clear_bit(base_index, qubits[0])?, qubits[1])?;
 
     Ok([
         cleared,
         set_bit(cleared, qubits[0])?,
         set_bit(cleared, qubits[1])?,
-        set_bit(
-            set_bit(cleared, qubits[0])?,
-            qubits[1],
-        )?,
+        set_bit(set_bit(cleared, qubits[0])?, qubits[1])?,
     ])
 }
 
@@ -1516,10 +1599,8 @@ pub fn two_qubit_subspace(
 /// This is a convenience predicate for hot-path validation decisions.
 ///
 /// It never panics.
-pub const fn is_valid_basis_index(
-    basis_index: usize,
-    qubits: usize,
-) -> bool {
+#[must_use]
+pub const fn is_valid_basis_index(basis_index: usize, qubits: usize) -> bool {
     match validate_basis_index(basis_index, qubits) {
         Ok(()) => true,
         Err(_) => false,
@@ -1527,6 +1608,7 @@ pub const fn is_valid_basis_index(
 }
 
 /// Returns whether a qubit index can be represented by a machine bit mask.
+#[must_use]
 pub const fn is_valid_qubit_index(qubit: usize) -> bool {
     qubit <= maximum_mask_qubit_index()
 }
@@ -1633,20 +1715,11 @@ mod tests {
     fn paired_indices_are_correct() {
         let basis = 0b0101usize;
 
-        assert_eq!(
-            paired_index(basis, 1, 3).unwrap(),
-            0b0111
-        );
+        assert_eq!(paired_index(basis, 1, 3).unwrap(), 0b0111);
 
-        assert_eq!(
-            lower_pair_index(basis, 2, 3).unwrap(),
-            0b0001
-        );
+        assert_eq!(lower_pair_index(basis, 2, 3).unwrap(), 0b0001);
 
-        assert_eq!(
-            upper_pair_index(basis, 1, 3).unwrap(),
-            0b0111
-        );
+        assert_eq!(upper_pair_index(basis, 1, 3).unwrap(), 0b0111);
     }
 
     #[test]
@@ -1659,15 +1732,13 @@ mod tests {
 
     #[test]
     fn extract_and_insert_bits_round_trip() {
-        let original = 0b101101usize;
+        let original = 0b10_1101_usize;
 
         let selected = [0usize, 2, 5];
 
-        let packed =
-            extract_bits(original, &selected, 6).unwrap();
+        let packed = extract_bits(original, &selected, 6).unwrap();
 
-        let cleared =
-            insert_bits(0, &selected, packed, 6).unwrap();
+        let cleared = insert_bits(0, &selected, packed, 6).unwrap();
 
         assert_eq!(extract_bits(cleared, &selected, 6).unwrap(), packed);
         assert_eq!(
@@ -1686,12 +1757,7 @@ mod tests {
 
     #[test]
     fn insert_bits_rejects_too_large_packed_value() {
-        let result = insert_bits(
-            0,
-            &[0, 1],
-            4,
-            4,
-        );
+        let result = insert_bits(0, &[0, 1], 4, 4);
 
         assert!(matches!(
             result,
@@ -1713,20 +1779,15 @@ mod tests {
     #[test]
     fn matrix_coordinates_round_trip() {
         for index in 0..16 {
-            let (row, column) =
-                matrix_coordinates(index, 2).unwrap();
+            let (row, column) = matrix_coordinates(index, 2).unwrap();
 
-            assert_eq!(
-                matrix_index(row, column, 2).unwrap(),
-                index
-            );
+            assert_eq!(matrix_index(row, column, 2).unwrap(), index);
         }
     }
 
     #[test]
     fn tensor_shape_is_validated() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
         assert_eq!(shape.rank(), 3);
         assert_eq!(shape.size().unwrap(), 24);
@@ -1739,16 +1800,12 @@ mod tests {
     fn tensor_shape_rejects_empty() {
         let result = TensorShape::new(Vec::new());
 
-        assert!(matches!(
-            result,
-            Err(IndexingError::EmptyTensorShape)
-        ));
+        assert!(matches!(result, Err(IndexingError::EmptyTensorShape)));
     }
 
     #[test]
     fn tensor_shape_rejects_zero_dimension() {
-        let result =
-            TensorShape::new(vec![2, 0, 4]);
+        let result = TensorShape::new(vec![2, 0, 4]);
 
         assert!(matches!(
             result,
@@ -1758,76 +1815,36 @@ mod tests {
 
     #[test]
     fn tensor_strides_are_row_major() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
-        let strides =
-            TensorStrides::from_shape(&shape).unwrap();
+        let strides = TensorStrides::from_shape(&shape).unwrap();
 
-        assert_eq!(
-            strides.as_slice(),
-            &[12, 4, 1]
-        );
+        assert_eq!(strides.as_slice(), &[12, 4, 1]);
     }
 
     #[test]
     fn tensor_offset_is_correct() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
-        let strides =
-            TensorStrides::from_shape(&shape).unwrap();
+        let strides = TensorStrides::from_shape(&shape).unwrap();
 
-        assert_eq!(
-            tensor_offset(
-                &shape,
-                &strides,
-                &[0, 0, 0]
-            )
-            .unwrap(),
-            0
-        );
+        assert_eq!(tensor_offset(&shape, &strides, &[0, 0, 0]).unwrap(), 0);
 
-        assert_eq!(
-            tensor_offset(
-                &shape,
-                &strides,
-                &[1, 2, 3]
-            )
-            .unwrap(),
-            23
-        );
+        assert_eq!(tensor_offset(&shape, &strides, &[1, 2, 3]).unwrap(), 23);
 
-        assert_eq!(
-            tensor_offset(
-                &shape,
-                &strides,
-                &[1, 0, 0]
-            )
-            .unwrap(),
-            12
-        );
+        assert_eq!(tensor_offset(&shape, &strides, &[1, 0, 0]).unwrap(), 12);
     }
 
     #[test]
     fn tensor_coordinate_round_trip() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
-        let strides =
-            TensorStrides::from_shape(&shape).unwrap();
+        let strides = TensorStrides::from_shape(&shape).unwrap();
 
         for index in 0..24 {
-            let coordinates =
-                tensor_coordinates(&shape, index).unwrap();
+            let coordinates = tensor_coordinates(&shape, index).unwrap();
 
-            let reconstructed =
-                tensor_offset(
-                    &shape,
-                    &strides,
-                    &coordinates,
-                )
-                .unwrap();
+            let reconstructed = tensor_offset(&shape, &strides, &coordinates).unwrap();
 
             assert_eq!(reconstructed, index);
         }
@@ -1835,53 +1852,33 @@ mod tests {
 
     #[test]
     fn tensor_coordinate_validation_is_correct() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
-        assert!(
-            shape.validate_coordinates(&[1, 2, 3]).is_ok()
-        );
+        assert!(shape.validate_coordinates(&[1, 2, 3]).is_ok());
 
-        assert!(
-            shape.validate_coordinates(&[2, 0, 0]).is_err()
-        );
+        assert!(shape.validate_coordinates(&[2, 0, 0]).is_err());
 
-        assert!(
-            shape.validate_coordinates(&[1, 2]).is_err()
-        );
+        assert!(shape.validate_coordinates(&[1, 2]).is_err());
     }
 
     #[test]
     fn permutation_validation_is_correct() {
-        assert!(
-            validate_permutation(&[0, 1, 2]).is_ok()
-        );
+        assert!(validate_permutation(&[0, 1, 2]).is_ok());
 
-        assert!(
-            validate_permutation(&[2, 0, 1]).is_ok()
-        );
+        assert!(validate_permutation(&[2, 0, 1]).is_ok());
 
-        assert!(
-            validate_permutation(&[0, 0, 1]).is_err()
-        );
+        assert!(validate_permutation(&[0, 0, 1]).is_err());
 
-        assert!(
-            validate_permutation(&[0, 3, 1]).is_err()
-        );
+        assert!(validate_permutation(&[0, 3, 1]).is_err());
     }
 
     #[test]
     fn permuted_shape_is_correct() {
-        let shape =
-            TensorShape::new(vec![2, 3, 4]).unwrap();
+        let shape = TensorShape::new(vec![2, 3, 4]).unwrap();
 
-        let result =
-            permuted_shape(&shape, &[2, 0, 1]).unwrap();
+        let result = permuted_shape(&shape, &[2, 0, 1]).unwrap();
 
-        assert_eq!(
-            result.dimensions(),
-            &[4, 2, 3]
-        );
+        assert_eq!(result.dimensions(), &[4, 2, 3]);
     }
 
     #[test]
@@ -1889,100 +1886,49 @@ mod tests {
         let output = [30usize, 10, 20];
         let permutation = [2usize, 0, 1];
 
-        let input =
-            inverse_permuted_coordinates(
-                &output,
-                &permutation,
-            )
-            .unwrap();
+        let input = inverse_permuted_coordinates(&output, &permutation).unwrap();
 
         assert_eq!(input, vec![10, 20, 30]);
     }
 
     #[test]
     fn checked_ranges_are_correct() {
-        assert!(
-            validate_range(0, 0, 10).is_ok()
-        );
+        assert!(validate_range(0, 0, 10).is_ok());
 
-        assert!(
-            validate_range(2, 5, 10).is_ok()
-        );
+        assert!(validate_range(2, 5, 10).is_ok());
 
-        assert_eq!(
-            checked_range_len(2, 5, 10).unwrap(),
-            3
-        );
+        assert_eq!(checked_range_len(2, 5, 10).unwrap(), 3);
 
-        assert!(
-            validate_range(5, 2, 10).is_err()
-        );
+        assert!(validate_range(5, 2, 10).is_err());
 
-        assert!(
-            validate_range(2, 11, 10).is_err()
-        );
+        assert!(validate_range(2, 11, 10).is_err());
     }
 
     #[test]
     fn single_qubit_pair_count_is_correct() {
-        assert_eq!(
-            single_qubit_pair_count(1).unwrap(),
-            1
-        );
+        assert_eq!(single_qubit_pair_count(1).unwrap(), 1);
 
-        assert_eq!(
-            single_qubit_pair_count(2).unwrap(),
-            2
-        );
+        assert_eq!(single_qubit_pair_count(2).unwrap(), 2);
 
-        assert_eq!(
-            single_qubit_pair_count(3).unwrap(),
-            4
-        );
+        assert_eq!(single_qubit_pair_count(3).unwrap(), 4);
     }
 
     #[test]
     fn two_qubit_subspace_is_correct() {
-        let result =
-            two_qubit_subspace(
-                0b1000,
-                [0, 2],
-                4,
-            )
-            .unwrap();
+        let result = two_qubit_subspace(0b1000, [0, 2], 4).unwrap();
 
-        assert_eq!(
-            result,
-            [
-                0b1000,
-                0b1001,
-                0b1100,
-                0b1101
-            ]
-        );
+        assert_eq!(result, [0b1000, 0b1001, 0b1100, 0b1101]);
     }
 
     #[test]
     fn basis_indices_are_validated() {
         let indices = [0usize, 1, 2, 7];
 
-        assert!(
-            validate_basis_indices(
-                &indices,
-                3
-            )
-            .is_ok()
-        );
+        assert!(validate_basis_indices(&indices, 3).is_ok());
 
         let invalid = [0usize, 8];
 
-        assert!(
-            validate_basis_indices(
-                &invalid,
-                3
-            )
-            .is_err()
-        );
+        assert!(validate_basis_indices(&invalid, 3).is_err());
     }
 
     #[test]

@@ -74,6 +74,7 @@
 
 use std::cmp::Ordering;
 use std::fmt;
+use std::fmt::Write as _;
 
 use super::source::{SourceId, SourceSpan};
 
@@ -295,12 +296,7 @@ impl Diagnostic {
         code: DiagnosticCode,
         message: impl Into<String>,
     ) -> Self {
-        Self::with_max_children(
-            severity,
-            code,
-            message,
-            DEFAULT_MAX_DIAGNOSTIC_CHILDREN,
-        )
+        Self::with_max_children(severity, code, message, DEFAULT_MAX_DIAGNOSTIC_CHILDREN)
     }
 
     /// Creates a diagnostic with an explicit child bound.
@@ -389,16 +385,10 @@ impl Diagnostic {
     /// There can only be one primary label. Replacing it is deterministic and
     /// avoids accidentally producing a diagnostic with multiple competing
     /// primary locations.
-    pub fn set_primary_label(
-        &mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) {
+    pub fn set_primary_label(&mut self, span: SourceSpan, message: impl Into<String>) {
         let label = DiagnosticLabel::primary(span, message);
 
-        if let Some(existing) =
-            self.labels.iter_mut().find(|item| item.is_primary())
-        {
+        if let Some(existing) = self.labels.iter_mut().find(|item| item.is_primary()) {
             *existing = label;
         } else if self.labels.len() < self.max_children {
             self.labels.insert(0, label);
@@ -411,11 +401,7 @@ impl Diagnostic {
     ///
     /// Returns `true` if the label was stored and `false` if the configured
     /// child limit prevented insertion.
-    pub fn add_secondary_label(
-        &mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> bool {
+    pub fn add_secondary_label(&mut self, span: SourceSpan, message: impl Into<String>) -> bool {
         if self.labels.len() >= self.max_children {
             self.children_truncated = true;
             return false;
@@ -453,14 +439,14 @@ impl Diagnostic {
 
     /// Returns the total number of child entries.
     #[must_use]
-    pub fn child_count(&self) -> usize {
+    pub const fn child_count(&self) -> usize {
         self.labels.len() + self.notes.len() + self.helps.len()
     }
 
     /// Returns whether the diagnostic contains no source-oriented or
     /// explanatory child data.
     #[must_use]
-    pub fn is_bare(&self) -> bool {
+    pub const fn is_bare(&self) -> bool {
         self.labels.is_empty() && self.notes.is_empty() && self.helps.is_empty()
     }
 
@@ -470,26 +456,26 @@ impl Diagnostic {
     /// primary span.
     #[must_use]
     pub fn sort_key(&self) -> DiagnosticSortKey {
-        match self.primary_span() {
-            Some(span) => DiagnosticSortKey {
-                has_span: true,
-                source_id: span.source_id(),
-                start: span.start().get(),
-                end: span.end().get(),
-                severity: self.severity,
-                code: self.code,
-                message: self.message.clone(),
-            },
-            None => DiagnosticSortKey {
+        self.primary_span().map_or_else(
+            || DiagnosticSortKey {
                 has_span: false,
-                source_id: SourceId::new(0),
+                source_id: SourceId::from_raw(0),
                 start: 0,
                 end: 0,
                 severity: self.severity,
                 code: self.code,
                 message: self.message.clone(),
             },
-        }
+            |span| DiagnosticSortKey {
+                has_span: true,
+                source_id: span.source_id(),
+                start: span.start().as_raw().into(),
+                end: span.end().as_raw().into(),
+                severity: self.severity,
+                code: self.code,
+                message: self.message.clone(),
+            },
+        )
     }
 }
 
@@ -557,7 +543,7 @@ impl DiagnosticBag {
 
     /// Creates a bag with a concrete diagnostic limit.
     #[must_use]
-    pub fn with_max_diagnostics(max_diagnostics: usize) -> Self {
+    pub const fn with_max_diagnostics(max_diagnostics: usize) -> Self {
         Self {
             diagnostics: Vec::new(),
             max_diagnostics,
@@ -585,13 +571,13 @@ impl DiagnosticBag {
 
     /// Returns the number of stored diagnostics.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.diagnostics.len()
     }
 
     /// Returns whether the bag contains no diagnostics.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.diagnostics.is_empty()
     }
 
@@ -627,6 +613,11 @@ impl DiagnosticBag {
     }
 
     /// Returns an owned iterator over diagnostics.
+    #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn into_iter(self) -> std::vec::IntoIter<Diagnostic> {
         self.diagnostics.into_iter()
     }
@@ -715,14 +706,13 @@ impl DiagnosticBag {
     #[must_use]
     pub fn sorted(&self) -> Vec<Diagnostic> {
         let mut result = self.diagnostics.clone();
-        result.sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        result.sort_by_key(Diagnostic::sort_key);
         result
     }
 
     /// Sorts the bag in place using the canonical diagnostic ordering.
     pub fn sort(&mut self) {
-        self.diagnostics
-            .sort_by(|left, right| left.sort_key().cmp(&right.sort_key()));
+        self.diagnostics.sort_by_key(Diagnostic::sort_key);
     }
 
     /// Converts the bag into an owned vector in insertion order.
@@ -790,33 +780,20 @@ impl DiagnosticBuilder {
         max_children: usize,
     ) -> Self {
         Self {
-            diagnostic: Diagnostic::with_max_children(
-                severity,
-                code,
-                message,
-                max_children,
-            ),
+            diagnostic: Diagnostic::with_max_children(severity, code, message, max_children),
         }
     }
 
     /// Sets the primary source location.
     #[must_use]
-    pub fn primary(
-        mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn primary(mut self, span: SourceSpan, message: impl Into<String>) -> Self {
         self.diagnostic.set_primary_label(span, message);
         self
     }
 
     /// Adds a secondary source location.
     #[must_use]
-    pub fn secondary(
-        mut self,
-        span: SourceSpan,
-        message: impl Into<String>,
-    ) -> Self {
+    pub fn secondary(mut self, span: SourceSpan, message: impl Into<String>) -> Self {
         self.diagnostic.add_secondary_label(span, message);
         self
     }
@@ -844,28 +821,19 @@ impl DiagnosticBuilder {
 
 /// Creates an error diagnostic.
 #[must_use]
-pub fn error(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn error(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Error, code, message)
 }
 
 /// Creates a warning diagnostic.
 #[must_use]
-pub fn warning(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn warning(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Warning, code, message)
 }
 
 /// Creates an informational diagnostic.
 #[must_use]
-pub fn note(
-    code: DiagnosticCode,
-    message: impl Into<String>,
-) -> Diagnostic {
+pub fn note(code: DiagnosticCode, message: impl Into<String>) -> Diagnostic {
     Diagnostic::new(DiagnosticSeverity::Note, code, message)
 }
 
@@ -895,18 +863,15 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
 
     for label in diagnostic.labels() {
         output.push('\n');
-        output.push_str(if label.is_primary() {
-            "  --> "
-        } else {
-            "  = "
-        });
+        output.push_str(if label.is_primary() { "  --> " } else { "  = " });
 
-        output.push_str(&format!(
+        let _ = write!(
+            output,
             "{}:{}-{}",
-            label.span().source_id().get(),
-            label.span().start().get(),
-            label.span().end().get()
-        ));
+            label.span().source_id().as_raw(),
+            label.span().start().as_raw(),
+            label.span().end().as_raw()
+        );
 
         if !label.message().is_empty() {
             output.push_str(": ");
@@ -936,18 +901,18 @@ pub fn render_plain(diagnostic: &Diagnostic) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::super::source::{SourceId, SourceOffset, SourceSpan};
     use super::*;
-    use super::super::source::{SourceOffset, SourceId, SourceSpan};
 
     fn code(number: u32) -> DiagnosticCode {
         DiagnosticCode::new(number).expect("non-zero diagnostic code")
     }
 
-    fn span(start: u64, end: u64) -> SourceSpan {
+    fn span(start: u32, end: u32) -> SourceSpan {
         SourceSpan::new(
-            SourceId::new(1),
-            SourceOffset::new(start),
-            SourceOffset::new(end),
+            SourceId::from_raw(1),
+            SourceOffset::from_raw(start),
+            SourceOffset::from_raw(end),
         )
         .expect("valid span")
     }
@@ -986,20 +951,13 @@ mod tests {
 
     #[test]
     fn primary_label_is_stored() {
-        let diagnostic = DiagnosticBuilder::new(
-            DiagnosticSeverity::Error,
-            code(1),
-            "invalid gate",
-        )
-        .primary(span(10, 12), "gate starts here")
-        .build();
+        let diagnostic = DiagnosticBuilder::new(DiagnosticSeverity::Error, code(1), "invalid gate")
+            .primary(span(10, 12), "gate starts here")
+            .build();
 
         assert_eq!(diagnostic.primary_span(), Some(span(10, 12)));
         assert_eq!(
-            diagnostic
-                .primary_label()
-                .expect("primary label")
-                .message(),
+            diagnostic.primary_label().expect("primary label").message(),
             "gate starts here"
         );
     }
@@ -1021,10 +979,7 @@ mod tests {
         let mut diagnostic = error(code(1), "mismatch");
 
         diagnostic.set_primary_label(span(1, 2), "use");
-        assert!(diagnostic.add_secondary_label(
-            span(20, 21),
-            "declaration"
-        ));
+        assert!(diagnostic.add_secondary_label(span(20, 21), "declaration"));
 
         assert_eq!(diagnostic.labels().len(), 2);
         assert!(diagnostic.labels()[0].is_primary());
@@ -1034,12 +989,7 @@ mod tests {
     #[test]
     fn notes_and_help_are_bounded() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                2,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 2);
 
         assert!(diagnostic.add_note("note"));
         assert!(diagnostic.add_help("help"));
@@ -1053,18 +1003,10 @@ mod tests {
     #[test]
     fn child_limit_applies_across_labels_notes_and_help() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                2,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 2);
 
         diagnostic.set_primary_label(span(1, 2), "primary");
-        assert!(diagnostic.add_secondary_label(
-            span(3, 4),
-            "secondary"
-        ));
+        assert!(diagnostic.add_secondary_label(span(3, 4), "secondary"));
         assert!(!diagnostic.add_help("help"));
 
         assert_eq!(diagnostic.child_count(), 2);
@@ -1074,12 +1016,7 @@ mod tests {
     #[test]
     fn zero_child_limit_rejects_new_children() {
         let mut diagnostic =
-            Diagnostic::with_max_children(
-                DiagnosticSeverity::Error,
-                code(1),
-                "invalid",
-                0,
-            );
+            Diagnostic::with_max_children(DiagnosticSeverity::Error, code(1), "invalid", 0);
 
         diagnostic.set_primary_label(span(1, 2), "primary");
 
@@ -1131,10 +1068,7 @@ mod tests {
         assert_eq!(sorted[1].primary_span(), Some(span(20, 21)));
 
         // The original insertion order remains unchanged.
-        assert_eq!(
-            bag.as_slice()[0].primary_span(),
-            Some(span(20, 21))
-        );
+        assert_eq!(bag.as_slice()[0].primary_span(), Some(span(20, 21)));
     }
 
     #[test]
@@ -1203,9 +1137,7 @@ mod tests {
 
     #[test]
     fn u64_limit_conversion_works() {
-        let bag =
-            DiagnosticBag::with_max_diagnostics_u64(10)
-                .expect("10 fits usize");
+        let bag = DiagnosticBag::with_max_diagnostics_u64(10).expect("10 fits usize");
 
         assert_eq!(bag.max_diagnostics(), 10);
     }
@@ -1233,16 +1165,13 @@ mod tests {
 
     #[test]
     fn plain_renderer_is_deterministic() {
-        let diagnostic = DiagnosticBuilder::new(
-            DiagnosticSeverity::Error,
-            code(42),
-            "register mismatch",
-        )
-        .primary(span(10, 12), "register use")
-        .secondary(span(30, 34), "declaration")
-        .note("widths differ")
-        .help("use matching registers")
-        .build();
+        let diagnostic =
+            DiagnosticBuilder::new(DiagnosticSeverity::Error, code(42), "register mismatch")
+                .primary(span(10, 12), "register use")
+                .secondary(span(30, 34), "declaration")
+                .note("widths differ")
+                .help("use matching registers")
+                .build();
 
         let first = render_plain(&diagnostic);
         let second = render_plain(&diagnostic);
@@ -1304,8 +1233,7 @@ mod tests {
 
         assert_eq!(mutable_count, 2);
 
-        let owned: Vec<_> = bag.clone().into_iter().collect();
-        assert_eq!(owned.len(), 2);
+        assert_eq!(bag.clone().into_iter().count(), 2);
     }
 
     #[test]

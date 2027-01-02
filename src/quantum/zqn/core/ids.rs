@@ -1190,10 +1190,7 @@ impl fmt::Display for QuantumResourceRef {
 ///
 /// This helper exists primarily for generic deterministic infrastructure.
 #[must_use]
-pub const fn compare_id_values(
-    left: ZqnIdValue,
-    right: ZqnIdValue,
-) -> std::cmp::Ordering {
+pub fn compare_id_values(left: ZqnIdValue, right: ZqnIdValue) -> std::cmp::Ordering {
     left.cmp(&right)
 }
 
@@ -1229,10 +1226,7 @@ mod tests {
         let channel = ChannelId::new(1);
 
         assert_eq!(model.value(), channel.value());
-        assert_ne!(
-            TypedZqnId::from(model),
-            TypedZqnId::from(channel)
-        );
+        assert_ne!(TypedZqnId::from(model), TypedZqnId::from(channel));
     }
 
     #[test]
@@ -1246,20 +1240,11 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        assert_eq!(
-            NoiseModelId::new(7).to_string(),
-            "noise-model:7"
-        );
+        assert_eq!(NoiseModelId::new(7).to_string(), "noise-model:7");
 
-        assert_eq!(
-            ChannelId::new(8).to_string(),
-            "channel:8"
-        );
+        assert_eq!(ChannelId::new(8).to_string(), "channel:8");
 
-        assert_eq!(
-            FaultId::new(9).to_string(),
-            "fault:9"
-        );
+        assert_eq!(FaultId::new(9).to_string(), "fault:9");
     }
 
     #[test]
@@ -1270,10 +1255,7 @@ mod tests {
 
         let first = NoiseModelId::new(41);
 
-        assert_eq!(
-            first.checked_next(),
-            Some(NoiseModelId::new(42))
-        );
+        assert_eq!(first.checked_next(), Some(NoiseModelId::new(42)));
     }
 
     #[test]
@@ -1313,14 +1295,8 @@ mod tests {
         assert_eq!(ZqnIdKind::NoiseModel.as_str(), "noise-model");
         assert_eq!(ZqnIdKind::Channel.as_str(), "channel");
         assert_eq!(ZqnIdKind::Fault.as_str(), "fault");
-        assert_eq!(
-            ZqnIdKind::NoiseApplication.as_str(),
-            "noise-application"
-        );
-        assert_eq!(
-            ZqnIdKind::NoiseRealization.as_str(),
-            "noise-realization"
-        );
+        assert_eq!(ZqnIdKind::NoiseApplication.as_str(), "noise-application");
+        assert_eq!(ZqnIdKind::NoiseRealization.as_str(), "noise-realization");
     }
 
     #[test]

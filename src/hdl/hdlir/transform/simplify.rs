@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -101,9 +100,7 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt;
 
-use crate::hdl::hdlir::values::expressions::{
-    ExprError, ExprGraph, ExprId, ExprKind,
-};
+use crate::hdl::hdlir::values::expressions::{ExprError, ExprGraph, ExprId, ExprKind};
 
 /// Result type for conservative expression simplification.
 pub type SimplifyResult<T> = Result<T, SimplifyError>;
@@ -156,8 +153,7 @@ impl Error for SimplifyError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::ExpressionGraph(error) => Some(error),
-            Self::MissingOperandMapping { .. }
-            | Self::MissingRootMapping { .. } => None,
+            Self::MissingOperandMapping { .. } | Self::MissingRootMapping { .. } => None,
         }
     }
 }
@@ -226,7 +222,7 @@ impl SimplifiedExpressions {
     ///
     /// Unreachable nodes are deliberately absent from this map.
     #[must_use]
-    pub fn old_to_new(&self) -> &BTreeMap<ExprId, ExprId> {
+    pub const fn old_to_new(&self) -> &BTreeMap<ExprId, ExprId> {
         &self.old_to_new
     }
 
@@ -283,9 +279,9 @@ pub fn simplify_expressions(
                 continue;
             }
 
-            let node = source.get(old_id).ok_or(
-                SimplifyError::MissingRootMapping { root: old_id },
-            )?;
+            let node = source
+                .get(old_id)
+                .ok_or(SimplifyError::MissingRootMapping { root: old_id })?;
 
             let new_kind = remap_kind(node.kind(), &old_to_new)?;
             let new_id = output.insert(new_kind)?;
@@ -309,14 +305,12 @@ pub fn simplify_expressions(
     output.validate()?;
 
     let retained_nodes = output.len();
-    let removed_nodes = original_nodes
-        .checked_sub(retained_nodes)
-        .ok_or_else(|| {
-            SimplifyError::ExpressionGraph(ExprError::InvalidGraph {
-                node: None,
-                reason: "compacted graph contains more nodes than the source graph",
-            })
-        })?;
+    let removed_nodes = original_nodes.checked_sub(retained_nodes).ok_or({
+        SimplifyError::ExpressionGraph(ExprError::InvalidGraph {
+            node: None,
+            reason: "compacted graph contains more nodes than the source graph",
+        })
+    })?;
 
     Ok(SimplifiedExpressions {
         graph: output,
@@ -334,10 +328,7 @@ pub fn simplify_expressions(
 ///
 /// All semantic payloads are cloned unchanged. Only graph-local operand
 /// identities are replaced. Extension operations are never interpreted.
-fn remap_kind(
-    kind: &ExprKind,
-    mapping: &BTreeMap<ExprId, ExprId>,
-) -> SimplifyResult<ExprKind> {
+fn remap_kind(kind: &ExprKind, mapping: &BTreeMap<ExprId, ExprId>) -> SimplifyResult<ExprKind> {
     let remap = |old: ExprId| {
         mapping
             .get(&old)
@@ -446,8 +437,7 @@ mod tests {
             .expect("valid unary expression");
         let _dead = source.symbol("unreachable").expect("valid symbol");
 
-        let compacted =
-            simplify_expressions(&source, &[result]).expect("simplification succeeds");
+        let compacted = simplify_expressions(&source, &[result]).expect("simplification succeeds");
 
         assert_eq!(compacted.stats().original_nodes, 3);
         assert_eq!(compacted.stats().retained_nodes, 2);
@@ -485,12 +475,22 @@ mod tests {
         let mapped_left = compacted.old_to_new()[&left];
         let mapped_right = compacted.old_to_new()[&right];
 
-        match compacted.graph().get(mapped_left).expect("left exists").kind() {
+        match compacted
+            .graph()
+            .get(mapped_left)
+            .expect("left exists")
+            .kind()
+        {
             ExprKind::Unary { operand, .. } => assert_eq!(*operand, mapped_shared),
             other => panic!("expected unary expression, found {other:?}"),
         }
 
-        match compacted.graph().get(mapped_right).expect("right exists").kind() {
+        match compacted
+            .graph()
+            .get(mapped_right)
+            .expect("right exists")
+            .kind()
+        {
             ExprKind::Unary { operand, .. } => assert_eq!(*operand, mapped_shared),
             other => panic!("expected unary expression, found {other:?}"),
         }
@@ -501,8 +501,7 @@ mod tests {
         let mut source = ExprGraph::new();
         source.symbol("unused").expect("valid symbol");
 
-        let compacted =
-            simplify_expressions(&source, &[]).expect("empty root set is valid");
+        let compacted = simplify_expressions(&source, &[]).expect("empty root set is valid");
 
         assert!(compacted.graph().is_empty());
         assert!(compacted.roots().is_empty());
@@ -524,8 +523,11 @@ mod tests {
 
     #[test]
     fn rejects_an_invalid_root() {
+        // An identity taken from another graph does not name a node here.
+        let mut other = ExprGraph::new();
+        let foreign = other.symbol("x").expect("valid symbol");
         let source = ExprGraph::new();
 
-        assert!(simplify_expressions(&source, &[ExprId::from_test_only()]).is_err());
+        assert!(simplify_expressions(&source, &[foreign]).is_err());
     }
 }

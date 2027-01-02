@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -146,41 +145,23 @@ pub mod registry;
 // Discovery ------------------------------------------------------------------
 
 pub use discovery::{
-    DiscoveryCatalogError,
-    DiscoveryCatalogResult,
-    DiscoveryError,
-    DiscoveryFuture,
-    DiscoveryPage,
-    DiscoveryProvider,
-    DiscoveryProviderError,
-    DiscoveryReport,
-    DiscoveryService,
-    ProviderDiscoveryOutcome,
-    RegistrationOutcome,
+    DiscoveryCatalogError, DiscoveryCatalogResult, DiscoveryError, DiscoveryFuture, DiscoveryPage,
+    DiscoveryProvider, DiscoveryProviderError, DiscoveryReport, DiscoveryService,
+    ProviderDiscoveryOutcome, RegistrationOutcome,
 };
 
 // Health ---------------------------------------------------------------------
 
 pub use health::{
-    HealthMonitor,
-    HealthMonitorError,
-    HealthObservation,
-    HealthPolicy,
-    HealthResult,
-    HealthStatus,
+    HealthMonitor, HealthMonitorError, HealthObservation, HealthPolicy, HealthResult, HealthStatus,
     PeerSessionId,
 };
 
 // Registry -------------------------------------------------------------------
 
 pub use registry::{
-    MembershipRegistry,
-    MembershipRegistryError,
-    MembershipResult,
-    MembershipState,
-    ParticipantEndpoint,
-    ParticipantRecord,
-    ParticipantRegistration,
+    MembershipRegistry, MembershipRegistryError, MembershipResult, MembershipState,
+    ParticipantEndpoint, ParticipantRecord, ParticipantRegistration,
 };
 
 // =============================================================================
@@ -235,10 +216,7 @@ pub struct MembershipSubsystem {
 }
 
 impl fmt::Debug for MembershipSubsystem {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("MembershipSubsystem")
             .field("registry", &self.registry)
@@ -277,13 +255,8 @@ impl MembershipSubsystem {
     /// let membership = MembershipSubsystem::new(policy);
     /// ```
     #[must_use]
-    pub fn new(
-        health_policy: HealthPolicy,
-    ) -> Self {
-        Self::with_registry(
-            MembershipRegistry::new(),
-            health_policy,
-        )
+    pub fn new(health_policy: HealthPolicy) -> Self {
+        Self::with_registry(MembershipRegistry::new(), health_policy)
     }
 
     /// Construct membership services over an existing registry.
@@ -301,18 +274,10 @@ impl MembershipSubsystem {
     /// - `registry`: Existing authoritative registry.
     /// - `health_policy`: Validated health-monitoring policy.
     #[must_use]
-    pub fn with_registry(
-        registry: MembershipRegistry,
-        health_policy: HealthPolicy,
-    ) -> Self {
-        let discovery = DiscoveryService::new(
-            registry.clone(),
-        );
+    pub fn with_registry(registry: MembershipRegistry, health_policy: HealthPolicy) -> Self {
+        let discovery = DiscoveryService::new(registry.clone());
 
-        let health = HealthMonitor::new(
-            registry.clone(),
-            health_policy,
-        );
+        let health = HealthMonitor::new(registry.clone(), health_policy);
 
         Self {
             registry,
@@ -326,7 +291,7 @@ impl MembershipSubsystem {
     /// This is the preferred access point for direct membership
     /// queries and generation-checked membership operations.
     #[must_use]
-    pub fn registry(&self) -> &MembershipRegistry {
+    pub const fn registry(&self) -> &MembershipRegistry {
         &self.registry
     }
 
@@ -344,7 +309,7 @@ impl MembershipSubsystem {
     /// Use this service to register, replace and unregister discovery
     /// providers and to execute discovery scans.
     #[must_use]
-    pub fn discovery(&self) -> &DiscoveryService {
+    pub const fn discovery(&self) -> &DiscoveryService {
         &self.discovery
     }
 
@@ -353,7 +318,7 @@ impl MembershipSubsystem {
     /// Use this service to establish authenticated peer sessions,
     /// observe heartbeat sequences and evaluate participant health.
     #[must_use]
-    pub fn health(&self) -> &HealthMonitor {
+    pub const fn health(&self) -> &HealthMonitor {
         &self.health
     }
 
@@ -365,18 +330,8 @@ impl MembershipSubsystem {
     /// This operation does not shut down providers, remove participants
     /// or terminate authenticated sessions.
     #[must_use]
-    pub fn into_components(
-        self,
-    ) -> (
-        MembershipRegistry,
-        DiscoveryService,
-        HealthMonitor,
-    ) {
-        (
-            self.registry,
-            self.discovery,
-            self.health,
-        )
+    pub fn into_components(self) -> (MembershipRegistry, DiscoveryService, HealthMonitor) {
+        (self.registry, self.discovery, self.health)
     }
 }
 
@@ -391,82 +346,50 @@ mod tests {
     use std::time::Duration;
 
     fn test_policy() -> HealthPolicy {
-        HealthPolicy::new(
-            Duration::from_secs(10),
-            3,
-        )
-        .expect("valid health policy")
+        HealthPolicy::new(Duration::from_secs(10), 3).expect("valid health policy")
     }
 
     #[test]
     fn constructs_complete_membership_subsystem() {
-        let membership = MembershipSubsystem::new(
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::new(test_policy());
 
-        assert!(
-            membership.registry().is_empty().unwrap()
-        );
+        assert!(membership.registry().is_empty().unwrap());
 
-        assert_eq!(
-            membership.discovery().provider_count().unwrap(),
-            0
-        );
+        assert_eq!(membership.discovery().provider_count().unwrap(), 0);
 
-        assert_eq!(
-            membership.health().tracked_session_count().unwrap(),
-            0
-        );
+        assert_eq!(membership.health().tracked_session_count().unwrap(), 0);
     }
 
     #[test]
     fn cloned_registry_handles_share_authoritative_state() {
-        let membership = MembershipSubsystem::new(
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::new(test_policy());
 
         let first = membership.registry_handle();
         let second = membership.registry_handle();
 
-        assert!(
-            first.is_empty().unwrap()
-        );
+        assert!(first.is_empty().unwrap());
 
-        assert!(
-            second.is_empty().unwrap()
-        );
+        assert!(second.is_empty().unwrap());
     }
 
     #[test]
     fn supplied_registry_is_preserved() {
         let registry = MembershipRegistry::new();
 
-        let membership = MembershipSubsystem::with_registry(
-            registry.clone(),
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::with_registry(registry.clone(), test_policy());
 
-        assert!(
-            membership.registry().is_empty().unwrap()
-        );
+        assert!(membership.registry().is_empty().unwrap());
 
-        assert!(
-            registry.is_empty().unwrap()
-        );
+        assert!(registry.is_empty().unwrap());
     }
 
     #[test]
     fn discovery_uses_the_shared_registry_handle() {
-        let membership = MembershipSubsystem::new(
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::new(test_policy());
 
-        let discovery_registry =
-            membership.discovery().membership_registry();
+        let discovery_registry = membership.discovery().membership_registry();
 
-        assert!(
-            discovery_registry.is_empty().unwrap()
-        );
+        assert!(discovery_registry.is_empty().unwrap());
 
         assert_eq!(
             discovery_registry.len().unwrap(),
@@ -476,38 +399,25 @@ mod tests {
 
     #[test]
     fn cloning_subsystem_preserves_shared_services() {
-        let membership = MembershipSubsystem::new(
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::new(test_policy());
 
         let cloned = membership.clone();
 
-        assert!(
-            cloned.registry().is_empty().unwrap()
-        );
+        assert!(cloned.registry().is_empty().unwrap());
 
         assert_eq!(
             cloned.discovery().provider_count().unwrap(),
             membership.discovery().provider_count().unwrap()
         );
 
-        assert_eq!(
-            cloned.health().policy(),
-            membership.health().policy()
-        );
+        assert_eq!(cloned.health().policy(), membership.health().policy());
     }
 
     #[test]
     fn component_extraction_preserves_registry_access() {
-        let membership = MembershipSubsystem::new(
-            test_policy(),
-        );
+        let membership = MembershipSubsystem::new(test_policy());
 
-        let (
-            registry,
-            discovery,
-            health,
-        ) = membership.into_components();
+        let (registry, discovery, health) = membership.into_components();
 
         assert!(registry.is_empty().unwrap());
 
@@ -516,9 +426,6 @@ mod tests {
             registry.len().unwrap()
         );
 
-        assert_eq!(
-            health.policy(),
-            test_policy()
-        );
+        assert_eq!(health.policy(), test_policy());
     }
 }

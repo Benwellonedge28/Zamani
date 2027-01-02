@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -164,17 +163,11 @@ impl fmt::Display for MembershipRegistryError {
             }
 
             Self::DuplicateParticipant { participant_id } => {
-                write!(
-                    f,
-                    "participant {participant_id} is already registered"
-                )
+                write!(f, "participant {participant_id} is already registered")
             }
 
             Self::UnknownParticipant { participant_id } => {
-                write!(
-                    f,
-                    "participant {participant_id} is not registered"
-                )
+                write!(f, "participant {participant_id} is not registered")
             }
 
             Self::GenerationConflict {
@@ -189,21 +182,15 @@ impl fmt::Display for MembershipRegistryError {
                 )
             }
 
-            Self::GenerationExhausted => {
-                f.write_str("membership generation exhausted")
-            }
+            Self::GenerationExhausted => f.write_str("membership generation exhausted"),
 
-            Self::InvalidLease => {
-                f.write_str("membership lease must be non-zero")
-            }
+            Self::InvalidLease => f.write_str("membership lease must be non-zero"),
 
             Self::EmptyProtocolVersions => {
                 f.write_str("participant must advertise at least one protocol version")
             }
 
-            Self::LockPoisoned => {
-                f.write_str("membership registry synchronization was poisoned")
-            }
+            Self::LockPoisoned => f.write_str("membership registry synchronization was poisoned"),
         }
     }
 }
@@ -217,8 +204,7 @@ impl<T> From<std::sync::PoisonError<T>> for MembershipRegistryError {
 }
 
 /// Result type for membership operations.
-pub type MembershipResult<T> =
-    Result<T, MembershipRegistryError>;
+pub type MembershipResult<T> = Result<T, MembershipRegistryError>;
 
 // =============================================================================
 // ENDPOINT MODEL
@@ -272,10 +258,7 @@ impl ParticipantEndpoint {
     }
 }
 
-fn validate_endpoint_text(
-    value: &str,
-    field: &str,
-) -> MembershipResult<()> {
+fn validate_endpoint_text(value: &str, field: &str) -> MembershipResult<()> {
     if value.trim().is_empty() {
         return Err(MembershipRegistryError::InvalidEndpoint {
             reason: format!("{field} cannot be empty"),
@@ -353,9 +336,7 @@ impl ParticipantRegistration {
         }
 
         if protocol_versions.is_empty() {
-            return Err(
-                MembershipRegistryError::EmptyProtocolVersions
-            );
+            return Err(MembershipRegistryError::EmptyProtocolVersions);
         }
 
         Ok(Self {
@@ -369,7 +350,7 @@ impl ParticipantRegistration {
 
     /// Return the logical participant.
     #[must_use]
-    pub fn participant(&self) -> &Participant {
+    pub const fn participant(&self) -> &Participant {
         &self.participant
     }
 
@@ -381,19 +362,19 @@ impl ParticipantRegistration {
 
     /// Return supported protocol versions.
     #[must_use]
-    pub fn protocol_versions(&self) -> &HashSet<ProtocolVersion> {
+    pub const fn protocol_versions(&self) -> &HashSet<ProtocolVersion> {
         &self.protocol_versions
     }
 
     /// Return canonical capability evidence.
     #[must_use]
-    pub fn capabilities(&self) -> &Arc<CapabilityEvidenceSet> {
+    pub const fn capabilities(&self) -> &Arc<CapabilityEvidenceSet> {
         &self.capabilities
     }
 
     /// Return the membership lease duration.
     #[must_use]
-    pub fn lease_duration(&self) -> Duration {
+    pub const fn lease_duration(&self) -> Duration {
         self.lease_duration
     }
 }
@@ -423,13 +404,13 @@ pub struct ParticipantRecord {
 impl ParticipantRecord {
     /// Return the logical participant descriptor.
     #[must_use]
-    pub fn participant(&self) -> &Participant {
+    pub const fn participant(&self) -> &Participant {
         &self.participant
     }
 
     /// Return the participant identity.
     #[must_use]
-    pub fn participant_id(&self) -> ParticipantId {
+    pub const fn participant_id(&self) -> ParticipantId {
         self.participant.id()
     }
 
@@ -441,49 +422,49 @@ impl ParticipantRecord {
 
     /// Return supported protocol versions.
     #[must_use]
-    pub fn protocol_versions(&self) -> &HashSet<ProtocolVersion> {
+    pub const fn protocol_versions(&self) -> &HashSet<ProtocolVersion> {
         &self.protocol_versions
     }
 
     /// Return canonical semantic capability evidence.
     #[must_use]
-    pub fn capabilities(&self) -> &Arc<CapabilityEvidenceSet> {
+    pub const fn capabilities(&self) -> &Arc<CapabilityEvidenceSet> {
         &self.capabilities
     }
 
     /// Return the membership state.
     #[must_use]
-    pub fn state(&self) -> MembershipState {
+    pub const fn state(&self) -> MembershipState {
         self.state
     }
 
     /// Return the current registration generation.
     #[must_use]
-    pub fn generation(&self) -> u64 {
+    pub const fn generation(&self) -> u64 {
         self.generation
     }
 
     /// Return the original registration time.
     #[must_use]
-    pub fn registered_at(&self) -> Instant {
+    pub const fn registered_at(&self) -> Instant {
         self.registered_at
     }
 
     /// Return the last heartbeat time.
     #[must_use]
-    pub fn last_seen(&self) -> Instant {
+    pub const fn last_seen(&self) -> Instant {
         self.last_seen
     }
 
     /// Return the lease expiration instant.
     #[must_use]
-    pub fn lease_expires_at(&self) -> Instant {
+    pub const fn lease_expires_at(&self) -> Instant {
         self.lease_expires_at
     }
 
     /// Return the configured lease duration.
     #[must_use]
-    pub fn lease_duration(&self) -> Duration {
+    pub const fn lease_duration(&self) -> Duration {
         self.lease_duration
     }
 
@@ -554,11 +535,19 @@ impl MembershipRegistry {
     }
 
     /// Return the number of registered logical participants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
     pub fn len(&self) -> MembershipResult<usize> {
         Ok(self.records.read()?.len())
     }
 
     /// Determine whether the registry is empty.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
     pub fn is_empty(&self) -> MembershipResult<bool> {
         Ok(self.records.read()?.is_empty())
     }
@@ -571,7 +560,7 @@ impl MembershipRegistry {
     ///
     /// # Errors
     ///
-    /// Returns DuplicateParticipant when the logical identity already
+    /// Returns `DuplicateParticipant` when the logical identity already
     /// exists. Use update with the current generation to replace it.
     pub fn register(
         &self,
@@ -581,11 +570,7 @@ impl MembershipRegistry {
         let mut records = self.records.write()?;
 
         if records.contains_key(&id) {
-            return Err(
-                MembershipRegistryError::DuplicateParticipant {
-                    participant_id: id,
-                },
-            );
+            return Err(MembershipRegistryError::DuplicateParticipant { participant_id: id });
         }
 
         let now = Instant::now();
@@ -620,6 +605,10 @@ impl MembershipRegistry {
     ///
     /// This prevents a stale discovery provider or health observer
     /// from silently overwriting newer membership information.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] in these cases: a participant does not exist in the registry; a registration update used an outdated generation; the registry generation cannot be incremented; a lease duration must be non-zero; or when `write` fails.
     pub fn update(
         &self,
         registration: ParticipantRegistration,
@@ -630,20 +619,14 @@ impl MembershipRegistry {
 
         let previous = records
             .get(&id)
-            .ok_or(
-                MembershipRegistryError::UnknownParticipant {
-                    participant_id: id,
-                },
-            )?;
+            .ok_or(MembershipRegistryError::UnknownParticipant { participant_id: id })?;
 
         if previous.generation != expected_generation {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
         let generation = previous
@@ -679,10 +662,11 @@ impl MembershipRegistry {
     ///
     /// Expired records remain observable as unavailable until explicitly
     /// removed or renewed.
-    pub fn get(
-        &self,
-        id: ParticipantId,
-    ) -> MembershipResult<Option<Arc<ParticipantRecord>>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
+    pub fn get(&self, id: ParticipantId) -> MembershipResult<Option<Arc<ParticipantRecord>>> {
         Ok(self.records.read()?.get(&id).cloned())
     }
 
@@ -690,9 +674,11 @@ impl MembershipRegistry {
     ///
     /// Results are sorted by their canonical textual participant ID
     /// representation for deterministic iteration.
-    pub fn snapshot(
-        &self,
-    ) -> MembershipResult<Vec<Arc<ParticipantRecord>>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
+    pub fn snapshot(&self) -> MembershipResult<Vec<Arc<ParticipantRecord>>> {
         let records = self.records.read()?;
 
         let mut result: Vec<_> = records.values().cloned().collect();
@@ -708,6 +694,10 @@ impl MembershipRegistry {
     ///
     /// The generation check prevents a delayed heartbeat from reviving
     /// an obsolete registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] in these cases: a participant does not exist in the registry; a registration update used an outdated generation; a lease duration must be non-zero; the registry generation cannot be incremented; or when `write` fails.
     pub fn heartbeat(
         &self,
         id: ParticipantId,
@@ -717,30 +707,22 @@ impl MembershipRegistry {
 
         let previous = records
             .get(&id)
-            .ok_or(
-                MembershipRegistryError::UnknownParticipant {
-                    participant_id: id,
-                },
-            )?;
+            .ok_or(MembershipRegistryError::UnknownParticipant { participant_id: id })?;
 
         if previous.generation != expected_generation {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
         if previous.state == MembershipState::Leaving {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
         let now = Instant::now();
@@ -775,31 +757,31 @@ impl MembershipRegistry {
     /// Mark a participant as suspected.
     ///
     /// This is an observation, not proof of failure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when the input violates this function's preconditions.
     pub fn mark_suspected(
         &self,
         id: ParticipantId,
         expected_generation: u64,
     ) -> MembershipResult<Arc<ParticipantRecord>> {
-        self.transition(
-            id,
-            expected_generation,
-            MembershipState::Suspected,
-        )
+        self.transition(id, expected_generation, MembershipState::Suspected)
     }
 
     /// Mark a participant as gracefully leaving.
     ///
     /// A leaving participant cannot be revived by an ordinary heartbeat.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when the input violates this function's preconditions.
     pub fn mark_leaving(
         &self,
         id: ParticipantId,
         expected_generation: u64,
     ) -> MembershipResult<Arc<ParticipantRecord>> {
-        self.transition(
-            id,
-            expected_generation,
-            MembershipState::Leaving,
-        )
+        self.transition(id, expected_generation, MembershipState::Leaving)
     }
 
     fn transition(
@@ -812,32 +794,22 @@ impl MembershipRegistry {
 
         let previous = records
             .get(&id)
-            .ok_or(
-                MembershipRegistryError::UnknownParticipant {
-                    participant_id: id,
-                },
-            )?;
+            .ok_or(MembershipRegistryError::UnknownParticipant { participant_id: id })?;
 
         if previous.generation != expected_generation {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
-        if previous.state == MembershipState::Leaving
-            && new_state != MembershipState::Leaving
-        {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+        if previous.state == MembershipState::Leaving && new_state != MembershipState::Leaving {
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
         let generation = previous
@@ -866,6 +838,10 @@ impl MembershipRegistry {
     /// Remove a participant using its expected generation.
     ///
     /// A stale removal request cannot delete a newer registration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] in these cases: a participant does not exist in the registry; a registration update used an outdated generation; or when `write` or `remove` fails.
     pub fn remove(
         &self,
         id: ParticipantId,
@@ -875,66 +851,56 @@ impl MembershipRegistry {
 
         let previous = records
             .get(&id)
-            .ok_or(
-                MembershipRegistryError::UnknownParticipant {
-                    participant_id: id,
-                },
-            )?;
+            .ok_or(MembershipRegistryError::UnknownParticipant { participant_id: id })?;
 
         if previous.generation != expected_generation {
-            return Err(
-                MembershipRegistryError::GenerationConflict {
-                    participant_id: id,
-                    expected: expected_generation,
-                    actual: previous.generation,
-                },
-            );
+            return Err(MembershipRegistryError::GenerationConflict {
+                participant_id: id,
+                expected: expected_generation,
+                actual: previous.generation,
+            });
         }
 
         let removed = records
             .remove(&id)
-            .ok_or(
-                MembershipRegistryError::UnknownParticipant {
-                    participant_id: id,
-                },
-            )?;
+            .ok_or(MembershipRegistryError::UnknownParticipant { participant_id: id })?;
 
         Ok(removed)
     }
 
     /// Count participants whose effective state is Active.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
     pub fn active_count(&self) -> MembershipResult<usize> {
         let now = Instant::now();
         let records = self.records.read()?;
 
         Ok(records
             .values()
-            .filter(|record| {
-                record.effective_state_at(now)
-                    == MembershipState::Active
-            })
+            .filter(|record| record.effective_state_at(now) == MembershipState::Active)
             .count())
     }
 
     /// Return participants whose leases have expired.
     ///
     /// This operation observes expiry but does not delete records.
-    pub fn expired_participants(
-        &self,
-    ) -> MembershipResult<Vec<ParticipantId>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `read` fails.
+    pub fn expired_participants(&self) -> MembershipResult<Vec<ParticipantId>> {
         let now = Instant::now();
         let records = self.records.read()?;
 
         let mut expired: Vec<_> = records
             .values()
-            .filter(|record| {
-                record.effective_state_at(now)
-                    == MembershipState::Unavailable
-            })
+            .filter(|record| record.effective_state_at(now) == MembershipState::Unavailable)
             .map(|record| record.participant_id())
             .collect();
 
-        expired.sort_by_key(|id| id.to_string());
+        expired.sort_by_key(std::string::ToString::to_string);
 
         Ok(expired)
     }
@@ -945,9 +911,11 @@ impl MembershipRegistry {
     ///
     /// Consumers retaining Arc snapshots may continue to inspect those
     /// immutable records after removal.
-    pub fn clear(
-        &self,
-    ) -> MembershipResult<Vec<Arc<ParticipantRecord>>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MembershipRegistryError`] when `write` fails.
+    pub fn clear(&self) -> MembershipResult<Vec<Arc<ParticipantRecord>>> {
         let mut records = self.records.write()?;
 
         let removed = records.drain().map(|(_, record)| record).collect();
@@ -974,28 +942,20 @@ mod tests {
         Arc::new(CapabilityEvidenceSet::default())
     }
 
-    fn registration(
-        allocator: &IdAllocator,
-    ) -> ParticipantRegistration {
+    fn registration(allocator: &IdAllocator) -> ParticipantRegistration {
         let participant = Participant::new(
             allocator.participant_id().unwrap(),
             ParticipantRole::new("worker").unwrap(),
         );
 
-        let endpoint = ParticipantEndpoint::new(
-            "memory://local/worker",
-            "test-provider",
-        )
-        .unwrap();
+        let endpoint = ParticipantEndpoint::new("memory://local/worker", "test-provider").unwrap();
 
         ParticipantRegistration::new(
             participant,
             vec![endpoint],
-            HashSet::from([
-                ProtocolVersion::new(1, 0, 0),
-            ]),
+            HashSet::from([ProtocolVersion::new(1, 0, 0)]),
             empty_capabilities(),
-            Duration::from_secs(60),
+            Duration::from_mins(1),
         )
         .unwrap()
     }
@@ -1005,22 +965,14 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let registered = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let registered = registry.register(registration(&allocator)).unwrap();
 
         assert_eq!(registered.state(), MembershipState::Active);
         assert_eq!(registered.generation(), 1);
 
-        let retrieved = registry
-            .get(registered.participant_id())
-            .unwrap()
-            .unwrap();
+        let retrieved = registry.get(registered.participant_id()).unwrap().unwrap();
 
-        assert_eq!(
-            retrieved.participant_id(),
-            registered.participant_id()
-        );
+        assert_eq!(retrieved.participant_id(), registered.participant_id());
     }
 
     #[test]
@@ -1034,16 +986,11 @@ mod tests {
         registry.register(first).unwrap();
 
         let second = ParticipantRegistration::new(
-            Participant::new(
-                participant,
-                ParticipantRole::new("worker").unwrap(),
-            ),
+            Participant::new(participant, ParticipantRole::new("worker").unwrap()),
             vec![],
-            HashSet::from([
-                ProtocolVersion::new(1, 0, 0),
-            ]),
+            HashSet::from([ProtocolVersion::new(1, 0, 0)]),
             empty_capabilities(),
-            Duration::from_secs(60),
+            Duration::from_mins(1),
         )
         .unwrap();
 
@@ -1058,9 +1005,7 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let record = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let record = registry.register(registration(&allocator)).unwrap();
 
         let renewed = registry
             .heartbeat(record.participant_id(), record.generation())
@@ -1075,9 +1020,7 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let record = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let record = registry.register(registration(&allocator)).unwrap();
 
         registry
             .heartbeat(record.participant_id(), record.generation())
@@ -1094,24 +1037,16 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let record = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let record = registry.register(registration(&allocator)).unwrap();
 
         let suspected = registry
-            .mark_suspected(
-                record.participant_id(),
-                record.generation(),
-            )
+            .mark_suspected(record.participant_id(), record.generation())
             .unwrap();
 
         assert_eq!(suspected.state(), MembershipState::Suspected);
 
         let recovered = registry
-            .heartbeat(
-                suspected.participant_id(),
-                suspected.generation(),
-            )
+            .heartbeat(suspected.participant_id(), suspected.generation())
             .unwrap();
 
         assert_eq!(recovered.state(), MembershipState::Active);
@@ -1122,22 +1057,14 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let record = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let record = registry.register(registration(&allocator)).unwrap();
 
         let leaving = registry
-            .mark_leaving(
-                record.participant_id(),
-                record.generation(),
-            )
+            .mark_leaving(record.participant_id(), record.generation())
             .unwrap();
 
         assert!(registry
-            .heartbeat(
-                leaving.participant_id(),
-                leaving.generation(),
-            )
+            .heartbeat(leaving.participant_id(), leaving.generation(),)
             .is_err());
     }
 
@@ -1146,9 +1073,7 @@ mod tests {
         let registry = MembershipRegistry::new();
         let allocator = IdAllocator::new();
 
-        let record = registry
-            .register(registration(&allocator))
-            .unwrap();
+        let record = registry.register(registration(&allocator)).unwrap();
 
         registry
             .remove(record.participant_id(), record.generation())
@@ -1190,31 +1115,18 @@ mod tests {
         let result = ParticipantRegistration::new(
             participant,
             vec![],
-            HashSet::from([
-                ProtocolVersion::new(1, 0, 0),
-            ]),
+            HashSet::from([ProtocolVersion::new(1, 0, 0)]),
             empty_capabilities(),
             Duration::ZERO,
         );
 
-        assert!(matches!(
-            result,
-            Err(MembershipRegistryError::InvalidLease)
-        ));
+        assert!(matches!(result, Err(MembershipRegistryError::InvalidLease)));
     }
 
     #[test]
     fn rejects_invalid_endpoint() {
-        assert!(ParticipantEndpoint::new(
-            "",
-            "test-provider",
-        )
-        .is_err());
+        assert!(ParticipantEndpoint::new("", "test-provider",).is_err());
 
-        assert!(ParticipantEndpoint::new(
-            "memory://local",
-            "",
-        )
-        .is_err());
+        assert!(ParticipantEndpoint::new("memory://local", "",).is_err());
     }
 }

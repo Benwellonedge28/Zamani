@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -97,6 +96,10 @@ impl PropertyId {
     /// This checks only the identifier's basic representation. Language
     /// identifier syntax and scope rules remain the responsibility of the
     /// canonical parser and semantic analyzer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: an identifier or required textual field was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, PropertyError> {
         let value = value.into();
 
@@ -135,6 +138,10 @@ pub struct ExpressionRef(String);
 
 impl ExpressionRef {
     /// Creates an expression reference from a non-empty identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: an identifier or required textual field was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, PropertyError> {
         let value = value.into();
 
@@ -169,6 +176,10 @@ pub struct ClockRef(String);
 
 impl ClockRef {
     /// Creates a clock reference from a non-empty identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: an identifier or required textual field was empty.
     pub fn new(value: impl Into<String>) -> Result<Self, PropertyError> {
         let value = value.into();
 
@@ -218,12 +229,13 @@ pub struct TemporalRange {
 
 impl TemporalRange {
     /// Creates an inclusive range whose minimum does not exceed its maximum.
-    pub fn new(minimum: u128, maximum: u128) -> Result<Self, PropertyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: a temporal range has its minimum greater than its maximum.
+    pub const fn new(minimum: u128, maximum: u128) -> Result<Self, PropertyError> {
         if minimum > maximum {
-            return Err(PropertyError::InvalidTemporalRange {
-                minimum,
-                maximum,
-            });
+            return Err(PropertyError::InvalidTemporalRange { minimum, maximum });
         }
 
         Ok(Self { minimum, maximum })
@@ -258,10 +270,11 @@ pub enum TemporalBound {
 
 impl TemporalBound {
     /// Constructs a bounded temporal interval.
-    pub fn bounded(
-        minimum: u128,
-        maximum: u128,
-    ) -> Result<Self, PropertyError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] when the input violates this function's preconditions.
+    pub fn bounded(minimum: u128, maximum: u128) -> Result<Self, PropertyError> {
         Ok(Self::Bounded(TemporalRange::new(minimum, maximum)?))
     }
 
@@ -332,19 +345,19 @@ pub enum TemporalFormula {
     Atom(ExpressionRef),
 
     /// Logical negation.
-    Not(Box<TemporalFormula>),
+    Not(Box<Self>),
 
     /// Logical conjunction.
-    And(Box<TemporalFormula>, Box<TemporalFormula>),
+    And(Box<Self>, Box<Self>),
 
     /// Logical disjunction.
-    Or(Box<TemporalFormula>, Box<TemporalFormula>),
+    Or(Box<Self>, Box<Self>),
 
     /// Logical implication.
-    Implies(Box<TemporalFormula>, Box<TemporalFormula>),
+    Implies(Box<Self>, Box<Self>),
 
     /// The child formula must hold at every applicable observation.
-    Always(Box<TemporalFormula>),
+    Always(Box<Self>),
 
     /// The child formula must eventually hold within the declared interval.
     ///
@@ -355,11 +368,11 @@ pub enum TemporalFormula {
         bound: TemporalBound,
 
         /// Formula whose eventual satisfaction is required.
-        formula: Box<TemporalFormula>,
+        formula: Box<Self>,
     },
 
     /// The child formula must hold at the next applicable observation.
-    Next(Box<TemporalFormula>),
+    Next(Box<Self>),
 
     /// The left formula must hold until the right formula holds, according
     /// to the selected normative temporal semantics.
@@ -368,22 +381,26 @@ pub enum TemporalFormula {
         bound: TemporalBound,
 
         /// Formula required to hold until the right formula is satisfied.
-        left: Box<TemporalFormula>,
+        left: Box<Self>,
 
         /// Formula that terminates the until obligation when satisfied.
-        right: Box<TemporalFormula>,
+        right: Box<Self>,
     },
 }
 
 impl TemporalFormula {
     /// Creates an atomic formula referencing a canonical expression.
     #[must_use]
-    pub fn atom(expression: ExpressionRef) -> Self {
+    pub const fn atom(expression: ExpressionRef) -> Self {
         Self::Atom(expression)
     }
 
     /// Creates a negated formula.
     #[must_use]
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "builds a negation node; it does not evaluate"
+    )]
     pub fn not(formula: Self) -> Self {
         Self::Not(Box::new(formula))
     }
@@ -429,11 +446,7 @@ impl TemporalFormula {
 
     /// Creates an until temporal formula.
     #[must_use]
-    pub fn until(
-        bound: TemporalBound,
-        left: Self,
-        right: Self,
-    ) -> Self {
+    pub fn until(bound: TemporalBound, left: Self, right: Self) -> Self {
         Self::Until {
             bound,
             left: Box::new(left),
@@ -458,15 +471,12 @@ impl TemporalFormula {
                 Self::Atom(_) => {}
                 Self::Not(child)
                 | Self::Always(child)
-                | Self::Next(child) => pending.push(child),
+                | Self::Next(child)
+                | Self::Eventually { formula: child, .. } => pending.push(child),
                 Self::And(left, right)
                 | Self::Or(left, right)
-                | Self::Implies(left, right) => {
-                    pending.push(right);
-                    pending.push(left);
-                }
-                Self::Eventually { formula, .. } => pending.push(formula),
-                Self::Until { left, right, .. } => {
+                | Self::Implies(left, right)
+                | Self::Until { left, right, .. } => {
                     pending.push(right);
                     pending.push(left);
                 }
@@ -482,6 +492,10 @@ impl TemporalFormula {
     /// traversal checks structural invariants and reports formula size
     /// overflow defensively. It does not resolve expressions or prove the
     /// formula.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: an identifier or required textual field was empty; or when `validate_bound` fails.
     pub fn validate_structure(&self) -> Result<(), PropertyError> {
         let mut pending = vec![self];
 
@@ -494,12 +508,8 @@ impl TemporalFormula {
                         });
                     }
                 }
-                Self::Not(child)
-                | Self::Always(child)
-                | Self::Next(child) => pending.push(child),
-                Self::And(left, right)
-                | Self::Or(left, right)
-                | Self::Implies(left, right) => {
+                Self::Not(child) | Self::Always(child) | Self::Next(child) => pending.push(child),
+                Self::And(left, right) | Self::Or(left, right) | Self::Implies(left, right) => {
                     pending.push(right);
                     pending.push(left);
                 }
@@ -519,7 +529,7 @@ impl TemporalFormula {
     }
 }
 
-fn validate_bound(bound: TemporalBound) -> Result<(), PropertyError> {
+const fn validate_bound(bound: TemporalBound) -> Result<(), PropertyError> {
     if let TemporalBound::Bounded(range) = bound {
         if range.minimum > range.maximum {
             return Err(PropertyError::InvalidTemporalRange {
@@ -572,6 +582,10 @@ impl Property {
     /// This constructor validates the basic name and formula structure.
     /// It does not claim that the property is semantically well-typed,
     /// resolvable, provable, or satisfied by any particular design.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: an identifier or required textual field was empty; or when `validate_structure` fails.
     pub fn new(
         id: PropertyId,
         name: impl Into<String>,
@@ -604,7 +618,7 @@ impl Property {
 
     /// Returns the stable identity of this property.
     #[must_use]
-    pub fn id(&self) -> &PropertyId {
+    pub const fn id(&self) -> &PropertyId {
         &self.id
     }
 
@@ -637,6 +651,10 @@ impl PropertySet {
     /// Inserts a property, rejecting duplicate IDs or names.
     ///
     /// The property is not inserted if a duplicate is detected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: a property ID already exists in the current property scope; a property name already exists in the current property scope.
     pub fn insert(&mut self, property: Property) -> Result<(), PropertyError> {
         if self.ids.contains(&property.id) {
             return Err(PropertyError::DuplicateId(property.id));
@@ -655,13 +673,13 @@ impl PropertySet {
 
     /// Returns the number of properties in this collection.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.properties.len()
     }
 
     /// Returns whether the collection contains no properties.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.properties.is_empty()
     }
 
@@ -680,6 +698,10 @@ impl PropertySet {
     ///
     /// This checks structure only. Semantic expression resolution and
     /// verification remain separate stages.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PropertyError`] in these cases: a property ID already exists in the current property scope; a property name already exists in the current property scope; an identifier or required textual field was empty; or when `validate_structure` fails.
     pub fn validate(&self) -> Result<(), PropertyError> {
         let mut ids = BTreeSet::new();
         let mut names = BTreeSet::new();
@@ -870,10 +892,7 @@ mod tests {
 
     #[test]
     fn accepts_equal_temporal_bounds() {
-        assert_eq!(
-            TemporalRange::new(7, 7),
-            Ok(TemporalRange::exact(7))
-        );
+        assert_eq!(TemporalRange::new(7, 7), Ok(TemporalRange::exact(7)));
     }
 
     #[test]

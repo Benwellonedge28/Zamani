@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -144,9 +143,7 @@ impl std::error::Error for IdSpaceExhausted {}
 ///
 /// Implementations must preserve the nonzero invariant and must not assign
 /// meaning to the numeric value beyond identity within the documented scope.
-pub trait TypedId:
-    Copy + Eq + Ord + std::hash::Hash + fmt::Debug + Send + Sync + 'static
-{
+pub trait TypedId: Copy + Eq + Ord + std::hash::Hash + fmt::Debug + Send + Sync + 'static {
     /// Construct an ID from a validated nonzero value.
     ///
     /// This method is public because generic allocators need it. Callers
@@ -158,32 +155,101 @@ pub trait TypedId:
     fn get(self) -> u128;
 }
 
+/// Serializes an identity value portably.
+///
+/// Human-readable formats such as JSON cannot carry every `u128`: a value
+/// that fits in 64 bits is written as a number and a larger one as a
+/// decimal string. Binary formats receive the native 128-bit integer.
+fn serialize_id_value<S: serde::Serializer>(value: u128, serializer: S) -> Result<S::Ok, S::Error> {
+    if serializer.is_human_readable() {
+        match u64::try_from(value) {
+            Ok(small) => serializer.serialize_u64(small),
+            Err(_) => serializer.serialize_str(&value.to_string()),
+        }
+    } else {
+        serializer.serialize_u128(value)
+    }
+}
+
+/// Deserializes an identity value written by [`serialize_id_value`],
+/// rejecting zero, negative and non-integer values.
+fn deserialize_id_value<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<NonZeroU128, D::Error> {
+    struct IdVisitor;
+
+    impl serde::de::Visitor<'_> for IdVisitor {
+        type Value = NonZeroU128;
+
+        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+            formatter.write_str("a non-zero identity as an integer or a decimal string")
+        }
+
+        fn visit_u64<E: serde::de::Error>(self, value: u64) -> Result<Self::Value, E> {
+            self.visit_u128(u128::from(value))
+        }
+
+        fn visit_u128<E: serde::de::Error>(self, value: u128) -> Result<Self::Value, E> {
+            NonZeroU128::new(value).ok_or_else(|| E::custom("identity must be non-zero"))
+        }
+
+        fn visit_i64<E: serde::de::Error>(self, value: i64) -> Result<Self::Value, E> {
+            let value =
+                u128::try_from(value).map_err(|_| E::custom("identity must not be negative"))?;
+            self.visit_u128(value)
+        }
+
+        fn visit_str<E: serde::de::Error>(self, value: &str) -> Result<Self::Value, E> {
+            if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(E::custom(
+                    "identity string must contain decimal digits only",
+                ));
+            }
+            let value = value
+                .parse::<u128>()
+                .map_err(|_| E::custom("identity does not fit in 128 bits"))?;
+            self.visit_u128(value)
+        }
+    }
+
+    if deserializer.is_human_readable() {
+        deserializer.deserialize_any(IdVisitor)
+    } else {
+        deserializer.deserialize_u128(IdVisitor)
+    }
+}
+
 /// Define a distinct, serializable, nonzero ID type.
 ///
-/// `NonZeroU128` also ensures that deserialization through Serde rejects zero
-/// instead of silently constructing an invalid identifier.
+/// Deserialization rejects zero instead of silently constructing an
+/// invalid identifier. See [`serialize_id_value`] for the wire form.
 macro_rules! define_id {
     ($(#[$meta:meta])* $name:ident) => {
         $(#[$meta])*
-        #[derive(
-            Clone,
-            Copy,
-            PartialEq,
-            Eq,
-            PartialOrd,
-            Ord,
-            Hash,
-            Serialize,
-            Deserialize,
-        )]
-        #[serde(transparent)]
+        #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub struct $name(NonZeroU128);
+
+        impl Serialize for $name {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serialize_id_value(self.get(), serializer)
+            }
+        }
+
+        impl<'de> Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                deserialize_id_value(deserializer).map(Self)
+            }
+        }
 
         impl $name {
             /// Construct an ID from a nonzero numeric value.
             ///
             /// Raw values must be unique in the relevant identity scope.
             /// This function does not establish global uniqueness.
+            ///
+            /// # Errors
+            ///
+            /// Returns an [`InvalidIdValue`] in these cases: zero is reserved as an invalid/uninitialized identifier.
             pub const fn new(value: u128) -> Result<Self, InvalidIdValue> {
                 match NonZeroU128::new(value) {
                     Some(value) => Ok(Self(value)),
@@ -331,6 +397,7 @@ pub struct IdAllocator<T: TypedId> {
 
 impl<T: TypedId> IdAllocator<T> {
     /// Create an allocator whose first issued ID is one.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             next: Mutex::new(Some(1)),
@@ -342,6 +409,11 @@ impl<T: TypedId> IdAllocator<T> {
     ///
     /// Returns an error after the allocator exhausts the nonzero `u128`
     /// identity space. The numeric value is never silently reused.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdSpaceExhausted`] once every nonzero `u128` identity has
+    /// been handed out.
     pub fn try_next(&self) -> Result<T, IdSpaceExhausted> {
         // Recovering a poisoned mutex is safe here: the only mutation is a
         // single Option<u128> update, and the invariant remains valid even
@@ -356,6 +428,7 @@ impl<T: TypedId> IdAllocator<T> {
         // Prepare the next state before returning the current value.
         // `None` is the permanent exhausted state.
         *guard = current.checked_add(1);
+        drop(guard);
 
         let nonzero = NonZeroU128::new(current).ok_or(IdSpaceExhausted)?;
         Ok(T::from_nonzero(nonzero))
@@ -454,9 +527,7 @@ mod tests {
     fn allocator_is_safe_for_concurrent_calls() {
         let allocator = Arc::new(IdAllocator::<ValueId>::new());
         let collected = Arc::new(Mutex::new(Vec::new()));
-        let workers = thread::available_parallelism()
-            .map(|n| n.get())
-            .unwrap_or(1);
+        let workers = thread::available_parallelism().map_or(1, std::num::NonZero::get);
 
         let mut handles = Vec::new();
 
@@ -473,7 +544,7 @@ mod tests {
 
                 let mut shared = collected
                     .lock()
-                    .unwrap_or_else(|poisoned| poisoned.into_inner());
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 shared.extend(local);
             }));
         }
@@ -484,7 +555,8 @@ mod tests {
 
         let values = collected
             .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner());
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone();
 
         let unique: HashSet<_> = values.iter().copied().collect();
         assert_eq!(unique.len(), values.len());
@@ -511,8 +583,7 @@ mod tests {
     fn serde_round_trip_preserves_id_value() {
         let original = FunctionId::new(123).expect("nonzero");
         let encoded = serde_json::to_string(&original).expect("serialize");
-        let decoded: FunctionId =
-            serde_json::from_str(&encoded).expect("deserialize");
+        let decoded: FunctionId = serde_json::from_str(&encoded).expect("deserialize");
 
         assert_eq!(decoded, original);
         assert_eq!(decoded.get(), 123);

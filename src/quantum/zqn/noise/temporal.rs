@@ -454,11 +454,7 @@ impl fmt::Display for TemporalNoiseError {
             Self::InvalidSamples { reason } => {
                 write!(formatter, "invalid temporal samples: {reason}")
             }
-            Self::OutOfDomain {
-                time,
-                start,
-                end,
-            } => {
+            Self::OutOfDomain { time, start, end } => {
                 write!(
                     formatter,
                     "time {time} is outside temporal domain [{start}, {end}]"
@@ -491,6 +487,10 @@ pub struct Time(f64);
 
 impl Time {
     /// Creates a time coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `validate_finite` fails.
     pub fn new(seconds: f64) -> TemporalNoiseResult<Self> {
         validate_finite("seconds", seconds)?;
         Ok(Self(seconds))
@@ -511,6 +511,10 @@ impl Time {
     /// Returns the time difference `self - earlier`.
     ///
     /// Fails if the result would be negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a numerical operation would overflow; an interval's end precedes its start.
     pub fn duration_since(self, earlier: Self) -> TemporalNoiseResult<Duration> {
         let seconds = self.0 - earlier.0;
 
@@ -531,6 +535,10 @@ impl Time {
     }
 
     /// Adds a non-negative duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a numerical operation would overflow.
     pub fn checked_add(self, duration: Duration) -> TemporalNoiseResult<Self> {
         let value = self.0 + duration.seconds();
 
@@ -560,6 +568,10 @@ pub struct Duration(f64);
 
 impl Duration {
     /// Creates a duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a duration was negative; or when `validate_finite` fails.
     pub fn new(seconds: f64) -> TemporalNoiseResult<Self> {
         validate_finite("seconds", seconds)?;
 
@@ -607,6 +619,10 @@ pub struct TemporalInterval {
 
 impl TemporalInterval {
     /// Creates an interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: an interval's end precedes its start.
     pub fn new(start: Time, end: Time) -> TemporalNoiseResult<Self> {
         if end.seconds() < start.seconds() {
             return Err(TemporalNoiseError::InvalidInterval {
@@ -631,6 +647,10 @@ impl TemporalInterval {
     }
 
     /// Returns the interval duration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
     pub fn duration(self) -> TemporalNoiseResult<Duration> {
         self.end.duration_since(self.start)
     }
@@ -713,6 +733,10 @@ pub struct TemporalValue {
 
 impl TemporalValue {
     /// Creates a finite temporal value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `validate_finite` fails.
     pub fn new(value: f64) -> TemporalNoiseResult<Self> {
         validate_finite("value", value)?;
         Ok(Self { value })
@@ -736,6 +760,10 @@ impl TemporalValue {
 /// The trait intentionally has no RNG, clock, hardware, or runtime dependency.
 pub trait TemporalFunction: Send + Sync {
     /// Evaluates the function at the supplied time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
     fn evaluate(&self, time: Time) -> TemporalNoiseResult<TemporalValue>;
 
     /// Returns the semantic domain of the function.
@@ -785,6 +813,10 @@ pub struct ConstantTemporal {
 
 impl ConstantTemporal {
     /// Creates a stationary temporal function.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the arguments are invalid.
     pub fn new(value: f64) -> TemporalNoiseResult<Self> {
         Ok(Self {
             value: TemporalValue::new(value)?,
@@ -831,11 +863,11 @@ pub struct LinearDrift {
 
 impl LinearDrift {
     /// Creates an unrestricted linear drift.
-    pub fn new(
-        initial: f64,
-        rate_per_second: f64,
-        reference: Time,
-    ) -> TemporalNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `validate_finite` fails.
+    pub fn new(initial: f64, rate_per_second: f64, reference: Time) -> TemporalNoiseResult<Self> {
         validate_finite("rate_per_second", rate_per_second)?;
 
         Ok(Self {
@@ -847,10 +879,8 @@ impl LinearDrift {
     }
 
     /// Restricts the drift to an explicit temporal domain.
-    pub fn with_domain(
-        mut self,
-        domain: TemporalInterval,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_domain(mut self, domain: TemporalInterval) -> Self {
         self.domain = Some(domain);
         self
     }
@@ -936,6 +966,10 @@ impl ExponentialTemporal {
     /// Creates exponential temporal behavior.
     ///
     /// `rate_per_second` must be non-negative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `validate_finite` or `validate_non_negative` fails.
     pub fn new(
         baseline: f64,
         amplitude: f64,
@@ -955,7 +989,8 @@ impl ExponentialTemporal {
     }
 
     /// Restricts evaluation to an explicit domain.
-    pub fn with_domain(mut self, domain: TemporalInterval) -> Self {
+    #[must_use]
+    pub const fn with_domain(mut self, domain: TemporalInterval) -> Self {
         self.domain = Some(domain);
         self
     }
@@ -1051,6 +1086,10 @@ pub struct PowerLawTemporal {
 
 impl PowerLawTemporal {
     /// Creates power-law temporal behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a decay/rate parameter was invalid; or when `validate_finite` fails.
     pub fn new(
         baseline: f64,
         amplitude: f64,
@@ -1079,7 +1118,8 @@ impl PowerLawTemporal {
     }
 
     /// Restricts the model to a domain.
-    pub fn with_domain(mut self, domain: TemporalInterval) -> Self {
+    #[must_use]
+    pub const fn with_domain(mut self, domain: TemporalInterval) -> Self {
         self.domain = Some(domain);
         self
     }
@@ -1157,6 +1197,10 @@ impl PeriodicTemporal {
     /// Creates periodic behavior.
     ///
     /// `period_seconds` must be strictly positive.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a period must be strictly positive; or when `validate_finite` fails.
     pub fn new(
         offset: f64,
         amplitude: f64,
@@ -1182,7 +1226,8 @@ impl PeriodicTemporal {
     }
 
     /// Restricts evaluation to a domain.
-    pub fn with_domain(mut self, domain: TemporalInterval) -> Self {
+    #[must_use]
+    pub const fn with_domain(mut self, domain: TemporalInterval) -> Self {
         self.domain = Some(domain);
         self
     }
@@ -1209,7 +1254,7 @@ impl TemporalFunction for PeriodicTemporal {
         }
 
         let angle = core::f64::consts::TAU * phase;
-        let value = self.offset.value() + self.amplitude * angle.sin();
+        let value = self.amplitude.mul_add(angle.sin(), self.offset.value());
 
         TemporalValue::new(value)
     }
@@ -1236,6 +1281,10 @@ pub struct TemporalSample {
 
 impl TemporalSample {
     /// Creates a temporal sample.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the arguments are invalid.
     pub fn new(time: Time, value: f64) -> TemporalNoiseResult<Self> {
         Ok(Self {
             time,
@@ -1291,15 +1340,17 @@ impl SampledTemporal {
     /// Creates a sampled temporal profile.
     ///
     /// At least one sample is required.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: the caller supplied a zero-length collection where at least one item is required; or when `validate_samples` fails.
     pub fn new(
         samples: Vec<TemporalSample>,
         interpolation: Interpolation,
         domain_policy: DomainPolicy,
     ) -> TemporalNoiseResult<Self> {
         if samples.is_empty() {
-            return Err(TemporalNoiseError::EmptyInput {
-                field: "samples",
-            });
+            return Err(TemporalNoiseError::EmptyInput { field: "samples" });
         }
 
         validate_samples(&samples)?;
@@ -1313,7 +1364,7 @@ impl SampledTemporal {
 
     /// Returns the number of supplied samples.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.samples.len()
     }
 
@@ -1321,7 +1372,7 @@ impl SampledTemporal {
     ///
     /// This is always false for successfully constructed values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.samples.is_empty()
     }
 
@@ -1452,8 +1503,7 @@ impl TemporalFunction for SampledTemporal {
                             });
                         }
 
-                        let fraction =
-                            (target - left.time().seconds()) / span;
+                        let fraction = (target - left.time().seconds()) / span;
 
                         if !fraction.is_finite() {
                             return Err(TemporalNoiseError::NumericalOverflow {
@@ -1461,8 +1511,8 @@ impl TemporalFunction for SampledTemporal {
                             });
                         }
 
-                        let value = left.value().value()
-                            + (right.value().value() - left.value().value()) * fraction;
+                        let value = (right.value().value() - left.value().value())
+                            .mul_add(fraction, left.value().value());
 
                         TemporalValue::new(value)
                     }
@@ -1473,12 +1523,9 @@ impl TemporalFunction for SampledTemporal {
 
     fn domain(&self) -> Option<TemporalInterval> {
         Some(
-            TemporalInterval::new(
-                self.first().time(),
-                self.last().time(),
-            )
-            // The constructor cannot fail because samples were validated.
-            .expect("validated temporal samples must define a valid interval"),
+            TemporalInterval::new(self.first().time(), self.last().time())
+                // The constructor cannot fail because samples were validated.
+                .expect("validated temporal samples must define a valid interval"),
         )
     }
 
@@ -1542,10 +1589,11 @@ pub enum TemporalCorrelationKernel {
 
 impl TemporalCorrelationKernel {
     /// Creates an exponential kernel.
-    pub fn exponential(
-        amplitude: f64,
-        correlation_time: Duration,
-    ) -> TemporalNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a correlation time must be strictly positive; or when `validate_finite` fails.
+    pub fn exponential(amplitude: f64, correlation_time: Duration) -> TemporalNoiseResult<Self> {
         validate_finite("amplitude", amplitude)?;
 
         if correlation_time.seconds() <= 0.0 {
@@ -1561,10 +1609,11 @@ impl TemporalCorrelationKernel {
     }
 
     /// Creates a Gaussian kernel.
-    pub fn gaussian(
-        amplitude: f64,
-        correlation_time: Duration,
-    ) -> TemporalNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a correlation time must be strictly positive; or when `validate_finite` fails.
+    pub fn gaussian(amplitude: f64, correlation_time: Duration) -> TemporalNoiseResult<Self> {
         validate_finite("amplitude", amplitude)?;
 
         if correlation_time.seconds() <= 0.0 {
@@ -1580,11 +1629,11 @@ impl TemporalCorrelationKernel {
     }
 
     /// Creates a power-law kernel.
-    pub fn power_law(
-        amplitude: f64,
-        scale: Duration,
-        exponent: f64,
-    ) -> TemporalNoiseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a correlation time must be strictly positive; a decay/rate parameter was invalid; or when `validate_finite` fails.
+    pub fn power_law(amplitude: f64, scale: Duration, exponent: f64) -> TemporalNoiseResult<Self> {
         validate_finite("amplitude", amplitude)?;
         validate_finite("exponent", exponent)?;
 
@@ -1609,6 +1658,10 @@ impl TemporalCorrelationKernel {
     }
 
     /// Evaluates the correlation for a time separation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] in these cases: a numerical operation would overflow.
     pub fn evaluate(&self, separation: Duration) -> TemporalNoiseResult<TemporalValue> {
         let dt = separation.seconds().abs();
 
@@ -1697,6 +1750,7 @@ pub struct CompositeTemporal {
 
 impl CompositeTemporal {
     /// Creates a composite temporal function.
+    #[must_use]
     pub fn new(
         left: Box<dyn TemporalFunction>,
         right: Box<dyn TemporalFunction>,
@@ -1771,10 +1825,8 @@ pub struct TemporalProfile {
 
 impl TemporalProfile {
     /// Creates a temporal profile.
-    pub fn new(
-        scope: TemporalScope,
-        function: Box<dyn TemporalFunction>,
-    ) -> Self {
+    #[must_use]
+    pub fn new(scope: TemporalScope, function: Box<dyn TemporalFunction>) -> Self {
         Self {
             scope,
             function,
@@ -1784,10 +1836,7 @@ impl TemporalProfile {
 
     /// Adds a temporal correlation kernel.
     #[must_use]
-    pub fn with_correlation(
-        mut self,
-        correlation: TemporalCorrelationKernel,
-    ) -> Self {
+    pub const fn with_correlation(mut self, correlation: TemporalCorrelationKernel) -> Self {
         self.correlation = Some(correlation);
         self
     }
@@ -1799,15 +1848,20 @@ impl TemporalProfile {
     }
 
     /// Evaluates the profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
     pub fn evaluate(&self, time: Time) -> TemporalNoiseResult<TemporalValue> {
         self.function.evaluate(time)
     }
 
     /// Evaluates temporal correlation at a supplied separation.
-    pub fn correlation(
-        &self,
-        separation: Duration,
-    ) -> TemporalNoiseResult<Option<TemporalValue>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when `evaluate` fails.
+    pub fn correlation(&self, separation: Duration) -> TemporalNoiseResult<Option<TemporalValue>> {
         match self.correlation {
             Some(kernel) => Ok(Some(kernel.evaluate(separation)?)),
             None => Ok(None),
@@ -1860,10 +1914,11 @@ impl TemporalSnapshot {
     }
 
     /// Evaluates a profile at the snapshot's time.
-    pub fn evaluate(
-        self,
-        profile: &TemporalProfile,
-    ) -> TemporalNoiseResult<TemporalValue> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
+    pub fn evaluate(self, profile: &TemporalProfile) -> TemporalNoiseResult<TemporalValue> {
         profile.evaluate(self.time)
     }
 }
@@ -1881,6 +1936,10 @@ impl TemporalSnapshot {
 /// allocate an entire temporal sequence.
 pub trait TemporalEvaluator {
     /// Evaluates the temporal profile at an explicit coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TemporalNoiseError`] when the input violates this function's preconditions.
     fn evaluate_at(
         &self,
         profile: &TemporalProfile,
@@ -1906,7 +1965,7 @@ impl TemporalEvaluator for DeterministicTemporalEvaluator {
 // Validation helpers
 // ============================================================================
 
-fn validate_finite(field: &'static str, value: f64) -> TemporalNoiseResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> TemporalNoiseResult<()> {
     if !value.is_finite() {
         return Err(TemporalNoiseError::NonFinite { field, value });
     }
@@ -1914,10 +1973,7 @@ fn validate_finite(field: &'static str, value: f64) -> TemporalNoiseResult<()> {
     Ok(())
 }
 
-fn validate_non_negative(
-    field: &'static str,
-    value: f64,
-) -> TemporalNoiseResult<()> {
+fn validate_non_negative(field: &'static str, value: f64) -> TemporalNoiseResult<()> {
     validate_finite(field, value)?;
 
     if value < 0.0 {
@@ -1929,9 +1985,7 @@ fn validate_non_negative(
 
 fn validate_samples(samples: &[TemporalSample]) -> TemporalNoiseResult<()> {
     if samples.is_empty() {
-        return Err(TemporalNoiseError::EmptyInput {
-            field: "samples",
-        });
+        return Err(TemporalNoiseError::EmptyInput { field: "samples" });
     }
 
     for pair in samples.windows(2) {
@@ -1979,6 +2033,10 @@ fn intersect_domains(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -2005,8 +2063,7 @@ mod tests {
 
     #[test]
     fn constant_is_stationary() {
-        let function =
-            ConstantTemporal::new(0.25).expect("valid constant");
+        let function = ConstantTemporal::new(0.25).expect("valid constant");
 
         let first = Time::new(0.0).expect("valid time");
         let second = Time::new(1000.0).expect("valid time");
@@ -2021,9 +2078,7 @@ mod tests {
     fn linear_drift_is_deterministic() {
         let reference = Time::zero();
 
-        let function =
-            LinearDrift::new(1.0, 2.0, reference)
-                .expect("valid drift");
+        let function = LinearDrift::new(1.0, 2.0, reference).expect("valid drift");
 
         let time = Time::new(3.0).expect("valid time");
 
@@ -2037,14 +2092,12 @@ mod tests {
     #[test]
     fn exponential_decays() {
         let function =
-            ExponentialTemporal::new(0.0, 1.0, 1.0, Time::zero())
-                .expect("valid exponential");
+            ExponentialTemporal::new(0.0, 1.0, 1.0, Time::zero()).expect("valid exponential");
 
-        let value =
-            function
-                .evaluate(Time::new(1.0).expect("valid time"))
-                .expect("evaluation")
-                .value();
+        let value = function
+            .evaluate(Time::new(1.0).expect("valid time"))
+            .expect("evaluation")
+            .value();
 
         assert!((value - (-1.0_f64).exp()).abs() < 1.0e-12);
     }
@@ -2052,23 +2105,19 @@ mod tests {
     #[test]
     fn power_law_is_finite() {
         let function =
-            PowerLawTemporal::new(0.0, 1.0, 1.0, 2.0, Time::zero())
-                .expect("valid power law");
+            PowerLawTemporal::new(0.0, 1.0, 1.0, 2.0, Time::zero()).expect("valid power law");
 
-        let value =
-            function
-                .evaluate(Time::new(1.0).expect("valid time"))
-                .expect("evaluation")
-                .value();
+        let value = function
+            .evaluate(Time::new(1.0).expect("valid time"))
+            .expect("evaluation")
+            .value();
 
         assert!((value - 0.25).abs() < 1.0e-12);
     }
 
     #[test]
     fn periodic_function_is_repeatable() {
-        let function =
-            PeriodicTemporal::new(1.0, 2.0, 4.0, 0.0)
-                .expect("valid periodic function");
+        let function = PeriodicTemporal::new(1.0, 2.0, 4.0, 0.0).expect("valid periodic function");
 
         let a = function
             .evaluate(Time::new(0.5).expect("valid time"))
@@ -2084,31 +2133,17 @@ mod tests {
     #[test]
     fn sampled_profile_interpolates() {
         let samples = vec![
-            TemporalSample::new(
-                Time::new(0.0).expect("valid time"),
-                0.0,
-            )
-            .expect("valid sample"),
-            TemporalSample::new(
-                Time::new(2.0).expect("valid time"),
-                2.0,
-            )
-            .expect("valid sample"),
+            TemporalSample::new(Time::new(0.0).expect("valid time"), 0.0).expect("valid sample"),
+            TemporalSample::new(Time::new(2.0).expect("valid time"), 2.0).expect("valid sample"),
         ];
 
-        let profile =
-            SampledTemporal::new(
-                samples,
-                Interpolation::Linear,
-                DomainPolicy::Reject,
-            )
+        let profile = SampledTemporal::new(samples, Interpolation::Linear, DomainPolicy::Reject)
             .expect("valid profile");
 
-        let value =
-            profile
-                .evaluate(Time::new(1.0).expect("valid time"))
-                .expect("evaluation")
-                .value();
+        let value = profile
+            .evaluate(Time::new(1.0).expect("valid time"))
+            .expect("evaluation")
+            .value();
 
         assert!((value - 1.0).abs() < 1.0e-12);
     }
@@ -2116,74 +2151,45 @@ mod tests {
     #[test]
     fn sampled_profile_rejects_duplicate_times() {
         let samples = vec![
-            TemporalSample::new(
-                Time::new(0.0).expect("valid time"),
-                1.0,
-            )
-            .expect("valid sample"),
-            TemporalSample::new(
-                Time::new(0.0).expect("valid time"),
-                2.0,
-            )
-            .expect("valid sample"),
+            TemporalSample::new(Time::new(0.0).expect("valid time"), 1.0).expect("valid sample"),
+            TemporalSample::new(Time::new(0.0).expect("valid time"), 2.0).expect("valid sample"),
         ];
 
         assert!(
-            SampledTemporal::new(
-                samples,
-                Interpolation::Linear,
-                DomainPolicy::Reject,
-            )
-            .is_err()
+            SampledTemporal::new(samples, Interpolation::Linear, DomainPolicy::Reject,).is_err()
         );
     }
 
     #[test]
     fn sampled_profile_clamps() {
         let samples = vec![
-            TemporalSample::new(
-                Time::new(1.0).expect("valid time"),
-                10.0,
-            )
-            .expect("valid sample"),
-            TemporalSample::new(
-                Time::new(2.0).expect("valid time"),
-                20.0,
-            )
-            .expect("valid sample"),
+            TemporalSample::new(Time::new(1.0).expect("valid time"), 10.0).expect("valid sample"),
+            TemporalSample::new(Time::new(2.0).expect("valid time"), 20.0).expect("valid sample"),
         ];
 
-        let profile =
-            SampledTemporal::new(
-                samples,
-                Interpolation::Linear,
-                DomainPolicy::Clamp,
-            )
+        let profile = SampledTemporal::new(samples, Interpolation::Linear, DomainPolicy::Clamp)
             .expect("valid profile");
 
-        let value =
-            profile
-                .evaluate(Time::new(-100.0).expect("valid time"))
-                .expect("evaluation")
-                .value();
+        let value = profile
+            .evaluate(Time::new(-100.0).expect("valid time"))
+            .expect("evaluation")
+            .value();
 
         assert_eq!(value, 10.0);
     }
 
     #[test]
     fn exponential_correlation_is_symmetric() {
-        let kernel =
-            TemporalCorrelationKernel::exponential(
-                1.0,
-                Duration::new(2.0).expect("valid duration"),
-            )
-            .expect("valid kernel");
+        let kernel = TemporalCorrelationKernel::exponential(
+            1.0,
+            Duration::new(2.0).expect("valid duration"),
+        )
+        .expect("valid kernel");
 
-        let value =
-            kernel
-                .evaluate(Duration::new(1.0).expect("valid duration"))
-                .expect("evaluation")
-                .value();
+        let value = kernel
+            .evaluate(Duration::new(1.0).expect("valid duration"))
+            .expect("evaluation")
+            .value();
 
         assert!((value - (-0.5_f64).exp()).abs() < 1.0e-12);
     }
@@ -2191,109 +2197,72 @@ mod tests {
     #[test]
     fn gaussian_correlation_at_zero_equals_amplitude() {
         let kernel =
-            TemporalCorrelationKernel::gaussian(
-                3.0,
-                Duration::new(2.0).expect("valid duration"),
-            )
-            .expect("valid kernel");
+            TemporalCorrelationKernel::gaussian(3.0, Duration::new(2.0).expect("valid duration"))
+                .expect("valid kernel");
 
-        let value =
-            kernel
-                .evaluate(Duration::zero())
-                .expect("evaluation")
-                .value();
+        let value = kernel
+            .evaluate(Duration::zero())
+            .expect("evaluation")
+            .value();
 
         assert!((value - 3.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn power_law_correlation_is_valid() {
-        let kernel =
-            TemporalCorrelationKernel::power_law(
-                2.0,
-                Duration::new(2.0).expect("valid duration"),
-                1.0,
-            )
-            .expect("valid kernel");
+        let kernel = TemporalCorrelationKernel::power_law(
+            2.0,
+            Duration::new(2.0).expect("valid duration"),
+            1.0,
+        )
+        .expect("valid kernel");
 
-        let value =
-            kernel
-                .evaluate(Duration::new(2.0).expect("valid duration"))
-                .expect("evaluation")
-                .value();
+        let value = kernel
+            .evaluate(Duration::new(2.0).expect("valid duration"))
+            .expect("evaluation")
+            .value();
 
         assert!((value - 1.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn composite_addition_is_deterministic() {
-        let left = Box::new(
-            ConstantTemporal::new(2.0).expect("valid constant"),
-        );
+        let left = Box::new(ConstantTemporal::new(2.0).expect("valid constant"));
 
-        let right = Box::new(
-            ConstantTemporal::new(3.0).expect("valid constant"),
-        );
+        let right = Box::new(ConstantTemporal::new(3.0).expect("valid constant"));
 
-        let composite =
-            CompositeTemporal::new(
-                left,
-                right,
-                TemporalComposition::Add,
-            );
+        let composite = CompositeTemporal::new(left, right, TemporalComposition::Add);
 
-        let value =
-            composite
-                .evaluate(Time::zero())
-                .expect("evaluation")
-                .value();
+        let value = composite
+            .evaluate(Time::zero())
+            .expect("evaluation")
+            .value();
 
         assert_eq!(value, 5.0);
     }
 
     #[test]
     fn temporal_profile_preserves_scope() {
-        let profile =
-            TemporalProfile::new(
-                TemporalScope::Global,
-                Box::new(
-                    ConstantTemporal::new(1.0)
-                        .expect("valid constant"),
-                ),
-            );
+        let profile = TemporalProfile::new(
+            TemporalScope::Global,
+            Box::new(ConstantTemporal::new(1.0).expect("valid constant")),
+        );
 
         assert!(profile.scope().is_global());
     }
 
     #[test]
     fn temporal_snapshot_reuses_explicit_time() {
-        let profile =
-            TemporalProfile::new(
-                TemporalScope::Global,
-                Box::new(
-                    LinearDrift::new(
-                        1.0,
-                        2.0,
-                        Time::zero(),
-                    )
-                    .expect("valid drift"),
-                ),
-            );
+        let profile = TemporalProfile::new(
+            TemporalScope::Global,
+            Box::new(LinearDrift::new(1.0, 2.0, Time::zero()).expect("valid drift")),
+        );
 
-        let snapshot =
-            TemporalSnapshot::new(
-                Time::new(2.0).expect("valid time"),
-            );
+        let snapshot = TemporalSnapshot::new(Time::new(2.0).expect("valid time"));
 
-        let first =
-            snapshot
-                .evaluate(&profile)
-                .expect("evaluation");
+        let first = snapshot.evaluate(&profile).expect("evaluation");
 
-        let second =
-            snapshot
-                .evaluate(&profile)
-                .expect("evaluation");
+        let second = snapshot.evaluate(&profile).expect("evaluation");
 
         assert_eq!(first, second);
         assert_eq!(first.value(), 5.0);

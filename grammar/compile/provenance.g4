@@ -812,7 +812,7 @@ compileProvenanceIdentity
  */
 
 compileProvenanceVersion
-    : VERSION COLON expression SEMICOLON?
+    : VERSION_KW COLON expression SEMICOLON?
     ;
 
 

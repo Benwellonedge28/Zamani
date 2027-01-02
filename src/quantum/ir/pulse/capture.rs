@@ -9,31 +9,37 @@
 //!
 //! This module answers:
 //!
-//!     "What quantum/control signal does the program request to acquire?"
+//! ```text
+//! "What quantum/control signal does the program request to acquire?"
+//! ```
 //!
 //! It does NOT answer:
 //!
-//!     "Which ADC, digitizer, detector, amplifier, readout chain, physical
-//!      port, sample clock, discriminator, or vendor API implements it?"
+//! ```text
+//! "Which ADC, digitizer, detector, amplifier, readout chain, physical
+//!  port, sample clock, discriminator, or vendor API implements it?"
+//! ```
 //!
 //! Hardware realization belongs to downstream target/hardware/backend layers.
 //!
 //! The canonical dependency direction is:
 //!
-//!     Zamani source
-//!          |
-//!          v
-//!       frontend
-//!          |
-//!          v
-//!     canonical Zamani IR
-//!          |
-//!          v
-//!     pulse::capture
-//!          |
-//!     +----+-------------------+
-//!     |                        |
-//!     v                        v
+//! ```text
+//! Zamani source
+//!      |
+//!      v
+//!   frontend
+//!      |
+//!      v
+//! canonical Zamani IR
+//!      |
+//!      v
+//! pulse::capture
+//!      |
+//! +----+-------------------+
+//! |                        |
+//! v                        v
+//! ```
 //!   scheduling             validation
 //!     |
 //!     v
@@ -97,11 +103,13 @@
 //!
 //! A Zamani program may therefore express:
 //!
-//!     capture(frame, duration) -> raw waveform
-//!     capture(frame, filter)   -> complex value
-//!     capture(frame, filter)   -> bit
-//!     capture(frame, duration) -> count
-//!     capture(frame)           -> no direct result
+//! ```text
+//! capture(frame, duration) -> raw waveform
+//! capture(frame, filter)   -> complex value
+//! capture(frame, filter)   -> bit
+//! capture(frame, duration) -> count
+//! capture(frame)           -> no direct result
+//! ```
 //!
 //! without knowing which physical acquisition system will implement it.
 //!
@@ -132,12 +140,14 @@
 //!
 //! This means the same capture representation can describe:
 //!
-//!     one qubit
-//!     many qubits
-//!     a large register
-//!     a multiplexed readout
-//!     a global acquisition
-//!     a distributed acquisition resource
+//! ```text
+//! one qubit
+//! many qubits
+//! a large register
+//! a multiplexed readout
+//! a global acquisition
+//! a distributed acquisition resource
+//! ```
 //!
 //! subject only to the resources and capabilities available to the target.
 //!
@@ -147,7 +157,9 @@
 //!
 //! Explicit quantum targets use:
 //!
-//!     quantum::ir::qubit::QubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! ```
 //!
 //! A physical qubit must NOT be substituted for `QubitId`.
 //!
@@ -175,11 +187,15 @@
 //!
 //! This module therefore deliberately does NOT define:
 //!
-//!     "capture always returns bit"
+//! ```text
+//! "capture always returns bit"
+//! ```
 //!
 //! or:
 //!
-//!     "capture always returns samples"
+//! ```text
+//! "capture always returns samples"
+//! ```
 //!
 //! ============================================================================
 //! RUST CONTRACT
@@ -280,14 +296,9 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::super::core::identity::{
-    ChannelId,
-    FrameId,
-    ResourceId,
-    WaveformId,
-};
+use super::super::core::identity::{ChannelId, FrameId, ResourceId, WaveformId};
 use super::super::quantum::qubit::QubitId;
-use super::pulse::PulseDuration;
+use super::implementation::PulseDuration;
 
 // ============================================================================
 // Schema
@@ -328,15 +339,7 @@ pub type CaptureResult<T> = Result<T, CaptureError>;
 ///
 /// `Global` represents an intentionally target-independent/global acquisition
 /// whose concrete scope is resolved by a downstream target compiler.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CaptureTarget {
     /// Capture associated with one logical qubit.
     Qubit(QubitId),
@@ -412,7 +415,7 @@ impl CaptureTarget {
     /// Global and resource targets return zero because their concrete scope is
     /// not represented as a logical-qubit collection.
     #[must_use]
-    pub fn explicit_qubit_count(&self) -> usize {
+    pub const fn explicit_qubit_count(&self) -> usize {
         match self {
             Self::Qubit(_) => 1,
             Self::Qubits(qubits) => qubits.len(),
@@ -424,7 +427,7 @@ impl CaptureTarget {
     ///
     /// Global and resource targets return an empty slice.
     #[must_use]
-    pub fn logical_qubits(&self) -> &[QubitId] {
+    pub const fn logical_qubits(&self) -> &[QubitId] {
         match self {
             Self::Qubit(qubit) => std::slice::from_ref(qubit),
             Self::Qubits(qubits) => qubits.as_slice(),
@@ -433,10 +436,12 @@ impl CaptureTarget {
     }
 
     /// Validates the target's canonical structure.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: no logical targets were supplied to an explicit target set; an explicit target set is not sorted and unique.
     pub fn validate(&self) -> CaptureResult<()> {
         match self {
-            Self::Qubit(_) => Ok(()),
-
             Self::Qubits(qubits) => {
                 if qubits.is_empty() {
                     return Err(CaptureError::EmptyTargetSet);
@@ -449,7 +454,7 @@ impl CaptureTarget {
                 Ok(())
             }
 
-            Self::Resource(_) | Self::Global => Ok(()),
+            Self::Qubit(_) | Self::Resource(_) | Self::Global => Ok(()),
         }
     }
 }
@@ -464,21 +469,12 @@ impl CaptureTarget {
 /// or by a downstream target-specific definition.
 ///
 /// The IR intentionally does not require every capture to expose an explicit
-/// duration because OpenPulse permits capture duration to be inferred by the
+/// duration because `OpenPulse` permits capture duration to be inferred by the
 /// capture implementation.
 ///
 /// `Explicit` remains exact and hardware-independent. Conversion to a
 /// hardware-specific sample clock (`dt`) occurs downstream.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CaptureDuration {
     /// Duration is inferred from another semantic object or target definition.
     Inferred,
@@ -526,16 +522,7 @@ impl CaptureDuration {
 /// representation.
 ///
 /// The backend may lower these results to a device-specific data format.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CaptureOutputKind {
     /// No directly returned result.
     ///
@@ -603,23 +590,18 @@ impl CaptureOutputKind {
 ///
 /// For example:
 ///
-///     Complex + Scalar
+/// ```text
+/// Complex + Scalar
+/// ```
 ///
 /// may represent one integrated IQ result, while:
 ///
-///     Complex + Sequence
+/// ```text
+/// Complex + Sequence
+/// ```
 ///
 /// may represent a sequence of IQ samples.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CaptureShape {
     /// One semantic result.
     Scalar,
@@ -658,18 +640,9 @@ impl CaptureShape {
 /// A waveform is only referenced here. The waveform definition itself remains
 /// owned by `waveform.rs`.
 ///
-/// This corresponds to the OpenPulse notion of a capture filter/kernel used to
+/// This corresponds to the `OpenPulse` notion of a capture filter/kernel used to
 /// distill acquired IQ data into a result.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CaptureFilter {
     waveform: WaveformId,
 }
@@ -695,14 +668,7 @@ impl CaptureFilter {
 /// Abstract semantic resources associated with acquisition.
 ///
 /// None of these references imply physical allocation.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CaptureResources {
     frame: FrameId,
     channel: Option<ChannelId>,
@@ -720,10 +686,7 @@ impl CaptureResources {
 
     /// Creates a capture resource set with an abstract acquisition channel.
     #[must_use]
-    pub const fn with_channel(
-        frame: FrameId,
-        channel: ChannelId,
-    ) -> Self {
+    pub const fn with_channel(frame: FrameId, channel: ChannelId) -> Self {
         Self {
             frame,
             channel: Some(channel),
@@ -752,16 +715,7 @@ impl CaptureResources {
 /// These are intentionally high-level requests. The actual DSP/discrimination
 /// implementation belongs to the backend or a separate classical-processing
 /// layer.
-#[derive(
-    Debug,
-    Clone,
-    Copy,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum CaptureProcessing {
     /// Return acquired data without semantic processing.
     Raw,
@@ -871,6 +825,10 @@ impl CaptureValidationPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: validation policy is invalid.
     pub const fn validate(self) -> CaptureResult<()> {
         if self.max_metadata_key_bytes == 0 {
             return Err(CaptureError::InvalidPolicy(
@@ -924,10 +882,7 @@ impl CaptureSpec {
     /// The output defaults to `None`, matching the possibility of acquisition
     /// into an implementation-defined buffer.
     #[must_use]
-    pub fn new(
-        target: CaptureTarget,
-        frame: FrameId,
-    ) -> Self {
+    pub const fn new(target: CaptureTarget, frame: FrameId) -> Self {
         Self {
             target,
             resources: CaptureResources::new(frame),
@@ -942,83 +897,57 @@ impl CaptureSpec {
 
     /// Sets an explicit acquisition channel.
     #[must_use]
-    pub const fn with_channel(
-        mut self,
-        channel: ChannelId,
-    ) -> Self {
-        self.resources = CaptureResources::with_channel(
-            self.resources.frame(),
-            channel,
-        );
+    pub const fn with_channel(mut self, channel: ChannelId) -> Self {
+        self.resources = CaptureResources::with_channel(self.resources.frame(), channel);
 
         self
     }
 
     /// Sets the capture duration.
     #[must_use]
-    pub const fn with_duration(
-        mut self,
-        duration: PulseDuration,
-    ) -> Self {
+    pub const fn with_duration(mut self, duration: PulseDuration) -> Self {
         self.duration = CaptureDuration::Explicit(duration);
         self
     }
 
     /// Marks the duration as target/definition inferred.
     #[must_use]
-    pub const fn with_inferred_duration(
-        mut self,
-    ) -> Self {
+    pub const fn with_inferred_duration(mut self) -> Self {
         self.duration = CaptureDuration::Inferred;
         self
     }
 
     /// Sets a waveform filter/kernel.
     #[must_use]
-    pub const fn with_filter(
-        mut self,
-        filter: CaptureFilter,
-    ) -> Self {
+    pub const fn with_filter(mut self, filter: CaptureFilter) -> Self {
         self.filter = Some(filter);
         self
     }
 
     /// Sets a waveform filter/kernel by identifier.
     #[must_use]
-    pub const fn with_filter_waveform(
-        mut self,
-        waveform: WaveformId,
-    ) -> Self {
+    pub const fn with_filter_waveform(mut self, waveform: WaveformId) -> Self {
         self.filter = Some(CaptureFilter::new(waveform));
         self
     }
 
     /// Sets the semantic output type.
     #[must_use]
-    pub const fn with_output(
-        mut self,
-        output: CaptureOutputKind,
-    ) -> Self {
+    pub const fn with_output(mut self, output: CaptureOutputKind) -> Self {
         self.output = output;
         self
     }
 
     /// Sets the semantic result shape.
     #[must_use]
-    pub const fn with_shape(
-        mut self,
-        shape: CaptureShape,
-    ) -> Self {
+    pub const fn with_shape(mut self, shape: CaptureShape) -> Self {
         self.shape = shape;
         self
     }
 
     /// Sets semantic processing intent.
     #[must_use]
-    pub const fn with_processing(
-        mut self,
-        processing: CaptureProcessing,
-    ) -> Self {
+    pub const fn with_processing(mut self, processing: CaptureProcessing) -> Self {
         self.processing = processing;
         self
     }
@@ -1027,11 +956,7 @@ impl CaptureSpec {
     ///
     /// Metadata remains subject to the validation policy.
     #[must_use]
-    pub fn with_metadata<K, V>(
-        mut self,
-        key: K,
-        value: V,
-    ) -> Self
+    pub fn with_metadata<K, V>(mut self, key: K, value: V) -> Self
     where
         K: Into<String>,
         V: Into<String>,
@@ -1090,35 +1015,36 @@ impl CaptureSpec {
 
     /// Returns immutable metadata.
     #[must_use]
-    pub fn metadata(&self) -> &CaptureMetadata {
+    pub const fn metadata(&self) -> &CaptureMetadata {
         &self.metadata
     }
 
     /// Returns the number of explicitly materialized logical-qubit targets.
     #[must_use]
-    pub fn explicit_target_count(&self) -> usize {
+    pub const fn explicit_target_count(&self) -> usize {
         self.target.explicit_qubit_count()
     }
 
     /// Validates using the default defensive policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CaptureResult<()> {
-        self.validate_with_policy(
-            CaptureValidationPolicy::default(),
-        )
+        self.validate_with_policy(CaptureValidationPolicy::default())
     }
 
     /// Validates using an explicit policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: CaptureValidationPolicy,
-    ) -> CaptureResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] in these cases: an explicit target count exceeds the caller's policy; explicit duration is zero; processing requires a waveform filter but none was supplied; output kind and result shape are semantically incompatible; processing and output kinds are inconsistent; or when `validate` fails.
+    pub fn validate_with_policy(&self, policy: CaptureValidationPolicy) -> CaptureResult<()> {
         policy.validate()?;
 
         self.target.validate()?;
 
-        if self.explicit_target_count()
-            > policy.max_explicit_targets
-        {
+        if self.explicit_target_count() > policy.max_explicit_targets {
             return Err(CaptureError::TargetLimitExceeded {
                 actual: self.explicit_target_count(),
                 maximum: policy.max_explicit_targets,
@@ -1135,15 +1061,11 @@ impl CaptureSpec {
             }
         }
 
-        if self.processing.requires_filter()
-            && self.filter.is_none()
-        {
+        if self.processing.requires_filter() && self.filter.is_none() {
             return Err(CaptureError::MissingFilter);
         }
 
-        if self.output == CaptureOutputKind::None
-            && self.shape != CaptureShape::Scalar
-        {
+        if self.output == CaptureOutputKind::None && self.shape != CaptureShape::Scalar {
             return Err(CaptureError::InvalidOutputShape);
         }
 
@@ -1160,41 +1082,31 @@ impl CaptureSpec {
             return Err(CaptureError::ProcessingOutputMismatch);
         }
 
-        if self.processing == CaptureProcessing::Count
-            && self.output != CaptureOutputKind::Count
-        {
+        if self.processing == CaptureProcessing::Count && self.output != CaptureOutputKind::Count {
             return Err(CaptureError::ProcessingOutputMismatch);
         }
 
-        if self.processing == CaptureProcessing::Filter
-            && self.filter.is_none()
-        {
+        if self.processing == CaptureProcessing::Filter && self.filter.is_none() {
             return Err(CaptureError::MissingFilter);
         }
 
         for (key, value) in &self.metadata {
-            if key.as_bytes().len()
-                > policy.max_metadata_key_bytes
-            {
+            if key.len() > policy.max_metadata_key_bytes {
                 return Err(CaptureError::MetadataKeyTooLarge {
-                    actual: key.as_bytes().len(),
+                    actual: key.len(),
                     maximum: policy.max_metadata_key_bytes,
                 });
             }
 
-            if value.as_bytes().len()
-                > policy.max_metadata_value_bytes
-            {
+            if value.len() > policy.max_metadata_value_bytes {
                 return Err(CaptureError::MetadataValueTooLarge {
-                    actual: value.as_bytes().len(),
+                    actual: value.len(),
                     maximum: policy.max_metadata_value_bytes,
                 });
             }
         }
 
-        if self.metadata.len()
-            > policy.max_metadata_fields
-        {
+        if self.metadata.len() > policy.max_metadata_fields {
             return Err(CaptureError::MetadataLimitExceeded {
                 actual: self.metadata.len(),
                 maximum: policy.max_metadata_fields,
@@ -1223,15 +1135,21 @@ impl CaptureOperation {
     /// Creates a capture operation.
     ///
     /// The specification is validated before being accepted.
-    pub fn new(
-        specification: CaptureSpec,
-    ) -> CaptureResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when `validate` fails.
+    pub fn new(specification: CaptureSpec) -> CaptureResult<Self> {
         specification.validate()?;
 
         Ok(Self { specification })
     }
 
     /// Creates a capture operation under an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when `validate_with_policy` fails.
     pub fn new_with_policy(
         specification: CaptureSpec,
         policy: CaptureValidationPolicy,
@@ -1254,15 +1172,20 @@ impl CaptureOperation {
     }
 
     /// Validates the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
     pub fn validate(&self) -> CaptureResult<()> {
         self.specification.validate()
     }
 
     /// Validates under an explicit policy.
-    pub fn validate_with_policy(
-        &self,
-        policy: CaptureValidationPolicy,
-    ) -> CaptureResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CaptureError`] when validation finds a violated invariant.
+    pub fn validate_with_policy(&self, policy: CaptureValidationPolicy) -> CaptureResult<()> {
         self.specification.validate_with_policy(policy)
     }
 }
@@ -1343,48 +1266,29 @@ pub enum CapturePolicyError {
 }
 
 impl fmt::Display for CapturePolicyError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ZeroMetadataKeyLimit => {
-                formatter.write_str(
-                    "capture metadata key limit cannot be zero",
-                )
+                formatter.write_str("capture metadata key limit cannot be zero")
             }
 
             Self::ZeroMetadataValueLimit => {
-                formatter.write_str(
-                    "capture metadata value limit cannot be zero",
-                )
+                formatter.write_str("capture metadata value limit cannot be zero")
             }
         }
     }
 }
 
 impl fmt::Display for CaptureError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyTargetSet => {
-                formatter.write_str(
-                    "capture target set cannot be empty",
-                )
-            }
+            Self::EmptyTargetSet => formatter.write_str("capture target set cannot be empty"),
 
             Self::NonCanonicalTargetSet => {
-                formatter.write_str(
-                    "capture target set must be sorted and unique",
-                )
+                formatter.write_str("capture target set must be sorted and unique")
             }
 
-            Self::TargetLimitExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::TargetLimitExceeded { actual, maximum } => {
                 write!(
                     formatter,
                     "capture target count {actual} exceeds policy maximum {maximum}"
@@ -1392,53 +1296,36 @@ impl fmt::Display for CaptureError {
             }
 
             Self::ZeroDuration => {
-                formatter.write_str(
-                    "explicit capture duration must be greater than zero",
-                )
+                formatter.write_str("explicit capture duration must be greater than zero")
             }
 
             Self::MissingFilter => {
-                formatter.write_str(
-                    "capture processing mode requires a waveform filter",
-                )
+                formatter.write_str("capture processing mode requires a waveform filter")
             }
 
             Self::InvalidOutputShape => {
-                formatter.write_str(
-                    "capture output kind and result shape are incompatible",
-                )
+                formatter.write_str("capture output kind and result shape are incompatible")
             }
 
             Self::ProcessingOutputMismatch => {
-                formatter.write_str(
-                    "capture processing mode and output kind are incompatible",
-                )
+                formatter.write_str("capture processing mode and output kind are incompatible")
             }
 
-            Self::MetadataKeyTooLarge {
-                actual,
-                maximum,
-            } => {
+            Self::MetadataKeyTooLarge { actual, maximum } => {
                 write!(
                     formatter,
                     "capture metadata key length {actual} exceeds policy maximum {maximum}"
                 )
             }
 
-            Self::MetadataValueTooLarge {
-                actual,
-                maximum,
-            } => {
+            Self::MetadataValueTooLarge { actual, maximum } => {
                 write!(
                     formatter,
                     "capture metadata value length {actual} exceeds policy maximum {maximum}"
                 )
             }
 
-            Self::MetadataLimitExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::MetadataLimitExceeded { actual, maximum } => {
                 write!(
                     formatter,
                     "capture metadata field count {actual} exceeds policy maximum {maximum}"
@@ -1446,10 +1333,7 @@ impl fmt::Display for CaptureError {
             }
 
             Self::InvalidPolicy(error) => {
-                write!(
-                    formatter,
-                    "invalid capture validation policy: {error}"
-                )
+                write!(formatter, "invalid capture validation policy: {error}")
             }
         }
     }
@@ -1485,43 +1369,25 @@ pub const fn schema_version() -> (u16, u16, u16) {
 mod tests {
     use super::*;
 
-    use super::super::super::core::identity::{
-        ChannelId,
-        FrameId,
-        ResourceId,
-        WaveformId,
-    };
+    use super::super::super::core::identity::{ChannelId, FrameId, ResourceId, WaveformId};
 
     use super::super::super::quantum::qubit::QubitId;
 
     #[test]
     fn schema_is_stable() {
-        assert_eq!(
-            schema_id(),
-            "zamani.quantum.ir.pulse.capture"
-        );
+        assert_eq!(schema_id(), "zamani.quantum.ir.pulse.capture");
 
-        assert_eq!(
-            schema_version(),
-            (1, 0, 0)
-        );
+        assert_eq!(schema_version(), (1, 0, 0));
     }
 
     #[test]
     fn single_qubit_target_uses_canonical_qubit_id() {
-        let target =
-            CaptureTarget::qubit(QubitId::new(7));
+        let target = CaptureTarget::qubit(QubitId::new(7));
 
         assert!(target.is_single_qubit());
-        assert_eq!(
-            target.explicit_qubit_count(),
-            1
-        );
+        assert_eq!(target.explicit_qubit_count(), 1);
 
-        assert_eq!(
-            target.logical_qubits(),
-            &[QubitId::new(7)]
-        );
+        assert_eq!(target.logical_qubits(), &[QubitId::new(7)]);
 
         assert!(target.validate().is_ok());
     }
@@ -1537,234 +1403,120 @@ mod tests {
 
         assert_eq!(
             target.logical_qubits(),
-            &[
-                QubitId::new(1),
-                QubitId::new(2),
-                QubitId::new(5),
-            ]
+            &[QubitId::new(1), QubitId::new(2), QubitId::new(5),]
         );
 
-        assert_eq!(
-            target.explicit_qubit_count(),
-            3
-        );
+        assert_eq!(target.explicit_qubit_count(), 3);
 
         assert!(target.validate().is_ok());
     }
 
     #[test]
     fn empty_multi_qubit_target_is_rejected() {
-        let target =
-            CaptureTarget::Qubits(Vec::new());
+        let target = CaptureTarget::Qubits(Vec::new());
 
-        assert_eq!(
-            target.validate(),
-            Err(CaptureError::EmptyTargetSet)
-        );
+        assert_eq!(target.validate(), Err(CaptureError::EmptyTargetSet));
     }
 
     #[test]
     fn non_canonical_target_is_rejected() {
-        let target =
-            CaptureTarget::Qubits(vec![
-                QubitId::new(3),
-                QubitId::new(1),
-            ]);
+        let target = CaptureTarget::Qubits(vec![QubitId::new(3), QubitId::new(1)]);
 
-        assert_eq!(
-            target.validate(),
-            Err(CaptureError::NonCanonicalTargetSet)
-        );
+        assert_eq!(target.validate(), Err(CaptureError::NonCanonicalTargetSet));
     }
 
     #[test]
     fn resource_and_global_targets_are_supported() {
-        let resource =
-            CaptureTarget::resource(
-                ResourceId::new(42),
-            );
+        let resource = CaptureTarget::resource(ResourceId::new(42));
 
         assert!(resource.is_resource());
-        assert_eq!(
-            resource.explicit_qubit_count(),
-            0
-        );
+        assert_eq!(resource.explicit_qubit_count(), 0);
 
-        let global =
-            CaptureTarget::global();
+        let global = CaptureTarget::global();
 
         assert!(global.is_global());
-        assert_eq!(
-            global.logical_qubits(),
-            &[]
-        );
+        assert_eq!(global.logical_qubits(), &[]);
     }
 
     #[test]
     fn duration_can_be_inferred() {
-        let duration =
-            CaptureDuration::inferred();
+        let duration = CaptureDuration::inferred();
 
         assert!(!duration.is_explicit());
-        assert_eq!(
-            duration.as_explicit(),
-            None
-        );
+        assert_eq!(duration.as_explicit(), None);
     }
 
     #[test]
     fn explicit_duration_is_preserved() {
-        let duration =
-            PulseDuration::from_nanoseconds(20)
-                .expect("20ns must be representable");
+        let duration = PulseDuration::from_nanoseconds(20).expect("20ns must be representable");
 
-        let capture_duration =
-            CaptureDuration::explicit(duration);
+        let capture_duration = CaptureDuration::explicit(duration);
 
         assert!(capture_duration.is_explicit());
-        assert_eq!(
-            capture_duration.as_explicit(),
-            Some(duration)
-        );
+        assert_eq!(capture_duration.as_explicit(), Some(duration));
     }
 
     #[test]
     fn minimal_capture_is_valid() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0));
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn explicit_duration_capture_is_valid() {
-        let duration =
-            PulseDuration::from_nanoseconds(20)
-                .expect("20ns must be representable");
+        let duration = PulseDuration::from_nanoseconds(20).expect("20ns must be representable");
 
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
             .with_duration(duration)
-            .with_output(
-                CaptureOutputKind::RawWaveform,
-            );
+            .with_output(CaptureOutputKind::RawWaveform);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn zero_duration_is_rejected() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_duration(
-                PulseDuration::ZERO,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_duration(PulseDuration::ZERO);
 
-        assert_eq!(
-            capture.validate(),
-            Err(CaptureError::ZeroDuration)
-        );
+        assert_eq!(capture.validate(), Err(CaptureError::ZeroDuration));
     }
 
     #[test]
     fn filter_processing_requires_filter() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_processing(
-                CaptureProcessing::Filter,
-            )
-            .with_output(
-                CaptureOutputKind::Complex,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_processing(CaptureProcessing::Filter)
+            .with_output(CaptureOutputKind::Complex);
 
-        assert_eq!(
-            capture.validate(),
-            Err(CaptureError::MissingFilter)
-        );
+        assert_eq!(capture.validate(), Err(CaptureError::MissingFilter));
     }
 
     #[test]
     fn filter_processing_accepts_waveform() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_filter_waveform(
-                WaveformId::new(3),
-            )
-            .with_processing(
-                CaptureProcessing::Filter,
-            )
-            .with_output(
-                CaptureOutputKind::Complex,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_filter_waveform(WaveformId::new(3))
+            .with_processing(CaptureProcessing::Filter)
+            .with_output(CaptureOutputKind::Complex);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn discriminate_requires_bit_output() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_filter_waveform(
-                WaveformId::new(3),
-            )
-            .with_processing(
-                CaptureProcessing::Discriminate,
-            )
-            .with_output(
-                CaptureOutputKind::Bit,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_filter_waveform(WaveformId::new(3))
+            .with_processing(CaptureProcessing::Discriminate)
+            .with_output(CaptureOutputKind::Bit);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn discriminate_with_complex_output_is_rejected() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_filter_waveform(
-                WaveformId::new(3),
-            )
-            .with_processing(
-                CaptureProcessing::Discriminate,
-            )
-            .with_output(
-                CaptureOutputKind::Complex,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_filter_waveform(WaveformId::new(3))
+            .with_processing(CaptureProcessing::Discriminate)
+            .with_output(CaptureOutputKind::Complex);
 
         assert_eq!(
             capture.validate(),
@@ -1774,188 +1526,87 @@ mod tests {
 
     #[test]
     fn count_processing_requires_count_output() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_processing(
-                CaptureProcessing::Count,
-            )
-            .with_output(
-                CaptureOutputKind::Count,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_processing(CaptureProcessing::Count)
+            .with_output(CaptureOutputKind::Count);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn raw_processing_accepts_raw_output() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_processing(
-                CaptureProcessing::Raw,
-            )
-            .with_output(
-                CaptureOutputKind::RawWaveform,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_processing(CaptureProcessing::Raw)
+            .with_output(CaptureOutputKind::RawWaveform);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn no_result_capture_is_valid() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_output(
-                CaptureOutputKind::None,
-            )
-            .with_shape(
-                CaptureShape::Scalar,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_output(CaptureOutputKind::None)
+            .with_shape(CaptureShape::Scalar);
 
         assert!(capture.validate().is_ok());
     }
 
     #[test]
     fn non_scalar_none_output_is_rejected() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_output(
-                CaptureOutputKind::None,
-            )
-            .with_shape(
-                CaptureShape::Sequence,
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_output(CaptureOutputKind::None)
+            .with_shape(CaptureShape::Sequence);
 
-        assert_eq!(
-            capture.validate(),
-            Err(CaptureError::InvalidOutputShape)
-        );
+        assert_eq!(capture.validate(), Err(CaptureError::InvalidOutputShape));
     }
 
     #[test]
     fn channel_reference_is_preserved() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(2),
-            )
-            .with_channel(
-                ChannelId::new(9),
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(2))
+            .with_channel(ChannelId::new(9));
 
-        assert_eq!(
-            capture.channel(),
-            Some(ChannelId::new(9))
-        );
+        assert_eq!(capture.channel(), Some(ChannelId::new(9)));
 
-        assert_eq!(
-            capture.frame(),
-            FrameId::new(2)
-        );
+        assert_eq!(capture.frame(), FrameId::new(2));
     }
 
     #[test]
     fn metadata_is_deterministic() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_metadata(
-                "experiment",
-                "readout",
-            )
-            .with_metadata(
-                "purpose",
-                "calibration",
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_metadata("experiment", "readout")
+            .with_metadata("purpose", "calibration");
 
         let metadata = capture.metadata();
 
-        let keys: Vec<&String> =
-            metadata.keys().collect();
+        let keys: Vec<&String> = metadata.keys().collect();
 
         assert_eq!(
             keys,
-            vec![
-                &"experiment".to_string(),
-                &"purpose".to_string(),
-            ]
+            vec![&"experiment".to_string(), &"purpose".to_string(),]
         );
     }
 
     #[test]
     fn metadata_policy_is_enforced() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_metadata(
-                "key",
-                "value",
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_metadata("key", "value");
 
-        let policy =
-            CaptureValidationPolicy::new(
-                2,
-                4096,
-                4096,
-                4096,
-            );
+        let policy = CaptureValidationPolicy::new(2, 4096, 4096, 4096);
 
         assert!(matches!(
             capture.validate_with_policy(policy),
-            Err(CaptureError::MetadataKeyTooLarge {
-                ..
-            })
+            Err(CaptureError::MetadataKeyTooLarge { .. })
         ));
     }
 
     #[test]
     fn target_policy_is_enforced() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubits([
-                    QubitId::new(0),
-                    QubitId::new(1),
-                    QubitId::new(2),
-                ]),
-                FrameId::new(0),
-            );
+        let capture = CaptureSpec::new(
+            CaptureTarget::qubits([QubitId::new(0), QubitId::new(1), QubitId::new(2)]),
+            FrameId::new(0),
+        );
 
-        let policy =
-            CaptureValidationPolicy::new(
-                256,
-                4096,
-                4096,
-                2,
-            );
+        let policy = CaptureValidationPolicy::new(256, 4096, 4096, 2);
 
         assert!(matches!(
             capture.validate_with_policy(policy),
@@ -1968,93 +1619,43 @@ mod tests {
 
     #[test]
     fn operation_validates_before_construction() {
-        let invalid =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_processing(
-                CaptureProcessing::Discriminate,
-            )
-            .with_output(
-                CaptureOutputKind::Complex,
-            );
+        let invalid = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_processing(CaptureProcessing::Discriminate)
+            .with_output(CaptureOutputKind::Complex);
 
         assert!(CaptureOperation::new(invalid).is_err());
     }
 
     #[test]
     fn operation_accepts_valid_capture() {
-        let valid =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            )
-            .with_processing(
-                CaptureProcessing::Raw,
-            )
-            .with_output(
-                CaptureOutputKind::RawWaveform,
-            );
+        let valid = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0))
+            .with_processing(CaptureProcessing::Raw)
+            .with_output(CaptureOutputKind::RawWaveform);
 
-        let operation =
-            CaptureOperation::new(valid)
-                .expect("capture should be valid");
+        let operation = CaptureOperation::new(valid).expect("capture should be valid");
 
-        assert_eq!(
-            operation.specification().frame(),
-            FrameId::new(0)
-        );
+        assert_eq!(operation.specification().frame(), FrameId::new(0));
     }
 
     #[test]
     fn unlimited_policy_does_not_change_semantics() {
-        let capture =
-            CaptureSpec::new(
-                CaptureTarget::qubit(
-                    QubitId::new(0),
-                ),
-                FrameId::new(0),
-            );
+        let capture = CaptureSpec::new(CaptureTarget::qubit(QubitId::new(0)), FrameId::new(0));
 
-        assert!(
-            capture
-                .validate_with_policy(
-                    CaptureValidationPolicy::unlimited()
-                )
-                .is_ok()
-        );
+        assert!(capture
+            .validate_with_policy(CaptureValidationPolicy::unlimited())
+            .is_ok());
     }
 
     #[test]
     fn output_kind_properties_are_consistent() {
-        assert!(
-            !CaptureOutputKind::None
-                .produces_value()
-        );
+        assert!(!CaptureOutputKind::None.produces_value());
 
-        assert!(
-            CaptureOutputKind::RawWaveform
-                .produces_value()
-        );
+        assert!(CaptureOutputKind::RawWaveform.produces_value());
 
-        assert!(
-            CaptureOutputKind::RawWaveform
-                .is_raw()
-        );
+        assert!(CaptureOutputKind::RawWaveform.is_raw());
 
-        assert!(
-            CaptureOutputKind::Complex
-                .is_complex()
-        );
+        assert!(CaptureOutputKind::Complex.is_complex());
 
-        assert!(
-            CaptureOutputKind::Bit
-                .is_bit()
-        );
+        assert!(CaptureOutputKind::Bit.is_bit());
     }
 }

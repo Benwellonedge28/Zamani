@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -50,11 +49,10 @@ use std::collections::BTreeSet;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::semantic::domains::quantum::{
-    validate_quantum_invocations, Cardinality, ClassicalControlFacts,
-    OperationContract, OperationIdentity, OperationModifier, ParameterContract,
-    QuantumAnalysisFailure, QuantumBoundaryDirection, QuantumCompletion,
-    QuantumIssueKind, QuantumSemanticContext, QuantumValidationOptions,
-    QuantumValidator, ResolvedArgument, ResolvedControl, ResolvedTarget,
+    validate_quantum_invocations, Cardinality, ClassicalControlFacts, OperationContract,
+    OperationIdentity, OperationModifier, ParameterContract, QuantumAnalysisFailure,
+    QuantumBoundaryDirection, QuantumCompletion, QuantumIssueKind, QuantumSemanticContext,
+    QuantumValidationOptions, QuantumValidator, ResolvedArgument, ResolvedControl, ResolvedTarget,
     ResultBinding, SemanticTypeIdentity,
 };
 
@@ -145,11 +143,7 @@ impl QuantumSemanticContext for TestContext {
         !self.denied_effects.contains(effect)
     }
 
-    fn boundary_permitted(
-        &self,
-        _at: NodeId,
-        direction: QuantumBoundaryDirection,
-    ) -> bool {
+    fn boundary_permitted(&self, _at: NodeId, direction: QuantumBoundaryDirection) -> bool {
         !self.denied_boundaries.contains(&direction)
     }
 }
@@ -252,16 +246,12 @@ fn rejects_duplicate_operation_definitions_instead_of_overwriting() {
 #[test]
 fn rejects_an_unregistered_operation_without_certifying_it() -> TestResult {
     let validator = validator([])?;
-    let report =
-        validator.validate(&[invocation("not_registered")], &TestContext::default());
+    let report = validator.validate(&[invocation("not_registered")], &TestContext::default());
 
     assert_eq!(report.completion, QuantumCompletion::CompleteWithIssues);
     assert!(!report.is_valid());
     assert!(has_rule(&report, "QSEM0002"));
-    assert_eq!(
-        report.issues[0].kind,
-        QuantumIssueKind::UnresolvedOperation
-    );
+    assert_eq!(report.issues[0].kind, QuantumIssueKind::UnresolvedOperation);
     Ok(())
 }
 
@@ -315,8 +305,7 @@ fn validates_required_and_optional_parameters() -> TestResult {
         name: Some("precision".to_owned()),
     });
 
-    let invalid_report =
-        validator.validate(&[missing_required], &TestContext::default());
+    let invalid_report = validator.validate(&[missing_required], &TestContext::default());
     assert!(has_rule(&invalid_report, "QSEM0101"));
     assert!(!invalid_report.is_valid());
 
@@ -324,8 +313,7 @@ fn validates_required_and_optional_parameters() -> TestResult {
 }
 
 #[test]
-fn parameter_type_compatibility_is_delegated_to_the_shared_type_service(
-) -> TestResult {
+fn parameter_type_compatibility_is_delegated_to_the_shared_type_service() -> TestResult {
     let mut operation = contract("typed");
     operation.parameters.push(ParameterContract {
         name: Some("angle".to_owned()),
@@ -341,8 +329,29 @@ fn parameter_type_compatibility_is_delegated_to_the_shared_type_service(
         name: Some("angle".to_owned()),
     });
 
-    let report = validator.validate(&[call], &TestContext::default());
+    // The shared type service decides compatibility; here it says that
+    // text is not an angle, and the validator must report what it was told.
+    let mut context = TestContext::default();
+    context
+        .incompatible_type_pairs
+        .insert((ty("angle"), ty("text")));
+
+    let report = validator.validate(&[call], &context);
     assert!(has_rule(&report, "QSEM0102"));
+
+    let accepted = validator.validate(
+        &[{
+            let mut call = invocation("typed");
+            call.arguments.push(ResolvedArgument {
+                node: node(3),
+                ty: ty("text"),
+                name: Some("angle".to_owned()),
+            });
+            call
+        }],
+        &TestContext::default(),
+    );
+    assert!(!has_rule(&accepted, "QSEM0102"));
     Ok(())
 }
 
@@ -388,8 +397,7 @@ fn validates_target_cardinality_and_duplicate_target_identity() -> TestResult {
 }
 
 #[test]
-fn permits_repeated_targets_only_when_the_operation_contract_allows_them(
-) -> TestResult {
+fn permits_repeated_targets_only_when_the_operation_contract_allows_them() -> TestResult {
     let mut operation = contract("repeatable");
     operation.targets = Cardinality::new(2, Some(2))?;
     operation.permits_repeated_targets = true;
@@ -440,11 +448,9 @@ fn rejects_unsupported_modifiers_and_accepts_registered_modifiers() -> TestResul
         identity: "extension.adjoint".to_owned(),
     });
 
-    assert!(
-        validator
-            .validate(&[call.clone()], &TestContext::default())
-            .is_valid()
-    );
+    assert!(validator
+        .validate(&[call.clone()], &TestContext::default())
+        .is_valid());
 
     call.modifiers.push(OperationModifier {
         node: node(4),
@@ -497,7 +503,13 @@ fn validates_result_count_and_result_types() -> TestResult {
         ty: ty("text"),
     });
 
-    let report = validator.validate(&[mismatched], &TestContext::default());
+    // The shared type service reports that text is not a measurement result.
+    let mut context = TestContext::default();
+    context
+        .incompatible_type_pairs
+        .insert((ty("measurement-result"), ty("text")));
+
+    let report = validator.validate(&[mismatched], &context);
     assert!(has_rule(&report, "QSEM0502"));
     Ok(())
 }
@@ -509,8 +521,7 @@ fn measurement_contract_requires_a_result_binding() -> TestResult {
     operation.results.push(ty("measurement-result"));
 
     let validator = validator([operation])?;
-    let report =
-        validator.validate(&[invocation("observe")], &TestContext::default());
+    let report = validator.validate(&[invocation("observe")], &TestContext::default());
 
     assert!(has_rule(&report, "QSEM0601"));
     assert!(!report.is_valid());
@@ -591,10 +602,7 @@ fn reports_missing_capabilities_without_claiming_target_feasibility() -> TestRes
         .missing_capabilities
         .insert("quantum.measurement".to_owned());
 
-    let report = validator.validate(
-        &[invocation("requires_capability")],
-        &context,
-    );
+    let report = validator.validate(&[invocation("requires_capability")], &context);
 
     assert!(has_rule(&report, "QSEM0702"));
     assert!(!report.is_valid());
@@ -612,8 +620,7 @@ fn reports_denied_effects_through_the_shared_context() -> TestResult {
     let mut context = TestContext::default();
     context.denied_effects.insert("quantum.execute".to_owned());
 
-    let report =
-        validator.validate(&[invocation("effectful")], &context);
+    let report = validator.validate(&[invocation("effectful")], &context);
 
     assert!(has_rule(&report, "QSEM0701"));
     Ok(())
@@ -622,7 +629,7 @@ fn reports_denied_effects_through_the_shared_context() -> TestResult {
 #[test]
 fn rejects_malformed_operation_contract_metadata() {
     let mut operation = contract("bad_metadata");
-    operation.allowed_modifiers.insert("".to_owned());
+    operation.allowed_modifiers.insert(String::new());
 
     assert!(matches!(
         validator([operation]),
@@ -638,8 +645,7 @@ fn reports_broken_shared_type_service_as_incomplete_analysis() -> TestResult {
         .incompatible_type_pairs
         .insert((ty("logical-qubit"), ty("logical-qubit")));
 
-    let report =
-        validator.validate(&[invocation("type_service")], &context);
+    let report = validator.validate(&[invocation("type_service")], &context);
 
     assert_eq!(report.completion, QuantumCompletion::Incomplete);
     assert!(has_rule(&report, "QSEM0202"));
@@ -707,20 +713,14 @@ fn configuration_can_disable_only_the_checks_it_owns() -> TestResult {
 
 #[test]
 fn normative_quantum_grammar_contracts_remain_present() {
-    const OPERATIONS: &str =
-        include_str!("../../../../grammar/quantum/operations.g4");
-    const PARAMETERS: &str =
-        include_str!("../../../../grammar/quantum/parameters.g4");
-    const MEASUREMENT: &str =
-        include_str!("../../../../grammar/quantum/measurement.g4");
-    const CONTROLS: &str =
-        include_str!("../../../../grammar/quantum/controls.g4");
-    const RESOURCES: &str =
-        include_str!("../../../../grammar/quantum/quantum-resources.g4");
+    const OPERATIONS: &str = include_str!("../../../../grammar/quantum/operations.g4");
+    const PARAMETERS: &str = include_str!("../../../../grammar/quantum/parameters.g4");
+    const MEASUREMENT: &str = include_str!("../../../../grammar/quantum/measurement.g4");
+    const CONTROLS: &str = include_str!("../../../../grammar/quantum/controls.g4");
+    const RESOURCES: &str = include_str!("../../../../grammar/quantum/quantum-resources.g4");
     const SEMANTIC_MODEL: &str =
         include_str!("../../../../grammar/specification/semantic-model.md");
-    const DOMAINS: &str =
-        include_str!("../../../../grammar/specification/domains.md");
+    const DOMAINS: &str = include_str!("../../../../grammar/specification/domains.md");
 
     assert!(OPERATIONS.contains("quantum::ir"));
     assert!(PARAMETERS.contains("quantum::ir"));
@@ -733,8 +733,7 @@ fn normative_quantum_grammar_contracts_remain_present() {
 
 #[test]
 fn grammar_resource_contract_does_not_turn_capacity_into_source_validity() {
-    const RESOURCES: &str =
-        include_str!("../../../../grammar/quantum/quantum-resources.g4");
+    const RESOURCES: &str = include_str!("../../../../grammar/quantum/quantum-resources.g4");
 
     // The grammar contract explicitly separates resource intent from physical
     // realization. These assertions guard that architectural statement; they
@@ -742,4 +741,52 @@ fn grammar_resource_contract_does_not_turn_capacity_into_source_validity() {
     assert!(RESOURCES.contains("WHAT THE PROGRAM REQUIRES"));
     assert!(RESOURCES.contains("Actual feasibility is determined downstream"));
     assert!(RESOURCES.contains("MAX_QUBITS"));
+}
+
+#[test]
+fn named_arguments_bind_by_name_and_report_unknown_or_repeated_names() -> TestResult {
+    let mut operation = contract("rotate");
+    operation.parameters = vec![
+        ParameterContract {
+            name: Some("angle".to_owned()),
+            expected_type: ty("angle"),
+            optional: false,
+        },
+        ParameterContract {
+            name: Some("precision".to_owned()),
+            expected_type: ty("precision"),
+            optional: true,
+        },
+    ];
+    let validator = validator([operation])?;
+
+    let argument = |id: u64, name: &str, kind: &str| ResolvedArgument {
+        node: node(id),
+        ty: ty(kind),
+        name: Some(name.to_owned()),
+    };
+
+    // Named arguments may come in any order.
+    let mut reordered = invocation("rotate");
+    reordered.arguments = vec![
+        argument(3, "precision", "precision"),
+        argument(4, "angle", "angle"),
+    ];
+    assert!(validator
+        .validate(&[reordered], &TestContext::default())
+        .is_valid());
+
+    let mut unknown = invocation("rotate");
+    unknown.arguments = vec![
+        argument(3, "angle", "angle"),
+        argument(4, "speed", "precision"),
+    ];
+    let report = validator.validate(&[unknown], &TestContext::default());
+    assert!(has_rule(&report, "QSEM0103"));
+
+    let mut repeated = invocation("rotate");
+    repeated.arguments = vec![argument(3, "angle", "angle"), argument(4, "angle", "angle")];
+    let report = validator.validate(&[repeated], &TestContext::default());
+    assert!(has_rule(&report, "QSEM0103"));
+    Ok(())
 }

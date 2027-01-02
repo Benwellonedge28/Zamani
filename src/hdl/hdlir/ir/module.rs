@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -237,10 +236,7 @@ impl HdlirModule {
     /// # Errors
     ///
     /// Returns an error if `name` is empty or whitespace-only.
-    pub fn new(
-        id: HdlirModuleId,
-        name: impl Into<String>,
-    ) -> HdlirResult<Self> {
+    pub fn new(id: HdlirModuleId, name: impl Into<String>) -> HdlirResult<Self> {
         Ok(Self {
             id,
             name: ModuleName::new(name)?,
@@ -258,7 +254,7 @@ impl HdlirModule {
 
     /// Return the module's exact logical name.
     #[must_use]
-    pub fn name_value(&self) -> &ModuleName {
+    pub const fn name_value(&self) -> &ModuleName {
         &self.name
     }
 
@@ -296,19 +292,19 @@ impl HdlirModule {
     ///
     /// This is a host collection length, not a language-level capacity limit.
     #[must_use]
-    pub fn parameter_count(&self) -> usize {
+    pub const fn parameter_count(&self) -> usize {
         self.parameters.len()
     }
 
     /// Return the number of referenced ports.
     #[must_use]
-    pub fn port_count(&self) -> usize {
+    pub const fn port_count(&self) -> usize {
         self.ports.len()
     }
 
     /// Return the number of referenced body regions.
     #[must_use]
-    pub fn body_region_count(&self) -> usize {
+    pub const fn body_region_count(&self) -> usize {
         self.body_regions.len()
     }
 
@@ -321,10 +317,7 @@ impl HdlirModule {
     ///
     /// Returns an error if a parameter with the same exact name already
     /// exists in this module.
-    pub fn add_parameter(
-        &mut self,
-        parameter: HdlirModuleParameter,
-    ) -> HdlirResult<()> {
+    pub fn add_parameter(&mut self, parameter: HdlirModuleParameter) -> HdlirResult<()> {
         if self
             .parameters
             .iter()
@@ -371,10 +364,7 @@ impl HdlirModule {
     /// # Errors
     ///
     /// Returns an error if this region identity is already present.
-    pub fn add_body_region(
-        &mut self,
-        region_id: HdlirRegionId,
-    ) -> HdlirResult<()> {
+    pub fn add_body_region(&mut self, region_id: HdlirRegionId) -> HdlirResult<()> {
         if self.body_regions.contains(&region_id) {
             return Err(HdlirError::DuplicateEntity {
                 entity_kind: "HDLIR module body-region reference",
@@ -504,8 +494,7 @@ mod tests {
 
     #[test]
     fn constructs_module_and_implements_design_contract() {
-        let module = HdlirModule::new(module_id(1), "top")
-            .expect("module should be constructed");
+        let module = HdlirModule::new(module_id(1), "top").expect("module should be constructed");
 
         assert_eq!(module.id(), module_id(1));
         assert_eq!(module.name(), "top");
@@ -528,12 +517,8 @@ mod tests {
         let mut module = HdlirModule::new(module_id(1), " Top ")
             .expect("non-whitespace name should be preserved");
 
-        let parameter = HdlirModuleParameter::new(
-            " Width ",
-            type_id(1),
-            Some(value_id(1)),
-        )
-        .expect("non-whitespace parameter name should be preserved");
+        let parameter = HdlirModuleParameter::new(" Width ", type_id(1), Some(value_id(1)))
+            .expect("non-whitespace parameter name should be preserved");
 
         module
             .add_parameter(parameter)
@@ -545,8 +530,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_names_without_mutation() {
-        let mut module = HdlirModule::new(module_id(1), "worker")
-            .expect("module should be constructed");
+        let mut module =
+            HdlirModule::new(module_id(1), "worker").expect("module should be constructed");
 
         module
             .add_parameter(
@@ -568,8 +553,8 @@ mod tests {
 
     #[test]
     fn parameter_names_use_exact_comparison() {
-        let mut module = HdlirModule::new(module_id(1), "worker")
-            .expect("module should be constructed");
+        let mut module =
+            HdlirModule::new(module_id(1), "worker").expect("module should be constructed");
 
         module
             .add_parameter(
@@ -592,8 +577,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_port_references_without_mutation() {
-        let mut module = HdlirModule::new(module_id(1), "worker")
-            .expect("module should be constructed");
+        let mut module =
+            HdlirModule::new(module_id(1), "worker").expect("module should be constructed");
 
         module
             .add_port(port_id(1))
@@ -605,8 +590,8 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_body_region_references_without_mutation() {
-        let mut module = HdlirModule::new(module_id(1), "worker")
-            .expect("module should be constructed");
+        let mut module =
+            HdlirModule::new(module_id(1), "worker").expect("module should be constructed");
 
         module
             .add_body_region(region_id(1))
@@ -618,24 +603,18 @@ mod tests {
 
     #[test]
     fn preserves_parameter_port_and_region_order() {
-        let mut module = HdlirModule::new(module_id(1), "worker")
-            .expect("module should be constructed");
+        let mut module =
+            HdlirModule::new(module_id(1), "worker").expect("module should be constructed");
 
         for id in [3, 1, 2] {
             module
                 .add_parameter(
-                    HdlirModuleParameter::new(
-                        format!("P{id}"),
-                        type_id(id),
-                        None,
-                    )
-                    .expect("parameter should be constructed"),
+                    HdlirModuleParameter::new(format!("P{id}"), type_id(id), None)
+                        .expect("parameter should be constructed"),
                 )
                 .expect("parameter should be added");
 
-            module
-                .add_port(port_id(id))
-                .expect("port should be added");
+            module.add_port(port_id(id)).expect("port should be added");
 
             module
                 .add_body_region(region_id(id))
@@ -660,13 +639,11 @@ mod tests {
 
     #[test]
     fn parameter_default_is_optional_and_symbolic() {
-        let without_default =
-            HdlirModuleParameter::new("WIDTH", type_id(1), None)
-                .expect("parameter should be constructed");
+        let without_default = HdlirModuleParameter::new("WIDTH", type_id(1), None)
+            .expect("parameter should be constructed");
 
-        let with_default =
-            HdlirModuleParameter::new("DEPTH", type_id(2), Some(value_id(9)))
-                .expect("parameter should be constructed");
+        let with_default = HdlirModuleParameter::new("DEPTH", type_id(2), Some(value_id(9)))
+            .expect("parameter should be constructed");
 
         assert_eq!(without_default.default_value(), None);
         assert_eq!(with_default.default_value(), Some(value_id(9)));
@@ -674,8 +651,8 @@ mod tests {
 
     #[test]
     fn design_module_trait_exposes_stable_identity_and_name() {
-        let module = HdlirModule::new(module_id(7), "compute")
-            .expect("module should be constructed");
+        let module =
+            HdlirModule::new(module_id(7), "compute").expect("module should be constructed");
 
         let contract: &dyn DesignModule = &module;
         assert_eq!(contract.id(), module_id(7));

@@ -515,10 +515,7 @@ impl fmt::Display for MetadataError {
             }
 
             Self::MergeConflict { key } => {
-                write!(
-                    formatter,
-                    "metadata merge conflict for key `{key}`"
-                )
+                write!(formatter, "metadata merge conflict for key `{key}`")
             }
         }
     }
@@ -600,21 +597,16 @@ impl Default for MetadataLimits {
 ///
 /// This distinction is important for deterministic identity and reproducible
 /// execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum MetadataClass {
     /// Metadata that describes semantic configuration and may participate in
     /// semantic identity when the consumer's policy includes it.
+    #[default]
     Semantic,
 
     /// Metadata that records observations but does not inherently change the
     /// semantic artifact.
     Observational,
-}
-
-impl Default for MetadataClass {
-    fn default() -> Self {
-        Self::Semantic
-    }
 }
 
 // =============================================================================
@@ -680,7 +672,7 @@ impl MetadataValue {
 
     /// Creates an ordered metadata map.
     #[must_use]
-    pub fn map() -> BTreeMap<String, Self> {
+    pub const fn map() -> BTreeMap<String, Self> {
         BTreeMap::new()
     }
 
@@ -722,10 +714,11 @@ impl MetadataValue {
     }
 
     /// Validates this value against the supplied resource policy.
-    pub fn validate(
-        &self,
-        limits: &MetadataLimits,
-    ) -> Result<(), MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when validation finds a violated invariant.
+    pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
         let mut entries = 0u64;
 
         self.validate_at(limits, 0, "$", &mut entries)
@@ -762,12 +755,7 @@ impl MetadataValue {
             }
 
             Self::String(value) => {
-                validate_string_size(
-                    limits,
-                    "value",
-                    field,
-                    value.len(),
-                )?;
+                validate_string_size(limits, "value", field, value.len())?;
             }
 
             Self::Bytes(value) => {
@@ -786,12 +774,7 @@ impl MetadataValue {
                 for (index, value) in values.iter().enumerate() {
                     let child_field = format!("{field}[{index}]");
 
-                    value.validate_at(
-                        limits,
-                        depth.saturating_add(1),
-                        &child_field,
-                        entries,
-                    )?;
+                    value.validate_at(limits, depth.saturating_add(1), &child_field, entries)?;
                 }
             }
 
@@ -801,12 +784,7 @@ impl MetadataValue {
 
                     let child_field = format!("{field}.{key}");
 
-                    value.validate_at(
-                        limits,
-                        depth.saturating_add(1),
-                        &child_field,
-                        entries,
-                    )?;
+                    value.validate_at(limits, depth.saturating_add(1), &child_field, entries)?;
                 }
             }
         }
@@ -861,7 +839,7 @@ impl MetadataValue {
 
     /// Returns an immutable byte slice when this is a byte value.
     #[must_use]
-    pub fn as_bytes(&self) -> Option<&[u8]> {
+    pub const fn as_bytes(&self) -> Option<&[u8]> {
         match self {
             Self::Bytes(value) => Some(value.as_slice()),
             _ => None,
@@ -870,7 +848,7 @@ impl MetadataValue {
 
     /// Returns an immutable list when this is a list.
     #[must_use]
-    pub fn as_list(&self) -> Option<&[Self]> {
+    pub const fn as_list(&self) -> Option<&[Self]> {
         match self {
             Self::List(value) => Some(value.as_slice()),
             _ => None,
@@ -879,7 +857,7 @@ impl MetadataValue {
 
     /// Returns an immutable map when this is a map.
     #[must_use]
-    pub fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
+    pub const fn as_map(&self) -> Option<&BTreeMap<String, Self>> {
         match self {
             Self::Map(value) => Some(value),
             _ => None,
@@ -904,10 +882,7 @@ pub struct MetadataEntry {
 impl MetadataEntry {
     /// Creates a metadata entry.
     #[must_use]
-    pub const fn new(
-        class: MetadataClass,
-        value: MetadataValue,
-    ) -> Self {
+    pub const fn new(class: MetadataClass, value: MetadataValue) -> Self {
         Self { class, value }
     }
 
@@ -942,10 +917,11 @@ impl MetadataEntry {
     }
 
     /// Validates this entry.
-    pub fn validate(
-        &self,
-        limits: &MetadataLimits,
-    ) -> Result<(), MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when validation finds a violated invariant.
+    pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
         self.value.validate(limits)
     }
 }
@@ -975,17 +951,14 @@ pub struct MetadataNamespace(String);
 
 impl MetadataNamespace {
     /// Creates and validates a metadata namespace.
-    pub fn new(
-        value: impl Into<String>,
-        limits: &MetadataLimits,
-    ) -> Result<Self, MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_identifier` fails.
+    pub fn new(value: impl Into<String>, limits: &MetadataLimits) -> Result<Self, MetadataError> {
         let value = value.into();
 
-        validate_identifier(
-            limits,
-            "namespace",
-            &value,
-        )?;
+        validate_identifier(limits, "namespace", &value)?;
 
         Ok(Self(value))
     }
@@ -1004,10 +977,7 @@ impl MetadataNamespace {
 }
 
 impl fmt::Display for MetadataNamespace {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -1048,29 +1018,32 @@ pub struct Metadata {
 
 impl Metadata {
     /// Creates an empty metadata collection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the arguments are invalid.
     pub fn new(
         namespace: impl Into<String>,
         limits: &MetadataLimits,
     ) -> Result<Self, MetadataError> {
         Ok(Self {
-            namespace: MetadataNamespace::new(
-                namespace,
-                limits,
-            )?,
+            namespace: MetadataNamespace::new(namespace, limits)?,
             entries: BTreeMap::new(),
         })
     }
 
     /// Creates an empty metadata collection with the canonical ZQN namespace.
-    pub fn zqn(
-        limits: &MetadataLimits,
-    ) -> Result<Self, MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the input violates this function's preconditions.
+    pub fn zqn(limits: &MetadataLimits) -> Result<Self, MetadataError> {
         Self::new("zqn", limits)
     }
 
     /// Returns the metadata namespace.
     #[must_use]
-    pub fn namespace(&self) -> &MetadataNamespace {
+    pub const fn namespace(&self) -> &MetadataNamespace {
         &self.namespace
     }
 
@@ -1088,40 +1061,35 @@ impl Metadata {
 
     /// Returns all top-level entries in deterministic key order.
     #[must_use]
-    pub fn entries(&self) -> &BTreeMap<String, MetadataEntry> {
+    pub const fn entries(&self) -> &BTreeMap<String, MetadataEntry> {
         &self.entries
     }
 
     /// Returns an entry by key.
     #[must_use]
-    pub fn get(
-        &self,
-        key: &str,
-    ) -> Option<&MetadataEntry> {
+    pub fn get(&self, key: &str) -> Option<&MetadataEntry> {
         self.entries.get(key)
     }
 
     /// Returns a metadata value by key.
     #[must_use]
-    pub fn get_value(
-        &self,
-        key: &str,
-    ) -> Option<&MetadataValue> {
+    pub fn get_value(&self, key: &str) -> Option<&MetadataValue> {
         self.entries.get(key).map(MetadataEntry::value)
     }
 
     /// Returns whether a key exists.
     #[must_use]
-    pub fn contains_key(
-        &self,
-        key: &str,
-    ) -> bool {
+    pub fn contains_key(&self, key: &str) -> bool {
         self.entries.contains_key(key)
     }
 
     /// Inserts or replaces an entry.
     ///
     /// The key is validated before insertion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_metadata_key` or `validate` fails.
     pub fn insert(
         &mut self,
         key: impl Into<String>,
@@ -1130,11 +1098,7 @@ impl Metadata {
     ) -> Result<Option<MetadataEntry>, MetadataError> {
         let key = key.into();
 
-        validate_metadata_key(
-            limits,
-            "key",
-            &key,
-        )?;
+        validate_metadata_key(limits, "key", &key)?;
 
         entry.validate(limits)?;
 
@@ -1142,38 +1106,35 @@ impl Metadata {
     }
 
     /// Inserts a semantic value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_semantic(
         &mut self,
         key: impl Into<String>,
         value: MetadataValue,
         limits: &MetadataLimits,
     ) -> Result<Option<MetadataEntry>, MetadataError> {
-        self.insert(
-            key,
-            MetadataEntry::semantic(value),
-            limits,
-        )
+        self.insert(key, MetadataEntry::semantic(value), limits)
     }
 
     /// Inserts an observational value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when the entry cannot be inserted, for example because it is already present.
     pub fn insert_observational(
         &mut self,
         key: impl Into<String>,
         value: MetadataValue,
         limits: &MetadataLimits,
     ) -> Result<Option<MetadataEntry>, MetadataError> {
-        self.insert(
-            key,
-            MetadataEntry::observational(value),
-            limits,
-        )
+        self.insert(key, MetadataEntry::observational(value), limits)
     }
 
     /// Removes an entry.
-    pub fn remove(
-        &mut self,
-        key: &str,
-    ) -> Option<MetadataEntry> {
+    pub fn remove(&mut self, key: &str) -> Option<MetadataEntry> {
         self.entries.remove(key)
     }
 
@@ -1184,31 +1145,27 @@ impl Metadata {
     }
 
     /// Returns an iterator over semantic metadata.
-    pub fn semantic_entries(
-        &self,
-    ) -> impl Iterator<Item = (&String, &MetadataEntry)> {
+    pub fn semantic_entries(&self) -> impl Iterator<Item = (&String, &MetadataEntry)> {
         self.entries
             .iter()
-            .filter(|(_, entry)| {
-                entry.class() == MetadataClass::Semantic
-            })
+            .filter(|(_, entry)| entry.class() == MetadataClass::Semantic)
     }
 
     /// Returns an iterator over observational metadata.
-    pub fn observational_entries(
-        &self,
-    ) -> impl Iterator<Item = (&String, &MetadataEntry)> {
+    pub fn observational_entries(&self) -> impl Iterator<Item = (&String, &MetadataEntry)> {
         self.entries
             .iter()
-            .filter(|(_, entry)| {
-                entry.class() == MetadataClass::Observational
-            })
+            .filter(|(_, entry)| entry.class() == MetadataClass::Observational)
     }
 
     /// Merges another metadata collection into this collection.
     ///
     /// The namespaces must match. Metadata from unrelated namespaces must not
     /// be silently merged because doing so could create semantic ambiguity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: two metadata values could not be merged according to the selected merge policy; or when `insert` fails.
     pub fn merge(
         &mut self,
         other: &Self,
@@ -1219,8 +1176,7 @@ impl Metadata {
             return Err(MetadataError::MergeConflict {
                 key: format!(
                     "namespace mismatch: `{}` vs `{}`",
-                    self.namespace,
-                    other.namespace
+                    self.namespace, other.namespace
                 ),
             });
         }
@@ -1229,34 +1185,20 @@ impl Metadata {
             match policy {
                 MetadataMergePolicy::KeepExisting => {
                     if !self.entries.contains_key(key) {
-                        self.insert(
-                            key.clone(),
-                            entry.clone(),
-                            limits,
-                        )?;
+                        self.insert(key.clone(), entry.clone(), limits)?;
                     }
                 }
 
                 MetadataMergePolicy::ReplaceExisting => {
-                    self.insert(
-                        key.clone(),
-                        entry.clone(),
-                        limits,
-                    )?;
+                    self.insert(key.clone(), entry.clone(), limits)?;
                 }
 
                 MetadataMergePolicy::RejectConflicts => {
                     if self.entries.contains_key(key) {
-                        return Err(MetadataError::MergeConflict {
-                            key: key.clone(),
-                        });
+                        return Err(MetadataError::MergeConflict { key: key.clone() });
                     }
 
-                    self.insert(
-                        key.clone(),
-                        entry.clone(),
-                        limits,
-                    )?;
+                    self.insert(key.clone(), entry.clone(), limits)?;
                 }
             }
         }
@@ -1265,31 +1207,19 @@ impl Metadata {
     }
 
     /// Validates the entire metadata collection.
-    pub fn validate(
-        &self,
-        limits: &MetadataLimits,
-    ) -> Result<(), MetadataError> {
-        validate_metadata_key(
-            limits,
-            "namespace",
-            self.namespace.as_str(),
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate_metadata_key` or `validate_at` fails.
+    pub fn validate(&self, limits: &MetadataLimits) -> Result<(), MetadataError> {
+        validate_metadata_key(limits, "namespace", self.namespace.as_str())?;
 
         let mut entries = 0u64;
 
         for (key, entry) in &self.entries {
-            validate_metadata_key(
-                limits,
-                "key",
-                key,
-            )?;
+            validate_metadata_key(limits, "key", key)?;
 
-            entry.value.validate_at(
-                limits,
-                0,
-                key,
-                &mut entries,
-            )?;
+            entry.value.validate_at(limits, 0, key, &mut entries)?;
         }
 
         Ok(())
@@ -1300,9 +1230,7 @@ impl Metadata {
     pub fn semantic_only(&self) -> Self {
         let entries = self
             .semantic_entries()
-            .map(|(key, entry)| {
-                (key.clone(), entry.clone())
-            })
+            .map(|(key, entry)| (key.clone(), entry.clone()))
             .collect();
 
         Self {
@@ -1316,9 +1244,7 @@ impl Metadata {
     pub fn observational_only(&self) -> Self {
         let entries = self
             .observational_entries()
-            .map(|(key, entry)| {
-                (key.clone(), entry.clone())
-            })
+            .map(|(key, entry)| (key.clone(), entry.clone()))
             .collect();
 
         Self {
@@ -1341,7 +1267,7 @@ impl Default for Metadata {
 // Helper validation functions
 // =============================================================================
 
-fn increment_entry_count(
+const fn increment_entry_count(
     limits: &MetadataLimits,
     entries: &mut u64,
 ) -> Result<(), MetadataError> {
@@ -1415,16 +1341,10 @@ fn validate_identifier(
         return Err(MetadataError::EmptyKey { field });
     };
 
-    if !(first.is_ascii_alphanumeric()
-        || first == '_'
-        || first == '-'
-        || first == '.')
-    {
+    if !(first.is_ascii_alphanumeric() || first == '_' || first == '-' || first == '.') {
         return Err(MetadataError::InvalidKey {
             field,
-            reason: format!(
-                "first character `{first}` is not permitted"
-            ),
+            reason: format!("first character `{first}` is not permitted"),
         });
     }
 
@@ -1433,13 +1353,11 @@ fn validate_identifier(
             || character == '_'
             || character == '-'
             || character == '.'
-            || character == ':'
-        ) {
+            || character == ':')
+        {
             return Err(MetadataError::InvalidKey {
                 field,
-                reason: format!(
-                    "character `{character}` is not permitted"
-                ),
+                reason: format!("character `{character}` is not permitted"),
             });
         }
     }
@@ -1473,18 +1391,13 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(MetadataError::EmptyKey {
-                field: "namespace"
-            })
+            Err(MetadataError::EmptyKey { field: "namespace" })
         ));
     }
 
     #[test]
     fn namespace_validation_rejects_invalid_character() {
-        let result = MetadataNamespace::new(
-            "zqn/noise",
-            &limits(),
-        );
+        let result = MetadataNamespace::new("zqn/noise", &limits());
 
         assert!(matches!(
             result,
@@ -1497,89 +1410,49 @@ mod tests {
 
     #[test]
     fn metadata_keys_are_deterministically_ordered() {
-        let mut metadata =
-            Metadata::new("zqn.noise", &limits()).unwrap();
+        let mut metadata = Metadata::new("zqn.noise", &limits()).unwrap();
 
         metadata
-            .insert_semantic(
-                "z",
-                MetadataValue::Unsigned(1),
-                &limits(),
-            )
+            .insert_semantic("z", MetadataValue::Unsigned(1), &limits())
             .unwrap();
 
         metadata
-            .insert_semantic(
-                "a",
-                MetadataValue::Unsigned(2),
-                &limits(),
-            )
+            .insert_semantic("a", MetadataValue::Unsigned(2), &limits())
             .unwrap();
 
-        let keys: Vec<&String> =
-            metadata.entries().keys().collect();
+        let keys: Vec<&String> = metadata.entries().keys().collect();
 
-        assert_eq!(
-            keys,
-            vec![&"a".to_owned(), &"z".to_owned()]
-        );
+        assert_eq!(keys, vec![&"a".to_owned(), &"z".to_owned()]);
     }
 
     #[test]
     fn semantic_and_observational_metadata_are_separated() {
-        let mut metadata =
-            Metadata::new("zqn", &limits()).unwrap();
+        let mut metadata = Metadata::new("zqn", &limits()).unwrap();
 
         metadata
-            .insert_semantic(
-                "model",
-                MetadataValue::string("depolarizing"),
-                &limits(),
-            )
+            .insert_semantic("model", MetadataValue::string("depolarizing"), &limits())
             .unwrap();
 
         metadata
-            .insert_observational(
-                "observation",
-                MetadataValue::string("measured"),
-                &limits(),
-            )
+            .insert_observational("observation", MetadataValue::string("measured"), &limits())
             .unwrap();
 
-        assert_eq!(
-            metadata.semantic_entries().count(),
-            1
-        );
+        assert_eq!(metadata.semantic_entries().count(), 1);
 
-        assert_eq!(
-            metadata.observational_entries().count(),
-            1
-        );
+        assert_eq!(metadata.observational_entries().count(), 1);
 
-        assert_eq!(
-            metadata.semantic_only().len(),
-            1
-        );
+        assert_eq!(metadata.semantic_only().len(), 1);
 
-        assert_eq!(
-            metadata.observational_only().len(),
-            1
-        );
+        assert_eq!(metadata.observational_only().len(), 1);
     }
 
     #[test]
     fn nested_values_validate() {
         let mut nested = BTreeMap::new();
 
-        nested.insert(
-            "rate".to_owned(),
-            MetadataValue::Float(0.001),
-        );
+        nested.insert("rate".to_owned(), MetadataValue::Float(0.001));
 
-        nested.insert(
-            "enabled".to_owned(),
-            MetadataValue::Boolean(true),
-        );
+        nested.insert("enabled".to_owned(), MetadataValue::Boolean(true));
 
         let value = MetadataValue::Map(nested);
 
@@ -1598,8 +1471,7 @@ mod tests {
 
     #[test]
     fn infinity_is_rejected() {
-        let value =
-            MetadataValue::Float(f64::INFINITY);
+        let value = MetadataValue::Float(f64::INFINITY);
 
         assert!(matches!(
             value.validate(&limits()),
@@ -1614,8 +1486,7 @@ mod tests {
             ..MetadataLimits::unlimited()
         };
 
-        let value =
-            MetadataValue::string("abcd");
+        let value = MetadataValue::string("abcd");
 
         assert!(matches!(
             value.validate(&limits),
@@ -1630,8 +1501,7 @@ mod tests {
             ..MetadataLimits::unlimited()
         };
 
-        let value =
-            MetadataValue::Bytes(vec![1, 2, 3]);
+        let value = MetadataValue::Bytes(vec![1, 2, 3]);
 
         assert!(matches!(
             value.validate(&limits),
@@ -1646,11 +1516,9 @@ mod tests {
             ..MetadataLimits::unlimited()
         };
 
-        let value = MetadataValue::List(vec![
-            MetadataValue::List(vec![
-                MetadataValue::Boolean(true),
-            ]),
-        ]);
+        let value = MetadataValue::List(vec![MetadataValue::List(vec![MetadataValue::Boolean(
+            true,
+        )])]);
 
         assert!(matches!(
             value.validate(&limits),
@@ -1662,106 +1530,61 @@ mod tests {
     fn merge_keep_existing_preserves_original() {
         let limits = limits();
 
-        let mut left =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut left = Metadata::new("zqn", &limits).unwrap();
 
-        let mut right =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut right = Metadata::new("zqn", &limits).unwrap();
 
-        left.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(1),
-            &limits,
-        )
-        .unwrap();
+        left.insert_semantic("value", MetadataValue::Unsigned(1), &limits)
+            .unwrap();
 
-        right.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(2),
-            &limits,
-        )
-        .unwrap();
+        right
+            .insert_semantic("value", MetadataValue::Unsigned(2), &limits)
+            .unwrap();
 
-        left.merge(
-            &right,
-            MetadataMergePolicy::KeepExisting,
-            &limits,
-        )
-        .unwrap();
+        left.merge(&right, MetadataMergePolicy::KeepExisting, &limits)
+            .unwrap();
 
-        assert_eq!(
-            left.get_value("value"),
-            Some(&MetadataValue::Unsigned(1))
-        );
+        assert_eq!(left.get_value("value"), Some(&MetadataValue::Unsigned(1)));
     }
 
     #[test]
     fn merge_replace_existing_replaces_value() {
         let limits = limits();
 
-        let mut left =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut left = Metadata::new("zqn", &limits).unwrap();
 
-        let mut right =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut right = Metadata::new("zqn", &limits).unwrap();
 
-        left.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(1),
-            &limits,
-        )
-        .unwrap();
+        left.insert_semantic("value", MetadataValue::Unsigned(1), &limits)
+            .unwrap();
 
-        right.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(2),
-            &limits,
-        )
-        .unwrap();
+        right
+            .insert_semantic("value", MetadataValue::Unsigned(2), &limits)
+            .unwrap();
 
-        left.merge(
-            &right,
-            MetadataMergePolicy::ReplaceExisting,
-            &limits,
-        )
-        .unwrap();
+        left.merge(&right, MetadataMergePolicy::ReplaceExisting, &limits)
+            .unwrap();
 
-        assert_eq!(
-            left.get_value("value"),
-            Some(&MetadataValue::Unsigned(2))
-        );
+        assert_eq!(left.get_value("value"), Some(&MetadataValue::Unsigned(2)));
     }
 
     #[test]
     fn merge_reject_conflicts_fails() {
         let limits = limits();
 
-        let mut left =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut left = Metadata::new("zqn", &limits).unwrap();
 
-        let mut right =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut right = Metadata::new("zqn", &limits).unwrap();
 
-        left.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(1),
-            &limits,
-        )
-        .unwrap();
+        left.insert_semantic("value", MetadataValue::Unsigned(1), &limits)
+            .unwrap();
 
-        right.insert_semantic(
-            "value",
-            MetadataValue::Unsigned(2),
-            &limits,
-        )
-        .unwrap();
+        right
+            .insert_semantic("value", MetadataValue::Unsigned(2), &limits)
+            .unwrap();
 
         assert!(matches!(
-            left.merge(
-                &right,
-                MetadataMergePolicy::RejectConflicts,
-                &limits,
-            ),
+            left.merge(&right, MetadataMergePolicy::RejectConflicts, &limits,),
             Err(MetadataError::MergeConflict { .. })
         ));
     }
@@ -1770,18 +1593,12 @@ mod tests {
     fn different_namespaces_cannot_be_merged() {
         let limits = limits();
 
-        let mut left =
-            Metadata::new("zqn.noise", &limits).unwrap();
+        let mut left = Metadata::new("zqn.noise", &limits).unwrap();
 
-        let right =
-            Metadata::new("zqn.channel", &limits).unwrap();
+        let right = Metadata::new("zqn.channel", &limits).unwrap();
 
         assert!(matches!(
-            left.merge(
-                &right,
-                MetadataMergePolicy::ReplaceExisting,
-                &limits,
-            ),
+            left.merge(&right, MetadataMergePolicy::ReplaceExisting, &limits,),
             Err(MetadataError::MergeConflict { .. })
         ));
     }
@@ -1790,23 +1607,14 @@ mod tests {
     fn metadata_can_be_validated_after_construction() {
         let limits = limits();
 
-        let mut metadata =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut metadata = Metadata::new("zqn", &limits).unwrap();
 
         metadata
-            .insert_semantic(
-                "model",
-                MetadataValue::string("thermal"),
-                &limits,
-            )
+            .insert_semantic("model", MetadataValue::string("thermal"), &limits)
             .unwrap();
 
         metadata
-            .insert_observational(
-                "source",
-                MetadataValue::string("characterization"),
-                &limits,
-            )
+            .insert_observational("source", MetadataValue::string("characterization"), &limits)
             .unwrap();
 
         assert!(metadata.validate(&limits).is_ok());
@@ -1814,49 +1622,26 @@ mod tests {
 
     #[test]
     fn value_type_names_are_stable() {
-        assert_eq!(
-            MetadataValue::Null.type_name(),
-            "null"
-        );
+        assert_eq!(MetadataValue::Null.type_name(), "null");
 
-        assert_eq!(
-            MetadataValue::Boolean(true).type_name(),
-            "boolean"
-        );
+        assert_eq!(MetadataValue::Boolean(true).type_name(), "boolean");
 
-        assert_eq!(
-            MetadataValue::Integer(1).type_name(),
-            "integer"
-        );
+        assert_eq!(MetadataValue::Integer(1).type_name(), "integer");
 
-        assert_eq!(
-            MetadataValue::Unsigned(1).type_name(),
-            "unsigned"
-        );
+        assert_eq!(MetadataValue::Unsigned(1).type_name(), "unsigned");
 
-        assert_eq!(
-            MetadataValue::Float(1.0).type_name(),
-            "float"
-        );
+        assert_eq!(MetadataValue::Float(1.0).type_name(), "float");
 
-        assert_eq!(
-            MetadataValue::string("x").type_name(),
-            "string"
-        );
+        assert_eq!(MetadataValue::string("x").type_name(), "string");
 
-        assert_eq!(
-            MetadataValue::Bytes(vec![1]).type_name(),
-            "bytes"
-        );
+        assert_eq!(MetadataValue::Bytes(vec![1]).type_name(), "bytes");
     }
 
     #[test]
     fn unrestricted_policy_is_available() {
         let limits = MetadataLimits::unlimited();
 
-        let value = MetadataValue::string(
-            "large-policy-value",
-        );
+        let value = MetadataValue::string("large-policy-value");
 
         assert!(value.validate(&limits).is_ok());
     }
@@ -1865,8 +1650,7 @@ mod tests {
     fn metadata_remove_is_non_panicking() {
         let limits = limits();
 
-        let mut metadata =
-            Metadata::new("zqn", &limits).unwrap();
+        let mut metadata = Metadata::new("zqn", &limits).unwrap();
 
         assert!(metadata.remove("missing").is_none());
     }

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -130,6 +129,10 @@ pub struct EvidenceSubject(String);
 
 impl EvidenceSubject {
     /// Construct a validated evidence scope identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, CapabilityEvidenceError> {
         let value = value.into();
         validate_identifier(&value, "subject")?;
@@ -167,6 +170,10 @@ pub struct EvidenceOrigin {
 
 impl EvidenceOrigin {
     /// Construct a validated description of the evidence source.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn new(
         kind: impl Into<String>,
         issuer: impl Into<String>,
@@ -208,6 +215,10 @@ impl EvidenceOrigin {
     }
 
     /// Revalidate the representation, including values from deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         validate_identifier(&self.kind, "origin kind")?;
         validate_identifier(&self.issuer, "origin issuer")?;
@@ -259,6 +270,10 @@ impl CapabilityEvidence {
     /// Duplicate records can be inserted into [`CapabilityEvidenceSet`]
     /// idempotently. Different origins remain distinct records so contradictory
     /// claims are not silently overwritten.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn new(
         capability: CapabilityId,
         subject: EvidenceSubject,
@@ -282,13 +297,13 @@ impl CapabilityEvidence {
 
     /// Return the semantic capability identity.
     #[must_use]
-    pub fn capability(&self) -> &CapabilityId {
+    pub const fn capability(&self) -> &CapabilityId {
         &self.capability
     }
 
     /// Return the scope to which the claim applies.
     #[must_use]
-    pub fn subject(&self) -> &EvidenceSubject {
+    pub const fn subject(&self) -> &EvidenceSubject {
         &self.subject
     }
 
@@ -306,15 +321,13 @@ impl CapabilityEvidence {
 
     /// Return properties in deterministic key order.
     #[must_use]
-    pub fn properties(
-        &self,
-    ) -> &std::collections::BTreeMap<String, CapabilityPropertyValue> {
+    pub const fn properties(&self) -> &std::collections::BTreeMap<String, CapabilityPropertyValue> {
         &self.properties
     }
 
     /// Return the descriptive evidence origin.
     #[must_use]
-    pub fn origin(&self) -> &EvidenceOrigin {
+    pub const fn origin(&self) -> &EvidenceOrigin {
         &self.origin
     }
 
@@ -322,6 +335,10 @@ impl CapabilityEvidence {
     ///
     /// Call this after deserialization or when values came from an untrusted
     /// boundary that did not use the constructor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] in these cases: a property value failed canonical semantic-model validation; or when `validate` or `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         self.origin.validate()?;
 
@@ -350,13 +367,9 @@ impl CapabilityEvidence {
         }
 
         match self.status {
-            CapabilityEvidenceStatus::Unsupported => {
-                EvidenceEvaluation::NotSatisfied
-            }
+            CapabilityEvidenceStatus::Unsupported => EvidenceEvaluation::NotSatisfied,
             CapabilityEvidenceStatus::Unknown => EvidenceEvaluation::Indeterminate,
-            CapabilityEvidenceStatus::Supported => {
-                self.evaluate_supported_requirement(requirement)
-            }
+            CapabilityEvidenceStatus::Supported => self.evaluate_supported_requirement(requirement),
         }
     }
 
@@ -474,6 +487,10 @@ impl CapabilityEvidenceSet {
     ///
     /// Returns `true` if the set changed. An exact duplicate is a successful,
     /// idempotent insertion and returns `false`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn insert(
         &mut self,
         evidence: CapabilityEvidence,
@@ -485,10 +502,11 @@ impl CapabilityEvidenceSet {
     /// Extend the set transactionally.
     ///
     /// If any record is invalid, the original set remains unchanged.
-    pub fn extend<I>(
-        &mut self,
-        evidence: I,
-    ) -> Result<(), CapabilityEvidenceError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
+    pub fn extend<I>(&mut self, evidence: I) -> Result<(), CapabilityEvidenceError>
     where
         I: IntoIterator<Item = CapabilityEvidence>,
     {
@@ -509,9 +527,9 @@ impl CapabilityEvidenceSet {
         subject: &'a EvidenceSubject,
         capability: &'a CapabilityId,
     ) -> impl Iterator<Item = &'a CapabilityEvidence> + 'a {
-        self.records.iter().filter(move |record| {
-            record.subject() == subject && record.capability() == capability
-        })
+        self.records
+            .iter()
+            .filter(move |record| record.subject() == subject && record.capability() == capability)
     }
 
     /// Evaluate a requirement using all evidence in one scope.
@@ -567,8 +585,7 @@ impl CapabilityEvidenceSet {
                     return CapabilityEvidenceResult::Satisfied;
                 }
                 EvidenceEvaluation::Indeterminate => indeterminate = true,
-                EvidenceEvaluation::NotSatisfied => {}
-                EvidenceEvaluation::NotApplicable => {}
+                EvidenceEvaluation::NotSatisfied | EvidenceEvaluation::NotApplicable => {}
             }
         }
 
@@ -582,6 +599,10 @@ impl CapabilityEvidenceSet {
     }
 
     /// Revalidate every record, including values obtained through deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`CapabilityEvidenceError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), CapabilityEvidenceError> {
         for record in &self.records {
             record.validate()?;
@@ -653,13 +674,11 @@ mod tests {
     }
 
     fn subject() -> EvidenceSubject {
-        EvidenceSubject::new("test-target-profile")
-            .expect("test subject should be valid")
+        EvidenceSubject::new("test-target-profile").expect("test subject should be valid")
     }
 
     fn origin(issuer: &str) -> EvidenceOrigin {
-        EvidenceOrigin::new("test.fixture", issuer, None)
-            .expect("test origin should be valid")
+        EvidenceOrigin::new("test.fixture", issuer, None).expect("test origin should be valid")
     }
 
     fn supported(version: Option<CapabilityVersion>) -> CapabilityEvidence {
@@ -674,9 +693,7 @@ mod tests {
         .expect("test evidence should be valid")
     }
 
-    fn requirement(
-        version: CapabilityVersionConstraint,
-    ) -> CapabilityRequirement {
+    fn requirement(version: CapabilityVersionConstraint) -> CapabilityRequirement {
         CapabilityRequirement::with_version(capability(), version)
     }
 
@@ -779,10 +796,7 @@ mod tests {
         .expect("evidence should be valid");
 
         assert_eq!(
-            evidence.evaluate(
-                &subject(),
-                &requirement(CapabilityVersionConstraint::Any)
-            ),
+            evidence.evaluate(&subject(), &requirement(CapabilityVersionConstraint::Any)),
             EvidenceEvaluation::NotSatisfied
         );
     }
@@ -790,14 +804,10 @@ mod tests {
     #[test]
     fn evidence_for_another_subject_is_not_applicable() {
         let evidence = supported(None);
-        let other = EvidenceSubject::new("another-profile")
-            .expect("other subject should be valid");
+        let other = EvidenceSubject::new("another-profile").expect("other subject should be valid");
 
         assert_eq!(
-            evidence.evaluate(
-                &other,
-                &requirement(CapabilityVersionConstraint::Any)
-            ),
+            evidence.evaluate(&other, &requirement(CapabilityVersionConstraint::Any)),
             EvidenceEvaluation::NotApplicable
         );
     }
@@ -833,10 +843,7 @@ mod tests {
             .expect("unsupported record should insert");
 
         assert_eq!(
-            set.evaluate(
-                &subject(),
-                &requirement(CapabilityVersionConstraint::Any)
-            ),
+            set.evaluate(&subject(), &requirement(CapabilityVersionConstraint::Any)),
             CapabilityEvidenceResult::ConflictingEvidence
         );
     }
@@ -846,10 +853,7 @@ mod tests {
         let set = CapabilityEvidenceSet::new();
 
         assert_eq!(
-            set.evaluate(
-                &subject(),
-                &requirement(CapabilityVersionConstraint::Any)
-            ),
+            set.evaluate(&subject(), &requirement(CapabilityVersionConstraint::Any)),
             CapabilityEvidenceResult::NoEvidence
         );
     }
@@ -870,10 +874,7 @@ mod tests {
         set.insert(record).expect("insert should succeed");
 
         assert_eq!(
-            set.evaluate(
-                &subject(),
-                &requirement(CapabilityVersionConstraint::Any)
-            ),
+            set.evaluate(&subject(), &requirement(CapabilityVersionConstraint::Any)),
             CapabilityEvidenceResult::Indeterminate
         );
     }

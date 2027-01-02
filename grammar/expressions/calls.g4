@@ -888,9 +888,9 @@ callSuffix
  */
 callTypeArguments
     : DOUBLE_COLON
-      LESS_THAN
+      LESS
       callTypeArgumentList
-      GREATER_THAN
+      GREATER
     ;
 
 

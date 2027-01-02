@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -134,11 +133,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::jit::engine::{
-    CompiledJitArtifact,
-    JitCacheKey,
-    JitCodeCache,
-};
+use crate::zur::jit::engine::{CompiledJitArtifact, JitCacheKey, JitCodeCache};
 
 // =============================================================================
 // COMPONENT IDENTITY
@@ -212,20 +207,14 @@ impl JitCodeCacheConfig {
     ///
     /// This is an operational budget, not a semantic or hardware limit.
     #[must_use]
-    pub const fn with_max_entries(
-        mut self,
-        max_entries: Option<NonZeroUsize>,
-    ) -> Self {
+    pub const fn with_max_entries(mut self, max_entries: Option<NonZeroUsize>) -> Self {
         self.max_entries = max_entries;
         self
     }
 
     /// Sets the behavior when the entry-count budget is exhausted.
     #[must_use]
-    pub const fn with_eviction_policy(
-        mut self,
-        eviction_policy: CacheEvictionPolicy,
-    ) -> Self {
+    pub const fn with_eviction_policy(mut self, eviction_policy: CacheEvictionPolicy) -> Self {
         self.eviction_policy = eviction_policy;
         self
     }
@@ -247,9 +236,7 @@ impl JitCodeCacheConfig {
     /// The type prevents a zero entry-count budget from being represented.
     /// No additional arbitrary limits are imposed.
     pub fn validate(self) -> ZurResult<()> {
-        if self.max_entries.is_some()
-            && self.eviction_policy == CacheEvictionPolicy::RejectNew
-        {
+        if self.max_entries.is_some() && self.eviction_policy == CacheEvictionPolicy::RejectNew {
             // This combination is valid. It is intentionally not rejected:
             // it provides a bounded cache that refuses new entries when full.
         }
@@ -325,10 +312,7 @@ struct CacheEntry {
 }
 
 impl fmt::Debug for CacheEntry {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("CacheEntry")
             .field("artifact", &self.artifact)
@@ -397,9 +381,7 @@ impl CacheState {
         ordered.extend(
             self.entries
                 .iter()
-                .map(|(key, entry)| {
-                    (key.clone(), entry.last_used)
-                }),
+                .map(|(key, entry)| (key.clone(), entry.last_used)),
         );
 
         ordered.sort_unstable_by_key(|(_, stamp)| *stamp);
@@ -456,10 +438,7 @@ pub struct InMemoryJitCodeCache {
 }
 
 impl fmt::Debug for InMemoryJitCodeCache {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let statistics = self.statistics().ok();
 
         formatter
@@ -472,9 +451,7 @@ impl fmt::Debug for InMemoryJitCodeCache {
 
 impl InMemoryJitCodeCache {
     /// Constructs an in-memory cache with the supplied configuration.
-    pub fn new(
-        configuration: JitCodeCacheConfig,
-    ) -> ZurResult<Self> {
+    pub fn new(configuration: JitCodeCacheConfig) -> ZurResult<Self> {
         configuration.validate()?;
 
         Ok(Self {
@@ -510,10 +487,7 @@ impl InMemoryJitCodeCache {
     /// Returns whether an entry currently exists for the supplied key.
     ///
     /// This diagnostic query does not update the entry's LRU position.
-    pub fn contains_key(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<bool> {
+    pub fn contains_key(&self, key: &JitCacheKey) -> ZurResult<bool> {
         let state = self.lock_state("contains_key")?;
         Ok(state.entries.contains_key(key))
     }
@@ -532,9 +506,7 @@ impl InMemoryJitCodeCache {
 
         state.entries.clear();
 
-        state.invalidations = state
-            .invalidations
-            .saturating_add(removed as u128);
+        state.invalidations = state.invalidations.saturating_add(removed as u128);
 
         Ok(removed)
     }
@@ -544,16 +516,11 @@ impl InMemoryJitCodeCache {
     /// A poisoned mutex is reported as an operational failure. The cache
     /// does not silently assume that invariants survived an interrupted
     /// mutation.
-    fn lock_state(
-        &self,
-        operation: &'static str,
-    ) -> ZurResult<MutexGuard<'_, CacheState>> {
+    fn lock_state(&self, operation: &'static str) -> ZurResult<MutexGuard<'_, CacheState>> {
         self.state.lock().map_err(|_| {
-            ZurError::internal(
-                "JIT code-cache state lock is poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation(operation)
+            ZurError::internal("JIT code-cache state lock is poisoned")
+                .with_component(COMPONENT)
+                .with_operation(operation)
         })
     }
 
@@ -563,13 +530,11 @@ impl InMemoryJitCodeCache {
         artifact: &dyn CompiledJitArtifact,
     ) -> ZurResult<()> {
         if artifact.cache_key() != key {
-            return Err(
-                ZurError::compatibility(
-                    "JIT artifact cache identity does not match insertion key",
-                )
-                .with_component(COMPONENT)
-                .with_operation("insert_if_absent"),
-            );
+            return Err(ZurError::compatibility(
+                "JIT artifact cache identity does not match insertion key",
+            )
+            .with_component(COMPONENT)
+            .with_operation("insert_if_absent"));
         }
 
         Ok(())
@@ -579,10 +544,7 @@ impl InMemoryJitCodeCache {
     ///
     /// The caller must already hold the cache lock and must have reserved
     /// the required HashMap capacity before invoking this method.
-    fn make_room(
-        &self,
-        state: &mut CacheState,
-    ) -> ZurResult<()> {
+    fn make_room(&self, state: &mut CacheState) -> ZurResult<()> {
         let Some(max_entries) = self.configuration.max_entries() else {
             return Ok(());
         };
@@ -592,26 +554,20 @@ impl InMemoryJitCodeCache {
         }
 
         match self.configuration.eviction_policy() {
-            CacheEvictionPolicy::RejectNew => {
-                Err(
-                    ZurError::budget_exhausted(
-                        "JIT code-cache entry budget is exhausted",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("insert_if_absent"),
-                )
-            }
+            CacheEvictionPolicy::RejectNew => Err(ZurError::budget_exhausted(
+                "JIT code-cache entry budget is exhausted",
+            )
+            .with_component(COMPONENT)
+            .with_operation("insert_if_absent")),
 
             CacheEvictionPolicy::LeastRecentlyUsed => {
-                let key = state
-                    .least_recently_used_key()
-                    .ok_or_else(|| {
-                        ZurError::internal(
-                            "cache capacity is exhausted but no eviction candidate exists",
-                        )
-                        .with_component(COMPONENT)
-                        .with_operation("make_room")
-                    })?;
+                let key = state.least_recently_used_key().ok_or_else(|| {
+                    ZurError::internal(
+                        "cache capacity is exhausted but no eviction candidate exists",
+                    )
+                    .with_component(COMPONENT)
+                    .with_operation("make_room")
+                })?;
 
                 state.entries.remove(&key);
 
@@ -635,10 +591,7 @@ impl JitCodeCache for InMemoryJitCodeCache {
     ///
     /// The returned artifact is not implicitly considered verified.
     /// The JIT engine remains responsible for verification.
-    fn get(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>> {
+    fn get(&self, key: &JitCacheKey) -> ZurResult<Option<Arc<dyn CompiledJitArtifact>>> {
         let mut state = self.lock_state("get")?;
 
         let stamp = state.next_stamp()?;
@@ -676,10 +629,7 @@ impl JitCodeCache for InMemoryJitCodeCache {
         key: &JitCacheKey,
         artifact: Arc<dyn CompiledJitArtifact>,
     ) -> ZurResult<Arc<dyn CompiledJitArtifact>> {
-        Self::validate_artifact_key(
-            key,
-            artifact.as_ref(),
-        )?;
+        Self::validate_artifact_key(key, artifact.as_ref())?;
 
         let mut state = self.lock_state("insert_if_absent")?;
 
@@ -699,15 +649,10 @@ impl JitCodeCache for InMemoryJitCodeCache {
 
         // Reserve before eviction. If allocation cannot be reserved,
         // existing cache contents remain unchanged.
-        state
-            .entries
-            .try_reserve(1)
-            .map_err(|error| {
-                cache_resource_error(
-                    "unable to reserve storage for a JIT cache entry",
-                )
+        state.entries.try_reserve(1).map_err(|error| {
+            cache_resource_error("unable to reserve storage for a JIT cache entry")
                 .with_source(error)
-            })?;
+        })?;
 
         self.make_room(&mut state)?;
 
@@ -734,17 +679,13 @@ impl JitCodeCache for InMemoryJitCodeCache {
     ///
     /// An artifact already returned to another component remains alive
     /// while that component retains its own reference.
-    fn invalidate(
-        &self,
-        key: &JitCacheKey,
-    ) -> ZurResult<bool> {
+    fn invalidate(&self, key: &JitCacheKey) -> ZurResult<bool> {
         let mut state = self.lock_state("invalidate")?;
 
         let removed = state.entries.remove(key).is_some();
 
         if removed {
-            state.invalidations =
-                state.invalidations.saturating_add(1);
+            state.invalidations = state.invalidations.saturating_add(1);
         }
 
         Ok(removed)
@@ -756,9 +697,7 @@ impl JitCodeCache for InMemoryJitCodeCache {
 // =============================================================================
 
 /// Creates a structured cache-storage resource error.
-fn cache_resource_error(
-    message: &'static str,
-) -> ZurError {
+fn cache_resource_error(message: &'static str) -> ZurError {
     ZurError::resource_unavailable(message)
         .with_component(COMPONENT)
         .with_operation("cache_storage")
@@ -772,10 +711,7 @@ fn cache_resource_error(
 mod tests {
     use super::*;
 
-    use crate::zur::jit::engine::{
-        CompiledJitArtifact,
-        JitCacheKey,
-    };
+    use crate::zur::jit::engine::{CompiledJitArtifact, JitCacheKey};
 
     use std::sync::Arc;
     use std::thread;
@@ -791,10 +727,7 @@ mod tests {
     }
 
     impl TestArtifact {
-        fn new(
-            key: JitCacheKey,
-            marker: &str,
-        ) -> Self {
+        fn new(key: JitCacheKey, marker: &str) -> Self {
             Self {
                 key,
                 domain: "zamani.classical".to_owned(),
@@ -832,10 +765,7 @@ mod tests {
         JitCacheKey::new(value).expect("valid test cache key")
     }
 
-    fn artifact(
-        cache_key: JitCacheKey,
-        marker: &str,
-    ) -> Arc<dyn CompiledJitArtifact> {
+    fn artifact(cache_key: JitCacheKey, marker: &str) -> Arc<dyn CompiledJitArtifact> {
         Arc::new(TestArtifact::new(cache_key, marker))
     }
 
@@ -862,16 +792,10 @@ mod tests {
         let cache = unbounded_cache();
         let cache_key = key("compiler.fingerprint.one");
 
-        let compiled = artifact(
-            cache_key.clone(),
-            "first",
-        );
+        let compiled = artifact(cache_key.clone(), "first");
 
         let inserted = cache
-            .insert_if_absent(
-                &cache_key,
-                Arc::clone(&compiled),
-            )
+            .insert_if_absent(&cache_key, Arc::clone(&compiled))
             .expect("insertion succeeds");
 
         assert!(Arc::ptr_eq(&compiled, &inserted));
@@ -888,12 +812,10 @@ mod tests {
     fn missing_key_returns_none() {
         let cache = unbounded_cache();
 
-        assert!(
-            cache
-                .get(&key("compiler.missing"))
-                .expect("lookup succeeds")
-                .is_none()
-        );
+        assert!(cache
+            .get(&key("compiler.missing"))
+            .expect("lookup succeeds")
+            .is_none());
     }
 
     #[test]
@@ -901,28 +823,16 @@ mod tests {
         let cache = unbounded_cache();
         let cache_key = key("compiler.shared");
 
-        let first = artifact(
-            cache_key.clone(),
-            "first",
-        );
+        let first = artifact(cache_key.clone(), "first");
 
-        let second = artifact(
-            cache_key.clone(),
-            "second",
-        );
+        let second = artifact(cache_key.clone(), "second");
 
         let published_first = cache
-            .insert_if_absent(
-                &cache_key,
-                Arc::clone(&first),
-            )
+            .insert_if_absent(&cache_key, Arc::clone(&first))
             .expect("first publication succeeds");
 
         let published_second = cache
-            .insert_if_absent(
-                &cache_key,
-                Arc::clone(&second),
-            )
+            .insert_if_absent(&cache_key, Arc::clone(&second))
             .expect("existing publication is returned");
 
         assert!(Arc::ptr_eq(&first, &published_first));
@@ -938,24 +848,13 @@ mod tests {
 
         let insertion_key = key("compiler.expected");
 
-        let wrong_artifact = artifact(
-            key("compiler.different"),
-            "wrong",
-        );
+        let wrong_artifact = artifact(key("compiler.different"), "wrong");
 
-        assert!(
-            cache
-                .insert_if_absent(
-                    &insertion_key,
-                    wrong_artifact,
-                )
-                .is_err()
-        );
+        assert!(cache
+            .insert_if_absent(&insertion_key, wrong_artifact,)
+            .is_err());
 
-        assert_eq!(
-            cache.statistics().unwrap().entries(),
-            0
-        );
+        assert_eq!(cache.statistics().unwrap().entries(), 0);
     }
 
     #[test]
@@ -964,22 +863,14 @@ mod tests {
         let cache_key = key("compiler.invalidate");
 
         cache
-            .insert_if_absent(
-                &cache_key,
-                artifact(cache_key.clone(), "value"),
-            )
+            .insert_if_absent(&cache_key, artifact(cache_key.clone(), "value"))
             .unwrap();
 
         assert!(cache.invalidate(&cache_key).unwrap());
 
         assert!(!cache.invalidate(&cache_key).unwrap());
 
-        assert!(
-            cache
-                .get(&cache_key)
-                .unwrap()
-                .is_none()
-        );
+        assert!(cache.get(&cache_key).unwrap().is_none());
     }
 
     #[test]
@@ -987,16 +878,10 @@ mod tests {
         let cache = unbounded_cache();
         let cache_key = key("compiler.external-reference");
 
-        let compiled = artifact(
-            cache_key.clone(),
-            "retained",
-        );
+        let compiled = artifact(cache_key.clone(), "retained");
 
         cache
-            .insert_if_absent(
-                &cache_key,
-                Arc::clone(&compiled),
-            )
+            .insert_if_absent(&cache_key, Arc::clone(&compiled))
             .unwrap();
 
         assert!(cache.invalidate(&cache_key).unwrap());
@@ -1007,33 +892,20 @@ mod tests {
 
     #[test]
     fn bounded_cache_rejects_new_entries_when_configured() {
-        let configuration =
-            JitCodeCacheConfig::new()
-                .with_max_entries(
-                    NonZeroUsize::new(1),
-                )
-                .with_eviction_policy(
-                    CacheEvictionPolicy::RejectNew,
-                );
+        let configuration = JitCodeCacheConfig::new()
+            .with_max_entries(NonZeroUsize::new(1))
+            .with_eviction_policy(CacheEvictionPolicy::RejectNew);
 
-        let cache =
-            InMemoryJitCodeCache::new(configuration)
-                .unwrap();
+        let cache = InMemoryJitCodeCache::new(configuration).unwrap();
 
         let first_key = key("compiler.first");
         let second_key = key("compiler.second");
 
         cache
-            .insert_if_absent(
-                &first_key,
-                artifact(first_key.clone(), "first"),
-            )
+            .insert_if_absent(&first_key, artifact(first_key.clone(), "first"))
             .unwrap();
 
-        let result = cache.insert_if_absent(
-            &second_key,
-            artifact(second_key.clone(), "second"),
-        );
+        let result = cache.insert_if_absent(&second_key, artifact(second_key.clone(), "second"));
 
         assert!(result.is_err());
 
@@ -1044,45 +916,29 @@ mod tests {
 
     #[test]
     fn bounded_cache_evicts_least_recently_used_entry() {
-        let configuration =
-            JitCodeCacheConfig::new()
-                .with_max_entries(
-                    NonZeroUsize::new(2),
-                )
-                .with_eviction_policy(
-                    CacheEvictionPolicy::LeastRecentlyUsed,
-                );
+        let configuration = JitCodeCacheConfig::new()
+            .with_max_entries(NonZeroUsize::new(2))
+            .with_eviction_policy(CacheEvictionPolicy::LeastRecentlyUsed);
 
-        let cache =
-            InMemoryJitCodeCache::new(configuration)
-                .unwrap();
+        let cache = InMemoryJitCodeCache::new(configuration).unwrap();
 
         let first_key = key("compiler.first");
         let second_key = key("compiler.second");
         let third_key = key("compiler.third");
 
         cache
-            .insert_if_absent(
-                &first_key,
-                artifact(first_key.clone(), "first"),
-            )
+            .insert_if_absent(&first_key, artifact(first_key.clone(), "first"))
             .unwrap();
 
         cache
-            .insert_if_absent(
-                &second_key,
-                artifact(second_key.clone(), "second"),
-            )
+            .insert_if_absent(&second_key, artifact(second_key.clone(), "second"))
             .unwrap();
 
         // Make the first entry more recently used.
         cache.get(&first_key).unwrap();
 
         cache
-            .insert_if_absent(
-                &third_key,
-                artifact(third_key.clone(), "third"),
-            )
+            .insert_if_absent(&third_key, artifact(third_key.clone(), "third"))
             .unwrap();
 
         assert!(cache.contains_key(&first_key).unwrap());
@@ -1091,37 +947,24 @@ mod tests {
 
         assert!(cache.contains_key(&third_key).unwrap());
 
-        assert_eq!(
-            cache.statistics().unwrap().evictions(),
-            1
-        );
+        assert_eq!(cache.statistics().unwrap().evictions(), 1);
     }
 
     #[test]
     fn clear_removes_all_entries() {
         let cache = unbounded_cache();
 
-        for name in [
-            "compiler.one",
-            "compiler.two",
-            "compiler.three",
-        ] {
+        for name in ["compiler.one", "compiler.two", "compiler.three"] {
             let cache_key = key(name);
 
             cache
-                .insert_if_absent(
-                    &cache_key,
-                    artifact(cache_key.clone(), name),
-                )
+                .insert_if_absent(&cache_key, artifact(cache_key.clone(), name))
                 .unwrap();
         }
 
         assert_eq!(cache.clear().unwrap(), 3);
 
-        assert_eq!(
-            cache.statistics().unwrap().entries(),
-            0
-        );
+        assert_eq!(cache.statistics().unwrap().entries(), 0);
     }
 
     #[test]
@@ -1132,10 +975,7 @@ mod tests {
         cache.get(&cache_key).unwrap();
 
         cache
-            .insert_if_absent(
-                &cache_key,
-                artifact(cache_key.clone(), "value"),
-            )
+            .insert_if_absent(&cache_key, artifact(cache_key.clone(), "value"))
             .unwrap();
 
         cache.get(&cache_key).unwrap();
@@ -1168,16 +1008,10 @@ mod tests {
             let cache_key = cache_key.clone();
 
             handles.push(thread::spawn(move || {
-                let candidate = artifact(
-                    cache_key.clone(),
-                    &format!("worker-{worker}"),
-                );
+                let candidate = artifact(cache_key.clone(), &format!("worker-{worker}"));
 
                 cache
-                    .insert_if_absent(
-                        &cache_key,
-                        candidate,
-                    )
+                    .insert_if_absent(&cache_key, candidate)
                     .expect("publication succeeds")
             }));
         }
@@ -1192,16 +1026,11 @@ mod tests {
             .unwrap()
             .expect("canonical entry exists");
 
-        assert!(
-            published
-                .iter()
-                .all(|candidate| Arc::ptr_eq(candidate, &canonical))
-        );
+        assert!(published
+            .iter()
+            .all(|candidate| Arc::ptr_eq(candidate, &canonical)));
 
-        assert_eq!(
-            cache.statistics().unwrap().entries(),
-            1
-        );
+        assert_eq!(cache.statistics().unwrap().entries(), 1);
     }
 
     #[test]
@@ -1210,10 +1039,7 @@ mod tests {
         let cache_key = key("compiler.idempotent");
 
         cache
-            .insert_if_absent(
-                &cache_key,
-                artifact(cache_key.clone(), "value"),
-            )
+            .insert_if_absent(&cache_key, artifact(cache_key.clone(), "value"))
             .unwrap();
 
         assert!(cache.invalidate(&cache_key).unwrap());

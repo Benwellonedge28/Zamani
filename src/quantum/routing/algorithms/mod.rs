@@ -350,6 +350,10 @@ pub trait RoutingAlgorithm {
     ///
     /// The returned result contains the routed representation, mapping
     /// information and routing metrics defined by `result.rs`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] when the input violates this function's preconditions.
     fn route(
         &self,
         input: &RoutingInput,
@@ -382,6 +386,10 @@ pub trait RoutingAlgorithm {
 /// This metadata allows `router.rs` to select an algorithm without knowing
 /// implementation internals.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct RoutingAlgorithmCapabilities {
     /// Supports one- and two-qubit routing.
     pub supports_two_qubit: bool,
@@ -535,6 +543,7 @@ pub enum BuiltinRoutingAlgorithm {
 
 impl BuiltinRoutingAlgorithm {
     /// Returns the stable machine-readable identifier.
+    #[must_use]
     pub const fn name(self) -> &'static str {
         match self {
             Self::Basic => "basic",
@@ -547,6 +556,7 @@ impl BuiltinRoutingAlgorithm {
     }
 
     /// Returns the capabilities expected from this built-in algorithm.
+    #[must_use]
     pub const fn capabilities(self) -> RoutingAlgorithmCapabilities {
         match self {
             Self::Basic => RoutingAlgorithmCapabilities::BASIC,

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -191,16 +190,10 @@ use std::sync::Arc;
 use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::jit::engine::{
-    JitCacheKey,
-    JitCompilationReason,
-    JitCompilationRequest,
-    JitCompilationUnit,
+    JitCacheKey, JitCompilationReason, JitCompilationRequest, JitCompilationUnit,
 };
 
-use crate::zur::jit::hotness::{
-    HotnessDecision,
-    HotnessStatus,
-};
+use crate::zur::jit::hotness::{HotnessDecision, HotnessStatus};
 
 // =============================================================================
 // API VERSION
@@ -243,20 +236,15 @@ fn contract_error(message: impl Into<String>) -> ZurError {
 /// the subsystem that supplies it.
 ///
 /// This function validates representation only.
-fn validate_identity(
-    value: &str,
-    description: &str,
-) -> ZurResult<()> {
+fn validate_identity(value: &str, description: &str) -> ZurResult<()> {
     if value.is_empty() {
-        return Err(validation_error(
-            format!("{description} must not be empty"),
-        ));
+        return Err(validation_error(format!("{description} must not be empty")));
     }
 
     if value.trim() != value {
-        return Err(validation_error(
-            format!("{description} contains surrounding whitespace"),
-        ));
+        return Err(validation_error(format!(
+            "{description} contains surrounding whitespace"
+        )));
     }
 
     Ok(())
@@ -343,20 +331,11 @@ pub struct SpecializationCandidate {
 }
 
 impl fmt::Debug for SpecializationCandidate {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("SpecializationCandidate")
-            .field(
-                "unit_identity",
-                &self.unit.stable_identity(),
-            )
-            .field(
-                "domain_identity",
-                &self.unit.domain_identity(),
-            )
+            .field("unit_identity", &self.unit.stable_identity())
+            .field("domain_identity", &self.unit.domain_identity())
             .field(
                 "compiler_contract_version",
                 &self.unit.compiler_contract_version(),
@@ -392,15 +371,9 @@ impl SpecializationCandidate {
         hotness: HotnessDecision,
         evidence: Arc<dyn SpecializationEvidence>,
     ) -> ZurResult<Self> {
-        validate_identity(
-            unit.stable_identity(),
-            "compilation-unit identity",
-        )?;
+        validate_identity(unit.stable_identity(), "compilation-unit identity")?;
 
-        validate_identity(
-            unit.domain_identity(),
-            "computational-domain identity",
-        )?;
+        validate_identity(unit.domain_identity(), "computational-domain identity")?;
 
         validate_identity(
             unit.compiler_contract_version(),
@@ -653,10 +626,7 @@ pub struct PreparedSpecialization {
 }
 
 impl fmt::Debug for PreparedSpecialization {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("PreparedSpecialization")
             .field("request", &self.request)
@@ -708,11 +678,7 @@ impl PreparedSpecialization {
         Arc<dyn SpecializationCertificate>,
         JitCacheKey,
     ) {
-        (
-            self.request,
-            self.certificate,
-            self.baseline_key,
-        )
+        (self.request, self.certificate, self.baseline_key)
     }
 }
 
@@ -733,10 +699,7 @@ pub struct SpecializationCoordinator {
 }
 
 impl fmt::Debug for SpecializationCoordinator {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("SpecializationCoordinator")
             .field("authority", &self.authority)
@@ -752,9 +715,7 @@ impl SpecializationCoordinator {
     /// Specialization must not proceed merely because a caller
     /// requests it.
     #[must_use]
-    pub fn new(
-        authority: Arc<dyn SpecializationAuthority>,
-    ) -> Self {
+    pub fn new(authority: Arc<dyn SpecializationAuthority>) -> Self {
         Self { authority }
     }
 
@@ -775,16 +736,10 @@ impl SpecializationCoordinator {
     ///
     /// No compilation, cache insertion, resource reservation,
     /// or execution occurs in this method.
-    pub fn prepare(
-        &self,
-        candidate: SpecializationCandidate,
-    ) -> ZurResult<PreparedSpecialization> {
+    pub fn prepare(&self, candidate: SpecializationCandidate) -> ZurResult<PreparedSpecialization> {
         let certificate = self.authority.validate(&candidate)?;
 
-        Self::validate_certificate(
-            &candidate,
-            certificate.as_ref(),
-        )?;
+        Self::validate_certificate(&candidate, certificate.as_ref())?;
 
         let request = JitCompilationRequest::new(
             Arc::clone(&candidate.unit),
@@ -819,25 +774,19 @@ impl SpecializationCoordinator {
             ));
         }
 
-        if certificate.compilation_unit_identity()
-            != candidate.unit.stable_identity()
-        {
+        if certificate.compilation_unit_identity() != candidate.unit.stable_identity() {
             return Err(compatibility_error(
                 "specialization certificate refers to another compilation unit",
             ));
         }
 
-        if certificate.domain_identity()
-            != candidate.unit.domain_identity()
-        {
+        if certificate.domain_identity() != candidate.unit.domain_identity() {
             return Err(compatibility_error(
                 "specialization certificate has a different computational domain",
             ));
         }
 
-        if certificate.compiler_contract_version()
-            != candidate.unit.compiler_contract_version()
-        {
+        if certificate.compiler_contract_version() != candidate.unit.compiler_contract_version() {
             return Err(compatibility_error(
                 "specialization certificate has a different compiler contract version",
             ));
@@ -845,49 +794,37 @@ impl SpecializationCoordinator {
 
         let evidence = candidate.evidence.as_ref();
 
-        if certificate.evidence_identity()
-            != evidence.evidence_identity()
-        {
+        if certificate.evidence_identity() != evidence.evidence_identity() {
             return Err(compatibility_error(
                 "specialization certificate does not bind the supplied evidence",
             ));
         }
 
-        if certificate.assumption_fingerprint()
-            != evidence.assumption_fingerprint()
-        {
+        if certificate.assumption_fingerprint() != evidence.assumption_fingerprint() {
             return Err(compatibility_error(
                 "specialization certificate has different assumptions",
             ));
         }
 
-        if certificate.capability_evidence_identity()
-            != evidence.capability_evidence_identity()
-        {
+        if certificate.capability_evidence_identity() != evidence.capability_evidence_identity() {
             return Err(compatibility_error(
                 "specialization certificate has different capability evidence",
             ));
         }
 
-        if certificate.target_compatibility_identity()
-            != evidence.target_compatibility_identity()
-        {
+        if certificate.target_compatibility_identity() != evidence.target_compatibility_identity() {
             return Err(compatibility_error(
                 "specialization certificate has different target compatibility evidence",
             ));
         }
 
-        if certificate.semantic_contract_identity()
-            != evidence.semantic_contract_identity()
-        {
+        if certificate.semantic_contract_identity() != evidence.semantic_contract_identity() {
             return Err(compatibility_error(
                 "specialization certificate has a different semantic contract",
             ));
         }
 
-        if certificate.compiler_pipeline_identity()
-            != evidence.compiler_pipeline_identity()
-        {
+        if certificate.compiler_pipeline_identity() != evidence.compiler_pipeline_identity() {
             return Err(compatibility_error(
                 "specialization certificate has a different compiler pipeline",
             ));
@@ -904,9 +841,7 @@ impl SpecializationCoordinator {
         )?;
 
         if !certificate.semantic_preservation_verified() {
-            return Err(contract_error(
-                "semantic preservation was not verified",
-            ));
+            return Err(contract_error("semantic preservation was not verified"));
         }
 
         if !certificate.assumptions_guarded() {
@@ -947,15 +882,9 @@ mod tests {
 
     use std::num::NonZeroU128;
 
-    use crate::zur::jit::hotness::{
-        HotnessPolicy,
-        HotnessTracker,
-    };
+    use crate::zur::jit::hotness::{HotnessPolicy, HotnessTracker};
 
-    use crate::zur::jit::profiling::{
-        JitInvocationOutcome,
-        JitProfileCollector,
-    };
+    use crate::zur::jit::profiling::{JitInvocationOutcome, JitProfileCollector};
 
     #[derive(Debug)]
     struct TestCompilationUnit;
@@ -1099,8 +1028,7 @@ mod tests {
     }
 
     fn key(value: &str) -> JitCacheKey {
-        JitCacheKey::new(value)
-            .expect("test cache key must be valid")
+        JitCacheKey::new(value).expect("test cache key must be valid")
     }
 
     fn hotness_decision() -> HotnessDecision {
@@ -1108,46 +1036,28 @@ mod tests {
 
         let baseline_key = key("sha256:test.baseline");
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(
-                NonZeroU128::new(1)
-                    .expect("one is nonzero"),
-            ),
-        )
+        let tracker = HotnessTracker::new(HotnessPolicy::new(
+            NonZeroU128::new(1).expect("one is nonzero"),
+        ))
         .expect("valid hotness tracker");
 
         tracker
-            .observe(
-                &collector.snapshot()
-                    .expect("initial snapshot"),
-            )
+            .observe(&collector.snapshot().expect("initial snapshot"))
             .expect("initial baseline");
 
         let token = collector
-            .begin(
-                &baseline_key,
-                "zamani.classical",
-            )
+            .begin(&baseline_key, "zamani.classical")
             .expect("begin invocation");
 
         collector
-            .finish(
-                token,
-                JitInvocationOutcome::Succeeded,
-            )
+            .finish(token, JitInvocationOutcome::Succeeded)
             .expect("finish invocation");
 
         let decisions = tracker
-            .observe(
-                &collector.snapshot()
-                    .expect("updated snapshot"),
-            )
+            .observe(&collector.snapshot().expect("updated snapshot"))
             .expect("hotness evaluation");
 
-        decisions
-            .into_iter()
-            .next()
-            .expect("one hotness decision")
+        decisions.into_iter().next().expect("one hotness decision")
     }
 
     fn candidate() -> SpecializationCandidate {
@@ -1170,19 +1080,13 @@ mod tests {
     fn rejects_specialization_without_hotness_evidence() {
         let collector = JitProfileCollector::default();
 
-        let tracker = HotnessTracker::new(
-            HotnessPolicy::new(
-                NonZeroU128::new(1)
-                    .expect("one is nonzero"),
-            ),
-        )
+        let tracker = HotnessTracker::new(HotnessPolicy::new(
+            NonZeroU128::new(1).expect("one is nonzero"),
+        ))
         .expect("tracker");
 
         let decision = tracker
-            .observe(
-                &collector.snapshot()
-                    .expect("snapshot"),
-            )
+            .observe(&collector.snapshot().expect("snapshot"))
             .expect("observation");
 
         assert!(decision.is_empty());
@@ -1220,9 +1124,7 @@ mod tests {
 
     #[test]
     fn prepares_canonical_jit_specialization_request() {
-        let coordinator = SpecializationCoordinator::new(
-            Arc::new(TestAuthority),
-        );
+        let coordinator = SpecializationCoordinator::new(Arc::new(TestAuthority));
 
         let prepared = coordinator
             .prepare(candidate())
@@ -1238,17 +1140,12 @@ mod tests {
             "sha256:test.specialized",
         );
 
-        assert_eq!(
-            prepared.baseline_key().as_str(),
-            "sha256:test.baseline",
-        );
+        assert_eq!(prepared.baseline_key().as_str(), "sha256:test.baseline",);
     }
 
     #[test]
     fn certificate_remains_available_with_request() {
-        let coordinator = SpecializationCoordinator::new(
-            Arc::new(TestAuthority),
-        );
+        let coordinator = SpecializationCoordinator::new(Arc::new(TestAuthority));
 
         let prepared = coordinator
             .prepare(candidate())
@@ -1259,23 +1156,13 @@ mod tests {
             "test.specialization.authority",
         );
 
-        let (request, certificate, baseline_key) =
-            prepared.into_parts();
+        let (request, certificate, baseline_key) = prepared.into_parts();
 
-        assert_eq!(
-            request.reason(),
-            JitCompilationReason::Specialization,
-        );
+        assert_eq!(request.reason(), JitCompilationReason::Specialization,);
 
-        assert_eq!(
-            certificate.guard_set_identity(),
-            "test.guard.set",
-        );
+        assert_eq!(certificate.guard_set_identity(), "test.guard.set",);
 
-        assert_eq!(
-            baseline_key.as_str(),
-            "sha256:test.baseline",
-        );
+        assert_eq!(baseline_key.as_str(), "sha256:test.baseline",);
     }
 
     #[test]
@@ -1295,9 +1182,7 @@ mod tests {
             }
         }
 
-        let coordinator = SpecializationCoordinator::new(
-            Arc::new(IncorrectAuthority),
-        );
+        let coordinator = SpecializationCoordinator::new(Arc::new(IncorrectAuthority));
 
         assert!(coordinator.prepare(candidate()).is_err());
     }
@@ -1399,9 +1284,7 @@ mod tests {
             }
         }
 
-        let coordinator = SpecializationCoordinator::new(
-            Arc::new(InvalidAuthority),
-        );
+        let coordinator = SpecializationCoordinator::new(Arc::new(InvalidAuthority));
 
         assert!(coordinator.prepare(candidate()).is_err());
     }

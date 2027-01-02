@@ -316,7 +316,7 @@
  * Example:
  *
  *     /quantum/*
- *     /hardware/*/capability
+ *     /hardware/* /capability
  *
  * The wildcard is syntax only.
  *
@@ -639,7 +639,7 @@
  *
  *     *
  *     foo/*
- *     /foo/*/bar
+ *     /foo/* /bar
  *
  * Negative tests MUST include:
  *
@@ -949,7 +949,7 @@ qualifiedPath
  *
  *     *
  *     foo/*
- *     /foo/*/bar
+ *     /foo/* /bar
  *
  * STAR is reused from the canonical operator vocabulary.
  *

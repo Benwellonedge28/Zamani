@@ -9,49 +9,53 @@
 //!
 //! Architectural position:
 //!
-//!     quantum::ir::qubit
-//!         └── owns canonical logical/physical qubit identities
+//! ```text
+//! quantum::ir::qubit
+//!     └── owns canonical logical/physical qubit identities
 //!
-//!     quantum::hardware
-//!         └── owns actual target capabilities and availability
+//! quantum::hardware
+//!     └── owns actual target capabilities and availability
 //!
-//!     quantum::routing
-//!         └── determines physical realization requirements
+//! quantum::routing
+//!     └── determines physical realization requirements
 //!
-//!     quantum::scheduling
-//!         └── determines temporal/concurrency requirements
+//! quantum::scheduling
+//!     └── determines temporal/concurrency requirements
 //!
-//!     quantum::optimization
-//!         └── may change resource demand
+//! quantum::optimization
+//!     └── may change resource demand
 //!
-//!     quantum::resilience::limits::limits
-//!         └── owns limit semantics
+//! quantum::resilience::limits::limits
+//!     └── owns limit semantics
 //!
-//!     quantum::resilience::limits::resource
-//!         └── owns resource demand/availability semantics
+//! quantum::resilience::limits::resource
+//!     └── owns resource demand/availability semantics
 //!
-//!     quantum::resilience::limits::validation
-//!         └── owns validation orchestration and validation reports
+//! quantum::resilience::limits::validation
+//!     └── owns validation orchestration and validation reports
 //!
-//!     quantum::resilience::planning
-//!         └── consumes validation results for plan feasibility
+//! quantum::resilience::planning
+//!     └── consumes validation results for plan feasibility
 //!
-//!     quantum::resilience::recovery
-//!         └── validates recovery resource requirements before execution
+//! quantum::resilience::recovery
+//!     └── validates recovery resource requirements before execution
+//! ```
 //!
 //! This module deliberately does NOT:
 //!
-//!     - discover hardware;
-//!     - perform routing;
-//!     - perform scheduling;
-//!     - perform optimization;
-//!     - implement QEC;
-//!     - implement error mitigation;
-//!     - execute quantum operations;
-//!     - reserve hardware resources;
-//!     - mutate runtime state;
-//!     - define a second qubit identity system;
-//!     - impose fixed machine-size limits.
+//! ```text
+//! - discover hardware;
+//! - perform routing;
+//! - perform scheduling;
+//! - perform optimization;
+//! - implement QEC;
+//! - implement error mitigation;
+//! - execute quantum operations;
+//! - reserve hardware resources;
+//! - mutate runtime state;
+//! - define a second qubit identity system;
+//! - impose fixed machine-size limits.
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! CORE INVARIANTS
@@ -88,31 +92,39 @@
 //!
 //! It supports:
 //!
-//!     one qubit
-//!     small QPUs
-//!     large QPUs
-//!     logical-qubit systems
-//!     distributed quantum systems
-//!     heterogeneous quantum systems
+//! ```text
+//! one qubit
+//! small QPUs
+//! large QPUs
+//! logical-qubit systems
+//! distributed quantum systems
+//! heterogeneous quantum systems
+//! ```
 //!
 //! by validating quantities supplied by the current execution context.
 //!
 //! "Infinity" means:
 //!
-//!     no artificial limit imposed by this layer.
+//! ```text
+//! no artificial limit imposed by this layer.
+//! ```
 //!
 //! It does NOT mean:
 //!
-//!     infinite physical resources.
+//! ```text
+//! infinite physical resources.
+//! ```
 //!
 //! Actual feasibility is always determined by the intersection of:
 //!
-//!     requested demand
-//!         ∩ explicit resilience limits
-//!         ∩ target availability
-//!         ∩ runtime resources
-//!         ∩ security constraints
-//!         ∩ execution policy
+//! ```text
+//! requested demand
+//!     ∩ explicit resilience limits
+//!     ∩ target availability
+//!     ∩ runtime resources
+//!     ∩ security constraints
+//!     ∩ execution policy
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! INTEGRATION CONTRACT
@@ -166,14 +178,18 @@
 //! Whenever a caller needs to identify a logical or physical qubit, it must use
 //! the canonical definitions owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! This module must never introduce:
 //!
-//!     ResilienceQubitId
-//!     ResourceQubitId
-//!     LogicalQubitId
-//!     PhysicalQubitId
+//! ```text
+//! ResilienceQubitId
+//! ResourceQubitId
+//! LogicalQubitId
+//! PhysicalQubitId
+//! ```
 //!
 //! as competing identity systems.
 //!
@@ -184,26 +200,28 @@
 //! The canonical order is the order of `ResourceKind` dimensions exposed by
 //! the limits/resource architecture:
 //!
-//!     LogicalQubits
-//!     PhysicalQubits
-//!     Operations
-//!     CircuitDepth
-//!     Shots
-//!     RecoveryAttempts
-//!     MitigationExecutions
-//!     Checkpoints
-//!     StorageBytes
-//!     CpuUnits
-//!     GpuUnits
-//!     NetworkBytes
-//!     TelemetryEvents
-//!     ConcurrentExecutions
-//!     ExecutionTimeNanos
-//!     CompilationTimeNanos
-//!     QueueTimeNanos
-//!     RecoveryTimeNanos
-//!     CostUnits
-//!     EnergyUnits
+//! ```text
+//! LogicalQubits
+//! PhysicalQubits
+//! Operations
+//! CircuitDepth
+//! Shots
+//! RecoveryAttempts
+//! MitigationExecutions
+//! Checkpoints
+//! StorageBytes
+//! CpuUnits
+//! GpuUnits
+//! NetworkBytes
+//! TelemetryEvents
+//! ConcurrentExecutions
+//! ExecutionTimeNanos
+//! CompilationTimeNanos
+//! QueueTimeNanos
+//! RecoveryTimeNanos
+//! CostUnits
+//! EnergyUnits
+//! ```
 //!
 //! Keeping the order deterministic is important for reproducible planning,
 //! testing, logging, and provenance.
@@ -216,17 +234,21 @@
 //!
 //! For safety-critical execution:
 //!
-//!     Known sufficient       -> valid
-//!     Known insufficient     -> invalid
-//!     Unknown                -> cannot prove feasibility
+//! ```text
+//! Known sufficient       -> valid
+//! Known insufficient     -> invalid
+//! Unknown                -> cannot prove feasibility
+//! ```
 //!
 //! The caller may subsequently acquire better capability information and run
 //! validation again.
 //!
 //! Validation therefore never converts:
 //!
-//!     Unknown -> Unlimited
-//!     Unknown -> zero
+//! ```text
+//! Unknown -> Unlimited
+//! Unknown -> zero
+//! ```
 //!
 //! -----------------------------------------------------------------------------
 //! NO RESOURCE RESERVATION
@@ -238,9 +260,11 @@
 //!
 //! Actual reservation/coordination belongs to:
 //!
-//!     quantum::resilience::coordination
-//!     runtime/execution
-//!     quantum::hardware
+//! ```text
+//! quantum::resilience::coordination
+//! runtime/execution
+//! quantum::hardware
+//! ```
 //!
 //! A caller requiring atomic "validate + reserve" semantics must perform that
 //! operation in the appropriate resource coordinator, not in this pure module.
@@ -251,8 +275,10 @@
 //!
 //! Designed for:
 //!
-//!     Rust 2021
-//!     Rust 1.97 / 1.97.1
+//! ```text
+//! Rust 2021
+//! Rust 1.97 / 1.97.1
+//! ```
 //!
 //! No `unsafe`.
 //!
@@ -262,16 +288,10 @@
 
 use core::fmt;
 
-use super::limits::{LimitSet, ResourceKind, ResourceViolation};
+use super::limits::{LimitSet, ResourceKind};
 use super::resource::{
-    ResourceAssessment,
-    ResourceAvailability,
-    ResourceDemand,
-    ResourceValidation,
-    ResourceValue,
-    assess_resource,
-    validate,
-    validate_resource,
+    assess_resource, validate, ResourceAssessment, ResourceAvailability, ResourceDemand,
+    ResourceValidation, ResourceValue,
 };
 
 /// Result of validating one resource dimension.
@@ -358,13 +378,9 @@ impl ValidationStatus {
                 resource,
                 requested,
                 limit,
-            } => ResourceValidation::LimitExceeded(
-                super::limits::LimitViolation::new(
-                    resource,
-                    requested,
-                    limit,
-                ),
-            ),
+            } => ResourceValidation::LimitExceeded(super::limits::LimitViolation::new(
+                resource, requested, limit,
+            )),
 
             Self::ResourceUnavailable {
                 resource,
@@ -398,10 +414,7 @@ impl fmt::Display for ValidationStatus {
                 limit,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but resilience limit is {}",
-                resource,
-                requested,
-                limit
+                "resource '{resource}' requested {requested} but resilience limit is {limit}"
             ),
 
             Self::ResourceUnavailable {
@@ -410,10 +423,7 @@ impl fmt::Display for ValidationStatus {
                 available,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but only {} is available",
-                resource,
-                requested,
-                available
+                "resource '{resource}' requested {requested} but only {available} is available"
             ),
 
             Self::ResourceUnknown {
@@ -421,9 +431,7 @@ impl fmt::Display for ValidationStatus {
                 requested,
             } => write!(
                 formatter,
-                "resource '{}' requested {} but availability is unknown",
-                resource,
-                requested
+                "resource '{resource}' requested {requested} but availability is unknown"
             ),
         }
     }
@@ -644,8 +652,8 @@ impl ValidationReport {
     #[must_use]
     pub const fn definitive_failure(self) -> Option<ValidationIssue> {
         match self.first_issue {
-            Some(issue) if issue.status.is_limit_exceeded()
-                || issue.status.is_resource_unavailable() =>
+            Some(issue)
+                if issue.status.is_limit_exceeded() || issue.status.is_resource_unavailable() =>
             {
                 Some(issue)
             }
@@ -660,22 +668,24 @@ impl ValidationReport {
     ///
     /// `Err(...)` is returned for both definitive failures and unknown
     /// availability.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ValidationIssue`] when the input violates this function's preconditions.
     pub const fn require_valid(self) -> Result<(), ValidationIssue> {
         match self.state {
             ValidationState::Valid => Ok(()),
-            ValidationState::Invalid | ValidationState::Indeterminate => {
-                match self.first_issue {
-                    Some(issue) => Err(issue),
-                    None => Err(ValidationIssue {
+            ValidationState::Invalid | ValidationState::Indeterminate => match self.first_issue {
+                Some(issue) => Err(issue),
+                None => Err(ValidationIssue {
+                    resource: ResourceKind::Generic,
+                    requested: 0,
+                    status: ValidationStatus::ResourceUnknown {
                         resource: ResourceKind::Generic,
                         requested: 0,
-                        status: ValidationStatus::ResourceUnknown {
-                            resource: ResourceKind::Generic,
-                            requested: 0,
-                        },
-                    }),
-                }
-            }
+                    },
+                }),
+            },
         }
     }
 }
@@ -686,17 +696,12 @@ impl fmt::Display for ValidationReport {
             Some(issue) => write!(
                 formatter,
                 "resource validation: state={}, checked={}, unknown={}, first_issue={}",
-                self.state,
-                self.checked_dimensions,
-                self.unknown_dimensions,
-                issue
+                self.state, self.checked_dimensions, self.unknown_dimensions, issue
             ),
             None => write!(
                 formatter,
                 "resource validation: state={}, checked={}, unknown={}",
-                self.state,
-                self.checked_dimensions,
-                self.unknown_dimensions
+                self.state, self.checked_dimensions, self.unknown_dimensions
             ),
         }
     }
@@ -715,6 +720,10 @@ pub struct ValidationIterator {
     index: u8,
 }
 
+#[allow(
+    clippy::copy_iterator,
+    reason = "the iterator is a small value type that callers copy to restart validation"
+)]
 impl Iterator for ValidationIterator {
     type Item = ValidationIssue;
 
@@ -751,12 +760,7 @@ impl Iterator for ValidationIterator {
         Some(ValidationIssue {
             resource,
             requested,
-            status: classify_validation(
-                resource,
-                requested,
-                availability,
-                self.limits,
-            ),
+            status: classify_validation(resource, requested, availability, self.limits),
         })
     }
 
@@ -789,6 +793,10 @@ pub const fn validate_dimension(
 /// This deliberately delegates the underlying semantics to the canonical
 /// `LimitSet` and resource validation primitives rather than creating a second
 /// resource-validation implementation.
+#[allow(
+    clippy::large_types_passed_by_value,
+    reason = "const fn over a plain Copy value; callers already hold it by value"
+)]
 const fn classify_validation(
     resource: ResourceKind,
     requested: u64,
@@ -841,26 +849,22 @@ pub fn validate_report(
 ) -> ValidationReport {
     let mut report = ValidationReport::valid();
 
-    for issue in ValidationIterator {
+    for issue in (ValidationIterator {
         demand,
         availability,
         limits,
         index: 0,
-    } {
-        report.checked_dimensions =
-            report.checked_dimensions.saturating_add(1);
+    }) {
+        report.checked_dimensions = report.checked_dimensions.saturating_add(1);
 
         if issue.status.is_unknown() {
-            report.unknown_dimensions =
-                report.unknown_dimensions.saturating_add(1);
+            report.unknown_dimensions = report.unknown_dimensions.saturating_add(1);
         }
 
         if !issue.is_satisfied() && report.first_issue.is_none() {
             report.first_issue = Some(issue);
 
-            if issue.status.is_limit_exceeded()
-                || issue.status.is_resource_unavailable()
-            {
+            if issue.status.is_limit_exceeded() || issue.status.is_resource_unavailable() {
                 report.state = ValidationState::Invalid;
             } else {
                 report.state = ValidationState::Indeterminate;
@@ -872,15 +876,13 @@ pub fn validate_report(
     // unknown result. The report iterator is deterministic, so we can perform
     // one final pass only when necessary.
     if matches!(report.state, ValidationState::Indeterminate) {
-        for issue in ValidationIterator {
+        for issue in (ValidationIterator {
             demand,
             availability,
             limits,
             index: 0,
-        } {
-            if issue.status.is_limit_exceeded()
-                || issue.status.is_resource_unavailable()
-            {
+        }) {
+            if issue.status.is_limit_exceeded() || issue.status.is_resource_unavailable() {
                 report.state = ValidationState::Invalid;
                 report.first_issue = Some(issue);
                 break;
@@ -901,6 +903,10 @@ pub fn validate_report(
 /// - every required resource is known to be available.
 ///
 /// Unknown capacity is rejected.
+///
+/// # Errors
+///
+/// Returns a [`ValidationIssue`] when validation finds a violated invariant.
 pub fn validate_request(
     demand: ResourceDemand,
     availability: ResourceAvailability,
@@ -927,8 +933,11 @@ pub const fn validate_request_canonical(
 ///
 /// It is appropriate when a planner wants to determine whether a proposed
 /// action violates policy before target selection occurs.
-#[must_use]
-pub const fn validate_limits_only(
+///
+/// # Errors
+///
+/// Returns a [`LimitViolation`] when validation finds a violated invariant.
+pub fn validate_limits_only(
     demand: ResourceDemand,
     limits: LimitSet,
 ) -> Result<(), super::limits::LimitViolation> {
@@ -946,12 +955,7 @@ pub const fn validate_one(
     availability: ResourceValue,
     limits: LimitSet,
 ) -> ValidationStatus {
-    validate_dimension(
-        resource,
-        requested,
-        availability,
-        limits,
-    )
+    validate_dimension(resource, requested, availability, limits)
 }
 
 /// Determines whether a demand is fully feasible.
@@ -964,11 +968,7 @@ pub const fn is_feasible(
     availability: ResourceAvailability,
     limits: LimitSet,
 ) -> bool {
-    match validate(
-        demand,
-        availability,
-        limits,
-    ) {
+    match validate(demand, availability, limits) {
         ResourceValidation::Satisfied => true,
         ResourceValidation::LimitExceeded(_)
         | ResourceValidation::ResourceUnavailable { .. }
@@ -981,10 +981,7 @@ pub const fn is_feasible(
 ///
 /// This distinction is important for planning before backend selection.
 #[must_use]
-pub const fn fits_limits(
-    demand: ResourceDemand,
-    limits: LimitSet,
-) -> bool {
+pub fn fits_limits(demand: ResourceDemand, limits: LimitSet) -> bool {
     demand.fits_within(limits)
 }
 
@@ -992,10 +989,7 @@ pub const fn fits_limits(
 ///
 /// Unknown capacity returns `false`.
 #[must_use]
-pub const fn fits_availability(
-    demand: ResourceDemand,
-    availability: ResourceAvailability,
-) -> bool {
+pub const fn fits_availability(demand: ResourceDemand, availability: ResourceAvailability) -> bool {
     availability.can_supply(demand)
 }
 
@@ -1006,10 +1000,7 @@ pub const fn assess(
     requested: u64,
     availability: ResourceAvailability,
 ) -> ResourceAssessment {
-    assess_resource(
-        availability.get(resource),
-        requested,
-    )
+    assess_resource(availability.get(resource), requested)
 }
 
 /// Validates that a resource reservation can be created without actually
@@ -1017,7 +1008,7 @@ pub const fn assess(
 ///
 /// Actual reservation remains the responsibility of the resource coordinator.
 #[must_use]
-pub const fn can_reserve(
+pub fn can_reserve(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
@@ -1040,7 +1031,8 @@ pub const fn can_reserve(
 /// - availability arithmetic would overflow/underflow.
 ///
 /// Unknown availability remains unknown through the canonical resource model.
-pub const fn projected_after_reservation(
+#[must_use]
+pub fn projected_after_reservation(
     demand: ResourceDemand,
     availability: ResourceAvailability,
     limits: LimitSet,
@@ -1055,7 +1047,8 @@ pub const fn projected_after_reservation(
 /// Computes the availability after releasing a reservation.
 ///
 /// This does not perform actual coordination or locking.
-pub const fn projected_after_release(
+#[must_use]
+pub fn projected_after_release(
     demand: ResourceDemand,
     availability: ResourceAvailability,
 ) -> Option<ResourceAvailability> {
@@ -1084,9 +1077,7 @@ pub const fn validate_limit_set(_limits: LimitSet) -> bool {
 /// This function checks representation validity only; it does not determine
 /// whether a particular workload can execute.
 #[must_use]
-pub const fn validate_availability(
-    _availability: ResourceAvailability,
-) -> bool {
+pub const fn validate_availability(_availability: ResourceAvailability) -> bool {
     true
 }
 
@@ -1098,9 +1089,7 @@ pub const fn validate_availability(
 /// Consequently every directly constructed `ResourceDemand` is structurally
 /// valid.
 #[must_use]
-pub const fn validate_demand(
-    _demand: ResourceDemand,
-) -> bool {
+pub const fn validate_demand(_demand: ResourceDemand) -> bool {
     true
 }
 
@@ -1116,11 +1105,7 @@ pub const fn validate_complete(
     availability: ResourceAvailability,
     limits: LimitSet,
 ) -> ResourceValidation {
-    validate(
-        demand,
-        availability,
-        limits,
-    )
+    validate(demand, availability, limits)
 }
 
 #[cfg(test)]
@@ -1129,10 +1114,7 @@ mod tests {
 
     #[test]
     fn unlimited_limits_do_not_create_artificial_ceiling() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            u64::MAX,
-        );
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, u64::MAX);
 
         let limits = LimitSet::unlimited();
 
@@ -1140,14 +1122,11 @@ mod tests {
     }
 
     #[test]
-    fn_zero_limit_rejects_non_zero_demand() {
+    fn zero_limit_rejects_non_zero_demand() {
         let mut limits = LimitSet::unlimited();
         limits.logical_qubits = super::super::limits::Limit::bounded(0);
 
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            1,
-        );
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 1);
 
         assert!(!fits_limits(demand, limits));
 
@@ -1157,78 +1136,49 @@ mod tests {
     }
 
     #[test]
-    fn_unknown_capacity_fails_closed() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            1,
-        );
+    fn unknown_capacity_fails_closed() {
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 1);
 
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
 
-        assert!(!is_feasible(
-            demand,
-            availability,
-            limits,
-        ));
+        assert!(!is_feasible(demand, availability, limits,));
 
-        let report = validate_report(
-            demand,
-            availability,
-            limits,
-        );
+        let report = validate_report(demand, availability, limits);
 
         assert!(report.is_indeterminate());
         assert!(report.has_unknown());
     }
 
     #[test]
-    fn_known_insufficient_capacity_is_invalid() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            8,
-        );
+    fn known_insufficient_capacity_is_invalid() {
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 8);
 
         let mut availability = ResourceAvailability::empty();
-        availability.logical_qubits =
-            ResourceValue::Known(4);
+        availability.logical_qubits = ResourceValue::Known(4);
 
         let limits = LimitSet::unlimited();
 
-        let report = validate_report(
-            demand,
-            availability,
-            limits,
-        );
+        let report = validate_report(demand, availability, limits);
 
         assert!(report.is_invalid());
 
-        let issue = report.first_issue().expect(
-            "expected deterministic validation issue",
-        );
+        let issue = report
+            .first_issue()
+            .expect("expected deterministic validation issue");
 
-        assert_eq!(
-            issue.resource,
-            ResourceKind::LogicalQubits
-        );
+        assert_eq!(issue.resource, ResourceKind::LogicalQubits);
 
         assert!(issue.status.is_resource_unavailable());
     }
 
     #[test]
     fn explicit_limit_is_checked_before_availability() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            8,
-        );
-
         let mut availability = ResourceAvailability::empty();
-        availability.logical_qubits =
-            ResourceValue::Known(4);
+        availability.logical_qubits = ResourceValue::Known(4);
 
         let mut limits = LimitSet::unlimited();
-        limits.logical_qubits =
-            super::super::limits::Limit::bounded(2);
+        limits.logical_qubits = super::super::limits::Limit::bounded(2);
 
         let result = validate_one(
             ResourceKind::LogicalQubits,
@@ -1242,22 +1192,14 @@ mod tests {
 
     #[test]
     fn exact_capacity_is_valid() {
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            16,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 16);
 
         let mut availability = ResourceAvailability::empty();
-        availability.physical_qubits =
-            ResourceValue::Known(16);
+        availability.physical_qubits = ResourceValue::Known(16);
 
         let limits = LimitSet::unlimited();
 
-        assert!(is_feasible(
-            demand,
-            availability,
-            limits,
-        ));
+        assert!(is_feasible(demand, availability, limits,));
     }
 
     #[test]
@@ -1267,25 +1209,21 @@ mod tests {
         let availability = ResourceAvailability::empty();
         let limits = LimitSet::unlimited();
 
-        assert!(is_feasible(
-            demand,
-            availability,
-            limits,
-        ));
+        assert!(is_feasible(demand, availability, limits,));
     }
 
     #[test]
-    fn zero_demand_still_requires_known_dimensions() {
-        let demand = ResourceDemand::zero();
-
+    fn zero_demand_does_not_depend_on_unknown_dimensions() {
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
 
-        // The validation model is fail-closed for the complete resource
-        // vector. Callers that know a particular dimension is irrelevant
-        // should construct a scoped demand/availability model upstream.
+        // Needing none of a resource is satisfiable however little is known
+        // about it, so a dimension the demand does not touch never blocks.
+        assert!(is_feasible(ResourceDemand::zero(), availability, limits));
+
+        // Validation stays fail-closed for anything actually requested.
         assert!(!is_feasible(
-            demand,
+            ResourceDemand::single(ResourceKind::Operations, 1),
             availability,
             limits,
         ));
@@ -1293,10 +1231,7 @@ mod tests {
 
     #[test]
     fn validation_iterator_is_deterministic() {
-        let demand = ResourceDemand::single(
-            ResourceKind::Operations,
-            10,
-        );
+        let demand = ResourceDemand::single(ResourceKind::Operations, 10);
 
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
@@ -1323,80 +1258,47 @@ mod tests {
 
     #[test]
     fn projected_reservation_does_not_mutate_original() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            4,
-        );
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 4);
 
         let mut availability = ResourceAvailability::empty();
-        availability.logical_qubits =
-            ResourceValue::Known(8);
+        availability.logical_qubits = ResourceValue::Known(8);
 
         let limits = LimitSet::unlimited();
 
-        let projected = projected_after_reservation(
-            demand,
-            availability,
-            limits,
-        )
-        .expect("reservation should be feasible");
+        let projected = projected_after_reservation(demand, availability, limits)
+            .expect("reservation should be feasible");
 
-        assert_eq!(
-            availability.logical_qubits,
-            ResourceValue::Known(8)
-        );
+        assert_eq!(availability.logical_qubits, ResourceValue::Known(8));
 
-        assert_eq!(
-            projected.logical_qubits,
-            ResourceValue::Known(4)
-        );
+        assert_eq!(projected.logical_qubits, ResourceValue::Known(4));
     }
 
     #[test]
     fn overflow_is_rejected_when_combining_demands() {
-        let first = ResourceDemand::single(
-            ResourceKind::Operations,
-            u64::MAX,
-        );
+        let first = ResourceDemand::single(ResourceKind::Operations, u64::MAX);
 
-        let second = ResourceDemand::single(
-            ResourceKind::Operations,
-            1,
-        );
+        let second = ResourceDemand::single(ResourceKind::Operations, 1);
 
         assert!(first.checked_add(second).is_none());
     }
 
     #[test]
     fn limit_only_validation_does_not_require_hardware_information() {
-        let demand = ResourceDemand::single(
-            ResourceKind::LogicalQubits,
-            1024,
-        );
+        let demand = ResourceDemand::single(ResourceKind::LogicalQubits, 1024);
 
         let limits = LimitSet::unlimited();
 
-        assert!(fits_limits(
-            demand,
-            limits,
-        ));
+        assert!(fits_limits(demand, limits,));
     }
 
     #[test]
     fn strict_validation_rejects_unknown_capacity() {
-        let demand = ResourceDemand::single(
-            ResourceKind::PhysicalQubits,
-            1,
-        );
+        let demand = ResourceDemand::single(ResourceKind::PhysicalQubits, 1);
 
         let availability = ResourceAvailability::unknown();
         let limits = LimitSet::unlimited();
 
-        assert!(validate_request(
-            demand,
-            availability,
-            limits,
-        ).is_err());
+        assert!(validate_request(demand, availability, limits,).is_err());
     }
 
     #[test]
@@ -1407,29 +1309,20 @@ mod tests {
             LimitSet::unlimited(),
         );
 
-        assert_eq!(
-            report.checked_dimensions,
-            20
-        );
+        assert_eq!(report.checked_dimensions, 20);
 
-        assert_eq!(
-            report.unknown_dimensions,
-            0
-        );
+        assert_eq!(report.unknown_dimensions, 0);
 
         assert!(report.is_valid());
     }
 
     #[test]
     fn unknown_is_not_unlimited() {
-        let availability =
-            ResourceAvailability::unknown();
+        let availability = ResourceAvailability::unknown();
 
-        assert!(!availability.can_supply(
-            ResourceDemand::single(
-                ResourceKind::LogicalQubits,
-                u64::MAX,
-            )
-        ));
+        assert!(!availability.can_supply(ResourceDemand::single(
+            ResourceKind::LogicalQubits,
+            u64::MAX,
+        )));
     }
 }

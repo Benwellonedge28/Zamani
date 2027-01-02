@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -145,11 +144,7 @@
 use std::error::Error;
 use std::fmt;
 
-use crate::compiler_types::{
-    CompilationTarget,
-    CompilerConfig,
-    OptimizationLevel,
-};
+use crate::compiler_types::{CompilationTarget, CompilerConfig, OptimizationLevel};
 
 // ============================================================================
 // API VERSION
@@ -194,10 +189,7 @@ pub enum ConfigurationError {
     MissingTarget,
 
     /// A legacy target contains an invalid payload.
-    InvalidTarget {
-        target: String,
-        reason: String,
-    },
+    InvalidTarget { target: String, reason: String },
 
     /// An optimization level is not accepted by the selected
     /// configuration validation mode.
@@ -207,36 +199,22 @@ pub enum ConfigurationError {
     },
 
     /// A configuration field contains an invalid value.
-    InvalidValue {
-        field: String,
-        reason: String,
-    },
+    InvalidValue { field: String, reason: String },
 }
 
 impl fmt::Display for ConfigurationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingTarget => {
-                formatter.write_str(
-                    "a newly constructed compiler configuration \
+            Self::MissingTarget => formatter.write_str(
+                "a newly constructed compiler configuration \
                      requires an explicit target",
-                )
-            }
+            ),
 
             Self::InvalidTarget { target, reason } => {
-                write!(
-                    formatter,
-                    "invalid compilation target `{target}`: {reason}"
-                )
+                write!(formatter, "invalid compilation target `{target}`: {reason}")
             }
 
-            Self::UnsupportedOptimization {
-                optimization,
-                mode,
-            } => {
+            Self::UnsupportedOptimization { optimization, mode } => {
                 write!(
                     formatter,
                     "optimization level `{optimization}` is not \
@@ -271,16 +249,13 @@ impl Error for ConfigurationError {}
 /// This function checks only the structural validity of the legacy
 /// enum's payload. It does not check target availability, capabilities,
 /// backend compatibility or physical feasibility.
-fn validate_legacy_target(
-    target: &CompilationTarget,
-) -> Result<(), ConfigurationError> {
+fn validate_legacy_target(target: &CompilationTarget) -> Result<(), ConfigurationError> {
     match target {
         CompilationTarget::UniversalIRExport(identifier) => {
             if identifier.trim().is_empty() {
                 return Err(ConfigurationError::InvalidTarget {
                     target: "UniversalIRExport".to_owned(),
-                    reason: "export format identifier cannot be empty"
-                        .to_owned(),
+                    reason: "export format identifier cannot be empty".to_owned(),
                 });
             }
 
@@ -366,9 +341,7 @@ pub fn validate_compiler_config(
 /// Domain-specific legality and implementation availability must be
 /// checked by the optimization and pass-management authorities.
 #[must_use]
-pub fn is_production_optimization_supported(
-    level: &OptimizationLevel,
-) -> bool {
+pub fn is_production_optimization_supported(level: &OptimizationLevel) -> bool {
     !matches!(level, OptimizationLevel::UltraAGI)
 }
 
@@ -446,10 +419,7 @@ impl CompilerConfigBuilder {
 
     /// Sets the requested optimization level.
     #[must_use]
-    pub fn optimization_level(
-        mut self,
-        level: OptimizationLevel,
-    ) -> Self {
+    pub fn optimization_level(mut self, level: OptimizationLevel) -> Self {
         self.opt_level = level;
         self
     }
@@ -502,9 +472,7 @@ impl CompilerConfigBuilder {
     ///
     /// No default hardware target is selected.
     pub fn build(self) -> Result<CompilerConfig, ConfigurationError> {
-        self.build_with_validation_mode(
-            ConfigurationValidationMode::Standard,
-        )
+        self.build_with_validation_mode(ConfigurationValidationMode::Standard)
     }
 
     /// Builds the existing canonical CompilerConfig and validates it
@@ -513,9 +481,7 @@ impl CompilerConfigBuilder {
         self,
         mode: ConfigurationValidationMode,
     ) -> Result<CompilerConfig, ConfigurationError> {
-        let target = self
-            .target
-            .ok_or(ConfigurationError::MissingTarget)?;
+        let target = self.target.ok_or(ConfigurationError::MissingTarget)?;
 
         let config = CompilerConfig {
             target,
@@ -533,12 +499,8 @@ impl CompilerConfigBuilder {
 
     /// Builds and validates a configuration under the current
     /// production configuration policy.
-    pub fn build_production(
-        self,
-    ) -> Result<CompilerConfig, ConfigurationError> {
-        self.build_with_validation_mode(
-            ConfigurationValidationMode::Production,
-        )
+    pub fn build_production(self) -> Result<CompilerConfig, ConfigurationError> {
+        self.build_with_validation_mode(ConfigurationValidationMode::Production)
     }
 }
 
@@ -557,23 +519,13 @@ impl Default for CompilerConfigBuilder {
 /// These methods do not introduce a replacement configuration type.
 impl CompilerConfig {
     /// Validates this configuration using standard validation.
-    pub fn validate_configuration(
-        &self,
-    ) -> Result<(), ConfigurationError> {
-        validate_compiler_config(
-            self,
-            ConfigurationValidationMode::Standard,
-        )
+    pub fn validate_configuration(&self) -> Result<(), ConfigurationError> {
+        validate_compiler_config(self, ConfigurationValidationMode::Standard)
     }
 
     /// Validates this configuration using the current production policy.
-    pub fn validate_production_configuration(
-        &self,
-    ) -> Result<(), ConfigurationError> {
-        validate_compiler_config(
-            self,
-            ConfigurationValidationMode::Production,
-        )
+    pub fn validate_production_configuration(&self) -> Result<(), ConfigurationError> {
+        validate_compiler_config(self, ConfigurationValidationMode::Production)
     }
 
     /// Returns whether parallel compilation was requested.
@@ -616,11 +568,9 @@ mod tests {
     use super::*;
 
     fn explicit_target_config() -> CompilerConfig {
-        CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .build()
-        .expect("explicit target configuration should build")
+        CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .build()
+            .expect("explicit target configuration should build")
     }
 
     #[test]
@@ -640,10 +590,7 @@ mod tests {
     fn builder_accepts_an_explicit_target() {
         let config = explicit_target_config();
 
-        assert_eq!(
-            config.target,
-            CompilationTarget::X86_64Linux
-        );
+        assert_eq!(config.target, CompilationTarget::X86_64Linux);
     }
 
     #[test]
@@ -659,22 +606,17 @@ mod tests {
 
     #[test]
     fn builder_preserves_explicit_values() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::Wasm32,
-        )
-        .optimization_level(OptimizationLevel::Aggressive)
-        .debug_info(false)
-        .verify(true)
-        .emit_ir(true)
-        .parallel(true)
-        .build()
-        .expect("configuration should build");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::Wasm32)
+            .optimization_level(OptimizationLevel::Aggressive)
+            .debug_info(false)
+            .verify(true)
+            .emit_ir(true)
+            .parallel(true)
+            .build()
+            .expect("configuration should build");
 
         assert_eq!(config.target, CompilationTarget::Wasm32);
-        assert_eq!(
-            config.opt_level,
-            OptimizationLevel::Aggressive
-        );
+        assert_eq!(config.opt_level, OptimizationLevel::Aggressive);
         assert!(!config.debug_info);
         assert!(config.verify);
         assert!(config.emit_ir);
@@ -684,9 +626,7 @@ mod tests {
     #[test]
     fn builder_adapts_existing_configuration_without_losing_values() {
         let original = CompilerConfig {
-            target: CompilationTarget::UniversalIRExport(
-                "portable-format".to_owned(),
-            ),
+            target: CompilationTarget::UniversalIRExport("portable-format".to_owned()),
             opt_level: OptimizationLevel::Aggressive,
             debug_info: false,
             verify: true,
@@ -708,11 +648,7 @@ mod tests {
 
     #[test]
     fn standard_validation_accepts_basic_optimization() {
-        assert!(
-            explicit_target_config()
-                .validate_configuration()
-                .is_ok()
-        );
+        assert!(explicit_target_config().validate_configuration().is_ok());
     }
 
     #[test]
@@ -722,26 +658,20 @@ mod tests {
             OptimizationLevel::Basic,
             OptimizationLevel::Aggressive,
         ] {
-            let config = CompilerConfigBuilder::for_target(
-                CompilationTarget::Arm64,
-            )
-            .optimization_level(level)
-            .build_production()
-            .expect("supported production configuration should build");
+            let config = CompilerConfigBuilder::for_target(CompilationTarget::Arm64)
+                .optimization_level(level)
+                .build_production()
+                .expect("supported production configuration should build");
 
-            assert!(
-                config.validate_production_configuration().is_ok()
-            );
+            assert!(config.validate_production_configuration().is_ok());
         }
     }
 
     #[test]
     fn production_validation_rejects_experimental_optimization() {
-        let result = CompilerConfigBuilder::for_target(
-            CompilationTarget::X86_64Linux,
-        )
-        .optimization_level(OptimizationLevel::UltraAGI)
-        .build_production();
+        let result = CompilerConfigBuilder::for_target(CompilationTarget::X86_64Linux)
+            .optimization_level(OptimizationLevel::UltraAGI)
+            .build_production();
 
         assert!(matches!(
             result,
@@ -762,9 +692,7 @@ mod tests {
     #[test]
     fn empty_universal_ir_export_identifier_is_rejected() {
         let config = CompilerConfig {
-            target: CompilationTarget::UniversalIRExport(
-                "   ".to_owned(),
-            ),
+            target: CompilationTarget::UniversalIRExport("   ".to_owned()),
             ..CompilerConfig::default()
         };
 
@@ -777,9 +705,7 @@ mod tests {
     #[test]
     fn universal_ir_export_identifier_with_control_characters_is_rejected() {
         let config = CompilerConfig {
-            target: CompilationTarget::UniversalIRExport(
-                "portable\nformat".to_owned(),
-            ),
+            target: CompilationTarget::UniversalIRExport("portable\nformat".to_owned()),
             ..CompilerConfig::default()
         };
 
@@ -793,19 +719,15 @@ mod tests {
     fn valid_universal_ir_export_identifier_is_preserved() {
         let identifier = "custom-portable-format";
 
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::UniversalIRExport(
-                identifier.to_owned(),
-            ),
-        )
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::UniversalIRExport(
+            identifier.to_owned(),
+        ))
         .build()
         .expect("valid export identifier should be accepted");
 
         assert_eq!(
             config.target,
-            CompilationTarget::UniversalIRExport(
-                identifier.to_owned()
-            )
+            CompilationTarget::UniversalIRExport(identifier.to_owned())
         );
     }
 
@@ -820,9 +742,7 @@ mod tests {
             CompilationTarget::MTSBytecode,
             CompilationTarget::LLVMIR,
             CompilationTarget::RiscV,
-            CompilationTarget::UniversalIRExport(
-                "custom-portable-format".to_owned(),
-            ),
+            CompilationTarget::UniversalIRExport("custom-portable-format".to_owned()),
         ];
 
         for target in targets {
@@ -850,15 +770,13 @@ mod tests {
 
     #[test]
     fn configuration_accessors_report_requests() {
-        let config = CompilerConfigBuilder::for_target(
-            CompilationTarget::Wasm32,
-        )
-        .debug_info(false)
-        .verify(true)
-        .emit_ir(true)
-        .parallel(true)
-        .build()
-        .expect("configuration should build");
+        let config = CompilerConfigBuilder::for_target(CompilationTarget::Wasm32)
+            .debug_info(false)
+            .verify(true)
+            .emit_ir(true)
+            .parallel(true)
+            .build()
+            .expect("configuration should build");
 
         assert!(config.requests_parallel_compilation());
         assert!(!config.requests_debug_information());

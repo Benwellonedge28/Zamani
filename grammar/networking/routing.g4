@@ -508,7 +508,7 @@ networkRouteDeclaration
       networkRouteMarker
       identifier
       networkRouteBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -592,7 +592,7 @@ networkRouteProperty
     : networkRoutePropertyName
       COLON
       networkRoutePropertyValue
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -673,7 +673,7 @@ networkRouteNestedBlock
       LBRACE
       networkRouteNestedMember*
       RBRACE
-      SEMI?
+      SEMICOLON?
     ;
 
 

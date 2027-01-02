@@ -234,15 +234,8 @@ use std::fmt;
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 
 use super::constraint::{
-    Constraint,
-    ConstraintApplicability,
-    ConstraintContext,
-    ConstraintId,
-    ConstraintKind,
-    ConstraintPhase,
-    ConstraintResourceClaim,
-    ConstraintSeverity,
-    ConstraintViolation,
+    Constraint, ConstraintApplicability, ConstraintContext, ConstraintId, ConstraintKind,
+    ConstraintPhase, ConstraintResourceClaim, ConstraintSeverity, ConstraintViolation,
 };
 
 // ============================================================================
@@ -399,7 +392,7 @@ impl MeasurementDescriptor {
     /// Validation is intentionally separate so adapters can construct the
     /// descriptor incrementally and then validate it before scheduling.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         logical_qubits: Vec<QubitId>,
         physical_qubits: Vec<PhysicalQubitId>,
         kind: MeasurementSchedulingKind,
@@ -463,25 +456,25 @@ impl MeasurementDescriptor {
 
     /// Returns the number of logical qubits involved.
     #[must_use]
-    pub fn logical_qubit_count(&self) -> usize {
+    pub const fn logical_qubit_count(&self) -> usize {
         self.logical_qubits.len()
     }
 
     /// Returns the number of physical qubits involved.
     #[must_use]
-    pub fn physical_qubit_count(&self) -> usize {
+    pub const fn physical_qubit_count(&self) -> usize {
         self.physical_qubits.len()
     }
 
     /// Returns whether this measurement has no logical targets.
     #[must_use]
-    pub fn has_no_logical_targets(&self) -> bool {
+    pub const fn has_no_logical_targets(&self) -> bool {
         self.logical_qubits.is_empty()
     }
 
     /// Returns whether this measurement has physical targets.
     #[must_use]
-    pub fn has_physical_targets(&self) -> bool {
+    pub const fn has_physical_targets(&self) -> bool {
         !self.physical_qubits.is_empty()
     }
 
@@ -489,11 +482,13 @@ impl MeasurementDescriptor {
     ///
     /// This validation does not validate qubit namespace bounds because the
     /// descriptor intentionally does not own the complete quantum program.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementDescriptorError`] in these cases: the measurement contains no logical target; A logical qubit occurs more than once; A physical qubit occurs more than once; A resource is claimed more than once.
     pub fn validate(&self) -> Result<(), MeasurementDescriptorError> {
         if self.logical_qubits.is_empty() {
-            return Err(
-                MeasurementDescriptorError::NoLogicalTargets,
-            );
+            return Err(MeasurementDescriptorError::NoLogicalTargets);
         }
 
         if self
@@ -501,9 +496,7 @@ impl MeasurementDescriptor {
             .windows(2)
             .any(|pair| pair[0] == pair[1])
         {
-            return Err(
-                MeasurementDescriptorError::DuplicateLogicalQubit,
-            );
+            return Err(MeasurementDescriptorError::DuplicateLogicalQubit);
         }
 
         if self
@@ -511,9 +504,7 @@ impl MeasurementDescriptor {
             .windows(2)
             .any(|pair| pair[0] == pair[1])
         {
-            return Err(
-                MeasurementDescriptorError::DuplicatePhysicalQubit,
-            );
+            return Err(MeasurementDescriptorError::DuplicatePhysicalQubit);
         }
 
         let mut resources = BTreeSet::new();
@@ -524,11 +515,9 @@ impl MeasurementDescriptor {
             }
 
             if !resources.insert(claim.resource()) {
-                return Err(
-                    MeasurementDescriptorError::DuplicateResourceClaim {
-                        resource: claim.resource(),
-                    },
-                );
+                return Err(MeasurementDescriptorError::DuplicateResourceClaim {
+                    resource: claim.resource(),
+                });
             }
         }
 
@@ -575,34 +564,22 @@ pub enum MeasurementDescriptorError {
 }
 
 impl fmt::Display for MeasurementDescriptorError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::NoLogicalTargets => {
-                formatter.write_str(
-                    "measurement has no logical targets",
-                )
-            }
+            Self::NoLogicalTargets => formatter.write_str("measurement has no logical targets"),
 
             Self::DuplicateLogicalQubit => {
-                formatter.write_str(
-                    "measurement contains a duplicate logical qubit",
-                )
+                formatter.write_str("measurement contains a duplicate logical qubit")
             }
 
             Self::DuplicatePhysicalQubit => {
-                formatter.write_str(
-                    "measurement contains a duplicate physical qubit",
-                )
+                formatter.write_str("measurement contains a duplicate physical qubit")
             }
 
             Self::DuplicateResourceClaim { resource } => {
                 write!(
                     formatter,
-                    "measurement claims resource {} more than once",
-                    resource
+                    "measurement claims resource {resource} more than once"
                 )
             }
         }
@@ -621,6 +598,10 @@ impl std::error::Error for MeasurementDescriptorError {}
 ///
 /// There are deliberately no machine-size constants.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MeasurementConstraintConfig {
     /// Maximum number of logical qubits that one measurement operation may
     /// explicitly target.
@@ -685,133 +666,95 @@ impl MeasurementConstraintConfig {
 
     /// Sets the maximum logical measurement arity.
     #[must_use]
-    pub const fn with_max_qubits(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_qubits(mut self, maximum: Option<usize>) -> Self {
         self.max_qubits_per_measurement = maximum;
         self
     }
 
     /// Sets the maximum physical measurement arity.
     #[must_use]
-    pub const fn with_max_physical_qubits(
-        mut self,
-        maximum: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_physical_qubits(mut self, maximum: Option<usize>) -> Self {
         self.max_physical_qubits_per_measurement = maximum;
         self
     }
 
     /// Requires routed physical targets.
     #[must_use]
-    pub const fn requiring_physical_targets(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_physical_targets(mut self, required: bool) -> Self {
         self.require_physical_targets = required;
         self
     }
 
     /// Requires at least one measurement resource claim.
     #[must_use]
-    pub const fn requiring_resource_claim(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_resource_claim(mut self, required: bool) -> Self {
         self.require_resource_claim = required;
         self
     }
 
     /// Enables or disables destructive measurements.
     #[must_use]
-    pub const fn allowing_destructive(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_destructive(mut self, allowed: bool) -> Self {
         self.allow_destructive = allowed;
         self
     }
 
     /// Enables or disables continuous measurements.
     #[must_use]
-    pub const fn allowing_continuous(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_continuous(mut self, allowed: bool) -> Self {
         self.allow_continuous = allowed;
         self
     }
 
     /// Enables or disables generalized measurements.
     #[must_use]
-    pub const fn allowing_generalized(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_generalized(mut self, allowed: bool) -> Self {
         self.allow_generalized = allowed;
         self
     }
 
     /// Enables or disables joint measurements.
     #[must_use]
-    pub const fn allowing_joint(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_joint(mut self, allowed: bool) -> Self {
         self.allow_joint = allowed;
         self
     }
 
     /// Enables or disables reset-after-measurement intent.
     #[must_use]
-    pub const fn allowing_reset_after(
-        mut self,
-        allowed: bool,
-    ) -> Self {
+    pub const fn allowing_reset_after(mut self, allowed: bool) -> Self {
         self.allow_reset_after = allowed;
         self
     }
 
     /// Requires a classical result.
     #[must_use]
-    pub const fn requiring_classical_result(
-        mut self,
-        required: bool,
-    ) -> Self {
+    pub const fn requiring_classical_result(mut self, required: bool) -> Self {
         self.require_classical_result = required;
         self
     }
 
     /// Returns the logical-arity limit.
     #[must_use]
-    pub const fn max_qubits_per_measurement(
-        &self,
-    ) -> Option<usize> {
+    pub const fn max_qubits_per_measurement(&self) -> Option<usize> {
         self.max_qubits_per_measurement
     }
 
     /// Returns the physical-arity limit.
     #[must_use]
-    pub const fn max_physical_qubits_per_measurement(
-        &self,
-    ) -> Option<usize> {
+    pub const fn max_physical_qubits_per_measurement(&self) -> Option<usize> {
         self.max_physical_qubits_per_measurement
     }
 
     /// Returns whether physical targets are required.
     #[must_use]
-    pub const fn require_physical_targets(
-        &self,
-    ) -> bool {
+    pub const fn require_physical_targets(&self) -> bool {
         self.require_physical_targets
     }
 
     /// Returns whether a resource claim is required.
     #[must_use]
-    pub const fn require_resource_claim(
-        &self,
-    ) -> bool {
+    pub const fn require_resource_claim(&self) -> bool {
         self.require_resource_claim
     }
 
@@ -874,15 +817,13 @@ pub struct MeasurementConstraint {
     /// Operation IDs known to be measurement operations.
     ///
     /// A `BTreeSet` provides deterministic lookup and iteration.
-    measurement_operations:
-        BTreeSet<crate::quantum::ir::core::identity::OperationId>,
+    measurement_operations: BTreeSet<crate::quantum::ir::core::identity::OperationId>,
 
     /// Per-operation scheduling descriptors.
-    descriptors:
-        std::collections::BTreeMap<
-            crate::quantum::ir::core::identity::OperationId,
-            MeasurementDescriptor,
-        >,
+    descriptors: std::collections::BTreeMap<
+        crate::quantum::ir::core::identity::OperationId,
+        MeasurementDescriptor,
+    >,
 }
 
 impl MeasurementConstraint {
@@ -890,10 +831,7 @@ impl MeasurementConstraint {
     ///
     /// Descriptors may be registered before scheduling starts.
     #[must_use]
-    pub fn new(
-        id: ConstraintId,
-        config: MeasurementConstraintConfig,
-    ) -> Self {
+    pub fn new(id: ConstraintId, config: MeasurementConstraintConfig) -> Self {
         Self {
             id,
             name: String::from("measurement"),
@@ -908,35 +846,24 @@ impl MeasurementConstraint {
     /// severity.
     #[must_use]
     pub fn production(id: ConstraintId) -> Self {
-        Self::new(
-            id,
-            MeasurementConstraintConfig::default(),
-        )
+        Self::new(id, MeasurementConstraintConfig::default())
     }
 
     /// Sets the diagnostic name.
     ///
     /// The name has no semantic or hardware meaning.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) {
+    pub fn set_name(&mut self, name: impl Into<String>) {
         self.name = name.into();
     }
 
     /// Sets the violation severity.
-    pub fn set_severity(
-        &mut self,
-        severity: ConstraintSeverity,
-    ) {
+    pub const fn set_severity(&mut self, severity: ConstraintSeverity) {
         self.severity = severity;
     }
 
     /// Returns the configuration.
     #[must_use]
-    pub const fn config(
-        &self,
-    ) -> &MeasurementConstraintConfig {
+    pub const fn config(&self) -> &MeasurementConstraintConfig {
         &self.config
     }
 
@@ -944,27 +871,21 @@ impl MeasurementConstraint {
     ///
     /// The operation identity comes from the canonical repository identity
     /// model; this module does not allocate it.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementRegistrationError`] in these cases: the supplied descriptor is invalid; the operation is already registered; or when `validate` fails.
     pub fn register(
         &mut self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
         descriptor: MeasurementDescriptor,
     ) -> Result<(), MeasurementRegistrationError> {
         descriptor
             .validate()
-            .map_err(
-                MeasurementRegistrationError::InvalidDescriptor,
-            )?;
+            .map_err(MeasurementRegistrationError::InvalidDescriptor)?;
 
-        if self
-            .measurement_operations
-            .contains(&operation)
-        {
-            return Err(
-                MeasurementRegistrationError::DuplicateOperation {
-                    operation,
-                },
-            );
+        if self.measurement_operations.contains(&operation) {
+            return Err(MeasurementRegistrationError::DuplicateOperation { operation });
         }
 
         self.measurement_operations.insert(operation);
@@ -977,17 +898,18 @@ impl MeasurementConstraint {
     ///
     /// This is useful for incremental/dynamic compilation where an operation's
     /// target mapping becomes known later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementRegistrationError`] in these cases: the supplied descriptor is invalid; or when `validate` fails.
     pub fn upsert(
         &mut self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
         descriptor: MeasurementDescriptor,
     ) -> Result<(), MeasurementRegistrationError> {
         descriptor
             .validate()
-            .map_err(
-                MeasurementRegistrationError::InvalidDescriptor,
-            )?;
+            .map_err(MeasurementRegistrationError::InvalidDescriptor)?;
 
         self.measurement_operations.insert(operation);
         self.descriptors.insert(operation, descriptor);
@@ -999,21 +921,15 @@ impl MeasurementConstraint {
     #[must_use]
     pub fn descriptor(
         &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     ) -> Option<&MeasurementDescriptor> {
         self.descriptors.get(&operation)
     }
 
     /// Returns whether an operation is registered as a measurement.
     #[must_use]
-    pub fn contains(
-        &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
-    ) -> bool {
-        self.measurement_operations
-            .contains(&operation)
+    pub fn contains(&self, operation: crate::quantum::ir::core::identity::OperationId) -> bool {
+        self.measurement_operations.contains(&operation)
     }
 
     /// Returns the number of registered measurement operations.
@@ -1030,46 +946,38 @@ impl MeasurementConstraint {
 
     /// Validates a measurement descriptor independently of a scheduler
     /// context.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementConstraintViolation`] in these cases: descriptor is structurally invalid; logical measurement arity exceeds the configured target constraint; physical measurement arity exceeds the configured target constraint; the target requires physical targets but none are available; the target requires a scheduler resource claim; or when `validate` fails.
     pub fn validate_descriptor(
         &self,
         descriptor: &MeasurementDescriptor,
     ) -> Result<(), MeasurementConstraintViolation> {
-        descriptor.validate().map_err(
-            MeasurementConstraintViolation::InvalidDescriptor,
-        )?;
+        descriptor
+            .validate()
+            .map_err(MeasurementConstraintViolation::InvalidDescriptor)?;
 
-        if let Some(maximum) =
-            self.config.max_qubits_per_measurement
-        {
+        if let Some(maximum) = self.config.max_qubits_per_measurement {
             if descriptor.logical_qubit_count() > maximum {
-                return Err(
-                    MeasurementConstraintViolation::LogicalArityExceeded {
-                        actual: descriptor.logical_qubit_count(),
-                        maximum,
-                    },
-                );
+                return Err(MeasurementConstraintViolation::LogicalArityExceeded {
+                    actual: descriptor.logical_qubit_count(),
+                    maximum,
+                });
             }
         }
 
-        if let Some(maximum) =
-            self.config.max_physical_qubits_per_measurement
-        {
+        if let Some(maximum) = self.config.max_physical_qubits_per_measurement {
             if descriptor.physical_qubit_count() > maximum {
-                return Err(
-                    MeasurementConstraintViolation::PhysicalArityExceeded {
-                        actual: descriptor.physical_qubit_count(),
-                        maximum,
-                    },
-                );
+                return Err(MeasurementConstraintViolation::PhysicalArityExceeded {
+                    actual: descriptor.physical_qubit_count(),
+                    maximum,
+                });
             }
         }
 
-        if self.config.require_physical_targets
-            && !descriptor.has_physical_targets()
-        {
-            return Err(
-                MeasurementConstraintViolation::PhysicalTargetsRequired,
-            );
+        if self.config.require_physical_targets && !descriptor.has_physical_targets() {
+            return Err(MeasurementConstraintViolation::PhysicalTargetsRequired);
         }
 
         if self.config.require_resource_claim
@@ -1078,53 +986,32 @@ impl MeasurementConstraint {
                 .iter()
                 .any(|claim| !claim.is_zero())
         {
-            return Err(
-                MeasurementConstraintViolation::ResourceClaimRequired,
-            );
+            return Err(MeasurementConstraintViolation::ResourceClaimRequired);
         }
 
-        if descriptor.state_mode
-            == MeasurementStateMode::Destructive
+        if descriptor.state_mode == MeasurementStateMode::Destructive
             && !self.config.allow_destructive
         {
-            return Err(
-                MeasurementConstraintViolation::DestructiveMeasurementNotAllowed,
-            );
+            return Err(MeasurementConstraintViolation::DestructiveMeasurementNotAllowed);
         }
 
-        if descriptor.kind
-            == MeasurementSchedulingKind::Continuous
-            && !self.config.allow_continuous
+        if descriptor.kind == MeasurementSchedulingKind::Continuous && !self.config.allow_continuous
         {
-            return Err(
-                MeasurementConstraintViolation::ContinuousMeasurementNotAllowed,
-            );
+            return Err(MeasurementConstraintViolation::ContinuousMeasurementNotAllowed);
         }
 
-        if descriptor.kind
-            == MeasurementSchedulingKind::Generalized
+        if descriptor.kind == MeasurementSchedulingKind::Generalized
             && !self.config.allow_generalized
         {
-            return Err(
-                MeasurementConstraintViolation::GeneralizedMeasurementNotAllowed,
-            );
+            return Err(MeasurementConstraintViolation::GeneralizedMeasurementNotAllowed);
         }
 
-        if descriptor.kind
-            == MeasurementSchedulingKind::Joint
-            && !self.config.allow_joint
-        {
-            return Err(
-                MeasurementConstraintViolation::JointMeasurementNotAllowed,
-            );
+        if descriptor.kind == MeasurementSchedulingKind::Joint && !self.config.allow_joint {
+            return Err(MeasurementConstraintViolation::JointMeasurementNotAllowed);
         }
 
-        if descriptor.reset_after
-            && !self.config.allow_reset_after
-        {
-            return Err(
-                MeasurementConstraintViolation::ResetAfterMeasurementNotAllowed,
-            );
+        if descriptor.reset_after && !self.config.allow_reset_after {
+            return Err(MeasurementConstraintViolation::ResetAfterMeasurementNotAllowed);
         }
 
         if self.config.require_classical_result
@@ -1147,18 +1034,17 @@ impl MeasurementConstraint {
     ///
     /// This helper is useful for adapters and tests that have a descriptor but
     /// do not yet have a complete scheduler candidate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MeasurementConstraintViolation`] in these cases: operation was expected to be a measurement but has no descriptor; or when `descriptor` fails.
     pub fn validate_operation(
         &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     ) -> Result<(), MeasurementConstraintViolation> {
-        let descriptor =
-            self.descriptor(operation)
-                .ok_or(
-                    MeasurementConstraintViolation::UnregisteredMeasurement {
-                        operation,
-                    },
-                )?;
+        let descriptor = self
+            .descriptor(operation)
+            .ok_or(MeasurementConstraintViolation::UnregisteredMeasurement { operation })?;
 
         self.validate_descriptor(descriptor)
     }
@@ -1167,8 +1053,7 @@ impl MeasurementConstraint {
     #[must_use]
     pub fn logical_qubits(
         &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     ) -> Option<&[QubitId]> {
         self.descriptor(operation)
             .map(MeasurementDescriptor::logical_qubits)
@@ -1178,8 +1063,7 @@ impl MeasurementConstraint {
     #[must_use]
     pub fn physical_qubits(
         &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     ) -> Option<&[PhysicalQubitId]> {
         self.descriptor(operation)
             .map(MeasurementDescriptor::physical_qubits)
@@ -1190,6 +1074,10 @@ impl MeasurementConstraint {
     /// This method deliberately uses only the generic immutable scheduling
     /// state. Resource capacity remains the responsibility of the generic
     /// resource subsystem.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn validate_qubit_overlap(
         &self,
         context: &ConstraintContext<'_>,
@@ -1202,23 +1090,15 @@ impl MeasurementConstraint {
                 continue;
             }
 
-            let Some(reservation_end) =
-                reservation.checked_end()
-            else {
+            let Some(reservation_end) = reservation.checked_end() else {
                 continue;
             };
 
-            let Some(candidate_end) =
-                candidate.checked_end()
-            else {
-                return Err(
-                    MeasurementConstraintViolation::InvalidCandidateTime,
-                );
+            let Some(candidate_end) = candidate.checked_end() else {
+                return Err(MeasurementConstraintViolation::InvalidCandidateTime);
             };
 
-            if candidate.start() >= reservation_end
-                || reservation.start() >= candidate_end
-            {
+            if candidate.start() >= reservation_end || reservation.start() >= candidate_end {
                 continue;
             }
 
@@ -1235,48 +1115,36 @@ impl MeasurementConstraint {
     }
 
     /// Converts an internal violation into the generic scheduler violation.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
     fn to_constraint_violation(
         &self,
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
         violation: MeasurementConstraintViolation,
         context: Option<&ConstraintContext<'_>>,
     ) -> ConstraintViolation {
         let reason = violation.to_string();
 
-        let mut result = ConstraintViolation::new(
-            self.id,
-            ConstraintKind::Measurement,
-            self.severity,
-            reason,
-        )
-        .with_operation(operation);
+        let mut result =
+            ConstraintViolation::new(self.id, ConstraintKind::Measurement, self.severity, reason)
+                .with_operation(operation);
 
         if let Some(context) = context {
-            result = result.with_timing(
-                context.candidate().start(),
-                context.candidate().duration(),
-            );
+            result =
+                result.with_timing(context.candidate().start(), context.candidate().duration());
 
-            if let Some(qubit) =
-                context.candidate().logical_qubits().first()
-            {
-                result =
-                    result.with_logical_qubit(*qubit);
+            if let Some(qubit) = context.candidate().logical_qubits().first() {
+                result = result.with_logical_qubit(*qubit);
             }
 
-            if let Some(qubit) =
-                context.candidate().physical_qubits().first()
-            {
-                result =
-                    result.with_physical_qubit(*qubit);
+            if let Some(qubit) = context.candidate().physical_qubits().first() {
+                result = result.with_physical_qubit(*qubit);
             }
 
-            if let Some(claim) =
-                context.candidate().resource_claims().first()
-            {
-                result =
-                    result.with_resource(claim.resource());
+            if let Some(claim) = context.candidate().resource_claims().first() {
+                result = result.with_resource(claim.resource());
             }
         }
 
@@ -1301,10 +1169,7 @@ impl Constraint for MeasurementConstraint {
         self.severity
     }
 
-    fn applies(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> ConstraintApplicability {
+    fn applies(&self, context: &ConstraintContext<'_>) -> ConstraintApplicability {
         if self.contains(context.candidate().operation()) {
             ConstraintApplicability::Applicable
         } else {
@@ -1312,10 +1177,7 @@ impl Constraint for MeasurementConstraint {
         }
     }
 
-    fn supports_phase(
-        &self,
-        phase: ConstraintPhase,
-    ) -> bool {
+    fn supports_phase(&self, phase: ConstraintPhase) -> bool {
         matches!(
             phase,
             ConstraintPhase::Planning
@@ -1326,101 +1188,52 @@ impl Constraint for MeasurementConstraint {
         )
     }
 
-    fn evaluate(
-        &self,
-        context: &ConstraintContext<'_>,
-    ) -> Result<(), ConstraintViolation> {
+    fn evaluate(&self, context: &ConstraintContext<'_>) -> Result<(), ConstraintViolation> {
         let operation = context.candidate().operation();
 
-        let Some(descriptor) =
-            self.descriptor(operation)
-        else {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    MeasurementConstraintViolation::
-                        UnregisteredMeasurement {
-                            operation,
-                        },
-                    Some(context),
-                ),
-            );
+        let Some(descriptor) = self.descriptor(operation) else {
+            return Err(self.to_constraint_violation(
+                operation,
+                MeasurementConstraintViolation::UnregisteredMeasurement { operation },
+                Some(context),
+            ));
         };
 
-        if let Err(violation) =
-            self.validate_descriptor(descriptor)
-        {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    violation,
-                    Some(context),
-                ),
-            );
+        if let Err(violation) = self.validate_descriptor(descriptor) {
+            return Err(self.to_constraint_violation(operation, violation, Some(context)));
         }
 
-        if context
-            .candidate()
-            .duration()
-            .is_zero()
-            && descriptor.kind
-                != MeasurementSchedulingKind::Continuous
+        if context.candidate().duration().is_zero()
+            && descriptor.kind != MeasurementSchedulingKind::Continuous
         {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    MeasurementConstraintViolation::
-                        ZeroDurationMeasurement,
-                    Some(context),
-                ),
-            );
+            return Err(self.to_constraint_violation(
+                operation,
+                MeasurementConstraintViolation::ZeroDurationMeasurement,
+                Some(context),
+            ));
         }
 
-        if descriptor.result_mode
-            == MeasurementResultMode::ProcessingRequired
-            && context.phase()
-                == ConstraintPhase::PostCommit
+        if descriptor.result_mode == MeasurementResultMode::ProcessingRequired
+            && context.phase() == ConstraintPhase::PostCommit
         {
             // The actual classical processing duration is intentionally not
             // invented here. A dedicated control/feedback constraint must
             // model that target-specific latency.
         }
 
-        if let Err(violation) =
-            self.validate_qubit_overlap(
-                context,
-                descriptor,
-            )
-        {
-            return Err(
-                self.to_constraint_violation(
-                    operation,
-                    violation,
-                    Some(context),
-                ),
-            );
+        if let Err(violation) = self.validate_qubit_overlap(context, descriptor) {
+            return Err(self.to_constraint_violation(operation, violation, Some(context)));
         }
 
-        for claim in context
-            .candidate()
-            .resource_claims()
-        {
-            if context
-                .state()
-                .is_resource_unavailable(
-                    claim.resource(),
-                )
-            {
-                return Err(
-                    self.to_constraint_violation(
-                        operation,
-                        MeasurementConstraintViolation::
-                            ResourceUnavailable {
-                                resource: claim.resource(),
-                            },
-                        Some(context),
-                    ),
-                );
+        for claim in context.candidate().resource_claims() {
+            if context.state().is_resource_unavailable(claim.resource()) {
+                return Err(self.to_constraint_violation(
+                    operation,
+                    MeasurementConstraintViolation::ResourceUnavailable {
+                        resource: claim.resource(),
+                    },
+                    Some(context),
+                ));
             }
         }
 
@@ -1439,38 +1252,25 @@ pub enum MeasurementRegistrationError {
     /// The operation is already registered.
     DuplicateOperation {
         /// Duplicate operation identity.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     },
 
     /// The supplied descriptor is invalid.
-    InvalidDescriptor(
-        MeasurementDescriptorError,
-    ),
+    InvalidDescriptor(MeasurementDescriptorError),
 }
 
 impl fmt::Display for MeasurementRegistrationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::DuplicateOperation {
-                operation,
-            } => {
+            Self::DuplicateOperation { operation } => {
                 write!(
                     formatter,
-                    "measurement operation {} is already registered",
-                    operation
+                    "measurement operation {operation} is already registered"
                 )
             }
 
             Self::InvalidDescriptor(error) => {
-                write!(
-                    formatter,
-                    "invalid measurement descriptor: {}",
-                    error
-                )
+                write!(formatter, "invalid measurement descriptor: {error}")
             }
         }
     }
@@ -1489,15 +1289,12 @@ impl std::error::Error for MeasurementRegistrationError {}
 #[non_exhaustive]
 pub enum MeasurementConstraintViolation {
     /// Descriptor is structurally invalid.
-    InvalidDescriptor(
-        MeasurementDescriptorError,
-    ),
+    InvalidDescriptor(MeasurementDescriptorError),
 
     /// Operation was expected to be a measurement but has no descriptor.
     UnregisteredMeasurement {
         /// Operation identity.
-        operation:
-            crate::quantum::ir::core::identity::OperationId,
+        operation: crate::quantum::ir::core::identity::OperationId,
     },
 
     /// Logical measurement arity exceeds the configured target constraint.
@@ -1549,121 +1346,70 @@ pub enum MeasurementConstraintViolation {
     /// A requested measurement resource is currently unavailable.
     ResourceUnavailable {
         /// Resource that cannot currently be used.
-        resource:
-            crate::quantum::ir::core::identity::ResourceId,
+        resource: crate::quantum::ir::core::identity::ResourceId,
     },
 }
 
 impl fmt::Display for MeasurementConstraintViolation {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidDescriptor(error) => {
+                write!(formatter, "invalid measurement descriptor: {error}")
+            }
+
+            Self::UnregisteredMeasurement { operation } => {
                 write!(
                     formatter,
-                    "invalid measurement descriptor: {}",
-                    error
+                    "measurement operation {operation} has no scheduling descriptor"
                 )
             }
 
-            Self::UnregisteredMeasurement {
-                operation,
-            } => {
+            Self::LogicalArityExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "measurement operation {} has no scheduling descriptor",
-                    operation
+                    "measurement logical arity {actual} exceeds configured maximum {maximum}"
                 )
             }
 
-            Self::LogicalArityExceeded {
-                actual,
-                maximum,
-            } => {
+            Self::PhysicalArityExceeded { actual, maximum } => {
                 write!(
                     formatter,
-                    "measurement logical arity {} exceeds configured maximum {}",
-                    actual,
-                    maximum
-                )
-            }
-
-            Self::PhysicalArityExceeded {
-                actual,
-                maximum,
-            } => {
-                write!(
-                    formatter,
-                    "measurement physical arity {} exceeds configured maximum {}",
-                    actual,
-                    maximum
+                    "measurement physical arity {actual} exceeds configured maximum {maximum}"
                 )
             }
 
             Self::PhysicalTargetsRequired => {
-                formatter.write_str(
-                    "measurement requires physical targets",
-                )
+                formatter.write_str("measurement requires physical targets")
             }
 
             Self::ResourceClaimRequired => {
-                formatter.write_str(
-                    "measurement requires at least one resource claim",
-                )
+                formatter.write_str("measurement requires at least one resource claim")
             }
 
-            Self::DestructiveMeasurementNotAllowed => {
-                formatter.write_str(
-                    "destructive measurement is not allowed by the scheduling policy",
-                )
-            }
+            Self::DestructiveMeasurementNotAllowed => formatter
+                .write_str("destructive measurement is not allowed by the scheduling policy"),
 
-            Self::ContinuousMeasurementNotAllowed => {
-                formatter.write_str(
-                    "continuous measurement is not allowed by the scheduling policy",
-                )
-            }
+            Self::ContinuousMeasurementNotAllowed => formatter
+                .write_str("continuous measurement is not allowed by the scheduling policy"),
 
-            Self::GeneralizedMeasurementNotAllowed => {
-                formatter.write_str(
-                    "generalized measurement is not allowed by the scheduling policy",
-                )
-            }
+            Self::GeneralizedMeasurementNotAllowed => formatter
+                .write_str("generalized measurement is not allowed by the scheduling policy"),
 
             Self::JointMeasurementNotAllowed => {
-                formatter.write_str(
-                    "joint measurement is not allowed by the scheduling policy",
-                )
+                formatter.write_str("joint measurement is not allowed by the scheduling policy")
             }
 
-            Self::ResetAfterMeasurementNotAllowed => {
-                formatter.write_str(
-                    "reset-after-measurement is not allowed by the scheduling policy",
-                )
-            }
+            Self::ResetAfterMeasurementNotAllowed => formatter
+                .write_str("reset-after-measurement is not allowed by the scheduling policy"),
 
-            Self::ZeroDurationMeasurement => {
-                formatter.write_str(
-                    "measurement has zero duration",
-                )
-            }
+            Self::ZeroDurationMeasurement => formatter.write_str("measurement has zero duration"),
 
             Self::InvalidCandidateTime => {
-                formatter.write_str(
-                    "measurement candidate has an unrepresentable end time",
-                )
+                formatter.write_str("measurement candidate has an unrepresentable end time")
             }
 
-            Self::ResourceUnavailable {
-                resource,
-            } => {
-                write!(
-                    formatter,
-                    "measurement resource {} is unavailable",
-                    resource
-                )
+            Self::ResourceUnavailable { resource } => {
+                write!(formatter, "measurement resource {resource} is unavailable")
             }
         }
     }
@@ -1679,21 +1425,12 @@ impl std::error::Error for MeasurementConstraintViolation {}
 mod tests {
     use super::*;
 
-    use crate::quantum::ir::core::identity::{
-        OperationId,
-        ResourceId,
-    };
+    use crate::quantum::ir::core::identity::{OperationId, ResourceId};
 
-    use crate::quantum::scheduling::types::{
-        Duration,
-        ReservationId,
-        TimePoint,
-    };
+    use crate::quantum::scheduling::types::{Duration, ReservationId, TimePoint};
 
     use super::super::constraint::{
-        ConstraintContext,
-        ConstraintPhase,
-        ConstraintState,
+        ConstraintContext, ConstraintPhase, ConstraintReservationView, ConstraintState,
         SchedulingCandidate,
     };
 
@@ -1721,12 +1458,7 @@ mod tests {
             MeasurementStateMode::NonDestructive,
             MeasurementResultMode::Deferred,
             false,
-            vec![
-                ConstraintResourceClaim::new(
-                    resource(1),
-                    1,
-                ),
-            ],
+            vec![ConstraintResourceClaim::new(resource(1), 1)],
         )
     }
 
@@ -1737,57 +1469,45 @@ mod tests {
 
     #[test]
     fn descriptor_rejects_duplicate_logical_qubit() {
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0), q(0)],
-                vec![physical_q(0)],
-                MeasurementSchedulingKind::Projective,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0), q(0)],
+            vec![physical_q(0)],
+            MeasurementSchedulingKind::Projective,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert_eq!(
             descriptor.validate(),
-            Err(
-                MeasurementDescriptorError::
-                    DuplicateLogicalQubit
-            )
+            Err(MeasurementDescriptorError::DuplicateLogicalQubit)
         );
     }
 
     #[test]
     fn descriptor_rejects_duplicate_physical_qubit() {
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0), q(1)],
-                vec![physical_q(0), physical_q(0)],
-                MeasurementSchedulingKind::Joint,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0), q(1)],
+            vec![physical_q(0), physical_q(0)],
+            MeasurementSchedulingKind::Joint,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert_eq!(
             descriptor.validate(),
-            Err(
-                MeasurementDescriptorError::
-                    DuplicatePhysicalQubit
-            )
+            Err(MeasurementDescriptorError::DuplicatePhysicalQubit)
         );
     }
 
     #[test]
     fn configuration_can_be_unrestricted() {
-        let config =
-            MeasurementConstraintConfig::unrestricted();
+        let config = MeasurementConstraintConfig::unrestricted();
 
-        assert_eq!(
-            config.max_qubits_per_measurement(),
-            None
-        );
+        assert_eq!(config.max_qubits_per_measurement(), None);
         assert!(config.allow_destructive());
         assert!(config.allow_continuous());
         assert!(config.allow_generalized());
@@ -1796,115 +1516,76 @@ mod tests {
 
     #[test]
     fn configuration_can_impose_explicit_target_limit() {
-        let config =
-            MeasurementConstraintConfig::default()
-                .with_max_qubits(Some(1));
+        let config = MeasurementConstraintConfig::default().with_max_qubits(Some(1));
 
-        let constraint =
-            MeasurementConstraint::new(
-                ConstraintId::new(1),
-                config,
-            );
+        let constraint = MeasurementConstraint::new(ConstraintId::new(1), config);
 
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0), q(1)],
-                vec![
-                    physical_q(0),
-                    physical_q(1),
-                ],
-                MeasurementSchedulingKind::Joint,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0), q(1)],
+            vec![physical_q(0), physical_q(1)],
+            MeasurementSchedulingKind::Joint,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert_eq!(
-            constraint
-                .validate_descriptor(&descriptor),
-            Err(
-                MeasurementConstraintViolation::
-                    LogicalArityExceeded {
-                        actual: 2,
-                        maximum: 1,
-                    }
-            )
+            constraint.validate_descriptor(&descriptor),
+            Err(MeasurementConstraintViolation::LogicalArityExceeded {
+                actual: 2,
+                maximum: 1,
+            })
         );
     }
 
     #[test]
     fn destructive_measurement_can_be_rejected() {
-        let config =
-            MeasurementConstraintConfig::default()
-                .allowing_destructive(false);
+        let config = MeasurementConstraintConfig::default().allowing_destructive(false);
 
-        let constraint =
-            MeasurementConstraint::new(
-                ConstraintId::new(2),
-                config,
-            );
+        let constraint = MeasurementConstraint::new(ConstraintId::new(2), config);
 
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0)],
-                vec![physical_q(0)],
-                MeasurementSchedulingKind::Projective,
-                MeasurementStateMode::Destructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0)],
+            vec![physical_q(0)],
+            MeasurementSchedulingKind::Projective,
+            MeasurementStateMode::Destructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert_eq!(
-            constraint
-                .validate_descriptor(&descriptor),
-            Err(
-                MeasurementConstraintViolation::
-                    DestructiveMeasurementNotAllowed
-            )
+            constraint.validate_descriptor(&descriptor),
+            Err(MeasurementConstraintViolation::DestructiveMeasurementNotAllowed)
         );
     }
 
     #[test]
     fn continuous_measurement_can_be_rejected() {
-        let config =
-            MeasurementConstraintConfig::default()
-                .allowing_continuous(false);
+        let config = MeasurementConstraintConfig::default().allowing_continuous(false);
 
-        let constraint =
-            MeasurementConstraint::new(
-                ConstraintId::new(3),
-                config,
-            );
+        let constraint = MeasurementConstraint::new(ConstraintId::new(3), config);
 
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0)],
-                vec![physical_q(0)],
-                MeasurementSchedulingKind::Continuous,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0)],
+            vec![physical_q(0)],
+            MeasurementSchedulingKind::Continuous,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert_eq!(
-            constraint
-                .validate_descriptor(&descriptor),
-            Err(
-                MeasurementConstraintViolation::
-                    ContinuousMeasurementNotAllowed
-            )
+            constraint.validate_descriptor(&descriptor),
+            Err(MeasurementConstraintViolation::ContinuousMeasurementNotAllowed)
         );
     }
 
     #[test]
     fn registration_is_deterministic() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(4),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(4));
 
         constraint
             .register(operation(7), descriptor())
@@ -1917,33 +1598,21 @@ mod tests {
 
     #[test]
     fn duplicate_registration_is_rejected() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(5),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(5));
 
         constraint
             .register(operation(7), descriptor())
             .expect("first registration must succeed");
 
         assert!(matches!(
-            constraint.register(
-                operation(7),
-                descriptor(),
-            ),
-            Err(
-                MeasurementRegistrationError::
-                    DuplicateOperation { .. }
-            )
+            constraint.register(operation(7), descriptor(),),
+            Err(MeasurementRegistrationError::DuplicateOperation { .. })
         ));
     }
 
     #[test]
     fn candidate_evaluation_succeeds_for_valid_measurement() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(6),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(6));
 
         let op = operation(10);
 
@@ -1951,61 +1620,37 @@ mod tests {
             .register(op, descriptor())
             .expect("registration must succeed");
 
-        let logical =
-            [q(0)];
+        let logical = [q(0)];
 
-        let physical =
-            [physical_q(0)];
+        let physical = [physical_q(0)];
 
-        let claims = [
-            ConstraintResourceClaim::new(
-                resource(1),
-                1,
-            ),
-        ];
+        let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate =
-            SchedulingCandidate::new(
-                op,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            op,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(1),
+        );
 
-        let reservations: [ConstraintReservationView; 0] =
-            [];
+        let reservations: [ConstraintReservationView; 0] = [];
 
         let completed: [OperationId; 0] = [];
 
         let unavailable: [ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        assert!(
-            constraint.evaluate(&context).is_ok()
-        );
+        assert!(constraint.evaluate(&context).is_ok());
     }
 
     #[test]
     fn zero_duration_projective_measurement_is_rejected() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(7),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(7));
 
         let op = operation(11);
 
@@ -2013,67 +1658,41 @@ mod tests {
             .register(op, descriptor())
             .expect("registration must succeed");
 
-        let logical =
-            [q(0)];
+        let logical = [q(0)];
 
-        let physical =
-            [physical_q(0)];
+        let physical = [physical_q(0)];
 
-        let claims = [
-            ConstraintResourceClaim::new(
-                resource(1),
-                1,
-            ),
-        ];
+        let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate =
-            SchedulingCandidate::new(
-                op,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(0),
-            );
+        let candidate = SchedulingCandidate::new(
+            op,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(0),
+        );
 
-        let reservations: [ConstraintReservationView; 0] =
-            [];
+        let reservations: [ConstraintReservationView; 0] = [];
 
         let completed: [OperationId; 0] = [];
 
         let unavailable: [ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
-        assert!(matches!(
-            constraint.evaluate(&context),
-            Err(
-                ConstraintViolation {
-                    kind: ConstraintKind::Measurement,
-                    ..
-                }
-            )
-        ));
+        let violation = constraint
+            .evaluate(&context)
+            .expect_err("the measurement constraint must reject this candidate");
+
+        assert_eq!(violation.kind(), ConstraintKind::Measurement);
     }
 
     #[test]
     fn unavailable_measurement_resource_is_rejected() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(8),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(8));
 
         let op = operation(12);
 
@@ -2081,107 +1700,66 @@ mod tests {
             .register(op, descriptor())
             .expect("registration must succeed");
 
-        let logical =
-            [q(0)];
+        let logical = [q(0)];
 
-        let physical =
-            [physical_q(0)];
+        let physical = [physical_q(0)];
 
-        let claims = [
-            ConstraintResourceClaim::new(
-                resource(1),
-                1,
-            ),
-        ];
+        let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate =
-            SchedulingCandidate::new(
-                op,
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            op,
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(1),
+        );
 
-        let reservations: [ConstraintReservationView; 0] =
-            [];
+        let reservations: [ConstraintReservationView; 0] = [];
 
         let completed: [OperationId; 0] = [];
 
-        let unavailable =
-            [resource(1)];
+        let unavailable = [resource(1)];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert!(constraint.evaluate(&context).is_err());
     }
 
     #[test]
     fn unrelated_operations_are_not_applicable() {
-        let mut constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(9),
-            );
+        let mut constraint = MeasurementConstraint::production(ConstraintId::new(9));
 
         constraint
             .register(operation(20), descriptor())
             .expect("registration must succeed");
 
-        let logical =
-            [q(0)];
+        let logical = [q(0)];
 
-        let physical =
-            [physical_q(0)];
+        let physical = [physical_q(0)];
 
-        let claims =
-            [ConstraintResourceClaim::new(
-                resource(1),
-                1,
-            )];
+        let claims = [ConstraintResourceClaim::new(resource(1), 1)];
 
-        let candidate =
-            SchedulingCandidate::new(
-                operation(21),
-                &logical,
-                &physical,
-                &claims,
-                TimePoint::new(0),
-                Duration::new(1),
-            );
+        let candidate = SchedulingCandidate::new(
+            operation(21),
+            &logical,
+            &physical,
+            &claims,
+            TimePoint::new(0),
+            Duration::new(1),
+        );
 
-        let reservations: [ConstraintReservationView; 0] =
-            [];
+        let reservations: [ConstraintReservationView; 0] = [];
 
         let completed: [OperationId; 0] = [];
 
         let unavailable: [ResourceId; 0] = [];
 
-        let state =
-            ConstraintState::new(
-                &reservations,
-                &completed,
-                &unavailable,
-            );
+        let state = ConstraintState::new(&reservations, &completed, &unavailable);
 
-        let context =
-            ConstraintContext::new(
-                &candidate,
-                &state,
-                ConstraintPhase::Planning,
-            );
+        let context = ConstraintContext::new(&candidate, &state, ConstraintPhase::Planning);
 
         assert_eq!(
             constraint.applies(&context),
@@ -2191,90 +1769,57 @@ mod tests {
 
     #[test]
     fn runtime_phase_is_supported() {
-        let constraint =
-            MeasurementConstraint::production(
-                ConstraintId::new(10),
-            );
+        let constraint = MeasurementConstraint::production(ConstraintId::new(10));
 
-        assert!(
-            constraint.supports_phase(
-                ConstraintPhase::Runtime
-            )
-        );
+        assert!(constraint.supports_phase(ConstraintPhase::Runtime));
     }
 
     #[test]
     fn resource_claims_are_dynamic() {
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0)],
-                vec![physical_q(0)],
-                MeasurementSchedulingKind::Projective,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                vec![
-                    ConstraintResourceClaim::new(
-                        resource(1),
-                        1,
-                    ),
-                    ConstraintResourceClaim::new(
-                        resource(2),
-                        1,
-                    ),
-                    ConstraintResourceClaim::new(
-                        resource(3),
-                        1,
-                    ),
-                ],
-            );
-
-        assert_eq!(
-            descriptor.resource_claims().len(),
-            3
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0)],
+            vec![physical_q(0)],
+            MeasurementSchedulingKind::Projective,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            vec![
+                ConstraintResourceClaim::new(resource(1), 1),
+                ConstraintResourceClaim::new(resource(2), 1),
+                ConstraintResourceClaim::new(resource(3), 1),
+            ],
         );
+
+        assert_eq!(descriptor.resource_claims().len(), 3);
     }
 
     #[test]
     fn joint_measurement_supports_arbitrary_arity() {
-        let descriptor =
-            MeasurementDescriptor::new(
-                vec![q(0), q(1), q(2), q(3)],
-                vec![
-                    physical_q(0),
-                    physical_q(1),
-                    physical_q(2),
-                    physical_q(3),
-                ],
-                MeasurementSchedulingKind::Joint,
-                MeasurementStateMode::NonDestructive,
-                MeasurementResultMode::Deferred,
-                false,
-                Vec::new(),
-            );
+        let descriptor = MeasurementDescriptor::new(
+            vec![q(0), q(1), q(2), q(3)],
+            vec![physical_q(0), physical_q(1), physical_q(2), physical_q(3)],
+            MeasurementSchedulingKind::Joint,
+            MeasurementStateMode::NonDestructive,
+            MeasurementResultMode::Deferred,
+            false,
+            Vec::new(),
+        );
 
         assert!(descriptor.validate().is_ok());
-        assert_eq!(
-            descriptor.logical_qubit_count(),
-            4
-        );
+        assert_eq!(descriptor.logical_qubit_count(), 4);
     }
 
     #[test]
     fn reservation_view_can_be_constructed_without_hardware_types() {
-        let reservation =
-            ConstraintReservationView::new(
-                ReservationId::new(1),
-                Some(operation(1)),
-                resource(1),
-                TimePoint::new(0),
-                Duration::new(10),
-                1,
-            );
-
-        assert_eq!(
-            reservation.checked_end(),
-            Some(TimePoint::new(10))
+        let reservation = ConstraintReservationView::new(
+            ReservationId::new(1),
+            Some(operation(1)),
+            resource(1),
+            TimePoint::new(0),
+            Duration::new(10),
+            1,
         );
+
+        assert_eq!(reservation.checked_end(), Some(TimePoint::new(10)));
     }
 }

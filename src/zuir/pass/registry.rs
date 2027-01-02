@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -68,9 +67,7 @@
 
 use std::collections::BTreeMap;
 
-use super::manager::{
-    Pass, PassDescriptor, PassError, PassErrorKind, PassId,
-};
+use super::manager::{Pass, PassDescriptor, PassError, PassErrorKind, PassId};
 
 /// A pass implementation and its immutable registration-time descriptor.
 ///
@@ -119,7 +116,7 @@ impl<I> Default for PassRegistry<I> {
 impl<I> PassRegistry<I> {
     /// Create an empty registry.
     #[must_use]
-    pub fn new() -> Self {
+    pub const fn new() -> Self {
         Self {
             entries: Vec::new(),
             indices: BTreeMap::new(),
@@ -128,13 +125,13 @@ impl<I> PassRegistry<I> {
 
     /// Return the number of registered passes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Return whether the registry is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -188,6 +185,10 @@ impl<I> PassRegistry<I> {
     /// Pass implementations should have stable descriptors. The registry
     /// captures the descriptor exactly once and exposes that snapshot to
     /// downstream pipeline management.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when registration conflicts with an existing entry.
     pub fn register<P>(&mut self, pass: P) -> Result<(), PassError>
     where
         P: Pass<I> + 'static,
@@ -198,10 +199,11 @@ impl<I> PassRegistry<I> {
     /// Register an already boxed pass implementation.
     ///
     /// This is useful for plugin factories and heterogeneous pass collections.
-    pub fn register_boxed(
-        &mut self,
-        pass: Box<dyn Pass<I>>,
-    ) -> Result<(), PassError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when `validate_descriptor` fails.
+    pub fn register_boxed(&mut self, pass: Box<dyn Pass<I>>) -> Result<(), PassError> {
         let descriptor = pass.descriptor();
 
         validate_descriptor(&descriptor)?;
@@ -271,10 +273,7 @@ impl<I> PassRegistry<I> {
     /// Mutability is required for stateful passes implementing `Pass<I>`.
     /// This method does not change registration order or the captured
     /// registration-time descriptor.
-    pub fn get_mut(
-        &mut self,
-        id: &PassId,
-    ) -> Option<&mut (dyn Pass<I> + 'static)> {
+    pub fn get_mut(&mut self, id: &PassId) -> Option<&mut (dyn Pass<I> + 'static)> {
         let index = *self.indices.get(id)?;
         match self.entries.get_mut(index) {
             Some(entry) => Some(entry.implementation.as_mut()),
@@ -284,10 +283,7 @@ impl<I> PassRegistry<I> {
 
     /// Obtain the immutable pass implementation at a registration index.
     #[must_use]
-    pub fn get_at(
-        &self,
-        index: usize,
-    ) -> Option<&(dyn Pass<I> + 'static)> {
+    pub fn get_at(&self, index: usize) -> Option<&(dyn Pass<I> + 'static)> {
         self.entries
             .get(index)
             .map(|entry| entry.implementation.as_ref())
@@ -297,10 +293,7 @@ impl<I> PassRegistry<I> {
     ///
     /// Prefer ID-based lookup outside pipeline execution. Index-based access
     /// is provided for a manager iterating in the registry's fixed order.
-    pub fn get_at_mut(
-        &mut self,
-        index: usize,
-    ) -> Option<&mut (dyn Pass<I> + 'static)> {
+    pub fn get_at_mut(&mut self, index: usize) -> Option<&mut (dyn Pass<I> + 'static)> {
         match self.entries.get_mut(index) {
             Some(entry) => Some(entry.implementation.as_mut()),
             None => None,
@@ -327,6 +320,10 @@ impl<I> PassRegistry<I> {
     ///
     /// This is useful in tests, debug assertions, and trust boundaries after
     /// loading a pipeline manifest. It does not verify pass semantics or IR.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PassError`] when validation finds a violated invariant.
     pub fn validate(&self) -> Result<(), PassError> {
         if self.entries.len() != self.indices.len() {
             return Err(PassError::new(
@@ -342,9 +339,7 @@ impl<I> PassRegistry<I> {
                     return Err(PassError::for_pass(
                         PassErrorKind::InvalidConfiguration,
                         entry.descriptor.id.clone(),
-                        format!(
-                            "registry index mismatch: expected {index}, found {stored_index}"
-                        ),
+                        format!("registry index mismatch: expected {index}, found {stored_index}"),
                     ));
                 }
                 None => {
@@ -386,9 +381,7 @@ fn validate_descriptor(descriptor: &PassDescriptor) -> Result<(), PassError> {
         ));
     }
 
-    if descriptor.preserves_all_analyses
-        && !descriptor.invalidated_analyses.is_empty()
-    {
+    if descriptor.preserves_all_analyses && !descriptor.invalidated_analyses.is_empty() {
         return Err(PassError::for_pass(
             PassErrorKind::InvalidConfiguration,
             id.clone(),
@@ -443,9 +436,7 @@ fn is_valid_pass_id(value: &str) -> bool {
         }
 
         chars.all(|character| {
-            character.is_ascii_alphanumeric()
-                || character == '_'
-                || character == '-'
+            character.is_ascii_alphanumeric() || character == '_' || character == '-'
         })
     }) && value.contains('.')
 }
@@ -456,7 +447,5 @@ fn is_valid_pass_id(value: &str) -> bool {
 /// empty identifiers are rejected so accidental spelling differences do not
 /// silently create distinct analysis keys.
 fn is_valid_analysis_name(value: &str) -> bool {
-    !value.is_empty()
-        && value.trim() == value
-        && !value.chars().any(char::is_whitespace)
+    !value.is_empty() && value.trim() == value && !value.chars().any(char::is_whitespace)
 }

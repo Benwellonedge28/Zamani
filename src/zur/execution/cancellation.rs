@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -140,26 +139,13 @@ use core::task::{Context, Poll};
 
 use std::sync::Arc;
 
-use crate::stdlib::concurrency::cancellation::{
-    CancellationFuture,
-    CancellationToken,
-};
+use crate::stdlib::concurrency::cancellation::{CancellationFuture, CancellationToken};
 
-use crate::stdlib::context::{
-    CancellationSignal,
-    OperationContext,
-};
+use crate::stdlib::context::{CancellationSignal, OperationContext};
 
-use crate::zur::contracts::execution::{
-    CancellationDisposition,
-    ExecutionEngine,
-    ExecutionHandle,
-};
+use crate::zur::contracts::execution::{CancellationDisposition, ExecutionEngine, ExecutionHandle};
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 // ============================================================================
 // COMPONENT IDENTITY
@@ -195,7 +181,6 @@ pub struct ExecutionCancellationController {
 }
 
 impl ExecutionCancellationController {
-
     // ------------------------------------------------------------------------
     // Construction
     // ------------------------------------------------------------------------
@@ -222,9 +207,7 @@ impl ExecutionCancellationController {
     ///
     /// The parent is retained through a shared reference.
     #[must_use]
-    pub fn linked_to(
-        parent: Arc<dyn CancellationSignal>,
-    ) -> Self {
+    pub fn linked_to(parent: Arc<dyn CancellationSignal>) -> Self {
         Self {
             token: CancellationToken::linked_to(parent),
         }
@@ -239,12 +222,8 @@ impl ExecutionCancellationController {
     ///
     /// Local cancellation remains independently requestable.
     #[must_use]
-    pub fn linked_to_context(
-        parent: &OperationContext,
-    ) -> Self {
-        Self::linked_to(
-            parent.cancellation_signal(),
-        )
+    pub fn linked_to_context(parent: &OperationContext) -> Self {
+        Self::linked_to(parent.cancellation_signal())
     }
 
     /// Creates a child cancellation controller.
@@ -286,10 +265,7 @@ impl ExecutionCancellationController {
     /// Do not place credentials, secrets or private keys in it.
     ///
     /// This operation does not terminate the associated computation.
-    pub fn request(
-        &self,
-        reason: impl Into<String>,
-    ) -> bool {
+    pub fn request(&self, reason: impl Into<String>) -> bool {
         self.token.cancel_with_reason(reason)
     }
 
@@ -377,15 +353,13 @@ impl ExecutionCancellationController {
             return Ok(());
         }
 
-        let reason = self.reason().unwrap_or_else(|| {
-            "execution cancellation requested".to_owned()
-        });
+        let reason = self
+            .reason()
+            .unwrap_or_else(|| "execution cancellation requested".to_owned());
 
-        Err(
-            ZurError::cancelled(reason)
-                .with_component(COMPONENT)
-                .with_operation("check"),
-        )
+        Err(ZurError::cancelled(reason)
+            .with_component(COMPONENT)
+            .with_operation("check"))
     }
 
     // ------------------------------------------------------------------------
@@ -415,23 +389,16 @@ impl ExecutionCancellationController {
         parent: &OperationContext,
         operation: impl Into<String>,
     ) -> ZurResult<OperationContext> {
-
         let builder = parent
             .child_builder()
             .with_operation(operation)
             .map_err(|error| {
-                ZurError::invalid_input(
-                    error.to_string(),
-                )
-                .with_component(COMPONENT)
-                .with_operation("operation_context")
+                ZurError::invalid_input(error.to_string())
+                    .with_component(COMPONENT)
+                    .with_operation("operation_context")
             })?;
 
-        Ok(
-            builder
-                .with_cancellation(self.signal())
-                .build()
-        )
+        Ok(builder.with_cancellation(self.signal()).build())
     }
 
     // ------------------------------------------------------------------------
@@ -477,19 +444,14 @@ impl ExecutionCancellationController {
         control_context: &'a OperationContext,
         reason: impl Into<String>,
     ) -> ZurResult<CancellationRequestReport> {
-
         let local_request_established = self.request(reason);
 
-        let disposition = engine
-            .cancel(handle, control_context)
-            .await?;
+        let disposition = engine.cancel(handle, control_context).await?;
 
-        Ok(
-            CancellationRequestReport {
-                local_request_established,
-                disposition,
-            }
-        )
+        Ok(CancellationRequestReport {
+            local_request_established,
+            disposition,
+        })
     }
 }
 
@@ -508,10 +470,7 @@ impl Default for ExecutionCancellationController {
 // ============================================================================
 
 impl fmt::Debug for ExecutionCancellationController {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ExecutionCancellationController")
             .field("requested", &self.is_requested())
@@ -534,7 +493,6 @@ impl fmt::Debug for ExecutionCancellationController {
 /// It does not invent execution completion or provider acknowledgement.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CancellationRequestReport {
-
     /// Whether this call established a new local cancellation request.
     ///
     /// False means cancellation was already requested locally
@@ -546,20 +504,15 @@ pub struct CancellationRequestReport {
 }
 
 impl CancellationRequestReport {
-
     /// Returns whether this call established local cancellation.
     #[must_use]
-    pub const fn local_request_established(
-        &self,
-    ) -> bool {
+    pub const fn local_request_established(&self) -> bool {
         self.local_request_established
     }
 
     /// Returns the authoritative execution cancellation disposition.
     #[must_use]
-    pub const fn disposition(
-        &self,
-    ) -> CancellationDisposition {
+    pub const fn disposition(&self) -> CancellationDisposition {
         self.disposition
     }
 
@@ -568,56 +521,34 @@ impl CancellationRequestReport {
     ///
     /// Only CancellationDisposition::Confirmed returns true.
     #[must_use]
-    pub const fn is_confirmed(
-        &self,
-    ) -> bool {
+    pub const fn is_confirmed(&self) -> bool {
         self.disposition.is_confirmed()
     }
 
     /// Returns whether the request was accepted but confirmation
     /// remains outstanding.
     #[must_use]
-    pub const fn is_pending(
-        &self,
-    ) -> bool {
-        matches!(
-            self.disposition,
-            CancellationDisposition::Requested
-        )
+    pub const fn is_pending(&self) -> bool {
+        matches!(self.disposition, CancellationDisposition::Requested)
     }
 
     /// Returns whether the execution authority rejected the request.
     #[must_use]
-    pub const fn is_rejected(
-        &self,
-    ) -> bool {
-        matches!(
-            self.disposition,
-            CancellationDisposition::Rejected
-        )
+    pub const fn is_rejected(&self) -> bool {
+        matches!(self.disposition, CancellationDisposition::Rejected)
     }
 
     /// Returns whether the execution authority could not establish
     /// the cancellation outcome.
     #[must_use]
-    pub const fn is_unknown(
-        &self,
-    ) -> bool {
-        matches!(
-            self.disposition,
-            CancellationDisposition::Unknown
-        )
+    pub const fn is_unknown(&self) -> bool {
+        matches!(self.disposition, CancellationDisposition::Unknown)
     }
 
     /// Returns whether the execution was already terminal.
     #[must_use]
-    pub const fn was_already_terminal(
-        &self,
-    ) -> bool {
-        matches!(
-            self.disposition,
-            CancellationDisposition::AlreadyTerminal
-        )
+    pub const fn was_already_terminal(&self) -> bool {
+        matches!(self.disposition, CancellationDisposition::AlreadyTerminal)
     }
 }
 
@@ -637,12 +568,9 @@ pub struct ExecutionCancellationFuture {
 }
 
 impl ExecutionCancellationFuture {
-
     /// Creates an observation future for a cancellation controller.
     #[must_use]
-    pub fn new(
-        controller: &ExecutionCancellationController,
-    ) -> Self {
+    pub fn new(controller: &ExecutionCancellationController) -> Self {
         Self {
             inner: controller.cancelled(),
         }
@@ -652,19 +580,13 @@ impl ExecutionCancellationFuture {
 impl Future for ExecutionCancellationFuture {
     type Output = ();
 
-    fn poll(
-        mut self: Pin<&mut Self>,
-        context: &mut Context<'_>,
-    ) -> Poll<Self::Output> {
+    fn poll(mut self: Pin<&mut Self>, context: &mut Context<'_>) -> Poll<Self::Output> {
         Pin::new(&mut self.inner).poll(context)
     }
 }
 
 impl fmt::Debug for ExecutionCancellationFuture {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ExecutionCancellationFuture")
             .finish_non_exhaustive()
@@ -682,10 +604,7 @@ mod tests {
 
     use core::task::Wake;
 
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use std::task::Waker;
 
@@ -725,8 +644,7 @@ mod tests {
 
     #[test]
     fn new_controller_starts_uncancelled() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         assert!(!controller.is_requested());
         assert!(!controller.has_parent());
@@ -735,11 +653,9 @@ mod tests {
 
     #[test]
     fn default_controller_is_independent() {
-        let first =
-            ExecutionCancellationController::default();
+        let first = ExecutionCancellationController::default();
 
-        let second =
-            ExecutionCancellationController::default();
+        let second = ExecutionCancellationController::default();
 
         assert!(first.request("first"));
 
@@ -753,46 +669,36 @@ mod tests {
 
     #[test]
     fn cancellation_request_is_observable() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         assert!(controller.request("stop execution"));
 
         assert!(controller.is_requested());
 
-        assert_eq!(
-            controller.reason().as_deref(),
-            Some("stop execution"),
-        );
+        assert_eq!(controller.reason().as_deref(), Some("stop execution"),);
     }
 
     #[test]
     fn repeated_requests_preserve_first_reason() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         assert!(controller.request("first reason"));
 
         assert!(!controller.request("second reason"));
 
-        assert_eq!(
-            controller.reason().as_deref(),
-            Some("first reason"),
-        );
+        assert_eq!(controller.reason().as_deref(), Some("first reason"),);
     }
 
     #[test]
     fn check_succeeds_before_cancellation() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         assert!(controller.check().is_ok());
     }
 
     #[test]
     fn check_returns_structured_cancellation_error() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         controller.request("test cancellation");
 
@@ -800,10 +706,7 @@ mod tests {
             .check()
             .expect_err("cancellation must be observable");
 
-        assert_eq!(
-            error.kind(),
-            crate::zur::error::ErrorKind::Cancelled,
-        );
+        assert_eq!(error.kind(), crate::zur::error::ErrorKind::Cancelled,);
     }
 
     // ------------------------------------------------------------------------
@@ -812,8 +715,7 @@ mod tests {
 
     #[test]
     fn cloned_controllers_share_state() {
-        let original =
-            ExecutionCancellationController::new();
+        let original = ExecutionCancellationController::new();
 
         let cloned = original.clone();
 
@@ -821,10 +723,7 @@ mod tests {
 
         assert!(cloned.is_requested());
 
-        assert_eq!(
-            cloned.reason().as_deref(),
-            Some("shared cancellation"),
-        );
+        assert_eq!(cloned.reason().as_deref(), Some("shared cancellation"),);
     }
 
     // ------------------------------------------------------------------------
@@ -833,28 +732,20 @@ mod tests {
 
     #[test]
     fn linked_controller_observes_parent_cancellation() {
-        let parent =
-            ExecutionCancellationController::new();
+        let parent = ExecutionCancellationController::new();
 
-        let child =
-            ExecutionCancellationController::linked_to(
-                parent.signal(),
-            );
+        let child = ExecutionCancellationController::linked_to(parent.signal());
 
         assert!(parent.request("parent cancelled"));
 
         assert!(child.is_requested());
 
-        assert_eq!(
-            child.reason().as_deref(),
-            Some("parent cancelled"),
-        );
+        assert_eq!(child.reason().as_deref(), Some("parent cancelled"),);
     }
 
     #[test]
     fn child_cancellation_does_not_cancel_parent() {
-        let parent =
-            ExecutionCancellationController::new();
+        let parent = ExecutionCancellationController::new();
 
         let child = parent.child();
 
@@ -867,11 +758,9 @@ mod tests {
 
     #[test]
     fn independent_controllers_do_not_share_state() {
-        let first =
-            ExecutionCancellationController::new();
+        let first = ExecutionCancellationController::new();
 
-        let second =
-            ExecutionCancellationController::new();
+        let second = ExecutionCancellationController::new();
 
         assert!(first.request("first"));
 
@@ -880,8 +769,7 @@ mod tests {
 
     #[test]
     fn nested_child_observes_ancestor_cancellation() {
-        let root =
-            ExecutionCancellationController::new();
+        let root = ExecutionCancellationController::new();
 
         let child = root.child();
 
@@ -902,16 +790,10 @@ mod tests {
     fn operation_context_observes_local_cancellation() {
         let parent = OperationContext::default();
 
-        let controller =
-            ExecutionCancellationController::linked_to_context(
-                &parent,
-            );
+        let controller = ExecutionCancellationController::linked_to_context(&parent);
 
         let operation = controller
-            .operation_context(
-                &parent,
-                "test.operation",
-            )
+            .operation_context(&parent, "test.operation")
             .expect("valid operation context");
 
         assert!(!operation.is_cancelled());
@@ -923,25 +805,16 @@ mod tests {
 
     #[test]
     fn operation_context_inherits_parent_cancellation() {
-        let parent_controller =
-            ExecutionCancellationController::new();
+        let parent_controller = ExecutionCancellationController::new();
 
         let parent = OperationContext::builder()
-            .with_cancellation(
-                parent_controller.signal(),
-            )
+            .with_cancellation(parent_controller.signal())
             .build();
 
-        let child_controller =
-            ExecutionCancellationController::linked_to_context(
-                &parent,
-            );
+        let child_controller = ExecutionCancellationController::linked_to_context(&parent);
 
         let operation = child_controller
-            .operation_context(
-                &parent,
-                "nested.operation",
-            )
+            .operation_context(&parent, "nested.operation")
             .expect("valid operation context");
 
         assert!(parent_controller.request("runtime stopping"));
@@ -957,8 +830,7 @@ mod tests {
 
     #[test]
     fn cancellation_future_waits_until_requested() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         let mut future = Box::pin(controller.cancelled());
 
@@ -968,10 +840,7 @@ mod tests {
 
         let mut context = Context::from_waker(&waker);
 
-        assert!(matches!(
-            future.as_mut().poll(&mut context),
-            Poll::Pending,
-        ));
+        assert!(matches!(future.as_mut().poll(&mut context), Poll::Pending,));
 
         assert!(controller.request("wake waiter"));
 
@@ -985,8 +854,7 @@ mod tests {
 
     #[test]
     fn cancellation_future_is_immediately_ready_after_request() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         assert!(controller.request("already cancelled"));
 
@@ -1006,8 +874,7 @@ mod tests {
 
     #[test]
     fn dropped_cancellation_future_does_not_cancel_controller() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         let future = controller.cancelled();
 
@@ -1026,21 +893,13 @@ mod tests {
 
     #[test]
     fn cancellation_disposition_confirmation_is_not_assumed() {
-        assert!(
-            !CancellationDisposition::Requested.is_confirmed()
-        );
+        assert!(!CancellationDisposition::Requested.is_confirmed());
 
-        assert!(
-            !CancellationDisposition::Unknown.is_confirmed()
-        );
+        assert!(!CancellationDisposition::Unknown.is_confirmed());
 
-        assert!(
-            !CancellationDisposition::Rejected.is_confirmed()
-        );
+        assert!(!CancellationDisposition::Rejected.is_confirmed());
 
-        assert!(
-            CancellationDisposition::Confirmed.is_confirmed()
-        );
+        assert!(CancellationDisposition::Confirmed.is_confirmed());
     }
 
     // ------------------------------------------------------------------------
@@ -1049,8 +908,7 @@ mod tests {
 
     #[test]
     fn cancellation_is_visible_across_threads() {
-        let controller =
-            ExecutionCancellationController::new();
+        let controller = ExecutionCancellationController::new();
 
         let worker_controller = controller.clone();
 
@@ -1062,9 +920,6 @@ mod tests {
 
         assert!(controller.is_requested());
 
-        assert_eq!(
-            controller.reason().as_deref(),
-            Some("worker cancellation"),
-        );
+        assert_eq!(controller.reason().as_deref(), Some("worker cancellation"),);
     }
 }

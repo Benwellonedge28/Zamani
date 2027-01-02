@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani parser — generic source-level attributes.
@@ -41,11 +40,7 @@ use std::error::Error;
 use std::fmt;
 
 use crate::frontend::ast::node::annotations::attribute::{
-    Attribute,
-    AttributeArgument,
-    AttributeName,
-    AttributeObjectEntry,
-    AttributeValue,
+    Attribute, AttributeArgument, AttributeName, AttributeObjectEntry, AttributeValue,
 };
 use crate::frontend::ast::node::source::{SourceId, Span as AstSpan};
 use crate::frontend::lexer::token::{Token, TokenChannel};
@@ -95,19 +90,13 @@ pub enum AttributeParseErrorKind {
     InvalidName,
 
     /// A literal's source spelling was malformed.
-    InvalidLiteral {
-        reason: &'static str,
-    },
+    InvalidLiteral { reason: &'static str },
 
     /// A nesting budget supplied by the caller was exhausted.
-    NestingBudgetExceeded {
-        limit: usize,
-    },
+    NestingBudgetExceeded { limit: usize },
 
     /// A construction budget supplied by the caller was exhausted.
-    ConstructBudgetExceeded {
-        limit: usize,
-    },
+    ConstructBudgetExceeded { limit: usize },
 
     /// Source coordinates could not be converted into a canonical AST span.
     InvalidSourceSpan,
@@ -186,6 +175,10 @@ impl Error for AttributeParseError {}
 ///
 /// Nested attribute values require `AttributeValue::Nested` in the canonical
 /// AST as documented above.
+///
+/// # Errors
+///
+/// Returns an [`AttributeParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_attribute<'src>(
     tokens: &'src [Token<'src>],
     start: usize,
@@ -205,6 +198,10 @@ pub fn parse_attribute<'src>(
 ///
 /// Parsing stops at the first non-attribute token. The returned index points
 /// at that token after trivia has been skipped.
+///
+/// # Errors
+///
+/// Returns an [`AttributeParseError`] when the tokens do not form this construct or a parser limit is reached.
 pub fn parse_attribute_prefix<'src>(
     tokens: &'src [Token<'src>],
     start: usize,
@@ -237,7 +234,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         limits: AttributeParseLimits,
     ) -> Result<Self, AttributeParseError> {
         if start > tokens.len() {
-            let span = span_at(tokens, start, source_id)?;
+            let span = span_or_origin(tokens, start, source_id);
             return Err(AttributeParseError {
                 kind: AttributeParseErrorKind::InvalidTokenStream,
                 span,
@@ -255,21 +252,17 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         Ok(parser)
     }
 
-    fn position(&self) -> usize {
+    const fn position(&self) -> usize {
         self.index
     }
 
     fn skip_trivia(&mut self) {
-        while self
-            .tokens
-            .get(self.index)
-            .is_some_and(|token| {
-                matches!(
-                    token.channel(),
-                    TokenChannel::Trivia | TokenChannel::Documentation
-                )
-            })
-        {
+        while self.tokens.get(self.index).is_some_and(|token| {
+            matches!(
+                token.channel(),
+                TokenChannel::Trivia | TokenChannel::Documentation
+            )
+        }) {
             self.index += 1;
         }
     }
@@ -351,18 +344,17 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             ));
         }
 
-        self.bump().ok_or_else(|| {
-            self.error_here(AttributeParseErrorKind::InvalidTokenStream)
-        })
+        self.bump()
+            .ok_or_else(|| self.error_here(AttributeParseErrorKind::InvalidTokenStream))
     }
 
     fn tick(&mut self) -> Result<(), AttributeParseError> {
         if self.constructs >= self.limits.max_constructs {
-            return Err(self.error_here(
-                AttributeParseErrorKind::ConstructBudgetExceeded {
+            return Err(
+                self.error_here(AttributeParseErrorKind::ConstructBudgetExceeded {
                     limit: self.limits.max_constructs,
-                },
-            ));
+                }),
+            );
         }
 
         self.constructs = self.constructs.saturating_add(1);
@@ -371,20 +363,17 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
 
     fn check_depth(&self, depth: usize) -> Result<(), AttributeParseError> {
         if depth > self.limits.max_nesting {
-            return Err(self.error_here(
-                AttributeParseErrorKind::NestingBudgetExceeded {
+            return Err(
+                self.error_here(AttributeParseErrorKind::NestingBudgetExceeded {
                     limit: self.limits.max_nesting,
-                },
-            ));
+                }),
+            );
         }
 
         Ok(())
     }
 
-    fn parse_attribute_at_depth(
-        &mut self,
-        depth: usize,
-    ) -> Result<Attribute, AttributeParseError> {
+    fn parse_attribute_at_depth(&mut self, depth: usize) -> Result<Attribute, AttributeParseError> {
         self.check_depth(depth)?;
         self.tick()?;
 
@@ -400,8 +389,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
 
         let end = self
             .previous_significant_token()
-            .map(|token| token.span().end_byte())
-            .unwrap_or(start);
+            .map_or(start, |token| token.span().end_byte());
 
         let span = self.make_span(start, end)?;
 
@@ -414,11 +402,9 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             Attribute::new(name, arguments, span)
         };
 
-        attribute.validate().map_err(|_| {
-            AttributeParseError {
-                kind: AttributeParseErrorKind::InvalidName,
-                span,
-            }
+        attribute.validate().map_err(|_| AttributeParseError {
+            kind: AttributeParseErrorKind::InvalidName,
+            span,
         })?;
 
         Ok(attribute)
@@ -471,9 +457,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
                 let value = self.parse_value(depth.saturating_add(1))?;
                 AttributeArgument::named(name.lexeme(), value)
             } else {
-                AttributeArgument::positional(
-                    self.parse_value(depth.saturating_add(1))?,
-                )
+                AttributeArgument::positional(self.parse_value(depth.saturating_add(1))?)
             };
 
             arguments.push(argument);
@@ -496,10 +480,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         Ok(arguments)
     }
 
-    fn parse_value(
-        &mut self,
-        depth: usize,
-    ) -> Result<AttributeValue, AttributeParseError> {
+    fn parse_value(&mut self, depth: usize) -> Result<AttributeValue, AttributeParseError> {
         self.check_depth(depth)?;
         self.tick()?;
 
@@ -538,12 +519,11 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
                 let span = self.token_span(token)?;
                 self.bump();
 
-                let decoded = decode_quoted(&spelling, '\'').map_err(|reason| {
-                    AttributeParseError {
+                let decoded =
+                    decode_quoted(&spelling, '\'').map_err(|reason| AttributeParseError {
                         kind: AttributeParseErrorKind::InvalidLiteral { reason },
                         span,
-                    }
-                })?;
+                    })?;
 
                 let mut chars = decoded.chars();
                 let Some(value) = chars.next() else {
@@ -567,9 +547,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
                 Ok(AttributeValue::Character(value))
             }
 
-            TokenKind::BooleanLiteral
-            | TokenKind::KeywordTrue
-            | TokenKind::KeywordFalse => {
+            TokenKind::BooleanLiteral | TokenKind::KeywordTrue | TokenKind::KeywordFalse => {
                 let spelling = token.lexeme();
                 let span = self.token_span(token)?;
 
@@ -627,10 +605,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         }
     }
 
-    fn parse_array(
-        &mut self,
-        depth: usize,
-    ) -> Result<AttributeValue, AttributeParseError> {
+    fn parse_array(&mut self, depth: usize) -> Result<AttributeValue, AttributeParseError> {
         self.check_depth(depth)?;
         self.consume(TokenKind::LeftBracket, "`[`")?;
 
@@ -662,10 +637,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         Ok(AttributeValue::Array(values))
     }
 
-    fn parse_object(
-        &mut self,
-        depth: usize,
-    ) -> Result<AttributeValue, AttributeParseError> {
+    fn parse_object(&mut self, depth: usize) -> Result<AttributeValue, AttributeParseError> {
         self.check_depth(depth)?;
         self.consume(TokenKind::LeftBrace, "`{`")?;
 
@@ -679,9 +651,9 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         loop {
             self.tick()?;
 
-            let key_token = self.peek().ok_or_else(|| {
-                self.error_here(AttributeParseErrorKind::UnexpectedEnd)
-            })?;
+            let key_token = self
+                .peek()
+                .ok_or_else(|| self.error_here(AttributeParseErrorKind::UnexpectedEnd))?;
 
             let key = match key_token.kind() {
                 TokenKind::Identifier => {
@@ -694,11 +666,9 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
                     let span = self.token_span(key_token)?;
                     self.bump();
 
-                    decode_quoted(&spelling, '"').map_err(|reason| {
-                        AttributeParseError {
-                            kind: AttributeParseErrorKind::InvalidLiteral { reason },
-                            span,
-                        }
+                    decode_quoted(&spelling, '"').map_err(|reason| AttributeParseError {
+                        kind: AttributeParseErrorKind::InvalidLiteral { reason },
+                        span,
                     })?
                 }
                 _ => {
@@ -752,9 +722,8 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             ));
         }
 
-        self.bump().ok_or_else(|| {
-            self.error_here(AttributeParseErrorKind::InvalidTokenStream)
-        })
+        self.bump()
+            .ok_or_else(|| self.error_here(AttributeParseErrorKind::InvalidTokenStream))
     }
 
     fn previous_significant_token(&self) -> Option<&'tokens Token<'src>> {
@@ -769,10 +738,7 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             })
     }
 
-    fn token_span(
-        &self,
-        token: &Token<'src>,
-    ) -> Result<AstSpan, AttributeParseError> {
+    fn token_span(&self, token: &Token<'src>) -> Result<AstSpan, AttributeParseError> {
         AstSpan::from_usize(
             self.source_id,
             token.span().start_byte(),
@@ -780,45 +746,25 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
         )
         .map_err(|_| AttributeParseError {
             kind: AttributeParseErrorKind::InvalidSourceSpan,
-            span: span_at(self.tokens, self.index, self.source_id)
-                .unwrap_or_else(|_| AstSpan::point_usize(self.source_id, 0)
-                    .expect("zero is a representable source offset")),
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         })
     }
 
-    fn make_span(
-        &self,
-        start: usize,
-        end: usize,
-    ) -> Result<AstSpan, AttributeParseError> {
-        AstSpan::from_usize(self.source_id, start, end).map_err(|_| {
-            AttributeParseError {
-                kind: AttributeParseErrorKind::InvalidSourceSpan,
-                span: span_at(self.tokens, self.index, self.source_id)
-                    .unwrap_or_else(|_| {
-                        AstSpan::point_usize(self.source_id, 0)
-                            .expect("zero is a representable source offset")
-                    }),
-            }
+    fn make_span(&self, start: usize, end: usize) -> Result<AstSpan, AttributeParseError> {
+        AstSpan::from_usize(self.source_id, start, end).map_err(|_| AttributeParseError {
+            kind: AttributeParseErrorKind::InvalidSourceSpan,
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         })
     }
 
     fn error_here(&self, kind: AttributeParseErrorKind) -> AttributeParseError {
         AttributeParseError {
             kind,
-            span: span_at(self.tokens, self.index, self.source_id)
-                .unwrap_or_else(|_| {
-                    AstSpan::point_usize(self.source_id, 0)
-                        .expect("zero is a representable source offset")
-                }),
+            span: span_or_origin(self.tokens, self.index, self.source_id),
         }
     }
 
-    fn error_at(
-        &self,
-        token: &Token<'src>,
-        kind: AttributeParseErrorKind,
-    ) -> AttributeParseError {
+    fn error_at(&self, token: &Token<'src>, kind: AttributeParseErrorKind) -> AttributeParseError {
         AttributeParseError {
             kind,
             span: self.token_span(token).unwrap_or_else(|_| {
@@ -827,6 +773,14 @@ impl<'tokens, 'src> AttributeParser<'tokens, 'src> {
             }),
         }
     }
+}
+
+/// Like [`span_at`], falling back to offset zero when no span can be formed,
+/// so that an error always carries a location.
+fn span_or_origin(tokens: &[Token<'_>], index: usize, source_id: SourceId) -> AstSpan {
+    span_at(tokens, index, source_id).unwrap_or_else(|_| {
+        AstSpan::point_usize(source_id, 0).expect("zero is a representable source offset")
+    })
 }
 
 fn span_at(
@@ -842,8 +796,7 @@ fn span_at(
         .iter()
         .rev()
         .find(|token| token.channel() == TokenChannel::Default)
-        .map(|token| token.span().end_byte())
-        .unwrap_or(0);
+        .map_or(0, |token| token.span().end_byte());
 
     AstSpan::point_usize(source_id, end)
 }
@@ -855,10 +808,7 @@ fn span_at(
 /// quote delimiters.
 ///
 /// Unknown escapes are rejected rather than silently changing their meaning.
-fn decode_quoted(
-    spelling: &str,
-    quote: char,
-) -> Result<String, &'static str> {
+fn decode_quoted(spelling: &str, quote: char) -> Result<String, &'static str> {
     let mut chars = spelling.chars();
 
     if chars.next() != Some(quote) {

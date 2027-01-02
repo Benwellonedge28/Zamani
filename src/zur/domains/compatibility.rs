@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -195,31 +194,19 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::stdlib::provider::{
-    ProviderDescriptor,
-    ProviderId,
-};
+use crate::stdlib::provider::{ProviderDescriptor, ProviderId};
 
 use crate::zur::contracts::provider::{
-    validate_provider_contract,
-    CapabilityEvidenceRef,
-    ProviderContract,
-    ProviderInterface,
-    ProviderInterfaceId,
-    ResourceRequirementRef,
+    validate_provider_contract, CapabilityEvidenceRef, ProviderContract, ProviderInterface,
+    ProviderInterfaceId, ResourceRequirementRef,
 };
 
 use crate::zur::domains::descriptor::DomainDescriptor;
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::version::{
-    Compatibility,
-    CompatibilityDecision,
-    ServiceContractCompatibilityPolicy,
+    Compatibility, CompatibilityDecision, ServiceContractCompatibilityPolicy,
     ServiceContractVersion,
 };
 
@@ -259,10 +246,7 @@ impl DomainCompatibilityStatus {
 }
 
 impl fmt::Display for DomainCompatibilityStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Compatible => "compatible",
             Self::Incompatible => "incompatible",
@@ -299,10 +283,7 @@ impl InterfaceCompatibilityStatus {
 }
 
 impl fmt::Display for InterfaceCompatibilityStatus {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Compatible => "compatible",
             Self::NotImplemented => "not_implemented",
@@ -319,9 +300,7 @@ impl fmt::Display for InterfaceCompatibilityStatus {
 pub struct InterfaceCompatibility {
     interface: ProviderInterfaceId,
     status: InterfaceCompatibilityStatus,
-    accepted_versions: Option<
-        crate::zur::version::VersionRange<ServiceContractVersion>,
-    >,
+    accepted_versions: Option<crate::zur::version::VersionRange<ServiceContractVersion>>,
 }
 
 impl InterfaceCompatibility {
@@ -329,9 +308,7 @@ impl InterfaceCompatibility {
     fn new(
         interface: ProviderInterfaceId,
         status: InterfaceCompatibilityStatus,
-        accepted_versions: Option<
-            crate::zur::version::VersionRange<ServiceContractVersion>,
-        >,
+        accepted_versions: Option<crate::zur::version::VersionRange<ServiceContractVersion>>,
     ) -> Self {
         Self {
             interface,
@@ -365,9 +342,7 @@ impl InterfaceCompatibility {
     #[must_use]
     pub fn accepted_versions(
         &self,
-    ) -> Option<
-        &crate::zur::version::VersionRange<ServiceContractVersion>,
-    > {
+    ) -> Option<&crate::zur::version::VersionRange<ServiceContractVersion>> {
         self.accepted_versions.as_ref()
     }
 }
@@ -410,9 +385,7 @@ impl DomainCompatibilityReport {
 
     /// Returns the canonical computational-domain identity.
     #[must_use]
-    pub fn domain(
-        &self,
-    ) -> &crate::frontend::ast::node::domains::domain::Domain {
+    pub fn domain(&self) -> &crate::frontend::ast::node::domains::domain::Domain {
         &self.domain
     }
 
@@ -465,9 +438,7 @@ impl DomainCompatibilityReport {
     ///
     /// These references are not authenticated or resolved by this report.
     #[must_use]
-    pub fn domain_capability_evidence(
-        &self,
-    ) -> &[CapabilityEvidenceRef] {
+    pub fn domain_capability_evidence(&self) -> &[CapabilityEvidenceRef] {
         &self.domain_capability_evidence
     }
 
@@ -475,9 +446,7 @@ impl DomainCompatibilityReport {
     ///
     /// These references are not authenticated or resolved by this report.
     #[must_use]
-    pub fn provider_capability_evidence(
-        &self,
-    ) -> &[CapabilityEvidenceRef] {
+    pub fn provider_capability_evidence(&self) -> &[CapabilityEvidenceRef] {
         &self.provider_capability_evidence
     }
 
@@ -485,9 +454,7 @@ impl DomainCompatibilityReport {
     ///
     /// These remain requirements, not reservations or resource claims.
     #[must_use]
-    pub fn domain_resource_requirements(
-        &self,
-    ) -> &[ResourceRequirementRef] {
+    pub fn domain_resource_requirements(&self) -> &[ResourceRequirementRef] {
         &self.domain_resource_requirements
     }
 
@@ -496,9 +463,7 @@ impl DomainCompatibilityReport {
     /// These describe the provider's own declared requirements and must
     /// not be confused with the workload's resource requirements.
     #[must_use]
-    pub fn provider_resource_requirements(
-        &self,
-    ) -> &[ResourceRequirementRef] {
+    pub fn provider_resource_requirements(&self) -> &[ResourceRequirementRef] {
         &self.provider_resource_requirements
     }
 }
@@ -518,15 +483,13 @@ fn validate_inputs(
     domain_descriptor: &DomainDescriptor,
 ) -> ZurResult<()> {
     if provider_descriptor != provider_contract.descriptor() {
-        return Err(
-            ZurError::invalid_data(
-                "provider descriptor does not match the descriptor \
+        return Err(ZurError::invalid_data(
+            "provider descriptor does not match the descriptor \
                  embedded in its ZUR provider contract",
-            )
-            .with_component(COMPONENT)
-            .with_operation("validate_inputs")
-            .with_provider(provider_descriptor.id().to_string()),
-        );
+        )
+        .with_component(COMPONENT)
+        .with_operation("validate_inputs")
+        .with_provider(provider_descriptor.id().to_string()));
     }
 
     validate_provider_contract(provider_contract).map_err(|error| {
@@ -593,25 +556,17 @@ pub fn check_domain_provider_compatibility(
     provider_contract: &ProviderContract,
     domain_descriptor: &DomainDescriptor,
 ) -> ZurResult<DomainCompatibilityReport> {
-    validate_inputs(
-        provider_descriptor,
-        provider_contract,
-        domain_descriptor,
-    )?;
+    validate_inputs(provider_descriptor, provider_contract, domain_descriptor)?;
 
     // Build an ordered lookup once. This avoids repeatedly scanning the
     // provider's interface vector for each domain-declared interface.
-    let provider_interfaces: BTreeMap<
-        &ProviderInterfaceId,
-        &ProviderInterface,
-    > = provider_contract
+    let provider_interfaces: BTreeMap<&ProviderInterfaceId, &ProviderInterface> = provider_contract
         .interfaces()
         .iter()
         .map(|interface| (interface.id(), interface))
         .collect();
 
-    let mut interface_results =
-        Vec::with_capacity(domain_descriptor.interfaces().len());
+    let mut interface_results = Vec::with_capacity(domain_descriptor.interfaces().len());
 
     let mut has_compatible_interface = false;
 
@@ -624,12 +579,9 @@ pub fn check_domain_provider_compatibility(
             ),
 
             Some(provider_interface) => {
-                let accepted_versions =
-                    provider_interface.accepted_versions().clone();
+                let accepted_versions = provider_interface.accepted_versions().clone();
 
-                let status = if accepted_versions.contains(
-                    domain_descriptor.contract_version(),
-                ) {
+                let status = if accepted_versions.contains(domain_descriptor.contract_version()) {
                     has_compatible_interface = true;
 
                     InterfaceCompatibilityStatus::Compatible
@@ -657,10 +609,8 @@ pub fn check_domain_provider_compatibility(
     Ok(DomainCompatibilityReport {
         provider_id: provider_contract.provider_id().clone(),
         domain: domain_descriptor.domain().clone(),
-        domain_contract_version:
-            domain_descriptor.contract_version().clone(),
-        provider_contract_version:
-            provider_contract.contract_version().clone(),
+        domain_contract_version: domain_descriptor.contract_version().clone(),
+        provider_contract_version: provider_contract.contract_version().clone(),
         status,
         interfaces: interface_results,
         domain_capability_evidence: domain_descriptor
@@ -668,17 +618,13 @@ pub fn check_domain_provider_compatibility(
             .iter()
             .cloned()
             .collect(),
-        provider_capability_evidence: provider_contract
-            .capability_evidence()
-            .to_vec(),
+        provider_capability_evidence: provider_contract.capability_evidence().to_vec(),
         domain_resource_requirements: domain_descriptor
             .resource_requirements()
             .iter()
             .cloned()
             .collect(),
-        provider_resource_requirements: provider_contract
-            .resource_requirements()
-            .to_vec(),
+        provider_resource_requirements: provider_contract.resource_requirements().to_vec(),
     })
 }
 
@@ -703,15 +649,14 @@ pub fn check_provider_domain_compatibilities(
     provider_contract: &ProviderContract,
     domain_descriptors: &[DomainDescriptor],
 ) -> ZurResult<Vec<DomainCompatibilityReport>> {
-    crate::zur::domains::validation::validate_domain_descriptors(
-        domain_descriptors,
-    )
-    .map_err(|error| {
-        error
-            .with_component(COMPONENT)
-            .with_operation("check_provider_domain_compatibilities")
-            .with_provider(provider_descriptor.id().to_string())
-    })?;
+    crate::zur::domains::validation::validate_domain_descriptors(domain_descriptors).map_err(
+        |error| {
+            error
+                .with_component(COMPONENT)
+                .with_operation("check_provider_domain_compatibilities")
+                .with_provider(provider_descriptor.id().to_string())
+        },
+    )?;
 
     validate_provider_contract(provider_contract).map_err(|error| {
         error
@@ -721,25 +666,19 @@ pub fn check_provider_domain_compatibilities(
     })?;
 
     if provider_descriptor != provider_contract.descriptor() {
-        return Err(
-            ZurError::invalid_data(
-                "provider descriptor does not match the descriptor \
+        return Err(ZurError::invalid_data(
+            "provider descriptor does not match the descriptor \
                  embedded in its ZUR provider contract",
-            )
-            .with_component(COMPONENT)
-            .with_operation("check_provider_domain_compatibilities")
-            .with_provider(provider_descriptor.id().to_string()),
-        );
+        )
+        .with_component(COMPONENT)
+        .with_operation("check_provider_domain_compatibilities")
+        .with_provider(provider_descriptor.id().to_string()));
     }
 
     domain_descriptors
         .iter()
         .map(|descriptor| {
-            check_domain_provider_compatibility(
-                provider_descriptor,
-                provider_contract,
-                descriptor,
-            )
+            check_domain_provider_compatibility(provider_descriptor, provider_contract, descriptor)
         })
         .collect()
 }
@@ -778,8 +717,7 @@ pub fn is_provider_contract_directly_compatible(
     policy: &ServiceContractCompatibilityPolicy,
 ) -> bool {
     matches!(
-        check_provider_contract_version(provider_contract, policy)
-            .compatibility(),
+        check_provider_contract_version(provider_contract, policy).compatibility(),
         Compatibility::Compatible
     )
 }
@@ -794,47 +732,27 @@ mod tests {
 
     use crate::frontend::ast::node::domains::domain::Domain;
 
-    use crate::stdlib::provider::{
-        ProviderKind,
-    };
+    use crate::stdlib::provider::ProviderKind;
 
-    use crate::zur::contracts::provider::{
-        ProviderInterface,
-        ProviderInvocationMode,
-    };
+    use crate::zur::contracts::provider::{ProviderInterface, ProviderInvocationMode};
 
     use crate::zur::domains::descriptor::DomainDescriptor;
 
-    use crate::zur::version::{
-        ServiceContractVersion,
-        Version,
-        VersionRange,
-    };
+    use crate::zur::version::{ServiceContractVersion, Version, VersionRange};
 
-    fn version(
-        major: &str,
-        minor: &str,
-        patch: &str,
-    ) -> Version {
-        Version::new(major, minor, patch)
-            .expect("test version must be valid")
+    fn version(major: &str, minor: &str, patch: &str) -> Version {
+        Version::new(major, minor, patch).expect("test version must be valid")
     }
 
-    fn service_version(
-        major: &str,
-        minor: &str,
-        patch: &str,
-    ) -> ServiceContractVersion {
+    fn service_version(major: &str, minor: &str, patch: &str) -> ServiceContractVersion {
         ServiceContractVersion::new(major, minor, patch)
             .expect("test service contract version must be valid")
     }
 
     fn provider_descriptor() -> ProviderDescriptor {
         ProviderDescriptor::new(
-            ProviderId::new("org.example.provider")
-                .expect("valid provider identity"),
-            ProviderKind::new("computation")
-                .expect("valid provider kind"),
+            ProviderId::new("org.example.provider").expect("valid provider identity"),
+            ProviderKind::new("computation").expect("valid provider kind"),
             "Example provider",
             version("1", "0", "0"),
             version("1", "0", "0"),
@@ -848,18 +766,14 @@ mod tests {
         maximum: ServiceContractVersion,
     ) -> ProviderInterface {
         ProviderInterface::new(
-            ProviderInterfaceId::new(name)
-                .expect("valid interface identity"),
-            VersionRange::new(minimum, maximum)
-                .expect("valid version range"),
+            ProviderInterfaceId::new(name).expect("valid interface identity"),
+            VersionRange::new(minimum, maximum).expect("valid version range"),
             [ProviderInvocationMode::Synchronous],
         )
         .expect("valid provider interface")
     }
 
-    fn provider_contract(
-        interfaces: Vec<ProviderInterface>,
-    ) -> ProviderContract {
+    fn provider_contract(interfaces: Vec<ProviderInterface>) -> ProviderContract {
         ProviderContract::new(
             provider_descriptor(),
             service_version("1", "0", "0"),
@@ -874,21 +788,16 @@ mod tests {
         contract_version: ServiceContractVersion,
         interfaces: &[&str],
     ) -> DomainDescriptor {
-        let domain = Domain::new(namespace, name)
-            .expect("valid domain identity");
+        let domain = Domain::new(namespace, name).expect("valid domain identity");
 
-        let mut descriptor = DomainDescriptor::new(
-            domain,
-            contract_version,
-            format!("{name} domain"),
-        )
-        .expect("valid domain descriptor");
+        let mut descriptor =
+            DomainDescriptor::new(domain, contract_version, format!("{name} domain"))
+                .expect("valid domain descriptor");
 
         for interface in interfaces {
             descriptor
                 .insert_interface(
-                    ProviderInterfaceId::new(*interface)
-                        .expect("valid interface identity"),
+                    ProviderInterfaceId::new(*interface).expect("valid interface identity"),
                 )
                 .expect("interface insertion must succeed");
         }
@@ -900,13 +809,11 @@ mod tests {
     fn accepts_exact_interface_and_domain_version() {
         let provider = provider_descriptor();
 
-        let contract = provider_contract(vec![
-            provider_interface(
-                "zamani.classical.execution",
-                service_version("1", "0", "0"),
-                service_version("2", "0", "0"),
-            ),
-        ]);
+        let contract = provider_contract(vec![provider_interface(
+            "zamani.classical.execution",
+            service_version("1", "0", "0"),
+            service_version("2", "0", "0"),
+        )]);
 
         let domain = domain_descriptor(
             "zamani",
@@ -915,17 +822,10 @@ mod tests {
             &["zamani.classical.execution"],
         );
 
-        let report = check_domain_provider_compatibility(
-            &provider,
-            &contract,
-            &domain,
-        )
-        .expect("compatibility evaluation must succeed");
+        let report = check_domain_provider_compatibility(&provider, &contract, &domain)
+            .expect("compatibility evaluation must succeed");
 
-        assert_eq!(
-            report.status(),
-            DomainCompatibilityStatus::Compatible,
-        );
+        assert_eq!(report.status(), DomainCompatibilityStatus::Compatible,);
 
         assert_eq!(report.compatible_interface_count(), 1);
         assert_eq!(
@@ -938,13 +838,11 @@ mod tests {
     fn rejects_a_provider_that_does_not_implement_the_interface() {
         let provider = provider_descriptor();
 
-        let contract = provider_contract(vec![
-            provider_interface(
-                "zamani.quantum.execution",
-                service_version("1", "0", "0"),
-                service_version("2", "0", "0"),
-            ),
-        ]);
+        let contract = provider_contract(vec![provider_interface(
+            "zamani.quantum.execution",
+            service_version("1", "0", "0"),
+            service_version("2", "0", "0"),
+        )]);
 
         let domain = domain_descriptor(
             "zamani",
@@ -953,17 +851,10 @@ mod tests {
             &["zamani.classical.execution"],
         );
 
-        let report = check_domain_provider_compatibility(
-            &provider,
-            &contract,
-            &domain,
-        )
-        .expect("valid but unsupported interface is a report");
+        let report = check_domain_provider_compatibility(&provider, &contract, &domain)
+            .expect("valid but unsupported interface is a report");
 
-        assert_eq!(
-            report.status(),
-            DomainCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), DomainCompatibilityStatus::Incompatible,);
 
         assert_eq!(
             report.interfaces()[0].status(),
@@ -975,13 +866,11 @@ mod tests {
     fn rejects_an_unaccepted_domain_contract_version() {
         let provider = provider_descriptor();
 
-        let contract = provider_contract(vec![
-            provider_interface(
-                "zamani.classical.execution",
-                service_version("1", "0", "0"),
-                service_version("1", "5", "0"),
-            ),
-        ]);
+        let contract = provider_contract(vec![provider_interface(
+            "zamani.classical.execution",
+            service_version("1", "0", "0"),
+            service_version("1", "5", "0"),
+        )]);
 
         let domain = domain_descriptor(
             "zamani",
@@ -990,17 +879,10 @@ mod tests {
             &["zamani.classical.execution"],
         );
 
-        let report = check_domain_provider_compatibility(
-            &provider,
-            &contract,
-            &domain,
-        )
-        .expect("version incompatibility is a report");
+        let report = check_domain_provider_compatibility(&provider, &contract, &domain)
+            .expect("version incompatibility is a report");
 
-        assert_eq!(
-            report.status(),
-            DomainCompatibilityStatus::Incompatible,
-        );
+        assert_eq!(report.status(), DomainCompatibilityStatus::Incompatible,);
 
         assert_eq!(
             report.interfaces()[0].status(),
@@ -1012,35 +894,23 @@ mod tests {
     fn accepts_one_compatible_alternative_interface() {
         let provider = provider_descriptor();
 
-        let contract = provider_contract(vec![
-            provider_interface(
-                "zamani.classical.native",
-                service_version("1", "0", "0"),
-                service_version("1", "0", "0"),
-            ),
-        ]);
+        let contract = provider_contract(vec![provider_interface(
+            "zamani.classical.native",
+            service_version("1", "0", "0"),
+            service_version("1", "0", "0"),
+        )]);
 
         let domain = domain_descriptor(
             "zamani",
             "classical",
             service_version("1", "0", "0"),
-            &[
-                "zamani.classical.native",
-                "zamani.classical.interpreted",
-            ],
+            &["zamani.classical.native", "zamani.classical.interpreted"],
         );
 
-        let report = check_domain_provider_compatibility(
-            &provider,
-            &contract,
-            &domain,
-        )
-        .expect("compatibility evaluation must succeed");
+        let report = check_domain_provider_compatibility(&provider, &contract, &domain)
+            .expect("compatibility evaluation must succeed");
 
-        assert_eq!(
-            report.status(),
-            DomainCompatibilityStatus::Compatible,
-        );
+        assert_eq!(report.status(), DomainCompatibilityStatus::Compatible,);
 
         assert_eq!(report.compatible_interface_count(), 1);
 
@@ -1054,13 +924,11 @@ mod tests {
     fn supports_future_open_world_domains() {
         let provider = provider_descriptor();
 
-        let contract = provider_contract(vec![
-            provider_interface(
-                "future.photonics.execution",
-                service_version("1", "0", "0"),
-                service_version("3", "0", "0"),
-            ),
-        ]);
+        let contract = provider_contract(vec![provider_interface(
+            "future.photonics.execution",
+            service_version("1", "0", "0"),
+            service_version("3", "0", "0"),
+        )]);
 
         let domain = domain_descriptor(
             "future",
@@ -1069,18 +937,11 @@ mod tests {
             &["future.photonics.execution"],
         );
 
-        let report = check_domain_provider_compatibility(
-            &provider,
-            &contract,
-            &domain,
-        )
-        .expect("future domain must not require a new enum variant");
+        let report = check_domain_provider_compatibility(&provider, &contract, &domain)
+            .expect("future domain must not require a new enum variant");
 
         assert!(report.is_compatible());
-        assert_eq!(
-            report.domain().qualified_name(),
-            "future.photonics",
-        );
+        assert_eq!(report.domain().qualified_name(), "future.photonics",);
     }
 
     #[test]
@@ -1088,10 +949,8 @@ mod tests {
         let supplied = provider_descriptor();
 
         let other = ProviderDescriptor::new(
-            ProviderId::new("org.example.other")
-                .expect("valid provider identity"),
-            ProviderKind::new("computation")
-                .expect("valid provider kind"),
+            ProviderId::new("org.example.other").expect("valid provider identity"),
+            ProviderKind::new("computation").expect("valid provider kind"),
             "Other provider",
             version("1", "0", "0"),
             version("1", "0", "0"),
@@ -1101,13 +960,11 @@ mod tests {
         let contract = ProviderContract::new(
             other,
             service_version("1", "0", "0"),
-            vec![
-                provider_interface(
-                    "zamani.classical.execution",
-                    service_version("1", "0", "0"),
-                    service_version("1", "0", "0"),
-                ),
-            ],
+            vec![provider_interface(
+                "zamani.classical.execution",
+                service_version("1", "0", "0"),
+                service_version("1", "0", "0"),
+            )],
         )
         .expect("valid provider contract");
 
@@ -1118,45 +975,25 @@ mod tests {
             &["zamani.classical.execution"],
         );
 
-        assert!(
-            check_domain_provider_compatibility(
-                &supplied,
-                &contract,
-                &domain,
-            )
-            .is_err()
-        );
+        assert!(check_domain_provider_compatibility(&supplied, &contract, &domain,).is_err());
     }
 
     #[test]
     fn checks_provider_contract_version_using_explicit_policy() {
-        let contract = provider_contract(vec![
-            provider_interface(
-                "zamani.classical.execution",
-                service_version("1", "0", "0"),
-                service_version("1", "0", "0"),
-            ),
-        ]);
-
-        let policy = ServiceContractCompatibilityPolicy::exact(
+        let contract = provider_contract(vec![provider_interface(
+            "zamani.classical.execution",
             service_version("1", "0", "0"),
-        )
-        .expect("exact compatibility policy");
+            service_version("1", "0", "0"),
+        )]);
 
-        let decision =
-            check_provider_contract_version(&contract, &policy);
+        let policy = ServiceContractCompatibilityPolicy::exact(service_version("1", "0", "0"))
+            .expect("exact compatibility policy");
 
-        assert_eq!(
-            decision.compatibility(),
-            Compatibility::Compatible,
-        );
+        let decision = check_provider_contract_version(&contract, &policy);
 
-        assert!(
-            is_provider_contract_directly_compatible(
-                &contract,
-                &policy,
-            )
-        );
+        assert_eq!(decision.compatibility(), Compatibility::Compatible,);
+
+        assert!(is_provider_contract_directly_compatible(&contract, &policy,));
     }
 
     #[test]
@@ -1165,12 +1002,8 @@ mod tests {
 
         let contract = provider_contract(vec![]);
 
-        let reports = check_provider_domain_compatibilities(
-            &provider,
-            &contract,
-            &[],
-        )
-        .expect("empty domain collection is valid");
+        let reports = check_provider_domain_compatibilities(&provider, &contract, &[])
+            .expect("empty domain collection is valid");
 
         assert!(reports.is_empty());
     }

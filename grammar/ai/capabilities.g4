@@ -572,7 +572,7 @@ aiCapabilityRequirement
     : NANO_ANNOTATION
       aiCapabilityRoleRequirement
       aiCapabilityRequirementPayload
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -603,7 +603,7 @@ aiCapabilityPreference
     : NANO_ANNOTATION
       aiCapabilityRolePreference
       aiCapabilityPreferencePayload
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -633,7 +633,7 @@ aiCapabilityConstraint
     : NANO_ANNOTATION
       aiCapabilityRoleConstraint
       aiCapabilityConstraintPayload
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -664,7 +664,7 @@ aiCapabilityHint
     : NANO_ANNOTATION
       aiCapabilityRoleHint
       aiCapabilityHintPayload
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -742,7 +742,7 @@ aiCapabilityContractMember
 aiCapabilityAttachment
     : NANO_ANNOTATION
       aiCapabilityAttachmentPayload
-      SEMI?
+      SEMICOLON?
     ;
 
 

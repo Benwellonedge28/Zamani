@@ -217,7 +217,7 @@ const SECONDS_EPSILON: f64 = f64::EPSILON;
 /// Validates a finite scalar.
 ///
 /// This helper deliberately does not clamp values.
-fn finite(value: f64, name: &'static str) -> Result<f64, NonMarkovianError> {
+const fn finite(value: f64, name: &'static str) -> Result<f64, NonMarkovianError> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -245,7 +245,7 @@ fn non_negative(value: f64, name: &'static str) -> Result<f64, NonMarkovianError
 /// This domain error is intentionally independent of the global ZQN diagnostic
 /// representation. An integration layer may convert it into `ZqnError` without
 /// coupling this file to unrelated error infrastructure.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum NonMarkovianError {
     /// A numerical input was NaN or infinite.
     NonFiniteValue {
@@ -336,7 +336,10 @@ impl fmt::Display for NonMarkovianError {
                 write!(formatter, "memory-state failure: {reason}")
             }
             Self::ExactEvaluationUnavailable { reason } => {
-                write!(formatter, "exact non-Markovian evaluation unavailable: {reason}")
+                write!(
+                    formatter,
+                    "exact non-Markovian evaluation unavailable: {reason}"
+                )
             }
         }
     }
@@ -353,11 +356,21 @@ impl std::error::Error for NonMarkovianError {}
 ///
 /// The origin is supplied by the caller. This type deliberately does not read
 /// a system clock.
-#[derive(Debug, Clone, Copy, PartialEq, PartialOrd)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct NonMarkovianTime(f64);
+
+impl PartialOrd for NonMarkovianTime {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
 
 impl NonMarkovianTime {
     /// Creates a semantic time coordinate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn new(seconds: f64) -> Result<Self, NonMarkovianError> {
         finite(seconds, "time")?;
         Ok(Self(seconds))
@@ -376,10 +389,11 @@ impl NonMarkovianTime {
     }
 
     /// Computes the non-negative lag from an earlier time to this time.
-    pub fn lag_from(
-        self,
-        earlier: Self,
-    ) -> Result<f64, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A time coordinate was earlier than the reference required by an API.
+    pub fn lag_from(self, earlier: Self) -> Result<f64, NonMarkovianError> {
         let lag = self.0 - earlier.0;
 
         if lag < -SECONDS_EPSILON {
@@ -484,10 +498,11 @@ pub struct MemoryEvent {
 
 impl MemoryEvent {
     /// Creates a memory event.
-    pub fn new(
-        time: NonMarkovianTime,
-        weight: f64,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
+    pub fn new(time: NonMarkovianTime, weight: f64) -> Result<Self, NonMarkovianError> {
         finite(weight, "event weight")?;
 
         Ok(Self {
@@ -500,20 +515,14 @@ impl MemoryEvent {
 
     /// Associates the event with a canonical quantum resource.
     #[must_use]
-    pub const fn with_resource(
-        mut self,
-        resource: NonMarkovianResource,
-    ) -> Self {
+    pub const fn with_resource(mut self, resource: NonMarkovianResource) -> Self {
         self.resource = Some(resource);
         self
     }
 
     /// Associates the event with a canonical operation.
     #[must_use]
-    pub const fn with_operation(
-        mut self,
-        operation: NonMarkovianOperation,
-    ) -> Self {
+    pub const fn with_operation(mut self, operation: NonMarkovianOperation) -> Self {
         self.operation = Some(operation);
         self
     }
@@ -577,6 +586,10 @@ pub enum MemoryRetention {
 
 impl MemoryRetention {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A numerical input was NaN or infinite; A value that must be non-negative was negative; A bounded-memory policy was requested without a meaningful bound; A value that must be strictly positive was zero or negative.
     pub fn validate(self) -> Result<Self, NonMarkovianError> {
         match self {
             Self::Full => Ok(self),
@@ -642,9 +655,11 @@ pub struct MemoryHistory {
 
 impl MemoryHistory {
     /// Creates an empty history with an explicit retention policy.
-    pub fn new(
-        retention: MemoryRetention,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
+    pub fn new(retention: MemoryRetention) -> Result<Self, NonMarkovianError> {
         retention.validate()?;
 
         Ok(Self {
@@ -674,10 +689,11 @@ impl MemoryHistory {
     /// Adds an event while preserving temporal ordering.
     ///
     /// Events at equal timestamps are retained in insertion order.
-    pub fn push(
-        &mut self,
-        event: MemoryEvent,
-    ) -> Result<(), NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A time coordinate was earlier than the reference required by an API.
+    pub fn push(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         if let Some(last) = self.events.back() {
             if event.time() < last.time() {
                 return Err(NonMarkovianError::InvalidTimeOrdering);
@@ -710,10 +726,7 @@ impl MemoryHistory {
     /// Returns the total absolute retained weight.
     #[must_use]
     pub fn absolute_weight(&self) -> f64 {
-        self.events
-            .iter()
-            .map(|event| event.weight().abs())
-            .sum()
+        self.events.iter().map(|event| event.weight().abs()).sum()
     }
 
     /// Clears all retained history.
@@ -738,9 +751,8 @@ impl MemoryHistory {
                 };
 
                 while let Some(oldest) = self.events.front() {
-                    let lag = match newest.lag_from(oldest.time()) {
-                        Ok(value) => value,
-                        Err(_) => break,
+                    let Ok(lag) = newest.lag_from(oldest.time()) else {
+                        break;
                     };
 
                     if lag <= duration {
@@ -752,9 +764,7 @@ impl MemoryHistory {
             }
 
             MemoryRetention::Weight(max_weight) => {
-                while self.events.len() > 1
-                    && self.absolute_weight() > max_weight
-                {
+                while self.events.len() > 1 && self.absolute_weight() > max_weight {
                     let _ = self.events.pop_front();
                 }
             }
@@ -779,10 +789,11 @@ pub struct KernelValue {
 
 impl KernelValue {
     /// Creates a kernel value.
-    pub fn new(
-        value: f64,
-        compact_support_zero: bool,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
+    pub fn new(value: f64, compact_support_zero: bool) -> Result<Self, NonMarkovianError> {
         finite(value, "kernel value")?;
 
         Ok(Self {
@@ -811,6 +822,10 @@ impl KernelValue {
 /// state, clocks, RNGs, threads, hardware, or quantum state.
 pub trait MemoryKernel: Send + Sync {
     /// Evaluates the kernel at a non-negative time lag.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError>;
 
     /// Returns the characteristic memory timescale when one exists.
@@ -900,31 +915,31 @@ pub enum MemoryKernelKind {
 
 impl MemoryKernelKind {
     /// Validates kernel parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate_positive`, `finite` or `non_negative` fails.
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         match self {
-            Self::Exponential { tau } => {
-                validate_positive(*tau, "tau")
-            }
+            Self::Exponential { tau } => validate_positive(*tau, "tau"),
 
             Self::StretchedExponential { tau, beta } => {
                 validate_positive(*tau, "tau")?;
                 validate_positive(*beta, "beta")
             }
 
-            Self::Gaussian { tau } => {
-                validate_positive(*tau, "tau")
-            }
+            Self::Gaussian { tau } => validate_positive(*tau, "tau"),
 
             Self::PowerLaw { tau, alpha } => {
                 validate_positive(*tau, "tau")?;
                 validate_positive(*alpha, "alpha")
             }
 
-            Self::Oscillatory {
-                tau,
-                omega,
-                phase,
-            } => {
+            Self::Oscillatory { tau, omega, phase } => {
                 validate_positive(*tau, "tau")?;
                 finite(*omega, "omega")?;
                 finite(*phase, "phase")?;
@@ -939,10 +954,7 @@ impl MemoryKernelKind {
     }
 }
 
-fn validate_positive(
-    value: f64,
-    field: &'static str,
-) -> Result<(), NonMarkovianError> {
+fn validate_positive(value: f64, field: &'static str) -> Result<(), NonMarkovianError> {
     let value = finite(value, field)?;
 
     if value <= 0.0 {
@@ -953,10 +965,11 @@ fn validate_positive(
 }
 
 impl MemoryKernel for MemoryKernelKind {
-    fn evaluate(
-        &self,
-        lag_seconds: f64,
-    ) -> Result<KernelValue, NonMarkovianError> {
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         self.validate()?;
 
         let t = non_negative(lag_seconds, "lag")?;
@@ -964,23 +977,13 @@ impl MemoryKernel for MemoryKernelKind {
         let value = match self {
             Self::Exponential { tau } => (-t / *tau).exp(),
 
-            Self::StretchedExponential { tau, beta } => {
-                (-(t / *tau).powf(*beta)).exp()
-            }
+            Self::StretchedExponential { tau, beta } => (-(t / *tau).powf(*beta)).exp(),
 
-            Self::Gaussian { tau } => {
-                (-(t / *tau).powi(2)).exp()
-            }
+            Self::Gaussian { tau } => (-(t / *tau).powi(2)).exp(),
 
-            Self::PowerLaw { tau, alpha } => {
-                (1.0 + t / *tau).powf(-*alpha)
-            }
+            Self::PowerLaw { tau, alpha } => (1.0 + t / *tau).powf(-*alpha),
 
-            Self::Oscillatory {
-                tau,
-                omega,
-                phase,
-            } => {
+            Self::Oscillatory { tau, omega, phase } => {
                 (-t / *tau).exp() * (*omega * t + *phase).cos()
             }
 
@@ -993,10 +996,7 @@ impl MemoryKernel for MemoryKernelKind {
             }
         };
 
-        let compact_zero = matches!(
-            self,
-            Self::Compact { .. }
-        ) && value == 0.0;
+        let compact_zero = matches!(self, Self::Compact { .. }) && value == 0.0;
 
         KernelValue::new(value, compact_zero)
     }
@@ -1052,9 +1052,11 @@ impl SampledMemoryKernel {
     /// Creates a sampled kernel.
     ///
     /// The vector is consumed once and retained in deterministic order.
-    pub fn new(
-        samples: Vec<(f64, f64)>,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A sampled kernel has inconsistent coordinates/values; or when `non_negative` or `finite` fails.
+    pub fn new(samples: Vec<(f64, f64)>) -> Result<Self, NonMarkovianError> {
         if samples.is_empty() {
             return Err(NonMarkovianError::InvalidSampledKernel {
                 reason: "at least one sample is required",
@@ -1088,10 +1090,11 @@ impl SampledMemoryKernel {
 }
 
 impl MemoryKernel for SampledMemoryKernel {
-    fn evaluate(
-        &self,
-        lag_seconds: f64,
-    ) -> Result<KernelValue, NonMarkovianError> {
+    #[allow(
+        clippy::float_cmp,
+        reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+    )]
+    fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         let t = non_negative(lag_seconds, "lag")?;
 
         if t < self.samples[0].0 {
@@ -1115,11 +1118,7 @@ impl MemoryKernel for SampledMemoryKernel {
             if t >= t0 && t <= t1 {
                 let span = t1 - t0;
 
-                let fraction = if span == 0.0 {
-                    0.0
-                } else {
-                    (t - t0) / span
-                };
+                let fraction = if span == 0.0 { 0.0 } else { (t - t0) / span };
 
                 let value = v0 + fraction * (v1 - v0);
 
@@ -1169,9 +1168,11 @@ impl CompositeMemoryKernel {
     }
 
     /// Creates a composite kernel from supplied terms.
-    pub fn from_terms(
-        terms: Vec<(f64, Box<dyn MemoryKernel>)>,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
+    pub fn from_terms(terms: Vec<(f64, Box<dyn MemoryKernel>)>) -> Result<Self, NonMarkovianError> {
         let kernel = Self { terms };
 
         kernel.validate()?;
@@ -1180,6 +1181,10 @@ impl CompositeMemoryKernel {
     }
 
     /// Adds a weighted kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` fails.
     pub fn push(
         &mut self,
         coefficient: f64,
@@ -1205,6 +1210,10 @@ impl CompositeMemoryKernel {
     }
 
     /// Validates all component kernels.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `finite` or `evaluate` fails.
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         for (coefficient, kernel) in &self.terms {
             finite(*coefficient, "kernel coefficient")?;
@@ -1222,10 +1231,11 @@ impl Default for CompositeMemoryKernel {
 }
 
 impl MemoryKernel for CompositeMemoryKernel {
-    fn evaluate(
-        &self,
-        lag_seconds: f64,
-    ) -> Result<KernelValue, NonMarkovianError> {
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
+    fn evaluate(&self, lag_seconds: f64) -> Result<KernelValue, NonMarkovianError> {
         self.validate()?;
 
         let mut value = 0.0;
@@ -1309,9 +1319,17 @@ pub trait MemoryState: Send + Sync {
     type State: Clone + Send + Sync;
 
     /// Creates the initial memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn initial_state(&self) -> Result<Self::State, NonMarkovianError>;
 
     /// Evolves memory state using the explicit current event/history.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn evolve(
         &self,
         state: &Self::State,
@@ -1322,6 +1340,10 @@ pub trait MemoryState: Send + Sync {
     /// non-Markovian process.
     ///
     /// More specialized consumers may use the full `State` directly.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
     fn contribution(
         &self,
         state: &Self::State,
@@ -1347,6 +1369,14 @@ pub trait MemoryState: Send + Sync {
 ///
 /// The history may contain arbitrarily many events subject only to available
 /// resources and caller-selected retention policy.
+///
+/// # Errors
+///
+/// Returns a [`NonMarkovianError`] when `lag_from`, `evaluate` or `finite` fails.
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 pub fn convolve_history(
     kernel: &dyn MemoryKernel,
     current_time: NonMarkovianTime,
@@ -1400,7 +1430,7 @@ impl NonMarkovianGuarantee {
 // ============================================================================
 
 /// Stable semantic descriptor for a non-Markovian process.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NonMarkovianDescriptor {
     /// Human-readable model name.
     name: String,
@@ -1420,6 +1450,10 @@ pub struct NonMarkovianDescriptor {
 
 impl NonMarkovianDescriptor {
     /// Creates a descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A kernel's parameters are invalid.
     pub fn new(
         name: impl Into<String>,
         revision: (u32, u32, u32),
@@ -1494,8 +1528,23 @@ pub struct NonMarkovianProcess {
     history: MemoryHistory,
 }
 
+impl std::fmt::Debug for NonMarkovianProcess {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("NonMarkovianProcess")
+            .field("descriptor", &self.descriptor)
+            .field("kernel", &"<dyn MemoryKernel>")
+            .field("history", &self.history)
+            .finish()
+    }
+}
+
 impl NonMarkovianProcess {
     /// Creates a non-Markovian process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A kernel's parameters are invalid; or when `validate` or `evaluate` fails.
     pub fn new(
         descriptor: NonMarkovianDescriptor,
         kernel: Box<dyn MemoryKernel>,
@@ -1518,6 +1567,10 @@ impl NonMarkovianProcess {
     }
 
     /// Creates a process directly from a kernel.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input is invalid.
     pub fn from_kernel(
         name: impl Into<String>,
         revision: (u32, u32, u32),
@@ -1527,19 +1580,14 @@ impl NonMarkovianProcess {
     ) -> Result<Self, NonMarkovianError> {
         let finite_support = kernel.has_finite_support();
 
-        let descriptor = NonMarkovianDescriptor::new(
-            name,
-            revision,
-            guarantee,
-            finite_support,
-        )?;
+        let descriptor = NonMarkovianDescriptor::new(name, revision, guarantee, finite_support)?;
 
         Self::new(descriptor, kernel, retention)
     }
 
     /// Returns the immutable process descriptor.
     #[must_use]
-    pub fn descriptor(&self) -> &NonMarkovianDescriptor {
+    pub const fn descriptor(&self) -> &NonMarkovianDescriptor {
         &self.descriptor
     }
 
@@ -1551,28 +1599,26 @@ impl NonMarkovianProcess {
 
     /// Returns the current retained history.
     #[must_use]
-    pub fn history(&self) -> &MemoryHistory {
+    pub const fn history(&self) -> &MemoryHistory {
         &self.history
     }
 
     /// Adds one memory event.
-    pub fn record(
-        &mut self,
-        event: MemoryEvent,
-    ) -> Result<(), NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the record is rejected.
+    pub fn record(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         self.history.push(event)
     }
 
     /// Evaluates the current scalar memory contribution.
-    pub fn evaluate(
-        &self,
-        current_time: NonMarkovianTime,
-    ) -> Result<f64, NonMarkovianError> {
-        convolve_history(
-            self.kernel.as_ref(),
-            current_time,
-            &self.history,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when the input violates this function's preconditions.
+    pub fn evaluate(&self, current_time: NonMarkovianTime) -> Result<f64, NonMarkovianError> {
+        convolve_history(self.kernel.as_ref(), current_time, &self.history)
     }
 
     /// Clears retained history.
@@ -1582,26 +1628,26 @@ impl NonMarkovianProcess {
 
     /// Returns whether exact full-history semantics are currently represented.
     #[must_use]
-    pub fn is_exact(&self) -> bool {
+    pub const fn is_exact(&self) -> bool {
         self.descriptor.guarantee().is_exact()
     }
 
     /// Validates the complete process contract.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A requested exact evaluation is impossible under the selected policy; or when `validate` or `evaluate` fails.
     pub fn validate(&self) -> Result<(), NonMarkovianError> {
         self.history.retention().validate()?;
         self.kernel.evaluate(0.0)?;
 
-        if self.descriptor.guarantee() == NonMarkovianGuarantee::Exact {
-            if !matches!(self.history.retention(), MemoryRetention::Full)
-                && !self.kernel.has_finite_support()
-            {
-                return Err(
-                    NonMarkovianError::ExactEvaluationUnavailable {
-                        reason:
-                            "exact infinite-memory semantics require full history",
-                    },
-                );
-            }
+        if self.descriptor.guarantee() == NonMarkovianGuarantee::Exact
+            && !matches!(self.history.retention(), MemoryRetention::Full)
+            && !self.kernel.has_finite_support()
+        {
+            return Err(NonMarkovianError::ExactEvaluationUnavailable {
+                reason: "exact infinite-memory semantics require full history",
+            });
         }
 
         Ok(())
@@ -1689,10 +1735,11 @@ pub struct StatefulNonMarkovianProcess<S: MemoryState> {
 
 impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
     /// Creates a stateful process.
-    pub fn new(
-        process: NonMarkovianProcess,
-        state_model: S,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `initial_state` fails.
+    pub fn new(process: NonMarkovianProcess, state_model: S) -> Result<Self, NonMarkovianError> {
         let memory_state = state_model.initial_state()?;
 
         Ok(Self {
@@ -1704,44 +1751,48 @@ impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
 
     /// Immutable access to the underlying semantic process.
     #[must_use]
-    pub fn process(&self) -> &NonMarkovianProcess {
+    pub const fn process(&self) -> &NonMarkovianProcess {
         &self.process
     }
 
     /// Immutable access to the model-specific memory state.
     #[must_use]
-    pub fn memory_state(&self) -> &S::State {
+    pub const fn memory_state(&self) -> &S::State {
         &self.memory_state
     }
 
     /// Records an event and advances memory state.
-    pub fn record(
-        &mut self,
-        event: MemoryEvent,
-    ) -> Result<(), NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] in these cases: A memory state implementation rejected an operation; or when `record`, `newest` or `evolve` fails.
+    pub fn record(&mut self, event: MemoryEvent) -> Result<(), NonMarkovianError> {
         self.process.record(event)?;
 
-        let newest = self
-            .process
-            .history()
-            .newest()
-            .ok_or(NonMarkovianError::MemoryStateFailure {
-                reason: "history unexpectedly empty after recording an event",
-            })?;
+        let newest =
+            self.process
+                .history()
+                .newest()
+                .ok_or(NonMarkovianError::MemoryStateFailure {
+                    reason: "history unexpectedly empty after recording an event",
+                })?;
 
         let context = MemoryEvaluationContext {
             current_time: newest.time(),
             history: self.process.history(),
         };
 
-        self.memory_state =
-            self.state_model.evolve(&self.memory_state, &context)?;
+        self.memory_state = self.state_model.evolve(&self.memory_state, &context)?;
 
         Ok(())
     }
 
     /// Evaluates both the scalar kernel convolution and the model-specific
     /// memory state contribution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `evaluate` or `contribution` fails.
     pub fn evaluate(
         &self,
         current_time: NonMarkovianTime,
@@ -1768,6 +1819,10 @@ impl<S: MemoryState> StatefulNonMarkovianProcess<S> {
     }
 
     /// Clears the history and restores the initial memory state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `initial_state` fails.
     pub fn reset(&mut self) -> Result<(), NonMarkovianError> {
         self.process.clear_history();
         self.memory_state = self.state_model.initial_state()?;
@@ -1796,10 +1851,11 @@ pub struct ScalarMemoryState {
 
 impl ScalarMemoryState {
     /// Creates a scalar memory state.
-    pub fn new(
-        relaxation_time: f64,
-        initial_value: f64,
-    ) -> Result<Self, NonMarkovianError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate_positive` or `finite` fails.
+    pub fn new(relaxation_time: f64, initial_value: f64) -> Result<Self, NonMarkovianError> {
         validate_positive(relaxation_time, "relaxation time")?;
         finite(initial_value, "initial memory value")?;
 
@@ -1824,6 +1880,10 @@ impl MemoryState for ScalarMemoryState {
         Ok(self.value)
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn evolve(
         &self,
         state: &Self::State,
@@ -1881,13 +1941,13 @@ impl ResourceMemoryRegistry {
 
     /// Number of registered resource processes.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Returns true if no resources are registered.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
@@ -1895,6 +1955,10 @@ impl ResourceMemoryRegistry {
     ///
     /// A resource can have only one active process in this registry. If the
     /// resource already exists, the operation replaces its process.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`NonMarkovianError`] when `validate` fails.
     pub fn insert(
         &mut self,
         resource: NonMarkovianResource,
@@ -1917,10 +1981,7 @@ impl ResourceMemoryRegistry {
 
     /// Returns a process by resource.
     #[must_use]
-    pub fn get(
-        &self,
-        resource: NonMarkovianResource,
-    ) -> Option<&NonMarkovianProcess> {
+    pub fn get(&self, resource: NonMarkovianResource) -> Option<&NonMarkovianProcess> {
         self.entries
             .iter()
             .find(|(candidate, _)| *candidate == resource)
@@ -1929,10 +1990,7 @@ impl ResourceMemoryRegistry {
 
     /// Returns a mutable process by resource.
     #[must_use]
-    pub fn get_mut(
-        &mut self,
-        resource: NonMarkovianResource,
-    ) -> Option<&mut NonMarkovianProcess> {
+    pub fn get_mut(&mut self, resource: NonMarkovianResource) -> Option<&mut NonMarkovianProcess> {
         self.entries
             .iter_mut()
             .find(|(candidate, _)| *candidate == resource)
@@ -1940,17 +1998,12 @@ impl ResourceMemoryRegistry {
     }
 
     /// Iterates over resources and processes in deterministic insertion order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &(NonMarkovianResource, NonMarkovianProcess)> {
+    pub fn iter(&self) -> impl Iterator<Item = &(NonMarkovianResource, NonMarkovianProcess)> {
         self.entries.iter()
     }
 
     /// Removes a resource process.
-    pub fn remove(
-        &mut self,
-        resource: NonMarkovianResource,
-    ) -> Option<NonMarkovianProcess> {
+    pub fn remove(&mut self, resource: NonMarkovianResource) -> Option<NonMarkovianProcess> {
         let index = self
             .entries
             .iter()
@@ -1965,9 +2018,11 @@ impl ResourceMemoryRegistry {
 // ============================================================================
 
 /// Validates a process without requiring mutable access.
-pub fn validate_process(
-    process: &NonMarkovianProcess,
-) -> Result<(), NonMarkovianError> {
+///
+/// # Errors
+///
+/// Returns a [`NonMarkovianError`] when validation finds a violated invariant.
+pub fn validate_process(process: &NonMarkovianProcess) -> Result<(), NonMarkovianError> {
     process.validate()
 }
 
@@ -1976,17 +2031,13 @@ pub fn validate_process(
 ///
 /// For finite-support kernels, history older than the support contributes
 /// exactly zero.
-pub fn exact_truncation_available(
-    kernel: &dyn MemoryKernel,
-) -> bool {
+pub fn exact_truncation_available(kernel: &dyn MemoryKernel) -> bool {
     kernel.has_finite_support()
 }
 
 /// Returns the kernel's characteristic time if one exists.
 #[must_use]
-pub fn characteristic_memory_time(
-    kernel: &dyn MemoryKernel,
-) -> Option<f64> {
+pub fn characteristic_memory_time(kernel: &dyn MemoryKernel) -> Option<f64> {
     kernel.characteristic_time()
 }
 
@@ -1995,6 +2046,10 @@ pub fn characteristic_memory_time(
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -2010,10 +2065,7 @@ mod tests {
         let earlier = NonMarkovianTime::new(1.0).expect("valid time");
         let later = NonMarkovianTime::new(3.0).expect("valid time");
 
-        assert_eq!(
-            later.lag_from(earlier).expect("valid ordering"),
-            2.0
-        );
+        assert_eq!(later.lag_from(earlier).expect("valid ordering"), 2.0);
 
         assert!(earlier.lag_from(later).is_err());
     }
@@ -2053,11 +2105,7 @@ mod tests {
 
     #[test]
     fn sampled_kernel_interpolates() {
-        let kernel = SampledMemoryKernel::new(vec![
-            (0.0, 1.0),
-            (2.0, 0.0),
-        ])
-        .expect("valid samples");
+        let kernel = SampledMemoryKernel::new(vec![(0.0, 1.0), (2.0, 0.0)]).expect("valid samples");
 
         let value = kernel.evaluate(1.0).expect("valid evaluation");
 
@@ -2066,71 +2114,48 @@ mod tests {
 
     #[test]
     fn sampled_kernel_requires_ordered_samples() {
-        let result = SampledMemoryKernel::new(vec![
-            (1.0, 1.0),
-            (0.5, 0.0),
-        ]);
+        let result = SampledMemoryKernel::new(vec![(1.0, 1.0), (0.5, 0.0)]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn history_preserves_temporal_order() {
-        let mut history =
-            MemoryHistory::new(MemoryRetention::Full).expect("valid policy");
+        let mut history = MemoryHistory::new(MemoryRetention::Full).expect("valid policy");
 
         history
             .push(
-                MemoryEvent::new(
-                    NonMarkovianTime::new(1.0).expect("valid time"),
-                    1.0,
-                )
-                .expect("valid event"),
+                MemoryEvent::new(NonMarkovianTime::new(1.0).expect("valid time"), 1.0)
+                    .expect("valid event"),
             )
             .expect("valid insertion");
 
         history
             .push(
-                MemoryEvent::new(
-                    NonMarkovianTime::new(2.0).expect("valid time"),
-                    2.0,
-                )
-                .expect("valid event"),
+                MemoryEvent::new(NonMarkovianTime::new(2.0).expect("valid time"), 2.0)
+                    .expect("valid event"),
             )
             .expect("valid insertion");
 
         assert_eq!(history.len(), 2);
-        assert_eq!(
-            history.oldest().expect("oldest").weight(),
-            1.0
-        );
-        assert_eq!(
-            history.newest().expect("newest").weight(),
-            2.0
-        );
+        assert_eq!(history.oldest().expect("oldest").weight(), 1.0);
+        assert_eq!(history.newest().expect("newest").weight(), 2.0);
     }
 
     #[test]
     fn history_rejects_reverse_time() {
-        let mut history =
-            MemoryHistory::new(MemoryRetention::Full).expect("valid policy");
+        let mut history = MemoryHistory::new(MemoryRetention::Full).expect("valid policy");
 
         history
             .push(
-                MemoryEvent::new(
-                    NonMarkovianTime::new(2.0).expect("valid time"),
-                    1.0,
-                )
-                .expect("valid event"),
+                MemoryEvent::new(NonMarkovianTime::new(2.0).expect("valid time"), 1.0)
+                    .expect("valid event"),
             )
             .expect("valid insertion");
 
         let result = history.push(
-            MemoryEvent::new(
-                NonMarkovianTime::new(1.0).expect("valid time"),
-                1.0,
-            )
-            .expect("valid event"),
+            MemoryEvent::new(NonMarkovianTime::new(1.0).expect("valid time"), 1.0)
+                .expect("valid event"),
         );
 
         assert!(result.is_err());
@@ -2138,16 +2163,13 @@ mod tests {
 
     #[test]
     fn count_retention_is_explicit() {
-        let mut history =
-            MemoryHistory::new(MemoryRetention::Count(2))
-                .expect("valid policy");
+        let mut history = MemoryHistory::new(MemoryRetention::Count(2)).expect("valid policy");
 
         for time in 0..4 {
             history
                 .push(
                     MemoryEvent::new(
-                        NonMarkovianTime::new(time as f64)
-                            .expect("valid time"),
+                        NonMarkovianTime::new(f64::from(time)).expect("valid time"),
                         1.0,
                     )
                     .expect("valid event"),
@@ -2156,24 +2178,18 @@ mod tests {
         }
 
         assert_eq!(history.len(), 2);
-        assert_eq!(
-            history.oldest().expect("oldest").time().seconds(),
-            2.0
-        );
+        assert_eq!(history.oldest().expect("oldest").time().seconds(), 2.0);
     }
 
     #[test]
     fn duration_retention_is_explicit() {
-        let mut history =
-            MemoryHistory::new(MemoryRetention::Duration(1.0))
-                .expect("valid policy");
+        let mut history = MemoryHistory::new(MemoryRetention::Duration(1.0)).expect("valid policy");
 
         for time in 0..4 {
             history
                 .push(
                     MemoryEvent::new(
-                        NonMarkovianTime::new(time as f64)
-                            .expect("valid time"),
+                        NonMarkovianTime::new(f64::from(time)).expect("valid time"),
                         1.0,
                     )
                     .expect("valid event"),
@@ -2182,37 +2198,22 @@ mod tests {
         }
 
         assert_eq!(history.len(), 2);
-        assert_eq!(
-            history.oldest().expect("oldest").time().seconds(),
-            2.0
-        );
+        assert_eq!(history.oldest().expect("oldest").time().seconds(), 2.0);
     }
 
     #[test]
     fn convolution_uses_history() {
-        let kernel =
-            MemoryKernelKind::Exponential { tau: 1.0 };
+        let kernel = MemoryKernelKind::Exponential { tau: 1.0 };
 
-        let mut history =
-            MemoryHistory::new(MemoryRetention::Full)
-                .expect("valid policy");
+        let mut history = MemoryHistory::new(MemoryRetention::Full).expect("valid policy");
 
         history
-            .push(
-                MemoryEvent::new(
-                    NonMarkovianTime::zero(),
-                    1.0,
-                )
-                .expect("valid event"),
-            )
+            .push(MemoryEvent::new(NonMarkovianTime::zero(), 1.0).expect("valid event"))
             .expect("valid insertion");
 
-        let now =
-            NonMarkovianTime::new(1.0).expect("valid time");
+        let now = NonMarkovianTime::new(1.0).expect("valid time");
 
-        let value =
-            convolve_history(&kernel, now, &history)
-                .expect("valid convolution");
+        let value = convolve_history(&kernel, now, &history).expect("valid convolution");
 
         assert!((value - (-1.0f64).exp()).abs() < 1.0e-12);
     }
@@ -2253,21 +2254,11 @@ mod tests {
         let mut kernel = CompositeMemoryKernel::new();
 
         kernel
-            .push(
-                0.5,
-                Box::new(MemoryKernelKind::Exponential {
-                    tau: 1.0,
-                }),
-            )
+            .push(0.5, Box::new(MemoryKernelKind::Exponential { tau: 1.0 }))
             .expect("valid term");
 
         kernel
-            .push(
-                0.5,
-                Box::new(MemoryKernelKind::Gaussian {
-                    tau: 2.0,
-                }),
-            )
+            .push(0.5, Box::new(MemoryKernelKind::Gaussian { tau: 2.0 }))
             .expect("valid term");
 
         let first = kernel.evaluate(1.5).expect("valid evaluation");
@@ -2281,29 +2272,18 @@ mod tests {
         let mut process = NonMarkovianProcess::from_kernel(
             "test",
             (1, 0, 0),
-            Box::new(MemoryKernelKind::Exponential {
-                tau: 1.0,
-            }),
+            Box::new(MemoryKernelKind::Exponential { tau: 1.0 }),
             MemoryRetention::Full,
             NonMarkovianGuarantee::Exact,
         )
         .expect("valid process");
 
         process
-            .record(
-                MemoryEvent::new(
-                    NonMarkovianTime::zero(),
-                    1.0,
-                )
-                .expect("valid event"),
-            )
+            .record(MemoryEvent::new(NonMarkovianTime::zero(), 1.0).expect("valid event"))
             .expect("record succeeds");
 
         let result = process
-            .evaluate(
-                NonMarkovianTime::new(1.0)
-                    .expect("valid time"),
-            )
+            .evaluate(NonMarkovianTime::new(1.0).expect("valid time"))
             .expect("evaluation succeeds");
 
         assert!(result > 0.0);
@@ -2316,9 +2296,7 @@ mod tests {
         let process = NonMarkovianProcess::from_kernel(
             "resource-memory",
             (1, 0, 0),
-            Box::new(MemoryKernelKind::Exponential {
-                tau: 1.0,
-            }),
+            Box::new(MemoryKernelKind::Exponential { tau: 1.0 }),
             MemoryRetention::Full,
             NonMarkovianGuarantee::Exact,
         )
@@ -2338,9 +2316,7 @@ mod tests {
             QubitId::new(0),
         );
 
-        registry
-            .insert(resource, process)
-            .expect("insert succeeds");
+        registry.insert(resource, process).expect("insert succeeds");
 
         assert_eq!(registry.len(), 1);
     }

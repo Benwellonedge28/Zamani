@@ -287,6 +287,12 @@
  * protection, belong to configurable parser/resource policy and MUST NOT
  * become language-level limits.
  */
+parser grammar Blocks;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 blockExpression
     : LBRACE blockElement* RBRACE
     ;

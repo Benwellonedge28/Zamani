@@ -235,6 +235,10 @@ impl ResourceQuantity {
     /// Checked addition.
     ///
     /// If either operand is unbounded, the result is unbounded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub const fn checked_add(self, rhs: Self) -> Result<Self, ResourceError> {
         match (self, rhs) {
             (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
@@ -246,6 +250,10 @@ impl ResourceQuantity {
     }
 
     /// Checked multiplication by a finite factor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
     pub const fn checked_mul(self, factor: u64) -> Result<Self, ResourceError> {
         match self {
             Self::Unbounded => Ok(Self::Unbounded),
@@ -341,7 +349,7 @@ impl fmt::Display for ResourceQuantity {
 /// ```text
 /// minimum <= capacity
 /// ```
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ResourceRange {
     minimum: u64,
     maximum: ResourceQuantity,
@@ -367,6 +375,10 @@ impl ResourceRange {
     }
 
     /// Creates a finite inclusive range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: A range has invalid bounds.
     pub const fn between(minimum: u64, maximum: u64) -> Result<Self, ResourceError> {
         if minimum > maximum {
             return Err(ResourceError::InvalidRange);
@@ -425,6 +437,10 @@ impl ResourceRange {
     ///
     /// This operation is useful when independent compilation policies impose
     /// multiple constraints on the same resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: two ranges have no intersection.
     pub const fn intersect(self, other: Self) -> Result<Self, ResourceError> {
         let minimum = if self.minimum >= other.minimum {
             self.minimum
@@ -494,6 +510,10 @@ impl ResourceNamespace {
     ///
     /// Empty namespaces are rejected because they cannot provide a stable
     /// identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource namespace is empty.
     pub fn new(namespace: impl Into<String>) -> Result<Self, ResourceError> {
         let namespace = namespace.into();
 
@@ -535,6 +555,10 @@ impl ResourceName {
     /// Creates a resource name.
     ///
     /// Empty names are rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource name is empty.
     pub fn new(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -581,14 +605,16 @@ pub struct ResourceKind {
 
 impl ResourceKind {
     /// Creates a fully qualified resource kind.
-    pub fn new(
-        namespace: ResourceNamespace,
-        name: ResourceName,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(namespace: ResourceNamespace, name: ResourceName) -> Self {
         Self { namespace, name }
     }
 
     /// Creates a built-in Zamani resource kind.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn zamani(name: impl Into<String>) -> Result<Self, ResourceError> {
         Ok(Self {
             namespace: ResourceNamespace::zamani(),
@@ -598,13 +624,13 @@ impl ResourceKind {
 
     /// Returns the namespace.
     #[must_use]
-    pub fn namespace(&self) -> &ResourceNamespace {
+    pub const fn namespace(&self) -> &ResourceNamespace {
         &self.namespace
     }
 
     /// Returns the resource name.
     #[must_use]
-    pub fn name(&self) -> &ResourceName {
+    pub const fn name(&self) -> &ResourceName {
         &self.name
     }
 
@@ -773,9 +799,10 @@ impl fmt::Display for ResourceKind {
 ///
 /// `Named` supports extensible semantic scopes without introducing hardware
 /// identifiers.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ResourceScope {
     /// Requirement applies globally.
+    #[default]
     Global,
 
     /// Requirement applies to one canonical logical qubit.
@@ -793,6 +820,10 @@ impl ResourceScope {
     }
 
     /// Creates a named semantic scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource scope name is empty.
     pub fn named(name: impl Into<String>) -> Result<Self, ResourceError> {
         let name = name.into();
 
@@ -816,12 +847,6 @@ impl ResourceScope {
             Self::LogicalQubit(qubit) => Some(*qubit),
             _ => None,
         }
-    }
-}
-
-impl Default for ResourceScope {
-    fn default() -> Self {
-        Self::Global
     }
 }
 
@@ -852,7 +877,7 @@ pub struct ResourceRequirement {
 impl ResourceRequirement {
     /// Creates an exact global requirement.
     #[must_use]
-    pub fn exact(kind: ResourceKind, amount: u64) -> Self {
+    pub const fn exact(kind: ResourceKind, amount: u64) -> Self {
         Self {
             kind,
             range: ResourceRange::exact(amount),
@@ -863,7 +888,7 @@ impl ResourceRequirement {
 
     /// Creates a minimum global requirement.
     #[must_use]
-    pub fn at_least(kind: ResourceKind, amount: u64) -> Self {
+    pub const fn at_least(kind: ResourceKind, amount: u64) -> Self {
         Self {
             kind,
             range: ResourceRange::at_least(amount),
@@ -873,11 +898,11 @@ impl ResourceRequirement {
     }
 
     /// Creates a bounded global requirement.
-    pub fn between(
-        kind: ResourceKind,
-        minimum: u64,
-        maximum: u64,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `between` fails.
+    pub fn between(kind: ResourceKind, minimum: u64, maximum: u64) -> Result<Self, ResourceError> {
         Ok(Self {
             kind,
             range: ResourceRange::between(minimum, maximum)?,
@@ -895,7 +920,7 @@ impl ResourceRequirement {
 
     /// Associates the requirement with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ResourceScope::LogicalQubit(qubit);
         self
     }
@@ -911,7 +936,7 @@ impl ResourceRequirement {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -923,7 +948,7 @@ impl ResourceRequirement {
 
     /// Returns the semantic scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -935,7 +960,7 @@ impl ResourceRequirement {
 
     /// Checks whether a finite capacity satisfies this requirement.
     #[must_use]
-    pub fn accepts(&self, capacity: u64) -> bool {
+    pub const fn accepts(&self, capacity: u64) -> bool {
         self.range.accepts(capacity)
     }
 }
@@ -950,7 +975,7 @@ impl ResourceRequirement {
 ///
 /// Hardware integration code may translate device capabilities into this
 /// representation before performing resource compatibility checks.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ResourceCapacity {
     kind: ResourceKind,
     capacity: ResourceQuantity,
@@ -961,7 +986,7 @@ pub struct ResourceCapacity {
 impl ResourceCapacity {
     /// Creates a finite global capacity.
     #[must_use]
-    pub fn finite(kind: ResourceKind, capacity: u64) -> Self {
+    pub const fn finite(kind: ResourceKind, capacity: u64) -> Self {
         Self {
             kind,
             capacity: ResourceQuantity::Finite(capacity),
@@ -972,7 +997,7 @@ impl ResourceCapacity {
 
     /// Creates an unbounded global capacity.
     #[must_use]
-    pub fn unbounded(kind: ResourceKind) -> Self {
+    pub const fn unbounded(kind: ResourceKind) -> Self {
         Self {
             kind,
             capacity: ResourceQuantity::Unbounded,
@@ -997,7 +1022,7 @@ impl ResourceCapacity {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
@@ -1009,7 +1034,7 @@ impl ResourceCapacity {
 
     /// Returns the scope.
     #[must_use]
-    pub fn scope(&self) -> &ResourceScope {
+    pub const fn scope(&self) -> &ResourceScope {
         &self.scope
     }
 
@@ -1066,29 +1091,34 @@ impl QuantumResourceRequirements {
 
     /// Creates a requirement collection with pre-existing requirements.
     #[must_use]
-    pub fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
+    pub const fn from_vec(requirements: Vec<ResourceRequirement>) -> Self {
         Self { requirements }
     }
 
     /// Adds one requirement.
-    pub fn add(
-        &mut self,
-        requirement: ResourceRequirement,
-    ) -> Result<(), ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the item cannot be added, for example because it is already present.
+    pub fn add(&mut self, requirement: ResourceRequirement) -> Result<(), ResourceError> {
         self.requirements.push(requirement);
         Ok(())
     }
 
     /// Adds an exact global requirement.
-    pub fn require_exact(
-        &mut self,
-        kind: ResourceKind,
-        amount: u64,
-    ) -> Result<(), ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
+    pub fn require_exact(&mut self, kind: ResourceKind, amount: u64) -> Result<(), ResourceError> {
         self.add(ResourceRequirement::exact(kind, amount))
     }
 
     /// Adds a minimum global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn require_at_least(
         &mut self,
         kind: ResourceKind,
@@ -1098,17 +1128,17 @@ impl QuantumResourceRequirements {
     }
 
     /// Adds a finite bounded global requirement.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `between` fails.
     pub fn require_between(
         &mut self,
         kind: ResourceKind,
         minimum: u64,
         maximum: u64,
     ) -> Result<(), ResourceError> {
-        self.add(ResourceRequirement::between(
-            kind,
-            minimum,
-            maximum,
-        )?)
+        self.add(ResourceRequirement::between(kind, minimum, maximum)?)
     }
 
     /// Returns all requirements.
@@ -1119,13 +1149,13 @@ impl QuantumResourceRequirements {
 
     /// Returns the number of requirements.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.requirements.len()
     }
 
     /// Returns whether no requirements exist.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.requirements.is_empty()
     }
 
@@ -1139,13 +1169,16 @@ impl QuantumResourceRequirements {
     /// Requirements remain separate. This is important because two ranges
     /// may represent independent resource consumers rather than one merged
     /// mathematical interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: memory allocation/reservation failed; or when `try_reserve` fails.
     pub fn merge(&mut self, other: &Self) -> Result<(), ResourceError> {
         self.requirements
             .try_reserve(other.requirements.len())
             .map_err(|_| ResourceError::AllocationFailure)?;
 
-        self.requirements
-            .extend(other.requirements.iter().cloned());
+        self.requirements.extend(other.requirements.iter().cloned());
 
         Ok(())
     }
@@ -1165,6 +1198,10 @@ impl QuantumResourceRequirements {
     /// Independent requirements are additive.
     ///
     /// Checked arithmetic prevents wraparound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
     pub fn minimum_required(
         &self,
         kind: &ResourceKind,
@@ -1174,9 +1211,8 @@ impl QuantumResourceRequirements {
 
         for requirement in &self.requirements {
             if requirement.kind() == kind && requirement.scope() == scope {
-                total = total.checked_add(ResourceQuantity::Finite(
-                    requirement.range().minimum(),
-                ))?;
+                total =
+                    total.checked_add(ResourceQuantity::Finite(requirement.range().minimum()))?;
             }
         }
 
@@ -1240,9 +1276,16 @@ impl QuantumResourceRequirements {
     ///
     /// This is deliberately lightweight; whole-program structural validation
     /// remains owned by `quantum::ir::validation`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource label is empty; resource scope name is empty.
     pub fn validate(&self) -> Result<(), ResourceError> {
         for requirement in &self.requirements {
-            if requirement.label().is_some_and(|label| label.trim().is_empty()) {
+            if requirement
+                .label()
+                .is_some_and(|label| label.trim().is_empty())
+            {
                 return Err(ResourceError::EmptyResourceLabel);
             }
 
@@ -1346,40 +1389,22 @@ pub enum ResourceError {
 impl fmt::Display for ResourceError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ArithmeticOverflow => {
-                formatter.write_str("resource arithmetic overflow")
-            }
-            Self::InsufficientQuantity => {
-                formatter.write_str("resource quantity is insufficient")
-            }
+            Self::ArithmeticOverflow => formatter.write_str("resource arithmetic overflow"),
+            Self::InsufficientQuantity => formatter.write_str("resource quantity is insufficient"),
             Self::IndeterminateOperation => {
-                formatter.write_str(
-                    "resource operation has no determinate result",
-                )
+                formatter.write_str("resource operation has no determinate result")
             }
-            Self::InvalidRange => {
-                formatter.write_str("resource range is invalid")
-            }
+            Self::InvalidRange => formatter.write_str("resource range is invalid"),
             Self::EmptyIntersection => {
-                formatter.write_str(
-                    "resource ranges have no non-empty intersection",
-                )
+                formatter.write_str("resource ranges have no non-empty intersection")
             }
             Self::EmptyResourceNamespace => {
                 formatter.write_str("resource namespace cannot be empty")
             }
-            Self::EmptyResourceName => {
-                formatter.write_str("resource name cannot be empty")
-            }
-            Self::EmptyResourceScope => {
-                formatter.write_str("resource scope cannot be empty")
-            }
-            Self::EmptyResourceLabel => {
-                formatter.write_str("resource label cannot be empty")
-            }
-            Self::AllocationFailure => {
-                formatter.write_str("resource collection allocation failed")
-            }
+            Self::EmptyResourceName => formatter.write_str("resource name cannot be empty"),
+            Self::EmptyResourceScope => formatter.write_str("resource scope cannot be empty"),
+            Self::EmptyResourceLabel => formatter.write_str("resource label cannot be empty"),
+            Self::AllocationFailure => formatter.write_str("resource collection allocation failed"),
         }
     }
 }
@@ -1424,8 +1449,7 @@ mod tests {
     #[test]
     fn finite_overflow_is_rejected() {
         assert_eq!(
-            ResourceQuantity::finite(u64::MAX)
-                .checked_add(ResourceQuantity::finite(1)),
+            ResourceQuantity::finite(u64::MAX).checked_add(ResourceQuantity::finite(1)),
             Err(ResourceError::ArithmeticOverflow)
         );
     }
@@ -1468,50 +1492,32 @@ mod tests {
 
     #[test]
     fn ranges_intersect_correctly() {
-        let first =
-            ResourceRange::between(10, 100).expect("valid range");
-        let second =
-            ResourceRange::between(50, 200).expect("valid range");
+        let first = ResourceRange::between(10, 100).expect("valid range");
+        let second = ResourceRange::between(50, 200).expect("valid range");
 
-        let intersection =
-            first.intersect(second).expect("ranges should intersect");
+        let intersection = first.intersect(second).expect("ranges should intersect");
 
         assert_eq!(intersection.minimum(), 50);
-        assert_eq!(
-            intersection.maximum(),
-            ResourceQuantity::Finite(100)
-        );
+        assert_eq!(intersection.maximum(), ResourceQuantity::Finite(100));
     }
 
     #[test]
     fn resource_kinds_are_extensible() {
         let custom_namespace =
-            ResourceNamespace::new("neutral_atom")
-                .expect("namespace should be valid");
+            ResourceNamespace::new("neutral_atom").expect("namespace should be valid");
 
-        let custom_name =
-            ResourceName::new("atom_sites")
-                .expect("resource name should be valid");
+        let custom_name = ResourceName::new("atom_sites").expect("resource name should be valid");
 
-        let kind = ResourceKind::new(
-            custom_namespace,
-            custom_name,
-        );
+        let kind = ResourceKind::new(custom_namespace, custom_name);
 
-        assert_eq!(
-            kind.qualified_name(),
-            "neutral_atom/atom_sites"
-        );
+        assert_eq!(kind.qualified_name(), "neutral_atom/atom_sites");
     }
 
     #[test]
     fn builtin_logical_qubits_are_stable() {
         let kind = ResourceKind::logical_qubits();
 
-        assert_eq!(
-            kind.qualified_name(),
-            "zamani/logical_qubits"
-        );
+        assert_eq!(kind.qualified_name(), "zamani/logical_qubits");
     }
 
     #[test]
@@ -1524,11 +1530,7 @@ mod tests {
 
     #[test]
     fn requirement_accepts_sufficient_capacity() {
-        let requirement =
-            ResourceRequirement::at_least(
-                ResourceKind::logical_qubits(),
-                100,
-            );
+        let requirement = ResourceRequirement::at_least(ResourceKind::logical_qubits(), 100);
 
         assert!(requirement.accepts(100));
         assert!(requirement.accepts(u64::MAX));
@@ -1537,51 +1539,27 @@ mod tests {
 
     #[test]
     fn finite_capacity_satisfies_requirement() {
-        let requirement =
-            ResourceRequirement::at_least(
-                ResourceKind::logical_qubits(),
-                100,
-            );
+        let requirement = ResourceRequirement::at_least(ResourceKind::logical_qubits(), 100);
 
-        let capacity =
-            ResourceCapacity::finite(
-                ResourceKind::logical_qubits(),
-                128,
-            );
+        let capacity = ResourceCapacity::finite(ResourceKind::logical_qubits(), 128);
 
         assert!(capacity.satisfies(&requirement));
     }
 
     #[test]
     fn insufficient_capacity_is_rejected() {
-        let requirement =
-            ResourceRequirement::at_least(
-                ResourceKind::logical_qubits(),
-                100,
-            );
+        let requirement = ResourceRequirement::at_least(ResourceKind::logical_qubits(), 100);
 
-        let capacity =
-            ResourceCapacity::finite(
-                ResourceKind::logical_qubits(),
-                99,
-            );
+        let capacity = ResourceCapacity::finite(ResourceKind::logical_qubits(), 99);
 
         assert!(!capacity.satisfies(&requirement));
     }
 
     #[test]
     fn mismatched_resource_kinds_are_rejected() {
-        let requirement =
-            ResourceRequirement::exact(
-                ResourceKind::logical_qubits(),
-                100,
-            );
+        let requirement = ResourceRequirement::exact(ResourceKind::logical_qubits(), 100);
 
-        let capacity =
-            ResourceCapacity::finite(
-                ResourceKind::physical_qubits(),
-                100,
-            );
+        let capacity = ResourceCapacity::finite(ResourceKind::physical_qubits(), 100);
 
         assert!(!capacity.satisfies(&requirement));
     }
@@ -1591,17 +1569,9 @@ mod tests {
         let qubit = QubitId::new(3);
 
         let requirement =
-            ResourceRequirement::exact(
-                ResourceKind::logical_qubits(),
-                1,
-            )
-            .for_logical_qubit(qubit);
+            ResourceRequirement::exact(ResourceKind::logical_qubits(), 1).for_logical_qubit(qubit);
 
-        let capacity =
-            ResourceCapacity::finite(
-                ResourceKind::logical_qubits(),
-                1,
-            );
+        let capacity = ResourceCapacity::finite(ResourceKind::logical_qubits(), 1);
 
         assert!(!capacity.satisfies(&requirement));
     }
@@ -1611,17 +1581,9 @@ mod tests {
         let qubit = QubitId::new(3);
 
         let requirement =
-            ResourceRequirement::exact(
-                ResourceKind::logical_qubits(),
-                1,
-            )
-            .for_logical_qubit(qubit);
+            ResourceRequirement::exact(ResourceKind::logical_qubits(), 1).for_logical_qubit(qubit);
 
-        let capacity =
-            ResourceCapacity::finite(
-                ResourceKind::logical_qubits(),
-                1,
-            )
+        let capacity = ResourceCapacity::finite(ResourceKind::logical_qubits(), 1)
             .with_scope(ResourceScope::logical_qubit(qubit));
 
         assert!(capacity.satisfies(&requirement));
@@ -1629,93 +1591,64 @@ mod tests {
 
     #[test]
     fn requirements_are_additive() {
-        let mut requirements =
-            QuantumResourceRequirements::new();
+        let mut requirements = QuantumResourceRequirements::new();
 
         requirements
-            .require_at_least(
-                ResourceKind::logical_qubits(),
-                100,
-            )
+            .require_at_least(ResourceKind::logical_qubits(), 100)
             .expect("requirement should be added");
 
         requirements
-            .require_at_least(
-                ResourceKind::logical_qubits(),
-                200,
-            )
+            .require_at_least(ResourceKind::logical_qubits(), 200)
             .expect("requirement should be added");
 
         let minimum = requirements
-            .minimum_required(
-                &ResourceKind::logical_qubits(),
-                &ResourceScope::Global,
-            )
+            .minimum_required(&ResourceKind::logical_qubits(), &ResourceScope::Global)
             .expect("minimum should calculate");
 
-        assert_eq!(
-            minimum,
-            ResourceQuantity::Finite(300)
-        );
+        assert_eq!(minimum, ResourceQuantity::Finite(300));
     }
 
     #[test]
     fn aggregate_capacity_is_checked_without_fixed_machine_limit() {
-        let mut requirements =
-            QuantumResourceRequirements::new();
+        let mut requirements = QuantumResourceRequirements::new();
 
         requirements
-            .require_at_least(
-                ResourceKind::logical_qubits(),
-                4097,
-            )
+            .require_at_least(ResourceKind::logical_qubits(), 4097)
             .expect("requirement should be added");
 
-        assert!(
-            requirements.accepts_capacity(
-                &ResourceKind::logical_qubits(),
-                &ResourceScope::Global,
-                u64::MAX,
-            )
-        );
+        assert!(requirements.accepts_capacity(
+            &ResourceKind::logical_qubits(),
+            &ResourceScope::Global,
+            u64::MAX,
+        ));
     }
 
     #[test]
     fn unbounded_requirement_has_no_architectural_ceiling() {
-        let requirement =
-            ResourceRequirement::at_least(
-                ResourceKind::logical_qubits(),
-                u64::MAX,
-            );
+        let requirement = ResourceRequirement::at_least(ResourceKind::logical_qubits(), u64::MAX);
 
         assert!(requirement.accepts(u64::MAX));
     }
 
     #[test]
     fn custom_resources_do_not_require_core_ir_changes() {
-        let namespace =
-            ResourceNamespace::new("future_quantum_architecture")
-                .expect("namespace should be valid");
+        let namespace = ResourceNamespace::new("future_quantum_architecture")
+            .expect("namespace should be valid");
 
-        let name =
-            ResourceName::new("future_resource")
-                .expect("name should be valid");
+        let name = ResourceName::new("future_resource").expect("name should be valid");
 
         let kind = ResourceKind::new(namespace, name);
 
-        let requirement =
-            ResourceRequirement::at_least(kind.clone(), 1);
+        let requirement = ResourceRequirement::at_least(kind.clone(), 1);
 
-        let capacity =
-            ResourceCapacity::finite(kind, 1);
+        let capacity = ResourceCapacity::finite(kind, 1);
 
         assert!(capacity.satisfies(&requirement));
     }
 
     #[test]
     fn empty_collection_is_valid() {
-        let requirements =
-            QuantumResourceRequirements::new();
+        let requirements = QuantumResourceRequirements::new();
 
         assert!(requirements.is_empty());
         assert_eq!(requirements.len(), 0);
@@ -1724,40 +1657,24 @@ mod tests {
 
     #[test]
     fn merging_requirements_preserves_semantics() {
-        let mut first =
-            QuantumResourceRequirements::new();
+        let mut first = QuantumResourceRequirements::new();
 
-        let mut second =
-            QuantumResourceRequirements::new();
+        let mut second = QuantumResourceRequirements::new();
 
         first
-            .require_at_least(
-                ResourceKind::logical_qubits(),
-                10,
-            )
+            .require_at_least(ResourceKind::logical_qubits(), 10)
             .expect("requirement should be added");
 
         second
-            .require_at_least(
-                ResourceKind::logical_qubits(),
-                20,
-            )
+            .require_at_least(ResourceKind::logical_qubits(), 20)
             .expect("requirement should be added");
 
-        first
-            .merge(&second)
-            .expect("merge should succeed");
+        first.merge(&second).expect("merge should succeed");
 
         let minimum = first
-            .minimum_required(
-                &ResourceKind::logical_qubits(),
-                &ResourceScope::Global,
-            )
+            .minimum_required(&ResourceKind::logical_qubits(), &ResourceScope::Global)
             .expect("minimum should calculate");
 
-        assert_eq!(
-            minimum,
-            ResourceQuantity::Finite(30)
-        );
+        assert_eq!(minimum, ResourceQuantity::Finite(30));
     }
 }

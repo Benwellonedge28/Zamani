@@ -170,7 +170,7 @@ pub const DEFAULT_SEED: u64 = 0x5A4D_4254_5354_4150;
 ///
 /// This is used only for safe conversion from the externally configured
 /// `u64` replicate count.
-fn max_usize() -> u64 {
+const fn max_usize() -> u64 {
     usize::MAX as u64
 }
 
@@ -276,10 +276,7 @@ impl fmt::Display for BootstrapError {
             }
 
             Self::NonFiniteObservation { index, value } => {
-                write!(
-                    f,
-                    "bootstrap observation {index} is non-finite: {value}"
-                )
+                write!(f, "bootstrap observation {index} is non-finite: {value}")
             }
 
             Self::MismatchedPairedLengths { left, right } => {
@@ -349,10 +346,7 @@ impl fmt::Display for BootstrapError {
             }
 
             Self::InvalidQuantile { value } => {
-                write!(
-                    f,
-                    "bootstrap quantile must be in [0, 1], got {value}"
-                )
+                write!(f, "bootstrap quantile must be in [0, 1], got {value}")
             }
 
             Self::AllocationOverflow {
@@ -393,6 +387,7 @@ pub enum BootstrapIntervalMethod {
 
 impl BootstrapIntervalMethod {
     /// Stable machine-readable identifier.
+    #[must_use]
     pub const fn id(self) -> &'static str {
         match self {
             Self::Percentile => "percentile",
@@ -425,11 +420,11 @@ impl Default for BootstrapConfig {
 
 impl BootstrapConfig {
     /// Creates a validated configuration.
-    pub fn new(
-        resamples: u64,
-        seed: u64,
-        confidence_level: f64,
-    ) -> BootstrapResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: at least one bootstrap replicate is required; the requested number of resamples cannot be represented by `usize`.
+    pub fn new(resamples: u64, seed: u64, confidence_level: f64) -> BootstrapResult<Self> {
         if resamples == 0 {
             return Err(BootstrapError::ZeroResamples);
         }
@@ -448,22 +443,20 @@ impl BootstrapConfig {
     }
 
     /// Creates a configuration using the default confidence level.
-    pub fn with_seed(
-        resamples: u64,
-        seed: u64,
-    ) -> BootstrapResult<Self> {
-        Self::new(
-            resamples,
-            seed,
-            ConfidenceLevel::default().value(),
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the value is rejected.
+    pub fn with_seed(resamples: u64, seed: u64) -> BootstrapResult<Self> {
+        Self::new(resamples, seed, ConfidenceLevel::default().value())
     }
 
     /// Validates the configuration against production resource limits.
-    pub fn validate(
-        &self,
-        limits: &BenchmarkLimits,
-    ) -> BootstrapResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: at least one bootstrap replicate is required; the requested number of resamples cannot be represented by `usize`; or when `check_bootstrap_samples` fails.
+    pub fn validate(&self, limits: &BenchmarkLimits) -> BootstrapResult<()> {
         if self.resamples == 0 {
             return Err(BootstrapError::ZeroResamples);
         }
@@ -531,25 +524,27 @@ pub struct BootstrapEstimate {
 
 impl BootstrapEstimate {
     /// Returns the percentile confidence interval.
-    pub fn percentile_interval(&self) -> (f64, f64) {
+    #[must_use]
+    pub const fn percentile_interval(&self) -> (f64, f64) {
         (self.lower, self.upper)
     }
 
     /// Returns the interval width.
+    #[must_use]
     pub fn interval_width(&self) -> f64 {
         self.upper - self.lower
     }
 
     /// Returns the margin from the percentile interval.
+    #[must_use]
     pub fn interval_margin(&self) -> f64 {
         self.interval_width() / 2.0
     }
 
     /// Returns whether the confidence interval contains a value.
+    #[must_use]
     pub fn contains(&self, value: f64) -> bool {
-        value.is_finite()
-            && value >= self.lower
-            && value <= self.upper
+        value.is_finite() && value >= self.lower && value <= self.upper
     }
 }
 
@@ -579,15 +574,20 @@ pub struct BootstrapEngine {
 
 impl BootstrapEngine {
     /// Creates an engine using the production benchmark limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the arguments are invalid.
     pub fn new(config: BootstrapConfig) -> BootstrapResult<Self> {
         Self::with_limits(config, BenchmarkLimits::production())
     }
 
     /// Creates an engine using an explicit resource policy.
-    pub fn with_limits(
-        config: BootstrapConfig,
-        limits: BenchmarkLimits,
-    ) -> BootstrapResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when `validate` fails.
+    pub fn with_limits(config: BootstrapConfig, limits: BenchmarkLimits) -> BootstrapResult<Self> {
         limits.validate()?;
         config.validate(&limits)?;
 
@@ -595,20 +595,23 @@ impl BootstrapEngine {
     }
 
     /// Returns the immutable bootstrap configuration.
-    pub fn config(&self) -> BootstrapConfig {
+    #[must_use]
+    pub const fn config(&self) -> BootstrapConfig {
         self.config
     }
 
     /// Returns the immutable resource policy.
-    pub fn limits(&self) -> BenchmarkLimits {
+    #[must_use]
+    pub const fn limits(&self) -> BenchmarkLimits {
         self.limits
     }
 
     /// Bootstraps the arithmetic mean.
-    pub fn mean(
-        &self,
-        observations: &[f64],
-    ) -> BootstrapResult<BootstrapEstimate> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when the input violates this function's preconditions.
+    pub fn mean(&self, observations: &[f64]) -> BootstrapResult<BootstrapEstimate> {
         self.run(observations, mean_statistic)
     }
 
@@ -622,73 +625,79 @@ impl BootstrapEngine {
     /// - not access ambient randomness;
     /// - not mutate external state;
     /// - return an error instead of NaN/infinity.
-    pub fn run<F>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when `run_internal` fails.
+    pub fn run<F, R>(
         &self,
         observations: &[f64],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
-        Ok(self
-            .run_internal(observations, statistic, false)?
-            .summary)
+        Ok(self.run_internal(observations, statistic, false)?.summary)
     }
 
     /// Runs an arbitrary statistic and retains the sorted bootstrap
     /// distribution.
-    pub fn run_with_replicates<F>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] when a pass fails.
+    pub fn run_with_replicates<F, R>(
         &self,
         observations: &[f64],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimateWithReplicates>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         self.run_internal(observations, statistic, true)
     }
 
-    fn run_internal<F>(
+    fn run_internal<F, R>(
         &self,
         observations: &[f64],
         statistic: F,
         retain_replicates: bool,
     ) -> BootstrapResult<BootstrapEstimateWithReplicates>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(observations)?;
 
-        let estimate = statistic(observations).map_err(|message| {
-            BootstrapError::StatisticFailure {
+        let estimate = statistic(observations)
+            .into_statistic()
+            .map_err(|message| BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
-            }
-        })?;
+            })?;
 
         validate_statistic(estimate, 0)?;
 
-        let replicate_count = usize::try_from(self.config.resamples)
-            .map_err(|_| BootstrapError::ResampleCountOverflow {
+        let replicate_count = usize::try_from(self.config.resamples).map_err(|_| {
+            BootstrapError::ResampleCountOverflow {
                 requested: self.config.resamples,
-            })?;
+            }
+        })?;
 
         /*
          * The replicate vector is bounded separately from the temporary
          * resampling vector. This prevents a custom benchmark configuration
          * from turning bootstrap into an uncontrolled allocation source.
          */
-        let replicate_bytes = checked_allocation_bytes(
-            replicate_count,
-            std::mem::size_of::<f64>(),
-        )?;
+        let replicate_bytes =
+            checked_allocation_bytes(replicate_count, std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(replicate_bytes)?;
 
-        let sample_bytes = checked_allocation_bytes(
-            observations.len(),
-            std::mem::size_of::<f64>(),
-        )?;
+        let sample_bytes =
+            checked_allocation_bytes(observations.len(), std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(sample_bytes)?;
 
@@ -698,12 +707,12 @@ impl BootstrapEngine {
         let mut replicates = Vec::with_capacity(replicate_count);
 
         for replicate_index in 0..replicate_count {
-            for value in sample.iter_mut() {
+            for value in &mut sample {
                 let index = rng.gen_range(0..observations.len());
                 *value = observations[index];
             }
 
-            let value = statistic(&sample).map_err(|message| {
+            let value = statistic(&sample).into_statistic().map_err(|message| {
                 BootstrapError::StatisticFailure {
                     replicate: replicate_index + 1,
                     message,
@@ -728,14 +737,19 @@ impl BootstrapEngine {
     ///
     /// The same sampled index is used for the corresponding element of both
     /// input arrays, preserving the paired structure.
-    pub fn paired<F>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: A paired sample has a different length from its counterpart; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `statistic`, `validate_statistic` or `checked_allocation_bytes` fails.
+    pub fn paired<F, R>(
         &self,
         left: &[f64],
         right: &[f64],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64], &[f64]) -> Result<f64, String>,
+        F: Fn(&[f64], &[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(left)?;
         validate_observations(right)?;
@@ -747,7 +761,7 @@ impl BootstrapEngine {
             });
         }
 
-        let estimate = statistic(left, right).map_err(|message| {
+        let estimate = statistic(left, right).into_statistic().map_err(|message| {
             BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
@@ -756,22 +770,17 @@ impl BootstrapEngine {
 
         validate_statistic(estimate, 0)?;
 
-        let count = usize::try_from(self.config.resamples)
-            .map_err(|_| BootstrapError::ResampleCountOverflow {
+        let count = usize::try_from(self.config.resamples).map_err(|_| {
+            BootstrapError::ResampleCountOverflow {
                 requested: self.config.resamples,
-            })?;
+            }
+        })?;
 
-        let sample_bytes = checked_allocation_bytes(
-            left.len(),
-            std::mem::size_of::<f64>(),
-        )?;
+        let sample_bytes = checked_allocation_bytes(left.len(), std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(sample_bytes)?;
 
-        let replicate_bytes = checked_allocation_bytes(
-            count,
-            std::mem::size_of::<f64>(),
-        )?;
+        let replicate_bytes = checked_allocation_bytes(count, std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(replicate_bytes)?;
 
@@ -789,12 +798,11 @@ impl BootstrapEngine {
                 right_sample[i] = right[index];
             }
 
-            let value =
-                statistic(&left_sample, &right_sample).map_err(|message| {
-                    BootstrapError::StatisticFailure {
-                        replicate: replicate + 1,
-                        message,
-                    }
+            let value = statistic(&left_sample, &right_sample)
+                .into_statistic()
+                .map_err(|message| BootstrapError::StatisticFailure {
+                    replicate: replicate + 1,
+                    message,
                 })?;
 
             validate_statistic(value, replicate + 1)?;
@@ -802,13 +810,7 @@ impl BootstrapEngine {
             replicates.push(value);
         }
 
-        finalize_result(
-            estimate,
-            left.len(),
-            self.config,
-            &mut replicates,
-            false,
-        )
+        Ok(finalize_result(estimate, left.len(), self.config, &mut replicates, false)?.summary)
     }
 
     /// Runs a stratified bootstrap.
@@ -817,14 +819,19 @@ impl BootstrapEngine {
     ///
     /// Each replicate samples independently within each stratum and retains
     /// the original number of observations in every stratum.
-    pub fn stratified<F>(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BootstrapError`] in these cases: A stratification label has a different length from the observations; A statistic callback failed; the requested number of resamples cannot be represented by `usize`; or when `validate_observations`, `build_strata`, `statistic` or `validate_statistic` fails.
+    pub fn stratified<F, R>(
         &self,
         observations: &[f64],
         strata: &[usize],
         statistic: F,
     ) -> BootstrapResult<BootstrapEstimate>
     where
-        F: Fn(&[f64]) -> Result<f64, String>,
+        F: Fn(&[f64]) -> R,
+        R: StatisticOutput,
     {
         validate_observations(observations)?;
 
@@ -837,31 +844,27 @@ impl BootstrapEngine {
 
         let groups = build_strata(observations, strata)?;
 
-        let estimate = statistic(observations).map_err(|message| {
-            BootstrapError::StatisticFailure {
+        let estimate = statistic(observations)
+            .into_statistic()
+            .map_err(|message| BootstrapError::StatisticFailure {
                 replicate: 0,
                 message,
-            }
-        })?;
+            })?;
 
         validate_statistic(estimate, 0)?;
 
-        let count = usize::try_from(self.config.resamples)
-            .map_err(|_| BootstrapError::ResampleCountOverflow {
+        let count = usize::try_from(self.config.resamples).map_err(|_| {
+            BootstrapError::ResampleCountOverflow {
                 requested: self.config.resamples,
-            })?;
+            }
+        })?;
 
-        let sample_bytes = checked_allocation_bytes(
-            observations.len(),
-            std::mem::size_of::<f64>(),
-        )?;
+        let sample_bytes =
+            checked_allocation_bytes(observations.len(), std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(sample_bytes)?;
 
-        let replicate_bytes = checked_allocation_bytes(
-            count,
-            std::mem::size_of::<f64>(),
-        )?;
+        let replicate_bytes = checked_allocation_bytes(count, std::mem::size_of::<f64>())?;
 
         self.limits.check_observation_bytes(replicate_bytes)?;
 
@@ -882,7 +885,7 @@ impl BootstrapEngine {
                 }
             }
 
-            let value = statistic(&sample).map_err(|message| {
+            let value = statistic(&sample).into_statistic().map_err(|message| {
                 BootstrapError::StatisticFailure {
                     replicate: replicate + 1,
                     message,
@@ -894,17 +897,22 @@ impl BootstrapEngine {
             replicates.push(value);
         }
 
-        finalize_result(
+        Ok(finalize_result(
             estimate,
             observations.len(),
             self.config,
             &mut replicates,
             false,
-        )
+        )?
+        .summary)
     }
 }
 
 /// Convenience function for bootstrapping the arithmetic mean.
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] when the input violates this function's preconditions.
 pub fn bootstrap_mean(
     observations: &[f64],
     config: BootstrapConfig,
@@ -913,24 +921,60 @@ pub fn bootstrap_mean(
 }
 
 /// Convenience function for bootstrapping an arbitrary statistic.
-pub fn bootstrap<F>(
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] when the input violates this function's preconditions.
+pub fn bootstrap<F, R>(
     observations: &[f64],
     config: BootstrapConfig,
     statistic: F,
 ) -> BootstrapResult<BootstrapEstimate>
 where
-    F: Fn(&[f64]) -> Result<f64, String>,
+    F: Fn(&[f64]) -> R,
+    R: StatisticOutput,
 {
     BootstrapEngine::new(config)?.run(observations, statistic)
+}
+
+/// What a bootstrap statistic may return.
+///
+/// A plain `f64` is an infallible statistic; `Result<f64, String>` lets the
+/// statistic reject a resample with a reason.
+pub trait StatisticOutput {
+    /// Converts the statistic's output into a value or a failure message.
+    ///
+    /// # Errors
+    ///
+    /// Returns the statistic's own failure message.
+    fn into_statistic(self) -> Result<f64, String>;
+}
+
+impl StatisticOutput for f64 {
+    fn into_statistic(self) -> Result<f64, String> {
+        Ok(self)
+    }
+}
+
+impl StatisticOutput for Result<f64, String> {
+    fn into_statistic(self) -> Self {
+        self
+    }
 }
 
 /// Arithmetic mean statistic.
 ///
 /// Uses checked finite accumulation semantics so an overflowing sum is
 /// rejected rather than becoming infinity.
-pub fn mean_statistic(
-    observations: &[f64],
-) -> Result<f64, String> {
+///
+/// # Errors
+///
+/// Returns a [`String`] when the input violates this function's preconditions.
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+pub fn mean_statistic(observations: &[f64]) -> Result<f64, String> {
     if observations.is_empty() {
         return Err("mean requires at least one observation".to_owned());
     }
@@ -939,9 +983,7 @@ pub fn mean_statistic(
 
     for &value in observations {
         if !value.is_finite() {
-            return Err(format!(
-                "mean received non-finite observation: {value}"
-            ));
+            return Err(format!("mean received non-finite observation: {value}"));
         }
 
         sum += value;
@@ -961,19 +1003,14 @@ pub fn mean_statistic(
 }
 
 /// Validates an observation vector.
-fn validate_observations(
-    observations: &[f64],
-) -> BootstrapResult<()> {
+fn validate_observations(observations: &[f64]) -> BootstrapResult<()> {
     if observations.is_empty() {
         return Err(BootstrapError::EmptyObservations);
     }
 
     for (index, &value) in observations.iter().enumerate() {
         if !value.is_finite() {
-            return Err(BootstrapError::NonFiniteObservation {
-                index,
-                value,
-            });
+            return Err(BootstrapError::NonFiniteObservation { index, value });
         }
     }
 
@@ -981,37 +1018,26 @@ fn validate_observations(
 }
 
 /// Validates one statistic result.
-fn validate_statistic(
-    value: f64,
-    replicate: usize,
-) -> BootstrapResult<()> {
+const fn validate_statistic(value: f64, replicate: usize) -> BootstrapResult<()> {
     if !value.is_finite() {
-        return Err(BootstrapError::NonFiniteStatistic {
-            replicate,
-            value,
-        });
+        return Err(BootstrapError::NonFiniteStatistic { replicate, value });
     }
 
     Ok(())
 }
 
 /// Calculates an allocation size without allowing integer overflow.
-fn checked_allocation_bytes(
-    elements: usize,
-    element_size: usize,
-) -> BootstrapResult<u64> {
-    let bytes = elements.checked_mul(element_size).ok_or(
-        BootstrapError::AllocationOverflow {
+fn checked_allocation_bytes(elements: usize, element_size: usize) -> BootstrapResult<u64> {
+    let bytes = elements
+        .checked_mul(element_size)
+        .ok_or(BootstrapError::AllocationOverflow {
             elements,
             element_size,
-        },
-    )?;
+        })?;
 
-    u64::try_from(bytes).map_err(|_| {
-        BootstrapError::AllocationOverflow {
-            elements,
-            element_size,
-        }
+    u64::try_from(bytes).map_err(|_| BootstrapError::AllocationOverflow {
+        elements,
+        element_size,
     })
 }
 
@@ -1021,23 +1047,17 @@ fn checked_allocation_bytes(
 /// the maximum supplied identifier. A missing identifier therefore produces an
 /// explicit `EmptyStratum` error rather than silently changing the user's
 /// grouping semantics.
-fn build_strata(
-    observations: &[f64],
-    strata: &[usize],
-) -> BootstrapResult<Vec<Vec<f64>>> {
+fn build_strata(observations: &[f64], strata: &[usize]) -> BootstrapResult<Vec<Vec<f64>>> {
     let maximum = strata.iter().copied().max().unwrap_or(0);
 
-    let group_count = maximum.checked_add(1).ok_or(
-        BootstrapError::AllocationOverflow {
+    let group_count = maximum
+        .checked_add(1)
+        .ok_or(BootstrapError::AllocationOverflow {
             elements: maximum,
             element_size: std::mem::size_of::<Vec<f64>>(),
-        },
-    )?;
+        })?;
 
-    let group_bytes = checked_allocation_bytes(
-        group_count,
-        std::mem::size_of::<Vec<f64>>(),
-    )?;
+    let group_bytes = checked_allocation_bytes(group_count, std::mem::size_of::<Vec<f64>>())?;
 
     /*
      * The normal observation limit is the appropriate upper bound for the
@@ -1053,9 +1073,7 @@ fn build_strata(
 
     for (index, group) in groups.iter().enumerate() {
         if group.is_empty() {
-            return Err(BootstrapError::EmptyStratum {
-                stratum: index,
-            });
+            return Err(BootstrapError::EmptyStratum { stratum: index });
         }
     }
 
@@ -1070,7 +1088,7 @@ fn finalize_result(
     estimate: f64,
     observations: usize,
     config: BootstrapConfig,
-    replicates: &mut Vec<f64>,
+    replicates: &mut [f64],
     retain_replicates: bool,
 ) -> BootstrapResult<BootstrapEstimateWithReplicates> {
     if replicates.is_empty() {
@@ -1084,20 +1102,15 @@ fn finalize_result(
     let lower_probability = alpha / 2.0;
     let upper_probability = 1.0 - lower_probability;
 
-    let lower =
-        quantile_sorted(replicates, lower_probability)?;
+    let lower = quantile_sorted(replicates, lower_probability)?;
 
-    let upper =
-        quantile_sorted(replicates, upper_probability)?;
+    let upper = quantile_sorted(replicates, upper_probability)?;
 
-    let standard_error =
-        sample_standard_deviation(replicates)?;
+    let standard_error = sample_standard_deviation(replicates)?;
 
-    let bootstrap_min =
-        *replicates.first().ok_or(BootstrapError::ZeroResamples)?;
+    let bootstrap_min = *replicates.first().ok_or(BootstrapError::ZeroResamples)?;
 
-    let bootstrap_max =
-        *replicates.last().ok_or(BootstrapError::ZeroResamples)?;
+    let bootstrap_max = *replicates.last().ok_or(BootstrapError::ZeroResamples)?;
 
     let summary = BootstrapEstimate {
         algorithm: BOOTSTRAP_ALGORITHM_ID.to_owned(),
@@ -1115,7 +1128,7 @@ fn finalize_result(
     };
 
     let retained = if retain_replicates {
-        replicates.clone()
+        replicates.to_owned()
     } else {
         Vec::new()
     };
@@ -1134,34 +1147,38 @@ fn finalize_result(
 ///
 /// This makes the result deterministic and avoids discontinuous changes when
 /// the requested confidence level changes slightly.
-pub fn quantile_sorted(
-    sorted: &[f64],
-    probability: f64,
-) -> BootstrapResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`BootstrapError`] in these cases: the source observation set is empty; A requested quantile is outside `[0, 1]`; A source observation is NaN or infinite; A computed statistic is invalid.
+#[allow(
+    clippy::cast_sign_loss,
+    reason = "the value is known to be non-negative at this point"
+)]
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub fn quantile_sorted(sorted: &[f64], probability: f64) -> BootstrapResult<f64> {
     if sorted.is_empty() {
         return Err(BootstrapError::EmptyObservations);
     }
 
-    if !probability.is_finite()
-        || !(0.0..=1.0).contains(&probability)
-    {
-        return Err(BootstrapError::InvalidQuantile {
-            value: probability,
-        });
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+        return Err(BootstrapError::InvalidQuantile { value: probability });
     }
 
     for (index, &value) in sorted.iter().enumerate() {
         if !value.is_finite() {
-            return Err(BootstrapError::NonFiniteObservation {
-                index,
-                value,
-            });
+            return Err(BootstrapError::NonFiniteObservation { index, value });
         }
 
         if index > 0 && sorted[index - 1] > value {
-            return Err(BootstrapError::InvalidEstimate {
-                value,
-            });
+            return Err(BootstrapError::InvalidEstimate { value });
         }
     }
 
@@ -1169,34 +1186,27 @@ pub fn quantile_sorted(
         return Ok(sorted[0]);
     }
 
-    let position =
-        probability * (sorted.len() - 1) as f64;
+    let position = probability * (sorted.len() - 1) as f64;
 
-    let lower_index =
-        position.floor() as usize;
+    let lower_index = position.floor() as usize;
 
-    let upper_index =
-        position.ceil() as usize;
+    let upper_index = position.ceil() as usize;
 
     if lower_index == upper_index {
         return Ok(sorted[lower_index]);
     }
 
-    let fraction =
-        position - lower_index as f64;
+    let fraction = position - lower_index as f64;
 
     let lower = sorted[lower_index];
     let upper = sorted[upper_index];
 
-    let result =
-        lower + fraction * (upper - lower);
+    let result = lower + fraction * (upper - lower);
 
     if result.is_finite() {
         Ok(result)
     } else {
-        Err(BootstrapError::InvalidEstimate {
-            value: result,
-        })
+        Err(BootstrapError::InvalidEstimate { value: result })
     }
 }
 
@@ -1204,9 +1214,11 @@ pub fn quantile_sorted(
 ///
 /// For one replicate, the standard error is defined as zero because no
 /// empirical variance can be estimated from a single observation.
-fn sample_standard_deviation(
-    values: &[f64],
-) -> BootstrapResult<f64> {
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn sample_standard_deviation(values: &[f64]) -> BootstrapResult<f64> {
     if values.is_empty() {
         return Err(BootstrapError::ZeroResamples);
     }
@@ -1215,13 +1227,10 @@ fn sample_standard_deviation(
         return Ok(0.0);
     }
 
-    let mean =
-        mean_statistic(values).map_err(|message| {
-            BootstrapError::StatisticFailure {
-                replicate: 0,
-                message,
-            }
-        })?;
+    let mean = mean_statistic(values).map_err(|message| BootstrapError::StatisticFailure {
+        replicate: 0,
+        message,
+    })?;
 
     let mut sum_squared_deviation = 0.0_f64;
 
@@ -1245,13 +1254,10 @@ fn sample_standard_deviation(
         }
     }
 
-    let variance =
-        sum_squared_deviation / (values.len() - 1) as f64;
+    let variance = sum_squared_deviation / (values.len() - 1) as f64;
 
     if !variance.is_finite() || variance < 0.0 {
-        return Err(BootstrapError::InvalidEstimate {
-            value: variance,
-        });
+        return Err(BootstrapError::InvalidEstimate { value: variance });
     }
 
     let standard_deviation = variance.sqrt();
@@ -1266,6 +1272,10 @@ fn sample_standard_deviation(
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1273,56 +1283,35 @@ mod tests {
     fn default_configuration_is_valid() {
         let config = BootstrapConfig::default();
 
-        assert_eq!(
-            config.resamples,
-            DEFAULT_RESAMPLES
-        );
+        assert_eq!(config.resamples, DEFAULT_RESAMPLES);
 
-        assert_eq!(
-            config.confidence_level.value(),
-            0.95
-        );
+        assert_eq!(config.confidence_level.value(), 0.95);
     }
 
     #[test]
     fn deterministic_seed_produces_identical_results() {
-        let config =
-            BootstrapConfig::with_seed(1_000, 42).unwrap();
+        let config = BootstrapConfig::with_seed(1_000, 42).unwrap();
 
-        let first =
-            bootstrap_mean(
-                &[1.0, 2.0, 3.0, 4.0],
-                config,
-            )
-            .unwrap();
+        let first = bootstrap_mean(&[1.0, 2.0, 3.0, 4.0], config).unwrap();
 
-        let second =
-            bootstrap_mean(
-                &[1.0, 2.0, 3.0, 4.0],
-                config,
-            )
-            .unwrap();
+        let second = bootstrap_mean(&[1.0, 2.0, 3.0, 4.0], config).unwrap();
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn different_seed_can_produce_different_distribution() {
-        let first =
-            bootstrap_mean(
-                &[1.0, 2.0, 5.0, 10.0],
-                BootstrapConfig::with_seed(1_000, 1)
-                    .unwrap(),
-            )
-            .unwrap();
+        let first = bootstrap_mean(
+            &[1.0, 2.0, 5.0, 10.0],
+            BootstrapConfig::with_seed(1_000, 1).unwrap(),
+        )
+        .unwrap();
 
-        let second =
-            bootstrap_mean(
-                &[1.0, 2.0, 5.0, 10.0],
-                BootstrapConfig::with_seed(1_000, 2)
-                    .unwrap(),
-            )
-            .unwrap();
+        let second = bootstrap_mean(
+            &[1.0, 2.0, 5.0, 10.0],
+            BootstrapConfig::with_seed(1_000, 2).unwrap(),
+        )
+        .unwrap();
 
         assert!(
             first.lower != second.lower
@@ -1333,13 +1322,11 @@ mod tests {
 
     #[test]
     fn original_mean_is_preserved() {
-        let result =
-            bootstrap_mean(
-                &[1.0, 2.0, 3.0, 4.0, 5.0],
-                BootstrapConfig::with_seed(1_000, 42)
-                    .unwrap(),
-            )
-            .unwrap();
+        let result = bootstrap_mean(
+            &[1.0, 2.0, 3.0, 4.0, 5.0],
+            BootstrapConfig::with_seed(1_000, 42).unwrap(),
+        )
+        .unwrap();
 
         assert_eq!(result.estimate, 3.0);
         assert_eq!(result.observations, 5);
@@ -1348,27 +1335,17 @@ mod tests {
 
     #[test]
     fn rejects_empty_observations() {
-        let result =
-            bootstrap_mean(
-                &[],
-                BootstrapConfig::with_seed(100, 1)
-                    .unwrap(),
-            );
+        let result = bootstrap_mean(&[], BootstrapConfig::with_seed(100, 1).unwrap());
 
-        assert!(matches!(
-            result,
-            Err(BootstrapError::EmptyObservations)
-        ));
+        assert!(matches!(result, Err(BootstrapError::EmptyObservations)));
     }
 
     #[test]
     fn rejects_nan() {
-        let result =
-            bootstrap_mean(
-                &[1.0, f64::NAN],
-                BootstrapConfig::with_seed(100, 1)
-                    .unwrap(),
-            );
+        let result = bootstrap_mean(
+            &[1.0, f64::NAN],
+            BootstrapConfig::with_seed(100, 1).unwrap(),
+        );
 
         assert!(matches!(
             result,
@@ -1378,12 +1355,10 @@ mod tests {
 
     #[test]
     fn rejects_positive_infinity() {
-        let result =
-            bootstrap_mean(
-                &[1.0, f64::INFINITY],
-                BootstrapConfig::with_seed(100, 1)
-                    .unwrap(),
-            );
+        let result = bootstrap_mean(
+            &[1.0, f64::INFINITY],
+            BootstrapConfig::with_seed(100, 1).unwrap(),
+        );
 
         assert!(matches!(
             result,
@@ -1393,12 +1368,10 @@ mod tests {
 
     #[test]
     fn rejects_negative_infinity() {
-        let result =
-            bootstrap_mean(
-                &[1.0, f64::NEG_INFINITY],
-                BootstrapConfig::with_seed(100, 1)
-                    .unwrap(),
-            );
+        let result = bootstrap_mean(
+            &[1.0, f64::NEG_INFINITY],
+            BootstrapConfig::with_seed(100, 1).unwrap(),
+        );
 
         assert!(matches!(
             result,
@@ -1408,91 +1381,52 @@ mod tests {
 
     #[test]
     fn rejects_zero_resamples() {
-        let result =
-            BootstrapConfig::new(0, 1, 0.95);
+        let result = BootstrapConfig::new(0, 1, 0.95);
 
-        assert!(matches!(
-            result,
-            Err(BootstrapError::ZeroResamples)
-        ));
+        assert!(matches!(result, Err(BootstrapError::ZeroResamples)));
     }
 
     #[test]
     fn rejects_invalid_confidence_level() {
-        let result =
-            BootstrapConfig::new(
-                100,
-                1,
-                1.0,
-            );
+        let result = BootstrapConfig::new(100, 1, 1.0);
 
-        assert!(matches!(
-            result,
-            Err(BootstrapError::Confidence(_))
-        ));
+        assert!(matches!(result, Err(BootstrapError::Confidence(_))));
     }
 
     #[test]
     fn enforces_bootstrap_limit() {
-        let config =
-            BootstrapConfig::with_seed(
-                DEFAULT_RESAMPLES,
-                1,
-            )
-            .unwrap();
+        let config = BootstrapConfig::with_seed(DEFAULT_RESAMPLES, 1).unwrap();
 
-        let mut limits =
-            BenchmarkLimits::production();
+        let mut limits = BenchmarkLimits::production();
 
         limits.max_bootstrap_samples = 10;
 
-        let result =
-            BootstrapEngine::with_limits(
-                config,
-                limits,
-            );
+        let result = BootstrapEngine::with_limits(config, limits);
 
-        assert!(matches!(
-            result,
-            Err(BootstrapError::Limit(_))
-        ));
+        assert!(matches!(result, Err(BootstrapError::Limit(_))));
     }
 
     #[test]
     fn quantile_interpolates() {
         let values = [0.0, 10.0];
 
-        assert_eq!(
-            quantile_sorted(&values, 0.25).unwrap(),
-            2.5
-        );
+        assert_eq!(quantile_sorted(&values, 0.25).unwrap(), 2.5);
 
-        assert_eq!(
-            quantile_sorted(&values, 0.75).unwrap(),
-            7.5
-        );
+        assert_eq!(quantile_sorted(&values, 0.75).unwrap(), 7.5);
     }
 
     #[test]
     fn quantile_boundaries_are_exact() {
-        let values =
-            [1.0, 2.0, 3.0, 4.0];
+        let values = [1.0, 2.0, 3.0, 4.0];
 
-        assert_eq!(
-            quantile_sorted(&values, 0.0).unwrap(),
-            1.0
-        );
+        assert_eq!(quantile_sorted(&values, 0.0).unwrap(), 1.0);
 
-        assert_eq!(
-            quantile_sorted(&values, 1.0).unwrap(),
-            4.0
-        );
+        assert_eq!(quantile_sorted(&values, 1.0).unwrap(), 4.0);
     }
 
     #[test]
     fn quantile_rejects_invalid_probability() {
-        let values =
-            [1.0, 2.0, 3.0];
+        let values = [1.0, 2.0, 3.0];
 
         assert!(matches!(
             quantile_sorted(&values, -0.1),
@@ -1507,8 +1441,7 @@ mod tests {
 
     #[test]
     fn quantile_requires_sorted_input() {
-        let values =
-            [1.0, 3.0, 2.0];
+        let values = [1.0, 3.0, 2.0];
 
         assert!(matches!(
             quantile_sorted(&values, 0.5),
@@ -1518,419 +1451,181 @@ mod tests {
 
     #[test]
     fn arbitrary_statistic_is_supported() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    500,
-                    99,
-                )
-                .unwrap(),
-            )
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(500, 99).unwrap()).unwrap();
+
+        let result = engine
+            .run(&[1.0, 2.0, 3.0], |values| {
+                let mut sorted = values.to_vec();
+
+                sorted.sort_by(f64::total_cmp);
+
+                Ok(sorted[sorted.len() / 2])
+            })
             .unwrap();
 
-        let result =
-            engine
-                .run(
-                    &[1.0, 2.0, 3.0],
-                    |values| {
-                        let mut sorted =
-                            values.to_vec();
-
-                        sorted.sort_by(
-                            f64::total_cmp
-                        );
-
-                        Ok(
-                            sorted[
-                                sorted.len() / 2
-                            ]
-                        )
-                    },
-                )
-                .unwrap();
-
-        assert_eq!(
-            result.estimate,
-            2.0
-        );
+        assert_eq!(result.estimate, 2.0);
     }
 
     #[test]
     fn statistic_error_is_not_silently_ignored() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    1,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 1).unwrap()).unwrap();
 
-        let result =
-            engine.run(
-                &[1.0, 2.0, 3.0],
-                |_values| {
-                    Err(
-                        "intentional test failure"
-                            .to_owned()
-                    )
-                },
-            );
+        let result = engine.run(&[1.0, 2.0, 3.0], |_values| {
+            Err("intentional test failure".to_owned())
+        });
 
         assert!(matches!(
             result,
-            Err(
-                BootstrapError::StatisticFailure {
-                    replicate: 0,
-                    ..
-                }
-            )
+            Err(BootstrapError::StatisticFailure { replicate: 0, .. })
         ));
     }
 
     #[test]
     fn statistic_non_finite_result_is_rejected() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    1,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 1).unwrap()).unwrap();
 
-        let result =
-            engine.run(
-                &[1.0, 2.0, 3.0],
-                |_values| {
-                    Ok(f64::NAN)
-                },
-            );
+        let result = engine.run(&[1.0, 2.0, 3.0], |_values| Ok(f64::NAN));
 
         assert!(matches!(
             result,
-            Err(
-                BootstrapError::NonFiniteStatistic {
-                    replicate: 0,
-                    ..
-                }
-            )
+            Err(BootstrapError::NonFiniteStatistic { replicate: 0, .. })
         ));
     }
 
     #[test]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn paired_bootstrap_preserves_pairing() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    500,
-                    7,
-                )
-                .unwrap(),
-            )
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(500, 7).unwrap()).unwrap();
+
+        let result = engine
+            .paired(&[1.0, 2.0, 3.0], &[2.0, 4.0, 6.0], |left, right| {
+                let mut sum = 0.0_f64;
+
+                for i in 0..left.len() {
+                    sum += right[i] - left[i];
+                }
+
+                Ok(sum / left.len() as f64)
+            })
             .unwrap();
 
-        let result =
-            engine
-                .paired(
-                    &[1.0, 2.0, 3.0],
-                    &[2.0, 4.0, 6.0],
-                    |left, right| {
-                        let mut sum =
-                            0.0;
+        assert_eq!(result.estimate, 2.0);
 
-                        for i in
-                            0..left.len()
-                        {
-                            sum +=
-                                right[i]
-                                    - left[i];
-                        }
+        assert!(result.lower <= 2.0);
 
-                        Ok(
-                            sum
-                                / left.len()
-                                    as f64
-                        )
-                    },
-                )
-                .unwrap();
-
-        assert_eq!(
-            result.estimate,
-            2.0
-        );
-
-        assert!(
-            result.lower <= 2.0
-        );
-
-        assert!(
-            result.upper >= 2.0
-        );
+        assert!(result.upper >= 2.0);
     }
 
     #[test]
     fn paired_bootstrap_rejects_mismatched_lengths() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    7,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 7).unwrap()).unwrap();
 
-        let result =
-            engine.paired(
-                &[1.0, 2.0],
-                &[1.0],
-                |_left, _right| Ok(0.0),
-            );
+        let result = engine.paired(&[1.0, 2.0], &[1.0], |_left, _right| Ok(0.0));
 
         assert!(matches!(
             result,
-            Err(
-                BootstrapError::MismatchedPairedLengths {
-                    left: 2,
-                    right: 1
-                }
-            )
+            Err(BootstrapError::MismatchedPairedLengths { left: 2, right: 1 })
         ));
     }
 
     #[test]
     fn stratified_bootstrap_is_deterministic() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    500,
-                    11,
-                )
-                .unwrap(),
-            )
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(500, 11).unwrap()).unwrap();
+
+        let observations = [1.0, 2.0, 10.0, 20.0];
+
+        let strata = [0, 0, 1, 1];
+
+        let first = engine
+            .stratified(&observations, &strata, mean_statistic)
             .unwrap();
 
-        let observations =
-            [1.0, 2.0, 10.0, 20.0];
+        let second = engine
+            .stratified(&observations, &strata, mean_statistic)
+            .unwrap();
 
-        let strata =
-            [0, 0, 1, 1];
-
-        let first =
-            engine
-                .stratified(
-                    &observations,
-                    &strata,
-                    mean_statistic,
-                )
-                .unwrap();
-
-        let second =
-            engine
-                .stratified(
-                    &observations,
-                    &strata,
-                    mean_statistic,
-                )
-                .unwrap();
-
-        assert_eq!(
-            first,
-            second
-        );
+        assert_eq!(first, second);
     }
 
     #[test]
     fn stratified_bootstrap_rejects_mismatched_strata() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    1,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 1).unwrap()).unwrap();
 
-        let result =
-            engine.stratified(
-                &[1.0, 2.0],
-                &[0],
-                mean_statistic,
-            );
+        let result = engine.stratified(&[1.0, 2.0], &[0], mean_statistic);
 
         assert!(matches!(
             result,
-            Err(
-                BootstrapError::MismatchedStrataLength {
-                    observations: 2,
-                    strata: 1
-                }
-            )
+            Err(BootstrapError::MismatchedStrataLength {
+                observations: 2,
+                strata: 1
+            })
         ));
     }
 
     #[test]
     fn stratified_bootstrap_rejects_missing_dense_stratum() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    1,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 1).unwrap()).unwrap();
 
-        let result =
-            engine.stratified(
-                &[1.0, 2.0],
-                &[0, 2],
-                mean_statistic,
-            );
+        let result = engine.stratified(&[1.0, 2.0], &[0, 2], mean_statistic);
 
         assert!(matches!(
             result,
-            Err(
-                BootstrapError::EmptyStratum {
-                    stratum: 1
-                }
-            )
+            Err(BootstrapError::EmptyStratum { stratum: 1 })
         ));
     }
 
     #[test]
     fn retained_replicates_are_sorted() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    42,
-                )
-                .unwrap(),
-            )
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 42).unwrap()).unwrap();
+
+        let result = engine
+            .run_with_replicates(&[1.0, 2.0, 3.0], mean_statistic)
             .unwrap();
 
-        let result =
-            engine
-                .run_with_replicates(
-                    &[1.0, 2.0, 3.0],
-                    mean_statistic,
-                )
-                .unwrap();
+        assert_eq!(result.replicates.len(), 100);
 
-        assert_eq!(
-            result.replicates.len(),
-            100
-        );
-
-        for pair in
-            result.replicates.windows(2)
-        {
-            assert!(
-                pair[0] <= pair[1]
-            );
+        for pair in result.replicates.windows(2) {
+            assert!(pair[0] <= pair[1]);
         }
     }
 
     #[test]
     fn normal_result_does_not_retain_replicates() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    42,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 42).unwrap()).unwrap();
 
-        let result =
-            engine
-                .run(
-                    &[1.0, 2.0, 3.0],
-                    mean_statistic,
-                )
-                .unwrap();
+        let result = engine.run(&[1.0, 2.0, 3.0], mean_statistic).unwrap();
 
-        assert_eq!(
-            result.resamples,
-            100
-        );
+        assert_eq!(result.resamples, 100);
     }
 
     #[test]
     fn bootstrap_result_interval_is_explicitly_percentile() {
-        let engine =
-            BootstrapEngine::new(
-                BootstrapConfig::with_seed(
-                    100,
-                    42,
-                )
-                .unwrap(),
-            )
-            .unwrap();
+        let engine = BootstrapEngine::new(BootstrapConfig::with_seed(100, 42).unwrap()).unwrap();
 
-        let result =
-            engine
-                .mean(&[
-                    1.0,
-                    2.0,
-                    3.0,
-                    4.0,
-                ])
-                .unwrap();
+        let result = engine.mean(&[1.0, 2.0, 3.0, 4.0]).unwrap();
 
-        assert_eq!(
-            result.interval_method,
-            BootstrapIntervalMethod::Percentile
-        );
+        assert_eq!(result.interval_method, BootstrapIntervalMethod::Percentile);
 
-        assert_eq!(
-            result
-                .interval_method
-                .id(),
-            "percentile"
-        );
+        assert_eq!(result.interval_method.id(), "percentile");
     }
 
     #[test]
     fn standard_error_of_single_replicate_is_zero() {
-        let values =
-            [3.0];
+        let values = [3.0];
 
-        assert_eq!(
-            sample_standard_deviation(
-                &values
-            )
-            .unwrap(),
-            0.0
-        );
+        assert_eq!(sample_standard_deviation(&values).unwrap(), 0.0);
     }
 
     #[test]
     fn mean_statistic_rejects_empty_input() {
-        assert!(
-            mean_statistic(&[])
-                .is_err()
-        );
+        assert!(mean_statistic(&[]).is_err());
     }
 
     #[test]
     fn mean_statistic_is_correct() {
-        assert_eq!(
-            mean_statistic(&[
-                1.0,
-                2.0,
-                3.0,
-                4.0
-            ])
-            .unwrap(),
-            2.5
-        );
+        assert_eq!(mean_statistic(&[1.0, 2.0, 3.0, 4.0]).unwrap(), 2.5);
     }
 }

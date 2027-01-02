@@ -400,17 +400,6 @@
 #![deny(unused_must_use)]
 
 //
-// Canonical parent-module bridges used only by the incorporated implementation.
-//
-// They are deliberately private to the `pulse` module. Consumers continue to
-// use the canonical paths exported below.
-//
-
-pub(crate) use super::identity;
-pub(crate) use super::parameter;
-pub(crate) use super::qubit;
-
-//
 // Incorporate the existing complete pulse implementation.
 //
 // `path` is relative to this module's source directory:
@@ -419,16 +408,38 @@ pub(crate) use super::qubit;
 //
 // therefore:
 //
-//     ../pulse.rs
+//     pulse.rs
 //
 // resolves to:
 //
-//     src/quantum/ir/pulse.rs
+//     src/quantum/ir/pulse/pulse.rs
 //
 // No duplicate semantic implementation is introduced.
 //
-#[path = "../pulse.rs"]
+#[path = "pulse.rs"]
 mod implementation;
+
+/// Canonical, hardware-independent representation of calibration definitions.
+pub mod calibration;
+
+/// Canonical, hardware-independent representation of quantum signal.
+pub mod capture;
+
+/// Canonical, hardware-independent representation of pulse envelopes.
+pub mod envelope;
+
+/// Canonical, hardware-independent representation of pulse/control frames.
+pub mod frame;
+
+/// Canonical, hardware-independent representation of pulse/control I/O ports.
+pub mod port;
+
+/// Canonical, hardware-independent representation and storage semantics for explicitly sampled
+/// pulse/waveform data.
+pub mod sample;
+
+/// Canonical, hardware-independent waveform definitions for the Zamani.
+pub mod waveform;
 
 //
 // Public pulse API.
@@ -501,7 +512,7 @@ pub use implementation::*;
 
 #[allow(dead_code)]
 fn assert_pulse_api_boundary() {
-    fn accepts_duration(_: PulseDuration) {}
+    const fn accepts_duration(_: PulseDuration) {}
     fn accepts_result(_: PulseResult<()>) {}
 
     let duration = PulseDuration::ZERO;
@@ -520,19 +531,14 @@ mod tests {
 
     #[test]
     fn pulse_namespace_exposes_duration() {
-        let duration = PulseDuration::from_nanoseconds(20)
-            .expect("20ns must be representable");
+        let duration = PulseDuration::from_nanoseconds(20).expect("20ns must be representable");
 
-        assert_eq!(
-            duration.femtoseconds(),
-            20_000_000
-        );
+        assert_eq!(duration.femtoseconds(), 20_000_000);
     }
 
     #[test]
     fn pulse_duration_is_exact_integer_semantics() {
-        let one_ns = PulseDuration::from_nanoseconds(1)
-            .expect("1ns must be representable");
+        let one_ns = PulseDuration::from_nanoseconds(1).expect("1ns must be representable");
 
         let two_ns = one_ns
             .checked_add(one_ns)
@@ -547,29 +553,20 @@ mod tests {
 
         let result = PulseDuration::ZERO.checked_sub(one);
 
-        assert!(matches!(
-            result,
-            Err(PulseError::NegativeDuration)
-        ));
+        assert!(matches!(result, Err(PulseError::NegativeDuration)));
     }
 
     #[test]
     fn pulse_duration_overflow_is_rejected() {
-        let result = PulseDuration::from_seconds(u64::MAX);
+        let result = PulseDuration::from_seconds(u128::MAX);
 
-        assert!(matches!(
-            result,
-            Err(PulseError::DurationOverflow)
-        ));
+        assert!(matches!(result, Err(PulseError::DurationOverflow)));
     }
 
     #[test]
     fn pulse_duration_zero_is_stable() {
         assert!(PulseDuration::ZERO.is_zero());
-        assert_eq!(
-            PulseDuration::ZERO.femtoseconds(),
-            0
-        );
+        assert_eq!(PulseDuration::ZERO.femtoseconds(), 0);
     }
 
     #[test]

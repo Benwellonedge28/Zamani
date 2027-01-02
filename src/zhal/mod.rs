@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -499,11 +498,7 @@ pub const fn schema_id() -> &'static str {
 /// Returns the ZHAL schema version as major, minor and patch.
 #[must_use]
 pub const fn schema_version() -> (u16, u16, u16) {
-    (
-        ZHAL_SCHEMA_MAJOR,
-        ZHAL_SCHEMA_MINOR,
-        ZHAL_SCHEMA_PATCH,
-    )
+    (ZHAL_SCHEMA_MAJOR, ZHAL_SCHEMA_MINOR, ZHAL_SCHEMA_PATCH)
 }
 
 // ============================================================================
@@ -516,43 +511,34 @@ pub mod invariants {
     pub const OPEN_WORLD_PROVIDERS: &str = "open-world-providers";
 
     /// Hardware capability evidence is observational.
-    pub const EVIDENCE_IS_OBSERVATIONAL: &str =
-        "capability-evidence-is-observational";
+    pub const EVIDENCE_IS_OBSERVATIONAL: &str = "capability-evidence-is-observational";
 
     /// Hardware discovery does not allocate physical resources.
-    pub const DISCOVERY_DOES_NOT_ALLOCATE: &str =
-        "discovery-does-not-allocate";
+    pub const DISCOVERY_DOES_NOT_ALLOCATE: &str = "discovery-does-not-allocate";
 
     /// Source-language semantics remain authoritative.
-    pub const SEMANTICS_ARE_PRESERVED: &str =
-        "source-semantics-are-preserved";
+    pub const SEMANTICS_ARE_PRESERVED: &str = "source-semantics-are-preserved";
 
     /// Runtime owns resource allocation and orchestration.
-    pub const RUNTIME_OWNS_ALLOCATION: &str =
-        "runtime-owns-resource-allocation";
+    pub const RUNTIME_OWNS_ALLOCATION: &str = "runtime-owns-resource-allocation";
 
     /// Domain-specific authorities retain their semantics.
-    pub const DOMAIN_AUTHORITIES_PRESERVED: &str =
-        "domain-authorities-are-preserved";
+    pub const DOMAIN_AUTHORITIES_PRESERVED: &str = "domain-authorities-are-preserved";
 
     /// No arbitrary universal hardware ceilings are introduced.
-    pub const NO_HARDWARE_CEILINGS: &str =
-        "no-arbitrary-hardware-ceilings";
+    pub const NO_HARDWARE_CEILINGS: &str = "no-arbitrary-hardware-ceilings";
 
     /// Hardware discovery is never implicitly initialized.
-    pub const NO_IMPLICIT_DISCOVERY: &str =
-        "no-implicit-hardware-discovery";
+    pub const NO_IMPLICIT_DISCOVERY: &str = "no-implicit-hardware-discovery";
 
     /// Provider metadata must not contain authentication secrets.
-    pub const NO_SECRETS_IN_METADATA: &str =
-        "no-authentication-secrets-in-metadata";
+    pub const NO_SECRETS_IN_METADATA: &str = "no-authentication-secrets-in-metadata";
 
     /// ZHAL does not require unsafe Rust.
     pub const SAFE_RUST_ONLY: &str = "safe-rust-only";
 
     /// New providers must not require unrelated core changes.
-    pub const PROVIDER_EXTENSIBILITY: &str =
-        "provider-additions-are-non-breaking";
+    pub const PROVIDER_EXTENSIBILITY: &str = "provider-additions-are-non-breaking";
 }
 
 // ============================================================================
@@ -585,52 +571,25 @@ pub use crate::stdlib::io::devices as device_io;
 
 /// Canonical capability contracts.
 pub use crate::stdlib::capability::{
-    Capability,
-    CapabilityId,
-    CapabilityKind,
-    CapabilitySnapshot,
-    CapabilityState,
-    CapabilityStatus,
+    Capability, CapabilityId, CapabilityKind, CapabilitySnapshot, CapabilityState, CapabilityStatus,
 };
 
 /// Canonical operation context and cancellation contracts.
-pub use crate::stdlib::context::{
-    CancellationSignal,
-    NeverCancelled,
-    OperationContext,
-};
+pub use crate::stdlib::context::{CancellationSignal, NeverCancelled, OperationContext};
 
 /// Canonical structured error types.
-pub use crate::stdlib::error::{
-    Error,
-    ErrorKind,
-    Result,
-};
+pub use crate::stdlib::error::{Error, ErrorKind, Result};
 
 /// Canonical provider identities, descriptors and lifecycle contracts.
 pub use crate::stdlib::provider::{
-    Provider,
-    ProviderContractId,
-    ProviderDescriptor,
-    ProviderFuture,
-    ProviderId,
-    ProviderKind,
-    ProviderLifecycle,
-    ProviderOperationDescriptor,
-    ProviderOperationId,
-    ProviderStatus,
+    Provider, ProviderContractId, ProviderDescriptor, ProviderFuture, ProviderId, ProviderKind,
+    ProviderLifecycle, ProviderOperationDescriptor, ProviderOperationId, ProviderStatus,
 };
 
 /// Canonical generic device-access contracts.
 pub use crate::stdlib::io::devices::{
-    DeviceAccess,
-    DeviceCapabilityId,
-    DeviceConnection,
-    DeviceDescriptor,
-    DeviceId,
-    DeviceKindId,
-    DeviceProvider,
-    DeviceTransport,
+    DeviceAccess, DeviceCapabilityId, DeviceConnection, DeviceDescriptor, DeviceId, DeviceKindId,
+    DeviceProvider, DeviceTransport,
 };
 
 // ============================================================================
@@ -643,46 +602,15 @@ pub use crate::stdlib::io::devices::{
 /// authoritative modules rather than flattened into this namespace.
 pub mod prelude {
     pub use super::{
-        Capability,
-        CapabilityId,
-        CapabilityKind,
-        CapabilitySnapshot,
-        CapabilityState,
-        CapabilityStatus,
-        CancellationSignal,
-        DeviceAccess,
-        DeviceCapabilityId,
-        DeviceConnection,
-        DeviceDescriptor,
-        DeviceId,
-        DeviceKindId,
-        DeviceProvider,
-        DeviceTransport,
-        Error,
-        ErrorKind,
-        NeverCancelled,
-        OperationContext,
-        Provider,
-        ProviderContractId,
-        ProviderDescriptor,
-        ProviderFuture,
-        ProviderId,
-        ProviderKind,
-        ProviderLifecycle,
-        ProviderOperationDescriptor,
-        ProviderOperationId,
-        ProviderStatus,
-        Result,
+        CancellationSignal, Capability, CapabilityId, CapabilityKind, CapabilitySnapshot,
+        CapabilityState, CapabilityStatus, DeviceAccess, DeviceCapabilityId, DeviceConnection,
+        DeviceDescriptor, DeviceId, DeviceKindId, DeviceProvider, DeviceTransport, Error,
+        ErrorKind, NeverCancelled, OperationContext, Provider, ProviderContractId,
+        ProviderDescriptor, ProviderFuture, ProviderId, ProviderKind, ProviderLifecycle,
+        ProviderOperationDescriptor, ProviderOperationId, ProviderStatus, Result,
     };
 
-    pub use super::{
-        capability,
-        context,
-        device_io,
-        error,
-        invariants,
-        provider,
-    };
+    pub use super::{capability, context, device_io, error, invariants, provider};
 }
 
 // ============================================================================
@@ -758,28 +686,18 @@ mod tests {
 
     #[test]
     fn future_provider_identities_remain_representable() {
-        let id = ProviderId::new(
-            "future.photonic.neuromorphic.provider",
-        )
-        .expect("future provider identity should be accepted");
+        let id = ProviderId::new("future.photonic.neuromorphic.provider")
+            .expect("future provider identity should be accepted");
 
-        assert_eq!(
-            id.as_str(),
-            "future.photonic.neuromorphic.provider",
-        );
+        assert_eq!(id.as_str(), "future.photonic.neuromorphic.provider",);
     }
 
     #[test]
     fn future_capabilities_remain_representable() {
-        let capability = CapabilityId::new(
-            "future.molecular.computation",
-        )
-        .expect("future capability should be accepted");
+        let capability = CapabilityId::new("future.molecular.computation")
+            .expect("future capability should be accepted");
 
-        assert_eq!(
-            capability.as_str(),
-            "future.molecular.computation",
-        );
+        assert_eq!(capability.as_str(), "future.molecular.computation",);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -249,17 +248,9 @@ pub mod execution_plan;
 /// These types describe pipeline identity, versioning, stages,
 /// operation references, ports and metadata.
 pub use definition::{
-    PipelineDefinition,
-    PipelineDefinitionBuilder,
-    PipelineDefinitionError,
-    PipelineDefinitionVersion,
-    PipelineMetadata,
-    PipelineOperationRef,
-    PipelinePort,
-    PipelinePortDirection,
-    PipelineStageDefinition,
-    PipelineStageId,
-    PipelineStageMetadata,
+    PipelineDefinition, PipelineDefinitionBuilder, PipelineDefinitionError,
+    PipelineDefinitionVersion, PipelineMetadata, PipelineOperationRef, PipelinePort,
+    PipelinePortDirection, PipelineStageDefinition, PipelineStageId, PipelineStageMetadata,
 };
 
 // ============================================================================
@@ -271,11 +262,7 @@ pub use definition::{
 /// These types describe graph nodes, endpoints, edges and graph
 /// construction.
 pub use graph::{
-    PipelineEdge,
-    PipelineEdgeKind,
-    PipelineEndpoint,
-    PipelineGraph,
-    PipelineGraphBuilder,
+    PipelineEdge, PipelineEdgeKind, PipelineEndpoint, PipelineGraph, PipelineGraphBuilder,
     PipelineGraphError,
 };
 
@@ -286,10 +273,7 @@ pub use graph::{
 /// Public dependency analysis interfaces.
 ///
 /// Dependency analysis is derived from the canonical pipeline graph.
-pub use dependencies::{
-    DependencyAnalysis,
-    DependencyAnalysisError,
-};
+pub use dependencies::{DependencyAnalysis, DependencyAnalysisError};
 
 // ============================================================================
 // PUBLIC TRANSFORMATION API
@@ -300,17 +284,9 @@ pub use dependencies::{
 /// Transformations produce new graph representations and require
 /// subsequent semantic revalidation.
 pub use transformations::{
-    PipelineEdgeSelector,
-    PipelineGraphEdit,
-    PipelineTransformation,
-    PipelineTransformationEngine,
-    TransformationError,
-    TransformationId,
-    TransformationPrecondition,
-    TransformationReport,
-    TransformationSemanticStatus,
-    TransformationStepReport,
-    TransformationVersion,
+    PipelineEdgeSelector, PipelineGraphEdit, PipelineTransformation, PipelineTransformationEngine,
+    TransformationError, TransformationId, TransformationPrecondition, TransformationReport,
+    TransformationSemanticStatus, TransformationStepReport, TransformationVersion,
     TransformedPipeline,
 };
 
@@ -322,16 +298,9 @@ pub use transformations::{
 ///
 /// Structural validity and semantic validity remain distinct.
 pub use validation::{
-    validate_pipeline,
-    validate_pipeline_structure,
-    validate_pipeline_with_options,
-    PipelineDiagnosticSeverity,
-    PipelineValidationContext,
-    PipelineValidationIssue,
-    PipelineValidationOptions,
-    PipelineValidationReport,
-    PipelineValidator,
-    StructuralOnlyContext,
+    validate_pipeline, validate_pipeline_structure, validate_pipeline_with_options,
+    PipelineDiagnosticSeverity, PipelineValidationContext, PipelineValidationIssue,
+    PipelineValidationOptions, PipelineValidationReport, PipelineValidator, StructuralOnlyContext,
     ValidationDecision,
 };
 
@@ -344,10 +313,7 @@ pub use validation::{
 /// These types describe logical execution dependencies without
 /// selecting or allocating physical resources.
 pub use execution_plan::{
-    PipelineDependencyOrder,
-    PipelineExecutionPlan,
-    PipelineExecutionPlanError,
-    PipelineStagePlan,
+    PipelineDependencyOrder, PipelineExecutionPlan, PipelineExecutionPlanError, PipelineStagePlan,
 };
 
 // ============================================================================
@@ -361,36 +327,24 @@ mod tests {
     use crate::ai::ids::AiPipelineId;
 
     fn pipeline_id(value: u128) -> AiPipelineId {
-        AiPipelineId::new(value)
-            .expect("nonzero pipeline identity")
+        AiPipelineId::new(value).expect("nonzero pipeline identity")
     }
 
     fn stage_id(value: &str) -> PipelineStageId {
-        PipelineStageId::new(value)
-            .expect("valid stage identity")
+        PipelineStageId::new(value).expect("valid stage identity")
     }
 
     fn operation(value: &str) -> PipelineOperationRef {
-        PipelineOperationRef::new("zamani.ai", value)
-            .expect("valid operation reference")
+        PipelineOperationRef::new("zamani.ai", value).expect("valid operation reference")
     }
 
     fn stage(value: &str) -> PipelineStageDefinition {
-        PipelineStageDefinition::new(
-            stage_id(value),
-            operation(value),
-        )
+        PipelineStageDefinition::new(stage_id(value), operation(value))
     }
 
-    fn definition(
-        id: u128,
-        names: &[&str],
-    ) -> PipelineDefinition {
-        let mut builder = PipelineDefinitionBuilder::new(
-            pipeline_id(id),
-            "pipeline_contract_test",
-        )
-        .expect("valid pipeline definition");
+    fn definition(id: u128, names: &[&str]) -> PipelineDefinition {
+        let mut builder = PipelineDefinitionBuilder::new(pipeline_id(id), "pipeline_contract_test")
+            .expect("valid pipeline definition");
 
         for name in names {
             builder
@@ -405,25 +359,16 @@ mod tests {
     /// canonical pipeline lifecycle components.
     #[test]
     fn public_pipeline_api_is_available() {
-        let definition = definition(
-            1,
-            &["source", "transform", "sink"],
-        );
+        let definition = definition(1, &["source", "transform", "sink"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("source"),
-                &stage_id("transform"),
-            )
+            .add_dependency(&stage_id("source"), &stage_id("transform"))
             .expect("valid dependency");
 
         builder
-            .add_dependency(
-                &stage_id("transform"),
-                &stage_id("sink"),
-            )
+            .add_dependency(&stage_id("transform"), &stage_id("sink"))
             .expect("valid dependency");
 
         let graph = builder.build();
@@ -433,11 +378,8 @@ mod tests {
         assert_eq!(analysis.stage_count(), 3);
         assert!(!analysis.has_cycles());
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("valid structural execution plan");
+        let plan = PipelineExecutionPlan::build(&definition, &graph)
+            .expect("valid structural execution plan");
 
         assert_eq!(plan.pipeline_id(), definition.id());
         assert_eq!(plan.stage_count(), 3);
@@ -454,25 +396,16 @@ mod tests {
     /// the public API does not fabricate a topological ordering.
     #[test]
     fn cyclic_pipeline_relationships_are_preserved() {
-        let definition = definition(
-            2,
-            &["first", "second"],
-        );
+        let definition = definition(2, &["first", "second"]);
 
         let mut builder = PipelineGraph::builder(&definition);
 
         builder
-            .add_dependency(
-                &stage_id("first"),
-                &stage_id("second"),
-            )
+            .add_dependency(&stage_id("first"), &stage_id("second"))
             .expect("valid dependency");
 
         builder
-            .add_dependency(
-                &stage_id("second"),
-                &stage_id("first"),
-            )
+            .add_dependency(&stage_id("second"), &stage_id("first"))
             .expect("valid dependency");
 
         let graph = builder.build();
@@ -482,18 +415,11 @@ mod tests {
         assert!(analysis.has_cycles());
         assert!(analysis.topological_order().is_none());
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("cyclic structure remains representable");
+        let plan = PipelineExecutionPlan::build(&definition, &graph)
+            .expect("cyclic structure remains representable");
 
         assert!(plan.has_cycles());
-        assert!(
-            plan.dependency_order()
-                .topological_order()
-                .is_none()
-        );
+        assert!(plan.dependency_order().topological_order().is_none());
     }
 
     /// Verifies that an empty pipeline can be represented structurally.
@@ -510,11 +436,8 @@ mod tests {
         assert_eq!(analysis.stage_count(), 0);
         assert!(!analysis.has_cycles());
 
-        let plan = PipelineExecutionPlan::build(
-            &definition,
-            &graph,
-        )
-        .expect("empty structural plan");
+        let plan =
+            PipelineExecutionPlan::build(&definition, &graph).expect("empty structural plan");
 
         assert!(plan.is_empty());
         assert!(plan.requires_semantic_validation());
@@ -524,10 +447,7 @@ mod tests {
     /// declaration order independently of dependency order.
     #[test]
     fn declaration_order_is_preserved() {
-        let definition = definition(
-            4,
-            &["zeta", "alpha", "middle"],
-        );
+        let definition = definition(4, &["zeta", "alpha", "middle"]);
 
         let names: Vec<&str> = definition
             .stages()
@@ -535,10 +455,7 @@ mod tests {
             .map(|stage| stage.id().as_str())
             .collect();
 
-        assert_eq!(
-            names,
-            vec!["zeta", "alpha", "middle"]
-        );
+        assert_eq!(names, vec!["zeta", "alpha", "middle"]);
     }
 
     /// Verifies that the public graph API preserves pipeline identity.
@@ -548,9 +465,6 @@ mod tests {
 
         let graph = PipelineGraph::builder(&definition).build();
 
-        assert_eq!(
-            graph.pipeline_id(),
-            definition.id()
-        );
+        assert_eq!(graph.pipeline_id(), definition.id());
     }
 }

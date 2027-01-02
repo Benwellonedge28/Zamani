@@ -2,7 +2,9 @@
 //!
 //! Path:
 //!
-//!     src/quantum/zqn/calibration/interpolation.rs
+//! ```text
+//! src/quantum/zqn/calibration/interpolation.rs
+//! ```
 //!
 //! ============================================================================
 //! PURPOSE
@@ -95,11 +97,15 @@
 //!
 //! Drift:
 //!
-//!     parameter(t) = deterministic law(t)
+//! ```text
+//! parameter(t) = deterministic law(t)
+//! ```
 //!
 //! Interpolation:
 //!
-//!     observed samples → value between/around samples
+//! ```text
+//! observed samples → value between/around samples
+//! ```
 //!
 //! A drift model MUST NOT be implemented by hiding sampled interpolation inside
 //! a drift law.
@@ -124,7 +130,9 @@
 //!
 //! The coordinate is:
 //!
-//!     timestamp_ns : i128
+//! ```text
+//! timestamp_ns : i128
+//! ```
 //!
 //! The representation supports:
 //!
@@ -144,11 +152,13 @@
 //!
 //! In particular this module does not define:
 //!
-//!     MAX_QUBITS
-//!     MAX_CALIBRATION_SAMPLES
-//!     MAX_PARAMETERS
-//!     MAX_DEVICES
-//!     MAX_VECTOR_SIZE
+//! ```text
+//! MAX_QUBITS
+//! MAX_CALIBRATION_SAMPLES
+//! MAX_PARAMETERS
+//! MAX_DEVICES
+//! MAX_VECTOR_SIZE
+//! ```
 //!
 //! The number of samples and the dimensionality of a value are data.
 //!
@@ -205,9 +215,11 @@
 //!
 //! The module never silently performs:
 //!
-//!     NaN → 0
-//!     ∞   → max
-//!     negative probability → abs()
+//! ```text
+//! NaN → 0
+//! ∞   → max
+//! negative probability → abs()
+//! ```
 //!
 //! Interpolation is not probability normalization.
 //!
@@ -239,7 +251,9 @@
 //!
 //! Wire-format ownership belongs to:
 //!
-//!     crate::quantum::zqn::io
+//! ```text
+//! crate::quantum::zqn::io
+//! ```
 //!
 //! The serialization layer must preserve:
 //!
@@ -313,7 +327,7 @@ const NANOS_PER_SECOND: i128 = 1_000_000_000;
 // ============================================================================
 
 /// Deterministic interpolation method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum InterpolationMethod {
     /// Selects the observation whose timestamp is closest to the target.
     ///
@@ -332,6 +346,7 @@ pub enum InterpolationMethod {
     ///
     /// For vectors/matrices/complex values the operation is performed
     /// component-wise.
+    #[default]
     Linear,
 
     /// Holds the most recent observation at or before the target.
@@ -357,12 +372,6 @@ pub enum InterpolationMethod {
     CubicHermite,
 }
 
-impl Default for InterpolationMethod {
-    fn default() -> Self {
-        Self::Linear
-    }
-}
-
 impl fmt::Display for InterpolationMethod {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -380,9 +389,10 @@ impl fmt::Display for InterpolationMethod {
 // ============================================================================
 
 /// Policy for targets outside the observed sample interval.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ExtrapolationPolicy {
     /// Reject targets outside the sample interval.
+    #[default]
     Reject,
 
     /// Use the nearest endpoint.
@@ -395,12 +405,6 @@ pub enum ExtrapolationPolicy {
 
     /// Extend the cubic Hermite endpoint tangent.
     CubicHermite,
-}
-
-impl Default for ExtrapolationPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 impl fmt::Display for ExtrapolationPolicy {
@@ -423,7 +427,7 @@ impl fmt::Display for ExtrapolationPolicy {
 /// The timestamp is represented as signed Unix nanoseconds.
 ///
 /// A sample is immutable after construction.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationSample {
     timestamp_ns: i128,
     value: CalibrationValue,
@@ -433,6 +437,10 @@ impl CalibrationSample {
     /// Creates a calibration sample.
     ///
     /// All numerical values inside `value` must be finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_calibration_value` fails.
     pub fn new(timestamp_ns: i128, value: CalibrationValue) -> ZqnResult<Self> {
         validate_calibration_value(&value)?;
 
@@ -450,7 +458,7 @@ impl CalibrationSample {
 
     /// Returns the sampled calibration value.
     #[must_use]
-    pub fn value(&self) -> &CalibrationValue {
+    pub const fn value(&self) -> &CalibrationValue {
         &self.value
     }
 }
@@ -489,6 +497,10 @@ impl InterpolationLimits {
     }
 
     /// Validates one value against the configured limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_value(&self, value: &CalibrationValue) -> ZqnResult<()> {
         let elements = value.element_count() as u128;
 
@@ -504,6 +516,10 @@ impl InterpolationLimits {
     }
 
     /// Validates a sample count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when validation finds a violated invariant.
     pub fn validate_sample_count(&self, count: usize) -> ZqnResult<()> {
         if let Some(limit) = self.max_samples {
             if (count as u128) > u128::from(limit) {
@@ -573,7 +589,7 @@ impl fmt::Display for InterpolationResultKind {
 // ============================================================================
 
 /// Result of one interpolation evaluation.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct InterpolationResult {
     parameter_id: NoiseParameterId,
     target_timestamp_ns: i128,
@@ -600,7 +616,7 @@ impl InterpolationResult {
 
     /// Returns the resulting calibration value.
     #[must_use]
-    pub fn value(&self) -> &CalibrationValue {
+    pub const fn value(&self) -> &CalibrationValue {
         &self.value
     }
 
@@ -647,7 +663,7 @@ impl InterpolationResult {
 /// The interpolator owns no mutable calibration registry and therefore can be
 /// safely shared by concurrent readers when the contained `CalibrationValue`
 /// types are used in thread-safe contexts.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CalibrationInterpolator {
     parameter_id: NoiseParameterId,
     samples: Vec<CalibrationSample>,
@@ -662,6 +678,10 @@ impl CalibrationInterpolator {
     ///
     /// Input ordering is not semantically significant; the constructor creates
     /// deterministic timestamp order.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_sample_count`, `validate_value`, `validate_calibration_value` or `ensure_compatible_values` fails.
     pub fn new(
         parameter_id: NoiseParameterId,
         mut samples: Vec<CalibrationSample>,
@@ -701,8 +721,7 @@ impl CalibrationInterpolator {
             )
             && matches!(
                 extrapolation,
-                ExtrapolationPolicy::Linear
-                    | ExtrapolationPolicy::CubicHermite
+                ExtrapolationPolicy::Linear | ExtrapolationPolicy::CubicHermite
             )
         {
             // A single point cannot define a slope.
@@ -739,7 +758,7 @@ impl CalibrationInterpolator {
 
     /// Returns the number of observations.
     #[must_use]
-    pub fn sample_count(&self) -> usize {
+    pub const fn sample_count(&self) -> usize {
         self.samples.len()
     }
 
@@ -762,6 +781,10 @@ impl CalibrationInterpolator {
     }
 
     /// Evaluates the calibration at an explicit timestamp.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ZqnError`] when `validate_value` or `interpolate_between` fails.
     pub fn evaluate(
         &self,
         target_timestamp_ns: i128,
@@ -816,16 +839,11 @@ impl CalibrationInterpolator {
 
         let upper_index = self
             .samples
-            .binary_search_by_key(
-                &target_timestamp_ns,
-                CalibrationSample::timestamp_ns,
-            )
+            .binary_search_by_key(&target_timestamp_ns, CalibrationSample::timestamp_ns)
             .unwrap_or_else(|index| index);
 
         if upper_index == 0 || upper_index >= self.samples.len() {
-            return Err(numerical_failure(
-                "failed to locate interpolation interval",
-            ));
+            return Err(numerical_failure("failed to locate interpolation interval"));
         }
 
         let lower = &self.samples[upper_index - 1];
@@ -1010,15 +1028,11 @@ impl CalibrationInterpolator {
     ) -> ZqnResult<CalibrationValue> {
         match self.method {
             InterpolationMethod::Nearest => {
-                let lower_distance = absolute_timestamp_distance(
-                    target_timestamp_ns,
-                    lower.timestamp_ns(),
-                )?;
+                let lower_distance =
+                    absolute_timestamp_distance(target_timestamp_ns, lower.timestamp_ns())?;
 
-                let upper_distance = absolute_timestamp_distance(
-                    upper.timestamp_ns(),
-                    target_timestamp_ns,
-                )?;
+                let upper_distance =
+                    absolute_timestamp_distance(upper.timestamp_ns(), target_timestamp_ns)?;
 
                 if lower_distance <= upper_distance {
                     Ok(lower.value().clone())
@@ -1038,25 +1052,19 @@ impl CalibrationInterpolator {
                     target_timestamp_ns,
                 )?;
 
-                interpolate_values(
-                    lower.value(),
-                    upper.value(),
-                    alpha,
-                    limits,
-                )
+                interpolate_values(lower.value(), upper.value(), alpha, limits)
             }
 
             InterpolationMethod::CubicHermite => {
-                self.cubic_hermite_between(
-                    lower,
-                    upper,
-                    target_timestamp_ns,
-                    limits,
-                )
+                self.cubic_hermite_between(lower, upper, target_timestamp_ns, limits)
             }
         }
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn cubic_hermite_between(
         &self,
         lower: &CalibrationSample,
@@ -1066,27 +1074,18 @@ impl CalibrationInterpolator {
     ) -> ZqnResult<CalibrationValue> {
         let lower_index = self
             .samples
-            .binary_search_by_key(
-                &lower.timestamp_ns(),
-                CalibrationSample::timestamp_ns,
-            )
+            .binary_search_by_key(&lower.timestamp_ns(), CalibrationSample::timestamp_ns)
             .map_err(|_| numerical_failure("lower interpolation sample is not present"))?;
 
         let upper_index = self
             .samples
-            .binary_search_by_key(
-                &upper.timestamp_ns(),
-                CalibrationSample::timestamp_ns,
-            )
+            .binary_search_by_key(&upper.timestamp_ns(), CalibrationSample::timestamp_ns)
             .map_err(|_| numerical_failure("upper interpolation sample is not present"))?;
 
         let left_derivative = self.derivative_at(lower_index)?;
         let right_derivative = self.derivative_at(upper_index)?;
 
-        let dt = timestamp_delta_seconds(
-            lower.timestamp_ns(),
-            upper.timestamp_ns(),
-        )?;
+        let dt = timestamp_delta_seconds(lower.timestamp_ns(), upper.timestamp_ns())?;
 
         let u = interpolation_fraction(
             lower.timestamp_ns(),
@@ -1112,6 +1111,10 @@ impl CalibrationInterpolator {
         )
     }
 
+    #[allow(
+        clippy::suboptimal_flops,
+        reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+    )]
     fn cubic_hermite_extrapolate(
         &self,
         target_timestamp_ns: i128,
@@ -1129,10 +1132,7 @@ impl CalibrationInterpolator {
             let right = &self.samples[1];
 
             let derivative = self.derivative_at(0)?;
-            let dt = timestamp_delta_seconds(
-                left.timestamp_ns(),
-                right.timestamp_ns(),
-            )?;
+            let dt = timestamp_delta_seconds(left.timestamp_ns(), right.timestamp_ns())?;
 
             let u = interpolation_fraction(
                 left.timestamp_ns(),
@@ -1162,10 +1162,7 @@ impl CalibrationInterpolator {
         let left = &self.samples[len - 2];
         let right = &self.samples[len - 1];
 
-        let dt = timestamp_delta_seconds(
-            left.timestamp_ns(),
-            right.timestamp_ns(),
-        )?;
+        let dt = timestamp_delta_seconds(left.timestamp_ns(), right.timestamp_ns())?;
 
         let u = interpolation_fraction(
             left.timestamp_ns(),
@@ -1237,6 +1234,10 @@ impl CalibrationInterpolator {
 // NUMERICAL VALUE OPERATIONS
 // ============================================================================
 
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
 fn interpolate_values(
     lower: &CalibrationValue,
     upper: &CalibrationValue,
@@ -1244,9 +1245,7 @@ fn interpolate_values(
     limits: &InterpolationLimits,
 ) -> ZqnResult<CalibrationValue> {
     if !alpha.is_finite() {
-        return Err(numerical_failure(
-            "interpolation fraction is not finite",
-        ));
+        return Err(numerical_failure("interpolation fraction is not finite"));
     }
 
     ensure_compatible_values(lower, upper)?;
@@ -1254,9 +1253,7 @@ fn interpolate_values(
     match (lower, upper) {
         (CalibrationValue::Scalar(a), CalibrationValue::Scalar(b)) => {
             limits.validate_evaluation_elements(1)?;
-            Ok(CalibrationValue::Scalar(interpolate_scalar(
-                *a, *b, alpha,
-            )?))
+            Ok(CalibrationValue::Scalar(interpolate_scalar(*a, *b, alpha)?))
         }
 
         (CalibrationValue::Integer(a), CalibrationValue::Integer(b)) => {
@@ -1313,10 +1310,7 @@ fn interpolate_values(
                 .map_err(|_| invalid_calibration("invalid interpolated vector"))
         }
 
-        (
-            CalibrationValue::ComplexVector(a),
-            CalibrationValue::ComplexVector(b),
-        ) => {
+        (CalibrationValue::ComplexVector(a), CalibrationValue::ComplexVector(b)) => {
             if a.len() != b.len() {
                 return Err(invalid_calibration(
                     "cannot interpolate complex vectors with different lengths",
@@ -1371,6 +1365,18 @@ fn interpolate_values(
     }
 }
 
+#[allow(
+    clippy::too_many_lines,
+    reason = "one sequential algorithm; splitting it would scatter the steps"
+)]
+#[allow(
+    clippy::too_many_arguments,
+    reason = "each argument is a distinct physical or configuration input"
+)]
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
 fn hermite_values(
     lower: &CalibrationValue,
     upper: &CalibrationValue,
@@ -1382,22 +1388,11 @@ fn hermite_values(
     h11: f64,
     limits: &InterpolationLimits,
 ) -> ZqnResult<CalibrationValue> {
-    if !h00.is_finite()
-        || !h10.is_finite()
-        || !h01.is_finite()
-        || !h11.is_finite()
-    {
-        return Err(numerical_failure(
-            "Hermite basis coefficient is not finite",
-        ));
+    if !h00.is_finite() || !h10.is_finite() || !h01.is_finite() || !h11.is_finite() {
+        return Err(numerical_failure("Hermite basis coefficient is not finite"));
     }
 
-    match (
-        lower,
-        upper,
-        lower_derivative,
-        upper_derivative,
-    ) {
+    match (lower, upper, lower_derivative, upper_derivative) {
         (
             CalibrationValue::Scalar(a),
             CalibrationValue::Scalar(b),
@@ -1406,10 +1401,7 @@ fn hermite_values(
         ) => {
             limits.validate_evaluation_elements(1)?;
 
-            let value = h00 * *a
-                + h10 * *da
-                + h01 * *b
-                + h11 * *db;
+            let value = h00 * *a + h10 * *da + h01 * *b + h11 * *db;
 
             finite_scalar(value)
         }
@@ -1452,10 +1444,7 @@ fn hermite_values(
             CalibrationValue::Vector(da),
             CalibrationValue::Vector(db),
         ) => {
-            if a.len() != b.len()
-                || a.len() != da.len()
-                || a.len() != db.len()
-            {
+            if a.len() != b.len() || a.len() != da.len() || a.len() != db.len() {
                 return Err(invalid_calibration(
                     "Hermite vector operands have incompatible lengths",
                 ));
@@ -1465,17 +1454,11 @@ fn hermite_values(
 
             let mut values = Vec::with_capacity(a.len());
 
-            for (((left, right), dleft), dright) in a
-                .iter()
-                .zip(b.iter())
-                .zip(da.iter())
-                .zip(db.iter())
+            for (((left, right), dleft), dright) in
+                a.iter().zip(b.iter()).zip(da.iter()).zip(db.iter())
             {
                 values.push(finite_f64(
-                    h00 * *left
-                        + h10 * *dleft
-                        + h01 * *right
-                        + h11 * *dright,
+                    h00 * *left + h10 * *dleft + h01 * *right + h11 * *dright,
                     "Hermite vector result",
                 )?);
             }
@@ -1490,10 +1473,7 @@ fn hermite_values(
             CalibrationValue::ComplexVector(da),
             CalibrationValue::ComplexVector(db),
         ) => {
-            if a.len() != b.len()
-                || a.len() != da.len()
-                || a.len() != db.len()
-            {
+            if a.len() != b.len() || a.len() != da.len() || a.len() != db.len() {
                 return Err(invalid_calibration(
                     "Hermite complex-vector operands have incompatible lengths",
                 ));
@@ -1503,17 +1483,11 @@ fn hermite_values(
 
             let mut values = Vec::with_capacity(a.len());
 
-            for (((left, right), dleft), dright) in a
-                .iter()
-                .zip(b.iter())
-                .zip(da.iter())
-                .zip(db.iter())
+            for (((left, right), dleft), dright) in
+                a.iter().zip(b.iter()).zip(da.iter()).zip(db.iter())
             {
                 values.push(finite_f64(
-                    h00 * *left
-                        + h10 * *dleft
-                        + h01 * *right
-                        + h11 * *dright,
+                    h00 * *left + h10 * *dleft + h01 * *right + h11 * *dright,
                     "Hermite complex-vector result",
                 )?);
             }
@@ -1544,13 +1518,7 @@ fn hermite_values(
                 values: dbv,
             },
         ) => {
-            if ar != br
-                || ac != bc
-                || ar != dar
-                || ac != dac
-                || ar != dbr
-                || ac != dbc
-            {
+            if ar != br || ac != bc || ar != dar || ac != dac || ar != dbr || ac != dbc {
                 return Err(invalid_calibration(
                     "Hermite matrix operands have incompatible shapes",
                 ));
@@ -1560,17 +1528,11 @@ fn hermite_values(
 
             let mut values = Vec::with_capacity(av.len());
 
-            for (((left, right), dleft), dright) in av
-                .iter()
-                .zip(bv.iter())
-                .zip(dav.iter())
-                .zip(dbv.iter())
+            for (((left, right), dleft), dright) in
+                av.iter().zip(bv.iter()).zip(dav.iter()).zip(dbv.iter())
             {
                 values.push(finite_f64(
-                    h00 * *left
-                        + h10 * *dleft
-                        + h01 * *right
-                        + h11 * *dright,
+                    h00 * *left + h10 * *dleft + h01 * *right + h11 * *dright,
                     "Hermite matrix result",
                 )?);
             }
@@ -1591,10 +1553,7 @@ fn value_difference_rate(
     lower_timestamp_ns: i128,
     upper_timestamp_ns: i128,
 ) -> ZqnResult<CalibrationValue> {
-    let dt = timestamp_delta_seconds(
-        lower_timestamp_ns,
-        upper_timestamp_ns,
-    )?;
+    let dt = timestamp_delta_seconds(lower_timestamp_ns, upper_timestamp_ns)?;
 
     if dt == 0.0 {
         return Err(invalid_calibration(
@@ -1602,10 +1561,7 @@ fn value_difference_rate(
         ));
     }
 
-    divide_value_difference(
-        subtract_values(upper, lower)?,
-        dt,
-    )
+    divide_value_difference(subtract_values(upper, lower)?, dt)
 }
 
 fn subtract_values(
@@ -1615,9 +1571,7 @@ fn subtract_values(
     ensure_compatible_values(upper, lower)?;
 
     match (upper, lower) {
-        (CalibrationValue::Scalar(a), CalibrationValue::Scalar(b)) => {
-            finite_scalar(*a - *b)
-        }
+        (CalibrationValue::Scalar(a), CalibrationValue::Scalar(b)) => finite_scalar(*a - *b),
 
         (
             CalibrationValue::Complex {
@@ -1630,37 +1584,25 @@ fn subtract_values(
             },
         ) => Ok(CalibrationValue::Complex {
             real: finite_f64(*ar - *br, "complex real difference")?,
-            imaginary: finite_f64(
-                *ai - *bi,
-                "complex imaginary difference",
-            )?,
+            imaginary: finite_f64(*ai - *bi, "complex imaginary difference")?,
         }),
 
         (CalibrationValue::Vector(a), CalibrationValue::Vector(b)) => {
             let mut result = Vec::with_capacity(a.len());
 
             for (left, right) in a.iter().zip(b.iter()) {
-                result.push(finite_f64(
-                    *left - *right,
-                    "vector difference",
-                )?);
+                result.push(finite_f64(*left - *right, "vector difference")?);
             }
 
             CalibrationValue::vector(result)
                 .map_err(|_| invalid_calibration("invalid vector difference"))
         }
 
-        (
-            CalibrationValue::ComplexVector(a),
-            CalibrationValue::ComplexVector(b),
-        ) => {
+        (CalibrationValue::ComplexVector(a), CalibrationValue::ComplexVector(b)) => {
             let mut result = Vec::with_capacity(a.len());
 
             for (left, right) in a.iter().zip(b.iter()) {
-                result.push(finite_f64(
-                    *left - *right,
-                    "complex-vector difference",
-                )?);
+                result.push(finite_f64(*left - *right, "complex-vector difference")?);
             }
 
             CalibrationValue::complex_vector(result)
@@ -1688,10 +1630,7 @@ fn subtract_values(
             let mut result = Vec::with_capacity(av.len());
 
             for (left, right) in av.iter().zip(bv.iter()) {
-                result.push(finite_f64(
-                    *left - *right,
-                    "matrix difference",
-                )?);
+                result.push(finite_f64(*left - *right, "matrix difference")?);
             }
 
             CalibrationValue::matrix(*ar, *ac, result)
@@ -1704,42 +1643,27 @@ fn subtract_values(
     }
 }
 
-fn divide_value_difference(
-    value: CalibrationValue,
-    divisor: f64,
-) -> ZqnResult<CalibrationValue> {
+fn divide_value_difference(value: CalibrationValue, divisor: f64) -> ZqnResult<CalibrationValue> {
     if !divisor.is_finite() || divisor == 0.0 {
-        return Err(numerical_failure(
-            "invalid derivative divisor",
-        ));
+        return Err(numerical_failure("invalid derivative divisor"));
     }
 
     match value {
-        CalibrationValue::Scalar(value) => {
-            finite_scalar(value / divisor)
-        }
+        CalibrationValue::Scalar(value) => finite_scalar(value / divisor),
 
-        CalibrationValue::Complex { real, imaginary } => {
-            Ok(CalibrationValue::Complex {
-                real: finite_f64(
-                    real / divisor,
-                    "complex derivative real component",
-                )?,
-                imaginary: finite_f64(
-                    imaginary / divisor,
-                    "complex derivative imaginary component",
-                )?,
-            })
-        }
+        CalibrationValue::Complex { real, imaginary } => Ok(CalibrationValue::Complex {
+            real: finite_f64(real / divisor, "complex derivative real component")?,
+            imaginary: finite_f64(
+                imaginary / divisor,
+                "complex derivative imaginary component",
+            )?,
+        }),
 
         CalibrationValue::Vector(values) => {
             let mut result = Vec::with_capacity(values.len());
 
             for value in values {
-                result.push(finite_f64(
-                    value / divisor,
-                    "vector derivative",
-                )?);
+                result.push(finite_f64(value / divisor, "vector derivative")?);
             }
 
             CalibrationValue::vector(result)
@@ -1750,10 +1674,7 @@ fn divide_value_difference(
             let mut result = Vec::with_capacity(values.len());
 
             for value in values {
-                result.push(finite_f64(
-                    value / divisor,
-                    "complex-vector derivative",
-                )?);
+                result.push(finite_f64(value / divisor, "complex-vector derivative")?);
             }
 
             CalibrationValue::complex_vector(result)
@@ -1768,10 +1689,7 @@ fn divide_value_difference(
             let mut result = Vec::with_capacity(values.len());
 
             for value in values {
-                result.push(finite_f64(
-                    value / divisor,
-                    "matrix derivative",
-                )?);
+                result.push(finite_f64(value / divisor, "matrix derivative")?);
             }
 
             CalibrationValue::matrix(rows, columns, result)
@@ -1796,19 +1714,14 @@ fn linear_extrapolate(
         target_timestamp_ns,
     )?;
 
-    interpolate_values(
-        lower.value(),
-        upper.value(),
-        alpha,
-        limits,
-    )
+    interpolate_values(lower.value(), upper.value(), alpha, limits)
 }
 
-fn interpolate_scalar(
-    lower: f64,
-    upper: f64,
-    alpha: f64,
-) -> ZqnResult<f64> {
+#[allow(
+    clippy::suboptimal_flops,
+    reason = "kept as the plain formula; a fused multiply-add would change rounding against the reference values"
+)]
+fn interpolate_scalar(lower: f64, upper: f64, alpha: f64) -> ZqnResult<f64> {
     ensure_finite(lower, "lower interpolation value")?;
     ensure_finite(upper, "upper interpolation value")?;
 
@@ -1840,9 +1753,7 @@ fn validate_calibration_value(value: &CalibrationValue) -> ZqnResult<()> {
             values,
         } => {
             let expected = rows.checked_mul(*columns).ok_or_else(|| {
-                invalid_calibration(
-                    "calibration matrix dimensions overflow usize",
-                )
+                invalid_calibration("calibration matrix dimensions overflow usize")
             })?;
 
             if expected != values.len() {
@@ -1886,28 +1797,16 @@ fn validate_calibration_value(value: &CalibrationValue) -> ZqnResult<()> {
     Ok(())
 }
 
-fn ensure_compatible_values(
-    left: &CalibrationValue,
-    right: &CalibrationValue,
-) -> ZqnResult<()> {
+fn ensure_compatible_values(left: &CalibrationValue, right: &CalibrationValue) -> ZqnResult<()> {
     match (left, right) {
         (CalibrationValue::Scalar(_), CalibrationValue::Scalar(_))
         | (CalibrationValue::Integer(_), CalibrationValue::Integer(_))
         | (CalibrationValue::Boolean(_), CalibrationValue::Boolean(_))
         | (CalibrationValue::Text(_), CalibrationValue::Text(_))
         | (CalibrationValue::Vector(_), CalibrationValue::Vector(_))
-        | (
-            CalibrationValue::Complex { .. },
-            CalibrationValue::Complex { .. },
-        )
-        | (
-            CalibrationValue::ComplexVector(_),
-            CalibrationValue::ComplexVector(_),
-        )
-        | (
-            CalibrationValue::Structured { .. },
-            CalibrationValue::Structured { .. },
-        ) => Ok(()),
+        | (CalibrationValue::Complex { .. }, CalibrationValue::Complex { .. })
+        | (CalibrationValue::ComplexVector(_), CalibrationValue::ComplexVector(_))
+        | (CalibrationValue::Structured { .. }, CalibrationValue::Structured { .. }) => Ok(()),
 
         (
             CalibrationValue::Matrix {
@@ -1932,13 +1831,14 @@ fn ensure_compatible_values(
 // TIME ARITHMETIC
 // ============================================================================
 
-fn timestamp_delta_seconds(
-    start_ns: i128,
-    end_ns: i128,
-) -> ZqnResult<f64> {
-    let delta = end_ns.checked_sub(start_ns).ok_or_else(|| {
-        numerical_failure("calibration timestamp subtraction overflowed")
-    })?;
+#[allow(
+    clippy::cast_precision_loss,
+    reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+)]
+fn timestamp_delta_seconds(start_ns: i128, end_ns: i128) -> ZqnResult<f64> {
+    let delta = end_ns
+        .checked_sub(start_ns)
+        .ok_or_else(|| numerical_failure("calibration timestamp subtraction overflowed"))?;
 
     let seconds = delta / NANOS_PER_SECOND;
     let remainder = delta % NANOS_PER_SECOND;
@@ -1951,25 +1851,14 @@ fn timestamp_delta_seconds(
     finite_f64(result, "calibration time delta")
 }
 
-fn absolute_timestamp_distance(
-    left_ns: i128,
-    right_ns: i128,
-) -> ZqnResult<i128> {
+fn absolute_timestamp_distance(left_ns: i128, right_ns: i128) -> ZqnResult<i128> {
     left_ns
         .checked_sub(right_ns)
-        .map(|value| value.abs())
-        .ok_or_else(|| {
-            numerical_failure(
-                "absolute calibration timestamp distance overflowed",
-            )
-        })
+        .map(i128::abs)
+        .ok_or_else(|| numerical_failure("absolute calibration timestamp distance overflowed"))
 }
 
-fn interpolation_fraction(
-    lower_ns: i128,
-    upper_ns: i128,
-    target_ns: i128,
-) -> ZqnResult<f64> {
+fn interpolation_fraction(lower_ns: i128, upper_ns: i128, target_ns: i128) -> ZqnResult<f64> {
     let denominator = timestamp_delta_seconds(lower_ns, upper_ns)?;
 
     if denominator <= 0.0 {
@@ -2029,6 +1918,10 @@ fn ensure_finite(value: f64, context: &str) -> ZqnResult<()> {
 // ============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare exactly representable results"
+)]
 mod tests {
     use super::*;
 
@@ -2046,7 +1939,7 @@ mod tests {
         extrapolation: ExtrapolationPolicy,
     ) -> CalibrationInterpolator {
         CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
+            NoiseParameterId::new(1),
             samples,
             method,
             extrapolation,
@@ -2067,38 +1960,23 @@ mod tests {
             ExtrapolationPolicy::Reject,
         );
 
-        assert_eq!(
-            interpolator.samples()[0].timestamp_ns(),
-            0
-        );
+        assert_eq!(interpolator.samples()[0].timestamp_ns(), 0);
 
-        assert_eq!(
-            interpolator.samples()[1].timestamp_ns(),
-            1_000_000_000
-        );
+        assert_eq!(interpolator.samples()[1].timestamp_ns(), 1_000_000_000);
 
-        assert_eq!(
-            interpolator.samples()[2].timestamp_ns(),
-            2_000_000_000
-        );
+        assert_eq!(interpolator.samples()[2].timestamp_ns(), 2_000_000_000);
     }
 
     #[test]
     fn linear_interpolation_is_deterministic() {
         let interpolator = interpolator(
-            vec![
-                scalar_sample(0, 0.0),
-                scalar_sample(1_000_000_000, 10.0),
-            ],
+            vec![scalar_sample(0, 0.0), scalar_sample(1_000_000_000, 10.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,
         );
 
         let result = interpolator
-            .evaluate(
-                500_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(500_000_000, &InterpolationLimits::unlimited())
             .expect("interpolation should succeed");
 
         match result.value() {
@@ -2108,34 +1986,22 @@ mod tests {
             _ => panic!("expected scalar"),
         }
 
-        assert_eq!(
-            result.kind(),
-            InterpolationResultKind::Interpolated
-        );
+        assert_eq!(result.kind(), InterpolationResultKind::Interpolated);
     }
 
     #[test]
     fn exact_sample_is_not_reported_as_approximation() {
         let interpolator = interpolator(
-            vec![
-                scalar_sample(0, 3.0),
-                scalar_sample(1_000_000_000, 7.0),
-            ],
+            vec![scalar_sample(0, 3.0), scalar_sample(1_000_000_000, 7.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,
         );
 
         let result = interpolator
-            .evaluate(
-                1_000_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(1_000_000_000, &InterpolationLimits::unlimited())
             .expect("exact lookup should succeed");
 
-        assert_eq!(
-            result.kind(),
-            InterpolationResultKind::Exact
-        );
+        assert_eq!(result.kind(), InterpolationResultKind::Exact);
 
         match result.value() {
             CalibrationValue::Scalar(value) => {
@@ -2148,19 +2014,13 @@ mod tests {
     #[test]
     fn previous_is_stepwise() {
         let interpolator = interpolator(
-            vec![
-                scalar_sample(0, 10.0),
-                scalar_sample(1_000_000_000, 20.0),
-            ],
+            vec![scalar_sample(0, 10.0), scalar_sample(1_000_000_000, 20.0)],
             InterpolationMethod::Previous,
             ExtrapolationPolicy::Reject,
         );
 
         let result = interpolator
-            .evaluate(
-                750_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(750_000_000, &InterpolationLimits::unlimited())
             .expect("previous interpolation should succeed");
 
         match result.value() {
@@ -2174,19 +2034,13 @@ mod tests {
     #[test]
     fn next_is_stepwise() {
         let interpolator = interpolator(
-            vec![
-                scalar_sample(0, 10.0),
-                scalar_sample(1_000_000_000, 20.0),
-            ],
+            vec![scalar_sample(0, 10.0), scalar_sample(1_000_000_000, 20.0)],
             InterpolationMethod::Next,
             ExtrapolationPolicy::Reject,
         );
 
         let result = interpolator
-            .evaluate(
-                750_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(750_000_000, &InterpolationLimits::unlimited())
             .expect("next interpolation should succeed");
 
         match result.value() {
@@ -2200,11 +2054,8 @@ mod tests {
     #[test]
     fn duplicate_timestamps_are_rejected() {
         let result = CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
-            vec![
-                scalar_sample(1_000, 1.0),
-                scalar_sample(1_000, 2.0),
-            ],
+            NoiseParameterId::new(1),
+            vec![scalar_sample(1_000, 1.0), scalar_sample(1_000, 2.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,
             &InterpolationLimits::unlimited(),
@@ -2224,14 +2075,9 @@ mod tests {
             ExtrapolationPolicy::Reject,
         );
 
-        assert!(
-            interpolator
-                .evaluate(
-                    0,
-                    &InterpolationLimits::unlimited(),
-                )
-                .is_err()
-        );
+        assert!(interpolator
+            .evaluate(0, &InterpolationLimits::unlimited(),)
+            .is_err());
     }
 
     #[test]
@@ -2246,16 +2092,10 @@ mod tests {
         );
 
         let result = interpolator
-            .evaluate(
-                0,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(0, &InterpolationLimits::unlimited())
             .expect("clamping should succeed");
 
-        assert_eq!(
-            result.kind(),
-            InterpolationResultKind::Clamped
-        );
+        assert_eq!(result.kind(), InterpolationResultKind::Clamped);
 
         match result.value() {
             CalibrationValue::Scalar(value) => {
@@ -2269,15 +2109,13 @@ mod tests {
     fn vector_interpolation_is_component_wise() {
         let first = CalibrationSample::new(
             0,
-            CalibrationValue::vector(vec![0.0, 10.0])
-                .expect("valid vector"),
+            CalibrationValue::vector(vec![0.0, 10.0]).expect("valid vector"),
         )
         .expect("valid sample");
 
         let second = CalibrationSample::new(
             1_000_000_000,
-            CalibrationValue::vector(vec![10.0, 30.0])
-                .expect("valid vector"),
+            CalibrationValue::vector(vec![10.0, 30.0]).expect("valid vector"),
         )
         .expect("valid sample");
 
@@ -2288,10 +2126,7 @@ mod tests {
         );
 
         let result = interpolator
-            .evaluate(
-                500_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(500_000_000, &InterpolationLimits::unlimited())
             .expect("vector interpolation should succeed");
 
         match result.value() {
@@ -2307,23 +2142,13 @@ mod tests {
     fn matrix_interpolation_preserves_shape() {
         let first = CalibrationSample::new(
             0,
-            CalibrationValue::matrix(
-                2,
-                2,
-                vec![0.0, 2.0, 4.0, 6.0],
-            )
-            .expect("valid matrix"),
+            CalibrationValue::matrix(2, 2, vec![0.0, 2.0, 4.0, 6.0]).expect("valid matrix"),
         )
         .expect("valid sample");
 
         let second = CalibrationSample::new(
             1_000_000_000,
-            CalibrationValue::matrix(
-                2,
-                2,
-                vec![2.0, 4.0, 6.0, 8.0],
-            )
-            .expect("valid matrix"),
+            CalibrationValue::matrix(2, 2, vec![2.0, 4.0, 6.0, 8.0]).expect("valid matrix"),
         )
         .expect("valid sample");
 
@@ -2334,10 +2159,7 @@ mod tests {
         );
 
         let result = interpolator
-            .evaluate(
-                500_000_000,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(500_000_000, &InterpolationLimits::unlimited())
             .expect("matrix interpolation should succeed");
 
         match result.value() {
@@ -2348,10 +2170,7 @@ mod tests {
             } => {
                 assert_eq!(*rows, 2);
                 assert_eq!(*columns, 2);
-                assert_eq!(
-                    values,
-                    &vec![1.0, 3.0, 5.0, 7.0]
-                );
+                assert_eq!(values, &vec![1.0, 3.0, 5.0, 7.0]);
             }
             _ => panic!("expected matrix"),
         }
@@ -2359,10 +2178,7 @@ mod tests {
 
     #[test]
     fn non_finite_values_are_rejected() {
-        let result = CalibrationSample::new(
-            0,
-            CalibrationValue::Scalar(f64::NAN),
-        );
+        let result = CalibrationSample::new(0, CalibrationValue::Scalar(f64::NAN));
 
         assert!(result.is_err());
     }
@@ -2376,11 +2192,8 @@ mod tests {
         };
 
         let result = CalibrationInterpolator::new(
-            NoiseParameterId::new(0, 1),
-            vec![
-                scalar_sample(0, 1.0),
-                scalar_sample(1, 2.0),
-            ],
+            NoiseParameterId::new(1),
+            vec![scalar_sample(0, 1.0), scalar_sample(1, 2.0)],
             InterpolationMethod::Linear,
             ExtrapolationPolicy::Reject,
             &limits,
@@ -2392,19 +2205,13 @@ mod tests {
     #[test]
     fn nearest_tie_prefers_earlier_sample() {
         let interpolator = interpolator(
-            vec![
-                scalar_sample(0, 10.0),
-                scalar_sample(10, 20.0),
-            ],
+            vec![scalar_sample(0, 10.0), scalar_sample(10, 20.0)],
             InterpolationMethod::Nearest,
             ExtrapolationPolicy::Reject,
         );
 
         let result = interpolator
-            .evaluate(
-                5,
-                &InterpolationLimits::unlimited(),
-            )
+            .evaluate(5, &InterpolationLimits::unlimited())
             .expect("nearest interpolation should succeed");
 
         match result.value() {

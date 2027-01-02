@@ -16,26 +16,28 @@
 //!
 //! Architectural principle:
 //!
-//!     Zamani program
-//!          |
-//!          v
-//!     canonical IR
-//!          |
-//!          v
-//!     detection -> diagnosis -> policy -> planning
-//!                                      |
-//!                                      v
-//!                              RecoveryPlan candidates
-//!                                      |
-//!                     +----------------+----------------+
-//!                     |                |                |
-//!                     v                v                v
-//!                 adaptation       recovery        mitigation
-//!                     |                |                |
-//!                     +----------------+----------------+
-//!                                      |
-//!                                      v
-//!                                  verification
+//! ```text
+//! Zamani program
+//!      |
+//!      v
+//! canonical IR
+//!      |
+//!      v
+//! detection -> diagnosis -> policy -> planning
+//!                                  |
+//!                                  v
+//!                          RecoveryPlan candidates
+//!                                  |
+//!                 +----------------+----------------+
+//!                 |                |                |
+//!                 v                v                v
+//!             adaptation       recovery        mitigation
+//!                 |                |                |
+//!                 +----------------+----------------+
+//!                                  |
+//!                                  v
+//!                              verification
+//! ```
 //!
 //! The planner is a decision boundary, not an executor.
 //!
@@ -61,9 +63,11 @@
 //! This file intentionally uses the canonical quantum identity where a quantum
 //! identity is required:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
-//! It does not define a replacement QubitId.
+//! It does not define a replacement `QubitId`.
 //!
 //! Rust:
 //!     Rust 1.97 / 1.97.1
@@ -74,9 +78,11 @@
 //! Integration:
 //!     Included by `resilience/tests/mod.rs`.
 //!
-//!     The tests exercise the public planning contract rather than private
-//!     implementation details, so planner internals may evolve without forcing
-//!     this test module to be rewritten.
+//! ```text
+//! The tests exercise the public planning contract rather than private
+//! implementation details, so planner internals may evolve without forcing
+//! this test module to be rewritten.
+//! ```
 //!
 //! Important:
 //!     `MAX_CANDIDATES`, `MAX_REQUIREMENTS`, and `MAX_REASONS` are tested only
@@ -91,20 +97,9 @@ use core::any::type_name;
 
 use crate::quantum::ir::qubit::QubitId;
 use crate::quantum::resilience::planning::planner::{
-    action_id,
-    PlanPhase,
-    Planner,
-    PlannerConfig,
-    PlannerError,
-    PlannerInput,
-    PlanningReason,
-    Requirement,
-    MAX_CANDIDATES,
-    MAX_REASONS,
-    MAX_REQUIREMENTS,
-    PLANNER_SCHEMA_ID,
-    PLANNER_SCHEMA_VERSION,
-    PLANNER_VERSION,
+    action_id, PlanPhase, Planner, PlannerConfig, PlannerError, PlannerInput, PlanningReason,
+    Requirement, MAX_CANDIDATES, MAX_REASONS, MAX_REQUIREMENTS, PLANNER_SCHEMA_ID,
+    PLANNER_SCHEMA_VERSION, PLANNER_VERSION,
 };
 
 /// Creates a conservative baseline planner input.
@@ -229,13 +224,10 @@ fn all_action_ids() -> [&'static str; 17] {
 
 #[test]
 fn planner_schema_identity_is_stable() {
-    assert_eq!(
-        PLANNER_SCHEMA_ID,
-        "zamani.quantum.resilience.planner"
-    );
+    assert_eq!(PLANNER_SCHEMA_ID, "zamani.quantum.resilience.planner");
 
-    assert!(PLANNER_SCHEMA_VERSION > 0);
-    assert!(PLANNER_VERSION > 0);
+    const { assert!(PLANNER_SCHEMA_VERSION > 0) };
+    const { assert!(PLANNER_VERSION > 0) };
 }
 
 #[test]
@@ -286,10 +278,7 @@ fn default_input_is_conservative() {
     assert!(!input.previous_recovery_failed());
     assert!(!input.correlated_incident());
 
-    assert_eq!(
-        input.primary_reason(),
-        PlanningReason::TransientFailure
-    );
+    assert_eq!(input.primary_reason(), PlanningReason::TransientFailure);
     assert_eq!(input.recovery_attempts(), 0);
     assert_eq!(input.severity_rank(), 0);
 }
@@ -637,9 +626,10 @@ fn degraded_resources_can_expose_quarantine() {
         .expect("resource degradation should be plannable");
 
     assert!(
-        plan.candidates().iter().any(|candidate| {
-            candidate.action() == action_id::QUARANTINE_RESOURCE
-        }) || plan.requires_verification()
+        plan.candidates()
+            .iter()
+            .any(|candidate| { candidate.action() == action_id::QUARANTINE_RESOURCE })
+            || plan.requires_verification()
     );
 }
 
@@ -686,9 +676,7 @@ fn correlated_incidents_remain_plannable() {
         .plan(&input)
         .expect("correlated incident should remain plannable");
 
-    assert!(
-        !plan.candidates().is_empty() || plan.requires_verification()
-    );
+    assert!(!plan.candidates().is_empty() || plan.requires_verification());
 }
 
 #[test]
@@ -748,13 +736,7 @@ fn recovery_attempt_count_is_not_a_hard_coded_retry_limit() {
 fn severity_rank_is_caller_defined_and_not_a_hardware_threshold() {
     let planner = Planner::new();
 
-    let ranks = [
-        0_u128,
-        1_u128,
-        10_u128,
-        1_000_u128,
-        u128::MAX,
-    ];
+    let ranks = [0_u128, 1_u128, 10_u128, 1_000_u128, u128::MAX];
 
     for rank in ranks {
         let input = baseline_input()
@@ -765,7 +747,7 @@ fn severity_rank_is_caller_defined_and_not_a_hardware_threshold() {
 
         assert_eq!(input.severity_rank(), rank);
 
-        planner
+        let _ = planner
             .plan(&input)
             .expect("severity rank must remain an ordering fact");
     }
@@ -845,9 +827,7 @@ fn every_candidate_contains_a_non_empty_action_identifier() {
 
     let input = capability_change_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         assert!(!candidate.action().is_empty());
@@ -870,9 +850,7 @@ fn candidate_requirements_are_bounded() {
     ];
 
     for input in inputs {
-        let plan = planner
-            .plan(&input)
-            .expect("planning should succeed");
+        let plan = planner.plan(&input).expect("planning should succeed");
 
         for candidate in plan.candidates() {
             assert!(
@@ -889,9 +867,7 @@ fn candidate_requirements_are_stable_identifiers() {
 
     let input = invalid_realization_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         for requirement in candidate.requirements() {
@@ -906,9 +882,7 @@ fn recovery_candidates_require_policy_and_safety_boundaries() {
 
     let input = active_retryable_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -945,9 +919,7 @@ fn transformation_candidates_require_capability_validation() {
 
     let input = capability_change_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -986,9 +958,7 @@ fn physical_adaptation_candidates_require_semantic_verification() {
 
     let input = invalid_realization_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -1017,9 +987,7 @@ fn migration_candidates_require_backend_compatibility() {
 
     let input = migration_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if candidate.action() == action_id::MIGRATE {
@@ -1039,9 +1007,7 @@ fn qec_candidates_require_qec_validation() {
 
     let input = qec_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if candidate.action() == action_id::ADAPT_QEC {
@@ -1061,9 +1027,7 @@ fn routing_candidates_require_valid_routing() {
 
     let input = invalid_realization_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -1100,10 +1064,7 @@ fn checkpoint_related_candidates_require_checkpoint_integrity() {
         .expect("restorable execution should be plannable");
 
     for candidate in plan.candidates() {
-        if matches!(
-            candidate.action(),
-            action_id::RESUME | action_id::ROLLBACK
-        ) {
+        if matches!(candidate.action(), action_id::RESUME | action_id::ROLLBACK) {
             assert!(
                 candidate
                     .requirements()
@@ -1123,9 +1084,7 @@ fn semantic_verification_is_not_optional_for_recovery_candidates() {
 
     let input = active_retryable_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -1160,9 +1119,7 @@ fn provenance_requirement_is_present_for_state_changing_candidates() {
 
     let input = capability_change_input();
 
-    let plan = planner
-        .plan(&input)
-        .expect("planning should succeed");
+    let plan = planner.plan(&input).expect("planning should succeed");
 
     for candidate in plan.candidates() {
         if matches!(
@@ -1207,9 +1164,7 @@ fn security_authorization_is_preserved_for_sensitive_recovery() {
     for candidate in plan.candidates() {
         if matches!(
             candidate.action(),
-            action_id::MIGRATE
-                | action_id::QUARANTINE_RESOURCE
-                | action_id::ROLLBACK
+            action_id::MIGRATE | action_id::QUARANTINE_RESOURCE | action_id::ROLLBACK
         ) {
             assert!(
                 candidate
@@ -1224,8 +1179,6 @@ fn security_authorization_is_preserved_for_sensitive_recovery() {
 
 #[test]
 fn escalation_remains_available_when_automatic_recovery_is_disabled() {
-    let planner = Planner::new();
-
     let input = PlannerInput::new()
         .with_execution_active(true)
         .with_backend_available(false)
@@ -1242,7 +1195,8 @@ fn escalation_remains_available_when_automatic_recovery_is_disabled() {
         .with_qec_adaptation_enabled(false)
         .with_escalation_enabled(true);
 
-    let configured_planner = planner.with_config(config);
+    let configured_planner =
+        Planner::with_config(config).expect("test planner configuration must be valid");
 
     let plan = configured_planner
         .plan(&input)
@@ -1268,7 +1222,7 @@ fn planner_can_disable_migration_without_disabling_other_adaptation() {
         .with_automatic_recovery(true)
         .with_escalation_enabled(true);
 
-    let planner = Planner::new().with_config(config);
+    let planner = Planner::with_config(config).expect("test planner configuration must be valid");
 
     let input = migration_input();
 
@@ -1276,11 +1230,10 @@ fn planner_can_disable_migration_without_disabling_other_adaptation() {
         .plan(&input)
         .expect("migration-disabled policy must remain valid");
 
-    assert!(
-        plan.candidates()
-            .iter()
-            .all(|candidate| candidate.action() != action_id::MIGRATE)
-    );
+    assert!(plan
+        .candidates()
+        .iter()
+        .all(|candidate| candidate.action() != action_id::MIGRATE));
 }
 
 #[test]
@@ -1291,7 +1244,7 @@ fn planner_can_disable_mitigation_without_disabling_planning() {
         .with_adaptation_enabled(true)
         .with_escalation_enabled(true);
 
-    let planner = Planner::new().with_config(config);
+    let planner = Planner::with_config(config).expect("test planner configuration must be valid");
 
     let input = mitigation_input();
 
@@ -1299,11 +1252,10 @@ fn planner_can_disable_mitigation_without_disabling_planning() {
         .plan(&input)
         .expect("mitigation-disabled policy must remain plannable");
 
-    assert!(
-        plan.candidates()
-            .iter()
-            .all(|candidate| candidate.action() != action_id::MITIGATE)
-    );
+    assert!(plan
+        .candidates()
+        .iter()
+        .all(|candidate| candidate.action() != action_id::MITIGATE));
 }
 
 #[test]
@@ -1314,7 +1266,7 @@ fn planner_can_disable_qec_adaptation_without_disabling_planning() {
         .with_adaptation_enabled(true)
         .with_escalation_enabled(true);
 
-    let planner = Planner::new().with_config(config);
+    let planner = Planner::with_config(config).expect("test planner configuration must be valid");
 
     let input = qec_input();
 
@@ -1322,11 +1274,10 @@ fn planner_can_disable_qec_adaptation_without_disabling_planning() {
         .plan(&input)
         .expect("QEC-adaptation-disabled policy must remain plannable");
 
-    assert!(
-        plan.candidates()
-            .iter()
-            .all(|candidate| candidate.action() != action_id::ADAPT_QEC)
-    );
+    assert!(plan
+        .candidates()
+        .iter()
+        .all(|candidate| candidate.action() != action_id::ADAPT_QEC));
 }
 
 #[test]
@@ -1339,7 +1290,7 @@ fn planner_can_disable_adaptation_without_affecting_policy_contract() {
         .with_qec_adaptation_enabled(true)
         .with_escalation_enabled(true);
 
-    let planner = Planner::new().with_config(config);
+    let planner = Planner::with_config(config).expect("test planner configuration must be valid");
 
     let input = invalid_realization_input();
 
@@ -1347,20 +1298,16 @@ fn planner_can_disable_adaptation_without_affecting_policy_contract() {
         .plan(&input)
         .expect("adaptation-disabled policy must remain plannable");
 
-    assert!(
-        plan.candidates()
-            .iter()
-            .all(|candidate| {
-                !matches!(
-                    candidate.action(),
-                    action_id::REMAP
-                        | action_id::REROUTE
-                        | action_id::RESCHEDULE
-                        | action_id::RECOMPILE
-                        | action_id::REOPTIMIZE
-                )
-            })
-    );
+    assert!(plan.candidates().iter().all(|candidate| {
+        !matches!(
+            candidate.action(),
+            action_id::REMAP
+                | action_id::REROUTE
+                | action_id::RESCHEDULE
+                | action_id::RECOMPILE
+                | action_id::REOPTIMIZE
+        )
+    }));
 }
 
 #[test]
@@ -1424,24 +1371,20 @@ fn candidate_priority_is_deterministic() {
     let planner = Planner::new();
     let input = capability_change_input();
 
-    let first = planner
-        .plan(&input)
-        .expect("planning must succeed");
+    let first = planner.plan(&input).expect("planning must succeed");
 
-    let second = planner
-        .plan(&input)
-        .expect("planning must succeed");
+    let second = planner.plan(&input).expect("planning must succeed");
 
     let first_priorities: Vec<u32> = first
         .candidates()
         .iter()
-        .map(|candidate| candidate.priority())
+        .map(super::super::planning::planner::PlanCandidate::priority)
         .collect();
 
     let second_priorities: Vec<u32> = second
         .candidates()
         .iter()
-        .map(|candidate| candidate.priority())
+        .map(super::super::planning::planner::PlanCandidate::priority)
         .collect();
 
     assert_eq!(first_priorities, second_priorities);
@@ -1452,13 +1395,9 @@ fn candidate_phase_and_reason_are_deterministic() {
     let planner = Planner::new();
     let input = correlated_input();
 
-    let first = planner
-        .plan(&input)
-        .expect("planning must succeed");
+    let first = planner.plan(&input).expect("planning must succeed");
 
-    let second = planner
-        .plan(&input)
-        .expect("planning must succeed");
+    let second = planner.plan(&input).expect("planning must succeed");
 
     let first_metadata: Vec<(PlanPhase, PlanningReason)> = first
         .candidates()
@@ -1491,21 +1430,17 @@ fn planner_candidate_actions_are_unique() {
     ];
 
     for input in inputs {
-        let plan = planner
-            .plan(&input)
-            .expect("planning must succeed");
+        let plan = planner.plan(&input).expect("planning must succeed");
 
         let actions: Vec<&str> = plan
             .candidates()
             .iter()
-            .map(|candidate| candidate.action())
+            .map(super::super::planning::planner::PlanCandidate::action)
             .collect();
 
         for (index, action) in actions.iter().enumerate() {
             assert!(
-                actions[index + 1..]
-                    .iter()
-                    .all(|other| other != action),
+                actions[index + 1..].iter().all(|other| other != action),
                 "planner returned duplicate action `{action}`"
             );
         }
@@ -1568,13 +1503,13 @@ fn planner_does_not_treat_estimated_or_ranked_priority_as_authorization() {
 fn planner_representation_bounds_are_not_quantum_machine_limits() {
     // These constants intentionally belong to the planner's bounded decision
     // surface. They are not qubit/device/back-end limits.
-    assert!(MAX_CANDIDATES > 0);
-    assert!(MAX_REQUIREMENTS > 0);
-    assert!(MAX_REASONS > 0);
+    const { assert!(MAX_CANDIDATES > 0) };
+    const { assert!(MAX_REQUIREMENTS > 0) };
+    const { assert!(MAX_REASONS > 0) };
 
     // A successful planner invocation is independent of a physical machine
     // size because no machine size is supplied to the planner.
-    Planner::new()
+    let _ = Planner::new()
         .plan(&PlannerInput::new())
         .expect("planner must not require a fixed machine size");
 }
@@ -1618,11 +1553,12 @@ fn planner_configuration_is_reusable_without_mutating_previous_results() {
         .plan(&invalid_realization_input())
         .expect("baseline planning must succeed");
 
-    let adapted_planner = planner.with_config(
+    let adapted_planner = Planner::with_config(
         PlannerConfig::new()
             .with_adaptation_enabled(false)
             .with_escalation_enabled(true),
-    );
+    )
+    .expect("test planner configuration must be valid");
 
     let changed = adapted_planner
         .plan(&invalid_realization_input())

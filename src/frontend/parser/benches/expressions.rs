@@ -1,4 +1,8 @@
 #![forbid(unsafe_code)]
+#![allow(
+    clippy::cast_precision_loss,
+    reason = "throughput figures are reported as approximate floating-point rates"
+)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
 //! Zamani expression parser benchmarks.
@@ -37,9 +41,7 @@ use std::time::{Duration, Instant};
 use zamani_compiler::frontend::lexer::api::TokenSource;
 use zamani_compiler::frontend::lexer::config::LexerConfig;
 use zamani_compiler::frontend::lexer::keyword_registry::KeywordRegistry;
-use zamani_compiler::frontend::lexer::operator_registry::{
-    OperatorDefinition, OperatorRegistry,
-};
+use zamani_compiler::frontend::lexer::operator_registry::{OperatorDefinition, OperatorRegistry};
 use zamani_compiler::frontend::lexer::scanner::Scanner;
 use zamani_compiler::frontend::lexer::token::Token;
 use zamani_compiler::frontend::lexer::token_kind::TokenKind;
@@ -188,7 +190,7 @@ fn generate_nested_expression(nesting: usize) -> BenchResult<String> {
 ///
 /// The returned tokens borrow their lexemes from `source`. Callers must
 /// retain the source for as long as the token vector is used.
-fn lex_source<'src>(source: &'src str) -> BenchResult<Vec<Token<'src>>> {
+fn lex_source(source: &str) -> BenchResult<Vec<Token<'_>>> {
     let operators = build_operator_registry()?;
 
     let mut scanner = Scanner::new(
@@ -200,17 +202,12 @@ fn lex_source<'src>(source: &'src str) -> BenchResult<Vec<Token<'src>>> {
 
     let mut tokens = Vec::new();
 
-    loop {
-        match scanner.next_token()? {
-            Some(token) => {
-                let reached_eof = token.kind() == TokenKind::Eof;
-                tokens.push(token);
+    while let Some(token) = scanner.next_token()? {
+        let reached_eof = token.kind() == TokenKind::Eof;
+        tokens.push(token);
 
-                if reached_eof {
-                    break;
-                }
-            }
-            None => break,
+        if reached_eof {
+            break;
         }
     }
 
@@ -221,10 +218,7 @@ fn lex_source<'src>(source: &'src str) -> BenchResult<Vec<Token<'src>>> {
 ///
 /// This intentionally does not invoke a legacy parser, duplicate expression
 /// parsing logic, or construct a competing AST representation.
-fn parse_tokens(
-    tokens: &[Token<'_>],
-    parser_config: ExpressionParserConfig,
-) -> BenchResult<()> {
+fn parse_tokens(tokens: &[Token<'_>], parser_config: ExpressionParserConfig) -> BenchResult<()> {
     let syntax = parse_expression(black_box(tokens), parser_config)?;
     black_box(syntax);
     Ok(())
@@ -270,8 +264,7 @@ where
         f64::INFINITY
     };
 
-    let nanoseconds_per_operation =
-        elapsed.as_nanos() as f64 / iterations as f64;
+    let nanoseconds_per_operation = elapsed.as_nanos() as f64 / iterations as f64;
 
     println!(
         "{label}: iterations={iterations}, \
@@ -285,11 +278,7 @@ where
     Ok(elapsed)
 }
 
-fn benchmark_expression(
-    label: &str,
-    source: &str,
-    config: BenchmarkConfig,
-) -> BenchResult<()> {
+fn benchmark_expression(label: &str, source: &str, config: BenchmarkConfig) -> BenchResult<()> {
     let parser_config = config.expression_parser_config()?;
 
     // Validate the input before timing so malformed benchmark inputs cannot

@@ -494,6 +494,8 @@ pub mod list;
 /// This module contains critical-path scheduling implementations. It does not
 /// own the canonical critical-path analysis type; it consumes the appropriate
 /// scheduling analysis contracts.
+pub mod placement;
+
 pub mod critical_path;
 
 /// Resource-constrained scheduling planners.
@@ -556,9 +558,9 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // The implementation modules remain available through their canonical paths:
 //
 //     planners::list
-//!     planners::critical_path
-//!     planners::resource_constrained
-//!     planners::event
+// ///     planners::critical_path
+// ///     planners::resource_constrained
+// ///     planners::event
 //
 // Concrete implementation APIs remain owned by those modules.
 //
@@ -574,7 +576,6 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // added. Heterogeneous planners belong behind `SchedulingPlanner` and the
 // registry/plugin boundary.
 // =============================================================================
-
 // =============================================================================
 // Public prelude
 // =============================================================================
@@ -586,18 +587,12 @@ pub use planner::PLANNER_CONTRACT_VERSION;
 // canonical child modules.
 //
 // =============================================================================
-
 /// Minimal planner API for consumers that only need to implement or invoke the
 /// stable planner contract.
 ///
 /// This does not flatten algorithm-specific types into the parent namespace.
 pub mod prelude {
-    pub use super::{
-        PlannerId,
-        PlannerMetadata,
-        SchedulingPlanner,
-        PLANNER_CONTRACT_VERSION,
-    };
+    pub use super::{PlannerId, PlannerMetadata, SchedulingPlanner, PLANNER_CONTRACT_VERSION};
 }
 
 // =============================================================================
@@ -616,8 +611,6 @@ pub mod prelude {
 // =============================================================================
 
 #[allow(dead_code)]
-fn assert_planner_object_safe(
-    planner: &dyn SchedulingPlanner,
-) -> &dyn SchedulingPlanner {
+fn assert_planner_object_safe(planner: &dyn SchedulingPlanner) -> &dyn SchedulingPlanner {
     planner
 }

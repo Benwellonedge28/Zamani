@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -193,11 +192,7 @@ impl PassVersion {
 
 impl fmt::Display for PassVersion {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major, self.minor, self.patch
-        )
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -319,10 +314,7 @@ pub struct AnalysisRequirement {
 impl AnalysisRequirement {
     /// Construct a required analysis declaration.
     #[must_use]
-    pub const fn new(
-        key: ContractKey,
-        freshness: AnalysisFreshness,
-    ) -> Self {
+    pub const fn new(key: ContractKey, freshness: AnalysisFreshness) -> Self {
         Self { key, freshness }
     }
 
@@ -448,7 +440,7 @@ pub struct PassContract {
 impl PassContract {
     /// Create a contract builder for a pass.
     #[must_use]
-    pub fn builder(identity: PassIdentity) -> PassContractBuilder {
+    pub const fn builder(identity: PassIdentity) -> PassContractBuilder {
         PassContractBuilder::new(identity)
     }
 
@@ -478,13 +470,13 @@ impl PassContract {
 
     /// Return analyses that become invalid after this pass changes the IR.
     #[must_use]
-    pub fn invalidated_analyses(&self) -> &BTreeSet<ContractKey> {
+    pub const fn invalidated_analyses(&self) -> &BTreeSet<ContractKey> {
         &self.invalidated_analyses
     }
 
     /// Return guaranteed preservation properties.
     #[must_use]
-    pub fn preservation(&self) -> &BTreeSet<PreservationGuarantee> {
+    pub const fn preservation(&self) -> &BTreeSet<PreservationGuarantee> {
         &self.preservation
     }
 
@@ -538,7 +530,7 @@ pub struct PassContractBuilder {
 impl PassContractBuilder {
     /// Start a contract declaration for the supplied pass identity.
     #[must_use]
-    pub fn new(identity: PassIdentity) -> Self {
+    pub const fn new(identity: PassIdentity) -> Self {
         Self {
             identity,
             preconditions: Vec::new(),
@@ -567,10 +559,7 @@ impl PassContractBuilder {
 
     /// Declare an analysis required before execution.
     #[must_use]
-    pub fn requires_analysis(
-        mut self,
-        requirement: AnalysisRequirement,
-    ) -> Self {
+    pub fn requires_analysis(mut self, requirement: AnalysisRequirement) -> Self {
         self.required_analyses.push(requirement);
         self
     }
@@ -591,20 +580,14 @@ impl PassContractBuilder {
 
     /// Declare the semantic-preservation obligation.
     #[must_use]
-    pub fn semantic_guarantee(
-        mut self,
-        guarantee: SemanticGuarantee,
-    ) -> Self {
+    pub fn semantic_guarantee(mut self, guarantee: SemanticGuarantee) -> Self {
         self.semantic_guarantee = guarantee;
         self
     }
 
     /// Declare the determinism promise.
     #[must_use]
-    pub fn determinism(
-        mut self,
-        guarantee: DeterminismGuarantee,
-    ) -> Self {
+    pub const fn determinism(mut self, guarantee: DeterminismGuarantee) -> Self {
         self.determinism = guarantee;
         self
     }
@@ -664,18 +647,15 @@ impl ContractEvaluationReport {
     /// This is a report-local query. Callers must also establish that all
     /// required checks were actually performed before trusting the report.
     #[must_use]
-    pub fn required_conditions_satisfied(
-        &self,
-        declared: &[ContractCondition],
-    ) -> bool {
+    pub fn required_conditions_satisfied(&self, declared: &[ContractCondition]) -> bool {
         declared.iter().all(|condition| {
             if condition.strength() == ConditionStrength::Advisory {
                 return true;
             }
 
-            self.conditions.iter().any(|result| {
-                result.key == *condition.key() && result.satisfied
-            })
+            self.conditions
+                .iter()
+                .any(|result| result.key == *condition.key() && result.satisfied)
         })
     }
 }
@@ -688,6 +668,10 @@ impl ContractEvaluationReport {
 /// unevaluated condition as satisfied.
 pub trait ContractEvaluator {
     /// Evaluate one named condition against the specified IR revision.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
     fn evaluate_condition(
         &mut self,
         condition: &ContractCondition,
@@ -699,10 +683,11 @@ pub trait ContractEvaluator {
     /// `Ok(true)` means the analysis is ready for the exact IR revision.
     /// `Ok(false)` means it is not ready. An inability to finish evaluation
     /// must be returned as an error, not `Ok(true)`.
-    fn ensure_analysis(
-        &mut self,
-        requirement: &AnalysisRequirement,
-    ) -> HdlirResult<bool>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlirError`] when the input violates this function's preconditions.
+    fn ensure_analysis(&mut self, requirement: &AnalysisRequirement) -> HdlirResult<bool>;
 }
 
 /// Evaluate all declared preconditions and required analyses.
@@ -737,18 +722,17 @@ pub fn evaluate_before(
             ));
         }
 
-        if !result.satisfied
-            && condition.strength() == ConditionStrength::Required
-        {
+        if !result.satisfied && condition.strength() == ConditionStrength::Required {
             return Err(HdlirError::invalid_invariant(
                 "pass_precondition",
                 format!(
                     "pass `{}` requires `{}`: {}",
                     contract.identity().key(),
                     condition.key(),
-                    result.detail.as_deref().unwrap_or(
-                        "required precondition was not satisfied"
-                    )
+                    result
+                        .detail
+                        .as_deref()
+                        .unwrap_or("required precondition was not satisfied")
                 ),
             ));
         }
@@ -804,17 +788,16 @@ pub fn evaluate_after(
             ));
         }
 
-        if !result.satisfied
-            && condition.strength() == ConditionStrength::Required
-        {
+        if !result.satisfied && condition.strength() == ConditionStrength::Required {
             return Err(HdlirError::TransformationFailed {
                 pass: contract.identity().key().to_string(),
                 detail: format!(
                     "required postcondition `{}` failed: {}",
                     condition.key(),
-                    result.detail.as_deref().unwrap_or(
-                        "required postcondition was not satisfied"
-                    )
+                    result
+                        .detail
+                        .as_deref()
+                        .unwrap_or("required postcondition was not satisfied")
                 ),
             });
         }
@@ -847,19 +830,14 @@ fn validate_unique_conditions(
     Ok(())
 }
 
-fn validate_unique_analyses(
-    requirements: &[AnalysisRequirement],
-) -> HdlirResult<()> {
+fn validate_unique_analyses(requirements: &[AnalysisRequirement]) -> HdlirResult<()> {
     let mut seen = BTreeSet::new();
 
     for requirement in requirements {
         if !seen.insert(requirement.key()) {
             return Err(HdlirError::invalid_input(
                 "required_analyses",
-                format!(
-                    "duplicate analysis requirement `{}`",
-                    requirement.key()
-                ),
+                format!("duplicate analysis requirement `{}`", requirement.key()),
             ));
         }
     }
@@ -880,10 +858,7 @@ mod tests {
     }
 
     fn identity() -> PassIdentity {
-        PassIdentity::new(
-            key("org.zamani.test_pass"),
-            PassVersion::new(1, 0, 0),
-        )
+        PassIdentity::new(key("org.zamani.test_pass"), PassVersion::new(1, 0, 0))
     }
 
     struct TestEvaluator {
@@ -904,10 +879,7 @@ mod tests {
             })
         }
 
-        fn ensure_analysis(
-            &mut self,
-            _requirement: &AnalysisRequirement,
-        ) -> HdlirResult<bool> {
+        fn ensure_analysis(&mut self, _requirement: &AnalysisRequirement) -> HdlirResult<bool> {
             Ok(self.analyses_available)
         }
     }
@@ -947,11 +919,9 @@ mod tests {
         assert_eq!(contract.preconditions().len(), 1);
         assert_eq!(contract.required_analyses().len(), 1);
         assert_eq!(contract.invalidated_analyses().len(), 1);
-        assert!(
-            contract
-                .preservation()
-                .contains(&PreservationGuarantee::StateTransitions)
-        );
+        assert!(contract
+            .preservation()
+            .contains(&PreservationGuarantee::StateTransitions));
         assert_eq!(
             contract.semantic_guarantee(),
             &SemanticGuarantee::PreservesObservableBehavior

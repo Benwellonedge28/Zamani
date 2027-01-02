@@ -64,12 +64,8 @@ use core::fmt;
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::traversal::walk::AstWalkProvider;
 use crate::frontend::ast::node::validation::{
-    validate_fragment,
-    validate_program_ast,
-    validate_with_config,
-    StructuralValidationConfig,
-    StructuralValidationError,
-    StructuralValidationStatistics,
+    validate_fragment, validate_program_ast, validate_with_config, StructuralValidationConfig,
+    StructuralValidationError, StructuralValidationStatistics,
 };
 
 /// Validates the complete structure reachable from an AST root.
@@ -78,13 +74,14 @@ use crate::frontend::ast::node::validation::{
 /// [`validate_program_structure`] when validating a complete program.
 ///
 /// Structural graph checks are delegated to the canonical AST validator.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_structure<P>(
     provider: &P,
     root: NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -96,14 +93,15 @@ where
 ///
 /// Operational limits supplied through `config` are safety budgets, not
 /// language-level restrictions on the size of a Zamani program.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_structure_with_config<P>(
     provider: &P,
     root: NodeId,
     config: StructuralValidationConfig,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -116,13 +114,14 @@ where
 /// The canonical AST validator verifies that the root has the required
 /// program-node kind and that the reachable structure satisfies its
 /// configured structural invariants.
+///
+/// # Errors
+///
+/// Returns a [`StructuralValidationError`] when it breaks one of its structural invariants.
 pub fn validate_program_structure<P>(
     provider: &P,
     root: NodeId,
-) -> Result<
-    StructuralValidationStatistics,
-    StructuralValidationError<P::Error>,
->
+) -> Result<StructuralValidationStatistics, StructuralValidationError<P::Error>>
 where
     P: AstWalkProvider,
     P::Error: fmt::Display,
@@ -163,8 +162,7 @@ mod tests {
     /// explicit validation choice, not a restriction on AST fragments.
     #[test]
     fn program_root_requirement_is_explicit() {
-        let config = StructuralValidationConfig::default()
-            .requiring_program_root(true);
+        let config = StructuralValidationConfig::default().requiring_program_root(true);
 
         assert!(config.require_program_root);
     }

@@ -186,23 +186,13 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::quantum::ir::{
-    ClassicalBitId,
-    PhysicalQubitId,
-    QubitId,
-};
+use crate::quantum::ir::{ClassicalBitId, PhysicalQubitId, QubitId};
 
 use super::errors::MemoryError;
-use super::measurement::{
-    CollapsePolicy,
-    MeasurementObservable,
-};
+use super::measurement::{CollapsePolicy, MeasurementObservable};
 
 use super::state::{
-    StateConsistency,
-    StateExecutionDomain,
-    StateLifecycle,
-    StateRepresentationName,
+    StateConsistency, StateExecutionDomain, StateLifecycle, StateRepresentationName,
     StateStorageLocation,
 };
 
@@ -255,26 +245,31 @@ pub struct MeasurementOutcome(bool);
 
 impl MeasurementOutcome {
     /// Creates an outcome from a classical bit.
+    #[must_use]
     pub const fn new(value: bool) -> Self {
         Self(value)
     }
 
     /// Creates logical zero.
+    #[must_use]
     pub const fn zero() -> Self {
         Self(false)
     }
 
     /// Creates logical one.
+    #[must_use]
     pub const fn one() -> Self {
         Self(true)
     }
 
     /// Returns the logical value.
+    #[must_use]
     pub const fn value(self) -> bool {
         self.0
     }
 
     /// Returns the outcome as an integer.
+    #[must_use]
     pub const fn as_u8(self) -> u8 {
         if self.0 {
             1
@@ -307,7 +302,7 @@ impl fmt::Display for MeasurementOutcome {
 // =============================================================================
 
 /// Outcome associated with one measured logical qubit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct QubitOutcome {
     /// Logical qubit.
     pub qubit: QubitId,
@@ -329,10 +324,8 @@ pub struct QubitOutcome {
 
 impl QubitOutcome {
     /// Creates a qubit outcome without provider-specific information.
-    pub const fn new(
-        qubit: QubitId,
-        outcome: MeasurementOutcome,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(qubit: QubitId, outcome: MeasurementOutcome) -> Self {
         Self {
             qubit,
             physical_qubit: None,
@@ -343,34 +336,35 @@ impl QubitOutcome {
     }
 
     /// Associates a physical qubit.
-    pub const fn with_physical_qubit(
-        mut self,
-        physical_qubit: PhysicalQubitId,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_physical_qubit(mut self, physical_qubit: PhysicalQubitId) -> Self {
         self.physical_qubit = Some(physical_qubit);
         self
     }
 
     /// Associates a pre-collapse probability.
-    pub fn with_probability(
-        mut self,
-        probability: f64,
-    ) -> CollapseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_probability` fails.
+    pub fn with_probability(mut self, probability: f64) -> CollapseResult<Self> {
         validate_probability(probability, "collapse outcome probability")?;
         self.probability = Some(probability);
         Ok(self)
     }
 
     /// Associates a classical destination.
-    pub const fn with_classical_bit(
-        mut self,
-        classical_bit: ClassicalBitId,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_classical_bit(mut self, classical_bit: ClassicalBitId) -> Self {
         self.classical_bit = Some(classical_bit);
         self
     }
 
     /// Validates this outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_probability` fails.
     pub fn validate(&self) -> CollapseResult<()> {
         if let Some(probability) = self.probability {
             validate_probability(probability, "collapse outcome probability")?;
@@ -432,6 +426,10 @@ pub struct CollapseRequest {
 
 impl CollapseRequest {
     /// Creates a collapse request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn new(
         outcomes: Vec<QubitOutcome>,
         observable: MeasurementObservable,
@@ -454,67 +452,62 @@ impl CollapseRequest {
     }
 
     /// Changes the collapse policy.
-    pub const fn with_policy(
-        mut self,
-        policy: CollapsePolicy,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_policy(mut self, policy: CollapsePolicy) -> Self {
         self.policy = policy;
         self
     }
 
     /// Changes the execution domain.
-    pub const fn with_execution_domain(
-        mut self,
-        domain: StateExecutionDomain,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_execution_domain(mut self, domain: StateExecutionDomain) -> Self {
         self.execution_domain = domain;
         self
     }
 
     /// Associates a representation.
-    pub fn with_representation(
-        mut self,
-        representation: StateRepresentationName,
-    ) -> Self {
+    #[must_use]
+    pub fn with_representation(mut self, representation: StateRepresentationName) -> Self {
         self.representation = Some(representation);
         self
     }
 
     /// Associates a storage location.
-    pub const fn with_storage_location(
-        mut self,
-        location: StateStorageLocation,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_storage_location(mut self, location: StateStorageLocation) -> Self {
         self.storage_location = Some(location);
         self
     }
 
     /// Associates an expected lifecycle.
-    pub const fn with_expected_lifecycle(
-        mut self,
-        lifecycle: StateLifecycle,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_expected_lifecycle(mut self, lifecycle: StateLifecycle) -> Self {
         self.expected_lifecycle = Some(lifecycle);
         self
     }
 
     /// Associates an expected consistency state.
-    pub const fn with_expected_consistency(
-        mut self,
-        consistency: StateConsistency,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_expected_consistency(mut self, consistency: StateConsistency) -> Self {
         self.expected_consistency = Some(consistency);
         self
     }
 
     /// Adds safe provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_metadata_text` fails.
     pub fn insert_provider_metadata(
         &mut self,
         key: impl Into<String>,
         value: impl Into<String>,
     ) -> CollapseResult<()> {
+        let key = key.into();
+        let value = value.into();
+
         if self.provider_metadata.len() >= MAX_PROVIDER_METADATA_ENTRIES
-            && !self.provider_metadata.contains_key(key.into().as_str())
+            && !self.provider_metadata.contains_key(key.as_str())
         {
             return Err(collapse_error(
                 "maximum provider metadata entry count exceeded",
@@ -522,8 +515,6 @@ impl CollapseRequest {
         }
 
         // Avoid retaining arbitrary provider data.
-        let key = key.into();
-        let value = value.into();
 
         validate_metadata_text(
             &key,
@@ -543,6 +534,10 @@ impl CollapseRequest {
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `validate_metadata_text` fails.
     pub fn validate(&self) -> CollapseResult<()> {
         if self.outcomes.is_empty() {
             return Err(collapse_error(
@@ -594,9 +589,7 @@ impl CollapseRequest {
             ));
         }
 
-        if self.policy == CollapsePolicy::Collapse
-            && self.execution_domain.is_qpu()
-        {
+        if self.policy == CollapsePolicy::Collapse && self.execution_domain.is_qpu() {
             // A QPU can physically collapse the system, but the local memory
             // layer cannot claim that it performed that collapse unless a
             // provider executor is present.
@@ -623,16 +616,19 @@ impl CollapseRequest {
     }
 
     /// Returns the number of collapsed qubits.
-    pub fn qubit_count(&self) -> usize {
+    #[must_use]
+    pub const fn qubit_count(&self) -> usize {
         self.outcomes.len()
     }
 
     /// Returns whether this request targets a QPU.
+    #[must_use]
     pub const fn targets_qpu(&self) -> bool {
         self.execution_domain.is_qpu()
     }
 
     /// Returns whether this request requires a mathematical collapse.
+    #[must_use]
     pub const fn requires_mathematical_collapse(&self) -> bool {
         matches!(self.policy, CollapsePolicy::Collapse)
     }
@@ -687,41 +683,49 @@ impl CollapseCapabilities {
     pub const EMPTY: Self = Self(0);
 
     /// Returns the raw capability bits.
+    #[must_use]
     pub const fn bits(self) -> u32 {
         self.0
     }
 
     /// Creates a capability set from raw bits.
+    #[must_use]
     pub const fn from_bits(bits: u32) -> Self {
         Self(bits)
     }
 
     /// Adds another capability set.
+    #[must_use]
     pub const fn union(self, other: Self) -> Self {
         Self(self.0 | other.0)
     }
 
     /// Tests whether all requested capabilities are present.
+    #[must_use]
     pub const fn contains(self, required: Self) -> bool {
         self.0 & required.0 == required.0
     }
 
     /// Adds capabilities.
+    #[must_use]
     pub const fn with(self, capability: Self) -> Self {
         self.union(capability)
     }
 
     /// Returns whether local collapse is available.
+    #[must_use]
     pub const fn supports_local_collapse(self) -> bool {
         self.contains(Self::LOCAL_COLLAPSE)
     }
 
     /// Returns whether provider-managed collapse is available.
+    #[must_use]
     pub const fn supports_provider_managed_collapse(self) -> bool {
         self.contains(Self::PROVIDER_MANAGED_COLLAPSE)
     }
 
     /// Returns whether non-destructive measurement is supported.
+    #[must_use]
     pub const fn supports_non_destructive(self) -> bool {
         self.contains(Self::NON_DESTRUCTIVE)
     }
@@ -752,19 +756,19 @@ pub enum CollapseExecutionMode {
 
 impl CollapseExecutionMode {
     /// Returns whether Zamani locally changed the state.
+    #[must_use]
     pub const fn locally_modified_state(self) -> bool {
         matches!(self, Self::Local | Self::Device)
     }
 
     /// Returns whether an external provider owns the transition.
+    #[must_use]
     pub const fn provider_owned(self) -> bool {
-        matches!(
-            self,
-            Self::ProviderManaged | Self::Opaque
-        )
+        matches!(self, Self::ProviderManaged | Self::Opaque)
     }
 
     /// Returns whether the state was preserved.
+    #[must_use]
     pub const fn preserved(self) -> bool {
         matches!(self, Self::Preserved)
     }
@@ -789,7 +793,7 @@ impl fmt::Display for CollapseExecutionMode {
 // =============================================================================
 
 /// Result of applying or delegating a collapse.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CollapseResultInfo {
     /// Schema identifier.
     pub schema_id: &'static str,
@@ -824,10 +828,11 @@ pub struct CollapseResultInfo {
 
 impl CollapseResultInfo {
     /// Creates an execution result.
-    pub fn new(
-        mode: CollapseExecutionMode,
-        collapsed_qubits: usize,
-    ) -> CollapseResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
+    pub fn new(mode: CollapseExecutionMode, collapsed_qubits: usize) -> CollapseResult<Self> {
         if collapsed_qubits == 0 {
             return Err(collapse_error(
                 "collapse result cannot report zero collapsed qubits",
@@ -849,6 +854,7 @@ impl CollapseResultInfo {
     }
 
     /// Marks mathematical validation as successful.
+    #[must_use]
     pub const fn verified(mut self) -> Self {
         self.verified = true;
         self.normalization_verified = true;
@@ -857,24 +863,24 @@ impl CollapseResultInfo {
     }
 
     /// Associates the representation.
-    pub fn with_representation(
-        mut self,
-        representation: StateRepresentationName,
-    ) -> Self {
+    #[must_use]
+    pub fn with_representation(mut self, representation: StateRepresentationName) -> Self {
         self.representation = Some(representation);
         self
     }
 
     /// Associates storage location.
-    pub const fn with_storage_location(
-        mut self,
-        location: StateStorageLocation,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_storage_location(mut self, location: StateStorageLocation) -> Self {
         self.storage_location = Some(location);
         self
     }
 
     /// Adds provider metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_metadata_text` fails.
     pub fn insert_provider_metadata(
         &mut self,
         key: impl Into<String>,
@@ -926,10 +932,11 @@ pub trait CollapseExecutor {
     fn execution_domain(&self) -> StateExecutionDomain;
 
     /// Applies or delegates collapse.
-    fn collapse(
-        &mut self,
-        request: &CollapseRequest,
-    ) -> CollapseResult<CollapseResultInfo>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    fn collapse(&mut self, request: &CollapseRequest) -> CollapseResult<CollapseResultInfo>;
 
     /// Returns a human-readable provider/representation identifier.
     fn provider_name(&self) -> &str;
@@ -950,6 +957,10 @@ pub trait CollapseExecutor {
 // =============================================================================
 
 /// Validates that an executor can satisfy a collapse request.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` fails.
 pub fn validate_capabilities<E: CollapseExecutor>(
     executor: &E,
     request: &CollapseRequest,
@@ -958,9 +969,7 @@ pub fn validate_capabilities<E: CollapseExecutor>(
 
     let capabilities = executor.capabilities();
 
-    if request.qubit_count() > 1
-        && !capabilities.contains(CollapseCapabilities::MULTI_QUBIT)
-    {
+    if request.qubit_count() > 1 && !capabilities.contains(CollapseCapabilities::MULTI_QUBIT) {
         return Err(capability_error(
             "collapse executor does not support multi-qubit collapse",
         ));
@@ -970,9 +979,7 @@ pub fn validate_capabilities<E: CollapseExecutor>(
         MeasurementObservable::Standard(_) => {}
 
         MeasurementObservable::BlochAxis(_) => {
-            if !capabilities.contains(
-                CollapseCapabilities::ARBITRARY_BLOCH_AXIS,
-            ) {
+            if !capabilities.contains(CollapseCapabilities::ARBITRARY_BLOCH_AXIS) {
                 return Err(capability_error(
                     "collapse executor does not support arbitrary Bloch-axis collapse",
                 ));
@@ -980,9 +987,7 @@ pub fn validate_capabilities<E: CollapseExecutor>(
         }
 
         MeasurementObservable::ProviderDefined { .. } => {
-            if !capabilities.contains(
-                CollapseCapabilities::PROVIDER_DEFINED_OBSERVABLE,
-            ) {
+            if !capabilities.contains(CollapseCapabilities::PROVIDER_DEFINED_OBSERVABLE) {
                 return Err(capability_error(
                     "collapse executor does not support provider-defined observables",
                 ));
@@ -1007,9 +1012,7 @@ pub fn validate_capabilities<E: CollapseExecutor>(
     }
 
     if request.execution_domain.is_qpu()
-        && !capabilities.contains(
-            CollapseCapabilities::PROVIDER_MANAGED_COLLAPSE,
-        )
+        && !capabilities.contains(CollapseCapabilities::PROVIDER_MANAGED_COLLAPSE)
         && !capabilities.contains(CollapseCapabilities::LOCAL_COLLAPSE)
     {
         return Err(capability_error(
@@ -1028,6 +1031,10 @@ pub fn validate_capabilities<E: CollapseExecutor>(
 ///
 /// This is the principal integration point for state representations and
 /// hardware adapters.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_capabilities` or `collapse` fails.
 pub fn execute_collapse<E: CollapseExecutor>(
     executor: &mut E,
     request: &CollapseRequest,
@@ -1073,6 +1080,10 @@ pub fn execute_collapse<E: CollapseExecutor>(
 ///
 /// This function deliberately does not fabricate amplitudes, probabilities,
 /// state vectors, or local state transitions.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` or `insert_provider_metadata` fails.
 pub fn provider_managed_result(
     request: &CollapseRequest,
     provider_metadata: BTreeMap<String, String>,
@@ -1101,16 +1112,17 @@ pub fn provider_managed_result(
 ///
 /// This is appropriate when the backend has physically executed measurement
 /// and collapse but exposes no mutable quantum state to Zamani.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` or `insert_provider_metadata` fails.
 pub fn opaque_provider_result(
     request: &CollapseRequest,
     provider_metadata: BTreeMap<String, String>,
 ) -> CollapseResult<CollapseResultInfo> {
     request.validate()?;
 
-    let mut result = CollapseResultInfo::new(
-        CollapseExecutionMode::Opaque,
-        request.qubit_count(),
-    )?;
+    let mut result = CollapseResultInfo::new(CollapseExecutionMode::Opaque, request.qubit_count())?;
 
     for (key, value) in provider_metadata {
         result.insert_provider_metadata(key, value)?;
@@ -1124,24 +1136,25 @@ pub fn opaque_provider_result(
 // =============================================================================
 
 /// Validates a post-collapse probability.
-pub fn validate_post_collapse_probability(
-    probability: f64,
-) -> CollapseResult<()> {
-    validate_probability(
-        probability,
-        "post-collapse probability",
-    )
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when validation finds a violated invariant.
+pub fn validate_post_collapse_probability(probability: f64) -> CollapseResult<()> {
+    validate_probability(probability, "post-collapse probability")
 }
 
 /// Validates that a set of probabilities is normalized.
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_tolerance` or `validate_probability` fails.
 pub fn validate_probability_distribution(
     probabilities: &[f64],
     tolerance: f64,
 ) -> CollapseResult<()> {
     if probabilities.is_empty() {
-        return Err(collapse_error(
-            "probability distribution cannot be empty",
-        ));
+        return Err(collapse_error("probability distribution cannot be empty"));
     }
 
     validate_tolerance(tolerance)?;
@@ -1149,10 +1162,7 @@ pub fn validate_probability_distribution(
     let mut sum = 0.0_f64;
 
     for probability in probabilities {
-        validate_probability(
-            *probability,
-            "probability distribution element",
-        )?;
+        validate_probability(*probability, "probability distribution element")?;
 
         sum += *probability;
 
@@ -1164,27 +1174,22 @@ pub fn validate_probability_distribution(
     }
 
     if (sum - 1.0).abs() > tolerance {
-        return Err(collapse_error(
-            "probability distribution is not normalized",
-        ));
+        return Err(collapse_error("probability distribution is not normalized"));
     }
 
     Ok(())
 }
 
 /// Validates that a selected outcome has non-zero probability.
-pub fn validate_selected_probability(
-    probability: f64,
-) -> CollapseResult<()> {
-    validate_probability(
-        probability,
-        "selected collapse probability",
-    )?;
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_probability` fails.
+pub fn validate_selected_probability(probability: f64) -> CollapseResult<()> {
+    validate_probability(probability, "selected collapse probability")?;
 
     if probability <= DEFAULT_COLLAPSE_TOLERANCE {
-        return Err(collapse_error(
-            "selected outcome has zero probability",
-        ));
+        return Err(collapse_error("selected outcome has zero probability"));
     }
 
     Ok(())
@@ -1194,9 +1199,11 @@ pub fn validate_selected_probability(
 ///
 /// For a valid non-zero selected probability `p`, the normalized projected
 /// state is scaled by `1 / sqrt(p)`.
-pub fn projection_normalization_factor(
-    selected_probability: f64,
-) -> CollapseResult<f64> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate_selected_probability` fails.
+pub fn projection_normalization_factor(selected_probability: f64) -> CollapseResult<f64> {
     validate_selected_probability(selected_probability)?;
 
     let factor = 1.0 / selected_probability.sqrt();
@@ -1217,9 +1224,15 @@ pub fn projection_normalization_factor(
 /// Encodes ordered binary outcomes into a little-endian integer.
 ///
 /// The first supplied outcome occupies bit 0.
-pub fn encode_outcomes(
-    outcomes: &[QubitOutcome],
-) -> CollapseResult<u64> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` or `checked_shl` fails.
+#[allow(
+    clippy::cast_possible_truncation,
+    reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+)]
+pub fn encode_outcomes(outcomes: &[QubitOutcome]) -> CollapseResult<u64> {
     if outcomes.len() > 64 {
         return Err(collapse_error(
             "cannot encode more than 64 collapse outcomes into u64",
@@ -1234,11 +1247,7 @@ pub fn encode_outcomes(
         if outcome.outcome.value() {
             value |= 1_u64
                 .checked_shl(index as u32)
-                .ok_or_else(|| {
-                    arithmetic_error(
-                        "collapse outcome bit shift overflowed",
-                    )
-                })?;
+                .ok_or_else(|| arithmetic_error("collapse outcome bit shift overflowed"))?;
         }
     }
 
@@ -1248,9 +1257,11 @@ pub fn encode_outcomes(
 /// Encodes ordered outcomes as a binary string.
 ///
 /// The returned string follows the supplied qubit order.
-pub fn encode_outcomes_binary(
-    outcomes: &[QubitOutcome],
-) -> CollapseResult<String> {
+///
+/// # Errors
+///
+/// Returns a [`MemoryError`] when `validate` fails.
+pub fn encode_outcomes_binary(outcomes: &[QubitOutcome]) -> CollapseResult<String> {
     for outcome in outcomes {
         outcome.validate()?;
     }
@@ -1258,11 +1269,7 @@ pub fn encode_outcomes_binary(
     let mut encoded = String::with_capacity(outcomes.len());
 
     for outcome in outcomes {
-        encoded.push(if outcome.outcome.value() {
-            '1'
-        } else {
-            '0'
-        });
+        encoded.push(if outcome.outcome.value() { '1' } else { '0' });
     }
 
     Ok(encoded)
@@ -1273,10 +1280,8 @@ pub fn encode_outcomes_binary(
 // =============================================================================
 
 /// Looks up the selected outcome for a logical qubit.
-pub fn outcome_for_qubit(
-    request: &CollapseRequest,
-    qubit: QubitId,
-) -> Option<QubitOutcome> {
+#[must_use]
+pub fn outcome_for_qubit(request: &CollapseRequest, qubit: QubitId) -> Option<QubitOutcome> {
     request
         .outcomes
         .iter()
@@ -1317,6 +1322,10 @@ impl Default for PostCollapseInvariantPolicy {
 
 impl PostCollapseInvariantPolicy {
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_tolerance` fails.
     pub fn validate(&self) -> CollapseResult<()> {
         validate_tolerance(self.normalization_tolerance)?;
         validate_tolerance(self.probability_tolerance)?;
@@ -1325,20 +1334,17 @@ impl PostCollapseInvariantPolicy {
     }
 
     /// Validates a normalized value.
-    pub fn validate_normalization(
-        &self,
-        norm: f64,
-    ) -> CollapseResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
+    pub fn validate_normalization(&self, norm: f64) -> CollapseResult<()> {
         if !norm.is_finite() {
-            return Err(collapse_error(
-                "post-collapse norm is non-finite",
-            ));
+            return Err(collapse_error("post-collapse norm is non-finite"));
         }
 
         if (norm - 1.0).abs() > self.normalization_tolerance {
-            return Err(collapse_error(
-                "post-collapse state is not normalized",
-            ));
+            return Err(collapse_error("post-collapse state is not normalized"));
         }
 
         Ok(())
@@ -1373,9 +1379,8 @@ pub struct CollapseAudit {
 
 impl CollapseAudit {
     /// Creates audit information from a result.
-    pub const fn from_result(
-        result: &CollapseResultInfo,
-    ) -> Self {
+    #[must_use]
+    pub const fn from_result(result: &CollapseResultInfo) -> Self {
         Self {
             qubit_count: result.collapsed_qubits,
             execution_mode: result.execution_mode,
@@ -1406,15 +1411,12 @@ fn arithmetic_error(message: &'static str) -> MemoryError {
     MemoryError::arithmetic_overflow(message)
 }
 
-fn validate_probability(
-    probability: f64,
-    field: &'static str,
-) -> CollapseResult<()> {
+fn validate_probability(probability: f64, field: &'static str) -> CollapseResult<()> {
     if !probability.is_finite() {
         return Err(collapse_error(field));
     }
 
-    if probability < 0.0 || probability > 1.0 {
+    if !(0.0..=1.0).contains(&probability) {
         return Err(collapse_error(
             "probability must be within the closed interval [0, 1]",
         ));
@@ -1424,10 +1426,7 @@ fn validate_probability(
 }
 
 fn validate_tolerance(tolerance: f64) -> CollapseResult<()> {
-    if !tolerance.is_finite()
-        || tolerance < 0.0
-        || tolerance > 1.0
-    {
+    if !tolerance.is_finite() || !(0.0..=1.0).contains(&tolerance) {
         return Err(collapse_error(
             "collapse tolerance must be finite and within [0, 1]",
         ));
@@ -1478,54 +1477,33 @@ mod tests {
 
     #[test]
     fn projection_factor_is_correct() {
-        let factor = projection_normalization_factor(0.25)
-            .expect("valid probability");
+        let factor = projection_normalization_factor(0.25).expect("valid probability");
 
         assert!((factor - 2.0).abs() < 1.0e-12);
     }
 
     #[test]
     fn zero_probability_projection_is_rejected() {
-        assert!(
-            projection_normalization_factor(0.0).is_err()
-        );
+        assert!(projection_normalization_factor(0.0).is_err());
     }
 
     #[test]
     fn invalid_probability_is_rejected() {
-        assert!(
-            validate_post_collapse_probability(-0.1).is_err()
-        );
+        assert!(validate_post_collapse_probability(-0.1).is_err());
 
-        assert!(
-            validate_post_collapse_probability(1.1).is_err()
-        );
+        assert!(validate_post_collapse_probability(1.1).is_err());
 
-        assert!(
-            validate_post_collapse_probability(f64::NAN).is_err()
-        );
+        assert!(validate_post_collapse_probability(f64::NAN).is_err());
     }
 
     #[test]
     fn probability_distribution_is_validated() {
-        assert!(
-            validate_probability_distribution(
-                &[0.25, 0.25, 0.25, 0.25],
-                1.0e-12,
-            )
-            .is_ok()
-        );
+        assert!(validate_probability_distribution(&[0.25, 0.25, 0.25, 0.25], 1.0e-12,).is_ok());
     }
 
     #[test]
     fn invalid_probability_distribution_is_rejected() {
-        assert!(
-            validate_probability_distribution(
-                &[0.25, 0.25, 0.25],
-                1.0e-12,
-            )
-            .is_err()
-        );
+        assert!(validate_probability_distribution(&[0.25, 0.25, 0.25], 1.0e-12,).is_err());
     }
 
     #[test]
@@ -1534,14 +1512,8 @@ mod tests {
 
         let request = CollapseRequest::new(
             vec![
-                QubitOutcome::new(
-                    qubit,
-                    MeasurementOutcome::zero(),
-                ),
-                QubitOutcome::new(
-                    qubit,
-                    MeasurementOutcome::one(),
-                ),
+                QubitOutcome::new(qubit, MeasurementOutcome::zero()),
+                QubitOutcome::new(qubit, MeasurementOutcome::one()),
             ],
             MeasurementObservable::default(),
         );
@@ -1555,21 +1527,11 @@ mod tests {
         let q1 = QubitId::new(1);
 
         let outcomes = vec![
-            QubitOutcome::new(
-                q0,
-                MeasurementOutcome::one(),
-            ),
-            QubitOutcome::new(
-                q1,
-                MeasurementOutcome::zero(),
-            ),
+            QubitOutcome::new(q0, MeasurementOutcome::one()),
+            QubitOutcome::new(q1, MeasurementOutcome::zero()),
         ];
 
-        assert_eq!(
-            encode_outcomes(&outcomes)
-                .expect("valid outcomes"),
-            1
-        );
+        assert_eq!(encode_outcomes(&outcomes).expect("valid outcomes"), 1);
     }
 
     #[test]
@@ -1578,19 +1540,12 @@ mod tests {
         let q1 = QubitId::new(1);
 
         let outcomes = vec![
-            QubitOutcome::new(
-                q0,
-                MeasurementOutcome::one(),
-            ),
-            QubitOutcome::new(
-                q1,
-                MeasurementOutcome::zero(),
-            ),
+            QubitOutcome::new(q0, MeasurementOutcome::one()),
+            QubitOutcome::new(q1, MeasurementOutcome::zero()),
         ];
 
         assert_eq!(
-            encode_outcomes_binary(&outcomes)
-                .expect("valid outcomes"),
+            encode_outcomes_binary(&outcomes).expect("valid outcomes"),
             "10"
         );
     }
@@ -1598,45 +1553,32 @@ mod tests {
     #[test]
     fn qpu_request_is_not_rejected_at_construction() {
         let request = CollapseRequest::new(
-            vec![
-                QubitOutcome::new(
-                    QubitId::new(0),
-                    MeasurementOutcome::zero(),
-                ),
-            ],
+            vec![QubitOutcome::new(
+                QubitId::new(0),
+                MeasurementOutcome::zero(),
+            )],
             MeasurementObservable::default(),
         )
         .expect("valid request")
-        .with_execution_domain(
-            StateExecutionDomain::Qpu,
-        );
+        .with_execution_domain(StateExecutionDomain::Qpu);
 
         assert!(request.targets_qpu());
     }
 
     #[test]
     fn capability_set_is_composable() {
-        let capabilities = CollapseCapabilities::LOCAL_COLLAPSE
-            .with(CollapseCapabilities::MULTI_QUBIT);
+        let capabilities =
+            CollapseCapabilities::LOCAL_COLLAPSE.with(CollapseCapabilities::MULTI_QUBIT);
 
-        assert!(
-            capabilities.supports_local_collapse()
-        );
+        assert!(capabilities.supports_local_collapse());
 
-        assert!(
-            capabilities.contains(
-                CollapseCapabilities::MULTI_QUBIT
-            )
-        );
+        assert!(capabilities.contains(CollapseCapabilities::MULTI_QUBIT));
     }
 
     #[test]
     fn audit_identifies_provider_managed_execution() {
-        let result = CollapseResultInfo::new(
-            CollapseExecutionMode::ProviderManaged,
-            1,
-        )
-        .expect("valid result");
+        let result = CollapseResultInfo::new(CollapseExecutionMode::ProviderManaged, 1)
+            .expect("valid result");
 
         let audit = CollapseAudit::from_result(&result);
 
@@ -1646,11 +1588,8 @@ mod tests {
 
     #[test]
     fn audit_identifies_local_execution() {
-        let result = CollapseResultInfo::new(
-            CollapseExecutionMode::Local,
-            1,
-        )
-        .expect("valid result");
+        let result =
+            CollapseResultInfo::new(CollapseExecutionMode::Local, 1).expect("valid result");
 
         let audit = CollapseAudit::from_result(&result);
 

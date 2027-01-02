@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,29 +92,20 @@ use std::error::Error;
 use std::fmt;
 
 use crate::backend::compatibility::{
-    CompatibilityEvaluator,
-    CompatibilityIssue,
-    CompatibilityReport,
-    CompatibilityRequest,
-    CompatibilitySeverity,
-    CompatibilityStatus,
-    TargetCapabilityProfile,
+    CompatibilityEvaluator, CompatibilityIssue, CompatibilityReport, CompatibilityRequest,
+    CompatibilitySeverity, CompatibilityStatus, TargetCapabilityProfile,
 };
 
 use crate::backend::registry::BackendDescriptor;
 
-use crate::compiler::backends::selection::{
-    BackendEligibility,
-    BackendEligibilityEvaluator,
-};
+use crate::compiler::backends::selection::{BackendEligibility, BackendEligibilityEvaluator};
 
 // ============================================================================
 // MODULE IDENTITY
 // ============================================================================
 
 /// Stable architectural identity of this module.
-pub const BACKEND_COMPATIBILITY_MODULE_NAME: &str =
-    "zamani.compiler.backends.compatibility";
+pub const BACKEND_COMPATIBILITY_MODULE_NAME: &str = "zamani.compiler.backends.compatibility";
 
 /// Public API version of this adapter.
 pub const BACKEND_COMPATIBILITY_API_VERSION: u16 = 1;
@@ -165,25 +155,16 @@ pub enum BackendCompatibilityError {
 }
 
 impl fmt::Display for BackendCompatibilityError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBackendIdentifier {
-                backend_id,
-                reason,
-            } => {
+            Self::InvalidBackendIdentifier { backend_id, reason } => {
                 write!(
                     formatter,
                     "Invalid backend identifier `{backend_id}`: {reason}"
                 )
             }
 
-            Self::InvalidProfileBinding {
-                backend_id,
-                reason,
-            } => {
+            Self::InvalidProfileBinding { backend_id, reason } => {
                 write!(
                     formatter,
                     "Invalid compatibility profile binding for \
@@ -203,10 +184,7 @@ impl fmt::Display for BackendCompatibilityError {
                 )
             }
 
-            Self::ProviderFailure {
-                backend_id,
-                reason,
-            } => {
+            Self::ProviderFailure { backend_id, reason } => {
                 write!(
                     formatter,
                     "Failed to obtain compatibility profile \
@@ -230,34 +208,26 @@ impl Error for BackendCompatibilityError {}
 ///
 /// This function validates independently supplied identifiers without
 /// imposing an arbitrary maximum identifier length.
-fn validate_backend_identifier(
-    backend_id: &str,
-) -> Result<(), BackendCompatibilityError> {
+fn validate_backend_identifier(backend_id: &str) -> Result<(), BackendCompatibilityError> {
     if backend_id.trim().is_empty() {
-        return Err(
-            BackendCompatibilityError::InvalidBackendIdentifier {
-                backend_id: backend_id.to_owned(),
-                reason: "identifier must not be empty".to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidBackendIdentifier {
+            backend_id: backend_id.to_owned(),
+            reason: "identifier must not be empty".to_owned(),
+        });
     }
 
     if backend_id.chars().any(char::is_control) {
-        return Err(
-            BackendCompatibilityError::InvalidBackendIdentifier {
-                backend_id: backend_id.to_owned(),
-                reason: "identifier contains control characters".to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidBackendIdentifier {
+            backend_id: backend_id.to_owned(),
+            reason: "identifier contains control characters".to_owned(),
+        });
     }
 
     if backend_id.trim() != backend_id {
-        return Err(
-            BackendCompatibilityError::InvalidBackendIdentifier {
-                backend_id: backend_id.to_owned(),
-                reason: "identifier contains surrounding whitespace".to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidBackendIdentifier {
+            backend_id: backend_id.to_owned(),
+            reason: "identifier contains surrounding whitespace".to_owned(),
+        });
     }
 
     Ok(())
@@ -273,32 +243,24 @@ fn validate_target_identity(
     target_id: &str,
 ) -> Result<(), BackendCompatibilityError> {
     if target_id.trim().is_empty() {
-        return Err(
-            BackendCompatibilityError::InvalidProfileBinding {
-                backend_id: backend_id.to_owned(),
-                reason: "target identifier must not be empty".to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidProfileBinding {
+            backend_id: backend_id.to_owned(),
+            reason: "target identifier must not be empty".to_owned(),
+        });
     }
 
     if target_id.chars().any(char::is_control) {
-        return Err(
-            BackendCompatibilityError::InvalidProfileBinding {
-                backend_id: backend_id.to_owned(),
-                reason: "target identifier contains control characters"
-                    .to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidProfileBinding {
+            backend_id: backend_id.to_owned(),
+            reason: "target identifier contains control characters".to_owned(),
+        });
     }
 
     if target_id.trim() != target_id {
-        return Err(
-            BackendCompatibilityError::InvalidProfileBinding {
-                backend_id: backend_id.to_owned(),
-                reason: "target identifier contains surrounding whitespace"
-                    .to_owned(),
-            },
-        );
+        return Err(BackendCompatibilityError::InvalidProfileBinding {
+            backend_id: backend_id.to_owned(),
+            reason: "target identifier contains surrounding whitespace".to_owned(),
+        });
     }
 
     Ok(())
@@ -341,10 +303,7 @@ impl BackendCompatibilityBinding {
 
         validate_backend_identifier(&backend_id)?;
 
-        validate_target_identity(
-            &backend_id,
-            &profile.target_id,
-        )?;
+        validate_target_identity(&backend_id, &profile.target_id)?;
 
         Ok(Self {
             backend_id,
@@ -394,20 +353,15 @@ impl BackendCompatibilityBinding {
         validate_backend_identifier(&backend.id)?;
 
         if self.backend_id != backend.id {
-            return Err(
-                BackendCompatibilityError::BackendIdentityMismatch {
-                    requested_backend_id: backend.id.clone(),
-                    profile_backend_id: self.backend_id.clone(),
-                },
-            );
+            return Err(BackendCompatibilityError::BackendIdentityMismatch {
+                requested_backend_id: backend.id.clone(),
+                profile_backend_id: self.backend_id.clone(),
+            });
         }
 
         validate_backend_identifier(&self.backend_id)?;
 
-        validate_target_identity(
-            &self.backend_id,
-            &self.profile.target_id,
-        )
+        validate_target_identity(&self.backend_id, &self.profile.target_id)
     }
 }
 
@@ -452,10 +406,7 @@ pub trait BackendCompatibilityProfileProvider: Send + Sync {
     fn profile_for(
         &self,
         backend: &BackendDescriptor,
-    ) -> Result<
-        Option<BackendCompatibilityBinding>,
-        String,
-    >;
+    ) -> Result<Option<BackendCompatibilityBinding>, String>;
 }
 
 /// Allow compatible closures to act as profile providers.
@@ -463,21 +414,12 @@ pub trait BackendCompatibilityProfileProvider: Send + Sync {
 /// This avoids introducing another provider registry.
 impl<F> BackendCompatibilityProfileProvider for F
 where
-    F: Fn(
-            &BackendDescriptor,
-        ) -> Result<
-            Option<BackendCompatibilityBinding>,
-            String,
-        > + Send
-        + Sync,
+    F: Fn(&BackendDescriptor) -> Result<Option<BackendCompatibilityBinding>, String> + Send + Sync,
 {
     fn profile_for(
         &self,
         backend: &BackendDescriptor,
-    ) -> Result<
-        Option<BackendCompatibilityBinding>,
-        String,
-    > {
+    ) -> Result<Option<BackendCompatibilityBinding>, String> {
         self(backend)
     }
 }
@@ -504,10 +446,7 @@ pub struct BackendCompatibilityEvaluation {
 
 impl BackendCompatibilityEvaluation {
     /// Construct an unknown compatibility result.
-    fn unknown(
-        backend_id: String,
-        reason: impl Into<String>,
-    ) -> Self {
+    fn unknown(backend_id: String, reason: impl Into<String>) -> Self {
         Self {
             backend_id,
             target_id: None,
@@ -519,56 +458,45 @@ impl BackendCompatibilityEvaluation {
     }
 
     /// Adapt the authoritative compatibility report.
-    fn from_report(
-        backend_id: String,
-        report: CompatibilityReport,
-    ) -> Self {
+    fn from_report(backend_id: String, report: CompatibilityReport) -> Self {
         let target_id = Some(report.target_id.clone());
 
         let summary = summarize_issues(&report);
 
         let eligibility = match report.status {
-            CompatibilityStatus::Compatible => {
-                BackendEligibility::Compatible {
-                    rank: 0,
-                    explanation: format!(
-                        "Backend `{backend_id}` is compatible with \
+            CompatibilityStatus::Compatible => BackendEligibility::Compatible {
+                rank: 0,
+                explanation: format!(
+                    "Backend `{backend_id}` is compatible with \
                          target `{}`.",
-                        report.target_id
-                    ),
-                }
-            }
+                    report.target_id
+                ),
+            },
 
-            CompatibilityStatus::CompatibleWithWarnings => {
-                BackendEligibility::Compatible {
-                    rank: 0,
-                    explanation: format!(
-                        "Backend `{backend_id}` is compatible with \
+            CompatibilityStatus::CompatibleWithWarnings => BackendEligibility::Compatible {
+                rank: 0,
+                explanation: format!(
+                    "Backend `{backend_id}` is compatible with \
                          target `{}`, with warnings: {summary}",
-                        report.target_id
-                    ),
-                }
-            }
+                    report.target_id
+                ),
+            },
 
-            CompatibilityStatus::Indeterminate => {
-                BackendEligibility::Unknown {
-                    reason: format!(
-                        "Compatibility for backend `{backend_id}` \
+            CompatibilityStatus::Indeterminate => BackendEligibility::Unknown {
+                reason: format!(
+                    "Compatibility for backend `{backend_id}` \
                          and target `{}` is indeterminate: {summary}",
-                        report.target_id
-                    ),
-                }
-            }
+                    report.target_id
+                ),
+            },
 
-            CompatibilityStatus::Incompatible => {
-                BackendEligibility::Incompatible {
-                    reason: format!(
-                        "Backend `{backend_id}` cannot satisfy \
+            CompatibilityStatus::Incompatible => BackendEligibility::Incompatible {
+                reason: format!(
+                    "Backend `{backend_id}` cannot satisfy \
                          the requirements of target `{}`: {summary}",
-                        report.target_id
-                    ),
-                }
-            }
+                    report.target_id
+                ),
+            },
         };
 
         Self {
@@ -614,10 +542,7 @@ impl BackendCompatibilityEvaluation {
     /// Warning-bearing compatible results are included.
     #[must_use]
     pub fn is_compatible(&self) -> bool {
-        matches!(
-            self.eligibility,
-            BackendEligibility::Compatible { .. }
-        )
+        matches!(self.eligibility, BackendEligibility::Compatible { .. })
     }
 
     /// Whether compatibility was established without warnings.
@@ -625,39 +550,30 @@ impl BackendCompatibilityEvaluation {
     pub fn is_fully_compatible(&self) -> bool {
         self.report
             .as_ref()
-            .is_some_and(|report| {
-                report.status == CompatibilityStatus::Compatible
-            })
+            .is_some_and(|report| report.status == CompatibilityStatus::Compatible)
     }
 
     /// Whether the canonical report contains warnings.
     #[must_use]
     pub fn has_warnings(&self) -> bool {
-        self.report
-            .as_ref()
-            .is_some_and(|report| {
-                report.issues.iter().any(|issue| {
-                    issue.severity == CompatibilitySeverity::Warning
-                })
-            })
+        self.report.as_ref().is_some_and(|report| {
+            report
+                .issues
+                .iter()
+                .any(|issue| issue.severity == CompatibilitySeverity::Warning)
+        })
     }
 
     /// Whether compatibility remains unknown.
     #[must_use]
     pub fn is_indeterminate(&self) -> bool {
-        matches!(
-            self.eligibility,
-            BackendEligibility::Unknown { .. }
-        )
+        matches!(self.eligibility, BackendEligibility::Unknown { .. })
     }
 
     /// Whether compatibility has been explicitly rejected.
     #[must_use]
     pub fn is_incompatible(&self) -> bool {
-        matches!(
-            self.eligibility,
-            BackendEligibility::Incompatible { .. }
-        )
+        matches!(self.eligibility, BackendEligibility::Incompatible { .. })
     }
 }
 
@@ -685,9 +601,7 @@ fn summarize_issues(report: &CompatibilityReport) -> String {
                 "compatibility was established with warnings".to_owned()
             }
 
-            CompatibilityStatus::Compatible => {
-                "no compatibility issues were reported".to_owned()
-            }
+            CompatibilityStatus::Compatible => "no compatibility issues were reported".to_owned(),
         };
     }
 
@@ -771,61 +685,44 @@ impl<'a> BackendCompatibilityEvaluator<'a> {
     pub fn evaluate_detailed(
         &self,
         backend: &BackendDescriptor,
-    ) -> Result<
-        BackendCompatibilityEvaluation,
-        BackendCompatibilityError,
-    > {
+    ) -> Result<BackendCompatibilityEvaluation, BackendCompatibilityError> {
         validate_backend_identifier(&backend.id)?;
 
         // Empty requirements are not evidence of compatibility.
-        if self.request.capabilities.is_empty()
-            && self.request.resources.is_empty()
-        {
-            return Ok(
-                BackendCompatibilityEvaluation::unknown(
-                    backend.id.clone(),
-                    "No capability or resource requirements were supplied; \
+        if self.request.capabilities.is_empty() && self.request.resources.is_empty() {
+            return Ok(BackendCompatibilityEvaluation::unknown(
+                backend.id.clone(),
+                "No capability or resource requirements were supplied; \
                      backend compatibility has not been established.",
-                ),
-            );
+            ));
         }
 
         // Retrieve an explicit backend-to-target association.
-        let binding = self
-            .provider
-            .profile_for(backend)
-            .map_err(|reason| {
-                BackendCompatibilityError::ProviderFailure {
-                    backend_id: backend.id.clone(),
-                    reason,
-                }
-            })?;
+        let binding = self.provider.profile_for(backend).map_err(|reason| {
+            BackendCompatibilityError::ProviderFailure {
+                backend_id: backend.id.clone(),
+                reason,
+            }
+        })?;
 
         let Some(binding) = binding else {
-            return Ok(
-                BackendCompatibilityEvaluation::unknown(
-                    backend.id.clone(),
-                    "No authoritative target compatibility profile \
+            return Ok(BackendCompatibilityEvaluation::unknown(
+                backend.id.clone(),
+                "No authoritative target compatibility profile \
                      is available for this backend.",
-                ),
-            );
+            ));
         };
 
         // Never combine evidence belonging to different backends.
         binding.validate_for(backend)?;
 
         // The canonical evaluator is the sole compatibility authority.
-        let report = self.evaluator.evaluate(
-            &self.request,
-            binding.profile(),
-        );
+        let report = self.evaluator.evaluate(&self.request, binding.profile());
 
-        Ok(
-            BackendCompatibilityEvaluation::from_report(
-                backend.id.clone(),
-                report,
-            ),
-        )
+        Ok(BackendCompatibilityEvaluation::from_report(
+            backend.id.clone(),
+            report,
+        ))
     }
 }
 
@@ -845,10 +742,7 @@ impl BackendEligibilityEvaluator for BackendCompatibilityEvaluator<'_> {
     /// already compatible and feasible candidates.
     ///
     /// Unknown and incompatible results are never eligible.
-    fn evaluate(
-        &self,
-        backend: &BackendDescriptor,
-    ) -> Result<BackendEligibility, String> {
+    fn evaluate(&self, backend: &BackendDescriptor) -> Result<BackendEligibility, String> {
         self.evaluate_detailed(backend)
             .map(|evaluation| evaluation.eligibility)
             .map_err(|error| error.to_string())
@@ -864,15 +758,8 @@ mod tests {
     use super::*;
 
     use crate::backend::compatibility::{
-        CapabilityId,
-        CapabilityRequirement,
-        CapabilitySupport,
-        CompatibilityPolicy,
-        DecimalInteger,
-        RequirementStrength,
-        ResourceAvailability,
-        ResourceId,
-        ResourceRequirement,
+        CapabilityId, CapabilityRequirement, CapabilitySupport, CompatibilityPolicy,
+        DecimalInteger, RequirementStrength, ResourceAvailability, ResourceId, ResourceRequirement,
         SupportLevel,
     };
 
@@ -883,21 +770,16 @@ mod tests {
     }
 
     fn profile(target_id: &str) -> TargetCapabilityProfile {
-        TargetCapabilityProfile::new(target_id)
-            .expect("valid target profile")
+        TargetCapabilityProfile::new(target_id).expect("valid target profile")
     }
 
-    fn supported_profile(
-        target_id: &str,
-        capability: &str,
-    ) -> TargetCapabilityProfile {
+    fn supported_profile(target_id: &str, capability: &str) -> TargetCapabilityProfile {
         let mut profile = profile(target_id);
 
         profile
             .declare_capability(
                 CapabilitySupport::new(
-                    CapabilityId::new(capability)
-                        .expect("valid capability"),
+                    CapabilityId::new(capability).expect("valid capability"),
                     SupportLevel::Supported,
                 )
                 .with_evidence("verified test evidence"),
@@ -909,21 +791,13 @@ mod tests {
 
     #[derive(Clone, Default)]
     struct TestProvider {
-        bindings: BTreeMap<
-            String,
-            BackendCompatibilityBinding,
-        >,
+        bindings: BTreeMap<String, BackendCompatibilityBinding>,
     }
 
     impl TestProvider {
-        fn insert(
-            &mut self,
-            binding: BackendCompatibilityBinding,
-        ) {
-            self.bindings.insert(
-                binding.backend_id().to_owned(),
-                binding,
-            );
+        fn insert(&mut self, binding: BackendCompatibilityBinding) {
+            self.bindings
+                .insert(binding.backend_id().to_owned(), binding);
         }
     }
 
@@ -931,24 +805,16 @@ mod tests {
         fn profile_for(
             &self,
             backend: &BackendDescriptor,
-        ) -> Result<
-            Option<BackendCompatibilityBinding>,
-            String,
-        > {
+        ) -> Result<Option<BackendCompatibilityBinding>, String> {
             Ok(self.bindings.get(&backend.id).cloned())
         }
     }
 
-    fn required_capability(
-        name: &str,
-    ) -> CompatibilityRequest {
-        CompatibilityRequest::new().with_capability(
-            CapabilityRequirement::new(
-                CapabilityId::new(name)
-                    .expect("valid capability"),
-                RequirementStrength::Required,
-            ),
-        )
+    fn required_capability(name: &str) -> CompatibilityRequest {
+        CompatibilityRequest::new().with_capability(CapabilityRequirement::new(
+            CapabilityId::new(name).expect("valid capability"),
+            RequirementStrength::Required,
+        ))
     }
 
     fn evaluator<'a>(
@@ -973,11 +839,9 @@ mod tests {
 
     #[test]
     fn backend_and_target_ids_are_independent() {
-        let binding = BackendCompatibilityBinding::new(
-            "backend.native",
-            profile("target.cpu.variant"),
-        )
-        .expect("valid binding");
+        let binding =
+            BackendCompatibilityBinding::new("backend.native", profile("target.cpu.variant"))
+                .expect("valid binding");
 
         assert_eq!(binding.backend_id(), "backend.native");
         assert_eq!(binding.target_id(), "target.cpu.variant");
@@ -985,43 +849,30 @@ mod tests {
 
     #[test]
     fn empty_backend_identifier_is_rejected() {
-        assert!(
-            validate_backend_identifier("").is_err()
-        );
+        assert!(validate_backend_identifier("").is_err());
     }
 
     #[test]
     fn whitespace_backend_identifier_is_rejected() {
-        assert!(
-            validate_backend_identifier(" backend.example").is_err()
-        );
+        assert!(validate_backend_identifier(" backend.example").is_err());
     }
 
     #[test]
     fn control_characters_are_rejected() {
-        assert!(
-            validate_backend_identifier("backend\nexample").is_err()
-        );
+        assert!(validate_backend_identifier("backend\nexample").is_err());
     }
 
     #[test]
     fn empty_target_identifier_is_rejected() {
-        assert!(
-            validate_target_identity("backend.example", "").is_err()
-        );
+        assert!(validate_target_identity("backend.example", "").is_err());
     }
 
     #[test]
     fn binding_rejects_wrong_backend() {
-        let binding = BackendCompatibilityBinding::new(
-            "backend.first",
-            profile("target.example"),
-        )
-        .expect("valid binding");
+        let binding = BackendCompatibilityBinding::new("backend.first", profile("target.example"))
+            .expect("valid binding");
 
-        let result = binding.validate_for(
-            &backend("backend.second"),
-        );
+        let result = binding.validate_for(&backend("backend.second"));
 
         assert!(matches!(
             result,
@@ -1033,10 +884,7 @@ mod tests {
     fn missing_profile_is_unknown() {
         let provider = TestProvider::default();
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("cpu.integer"),
-        );
+        let evaluator = evaluator(&provider, required_capability("cpu.integer"));
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))
@@ -1051,10 +899,7 @@ mod tests {
     fn empty_requirements_are_unknown() {
         let provider = TestProvider::default();
 
-        let evaluator = evaluator(
-            &provider,
-            CompatibilityRequest::new(),
-        );
+        let evaluator = evaluator(&provider, CompatibilityRequest::new());
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))
@@ -1071,18 +916,12 @@ mod tests {
         provider.insert(
             BackendCompatibilityBinding::new(
                 "backend.example",
-                supported_profile(
-                    "target.example",
-                    "quantum.measurement",
-                ),
+                supported_profile("target.example", "quantum.measurement"),
             )
             .expect("valid binding"),
         );
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("quantum.measurement"),
-        );
+        let evaluator = evaluator(&provider, required_capability("quantum.measurement"));
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))
@@ -1099,29 +938,19 @@ mod tests {
         let mut target = profile("target.example");
 
         target
-            .declare_capability(
-                CapabilitySupport::new(
-                    CapabilityId::new("quantum.measurement")
-                        .expect("valid capability"),
-                    SupportLevel::Unsupported,
-                ),
-            )
+            .declare_capability(CapabilitySupport::new(
+                CapabilityId::new("quantum.measurement").expect("valid capability"),
+                SupportLevel::Unsupported,
+            ))
             .expect("declaration succeeds");
 
         let mut provider = TestProvider::default();
 
         provider.insert(
-            BackendCompatibilityBinding::new(
-                "backend.example",
-                target,
-            )
-            .expect("valid binding"),
+            BackendCompatibilityBinding::new("backend.example", target).expect("valid binding"),
         );
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("quantum.measurement"),
-        );
+        let evaluator = evaluator(&provider, required_capability("quantum.measurement"));
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))
@@ -1136,29 +965,19 @@ mod tests {
         let mut target = profile("target.example");
 
         target
-            .declare_capability(
-                CapabilitySupport::new(
-                    CapabilityId::new("quantum.measurement")
-                        .expect("valid capability"),
-                    SupportLevel::Partial,
-                ),
-            )
+            .declare_capability(CapabilitySupport::new(
+                CapabilityId::new("quantum.measurement").expect("valid capability"),
+                SupportLevel::Partial,
+            ))
             .expect("declaration succeeds");
 
         let mut provider = TestProvider::default();
 
         provider.insert(
-            BackendCompatibilityBinding::new(
-                "backend.example",
-                target,
-            )
-            .expect("valid binding"),
+            BackendCompatibilityBinding::new("backend.example", target).expect("valid binding"),
         );
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("quantum.measurement"),
-        );
+        let evaluator = evaluator(&provider, required_capability("quantum.measurement"));
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))
@@ -1172,29 +991,19 @@ mod tests {
         let mut target = profile("target.example");
 
         target
-            .declare_capability(
-                CapabilitySupport::new(
-                    CapabilityId::new("quantum.measurement")
-                        .expect("valid capability"),
-                    SupportLevel::Experimental,
-                ),
-            )
+            .declare_capability(CapabilitySupport::new(
+                CapabilityId::new("quantum.measurement").expect("valid capability"),
+                SupportLevel::Experimental,
+            ))
             .expect("declaration succeeds");
 
         let mut provider = TestProvider::default();
 
         provider.insert(
-            BackendCompatibilityBinding::new(
-                "backend.example",
-                target,
-            )
-            .expect("valid binding"),
+            BackendCompatibilityBinding::new("backend.example", target).expect("valid binding"),
         );
 
-        let strict = evaluator(
-            &provider,
-            required_capability("quantum.measurement"),
-        );
+        let strict = evaluator(&provider, required_capability("quantum.measurement"));
 
         let strict_result = strict
             .evaluate_detailed(&backend("backend.example"))
@@ -1203,15 +1012,11 @@ mod tests {
         assert!(strict_result.is_incompatible());
 
         let permissive_request =
-            required_capability("quantum.measurement")
-                .with_policy(CompatibilityPolicy {
-                    allow_experimental_for_hard_requirements: true,
-                });
+            required_capability("quantum.measurement").with_policy(CompatibilityPolicy {
+                allow_experimental_for_hard_requirements: true,
+            });
 
-        let permissive = evaluator(
-            &provider,
-            permissive_request,
-        );
+        let permissive = evaluator(&provider, permissive_request);
 
         let permissive_result = permissive
             .evaluate_detailed(&backend("backend.example"))
@@ -1225,15 +1030,12 @@ mod tests {
     fn resource_quantities_are_not_limited_to_u64() {
         let mut target = profile("target.example");
 
-        let capacity = DecimalInteger::new(
-            "100000000000000000000000000000000000000000000000000",
-        )
-        .expect("valid arbitrary-length quantity");
+        let capacity = DecimalInteger::new("100000000000000000000000000000000000000000000000000")
+            .expect("valid arbitrary-length quantity");
 
         target
             .declare_resource(
-                ResourceId::new("memory.bytes")
-                    .expect("valid resource"),
+                ResourceId::new("memory.bytes").expect("valid resource"),
                 ResourceAvailability::known(capacity),
             )
             .expect("resource declaration succeeds");
@@ -1241,24 +1043,14 @@ mod tests {
         let mut provider = TestProvider::default();
 
         provider.insert(
-            BackendCompatibilityBinding::new(
-                "backend.example",
-                target,
-            )
-            .expect("valid binding"),
+            BackendCompatibilityBinding::new("backend.example", target).expect("valid binding"),
         );
 
-        let request = CompatibilityRequest::new()
-            .with_resource(
-                ResourceRequirement::required(
-                    ResourceId::new("memory.bytes")
-                        .expect("valid resource"),
-                    DecimalInteger::new(
-                        "99999999999999999999999999999999999999999999999",
-                    )
-                    .expect("valid quantity"),
-                ),
-            );
+        let request = CompatibilityRequest::new().with_resource(ResourceRequirement::required(
+            ResourceId::new("memory.bytes").expect("valid resource"),
+            DecimalInteger::new("99999999999999999999999999999999999999999999999")
+                .expect("valid quantity"),
+        ));
 
         let evaluator = evaluator(&provider, request);
 
@@ -1273,19 +1065,12 @@ mod tests {
     fn provider_failure_is_not_silent_success() {
         let provider = |_backend: &BackendDescriptor| {
             Err("target discovery failed".to_owned())
-                as Result<
-                    Option<BackendCompatibilityBinding>,
-                    String,
-                >
+                as Result<Option<BackendCompatibilityBinding>, String>
         };
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("cpu.integer"),
-        );
+        let evaluator = evaluator(&provider, required_capability("cpu.integer"));
 
-        let result = evaluator
-            .evaluate_detailed(&backend("backend.example"));
+        let result = evaluator.evaluate_detailed(&backend("backend.example"));
 
         assert!(matches!(
             result,
@@ -1297,21 +1082,12 @@ mod tests {
     fn selection_adapter_preserves_unknown_status() {
         let provider = TestProvider::default();
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("cpu.integer"),
-        );
+        let evaluator = evaluator(&provider, required_capability("cpu.integer"));
 
-        let result = BackendEligibilityEvaluator::evaluate(
-            &evaluator,
-            &backend("backend.example"),
-        )
-        .expect("evaluation succeeds");
+        let result = BackendEligibilityEvaluator::evaluate(&evaluator, &backend("backend.example"))
+            .expect("evaluation succeeds");
 
-        assert!(matches!(
-            result,
-            BackendEligibility::Unknown { .. }
-        ));
+        assert!(matches!(result, BackendEligibility::Unknown { .. }));
     }
 
     #[test]
@@ -1321,18 +1097,12 @@ mod tests {
         provider.insert(
             BackendCompatibilityBinding::new(
                 "backend.example",
-                supported_profile(
-                    "target.example",
-                    "cpu.integer",
-                ),
+                supported_profile("target.example", "cpu.integer"),
             )
             .expect("valid binding"),
         );
 
-        let evaluator = evaluator(
-            &provider,
-            required_capability("cpu.integer"),
-        );
+        let evaluator = evaluator(&provider, required_capability("cpu.integer"));
 
         let result = evaluator
             .evaluate_detailed(&backend("backend.example"))

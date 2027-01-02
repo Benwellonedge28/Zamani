@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -96,11 +95,9 @@
 //! - formatting, checking, tests, and clippy pass on the declared baseline;
 //! - interoperability and downstream layout consumers are tested.
 
-use crate::zuir::types::type_def::TypeDef;
-use crate::zuir::types::layout::{
-    LayoutError, LayoutPolicy, LayoutShape, LogicalLayout,
-};
 use crate::zuir::schema::types::QualifiedName;
+use crate::zuir::types::layout::{LayoutError, LayoutPolicy, LayoutShape, LogicalLayout};
+use crate::zuir::types::type_def::TypeDef;
 
 /// ZCIR-facing policy for describing canonical semantic types.
 ///
@@ -168,7 +165,7 @@ impl ClassicalTypeLayout {
     ///
     /// This name is not a physical symbol, address, or target type name.
     #[must_use]
-    pub fn type_name(&self) -> &QualifiedName {
+    pub const fn type_name(&self) -> &QualifiedName {
         &self.logical.type_name
     }
 
@@ -177,7 +174,7 @@ impl ClassicalTypeLayout {
     /// The result contains logical structure only. It does not guarantee
     /// a particular physical representation or target support.
     #[must_use]
-    pub fn shape(&self) -> &LayoutShape {
+    pub const fn shape(&self) -> &LayoutShape {
         &self.logical.shape
     }
 
@@ -186,7 +183,7 @@ impl ClassicalTypeLayout {
     /// This is useful when interoperating with existing ZUIR consumers
     /// without converting or copying the layout.
     #[must_use]
-    pub fn as_logical_layout(&self) -> &LogicalLayout {
+    pub const fn as_logical_layout(&self) -> &LogicalLayout {
         &self.logical
     }
 
@@ -223,8 +220,7 @@ impl From<ClassicalTypeLayout> for LogicalLayout {
 mod tests {
     use super::*;
     use crate::zuir::types::type_def::{
-        Dimension, IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind,
-        TypeRef,
+        Dimension, IntegerSignedness, IntegerWidth, SymbolicExpression, TypeKind, TypeRef,
     };
 
     fn name(value: &str) -> QualifiedName {
@@ -245,8 +241,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert_eq!(layout.type_name(), &name("classical::Integer"));
         assert!(matches!(
@@ -268,8 +263,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert!(matches!(
             layout.shape(),
@@ -292,8 +286,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert!(matches!(
             layout.shape(),
@@ -314,8 +307,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert!(matches!(
             layout.shape(),
@@ -338,8 +330,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert!(matches!(
             layout.shape(),
@@ -362,8 +353,7 @@ mod tests {
             },
         );
 
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         assert!(matches!(
             layout.shape(),
@@ -388,8 +378,7 @@ mod tests {
             max_inline_depth: Some(1),
         };
 
-        let result =
-            ClassicalTypeLayout::from_type_def_with_policy(&definition, &policy);
+        let result = ClassicalTypeLayout::from_type_def_with_policy(&definition, &policy);
 
         assert!(matches!(
             result,
@@ -412,16 +401,13 @@ mod tests {
             max_inline_depth: Some(8),
         };
 
-        assert!(
-            ClassicalTypeLayout::from_type_def_with_policy(&definition, &policy).is_ok()
-        );
+        assert!(ClassicalTypeLayout::from_type_def_with_policy(&definition, &policy).is_ok());
     }
 
     #[test]
     fn exposes_canonical_layout_without_copying() {
         let definition = definition("classical::Flag", TypeKind::Boolean);
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         let canonical: &LogicalLayout = layout.as_ref();
 
@@ -432,8 +418,7 @@ mod tests {
     #[test]
     fn conversion_back_to_zuir_is_lossless() {
         let definition = definition("classical::Flag", TypeKind::Boolean);
-        let layout =
-            ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
+        let layout = ClassicalTypeLayout::from_type_def(&definition).expect("logical layout");
 
         let canonical = layout.into_logical_layout();
 

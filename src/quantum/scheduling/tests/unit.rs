@@ -163,43 +163,21 @@
 
 use std::sync::Arc;
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-    QubitRef,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
 use crate::quantum::scheduling::config::{
-    DiagnosticPolicy,
-    FailurePolicy,
-    ParallelismPolicy,
-    PlanningDeadline,
-    ReproducibilityConfig,
-    SchedulingObjective,
-    SchedulingStrategy,
-    TimingMode,
-    TransformationPolicy,
-    VerificationPolicy,
+    DiagnosticPolicy, FailurePolicy, ParallelismPolicy, PlanningDeadline, ReproducibilityConfig,
+    SchedulingObjective, SchedulingStrategy, TimingMode, TransformationPolicy, VerificationPolicy,
 };
 
 use crate::quantum::scheduling::ir::operation::{
-    ClassicalDependencyId,
-    OperationClass,
-    OperationMetadata,
-    OperationProvenance,
-    OperandRole,
+    ClassicalDependencyId, OperandRole, OperationClass, OperationMetadata, OperationProvenance,
     QubitOperand,
 };
 
 use crate::quantum::scheduling::planners::planner::{
-    PlannerAlgorithmFamily,
-    PlannerCapabilities,
-    PlannerExecutionMode,
-    PlannerId,
-    PlannerMetadata,
-    PlannerVersion,
-    PLANNER_CONTRACT_VERSION,
-    PLANNER_ID_MAX_BYTES,
+    PlannerAlgorithmFamily, PlannerCapabilities, PlannerExecutionMode, PlannerId, PlannerMetadata,
+    PlannerVersion, PLANNER_CONTRACT_VERSION, PLANNER_ID_MAX_BYTES,
 };
 
 // ============================================================================
@@ -215,8 +193,7 @@ fn physical_qubit(index: usize) -> PhysicalQubitId {
 }
 
 fn planner_id(value: &str) -> PlannerId {
-    PlannerId::new(value)
-        .expect("test planner identifier must satisfy the public contract")
+    PlannerId::new(value).expect("test planner identifier must satisfy the public contract")
 }
 
 // ============================================================================
@@ -312,8 +289,7 @@ fn qubit_operand_defaults_to_data_role() {
 
 #[test]
 fn qubit_operand_preserves_explicit_role() {
-    let operand =
-        QubitOperand::with_role(logical_qubit(9), OperandRole::Ancilla);
+    let operand = QubitOperand::with_role(logical_qubit(9), OperandRole::Ancilla);
 
     assert_eq!(operand.qubit(), logical_qubit(9));
     assert_eq!(operand.role(), OperandRole::Ancilla);
@@ -469,24 +445,21 @@ fn operation_metadata_defaults_to_empty() {
 
 #[test]
 fn operation_metadata_preserves_name() {
-    let metadata =
-        OperationMetadata::new().with_name(Arc::<str>::from("operation"));
+    let metadata = OperationMetadata::new().with_name(Arc::<str>::from("operation"));
 
     assert_eq!(metadata.name(), Some("operation"));
 }
 
 #[test]
 fn operation_metadata_preserves_label() {
-    let metadata =
-        OperationMetadata::new().with_label(Arc::<str>::from("source"));
+    let metadata = OperationMetadata::new().with_label(Arc::<str>::from("source"));
 
     assert_eq!(metadata.label(), Some("source"));
 }
 
 #[test]
 fn operation_metadata_preserves_scheduling_class() {
-    let metadata = OperationMetadata::new()
-        .with_scheduling_class(Arc::<str>::from("critical"));
+    let metadata = OperationMetadata::new().with_scheduling_class(Arc::<str>::from("critical"));
 
     assert_eq!(metadata.scheduling_class(), Some("critical"));
 }
@@ -584,28 +557,16 @@ fn external_provenance_has_no_internal_operation_origin() {
 
 #[test]
 fn default_scheduling_strategy_is_list() {
-    assert_eq!(
-        SchedulingStrategy::default(),
-        SchedulingStrategy::List
-    );
+    assert_eq!(SchedulingStrategy::default(), SchedulingStrategy::List);
 }
 
 #[test]
 fn scheduling_strategies_have_stable_names() {
-    assert_eq!(
-        SchedulingStrategy::AsSoonAsPossible.to_string(),
-        "asap"
-    );
+    assert_eq!(SchedulingStrategy::AsSoonAsPossible.to_string(), "asap");
 
-    assert_eq!(
-        SchedulingStrategy::AsLateAsPossible.to_string(),
-        "alap"
-    );
+    assert_eq!(SchedulingStrategy::AsLateAsPossible.to_string(), "alap");
 
-    assert_eq!(
-        SchedulingStrategy::List.to_string(),
-        "list"
-    );
+    assert_eq!(SchedulingStrategy::List.to_string(), "list");
 
     assert_eq!(
         SchedulingStrategy::CriticalPath.to_string(),
@@ -617,15 +578,9 @@ fn scheduling_strategies_have_stable_names() {
         "resource-constrained"
     );
 
-    assert_eq!(
-        SchedulingStrategy::EventDriven.to_string(),
-        "event-driven"
-    );
+    assert_eq!(SchedulingStrategy::EventDriven.to_string(), "event-driven");
 
-    assert_eq!(
-        SchedulingStrategy::Adaptive.to_string(),
-        "adaptive"
-    );
+    assert_eq!(SchedulingStrategy::Adaptive.to_string(), "adaptive");
 }
 
 // ============================================================================
@@ -642,35 +597,17 @@ fn default_scheduling_objective_is_makespan() {
 
 #[test]
 fn scheduling_objective_names_are_stable() {
-    assert_eq!(
-        SchedulingObjective::Feasible.to_string(),
-        "feasible"
-    );
+    assert_eq!(SchedulingObjective::Feasible.to_string(), "feasible");
 
-    assert_eq!(
-        SchedulingObjective::Makespan.to_string(),
-        "makespan"
-    );
+    assert_eq!(SchedulingObjective::Makespan.to_string(), "makespan");
 
-    assert_eq!(
-        SchedulingObjective::Depth.to_string(),
-        "depth"
-    );
+    assert_eq!(SchedulingObjective::Depth.to_string(), "depth");
 
-    assert_eq!(
-        SchedulingObjective::IdleTime.to_string(),
-        "idle-time"
-    );
+    assert_eq!(SchedulingObjective::IdleTime.to_string(), "idle-time");
 
-    assert_eq!(
-        SchedulingObjective::Fidelity.to_string(),
-        "fidelity"
-    );
+    assert_eq!(SchedulingObjective::Fidelity.to_string(), "fidelity");
 
-    assert_eq!(
-        SchedulingObjective::Energy.to_string(),
-        "energy"
-    );
+    assert_eq!(SchedulingObjective::Energy.to_string(), "energy");
 
     assert_eq!(
         SchedulingObjective::MultiObjective.to_string(),
@@ -684,28 +621,16 @@ fn scheduling_objective_names_are_stable() {
 
 #[test]
 fn production_default_verification_is_strict() {
-    assert_eq!(
-        VerificationPolicy::default(),
-        VerificationPolicy::Strict
-    );
+    assert_eq!(VerificationPolicy::default(), VerificationPolicy::Strict);
 }
 
 #[test]
 fn verification_policies_are_distinct() {
-    assert_ne!(
-        VerificationPolicy::Disabled,
-        VerificationPolicy::Standard
-    );
+    assert_ne!(VerificationPolicy::Disabled, VerificationPolicy::Standard);
 
-    assert_ne!(
-        VerificationPolicy::Standard,
-        VerificationPolicy::Strict
-    );
+    assert_ne!(VerificationPolicy::Standard, VerificationPolicy::Strict);
 
-    assert_ne!(
-        VerificationPolicy::Strict,
-        VerificationPolicy::Exhaustive
-    );
+    assert_ne!(VerificationPolicy::Strict, VerificationPolicy::Exhaustive);
 }
 
 // ============================================================================
@@ -722,10 +647,7 @@ fn default_transformation_policy_is_timing_only() {
 
 #[test]
 fn transformation_policies_are_orderable() {
-    assert!(
-        TransformationPolicy::None
-            <= TransformationPolicy::TimingOnly
-    );
+    assert!(TransformationPolicy::None <= TransformationPolicy::TimingOnly);
 }
 
 // ============================================================================
@@ -734,18 +656,12 @@ fn transformation_policies_are_orderable() {
 
 #[test]
 fn default_failure_policy_is_fail_fast() {
-    assert_eq!(
-        FailurePolicy::default(),
-        FailurePolicy::FailFast
-    );
+    assert_eq!(FailurePolicy::default(), FailurePolicy::FailFast);
 }
 
 #[test]
 fn failure_policies_are_distinct() {
-    assert_ne!(
-        FailurePolicy::FailFast,
-        FailurePolicy::CollectDiagnostics
-    );
+    assert_ne!(FailurePolicy::FailFast, FailurePolicy::CollectDiagnostics);
 }
 
 // ============================================================================
@@ -754,28 +670,16 @@ fn failure_policies_are_distinct() {
 
 #[test]
 fn default_diagnostic_policy_is_basic() {
-    assert_eq!(
-        DiagnosticPolicy::default(),
-        DiagnosticPolicy::Basic
-    );
+    assert_eq!(DiagnosticPolicy::default(), DiagnosticPolicy::Basic);
 }
 
 #[test]
 fn diagnostic_policy_supports_increasing_detail_levels() {
-    assert!(
-        DiagnosticPolicy::Disabled
-            <= DiagnosticPolicy::Basic
-    );
+    assert!(DiagnosticPolicy::Disabled <= DiagnosticPolicy::Basic);
 
-    assert!(
-        DiagnosticPolicy::Basic
-            <= DiagnosticPolicy::Detailed
-    );
+    assert!(DiagnosticPolicy::Basic <= DiagnosticPolicy::Detailed);
 
-    assert!(
-        DiagnosticPolicy::Detailed
-            <= DiagnosticPolicy::DetailedAndProfiled
-    );
+    assert!(DiagnosticPolicy::Detailed <= DiagnosticPolicy::DetailedAndProfiled);
 }
 
 // ============================================================================
@@ -784,28 +688,16 @@ fn diagnostic_policy_supports_increasing_detail_levels() {
 
 #[test]
 fn default_timing_mode_resolves_from_target() {
-    assert_eq!(
-        TimingMode::default(),
-        TimingMode::ResolveFromTarget
-    );
+    assert_eq!(TimingMode::default(), TimingMode::ResolveFromTarget);
 }
 
 #[test]
 fn timing_modes_are_distinct() {
-    assert_ne!(
-        TimingMode::Concrete,
-        TimingMode::Symbolic
-    );
+    assert_ne!(TimingMode::Concrete, TimingMode::Symbolic);
 
-    assert_ne!(
-        TimingMode::Symbolic,
-        TimingMode::ResolveFromTarget
-    );
+    assert_ne!(TimingMode::Symbolic, TimingMode::ResolveFromTarget);
 
-    assert_ne!(
-        TimingMode::ResolveFromTarget,
-        TimingMode::Hybrid
-    );
+    assert_ne!(TimingMode::ResolveFromTarget, TimingMode::Hybrid);
 }
 
 // ============================================================================
@@ -814,58 +706,40 @@ fn timing_modes_are_distinct() {
 
 #[test]
 fn default_parallelism_is_adaptive() {
-    assert_eq!(
-        ParallelismPolicy::default(),
-        ParallelismPolicy::Adaptive
-    );
+    assert_eq!(ParallelismPolicy::default(), ParallelismPolicy::Adaptive);
 }
 
 #[test]
 fn zero_parallel_workers_are_rejected() {
-    assert_eq!(
-        ParallelismPolicy::limited(0),
-        None
-    );
+    assert_eq!(ParallelismPolicy::limited(0), None);
 }
 
 #[test]
 fn one_parallel_worker_is_valid() {
-    let policy =
-        ParallelismPolicy::limited(1)
-            .expect("one worker is valid");
+    let policy = ParallelismPolicy::limited(1).expect("one worker is valid");
 
-    assert_eq!(
-        policy.workers().map(|workers| workers.get()),
-        Some(1)
-    );
+    assert_eq!(policy.workers().map(std::num::NonZero::get), Some(1));
 }
 
 #[test]
 fn very_large_parallel_worker_counts_are_supported_by_the_contract() {
     let policy =
-        ParallelismPolicy::limited(u128::MAX)
-            .expect("non-zero u128 worker count is valid");
+        ParallelismPolicy::limited(u128::MAX).expect("non-zero u128 worker count is valid");
 
     assert_eq!(
-        policy.workers().map(|workers| workers.get()),
+        policy.workers().map(std::num::NonZero::get),
         Some(u128::MAX)
     );
 }
 
 #[test]
 fn unbounded_parallelism_has_no_explicit_worker_limit() {
-    assert_eq!(
-        ParallelismPolicy::Unbounded.workers(),
-        None
-    );
+    assert_eq!(ParallelismPolicy::Unbounded.workers(), None);
 }
 
 #[test]
 fn adaptive_parallelism_has_no_explicit_worker_limit() {
-    assert_eq!(
-        ParallelismPolicy::Adaptive.workers(),
-        None
-    );
+    assert_eq!(ParallelismPolicy::Adaptive.workers(), None);
 }
 
 // ============================================================================
@@ -971,10 +845,7 @@ fn planner_id_preserves_text() {
 fn planner_id_can_be_consumed_into_string() {
     let id = planner_id("scheduling.list");
 
-    assert_eq!(
-        id.into_string(),
-        "scheduling.list".to_owned()
-    );
+    assert_eq!(id.into_string(), "scheduling.list".to_owned());
 }
 
 #[test]
@@ -1000,10 +871,7 @@ fn planner_version_preserves_components() {
 
 #[test]
 fn default_planner_version_is_one_zero_zero() {
-    assert_eq!(
-        PlannerVersion::default(),
-        PlannerVersion::new(1, 0, 0)
-    );
+    assert_eq!(PlannerVersion::default(), PlannerVersion::new(1, 0, 0));
 }
 
 #[test]
@@ -1035,20 +903,11 @@ fn default_planner_execution_mode_is_static() {
 
 #[test]
 fn planner_execution_mode_names_are_stable() {
-    assert_eq!(
-        PlannerExecutionMode::Static.to_string(),
-        "static"
-    );
+    assert_eq!(PlannerExecutionMode::Static.to_string(), "static");
 
-    assert_eq!(
-        PlannerExecutionMode::Dynamic.to_string(),
-        "dynamic"
-    );
+    assert_eq!(PlannerExecutionMode::Dynamic.to_string(), "dynamic");
 
-    assert_eq!(
-        PlannerExecutionMode::Hybrid.to_string(),
-        "hybrid"
-    );
+    assert_eq!(PlannerExecutionMode::Hybrid.to_string(), "hybrid");
 }
 
 // ============================================================================
@@ -1065,20 +924,11 @@ fn default_algorithm_family_is_list() {
 
 #[test]
 fn algorithm_family_names_are_stable() {
-    assert_eq!(
-        PlannerAlgorithmFamily::AsSoonAsPossible.to_string(),
-        "asap"
-    );
+    assert_eq!(PlannerAlgorithmFamily::AsSoonAsPossible.to_string(), "asap");
 
-    assert_eq!(
-        PlannerAlgorithmFamily::AsLateAsPossible.to_string(),
-        "alap"
-    );
+    assert_eq!(PlannerAlgorithmFamily::AsLateAsPossible.to_string(), "alap");
 
-    assert_eq!(
-        PlannerAlgorithmFamily::List.to_string(),
-        "list"
-    );
+    assert_eq!(PlannerAlgorithmFamily::List.to_string(), "list");
 
     assert_eq!(
         PlannerAlgorithmFamily::CriticalPath.to_string(),
@@ -1095,20 +945,14 @@ fn algorithm_family_names_are_stable() {
         "event-driven"
     );
 
-    assert_eq!(
-        PlannerAlgorithmFamily::Adaptive.to_string(),
-        "adaptive"
-    );
+    assert_eq!(PlannerAlgorithmFamily::Adaptive.to_string(), "adaptive");
 
     assert_eq!(
         PlannerAlgorithmFamily::Optimization.to_string(),
         "optimization"
     );
 
-    assert_eq!(
-        PlannerAlgorithmFamily::Custom.to_string(),
-        "custom"
-    );
+    assert_eq!(PlannerAlgorithmFamily::Custom.to_string(), "custom");
 }
 
 // ============================================================================
@@ -1119,15 +963,9 @@ fn algorithm_family_names_are_stable() {
 fn static_default_capabilities_are_dependency_and_timing_aware() {
     let capabilities = PlannerCapabilities::static_default();
 
-    assert_eq!(
-        capabilities.execution_mode,
-        PlannerExecutionMode::Static
-    );
+    assert_eq!(capabilities.execution_mode, PlannerExecutionMode::Static);
 
-    assert_eq!(
-        capabilities.algorithm_family,
-        PlannerAlgorithmFamily::List
-    );
+    assert_eq!(capabilities.algorithm_family, PlannerAlgorithmFamily::List);
 
     assert!(capabilities.resource_aware);
     assert!(capabilities.timing_aware);
@@ -1145,28 +983,16 @@ fn static_default_capabilities_are_dependency_and_timing_aware() {
 fn static_capability_supports_static_requests() {
     let capabilities = PlannerCapabilities::static_default();
 
-    assert!(
-        capabilities.supports_execution_mode(
-            PlannerExecutionMode::Static
-        )
-    );
+    assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Static));
 }
 
 #[test]
 fn static_capability_does_not_claim_dynamic_support() {
     let capabilities = PlannerCapabilities::static_default();
 
-    assert!(
-        !capabilities.supports_execution_mode(
-            PlannerExecutionMode::Dynamic
-        )
-    );
+    assert!(!capabilities.supports_execution_mode(PlannerExecutionMode::Dynamic));
 
-    assert!(
-        !capabilities.supports_execution_mode(
-            PlannerExecutionMode::Hybrid
-        )
-    );
+    assert!(!capabilities.supports_execution_mode(PlannerExecutionMode::Hybrid));
 }
 
 #[test]
@@ -1176,23 +1002,11 @@ fn hybrid_capability_supports_all_execution_modes() {
         ..PlannerCapabilities::static_default()
     };
 
-    assert!(
-        capabilities.supports_execution_mode(
-            PlannerExecutionMode::Static
-        )
-    );
+    assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Static));
 
-    assert!(
-        capabilities.supports_execution_mode(
-            PlannerExecutionMode::Dynamic
-        )
-    );
+    assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Dynamic));
 
-    assert!(
-        capabilities.supports_execution_mode(
-            PlannerExecutionMode::Hybrid
-        )
-    );
+    assert!(capabilities.supports_execution_mode(PlannerExecutionMode::Hybrid));
 }
 
 // ============================================================================
@@ -1214,14 +1028,8 @@ fn planner_metadata_preserves_identity_and_capabilities() {
     );
 
     assert_eq!(metadata.id(), &id);
-    assert_eq!(
-        metadata.version(),
-        PlannerVersion::new(1, 2, 3)
-    );
-    assert_eq!(
-        metadata.capabilities(),
-        capabilities
-    );
+    assert_eq!(metadata.version(), PlannerVersion::new(1, 2, 3));
+    assert_eq!(metadata.capabilities(), capabilities);
 }
 
 #[test]
@@ -1259,9 +1067,7 @@ fn unlimited_planning_deadline_has_no_timeout() {
      * private fields. The public API should remain responsible for exposing
      * deadline semantics.
      */
-    assert!(
-        format!("{deadline:?}").contains("PlanningDeadline")
-    );
+    assert!(format!("{deadline:?}").contains("PlanningDeadline"));
 }
 
 // ============================================================================
@@ -1335,20 +1141,11 @@ fn no_scheduler_local_qubit_type_is_required_for_operand_identity() {
 
 #[test]
 fn operation_class_display_is_stable_for_diagnostics() {
-    assert_eq!(
-        OperationClass::Quantum.to_string(),
-        "quantum"
-    );
+    assert_eq!(OperationClass::Quantum.to_string(), "quantum");
 
-    assert_eq!(
-        OperationClass::Measurement.to_string(),
-        "measurement"
-    );
+    assert_eq!(OperationClass::Measurement.to_string(), "measurement");
 
-    assert_eq!(
-        OperationClass::Reset.to_string(),
-        "reset"
-    );
+    assert_eq!(OperationClass::Reset.to_string(), "reset");
 
     assert_eq!(
         OperationClass::ErrorCorrection.to_string(),
@@ -1367,31 +1164,18 @@ fn public_builder_contracts_are_composable() {
         .with_label(Arc::<str>::from("source"))
         .with_scheduling_class(Arc::<str>::from("priority"));
 
-    let operand =
-        QubitOperand::with_role(
-            logical_qubit(0),
-            OperandRole::Target,
-        );
+    let operand = QubitOperand::with_role(logical_qubit(0), OperandRole::Target);
 
-    let dependency =
-        ClassicalDependencyId::new(
-            Arc::<str>::from("measurement.result"),
-        );
+    let dependency = ClassicalDependencyId::new(Arc::<str>::from("measurement.result"));
 
     assert_eq!(metadata.name(), Some("operation"));
     assert_eq!(metadata.label(), Some("source"));
-    assert_eq!(
-        metadata.scheduling_class(),
-        Some("priority")
-    );
+    assert_eq!(metadata.scheduling_class(), Some("priority"));
 
     assert_eq!(operand.qubit(), logical_qubit(0));
     assert_eq!(operand.role(), OperandRole::Target);
 
-    assert_eq!(
-        dependency.as_str(),
-        "measurement.result"
-    );
+    assert_eq!(dependency.as_str(), "measurement.result");
 }
 
 #[test]
@@ -1400,30 +1184,18 @@ fn public_policy_defaults_do_not_encode_machine_size() {
      * This test is intentionally structural: policy defaults must describe
      * scheduling behaviour rather than a target's number of qubits/resources.
      */
-    assert_eq!(
-        SchedulingStrategy::default(),
-        SchedulingStrategy::List
-    );
+    assert_eq!(SchedulingStrategy::default(), SchedulingStrategy::List);
 
     assert_eq!(
         SchedulingObjective::default(),
         SchedulingObjective::Makespan
     );
 
-    assert_eq!(
-        TimingMode::default(),
-        TimingMode::ResolveFromTarget
-    );
+    assert_eq!(TimingMode::default(), TimingMode::ResolveFromTarget);
 
-    assert_eq!(
-        VerificationPolicy::default(),
-        VerificationPolicy::Strict
-    );
+    assert_eq!(VerificationPolicy::default(), VerificationPolicy::Strict);
 
-    assert_eq!(
-        ParallelismPolicy::default(),
-        ParallelismPolicy::Adaptive
-    );
+    assert_eq!(ParallelismPolicy::default(), ParallelismPolicy::Adaptive);
 }
 
 // ============================================================================
@@ -1479,15 +1251,9 @@ fn canonical_planner_identifier_examples_remain_valid() {
 fn planner_capability_defaults_remain_conservative() {
     let capabilities = PlannerCapabilities::default();
 
-    assert_eq!(
-        capabilities.execution_mode,
-        PlannerExecutionMode::Static
-    );
+    assert_eq!(capabilities.execution_mode, PlannerExecutionMode::Static);
 
-    assert_eq!(
-        capabilities.algorithm_family,
-        PlannerAlgorithmFamily::List
-    );
+    assert_eq!(capabilities.algorithm_family, PlannerAlgorithmFamily::List);
 
     assert!(capabilities.resource_aware);
     assert!(capabilities.timing_aware);
@@ -1501,15 +1267,9 @@ fn planner_capability_defaults_remain_conservative() {
 
 #[test]
 fn scheduler_identifier_display_is_human_readable() {
-    assert_eq!(
-        logical_qubit(7).to_string(),
-        "q7"
-    );
+    assert_eq!(logical_qubit(7).to_string(), "q7");
 
-    assert_eq!(
-        physical_qubit(7).to_string(),
-        "p7"
-    );
+    assert_eq!(physical_qubit(7).to_string(), "p7");
 }
 
 #[test]

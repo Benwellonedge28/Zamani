@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -73,9 +72,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::fmt;
 
-use super::attributes::{
-    AttributeError, AttributeKey, AttributeValue,
-};
+use super::attributes::{AttributeError, AttributeKey, AttributeValue};
 use super::types::SchemaType;
 
 // =============================================================================
@@ -190,6 +187,10 @@ impl MetadataDefinition {
     ///
     /// Inconsistent policies are rejected. Semantic metadata cannot be
     /// excluded from fingerprints, made ephemeral, or silently discarded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate` fails.
     pub fn new(
         key: AttributeKey,
         value_type: SchemaType,
@@ -215,47 +216,51 @@ impl MetadataDefinition {
 
     /// The qualified metadata key.
     #[must_use]
-    pub fn key(&self) -> &AttributeKey {
+    pub const fn key(&self) -> &AttributeKey {
         &self.key
     }
 
     /// The required value schema.
     #[must_use]
-    pub fn value_type(&self) -> &SchemaType {
+    pub const fn value_type(&self) -> &SchemaType {
         &self.value_type
     }
 
     /// The metadata classification.
     #[must_use]
-    pub fn class(&self) -> MetadataClass {
+    pub const fn class(&self) -> MetadataClass {
         self.class
     }
 
     /// The fingerprint participation policy.
     #[must_use]
-    pub fn fingerprint_policy(&self) -> FingerprintPolicy {
+    pub const fn fingerprint_policy(&self) -> FingerprintPolicy {
         self.fingerprint
     }
 
     /// The transformation policy.
     #[must_use]
-    pub fn transform_policy(&self) -> TransformPolicy {
+    pub const fn transform_policy(&self) -> TransformPolicy {
         self.transform
     }
 
     /// The persistence policy.
     #[must_use]
-    pub fn persistence_policy(&self) -> PersistencePolicy {
+    pub const fn persistence_policy(&self) -> PersistencePolicy {
         self.persistence
     }
 
     /// Whether this key must be present.
     #[must_use]
-    pub fn is_required(&self) -> bool {
+    pub const fn is_required(&self) -> bool {
         self.required
     }
 
     /// Revalidate all invariants, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: a schema type failed its own validation; a combination of policies is not valid; or when `validate` fails.
     pub fn validate(&self) -> Result<(), MetadataError> {
         self.key.validate()?;
         self.value_type
@@ -285,9 +290,7 @@ impl MetadataDefinition {
             }
         }
 
-        if self.class == MetadataClass::Verification
-            && self.transform == TransformPolicy::Discard
-        {
+        if self.class == MetadataClass::Verification && self.transform == TransformPolicy::Discard {
             return Err(MetadataError::InvalidPolicy {
                 key: self.key.clone(),
                 reason: "verification metadata cannot be silently discarded",
@@ -319,6 +322,10 @@ pub struct MetadataEntry {
 
 impl MetadataEntry {
     /// Construct an entry using the policies of a validated definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: invalid qualified metadata key or metadata value; the value does not match the declared schema type; or when `validate` or `conforms_to` fails.
     pub fn from_definition(
         definition: &MetadataDefinition,
         value: AttributeValue,
@@ -348,37 +355,37 @@ impl MetadataEntry {
 
     /// Return the qualified key.
     #[must_use]
-    pub fn key(&self) -> &AttributeKey {
+    pub const fn key(&self) -> &AttributeKey {
         &self.key
     }
 
     /// Return the metadata value.
     #[must_use]
-    pub fn value(&self) -> &AttributeValue {
+    pub const fn value(&self) -> &AttributeValue {
         &self.value
     }
 
     /// Return the classification.
     #[must_use]
-    pub fn class(&self) -> MetadataClass {
+    pub const fn class(&self) -> MetadataClass {
         self.class
     }
 
     /// Return the fingerprint policy.
     #[must_use]
-    pub fn fingerprint_policy(&self) -> FingerprintPolicy {
+    pub const fn fingerprint_policy(&self) -> FingerprintPolicy {
         self.fingerprint
     }
 
     /// Return the transformation policy.
     #[must_use]
-    pub fn transform_policy(&self) -> TransformPolicy {
+    pub const fn transform_policy(&self) -> TransformPolicy {
         self.transform
     }
 
     /// Return the persistence policy.
     #[must_use]
-    pub fn persistence_policy(&self) -> PersistencePolicy {
+    pub const fn persistence_policy(&self) -> PersistencePolicy {
         self.persistence
     }
 
@@ -386,6 +393,10 @@ impl MetadataEntry {
     ///
     /// The definition-backed schema check is performed by
     /// `MetadataSet::validate_against`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: a combination of policies is not valid; or when `validate` fails.
     pub fn validate(&self) -> Result<(), MetadataError> {
         self.key.validate()?;
         self.value.validate()?;
@@ -411,9 +422,7 @@ impl MetadataEntry {
             }
         }
 
-        if self.class == MetadataClass::Verification
-            && self.transform == TransformPolicy::Discard
-        {
+        if self.class == MetadataClass::Verification && self.transform == TransformPolicy::Discard {
             return Err(MetadataError::InvalidPolicy {
                 key: self.key.clone(),
                 reason: "verification metadata cannot be silently discarded",
@@ -442,7 +451,7 @@ pub struct MetadataSchema {
 impl MetadataSchema {
     /// Create an empty schema with an explicit unknown-key policy.
     #[must_use]
-    pub fn new(unknown: UnknownMetadataPolicy) -> Self {
+    pub const fn new(unknown: UnknownMetadataPolicy) -> Self {
         Self {
             definitions: BTreeMap::new(),
             unknown,
@@ -451,23 +460,22 @@ impl MetadataSchema {
 
     /// The schema's unknown-key policy.
     #[must_use]
-    pub fn unknown_policy(&self) -> UnknownMetadataPolicy {
+    pub const fn unknown_policy(&self) -> UnknownMetadataPolicy {
         self.unknown
     }
 
     /// Insert a definition.
     ///
     /// Duplicate definitions are rejected rather than silently overwritten.
-    pub fn insert(
-        &mut self,
-        definition: MetadataDefinition,
-    ) -> Result<(), MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: a key was defined more than once; or when `validate` fails.
+    pub fn insert(&mut self, definition: MetadataDefinition) -> Result<(), MetadataError> {
         definition.validate()?;
 
         if self.definitions.contains_key(definition.key()) {
-            return Err(MetadataError::DuplicateDefinition(
-                definition.key().clone(),
-            ));
+            return Err(MetadataError::DuplicateDefinition(definition.key().clone()));
         }
 
         self.definitions
@@ -482,9 +490,7 @@ impl MetadataSchema {
     }
 
     /// Iterate definitions in deterministic key order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataDefinition)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataDefinition)> {
         self.definitions.iter()
     }
 
@@ -501,6 +507,10 @@ impl MetadataSchema {
     }
 
     /// Validate the schema after construction or deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: a deserialized schema's map key disagrees with its definition; or when `validate` fails.
     pub fn validate(&self) -> Result<(), MetadataError> {
         for (key, definition) in &self.definitions {
             definition.validate()?;
@@ -535,6 +545,10 @@ impl MetadataSet {
     }
 
     /// Insert an entry, rejecting duplicate keys.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: an entry was inserted more than once; or when `validate` fails.
     pub fn insert(&mut self, entry: MetadataEntry) -> Result<(), MetadataError> {
         entry.validate()?;
 
@@ -550,6 +564,10 @@ impl MetadataSet {
     ///
     /// This operation is intentionally distinct from `insert` so that
     /// overwrites cannot happen accidentally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] when `validate` fails.
     pub fn replace(
         &mut self,
         entry: MetadataEntry,
@@ -591,6 +609,10 @@ impl MetadataSet {
     }
 
     /// Validate each entry's local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: a deserialized set's map key disagrees with its entry; or when `validate` fails.
     pub fn validate(&self) -> Result<(), MetadataError> {
         for (key, entry) in &self.entries {
             entry.validate()?;
@@ -605,10 +627,11 @@ impl MetadataSet {
     ///
     /// Required definitions must be present. Unknown entries follow the
     /// schema's explicit policy. Unknown entries are never executed here.
-    pub fn validate_against(
-        &self,
-        schema: &MetadataSchema,
-    ) -> Result<(), MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: entry policy differs from its authoritative definition; invalid qualified metadata key or metadata value; the value does not match the declared schema type; a key is not known to the selected schema; a required metadata key is absent; or when `validate` or `conforms_to` fails.
+    pub fn validate_against(&self, schema: &MetadataSchema) -> Result<(), MetadataError> {
         self.validate()?;
         schema.validate()?;
 
@@ -620,9 +643,7 @@ impl MetadataSet {
                         || entry.transform != definition.transform
                         || entry.persistence != definition.persistence
                     {
-                        return Err(MetadataError::PolicyMismatch {
-                            key: key.clone(),
-                        });
+                        return Err(MetadataError::PolicyMismatch { key: key.clone() });
                     }
 
                     let conforms = entry
@@ -631,9 +652,7 @@ impl MetadataSet {
                         .map_err(MetadataError::InvalidAttribute)?;
 
                     if !conforms {
-                        return Err(MetadataError::ValueTypeMismatch {
-                            key: key.clone(),
-                        });
+                        return Err(MetadataError::ValueTypeMismatch { key: key.clone() });
                     }
                 }
                 None => {
@@ -659,10 +678,11 @@ impl MetadataSet {
     /// `Discard` is allowed only for entries whose declared policy permits
     /// it. Semantic and verification entries cannot be discarded because
     /// their local validation rejects that policy.
-    pub fn ensure_removal_allowed(
-        &self,
-        key: &AttributeKey,
-    ) -> Result<(), MetadataError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: an operation would violate a transformation policy.
+    pub fn ensure_removal_allowed(&self, key: &AttributeKey) -> Result<(), MetadataError> {
         let Some(entry) = self.entries.get(key) else {
             return Ok(());
         };
@@ -688,21 +708,17 @@ impl MetadataSet {
     ///
     /// The caller must feed these entries into the canonical fingerprint
     /// implementation. This method does not hash or serialize values.
-    pub fn fingerprint_entries(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
-        self.entries.iter().filter(|(_, entry)| {
-            entry.fingerprint_policy() == FingerprintPolicy::Include
-        })
+    pub fn fingerprint_entries(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
+        self.entries
+            .iter()
+            .filter(|(_, entry)| entry.fingerprint_policy() == FingerprintPolicy::Include)
     }
 
     /// Return entries that must be persisted.
-    pub fn persisted_entries(
-        &self,
-    ) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
-        self.entries.iter().filter(|(_, entry)| {
-            entry.persistence_policy() == PersistencePolicy::Persist
-        })
+    pub fn persisted_entries(&self) -> impl Iterator<Item = (&AttributeKey, &MetadataEntry)> {
+        self.entries
+            .iter()
+            .filter(|(_, entry)| entry.persistence_policy() == PersistencePolicy::Persist)
     }
 
     /// Validate transformation output against the declared metadata schema.
@@ -710,6 +726,10 @@ impl MetadataSet {
     /// Entries marked `Recompute` must be supplied in the output; this
     /// function does not itself calculate their values. The owning
     /// transformation pipeline must perform the recalculation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MetadataError`] in these cases: transformation output violates a metadata contract; or when `validate_against` fails.
     pub fn validate_transformation_output(
         &self,
         output: &Self,
@@ -774,9 +794,7 @@ pub enum MetadataError {
     EntryKeyMismatch,
 
     /// The value does not match the declared schema type.
-    ValueTypeMismatch {
-        key: AttributeKey,
-    },
+    ValueTypeMismatch { key: AttributeKey },
 
     /// A key is not known to the selected schema.
     UnknownMetadata(AttributeKey),
@@ -785,9 +803,7 @@ pub enum MetadataError {
     MissingRequiredMetadata(AttributeKey),
 
     /// Entry policy differs from its authoritative definition.
-    PolicyMismatch {
-        key: AttributeKey,
-    },
+    PolicyMismatch { key: AttributeKey },
 
     /// A combination of policies is not valid.
     InvalidPolicy {
@@ -895,11 +911,8 @@ mod tests {
     }
 
     fn entry(definition: &MetadataDefinition, value: &str) -> MetadataEntry {
-        MetadataEntry::from_definition(
-            definition,
-            AttributeValue::String(value.to_owned()),
-        )
-        .expect("test entry must be valid")
+        MetadataEntry::from_definition(definition, AttributeValue::String(value.to_owned()))
+            .expect("test entry must be valid")
     }
 
     #[test]

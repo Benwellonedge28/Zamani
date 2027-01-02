@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -111,12 +110,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-use crate::zuir::ids::{
-    FunctionId, RegionId, SymbolId, TypeId, ValueId,
-};
-use crate::zuir::schema::attributes::{
-    AttributeKey, AttributeValue,
-};
+use crate::zuir::ids::{FunctionId, RegionId, SymbolId, TypeId, ValueId};
+use crate::zuir::schema::attributes::{AttributeKey, AttributeValue};
 use crate::zuir::schema::types::QualifiedName;
 
 // =============================================================================
@@ -141,11 +136,7 @@ pub struct FunctionParameter {
 impl FunctionParameter {
     /// Create a parameter from already-resolved identities.
     #[must_use]
-    pub const fn new(
-        value: ValueId,
-        ty: TypeId,
-        symbol: Option<SymbolId>,
-    ) -> Self {
+    pub const fn new(value: ValueId, ty: TypeId, symbol: Option<SymbolId>) -> Self {
         Self { value, ty, symbol }
     }
 
@@ -196,10 +187,7 @@ impl FunctionSignature {
     /// The signature is checked for local invariants by `validate()`.
     /// Referenced types must be resolved by the type verifier.
     #[must_use]
-    pub fn new(
-        parameters: Vec<FunctionParameter>,
-        results: Vec<TypeId>,
-    ) -> Self {
+    pub const fn new(parameters: Vec<FunctionParameter>, results: Vec<TypeId>) -> Self {
         Self {
             parameters,
             results,
@@ -212,15 +200,17 @@ impl FunctionSignature {
     ///
     /// This setter records the declaration. It does not prove that the
     /// convention is registered or supported by a target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a qualified calling convention is malformed.
     pub fn with_calling_convention(
         mut self,
         convention: QualifiedName,
     ) -> Result<Self, FunctionError> {
         convention
             .validate()
-            .map_err(|error| {
-                FunctionError::InvalidCallingConvention(error.to_string())
-            })?;
+            .map_err(|error| FunctionError::InvalidCallingConvention(error.to_string()))?;
 
         self.calling_convention = Some(convention);
         Ok(self)
@@ -231,7 +221,7 @@ impl FunctionSignature {
     /// Whether variadic functions are legal for a given dialect, type system,
     /// or calling convention is decided by semantic and dialect verification.
     #[must_use]
-    pub fn with_variadic(mut self, variadic: bool) -> Self {
+    pub const fn with_variadic(mut self, variadic: bool) -> Self {
         self.variadic = variadic;
         self
     }
@@ -250,7 +240,7 @@ impl FunctionSignature {
 
     /// Return the optional calling convention.
     #[must_use]
-    pub fn calling_convention(&self) -> Option<&QualifiedName> {
+    pub const fn calling_convention(&self) -> Option<&QualifiedName> {
         self.calling_convention.as_ref()
     }
 
@@ -262,25 +252,25 @@ impl FunctionSignature {
 
     /// Validate signature-local invariants.
     ///
-    /// This does not establish that TypeIds exist or that the selected
+    /// This does not establish that `TypeIds` exist or that the selected
     /// calling convention is supported.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: the same `ValueId` was used for more than one parameter; a qualified calling convention is malformed.
     pub fn validate(&self) -> Result<(), FunctionError> {
         let mut parameter_values = BTreeSet::new();
 
         for parameter in &self.parameters {
             if !parameter_values.insert(parameter.value()) {
-                return Err(FunctionError::DuplicateParameterValue(
-                    parameter.value(),
-                ));
+                return Err(FunctionError::DuplicateParameterValue(parameter.value()));
             }
         }
 
         if let Some(convention) = &self.calling_convention {
             convention
                 .validate()
-                .map_err(|error| {
-                    FunctionError::InvalidCallingConvention(error.to_string())
-                })?;
+                .map_err(|error| FunctionError::InvalidCallingConvention(error.to_string()))?;
         }
 
         Ok(())
@@ -322,9 +312,11 @@ impl FunctionBody {
     ///
     /// Duplicate region identities are rejected. Existence and ownership
     /// of those regions are checked by the full verifier.
-    pub fn definition(
-        regions: Vec<RegionId>,
-    ) -> Result<Self, FunctionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a function definition has no body regions; a body references the same region more than once.
+    pub fn definition(regions: Vec<RegionId>) -> Result<Self, FunctionError> {
         if regions.is_empty() {
             return Err(FunctionError::DefinitionWithoutRegions);
         }
@@ -358,6 +350,10 @@ impl FunctionBody {
     }
 
     /// Validate body-local invariants, including after deserialization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a function definition has no body regions; a body references the same region more than once.
     pub fn validate(&self) -> Result<(), FunctionError> {
         match self {
             Self::Declaration => Ok(()),
@@ -412,7 +408,7 @@ pub enum FunctionLinkage {
 /// canonical verifier and repository-wide error API.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FunctionError {
-    /// The same ValueId was used for more than one parameter.
+    /// The same `ValueId` was used for more than one parameter.
     DuplicateParameterValue(ValueId),
 
     /// A function definition has no body regions.
@@ -493,7 +489,7 @@ impl ZuirFunction {
     ///
     /// Use `defined` when the function has body regions.
     #[must_use]
-    pub fn declaration(
+    pub const fn declaration(
         id: FunctionId,
         symbol: SymbolId,
         signature: FunctionSignature,
@@ -510,6 +506,10 @@ impl ZuirFunction {
     }
 
     /// Construct a function definition with explicit body-region references.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `definition` fails.
     pub fn defined(
         id: FunctionId,
         symbol: SymbolId,
@@ -561,7 +561,7 @@ impl ZuirFunction {
     ///
     /// The linker and verifier remain responsible for determining whether
     /// the selected linkage is legal in the containing program.
-    pub fn set_linkage(&mut self, linkage: FunctionLinkage) {
+    pub const fn set_linkage(&mut self, linkage: FunctionLinkage) {
         self.linkage = linkage;
     }
 
@@ -569,10 +569,11 @@ impl ZuirFunction {
     ///
     /// The new signature is checked for local invariants before replacement.
     /// This operation may invalidate previous verification results.
-    pub fn set_signature(
-        &mut self,
-        signature: FunctionSignature,
-    ) -> Result<(), FunctionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `validate` fails.
+    pub fn set_signature(&mut self, signature: FunctionSignature) -> Result<(), FunctionError> {
         signature.validate()?;
         self.signature = signature;
         Ok(())
@@ -581,10 +582,11 @@ impl ZuirFunction {
     /// Replace the body state after validating local invariants.
     ///
     /// Region existence and ownership must be checked by the full verifier.
-    pub fn set_body(
-        &mut self,
-        body: FunctionBody,
-    ) -> Result<(), FunctionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] when `validate` fails.
+    pub fn set_body(&mut self, body: FunctionBody) -> Result<(), FunctionError> {
         body.validate()?;
         self.body = body;
         Ok(())
@@ -595,23 +597,23 @@ impl ZuirFunction {
     /// The previous value is returned when the key already existed.
     /// Key syntax is checked here; schema type checking and namespace
     /// authorization belong to the schema and dialect registries.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a semantic attribute key is malformed.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
         value: AttributeValue,
     ) -> Result<Option<AttributeValue>, FunctionError> {
-        key.validate().map_err(|error| {
-            FunctionError::InvalidAttributeKey(error.to_string())
-        })?;
+        key.validate()
+            .map_err(|error| FunctionError::InvalidAttributeKey(error.to_string()))?;
 
         Ok(self.attributes.insert(key, value))
     }
 
     /// Remove a function attribute.
-    pub fn remove_attribute(
-        &mut self,
-        key: &AttributeKey,
-    ) -> Option<AttributeValue> {
+    pub fn remove_attribute(&mut self, key: &AttributeKey) -> Option<AttributeValue> {
         self.attributes.remove(key)
     }
 
@@ -622,6 +624,7 @@ impl ZuirFunction {
     }
 
     /// Iterate over attributes in deterministic key order.
+    #[must_use]
     pub fn attributes(
         &self,
     ) -> impl ExactSizeIterator<Item = (&AttributeKey, &AttributeValue)> + '_ {
@@ -630,9 +633,7 @@ impl ZuirFunction {
 
     /// Return a read-only view of the attribute map.
     #[must_use]
-    pub const fn attributes_map(
-        &self,
-    ) -> &BTreeMap<AttributeKey, AttributeValue> {
+    pub const fn attributes_map(&self) -> &BTreeMap<AttributeKey, AttributeValue> {
         &self.attributes
     }
 
@@ -640,13 +641,14 @@ impl ZuirFunction {
     ///
     /// Duplicate declarations are idempotent. This method does not prove
     /// that the effect is registered or that the function body obeys it.
-    pub fn add_effect(
-        &mut self,
-        effect: QualifiedName,
-    ) -> Result<bool, FunctionError> {
-        effect.validate().map_err(|error| {
-            FunctionError::InvalidCallingConvention(error.to_string())
-        })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a qualified calling convention is malformed.
+    pub fn add_effect(&mut self, effect: QualifiedName) -> Result<bool, FunctionError> {
+        effect
+            .validate()
+            .map_err(|error| FunctionError::InvalidCallingConvention(error.to_string()))?;
 
         Ok(self.effects.insert(effect))
     }
@@ -663,9 +665,8 @@ impl ZuirFunction {
     }
 
     /// Iterate over declared effects in deterministic order.
-    pub fn effects(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &QualifiedName> + '_ {
+    #[must_use]
+    pub fn effects(&self) -> impl ExactSizeIterator<Item = &QualifiedName> + '_ {
         self.effects.iter()
     }
 
@@ -681,20 +682,23 @@ impl ZuirFunction {
     /// verification. It does not check referenced type existence, symbol
     /// resolution, region ownership, control flow, effect completeness,
     /// attribute authorization, or target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionError`] in these cases: a semantic attribute key is malformed; a qualified calling convention is malformed; or when `validate` fails.
     pub fn validate(&self) -> Result<(), FunctionError> {
         self.signature.validate()?;
         self.body.validate()?;
 
         for key in self.attributes.keys() {
-            key.validate().map_err(|error| {
-                FunctionError::InvalidAttributeKey(error.to_string())
-            })?;
+            key.validate()
+                .map_err(|error| FunctionError::InvalidAttributeKey(error.to_string()))?;
         }
 
         for effect in &self.effects {
-            effect.validate().map_err(|error| {
-                FunctionError::InvalidCallingConvention(error.to_string())
-            })?;
+            effect
+                .validate()
+                .map_err(|error| FunctionError::InvalidCallingConvention(error.to_string()))?;
         }
 
         Ok(())
@@ -730,8 +734,7 @@ mod tests {
     }
 
     fn qualified_name(value: &str) -> QualifiedName {
-        QualifiedName::new(value.split("::").collect::<Vec<_>>())
-            .expect("valid qualified name")
+        QualifiedName::new(value.split("::")).expect("valid qualified name")
     }
 
     fn parameter(value: u128, ty: u128) -> FunctionParameter {
@@ -740,11 +743,9 @@ mod tests {
 
     #[test]
     fn creates_a_function_declaration() {
-        let signature =
-            FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
+        let signature = FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
 
-        let function =
-            ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let function = ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         assert_eq!(function.id(), function_id(1));
         assert_eq!(function.symbol(), symbol_id(2));
@@ -754,16 +755,11 @@ mod tests {
 
     #[test]
     fn creates_a_function_definition() {
-        let signature =
-            FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
+        let signature = FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
 
-        let function = ZuirFunction::defined(
-            function_id(1),
-            symbol_id(2),
-            signature,
-            vec![region_id(3)],
-        )
-        .expect("valid function definition");
+        let function =
+            ZuirFunction::defined(function_id(1), symbol_id(2), signature, vec![region_id(3)])
+                .expect("valid function definition");
 
         assert!(!function.body().is_declaration());
         assert_eq!(function.body().regions(), &[region_id(3)]);
@@ -788,10 +784,7 @@ mod tests {
 
     #[test]
     fn rejects_duplicate_parameter_values() {
-        let signature = FunctionSignature::new(
-            vec![parameter(1, 10), parameter(1, 11)],
-            vec![],
-        );
+        let signature = FunctionSignature::new(vec![parameter(1, 10), parameter(1, 11)], vec![]);
 
         assert_eq!(
             signature.validate(),
@@ -801,10 +794,8 @@ mod tests {
 
     #[test]
     fn permits_repeated_parameter_types_with_distinct_values() {
-        let signature = FunctionSignature::new(
-            vec![parameter(1, 10), parameter(2, 10)],
-            vec![type_id(10)],
-        );
+        let signature =
+            FunctionSignature::new(vec![parameter(1, 10), parameter(2, 10)], vec![type_id(10)]);
 
         assert!(signature.validate().is_ok());
     }
@@ -812,8 +803,7 @@ mod tests {
     #[test]
     fn effects_are_unique_and_deterministic() {
         let signature = FunctionSignature::new(vec![], vec![]);
-        let mut function =
-            ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let mut function = ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         let io = qualified_name("core::io");
         let memory = qualified_name("core::memory");
@@ -831,8 +821,7 @@ mod tests {
     #[test]
     fn attributes_are_namespaced_and_replace_explicitly() {
         let signature = FunctionSignature::new(vec![], vec![]);
-        let mut function =
-            ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
+        let mut function = ZuirFunction::declaration(function_id(1), symbol_id(2), signature);
 
         let key = AttributeKey::parse("core::inline").expect("valid key");
 
@@ -858,16 +847,11 @@ mod tests {
 
     #[test]
     fn signature_updates_validate_before_replacement() {
-        let initial =
-            FunctionSignature::new(vec![parameter(1, 10)], vec![]);
+        let initial = FunctionSignature::new(vec![parameter(1, 10)], vec![]);
 
-        let mut function =
-            ZuirFunction::declaration(function_id(1), symbol_id(2), initial);
+        let mut function = ZuirFunction::declaration(function_id(1), symbol_id(2), initial);
 
-        let invalid = FunctionSignature::new(
-            vec![parameter(3, 10), parameter(3, 11)],
-            vec![],
-        );
+        let invalid = FunctionSignature::new(vec![parameter(3, 10), parameter(3, 11)], vec![]);
 
         assert!(function.set_signature(invalid).is_err());
         assert_eq!(function.signature().parameters().len(), 1);
@@ -876,30 +860,25 @@ mod tests {
 
     #[test]
     fn serialization_round_trip_preserves_function() {
-        let signature =
-            FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
+        let signature = FunctionSignature::new(vec![parameter(1, 10)], vec![type_id(11)]);
 
-        let mut function = ZuirFunction::defined(
-            function_id(1),
-            symbol_id(2),
-            signature,
-            vec![region_id(3)],
-        )
-        .expect("valid definition");
+        let mut function =
+            ZuirFunction::defined(function_id(1), symbol_id(2), signature, vec![region_id(3)])
+                .expect("valid definition");
 
         function
             .add_effect(qualified_name("core::io"))
             .expect("valid effect");
 
-        function.set_attribute(
-            AttributeKey::parse("core::inline").expect("valid key"),
-            AttributeValue::Boolean(true),
-        )
-        .expect("valid attribute");
+        function
+            .set_attribute(
+                AttributeKey::parse("core::inline").expect("valid key"),
+                AttributeValue::Boolean(true),
+            )
+            .expect("valid attribute");
 
         let encoded = serde_json::to_string(&function).expect("serialize");
-        let decoded: ZuirFunction =
-            serde_json::from_str(&encoded).expect("deserialize");
+        let decoded: ZuirFunction = serde_json::from_str(&encoded).expect("deserialize");
 
         decoded.validate().expect("validate decoded function");
         assert_eq!(function, decoded);

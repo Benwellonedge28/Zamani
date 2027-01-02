@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -30,47 +29,20 @@ use std::thread;
 
 use crate::distributed::config::ResourceBudgets;
 use crate::distributed::error::DeliveryState;
-use crate::distributed::execution::cancellation::{
-    CancellationToken,
-    ExecutionControl,
-};
-use crate::distributed::ids::{
-    CorrelationId,
-    IdAllocator,
-    MessageId,
-    ParticipantId,
-};
+use crate::distributed::execution::cancellation::{CancellationToken, ExecutionControl};
+use crate::distributed::ids::{CorrelationId, IdAllocator, MessageId, ParticipantId};
 use crate::distributed::transport::codec::{
-    CodecLimits,
-    DistributedMessageCodec,
-    ProtocolCompatibility,
+    CodecLimits, DistributedMessageCodec, ProtocolCompatibility,
 };
-use crate::distributed::transport::errors::{
-    TransportError,
-    TransportErrorKind,
-    TransportResult,
-};
+use crate::distributed::transport::errors::{TransportError, TransportErrorKind, TransportResult};
 use crate::distributed::transport::messages::{
-    MessageEnvelope,
-    MessageEnvelopeParts,
-    MessageExtensions,
-    MessageKind,
-    MessageRole,
+    MessageEnvelope, MessageEnvelopeParts, MessageExtensions, MessageKind, MessageRole,
     ProtocolVersion,
 };
 use crate::distributed::transport::traits::{
-    AuthenticatedPeer,
-    AuthenticationContext,
-    ConnectionCloseReport,
-    ConnectionState,
-    DeliveryConfirmation,
-    SendReceipt,
-    ShutdownMode,
-    TransportConnection,
-    TransportFuture,
-    TransportOperationContext,
-    TransportProvider,
-    TransportShutdownReport,
+    AuthenticatedPeer, AuthenticationContext, ConnectionCloseReport, ConnectionState,
+    DeliveryConfirmation, SendReceipt, ShutdownMode, TransportConnection, TransportFuture,
+    TransportOperationContext, TransportProvider, TransportShutdownReport,
 };
 
 // =============================================================================
@@ -132,8 +104,7 @@ fn request_message(
     MessageEnvelope::new(MessageEnvelopeParts {
         protocol_version: ProtocolVersion::new(1, 0, 0),
         message_id,
-        kind: MessageKind::new("zamani", "task_request")
-            .expect("valid message kind"),
+        kind: MessageKind::new("zamani", "task_request").expect("valid message kind"),
         role: MessageRole::Request,
         sender,
         recipient: Some(recipient),
@@ -158,8 +129,7 @@ fn response_message(
     MessageEnvelope::new(MessageEnvelopeParts {
         protocol_version: request.protocol_version(),
         message_id,
-        kind: MessageKind::new("zamani", "task_result")
-            .expect("valid message kind"),
+        kind: MessageKind::new("zamani", "task_result").expect("valid message kind"),
         role: MessageRole::Response,
         sender,
         recipient: Some(recipient),
@@ -249,11 +219,7 @@ struct InMemoryConnection {
 }
 
 impl InMemoryConnection {
-    fn new(
-        local: ParticipantId,
-        peer: ParticipantId,
-        response_behavior: ResponseBehavior,
-    ) -> Self {
+    fn new(local: ParticipantId, peer: ParticipantId, response_behavior: ResponseBehavior) -> Self {
         Self {
             local,
             peer: AuthenticatedPeer::new(
@@ -270,10 +236,7 @@ impl InMemoryConnection {
         }
     }
 
-    fn with_incoming(
-        mut self,
-        message: MessageEnvelope,
-    ) -> Self {
+    fn with_incoming(mut self, message: MessageEnvelope) -> Self {
         self.incoming
             .get_mut()
             .expect("test queue is not poisoned")
@@ -363,21 +326,17 @@ impl TransportConnection for InMemoryConnection {
 
             let correlation = match self.response_behavior {
                 ResponseBehavior::WrongCorrelation => {
-                    CorrelationId::new(1, 999)
-                        .expect("valid test correlation ID")
+                    CorrelationId::new(1, 999).expect("valid test correlation ID")
                 }
-                ResponseBehavior::Correct | ResponseBehavior::WrongSender => {
-                    request
-                        .correlation_id()
-                        .expect("request has correlation ID")
-                }
+                ResponseBehavior::Correct | ResponseBehavior::WrongSender => request
+                    .correlation_id()
+                    .expect("request has correlation ID"),
             };
 
             Ok(response_message(
                 response_sender,
                 self.local,
-                MessageId::new(1, 500)
-                    .expect("valid response message ID"),
+                MessageId::new(1, 500).expect("valid response message ID"),
                 request,
                 correlation,
             ))
@@ -413,11 +372,7 @@ struct InMemoryProvider {
 }
 
 impl InMemoryProvider {
-    fn new(
-        local: ParticipantId,
-        peer: ParticipantId,
-        response_behavior: ResponseBehavior,
-    ) -> Self {
+    fn new(local: ParticipantId, peer: ParticipantId, response_behavior: ResponseBehavior) -> Self {
         Self {
             local,
             peer,
@@ -429,7 +384,7 @@ impl InMemoryProvider {
 }
 
 impl TransportProvider for InMemoryProvider {
-    fn provider_id(&self) -> &str {
+    fn provider_id(&self) -> &'static str {
         "zamani.test.in_memory"
     }
 
@@ -449,6 +404,14 @@ impl TransportProvider for InMemoryProvider {
                     TransportErrorKind::PeerUnavailable,
                     DeliveryState::NotSent,
                     "test provider does not know the requested peer",
+                ));
+            }
+
+            if authentication.local_participant() != self.local {
+                return Err(TransportError::new(
+                    TransportErrorKind::AuthenticationFailure,
+                    DeliveryState::NotSent,
+                    "authentication context belongs to another local participant",
                 ));
             }
 
@@ -551,10 +514,7 @@ fn request_without_recipient_is_rejected() {
 #[test]
 fn codec_round_trip_preserves_message_content() {
     let mut extensions = MessageExtensions::new();
-    extensions.insert(
-        "zamani.trace.context".to_owned(),
-        vec![4, 5, 6],
-    );
+    extensions.insert("zamani.trace.context".to_owned(), vec![4, 5, 6]);
 
     let message = MessageEnvelope::new(MessageEnvelopeParts {
         protocol_version: ProtocolVersion::new(1, 2, 3),
@@ -586,10 +546,7 @@ fn codec_rejects_malformed_wire_data() {
         .decode(b"{ definitely not valid JSON")
         .expect_err("malformed input must not be accepted");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::DeserializationFailure
-    );
+    assert_eq!(error.kind(), TransportErrorKind::DeserializationFailure);
     assert_eq!(error.delivery(), DeliveryState::NotSent);
 }
 
@@ -605,21 +562,16 @@ fn exact_protocol_policy_rejects_different_minor_version() {
         .validate_protocol_version(ProtocolVersion::new(1, 1, 0))
         .expect_err("exact compatibility rejects a different version");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::ProtocolIncompatible
-    );
+    assert_eq!(error.kind(), TransportErrorKind::ProtocolIncompatible);
 }
 
 #[test]
 fn same_major_policy_accepts_minor_and_patch_changes() {
     let codec = default_codec();
 
-    assert!(
-        codec
-            .validate_protocol_version(ProtocolVersion::new(1, 9, 7))
-            .is_ok()
-    );
+    assert!(codec
+        .validate_protocol_version(ProtocolVersion::new(1, 9, 7))
+        .is_ok());
 }
 
 #[test]
@@ -630,17 +582,12 @@ fn same_major_policy_rejects_a_different_major_version() {
         .validate_protocol_version(ProtocolVersion::new(2, 0, 0))
         .expect_err("different major version must be rejected");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::ProtocolIncompatible
-    );
+    assert_eq!(error.kind(), TransportErrorKind::ProtocolIncompatible);
 }
 
 #[test]
 fn codec_enforces_configured_payload_budget() {
-    let limits = CodecLimits::new().with_max_payload_bytes(
-        NonZeroUsize::new(3),
-    );
+    let limits = CodecLimits::new().with_max_payload_bytes(NonZeroUsize::new(3));
 
     let codec = codec(
         ProtocolVersion::new(1, 0, 0),
@@ -665,9 +612,7 @@ fn codec_enforces_configured_payload_budget() {
 
 #[test]
 fn codec_enforces_configured_wire_budget() {
-    let limits = CodecLimits::new().with_max_wire_bytes(
-        NonZeroUsize::new(1),
-    );
+    let limits = CodecLimits::new().with_max_wire_bytes(NonZeroUsize::new(1));
 
     let codec = codec(
         ProtocolVersion::new(1, 0, 0),
@@ -691,9 +636,7 @@ fn codec_enforces_configured_wire_budget() {
 
 #[test]
 fn codec_enforces_extension_entry_budget() {
-    let limits = CodecLimits::new().with_max_extension_entries(
-        NonZeroUsize::new(1),
-    );
+    let limits = CodecLimits::new().with_max_extension_entries(NonZeroUsize::new(1));
 
     let codec = codec(
         ProtocolVersion::new(1, 0, 0),
@@ -764,11 +707,7 @@ fn codec_accepts_larger_payload_when_no_budget_is_configured() {
 
 #[test]
 fn checked_send_accepts_matching_sender_and_peer() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let message = request_message(
         local_id(),
@@ -777,13 +716,8 @@ fn checked_send_accepts_matching_sender_and_peer() {
         CorrelationId::new(1, 91).unwrap(),
     );
 
-    let receipt = block_on(
-        connection.send(
-            &message,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .unwrap();
+    let receipt =
+        block_on(connection.send(&message, &TransportOperationContext::unrestricted())).unwrap();
 
     assert_eq!(receipt.message_id(), message.message_id());
     assert_eq!(
@@ -797,11 +731,7 @@ fn checked_send_accepts_matching_sender_and_peer() {
 
 #[test]
 fn checked_send_rejects_a_forged_sender_before_dispatch() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let forged = request_message(
         third_party_id(),
@@ -810,29 +740,17 @@ fn checked_send_rejects_a_forged_sender_before_dispatch() {
         CorrelationId::new(1, 101).unwrap(),
     );
 
-    let error = block_on(
-        connection.send(
-            &forged,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .expect_err("sender must match the local participant");
+    let error = block_on(connection.send(&forged, &TransportOperationContext::unrestricted()))
+        .expect_err("sender must match the local participant");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::AuthenticationFailure
-    );
+    assert_eq!(error.kind(), TransportErrorKind::AuthenticationFailure);
     assert_eq!(error.delivery(), DeliveryState::NotSent);
     assert_eq!(connection.send_count(), 0);
 }
 
 #[test]
 fn checked_send_rejects_a_wrong_recipient_before_dispatch() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let message = request_message(
         local_id(),
@@ -841,13 +759,8 @@ fn checked_send_rejects_a_wrong_recipient_before_dispatch() {
         CorrelationId::new(1, 111).unwrap(),
     );
 
-    let error = block_on(
-        connection.send(
-            &message,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .expect_err("recipient must match authenticated peer");
+    let error = block_on(connection.send(&message, &TransportOperationContext::unrestricted()))
+        .expect_err("recipient must match authenticated peer");
 
     assert_eq!(error.kind(), TransportErrorKind::InvalidInput);
     assert_eq!(error.delivery(), DeliveryState::NotSent);
@@ -863,17 +776,11 @@ fn checked_receive_accepts_authenticated_peer_message() {
         CorrelationId::new(1, 121).unwrap(),
     );
 
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    )
-    .with_incoming(incoming.clone());
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct)
+        .with_incoming(incoming.clone());
 
-    let received = block_on(
-        connection.receive(&TransportOperationContext::unrestricted()),
-    )
-    .unwrap();
+    let received =
+        block_on(connection.receive(&TransportOperationContext::unrestricted())).unwrap();
 
     assert_eq!(received, incoming);
 }
@@ -887,32 +794,19 @@ fn checked_receive_rejects_claimed_sender_mismatch() {
         CorrelationId::new(1, 131).unwrap(),
     );
 
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    )
-    .with_incoming(incoming);
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct)
+        .with_incoming(incoming);
 
-    let error = block_on(
-        connection.receive(&TransportOperationContext::unrestricted()),
-    )
-    .expect_err("claimed sender must match authenticated peer");
+    let error = block_on(connection.receive(&TransportOperationContext::unrestricted()))
+        .expect_err("claimed sender must match authenticated peer");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::AuthenticationFailure
-    );
+    assert_eq!(error.kind(), TransportErrorKind::AuthenticationFailure);
     assert_eq!(error.delivery(), DeliveryState::Unknown);
 }
 
 #[test]
 fn checked_request_response_accepts_correctly_correlated_response() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let request = request_message(
         local_id(),
@@ -921,13 +815,9 @@ fn checked_request_response_accepts_correctly_correlated_response() {
         CorrelationId::new(1, 141).unwrap(),
     );
 
-    let response = block_on(
-        connection.request_response(
-            &request,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .unwrap();
+    let response =
+        block_on(connection.request_response(&request, &TransportOperationContext::unrestricted()))
+            .unwrap();
 
     assert!(response.is_response_to(&request));
     assert_eq!(response.sender(), remote_id());
@@ -936,11 +826,8 @@ fn checked_request_response_accepts_correctly_correlated_response() {
 
 #[test]
 fn checked_request_response_rejects_wrong_correlation() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::WrongCorrelation,
-    );
+    let connection =
+        InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::WrongCorrelation);
 
     let request = request_message(
         local_id(),
@@ -949,13 +836,9 @@ fn checked_request_response_rejects_wrong_correlation() {
         CorrelationId::new(1, 151).unwrap(),
     );
 
-    let error = block_on(
-        connection.request_response(
-            &request,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .expect_err("response must match original request and correlation");
+    let error =
+        block_on(connection.request_response(&request, &TransportOperationContext::unrestricted()))
+            .expect_err("response must match original request and correlation");
 
     assert_eq!(error.kind(), TransportErrorKind::InvalidMessage);
     assert_eq!(error.delivery(), DeliveryState::Unknown);
@@ -963,11 +846,8 @@ fn checked_request_response_rejects_wrong_correlation() {
 
 #[test]
 fn checked_request_response_rejects_wrong_authenticated_sender() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::WrongSender,
-    );
+    let connection =
+        InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::WrongSender);
 
     let request = request_message(
         local_id(),
@@ -976,18 +856,11 @@ fn checked_request_response_rejects_wrong_authenticated_sender() {
         CorrelationId::new(1, 161).unwrap(),
     );
 
-    let error = block_on(
-        connection.request_response(
-            &request,
-            &TransportOperationContext::unrestricted(),
-        ),
-    )
-    .expect_err("response sender must match authenticated peer");
+    let error =
+        block_on(connection.request_response(&request, &TransportOperationContext::unrestricted()))
+            .expect_err("response sender must match authenticated peer");
 
-    assert_eq!(
-        error.kind(),
-        TransportErrorKind::AuthenticationFailure
-    );
+    assert_eq!(error.kind(), TransportErrorKind::AuthenticationFailure);
     assert_eq!(error.delivery(), DeliveryState::Unknown);
 }
 
@@ -999,11 +872,7 @@ fn cancellation_prevents_dispatch() {
     let control = ExecutionControl::with_token(token);
     let context = TransportOperationContext::new(control);
 
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let request = request_message(
         local_id(),
@@ -1022,16 +891,11 @@ fn cancellation_prevents_dispatch() {
 
 #[test]
 fn expired_deadline_prevents_dispatch() {
-    let control = ExecutionControl::new()
-        .with_deadline(std::time::Instant::now());
+    let control = ExecutionControl::new().with_deadline(std::time::Instant::now());
 
     let context = TransportOperationContext::new(control);
 
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let request = request_message(
         local_id(),
@@ -1054,45 +918,42 @@ fn expired_deadline_prevents_dispatch() {
 
 #[test]
 fn provider_connect_validates_requested_peer_identity() {
-    let provider = InMemoryProvider::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let provider = InMemoryProvider::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let authentication = TestAuthentication::new(local_id());
+    let context = TransportOperationContext::unrestricted();
 
-    let connection = block_on(provider.connect(
-        remote_id(),
-        &authentication,
-        &TransportOperationContext::unrestricted(),
-    ))
-    .unwrap();
+    let connection = block_on(provider.connect(remote_id(), &authentication, &context)).unwrap();
 
     assert_eq!(connection.local_participant(), local_id());
-    assert_eq!(
-        connection.authenticated_peer().participant(),
-        remote_id()
-    );
+    assert_eq!(connection.authenticated_peer().participant(), remote_id());
     assert_eq!(provider.provider_id(), "zamani.test.in_memory");
 }
 
 #[test]
+fn provider_rejects_authentication_for_another_local_participant() {
+    let provider = InMemoryProvider::new(local_id(), remote_id(), ResponseBehavior::Correct);
+
+    let authentication = TestAuthentication::new(third_party_id());
+    let context = TransportOperationContext::unrestricted();
+    let Err(error) = block_on(provider.connect(remote_id(), &authentication, &context)) else {
+        panic!("provider must not connect under another local identity");
+    };
+
+    assert_eq!(error.kind(), TransportErrorKind::AuthenticationFailure);
+    assert_eq!(error.delivery(), DeliveryState::NotSent);
+}
+
+#[test]
 fn provider_rejects_unknown_peer_before_connection() {
-    let provider = InMemoryProvider::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let provider = InMemoryProvider::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let authentication = TestAuthentication::new(local_id());
 
-    let error = block_on(provider.connect(
-        third_party_id(),
-        &authentication,
-        &TransportOperationContext::unrestricted(),
-    ))
-    .expect_err("provider must not connect an unknown peer");
+    let context = TransportOperationContext::unrestricted();
+    let Err(error) = block_on(provider.connect(third_party_id(), &authentication, &context)) else {
+        panic!("provider must not connect an unknown peer");
+    };
 
     assert_eq!(error.kind(), TransportErrorKind::PeerUnavailable);
     assert_eq!(error.delivery(), DeliveryState::NotSent);
@@ -1100,11 +961,7 @@ fn provider_rejects_unknown_peer_before_connection() {
 
 #[test]
 fn connection_close_reports_local_completion_truthfully() {
-    let connection = InMemoryConnection::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let connection = InMemoryConnection::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let report = block_on(connection.close(
         ShutdownMode::Graceful,
@@ -1119,11 +976,7 @@ fn connection_close_reports_local_completion_truthfully() {
 
 #[test]
 fn provider_shutdown_reports_unresolved_work() {
-    let provider = InMemoryProvider::new(
-        local_id(),
-        remote_id(),
-        ResponseBehavior::Correct,
-    );
+    let provider = InMemoryProvider::new(local_id(), remote_id(), ResponseBehavior::Correct);
 
     let report = block_on(provider.shutdown(
         ShutdownMode::Graceful,
@@ -1134,10 +987,7 @@ fn provider_shutdown_reports_unresolved_work() {
     assert!(report.completed);
     assert_eq!(report.closed_connections, 1);
     assert_eq!(report.unresolved_operations, 0);
-    assert_eq!(
-        provider.shutdown_count.load(Ordering::Acquire),
-        1
-    );
+    assert_eq!(provider.shutdown_count.load(Ordering::Acquire), 1);
 }
 
 // =============================================================================

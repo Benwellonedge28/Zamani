@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -93,18 +92,11 @@ use crate::stdlib::context::OperationContext;
 use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::contracts::execution::{
-    ExecutionHandle,
-    ExecutionObservation,
-    ExecutionRequest,
-    ExecutionState,
-    ExecutionStatus,
+    ExecutionHandle, ExecutionObservation, ExecutionRequest, ExecutionState, ExecutionStatus,
 };
 
 use crate::zur::execution::loader::LoadedArtifact;
-use crate::zur::execution::session::{
-    ExecutionSession,
-    SessionStatus,
-};
+use crate::zur::execution::session::{ExecutionSession, SessionStatus};
 
 use crate::zur::ids::{ExecutionId, SessionId};
 
@@ -250,9 +242,7 @@ impl ExecutionInstance {
             ));
         }
 
-        if loaded_artifact.entry_point().symbol()
-            != request.entry_point().symbol()
-        {
+        if loaded_artifact.entry_point().symbol() != request.entry_point().symbol() {
             return Err(instance_compatibility_error(
                 "loaded artifact entry point does not match the execution request",
                 request.execution_id(),
@@ -260,14 +250,12 @@ impl ExecutionInstance {
         }
 
         if request.context().is_cancelled() {
-            return Err(
-                ZurError::cancelled(
-                    "execution request was cancelled before instance construction",
-                )
-                .with_component(COMPONENT)
-                .with_operation("new")
-                .with_execution(request.execution_id().to_string()),
-            );
+            return Err(ZurError::cancelled(
+                "execution request was cancelled before instance construction",
+            )
+            .with_component(COMPONENT)
+            .with_operation("new")
+            .with_execution(request.execution_id().to_string()));
         }
 
         let inner = InstanceInner::new_submitted()?;
@@ -332,9 +320,7 @@ impl ExecutionInstance {
 
     /// Returns the canonical artifact identity of the loaded artifact.
     #[must_use]
-    pub fn artifact_id(
-        &self,
-    ) -> &crate::compiler::artifacts::ArtifactId {
+    pub fn artifact_id(&self) -> &crate::compiler::artifacts::ArtifactId {
         self.shared.loaded_artifact.artifact_id()
     }
 
@@ -407,10 +393,7 @@ impl ExecutionInstance {
     ///
     /// Returns `true` when a new observation is recorded and `false` when
     /// the exact same observation was already recorded.
-    pub fn record_observation(
-        &self,
-        observation: ExecutionObservation,
-    ) -> ZurResult<bool> {
+    pub fn record_observation(&self, observation: ExecutionObservation) -> ZurResult<bool> {
         if observation.execution_id() != self.id() {
             return Err(instance_compatibility_error(
                 "execution observation identifies a different execution",
@@ -489,12 +472,10 @@ impl ExecutionInstance {
 
     fn lock_inner(&self) -> ZurResult<MutexGuard<'_, InstanceInner>> {
         self.shared.inner.lock().map_err(|_| {
-            ZurError::internal(
-                "execution instance state lock was poisoned",
-            )
-            .with_component(COMPONENT)
-            .with_operation("lock_inner")
-            .with_execution(self.id().to_string())
+            ZurError::internal("execution instance state lock was poisoned")
+                .with_component(COMPONENT)
+                .with_operation("lock_inner")
+                .with_execution(self.id().to_string())
         })
     }
 }
@@ -556,10 +537,7 @@ impl ExecutionInstanceSnapshot {
 // ERROR HELPERS
 // =============================================================================
 
-fn instance_state_error(
-    message: impl Into<String>,
-    execution_id: &ExecutionId,
-) -> ZurError {
+fn instance_state_error(message: impl Into<String>, execution_id: &ExecutionId) -> ZurError {
     ZurError::invalid_input(message)
         .with_component(COMPONENT)
         .with_operation("validate_instance_state")
@@ -604,13 +582,9 @@ mod tests {
 
     #[test]
     fn canonical_initial_state_is_submitted() {
-        let inner = InstanceInner::new_submitted()
-            .expect("valid canonical lifecycle transitions");
+        let inner = InstanceInner::new_submitted().expect("valid canonical lifecycle transitions");
 
-        assert_eq!(
-            inner.state.status(),
-            ExecutionStatus::Submitted,
-        );
+        assert_eq!(inner.state.status(), ExecutionStatus::Submitted,);
 
         assert!(!inner.state.is_terminal());
         assert!(inner.observation.is_none());
@@ -628,44 +602,31 @@ mod tests {
             .transition(ExecutionStatus::Failed)
             .expect("valid terminal transition");
 
-        assert!(
-            state
-                .transition(ExecutionStatus::Running)
-                .is_err()
-        );
+        assert!(state.transition(ExecutionStatus::Running).is_err());
     }
 
     #[test]
     fn canonical_execution_state_rejects_skipped_transitions() {
         let mut state = ExecutionState::new();
 
-        assert!(
-            state
-                .transition(ExecutionStatus::Completed)
-                .is_err()
-        );
+        assert!(state.transition(ExecutionStatus::Completed).is_err());
     }
 
     #[test]
     fn submitted_execution_can_enter_running_state() {
-        let mut inner = InstanceInner::new_submitted()
-            .expect("submitted state");
+        let mut inner = InstanceInner::new_submitted().expect("submitted state");
 
         inner
             .state
             .transition(ExecutionStatus::Running)
             .expect("submitted to running is valid");
 
-        assert_eq!(
-            inner.state.status(),
-            ExecutionStatus::Running,
-        );
+        assert_eq!(inner.state.status(), ExecutionStatus::Running,);
     }
 
     #[test]
     fn submitted_execution_can_fail() {
-        let mut inner = InstanceInner::new_submitted()
-            .expect("submitted state");
+        let mut inner = InstanceInner::new_submitted().expect("submitted state");
 
         inner
             .state

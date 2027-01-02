@@ -452,11 +452,7 @@
 use core::fmt;
 
 use super::error_budget::{
-    ErrorBudget,
-    ErrorBudgetError,
-    ErrorQuantity,
-    BudgetConsumption,
-    BudgetDimension,
+    BudgetConsumption, BudgetDimension, ErrorBudget, ErrorBudgetError, ErrorQuantity,
 };
 
 // =============================================================================
@@ -464,8 +460,7 @@ use super::error_budget::{
 // =============================================================================
 
 /// Stable semantic identifier for this module.
-pub const BOUNDS_SCHEMA_ID: &str =
-    "zamani.quantum.zqn.propagation.bounds";
+pub const BOUNDS_SCHEMA_ID: &str = "zamani.quantum.zqn.propagation.bounds";
 
 /// Semantic version of the public bounds contract.
 pub const BOUNDS_SCHEMA_VERSION: u32 = 1;
@@ -574,17 +569,11 @@ impl fmt::Display for BoundError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NonFinite { field, value } => {
-                write!(
-                    formatter,
-                    "non-finite bound value in `{field}`: {value}"
-                )
+                write!(formatter, "non-finite bound value in `{field}`: {value}")
             }
 
             Self::NegativeValue { field, value } => {
-                write!(
-                    formatter,
-                    "negative bound value in `{field}`: {value}"
-                )
+                write!(formatter, "negative bound value in `{field}`: {value}")
             }
 
             Self::InvalidInterval { lower, upper } => {
@@ -595,17 +584,11 @@ impl fmt::Display for BoundError {
             }
 
             Self::NumericalOverflow { operation } => {
-                write!(
-                    formatter,
-                    "numerical overflow during {operation}"
-                )
+                write!(formatter, "numerical overflow during {operation}")
             }
 
             Self::SizeOverflow { operation } => {
-                write!(
-                    formatter,
-                    "size arithmetic overflow during {operation}"
-                )
+                write!(formatter, "size arithmetic overflow during {operation}")
             }
 
             Self::ResourceLimitExceeded {
@@ -628,10 +611,7 @@ impl fmt::Display for BoundError {
             }
 
             Self::InvalidTolerance { value } => {
-                write!(
-                    formatter,
-                    "invalid bound tolerance: {value}"
-                )
+                write!(formatter, "invalid bound tolerance: {value}")
             }
 
             Self::InvalidAggregationAssumption { aggregation } => {
@@ -643,24 +623,15 @@ impl fmt::Display for BoundError {
             }
 
             Self::UnsupportedOperation { operation } => {
-                write!(
-                    formatter,
-                    "unsupported bound operation: {operation}"
-                )
+                write!(formatter, "unsupported bound operation: {operation}")
             }
 
             Self::RequiresFiniteBound { context } => {
-                write!(
-                    formatter,
-                    "finite bound required for {context}"
-                )
+                write!(formatter, "finite bound required for {context}")
             }
 
             Self::BudgetConversion { context } => {
-                write!(
-                    formatter,
-                    "bound-to-budget conversion failed for {context}"
-                )
+                write!(formatter, "bound-to-budget conversion failed for {context}")
             }
         }
     }
@@ -692,6 +663,10 @@ pub enum BoundValue {
 
 impl BoundValue {
     /// Creates a finite bound value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_non_negative` fails.
     pub fn finite(value: f64) -> BoundResult<Self> {
         validate_non_negative("bound", value)?;
         Ok(Self::Finite(value))
@@ -716,7 +691,11 @@ impl BoundValue {
     }
 
     /// Returns the finite value, or an error when unbounded.
-    pub fn finite_value(self) -> BoundResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: a finite bound cannot be produced from an unbounded value.
+    pub const fn finite_value(self) -> BoundResult<f64> {
         match self {
             Self::Finite(value) => Ok(value),
             Self::Unbounded => Err(BoundError::RequiresFiniteBound {
@@ -733,15 +712,11 @@ impl BoundValue {
 
     /// Returns the larger of two bounds.
     #[must_use]
-    pub fn max(self, other: Self) -> Self {
+    pub const fn max(self, other: Self) -> Self {
         match (self, other) {
-            (Self::Unbounded, _) | (_, Self::Unbounded) => {
-                Self::Unbounded
-            }
+            (Self::Unbounded, _) | (_, Self::Unbounded) => Self::Unbounded,
 
-            (Self::Finite(left), Self::Finite(right)) => {
-                Self::Finite(left.max(right))
-            }
+            (Self::Finite(left), Self::Finite(right)) => Self::Finite(left.max(right)),
         }
     }
 
@@ -750,23 +725,22 @@ impl BoundValue {
     /// This operation is mathematically valid, but callers must ensure that
     /// taking a minimum is semantically justified for their bound model.
     #[must_use]
-    pub fn min(self, other: Self) -> Self {
+    pub const fn min(self, other: Self) -> Self {
         match (self, other) {
-            (Self::Unbounded, finite)
-            | (finite, Self::Unbounded) => finite,
+            (Self::Unbounded, finite) | (finite, Self::Unbounded) => finite,
 
-            (Self::Finite(left), Self::Finite(right)) => {
-                Self::Finite(left.min(right))
-            }
+            (Self::Finite(left), Self::Finite(right)) => Self::Finite(left.min(right)),
         }
     }
 
     /// Adds two non-negative bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result.
     pub fn checked_add(self, other: Self) -> BoundResult<Self> {
         match (self, other) {
-            (Self::Unbounded, _) | (_, Self::Unbounded) => {
-                Ok(Self::Unbounded)
-            }
+            (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
 
             (Self::Finite(left), Self::Finite(right)) => {
                 let value = left + right;
@@ -783,6 +757,10 @@ impl BoundValue {
     }
 
     /// Multiplies two non-negative bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result.
     pub fn checked_mul(self, other: Self) -> BoundResult<Self> {
         match (self, other) {
             (Self::Finite(left), Self::Finite(right)) => {
@@ -797,27 +775,23 @@ impl BoundValue {
                 Ok(Self::Finite(value))
             }
 
-            (Self::Finite(left), Self::Unbounded)
-                if left == 0.0 =>
-            {
+            (Self::Finite(0.0), Self::Unbounded) => {
                 // 0 * an unbounded non-negative quantity is mathematically
                 // zero. The caller's model has supplied an exact zero factor.
                 Ok(Self::Finite(0.0))
             }
 
-            (Self::Unbounded, Self::Finite(right))
-                if right == 0.0 =>
-            {
-                Ok(Self::Finite(0.0))
-            }
+            (Self::Unbounded, Self::Finite(0.0)) => Ok(Self::Finite(0.0)),
 
-            (Self::Unbounded, _) | (_, Self::Unbounded) => {
-                Ok(Self::Unbounded)
-            }
+            (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
         }
     }
 
     /// Multiplies a bound by a finite non-negative scalar.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result; or when `validate_non_negative` fails.
     pub fn checked_mul_scalar(self, scalar: f64) -> BoundResult<Self> {
         validate_non_negative("scalar", scalar)?;
 
@@ -834,25 +808,29 @@ impl BoundValue {
                 Ok(Self::Finite(result))
             }
 
-            Self::Unbounded if scalar == 0.0 => {
-                Ok(Self::Finite(0.0))
-            }
+            Self::Unbounded if scalar == 0.0 => Ok(Self::Finite(0.0)),
 
             Self::Unbounded => Ok(Self::Unbounded),
         }
     }
 
     /// Squares a bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
     pub fn checked_square(self) -> BoundResult<Self> {
         self.checked_mul(self)
     }
 
     /// Computes root-sum-square with another bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result.
     pub fn root_sum_square(self, other: Self) -> BoundResult<Self> {
         match (self, other) {
-            (Self::Unbounded, _) | (_, Self::Unbounded) => {
-                Ok(Self::Unbounded)
-            }
+            (Self::Unbounded, _) | (_, Self::Unbounded) => Ok(Self::Unbounded),
 
             (Self::Finite(left), Self::Finite(right)) => {
                 let value = left.mul_add(left, right * right);
@@ -909,6 +887,10 @@ pub struct ConservativeErrorBound {
 
 impl ConservativeErrorBound {
     /// Creates a finite conservative error bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: an interval has lower > upper; or when `validate_non_negative` fails.
     pub fn finite(lower: f64, upper: f64) -> BoundResult<Self> {
         validate_non_negative("lower bound", lower)?;
         validate_non_negative("upper bound", upper)?;
@@ -924,6 +906,10 @@ impl ConservativeErrorBound {
     }
 
     /// Creates a bound with an explicitly unbounded upper endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_non_negative` fails.
     pub fn unbounded(lower: f64) -> BoundResult<Self> {
         validate_non_negative("lower bound", lower)?;
 
@@ -934,6 +920,10 @@ impl ConservativeErrorBound {
     }
 
     /// Creates an exact error quantity represented as a bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
     pub fn exact(value: f64) -> BoundResult<Self> {
         Self::finite(value, value)
     }
@@ -972,11 +962,19 @@ impl ConservativeErrorBound {
     }
 
     /// Returns the finite upper endpoint.
-    pub fn finite_upper(self) -> BoundResult<f64> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
+    pub const fn finite_upper(self) -> BoundResult<f64> {
         self.upper.finite_value()
     }
 
     /// Returns the width when the upper endpoint is finite.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result; or when `finite_upper` fails.
     pub fn width(self) -> BoundResult<f64> {
         let upper = self.finite_upper()?;
         let width = upper - self.lower;
@@ -1010,12 +1008,17 @@ impl ConservativeErrorBound {
     /// Returns the finite upper bound as the canonical ZQN error quantity.
     ///
     /// This is the bridge into `propagation::error_budget`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: a finite bound cannot be produced from an unbounded value; a bound could not be converted to an error-budget quantity because the requested semantics are incompatible; or when `finite_upper` fails.
     pub fn as_error_quantity(self) -> BoundResult<ErrorQuantity> {
-        ErrorQuantity::new(self.finite_upper().map_err(|_| {
-            BoundError::RequiresFiniteBound {
-                context: "error-budget conversion",
-            }
-        })?)
+        ErrorQuantity::new(
+            self.finite_upper()
+                .map_err(|_| BoundError::RequiresFiniteBound {
+                    context: "error-budget conversion",
+                })?,
+        )
         .map_err(|_| BoundError::BudgetConversion {
             context: "finite conservative error bound",
         })
@@ -1025,21 +1028,26 @@ impl ConservativeErrorBound {
     ///
     /// Unbounded bounds are rejected because `ErrorQuantity` intentionally
     /// represents finite numerical quantities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `as_error_quantity` fails.
     pub fn as_budget_consumption(
         self,
         dimension: BudgetDimension,
     ) -> BoundResult<BudgetConsumption> {
         let quantity = self.as_error_quantity()?;
 
-        Ok(BudgetConsumption::new(
-            dimension,
-            quantity,
-        ))
+        Ok(BudgetConsumption::new(dimension, quantity))
     }
 
     /// Evaluates this bound against an existing error budget dimension.
     ///
     /// This does not mutate the budget.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: a bound could not be converted to an error-budget quantity because the requested semantics are incompatible; or when `as_error_quantity` fails.
     pub fn evaluate_against_budget(
         self,
         budget: &ErrorBudget,
@@ -1049,25 +1057,20 @@ impl ConservativeErrorBound {
 
         budget
             .evaluate_dimension(dimension, quantity)
-            .map_err(|error| {
-                BoundError::BudgetConversion {
-                    context: budget_error_context(&error),
-                }
+            .map_err(|error| BoundError::BudgetConversion {
+                context: budget_error_context(&error),
             })
     }
 
     /// Adds two conservative error bounds.
     ///
     /// This is a worst-case additive bound.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
-        let lower = checked_add_finite(
-            self.lower,
-            other.lower,
-            "lower-bound addition",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `checked_add_finite` fails.
+    pub fn checked_add(self, other: Self) -> BoundResult<Self> {
+        let lower = checked_add_finite(self.lower, other.lower, "lower-bound addition")?;
 
         let upper = self.upper.checked_add(other.upper)?;
 
@@ -1078,10 +1081,11 @@ impl ConservativeErrorBound {
     ///
     /// This is appropriate when the mathematical quantity is known to be the
     /// maximum of two error contributions.
-    pub fn maximum(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
+    pub fn maximum(self, other: Self) -> BoundResult<Self> {
         let lower = self.lower.max(other.lower);
         let upper = self.upper.max(other.upper);
 
@@ -1094,14 +1098,12 @@ impl ConservativeErrorBound {
     /// representation under appropriate independence/orthogonality
     /// assumptions. The caller remains responsible for establishing those
     /// assumptions.
-    pub fn root_sum_square(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
-        let lower = root_sum_square_finite(
-            self.lower,
-            other.lower,
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `root_sum_square_finite` or `root_sum_square` fails.
+    pub fn root_sum_square(self, other: Self) -> BoundResult<Self> {
+        let lower = root_sum_square_finite(self.lower, other.lower)?;
 
         let upper = self.upper.root_sum_square(other.upper)?;
 
@@ -1109,17 +1111,14 @@ impl ConservativeErrorBound {
     }
 
     /// Multiplies the bound by a finite non-negative factor.
-    pub fn checked_mul_scalar(
-        self,
-        factor: f64,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_non_negative`, `checked_mul_finite` or `checked_mul_scalar` fails.
+    pub fn checked_mul_scalar(self, factor: f64) -> BoundResult<Self> {
         validate_non_negative("factor", factor)?;
 
-        let lower = checked_mul_finite(
-            self.lower,
-            factor,
-            "lower-bound scalar multiplication",
-        )?;
+        let lower = checked_mul_finite(self.lower, factor, "lower-bound scalar multiplication")?;
 
         let upper = self.upper.checked_mul_scalar(factor)?;
 
@@ -1127,29 +1126,21 @@ impl ConservativeErrorBound {
     }
 
     /// Adds an exact non-negative error contribution.
-    pub fn add_exact_error(
-        self,
-        error: f64,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_non_negative` or `checked_add_finite` fails.
+    pub fn add_exact_error(self, error: f64) -> BoundResult<Self> {
         validate_non_negative("error contribution", error)?;
 
-        let lower = checked_add_finite(
-            self.lower,
-            error,
-            "lower-bound error accumulation",
-        )?;
+        let lower = checked_add_finite(self.lower, error, "lower-bound error accumulation")?;
 
-        let upper = self.upper.checked_add(
-            BoundValue::Finite(error),
-        )?;
+        let upper = self.upper.checked_add(BoundValue::Finite(error))?;
 
         Self::from_parts(lower, upper)
     }
 
-    fn from_parts(
-        lower: f64,
-        upper: BoundValue,
-    ) -> BoundResult<Self> {
+    fn from_parts(lower: f64, upper: BoundValue) -> BoundResult<Self> {
         validate_non_negative("lower bound", lower)?;
 
         match upper {
@@ -1189,6 +1180,10 @@ pub struct ValueInterval {
 
 impl ValueInterval {
     /// Creates a validated interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: an interval has lower > upper; or when `validate_finite` fails.
     pub fn new(lower: f64, upper: f64) -> BoundResult<Self> {
         validate_finite("interval lower", lower)?;
         validate_finite("interval upper", upper)?;
@@ -1201,6 +1196,10 @@ impl ValueInterval {
     }
 
     /// Creates an exact interval.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
     pub fn exact(value: f64) -> BoundResult<Self> {
         Self::new(value, value)
     }
@@ -1220,10 +1219,14 @@ impl ValueInterval {
     /// Returns the midpoint.
     #[must_use]
     pub fn midpoint(self) -> f64 {
-        self.lower + (self.upper - self.lower) * 0.5
+        (self.upper - self.lower).mul_add(0.5, self.lower)
     }
 
     /// Returns the interval width.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result.
     pub fn width(self) -> BoundResult<f64> {
         let width = self.upper - self.lower;
 
@@ -1239,36 +1242,30 @@ impl ValueInterval {
     /// Returns whether a value lies within the interval.
     #[must_use]
     pub fn contains(self, value: f64) -> bool {
-        value.is_finite()
-            && value >= self.lower
-            && value <= self.upper
+        value.is_finite() && value >= self.lower && value <= self.upper
     }
 
     /// Conservative interval addition.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
-        let lower = checked_add_finite(
-            self.lower,
-            other.lower,
-            "interval addition lower endpoint",
-        )?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `checked_add_finite` fails.
+    pub fn checked_add(self, other: Self) -> BoundResult<Self> {
+        let lower =
+            checked_add_finite(self.lower, other.lower, "interval addition lower endpoint")?;
 
-        let upper = checked_add_finite(
-            self.upper,
-            other.upper,
-            "interval addition upper endpoint",
-        )?;
+        let upper =
+            checked_add_finite(self.upper, other.upper, "interval addition upper endpoint")?;
 
         Self::new(lower, upper)
     }
 
     /// Conservative interval subtraction.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `checked_sub_finite` fails.
+    pub fn checked_sub(self, other: Self) -> BoundResult<Self> {
         let lower = checked_sub_finite(
             self.lower,
             other.upper,
@@ -1288,31 +1285,16 @@ impl ValueInterval {
     ///
     /// All four endpoint products are considered because neither interval is
     /// assumed to have a fixed sign.
-    pub fn checked_mul(
-        self,
-        other: Self,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `checked_mul_finite` fails.
+    pub fn checked_mul(self, other: Self) -> BoundResult<Self> {
         let products = [
-            checked_mul_finite(
-                self.lower,
-                other.lower,
-                "interval multiplication",
-            )?,
-            checked_mul_finite(
-                self.lower,
-                other.upper,
-                "interval multiplication",
-            )?,
-            checked_mul_finite(
-                self.upper,
-                other.lower,
-                "interval multiplication",
-            )?,
-            checked_mul_finite(
-                self.upper,
-                other.upper,
-                "interval multiplication",
-            )?,
+            checked_mul_finite(self.lower, other.lower, "interval multiplication")?,
+            checked_mul_finite(self.lower, other.upper, "interval multiplication")?,
+            checked_mul_finite(self.upper, other.lower, "interval multiplication")?,
+            checked_mul_finite(self.upper, other.upper, "interval multiplication")?,
         ];
 
         let mut lower = products[0];
@@ -1331,10 +1313,11 @@ impl ValueInterval {
     /// Division by an interval containing zero is rejected because the
     /// mathematical result is unbounded and cannot be represented by this
     /// finite interval type.
-    pub fn checked_div(
-        self,
-        denominator: Self,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: a finite result was required but the mathematical result is unbounded; or when `validate_finite` fails.
+    pub fn checked_div(self, denominator: Self) -> BoundResult<Self> {
         if denominator.contains(0.0) {
             return Err(BoundError::UnboundedResult {
                 operation: "interval division by an interval containing zero",
@@ -1344,15 +1327,9 @@ impl ValueInterval {
         let reciprocal_lower = 1.0 / denominator.upper;
         let reciprocal_upper = 1.0 / denominator.lower;
 
-        validate_finite(
-            "interval reciprocal lower",
-            reciprocal_lower,
-        )?;
+        validate_finite("interval reciprocal lower", reciprocal_lower)?;
 
-        validate_finite(
-            "interval reciprocal upper",
-            reciprocal_upper,
-        )?;
+        validate_finite("interval reciprocal upper", reciprocal_upper)?;
 
         let reciprocal = if reciprocal_lower <= reciprocal_upper {
             Self::new(reciprocal_lower, reciprocal_upper)?
@@ -1368,39 +1345,23 @@ impl ValueInterval {
     /// ```text
     /// y = a*x + b
     /// ```
-    pub fn affine(
-        self,
-        a: f64,
-        b: f64,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_finite` or `exact` fails.
+    pub fn affine(self, a: f64, b: f64) -> BoundResult<Self> {
         validate_finite("affine coefficient", a)?;
         validate_finite("affine offset", b)?;
 
         let scaled = if a >= 0.0 {
             Self::new(
-                checked_mul_finite(
-                    a,
-                    self.lower,
-                    "affine lower scaling",
-                )?,
-                checked_mul_finite(
-                    a,
-                    self.upper,
-                    "affine upper scaling",
-                )?,
+                checked_mul_finite(a, self.lower, "affine lower scaling")?,
+                checked_mul_finite(a, self.upper, "affine upper scaling")?,
             )?
         } else {
             Self::new(
-                checked_mul_finite(
-                    a,
-                    self.upper,
-                    "affine lower scaling",
-                )?,
-                checked_mul_finite(
-                    a,
-                    self.lower,
-                    "affine upper scaling",
-                )?,
+                checked_mul_finite(a, self.upper, "affine lower scaling")?,
+                checked_mul_finite(a, self.lower, "affine upper scaling")?,
             )?
         };
 
@@ -1415,26 +1376,21 @@ impl ValueInterval {
     /// ```text
     /// max(abs(lower), abs(upper))
     /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_finite` fails.
     pub fn absolute_error_bound(self) -> BoundResult<ConservativeErrorBound> {
         let lower_abs = self.lower.abs();
         let upper_abs = self.upper.abs();
 
-        validate_finite(
-            "absolute lower magnitude",
-            lower_abs,
-        )?;
+        validate_finite("absolute lower magnitude", lower_abs)?;
 
-        validate_finite(
-            "absolute upper magnitude",
-            upper_abs,
-        )?;
+        validate_finite("absolute upper magnitude", upper_abs)?;
 
         let maximum = lower_abs.max(upper_abs);
 
-        ConservativeErrorBound::finite(
-            0.0,
-            maximum,
-        )
+        ConservativeErrorBound::finite(0.0, maximum)
     }
 }
 
@@ -1443,9 +1399,10 @@ impl ValueInterval {
 // =============================================================================
 
 /// Explicit aggregation strategy for conservative bounds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum BoundAggregation {
     /// Worst-case additive accumulation.
+    #[default]
     Sum,
 
     /// Worst-case maximum.
@@ -1457,20 +1414,12 @@ pub enum BoundAggregation {
     RootSumSquare,
 }
 
-impl Default for BoundAggregation {
-    fn default() -> Self {
-        Self::Sum
-    }
-}
-
 impl fmt::Display for BoundAggregation {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Sum => formatter.write_str("sum"),
             Self::Maximum => formatter.write_str("maximum"),
-            Self::RootSumSquare => {
-                formatter.write_str("root_sum_square")
-            }
+            Self::RootSumSquare => formatter.write_str("root_sum_square"),
         }
     }
 }
@@ -1479,10 +1428,11 @@ impl fmt::Display for BoundAggregation {
 ///
 /// This function does not materialize the iterator and therefore does not
 /// impose a collection-size requirement.
-pub fn aggregate<I>(
-    values: I,
-    aggregation: BoundAggregation,
-) -> BoundResult<ConservativeErrorBound>
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when `maximum` or `root_sum_square` fails.
+pub fn aggregate<I>(values: I, aggregation: BoundAggregation) -> BoundResult<ConservativeErrorBound>
 where
     I: IntoIterator<Item = ConservativeErrorBound>,
 {
@@ -1524,10 +1474,11 @@ pub struct WeightedBound {
 
 impl WeightedBound {
     /// Creates a weighted contribution.
-    pub fn new(
-        bound: ConservativeErrorBound,
-        factor: f64,
-    ) -> BoundResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when `validate_non_negative` fails.
+    pub fn new(bound: ConservativeErrorBound, factor: f64) -> BoundResult<Self> {
         validate_non_negative("weight factor", factor)?;
 
         Ok(Self { bound, factor })
@@ -1546,12 +1497,20 @@ impl WeightedBound {
     }
 
     /// Materializes the weighted conservative bound.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] when the input violates this function's preconditions.
     pub fn materialize(self) -> BoundResult<ConservativeErrorBound> {
         self.bound.checked_mul_scalar(self.factor)
     }
 }
 
 /// Aggregates weighted bounds without materializing an intermediate collection.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when `maximum` or `root_sum_square` fails.
 pub fn aggregate_weighted<I>(
     values: I,
     aggregation: BoundAggregation,
@@ -1617,10 +1576,11 @@ impl BoundLimits {
     }
 
     /// Validates an input-bound count.
-    pub fn check_input_bounds(
-        &self,
-        count: usize,
-    ) -> BoundResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: an explicitly configured resource limit was exceeded.
+    pub const fn check_input_bounds(&self, count: usize) -> BoundResult<()> {
         if let Some(maximum) = self.max_input_bounds {
             let requested = count as u128;
 
@@ -1637,10 +1597,11 @@ impl BoundLimits {
     }
 
     /// Validates a scalar-operation count.
-    pub fn check_scalar_operations(
-        &self,
-        count: u128,
-    ) -> BoundResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BoundError`] in these cases: an explicitly configured resource limit was exceeded.
+    pub const fn check_scalar_operations(&self, count: u128) -> BoundResult<()> {
         if let Some(maximum) = self.max_scalar_operations {
             if count > maximum {
                 return Err(BoundError::ResourceLimitExceeded {
@@ -1668,6 +1629,10 @@ impl Default for BoundLimits {
 /// Evaluates a finite conservative bound against an error budget.
 ///
 /// This is the preferred integration boundary for `error_budget.rs`.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
 pub fn evaluate_against_budget(
     bound: ConservativeErrorBound,
     budget: &ErrorBudget,
@@ -1677,6 +1642,10 @@ pub fn evaluate_against_budget(
 }
 
 /// Creates a budget consumption from a finite conservative bound.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
 pub fn budget_consumption(
     bound: ConservativeErrorBound,
     dimension: BudgetDimension,
@@ -1690,9 +1659,11 @@ pub fn budget_consumption(
 
 /// Converts a signed deterministic interval into an absolute conservative
 /// error bound around zero.
-pub fn absolute_bound(
-    interval: ValueInterval,
-) -> BoundResult<ConservativeErrorBound> {
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
+pub fn absolute_bound(interval: ValueInterval) -> BoundResult<ConservativeErrorBound> {
     interval.absolute_error_bound()
 }
 
@@ -1710,6 +1681,10 @@ pub fn absolute_bound(
 /// ```text
 /// max(|e_l - o_u|, |e_u - o_l|)
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when `checked_sub_finite` or `validate_finite` fails.
 pub fn difference_bound(
     expected: ValueInterval,
     observed: ValueInterval,
@@ -1729,20 +1704,11 @@ pub fn difference_bound(
     let first_abs = first.abs();
     let second_abs = second.abs();
 
-    validate_finite(
-        "difference bound first magnitude",
-        first_abs,
-    )?;
+    validate_finite("difference bound first magnitude", first_abs)?;
 
-    validate_finite(
-        "difference bound second magnitude",
-        second_abs,
-    )?;
+    validate_finite("difference bound second magnitude", second_abs)?;
 
-    ConservativeErrorBound::finite(
-        0.0,
-        first_abs.max(second_abs),
-    )
+    ConservativeErrorBound::finite(0.0, first_abs.max(second_abs))
 }
 
 /// Computes the conservative absolute error introduced by a finite affine
@@ -1757,6 +1723,10 @@ pub fn difference_bound(
 ///
 /// and the nominal/reference value is `reference`, the result is the maximum
 /// absolute deviation of `y` from `reference`.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when `validate_finite`, `affine` or `exact` fails.
 pub fn affine_deviation_bound(
     interval: ValueInterval,
     a: f64,
@@ -1767,10 +1737,7 @@ pub fn affine_deviation_bound(
 
     let transformed = interval.affine(a, b)?;
 
-    difference_bound(
-        transformed,
-        ValueInterval::exact(reference)?,
-    )
+    difference_bound(transformed, ValueInterval::exact(reference)?)
 }
 
 /// Computes the conservative absolute error resulting from a perturbation
@@ -1787,9 +1754,11 @@ pub fn affine_deviation_bound(
 /// ```text
 /// max(|p_l|, |p_u|)
 /// ```
-pub fn perturbation_bound(
-    perturbation: ValueInterval,
-) -> BoundResult<ConservativeErrorBound> {
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
+pub fn perturbation_bound(perturbation: ValueInterval) -> BoundResult<ConservativeErrorBound> {
     perturbation.absolute_error_bound()
 }
 
@@ -1811,6 +1780,10 @@ pub fn perturbation_bound(
 /// bounds.
 ///
 /// The nominal values may be signed.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] in these cases: arithmetic produced a non-finite result; or when `validate_finite`, `checked_mul_scalar`, `exact` or `unbounded` fails.
 pub fn product_error_bound(
     left_nominal: f64,
     left_error: ConservativeErrorBound,
@@ -1820,18 +1793,15 @@ pub fn product_error_bound(
     validate_finite("left nominal", left_nominal)?;
     validate_finite("right nominal", right_nominal)?;
 
-    let left_factor = left_error
-        .checked_mul_scalar(left_nominal.abs())?;
+    // (a + da)(b + db) - ab = b*da + a*db + da*db, so each error is scaled
+    // by the other factor's nominal value.
+    let left_factor = left_error.checked_mul_scalar(right_nominal.abs())?;
 
-    let right_factor = right_error
-        .checked_mul_scalar(right_nominal.abs())?;
+    let right_factor = right_error.checked_mul_scalar(left_nominal.abs())?;
 
     let cross = left_error.checked_mul_scalar(1.0)?;
 
-    let cross = match (
-        cross.upper(),
-        right_error.upper(),
-    ) {
+    let cross = match (cross.upper(), right_error.upper()) {
         (BoundValue::Finite(left), BoundValue::Finite(right)) => {
             let product = left * right;
 
@@ -1844,15 +1814,12 @@ pub fn product_error_bound(
             ConservativeErrorBound::exact(product)?
         }
 
-        (BoundValue::Unbounded, _)
-        | (_, BoundValue::Unbounded) => {
+        (BoundValue::Unbounded, _) | (_, BoundValue::Unbounded) => {
             ConservativeErrorBound::unbounded(0.0)?
         }
     };
 
-    left_factor
-        .checked_add(right_factor)?
-        .checked_add(cross)
+    left_factor.checked_add(right_factor)?.checked_add(cross)
 }
 
 /// Conservative error bound for an affine transformation of an uncertain
@@ -1861,6 +1828,10 @@ pub fn product_error_bound(
 /// ```text
 /// y = a*x + b
 /// ```
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when `validate_finite` fails.
 pub fn affine_error_bound(
     nominal: f64,
     error: ConservativeErrorBound,
@@ -1878,6 +1849,10 @@ pub fn affine_error_bound(
 
 /// Composes two conservative bounds sequentially under worst-case additive
 /// semantics.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
 pub fn compose_additive(
     first: ConservativeErrorBound,
     second: ConservativeErrorBound,
@@ -1886,6 +1861,10 @@ pub fn compose_additive(
 }
 
 /// Composes two conservative bounds under explicit maximum semantics.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
 pub fn compose_maximum(
     first: ConservativeErrorBound,
     second: ConservativeErrorBound,
@@ -1896,6 +1875,10 @@ pub fn compose_maximum(
 /// Composes two conservative bounds under explicit RSS semantics.
 ///
 /// The caller is responsible for ensuring the RSS assumptions are valid.
+///
+/// # Errors
+///
+/// Returns a [`BoundError`] when the input violates this function's preconditions.
 pub fn compose_root_sum_square(
     first: ConservativeErrorBound,
     second: ConservativeErrorBound,
@@ -1907,10 +1890,7 @@ pub fn compose_root_sum_square(
 // Utility validation
 // =============================================================================
 
-fn validate_finite(
-    field: &'static str,
-    value: f64,
-) -> BoundResult<()> {
+const fn validate_finite(field: &'static str, value: f64) -> BoundResult<()> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -1918,22 +1898,20 @@ fn validate_finite(
     }
 }
 
-fn validate_non_negative(
-    field: &'static str,
-    value: f64,
-) -> BoundResult<()> {
+fn validate_non_negative(field: &'static str, value: f64) -> BoundResult<()> {
     validate_finite(field, value)?;
 
     if value < 0.0 {
-        return Err(BoundError::NegativeValue {
-            field,
-            value,
-        });
+        return Err(BoundError::NegativeValue { field, value });
     }
 
     Ok(())
 }
 
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
 fn validate_tolerance(value: f64) -> BoundResult<()> {
     validate_finite("tolerance", value)?;
 
@@ -1944,67 +1922,46 @@ fn validate_tolerance(value: f64) -> BoundResult<()> {
     Ok(())
 }
 
-fn checked_add_finite(
-    left: f64,
-    right: f64,
-    operation: &'static str,
-) -> BoundResult<f64> {
+fn checked_add_finite(left: f64, right: f64, operation: &'static str) -> BoundResult<f64> {
     validate_finite("left operand", left)?;
     validate_finite("right operand", right)?;
 
     let result = left + right;
 
     if !result.is_finite() {
-        return Err(BoundError::NumericalOverflow {
-            operation,
-        });
+        return Err(BoundError::NumericalOverflow { operation });
     }
 
     Ok(result)
 }
 
-fn checked_sub_finite(
-    left: f64,
-    right: f64,
-    operation: &'static str,
-) -> BoundResult<f64> {
+fn checked_sub_finite(left: f64, right: f64, operation: &'static str) -> BoundResult<f64> {
     validate_finite("left operand", left)?;
     validate_finite("right operand", right)?;
 
     let result = left - right;
 
     if !result.is_finite() {
-        return Err(BoundError::NumericalOverflow {
-            operation,
-        });
+        return Err(BoundError::NumericalOverflow { operation });
     }
 
     Ok(result)
 }
 
-fn checked_mul_finite(
-    left: f64,
-    right: f64,
-    operation: &'static str,
-) -> BoundResult<f64> {
+fn checked_mul_finite(left: f64, right: f64, operation: &'static str) -> BoundResult<f64> {
     validate_finite("left operand", left)?;
     validate_finite("right operand", right)?;
 
     let result = left * right;
 
     if !result.is_finite() {
-        return Err(BoundError::NumericalOverflow {
-            operation,
-        });
+        return Err(BoundError::NumericalOverflow { operation });
     }
 
     Ok(result)
 }
 
-fn root_sum_square_finite(
-    left: f64,
-    right: f64,
-) -> BoundResult<f64> {
+fn root_sum_square_finite(left: f64, right: f64) -> BoundResult<f64> {
     validate_non_negative("RSS left value", left)?;
     validate_non_negative("RSS right value", right)?;
 
@@ -2027,57 +1984,31 @@ fn root_sum_square_finite(
     Ok(result)
 }
 
-fn budget_error_context(
-    error: &ErrorBudgetError,
-) -> &'static str {
+const fn budget_error_context(error: &ErrorBudgetError) -> &'static str {
     match error {
-        ErrorBudgetError::EmptyDimension => {
-            "empty budget dimension"
-        }
+        ErrorBudgetError::EmptyDimension => "empty budget dimension",
 
-        ErrorBudgetError::InvalidDimension { .. } => {
-            "invalid budget dimension"
-        }
+        ErrorBudgetError::InvalidDimension { .. } => "invalid budget dimension",
 
-        ErrorBudgetError::DuplicateDimension { .. } => {
-            "duplicate budget dimension"
-        }
+        ErrorBudgetError::DuplicateDimension { .. } => "duplicate budget dimension",
 
-        ErrorBudgetError::UnknownDimension { .. } => {
-            "unknown budget dimension"
-        }
+        ErrorBudgetError::UnknownDimension { .. } => "unknown budget dimension",
 
-        ErrorBudgetError::NonFiniteValue { .. } => {
-            "non-finite budget value"
-        }
+        ErrorBudgetError::NonFiniteValue { .. } => "non-finite budget value",
 
-        ErrorBudgetError::NegativeValue { .. } => {
-            "negative budget value"
-        }
+        ErrorBudgetError::NegativeValue { .. } => "negative budget value",
 
-        ErrorBudgetError::NumericalOverflow { .. } => {
-            "budget numerical overflow"
-        }
+        ErrorBudgetError::NumericalOverflow { .. } => "budget numerical overflow",
 
-        ErrorBudgetError::UnsupportedSchemaVersion { .. } => {
-            "unsupported budget schema"
-        }
+        ErrorBudgetError::UnsupportedSchemaVersion { .. } => "unsupported budget schema",
 
-        ErrorBudgetError::InconsistentDimensionKey => {
-            "inconsistent budget dimension key"
-        }
+        ErrorBudgetError::InconsistentDimensionKey => "inconsistent budget dimension key",
 
-        ErrorBudgetError::ChildBudgetExceedsParent { .. } => {
-            "child budget exceeds parent"
-        }
+        ErrorBudgetError::ChildBudgetExceedsParent { .. } => "child budget exceeds parent",
 
-        ErrorBudgetError::IncompatibleTolerance { .. } => {
-            "incompatible budget tolerance"
-        }
+        ErrorBudgetError::IncompatibleTolerance { .. } => "incompatible budget tolerance",
 
-        ErrorBudgetError::CustomAggregationRequired => {
-            "custom budget aggregation"
-        }
+        ErrorBudgetError::CustomAggregationRequired => "custom budget aggregation",
     }
 }
 
@@ -2086,20 +2017,27 @@ fn budget_error_context(
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
+    fn assert_close(actual: f64, expected: f64) {
+        assert!(
+            (actual - expected).abs() < 1.0e-12,
+            "expected {expected}, got {actual}"
+        );
+    }
+
     fn finite(value: f64) -> ConservativeErrorBound {
-        ConservativeErrorBound::exact(value)
-            .expect("valid finite bound")
+        ConservativeErrorBound::exact(value).expect("valid finite bound")
     }
 
     #[test]
     fn schema_identity_is_stable() {
-        assert_eq!(
-            BOUNDS_SCHEMA_ID,
-            "zamani.quantum.zqn.propagation.bounds"
-        );
+        assert_eq!(BOUNDS_SCHEMA_ID, "zamani.quantum.zqn.propagation.bounds");
 
         assert_eq!(BOUNDS_SCHEMA_VERSION, 1);
     }
@@ -2130,36 +2068,16 @@ mod tests {
 
     #[test]
     fn non_finite_bound_is_rejected() {
-        assert!(
-            ConservativeErrorBound::finite(
-                f64::NAN,
-                1.0
-            )
-            .is_err()
-        );
+        assert!(ConservativeErrorBound::finite(f64::NAN, 1.0).is_err());
 
-        assert!(
-            ConservativeErrorBound::finite(
-                0.0,
-                f64::INFINITY
-            )
-            .is_err()
-        );
+        assert!(ConservativeErrorBound::finite(0.0, f64::INFINITY).is_err());
 
-        assert!(
-            ConservativeErrorBound::finite(
-                0.0,
-                f64::NEG_INFINITY
-            )
-            .is_err()
-        );
+        assert!(ConservativeErrorBound::finite(0.0, f64::NEG_INFINITY).is_err());
     }
 
     #[test]
     fn explicit_unbounded_is_valid() {
-        let bound =
-            ConservativeErrorBound::unbounded(0.0)
-                .expect("valid unbounded bound");
+        let bound = ConservativeErrorBound::unbounded(0.0).expect("valid unbounded bound");
 
         assert!(bound.is_unbounded());
         assert!(!bound.is_finite());
@@ -2168,14 +2086,9 @@ mod tests {
 
     #[test]
     fn unbounded_is_not_f64_infinity() {
-        let bound =
-            ConservativeErrorBound::unbounded(0.0)
-                .expect("valid bound");
+        let bound = ConservativeErrorBound::unbounded(0.0).expect("valid bound");
 
-        assert!(matches!(
-            bound.upper(),
-            BoundValue::Unbounded
-        ));
+        assert!(matches!(bound.upper(), BoundValue::Unbounded));
     }
 
     #[test]
@@ -2189,60 +2102,38 @@ mod tests {
 
     #[test]
     fn finite_addition_is_conservative() {
-        let first =
-            ConservativeErrorBound::finite(0.1, 0.2)
-                .expect("valid bound");
+        let first = ConservativeErrorBound::finite(0.1, 0.2).expect("valid bound");
 
-        let second =
-            ConservativeErrorBound::finite(0.2, 0.3)
-                .expect("valid bound");
+        let second = ConservativeErrorBound::finite(0.2, 0.3).expect("valid bound");
 
-        let result =
-            first.checked_add(second)
-                .expect("valid addition");
+        let result = first.checked_add(second).expect("valid addition");
 
-        assert_eq!(result.lower(), 0.3);
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            0.5
-        );
+        assert_close(result.lower(), 0.3);
+        assert_close(result.finite_upper().expect("finite"), 0.5);
     }
 
     #[test]
     fn unbounded_addition_remains_unbounded() {
         let first = finite(0.1);
 
-        let second =
-            ConservativeErrorBound::unbounded(0.2)
-                .expect("valid bound");
+        let second = ConservativeErrorBound::unbounded(0.2).expect("valid bound");
 
-        let result =
-            first.checked_add(second)
-                .expect("valid addition");
+        let result = first.checked_add(second).expect("valid addition");
 
         assert!(result.is_unbounded());
-        assert_eq!(result.lower(), 0.3);
+        assert_close(result.lower(), 0.3);
     }
 
     #[test]
     fn maximum_is_conservative() {
-        let first =
-            ConservativeErrorBound::finite(0.1, 0.4)
-                .expect("valid bound");
+        let first = ConservativeErrorBound::finite(0.1, 0.4).expect("valid bound");
 
-        let second =
-            ConservativeErrorBound::finite(0.2, 0.3)
-                .expect("valid bound");
+        let second = ConservativeErrorBound::finite(0.2, 0.3).expect("valid bound");
 
-        let result =
-            first.maximum(second)
-                .expect("valid maximum");
+        let result = first.maximum(second).expect("valid maximum");
 
         assert_eq!(result.lower(), 0.2);
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            0.4
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 0.4);
     }
 
     #[test]
@@ -2250,56 +2141,36 @@ mod tests {
         let first = finite(3.0);
         let second = finite(4.0);
 
-        let result =
-            first.root_sum_square(second)
-                .expect("valid RSS");
+        let result = first.root_sum_square(second).expect("valid RSS");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            5.0
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 5.0);
     }
 
     #[test]
     fn rss_with_unbounded_input_is_unbounded() {
         let first = finite(1.0);
 
-        let second =
-            ConservativeErrorBound::unbounded(0.0)
-                .expect("valid bound");
+        let second = ConservativeErrorBound::unbounded(0.0).expect("valid bound");
 
-        let result =
-            first.root_sum_square(second)
-                .expect("valid RSS");
+        let result = first.root_sum_square(second).expect("valid RSS");
 
         assert!(result.is_unbounded());
     }
 
     #[test]
     fn zero_factor_can_collapse_unbounded_bound() {
-        let bound =
-            ConservativeErrorBound::unbounded(0.0)
-                .expect("valid bound");
+        let bound = ConservativeErrorBound::unbounded(0.0).expect("valid bound");
 
-        let result =
-            bound.checked_mul_scalar(0.0)
-                .expect("zero scaling");
+        let result = bound.checked_mul_scalar(0.0).expect("zero scaling");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            0.0
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 0.0);
     }
 
     #[test]
     fn affine_interval_handles_negative_slope() {
-        let interval =
-            ValueInterval::new(1.0, 3.0)
-                .expect("valid interval");
+        let interval = ValueInterval::new(1.0, 3.0).expect("valid interval");
 
-        let result =
-            interval.affine(-2.0, 4.0)
-                .expect("valid affine operation");
+        let result = interval.affine(-2.0, 4.0).expect("valid affine operation");
 
         assert_eq!(result.lower(), -2.0);
         assert_eq!(result.upper(), 2.0);
@@ -2307,17 +2178,11 @@ mod tests {
 
     #[test]
     fn interval_addition_is_conservative() {
-        let first =
-            ValueInterval::new(1.0, 2.0)
-                .expect("valid interval");
+        let first = ValueInterval::new(1.0, 2.0).expect("valid interval");
 
-        let second =
-            ValueInterval::new(3.0, 5.0)
-                .expect("valid interval");
+        let second = ValueInterval::new(3.0, 5.0).expect("valid interval");
 
-        let result =
-            first.checked_add(second)
-                .expect("valid addition");
+        let result = first.checked_add(second).expect("valid addition");
 
         assert_eq!(result.lower(), 4.0);
         assert_eq!(result.upper(), 7.0);
@@ -2325,17 +2190,11 @@ mod tests {
 
     #[test]
     fn interval_subtraction_is_conservative() {
-        let first =
-            ValueInterval::new(1.0, 2.0)
-                .expect("valid interval");
+        let first = ValueInterval::new(1.0, 2.0).expect("valid interval");
 
-        let second =
-            ValueInterval::new(3.0, 5.0)
-                .expect("valid interval");
+        let second = ValueInterval::new(3.0, 5.0).expect("valid interval");
 
-        let result =
-            first.checked_sub(second)
-                .expect("valid subtraction");
+        let result = first.checked_sub(second).expect("valid subtraction");
 
         assert_eq!(result.lower(), -4.0);
         assert_eq!(result.upper(), -1.0);
@@ -2343,17 +2202,11 @@ mod tests {
 
     #[test]
     fn interval_multiplication_checks_all_endpoints() {
-        let first =
-            ValueInterval::new(-2.0, 3.0)
-                .expect("valid interval");
+        let first = ValueInterval::new(-2.0, 3.0).expect("valid interval");
 
-        let second =
-            ValueInterval::new(-4.0, 5.0)
-                .expect("valid interval");
+        let second = ValueInterval::new(-4.0, 5.0).expect("valid interval");
 
-        let result =
-            first.checked_mul(second)
-                .expect("valid multiplication");
+        let result = first.checked_mul(second).expect("valid multiplication");
 
         assert_eq!(result.lower(), -12.0);
         assert_eq!(result.upper(), 15.0);
@@ -2361,13 +2214,9 @@ mod tests {
 
     #[test]
     fn interval_division_rejects_zero() {
-        let numerator =
-            ValueInterval::new(1.0, 2.0)
-                .expect("valid interval");
+        let numerator = ValueInterval::new(1.0, 2.0).expect("valid interval");
 
-        let denominator =
-            ValueInterval::new(-1.0, 1.0)
-                .expect("valid interval");
+        let denominator = ValueInterval::new(-1.0, 1.0).expect("valid interval");
 
         assert!(matches!(
             numerator.checked_div(denominator),
@@ -2377,77 +2226,44 @@ mod tests {
 
     #[test]
     fn absolute_bound_is_correct() {
-        let interval =
-            ValueInterval::new(-3.0, 2.0)
-                .expect("valid interval");
+        let interval = ValueInterval::new(-3.0, 2.0).expect("valid interval");
 
-        let bound =
-            interval.absolute_error_bound()
-                .expect("valid absolute bound");
+        let bound = interval
+            .absolute_error_bound()
+            .expect("valid absolute bound");
 
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            3.0
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 3.0);
     }
 
     #[test]
     fn difference_bound_is_correct() {
-        let expected =
-            ValueInterval::new(1.0, 2.0)
-                .expect("valid interval");
+        let expected = ValueInterval::new(1.0, 2.0).expect("valid interval");
 
-        let observed =
-            ValueInterval::new(3.0, 5.0)
-                .expect("valid interval");
+        let observed = ValueInterval::new(3.0, 5.0).expect("valid interval");
 
-        let bound =
-            difference_bound(expected, observed)
-                .expect("valid difference bound");
+        let bound = difference_bound(expected, observed).expect("valid difference bound");
 
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            4.0
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 4.0);
     }
 
     #[test]
     fn affine_deviation_is_correct() {
-        let input =
-            ValueInterval::new(1.0, 2.0)
-                .expect("valid interval");
+        let input = ValueInterval::new(1.0, 2.0).expect("valid interval");
 
-        let bound =
-            affine_deviation_bound(
-                input,
-                2.0,
-                1.0,
-                4.0,
-            )
-            .expect("valid deviation");
+        let bound = affine_deviation_bound(input, 2.0, 1.0, 4.0).expect("valid deviation");
 
         // y ∈ [3, 5], reference = 4.
         // Maximum absolute deviation = 1.
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            1.0
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 1.0);
     }
 
     #[test]
     fn perturbation_bound_is_correct() {
-        let perturbation =
-            ValueInterval::new(-0.2, 0.4)
-                .expect("valid interval");
+        let perturbation = ValueInterval::new(-0.2, 0.4).expect("valid interval");
 
-        let bound =
-            perturbation_bound(perturbation)
-                .expect("valid bound");
+        let bound = perturbation_bound(perturbation).expect("valid bound");
 
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            0.4
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 0.4);
     }
 
     #[test]
@@ -2455,134 +2271,65 @@ mod tests {
         let left = finite(0.1);
         let right = finite(0.2);
 
-        let result =
-            product_error_bound(
-                2.0,
-                left,
-                3.0,
-                right,
-            )
-            .expect("valid product bound");
+        let result = product_error_bound(2.0, left, 3.0, right).expect("valid product bound");
 
         // |3|*0.1 + |2|*0.2 + 0.1*0.2
         // = 0.3 + 0.4 + 0.02
-        assert!(
-            (result.finite_upper().expect("finite") - 0.72).abs()
-                < 1.0e-12
-        );
+        let upper = result.finite_upper().expect("finite");
+        assert!((upper - 0.72).abs() < 1.0e-12, "got {upper}");
     }
 
     #[test]
     fn affine_error_bound_scales_magnitude() {
         let error = finite(0.2);
 
-        let result =
-            affine_error_bound(
-                10.0,
-                error,
-                -3.0,
-            )
-            .expect("valid affine error");
+        let result = affine_error_bound(10.0, error, -3.0).expect("valid affine error");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            0.6
-        );
+        assert_close(result.finite_upper().expect("finite"), 0.6);
     }
 
     #[test]
     fn aggregate_sum_is_streaming() {
-        let values = [
-            finite(0.1),
-            finite(0.2),
-            finite(0.3),
-        ];
+        let values = [finite(0.1), finite(0.2), finite(0.3)];
 
-        let result =
-            aggregate(
-                values.into_iter(),
-                BoundAggregation::Sum,
-            )
-            .expect("valid aggregation");
+        let result = aggregate(values, BoundAggregation::Sum).expect("valid aggregation");
 
-        assert!(
-            (result.finite_upper().expect("finite") - 0.6).abs()
-                < 1.0e-12
-        );
+        assert!((result.finite_upper().expect("finite") - 0.6).abs() < 1.0e-12);
     }
 
     #[test]
     fn aggregate_maximum_is_correct() {
-        let values = [
-            finite(0.1),
-            finite(0.7),
-            finite(0.3),
-        ];
+        let values = [finite(0.1), finite(0.7), finite(0.3)];
 
-        let result =
-            aggregate(
-                values.into_iter(),
-                BoundAggregation::Maximum,
-            )
-            .expect("valid aggregation");
+        let result = aggregate(values, BoundAggregation::Maximum).expect("valid aggregation");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            0.7
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 0.7);
     }
 
     #[test]
     fn aggregate_rss_is_correct() {
-        let values = [
-            finite(3.0),
-            finite(4.0),
-        ];
+        let values = [finite(3.0), finite(4.0)];
 
-        let result =
-            aggregate(
-                values.into_iter(),
-                BoundAggregation::RootSumSquare,
-            )
-            .expect("valid aggregation");
+        let result = aggregate(values, BoundAggregation::RootSumSquare).expect("valid aggregation");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            5.0
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 5.0);
     }
 
     #[test]
     fn weighted_aggregation_is_correct() {
         let values = [
-            WeightedBound::new(finite(2.0), 3.0)
-                .expect("valid weight"),
-            WeightedBound::new(finite(1.0), 4.0)
-                .expect("valid weight"),
+            WeightedBound::new(finite(2.0), 3.0).expect("valid weight"),
+            WeightedBound::new(finite(1.0), 4.0).expect("valid weight"),
         ];
 
-        let result =
-            aggregate_weighted(
-                values.into_iter(),
-                BoundAggregation::Sum,
-            )
-            .expect("valid aggregation");
+        let result = aggregate_weighted(values, BoundAggregation::Sum).expect("valid aggregation");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            10.0
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 10.0);
     }
 
     #[test]
     fn negative_weight_is_rejected() {
-        assert!(
-            WeightedBound::new(
-                finite(1.0),
-                -1.0,
-            )
-            .is_err()
-        );
+        assert!(WeightedBound::new(finite(1.0), -1.0,).is_err());
     }
 
     #[test]
@@ -2609,84 +2356,49 @@ mod tests {
 
         assert!(limits.check_input_bounds(usize::MAX).is_ok());
 
-        assert!(
-            limits
-                .check_scalar_operations(u128::MAX)
-                .is_ok()
-        );
+        assert!(limits.check_scalar_operations(u128::MAX).is_ok());
     }
 
     #[test]
     fn finite_bound_can_become_budget_consumption() {
         let bound = finite(0.25);
 
-        let dimension =
-            BudgetDimension::new("gate_error")
-                .expect("valid dimension");
+        let dimension = BudgetDimension::new("gate_error").expect("valid dimension");
 
-        let consumption =
-            budget_consumption(bound, dimension)
-                .expect("valid conversion");
+        let consumption = budget_consumption(bound, dimension).expect("valid conversion");
 
-        assert_eq!(
-            consumption.consumed().value(),
-            0.25
-        );
+        assert_eq!(consumption.consumed().value(), 0.25);
     }
 
     #[test]
     fn unbounded_bound_cannot_become_finite_budget_quantity() {
-        let bound =
-            ConservativeErrorBound::unbounded(0.0)
-                .expect("valid bound");
+        let bound = ConservativeErrorBound::unbounded(0.0).expect("valid bound");
 
-        let dimension =
-            BudgetDimension::new("gate_error")
-                .expect("valid dimension");
+        let dimension = BudgetDimension::new("gate_error").expect("valid dimension");
 
-        assert!(
-            bound
-                .as_budget_consumption(dimension)
-                .is_err()
-        );
+        assert!(bound.as_budget_consumption(dimension).is_err());
     }
 
     #[test]
     fn bound_can_be_evaluated_against_error_budget() {
-        let mut budget =
-            ErrorBudget::new(
-                super::super::error_budget::ErrorBudgetIdentity::new(1)
-            );
+        let mut budget = ErrorBudget::new(super::super::error_budget::ErrorBudgetIdentity::new(1));
 
-        let dimension =
-            BudgetDimension::new("gate_error")
-                .expect("valid dimension");
+        let dimension = BudgetDimension::new("gate_error").expect("valid dimension");
 
         budget
             .allocate(
                 dimension.clone(),
-                super::super::error_budget::ErrorTolerance::new(1.0)
-                    .expect("valid tolerance"),
+                super::super::error_budget::ErrorTolerance::new(1.0).expect("valid tolerance"),
             )
             .expect("valid allocation");
 
         let bound = finite(0.25);
 
         let evaluation =
-            evaluate_against_budget(
-                bound,
-                &budget,
-                &dimension,
-            )
-            .expect("valid evaluation");
+            evaluate_against_budget(bound, &budget, &dimension).expect("valid evaluation");
 
         assert!(evaluation.is_compliant());
-        assert_eq!(
-            evaluation
-                .consumed()
-                .value(),
-            0.25
-        );
+        assert_eq!(evaluation.consumed().value(), 0.25);
     }
 
     #[test]
@@ -2694,10 +2406,7 @@ mod tests {
         let bound = ConservativeErrorBound::zero();
 
         assert_eq!(bound.lower(), 0.0);
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            0.0
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 0.0);
         assert!(bound.contains(0.0));
     }
 
@@ -2705,24 +2414,16 @@ mod tests {
     fn exact_policy_values_remain_finite() {
         let bound = finite(1.0);
 
-        let result =
-            bound.checked_mul_scalar(2.0)
-                .expect("valid multiplication");
+        let result = bound.checked_mul_scalar(2.0).expect("valid multiplication");
 
-        assert_eq!(
-            result.finite_upper().expect("finite"),
-            2.0
-        );
+        assert_eq!(result.finite_upper().expect("finite"), 2.0);
     }
 
     #[test]
     fn numerical_overflow_is_not_silently_unbounded() {
-        let result =
-            ConservativeErrorBound::exact(f64::MAX)
-                .expect("valid maximum");
+        let result = ConservativeErrorBound::exact(f64::MAX).expect("valid maximum");
 
-        let multiplication =
-            result.checked_mul_scalar(2.0);
+        let multiplication = result.checked_mul_scalar(2.0);
 
         assert!(matches!(
             multiplication,
@@ -2732,15 +2433,9 @@ mod tests {
 
     #[test]
     fn infinity_is_rejected_as_input() {
-        assert!(
-            BoundValue::finite(f64::INFINITY)
-                .is_err()
-        );
+        assert!(BoundValue::finite(f64::INFINITY).is_err());
 
-        assert!(
-            BoundValue::finite(f64::NEG_INFINITY)
-                .is_err()
-        );
+        assert!(BoundValue::finite(f64::NEG_INFINITY).is_err());
     }
 
     #[test]
@@ -2753,9 +2448,7 @@ mod tests {
 
     #[test]
     fn bound_contains_all_finite_non_negative_values_when_unbounded() {
-        let bound =
-            ConservativeErrorBound::unbounded(1.0)
-                .expect("valid bound");
+        let bound = ConservativeErrorBound::unbounded(1.0).expect("valid bound");
 
         assert!(bound.contains(1.0));
         assert!(bound.contains(1000.0));
@@ -2768,21 +2461,13 @@ mod tests {
     #[test]
     fn deterministic_results_are_repeatable() {
         let first = aggregate(
-            [
-                finite(0.1),
-                finite(0.2),
-                finite(0.3),
-            ],
+            [finite(0.1), finite(0.2), finite(0.3)],
             BoundAggregation::Sum,
         )
         .expect("valid result");
 
         let second = aggregate(
-            [
-                finite(0.1),
-                finite(0.2),
-                finite(0.3),
-            ],
+            [finite(0.1), finite(0.2), finite(0.3)],
             BoundAggregation::Sum,
         )
         .expect("valid result");
@@ -2803,9 +2488,6 @@ mod tests {
         // require a second identity system.
         let bound = finite(0.1);
 
-        assert_eq!(
-            bound.finite_upper().expect("finite"),
-            0.1
-        );
+        assert_eq!(bound.finite_upper().expect("finite"), 0.1);
     }
 }

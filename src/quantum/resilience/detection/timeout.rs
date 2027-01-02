@@ -385,42 +385,23 @@
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
 
-use std::cmp::Ordering;
 use std::fmt;
 use std::time::Duration;
 
 use crate::quantum::resilience::detection::detector::{
-    DetectionClassification,
-    DetectionConfidence,
-    DetectionContext,
-    DetectionInput,
-    DetectionMetadata,
-    DetectionObservation,
-    DetectionOutput,
-    DetectionPayload,
-    DetectionSequence,
-    DetectionSignal,
-    Detector,
-    DetectorIdentity,
-    ObservationFreshness,
-    ObservationId,
-    ObservationPayload,
-    SignalId,
+    DetectionClassification, DetectionConfidence, DetectionContext, DetectionInput,
+    DetectionMetadata, DetectionObservation, DetectionOutput, DetectionSequence, DetectionSignal,
+    Detector, DetectorIdentity, ObservationId, ObservationPayload, SignalId,
 };
 
-use crate::quantum::resilience::errors::{
-    ResilienceError,
-    ResilienceErrorCode,
-    ResilienceResult,
-};
+use crate::quantum::resilience::errors::{ResilienceError, ResilienceErrorCode, ResilienceResult};
 
 // ============================================================================
 // Public schema
 // ============================================================================
 
 /// Stable semantic schema identifier for timeout detection.
-pub const TIMEOUT_DETECTOR_SCHEMA_ID: &str =
-    "zamani.quantum.resilience.detection.timeout";
+pub const TIMEOUT_DETECTOR_SCHEMA_ID: &str = "zamani.quantum.resilience.detection.timeout";
 
 /// Semantic version of the timeout detector contract.
 ///
@@ -443,17 +424,19 @@ impl TimeoutScope {
     ///
     /// Empty or whitespace-only scopes are rejected because a timeout without
     /// a semantic scope is difficult to diagnose and audit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ResilienceResult<Self> {
         let value = value.into();
 
         if value.trim().is_empty() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::InvalidArgument,
-                    "timeout scope must not be empty",
-                )
-                .with_operation("timeout_scope"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::InvalidArgument,
+                "timeout scope must not be empty",
+            )
+            .with_operation("timeout_scope"));
         }
 
         Ok(Self(value))
@@ -504,7 +487,7 @@ impl TimeoutPredicate {
 
     /// Evaluates the predicate.
     #[must_use]
-    pub const fn matches(self, elapsed: Duration, limit: Duration) -> bool {
+    pub fn matches(self, elapsed: Duration, limit: Duration) -> bool {
         match self {
             Self::ElapsedAtLeast => elapsed >= limit,
             Self::ElapsedGreaterThan => elapsed > limit,
@@ -532,7 +515,11 @@ pub struct TimeoutConfig {
 
 impl TimeoutConfig {
     /// Creates a timeout configuration.
-    pub fn new(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
+    pub const fn new(
         scope: TimeoutScope,
         limit: Duration,
         predicate: TimeoutPredicate,
@@ -595,21 +582,21 @@ impl TimeoutMeasurement {
     ///
     /// Other payload kinds are rejected because implicit conversions would make
     /// timeout semantics ambiguous.
-    fn from_observation(
-        observation: &DetectionObservation,
-    ) -> ResilienceResult<Self> {
+    #[allow(
+        clippy::cast_sign_loss,
+        reason = "the value is known to be non-negative at this point"
+    )]
+    fn from_observation(observation: &DetectionObservation) -> ResilienceResult<Self> {
         let nanoseconds = match observation.payload() {
             ObservationPayload::Unsigned(value) => *value,
 
             ObservationPayload::Integer(value) => {
                 if *value < 0 {
-                    return Err(
-                        ResilienceError::new(
-                            ResilienceErrorCode::InvalidDetectionInput,
-                            "timeout elapsed duration cannot be negative",
-                        )
-                        .with_operation("timeout_observation"),
-                    );
+                    return Err(ResilienceError::new(
+                        ResilienceErrorCode::InvalidDetectionInput,
+                        "timeout elapsed duration cannot be negative",
+                    )
+                    .with_operation("timeout_observation"));
                 }
 
                 *value as u128
@@ -619,13 +606,11 @@ impl TimeoutMeasurement {
             | ObservationPayload::Float(_)
             | ObservationPayload::Text(_)
             | ObservationPayload::Marker => {
-                return Err(
-                    ResilienceError::new(
-                        ResilienceErrorCode::InvalidDetectionInput,
-                        "timeout detector requires an integer nanosecond elapsed-duration observation",
-                    )
-                    .with_operation("timeout_observation"),
-                );
+                return Err(ResilienceError::new(
+                    ResilienceErrorCode::InvalidDetectionInput,
+                    "timeout detector requires an integer nanosecond elapsed-duration observation",
+                )
+                .with_operation("timeout_observation"));
             }
         };
 
@@ -651,10 +636,7 @@ struct TimeoutDetectorState {
 
 impl TimeoutDetectorState {
     /// Validates and records the next sequence.
-    fn observe_sequence(
-        &mut self,
-        sequence: DetectionSequence,
-    ) -> ResilienceResult<()> {
+    fn observe_sequence(&mut self, sequence: DetectionSequence) -> ResilienceResult<()> {
         if let Some(previous) = self.last_sequence {
             if sequence < previous {
                 return Err(
@@ -672,7 +654,7 @@ impl TimeoutDetectorState {
     }
 
     /// Clears detector-local state.
-    fn reset(&mut self) {
+    const fn reset(&mut self) {
         self.last_sequence = None;
     }
 }
@@ -700,6 +682,10 @@ impl TimeoutDetector {
     ///
     /// The detector identity is explicit so it remains stable across
     /// serialization, telemetry, testing, and registry use.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the arguments are invalid.
     pub fn new(
         name: impl Into<String>,
         version: impl Into<String>,
@@ -715,10 +701,8 @@ impl TimeoutDetector {
     }
 
     /// Creates a detector directly from an existing detector identity.
-    pub fn with_identity(
-        identity: DetectorIdentity,
-        config: TimeoutConfig,
-    ) -> Self {
+    #[must_use]
+    pub fn with_identity(identity: DetectorIdentity, config: TimeoutConfig) -> Self {
         Self {
             identity,
             config,
@@ -754,6 +738,10 @@ impl TimeoutDetector {
     ///
     /// This helper is useful for execution engines that receive one timeout
     /// observation at a time.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn detect_one(
         &mut self,
         context: &DetectionContext,
@@ -769,6 +757,10 @@ impl TimeoutDetector {
     ///
     /// This helper is useful to callers that already own their normalized
     /// observation and do not need the complete output object.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when `validate_and_decode` fails.
     pub fn evaluate_one(
         &mut self,
         context: &DetectionContext,
@@ -790,49 +782,40 @@ impl TimeoutDetector {
         observation: &DetectionObservation,
     ) -> ResilienceResult<TimeoutMeasurement> {
         if observation.sequence() < context.sequence() {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::DetectionInconsistent,
-                    "timeout observation sequence is earlier than the detection context sequence",
-                )
-                .with_operation("timeout_detector"),
-            );
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::DetectionInconsistent,
+                "timeout observation sequence is earlier than the detection context sequence",
+            )
+            .with_operation("timeout_detector"));
         }
 
         self.state.observe_sequence(observation.sequence())?;
 
-        if !context.allow_stale_observations()
-            && observation.freshness().is_stale()
-        {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::DetectionDataStale,
-                    "timeout detector received stale or expired observation",
-                )
-                .with_operation("timeout_detector"),
-            );
+        if !context.allow_stale_observations() && observation.freshness().is_stale() {
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::DetectionDataStale,
+                "timeout detector received stale or expired observation",
+            )
+            .with_operation("timeout_detector"));
         }
 
-        if context.require_verified_observations()
-            && !observation.trust().is_verified()
-        {
-            return Err(
-                ResilienceError::new(
-                    ResilienceErrorCode::UntrustedObservation,
-                    "timeout detector requires verified observations",
-                )
-                .with_operation("timeout_detector"),
-            );
+        if context.require_verified_observations() && !observation.trust().is_verified() {
+            return Err(ResilienceError::new(
+                ResilienceErrorCode::UntrustedObservation,
+                "timeout detector requires verified observations",
+            )
+            .with_operation("timeout_detector"));
         }
 
         TimeoutMeasurement::from_observation(observation)
     }
 
     /// Creates a deterministic signal for a timeout observation.
-    fn signal_for(
-        &self,
-        observation: &DetectionObservation,
-    ) -> ResilienceResult<DetectionSignal> {
+    #[allow(
+        clippy::unnecessary_wraps,
+        reason = "keeps the same fallible signature as its sibling functions"
+    )]
+    fn signal_for(&self, observation: &DetectionObservation) -> ResilienceResult<DetectionSignal> {
         let signal_id = signal_id_from_observation(observation.id());
 
         let confidence = DetectionConfidence::full();
@@ -857,11 +840,8 @@ impl TimeoutDetector {
         sequence: DetectionSequence,
         observations_examined: u64,
     ) -> DetectionOutput {
-        let metadata = DetectionMetadata::new(
-            self.identity.clone(),
-            sequence,
-            observations_examined,
-        );
+        let metadata =
+            DetectionMetadata::new(self.identity.clone(), sequence, observations_examined);
 
         DetectionOutput::new(metadata, Vec::new())
     }
@@ -872,10 +852,7 @@ impl Detector for TimeoutDetector {
         &self.identity
     }
 
-    fn detect<'a, I>(
-        &mut self,
-        input: DetectionInput<'a, I>,
-    ) -> ResilienceResult<DetectionOutput>
+    fn detect<'a, I>(&mut self, input: DetectionInput<'a, I>) -> ResilienceResult<DetectionOutput>
     where
         I: Iterator<Item = &'a DetectionObservation>,
     {
@@ -925,11 +902,7 @@ impl Detector for TimeoutDetector {
             return Ok(self.no_condition_output(last_sequence, examined));
         }
 
-        let metadata = DetectionMetadata::new(
-            self.identity.clone(),
-            last_sequence,
-            examined,
-        );
+        let metadata = DetectionMetadata::new(self.identity.clone(), last_sequence, examined);
 
         Ok(DetectionOutput::new(metadata, signals))
     }
@@ -955,7 +928,7 @@ impl Detector for TimeoutDetector {
 ///
 /// The final value is guaranteed non-zero because `SignalId` requires a
 /// non-zero representation.
-fn signal_id_from_observation(observation_id: ObservationId) -> SignalId {
+const fn signal_id_from_observation(observation_id: ObservationId) -> SignalId {
     let mut value = observation_id.value();
 
     /*
@@ -1022,12 +995,12 @@ fn duration_from_nanoseconds(nanoseconds: u128) -> ResilienceResult<Duration> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::quantum::resilience::detection::detector::ObservationFreshness;
 
     use std::num::NonZeroU64;
 
     fn detector() -> TimeoutDetector {
-        let scope =
-            TimeoutScope::new("execution").expect("valid timeout scope");
+        let scope = TimeoutScope::new("execution").expect("valid timeout scope");
 
         let config = TimeoutConfig::new(
             scope,
@@ -1036,32 +1009,21 @@ mod tests {
         )
         .expect("valid timeout configuration");
 
-        TimeoutDetector::new("timeout-detector", "1.0.0", config)
-            .expect("valid timeout detector")
+        TimeoutDetector::new("timeout-detector", "1.0.0", config).expect("valid timeout detector")
     }
 
     fn context(sequence: u64) -> DetectionContext {
         DetectionContext::new(
-            DetectionSequence::new(
-                NonZeroU64::new(sequence).expect("non-zero sequence"),
-            ),
+            DetectionSequence::new(NonZeroU64::new(sequence).expect("non-zero sequence")),
             false,
             false,
         )
     }
 
-    fn observation(
-        id: u64,
-        sequence: u64,
-        nanoseconds: u128,
-    ) -> DetectionObservation {
+    fn observation(id: u64, sequence: u64, nanoseconds: u128) -> DetectionObservation {
         DetectionObservation::new(
-            ObservationId::new(
-                NonZeroU64::new(id).expect("non-zero observation ID"),
-            ),
-            DetectionSequence::new(
-                NonZeroU64::new(sequence).expect("non-zero sequence"),
-            ),
+            ObservationId::new(NonZeroU64::new(id).expect("non-zero observation ID")),
+            DetectionSequence::new(NonZeroU64::new(sequence).expect("non-zero sequence")),
             crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
             crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
             ObservationFreshness::Fresh,
@@ -1074,8 +1036,7 @@ mod tests {
     fn exact_boundary_triggers_for_inclusive_predicate() {
         let mut detector = detector();
 
-        let observation =
-            observation(1, 1, Duration::from_secs(1).as_nanos());
+        let observation = observation(1, 1, Duration::from_secs(1).as_nanos());
 
         let output = detector
             .detect_one(&context(1), &observation)
@@ -1090,8 +1051,7 @@ mod tests {
 
     #[test]
     fn exact_boundary_does_not_trigger_for_strict_predicate() {
-        let scope =
-            TimeoutScope::new("execution").expect("valid timeout scope");
+        let scope = TimeoutScope::new("execution").expect("valid timeout scope");
 
         let config = TimeoutConfig::new(
             scope,
@@ -1101,11 +1061,9 @@ mod tests {
         .expect("valid configuration");
 
         let mut detector =
-            TimeoutDetector::new("timeout-detector", "1.0.0", config)
-                .expect("valid detector");
+            TimeoutDetector::new("timeout-detector", "1.0.0", config).expect("valid detector");
 
-        let observation =
-            observation(1, 1, Duration::from_secs(1).as_nanos());
+        let observation = observation(1, 1, Duration::from_secs(1).as_nanos());
 
         let output = detector
             .detect_one(&context(1), &observation)
@@ -1118,8 +1076,7 @@ mod tests {
     fn duration_above_limit_triggers() {
         let mut detector = detector();
 
-        let observation =
-            observation(1, 1, Duration::from_secs(2).as_nanos());
+        let observation = observation(1, 1, Duration::from_secs(2).as_nanos());
 
         let output = detector
             .detect_one(&context(1), &observation)
@@ -1132,8 +1089,7 @@ mod tests {
     fn duration_below_limit_does_not_trigger() {
         let mut detector = detector();
 
-        let observation =
-            observation(1, 1, Duration::from_millis(999).as_nanos());
+        let observation = observation(1, 1, Duration::from_millis(999).as_nanos());
 
         let output = detector
             .detect_one(&context(1), &observation)
@@ -1147,12 +1103,8 @@ mod tests {
         let mut detector = detector();
 
         let observation = DetectionObservation::new(
-            ObservationId::new(
-                NonZeroU64::new(1).expect("non-zero observation ID"),
-            ),
-            DetectionSequence::new(
-                NonZeroU64::new(1).expect("non-zero sequence"),
-            ),
+            ObservationId::new(NonZeroU64::new(1).expect("non-zero observation ID")),
+            DetectionSequence::new(NonZeroU64::new(1).expect("non-zero sequence")),
             crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
             crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
             ObservationFreshness::Fresh,
@@ -1170,12 +1122,8 @@ mod tests {
         let mut detector = detector();
 
         let observation = DetectionObservation::new(
-            ObservationId::new(
-                NonZeroU64::new(1).expect("non-zero observation ID"),
-            ),
-            DetectionSequence::new(
-                NonZeroU64::new(1).expect("non-zero sequence"),
-            ),
+            ObservationId::new(NonZeroU64::new(1).expect("non-zero observation ID")),
+            DetectionSequence::new(NonZeroU64::new(1).expect("non-zero sequence")),
             crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
             crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
             ObservationFreshness::Fresh,
@@ -1192,7 +1140,8 @@ mod tests {
     fn empty_stream_is_valid() {
         let mut detector = detector();
 
-        let input = DetectionInput::new(&context(1), std::iter::empty());
+        let ctx = context(1);
+        let input = DetectionInput::new(&ctx, std::iter::empty());
 
         let output = detector.detect(input).expect("empty stream is valid");
 
@@ -1204,28 +1153,15 @@ mod tests {
     fn multiple_observations_are_processed_as_a_stream() {
         let mut detector = detector();
 
-        let first = observation(
-            1,
-            1,
-            Duration::from_millis(100).as_nanos(),
-        );
+        let first = observation(1, 1, Duration::from_millis(100).as_nanos());
 
-        let second = observation(
-            2,
-            2,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let second = observation(2, 2, Duration::from_secs(2).as_nanos());
 
-        let third = observation(
-            3,
-            3,
-            Duration::from_secs(3).as_nanos(),
-        );
+        let third = observation(3, 3, Duration::from_secs(3).as_nanos());
 
         let context = context(1);
 
-        let input =
-            DetectionInput::new(&context, [&first, &second, &third].into_iter());
+        let input = DetectionInput::new(&context, [&first, &second, &third].into_iter());
 
         let output = detector.detect(input).expect("stream detection succeeds");
 
@@ -1237,22 +1173,13 @@ mod tests {
     fn backwards_sequence_is_rejected() {
         let mut detector = detector();
 
-        let first = observation(
-            1,
-            2,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let first = observation(1, 2, Duration::from_secs(2).as_nanos());
 
-        let second = observation(
-            2,
-            1,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let second = observation(2, 1, Duration::from_secs(2).as_nanos());
 
         let context = context(1);
 
-        let input =
-            DetectionInput::new(&context, [&first, &second].into_iter());
+        let input = DetectionInput::new(&context, [&first, &second].into_iter());
 
         let result = detector.detect(input);
 
@@ -1264,18 +1191,12 @@ mod tests {
         let mut detector = detector();
 
         let observation = DetectionObservation::new(
-            ObservationId::new(
-                NonZeroU64::new(1).expect("non-zero observation ID"),
-            ),
-            DetectionSequence::new(
-                NonZeroU64::new(1).expect("non-zero sequence"),
-            ),
+            ObservationId::new(NonZeroU64::new(1).expect("non-zero observation ID")),
+            DetectionSequence::new(NonZeroU64::new(1).expect("non-zero sequence")),
             crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
             crate::quantum::resilience::detection::detector::ObservationTrust::Verified,
             ObservationFreshness::Stale,
-            ObservationPayload::Unsigned(
-                Duration::from_secs(2).as_nanos(),
-            ),
+            ObservationPayload::Unsigned(Duration::from_secs(2).as_nanos()),
         )
         .expect("valid observation");
 
@@ -1289,25 +1210,17 @@ mod tests {
         let mut detector = detector();
 
         let observation = DetectionObservation::new(
-            ObservationId::new(
-                NonZeroU64::new(1).expect("non-zero observation ID"),
-            ),
-            DetectionSequence::new(
-                NonZeroU64::new(1).expect("non-zero sequence"),
-            ),
+            ObservationId::new(NonZeroU64::new(1).expect("non-zero observation ID")),
+            DetectionSequence::new(NonZeroU64::new(1).expect("non-zero sequence")),
             crate::quantum::resilience::detection::detector::ObservationSource::Runtime,
             crate::quantum::resilience::detection::detector::ObservationTrust::Unverified,
             ObservationFreshness::Fresh,
-            ObservationPayload::Unsigned(
-                Duration::from_secs(2).as_nanos(),
-            ),
+            ObservationPayload::Unsigned(Duration::from_secs(2).as_nanos()),
         )
         .expect("valid observation");
 
         let context = DetectionContext::new(
-            DetectionSequence::new(
-                NonZeroU64::new(1).expect("non-zero sequence"),
-            ),
+            DetectionSequence::new(NonZeroU64::new(1).expect("non-zero sequence")),
             false,
             true,
         );
@@ -1321,11 +1234,7 @@ mod tests {
     fn reset_allows_a_new_sequence_epoch() {
         let mut detector = detector();
 
-        let first = observation(
-            1,
-            10,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let first = observation(1, 10, Duration::from_secs(2).as_nanos());
 
         detector
             .detect_one(&context(10), &first)
@@ -1333,11 +1242,7 @@ mod tests {
 
         detector.reset();
 
-        let second = observation(
-            2,
-            1,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let second = observation(2, 1, Duration::from_secs(2).as_nanos());
 
         let output = detector
             .detect_one(&context(1), &second)
@@ -1348,9 +1253,7 @@ mod tests {
 
     #[test]
     fn signal_identity_is_deterministic() {
-        let id = ObservationId::new(
-            NonZeroU64::new(123).expect("non-zero observation ID"),
-        );
+        let id = ObservationId::new(NonZeroU64::new(123).expect("non-zero observation ID"));
 
         let first = signal_id_from_observation(id);
         let second = signal_id_from_observation(id);
@@ -1360,9 +1263,7 @@ mod tests {
 
     #[test]
     fn signal_identity_is_non_zero() {
-        let id = ObservationId::new(
-            NonZeroU64::new(1).expect("non-zero observation ID"),
-        );
+        let id = ObservationId::new(NonZeroU64::new(1).expect("non-zero observation ID"));
 
         let signal = signal_id_from_observation(id);
 
@@ -1371,9 +1272,8 @@ mod tests {
 
     #[test]
     fn huge_representable_nanosecond_duration_is_supported() {
-        let duration =
-            duration_from_nanoseconds(u64::MAX as u128 * 1_000_000_000u128)
-                .expect("duration should be representable");
+        let duration = duration_from_nanoseconds(u128::from(u64::MAX) * 1_000_000_000u128)
+            .expect("duration should be representable");
 
         assert_eq!(duration.as_secs(), u64::MAX);
         assert_eq!(duration.subsec_nanos(), 0);
@@ -1381,8 +1281,7 @@ mod tests {
 
     #[test]
     fn overflowing_duration_is_rejected() {
-        let value =
-            (u64::MAX as u128 + 1u128) * 1_000_000_000u128;
+        let value = (u128::from(u64::MAX) + 1u128) * 1_000_000_000u128;
 
         let result = duration_from_nanoseconds(value);
 
@@ -1391,19 +1290,13 @@ mod tests {
 
     #[test]
     fn zero_timeout_is_explicitly_supported() {
-        let scope =
-            TimeoutScope::new("execution").expect("valid scope");
+        let scope = TimeoutScope::new("execution").expect("valid scope");
 
-        let config = TimeoutConfig::new(
-            scope,
-            Duration::ZERO,
-            TimeoutPredicate::ElapsedAtLeast,
-        )
-        .expect("zero timeout is valid when explicit");
+        let config = TimeoutConfig::new(scope, Duration::ZERO, TimeoutPredicate::ElapsedAtLeast)
+            .expect("zero timeout is valid when explicit");
 
         let mut detector =
-            TimeoutDetector::new("timeout-detector", "1.0.0", config)
-                .expect("valid detector");
+            TimeoutDetector::new("timeout-detector", "1.0.0", config).expect("valid detector");
 
         let observation = observation(1, 1, 0);
 
@@ -1418,22 +1311,13 @@ mod tests {
     fn equal_sequence_values_are_allowed() {
         let mut detector = detector();
 
-        let first = observation(
-            1,
-            1,
-            Duration::from_secs(2).as_nanos(),
-        );
+        let first = observation(1, 1, Duration::from_secs(2).as_nanos());
 
-        let second = observation(
-            2,
-            1,
-            Duration::from_secs(3).as_nanos(),
-        );
+        let second = observation(2, 1, Duration::from_secs(3).as_nanos());
 
         let context = context(1);
 
-        let input =
-            DetectionInput::new(&context, [&first, &second].into_iter());
+        let input = DetectionInput::new(&context, [&first, &second].into_iter());
 
         let output = detector.detect(input).expect("equal sequences are valid");
 

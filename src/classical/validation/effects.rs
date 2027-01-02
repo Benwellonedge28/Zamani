@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -115,14 +114,8 @@ use core::fmt;
 use std::error::Error;
 
 use crate::frontend::semantic::effects::{
-    check_effect_compatibility,
-    check_effect_compatibility_with,
-    EffectCheckReport,
-    EffectCheckingError,
-    EffectCheckingPolicy,
-    EffectModelError,
-    EffectRelation,
-    EffectRow,
+    check_effect_compatibility, check_effect_compatibility_with, EffectCheckReport,
+    EffectCheckingError, EffectCheckingPolicy, EffectModelError, EffectRelation, EffectRow,
     ExactEffectRelation,
 };
 
@@ -199,8 +192,7 @@ impl From<EffectCheckingError> for ClassicalEffectValidationError {
 }
 
 /// Convenient result type for this module.
-pub type ClassicalEffectValidationResult<T> =
-    Result<T, ClassicalEffectValidationError>;
+pub type ClassicalEffectValidationResult<T> = Result<T, ClassicalEffectValidationError>;
 
 // =============================================================================
 // Structural validation
@@ -215,9 +207,11 @@ pub type ClassicalEffectValidationResult<T> =
 /// An empty row is structurally valid. Its emptiness must not be interpreted
 /// as a proof of purity unless the enclosing semantic contract establishes
 /// that conclusion.
-pub fn validate_effect_row(
-    row: &EffectRow,
-) -> ClassicalEffectValidationResult<()> {
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
+pub fn validate_effect_row(row: &EffectRow) -> ClassicalEffectValidationResult<()> {
     validate_effect_row_with_role(row, EffectRowRole::Standalone)
 }
 
@@ -226,15 +220,16 @@ pub fn validate_effect_row(
 ///
 /// The role affects only the structured error context. It does not alter the
 /// language semantics or the validation rules.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_row_with_role(
     row: &EffectRow,
     role: EffectRowRole,
 ) -> ClassicalEffectValidationResult<()> {
     row.validate()
-        .map_err(|source| ClassicalEffectValidationError::InvalidRow {
-            role,
-            source,
-        })
+        .map_err(|source| ClassicalEffectValidationError::InvalidRow { role, source })
 }
 
 // =============================================================================
@@ -257,6 +252,10 @@ pub fn validate_effect_row_with_role(
 ///
 /// This function does not perform inference, substitution, authorization,
 /// capability checking, or target-feasibility analysis.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract(
     inferred: &EffectRow,
     declared: &EffectRow,
@@ -276,6 +275,10 @@ pub fn validate_effect_contract(
 /// permits a particular widening. The caller is responsible for ensuring
 /// that the applicable semantic rules, bounds, substitutions, and policies
 /// have already been checked.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract_with<R>(
     inferred: &EffectRow,
     declared: &EffectRow,
@@ -298,17 +301,16 @@ where
 /// `EffectCheckingPolicy::strict()` rejects implicit widening.
 /// `EffectCheckingPolicy::allow_widening_for_open_rows()` allows the
 /// canonical checker to apply its documented open-row widening behavior.
+///
+/// # Errors
+///
+/// Returns an error when validation finds a violated invariant.
 pub fn validate_effect_contract_with_exact_matching(
     inferred: &EffectRow,
     declared: &EffectRow,
     policy: EffectCheckingPolicy,
 ) -> ClassicalEffectValidationResult<EffectCheckReport> {
-    validate_effect_contract_with(
-        inferred,
-        declared,
-        policy,
-        &ExactEffectRelation,
-    )
+    validate_effect_contract_with(inferred, declared, policy, &ExactEffectRelation)
 }
 
 // =============================================================================
@@ -318,10 +320,7 @@ pub fn validate_effect_contract_with_exact_matching(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::frontend::semantic::effects::{
-        EffectRow,
-        EffectVariable,
-    };
+    use crate::frontend::semantic::effects::{EffectRow, EffectVariable};
 
     #[test]
     fn empty_row_is_structurally_valid() {
@@ -345,8 +344,7 @@ mod tests {
     fn valid_but_incompatible_contract_returns_report() {
         let inferred = EffectRow::new(
             [],
-            [EffectVariable::new("E")
-                .expect("test effect variable should be valid")],
+            [EffectVariable::new("E").expect("test effect variable should be valid")],
         )
         .expect("test row should be structurally valid");
 
@@ -364,8 +362,7 @@ mod tests {
 
         let declared = EffectRow::new(
             [],
-            [EffectVariable::new("E")
-                .expect("test effect variable should be valid")],
+            [EffectVariable::new("E").expect("test effect variable should be valid")],
         )
         .expect("test row should be structurally valid");
 
@@ -397,13 +394,8 @@ mod tests {
         // Constructors enforce row invariants. This test establishes that
         // validation accepts a canonical, constructor-produced row; malformed
         // deserialized values remain the canonical model's responsibility.
-        let row = EffectRow::closed([])
-            .expect("an empty closed row is valid");
+        let row = EffectRow::closed([]).expect("an empty closed row is valid");
 
-        assert!(validate_effect_row_with_role(
-            &row,
-            EffectRowRole::Declared
-        )
-        .is_ok());
+        assert!(validate_effect_row_with_role(&row, EffectRowRole::Declared).is_ok());
     }
 }

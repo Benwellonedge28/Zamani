@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -106,27 +105,14 @@ use core::fmt;
 
 use std::error::Error as StdError;
 
-use crate::distributed::ids::{
-    CheckpointId,
-    ExecutionContextId,
-    TaskId,
-};
+use crate::distributed::ids::{CheckpointId, ExecutionContextId, TaskId};
 
 use crate::distributed::resilience::checkpoint::{
-    CheckpointCreateOutcome,
-    CheckpointError,
-    CheckpointManager,
-    CheckpointManifest,
-    CheckpointPayload,
-    CheckpointProviderError,
-    CheckpointRestoreTarget,
-    CheckpointStore,
+    CheckpointCreateOutcome, CheckpointError, CheckpointManager, CheckpointManifest,
+    CheckpointPayload, CheckpointProviderError, CheckpointRestoreTarget, CheckpointStore,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
 use crate::zur::execution::session::ExecutionSession;
 
@@ -189,18 +175,12 @@ pub trait CheckpointSessionBinding: Send + Sync + fmt::Debug {
     /// Returns the canonical distributed task identity.
     ///
     /// The mapping must correspond to the supplied ZUR session.
-    fn task_id(
-        &self,
-        session: &ExecutionSession,
-    ) -> ZurResult<TaskId>;
+    fn task_id(&self, session: &ExecutionSession) -> ZurResult<TaskId>;
 
     /// Returns the canonical distributed execution-context identity.
     ///
     /// The mapping must correspond to the supplied ZUR session.
-    fn execution_context_id(
-        &self,
-        session: &ExecutionSession,
-    ) -> ZurResult<ExecutionContextId>;
+    fn execution_context_id(&self, session: &ExecutionSession) -> ZurResult<ExecutionContextId>;
 }
 
 // ============================================================================
@@ -278,10 +258,7 @@ pub trait CheckpointCompatibilityVerifier: Send + Sync + fmt::Debug {
 /// Translates a canonical checkpoint error into a ZUR operational error.
 ///
 /// The original checkpoint error remains available through the source chain.
-fn map_checkpoint_error(
-    error: CheckpointError,
-    operation: &'static str,
-) -> ZurError {
+fn map_checkpoint_error(error: CheckpointError, operation: &'static str) -> ZurError {
     let message = error.to_string();
 
     let translated = match &error {
@@ -290,35 +267,25 @@ fn map_checkpoint_error(
         | CheckpointError::StateCheckpointProhibited { .. }
         | CheckpointError::NotCheckpointable { .. }
         | CheckpointError::InconsistentCaptureBoundary
-        | CheckpointError::UnreconciledSideEffects => {
-            ZurError::invalid_data(message)
-        }
+        | CheckpointError::UnreconciledSideEffects => ZurError::invalid_data(message),
 
-        CheckpointError::IncompatibleSchema { .. } => {
-            ZurError::compatibility(message)
-        }
+        CheckpointError::IncompatibleSchema { .. } => ZurError::compatibility(message),
 
         CheckpointError::InsufficientStoreGuarantees { .. } => {
             ZurError::service_unavailable(message)
         }
 
-        CheckpointError::NotFound { .. } => {
-            ZurError::invalid_input(message)
-        }
+        CheckpointError::NotFound { .. } => ZurError::invalid_input(message),
 
-        CheckpointError::IdentityConflict { .. }
-        | CheckpointError::PersistedManifestMismatch => {
+        CheckpointError::IdentityConflict { .. } | CheckpointError::PersistedManifestMismatch => {
             ZurError::compatibility(message)
         }
 
-        CheckpointError::DigestMismatch
-        | CheckpointError::PayloadLengthMismatch { .. } => {
+        CheckpointError::DigestMismatch | CheckpointError::PayloadLengthMismatch { .. } => {
             ZurError::invalid_data(message)
         }
 
-        CheckpointError::Provider { .. } => {
-            ZurError::internal(message)
-        }
+        CheckpointError::Provider { .. } => ZurError::internal(message),
     };
 
     translated
@@ -330,23 +297,15 @@ fn map_checkpoint_error(
 /// Translates a storage-provider failure into a ZUR error.
 ///
 /// The original provider error is preserved.
-fn map_provider_error(
-    error: CheckpointProviderError,
-    operation: &'static str,
-) -> ZurError {
-    ZurError::internal(
-        format!("checkpoint provider failed during {operation}"),
-    )
-    .with_component(COMPONENT)
-    .with_operation(operation)
-    .with_source(error)
+fn map_provider_error(error: CheckpointProviderError, operation: &'static str) -> ZurError {
+    ZurError::internal(format!("checkpoint provider failed during {operation}"))
+        .with_component(COMPONENT)
+        .with_operation(operation)
+        .with_source(error)
 }
 
 /// Creates a structured checkpoint integration error.
-fn checkpoint_error(
-    message: impl Into<String>,
-    operation: &'static str,
-) -> ZurError {
+fn checkpoint_error(message: impl Into<String>, operation: &'static str) -> ZurError {
     ZurError::invalid_data(message)
         .with_component(COMPONENT)
         .with_operation(operation)
@@ -379,23 +338,19 @@ fn validate_session_binding(
     let expected_context = binding.execution_context_id(session)?;
 
     if manifest.task_id() != expected_task {
-        return Err(
-            checkpoint_error(
-                "checkpoint task identity does not match the execution session",
-                operation,
-            )
-            .with_execution(session.id().to_string()),
-        );
+        return Err(checkpoint_error(
+            "checkpoint task identity does not match the execution session",
+            operation,
+        )
+        .with_execution(session.id().to_string()));
     }
 
     if manifest.execution_context_id() != expected_context {
-        return Err(
-            checkpoint_error(
-                "checkpoint execution context does not match the execution session",
-                operation,
-            )
-            .with_execution(session.id().to_string()),
-        );
+        return Err(checkpoint_error(
+            "checkpoint execution context does not match the execution session",
+            operation,
+        )
+        .with_execution(session.id().to_string()));
     }
 
     Ok(())
@@ -420,8 +375,7 @@ impl fmt::Display for RestoreAbortFailure {
         write!(
             formatter,
             "checkpoint restoration failed: {}; staging cleanup also failed: {}",
-            self.primary,
-            self.cleanup,
+            self.primary, self.cleanup,
         )
     }
 }
@@ -460,19 +414,13 @@ impl fmt::Debug for SessionBoundRestoreTarget<'_> {
         formatter
             .debug_struct("SessionBoundRestoreTarget")
             .field("session_id", self.session.id())
-            .field(
-                "cleanup_failed",
-                &self.cleanup_failure.is_some(),
-            )
+            .field("cleanup_failed", &self.cleanup_failure.is_some())
             .finish()
     }
 }
 
 impl<'a> SessionBoundRestoreTarget<'a> {
-    fn new(
-        session: &'a ExecutionSession,
-        target: &'a mut dyn CheckpointRestoreTarget,
-    ) -> Self {
+    fn new(session: &'a ExecutionSession, target: &'a mut dyn CheckpointRestoreTarget) -> Self {
         Self {
             session,
             target,
@@ -480,42 +428,29 @@ impl<'a> SessionBoundRestoreTarget<'a> {
         }
     }
 
-    fn cleanup_failure(
-        &mut self,
-    ) -> Option<CheckpointProviderError> {
+    fn cleanup_failure(&mut self) -> Option<CheckpointProviderError> {
         self.cleanup_failure.take()
     }
 }
 
 impl CheckpointRestoreTarget for SessionBoundRestoreTarget<'_> {
-    fn write_chunk(
-        &mut self,
-        bytes: &[u8],
-    ) -> Result<(), CheckpointProviderError> {
+    fn write_chunk(&mut self, bytes: &[u8]) -> Result<(), CheckpointProviderError> {
         self.session
             .check_cancelled()
-            .map_err(|error| {
-                Box::new(error) as CheckpointProviderError
-            })?;
+            .map_err(|error| Box::new(error) as CheckpointProviderError)?;
 
         self.target.write_chunk(bytes)
     }
 
-    fn commit(
-        &mut self,
-    ) -> Result<(), CheckpointProviderError> {
+    fn commit(&mut self) -> Result<(), CheckpointProviderError> {
         self.session
             .check_cancelled()
-            .map_err(|error| {
-                Box::new(error) as CheckpointProviderError
-            })?;
+            .map_err(|error| Box::new(error) as CheckpointProviderError)?;
 
         self.target.commit()
     }
 
-    fn abort(
-        &mut self,
-    ) -> Result<(), CheckpointProviderError> {
+    fn abort(&mut self) -> Result<(), CheckpointProviderError> {
         match self.target.abort() {
             Ok(()) => Ok(()),
 
@@ -524,9 +459,7 @@ impl CheckpointRestoreTarget for SessionBoundRestoreTarget<'_> {
 
                 self.cleanup_failure = Some(error);
 
-                Err(Box::new(
-                    std::io::Error::other(message),
-                ))
+                Err(Box::new(std::io::Error::other(message)))
             }
         }
     }
@@ -604,12 +537,7 @@ impl ZurCheckpointAdapter {
     {
         session.check_cancelled()?;
 
-        validate_session_binding(
-            session,
-            binding,
-            manifest,
-            "create",
-        )?;
+        validate_session_binding(session, binding, manifest, "create")?;
 
         authorizer.authorize(
             session.id(),
@@ -619,9 +547,7 @@ impl ZurCheckpointAdapter {
 
         manager
             .create(manifest, payload)
-            .map_err(|error| {
-                map_checkpoint_error(error, "create")
-            })
+            .map_err(|error| map_checkpoint_error(error, "create"))
     }
 
     // ========================================================================
@@ -679,71 +605,46 @@ impl ZurCheckpointAdapter {
         let manifest = manager
             .store()
             .load_manifest(checkpoint_id.clone())
-            .map_err(|error| {
-                map_provider_error(error, "load_manifest")
-            })?
+            .map_err(|error| map_provider_error(error, "load_manifest"))?
             .ok_or_else(|| {
                 checkpoint_error(
-                    format!(
-                        "checkpoint {checkpoint_id} does not exist"
-                    ),
+                    format!("checkpoint {checkpoint_id} does not exist"),
                     "restore",
                 )
             })?;
 
-        validate_session_binding(
-            session,
-            binding,
-            &manifest,
-            "restore",
-        )?;
+        validate_session_binding(session, binding, &manifest, "restore")?;
 
-        compatibility.verify_restore(
-            session,
-            &manifest,
-        )?;
+        compatibility.verify_restore(session, &manifest)?;
 
         session.check_cancelled()?;
 
-        let mut guarded_target =
-            SessionBoundRestoreTarget::new(session, target);
+        let mut guarded_target = SessionBoundRestoreTarget::new(session, target);
 
-        let restoration = manager.restore(
-            checkpoint_id,
-            &mut guarded_target,
-        );
+        let restoration = manager.restore(checkpoint_id, &mut guarded_target);
 
-        let cleanup_failure =
-            guarded_target.cleanup_failure();
+        let cleanup_failure = guarded_target.cleanup_failure();
 
         match (restoration, cleanup_failure) {
             (Ok(restored_manifest), None) => {
                 if restored_manifest != manifest {
-                    return Err(
-                        ZurError::compatibility(
-                            "checkpoint manifest changed during restoration",
-                        )
-                        .with_component(COMPONENT)
-                        .with_operation("restore"),
-                    );
+                    return Err(ZurError::compatibility(
+                        "checkpoint manifest changed during restoration",
+                    )
+                    .with_component(COMPONENT)
+                    .with_operation("restore"));
                 }
 
                 Ok(restored_manifest)
             }
 
-            (Err(primary), None) => {
-                Err(map_checkpoint_error(primary, "restore"))
-            }
+            (Err(primary), None) => Err(map_checkpoint_error(primary, "restore")),
 
             (Ok(_), Some(cleanup)) => {
-                Err(
-                    ZurError::internal(
-                        "checkpoint restoration cleanup failed",
-                    )
+                Err(ZurError::internal("checkpoint restoration cleanup failed")
                     .with_component(COMPONENT)
                     .with_operation("restore")
-                    .with_source(cleanup),
-                )
+                    .with_source(cleanup))
             }
 
             (Err(primary), Some(cleanup)) => {
@@ -753,12 +654,10 @@ impl ZurCheckpointAdapter {
                 };
 
                 Err(
-                    ZurError::internal(
-                        "checkpoint restoration and staging cleanup both failed",
-                    )
-                    .with_component(COMPONENT)
-                    .with_operation("restore")
-                    .with_source(combined),
+                    ZurError::internal("checkpoint restoration and staging cleanup both failed")
+                        .with_component(COMPONENT)
+                        .with_operation("restore")
+                        .with_source(combined),
                 )
             }
         }
@@ -807,28 +706,19 @@ impl ZurCheckpointAdapter {
         let manifest = manager
             .store()
             .load_manifest(checkpoint_id.clone())
-            .map_err(|error| {
-                map_provider_error(error, "load_manifest")
-            })?;
+            .map_err(|error| map_provider_error(error, "load_manifest"))?;
 
         let Some(manifest) = manifest else {
             return Ok(false);
         };
 
-        validate_session_binding(
-            session,
-            binding,
-            &manifest,
-            "delete",
-        )?;
+        validate_session_binding(session, binding, &manifest, "delete")?;
 
         session.check_cancelled()?;
 
         manager
             .delete(checkpoint_id)
-            .map_err(|error| {
-                map_checkpoint_error(error, "delete")
-            })
+            .map_err(|error| map_checkpoint_error(error, "delete"))
     }
 }
 
@@ -853,20 +743,11 @@ mod tests {
 
     #[test]
     fn checkpoint_operations_have_stable_names() {
-        assert_eq!(
-            CheckpointOperation::Create.as_str(),
-            "create",
-        );
+        assert_eq!(CheckpointOperation::Create.as_str(), "create",);
 
-        assert_eq!(
-            CheckpointOperation::Restore.as_str(),
-            "restore",
-        );
+        assert_eq!(CheckpointOperation::Restore.as_str(), "restore",);
 
-        assert_eq!(
-            CheckpointOperation::Delete.as_str(),
-            "delete",
-        );
+        assert_eq!(CheckpointOperation::Delete.as_str(), "delete",);
     }
 
     #[test]
@@ -874,10 +755,7 @@ mod tests {
         // Future computational domains reuse the same operation model.
         //
         // No domain inventory is required here.
-        assert_ne!(
-            CheckpointOperation::Create,
-            CheckpointOperation::Restore,
-        );
+        assert_ne!(CheckpointOperation::Create, CheckpointOperation::Restore,);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -127,6 +126,15 @@
 /// interface registration until specialized contract modules are introduced
 /// with an explicit integration into the registry.
 pub mod registry;
+
+/// Operation contracts: arity, attributes and declared effects.
+pub mod operation;
+
+/// Type definitions registered with the schema.
+pub mod types;
+
+/// Interface contracts built from operation contracts.
+pub mod interfaces;
 
 /// Canonical qualified name for a schema entity.
 pub use registry::QualifiedName;

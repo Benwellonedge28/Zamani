@@ -334,11 +334,7 @@ use std::error::Error;
 use std::fmt;
 
 use super::super::qubit::{PhysicalQubitId, QubitId};
-use super::super::resources::mapping::{
-    MappingDomain,
-    MappingEntry,
-    QubitMapping,
-};
+use super::super::resources::mapping::{MappingDomain, MappingEntry, QubitMapping};
 
 // =============================================================================
 // Placement epoch
@@ -349,11 +345,11 @@ use super::super::resources::mapping::{
 /// An epoch identifies a version of one placement instance.
 ///
 /// It is NOT:
-//!
-//! - a timestamp;
-//! - a globally unique identifier;
-//! - a cryptographic digest;
-//! - a machine identifier.
+///
+/// - a timestamp;
+/// - a globally unique identifier;
+/// - a cryptographic digest;
+/// - a machine identifier.
 ///
 /// Epoch zero represents the initial state.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -408,9 +404,10 @@ impl fmt::Display for PlacementEpoch {
 
 /// Describes whether a placement is partial or complete for its declared
 /// logical domain.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlacementCompleteness {
     /// The placement does not claim that every logical qubit is mapped.
+    #[default]
     Partial,
 
     /// Every logical qubit in the declared domain has a physical location.
@@ -428,12 +425,6 @@ impl PlacementCompleteness {
     #[must_use]
     pub const fn is_partial(self) -> bool {
         matches!(self, Self::Partial)
-    }
-}
-
-impl Default for PlacementCompleteness {
-    fn default() -> Self {
-        Self::Partial
     }
 }
 
@@ -574,31 +565,20 @@ pub enum PlacementError {
     },
 
     /// The requested logical qubit has no current physical placement.
-    LogicalNotPlaced {
-        logical: QubitId,
-    },
+    LogicalNotPlaced { logical: QubitId },
 
     /// The requested physical resource has no logical owner.
-    PhysicalNotOccupied {
-        physical: PhysicalQubitId,
-    },
+    PhysicalNotOccupied { physical: PhysicalQubitId },
 
     /// The two logical qubits supplied for an exchange are identical.
-    SameLogicalQubit {
-        logical: QubitId,
-    },
+    SameLogicalQubit { logical: QubitId },
 
     /// A supplied logical domain is not completely represented by the
     /// placement.
-    IncompletePlacement {
-        expected: usize,
-        placed: usize,
-    },
+    IncompletePlacement { expected: usize, placed: usize },
 
     /// The placement contains an internal consistency error.
-    InvariantViolation {
-        detail: String,
-    },
+    InvariantViolation { detail: String },
 
     /// Epoch advancement would overflow.
     EpochOverflow,
@@ -610,9 +590,7 @@ pub enum PlacementError {
     },
 
     /// A supplied mapping could not be converted into a valid placement.
-    MappingFailure {
-        detail: String,
-    },
+    MappingFailure { detail: String },
 }
 
 impl fmt::Display for PlacementError {
@@ -652,7 +630,10 @@ impl fmt::Display for PlacementError {
             }
 
             Self::SameLogicalQubit { logical } => {
-                write!(formatter, "cannot exchange logical qubit {logical} with itself")
+                write!(
+                    formatter,
+                    "cannot exchange logical qubit {logical} with itself"
+                )
             }
 
             Self::IncompletePlacement { expected, placed } => write!(
@@ -703,10 +684,7 @@ pub struct PlacementSnapshot {
 impl PlacementSnapshot {
     /// Creates a snapshot from an existing canonical mapping.
     #[must_use]
-    pub const fn from_mapping(
-        mapping: QubitMapping,
-        epoch: PlacementEpoch,
-    ) -> Self {
+    pub const fn from_mapping(mapping: QubitMapping, epoch: PlacementEpoch) -> Self {
         Self { mapping, epoch }
     }
 
@@ -730,19 +708,13 @@ impl PlacementSnapshot {
 
     /// Looks up the physical resource for a logical qubit.
     #[must_use]
-    pub fn physical_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.mapping.physical_for(logical)
     }
 
     /// Looks up the logical qubit occupying a physical resource.
     #[must_use]
-    pub fn logical_for(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_for(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.mapping.logical_for(physical)
     }
 
@@ -772,12 +744,13 @@ impl PlacementSnapshot {
     }
 
     /// Checks completeness against an explicit logical domain.
-    pub fn validate_complete(
-        &self,
-        domain: MappingDomain,
-    ) -> Result<(), PlacementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: A supplied mapping could not be converted into a valid placement.
+    pub fn validate_complete(&self, domain: MappingDomain) -> Result<(), PlacementError> {
         self.mapping
-            .validate_complete(domain)
+            .require_complete(domain)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })
@@ -786,7 +759,7 @@ impl PlacementSnapshot {
     /// Returns whether the placement is complete for a supplied domain.
     #[must_use]
     pub fn is_complete_for(&self, domain: MappingDomain) -> bool {
-        self.mapping.is_complete_for(domain)
+        self.mapping.completeness(domain).is_complete()
     }
 }
 
@@ -843,6 +816,10 @@ impl Placement {
     /// Creates a placement from a canonical mapping.
     ///
     /// The supplied mapping is validated before construction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: A supplied mapping could not be converted into a valid placement; or when `validate` fails.
     pub fn from_mapping(mapping: QubitMapping) -> Result<Self, PlacementError> {
         mapping
             .validate()
@@ -860,6 +837,10 @@ impl Placement {
     ///
     /// This constructor is intended for controlled restoration/deserialization
     /// boundaries where the epoch has already been validated externally.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: A supplied mapping could not be converted into a valid placement; or when `validate` fails.
     pub fn from_mapping_at_epoch(
         mapping: QubitMapping,
         epoch: PlacementEpoch,
@@ -905,19 +886,13 @@ impl Placement {
 
     /// Returns the physical resource assigned to a logical qubit.
     #[must_use]
-    pub fn physical_for(
-        &self,
-        logical: QubitId,
-    ) -> Option<PhysicalQubitId> {
+    pub fn physical_for(&self, logical: QubitId) -> Option<PhysicalQubitId> {
         self.mapping.physical_for(logical)
     }
 
     /// Returns the logical qubit occupying a physical resource.
     #[must_use]
-    pub fn logical_for(
-        &self,
-        physical: PhysicalQubitId,
-    ) -> Option<QubitId> {
+    pub fn logical_for(&self, physical: PhysicalQubitId) -> Option<QubitId> {
         self.mapping.logical_for(physical)
     }
 
@@ -939,25 +914,27 @@ impl Placement {
     }
 
     /// Returns all occupied physical resources in deterministic order.
-    pub fn occupied_physical(
-        &self,
-    ) -> impl Iterator<Item = PhysicalQubitId> + '_ {
+    pub fn occupied_physical(&self) -> impl Iterator<Item = PhysicalQubitId> + '_ {
         self.mapping
             .iter()
-            .map(|entry| entry.physical())
+            .map(super::super::resources::mapping::MappingEntry::physical)
     }
 
     /// Returns all placed logical qubits in deterministic order.
-    pub fn placed_logical(
-        &self,
-    ) -> impl Iterator<Item = QubitId> + '_ {
-        self.mapping.iter().map(|entry| entry.logical())
+    pub fn placed_logical(&self) -> impl Iterator<Item = QubitId> + '_ {
+        self.mapping
+            .iter()
+            .map(super::super::resources::mapping::MappingEntry::logical)
     }
 
     /// Assigns a previously unplaced logical qubit to an unoccupied physical
     /// resource.
     ///
     /// The operation is atomic.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the logical qubit is already assigned to the requested physical resource; the logical qubit already has a different physical assignment; the physical resource is already occupied; A supplied mapping could not be converted into a valid placement; or when `insert` or `advance_epoch` fails.
     pub fn assign(
         &mut self,
         logical: QubitId,
@@ -965,10 +942,7 @@ impl Placement {
     ) -> Result<PlacementChange, PlacementError> {
         if let Some(existing) = self.mapping.physical_for(logical) {
             if existing == physical {
-                return Err(PlacementError::LogicalAlreadyAssigned {
-                    logical,
-                    physical,
-                });
+                return Err(PlacementError::LogicalAlreadyAssigned { logical, physical });
             }
 
             return Err(PlacementError::LogicalAlreadyMapped {
@@ -1008,6 +982,10 @@ impl Placement {
     ///
     /// This changes placement state only. It does not generate a SWAP,
     /// transport operation, teleportation, or routing sequence.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the requested logical qubit has no current physical placement; the logical qubit is already assigned to the requested physical resource; the physical resource is already occupied; A supplied mapping could not be converted into a valid placement; or when `physical_for`, `remap` or `advance_epoch` fails.
     pub fn relocate(
         &mut self,
         logical: QubitId,
@@ -1019,10 +997,7 @@ impl Placement {
             .ok_or(PlacementError::LogicalNotPlaced { logical })?;
 
         if previous == physical {
-            return Err(PlacementError::LogicalAlreadyAssigned {
-                logical,
-                physical,
-            });
+            return Err(PlacementError::LogicalAlreadyAssigned { logical, physical });
         }
 
         if let Some(existing) = self.mapping.logical_for(physical) {
@@ -1035,7 +1010,7 @@ impl Placement {
 
         // The mapping implementation validates the replacement atomically.
         self.mapping
-            .replace(logical, physical)
+            .remap(logical, physical)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })?;
@@ -1056,6 +1031,10 @@ impl Placement {
     /// The operation is atomic.
     ///
     /// If either logical qubit is not placed, the placement is unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the two logical qubits supplied for an exchange are identical; the requested logical qubit has no current physical placement; A supplied mapping could not be converted into a valid placement; or when `physical_for`, `swap_logical_assignments` or `advance_epoch` fails.
     pub fn exchange(
         &mut self,
         first: QubitId,
@@ -1076,7 +1055,7 @@ impl Placement {
             .ok_or(PlacementError::LogicalNotPlaced { logical: second })?;
 
         self.mapping
-            .swap(first, second)
+            .swap_logical_assignments(first, second)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })?;
@@ -1098,10 +1077,11 @@ impl Placement {
     ///
     /// The physical resource itself is not destroyed or released from
     /// hardware. Hardware resource management belongs elsewhere.
-    pub fn remove(
-        &mut self,
-        logical: QubitId,
-    ) -> Result<PlacementChange, PlacementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the requested logical qubit has no current physical placement; or when `physical_for`, `remove_logical` or `advance_epoch` fails.
+    pub fn remove(&mut self, logical: QubitId) -> Result<PlacementChange, PlacementError> {
         let previous = self
             .mapping
             .physical_for(logical)
@@ -1109,9 +1089,7 @@ impl Placement {
 
         self.mapping
             .remove_logical(logical)
-            .map_err(|error| PlacementError::MappingFailure {
-                detail: error.to_string(),
-            })?;
+            .ok_or(PlacementError::LogicalNotPlaced { logical })?;
 
         let epoch = self.advance_epoch()?;
 
@@ -1128,6 +1106,10 @@ impl Placement {
     ///
     /// If validation or epoch advancement fails, the existing placement is
     /// preserved.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: A supplied mapping could not be converted into a valid placement; epoch advancement would overflow; or when `validate` or `checked_next` fails.
     pub fn replace_mapping(
         &mut self,
         mapping: QubitMapping,
@@ -1152,8 +1134,13 @@ impl Placement {
         let logical = old_mapping
             .iter()
             .next()
-            .map(|entry| entry.logical())
-            .or_else(|| self.mapping.iter().next().map(|entry| entry.logical()))
+            .map(super::super::resources::mapping::MappingEntry::logical)
+            .or_else(|| {
+                self.mapping
+                    .iter()
+                    .next()
+                    .map(super::super::resources::mapping::MappingEntry::logical)
+            })
             .unwrap_or_else(|| QubitId::new(0));
 
         Ok(PlacementChange::new(
@@ -1167,12 +1154,13 @@ impl Placement {
 
     /// Validates placement completeness against an explicitly supplied logical
     /// domain.
-    pub fn validate_complete(
-        &self,
-        domain: MappingDomain,
-    ) -> Result<(), PlacementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: A supplied mapping could not be converted into a valid placement.
+    pub fn validate_complete(&self, domain: MappingDomain) -> Result<(), PlacementError> {
         self.mapping
-            .validate_complete(domain)
+            .require_complete(domain)
             .map_err(|error| PlacementError::MappingFailure {
                 detail: error.to_string(),
             })
@@ -1181,15 +1169,12 @@ impl Placement {
     /// Returns whether every logical qubit in the supplied domain is placed.
     #[must_use]
     pub fn is_complete_for(&self, domain: MappingDomain) -> bool {
-        self.mapping.is_complete_for(domain)
+        self.mapping.completeness(domain).is_complete()
     }
 
     /// Returns the placement completeness classification for a domain.
     #[must_use]
-    pub fn completeness_for(
-        &self,
-        domain: MappingDomain,
-    ) -> PlacementCompleteness {
+    pub fn completeness_for(&self, domain: MappingDomain) -> PlacementCompleteness {
         if self.is_complete_for(domain) {
             PlacementCompleteness::Complete
         } else {
@@ -1198,6 +1183,10 @@ impl Placement {
     }
 
     /// Checks all internal placement invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the placement contains an internal consistency error.
     pub fn validate(&self) -> Result<(), PlacementError> {
         self.mapping
             .validate()
@@ -1211,10 +1200,11 @@ impl Placement {
     ///
     /// This is useful when a scheduler or another compiler phase retains a
     /// snapshot and later attempts to apply a state-dependent operation.
-    pub fn require_epoch(
-        &self,
-        expected: PlacementEpoch,
-    ) -> Result<(), PlacementError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`PlacementError`] in these cases: the caller supplied a stale epoch.
+    pub fn require_epoch(&self, expected: PlacementEpoch) -> Result<(), PlacementError> {
         if self.epoch != expected {
             return Err(PlacementError::StaleEpoch {
                 expected,
@@ -1299,10 +1289,8 @@ impl PlacementDifference {
 ///
 /// When several logical qubits differ, the returned records are ordered by
 /// logical-qubit identifier.
-pub fn diff(
-    before: &PlacementSnapshot,
-    after: &PlacementSnapshot,
-) -> Vec<PlacementDifference> {
+#[must_use]
+pub fn diff(before: &PlacementSnapshot, after: &PlacementSnapshot) -> Vec<PlacementDifference> {
     let mut logicals = BTreeSet::new();
 
     for entry in before.iter() {
@@ -1316,10 +1304,7 @@ pub fn diff(
     let mut differences = Vec::new();
 
     for logical in logicals {
-        match (
-            before.physical_for(logical),
-            after.physical_for(logical),
-        ) {
+        match (before.physical_for(logical), after.physical_for(logical)) {
             (None, None) => {}
 
             (None, Some(current)) => {
@@ -1330,10 +1315,7 @@ pub fn diff(
             }
 
             (Some(previous), None) => {
-                differences.push(PlacementDifference::Removed {
-                    logical,
-                    previous,
-                });
+                differences.push(PlacementDifference::Removed { logical, previous });
             }
 
             (Some(previous), Some(current)) if previous == current => {}
@@ -1364,9 +1346,11 @@ pub fn diff(
 ///
 /// This is intentionally a standalone function so validators and integration
 /// tests can validate snapshots without obtaining mutable placement state.
-pub fn validate_snapshot(
-    snapshot: &PlacementSnapshot,
-) -> Result<(), PlacementError> {
+///
+/// # Errors
+///
+/// Returns a [`PlacementError`] in these cases: the placement contains an internal consistency error.
+pub fn validate_snapshot(snapshot: &PlacementSnapshot) -> Result<(), PlacementError> {
     snapshot
         .mapping
         .validate()
@@ -1411,14 +1395,8 @@ mod tests {
 
         assert_eq!(change.kind(), PlacementChangeKind::Assignment);
         assert_eq!(change.epoch(), PlacementEpoch::new(1));
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(7))
-        );
-        assert_eq!(
-            placement.logical_for(physical(7)),
-            Some(logical(0))
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(7)));
+        assert_eq!(placement.logical_for(physical(7)), Some(logical(0)));
     }
 
     #[test]
@@ -1433,15 +1411,9 @@ mod tests {
             .assign(logical(0), physical(2))
             .expect_err("second assignment must fail");
 
-        assert!(matches!(
-            error,
-            PlacementError::LogicalAlreadyMapped { .. }
-        ));
+        assert!(matches!(error, PlacementError::LogicalAlreadyMapped { .. }));
 
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(1))
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(1)));
     }
 
     #[test]
@@ -1461,14 +1433,8 @@ mod tests {
             PlacementError::PhysicalAlreadyOccupied { .. }
         ));
 
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(1))
-        );
-        assert_eq!(
-            placement.physical_for(logical(1)),
-            None
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(1)));
+        assert_eq!(placement.physical_for(logical(1)), None);
     }
 
     #[test]
@@ -1488,14 +1454,8 @@ mod tests {
         assert_eq!(change.current(), Some(physical(2)));
         assert_eq!(placement.epoch(), PlacementEpoch::new(2));
 
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(2))
-        );
-        assert_eq!(
-            placement.logical_for(physical(1)),
-            None
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(2)));
+        assert_eq!(placement.logical_for(physical(1)), None);
     }
 
     #[test]
@@ -1522,14 +1482,8 @@ mod tests {
         ));
 
         assert_eq!(placement.epoch(), epoch);
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(1))
-        );
-        assert_eq!(
-            placement.physical_for(logical(1)),
-            Some(physical(2))
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(1)));
+        assert_eq!(placement.physical_for(logical(1)), Some(physical(2)));
     }
 
     #[test]
@@ -1548,14 +1502,8 @@ mod tests {
             .exchange(logical(0), logical(1))
             .expect("exchange must succeed");
 
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(2))
-        );
-        assert_eq!(
-            placement.physical_for(logical(1)),
-            Some(physical(1))
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(2)));
+        assert_eq!(placement.physical_for(logical(1)), Some(physical(1)));
     }
 
     #[test]
@@ -1572,16 +1520,10 @@ mod tests {
             .exchange(logical(0), logical(1))
             .expect_err("missing logical qubit must fail");
 
-        assert!(matches!(
-            error,
-            PlacementError::LogicalNotPlaced { .. }
-        ));
+        assert!(matches!(error, PlacementError::LogicalNotPlaced { .. }));
 
         assert_eq!(placement.epoch(), epoch);
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(1))
-        );
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(1)));
     }
 
     #[test]
@@ -1592,9 +1534,7 @@ mod tests {
             .assign(logical(0), physical(1))
             .expect("assignment must succeed");
 
-        let change = placement
-            .remove(logical(0))
-            .expect("removal must succeed");
+        let change = placement.remove(logical(0)).expect("removal must succeed");
 
         assert_eq!(change.kind(), PlacementChangeKind::Removal);
         assert_eq!(change.previous(), Some(physical(1)));
@@ -1618,14 +1558,8 @@ mod tests {
             .relocate(logical(0), physical(2))
             .expect("relocation must succeed");
 
-        assert_eq!(
-            snapshot.physical_for(logical(0)),
-            Some(physical(1))
-        );
-        assert_eq!(
-            placement.physical_for(logical(0)),
-            Some(physical(2))
-        );
+        assert_eq!(snapshot.physical_for(logical(0)), Some(physical(1)));
+        assert_eq!(placement.physical_for(logical(0)), Some(physical(2)));
     }
 
     #[test]
@@ -1640,8 +1574,7 @@ mod tests {
             .assign(logical(1), physical(2))
             .expect("assignment must succeed");
 
-        let domain = MappingDomain::new(logical(0), 2)
-            .expect("domain must be valid");
+        let domain = MappingDomain::new(logical(0), 2).expect("domain must be valid");
 
         assert!(placement.is_complete_for(domain));
         assert_eq!(
@@ -1680,10 +1613,7 @@ mod tests {
             .require_epoch(initial)
             .expect_err("old epoch must be rejected");
 
-        assert!(matches!(
-            error,
-            PlacementError::StaleEpoch { .. }
-        ));
+        assert!(matches!(error, PlacementError::StaleEpoch { .. }));
     }
 
     #[test]
@@ -1750,10 +1680,7 @@ mod tests {
         let mut placement = Placement::new();
 
         placement
-            .assign(
-                logical(1_000_000),
-                physical(9_000_000),
-            )
+            .assign(logical(1_000_000), physical(9_000_000))
             .expect("arbitrary finite identifiers are valid IR identities");
 
         assert!(placement.validate().is_ok());

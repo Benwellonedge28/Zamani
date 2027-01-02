@@ -9,26 +9,28 @@
 //!
 //! Architectural role:
 //!
-//!     Zamani source
-//!          |
-//!          v
-//!     quantum::frontend
-//!          |
-//!          v
-//!     quantum::ir
-//!          |
-//!          v
-//!     quantum compilation / execution
-//!          |
-//!          v
-//!     quantum::resilience
-//!          |
-//!          v
-//!     quantum::resilience::coordination
-//!          |
-//!     +----+-----------+------------+-------------+
-//!     |                |            |             |
-//!     v                v            v             v
+//! ```text
+//! Zamani source
+//!      |
+//!      v
+//! quantum::frontend
+//!      |
+//!      v
+//! quantum::ir
+//!      |
+//!      v
+//! quantum compilation / execution
+//!      |
+//!      v
+//! quantum::resilience
+//!      |
+//!      v
+//! quantum::resilience::coordination
+//!      |
+//! +----+-----------+------------+-------------+
+//! |                |            |             |
+//! v                v            v             v
+//! ```
 //! ownership         lease      distributed    consensus
 //!     ^
 //!     |
@@ -140,21 +142,25 @@
 //! If a concrete coordination implementation needs a canonical quantum qubit
 //! identity, it MUST use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! Generic coordination resources use the identifiers owned by the
 //! coordination/resource contracts.
 //!
 //! This distinction is intentional:
 //!
-//!     quantum::ir::qubit
-//!         |
-//!         +--> quantum semantic identity
+//! ```text
+//! quantum::ir::qubit
+//!     |
+//!     +--> quantum semantic identity
 //!
-//!     coordination resource identity
-//!         |
-//!         +--> distributed control-plane identity
+//! coordination resource identity
+//!     |
+//!     +--> distributed control-plane identity
+//! ```
 //!
 //! A coordination resource may represent a qubit, QPU, backend, worker,
 //! execution slot, simulator, control channel, or another resource, but the
@@ -176,28 +182,30 @@
 //!
 //! Conceptually:
 //!
-//!     request
-//!        |
-//!        v
-//!     validate
-//!        |
-//!        v
-//!     ownership
-//!        |
-//!        v
-//!     lease
-//!        |
-//!        v
-//!     distributed participants
-//!        |
-//!        v
-//!     consensus / coordination decision
-//!        |
-//!        v
-//!     commit
-//!        |
-//!        v
-//!     release
+//! ```text
+//! request
+//!    |
+//!    v
+//! validate
+//!    |
+//!    v
+//! ownership
+//!    |
+//!    v
+//! lease
+//!    |
+//!    v
+//! distributed participants
+//!    |
+//!    v
+//! consensus / coordination decision
+//!    |
+//!    v
+//! commit
+//!    |
+//!    v
+//! release
+//! ```
 //!
 //! The coordinator must remain stateless unless a concrete caller explicitly
 //! supplies state through its contracts.
@@ -208,13 +216,17 @@
 //!
 //! Ownership answers:
 //!
-//!     "Who is currently authoritative for this operation/resource?"
+//! ```text
+//! "Who is currently authoritative for this operation/resource?"
+//! ```
 //!
 //! It is distinct from:
 //!
-//!     lease      = how long authority remains valid;
-//!     fencing    = how stale authorities are prevented from mutating state;
-//!     consensus  = how distributed agreement is established.
+//! ```text
+//! lease      = how long authority remains valid;
+//! fencing    = how stale authorities are prevented from mutating state;
+//! consensus  = how distributed agreement is established.
+//! ```
 //!
 //! Ownership MUST NOT be interpreted as ownership of an arbitrary quantum
 //! state. Quantum-state persistence and migration have different semantics and
@@ -270,17 +282,19 @@
 //!
 //! The intended dependency direction is:
 //!
-//!     quantum::ir
-//!          |
-//!          v
-//!     quantum::resilience
-//!          |
-//!          v
-//!     coordination
-//!          |
-//!     +----+----------------+----------------+
-//!     |                     |                |
-//!     v                     v                v
+//! ```text
+//! quantum::ir
+//!      |
+//!      v
+//! quantum::resilience
+//!      |
+//!      v
+//! coordination
+//!      |
+//! +----+----------------+----------------+
+//! |                     |                |
+//! v                     v                v
+//! ```
 //! ownership              lease          distributed
 //!                                             |
 //!                                             v
@@ -290,11 +304,13 @@
 //!
 //! The architecture MUST NOT become:
 //!
-//!     ownership --> coordinator --> ownership
+//! ```text
+//! ownership --> coordinator --> ownership
 //!
-//!     lease --> coordinator --> lease
+//! lease --> coordinator --> lease
 //!
-//!     consensus --> coordinator --> consensus
+//! consensus --> coordinator --> consensus
+//! ```
 //!
 //! through implementation dependencies.
 //!
@@ -326,12 +342,14 @@
 //!
 //! The correct long-term architecture is:
 //!
-//!     stable coordination contracts
-//!                 |
-//!          +------+------+
-//!          |             |
-//!          v             v
-//!     coordinator    ownership
+//! ```text
+//! stable coordination contracts
+//!             |
+//!      +------+------+
+//!      |             |
+//!      v             v
+//! coordinator    ownership
+//! ```
 //!
 //! while shared contract types should eventually be moved into a lower-level
 //! coordination contract module if the dependency graph requires it.
@@ -347,11 +365,13 @@
 //!
 //! The fundamental invariant is:
 //!
-//!     ownership
-//!         + lease validity
-//!         + generation
-//!         + fencing token
-//!         = authority that can be checked
+//! ```text
+//! ownership
+//!     + lease validity
+//!     + generation
+//!     + fencing token
+//!     = authority that can be checked
+//! ```
 //!
 //! A coordinator that previously held authority MUST NOT be allowed to mutate
 //! distributed state after its authority has been:
@@ -379,47 +399,65 @@
 //!
 //! The following are deliberately different:
 //!
-//!     ownership acquired
-//!         !=
-//!     lease valid
-//!         !=
-//!     distributed agreement reached
-//!         !=
-//!     execution completed
-//!         !=
-//!     quantum result correct
+//! ```text
+//! ownership acquired
+//!     !=
+//! lease valid
+//!     !=
+//! distributed agreement reached
+//!     !=
+//! execution completed
+//!     !=
+//! quantum result correct
+//! ```
 //!
 //! Result correctness remains the responsibility of:
 //!
-//!     quantum::resilience::verification
+//! ```text
+//! quantum::resilience::verification
+//! ```
 //!
 //! Likewise:
 //!
-//!     quantum::resilience::checkpoint
+//! ```text
+//! quantum::resilience::checkpoint
+//! ```
 //!
 //! owns checkpoint semantics;
 //!
-//!     quantum::resilience::recovery
+//! ```text
+//! quantum::resilience::recovery
+//! ```
 //!
 //! owns recovery execution;
 //!
-//!     quantum::hardware
+//! ```text
+//! quantum::hardware
+//! ```
 //!
 //! owns hardware capabilities and execution interfaces;
 //!
-//!     quantum::routing
+//! ```text
+//! quantum::routing
+//! ```
 //!
 //! owns logical-to-physical mapping;
 //!
-//!     quantum::scheduling
+//! ```text
+//! quantum::scheduling
+//! ```
 //!
 //! owns operation scheduling;
 //!
-//!     quantum::error_correction
+//! ```text
+//! quantum::error_correction
+//! ```
 //!
 //! owns QEC algorithms and decoding;
 //!
-//!     quantum::zqn
+//! ```text
+//! quantum::zqn
+//! ```
 //!
 //! owns quantum noise/fault semantics.
 //!
@@ -434,26 +472,30 @@
 //!
 //! Coordination therefore MUST NOT contain logic such as:
 //!
-//!     if qubit_id == 7 { ... }
-//!     if backend == "some_provider" { ... }
-//!     if participants.len() == 3 { ... }
-//!     const MAX_QUBITS: usize = ...;
-//!     const MAX_NODES: usize = ...;
-//!     const DEFAULT_QUORUM: usize = ...;
-//!     const RETRIES: usize = ...;
+//! ```text
+//! if qubit_id == 7 { ... }
+//! if backend == "some_provider" { ... }
+//! if participants.len() == 3 { ... }
+//! const MAX_QUBITS: usize = ...;
+//! const MAX_NODES: usize = ...;
+//! const DEFAULT_QUORUM: usize = ...;
+//! const RETRIES: usize = ...;
+//! ```
 //!
 //! These are architectural violations when used as semantic limits.
 //!
 //! Instead, concrete values must come from:
 //!
-//!     capability providers
-//!     resource models
-//!     deployment policy
-//!     resilience policy
-//!     ownership authority
-//!     lease authority
-//!     consensus configuration
-//!     runtime configuration
+//! ```text
+//! capability providers
+//! resource models
+//! deployment policy
+//! resilience policy
+//! ownership authority
+//! lease authority
+//! consensus configuration
+//! runtime configuration
+//! ```
 //!
 //! A concrete deployment may legitimately reject an operation because its
 //! resources are insufficient. That is a runtime capability/policy decision,
@@ -552,7 +594,9 @@
 //!
 //! The canonical resilience error boundary remains:
 //!
-//!     crate::quantum::resilience::errors::error::ResilienceError
+//! ```text
+//! crate::quantum::resilience::errors::error::ResilienceError
+//! ```
 //!
 //! Coordination-specific errors should be represented through the appropriate
 //! resilience error classification rather than creating a competing
@@ -623,21 +667,23 @@
 //! The coordination namespace must support all of the following without
 //! changing its semantic API:
 //!
-//!     one process
-//!         |
-//!     one QPU
-//!         |
-//!     multiple QPUs
-//!         |
-//!     multiple quantum backends
-//!         |
-//!     heterogeneous quantum fleet
-//!         |
-//!     distributed quantum execution
-//!         |
-//!     multi-site execution
-//!         |
-//!     large-scale fault-tolerant execution
+//! ```text
+//! one process
+//!     |
+//! one QPU
+//!     |
+//! multiple QPUs
+//!     |
+//! multiple quantum backends
+//!     |
+//! heterogeneous quantum fleet
+//!     |
+//! distributed quantum execution
+//!     |
+//! multi-site execution
+//!     |
+//! large-scale fault-tolerant execution
+//! ```
 //!
 //! The implementation must scale according to supplied resources.
 //!
@@ -666,17 +712,19 @@
 //!
 //! For example:
 //!
-//!     global execution
-//!          |
-//!          +--> quantum site A
-//!          |       |
-//!          |       +--> QPU A1
-//!          |       +--> QPU A2
-//!          |
-//!          +--> quantum site B
-//!                  |
-//!                  +--> QPU B1
-//!                  +--> QPU B2
+//! ```text
+//! global execution
+//!      |
+//!      +--> quantum site A
+//!      |       |
+//!      |       +--> QPU A1
+//!      |       +--> QPU A2
+//!      |
+//!      +--> quantum site B
+//!              |
+//!              +--> QPU B1
+//!              +--> QPU B2
+//! ```
 //!
 //! The namespace therefore does not assume that every participant must
 //! coordinate directly with every other participant.
@@ -694,9 +742,11 @@
 //!
 //! Examples:
 //!
-//!     QPU A       healthy
-//!     QPU B       degraded
-//!     QPU C       unavailable
+//! ```text
+//! QPU A       healthy
+//! QPU B       degraded
+//! QPU C       unavailable
+//! ```
 //!
 //! The coordination subsystem must therefore support explicit partial outcomes
 //! rather than reducing every distributed event to a binary global success/fail
@@ -806,16 +856,18 @@
 //!
 //! At minimum, the surrounding resilience system should be able to associate:
 //!
-//!     execution
-//!       |
-//!       +--> coordination operation
-//!       +--> participant set
-//!       +--> ownership generation
-//!       +--> lease generation
-//!       +--> fencing information
-//!       +--> distributed decision
-//!       +--> recovery plan
-//!       +--> verification result
+//! ```text
+//! execution
+//!   |
+//!   +--> coordination operation
+//!   +--> participant set
+//!   +--> ownership generation
+//!   +--> lease generation
+//!   +--> fencing information
+//!   +--> distributed decision
+//!   +--> recovery plan
+//!   +--> verification result
+//! ```
 //!
 //! This allows a recovered quantum result to be audited without making the
 //! coordination module responsible for result verification.
@@ -826,20 +878,22 @@
 //!
 //! The intended integration is:
 //!
-//!     quantum::resilience::api
-//!              |
-//!              v
-//!     resilience controller
-//!              |
-//!              v
-//!     resilience planning
-//!              |
-//!              v
-//!     coordination::coordinator
-//!              |
-//!       +------+------+------+------+
-//!       |      |      |      |      |
-//!       v      v      v      v      v
+//! ```text
+//! quantum::resilience::api
+//!          |
+//!          v
+//! resilience controller
+//!          |
+//!          v
+//! resilience planning
+//!          |
+//!          v
+//! coordination::coordinator
+//!          |
+//!   +------+------+------+------+
+//!   |      |      |      |      |
+//!   v      v      v      v      v
+//! ```
 //!   ownership lease distributed consensus policy
 //!              |
 //!              v
@@ -864,26 +918,30 @@
 //!
 //! The expected direction is:
 //!
-//!     coordination
-//!          |
-//!          v
-//!     hardware capability/resource contract
-//!          |
-//!          v
-//!     hardware HAL
-//!          |
-//!          v
-//!     backend adapter
+//! ```text
+//! coordination
+//!      |
+//!      v
+//! hardware capability/resource contract
+//!      |
+//!      v
+//! hardware HAL
+//!      |
+//!      v
+//! backend adapter
+//! ```
 //!
 //! Vendor-specific logic remains below the hardware abstraction boundary.
 //!
 //! Coordination MUST NOT contain provider branches such as:
 //!
-//!     IBM
-//!     IonQ
-//!     Quantinuum
-//!     Rigetti
-//!     AWS
+//! ```text
+//! IBM
+//! IonQ
+//! Quantinuum
+//! Rigetti
+//! AWS
+//! ```
 //!
 //! as special semantic cases.
 //!
@@ -897,14 +955,16 @@
 //!
 //! If a coordinated resource becomes unavailable:
 //!
-//!     coordination
-//!          |
-//!          v
-//!     resilience adaptation
-//!          |
-//!          +--> quantum::routing
-//!          |
-//!          +--> quantum::scheduling
+//! ```text
+//! coordination
+//!      |
+//!      v
+//! resilience adaptation
+//!      |
+//!      +--> quantum::routing
+//!      |
+//!      +--> quantum::scheduling
+//! ```
 //!
 //! Routing and scheduling remain authoritative for their respective domains.
 //!
@@ -917,23 +977,27 @@
 //!
 //! The expected separation is:
 //!
-//!     quantum::zqn
-//!          |
-//!          v
-//!     fault/noise observation
-//!          |
-//!          v
-//!     quantum::resilience
-//!          |
-//!          v
-//!     coordination
+//! ```text
+//! quantum::zqn
+//!      |
+//!      v
+//! fault/noise observation
+//!      |
+//!      v
+//! quantum::resilience
+//!      |
+//!      v
+//! coordination
+//! ```
 //!
 //! and:
 //!
-//!     quantum::error_correction
-//!          |
-//!          v
-//!     logical fault correction
+//! ```text
+//! quantum::error_correction
+//!      |
+//!      v
+//! logical fault correction
+//! ```
 //!
 //! Coordination may coordinate QEC-related resources or operations but must not
 //! duplicate QEC algorithms or ZQN fault definitions.
@@ -958,7 +1022,9 @@
 //! If a coordination request needs quantum-resource identity, use the canonical
 //! types owned by:
 //!
-//!     crate::quantum::ir::qubit
+//! ```text
+//! crate::quantum::ir::qubit
+//! ```
 //!
 //! where the request semantically represents a qubit.
 //!
@@ -975,14 +1041,16 @@
 //! For example, these should be implementation changes rather than namespace
 //! changes:
 //!
-//!     PostgreSQL ownership store
-//!     in-memory test authority
-//!     remote ownership service
-//!     cluster lease implementation
-//!     deterministic simulator lease
-//!     Raft-like consensus implementation
-//!     externally managed consensus
-//!     quantum-fleet coordinator
+//! ```text
+//! PostgreSQL ownership store
+//! in-memory test authority
+//! remote ownership service
+//! cluster lease implementation
+//! deterministic simulator lease
+//! Raft-like consensus implementation
+//! externally managed consensus
+//! quantum-fleet coordinator
+//! ```
 //!
 //! They should remain behind the existing contract boundaries.
 //!
@@ -992,21 +1060,25 @@
 //!
 //! Child modules are exposed as named namespaces:
 //!
-//!     quantum::resilience::coordination::coordinator
-//!     quantum::resilience::coordination::ownership
-//!     quantum::resilience::coordination::lease
-//!     quantum::resilience::coordination::distributed
-//!     quantum::resilience::coordination::consensus
+//! ```text
+//! quantum::resilience::coordination::coordinator
+//! quantum::resilience::coordination::ownership
+//! quantum::resilience::coordination::lease
+//! quantum::resilience::coordination::distributed
+//! quantum::resilience::coordination::consensus
+//! ```
 //!
 //! This module intentionally does NOT perform wildcard re-exports.
 //!
 //! Do NOT add:
 //!
-//!     pub use coordinator::*;
-//!     pub use ownership::*;
-//!     pub use lease::*;
-//!     pub use distributed::*;
-//!     pub use consensus::*;
+//! ```text
+//! pub use coordinator::*;
+//! pub use ownership::*;
+//! pub use lease::*;
+//! pub use distributed::*;
+//! pub use consensus::*;
+//! ```
 //!
 //! Wildcard exports would:
 //!
@@ -1169,11 +1241,13 @@
 //! Rust resolves sibling modules through this parent namespace, so child
 //! implementations may explicitly reference:
 //!
-//!     super::coordinator
-//!     super::ownership
-//!     super::lease
-//!     super::distributed
-//!     super::consensus
+//! ```text
+//! super::coordinator
+//! super::ownership
+//! super::lease
+//! super::distributed
+//! super::consensus
+//! ```
 //!
 //! where their contract requires it.
 //!
@@ -1228,26 +1302,28 @@
 //!
 //! The coordination subsystem must preserve the following invariant:
 //!
-//!     A Zamani quantum program describes WHAT is computed.
+//! ```text
+//! A Zamani quantum program describes WHAT is computed.
 //!
-//!     Compilation determines HOW it is represented.
+//! Compilation determines HOW it is represented.
 //!
-//!     Routing determines WHERE logical resources are mapped.
+//! Routing determines WHERE logical resources are mapped.
 //!
-//!     Scheduling determines WHEN operations execute.
+//! Scheduling determines WHEN operations execute.
 //!
-//!     Hardware determines WHICH physical capabilities are available.
+//! Hardware determines WHICH physical capabilities are available.
 //!
-//!     QEC determines HOW quantum errors are corrected.
+//! QEC determines HOW quantum errors are corrected.
 //!
-//!     ZQN determines HOW quantum faults/noise are represented.
+//! ZQN determines HOW quantum faults/noise are represented.
 //!
-//!     Resilience determines HOW execution adapts to failure.
+//! Resilience determines HOW execution adapts to failure.
 //!
-//!     Coordination determines WHO may act and HOW distributed actors agree.
+//! Coordination determines WHO may act and HOW distributed actors agree.
 //!
-//!     Verification determines WHETHER the resulting computation/result is
-//!     acceptable.
+//! Verification determines WHETHER the resulting computation/result is
+//! acceptable.
+//! ```
 //!
 //! No layer should silently take ownership of another layer's semantics.
 //!

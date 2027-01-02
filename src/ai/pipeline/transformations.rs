@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -183,19 +182,12 @@
 //! - Does not impose arbitrary semantic capacity ceilings.
 //! - Contains no unsafe Rust.
 
-use crate::ai::pipeline::definition::{
-    PipelineDefinition,
-    PipelineStageId,
-};
+use crate::ai::pipeline::definition::{PipelineDefinition, PipelineStageId};
 
 use crate::ai::pipeline::dependencies::DependencyAnalysis;
 
 use crate::ai::pipeline::graph::{
-    PipelineEdge,
-    PipelineEdgeKind,
-    PipelineGraph,
-    PipelineGraphBuilder,
-    PipelineGraphError,
+    PipelineEdge, PipelineEdgeKind, PipelineGraph, PipelineGraphBuilder, PipelineGraphError,
 };
 
 use std::collections::BTreeSet;
@@ -228,20 +220,11 @@ impl TransformationId {
         let namespace = namespace.into();
         let name = name.into();
 
-        validate_identity_component(
-            "transformation namespace",
-            &namespace,
-        )?;
+        validate_identity_component("transformation namespace", &namespace)?;
 
-        validate_identity_component(
-            "transformation name",
-            &name,
-        )?;
+        validate_identity_component("transformation name", &name)?;
 
-        Ok(Self {
-            namespace,
-            name,
-        })
+        Ok(Self { namespace, name })
     }
 
     /// Return the transformation namespace.
@@ -259,12 +242,7 @@ impl TransformationId {
 
 impl fmt::Display for TransformationId {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}::{}",
-            self.namespace,
-            self.name
-        )
+        write!(f, "{}::{}", self.namespace, self.name)
     }
 }
 
@@ -276,17 +254,7 @@ impl fmt::Display for TransformationId {
 ///
 /// This is not a Zamani language version, pipeline definition
 /// version, ZUIR dialect version, or model artifact version.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct TransformationVersion {
     major: u32,
     minor: u32,
@@ -296,11 +264,7 @@ pub struct TransformationVersion {
 impl TransformationVersion {
     /// Construct a transformation version.
     #[must_use]
-    pub const fn new(
-        major: u32,
-        minor: u32,
-        patch: u32,
-    ) -> Self {
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Self {
         Self {
             major,
             minor,
@@ -337,15 +301,7 @@ impl TransformationVersion {
 /// It is not a second graph-edge implementation.
 ///
 /// Data-flow selectors include both endpoint port names.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct PipelineEdgeSelector {
     kind: PipelineEdgeKind,
     source: PipelineStageId,
@@ -357,10 +313,7 @@ pub struct PipelineEdgeSelector {
 impl PipelineEdgeSelector {
     /// Construct a dependency-edge selector.
     #[must_use]
-    pub fn dependency(
-        source: PipelineStageId,
-        target: PipelineStageId,
-    ) -> Self {
+    pub fn dependency(source: PipelineStageId, target: PipelineStageId) -> Self {
         Self {
             kind: PipelineEdgeKind::Dependency,
             source,
@@ -372,10 +325,7 @@ impl PipelineEdgeSelector {
 
     /// Construct a control-edge selector.
     #[must_use]
-    pub fn control(
-        source: PipelineStageId,
-        target: PipelineStageId,
-    ) -> Self {
+    pub fn control(source: PipelineStageId, target: PipelineStageId) -> Self {
         Self {
             kind: PipelineEdgeKind::Control,
             source,
@@ -398,15 +348,9 @@ impl PipelineEdgeSelector {
         let source_port = source_port.into();
         let target_port = target_port.into();
 
-        validate_identity_component(
-            "source port",
-            &source_port,
-        )?;
+        validate_identity_component("source port", &source_port)?;
 
-        validate_identity_component(
-            "target port",
-            &target_port,
-        )?;
+        validate_identity_component("target port", &target_port)?;
 
         Ok(Self {
             kind: PipelineEdgeKind::DataFlow,
@@ -451,30 +395,19 @@ impl PipelineEdgeSelector {
         Self {
             kind: edge.kind(),
             source: edge.source().stage_id().clone(),
-            source_port: edge
-                .source()
-                .port_name()
-                .map(str::to_owned),
+            source_port: edge.source().port_name().map(str::to_owned),
             target: edge.target().stage_id().clone(),
-            target_port: edge
-                .target()
-                .port_name()
-                .map(str::to_owned),
+            target_port: edge.target().port_name().map(str::to_owned),
         }
     }
 
     fn validate_shape(&self) -> Result<(), TransformationError> {
         let valid = match self.kind {
-            PipelineEdgeKind::Dependency
-            | PipelineEdgeKind::Control => {
-                self.source_port.is_none()
-                    && self.target_port.is_none()
+            PipelineEdgeKind::Dependency | PipelineEdgeKind::Control => {
+                self.source_port.is_none() && self.target_port.is_none()
             }
 
-            PipelineEdgeKind::DataFlow => {
-                self.source_port.is_some()
-                    && self.target_port.is_some()
-            }
+            PipelineEdgeKind::DataFlow => self.source_port.is_some() && self.target_port.is_some(),
         };
 
         if valid {
@@ -492,17 +425,11 @@ impl PipelineEdgeSelector {
 
         match self.kind {
             PipelineEdgeKind::Dependency => {
-                builder.add_dependency(
-                    &self.source,
-                    &self.target,
-                )?;
+                builder.add_dependency(&self.source, &self.target)?;
             }
 
             PipelineEdgeKind::Control => {
-                builder.add_control_dependency(
-                    &self.source,
-                    &self.target,
-                )?;
+                builder.add_control_dependency(&self.source, &self.target)?;
             }
 
             PipelineEdgeKind::DataFlow => {
@@ -581,26 +508,14 @@ pub enum PipelineGraphEdit {
 impl PipelineGraphEdit {
     /// Construct an addition of a dependency.
     #[must_use]
-    pub fn add_dependency(
-        source: PipelineStageId,
-        target: PipelineStageId,
-    ) -> Self {
-        Self::AddDependency {
-            source,
-            target,
-        }
+    pub fn add_dependency(source: PipelineStageId, target: PipelineStageId) -> Self {
+        Self::AddDependency { source, target }
     }
 
     /// Construct an addition of a control dependency.
     #[must_use]
-    pub fn add_control_dependency(
-        source: PipelineStageId,
-        target: PipelineStageId,
-    ) -> Self {
-        Self::AddControlDependency {
-            source,
-            target,
-        }
+    pub fn add_control_dependency(source: PipelineStageId, target: PipelineStageId) -> Self {
+        Self::AddControlDependency { source, target }
     }
 
     /// Construct an addition of a data-flow relationship.
@@ -621,34 +536,19 @@ impl PipelineGraphEdit {
 
     /// Construct removal of an exact relationship.
     #[must_use]
-    pub fn remove_edge(
-        edge: PipelineEdgeSelector,
-    ) -> Self {
+    pub fn remove_edge(edge: PipelineEdgeSelector) -> Self {
         Self::RemoveEdge { edge }
     }
 
-    fn selector(
-        &self,
-    ) -> Result<Option<PipelineEdgeSelector>, TransformationError> {
+    fn selector(&self) -> Result<Option<PipelineEdgeSelector>, TransformationError> {
         match self {
-            Self::AddDependency {
-                source,
-                target,
-            } => Ok(Some(
-                PipelineEdgeSelector::dependency(
-                    source.clone(),
-                    target.clone(),
-                ),
-            )),
+            Self::AddDependency { source, target } => Ok(Some(PipelineEdgeSelector::dependency(
+                source.clone(),
+                target.clone(),
+            ))),
 
-            Self::AddControlDependency {
-                source,
-                target,
-            } => Ok(Some(
-                PipelineEdgeSelector::control(
-                    source.clone(),
-                    target.clone(),
-                ),
+            Self::AddControlDependency { source, target } => Ok(Some(
+                PipelineEdgeSelector::control(source.clone(), target.clone()),
             )),
 
             Self::AddDataFlow {
@@ -656,14 +556,12 @@ impl PipelineGraphEdit {
                 source_port,
                 target,
                 target_port,
-            } => Ok(Some(
-                PipelineEdgeSelector::data_flow(
-                    source.clone(),
-                    source_port.clone(),
-                    target.clone(),
-                    target_port.clone(),
-                )?,
-            )),
+            } => Ok(Some(PipelineEdgeSelector::data_flow(
+                source.clone(),
+                source_port.clone(),
+                target.clone(),
+                target_port.clone(),
+            )?)),
 
             Self::RemoveEdge { .. } => Ok(None),
         }
@@ -752,9 +650,7 @@ impl PipelineTransformation {
 
     /// Return the declared preconditions.
     #[must_use]
-    pub fn preconditions(
-        &self,
-    ) -> &[TransformationPrecondition] {
+    pub fn preconditions(&self) -> &[TransformationPrecondition] {
         &self.preconditions
     }
 
@@ -765,18 +661,12 @@ impl PipelineTransformation {
     }
 
     /// Add a transformation precondition.
-    pub fn require(
-        &mut self,
-        precondition: TransformationPrecondition,
-    ) {
+    pub fn require(&mut self, precondition: TransformationPrecondition) {
         self.preconditions.push(precondition);
     }
 
     /// Append a graph edit.
-    pub fn add_edit(
-        &mut self,
-        edit: PipelineGraphEdit,
-    ) {
+    pub fn add_edit(&mut self, edit: PipelineGraphEdit) {
         self.edits.push(edit);
     }
 
@@ -794,14 +684,7 @@ impl PipelineTransformation {
 /// Semantic status of a transformed graph.
 ///
 /// Structural reconstruction is not proof of semantic validity.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum TransformationSemanticStatus {
     /// The graph requires downstream semantic validation.
     ///
@@ -860,9 +743,7 @@ impl TransformationStepReport {
 
     /// Return the semantic validation status.
     #[must_use]
-    pub const fn semantic_status(
-        &self,
-    ) -> TransformationSemanticStatus {
+    pub const fn semantic_status(&self) -> TransformationSemanticStatus {
         self.semantic_status
     }
 }
@@ -882,9 +763,7 @@ pub struct TransformationReport {
 impl TransformationReport {
     /// Return the pipeline identity.
     #[must_use]
-    pub const fn pipeline_id(
-        &self,
-    ) -> crate::ai::ids::AiPipelineId {
+    pub const fn pipeline_id(&self) -> crate::ai::ids::AiPipelineId {
         self.pipeline_id
     }
 
@@ -920,9 +799,7 @@ impl TransformationReport {
 
     /// Return the semantic validation status.
     #[must_use]
-    pub const fn semantic_status(
-        &self,
-    ) -> TransformationSemanticStatus {
+    pub const fn semantic_status(&self) -> TransformationSemanticStatus {
         self.semantic_status
     }
 
@@ -979,9 +856,7 @@ impl TransformedPipeline {
 
     /// Consume the result and return the graph and report.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (PipelineGraph, TransformationReport) {
+    pub fn into_parts(self) -> (PipelineGraph, TransformationReport) {
         (self.graph, self.report)
     }
 }
@@ -1025,10 +900,7 @@ impl PipelineTransformationEngine {
     ) -> Result<TransformedPipeline, TransformationError> {
         validate_graph_ownership(definition, graph)?;
 
-        Self::validate_preconditions(
-            graph,
-            transformation.preconditions(),
-        )?;
+        Self::validate_preconditions(graph, transformation.preconditions())?;
 
         let initial_node_count = graph.node_count();
         let initial_edge_count = graph.edge_count();
@@ -1048,16 +920,10 @@ impl PipelineTransformationEngine {
                 | PipelineGraphEdit::AddDataFlow { .. } => {
                     let selector = edit
                         .selector()?
-                        .ok_or(
-                            TransformationError::InvalidEdgeShape,
-                        )?;
+                        .ok_or(TransformationError::InvalidEdgeShape)?;
 
                     if !edges.insert(selector.clone()) {
-                        return Err(
-                            TransformationError::DuplicateEdit {
-                                edge: selector,
-                            },
-                        );
+                        return Err(TransformationError::DuplicateEdit { edge: selector });
                     }
 
                     additions += 1;
@@ -1067,11 +933,7 @@ impl PipelineTransformationEngine {
                     edge.validate_shape()?;
 
                     if !edges.remove(edge) {
-                        return Err(
-                            TransformationError::EdgeNotFound {
-                                edge: edge.clone(),
-                            },
-                        );
+                        return Err(TransformationError::EdgeNotFound { edge: edge.clone() });
                     }
 
                     removals += 1;
@@ -1089,10 +951,7 @@ impl PipelineTransformationEngine {
 
         // The builder reconstructs all declared nodes.
         // Confirm that the graph still belongs to the definition.
-        validate_graph_ownership(
-            definition,
-            &transformed_graph,
-        )?;
+        validate_graph_ownership(definition, &transformed_graph)?;
 
         let report = TransformationReport {
             pipeline_id: definition.id(),
@@ -1100,20 +959,16 @@ impl PipelineTransformationEngine {
             initial_edge_count,
             resulting_node_count: transformed_graph.node_count(),
             resulting_edge_count: transformed_graph.edge_count(),
-            steps: vec![
-                TransformationStepReport {
-                    id: transformation.id().clone(),
-                    version: transformation.version(),
-                    previous_edge_count: initial_edge_count,
-                    resulting_edge_count: transformed_graph.edge_count(),
-                    additions,
-                    removals,
-                    semantic_status:
-                        TransformationSemanticStatus::RequiresRevalidation,
-                },
-            ],
-            semantic_status:
-                TransformationSemanticStatus::RequiresRevalidation,
+            steps: vec![TransformationStepReport {
+                id: transformation.id().clone(),
+                version: transformation.version(),
+                previous_edge_count: initial_edge_count,
+                resulting_edge_count: transformed_graph.edge_count(),
+                additions,
+                removals,
+                semantic_status: TransformationSemanticStatus::RequiresRevalidation,
+            }],
+            semantic_status: TransformationSemanticStatus::RequiresRevalidation,
         };
 
         Ok(TransformedPipeline {
@@ -1148,11 +1003,7 @@ impl PipelineTransformationEngine {
         let mut reports = Vec::new();
 
         for transformation in transformations {
-            let result = Self::apply(
-                definition,
-                &current_graph,
-                transformation,
-            )?;
+            let result = Self::apply(definition, &current_graph, transformation)?;
 
             let (next_graph, report) = result.into_parts();
 
@@ -1161,12 +1012,11 @@ impl PipelineTransformationEngine {
             current_graph = next_graph;
         }
 
-        let semantic_status =
-            if transformations.is_empty() {
-                TransformationSemanticStatus::RequiresRevalidation
-            } else {
-                TransformationSemanticStatus::RequiresRevalidation
-            };
+        let semantic_status = if transformations.is_empty() {
+            TransformationSemanticStatus::RequiresRevalidation
+        } else {
+            TransformationSemanticStatus::RequiresRevalidation
+        };
 
         let report = TransformationReport {
             pipeline_id: definition.id(),
@@ -1198,27 +1048,21 @@ impl PipelineTransformationEngine {
                     let analysis = DependencyAnalysis::analyze(graph);
 
                     if analysis.has_cycles() {
-                        return Err(
-                            TransformationError::AcyclicGraphRequired,
-                        );
+                        return Err(TransformationError::AcyclicGraphRequired);
                     }
                 }
 
                 TransformationPrecondition::RequireStage { stage } => {
                     if !graph.contains_node(stage) {
-                        return Err(
-                            TransformationError::RequiredStageMissing {
-                                stage: stage.clone(),
-                            },
-                        );
+                        return Err(TransformationError::RequiredStageMissing {
+                            stage: stage.clone(),
+                        });
                     }
                 }
 
                 TransformationPrecondition::RequireNonEmpty => {
                     if graph.is_empty() {
-                        return Err(
-                            TransformationError::NonEmptyGraphRequired,
-                        );
+                        return Err(TransformationError::NonEmptyGraphRequired);
                     }
                 }
             }
@@ -1237,12 +1081,10 @@ fn validate_graph_ownership(
     graph: &PipelineGraph,
 ) -> Result<(), TransformationError> {
     if definition.id() != graph.pipeline_id() {
-        return Err(
-            TransformationError::PipelineIdentityMismatch {
-                definition: definition.id(),
-                graph: graph.pipeline_id(),
-            },
-        );
+        return Err(TransformationError::PipelineIdentityMismatch {
+            definition: definition.id(),
+            graph: graph.pipeline_id(),
+        });
     }
 
     let declared: BTreeSet<PipelineStageId> = definition
@@ -1251,13 +1093,10 @@ fn validate_graph_ownership(
         .map(|stage| stage.id().clone())
         .collect();
 
-    let graph_nodes: BTreeSet<PipelineStageId> =
-        graph.nodes().cloned().collect();
+    let graph_nodes: BTreeSet<PipelineStageId> = graph.nodes().cloned().collect();
 
     if declared != graph_nodes {
-        return Err(
-            TransformationError::StageSetMismatch,
-        );
+        return Err(TransformationError::StageSetMismatch);
     }
 
     Ok(())
@@ -1272,19 +1111,11 @@ fn validate_identity_component(
     value: &str,
 ) -> Result<(), TransformationError> {
     if value.trim().is_empty() {
-        return Err(
-            TransformationError::EmptyIdentity {
-                field,
-            },
-        );
+        return Err(TransformationError::EmptyIdentity { field });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(
-            TransformationError::InvalidIdentity {
-                field,
-            },
-        );
+        return Err(TransformationError::InvalidIdentity { field });
     }
 
     Ok(())
@@ -1360,26 +1191,17 @@ impl From<PipelineGraphError> for TransformationError {
 }
 
 impl fmt::Display for TransformationError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentity { field } => {
                 write!(f, "{field} must not be empty")
             }
 
             Self::InvalidIdentity { field } => {
-                write!(
-                    f,
-                    "{field} contains a control character"
-                )
+                write!(f, "{field} contains a control character")
             }
 
-            Self::PipelineIdentityMismatch {
-                definition,
-                graph,
-            } => {
+            Self::PipelineIdentityMismatch { definition, graph } => {
                 write!(
                     f,
                     "pipeline identity mismatch: definition={definition}, graph={graph}"
@@ -1387,15 +1209,11 @@ impl fmt::Display for TransformationError {
             }
 
             Self::StageSetMismatch => {
-                f.write_str(
-                    "pipeline graph nodes do not match declared pipeline stages",
-                )
+                f.write_str("pipeline graph nodes do not match declared pipeline stages")
             }
 
             Self::InvalidEdgeShape => {
-                f.write_str(
-                    "pipeline edge kind and endpoint ports are incompatible",
-                )
+                f.write_str("pipeline edge kind and endpoint ports are incompatible")
             }
 
             Self::DuplicateEdit { edge } => {
@@ -1419,38 +1237,26 @@ impl fmt::Display for TransformationError {
             }
 
             Self::AcyclicGraphRequired => {
-                f.write_str(
-                    "transformation requires an acyclic pipeline graph",
-                )
+                f.write_str("transformation requires an acyclic pipeline graph")
             }
 
             Self::RequiredStageMissing { stage } => {
-                write!(
-                    f,
-                    "transformation requires missing stage '{stage}'"
-                )
+                write!(f, "transformation requires missing stage '{stage}'")
             }
 
             Self::NonEmptyGraphRequired => {
-                f.write_str(
-                    "transformation requires a nonempty pipeline graph",
-                )
+                f.write_str("transformation requires a nonempty pipeline graph")
             }
 
             Self::Graph(error) => {
-                write!(
-                    f,
-                    "pipeline graph reconstruction failed: {error}"
-                )
+                write!(f, "pipeline graph reconstruction failed: {error}")
             }
         }
     }
 }
 
 impl Error for TransformationError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn Error + 'static)> {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Graph(error) => Some(error),
             _ => None,
@@ -1469,36 +1275,24 @@ mod tests {
     use crate::ai::ids::AiPipelineId;
 
     use crate::ai::pipeline::definition::{
-        PipelineDefinitionBuilder,
-        PipelineOperationRef,
-        PipelinePort,
-        PipelinePortDirection,
+        PipelineDefinitionBuilder, PipelineOperationRef, PipelinePort, PipelinePortDirection,
         PipelineStageDefinition,
     };
 
     fn stage_id(value: &str) -> PipelineStageId {
-        PipelineStageId::new(value)
-            .expect("valid stage identity")
+        PipelineStageId::new(value).expect("valid stage identity")
     }
 
     fn stage(value: &str) -> PipelineStageDefinition {
         PipelineStageDefinition::new(
             stage_id(value),
-            PipelineOperationRef::new(
-                "zamani.ai",
-                "operation",
-            )
-            .expect("valid operation"),
+            PipelineOperationRef::new("zamani.ai", "operation").expect("valid operation"),
         )
     }
 
-    fn fixture() -> (
-        PipelineDefinition,
-        PipelineGraph,
-    ) {
+    fn fixture() -> (PipelineDefinition, PipelineGraph) {
         let mut builder = PipelineDefinitionBuilder::new(
-            AiPipelineId::new(1)
-                .expect("valid pipeline identity"),
+            AiPipelineId::new(1).expect("valid pipeline identity"),
             "test_pipeline",
         )
         .expect("valid definition");
@@ -1529,31 +1323,21 @@ mod tests {
             )
             .expect("port insertion succeeds");
 
-        builder
-            .add_stage(source)
-            .expect("source stage succeeds");
+        builder.add_stage(source).expect("source stage succeeds");
 
-        builder
-            .add_stage(target)
-            .expect("target stage succeeds");
+        builder.add_stage(target).expect("target stage succeeds");
 
         let definition = builder.build();
 
-        let graph = PipelineGraph::builder(&definition)
-            .build();
+        let graph = PipelineGraph::builder(&definition).build();
 
         (definition, graph)
     }
 
-    fn transformation(
-        name: &str,
-    ) -> PipelineTransformation {
+    fn transformation(name: &str) -> PipelineTransformation {
         PipelineTransformation::new(
-            TransformationId::new(
-                "zamani.ai.pipeline",
-                name,
-            )
-            .expect("valid transformation identity"),
+            TransformationId::new("zamani.ai.pipeline", name)
+                .expect("valid transformation identity"),
             TransformationVersion::new(1, 0, 0),
             "test transformation",
         )
@@ -1561,35 +1345,16 @@ mod tests {
 
     #[test]
     fn transformation_identity_is_validated() {
-        assert!(
-            TransformationId::new(
-                "zamani.ai",
-                "add_dependency",
-            )
-            .is_ok()
-        );
+        assert!(TransformationId::new("zamani.ai", "add_dependency",).is_ok());
 
-        assert!(
-            TransformationId::new(
-                "",
-                "add_dependency",
-            )
-            .is_err()
-        );
+        assert!(TransformationId::new("", "add_dependency",).is_err());
 
-        assert!(
-            TransformationId::new(
-                "zamani.ai",
-                "",
-            )
-            .is_err()
-        );
+        assert!(TransformationId::new("zamani.ai", "",).is_err());
     }
 
     #[test]
     fn transformation_version_is_stable() {
-        let version =
-            TransformationVersion::new(2, 4, 7);
+        let version = TransformationVersion::new(2, 4, 7);
 
         assert_eq!(version.major(), 2);
         assert_eq!(version.minor(), 4);
@@ -1602,19 +1367,13 @@ mod tests {
 
         let mut pass = transformation("add_dependency");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("transformation succeeds");
 
         assert_eq!(result.graph().node_count(), 2);
         assert_eq!(result.graph().edge_count(), 1);
@@ -1633,19 +1392,13 @@ mod tests {
 
         let mut pass = transformation("add_control");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_control_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_control_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("control transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("control transformation succeeds");
 
         assert_eq!(result.graph().edge_count(), 1);
 
@@ -1661,40 +1414,25 @@ mod tests {
 
         let mut pass = transformation("add_data_flow");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_data_flow(
-                stage_id("source"),
-                "output",
-                stage_id("target"),
-                "input",
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_data_flow(
+            stage_id("source"),
+            "output",
+            stage_id("target"),
+            "input",
+        ));
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("data-flow transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("data-flow transformation succeeds");
 
         assert_eq!(result.graph().edge_count(), 1);
 
         let edge = result.graph().edges().next().unwrap();
 
-        assert_eq!(
-            edge.kind(),
-            PipelineEdgeKind::DataFlow
-        );
+        assert_eq!(edge.kind(), PipelineEdgeKind::DataFlow);
 
-        assert_eq!(
-            edge.source().port_name(),
-            Some("output")
-        );
+        assert_eq!(edge.source().port_name(), Some("output"));
 
-        assert_eq!(
-            edge.target().port_name(),
-            Some("input")
-        );
+        assert_eq!(edge.target().port_name(), Some("input"));
     }
 
     #[test]
@@ -1703,23 +1441,14 @@ mod tests {
 
         let mut pass = transformation("invalid_data_flow");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_data_flow(
-                stage_id("source"),
-                "missing",
-                stage_id("target"),
-                "input",
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_data_flow(
+            stage_id("source"),
+            "missing",
+            stage_id("target"),
+            "input",
+        ));
 
-        assert!(
-            PipelineTransformationEngine::apply(
-                &definition,
-                &graph,
-                &pass,
-            )
-            .is_err()
-        );
+        assert!(PipelineTransformationEngine::apply(&definition, &graph, &pass,).is_err());
 
         assert_eq!(graph.edge_count(), 0);
     }
@@ -1733,30 +1462,17 @@ mod tests {
         let source = stage_id("source");
         let target = stage_id("target");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_dependency(
-                source.clone(),
-                target.clone(),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_dependency(
+            source.clone(),
+            target.clone(),
+        ));
 
-        pass.add_edit(
-            PipelineGraphEdit::add_dependency(
-                source,
-                target,
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_dependency(source, target));
 
-        assert!(
-            matches!(
-                PipelineTransformationEngine::apply(
-                    &definition,
-                    &graph,
-                    &pass,
-                ),
-                Err(TransformationError::DuplicateEdit { .. })
-            )
-        );
+        assert!(matches!(
+            PipelineTransformationEngine::apply(&definition, &graph, &pass,),
+            Err(TransformationError::DuplicateEdit { .. })
+        ));
     }
 
     #[test]
@@ -1765,39 +1481,23 @@ mod tests {
 
         let mut add = transformation("add");
 
-        add.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        add.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        let populated =
-            PipelineTransformationEngine::apply(
-                &definition,
-                &empty_graph,
-                &add,
-            )
+        let populated = PipelineTransformationEngine::apply(&definition, &empty_graph, &add)
             .expect("edge addition succeeds")
             .into_graph();
 
         let mut remove = transformation("remove");
 
-        remove.add_edit(
-            PipelineGraphEdit::remove_edge(
-                PipelineEdgeSelector::dependency(
-                    stage_id("source"),
-                    stage_id("target"),
-                ),
-            ),
-        );
+        remove.add_edit(PipelineGraphEdit::remove_edge(
+            PipelineEdgeSelector::dependency(stage_id("source"), stage_id("target")),
+        ));
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &populated,
-            &remove,
-        )
-        .expect("edge removal succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &populated, &remove)
+            .expect("edge removal succeeds");
 
         assert_eq!(result.graph().edge_count(), 0);
         assert_eq!(populated.edge_count(), 1);
@@ -1810,25 +1510,14 @@ mod tests {
 
         let mut pass = transformation("remove_missing");
 
-        pass.add_edit(
-            PipelineGraphEdit::remove_edge(
-                PipelineEdgeSelector::dependency(
-                    stage_id("source"),
-                    stage_id("target"),
-                ),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::remove_edge(
+            PipelineEdgeSelector::dependency(stage_id("source"), stage_id("target")),
+        ));
 
-        assert!(
-            matches!(
-                PipelineTransformationEngine::apply(
-                    &definition,
-                    &graph,
-                    &pass,
-                ),
-                Err(TransformationError::EdgeNotFound { .. })
-            )
-        );
+        assert!(matches!(
+            PipelineTransformationEngine::apply(&definition, &graph, &pass,),
+            Err(TransformationError::EdgeNotFound { .. })
+        ));
     }
 
     #[test]
@@ -1837,25 +1526,14 @@ mod tests {
 
         let mut pass = transformation("acyclic");
 
-        pass.require(
-            TransformationPrecondition::RequireAcyclic,
-        );
+        pass.require(TransformationPrecondition::RequireAcyclic);
 
-        pass.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        assert!(
-            PipelineTransformationEngine::apply(
-                &definition,
-                &graph,
-                &pass,
-            )
-            .is_ok()
-        );
+        assert!(PipelineTransformationEngine::apply(&definition, &graph, &pass,).is_ok());
     }
 
     #[test]
@@ -1864,46 +1542,28 @@ mod tests {
 
         let mut create_cycle = transformation("cycle");
 
-        create_cycle.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        create_cycle.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        create_cycle.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("target"),
-                stage_id("source"),
-            ),
-        );
+        create_cycle.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("target"),
+            stage_id("source"),
+        ));
 
-        let cyclic =
-            PipelineTransformationEngine::apply(
-                &definition,
-                &graph,
-                &create_cycle,
-            )
+        let cyclic = PipelineTransformationEngine::apply(&definition, &graph, &create_cycle)
             .expect("structural graph accepts cycles")
             .into_graph();
 
-        let mut require_acyclic =
-            transformation("require_acyclic");
+        let mut require_acyclic = transformation("require_acyclic");
 
-        require_acyclic.require(
-            TransformationPrecondition::RequireAcyclic,
-        );
+        require_acyclic.require(TransformationPrecondition::RequireAcyclic);
 
-        assert!(
-            matches!(
-                PipelineTransformationEngine::apply(
-                    &definition,
-                    &cyclic,
-                    &require_acyclic,
-                ),
-                Err(TransformationError::AcyclicGraphRequired)
-            )
-        );
+        assert!(matches!(
+            PipelineTransformationEngine::apply(&definition, &cyclic, &require_acyclic,),
+            Err(TransformationError::AcyclicGraphRequired)
+        ));
     }
 
     #[test]
@@ -1912,37 +1572,25 @@ mod tests {
 
         let mut pass = transformation("missing_stage");
 
-        pass.require(
-            TransformationPrecondition::RequireStage {
-                stage: stage_id("unknown"),
-            },
-        );
+        pass.require(TransformationPrecondition::RequireStage {
+            stage: stage_id("unknown"),
+        });
 
-        assert!(
-            matches!(
-                PipelineTransformationEngine::apply(
-                    &definition,
-                    &graph,
-                    &pass,
-                ),
-                Err(
-                    TransformationError::RequiredStageMissing { .. }
-                )
-            )
-        );
+        assert!(matches!(
+            PipelineTransformationEngine::apply(&definition, &graph, &pass,),
+            Err(TransformationError::RequiredStageMissing { .. })
+        ));
     }
 
     #[test]
     fn mismatched_pipeline_identity_is_rejected() {
         let (definition, graph) = fixture();
 
-        let mut other_builder =
-            PipelineDefinitionBuilder::new(
-                AiPipelineId::new(2)
-                    .expect("valid pipeline identity"),
-                "other_pipeline",
-            )
-            .expect("valid definition");
+        let mut other_builder = PipelineDefinitionBuilder::new(
+            AiPipelineId::new(2).expect("valid pipeline identity"),
+            "other_pipeline",
+        )
+        .expect("valid definition");
 
         other_builder
             .add_stage(stage("source"))
@@ -1956,18 +1604,10 @@ mod tests {
 
         let pass = transformation("identity");
 
-        assert!(
-            matches!(
-                PipelineTransformationEngine::apply(
-                    &other_definition,
-                    &graph,
-                    &pass,
-                ),
-                Err(
-                    TransformationError::PipelineIdentityMismatch { .. }
-                )
-            )
-        );
+        assert!(matches!(
+            PipelineTransformationEngine::apply(&other_definition, &graph, &pass,),
+            Err(TransformationError::PipelineIdentityMismatch { .. })
+        ));
     }
 
     #[test]
@@ -1976,48 +1616,31 @@ mod tests {
 
         let mut first = transformation("first");
 
-        first.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        first.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
         let mut second = transformation("second");
 
-        second.add_edit(
-            PipelineGraphEdit::add_control_dependency(
-                stage_id("target"),
-                stage_id("source"),
-            ),
-        );
+        second.add_edit(PipelineGraphEdit::add_control_dependency(
+            stage_id("target"),
+            stage_id("source"),
+        ));
 
-        let transformations = vec![
-            first,
-            second,
-        ];
+        let transformations = vec![first, second];
 
         let result =
-            PipelineTransformationEngine::apply_sequence(
-                &definition,
-                &graph,
-                &transformations,
-            )
-            .expect("sequence succeeds");
+            PipelineTransformationEngine::apply_sequence(&definition, &graph, &transformations)
+                .expect("sequence succeeds");
 
         assert_eq!(result.graph().edge_count(), 2);
 
         assert_eq!(result.report().steps().len(), 2);
 
-        assert_eq!(
-            result.report().steps()[0].id().name(),
-            "first"
-        );
+        assert_eq!(result.report().steps()[0].id().name(), "first");
 
-        assert_eq!(
-            result.report().steps()[1].id().name(),
-            "second"
-        );
+        assert_eq!(result.report().steps()[1].id().name(), "second");
     }
 
     #[test]
@@ -2026,30 +1649,19 @@ mod tests {
 
         let mut first = transformation("first");
 
-        first.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        first.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
         let mut second = transformation("second");
 
-        second.add_edit(
-            PipelineGraphEdit::remove_edge(
-                PipelineEdgeSelector::dependency(
-                    stage_id("target"),
-                    stage_id("source"),
-                ),
-            ),
-        );
+        second.add_edit(PipelineGraphEdit::remove_edge(
+            PipelineEdgeSelector::dependency(stage_id("target"), stage_id("source")),
+        ));
 
         let result =
-            PipelineTransformationEngine::apply_sequence(
-                &definition,
-                &graph,
-                &[first, second],
-            );
+            PipelineTransformationEngine::apply_sequence(&definition, &graph, &[first, second]);
 
         assert!(result.is_err());
         assert_eq!(graph.edge_count(), 0);
@@ -2061,34 +1673,19 @@ mod tests {
 
         let pass = transformation("identity");
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("identity transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("identity transformation succeeds");
 
-        assert_eq!(
-            result.graph(),
-            &graph
-        );
+        assert_eq!(result.graph(), &graph);
 
-        assert_eq!(
-            result.report().resulting_edge_count(),
-            0
-        );
+        assert_eq!(result.report().resulting_edge_count(), 0);
     }
 
     #[test]
     fn empty_transformation_sequence_preserves_graph() {
         let (definition, graph) = fixture();
 
-        let result =
-            PipelineTransformationEngine::apply_sequence(
-                &definition,
-                &graph,
-                &[],
-            )
+        let result = PipelineTransformationEngine::apply_sequence(&definition, &graph, &[])
             .expect("empty sequence succeeds");
 
         assert_eq!(result.graph(), &graph);
@@ -2101,25 +1698,17 @@ mod tests {
 
         let mut pass = transformation("add");
 
-        pass.add_edit(
-            PipelineGraphEdit::add_dependency(
-                stage_id("source"),
-                stage_id("target"),
-            ),
-        );
+        pass.add_edit(PipelineGraphEdit::add_dependency(
+            stage_id("source"),
+            stage_id("target"),
+        ));
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("transformation succeeds");
 
-        let original: BTreeSet<_> =
-            graph.nodes().cloned().collect();
+        let original: BTreeSet<_> = graph.nodes().cloned().collect();
 
-        let transformed: BTreeSet<_> =
-            result.graph().nodes().cloned().collect();
+        let transformed: BTreeSet<_> = result.graph().nodes().cloned().collect();
 
         assert_eq!(original, transformed);
     }
@@ -2130,12 +1719,8 @@ mod tests {
 
         let pass = transformation("identity");
 
-        let result = PipelineTransformationEngine::apply(
-            &definition,
-            &graph,
-            &pass,
-        )
-        .expect("transformation succeeds");
+        let result = PipelineTransformationEngine::apply(&definition, &graph, &pass)
+            .expect("transformation succeeds");
 
         assert_eq!(
             result.report().semantic_status(),

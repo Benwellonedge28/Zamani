@@ -118,7 +118,7 @@
 //!
 //! The canonical qubit namespace is:
 //!
-//! ```rust
+//! ```text
 //! crate::quantum::ir::qubit::QubitId
 //! crate::quantum::ir::qubit::QubitRef
 //! ```
@@ -341,40 +341,48 @@ pub type FrameResult<T> = Result<T, FrameError>;
 /// ```
 ///
 /// No hardware-specific frequency range is enforced here.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FrameFrequency {
     parameter: Parameter,
 }
 
 impl FrameFrequency {
     /// Creates a frequency from a canonical parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `validate` fails.
     pub fn new(parameter: Parameter) -> FrameResult<Self> {
-        parameter
-            .validate()
-            .map_err(FrameError::Parameter)?;
+        parameter.validate().map_err(FrameError::Parameter)?;
 
         Ok(Self { parameter })
     }
 
     /// Creates a concrete finite frequency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `constant` fails.
     pub fn constant(value: f64) -> FrameResult<Self> {
-        let parameter =
-            Parameter::constant(value).map_err(FrameError::Parameter)?;
+        let parameter = Parameter::constant(value).map_err(FrameError::Parameter)?;
 
         Self::new(parameter)
     }
 
     /// Creates a symbolic frequency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `symbol` fails.
     pub fn symbol<S: Into<String>>(name: S) -> FrameResult<Self> {
-        let parameter =
-            Parameter::symbol(name).map_err(FrameError::Parameter)?;
+        let parameter = Parameter::symbol(name).map_err(FrameError::Parameter)?;
 
         Self::new(parameter)
     }
 
     /// Returns the underlying canonical parameter.
     #[must_use]
-    pub fn parameter(&self) -> &Parameter {
+    pub const fn parameter(&self) -> &Parameter {
         &self.parameter
     }
 
@@ -386,24 +394,30 @@ impl FrameFrequency {
 
     /// Returns a concrete frequency when directly represented as a constant.
     #[must_use]
-    pub fn as_constant(&self) -> Option<f64> {
+    pub const fn as_constant(&self) -> Option<f64> {
         self.parameter.as_constant()
     }
 
     /// Validates the frequency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed.
     pub fn validate(&self) -> FrameResult<()> {
-        self.parameter
-            .validate()
-            .map_err(FrameError::Parameter)
+        self.parameter.validate().map_err(FrameError::Parameter)
     }
 
     /// Binds the frequency through an explicit resolver.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed.
     pub fn bind<F>(&self, resolver: &F) -> FrameResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
     {
         self.parameter
-            .bind(resolver)
+            .evaluate_with_resolver(resolver)
             .map_err(FrameError::Parameter)
     }
 }
@@ -432,40 +446,48 @@ impl From<Parameter> for FrameFrequency {
 /// normalization are legitimate compiler representations.
 ///
 /// Hardware-specific normalization belongs downstream.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FramePhase {
     parameter: Parameter,
 }
 
 impl FramePhase {
     /// Creates a phase from a canonical parameter.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `validate` fails.
     pub fn new(parameter: Parameter) -> FrameResult<Self> {
-        parameter
-            .validate()
-            .map_err(FrameError::Parameter)?;
+        parameter.validate().map_err(FrameError::Parameter)?;
 
         Ok(Self { parameter })
     }
 
     /// Creates a concrete finite phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `constant` fails.
     pub fn constant(value: f64) -> FrameResult<Self> {
-        let parameter =
-            Parameter::constant(value).map_err(FrameError::Parameter)?;
+        let parameter = Parameter::constant(value).map_err(FrameError::Parameter)?;
 
         Self::new(parameter)
     }
 
     /// Creates a symbolic phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed; or when `symbol` fails.
     pub fn symbol<S: Into<String>>(name: S) -> FrameResult<Self> {
-        let parameter =
-            Parameter::symbol(name).map_err(FrameError::Parameter)?;
+        let parameter = Parameter::symbol(name).map_err(FrameError::Parameter)?;
 
         Self::new(parameter)
     }
 
     /// Returns the underlying canonical parameter.
     #[must_use]
-    pub fn parameter(&self) -> &Parameter {
+    pub const fn parameter(&self) -> &Parameter {
         &self.parameter
     }
 
@@ -477,24 +499,30 @@ impl FramePhase {
 
     /// Returns a concrete phase when directly represented as a constant.
     #[must_use]
-    pub fn as_constant(&self) -> Option<f64> {
+    pub const fn as_constant(&self) -> Option<f64> {
         self.parameter.as_constant()
     }
 
     /// Validates the phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed.
     pub fn validate(&self) -> FrameResult<()> {
-        self.parameter
-            .validate()
-            .map_err(FrameError::Parameter)
+        self.parameter.validate().map_err(FrameError::Parameter)
     }
 
     /// Binds the phase through an explicit resolver.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed.
     pub fn bind<F>(&self, resolver: &F) -> FrameResult<f64>
     where
         F: Fn(&str) -> Option<f64>,
     {
         self.parameter
-            .bind(resolver)
+            .evaluate_with_resolver(resolver)
             .map_err(FrameError::Parameter)
     }
 }
@@ -520,16 +548,15 @@ impl From<Parameter> for FramePhase {
 pub enum FrameTarget {
     /// Logical qubit association.
     Logical(QubitId),
-
-    /// Explicit physical-qubit association at a downstream compilation
-    /// boundary.
-    ///
-    /// This variant is intentionally not present here because canonical frame
-    /// semantics should remain logical by default. Physical placement belongs
-    /// to mapping.
-    ///
-    /// Keeping the target type logical-only prevents accidental coupling of
-    /// source-level frame semantics to hardware allocation.
+    // An explicit physical-qubit association at a downstream compilation
+    // boundary.
+    //
+    // This variant is intentionally not present here because canonical frame
+    // semantics should remain logical by default. Physical placement belongs
+    // to mapping.
+    //
+    // Keeping the target type logical-only prevents accidental coupling of
+    // source-level frame semantics to hardware allocation.
 }
 
 impl FrameTarget {
@@ -551,12 +578,14 @@ impl FrameTarget {
     ///
     /// Physical references are rejected because physical placement is a
     /// downstream mapping concern.
-    pub fn from_qubit_ref(reference: QubitRef) -> FrameResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: a physical qubit was supplied where canonical frame semantics require a logical qubit.
+    pub const fn from_qubit_ref(reference: QubitRef) -> FrameResult<Self> {
         match reference {
             QubitRef::Logical(qubit) => Ok(Self::Logical(qubit)),
-            QubitRef::Physical(qubit) => {
-                Err(FrameError::PhysicalTargetNotAllowed { qubit })
-            }
+            QubitRef::Physical(qubit) => Err(FrameError::PhysicalTargetNotAllowed { qubit }),
         }
     }
 }
@@ -608,11 +637,7 @@ impl Default for FrameMetadataPolicy {
 impl FrameMetadataPolicy {
     /// Creates an explicit metadata policy.
     #[must_use]
-    pub const fn new(
-        max_key_bytes: usize,
-        max_value_bytes: usize,
-        max_fields: usize,
-    ) -> Self {
+    pub const fn new(max_key_bytes: usize, max_value_bytes: usize, max_fields: usize) -> Self {
         Self {
             max_key_bytes,
             max_value_bytes,
@@ -621,6 +646,10 @@ impl FrameMetadataPolicy {
     }
 
     /// Validates the policy itself.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: metadata policy itself is invalid.
     pub const fn validate(self) -> FrameResult<()> {
         if self.max_key_bytes == 0 {
             return Err(FrameError::InvalidMetadataPolicy {
@@ -672,10 +701,7 @@ impl Default for FrameTargetPolicy {
 impl FrameTargetPolicy {
     /// Creates an explicit target policy.
     #[must_use]
-    pub const fn new(
-        max_targets: usize,
-        reject_duplicates: bool,
-    ) -> Self {
+    pub const fn new(max_targets: usize, reject_duplicates: bool) -> Self {
         Self {
             max_targets,
             reject_duplicates,
@@ -695,6 +721,10 @@ impl FrameTargetPolicy {
     }
 
     /// Validates the policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: target policy itself is invalid.
     pub const fn validate(self) -> FrameResult<()> {
         if self.max_targets == 0 {
             return Err(FrameError::InvalidTargetPolicy {
@@ -724,7 +754,7 @@ impl FrameTargetPolicy {
 /// ```
 ///
 /// may later be lowered to a hardware-specific instruction sequence.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FrameTransform {
     /// Replace the frame frequency with a new semantic value.
     SetFrequency(FrameFrequency),
@@ -744,16 +774,19 @@ pub enum FrameTransform {
 
 impl FrameTransform {
     /// Validates the transformation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: underlying canonical parameter validation failed.
     pub fn validate(&self) -> FrameResult<()> {
         match self {
             Self::SetFrequency(frequency) => frequency.validate(),
 
             Self::SetPhase(phase) => phase.validate(),
 
-            Self::ShiftFrequency(parameter)
-            | Self::ShiftPhase(parameter) => parameter
-                .validate()
-                .map_err(FrameError::Parameter),
+            Self::ShiftFrequency(parameter) | Self::ShiftPhase(parameter) => {
+                parameter.validate().map_err(FrameError::Parameter)
+            }
 
             Self::SetChannel(_) => Ok(()),
         }
@@ -767,8 +800,9 @@ impl FrameTransform {
 
             Self::SetPhase(phase) => phase.is_symbolic(),
 
-            Self::ShiftFrequency(parameter)
-            | Self::ShiftPhase(parameter) => parameter.is_symbolic(),
+            Self::ShiftFrequency(parameter) | Self::ShiftPhase(parameter) => {
+                parameter.is_symbolic()
+            }
 
             Self::SetChannel(_) => false,
         }
@@ -798,7 +832,7 @@ impl FrameTransform {
 /// [`FrameId`] is a stable IR identity supplied by the owning program/session.
 ///
 /// This type does not allocate global identifiers.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Frame {
     id: FrameId,
 
@@ -853,6 +887,10 @@ impl Frame {
     }
 
     /// Creates a frame with a concrete frequency and phase.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `validate` fails.
     pub fn with_frequency_phase(
         id: FrameId,
         frequency: FrameFrequency,
@@ -881,10 +919,11 @@ impl Frame {
     }
 
     /// Sets the optional semantic name.
-    pub fn set_name<S: Into<String>>(
-        &mut self,
-        name: S,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: a frame name was empty; A frame name was structurally invalid.
+    pub fn set_name<S: Into<String>>(&mut self, name: S) -> FrameResult<()> {
         let name = name.into();
 
         if name.trim().is_empty() {
@@ -908,10 +947,11 @@ impl Frame {
     }
 
     /// Sets the frame frequency.
-    pub fn set_frequency(
-        &mut self,
-        frequency: FrameFrequency,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `ensure_mutable` or `validate` fails.
+    pub fn set_frequency(&mut self, frequency: FrameFrequency) -> FrameResult<()> {
         self.ensure_mutable()?;
         frequency.validate()?;
         self.frequency = Some(frequency);
@@ -920,15 +960,16 @@ impl Frame {
 
     /// Returns the frame frequency.
     #[must_use]
-    pub fn frequency(&self) -> Option<&FrameFrequency> {
+    pub const fn frequency(&self) -> Option<&FrameFrequency> {
         self.frequency.as_ref()
     }
 
     /// Sets the frame phase.
-    pub fn set_phase(
-        &mut self,
-        phase: FramePhase,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `ensure_mutable` or `validate` fails.
+    pub fn set_phase(&mut self, phase: FramePhase) -> FrameResult<()> {
         self.ensure_mutable()?;
         phase.validate()?;
         self.phase = Some(phase);
@@ -937,7 +978,7 @@ impl Frame {
 
     /// Returns the frame phase.
     #[must_use]
-    pub fn phase(&self) -> Option<&FramePhase> {
+    pub const fn phase(&self) -> Option<&FramePhase> {
         self.phase.as_ref()
     }
 
@@ -945,10 +986,11 @@ impl Frame {
     ///
     /// This stores only `ChannelId`. It does not allocate or validate a
     /// physical channel.
-    pub fn set_channel(
-        &mut self,
-        channel: Option<ChannelId>,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `ensure_mutable` fails.
+    pub fn set_channel(&mut self, channel: Option<ChannelId>) -> FrameResult<()> {
         self.ensure_mutable()?;
         self.channel = channel;
         Ok(())
@@ -963,11 +1005,11 @@ impl Frame {
     /// Sets the logical targets from a caller-provided collection.
     ///
     /// Targets are copied into deterministic sorted order.
-    pub fn set_targets<I>(
-        &mut self,
-        targets: I,
-        policy: FrameTargetPolicy,
-    ) -> FrameResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: explicit target policy was exceeded; A duplicate target was supplied; or when `ensure_mutable` or `validate` fails.
+    pub fn set_targets<I>(&mut self, targets: I, policy: FrameTargetPolicy) -> FrameResult<()>
     where
         I: IntoIterator<Item = FrameTarget>,
     {
@@ -991,9 +1033,7 @@ impl Frame {
         if policy.reject_duplicates {
             for pair in collected.windows(2) {
                 if pair[0] == pair[1] {
-                    return Err(FrameError::DuplicateTarget {
-                        target: pair[0],
-                    });
+                    return Err(FrameError::DuplicateTarget { target: pair[0] });
                 }
             }
         }
@@ -1006,10 +1046,11 @@ impl Frame {
     /// Adds one logical target.
     ///
     /// Duplicate detection is always enabled for this operation.
-    pub fn add_target(
-        &mut self,
-        target: FrameTarget,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: a duplicate target was supplied; or when `ensure_mutable` fails.
+    pub fn add_target(&mut self, target: FrameTarget) -> FrameResult<()> {
         self.ensure_mutable()?;
 
         match self.targets.binary_search(&target) {
@@ -1023,10 +1064,11 @@ impl Frame {
     }
 
     /// Adds one canonical logical qubit target.
-    pub fn add_qubit(
-        &mut self,
-        qubit: QubitId,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when the item cannot be added, for example because it is already present.
+    pub fn add_qubit(&mut self, qubit: QubitId) -> FrameResult<()> {
         self.add_target(FrameTarget::Logical(qubit))
     }
 
@@ -1038,13 +1080,13 @@ impl Frame {
 
     /// Returns the number of logical targets.
     #[must_use]
-    pub fn target_count(&self) -> usize {
+    pub const fn target_count(&self) -> usize {
         self.targets.len()
     }
 
     /// Returns whether the frame has no explicit logical targets.
     #[must_use]
-    pub fn is_targetless(&self) -> bool {
+    pub const fn is_targetless(&self) -> bool {
         self.targets.is_empty()
     }
 
@@ -1053,10 +1095,11 @@ impl Frame {
     /// This method rejects direct self-parenting. Longer cycles must be
     /// rejected by program-level validation because that requires access to the
     /// complete frame graph.
-    pub fn set_parent(
-        &mut self,
-        parent: Option<FrameId>,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: a frame attempted to parent itself; or when `ensure_mutable` fails.
+    pub fn set_parent(&mut self, parent: Option<FrameId>) -> FrameResult<()> {
         self.ensure_mutable()?;
 
         if parent == Some(self.id) {
@@ -1076,7 +1119,7 @@ impl Frame {
     /// Marks this frame immutable.
     ///
     /// Once set, semantic mutation through the normal setters is rejected.
-    pub fn freeze(&mut self) {
+    pub const fn freeze(&mut self) {
         self.immutable = true;
     }
 
@@ -1087,23 +1130,23 @@ impl Frame {
     }
 
     /// Adds metadata using the default policy.
-    pub fn insert_metadata<S1, S2>(
-        &mut self,
-        key: S1,
-        value: S2,
-    ) -> FrameResult<Option<String>>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when the entry cannot be inserted, for example because it is already present.
+    pub fn insert_metadata<S1, S2>(&mut self, key: S1, value: S2) -> FrameResult<Option<String>>
     where
         S1: Into<String>,
         S2: Into<String>,
     {
-        self.insert_metadata_with_policy(
-            key,
-            value,
-            FrameMetadataPolicy::default(),
-        )
+        self.insert_metadata_with_policy(key, value, FrameMetadataPolicy::default())
     }
 
     /// Adds metadata using an explicit policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: metadata field count exceeds policy; or when `ensure_mutable`, `validate` or `validate_metadata_entry` fails.
     pub fn insert_metadata_with_policy<S1, S2>(
         &mut self,
         key: S1,
@@ -1122,9 +1165,7 @@ impl Frame {
 
         validate_metadata_entry(&key, &value, policy)?;
 
-        if !self.metadata.contains_key(&key)
-            && self.metadata.len() >= policy.max_fields
-        {
+        if !self.metadata.contains_key(&key) && self.metadata.len() >= policy.max_fields {
             return Err(FrameError::MetadataLimitExceeded {
                 limit: policy.max_fields,
             });
@@ -1135,24 +1176,26 @@ impl Frame {
 
     /// Returns metadata.
     #[must_use]
-    pub fn metadata(&self) -> &FrameMetadata {
+    pub const fn metadata(&self) -> &FrameMetadata {
         &self.metadata
     }
 
     /// Removes metadata by key.
-    pub fn remove_metadata(
-        &mut self,
-        key: &str,
-    ) -> FrameResult<Option<String>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `ensure_mutable` fails.
+    pub fn remove_metadata(&mut self, key: &str) -> FrameResult<Option<String>> {
         self.ensure_mutable()?;
         Ok(self.metadata.remove(key))
     }
 
     /// Applies one semantic frame transformation.
-    pub fn apply_transform(
-        &mut self,
-        transform: FrameTransform,
-    ) -> FrameResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when `ensure_mutable`, `validate`, `add_parameter` or `add_phase_parameter` fails.
+    pub fn apply_transform(&mut self, transform: FrameTransform) -> FrameResult<()> {
         self.ensure_mutable()?;
         transform.validate()?;
 
@@ -1171,9 +1214,7 @@ impl Frame {
                         .as_ref()
                         .map(FrameFrequency::parameter)
                         .cloned()
-                        .unwrap_or_else(|| {
-                            Parameter::Constant(0.0)
-                        }),
+                        .unwrap_or(Parameter::Constant(0.0)),
                     delta,
                 )?);
             }
@@ -1184,9 +1225,7 @@ impl Frame {
                         .as_ref()
                         .map(FramePhase::parameter)
                         .cloned()
-                        .unwrap_or_else(|| {
-                            Parameter::Constant(0.0)
-                        }),
+                        .unwrap_or(Parameter::Constant(0.0)),
                     delta,
                 )?);
             }
@@ -1205,18 +1244,16 @@ impl Frame {
         self.frequency
             .as_ref()
             .is_some_and(FrameFrequency::is_symbolic)
-            || self
-                .phase
-                .as_ref()
-                .is_some_and(FramePhase::is_symbolic)
+            || self.phase.as_ref().is_some_and(FramePhase::is_symbolic)
     }
 
     /// Validates using default policies.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] when validation finds a violated invariant.
     pub fn validate(&self) -> FrameResult<()> {
-        self.validate_with_policies(
-            FrameTargetPolicy::default(),
-            FrameMetadataPolicy::default(),
-        )
+        self.validate_with_policies(FrameTargetPolicy::default(), FrameMetadataPolicy::default())
     }
 
     /// Validates using explicit policies.
@@ -1224,6 +1261,10 @@ impl Frame {
     /// This validates all properties that can be determined from the frame
     /// alone. Graph-wide parent-cycle validation belongs to the program-level
     /// validator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FrameError`] in these cases: a frame name was empty; A frame name was structurally invalid; explicit target policy was exceeded; targets were not in canonical deterministic order; A frame attempted to parent itself; or when `validate` or `validate_metadata_entry` fails.
     pub fn validate_with_policies(
         &self,
         target_policy: FrameTargetPolicy,
@@ -1236,9 +1277,7 @@ impl Frame {
             return Err(FrameError::EmptyName);
         }
 
-        if self.name.as_deref().is_some_and(|name| {
-            name.contains('\0')
-        }) {
+        if self.name.as_deref().is_some_and(|name| name.contains('\0')) {
             return Err(FrameError::InvalidName {
                 reason: "frame name contains a NUL character",
             });
@@ -1302,7 +1341,7 @@ impl Frame {
         }
     }
 
-    fn ensure_mutable(&self) -> FrameResult<()> {
+    const fn ensure_mutable(&self) -> FrameResult<()> {
         if self.immutable {
             return Err(FrameError::Immutable);
         }
@@ -1320,6 +1359,10 @@ impl Frame {
 /// This type intentionally excludes free-form metadata contents and parameter
 /// expressions so that it remains lightweight for diagnostics.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct FrameStructuralSummary {
     /// Frame identity.
     pub id: FrameId,
@@ -1353,36 +1396,18 @@ pub struct FrameStructuralSummary {
 // Parameter helpers
 // =============================================================================
 
-fn add_parameter(
-    left: Parameter,
-    right: Parameter,
-) -> FrameResult<FrameFrequency> {
-    let expression =
-        super::super::parameter::ParameterExpression::Add(
-            Box::new(left),
-            Box::new(right),
-        );
-
-    let parameter =
-        Parameter::expression(expression)
-            .map_err(FrameError::Parameter)?;
+fn add_parameter(left: Parameter, right: Parameter) -> FrameResult<FrameFrequency> {
+    // `+` folds two constants into one and builds an expression otherwise.
+    let parameter = left + right;
+    parameter.validate().map_err(FrameError::Parameter)?;
 
     FrameFrequency::new(parameter)
 }
 
-fn add_phase_parameter(
-    left: Parameter,
-    right: Parameter,
-) -> FrameResult<FramePhase> {
-    let expression =
-        super::super::parameter::ParameterExpression::Add(
-            Box::new(left),
-            Box::new(right),
-        );
-
-    let parameter =
-        Parameter::expression(expression)
-            .map_err(FrameError::Parameter)?;
+fn add_phase_parameter(left: Parameter, right: Parameter) -> FrameResult<FramePhase> {
+    // `+` folds two constants into one and builds an expression otherwise.
+    let parameter = left + right;
+    parameter.validate().map_err(FrameError::Parameter)?;
 
     FramePhase::new(parameter)
 }
@@ -1391,25 +1416,21 @@ fn add_phase_parameter(
 // Metadata validation
 // =============================================================================
 
-fn validate_metadata_entry(
-    key: &str,
-    value: &str,
-    policy: FrameMetadataPolicy,
-) -> FrameResult<()> {
+fn validate_metadata_entry(key: &str, value: &str, policy: FrameMetadataPolicy) -> FrameResult<()> {
     if key.is_empty() {
         return Err(FrameError::EmptyMetadataKey);
     }
 
-    if key.as_bytes().len() > policy.max_key_bytes {
+    if key.len() > policy.max_key_bytes {
         return Err(FrameError::MetadataKeyTooLarge {
-            size: key.as_bytes().len(),
+            size: key.len(),
             limit: policy.max_key_bytes,
         });
     }
 
-    if value.as_bytes().len() > policy.max_value_bytes {
+    if value.len() > policy.max_value_bytes {
         return Err(FrameError::MetadataValueTooLarge {
-            size: value.as_bytes().len(),
+            size: value.len(),
             limit: policy.max_value_bytes,
         });
     }
@@ -1429,7 +1450,7 @@ fn validate_metadata_entry(
 #[derive(Debug, Clone, PartialEq)]
 pub enum FrameError {
     /// Underlying canonical parameter validation failed.
-    Parameter(crate::quantum::ir::errors::IrError),
+    Parameter(crate::quantum::ir::parameter::ParameterError),
 
     /// A frame name was empty.
     EmptyName,
@@ -1463,6 +1484,12 @@ pub enum FrameError {
     TargetLimitExceeded {
         /// Configured policy limit.
         limit: usize,
+    },
+
+    /// Target policy itself is invalid.
+    InvalidTargetPolicy {
+        /// Human-readable reason.
+        reason: &'static str,
     },
 
     /// Metadata policy itself is invalid.
@@ -1506,28 +1533,19 @@ pub enum FrameError {
 }
 
 impl fmt::Display for FrameError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Parameter(error) => {
                 write!(formatter, "invalid frame parameter: {error}")
             }
 
-            Self::EmptyName => {
-                formatter.write_str("frame name cannot be empty")
-            }
+            Self::EmptyName => formatter.write_str("frame name cannot be empty"),
 
             Self::InvalidName { reason } => {
                 write!(formatter, "invalid frame name: {reason}")
             }
 
-            Self::SelfParenting => {
-                formatter.write_str(
-                    "a frame cannot directly parent itself",
-                )
-            }
+            Self::SelfParenting => formatter.write_str("a frame cannot directly parent itself"),
 
             Self::PhysicalTargetNotAllowed { qubit } => {
                 write!(
@@ -1538,16 +1556,11 @@ impl fmt::Display for FrameError {
             }
 
             Self::DuplicateTarget { target } => {
-                write!(
-                    formatter,
-                    "frame target `{target:?}` is duplicated"
-                )
+                write!(formatter, "frame target `{target:?}` is duplicated")
             }
 
             Self::TargetsNotCanonical => {
-                formatter.write_str(
-                    "frame targets are not in canonical deterministic order",
-                )
+                formatter.write_str("frame targets are not in canonical deterministic order")
             }
 
             Self::TargetLimitExceeded { limit } => {
@@ -1557,11 +1570,12 @@ impl fmt::Display for FrameError {
                 )
             }
 
+            Self::InvalidTargetPolicy { reason } => {
+                write!(formatter, "invalid frame target policy: {reason}")
+            }
+
             Self::InvalidMetadataPolicy { reason } => {
-                write!(
-                    formatter,
-                    "invalid frame metadata policy: {reason}"
-                )
+                write!(formatter, "invalid frame metadata policy: {reason}")
             }
 
             Self::MetadataLimitExceeded { limit } => {
@@ -1571,9 +1585,7 @@ impl fmt::Display for FrameError {
                 )
             }
 
-            Self::EmptyMetadataKey => {
-                formatter.write_str("frame metadata key cannot be empty")
-            }
+            Self::EmptyMetadataKey => formatter.write_str("frame metadata key cannot be empty"),
 
             Self::MetadataKeyTooLarge { size, limit } => {
                 write!(
@@ -1590,16 +1602,10 @@ impl fmt::Display for FrameError {
             }
 
             Self::MetadataContainsNul => {
-                formatter.write_str(
-                    "frame metadata cannot contain NUL characters",
-                )
+                formatter.write_str("frame metadata cannot contain NUL characters")
             }
 
-            Self::Immutable => {
-                formatter.write_str(
-                    "frame is immutable and cannot be modified",
-                )
-            }
+            Self::Immutable => formatter.write_str("frame is immutable and cannot be modified"),
         }
     }
 }
@@ -1611,28 +1617,19 @@ impl std::error::Error for FrameError {}
 // =============================================================================
 
 impl fmt::Display for FrameFrequency {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.parameter)
     }
 }
 
 impl fmt::Display for FramePhase {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "{}", self.parameter)
     }
 }
 
 impl fmt::Display for FrameTarget {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Logical(qubit) => write!(formatter, "{qubit}"),
         }
@@ -1640,10 +1637,7 @@ impl fmt::Display for FrameTarget {
 }
 
 impl fmt::Display for Frame {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(formatter, "frame {}", self.id)?;
 
         if let Some(name) = &self.name {
@@ -1689,6 +1683,10 @@ impl fmt::Display for Frame {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1716,8 +1714,7 @@ mod tests {
 
     #[test]
     fn frame_frequency_accepts_concrete_parameter() {
-        let frequency =
-            FrameFrequency::constant(5.0).expect("valid frequency");
+        let frequency = FrameFrequency::constant(5.0).expect("valid frequency");
 
         assert_eq!(frequency.as_constant(), Some(5.0));
         assert!(!frequency.is_symbolic());
@@ -1726,28 +1723,26 @@ mod tests {
 
     #[test]
     fn frame_frequency_accepts_symbolic_parameter() {
-        let frequency =
-            FrameFrequency::symbol("drive_frequency")
-                .expect("valid symbol");
+        let frequency = FrameFrequency::symbol("drive_frequency").expect("valid symbol");
 
         assert!(frequency.is_symbolic());
         assert_eq!(
-            frequency.bind(&|name| {
-                if name == "drive_frequency" {
-                    Some(5.0)
-                } else {
-                    None
-                }
-            })
-            .expect("binding should succeed"),
+            frequency
+                .bind(&|name| {
+                    if name == "drive_frequency" {
+                        Some(5.0)
+                    } else {
+                        None
+                    }
+                })
+                .expect("binding should succeed"),
             5.0
         );
     }
 
     #[test]
     fn frame_phase_accepts_symbolic_parameter() {
-        let phase =
-            FramePhase::symbol("theta").expect("valid phase");
+        let phase = FramePhase::symbol("theta").expect("valid phase");
 
         assert!(phase.is_symbolic());
         assert_eq!(
@@ -1772,10 +1767,7 @@ mod tests {
             .add_qubit(qubit(17))
             .expect("first target should succeed");
 
-        assert_eq!(
-            frame.targets(),
-            &[FrameTarget::Logical(qubit(17))]
-        );
+        assert_eq!(frame.targets(), &[FrameTarget::Logical(qubit(17))]);
     }
 
     #[test]
@@ -1815,19 +1807,14 @@ mod tests {
             FrameTargetPolicy::unlimited(),
         );
 
-        assert!(matches!(
-            result,
-            Err(FrameError::DuplicateTarget { .. })
-        ));
+        assert!(matches!(result, Err(FrameError::DuplicateTarget { .. })));
     }
 
     #[test]
     fn physical_qubit_is_rejected_from_canonical_frame_target() {
-        let physical =
-            crate::quantum::ir::qubit::PhysicalQubitId::new(7);
+        let physical = crate::quantum::ir::qubit::PhysicalQubitId::new(7);
 
-        let result =
-            FrameTarget::from_qubit_ref(QubitRef::Physical(physical));
+        let result = FrameTarget::from_qubit_ref(QubitRef::Physical(physical));
 
         assert!(matches!(
             result,
@@ -1839,14 +1826,10 @@ mod tests {
     fn logical_qubit_ref_is_accepted() {
         let logical = qubit(7);
 
-        let target =
-            FrameTarget::from_qubit_ref(QubitRef::Logical(logical))
-                .expect("logical target should be accepted");
+        let target = FrameTarget::from_qubit_ref(QubitRef::Logical(logical))
+            .expect("logical target should be accepted");
 
-        assert_eq!(
-            target,
-            FrameTarget::Logical(logical)
-        );
+        assert_eq!(target, FrameTarget::Logical(logical));
     }
 
     #[test]
@@ -1856,10 +1839,7 @@ mod tests {
 
         let result = frame.set_parent(Some(id));
 
-        assert!(matches!(
-            result,
-            Err(FrameError::SelfParenting)
-        ));
+        assert!(matches!(result, Err(FrameError::SelfParenting)));
     }
 
     #[test]
@@ -1885,16 +1865,9 @@ mod tests {
             .insert_metadata("a", "first")
             .expect("metadata should succeed");
 
-        let keys = frame
-            .metadata()
-            .keys()
-            .cloned()
-            .collect::<Vec<_>>();
+        let keys = frame.metadata().keys().cloned().collect::<Vec<_>>();
 
-        assert_eq!(
-            keys,
-            vec!["a".to_owned(), "z".to_owned()]
-        );
+        assert_eq!(keys, vec!["a".to_owned(), "z".to_owned()]);
     }
 
     #[test]
@@ -1904,27 +1877,14 @@ mod tests {
         let policy = FrameMetadataPolicy::new(2, 2, 1);
 
         assert!(frame
-            .insert_metadata_with_policy(
-                "abc",
-                "x",
-                policy
-            )
+            .insert_metadata_with_policy("abc", "x", policy)
             .is_err());
 
         frame
-            .insert_metadata_with_policy(
-                "a",
-                "x",
-                policy
-            )
+            .insert_metadata_with_policy("a", "x", policy)
             .expect("first metadata entry should succeed");
 
-        let second =
-            frame.insert_metadata_with_policy(
-                "b",
-                "y",
-                policy,
-            );
+        let second = frame.insert_metadata_with_policy("b", "y", policy);
 
         assert!(matches!(
             second,
@@ -1937,10 +1897,7 @@ mod tests {
         let mut frame = Frame::new(frame_id(9));
 
         frame
-            .set_frequency(
-                FrameFrequency::symbol("f")
-                    .expect("valid frequency"),
-            )
+            .set_frequency(FrameFrequency::symbol("f").expect("valid frequency"))
             .expect("frequency should be set");
 
         assert!(frame.is_symbolic());
@@ -1951,17 +1908,11 @@ mod tests {
         let mut frame = Frame::new(frame_id(10));
 
         frame
-            .set_frequency(
-                FrameFrequency::constant(5.0)
-                    .expect("valid frequency"),
-            )
+            .set_frequency(FrameFrequency::constant(5.0).expect("valid frequency"))
             .expect("frequency should be set");
 
         frame
-            .set_phase(
-                FramePhase::constant(0.0)
-                    .expect("valid phase"),
-            )
+            .set_phase(FramePhase::constant(0.0).expect("valid phase"))
             .expect("phase should be set");
 
         assert!(!frame.is_symbolic());
@@ -1972,24 +1923,16 @@ mod tests {
         let mut frame = Frame::new(frame_id(11));
 
         frame
-            .set_phase(
-                FramePhase::symbol("theta")
-                    .expect("valid phase"),
-            )
+            .set_phase(FramePhase::symbol("theta").expect("valid phase"))
             .expect("phase should be set");
 
         frame
-            .apply_transform(
-                FrameTransform::ShiftPhase(
-                    Parameter::constant(0.5)
-                        .expect("valid constant"),
-                ),
-            )
+            .apply_transform(FrameTransform::ShiftPhase(
+                Parameter::constant(0.5).expect("valid constant"),
+            ))
             .expect("phase shift should succeed");
 
-        let phase = frame
-            .phase()
-            .expect("phase should exist");
+        let phase = frame.phase().expect("phase should exist");
 
         assert!(phase.is_symbolic());
     }
@@ -1999,23 +1942,29 @@ mod tests {
         let mut frame = Frame::new(frame_id(12));
 
         frame
-            .set_frequency(
-                FrameFrequency::constant(5.0)
-                    .expect("valid frequency"),
-            )
+            .set_frequency(FrameFrequency::constant(5.0).expect("valid frequency"))
             .expect("frequency should be set");
 
         frame
-            .apply_transform(
-                FrameTransform::ShiftFrequency(
-                    Parameter::constant(0.1)
-                        .expect("valid constant"),
-                ),
-            )
+            .apply_transform(FrameTransform::ShiftFrequency(
+                Parameter::constant(0.1).expect("valid constant"),
+            ))
             .expect("frequency shift should succeed");
 
-        assert!(frame.frequency().is_some());
-        assert!(frame.frequency().unwrap().is_symbolic());
+        // Shifting a concrete frequency by a constant stays concrete.
+        assert_eq!(
+            frame.frequency().and_then(FrameFrequency::as_constant),
+            Some(5.0 + 0.1)
+        );
+
+        // Shifting by a symbol produces a symbolic expression.
+        frame
+            .apply_transform(FrameTransform::ShiftFrequency(
+                Parameter::symbol("detuning").expect("valid symbol"),
+            ))
+            .expect("symbolic frequency shift should succeed");
+
+        assert!(frame.frequency().is_some_and(FrameFrequency::is_symbolic));
     }
 
     #[test]
@@ -2038,15 +1987,9 @@ mod tests {
 
         assert!(frame.is_immutable());
 
-        let result = frame.set_phase(
-            FramePhase::constant(0.0)
-                .expect("valid phase"),
-        );
+        let result = frame.set_phase(FramePhase::constant(0.0).expect("valid phase"));
 
-        assert!(matches!(
-            result,
-            Err(FrameError::Immutable)
-        ));
+        assert!(matches!(result, Err(FrameError::Immutable)));
     }
 
     #[test]
@@ -2054,15 +1997,10 @@ mod tests {
         let mut frame = Frame::new(frame_id(15));
 
         frame
-            .set_frequency(
-                FrameFrequency::constant(5.0)
-                    .expect("valid frequency"),
-            )
+            .set_frequency(FrameFrequency::constant(5.0).expect("valid frequency"))
             .expect("frequency should be set");
 
-        frame
-            .add_qubit(qubit(0))
-            .expect("target should succeed");
+        frame.add_qubit(qubit(0)).expect("target should succeed");
 
         frame
             .insert_metadata("purpose", "drive")
@@ -2100,40 +2038,26 @@ mod tests {
     fn invalid_metadata_nul_is_rejected() {
         let mut frame = Frame::new(frame_id(17));
 
-        let result =
-            frame.insert_metadata("key", "bad\0value");
+        let result = frame.insert_metadata("key", "bad\0value");
 
-        assert!(matches!(
-            result,
-            Err(FrameError::MetadataContainsNul)
-        ));
+        assert!(matches!(result, Err(FrameError::MetadataContainsNul)));
     }
 
     #[test]
     fn frame_display_is_stable_enough_for_diagnostics() {
         let mut frame = Frame::new(frame_id(18));
 
-        frame
-            .set_name("drive")
-            .expect("name should succeed");
+        frame.set_name("drive").expect("name should succeed");
 
         frame
-            .set_frequency(
-                FrameFrequency::constant(5.0)
-                    .expect("valid frequency"),
-            )
+            .set_frequency(FrameFrequency::constant(5.0).expect("valid frequency"))
             .expect("frequency should succeed");
 
         frame
-            .set_phase(
-                FramePhase::constant(0.0)
-                    .expect("valid phase"),
-            )
+            .set_phase(FramePhase::constant(0.0).expect("valid phase"))
             .expect("phase should succeed");
 
-        frame
-            .add_qubit(qubit(0))
-            .expect("target should succeed");
+        frame.add_qubit(qubit(0)).expect("target should succeed");
 
         let text = frame.to_string();
 

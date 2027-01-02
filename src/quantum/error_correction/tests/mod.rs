@@ -80,49 +80,28 @@ mod threshold_tests;
 
 #[cfg(test)]
 mod mathematical_contract_tests {
-    use std::panic::{
-        catch_unwind,
-        AssertUnwindSafe,
-    };
+    use std::panic::{catch_unwind, AssertUnwindSafe};
 
     use crate::quantum::error_correction::{
-        capabilities,
-        self_check,
-        supported_execution_environments,
-        ExecutionEnvironment,
-        Pauli,
-        QpuAccess,
-        SurfaceCode,
-        QEC_ARCHITECTURE,
-        QEC_API_VERSION,
-        QEC_SUBSYSTEM_NAME,
+        capabilities, self_check, supported_execution_environments, ExecutionEnvironment, Pauli,
+        QpuAccess, SurfaceCode, QEC_API_VERSION, QEC_ARCHITECTURE, QEC_SUBSYSTEM_NAME,
     };
 
     fn no_panic<T, F>(operation: F) -> T
     where
         F: FnOnce() -> T,
     {
-        catch_unwind(
-            AssertUnwindSafe(operation)
-        )
-        .expect(
-            "QEC public mathematical boundary must not panic"
-        )
+        catch_unwind(AssertUnwindSafe(operation))
+            .expect("QEC public mathematical boundary must not panic")
     }
 
     #[test]
     fn subsystem_metadata_is_present() {
-        assert!(
-            !QEC_SUBSYSTEM_NAME.is_empty()
-        );
+        assert!(!QEC_SUBSYSTEM_NAME.is_empty());
 
-        assert!(
-            !QEC_API_VERSION.is_empty()
-        );
+        assert!(!QEC_API_VERSION.is_empty());
 
-        assert!(
-            !QEC_ARCHITECTURE.is_empty()
-        );
+        assert!(!QEC_ARCHITECTURE.is_empty());
     }
 
     #[test]
@@ -135,61 +114,36 @@ mod mathematical_contract_tests {
 
     #[test]
     fn pauli_commutation_axioms_hold() {
-        assert!(
-            Pauli::X.anticommutes_with(Pauli::Z)
-        );
+        assert!(Pauli::X.anticommutes_with(Pauli::Z));
 
-        assert!(
-            Pauli::Z.anticommutes_with(Pauli::X)
-        );
+        assert!(Pauli::Z.anticommutes_with(Pauli::X));
 
-        assert!(
-            Pauli::X.anticommutes_with(Pauli::Y)
-        );
+        assert!(Pauli::X.anticommutes_with(Pauli::Y));
 
-        assert!(
-            Pauli::Y.anticommutes_with(Pauli::X)
-        );
+        assert!(Pauli::Y.anticommutes_with(Pauli::X));
 
-        assert!(
-            Pauli::Y.anticommutes_with(Pauli::Z)
-        );
+        assert!(Pauli::Y.anticommutes_with(Pauli::Z));
 
-        assert!(
-            Pauli::Z.anticommutes_with(Pauli::Y)
-        );
+        assert!(Pauli::Z.anticommutes_with(Pauli::Y));
 
-        assert!(
-            !Pauli::X.anticommutes_with(Pauli::X)
-        );
+        assert!(!Pauli::X.anticommutes_with(Pauli::X));
 
-        assert!(
-            !Pauli::Y.anticommutes_with(Pauli::Y)
-        );
+        assert!(!Pauli::Y.anticommutes_with(Pauli::Y));
 
-        assert!(
-            !Pauli::Z.anticommutes_with(Pauli::Z)
-        );
+        assert!(!Pauli::Z.anticommutes_with(Pauli::Z));
 
-        assert!(
-            !Pauli::I.anticommutes_with(Pauli::X)
-        );
+        assert!(!Pauli::I.anticommutes_with(Pauli::X));
     }
 
     #[test]
     fn surface_code_fixtures_pass_validation() {
         for distance in [3usize, 5usize] {
-            let code = no_panic(|| {
-                SurfaceCode::new(distance)
-            })
-            .expect(
+            let code = no_panic(|| SurfaceCode::new(distance)).expect(
                 "production surface-code fixture \
-                 must construct"
+                 must construct",
             );
 
-            let validation = no_panic(|| {
-                code.validate()
-            });
+            let validation = no_panic(|| code.validate());
 
             assert!(
                 validation.is_ok(),
@@ -197,9 +151,7 @@ mod mathematical_contract_tests {
                  mathematical validation: {validation:?}"
             );
 
-            let logical = no_panic(|| {
-                code.validate_logical_operators()
-            });
+            let logical = no_panic(|| code.validate_logical_operators());
 
             assert!(
                 logical.is_ok(),
@@ -212,56 +164,27 @@ mod mathematical_contract_tests {
     #[test]
     fn declared_surface_code_distance_is_preserved() {
         for distance in [3usize, 5usize] {
-            let code =
-                SurfaceCode::new(distance)
-                    .expect(
-                        "surface-code fixture must construct"
-                    );
+            let code = SurfaceCode::new(distance).expect("surface-code fixture must construct");
 
-            assert_eq!(
-                code.distance(),
-                distance
-            );
+            assert_eq!(code.distance(), distance);
 
-            assert!(
-                code.distance() > 0
-            );
+            assert!(code.distance() > 0);
         }
     }
 
     #[test]
     fn mathematical_verification_is_repeatable() {
-        let first =
-            SurfaceCode::new(3)
-                .expect(
-                    "distance-3 code must construct"
-                );
+        let first = SurfaceCode::new(3).expect("distance-3 code must construct");
 
-        let second =
-            SurfaceCode::new(3)
-                .expect(
-                    "distance-3 code must construct"
-                );
+        let second = SurfaceCode::new(3).expect("distance-3 code must construct");
 
-        assert_eq!(
-            first.distance(),
-            second.distance()
-        );
+        assert_eq!(first.distance(), second.distance());
 
-        assert_eq!(
-            first.num_data_qubits(),
-            second.num_data_qubits()
-        );
+        assert_eq!(first.num_data_qubits(), second.num_data_qubits());
 
-        assert_eq!(
-            first.num_stabilizers(),
-            second.num_stabilizers()
-        );
+        assert_eq!(first.num_stabilizers(), second.num_stabilizers());
 
-        assert_eq!(
-            first.validate(),
-            second.validate()
-        );
+        assert_eq!(first.validate(), second.validate());
 
         assert_eq!(
             first.validate_logical_operators(),
@@ -271,8 +194,7 @@ mod mathematical_contract_tests {
 
     #[test]
     fn malformed_surface_code_is_rejected() {
-        let result =
-            no_panic(|| SurfaceCode::new(2));
+        let result = no_panic(|| SurfaceCode::new(2));
 
         assert!(
             result.is_err(),
@@ -282,66 +204,47 @@ mod mathematical_contract_tests {
     }
 
     #[test]
-    fn qpu_is_explicitly represented() {
-        let environments =
-            supported_execution_environments();
+    fn qpu_is_explicitly_represented() {
+        let environments = supported_execution_environments();
 
-        assert!(
-            environments.contains(
-                &ExecutionEnvironment::Qpu
-            )
-        );
+        assert!(environments.contains(&ExecutionEnvironment::Qpu));
 
-        assert!(
-            ExecutionEnvironment::Qpu.is_qpu()
-        );
+        assert!(ExecutionEnvironment::Qpu.is_qpu());
 
-        assert!(
-            !ExecutionEnvironment::Qpu.is_classical()
-        );
+        assert!(!ExecutionEnvironment::Qpu.is_classical());
     }
 
     #[test]
     fn qpu_capability_is_explicit() {
-        let caps =
-            capabilities();
+        let caps = capabilities();
 
+        // The capability inventory names the QPU entry `qpu_boundary`: QEC
+        // owns the QPU execution boundary, not a QPU backend.
         assert!(
-            caps.qpu_backend,
+            caps.qpu_boundary,
             "QPU must be represented by the backend capability inventory"
         );
 
-        assert!(
-            caps.supports_execution(
-                ExecutionEnvironment::Qpu
-            )
-        );
+        assert!(caps.supports_execution(ExecutionEnvironment::Qpu));
     }
 
     #[test]
     fn qpu_access_fails_closed() {
-        assert!(
-            !QpuAccess::Denied.is_authorized()
-        );
+        assert!(!QpuAccess::Denied.is_authorized());
 
-        assert!(
-            !QpuAccess::RequiresCapability.is_authorized()
-        );
+        assert!(!QpuAccess::RequiresCapability.is_authorized());
 
-        assert!(
-            QpuAccess::Authorized.is_authorized()
-        );
+        assert!(QpuAccess::Authorized.is_authorized());
     }
 
     #[test]
     fn classical_execution_never_implies_qpu_authorization() {
-        let classical =
-            [
-                ExecutionEnvironment::Cpu,
-                ExecutionEnvironment::ParallelCpu,
-                ExecutionEnvironment::Gpu,
-                ExecutionEnvironment::Accelerator,
-            ];
+        let classical = [
+            ExecutionEnvironment::Cpu,
+            ExecutionEnvironment::ParallelCpu,
+            ExecutionEnvironment::Gpu,
+            ExecutionEnvironment::Accelerator,
+        ];
 
         for environment in classical {
             assert!(
@@ -350,48 +253,29 @@ mod mathematical_contract_tests {
             );
         }
 
-        assert!(
-            !QpuAccess::Denied.is_authorized()
-        );
+        assert!(!QpuAccess::Denied.is_authorized());
 
-        assert!(
-            !QpuAccess::RequiresCapability.is_authorized()
-        );
+        assert!(!QpuAccess::RequiresCapability.is_authorized());
     }
 
     #[test]
     fn mathematical_verification_requires_no_physical_qpu() {
-        let code =
-            SurfaceCode::new(3)
-                .expect(
-                    "distance-3 code must construct"
-                );
+        let code = SurfaceCode::new(3).expect("distance-3 code must construct");
 
-        assert!(
-            code.validate().is_ok()
-        );
+        assert!(code.validate().is_ok());
 
-        assert!(
-            code.validate_logical_operators().is_ok()
-        );
+        assert!(code.validate_logical_operators().is_ok());
 
-        assert!(
-            self_check().is_ok()
-        );
+        assert!(self_check().is_ok());
     }
 
     #[test]
     fn all_declared_execution_environments_have_capability_entries() {
-        let caps =
-            capabilities();
+        let caps = capabilities();
 
-        for environment
-            in supported_execution_environments()
-        {
+        for environment in supported_execution_environments() {
             assert!(
-                caps.supports_execution(
-                    *environment
-                ),
+                caps.supports_execution(*environment),
                 "execution environment {environment:?} \
                  has no capability entry"
             );
@@ -405,7 +289,6 @@ mod mathematical_contract_tests {
 
 #[cfg(test)]
 mod suite_contract_tests {
-    use super::*;
 
     #[test]
     fn mathematical_verification_suite_is_registered() {
@@ -440,9 +323,6 @@ mod suite_contract_tests {
         // This prevents the test suite from falsely claiming that a physical
         // QPU execution pipeline exists merely because QPU is represented in
         // the architecture.
-        assert!(
-            !crate::quantum::error_correction::QpuAccess::Denied
-                .is_authorized()
-        );
+        assert!(!crate::quantum::error_correction::QpuAccess::Denied.is_authorized());
     }
 }

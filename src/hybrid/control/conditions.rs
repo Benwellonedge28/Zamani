@@ -126,14 +126,10 @@ struct ConditionalExecutionRequirementWire {
     outcome: PredicateOutcome,
 }
 
-impl TryFrom<ConditionalExecutionRequirementWire>
-    for ConditionalExecutionRequirement
-{
+impl TryFrom<ConditionalExecutionRequirementWire> for ConditionalExecutionRequirement {
     type Error = HybridError;
 
-    fn try_from(
-        wire: ConditionalExecutionRequirementWire,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(wire: ConditionalExecutionRequirementWire) -> Result<Self, Self::Error> {
         Self::new(wire.target, wire.predicate, wire.outcome)
     }
 }
@@ -192,10 +188,7 @@ impl ConditionalExecutionRequirement {
     /// It deliberately does not resolve the predicate, type-check it,
     /// evaluate it, or prove that a control/data dependency makes its value
     /// available before execution.
-    pub fn validate_against_graph(
-        &self,
-        graph: &HybridGraph,
-    ) -> Result<(), HybridError> {
+    pub fn validate_against_graph(&self, graph: &HybridGraph) -> Result<(), HybridError> {
         if self.target.graph() != graph.id() {
             return Err(HybridError::invalid_reference(format!(
                 "conditional requirement target {} belongs to graph {}, \
@@ -228,11 +221,7 @@ impl ConditionalExecutionRequirement {
     /// The resolver must establish that the reference identifies a valid
     /// predicate with the Boolean semantics required by the source language.
     /// It must not evaluate the predicate merely to validate this contract.
-    pub fn validate_with<R>(
-        &self,
-        graph: &HybridGraph,
-        resolver: &R,
-    ) -> Result<(), HybridError>
+    pub fn validate_with<R>(&self, graph: &HybridGraph, resolver: &R) -> Result<(), HybridError>
     where
         R: CanonicalPredicateResolver + ?Sized,
     {
@@ -257,28 +246,18 @@ impl ConditionalExecutionRequirement {
 /// or that its runtime value is currently available.
 pub trait CanonicalPredicateResolver {
     /// Resolve and validate a canonical Boolean predicate reference.
-    fn validate_boolean_predicate(
-        &self,
-        predicate: &CanonicalIrRef,
-    ) -> Result<(), HybridError>;
+    fn validate_boolean_predicate(&self, predicate: &CanonicalIrRef) -> Result<(), HybridError>;
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    use crate::hybrid::ids::{
-        GraphScopedId,
-        HybridGraphId,
-        HybridNodeId,
-        IdComponent,
-    };
+    use crate::hybrid::ids::{GraphScopedId, HybridGraphId, HybridNodeId, IdComponent};
 
     fn test_target() -> HybridNodeId {
-        let graph = HybridGraphId::new(1)
-            .expect("non-zero graph identity must be valid");
-        let local = IdComponent::new(1)
-            .expect("non-zero node identity must be valid");
+        let graph = HybridGraphId::new(1).expect("non-zero graph identity must be valid");
+        let local = IdComponent::new(1).expect("non-zero node identity must be valid");
 
         HybridNodeId::new(GraphScopedId::new(graph, local))
     }
@@ -293,12 +272,9 @@ mod tests {
         let target = test_target();
         let predicate = test_predicate();
 
-        let requirement = ConditionalExecutionRequirement::new(
-            target,
-            predicate.clone(),
-            PredicateOutcome::True,
-        )
-        .expect("valid conditional requirement must be accepted");
+        let requirement =
+            ConditionalExecutionRequirement::new(target, predicate.clone(), PredicateOutcome::True)
+                .expect("valid conditional requirement must be accepted");
 
         assert_eq!(requirement.target(), target);
         assert_eq!(requirement.predicate(), &predicate);

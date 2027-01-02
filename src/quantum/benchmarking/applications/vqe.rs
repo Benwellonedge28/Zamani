@@ -251,15 +251,9 @@
 use std::fmt;
 
 use super::super::core::errors::{BenchmarkError, BenchmarkResult};
-use super::super::core::workload::{
-    ApplicationParameter,
-    ApplicationWorkload,
-    WorkloadId,
-};
+use super::super::core::workload::{ApplicationParameter, ApplicationWorkload, WorkloadId};
 use super::super::generators::application::{
-    ApplicationBenchmarkGenerator,
-    ApplicationGenerationRequest,
-    ApplicationGeneratorCapability,
+    ApplicationBenchmarkGenerator, ApplicationGenerationRequest, ApplicationGeneratorCapability,
     ApplicationGeneratorDescriptor,
 };
 
@@ -356,9 +350,7 @@ impl VqeSuccessCriterion {
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Convergence => "convergence",
-            Self::ConvergenceAndEnergyError => {
-                "convergence_and_energy_error"
-            }
+            Self::ConvergenceAndEnergyError => "convergence_and_energy_error",
             Self::EnergyError => "energy_error",
             Self::None => "none",
         }
@@ -459,9 +451,7 @@ impl VqeMetric {
             Self::CircuitExecutions => "circuit_executions",
             Self::Shots => "shots",
             Self::QuantumExecutionTime => "quantum_execution_time",
-            Self::ClassicalOptimizationTime => {
-                "classical_optimization_time"
-            }
+            Self::ClassicalOptimizationTime => "classical_optimization_time",
             Self::TotalTime => "total_time",
             Self::TimeToSolution => "time_to_solution",
             Self::ParameterCount => "parameter_count",
@@ -545,6 +535,10 @@ pub struct VqeBenchmarkConfig {
 
 impl VqeBenchmarkConfig {
     /// Creates a validated VQE benchmark configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn new(
         hamiltonian_id: impl Into<String>,
         ansatz_id: impl Into<String>,
@@ -573,46 +567,54 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the optimizer iteration limit.
-    pub fn with_max_iterations(
-        mut self,
-        max_iterations: usize,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_max_iterations(mut self, max_iterations: usize) -> BenchmarkResult<Self> {
         self.max_iterations = max_iterations;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the energy convergence tolerance.
-    pub fn with_energy_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_energy_tolerance(mut self, tolerance: f64) -> BenchmarkResult<Self> {
         self.energy_tolerance = tolerance;
         self.validate()?;
         Ok(self)
     }
 
     /// Sets the parameter convergence tolerance.
-    pub fn with_parameter_tolerance(
-        mut self,
-        tolerance: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_parameter_tolerance(mut self, tolerance: f64) -> BenchmarkResult<Self> {
         self.parameter_tolerance = tolerance;
         self.validate()?;
         Ok(self)
     }
 
     /// Supplies a reference ground-state energy.
-    pub fn with_reference_energy(
-        mut self,
-        energy: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_reference_energy(mut self, energy: f64) -> BenchmarkResult<Self> {
         self.reference_energy = Some(energy);
         self.validate()?;
         Ok(self)
     }
 
     /// Selects the scientific success criterion.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
     pub fn with_success_criterion(
         mut self,
         criterion: VqeSuccessCriterion,
@@ -623,26 +625,32 @@ impl VqeBenchmarkConfig {
     }
 
     /// Sets the maximum acceptable absolute energy error.
-    pub fn with_maximum_energy_error(
-        mut self,
-        error: f64,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn with_maximum_energy_error(mut self, error: f64) -> BenchmarkResult<Self> {
         self.maximum_energy_error = Some(error);
         self.validate()?;
         Ok(self)
     }
 
     /// Replaces the requested metric set.
-    pub fn with_metrics(
-        mut self,
-        metrics: Vec<VqeMetric>,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `canonicalize_metrics` or `validate` fails.
+    pub fn with_metrics(mut self, metrics: Vec<VqeMetric>) -> BenchmarkResult<Self> {
         self.metrics = canonicalize_metrics(metrics)?;
         self.validate()?;
         Ok(self)
     }
 
     /// Validates all VQE-specific semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate_identifier`, `validate_positive_finite` or `canonicalize_metrics` fails.
     pub fn validate(&self) -> BenchmarkResult<()> {
         validate_identifier(
             "hamiltonian_id",
@@ -650,17 +658,9 @@ impl VqeBenchmarkConfig {
             MAX_HAMILTONIAN_ID_BYTES,
         )?;
 
-        validate_identifier(
-            "ansatz_id",
-            &self.ansatz_id,
-            MAX_ANSATZ_ID_BYTES,
-        )?;
+        validate_identifier("ansatz_id", &self.ansatz_id, MAX_ANSATZ_ID_BYTES)?;
 
-        validate_identifier(
-            "optimizer_id",
-            &self.optimizer_id,
-            MAX_OPTIMIZER_ID_BYTES,
-        )?;
+        validate_identifier("optimizer_id", &self.optimizer_id, MAX_OPTIMIZER_ID_BYTES)?;
 
         if self.qubit_count == 0 {
             return Err(BenchmarkError::InvalidRange {
@@ -674,9 +674,7 @@ impl VqeBenchmarkConfig {
         if self.initial_parameters.is_empty() {
             return Err(BenchmarkError::InvalidConfiguration {
                 field: "vqe.initial_parameters".to_owned(),
-                reason:
-                    "VQE requires at least one variational parameter"
-                        .to_owned(),
+                reason: "VQE requires at least one variational parameter".to_owned(),
             });
         }
 
@@ -691,9 +689,7 @@ impl VqeBenchmarkConfig {
         for (index, value) in self.initial_parameters.iter().enumerate() {
             if !value.is_finite() {
                 return Err(BenchmarkError::InvalidConfiguration {
-                    field: format!(
-                        "vqe.initial_parameters[{index}]"
-                    ),
+                    field: format!("vqe.initial_parameters[{index}]"),
                     reason: "parameter must be finite".to_owned(),
                 });
             }
@@ -716,15 +712,9 @@ impl VqeBenchmarkConfig {
             });
         }
 
-        validate_positive_finite(
-            "vqe.energy_tolerance",
-            self.energy_tolerance,
-        )?;
+        validate_positive_finite("vqe.energy_tolerance", self.energy_tolerance)?;
 
-        validate_positive_finite(
-            "vqe.parameter_tolerance",
-            self.parameter_tolerance,
-        )?;
+        validate_positive_finite("vqe.parameter_tolerance", self.parameter_tolerance)?;
 
         if let Some(reference_energy) = self.reference_energy {
             if !reference_energy.is_finite() {
@@ -736,38 +726,29 @@ impl VqeBenchmarkConfig {
         }
 
         if let Some(maximum_error) = self.maximum_energy_error {
-            validate_positive_finite(
-                "vqe.maximum_energy_error",
-                maximum_error,
-            )?;
+            validate_positive_finite("vqe.maximum_energy_error", maximum_error)?;
         }
 
         match self.success_criterion {
-            VqeSuccessCriterion::EnergyError
-            | VqeSuccessCriterion::ConvergenceAndEnergyError => {
+            VqeSuccessCriterion::EnergyError | VqeSuccessCriterion::ConvergenceAndEnergyError => {
                 if self.reference_energy.is_none() {
                     return Err(BenchmarkError::InvalidConfiguration {
                         field: "vqe.reference_energy".to_owned(),
-                        reason:
-                            "an energy-error success criterion requires a reference energy"
-                                .to_owned(),
+                        reason: "an energy-error success criterion requires a reference energy"
+                            .to_owned(),
                     });
                 }
 
                 if self.maximum_energy_error.is_none() {
                     return Err(BenchmarkError::InvalidConfiguration {
-                        field:
-                            "vqe.maximum_energy_error"
-                                .to_owned(),
-                        reason:
-                            "an energy-error success criterion requires a maximum energy error"
-                                .to_owned(),
+                        field: "vqe.maximum_energy_error".to_owned(),
+                        reason: "an energy-error success criterion requires a maximum energy error"
+                            .to_owned(),
                     });
                 }
             }
 
-            VqeSuccessCriterion::Convergence
-            | VqeSuccessCriterion::None => {}
+            VqeSuccessCriterion::Convergence | VqeSuccessCriterion::None => {}
         }
 
         canonicalize_metrics(self.metrics.clone())?;
@@ -777,7 +758,7 @@ impl VqeBenchmarkConfig {
 
     /// Returns whether a reference energy is available.
     #[must_use]
-    pub fn has_reference_energy(&self) -> bool {
+    pub const fn has_reference_energy(&self) -> bool {
         self.reference_energy.is_some()
     }
 
@@ -786,8 +767,7 @@ impl VqeBenchmarkConfig {
     pub const fn requires_convergence(&self) -> bool {
         matches!(
             self.success_criterion,
-            VqeSuccessCriterion::Convergence
-                | VqeSuccessCriterion::ConvergenceAndEnergyError
+            VqeSuccessCriterion::Convergence | VqeSuccessCriterion::ConvergenceAndEnergyError
         )
     }
 
@@ -797,8 +777,7 @@ impl VqeBenchmarkConfig {
     pub const fn requires_energy_reference(&self) -> bool {
         matches!(
             self.success_criterion,
-            VqeSuccessCriterion::EnergyError
-                | VqeSuccessCriterion::ConvergenceAndEnergyError
+            VqeSuccessCriterion::EnergyError | VqeSuccessCriterion::ConvergenceAndEnergyError
         )
     }
 }
@@ -851,9 +830,11 @@ pub struct VqeWorkloadDescriptor {
 
 impl VqeWorkloadDescriptor {
     /// Creates a workload descriptor from validated VQE configuration.
-    pub fn from_config(
-        config: &VqeBenchmarkConfig,
-    ) -> BenchmarkResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` fails.
+    pub fn from_config(config: &VqeBenchmarkConfig) -> BenchmarkResult<Self> {
         config.validate()?;
 
         Ok(Self {
@@ -894,10 +875,11 @@ pub trait VqeCircuitBuilder: Send + Sync {
     /// - avoid routing;
     /// - avoid scheduling;
     /// - avoid measurement execution.
-    fn build(
-        &self,
-        parameters: &[f64],
-    ) -> BenchmarkResult<crate::quantum::ir::QuantumCircuit>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the built value is invalid.
+    fn build(&self, parameters: &[f64]) -> BenchmarkResult<crate::quantum::ir::QuantumCircuit>;
 
     /// Returns the logical qubit count.
     fn qubit_count(&self) -> usize;
@@ -923,40 +905,40 @@ pub struct VqeBenchmarkGenerator {
 
 impl Default for VqeBenchmarkGenerator {
     fn default() -> Self {
-        Self::new()
-            .expect("static VQE benchmark generator descriptor must be valid")
+        Self::new().expect("static VQE benchmark generator descriptor must be valid")
     }
 }
 
 impl VqeBenchmarkGenerator {
     /// Creates the canonical VQE benchmark generator.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when the arguments are invalid.
     pub fn new() -> BenchmarkResult<Self> {
-        let descriptor =
-            ApplicationGeneratorDescriptor::new(
-                VQE_BENCHMARK_ID,
-                VQE_APPLICATION_ID,
-                VQE_GENERATOR_VERSION,
-                "Production VQE application benchmark workload generator",
-            )?
-            .with_capabilities([
-                ApplicationGeneratorCapability::Hybrid,
-                ApplicationGeneratorCapability::Deterministic,
-                ApplicationGeneratorCapability::BatchGeneration,
-                ApplicationGeneratorCapability::ScalableProblemSize,
-                ApplicationGeneratorCapability::Parameterized,
-                ApplicationGeneratorCapability::ExactSmallInstanceReference,
-                ApplicationGeneratorCapability::ClassicallyVerifiable,
-                ApplicationGeneratorCapability::HardwareExecutable,
-            ]);
+        let descriptor = ApplicationGeneratorDescriptor::new(
+            VQE_BENCHMARK_ID,
+            VQE_APPLICATION_ID,
+            VQE_GENERATOR_VERSION,
+            "Production VQE application benchmark workload generator",
+        )?
+        .with_capabilities([
+            ApplicationGeneratorCapability::Hybrid,
+            ApplicationGeneratorCapability::Deterministic,
+            ApplicationGeneratorCapability::BatchGeneration,
+            ApplicationGeneratorCapability::ScalableProblemSize,
+            ApplicationGeneratorCapability::Parameterized,
+            ApplicationGeneratorCapability::ExactSmallInstanceReference,
+            ApplicationGeneratorCapability::ClassicallyVerifiable,
+            ApplicationGeneratorCapability::HardwareExecutable,
+        ]);
 
         Ok(Self { descriptor })
     }
 
     /// Returns the canonical generator descriptor.
     #[must_use]
-    pub fn descriptor_ref(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    pub const fn descriptor_ref(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
@@ -965,6 +947,10 @@ impl VqeBenchmarkGenerator {
     /// The returned request contains only generation semantics. Execution
     /// parameters such as shots, backend, timeout, compiler, routing and
     /// scheduling are intentionally absent.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate` or `with_parameters` fails.
     pub fn request(
         config: &VqeBenchmarkConfig,
         instance_id: WorkloadId,
@@ -972,35 +958,32 @@ impl VqeBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationGenerationRequest> {
         config.validate()?;
 
-        let mut request =
-            ApplicationGenerationRequest::new(
-                VQE_APPLICATION_ID,
-                instance_id,
-                config.qubit_count,
-                seed,
-            )?
-            .with_generator_revision(
-                VQE_GENERATOR_REVISION,
-            );
+        let mut request = ApplicationGenerationRequest::new(
+            VQE_APPLICATION_ID,
+            instance_id,
+            config.qubit_count,
+            seed,
+        )?
+        .with_generator_revision(VQE_GENERATOR_REVISION);
 
-        request =
-            request.with_parameters(
-                encoded_parameters(config)?,
-            )?;
+        request = request.with_parameters(encoded_parameters(config)?)?;
 
         Ok(request)
     }
 
     /// Generates a single VQE application workload from the supplied
     /// configuration and instance identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `request` fails.
     pub fn generate_from_config(
         &self,
         config: &VqeBenchmarkConfig,
         instance_id: WorkloadId,
         seed: u64,
     ) -> BenchmarkResult<ApplicationWorkload> {
-        let request =
-            Self::request(config, instance_id, seed)?;
+        let request = Self::request(config, instance_id, seed)?;
 
         self.generate_workload(&request)
     }
@@ -1010,6 +993,10 @@ impl VqeBenchmarkGenerator {
     ///
     /// The circuit builder is deliberately supplied by the caller so this
     /// benchmark module does not own a second VQE ansatz abstraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when `validate`, `generate_from_config` or `build` fails.
     pub fn generate_with_circuit_builder(
         &self,
         config: &VqeBenchmarkConfig,
@@ -1023,62 +1010,37 @@ impl VqeBenchmarkGenerator {
             return Err(BenchmarkError::InconsistentConfiguration {
                 first: "vqe.config.qubit_count".to_owned(),
                 second: "vqe.circuit_builder.qubit_count".to_owned(),
-                reason:
-                    "VQE benchmark and circuit builder must use the same logical qubit count"
-                        .to_owned(),
+                reason: "VQE benchmark and circuit builder must use the same logical qubit count"
+                    .to_owned(),
             });
         }
 
-        if builder.parameter_count()
-            != config.initial_parameters.len()
-        {
+        if builder.parameter_count() != config.initial_parameters.len() {
             return Err(BenchmarkError::InconsistentConfiguration {
-                first:
-                    "vqe.config.parameter_count"
-                        .to_owned(),
-                second:
-                    "vqe.circuit_builder.parameter_count"
-                        .to_owned(),
-                reason:
-                    "VQE benchmark and circuit builder must expose the same parameter count"
-                        .to_owned(),
+                first: "vqe.config.parameter_count".to_owned(),
+                second: "vqe.circuit_builder.parameter_count".to_owned(),
+                reason: "VQE benchmark and circuit builder must expose the same parameter count"
+                    .to_owned(),
             });
         }
 
-        let mut workload =
-            self.generate_from_config(
-                config,
-                instance_id,
-                seed,
-            )?;
+        let mut workload = self.generate_from_config(config, instance_id, seed)?;
 
-        let circuit =
-            builder.build(
-                &config.initial_parameters,
-            )?;
+        let circuit = builder.build(&config.initial_parameters)?;
 
-        let circuit_workload =
-            super::super::core::workload::CircuitWorkload::new(
-                format!(
-                    "vqe_{}_initial",
-                    workload.instance_id()
-                ),
-                circuit,
-            )
-            .map_err(|error| {
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        workload
-                            .instance_id()
-                            .to_string(),
-                    reason: error.to_string(),
-                }
-            })?;
+        let circuit_workload = super::super::core::workload::WorkloadId::new(format!(
+            "vqe_{}_initial",
+            workload.instance_id()
+        ))
+        .and_then(|id| {
+            super::super::core::workload::CircuitWorkload::new(std::sync::Arc::new(circuit), id)
+        })
+        .map_err(|error| BenchmarkError::InvalidWorkload {
+            workload: workload.instance_id().to_string(),
+            reason: error.to_string(),
+        })?;
 
-        workload =
-            workload.with_circuit(
-                circuit_workload,
-            );
+        workload = workload.with_circuit(circuit_workload);
 
         Ok(workload)
     }
@@ -1091,75 +1053,44 @@ impl VqeBenchmarkGenerator {
 
     /// Returns whether a VQE configuration is scientifically valid for the
     /// selected success criterion.
-    pub fn validate_success_criterion(
-        config: &VqeBenchmarkConfig,
-    ) -> BenchmarkResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`BenchmarkError`] when validation finds a violated invariant.
+    pub fn validate_success_criterion(config: &VqeBenchmarkConfig) -> BenchmarkResult<()> {
         config.validate()
     }
 }
 
 impl ApplicationBenchmarkGenerator for VqeBenchmarkGenerator {
-    fn descriptor(
-        &self,
-    ) -> &ApplicationGeneratorDescriptor {
+    fn descriptor(&self) -> &ApplicationGeneratorDescriptor {
         &self.descriptor
     }
 
-    fn validate(
-        &self,
-        request: &ApplicationGenerationRequest,
-    ) -> BenchmarkResult<()> {
+    fn validate(&self, request: &ApplicationGenerationRequest) -> BenchmarkResult<()> {
         request.validate()?;
 
-        if request.application_id()
-            != VQE_APPLICATION_ID
-        {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "request.application_id"
-                            .to_owned(),
-                    second:
-                        "vqe.application_id"
-                            .to_owned(),
-                    reason:
-                        "VQE requests must use the canonical vqe application identifier"
-                            .to_owned(),
-                },
-            );
+        if request.application_id() != VQE_APPLICATION_ID {
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "request.application_id".to_owned(),
+                second: "vqe.application_id".to_owned(),
+                reason: "VQE requests must use the canonical vqe application identifier".to_owned(),
+            });
         }
 
-        if request.metadata().generator_revision()
-            != VQE_GENERATOR_REVISION
-        {
-            return Err(
-                BenchmarkError::ReproducibilityFailure {
-                    component:
-                        "vqe.generator_revision"
-                            .to_owned(),
-                    expected:
-                        VQE_GENERATOR_REVISION
-                            .to_string(),
-                    actual:
-                        request
-                            .metadata()
-                            .generator_revision()
-                            .to_string(),
-                },
-            );
+        if request.metadata().generator_revision() != VQE_GENERATOR_REVISION {
+            return Err(BenchmarkError::ReproducibilityFailure {
+                component: "vqe.generator_revision".to_owned(),
+                expected: VQE_GENERATOR_REVISION.to_string(),
+                actual: request.metadata().generator_revision().to_string(),
+            });
         }
 
         if request.parameters().is_empty() {
-            return Err(
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "vqe.parameters"
-                            .to_owned(),
-                    reason:
-                        "VQE workload requests must contain benchmark parameters"
-                            .to_owned(),
-                },
-            );
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "vqe.parameters".to_owned(),
+                reason: "VQE workload requests must contain benchmark parameters".to_owned(),
+            });
         }
 
         Ok(())
@@ -1171,144 +1102,68 @@ impl ApplicationBenchmarkGenerator for VqeBenchmarkGenerator {
     ) -> BenchmarkResult<ApplicationWorkload> {
         self.validate(request)?;
 
-        let parameters =
-            decode_and_validate_parameters(
-                request.parameters(),
-            )?;
+        let parameters = decode_and_validate_parameters(request.parameters())?;
 
-        let qubit_count =
-            parse_required_usize(
-                &parameters,
-                "qubit_count",
-            )?;
+        let qubit_count = parse_required_usize(&parameters, "qubit_count")?;
 
-        let parameter_count =
-            parse_required_usize(
-                &parameters,
-                "parameter_count",
-            )?;
+        let parameter_count = parse_required_usize(&parameters, "parameter_count")?;
 
-        let max_iterations =
-            parse_required_usize(
-                &parameters,
-                "max_iterations",
-            )?;
+        let max_iterations = parse_required_usize(&parameters, "max_iterations")?;
 
         if qubit_count != request.problem_size() {
-            return Err(
-                BenchmarkError::InconsistentConfiguration {
-                    first:
-                        "vqe.qubit_count"
-                            .to_owned(),
-                    second:
-                        "request.problem_size"
-                            .to_owned(),
-                    reason:
-                        "VQE qubit count must equal the application workload problem size"
-                            .to_owned(),
-                },
-            );
+            return Err(BenchmarkError::InconsistentConfiguration {
+                first: "vqe.qubit_count".to_owned(),
+                second: "request.problem_size".to_owned(),
+                reason: "VQE qubit count must equal the application workload problem size"
+                    .to_owned(),
+            });
         }
 
         if parameter_count == 0 {
-            return Err(
-                BenchmarkError::InvalidConfiguration {
-                    field:
-                        "vqe.parameter_count"
-                            .to_owned(),
-                    reason:
-                        "VQE parameter count must be greater than zero"
-                            .to_owned(),
-                },
-            );
+            return Err(BenchmarkError::InvalidConfiguration {
+                field: "vqe.parameter_count".to_owned(),
+                reason: "VQE parameter count must be greater than zero".to_owned(),
+            });
         }
 
-        if parameter_count
-            > MAX_VQE_PARAMETERS
-        {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "vqe.parameters"
-                            .to_owned(),
-                    requested:
-                        parameter_count
-                            as u64,
-                    maximum:
-                        MAX_VQE_PARAMETERS
-                            as u64,
-                },
-            );
+        if parameter_count > MAX_VQE_PARAMETERS {
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "vqe.parameters".to_owned(),
+                requested: parameter_count as u64,
+                maximum: MAX_VQE_PARAMETERS as u64,
+            });
         }
 
-        if max_iterations == 0
-            || max_iterations
-                > MAX_VQE_ITERATIONS
-        {
-            return Err(
-                BenchmarkError::ResourceLimitExceeded {
-                    resource:
-                        "vqe.max_iterations"
-                            .to_owned(),
-                    requested:
-                        max_iterations
-                            as u64,
-                    maximum:
-                        MAX_VQE_ITERATIONS
-                            as u64,
-                },
-            );
+        if max_iterations == 0 || max_iterations > MAX_VQE_ITERATIONS {
+            return Err(BenchmarkError::ResourceLimitExceeded {
+                resource: "vqe.max_iterations".to_owned(),
+                requested: max_iterations as u64,
+                maximum: MAX_VQE_ITERATIONS as u64,
+            });
         }
 
         let instance =
-            WorkloadId::new(
-                request
-                    .instance_id()
-                    .as_str()
-                    .to_owned(),
-            )
-            .map_err(|error| {
+            WorkloadId::new(request.instance_id().as_str().to_owned()).map_err(|error| {
                 BenchmarkError::InvalidWorkload {
-                    workload:
-                        VQE_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        error.to_string(),
+                    workload: VQE_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 }
             })?;
 
         let mut workload =
-            ApplicationWorkload::new(
-                VQE_APPLICATION_ID,
-                instance,
-                request.problem_size(),
-            )
-            .map_err(|error| {
+            ApplicationWorkload::new(VQE_APPLICATION_ID, instance, request.problem_size())
+                .map_err(|error| BenchmarkError::InvalidWorkload {
+                    workload: VQE_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
+                })?;
+
+        for parameter in request.parameters() {
+            workload.add_parameter(parameter.clone()).map_err(|error| {
                 BenchmarkError::InvalidWorkload {
-                    workload:
-                        VQE_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        error.to_string(),
+                    workload: VQE_APPLICATION_ID.to_owned(),
+                    reason: error.to_string(),
                 }
             })?;
-
-        for parameter in
-            request.parameters()
-        {
-            workload
-                .add_parameter(
-                    parameter.clone(),
-                )
-                .map_err(|error| {
-                    BenchmarkError::InvalidWorkload {
-                        workload:
-                            VQE_APPLICATION_ID
-                                .to_owned(),
-                        reason:
-                            error.to_string(),
-                    }
-                })?;
         }
 
         Ok(workload)
@@ -1324,49 +1179,28 @@ impl ApplicationBenchmarkGenerator for VqeBenchmarkGenerator {
 ///
 /// The values are textual intentionally because the canonical workload model
 /// must not impose a VQE-specific numerical representation.
-fn encoded_parameters(
-    config: &VqeBenchmarkConfig,
-) -> BenchmarkResult<Vec<ApplicationParameter>> {
+fn encoded_parameters(config: &VqeBenchmarkConfig) -> BenchmarkResult<Vec<ApplicationParameter>> {
     config.validate()?;
 
-    let mut parameters =
-        Vec::with_capacity(
-            config
-                .initial_parameters
-                .len()
-                .saturating_add(8),
-        );
+    let mut parameters = Vec::with_capacity(config.initial_parameters.len().saturating_add(8));
 
     parameters.push(
-        ApplicationParameter::new(
-            "hamiltonian_id",
-            config.hamiltonian_id.clone(),
-        )
-        .map_err(workload_error)?,
+        ApplicationParameter::new("hamiltonian_id", config.hamiltonian_id.clone())
+            .map_err(workload_error)?,
     );
 
     parameters.push(
-        ApplicationParameter::new(
-            "ansatz_id",
-            config.ansatz_id.clone(),
-        )
-        .map_err(workload_error)?,
+        ApplicationParameter::new("ansatz_id", config.ansatz_id.clone()).map_err(workload_error)?,
     );
 
     parameters.push(
-        ApplicationParameter::new(
-            "optimizer_id",
-            config.optimizer_id.clone(),
-        )
-        .map_err(workload_error)?,
+        ApplicationParameter::new("optimizer_id", config.optimizer_id.clone())
+            .map_err(workload_error)?,
     );
 
     parameters.push(
-        ApplicationParameter::new(
-            "qubit_count",
-            config.qubit_count.to_string(),
-        )
-        .map_err(workload_error)?,
+        ApplicationParameter::new("qubit_count", config.qubit_count.to_string())
+            .map_err(workload_error)?,
     );
 
     parameters.push(
@@ -1378,19 +1212,14 @@ fn encoded_parameters(
     );
 
     parameters.push(
-        ApplicationParameter::new(
-            "max_iterations",
-            config.max_iterations.to_string(),
-        )
-        .map_err(workload_error)?,
+        ApplicationParameter::new("max_iterations", config.max_iterations.to_string())
+            .map_err(workload_error)?,
     );
 
     parameters.push(
         ApplicationParameter::new(
             "energy_tolerance",
-            format_finite_float(
-                config.energy_tolerance,
-            )?,
+            format_finite_float(config.energy_tolerance)?,
         )
         .map_err(workload_error)?,
     );
@@ -1398,9 +1227,7 @@ fn encoded_parameters(
     parameters.push(
         ApplicationParameter::new(
             "parameter_tolerance",
-            format_finite_float(
-                config.parameter_tolerance,
-            )?,
+            format_finite_float(config.parameter_tolerance)?,
         )
         .map_err(workload_error)?,
     );
@@ -1408,50 +1235,32 @@ fn encoded_parameters(
     parameters.push(
         ApplicationParameter::new(
             "success_criterion",
-            config
-                .success_criterion
-                .as_str()
-                .to_owned(),
+            config.success_criterion.as_str().to_owned(),
         )
         .map_err(workload_error)?,
     );
 
-    if let Some(reference_energy) =
-        config.reference_energy
-    {
+    if let Some(reference_energy) = config.reference_energy {
         parameters.push(
-            ApplicationParameter::new(
-                "reference_energy",
-                format_finite_float(
-                    reference_energy,
-                )?,
-            )
-            .map_err(workload_error)?,
+            ApplicationParameter::new("reference_energy", format_finite_float(reference_energy)?)
+                .map_err(workload_error)?,
         );
     }
 
-    if let Some(maximum_energy_error) =
-        config.maximum_energy_error
-    {
+    if let Some(maximum_energy_error) = config.maximum_energy_error {
         parameters.push(
             ApplicationParameter::new(
                 "maximum_energy_error",
-                format_finite_float(
-                    maximum_energy_error,
-                )?,
+                format_finite_float(maximum_energy_error)?,
             )
             .map_err(workload_error)?,
         );
     }
 
-    for (index, value) in
-        config.initial_parameters.iter().enumerate()
-    {
+    for (index, value) in config.initial_parameters.iter().enumerate() {
         parameters.push(
             ApplicationParameter::new(
-                format!(
-                    "initial_parameter_{index}"
-                ),
+                format!("initial_parameter_{index}"),
                 format_finite_float(*value)?,
             )
             .map_err(workload_error)?,
@@ -1466,32 +1275,18 @@ fn encoded_parameters(
 /// This intentionally does not create a general-purpose parameter parser.
 fn decode_and_validate_parameters(
     parameters: &[ApplicationParameter],
-) -> BenchmarkResult<
-    std::collections::BTreeMap<String, String>,
-> {
-    let mut result =
-        std::collections::BTreeMap::new();
+) -> BenchmarkResult<std::collections::BTreeMap<String, String>> {
+    let mut result = std::collections::BTreeMap::new();
 
     for parameter in parameters {
         if result
-            .insert(
-                parameter.name().to_owned(),
-                parameter.value().to_owned(),
-            )
+            .insert(parameter.name().to_owned(), parameter.value().to_owned())
             .is_some()
         {
-            return Err(
-                BenchmarkError::InvalidWorkload {
-                    workload:
-                        VQE_APPLICATION_ID
-                            .to_owned(),
-                    reason:
-                        format!(
-                            "duplicate VQE parameter '{}'",
-                            parameter.name()
-                        ),
-                },
-            );
+            return Err(BenchmarkError::InvalidWorkload {
+                workload: VQE_APPLICATION_ID.to_owned(),
+                reason: format!("duplicate VQE parameter '{}'", parameter.name()),
+            });
         }
     }
 
@@ -1503,30 +1298,18 @@ fn parse_required_usize(
     parameters: &std::collections::BTreeMap<String, String>,
     name: &str,
 ) -> BenchmarkResult<usize> {
-    let value =
-        parameters.get(name).ok_or_else(
-            || BenchmarkError::InvalidWorkload {
-                workload:
-                    VQE_APPLICATION_ID
-                        .to_owned(),
-                reason:
-                    format!(
-                        "missing required VQE parameter '{name}'"
-                    ),
-            },
-        )?;
+    let value = parameters
+        .get(name)
+        .ok_or_else(|| BenchmarkError::InvalidWorkload {
+            workload: VQE_APPLICATION_ID.to_owned(),
+            reason: format!("missing required VQE parameter '{name}'"),
+        })?;
 
-    let parsed =
-        value.parse::<usize>().map_err(|_| {
-            BenchmarkError::InvalidWorkload {
-                workload:
-                    VQE_APPLICATION_ID
-                        .to_owned(),
-                reason:
-                    format!(
-                        "VQE parameter '{name}' is not a valid unsigned integer"
-                    ),
-            }
+    let parsed = value
+        .parse::<usize>()
+        .map_err(|_| BenchmarkError::InvalidWorkload {
+            workload: VQE_APPLICATION_ID.to_owned(),
+            reason: format!("VQE parameter '{name}' is not a valid unsigned integer"),
         })?;
 
     Ok(parsed)
@@ -1560,23 +1343,15 @@ fn default_metrics() -> Vec<VqeMetric> {
 /// Canonicalizes and validates a metric list.
 ///
 /// Duplicate metrics are removed while preserving deterministic enum order.
-fn canonicalize_metrics(
-    metrics: Vec<VqeMetric>,
-) -> BenchmarkResult<Vec<VqeMetric>> {
+fn canonicalize_metrics(metrics: Vec<VqeMetric>) -> BenchmarkResult<Vec<VqeMetric>> {
     if metrics.is_empty() {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field:
-                    "vqe.metrics".to_owned(),
-                reason:
-                    "VQE benchmark must request at least one metric"
-                        .to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: "vqe.metrics".to_owned(),
+            reason: "VQE benchmark must request at least one metric".to_owned(),
+        });
     }
 
-    let mut canonical =
-        Vec::with_capacity(metrics.len());
+    let mut canonical = Vec::with_capacity(metrics.len());
 
     for metric in metrics {
         if !canonical.contains(&metric) {
@@ -1593,112 +1368,77 @@ fn canonicalize_metrics(
 // Numeric validation
 // =============================================================================
 
-fn validate_identifier(
-    field: &str,
-    value: &str,
-    maximum_bytes: usize,
-) -> BenchmarkResult<()> {
+fn validate_identifier(field: &str, value: &str, maximum_bytes: usize) -> BenchmarkResult<()> {
     if value.is_empty() {
-        return Err(
-            BenchmarkError::InvalidIdentifier {
-                field: field.to_owned(),
-                value: value.to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidIdentifier {
+            field: field.to_owned(),
+            value: value.to_owned(),
+        });
     }
 
     if value.len() > maximum_bytes {
-        return Err(
-            BenchmarkError::InvalidRange {
-                field: field.to_owned(),
-                value: value.len().to_string(),
-                minimum: Some("1".to_owned()),
-                maximum:
-                    Some(maximum_bytes.to_string()),
-            },
-        );
+        return Err(BenchmarkError::InvalidRange {
+            field: field.to_owned(),
+            value: value.len().to_string(),
+            minimum: Some("1".to_owned()),
+            maximum: Some(maximum_bytes.to_string()),
+        });
     }
 
-    let mut bytes =
-        value.bytes();
+    let mut bytes = value.bytes();
 
     match bytes.next() {
-        Some(first)
-            if first.is_ascii_lowercase() => {}
+        Some(first) if first.is_ascii_lowercase() => {}
 
         _ => {
-            return Err(
-                BenchmarkError::InvalidIdentifier {
-                    field: field.to_owned(),
-                    value: value.to_owned(),
-                },
-            );
+            return Err(BenchmarkError::InvalidIdentifier {
+                field: field.to_owned(),
+                value: value.to_owned(),
+            });
         }
     }
 
     for byte in bytes {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_'
-            || byte == b'-')
-        {
-            return Err(
-                BenchmarkError::InvalidIdentifier {
-                    field: field.to_owned(),
-                    value: value.to_owned(),
-                },
-            );
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-') {
+            return Err(BenchmarkError::InvalidIdentifier {
+                field: field.to_owned(),
+                value: value.to_owned(),
+            });
         }
     }
 
     Ok(())
 }
 
-fn validate_positive_finite(
-    field: &str,
-    value: f64,
-) -> BenchmarkResult<()> {
-    if !value.is_finite()
-        || value <= 0.0
-    {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field: field.to_owned(),
-                reason:
-                    "value must be finite and greater than zero"
-                        .to_owned(),
-            },
-        );
+fn validate_positive_finite(field: &str, value: f64) -> BenchmarkResult<()> {
+    if !value.is_finite() || value <= 0.0 {
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: field.to_owned(),
+            reason: "value must be finite and greater than zero".to_owned(),
+        });
     }
 
     Ok(())
 }
 
-fn format_finite_float(
-    value: f64,
-) -> BenchmarkResult<String> {
+fn format_finite_float(value: f64) -> BenchmarkResult<String> {
     if !value.is_finite() {
-        return Err(
-            BenchmarkError::InvalidConfiguration {
-                field:
-                    "vqe.floating_point_value"
-                        .to_owned(),
-                reason:
-                    "value must be finite"
-                        .to_owned(),
-            },
-        );
+        return Err(BenchmarkError::InvalidConfiguration {
+            field: "vqe.floating_point_value".to_owned(),
+            reason: "value must be finite".to_owned(),
+        });
     }
 
     Ok(value.to_string())
 }
 
-fn workload_error(
-    error: super::super::core::workload::WorkloadError,
-) -> BenchmarkError {
+#[allow(
+    clippy::needless_pass_by_value,
+    reason = "public signature kept stable for callers"
+)]
+fn workload_error(error: super::super::core::workload::WorkloadError) -> BenchmarkError {
     BenchmarkError::InvalidWorkload {
-        workload:
-            VQE_APPLICATION_ID.to_owned(),
+        workload: VQE_APPLICATION_ID.to_owned(),
         reason: error.to_string(),
     }
 }
@@ -1724,273 +1464,134 @@ mod tests {
 
     #[test]
     fn canonical_generator_descriptor_is_stable() {
-        let generator =
-            VqeBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = VqeBenchmarkGenerator::new().expect("generator");
 
-        assert_eq!(
-            generator
-                .descriptor()
-                .generator_id(),
-            VQE_BENCHMARK_ID
-        );
+        assert_eq!(generator.descriptor().generator_id(), VQE_BENCHMARK_ID);
 
-        assert_eq!(
-            generator
-                .descriptor()
-                .application_id(),
-            VQE_APPLICATION_ID
-        );
+        assert_eq!(generator.descriptor().application_id(), VQE_APPLICATION_ID);
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::Hybrid
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Hybrid));
 
-        assert!(
-            generator
-                .descriptor()
-                .supports(
-                    ApplicationGeneratorCapability::Deterministic
-                )
-        );
+        assert!(generator
+            .descriptor()
+            .supports(ApplicationGeneratorCapability::Deterministic));
     }
 
     #[test]
     fn configuration_rejects_empty_hamiltonian_id() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "",
-                "hardware_efficient",
-                "cobyla",
-                4,
-                vec![0.0],
-            );
+        let result = VqeBenchmarkConfig::new("", "hardware_efficient", "cobyla", 4, vec![0.0]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn configuration_rejects_zero_qubits() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                0,
-                vec![0.0],
-            );
+        let result = VqeBenchmarkConfig::new("h", "a", "o", 0, vec![0.0]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn configuration_rejects_non_finite_parameter() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                1,
-                vec![f64::NAN],
-            );
+        let result = VqeBenchmarkConfig::new("h", "a", "o", 1, vec![f64::NAN]);
 
         assert!(result.is_err());
     }
 
     #[test]
     fn configuration_rejects_infinite_tolerance() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                1,
-                vec![0.0],
-            )
-            .and_then(|config| {
-                config.with_energy_tolerance(
-                    f64::INFINITY,
-                )
-            });
+        let result = VqeBenchmarkConfig::new("h", "a", "o", 1, vec![0.0])
+            .and_then(|config| config.with_energy_tolerance(f64::INFINITY));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn energy_error_requires_reference_energy() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                1,
-                vec![0.0],
-            )
-            .and_then(|config| {
-                config.with_success_criterion(
-                    VqeSuccessCriterion::EnergyError,
-                )
-            });
+        let result = VqeBenchmarkConfig::new("h", "a", "o", 1, vec![0.0])
+            .and_then(|config| config.with_success_criterion(VqeSuccessCriterion::EnergyError));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn energy_error_requires_maximum_error() {
-        let result =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                1,
-                vec![0.0],
-            )
-            .and_then(|config| {
-                config
-                    .with_reference_energy(-1.137)
-            })
-            .and_then(|config| {
-                config.with_success_criterion(
-                    VqeSuccessCriterion::EnergyError,
-                )
-            });
+        let result = VqeBenchmarkConfig::new("h", "a", "o", 1, vec![0.0])
+            .and_then(|config| config.with_reference_energy(-1.137))
+            .and_then(|config| config.with_success_criterion(VqeSuccessCriterion::EnergyError));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn workload_generation_is_deterministic() {
-        let generator =
-            VqeBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = VqeBenchmarkGenerator::new().expect("generator");
 
-        let config =
-            test_config();
+        let config = test_config();
 
-        let first =
-            generator
-                .generate_from_config(
-                    &config,
-                    WorkloadId::new(
-                        "vqe_h2_instance_0",
-                    )
-                    .expect("instance"),
-                    42,
-                )
-                .expect("generation");
+        let first = generator
+            .generate_from_config(
+                &config,
+                WorkloadId::new("vqe_h2_instance_0").expect("instance"),
+                42,
+            )
+            .expect("generation");
 
-        let second =
-            generator
-                .generate_from_config(
-                    &config,
-                    WorkloadId::new(
-                        "vqe_h2_instance_0",
-                    )
-                    .expect("instance"),
-                    42,
-                )
-                .expect("generation");
+        let second = generator
+            .generate_from_config(
+                &config,
+                WorkloadId::new("vqe_h2_instance_0").expect("instance"),
+                42,
+            )
+            .expect("generation");
 
-        assert_eq!(
-            first.application_id(),
-            second.application_id()
-        );
+        assert_eq!(first.application_id(), second.application_id());
 
-        assert_eq!(
-            first.instance_id(),
-            second.instance_id()
-        );
+        assert_eq!(first.instance_id(), second.instance_id());
 
-        assert_eq!(
-            first.problem_size(),
-            second.problem_size()
-        );
+        assert_eq!(first.problem_size(), second.problem_size());
 
-        assert_eq!(
-            first.parameters(),
-            second.parameters()
-        );
+        assert_eq!(first.parameters(), second.parameters());
     }
 
     #[test]
     fn workload_generation_preserves_parameter_metadata() {
-        let generator =
-            VqeBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = VqeBenchmarkGenerator::new().expect("generator");
 
-        let config =
-            test_config();
+        let config = test_config();
 
-        let workload =
-            generator
-                .generate_from_config(
-                    &config,
-                    WorkloadId::new(
-                        "vqe_h2_instance_0",
-                    )
-                    .expect("instance"),
-                    42,
-                )
-                .expect("generation");
+        let workload = generator
+            .generate_from_config(
+                &config,
+                WorkloadId::new("vqe_h2_instance_0").expect("instance"),
+                42,
+            )
+            .expect("generation");
 
-        assert_eq!(
-            workload.application_id(),
-            VQE_APPLICATION_ID
-        );
+        assert_eq!(workload.application_id(), VQE_APPLICATION_ID);
 
-        assert_eq!(
-            workload.problem_size(),
-            4
-        );
+        assert_eq!(workload.problem_size(), 4);
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "hamiltonian_id"
-                        && parameter.value()
-                            == "h2_hamiltonian"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "hamiltonian_id" && parameter.value() == "h2_hamiltonian"
+        }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "ansatz_id"
-                        && parameter.value()
-                            == "hardware_efficient"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "ansatz_id" && parameter.value() == "hardware_efficient"
+        }));
 
-        assert!(
-            workload
-                .parameters()
-                .iter()
-                .any(|parameter| {
-                    parameter.name()
-                        == "parameter_count"
-                        && parameter.value()
-                            == "4"
-                })
-        );
+        assert!(workload.parameters().iter().any(|parameter| {
+            parameter.name() == "parameter_count" && parameter.value() == "4"
+        }));
     }
 
     #[test]
     fn metrics_are_non_empty_and_deterministic() {
-        let first =
-            VqeBenchmarkGenerator::default_metrics();
+        let first = VqeBenchmarkGenerator::default_metrics();
 
-        let second =
-            VqeBenchmarkGenerator::default_metrics();
+        let second = VqeBenchmarkGenerator::default_metrics();
 
         assert!(!first.is_empty());
         assert_eq!(first, second);
@@ -1998,81 +1599,49 @@ mod tests {
 
     #[test]
     fn metric_duplicates_are_removed() {
-        let metrics =
-            canonicalize_metrics(vec![
-                VqeMetric::FinalEnergy,
-                VqeMetric::FinalEnergy,
-                VqeMetric::Shots,
-            ])
-            .expect("metrics");
+        let metrics = canonicalize_metrics(vec![
+            VqeMetric::FinalEnergy,
+            VqeMetric::FinalEnergy,
+            VqeMetric::Shots,
+        ])
+        .expect("metrics");
 
-        assert_eq!(
-            metrics.len(),
-            2
-        );
+        assert_eq!(metrics.len(), 2);
     }
 
     #[test]
     fn generator_revision_is_encoded_in_request() {
-        let generator =
-            VqeBenchmarkGenerator::new()
-                .expect("generator");
+        let generator = VqeBenchmarkGenerator::new().expect("generator");
 
-        let request =
-            VqeBenchmarkGenerator::request(
-                &test_config(),
-                WorkloadId::new(
-                    "vqe_instance",
-                )
-                .expect("instance"),
-                42,
-            )
-            .expect("request");
+        let request = VqeBenchmarkGenerator::request(
+            &test_config(),
+            WorkloadId::new("vqe_instance").expect("instance"),
+            42,
+        )
+        .expect("request");
 
         assert_eq!(
-            request
-                .metadata()
-                .generator_revision(),
+            request.metadata().generator_revision(),
             VQE_GENERATOR_REVISION
         );
 
-        assert_eq!(
-            request
-                .metadata()
-                .seed(),
-            42
-        );
+        assert_eq!(request.metadata().seed(), 42);
 
         assert_eq!(
             request.application_id(),
-            generator
-                .descriptor()
-                .application_id()
+            generator.descriptor().application_id()
         );
     }
 
     #[test]
     fn success_criterion_none_is_valid_without_reference() {
-        let config =
-            VqeBenchmarkConfig::new(
-                "h",
-                "a",
-                "o",
-                1,
-                vec![0.0],
-            )
+        let config = VqeBenchmarkConfig::new("h", "a", "o", 1, vec![0.0])
             .expect("base config")
-            .with_success_criterion(
-                VqeSuccessCriterion::None,
-            )
+            .with_success_criterion(VqeSuccessCriterion::None)
             .expect("criterion");
 
-        assert!(
-            !config.requires_convergence()
-        );
+        assert!(!config.requires_convergence());
 
-        assert!(
-            !config.requires_energy_reference()
-        );
+        assert!(!config.requires_energy_reference());
     }
 }

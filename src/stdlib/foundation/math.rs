@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,10 +104,7 @@
 
 use core::fmt;
 
-use crate::stdlib::foundation::numeric::{
-    NumericError,
-    NumericScalar,
-};
+use crate::stdlib::foundation::numeric::{NumericError, NumericScalar};
 
 // =============================================================================
 // 1. ERRORS
@@ -423,10 +419,7 @@ implement_real_math!(f64);
 // =============================================================================
 
 #[inline]
-fn validate_input<T: RealMath>(
-    value: T,
-    function: &'static str,
-) -> Result<(), MathError> {
+fn validate_input<T: RealMath>(value: T, function: &'static str) -> Result<(), MathError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -435,10 +428,7 @@ fn validate_input<T: RealMath>(
 }
 
 #[inline]
-fn validate_result<T: RealMath>(
-    value: T,
-    function: &'static str,
-) -> Result<T, MathError> {
+fn validate_result<T: RealMath>(value: T, function: &'static str) -> Result<T, MathError> {
     if value.is_finite() {
         Ok(value)
     } else {
@@ -501,8 +491,7 @@ impl<T: RealMath> Angle<T> {
     pub fn from_degrees(degrees: T) -> Result<Self, MathError> {
         validate_input(degrees, "Angle::from_degrees")?;
 
-        let radians =
-            degrees * T::pi() / T::from_f64_constant(180.0);
+        let radians = degrees * T::pi() / T::from_f64_constant(180.0);
 
         validate_result(radians, "Angle::from_degrees")?;
 
@@ -517,8 +506,7 @@ impl<T: RealMath> Angle<T> {
 
     /// Returns the angle in degrees.
     pub fn degrees(self) -> Result<T, MathError> {
-        let degrees =
-            self.radians * T::from_f64_constant(180.0) / T::pi();
+        let degrees = self.radians * T::from_f64_constant(180.0) / T::pi();
 
         validate_result(degrees, "Angle::degrees")
     }
@@ -559,18 +547,12 @@ pub fn max<T: RealMath>(left: T, right: T) -> Result<T, MathError> {
 /// Clamps a finite value to an inclusive interval.
 ///
 /// Returns an error if the lower bound is greater than the upper bound.
-pub fn clamp<T: RealMath>(
-    value: T,
-    lower: T,
-    upper: T,
-) -> Result<T, MathError> {
+pub fn clamp<T: RealMath>(value: T, lower: T, upper: T) -> Result<T, MathError> {
     validate_input(value, "clamp")?;
     validate_two_inputs(lower, upper, "clamp")?;
 
     if lower > upper {
-        return Err(MathError::InvalidBounds {
-            function: "clamp",
-        });
+        return Err(MathError::InvalidBounds { function: "clamp" });
     }
 
     if value < lower {
@@ -644,10 +626,7 @@ pub fn ln<T: RealMath>(value: T) -> Result<T, MathError> {
 /// Computes the logarithm of a positive value using a valid base.
 ///
 /// The base must be positive and must not equal one.
-pub fn log<T: RealMath>(
-    value: T,
-    base: T,
-) -> Result<T, MathError> {
+pub fn log<T: RealMath>(value: T, base: T) -> Result<T, MathError> {
     validate_two_inputs(value, base, "log")?;
 
     if value <= T::zero() {
@@ -671,10 +650,7 @@ pub fn log<T: RealMath>(
 ///
 /// Negative bases require integral exponents. Zero raised to a
 /// non-positive exponent is rejected.
-pub fn pow<T: RealMath>(
-    base: T,
-    exponent: T,
-) -> Result<T, MathError> {
+pub fn pow<T: RealMath>(base: T, exponent: T) -> Result<T, MathError> {
     validate_two_inputs(base, exponent, "pow")?;
 
     if base == T::zero() && exponent <= T::zero() {
@@ -717,9 +693,7 @@ pub fn tan<T: RealMath>(angle: Angle<T>) -> Result<T, MathError> {
 pub fn asin<T: RealMath>(value: T) -> Result<Angle<T>, MathError> {
     validate_input(value, "asin")?;
 
-    if value < T::from_f64_constant(-1.0)
-        || value > T::one()
-    {
+    if value < T::from_f64_constant(-1.0) || value > T::one() {
         return Err(MathError::Domain {
             function: "asin",
             reason: "the real inverse sine requires an operand in [-1, 1]",
@@ -735,9 +709,7 @@ pub fn asin<T: RealMath>(value: T) -> Result<Angle<T>, MathError> {
 pub fn acos<T: RealMath>(value: T) -> Result<Angle<T>, MathError> {
     validate_input(value, "acos")?;
 
-    if value < T::from_f64_constant(-1.0)
-        || value > T::one()
-    {
+    if value < T::from_f64_constant(-1.0) || value > T::one() {
         return Err(MathError::Domain {
             function: "acos",
             reason: "the real inverse cosine requires an operand in [-1, 1]",
@@ -762,10 +734,7 @@ pub fn atan<T: RealMath>(value: T) -> Result<Angle<T>, MathError> {
 ///
 /// The result is an angle in radians. The origin is rejected because
 /// its direction is mathematically undefined.
-pub fn atan2<T: RealMath>(
-    y: T,
-    x: T,
-) -> Result<Angle<T>, MathError> {
+pub fn atan2<T: RealMath>(y: T, x: T) -> Result<Angle<T>, MathError> {
     validate_two_inputs(y, x, "atan2")?;
 
     if x == T::zero() && y == T::zero() {
@@ -808,10 +777,7 @@ pub fn tanh<T: RealMath>(value: T) -> Result<T, MathError> {
 
 /// Computes the hypotenuse using the underlying representation's
 /// numerically stable hypotenuse operation.
-pub fn hypot<T: RealMath>(
-    x: T,
-    y: T,
-) -> Result<T, MathError> {
+pub fn hypot<T: RealMath>(x: T, y: T) -> Result<T, MathError> {
     validate_two_inputs(x, y, "hypot")?;
     validate_result(x.hypot_value(y), "hypot")
 }
@@ -866,11 +832,7 @@ pub fn fract<T: RealMath>(value: T) -> Result<T, MathError> {
 /// `start + (end - start) * amount`
 ///
 /// Intermediate overflow is reported rather than silently accepted.
-pub fn lerp<T: RealMath>(
-    start: T,
-    end: T,
-    amount: T,
-) -> Result<T, MathError> {
+pub fn lerp<T: RealMath>(start: T, end: T, amount: T) -> Result<T, MathError> {
     validate_input(start, "lerp")?;
     validate_input(end, "lerp")?;
     validate_input(amount, "lerp")?;
@@ -891,49 +853,32 @@ pub fn lerp<T: RealMath>(
 // =============================================================================
 
 /// Checked addition using the canonical numeric scalar contract.
-pub fn add<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, MathError> {
+pub fn add<T: NumericScalar>(left: &T, right: &T) -> Result<T, MathError> {
     Ok(left.checked_add(right)?)
 }
 
 /// Checked subtraction using the canonical numeric scalar contract.
-pub fn subtract<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, MathError> {
+pub fn subtract<T: NumericScalar>(left: &T, right: &T) -> Result<T, MathError> {
     Ok(left.checked_sub(right)?)
 }
 
 /// Checked multiplication using the canonical numeric scalar contract.
-pub fn multiply<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, MathError> {
+pub fn multiply<T: NumericScalar>(left: &T, right: &T) -> Result<T, MathError> {
     Ok(left.checked_mul(right)?)
 }
 
 /// Checked division using the canonical numeric scalar contract.
-pub fn divide<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, MathError> {
+pub fn divide<T: NumericScalar>(left: &T, right: &T) -> Result<T, MathError> {
     Ok(left.checked_div(right)?)
 }
 
 /// Checked remainder using the canonical numeric scalar contract.
-pub fn remainder<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, MathError> {
+pub fn remainder<T: NumericScalar>(left: &T, right: &T) -> Result<T, MathError> {
     Ok(left.checked_rem(right)?)
 }
 
 /// Checked negation using the canonical numeric scalar contract.
-pub fn negate<T: NumericScalar>(
-    value: &T,
-) -> Result<T, MathError> {
+pub fn negate<T: NumericScalar>(value: &T) -> Result<T, MathError> {
     Ok(value.checked_neg()?)
 }
 
@@ -970,25 +915,16 @@ mod tests {
         approximately_equal_f64(e::<f64>(), core::f64::consts::E);
         approximately_equal_f32(e::<f32>(), core::f32::consts::E);
 
-        approximately_equal_f64(
-            tau::<f64>().unwrap(),
-            core::f64::consts::TAU,
-        );
+        approximately_equal_f64(tau::<f64>().unwrap(), core::f64::consts::TAU);
     }
 
     #[test]
     fn angle_conversions_are_explicit() {
         let angle = Angle::<f64>::from_degrees(180.0).unwrap();
 
-        approximately_equal_f64(
-            angle.radians(),
-            core::f64::consts::PI,
-        );
+        approximately_equal_f64(angle.radians(), core::f64::consts::PI);
 
-        approximately_equal_f64(
-            angle.degrees().unwrap(),
-            180.0,
-        );
+        approximately_equal_f64(angle.degrees().unwrap(), 180.0);
     }
 
     #[test]
@@ -1008,46 +944,25 @@ mod tests {
     fn square_root_checks_its_domain() {
         assert_eq!(sqrt(0.0_f64), Ok(0.0));
 
-        approximately_equal_f64(
-            sqrt(9.0_f64).unwrap(),
-            3.0,
-        );
+        approximately_equal_f64(sqrt(9.0_f64).unwrap(), 3.0);
 
-        assert!(matches!(
-            sqrt(-1.0_f64),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(sqrt(-1.0_f64), Err(MathError::Domain { .. })));
     }
 
     #[test]
     fn cube_root_supports_negative_real_values() {
-        approximately_equal_f64(
-            cbrt(-27.0_f64).unwrap(),
-            -3.0,
-        );
+        approximately_equal_f64(cbrt(-27.0_f64).unwrap(), -3.0);
     }
 
     #[test]
     fn logarithms_check_their_domains() {
-        approximately_equal_f64(
-            ln(core::f64::consts::E).unwrap(),
-            1.0,
-        );
+        approximately_equal_f64(ln(core::f64::consts::E).unwrap(), 1.0);
 
-        approximately_equal_f64(
-            log(100.0_f64, 10.0).unwrap(),
-            2.0,
-        );
+        approximately_equal_f64(log(100.0_f64, 10.0).unwrap(), 2.0);
 
-        assert!(matches!(
-            ln(0.0_f64),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(ln(0.0_f64), Err(MathError::Domain { .. })));
 
-        assert!(matches!(
-            log(10.0_f64, 1.0),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(log(10.0_f64, 1.0), Err(MathError::Domain { .. })));
 
         assert!(matches!(
             log(-10.0_f64, 10.0),
@@ -1065,57 +980,31 @@ mod tests {
 
     #[test]
     fn powers_check_real_number_domains() {
-        approximately_equal_f64(
-            pow(-2.0_f64, 3.0).unwrap(),
-            -8.0,
-        );
+        approximately_equal_f64(pow(-2.0_f64, 3.0).unwrap(), -8.0);
 
-        assert!(matches!(
-            pow(-2.0_f64, 0.5),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(pow(-2.0_f64, 0.5), Err(MathError::Domain { .. })));
 
-        assert!(matches!(
-            pow(0.0_f64, -1.0),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(pow(0.0_f64, -1.0), Err(MathError::Domain { .. })));
     }
 
     #[test]
     fn trigonometric_functions_use_radians() {
-        let half_pi =
-            Angle::<f64>::from_radians(core::f64::consts::FRAC_PI_2)
-                .unwrap();
+        let half_pi = Angle::<f64>::from_radians(core::f64::consts::FRAC_PI_2).unwrap();
 
-        approximately_equal_f64(
-            sin(half_pi).unwrap(),
-            1.0,
-        );
+        approximately_equal_f64(sin(half_pi).unwrap(), 1.0);
 
-        approximately_equal_f64(
-            cos(Angle::from_radians(0.0).unwrap()).unwrap(),
-            1.0,
-        );
+        approximately_equal_f64(cos(Angle::from_radians(0.0).unwrap()).unwrap(), 1.0);
     }
 
     #[test]
     fn inverse_trigonometric_functions_return_angles() {
         let angle = asin(1.0_f64).unwrap();
 
-        approximately_equal_f64(
-            angle.radians(),
-            core::f64::consts::FRAC_PI_2,
-        );
+        approximately_equal_f64(angle.radians(), core::f64::consts::FRAC_PI_2);
 
-        assert!(matches!(
-            asin(2.0_f64),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(asin(2.0_f64), Err(MathError::Domain { .. })));
 
-        assert!(matches!(
-            acos(-2.0_f64),
-            Err(MathError::Domain { .. })
-        ));
+        assert!(matches!(acos(-2.0_f64), Err(MathError::Domain { .. })));
     }
 
     #[test]
@@ -1127,36 +1016,21 @@ mod tests {
 
         let angle = atan2(1.0_f64, 0.0).unwrap();
 
-        approximately_equal_f64(
-            angle.radians(),
-            core::f64::consts::FRAC_PI_2,
-        );
+        approximately_equal_f64(angle.radians(), core::f64::consts::FRAC_PI_2);
     }
 
     #[test]
     fn hyperbolic_functions_are_available() {
-        approximately_equal_f64(
-            sinh(0.0_f64).unwrap(),
-            0.0,
-        );
+        approximately_equal_f64(sinh(0.0_f64).unwrap(), 0.0);
 
-        approximately_equal_f64(
-            cosh(0.0_f64).unwrap(),
-            1.0,
-        );
+        approximately_equal_f64(cosh(0.0_f64).unwrap(), 1.0);
 
-        approximately_equal_f64(
-            tanh(0.0_f64).unwrap(),
-            0.0,
-        );
+        approximately_equal_f64(tanh(0.0_f64).unwrap(), 0.0);
     }
 
     #[test]
     fn hypot_uses_stable_underlying_operation() {
-        approximately_equal_f64(
-            hypot(3.0_f64, 4.0).unwrap(),
-            5.0,
-        );
+        approximately_equal_f64(hypot(3.0_f64, 4.0).unwrap(), 5.0);
     }
 
     #[test]
@@ -1191,10 +1065,7 @@ mod tests {
 
     #[test]
     fn interpolation_checks_intermediate_overflow() {
-        assert_eq!(
-            lerp(0.0_f64, 10.0, 0.5),
-            Ok(5.0)
-        );
+        assert_eq!(lerp(0.0_f64, 10.0, 0.5), Ok(5.0));
 
         assert!(matches!(
             lerp(-f64::MAX, f64::MAX, 0.5),
@@ -1216,25 +1087,15 @@ mod tests {
     fn generic_arithmetic_preserves_overflow_errors() {
         assert!(matches!(
             add(&i64::MAX, &1_i64),
-            Err(MathError::Numeric(
-                NumericError::Overflow { .. }
-            ))
+            Err(MathError::Numeric(NumericError::Overflow { .. }))
         ));
     }
 
     #[test]
     fn f32_operations_use_f32_results() {
-        approximately_equal_f32(
-            sqrt(9.0_f32).unwrap(),
-            3.0,
-        );
+        approximately_equal_f32(sqrt(9.0_f32).unwrap(), 3.0);
 
-        approximately_equal_f32(
-            sin(
-                Angle::<f32>::from_degrees(90.0).unwrap()
-            ).unwrap(),
-            1.0,
-        );
+        approximately_equal_f32(sin(Angle::<f32>::from_degrees(90.0).unwrap()).unwrap(), 1.0);
     }
 
     #[test]

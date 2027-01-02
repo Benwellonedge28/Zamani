@@ -77,9 +77,8 @@
 //!
 //! # Serialization
 //!
-//! `serde` derives are enabled only under Zamani's existing `full` feature,
-//! matching the convention already used by the quantum benchmarking
-//! foundation modules.
+//! Configuration types derive `serde` serialization so that a benchmark
+//! configuration can be stored and replayed exactly.
 //!
 //! # Security/resource policy
 //!
@@ -93,9 +92,6 @@
 use core::fmt;
 use std::collections::BTreeMap;
 use std::str::FromStr;
-
-#[cfg(feature = "full")]
-use serde::{Deserialize, Serialize};
 
 // =============================================================================
 // Public constants
@@ -137,7 +133,10 @@ pub const DEFAULT_MAX_CIRCUITS: usize = 100_000;
 pub const DEFAULT_MAX_SHOTS_PER_CIRCUIT: usize = 10_000_000;
 
 /// Default maximum total shots across the complete benchmark.
-pub const DEFAULT_MAX_TOTAL_SHOTS: u64 = 1_000_000_000;
+///
+/// Every shot yields one observation, so this matches the production
+/// observation ceiling that input validation enforces.
+pub const DEFAULT_MAX_TOTAL_SHOTS: u64 = super::limits::DEFAULT_MAX_OBSERVATIONS;
 
 /// Default maximum generated circuits retained by one experiment.
 pub const DEFAULT_MAX_GENERATED_CIRCUITS: usize = 100_000;
@@ -172,8 +171,9 @@ pub const MAX_EXPLICIT_DEPTHS: usize = 4096;
 /// The identifier is deliberately separate from the Rust type name. This
 /// allows the Zamani language, JSON reports, CI systems, and external tools
 /// to refer to benchmarks without knowing Rust implementation details.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct BenchmarkIdentity {
     /// Stable machine-readable benchmark identifier.
     pub id: String,
@@ -184,14 +184,14 @@ pub struct BenchmarkIdentity {
 
 impl BenchmarkIdentity {
     /// Creates a validated benchmark identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: version zero is reserved/invalid; or when `validate_identifier` fails.
     pub fn new<S: Into<String>>(id: S, version: u32) -> Result<Self, ConfigError> {
         let id = id.into();
 
-        validate_identifier(
-            &id,
-            MAX_BENCHMARK_ID_BYTES,
-            "benchmark identifier",
-        )?;
+        validate_identifier(&id, MAX_BENCHMARK_ID_BYTES, "benchmark identifier")?;
 
         if version == 0 {
             return Err(ConfigError::InvalidVersion);
@@ -208,7 +208,7 @@ impl BenchmarkIdentity {
 
     /// Returns the benchmark protocol version.
     #[must_use]
-    pub fn version(&self) -> u32 {
+    pub const fn version(&self) -> u32 {
         self.version
     }
 }
@@ -222,8 +222,9 @@ impl BenchmarkIdentity {
 /// This is intentionally not `std::ops::RangeInclusive` because benchmark
 /// configurations need stable serialization, validation, and deterministic
 /// expansion semantics.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub struct InclusiveRange {
     /// Smallest value included in the range.
     pub start: usize,
@@ -237,20 +238,17 @@ pub struct InclusiveRange {
 
 impl InclusiveRange {
     /// Creates a validated inclusive range.
-    pub fn new(
-        start: usize,
-        end: usize,
-        step: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: range started at zero; generic invalid inclusive range; range step was zero; or when `validate_cardinality` fails.
+    pub fn new(start: usize, end: usize, step: usize) -> Result<Self, ConfigError> {
         if start == 0 {
             return Err(ConfigError::ZeroRangeStart);
         }
 
         if end < start {
-            return Err(ConfigError::InvalidRange {
-                start,
-                end,
-            });
+            return Err(ConfigError::InvalidRange { start, end });
         }
 
         if step == 0 {
@@ -267,12 +265,17 @@ impl InclusiveRange {
     }
 
     /// Creates a single-value range.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when the input violates this function's preconditions.
     pub fn single(value: usize) -> Result<Self, ConfigError> {
         Self::new(value, value, 1)
     }
 
     /// Returns the number of values represented by the range.
-    pub fn len(&self) -> usize {
+    #[must_use]
+    pub const fn len(&self) -> usize {
         if self.start > self.end {
             return 0;
         }
@@ -282,19 +285,21 @@ impl InclusiveRange {
 
     /// Returns whether the range contains no values.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.start > self.end
     }
 
     /// Returns whether a value belongs to this range.
     #[must_use]
-    pub fn contains(&self, value: usize) -> bool {
-        value >= self.start
-            && value <= self.end
-            && (value - self.start) % self.step == 0
+    pub const fn contains(&self, value: usize) -> bool {
+        value >= self.start && value <= self.end && (value - self.start).is_multiple_of(self.step)
     }
 
     /// Expands the range into a bounded vector.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: range expansion overflowed; or when `validate_cardinality` fails.
     pub fn values(&self) -> Result<Vec<usize>, ConfigError> {
         self.validate_cardinality()?;
 
@@ -317,7 +322,7 @@ impl InclusiveRange {
         Ok(values)
     }
 
-    fn validate_cardinality(&self) -> Result<(), ConfigError> {
+    const fn validate_cardinality(&self) -> Result<(), ConfigError> {
         if self.len() > MAX_EXPLICIT_SIZES {
             return Err(ConfigError::RangeTooLarge {
                 requested: self.len(),
@@ -333,10 +338,10 @@ impl InclusiveRange {
 ///
 /// A benchmark may use an automatically selected sequence or an explicit
 /// bounded sequence.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum DimensionRange {
     /// Backend/protocol determines appropriate values subject to safety limits.
+    #[default]
     Auto,
 
     /// One inclusive arithmetic progression.
@@ -349,23 +354,21 @@ pub enum DimensionRange {
     Explicit(Vec<usize>),
 }
 
-impl Default for DimensionRange {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl DimensionRange {
     /// Creates an inclusive range.
-    pub fn range(
-        start: usize,
-        end: usize,
-        step: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when the input violates this function's preconditions.
+    pub fn range(start: usize, end: usize, step: usize) -> Result<Self, ConfigError> {
         Ok(Self::Range(InclusiveRange::new(start, end, step)?))
     }
 
     /// Creates an explicit dimension list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: too many explicit dimension values; or when `validate_explicit_values` fails.
     pub fn explicit(values: Vec<usize>) -> Result<Self, ConfigError> {
         validate_explicit_values(&values)?;
 
@@ -383,6 +386,10 @@ impl DimensionRange {
     ///
     /// `Auto` remains unresolved because selecting automatic sizes belongs to
     /// the protocol/generator layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `values` fails.
     pub fn values(&self) -> Result<Option<Vec<usize>>, ConfigError> {
         match self {
             Self::Auto => Ok(None),
@@ -393,7 +400,7 @@ impl DimensionRange {
 
     /// Returns whether the dimension is automatic.
     #[must_use]
-    pub fn is_auto(&self) -> bool {
+    pub const fn is_auto(&self) -> bool {
         matches!(self, Self::Auto)
     }
 }
@@ -403,8 +410,19 @@ impl DimensionRange {
 // =============================================================================
 
 /// Execution mode requested by the benchmark.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ExecutionMode {
     /// Do not execute circuits. Generate/validate/analyze only.
     ///
@@ -421,34 +439,35 @@ pub enum ExecutionMode {
     Qpu,
 
     /// Permit the backend registry to choose a compatible execution target.
+    #[default]
     Auto,
 }
 
-impl Default for ExecutionMode {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 /// Policy controlling whether a benchmark may perform external execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ExecutionPermission {
     /// Configuration may only be planned/validated.
     PlanOnly,
 
     /// Simulator/emulator execution is permitted, but physical QPU execution
     /// requires an explicit configuration.
+    #[default]
     NonQpuOnly,
 
     /// Physical QPU execution is permitted when the backend is compatible.
     AllowQpu,
-}
-
-impl Default for ExecutionPermission {
-    fn default() -> Self {
-        Self::NonQpuOnly
-    }
 }
 
 // =============================================================================
@@ -459,10 +478,21 @@ impl Default for ExecutionPermission {
 ///
 /// This type does not contain a backend implementation. It only describes
 /// which execution target the execution/registry layer should resolve.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum BackendSelection {
     /// Let the backend registry select a compatible backend.
+    #[default]
     Auto,
 
     /// Require a specific registered backend identifier.
@@ -472,14 +502,12 @@ pub enum BackendSelection {
     Mode(ExecutionMode),
 }
 
-impl Default for BackendSelection {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 impl BackendSelection {
     /// Creates a specific backend selection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate_identifier` fails.
     pub fn named<S: Into<String>>(id: S) -> Result<Self, ConfigError> {
         let id = id.into();
 
@@ -490,7 +518,7 @@ impl BackendSelection {
 
     /// Returns a named backend if one was explicitly selected.
     #[must_use]
-    pub fn backend_id(&self) -> Option<&str> {
+    pub const fn backend_id(&self) -> Option<&str> {
         match self {
             Self::Named(id) => Some(id.as_str()),
             Self::Auto | Self::Mode(_) => None,
@@ -506,8 +534,19 @@ impl BackendSelection {
 ///
 /// Benchmarking must record this configuration because compiler optimization
 /// can materially alter circuit depth, gate count, routing, and fidelity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum OptimizationLevel {
     /// No optional optimization.
     None,
@@ -516,26 +555,33 @@ pub enum OptimizationLevel {
     Basic,
 
     /// Standard production optimization.
+    #[default]
     Standard,
 
     /// Aggressive optimization. May materially change circuit structure.
     Aggressive,
 }
 
-impl Default for OptimizationLevel {
-    fn default() -> Self {
-        Self::Standard
-    }
-}
-
 /// Routing policy requested for benchmark execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum RoutingPolicy {
     /// Do not perform routing; require a compatible circuit.
     Disabled,
 
     /// Let the routing subsystem select an appropriate method.
+    #[default]
     Auto,
 
     /// Prefer minimum additional depth.
@@ -545,20 +591,26 @@ pub enum RoutingPolicy {
     MinimizeTwoQubitGates,
 }
 
-impl Default for RoutingPolicy {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 /// Scheduling policy requested for benchmark execution.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum SchedulingPolicy {
     /// Do not schedule beyond the circuit's existing order.
     Disabled,
 
     /// Let the scheduling subsystem select a compatible strategy.
+    #[default]
     Auto,
 
     /// Prefer minimum total duration.
@@ -568,15 +620,8 @@ pub enum SchedulingPolicy {
     MaximizeParallelism,
 }
 
-impl Default for SchedulingPolicy {
-    fn default() -> Self {
-        Self::Auto
-    }
-}
-
 /// Compiler configuration recorded with every benchmark experiment.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CompilerConfig {
     /// Compiler optimization level.
     pub optimization: OptimizationLevel,
@@ -616,13 +661,13 @@ impl Default for CompilerConfig {
 
 impl CompilerConfig {
     /// Validates compiler configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate_identifier` fails.
     pub fn validate(&self) -> Result<(), ConfigError> {
         if let Some(profile) = &self.profile {
-            validate_identifier(
-                profile,
-                MAX_BENCHMARK_ID_BYTES,
-                "compiler profile",
-            )?;
+            validate_identifier(profile, MAX_BENCHMARK_ID_BYTES, "compiler profile")?;
         }
 
         Ok(())
@@ -634,10 +679,22 @@ impl CompilerConfig {
 // =============================================================================
 
 /// Confidence interval method.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ConfidenceMethod {
     /// Wilson score interval for binomial proportions.
+    #[default]
     Wilson,
 
     /// Exact Clopper-Pearson binomial interval.
@@ -653,17 +710,23 @@ pub enum ConfidenceMethod {
     Normal,
 }
 
-impl Default for ConfidenceMethod {
-    fn default() -> Self {
-        Self::Wilson
-    }
-}
-
 /// Bootstrap strategy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum BootstrapMethod {
     /// Percentile bootstrap.
+    #[default]
     Percentile,
 
     /// Basic bootstrap interval.
@@ -673,17 +736,10 @@ pub enum BootstrapMethod {
     Bca,
 }
 
-impl Default for BootstrapMethod {
-    fn default() -> Self {
-        Self::Percentile
-    }
-}
-
 /// Statistical analysis configuration.
 ///
 /// This structure describes statistical policy, not statistical results.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct StatisticsConfig {
     /// Confidence level in the open interval `(0, 1)`.
     pub confidence_level: f64,
@@ -731,10 +787,12 @@ impl Default for StatisticsConfig {
 
 impl StatisticsConfig {
     /// Validates statistical configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: confidence level is invalid; minimum sample count cannot be zero; bootstrap sample count is invalid; bootstrap request exceeds safety limits.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        if !self.confidence_level.is_finite()
-            || !(0.0..1.0).contains(&self.confidence_level)
-        {
+        if !self.confidence_level.is_finite() || !(0.0..1.0).contains(&self.confidence_level) {
             return Err(ConfigError::InvalidConfidenceLevel {
                 value: self.confidence_level,
             });
@@ -744,10 +802,8 @@ impl StatisticsConfig {
             return Err(ConfigError::InvalidMinimumSamples);
         }
 
-        if matches!(
-            self.confidence_method,
-            ConfidenceMethod::Bootstrap
-        ) && self.bootstrap_samples == 0
+        if matches!(self.confidence_method, ConfidenceMethod::Bootstrap)
+            && self.bootstrap_samples == 0
         {
             return Err(ConfigError::InvalidBootstrapSamples);
         }
@@ -768,10 +824,22 @@ impl StatisticsConfig {
 // =============================================================================
 
 /// Policy controlling benchmark validation strictness.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ValidationMode {
     /// Reject invalid or unsupported configuration before execution.
+    #[default]
     Strict,
 
     /// Permit protocol-specific warnings where execution can still be safe.
@@ -781,15 +849,12 @@ pub enum ValidationMode {
     Structural,
 }
 
-impl Default for ValidationMode {
-    fn default() -> Self {
-        Self::Strict
-    }
-}
-
 /// Validation configuration.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ValidationConfig {
     /// Validation strictness.
     pub mode: ValidationMode,
@@ -831,8 +896,7 @@ impl Default for ValidationConfig {
 ///
 /// These are benchmark-level limits. Backend-specific limits are supplied by
 /// the hardware/backend subsystem and checked later by execution validation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ResourceLimits {
     /// Maximum qubits permitted in one generated circuit.
     pub max_qubits: usize,
@@ -880,7 +944,11 @@ impl Default for ResourceLimits {
 
 impl ResourceLimits {
     /// Validates that all limits themselves are meaningful.
-    pub fn validate(&self) -> Result<(), ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: resource limit itself was zero.
+    pub const fn validate(&self) -> Result<(), ConfigError> {
         if self.max_qubits == 0 {
             return Err(ConfigError::ZeroResourceLimit {
                 field: "max_qubits",
@@ -888,9 +956,7 @@ impl ResourceLimits {
         }
 
         if self.max_depth == 0 {
-            return Err(ConfigError::ZeroResourceLimit {
-                field: "max_depth",
-            });
+            return Err(ConfigError::ZeroResourceLimit { field: "max_depth" });
         }
 
         if self.max_operations == 0 {
@@ -940,7 +1006,7 @@ impl ResourceLimits {
 
     /// Returns whether a single circuit fits within the configured limits.
     #[must_use]
-    pub fn allows_circuit(
+    pub const fn allows_circuit(
         &self,
         qubits: usize,
         depth: usize,
@@ -954,16 +1020,18 @@ impl ResourceLimits {
     }
 
     /// Checks the aggregate shot budget without overflowing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: platform integer conversion failed; aggregate shot multiplication overflowed; aggregate shot count exceeds configured safety limit.
     pub fn validate_total_shots(
         &self,
         circuits: usize,
         shots_per_circuit: usize,
     ) -> Result<u64, ConfigError> {
-        let circuits = u64::try_from(circuits)
-            .map_err(|_| ConfigError::IntegerConversion)?;
+        let circuits = u64::try_from(circuits).map_err(|_| ConfigError::IntegerConversion)?;
 
-        let shots = u64::try_from(shots_per_circuit)
-            .map_err(|_| ConfigError::IntegerConversion)?;
+        let shots = u64::try_from(shots_per_circuit).map_err(|_| ConfigError::IntegerConversion)?;
 
         let total = circuits
             .checked_mul(shots)
@@ -985,10 +1053,22 @@ impl ResourceLimits {
 // =============================================================================
 
 /// Output formats supported by the reporting layer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(
+    Debug,
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
+    Default,
+)]
 pub enum ReportFormat {
     /// Canonical machine-readable JSON.
+    #[default]
     Json,
 
     /// CSV for tabular scientific analysis.
@@ -998,17 +1078,14 @@ pub enum ReportFormat {
     Markdown,
 }
 
-impl Default for ReportFormat {
-    fn default() -> Self {
-        Self::Json
-    }
-}
-
 /// Reporting configuration.
 ///
 /// The reporter implementation lives in `benchmarking::reporting`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReportingConfig {
     /// Requested report format.
     pub format: ReportFormat,
@@ -1044,7 +1121,11 @@ impl Default for ReportingConfig {
 
 impl ReportingConfig {
     /// Validates reporting limits.
-    pub fn validate(&self) -> Result<(), ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: resource limit itself was zero.
+    pub const fn validate(&self) -> Result<(), ConfigError> {
         if self.max_report_bytes == 0 {
             return Err(ConfigError::ZeroResourceLimit {
                 field: "max_report_bytes",
@@ -1082,8 +1163,7 @@ impl ReportingConfig {
 /// Protocol-specific extensions should be represented by their own protocol
 /// configuration types and composed by `BenchmarkSpec`/`Benchmark` rather
 /// than added here every time a new benchmark is introduced.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BenchmarkConfig {
     /// Serialized schema identifier.
     pub schema: String,
@@ -1169,12 +1249,15 @@ impl Default for BenchmarkConfig {
 
 impl BenchmarkConfig {
     /// Creates a new configuration for a named benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate` fails.
     pub fn new<S: Into<String>>(
         benchmark_id: S,
         benchmark_version: u32,
     ) -> Result<Self, ConfigError> {
-        let benchmark =
-            BenchmarkIdentity::new(benchmark_id, benchmark_version)?;
+        let benchmark = BenchmarkIdentity::new(benchmark_id, benchmark_version)?;
 
         let config = Self {
             benchmark,
@@ -1193,30 +1276,33 @@ impl BenchmarkConfig {
     }
 
     /// Sets the qubit dimension.
-    pub fn with_qubits(
-        mut self,
-        qubits: DimensionRange,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate_dimension_range` fails.
+    pub fn with_qubits(mut self, qubits: DimensionRange) -> Result<Self, ConfigError> {
         validate_dimension_range(&qubits, &self.limits, "qubits")?;
         self.qubits = qubits;
         Ok(self)
     }
 
     /// Sets the circuit-depth dimension.
-    pub fn with_depth(
-        mut self,
-        depth: DimensionRange,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate_dimension_range` fails.
+    pub fn with_depth(mut self, depth: DimensionRange) -> Result<Self, ConfigError> {
         validate_dimension_range(&depth, &self.limits, "depth")?;
         self.depth = depth;
         Ok(self)
     }
 
     /// Sets the number of circuits.
-    pub fn with_circuits(
-        mut self,
-        circuits: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: zero circuits requested; circuit count exceeds configured safety limit; or when `validate_total_shots` fails.
+    pub fn with_circuits(mut self, circuits: usize) -> Result<Self, ConfigError> {
         if circuits == 0 {
             return Err(ConfigError::ZeroCircuits);
         }
@@ -1236,10 +1322,11 @@ impl BenchmarkConfig {
     }
 
     /// Sets the number of shots per circuit.
-    pub fn with_shots(
-        mut self,
-        shots: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: zero shots requested; shot count exceeds configured safety limit; or when `validate_total_shots` fails.
+    pub fn with_shots(mut self, shots: usize) -> Result<Self, ConfigError> {
         if shots == 0 {
             return Err(ConfigError::ZeroShots);
         }
@@ -1260,42 +1347,33 @@ impl BenchmarkConfig {
 
     /// Sets the master deterministic seed.
     #[must_use]
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = seed;
         self
     }
 
     /// Sets the execution mode.
     #[must_use]
-    pub fn with_execution_mode(
-        mut self,
-        mode: ExecutionMode,
-    ) -> Self {
+    pub const fn with_execution_mode(mut self, mode: ExecutionMode) -> Self {
         self.execution_mode = mode;
         self
     }
 
     /// Sets the execution permission.
     #[must_use]
-    pub fn with_execution_permission(
-        mut self,
-        permission: ExecutionPermission,
-    ) -> Self {
+    pub const fn with_execution_permission(mut self, permission: ExecutionPermission) -> Self {
         self.execution_permission = permission;
         self
     }
 
     /// Sets backend selection.
-    pub fn with_backend(
-        mut self,
-        backend: BackendSelection,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate_identifier` fails.
+    pub fn with_backend(mut self, backend: BackendSelection) -> Result<Self, ConfigError> {
         if let BackendSelection::Named(id) = &backend {
-            validate_identifier(
-                id,
-                MAX_BACKEND_ID_BYTES,
-                "backend identifier",
-            )?;
+            validate_identifier(id, MAX_BACKEND_ID_BYTES, "backend identifier")?;
         }
 
         self.backend = backend;
@@ -1304,20 +1382,22 @@ impl BenchmarkConfig {
     }
 
     /// Sets compiler configuration.
-    pub fn with_compiler(
-        mut self,
-        compiler: CompilerConfig,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate` fails.
+    pub fn with_compiler(mut self, compiler: CompilerConfig) -> Result<Self, ConfigError> {
         compiler.validate()?;
         self.compiler = compiler;
         Ok(self)
     }
 
     /// Sets statistical configuration.
-    pub fn with_statistics(
-        mut self,
-        statistics: StatisticsConfig,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate` fails.
+    pub fn with_statistics(mut self, statistics: StatisticsConfig) -> Result<Self, ConfigError> {
         statistics.validate()?;
         self.statistics = statistics;
         Ok(self)
@@ -1325,19 +1405,17 @@ impl BenchmarkConfig {
 
     /// Sets validation configuration.
     #[must_use]
-    pub fn with_validation(
-        mut self,
-        validation: ValidationConfig,
-    ) -> Self {
+    pub const fn with_validation(mut self, validation: ValidationConfig) -> Self {
         self.validation = validation;
         self
     }
 
     /// Sets benchmark resource limits.
-    pub fn with_limits(
-        mut self,
-        limits: ResourceLimits,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: circuit count exceeds configured safety limit; shot count exceeds configured safety limit; or when `validate` or `validate_total_shots` fails.
+    pub fn with_limits(mut self, limits: ResourceLimits) -> Result<Self, ConfigError> {
         limits.validate()?;
 
         if self.circuits > limits.max_circuits {
@@ -1362,21 +1440,22 @@ impl BenchmarkConfig {
     }
 
     /// Sets reporting configuration.
-    pub fn with_reporting(
-        mut self,
-        reporting: ReportingConfig,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate` fails.
+    pub fn with_reporting(mut self, reporting: ReportingConfig) -> Result<Self, ConfigError> {
         reporting.validate()?;
         self.reporting = reporting;
         Ok(self)
     }
 
     /// Adds deterministic metadata.
-    pub fn with_metadata<K, V>(
-        mut self,
-        key: K,
-        value: V,
-    ) -> Result<Self, ConfigError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: metadata count exceeded its limit; or when `validate_metadata_key` or `validate_metadata_value` fails.
+    pub fn with_metadata<K, V>(mut self, key: K, value: V) -> Result<Self, ConfigError>
     where
         K: Into<String>,
         V: Into<String>,
@@ -1403,6 +1482,10 @@ impl BenchmarkConfig {
     /// Validates the complete configuration.
     ///
     /// This method is intentionally deterministic and side-effect free.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] in these cases: unsupported configuration schema; unsupported serialized schema version; version zero is reserved/invalid; zero circuits requested; circuit count exceeds configured safety limit; or when `validate_identifier`, `validate`, `validate_dimension_range` or `validate_total_shots` fails.
     pub fn validate(&self) -> Result<(), ConfigError> {
         // ---------------------------------------------------------------------
         // Schema
@@ -1444,17 +1527,9 @@ impl BenchmarkConfig {
         // Workload dimensions
         // ---------------------------------------------------------------------
 
-        validate_dimension_range(
-            &self.qubits,
-            &self.limits,
-            "qubits",
-        )?;
+        validate_dimension_range(&self.qubits, &self.limits, "qubits")?;
 
-        validate_dimension_range(
-            &self.depth,
-            &self.limits,
-            "depth",
-        )?;
+        validate_dimension_range(&self.depth, &self.limits, "depth")?;
 
         // ---------------------------------------------------------------------
         // Sampling
@@ -1489,11 +1564,7 @@ impl BenchmarkConfig {
         // ---------------------------------------------------------------------
 
         if let BackendSelection::Named(id) = &self.backend {
-            validate_identifier(
-                id,
-                MAX_BACKEND_ID_BYTES,
-                "backend identifier",
-            )?;
+            validate_identifier(id, MAX_BACKEND_ID_BYTES, "backend identifier")?;
         }
 
         // ---------------------------------------------------------------------
@@ -1508,10 +1579,7 @@ impl BenchmarkConfig {
         // Execution permission safety
         // ---------------------------------------------------------------------
 
-        validate_execution_policy(
-            self.execution_mode,
-            self.execution_permission,
-        )?;
+        validate_execution_policy(self.execution_mode, self.execution_permission)?;
 
         // ---------------------------------------------------------------------
         // Metadata
@@ -1532,36 +1600,38 @@ impl BenchmarkConfig {
     }
 
     /// Validates aggregate shot consumption.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when validation finds a violated invariant.
     pub fn validate_total_shots(&self) -> Result<u64, ConfigError> {
-        self.limits
-            .validate_total_shots(self.circuits, self.shots)
+        self.limits.validate_total_shots(self.circuits, self.shots)
     }
 
     /// Returns the deterministic total number of requested shots.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when the input violates this function's preconditions.
     pub fn total_shots(&self) -> Result<u64, ConfigError> {
         self.validate_total_shots()
     }
 
     /// Returns whether this configuration permits physical-QPU execution.
     #[must_use]
-    pub fn allows_qpu(&self) -> bool {
-        matches!(
-            self.execution_permission,
-            ExecutionPermission::AllowQpu
-        ) && matches!(
-            self.execution_mode,
-            ExecutionMode::Qpu | ExecutionMode::Auto
-        )
+    pub const fn allows_qpu(&self) -> bool {
+        matches!(self.execution_permission, ExecutionPermission::AllowQpu)
+            && matches!(
+                self.execution_mode,
+                ExecutionMode::Qpu | ExecutionMode::Auto
+            )
     }
 
     /// Returns whether this configuration is planning-only.
     #[must_use]
-    pub fn is_plan_only(&self) -> bool {
+    pub const fn is_plan_only(&self) -> bool {
         matches!(self.execution_mode, ExecutionMode::PlanOnly)
-            || matches!(
-                self.execution_permission,
-                ExecutionPermission::PlanOnly
-            )
+            || matches!(self.execution_permission, ExecutionPermission::PlanOnly)
     }
 }
 
@@ -1581,15 +1651,16 @@ pub struct BenchmarkConfigBuilder {
 
 impl BenchmarkConfigBuilder {
     /// Creates a builder for a named benchmark.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when the arguments are invalid.
     pub fn new<S: Into<String>>(
         benchmark_id: S,
         benchmark_version: u32,
     ) -> Result<Self, ConfigError> {
         Ok(Self {
-            config: BenchmarkConfig::new(
-                benchmark_id,
-                benchmark_version,
-            )?,
+            config: BenchmarkConfig::new(benchmark_id, benchmark_version)?,
         })
     }
 
@@ -1602,37 +1673,41 @@ impl BenchmarkConfigBuilder {
     }
 
     /// Sets qubit dimensions.
-    pub fn qubits(
-        mut self,
-        range: DimensionRange,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_qubits` fails.
+    pub fn qubits(mut self, range: DimensionRange) -> Result<Self, ConfigError> {
         self.config = self.config.with_qubits(range)?;
         Ok(self)
     }
 
     /// Sets depth dimensions.
-    pub fn depth(
-        mut self,
-        range: DimensionRange,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_depth` fails.
+    pub fn depth(mut self, range: DimensionRange) -> Result<Self, ConfigError> {
         self.config = self.config.with_depth(range)?;
         Ok(self)
     }
 
     /// Sets circuit count.
-    pub fn circuits(
-        mut self,
-        circuits: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_circuits` fails.
+    pub fn circuits(mut self, circuits: usize) -> Result<Self, ConfigError> {
         self.config = self.config.with_circuits(circuits)?;
         Ok(self)
     }
 
     /// Sets shots per circuit.
-    pub fn shots(
-        mut self,
-        shots: usize,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_shots` fails.
+    pub fn shots(mut self, shots: usize) -> Result<Self, ConfigError> {
         self.config = self.config.with_shots(shots)?;
         Ok(self)
     }
@@ -1646,78 +1721,74 @@ impl BenchmarkConfigBuilder {
 
     /// Sets execution mode.
     #[must_use]
-    pub fn execution_mode(
-        mut self,
-        mode: ExecutionMode,
-    ) -> Self {
+    pub fn execution_mode(mut self, mode: ExecutionMode) -> Self {
         self.config = self.config.with_execution_mode(mode);
         self
     }
 
     /// Sets execution permission.
     #[must_use]
-    pub fn execution_permission(
-        mut self,
-        permission: ExecutionPermission,
-    ) -> Self {
-        self.config =
-            self.config.with_execution_permission(permission);
+    pub fn execution_permission(mut self, permission: ExecutionPermission) -> Self {
+        self.config = self.config.with_execution_permission(permission);
         self
     }
 
     /// Sets backend.
-    pub fn backend(
-        mut self,
-        backend: BackendSelection,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_backend` fails.
+    pub fn backend(mut self, backend: BackendSelection) -> Result<Self, ConfigError> {
         self.config = self.config.with_backend(backend)?;
         Ok(self)
     }
 
     /// Sets compiler configuration.
-    pub fn compiler(
-        mut self,
-        compiler: CompilerConfig,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_compiler` fails.
+    pub fn compiler(mut self, compiler: CompilerConfig) -> Result<Self, ConfigError> {
         self.config = self.config.with_compiler(compiler)?;
         Ok(self)
     }
 
     /// Sets statistical configuration.
-    pub fn statistics(
-        mut self,
-        statistics: StatisticsConfig,
-    ) -> Result<Self, ConfigError> {
-        self.config =
-            self.config.with_statistics(statistics)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_statistics` fails.
+    pub fn statistics(mut self, statistics: StatisticsConfig) -> Result<Self, ConfigError> {
+        self.config = self.config.with_statistics(statistics)?;
         Ok(self)
     }
 
     /// Sets resource limits.
-    pub fn limits(
-        mut self,
-        limits: ResourceLimits,
-    ) -> Result<Self, ConfigError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_limits` fails.
+    pub fn limits(mut self, limits: ResourceLimits) -> Result<Self, ConfigError> {
         self.config = self.config.with_limits(limits)?;
         Ok(self)
     }
 
     /// Sets reporting configuration.
-    pub fn reporting(
-        mut self,
-        reporting: ReportingConfig,
-    ) -> Result<Self, ConfigError> {
-        self.config =
-            self.config.with_reporting(reporting)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_reporting` fails.
+    pub fn reporting(mut self, reporting: ReportingConfig) -> Result<Self, ConfigError> {
+        self.config = self.config.with_reporting(reporting)?;
         Ok(self)
     }
 
     /// Adds metadata.
-    pub fn metadata<K, V>(
-        mut self,
-        key: K,
-        value: V,
-    ) -> Result<Self, ConfigError>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `with_metadata` fails.
+    pub fn metadata<K, V>(mut self, key: K, value: V) -> Result<Self, ConfigError>
     where
         K: Into<String>,
         V: Into<String>,
@@ -1727,6 +1798,10 @@ impl BenchmarkConfigBuilder {
     }
 
     /// Finalizes and validates the configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when `validate` fails.
     pub fn build(self) -> Result<BenchmarkConfig, ConfigError> {
         self.config.validate()?;
         Ok(self.config)
@@ -1803,15 +1878,10 @@ fn validate_identifier(
     }
 
     for byte in bytes.iter().copied() {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || byte == b'_'
-            || byte == b'-')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-') {
             return Err(ConfigError::InvalidIdentifier {
                 field,
-                reason:
-                    "identifier may contain only lowercase ASCII letters, digits, '-' or '_'",
+                reason: "identifier may contain only lowercase ASCII letters, digits, '-' or '_'",
             });
         }
     }
@@ -1819,19 +1889,11 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_metadata_key(
-    key: &str,
-) -> Result<(), ConfigError> {
-    validate_identifier(
-        key,
-        MAX_METADATA_KEY_BYTES,
-        "metadata key",
-    )
+fn validate_metadata_key(key: &str) -> Result<(), ConfigError> {
+    validate_identifier(key, MAX_METADATA_KEY_BYTES, "metadata key")
 }
 
-fn validate_metadata_value(
-    value: &str,
-) -> Result<(), ConfigError> {
+fn validate_metadata_value(value: &str) -> Result<(), ConfigError> {
     if value.len() > MAX_METADATA_VALUE_BYTES {
         return Err(ConfigError::MetadataValueTooLong {
             length: value.len(),
@@ -1848,9 +1910,7 @@ fn validate_metadata_value(
     Ok(())
 }
 
-fn validate_explicit_values(
-    values: &[usize],
-) -> Result<(), ConfigError> {
+fn validate_explicit_values(values: &[usize]) -> Result<(), ConfigError> {
     if values.is_empty() {
         return Err(ConfigError::EmptyExplicitValues);
     }
@@ -1921,18 +1981,14 @@ fn validate_dimension_range(
     }
 }
 
-fn dimension_limit(
-    field: &'static str,
-    limits: &ResourceLimits,
-) -> usize {
+fn dimension_limit(field: &'static str, limits: &ResourceLimits) -> usize {
     match field {
-        "qubits" => limits.max_qubits,
         "depth" => limits.max_depth,
         _ => limits.max_qubits,
     }
 }
 
-fn validate_execution_policy(
+const fn validate_execution_policy(
     mode: ExecutionMode,
     permission: ExecutionPermission,
 ) -> Result<(), ConfigError> {
@@ -1942,11 +1998,7 @@ fn validate_execution_policy(
         return Err(ConfigError::ExecutionPermissionConflict);
     }
 
-    if matches!(
-        permission,
-        ExecutionPermission::NonQpuOnly
-    ) && matches!(mode, ExecutionMode::Qpu)
-    {
+    if matches!(permission, ExecutionPermission::NonQpuOnly) && matches!(mode, ExecutionMode::Qpu) {
         return Err(ConfigError::QpuExecutionNotPermitted);
     }
 
@@ -1962,26 +2014,19 @@ fn validate_execution_policy(
 /// This type is intentionally local to `config.rs` during the foundation
 /// phase. Once `core::errors` is implemented, it can wrap or absorb these
 /// variants without changing the public semantics of the configuration API.
-#[derive(Debug, Clone, PartialEq)]
-#[cfg_attr(feature = "full", derive(Serialize, Deserialize))]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ConfigError {
     /// Unsupported configuration schema.
-    UnsupportedSchema {
-        schema: String,
-    },
+    UnsupportedSchema { schema: String },
 
     /// Unsupported serialized schema version.
-    UnsupportedSchemaVersion {
-        version: u32,
-    },
+    UnsupportedSchemaVersion { version: u32 },
 
     /// Version zero is reserved/invalid.
     InvalidVersion,
 
     /// Identifier was empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// Identifier exceeded its maximum size.
     IdentifierTooLong {
@@ -1997,10 +2042,7 @@ pub enum ConfigError {
     },
 
     /// Generic invalid inclusive range.
-    InvalidRange {
-        start: usize,
-        end: usize,
-    },
+    InvalidRange { start: usize, end: usize },
 
     /// Range started at zero.
     ZeroRangeStart,
@@ -2012,10 +2054,7 @@ pub enum ConfigError {
     RangeOverflow,
 
     /// Range contained too many values.
-    RangeTooLarge {
-        requested: usize,
-        maximum: usize,
-    },
+    RangeTooLarge { requested: usize, maximum: usize },
 
     /// Explicit dimension list was empty.
     EmptyExplicitValues,
@@ -2027,10 +2066,7 @@ pub enum ConfigError {
     NonIncreasingDimensionValues,
 
     /// Too many explicit dimension values.
-    TooManyExplicitValues {
-        requested: usize,
-        maximum: usize,
-    },
+    TooManyExplicitValues { requested: usize, maximum: usize },
 
     /// Dimension exceeded configured resource limits.
     DimensionLimitExceeded {
@@ -2043,33 +2079,22 @@ pub enum ConfigError {
     ZeroCircuits,
 
     /// Circuit count exceeds configured safety limit.
-    CircuitLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    CircuitLimitExceeded { requested: usize, maximum: usize },
 
     /// Zero shots requested.
     ZeroShots,
 
     /// Shot count exceeds configured safety limit.
-    ShotLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    ShotLimitExceeded { requested: usize, maximum: usize },
 
     /// Aggregate shot multiplication overflowed.
     TotalShotsOverflow,
 
     /// Aggregate shot count exceeds configured safety limit.
-    TotalShotsExceeded {
-        requested: u64,
-        maximum: u64,
-    },
+    TotalShotsExceeded { requested: u64, maximum: u64 },
 
     /// Confidence level is invalid.
-    InvalidConfidenceLevel {
-        value: f64,
-    },
+    InvalidConfidenceLevel { value: f64 },
 
     /// Minimum sample count cannot be zero.
     InvalidMinimumSamples,
@@ -2078,26 +2103,16 @@ pub enum ConfigError {
     InvalidBootstrapSamples,
 
     /// Bootstrap request exceeds safety limits.
-    BootstrapLimitExceeded {
-        requested: usize,
-        maximum: usize,
-    },
+    BootstrapLimitExceeded { requested: usize, maximum: usize },
 
     /// Resource limit itself was zero.
-    ZeroResourceLimit {
-        field: &'static str,
-    },
+    ZeroResourceLimit { field: &'static str },
 
     /// Metadata count exceeded its limit.
-    MetadataLimitExceeded {
-        maximum: usize,
-    },
+    MetadataLimitExceeded { maximum: usize },
 
     /// Metadata value exceeded its byte limit.
-    MetadataValueTooLong {
-        length: usize,
-        maximum: usize,
-    },
+    MetadataValueTooLong { length: usize, maximum: usize },
 
     /// Metadata value contained a NUL byte.
     InvalidMetadataValue,
@@ -2109,86 +2124,63 @@ pub enum ConfigError {
     QpuExecutionNotPermitted,
 
     /// Unknown execution mode.
-    UnknownExecutionMode {
-        value: String,
-    },
+    UnknownExecutionMode { value: String },
 
     /// Unknown optimization level.
-    UnknownOptimizationLevel {
-        value: String,
-    },
+    UnknownOptimizationLevel { value: String },
 
     /// Platform integer conversion failed.
     IntegerConversion,
 }
 
 impl fmt::Display for ConfigError {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnsupportedSchema { schema } => write!(
-                f,
-                "unsupported benchmark configuration schema '{}'",
-                schema
-            ),
+            Self::UnsupportedSchema { schema } => {
+                write!(f, "unsupported benchmark configuration schema '{schema}'")
+            }
 
             Self::UnsupportedSchemaVersion { version } => write!(
                 f,
-                "unsupported benchmark configuration schema version {}",
-                version
+                "unsupported benchmark configuration schema version {version}"
             ),
 
-            Self::InvalidVersion => {
-                f.write_str("benchmark version must be greater than zero")
-            }
+            Self::InvalidVersion => f.write_str("benchmark version must be greater than zero"),
 
             Self::EmptyIdentifier { field } => {
-                write!(f, "{} cannot be empty", field)
+                write!(f, "{field} cannot be empty")
             }
 
             Self::IdentifierTooLong {
                 field,
                 length,
                 maximum,
-            } => write!(
-                f,
-                "{} is {} bytes; maximum is {} bytes",
-                field, length, maximum
-            ),
+            } => write!(f, "{field} is {length} bytes; maximum is {maximum} bytes"),
 
             Self::InvalidIdentifier { field, reason } => {
-                write!(f, "invalid {}: {}", field, reason)
+                write!(f, "invalid {field}: {reason}")
             }
 
             Self::InvalidRange { start, end } => {
                 write!(
                     f,
-                    "invalid inclusive range: start {} exceeds end {}",
-                    start, end
+                    "invalid inclusive range: start {start} exceeds end {end}"
                 )
             }
 
-            Self::ZeroRangeStart => {
-                f.write_str("benchmark dimension range cannot start at zero")
-            }
+            Self::ZeroRangeStart => f.write_str("benchmark dimension range cannot start at zero"),
 
-            Self::ZeroRangeStep => {
-                f.write_str("benchmark dimension range step cannot be zero")
-            }
+            Self::ZeroRangeStep => f.write_str("benchmark dimension range step cannot be zero"),
 
-            Self::RangeOverflow => {
-                f.write_str("benchmark dimension range expansion overflowed")
-            }
+            Self::RangeOverflow => f.write_str("benchmark dimension range expansion overflowed"),
 
-            Self::RangeTooLarge {
-                requested,
-                maximum,
-            } => write!(
+            Self::RangeTooLarge { requested, maximum } => write!(
                 f,
-                "benchmark dimension range expands to {}; maximum is {}",
-                requested, maximum
+                "benchmark dimension range expands to {requested}; maximum is {maximum}"
             ),
 
             Self::EmptyExplicitValues => {
@@ -2200,18 +2192,12 @@ impl fmt::Display for ConfigError {
             }
 
             Self::NonIncreasingDimensionValues => {
-                f.write_str(
-                    "explicit benchmark dimension values must be strictly increasing",
-                )
+                f.write_str("explicit benchmark dimension values must be strictly increasing")
             }
 
-            Self::TooManyExplicitValues {
-                requested,
-                maximum,
-            } => write!(
+            Self::TooManyExplicitValues { requested, maximum } => write!(
                 f,
-                "benchmark contains {} explicit dimension values; maximum is {}",
-                requested, maximum
+                "benchmark contains {requested} explicit dimension values; maximum is {maximum}"
             ),
 
             Self::DimensionLimitExceeded {
@@ -2220,53 +2206,33 @@ impl fmt::Display for ConfigError {
                 maximum,
             } => write!(
                 f,
-                "{} dimension {} exceeds configured maximum {}",
-                field, requested, maximum
+                "{field} dimension {requested} exceeds configured maximum {maximum}"
             ),
 
-            Self::ZeroCircuits => {
-                f.write_str("benchmark circuit count must be greater than zero")
-            }
+            Self::ZeroCircuits => f.write_str("benchmark circuit count must be greater than zero"),
 
-            Self::CircuitLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::CircuitLimitExceeded { requested, maximum } => write!(
                 f,
-                "benchmark requests {} circuits; maximum is {}",
-                requested, maximum
+                "benchmark requests {requested} circuits; maximum is {maximum}"
             ),
 
-            Self::ZeroShots => {
-                f.write_str("benchmark shots must be greater than zero")
-            }
+            Self::ZeroShots => f.write_str("benchmark shots must be greater than zero"),
 
-            Self::ShotLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::ShotLimitExceeded { requested, maximum } => write!(
                 f,
-                "benchmark requests {} shots per circuit; maximum is {}",
-                requested, maximum
+                "benchmark requests {requested} shots per circuit; maximum is {maximum}"
             ),
 
-            Self::TotalShotsOverflow => {
-                f.write_str("total benchmark shot count overflowed")
-            }
+            Self::TotalShotsOverflow => f.write_str("total benchmark shot count overflowed"),
 
-            Self::TotalShotsExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::TotalShotsExceeded { requested, maximum } => write!(
                 f,
-                "benchmark requests {} total shots; maximum is {}",
-                requested, maximum
+                "benchmark requests {requested} total shots; maximum is {maximum}"
             ),
 
             Self::InvalidConfidenceLevel { value } => write!(
                 f,
-                "confidence level {} must be finite and strictly between 0 and 1",
-                value
+                "confidence level {value} must be finite and strictly between 0 and 1"
             ),
 
             Self::InvalidMinimumSamples => {
@@ -2277,32 +2243,23 @@ impl fmt::Display for ConfigError {
                 f.write_str("bootstrap sample count must be greater than zero")
             }
 
-            Self::BootstrapLimitExceeded {
-                requested,
-                maximum,
-            } => write!(
+            Self::BootstrapLimitExceeded { requested, maximum } => write!(
                 f,
-                "bootstrap requests {} resamples; maximum is {}",
-                requested, maximum
+                "bootstrap requests {requested} resamples; maximum is {maximum}"
             ),
 
             Self::ZeroResourceLimit { field } => {
-                write!(f, "{} resource limit must be greater than zero", field)
+                write!(f, "{field} resource limit must be greater than zero")
             }
 
             Self::MetadataLimitExceeded { maximum } => write!(
                 f,
-                "benchmark metadata exceeds maximum entry count {}",
-                maximum
+                "benchmark metadata exceeds maximum entry count {maximum}"
             ),
 
-            Self::MetadataValueTooLong {
-                length,
-                maximum,
-            } => write!(
+            Self::MetadataValueTooLong { length, maximum } => write!(
                 f,
-                "benchmark metadata value is {} bytes; maximum is {} bytes",
-                length, maximum
+                "benchmark metadata value is {length} bytes; maximum is {maximum} bytes"
             ),
 
             Self::InvalidMetadataValue => {
@@ -2310,9 +2267,7 @@ impl fmt::Display for ConfigError {
             }
 
             Self::ExecutionPermissionConflict => {
-                f.write_str(
-                    "plan-only execution permission requires plan-only execution mode",
-                )
+                f.write_str("plan-only execution permission requires plan-only execution mode")
             }
 
             Self::QpuExecutionNotPermitted => {
@@ -2320,16 +2275,14 @@ impl fmt::Display for ConfigError {
             }
 
             Self::UnknownExecutionMode { value } => {
-                write!(f, "unknown benchmark execution mode '{}'", value)
+                write!(f, "unknown benchmark execution mode '{value}'")
             }
 
             Self::UnknownOptimizationLevel { value } => {
-                write!(f, "unknown optimization level '{}'", value)
+                write!(f, "unknown optimization level '{value}'")
             }
 
-            Self::IntegerConversion => {
-                f.write_str("integer conversion failed")
-            }
+            Self::IntegerConversion => f.write_str("integer conversion failed"),
         }
     }
 }
@@ -2349,20 +2302,13 @@ mod tests {
         let config = BenchmarkConfig::default();
 
         assert!(config.validate().is_ok());
-        assert_eq!(
-            config.schema,
-            BENCHMARK_CONFIG_SCHEMA
-        );
-        assert_eq!(
-            config.schema_version,
-            BENCHMARK_CONFIG_SCHEMA_VERSION
-        );
+        assert_eq!(config.schema, BENCHMARK_CONFIG_SCHEMA);
+        assert_eq!(config.schema_version, BENCHMARK_CONFIG_SCHEMA_VERSION);
     }
 
     #[test]
     fn named_configuration_is_valid() {
-        let config =
-            BenchmarkConfig::new("quantum_volume", 1).unwrap();
+        let config = BenchmarkConfig::new("quantum_volume", 1).unwrap();
 
         assert_eq!(config.benchmark.id, "quantum_volume");
         assert_eq!(config.benchmark.version, 1);
@@ -2370,34 +2316,23 @@ mod tests {
 
     #[test]
     fn invalid_identifier_is_rejected() {
-        assert!(
-            BenchmarkIdentity::new("QuantumVolume", 1).is_err()
-        );
+        assert!(BenchmarkIdentity::new("QuantumVolume", 1).is_err());
 
-        assert!(
-            BenchmarkIdentity::new("quantum volume", 1).is_err()
-        );
+        assert!(BenchmarkIdentity::new("quantum volume", 1).is_err());
 
-        assert!(
-            BenchmarkIdentity::new("quantum_volume", 0).is_err()
-        );
+        assert!(BenchmarkIdentity::new("quantum_volume", 0).is_err());
     }
 
     #[test]
     fn range_is_deterministic() {
-        let range =
-            InclusiveRange::new(2, 10, 2).unwrap();
+        let range = InclusiveRange::new(2, 10, 2).unwrap();
 
-        assert_eq!(
-            range.values().unwrap(),
-            vec![2, 4, 6, 8, 10]
-        );
+        assert_eq!(range.values().unwrap(), vec![2, 4, 6, 8, 10]);
     }
 
     #[test]
     fn range_membership_is_correct() {
-        let range =
-            InclusiveRange::new(2, 10, 2).unwrap();
+        let range = InclusiveRange::new(2, 10, 2).unwrap();
 
         assert!(range.contains(2));
         assert!(range.contains(6));
@@ -2408,28 +2343,18 @@ mod tests {
 
     #[test]
     fn zero_dimension_is_rejected() {
-        assert!(
-            InclusiveRange::new(0, 10, 1).is_err()
-        );
+        assert!(InclusiveRange::new(0, 10, 1).is_err());
 
-        assert!(
-            DimensionRange::explicit(vec![0, 1]).is_err()
-        );
+        assert!(DimensionRange::explicit(vec![0, 1]).is_err());
     }
 
     #[test]
     fn explicit_dimensions_must_be_strictly_increasing() {
-        assert!(
-            DimensionRange::explicit(vec![2, 4, 8]).is_ok()
-        );
+        assert!(DimensionRange::explicit(vec![2, 4, 8]).is_ok());
 
-        assert!(
-            DimensionRange::explicit(vec![2, 2, 4]).is_err()
-        );
+        assert!(DimensionRange::explicit(vec![2, 2, 4]).is_err());
 
-        assert!(
-            DimensionRange::explicit(vec![4, 2]).is_err()
-        );
+        assert!(DimensionRange::explicit(vec![4, 2]).is_err());
     }
 
     #[test]
@@ -2441,10 +2366,7 @@ mod tests {
             .with_shots(100)
             .unwrap();
 
-        assert_eq!(
-            config.total_shots().unwrap(),
-            1_000
-        );
+        assert_eq!(config.total_shots().unwrap(), 1_000);
     }
 
     #[test]
@@ -2454,146 +2376,97 @@ mod tests {
             ..ResourceLimits::default()
         };
 
-        let result =
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_limits(limits);
+        let result = BenchmarkConfig::new("test", 1).unwrap().with_limits(limits);
 
         assert!(result.is_ok());
 
-        let result = result
+        // 20 circuits of 10 shots fit the 1,000-shot budget.
+        let config = result
+            .unwrap()
+            .with_shots(10)
             .unwrap()
             .with_circuits(20)
-            .unwrap()
-            .with_shots(100);
+            .unwrap();
 
-        assert!(result.is_err());
+        // 20 circuits of 100 shots do not.
+        assert!(config.clone().with_shots(100).is_err());
+
+        // Neither does raising the circuit count past the budget.
+        assert!(config.with_circuits(101).is_err());
     }
 
     #[test]
     fn qpu_permission_is_explicit() {
-        let config =
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_execution_mode(ExecutionMode::Qpu)
-                .with_execution_permission(
-                    ExecutionPermission::AllowQpu,
-                );
+        let config = BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_execution_mode(ExecutionMode::Qpu)
+            .with_execution_permission(ExecutionPermission::AllowQpu);
 
-        assert!(config.is_ok());
-        assert!(config.unwrap().allows_qpu());
+        assert!(config.allows_qpu());
     }
 
     #[test]
     fn qpu_is_rejected_without_permission() {
-        let result =
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_execution_mode(ExecutionMode::Qpu)
-                .validate();
+        let result = BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_execution_mode(ExecutionMode::Qpu)
+            .validate();
 
         assert!(result.is_err());
     }
 
     #[test]
     fn plan_only_policy_is_consistent() {
-        let config =
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_execution_mode(
-                    ExecutionMode::PlanOnly,
-                )
-                .with_execution_permission(
-                    ExecutionPermission::PlanOnly,
-                )
-                .validate();
+        let config = BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_execution_mode(ExecutionMode::PlanOnly)
+            .with_execution_permission(ExecutionPermission::PlanOnly)
+            .validate();
 
         assert!(config.is_ok());
     }
 
     #[test]
     fn metadata_is_bounded() {
-        let config =
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_metadata(
-                    "application",
-                    "vqe",
-                );
+        let config = BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_metadata("application", "vqe");
 
         assert!(config.is_ok());
 
         let config = config.unwrap();
 
-        assert_eq!(
-            config.metadata.get("application"),
-            Some(&"vqe".to_owned())
-        );
+        assert_eq!(config.metadata.get("application"), Some(&"vqe".to_owned()));
     }
 
     #[test]
     fn metadata_keys_are_canonical() {
-        assert!(
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_metadata(
-                    "benchmark_family",
-                    "application",
-                )
-                .is_ok()
-        );
+        assert!(BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_metadata("benchmark_family", "application",)
+            .is_ok());
 
-        assert!(
-            BenchmarkConfig::new("test", 1)
-                .unwrap()
-                .with_metadata(
-                    "Benchmark Family",
-                    "application",
-                )
-                .is_err()
-        );
+        assert!(BenchmarkConfig::new("test", 1)
+            .unwrap()
+            .with_metadata("Benchmark Family", "application",)
+            .is_err());
     }
 
     #[test]
     fn builder_produces_valid_configuration() {
-        let config =
-            BenchmarkConfigBuilder::new(
-                "quantum_volume",
-                1,
-            )
+        let config = BenchmarkConfigBuilder::new("quantum_volume", 1)
             .unwrap()
-            .qubits(
-                DimensionRange::range(
-                    2,
-                    10,
-                    1,
-                )
-                .unwrap(),
-            )
+            .qubits(DimensionRange::range(2, 10, 1).unwrap())
             .unwrap()
-            .depth(
-                DimensionRange::range(
-                    2,
-                    10,
-                    1,
-                )
-                .unwrap(),
-            )
+            .depth(DimensionRange::range(2, 10, 1).unwrap())
             .unwrap()
             .circuits(100)
             .unwrap()
             .shots(1_000)
             .unwrap()
             .seed(42)
-            .execution_mode(
-                ExecutionMode::Simulator,
-            )
-            .backend(
-                BackendSelection::named(
-                    "local_simulator",
-                )
-                .unwrap(),
-            )
+            .execution_mode(ExecutionMode::Simulator)
+            .backend(BackendSelection::named("local_simulator").unwrap())
             .unwrap()
             .build()
             .unwrap();
@@ -2602,19 +2475,12 @@ mod tests {
         assert_eq!(config.circuits, 100);
         assert_eq!(config.shots, 1_000);
         assert_eq!(config.seed, 42);
-        assert_eq!(
-            config.total_shots().unwrap(),
-            100_000
-        );
+        assert_eq!(config.total_shots().unwrap(), 100_000);
     }
 
     #[test]
     fn default_statistics_are_valid() {
-        assert!(
-            StatisticsConfig::default()
-                .validate()
-                .is_ok()
-        );
+        assert!(StatisticsConfig::default().validate().is_ok());
     }
 
     #[test]
@@ -2624,9 +2490,7 @@ mod tests {
             ..StatisticsConfig::default()
         };
 
-        assert!(
-            statistics.validate().is_err()
-        );
+        assert!(statistics.validate().is_err());
     }
 
     #[test]
@@ -2639,8 +2503,7 @@ mod tests {
             .with_metadata("a", "first")
             .unwrap();
 
-        let mut second =
-            BenchmarkConfig::new("test", 1).unwrap();
+        let mut second = BenchmarkConfig::new("test", 1).unwrap();
 
         second = second
             .with_metadata("a", "first")
@@ -2653,57 +2516,32 @@ mod tests {
 
     #[test]
     fn backend_identifier_is_validated() {
-        assert!(
-            BackendSelection::named(
-                "local_simulator"
-            )
-            .is_ok()
-        );
+        assert!(BackendSelection::named("local_simulator").is_ok());
 
-        assert!(
-            BackendSelection::named(
-                "Local Simulator"
-            )
-            .is_err()
-        );
+        assert!(BackendSelection::named("Local Simulator").is_err());
     }
 
     #[test]
     fn execution_mode_parses_stably() {
         assert_eq!(
-            "simulator"
-                .parse::<ExecutionMode>()
-                .unwrap(),
+            "simulator".parse::<ExecutionMode>().unwrap(),
             ExecutionMode::Simulator
         );
 
-        assert_eq!(
-            "qpu"
-                .parse::<ExecutionMode>()
-                .unwrap(),
-            ExecutionMode::Qpu
-        );
+        assert_eq!("qpu".parse::<ExecutionMode>().unwrap(), ExecutionMode::Qpu);
 
-        assert!(
-            "physical_qpu"
-                .parse::<ExecutionMode>()
-                .is_err()
-        );
+        assert!("physical_qpu".parse::<ExecutionMode>().is_err());
     }
 
     #[test]
     fn optimization_level_parses_stably() {
         assert_eq!(
-            "standard"
-                .parse::<OptimizationLevel>()
-                .unwrap(),
+            "standard".parse::<OptimizationLevel>().unwrap(),
             OptimizationLevel::Standard
         );
 
         assert_eq!(
-            "aggressive"
-                .parse::<OptimizationLevel>()
-                .unwrap(),
+            "aggressive".parse::<OptimizationLevel>().unwrap(),
             OptimizationLevel::Aggressive
         );
     }

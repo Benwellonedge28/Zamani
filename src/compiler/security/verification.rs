@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unused_must_use)]
 
@@ -88,8 +87,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 // ============================================================================
 // 1. RESULT AND ERROR MODEL
@@ -203,9 +202,7 @@ impl fmt::Display for VerificationError {
                 )
             }
 
-            Self::Cancelled => {
-                f.write_str("security verification was cancelled")
-            }
+            Self::Cancelled => f.write_str("security verification was cancelled"),
 
             Self::InvalidPolicy { message } => {
                 write!(f, "invalid verification policy: {message}")
@@ -224,10 +221,7 @@ impl Error for VerificationError {}
 // 2. FIELD VALIDATION
 // ============================================================================
 
-fn validate_text(
-    field: &'static str,
-    value: &str,
-) -> VerificationResult<()> {
+fn validate_text(field: &'static str, value: &str) -> VerificationResult<()> {
     if value.trim().is_empty() {
         return Err(VerificationError::EmptyField { field });
     }
@@ -245,15 +239,7 @@ fn validate_text(
 
 macro_rules! string_identifier {
     ($name:ident, $description:literal) => {
-        #[derive(
-            Debug,
-            Clone,
-            PartialEq,
-            Eq,
-            PartialOrd,
-            Ord,
-            Hash
-        )]
+        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
         pub struct $name(String);
 
         impl $name {
@@ -300,10 +286,7 @@ pub struct VerificationSubject {
 }
 
 impl VerificationSubject {
-    pub fn new(
-        id: SubjectId,
-        kind: impl Into<String>,
-    ) -> VerificationResult<Self> {
+    pub fn new(id: SubjectId, kind: impl Into<String>) -> VerificationResult<Self> {
         let kind = kind.into();
         validate_text("verification subject kind", &kind)?;
 
@@ -314,10 +297,7 @@ impl VerificationSubject {
         })
     }
 
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> VerificationResult<Self> {
+    pub fn with_description(mut self, description: impl Into<String>) -> VerificationResult<Self> {
         let description = description.into();
         validate_text("verification subject description", &description)?;
         self.description = Some(description);
@@ -441,18 +421,12 @@ impl VerificationEvidence {
         }
     }
 
-    pub fn with_reference(
-        mut self,
-        reference: VerificationReference,
-    ) -> Self {
+    pub fn with_reference(mut self, reference: VerificationReference) -> Self {
         self.reference = Some(reference);
         self
     }
 
-    pub fn with_explanation(
-        mut self,
-        explanation: impl Into<String>,
-    ) -> VerificationResult<Self> {
+    pub fn with_explanation(mut self, explanation: impl Into<String>) -> VerificationResult<Self> {
         let explanation = explanation.into();
         validate_text("verification explanation", &explanation)?;
         self.explanation = Some(explanation);
@@ -533,10 +507,7 @@ pub trait VerificationProvider: Send + Sync {
 
     fn supports(&self, check: &VerificationCheck) -> bool;
 
-    fn verify(
-        &self,
-        request: &VerificationRequest,
-    ) -> VerificationResult<VerificationEvidence>;
+    fn verify(&self, request: &VerificationRequest) -> VerificationResult<VerificationEvidence>;
 }
 
 // ============================================================================
@@ -660,11 +631,12 @@ impl VerificationPlan {
         }
     }
 
-    pub fn add_subject(
-        &mut self,
-        subject: VerificationSubject,
-    ) -> VerificationResult<()> {
-        if self.subjects.iter().any(|existing| existing.id() == subject.id()) {
+    pub fn add_subject(&mut self, subject: VerificationSubject) -> VerificationResult<()> {
+        if self
+            .subjects
+            .iter()
+            .any(|existing| existing.id() == subject.id())
+        {
             return Err(VerificationError::DuplicateSubject {
                 id: subject.id().to_string(),
             });
@@ -674,11 +646,12 @@ impl VerificationPlan {
         Ok(())
     }
 
-    pub fn add_check(
-        &mut self,
-        check: VerificationCheck,
-    ) -> VerificationResult<()> {
-        if self.checks.iter().any(|existing| existing.id() == check.id()) {
+    pub fn add_check(&mut self, check: VerificationCheck) -> VerificationResult<()> {
+        if self
+            .checks
+            .iter()
+            .any(|existing| existing.id() == check.id())
+        {
             return Err(VerificationError::DuplicateCheck {
                 id: check.id().to_string(),
             });
@@ -693,10 +666,7 @@ impl VerificationPlan {
         self
     }
 
-    pub fn with_policy(
-        mut self,
-        policy: VerificationPolicy,
-    ) -> VerificationResult<Self> {
+    pub fn with_policy(mut self, policy: VerificationPolicy) -> VerificationResult<Self> {
         policy.validate()?;
         self.policy = policy;
         Ok(self)
@@ -927,19 +897,14 @@ impl VerificationCoordinator {
         let id = provider.id();
 
         if self.providers.contains_key(&id) {
-            return Err(VerificationError::DuplicateProvider {
-                id: id.to_string(),
-            });
+            return Err(VerificationError::DuplicateProvider { id: id.to_string() });
         }
 
         self.providers.insert(id, provider);
         Ok(())
     }
 
-    pub fn register_observer(
-        &mut self,
-        observer: Arc<dyn VerificationObserver>,
-    ) {
+    pub fn register_observer(&mut self, observer: Arc<dyn VerificationObserver>) {
         self.observers.push(observer);
     }
 
@@ -958,17 +923,11 @@ impl VerificationCoordinator {
     ) -> VerificationResult<VerificationReport> {
         plan.policy.validate()?;
 
-        plan.budget.check(
-            "checks",
-            plan.budget.max_checks,
-            plan.checks.len(),
-        )?;
+        plan.budget
+            .check("checks", plan.budget.max_checks, plan.checks.len())?;
 
-        plan.budget.check(
-            "subjects",
-            plan.budget.max_subjects,
-            plan.subjects.len(),
-        )?;
+        plan.budget
+            .check("subjects", plan.budget.max_subjects, plan.subjects.len())?;
 
         let mut ordered_checks = plan.checks.clone();
         ordered_checks.sort_by(|a, b| a.id.cmp(&b.id));
@@ -1003,13 +962,13 @@ impl VerificationCoordinator {
 
                     supporting_provider_found = true;
 
-                    provider_invocations = provider_invocations
-                        .checked_add(1)
-                        .ok_or(VerificationError::BudgetExceeded {
+                    provider_invocations = provider_invocations.checked_add(1).ok_or(
+                        VerificationError::BudgetExceeded {
                             resource: "provider invocations",
                             limit: usize::MAX,
                             attempted: usize::MAX,
-                        })?;
+                        },
+                    )?;
 
                     plan.budget.check(
                         "provider invocations",
@@ -1023,22 +982,19 @@ impl VerificationCoordinator {
                                 || item.subject_id() != subject.id()
                                 || item.provider_id() != &provider.id()
                             {
-                                return Err(
-                                    VerificationError::ProviderContractViolation {
-                                        provider: provider.id().to_string(),
-                                        message: "returned evidence does not match request"
-                                            .to_string(),
-                                    },
-                                );
+                                return Err(VerificationError::ProviderContractViolation {
+                                    provider: provider.id().to_string(),
+                                    message: "returned evidence does not match request".to_string(),
+                                });
                             }
 
-                            evidence_count = evidence_count
-                                .checked_add(1)
-                                .ok_or(VerificationError::BudgetExceeded {
+                            evidence_count = evidence_count.checked_add(1).ok_or(
+                                VerificationError::BudgetExceeded {
                                     resource: "evidence",
                                     limit: usize::MAX,
                                     attempted: usize::MAX,
-                                })?;
+                                },
+                            )?;
 
                             plan.budget.check(
                                 "evidence",
@@ -1055,11 +1011,7 @@ impl VerificationCoordinator {
 
                         Err(error) => {
                             let message = error.to_string();
-                            provider_errors.push(format!(
-                                "{}: {}",
-                                provider.id(),
-                                message
-                            ));
+                            provider_errors.push(format!("{}: {}", provider.id(), message));
 
                             if plan.policy.abort_on_provider_error {
                                 return Err(VerificationError::ProviderFailure {
@@ -1071,12 +1023,8 @@ impl VerificationCoordinator {
                     }
                 }
 
-                let outcome = evaluate_check(
-                    check,
-                    supporting_provider_found,
-                    &evidence,
-                    &plan.policy,
-                );
+                let outcome =
+                    evaluate_check(check, supporting_provider_found, &evidence, &plan.policy);
 
                 results.push(CheckResult {
                     subject_id: subject.id().clone(),
@@ -1111,11 +1059,17 @@ fn evaluate_check(
     evidence: &[VerificationEvidence],
     policy: &VerificationPolicy,
 ) -> CheckOutcome {
-    if evidence.iter().any(|item| item.status() == EvidenceStatus::Rejected) {
+    if evidence
+        .iter()
+        .any(|item| item.status() == EvidenceStatus::Rejected)
+    {
         return CheckOutcome::Rejected;
     }
 
-    if evidence.iter().any(|item| item.status() == EvidenceStatus::Indeterminate) {
+    if evidence
+        .iter()
+        .any(|item| item.status() == EvidenceStatus::Indeterminate)
+    {
         return CheckOutcome::Indeterminate;
     }
 
@@ -1129,7 +1083,10 @@ fn evaluate_check(
         return CheckOutcome::NotApplicable;
     }
 
-    if evidence.iter().all(|item| item.status() == EvidenceStatus::Verified) {
+    if evidence
+        .iter()
+        .all(|item| item.status() == EvidenceStatus::Verified)
+    {
         CheckOutcome::Verified
     } else {
         CheckOutcome::Indeterminate
@@ -1150,10 +1107,7 @@ fn summarize(results: &[CheckResult]) -> VerificationSummary {
     summary
 }
 
-fn decide(
-    results: &[CheckResult],
-    policy: &VerificationPolicy,
-) -> VerificationDecision {
+fn decide(results: &[CheckResult], policy: &VerificationPolicy) -> VerificationDecision {
     let mut has_required_indeterminate = false;
     let mut has_required_rejection = false;
 
@@ -1167,13 +1121,11 @@ fn decide(
                 has_required_rejection = true;
             }
 
-            CheckOutcome::Indeterminate
-            | CheckOutcome::Missing => {
+            CheckOutcome::Indeterminate | CheckOutcome::Missing => {
                 has_required_indeterminate = true;
             }
 
-            CheckOutcome::Verified
-            | CheckOutcome::NotApplicable => {}
+            CheckOutcome::Verified | CheckOutcome::NotApplicable => {}
         }
     }
 
@@ -1181,9 +1133,7 @@ fn decide(
         return VerificationDecision::Rejected;
     }
 
-    if has_required_indeterminate
-        && policy.reject_indeterminate_required_checks
-    {
+    if has_required_indeterminate && policy.reject_indeterminate_required_checks {
         return VerificationDecision::Indeterminate;
     }
 
@@ -1216,13 +1166,8 @@ pub fn evidence_from_result(
         EvidenceStatus::Rejected
     };
 
-    let mut evidence = VerificationEvidence::new(
-        evidence_id,
-        check_id,
-        subject_id,
-        provider_id,
-        status,
-    );
+    let mut evidence =
+        VerificationEvidence::new(evidence_id, check_id, subject_id, provider_id, status);
 
     if let Some(explanation) = explanation {
         evidence = evidence.with_explanation(explanation)?;
@@ -1272,9 +1217,7 @@ mod tests {
     }
 
     fn sample_plan() -> VerificationResult<VerificationPlan> {
-        let mut plan = VerificationPlan::new(
-            VerificationRunId::new("test-run")?,
-        );
+        let mut plan = VerificationPlan::new(VerificationRunId::new("test-run")?);
 
         plan.add_subject(VerificationSubject::new(
             SubjectId::new("program")?,
@@ -1300,10 +1243,7 @@ mod tests {
             status: EvidenceStatus::Verified,
         }))?;
 
-        let report = coordinator.verify(
-            &sample_plan()?,
-            &VerificationCancellation::new(),
-        )?;
+        let report = coordinator.verify(&sample_plan()?, &VerificationCancellation::new())?;
 
         assert_eq!(report.decision(), VerificationDecision::Accepted);
         assert_eq!(report.summary().verified, 1);
@@ -1315,10 +1255,7 @@ mod tests {
     fn missing_required_provider_is_not_accepted() -> VerificationResult<()> {
         let coordinator = VerificationCoordinator::new();
 
-        let report = coordinator.verify(
-            &sample_plan()?,
-            &VerificationCancellation::new(),
-        )?;
+        let report = coordinator.verify(&sample_plan()?, &VerificationCancellation::new())?;
 
         assert_eq!(report.decision(), VerificationDecision::Indeterminate);
         assert_eq!(report.summary().missing, 1);
@@ -1335,10 +1272,7 @@ mod tests {
             status: EvidenceStatus::Rejected,
         }))?;
 
-        let report = coordinator.verify(
-            &sample_plan()?,
-            &VerificationCancellation::new(),
-        )?;
+        let report = coordinator.verify(&sample_plan()?, &VerificationCancellation::new())?;
 
         assert_eq!(report.decision(), VerificationDecision::Rejected);
         assert_eq!(report.summary().rejected, 1);
@@ -1355,15 +1289,9 @@ mod tests {
             status: EvidenceStatus::Indeterminate,
         }))?;
 
-        let report = coordinator.verify(
-            &sample_plan()?,
-            &VerificationCancellation::new(),
-        )?;
+        let report = coordinator.verify(&sample_plan()?, &VerificationCancellation::new())?;
 
-        assert_eq!(
-            report.decision(),
-            VerificationDecision::Indeterminate
-        );
+        assert_eq!(report.decision(), VerificationDecision::Indeterminate);
 
         Ok(())
     }
@@ -1390,10 +1318,7 @@ mod tests {
             ..VerificationBudget::default()
         });
 
-        let result = coordinator.verify(
-            &plan,
-            &VerificationCancellation::new(),
-        );
+        let result = coordinator.verify(&plan, &VerificationCancellation::new());
 
         assert!(matches!(
             result,

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -142,10 +141,7 @@ impl InvalidationPlan {
     ///
     /// Returns [`InvalidationError::DependencyGraph`] if the graph cannot
     /// provide a valid complete topological order for the affected set.
-    pub fn build<I>(
-        graph: &DependencyGraph,
-        changed_nodes: I,
-    ) -> Result<Self, InvalidationError>
+    pub fn build<I>(graph: &DependencyGraph, changed_nodes: I) -> Result<Self, InvalidationError>
     where
         I: IntoIterator<Item = NodeId>,
     {
@@ -182,43 +178,51 @@ impl InvalidationPlan {
     }
 
     /// Explicitly changed nodes, in deterministic order.
-    pub fn changed_nodes(&self) -> &BTreeSet<NodeId> {
+    #[must_use]
+    pub const fn changed_nodes(&self) -> &BTreeSet<NodeId> {
         &self.changed
     }
 
     /// All nodes that must be invalidated, including transitive dependents.
-    pub fn affected_nodes(&self) -> &BTreeSet<NodeId> {
+    #[must_use]
+    pub const fn affected_nodes(&self) -> &BTreeSet<NodeId> {
         &self.affected
     }
 
     /// Nodes in deterministic prerequisite-first recomputation order.
     ///
     /// Every affected node appears exactly once.
+    #[must_use]
     pub fn recompute_order(&self) -> &[NodeId] {
         &self.recompute_order
     }
 
     /// Number of distinct explicitly changed nodes.
+    #[must_use]
     pub fn changed_count(&self) -> usize {
         self.changed.len()
     }
 
     /// Number of affected nodes.
+    #[must_use]
     pub fn affected_count(&self) -> usize {
         self.affected.len()
     }
 
     /// Whether no nodes need invalidation or recomputation.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.affected.is_empty()
     }
 
     /// Whether a node belongs to the invalidation closure.
+    #[must_use]
     pub fn affects(&self, node: NodeId) -> bool {
         self.affected.contains(&node)
     }
 
     /// Whether a node was explicitly supplied as changed.
+    #[must_use]
     pub fn was_changed(&self, node: NodeId) -> bool {
         self.changed.contains(&node)
     }
@@ -281,6 +285,10 @@ impl From<DependencyGraphError> for InvalidationError {
 /// prefer a function over `InvalidationPlan::build`.
 ///
 /// The graph is borrowed immutably and is never modified.
+///
+/// # Errors
+///
+/// Returns an [`InvalidationError`] when a changed node is unknown to the dependency graph or a limit is reached.
 pub fn plan_invalidation<I>(
     graph: &DependencyGraph,
     changed_nodes: I,
@@ -317,8 +325,7 @@ mod tests {
     fn empty_changes_produce_empty_plan() {
         let graph = graph_with_chain();
 
-        let plan =
-            InvalidationPlan::build(&graph, []).expect("empty plan must succeed");
+        let plan = InvalidationPlan::build(&graph, []).expect("empty plan must succeed");
 
         assert!(plan.is_empty());
         assert_eq!(plan.changed_count(), 0);
@@ -330,30 +337,22 @@ mod tests {
     fn prerequisite_change_invalidates_all_transitive_dependents() {
         let graph = graph_with_chain();
 
-        let plan = plan_invalidation(&graph, [node(1)])
-            .expect("valid graph must produce a plan");
+        let plan = plan_invalidation(&graph, [node(1)]).expect("valid graph must produce a plan");
 
         assert_eq!(
             plan.affected_nodes(),
             &BTreeSet::from([node(1), node(2), node(3)])
         );
-        assert_eq!(
-            plan.recompute_order(),
-            &[node(1), node(2), node(3)]
-        );
+        assert_eq!(plan.recompute_order(), &[node(1), node(2), node(3)]);
     }
 
     #[test]
     fn dependent_change_does_not_invalidate_its_prerequisites() {
         let graph = graph_with_chain();
 
-        let plan = plan_invalidation(&graph, [node(3)])
-            .expect("valid graph must produce a plan");
+        let plan = plan_invalidation(&graph, [node(3)]).expect("valid graph must produce a plan");
 
-        assert_eq!(
-            plan.affected_nodes(),
-            &BTreeSet::from([node(3)])
-        );
+        assert_eq!(plan.affected_nodes(), &BTreeSet::from([node(3)]));
         assert_eq!(plan.recompute_order(), &[node(3)]);
     }
 
@@ -364,20 +363,14 @@ mod tests {
         let plan = plan_invalidation(&graph, [node(1), node(2), node(1)])
             .expect("valid graph must produce a plan");
 
-        assert_eq!(
-            plan.changed_nodes(),
-            &BTreeSet::from([node(1), node(2)])
-        );
+        assert_eq!(plan.changed_nodes(), &BTreeSet::from([node(1), node(2)]));
         assert_eq!(
             plan.affected_nodes(),
             &BTreeSet::from([node(1), node(2), node(3)])
         );
         assert_eq!(plan.changed_count(), 2);
         assert_eq!(plan.affected_count(), 3);
-        assert_eq!(
-            plan.recompute_order(),
-            &[node(1), node(2), node(3)]
-        );
+        assert_eq!(plan.recompute_order(), &[node(1), node(2), node(3)]);
     }
 
     #[test]
@@ -387,10 +380,7 @@ mod tests {
         let plan = plan_invalidation(&graph, [node(99)])
             .expect("untracked change must still be representable");
 
-        assert_eq!(
-            plan.affected_nodes(),
-            &BTreeSet::from([node(99)])
-        );
+        assert_eq!(plan.affected_nodes(), &BTreeSet::from([node(99)]));
         assert_eq!(plan.recompute_order(), &[node(99)]);
         assert!(plan.was_changed(node(99)));
     }
@@ -406,10 +396,7 @@ mod tests {
         let plan = plan_invalidation(&graph, [node(30), node(10), node(20)])
             .expect("independent nodes must be orderable");
 
-        assert_eq!(
-            plan.recompute_order(),
-            &[node(10), node(20), node(30)]
-        );
+        assert_eq!(plan.recompute_order(), &[node(10), node(20), node(30)]);
     }
 
     #[test]
@@ -417,8 +404,7 @@ mod tests {
         let graph = graph_with_chain();
         let before = graph.clone();
 
-        let _plan = plan_invalidation(&graph, [node(1)])
-            .expect("valid graph must produce a plan");
+        let _plan = plan_invalidation(&graph, [node(1)]).expect("valid graph must produce a plan");
 
         assert_eq!(graph, before);
     }
@@ -427,8 +413,7 @@ mod tests {
     fn plan_queries_report_membership_correctly() {
         let graph = graph_with_chain();
 
-        let plan = plan_invalidation(&graph, [node(1)])
-            .expect("valid graph must produce a plan");
+        let plan = plan_invalidation(&graph, [node(1)]).expect("valid graph must produce a plan");
 
         assert!(plan.affects(node(1)));
         assert!(plan.affects(node(2)));
@@ -446,13 +431,9 @@ mod tests {
         graph.track_node(node(100));
         graph.track_node(node(200));
 
-        let plan = plan_invalidation(&graph, [node(100)])
-            .expect("valid graph must produce a plan");
+        let plan = plan_invalidation(&graph, [node(100)]).expect("valid graph must produce a plan");
 
-        assert_eq!(
-            plan.affected_nodes(),
-            &BTreeSet::from([node(100)])
-        );
+        assert_eq!(plan.affected_nodes(), &BTreeSet::from([node(100)]));
         assert_eq!(plan.recompute_order(), &[node(100)]);
     }
 }

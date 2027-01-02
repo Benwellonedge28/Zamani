@@ -148,7 +148,7 @@ pub const DEFAULT_SHOTS: usize = 1;
 ///
 /// This is deliberately conservative and is a safety default, not a claim
 /// about hardware latency.
-pub const DEFAULT_EXECUTION_TIMEOUT: Duration = Duration::from_secs(300);
+pub const DEFAULT_EXECUTION_TIMEOUT: Duration = Duration::from_mins(5);
 
 // =============================================================================
 // Request identity
@@ -169,6 +169,10 @@ impl ExecutionRequestId {
     ///
     /// Empty IDs are rejected because they make correlation and provenance
     /// unreliable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: request ID is empty or otherwise invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ExecutionError> {
         let value = value.into();
 
@@ -180,11 +184,13 @@ impl ExecutionRequestId {
     }
 
     /// Returns the identifier as a string slice.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its underlying string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -201,10 +207,16 @@ impl fmt::Display for ExecutionRequestId {
 // =============================================================================
 
 /// Stable identifier for the backend selected for an execution.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "String", into = "String")]
 pub struct ExecutionBackendId(String);
 
 impl ExecutionBackendId {
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: backend ID is empty or otherwise invalid.
     pub fn new(value: impl Into<String>) -> Result<Self, ExecutionError> {
         let value = value.into();
 
@@ -215,12 +227,28 @@ impl ExecutionBackendId {
         Ok(Self(value))
     }
 
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
+    }
+}
+
+impl TryFrom<String> for ExecutionBackendId {
+    type Error = ExecutionError;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        Self::new(value)
+    }
+}
+
+impl From<ExecutionBackendId> for String {
+    fn from(value: ExecutionBackendId) -> Self {
+        value.0
     }
 }
 
@@ -278,7 +306,8 @@ pub enum ExecutionMode {
 impl ExecutionMode {
     /// Returns whether this mode is expected to execute on physical quantum
     /// hardware.
-    pub fn is_physical(self) -> bool {
+    #[must_use]
+    pub const fn is_physical(self) -> bool {
         matches!(
             self,
             Self::Qpu | Self::Analog | Self::Annealing | Self::LogicalQpu
@@ -286,7 +315,8 @@ impl ExecutionMode {
     }
 
     /// Returns whether this mode is a simulator.
-    pub fn is_simulator(self) -> bool {
+    #[must_use]
+    pub const fn is_simulator(self) -> bool {
         matches!(
             self,
             Self::StateVectorSimulator
@@ -297,13 +327,11 @@ impl ExecutionMode {
     }
 
     /// Returns whether this mode is expected to return sampled observations.
-    pub fn is_sampling_oriented(self) -> bool {
+    #[must_use]
+    pub const fn is_sampling_oriented(self) -> bool {
         matches!(
             self,
-            Self::Sampler
-                | Self::Qpu
-                | Self::LogicalQpu
-                | Self::Annealing
+            Self::Sampler | Self::Qpu | Self::LogicalQpu | Self::Annealing
         )
     }
 }
@@ -360,7 +388,11 @@ pub struct ShotCount(usize);
 
 impl ShotCount {
     /// Creates a validated shot count.
-    pub fn new(value: usize) -> Result<Self, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: number of shots is zero.
+    pub const fn new(value: usize) -> Result<Self, ExecutionError> {
         if value == 0 {
             return Err(ExecutionError::InvalidShotCount);
         }
@@ -369,7 +401,8 @@ impl ShotCount {
     }
 
     /// Returns the number of shots.
-    pub fn get(self) -> usize {
+    #[must_use]
+    pub const fn get(self) -> usize {
         self.0
     }
 }
@@ -389,7 +422,10 @@ impl Default for ShotCount {
 pub struct ExecutionTimeout(Duration);
 
 impl ExecutionTimeout {
-    pub fn new(duration: Duration) -> Result<Self, ExecutionError> {
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: timeout is zero.
+    pub const fn new(duration: Duration) -> Result<Self, ExecutionError> {
         if duration.is_zero() {
             return Err(ExecutionError::InvalidTimeout);
         }
@@ -397,7 +433,8 @@ impl ExecutionTimeout {
         Ok(Self(duration))
     }
 
-    pub fn duration(self) -> Duration {
+    #[must_use]
+    pub const fn duration(self) -> Duration {
         self.0
     }
 }
@@ -425,6 +462,7 @@ pub struct CancellationToken {
 
 impl CancellationToken {
     /// Creates a non-cancelled token.
+    #[must_use]
     pub fn new() -> Self {
         Self {
             cancelled: Arc::new(AtomicBool::new(false)),
@@ -437,11 +475,16 @@ impl CancellationToken {
     }
 
     /// Returns whether cancellation was requested.
+    #[must_use]
     pub fn is_cancelled(&self) -> bool {
         self.cancelled.load(Ordering::Acquire)
     }
 
     /// Returns an execution error if cancellation was requested.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: backend execution was cancelled.
     pub fn check(&self) -> Result<(), ExecutionError> {
         if self.is_cancelled() {
             Err(ExecutionError::Cancelled)
@@ -516,6 +559,10 @@ pub struct ExecutionRequest {
 
 impl ExecutionRequest {
     /// Creates a request using production defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: circuit contains no executable quantum work.
     pub fn new(
         request_id: ExecutionRequestId,
         backend_id: ExecutionBackendId,
@@ -543,39 +590,44 @@ impl ExecutionRequest {
     }
 
     /// Sets the shot count.
-    pub fn with_shots(
-        mut self,
-        shots: usize,
-    ) -> Result<Self, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the value is rejected.
+    pub fn with_shots(mut self, shots: usize) -> Result<Self, ExecutionError> {
         self.shots = ShotCount::new(shots)?;
         Ok(self)
     }
 
     /// Sets the observation mode.
-    pub fn with_measurement_mode(
-        mut self,
-        mode: MeasurementMode,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_measurement_mode(mut self, mode: MeasurementMode) -> Self {
         self.measurement_mode = mode;
         self
     }
 
     /// Sets the deterministic seed.
-    pub fn with_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn with_seed(mut self, seed: u64) -> Self {
         self.seed = Some(seed);
         self
     }
 
     /// Sets the execution timeout.
-    pub fn with_timeout(
-        mut self,
-        timeout: Duration,
-    ) -> Result<Self, ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the value is rejected.
+    pub fn with_timeout(mut self, timeout: Duration) -> Result<Self, ExecutionError> {
         self.timeout = ExecutionTimeout::new(timeout)?;
         Ok(self)
     }
 
     /// Adds an execution tag.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_tag(
         mut self,
         key: impl Into<String>,
@@ -590,6 +642,10 @@ impl ExecutionRequest {
     }
 
     /// Adds request metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -607,6 +663,10 @@ impl ExecutionRequest {
     ///
     /// This validation is deliberately provider-neutral. Backend capability
     /// validation belongs to the selected executor/backend.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: request or response schema version is unsupported; request ID is empty or otherwise invalid; backend ID is empty or otherwise invalid; circuit contains no executable quantum work; number of shots is zero; or when `validate_metadata_map` fails.
     pub fn validate(&self) -> Result<(), ExecutionError> {
         if self.schema_version != EXECUTION_REQUEST_SCHEMA_VERSION {
             return Err(ExecutionError::UnsupportedSchemaVersion {
@@ -673,23 +733,18 @@ pub enum ExecutionStatus {
 
 impl ExecutionStatus {
     /// Returns whether this status represents a terminal state.
-    pub fn is_terminal(self) -> bool {
+    #[must_use]
+    pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Completed
-                | Self::Partial
-                | Self::Cancelled
-                | Self::TimedOut
-                | Self::Failed
+            Self::Completed | Self::Partial | Self::Cancelled | Self::TimedOut | Self::Failed
         )
     }
 
     /// Returns whether observations are potentially usable.
-    pub fn may_contain_observations(self) -> bool {
-        matches!(
-            self,
-            Self::Completed | Self::Partial
-        )
+    #[must_use]
+    pub const fn may_contain_observations(self) -> bool {
+        matches!(self, Self::Completed | Self::Partial)
     }
 }
 
@@ -721,7 +776,8 @@ pub struct ExecutionTiming {
 
 impl ExecutionTiming {
     /// Creates timing information for a completed local execution.
-    pub fn completed(total_time: Duration) -> Self {
+    #[must_use]
+    pub const fn completed(total_time: Duration) -> Self {
         Self {
             queue_time: None,
             submission_time: None,
@@ -767,15 +823,13 @@ pub enum ExecutionObservation {
     Syndrome(SyndromeObservation),
 
     /// Provider-native observation.
-    BackendNative {
-        format: String,
-        payload: Vec<u8>,
-    },
+    BackendNative { format: String, payload: Vec<u8> },
 }
 
 impl ExecutionObservation {
     /// Returns the observation kind.
-    pub fn kind(&self) -> ObservationKind {
+    #[must_use]
+    pub const fn kind(&self) -> ObservationKind {
         match self {
             Self::Counts(_) => ObservationKind::Counts,
             Self::Probabilities(_) => ObservationKind::Probabilities,
@@ -876,13 +930,17 @@ pub struct ExecutionResponse {
 
 impl ExecutionResponse {
     /// Creates a successful response.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: completed shots exceed requested shots.
     pub fn completed(
         request: &ExecutionRequest,
         observations: Vec<ExecutionObservation>,
         timing: ExecutionTiming,
     ) -> Result<Self, ExecutionError> {
         let completed_shots =
-            infer_completed_shots(&observations).unwrap_or(request.shots.get());
+            infer_completed_shots(&observations).unwrap_or_else(|| request.shots.get());
 
         if completed_shots > request.shots.get() {
             return Err(ExecutionError::InvalidCompletedShotCount {
@@ -914,10 +972,8 @@ impl ExecutionResponse {
     }
 
     /// Creates an explicit cancelled response.
-    pub fn cancelled(
-        request: &ExecutionRequest,
-        timing: ExecutionTiming,
-    ) -> Self {
+    #[must_use]
+    pub fn cancelled(request: &ExecutionRequest, timing: ExecutionTiming) -> Self {
         Self {
             schema_version: EXECUTION_RESPONSE_SCHEMA_VERSION,
             request_id: request.request_id.clone(),
@@ -935,10 +991,11 @@ impl ExecutionResponse {
     }
 
     /// Validates correlation and response invariants.
-    pub fn validate_against(
-        &self,
-        request: &ExecutionRequest,
-    ) -> Result<(), ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: request or response schema version is unsupported; request and response IDs do not match; request and response backend IDs do not match; request and response shot counts do not match; completed shots exceed requested shots.
+    pub fn validate_against(&self, request: &ExecutionRequest) -> Result<(), ExecutionError> {
         if self.schema_version != EXECUTION_RESPONSE_SCHEMA_VERSION {
             return Err(ExecutionError::UnsupportedSchemaVersion {
                 kind: SchemaKind::Response,
@@ -978,10 +1035,8 @@ impl ExecutionResponse {
     }
 
     /// Adds a warning without changing execution semantics.
-    pub fn with_warning(
-        mut self,
-        warning: impl Into<String>,
-    ) -> Self {
+    #[must_use]
+    pub fn with_warning(mut self, warning: impl Into<String>) -> Self {
         let warning = warning.into();
 
         if !warning.trim().is_empty() {
@@ -992,6 +1047,10 @@ impl ExecutionResponse {
     }
 
     /// Adds backend metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_backend_metadata(
         mut self,
         key: impl Into<String>,
@@ -1006,6 +1065,10 @@ impl ExecutionResponse {
     }
 
     /// Adds response metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1029,6 +1092,10 @@ impl ExecutionResponse {
 /// Benchmark protocols use this to perform capability negotiation before
 /// execution instead of discovering incompatibility after submitting work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionRequirements {
     pub requires_measurement: bool,
     pub requires_reset: bool,
@@ -1045,6 +1112,7 @@ pub struct ExecutionRequirements {
 
 impl ExecutionRequirements {
     /// Requirements for ordinary sampled gate-model benchmarking.
+    #[must_use]
     pub fn sampled_circuit() -> Self {
         Self {
             requires_measurement: true,
@@ -1053,7 +1121,11 @@ impl ExecutionRequirements {
     }
 
     /// Checks this requirement set against a backend capability profile.
-    pub fn validate(
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: backend cannot satisfy a requested capability.
+    pub const fn validate(
         &self,
         capabilities: &ExecutionCapabilities,
     ) -> Result<(), ExecutionError> {
@@ -1069,94 +1141,58 @@ impl ExecutionRequirements {
             });
         }
 
-        if self.requires_mid_circuit_measurement
-            && !capabilities.mid_circuit_measurement
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "mid_circuit_measurement",
-                },
-            );
+        if self.requires_mid_circuit_measurement && !capabilities.mid_circuit_measurement {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "mid_circuit_measurement",
+            });
         }
 
-        if self.requires_classical_control
-            && !capabilities.classical_control
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "classical_control",
-                },
-            );
+        if self.requires_classical_control && !capabilities.classical_control {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "classical_control",
+            });
         }
 
-        if self.requires_dynamic_circuits
-            && !capabilities.dynamic_circuits
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "dynamic_circuits",
-                },
-            );
+        if self.requires_dynamic_circuits && !capabilities.dynamic_circuits {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "dynamic_circuits",
+            });
         }
 
-        if self.requires_parameterized_circuits
-            && !capabilities.parameterized_circuits
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "parameterized_circuits",
-                },
-            );
+        if self.requires_parameterized_circuits && !capabilities.parameterized_circuits {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "parameterized_circuits",
+            });
         }
 
-        if self.requires_state_vector
-            && !capabilities.state_vector
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "state_vector",
-                },
-            );
+        if self.requires_state_vector && !capabilities.state_vector {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "state_vector",
+            });
         }
 
-        if self.requires_density_matrix
-            && !capabilities.density_matrix
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "density_matrix",
-                },
-            );
+        if self.requires_density_matrix && !capabilities.density_matrix {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "density_matrix",
+            });
         }
 
-        if self.requires_expectation_values
-            && !capabilities.expectation_values
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "expectation_values",
-                },
-            );
+        if self.requires_expectation_values && !capabilities.expectation_values {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "expectation_values",
+            });
         }
 
-        if self.requires_analog_sampling
-            && !capabilities.analog_sampling
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "analog_sampling",
-                },
-            );
+        if self.requires_analog_sampling && !capabilities.analog_sampling {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "analog_sampling",
+            });
         }
 
-        if self.requires_qec_syndrome
-            && !capabilities.qec_syndrome
-        {
-            return Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "qec_syndrome",
-                },
-            );
+        if self.requires_qec_syndrome && !capabilities.qec_syndrome {
+            return Err(ExecutionError::UnsupportedCapability {
+                capability: "qec_syndrome",
+            });
         }
 
         Ok(())
@@ -1170,6 +1206,10 @@ impl ExecutionRequirements {
 /// persistent backend capabilities; this structure represents the subset
 /// relevant to one execution contract.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ExecutionCapabilities {
     pub measurement: bool,
     pub reset: bool,
@@ -1199,9 +1239,7 @@ impl Default for ExecutionCapabilities {
             expectation_values: false,
             analog_sampling: false,
             qec_syndrome: false,
-            supported_measurement_modes: vec![
-                MeasurementMode::Counts,
-            ],
+            supported_measurement_modes: vec![MeasurementMode::Counts],
         }
     }
 }
@@ -1236,6 +1274,9 @@ pub struct ExecutorMetadata {
 }
 
 impl ExecutorMetadata {
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_identifier` fails.
     pub fn new(
         id: impl Into<String>,
         name: impl Into<String>,
@@ -1259,6 +1300,9 @@ impl ExecutorMetadata {
         })
     }
 
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when `validate_metadata_key` or `validate_metadata_value` fails.
     pub fn with_metadata(
         mut self,
         key: impl Into<String>,
@@ -1301,10 +1345,11 @@ pub trait BenchmarkExecutor {
     ///
     /// Implementations may perform additional provider-specific validation
     /// after this method succeeds.
-    fn validate(
-        &self,
-        request: &ExecutionRequest,
-    ) -> Result<(), ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: executor/backend mismatch; requested execution mode does not match the executor; or when `validate` fails.
+    fn validate(&self, request: &ExecutionRequest) -> Result<(), ExecutionError> {
         request.validate()?;
 
         if request.backend_id != self.metadata().backend_id {
@@ -1336,19 +1381,21 @@ pub trait BenchmarkExecutor {
     /// - never silently retry;
     /// - never silently alter shots or seeds;
     /// - return structured errors.
-    fn execute(
-        &self,
-        request: &ExecutionRequest,
-    ) -> Result<ExecutionResponse, ExecutionError>;
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: request ID is empty or otherwise invalid.
+    fn execute(&self, request: &ExecutionRequest) -> Result<ExecutionResponse, ExecutionError>;
 
     /// Requests cancellation of an in-flight provider operation.
     ///
     /// The default implementation is cooperative cancellation only. Provider
     /// adapters with native cancellation should override this method.
-    fn cancel(
-        &self,
-        request_id: &ExecutionRequestId,
-    ) -> Result<(), ExecutionError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: request ID is empty or otherwise invalid.
+    fn cancel(&self, request_id: &ExecutionRequestId) -> Result<(), ExecutionError> {
         if request_id.as_str().trim().is_empty() {
             return Err(ExecutionError::InvalidRequestId);
         }
@@ -1373,10 +1420,8 @@ pub struct ExecutionGuard {
 
 impl ExecutionGuard {
     /// Starts an execution guard.
-    pub fn start(
-        timeout: ExecutionTimeout,
-        cancellation: CancellationToken,
-    ) -> Self {
+    #[must_use]
+    pub fn start(timeout: ExecutionTimeout, cancellation: CancellationToken) -> Self {
         Self {
             started: Instant::now(),
             timeout: timeout.duration(),
@@ -1385,11 +1430,16 @@ impl ExecutionGuard {
     }
 
     /// Returns elapsed execution time.
+    #[must_use]
     pub fn elapsed(&self) -> Duration {
         self.started.elapsed()
     }
 
     /// Checks cancellation and timeout.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] in these cases: backend execution was cancelled; local execution wait deadline was reached.
     pub fn check(&self) -> Result<(), ExecutionError> {
         if self.cancellation.is_cancelled() {
             return Err(ExecutionError::Cancelled);
@@ -1408,6 +1458,7 @@ impl ExecutionGuard {
     }
 
     /// Returns whether the timeout has elapsed.
+    #[must_use]
     pub fn is_timed_out(&self) -> bool {
         self.elapsed() >= self.timeout
     }
@@ -1425,7 +1476,7 @@ pub enum SchemaKind {
 }
 
 /// Errors produced by the execution contract.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum ExecutionError {
     /// Request ID is empty or otherwise invalid.
     InvalidRequestId,
@@ -1434,9 +1485,7 @@ pub enum ExecutionError {
     InvalidBackendId,
 
     /// Executor metadata contains an invalid identifier.
-    InvalidExecutorIdentifier {
-        field: &'static str,
-    },
+    InvalidExecutorIdentifier { field: &'static str },
 
     /// Executor/backend mismatch.
     BackendMismatch {
@@ -1451,10 +1500,7 @@ pub enum ExecutionError {
     },
 
     /// Request or response schema version is unsupported.
-    UnsupportedSchemaVersion {
-        kind: SchemaKind,
-        version: u32,
-    },
+    UnsupportedSchemaVersion { kind: SchemaKind, version: u32 },
 
     /// Circuit contains no executable quantum work.
     EmptyCircuit,
@@ -1466,10 +1512,7 @@ pub enum ExecutionError {
     InvalidTimeout,
 
     /// Completed shots exceed requested shots.
-    InvalidCompletedShotCount {
-        requested: usize,
-        completed: usize,
-    },
+    InvalidCompletedShotCount { requested: usize, completed: usize },
 
     /// Request and response IDs do not match.
     RequestResponseMismatch {
@@ -1484,15 +1527,10 @@ pub enum ExecutionError {
     },
 
     /// Request and response shot counts do not match.
-    RequestedShotMismatch {
-        expected: usize,
-        actual: usize,
-    },
+    RequestedShotMismatch { expected: usize, actual: usize },
 
     /// Backend cannot satisfy a requested capability.
-    UnsupportedCapability {
-        capability: &'static str,
-    },
+    UnsupportedCapability { capability: &'static str },
 
     /// Backend execution was cancelled.
     Cancelled,
@@ -1504,9 +1542,7 @@ pub enum ExecutionError {
     },
 
     /// Backend reports that execution cannot currently be performed.
-    Unavailable {
-        backend_id: ExecutionBackendId,
-    },
+    Unavailable { backend_id: ExecutionBackendId },
 
     /// Provider execution failed.
     BackendFailure {
@@ -1515,14 +1551,10 @@ pub enum ExecutionError {
     },
 
     /// Provider returned malformed data.
-    MalformedResponse {
-        message: String,
-    },
+    MalformedResponse { message: String },
 
     /// Observation contains an invalid probability.
-    InvalidProbability {
-        value: f64,
-    },
+    InvalidProbability { value: f64 },
 
     /// Observation contains an invalid count.
     InvalidObservationCount,
@@ -1538,12 +1570,78 @@ pub enum ExecutionError {
     ExecutionNotImplemented,
 
     /// Internal execution invariant was violated.
-    InvariantViolation {
-        message: String,
+    InvariantViolation { message: String },
+
+    /// The response reports a status that is not final.
+    InvalidResponseStatus { status: ExecutionStatus },
+
+    /// A partial execution was returned but the policy rejects partial results.
+    PartialExecutionRejected,
+
+    /// A cancelled execution was returned but the policy rejects it.
+    CancellationRejected,
+
+    /// A timed-out execution was returned but the policy rejects it.
+    TimeoutRejected,
+
+    /// The provider reported that execution failed.
+    ProviderExecutionFailed,
+
+    /// The response carries no observations although its status requires them.
+    EmptyObservationSet,
+
+    /// The backend does not support the requested measurement mode.
+    UnsupportedMeasurementMode { mode: MeasurementMode },
+
+    /// The response reports a different execution mode than the request.
+    ResponseExecutionModeMismatch {
+        expected: ExecutionMode,
+        actual: ExecutionMode,
     },
+
+    /// A completed response reports fewer shots than requested.
+    CompletedStatusWithIncompleteShots { requested: usize, completed: usize },
+
+    /// A partial response reports every requested shot.
+    PartialStatusWithCompleteShots { requested: usize, completed: usize },
+
+    /// The response timing is inconsistent.
+    InvalidExecutionTiming,
+
+    /// Summing observation counts overflowed.
+    ObservationCountOverflow,
+
+    /// Observations account for more shots than were completed.
+    ObservationShotCountExceeded { completed: usize, observed: usize },
+
+    /// An observation carries a probability outside `[0, 1]` or a non-finite one.
+    InvalidObservationProbability,
+
+    /// An observation carries a non-finite value.
+    InvalidObservationValue,
+
+    /// An observation carries an invalid occurrence count.
+    InvalidObservationOccurrenceCount,
+
+    /// A syndrome observation contains no syndrome data.
+    EmptySyndromeObservation,
+
+    /// A syndrome observation has an invalid round count.
+    InvalidSyndromeRounds,
+
+    /// A backend-native observation has an invalid format identifier.
+    InvalidBackendNativeFormat,
 }
 
 impl fmt::Display for ExecutionError {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRequestId => {
@@ -1555,35 +1653,22 @@ impl fmt::Display for ExecutionError {
             }
 
             Self::InvalidExecutorIdentifier { field } => {
-                write!(f, "invalid executor {}", field)
+                write!(f, "invalid executor {field}")
             }
 
-            Self::BackendMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::BackendMismatch { expected, actual } => write!(
                 f,
-                "execution backend mismatch: expected '{}', got '{}'",
-                expected, actual
+                "execution backend mismatch: expected '{expected}', got '{actual}'"
             ),
 
-            Self::ExecutionModeMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::ExecutionModeMismatch { expected, actual } => write!(
                 f,
-                "execution mode mismatch: expected {:?}, got {:?}",
-                expected, actual
+                "execution mode mismatch: expected {expected:?}, got {actual:?}"
             ),
 
-            Self::UnsupportedSchemaVersion {
-                kind,
-                version,
-            } => write!(
-                f,
-                "unsupported {:?} execution schema version {}",
-                kind, version
-            ),
+            Self::UnsupportedSchemaVersion { kind, version } => {
+                write!(f, "unsupported {kind:?} execution schema version {version}")
+            }
 
             Self::EmptyCircuit => {
                 write!(f, "execution request contains an empty circuit")
@@ -1602,42 +1687,28 @@ impl fmt::Display for ExecutionError {
                 completed,
             } => write!(
                 f,
-                "completed shots {} exceed requested shots {}",
-                completed, requested
+                "completed shots {completed} exceed requested shots {requested}"
             ),
 
-            Self::RequestResponseMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::RequestResponseMismatch { expected, actual } => write!(
                 f,
-                "execution request/response mismatch: expected '{}', got '{}'",
-                expected, actual
+                "execution request/response mismatch: expected '{expected}', got '{actual}'"
             ),
 
-            Self::BackendResponseMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::BackendResponseMismatch { expected, actual } => write!(
                 f,
-                "execution backend mismatch: expected '{}', got '{}'",
-                expected, actual
+                "execution backend mismatch: expected '{expected}', got '{actual}'"
             ),
 
-            Self::RequestedShotMismatch {
-                expected,
-                actual,
-            } => write!(
+            Self::RequestedShotMismatch { expected, actual } => write!(
                 f,
-                "execution response shot mismatch: expected {}, got {}",
-                expected, actual
+                "execution response shot mismatch: expected {expected}, got {actual}"
             ),
 
             Self::UnsupportedCapability { capability } => {
                 write!(
                     f,
-                    "execution backend does not support capability '{}'",
-                    capability
+                    "execution backend does not support capability '{capability}'"
                 )
             }
 
@@ -1645,31 +1716,24 @@ impl fmt::Display for ExecutionError {
 
             Self::TimedOut { timeout, elapsed } => write!(
                 f,
-                "quantum execution timed out after {:?} (elapsed {:?})",
-                timeout, elapsed
+                "quantum execution timed out after {timeout:?} (elapsed {elapsed:?})"
             ),
 
-            Self::Unavailable { backend_id } => write!(
-                f,
-                "execution backend '{}' is unavailable",
-                backend_id
-            ),
+            Self::Unavailable { backend_id } => {
+                write!(f, "execution backend '{backend_id}' is unavailable")
+            }
 
             Self::BackendFailure {
                 backend_id,
                 message,
-            } => write!(
-                f,
-                "backend '{}' execution failed: {}",
-                backend_id, message
-            ),
+            } => write!(f, "backend '{backend_id}' execution failed: {message}"),
 
             Self::MalformedResponse { message } => {
-                write!(f, "malformed execution response: {}", message)
+                write!(f, "malformed execution response: {message}")
             }
 
             Self::InvalidProbability { value } => {
-                write!(f, "invalid execution probability {}", value)
+                write!(f, "invalid execution probability {value}")
             }
 
             Self::InvalidObservationCount => {
@@ -1689,7 +1753,95 @@ impl fmt::Display for ExecutionError {
             }
 
             Self::InvariantViolation { message } => {
-                write!(f, "execution invariant violation: {}", message)
+                write!(f, "execution invariant violation: {message}")
+            }
+
+            Self::InvalidResponseStatus { status } => {
+                write!(f, "execution response has non-final status {status:?}")
+            }
+
+            Self::PartialExecutionRejected => {
+                write!(f, "partial execution results are not accepted")
+            }
+
+            Self::CancellationRejected => {
+                write!(f, "cancelled execution results are not accepted")
+            }
+
+            Self::TimeoutRejected => {
+                write!(f, "timed-out execution results are not accepted")
+            }
+
+            Self::ProviderExecutionFailed => write!(f, "provider execution failed"),
+
+            Self::EmptyObservationSet => {
+                write!(f, "execution response contains no observations")
+            }
+
+            Self::UnsupportedMeasurementMode { mode } => {
+                write!(
+                    f,
+                    "execution backend does not support measurement mode {mode:?}"
+                )
+            }
+
+            Self::ResponseExecutionModeMismatch { expected, actual } => write!(
+                f,
+                "execution response mode mismatch: expected {expected:?}, got {actual:?}"
+            ),
+
+            Self::CompletedStatusWithIncompleteShots {
+                requested,
+                completed,
+            } => write!(
+                f,
+                "completed execution reports {completed} of {requested} shots"
+            ),
+
+            Self::PartialStatusWithCompleteShots {
+                requested,
+                completed,
+            } => write!(
+                f,
+                "partial execution reports {completed} of {requested} shots"
+            ),
+
+            Self::InvalidExecutionTiming => write!(f, "execution timing is inconsistent"),
+
+            Self::ObservationCountOverflow => {
+                write!(f, "execution observation counts overflowed")
+            }
+
+            Self::ObservationShotCountExceeded {
+                completed,
+                observed,
+            } => write!(
+                f,
+                "observations account for {observed} shots but only {completed} completed"
+            ),
+
+            Self::InvalidObservationProbability => {
+                write!(f, "execution observation has an invalid probability")
+            }
+
+            Self::InvalidObservationValue => {
+                write!(f, "execution observation has a non-finite value")
+            }
+
+            Self::InvalidObservationOccurrenceCount => {
+                write!(f, "execution observation has an invalid occurrence count")
+            }
+
+            Self::EmptySyndromeObservation => {
+                write!(f, "syndrome observation contains no syndrome data")
+            }
+
+            Self::InvalidSyndromeRounds => {
+                write!(f, "syndrome observation has an invalid round count")
+            }
+
+            Self::InvalidBackendNativeFormat => {
+                write!(f, "backend-native observation has an invalid format")
             }
         }
     }
@@ -1701,10 +1853,7 @@ impl std::error::Error for ExecutionError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    value: String,
-    field: &'static str,
-) -> Result<String, ExecutionError> {
+fn validate_identifier(value: String, field: &'static str) -> Result<String, ExecutionError> {
     if value.trim().is_empty() {
         return Err(ExecutionError::InvalidExecutorIdentifier { field });
     }
@@ -1712,9 +1861,7 @@ fn validate_identifier(
     Ok(value)
 }
 
-fn validate_metadata_key(
-    value: String,
-) -> Result<String, ExecutionError> {
+fn validate_metadata_key(value: String) -> Result<String, ExecutionError> {
     if value.trim().is_empty() {
         return Err(ExecutionError::InvalidMetadataKey);
     }
@@ -1722,9 +1869,7 @@ fn validate_metadata_key(
     Ok(value)
 }
 
-fn validate_metadata_value(
-    value: String,
-) -> Result<String, ExecutionError> {
+fn validate_metadata_value(value: String) -> Result<String, ExecutionError> {
     if value.contains('\0') {
         return Err(ExecutionError::InvalidMetadataValue);
     }
@@ -1732,9 +1877,7 @@ fn validate_metadata_value(
     Ok(value)
 }
 
-fn validate_metadata_map(
-    values: &BTreeMap<String, String>,
-) -> Result<(), ExecutionError> {
+fn validate_metadata_map(values: &BTreeMap<String, String>) -> Result<(), ExecutionError> {
     for (key, value) in values {
         validate_metadata_key(key.clone())?;
         validate_metadata_value(value.clone())?;
@@ -1753,7 +1896,7 @@ fn validate_metadata_map(
 /// considered a valid circuit object. Canonical IR validation remains the
 /// responsibility of `quantum::ir::validation`.
 #[inline]
-fn circuit_is_empty(_circuit: &Arc<QuantumCircuit>) -> bool {
+const fn circuit_is_empty(_circuit: &Arc<QuantumCircuit>) -> bool {
     false
 }
 
@@ -1762,16 +1905,13 @@ fn circuit_is_empty(_circuit: &Arc<QuantumCircuit>) -> bool {
 /// Counts and annealing observations expose explicit occurrence information.
 /// Probability/state observations do not necessarily encode a shot count, so
 /// those return `None` and the caller may use the request's declared count.
-fn infer_completed_shots(
-    observations: &[ExecutionObservation],
-) -> Option<usize> {
+fn infer_completed_shots(observations: &[ExecutionObservation]) -> Option<usize> {
     for observation in observations {
         match observation {
             ExecutionObservation::Counts(counts) => {
-                let total = counts.values().try_fold(
-                    0usize,
-                    |acc, value| acc.checked_add(*value),
-                );
+                let total = counts
+                    .values()
+                    .try_fold(0usize, |acc, value| acc.checked_add(*value));
 
                 if let Some(total) = total {
                     return Some(total);
@@ -1810,6 +1950,14 @@ fn infer_completed_shots(
 /// The function deliberately does not require the probabilities to sum exactly
 /// to one because floating-point serialization and backend rounding can make
 /// exact equality inappropriate. The tolerance is explicit.
+///
+/// # Errors
+///
+/// Returns an [`ExecutionError`] in these cases: provider returned malformed data; observation contains an invalid probability.
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 pub fn validate_probability_distribution(
     distribution: &BTreeMap<String, f64>,
 ) -> Result<(), ExecutionError> {
@@ -1822,10 +1970,7 @@ pub fn validate_probability_distribution(
     let mut sum = 0.0f64;
 
     for probability in distribution.values() {
-        if !probability.is_finite()
-            || *probability < 0.0
-            || *probability > 1.0
-        {
+        if !probability.is_finite() || *probability < 0.0 || *probability > 1.0 {
             return Err(ExecutionError::InvalidProbability {
                 value: *probability,
             });
@@ -1838,10 +1983,7 @@ pub fn validate_probability_distribution(
 
     if (sum - 1.0).abs() > NORMALIZATION_TOLERANCE {
         return Err(ExecutionError::MalformedResponse {
-            message: format!(
-                "probability distribution is not normalized: sum={}",
-                sum
-            ),
+            message: format!("probability distribution is not normalized: sum={sum}"),
         });
     }
 
@@ -1849,6 +1991,10 @@ pub fn validate_probability_distribution(
 }
 
 /// Validates a count distribution and returns the total number of observations.
+///
+/// # Errors
+///
+/// Returns an [`ExecutionError`] in these cases: provider returned malformed data; observation contains an invalid count.
 pub fn validate_count_distribution(
     distribution: &BTreeMap<String, usize>,
 ) -> Result<usize, ExecutionError> {
@@ -1873,14 +2019,21 @@ mod tests {
     use super::*;
 
     fn request() -> ExecutionRequest {
-        let request_id =
-            ExecutionRequestId::new("test-request-1").unwrap();
+        let request_id = ExecutionRequestId::new("test-request-1").unwrap();
 
-        let backend_id =
-            ExecutionBackendId::new("local-simulator").unwrap();
+        let backend_id = ExecutionBackendId::new("local-simulator").unwrap();
 
-        let circuit =
-            Arc::new(QuantumCircuit::default());
+        let circuit = Arc::new({
+            let mut circuit = QuantumCircuit::new(crate::quantum::ir::CircuitId::new(1), 1, 1)
+                .expect("test circuit");
+            circuit
+                .push(
+                    crate::quantum::ir::Gate::h(crate::quantum::ir::QubitId::new(0))
+                        .expect("H gate"),
+                )
+                .expect("H appends");
+            circuit
+        });
 
         ExecutionRequest::new(
             request_id,
@@ -1914,10 +2067,7 @@ mod tests {
 
     #[test]
     fn shot_count_rejects_zero() {
-        assert_eq!(
-            ShotCount::new(0),
-            Err(ExecutionError::InvalidShotCount)
-        );
+        assert_eq!(ShotCount::new(0), Err(ExecutionError::InvalidShotCount));
 
         assert_eq!(ShotCount::new(1).unwrap().get(), 1);
     }
@@ -1940,19 +2090,18 @@ mod tests {
         token.cancel();
 
         assert!(token.is_cancelled());
-        assert_eq!(
-            token.check(),
-            Err(ExecutionError::Cancelled)
-        );
+        assert_eq!(token.check(), Err(ExecutionError::Cancelled));
     }
 
     #[test]
+    #[allow(
+        clippy::field_reassign_with_default,
+        reason = "test sets one field on top of the defaults to show which setting matters"
+    )]
     fn sampled_requirements_require_measurement() {
-        let requirements =
-            ExecutionRequirements::sampled_circuit();
+        let requirements = ExecutionRequirements::sampled_circuit();
 
-        let mut capabilities =
-            ExecutionCapabilities::default();
+        let mut capabilities = ExecutionCapabilities::default();
 
         capabilities.measurement = true;
 
@@ -1962,11 +2111,9 @@ mod tests {
 
         assert_eq!(
             requirements.validate(&capabilities),
-            Err(
-                ExecutionError::UnsupportedCapability {
-                    capability: "measurement",
-                }
-            )
+            Err(ExecutionError::UnsupportedCapability {
+                capability: "measurement",
+            })
         );
     }
 
@@ -1977,10 +2124,7 @@ mod tests {
         distribution.insert("00".to_owned(), 0.5);
         distribution.insert("11".to_owned(), 0.5);
 
-        assert!(
-            validate_probability_distribution(&distribution)
-                .is_ok()
-        );
+        assert!(validate_probability_distribution(&distribution).is_ok());
     }
 
     #[test]
@@ -1991,9 +2135,7 @@ mod tests {
 
         assert_eq!(
             validate_probability_distribution(&distribution),
-            Err(ExecutionError::InvalidProbability {
-                value: 1.2
-            })
+            Err(ExecutionError::InvalidProbability { value: 1.2 })
         );
     }
 
@@ -2004,11 +2146,7 @@ mod tests {
         distribution.insert("00".to_owned(), 30);
         distribution.insert("11".to_owned(), 70);
 
-        assert_eq!(
-            validate_count_distribution(&distribution)
-                .unwrap(),
-            100
-        );
+        assert_eq!(validate_count_distribution(&distribution).unwrap(), 100);
     }
 
     #[test]
@@ -2018,32 +2156,17 @@ mod tests {
         let response = ExecutionResponse::completed(
             &request,
             vec![],
-            ExecutionTiming::completed(
-                Duration::from_millis(10),
-            ),
+            ExecutionTiming::completed(Duration::from_millis(10)),
         )
         .unwrap();
 
-        assert_eq!(
-            response.request_id,
-            request.request_id
-        );
+        assert_eq!(response.request_id, request.request_id);
 
-        assert_eq!(
-            response.backend_id,
-            request.backend_id
-        );
+        assert_eq!(response.backend_id, request.backend_id);
 
-        assert_eq!(
-            response.requested_shots,
-            request.shots.get()
-        );
+        assert_eq!(response.requested_shots, request.shots.get());
 
-        assert!(
-            response
-                .validate_against(&request)
-                .is_ok()
-        );
+        assert!(response.validate_against(&request).is_ok());
     }
 
     #[test]
@@ -2053,22 +2176,15 @@ mod tests {
         let mut response = ExecutionResponse::completed(
             &request,
             vec![],
-            ExecutionTiming::completed(
-                Duration::from_millis(10),
-            ),
+            ExecutionTiming::completed(Duration::from_millis(10)),
         )
         .unwrap();
 
-        response.request_id =
-            ExecutionRequestId::new("different").unwrap();
+        response.request_id = ExecutionRequestId::new("different").unwrap();
 
         assert!(matches!(
             response.validate_against(&request),
-            Err(
-                ExecutionError::RequestResponseMismatch {
-                    ..
-                }
-            )
+            Err(ExecutionError::RequestResponseMismatch { .. })
         ));
     }
 
@@ -2077,10 +2193,7 @@ mod tests {
         let token = CancellationToken::new();
 
         let guard = ExecutionGuard::start(
-            ExecutionTimeout::new(
-                Duration::from_secs(10),
-            )
-            .unwrap(),
+            ExecutionTimeout::new(Duration::from_secs(10)).unwrap(),
             token.clone(),
         );
 
@@ -2088,10 +2201,7 @@ mod tests {
 
         token.cancel();
 
-        assert_eq!(
-            guard.check(),
-            Err(ExecutionError::Cancelled)
-        );
+        assert_eq!(guard.check(), Err(ExecutionError::Cancelled));
     }
 
     #[test]
@@ -2108,36 +2218,25 @@ mod tests {
 
     #[test]
     fn execution_modes_distinguish_physical_and_simulated_targets() {
-        assert!(
-            ExecutionMode::Qpu.is_physical()
-        );
+        assert!(ExecutionMode::Qpu.is_physical());
 
-        assert!(
-            ExecutionMode::StateVectorSimulator
-                .is_simulator()
-        );
+        assert!(ExecutionMode::StateVectorSimulator.is_simulator());
 
-        assert!(
-            ExecutionMode::Sampler
-                .is_sampling_oriented()
-        );
+        assert!(ExecutionMode::Sampler.is_sampling_oriented());
     }
 
     #[test]
     fn executor_metadata_rejects_empty_identifiers() {
-        let backend =
-            ExecutionBackendId::new("sim").unwrap();
+        let backend = ExecutionBackendId::new("sim").unwrap();
 
-        assert!(
-            ExecutorMetadata::new(
-                "",
-                "Simulator",
-                "1.0",
-                backend,
-                ExecutionMode::StateVectorSimulator,
-                ExecutionCapabilities::default(),
-            )
-            .is_err()
-        );
+        assert!(ExecutorMetadata::new(
+            "",
+            "Simulator",
+            "1.0",
+            backend,
+            ExecutionMode::StateVectorSimulator,
+            ExecutionCapabilities::default(),
+        )
+        .is_err());
     }
 }

@@ -183,7 +183,7 @@
 //! This file must never import:
 //!
 //! - IBM SDKs;
-//! - IonQ SDKs;
+//! - `IonQ` SDKs;
 //! - Quantinuum SDKs;
 //! - Rigetti SDKs;
 //! - IQM SDKs;
@@ -192,7 +192,7 @@
 //! - AWS Braket SDKs;
 //! - Google/Cirq SDKs;
 //! - CUDA APIs;
-//! - ROCm APIs;
+//! - `ROCm` APIs;
 //! - Metal APIs;
 //! - vendor-specific device-pointer types.
 //!
@@ -255,17 +255,8 @@ use std::fmt;
 use std::time::Duration;
 
 use super::errors::MemoryError;
-use super::state::{
-    StateExecutionDomain,
-    StateRepresentationName,
-    StateStorageLocation,
-};
-use super::types::{
-    ByteCount,
-    MemoryId,
-    QubitCount,
-    StateId,
-};
+use super::state::{StateExecutionDomain, StateRepresentationName, StateStorageLocation};
+use super::types::{ByteCount, MemoryId, QubitCount, StateId};
 
 // =============================================================================
 // Public constants
@@ -327,16 +318,19 @@ pub struct MigrationId(u64);
 
 impl MigrationId {
     /// Creates a migration identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
 
     /// Returns whether the identifier is zero.
+    #[must_use]
     pub const fn is_zero(self) -> bool {
         self.0 == 0
     }
@@ -358,11 +352,13 @@ pub struct MigrationTransactionId(u64);
 
 impl MigrationTransactionId {
     /// Creates a transaction identifier.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self(value)
     }
 
     /// Returns the numeric identifier.
+    #[must_use]
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -405,6 +401,7 @@ pub enum MigrationKind {
 
 impl MigrationKind {
     /// Returns whether this kind can potentially change representation.
+    #[must_use]
     pub const fn changes_representation(self) -> bool {
         matches!(
             self,
@@ -416,6 +413,7 @@ impl MigrationKind {
     }
 
     /// Returns whether this kind can potentially change storage location.
+    #[must_use]
     pub const fn changes_storage(self) -> bool {
         matches!(
             self,
@@ -466,11 +464,13 @@ pub enum FidelityRequirement {
 
 impl FidelityRequirement {
     /// Returns whether a state comparison is required.
+    #[must_use]
     pub const fn requires_state_verification(self) -> bool {
         !matches!(self, Self::ExecutionOnly)
     }
 
     /// Returns whether approximation is explicitly allowed.
+    #[must_use]
     pub const fn allows_approximation(self) -> bool {
         matches!(self, Self::Approximate | Self::FidelityBounded)
     }
@@ -590,6 +590,10 @@ impl MigrationEndpoint {
     pub const MAX_BACKEND_ID_LENGTH: usize = 256;
 
     /// Creates a local endpoint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         qubit_count: QubitCount,
         representation: StateRepresentationName,
@@ -597,7 +601,9 @@ impl MigrationEndpoint {
         execution_domain: StateExecutionDomain,
     ) -> MigrationResult<Self> {
         if qubit_count.is_zero() {
-            return Err(invalid_argument("migration endpoint must contain at least one qubit"));
+            return Err(invalid_argument(
+                "migration endpoint must contain at least one qubit",
+            ));
         }
 
         if storage.is_external()
@@ -614,6 +620,14 @@ impl MigrationEndpoint {
             ));
         }
 
+        // A state that executes on a QPU lives in the provider's hardware; the
+        // host can never hold it directly.
+        if execution_domain == StateExecutionDomain::Qpu && !storage.is_external() {
+            return Err(invalid_argument(
+                "QPU-resident state requires provider-owned external storage",
+            ));
+        }
+
         Ok(Self {
             state_id: None,
             memory_id: None,
@@ -627,18 +641,24 @@ impl MigrationEndpoint {
     }
 
     /// Attaches a state identity.
-    pub fn with_state_id(mut self, state_id: StateId) -> Self {
+    #[must_use]
+    pub const fn with_state_id(mut self, state_id: StateId) -> Self {
         self.state_id = Some(state_id);
         self
     }
 
     /// Attaches a memory-resource identity.
-    pub fn with_memory_id(mut self, memory_id: MemoryId) -> Self {
+    #[must_use]
+    pub const fn with_memory_id(mut self, memory_id: MemoryId) -> Self {
         self.memory_id = Some(memory_id);
         self
     }
 
     /// Attaches a provider identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` fails.
     pub fn with_provider_id(mut self, provider_id: impl Into<String>) -> MigrationResult<Self> {
         let value = provider_id.into();
         validate_identifier(&value, Self::MAX_PROVIDER_ID_LENGTH, "provider")?;
@@ -647,6 +667,10 @@ impl MigrationEndpoint {
     }
 
     /// Attaches a backend/device identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` fails.
     pub fn with_backend_id(mut self, backend_id: impl Into<String>) -> MigrationResult<Self> {
         let value = backend_id.into();
         validate_identifier(&value, Self::MAX_BACKEND_ID_LENGTH, "backend")?;
@@ -655,56 +679,67 @@ impl MigrationEndpoint {
     }
 
     /// Returns the state identity.
+    #[must_use]
     pub const fn state_id(&self) -> Option<StateId> {
         self.state_id
     }
 
     /// Returns the memory identity.
+    #[must_use]
     pub const fn memory_id(&self) -> Option<MemoryId> {
         self.memory_id
     }
 
     /// Returns the qubit count.
+    #[must_use]
     pub const fn qubit_count(&self) -> QubitCount {
         self.qubit_count
     }
 
     /// Returns the representation.
-    pub fn representation(&self) -> &StateRepresentationName {
+    #[must_use]
+    pub const fn representation(&self) -> &StateRepresentationName {
         &self.representation
     }
 
     /// Returns the storage location.
+    #[must_use]
     pub const fn storage(&self) -> StateStorageLocation {
         self.storage
     }
 
     /// Returns the execution domain.
+    #[must_use]
     pub const fn execution_domain(&self) -> StateExecutionDomain {
         self.execution_domain
     }
 
     /// Returns the provider identifier, if present.
+    #[must_use]
     pub fn provider_id(&self) -> Option<&str> {
         self.provider_id.as_deref()
     }
 
     /// Returns the backend identifier, if present.
+    #[must_use]
     pub fn backend_id(&self) -> Option<&str> {
         self.backend_id.as_deref()
     }
 
     /// Returns whether this endpoint is provider-owned.
+    #[must_use]
     pub const fn is_provider_owned(&self) -> bool {
         self.storage.is_external()
     }
 
     /// Returns whether the endpoint is a physical-QPU endpoint.
+    #[must_use]
     pub const fn is_qpu(&self) -> bool {
         self.execution_domain.is_qpu()
     }
 
     /// Returns whether two endpoints represent the same abstract location.
+    #[must_use]
     pub fn same_location_as(&self, other: &Self) -> bool {
         self.storage == other.storage
             && self.execution_domain == other.execution_domain
@@ -713,6 +748,10 @@ impl MigrationEndpoint {
     }
 
     /// Validates endpoint consistency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(&self) -> MigrationResult<()> {
         if self.qubit_count.is_zero() {
             return Err(invalid_argument("migration endpoint has zero qubits"));
@@ -756,6 +795,7 @@ pub struct MigrationTolerance {
 
 impl MigrationTolerance {
     /// Creates a tolerance configuration.
+    #[must_use]
     pub const fn new(absolute: f64, relative: f64) -> Self {
         Self {
             absolute,
@@ -765,20 +805,23 @@ impl MigrationTolerance {
     }
 
     /// Creates the default tolerance.
+    #[must_use]
     pub const fn default_policy() -> Self {
-        Self::new(
-            DEFAULT_ABSOLUTE_TOLERANCE,
-            DEFAULT_RELATIVE_TOLERANCE,
-        )
+        Self::new(DEFAULT_ABSOLUTE_TOLERANCE, DEFAULT_RELATIVE_TOLERANCE)
     }
 
     /// Sets the minimum required fidelity.
+    #[must_use]
     pub const fn with_minimum_fidelity(mut self, fidelity: f64) -> Self {
         self.minimum_fidelity = Some(fidelity);
         self
     }
 
     /// Validates the tolerance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when validation finds a violated invariant.
     pub fn validate(self) -> MigrationResult<()> {
         if !self.absolute.is_finite()
             || !self.relative.is_finite()
@@ -829,6 +872,7 @@ pub struct MigrationResourceEstimate {
 
 impl MigrationResourceEstimate {
     /// Creates a zero resource estimate.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             temporary_bytes: ByteCount::ZERO,
@@ -842,6 +886,7 @@ impl MigrationResourceEstimate {
     }
 
     /// Returns the total persistent + temporary reservation.
+    #[must_use]
     pub const fn total_reserved(self) -> ByteCount {
         self.reservation_bytes
     }
@@ -853,6 +898,10 @@ impl MigrationResourceEstimate {
 
 /// Complete immutable migration request.
 #[derive(Debug, Clone)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct MigrationRequest {
     /// Stable logical migration identity.
     id: MigrationId,
@@ -905,6 +954,10 @@ pub struct MigrationRequest {
 
 impl MigrationRequest {
     /// Creates a migration request with safe defaults.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn new(
         id: MigrationId,
         source: MigrationEndpoint,
@@ -949,30 +1002,38 @@ impl MigrationRequest {
     }
 
     /// Sets fidelity semantics.
+    #[must_use]
     pub const fn with_fidelity(mut self, fidelity: FidelityRequirement) -> Self {
         self.fidelity = fidelity;
         self
     }
 
     /// Sets numerical tolerances.
+    #[must_use]
     pub const fn with_tolerance(mut self, tolerance: MigrationTolerance) -> Self {
         self.tolerance = tolerance;
         self
     }
 
     /// Sets source-retention policy.
+    #[must_use]
     pub const fn with_source_retention(mut self, retention: SourceRetention) -> Self {
         self.source_retention = retention;
         self
     }
 
     /// Sets path policy.
+    #[must_use]
     pub const fn with_path_policy(mut self, policy: PathPolicy) -> Self {
         self.path_policy = policy;
         self
     }
 
     /// Sets maximum path length.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the value is rejected.
     pub fn with_max_path_length(mut self, value: usize) -> MigrationResult<Self> {
         if value == 0 || value > DEFAULT_MAX_PATH_LENGTH {
             return Err(invalid_argument(
@@ -985,6 +1046,10 @@ impl MigrationRequest {
     }
 
     /// Sets maximum candidate paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the value is rejected.
     pub fn with_max_candidate_paths(mut self, value: usize) -> MigrationResult<Self> {
         if value == 0 || value > DEFAULT_MAX_CANDIDATE_PATHS {
             return Err(invalid_argument(
@@ -997,36 +1062,45 @@ impl MigrationRequest {
     }
 
     /// Enables/disables temporary storage.
+    #[must_use]
     pub const fn with_temporary_storage(mut self, enabled: bool) -> Self {
         self.allow_temporary_storage = enabled;
         self
     }
 
     /// Enables/disables provider/backend execution.
+    #[must_use]
     pub const fn with_backend_execution(mut self, enabled: bool) -> Self {
         self.allow_backend_execution = enabled;
         self
     }
 
     /// Enables/disables distributed migration.
+    #[must_use]
     pub const fn with_distributed(mut self, enabled: bool) -> Self {
         self.allow_distributed = enabled;
         self
     }
 
     /// Enables/disables accelerator/device migration.
+    #[must_use]
     pub const fn with_device(mut self, enabled: bool) -> Self {
         self.allow_device = enabled;
         self
     }
 
     /// Sets an optional deadline.
+    #[must_use]
     pub const fn with_deadline(mut self, deadline: Option<Duration>) -> Self {
         self.deadline = deadline;
         self
     }
 
     /// Sets a caller-visible label.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` fails.
     pub fn with_label(mut self, label: impl Into<String>) -> MigrationResult<Self> {
         let value = label.into();
 
@@ -1037,76 +1111,94 @@ impl MigrationRequest {
     }
 
     /// Returns the migration ID.
+    #[must_use]
     pub const fn id(&self) -> MigrationId {
         self.id
     }
 
     /// Returns the source endpoint.
-    pub fn source(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn source(&self) -> &MigrationEndpoint {
         &self.source
     }
 
     /// Returns the destination endpoint.
-    pub fn destination(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn destination(&self) -> &MigrationEndpoint {
         &self.destination
     }
 
     /// Returns the migration kind.
+    #[must_use]
     pub const fn kind(&self) -> MigrationKind {
         self.kind
     }
 
     /// Returns the fidelity requirement.
+    #[must_use]
     pub const fn fidelity(&self) -> FidelityRequirement {
         self.fidelity
     }
 
     /// Returns the numerical tolerance.
+    #[must_use]
     pub const fn tolerance(&self) -> MigrationTolerance {
         self.tolerance
     }
 
     /// Returns source-retention semantics.
+    #[must_use]
     pub const fn source_retention(&self) -> SourceRetention {
         self.source_retention
     }
 
     /// Returns path policy.
+    #[must_use]
     pub const fn path_policy(&self) -> PathPolicy {
         self.path_policy
     }
 
     /// Returns whether temporary storage is allowed.
+    #[must_use]
     pub const fn allows_temporary_storage(&self) -> bool {
         self.allow_temporary_storage
     }
 
     /// Returns whether backend execution is allowed.
+    #[must_use]
     pub const fn allows_backend_execution(&self) -> bool {
         self.allow_backend_execution
     }
 
     /// Returns whether distributed migration is allowed.
+    #[must_use]
     pub const fn allows_distributed(&self) -> bool {
         self.allow_distributed
     }
 
     /// Returns whether device migration is allowed.
+    #[must_use]
     pub const fn allows_device(&self) -> bool {
         self.allow_device
     }
 
     /// Returns the optional deadline.
+    #[must_use]
     pub const fn deadline(&self) -> Option<Duration> {
         self.deadline
     }
 
     /// Returns the optional label.
+    #[must_use]
     pub fn label(&self) -> Option<&str> {
         self.label.as_deref()
     }
 
     /// Validates the complete request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` fails.
     pub fn validate(&self) -> MigrationResult<()> {
         if self.id.is_zero() {
             return Err(invalid_argument("migration ID must be non-zero"));
@@ -1150,9 +1242,7 @@ impl MigrationRequest {
         if !self.allow_device
             && (self.source.storage().is_device() || self.destination.storage().is_device())
         {
-            return Err(invalid_argument(
-                "device migration is disabled by policy",
-            ));
+            return Err(invalid_argument("device migration is disabled by policy"));
         }
 
         if !self.allow_temporary_storage && self.path_policy != PathPolicy::DirectOnly {
@@ -1222,32 +1312,38 @@ impl MigrationCapabilities {
     pub const OPAQUE_STATE: u64 = 1 << 12;
 
     /// Creates an empty capability set.
-    pub const const fn empty() -> Self {
+    #[must_use]
+    pub const fn empty() -> Self {
         Self(0)
     }
 
     /// Creates a capability set from raw bits.
+    #[must_use]
     pub const fn from_bits(bits: u64) -> Self {
         Self(bits)
     }
 
     /// Returns raw bits.
+    #[must_use]
     pub const fn bits(self) -> u64 {
         self.0
     }
 
     /// Adds a capability.
+    #[must_use]
     pub const fn with(mut self, capability: u64) -> Self {
         self.0 |= capability;
         self
     }
 
     /// Tests a capability.
+    #[must_use]
     pub const fn contains(self, capability: u64) -> bool {
         self.0 & capability == capability
     }
 
     /// Returns whether all requested capabilities are present.
+    #[must_use]
     pub const fn contains_all(self, capabilities: u64) -> bool {
         self.contains(capabilities)
     }
@@ -1290,6 +1386,7 @@ pub struct MigrationCost {
 
 impl MigrationCost {
     /// Creates a zero cost.
+    #[must_use]
     pub const fn zero() -> Self {
         Self {
             value: 0,
@@ -1302,6 +1399,7 @@ impl MigrationCost {
     }
 
     /// Creates a simple scalar cost.
+    #[must_use]
     pub const fn new(value: u64) -> Self {
         Self {
             value,
@@ -1314,20 +1412,19 @@ impl MigrationCost {
     }
 
     /// Checked cost addition.
+    #[must_use]
     pub const fn checked_add(self, rhs: Self) -> Option<Self> {
-        let value = match self.value.checked_add(rhs.value) {
-            Some(value) => value,
-            None => return None,
+        let Some(value) = self.value.checked_add(rhs.value) else {
+            return None;
         };
 
-        let transferred_bytes = match self.transferred_bytes.checked_add(rhs.transferred_bytes) {
-            Some(value) => value,
-            None => return None,
+        let Some(transferred_bytes) = self.transferred_bytes.checked_add(rhs.transferred_bytes)
+        else {
+            return None;
         };
 
-        let temporary_bytes = match self.temporary_bytes.checked_add(rhs.temporary_bytes) {
-            Some(value) => value,
-            None => return None,
+        let Some(temporary_bytes) = self.temporary_bytes.checked_add(rhs.temporary_bytes) else {
+            return None;
         };
 
         Some(Self {
@@ -1378,30 +1475,44 @@ pub trait MigrationProvider: Send + Sync {
     fn capabilities(&self) -> MigrationCapabilities;
 
     /// Returns whether the provider can directly satisfy the request.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the migration fails.
     fn can_migrate(&self, request: &MigrationRequest) -> MigrationResult<bool>;
 
     /// Estimates the resources required by a direct migration.
-    fn estimate(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<MigrationResourceEstimate>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    fn estimate(&self, request: &MigrationRequest) -> MigrationResult<MigrationResourceEstimate>;
 
     /// Returns the relative cost of a direct migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn cost(&self, request: &MigrationRequest) -> MigrationResult<MigrationCost>;
 
     /// Prepares a migration.
     ///
     /// Implementations must reserve/prepare destination resources but must not
     /// make the destination authoritative yet.
-    fn prepare(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<Box<dyn PreparedMigration>>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    fn prepare(&self, request: &MigrationRequest) -> MigrationResult<Box<dyn PreparedMigration>>;
 
     /// Performs the actual transfer/conversion for a prepared migration.
     ///
     /// This may perform CPU, GPU, distributed, simulator, or provider-specific
     /// work. The provider must obey the request's fidelity policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn execute(
         &self,
         request: &MigrationRequest,
@@ -1412,6 +1523,10 @@ pub trait MigrationProvider: Send + Sync {
     ///
     /// For opaque QPU/backend resources this may mean provider-level
     /// compatibility/receipt verification rather than state-vector comparison.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when verification fails.
     fn verify(
         &self,
         request: &MigrationRequest,
@@ -1419,6 +1534,10 @@ pub trait MigrationProvider: Send + Sync {
     ) -> MigrationResult<MigrationVerification>;
 
     /// Commits the prepared destination as authoritative.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn commit(
         &self,
         request: &MigrationRequest,
@@ -1426,6 +1545,10 @@ pub trait MigrationProvider: Send + Sync {
     ) -> MigrationResult<MigrationCommit>;
 
     /// Rolls back an uncommitted migration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn rollback(
         &self,
         request: &MigrationRequest,
@@ -1436,6 +1559,10 @@ pub trait MigrationProvider: Send + Sync {
     ///
     /// The default implementation refuses cancellation rather than claiming
     /// it is safe.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
     fn cancel(
         &self,
         _request: &MigrationRequest,
@@ -1478,10 +1605,11 @@ pub enum MigrationVerification {
 
 impl MigrationVerification {
     /// Returns whether verification satisfies the supplied request.
-    pub fn satisfies(
-        self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the input violates this function's preconditions.
+    pub fn satisfies(self, request: &MigrationRequest) -> MigrationResult<()> {
         match request.fidelity() {
             FidelityRequirement::Exact => {
                 if matches!(self, Self::Exact) {
@@ -1512,10 +1640,7 @@ impl MigrationVerification {
             FidelityRequirement::FidelityBounded => match self {
                 Self::Exact | Self::NumericallyEquivalent { .. } => Ok(()),
                 Self::FidelitySatisfied { fidelity } => {
-                    let required = request
-                        .tolerance()
-                        .minimum_fidelity
-                        .unwrap_or(1.0);
+                    let required = request.tolerance().minimum_fidelity.unwrap_or(1.0);
 
                     if fidelity >= required {
                         Ok(())
@@ -1545,13 +1670,9 @@ impl MigrationVerification {
                 }
             }
 
-            FidelityRequirement::ExecutionOnly => {
-                if matches!(self, Self::ProviderVerified | Self::Skipped) {
-                    Ok(())
-                } else {
-                    Ok(())
-                }
-            }
+            // Successful execution is enough; any verification result is
+            // acceptable.
+            FidelityRequirement::ExecutionOnly => Ok(()),
         }
     }
 }
@@ -1584,6 +1705,10 @@ pub struct MigrationCommit {
 
 impl MigrationCommit {
     /// Creates a commit receipt.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when the arguments are invalid.
     pub fn new(
         migration_id: MigrationId,
         destination: MigrationEndpoint,
@@ -1615,31 +1740,37 @@ impl MigrationCommit {
     }
 
     /// Returns migration ID.
+    #[must_use]
     pub const fn migration_id(&self) -> MigrationId {
         self.migration_id
     }
 
     /// Returns destination.
-    pub fn destination(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn destination(&self) -> &MigrationEndpoint {
         &self.destination
     }
 
     /// Returns whether source was released.
+    #[must_use]
     pub const fn source_released(&self) -> bool {
         self.source_released
     }
 
     /// Returns whether destination is authoritative.
+    #[must_use]
     pub const fn destination_authoritative(&self) -> bool {
         self.destination_authoritative
     }
 
     /// Returns resource estimate.
+    #[must_use]
     pub const fn resource_estimate(&self) -> MigrationResourceEstimate {
         self.resource_estimate
     }
 
     /// Returns verification.
+    #[must_use]
     pub const fn verification(&self) -> MigrationVerification {
         self.verification
     }
@@ -1685,17 +1816,16 @@ pub enum MigrationStatus {
 
 impl MigrationStatus {
     /// Returns whether the migration is terminal.
+    #[must_use]
     pub const fn is_terminal(self) -> bool {
         matches!(
             self,
-            Self::Committed
-                | Self::RolledBack
-                | Self::Cancelled
-                | Self::Failed
+            Self::Committed | Self::RolledBack | Self::Cancelled | Self::Failed
         )
     }
 
     /// Returns whether the destination may be authoritative.
+    #[must_use]
     pub const fn destination_may_be_authoritative(self) -> bool {
         matches!(self, Self::Committed)
     }
@@ -1726,6 +1856,10 @@ pub struct MigrationStep {
 
 impl MigrationStep {
     /// Creates a migration step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate_identifier` or `validate` fails.
     pub fn new(
         provider_name: impl Into<String>,
         source: MigrationEndpoint,
@@ -1756,26 +1890,31 @@ impl MigrationStep {
     }
 
     /// Returns provider name.
+    #[must_use]
     pub fn provider_name(&self) -> &str {
         &self.provider_name
     }
 
     /// Returns source.
-    pub fn source(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn source(&self) -> &MigrationEndpoint {
         &self.source
     }
 
     /// Returns destination.
-    pub fn destination(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn destination(&self) -> &MigrationEndpoint {
         &self.destination
     }
 
     /// Returns cost.
+    #[must_use]
     pub const fn cost(&self) -> MigrationCost {
         self.cost
     }
 
     /// Returns resources.
+    #[must_use]
     pub const fn resources(&self) -> MigrationResourceEstimate {
         self.resources
     }
@@ -1801,6 +1940,10 @@ pub struct MigrationPlan {
 
 impl MigrationPlan {
     /// Creates a direct migration plan.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `can_migrate`, `cost` or `estimate` fails.
     pub fn direct(
         request: MigrationRequest,
         provider: &dyn MigrationProvider,
@@ -1828,6 +1971,10 @@ impl MigrationPlan {
     }
 
     /// Creates a plan from validated steps.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `validate_path` or `combine_resources` fails.
     pub fn from_steps(
         request: MigrationRequest,
         steps: Vec<MigrationStep>,
@@ -1874,27 +2021,32 @@ impl MigrationPlan {
     }
 
     /// Returns the original request.
-    pub fn request(&self) -> &MigrationRequest {
+    #[must_use]
+    pub const fn request(&self) -> &MigrationRequest {
         &self.request
     }
 
     /// Returns migration steps.
+    #[must_use]
     pub fn steps(&self) -> &[MigrationStep] {
         &self.steps
     }
 
     /// Returns aggregate cost.
+    #[must_use]
     pub const fn total_cost(&self) -> MigrationCost {
         self.total_cost
     }
 
     /// Returns aggregate resource estimate.
+    #[must_use]
     pub const fn total_resources(&self) -> MigrationResourceEstimate {
         self.total_resources
     }
 
     /// Returns whether this is a direct migration.
-    pub fn is_direct(&self) -> bool {
+    #[must_use]
+    pub const fn is_direct(&self) -> bool {
         self.steps.len() == 1
     }
 }
@@ -1952,41 +2104,49 @@ impl MigrationReceipt {
     }
 
     /// Returns migration ID.
+    #[must_use]
     pub const fn migration_id(&self) -> MigrationId {
         self.migration_id
     }
 
     /// Returns final status.
+    #[must_use]
     pub const fn status(&self) -> MigrationStatus {
         self.status
     }
 
     /// Returns final destination.
-    pub fn destination(&self) -> &MigrationEndpoint {
+    #[must_use]
+    pub const fn destination(&self) -> &MigrationEndpoint {
         &self.destination
     }
 
     /// Returns verification.
+    #[must_use]
     pub const fn verification(&self) -> MigrationVerification {
         self.verification
     }
 
     /// Returns resource estimate.
+    #[must_use]
     pub const fn resources(&self) -> MigrationResourceEstimate {
         self.resources
     }
 
     /// Returns aggregate cost.
+    #[must_use]
     pub const fn cost(&self) -> MigrationCost {
         self.cost
     }
 
     /// Returns whether the source remains available.
+    #[must_use]
     pub const fn source_retained(&self) -> bool {
         self.source_retained
     }
 
     /// Returns completed step count.
+    #[must_use]
     pub const fn completed_steps(&self) -> usize {
         self.completed_steps
     }
@@ -2013,15 +2173,17 @@ impl<'a> MigrationEngine<'a> {
     }
 
     /// Returns the registered provider count.
+    #[must_use]
     pub const fn provider_count(&self) -> usize {
         self.providers.len()
     }
 
     /// Finds a direct provider for a request.
-    pub fn find_direct_provider(
-        &self,
-        request: &MigrationRequest,
-    ) -> MigrationResult<usize> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate` or `can_migrate` fails.
+    pub fn find_direct_provider(&self, request: &MigrationRequest) -> MigrationResult<usize> {
         request.validate()?;
 
         let mut index = 0usize;
@@ -2046,10 +2208,11 @@ impl<'a> MigrationEngine<'a> {
     /// When several providers support the request, the provider with the
     /// lowest deterministic cost is selected. Ties are broken by provider
     /// name and then registration index.
-    pub fn plan_direct(
-        &self,
-        request: MigrationRequest,
-    ) -> MigrationResult<MigrationPlan> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `can_migrate` or `cost` fails.
+    pub fn plan_direct(&self, request: MigrationRequest) -> MigrationResult<MigrationPlan> {
         request.validate()?;
 
         let mut best: Option<(usize, MigrationCost)> = None;
@@ -2067,11 +2230,9 @@ impl<'a> MigrationEngine<'a> {
                     Some((best_index, best_cost)) => {
                         cost < best_cost
                             || (cost == best_cost
-                                && provider.name()
-                                    < self.providers[best_index].name())
+                                && provider.name() < self.providers[best_index].name())
                             || (cost == best_cost
-                                && provider.name()
-                                    == self.providers[best_index].name()
+                                && provider.name() == self.providers[best_index].name()
                                 && index < best_index)
                     }
                 };
@@ -2085,9 +2246,7 @@ impl<'a> MigrationEngine<'a> {
         }
 
         let (index, _) = best.ok_or_else(|| {
-            invalid_argument(
-                "no migration provider can satisfy the requested migration",
-            )
+            invalid_argument("no migration provider can satisfy the requested migration")
         })?;
 
         MigrationPlan::direct(request, self.providers[index])
@@ -2097,26 +2256,26 @@ impl<'a> MigrationEngine<'a> {
     ///
     /// The provider's destination is not considered authoritative until its
     /// `commit` operation succeeds.
-    pub fn execute_direct(
-        &self,
-        request: MigrationRequest,
-    ) -> MigrationResult<MigrationReceipt> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `plan_direct` fails.
+    pub fn execute_direct(&self, request: MigrationRequest) -> MigrationResult<MigrationReceipt> {
         let plan = self.plan_direct(request)?;
 
         self.execute_plan(&plan)
     }
 
     /// Executes an already validated migration plan.
-    pub fn execute_plan(
-        &self,
-        plan: &MigrationPlan,
-    ) -> MigrationResult<MigrationReceipt> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MemoryError`] when `validate`, `find`, `can_migrate` or `prepare` fails.
+    pub fn execute_plan(&self, plan: &MigrationPlan) -> MigrationResult<MigrationReceipt> {
         plan.request.validate()?;
 
         if plan.steps.is_empty() {
-            return Err(invalid_argument(
-                "cannot execute an empty migration plan",
-            ));
+            return Err(invalid_argument("cannot execute an empty migration plan"));
         }
 
         if plan.steps.len() != 1 {
@@ -2142,16 +2301,6 @@ impl<'a> MigrationEngine<'a> {
 
         let mut prepared = provider.prepare(plan.request())?;
 
-        let mut status = MigrationStatus::Prepared;
-
-        if status.is_terminal() {
-            return Err(invalid_argument(
-                "migration entered an invalid terminal state before execution",
-            ));
-        }
-
-        status = MigrationStatus::Executing;
-
         if let Err(error) = provider.execute(plan.request(), prepared.as_mut()) {
             let _ = provider.rollback(plan.request(), prepared);
             return Err(error);
@@ -2165,21 +2314,14 @@ impl<'a> MigrationEngine<'a> {
             }
         };
 
-        verification.satisfies(plan.request())?;
-
-        status = MigrationStatus::Verified;
-
-        if status != MigrationStatus::Verified {
+        // A verification that does not meet the request must release the
+        // prepared destination, exactly like a failed execution.
+        if let Err(error) = verification.satisfies(plan.request()) {
             let _ = provider.rollback(plan.request(), prepared);
-            return Err(invalid_argument(
-                "migration could not reach the verification state",
-            ));
+            return Err(error);
         }
 
-        let commit = match provider.commit(plan.request(), prepared) {
-            Ok(value) => value,
-            Err(error) => return Err(error),
-        };
+        let commit = provider.commit(plan.request(), prepared)?;
 
         let source_retained = !commit.source_released();
 
@@ -2196,14 +2338,9 @@ impl<'a> MigrationEngine<'a> {
 // Path validation
 // =============================================================================
 
-fn validate_path(
-    request: &MigrationRequest,
-    steps: &[MigrationStep],
-) -> MigrationResult<()> {
+fn validate_path(request: &MigrationRequest, steps: &[MigrationStep]) -> MigrationResult<()> {
     if steps.is_empty() {
-        return Err(invalid_argument(
-            "migration path cannot be empty",
-        ));
+        return Err(invalid_argument("migration path cannot be empty"));
     }
 
     if steps[0].source() != request.source() {
@@ -2286,11 +2423,7 @@ fn combine_resources(
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    value: &str,
-    max_length: usize,
-    kind: &str,
-) -> MigrationResult<()> {
+fn validate_identifier(value: &str, max_length: usize, kind: &str) -> MigrationResult<()> {
     if value.is_empty()
         || value.len() > max_length
         || value.trim() != value
@@ -2346,7 +2479,7 @@ mod tests {
     struct MockProvider;
 
     impl MigrationProvider for MockProvider {
-        fn name(&self) -> &str {
+        fn name(&self) -> &'static str {
             "test-provider"
         }
 
@@ -2358,15 +2491,10 @@ mod tests {
                 .with(MigrationCapabilities::TRANSACTIONAL_ROLLBACK)
         }
 
-        fn can_migrate(
-            &self,
-            request: &MigrationRequest,
-        ) -> MigrationResult<bool> {
+        fn can_migrate(&self, request: &MigrationRequest) -> MigrationResult<bool> {
             Ok(
-                request.source().representation()
-                    != request.destination().representation()
-                    || request.source().storage()
-                        != request.destination().storage(),
+                request.source().representation() != request.destination().representation()
+                    || request.source().storage() != request.destination().storage(),
             )
         }
 
@@ -2385,10 +2513,7 @@ mod tests {
             })
         }
 
-        fn cost(
-            &self,
-            _request: &MigrationRequest,
-        ) -> MigrationResult<MigrationCost> {
+        fn cost(&self, _request: &MigrationRequest) -> MigrationResult<MigrationCost> {
             Ok(MigrationCost::new(1))
         }
 
@@ -2510,8 +2635,7 @@ mod tests {
         .expect("valid request");
 
         let provider = MockProvider;
-        let plan =
-            MigrationPlan::direct(request, &provider).expect("plan must succeed");
+        let plan = MigrationPlan::direct(request, &provider).expect("plan must succeed");
 
         assert!(plan.is_direct());
         assert_eq!(plan.steps().len(), 1);

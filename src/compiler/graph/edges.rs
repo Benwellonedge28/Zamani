@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -69,12 +68,7 @@ use std::fmt;
 use serde::Deserialize;
 use serde::Serialize;
 
-use super::model::{
-    CompilationGraph,
-    CompilationGraphId,
-    CompilationGraphNodeId,
-    GraphModelError,
-};
+use super::model::{CompilationGraph, CompilationGraphId, CompilationGraphNodeId, GraphModelError};
 
 // ============================================================================
 // API VERSION
@@ -102,42 +96,25 @@ pub type GraphEdgesResult<T> = Result<T, GraphEdgesError>;
 #[non_exhaustive]
 pub enum GraphEdgesError {
     /// An identifier is empty or whitespace-only.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier contains prohibited control characters.
-    InvalidIdentifier {
-        field: &'static str,
-    },
+    InvalidIdentifier { field: &'static str },
 
     /// A graph edge identifier is duplicated.
-    DuplicateEdge {
-        edge_id: String,
-    },
+    DuplicateEdge { edge_id: String },
 
     /// The source node does not exist in the associated graph.
-    MissingSourceNode {
-        edge_id: String,
-        node_id: String,
-    },
+    MissingSourceNode { edge_id: String, node_id: String },
 
     /// The destination node does not exist in the associated graph.
-    MissingTargetNode {
-        edge_id: String,
-        node_id: String,
-    },
+    MissingTargetNode { edge_id: String, node_id: String },
 
     /// An edge set belongs to a different graph.
-    GraphIdentityMismatch {
-        expected: String,
-        actual: String,
-    },
+    GraphIdentityMismatch { expected: String, actual: String },
 
     /// An unsupported schema representation was supplied.
-    InvalidSchemaVersion {
-        version: u16,
-    },
+    InvalidSchemaVersion { version: u16 },
 
     /// The derived edge indexes are inconsistent.
     InvalidEdgeIndex,
@@ -158,64 +135,42 @@ pub enum GraphEdgesError {
     SizeOverflow,
 
     /// The edge collection is structurally invalid.
-    InvalidStructure {
-        description: String,
-    },
+    InvalidStructure { description: String },
 
     /// A graph-model validation error occurred.
-    GraphModel {
-        source: GraphModelError,
-    },
+    GraphModel { source: GraphModelError },
 }
 
 impl fmt::Display for GraphEdgesError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
                 write!(formatter, "{field} cannot be empty")
             }
 
             Self::InvalidIdentifier { field } => {
-                write!(
-                    formatter,
-                    "{field} contains prohibited control characters"
-                )
+                write!(formatter, "{field} contains prohibited control characters")
             }
 
             Self::DuplicateEdge { edge_id } => {
-                write!(
-                    formatter,
-                    "duplicate compilation graph edge: {edge_id}"
-                )
+                write!(formatter, "duplicate compilation graph edge: {edge_id}")
             }
 
-            Self::MissingSourceNode {
-                edge_id,
-                node_id,
-            } => {
+            Self::MissingSourceNode { edge_id, node_id } => {
                 write!(
                     formatter,
                     "edge {edge_id} references missing source node {node_id}"
                 )
             }
 
-            Self::MissingTargetNode {
-                edge_id,
-                node_id,
-            } => {
+            Self::MissingTargetNode { edge_id, node_id } => {
                 write!(
                     formatter,
                     "edge {edge_id} references missing target node {node_id}"
                 )
             }
 
-            Self::GraphIdentityMismatch {
-                expected,
-                actual,
-            } => {
+            Self::GraphIdentityMismatch { expected, actual } => {
                 write!(
                     formatter,
                     "edge-set graph identity mismatch: expected {expected}, got {actual}"
@@ -223,47 +178,30 @@ impl fmt::Display for GraphEdgesError {
             }
 
             Self::InvalidSchemaVersion { version } => {
-                write!(
-                    formatter,
-                    "invalid graph-edge schema version: {version}"
-                )
+                write!(formatter, "invalid graph-edge schema version: {version}")
             }
 
             Self::InvalidEdgeIndex => {
-                formatter.write_str(
-                    "compilation graph edge index is inconsistent"
-                )
+                formatter.write_str("compilation graph edge index is inconsistent")
             }
 
             Self::InvalidOutgoingIndex => {
-                formatter.write_str(
-                    "compilation graph outgoing adjacency index is inconsistent"
-                )
+                formatter.write_str("compilation graph outgoing adjacency index is inconsistent")
             }
 
             Self::InvalidIncomingIndex => {
-                formatter.write_str(
-                    "compilation graph incoming adjacency index is inconsistent"
-                )
+                formatter.write_str("compilation graph incoming adjacency index is inconsistent")
             }
 
             Self::InvalidMetadataKey => {
-                formatter.write_str(
-                    "compilation graph edge metadata contains an invalid key"
-                )
+                formatter.write_str("compilation graph edge metadata contains an invalid key")
             }
 
             Self::InvalidMetadataValue => {
-                formatter.write_str(
-                    "compilation graph edge metadata contains an invalid value"
-                )
+                formatter.write_str("compilation graph edge metadata contains an invalid value")
             }
 
-            Self::SizeOverflow => {
-                formatter.write_str(
-                    "compilation graph edge accounting overflow"
-                )
-            }
+            Self::SizeOverflow => formatter.write_str("compilation graph edge accounting overflow"),
 
             Self::InvalidStructure { description } => {
                 write!(
@@ -298,32 +236,21 @@ impl From<GraphModelError> for GraphEdgesError {
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_identifier(
-    value: &str,
-    field: &'static str,
-) -> GraphEdgesResult<()> {
+fn validate_identifier(value: &str, field: &'static str) -> GraphEdgesResult<()> {
     if value.trim().is_empty() {
-        return Err(GraphEdgesError::EmptyIdentifier {
-            field,
-        });
+        return Err(GraphEdgesError::EmptyIdentifier { field });
     }
 
     if value.chars().any(char::is_control) {
-        return Err(GraphEdgesError::InvalidIdentifier {
-            field,
-        });
+        return Err(GraphEdgesError::InvalidIdentifier { field });
     }
 
     Ok(())
 }
 
-fn validate_metadata(
-    metadata: &BTreeMap<String, String>,
-) -> GraphEdgesResult<()> {
+fn validate_metadata(metadata: &BTreeMap<String, String>) -> GraphEdgesResult<()> {
     for (key, value) in metadata {
-        if key.trim().is_empty()
-            || key.chars().any(char::is_control)
-        {
+        if key.trim().is_empty() || key.chars().any(char::is_control) {
             return Err(GraphEdgesError::InvalidMetadataKey);
         }
 
@@ -335,12 +262,8 @@ fn validate_metadata(
     Ok(())
 }
 
-fn checked_add(
-    left: u128,
-    right: u128,
-) -> GraphEdgesResult<u128> {
-    left.checked_add(right)
-        .ok_or(GraphEdgesError::SizeOverflow)
+fn checked_add(left: u128, right: u128) -> GraphEdgesResult<u128> {
+    left.checked_add(right).ok_or(GraphEdgesError::SizeOverflow)
 }
 
 // ============================================================================
@@ -362,17 +285,7 @@ fn checked_add(
 /// An edge identity is unique within its associated edge set.
 ///
 /// No arbitrary identifier-length ceiling is imposed.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct CompilationGraphEdgeId(String);
 
@@ -386,15 +299,10 @@ impl TryFrom<String> for CompilationGraphEdgeId {
 
 impl CompilationGraphEdgeId {
     /// Construct a validated edge identity.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> GraphEdgesResult<Self> {
+    pub fn new(value: impl Into<String>) -> GraphEdgesResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "compilation graph edge identity",
-        )?;
+        validate_identifier(&value, "compilation graph edge identity")?;
 
         Ok(Self(value))
     }
@@ -407,10 +315,7 @@ impl CompilationGraphEdgeId {
 }
 
 impl fmt::Display for CompilationGraphEdgeId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -449,17 +354,7 @@ impl fmt::Display for CompilationGraphEdgeId {
 /// without modifying this type.
 ///
 /// The meaning of a kind belongs to its authoritative consumer.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String")]
 pub struct CompilationGraphEdgeKind(String);
 
@@ -473,15 +368,10 @@ impl TryFrom<String> for CompilationGraphEdgeKind {
 
 impl CompilationGraphEdgeKind {
     /// Construct an extensible edge classification.
-    pub fn new(
-        value: impl Into<String>,
-    ) -> GraphEdgesResult<Self> {
+    pub fn new(value: impl Into<String>) -> GraphEdgesResult<Self> {
         let value = value.into();
 
-        validate_identifier(
-            &value,
-            "compilation graph edge kind",
-        )?;
+        validate_identifier(&value, "compilation graph edge kind")?;
 
         Ok(Self(value))
     }
@@ -494,10 +384,7 @@ impl CompilationGraphEdgeKind {
 }
 
 impl fmt::Display for CompilationGraphEdgeKind {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -524,14 +411,7 @@ impl fmt::Display for CompilationGraphEdgeKind {
 ///
 /// The relevant semantic verifier determines whether those relationships
 /// are valid for a particular graph use case.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CompilationGraphEdgeWire")]
 pub struct CompilationGraphEdge {
     id: CompilationGraphEdgeId,
@@ -556,9 +436,7 @@ struct CompilationGraphEdgeWire {
 impl TryFrom<CompilationGraphEdgeWire> for CompilationGraphEdge {
     type Error = GraphEdgesError;
 
-    fn try_from(
-        value: CompilationGraphEdgeWire,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: CompilationGraphEdgeWire) -> Result<Self, Self::Error> {
         Self::new(
             value.id,
             value.kind,
@@ -629,25 +507,13 @@ impl CompilationGraphEdge {
 
     /// Validate all edge-local invariants.
     pub fn validate(&self) -> GraphEdgesResult<()> {
-        validate_identifier(
-            self.id.as_str(),
-            "compilation graph edge identity",
-        )?;
+        validate_identifier(self.id.as_str(), "compilation graph edge identity")?;
 
-        validate_identifier(
-            self.kind.as_str(),
-            "compilation graph edge kind",
-        )?;
+        validate_identifier(self.kind.as_str(), "compilation graph edge kind")?;
 
-        validate_identifier(
-            self.source.as_str(),
-            "compilation graph edge source",
-        )?;
+        validate_identifier(self.source.as_str(), "compilation graph edge source")?;
 
-        validate_identifier(
-            self.target.as_str(),
-            "compilation graph edge target",
-        )?;
+        validate_identifier(self.target.as_str(), "compilation graph edge target")?;
 
         validate_metadata(&self.metadata)?;
 
@@ -657,36 +523,19 @@ impl CompilationGraphEdge {
     /// Estimate UTF-8 bytes used by edge-owned strings.
     ///
     /// This is an accounting estimate, not an exact heap-size measurement.
-    pub fn estimated_metadata_bytes(
-        &self,
-    ) -> GraphEdgesResult<u128> {
+    pub fn estimated_metadata_bytes(&self) -> GraphEdgesResult<u128> {
         let mut total = self.id.as_str().len() as u128;
 
-        total = checked_add(
-            total,
-            self.kind.as_str().len() as u128,
-        )?;
+        total = checked_add(total, self.kind.as_str().len() as u128)?;
 
-        total = checked_add(
-            total,
-            self.source.as_str().len() as u128,
-        )?;
+        total = checked_add(total, self.source.as_str().len() as u128)?;
 
-        total = checked_add(
-            total,
-            self.target.as_str().len() as u128,
-        )?;
+        total = checked_add(total, self.target.as_str().len() as u128)?;
 
         for (key, value) in &self.metadata {
-            total = checked_add(
-                total,
-                key.len() as u128,
-            )?;
+            total = checked_add(total, key.len() as u128)?;
 
-            total = checked_add(
-                total,
-                value.len() as u128,
-            )?;
+            total = checked_add(total, value.len() as u128)?;
         }
 
         Ok(total)
@@ -719,14 +568,7 @@ impl CompilationGraphEdge {
 /// The graph model remains the authoritative owner of nodes.
 ///
 /// This edge set does not copy graph nodes.
-#[derive(
-    Debug,
-    Clone,
-    PartialEq,
-    Eq,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "CompilationGraphEdgeSetWire")]
 pub struct CompilationGraphEdgeSet {
     graph_id: CompilationGraphId,
@@ -764,14 +606,10 @@ struct CompilationGraphEdgeSetWire {
     metadata: BTreeMap<String, String>,
 }
 
-impl TryFrom<CompilationGraphEdgeSetWire>
-    for CompilationGraphEdgeSet
-{
+impl TryFrom<CompilationGraphEdgeSetWire> for CompilationGraphEdgeSet {
     type Error = GraphEdgesError;
 
-    fn try_from(
-        value: CompilationGraphEdgeSetWire,
-    ) -> Result<Self, Self::Error> {
+    fn try_from(value: CompilationGraphEdgeSetWire) -> Result<Self, Self::Error> {
         Self::from_parts(
             value.graph_id,
             value.schema_version,
@@ -823,38 +661,25 @@ impl CompilationGraphEdgeSet {
         metadata: BTreeMap<String, String>,
     ) -> GraphEdgesResult<Self> {
         if schema_version == 0 {
-            return Err(
-                GraphEdgesError::InvalidSchemaVersion {
-                    version: schema_version,
-                },
-            );
+            return Err(GraphEdgesError::InvalidSchemaVersion {
+                version: schema_version,
+            });
         }
 
         validate_metadata(&metadata)?;
 
         let mut edge_index = BTreeMap::new();
-        let mut outgoing_index: BTreeMap<
-            CompilationGraphNodeId,
-            Vec<usize>,
-        > = BTreeMap::new();
+        let mut outgoing_index: BTreeMap<CompilationGraphNodeId, Vec<usize>> = BTreeMap::new();
 
-        let mut incoming_index: BTreeMap<
-            CompilationGraphNodeId,
-            Vec<usize>,
-        > = BTreeMap::new();
+        let mut incoming_index: BTreeMap<CompilationGraphNodeId, Vec<usize>> = BTreeMap::new();
 
         for (position, edge) in edges.iter().enumerate() {
             edge.validate()?;
 
-            if edge_index
-                .insert(edge.id.clone(), position)
-                .is_some()
-            {
-                return Err(
-                    GraphEdgesError::DuplicateEdge {
-                        edge_id: edge.id.to_string(),
-                    },
-                );
+            if edge_index.insert(edge.id.clone(), position).is_some() {
+                return Err(GraphEdgesError::DuplicateEdge {
+                    edge_id: edge.id.to_string(),
+                });
             }
 
             outgoing_index
@@ -925,28 +750,20 @@ impl CompilationGraphEdgeSet {
 
     /// Check whether an edge identity exists.
     #[must_use]
-    pub fn contains_edge(
-        &self,
-        id: &CompilationGraphEdgeId,
-    ) -> bool {
+    pub fn contains_edge(&self, id: &CompilationGraphEdgeId) -> bool {
         self.edge_index.contains_key(id)
     }
 
     /// Retrieve an edge by its identity.
     #[must_use]
-    pub fn edge(
-        &self,
-        id: &CompilationGraphEdgeId,
-    ) -> Option<&CompilationGraphEdge> {
+    pub fn edge(&self, id: &CompilationGraphEdgeId) -> Option<&CompilationGraphEdge> {
         let position = self.edge_index.get(id)?;
 
         self.edges.get(*position)
     }
 
     /// Return edge identities in canonical identifier order.
-    pub fn edge_ids_canonical_order(
-        &self,
-    ) -> impl Iterator<Item = &CompilationGraphEdgeId> {
+    pub fn edge_ids_canonical_order(&self) -> impl Iterator<Item = &CompilationGraphEdgeId> {
         self.edge_index.keys()
     }
 
@@ -988,32 +805,19 @@ impl CompilationGraphEdgeSet {
 
     /// Return the number of outgoing edges for a node.
     #[must_use]
-    pub fn outgoing_count(
-        &self,
-        node: &CompilationGraphNodeId,
-    ) -> usize {
-        self.outgoing_index
-            .get(node)
-            .map_or(0, Vec::len)
+    pub fn outgoing_count(&self, node: &CompilationGraphNodeId) -> usize {
+        self.outgoing_index.get(node).map_or(0, Vec::len)
     }
 
     /// Return the number of incoming edges for a node.
     #[must_use]
-    pub fn incoming_count(
-        &self,
-        node: &CompilationGraphNodeId,
-    ) -> usize {
-        self.incoming_index
-            .get(node)
-            .map_or(0, Vec::len)
+    pub fn incoming_count(&self, node: &CompilationGraphNodeId) -> usize {
+        self.incoming_index.get(node).map_or(0, Vec::len)
     }
 
     /// Return whether a node has outgoing edges.
     #[must_use]
-    pub fn has_outgoing_edges(
-        &self,
-        node: &CompilationGraphNodeId,
-    ) -> bool {
+    pub fn has_outgoing_edges(&self, node: &CompilationGraphNodeId) -> bool {
         self.outgoing_index
             .get(node)
             .is_some_and(|edges| !edges.is_empty())
@@ -1021,10 +825,7 @@ impl CompilationGraphEdgeSet {
 
     /// Return whether a node has incoming edges.
     #[must_use]
-    pub fn has_incoming_edges(
-        &self,
-        node: &CompilationGraphNodeId,
-    ) -> bool {
+    pub fn has_incoming_edges(&self, node: &CompilationGraphNodeId) -> bool {
         self.incoming_index
             .get(node)
             .is_some_and(|edges| !edges.is_empty())
@@ -1040,17 +841,12 @@ impl CompilationGraphEdgeSet {
     ///
     /// It does not establish endpoint existence.
     pub fn validate_structure(&self) -> GraphEdgesResult<()> {
-        validate_identifier(
-            self.graph_id.as_str(),
-            "compilation graph identity",
-        )?;
+        validate_identifier(self.graph_id.as_str(), "compilation graph identity")?;
 
         if self.schema_version == 0 {
-            return Err(
-                GraphEdgesError::InvalidSchemaVersion {
-                    version: self.schema_version,
-                },
-            );
+            return Err(GraphEdgesError::InvalidSchemaVersion {
+                version: self.schema_version,
+            });
         }
 
         validate_metadata(&self.metadata)?;
@@ -1059,15 +855,9 @@ impl CompilationGraphEdgeSet {
             return Err(GraphEdgesError::InvalidEdgeIndex);
         }
 
-        let mut expected_outgoing: BTreeMap<
-            CompilationGraphNodeId,
-            Vec<usize>,
-        > = BTreeMap::new();
+        let mut expected_outgoing: BTreeMap<CompilationGraphNodeId, Vec<usize>> = BTreeMap::new();
 
-        let mut expected_incoming: BTreeMap<
-            CompilationGraphNodeId,
-            Vec<usize>,
-        > = BTreeMap::new();
+        let mut expected_incoming: BTreeMap<CompilationGraphNodeId, Vec<usize>> = BTreeMap::new();
 
         for (position, edge) in self.edges.iter().enumerate() {
             edge.validate()?;
@@ -1112,39 +902,30 @@ impl CompilationGraphEdgeSet {
     /// - Target-node existence.
     ///
     /// It does not check semantic relationship legality.
-    pub fn validate_against(
-        &self,
-        graph: &CompilationGraph,
-    ) -> GraphEdgesResult<()> {
+    pub fn validate_against(&self, graph: &CompilationGraph) -> GraphEdgesResult<()> {
         graph.validate()?;
         self.validate_structure()?;
 
         if self.graph_id != *graph.id() {
-            return Err(
-                GraphEdgesError::GraphIdentityMismatch {
-                    expected: graph.id().to_string(),
-                    actual: self.graph_id.to_string(),
-                },
-            );
+            return Err(GraphEdgesError::GraphIdentityMismatch {
+                expected: graph.id().to_string(),
+                actual: self.graph_id.to_string(),
+            });
         }
 
         for edge in &self.edges {
             if !graph.contains_node(&edge.source) {
-                return Err(
-                    GraphEdgesError::MissingSourceNode {
-                        edge_id: edge.id.to_string(),
-                        node_id: edge.source.to_string(),
-                    },
-                );
+                return Err(GraphEdgesError::MissingSourceNode {
+                    edge_id: edge.id.to_string(),
+                    node_id: edge.source.to_string(),
+                });
             }
 
             if !graph.contains_node(&edge.target) {
-                return Err(
-                    GraphEdgesError::MissingTargetNode {
-                        edge_id: edge.id.to_string(),
-                        node_id: edge.target.to_string(),
-                    },
-                );
+                return Err(GraphEdgesError::MissingTargetNode {
+                    edge_id: edge.id.to_string(),
+                    node_id: edge.target.to_string(),
+                });
             }
         }
 
@@ -1162,28 +943,17 @@ impl CompilationGraphEdgeSet {
     /// pointers and index structures.
     ///
     /// It is not an exact heap-size measurement.
-    pub fn estimated_metadata_bytes(
-        &self,
-    ) -> GraphEdgesResult<u128> {
+    pub fn estimated_metadata_bytes(&self) -> GraphEdgesResult<u128> {
         let mut total = self.graph_id.as_str().len() as u128;
 
         for edge in &self.edges {
-            total = checked_add(
-                total,
-                edge.estimated_metadata_bytes()?,
-            )?;
+            total = checked_add(total, edge.estimated_metadata_bytes()?)?;
         }
 
         for (key, value) in &self.metadata {
-            total = checked_add(
-                total,
-                key.len() as u128,
-            )?;
+            total = checked_add(total, key.len() as u128)?;
 
-            total = checked_add(
-                total,
-                value.len() as u128,
-            )?;
+            total = checked_add(total, value.len() as u128)?;
         }
 
         Ok(total)
@@ -1201,21 +971,14 @@ mod tests {
     use std::collections::BTreeMap;
 
     use crate::compiler::graph::model::{
-        CanonicalEntityRef,
-        CompilationGraphNode,
-        CompilationGraphNodeKind,
+        CanonicalEntityRef, CompilationGraphNode, CompilationGraphNodeKind,
     };
 
     fn graph() -> CompilationGraph {
-        let nodes = vec![
-            node("a"),
-            node("b"),
-            node("c"),
-        ];
+        let nodes = vec![node("a"), node("b"), node("c")];
 
         CompilationGraph::new(
-            CompilationGraphId::new("test.graph")
-                .expect("valid graph identity"),
+            CompilationGraphId::new("test.graph").expect("valid graph identity"),
             nodes,
             BTreeMap::new(),
         )
@@ -1224,59 +987,36 @@ mod tests {
 
     fn node(id: &str) -> CompilationGraphNode {
         CompilationGraphNode::new(
-            CompilationGraphNodeId::new(id)
-                .expect("valid node identity"),
-            CompilationGraphNodeKind::new(
-                "compiler.test.node",
-            )
-            .expect("valid node kind"),
-            CanonicalEntityRef::new(
-                "compiler.test",
-                "node",
-                id,
-            )
-            .expect("valid entity reference"),
+            CompilationGraphNodeId::new(id).expect("valid node identity"),
+            CompilationGraphNodeKind::new("compiler.test.node").expect("valid node kind"),
+            CanonicalEntityRef::new("compiler.test", "node", id).expect("valid entity reference"),
             None,
             BTreeMap::new(),
         )
         .expect("valid node")
     }
 
-    fn edge(
-        id: &str,
-        kind: &str,
-        source: &str,
-        target: &str,
-    ) -> CompilationGraphEdge {
+    fn edge(id: &str, kind: &str, source: &str, target: &str) -> CompilationGraphEdge {
         CompilationGraphEdge::new(
-            CompilationGraphEdgeId::new(id)
-                .expect("valid edge identity"),
-            CompilationGraphEdgeKind::new(kind)
-                .expect("valid edge kind"),
-            CompilationGraphNodeId::new(source)
-                .expect("valid source"),
-            CompilationGraphNodeId::new(target)
-                .expect("valid target"),
+            CompilationGraphEdgeId::new(id).expect("valid edge identity"),
+            CompilationGraphEdgeKind::new(kind).expect("valid edge kind"),
+            CompilationGraphNodeId::new(source).expect("valid source"),
+            CompilationGraphNodeId::new(target).expect("valid target"),
             BTreeMap::new(),
         )
         .expect("valid edge")
     }
 
     fn node_id(value: &str) -> CompilationGraphNodeId {
-        CompilationGraphNodeId::new(value)
-            .expect("valid node identity")
+        CompilationGraphNodeId::new(value).expect("valid node identity")
     }
 
     #[test]
     fn empty_edge_set_is_valid() {
         let graph = graph();
 
-        let edges = CompilationGraphEdgeSet::new(
-            &graph,
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .expect("empty edge set is valid");
+        let edges = CompilationGraphEdgeSet::new(&graph, Vec::new(), BTreeMap::new())
+            .expect("empty edge set is valid");
 
         assert!(edges.is_empty());
         assert_eq!(edges.edge_count(), 0);
@@ -1289,21 +1029,14 @@ mod tests {
 
         let edges = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.a.b",
-                "dependency.data",
-                "a",
-                "b",
-            )],
+            vec![edge("edge.a.b", "dependency.data", "a", "b")],
             BTreeMap::new(),
         )
         .expect("valid edge set");
 
-        let outgoing: Vec<_> =
-            edges.outgoing_edges(&node_id("a")).collect();
+        let outgoing: Vec<_> = edges.outgoing_edges(&node_id("a")).collect();
 
-        let incoming: Vec<_> =
-            edges.incoming_edges(&node_id("b")).collect();
+        let incoming: Vec<_> = edges.incoming_edges(&node_id("b")).collect();
 
         assert_eq!(outgoing.len(), 1);
         assert_eq!(incoming.len(), 1);
@@ -1354,12 +1087,7 @@ mod tests {
 
         let edges = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.self",
-                "dependency.feedback",
-                "a",
-                "a",
-            )],
+            vec![edge("edge.self", "dependency.feedback", "a", "a")],
             BTreeMap::new(),
         )
         .expect("self-reference is structurally valid");
@@ -1382,10 +1110,7 @@ mod tests {
             BTreeMap::new(),
         );
 
-        assert!(matches!(
-            result,
-            Err(GraphEdgesError::DuplicateEdge { .. })
-        ));
+        assert!(matches!(result, Err(GraphEdgesError::DuplicateEdge { .. })));
     }
 
     #[test]
@@ -1394,12 +1119,7 @@ mod tests {
 
         let result = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.invalid",
-                "dependency.data",
-                "missing",
-                "b",
-            )],
+            vec![edge("edge.invalid", "dependency.data", "missing", "b")],
             BTreeMap::new(),
         );
 
@@ -1415,12 +1135,7 @@ mod tests {
 
         let result = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.invalid",
-                "dependency.data",
-                "a",
-                "missing",
-            )],
+            vec![edge("edge.invalid", "dependency.data", "a", "missing")],
             BTreeMap::new(),
         );
 
@@ -1435,8 +1150,7 @@ mod tests {
         let graph = graph();
 
         let other_graph = CompilationGraph::new(
-            CompilationGraphId::new("another.graph")
-                .expect("valid identity"),
+            CompilationGraphId::new("another.graph").expect("valid identity"),
             Vec::new(),
             BTreeMap::new(),
         )
@@ -1444,12 +1158,7 @@ mod tests {
 
         let edge_set = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.a.b",
-                "dependency.data",
-                "a",
-                "b",
-            )],
+            vec![edge("edge.a.b", "dependency.data", "a", "b")],
             BTreeMap::new(),
         )
         .expect("valid edge set");
@@ -1480,45 +1189,27 @@ mod tests {
             .map(|edge| edge.id().as_str())
             .collect();
 
-        assert_eq!(
-            ids,
-            vec!["first", "second", "third"]
-        );
+        assert_eq!(ids, vec!["first", "second", "third"]);
     }
 
     #[test]
     fn unknown_node_has_no_adjacency() {
         let graph = graph();
 
-        let edge_set = CompilationGraphEdgeSet::new(
-            &graph,
-            Vec::new(),
-            BTreeMap::new(),
-        )
-        .expect("valid edge set");
+        let edge_set = CompilationGraphEdgeSet::new(&graph, Vec::new(), BTreeMap::new())
+            .expect("valid edge set");
 
-        assert_eq!(
-            edge_set.outgoing_count(&node_id("unknown")),
-            0
-        );
+        assert_eq!(edge_set.outgoing_count(&node_id("unknown")), 0);
 
-        assert_eq!(
-            edge_set.incoming_count(&node_id("unknown")),
-            0
-        );
+        assert_eq!(edge_set.incoming_count(&node_id("unknown")), 0);
     }
 
     #[test]
     fn edge_kind_is_open_world() {
-        let kind = CompilationGraphEdgeKind::new(
-            "third_party.custom.relationship",
-        )
-        .expect("custom relationship must be accepted");
+        let kind = CompilationGraphEdgeKind::new("third_party.custom.relationship")
+            .expect("custom relationship must be accepted");
 
-        assert_eq!(
-            kind.as_str(),
-            "third_party.custom.relationship"
-        );
+        assert_eq!(kind.as_str(), "third_party.custom.relationship");
     }
 
     #[test]
@@ -1534,25 +1225,17 @@ mod tests {
     #[test]
     fn metadata_control_characters_are_rejected() {
         let mut metadata = BTreeMap::new();
-        metadata.insert(
-            "description".to_string(),
-            "invalid\nvalue".to_string(),
-        );
+        metadata.insert("description".to_string(), "invalid\nvalue".to_string());
 
         let result = CompilationGraphEdge::new(
-            CompilationGraphEdgeId::new("edge")
-                .expect("valid identity"),
-            CompilationGraphEdgeKind::new("dependency.data")
-                .expect("valid kind"),
+            CompilationGraphEdgeId::new("edge").expect("valid identity"),
+            CompilationGraphEdgeKind::new("dependency.data").expect("valid kind"),
             node_id("a"),
             node_id("b"),
             metadata,
         );
 
-        assert!(matches!(
-            result,
-            Err(GraphEdgesError::InvalidMetadataValue)
-        ));
+        assert!(matches!(result, Err(GraphEdgesError::InvalidMetadataValue)));
     }
 
     #[test]
@@ -1561,31 +1244,21 @@ mod tests {
 
         let original = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.a.b",
-                "dependency.data",
-                "a",
-                "b",
-            )],
+            vec![edge("edge.a.b", "dependency.data", "a", "b")],
             BTreeMap::new(),
         )
         .expect("valid edge set");
 
-        let encoded = serde_json::to_string(&original)
-            .expect("serialization succeeds");
+        let encoded = serde_json::to_string(&original).expect("serialization succeeds");
 
         let decoded: CompilationGraphEdgeSet =
-            serde_json::from_str(&encoded)
-                .expect("validated deserialization succeeds");
+            serde_json::from_str(&encoded).expect("validated deserialization succeeds");
 
         assert_eq!(decoded.edges(), original.edges());
 
         assert!(decoded.validate_against(&graph).is_ok());
 
-        assert_eq!(
-            decoded.outgoing_count(&node_id("a")),
-            1
-        );
+        assert_eq!(decoded.outgoing_count(&node_id("a")), 1);
     }
 
     #[test]
@@ -1594,18 +1267,11 @@ mod tests {
 
         let edge_set = CompilationGraphEdgeSet::new(
             &graph,
-            vec![edge(
-                "edge.a.b",
-                "dependency.data",
-                "a",
-                "b",
-            )],
+            vec![edge("edge.a.b", "dependency.data", "a", "b")],
             BTreeMap::new(),
         )
         .expect("valid edge set");
 
-        assert!(
-            edge_set.estimated_metadata_bytes().unwrap() > 0
-        );
+        assert!(edge_set.estimated_metadata_bytes().unwrap() > 0);
     }
 }

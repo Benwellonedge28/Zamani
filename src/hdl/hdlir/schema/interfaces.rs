@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -161,16 +160,14 @@ impl InterfaceContract {
 
         for rule in rules {
             match &rule {
-                InterfaceRule::RequiresAttribute(name)
-                | InterfaceRule::ForbidsAttribute(name) => {
+                InterfaceRule::RequiresAttribute(name) | InterfaceRule::ForbidsAttribute(name) => {
                     validate_local_name("interface.attribute", name)?;
                 }
-                InterfaceRule::RequiresRegion(name)
-                | InterfaceRule::ForbidsRegion(name) => {
+                InterfaceRule::RequiresRegion(name) | InterfaceRule::ForbidsRegion(name) => {
                     validate_local_name("interface.region", name)?;
                 }
-                InterfaceRule::RequiresVerifier(_) => {}
-                InterfaceRule::RequiresEffect(_)
+                InterfaceRule::RequiresVerifier(_)
+                | InterfaceRule::RequiresEffect(_)
                 | InterfaceRule::ForbidsEffect(_)
                 | InterfaceRule::RequiresAtLeastOneResult
                 | InterfaceRule::RequiresNoResults
@@ -191,19 +188,19 @@ impl InterfaceContract {
 
     /// Return the canonical registered interface definition.
     #[must_use]
-    pub fn definition(&self) -> &InterfaceDefinition {
+    pub const fn definition(&self) -> &InterfaceDefinition {
         &self.definition
     }
 
     /// Return the interface's qualified name.
     #[must_use]
-    pub fn name(&self) -> &QualifiedName {
+    pub const fn name(&self) -> &QualifiedName {
         self.definition.name()
     }
 
     /// Return the interface rules in deterministic order.
     #[must_use]
-    pub fn rules(&self) -> &BTreeSet<InterfaceRule> {
+    pub const fn rules(&self) -> &BTreeSet<InterfaceRule> {
         &self.rules
     }
 
@@ -221,10 +218,7 @@ impl InterfaceContract {
     ///
     /// Returns a structured HDLIR error if the operation does not declare this
     /// interface or violates any interface rule.
-    pub fn validate_operation(
-        &self,
-        operation: &OperationContract,
-    ) -> HdlirResult<()> {
+    pub fn validate_operation(&self, operation: &OperationContract) -> HdlirResult<()> {
         let definition = operation.definition();
 
         if !definition.interfaces().contains(self.name()) {
@@ -253,88 +247,72 @@ impl InterfaceContract {
         let definition = operation.definition();
 
         let violation = match rule {
-            InterfaceRule::RequiresEffect(effect) => {
-                (!operation.effects().contains(effect))
-                    .then(|| format!("requires effect `{effect:?}`"))
-            }
+            InterfaceRule::RequiresEffect(effect) => (!operation.effects().contains(effect))
+                .then(|| format!("requires effect `{effect:?}`")),
 
-            InterfaceRule::ForbidsEffect(effect) => {
-                operation
-                    .effects()
-                    .contains(effect)
-                    .then(|| format!("forbids effect `{effect:?}`"))
-            }
+            InterfaceRule::ForbidsEffect(effect) => operation
+                .effects()
+                .contains(effect)
+                .then(|| format!("forbids effect `{effect:?}`")),
 
-            InterfaceRule::RequiresAttribute(name) => {
-                operation
-                    .attribute(name)
-                    .is_none()
-                    .then(|| format!("requires attribute `{name}`"))
-            }
+            InterfaceRule::RequiresAttribute(name) => operation
+                .attribute(name)
+                .is_none()
+                .then(|| format!("requires attribute `{name}`")),
 
-            InterfaceRule::ForbidsAttribute(name) => {
-                operation
-                    .attribute(name)
-                    .is_some()
-                    .then(|| format!("forbids attribute `{name}`"))
-            }
+            InterfaceRule::ForbidsAttribute(name) => operation
+                .attribute(name)
+                .is_some()
+                .then(|| format!("forbids attribute `{name}`")),
 
-            InterfaceRule::RequiresRegion(name) => {
-                (!operation.regions().iter().any(|region| region.label() == name))
-                    .then(|| format!("requires region `{name}`"))
-            }
+            InterfaceRule::RequiresRegion(name) => (!operation
+                .regions()
+                .iter()
+                .any(|region| region.label() == name))
+            .then(|| format!("requires region `{name}`")),
 
-            InterfaceRule::ForbidsRegion(name) => {
-                operation
-                    .regions()
-                    .iter()
-                    .any(|region| region.label() == name)
-                    .then(|| format!("forbids region `{name}`"))
-            }
+            InterfaceRule::ForbidsRegion(name) => operation
+                .regions()
+                .iter()
+                .any(|region| region.label() == name)
+                .then(|| format!("forbids region `{name}`")),
 
-            InterfaceRule::RequiresAtLeastOneResult => {
-                (definition.signature().results().min() == 0)
-                    .then(|| "requires at least one result".to_owned())
-            }
+            InterfaceRule::RequiresAtLeastOneResult => (definition.signature().results().min()
+                == 0)
+                .then(|| "requires at least one result".to_owned()),
 
-            InterfaceRule::RequiresNoResults => {
-                (definition.signature().results().max() != Some(0))
-                    .then(|| "requires an operation with zero results".to_owned())
-            }
+            InterfaceRule::RequiresNoResults => (definition.signature().results().max() != Some(0))
+                .then(|| "requires an operation with zero results".to_owned()),
 
             InterfaceRule::RequiresFixedOperandCount(count) => {
                 let arity = definition.signature().operands();
-                (arity.min() != *count || arity.max() != Some(*count))
-                    .then(|| {
-                        format!(
-                            "requires a fixed operand count of {count}, but the declared \
+                (arity.min() != *count || arity.max() != Some(*count)).then(|| {
+                    format!(
+                        "requires a fixed operand count of {count}, but the declared \
                              range is {}..{}",
-                            arity.min(),
-                            display_optional_max(arity.max())
-                        )
-                    })
+                        arity.min(),
+                        display_optional_max(arity.max())
+                    )
+                })
             }
 
             InterfaceRule::RequiresFixedResultCount(count) => {
                 let arity = definition.signature().results();
-                (arity.min() != *count || arity.max() != Some(*count))
-                    .then(|| {
-                        format!(
-                            "requires a fixed result count of {count}, but the declared \
+                (arity.min() != *count || arity.max() != Some(*count)).then(|| {
+                    format!(
+                        "requires a fixed result count of {count}, but the declared \
                              range is {}..{}",
-                            arity.min(),
-                            display_optional_max(arity.max())
-                        )
-                    })
+                        arity.min(),
+                        display_optional_max(arity.max())
+                    )
+                })
             }
 
-            InterfaceRule::RequiresVerifier(name) => {
-                (!operation
-                    .verifiers()
-                    .iter()
-                    .any(|verifier| verifier.name() == name && verifier.required()))
-                .then(|| format!("requires verifier `{name}` to be declared as required"))
-            }
+            InterfaceRule::RequiresVerifier(name) => (!operation
+                .verifiers()
+                .iter()
+                .any(|verifier| verifier.name() == name && verifier.required()))
+            .then(|| format!("requires verifier `{name}` to be declared as required")),
         };
 
         if let Some(reason) = violation {
@@ -357,18 +335,12 @@ fn validate_local_name(field: &'static str, name: &str) -> HdlirResult<()> {
     let mut bytes = name.bytes();
 
     let Some(first) = bytes.next() else {
-        return Err(HdlirError::invalid_input(
-            field,
-            "name must not be empty",
-        ));
+        return Err(HdlirError::invalid_input(field, "name must not be empty"));
     };
 
     if !(first.is_ascii_lowercase() || first == b'_')
         || !bytes.all(|byte| {
-            byte.is_ascii_lowercase()
-                || byte.is_ascii_digit()
-                || byte == b'_'
-                || byte == b'-'
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_' || byte == b'-'
         })
     {
         return Err(HdlirError::invalid_input(
@@ -421,15 +393,12 @@ fn validate_rule_conflicts(rules: &BTreeSet<InterfaceRule>) -> HdlirResult<()> {
             }
 
             InterfaceRule::RequiresFixedOperandCount(count) => {
-                *count > 0
-                    && rules.contains(&InterfaceRule::RequiresFixedOperandCount(0))
+                *count > 0 && rules.contains(&InterfaceRule::RequiresFixedOperandCount(0))
             }
 
             InterfaceRule::RequiresFixedResultCount(count) => {
-                (*count > 0
-                    && rules.contains(&InterfaceRule::RequiresFixedResultCount(0)))
-                    || (*count == 0
-                        && rules.contains(&InterfaceRule::RequiresAtLeastOneResult))
+                (*count > 0 && rules.contains(&InterfaceRule::RequiresFixedResultCount(0)))
+                    || (*count == 0 && rules.contains(&InterfaceRule::RequiresAtLeastOneResult))
             }
 
             InterfaceRule::RequiresVerifier(_) => false,
@@ -487,7 +456,7 @@ mod tests {
                 Arity::new(0, Some(0)).expect("valid operand arity"),
                 Arity::new(1, Some(1)).expect("valid result arity"),
             ),
-            [qualified("core.dialect.pure")].into_iter().collect(),
+            std::iter::once(qualified("core.dialect.pure")).collect(),
             "A pure operation that produces one result",
         )
         .expect("test operation definition should be valid");
@@ -530,7 +499,6 @@ mod tests {
         let interface = InterfaceContract::new(interface_definition(), [])
             .expect("interface contract should be valid");
 
-        let mut operation = operation_contract();
         let definition = OperationDefinition::new(
             qualified("core.dialect.other"),
             qualified("core.dialect"),
@@ -545,17 +513,15 @@ mod tests {
         )
         .expect("operation definition should be valid");
 
-        operation = OperationContract::new(
+        let operation = OperationContract::new(
             definition,
             Vec::new(),
-            vec![
-                ValueGroupContract::new(
-                    "value",
-                    Arity::new(1, Some(1)).expect("valid result arity"),
-                    TypeConstraint::Any,
-                )
-                .expect("valid result group"),
-            ],
+            vec![ValueGroupContract::new(
+                "value",
+                Arity::new(1, Some(1)).expect("valid result arity"),
+                TypeConstraint::Any,
+            )
+            .expect("valid result group")],
             Vec::new(),
             Vec::new(),
             BTreeSet::new(),

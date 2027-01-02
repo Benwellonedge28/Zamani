@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Zamani HDL domain parser.
@@ -182,16 +181,12 @@ pub struct HdlParseError {
     pub kind: HdlParseErrorKind,
     pub message: String,
     pub span: Option<Span>,
-    pub expected: Option<String>,
-    pub found: Option<String>,
+    pub expected: Option<Box<str>>,
+    pub found: Option<Box<str>>,
 }
 
 impl HdlParseError {
-    fn new(
-        kind: HdlParseErrorKind,
-        message: impl Into<String>,
-        span: Option<Span>,
-    ) -> Self {
+    fn new(kind: HdlParseErrorKind, message: impl Into<String>, span: Option<Span>) -> Self {
         Self {
             kind,
             message: message.into(),
@@ -208,17 +203,17 @@ impl HdlParseError {
         span: Option<Span>,
     ) -> Self {
         let expected = expected.into();
-        let message = match found.as_deref() {
-            Some(actual) => format!("expected {expected}, found {actual}"),
-            None => format!("expected {expected}, found end of input"),
-        };
+        let message = found.as_deref().map_or_else(
+            || format!("expected {expected}, found end of input"),
+            |actual| format!("expected {expected}, found {actual}"),
+        );
 
         Self {
             kind,
             message,
             span,
-            expected: Some(expected),
-            found,
+            expected: Some(expected.into_boxed_str()),
+            found: found.map(String::into_boxed_str),
         }
     }
 }
@@ -254,6 +249,10 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
     ///
     /// Tokens in trivia channels are ignored during parsing but are not
     /// modified or removed from the original slice.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlParseError`] when a limit in `limits` is zero.
     pub fn new(
         tokens: &'tokens [Token<'src>],
         limits: HdlParserLimits,
@@ -292,6 +291,10 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
     ///
     /// The index is validated before it is accepted. This operation does
     /// not alter tokens, diagnostics, or the enclosing parser's state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlParseError`] when `position` is past the end of the token stream.
     pub fn set_position(&mut self, position: usize) -> Result<(), HdlParseError> {
         if position > self.tokens.len() {
             return Err(HdlParseError::new(
@@ -312,9 +315,11 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
     /// language constructs without losing its cursor position.
     ///
     /// A successful call consumes one construct. It does not require EOF.
-    pub fn parse_next(
-        &mut self,
-    ) -> Result<Option<HdlConstruct>, HdlParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlParseError`] when the construct at the cursor is malformed, its delimiters do not balance, or it exceeds the configured limits.
+    pub fn parse_next(&mut self) -> Result<Option<HdlConstruct>, HdlParseError> {
         self.skip_trivia();
 
         let Some(token) = self.current() else {
@@ -338,9 +343,11 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
     ///
     /// This method is suitable for HDL-only regions. It does not silently
     /// consume ordinary Zamani statements.
-    pub fn parse_region(
-        &mut self,
-    ) -> Result<Vec<HdlConstruct>, HdlParseError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`HdlParseError`] when any construct in the region is malformed, unbalanced or over the configured limits.
+    pub fn parse_region(&mut self) -> Result<Vec<HdlConstruct>, HdlParseError> {
         let mut constructs = Vec::new();
 
         loop {
@@ -351,18 +358,17 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
             }
 
             let before = self.index;
-            match self.parse_next()? {
-                Some(construct) => constructs.push(construct),
-                None => {
-                    let token = self.current();
-                    let found = token.map(|item| item.lexeme().to_owned());
-                    return Err(HdlParseError::expected(
-                        HdlParseErrorKind::UnsupportedConstruct,
-                        "HDL construct",
-                        found,
-                        token.map(|item| *item.span()),
-                    ));
-                }
+            if let Some(construct) = self.parse_next()? {
+                constructs.push(construct);
+            } else {
+                let token = self.current();
+                let found = token.map(|item| item.lexeme().to_owned());
+                return Err(HdlParseError::expected(
+                    HdlParseErrorKind::UnsupportedConstruct,
+                    "HDL construct",
+                    found,
+                    token.map(|item| *item.span()),
+                ));
             }
 
             if self.index <= before {
@@ -375,10 +381,11 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         }
     }
 
-    fn parse_construct(
-        &mut self,
-        kind: HdlConstructKind,
-    ) -> Result<HdlConstruct, HdlParseError> {
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one linear scanner over the construct's tokens; splitting it would scatter shared delimiter state"
+    )]
+    fn parse_construct(&mut self, kind: HdlConstructKind) -> Result<HdlConstruct, HdlParseError> {
         let start = self.current_span().ok_or_else(|| {
             HdlParseError::new(
                 HdlParseErrorKind::UnexpectedEndOfInput,
@@ -392,17 +399,16 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         let mut trailing = Vec::new();
         let mut delimiters: Vec<&'static str> = Vec::new();
         let mut consumed = 0usize;
-        let mut saw_body = false;
 
         loop {
             self.skip_trivia();
 
             let Some(token) = self.current() else {
                 if !delimiters.is_empty() {
-                    return Err(self.unclosed_delimiter(&delimiters, None));
+                    return Err(Self::unclosed_delimiter(&delimiters, None));
                 }
 
-                if !saw_body && requires_terminator(kind) {
+                if requires_terminator(kind) {
                     return Err(HdlParseError::new(
                         HdlParseErrorKind::UnexpectedEndOfInput,
                         "unexpected end of input inside HDL construct",
@@ -415,10 +421,7 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
 
             if token.kind() == TokenKind::Eof {
                 if !delimiters.is_empty() {
-                    return Err(self.unclosed_delimiter(
-                        &delimiters,
-                        Some(*token.span()),
-                    ));
+                    return Err(Self::unclosed_delimiter(&delimiters, Some(*token.span())));
                 }
                 break;
             }
@@ -428,19 +431,15 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
             // A semicolon ends a declaration or statement only when no
             // nested delimiter is currently open.
             if delimiters.is_empty() && spelling == ";" {
-                if saw_body {
-                    trailing.push(HdlSyntaxToken::from_token(token));
-                } else {
-                    header.push(HdlSyntaxToken::from_token(token));
-                }
+                header.push(HdlSyntaxToken::from_token(token));
                 self.bump();
                 consumed = consumed.saturating_add(1);
                 break;
             }
 
             // The first top-level opening brace starts a braced body.
-            if delimiters.is_empty() && spelling == "{" && !saw_body {
-                saw_body = true;
+            // A top-level brace opens the body, which ends the construct.
+            if delimiters.is_empty() && spelling == "{" {
                 self.bump();
                 consumed = consumed.saturating_add(1);
 
@@ -463,9 +462,7 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
 
             // Closing delimiters not matched within this construct must
             // remain available to the enclosing parser.
-            if delimiters.is_empty()
-                && matches!(spelling, ")" | "]" | "}")
-            {
+            if delimiters.is_empty() && matches!(spelling, ")" | "]" | "}") {
                 return Err(HdlParseError::new(
                     HdlParseErrorKind::UnexpectedClosingDelimiter,
                     format!("unexpected closing delimiter `{spelling}` in HDL construct"),
@@ -473,23 +470,13 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
                 ));
             }
 
-            if delimiters.is_empty()
-                && spelling == "}"
-            {
+            if delimiters.is_empty() && spelling == "}" {
                 break;
             }
 
-            update_delimiters(
-                &mut delimiters,
-                spelling,
-                *token.span(),
-            )?;
+            update_delimiters(&mut delimiters, spelling, *token.span())?;
 
-            if !saw_body {
-                header.push(HdlSyntaxToken::from_token(token));
-            } else {
-                trailing.push(HdlSyntaxToken::from_token(token));
-            }
+            header.push(HdlSyntaxToken::from_token(token));
 
             self.bump();
             consumed = consumed.saturating_add(1);
@@ -546,7 +533,10 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         loop {
             self.skip_trivia();
 
-            let Some(token) = self.current() else {
+            // Copy the token reference out of `self` so that `self` can be
+            // advanced while the token is still in use.
+            let tokens = self.tokens;
+            let Some(token) = tokens.get(self.index) else {
                 return Err(HdlParseError::new(
                     HdlParseErrorKind::UnclosedDelimiter,
                     "end of input before the HDL body was closed",
@@ -609,11 +599,7 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         self.check_depth_value(delimiters.len(), span)
     }
 
-    fn check_depth_value(
-        &self,
-        depth: usize,
-        span: Option<Span>,
-    ) -> Result<(), HdlParseError> {
+    fn check_depth_value(&self, depth: usize, span: Option<Span>) -> Result<(), HdlParseError> {
         if depth > self.limits.max_nesting_depth {
             return Err(HdlParseError::new(
                 HdlParseErrorKind::NestingBudgetExceeded,
@@ -625,10 +611,7 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         Ok(())
     }
 
-    fn check_token_budget(
-        &self,
-        consumed: usize,
-    ) -> Result<(), HdlParseError> {
+    fn check_token_budget(&self, consumed: usize) -> Result<(), HdlParseError> {
         if consumed > self.limits.max_tokens_per_construct {
             return Err(HdlParseError::new(
                 HdlParseErrorKind::ConstructTokenBudgetExceeded,
@@ -640,18 +623,9 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
         Ok(())
     }
 
-    fn unclosed_delimiter(
-        &self,
-        delimiters: &[&'static str],
-        span: Option<Span>,
-    ) -> HdlParseError {
+    fn unclosed_delimiter(delimiters: &[&'static str], span: Option<Span>) -> HdlParseError {
         let expected = delimiters.last().copied().unwrap_or("closing delimiter");
-        HdlParseError::expected(
-            HdlParseErrorKind::UnclosedDelimiter,
-            expected,
-            None,
-            span,
-        )
+        HdlParseError::expected(HdlParseErrorKind::UnclosedDelimiter, expected, None, span)
     }
 
     fn skip_trivia(&mut self) {
@@ -691,7 +665,7 @@ impl<'tokens, 'src> HdlDomainParser<'tokens, 'src> {
             .is_none_or(|token| token.kind() == TokenKind::Eof)
     }
 
-    fn bump(&mut self) {
+    const fn bump(&mut self) {
         if self.index < self.tokens.len() {
             self.index += 1;
         }
@@ -723,9 +697,7 @@ fn classify_construct(word: &str) -> Option<HdlConstructKind> {
         "protocol" => HdlConstructKind::Protocol,
         "timing" => HdlConstructKind::Timing,
         "constraint" | "constraints" => HdlConstructKind::Constraint,
-        "verify" | "verification" | "property" | "assert" => {
-            HdlConstructKind::Verification
-        }
+        "verify" | "verification" | "property" | "assert" => HdlConstructKind::Verification,
         "generate" => HdlConstructKind::Generate,
         "instance" | "instantiate" => HdlConstructKind::Instance,
         "import" | "use" => HdlConstructKind::Import,
@@ -736,7 +708,7 @@ fn classify_construct(word: &str) -> Option<HdlConstructKind> {
     })
 }
 
-fn requires_terminator(kind: HdlConstructKind) -> bool {
+const fn requires_terminator(kind: HdlConstructKind) -> bool {
     matches!(
         kind,
         HdlConstructKind::Port
@@ -786,16 +758,10 @@ mod tests {
     use super::*;
     use crate::frontend::lexer::cursor::CursorPosition;
 
-    fn token<'a>(
-        kind: TokenKind,
-        spelling: &'a str,
-        start: usize,
-        end: usize,
-    ) -> Token<'a> {
+    fn token(kind: TokenKind, spelling: &str, start: usize, end: usize) -> Token<'_> {
         let start_position = CursorPosition::new(start, 1, start + 1);
         let end_position = CursorPosition::new(end, 1, end + 1);
-        let span = Span::try_new(start_position, end_position)
-            .expect("test span should be valid");
+        let span = Span::try_new(start_position, end_position).expect("test span should be valid");
         Token::borrowed(kind, spelling, span)
     }
 
@@ -811,11 +777,8 @@ mod tests {
             token(TokenKind::Eof, "", 31, 31),
         ];
 
-        let mut parser = HdlDomainParser::new(
-            &tokens,
-            HdlParserLimits::default(),
-        )
-        .expect("default limits should be valid");
+        let mut parser = HdlDomainParser::new(&tokens, HdlParserLimits::default())
+            .expect("default limits should be valid");
 
         let parsed = parser
             .parse_next()
@@ -835,11 +798,8 @@ mod tests {
             token(TokenKind::Eof, "", 10, 10),
         ];
 
-        let mut parser = HdlDomainParser::new(
-            &tokens,
-            HdlParserLimits::default(),
-        )
-        .expect("default limits should be valid");
+        let mut parser = HdlDomainParser::new(&tokens, HdlParserLimits::default())
+            .expect("default limits should be valid");
 
         assert!(parser.parse_next().expect("parse should succeed").is_none());
         assert_eq!(parser.position(), 0);
@@ -855,11 +815,8 @@ mod tests {
             token(TokenKind::Eof, "", 22, 22),
         ];
 
-        let mut parser = HdlDomainParser::new(
-            &tokens,
-            HdlParserLimits::default(),
-        )
-        .expect("default limits should be valid");
+        let mut parser = HdlDomainParser::new(&tokens, HdlParserLimits::default())
+            .expect("default limits should be valid");
 
         let error = parser.parse_next().expect_err("body must be closed");
         assert_eq!(error.kind, HdlParseErrorKind::UnclosedDelimiter);

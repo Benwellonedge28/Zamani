@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -157,11 +156,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use crate::backend::registry::{
-    BackendDescriptor,
-    BackendRegistry,
-    RegistryError,
-};
+use crate::backend::registry::{BackendDescriptor, BackendRegistry, RegistryError};
 
 /// Version of the compiler backend-selection API.
 ///
@@ -327,10 +322,7 @@ pub trait BackendEligibilityEvaluator: Send + Sync {
     /// Return Incompatible when a mandatory condition is not satisfied.
     ///
     /// Return an error when evaluation itself fails.
-    fn evaluate(
-        &self,
-        backend: &BackendDescriptor,
-    ) -> Result<BackendEligibility, String>;
+    fn evaluate(&self, backend: &BackendDescriptor) -> Result<BackendEligibility, String>;
 }
 
 // ============================================================================
@@ -362,19 +354,13 @@ impl BackendCandidateEvaluation {
     /// Return whether compatibility is unknown.
     #[must_use]
     pub fn is_unknown(&self) -> bool {
-        matches!(
-            self.eligibility,
-            BackendEligibility::Unknown { .. }
-        )
+        matches!(self.eligibility, BackendEligibility::Unknown { .. })
     }
 
     /// Return whether the candidate is incompatible.
     #[must_use]
     pub fn is_incompatible(&self) -> bool {
-        matches!(
-            self.eligibility,
-            BackendEligibility::Incompatible { .. }
-        )
+        matches!(self.eligibility, BackendEligibility::Incompatible { .. })
     }
 }
 
@@ -494,14 +480,9 @@ impl BackendSelectionReport {
     ///
     /// Evaluations are sorted, so lookup uses binary search.
     #[must_use]
-    pub fn evaluation(
-        &self,
-        backend_id: &str,
-    ) -> Option<&BackendCandidateEvaluation> {
+    pub fn evaluation(&self, backend_id: &str) -> Option<&BackendCandidateEvaluation> {
         self.evaluations
-            .binary_search_by(|evaluation| {
-                evaluation.backend_id.as_str().cmp(backend_id)
-            })
+            .binary_search_by(|evaluation| evaluation.backend_id.as_str().cmp(backend_id))
             .ok()
             .map(|index| &self.evaluations[index])
     }
@@ -529,22 +510,13 @@ pub enum BackendSelectionError {
 }
 
 impl fmt::Display for BackendSelectionError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Registry(error) => {
-                write!(
-                    formatter,
-                    "backend selection registry failure: {error}"
-                )
+                write!(formatter, "backend selection registry failure: {error}")
             }
 
-            Self::EvaluationFailed {
-                backend_id,
-                reason,
-            } => {
+            Self::EvaluationFailed { backend_id, reason } => {
                 write!(
                     formatter,
                     "compatibility evaluation failed for backend \
@@ -609,27 +581,20 @@ fn resolve_preferences(
             .or_insert(usize::MAX);
 
         for alias in &descriptor.aliases {
-            canonical_ids
-                .entry(alias.clone())
-                .or_insert(usize::MAX);
+            canonical_ids.entry(alias.clone()).or_insert(usize::MAX);
         }
     }
 
     let mut result = ResolvedPreferences::default();
 
-    for (preference_index, requested_id) in
-        request.preferred_ids().iter().enumerate()
-    {
+    for (preference_index, requested_id) in request.preferred_ids().iter().enumerate() {
         match canonical_ids.get(requested_id) {
             Some(_) => {
                 let canonical_id = descriptors
                     .iter()
                     .find(|descriptor| {
                         descriptor.id == *requested_id
-                            || descriptor
-                                .aliases
-                                .iter()
-                                .any(|alias| alias == requested_id)
+                            || descriptor.aliases.iter().any(|alias| alias == requested_id)
                     })
                     .map(|descriptor| descriptor.id.clone());
 
@@ -738,52 +703,33 @@ impl<'a> BackendSelector<'a> {
     {
         let descriptors = self.registry.descriptors()?;
 
-        let preferences =
-            resolve_preferences(request, &descriptors);
+        let preferences = resolve_preferences(request, &descriptors);
 
-        let mut evaluations =
-            Vec::with_capacity(descriptors.len());
+        let mut evaluations = Vec::with_capacity(descriptors.len());
 
         // Retain only the best eligible descriptor.
         //
         // This avoids creating and sorting a second complete collection
         // of eligible descriptors.
-        let mut best: Option<(
-            i64,
-            Option<usize>,
-            String,
-            BackendDescriptor,
-        )> = None;
+        let mut best: Option<(i64, Option<usize>, String, BackendDescriptor)> = None;
 
         for descriptor in descriptors {
-            let preference_index = preferences
-                .indices
-                .get(&descriptor.id)
-                .copied();
+            let preference_index = preferences.indices.get(&descriptor.id).copied();
 
-            let eligibility = evaluator
-                .evaluate(&descriptor)
-                .map_err(|reason| {
-                    BackendSelectionError::EvaluationFailed {
-                        backend_id: descriptor.id.clone(),
-                        reason,
-                    }
-                })?;
+            let eligibility = evaluator.evaluate(&descriptor).map_err(|reason| {
+                BackendSelectionError::EvaluationFailed {
+                    backend_id: descriptor.id.clone(),
+                    reason,
+                }
+            })?;
 
-            if let BackendEligibility::Compatible { rank, .. } =
-                &eligibility
-            {
+            if let BackendEligibility::Compatible { rank, .. } = &eligibility {
                 let candidate_rank = *rank;
 
                 let should_replace = match &best {
                     None => true,
 
-                    Some((
-                        best_rank,
-                        best_preference,
-                        best_id,
-                        _,
-                    )) => {
+                    Some((best_rank, best_preference, best_id, _)) => {
                         compare_candidates(
                             candidate_rank,
                             preference_index,
@@ -815,9 +761,7 @@ impl<'a> BackendSelector<'a> {
         // The canonical registry currently supplies descriptors in
         // canonical identifier order. Sorting here keeps this report's
         // public contract explicit and independent of that assumption.
-        evaluations.sort_by(|left, right| {
-            left.backend_id.cmp(&right.backend_id)
-        });
+        evaluations.sort_by(|left, right| left.backend_id.cmp(&right.backend_id));
 
         let selected = best.map(|candidate| candidate.3);
 
@@ -842,10 +786,7 @@ mod tests {
     }
 
     impl BackendEligibilityEvaluator for FixedEvaluator {
-        fn evaluate(
-            &self,
-            _backend: &BackendDescriptor,
-        ) -> Result<BackendEligibility, String> {
+        fn evaluate(&self, _backend: &BackendDescriptor) -> Result<BackendEligibility, String> {
             Ok(self.result.clone())
         }
     }
@@ -853,14 +794,8 @@ mod tests {
     struct FailingEvaluator;
 
     impl BackendEligibilityEvaluator for FailingEvaluator {
-        fn evaluate(
-            &self,
-            backend: &BackendDescriptor,
-        ) -> Result<BackendEligibility, String> {
-            Err(format!(
-                "evaluation failed for {}",
-                backend.id
-            ))
+        fn evaluate(&self, backend: &BackendDescriptor) -> Result<BackendEligibility, String> {
+            Err(format!("evaluation failed for {}", backend.id))
         }
     }
 
@@ -872,25 +807,17 @@ mod tests {
     #[test]
     fn request_deduplicates_preferences_preserving_order() {
         let request =
-            BackendSelectionRequest::with_preferences([
-                "backend.a",
-                "backend.b",
-                "backend.a",
-            ]);
+            BackendSelectionRequest::with_preferences(["backend.a", "backend.b", "backend.a"]);
 
         assert_eq!(
             request.preferred_ids(),
-            &[
-                "backend.a".to_owned(),
-                "backend.b".to_owned(),
-            ]
+            &["backend.a".to_owned(), "backend.b".to_owned(),]
         );
     }
 
     #[test]
     fn empty_request_considers_all_registered_backends() {
-        let request =
-            BackendSelectionRequest::all_registered();
+        let request = BackendSelectionRequest::all_registered();
 
         assert!(!request.has_preferences());
         assert!(request.preferred_ids().is_empty());
@@ -899,28 +826,15 @@ mod tests {
     #[test]
     fn preferences_are_soft_not_candidate_restrictions() {
         let descriptors = vec![
-            BackendDescriptor::new(
-                "backend.classical",
-                ".bin",
-            ),
-            BackendDescriptor::new(
-                "backend.quantum",
-                ".qasm",
-            ),
+            BackendDescriptor::new("backend.classical", ".bin"),
+            BackendDescriptor::new("backend.quantum", ".qasm"),
         ];
 
-        let request =
-            BackendSelectionRequest::with_preferences([
-                "backend.quantum",
-            ]);
+        let request = BackendSelectionRequest::with_preferences(["backend.quantum"]);
 
-        let resolved =
-            resolve_preferences(&request, &descriptors);
+        let resolved = resolve_preferences(&request, &descriptors);
 
-        assert_eq!(
-            resolved.indices.get("backend.quantum"),
-            Some(&0)
-        );
+        assert_eq!(resolved.indices.get("backend.quantum"), Some(&0));
 
         // A backend without a matching preference remains a candidate.
         assert!(!resolved.indices.contains_key("backend.classical"));
@@ -930,74 +844,38 @@ mod tests {
 
     #[test]
     fn aliases_resolve_to_canonical_identifiers() {
-        let descriptors = vec![
-            BackendDescriptor::new(
-                "backend.canonical",
-                ".bin",
-            )
-            .with_alias("backend.alias"),
-        ];
+        let descriptors =
+            vec![BackendDescriptor::new("backend.canonical", ".bin").with_alias("backend.alias")];
 
-        let request =
-            BackendSelectionRequest::with_preferences([
-                "backend.alias",
-            ]);
+        let request = BackendSelectionRequest::with_preferences(["backend.alias"]);
 
-        let resolved =
-            resolve_preferences(&request, &descriptors);
+        let resolved = resolve_preferences(&request, &descriptors);
 
-        assert_eq!(
-            resolved.indices.get("backend.canonical"),
-            Some(&0)
-        );
+        assert_eq!(resolved.indices.get("backend.canonical"), Some(&0));
 
         assert!(resolved.unresolved.is_empty());
     }
 
     #[test]
     fn canonical_identifiers_resolve_directly() {
-        let descriptors = vec![
-            BackendDescriptor::new(
-                "backend.canonical",
-                ".bin",
-            ),
-        ];
+        let descriptors = vec![BackendDescriptor::new("backend.canonical", ".bin")];
 
-        let request =
-            BackendSelectionRequest::with_preferences([
-                "backend.canonical",
-            ]);
+        let request = BackendSelectionRequest::with_preferences(["backend.canonical"]);
 
-        let resolved =
-            resolve_preferences(&request, &descriptors);
+        let resolved = resolve_preferences(&request, &descriptors);
 
-        assert_eq!(
-            resolved.indices.get("backend.canonical"),
-            Some(&0)
-        );
+        assert_eq!(resolved.indices.get("backend.canonical"), Some(&0));
     }
 
     #[test]
     fn unknown_preferences_are_reported() {
-        let descriptors = vec![
-            BackendDescriptor::new(
-                "backend.available",
-                ".bin",
-            ),
-        ];
+        let descriptors = vec![BackendDescriptor::new("backend.available", ".bin")];
 
-        let request =
-            BackendSelectionRequest::with_preferences([
-                "backend.missing",
-            ]);
+        let request = BackendSelectionRequest::with_preferences(["backend.missing"]);
 
-        let resolved =
-            resolve_preferences(&request, &descriptors);
+        let resolved = resolve_preferences(&request, &descriptors);
 
-        assert_eq!(
-            resolved.unresolved,
-            vec!["backend.missing".to_owned()]
-        );
+        assert_eq!(resolved.unresolved, vec!["backend.missing".to_owned()]);
     }
 
     #[test]
@@ -1081,14 +959,7 @@ mod tests {
     #[test]
     fn lower_evaluator_rank_is_preferred() {
         assert_eq!(
-            compare_candidates(
-                1,
-                None,
-                "backend.a",
-                2,
-                Some(0),
-                "backend.b",
-            ),
+            compare_candidates(1, None, "backend.a", 2, Some(0), "backend.b",),
             Ordering::Less
         );
     }
@@ -1096,14 +967,7 @@ mod tests {
     #[test]
     fn preference_breaks_equal_rank_ties() {
         assert_eq!(
-            compare_candidates(
-                10,
-                Some(0),
-                "backend.z",
-                10,
-                Some(1),
-                "backend.a",
-            ),
+            compare_candidates(10, Some(0), "backend.z", 10, Some(1), "backend.a",),
             Ordering::Less
         );
     }
@@ -1111,14 +975,7 @@ mod tests {
     #[test]
     fn canonical_identifier_breaks_remaining_ties() {
         assert_eq!(
-            compare_candidates(
-                10,
-                None,
-                "backend.a",
-                10,
-                None,
-                "backend.b",
-            ),
+            compare_candidates(10, None, "backend.a", 10, None, "backend.b",),
             Ordering::Less
         );
     }
@@ -1149,9 +1006,7 @@ mod tests {
 
     #[test]
     fn evaluator_contract_is_object_safe() {
-        fn accepts_evaluator(
-            _: &dyn BackendEligibilityEvaluator,
-        ) {}
+        fn accepts_evaluator(_: &dyn BackendEligibilityEvaluator) {}
 
         let evaluator = FixedEvaluator {
             result: BackendEligibility::Unknown {
@@ -1177,20 +1032,16 @@ mod tests {
 
     #[test]
     fn registry_errors_are_preserved_as_error_sources() {
-        let error = BackendSelectionError::Registry(
-            RegistryError::BackendNotFound {
-                identifier: "backend.missing".to_owned(),
-            },
-        );
+        let error = BackendSelectionError::Registry(RegistryError::BackendNotFound {
+            identifier: "backend.missing".to_owned(),
+        });
 
         assert!(error.source().is_some());
     }
 
     #[test]
     fn selector_borrows_the_canonical_registry() {
-        fn accepts_registry<'a>(
-            registry: &'a BackendRegistry,
-        ) -> BackendSelector<'a> {
+        fn accepts_registry<'a>(registry: &'a BackendRegistry) -> BackendSelector<'a> {
             BackendSelector::new(registry)
         }
 
@@ -1201,23 +1052,9 @@ mod tests {
 
     #[test]
     fn ranking_is_independent_of_registration_order() {
-        let first = compare_candidates(
-            10,
-            Some(0),
-            "backend.a",
-            10,
-            Some(1),
-            "backend.b",
-        );
+        let first = compare_candidates(10, Some(0), "backend.a", 10, Some(1), "backend.b");
 
-        let second = compare_candidates(
-            10,
-            Some(1),
-            "backend.b",
-            10,
-            Some(0),
-            "backend.a",
-        );
+        let second = compare_candidates(10, Some(1), "backend.b", 10, Some(0), "backend.a");
 
         assert_eq!(first, Ordering::Less);
         assert_eq!(second, Ordering::Greater);

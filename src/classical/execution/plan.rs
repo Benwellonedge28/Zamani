@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -101,6 +100,10 @@ pub struct StepId(String);
 
 impl StepId {
     /// Construct a validated plan-local step identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ExecutionPlanResult<Self> {
         let value = value.into();
 
@@ -283,10 +286,11 @@ pub struct PlanStep {
 
 impl PlanStep {
     /// Construct a plan step with no dependencies.
-    pub fn new(
-        id: StepId,
-        operation_kind: impl Into<String>,
-    ) -> ExecutionPlanResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
+    pub fn new(id: StepId, operation_kind: impl Into<String>) -> ExecutionPlanResult<Self> {
         let operation_kind = operation_kind.into();
 
         if !is_valid_identifier(&operation_kind) {
@@ -312,7 +316,7 @@ impl PlanStep {
 
     /// Return the plan-local step identifier.
     #[must_use]
-    pub fn id(&self) -> &StepId {
+    pub const fn id(&self) -> &StepId {
         &self.id
     }
 
@@ -324,7 +328,7 @@ impl PlanStep {
 
     /// Return this step's dependencies in deterministic order.
     #[must_use]
-    pub fn dependencies(&self) -> &BTreeSet<StepId> {
+    pub const fn dependencies(&self) -> &BTreeSet<StepId> {
         &self.dependencies
     }
 }
@@ -339,6 +343,10 @@ pub struct CapabilityReference(String);
 
 impl CapabilityReference {
     /// Construct a validated capability reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(value: impl Into<String>) -> ExecutionPlanResult<Self> {
         let value = value.into();
 
@@ -380,6 +388,10 @@ impl ResourceDemand {
     /// Zero is accepted because zero can be meaningful for some resource
     /// models. The authoritative resource adapter decides whether a given
     /// quantity is meaningful for its resource class.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         resource_class: impl Into<String>,
         unit: impl Into<String>,
@@ -447,6 +459,10 @@ pub struct ExecutionPlan {
 
 impl ExecutionPlan {
     /// Create an empty plan using the current plan-schema version.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(id: impl Into<String>) -> ExecutionPlanResult<Self> {
         let id = id.into();
 
@@ -487,7 +503,7 @@ impl ExecutionPlan {
 
     /// Return the capability references required by this plan.
     #[must_use]
-    pub fn required_capabilities(&self) -> &BTreeSet<CapabilityReference> {
+    pub const fn required_capabilities(&self) -> &BTreeSet<CapabilityReference> {
         &self.required_capabilities
     }
 
@@ -528,6 +544,10 @@ impl ExecutionPlan {
     ///
     /// This checks structural consistency only. It does not perform semantic
     /// validation, capability evidence evaluation, or target feasibility.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `topological_order_unchecked` fails.
     pub fn validate(&self) -> ExecutionPlanResult<()> {
         if self.schema_version != EXECUTION_PLAN_SCHEMA_VERSION {
             return Err(ExecutionPlanError::UnsupportedSchemaVersion {
@@ -602,14 +622,16 @@ impl ExecutionPlan {
     ///
     /// The algorithm uses Kahn's method and ordered collections, avoiding
     /// recursive graph traversal and its call-stack growth on long chains.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_without_cycle_check` fails.
     pub fn topological_order(&self) -> ExecutionPlanResult<Vec<StepId>> {
         let index_by_id = self.validate_without_cycle_check()?;
         self.topological_order_unchecked(&index_by_id)
     }
 
-    fn validate_without_cycle_check(
-        &self,
-    ) -> ExecutionPlanResult<BTreeMap<StepId, usize>> {
+    fn validate_without_cycle_check(&self) -> ExecutionPlanResult<BTreeMap<StepId, usize>> {
         if self.schema_version != EXECUTION_PLAN_SCHEMA_VERSION {
             return Err(ExecutionPlanError::UnsupportedSchemaVersion {
                 supplied: self.schema_version,
@@ -660,10 +682,7 @@ impl ExecutionPlan {
         let mut seen_demands = BTreeSet::new();
 
         for demand in &self.resource_demands {
-            if !seen_demands.insert((
-                demand.resource_class.clone(),
-                demand.unit.clone(),
-            )) {
+            if !seen_demands.insert((demand.resource_class.clone(), demand.unit.clone())) {
                 return Err(ExecutionPlanError::DuplicateResourceDemand {
                     resource_class: demand.resource_class.clone(),
                     unit: demand.unit.clone(),
@@ -735,8 +754,7 @@ fn is_valid_identifier(value: &str) -> bool {
     !value.is_empty()
         && value.bytes().any(|byte| byte.is_ascii_alphanumeric())
         && value.bytes().all(|byte| {
-            byte.is_ascii_alphanumeric()
-                || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
+            byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'_' | b'-' | b':' | b'/')
         })
 }
 
@@ -808,8 +826,7 @@ mod tests {
 
     #[test]
     fn unknown_dependencies_are_rejected() {
-        let mut plan = ExecutionPlan::new("unknown-dependency.test")
-            .expect("valid plan");
+        let mut plan = ExecutionPlan::new("unknown-dependency.test").expect("valid plan");
 
         let mut current = step("current");
         current.depends_on(StepId::new("missing").expect("valid ID"));
@@ -823,8 +840,7 @@ mod tests {
 
     #[test]
     fn self_dependencies_are_rejected() {
-        let mut plan = ExecutionPlan::new("self-dependency.test")
-            .expect("valid plan");
+        let mut plan = ExecutionPlan::new("self-dependency.test").expect("valid plan");
 
         let mut current = step("current");
         current.depends_on(current.id().clone());
@@ -872,12 +888,10 @@ mod tests {
         let mut plan = ExecutionPlan::new("resource.test").expect("valid plan");
 
         plan.require_resource(
-            ResourceDemand::new("memory.bytes", "bytes", 1024)
-                .expect("valid resource demand"),
+            ResourceDemand::new("memory.bytes", "bytes", 1024).expect("valid resource demand"),
         );
         plan.require_resource(
-            ResourceDemand::new("memory.bytes", "bytes", 2048)
-                .expect("valid resource demand"),
+            ResourceDemand::new("memory.bytes", "bytes", 2048).expect("valid resource demand"),
         );
 
         assert!(matches!(
@@ -889,8 +903,8 @@ mod tests {
     #[test]
     fn large_quantities_are_not_reduced_to_machine_word_size() {
         let quantity = u128::MAX;
-        let demand = ResourceDemand::new("custom.resource", "units", quantity)
-            .expect("valid demand");
+        let demand =
+            ResourceDemand::new("custom.resource", "units", quantity).expect("valid demand");
 
         assert_eq!(demand.minimum(), u128::MAX);
     }

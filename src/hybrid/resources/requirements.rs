@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -252,9 +251,7 @@ impl HybridResourceRequirements {
     pub fn extend(&mut self, other: Self) {
         self.requirements.extend(other.requirements);
 
-        self.failure_count = self
-            .failure_count
-            .saturating_add(other.failure_count);
+        self.failure_count = self.failure_count.saturating_add(other.failure_count);
 
         if other.state == RequirementCollectionState::Incomplete {
             self.state = RequirementCollectionState::Incomplete;
@@ -286,9 +283,7 @@ impl HybridResourceRequirements {
     /// # Errors
     ///
     /// Returns an error if previously recorded failures remain.
-    pub fn try_mark_complete(
-        &mut self,
-    ) -> Result<(), HybridRequirementsError> {
+    pub fn try_mark_complete(&mut self) -> Result<(), HybridRequirementsError> {
         if self.failure_count != 0 {
             self.state = RequirementCollectionState::Incomplete;
 
@@ -306,9 +301,7 @@ impl HybridResourceRequirements {
     /// # Errors
     ///
     /// Returns a structured error if extraction or validation was incomplete.
-    pub fn validate_complete(
-        &self,
-    ) -> Result<(), HybridRequirementsError> {
+    pub fn validate_complete(&self) -> Result<(), HybridRequirementsError> {
         if self.is_complete() {
             Ok(())
         } else {
@@ -326,9 +319,7 @@ impl HybridResourceRequirements {
     ///
     /// Returns the collection-level completeness error when upstream failures
     /// remain or completeness has not been established.
-    pub fn into_complete(
-        self,
-    ) -> Result<Vec<ResourceRequirement>, HybridRequirementsError> {
+    pub fn into_complete(self) -> Result<Vec<ResourceRequirement>, HybridRequirementsError> {
         self.validate_complete()?;
         Ok(self.requirements)
     }

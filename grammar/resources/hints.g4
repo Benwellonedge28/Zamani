@@ -581,6 +581,12 @@
  * ============================================================================
  */
 
+parser grammar ResourceHints;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 resourceHintExpression
     : resourceExpression
     | resourceHintSpecification

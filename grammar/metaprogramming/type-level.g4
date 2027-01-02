@@ -445,7 +445,7 @@ tokenVocab = ZamaniLexer;
 * The declaration does not introduce a second declaration/type system.
   */
   typeLevelDeclaration
-  : K_LET
+  : LET
   IDENTIFIER
   typeLevelBindingType?
   ASSIGN
@@ -512,11 +512,11 @@ tokenVocab = ZamaniLexer;
 * The condition is a type-level predicate.
   */
   typeLevelConditionalExpression
-  : K_IF
+  : IF
   typeLevelPredicate
-  K_THEN
+  THEN
   typeLevelExpression
-  K_ELSE
+  ELSE
   typeLevelExpression
   ;
 
@@ -536,7 +536,7 @@ tokenVocab = ZamaniLexer;
 * No built-in operation catalogue is embedded here.
   */
   typeLevelOperationExpression
-  : K_TRANSFORM
+  : TRANSFORM_KW
   typeLevelOperation
   typeLevelArgumentList?
   ;
@@ -551,13 +551,13 @@ tokenVocab = ZamaniLexer;
 * tensor::rank
 * quantum::shape
 
-/
+*/
 typeLevelOperation
 : IDENTIFIER
 (
 DOUBLE_COLON
 IDENTIFIER
-)
+)*
 ;
 
 /* ============================================================================
@@ -572,7 +572,7 @@ IDENTIFIER
 * general expression grammar.
   */
   typeLevelApplicationExpression
-  : K_APPLY
+  : APPLY
   typeLevelReference
   typeLevelArgumentList
   ;
@@ -585,7 +585,7 @@ IDENTIFIER
 * Normalization is requested here and performed later.
   */
   typeLevelNormalizeExpression
-  : K_NORMALIZE
+  : NORMALIZE
   LPAREN
   typeLevelSubject
   RPAREN
@@ -601,7 +601,7 @@ IDENTIFIER
 * They are not proofs.
   */
   typeLevelPredicateExpression
-  : K_IS
+  : IS
   typeLevelPredicate
   ;
 
@@ -632,11 +632,11 @@ typeLevelPredicateReference
 ;
 
 typeLevelPredicateOperator
-: EQUAL
+: ASSIGN
 | NOT_EQUAL
-| LESS_THAN
+| LESS
 | LESS_EQUAL
-| GREATER_THAN
+| GREATER
 | GREATER_EQUAL
 ;
 
@@ -706,14 +706,14 @@ IDENTIFIER
 * ============================================================================
 * 
 * No finite argument limit is encoded.
-  /
+  */
   typeLevelArgumentList
   : LPAREN
   typeLevelArgument
   (
   COMMA
   typeLevelArgument
-  )
+  )*
   COMMA?
   RPAREN
   ;
@@ -756,11 +756,11 @@ typeLevelValuePrimary
 typeLevelValueUnaryOperator
 : PLUS
 | MINUS
-| BIT_NOT
+| TILDE
 ;
 
 typeLevelValuePrimary
-: INTEGER_LITERAL
+: INTEGER
 | typeLevelQualifiedReference
 | typeLevelValueParenthesized
 ;
@@ -779,8 +779,8 @@ typeLevelValueBinaryOperator
 | MODULO
 | LEFT_SHIFT
 | RIGHT_SHIFT
-| BIT_AND
-| BIT_OR
+| AMPERSAND
+| PIPE
 | CARET
 ;
 
@@ -818,7 +818,7 @@ typeLevelValueBinaryOperator
 * The grammar does not enumerate query names.
   */
   typeLevelQueryExpression
-  : K_QUERY
+  : QUERY
   typeLevelOperation
   LPAREN
   typeLevelSubject
@@ -897,7 +897,7 @@ typeLevelResultAnnotation
 * 
 * The canonical metaprogramming composition layer decides where such a block
 * is legal.
-  /
+  */
   typeLevelBlock
   : LBRACE
   typeLevelBlockElement
@@ -921,11 +921,11 @@ SEMICOLON
 * Parameter kinds are represented by the existing type system.
   */
   typeLevelLambda
-  : K_FN
+  : FN
   LPAREN
   typeLevelParameterList?
   RPAREN
-  ARROW
+  THIN_ARROW
   typeLevelExpression
   ;
 
@@ -958,7 +958,7 @@ typeExpression
 * This grammar only provides the explicit type-level assertion boundary.
   */
   typeLevelAssertion
-  : K_ASSERT
+  : ASSERT
   LPAREN
   typeLevelPredicate
   RPAREN
@@ -1737,8 +1737,3 @@ typeExpression
 * 
 * ============================================================================
   */
-  parser grammar TypeLevelMetaprogramming;
-
-options {
-tokenVocab = ZamaniLexer;
-}

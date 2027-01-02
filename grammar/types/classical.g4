@@ -379,7 +379,7 @@ options {
  */
 classicalType
     : classicalTypePrimary
-      classicalTypePostfix*
+      /* classicalTypePostfix is reserved and currently empty */
     ;
 
 
@@ -494,9 +494,9 @@ classicalTypeApplication
  * There is no fixed arity.
  */
 classicalTypeArguments
-    : LESS_THAN
+    : LESS
       classicalTypeArgumentList?
-      GREATER_THAN
+      GREATER
     ;
 
 
@@ -902,7 +902,7 @@ classicalDimensionExpression
 classicalDimensionBitOr
     : classicalDimensionBitXor
       (
-          BIT_OR
+          PIPE
           classicalDimensionBitXor
       )*
     ;
@@ -928,7 +928,7 @@ classicalDimensionBitXor
 classicalDimensionBitAnd
     : classicalDimensionShift
       (
-          BIT_AND
+          AMPERSAND
           classicalDimensionShift
       )*
     ;

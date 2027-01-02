@@ -54,7 +54,7 @@ use core::fmt;
 use std::collections::BTreeMap;
 
 use super::cancellation::CancellationToken;
-use super::errors::{QecError, QecResult, NumericalOperation, ResourceKind};
+use super::errors::{NumericalOperation, QecError, QecResult, ResourceKind};
 use super::limits::QecLimits;
 
 /// Maximum representable measurement round.
@@ -119,7 +119,11 @@ pub struct MeasurementRound(u64);
 
 impl MeasurementRound {
     /// Creates a validated round number.
-    pub fn new(round: u64) -> Result<Self, SyndromeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeError`] when the arguments are invalid.
+    pub const fn new(round: u64) -> Result<Self, SyndromeError> {
         if round > MAX_MEASUREMENT_ROUND {
             return Err(SyndromeError::InvalidRound { round });
         }
@@ -134,11 +138,12 @@ impl MeasurementRound {
     }
 
     /// Returns the immediately following round without wrapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeError`] when the input violates this function's preconditions.
     pub fn next(self) -> Result<Self, SyndromeError> {
-        let next = self
-            .0
-            .checked_add(1)
-            .ok_or(SyndromeError::RoundOverflow)?;
+        let next = self.0.checked_add(1).ok_or(SyndromeError::RoundOverflow)?;
 
         Self::new(next)
     }
@@ -153,7 +158,11 @@ pub struct MeasurementTimestamp(u64);
 
 impl MeasurementTimestamp {
     /// Creates a validated timestamp.
-    pub fn new(timestamp: u64) -> Result<Self, SyndromeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeError`] when the arguments are invalid.
+    pub const fn new(timestamp: u64) -> Result<Self, SyndromeError> {
         if timestamp > MAX_TIMESTAMP {
             return Err(SyndromeError::InvalidTimestamp { timestamp });
         }
@@ -187,7 +196,11 @@ impl MeasurementConfidence {
     pub const FULL: Self = Self(MAX_CONFIDENCE_BASIS_POINTS);
 
     /// Creates confidence from basis points.
-    pub fn from_basis_points(value: u16) -> Result<Self, SyndromeError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeError`] when the input is invalid.
+    pub const fn from_basis_points(value: u16) -> Result<Self, SyndromeError> {
         if value > MAX_CONFIDENCE_BASIS_POINTS {
             return Err(SyndromeError::InvalidConfidence { value });
         }
@@ -198,12 +211,14 @@ impl MeasurementConfidence {
     /// Creates confidence from an integer percentage.
     ///
     /// For example, `95` becomes `9500` basis points.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SyndromeError`] when the input is invalid.
     pub fn from_probability_percent(percent: u8) -> Result<Self, SyndromeError> {
-        let basis_points = (percent as u16)
+        let basis_points = u16::from(percent)
             .checked_mul(100)
-            .ok_or(SyndromeError::InvalidConfidence {
-                value: u16::MAX,
-            })?;
+            .ok_or(SyndromeError::InvalidConfidence { value: u16::MAX })?;
 
         Self::from_basis_points(basis_points)
     }
@@ -285,22 +300,13 @@ impl SyndromeMeasurement {
 // ============================================================================
 
 /// Construction/validation policy for syndrome input.
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct SyndromeOptions {
     /// Canonical declarative QEC resource policy.
     pub limits: QecLimits,
 
     /// Reject an empty syndrome when set.
     pub require_non_empty: bool,
-}
-
-impl Default for SyndromeOptions {
-    fn default() -> Self {
-        Self {
-            limits: QecLimits::default(),
-            require_non_empty: false,
-        }
-    }
 }
 
 impl SyndromeOptions {
@@ -321,6 +327,10 @@ impl SyndromeOptions {
     }
 
     /// Validates the policy without constructing a syndrome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
     pub fn validate(&self) -> QecResult<()> {
         self.limits.validate().map_err(|error| {
             QecError::invalid_input(format!(
@@ -357,10 +367,7 @@ impl Syndrome {
     /// expected to be valid. Explicitly configured callers should use
     /// `new_with_limits`.
     #[must_use]
-    pub fn new(
-        round: MeasurementRound,
-        timestamp: MeasurementTimestamp,
-    ) -> Self {
+    pub fn new(round: MeasurementRound, timestamp: MeasurementTimestamp) -> Self {
         Self {
             round,
             timestamp,
@@ -370,14 +377,18 @@ impl Syndrome {
     }
 
     /// Creates an empty syndrome using explicit validated limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new_with_limits(
         round: MeasurementRound,
         timestamp: MeasurementTimestamp,
         limits: QecLimits,
     ) -> QecResult<Self> {
-        limits.validate().map_err(|error| {
-            QecError::invalid_input(format!("invalid QEC limits: {error}"))
-        })?;
+        limits
+            .validate()
+            .map_err(|error| QecError::invalid_input(format!("invalid QEC limits: {error}")))?;
 
         Ok(Self {
             round,
@@ -390,6 +401,10 @@ impl Syndrome {
     /// Creates a syndrome from a measurement iterator.
     ///
     /// Validation and limits are applied before every mutation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate`, `new_with_limits`, `insert` or `preflight` fails.
     pub fn from_measurements<I>(
         round: MeasurementRound,
         timestamp: MeasurementTimestamp,
@@ -401,8 +416,7 @@ impl Syndrome {
     {
         options.validate()?;
 
-        let mut syndrome =
-            Self::new_with_limits(round, timestamp, options.limits)?;
+        let mut syndrome = Self::new_with_limits(round, timestamp, options.limits)?;
 
         for measurement in measurements {
             syndrome.insert(measurement)?;
@@ -450,6 +464,10 @@ impl Syndrome {
     }
 
     /// Returns a conservative memory estimate.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     pub fn estimated_memory_bytes(&self) -> QecResult<u64> {
         let count = u64::try_from(self.measurements.len()).map_err(|_| {
             QecError::numerical_failure(
@@ -460,9 +478,7 @@ impl Syndrome {
 
         count
             .checked_mul(ESTIMATED_BYTES_PER_MEASUREMENT)
-            .and_then(|bytes| {
-                bytes.checked_add(ESTIMATED_SYNDROME_OVERHEAD_BYTES)
-            })
+            .and_then(|bytes| bytes.checked_add(ESTIMATED_SYNDROME_OVERHEAD_BYTES))
             .ok_or_else(|| {
                 QecError::numerical_failure(
                     NumericalOperation::MemorySizeCalculation,
@@ -472,6 +488,10 @@ impl Syndrome {
     }
 
     /// Validates the snapshot against its canonical limits.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `estimated_memory_bytes` fails.
     pub fn preflight(&self) -> QecResult<()> {
         let count = self.measurements.len();
 
@@ -495,9 +515,7 @@ impl Syndrome {
                 memory,
                 memory,
                 self.limits.max_memory_bytes,
-                format!(
-                    "syndrome representation requires approximately {memory} bytes"
-                ),
+                format!("syndrome representation requires approximately {memory} bytes"),
             ));
         }
 
@@ -505,28 +523,26 @@ impl Syndrome {
     }
 
     /// Inserts one measurement, rejecting duplicates before mutation.
-    pub fn insert(
-        &mut self,
-        measurement: SyndromeMeasurement,
-    ) -> QecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the entry cannot be inserted, for example because it is already present.
+    pub fn insert(&mut self, measurement: SyndromeMeasurement) -> QecResult<()> {
         let stabilizer = measurement.stabilizer();
 
         if self.measurements.contains_key(&stabilizer) {
-            return Err(
-                SyndromeError::DuplicateStabilizer { stabilizer }.into()
-            );
+            return Err(SyndromeError::DuplicateStabilizer { stabilizer }.into());
         }
 
-        let next_len =
-            self.measurements.len().checked_add(1).ok_or_else(|| {
-                QecError::resource_limit(
-                    ResourceKind::Stabilizers,
-                    u128::MAX,
-                    self.measurements.len() as u128,
-                    self.limits.max_stabilizers as u128,
-                    "syndrome stabilizer count overflow",
-                )
-            })?;
+        let next_len = self.measurements.len().checked_add(1).ok_or_else(|| {
+            QecError::resource_limit(
+                ResourceKind::Stabilizers,
+                u128::MAX,
+                self.measurements.len() as u128,
+                self.limits.max_stabilizers as u128,
+                "syndrome stabilizer count overflow",
+            )
+        })?;
 
         if next_len > self.limits.max_stabilizers {
             return Err(QecError::resource_limit(
@@ -540,9 +556,7 @@ impl Syndrome {
 
         let estimated = (next_len as u64)
             .checked_mul(ESTIMATED_BYTES_PER_MEASUREMENT)
-            .and_then(|bytes| {
-                bytes.checked_add(ESTIMATED_SYNDROME_OVERHEAD_BYTES)
-            })
+            .and_then(|bytes| bytes.checked_add(ESTIMATED_SYNDROME_OVERHEAD_BYTES))
             .ok_or_else(|| {
                 QecError::numerical_failure(
                     NumericalOperation::MemorySizeCalculation,
@@ -566,34 +580,23 @@ impl Syndrome {
 
     /// Returns a measurement for a stabilizer.
     #[must_use]
-    pub fn get(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> Option<SyndromeMeasurement> {
+    pub fn get(&self, stabilizer: StabilizerId) -> Option<SyndromeMeasurement> {
         self.measurements.get(&stabilizer).copied()
     }
 
     /// Returns a syndrome bit, if the stabilizer is present.
     #[must_use]
-    pub fn value(
-        &self,
-        stabilizer: StabilizerId,
-    ) -> Option<bool> {
-        self.get(stabilizer)
-            .map(SyndromeMeasurement::value)
+    pub fn value(&self, stabilizer: StabilizerId) -> Option<bool> {
+        self.get(stabilizer).map(SyndromeMeasurement::value)
     }
 
     /// Iterates over measurements in deterministic stabilizer-ID order.
-    pub fn measurements(
-        &self,
-    ) -> impl Iterator<Item = &SyndromeMeasurement> {
+    pub fn measurements(&self) -> impl Iterator<Item = &SyndromeMeasurement> {
         self.measurements.values()
     }
 
     /// Iterates over measured stabilizer IDs in deterministic order.
-    pub fn stabilizer_ids(
-        &self,
-    ) -> impl Iterator<Item = StabilizerId> + '_ {
+    pub fn stabilizer_ids(&self) -> impl Iterator<Item = StabilizerId> + '_ {
         self.measurements.keys().copied()
     }
 
@@ -603,7 +606,7 @@ impl Syndrome {
         self.measurements
             .values()
             .filter(|measurement| measurement.value())
-            .map(SyndromeMeasurement::stabilizer)
+            .map(|measurement| measurement.stabilizer())
             .collect()
     }
 
@@ -617,12 +620,13 @@ impl Syndrome {
 
     /// Validates that two snapshots describe exactly the same stabilizer
     /// domain. Measurement values may differ; the domain may not.
-    pub fn validate_compatible_with(
-        &self,
-        previous: &Self,
-    ) -> QecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
+    pub fn validate_compatible_with(&self, previous: &Self) -> QecResult<()> {
         if self.measurements.len() != previous.measurements.len()
-            || self.measurements.keys() != previous.measurements.keys()
+            || !self.measurements.keys().eq(previous.measurements.keys())
         {
             return Err(SyndromeError::StabilizerSetMismatch.into());
         }
@@ -633,20 +637,22 @@ impl Syndrome {
     /// Generates detection events against the immediately previous round.
     ///
     /// `D(t) = S(t) XOR S(t-1)`.
-    pub fn detection_events_against(
-        &self,
-        previous: &Self,
-    ) -> QecResult<Vec<DetectionEvent>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
+    pub fn detection_events_against(&self, previous: &Self) -> QecResult<Vec<DetectionEvent>> {
         let token = CancellationToken::new();
 
-        self.detection_events_against_with_cancellation(
-            previous,
-            &token,
-        )
+        self.detection_events_against_with_cancellation(previous, &token)
     }
 
     /// Cancellation-aware detection-event generation used by streaming and
     /// decoder pipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `next`, `validate_compatible_with` or `poll` fails.
     pub fn detection_events_against_with_cancellation(
         &self,
         previous: &Self,
@@ -654,29 +660,22 @@ impl Syndrome {
     ) -> QecResult<Vec<DetectionEvent>> {
         cancellation.check()?;
 
-        let expected = previous
-            .round
-            .next()
-            .map_err(QecError::from)?;
+        let expected = previous.round.next().map_err(QecError::from)?;
 
         if self.round != expected {
-            return Err(
-                SyndromeError::NonConsecutiveRounds {
-                    previous: previous.round.value(),
-                    current: self.round.value(),
-                }
-                .into(),
-            );
+            return Err(SyndromeError::NonConsecutiveRounds {
+                previous: previous.round.value(),
+                current: self.round.value(),
+            }
+            .into());
         }
 
         if self.timestamp.value() < previous.timestamp.value() {
-            return Err(
-                SyndromeError::TimestampRegression {
-                    previous: previous.timestamp.value(),
-                    current: self.timestamp.value(),
-                }
-                .into(),
-            );
+            return Err(SyndromeError::TimestampRegression {
+                previous: previous.timestamp.value(),
+                current: self.timestamp.value(),
+            }
+            .into());
         }
 
         self.validate_compatible_with(previous)?;
@@ -686,40 +685,35 @@ impl Syndrome {
         for stabilizer in self.measurements.keys().copied() {
             cancellation.poll()?;
 
-            let current =
-                self.measurements.get(&stabilizer).ok_or_else(|| {
-                    QecError::invalid_syndrome(
-                        "current syndrome stabilizer domain changed during validation",
-                    )
-                })?;
+            let current = self.measurements.get(&stabilizer).ok_or_else(|| {
+                QecError::invalid_syndrome(
+                    "current syndrome stabilizer domain changed during validation",
+                )
+            })?;
 
-            let prior =
-                previous.measurements.get(&stabilizer).ok_or_else(|| {
-                    QecError::invalid_syndrome(
-                        "previous syndrome stabilizer domain changed during validation",
-                    )
-                })?;
+            let prior = previous.measurements.get(&stabilizer).ok_or_else(|| {
+                QecError::invalid_syndrome(
+                    "previous syndrome stabilizer domain changed during validation",
+                )
+            })?;
 
             if current.value() ^ prior.value() {
-                let next_len =
-                    events.len().checked_add(1).ok_or_else(|| {
-                        QecError::resource_limit(
-                            ResourceKind::SyndromeEvents,
-                            u128::MAX,
-                            events.len() as u128,
-                            self.limits.max_syndrome_events as u128,
-                            "detection-event count overflow",
-                        )
-                    })?;
+                let next_len = events.len().checked_add(1).ok_or_else(|| {
+                    QecError::resource_limit(
+                        ResourceKind::SyndromeEvents,
+                        u128::MAX,
+                        events.len() as u128,
+                        self.limits.max_syndrome_events as u128,
+                        "detection-event count overflow",
+                    )
+                })?;
 
                 if next_len > self.limits.max_syndrome_events {
-                    return Err(
-                        SyndromeError::TooManyDetectionEvents {
-                            requested: next_len,
-                            limit: self.limits.max_syndrome_events,
-                        }
-                        .into(),
-                    );
+                    return Err(SyndromeError::TooManyDetectionEvents {
+                        requested: next_len,
+                        limit: self.limits.max_syndrome_events,
+                    }
+                    .into());
                 }
 
                 events.push(DetectionEvent {
@@ -727,9 +721,7 @@ impl Syndrome {
                     timestamp: self.timestamp,
                     stabilizer,
                     value: true,
-                    confidence: current
-                        .confidence()
-                        .min(prior.confidence()),
+                    confidence: current.confidence().min(prior.confidence()),
                 });
             }
         }
@@ -742,7 +734,7 @@ impl Syndrome {
     #[must_use]
     pub fn differs_from(&self, previous: &Self) -> bool {
         if self.measurements.len() != previous.measurements.len()
-            || self.measurements.keys() != previous.measurements.keys()
+            || !self.measurements.keys().eq(previous.measurements.keys())
         {
             return true;
         }
@@ -751,9 +743,7 @@ impl Syndrome {
             previous
                 .measurements
                 .get(id)
-                .map_or(true, |prior| {
-                    current.value() != prior.value()
-                })
+                .is_none_or(|prior| current.value() != prior.value())
         })
     }
 }
@@ -813,10 +803,7 @@ impl DetectionEvent {
     /// Returns `(stabilizer_id, round)` syndrome-space coordinates.
     #[must_use]
     pub const fn coordinate(self) -> (usize, u64) {
-        (
-            self.stabilizer.index(),
-            self.round.value(),
-        )
+        (self.stabilizer.index(), self.round.value())
     }
 }
 
@@ -830,6 +817,10 @@ impl DetectionEvent {
 /// management remain outside this trait.
 pub trait SyndromeSource {
     /// Returns the next snapshot, or `None` at end-of-stream.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
     fn next_syndrome(&mut self) -> QecResult<Option<Syndrome>>;
 }
 
@@ -853,23 +844,23 @@ pub struct SyndromeProcessor {
 
 impl SyndromeProcessor {
     /// Creates a processor using canonical default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the arguments are invalid.
     pub fn new() -> QecResult<Self> {
-        Self::with_limits(
-            QecLimits::default(),
-            CancellationToken::new(),
-        )
+        Self::with_limits(QecLimits::default(), CancellationToken::new())
     }
 
     /// Creates a processor with explicit policy and cancellation.
-    pub fn with_limits(
-        limits: QecLimits,
-        cancellation: CancellationToken,
-    ) -> QecResult<Self> {
-        limits.validate().map_err(|error| {
-            QecError::invalid_input(format!(
-                "invalid QEC limits: {error}"
-            ))
-        })?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the value is rejected.
+    pub fn with_limits(limits: QecLimits, cancellation: CancellationToken) -> QecResult<Self> {
+        limits
+            .validate()
+            .map_err(|error| QecError::invalid_input(format!("invalid QEC limits: {error}")))?;
 
         Ok(Self {
             limits,
@@ -900,29 +891,29 @@ impl SyndromeProcessor {
 
     /// Returns the current baseline, if one exists.
     #[must_use]
-    pub fn previous(&self) -> Option<&Syndrome> {
+    pub const fn previous(&self) -> Option<&Syndrome> {
         self.previous.as_ref()
     }
 
     /// Pushes one snapshot.
     ///
     /// The first snapshot establishes the baseline and produces no events.
-    pub fn push(
-        &mut self,
-        syndrome: Syndrome,
-    ) -> QecResult<Vec<DetectionEvent>> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `check`, `preflight` or `detection_events_against_with_cancellation` fails.
+    pub fn push(&mut self, syndrome: Syndrome) -> QecResult<Vec<DetectionEvent>> {
         self.cancellation.check()?;
 
-        let next_round_count =
-            self.rounds_processed.checked_add(1).ok_or_else(|| {
-                QecError::resource_limit(
-                    ResourceKind::MeasurementRounds,
-                    u128::MAX,
-                    self.rounds_processed as u128,
-                    self.limits.max_rounds as u128,
-                    "measurement-round counter overflow",
-                )
-            })?;
+        let next_round_count = self.rounds_processed.checked_add(1).ok_or_else(|| {
+            QecError::resource_limit(
+                ResourceKind::MeasurementRounds,
+                u128::MAX,
+                self.rounds_processed as u128,
+                self.limits.max_rounds as u128,
+                "measurement-round counter overflow",
+            )
+        })?;
 
         if next_round_count > self.limits.max_rounds {
             return Err(QecError::resource_limit(
@@ -937,26 +928,23 @@ impl SyndromeProcessor {
         syndrome.preflight()?;
 
         let events = if let Some(previous) = self.previous.as_ref() {
-            syndrome.detection_events_against_with_cancellation(
-                previous,
-                &self.cancellation,
-            )?
+            syndrome.detection_events_against_with_cancellation(previous, &self.cancellation)?
         } else {
             Vec::new()
         };
 
-        let new_total =
-            self.events_generated.checked_add(events.len()).ok_or_else(
-                || {
-                    QecError::resource_limit(
-                        ResourceKind::SyndromeEvents,
-                        u128::MAX,
-                        self.events_generated as u128,
-                        self.limits.max_syndrome_events as u128,
-                        "detection-event counter overflow",
-                    )
-                },
-            )?;
+        let new_total = self
+            .events_generated
+            .checked_add(events.len())
+            .ok_or_else(|| {
+                QecError::resource_limit(
+                    ResourceKind::SyndromeEvents,
+                    u128::MAX,
+                    self.events_generated as u128,
+                    self.limits.max_syndrome_events as u128,
+                    "detection-event counter overflow",
+                )
+            })?;
 
         if new_total > self.limits.max_syndrome_events {
             return Err(QecError::resource_limit(
@@ -979,11 +967,11 @@ impl SyndromeProcessor {
     ///
     /// This is the preferred API for `streaming.rs`: it never accumulates the
     /// complete event history in memory.
-    pub fn process_source_with<S, F>(
-        &mut self,
-        source: &mut S,
-        mut on_events: F,
-    ) -> QecResult<()>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `poll`, `next_syndrome`, `push` or `on_events` fails.
+    pub fn process_source_with<S, F>(&mut self, source: &mut S, mut on_events: F) -> QecResult<()>
     where
         S: SyndromeSource,
         F: FnMut(&[DetectionEvent]) -> QecResult<()>,
@@ -1007,10 +995,11 @@ impl SyndromeProcessor {
     /// This compatibility API remains bounded by
     /// `max_syndrome_events`. Callers handling large streams should use
     /// `process_source_with()` to avoid retaining the complete event history.
-    pub fn process_source<S>(
-        &mut self,
-        source: &mut S,
-    ) -> QecResult<Vec<DetectionEvent>>
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
+    pub fn process_source<S>(&mut self, source: &mut S) -> QecResult<Vec<DetectionEvent>>
     where
         S: SyndromeSource,
     {
@@ -1018,18 +1007,15 @@ impl SyndromeProcessor {
         let max_events = self.limits.max_syndrome_events;
 
         self.process_source_with(source, |events| {
-            let new_len =
-                all_events.len().checked_add(events.len()).ok_or_else(
-                    || {
-                        QecError::resource_limit(
-                            ResourceKind::SyndromeEvents,
-                            u128::MAX,
-                            all_events.len() as u128,
-                            max_events as u128,
-                            "event collection size overflow",
-                        )
-                    },
-                )?;
+            let new_len = all_events.len().checked_add(events.len()).ok_or_else(|| {
+                QecError::resource_limit(
+                    ResourceKind::SyndromeEvents,
+                    u128::MAX,
+                    all_events.len() as u128,
+                    max_events as u128,
+                    "event collection size overflow",
+                )
+            })?;
 
             if new_len > max_events {
                 return Err(QecError::resource_limit(
@@ -1073,66 +1059,39 @@ impl SyndromeProcessor {
 /// Syndrome-specific errors converted to the canonical `QecError` boundary.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SyndromeError {
-    InvalidRound {
-        round: u64,
-    },
+    InvalidRound { round: u64 },
 
-    InvalidTimestamp {
-        timestamp: u64,
-    },
+    InvalidTimestamp { timestamp: u64 },
 
     RoundOverflow,
 
-    InvalidConfidence {
-        value: u16,
-    },
+    InvalidConfidence { value: u16 },
 
-    DuplicateStabilizer {
-        stabilizer: StabilizerId,
-    },
+    DuplicateStabilizer { stabilizer: StabilizerId },
 
     StabilizerSetMismatch,
 
-    NonConsecutiveRounds {
-        previous: u64,
-        current: u64,
-    },
+    NonConsecutiveRounds { previous: u64, current: u64 },
 
-    TimestampRegression {
-        previous: u64,
-        current: u64,
-    },
+    TimestampRegression { previous: u64, current: u64 },
 
-    TooManyDetectionEvents {
-        requested: usize,
-        limit: usize,
-    },
+    TooManyDetectionEvents { requested: usize, limit: usize },
 
-    InvalidSource {
-        message: String,
-    },
+    InvalidSource { message: String },
 }
 
 impl fmt::Display for SyndromeError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidRound { round } => {
                 write!(formatter, "invalid measurement round {round}")
             }
 
             Self::InvalidTimestamp { timestamp } => {
-                write!(
-                    formatter,
-                    "invalid measurement timestamp {timestamp}"
-                )
+                write!(formatter, "invalid measurement timestamp {timestamp}")
             }
 
-            Self::RoundOverflow => {
-                formatter.write_str("measurement round overflow")
-            }
+            Self::RoundOverflow => formatter.write_str("measurement round overflow"),
 
             Self::InvalidConfidence { value } => {
                 write!(
@@ -1149,35 +1108,24 @@ impl fmt::Display for SyndromeError {
             }
 
             Self::StabilizerSetMismatch => {
-                formatter.write_str(
-                    "syndrome stabilizer sets do not match",
-                )
+                formatter.write_str("syndrome stabilizer sets do not match")
             }
 
-            Self::NonConsecutiveRounds {
-                previous,
-                current,
-            } => {
+            Self::NonConsecutiveRounds { previous, current } => {
                 write!(
                     formatter,
                     "non-consecutive syndrome rounds: previous={previous}, current={current}"
                 )
             }
 
-            Self::TimestampRegression {
-                previous,
-                current,
-            } => {
+            Self::TimestampRegression { previous, current } => {
                 write!(
                     formatter,
                     "syndrome timestamp regressed: previous={previous}, current={current}"
                 )
             }
 
-            Self::TooManyDetectionEvents {
-                requested,
-                limit,
-            } => {
+            Self::TooManyDetectionEvents { requested, limit } => {
                 write!(
                     formatter,
                     "detection-event count {requested} exceeds limit {limit}"
@@ -1185,10 +1133,7 @@ impl fmt::Display for SyndromeError {
             }
 
             Self::InvalidSource { message } => {
-                write!(
-                    formatter,
-                    "invalid syndrome source: {message}"
-                )
+                write!(formatter, "invalid syndrome source: {message}")
             }
         }
     }
@@ -1199,10 +1144,7 @@ impl std::error::Error for SyndromeError {}
 impl From<SyndromeError> for QecError {
     fn from(error: SyndromeError) -> Self {
         match &error {
-            SyndromeError::TooManyDetectionEvents {
-                requested,
-                limit,
-            } => QecError::resource_limit(
+            SyndromeError::TooManyDetectionEvents { requested, limit } => Self::resource_limit(
                 ResourceKind::SyndromeEvents,
                 *requested as u128,
                 0,
@@ -1210,7 +1152,7 @@ impl From<SyndromeError> for QecError {
                 error.to_string(),
             ),
 
-            _ => QecError::invalid_syndrome(error.to_string()),
+            _ => Self::invalid_syndrome(error.to_string()),
         }
     }
 }
@@ -1223,10 +1165,7 @@ impl From<SyndromeError> for QecError {
 mod tests {
     use super::*;
 
-    fn measurement(
-        stabilizer: usize,
-        value: bool,
-    ) -> SyndromeMeasurement {
+    fn measurement(stabilizer: usize, value: bool) -> SyndromeMeasurement {
         SyndromeMeasurement::new(
             StabilizerId::new(stabilizer),
             value,
@@ -1234,16 +1173,10 @@ mod tests {
         )
     }
 
-    fn syndrome(
-        round: u64,
-        timestamp: u64,
-        values: &[(usize, bool)],
-    ) -> Syndrome {
+    fn syndrome(round: u64, timestamp: u64, values: &[(usize, bool)]) -> Syndrome {
         let mut result = Syndrome::new(
-            MeasurementRound::new(round)
-                .expect("test round is valid"),
-            MeasurementTimestamp::new(timestamp)
-                .expect("test timestamp is valid"),
+            MeasurementRound::new(round).expect("test round is valid"),
+            MeasurementTimestamp::new(timestamp).expect("test timestamp is valid"),
         );
 
         for &(id, value) in values {
@@ -1257,18 +1190,14 @@ mod tests {
 
     #[test]
     fn round_overflow_is_rejected() {
-        let round = MeasurementRound::new(
-            MAX_MEASUREMENT_ROUND,
-        )
-        .expect("boundary is valid");
+        let round = MeasurementRound::new(MAX_MEASUREMENT_ROUND).expect("boundary is valid");
 
         assert!(round.next().is_err());
     }
 
     #[test]
     fn duplicate_measurements_are_rejected() {
-        let mut value =
-            syndrome(0, 0, &[(0, false)]);
+        let mut value = syndrome(0, 0, &[(0, false)]);
 
         assert!(matches!(
             value.insert(measurement(0, true)),
@@ -1278,48 +1207,24 @@ mod tests {
 
     #[test]
     fn detection_events_are_xor_of_consecutive_rounds() {
-        let previous = syndrome(
-            0,
-            0,
-            &[
-                (0, false),
-                (1, false),
-                (2, true),
-            ],
-        );
+        let previous = syndrome(0, 0, &[(0, false), (1, false), (2, true)]);
 
-        let current = syndrome(
-            1,
-            1,
-            &[
-                (0, true),
-                (1, false),
-                (2, false),
-            ],
-        );
+        let current = syndrome(1, 1, &[(0, true), (1, false), (2, false)]);
 
         let events = current
             .detection_events_against(&previous)
             .expect("valid consecutive rounds");
 
         assert_eq!(events.len(), 2);
-        assert_eq!(
-            events[0].stabilizer(),
-            StabilizerId::new(0)
-        );
-        assert_eq!(
-            events[1].stabilizer(),
-            StabilizerId::new(2)
-        );
+        assert_eq!(events[0].stabilizer(), StabilizerId::new(0));
+        assert_eq!(events[1].stabilizer(), StabilizerId::new(2));
     }
 
     #[test]
     fn missing_stabilizer_is_rejected() {
-        let previous =
-            syndrome(0, 0, &[(0, false), (1, false)]);
+        let previous = syndrome(0, 0, &[(0, false), (1, false)]);
 
-        let current =
-            syndrome(1, 1, &[(0, false)]);
+        let current = syndrome(1, 1, &[(0, false)]);
 
         assert!(matches!(
             current.detection_events_against(&previous),
@@ -1329,11 +1234,9 @@ mod tests {
 
     #[test]
     fn timestamp_regression_is_rejected() {
-        let previous =
-            syndrome(0, 100, &[(0, false)]);
+        let previous = syndrome(0, 100, &[(0, false)]);
 
-        let current =
-            syndrome(1, 99, &[(0, true)]);
+        let current = syndrome(1, 99, &[(0, true)]);
 
         assert!(matches!(
             current.detection_events_against(&previous),
@@ -1352,10 +1255,7 @@ mod tests {
             .insert(SyndromeMeasurement::new(
                 StabilizerId::new(0),
                 false,
-                MeasurementConfidence::from_basis_points(
-                    7_000,
-                )
-                .unwrap(),
+                MeasurementConfidence::from_basis_points(7_000).unwrap(),
             ))
             .unwrap();
 
@@ -1368,95 +1268,47 @@ mod tests {
             .insert(SyndromeMeasurement::new(
                 StabilizerId::new(0),
                 true,
-                MeasurementConfidence::from_basis_points(
-                    9_000,
-                )
-                .unwrap(),
+                MeasurementConfidence::from_basis_points(9_000).unwrap(),
             ))
             .unwrap();
 
-        let events = current
-            .detection_events_against(&previous)
-            .unwrap();
+        let events = current.detection_events_against(&previous).unwrap();
 
-        assert_eq!(
-            events[0].confidence().basis_points(),
-            7_000
-        );
+        assert_eq!(events[0].confidence().basis_points(), 7_000);
     }
 
     #[test]
     fn insertion_order_does_not_change_iteration_order() {
-        let a = syndrome(
-            0,
-            0,
-            &[
-                (2, true),
-                (0, false),
-                (1, true),
-            ],
-        );
+        let a = syndrome(0, 0, &[(2, true), (0, false), (1, true)]);
 
-        let b = syndrome(
-            0,
-            0,
-            &[
-                (1, true),
-                (2, true),
-                (0, false),
-            ],
-        );
+        let b = syndrome(0, 0, &[(1, true), (2, true), (0, false)]);
 
         assert_eq!(a, b);
 
         assert_eq!(
             a.active_stabilizers(),
-            vec![
-                StabilizerId::new(1),
-                StabilizerId::new(2)
-            ]
+            vec![StabilizerId::new(1), StabilizerId::new(2)]
         );
     }
 
     #[test]
     fn processor_first_round_is_baseline() {
-        let mut processor =
-            SyndromeProcessor::new().unwrap();
+        let mut processor = SyndromeProcessor::new().unwrap();
 
-        let events = processor
-            .push(syndrome(
-                0,
-                0,
-                &[(0, false)],
-            ))
-            .unwrap();
+        let events = processor.push(syndrome(0, 0, &[(0, false)])).unwrap();
 
         assert!(events.is_empty());
-        assert_eq!(
-            processor.rounds_processed(),
-            1
-        );
+        assert_eq!(processor.rounds_processed(), 1);
     }
 
     #[test]
     fn processor_rejects_non_consecutive_rounds() {
-        let mut processor =
-            SyndromeProcessor::new().unwrap();
+        let mut processor = SyndromeProcessor::new().unwrap();
 
-        processor
-            .push(syndrome(
-                0,
-                0,
-                &[(0, false)],
-            ))
-            .unwrap();
+        processor.push(syndrome(0, 0, &[(0, false)])).unwrap();
 
         assert!(matches!(
-            processor.push(syndrome(
-                2,
-                2,
-                &[(0, true)],
-            )),
+            processor.push(syndrome(2, 2, &[(0, true)],)),
             Err(QecError::InvalidSyndrome { .. })
         ));
     }
@@ -1464,83 +1316,54 @@ mod tests {
     #[test]
     fn cancellation_stops_event_generation() {
         let token = CancellationToken::new();
-        token.request();
+        let _ = token.request();
 
-        let previous =
-            syndrome(0, 0, &[(0, false)]);
+        let previous = syndrome(0, 0, &[(0, false)]);
 
-        let current =
-            syndrome(1, 1, &[(0, true)]);
+        let current = syndrome(1, 1, &[(0, true)]);
 
         assert!(matches!(
-            current
-                .detection_events_against_with_cancellation(
-                    &previous,
-                    &token,
-                ),
+            current.detection_events_against_with_cancellation(&previous, &token,),
             Err(QecError::CancellationRequested { .. })
         ));
     }
 
     #[test]
     fn snapshot_alias_matches_syndrome() {
-        let snapshot: SyndromeSnapshot =
-            syndrome(0, 0, &[(0, false)]);
+        let snapshot: SyndromeSnapshot = syndrome(0, 0, &[(0, false)]);
 
         assert_eq!(snapshot.round().value(), 0);
     }
 
     #[test]
     fn confidence_percent_conversion_is_exact() {
-        let confidence =
-            MeasurementConfidence::from_probability_percent(95)
-                .unwrap();
+        let confidence = MeasurementConfidence::from_probability_percent(95).unwrap();
 
-        assert_eq!(
-            confidence.basis_points(),
-            9_500
-        );
+        assert_eq!(confidence.basis_points(), 9_500);
     }
 
     #[test]
     fn identical_rounds_produce_no_events() {
-        let previous =
-            syndrome(0, 0, &[(0, false), (1, true)]);
+        let previous = syndrome(0, 0, &[(0, false), (1, true)]);
 
-        let current =
-            syndrome(1, 1, &[(0, false), (1, true)]);
+        let current = syndrome(1, 1, &[(0, false), (1, true)]);
 
-        let events = current
-            .detection_events_against(&previous)
-            .unwrap();
+        let events = current.detection_events_against(&previous).unwrap();
 
         assert!(events.is_empty());
     }
 
     #[test]
     fn processor_reset_clears_counters() {
-        let mut processor =
-            SyndromeProcessor::new().unwrap();
+        let mut processor = SyndromeProcessor::new().unwrap();
 
-        processor
-            .push(syndrome(
-                0,
-                0,
-                &[(0, false)],
-            ))
-            .unwrap();
+        processor.push(syndrome(0, 0, &[(0, false)])).unwrap();
 
         processor.reset();
 
-        assert_eq!(
-            processor.rounds_processed(),
-            0
-        );
+        assert_eq!(processor.rounds_processed(), 0);
 
-        assert_eq!(
-            processor.events_generated(),
-            0
-        );
+        assert_eq!(processor.events_generated(), 0);
 
         assert!(processor.previous().is_none());
     }

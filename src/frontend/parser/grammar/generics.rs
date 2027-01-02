@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Generic syntax productions for the Zamani frontend.
@@ -133,13 +132,13 @@ pub struct GenericFragment {
 impl GenericFragment {
     /// Return whether this fragment contains no tokens.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.tokens.is_empty()
     }
 
     /// Return the number of tokens retained in this fragment.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.tokens.len()
     }
 
@@ -272,8 +271,8 @@ pub struct WhereClause {
 ///
 /// Returns a structured parser error for missing delimiters, malformed
 /// parameters, unexpected EOF, unbalanced delimiters, or budget exhaustion.
-pub fn parse_generic_parameters<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+pub fn parse_generic_parameters(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<GenericParameters, ParserError> {
     let start = cursor.position();
@@ -291,11 +290,7 @@ pub fn parse_generic_parameters<'tokens, 'src>(
     loop {
         ensure_total_budget(cursor, start, budget)?;
 
-        let fragment = take_fragment(
-            cursor,
-            budget,
-            FragmentStop::CommaOrAngleClose,
-        )?;
+        let fragment = take_fragment(cursor, budget, FragmentStop::CommaOrAngleClose)?;
 
         if fragment.is_empty() {
             return Err(error_at_current(
@@ -344,8 +339,12 @@ pub fn parse_generic_parameters<'tokens, 'src>(
 /// which forms are legal in a particular generic application.
 ///
 /// Empty argument lists are rejected. Trailing commas are accepted.
-pub fn parse_generic_arguments<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+///
+/// # Errors
+///
+/// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
+pub fn parse_generic_arguments(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<GenericArguments, ParserError> {
     let start = cursor.position();
@@ -363,11 +362,7 @@ pub fn parse_generic_arguments<'tokens, 'src>(
     loop {
         ensure_total_budget(cursor, start, budget)?;
 
-        let argument = take_fragment(
-            cursor,
-            budget,
-            FragmentStop::CommaOrAngleClose,
-        )?;
+        let argument = take_fragment(cursor, budget, FragmentStop::CommaOrAngleClose)?;
 
         if argument.is_empty() {
             return Err(error_at_current(
@@ -415,8 +410,12 @@ pub fn parse_generic_arguments<'tokens, 'src>(
 /// delimiter for the caller.
 ///
 /// The `where` token itself must already be present at the cursor.
-pub fn parse_where_clause<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+///
+/// # Errors
+///
+/// Returns a [`ParserError`] when the tokens do not form this construct or a parser limit is reached.
+pub fn parse_where_clause(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
 ) -> Result<WhereClause, ParserError> {
     let start = cursor.position();
@@ -428,7 +427,7 @@ pub fn parse_where_clause<'tokens, 'src>(
         ensure_total_budget(cursor, start, budget)?;
 
         match cursor.current_kind() {
-            Some(TokenKind::LeftBrace) | Some(TokenKind::Semicolon) => {
+            Some(TokenKind::LeftBrace | TokenKind::Semicolon) => {
                 if result.predicates.is_empty() {
                     return Err(error_at_current(
                         cursor,
@@ -438,19 +437,12 @@ pub fn parse_where_clause<'tokens, 'src>(
                 return Ok(result);
             }
             Some(TokenKind::Eof) | None => {
-                return Err(error_at_current(
-                    cursor,
-                    "unterminated `where` clause",
-                ));
+                return Err(error_at_current(cursor, "unterminated `where` clause"));
             }
             _ => {}
         }
 
-        let predicate = take_fragment(
-            cursor,
-            budget,
-            FragmentStop::CommaOrWhereTerminator,
-        )?;
+        let predicate = take_fragment(cursor, budget, FragmentStop::CommaOrWhereTerminator)?;
 
         if predicate.is_empty() {
             return Err(error_at_current(
@@ -469,9 +461,7 @@ pub fn parse_where_clause<'tokens, 'src>(
 
                 if matches!(
                     cursor.current_kind(),
-                    Some(TokenKind::LeftBrace)
-                        | Some(TokenKind::Semicolon)
-                        | Some(TokenKind::Eof)
+                    Some(TokenKind::LeftBrace | TokenKind::Semicolon | TokenKind::Eof)
                 ) {
                     return Err(error_at_current(
                         cursor,
@@ -479,14 +469,11 @@ pub fn parse_where_clause<'tokens, 'src>(
                     ));
                 }
             }
-            Some(TokenKind::LeftBrace) | Some(TokenKind::Semicolon) => {
+            Some(TokenKind::LeftBrace | TokenKind::Semicolon) => {
                 return Ok(result);
             }
             Some(TokenKind::Eof) | None => {
-                return Err(error_at_current(
-                    cursor,
-                    "unterminated `where` clause",
-                ));
+                return Err(error_at_current(cursor, "unterminated `where` clause"));
             }
             _ => {
                 return Err(error_at_current(
@@ -503,9 +490,7 @@ pub fn parse_where_clause<'tokens, 'src>(
 /// A top-level `:` separates a type parameter's bounds or a const
 /// parameter's declared type. A top-level `=` separates its default.
 /// Delimiters nested inside type/const syntax do not act as separators.
-fn parse_parameter_fragment(
-    fragment: GenericFragment,
-) -> Result<GenericParameter, ParserError> {
+fn parse_parameter_fragment(fragment: GenericFragment) -> Result<GenericParameter, ParserError> {
     let tokens = fragment.tokens;
 
     let Some(first) = tokens.first() else {
@@ -540,12 +525,12 @@ fn parse_parameter_fragment(
 
     let colon = separators
         .iter()
-        .find(|(index, kind)| *kind == TokenKind::Colon)
+        .find(|(_, kind)| *kind == TokenKind::Colon)
         .map(|(index, _)| *index);
 
     let assign = separators
         .iter()
-        .find(|(index, kind)| *kind == TokenKind::Assign)
+        .find(|(_, kind)| *kind == TokenKind::Assign)
         .map(|(index, _)| *index);
 
     if let (Some(colon), Some(assign)) = (colon, assign) {
@@ -564,11 +549,9 @@ fn parse_parameter_fragment(
     let constraint_end = assign.unwrap_or(tail.len());
 
     let constraint = match constraint_start {
-        Some(start) if start < constraint_end => {
-            Some(GenericFragment {
-                tokens: tail[start..constraint_end].to_vec(),
-            })
-        }
+        Some(start) if start < constraint_end => Some(GenericFragment {
+            tokens: tail[start..constraint_end].to_vec(),
+        }),
         Some(_) => {
             return Err(ParserError::new(
                 ParserErrorKind::UnexpectedToken,
@@ -620,22 +603,18 @@ fn parse_parameter_fragment(
 /// The fragment has already been collected with delimiter balancing, so this
 /// scan uses the same balancing rules to avoid splitting inside nested types
 /// or expressions.
-fn top_level_separators(
-    tokens: &[GenericToken],
-) -> Vec<(usize, TokenKind)> {
+fn top_level_separators(tokens: &[GenericToken]) -> Vec<(usize, TokenKind)> {
     let mut separators = Vec::new();
     let mut delimiters: Vec<TokenKind> = Vec::new();
     let mut angle_depth = 0usize;
 
     for (index, token) in tokens.iter().enumerate() {
         match token.kind {
-            TokenKind::LeftParen
-            | TokenKind::LeftBracket
-            | TokenKind::LeftBrace => delimiters.push(token.kind),
+            TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
+                delimiters.push(token.kind);
+            }
 
-            TokenKind::RightParen
-            | TokenKind::RightBracket
-            | TokenKind::RightBrace => {
+            TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
                 if !delimiters.is_empty() {
                     delimiters.pop();
                 }
@@ -649,9 +628,7 @@ fn top_level_separators(
                 angle_depth -= 1;
             }
 
-            TokenKind::Colon | TokenKind::Assign
-                if delimiters.is_empty() && angle_depth == 0 =>
-            {
+            TokenKind::Colon | TokenKind::Assign if delimiters.is_empty() && angle_depth == 0 => {
                 separators.push((index, token.kind));
             }
 
@@ -676,8 +653,12 @@ enum FragmentStop {
 ///
 /// This routine is intentionally conservative: mismatched closing
 /// delimiters are reported rather than silently discarded.
-fn take_fragment<'tokens, 'src>(
-    cursor: &mut TokenCursor<'tokens, 'src>,
+#[allow(
+    clippy::too_many_lines,
+    reason = "one scanning loop with a branch per delimiter"
+)]
+fn take_fragment(
+    cursor: &mut TokenCursor<'_, '_>,
     budget: GenericParseBudget,
     stop: FragmentStop,
 ) -> Result<GenericFragment, ParserError> {
@@ -698,9 +679,7 @@ fn take_fragment<'tokens, 'src>(
         if delimiters.is_empty() && angle_depth == 0 {
             match kind {
                 TokenKind::Comma => break,
-                TokenKind::GreaterThan
-                    if stop == FragmentStop::CommaOrAngleClose =>
-                {
+                TokenKind::GreaterThan if stop == FragmentStop::CommaOrAngleClose => {
                     break;
                 }
                 TokenKind::LeftBrace | TokenKind::Semicolon
@@ -720,21 +699,11 @@ fn take_fragment<'tokens, 'src>(
         }
 
         match kind {
-            TokenKind::LeftParen
-            | TokenKind::LeftBracket
-            | TokenKind::LeftBrace => {
-                push_delimiter(
-                    &mut delimiters,
-                    kind,
-                    *token.span(),
-                    budget,
-                    token,
-                )?;
+            TokenKind::LeftParen | TokenKind::LeftBracket | TokenKind::LeftBrace => {
+                push_delimiter(&mut delimiters, kind, *token.span(), budget, token)?;
             }
 
-            TokenKind::RightParen
-            | TokenKind::RightBracket
-            | TokenKind::RightBrace => {
+            TokenKind::RightParen | TokenKind::RightBracket | TokenKind::RightBrace => {
                 let expected_open = matching_open(kind);
 
                 match delimiters.last() {
@@ -799,16 +768,16 @@ fn take_fragment<'tokens, 'src>(
     }
 
     if !delimiters.is_empty() || angle_depth != 0 {
-        let span = delimiters
-            .last()
-            .map(|(_, span)| *span)
-            .unwrap_or_else(|| {
+        let span = delimiters.last().map_or_else(
+            || {
                 fragment
                     .tokens
                     .last()
                     .map(|token| token.span)
                     .unwrap_or_default()
-            });
+            },
+            |(_, span)| *span,
+        );
 
         return Err(ParserError::new(
             ParserErrorKind::UnexpectedToken,
@@ -839,7 +808,7 @@ fn push_delimiter(
     Ok(())
 }
 
-fn matching_open(close: TokenKind) -> TokenKind {
+const fn matching_open(close: TokenKind) -> TokenKind {
     match close {
         TokenKind::RightParen => TokenKind::LeftParen,
         TokenKind::RightBracket => TokenKind::LeftBracket,
@@ -865,16 +834,9 @@ fn ensure_total_budget(
     Ok(())
 }
 
-fn error_at_current(
-    cursor: &TokenCursor<'_, '_>,
-    message: impl Into<String>,
-) -> ParserError {
+fn error_at_current(cursor: &TokenCursor<'_, '_>, message: impl Into<String>) -> ParserError {
     match cursor.current() {
-        Some(token) => ParserError::at_token(
-            ParserErrorKind::UnexpectedToken,
-            token,
-            message,
-        ),
+        Some(token) => ParserError::at_token(ParserErrorKind::UnexpectedToken, token, message),
         None => ParserError::new(
             ParserErrorKind::InvalidParserState,
             Span::default(),
@@ -889,10 +851,7 @@ mod tests {
 
     #[test]
     fn parameter_kind_is_explicit() {
-        assert_ne!(
-            GenericParameterKind::Type,
-            GenericParameterKind::Const
-        );
+        assert_ne!(GenericParameterKind::Type, GenericParameterKind::Const);
     }
 
     #[test]

@@ -751,6 +751,12 @@
  * ============================================================================
  */
 
+parser grammar HdlCoDesign;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 hdlCoDesignDeclaration
     : attribute*
       CO_DESIGN
@@ -922,7 +928,7 @@ hdlCoDesignBoundaryMember
 hdlCoDesignFlow
     : attribute*
       hdlCoDesignEndpoint
-      ARROW
+      THIN_ARROW
       hdlCoDesignEndpoint
       hdlCoDesignFlowMetadata?
       SEMICOLON
@@ -957,7 +963,7 @@ hdlCoDesignEndpoint
 
 hdlCoDesignBinding
     : attribute*
-      K_BIND
+      BIND
       hdlCoDesignBindingTarget
       ASSIGN
       hdlCoDesignBindingSource

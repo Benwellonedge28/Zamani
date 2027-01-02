@@ -220,18 +220,9 @@
 
 use std::fmt;
 
-use super::requirement::{
-    RequirementMode,
-    ResourceRequirement,
-    ResourceRequirementId,
-};
+use super::requirement::{ResourceRequirement, ResourceRequirementId};
 use super::resource::{
-    ResourceCapacity,
-    ResourceError,
-    ResourceKind,
-    ResourceQuantity,
-    ResourceRange,
-    ResourceScope,
+    ResourceCapacity, ResourceError, ResourceKind, ResourceQuantity, ResourceRange,
 };
 use crate::quantum::ir::qubit::QubitId;
 
@@ -277,9 +268,10 @@ impl fmt::Display for ResourceConstraintId {
 ///
 /// Strength describes how a downstream compiler should interpret the
 /// declaration. It does not itself select a fallback implementation.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConstraintStrength {
     /// The constraint is semantically mandatory.
+    #[default]
     Required,
 
     /// The constraint is preferred but may be violated if a valid lowering
@@ -288,12 +280,6 @@ pub enum ConstraintStrength {
 
     /// The constraint is advisory metadata.
     Advisory,
-}
-
-impl Default for ConstraintStrength {
-    fn default() -> Self {
-        Self::Required
-    }
 }
 
 impl ConstraintStrength {
@@ -339,9 +325,10 @@ impl fmt::Display for ConstraintStrength {
 /// Semantic scope to which a constraint applies.
 ///
 /// Scope is intentionally independent of physical hardware topology.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum ConstraintScope {
     /// Applies to the complete semantic program.
+    #[default]
     Program,
 
     /// Applies to a semantic resource group.
@@ -360,14 +347,12 @@ pub enum ConstraintScope {
     Custom(String),
 }
 
-impl Default for ConstraintScope {
-    fn default() -> Self {
-        Self::Program
-    }
-}
-
 impl ConstraintScope {
     /// Creates a resource-group scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn resource_group(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
@@ -377,6 +362,10 @@ impl ConstraintScope {
     }
 
     /// Creates a named region scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn region(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
@@ -386,6 +375,10 @@ impl ConstraintScope {
     }
 
     /// Creates an operation-group scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn operation_group(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
@@ -395,6 +388,10 @@ impl ConstraintScope {
     }
 
     /// Creates a custom scope.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn custom(name: impl Into<String>) -> Result<Self, ConstraintError> {
         let name = name.into();
 
@@ -463,7 +460,7 @@ pub enum ConstraintRelation {
 impl ConstraintRelation {
     /// Returns a stable machine-readable name.
     #[must_use]
-    pub fn as_str(&self) -> &str {
+    pub const fn as_str(&self) -> &str {
         match self {
             Self::Equal => "equal",
             Self::NotEqual => "not_equal",
@@ -485,6 +482,10 @@ impl ConstraintRelation {
     }
 
     /// Creates a custom relation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn custom(value: impl Into<String>) -> Result<Self, ConstraintError> {
         let value = value.into();
 
@@ -574,6 +575,10 @@ impl ConstraintOperand {
     }
 
     /// Creates a symbolic operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn symbol(value: impl Into<String>) -> Result<Self, ConstraintError> {
         let value = value.into();
 
@@ -583,6 +588,10 @@ impl ConstraintOperand {
     }
 
     /// Creates a custom operand.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate_non_empty` fails.
     pub fn custom(value: impl Into<String>) -> Result<Self, ConstraintError> {
         let value = value.into();
 
@@ -612,10 +621,11 @@ impl ResourceRatio {
     /// Creates a positive or zero numerator ratio.
     ///
     /// The denominator must be non-zero.
-    pub const fn new(
-        numerator: u64,
-        denominator: u64,
-    ) -> Result<Self, ConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A ratio denominator was zero.
+    pub const fn new(numerator: u64, denominator: u64) -> Result<Self, ConstraintError> {
         if denominator == 0 {
             return Err(ConstraintError::ZeroRatioDenominator);
         }
@@ -811,12 +821,7 @@ impl ResourceConstraint {
         condition: ConstraintOperand,
         consequence: ConstraintOperand,
     ) -> Self {
-        Self::new(
-            id,
-            ConstraintRelation::Implies,
-            condition,
-            consequence,
-        )
+        Self::new(id, ConstraintRelation::Implies, condition, consequence)
     }
 
     /// Returns the constraint identity.
@@ -869,10 +874,7 @@ impl ResourceConstraint {
 
     /// Sets the constraint strength.
     #[must_use]
-    pub const fn with_strength(
-        mut self,
-        strength: ConstraintStrength,
-    ) -> Self {
+    pub const fn with_strength(mut self, strength: ConstraintStrength) -> Self {
         self.strength = strength;
         self
     }
@@ -898,7 +900,7 @@ impl ResourceConstraint {
 
     /// Associates this constraint with one logical qubit.
     #[must_use]
-    pub const fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
+    pub fn for_logical_qubit(mut self, qubit: QubitId) -> Self {
         self.scope = ConstraintScope::LogicalQubit(qubit);
         self
     }
@@ -915,10 +917,11 @@ impl ResourceConstraint {
     /// Associates a ratio with this constraint.
     ///
     /// The relation must be `Ratio`.
-    pub fn with_ratio(
-        mut self,
-        ratio: ResourceRatio,
-    ) -> Result<Self, ConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A ratio was attached to a non-ratio constraint.
+    pub fn with_ratio(mut self, ratio: ResourceRatio) -> Result<Self, ConstraintError> {
         if !matches!(self.relation, ConstraintRelation::Ratio) {
             return Err(ConstraintError::RatioOnNonRatioConstraint);
         }
@@ -929,6 +932,10 @@ impl ResourceConstraint {
     }
 
     /// Validates this constraint's local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A ratio constraint does not contain a ratio; A ratio was attached to a non-ratio constraint; or when `validate_operand`, `validate_scope` or `validate_non_empty` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         validate_operand(&self.left)?;
         validate_operand(&self.right)?;
@@ -938,15 +945,11 @@ impl ResourceConstraint {
             validate_non_empty("constraint label", label)?;
         }
 
-        if matches!(self.relation, ConstraintRelation::Ratio)
-            && self.ratio.is_none()
-        {
+        if matches!(self.relation, ConstraintRelation::Ratio) && self.ratio.is_none() {
             return Err(ConstraintError::MissingRatio);
         }
 
-        if !matches!(self.relation, ConstraintRelation::Ratio)
-            && self.ratio.is_some()
-        {
+        if !matches!(self.relation, ConstraintRelation::Ratio) && self.ratio.is_some() {
             return Err(ConstraintError::RatioOnNonRatioConstraint);
         }
 
@@ -959,11 +962,7 @@ impl ResourceConstraint {
     /// Returns `None` when the relation cannot be decided from finite
     /// quantities alone.
     #[must_use]
-    pub fn evaluate_finite(
-        &self,
-        left: u64,
-        right: u64,
-    ) -> Option<bool> {
+    pub fn evaluate_finite(&self, left: u64, right: u64) -> Option<bool> {
         match self.relation {
             ConstraintRelation::Equal => Some(left == right),
             ConstraintRelation::NotEqual => Some(left != right),
@@ -974,11 +973,9 @@ impl ResourceConstraint {
             ConstraintRelation::Ratio => {
                 let ratio = self.ratio?;
 
-                let lhs = (left as u128)
-                    .checked_mul(ratio.denominator as u128)?;
+                let lhs = u128::from(left).checked_mul(u128::from(ratio.denominator))?;
 
-                let rhs = (right as u128)
-                    .checked_mul(ratio.numerator as u128)?;
+                let rhs = u128::from(right).checked_mul(u128::from(ratio.numerator))?;
 
                 Some(lhs == rhs)
             }
@@ -1038,23 +1035,24 @@ impl ResourceConstraints {
 
     /// Returns the number of constraints.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.constraints.len()
     }
 
     /// Returns whether the collection is empty.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.constraints.is_empty()
     }
 
     /// Adds a constraint.
     ///
     /// Duplicate identities are rejected.
-    pub fn push(
-        &mut self,
-        constraint: ResourceConstraint,
-    ) -> Result<(), ConstraintError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] in these cases: A constraint identity already exists; or when `validate` fails.
+    pub fn push(&mut self, constraint: ResourceConstraint) -> Result<(), ConstraintError> {
         constraint.validate()?;
 
         if self
@@ -1062,9 +1060,7 @@ impl ResourceConstraints {
             .iter()
             .any(|existing| existing.id() == constraint.id())
         {
-            return Err(ConstraintError::DuplicateConstraintId(
-                constraint.id(),
-            ));
+            return Err(ConstraintError::DuplicateConstraintId(constraint.id()));
         }
 
         self.constraints.push(constraint);
@@ -1074,11 +1070,10 @@ impl ResourceConstraints {
 
     /// Returns a constraint by identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: ResourceConstraintId,
-    ) -> Option<&ResourceConstraint> {
-        self.constraints.iter().find(|constraint| constraint.id() == id)
+    pub fn get(&self, id: ResourceConstraintId) -> Option<&ResourceConstraint> {
+        self.constraints
+            .iter()
+            .find(|constraint| constraint.id() == id)
     }
 
     /// Returns an iterator over constraints in insertion order.
@@ -1095,10 +1090,7 @@ impl ResourceConstraints {
     /// Removes a constraint by identity.
     ///
     /// Returns the removed constraint when present.
-    pub fn remove(
-        &mut self,
-        id: ResourceConstraintId,
-    ) -> Option<ResourceConstraint> {
+    pub fn remove(&mut self, id: ResourceConstraintId) -> Option<ResourceConstraint> {
         let index = self
             .constraints
             .iter()
@@ -1110,6 +1102,10 @@ impl ResourceConstraints {
     /// Validates every constraint.
     ///
     /// The first error is returned.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConstraintError`] when `validate` fails.
     pub fn validate(&self) -> Result<(), ConstraintError> {
         for constraint in &self.constraints {
             constraint.validate()?;
@@ -1119,27 +1115,21 @@ impl ResourceConstraints {
     }
 
     /// Returns all constraints with required strength.
-    pub fn required(
-        &self,
-    ) -> impl Iterator<Item = &ResourceConstraint> {
+    pub fn required(&self) -> impl Iterator<Item = &ResourceConstraint> {
         self.constraints
             .iter()
             .filter(|constraint| constraint.strength().is_required())
     }
 
     /// Returns all preferred constraints.
-    pub fn preferred(
-        &self,
-    ) -> impl Iterator<Item = &ResourceConstraint> {
+    pub fn preferred(&self) -> impl Iterator<Item = &ResourceConstraint> {
         self.constraints
             .iter()
             .filter(|constraint| constraint.strength().is_preferred())
     }
 
     /// Returns all advisory constraints.
-    pub fn advisory(
-        &self,
-    ) -> impl Iterator<Item = &ResourceConstraint> {
+    pub fn advisory(&self) -> impl Iterator<Item = &ResourceConstraint> {
         self.constraints
             .iter()
             .filter(|constraint| constraint.strength().is_advisory())
@@ -1172,9 +1162,7 @@ impl<'a> IntoIterator for &'a ResourceConstraints {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ConstraintError {
     /// A required textual value was empty.
-    EmptyValue {
-        field: &'static str,
-    },
+    EmptyValue { field: &'static str },
 
     /// A range or quantity relation is malformed.
     InvalidRelation,
@@ -1223,47 +1211,31 @@ impl fmt::Display for ConstraintError {
             Self::EmptyValue { field } => {
                 write!(formatter, "{field} must not be empty")
             }
-            Self::InvalidRelation => {
-                formatter.write_str("invalid resource constraint relation")
-            }
-            Self::InvalidRange => {
-                formatter.write_str("invalid resource constraint range")
-            }
+            Self::InvalidRelation => formatter.write_str("invalid resource constraint relation"),
+            Self::InvalidRange => formatter.write_str("invalid resource constraint range"),
             Self::EmptyIntersection => {
-                formatter.write_str(
-                    "resource constraint ranges have an empty intersection",
-                )
+                formatter.write_str("resource constraint ranges have an empty intersection")
             }
             Self::ZeroRatioDenominator => {
                 formatter.write_str("resource ratio denominator must not be zero")
             }
             Self::RatioOnNonRatioConstraint => {
-                formatter.write_str(
-                    "a ratio can only be attached to a ratio constraint",
-                )
+                formatter.write_str("a ratio can only be attached to a ratio constraint")
             }
             Self::MissingRatio => {
-                formatter.write_str(
-                    "ratio constraint requires an explicit ratio",
-                )
+                formatter.write_str("ratio constraint requires an explicit ratio")
             }
             Self::DuplicateConstraintId(id) => {
                 write!(formatter, "duplicate resource constraint ID {id}")
             }
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "resource constraint arithmetic overflow",
-                )
+                formatter.write_str("resource constraint arithmetic overflow")
             }
             Self::IndeterminateOperation => {
-                formatter.write_str(
-                    "resource constraint operation is indeterminate",
-                )
+                formatter.write_str("resource constraint operation is indeterminate")
             }
             Self::InsufficientQuantity => {
-                formatter.write_str(
-                    "resource quantity is insufficient for the requested operation",
-                )
+                formatter.write_str("resource quantity is insufficient for the requested operation")
             }
             Self::Resource(error) => {
                 write!(formatter, "resource error: {error}")
@@ -1272,9 +1244,7 @@ impl fmt::Display for ConstraintError {
                 formatter.write_str("invalid resource requirement reference")
             }
             Self::UnsupportedOperandCombination => {
-                formatter.write_str(
-                    "unsupported resource constraint operand combination",
-                )
+                formatter.write_str("unsupported resource constraint operand combination")
             }
         }
     }
@@ -1292,10 +1262,7 @@ impl From<ResourceError> for ConstraintError {
 // Internal validation helpers
 // =============================================================================
 
-fn validate_non_empty(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ConstraintError> {
+fn validate_non_empty(field: &'static str, value: &str) -> Result<(), ConstraintError> {
     if value.trim().is_empty() {
         return Err(ConstraintError::EmptyValue { field });
     }
@@ -1305,43 +1272,31 @@ fn validate_non_empty(
 
 fn validate_scope(scope: &ConstraintScope) -> Result<(), ConstraintError> {
     match scope {
-        ConstraintScope::Program => Ok(()),
         ConstraintScope::ResourceGroup(value)
         | ConstraintScope::Region(value)
         | ConstraintScope::OperationGroup(value)
-        | ConstraintScope::Custom(value) => {
-            validate_non_empty("constraint scope", value)
-        }
-        ConstraintScope::LogicalQubit(_) => Ok(()),
+        | ConstraintScope::Custom(value) => validate_non_empty("constraint scope", value),
+        ConstraintScope::Program | ConstraintScope::LogicalQubit(_) => Ok(()),
     }
 }
 
-fn validate_operand(
-    operand: &ConstraintOperand,
-) -> Result<(), ConstraintError> {
+fn validate_operand(operand: &ConstraintOperand) -> Result<(), ConstraintError> {
     match operand {
-        ConstraintOperand::Requirement(_) => Ok(()),
-        ConstraintOperand::ResourceKind(_) => Ok(()),
-        ConstraintOperand::LogicalQubit(_) => Ok(()),
         ConstraintOperand::Scope(scope) => validate_scope(scope),
-        ConstraintOperand::Quantity(_) => Ok(()),
-        ConstraintOperand::Unbounded => Ok(()),
-        ConstraintOperand::Range(range) => {
-            validate_resource_range(*range)
-        }
-        ConstraintOperand::Capacity(capacity) => {
-            validate_capacity(capacity)
-        }
-        ConstraintOperand::Symbol(value)
-        | ConstraintOperand::Custom(value) => {
+        ConstraintOperand::Requirement(_)
+        | ConstraintOperand::ResourceKind(_)
+        | ConstraintOperand::LogicalQubit(_)
+        | ConstraintOperand::Quantity(_)
+        | ConstraintOperand::Unbounded => Ok(()),
+        ConstraintOperand::Range(range) => validate_resource_range(*range),
+        ConstraintOperand::Capacity(capacity) => validate_capacity(capacity),
+        ConstraintOperand::Symbol(value) | ConstraintOperand::Custom(value) => {
             validate_non_empty("constraint operand", value)
         }
     }
 }
 
-fn validate_resource_range(
-    range: ResourceRange,
-) -> Result<(), ConstraintError> {
+const fn validate_resource_range(range: ResourceRange) -> Result<(), ConstraintError> {
     if let ResourceQuantity::Finite(maximum) = range.max() {
         if range.min() > maximum {
             return Err(ConstraintError::InvalidRange);
@@ -1351,9 +1306,11 @@ fn validate_resource_range(
     Ok(())
 }
 
-fn validate_capacity(
-    capacity: &ResourceCapacity,
-) -> Result<(), ConstraintError> {
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
+const fn validate_capacity(capacity: &ResourceCapacity) -> Result<(), ConstraintError> {
     let _ = capacity;
 
     // `ResourceCapacity` owns its own semantic invariants. Constraint
@@ -1381,10 +1338,7 @@ mod tests {
     fn ratio_rejects_zero_denominator() {
         let result = ResourceRatio::new(1, 0);
 
-        assert_eq!(
-            result,
-            Err(ConstraintError::ZeroRatioDenominator)
-        );
+        assert_eq!(result, Err(ConstraintError::ZeroRatioDenominator));
     }
 
     #[test]
@@ -1449,10 +1403,7 @@ mod tests {
             requirement_b,
         );
 
-        assert_eq!(
-            constraint.relation(),
-            &ConstraintRelation::Requires
-        );
+        assert_eq!(constraint.relation(), &ConstraintRelation::Requires);
 
         assert!(constraint.validate().is_ok());
     }
@@ -1468,10 +1419,7 @@ mod tests {
         )
         .for_logical_qubit(qubit);
 
-        assert_eq!(
-            constraint.scope(),
-            &ConstraintScope::LogicalQubit(qubit)
-        );
+        assert_eq!(constraint.scope(), &ConstraintScope::LogicalQubit(qubit));
 
         assert!(constraint.validate().is_ok());
     }
@@ -1577,10 +1525,7 @@ mod tests {
             ConstraintOperand::quantity(2),
         );
 
-        assert_eq!(
-            constraint.validate(),
-            Err(ConstraintError::MissingRatio)
-        );
+        assert_eq!(constraint.validate(), Err(ConstraintError::MissingRatio));
     }
 
     #[test]

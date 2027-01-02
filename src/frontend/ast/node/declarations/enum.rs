@@ -428,10 +428,7 @@ impl EnumDeclaration {
             });
         }
 
-        validate_unique_ids(
-            &generic_parameters,
-            EnumReferenceRelation::GenericParameter,
-        )?;
+        validate_unique_ids(&generic_parameters, EnumReferenceRelation::GenericParameter)?;
 
         validate_unique_ids(&variants, EnumReferenceRelation::Variant)?;
 
@@ -446,6 +443,10 @@ impl EnumDeclaration {
     /// Creates an enum declaration using default node metadata.
     ///
     /// The caller must still supply the AST identity and source span.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnumDeclarationError`] when a structural invariant does not hold.
     pub fn without_metadata(
         id: NodeId,
         span: Span,
@@ -453,64 +454,61 @@ impl EnumDeclaration {
         generic_parameters: Vec<NodeId>,
         variants: Vec<NodeId>,
     ) -> Result<Self, EnumDeclarationError> {
-        let node = Node::without_metadata(
-            id,
-            NodeKind::core(CoreNodeKind::Enum),
-            span,
-        );
+        let node = Node::without_metadata(id, NodeKind::core(CoreNodeKind::Enum), span);
 
-        Self::new(
-            node,
-            name,
-            generic_parameters,
-            variants,
-        )
+        Self::new(node, name, generic_parameters, variants)
     }
 
     /// Returns the embedded common AST node.
     #[inline]
-    pub fn node(&self) -> &Node {
+    #[must_use]
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
     /// Returns mutable access to the embedded common AST node.
     #[inline]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns this declaration's stable AST identity.
     #[inline]
-    pub fn id(&self) -> NodeId {
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
         self.node.id()
     }
 
     /// Returns this declaration's node kind.
     #[inline]
-    pub fn kind(&self) -> &NodeKind {
+    #[must_use]
+    pub const fn kind(&self) -> &NodeKind {
         self.node.kind()
     }
 
     /// Returns this declaration's source span.
     #[inline]
-    pub fn span(&self) -> &Span {
+    #[must_use]
+    pub const fn span(&self) -> &Span {
         self.node.span()
     }
 
     /// Returns this declaration's metadata.
     #[inline]
-    pub fn metadata(&self) -> &NodeMetadata {
+    #[must_use]
+    pub const fn metadata(&self) -> &NodeMetadata {
         self.node.metadata()
     }
 
     /// Returns mutable access to this declaration's metadata.
     #[inline]
-    pub fn metadata_mut(&mut self) -> &mut NodeMetadata {
+    pub const fn metadata_mut(&mut self) -> &mut NodeMetadata {
         self.node.metadata_mut()
     }
 
     /// Returns the enum's source-level name.
     #[inline]
+    #[must_use]
     pub fn name(&self) -> &str {
         &self.name
     }
@@ -521,6 +519,10 @@ impl EnumDeclaration {
     ///
     /// Lexical identifier legality remains the responsibility of the parser
     /// and/or lexical validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnumDeclarationError`] when a structural invariant does not hold.
     pub fn replace_name(
         &mut self,
         name: impl Into<String>,
@@ -533,6 +535,7 @@ impl EnumDeclaration {
 
     /// Returns generic-parameter references in source order.
     #[inline]
+    #[must_use]
     pub fn generic_parameters(&self) -> &[NodeId] {
         &self.generic_parameters
     }
@@ -543,19 +546,20 @@ impl EnumDeclaration {
     /// uniqueness invariant. Use [`Self::replace_generic_parameters`] when
     /// validation is desired.
     #[inline]
-    pub fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn generic_parameters_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.generic_parameters
     }
 
     /// Replaces generic-parameter references after validating uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnumDeclarationError`] when a structural invariant does not hold.
     pub fn replace_generic_parameters(
         &mut self,
         generic_parameters: Vec<NodeId>,
     ) -> Result<Vec<NodeId>, EnumDeclarationError> {
-        validate_unique_ids(
-            &generic_parameters,
-            EnumReferenceRelation::GenericParameter,
-        )?;
+        validate_unique_ids(&generic_parameters, EnumReferenceRelation::GenericParameter)?;
 
         Ok(std::mem::replace(
             &mut self.generic_parameters,
@@ -565,18 +569,21 @@ impl EnumDeclaration {
 
     /// Returns the number of generic parameters.
     #[inline]
-    pub fn generic_parameter_count(&self) -> usize {
+    #[must_use]
+    pub const fn generic_parameter_count(&self) -> usize {
         self.generic_parameters.len()
     }
 
     /// Returns whether the enum declares at least one generic parameter.
     #[inline]
-    pub fn is_generic(&self) -> bool {
+    #[must_use]
+    pub const fn is_generic(&self) -> bool {
         !self.generic_parameters.is_empty()
     }
 
     /// Returns enum-variant references in source order.
     #[inline]
+    #[must_use]
     pub fn variants(&self) -> &[NodeId] {
         &self.variants
     }
@@ -587,11 +594,15 @@ impl EnumDeclaration {
     /// uniqueness invariant. Use [`Self::replace_variants`] when validation
     /// is desired.
     #[inline]
-    pub fn variants_mut(&mut self) -> &mut Vec<NodeId> {
+    pub const fn variants_mut(&mut self) -> &mut Vec<NodeId> {
         &mut self.variants
     }
 
     /// Replaces variant references after validating uniqueness.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnumDeclarationError`] when a structural invariant does not hold.
     pub fn replace_variants(
         &mut self,
         variants: Vec<NodeId>,
@@ -603,7 +614,8 @@ impl EnumDeclaration {
 
     /// Returns the number of variants.
     #[inline]
-    pub fn variant_count(&self) -> usize {
+    #[must_use]
+    pub const fn variant_count(&self) -> usize {
         self.variants.len()
     }
 
@@ -612,18 +624,21 @@ impl EnumDeclaration {
     /// Whether empty enums are legal in the Zamani language is a semantic
     /// language rule and is therefore deliberately not rejected here.
     #[inline]
-    pub fn is_empty(&self) -> bool {
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
         self.variants.is_empty()
     }
 
     /// Returns the AST schema version for this declaration.
     #[inline]
+    #[must_use]
     pub const fn schema_version() -> u16 {
         ENUM_DECLARATION_SCHEMA_VERSION
     }
 
     /// Returns the stable qualified AST kind name.
     #[inline]
+    #[must_use]
     pub const fn stable_kind_name() -> &'static str {
         ENUM_DECLARATION_KIND_NAME
     }
@@ -632,6 +647,10 @@ impl EnumDeclaration {
     /// complete AST node store.
     ///
     /// Cross-node references are intentionally not resolved here.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`EnumDeclarationError`] in these cases: the embedded node is not classified as an enum declaration.
     pub fn validate_local(&self) -> Result<(), EnumDeclarationError> {
         validate_name(&self.name)?;
 
@@ -646,10 +665,7 @@ impl EnumDeclaration {
             EnumReferenceRelation::GenericParameter,
         )?;
 
-        validate_unique_ids(
-            &self.variants,
-            EnumReferenceRelation::Variant,
-        )?;
+        validate_unique_ids(&self.variants, EnumReferenceRelation::Variant)?;
 
         Ok(())
     }
@@ -658,6 +674,7 @@ impl EnumDeclaration {
     ///
     /// This does not prove that referenced `NodeId`s exist in an AST store.
     #[inline]
+    #[must_use]
     pub fn is_locally_valid(&self) -> bool {
         self.validate_local().is_ok()
     }
@@ -667,9 +684,11 @@ impl EnumDeclaration {
     ///
     /// Generic parameters precede variants because that mirrors the logical
     /// declaration structure.
+    #[must_use]
     pub fn referenced_nodes(&self) -> Vec<NodeId> {
         let mut result = Vec::with_capacity(
-            self.generic_parameters.len()
+            self.generic_parameters
+                .len()
                 .saturating_add(self.variants.len()),
         );
 
@@ -702,10 +721,8 @@ impl EnumDeclaration {
     ///
     /// This helper avoids requiring traversal code to infer the relation from
     /// collection position.
-    pub fn reference_relation(
-        &self,
-        id: NodeId,
-    ) -> Option<EnumReferenceRelation> {
+    #[must_use]
+    pub fn reference_relation(&self, id: NodeId) -> Option<EnumReferenceRelation> {
         if self.generic_parameters.contains(&id) {
             Some(EnumReferenceRelation::GenericParameter)
         } else if self.variants.contains(&id) {
@@ -736,9 +753,7 @@ impl fmt::Display for EnumDeclaration {
         if !self.generic_parameters.is_empty() {
             formatter.write_str("<")?;
 
-            for (index, parameter) in
-                self.generic_parameters.iter().enumerate()
-            {
+            for (index, parameter) in self.generic_parameters.iter().enumerate() {
                 if index != 0 {
                     formatter.write_str(", ")?;
                 }
@@ -799,9 +814,7 @@ pub enum EnumDeclarationError {
 impl fmt::Display for EnumDeclarationError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyName => {
-                formatter.write_str("enum declaration name must not be empty")
-            }
+            Self::EmptyName => formatter.write_str("enum declaration name must not be empty"),
 
             Self::InvalidNodeKind { actual } => write!(
                 formatter,
@@ -810,14 +823,9 @@ impl fmt::Display for EnumDeclarationError {
                 actual
             ),
 
-            Self::DuplicateReference {
-                relation,
-                node_id,
-            } => write!(
+            Self::DuplicateReference { relation, node_id } => write!(
                 formatter,
-                "enum declaration contains duplicate {} reference {}",
-                relation,
-                node_id
+                "enum declaration contains duplicate {relation} reference {node_id}"
             ),
         }
     }
@@ -857,7 +865,7 @@ impl fmt::Display for EnumReferenceRelation {
 /// This intentionally does not implement the full Zamani identifier grammar.
 /// Identifier syntax belongs to the lexer/parser contract so that this AST
 /// layer does not accidentally duplicate or diverge from the language grammar.
-fn validate_name(name: &str) -> Result<(), EnumDeclarationError> {
+const fn validate_name(name: &str) -> Result<(), EnumDeclarationError> {
     if name.is_empty() {
         Err(EnumDeclarationError::EmptyName)
     } else {
@@ -897,8 +905,8 @@ fn validate_unique_ids(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeId;
+    use super::*;
 
     fn id(value: u64) -> NodeId {
         NodeId::new(value).expect("test IDs must be non-zero")
@@ -935,10 +943,7 @@ mod tests {
     fn uses_canonical_enum_kind() {
         let value = declaration();
 
-        assert_eq!(
-            value.kind().as_core(),
-            Some(CoreNodeKind::Enum)
-        );
+        assert_eq!(value.kind().as_core(), Some(CoreNodeKind::Enum));
     }
 
     #[test]
@@ -948,26 +953,14 @@ mod tests {
             ENUM_DECLARATION_SCHEMA_VERSION
         );
 
-        assert_eq!(
-            EnumDeclaration::stable_kind_name(),
-            "zamani:enum"
-        );
+        assert_eq!(EnumDeclaration::stable_kind_name(), "zamani:enum");
     }
 
     #[test]
     fn rejects_empty_name() {
-        let result = EnumDeclaration::without_metadata(
-            id(1),
-            span(),
-            "",
-            Vec::new(),
-            Vec::new(),
-        );
+        let result = EnumDeclaration::without_metadata(id(1), span(), "", Vec::new(), Vec::new());
 
-        assert_eq!(
-            result,
-            Err(EnumDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(EnumDeclarationError::EmptyName));
     }
 
     #[test]
@@ -981,10 +974,7 @@ mod tests {
         )
         .expect("enum should be valid");
 
-        assert_eq!(
-            value.generic_parameters(),
-            &[id(7), id(3), id(9)]
-        );
+        assert_eq!(value.generic_parameters(), &[id(7), id(3), id(9)]);
     }
 
     #[test]
@@ -998,10 +988,7 @@ mod tests {
         )
         .expect("enum should be valid");
 
-        assert_eq!(
-            value.variants(),
-            &[id(8), id(2), id(6)]
-        );
+        assert_eq!(value.variants(), &[id(8), id(2), id(6)]);
     }
 
     #[test]
@@ -1010,13 +997,7 @@ mod tests {
 
         assert_eq!(
             value.referenced_nodes(),
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6)
-            ]
+            vec![id(2), id(3), id(4), id(5), id(6)]
         );
     }
 
@@ -1029,16 +1010,7 @@ mod tests {
             actual.push(node_id);
         });
 
-        assert_eq!(
-            actual,
-            vec![
-                id(2),
-                id(3),
-                id(4),
-                id(5),
-                id(6)
-            ]
-        );
+        assert_eq!(actual, vec![id(2), id(3), id(4), id(5), id(6)]);
     }
 
     #[test]
@@ -1055,10 +1027,7 @@ mod tests {
             Some(EnumReferenceRelation::Variant)
         );
 
-        assert_eq!(
-            value.reference_relation(id(99)),
-            None
-        );
+        assert_eq!(value.reference_relation(id(99)), None);
     }
 
     #[test]
@@ -1101,14 +1070,9 @@ mod tests {
 
     #[test]
     fn empty_enum_is_structurally_representable() {
-        let value = EnumDeclaration::without_metadata(
-            id(1),
-            span(),
-            "Empty",
-            Vec::new(),
-            Vec::new(),
-        )
-        .expect("empty enum should remain structurally representable");
+        let value =
+            EnumDeclaration::without_metadata(id(1), span(), "Empty", Vec::new(), Vec::new())
+                .expect("empty enum should remain structurally representable");
 
         assert!(value.is_empty());
         assert!(value.is_locally_valid());
@@ -1147,10 +1111,7 @@ mod tests {
 
         let result = value.replace_name("");
 
-        assert_eq!(
-            result,
-            Err(EnumDeclarationError::EmptyName)
-        );
+        assert_eq!(result, Err(EnumDeclarationError::EmptyName));
 
         assert_eq!(value.name(), "Example");
     }
@@ -1159,10 +1120,7 @@ mod tests {
     fn display_is_deterministic() {
         let value = declaration();
 
-        assert_eq!(
-            value.to_string(),
-            "enum Example<2, 3> { 4, 5, 6 }"
-        );
+        assert_eq!(value.to_string(), "enum Example<2, 3> { 4, 5, 6 }");
     }
 
     #[test]
@@ -1170,10 +1128,7 @@ mod tests {
         let value = declaration();
 
         assert_eq!(AstNode::id(&value), id(1));
-        assert_eq!(
-            AstNode::kind(&value).as_core(),
-            Some(CoreNodeKind::Enum)
-        );
+        assert_eq!(AstNode::kind(&value).as_core(), Some(CoreNodeKind::Enum));
     }
 
     #[test]
@@ -1196,12 +1151,10 @@ mod tests {
     fn serde_round_trip_preserves_declaration() {
         let value = declaration();
 
-        let encoded =
-            serde_json::to_string(&value).expect("serialization should work");
+        let encoded = serde_json::to_string(&value).expect("serialization should work");
 
         let decoded: EnumDeclaration =
-            serde_json::from_str(&encoded)
-                .expect("deserialization should work");
+            serde_json::from_str(&encoded).expect("deserialization should work");
 
         assert_eq!(decoded, value);
     }

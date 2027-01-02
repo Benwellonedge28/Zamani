@@ -302,7 +302,7 @@ rewindTarget
  */
 
 rewindCheckpointTarget
-    : TO CHECKPOINT rewindReference
+    : TO_KW CHECKPOINT rewindReference
     ;
 
 
@@ -314,7 +314,7 @@ rewindCheckpointTarget
  */
 
 rewindObservationTarget
-    : TO OBSERVATION rewindReference
+    : TO_KW OBSERVATION rewindReference
     ;
 
 
@@ -328,7 +328,7 @@ rewindObservationTarget
  */
 
 rewindTimelineTarget
-    : TO TIMELINE rewindReference
+    : TO_KW TIMELINE rewindReference
     ;
 
 
@@ -345,7 +345,7 @@ rewindTimelineTarget
  */
 
 rewindTimeTarget
-    : TO TIME rewindTemporalExpression
+    : TO_KW TIME rewindTemporalExpression
     ;
 
 
@@ -357,7 +357,7 @@ rewindTimeTarget
  */
 
 rewindStepTarget
-    : TO STEP rewindScalarExpression
+    : TO_KW STEP rewindScalarExpression
     ;
 
 
@@ -369,7 +369,7 @@ rewindStepTarget
  */
 
 rewindEventTarget
-    : TO EVENT rewindReference
+    : TO_KW EVENT rewindReference
     ;
 
 
@@ -383,7 +383,7 @@ rewindEventTarget
  */
 
 rewindStateTarget
-    : TO STATE rewindReference
+    : TO_KW STATE rewindReference
     ;
 
 
@@ -396,7 +396,7 @@ rewindStateTarget
  */
 
 rewindBoundaryTarget
-    : TO BOUNDARY rewindReference
+    : TO_KW BOUNDARY rewindReference
     ;
 
 
@@ -764,11 +764,11 @@ rewindArgumentList
  */
 
 rewindLiteral
-    : INTEGER_LITERAL
-    | FLOAT_LITERAL
-    | STRING_LITERAL
-    | BOOLEAN_LITERAL
-    | NULL_LITERAL
+    : INTEGER
+    | FLOAT
+    | STRING
+    | ( TRUE | FALSE )
+    | NONE
     ;
 
 

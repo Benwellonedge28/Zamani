@@ -11,10 +11,16 @@ keywords = ["compiler", "programming-language", "agi", "zamani", "zutc"]
 homepage = "https://github.com/Benwellonedge28/Zamani"
 license = "Apache-2.0 OR MIT"
 readme = "README.md"
+autobins = false
 
 [[bin]]
 name = "zamani"
 path = "src/main.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "zamani-check"
+path = "src/bin/zamani_check.rs"
 
 [[bin]]
 name = "zamani-lsp"
@@ -26,9 +32,38 @@ name = "zamani-pkg"
 path = "src/bin/zamani_pkg_main.rs"
 required-features = ["buildsystem"]
 
+[[bin]]
+name = "compile_omni"
+path = "src/bin/compile_omni.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_compiler_ir_test"
+path = "src/bin/run_compiler_ir_test.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_compiler_test"
+path = "src/bin/run_compiler_test.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_full_integration_tests"
+path = "src/bin/run_full_integration_tests.rs"
+required-features = ["full"]
+
+[[bin]]
+name = "run_ir_exporter_test"
+path = "src/bin/run_ir_exporter_test.rs"
+required-features = ["full"]
+
 [lib]
 name = "zamani_compiler"
 path = "src/lib.rs"
+# Unit tests are not benchmarks. Without this, `cargo bench` also rebuilds
+# every unit test with the release profile (fat LTO, one codegen unit),
+# which needs more memory than CI runners have. Benchmarks live in benches/.
+bench = false
 
 [package.metadata.docs.rs]
 all-features = true
@@ -42,13 +77,15 @@ default = []
 # aspirational `full` surface.
 lsp = []
 buildsystem = []
+# Subsystems that do not compile yet; see src/lib.rs. Default builds leave
+# them out so the rest of the crate can be built and tested.
 full = []
 omniversal = []
 
 [dependencies]
-antlr-rust = "0.3.0-beta"
 lazy_static = "1.4.0"
-serde = { version = "1.0", features = ["derive"] }
+unicode-general-category = "1"  # Unicode identifier classes for src/frontend/lexer/identifier.rs
+serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
 thiserror = "2.0"
 anyhow = "1.0"
@@ -64,6 +101,11 @@ rsa = "0.9"
 hex = "0.4"
 wat = "1.0"
 
+# rand and the crypto crates use getrandom, which needs its "js" backend to
+# build for wasm32-unknown-unknown (CI's WASM job).
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+
 [dev-dependencies]
 pretty_assertions = "1.4"
 
@@ -75,8 +117,37 @@ strip = true
 
 [profile.dev]
 opt-level = 0
-debug = true
+# Line tables keep file and line numbers in backtraces while keeping the
+# test build within the 16 GB that CI runners have.
+debug = "line-tables-only"
 
 [[bench]]
 name = "compiler_bench"
 harness = false
+required-features = ["full"]
+# Parser benchmarks. Each is a plain executable that times one workload;
+# run with `cargo bench --bench <name>`.
+[[bench]]
+name = "parser_expressions"
+path = "src/frontend/parser/benches/expressions.rs"
+harness = false
+
+[[bench]]
+name = "parser_large_programs"
+path = "src/frontend/parser/benches/large_programs.rs"
+harness = false
+
+[[bench]]
+name = "parser_lex_parse"
+path = "src/frontend/parser/benches/lex_parse.rs"
+harness = false
+
+[[bench]]
+name = "parser_recovery"
+path = "src/frontend/parser/benches/recovery.rs"
+harness = false
+
+# Shared benchmark support, built as a test so its own unit tests run.
+[[test]]
+name = "parser_bench_support"
+path = "src/frontend/parser/benches/mod.rs"

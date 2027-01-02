@@ -33,8 +33,10 @@
 //!
 //! Canonical quantum identities remain owned by:
 //!
-//!     crate::quantum::ir::qubit::QubitId
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! The canonical IR remains owned by `crate::quantum::ir`.
 //!
@@ -73,10 +75,12 @@
 //! In particular, this module MUST NOT contain architectural constants such
 //! as:
 //!
-//!     MAX_QUBITS
-//!     MAX_PHYSICAL_QUBITS
-//!     MAX_OPERATIONS
-//!     MAX_DEPTH
+//! ```text
+//! MAX_QUBITS
+//! MAX_PHYSICAL_QUBITS
+//! MAX_OPERATIONS
+//! MAX_DEPTH
+//! ```
 //!
 //! Concrete execution limits belong to:
 //!
@@ -120,11 +124,15 @@
 //!
 //! All logical qubit identifiers in this module use:
 //!
-//!     crate::quantum::ir::qubit::QubitId
+//! ```text
+//! crate::quantum::ir::qubit::QubitId
+//! ```
 //!
 //! All physical qubit identifiers use:
 //!
-//!     crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No resilience-specific qubit identity is introduced.
 //!
@@ -265,25 +273,17 @@ impl InvariantId {
         match self {
             Self::UniqueLogicalQubits => "unique_logical_qubits",
             Self::UniquePhysicalQubits => "unique_physical_qubits",
-            Self::MappingReferencesKnownLogicalQubits => {
-                "mapping_references_known_logical_qubits"
-            }
+            Self::MappingReferencesKnownLogicalQubits => "mapping_references_known_logical_qubits",
             Self::MappingIsInjective => "mapping_is_injective",
             Self::MappingPreservesLogicalDomain => "mapping_preserves_logical_domain",
             Self::MappingContainsOnlyDeclaredPhysicalQubits => {
                 "mapping_contains_only_declared_physical_qubits"
             }
             Self::RequiredLogicalQubitsPreserved => "required_logical_qubits_preserved",
-            Self::ProtectedLogicalQubitsPreserved => {
-                "protected_logical_qubits_preserved"
-            }
+            Self::ProtectedLogicalQubitsPreserved => "protected_logical_qubits_preserved",
             Self::ForbiddenLogicalQubitsAbsent => "forbidden_logical_qubits_absent",
-            Self::RequiredPhysicalQubitsPreserved => {
-                "required_physical_qubits_preserved"
-            }
-            Self::ForbiddenPhysicalQubitsAbsent => {
-                "forbidden_physical_qubits_absent"
-            }
+            Self::RequiredPhysicalQubitsPreserved => "required_physical_qubits_preserved",
+            Self::ForbiddenPhysicalQubitsAbsent => "forbidden_physical_qubits_absent",
             Self::ValidIdentifiers => "valid_identifiers",
             Self::CardinalityPreserved => "cardinality_preserved",
             Self::InputCoherent => "input_coherent",
@@ -345,22 +345,17 @@ impl fmt::Display for InvariantSeverity {
 // ============================================================================
 
 /// Controls which invariant set is evaluated.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum InvariantMode {
     /// Check only the minimum structural safety invariants.
     Basic,
 
     /// Check structural invariants plus declared resource constraints.
+    #[default]
     Standard,
 
     /// Check all invariants represented by the supplied input.
     Strict,
-}
-
-impl Default for InvariantMode {
-    fn default() -> Self {
-        Self::Standard
-    }
 }
 
 // ============================================================================
@@ -374,6 +369,10 @@ impl Default for InvariantMode {
 /// It describes *what must be checked*, not *what recovery action should be
 /// performed after a failure*.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct InvariantPolicy {
     mode: InvariantMode,
 
@@ -536,6 +535,14 @@ impl LogicalPhysicalMapping {
     ///
     /// Duplicate logical keys are rejected instead of silently replacing an
     /// existing mapping.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvariantError`] when `insert` fails.
+    #[allow(
+        clippy::should_implement_trait,
+        reason = "inherent constructor kept as public API; callers use it by name"
+    )]
     pub fn from_iter<I>(entries: I) -> InvariantResult<Self>
     where
         I: IntoIterator<Item = (QubitId, PhysicalQubitId)>,
@@ -553,11 +560,11 @@ impl LogicalPhysicalMapping {
     ///
     /// A logical qubit may have exactly one physical assignment within one
     /// mapping snapshot.
-    pub fn insert(
-        &mut self,
-        logical: QubitId,
-        physical: PhysicalQubitId,
-    ) -> InvariantResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvariantError`] in these cases: a logical qubit received multiple physical mappings.
+    pub fn insert(&mut self, logical: QubitId, physical: PhysicalQubitId) -> InvariantResult<()> {
         if self.entries.contains_key(&logical) {
             return Err(InvariantError::DuplicateLogicalMapping { logical });
         }
@@ -585,9 +592,7 @@ impl LogicalPhysicalMapping {
     }
 
     /// Returns deterministic logical/physical entries.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = (&QubitId, &PhysicalQubitId)> {
+    pub fn iter(&self) -> impl Iterator<Item = (&QubitId, &PhysicalQubitId)> {
         self.entries.iter()
     }
 
@@ -740,14 +745,14 @@ impl InvariantInput {
 
     /// Requires logical cardinality preservation.
     #[must_use]
-    pub fn preserve_logical_cardinality(mut self, required: bool) -> Self {
+    pub const fn preserve_logical_cardinality(mut self, required: bool) -> Self {
         self.preserve_logical_cardinality = required;
         self
     }
 
     /// Requires physical cardinality preservation.
     #[must_use]
-    pub fn preserve_physical_cardinality(mut self, required: bool) -> Self {
+    pub const fn preserve_physical_cardinality(mut self, required: bool) -> Self {
         self.preserve_physical_cardinality = required;
         self
     }
@@ -766,37 +771,37 @@ impl InvariantInput {
 
     /// Returns the mapping, if present.
     #[must_use]
-    pub fn mapping(&self) -> Option<&LogicalPhysicalMapping> {
+    pub const fn mapping(&self) -> Option<&LogicalPhysicalMapping> {
         self.mapping.as_ref()
     }
 
     /// Returns required logical qubits.
     #[must_use]
-    pub fn required_logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn required_logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.required_logical_qubits
     }
 
     /// Returns protected logical qubits.
     #[must_use]
-    pub fn protected_logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn protected_logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.protected_logical_qubits
     }
 
     /// Returns forbidden logical qubits.
     #[must_use]
-    pub fn forbidden_logical_qubits(&self) -> &BTreeSet<QubitId> {
+    pub const fn forbidden_logical_qubits(&self) -> &BTreeSet<QubitId> {
         &self.forbidden_logical_qubits
     }
 
     /// Returns required physical qubits.
     #[must_use]
-    pub fn required_physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
+    pub const fn required_physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
         &self.required_physical_qubits
     }
 
     /// Returns forbidden physical qubits.
     #[must_use]
-    pub fn forbidden_physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
+    pub const fn forbidden_physical_qubits(&self) -> &BTreeSet<PhysicalQubitId> {
         &self.forbidden_physical_qubits
     }
 
@@ -927,7 +932,7 @@ pub struct InvariantReport {
 }
 
 impl InvariantReport {
-    fn new(mode: InvariantMode) -> Self {
+    const fn new(mode: InvariantMode) -> Self {
         Self {
             mode,
             checked: Vec::new(),
@@ -949,10 +954,7 @@ impl InvariantReport {
         message: impl Into<String>,
     ) {
         self.violations.push(InvariantViolation::new(
-            invariant,
-            severity,
-            location,
-            message,
+            invariant, severity, location, message,
         ));
     }
 
@@ -976,7 +978,7 @@ impl InvariantReport {
 
     /// Returns whether every checked invariant passed.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
+    pub const fn is_valid(&self) -> bool {
         self.violations.is_empty()
     }
 
@@ -990,13 +992,13 @@ impl InvariantReport {
 
     /// Returns the number of violations.
     #[must_use]
-    pub fn violation_count(&self) -> usize {
+    pub const fn violation_count(&self) -> usize {
         self.violations.len()
     }
 
     /// Returns the number of checked invariants.
     #[must_use]
-    pub fn checked_count(&self) -> usize {
+    pub const fn checked_count(&self) -> usize {
         self.checked.len()
     }
 
@@ -1021,10 +1023,10 @@ impl InvariantReport {
 /// as this error type.
 ///
 /// This distinction is important:
-//!
-//! - `Ok(report)` means verification completed;
-//! - `report.is_valid()` tells whether invariants passed;
-//! - `Err(error)` means verification itself could not be completed.
+///
+/// - `Ok(report)` means verification completed;
+/// - `report.is_valid()` tells whether invariants passed;
+/// - `Err(error)` means verification itself could not be completed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum InvariantError {
     /// The same logical qubit appeared more than once where uniqueness was
@@ -1155,6 +1157,10 @@ impl InvariantVerifier {
     /// A structurally invalid input returns a report containing violations.
     /// An `Err` is reserved for an input that cannot be meaningfully
     /// interpreted as an invariant context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvariantError`] when `check_input_coherence` fails.
     pub fn verify(&self, input: &InvariantInput) -> InvariantResult<InvariantReport> {
         let mut report = InvariantReport::new(self.policy.mode());
 
@@ -1181,6 +1187,10 @@ impl InvariantVerifier {
     // Input coherence
     // ------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_input_coherence(
         &self,
         input: &InvariantInput,
@@ -1190,25 +1200,19 @@ impl InvariantVerifier {
 
         for qubit in input.protected_logical_qubits() {
             if input.forbidden_logical_qubits().contains(qubit) {
-                return Err(InvariantError::ContradictoryLogicalRequirement {
-                    qubit: *qubit,
-                });
+                return Err(InvariantError::ContradictoryLogicalRequirement { qubit: *qubit });
             }
         }
 
         for qubit in input.required_logical_qubits() {
             if input.forbidden_logical_qubits().contains(qubit) {
-                return Err(InvariantError::ContradictoryLogicalRequirement {
-                    qubit: *qubit,
-                });
+                return Err(InvariantError::ContradictoryLogicalRequirement { qubit: *qubit });
             }
         }
 
         for qubit in input.required_physical_qubits() {
             if input.forbidden_physical_qubits().contains(qubit) {
-                return Err(InvariantError::ContradictoryPhysicalRequirement {
-                    qubit: *qubit,
-                });
+                return Err(InvariantError::ContradictoryPhysicalRequirement { qubit: *qubit });
             }
         }
 
@@ -1219,11 +1223,7 @@ impl InvariantVerifier {
     // Logical uniqueness
     // ------------------------------------------------------------------------
 
-    fn check_logical_uniqueness(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    fn check_logical_uniqueness(&self, input: &InvariantInput, report: &mut InvariantReport) {
         if !self.policy.requires_unique_logical_qubits() {
             return;
         }
@@ -1248,11 +1248,7 @@ impl InvariantVerifier {
     // Physical uniqueness
     // ------------------------------------------------------------------------
 
-    fn check_physical_uniqueness(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    fn check_physical_uniqueness(&self, input: &InvariantInput, report: &mut InvariantReport) {
         if !self.policy.requires_unique_physical_qubits() {
             return;
         }
@@ -1277,15 +1273,14 @@ impl InvariantVerifier {
     // Required logical resources
     // ------------------------------------------------------------------------
 
-    fn check_required_logical_qubits(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn check_required_logical_qubits(&self, input: &InvariantInput, report: &mut InvariantReport) {
         report.check(InvariantId::RequiredLogicalQubitsPreserved);
 
-        let actual: BTreeSet<QubitId> =
-            input.logical_qubits().iter().copied().collect();
+        let actual: BTreeSet<QubitId> = input.logical_qubits().iter().copied().collect();
 
         for qubit in input.required_logical_qubits() {
             if !actual.contains(qubit) {
@@ -1303,15 +1298,14 @@ impl InvariantVerifier {
     // Protected logical resources
     // ------------------------------------------------------------------------
 
-    fn check_protected_logical_qubits(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn check_protected_logical_qubits(&self, input: &InvariantInput, report: &mut InvariantReport) {
         report.check(InvariantId::ProtectedLogicalQubitsPreserved);
 
-        let actual: BTreeSet<QubitId> =
-            input.logical_qubits().iter().copied().collect();
+        let actual: BTreeSet<QubitId> = input.logical_qubits().iter().copied().collect();
 
         for qubit in input.protected_logical_qubits() {
             if !actual.contains(qubit) {
@@ -1329,15 +1323,14 @@ impl InvariantVerifier {
     // Forbidden logical resources
     // ------------------------------------------------------------------------
 
-    fn check_forbidden_logical_qubits(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn check_forbidden_logical_qubits(&self, input: &InvariantInput, report: &mut InvariantReport) {
         report.check(InvariantId::ForbiddenLogicalQubitsAbsent);
 
-        let actual: BTreeSet<QubitId> =
-            input.logical_qubits().iter().copied().collect();
+        let actual: BTreeSet<QubitId> = input.logical_qubits().iter().copied().collect();
 
         for qubit in input.forbidden_logical_qubits() {
             if actual.contains(qubit) {
@@ -1355,15 +1348,14 @@ impl InvariantVerifier {
     // Required physical resources
     // ------------------------------------------------------------------------
 
-    fn check_required_physical_qubits(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn check_required_physical_qubits(&self, input: &InvariantInput, report: &mut InvariantReport) {
         report.check(InvariantId::RequiredPhysicalQubitsPreserved);
 
-        let actual: BTreeSet<PhysicalQubitId> =
-            input.physical_qubits().iter().copied().collect();
+        let actual: BTreeSet<PhysicalQubitId> = input.physical_qubits().iter().copied().collect();
 
         for qubit in input.required_physical_qubits() {
             if !actual.contains(qubit) {
@@ -1381,6 +1373,10 @@ impl InvariantVerifier {
     // Forbidden physical resources
     // ------------------------------------------------------------------------
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
     fn check_forbidden_physical_qubits(
         &self,
         input: &InvariantInput,
@@ -1388,8 +1384,7 @@ impl InvariantVerifier {
     ) {
         report.check(InvariantId::ForbiddenPhysicalQubitsAbsent);
 
-        let actual: BTreeSet<PhysicalQubitId> =
-            input.physical_qubits().iter().copied().collect();
+        let actual: BTreeSet<PhysicalQubitId> = input.physical_qubits().iter().copied().collect();
 
         for qubit in input.forbidden_physical_qubits() {
             if actual.contains(qubit) {
@@ -1407,6 +1402,10 @@ impl InvariantVerifier {
     // Mapping
     // ------------------------------------------------------------------------
 
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     fn check_mapping(
         &self,
         input: &InvariantInput,
@@ -1415,8 +1414,7 @@ impl InvariantVerifier {
     ) {
         report.check(InvariantId::MappingUnambiguous);
 
-        let logical_domain: BTreeSet<QubitId> =
-            input.logical_qubits().iter().copied().collect();
+        let logical_domain: BTreeSet<QubitId> = input.logical_qubits().iter().copied().collect();
 
         let physical_domain: BTreeSet<PhysicalQubitId> =
             input.physical_qubits().iter().copied().collect();
@@ -1493,15 +1491,10 @@ impl InvariantVerifier {
         if self.policy.requires_injective_mapping() {
             report.check(InvariantId::MappingIsInjective);
 
-            let mut physical_to_logical: BTreeMap<
-                PhysicalQubitId,
-                QubitId,
-            > = BTreeMap::new();
+            let mut physical_to_logical: BTreeMap<PhysicalQubitId, QubitId> = BTreeMap::new();
 
             for (logical, physical) in mapping.iter() {
-                if let Some(previous_logical) =
-                    physical_to_logical.insert(*physical, *logical)
-                {
+                if let Some(previous_logical) = physical_to_logical.insert(*physical, *logical) {
                     report.violation(
                         InvariantId::MappingIsInjective,
                         InvariantSeverity::Critical,
@@ -1569,13 +1562,8 @@ impl InvariantVerifier {
     // Cardinality
     // ------------------------------------------------------------------------
 
-    fn check_cardinality(
-        &self,
-        input: &InvariantInput,
-        report: &mut InvariantReport,
-    ) {
-        if self.policy.requires_cardinality_preservation()
-            || input.preserves_logical_cardinality()
+    fn check_cardinality(&self, input: &InvariantInput, report: &mut InvariantReport) {
+        if self.policy.requires_cardinality_preservation() || input.preserves_logical_cardinality()
         {
             report.check(InvariantId::CardinalityPreserved);
 
@@ -1600,10 +1588,7 @@ impl InvariantVerifier {
             report.check(InvariantId::CardinalityPreserved);
 
             if let Some(mapping) = input.mapping() {
-                let physical_count = mapping
-                    .physical_ids()
-                    .collect::<BTreeSet<_>>()
-                    .len();
+                let physical_count = mapping.physical_ids().collect::<BTreeSet<_>>().len();
 
                 if physical_count != input.physical_qubits().len() {
                     report.violation(
@@ -1631,11 +1616,19 @@ impl InvariantVerifier {
 ///
 /// This is the preferred simple entry point for callers that do not require
 /// a custom verification policy.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when verification fails.
 pub fn verify(input: &InvariantInput) -> InvariantResult<InvariantReport> {
     InvariantVerifier::production().verify(input)
 }
 
 /// Verifies invariants with an explicit policy.
+///
+/// # Errors
+///
+/// Returns an [`InvariantError`] when verification fails.
 pub fn verify_with_policy(
     input: &InvariantInput,
     policy: &InvariantPolicy,
@@ -1671,8 +1664,7 @@ mod tests {
 
     #[test]
     fn logical_qubits_must_be_unique() {
-        let input = InvariantInput::new()
-            .with_logical_qubits([logical(0), logical(1), logical(0)]);
+        let input = InvariantInput::new().with_logical_qubits([logical(0), logical(1), logical(0)]);
 
         let report = verify(&input).expect("verification must complete");
 
@@ -1680,23 +1672,23 @@ mod tests {
 
         assert!(report.violations().iter().any(|violation| {
             violation.invariant() == InvariantId::UniqueLogicalQubits
-                && violation.location()
-                    == InvariantLocation::LogicalQubit(logical(0))
+                && violation.location() == InvariantLocation::LogicalQubit(logical(0))
         }));
     }
 
     #[test]
     fn physical_qubits_must_be_unique() {
-        let input = InvariantInput::new()
-            .with_physical_qubits([physical(0), physical(1), physical(0)]);
+        let input =
+            InvariantInput::new().with_physical_qubits([physical(0), physical(1), physical(0)]);
 
         let report = verify(&input).expect("verification must complete");
 
         assert!(!report.is_valid());
 
-        assert!(report.violations().iter().any(|violation| {
-            violation.invariant() == InvariantId::UniquePhysicalQubits
-        }));
+        assert!(report
+            .violations()
+            .iter()
+            .any(|violation| { violation.invariant() == InvariantId::UniquePhysicalQubits }));
     }
 
     #[test]
@@ -1710,10 +1702,8 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::RequiredLogicalQubitsPreserved
-                && violation.location()
-                    == InvariantLocation::LogicalQubit(logical(1))
+            violation.invariant() == InvariantId::RequiredLogicalQubitsPreserved
+                && violation.location() == InvariantLocation::LogicalQubit(logical(1))
         }));
     }
 
@@ -1728,8 +1718,7 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::ProtectedLogicalQubitsPreserved
+            violation.invariant() == InvariantId::ProtectedLogicalQubitsPreserved
         }));
     }
 
@@ -1744,8 +1733,7 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::ForbiddenLogicalQubitsAbsent
+            violation.invariant() == InvariantId::ForbiddenLogicalQubitsAbsent
         }));
     }
 
@@ -1769,9 +1757,8 @@ mod tests {
 
     #[test]
     fn mapping_cannot_reference_unknown_logical_qubit() {
-        let mapping =
-            LogicalPhysicalMapping::from_iter([(logical(99), physical(1))])
-                .expect("mapping must be constructible");
+        let mapping = LogicalPhysicalMapping::from_iter([(logical(99), physical(1))])
+            .expect("mapping must be constructible");
 
         let input = InvariantInput::new()
             .with_logical_qubits([logical(0)])
@@ -1783,16 +1770,14 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::MappingReferencesKnownLogicalQubits
+            violation.invariant() == InvariantId::MappingReferencesKnownLogicalQubits
         }));
     }
 
     #[test]
     fn mapping_cannot_reference_unknown_physical_qubit() {
-        let mapping =
-            LogicalPhysicalMapping::from_iter([(logical(0), physical(99))])
-                .expect("mapping must be constructible");
+        let mapping = LogicalPhysicalMapping::from_iter([(logical(0), physical(99))])
+            .expect("mapping must be constructible");
 
         let input = InvariantInput::new()
             .with_logical_qubits([logical(0)])
@@ -1804,8 +1789,7 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::MappingContainsOnlyDeclaredPhysicalQubits
+            violation.invariant() == InvariantId::MappingContainsOnlyDeclaredPhysicalQubits
         }));
     }
 
@@ -1826,9 +1810,10 @@ mod tests {
 
         assert!(!report.is_valid());
 
-        assert!(report.violations().iter().any(|violation| {
-            violation.invariant() == InvariantId::MappingIsInjective
-        }));
+        assert!(report
+            .violations()
+            .iter()
+            .any(|violation| { violation.invariant() == InvariantId::MappingIsInjective }));
     }
 
     #[test]
@@ -1841,8 +1826,8 @@ mod tests {
         assert!(matches!(
             result,
             Err(InvariantError::DuplicateLogicalMapping {
-                logical
-            }) if logical == logical(0)
+                logical: duplicate
+            }) if duplicate == logical(0)
         ));
     }
 
@@ -1857,8 +1842,7 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::ForbiddenPhysicalQubitsAbsent
+            violation.invariant() == InvariantId::ForbiddenPhysicalQubitsAbsent
         }));
     }
 
@@ -1873,8 +1857,7 @@ mod tests {
         assert!(!report.is_valid());
 
         assert!(report.violations().iter().any(|violation| {
-            violation.invariant()
-                == InvariantId::RequiredPhysicalQubitsPreserved
+            violation.invariant() == InvariantId::RequiredPhysicalQubitsPreserved
         }));
     }
 
@@ -1912,9 +1895,8 @@ mod tests {
 
     #[test]
     fn cardinality_can_be_required_explicitly() {
-        let mapping =
-            LogicalPhysicalMapping::from_iter([(logical(0), physical(0))])
-                .expect("mapping must be constructible");
+        let mapping = LogicalPhysicalMapping::from_iter([(logical(0), physical(0))])
+            .expect("mapping must be constructible");
 
         let input = InvariantInput::new()
             .with_logical_qubits([logical(0), logical(1)])
@@ -1926,9 +1908,10 @@ mod tests {
 
         assert!(!report.is_valid());
 
-        assert!(report.violations().iter().any(|violation| {
-            violation.invariant() == InvariantId::CardinalityPreserved
-        }));
+        assert!(report
+            .violations()
+            .iter()
+            .any(|violation| { violation.invariant() == InvariantId::CardinalityPreserved }));
     }
 
     #[test]
@@ -1963,18 +1946,14 @@ mod tests {
             .with_physical_qubits([physical(1)])
             .with_mapping(mapping);
 
-        let policy =
-            InvariantPolicy::production().with_injective_mapping(false);
+        let policy = InvariantPolicy::production().with_injective_mapping(false);
 
-        let report =
-            verify_with_policy(&input, &policy).expect("verification must complete");
+        let report = verify_with_policy(&input, &policy).expect("verification must complete");
 
         assert!(!report
             .violations()
             .iter()
-            .any(|violation| {
-                violation.invariant() == InvariantId::MappingIsInjective
-            }));
+            .any(|violation| { violation.invariant() == InvariantId::MappingIsInjective }));
     }
 
     #[test]
@@ -1988,9 +1967,6 @@ mod tests {
 
         let values: Vec<QubitId> = mapping.logical_ids().collect();
 
-        assert_eq!(
-            values,
-            vec![logical(1), logical(4), logical(9)]
-        );
+        assert_eq!(values, vec![logical(1), logical(4), logical(9)]);
     }
 }

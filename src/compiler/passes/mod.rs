@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -449,8 +448,7 @@ mod tests {
 
     #[test]
     fn canonical_pass_contracts_are_available_at_compiler_boundary() {
-        let id = PassId::new("compiler.test")
-            .expect("qualified pass identity should be accepted");
+        let id = PassId::new("compiler.test").expect("qualified pass identity should be accepted");
 
         let descriptor = PassDescriptor::new(
             id,
@@ -463,8 +461,7 @@ mod tests {
 
     #[test]
     fn compiler_manager_is_the_existing_zuir_manager() {
-        let manager =
-            CompilerPassManager::<u64>::new(CompilerPassManagerConfig::default());
+        let manager = CompilerPassManager::<u64>::new(CompilerPassManagerConfig::default());
 
         assert!(manager.is_empty());
         assert_eq!(manager.pass_count(), 0);

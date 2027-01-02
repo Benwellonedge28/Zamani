@@ -184,12 +184,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::quantum::benchmarking::core::metric::{
-    Metric,
-    MetricKind,
-    MetricResult,
-    MetricUnit,
-};
+use crate::quantum::benchmarking::core::metric::{Metric, MetricKind, MetricUnit};
 
 // =============================================================================
 // Public constants
@@ -288,9 +283,7 @@ impl ResourceKind {
             Self::TwoQubitGateCount => "two_qubit_gate_count".to_owned(),
             Self::MeasurementCount => "measurement_count".to_owned(),
             Self::TGateCount => "t_gate_count".to_owned(),
-            Self::ClassicalOperationCount => {
-                "classical_operation_count".to_owned()
-            }
+            Self::ClassicalOperationCount => "classical_operation_count".to_owned(),
             Self::ShotCount => "shot_count".to_owned(),
             Self::CircuitCount => "circuit_count".to_owned(),
             Self::MemoryBytes => "memory_bytes".to_owned(),
@@ -301,18 +294,18 @@ impl ResourceKind {
 
     /// Returns whether this resource is a user-defined extension.
     #[must_use]
-    pub fn is_custom(&self) -> bool {
+    pub const fn is_custom(&self) -> bool {
         matches!(self, Self::Custom(_))
     }
 
     /// Creates a validated custom resource identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` fails.
     pub fn custom<S: Into<String>>(id: S) -> Result<Self, ResourceError> {
         let id = id.into();
-        validate_identifier(
-            &id,
-            MAX_CUSTOM_RESOURCE_ID_BYTES,
-            "resource identifier",
-        )?;
+        validate_identifier(&id, MAX_CUSTOM_RESOURCE_ID_BYTES, "resource identifier")?;
 
         Ok(Self::Custom(id))
     }
@@ -368,10 +361,11 @@ impl ResourceCount {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
+    pub fn checked_add(self, other: Self) -> Result<Self, ResourceError> {
         self.0
             .checked_add(other.0)
             .map(Self)
@@ -379,10 +373,11 @@ impl ResourceCount {
     }
 
     /// Checked subtraction.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: subtraction would result in a negative resource.
+    pub fn checked_sub(self, other: Self) -> Result<Self, ResourceError> {
         self.0
             .checked_sub(other.0)
             .map(Self)
@@ -490,6 +485,10 @@ impl ResourceSnapshot {
     }
 
     /// Validates the snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: resource schema version is invalid; too many custom resources were supplied; or when `validate` fails.
     pub fn validate(&self) -> Result<(), ResourceError> {
         if self.schema_version == 0 {
             return Err(ResourceError::InvalidSchemaVersion {
@@ -513,7 +512,7 @@ impl ResourceSnapshot {
 
     /// Returns true when no resource value has been supplied.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.qubits.is_none()
             && self.logical_qubits.is_none()
             && self.physical_qubits.is_none()
@@ -533,7 +532,7 @@ impl ResourceSnapshot {
 
     /// Returns the number of populated resource fields.
     #[must_use]
-    pub fn populated_count(&self) -> usize {
+    pub const fn populated_count(&self) -> usize {
         let mut count = self.custom.len();
 
         if self.qubits.is_some() {
@@ -584,7 +583,7 @@ impl ResourceSnapshot {
 
     /// Returns the resource count associated with a built-in resource kind.
     #[must_use]
-    pub fn get_count(&self, kind: &ResourceKind) -> Option<ResourceCount> {
+    pub const fn get_count(&self, kind: &ResourceKind) -> Option<ResourceCount> {
         match kind {
             ResourceKind::Qubits => self.qubits,
             ResourceKind::LogicalQubits => self.logical_qubits,
@@ -595,9 +594,7 @@ impl ResourceSnapshot {
             ResourceKind::TwoQubitGateCount => self.two_qubit_gate_count,
             ResourceKind::MeasurementCount => self.measurement_count,
             ResourceKind::TGateCount => self.t_gate_count,
-            ResourceKind::ClassicalOperationCount => {
-                self.classical_operation_count
-            }
+            ResourceKind::ClassicalOperationCount => self.classical_operation_count,
             ResourceKind::ShotCount => self.shot_count,
             ResourceKind::CircuitCount => self.circuit_count,
             ResourceKind::MemoryBytes => self.memory_bytes,
@@ -619,89 +616,50 @@ impl ResourceSnapshot {
     ///
     /// This operation is intended for aggregating independent benchmark
     /// executions.
-    pub fn checked_add(
-        &self,
-        other: &Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate`, `checked_add_optional`, `checked_add_optional_float` or `merge_custom_resources` fails.
+    pub fn checked_add(&self, other: &Self) -> Result<Self, ResourceError> {
         self.validate()?;
         other.validate()?;
 
         let mut result = Self::new();
 
-        result.qubits = checked_add_optional(
-            self.qubits,
-            other.qubits,
-        )?;
+        result.qubits = checked_add_optional(self.qubits, other.qubits)?;
 
-        result.logical_qubits = checked_add_optional(
-            self.logical_qubits,
-            other.logical_qubits,
-        )?;
+        result.logical_qubits = checked_add_optional(self.logical_qubits, other.logical_qubits)?;
 
-        result.physical_qubits = checked_add_optional(
-            self.physical_qubits,
-            other.physical_qubits,
-        )?;
+        result.physical_qubits = checked_add_optional(self.physical_qubits, other.physical_qubits)?;
 
-        result.circuit_depth = checked_add_optional(
-            self.circuit_depth,
-            other.circuit_depth,
-        )?;
+        result.circuit_depth = checked_add_optional(self.circuit_depth, other.circuit_depth)?;
 
-        result.two_qubit_depth = checked_add_optional(
-            self.two_qubit_depth,
-            other.two_qubit_depth,
-        )?;
+        result.two_qubit_depth = checked_add_optional(self.two_qubit_depth, other.two_qubit_depth)?;
 
-        result.gate_count = checked_add_optional(
-            self.gate_count,
-            other.gate_count,
-        )?;
+        result.gate_count = checked_add_optional(self.gate_count, other.gate_count)?;
 
-        result.two_qubit_gate_count = checked_add_optional(
-            self.two_qubit_gate_count,
-            other.two_qubit_gate_count,
-        )?;
+        result.two_qubit_gate_count =
+            checked_add_optional(self.two_qubit_gate_count, other.two_qubit_gate_count)?;
 
-        result.measurement_count = checked_add_optional(
-            self.measurement_count,
-            other.measurement_count,
-        )?;
+        result.measurement_count =
+            checked_add_optional(self.measurement_count, other.measurement_count)?;
 
-        result.t_gate_count = checked_add_optional(
-            self.t_gate_count,
-            other.t_gate_count,
-        )?;
+        result.t_gate_count = checked_add_optional(self.t_gate_count, other.t_gate_count)?;
 
         result.classical_operation_count = checked_add_optional(
             self.classical_operation_count,
             other.classical_operation_count,
         )?;
 
-        result.shot_count = checked_add_optional(
-            self.shot_count,
-            other.shot_count,
-        )?;
+        result.shot_count = checked_add_optional(self.shot_count, other.shot_count)?;
 
-        result.circuit_count = checked_add_optional(
-            self.circuit_count,
-            other.circuit_count,
-        )?;
+        result.circuit_count = checked_add_optional(self.circuit_count, other.circuit_count)?;
 
-        result.memory_bytes = checked_add_optional(
-            self.memory_bytes,
-            other.memory_bytes,
-        )?;
+        result.memory_bytes = checked_add_optional(self.memory_bytes, other.memory_bytes)?;
 
-        result.energy_joules = checked_add_optional_float(
-            self.energy_joules,
-            other.energy_joules,
-        )?;
+        result.energy_joules = checked_add_optional_float(self.energy_joules, other.energy_joules)?;
 
-        result.custom = merge_custom_resources(
-            &self.custom,
-            &other.custom,
-        )?;
+        result.custom = merge_custom_resources(&self.custom, &other.custom)?;
 
         Ok(result)
     }
@@ -714,89 +672,54 @@ impl ResourceSnapshot {
     ///
     /// If a resource is present in only one snapshot, the delta is unavailable
     /// rather than being fabricated.
-    pub fn checked_delta(
-        &self,
-        previous: &Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate`, `checked_delta_optional`, `checked_delta_optional_float` or `delta_custom_resources` fails.
+    pub fn checked_delta(&self, previous: &Self) -> Result<Self, ResourceError> {
         self.validate()?;
         previous.validate()?;
 
         let mut result = Self::new();
 
-        result.qubits =
-            checked_delta_optional(self.qubits, previous.qubits)?;
+        result.qubits = checked_delta_optional(self.qubits, previous.qubits)?;
 
-        result.logical_qubits = checked_delta_optional(
-            self.logical_qubits,
-            previous.logical_qubits,
+        result.logical_qubits =
+            checked_delta_optional(self.logical_qubits, previous.logical_qubits)?;
+
+        result.physical_qubits =
+            checked_delta_optional(self.physical_qubits, previous.physical_qubits)?;
+
+        result.circuit_depth = checked_delta_optional(self.circuit_depth, previous.circuit_depth)?;
+
+        result.two_qubit_depth =
+            checked_delta_optional(self.two_qubit_depth, previous.two_qubit_depth)?;
+
+        result.gate_count = checked_delta_optional(self.gate_count, previous.gate_count)?;
+
+        result.two_qubit_gate_count =
+            checked_delta_optional(self.two_qubit_gate_count, previous.two_qubit_gate_count)?;
+
+        result.measurement_count =
+            checked_delta_optional(self.measurement_count, previous.measurement_count)?;
+
+        result.t_gate_count = checked_delta_optional(self.t_gate_count, previous.t_gate_count)?;
+
+        result.classical_operation_count = checked_delta_optional(
+            self.classical_operation_count,
+            previous.classical_operation_count,
         )?;
 
-        result.physical_qubits = checked_delta_optional(
-            self.physical_qubits,
-            previous.physical_qubits,
-        )?;
+        result.shot_count = checked_delta_optional(self.shot_count, previous.shot_count)?;
 
-        result.circuit_depth = checked_delta_optional(
-            self.circuit_depth,
-            previous.circuit_depth,
-        )?;
+        result.circuit_count = checked_delta_optional(self.circuit_count, previous.circuit_count)?;
 
-        result.two_qubit_depth = checked_delta_optional(
-            self.two_qubit_depth,
-            previous.two_qubit_depth,
-        )?;
-
-        result.gate_count = checked_delta_optional(
-            self.gate_count,
-            previous.gate_count,
-        )?;
-
-        result.two_qubit_gate_count = checked_delta_optional(
-            self.two_qubit_gate_count,
-            previous.two_qubit_gate_count,
-        )?;
-
-        result.measurement_count = checked_delta_optional(
-            self.measurement_count,
-            previous.measurement_count,
-        )?;
-
-        result.t_gate_count = checked_delta_optional(
-            self.t_gate_count,
-            previous.t_gate_count,
-        )?;
-
-        result.classical_operation_count =
-            checked_delta_optional(
-                self.classical_operation_count,
-                previous.classical_operation_count,
-            )?;
-
-        result.shot_count = checked_delta_optional(
-            self.shot_count,
-            previous.shot_count,
-        )?;
-
-        result.circuit_count = checked_delta_optional(
-            self.circuit_count,
-            previous.circuit_count,
-        )?;
-
-        result.memory_bytes = checked_delta_optional(
-            self.memory_bytes,
-            previous.memory_bytes,
-        )?;
+        result.memory_bytes = checked_delta_optional(self.memory_bytes, previous.memory_bytes)?;
 
         result.energy_joules =
-            checked_delta_optional_float(
-                self.energy_joules,
-                previous.energy_joules,
-            )?;
+            checked_delta_optional_float(self.energy_joules, previous.energy_joules)?;
 
-        result.custom = delta_custom_resources(
-            &self.custom,
-            &previous.custom,
-        )?;
+        result.custom = delta_custom_resources(&self.custom, &previous.custom)?;
 
         Ok(result)
     }
@@ -813,8 +736,16 @@ impl ResourceSnapshot {
 #[serde(transparent)]
 pub struct FiniteResourceValue(f64);
 
+// The value is always finite (the constructor rejects NaN), so equality is
+// reflexive and `Eq` holds.
+impl Eq for FiniteResourceValue {}
+
 impl FiniteResourceValue {
     /// Creates a validated non-negative finite resource value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: A floating-point resource was NaN or infinite; A resource value was negative.
     pub fn new(value: f64) -> Result<Self, ResourceError> {
         if !value.is_finite() {
             return Err(ResourceError::NonFiniteValue { value });
@@ -834,10 +765,11 @@ impl FiniteResourceValue {
     }
 
     /// Checked addition.
-    pub fn checked_add(
-        self,
-        other: Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: checked resource arithmetic overflowed.
+    pub fn checked_add(self, other: Self) -> Result<Self, ResourceError> {
         let value = self.0 + other.0;
 
         if !value.is_finite() {
@@ -848,10 +780,11 @@ impl FiniteResourceValue {
     }
 
     /// Checked subtraction.
-    pub fn checked_sub(
-        self,
-        other: Self,
-    ) -> Result<Self, ResourceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when the input violates this function's preconditions.
+    pub fn checked_sub(self, other: Self) -> Result<Self, ResourceError> {
         let value = self.0 - other.0;
 
         Self::new(value)
@@ -872,7 +805,7 @@ impl FiniteResourceValue {
 /// ```text
 /// ResourceKind::Custom("optical_modes")
 /// ```
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CustomResource {
     /// Stable resource identifier.
     pub kind: String,
@@ -889,6 +822,10 @@ pub struct CustomResource {
 
 impl CustomResource {
     /// Creates a validated custom resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` or `validate_unit` fails.
     pub fn new(
         kind: impl Into<String>,
         value: f64,
@@ -914,6 +851,10 @@ impl CustomResource {
     }
 
     /// Adds an optional description.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] in these cases: an identifier was empty.
     pub fn with_description(
         mut self,
         description: impl Into<String>,
@@ -932,6 +873,10 @@ impl CustomResource {
     }
 
     /// Validates the resource.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceError`] when `validate_identifier` or `validate_unit` fails.
     pub fn validate(&self) -> Result<(), ResourceError> {
         validate_identifier(
             &self.kind,
@@ -969,15 +914,21 @@ impl ResourceMetrics {
     ///
     /// The returned vector follows the fixed order of the resource vocabulary,
     /// guaranteeing deterministic output.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceMetricError`] in these cases: the canonical metric rejected the constructed resource metric; or when `validate`, `push_count_metric`, `observed` or `with_description` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn from_snapshot(
         &self,
         snapshot: &ResourceSnapshot,
     ) -> Result<Vec<Metric>, ResourceMetricError> {
         snapshot.validate()?;
 
-        let mut metrics = Vec::with_capacity(
-            snapshot.populated_count(),
-        );
+        let mut metrics = Vec::with_capacity(snapshot.populated_count());
 
         self.push_count_metric(
             &mut metrics,
@@ -1084,18 +1035,12 @@ impl ResourceMetrics {
         )?;
 
         if let Some(energy) = snapshot.energy_joules {
-            let metric = Metric::observed(
-                MetricKind::Energy,
-                MetricUnit::Joules,
-                energy.get(),
-            )
-            .map_err(ResourceMetricError::Metric)?;
+            let metric = Metric::observed(MetricKind::Energy, MetricUnit::Joules, energy.get())
+                .map_err(ResourceMetricError::Metric)?;
 
             metrics.push(
                 metric
-                    .with_description(
-                        "Measured energy resource consumption.",
-                    )
+                    .with_description("Measured energy resource consumption.")
                     .map_err(ResourceMetricError::Metric)?,
             );
         }
@@ -1108,26 +1053,41 @@ impl ResourceMetrics {
     }
 
     /// Creates one metric from a built-in resource count.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceMetricError`] in these cases: the canonical metric rejected the constructed resource metric; or when `metric_definition` or `observed` fails.
+    #[allow(
+        clippy::needless_pass_by_value,
+        reason = "public signature kept stable for callers"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn metric_for_count(
         &self,
         kind: ResourceKind,
         value: ResourceCount,
     ) -> Result<Metric, ResourceMetricError> {
-        let (metric_kind, unit, description) =
-            metric_definition(&kind)?;
+        let (metric_kind, unit, description) = metric_definition(&kind)?;
 
-        Metric::observed(
-            metric_kind,
-            unit,
-            value.get() as f64,
-        )
-        .map_err(ResourceMetricError::Metric)?
-        .with_description(description)
-        .map_err(ResourceMetricError::Metric)
+        Metric::observed(metric_kind, unit, value.get() as f64)
+            .map_err(ResourceMetricError::Metric)?
+            .with_description(description)
+            .map_err(ResourceMetricError::Metric)
     }
 
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     fn push_count_metric(
-        &self,
+        self,
         output: &mut Vec<Metric>,
         value: Option<ResourceCount>,
         metric_kind: MetricKind,
@@ -1135,14 +1095,10 @@ impl ResourceMetrics {
         description: &'static str,
     ) -> Result<(), ResourceMetricError> {
         if let Some(value) = value {
-            let metric = Metric::observed(
-                metric_kind,
-                unit,
-                value.get() as f64,
-            )
-            .map_err(ResourceMetricError::Metric)?
-            .with_description(description)
-            .map_err(ResourceMetricError::Metric)?;
+            let metric = Metric::observed(metric_kind, unit, value.get() as f64)
+                .map_err(ResourceMetricError::Metric)?
+                .with_description(description)
+                .map_err(ResourceMetricError::Metric)?;
 
             output.push(metric);
         }
@@ -1150,19 +1106,16 @@ impl ResourceMetrics {
         Ok(())
     }
 
-    fn custom_metric(
-        &self,
-        resource: &CustomResource,
-    ) -> Result<Metric, ResourceMetricError> {
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    fn custom_metric(self, resource: &CustomResource) -> Result<Metric, ResourceMetricError> {
         let kind = MetricKind::Custom(resource.kind.clone());
         let unit = MetricUnit::Custom(resource.unit.clone());
 
-        let mut metric = Metric::observed(
-            kind,
-            unit,
-            resource.value.get(),
-        )
-        .map_err(ResourceMetricError::Metric)?;
+        let mut metric = Metric::observed(kind, unit, resource.value.get())
+            .map_err(ResourceMetricError::Metric)?;
 
         if let Some(description) = &resource.description {
             metric = metric
@@ -1178,12 +1131,13 @@ impl ResourceMetrics {
 // Canonical resource definitions
 // =============================================================================
 
+#[allow(
+    clippy::unnecessary_wraps,
+    reason = "keeps the same fallible signature as its sibling functions"
+)]
 fn metric_definition(
     kind: &ResourceKind,
-) -> Result<
-    (MetricKind, MetricUnit, &'static str),
-    ResourceMetricError,
-> {
+) -> Result<(MetricKind, MetricUnit, &'static str), ResourceMetricError> {
     let definition = match kind {
         ResourceKind::Qubits => (
             MetricKind::QubitCount,
@@ -1288,13 +1242,11 @@ fn checked_add_optional(
     right: Option<ResourceCount>,
 ) -> Result<Option<ResourceCount>, ResourceError> {
     match (left, right) {
-        (Some(left), Some(right)) => {
-            Ok(Some(left.checked_add(right)?))
-        }
+        (Some(left), Some(right)) => Ok(Some(left.checked_add(right)?)),
 
-        (Some(value), None) | (None, Some(value)) => Some(value)
-            .map(Some)
-            .ok_or(ResourceError::InvalidOptionalState),
+        (Some(value), None) | (None, Some(value)) => {
+            Some(Some(value)).ok_or(ResourceError::InvalidOptionalState)
+        }
 
         (None, None) => Ok(None),
     }
@@ -1305,9 +1257,7 @@ fn checked_delta_optional(
     previous: Option<ResourceCount>,
 ) -> Result<Option<ResourceCount>, ResourceError> {
     match (current, previous) {
-        (Some(current), Some(previous)) => {
-            Ok(Some(current.checked_sub(previous)?))
-        }
+        (Some(current), Some(previous)) => Ok(Some(current.checked_sub(previous)?)),
 
         _ => Ok(None),
     }
@@ -1318,9 +1268,7 @@ fn checked_add_optional_float(
     right: Option<FiniteResourceValue>,
 ) -> Result<Option<FiniteResourceValue>, ResourceError> {
     match (left, right) {
-        (Some(left), Some(right)) => {
-            Ok(Some(left.checked_add(right)?))
-        }
+        (Some(left), Some(right)) => Ok(Some(left.checked_add(right)?)),
 
         (Some(value), None) | (None, Some(value)) => Ok(Some(value)),
 
@@ -1333,9 +1281,7 @@ fn checked_delta_optional_float(
     previous: Option<FiniteResourceValue>,
 ) -> Result<Option<FiniteResourceValue>, ResourceError> {
     match (current, previous) {
-        (Some(current), Some(previous)) => {
-            Ok(Some(current.checked_sub(previous)?))
-        }
+        (Some(current), Some(previous)) => Ok(Some(current.checked_sub(previous)?)),
 
         _ => Ok(None),
     }
@@ -1352,19 +1298,14 @@ fn merge_custom_resources(
         });
     }
 
-    let mut result = Vec::with_capacity(
-        left.len() + right.len(),
-    );
+    let mut result = Vec::with_capacity(left.len() + right.len());
 
     for resource in left {
         result.push(resource.clone());
     }
 
     for resource in right {
-        if let Some(existing) = result
-            .iter_mut()
-            .find(|item| item.kind == resource.kind)
-        {
+        if let Some(existing) = result.iter_mut().find(|item| item.kind == resource.kind) {
             if existing.unit != resource.unit {
                 return Err(ResourceError::CustomUnitMismatch {
                     kind: resource.kind.clone(),
@@ -1373,9 +1314,7 @@ fn merge_custom_resources(
                 });
             }
 
-            let value = existing
-                .value
-                .checked_add(resource.value)?;
+            let value = existing.value.checked_add(resource.value)?;
 
             existing.value = value;
         } else {
@@ -1390,15 +1329,10 @@ fn delta_custom_resources(
     current: &[CustomResource],
     previous: &[CustomResource],
 ) -> Result<Vec<CustomResource>, ResourceError> {
-    let mut result = Vec::with_capacity(
-        current.len(),
-    );
+    let mut result = Vec::with_capacity(current.len());
 
     for resource in current {
-        if let Some(previous_resource) = previous
-            .iter()
-            .find(|item| item.kind == resource.kind)
-        {
+        if let Some(previous_resource) = previous.iter().find(|item| item.kind == resource.kind) {
             if previous_resource.unit != resource.unit {
                 return Err(ResourceError::CustomUnitMismatch {
                     kind: resource.kind.clone(),
@@ -1409,9 +1343,7 @@ fn delta_custom_resources(
 
             result.push(CustomResource {
                 kind: resource.kind.clone(),
-                value: resource
-                    .value
-                    .checked_sub(previous_resource.value)?,
+                value: resource.value.checked_sub(previous_resource.value)?,
                 unit: resource.unit.clone(),
                 description: resource.description.clone(),
             });
@@ -1459,13 +1391,11 @@ fn validate_identifier(
     }
 
     for byte in bytes.iter().skip(1) {
-        if !(byte.is_ascii_lowercase()
-            || byte.is_ascii_digit()
-            || *byte == b'_')
-        {
+        if !(byte.is_ascii_lowercase() || byte.is_ascii_digit() || *byte == b'_') {
             return Err(ResourceError::InvalidIdentifier {
                 field,
-                reason: "identifier may contain only lowercase ASCII letters, digits, and underscores",
+                reason:
+                    "identifier may contain only lowercase ASCII letters, digits, and underscores",
             });
         }
     }
@@ -1575,46 +1505,30 @@ pub enum ResourceError {
 }
 
 impl std::fmt::Display for ResourceError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::InvalidSchemaVersion { version } => write!(
                 formatter,
-                "unsupported resource snapshot schema version: {}",
-                version
+                "unsupported resource snapshot schema version: {version}"
             ),
 
             Self::ArithmeticOverflow => {
-                formatter.write_str(
-                    "resource arithmetic overflowed the supported range",
-                )
+                formatter.write_str("resource arithmetic overflowed the supported range")
             }
 
             Self::NegativeResult => {
-                formatter.write_str(
-                    "resource subtraction would produce a negative result",
-                )
+                formatter.write_str("resource subtraction would produce a negative result")
             }
 
-            Self::NonFiniteValue { value } => write!(
-                formatter,
-                "resource value must be finite: {}",
-                value
-            ),
+            Self::NonFiniteValue { value } => {
+                write!(formatter, "resource value must be finite: {value}")
+            }
 
-            Self::NegativeValue { value } => write!(
-                formatter,
-                "resource value cannot be negative: {}",
-                value
-            ),
+            Self::NegativeValue { value } => {
+                write!(formatter, "resource value cannot be negative: {value}")
+            }
 
-            Self::EmptyIdentifier { field } => write!(
-                formatter,
-                "{} cannot be empty",
-                field
-            ),
+            Self::EmptyIdentifier { field } => write!(formatter, "{field} cannot be empty"),
 
             Self::IdentifierTooLong {
                 field,
@@ -1622,30 +1536,16 @@ impl std::fmt::Display for ResourceError {
                 maximum,
             } => write!(
                 formatter,
-                "{} is {} bytes; maximum is {} bytes",
-                field,
-                length,
-                maximum
+                "{field} is {length} bytes; maximum is {maximum} bytes"
             ),
 
-            Self::InvalidIdentifier {
-                field,
-                reason,
-            } => write!(
-                formatter,
-                "invalid {}: {}",
-                field,
-                reason
-            ),
+            Self::InvalidIdentifier { field, reason } => {
+                write!(formatter, "invalid {field}: {reason}")
+            }
 
-            Self::TooManyCustomResources {
-                count,
-                maximum,
-            } => write!(
+            Self::TooManyCustomResources { count, maximum } => write!(
                 formatter,
-                "resource snapshot contains {} custom resources; maximum is {}",
-                count,
-                maximum
+                "resource snapshot contains {count} custom resources; maximum is {maximum}"
             ),
 
             Self::CustomUnitMismatch {
@@ -1654,17 +1554,10 @@ impl std::fmt::Display for ResourceError {
                 right_unit,
             } => write!(
                 formatter,
-                "custom resource '{}' has incompatible units '{}' and '{}'",
-                kind,
-                left_unit,
-                right_unit
+                "custom resource '{kind}' has incompatible units '{left_unit}' and '{right_unit}'"
             ),
 
-            Self::InvalidOptionalState => {
-                formatter.write_str(
-                    "invalid optional resource state",
-                )
-            }
+            Self::InvalidOptionalState => formatter.write_str("invalid optional resource state"),
         }
     }
 }
@@ -1682,17 +1575,14 @@ pub enum ResourceMetricError {
 }
 
 impl std::fmt::Display for ResourceMetricError {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Resource(error) => {
-                write!(formatter, "invalid resource data: {}", error)
+                write!(formatter, "invalid resource data: {error}")
             }
 
             Self::Metric(error) => {
-                write!(formatter, "invalid resource metric: {}", error)
+                write!(formatter, "invalid resource metric: {error}")
             }
         }
     }
@@ -1711,6 +1601,10 @@ impl From<ResourceError> for ResourceMetricError {
 // =============================================================================
 
 #[cfg(test)]
+#[allow(
+    clippy::float_cmp,
+    reason = "tests compare values that are computed exactly"
+)]
 mod tests {
     use super::*;
 
@@ -1728,10 +1622,7 @@ mod tests {
         let left = ResourceCount::new(10);
         let right = ResourceCount::new(20);
 
-        assert_eq!(
-            left.checked_add(right).unwrap().get(),
-            30
-        );
+        assert_eq!(left.checked_add(right).unwrap().get(), 30);
     }
 
     #[test]
@@ -1750,20 +1641,16 @@ mod tests {
         let left = ResourceCount::new(10);
         let right = ResourceCount::new(11);
 
-        assert_eq!(
-            left.checked_sub(right),
-            Err(ResourceError::NegativeResult)
-        );
+        assert_eq!(left.checked_sub(right), Err(ResourceError::NegativeResult));
     }
 
     #[test]
     fn finite_energy_rejects_nan() {
-        assert_eq!(
+        // NaN never compares equal, so match on the variant.
+        assert!(matches!(
             FiniteResourceValue::new(f64::NAN),
-            Err(ResourceError::NonFiniteValue {
-                value: f64::NAN
-            })
-        );
+            Err(ResourceError::NonFiniteValue { value }) if value.is_nan()
+        ));
     }
 
     #[test]
@@ -1780,9 +1667,7 @@ mod tests {
     fn finite_energy_rejects_negative_values() {
         assert_eq!(
             FiniteResourceValue::new(-1.0),
-            Err(ResourceError::NegativeValue {
-                value: -1.0
-            })
+            Err(ResourceError::NegativeValue { value: -1.0 })
         );
     }
 
@@ -1800,10 +1685,7 @@ mod tests {
 
         snapshot.gate_count = None;
 
-        assert_eq!(
-            snapshot.get_count(&ResourceKind::GateCount),
-            None
-        );
+        assert_eq!(snapshot.get_count(&ResourceKind::GateCount), None);
     }
 
     #[test]
@@ -1816,10 +1698,7 @@ mod tests {
 
         let result = left.checked_add(&right).unwrap();
 
-        assert_eq!(
-            result.gate_count,
-            Some(ResourceCount::new(30))
-        );
+        assert_eq!(result.gate_count, Some(ResourceCount::new(30)));
     }
 
     #[test]
@@ -1844,14 +1723,9 @@ mod tests {
         previous.gate_count = Some(ResourceCount::new(10));
         current.gate_count = Some(ResourceCount::new(30));
 
-        let delta = current
-            .checked_delta(&previous)
-            .unwrap();
+        let delta = current.checked_delta(&previous).unwrap();
 
-        assert_eq!(
-            delta.gate_count,
-            Some(ResourceCount::new(20))
-        );
+        assert_eq!(delta.gate_count, Some(ResourceCount::new(20)));
     }
 
     #[test]
@@ -1876,9 +1750,7 @@ mod tests {
         previous.gate_count = Some(ResourceCount::new(10));
         current.gate_count = None;
 
-        let delta = current
-            .checked_delta(&previous)
-            .unwrap();
+        let delta = current.checked_delta(&previous).unwrap();
 
         assert_eq!(delta.gate_count, None);
     }
@@ -1891,150 +1763,83 @@ mod tests {
         snapshot.logical_qubits = Some(ResourceCount::new(10));
         snapshot.physical_qubits = Some(ResourceCount::new(100));
         snapshot.gate_count = Some(ResourceCount::new(500));
-        snapshot.two_qubit_gate_count =
-            Some(ResourceCount::new(200));
-        snapshot.shot_count =
-            Some(ResourceCount::new(1000));
-        snapshot.circuit_count =
-            Some(ResourceCount::new(25));
+        snapshot.two_qubit_gate_count = Some(ResourceCount::new(200));
+        snapshot.shot_count = Some(ResourceCount::new(1000));
+        snapshot.circuit_count = Some(ResourceCount::new(25));
 
-        let metrics = ResourceMetrics::new()
-            .from_snapshot(&snapshot)
-            .unwrap();
+        let metrics = ResourceMetrics::new().from_snapshot(&snapshot).unwrap();
 
         assert_eq!(metrics.len(), 7);
 
-        assert_eq!(
-            metrics[0].kind,
-            MetricKind::QubitCount
-        );
+        assert_eq!(metrics[0].kind, MetricKind::QubitCount);
 
-        assert_eq!(
-            metrics[0].unit,
-            MetricUnit::Qubits
-        );
+        assert_eq!(metrics[0].unit, MetricUnit::Qubits);
 
-        assert_eq!(
-            metrics[0].value.get(),
-            20.0
-        );
+        assert_eq!(metrics[0].value.get(), 20.0);
     }
 
     #[test]
     fn memory_metric_uses_bytes() {
         let mut snapshot = ResourceSnapshot::new();
 
-        snapshot.memory_bytes =
-            Some(ResourceCount::new(4096));
+        snapshot.memory_bytes = Some(ResourceCount::new(4096));
 
-        let metrics = ResourceMetrics::new()
-            .from_snapshot(&snapshot)
-            .unwrap();
+        let metrics = ResourceMetrics::new().from_snapshot(&snapshot).unwrap();
 
-        assert_eq!(
-            metrics[0].kind,
-            MetricKind::Memory
-        );
+        assert_eq!(metrics[0].kind, MetricKind::Memory);
 
-        assert_eq!(
-            metrics[0].unit,
-            MetricUnit::Bytes
-        );
+        assert_eq!(metrics[0].unit, MetricUnit::Bytes);
 
-        assert_eq!(
-            metrics[0].value.get(),
-            4096.0
-        );
+        assert_eq!(metrics[0].value.get(), 4096.0);
     }
 
     #[test]
     fn energy_metric_uses_joules() {
         let mut snapshot = ResourceSnapshot::new();
 
-        snapshot.energy_joules =
-            Some(FiniteResourceValue::new(0.125).unwrap());
+        snapshot.energy_joules = Some(FiniteResourceValue::new(0.125).unwrap());
 
-        let metrics = ResourceMetrics::new()
-            .from_snapshot(&snapshot)
-            .unwrap();
+        let metrics = ResourceMetrics::new().from_snapshot(&snapshot).unwrap();
 
-        assert_eq!(
-            metrics[0].kind,
-            MetricKind::Energy
-        );
+        assert_eq!(metrics[0].kind, MetricKind::Energy);
 
-        assert_eq!(
-            metrics[0].unit,
-            MetricUnit::Joules
-        );
+        assert_eq!(metrics[0].unit, MetricUnit::Joules);
 
-        assert_eq!(
-            metrics[0].value.get(),
-            0.125
-        );
+        assert_eq!(metrics[0].value.get(), 0.125);
     }
 
     #[test]
     fn custom_resource_is_preserved() {
-        let custom = CustomResource::new(
-            "optical_modes",
-            32.0,
-            "modes",
-        )
-        .unwrap();
+        let custom = CustomResource::new("optical_modes", 32.0, "modes").unwrap();
 
         let mut snapshot = ResourceSnapshot::new();
         snapshot.custom.push(custom);
 
-        let metrics = ResourceMetrics::new()
-            .from_snapshot(&snapshot)
-            .unwrap();
+        let metrics = ResourceMetrics::new().from_snapshot(&snapshot).unwrap();
 
         assert_eq!(metrics.len(), 1);
         assert_eq!(
             metrics[0].kind,
-            MetricKind::Custom(
-                "optical_modes".to_owned()
-            )
+            MetricKind::Custom("optical_modes".to_owned())
         );
-        assert_eq!(
-            metrics[0].unit,
-            MetricUnit::Custom(
-                "modes".to_owned()
-            )
-        );
+        assert_eq!(metrics[0].unit, MetricUnit::Custom("modes".to_owned()));
     }
 
     #[test]
     fn custom_resource_identifiers_are_bounded() {
-        let oversized =
-            "a".repeat(MAX_CUSTOM_RESOURCE_ID_BYTES + 1);
+        let oversized = "a".repeat(MAX_CUSTOM_RESOURCE_ID_BYTES + 1);
 
         assert!(matches!(
-            CustomResource::new(
-                oversized,
-                1.0,
-                "units",
-            ),
+            CustomResource::new(oversized, 1.0, "units",),
             Err(ResourceError::IdentifierTooLong { .. })
         ));
     }
 
     #[test]
     fn custom_resource_units_must_match_when_aggregated() {
-        let left = CustomResource::new(
-            "optical_modes",
-            10.0,
-            "modes",
-        )
-        .unwrap();
+        let left = CustomResource::new("optical_modes", 10.0, "modes").unwrap();
 
-        let right = CustomResource::new(
-            "optical_modes",
-            10.0,
-            "photons",
-        )
-        .unwrap();
+        let right = CustomResource::new("optical_modes", 10.0, "photons").unwrap();
 
         let mut snapshot_left = ResourceSnapshot::new();
         let mut snapshot_right = ResourceSnapshot::new();
@@ -2050,57 +1855,31 @@ mod tests {
 
     #[test]
     fn resource_kind_ids_are_stable() {
-        assert_eq!(
-            ResourceKind::Qubits.id(),
-            "qubits"
-        );
+        assert_eq!(ResourceKind::Qubits.id(), "qubits");
 
-        assert_eq!(
-            ResourceKind::LogicalQubits.id(),
-            "logical_qubits"
-        );
+        assert_eq!(ResourceKind::LogicalQubits.id(), "logical_qubits");
 
-        assert_eq!(
-            ResourceKind::PhysicalQubits.id(),
-            "physical_qubits"
-        );
+        assert_eq!(ResourceKind::PhysicalQubits.id(), "physical_qubits");
 
-        assert_eq!(
-            ResourceKind::TwoQubitGateCount.id(),
-            "two_qubit_gate_count"
-        );
+        assert_eq!(ResourceKind::TwoQubitGateCount.id(), "two_qubit_gate_count");
     }
 
     #[test]
     fn resource_metric_output_is_deterministically_ordered() {
         let mut snapshot = ResourceSnapshot::new();
 
-        snapshot.circuit_count =
-            Some(ResourceCount::new(2));
+        snapshot.circuit_count = Some(ResourceCount::new(2));
 
-        snapshot.qubits =
-            Some(ResourceCount::new(4));
+        snapshot.qubits = Some(ResourceCount::new(4));
 
-        snapshot.gate_count =
-            Some(ResourceCount::new(10));
+        snapshot.gate_count = Some(ResourceCount::new(10));
 
-        let metrics = ResourceMetrics::new()
-            .from_snapshot(&snapshot)
-            .unwrap();
+        let metrics = ResourceMetrics::new().from_snapshot(&snapshot).unwrap();
 
-        assert_eq!(
-            metrics[0].kind,
-            MetricKind::QubitCount
-        );
+        assert_eq!(metrics[0].kind, MetricKind::QubitCount);
 
-        assert_eq!(
-            metrics[1].kind,
-            MetricKind::GateCount
-        );
+        assert_eq!(metrics[1].kind, MetricKind::GateCount);
 
-        assert_eq!(
-            metrics[2].kind,
-            MetricKind::CircuitCount
-        );
+        assert_eq!(metrics[2].kind, MetricKind::CircuitCount);
     }
 }

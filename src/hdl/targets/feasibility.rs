@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -129,25 +128,15 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::frontend::semantic::capabilities::{
-    CapabilityRequirements,
-    EvidenceSubject,
-};
+use crate::frontend::semantic::capabilities::{CapabilityRequirements, EvidenceSubject};
 
 use crate::hdl::targets::capabilities::{
-    assess_target_capabilities,
-    HdlTargetCapabilityAssessment,
-    HdlTargetCapabilityError,
+    assess_target_capabilities, HdlTargetCapabilityAssessment, HdlTargetCapabilityError,
 };
-use crate::hdl::targets::model::{
-    HdlTargetDescription,
-    TargetDescriptionStatus,
-    TargetId,
-};
+use crate::hdl::targets::model::{HdlTargetDescription, TargetDescriptionStatus, TargetId};
 
 /// Stable architectural name of this module.
-pub const HDL_TARGET_FEASIBILITY_MODULE_NAME: &str =
-    "zamani.hdl.targets.feasibility";
+pub const HDL_TARGET_FEASIBILITY_MODULE_NAME: &str = "zamani.hdl.targets.feasibility";
 
 /// Version of this module's in-memory feasibility-report contract.
 ///
@@ -237,9 +226,7 @@ impl UnassessedDimension {
             Self::ResourceCapacity => "resource_capacity",
             Self::TimingAndConstraints => "timing_and_constraints",
             Self::TargetSpecificConstraints => "target_specific_constraints",
-            Self::ProviderAvailabilityAndTrust => {
-                "provider_availability_and_trust"
-            }
+            Self::ProviderAvailabilityAndTrust => "provider_availability_and_trust",
             Self::PhysicalRealization => "physical_realization",
         }
     }
@@ -272,7 +259,7 @@ pub struct HdlTargetFeasibilityReport {
 impl HdlTargetFeasibilityReport {
     /// Return the identity of the assessed target description.
     #[must_use]
-    pub fn target_id(&self) -> &TargetId {
+    pub const fn target_id(&self) -> &TargetId {
         &self.target_id
     }
 
@@ -296,7 +283,7 @@ impl HdlTargetFeasibilityReport {
     /// Inspect the per-requirement results and summary for the detailed
     /// evidence behind the capability portion of the decision.
     #[must_use]
-    pub fn capability_assessment(&self) -> &HdlTargetCapabilityAssessment {
+    pub const fn capability_assessment(&self) -> &HdlTargetCapabilityAssessment {
         &self.capability_assessment
     }
 
@@ -313,7 +300,7 @@ impl HdlTargetFeasibilityReport {
     ///
     /// A vacuous capability assessment is not proof that a design is feasible.
     #[must_use]
-    pub fn has_vacuous_capability_assessment(&self) -> bool {
+    pub const fn has_vacuous_capability_assessment(&self) -> bool {
         self.capability_assessment.is_vacuous()
     }
 
@@ -356,10 +343,7 @@ impl fmt::Display for HdlTargetFeasibilityError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::CapabilityAssessment(error) => {
-                write!(
-                    formatter,
-                    "cannot assess HDL target feasibility: {error}"
-                )
+                write!(formatter, "cannot assess HDL target feasibility: {error}")
             }
         }
     }
@@ -404,9 +388,8 @@ pub fn assess_target_feasibility(
     requirements: &CapabilityRequirements,
     subject: &EvidenceSubject,
 ) -> Result<HdlTargetFeasibilityReport, HdlTargetFeasibilityError> {
-    let capability_assessment =
-        assess_target_capabilities(target, requirements, subject)
-            .map_err(HdlTargetFeasibilityError::CapabilityAssessment)?;
+    let capability_assessment = assess_target_capabilities(target, requirements, subject)
+        .map_err(HdlTargetFeasibilityError::CapabilityAssessment)?;
 
     let summary = capability_assessment.report().summary();
 
@@ -443,15 +426,8 @@ pub fn assess_target_feasibility(
 mod tests {
     use super::*;
 
-    use crate::frontend::semantic::capabilities::{
-        CapabilityRequirements,
-        EvidenceSubject,
-    };
-    use crate::hdl::targets::model::{
-        HdlTargetDescription,
-        TargetDescriptionStatus,
-        TargetId,
-    };
+    use crate::frontend::semantic::capabilities::{CapabilityRequirements, EvidenceSubject};
+    use crate::hdl::targets::model::{HdlTargetDescription, TargetDescriptionStatus, TargetId};
 
     fn target() -> HdlTargetDescription {
         HdlTargetDescription::new(
@@ -463,8 +439,7 @@ mod tests {
     }
 
     fn subject() -> EvidenceSubject {
-        EvidenceSubject::new("test.target.profile")
-            .expect("valid evidence subject")
+        EvidenceSubject::new("test.target.profile").expect("valid evidence subject")
     }
 
     #[test]
@@ -472,18 +447,11 @@ mod tests {
         let target = target();
         let requirements = CapabilityRequirements::new();
 
-        let report = assess_target_feasibility(
-            &target,
-            &requirements,
-            &subject(),
-        )
-        .expect("empty capability assessment is valid");
+        let report = assess_target_feasibility(&target, &requirements, &subject())
+            .expect("empty capability assessment is valid");
 
         assert_eq!(report.target_id().as_str(), "test.target");
-        assert_eq!(
-            report.status(),
-            FeasibilityStatus::Indeterminate
-        );
+        assert_eq!(report.status(), FeasibilityStatus::Indeterminate);
         assert!(!report.is_feasible());
         assert!(!report.is_infeasible());
         assert!(report.is_indeterminate());
@@ -496,17 +464,10 @@ mod tests {
         let mut target = target();
         target.set_status(TargetDescriptionStatus::Unknown);
 
-        let report = assess_target_feasibility(
-            &target,
-            &CapabilityRequirements::new(),
-            &subject(),
-        )
-        .expect("target description is valid");
+        let report = assess_target_feasibility(&target, &CapabilityRequirements::new(), &subject())
+            .expect("target description is valid");
 
-        assert_eq!(
-            report.target_status(),
-            TargetDescriptionStatus::Unknown
-        );
+        assert_eq!(report.target_status(), TargetDescriptionStatus::Unknown);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -385,10 +384,7 @@ impl DomainComposition {
     /// Parent references may point to instances added later; full validation
     /// is performed after all instances have been supplied. Duplicate IDs
     /// and graph mismatches are rejected before mutating the composition.
-    pub fn add_instance(
-        &mut self,
-        instance: DomainInstance,
-    ) -> Result<(), HybridError> {
+    pub fn add_instance(&mut self, instance: DomainInstance) -> Result<(), HybridError> {
         instance.validate()?;
 
         if instance.id.graph() != self.graph_id {
@@ -403,7 +399,11 @@ impl DomainComposition {
             ));
         }
 
-        if self.instances.iter().any(|existing| existing.id == instance.id) {
+        if self
+            .instances
+            .iter()
+            .any(|existing| existing.id == instance.id)
+        {
             return Err(composition_error(
                 HybridErrorCode::DuplicateIdentity,
                 format!("duplicate domain-instance identity {}", instance.id),
@@ -419,23 +419,15 @@ impl DomainComposition {
     /// This operation is atomic: on failure, the composition remains
     /// unchanged. Execution dependencies are not inspected here because
     /// they belong to the graph/dependency subsystem.
-    pub fn remove_instance(
-        &mut self,
-        id: DomainInstanceId,
-    ) -> Result<DomainInstance, HybridError> {
-        let Some(index) = self.instances.iter().position(|item| item.id == id)
-        else {
+    pub fn remove_instance(&mut self, id: DomainInstanceId) -> Result<DomainInstance, HybridError> {
+        let Some(index) = self.instances.iter().position(|item| item.id == id) else {
             return Err(composition_error(
                 HybridErrorCode::InvalidReference,
                 format!("cannot remove unknown domain instance {id}"),
             ));
         };
 
-        if let Some(child) = self
-            .instances
-            .iter()
-            .find(|item| item.parent == Some(id))
-        {
+        if let Some(child) = self.instances.iter().find(|item| item.parent == Some(id)) {
             return Err(composition_error(
                 HybridErrorCode::InvalidReference,
                 format!(
@@ -463,8 +455,7 @@ impl DomainComposition {
     /// It does not validate execution dependencies, registry resolution,
     /// interface implementation conformance, or target feasibility.
     pub fn validate(&self) -> Result<(), HybridError> {
-        let mut by_id: BTreeMap<DomainInstanceId, &DomainInstance> =
-            BTreeMap::new();
+        let mut by_id: BTreeMap<DomainInstanceId, &DomainInstance> = BTreeMap::new();
 
         for instance in &self.instances {
             instance.validate()?;
@@ -512,10 +503,7 @@ impl DomainComposition {
     /// `DomainInstances` measures the number of declared instances.
     /// `MetadataBytes` measures UTF-8 bytes in interface identifiers and
     /// labels. Allocator overhead and serialized framing are excluded.
-    pub fn validate_with_config(
-        &self,
-        config: &HybridConfig,
-    ) -> Result<(), HybridError> {
+    pub fn validate_with_config(&self, config: &HybridConfig) -> Result<(), HybridError> {
         self.validate()?;
 
         config
@@ -527,14 +515,12 @@ impl DomainComposition {
         for instance in &self.instances {
             let instance_bytes = instance.estimated_metadata_bytes()?;
 
-            metadata_bytes = metadata_bytes.checked_add(instance_bytes).ok_or_else(
-                || {
-                    composition_error(
-                        HybridErrorCode::InvalidRepresentation,
-                        "composition metadata byte accounting overflowed",
-                    )
-                },
-            )?;
+            metadata_bytes = metadata_bytes.checked_add(instance_bytes).ok_or_else(|| {
+                composition_error(
+                    HybridErrorCode::InvalidRepresentation,
+                    "composition metadata byte accounting overflowed",
+                )
+            })?;
         }
 
         config
@@ -600,9 +586,7 @@ impl DomainComposition {
                 state.insert(id, 1);
                 path.push(id);
 
-                current = by_id
-                    .get(&id)
-                    .and_then(|node| node.parent);
+                current = by_id.get(&id).and_then(|node| node.parent);
             }
 
             for visited in path {
@@ -627,10 +611,7 @@ fn add_bytes(total: &mut u128, bytes: usize) -> Result<(), HybridError> {
     Ok(())
 }
 
-fn composition_error(
-    code: HybridErrorCode,
-    message: impl Into<String>,
-) -> HybridError {
+fn composition_error(code: HybridErrorCode, message: impl Into<String>) -> HybridError {
     HybridError::new(code, message).in_component("hybrid domain composition")
 }
 
@@ -656,7 +637,7 @@ impl fmt::Display for DomainInstance {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hybrid::ids::{IdAllocator, HybridGraphId};
+    use crate::hybrid::ids::{HybridGraphId, IdAllocator};
     use crate::hybrid::version::DomainContractVersion;
 
     fn fixture() -> (HybridGraphId, IdAllocator) {
@@ -674,15 +655,11 @@ mod tests {
             .allocate_domain_instance_id(graph_id)
             .expect("domain-instance allocation should succeed");
 
-        let interface = DomainInterfaceRef::new(
-            domain,
-            interface_name,
-            DomainContractVersion::new(1, 0, 0),
-        )
-        .expect("interface reference should be valid");
+        let interface =
+            DomainInterfaceRef::new(domain, interface_name, DomainContractVersion::new(1, 0, 0))
+                .expect("interface reference should be valid");
 
-        DomainInstance::new(id, interface, parent, None)
-            .expect("domain instance should be valid")
+        DomainInstance::new(id, interface, parent, None).expect("domain instance should be valid")
     }
 
     #[test]
@@ -692,8 +669,7 @@ mod tests {
         let classical = instance(graph_id, &allocator, "classical", "evaluate", None);
         let quantum = instance(graph_id, &allocator, "quantum", "measure", None);
 
-        let composition =
-            DomainComposition::new(graph_id, vec![classical, quantum]).unwrap();
+        let composition = DomainComposition::new(graph_id, vec![classical, quantum]).unwrap();
 
         assert_eq!(composition.len(), 2);
         assert_eq!(composition.distinct_domain_count().unwrap(), 2);
@@ -704,13 +680,7 @@ mod tests {
     fn supports_extensible_namespaced_domains() {
         let (graph_id, allocator) = fixture();
 
-        let custom = instance(
-            graph_id,
-            &allocator,
-            "org.example.tensor",
-            "execute",
-            None,
-        );
+        let custom = instance(graph_id, &allocator, "org.example.tensor", "execute", None);
 
         let composition = DomainComposition::new(graph_id, vec![custom]).unwrap();
 
@@ -721,21 +691,13 @@ mod tests {
     fn allows_forward_parent_references_when_the_final_structure_is_valid() {
         let (graph_id, allocator) = fixture();
 
-        let parent_id = allocator
-            .allocate_domain_instance_id(graph_id)
-            .unwrap();
-        let child_id = allocator
-            .allocate_domain_instance_id(graph_id)
-            .unwrap();
+        let parent_id = allocator.allocate_domain_instance_id(graph_id).unwrap();
+        let child_id = allocator.allocate_domain_instance_id(graph_id).unwrap();
 
         let child = DomainInstance::new(
             child_id,
-            DomainInterfaceRef::new(
-                "quantum",
-                "execute",
-                DomainContractVersion::new(1, 0, 0),
-            )
-            .unwrap(),
+            DomainInterfaceRef::new("quantum", "execute", DomainContractVersion::new(1, 0, 0))
+                .unwrap(),
             Some(parent_id),
             None,
         )
@@ -754,8 +716,7 @@ mod tests {
         )
         .unwrap();
 
-        let composition =
-            DomainComposition::new(graph_id, vec![child, parent]).unwrap();
+        let composition = DomainComposition::new(graph_id, vec![child, parent]).unwrap();
 
         assert_eq!(composition.len(), 2);
     }
@@ -764,17 +725,9 @@ mod tests {
     fn rejects_missing_parent_references() {
         let (graph_id, allocator) = fixture();
 
-        let parent_id = allocator
-            .allocate_domain_instance_id(graph_id)
-            .unwrap();
+        let parent_id = allocator.allocate_domain_instance_id(graph_id).unwrap();
 
-        let child = instance(
-            graph_id,
-            &allocator,
-            "quantum",
-            "execute",
-            Some(parent_id),
-        );
+        let child = instance(graph_id, &allocator, "quantum", "execute", Some(parent_id));
 
         let error = DomainComposition::new(graph_id, vec![child]).unwrap_err();
 
@@ -788,8 +741,7 @@ mod tests {
 
         let foreign = instance(other_graph, &allocator, "quantum", "execute", None);
 
-        let error =
-            DomainComposition::new(graph_id, vec![foreign]).unwrap_err();
+        let error = DomainComposition::new(graph_id, vec![foreign]).unwrap_err();
 
         assert_eq!(error.code(), HybridErrorCode::InvalidReference);
     }
@@ -807,8 +759,7 @@ mod tests {
         )
         .unwrap();
 
-        let error =
-            DomainComposition::new(graph_id, vec![original, duplicate]).unwrap_err();
+        let error = DomainComposition::new(graph_id, vec![original, duplicate]).unwrap_err();
 
         assert_eq!(error.code(), HybridErrorCode::DuplicateIdentity);
     }
@@ -817,21 +768,13 @@ mod tests {
     fn rejects_structural_containment_cycles() {
         let (graph_id, allocator) = fixture();
 
-        let first_id = allocator
-            .allocate_domain_instance_id(graph_id)
-            .unwrap();
-        let second_id = allocator
-            .allocate_domain_instance_id(graph_id)
-            .unwrap();
+        let first_id = allocator.allocate_domain_instance_id(graph_id).unwrap();
+        let second_id = allocator.allocate_domain_instance_id(graph_id).unwrap();
 
         let first = DomainInstance::new(
             first_id,
-            DomainInterfaceRef::new(
-                "classical",
-                "outer",
-                DomainContractVersion::new(1, 0, 0),
-            )
-            .unwrap(),
+            DomainInterfaceRef::new("classical", "outer", DomainContractVersion::new(1, 0, 0))
+                .unwrap(),
             Some(second_id),
             None,
         )
@@ -839,19 +782,14 @@ mod tests {
 
         let second = DomainInstance::new(
             second_id,
-            DomainInterfaceRef::new(
-                "quantum",
-                "inner",
-                DomainContractVersion::new(1, 0, 0),
-            )
-            .unwrap(),
+            DomainInterfaceRef::new("quantum", "inner", DomainContractVersion::new(1, 0, 0))
+                .unwrap(),
             Some(first_id),
             None,
         )
         .unwrap();
 
-        let error =
-            DomainComposition::new(graph_id, vec![first, second]).unwrap_err();
+        let error = DomainComposition::new(graph_id, vec![first, second]).unwrap_err();
 
         assert_eq!(error.code(), HybridErrorCode::InvalidCycle);
     }
@@ -862,25 +800,24 @@ mod tests {
 
         let parent = instance(graph_id, &allocator, "classical", "outer", None);
         let parent_id = parent.id();
-        let child = instance(
-            graph_id,
-            &allocator,
-            "quantum",
-            "inner",
-            Some(parent_id),
-        );
+        let child = instance(graph_id, &allocator, "quantum", "inner", Some(parent_id));
         let child_id = child.id();
 
-        let mut composition =
-            DomainComposition::new(graph_id, vec![parent, child]).unwrap();
+        let mut composition = DomainComposition::new(graph_id, vec![parent, child]).unwrap();
 
         assert_eq!(
             composition.remove_instance(parent_id).unwrap_err().code(),
             HybridErrorCode::InvalidReference
         );
 
-        assert_eq!(composition.remove_instance(child_id).unwrap().id(), child_id);
-        assert_eq!(composition.remove_instance(parent_id).unwrap().id(), parent_id);
+        assert_eq!(
+            composition.remove_instance(child_id).unwrap().id(),
+            child_id
+        );
+        assert_eq!(
+            composition.remove_instance(parent_id).unwrap().id(),
+            parent_id
+        );
         assert!(composition.is_empty());
     }
 
@@ -939,8 +876,7 @@ mod tests {
         let second = instance(graph_id, &allocator, "classical", "evaluate", None);
 
         let composition =
-            DomainComposition::new(graph_id, vec![second.clone(), first.clone()])
-                .unwrap();
+            DomainComposition::new(graph_id, vec![second.clone(), first.clone()]).unwrap();
 
         let ordered = composition.instances_canonical_order();
 

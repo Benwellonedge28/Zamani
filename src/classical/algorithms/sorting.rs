@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -279,8 +278,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::{
-        sort, sort_by, sort_by_key, sort_unstable, sort_unstable_by,
-        sort_unstable_by_key,
+        sort, sort_by, sort_by_key, sort_unstable, sort_unstable_by, sort_unstable_by_key,
     };
     use core::cmp::Ordering;
 
@@ -314,17 +312,35 @@ mod tests {
     #[test]
     fn stable_sort_by_preserves_equal_element_order() {
         let mut values = [
-            Record { key: 2, original_position: 0 },
-            Record { key: 1, original_position: 1 },
-            Record { key: 2, original_position: 2 },
-            Record { key: 1, original_position: 3 },
-            Record { key: 2, original_position: 4 },
+            Record {
+                key: 2,
+                original_position: 0,
+            },
+            Record {
+                key: 1,
+                original_position: 1,
+            },
+            Record {
+                key: 2,
+                original_position: 2,
+            },
+            Record {
+                key: 1,
+                original_position: 3,
+            },
+            Record {
+                key: 2,
+                original_position: 4,
+            },
         ];
 
         sort_by(&mut values, |left, right| left.key.cmp(&right.key));
 
         assert_eq!(
-            values.iter().map(|item| item.original_position).collect::<Vec<_>>(),
+            values
+                .iter()
+                .map(|item| item.original_position)
+                .collect::<Vec<_>>(),
             [1, 3, 0, 2, 4]
         );
     }
@@ -349,9 +365,9 @@ mod tests {
 
         sort_unstable_by(&mut values, f64::total_cmp);
 
-        assert!(values.windows(2).all(|pair| {
-            pair[0].total_cmp(&pair[1]) != Ordering::Greater
-        }));
+        assert!(values
+            .windows(2)
+            .all(|pair| { pair[0].total_cmp(&pair[1]) != Ordering::Greater }));
     }
 
     #[test]

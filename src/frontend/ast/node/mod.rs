@@ -302,7 +302,7 @@
 //!
 //! ## External quantum formats
 //!
-//! External formats such as OpenQASM must not redefine this module.
+//! External formats such as `OpenQASM` must not redefine this module.
 //!
 //! Their intended architecture is:
 //!
@@ -570,6 +570,10 @@
 // downstream compiler dependencies.
 
 pub mod metadata;
+#[allow(
+    clippy::module_inception,
+    reason = "`node::node` holds the `Node` type; renaming it would break every import"
+)]
 pub mod node;
 pub mod node_id;
 pub mod node_kind;
@@ -590,7 +594,9 @@ pub mod domains;
 pub mod effects;
 pub mod expressions;
 pub mod generics;
+pub mod paths;
 pub mod patterns;
+pub mod program;
 pub mod resources;
 pub mod statements;
 pub mod types;
@@ -605,6 +611,9 @@ pub mod types;
 pub mod traversal;
 pub mod validation;
 pub mod visitors;
+
+/// Versioned AST serialization: schema, JSON and binary encodings.
+pub mod serialization;
 
 // =============================================================================
 // Canonical foundational re-exports
@@ -627,43 +636,17 @@ pub mod visitors;
 // This keeps ownership clear and prevents accidental API collisions.
 
 pub use metadata::{
-    MetadataFlags,
-    MetadataKey,
-    MetadataKeyError,
-    MetadataValue,
+    MetadataFlags, MetadataKey, MetadataKeyError, MetadataValidationError, MetadataValue,
     NodeMetadata,
 };
 
-pub use node::{
-    AstNode,
-    Node,
-    NodeDiagnosticSummary,
-    NodeRef,
-};
+pub use node::{validate_node, AstNode, Node, NodeDiagnosticSummary, NodeValidationError};
 
-pub use node_id::{
-    NodeId,
-    NodeIdAllocationError,
-    NodeIdAllocator,
-    NodeIdParseError,
-    NodeIdRange,
-};
+pub use node_id::{NodeId, NodeIdAllocationError, NodeIdAllocator, NodeIdParseError, NodeIdRange};
 
-pub use node_kind::{
-    CoreNodeCategory,
-    CoreNodeKind,
-    ExtensionNodeKind,
-    NodeKind,
-    NodeKindError,
-};
+pub use node_kind::{CoreNodeCategory, CoreNodeKind, ExtensionNodeKind, NodeKind, NodeKindError};
 
-pub use source::{
-    SourceId,
-    SourceLocation,
-    SourceOffset,
-    SourceOrigin,
-    Span,
-};
+pub use source::{SourceId, SourceLocation, SourceOffset, SourceOrigin, Span, SpanError};
 
 // =============================================================================
 // Stable module-level contract
@@ -711,13 +694,12 @@ pub const fn module_name() -> &'static str {
 /// make accidental API breakage visible during compilation without imposing
 /// runtime state or behavior.
 #[cfg(test)]
-fn assert_foundational_api() {
+const fn assert_foundational_api() {
     fn assert_node<T: AstNode>() {}
 
-    // `Node` itself is not required to implement AstNode because AstNode is
-    // intended as the delegation contract for concrete nodes. The explicit
-    // type references below nevertheless verify that all canonical
-    // foundational exports remain reachable.
+    // Concrete nodes implement `AstNode` by delegating to their `Node`, and
+    // `Node` implements it by returning itself. The type references below
+    // verify that all canonical foundational exports remain reachable.
     let _ = core::mem::size_of::<NodeId>();
     let _ = core::mem::size_of::<NodeKind>();
     let _ = core::mem::size_of::<CoreNodeKind>();
@@ -761,12 +743,17 @@ mod tests {
 
     #[test]
     fn source_types_are_available_from_canonical_boundary() {
-        let source_id = SourceId::new(1);
-        let span = Span::new(source_id, 0, 0);
+        let source_id = SourceId::from_raw(1);
+        let span = Span::new(
+            source_id,
+            SourceOffset::from_raw(0),
+            SourceOffset::from_raw(0),
+        )
+        .expect("an empty span is ordered");
 
-        assert_eq!(span.source_id(), source_id);
-        assert_eq!(span.start().get(), 0);
-        assert_eq!(span.end().get(), 0);
+        assert_eq!(span.source(), source_id);
+        assert_eq!(span.start().as_raw(), 0);
+        assert_eq!(span.end().as_raw(), 0);
     }
 
     #[test]

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -125,10 +124,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     ///
     /// Returns an error if the logical design name is empty or
     /// whitespace-only.
-    pub fn new(
-        id: HdlirDesignId,
-        name: impl Into<String>,
-    ) -> HdlirResult<Self> {
+    pub fn new(id: HdlirDesignId, name: impl Into<String>) -> HdlirResult<Self> {
         Ok(Self {
             design: HdlirDesign::new(id, name)?,
         })
@@ -136,7 +132,7 @@ impl<M: DesignModule> DesignBuilder<M> {
 
     /// Return the identity of the design being constructed.
     #[must_use]
-    pub fn design_id(&self) -> HdlirDesignId {
+    pub const fn design_id(&self) -> HdlirDesignId {
         self.design.id()
     }
 
@@ -163,7 +159,7 @@ impl<M: DesignModule> DesignBuilder<M> {
 
     /// Return the currently selected entry-module identity, if any.
     #[must_use]
-    pub fn entry_module_id(&self) -> Option<HdlirModuleId> {
+    pub const fn entry_module_id(&self) -> Option<HdlirModuleId> {
         self.design.entry_module_id()
     }
 
@@ -172,7 +168,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     /// This is a read-only view. Use the builder methods for mutations so
     /// every public mutation passes through the established registry checks.
     #[must_use]
-    pub fn as_design(&self) -> &HdlirDesign<M> {
+    pub const fn as_design(&self) -> &HdlirDesign<M> {
         &self.design
     }
 
@@ -246,10 +242,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     ///
     /// Returns an error if the requested module is not registered. A failed
     /// selection leaves the previous entry designation unchanged.
-    pub fn try_set_entry_module(
-        &mut self,
-        id: HdlirModuleId,
-    ) -> HdlirResult<&mut Self> {
+    pub fn try_set_entry_module(&mut self, id: HdlirModuleId) -> HdlirResult<&mut Self> {
         self.design.set_entry_module(id)?;
         Ok(self)
     }
@@ -258,7 +251,7 @@ impl<M: DesignModule> DesignBuilder<M> {
     ///
     /// The design may subsequently be finalized with `build_structural`,
     /// but `build` will require an entry module to be selected again.
-    pub fn clear_entry_module(&mut self) {
+    pub const fn clear_entry_module(&mut self) {
         self.design.clear_entry_module();
     }
 
@@ -368,8 +361,10 @@ mod tests {
         assert_eq!(builder.module_count(), 0);
         assert_eq!(builder.entry_module_id(), None);
         assert!(builder.validate_structure().is_ok());
-        assert!(builder.build().is_err());
         assert!(builder.build_structural().is_ok());
+
+        let empty = self::builder().expect("builder creation succeeds");
+        assert!(empty.build().is_err());
     }
 
     #[test]
@@ -399,11 +394,9 @@ mod tests {
             .try_insert_module(TestModule::new(1, "first"))
             .expect("first insertion succeeds");
 
-        assert!(
-            builder
-                .try_insert_module(TestModule::new(1, "second"))
-                .is_err()
-        );
+        assert!(builder
+            .try_insert_module(TestModule::new(1, "second"))
+            .is_err());
 
         assert_eq!(builder.module_count(), 1);
         assert_eq!(
@@ -422,11 +415,9 @@ mod tests {
             .try_insert_module(TestModule::new(1, "worker"))
             .expect("first insertion succeeds");
 
-        assert!(
-            builder
-                .try_insert_module(TestModule::new(2, "worker"))
-                .is_err()
-        );
+        assert!(builder
+            .try_insert_module(TestModule::new(2, "worker"))
+            .is_err());
 
         assert_eq!(builder.module_count(), 1);
     }
@@ -446,9 +437,7 @@ mod tests {
         let top = TestModule::new(1, "top");
         let top_id = top.id;
 
-        builder
-            .try_insert_module(top)
-            .expect("insertion succeeds");
+        builder.try_insert_module(top).expect("insertion succeeds");
         builder
             .try_set_entry_module(top_id)
             .expect("entry selection succeeds");
@@ -486,10 +475,7 @@ mod tests {
             .try_insert_module(TestModule::new(5, "five"))
             .expect("insertion succeeds");
 
-        let ids: Vec<u128> = builder
-            .modules()
-            .map(|(id, _)| id.get())
-            .collect();
+        let ids: Vec<u128> = builder.modules().map(|(id, _)| id.get()).collect();
 
         assert_eq!(ids, vec![2, 5, 9]);
     }
@@ -500,10 +486,7 @@ mod tests {
 
         for id in 1_u128..=2_000 {
             builder
-                .try_insert_module(TestModule::new(
-                    id,
-                    &format!("module_{id}"),
-                ))
+                .try_insert_module(TestModule::new(id, &format!("module_{id}")))
                 .expect("unique module insertion succeeds");
         }
 

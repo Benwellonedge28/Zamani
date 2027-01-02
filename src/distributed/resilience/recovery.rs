@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -140,15 +139,9 @@
 
 use core::fmt;
 
-use crate::distributed::error::{
-    DistributedError,
-    DistributedResult,
-};
+use crate::distributed::error::{DistributedError, DistributedResult};
 
-use crate::distributed::ids::{
-    OperationId,
-    PlanId,
-};
+use crate::distributed::ids::{OperationId, PlanId};
 
 use crate::distributed::ids::CheckpointId;
 
@@ -157,8 +150,7 @@ use crate::distributed::ids::CheckpointId;
 // ============================================================================
 
 /// Stable identifier for the recovery contract.
-pub const DISTRIBUTED_RECOVERY_SCHEMA_ID: &str =
-    "zamani.distributed.resilience.recovery";
+pub const DISTRIBUTED_RECOVERY_SCHEMA_ID: &str = "zamani.distributed.resilience.recovery";
 
 /// Recovery contract version.
 ///
@@ -190,11 +182,7 @@ pub struct RecoveryActionId {
 impl RecoveryActionId {
     /// Constructs a recovery action identity.
     #[must_use]
-    pub const fn new(
-        operation_id: OperationId,
-        generation: u64,
-        ordinal: u64,
-    ) -> Self {
+    pub const fn new(operation_id: OperationId, generation: u64, ordinal: u64) -> Self {
         Self {
             operation_id,
             generation,
@@ -226,9 +214,7 @@ impl fmt::Display for RecoveryActionId {
         write!(
             f,
             "{}:recovery:{}:{}",
-            self.operation_id,
-            self.generation,
-            self.ordinal
+            self.operation_id, self.generation, self.ordinal
         )
     }
 }
@@ -467,6 +453,10 @@ impl RecoveryPlan {
     /// Creates a recovery plan.
     ///
     /// An empty action sequence is rejected.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: caller input or distributed metadata is invalid.
     pub fn new(
         operation_id: OperationId,
         plan_id: PlanId,
@@ -478,8 +468,7 @@ impl RecoveryPlan {
     ) -> DistributedResult<Self> {
         if actions.is_empty() {
             return Err(DistributedError::InvalidInput {
-                message: "recovery plan must contain at least one action"
-                    .to_owned(),
+                message: "recovery plan must contain at least one action".to_owned(),
             });
         }
 
@@ -614,7 +603,7 @@ pub struct RecoveryRecord {
 impl RecoveryRecord {
     /// Creates the initial record for a new incident.
     #[must_use]
-    pub fn new(incident: RecoveryIncident) -> Self {
+    pub const fn new(incident: RecoveryIncident) -> Self {
         Self {
             incident,
             status: RecoveryStatus::Incident,
@@ -628,7 +617,7 @@ impl RecoveryRecord {
 
     /// Returns the original incident.
     #[must_use]
-    pub fn incident(&self) -> &RecoveryIncident {
+    pub const fn incident(&self) -> &RecoveryIncident {
         &self.incident
     }
 
@@ -652,7 +641,7 @@ impl RecoveryRecord {
 
     /// Returns the recovery plan, when available.
     #[must_use]
-    pub fn plan(&self) -> Option<&RecoveryPlan> {
+    pub const fn plan(&self) -> Option<&RecoveryPlan> {
         self.plan.as_ref()
     }
 
@@ -698,22 +687,27 @@ pub enum JournalWrite {
 /// - Return the current record when loading.
 /// - Handle concurrent writers correctly.
 ///
-/// A plain in-memory HashMap does not satisfy this production contract.
+/// A plain in-memory `HashMap` does not satisfy this production contract.
 ///
 /// The journal implementation owns its persistence mechanism.
 pub trait RecoveryJournal: Send + Sync + fmt::Debug {
     /// Loads a recovery record.
     ///
     /// Returns `None` if no record exists.
-    fn load(
-        &self,
-        operation_id: OperationId,
-    ) -> DistributedResult<Option<RecoveryRecord>>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
+    fn load(&self, operation_id: OperationId) -> DistributedResult<Option<RecoveryRecord>>;
 
     /// Atomically commits a new record if its expected revision matches.
     ///
     /// The implementation MUST durably commit the record before
     /// returning `Committed`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn compare_and_swap(
         &self,
         operation_id: OperationId,
@@ -755,6 +749,10 @@ pub trait RecoveryExecutor: Send + Sync + fmt::Debug {
     /// - execution-plan assumptions.
     ///
     /// Returns an error when any required condition is not satisfied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when validation finds a violated invariant.
     fn validate_plan(
         &self,
         incident: &RecoveryIncident,
@@ -765,6 +763,10 @@ pub trait RecoveryExecutor: Send + Sync + fmt::Debug {
     ///
     /// This must be consulted before resubmitting an action whose
     /// previous outcome is uncertain.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn reconcile_action(
         &self,
         action_id: RecoveryActionId,
@@ -774,6 +776,10 @@ pub trait RecoveryExecutor: Send + Sync + fmt::Debug {
     /// Executes or safely deduplicates one recovery action.
     ///
     /// The action identity is stable across process restarts.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when the input violates this function's preconditions.
     fn execute_action(
         &self,
         action_id: RecoveryActionId,
@@ -786,6 +792,10 @@ pub trait RecoveryExecutor: Send + Sync + fmt::Debug {
     /// the required semantic invariants hold.
     ///
     /// It MUST NOT merely confirm that an action was submitted.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] when verification fails.
     fn verify_recovered_state(
         &self,
         incident: &RecoveryIncident,
@@ -808,6 +818,11 @@ pub trait RecoveryExecutor: Send + Sync + fmt::Debug {
 #[derive(Debug, Default, Clone, Copy)]
 pub struct RecoveryEngine;
 
+#[allow(
+    clippy::unused_self,
+    clippy::trivially_copy_pass_by_ref,
+    reason = "the engine has no state yet; methods take &self so it can gain configuration without changing callers"
+)]
 impl RecoveryEngine {
     /// Creates a recovery engine.
     #[must_use]
@@ -819,6 +834,10 @@ impl RecoveryEngine {
     ///
     /// Duplicate incident registration is rejected rather than silently
     /// replacing an existing recovery lifecycle.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load` or `compare_and_swap` fails.
     pub fn register_incident(
         &self,
         journal: &dyn RecoveryJournal,
@@ -829,27 +848,19 @@ impl RecoveryEngine {
         if journal.load(operation_id)?.is_some() {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "a recovery record already exists for this operation"
-                    .to_owned(),
+                message: "a recovery record already exists for this operation".to_owned(),
             });
         }
 
         let record = RecoveryRecord::new(incident);
 
-        match journal.compare_and_swap(
-            operation_id,
-            0,
-            record.clone(),
-        )? {
+        match journal.compare_and_swap(operation_id, 0, record.clone())? {
             JournalWrite::Committed => Ok(record),
 
-            JournalWrite::RevisionConflict => {
-                Err(DistributedError::Conflict {
-                    subject: operation_id.to_string(),
-                    message: "concurrent recovery incident registration"
-                        .to_owned(),
-                })
-            }
+            JournalWrite::RevisionConflict => Err(DistributedError::Conflict {
+                subject: operation_id.to_string(),
+                message: "concurrent recovery incident registration".to_owned(),
+            }),
         }
     }
 
@@ -860,6 +871,10 @@ impl RecoveryEngine {
     ///
     /// This method rejects stale incident revisions and invalid lifecycle
     /// transitions.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load_required` or `validate_plan` fails.
     pub fn begin_recovery(
         &self,
         journal: &dyn RecoveryJournal,
@@ -876,43 +891,36 @@ impl RecoveryEngine {
         {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "recovery cannot begin from the current lifecycle state"
-                    .to_owned(),
+                message: "recovery cannot begin from the current lifecycle state".to_owned(),
             });
         }
 
         if plan.expected_revision() != record.revision {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "recovery plan was created against a stale journal revision"
-                    .to_owned(),
+                message: "recovery plan was created against a stale journal revision".to_owned(),
             });
         }
 
-        if plan.source_plan_generation()
-            != record.incident.observed_plan_generation()
-        {
+        if plan.source_plan_generation() != record.incident.observed_plan_generation() {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "recovery plan references a stale execution-plan generation"
-                    .to_owned(),
+                message: "recovery plan references a stale execution-plan generation".to_owned(),
             });
         }
 
-        let next_generation = record
-            .generation
-            .checked_add(1)
-            .ok_or_else(|| recovery_error(
+        let next_generation = record.generation.checked_add(1).ok_or_else(|| {
+            recovery_error(
                 operation_id,
                 "generation",
                 "recovery generation representation exhausted",
-            ))?;
+            )
+        })?;
 
         if plan.generation() != next_generation {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "recovery plan generation does not match the next generation"
-                    .to_owned(),
+                message: "recovery plan generation does not match the next generation".to_owned(),
             });
         }
 
@@ -920,10 +928,7 @@ impl RecoveryEngine {
 
         record.generation = next_generation;
         record.status = RecoveryStatus::PlanValidated;
-        record.action_statuses = vec![
-            RecoveryActionStatus::Pending;
-            plan.actions().len()
-        ];
+        record.action_statuses = vec![RecoveryActionStatus::Pending; plan.actions().len()];
         record.plan = Some(plan);
         record.failure = None;
 
@@ -937,6 +942,13 @@ impl RecoveryEngine {
     /// Unknown outcomes are reconciled before any resubmission.
     ///
     /// This method does not perform automatic retries.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one ordered pass over the recovery plan; each step depends on the journal state the previous one left"
+    )]
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load_required`, `validate_plan`, `commit_next` or `reconcile_action` fails.
     pub fn execute_recovery(
         &self,
         journal: &dyn RecoveryJournal,
@@ -955,13 +967,10 @@ impl RecoveryEngine {
             });
         }
 
-        let plan = record.plan.clone().ok_or_else(|| {
-            recovery_error(
-                operation_id,
-                "plan",
-                "recovery plan is missing",
-            )
-        })?;
+        let plan = record
+            .plan
+            .clone()
+            .ok_or_else(|| recovery_error(operation_id, "plan", "recovery plan is missing"))?;
 
         executor.validate_plan(&record.incident, &plan)?;
 
@@ -977,24 +986,17 @@ impl RecoveryEngine {
                 )
             })?;
 
-            let action_id = RecoveryActionId::new(
-                operation_id,
-                plan.generation(),
-                ordinal,
-            );
+            let action_id = RecoveryActionId::new(operation_id, plan.generation(), ordinal);
 
             match record.action_statuses.get(index).copied() {
                 Some(RecoveryActionStatus::Completed) => continue,
 
-                Some(RecoveryActionStatus::OutcomeUnknown)
-                | Some(RecoveryActionStatus::Started) => {
-                    let reconciled =
-                        executor.reconcile_action(action_id, action)?;
+                Some(RecoveryActionStatus::OutcomeUnknown | RecoveryActionStatus::Started) => {
+                    let reconciled = executor.reconcile_action(action_id, action)?;
 
                     match reconciled {
                         RecoveryActionStatus::Completed => {
-                            record.action_statuses[index] =
-                                RecoveryActionStatus::Completed;
+                            record.action_statuses[index] = RecoveryActionStatus::Completed;
 
                             record = self.commit_next(journal, record)?;
                             continue;
@@ -1014,11 +1016,9 @@ impl RecoveryEngine {
                         }
 
                         RecoveryActionStatus::OutcomeUnknown => {
-                            record.status =
-                                RecoveryStatus::ReconciliationRequired;
+                            record.status = RecoveryStatus::ReconciliationRequired;
 
-                            record.action_statuses[index] =
-                                RecoveryActionStatus::OutcomeUnknown;
+                            record.action_statuses[index] = RecoveryActionStatus::OutcomeUnknown;
 
                             let _ = self.commit_next(journal, record)?;
 
@@ -1038,19 +1038,14 @@ impl RecoveryEngine {
                         }
 
                         RecoveryActionStatus::Cancelled => {
-                            return self.cancel_recovery(
-                                journal,
-                                record,
-                            );
+                            return self.cancel_recovery(journal, record);
                         }
                     }
                 }
 
                 Some(RecoveryActionStatus::Pending) => {}
 
-                Some(RecoveryActionStatus::Failed)
-                | Some(RecoveryActionStatus::Cancelled)
-                | None => {
+                Some(RecoveryActionStatus::Failed | RecoveryActionStatus::Cancelled) | None => {
                     return Err(recovery_error(
                         operation_id,
                         "action_state",
@@ -1060,8 +1055,7 @@ impl RecoveryEngine {
             }
 
             // Record intent before submitting the action.
-            record.action_statuses[index] =
-                RecoveryActionStatus::Started;
+            record.action_statuses[index] = RecoveryActionStatus::Started;
 
             record = self.commit_next(journal, record)?;
 
@@ -1069,8 +1063,7 @@ impl RecoveryEngine {
 
             match outcome {
                 RecoveryActionStatus::Completed => {
-                    record.action_statuses[index] =
-                        RecoveryActionStatus::Completed;
+                    record.action_statuses[index] = RecoveryActionStatus::Completed;
 
                     record = self.commit_next(journal, record)?;
                 }
@@ -1078,11 +1071,9 @@ impl RecoveryEngine {
                 RecoveryActionStatus::Pending
                 | RecoveryActionStatus::Started
                 | RecoveryActionStatus::OutcomeUnknown => {
-                    record.action_statuses[index] =
-                        RecoveryActionStatus::OutcomeUnknown;
+                    record.action_statuses[index] = RecoveryActionStatus::OutcomeUnknown;
 
-                    record.status =
-                        RecoveryStatus::ReconciliationRequired;
+                    record.status = RecoveryStatus::ReconciliationRequired;
 
                     let _ = self.commit_next(journal, record)?;
 
@@ -1102,10 +1093,7 @@ impl RecoveryEngine {
                 }
 
                 RecoveryActionStatus::Cancelled => {
-                    return self.cancel_recovery(
-                        journal,
-                        record,
-                    );
+                    return self.cancel_recovery(journal, record);
                 }
             }
         }
@@ -1117,6 +1105,10 @@ impl RecoveryEngine {
     /// Verifies recovery and commits the terminal success state.
     ///
     /// Success is impossible without the provider's explicit verification.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load_required`, `as_ref`, `validate_plan` or `verify_recovered_state` fails.
     pub fn verify_recovery(
         &self,
         journal: &dyn RecoveryJournal,
@@ -1128,8 +1120,7 @@ impl RecoveryEngine {
         if record.status != RecoveryStatus::Verifying {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "recovery must finish all actions before verification"
-                    .to_owned(),
+                message: "recovery must finish all actions before verification".to_owned(),
             });
         }
 
@@ -1141,9 +1132,11 @@ impl RecoveryEngine {
             )
         })?;
 
-        if record.action_statuses.iter().any(|status| {
-            *status != RecoveryActionStatus::Completed
-        }) {
+        if record
+            .action_statuses
+            .iter()
+            .any(|status| *status != RecoveryActionStatus::Completed)
+        {
             return Err(recovery_error(
                 operation_id,
                 "verification",
@@ -1163,6 +1156,10 @@ impl RecoveryEngine {
     ///
     /// This is useful when a provider, journal or process failure prevents
     /// the engine from safely establishing the previous recovery outcome.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load_required` fails.
     pub fn require_reconciliation(
         &self,
         journal: &dyn RecoveryJournal,
@@ -1174,8 +1171,7 @@ impl RecoveryEngine {
         if record.status == RecoveryStatus::Succeeded {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "successful recovery cannot be reopened implicitly"
-                    .to_owned(),
+                message: "successful recovery cannot be reopened implicitly".to_owned(),
             });
         }
 
@@ -1189,6 +1185,10 @@ impl RecoveryEngine {
     ///
     /// This records cancellation. Propagating cancellation to running
     /// execution providers belongs to the runtime cancellation authority.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`DistributedError`] in these cases: a requested state transition conflicts with existing state; or when `load_required` fails.
     pub fn cancel(
         &self,
         journal: &dyn RecoveryJournal,
@@ -1199,7 +1199,7 @@ impl RecoveryEngine {
         if record.status == RecoveryStatus::Succeeded {
             return Err(DistributedError::Conflict {
                 subject: operation_id.to_string(),
-                message: "completed recovery cannot be cancelled",
+                message: "completed recovery cannot be cancelled".to_owned(),
             });
         }
 
@@ -1218,11 +1218,7 @@ impl RecoveryEngine {
         operation_id: OperationId,
     ) -> DistributedResult<RecoveryRecord> {
         journal.load(operation_id)?.ok_or_else(|| {
-            recovery_error(
-                operation_id,
-                "journal",
-                "recovery record does not exist",
-            )
+            recovery_error(operation_id, "journal", "recovery record does not exist")
         })
     }
 
@@ -1243,20 +1239,13 @@ impl RecoveryEngine {
             )
         })?;
 
-        match journal.compare_and_swap(
-            operation_id,
-            previous_revision,
-            record.clone(),
-        )? {
+        match journal.compare_and_swap(operation_id, previous_revision, record.clone())? {
             JournalWrite::Committed => Ok(record),
 
-            JournalWrite::RevisionConflict => {
-                Err(DistributedError::Conflict {
-                    subject: operation_id.to_string(),
-                    message: "recovery journal changed concurrently; reload and reconcile"
-                        .to_owned(),
-                })
-            }
+            JournalWrite::RevisionConflict => Err(DistributedError::Conflict {
+                subject: operation_id.to_string(),
+                message: "recovery journal changed concurrently; reload and reconcile".to_owned(),
+            }),
         }
     }
 
@@ -1273,11 +1262,7 @@ impl RecoveryEngine {
 
         let _ = self.commit_next(journal, record)?;
 
-        Err(recovery_error(
-            operation_id,
-            "action_execution",
-            reason,
-        ))
+        Err(recovery_error(operation_id, "action_execution", reason))
     }
 
     fn cancel_recovery(
@@ -1295,11 +1280,7 @@ impl RecoveryEngine {
 // ERROR ADAPTER
 // ============================================================================
 
-fn recovery_error(
-    operation_id: OperationId,
-    stage: &str,
-    message: &str,
-) -> DistributedError {
+fn recovery_error(operation_id: OperationId, stage: &str, message: &str) -> DistributedError {
     DistributedError::RecoveryFailed {
         subject: format!("{operation_id}:{stage}"),
         message: message.to_owned(),

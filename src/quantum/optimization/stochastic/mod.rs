@@ -11,7 +11,7 @@
 //! Zamani source / frontend
 //!          │
 //!          ▼
-//!   quantum::ir::QuantumCircuit
+//!   quantum::ir::GateCircuit
 //!          │
 //!          ▼
 //! quantum::optimization
@@ -83,14 +83,14 @@
 //! # Canonical IR rule
 //!
 //! Stochastic optimization must operate on Zamani's canonical
-//! `crate::quantum::ir::QuantumCircuit`.
+//! `GateCircuit`.
 //!
-//! This module must never introduce another `QuantumCircuit`, `QuantumGate`,
+//! This module must never introduce another `GateCircuit`, `QuantumGate`,
 //! operation graph, or competing quantum representation.
 //!
 //! The existing child modules follow this rule:
 //!
-//! - `randomized` operates on `crate::quantum::ir::QuantumCircuit`;
+//! - `randomized` operates on `GateCircuit`;
 //! - `sampling` remains independent of circuit representation while using
 //!   optimization-level operation identifiers;
 //! - `verification` is deliberately evaluator-driven and does not define a
@@ -296,13 +296,13 @@
 //! Stochastic optimization normally occurs before routing:
 //!
 //! ```text
-//! logical QuantumCircuit
+//! logical GateCircuit
 //!        │
 //!        ▼
 //! stochastic optimization
 //!        │
 //!        ▼
-//! logical optimized QuantumCircuit
+//! logical optimized GateCircuit
 //!        │
 //!        ▼
 //! routing
@@ -507,7 +507,7 @@
 /// and statistics contracts.
 ///
 /// The implementation operates on the canonical
-/// `crate::quantum::ir::QuantumCircuit` and does not execute circuits.
+/// `GateCircuit` and does not execute circuits.
 pub mod randomized;
 
 /// Bounded statistical sampling primitives.
@@ -566,13 +566,8 @@ pub const fn api_version() -> u32 {
 /// dumping ground for every stochastic symbol.
 pub mod prelude {
     pub use super::randomized::{
-        RandomEntropySource,
-        RandomizedCandidateEvaluator,
-        RandomizedCandidateGenerator,
-        RandomizedConfig,
-        RandomizedConfigError,
-        RandomizedPass,
-        RandomizedStatistics,
+        RandomEntropySource, RandomizedCandidateEvaluator, RandomizedCandidateGenerator,
+        RandomizedConfig, RandomizedConfigError, RandomizedPass, RandomizedStatistics,
         SearchStrategy,
     };
 }
@@ -588,23 +583,14 @@ mod tests {
 
     #[test]
     fn module_identity_is_stable() {
-        assert_eq!(
-            module_id(),
-            "quantum.optimization.stochastic"
-        );
-        assert_eq!(
-            module_name(),
-            "Zamani Quantum Stochastic Optimization"
-        );
+        assert_eq!(module_id(), "quantum.optimization.stochastic");
+        assert_eq!(module_name(), "Zamani Quantum Stochastic Optimization");
         assert_eq!(api_version(), 1);
     }
 
     #[test]
     fn randomized_public_contract_is_reachable() {
-        assert_eq!(
-            randomized::PASS_ID,
-            "stochastic.randomized"
-        );
+        assert_eq!(randomized::PASS_ID, "stochastic.randomized");
         assert_eq!(
             randomized::PASS_NAME,
             "Randomized Quantum Circuit Optimization"
@@ -613,8 +599,7 @@ mod tests {
 
     #[test]
     fn randomized_default_configuration_is_valid() {
-        let configuration =
-            randomized::RandomizedConfig::default();
+        let configuration = randomized::RandomizedConfig::default();
 
         assert!(configuration.validate().is_ok());
     }
@@ -647,12 +632,8 @@ mod tests {
 
     #[test]
     fn sampling_error_contract_is_reachable() {
-        let error =
-            sampling::SamplingError::EmptyPopulation;
+        let error = sampling::SamplingError::EmptyPopulation;
 
-        assert_eq!(
-            error.to_string(),
-            "population is empty"
-        );
+        assert_eq!(error.to_string(), "population is empty");
     }
 }

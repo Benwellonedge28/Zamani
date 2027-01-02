@@ -298,7 +298,7 @@ options {
  */
 
 hardwareGenericParameters
-    : LT hardwareGenericParameterList? GT
+    : LESS hardwareGenericParameterList? GREATER
     ;
 
 
@@ -368,7 +368,7 @@ hardwareGenericParameter
  */
 
 hardwareGenericTypeClause
-    : COLON typeExpr
+    : COLON typeExpression
     ;
 
 
@@ -482,7 +482,7 @@ hardwareGenericAttributes
  */
 
 hardwareGenericArguments
-    : LT hardwareGenericArgumentList? GT
+    : LESS hardwareGenericArgumentList? GREATER
     ;
 
 
@@ -587,7 +587,7 @@ hardwareGenericReference
  */
 
 hardwareGenericTypeArgument
-    : typeExpr
+    : typeExpression
     ;
 
 
@@ -659,7 +659,7 @@ hardwareGenericSpecialization
  */
 
 hardwareNamedGenericArguments
-    : LT hardwareNamedGenericArgumentList? GT
+    : LESS hardwareNamedGenericArgumentList? GREATER
     ;
 
 
@@ -688,7 +688,7 @@ hardwareNamedGenericArgument
  */
 
 hardwarePositionalGenericArguments
-    : LT hardwarePositionalGenericArgumentList? GT
+    : LESS hardwarePositionalGenericArgumentList? GREATER
     ;
 
 
@@ -832,7 +832,7 @@ hardwareValueGenericParameter
 hardwareTypeGenericParameter
     : hardwareGenericAttributes?
       identifier
-      COLON typeExpr
+      COLON typeExpression
     ;
 
 

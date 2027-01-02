@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -135,12 +134,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::ai::error::{
-    AiError,
-    AiErrorKind,
-    AiErrorPhase,
-    AiResult,
-};
+use crate::ai::error::{AiError, AiErrorKind, AiErrorPhase, AiResult};
 
 use crate::frontend::ast::node::node_id::NodeId;
 
@@ -148,12 +142,8 @@ use crate::frontend::ast::node::node_id::NodeId;
 // ERROR CONSTRUCTION
 // ============================================================================
 
-fn deduction_error(
-    kind: AiErrorKind,
-    message: impl Into<String>,
-) -> AiError {
-    AiError::new(kind, message)
-        .with_phase(AiErrorPhase::Reasoning)
+fn deduction_error(kind: AiErrorKind, message: impl Into<String>) -> AiError {
+    AiError::new(kind, message).with_phase(AiErrorPhase::Reasoning)
 }
 
 // ============================================================================
@@ -167,16 +157,7 @@ fn deduction_error(
 ///
 /// Existence and expression category are checked by
 /// [`DeductionNodeResolver`].
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeductionExpressionRef {
     node_id: NodeId,
 }
@@ -198,16 +179,7 @@ impl DeductionExpressionRef {
 }
 
 /// Reference to a type expression in the canonical frontend AST.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeductionTypeRef {
     node_id: NodeId,
 }
@@ -227,16 +199,7 @@ impl DeductionTypeRef {
 }
 
 /// Reference to a deduction construct in the canonical frontend AST.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeductionConstructRef {
     node_id: NodeId,
 }
@@ -256,16 +219,7 @@ impl DeductionConstructRef {
 }
 
 /// Reference to an ordinary canonical Zamani statement.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeductionStatementRef {
     node_id: NodeId,
 }
@@ -295,15 +249,7 @@ impl DeductionStatementRef {
 ///
 /// Semantic services determine whether an identifier is registered and what
 /// it means.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-    PartialOrd,
-    Ord,
-    Hash,
-)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct DeductionName(String);
 
 impl DeductionName {
@@ -337,12 +283,7 @@ impl DeductionName {
 /// A positional or named deduction argument.
 ///
 /// The argument expression remains a reference to the canonical AST.
-#[derive(
-    Clone,
-    Debug,
-    PartialEq,
-    Eq,
-)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeductionArgument {
     /// A positional expression argument.
     Positional(DeductionExpressionRef),
@@ -360,18 +301,13 @@ pub enum DeductionArgument {
 impl DeductionArgument {
     /// Construct a positional argument.
     #[must_use]
-    pub const fn positional(
-        expression: DeductionExpressionRef,
-    ) -> Self {
+    pub const fn positional(expression: DeductionExpressionRef) -> Self {
         Self::Positional(expression)
     }
 
     /// Construct a named argument.
     #[must_use]
-    pub fn named(
-        name: DeductionName,
-        value: DeductionExpressionRef,
-    ) -> Self {
+    pub fn named(name: DeductionName, value: DeductionExpressionRef) -> Self {
         Self::Named { name, value }
     }
 
@@ -556,10 +492,7 @@ pub struct DeductionInvocation {
 impl DeductionInvocation {
     /// Construct a deduction invocation.
     #[must_use]
-    pub fn new(
-        source: DeductionConstructRef,
-        arguments: DeductionArguments,
-    ) -> Self {
+    pub fn new(source: DeductionConstructRef, arguments: DeductionArguments) -> Self {
         Self { source, arguments }
     }
 
@@ -588,10 +521,7 @@ pub struct DeductionExpression {
 impl DeductionExpression {
     /// Construct a deduction expression.
     #[must_use]
-    pub fn new(
-        source: DeductionConstructRef,
-        arguments: DeductionArguments,
-    ) -> Self {
+    pub fn new(source: DeductionConstructRef, arguments: DeductionArguments) -> Self {
         Self { source, arguments }
     }
 
@@ -695,10 +625,7 @@ pub struct DeductionRule {
 impl DeductionRule {
     /// Construct a named rule reference.
     #[must_use]
-    pub const fn new(
-        name: DeductionName,
-        expression: DeductionExpressionRef,
-    ) -> Self {
+    pub const fn new(name: DeductionName, expression: DeductionExpressionRef) -> Self {
         Self { name, expression }
     }
 
@@ -794,10 +721,7 @@ pub struct DeductionMetadata {
 impl DeductionMetadata {
     /// Construct deduction metadata.
     #[must_use]
-    pub const fn new(
-        name: DeductionName,
-        payload: Option<DeductionMetadataPayload>,
-    ) -> Self {
+    pub const fn new(name: DeductionName, payload: Option<DeductionMetadataPayload>) -> Self {
         Self { name, payload }
     }
 
@@ -846,10 +770,7 @@ pub struct DeductionDirective {
 impl DeductionDirective {
     /// Construct a deduction directive.
     #[must_use]
-    pub const fn new(
-        name: DeductionName,
-        payload: Option<DeductionDirectivePayload>,
-    ) -> Self {
+    pub const fn new(name: DeductionName, payload: Option<DeductionDirectivePayload>) -> Self {
         Self { name, payload }
     }
 
@@ -878,10 +799,7 @@ pub struct DeductionModifier {
 impl DeductionModifier {
     /// Construct a deduction modifier.
     #[must_use]
-    pub const fn new(
-        name: DeductionName,
-        payload: Option<DeductionMetadataPayload>,
-    ) -> Self {
+    pub const fn new(name: DeductionName, payload: Option<DeductionMetadataPayload>) -> Self {
         Self { name, payload }
     }
 
@@ -984,10 +902,7 @@ pub struct DeductionStatement {
 impl DeductionStatement {
     /// Construct a deduction statement.
     #[must_use]
-    pub const fn new(
-        source: DeductionConstructRef,
-        payload: DeductionStatementPayload,
-    ) -> Self {
+    pub const fn new(source: DeductionConstructRef, payload: DeductionStatementPayload) -> Self {
         Self { source, payload }
     }
 
@@ -1058,66 +973,57 @@ impl DeductionProgram {
     /// Add a declaration.
     ///
     /// A canonical source construct may be registered only once.
-    pub fn add_declaration(
-        &mut self,
-        declaration: DeductionDeclaration,
-    ) -> AiResult<()> {
+    pub fn add_declaration(&mut self, declaration: DeductionDeclaration) -> AiResult<()> {
         self.ensure_unique_source(declaration.source())?;
         self.declarations.push(declaration);
         Ok(())
     }
 
     /// Add an invocation.
-    pub fn add_invocation(
-        &mut self,
-        invocation: DeductionInvocation,
-    ) -> AiResult<()> {
+    pub fn add_invocation(&mut self, invocation: DeductionInvocation) -> AiResult<()> {
         self.ensure_unique_source(invocation.source())?;
         self.invocations.push(invocation);
         Ok(())
     }
 
     /// Add a deduction expression.
-    pub fn add_expression(
-        &mut self,
-        expression: DeductionExpression,
-    ) -> AiResult<()> {
+    pub fn add_expression(&mut self, expression: DeductionExpression) -> AiResult<()> {
         self.ensure_unique_source(expression.source())?;
         self.expressions.push(expression);
         Ok(())
     }
 
     /// Add a deduction statement.
-    pub fn add_statement(
-        &mut self,
-        statement: DeductionStatement,
-    ) -> AiResult<()> {
+    pub fn add_statement(&mut self, statement: DeductionStatement) -> AiResult<()> {
         self.ensure_unique_source(statement.source())?;
         self.statements.push(statement);
         Ok(())
     }
 
-    fn ensure_unique_source(
-        &self,
-        source: DeductionConstructRef,
-    ) -> AiResult<()> {
+    fn ensure_unique_source(&self, source: DeductionConstructRef) -> AiResult<()> {
         let node_id = source.node_id();
 
-        let duplicate = self.declarations.iter()
+        let duplicate = self
+            .declarations
+            .iter()
             .any(|item| item.source().node_id() == node_id)
-            || self.invocations.iter()
+            || self
+                .invocations
+                .iter()
                 .any(|item| item.source().node_id() == node_id)
-            || self.expressions.iter()
+            || self
+                .expressions
+                .iter()
                 .any(|item| item.source().node_id() == node_id)
-            || self.statements.iter()
+            || self
+                .statements
+                .iter()
                 .any(|item| item.source().node_id() == node_id);
 
         if duplicate {
             return Err(deduction_error(
                 AiErrorKind::Conflict,
-                format!(
-                    "deduction source construct {node_id} is already registered"
-                ),
+                format!("deduction source construct {node_id} is already registered"),
             ));
         }
 
@@ -1138,10 +1044,7 @@ impl DeductionProgram {
         let mut registered_sources = BTreeSet::new();
 
         for declaration in &self.declarations {
-            register_source(
-                &mut registered_sources,
-                declaration.source(),
-            )?;
+            register_source(&mut registered_sources, declaration.source())?;
 
             validate_construct(resolver, declaration.source())?;
 
@@ -1170,54 +1073,33 @@ impl DeductionProgram {
         }
 
         for invocation in &self.invocations {
-            register_source(
-                &mut registered_sources,
-                invocation.source(),
-            )?;
+            register_source(&mut registered_sources, invocation.source())?;
 
             validate_construct(resolver, invocation.source())?;
 
-            validate_arguments(
-                resolver,
-                invocation.arguments(),
-                &mut report,
-            )?;
+            validate_arguments(resolver, invocation.arguments(), &mut report)?;
 
             report.record_invocation()?;
         }
 
         for expression in &self.expressions {
-            register_source(
-                &mut registered_sources,
-                expression.source(),
-            )?;
+            register_source(&mut registered_sources, expression.source())?;
 
             validate_construct(resolver, expression.source())?;
 
-            validate_arguments(
-                resolver,
-                expression.arguments(),
-                &mut report,
-            )?;
+            validate_arguments(resolver, expression.arguments(), &mut report)?;
 
             report.record_expression_construct()?;
         }
 
         for statement in &self.statements {
-            register_source(
-                &mut registered_sources,
-                statement.source(),
-            )?;
+            register_source(&mut registered_sources, statement.source())?;
 
             validate_construct(resolver, statement.source())?;
 
             match statement.payload() {
                 DeductionStatementPayload::Direct(direct) => {
-                    validate_expression(
-                        resolver,
-                        direct.conclusion(),
-                        &mut report,
-                    )?;
+                    validate_expression(resolver, direct.conclusion(), &mut report)?;
 
                     if direct.premises().is_empty() {
                         return Err(deduction_error(
@@ -1230,20 +1112,11 @@ impl DeductionProgram {
                         validate_expression(resolver, *premise, &mut report)?;
                     }
 
-                    validate_modifiers(
-                        resolver,
-                        direct.modifiers(),
-                        &mut report,
-                    )?;
+                    validate_modifiers(resolver, direct.modifiers(), &mut report)?;
                 }
 
                 DeductionStatementPayload::Structured(members) => {
-                    validate_members(
-                        resolver,
-                        members,
-                        &mut registered_sources,
-                        &mut report,
-                    )?;
+                    validate_members(resolver, members, &mut registered_sources, &mut report)?;
                 }
             }
 
@@ -1344,16 +1217,11 @@ impl DeductionValidationReport {
         self.statement_references
     }
 
-    fn increment(
-        counter: &mut usize,
-        description: &str,
-    ) -> AiResult<()> {
+    fn increment(counter: &mut usize, description: &str) -> AiResult<()> {
         *counter = counter.checked_add(1).ok_or_else(|| {
             deduction_error(
                 AiErrorKind::ResourceExhausted,
-                format!(
-                    "deduction validation counter overflow: {description}"
-                ),
+                format!("deduction validation counter overflow: {description}"),
             )
         })?;
 
@@ -1377,24 +1245,15 @@ impl DeductionValidationReport {
     }
 
     fn record_expression_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.expression_references,
-            "expression references",
-        )
+        Self::increment(&mut self.expression_references, "expression references")
     }
 
     fn record_type_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.type_references,
-            "type references",
-        )
+        Self::increment(&mut self.type_references, "type references")
     }
 
     fn record_statement_reference(&mut self) -> AiResult<()> {
-        Self::increment(
-            &mut self.statement_references,
-            "statement references",
-        )
+        Self::increment(&mut self.statement_references, "statement references")
     }
 }
 
@@ -1478,11 +1337,7 @@ fn validate_arguments<R: DeductionNodeResolver>(
     report: &mut DeductionValidationReport,
 ) -> AiResult<()> {
     for argument in arguments.as_slice() {
-        validate_expression(
-            resolver,
-            argument.expression(),
-            report,
-        )?;
+        validate_expression(resolver, argument.expression(), report)?;
     }
 
     Ok(())
@@ -1498,9 +1353,7 @@ fn validate_payload<R: DeductionNodeResolver>(
             validate_expression(resolver, *expression, report)
         }
 
-        DeductionPayload::Arguments(arguments) => {
-            validate_arguments(resolver, arguments, report)
-        }
+        DeductionPayload::Arguments(arguments) => validate_arguments(resolver, arguments, report),
     }
 }
 
@@ -1558,12 +1411,7 @@ fn validate_directive_payload<R: DeductionNodeResolver>(
         }
 
         DeductionDirectivePayload::Region(members) => {
-            validate_members(
-                resolver,
-                members,
-                registered,
-                report,
-            )
+            validate_members(resolver, members, registered, report)
         }
     }
 }
@@ -1612,44 +1460,26 @@ fn validate_members<R: DeductionNodeResolver>(
             }
 
             DeductionMember::Rule(rule) => {
-                validate_expression(
-                    resolver,
-                    rule.expression(),
-                    report,
-                )?;
+                validate_expression(resolver, rule.expression(), report)?;
             }
 
             DeductionMember::Derivation(derivation) => {
-                validate_expression(
-                    resolver,
-                    derivation.expression(),
-                    report,
-                )?;
+                validate_expression(resolver, derivation.expression(), report)?;
             }
 
-            DeductionMember::Explanation(payload)
-            | DeductionMember::Provenance(payload) => {
+            DeductionMember::Explanation(payload) | DeductionMember::Provenance(payload) => {
                 validate_payload(resolver, payload, report)?;
             }
 
             DeductionMember::Metadata(metadata) => {
                 if let Some(payload) = metadata.payload() {
-                    validate_metadata_payload(
-                        resolver,
-                        payload,
-                        report,
-                    )?;
+                    validate_metadata_payload(resolver, payload, report)?;
                 }
             }
 
             DeductionMember::Directive(directive) => {
                 if let Some(payload) = directive.payload() {
-                    validate_directive_payload(
-                        resolver,
-                        payload,
-                        registered,
-                        report,
-                    )?;
+                    validate_directive_payload(resolver, payload, registered, report)?;
                 }
             }
 
@@ -1657,9 +1487,7 @@ fn validate_members<R: DeductionNodeResolver>(
                 let expression = match obligation {
                     DeductionProofObligation::Prove(expression)
                     | DeductionProofObligation::Verify(expression)
-                    | DeductionProofObligation::Validate(expression) => {
-                        *expression
-                    }
+                    | DeductionProofObligation::Validate(expression) => *expression,
                 };
 
                 validate_expression(resolver, expression, report)?;
@@ -1789,10 +1617,7 @@ mod tests {
     fn program_accepts_distinct_constructs() {
         let mut program = DeductionProgram::new();
 
-        let invocation = DeductionInvocation::new(
-            construct(1),
-            DeductionArguments::default(),
-        );
+        let invocation = DeductionInvocation::new(construct(1), DeductionArguments::default());
 
         let statement = DeductionStatement::new(
             construct(2),
@@ -1809,10 +1634,7 @@ mod tests {
     fn program_rejects_duplicate_source_constructs() {
         let mut program = DeductionProgram::new();
 
-        let first = DeductionInvocation::new(
-            construct(1),
-            DeductionArguments::default(),
-        );
+        let first = DeductionInvocation::new(construct(1), DeductionArguments::default());
 
         let second = DeductionStatement::new(
             construct(1),
@@ -1825,17 +1647,13 @@ mod tests {
 
     #[test]
     fn validates_invocation_expression_references() {
-        let resolver = TestResolver::new()
-            .with_construct(1)
-            .with_expression(2);
+        let resolver = TestResolver::new().with_construct(1).with_expression(2);
 
         let mut program = DeductionProgram::new();
 
         let invocation = DeductionInvocation::new(
             construct(1),
-            DeductionArguments::new(vec![
-                DeductionArgument::positional(expression(2)),
-            ]),
+            DeductionArguments::new(vec![DeductionArgument::positional(expression(2))]),
         );
 
         program.add_invocation(invocation).expect("add");
@@ -1848,16 +1666,13 @@ mod tests {
 
     #[test]
     fn rejects_expression_reference_to_non_expression_node() {
-        let resolver = TestResolver::new()
-            .with_construct(1);
+        let resolver = TestResolver::new().with_construct(1);
 
         let mut program = DeductionProgram::new();
 
         let invocation = DeductionInvocation::new(
             construct(1),
-            DeductionArguments::new(vec![
-                DeductionArgument::positional(expression(2)),
-            ]),
+            DeductionArguments::new(vec![DeductionArgument::positional(expression(2))]),
         );
 
         program.add_invocation(invocation).expect("add");
@@ -1872,16 +1687,10 @@ mod tests {
             .with_expression(2)
             .with_expression(3);
 
-        let direct = DirectDerivation::new(
-            expression(2),
-            vec![expression(3)],
-            Vec::new(),
-        );
+        let direct = DirectDerivation::new(expression(2), vec![expression(3)], Vec::new());
 
-        let statement = DeductionStatement::new(
-            construct(1),
-            DeductionStatementPayload::Direct(direct),
-        );
+        let statement =
+            DeductionStatement::new(construct(1), DeductionStatementPayload::Direct(direct));
 
         let mut program = DeductionProgram::new();
         program.add_statement(statement).expect("add");
@@ -1894,20 +1703,12 @@ mod tests {
 
     #[test]
     fn direct_derivation_requires_a_premise() {
-        let resolver = TestResolver::new()
-            .with_construct(1)
-            .with_expression(2);
+        let resolver = TestResolver::new().with_construct(1).with_expression(2);
 
-        let direct = DirectDerivation::new(
-            expression(2),
-            Vec::new(),
-            Vec::new(),
-        );
+        let direct = DirectDerivation::new(expression(2), Vec::new(), Vec::new());
 
-        let statement = DeductionStatement::new(
-            construct(1),
-            DeductionStatementPayload::Direct(direct),
-        );
+        let statement =
+            DeductionStatement::new(construct(1), DeductionStatementPayload::Direct(direct));
 
         let mut program = DeductionProgram::new();
         program.add_statement(statement).expect("add");
@@ -1922,15 +1723,13 @@ mod tests {
             .with_expression(2)
             .with_expression(3);
 
-        let nested = DeductionMember::Directive(
-            DeductionDirective::new(
-                DeductionName::new("custom").expect("name"),
-                Some(DeductionDirectivePayload::Region(vec![
-                    DeductionMember::Assumption(expression(2)),
-                    DeductionMember::Conclusion(expression(3)),
-                ])),
-            ),
-        );
+        let nested = DeductionMember::Directive(DeductionDirective::new(
+            DeductionName::new("custom").expect("name"),
+            Some(DeductionDirectivePayload::Region(vec![
+                DeductionMember::Assumption(expression(2)),
+                DeductionMember::Conclusion(expression(3)),
+            ])),
+        ));
 
         let statement = DeductionStatement::new(
             construct(1),
@@ -1946,9 +1745,7 @@ mod tests {
 
     #[test]
     fn validates_type_references_in_declarations() {
-        let resolver = TestResolver::new()
-            .with_construct(1)
-            .with_type(2);
+        let resolver = TestResolver::new().with_construct(1).with_type(2);
 
         let declaration = DeductionDeclaration::new(
             construct(1),
@@ -1968,17 +1765,13 @@ mod tests {
 
     #[test]
     fn validates_ordinary_statement_references() {
-        let resolver = TestResolver::new()
-            .with_construct(1)
-            .with_statement(2);
+        let resolver = TestResolver::new().with_construct(1).with_statement(2);
 
         let statement = DeductionStatement::new(
             construct(1),
-            DeductionStatementPayload::Structured(vec![
-                DeductionMember::Statement(
-                    DeductionStatementRef::new(node(2)),
-                ),
-            ]),
+            DeductionStatementPayload::Structured(vec![DeductionMember::Statement(
+                DeductionStatementRef::new(node(2)),
+            )]),
         );
 
         let mut program = DeductionProgram::new();
@@ -1990,8 +1783,7 @@ mod tests {
 
     #[test]
     fn empty_structured_statement_is_structurally_valid() {
-        let resolver = TestResolver::new()
-            .with_construct(1);
+        let resolver = TestResolver::new().with_construct(1);
 
         let statement = DeductionStatement::new(
             construct(1),
@@ -2006,16 +1798,13 @@ mod tests {
 
     #[test]
     fn premise_clause_must_not_be_empty() {
-        let resolver = TestResolver::new()
-            .with_construct(1);
+        let resolver = TestResolver::new().with_construct(1);
 
         let statement = DeductionStatement::new(
             construct(1),
-            DeductionStatementPayload::Structured(vec![
-                DeductionMember::Premises(
-                    DeductionPremises::new(Vec::new()),
-                ),
-            ]),
+            DeductionStatementPayload::Structured(vec![DeductionMember::Premises(
+                DeductionPremises::new(Vec::new()),
+            )]),
         );
 
         let mut program = DeductionProgram::new();
@@ -2026,20 +1815,16 @@ mod tests {
 
     #[test]
     fn report_counters_are_deterministic() {
-        let resolver = TestResolver::new()
-            .with_construct(1)
-            .with_expression(2);
+        let resolver = TestResolver::new().with_construct(1).with_expression(2);
 
         let mut program = DeductionProgram::new();
 
-        program.add_invocation(
-            DeductionInvocation::new(
+        program
+            .add_invocation(DeductionInvocation::new(
                 construct(1),
-                DeductionArguments::new(vec![
-                    DeductionArgument::positional(expression(2)),
-                ]),
-            ),
-        ).expect("add");
+                DeductionArguments::new(vec![DeductionArgument::positional(expression(2))]),
+            ))
+            .expect("add");
 
         let first = program.validate(&resolver).expect("first");
         let second = program.validate(&resolver).expect("second");

@@ -9,7 +9,9 @@
 //!
 //! The IR describes:
 //!
-//!     WHAT computation means
+//! ```text
+//! WHAT computation means
+//! ```
 //!
 //! It does not decide:
 //!
@@ -162,12 +164,16 @@
 //!
 //! The authoritative logical/physical qubit identity implementation is:
 //!
-//!     quantum::ir::qubit
+//! ```text
+//! quantum::ir::qubit
+//! ```
 //!
 //! New code MUST use:
 //!
-//!     quantum::ir::qubit::QubitId
-//!     quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! quantum::ir::qubit::QubitId
+//! quantum::ir::qubit::PhysicalQubitId
+//! ```
 //!
 //! No second `QubitId` may be introduced by `core`, `quantum`, `model`,
 //! `resources`, compatibility, or any downstream subsystem.
@@ -179,9 +185,11 @@
 //!
 //! Historical users may still use root-level APIs such as:
 //!
-//!     quantum::ir::QubitId
-//!     quantum::ir::Gate
-//!     quantum::ir::QuantumCircuit
+//! ```text
+//! quantum::ir::QubitId
+//! quantum::ir::Gate
+//! quantum::ir::QuantumCircuit
+//! ```
 //!
 //! Those names are deliberately retained as explicit re-exports of canonical
 //! implementations.
@@ -216,7 +224,9 @@
 //!
 //! Canonical persistence is owned by:
 //!
-//!     quantum::ir::serialization
+//! ```text
+//! quantum::ir::serialization
+//! ```
 //!
 //! This module does not implement another serialization format.
 //!
@@ -224,7 +234,9 @@
 //!
 //! Canonical content hashing is exposed through:
 //!
-//!     quantum::ir::hashing
+//! ```text
+//! quantum::ir::hashing
+//! ```
 //!
 //! The historical `quantum::ir::hash` path is retained below as an explicit
 //! compatibility alias to the canonical hashing subsystem.
@@ -233,7 +245,9 @@
 //!
 //! Whole-IR validation is owned by:
 //!
-//!     quantum::ir::validation
+//! ```text
+//! quantum::ir::validation
+//! ```
 //!
 //! Root-level validation exports are deliberately not duplicated here.
 //!
@@ -244,11 +258,15 @@
 //!
 //! The universal structured program is represented by:
 //!
-//!     quantum::ir::program
+//! ```text
+//! quantum::ir::program
+//! ```
 //!
 //! while computational paradigms are represented under:
 //!
-//!     quantum::ir::model
+//! ```text
+//! quantum::ir::model
+//! ```
 //!
 //! This permits the IR to represent circuit, dynamic, analog, Hamiltonian,
 //! annealing, QUBO, fermionic, bosonic, continuous-variable,
@@ -259,7 +277,9 @@
 //!
 //! Pulse-level semantics are exposed under:
 //!
-//!     quantum::ir::pulse
+//! ```text
+//! quantum::ir::pulse
+//! ```
 //!
 //! They remain hardware-independent. Ports, frames, waveforms, capture,
 //! calibration and pulse operations describe semantic intent; target lowering
@@ -277,9 +297,11 @@
 //!
 //! Conceptually:
 //!
-//!     QuantumIrLimits = what this invocation permits
-//!     target capability = what this target provides
-//!     IR semantics = what the program means
+//! ```text
+//! QuantumIrLimits = what this invocation permits
+//! target capability = what this target provides
+//! IR semantics = what the program means
+//! ```
 //!
 //! These three concepts must remain separate.
 //!
@@ -364,6 +386,9 @@ pub mod metadata;
 /// Universal quantum computational-model taxonomy and implementations.
 pub mod model;
 
+/// Canonical IR operations and operation sequences.
+pub mod operation;
+
 /// Structured universal quantum-program representation.
 pub mod program;
 
@@ -385,6 +410,12 @@ pub mod resources;
 ///
 /// Scheduling algorithms remain outside the IR.
 pub mod scheduling;
+/// Canonical encoding and decoding of IR programs.
+pub mod serialization;
+/// Durations, instants, intervals and timing constraints.
+pub mod timing;
+/// Structural, typing, control-flow, resource and semantic validation.
+pub mod validation;
 
 // =============================================================================
 // Canonical module-path compatibility aliases
@@ -402,6 +433,27 @@ pub mod scheduling;
 // without creating duplicate implementations.
 //
 // The canonical implementations remain owned by their current subsystem.
+
+// -----------------------------------------------------------------------------
+// Core primitive aliases
+// -----------------------------------------------------------------------------
+
+/// Compatibility alias for `quantum::ir::core::errors`.
+pub use self::core::errors;
+/// Compatibility alias for `quantum::ir::core::identity`.
+pub use self::core::identity;
+/// Compatibility alias for `quantum::ir::core::limits`.
+pub use self::core::limits;
+/// Compatibility alias for `quantum::ir::core::parameter`.
+pub use self::core::parameter;
+
+/// Flat paths for the remaining core vocabulary, so that `ir::types`,
+/// `ir::value` and the rest name the one canonical module.
+pub use self::core::{attribute, extension, types, value, version};
+
+/// Flat paths for logical-to-physical qubit mapping, resource quantities and
+/// capability requirements.
+pub use self::resources::{capability, mapping, resource};
 
 // -----------------------------------------------------------------------------
 // Quantum semantic aliases
@@ -438,7 +490,7 @@ pub use quantum::waveform;
 /// Compatibility path for the canonical gate-oriented circuit model.
 ///
 /// The implementation is owned by `model::circuit`.
-pub use model::circuit as circuit;
+pub use model::circuit;
 
 // -----------------------------------------------------------------------------
 // Hashing compatibility alias
@@ -466,47 +518,23 @@ pub use hashing as hash;
 // -----------------------------------------------------------------------------
 
 pub use quantum::qubit::{
-    validate_qubits,
-    validate_unique_qubits,
-    PhysicalQubitId,
-    Qubit,
-    QubitError,
-    QubitId,
-    QubitRange,
-    QubitRangeError,
-    QubitRef,
-    QubitRegister,
-    QubitState,
+    validate_qubits, validate_unique_qubits, PhysicalQubitId, Qubit, QubitError, QubitId,
+    QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState,
 };
 
 // -----------------------------------------------------------------------------
 // Gate semantics
 // -----------------------------------------------------------------------------
 
-pub use quantum::gate::{
-    Gate,
-    GateError,
-    GateKind,
-    GateParameter,
-    GateResult,
-    OperandCount,
-};
+pub use quantum::gate::{Gate, GateError, GateKind, GateParameter, GateResult, OperandCount};
 
 // -----------------------------------------------------------------------------
 // Measurement semantics
 // -----------------------------------------------------------------------------
 
 pub use quantum::measurement::{
-    measure,
-    measure_x,
-    measure_y,
-    ClassicalBitId,
-    ClassicalRegister,
-    Measurement,
-    MeasurementBasis,
-    MeasurementError,
-    MeasurementGroup,
-    MeasurementMode,
+    measure, measure_x, measure_y, ClassicalBitId, Measurement, MeasurementBasis, MeasurementError,
+    MeasurementGroup, MeasurementMode,
 };
 
 // -----------------------------------------------------------------------------
@@ -514,18 +542,8 @@ pub use quantum::measurement::{
 // -----------------------------------------------------------------------------
 
 pub use core::identity::{
-    BlockId,
-    CircuitId,
-    IrVersion,
-    ModuleId,
-    NamespaceId,
-    OperationId,
-    ParameterId,
-    ProgramId,
-    RegionId,
-    ResourceId,
-    SymbolId,
-    ValueId,
+    BlockId, CircuitId, IrVersion, ModuleId, NamespaceId, OperationId, ParameterId, ProgramId,
+    RegionId, ResourceId, SymbolId, ValueId,
 };
 
 // -----------------------------------------------------------------------------
@@ -538,10 +556,7 @@ pub use core::parameter::Parameter;
 // Core limits
 // -----------------------------------------------------------------------------
 
-pub use core::limits::{
-    LimitsError,
-    QuantumIrLimits,
-};
+pub use core::limits::{LimitsError, QuantumIrLimits};
 
 // -----------------------------------------------------------------------------
 // Canonical IR errors
@@ -550,20 +565,13 @@ pub use core::limits::{
 // The error module is owned by core. Root-level aliases are kept narrow and
 // intentionally avoid importing every internal diagnostic type.
 
-pub use core::errors::{
-    IrError,
-    IrResult,
-};
+pub use core::errors::{IrError, IrResult};
 
 // -----------------------------------------------------------------------------
 // Canonical circuit model
 // -----------------------------------------------------------------------------
 
-pub use model::circuit::{
-    CircuitError,
-    CircuitMetadata,
-    QuantumCircuit,
-};
+pub use model::circuit::{CircuitError, CircuitMetadata, QuantumCircuit};
 
 // -----------------------------------------------------------------------------
 // Universal program model
@@ -585,12 +593,8 @@ pub use model::ModelKind;
 // subsystem. Specialized analysis remains under `quantum::ir::analysis`.
 
 pub use analysis::{
-    analyze,
-    analyze_with_limits,
-    basic_statistics,
-    basic_statistics_with_limits,
-    BasicCircuitStatistics,
-    CircuitStatistics,
+    analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+    BasicCircuitStatistics, CircuitStatistics,
 };
 
 // =============================================================================
@@ -612,51 +616,14 @@ pub use analysis::{
 /// hierarchy.
 pub mod prelude {
     pub use super::{
-        analyze,
-        analyze_with_limits,
-        basic_statistics,
-        basic_statistics_with_limits,
-        BasicCircuitStatistics,
-        CircuitError,
-        CircuitId,
-        CircuitMetadata,
-        CircuitStatistics,
-        ClassicalBitId,
-        ClassicalRegister,
-        Gate,
-        GateError,
-        GateKind,
-        GateParameter,
-        GateResult,
-        IrError,
-        IrResult,
-        IrVersion,
-        LimitsError,
-        Measurement,
-        MeasurementBasis,
-        MeasurementError,
-        MeasurementGroup,
-        MeasurementMode,
-        ModelKind,
-        OperandCount,
-        OperationId,
-        Parameter,
-        ParameterId,
-        PhysicalQubitId,
-        Qubit,
-        QubitError,
-        QubitId,
-        QubitRange,
-        QubitRangeError,
-        QubitRef,
-        QubitRegister,
-        QubitState,
-        QuantumCircuit,
-        QuantumIrLimits,
-        QuantumProgram,
-        RegionId,
-        SymbolId,
-        ValueId,
+        analyze, analyze_with_limits, basic_statistics, basic_statistics_with_limits,
+        BasicCircuitStatistics, CircuitError, CircuitId, CircuitMetadata, CircuitStatistics,
+        ClassicalBitId, Gate, GateError, GateKind, GateParameter, GateResult, IrError, IrResult,
+        IrVersion, LimitsError, Measurement, MeasurementBasis, MeasurementError, MeasurementGroup,
+        MeasurementMode, ModelKind, OperandCount, OperationId, Parameter, ParameterId,
+        PhysicalQubitId, QuantumCircuit, QuantumIrLimits, QuantumProgram, Qubit, QubitError,
+        QubitId, QubitRange, QubitRangeError, QubitRef, QubitRegister, QubitState, RegionId,
+        SymbolId, ValueId,
     };
 }
 
@@ -671,6 +638,10 @@ pub mod prelude {
 // refer to the canonical implementations.
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
@@ -728,23 +699,16 @@ mod tests {
 
     #[test]
     fn canonical_circuit_identity_is_preserved() {
-        fn accepts_canonical_circuit(
-            _: &crate::quantum::ir::model::circuit::QuantumCircuit,
-        ) {
-        }
+        fn accepts_canonical_circuit(_: &crate::quantum::ir::model::circuit::QuantumCircuit) {}
 
         let _ = accepts_canonical_circuit;
     }
 
     #[test]
     fn compatibility_circuit_path_is_the_same_type() {
-        fn accepts_canonical_circuit(
-            _: &crate::quantum::ir::model::circuit::QuantumCircuit,
-        ) {
-        }
+        fn accepts_canonical_circuit(_: &crate::quantum::ir::model::circuit::QuantumCircuit) {}
 
-        let _: fn(&crate::quantum::ir::circuit::QuantumCircuit) =
-            accepts_canonical_circuit;
+        let _: fn(&crate::quantum::ir::circuit::QuantumCircuit) = accepts_canonical_circuit;
     }
 
     #[test]
@@ -758,33 +722,34 @@ mod tests {
 
     #[test]
     fn root_parameter_is_the_canonical_parameter_type() {
-        fn accepts_canonical_parameter(
-            _: &crate::quantum::ir::core::parameter::Parameter,
-        ) {
-        }
+        fn accepts_canonical_parameter(_: &crate::quantum::ir::core::parameter::Parameter) {}
 
         let _ = accepts_canonical_parameter;
     }
 
     #[test]
     fn root_operation_identity_is_the_canonical_identity_type() {
-        fn accepts_canonical_operation_id(
-            _: crate::quantum::ir::core::identity::OperationId,
-        ) {
-        }
+        fn accepts_canonical_operation_id(_: crate::quantum::ir::core::identity::OperationId) {}
 
         let _ = accepts_canonical_operation_id;
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn no_machine_size_is_encoded_by_the_root_module() {
         // This test is deliberately structural rather than numerical.
         //
         // Qubit cardinality belongs to program/model/resource data and is
         // never encoded by this module as a machine-wide constant.
-        let _small = QubitId::new(0);
-        let _large = QubitId::new(usize::MAX);
+        let small = QubitId::new(0);
+        let large = QubitId::new(usize::MAX);
 
-        assert_ne!(_small, _large);
+        assert_ne!(small, large);
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::ir::core::parameter::{ParameterExpression, ParameterFunction};

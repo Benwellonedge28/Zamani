@@ -234,6 +234,10 @@ pub struct TargetProfileId(String);
 
 impl TargetProfileId {
     /// Creates a validated target profile identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] when `validate_identifier` fails.
     pub fn new(value: impl Into<String>) -> Result<Self, TargetProfileError> {
         let value = value.into();
 
@@ -246,16 +250,19 @@ impl TargetProfileId {
     ///
     /// Built-in profiles use this helper because their identifiers are compile-
     /// time constants and are already controlled by this module.
+    #[must_use]
     pub fn from_static(value: &'static str) -> Self {
         Self(value.to_owned())
     }
 
     /// Returns the stable identifier.
+    #[must_use]
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
     /// Consumes the identifier and returns its owned string.
+    #[must_use]
     pub fn into_string(self) -> String {
         self.0
     }
@@ -302,6 +309,7 @@ pub enum TargetFamily {
 
 impl TargetFamily {
     /// Stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GateModel => "gate_model",
@@ -317,6 +325,7 @@ impl TargetFamily {
 
     /// Returns true when the family fundamentally represents a gate-model
     /// circuit target.
+    #[must_use]
     pub const fn is_gate_model(self) -> bool {
         matches!(
             self,
@@ -326,13 +335,11 @@ impl TargetFamily {
 
     /// Returns true when a conventional logical gate circuit can be used as
     /// the primary optimization representation.
+    #[must_use]
     pub const fn supports_logical_gate_circuits(self) -> bool {
         matches!(
             self,
-            Self::GateModel
-                | Self::FaultTolerant
-                | Self::Simulation
-                | Self::MeasurementBased
+            Self::GateModel | Self::FaultTolerant | Self::Simulation | Self::MeasurementBased
         )
     }
 }
@@ -405,6 +412,7 @@ pub enum TargetModality {
 
 impl TargetModality {
     /// Stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::GenericGateModel => "generic_gate_model",
@@ -431,6 +439,7 @@ impl TargetModality {
 
     /// Returns true if the modality is normally constrained by a native gate
     /// set.
+    #[must_use]
     pub const fn is_gate_set_oriented(self) -> bool {
         matches!(
             self,
@@ -489,6 +498,7 @@ pub enum TargetOptimizationStrategy {
 
 impl TargetOptimizationStrategy {
     /// Stable textual identifier.
+    #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Logical => "logical",
@@ -563,6 +573,7 @@ pub struct GateCost {
 
 impl GateCost {
     /// Generic balanced logical cost model.
+    #[must_use]
     pub const fn balanced() -> Self {
         Self {
             single_qubit: 1.0,
@@ -583,6 +594,7 @@ impl GateCost {
     }
 
     /// Cost model emphasizing two-qubit operations.
+    #[must_use]
     pub const fn two_qubit_dominant() -> Self {
         Self {
             single_qubit: 1.0,
@@ -603,6 +615,7 @@ impl GateCost {
     }
 
     /// Cost model emphasizing circuit depth.
+    #[must_use]
     pub const fn depth_dominant() -> Self {
         Self {
             single_qubit: 1.0,
@@ -623,6 +636,7 @@ impl GateCost {
     }
 
     /// Cost model emphasizing fault-tolerant resources.
+    #[must_use]
     pub const fn fault_tolerant() -> Self {
         Self {
             single_qubit: 1.0,
@@ -643,6 +657,7 @@ impl GateCost {
     }
 
     /// Returns true if every cost component is finite and non-negative.
+    #[must_use]
     pub fn is_valid(self) -> bool {
         [
             self.single_qubit,
@@ -665,6 +680,10 @@ impl GateCost {
     }
 
     /// Validates the cost model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] in these cases: A cost model contains an invalid value.
     pub fn validate(self) -> Result<(), TargetProfileError> {
         if !self.is_valid() {
             return Err(TargetProfileError::InvalidCostModel);
@@ -689,6 +708,10 @@ impl Default for GateCost {
 ///
 /// This is capability metadata, not a hardware implementation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetCapabilities {
     /// Whether arbitrary parameterized rotations are accepted natively.
     pub arbitrary_rotations: bool,
@@ -738,6 +761,7 @@ pub struct TargetCapabilities {
 
 impl TargetCapabilities {
     /// Broad generic gate-model capabilities.
+    #[must_use]
     pub const fn generic() -> Self {
         Self {
             arbitrary_rotations: true,
@@ -759,6 +783,7 @@ impl TargetCapabilities {
     }
 
     /// Conservative superconducting-style capabilities.
+    #[must_use]
     pub const fn superconducting() -> Self {
         Self {
             arbitrary_rotations: true,
@@ -780,6 +805,7 @@ impl TargetCapabilities {
     }
 
     /// Trapped-ion style capabilities.
+    #[must_use]
     pub const fn trapped_ion() -> Self {
         Self {
             arbitrary_rotations: true,
@@ -801,6 +827,7 @@ impl TargetCapabilities {
     }
 
     /// Fault-tolerant logical capabilities.
+    #[must_use]
     pub const fn fault_tolerant() -> Self {
         Self {
             arbitrary_rotations: false,
@@ -822,6 +849,7 @@ impl TargetCapabilities {
     }
 
     /// Exact simulator capabilities.
+    #[must_use]
     pub const fn simulator() -> Self {
         Self {
             arbitrary_rotations: true,
@@ -852,6 +880,10 @@ impl TargetCapabilities {
 /// The policy is intentionally descriptive. Individual passes remain owned by
 /// the optimization pass framework.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetOptimizationPolicy {
     /// Primary strategy.
     pub strategy: TargetOptimizationStrategy,
@@ -905,6 +937,7 @@ pub struct TargetOptimizationPolicy {
 
 impl TargetOptimizationPolicy {
     /// Generic balanced policy.
+    #[must_use]
     pub const fn balanced() -> Self {
         Self {
             strategy: TargetOptimizationStrategy::Logical,
@@ -927,6 +960,7 @@ impl TargetOptimizationPolicy {
     }
 
     /// Superconducting-oriented policy.
+    #[must_use]
     pub const fn superconducting() -> Self {
         Self {
             strategy: TargetOptimizationStrategy::TwoQubitDominant,
@@ -949,6 +983,7 @@ impl TargetOptimizationPolicy {
     }
 
     /// Trapped-ion-oriented policy.
+    #[must_use]
     pub const fn trapped_ion() -> Self {
         Self {
             strategy: TargetOptimizationStrategy::NativeGate,
@@ -971,6 +1006,7 @@ impl TargetOptimizationPolicy {
     }
 
     /// Fault-tolerant policy.
+    #[must_use]
     pub const fn fault_tolerant() -> Self {
         Self {
             strategy: TargetOptimizationStrategy::FaultTolerant,
@@ -993,6 +1029,7 @@ impl TargetOptimizationPolicy {
     }
 
     /// Simulator-oriented policy.
+    #[must_use]
     pub const fn simulator() -> Self {
         Self {
             strategy: TargetOptimizationStrategy::Simulation,
@@ -1053,6 +1090,10 @@ pub struct NativeGateSet {
 
 impl NativeGateSet {
     /// Creates a custom native gate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] in these cases: A native gate set contains no gates; or when `validate_identifier` or `validate_gate_names` fails.
     pub fn custom(
         id: impl Into<String>,
         description: impl Into<String>,
@@ -1062,8 +1103,7 @@ impl NativeGateSet {
 
         validate_identifier("gate_set_id", &id)?;
 
-        let native_gates: Vec<String> =
-            native_gates.into_iter().map(Into::into).collect();
+        let native_gates: Vec<String> = native_gates.into_iter().map(Into::into).collect();
 
         if native_gates.is_empty() {
             return Err(TargetProfileError::EmptyGateSet);
@@ -1082,6 +1122,7 @@ impl NativeGateSet {
     }
 
     /// Adds an entangling gate to the gate-set metadata.
+    #[must_use]
     pub fn with_entangling_gate(mut self, gate: impl Into<String>) -> Self {
         let gate = gate.into();
 
@@ -1093,6 +1134,7 @@ impl NativeGateSet {
     }
 
     /// Adds a single-qubit gate to the gate-set metadata.
+    #[must_use]
     pub fn with_single_qubit_gate(mut self, gate: impl Into<String>) -> Self {
         let gate = gate.into();
 
@@ -1104,22 +1146,23 @@ impl NativeGateSet {
     }
 
     /// Marks two-qubit operations as directional.
-    pub fn with_directional_two_qubit_gates(
-        mut self,
-        directional: bool,
-    ) -> Self {
+    #[must_use]
+    pub const fn with_directional_two_qubit_gates(mut self, directional: bool) -> Self {
         self.directional_two_qubit_gates = directional;
         self
     }
 
     /// Returns true if a gate is in the native set.
+    #[must_use]
     pub fn contains(&self, gate: &str) -> bool {
-        self.native_gates
-            .iter()
-            .any(|candidate| candidate == gate)
+        self.native_gates.iter().any(|candidate| candidate == gate)
     }
 
     /// Validates this gate set.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] in these cases: A native gate set contains no gates; or when `validate_identifier` or `validate_gate_names` fails.
     pub fn validate(&self) -> Result<(), TargetProfileError> {
         validate_identifier("gate_set_id", &self.id)?;
 
@@ -1140,13 +1183,18 @@ impl NativeGateSet {
 // =============================================================================
 
 /// Creates a generic gate-model gate set.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn generic_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "generic",
         "Broad hardware-independent gate-model gate set.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz",
-            "phase", "cx", "cnot", "cz", "swap", "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "phase", "cx",
+            "cnot", "cz", "swap", "measure", "reset",
         ],
     )
     .expect("built-in generic gate set must be valid")
@@ -1167,6 +1215,11 @@ pub fn generic_gate_set() -> NativeGateSet {
 ///
 /// This is a policy profile, not a claim that every superconducting processor
 /// uses exactly these operations.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn superconducting_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "superconducting",
@@ -1181,6 +1234,11 @@ pub fn superconducting_gate_set() -> NativeGateSet {
 }
 
 /// Creates a trapped-ion-style gate set.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn trapped_ion_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "trapped_ion",
@@ -1196,6 +1254,11 @@ pub fn trapped_ion_gate_set() -> NativeGateSet {
 }
 
 /// Creates a neutral-atom-style gate set.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn neutral_atom_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "neutral_atom",
@@ -1210,13 +1273,17 @@ pub fn neutral_atom_gate_set() -> NativeGateSet {
 }
 
 /// Creates a fault-tolerant Clifford+T gate set.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn clifford_t_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "clifford_t",
         "Fault-tolerant logical Clifford+T basis.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "cx", "cz",
-            "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "cx", "cz", "measure", "reset",
         ],
     )
     .expect("built-in Clifford+T gate set must be valid")
@@ -1230,13 +1297,18 @@ pub fn clifford_t_gate_set() -> NativeGateSet {
 }
 
 /// Creates a simulator-friendly unrestricted gate set.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn simulator_gate_set() -> NativeGateSet {
     NativeGateSet::custom(
         "simulator",
         "Broad simulator gate set with arbitrary rotations.",
         [
-            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz",
-            "phase", "u", "cx", "cnot", "cz", "swap", "ccx", "measure", "reset",
+            "i", "x", "y", "z", "h", "s", "sdg", "t", "tdg", "rx", "ry", "rz", "phase", "u", "cx",
+            "cnot", "cz", "swap", "ccx", "measure", "reset",
         ],
     )
     .expect("built-in simulator gate set must be valid")
@@ -1248,7 +1320,8 @@ pub fn simulator_gate_set() -> NativeGateSet {
     .with_single_qubit_gate("rx")
     .with_single_qubit_gate("ry")
     .with_single_qubit_gate("rz")
-    .with_single_qubit_gate("u");
+    .with_single_qubit_gate("u")
+}
 
 // =============================================================================
 // Target profile
@@ -1263,6 +1336,10 @@ pub fn simulator_gate_set() -> NativeGateSet {
 /// no circuit, qubit mapping, topology object, backend connection, or runtime
 /// state.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct TargetProfile {
     /// Target-profile schema version.
     pub schema_version: u32,
@@ -1313,6 +1390,14 @@ pub struct TargetProfile {
 
 impl TargetProfile {
     /// Creates a fully specified custom target profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] when `validate` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn custom(
         id: TargetProfileId,
         family: TargetFamily,
@@ -1349,51 +1434,64 @@ impl TargetProfile {
     }
 
     /// Returns the stable profile identifier.
-    pub fn id(&self) -> &TargetProfileId {
+    #[must_use]
+    pub const fn id(&self) -> &TargetProfileId {
         &self.id
     }
 
     /// Returns the native gate set.
-    pub fn gate_set(&self) -> &NativeGateSet {
+    #[must_use]
+    pub const fn gate_set(&self) -> &NativeGateSet {
         &self.gate_set
     }
 
     /// Returns the target cost model.
+    #[must_use]
     pub const fn costs(&self) -> GateCost {
         self.costs
     }
 
     /// Returns target capabilities.
+    #[must_use]
     pub const fn capabilities(&self) -> TargetCapabilities {
         self.capabilities
     }
 
     /// Returns target optimization policy.
+    #[must_use]
     pub const fn optimization_policy(&self) -> TargetOptimizationPolicy {
         self.optimization
     }
 
     /// Returns whether a gate is natively supported.
+    #[must_use]
     pub fn supports_gate(&self, gate: &str) -> bool {
         self.gate_set.contains(gate)
     }
 
     /// Returns whether this target requires topology-aware routing.
+    #[must_use]
     pub const fn requires_routing(&self) -> bool {
         self.routing_sensitive
     }
 
     /// Returns whether target timing should be considered by later scheduling.
+    #[must_use]
     pub const fn requires_scheduling_information(&self) -> bool {
         self.scheduling_sensitive
     }
 
     /// Returns whether approximate transformations are allowed.
+    #[must_use]
     pub const fn allows_approximation(&self) -> bool {
         self.approximation_allowed
     }
 
     /// Validates the complete profile.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TargetProfileError`] in these cases: A target profile schema is not supported; A required textual field is empty; capability flags contradict one another; or when `validate_identifier` or `validate` fails.
     pub fn validate(&self) -> Result<(), TargetProfileError> {
         if self.schema_version != TARGET_PROFILE_SCHEMA_VERSION {
             return Err(TargetProfileError::UnsupportedSchemaVersion {
@@ -1404,9 +1502,7 @@ impl TargetProfile {
         validate_identifier("target_profile_id", self.id.as_str())?;
 
         if self.name.trim().is_empty() {
-            return Err(TargetProfileError::EmptyField {
-                field: "name",
-            });
+            return Err(TargetProfileError::EmptyField { field: "name" });
         }
 
         if self.description.trim().is_empty() {
@@ -1418,7 +1514,9 @@ impl TargetProfile {
         self.gate_set.validate()?;
         self.costs.validate()?;
 
-        if self.approximation_allowed
+        // The policy may ask for approximation that the target cannot do;
+        // construction quietly turns it off, so check the policy as well.
+        if (self.approximation_allowed || self.optimization.allow_approximation)
             && !self.capabilities.approximate_synthesis
         {
             return Err(TargetProfileError::InconsistentCapabilities {
@@ -1428,13 +1526,10 @@ impl TargetProfile {
             });
         }
 
-        if self.family == TargetFamily::FaultTolerant
-            && !self.capabilities.clifford_t
-        {
+        if self.family == TargetFamily::FaultTolerant && !self.capabilities.clifford_t {
             return Err(TargetProfileError::InconsistentCapabilities {
-                message:
-                    "fault-tolerant target profiles must advertise Clifford+T capability"
-                        .to_owned(),
+                message: "fault-tolerant target profiles must advertise Clifford+T capability"
+                    .to_owned(),
             });
         }
 
@@ -1455,10 +1550,9 @@ impl TargetProfile {
     /// compiler configuration layer.
     ///
     /// This keeps `config.rs` independent from target implementation details.
+    #[must_use]
     pub fn target_selection(&self) -> crate::quantum::optimization::config::TargetSelection {
-        crate::quantum::optimization::config::TargetSelection::Named(
-            self.id.as_str().to_owned(),
-        )
+        crate::quantum::optimization::config::TargetSelection::Named(self.id.as_str().to_owned())
     }
 }
 
@@ -1467,6 +1561,11 @@ impl TargetProfile {
 // =============================================================================
 
 /// Generic hardware-independent target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn generic() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("generic"),
@@ -1485,6 +1584,11 @@ pub fn generic() -> TargetProfile {
 /// Superconducting-oriented target profile.
 ///
 /// This is a target *class*, not a vendor-specific hardware definition.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn superconducting() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("superconducting"),
@@ -1501,6 +1605,11 @@ pub fn superconducting() -> TargetProfile {
 }
 
 /// Trapped-ion-oriented target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn trapped_ion() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("trapped_ion"),
@@ -1532,6 +1641,11 @@ pub fn trapped_ion() -> TargetProfile {
 }
 
 /// Neutral-atom-oriented target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn neutral_atom() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("neutral_atom"),
@@ -1563,6 +1677,11 @@ pub fn neutral_atom() -> TargetProfile {
 }
 
 /// Fault-tolerant logical target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn fault_tolerant() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("fault_tolerant"),
@@ -1579,6 +1698,11 @@ pub fn fault_tolerant() -> TargetProfile {
 }
 
 /// Topological logical target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn topological_logical() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("topological_logical"),
@@ -1610,6 +1734,11 @@ pub fn topological_logical() -> TargetProfile {
 }
 
 /// Stabilizer simulator target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn stabilizer_simulator() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("stabilizer_simulator"),
@@ -1620,7 +1749,9 @@ pub fn stabilizer_simulator() -> TargetProfile {
         NativeGateSet::custom(
             "stabilizer",
             "Clifford-oriented simulator gate set.",
-            ["i", "x", "y", "z", "h", "s", "sdg", "cx", "cnot", "cz", "swap", "measure", "reset"],
+            [
+                "i", "x", "y", "z", "h", "s", "sdg", "cx", "cnot", "cz", "swap", "measure", "reset",
+            ],
         )
         .expect("built-in stabilizer gate set must be valid")
         .with_entangling_gate("cx")
@@ -1674,6 +1805,11 @@ pub fn stabilizer_simulator() -> TargetProfile {
 }
 
 /// State-vector simulator target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn state_vector_simulator() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("state_vector_simulator"),
@@ -1705,6 +1841,11 @@ pub fn state_vector_simulator() -> TargetProfile {
 }
 
 /// Tensor-network simulator target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn tensor_network_simulator() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("tensor_network_simulator"),
@@ -1753,6 +1894,11 @@ pub fn tensor_network_simulator() -> TargetProfile {
 }
 
 /// Continuous-variable target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn continuous_variable() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("continuous_variable"),
@@ -1819,6 +1965,11 @@ pub fn continuous_variable() -> TargetProfile {
 }
 
 /// Measurement-based quantum-computing target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn measurement_based() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("measurement_based"),
@@ -1895,6 +2046,11 @@ pub fn measurement_based() -> TargetProfile {
 /// This profile is deliberately descriptive. It does not attempt to convert
 /// an analog Hamiltonian into pulses; that belongs to the appropriate
 /// frontend/backend/compiler subsystem.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn analog_hamiltonian() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("analog_hamiltonian"),
@@ -1965,6 +2121,11 @@ pub fn analog_hamiltonian() -> TargetProfile {
 }
 
 /// Quantum annealing / Ising-oriented target profile.
+#[must_use]
+#[allow(
+    clippy::missing_panics_doc,
+    reason = "the expect only guards an invariant established when the value was validated"
+)]
 pub fn annealing() -> TargetProfile {
     TargetProfile::custom(
         TargetProfileId::from_static("annealing"),
@@ -2042,6 +2203,7 @@ pub fn annealing() -> TargetProfile {
 ///
 /// This function returns identifiers rather than references to mutable global
 /// state. Every call is independent and deterministic.
+#[must_use]
 pub fn built_in_profile_ids() -> Vec<TargetProfileId> {
     vec![
         TargetProfileId::from_static("generic"),
@@ -2063,6 +2225,7 @@ pub fn built_in_profile_ids() -> Vec<TargetProfileId> {
 /// Returns a built-in target profile by stable identifier.
 ///
 /// No global registry is used. This function is deterministic and thread-safe.
+#[must_use]
 pub fn built_in(id: &str) -> Option<TargetProfile> {
     match id {
         "generic" => Some(generic()),
@@ -2087,21 +2250,23 @@ pub fn built_in(id: &str) -> Option<TargetProfile> {
 // =============================================================================
 
 /// Target profile suitable for general-purpose logical compilation.
+#[must_use]
 pub fn balanced() -> TargetProfile {
     generic()
 }
 
 /// Target profile emphasizing two-qubit reduction.
+#[must_use]
 pub fn minimum_two_qubit() -> TargetProfile {
     superconducting()
 }
 
 /// Target profile emphasizing circuit depth.
+#[must_use]
 pub fn minimum_depth() -> TargetProfile {
     let mut profile = generic();
 
-    profile.optimization =
-        TargetOptimizationPolicy::balanced();
+    profile.optimization = TargetOptimizationPolicy::balanced();
 
     profile.optimization = TargetOptimizationPolicy {
         strategy: TargetOptimizationStrategy::DepthDominant,
@@ -2128,6 +2293,7 @@ pub fn minimum_depth() -> TargetProfile {
 }
 
 /// Target profile emphasizing total operation count.
+#[must_use]
 pub fn minimum_gate_count() -> TargetProfile {
     let mut profile = generic();
 
@@ -2208,6 +2374,10 @@ pub enum TargetProfileError {
 }
 
 impl fmt::Display for TargetProfileError {
+    #[allow(
+        clippy::match_same_arms,
+        reason = "each arm names one case of the domain so the cases can be checked one by one"
+    )]
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier { field } => {
@@ -2231,9 +2401,7 @@ impl fmt::Display for TargetProfileError {
                 )
             }
 
-            Self::EmptyGateSet => {
-                formatter.write_str("target profile gate set must not be empty")
-            }
+            Self::EmptyGateSet => formatter.write_str("target profile gate set must not be empty"),
 
             Self::InvalidGateName { gate } => {
                 write!(
@@ -2243,9 +2411,7 @@ impl fmt::Display for TargetProfileError {
             }
 
             Self::InvalidCostModel => {
-                formatter.write_str(
-                    "target profile contains an invalid cost model",
-                )
+                formatter.write_str("target profile contains an invalid cost model")
             }
 
             Self::UnsupportedSchemaVersion { version } => {
@@ -2271,10 +2437,7 @@ impl std::error::Error for TargetProfileError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), TargetProfileError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), TargetProfileError> {
     if value.is_empty() {
         return Err(TargetProfileError::EmptyIdentifier { field });
     }
@@ -2283,8 +2446,7 @@ fn validate_identifier(
         if index == 0 {
             character.is_ascii_alphanumeric() || character == '_'
         } else {
-            character.is_ascii_alphanumeric()
-                || matches!(character, '_' | '-' | '.')
+            character.is_ascii_alphanumeric() || matches!(character, '_' | '-' | '.')
         }
     });
 
@@ -2298,23 +2460,14 @@ fn validate_identifier(
     Ok(())
 }
 
-fn validate_gate_names(
-    gates: &[String],
-) -> Result<(), TargetProfileError> {
+fn validate_gate_names(gates: &[String]) -> Result<(), TargetProfileError> {
     for gate in gates {
         if gate.trim().is_empty() {
-            return Err(TargetProfileError::InvalidGateName {
-                gate: gate.clone(),
-            });
+            return Err(TargetProfileError::InvalidGateName { gate: gate.clone() });
         }
 
-        if gate
-            .chars()
-            .any(|character| character.is_control())
-        {
-            return Err(TargetProfileError::InvalidGateName {
-                gate: gate.clone(),
-            });
+        if gate.chars().any(char::is_control) {
+            return Err(TargetProfileError::InvalidGateName { gate: gate.clone() });
         }
     }
 
@@ -2402,10 +2555,7 @@ mod tests {
             .validate()
             .expect("topological profile must validate");
 
-        assert_eq!(
-            profile.modality,
-            TargetModality::Topological
-        );
+        assert_eq!(profile.modality, TargetModality::Topological);
     }
 
     #[test]
@@ -2430,11 +2580,7 @@ mod tests {
     fn tensor_network_profile_prioritizes_two_qubit_operations() {
         let profile = tensor_network_simulator();
 
-        assert!(
-            profile
-                .optimization_policy()
-                .prioritize_two_qubit_reduction
-        );
+        assert!(profile.optimization_policy().prioritize_two_qubit_reduction);
     }
 
     #[test]
@@ -2458,46 +2604,31 @@ mod tests {
 
         assert!(profile.capabilities().mid_circuit_measurement);
         assert!(profile.capabilities().dynamic_classical_control);
-        assert!(
-            profile
-                .optimization_policy()
-                .prefer_semantic_verification
-        );
+        assert!(profile.optimization_policy().prefer_semantic_verification);
     }
 
     #[test]
     fn analog_profile_is_valid() {
         let profile = analog_hamiltonian();
 
-        profile
-            .validate()
-            .expect("analog profile must validate");
+        profile.validate().expect("analog profile must validate");
 
-        assert_eq!(
-            profile.family,
-            TargetFamily::Analog
-        );
+        assert_eq!(profile.family, TargetFamily::Analog);
     }
 
     #[test]
     fn annealing_profile_is_valid() {
         let profile = annealing();
 
-        profile
-            .validate()
-            .expect("annealing profile must validate");
+        profile.validate().expect("annealing profile must validate");
 
-        assert_eq!(
-            profile.family,
-            TargetFamily::Annealing
-        );
+        assert_eq!(profile.family, TargetFamily::Annealing);
     }
 
     #[test]
     fn all_builtin_profiles_validate() {
         for id in built_in_profile_ids() {
-            let profile = built_in(id.as_str())
-                .expect("built-in profile identifier must resolve");
+            let profile = built_in(id.as_str()).expect("built-in profile identifier must resolve");
 
             profile
                 .validate()
@@ -2517,9 +2648,7 @@ mod tests {
         let selection = profile.target_selection();
 
         match selection {
-            crate::quantum::optimization::config::TargetSelection::Named(
-                name,
-            ) => {
+            crate::quantum::optimization::config::TargetSelection::Named(name) => {
                 assert_eq!(name, "generic");
             }
             _ => panic!("target profile must resolve to a named selection"),
@@ -2538,8 +2667,7 @@ mod tests {
         .with_entangling_gate("my_2q");
 
         let profile = TargetProfile::custom(
-            TargetProfileId::new("my_target")
-                .expect("custom identifier must be valid"),
+            TargetProfileId::new("my_target").expect("custom identifier must be valid"),
             TargetFamily::Custom,
             TargetModality::Custom,
             "My Target",
@@ -2551,9 +2679,7 @@ mod tests {
         )
         .expect("custom target profile must be valid");
 
-        profile
-            .validate()
-            .expect("custom profile must validate");
+        profile.validate().expect("custom profile must validate");
 
         assert!(profile.supports_gate("my_1q"));
         assert!(profile.supports_gate("my_2q"));
@@ -2571,16 +2697,10 @@ mod tests {
 
     #[test]
     fn empty_gate_set_is_rejected() {
-        let result = NativeGateSet::custom(
-            "empty",
-            "Invalid gate set.",
-            std::iter::empty::<String>(),
-        );
+        let result =
+            NativeGateSet::custom("empty", "Invalid gate set.", std::iter::empty::<String>());
 
-        assert!(matches!(
-            result,
-            Err(TargetProfileError::EmptyGateSet)
-        ));
+        assert!(matches!(result, Err(TargetProfileError::EmptyGateSet)));
     }
 
     #[test]
@@ -2597,8 +2717,7 @@ mod tests {
     #[test]
     fn approximate_profile_requires_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_approx")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_approx").expect("identifier must be valid"),
             TargetFamily::GateModel,
             TargetModality::GenericGateModel,
             "Invalid Approximation Target",
@@ -2622,8 +2741,7 @@ mod tests {
     #[test]
     fn fault_tolerant_profile_requires_clifford_t_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_ft")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_ft").expect("identifier must be valid"),
             TargetFamily::FaultTolerant,
             TargetModality::LogicalQubit,
             "Invalid Fault-Tolerant Target",
@@ -2644,8 +2762,7 @@ mod tests {
     #[test]
     fn phase_polynomial_policy_requires_capability() {
         let result = TargetProfile::custom(
-            TargetProfileId::new("invalid_phase")
-                .expect("identifier must be valid"),
+            TargetProfileId::new("invalid_phase").expect("identifier must be valid"),
             TargetFamily::GateModel,
             TargetModality::GenericGateModel,
             "Invalid Phase Target",
@@ -2704,32 +2821,20 @@ mod tests {
             depth_profile.optimization.strategy
         );
 
-        assert!(
-            depth_profile
-                .optimization
-                .prioritize_depth
-        );
+        assert!(depth_profile.optimization.prioritize_depth);
     }
 
     #[test]
     fn minimum_gate_count_profile_is_gate_count_oriented() {
         let profile = minimum_gate_count();
 
-        assert!(
-            profile
-                .optimization
-                .prioritize_gate_count
-        );
+        assert!(profile.optimization.prioritize_gate_count);
     }
 
     #[test]
     fn minimum_two_qubit_profile_is_two_qubit_oriented() {
         let profile = minimum_two_qubit();
 
-        assert!(
-            profile
-                .optimization
-                .prioritize_two_qubit_reduction
-        );
+        assert!(profile.optimization.prioritize_two_qubit_reduction);
     }
 }

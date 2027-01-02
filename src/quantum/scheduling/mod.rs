@@ -248,7 +248,7 @@
 //! executable program
 //! +
 //! target information
-//! + 
+//! +
 //! timing model
 //! +
 //! resource model
@@ -796,12 +796,12 @@
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
-pub mod types;
-pub mod errors;
-pub mod limits;
 pub mod config;
 pub mod context;
+pub mod errors;
+pub mod limits;
 pub mod result;
+pub mod types;
 
 // -----------------------------------------------------------------------------
 // Scheduling IR
@@ -827,8 +827,8 @@ pub mod policies;
 // Planning and algorithms
 // -----------------------------------------------------------------------------
 
-pub mod planners;
 pub mod algorithms;
+pub mod planners;
 
 // -----------------------------------------------------------------------------
 // Schedule transformations and verification
@@ -847,9 +847,9 @@ pub mod optimization;
 // QEC, dynamic, and distributed scheduling
 // -----------------------------------------------------------------------------
 
-pub mod qec;
-pub mod dynamic;
 pub mod distributed;
+pub mod dynamic;
+pub mod qec;
 
 // -----------------------------------------------------------------------------
 // Explicit integration boundaries
@@ -861,8 +861,8 @@ pub mod adapters;
 // Persistence and observability
 // -----------------------------------------------------------------------------
 
-pub mod serialization;
 pub mod diagnostics;
+pub mod serialization;
 
 // -----------------------------------------------------------------------------
 // Extension mechanism

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -231,10 +230,7 @@ pub struct PreservationEvaluation {
 impl PreservationEvaluation {
     /// Construct a preservation evaluation.
     #[must_use]
-    pub fn new(
-        status: PreservationStatus,
-        detail: impl Into<String>,
-    ) -> Self {
+    pub fn new(status: PreservationStatus, detail: impl Into<String>) -> Self {
         Self {
             status,
             detail: detail.into(),
@@ -305,7 +301,7 @@ pub struct PreservationReport {
 }
 
 impl PreservationReport {
-    fn new(
+    const fn new(
         pass: PassIdentity,
         required: BTreeSet<PreservationGuarantee>,
         evidence: BTreeMap<PreservationGuarantee, PreservationEvidence>,
@@ -325,26 +321,19 @@ impl PreservationReport {
 
     /// Return all required preservation guarantees in deterministic order.
     #[must_use]
-    pub fn required_guarantees(
-        &self,
-    ) -> &BTreeSet<PreservationGuarantee> {
+    pub const fn required_guarantees(&self) -> &BTreeSet<PreservationGuarantee> {
         &self.required
     }
 
     /// Return all collected evidence in deterministic guarantee order.
     #[must_use]
-    pub fn evidence(
-        &self,
-    ) -> &BTreeMap<PreservationGuarantee, PreservationEvidence> {
+    pub const fn evidence(&self) -> &BTreeMap<PreservationGuarantee, PreservationEvidence> {
         &self.evidence
     }
 
     /// Return evidence for a particular guarantee, if present.
     #[must_use]
-    pub fn evidence_for(
-        &self,
-        guarantee: &PreservationGuarantee,
-    ) -> Option<&PreservationEvidence> {
+    pub fn evidence_for(&self, guarantee: &PreservationGuarantee) -> Option<&PreservationEvidence> {
         self.evidence.get(guarantee)
     }
 
@@ -367,9 +356,11 @@ impl PreservationReport {
     /// preserved returns `Preserved`.
     #[must_use]
     pub fn outcome(&self) -> PreservationOutcome {
-        if self.evidence.values().any(|evidence| {
-            evidence.status() == PreservationStatus::Violated
-        }) {
+        if self
+            .evidence
+            .values()
+            .any(|evidence| evidence.status() == PreservationStatus::Violated)
+        {
             return PreservationOutcome::Violated;
         }
 
@@ -377,9 +368,7 @@ impl PreservationReport {
             && self.required.iter().all(|guarantee| {
                 self.evidence
                     .get(guarantee)
-                    .is_some_and(|evidence| {
-                        evidence.status() == PreservationStatus::Preserved
-                    })
+                    .is_some_and(|evidence| evidence.status() == PreservationStatus::Preserved)
             });
 
         if all_preserved {
@@ -407,9 +396,7 @@ impl PreservationReport {
                 let violations = self
                     .evidence
                     .values()
-                    .filter(|evidence| {
-                        evidence.status() == PreservationStatus::Violated
-                    })
+                    .filter(|evidence| evidence.status() == PreservationStatus::Violated)
                     .map(|evidence| {
                         format!(
                             "{:?} by {}: {}",
@@ -436,14 +423,8 @@ impl PreservationReport {
                     .iter()
                     .filter_map(|guarantee| match self.evidence.get(guarantee) {
                         None => Some(format!("{guarantee:?}: no evidence")),
-                        Some(evidence)
-                            if evidence.status()
-                                == PreservationStatus::Inconclusive =>
-                        {
-                            Some(format!(
-                                "{guarantee:?}: {}",
-                                evidence.detail()
-                            ))
+                        Some(evidence) if evidence.status() == PreservationStatus::Inconclusive => {
+                            Some(format!("{guarantee:?}: {}", evidence.detail()))
                         }
                         Some(_) => None,
                     })
@@ -497,7 +478,7 @@ impl PreservationChecker {
         provider: &mut P,
     ) -> HdlirResult<PreservationReport>
     where
-        P: PreservationEvidenceProvider<I>,
+        P: PreservationEvidenceProvider<I> + ?Sized,
         G: IntoIterator<Item = PreservationGuarantee>,
     {
         contract.validate_declaration()?;
@@ -518,8 +499,7 @@ impl PreservationChecker {
         let mut evidence = BTreeMap::new();
 
         for guarantee in &required {
-            let evaluation =
-                provider.evaluate(contract, guarantee, before, after)?;
+            let evaluation = provider.evaluate(contract, guarantee, before, after)?;
 
             let record = PreservationEvidence::new(
                 guarantee.clone(),
@@ -549,9 +529,7 @@ impl PreservationChecker {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::hdl::hdlir::passes::contracts::{
-        PassContract, PassIdentity, PassVersion,
-    };
+    use crate::hdl::hdlir::passes::contracts::{PassContract, PassIdentity, PassVersion};
 
     struct TestProvider {
         key: ContractKey,
@@ -678,8 +656,7 @@ mod tests {
         .expect("empty declaration is structurally valid");
 
         let mut provider = provider(PreservationStatus::Preserved);
-        let result =
-            PreservationChecker.check(&contract, &1_u32, &1_u32, [], &mut provider);
+        let result = PreservationChecker.check(&contract, &1_u32, &1_u32, [], &mut provider);
 
         assert!(result.is_err());
     }

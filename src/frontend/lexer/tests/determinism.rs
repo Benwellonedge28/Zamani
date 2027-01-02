@@ -52,20 +52,11 @@
 //! semantics. No artificial hardware capacities are defined here.
 
 use crate::frontend::lexer::api::TokenSource;
-use crate::frontend::lexer::config::{
-    LexerConfig,
-    LexerLimits,
-    ResourceLimit,
-    TriviaPolicy,
-};
+use crate::frontend::lexer::config::{LexerConfig, LexerLimits, ResourceLimit, TriviaPolicy};
 use crate::frontend::lexer::cursor::CursorPosition;
 use crate::frontend::lexer::keyword_registry::KeywordRegistry;
 use crate::frontend::lexer::operator_registry::OperatorRegistry;
-use crate::frontend::lexer::scanner::{
-    Scanner,
-    ScannerError,
-    ScannerErrorKind,
-};
+use crate::frontend::lexer::scanner::{Scanner, ScannerError, ScannerErrorKind};
 use crate::frontend::lexer::token::TokenChannel;
 use crate::frontend::lexer::token_kind::TokenKind;
 
@@ -157,25 +148,20 @@ fn scan_with(
                                 tokens,
                                 kind: ScannerErrorKind::InternalInvariant,
                                 byte_range: extra.span().byte_range(),
-                                message: String::from(
-                                    "scanner emitted a token after explicit EOF",
-                                ),
+                                message: String::from("scanner emitted a token after explicit EOF"),
                             }
                         }
-                        Err(error) => failed_outcome(tokens, error),
+                        Err(error) => failed_outcome(tokens, &error),
                     };
                 }
             }
             Ok(None) => return ScanOutcome::Complete(tokens),
-            Err(error) => return failed_outcome(tokens, error),
+            Err(error) => return failed_outcome(tokens, &error),
         }
     }
 }
 
-fn failed_outcome(
-    tokens: Vec<TokenSnapshot>,
-    error: ScannerError,
-) -> ScanOutcome {
+fn failed_outcome(tokens: Vec<TokenSnapshot>, error: &ScannerError) -> ScanOutcome {
     ScanOutcome::Failed {
         tokens,
         kind: error.kind(),
@@ -231,9 +217,7 @@ fn string_and_character_literals_are_repeatable() {
 
 #[test]
 fn whitespace_and_comments_are_repeatable() {
-    assert_repeatable(
-        "alpha  \t beta\n// comment\n/* block comment */ gamma",
-    );
+    assert_repeatable("alpha  \t beta\n// comment\n/* block comment */ gamma");
 }
 
 #[test]
@@ -361,9 +345,7 @@ fn eof_has_a_zero_width_span_at_the_source_end() {
         }
     };
 
-    let eof = tokens
-        .last()
-        .expect("the configured default emits EOF");
+    let eof = tokens.last().expect("the configured default emits EOF");
 
     assert_eq!(eof.kind, TokenKind::Eof);
     assert!(eof.lexeme.is_empty());
@@ -379,12 +361,12 @@ fn skipped_trivia_does_not_change_the_spelling_of_remaining_tokens() {
 
     let plain_tokens = match plain {
         ScanOutcome::Complete(tokens) => tokens,
-        other => panic!("unexpected scan result: {other:?}"),
+        other @ ScanOutcome::Failed { .. } => panic!("unexpected scan result: {other:?}"),
     };
 
     let comment_tokens = match with_comments {
         ScanOutcome::Complete(tokens) => tokens,
-        other => panic!("unexpected scan result: {other:?}"),
+        other @ ScanOutcome::Failed { .. } => panic!("unexpected scan result: {other:?}"),
     };
 
     let plain_spellings: Vec<_> = plain_tokens
@@ -402,8 +384,7 @@ fn skipped_trivia_does_not_change_the_spelling_of_remaining_tokens() {
 
 #[test]
 fn preserved_trivia_is_repeatable() {
-    let config = LexerConfig::default()
-        .with_trivia_policy(TriviaPolicy::Preserve);
+    let config = LexerConfig::default().with_trivia_policy(TriviaPolicy::Preserve);
 
     let source = "alpha // note\nbeta /* detail */";
 
@@ -538,8 +519,7 @@ fn disallowed_initial_bom_failure_is_repeatable() {
 #[test]
 fn source_budget_failure_is_repeatable() {
     let mut limits = LexerLimits::unlimited();
-    limits.source_bytes =
-        ResourceLimit::at_most(3).expect("positive source budget");
+    limits.source_bytes = ResourceLimit::at_most(3).expect("positive source budget");
 
     let config = LexerConfig::default().with_limits(limits);
     let source = "alpha";
@@ -656,4 +636,46 @@ fn scanner_error_ranges_are_ordered_and_within_source_bounds() {
     assert!(end <= source.len());
     assert!(source.is_char_boundary(start));
     assert!(source.is_char_boundary(end));
+}
+
+#[test]
+fn an_apostrophe_before_a_name_starts_a_lifetime_not_a_character() {
+    let kinds = |source: &str| match scan_with(
+        source,
+        LexerConfig::default(),
+        KeywordRegistry::new(),
+        OperatorRegistry::new(),
+    ) {
+        ScanOutcome::Complete(tokens) => tokens
+            .into_iter()
+            .filter(|token| token.channel == TokenChannel::Default)
+            .map(|token| (token.kind, token.lexeme))
+            .collect::<Vec<_>>(),
+        ScanOutcome::Failed { message, .. } => panic!("{source:?} failed to scan: {message}"),
+    };
+
+    assert_eq!(
+        kinds("'a"),
+        vec![
+            (TokenKind::Apostrophe, "'".to_owned()),
+            (TokenKind::Identifier, "a".to_owned()),
+            (TokenKind::Eof, String::new()),
+        ]
+    );
+    assert_eq!(
+        kinds("'buffer"),
+        vec![
+            (TokenKind::Apostrophe, "'".to_owned()),
+            (TokenKind::Identifier, "buffer".to_owned()),
+            (TokenKind::Eof, String::new()),
+        ]
+    );
+    assert_eq!(
+        kinds("'a'")[0],
+        (TokenKind::CharacterLiteral, "'a'".to_owned())
+    );
+    assert_eq!(
+        kinds(r"'\n'")[0],
+        (TokenKind::CharacterLiteral, r"'\n'".to_owned())
+    );
 }

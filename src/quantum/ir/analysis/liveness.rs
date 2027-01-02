@@ -192,8 +192,8 @@
 //!
 //! The only logical-qubit identity used here is:
 //!
-//! ```rust
-//! crate::quantum::ir::qubit::QubitId
+//! ```text
+//! zamani_compiler::quantum::ir::qubit::QubitId
 //! ```
 //!
 //! This module intentionally does NOT use the historical `qubits` module.
@@ -202,13 +202,13 @@
 //!
 //! `analysis/mod.rs` should expose this module:
 //!
-//! ```rust
+//! ```text
 //! pub mod liveness;
 //! ```
 //!
 //! Optional convenient re-exports:
 //!
-//! ```rust
+//! ```text
 //! pub use liveness::{
 //!     LivenessAnalysis,
 //!     LivenessError,
@@ -425,6 +425,10 @@ pub struct LivenessInterval {
 }
 
 impl LivenessInterval {
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     fn new(
         qubit: QubitId,
         generation: usize,
@@ -435,11 +439,11 @@ impl LivenessInterval {
         end: OperationBoundary,
         reset_terminated: bool,
     ) -> Result<Self, LivenessError> {
-        let minimum_end = last_use.checked_add(1).ok_or(
-            LivenessError::ArithmeticOverflow {
+        let minimum_end = last_use
+            .checked_add(1)
+            .ok_or(LivenessError::ArithmeticOverflow {
                 calculation: "last-use operation boundary",
-            },
-        )?;
+            })?;
 
         if end <= first_use || end < minimum_end {
             return Err(LivenessError::InvalidInterval {
@@ -658,18 +662,20 @@ impl ActiveLifetime {
     ) -> Result<(), LivenessError> {
         self.last_use = operation;
 
-        self.use_count = self.use_count.checked_add(1).ok_or(
-            LivenessError::ArithmeticOverflow {
-                calculation: "logical-state use count",
-            },
-        )?;
+        self.use_count =
+            self.use_count
+                .checked_add(1)
+                .ok_or(LivenessError::ArithmeticOverflow {
+                    calculation: "logical-state use count",
+                })?;
 
         if measurement {
-            self.measurement_count = self.measurement_count.checked_add(1).ok_or(
-                LivenessError::ArithmeticOverflow {
-                    calculation: "logical-state measurement count",
-                },
-            )?;
+            self.measurement_count =
+                self.measurement_count
+                    .checked_add(1)
+                    .ok_or(LivenessError::ArithmeticOverflow {
+                        calculation: "logical-state measurement count",
+                    })?;
         }
 
         Ok(())
@@ -712,38 +718,48 @@ impl LivenessAnalysis {
     /// 6. computes peak live-state count.
     ///
     /// No array proportional to `circuit.num_qubits()` is allocated.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: checked arithmetic overflow occurred; A logical operand lies outside the circuit namespace; or when `record_use`, `build_qubit_ranges` or `calculate_peak_live_qubits` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
     pub fn analyze(circuit: &QuantumCircuit) -> Result<Self, LivenessError> {
         let declared_qubits = circuit.num_qubits();
         let operation_count = circuit.operations().len();
 
         let mut active: HashMap<QubitId, ActiveLifetime> = HashMap::new();
-        let mut generation_counts: HashMap<QubitId, usize> = HashMap::new();
+        let generation_counts: HashMap<QubitId, usize> = HashMap::new();
         let mut intervals = Vec::new();
         let mut used_qubits = BTreeSet::new();
 
         let mut reset_count = 0usize;
         let mut measurement_count = 0usize;
 
-        for (operation_index, operation) in circuit.operations().iter().enumerate() {
+        for (operation_index, operation) in circuit.operations().enumerate() {
             let qubits = operation.qubits();
 
             let is_reset = operation.is_reset();
             let is_measurement = operation.is_measurement();
 
             if is_reset {
-                reset_count = reset_count.checked_add(1).ok_or(
-                    LivenessError::ArithmeticOverflow {
-                        calculation: "reset count",
-                    },
-                )?;
+                reset_count =
+                    reset_count
+                        .checked_add(1)
+                        .ok_or(LivenessError::ArithmeticOverflow {
+                            calculation: "reset count",
+                        })?;
             }
 
             if is_measurement {
-                measurement_count = measurement_count.checked_add(1).ok_or(
-                    LivenessError::ArithmeticOverflow {
-                        calculation: "measurement count",
-                    },
-                )?;
+                measurement_count =
+                    measurement_count
+                        .checked_add(1)
+                        .ok_or(LivenessError::ArithmeticOverflow {
+                            calculation: "measurement count",
+                        })?;
             }
 
             // Validate every quantum operand against the canonical namespace.
@@ -758,7 +774,10 @@ impl LivenessAnalysis {
                     });
                 }
 
-                used_qubits.insert(qubit);
+                // A reset prepares a fresh state and is not itself a use.
+                if !is_reset {
+                    used_qubits.insert(qubit);
+                }
             }
 
             if is_reset {
@@ -790,26 +809,15 @@ impl LivenessAnalysis {
             // logical state. Measurement is intentionally just another use
             // for liveness purposes.
             for qubit in qubits {
-                match active.get_mut(&qubit) {
-                    Some(current) => {
-                        current.record_use(operation_index, is_measurement)?;
-                    }
+                if let Some(current) = active.get_mut(&qubit) {
+                    current.record_use(operation_index, is_measurement)?;
+                } else {
+                    let generation = generation_counts.get(&qubit).copied().unwrap_or(0);
 
-                    None => {
-                        let generation = generation_counts
-                            .get(&qubit)
-                            .copied()
-                            .unwrap_or(0);
-
-                        active.insert(
-                            qubit,
-                            ActiveLifetime::new(
-                                generation,
-                                operation_index,
-                                is_measurement,
-                            ),
-                        );
-                    }
+                    active.insert(
+                        qubit,
+                        ActiveLifetime::new(generation, operation_index, is_measurement),
+                    );
                 }
             }
 
@@ -850,10 +858,7 @@ impl LivenessAnalysis {
         let mut normalized = Vec::with_capacity(intervals.len());
 
         for interval in intervals {
-            let generation = next_generation
-                .get(&interval.qubit())
-                .copied()
-                .unwrap_or(0);
+            let generation = next_generation.get(&interval.qubit()).copied().unwrap_or(0);
 
             let normalized_interval = LivenessInterval::new(
                 interval.qubit(),
@@ -868,11 +873,11 @@ impl LivenessAnalysis {
 
             normalized.push(normalized_interval);
 
-            let next = generation.checked_add(1).ok_or(
-                LivenessError::ArithmeticOverflow {
+            let next = generation
+                .checked_add(1)
+                .ok_or(LivenessError::ArithmeticOverflow {
                     calculation: "logical-qubit generation",
-                },
-            )?;
+                })?;
 
             next_generation.insert(interval.qubit(), next);
         }
@@ -883,8 +888,7 @@ impl LivenessAnalysis {
 
         let qubit_ranges = build_qubit_ranges(&intervals)?;
 
-        let (peak_live_qubits, peak_live_boundary) =
-            calculate_peak_live_qubits(&intervals)?;
+        let (peak_live_qubits, peak_live_boundary) = calculate_peak_live_qubits(&intervals)?;
 
         Ok(Self {
             declared_qubits,
@@ -900,6 +904,10 @@ impl LivenessAnalysis {
     }
 
     /// Alias for [`Self::analyze`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when the arguments are invalid.
     pub fn new(circuit: &QuantumCircuit) -> Result<Self, LivenessError> {
         Self::analyze(circuit)
     }
@@ -938,7 +946,7 @@ impl LivenessAnalysis {
 
     /// Returns the number of distinct logical qubits actually referenced.
     #[must_use]
-    pub fn used_qubit_count(&self) -> usize {
+    pub const fn used_qubit_count(&self) -> usize {
         self.used_qubits.len()
     }
 
@@ -946,6 +954,10 @@ impl LivenessAnalysis {
     ///
     /// The calculation is checked rather than relying on an unchecked
     /// subtraction.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: checked arithmetic overflow occurred.
     pub fn unused_qubit_count(&self) -> Result<usize, LivenessError> {
         self.declared_qubits
             .checked_sub(self.used_qubit_count())
@@ -956,7 +968,7 @@ impl LivenessAnalysis {
 
     /// Returns the total number of logical-state lifetimes.
     #[must_use]
-    pub fn lifetime_count(&self) -> usize {
+    pub const fn lifetime_count(&self) -> usize {
         self.intervals.len()
     }
 
@@ -985,6 +997,10 @@ impl LivenessAnalysis {
     }
 
     /// Returns a compact deterministic summary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `unused_qubit_count` fails.
     pub fn summary(&self) -> Result<LivenessSummary, LivenessError> {
         Ok(LivenessSummary {
             declared_qubits: self.declared_qubits,
@@ -1013,13 +1029,8 @@ impl LivenessAnalysis {
 
     /// Returns one specific logical-state generation.
     #[must_use]
-    pub fn lifetime(
-        &self,
-        qubit: QubitId,
-        generation: usize,
-    ) -> Option<&LivenessInterval> {
-        self.lifetimes_for(qubit)
-            .get(generation)
+    pub fn lifetime(&self, qubit: QubitId, generation: usize) -> Option<&LivenessInterval> {
+        self.lifetimes_for(qubit).get(generation)
     }
 
     /// Returns the lifetime containing an operation index.
@@ -1049,6 +1060,10 @@ impl LivenessAnalysis {
     /// Returns whether a logical state is live at an operation boundary.
     ///
     /// This method validates the boundary before answering.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `validate_boundary` fails.
     pub fn is_live_at(
         &self,
         qubit: QubitId,
@@ -1056,9 +1071,7 @@ impl LivenessAnalysis {
     ) -> Result<bool, LivenessError> {
         self.validate_boundary(boundary)?;
 
-        Ok(self
-            .lifetime_at_boundary(qubit, boundary)
-            .is_some())
+        Ok(self.lifetime_at_boundary(qubit, boundary).is_some())
     }
 
     /// Returns whether a logical state is dead at a boundary.
@@ -1066,6 +1079,10 @@ impl LivenessAnalysis {
     /// A qubit that has a future lifetime but is currently dead is considered
     /// dead at that boundary. This does NOT mean a compiler may freely remap
     /// the logical qubit without considering future semantic constraints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `is_live_at` fails.
     pub fn is_dead_at(
         &self,
         qubit: QubitId,
@@ -1084,6 +1101,10 @@ impl LivenessAnalysis {
     /// boundary.
     ///
     /// This is stronger than `is_dead_at`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `validate_boundary` fails.
     pub fn has_no_future_lifetime(
         &self,
         qubit: QubitId,
@@ -1091,14 +1112,12 @@ impl LivenessAnalysis {
     ) -> Result<bool, LivenessError> {
         self.validate_boundary(boundary)?;
 
+        // Intervals are half-open, so a lifetime ending exactly at the
+        // boundary is already over there.
         Ok(self
             .lifetimes_for(qubit)
             .iter()
-            .all(|interval| interval.start() < boundary || interval.start() == boundary))
-            && self
-                .lifetimes_for(qubit)
-                .iter()
-                .all(|interval| interval.end() <= boundary || interval.start() <= boundary)
+            .all(|interval| interval.end() <= boundary))
     }
 
     /// Returns whether the qubit has completed its final lifetime by the
@@ -1106,6 +1125,14 @@ impl LivenessAnalysis {
     ///
     /// This is the strongest liveness-only signal available for reuse
     /// planning. It does not perform physical allocation or routing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `validate_boundary` fails.
+    #[allow(
+        clippy::option_if_let_else,
+        reason = "the branches read more clearly as an if let"
+    )]
     pub fn final_lifetime_ended_at(
         &self,
         qubit: QubitId,
@@ -1124,6 +1151,10 @@ impl LivenessAnalysis {
     ///
     /// This is intentionally NOT named `can_allocate_physical_qubit`:
     /// physical allocation belongs to the routing/hardware layers.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] when `validate_boundary` or `is_live_at` fails.
     pub fn can_be_reused_at(
         &self,
         qubit: QubitId,
@@ -1139,9 +1170,7 @@ impl LivenessAnalysis {
     /// Returns `None` for an unused qubit.
     #[must_use]
     pub fn final_release_boundary(&self, qubit: QubitId) -> Option<OperationBoundary> {
-        self.lifetimes_for(qubit)
-            .last()
-            .map(LivenessInterval::end)
+        self.lifetimes_for(qubit).last().map(LivenessInterval::end)
     }
 
     /// Returns the first operation that starts the first lifetime.
@@ -1171,10 +1200,11 @@ impl LivenessAnalysis {
     }
 
     /// Validates an operation index against this analysis.
-    pub fn validate_operation(
-        &self,
-        operation: OperationIndex,
-    ) -> Result<(), LivenessError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: A requested operation index is outside the circuit.
+    pub const fn validate_operation(&self, operation: OperationIndex) -> Result<(), LivenessError> {
         if operation >= self.operation_count {
             return Err(LivenessError::OperationOutOfRange {
                 operation,
@@ -1186,7 +1216,11 @@ impl LivenessAnalysis {
     }
 
     /// Validates an operation boundary against this analysis.
-    pub fn validate_boundary(
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`LivenessError`] in these cases: an operation boundary was requested outside the valid range.
+    pub const fn validate_boundary(
         &self,
         boundary: OperationBoundary,
     ) -> Result<(), LivenessError> {
@@ -1240,6 +1274,10 @@ fn build_qubit_ranges(
     Ok(ranges)
 }
 
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
 fn calculate_peak_live_qubits(
     intervals: &[LivenessInterval],
 ) -> Result<(usize, OperationBoundary), LivenessError> {
@@ -1299,11 +1337,11 @@ fn calculate_peak_live_qubits(
     for event in events {
         match event.kind {
             EventKind::Start => {
-                live = live.checked_add(1).ok_or(
-                    LivenessError::ArithmeticOverflow {
+                live = live
+                    .checked_add(1)
+                    .ok_or(LivenessError::ArithmeticOverflow {
                         calculation: "simultaneously live logical states",
-                    },
-                )?;
+                    })?;
 
                 if live > peak {
                     peak = live;
@@ -1312,11 +1350,11 @@ fn calculate_peak_live_qubits(
             }
 
             EventKind::End => {
-                live = live.checked_sub(1).ok_or(
-                    LivenessError::ArithmeticOverflow {
+                live = live
+                    .checked_sub(1)
+                    .ok_or(LivenessError::ArithmeticOverflow {
                         calculation: "simultaneously live logical states",
-                    },
-                )?;
+                    })?;
             }
         }
     }
@@ -1332,9 +1370,11 @@ fn calculate_peak_live_qubits(
 ///
 /// This is the lightweight functional API for callers that do not need to
 /// name the analysis type explicitly.
-pub fn analyze_liveness(
-    circuit: &QuantumCircuit,
-) -> Result<LivenessAnalysis, LivenessError> {
+///
+/// # Errors
+///
+/// Returns a [`LivenessError`] when the analysis input is invalid.
+pub fn analyze_liveness(circuit: &QuantumCircuit) -> Result<LivenessAnalysis, LivenessError> {
     LivenessAnalysis::analyze(circuit)
 }
 
@@ -1354,17 +1394,12 @@ mod tests {
     }
 
     fn limits() -> QuantumIrLimits {
-        QuantumIrLimits::default()
+        QuantumIrLimits::default().with_max_qubits(2_000_000)
     }
 
     fn circuit(qubits: usize) -> QuantumCircuit {
-        QuantumCircuit::new(
-            CircuitId::new(1),
-            qubits,
-            0,
-            limits(),
-        )
-        .expect("test circuit must be constructible")
+        QuantumCircuit::try_new_with_limits(CircuitId::new(1), qubits, 0, limits())
+            .expect("test circuit must be constructible")
     }
 
     fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
@@ -1381,8 +1416,7 @@ mod tests {
     #[test]
     fn empty_circuit_has_no_lifetimes() {
         let circuit = circuit(8);
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.declared_qubits(), 8);
         assert_eq!(analysis.operation_count(), 0);
@@ -1395,8 +1429,7 @@ mod tests {
     #[test]
     fn unused_declared_qubits_are_not_materialized() {
         let circuit = circuit(1_000_000);
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.declared_qubits(), 1_000_000);
         assert_eq!(analysis.used_qubit_count(), 0);
@@ -1415,8 +1448,7 @@ mod tests {
             .append_gate(gate(GateKind::X, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.lifetime_count(), 1);
 
@@ -1434,28 +1466,29 @@ mod tests {
 
     #[test]
     fn measurement_does_not_end_lifetime() {
-        let mut circuit = circuit(1);
+        let mut circuit = QuantumCircuit::try_new_with_limits(CircuitId::new(1), 1, 1, limits())
+            .expect("test circuit must be constructible");
 
         circuit
             .append_gate(gate(GateKind::X, &[0]))
             .expect("gate insertion must succeed");
 
         circuit
-            .append_gate(gate(GateKind::Measure, &[0]))
+            .append_measurement(crate::quantum::ir::measurement::Measurement::new(
+                q(0),
+                crate::quantum::ir::classical::ClassicalBitId::new(0),
+            ))
             .expect("measurement insertion must succeed");
 
         circuit
             .append_gate(gate(GateKind::X, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.lifetime_count(), 1);
 
-        let lifetime = analysis
-            .lifetime(q(0), 0)
-            .expect("lifetime must exist");
+        let lifetime = analysis.lifetime(q(0), 0).expect("lifetime must exist");
 
         assert_eq!(lifetime.first_use(), 0);
         assert_eq!(lifetime.last_use(), 2);
@@ -1480,8 +1513,7 @@ mod tests {
             .append_gate(gate(GateKind::H, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.lifetime_count(), 2);
 
@@ -1510,8 +1542,7 @@ mod tests {
             .append_gate(gate(GateKind::Reset, &[0]))
             .expect("reset insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.lifetime_count(), 0);
         assert_eq!(analysis.reset_count(), 1);
@@ -1534,12 +1565,9 @@ mod tests {
             .append_gate(gate(GateKind::Reset, &[0]))
             .expect("reset insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        let lifetime = analysis
-            .lifetime(q(0), 0)
-            .expect("lifetime must exist");
+        let lifetime = analysis.lifetime(q(0), 0).expect("lifetime must exist");
 
         assert_eq!(lifetime.first_use(), 0);
         assert_eq!(lifetime.last_use(), 0);
@@ -1566,8 +1594,7 @@ mod tests {
             .append_gate(gate(GateKind::X, &[2]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.peak_live_qubits(), 3);
         assert_eq!(analysis.peak_live_boundary(), 2);
@@ -1589,8 +1616,7 @@ mod tests {
             .append_gate(gate(GateKind::X, &[1]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.peak_live_qubits(), 1);
     }
@@ -1607,13 +1633,9 @@ mod tests {
             .append_gate(gate(GateKind::X, &[7]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.used_qubits(),
-            &[q(2), q(5), q(7)]
-        );
+        assert_eq!(analysis.used_qubits(), &[q(2), q(5), q(7)]);
     }
 
     #[test]
@@ -1640,21 +1662,29 @@ mod tests {
             .append_gate(gate(GateKind::Z, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         assert_eq!(analysis.generation_count(q(0)), 3);
 
         assert_eq!(
-            analysis.lifetime(q(0), 0).expect("generation 0").generation(),
+            analysis
+                .lifetime(q(0), 0)
+                .expect("generation 0")
+                .generation(),
             0
         );
         assert_eq!(
-            analysis.lifetime(q(0), 1).expect("generation 1").generation(),
+            analysis
+                .lifetime(q(0), 1)
+                .expect("generation 1")
+                .generation(),
             1
         );
         assert_eq!(
-            analysis.lifetime(q(0), 2).expect("generation 2").generation(),
+            analysis
+                .lifetime(q(0), 2)
+                .expect("generation 2")
+                .generation(),
             2
         );
     }
@@ -1671,13 +1701,9 @@ mod tests {
             .append_gate(gate(GateKind::H, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert_eq!(
-            analysis.final_release_boundary(q(0)),
-            Some(2)
-        );
+        assert_eq!(analysis.final_release_boundary(q(0)), Some(2));
     }
 
     #[test]
@@ -1688,20 +1714,15 @@ mod tests {
             .append_gate(gate(GateKind::X, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert!(
-            analysis
-                .is_live_at(q(0), 0)
-                .expect("boundary must be valid")
-        );
+        assert!(analysis
+            .is_live_at(q(0), 0)
+            .expect("boundary must be valid"));
 
-        assert!(
-            !analysis
-                .is_live_at(q(0), 1)
-                .expect("boundary must be valid")
-        );
+        assert!(!analysis
+            .is_live_at(q(0), 1)
+            .expect("boundary must be valid"));
     }
 
     #[test]
@@ -1712,22 +1733,18 @@ mod tests {
             .append_gate(gate(GateKind::X, &[0]))
             .expect("gate insertion must succeed");
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
-        assert!(
-            !analysis
-                .is_live_at(q(1), 0)
-                .expect("boundary must be valid")
-        );
+        assert!(!analysis
+            .is_live_at(q(1), 0)
+            .expect("boundary must be valid"));
     }
 
     #[test]
     fn invalid_boundary_is_rejected() {
         let circuit = circuit(1);
 
-        let analysis = LivenessAnalysis::analyze(&circuit)
-            .expect("analysis must succeed");
+        let analysis = LivenessAnalysis::analyze(&circuit).expect("analysis must succeed");
 
         let result = analysis.is_live_at(q(0), 1);
 

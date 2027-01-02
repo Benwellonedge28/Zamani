@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -98,18 +97,9 @@
 use core::fmt;
 use std::error::Error;
 
-use crate::zuir::lowering::context::{
-    EntityKey,
-    EntityKind,
-    LoweringContext,
-    LoweringContextError,
-};
+use crate::zuir::lowering::context::{EntityKey, LoweringContext, LoweringContextError};
 use crate::zuir::lowering::legality::{
-    analyze_legality,
-    LegalityCandidate,
-    LegalityError,
-    LegalityReport,
-    LegalityStatus,
+    analyze_legality, LegalityCandidate, LegalityError, LegalityReport, LegalityStatus,
 };
 
 /// Result alias for the public lowering orchestration API.
@@ -139,7 +129,7 @@ impl<T> BackendOutput<T> {
     /// Destination categories are checked by [`lower_with`] before mappings
     /// are recorded.
     #[must_use]
-    pub fn new(artifact: T, destinations: Vec<EntityKey>) -> Self {
+    pub const fn new(artifact: T, destinations: Vec<EntityKey>) -> Self {
         Self {
             artifact,
             destinations,
@@ -175,6 +165,10 @@ pub trait LoweringBackend {
     /// The method must not report success while silently dropping required
     /// effects, ownership rules, resource constraints, numerical guarantees,
     /// ordering, concurrency semantics, quantum semantics, or HDL semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Self::Error` when lowering fails.
     fn lower(
         &mut self,
         source: &EntityKey,
@@ -210,7 +204,7 @@ pub struct LoweringOutcome<T> {
 impl<T> LoweringOutcome<T> {
     /// Return whether an artifact was successfully produced.
     #[must_use]
-    pub fn is_lowered(&self) -> bool {
+    pub const fn is_lowered(&self) -> bool {
         self.artifact.is_some()
     }
 
@@ -307,8 +301,7 @@ where
 {
     let source = candidate.source.clone();
 
-    let legality = analyze_legality(context, candidate)
-        .map_err(LoweringApiError::Legality)?;
+    let legality = analyze_legality(context, candidate).map_err(LoweringApiError::Legality)?;
 
     if !matches!(&legality.status, LegalityStatus::Legal) {
         return Ok(LoweringOutcome {
@@ -360,18 +353,16 @@ where
 /// This convenience function intentionally checks only the legality result.
 /// It does not imply target feasibility, backend success, or runtime success.
 #[must_use]
-pub fn permits_direct_lowering(report: &LegalityReport) -> bool {
+pub const fn permits_direct_lowering(report: &LegalityReport) -> bool {
     matches!(&report.status, LegalityStatus::Legal)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::zuir::lowering::context::EntityKind;
     use crate::zuir::lowering::context::LoweringPolicy;
-    use crate::zuir::lowering::legality::{
-        DestinationSemantics,
-        OperationSemantics,
-    };
+    use crate::zuir::lowering::legality::{DestinationSemantics, OperationSemantics};
     use std::collections::BTreeSet;
     use std::io;
 
@@ -444,12 +435,8 @@ mod tests {
             destinations: vec![destination.clone()],
         };
 
-        let outcome = lower_with(
-            &mut context,
-            legal_candidate(source.clone()),
-            &mut backend,
-        )
-        .expect("lowering succeeds");
+        let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+            .expect("lowering succeeds");
 
         assert!(backend.called);
         assert!(outcome.is_lowered());
@@ -506,11 +493,7 @@ mod tests {
             destinations: vec![wrong_destination],
         };
 
-        let result = lower_with(
-            &mut context,
-            legal_candidate(source.clone()),
-            &mut backend,
-        );
+        let result = lower_with(&mut context, legal_candidate(source.clone()), &mut backend);
 
         assert!(matches!(
             result,
@@ -533,21 +516,14 @@ mod tests {
             destinations: vec![
                 destination_b.clone(),
                 destination_a.clone(),
-                destination_b,
+                destination_b.clone(),
             ],
         };
 
-        let outcome = lower_with(
-            &mut context,
-            legal_candidate(source.clone()),
-            &mut backend,
-        )
-        .expect("lowering succeeds");
+        let outcome = lower_with(&mut context, legal_candidate(source.clone()), &mut backend)
+            .expect("lowering succeeds");
 
-        assert_eq!(
-            outcome.destinations,
-            vec![destination_a, destination_b]
-        );
+        assert_eq!(outcome.destinations, vec![destination_a, destination_b]);
         assert_eq!(
             context
                 .mapped_entities(&source)

@@ -496,15 +496,15 @@
 //! ```
 //!
 //! It already consumes the canonical core execution types rather than
-//! defining a separate execution contract. 
+//! defining a separate execution contract.
 //!
 //! The canonical core contract explicitly separates execution from circuit
 //! generation, compilation, routing, scheduling, statistics and provider
-//! communication. 
+//! communication.
 //!
 //! The execution timing implementation is also designed as a lower-level
 //! timing primitive and explicitly separates timing from throughput and
-//! benchmark mathematics. 
+//! benchmark mathematics.
 //!
 //! # Important repository correction
 //!
@@ -518,7 +518,7 @@
 //! Those files currently duplicate concepts already owned by
 //! `core::execution`. In particular, the response implementation imports
 //! request-local identity types, while the production orchestrator imports
-//! the canonical core types. 
+//! the canonical core types.
 //!
 //! Therefore this module deliberately does NOT make those duplicate modules
 //! part of the authoritative execution API.
@@ -674,6 +674,12 @@ pub mod sampler;
 /// This module records timing; it does not calculate performance metrics.
 pub mod timing;
 
+/// Production execution-request boundary for the quantum benchmarking.
+pub mod request;
+
+/// Production execution-response boundary for the quantum benchmarking.
+pub mod response;
+
 // =============================================================================
 // Canonical execution-contract re-exports
 // =============================================================================
@@ -684,26 +690,11 @@ pub mod timing;
 // semantic contract.
 
 pub use super::core::execution::{
-    BenchmarkExecutor,
-    CancellationToken,
-    ExecutionBackendId,
-    ExecutionCapabilities,
-    ExecutionError,
-    ExecutionGuard,
-    ExecutionMode,
-    ExecutionRequest,
-    ExecutionRequestId,
-    ExecutionRequirements,
-    ExecutionResponse,
-    ExecutionStatus,
-    ExecutionTimeout,
-    MeasurementMode,
-    ShotCount,
-    DEFAULT_EXECUTION_TIMEOUT,
-    DEFAULT_SHOTS,
-    EXECUTION_CONTRACT_VERSION,
-    EXECUTION_REQUEST_SCHEMA_VERSION,
-    EXECUTION_RESPONSE_SCHEMA_VERSION,
+    BenchmarkExecutor, CancellationToken, ExecutionBackendId, ExecutionCapabilities,
+    ExecutionError, ExecutionGuard, ExecutionMode, ExecutionRequest, ExecutionRequestId,
+    ExecutionRequirements, ExecutionResponse, ExecutionStatus, ExecutionTimeout, MeasurementMode,
+    ShotCount, DEFAULT_EXECUTION_TIMEOUT, DEFAULT_SHOTS, EXECUTION_CONTRACT_VERSION,
+    EXECUTION_REQUEST_SCHEMA_VERSION, EXECUTION_RESPONSE_SCHEMA_VERSION,
 };
 
 // =============================================================================
@@ -714,10 +705,7 @@ pub use super::core::execution::{
 // orchestration API directly under `benchmarking::execution`.
 
 pub use self::executor::{
-    ExecutionOrchestrator,
-    ExecutionOutcome,
-    ExecutionPolicy,
-    ExecutionReport,
+    ExecutionOrchestrator, ExecutionOutcome, ExecutionPolicy, ExecutionReport,
     EXECUTION_ORCHESTRATOR_VERSION,
 };
 
@@ -726,16 +714,9 @@ pub use self::executor::{
 // =============================================================================
 
 pub use self::cancellation::{
-    CancellationCapability,
-    CancellationCheckpoint,
-    CancellationController,
-    CancellationError,
-    CancellationObservation,
-    CancellationPolicy,
-    CancellationReason,
-    CancellationSource,
-    CancellationState,
-    CANCELLATION_API_VERSION,
+    CancellationCapability, CancellationCheckpoint, CancellationController, CancellationError,
+    CancellationObservation, CancellationPolicy, CancellationReason, CancellationSource,
+    CancellationState, CANCELLATION_API_VERSION,
 };
 
 // =============================================================================
@@ -746,14 +727,8 @@ pub use self::cancellation::{
 // adapters and test infrastructure without requiring the full orchestrator.
 
 pub use self::timing::{
-    ExecutionTiming as RecordedExecutionTiming,
-    PhaseTiming,
-    TimingHandle,
-    TimingPhase,
-    TimingRecorder,
-    TimingTimestamp,
-    TimingValue,
-    EXECUTION_TIMING_SCHEMA_VERSION,
+    ExecutionTiming as RecordedExecutionTiming, PhaseTiming, TimingAccumulator, TimingError,
+    TimingPhase, TimingRecorder, TimingTimestamp, TimingValue, EXECUTION_TIMING_SCHEMA_VERSION,
     TIMING_RECORDER_VERSION,
 };
 
@@ -783,6 +758,7 @@ pub struct ExecutionService {
 
 impl ExecutionService {
     /// Creates a production execution service.
+    #[must_use]
     pub const fn new() -> Self {
         Self {
             orchestrator: ExecutionOrchestrator::new(),
@@ -790,6 +766,7 @@ impl ExecutionService {
     }
 
     /// Returns the underlying stateless orchestrator.
+    #[must_use]
     pub const fn orchestrator(&self) -> &ExecutionOrchestrator {
         &self.orchestrator
     }
@@ -798,6 +775,10 @@ impl ExecutionService {
     ///
     /// The concrete executor remains responsible for actual simulator/runtime/
     /// hardware execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute<E>(
         &self,
         executor: &E,
@@ -810,6 +791,10 @@ impl ExecutionService {
     }
 
     /// Executes one request under an explicit execution policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExecutionError`] when the input violates this function's preconditions.
     pub fn execute_with_policy<E>(
         &self,
         executor: &E,
@@ -857,15 +842,9 @@ mod tests {
 
     #[test]
     fn execution_policy_has_no_implicit_retry_contract() {
-        assert_eq!(
-            ExecutionOrchestrator::default(),
-            ExecutionOrchestrator::new()
-        );
+        assert_eq!(ExecutionOrchestrator, ExecutionOrchestrator::new());
 
-        assert_eq!(
-            EXECUTION_ORCHESTRATOR_VERSION,
-            1
-        );
+        assert_eq!(EXECUTION_ORCHESTRATOR_VERSION, 1);
     }
 
     #[test]

@@ -128,13 +128,7 @@ use crate::zuir::ir::operation::ZuirOperation;
 /// Re-exported rather than reimplemented so all ZUIR consumers share
 /// one authoritative index representation.
 pub use crate::zuir::ir::use_def::{
-    DefinitionKind,
-    UseDefError,
-    UseDefIndex,
-    UseDefResult,
-    UseSite,
-    ValueDefinition,
-    ValueUse,
+    DefinitionKind, UseDefError, UseDefIndex, UseDefResult, UseSite, ValueDefinition, ValueUse,
 };
 
 /// Build a definition-use index from a collection of blocks and operations.
@@ -183,6 +177,10 @@ pub fn build_index(
 ///
 /// The canonical index rejects a value identity that already has a
 /// definition.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when registration conflicts with an existing entry.
 pub fn register_definition(
     index: &mut UseDefIndex,
     value: crate::zuir::ids::ValueId,
@@ -199,16 +197,21 @@ pub fn register_definition(
 ///
 /// The caller must ensure that the use site accurately represents the
 /// IR. Resolution is checked separately.
-pub fn register_use(
-    index: &mut UseDefIndex,
-    value_use: ValueUse,
-) -> UseDefResult<()> {
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when registration conflicts with an existing entry.
+pub fn register_use(index: &mut UseDefIndex, value_use: ValueUse) -> UseDefResult<()> {
     index.record_use(value_use)
 }
 
 /// Verify that the index's internal representation is consistent.
 ///
 /// This checks the index itself, not the complete IR's semantic validity.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when verification fails.
 pub fn verify_index(index: &UseDefIndex) -> UseDefResult<()> {
     index.verify_internal_consistency()
 }
@@ -217,6 +220,10 @@ pub fn verify_index(index: &UseDefIndex) -> UseDefResult<()> {
 ///
 /// Register all definitions in the intended scope before calling this
 /// function. This check does not establish SSA dominance.
+///
+/// # Errors
+///
+/// Returns an [`UseDefError`] when verification fails.
 pub fn verify_resolved(index: &UseDefIndex) -> UseDefResult<()> {
     index.verify_resolved()
 }
@@ -236,10 +243,7 @@ pub fn definition_of(
 /// `definition_of` and `verify_resolved` when distinguishing those cases
 /// matters.
 #[must_use]
-pub fn uses_of(
-    index: &UseDefIndex,
-    value: crate::zuir::ids::ValueId,
-) -> &[ValueUse] {
+pub fn uses_of(index: &UseDefIndex, value: crate::zuir::ids::ValueId) -> &[ValueUse] {
     index.uses_of(value)
 }
 
@@ -256,28 +260,14 @@ pub fn total_use_count(index: &UseDefIndex) -> Option<usize> {
 /// This checks the identities tracked by the canonical index. It does not
 /// establish that the operation is semantically valid.
 #[must_use]
-pub fn contains_operation(
-    index: &UseDefIndex,
-    operation: OperationId,
-) -> bool {
-    index
-        .operation_count()
-        .checked_sub(0)
-        .is_some()
-        && index
-            .operation_ids_for_analysis()
-            .contains(&operation)
+pub fn contains_operation(index: &UseDefIndex, operation: OperationId) -> bool {
+    index.contains_operation(operation)
 }
 
 /// Return whether a block identity is present in the indexed scope.
 ///
 /// This checks the identities tracked by the canonical index only.
 #[must_use]
-pub fn contains_block(
-    index: &UseDefIndex,
-    block: BlockId,
-) -> bool {
-    index
-        .block_ids_for_analysis()
-        .contains(&block)
+pub fn contains_block(index: &UseDefIndex, block: BlockId) -> bool {
+    index.contains_block(block)
 }

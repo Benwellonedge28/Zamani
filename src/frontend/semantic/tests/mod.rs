@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -47,7 +46,7 @@
 //! - The integration contract between the semantic root and its test suite.
 //! - Suite-wide safety, determinism, portability, and scalability principles.
 //!
-//! ## DOES_NOT_OWN
+//! ## `DOES_NOT_OWN`
 //!
 //! This module does not implement:
 //! - Semantic analysis or type checking.
@@ -237,42 +236,44 @@ mod api;
 // Name resolution and type-system contracts
 // =============================================================================
 
-mod symbols;
-mod types;
 mod generics;
 mod ownership;
+mod symbols;
+mod types;
 
 // =============================================================================
 // Cross-cutting semantic obligations
 // =============================================================================
 
-mod effects;
 mod capabilities;
-mod resources;
 mod contracts;
+mod effects;
+mod resources;
 
 // =============================================================================
 // Computational-domain conformance
 // =============================================================================
 
+mod ai_data;
 mod classical;
-mod quantum;
+mod distributed;
 mod hdl;
 mod hybrid;
-mod ai_data;
-mod distributed;
+mod quantum;
 
 // =============================================================================
 // Extension and diagnostic contracts
 // =============================================================================
 
-mod extensions;
 mod diagnostics;
+mod extensions;
 
 // =============================================================================
 // Determinism, incremental analysis, and migration compatibility
 // =============================================================================
 
-mod determinism;
-mod incremental;
 mod compatibility;
+mod determinism;
+mod fuzz;
+mod incremental;
+mod stress;

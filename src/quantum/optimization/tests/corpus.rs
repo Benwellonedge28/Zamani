@@ -57,7 +57,7 @@
 //! Every generated circuit uses:
 //!
 //! ```text
-//! crate::quantum::ir::QuantumCircuit
+//! GateCircuit
 //! crate::quantum::ir::Gate
 //! crate::quantum::ir::GateKind
 //! crate::quantum::ir::parameter::Parameter
@@ -258,7 +258,7 @@ use std::f64::consts::PI;
 use crate::quantum::ir::gate::{Gate, GateKind};
 use crate::quantum::ir::parameter::Parameter;
 use crate::quantum::ir::qubit::QubitId;
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 // ============================================================================
 // Corpus constants
@@ -384,10 +384,7 @@ impl CorpusKind {
 }
 
 impl std::fmt::Display for CorpusKind {
-    fn fmt(
-        &self,
-        formatter: &mut std::fmt::Formatter<'_>,
-    ) -> std::fmt::Result {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -420,12 +417,7 @@ pub struct CorpusSpec {
 impl CorpusSpec {
     /// Creates a corpus specification.
     #[must_use]
-    pub const fn new(
-        kind: CorpusKind,
-        qubits: usize,
-        operations: usize,
-        seed: u64,
-    ) -> Self {
+    pub const fn new(kind: CorpusKind, qubits: usize, operations: usize, seed: u64) -> Self {
         Self {
             kind,
             qubits,
@@ -475,26 +467,14 @@ impl CorpusSpec {
 
     /// Returns a copy with a different operation count.
     #[must_use]
-    pub const fn with_operations(
-        self,
-        operations: usize,
-    ) -> Self {
-        Self {
-            operations,
-            ..self
-        }
+    pub const fn with_operations(self, operations: usize) -> Self {
+        Self { operations, ..self }
     }
 
     /// Returns a copy with a different qubit count.
     #[must_use]
-    pub const fn with_qubits(
-        self,
-        qubits: usize,
-    ) -> Self {
-        Self {
-            qubits,
-            ..self
-        }
+    pub const fn with_qubits(self, qubits: usize) -> Self {
+        Self { qubits, ..self }
     }
 }
 
@@ -520,27 +500,24 @@ impl DeterministicGenerator {
 
     /// Returns the next deterministic 64-bit value.
     pub fn next_u64(&mut self) -> u64 {
-        self.state = self
-            .state
-            .wrapping_add(0x9E37_79B9_7F4A_7C15);
+        self.state = self.state.wrapping_add(0x9E37_79B9_7F4A_7C15);
 
         let mut value = self.state;
 
-        value = (value ^ (value >> 30))
-            .wrapping_mul(0xBF58_476D_1CE4_E5B9);
+        value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
 
-        value = (value ^ (value >> 27))
-            .wrapping_mul(0x94D0_49BB_1331_11EB);
+        value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
 
         value ^ (value >> 31)
     }
 
     /// Returns a deterministic index in `[0, upper)`.
     #[must_use]
-    pub fn index(
-        &mut self,
-        upper: usize,
-    ) -> usize {
+    #[allow(
+        clippy::cast_possible_truncation,
+        reason = "the value is bounded by the domain (qubit, shot, bin or index counts) before this cast"
+    )]
+    pub fn index(&mut self, upper: usize) -> usize {
         if upper == 0 {
             return 0;
         }
@@ -556,6 +533,10 @@ impl DeterministicGenerator {
 
     /// Returns a deterministic signed angle.
     #[must_use]
+    #[allow(
+        clippy::cast_precision_loss,
+        reason = "counts, sizes and indices here stay far below 2^52, so converting them to f64 is exact"
+    )]
     pub fn angle(&mut self) -> f64 {
         let bucket = self.index(17) as f64 - 8.0;
 
@@ -577,22 +558,14 @@ pub const fn q(index: usize) -> QubitId {
 
 /// Constructs a validated finite canonical parameter.
 pub fn parameter(value: f64) -> Parameter {
-    Parameter::constant(value)
-        .expect("corpus parameters must be finite")
+    Parameter::constant(value).expect("corpus parameters must be finite")
 }
 
 /// Constructs a canonical gate without parameters.
-pub fn gate(
-    kind: GateKind,
-    qubits: &[usize],
-) -> Gate {
+pub fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(q)
-            .collect(),
+        qubits.iter().copied().map(q).collect(),
         Vec::new(),
         None,
         None,
@@ -601,18 +574,10 @@ pub fn gate(
 }
 
 /// Constructs a canonical one-parameter gate.
-pub fn parameterized_gate(
-    kind: GateKind,
-    qubits: &[usize],
-    value: f64,
-) -> Gate {
+pub fn parameterized_gate(kind: GateKind, qubits: &[usize], value: f64) -> Gate {
     Gate::new(
         kind,
-        qubits
-            .iter()
-            .copied()
-            .map(q)
-            .collect(),
+        qubits.iter().copied().map(q).collect(),
         vec![parameter(value)],
         None,
         None,
@@ -631,16 +596,9 @@ pub fn reset(qubit: usize) -> Gate {
 }
 
 /// Constructs a validated canonical circuit.
-pub fn circuit(
-    num_qubits: usize,
-    operations: Vec<Gate>,
-) -> QuantumCircuit {
-    QuantumCircuit::from_operations(
-        num_qubits,
-        0,
-        operations,
-    )
-    .expect("corpus circuit must satisfy canonical Quantum IR invariants")
+pub fn circuit(num_qubits: usize, operations: Vec<Gate>) -> GateCircuit {
+    GateCircuit::from_operations(num_qubits, 0, operations)
+        .expect("corpus circuit must satisfy canonical Quantum IR invariants")
 }
 
 // ============================================================================
@@ -652,138 +610,68 @@ pub fn circuit(
 /// This is the primary public corpus API.
 ///
 /// All generated operations are canonical Quantum IR operations.
-pub fn generate(
-    specification: CorpusSpec,
-) -> QuantumCircuit {
+pub fn generate(specification: CorpusSpec) -> GateCircuit {
     let qubits = specification.qubits.max(MINIMUM_QUBIT_COUNT);
 
-    match specification.kind {
-        CorpusKind::Empty => {
-            generate_empty(qubits)
-        }
+    // A request for no operations yields an empty circuit of the requested
+    // width, whatever the family.
+    if specification.operations == 0 {
+        return generate_empty(qubits);
+    }
 
-        CorpusKind::Tiny => {
-            generate_tiny(qubits, specification.seed)
-        }
+    match specification.kind {
+        CorpusKind::Empty => generate_empty(qubits),
+
+        CorpusKind::Tiny => generate_tiny(qubits, specification.seed),
 
         CorpusKind::CancellationHeavy => {
-            generate_cancellation_heavy(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_cancellation_heavy(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::InverseHeavy => {
-            generate_inverse_heavy(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_inverse_heavy(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::RotationHeavy => {
-            generate_rotation_heavy(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_rotation_heavy(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::Clifford => {
-            generate_clifford(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_clifford(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::FaultTolerant => {
-            generate_fault_tolerant(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_fault_tolerant(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::TwoQubit => {
-            generate_two_qubit(
-                qubits.max(2),
-                specification.operations,
-                specification.seed,
-            )
+            generate_two_qubit(qubits.max(2), specification.operations, specification.seed)
         }
 
         CorpusKind::Independent => {
-            generate_independent(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_independent(qubits, specification.operations, specification.seed)
         }
 
-        CorpusKind::Deep => {
-            generate_deep(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
-        }
+        CorpusKind::Deep => generate_deep(qubits, specification.operations, specification.seed),
 
-        CorpusKind::Wide => {
-            generate_wide(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
-        }
+        CorpusKind::Wide => generate_wide(qubits, specification.operations, specification.seed),
 
         CorpusKind::BarrierSeparated => {
-            generate_barrier_separated(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_barrier_separated(qubits, specification.operations, specification.seed)
         }
 
         CorpusKind::ResetSeparated => {
-            generate_reset_separated(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_reset_separated(qubits, specification.operations, specification.seed)
         }
 
-        CorpusKind::Sparse => {
-            generate_sparse(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
-        }
+        CorpusKind::Sparse => generate_sparse(qubits, specification.operations, specification.seed),
 
-        CorpusKind::Mixed => {
-            generate_mixed(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
-        }
+        CorpusKind::Mixed => generate_mixed(qubits, specification.operations, specification.seed),
 
-        CorpusKind::Stress => {
-            generate_stress(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
-        }
+        CorpusKind::Stress => generate_stress(qubits, specification.operations, specification.seed),
 
         CorpusKind::Pathological => {
-            generate_pathological(
-                qubits,
-                specification.operations,
-                specification.seed,
-            )
+            generate_pathological(qubits, specification.operations, specification.seed)
         }
     }
 }
@@ -793,19 +681,14 @@ pub fn generate(
 // ============================================================================
 
 /// Generates an empty circuit.
-pub fn generate_empty(
-    qubits: usize,
-) -> QuantumCircuit {
+pub fn generate_empty(qubits: usize) -> GateCircuit {
     circuit(qubits, Vec::new())
 }
 
 /// Generates a tiny deterministic circuit.
 ///
 /// The workload deliberately contains several fundamental gate families.
-pub fn generate_tiny(
-    qubits: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_tiny(qubits: usize, seed: u64) -> GateCircuit {
     let available = qubits.max(1);
 
     let mut generator = DeterministicGenerator::new(seed);
@@ -830,17 +713,10 @@ pub fn generate_tiny(
     operations.push(gate(GateKind::X, &[q0]));
 
     if available > 1 {
-        operations.push(gate(
-            GateKind::CX,
-            &[q0, q1],
-        ));
+        operations.push(gate(GateKind::CX, &[q0, q1]));
     }
 
-    operations.push(parameterized_gate(
-        GateKind::RZ,
-        &[q0],
-        PI / 2.0,
-    ));
+    operations.push(parameterized_gate(GateKind::RZ, &[q0], PI / 2.0));
 
     circuit(available, operations)
 }
@@ -856,11 +732,7 @@ pub fn generate_tiny(
 /// ```text
 /// G G → I
 /// ```
-pub fn generate_cancellation_heavy(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_cancellation_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -890,11 +762,7 @@ pub fn generate_cancellation_heavy(
 ///
 /// The generated sequence contains both self-inverse and explicit inverse
 /// relationships.
-pub fn generate_inverse_heavy(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_inverse_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -908,10 +776,7 @@ pub fn generate_inverse_heavy(
                 gates.push(gate(GateKind::S, &[qubit]));
 
                 if gates.len() < operations {
-                    gates.push(gate(
-                        GateKind::Sdg,
-                        &[qubit],
-                    ));
+                    gates.push(gate(GateKind::Sdg, &[qubit]));
                 }
             }
 
@@ -919,10 +784,7 @@ pub fn generate_inverse_heavy(
                 gates.push(gate(GateKind::T, &[qubit]));
 
                 if gates.len() < operations {
-                    gates.push(gate(
-                        GateKind::Tdg,
-                        &[qubit],
-                    ));
+                    gates.push(gate(GateKind::Tdg, &[qubit]));
                 }
             }
 
@@ -968,11 +830,7 @@ pub fn generate_inverse_heavy(
 // ============================================================================
 
 /// Generates rotation-heavy workloads.
-pub fn generate_rotation_heavy(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_rotation_heavy(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -987,11 +845,7 @@ pub fn generate_rotation_heavy(
             _ => GateKind::RZ,
         };
 
-        gates.push(parameterized_gate(
-            kind,
-            &[qubit],
-            generator.angle(),
-        ));
+        gates.push(parameterized_gate(kind, &[qubit], generator.angle()));
     }
 
     circuit(count, gates)
@@ -1005,11 +859,7 @@ pub fn generate_rotation_heavy(
 ///
 /// This workload is useful for Clifford simplification, symplectic analysis,
 /// commutation analysis, cancellation, and synthesis tests.
-pub fn generate_clifford(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_clifford(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
     let mut generator = DeterministicGenerator::new(seed);
 
@@ -1021,55 +871,29 @@ pub fn generate_clifford(
         let choice = generator.index(7);
 
         match choice {
-            0 => gates.push(gate(
-                GateKind::H,
-                &[first],
-            )),
+            0 => gates.push(gate(GateKind::H, &[first])),
 
-            1 => gates.push(gate(
-                GateKind::S,
-                &[first],
-            )),
+            1 => gates.push(gate(GateKind::S, &[first])),
 
-            2 => gates.push(gate(
-                GateKind::Sdg,
-                &[first],
-            )),
+            2 => gates.push(gate(GateKind::Sdg, &[first])),
 
-            3 => gates.push(gate(
-                GateKind::X,
-                &[first],
-            )),
+            3 => gates.push(gate(GateKind::X, &[first])),
 
-            4 => gates.push(gate(
-                GateKind::Y,
-                &[first],
-            )),
+            4 => gates.push(gate(GateKind::Y, &[first])),
 
-            5 => gates.push(gate(
-                GateKind::Z,
-                &[first],
-            )),
+            5 => gates.push(gate(GateKind::Z, &[first])),
 
             _ if count > 1 => {
-                let mut second =
-                    generator.index(count);
+                let mut second = generator.index(count);
 
                 if first == second {
-                    second =
-                        (second + 1) % count;
+                    second = (second + 1) % count;
                 }
 
-                gates.push(gate(
-                    GateKind::CX,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CX, &[first, second]));
             }
 
-            _ => gates.push(gate(
-                GateKind::H,
-                &[first],
-            )),
+            _ => gates.push(gate(GateKind::H, &[first])),
         }
     }
 
@@ -1084,14 +908,9 @@ pub fn generate_clifford(
 ///
 /// The workload intentionally contains T/T† sequences of different lengths so
 /// fault-tolerant optimization can exercise T-count and phase simplification.
-pub fn generate_fault_tolerant(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_fault_tolerant(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
 
@@ -1099,61 +918,38 @@ pub fn generate_fault_tolerant(
         let qubit = generator.index(count);
 
         match generator.index(10) {
-            0 | 1 | 2 => {
-                gates.push(gate(
-                    GateKind::T,
-                    &[qubit],
-                ));
+            0..=2 => {
+                gates.push(gate(GateKind::T, &[qubit]));
             }
 
             3 | 4 => {
-                gates.push(gate(
-                    GateKind::Tdg,
-                    &[qubit],
-                ));
+                gates.push(gate(GateKind::Tdg, &[qubit]));
             }
 
             5 => {
-                gates.push(gate(
-                    GateKind::S,
-                    &[qubit],
-                ));
+                gates.push(gate(GateKind::S, &[qubit]));
             }
 
             6 => {
-                gates.push(gate(
-                    GateKind::Sdg,
-                    &[qubit],
-                ));
+                gates.push(gate(GateKind::Sdg, &[qubit]));
             }
 
             7 => {
-                gates.push(gate(
-                    GateKind::H,
-                    &[qubit],
-                ));
+                gates.push(gate(GateKind::H, &[qubit]));
             }
 
             8 if count > 1 => {
-                let mut second =
-                    generator.index(count);
+                let mut second = generator.index(count);
 
                 if second == qubit {
-                    second =
-                        (second + 1) % count;
+                    second = (second + 1) % count;
                 }
 
-                gates.push(gate(
-                    GateKind::CX,
-                    &[qubit, second],
-                ));
+                gates.push(gate(GateKind::CX, &[qubit, second]));
             }
 
             _ => {
-                gates.push(gate(
-                    GateKind::X,
-                    &[qubit],
-                ));
+                gates.push(gate(GateKind::X, &[qubit]));
             }
         }
     }
@@ -1169,14 +965,13 @@ pub fn generate_fault_tolerant(
 ///
 /// Two-qubit operations are deliberately emphasized because they are often a
 /// dominant hardware cost and therefore a critical optimization target.
-pub fn generate_two_qubit(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+pub fn generate_two_qubit(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(2);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
 
@@ -1191,31 +986,19 @@ pub fn generate_two_qubit(
 
         match generator.index(5) {
             0 | 1 => {
-                gates.push(gate(
-                    GateKind::CX,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CX, &[first, second]));
             }
 
             2 => {
-                gates.push(gate(
-                    GateKind::CZ,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CZ, &[first, second]));
             }
 
             3 => {
-                gates.push(gate(
-                    GateKind::SWAP,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::SWAP, &[first, second]));
             }
 
             _ => {
-                gates.push(gate(
-                    GateKind::CX,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CX, &[first, second]));
             }
         }
     }
@@ -1231,32 +1014,21 @@ pub fn generate_two_qubit(
 ///
 /// This workload is useful for testing parallelism, dependency analysis,
 /// commutation analysis, and width optimization.
-pub fn generate_independent(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_independent(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
 
     for index in 0..operations {
-        let qubit =
-            if count == 1 {
-                0
-            } else {
-                index % count
-            };
+        let qubit = if count == 1 { 0 } else { index % count };
 
-        let kind =
-            match generator.index(4) {
-                0 => GateKind::X,
-                1 => GateKind::Y,
-                2 => GateKind::Z,
-                _ => GateKind::H,
-            };
+        let kind = match generator.index(4) {
+            0 => GateKind::X,
+            1 => GateKind::Y,
+            2 => GateKind::Z,
+            _ => GateKind::H,
+        };
 
         gates.push(gate(kind, &[qubit]));
     }
@@ -1272,49 +1044,29 @@ pub fn generate_independent(
 ///
 /// Most operations touch the same logical qubit, creating a long dependency
 /// chain.
-pub fn generate_deep(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_deep(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let active = generator.index(count);
 
-    let mut gates =
-        Vec::with_capacity(operations);
+    let mut gates = Vec::with_capacity(operations);
 
     for _ in 0..operations {
         match generator.index(5) {
-            0 => gates.push(gate(
-                GateKind::H,
-                &[active],
-            )),
+            0 => gates.push(gate(GateKind::H, &[active])),
 
-            1 => gates.push(gate(
-                GateKind::X,
-                &[active],
-            )),
+            1 => gates.push(gate(GateKind::X, &[active])),
 
-            2 => gates.push(gate(
-                GateKind::Y,
-                &[active],
-            )),
+            2 => gates.push(gate(GateKind::Y, &[active])),
 
-            3 => gates.push(gate(
-                GateKind::Z,
-                &[active],
-            )),
+            3 => gates.push(gate(GateKind::Z, &[active])),
 
-            _ => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[active],
-                    generator.angle(),
-                ),
-            ),
+            _ => gates.push(parameterized_gate(
+                GateKind::RZ,
+                &[active],
+                generator.angle(),
+            )),
         }
     }
 
@@ -1327,29 +1079,23 @@ pub fn generate_deep(
 
 /// Generates a wide circuit with independent operations distributed across
 /// many logical qubits.
-pub fn generate_wide(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_wide(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let mut gates = Vec::with_capacity(operations);
 
     for index in 0..operations {
         let qubit = index % count;
 
-        let kind =
-            match generator.index(6) {
-                0 => GateKind::X,
-                1 => GateKind::Y,
-                2 => GateKind::Z,
-                3 => GateKind::H,
-                4 => GateKind::S,
-                _ => GateKind::Sdg,
-            };
+        let kind = match generator.index(6) {
+            0 => GateKind::X,
+            1 => GateKind::Y,
+            2 => GateKind::Z,
+            3 => GateKind::H,
+            4 => GateKind::S,
+            _ => GateKind::Sdg,
+        };
 
         gates.push(gate(kind, &[qubit]));
     }
@@ -1366,37 +1112,22 @@ pub fn generate_wide(
 /// The construction deliberately places potentially cancellable operations on
 /// opposite sides of barriers so passes that respect semantic boundaries can
 /// be tested.
-pub fn generate_barrier_separated(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_barrier_separated(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
-    let mut gates = Vec::with_capacity(
-        operations.saturating_add(4),
-    );
+    let mut gates = Vec::with_capacity(operations.saturating_add(4));
 
-    let first =
-        generator.index(count);
+    let first = generator.index(count);
 
-    gates.push(gate(
-        GateKind::X,
-        &[first],
-    ));
+    gates.push(gate(GateKind::X, &[first]));
 
-    gates.push(gate(
-        GateKind::X,
-        &[first],
-    ));
+    gates.push(gate(GateKind::X, &[first]));
 
-    gates.push(barrier(&[]));
+    gates.push(barrier(&(0..count).collect::<Vec<_>>()));
 
     for _ in 0..operations {
-        let qubit =
-            generator.index(count);
+        let qubit = generator.index(count);
 
         gates.push(gate(
             match generator.index(4) {
@@ -1409,17 +1140,11 @@ pub fn generate_barrier_separated(
         ));
     }
 
-    gates.push(barrier(&[]));
+    gates.push(barrier(&(0..count).collect::<Vec<_>>()));
 
-    gates.push(gate(
-        GateKind::X,
-        &[first],
-    ));
+    gates.push(gate(GateKind::X, &[first]));
 
-    gates.push(gate(
-        GateKind::X,
-        &[first],
-    ));
+    gates.push(gate(GateKind::X, &[first]));
 
     circuit(count, gates)
 }
@@ -1428,32 +1153,20 @@ pub fn generate_barrier_separated(
 ///
 /// Reset is treated as a semantic boundary rather than an ordinary unitary
 /// operation.
-pub fn generate_reset_separated(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_reset_separated(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
-    let active =
-        generator.index(count);
+    let active = generator.index(count);
 
-    let mut gates = Vec::with_capacity(
-        operations.saturating_add(3),
-    );
+    let mut gates = Vec::with_capacity(operations.saturating_add(3));
 
-    gates.push(gate(
-        GateKind::X,
-        &[active],
-    ));
+    gates.push(gate(GateKind::X, &[active]));
 
     gates.push(reset(active));
 
     for _ in 0..operations {
-        let qubit =
-            generator.index(count);
+        let qubit = generator.index(count);
 
         gates.push(gate(
             match generator.index(4) {
@@ -1468,10 +1181,7 @@ pub fn generate_reset_separated(
 
     gates.push(reset(active));
 
-    gates.push(gate(
-        GateKind::X,
-        &[active],
-    ));
+    gates.push(gate(GateKind::X, &[active]));
 
     circuit(count, gates)
 }
@@ -1486,14 +1196,13 @@ pub fn generate_reset_separated(
 /// workload intentionally concentrates operations on selected identifiers.
 /// This tests whether optimizers incorrectly assume dense operational use of
 /// every logical qubit.
-pub fn generate_sparse(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+#[allow(
+    clippy::branches_sharing_code,
+    reason = "the branches mirror each other for clarity"
+)]
+pub fn generate_sparse(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
     let mut active_qubits = Vec::new();
 
@@ -1508,23 +1217,18 @@ pub fn generate_sparse(
         }
     }
 
-    let mut gates =
-        Vec::with_capacity(operations);
+    let mut gates = Vec::with_capacity(operations);
 
     for _ in 0..operations {
-        let selected =
-            active_qubits[
-                generator.index(active_qubits.len())
-            ];
+        let selected = active_qubits[generator.index(active_qubits.len())];
 
-        let kind =
-            match generator.index(5) {
-                0 => GateKind::X,
-                1 => GateKind::H,
-                2 => GateKind::Z,
-                3 => GateKind::S,
-                _ => GateKind::Sdg,
-            };
+        let kind = match generator.index(5) {
+            0 => GateKind::X,
+            1 => GateKind::H,
+            2 => GateKind::Z,
+            3 => GateKind::S,
+            _ => GateKind::Sdg,
+        };
 
         gates.push(gate(kind, &[selected]));
     }
@@ -1538,106 +1242,61 @@ pub fn generate_sparse(
 
 /// Generates a heterogeneous workload representative of a general optimizer
 /// input.
-pub fn generate_mixed(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_mixed(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
-    let mut gates =
-        Vec::with_capacity(operations);
+    let mut gates = Vec::with_capacity(operations);
 
     for _ in 0..operations {
-        let first =
-            generator.index(count);
+        let first = generator.index(count);
 
         match generator.index(12) {
-            0 => gates.push(gate(
-                GateKind::H,
+            0 => gates.push(gate(GateKind::H, &[first])),
+
+            1 => gates.push(gate(GateKind::X, &[first])),
+
+            2 => gates.push(gate(GateKind::Y, &[first])),
+
+            3 => gates.push(gate(GateKind::Z, &[first])),
+
+            4 => gates.push(gate(GateKind::S, &[first])),
+
+            5 => gates.push(gate(GateKind::Sdg, &[first])),
+
+            6 => gates.push(gate(GateKind::T, &[first])),
+
+            7 => gates.push(gate(GateKind::Tdg, &[first])),
+
+            8 => gates.push(parameterized_gate(
+                GateKind::RX,
                 &[first],
+                generator.angle(),
             )),
 
-            1 => gates.push(gate(
-                GateKind::X,
+            9 => gates.push(parameterized_gate(
+                GateKind::RY,
                 &[first],
+                generator.angle(),
             )),
 
-            2 => gates.push(gate(
-                GateKind::Y,
+            10 => gates.push(parameterized_gate(
+                GateKind::RZ,
                 &[first],
+                generator.angle(),
             )),
-
-            3 => gates.push(gate(
-                GateKind::Z,
-                &[first],
-            )),
-
-            4 => gates.push(gate(
-                GateKind::S,
-                &[first],
-            )),
-
-            5 => gates.push(gate(
-                GateKind::Sdg,
-                &[first],
-            )),
-
-            6 => gates.push(gate(
-                GateKind::T,
-                &[first],
-            )),
-
-            7 => gates.push(gate(
-                GateKind::Tdg,
-                &[first],
-            )),
-
-            8 => gates.push(
-                parameterized_gate(
-                    GateKind::RX,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
-
-            9 => gates.push(
-                parameterized_gate(
-                    GateKind::RY,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
-
-            10 => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
 
             _ if count > 1 => {
-                let mut second =
-                    generator.index(count);
+                let mut second = generator.index(count);
 
                 if first == second {
-                    second =
-                        (second + 1) % count;
+                    second = (second + 1) % count;
                 }
 
-                gates.push(gate(
-                    GateKind::CX,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CX, &[first, second]));
             }
 
-            _ => gates.push(gate(
-                GateKind::H,
-                &[first],
-            )),
+            _ => gates.push(gate(GateKind::H, &[first])),
         }
     }
 
@@ -1652,146 +1311,82 @@ pub fn generate_mixed(
 ///
 /// The function deliberately uses only O(n) corpus construction memory and
 /// does not recursively build circuits.
-pub fn generate_stress(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+pub fn generate_stress(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
-    let mut gates =
-        Vec::with_capacity(operations);
+    let mut gates = Vec::with_capacity(operations);
 
     for index in 0..operations {
-        let first =
-            generator.index(count);
+        let first = generator.index(count);
 
-        let choice =
-            (index + generator.index(17)) % 17;
+        let choice = (index + generator.index(17)) % 17;
 
         match choice {
-            0 => gates.push(gate(
-                GateKind::H,
+            0 => gates.push(gate(GateKind::H, &[first])),
+
+            1 => gates.push(gate(GateKind::X, &[first])),
+
+            2 => gates.push(gate(GateKind::Y, &[first])),
+
+            3 => gates.push(gate(GateKind::Z, &[first])),
+
+            4 => gates.push(gate(GateKind::S, &[first])),
+
+            5 => gates.push(gate(GateKind::Sdg, &[first])),
+
+            6 => gates.push(gate(GateKind::T, &[first])),
+
+            7 => gates.push(gate(GateKind::Tdg, &[first])),
+
+            8 => gates.push(parameterized_gate(
+                GateKind::RX,
                 &[first],
+                generator.angle(),
             )),
 
-            1 => gates.push(gate(
-                GateKind::X,
+            9 => gates.push(parameterized_gate(
+                GateKind::RY,
                 &[first],
+                generator.angle(),
             )),
 
-            2 => gates.push(gate(
-                GateKind::Y,
+            10 => gates.push(parameterized_gate(
+                GateKind::RZ,
                 &[first],
+                generator.angle(),
             )),
-
-            3 => gates.push(gate(
-                GateKind::Z,
-                &[first],
-            )),
-
-            4 => gates.push(gate(
-                GateKind::S,
-                &[first],
-            )),
-
-            5 => gates.push(gate(
-                GateKind::Sdg,
-                &[first],
-            )),
-
-            6 => gates.push(gate(
-                GateKind::T,
-                &[first],
-            )),
-
-            7 => gates.push(gate(
-                GateKind::Tdg,
-                &[first],
-            )),
-
-            8 => gates.push(
-                parameterized_gate(
-                    GateKind::RX,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
-
-            9 => gates.push(
-                parameterized_gate(
-                    GateKind::RY,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
-
-            10 => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[first],
-                    generator.angle(),
-                ),
-            ),
 
             11 | 12 if count > 1 => {
-                let mut second =
-                    generator.index(count);
+                let mut second = generator.index(count);
 
                 if first == second {
-                    second =
-                        (second + 1) % count;
+                    second = (second + 1) % count;
                 }
 
-                gates.push(gate(
-                    GateKind::CX,
-                    &[first, second],
-                ));
+                gates.push(gate(GateKind::CX, &[first, second]));
             }
 
             13 => {
-                gates.push(gate(
-                    GateKind::X,
-                    &[first],
-                ));
+                gates.push(gate(GateKind::X, &[first]));
 
                 if gates.len() < operations {
-                    gates.push(gate(
-                        GateKind::X,
-                        &[first],
-                    ));
+                    gates.push(gate(GateKind::X, &[first]));
                 }
             }
 
             14 => {
-                gates.push(gate(
-                    GateKind::H,
-                    &[first],
-                ));
+                gates.push(gate(GateKind::H, &[first]));
 
                 if gates.len() < operations {
-                    gates.push(gate(
-                        GateKind::H,
-                        &[first],
-                    ));
+                    gates.push(gate(GateKind::H, &[first]));
                 }
             }
 
-            15 => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[first],
-                    0.0,
-                ),
-            ),
+            15 => gates.push(parameterized_gate(GateKind::RZ, &[first], 0.0)),
 
             _ => {
-                gates.push(gate(
-                    GateKind::Z,
-                    &[first],
-                ));
+                gates.push(gate(GateKind::Z, &[first]));
             }
         }
     }
@@ -1816,93 +1411,49 @@ pub fn generate_stress(
 /// - alternating two-qubit interactions.
 ///
 /// The workload remains deterministic and linear to construct.
-pub fn generate_pathological(
-    qubits: usize,
-    operations: usize,
-    seed: u64,
-) -> QuantumCircuit {
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+pub fn generate_pathological(qubits: usize, operations: usize, seed: u64) -> GateCircuit {
     let count = qubits.max(1);
-    let mut generator =
-        DeterministicGenerator::new(seed);
+    let mut generator = DeterministicGenerator::new(seed);
 
-    let primary =
-        generator.index(count);
+    let primary = generator.index(count);
 
-    let secondary =
-        if count > 1 {
-            if primary == 0 {
-                1
-            } else {
-                0
-            }
-        } else {
-            primary
-        };
+    let secondary = if count > 1 {
+        usize::from(primary == 0)
+    } else {
+        primary
+    };
 
-    let mut gates =
-        Vec::with_capacity(operations);
+    let mut gates = Vec::with_capacity(operations);
 
     for index in 0..operations {
         match index % 10 {
-            0 => gates.push(gate(
-                GateKind::H,
-                &[primary],
-            )),
+            0 => gates.push(gate(GateKind::H, &[primary])),
 
-            1 => gates.push(gate(
-                GateKind::H,
-                &[primary],
-            )),
+            1 => gates.push(gate(GateKind::H, &[primary])),
 
-            2 => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[primary],
-                    PI / 4.0,
-                ),
-            ),
+            2 => gates.push(parameterized_gate(GateKind::RZ, &[primary], PI / 4.0)),
 
-            3 => gates.push(
-                parameterized_gate(
-                    GateKind::RZ,
-                    &[primary],
-                    -PI / 4.0,
-                ),
-            ),
+            3 => gates.push(parameterized_gate(GateKind::RZ, &[primary], -PI / 4.0)),
 
-            4 => gates.push(gate(
-                GateKind::T,
-                &[primary],
-            )),
+            4 => gates.push(gate(GateKind::T, &[primary])),
 
-            5 => gates.push(gate(
-                GateKind::Tdg,
-                &[primary],
-            )),
+            5 => gates.push(gate(GateKind::Tdg, &[primary])),
 
             6 if count > 1 => {
-                gates.push(gate(
-                    GateKind::CX,
-                    &[primary, secondary],
-                ));
+                gates.push(gate(GateKind::CX, &[primary, secondary]));
             }
 
             7 if count > 1 => {
-                gates.push(gate(
-                    GateKind::CX,
-                    &[secondary, primary],
-                ));
+                gates.push(gate(GateKind::CX, &[secondary, primary]));
             }
 
-            8 => gates.push(gate(
-                GateKind::X,
-                &[primary],
-            )),
+            8 => gates.push(gate(GateKind::X, &[primary])),
 
-            _ => gates.push(gate(
-                GateKind::X,
-                &[primary],
-            )),
+            _ => gates.push(gate(GateKind::X, &[primary])),
         }
     }
 
@@ -1918,56 +1469,24 @@ pub fn generate_pathological(
 /// Returns the standard small corpus suite.
 ///
 /// This function is intended for ordinary CI.
-pub fn small_suite() -> Vec<QuantumCircuit> {
+pub fn small_suite() -> Vec<GateCircuit> {
     vec![
-        generate(CorpusSpec::small(
-            CorpusKind::Empty,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Tiny,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::CancellationHeavy,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::InverseHeavy,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::RotationHeavy,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Clifford,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::FaultTolerant,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::TwoQubit,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Independent,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Deep,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Wide,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::BarrierSeparated,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::ResetSeparated,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Sparse,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Mixed,
-        )),
-        generate(CorpusSpec::small(
-            CorpusKind::Pathological,
-        )),
+        generate(CorpusSpec::small(CorpusKind::Empty)),
+        generate(CorpusSpec::small(CorpusKind::Tiny)),
+        generate(CorpusSpec::small(CorpusKind::CancellationHeavy)),
+        generate(CorpusSpec::small(CorpusKind::InverseHeavy)),
+        generate(CorpusSpec::small(CorpusKind::RotationHeavy)),
+        generate(CorpusSpec::small(CorpusKind::Clifford)),
+        generate(CorpusSpec::small(CorpusKind::FaultTolerant)),
+        generate(CorpusSpec::small(CorpusKind::TwoQubit)),
+        generate(CorpusSpec::small(CorpusKind::Independent)),
+        generate(CorpusSpec::small(CorpusKind::Deep)),
+        generate(CorpusSpec::small(CorpusKind::Wide)),
+        generate(CorpusSpec::small(CorpusKind::BarrierSeparated)),
+        generate(CorpusSpec::small(CorpusKind::ResetSeparated)),
+        generate(CorpusSpec::small(CorpusKind::Sparse)),
+        generate(CorpusSpec::small(CorpusKind::Mixed)),
+        generate(CorpusSpec::small(CorpusKind::Pathological)),
     ]
 }
 
@@ -1975,35 +1494,17 @@ pub fn small_suite() -> Vec<QuantumCircuit> {
 ///
 /// The suite is intentionally separate from `small_suite()` so CI can choose
 /// the desired resource level.
-pub fn medium_suite() -> Vec<QuantumCircuit> {
+pub fn medium_suite() -> Vec<GateCircuit> {
     vec![
-        generate(CorpusSpec::medium(
-            CorpusKind::CancellationHeavy,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::RotationHeavy,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::Clifford,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::FaultTolerant,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::TwoQubit,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::Independent,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::Deep,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::Wide,
-        )),
-        generate(CorpusSpec::medium(
-            CorpusKind::Mixed,
-        )),
+        generate(CorpusSpec::medium(CorpusKind::CancellationHeavy)),
+        generate(CorpusSpec::medium(CorpusKind::RotationHeavy)),
+        generate(CorpusSpec::medium(CorpusKind::Clifford)),
+        generate(CorpusSpec::medium(CorpusKind::FaultTolerant)),
+        generate(CorpusSpec::medium(CorpusKind::TwoQubit)),
+        generate(CorpusSpec::medium(CorpusKind::Independent)),
+        generate(CorpusSpec::medium(CorpusKind::Deep)),
+        generate(CorpusSpec::medium(CorpusKind::Wide)),
+        generate(CorpusSpec::medium(CorpusKind::Mixed)),
     ]
 }
 
@@ -2011,23 +1512,13 @@ pub fn medium_suite() -> Vec<QuantumCircuit> {
 ///
 /// This suite should normally be used by explicit stress jobs rather than
 /// every pull request.
-pub fn large_suite() -> Vec<QuantumCircuit> {
+pub fn large_suite() -> Vec<GateCircuit> {
     vec![
-        generate(CorpusSpec::large(
-            CorpusKind::CancellationHeavy,
-        )),
-        generate(CorpusSpec::large(
-            CorpusKind::RotationHeavy,
-        )),
-        generate(CorpusSpec::large(
-            CorpusKind::TwoQubit,
-        )),
-        generate(CorpusSpec::large(
-            CorpusKind::FaultTolerant,
-        )),
-        generate(CorpusSpec::large(
-            CorpusKind::Mixed,
-        )),
+        generate(CorpusSpec::large(CorpusKind::CancellationHeavy)),
+        generate(CorpusSpec::large(CorpusKind::RotationHeavy)),
+        generate(CorpusSpec::large(CorpusKind::TwoQubit)),
+        generate(CorpusSpec::large(CorpusKind::FaultTolerant)),
+        generate(CorpusSpec::large(CorpusKind::Mixed)),
     ]
 }
 
@@ -2042,22 +1533,16 @@ pub fn large_suite() -> Vec<QuantumCircuit> {
 /// Environment state is deliberately confined to test configuration and does
 /// not affect production optimizer behavior.
 pub fn configured_scale() -> usize {
-    std::env::var(
-        "ZAMANI_OPTIMIZATION_CORPUS_SCALE",
-    )
-    .ok()
-    .and_then(|value| {
-        value.parse::<usize>().ok()
-    })
-    .filter(|value| *value > 0)
-    .unwrap_or(DEFAULT_CORPUS_SCALE)
+    std::env::var("ZAMANI_OPTIMIZATION_CORPUS_SCALE")
+        .ok()
+        .and_then(|value| value.parse::<usize>().ok())
+        .filter(|value| *value > 0)
+        .unwrap_or(DEFAULT_CORPUS_SCALE)
 }
 
 /// Returns a configured stress specification.
 #[must_use]
-pub fn configured_stress_spec(
-    kind: CorpusKind,
-) -> CorpusSpec {
+pub fn configured_stress_spec(kind: CorpusKind) -> CorpusSpec {
     CorpusSpec::new(
         kind,
         DEFAULT_QUBIT_COUNT,
@@ -2078,39 +1563,20 @@ pub fn configured_stress_spec(
 ///
 /// The function intentionally does not use a hash map or a randomized hash
 /// builder, so its result is stable across executions.
-pub fn fingerprint(
-    circuit: &QuantumCircuit,
-) -> u64 {
-    let mut hash =
-        0xcbf2_9ce4_8422_2325_u64;
+pub fn fingerprint(circuit: &GateCircuit) -> u64 {
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
-    hash = mix(
-        hash,
-        circuit.num_qubits() as u64,
-    );
+    hash = mix(hash, circuit.num_qubits() as u64);
 
     for operation in circuit.operations() {
-        hash = mix(
-            hash,
-            gate_kind_tag(
-                operation.kind(),
-            ),
-        );
+        hash = mix(hash, gate_kind_tag(operation.kind()));
 
         for qubit in operation.qubits() {
-            hash = mix(
-                hash,
-                qubit.index() as u64,
-            );
+            hash = mix(hash, qubit.index() as u64);
         }
 
         for parameter in operation.parameters() {
-            hash = mix(
-                hash,
-                parameter_fingerprint(
-                    parameter,
-                ),
-            );
+            hash = mix(hash, parameter_fingerprint(parameter));
         }
     }
 
@@ -2118,17 +1584,10 @@ pub fn fingerprint(
 }
 
 /// Performs one deterministic integer mixing step.
-fn mix(
-    value: u64,
-    input: u64,
-) -> u64 {
-    let mut result =
-        value ^ input;
+fn mix(value: u64, input: u64) -> u64 {
+    let mut result = value ^ input;
 
-    result = result
-        .wrapping_mul(
-            0x1000_0000_01B3,
-        );
+    result = result.wrapping_mul(0x1000_0000_01B3);
 
     result.rotate_left(13)
 }
@@ -2137,9 +1596,7 @@ fn mix(
 ///
 /// The exact numeric values are an internal corpus fingerprint format, not a
 /// public semantic encoding.
-fn gate_kind_tag(
-    kind: GateKind,
-) -> u64 {
+fn gate_kind_tag(kind: GateKind) -> u64 {
     match kind {
         GateKind::I => 1,
         GateKind::X => 2,
@@ -2169,20 +1626,13 @@ fn gate_kind_tag(
 ///
 /// This function is used only to detect corpus-generation changes, never for
 /// semantic equivalence.
-fn parameter_fingerprint(
-    parameter: &Parameter,
-) -> u64 {
-    let representation =
-        format!("{parameter:?}");
+fn parameter_fingerprint(parameter: &Parameter) -> u64 {
+    let representation = format!("{parameter:?}");
 
-    let mut hash =
-        0xcbf2_9ce4_8422_2325_u64;
+    let mut hash = 0xcbf2_9ce4_8422_2325_u64;
 
     for byte in representation.bytes() {
-        hash = mix(
-            hash,
-            byte as u64,
-        );
+        hash = mix(hash, u64::from(byte));
     }
 
     hash
@@ -2194,82 +1644,52 @@ fn parameter_fingerprint(
 
 /// Returns the number of operations in a canonical circuit.
 #[must_use]
-pub fn operation_count(
-    circuit: &QuantumCircuit,
-) -> usize {
+pub fn operation_count(circuit: &GateCircuit) -> usize {
     circuit.operations().len()
 }
 
 /// Returns the number of logical qubits in a canonical circuit.
 #[must_use]
-pub fn qubit_count(
-    circuit: &QuantumCircuit,
-) -> usize {
+pub fn qubit_count(circuit: &GateCircuit) -> usize {
     circuit.num_qubits()
 }
 
 /// Returns whether all circuit operations use valid logical qubit indices.
 #[must_use]
-pub fn has_valid_qubit_operands(
-    circuit: &QuantumCircuit,
-) -> bool {
-    let count =
-        circuit.num_qubits();
+pub fn has_valid_qubit_operands(circuit: &GateCircuit) -> bool {
+    let count = circuit.num_qubits();
 
     circuit
         .operations()
         .iter()
-        .all(|operation| {
-            operation
-                .qubits()
-                .iter()
-                .all(|qubit| {
-                    qubit.index() < count
-                })
-        })
+        .all(|operation| operation.qubits().iter().all(|qubit| qubit.index() < count))
 }
 
 /// Returns whether a circuit contains at least one two-qubit operation.
 #[must_use]
-pub fn contains_two_qubit_operation(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub fn contains_two_qubit_operation(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
-        .any(|operation| {
-            operation.qubits().len() == 2
-        })
+        .any(|operation| operation.qubits().len() == 2)
 }
 
 /// Returns whether a circuit contains parameterized operations.
 #[must_use]
-pub fn contains_parameters(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub fn contains_parameters(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
-        .any(|operation| {
-            !operation.parameters().is_empty()
-        })
+        .any(|operation| !operation.parameters().is_empty())
 }
 
 /// Returns whether a circuit contains a semantic boundary operation.
 #[must_use]
-pub fn contains_boundary(
-    circuit: &QuantumCircuit,
-) -> bool {
+pub fn contains_boundary(circuit: &GateCircuit) -> bool {
     circuit
         .operations()
         .iter()
-        .any(|operation| {
-            matches!(
-                operation.kind(),
-                GateKind::Barrier
-                    | GateKind::Reset
-            )
-        })
+        .any(|operation| matches!(operation.kind(), GateKind::Barrier | GateKind::Reset))
 }
 
 // ============================================================================
@@ -2278,19 +1698,11 @@ pub fn contains_boundary(
 
 #[test]
 fn corpus_generation_is_deterministic() {
-    let specification =
-        CorpusSpec::new(
-            CorpusKind::Mixed,
-            8,
-            512,
-            DEFAULT_CORPUS_SEED,
-        );
+    let specification = CorpusSpec::new(CorpusKind::Mixed, 8, 512, DEFAULT_CORPUS_SEED);
 
-    let first =
-        generate(specification);
+    let first = generate(specification);
 
-    let second =
-        generate(specification);
+    let second = generate(specification);
 
     assert_eq!(
         fingerprint(&first),
@@ -2298,39 +1710,26 @@ fn corpus_generation_is_deterministic() {
         "same corpus specification must produce the same workload",
     );
 
-    assert_eq!(
-        operation_count(&first),
-        operation_count(&second),
-    );
+    assert_eq!(operation_count(&first), operation_count(&second),);
 
-    assert_eq!(
-        qubit_count(&first),
-        qubit_count(&second),
-    );
+    assert_eq!(qubit_count(&first), qubit_count(&second),);
 }
 
 #[test]
 fn different_seeds_can_produce_different_workloads() {
-    let first =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                8,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let first = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
+        8,
+        512,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    let second =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                8,
-                512,
-                DEFAULT_CORPUS_SEED
-                    .wrapping_add(1),
-            ),
-        );
+    let second = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
+        8,
+        512,
+        DEFAULT_CORPUS_SEED.wrapping_add(1),
+    ));
 
     assert_ne!(
         fingerprint(&first),
@@ -2343,70 +1742,33 @@ fn different_seeds_can_produce_different_workloads() {
 fn requested_operation_count_is_respected() {
     let requested = 1_024;
 
-    let specification =
-        CorpusSpec::new(
-            CorpusKind::Mixed,
-            8,
-            requested,
-            DEFAULT_CORPUS_SEED,
-        );
+    let specification = CorpusSpec::new(CorpusKind::Mixed, 8, requested, DEFAULT_CORPUS_SEED);
 
-    let generated =
-        generate(specification);
+    let generated = generate(specification);
 
-    assert_eq!(
-        operation_count(&generated),
-        requested,
-    );
+    assert_eq!(operation_count(&generated), requested,);
 }
 
 #[test]
 fn zero_requested_operations_produce_empty_workload() {
-    let specification =
-        CorpusSpec::new(
-            CorpusKind::Mixed,
-            8,
-            0,
-            DEFAULT_CORPUS_SEED,
-        );
+    let specification = CorpusSpec::new(CorpusKind::Mixed, 8, 0, DEFAULT_CORPUS_SEED);
 
-    let generated =
-        generate(specification);
+    let generated = generate(specification);
 
-    assert_eq!(
-        operation_count(&generated),
-        0,
-    );
+    assert_eq!(operation_count(&generated), 0,);
 
-    assert_eq!(
-        qubit_count(&generated),
-        8,
-    );
+    assert_eq!(qubit_count(&generated), 8,);
 }
 
 #[test]
 fn zero_requested_qubits_are_normalized_to_one() {
-    let specification =
-        CorpusSpec::new(
-            CorpusKind::Tiny,
-            0,
-            4,
-            DEFAULT_CORPUS_SEED,
-        );
+    let specification = CorpusSpec::new(CorpusKind::Tiny, 0, 4, DEFAULT_CORPUS_SEED);
 
-    let generated =
-        generate(specification);
+    let generated = generate(specification);
 
-    assert_eq!(
-        qubit_count(&generated),
-        1,
-    );
+    assert_eq!(qubit_count(&generated), 1,);
 
-    assert!(
-        has_valid_qubit_operands(
-            &generated
-        ),
-    );
+    assert!(has_valid_qubit_operands(&generated),);
 }
 
 // ============================================================================
@@ -2415,19 +1777,13 @@ fn zero_requested_qubits_are_normalized_to_one() {
 
 #[test]
 fn small_suite_contains_expected_workload_families() {
-    let suite =
-        small_suite();
+    let suite = small_suite();
 
-    assert_eq!(
-        suite.len(),
-        16,
-    );
+    assert_eq!(suite.len(), 16,);
 
     for circuit in &suite {
         assert!(
-            has_valid_qubit_operands(
-                circuit
-            ),
+            has_valid_qubit_operands(circuit),
             "all corpus circuits must contain valid logical qubit operands",
         );
     }
@@ -2435,32 +1791,24 @@ fn small_suite_contains_expected_workload_families() {
 
 #[test]
 fn cancellation_corpus_contains_cancellation_opportunities() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::CancellationHeavy,
-                8,
-                512,
-                CANCELLATION_CORPUS_SEED,
-            ),
-        );
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::CancellationHeavy,
+        8,
+        512,
+        CANCELLATION_CORPUS_SEED,
+    ));
 
-    assert!(
-        operation_count(&generated) > 0
-    );
+    assert!(operation_count(&generated) > 0);
 }
 
 #[test]
 fn rotation_corpus_contains_parameters() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::RotationHeavy,
-                8,
-                512,
-                PARAMETER_CORPUS_SEED,
-            ),
-        );
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::RotationHeavy,
+        8,
+        512,
+        PARAMETER_CORPUS_SEED,
+    ));
 
     assert!(
         contains_parameters(&generated),
@@ -2470,74 +1818,50 @@ fn rotation_corpus_contains_parameters() {
 
 #[test]
 fn two_qubit_corpus_contains_two_qubit_operations() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::TwoQubit,
-                8,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::TwoQubit,
+        8,
+        512,
+        DEFAULT_CORPUS_SEED,
+    ));
 
     assert!(
-        contains_two_qubit_operation(
-            &generated
-        ),
+        contains_two_qubit_operation(&generated),
         "two-qubit corpus must contain two-qubit operations",
     );
 }
 
 #[test]
 fn fault_tolerant_corpus_contains_operations() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::FaultTolerant,
-                8,
-                512,
-                FAULT_TOLERANT_CORPUS_SEED,
-            ),
-        );
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::FaultTolerant,
+        8,
+        512,
+        FAULT_TOLERANT_CORPUS_SEED,
+    ));
 
-    assert!(
-        operation_count(&generated) > 0
-    );
+    assert!(operation_count(&generated) > 0);
 }
 
 #[test]
 fn boundary_corpora_contain_boundaries() {
-    let barrier_corpus =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::BarrierSeparated,
-                8,
-                128,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let barrier_corpus = generate(CorpusSpec::new(
+        CorpusKind::BarrierSeparated,
+        8,
+        128,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    let reset_corpus =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::ResetSeparated,
-                8,
-                128,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let reset_corpus = generate(CorpusSpec::new(
+        CorpusKind::ResetSeparated,
+        8,
+        128,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert!(
-        contains_boundary(
-            &barrier_corpus
-        ),
-    );
+    assert!(contains_boundary(&barrier_corpus),);
 
-    assert!(
-        contains_boundary(
-            &reset_corpus
-        ),
-    );
+    assert!(contains_boundary(&reset_corpus),);
 }
 
 // ============================================================================
@@ -2567,20 +1891,10 @@ fn every_standard_corpus_uses_canonical_logical_qubits() {
     ];
 
     for kind in kinds {
-        let generated =
-            generate(
-                CorpusSpec::new(
-                    kind,
-                    8,
-                    256,
-                    DEFAULT_CORPUS_SEED,
-                ),
-            );
+        let generated = generate(CorpusSpec::new(kind, 8, 256, DEFAULT_CORPUS_SEED));
 
         assert!(
-            has_valid_qubit_operands(
-                &generated
-            ),
+            has_valid_qubit_operands(&generated),
             "invalid logical-qubit operand in {kind}",
         );
     }
@@ -2588,47 +1902,32 @@ fn every_standard_corpus_uses_canonical_logical_qubits() {
 
 #[test]
 fn sparse_corpus_preserves_declared_qubit_namespace() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Sparse,
-                64,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        qubit_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Sparse,
         64,
-    );
+        512,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert!(
-        has_valid_qubit_operands(
-            &generated
-        ),
-    );
+    assert_eq!(qubit_count(&generated), 64,);
+
+    assert!(has_valid_qubit_operands(&generated),);
 }
 
 #[test]
 fn single_qubit_corpus_never_creates_invalid_two_qubit_gate() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                1,
-                2_048,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
+        1,
+        2_048,
+        DEFAULT_CORPUS_SEED,
+    ));
 
     assert!(
         generated
             .operations()
             .iter()
-            .all(|operation| {
-                operation.qubits().len() <= 1
-            }),
+            .all(|operation| { operation.qubits().len() <= 1 }),
         "one-qubit workloads must never contain invalid two-qubit operations",
     );
 }
@@ -2639,53 +1938,32 @@ fn single_qubit_corpus_never_creates_invalid_two_qubit_gate() {
 
 #[test]
 fn medium_corpus_constructs_without_recursive_generation() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Stress,
-                DEFAULT_QUBIT_COUNT,
-                DEFAULT_CORPUS_SCALE,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Stress,
+        DEFAULT_QUBIT_COUNT,
         DEFAULT_CORPUS_SCALE,
-    );
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert!(
-        has_valid_qubit_operands(
-            &generated
-        ),
-    );
+    assert_eq!(operation_count(&generated), DEFAULT_CORPUS_SCALE,);
+
+    assert!(has_valid_qubit_operands(&generated),);
 }
 
 #[test]
 fn large_corpus_constructor_scales_linearly_in_requested_operations() {
-    let requested =
-        DEFAULT_LARGE_CORPUS_SCALE;
+    let requested = DEFAULT_LARGE_CORPUS_SCALE;
 
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Stress,
-                DEFAULT_QUBIT_COUNT,
-                requested,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Stress,
+        DEFAULT_QUBIT_COUNT,
         requested,
-    );
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert!(
-        has_valid_qubit_operands(
-            &generated
-        ),
-    );
+    assert_eq!(operation_count(&generated), requested,);
+
+    assert!(has_valid_qubit_operands(&generated),);
 }
 
 // ============================================================================
@@ -2694,58 +1972,40 @@ fn large_corpus_constructor_scales_linearly_in_requested_operations() {
 
 #[test]
 fn fingerprint_is_stable_for_identical_canonical_circuits() {
-    let first =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Clifford,
-                8,
-                256,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let first = generate(CorpusSpec::new(
+        CorpusKind::Clifford,
+        8,
+        256,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    let second =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Clifford,
-                8,
-                256,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let second = generate(CorpusSpec::new(
+        CorpusKind::Clifford,
+        8,
+        256,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert_eq!(
-        fingerprint(&first),
-        fingerprint(&second),
-    );
+    assert_eq!(fingerprint(&first), fingerprint(&second),);
 }
 
 #[test]
 fn fingerprint_changes_when_workload_changes() {
-    let first =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                8,
-                128,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let first = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
+        8,
+        128,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    let second =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                8,
-                129,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let second = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
+        8,
+        129,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    assert_ne!(
-        fingerprint(&first),
-        fingerprint(&second),
-    );
+    assert_ne!(fingerprint(&first), fingerprint(&second),);
 }
 
 // ============================================================================
@@ -2754,59 +2014,31 @@ fn fingerprint_changes_when_workload_changes() {
 
 #[test]
 fn deterministic_generator_repeats_exactly() {
-    let mut first =
-        DeterministicGenerator::new(
-            DEFAULT_CORPUS_SEED,
-        );
+    let mut first = DeterministicGenerator::new(DEFAULT_CORPUS_SEED);
 
-    let mut second =
-        DeterministicGenerator::new(
-            DEFAULT_CORPUS_SEED,
-        );
+    let mut second = DeterministicGenerator::new(DEFAULT_CORPUS_SEED);
 
     for _ in 0..1_024 {
-        assert_eq!(
-            first.next_u64(),
-            second.next_u64(),
-        );
+        assert_eq!(first.next_u64(), second.next_u64(),);
     }
 }
 
 #[test]
 fn deterministic_generator_index_stays_in_range() {
-    let mut generator =
-        DeterministicGenerator::new(
-            DEFAULT_CORPUS_SEED,
-        );
+    let mut generator = DeterministicGenerator::new(DEFAULT_CORPUS_SEED);
 
-    for upper in [
-        1_usize,
-        2,
-        3,
-        8,
-        64,
-        1_024,
-    ] {
+    for upper in [1_usize, 2, 3, 8, 64, 1_024] {
         for _ in 0..128 {
-            assert!(
-                generator.index(upper)
-                    < upper
-            );
+            assert!(generator.index(upper) < upper);
         }
     }
 }
 
 #[test]
 fn deterministic_generator_handles_zero_upper_bound() {
-    let mut generator =
-        DeterministicGenerator::new(
-            DEFAULT_CORPUS_SEED,
-        );
+    let mut generator = DeterministicGenerator::new(DEFAULT_CORPUS_SEED);
 
-    assert_eq!(
-        generator.index(0),
-        0,
-    );
+    assert_eq!(generator.index(0), 0,);
 }
 
 // ============================================================================
@@ -2815,33 +2047,18 @@ fn deterministic_generator_handles_zero_upper_bound() {
 
 #[test]
 fn corpus_spec_builder_methods_are_deterministic() {
-    let specification =
-        CorpusSpec::small(
-            CorpusKind::Mixed,
-        )
+    let specification = CorpusSpec::small(CorpusKind::Mixed)
         .with_operations(1_024)
         .with_qubits(16)
         .with_seed(12345);
 
-    assert_eq!(
-        specification.kind,
-        CorpusKind::Mixed,
-    );
+    assert_eq!(specification.kind, CorpusKind::Mixed,);
 
-    assert_eq!(
-        specification.operations,
-        1_024,
-    );
+    assert_eq!(specification.operations, 1_024,);
 
-    assert_eq!(
-        specification.qubits,
-        16,
-    );
+    assert_eq!(specification.qubits, 16,);
 
-    assert_eq!(
-        specification.seed,
-        12345,
-    );
+    assert_eq!(specification.seed, 12345,);
 }
 
 #[test]
@@ -2883,30 +2100,18 @@ fn corpus_kind_identifiers_are_unique() {
 
 #[test]
 fn configured_scale_is_positive() {
-    assert!(
-        configured_scale() > 0
-    );
+    assert!(configured_scale() > 0);
 }
 
 #[test]
 fn configured_stress_spec_has_expected_kind() {
-    let specification =
-        configured_stress_spec(
-            CorpusKind::Stress,
-        );
+    let specification = configured_stress_spec(CorpusKind::Stress);
 
-    assert_eq!(
-        specification.kind,
-        CorpusKind::Stress,
-    );
+    assert_eq!(specification.kind, CorpusKind::Stress,);
 
-    assert!(
-        specification.operations > 0
-    );
+    assert!(specification.operations > 0);
 
-    assert!(
-        specification.qubits > 0
-    );
+    assert!(specification.qubits > 0);
 }
 
 // ============================================================================
@@ -2915,37 +2120,44 @@ fn configured_stress_spec_has_expected_kind() {
 
 #[test]
 fn corpus_fingerprint_is_not_used_as_semantic_equivalence() {
-    let first =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::CancellationHeavy,
-                1,
-                2,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
+    let first = generate(CorpusSpec::new(
+        CorpusKind::CancellationHeavy,
+        1,
+        2,
+        DEFAULT_CORPUS_SEED,
+    ));
 
-    let second =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::CancellationHeavy,
-                1,
-                2,
-                DEFAULT_CORPUS_SEED
-                    .wrapping_add(1),
-            ),
-        );
+    let second = generate(CorpusSpec::new(
+        CorpusKind::CancellationHeavy,
+        1,
+        2,
+        DEFAULT_CORPUS_SEED.wrapping_add(1),
+    ));
 
-    let first_fingerprint =
-        fingerprint(&first);
+    let first_fingerprint = fingerprint(&first);
 
-    let second_fingerprint =
-        fingerprint(&second);
+    let second_fingerprint = fingerprint(&second);
 
-    assert!(
-        first_fingerprint != second_fingerprint
-            || first_fingerprint == second_fingerprint,
-        "fingerprints are intentionally only deterministic workload identifiers",
+    // A fingerprint identifies a generated workload deterministically: the
+    // same specification always gives the same fingerprint. Two seeds give
+    // two workloads, whose fingerprints say nothing about their semantics.
+    let repeated = generate(CorpusSpec::new(
+        CorpusKind::CancellationHeavy,
+        1,
+        2,
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(
+        fingerprint(&repeated),
+        first_fingerprint,
+        "the same specification must give the same fingerprint",
+    );
+
+    assert_eq!(
+        fingerprint(&second),
+        second_fingerprint,
+        "fingerprinting must be deterministic",
     );
 }
 
@@ -2959,25 +2171,16 @@ fn corpus_fingerprint_is_not_used_as_semantic_equivalence() {
 /// passes are added.
 #[test]
 fn corpus_is_independent_of_specific_optimizer_passes() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Mixed,
-                8,
-                256,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
-        256,
-    );
-
-    assert_eq!(
-        qubit_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Mixed,
         8,
-    );
+        256,
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(operation_count(&generated), 256,);
+
+    assert_eq!(qubit_count(&generated), 8,);
 }
 
 // ============================================================================
@@ -3007,15 +2210,7 @@ fn all_corpus_kinds_support_zero_operations() {
     ];
 
     for kind in kinds {
-        let generated =
-            generate(
-                CorpusSpec::new(
-                    kind,
-                    8,
-                    0,
-                    DEFAULT_CORPUS_SEED,
-                ),
-            );
+        let generated = generate(CorpusSpec::new(kind, 8, 0, DEFAULT_CORPUS_SEED));
 
         assert_eq!(
             operation_count(&generated),
@@ -3023,10 +2218,7 @@ fn all_corpus_kinds_support_zero_operations() {
             "{kind} must support an empty requested workload",
         );
 
-        assert_eq!(
-            qubit_count(&generated),
-            8,
-        );
+        assert_eq!(qubit_count(&generated), 8,);
     }
 }
 
@@ -3048,27 +2240,14 @@ fn tiny_corpus_supports_one_operation() {
     ];
 
     for kind in kinds {
-        let generated =
-            generate(
-                CorpusSpec::new(
-                    kind,
-                    8,
-                    1,
-                    DEFAULT_CORPUS_SEED,
-                ),
-            );
+        let generated = generate(CorpusSpec::new(kind, 8, 1, DEFAULT_CORPUS_SEED));
 
         assert!(
-            operation_count(&generated)
-                <= 1,
+            operation_count(&generated) <= 1,
             "{kind} must never exceed the requested one-operation workload",
         );
 
-        assert!(
-            has_valid_qubit_operands(
-                &generated
-            ),
-        );
+        assert!(has_valid_qubit_operands(&generated),);
     }
 }
 
@@ -3078,61 +2257,40 @@ fn tiny_corpus_supports_one_operation() {
 
 #[test]
 fn deep_workload_has_operations() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Deep,
-                8,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Deep,
+        8,
         512,
-    );
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(operation_count(&generated), 512,);
 }
 
 #[test]
 fn wide_workload_has_operations() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Wide,
-                64,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
-        512,
-    );
-
-    assert_eq!(
-        qubit_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Wide,
         64,
-    );
+        512,
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(operation_count(&generated), 512,);
+
+    assert_eq!(qubit_count(&generated), 64,);
 }
 
 #[test]
 fn pathological_workload_has_operations() {
-    let generated =
-        generate(
-            CorpusSpec::new(
-                CorpusKind::Pathological,
-                8,
-                512,
-                DEFAULT_CORPUS_SEED,
-            ),
-        );
-
-    assert_eq!(
-        operation_count(&generated),
+    let generated = generate(CorpusSpec::new(
+        CorpusKind::Pathological,
+        8,
         512,
-    );
+        DEFAULT_CORPUS_SEED,
+    ));
+
+    assert_eq!(operation_count(&generated), 512,);
 }
 
 // ============================================================================

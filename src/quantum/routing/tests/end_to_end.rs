@@ -272,36 +272,22 @@
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::quantum::routing::algorithms::sabre::{
-    SabreHeuristic,
-    SabreRouter,
-    SABRE_ALGORITHM_VERSION,
-    SABRE_ROUTING_VERSION,
+    SabreHeuristic, SabreRouter, SABRE_ALGORITHM_VERSION, SABRE_ROUTING_VERSION,
 };
 
-use crate::quantum::routing::config::{
-    RoutingAlgorithm,
-    RoutingConfig,
-    VerificationLevel,
-};
+use crate::quantum::routing::config::{RoutingAlgorithm, RoutingConfig, VerificationLevel};
 
 use crate::quantum::routing::errors::RoutingError;
+use crate::quantum::routing::errors::{PathError, RoutingErrorKind, TopologyError};
 
 use crate::quantum::routing::mapping::QubitMapping;
 
-use crate::quantum::routing::result::{
-    RoutingResult,
-    VerificationStatus,
-};
+use crate::quantum::routing::result::{RoutingResult, VerificationStatus};
 
 use crate::quantum::routing::topology::Topology;
 
 use crate::quantum::routing::types::{
-    GateIdentity,
-    LogicalQubitId,
-    PhysicalQubitId,
-    QuantumOperation,
-    RoutingMove,
-    RoutingOperation,
+    GateIdentity, LogicalQubitId, PhysicalQubitId, QuantumOperation, RoutingMove, RoutingOperation,
 };
 
 // =============================================================================
@@ -320,74 +306,52 @@ fn p(index: usize) -> PhysicalQubitId {
 
 /// Creates the identity mapping.
 fn identity_mapping(qubit_count: usize) -> QubitMapping {
-    let assignments = (0..qubit_count).map(|index| {
-        (
-            LogicalQubitId::new(index),
-            PhysicalQubitId::new(index),
-        )
-    });
+    let assignments =
+        (0..qubit_count).map(|index| (LogicalQubitId::new(index), PhysicalQubitId::new(index)));
 
-    QubitMapping::from_assignments(assignments)
-        .expect("identity mapping must be valid")
+    QubitMapping::from_assignments(assignments).expect("identity mapping must be valid")
 }
 
 /// Creates a two-qubit operation.
-fn two_qubit(
-    gate: GateIdentity,
-    first: usize,
-    second: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![q(first), q(second)],
-    )
+fn two_qubit(gate: GateIdentity, first: usize, second: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![q(first), q(second)])
 }
 
 /// Creates a single-qubit operation.
-fn one_qubit(
-    gate: GateIdentity,
-    qubit: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![q(qubit)],
-    )
+fn one_qubit(gate: GateIdentity, qubit: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![q(qubit)])
 }
 
 /// Creates a three-qubit operation.
 ///
 /// This fixture is intentionally used only for testing the routing boundary.
-fn three_qubit(
-    gate: GateIdentity,
-    first: usize,
-    second: usize,
-    third: usize,
-) -> QuantumOperation {
-    QuantumOperation::new(
-        gate,
-        vec![q(first), q(second), q(third)],
-    )
+fn three_qubit(gate: GateIdentity, first: usize, second: usize, third: usize) -> QuantumOperation {
+    QuantumOperation::new(gate, vec![q(first), q(second), q(third)])
 }
 
 /// Creates the production integration configuration.
 ///
 /// The configuration deliberately uses deterministic execution and strict
 /// verification so CI exercises the strongest normal routing contract.
+#[allow(
+    clippy::field_reassign_with_default,
+    reason = "test sets one field on top of the defaults to show which setting matters"
+)]
 fn production_config() -> RoutingConfig {
     let mut config = RoutingConfig::default();
 
     config.algorithm = RoutingAlgorithm::Sabre;
     config.verify_output = true;
-    config.verification_level = VerificationLevel::Strict;
+    config.verification = VerificationLevel::Strict;
     config.deterministic = true;
 
-    config.lookahead_depth = 4;
-    config.candidate_limit = 64;
-    config.max_iterations = 10_000;
-    config.max_swaps = None;
+    config.limits.lookahead_depth = 4;
+    config.limits.candidate_limit = 64;
+    config.limits.max_iterations = 10_000;
+    config.limits.max_swaps = None;
 
-    config.sabre_iterations = 3;
-    config.sabre_trials = 4;
+    config.limits.sabre_iterations = 3;
+    config.limits.sabre_trials = 4;
 
     config
 }
@@ -398,11 +362,11 @@ fn production_config() -> RoutingConfig {
 fn ci_config() -> RoutingConfig {
     let mut config = production_config();
 
-    config.lookahead_depth = 3;
-    config.candidate_limit = 32;
-    config.max_iterations = 2_000;
-    config.sabre_iterations = 2;
-    config.sabre_trials = 2;
+    config.limits.lookahead_depth = 3;
+    config.limits.candidate_limit = 32;
+    config.limits.max_iterations = 2_000;
+    config.limits.sabre_iterations = 2;
+    config.limits.sabre_trials = 2;
 
     config
 }
@@ -411,27 +375,24 @@ fn ci_config() -> RoutingConfig {
 fn bounded_config(max_swaps: usize) -> RoutingConfig {
     let mut config = ci_config();
 
-    config.max_swaps = Some(max_swaps);
+    config.limits.max_swaps = Some(max_swaps);
 
     config
 }
 
 /// Creates a line topology.
 fn line_topology(qubit_count: usize) -> Topology {
-    Topology::line(qubit_count)
-        .expect("line topology must be constructible")
+    Topology::line(qubit_count).expect("line topology must be constructible")
 }
 
 /// Creates a ring topology.
 fn ring_topology(qubit_count: usize) -> Topology {
-    Topology::ring(qubit_count)
-        .expect("ring topology must be constructible")
+    Topology::ring(qubit_count).expect("ring topology must be constructible")
 }
 
 /// Creates the repository's development heavy-hex-style topology.
 fn heavy_hex_topology() -> Topology {
-    Topology::heavy_hex()
-        .expect("heavy-hex topology must be constructible")
+    Topology::heavy_hex().expect("heavy-hex topology must be constructible")
 }
 
 /// Routes through the public SABRE API.
@@ -442,29 +403,18 @@ fn route(
     mapping: &QubitMapping,
     config: &RoutingConfig,
 ) -> Result<RoutingResult, RoutingError> {
-    router.route_with_mapping(
-        operations,
-        topology,
-        mapping,
-        config,
-    )
+    router.route_with_mapping(operations, topology, mapping, config)
 }
 
 /// Extracts semantic SWAP moves.
-fn swap_moves(
-    result: &RoutingResult,
-) -> Vec<(PhysicalQubitId, PhysicalQubitId)> {
+fn swap_moves(result: &RoutingResult) -> Vec<(PhysicalQubitId, PhysicalQubitId)> {
     result
         .operations()
         .iter()
-        .filter_map(|operation| {
-            match operation {
-                RoutingOperation::Move(
-                    RoutingMove::Swap { a, b },
-                ) => Some((*a, *b)),
+        .filter_map(|operation| match operation {
+            RoutingOperation::Move(RoutingMove::Swap { a, b }) => Some((*a, *b)),
 
-                _ => None,
-            }
+            _ => None,
         })
         .collect()
 }
@@ -477,27 +427,18 @@ fn swap_count(result: &RoutingResult) -> usize {
 /// Extracts non-movement operations.
 ///
 /// The returned references point into the immutable result.
-fn gate_operations(
-    result: &RoutingResult,
-) -> Vec<&RoutingOperation> {
+fn gate_operations(result: &RoutingResult) -> Vec<&RoutingOperation> {
     result
         .operations()
         .iter()
-        .filter(|operation| {
-            matches!(
-                operation,
-                RoutingOperation::Gate(_)
-            )
-        })
+        .filter(|operation| matches!(operation, RoutingOperation::Gate { .. }))
         .collect()
 }
 
 /// Returns the gate identities from a logical input workload.
 ///
 /// This helper is intentionally based only on the public operation API.
-fn input_gate_identities(
-    operations: &[QuantumOperation],
-) -> Vec<GateIdentity> {
+fn input_gate_identities(operations: &[QuantumOperation]) -> Vec<GateIdentity> {
     operations
         .iter()
         .map(|operation| operation.gate().clone())
@@ -508,28 +449,20 @@ fn input_gate_identities(
 ///
 /// This deliberately checks only semantic gate identity, not physical
 /// placement, because movement may legitimately occur between gates.
-fn output_gate_identities(
-    result: &RoutingResult,
-) -> Vec<GateIdentity> {
+fn output_gate_identities(result: &RoutingResult) -> Vec<GateIdentity> {
     gate_operations(result)
         .iter()
-        .filter_map(|operation| {
-            match operation {
-                RoutingOperation::Gate(gate) => {
-                    Some(gate.gate().clone())
-                }
+        .filter_map(|operation| match operation {
+            RoutingOperation::Gate { gate, .. } => Some(gate.clone()),
 
-                _ => None,
-            }
+            _ => None,
         })
         .collect()
 }
 
 /// Asserts the basic result invariants shared by all successful integration
 /// scenarios.
-fn assert_common_result_invariants(
-    result: &RoutingResult,
-) {
+fn assert_common_result_invariants(result: &RoutingResult) {
     result
         .final_mapping()
         .validate()
@@ -550,8 +483,7 @@ fn assert_common_result_invariants(
     );
 
     assert!(
-        result.metrics().final_operations
-            >= result.metrics().original_operations,
+        result.metrics().final_operations >= result.metrics().original_operations,
         "routing must not report fewer final operations than original operations"
     );
 
@@ -567,31 +499,22 @@ fn assert_common_result_invariants(
 ///
 /// Production integration tests request strict verification, so the expected
 /// state is normally `Passed`.
-fn assert_verification_success(
-    result: &RoutingResult,
-) {
+fn assert_verification_success(result: &RoutingResult) {
     match result.verification_status() {
         VerificationStatus::Passed => {}
 
         VerificationStatus::NotRequested => {
-            panic!(
-                "integration route requested verification but result reports NotRequested"
-            );
+            panic!("integration route requested verification but result reports NotRequested");
         }
 
         VerificationStatus::NotCompleted => {
-            panic!(
-                "integration route returned without completing requested verification"
-            );
+            panic!("integration route returned without completing requested verification");
         }
     }
 }
 
 /// Compares the logical gate sequence before and after routing.
-fn assert_gate_sequence_preserved(
-    original: &[QuantumOperation],
-    result: &RoutingResult,
-) {
+fn assert_gate_sequence_preserved(original: &[QuantumOperation], result: &RoutingResult) {
     assert_eq!(
         input_gate_identities(original),
         output_gate_identities(result),
@@ -600,13 +523,9 @@ fn assert_gate_sequence_preserved(
 }
 
 /// Asserts that the caller-owned mapping remains unchanged.
-fn assert_mapping_unchanged(
-    original: &QubitMapping,
-    after: &QubitMapping,
-) {
+fn assert_mapping_unchanged(original: &QubitMapping, after: &QubitMapping) {
     assert_eq!(
-        original,
-        after,
+        original, after,
         "routing must not mutate the caller-owned mapping"
     );
 
@@ -619,13 +538,10 @@ fn assert_mapping_unchanged(
 ///
 /// The topology verifier is responsible for complete legality checking. This
 /// helper checks the public semantic shape without duplicating topology logic.
-fn assert_semantic_swaps_are_well_formed(
-    result: &RoutingResult,
-) {
+fn assert_semantic_swaps_are_well_formed(result: &RoutingResult) {
     for (a, b) in swap_moves(result) {
         assert_ne!(
-            a,
-            b,
+            a, b,
             "a semantic SWAP may not exchange a physical qubit with itself"
         );
     }
@@ -646,8 +562,8 @@ fn stable_result_signature(
 ) {
     (
         result.operations().to_vec(),
-        result.initial_mapping().clone(),
-        result.final_mapping().clone(),
+        result.initial_mapping(),
+        result.final_mapping(),
         result.metrics().inserted_swaps,
         result.metrics().final_operations,
     )
@@ -690,15 +606,12 @@ fn complete_pipeline_routes_non_adjacent_interaction() {
     );
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &mapping,
         "result must retain the exact supplied initial mapping"
     );
 
-    assert_mapping_unchanged(
-        &mapping,
-        result.initial_mapping(),
-    );
+    assert_mapping_unchanged(&mapping, &result.initial_mapping());
 }
 
 #[test]
@@ -735,7 +648,7 @@ fn complete_pipeline_handles_already_routable_circuit_without_movement() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "no movement should preserve the initial mapping"
     );
@@ -871,7 +784,7 @@ fn complete_pipeline_handles_single_qubit_operations_without_movement() {
     );
 
     assert_eq!(
-        result.final_mapping(),
+        &result.final_mapping(),
         &mapping,
         "single-qubit-only routing should preserve placement"
     );
@@ -901,13 +814,10 @@ fn routing_updates_final_mapping_without_corrupting_initial_mapping() {
     )
     .expect("route must succeed");
 
-    assert_mapping_unchanged(
-        &original_mapping,
-        &mapping,
-    );
+    assert_mapping_unchanged(&original_mapping, &mapping);
 
     assert_eq!(
-        result.initial_mapping(),
+        &result.initial_mapping(),
         &original_mapping,
         "result must preserve the original mapping snapshot"
     );
@@ -918,8 +828,7 @@ fn routing_updates_final_mapping_without_corrupting_initial_mapping() {
         .expect("final mapping must remain valid");
 
     assert!(
-        result.final_mapping() != &original_mapping
-            || swap_count(&result) == 0,
+        result.final_mapping() != original_mapping || swap_count(&result) == 0,
         "movement must be reflected in the final mapping"
     );
 }
@@ -980,8 +889,7 @@ fn routing_does_not_mutate_input_operations() {
     .expect("route must succeed");
 
     assert_eq!(
-        operations,
-        original_operations,
+        operations, original_operations,
         "routing must not mutate caller-owned operations"
     );
 }
@@ -1012,10 +920,7 @@ fn routing_preserves_gate_count_and_order() {
     )
     .expect("route must succeed");
 
-    assert_gate_sequence_preserved(
-        &operations,
-        &result,
-    );
+    assert_gate_sequence_preserved(&operations, &result);
 
     assert_eq!(
         result.metrics().original_operations,
@@ -1035,9 +940,7 @@ fn routing_does_not_turn_semantic_swaps_into_logical_gates() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 4),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1083,23 +986,11 @@ fn deterministic_routing_is_reproducible() {
 
     let router = SabreRouter::new();
 
-    let first = route(
-        &router,
-        &operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("first deterministic route must succeed");
+    let first = route(&router, &operations, &topology, &mapping, &config)
+        .expect("first deterministic route must succeed");
 
-    let second = route(
-        &router,
-        &operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("second deterministic route must succeed");
+    let second = route(&router, &operations, &topology, &mapping, &config)
+        .expect("second deterministic route must succeed");
 
     assert_eq!(
         stable_result_signature(&first),
@@ -1133,7 +1024,10 @@ fn deterministic_routing_preserves_seed_metadata() {
     .expect("seeded route must succeed");
 
     assert_eq!(
-        result.reproducibility().seed,
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
         Some(seed),
         "routing result must retain the supplied reproducibility seed"
     );
@@ -1149,9 +1043,7 @@ fn routing_result_contains_algorithm_identity() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 4),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1163,7 +1055,7 @@ fn routing_result_contains_algorithm_identity() {
     .expect("route must succeed");
 
     assert_eq!(
-        result.algorithm(),
+        result.algorithm().name(),
         "sabre",
         "result must identify the selected routing algorithm"
     );
@@ -1220,16 +1112,11 @@ fn verification_result_is_consistent_with_requested_level() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 3),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 3)];
 
     let config = production_config();
 
-    assert_eq!(
-        config.verification_level,
-        VerificationLevel::Strict
-    );
+    assert_eq!(config.verification, VerificationLevel::Strict);
 
     let result = route(
         &SabreRouter::new(),
@@ -1240,10 +1127,7 @@ fn verification_result_is_consistent_with_requested_level() {
     )
     .expect("strict verification route must succeed");
 
-    assert_eq!(
-        result.verification_status(),
-        VerificationStatus::Passed
-    );
+    assert_eq!(result.verification_status(), VerificationStatus::Passed);
 }
 
 // =============================================================================
@@ -1252,20 +1136,12 @@ fn verification_result_is_consistent_with_requested_level() {
 
 #[test]
 fn disconnected_topology_fails_without_producing_a_partial_result() {
-    let topology = Topology::from_edges(
-        "Disconnected",
-        &[
-            (0, 1),
-            (2, 3),
-        ],
-    )
-    .expect("disconnected topology fixture must be constructible");
+    let topology = Topology::from_edges(4, [(p(0), p(1)), (p(2), p(3))])
+        .expect("disconnected topology fixture must be constructible");
 
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 3),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 3)];
 
     let error = route(
         &SabreRouter::new(),
@@ -1274,17 +1150,19 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
         &mapping,
         &ci_config(),
     )
-    .expect_err(
-        "an interaction across disconnected components must fail"
-    );
+    .expect_err("an interaction across disconnected components must fail");
 
     assert!(
         matches!(
             error,
-            RoutingError::Disconnected { .. }
-                | RoutingError::NoRoutingPath { .. }
-                | RoutingError::RoutingFailed { .. }
-                | RoutingError::InvalidInput { .. }
+            RoutingError {
+                kind: RoutingErrorKind::Topology(TopologyError::Disconnected { .. })
+                    | RoutingErrorKind::Path(PathError::NoPath { .. }),
+                ..
+            } | RoutingError {
+                kind: RoutingErrorKind::InvalidInput { .. },
+                ..
+            }
         ),
         "failure must remain a structured routing error: {error:?}"
     );
@@ -1302,13 +1180,7 @@ fn disconnected_topology_fails_without_producing_a_partial_result() {
 
 #[test]
 fn insufficient_physical_resources_fail_explicitly() {
-    let topology = line_topology(2);
-
-    let mapping = QubitMapping::from_assignments([
-        (q(0), p(0)),
-        (q(1), p(1)),
-        (q(2), p(0)),
-    ]);
+    let mapping = QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(1)), (q(2), p(0))]);
 
     assert!(
         mapping.is_err(),
@@ -1321,9 +1193,7 @@ fn unknown_logical_qubit_fails_explicitly() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 99),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 99)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1344,9 +1214,7 @@ fn duplicate_logical_operands_are_rejected_or_reported_as_invalid() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 1, 1),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 1, 1)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1367,14 +1235,7 @@ fn unsupported_multi_qubit_operation_is_not_silently_decomposed() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        three_qubit(
-            GateIdentity::Ccx,
-            0,
-            2,
-            4,
-        ),
-    ];
+    let operations = vec![three_qubit(GateIdentity::Ccx, 0, 2, 4)];
 
     let result = route(
         &SabreRouter::new(),
@@ -1393,10 +1254,13 @@ fn unsupported_multi_qubit_operation_is_not_silently_decomposed() {
         assert!(
             matches!(
                 error,
-                RoutingError::UnsupportedMultiQubitOperation { .. }
-                    | RoutingError::UnsupportedArity { .. }
-                    | RoutingError::UnsupportedGate { .. }
-                    | RoutingError::InvalidInput { .. }
+                RoutingError {
+                    kind: RoutingErrorKind::Operation(_),
+                    ..
+                } | RoutingError {
+                    kind: RoutingErrorKind::InvalidInput { .. },
+                    ..
+                }
             ),
             "multi-qubit failure must identify the unsupported boundary: {error:?}"
         );
@@ -1412,9 +1276,7 @@ fn zero_swap_budget_rejects_a_route_that_requires_movement() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 4),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
     let config = bounded_config(0);
 
@@ -1437,9 +1299,7 @@ fn sufficient_swap_budget_allows_the_same_workload() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 4),
-    ];
+    let operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
     let config = bounded_config(32);
 
@@ -1487,34 +1347,18 @@ fn metrics_are_consistent_with_the_semantic_result() {
 
     let metrics = result.metrics();
 
-    assert_eq!(
-        metrics.original_operations,
-        operations.len()
-    );
+    assert_eq!(metrics.original_operations, operations.len());
 
-    assert_eq!(
-        metrics.final_operations,
-        result.operations().len()
-    );
+    assert_eq!(metrics.final_operations, result.operations().len());
 
-    assert_eq!(
-        metrics.inserted_swaps,
-        swap_count(&result)
-    );
+    assert_eq!(metrics.inserted_swaps, swap_count(&result));
 
-    assert_eq!(
-        metrics.routing_overhead_operations,
-        metrics.inserted_moves
-    );
+    assert_eq!(metrics.routing_overhead_operations, metrics.inserted_moves);
+
+    assert!(metrics.final_operations >= metrics.original_operations);
 
     assert!(
-        metrics.final_operations
-            >= metrics.original_operations
-    );
-
-    assert!(
-        metrics.routing_duration <= metrics.total_duration
-            || metrics.total_duration.is_zero(),
+        metrics.routing_duration <= metrics.total_duration || metrics.total_duration.is_zero(),
         "routing duration must not exceed total duration"
     );
 }
@@ -1538,25 +1382,13 @@ fn empty_workload_has_zero_routing_overhead() {
     assert_common_result_invariants(&result);
     assert_verification_success(&result);
 
-    assert_eq!(
-        result.operations().len(),
-        0
-    );
+    assert_eq!(result.operations().len(), 0);
 
-    assert_eq!(
-        result.metrics().inserted_swaps,
-        0
-    );
+    assert_eq!(result.metrics().inserted_swaps, 0);
 
-    assert_eq!(
-        result.metrics().inserted_moves,
-        0
-    );
+    assert_eq!(result.metrics().inserted_moves, 0);
 
-    assert_eq!(
-        result.final_mapping(),
-        &mapping
-    );
+    assert_eq!(&result.final_mapping(), &mapping);
 }
 
 // =============================================================================
@@ -1568,58 +1400,26 @@ fn repeated_invocations_do_not_share_mutable_routing_state() {
     let topology = line_topology(5);
     let mapping = identity_mapping(5);
 
-    let first_operations = vec![
-        two_qubit(GateIdentity::Cx, 0, 4),
-    ];
+    let first_operations = vec![two_qubit(GateIdentity::Cx, 0, 4)];
 
-    let second_operations = vec![
-        two_qubit(GateIdentity::Cx, 1, 2),
-    ];
+    let second_operations = vec![two_qubit(GateIdentity::Cx, 1, 2)];
 
     let router = SabreRouter::new();
     let config = ci_config();
 
-    let first = route(
-        &router,
-        &first_operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("first route must succeed");
+    let first = route(&router, &first_operations, &topology, &mapping, &config)
+        .expect("first route must succeed");
 
-    let second = route(
-        &router,
-        &second_operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("second route must succeed");
+    let second = route(&router, &second_operations, &topology, &mapping, &config)
+        .expect("second route must succeed");
 
-    assert_eq!(
-        first.initial_mapping(),
-        &mapping
-    );
+    assert_eq!(&first.initial_mapping(), &mapping);
 
-    assert_eq!(
-        second.initial_mapping(),
-        &mapping
-    );
+    assert_eq!(&second.initial_mapping(), &mapping);
 
-    assert_eq!(
-        first_operations,
-        vec![
-            two_qubit(GateIdentity::Cx, 0, 4)
-        ]
-    );
+    assert_eq!(first_operations, vec![two_qubit(GateIdentity::Cx, 0, 4)]);
 
-    assert_eq!(
-        second_operations,
-        vec![
-            two_qubit(GateIdentity::Cx, 1, 2)
-        ]
-    );
+    assert_eq!(second_operations, vec![two_qubit(GateIdentity::Cx, 1, 2)]);
 
     assert_common_result_invariants(&first);
     assert_common_result_invariants(&second);
@@ -1640,23 +1440,11 @@ fn routing_same_input_after_previous_route_remains_reproducible() {
 
     let router = SabreRouter::new();
 
-    let first = route(
-        &router,
-        &operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("first route must succeed");
+    let first = route(&router, &operations, &topology, &mapping, &config)
+        .expect("first route must succeed");
 
-    let second = route(
-        &router,
-        &operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("second route must succeed");
+    let second = route(&router, &operations, &topology, &mapping, &config)
+        .expect("second route must succeed");
 
     assert_eq!(
         stable_result_signature(&first),
@@ -1674,12 +1462,7 @@ fn malformed_public_input_does_not_panic() {
     let topology = line_topology(4);
     let mapping = identity_mapping(4);
 
-    let malformed = vec![
-        QuantumOperation::new(
-            GateIdentity::Cx,
-            vec![],
-        ),
-    ];
+    let malformed = vec![QuantumOperation::new(GateIdentity::Cx, vec![])];
 
     let config = ci_config();
 
@@ -1698,8 +1481,7 @@ fn malformed_public_input_does_not_panic() {
         "malformed public routing input must return an error rather than panic"
     );
 
-    let result = outcome
-        .expect("catch_unwind must return an outer result");
+    let result = outcome.expect("catch_unwind must return an outer result");
 
     assert!(
         result.is_err(),
@@ -1710,10 +1492,7 @@ fn malformed_public_input_does_not_panic() {
 #[test]
 fn invalid_mapping_fixture_is_rejected_without_unsafe_behavior() {
     let result = catch_unwind(AssertUnwindSafe(|| {
-        QubitMapping::from_assignments([
-            (q(0), p(0)),
-            (q(1), p(0)),
-        ])
+        QubitMapping::from_assignments([(q(0), p(0)), (q(1), p(0))])
     }));
 
     assert!(
@@ -1722,9 +1501,7 @@ fn invalid_mapping_fixture_is_rejected_without_unsafe_behavior() {
     );
 
     assert!(
-        result
-            .expect("mapping constructor must complete")
-            .is_err(),
+        result.expect("mapping constructor must complete").is_err(),
         "duplicate physical assignment must return an error"
     );
 }
@@ -1737,15 +1514,9 @@ fn invalid_mapping_fixture_is_rejected_without_unsafe_behavior() {
 fn sabre_algorithm_identity_is_stable() {
     let router = SabreRouter::new();
 
-    assert_eq!(
-        router.name(),
-        "sabre"
-    );
+    assert_eq!(router.name(), "sabre");
 
-    assert_eq!(
-        router.heuristic(),
-        SabreHeuristic::Decay
-    );
+    assert_eq!(router.heuristic(), SabreHeuristic::Decay);
 }
 
 #[test]
@@ -1766,26 +1537,13 @@ fn sabre_explicit_heuristics_remain_valid_in_end_to_end_pipeline() {
     ] {
         let router = SabreRouter::with_heuristic(heuristic);
 
-        let result = route(
-            &router,
-            &operations,
-            &topology,
-            &mapping,
-            &ci_config(),
-        )
-        .unwrap_or_else(|error| {
-            panic!(
-                "SABRE heuristic {:?} failed integration routing: {error:?}",
-                heuristic
-            )
-        });
+        let result = route(&router, &operations, &topology, &mapping, &ci_config()).unwrap_or_else(
+            |error| panic!("SABRE heuristic {heuristic:?} failed integration routing: {error:?}"),
+        );
 
         assert_common_result_invariants(&result);
         assert_verification_success(&result);
-        assert_gate_sequence_preserved(
-            &operations,
-            &result,
-        );
+        assert_gate_sequence_preserved(&operations, &result);
     }
 }
 
@@ -1817,14 +1575,8 @@ fn production_routing_contract_is_satisfied_end_to_end() {
 
     let router = SabreRouter::new();
 
-    let result = route(
-        &router,
-        &operations,
-        &topology,
-        &mapping,
-        &config,
-    )
-    .expect("production end-to-end routing contract must succeed");
+    let result = route(&router, &operations, &topology, &mapping, &config)
+        .expect("production end-to-end routing contract must succeed");
 
     // -------------------------------------------------------------------------
     // Input preservation
@@ -1832,7 +1584,7 @@ fn production_routing_contract_is_satisfied_end_to_end() {
 
     assert_eq!(
         mapping,
-        *result.initial_mapping(),
+        result.initial_mapping(),
         "initial mapping must be captured exactly"
     );
 
@@ -1846,9 +1598,7 @@ fn production_routing_contract_is_satisfied_end_to_end() {
     // Mapping invariants
     // -------------------------------------------------------------------------
 
-    mapping
-        .validate()
-        .expect("input mapping must be valid");
+    mapping.validate().expect("input mapping must be valid");
 
     result
         .final_mapping()
@@ -1861,54 +1611,37 @@ fn production_routing_contract_is_satisfied_end_to_end() {
 
     assert_semantic_swaps_are_well_formed(&result);
 
-    assert_eq!(
-        result.metrics().inserted_swaps,
-        swap_count(&result)
-    );
+    assert_eq!(result.metrics().inserted_swaps, swap_count(&result));
 
     // -------------------------------------------------------------------------
     // Verification
     // -------------------------------------------------------------------------
 
-    assert_eq!(
-        result.verification_status(),
-        VerificationStatus::Passed
-    );
+    assert_eq!(result.verification_status(), VerificationStatus::Passed);
 
     // -------------------------------------------------------------------------
     // Metrics
     // -------------------------------------------------------------------------
 
-    assert_eq!(
-        result.metrics().original_operations,
-        operations.len()
-    );
+    assert_eq!(result.metrics().original_operations, operations.len());
 
-    assert_eq!(
-        result.metrics().final_operations,
-        result.operations().len()
-    );
+    assert_eq!(result.metrics().final_operations, result.operations().len());
 
-    assert!(
-        result.metrics().final_operations
-            >= result.metrics().original_operations
-    );
+    assert!(result.metrics().final_operations >= result.metrics().original_operations);
 
-    assert!(
-        result.metrics().physical_qubits
-            >= result.metrics().logical_qubits
-    );
+    assert!(result.metrics().physical_qubits >= result.metrics().logical_qubits);
 
     // -------------------------------------------------------------------------
     // Reproducibility
     // -------------------------------------------------------------------------
 
-    assert!(
-        result.reproducibility().deterministic
-    );
+    assert!(result.reproducibility().deterministic);
 
     assert_eq!(
-        result.reproducibility().seed,
+        result
+            .reproducibility()
+            .seed
+            .map(super::types::RoutingSeed::value),
         Some(0x5A4D_0001)
     );
 
@@ -1916,18 +1649,11 @@ fn production_routing_contract_is_satisfied_end_to_end() {
     // Stable algorithm identity
     // -------------------------------------------------------------------------
 
-    assert_eq!(
-        result.algorithm(),
-        "sabre"
-    );
+    assert_eq!(result.algorithm().name(), "sabre");
 
-    assert!(
-        !SABRE_ALGORITHM_VERSION.is_empty()
-    );
+    assert!(!SABRE_ALGORITHM_VERSION.is_empty());
 
-    assert!(
-        !SABRE_ROUTING_VERSION.is_empty()
-    );
+    assert!(!SABRE_ROUTING_VERSION.is_empty());
 }
 
 // =============================================================================

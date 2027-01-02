@@ -215,19 +215,12 @@
 use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId};
 use crate::quantum::scheduling::adapters::ir::adapt;
 use crate::quantum::scheduling::algorithms::asap::{
-    AsapScheduler,
-    ASAP_ALGORITHM_ID,
-    ASAP_ALGORITHM_NAME,
-    ASAP_ALGORITHM_VERSION,
+    AsapScheduler, ASAP_ALGORITHM_ID, ASAP_ALGORITHM_NAME, ASAP_ALGORITHM_VERSION,
 };
 use crate::quantum::scheduling::timing::time::{
-    Duration as TimingDuration,
-    TimePoint as TimingTimePoint,
+    Duration as TimingDuration, TimePoint as TimingTimePoint,
 };
-use crate::quantum::scheduling::types::{
-    Duration,
-    TimePoint,
-};
+use crate::quantum::scheduling::types::{Duration, TimePoint};
 
 // =============================================================================
 // Test helpers
@@ -251,7 +244,7 @@ use crate::quantum::scheduling::types::{
 /// The scheduler must be able to represent the absence of executable work
 /// without inventing machine characteristics.
 fn empty_circuit() -> crate::quantum::ir::QuantumCircuit {
-    crate::quantum::ir::QuantumCircuit::new(0, 0)
+    crate::quantum::ir::QuantumCircuit::new(crate::quantum::ir::CircuitId::new(0), 0, 0)
         .expect("the canonical zero-qubit, zero-operation circuit must be valid")
 }
 
@@ -311,8 +304,7 @@ fn scheduling_uses_canonical_logical_qubit_identity() {
     let canonical: crate::quantum::ir::qubit::QubitId = logical;
 
     assert_eq!(
-        canonical,
-        logical,
+        canonical, logical,
         "scheduling integration must preserve canonical logical qubit identity"
     );
 }
@@ -337,8 +329,7 @@ fn scheduling_uses_canonical_physical_qubit_identity() {
     let canonical: crate::quantum::ir::qubit::PhysicalQubitId = physical;
 
     assert_eq!(
-        canonical,
-        physical,
+        canonical, physical,
         "scheduling integration must preserve canonical physical qubit identity"
     );
 }
@@ -362,8 +353,8 @@ fn logical_and_physical_qubits_remain_distinct_domains() {
     let _: PhysicalQubitId = physical;
 
     assert_eq!(
-        logical.value(),
-        physical.value(),
+        logical.index(),
+        physical.index(),
         "the test deliberately uses the same numeric index"
     );
 
@@ -470,7 +461,7 @@ fn scheduling_time_origin_is_target_independent() {
     );
 
     assert_eq!(
-        timing_time.value(),
+        timing_time.attoseconds(),
         0,
         "the timing subsystem time origin must be zero"
     );
@@ -493,7 +484,7 @@ fn zero_duration_is_a_valid_scheduler_value() {
     );
 
     assert_eq!(
-        timing_duration.value(),
+        timing_duration.attoseconds(),
         0,
         "timing zero duration must have zero abstract coordinate"
     );
@@ -534,7 +525,7 @@ fn scheduling_time_arithmetic_is_checked() {
         .expect("timing 100 + 25 must fit in the timing time domain");
 
     assert_eq!(
-        timing_finish.value(),
+        timing_finish.attoseconds(),
         125,
         "timing checked addition must preserve the exact abstract coordinate"
     );
@@ -594,8 +585,7 @@ fn schedule_interval_preserves_start_duration_finish_relationship() {
         .expect("finish must not precede start");
 
     assert_eq!(
-        reconstructed_duration,
-        duration,
+        reconstructed_duration, duration,
         "finish - start must equal the scheduled duration"
     );
 }
@@ -778,16 +768,13 @@ fn core_scheduling_boundaries_are_available_together() {
 
     assert!(operations.is_empty());
 
-    assert_eq!(qubit.value(), 0);
-    assert_eq!(physical.value(), 0);
+    assert_eq!(qubit.index(), 0);
+    assert_eq!(physical.index(), 0);
 
     assert!(start.is_zero());
     assert!(duration.is_zero());
 
-    assert_eq!(
-        scheduler.algorithm_id(),
-        ASAP_ALGORITHM_ID
-    );
+    assert_eq!(scheduler.algorithm_id(), ASAP_ALGORITHM_ID);
 }
 
 // =============================================================================

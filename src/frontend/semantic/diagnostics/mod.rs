@@ -123,16 +123,8 @@ pub mod ordering;
 // ---------------------------------------------------------------------------
 
 pub use diagnostic::{
-    Diagnostic,
-    DiagnosticCategory,
-    DiagnosticCode,
-    DiagnosticLabel,
-    DiagnosticPhase,
-    DiagnosticSeverity,
-    DiagnosticValue,
-    FixIt,
-    FixItEdit,
-    RecoveryClassification,
+    Diagnostic, DiagnosticCategory, DiagnosticCode, DiagnosticLabel, DiagnosticPhase,
+    DiagnosticSeverity, DiagnosticValue, FixIt, FixItEdit, RecoveryClassification,
 };
 
 // ---------------------------------------------------------------------------
@@ -144,13 +136,9 @@ pub use diagnostic::{
 // ---------------------------------------------------------------------------
 
 pub use codes::{
-    BuiltinDiagnosticMetadata,
-    CategoryError,
-    DiagnosticCategory as RegisteredDiagnosticCategory,
-    DiagnosticCode as RegisteredDiagnosticCode,
-    DiagnosticCodeError,
-    DiagnosticSeverity as RegisteredDiagnosticSeverity,
-    BUILTIN_DIAGNOSTICS,
+    BuiltinDiagnosticMetadata, CategoryError, DiagnosticCategory as RegisteredDiagnosticCategory,
+    DiagnosticCode as RegisteredDiagnosticCode, DiagnosticCodeError,
+    DiagnosticSeverity as RegisteredDiagnosticSeverity, BUILTIN_DIAGNOSTICS,
 };
 
 // ---------------------------------------------------------------------------
@@ -162,10 +150,7 @@ pub use codes::{
 // ---------------------------------------------------------------------------
 
 pub use labels::{
-    DiagnosticLabel as SourceDiagnosticLabel,
-    DiagnosticLabels,
-    LabelInsertError,
-    LabelRole,
+    DiagnosticLabel as SourceDiagnosticLabel, DiagnosticLabels, LabelInsertError, LabelRole,
 };
 
 // ---------------------------------------------------------------------------
@@ -174,11 +159,7 @@ pub use labels::{
 // Do not implement a second comparator or deduplicator here.
 // ---------------------------------------------------------------------------
 
-pub use ordering::{
-    compare_diagnostics,
-    deduplicate_diagnostics,
-    sort_diagnostics,
-};
+pub use ordering::{compare_diagnostics, deduplicate_diagnostics, sort_diagnostics};
 
 // ---------------------------------------------------------------------------
 // Explicit conversions from registry concepts to record concepts
@@ -197,7 +178,6 @@ impl From<RegisteredDiagnosticSeverity> for DiagnosticSeverity {
             RegisteredDiagnosticSeverity::Warning => Self::Warning,
             RegisteredDiagnosticSeverity::Error => Self::Error,
             RegisteredDiagnosticSeverity::Fatal => Self::Fatal,
-            _ => Self::Error,
         }
     }
 }
@@ -213,25 +193,14 @@ impl From<RegisteredDiagnosticCategory> for DiagnosticCategory {
             RegisteredDiagnosticCategory::Capability => Self::Capability,
             RegisteredDiagnosticCategory::Resource => Self::Resource,
             RegisteredDiagnosticCategory::Contract => Self::Contract,
-            RegisteredDiagnosticCategory::Policy => {
-                Self::Extension(String::from("policy"))
-            }
-            RegisteredDiagnosticCategory::Provenance => {
-                Self::Extension(String::from("provenance"))
-            }
+            RegisteredDiagnosticCategory::Policy => Self::Extension(String::from("policy")),
+            RegisteredDiagnosticCategory::Provenance => Self::Extension(String::from("provenance")),
             RegisteredDiagnosticCategory::Domain => Self::Domain,
-            RegisteredDiagnosticCategory::Extension => {
-                Self::Extension(String::from("extension"))
-            }
-            RegisteredDiagnosticCategory::Evaluation => {
-                Self::Extension(String::from("evaluation"))
-            }
+            RegisteredDiagnosticCategory::Extension => Self::Extension(String::from("extension")),
+            RegisteredDiagnosticCategory::Evaluation => Self::Extension(String::from("evaluation")),
             RegisteredDiagnosticCategory::Analysis => Self::OperationalLimit,
             RegisteredDiagnosticCategory::Internal => Self::Internal,
-            RegisteredDiagnosticCategory::ExtensionCategory(name) => {
-                Self::Extension(name)
-            }
-            _ => Self::Extension(String::from("unclassified")),
+            RegisteredDiagnosticCategory::ExtensionCategory(name) => Self::Extension(name),
         }
     }
 }
@@ -276,11 +245,9 @@ mod tests {
         );
 
         assert_eq!(
-            DiagnosticCategory::from(
-                RegisteredDiagnosticCategory::ExtensionCategory(
-                    String::from("example-domain"),
-                ),
-            ),
+            DiagnosticCategory::from(RegisteredDiagnosticCategory::ExtensionCategory(
+                String::from("example-domain"),
+            ),),
             DiagnosticCategory::Extension(String::from("example-domain")),
         );
     }

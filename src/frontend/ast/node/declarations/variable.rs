@@ -331,18 +331,7 @@ use super::super::source::Span;
 /// `#[non_exhaustive]` deliberately prevents downstream code from assuming
 /// that the three currently defined forms are the permanent universe of
 /// Zamani binding forms.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    PartialEq,
-    Eq,
-    Hash,
-    PartialOrd,
-    Ord,
-    Serialize,
-    Deserialize,
-)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[non_exhaustive]
 pub enum VariableBindingKind {
     /// `let` binding.
@@ -491,20 +480,9 @@ impl VariableDeclaration {
         type_annotation: Option<NodeId>,
         initializer: Option<NodeId>,
     ) -> Self {
-        let node = Node::new(
-            id,
-            NodeKind::core(CoreNodeKind::Variable),
-            span,
-            metadata,
-        );
+        let node = Node::new(id, NodeKind::core(CoreNodeKind::Variable), span, metadata);
 
-        Self::from_node(
-            node,
-            binding_kind,
-            name,
-            type_annotation,
-            initializer,
-        )
+        Self::from_node(node, binding_kind, name, type_annotation, initializer)
     }
 
     /// Creates a variable declaration with default metadata.
@@ -568,10 +546,11 @@ impl VariableDeclaration {
     ///
     /// Empty identifiers are rejected because a variable declaration cannot
     /// structurally represent a named binding without a name.
-    pub fn set_name(
-        &mut self,
-        name: impl Into<String>,
-    ) -> Result<(), VariableValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] in these cases: the source identifier is empty.
+    pub fn set_name(&mut self, name: impl Into<String>) -> Result<(), VariableValidationError> {
         let name = name.into();
 
         if name.is_empty() {
@@ -583,17 +562,17 @@ impl VariableDeclaration {
     }
 
     /// Sets the binding kind.
-    pub fn set_binding_kind(&mut self, binding_kind: VariableBindingKind) {
+    pub const fn set_binding_kind(&mut self, binding_kind: VariableBindingKind) {
         self.binding_kind = binding_kind;
     }
 
     /// Sets or removes the type annotation.
-    pub fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
+    pub const fn set_type_annotation(&mut self, type_annotation: Option<NodeId>) {
         self.type_annotation = type_annotation;
     }
 
     /// Sets or removes the initializer.
-    pub fn set_initializer(&mut self, initializer: Option<NodeId>) {
+    pub const fn set_initializer(&mut self, initializer: Option<NodeId>) {
         self.initializer = initializer;
     }
 
@@ -619,13 +598,13 @@ impl VariableDeclaration {
 
     /// Returns the number of attached attributes.
     #[must_use]
-    pub fn attribute_count(&self) -> usize {
+    pub const fn attribute_count(&self) -> usize {
         self.attributes.len()
     }
 
     /// Returns the number of attached annotations.
     #[must_use]
-    pub fn annotation_count(&self) -> usize {
+    pub const fn annotation_count(&self) -> usize {
         self.annotations.len()
     }
 
@@ -650,8 +629,8 @@ impl VariableDeclaration {
     /// Returns the number of immediate child references.
     #[must_use]
     pub fn child_count(&self) -> usize {
-        self.type_annotation.is_some() as usize
-            + self.initializer.is_some() as usize
+        usize::from(self.type_annotation.is_some())
+            + usize::from(self.initializer.is_some())
             + self.attributes.len()
             + self.annotations.len()
     }
@@ -660,6 +639,10 @@ impl VariableDeclaration {
     ///
     /// This method intentionally does not inspect the referenced child nodes.
     /// Graph-level validation belongs to the AST structural validation layer.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`VariableValidationError`] in these cases: the source identifier is empty; the embedded common node does not identify itself as a variable node.
     pub fn validate_structure(&self) -> Result<(), VariableValidationError> {
         if self.name.is_empty() {
             return Err(VariableValidationError::EmptyName);
@@ -687,7 +670,7 @@ impl VariableDeclaration {
     /// Returns whether this declaration contains source-level attributes or
     /// annotations.
     #[must_use]
-    pub fn has_metadata_nodes(&self) -> bool {
+    pub const fn has_metadata_nodes(&self) -> bool {
         !self.attributes.is_empty() || !self.annotations.is_empty()
     }
 
@@ -733,21 +716,14 @@ pub enum VariableValidationError {
 }
 
 impl core::fmt::Display for VariableValidationError {
-    fn fmt(
-        &self,
-        formatter: &mut core::fmt::Formatter<'_>,
-    ) -> core::fmt::Result {
+    fn fmt(&self, formatter: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
         match self {
             Self::EmptyName => {
-                formatter.write_str(
-                    "variable declaration must contain a non-empty identifier",
-                )
+                formatter.write_str("variable declaration must contain a non-empty identifier")
             }
 
             Self::InvalidNodeKind => {
-                formatter.write_str(
-                    "variable declaration has an invalid AST node kind",
-                )
+                formatter.write_str("variable declaration has an invalid AST node kind")
             }
         }
     }
@@ -771,9 +747,9 @@ impl AstNode for VariableDeclaration {
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::super::node_id::NodeIdAllocator;
     use super::super::super::source::{SourceId, SourceOffset};
+    use super::*;
 
     fn test_span() -> Span {
         Span::new(
@@ -899,12 +875,7 @@ mod tests {
 
         assert_eq!(
             children,
-            vec![
-                type_id,
-                expression_id,
-                attribute_id,
-                annotation_id,
-            ]
+            vec![type_id, expression_id, attribute_id, annotation_id,]
         );
     }
 
@@ -981,10 +952,7 @@ mod tests {
         );
 
         assert_eq!(variable.id(), id);
-        assert_eq!(
-            variable.kind(),
-            &NodeKind::Core(CoreNodeKind::Variable)
-        );
+        assert_eq!(variable.kind(), &NodeKind::Core(CoreNodeKind::Variable));
     }
 
     #[test]
@@ -1020,9 +988,6 @@ mod tests {
             None,
         );
 
-        assert_eq!(
-            variable.diagnostic_description(),
-            "let answer"
-        );
+        assert_eq!(variable.diagnostic_description(), "let answer");
     }
 }

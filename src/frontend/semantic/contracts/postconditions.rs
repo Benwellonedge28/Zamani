@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -119,8 +118,8 @@ use core::fmt;
 use std::error::Error;
 
 use super::model::{
-    Contract, ContractKind, ContractModelError, ContractObligation,
-    ObligationIdAllocator, ObligationOrigin,
+    Contract, ContractKind, ContractModelError, ContractObligation, ObligationIdAllocator,
+    ObligationOrigin,
 };
 
 /// Errors produced while constructing postcondition obligations.
@@ -186,13 +185,13 @@ impl PostconditionObligations {
 
     /// Return the number of obligations in this collection.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.obligations.len()
     }
 
     /// Return whether the collection contains no obligations.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.obligations.is_empty()
     }
 
@@ -284,6 +283,10 @@ impl IntoIterator for PostconditionObligations {
 /// passes.
 ///
 /// It must not be used as a substitute for postcondition verification.
+///
+/// # Errors
+///
+/// Returns a [`PostconditionError`] when `allocate` fails.
 pub fn collect_postconditions(
     contract: &Contract,
     allocator: &mut ObligationIdAllocator,

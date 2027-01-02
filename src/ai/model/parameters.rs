@@ -160,15 +160,10 @@ pub struct ParameterInitialization {
 
 impl ParameterInitialization {
     /// Construct initialization metadata with no arguments or random stream.
-    pub fn new(
-        policy: impl Into<String>,
-    ) -> Result<Self, ParameterError> {
+    pub fn new(policy: impl Into<String>) -> Result<Self, ParameterError> {
         let policy = policy.into();
 
-        validate_qualified_identifier(
-            "initialization policy",
-            &policy,
-        )?;
+        validate_qualified_identifier("initialization policy", &policy)?;
 
         Ok(Self {
             policy,
@@ -179,10 +174,7 @@ impl ParameterInitialization {
 
     /// Attach a canonical expression reference for initialization arguments.
     #[must_use]
-    pub fn with_arguments(
-        mut self,
-        arguments: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_arguments(mut self, arguments: ModelExpressionRef) -> Self {
         self.arguments = Some(arguments);
         self
     }
@@ -194,10 +186,7 @@ impl ParameterInitialization {
     ) -> Result<Self, ParameterError> {
         let reference = reference.into();
 
-        validate_non_empty_text(
-            "random stream reference",
-            &reference,
-        )?;
+        validate_non_empty_text("random stream reference", &reference)?;
 
         self.random_stream_reference = Some(reference);
 
@@ -206,16 +195,10 @@ impl ParameterInitialization {
 
     /// Validate the metadata, including values obtained through decoding.
     pub fn validate(&self) -> Result<(), ParameterError> {
-        validate_qualified_identifier(
-            "initialization policy",
-            &self.policy,
-        )?;
+        validate_qualified_identifier("initialization policy", &self.policy)?;
 
         if let Some(reference) = &self.random_stream_reference {
-            validate_non_empty_text(
-                "random stream reference",
-                reference,
-            )?;
+            validate_non_empty_text("random stream reference", reference)?;
         }
 
         Ok(())
@@ -267,16 +250,10 @@ impl ParameterConstraint {
     }
 
     /// Attach a qualified constraint category.
-    pub fn with_category(
-        mut self,
-        category: impl Into<String>,
-    ) -> Result<Self, ParameterError> {
+    pub fn with_category(mut self, category: impl Into<String>) -> Result<Self, ParameterError> {
         let category = category.into();
 
-        validate_qualified_identifier(
-            "constraint category",
-            &category,
-        )?;
+        validate_qualified_identifier("constraint category", &category)?;
 
         self.category = Some(category);
 
@@ -290,10 +267,7 @@ impl ParameterConstraint {
     ) -> Result<Self, ParameterError> {
         let description = description.into();
 
-        validate_non_empty_text(
-            "constraint description",
-            &description,
-        )?;
+        validate_non_empty_text("constraint description", &description)?;
 
         self.description = Some(description);
 
@@ -303,17 +277,11 @@ impl ParameterConstraint {
     /// Validate constraint metadata.
     pub fn validate(&self) -> Result<(), ParameterError> {
         if let Some(category) = &self.category {
-            validate_qualified_identifier(
-                "constraint category",
-                category,
-            )?;
+            validate_qualified_identifier("constraint category", category)?;
         }
 
         if let Some(description) = &self.description {
-            validate_non_empty_text(
-                "constraint description",
-                description,
-            )?;
+            validate_non_empty_text("constraint description", description)?;
         }
 
         Ok(())
@@ -339,37 +307,22 @@ pub struct ParameterMetadata {
 
 impl ParameterMetadata {
     /// Construct validated parameter metadata.
-    pub fn new(
-        key: impl Into<String>,
-        value: impl Into<String>,
-    ) -> Result<Self, ParameterError> {
+    pub fn new(key: impl Into<String>, value: impl Into<String>) -> Result<Self, ParameterError> {
         let key = key.into();
         let value = value.into();
 
-        validate_qualified_identifier(
-            "parameter metadata key",
-            &key,
-        )?;
+        validate_qualified_identifier("parameter metadata key", &key)?;
 
-        validate_non_empty_text(
-            "parameter metadata value",
-            &value,
-        )?;
+        validate_non_empty_text("parameter metadata value", &value)?;
 
         Ok(Self { key, value })
     }
 
     /// Validate metadata, including values obtained through decoding.
     pub fn validate(&self) -> Result<(), ParameterError> {
-        validate_qualified_identifier(
-            "parameter metadata key",
-            &self.key,
-        )?;
+        validate_qualified_identifier("parameter metadata key", &self.key)?;
 
-        validate_non_empty_text(
-            "parameter metadata value",
-            &self.value,
-        )
+        validate_non_empty_text("parameter metadata value", &self.value)
     }
 }
 
@@ -463,30 +416,21 @@ impl ModelParameter {
 
     /// Attach a canonical default-expression reference.
     #[must_use]
-    pub fn with_default(
-        mut self,
-        default: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_default(mut self, default: ModelExpressionRef) -> Self {
         self.default = Some(default);
         self
     }
 
     /// Append a declarative constraint.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        constraint: ParameterConstraint,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: ParameterConstraint) -> Self {
         self.constraints.push(constraint);
         self
     }
 
     /// Set initialization metadata.
     #[must_use]
-    pub fn with_initialization(
-        mut self,
-        initialization: ParameterInitialization,
-    ) -> Self {
+    pub fn with_initialization(mut self, initialization: ParameterInitialization) -> Self {
         self.initialization = Some(initialization);
         self
     }
@@ -506,10 +450,7 @@ impl ModelParameter {
     }
 
     /// Append validated metadata.
-    pub fn with_metadata(
-        mut self,
-        metadata: ParameterMetadata,
-    ) -> Result<Self, ParameterError> {
+    pub fn with_metadata(mut self, metadata: ParameterMetadata) -> Result<Self, ParameterError> {
         metadata.validate()?;
         self.metadata.push(metadata);
         Ok(self)
@@ -517,10 +458,7 @@ impl ModelParameter {
 
     /// Attach a canonical provenance identity.
     #[must_use]
-    pub fn with_provenance(
-        mut self,
-        provenance: ProvenanceId,
-    ) -> Self {
+    pub fn with_provenance(mut self, provenance: ProvenanceId) -> Self {
         self.provenance = Some(provenance);
         self
     }
@@ -569,9 +507,7 @@ impl ModelParameters {
     ///
     /// No fixed parameter count is imposed. Duplicate detection uses ordered
     /// indexes rather than repeated linear scans.
-    pub fn new(
-        parameters: Vec<ModelParameter>,
-    ) -> Result<Self, ParameterError> {
+    pub fn new(parameters: Vec<ModelParameter>) -> Result<Self, ParameterError> {
         let mut by_id = BTreeMap::new();
         let mut by_name = BTreeMap::new();
 
@@ -579,9 +515,7 @@ impl ModelParameters {
             parameter.validate()?;
 
             if by_id.insert(parameter.id, index).is_some() {
-                return Err(ParameterError::DuplicateIdentity(
-                    parameter.id,
-                ));
+                return Err(ParameterError::DuplicateIdentity(parameter.id));
             }
 
             if by_name.insert(parameter.name.clone(), index).is_some() {
@@ -622,30 +556,18 @@ impl ModelParameters {
 
     /// Find a parameter by its canonical identity.
     #[must_use]
-    pub fn get_by_id(
-        &self,
-        id: AiParameterId,
-    ) -> Option<&ModelParameter> {
-        self.by_id
-            .get(&id)
-            .map(|&index| &self.parameters[index])
+    pub fn get_by_id(&self, id: AiParameterId) -> Option<&ModelParameter> {
+        self.by_id.get(&id).map(|&index| &self.parameters[index])
     }
 
     /// Find a parameter by its canonical semantic name.
     #[must_use]
-    pub fn get_by_name(
-        &self,
-        name: &SemanticName,
-    ) -> Option<&ModelParameter> {
-        self.by_name
-            .get(name)
-            .map(|&index| &self.parameters[index])
+    pub fn get_by_name(&self, name: &SemanticName) -> Option<&ModelParameter> {
+        self.by_name.get(name).map(|&index| &self.parameters[index])
     }
 
     /// Iterate over declarations in source/declaration order.
-    pub fn iter(
-        &self,
-    ) -> impl ExactSizeIterator<Item = &ModelParameter> + '_ {
+    pub fn iter(&self) -> impl ExactSizeIterator<Item = &ModelParameter> + '_ {
         self.parameters.iter()
     }
 
@@ -654,8 +576,7 @@ impl ModelParameters {
     /// This is useful after decoding or when checking externally supplied
     /// data. The index is never trusted without checking its consistency.
     pub fn validate(&self) -> Result<(), ParameterError> {
-        if self.by_id.len() != self.parameters.len()
-            || self.by_name.len() != self.parameters.len()
+        if self.by_id.len() != self.parameters.len() || self.by_name.len() != self.parameters.len()
         {
             return Err(ParameterError::IndexInconsistency);
         }
@@ -685,15 +606,10 @@ impl ModelParameters {
 #[non_exhaustive]
 pub enum ParameterError {
     /// A required textual field was empty or contained only whitespace.
-    EmptyText {
-        field: &'static str,
-    },
+    EmptyText { field: &'static str },
 
     /// A qualified identifier was malformed.
-    InvalidQualifiedIdentifier {
-        field: &'static str,
-        value: String,
-    },
+    InvalidQualifiedIdentifier { field: &'static str, value: String },
 
     /// The parameter identity was already present in the collection.
     DuplicateIdentity(AiParameterId),
@@ -712,25 +628,16 @@ impl fmt::Display for ParameterError {
                 write!(formatter, "{field} must not be empty")
             }
             Self::InvalidQualifiedIdentifier { field, value } => {
-                write!(
-                    formatter,
-                    "invalid {field} identifier: {value:?}"
-                )
+                write!(formatter, "invalid {field} identifier: {value:?}")
             }
             Self::DuplicateIdentity(id) => {
-                write!(
-                    formatter,
-                    "duplicate AI parameter identity: {id}"
-                )
+                write!(formatter, "duplicate AI parameter identity: {id}")
             }
             Self::DuplicateName => {
                 write!(formatter, "duplicate AI parameter name")
             }
             Self::IndexInconsistency => {
-                write!(
-                    formatter,
-                    "AI parameter collection index is inconsistent"
-                )
+                write!(formatter, "AI parameter collection index is inconsistent")
             }
         }
     }
@@ -742,10 +649,7 @@ impl Error for ParameterError {}
 // Validation helpers
 // =============================================================================
 
-fn validate_non_empty_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ParameterError> {
+fn validate_non_empty_text(field: &'static str, value: &str) -> Result<(), ParameterError> {
     if value.trim().is_empty() {
         return Err(ParameterError::EmptyText { field });
     }
@@ -757,34 +661,25 @@ fn validate_non_empty_text(
 ///
 /// This intentionally does not impose a finite vocabulary of initialization
 /// policies, metadata keys, or constraint categories.
-fn validate_qualified_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ParameterError> {
+fn validate_qualified_identifier(field: &'static str, value: &str) -> Result<(), ParameterError> {
     validate_non_empty_text(field, value)?;
 
     let mut segment_has_character = false;
 
     for character in value.chars() {
-        if character.is_control()
-            || character.is_whitespace()
-        {
-            return Err(
-                ParameterError::InvalidQualifiedIdentifier {
-                    field,
-                    value: value.to_owned(),
-                },
-            );
+        if character.is_control() || character.is_whitespace() {
+            return Err(ParameterError::InvalidQualifiedIdentifier {
+                field,
+                value: value.to_owned(),
+            });
         }
 
         if character == '.' {
             if !segment_has_character {
-                return Err(
-                    ParameterError::InvalidQualifiedIdentifier {
-                        field,
-                        value: value.to_owned(),
-                    },
-                );
+                return Err(ParameterError::InvalidQualifiedIdentifier {
+                    field,
+                    value: value.to_owned(),
+                });
             }
 
             segment_has_character = false;
@@ -794,12 +689,10 @@ fn validate_qualified_identifier(
     }
 
     if !segment_has_character {
-        return Err(
-            ParameterError::InvalidQualifiedIdentifier {
-                field,
-                value: value.to_owned(),
-            },
-        );
+        return Err(ParameterError::InvalidQualifiedIdentifier {
+            field,
+            value: value.to_owned(),
+        });
     }
 
     Ok(())
@@ -831,10 +724,7 @@ mod tests {
 
     #[test]
     fn accepts_extension_defined_initialization_policy() {
-        let initialization =
-            ParameterInitialization::new(
-                "vendor.extension.initialization.custom",
-            )
+        let initialization = ParameterInitialization::new("vendor.extension.initialization.custom")
             .expect("qualified extension policy should be accepted");
 
         assert_eq!(
@@ -847,50 +737,23 @@ mod tests {
     fn metadata_requires_a_nonempty_key_and_value() {
         assert!(ParameterMetadata::new("ai.parameter.label", "").is_err());
 
-        assert!(
-            ParameterMetadata::new(
-                "ai.parameter.label",
-                "weight tensor",
-            )
-            .is_ok()
-        );
+        assert!(ParameterMetadata::new("ai.parameter.label", "weight tensor",).is_ok());
     }
 
     #[test]
     fn qualified_identifier_rejects_empty_segments() {
-        assert!(
-            validate_qualified_identifier(
-                "test identifier",
-                "ai..parameter",
-            )
-            .is_err()
-        );
+        assert!(validate_qualified_identifier("test identifier", "ai..parameter",).is_err());
 
-        assert!(
-            validate_qualified_identifier(
-                "test identifier",
-                ".ai.parameter",
-            )
-            .is_err()
-        );
+        assert!(validate_qualified_identifier("test identifier", ".ai.parameter",).is_err());
 
-        assert!(
-            validate_qualified_identifier(
-                "test identifier",
-                "ai.parameter.",
-            )
-            .is_err()
-        );
+        assert!(validate_qualified_identifier("test identifier", "ai.parameter.",).is_err());
     }
 
     #[test]
     fn qualified_identifier_accepts_future_namespaces() {
         assert!(
-            validate_qualified_identifier(
-                "test identifier",
-                "future.domain.parameter.policy",
-            )
-            .is_ok()
+            validate_qualified_identifier("test identifier", "future.domain.parameter.policy",)
+                .is_ok()
         );
     }
 }

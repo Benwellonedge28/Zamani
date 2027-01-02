@@ -16,7 +16,7 @@
 //! - Block comments are non-nesting and terminate at the first `*/`.
 //! - Comment source spelling is preserved in the original source.
 //! - Ranges use UTF-8 byte offsets; cursor lines and columns use the
-//!   canonical CursorPosition representation.
+//!   canonical `CursorPosition` representation.
 //! - Configured budgets count the complete comment spelling in UTF-8 bytes.
 //! - Comment recognition errors do not promise cursor rollback.
 //!
@@ -24,11 +24,7 @@
 //! introduce language-level comment-size limits.
 
 use crate::frontend::lexer::comment::{
-    scan_comment,
-    scan_comment_with_limit,
-    Comment,
-    CommentErrorKind,
-    CommentKind,
+    scan_comment, scan_comment_with_limit, Comment, CommentErrorKind, CommentKind,
 };
 use crate::frontend::lexer::config::ResourceLimit;
 use crate::frontend::lexer::cursor::{Cursor, CursorPosition};
@@ -36,12 +32,8 @@ use crate::frontend::lexer::cursor::{Cursor, CursorPosition};
 fn recognize(source: &str) -> (Comment, Cursor<'_>) {
     let mut cursor = Cursor::new(source);
     let comment = scan_comment(&mut cursor)
-        .unwrap_or_else(|error| {
-            panic!("expected valid comment in {source:?}: {error}")
-        })
-        .unwrap_or_else(|| {
-            panic!("expected comment at the beginning of {source:?}")
-        });
+        .unwrap_or_else(|error| panic!("expected valid comment in {source:?}: {error}"))
+        .unwrap_or_else(|| panic!("expected comment at the beginning of {source:?}"));
 
     (comment, cursor)
 }
@@ -55,7 +47,10 @@ fn assert_comment(
     let (comment, cursor) = recognize(source);
 
     assert_eq!(comment.kind(), expected_kind);
-    assert_eq!(comment.spelling(&cursor).expect("valid source range"), expected_spelling);
+    assert_eq!(
+        comment.spelling(&cursor).expect("valid source range"),
+        expected_spelling
+    );
     assert_eq!(comment.byte_len(), expected_spelling.len());
     assert_eq!(comment.byte_range(), 0..expected_spelling.len());
     assert_eq!(cursor.remaining(), expected_remaining);
@@ -67,8 +62,7 @@ fn assert_non_comment_is_unchanged(source: &str) {
     let initial_position = cursor.position();
     let initial_remaining = cursor.remaining();
 
-    let result = scan_comment(&mut cursor)
-        .expect("non-comment input is not a scanning error");
+    let result = scan_comment(&mut cursor).expect("non-comment input is not a scanning error");
 
     assert!(result.is_none(), "unexpected comment for {source:?}");
     assert_eq!(cursor.position(), initial_position);
@@ -91,12 +85,7 @@ fn recognizes_ordinary_line_comments() {
         "\r\nnext",
     );
 
-    assert_comment(
-        "//",
-        CommentKind::Line,
-        "//",
-        "",
-    );
+    assert_comment("//", CommentKind::Line, "//", "");
 
     assert_comment(
         "// comment at EOF",
@@ -122,12 +111,7 @@ fn recognizes_documentation_line_comments() {
         "\rnext",
     );
 
-    assert_comment(
-        "///",
-        CommentKind::DocumentationLine,
-        "///",
-        "",
-    );
+    assert_comment("///", CommentKind::DocumentationLine, "///", "");
 
     let (comment, _) = recognize("/// documentation");
     assert!(comment.kind().is_documentation());
@@ -144,26 +128,11 @@ fn recognizes_ordinary_block_comments() {
         "next",
     );
 
-    assert_comment(
-        "/**/",
-        CommentKind::Block,
-        "/**/",
-        "",
-    );
+    assert_comment("/**/", CommentKind::Block, "/**/", "");
 
-    assert_comment(
-        "/* */",
-        CommentKind::Block,
-        "/* */",
-        "",
-    );
+    assert_comment("/* */", CommentKind::Block, "/* */", "");
 
-    assert_comment(
-        "/**/",
-        CommentKind::Block,
-        "/**/",
-        "",
-    );
+    assert_comment("/**/", CommentKind::Block, "/**/", "");
 
     let (comment, _) = recognize("/* ordinary */");
     assert!(!comment.kind().is_documentation());
@@ -257,12 +226,7 @@ fn line_comments_stop_before_cr_lf_and_eof() {
 #[test]
 fn line_comments_preserve_other_unicode_characters() {
     let source = "// λ 世界 🛰️ café";
-    assert_comment(
-        source,
-        CommentKind::Line,
-        source,
-        "",
-    );
+    assert_comment(source, CommentKind::Line, source, "");
 }
 
 #[test]
@@ -311,7 +275,10 @@ fn comment_spans_use_utf8_byte_offsets() {
     assert_eq!(comment.end().line(), 1);
     assert_eq!(comment.start().column(), 3);
     assert_eq!(comment.end().column(), 13);
-    assert_eq!(comment.spelling(&cursor).expect("valid range"), "// comment");
+    assert_eq!(
+        comment.spelling(&cursor).expect("valid range"),
+        "// comment"
+    );
     assert_eq!(cursor.remaining(), "\n");
 }
 
@@ -354,8 +321,7 @@ fn unterminated_block_comments_are_reported_at_eof() {
     ] {
         let mut cursor = Cursor::new(source);
 
-        let error = scan_comment(&mut cursor)
-            .expect_err("unterminated block comment must fail");
+        let error = scan_comment(&mut cursor).expect_err("unterminated block comment must fail");
 
         assert_eq!(
             error.kind(),
@@ -376,8 +342,7 @@ fn an_unterminated_block_comment_does_not_get_reclassified_as_a_line_comment() {
     let source = "/* not a line comment";
     let mut cursor = Cursor::new(source);
 
-    let error = scan_comment(&mut cursor)
-        .expect_err("block opener without terminator must fail");
+    let error = scan_comment(&mut cursor).expect_err("block opener without terminator must fail");
 
     assert_eq!(error.kind(), CommentErrorKind::UnterminatedBlockComment);
     assert!(cursor.is_eof());
@@ -386,8 +351,7 @@ fn an_unterminated_block_comment_does_not_get_reclassified_as_a_line_comment() {
 #[test]
 fn configured_budget_counts_the_complete_comment_spelling() {
     let source = "//abc";
-    let limit = ResourceLimit::at_most(source.len())
-        .expect("positive byte budget");
+    let limit = ResourceLimit::at_most(source.len()).expect("positive byte budget");
 
     let mut cursor = Cursor::new(source);
     let comment = scan_comment_with_limit(&mut cursor, limit)
@@ -401,8 +365,7 @@ fn configured_budget_counts_the_complete_comment_spelling() {
 #[test]
 fn configured_budget_rejects_comments_that_exceed_the_budget() {
     let source = "//abcdef";
-    let limit = ResourceLimit::at_most(4)
-        .expect("positive byte budget");
+    let limit = ResourceLimit::at_most(4).expect("positive byte budget");
 
     let mut cursor = Cursor::new(source);
     let error = scan_comment_with_limit(&mut cursor, limit)
@@ -418,8 +381,7 @@ fn configured_budget_rejects_comments_that_exceed_the_budget() {
 #[test]
 fn budget_counts_utf8_bytes_not_unicode_scalar_values() {
     let source = "//λ";
-    let limit = ResourceLimit::at_most(3)
-        .expect("positive byte budget");
+    let limit = ResourceLimit::at_most(3).expect("positive byte budget");
 
     let mut cursor = Cursor::new(source);
     let error = scan_comment_with_limit(&mut cursor, limit)
@@ -433,8 +395,7 @@ fn budget_counts_utf8_bytes_not_unicode_scalar_values() {
 #[test]
 fn block_comment_budget_includes_both_delimiters() {
     let source = "/*x*/";
-    let limit = ResourceLimit::at_most(source.len() - 1)
-        .expect("positive byte budget");
+    let limit = ResourceLimit::at_most(source.len() - 1).expect("positive byte budget");
 
     let mut cursor = Cursor::new(source);
     let error = scan_comment_with_limit(&mut cursor, limit)
@@ -451,12 +412,9 @@ fn unlimited_budget_does_not_impose_a_fixed_comment_length_ceiling() {
     let source = format!("/*{body}*/");
     let mut cursor = Cursor::new(&source);
 
-    let comment = scan_comment_with_limit(
-        &mut cursor,
-        ResourceLimit::Unlimited,
-    )
-    .expect("valid comment with unlimited explicit budget")
-    .expect("comment should be found");
+    let comment = scan_comment_with_limit(&mut cursor, ResourceLimit::Unlimited)
+        .expect("valid comment with unlimited explicit budget")
+        .expect("comment should be found");
 
     assert_eq!(comment.kind(), CommentKind::Block);
     assert_eq!(comment.byte_len(), source.len());
@@ -487,7 +445,10 @@ fn comments_can_be_scanned_sequentially_without_consuming_neighbors() {
         .expect("second comment");
 
     assert_eq!(second.kind(), CommentKind::Block);
-    assert_eq!(second.spelling(&cursor).expect("valid range"), "/* second */");
+    assert_eq!(
+        second.spelling(&cursor).expect("valid range"),
+        "/* second */"
+    );
     assert_eq!(cursor.remaining(), "/// third\ncode");
 
     let third = scan_comment(&mut cursor)
@@ -514,10 +475,7 @@ fn comment_classification_is_deterministic() {
             let (comment, cursor) = recognize(source);
 
             assert_eq!(comment.kind(), expected_kind);
-            assert_eq!(
-                comment.spelling(&cursor).expect("valid range"),
-                source
-            );
+            assert_eq!(comment.spelling(&cursor).expect("valid range"), source);
             assert_eq!(comment.byte_range(), 0..source.len());
         }
     }

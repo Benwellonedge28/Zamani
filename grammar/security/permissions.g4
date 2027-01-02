@@ -339,7 +339,7 @@ permissionDeclaration
       genericParameters?
       permissionInheritanceClause?
       permissionBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -373,7 +373,7 @@ permissionMetadata
     : identifier
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -420,7 +420,7 @@ permissionReferenceCall
 permissionRequirement
     : REQUIRES
       permissionRequirementExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -462,7 +462,7 @@ authorizationPolicyDeclaration
       qualifiedName
       genericParameters?
       policyBody
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -487,7 +487,7 @@ policyMetadata
     : identifier
       ASSIGN
       expression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -516,7 +516,7 @@ authorizationRule
       authorizationResourceClause?
       authorizationConditionClause?
       authorizationObligationClause*
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -732,12 +732,12 @@ grantDeclaration
       grantResourceClause?
       grantConditionClause?
       grantObligationClause*
-      SEMI
+      SEMICOLON
     ;
 
 
 grantSubjectClause
-    : TO
+    : TO_KW
       authorizationSubject
     ;
 
@@ -749,7 +749,7 @@ grantPermissionClause
 
 
 grantResourceClause
-    : ON
+    : ON_KW
       authorizationResource
     ;
 
@@ -782,7 +782,7 @@ revokeDeclaration
       revokePermissionClause
       revokeResourceClause?
       revokeConditionClause?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -799,7 +799,7 @@ revokePermissionClause
 
 
 revokeResourceClause
-    : ON
+    : ON_KW
       authorizationResource
     ;
 
@@ -830,7 +830,7 @@ revokeConditionClause
 permissionObligation
     : OBLIGE
       authorizationObligation
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -858,7 +858,7 @@ permissionBinding
     : REQUIRES
       PERMISSION
       permissionReferenceExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -866,7 +866,7 @@ permissionGrantBinding
     : GRANT
       PERMISSION
       permissionReferenceExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -874,7 +874,7 @@ permissionDenyBinding
     : DENY
       PERMISSION
       permissionReferenceExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -933,12 +933,12 @@ conditionalPermission
 permissionDelegation
     : DELEGATE
       authorizationSubject
-      TO
+      TO_KW
       authorizationSubject
       FOR
       permissionReferenceExpression
       delegationCondition?
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -989,7 +989,7 @@ scopedPermissionDeclaration
       qualifiedName
       permissionScope
       permissionBody?
-      SEMI?
+      SEMICOLON?
     ;
 
 
@@ -1004,7 +1004,7 @@ principalPermissionBinding
       REQUIRES
       PERMISSION
       permissionReferenceExpression
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1022,7 +1022,7 @@ principalPermissionBinding
 defaultAuthorizationDecision
     : DEFAULT
       authorizationDecision
-      SEMI
+      SEMICOLON
     ;
 
 
@@ -1038,7 +1038,7 @@ defaultAuthorizationDecision
 policyPriority
     : PRIORITY
       expression
-      SEMI
+      SEMICOLON
     ;
 
 

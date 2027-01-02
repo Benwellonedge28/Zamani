@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -105,11 +104,7 @@
 use core::fmt;
 use core::ops::Add;
 
-use crate::quantum::ir::classical::integer::{
-    IntegerError,
-    SignedInteger,
-    UnsignedInteger,
-};
+use crate::quantum::ir::classical::integer::{IntegerError, SignedInteger, UnsignedInteger};
 
 // =============================================================================
 // 1. NUMERIC ERRORS
@@ -134,14 +129,10 @@ pub enum NumericOperation {
 #[non_exhaustive]
 pub enum NumericError {
     /// Arithmetic cannot represent the requested result.
-    Overflow {
-        operation: NumericOperation,
-    },
+    Overflow { operation: NumericOperation },
 
     /// Division or remainder by zero.
-    DivisionByZero {
-        operation: NumericOperation,
-    },
+    DivisionByZero { operation: NumericOperation },
 
     /// A negative value cannot be represented as unsigned.
     NegativeUnsigned,
@@ -150,18 +141,13 @@ pub enum NumericError {
     NonFiniteOperand,
 
     /// An operation produced NaN or infinity.
-    NonFiniteResult {
-        operation: NumericOperation,
-    },
+    NonFiniteResult { operation: NumericOperation },
 
     /// A numerical input collection is empty.
     EmptyInput,
 
     /// Input lengths are incompatible.
-    LengthMismatch {
-        left: usize,
-        right: usize,
-    },
+    LengthMismatch { left: usize, right: usize },
 
     /// An underlying canonical arbitrary-width integer operation failed.
     Integer(IntegerError),
@@ -197,31 +183,19 @@ impl fmt::Display for NumericError {
             }
 
             Self::NegativeUnsigned => {
-                f.write_str(
-                    "negative value cannot be represented as unsigned"
-                )
+                f.write_str("negative value cannot be represented as unsigned")
             }
 
-            Self::NonFiniteOperand => {
-                f.write_str("non-finite numerical operand")
-            }
+            Self::NonFiniteOperand => f.write_str("non-finite numerical operand"),
 
             Self::NonFiniteResult { operation } => {
-                write!(
-                    f,
-                    "non-finite numerical result during {operation}"
-                )
+                write!(f, "non-finite numerical result during {operation}")
             }
 
-            Self::EmptyInput => {
-                f.write_str("numerical input is empty")
-            }
+            Self::EmptyInput => f.write_str("numerical input is empty"),
 
             Self::LengthMismatch { left, right } => {
-                write!(
-                    f,
-                    "numerical input lengths differ: {left} and {right}"
-                )
+                write!(f, "numerical input lengths differ: {left} and {right}")
             }
 
             Self::Integer(error) => {
@@ -232,9 +206,7 @@ impl fmt::Display for NumericError {
 }
 
 impl std::error::Error for NumericError {
-    fn source(
-        &self,
-    ) -> Option<&(dyn std::error::Error + 'static)> {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Integer(error) => Some(error),
             _ => None,
@@ -245,11 +217,9 @@ impl std::error::Error for NumericError {
 impl From<IntegerError> for NumericError {
     fn from(error: IntegerError) -> Self {
         match error {
-            IntegerError::DivisionByZero => {
-                Self::DivisionByZero {
-                    operation: NumericOperation::Division,
-                }
-            }
+            IntegerError::DivisionByZero => Self::DivisionByZero {
+                operation: NumericOperation::Division,
+            },
 
             other => Self::Integer(other),
         }
@@ -282,41 +252,24 @@ pub trait NumericScalar: Clone + PartialEq {
     fn is_zero(&self) -> bool;
 
     /// Checked addition.
-    fn checked_add(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError>;
+    fn checked_add(&self, rhs: &Self) -> Result<Self, NumericError>;
 
     /// Checked subtraction.
-    fn checked_sub(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError>;
+    fn checked_sub(&self, rhs: &Self) -> Result<Self, NumericError>;
 
     /// Checked multiplication.
-    fn checked_mul(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError>;
+    fn checked_mul(&self, rhs: &Self) -> Result<Self, NumericError>;
 
     /// Checked division.
-    fn checked_div(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError>;
+    fn checked_div(&self, rhs: &Self) -> Result<Self, NumericError>;
 
     /// Checked remainder.
-    fn checked_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError>;
+    fn checked_rem(&self, rhs: &Self) -> Result<Self, NumericError>;
 
     /// Checked negation.
     ///
     /// Unsigned numeric types may reject nonzero negation.
-    fn checked_neg(
-        &self,
-    ) -> Result<Self, NumericError>;
+    fn checked_neg(&self) -> Result<Self, NumericError>;
 }
 
 // =============================================================================
@@ -414,14 +367,7 @@ macro_rules! implement_signed_numeric {
     };
 }
 
-implement_signed_numeric!(
-    i8,
-    i16,
-    i32,
-    i64,
-    i128,
-    isize,
-);
+implement_signed_numeric!(i8, i16, i32, i64, i128, isize,);
 
 // =============================================================================
 // 4. PRIMITIVE UNSIGNED INTEGER IMPLEMENTATIONS
@@ -519,14 +465,7 @@ macro_rules! implement_unsigned_numeric {
     };
 }
 
-implement_unsigned_numeric!(
-    u8,
-    u16,
-    u32,
-    u64,
-    u128,
-    usize,
-);
+implement_unsigned_numeric!(u8, u16, u32, u64, u128, usize,);
 
 // =============================================================================
 // 5. FINITE FLOATING-POINT IMPLEMENTATIONS
@@ -640,9 +579,7 @@ macro_rules! implement_float_numeric {
     };
 }
 
-fn ensure_finite<T: FiniteNumber>(
-    value: T,
-) -> Result<(), NumericError> {
+fn ensure_finite<T: FiniteNumber>(value: T) -> Result<(), NumericError> {
     if value.is_finite() {
         Ok(())
     } else {
@@ -702,49 +639,27 @@ impl NumericScalar for UnsignedInteger {
         UnsignedInteger::is_zero(self)
     }
 
-    fn checked_add(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        UnsignedInteger::checked_add(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_add(&self, rhs: &Self) -> Result<Self, NumericError> {
+        UnsignedInteger::checked_add(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_sub(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        UnsignedInteger::checked_sub(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_sub(&self, rhs: &Self) -> Result<Self, NumericError> {
+        UnsignedInteger::checked_sub(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_mul(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        UnsignedInteger::checked_mul(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_mul(&self, rhs: &Self) -> Result<Self, NumericError> {
+        UnsignedInteger::checked_mul(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_div(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        UnsignedInteger::checked_div(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_div(&self, rhs: &Self) -> Result<Self, NumericError> {
+        UnsignedInteger::checked_div(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        UnsignedInteger::checked_rem(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_rem(&self, rhs: &Self) -> Result<Self, NumericError> {
+        UnsignedInteger::checked_rem(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_neg(
-        &self,
-    ) -> Result<Self, NumericError> {
+    fn checked_neg(&self) -> Result<Self, NumericError> {
         if self.is_zero() {
             Ok(Self::zero())
         } else {
@@ -770,49 +685,27 @@ impl NumericScalar for SignedInteger {
         SignedInteger::is_zero(self)
     }
 
-    fn checked_add(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        SignedInteger::checked_add(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_add(&self, rhs: &Self) -> Result<Self, NumericError> {
+        SignedInteger::checked_add(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_sub(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        SignedInteger::checked_sub(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_sub(&self, rhs: &Self) -> Result<Self, NumericError> {
+        SignedInteger::checked_sub(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_mul(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        SignedInteger::checked_mul(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_mul(&self, rhs: &Self) -> Result<Self, NumericError> {
+        SignedInteger::checked_mul(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_div(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        SignedInteger::checked_div(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_div(&self, rhs: &Self) -> Result<Self, NumericError> {
+        SignedInteger::checked_div(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_rem(
-        &self,
-        rhs: &Self,
-    ) -> Result<Self, NumericError> {
-        SignedInteger::checked_rem(self, rhs)
-            .map_err(NumericError::from)
+    fn checked_rem(&self, rhs: &Self) -> Result<Self, NumericError> {
+        SignedInteger::checked_rem(self, rhs).map_err(NumericError::from)
     }
 
-    fn checked_neg(
-        &self,
-    ) -> Result<Self, NumericError> {
+    fn checked_neg(&self) -> Result<Self, NumericError> {
         Ok(SignedInteger::negated(self))
     }
 }
@@ -822,49 +715,32 @@ impl NumericScalar for SignedInteger {
 // =============================================================================
 
 /// Performs checked addition.
-pub fn add<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, NumericError> {
+pub fn add<T: NumericScalar>(left: &T, right: &T) -> Result<T, NumericError> {
     left.checked_add(right)
 }
 
 /// Performs checked subtraction.
-pub fn subtract<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, NumericError> {
+pub fn subtract<T: NumericScalar>(left: &T, right: &T) -> Result<T, NumericError> {
     left.checked_sub(right)
 }
 
 /// Performs checked multiplication.
-pub fn multiply<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, NumericError> {
+pub fn multiply<T: NumericScalar>(left: &T, right: &T) -> Result<T, NumericError> {
     left.checked_mul(right)
 }
 
 /// Performs checked division.
-pub fn divide<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, NumericError> {
+pub fn divide<T: NumericScalar>(left: &T, right: &T) -> Result<T, NumericError> {
     left.checked_div(right)
 }
 
 /// Performs checked remainder.
-pub fn remainder<T: NumericScalar>(
-    left: &T,
-    right: &T,
-) -> Result<T, NumericError> {
+pub fn remainder<T: NumericScalar>(left: &T, right: &T) -> Result<T, NumericError> {
     left.checked_rem(right)
 }
 
 /// Performs checked negation.
-pub fn negate<T: NumericScalar>(
-    value: &T,
-) -> Result<T, NumericError> {
+pub fn negate<T: NumericScalar>(value: &T) -> Result<T, NumericError> {
     value.checked_neg()
 }
 
@@ -878,37 +754,29 @@ pub fn negate<T: NumericScalar>(
 ///
 /// Floating-point reassociation or parallel reduction is not
 /// performed implicitly.
-pub fn checked_sum<T, I>(
-    values: I,
-) -> Result<T, NumericError>
+pub fn checked_sum<T, I>(values: I) -> Result<T, NumericError>
 where
     T: NumericScalar,
     I: IntoIterator<Item = T>,
 {
-    values.into_iter().try_fold(
-        T::zero(),
-        |accumulator, value| {
+    values
+        .into_iter()
+        .try_fold(T::zero(), |accumulator, value| {
             accumulator.checked_add(&value)
-        },
-    )
+        })
 }
 
 /// Calculates the checked product of an iterator.
 ///
 /// The identity for an empty product is one.
-pub fn checked_product<T, I>(
-    values: I,
-) -> Result<T, NumericError>
+pub fn checked_product<T, I>(values: I) -> Result<T, NumericError>
 where
     T: NumericScalar,
     I: IntoIterator<Item = T>,
 {
-    values.into_iter().try_fold(
-        T::one(),
-        |accumulator, value| {
-            accumulator.checked_mul(&value)
-        },
-    )
+    values.into_iter().try_fold(T::one(), |accumulator, value| {
+        accumulator.checked_mul(&value)
+    })
 }
 
 /// Calculates a checked dot product.
@@ -916,10 +784,7 @@ where
 /// Input iterators must contain the same number of values.
 ///
 /// No matrix or tensor storage is introduced.
-pub fn checked_dot_product<T, A, B>(
-    left: A,
-    right: B,
-) -> Result<T, NumericError>
+pub fn checked_dot_product<T, A, B>(left: A, right: B) -> Result<T, NumericError>
 where
     T: NumericScalar,
     A: IntoIterator<Item = T>,
@@ -935,8 +800,7 @@ where
             (Some(a), Some(b)) => {
                 let product = a.checked_mul(&b)?;
 
-                accumulator =
-                    accumulator.checked_add(&product)?;
+                accumulator = accumulator.checked_add(&product)?;
             }
 
             (None, None) => {
@@ -944,10 +808,7 @@ where
             }
 
             (Some(_), None) | (None, Some(_)) => {
-                return Err(NumericError::LengthMismatch {
-                    left: 0,
-                    right: 0,
-                });
+                return Err(NumericError::LengthMismatch { left: 0, right: 0 });
             }
         }
     }
@@ -979,10 +840,7 @@ macro_rules! implement_to_f64 {
     };
 }
 
-implement_to_f64!(
-    i8, i16, i32, i64, i128, isize,
-    u8, u16, u32, u64, u128, usize,
-);
+implement_to_f64!(i8, i16, i32, i64, i128, isize, u8, u16, u32, u64, u128, usize,);
 
 impl ToF64Lossy for f32 {
     fn to_f64_lossy(&self) -> f64 {
@@ -1053,10 +911,7 @@ mod tests {
     fn unsigned_negation_is_explicit() {
         assert_eq!(negate(&0_u64), Ok(0));
 
-        assert_eq!(
-            negate(&5_u64),
-            Err(NumericError::NegativeUnsigned)
-        );
+        assert_eq!(negate(&5_u64), Err(NumericError::NegativeUnsigned));
     }
 
     #[test]
@@ -1069,10 +924,7 @@ mod tests {
 
     #[test]
     fn floating_point_rejects_nan_operands() {
-        assert_eq!(
-            add(&f64::NAN, &1.0),
-            Err(NumericError::NonFiniteOperand)
-        );
+        assert_eq!(add(&f64::NAN, &1.0), Err(NumericError::NonFiniteOperand));
     }
 
     #[test]
@@ -1116,10 +968,7 @@ mod tests {
         let left = [1_i64, 2, 3];
         let right = [4_i64, 5, 6];
 
-        assert_eq!(
-            checked_dot_product(left, right),
-            Ok(32)
-        );
+        assert_eq!(checked_dot_product(left, right), Ok(32));
     }
 
     #[test]
@@ -1136,10 +985,8 @@ mod tests {
     #[test]
     fn arbitrary_width_unsigned_integer_uses_canonical_authority() {
         let value = UnsignedInteger::from_be_bytes(&[
-            0x01, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00,
-            0x00, 0x00, 0x00, 0x00,
+            0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x00, 0x00,
         ]);
 
         let one = UnsignedInteger::from_u8(1);

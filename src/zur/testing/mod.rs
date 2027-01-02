@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -312,9 +311,7 @@ pub mod scalability;
 
 /// Public conformance-testing API.
 pub use conformance::{
-    assess_provider_conformance,
-    assess_provider_conformances,
-    ConformanceSuite,
+    assess_provider_conformance, assess_provider_conformances, ConformanceSuite,
     ConformanceSuiteReport,
 };
 
@@ -324,20 +321,10 @@ pub use conformance::{
 
 /// Public fault-injection testing API.
 pub use fault_injection::{
-    validate_scenario_id,
-    FaultInjectionFailureStage,
-    FaultInjectionFinding,
-    FaultInjectionPlan,
-    FaultInjectionReport,
-    FaultInjectionRunError,
-    FaultInjectionRunResult,
-    FaultInjectionStep,
-    FaultInjectionTarget,
-    InjectionDisposition,
-    InjectionObservation,
-    VerificationDisposition,
-    VerificationObservation,
-    FaultInjectionVerifier,
+    validate_scenario_id, FaultInjectionFailureStage, FaultInjectionFinding, FaultInjectionPlan,
+    FaultInjectionReport, FaultInjectionRunError, FaultInjectionRunResult, FaultInjectionStep,
+    FaultInjectionTarget, FaultInjectionVerifier, InjectionDisposition, InjectionObservation,
+    VerificationDisposition, VerificationObservation,
 };
 
 // ============================================================================
@@ -346,27 +333,12 @@ pub use fault_injection::{
 
 /// Public portability-testing API.
 pub use portability::{
-    validate_portability_identity,
-    ExactOutputComparison,
-    NeverCancelled,
-    PortabilityCancellation,
-    PortabilityComparison,
-    PortabilityComparisonPolicy,
-    PortabilityEnvironment,
-    PortabilityEnvironmentId,
-    PortabilityError,
-    PortabilityExecutionAdapter,
-    PortabilityExecutionMode,
-    PortabilityExecutionRecord,
-    PortabilityExecutionRequest,
-    PortabilityExecutionStatus,
-    PortabilityFinding,
-    PortabilityObservation,
-    PortabilityReport,
-    PortabilityResult,
-    PortabilityTestCase,
-    PortabilityTestCaseId,
-    PortabilityTester,
+    validate_portability_identity, ExactOutputComparison, NeverCancelled, PortabilityCancellation,
+    PortabilityComparison, PortabilityComparisonPolicy, PortabilityEnvironment,
+    PortabilityEnvironmentId, PortabilityError, PortabilityExecutionAdapter,
+    PortabilityExecutionMode, PortabilityExecutionRecord, PortabilityExecutionRequest,
+    PortabilityExecutionStatus, PortabilityFinding, PortabilityObservation, PortabilityReport,
+    PortabilityResult, PortabilityTestCase, PortabilityTestCaseId, PortabilityTester,
 };
 
 // ============================================================================
@@ -375,11 +347,7 @@ pub use portability::{
 
 /// Public provider integration-testing API.
 pub use provider_harness::{
-    validate_probe_id,
-    ProbeOutcome,
-    ProviderHarness,
-    ProviderProbe,
-    ProviderProbeFinding,
+    validate_probe_id, ProbeOutcome, ProviderHarness, ProviderProbe, ProviderProbeFinding,
     ProviderProbeReport,
 };
 
@@ -389,16 +357,8 @@ pub use provider_harness::{
 
 /// Public scalability-testing API.
 pub use scalability::{
-    ScaleAssessment,
-    ScaleAxis,
-    ScaleFailure,
-    ScaleFailurePhase,
-    ScaleObservation,
-    ScalePoint,
-    ScaleRunTermination,
-    ScalabilityHarness,
-    ScalabilityReport,
-    ScalabilityRunOptions,
+    ScalabilityHarness, ScalabilityReport, ScalabilityRunOptions, ScaleAssessment, ScaleAxis,
+    ScaleFailure, ScaleFailurePhase, ScaleObservation, ScalePoint, ScaleRunTermination,
     SCALABILITY_TESTING_API_VERSION,
 };
 
@@ -448,10 +408,7 @@ mod tests {
     fn testing_modules_have_distinct_responsibilities() {
         assert_eq!(SCALABILITY_TESTING_API_VERSION, 1);
 
-        assert!(matches!(
-            ProbeOutcome::NotRun,
-            ProbeOutcome::NotRun
-        ));
+        assert!(matches!(ProbeOutcome::NotRun, ProbeOutcome::NotRun));
 
         assert!(matches!(
             InjectionDisposition::OutcomeUnknown,

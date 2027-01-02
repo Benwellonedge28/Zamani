@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -93,10 +92,7 @@ use std::error::Error;
 
 use crate::frontend::ast::node::node_id::NodeId;
 use crate::frontend::ast::node::resources::resource::{
-    Resource as AstResource,
-    ResourceCardinality,
-    ResourceScope as AstResourceScope,
-    ResourceType as AstResourceType,
+    Resource as AstResource, ResourceCardinality, ResourceScope as AstResourceScope,
 };
 use crate::frontend::ast::node::resources::resource_kind::ResourceKind;
 
@@ -126,6 +122,10 @@ pub struct ExactQuantity {
 
 impl ExactQuantity {
     /// Parses and canonicalizes an exact non-negative decimal quantity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] in these cases: a quantity was malformed.
     pub fn new(value: impl AsRef<str>) -> Result<Self, ResourceModelError> {
         let value = value.as_ref();
 
@@ -144,15 +144,12 @@ impl ExactQuantity {
             || !integer.bytes().all(|byte| byte.is_ascii_digit())
         {
             return Err(ResourceModelError::InvalidQuantity(
-                "expected unsigned decimal digits with at most one decimal point"
-                    .to_owned(),
+                "expected unsigned decimal digits with at most one decimal point".to_owned(),
             ));
         }
 
         if let Some(fraction) = fraction {
-            if fraction.is_empty()
-                || !fraction.bytes().all(|byte| byte.is_ascii_digit())
-            {
+            if fraction.is_empty() || !fraction.bytes().all(|byte| byte.is_ascii_digit()) {
                 return Err(ResourceModelError::InvalidQuantity(
                     "fractional digits must be present and numeric".to_owned(),
                 ));
@@ -162,23 +159,13 @@ impl ExactQuantity {
         let integer = integer.trim_start_matches('0');
         let integer = if integer.is_empty() { "0" } else { integer };
 
-        let canonical = match fraction {
-            Some(fraction) => {
-                let fraction = fraction.trim_end_matches('0');
-
-                if fraction.is_empty() {
-                    integer.to_owned()
-                } else {
-                    let mut result =
-                        String::with_capacity(integer.len() + 1 + fraction.len());
-                    result.push_str(integer);
-                    result.push('.');
-                    result.push_str(fraction);
-                    result
-                }
-            }
-            None => integer.to_owned(),
-        };
+        let fraction = fraction
+            .map(|fraction| fraction.trim_end_matches('0'))
+            .filter(|fraction| !fraction.is_empty());
+        let canonical = fraction.map_or_else(
+            || integer.to_owned(),
+            |fraction| format!("{integer}.{fraction}"),
+        );
 
         Ok(Self { canonical })
     }
@@ -222,8 +209,11 @@ fn compare_decimal(left: &str, right: &str) -> core::cmp::Ordering {
 
             for index in 0..width {
                 let left_digit = left_fraction.as_bytes().get(index).copied().unwrap_or(b'0');
-                let right_digit =
-                    right_fraction.as_bytes().get(index).copied().unwrap_or(b'0');
+                let right_digit = right_fraction
+                    .as_bytes()
+                    .get(index)
+                    .copied()
+                    .unwrap_or(b'0');
 
                 let ordering = left_digit.cmp(&right_digit);
                 if ordering != core::cmp::Ordering::Equal {
@@ -255,6 +245,10 @@ pub struct ResourceUnit {
 
 impl ResourceUnit {
     /// Creates a validated namespaced unit identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] when `validate_identity_component` fails.
     pub fn new(
         namespace: impl Into<String>,
         name: impl Into<String>,
@@ -315,13 +309,17 @@ pub enum ResourceQuantity {
 
 impl ResourceQuantity {
     /// Creates a known quantity from a decimal representation.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] when the input is empty, malformed or out of range.
     pub fn known(value: impl AsRef<str>) -> Result<Self, ResourceModelError> {
         Ok(Self::Known(ExactQuantity::new(value)?))
     }
 
     /// Returns the known quantity, if available.
     #[must_use]
-    pub fn known_value(&self) -> Option<&ExactQuantity> {
+    pub const fn known_value(&self) -> Option<&ExactQuantity> {
         match self {
             Self::Known(value) => Some(value),
             Self::Unspecified | Self::Symbolic(_) | Self::Runtime(_) => None,
@@ -418,6 +416,10 @@ pub struct ResourceRequirement {
 
 impl ResourceRequirement {
     /// Constructs a requirement and validates its local invariants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] in these cases: the resource-kind identity failed validation; or when `validate_identity_component` fails.
     pub fn new(
         kind: ResourceKind,
         quantity: ResourceQuantity,
@@ -452,6 +454,10 @@ impl ResourceRequirement {
     /// claiming that resolution has already happened.
     ///
     /// The AST cardinality expression is preserved as a symbolic reference.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] in these cases: the AST resource failed its local structural validation; a resource reference was passed where a declaration was required.
     pub fn from_ast(
         resource: &AstResource,
         kind: ResourceKind,
@@ -482,19 +488,19 @@ impl ResourceRequirement {
 
     /// Returns the resource kind.
     #[must_use]
-    pub fn kind(&self) -> &ResourceKind {
+    pub const fn kind(&self) -> &ResourceKind {
         &self.kind
     }
 
     /// Returns the semantic quantity.
     #[must_use]
-    pub fn quantity(&self) -> &ResourceQuantity {
+    pub const fn quantity(&self) -> &ResourceQuantity {
         &self.quantity
     }
 
     /// Returns the unit, if explicitly provided.
     #[must_use]
-    pub fn unit(&self) -> Option<&ResourceUnit> {
+    pub const fn unit(&self) -> Option<&ResourceUnit> {
         self.unit.as_ref()
     }
 
@@ -518,7 +524,7 @@ impl ResourceRequirement {
 
     /// Returns the source-level scope.
     #[must_use]
-    pub fn source_scope(&self) -> &ResourceScope {
+    pub const fn source_scope(&self) -> &ResourceScope {
         &self.source_scope
     }
 
@@ -613,6 +619,10 @@ pub struct ResourceConstraint {
 
 impl ResourceConstraint {
     /// Creates a validated resource constraint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResourceModelError`] in these cases: the resource-kind identity failed validation; or when `validate_identity_component` fails.
     pub fn new(
         resource_kind: ResourceKind,
         operator: ConstraintOperator,
@@ -642,7 +652,7 @@ impl ResourceConstraint {
 
     /// Returns the constrained resource kind.
     #[must_use]
-    pub fn resource_kind(&self) -> &ResourceKind {
+    pub const fn resource_kind(&self) -> &ResourceKind {
         &self.resource_kind
     }
 
@@ -654,13 +664,13 @@ impl ResourceConstraint {
 
     /// Returns the operand.
     #[must_use]
-    pub fn operand(&self) -> &ConstraintOperand {
+    pub const fn operand(&self) -> &ConstraintOperand {
         &self.operand
     }
 
     /// Returns the unit, if specified.
     #[must_use]
-    pub fn unit(&self) -> Option<&ResourceUnit> {
+    pub const fn unit(&self) -> Option<&ResourceUnit> {
         self.unit.as_ref()
     }
 
@@ -727,10 +737,7 @@ impl fmt::Display for ResourceModelError {
 
 impl Error for ResourceModelError {}
 
-fn validate_identity_component(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ResourceModelError> {
+fn validate_identity_component(field: &'static str, value: &str) -> Result<(), ResourceModelError> {
     if value.is_empty() {
         return Err(ResourceModelError::InvalidIdentity {
             field,
@@ -761,8 +768,8 @@ mod tests {
 
     #[test]
     fn exact_quantity_canonicalizes_without_machine_integer_conversion() {
-        let value = ExactQuantity::new("000123456789012345678901234567890.1200")
-            .expect("valid decimal");
+        let value =
+            ExactQuantity::new("000123456789012345678901234567890.1200").expect("valid decimal");
 
         assert_eq!(value.as_str(), "123456789012345678901234567890.12");
     }
@@ -770,22 +777,19 @@ mod tests {
     #[test]
     fn exact_quantity_canonicalizes_zero() {
         assert_eq!(
-            ExactQuantity::new("000.000").expect("valid decimal").as_str(),
+            ExactQuantity::new("000.000")
+                .expect("valid decimal")
+                .as_str(),
             "0"
         );
     }
 
     #[test]
     fn exact_quantity_compares_arbitrary_decimal_values() {
-        let smaller = ExactQuantity::new("999999999999999999999999.99")
-            .expect("valid decimal");
-        let larger = ExactQuantity::new("1000000000000000000000000")
-            .expect("valid decimal");
+        let smaller = ExactQuantity::new("999999999999999999999999.99").expect("valid decimal");
+        let larger = ExactQuantity::new("1000000000000000000000000").expect("valid decimal");
 
-        assert_eq!(
-            smaller.numeric_cmp(&larger),
-            core::cmp::Ordering::Less
-        );
+        assert_eq!(smaller.numeric_cmp(&larger), core::cmp::Ordering::Less);
     }
 
     #[test]
@@ -802,17 +806,14 @@ mod tests {
     fn exact_quantity_accepts_zero_and_fractional_values() {
         assert!(ExactQuantity::new("0").expect("valid").is_zero());
         assert_eq!(
-            ExactQuantity::new("000.0500")
-                .expect("valid")
-                .as_str(),
+            ExactQuantity::new("000.0500").expect("valid").as_str(),
             "0.05"
         );
     }
 
     #[test]
     fn unit_identity_is_extensible_and_namespaced() {
-        let unit = ResourceUnit::new("quantum", "logical-qubit")
-            .expect("valid extension unit");
+        let unit = ResourceUnit::new("quantum", "logical-qubit").expect("valid extension unit");
 
         assert_eq!(unit.canonical_name(), "quantum:logical-qubit");
     }

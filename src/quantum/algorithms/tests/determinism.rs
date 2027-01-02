@@ -66,18 +66,9 @@
 
 use super::super::error::AlgorithmError;
 use super::super::objective::{ClassicalObjective, Objective};
-use super::super::optimizer::{
-    GradientDescent,
-    OptimizationConfig,
-    Optimizer,
-};
+use super::super::optimizer::{GradientDescent, OptimizationConfig, Optimizer};
 use super::super::types::{
-    AlgorithmId,
-    AlgorithmMetadata,
-    AlgorithmVersion,
-    ObjectiveValue,
-    ParameterVector,
-    Seed,
+    AlgorithmId, AlgorithmMetadata, AlgorithmVersion, ObjectiveValue, ParameterVector, Seed,
 };
 
 /// Creates the deterministic reference objective used by the tests.
@@ -97,19 +88,13 @@ use super::super::types::{
 /// `f(x, y) = x² + 2y²`
 fn quadratic_objective() -> ClassicalObjective {
     ClassicalObjective::new(|parameters| {
-        let x = parameters.get(0).ok_or_else(|| {
-            AlgorithmError::invalid_input(
-                "parameter[0]",
-                "missing x parameter",
-            )
-        })?;
+        let x = parameters
+            .get(0)
+            .ok_or_else(|| AlgorithmError::invalid_input("parameter[0]", "missing x parameter"))?;
 
-        let y = parameters.get(1).ok_or_else(|| {
-            AlgorithmError::invalid_input(
-                "parameter[1]",
-                "missing y parameter",
-            )
-        })?;
+        let y = parameters
+            .get(1)
+            .ok_or_else(|| AlgorithmError::invalid_input("parameter[1]", "missing y parameter"))?;
 
         ObjectiveValue::new(x.mul_add(x, 2.0 * y * y))
     })
@@ -137,8 +122,7 @@ fn deterministic_config() -> OptimizationConfig {
 
 #[test]
 fn identical_deterministic_optimization_runs_are_equal() {
-    let initial = ParameterVector::new(vec![0.75, -0.5])
-        .expect("test parameters must be valid");
+    let initial = ParameterVector::new(vec![0.75, -0.5]).expect("test parameters must be valid");
 
     let config = deterministic_config();
 
@@ -146,22 +130,14 @@ fn identical_deterministic_optimization_runs_are_equal() {
     let mut optimizer_a = GradientDescent::new();
 
     let result_a = optimizer_a
-        .optimize(
-            &mut objective_a,
-            initial.clone(),
-            &config,
-        )
+        .optimize(&mut objective_a, initial.clone(), &config)
         .expect("first deterministic optimization must succeed");
 
     let mut objective_b = quadratic_objective();
     let mut optimizer_b = GradientDescent::new();
 
     let result_b = optimizer_b
-        .optimize(
-            &mut objective_b,
-            initial,
-            &config,
-        )
+        .optimize(&mut objective_b, initial, &config)
         .expect("second deterministic optimization must succeed");
 
     result_a
@@ -188,8 +164,8 @@ fn identical_deterministic_optimization_runs_are_equal() {
 
 #[test]
 fn repeated_objective_evaluation_is_deterministic_for_identical_parameters() {
-    let parameters = ParameterVector::new(vec![0.25, -0.75])
-        .expect("test parameters must be valid");
+    let parameters =
+        ParameterVector::new(vec![0.25, -0.75]).expect("test parameters must be valid");
 
     let mut objective = quadratic_objective();
 
@@ -226,14 +202,13 @@ fn repeated_objective_evaluation_is_deterministic_for_identical_parameters() {
 }
 
 #[test]
+#[allow(
+    clippy::float_cmp,
+    reason = "exact comparison with a boundary value (such as 0 or 1) is intended"
+)]
 fn deterministic_parameter_inputs_are_stable_across_clones() {
-    let original = ParameterVector::new(vec![
-        0.0,
-        1.25,
-        -2.5,
-        std::f64::consts::PI,
-    ])
-    .expect("test parameters must be valid");
+    let original = ParameterVector::new(vec![0.0, 1.25, -2.5, std::f64::consts::PI])
+        .expect("test parameters must be valid");
 
     let cloned = original.clone();
 
@@ -258,29 +233,19 @@ fn explicit_seed_is_stable() {
 
 #[test]
 fn algorithm_metadata_is_stable_for_replay_identity() {
-    let first = AlgorithmMetadata::new(
-        AlgorithmId::Vqe,
-        AlgorithmVersion::initial(),
-    );
+    let first = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::initial());
 
-    let second = AlgorithmMetadata::new(
-        AlgorithmId::Vqe,
-        AlgorithmVersion::new(1, 0, 0),
-    );
+    let second = AlgorithmMetadata::new(AlgorithmId::Vqe, AlgorithmVersion::new(1, 0, 0));
 
     assert_eq!(first, second);
 
     assert_eq!(first.algorithm_id(), AlgorithmId::Vqe);
-    assert_eq!(
-        first.version(),
-        AlgorithmVersion::initial()
-    );
+    assert_eq!(first.version(), AlgorithmVersion::initial());
 }
 
 #[test]
 fn independent_deterministic_runs_remain_equal() {
-    let initial = ParameterVector::new(vec![1.0, 1.0])
-        .expect("test parameters must be valid");
+    let initial = ParameterVector::new(vec![1.0, 1.0]).expect("test parameters must be valid");
 
     let config = deterministic_config();
 
@@ -291,11 +256,7 @@ fn independent_deterministic_runs_remain_equal() {
         let mut optimizer = GradientDescent::new();
 
         let result = optimizer
-            .optimize(
-                &mut objective,
-                initial.clone(),
-                &config,
-            )
+            .optimize(&mut objective, initial.clone(), &config)
             .expect("deterministic optimization must succeed");
 
         result

@@ -182,7 +182,8 @@
  *
  *     /*
  *     ...
- *     */
+ *     * /
+
  *
  * An opening:
  *
@@ -190,7 +191,7 @@
  *
  * without a corresponding:
  *
- *     */
+ *     * /
  *
  * before end of input is a lexical error.
  *
@@ -205,7 +206,7 @@
  *
  *     /**
  *     ...
- *     */
+ *     * /
  *
  * and are likewise non-nesting.
  *
@@ -422,8 +423,8 @@
  *
  * Required valid controls include:
  *
- *     /**/
- *     /** doc */
+ *     /** /
+ *     /** doc * /
  *     // comment
  *     /// documentation
  *     "valid"
@@ -479,7 +480,7 @@
  *
  *     /*
  *
- * The source is consumed through EOF when no closing `*/` exists.
+ * The source is consumed through EOF when no closing `* /` exists.
  *
  * This token is an ERROR SENTINEL.
  *
@@ -487,6 +488,8 @@
  *
  * A diagnostic layer must observe it and report an error.
  */
+lexer grammar ZamaniLexerErrors;
+
 UNTERMINATED_DOC_BLOCK_COMMENT
     : '/**' ( '*' ~[/] | ~'*' )* EOF
     ;
@@ -500,7 +503,7 @@ UNTERMINATED_DOC_BLOCK_COMMENT
  * Valid block comments are owned by comments.g4.
  *
  * This rule handles only the malformed case where the source reaches EOF
- * without a closing `*/`.
+ * without a closing `* /`.
  *
  * It deliberately does not attempt nested-comment semantics.
  */

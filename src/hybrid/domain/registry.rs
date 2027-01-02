@@ -246,8 +246,7 @@ impl DomainRegistry {
         }
 
         let contract = Arc::new(contract);
-        self.contracts
-            .insert(interface, Arc::clone(&contract));
+        self.contracts.insert(interface, Arc::clone(&contract));
 
         Ok(contract)
     }
@@ -256,10 +255,7 @@ impl DomainRegistry {
     ///
     /// No version fallback or compatibility inference is performed.
     #[must_use]
-    pub fn get(
-        &self,
-        interface: &DomainInterfaceRef,
-    ) -> Option<Arc<DomainContract>> {
+    pub fn get(&self, interface: &DomainInterfaceRef) -> Option<Arc<DomainContract>> {
         self.contracts.get(interface).cloned()
     }
 
@@ -305,16 +301,11 @@ impl DomainRegistry {
     /// The returned versions are descriptive only. This method does not
     /// designate a preferred version or assert compatibility between them.
     #[must_use]
-    pub fn versions(
-        &self,
-        domain: &DomainId,
-        interface_name: &str,
-    ) -> Vec<DomainContractVersion> {
+    pub fn versions(&self, domain: &DomainId, interface_name: &str) -> Vec<DomainContractVersion> {
         self.contracts
             .keys()
             .filter(|reference| {
-                reference.domain() == domain.as_str()
-                    && reference.interface() == interface_name
+                reference.domain() == domain.as_str() && reference.interface() == interface_name
             })
             .map(DomainInterfaceRef::version)
             .collect()
@@ -325,10 +316,7 @@ impl DomainRegistry {
     /// Ordering is by the complete `DomainInterfaceRef` key, not insertion
     /// order. The returned values are immutable snapshots.
     #[must_use]
-    pub fn for_domain(
-        &self,
-        domain: &DomainId,
-    ) -> Vec<Arc<DomainContract>> {
+    pub fn for_domain(&self, domain: &DomainId) -> Vec<Arc<DomainContract>> {
         self.contracts
             .iter()
             .filter(|(reference, _)| reference.domain() == domain.as_str())
@@ -342,8 +330,7 @@ impl DomainRegistry {
     /// `Arc` values. It does not allow callers to mutate registry contents.
     pub fn iter(
         &self,
-    ) -> impl ExactSizeIterator<Item = (&DomainInterfaceRef, &Arc<DomainContract>)>
-    {
+    ) -> impl ExactSizeIterator<Item = (&DomainInterfaceRef, &Arc<DomainContract>)> {
         self.contracts.iter()
     }
 
@@ -396,8 +383,7 @@ impl DomainRegistry {
             .contracts
             .keys()
             .filter(|reference| {
-                reference.domain() == domain.as_str()
-                    && reference.interface() == interface_name
+                reference.domain() == domain.as_str() && reference.interface() == interface_name
             })
             .cloned()
             .collect();
@@ -422,33 +408,19 @@ mod tests {
     use crate::hybrid::contract::DomainContract;
     use crate::hybrid::version::DomainContractVersion;
 
-    fn contract(
-        domain: &str,
-        name: &str,
-        version: DomainContractVersion,
-    ) -> DomainContract {
+    fn contract(domain: &str, name: &str, version: DomainContractVersion) -> DomainContract {
         let interface =
             DomainInterfaceRef::new(domain, name, version).expect("valid interface reference");
 
-        DomainContract::new(
-            interface,
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-        )
-        .expect("valid empty interface contract")
+        DomainContract::new(interface, Vec::new(), Vec::new(), Vec::new(), Vec::new())
+            .expect("valid empty interface contract")
     }
 
     fn version(major: u32, minor: u32, patch: u32) -> DomainContractVersion {
         DomainContractVersion::new(major, minor, patch)
     }
 
-    fn reference(
-        domain: &str,
-        name: &str,
-        version: DomainContractVersion,
-    ) -> DomainInterfaceRef {
+    fn reference(domain: &str, name: &str, version: DomainContractVersion) -> DomainInterfaceRef {
         DomainInterfaceRef::new(domain, name, version).expect("valid interface reference")
     }
 
@@ -579,18 +551,12 @@ mod tests {
             .register(contract("quantum", "prepare", version(1, 0, 0)))
             .expect("registration succeeds");
 
-        let removed = registry.unregister_all_versions(
-            &DomainId::new("quantum").expect("valid domain"),
-            "measure",
-        );
+        let removed = registry
+            .unregister_all_versions(&DomainId::new("quantum").expect("valid domain"), "measure");
 
         assert_eq!(removed.len(), 2);
         assert_eq!(registry.len(), 1);
-        assert!(registry.contains(&reference(
-            "quantum",
-            "prepare",
-            version(1, 0, 0)
-        )));
+        assert!(registry.contains(&reference("quantum", "prepare", version(1, 0, 0))));
     }
 
     #[test]

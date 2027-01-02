@@ -16,11 +16,11 @@
 //! - scalability tests validate growth behavior;
 //! - determinism tests validate reproducibility.
 //
-//! A regression test should answer:
+//!   A regression test should answer:
 //
 //! > "Could a previously corrected scheduling defect silently return?"
 //
-//! If yes, this file is the correct place for the test.
+//! > If yes, this file is the correct place for the test.
 //
 //! # Architectural boundary
 //!
@@ -70,7 +70,7 @@
 //! - checked identity arithmetic never wraps;
 //! - checked time arithmetic never wraps.
 //
-//! Bad:
+//!   Bad:
 //
 //! - asserting a particular private `Vec` layout;
 //! - asserting a particular planner's internal queue;
@@ -93,11 +93,11 @@
 //! - `MAX_CHANNELS`;
 //! - `MAX_TIME`.
 //
-//! Any finite values used by an individual test are deliberately tiny
-//! regression fixtures. They describe a failure shape, not a scheduler
-//! capacity.
+//!   Any finite values used by an individual test are deliberately tiny
+//!   regression fixtures. They describe a failure shape, not a scheduler
+//!   capacity.
 //
-//! The production scheduler remains constrained only by:
+//!   The production scheduler remains constrained only by:
 //!
 //! 1. available execution resources;
 //! 2. explicitly supplied scheduling limits;
@@ -159,8 +159,8 @@
 //! - a new resource type;
 //! - a new optimization objective;
 //
-//! must not require changing this file unless the public semantic contract
-//! itself intentionally changes.
+//!   must not require changing this file unless the public semantic contract
+//!   itself intentionally changes.
 //
 //! # Safety
 //!
@@ -177,24 +177,12 @@ use std::collections::BTreeSet;
 
 use crate::quantum::ir::core::identity::OperationId;
 
-use crate::quantum::ir::qubit::{
-    PhysicalQubitId,
-    QubitId,
-    QubitRef,
-};
+use crate::quantum::ir::qubit::{PhysicalQubitId, QubitId, QubitRef};
 
-use crate::quantum::scheduling::ir::graph::{
-    DependencyGraph,
-    DependencyGraphError,
-};
+use crate::quantum::scheduling::ir::graph::{DependencyGraph, DependencyGraphError};
 
 use crate::quantum::scheduling::types::{
-    DependencyId,
-    DependencyKind,
-    DependencyRef,
-    Duration,
-    OperationRef,
-    TimePoint,
+    DependencyId, DependencyKind, DependencyRef, Duration, OperationRef, TimePoint,
 };
 
 // =============================================================================
@@ -211,30 +199,18 @@ fn operation(value: u64) -> OperationRef {
 }
 
 /// Creates an explicit scheduling dependency.
-fn dependency(
-    value: u64,
-    from: OperationRef,
-    to: OperationRef,
-) -> DependencyRef {
-    DependencyRef::new(
-        DependencyId::new(value),
-        from,
-        to,
-        DependencyKind::Explicit,
-    )
+fn dependency(value: u64, from: OperationRef, to: OperationRef) -> DependencyRef {
+    DependencyRef::new(DependencyId::new(value), from, to, DependencyKind::Explicit)
+        .expect("test dependencies join distinct operations")
 }
 
 /// Builds a graph containing the supplied operations.
 ///
 /// Keeping this helper intentionally small ensures that regression tests
 /// exercise the public graph contract rather than bypassing it.
-fn graph_with_operations(
-    operations: &[OperationRef],
-) -> DependencyGraph {
-    DependencyGraph::from_operations(
-        operations.iter().copied(),
-    )
-    .expect("regression fixture must construct a valid graph")
+fn graph_with_operations(operations: &[OperationRef]) -> DependencyGraph {
+    DependencyGraph::from_operations(operations.iter().copied())
+        .expect("regression fixture must construct a valid graph")
 }
 
 // =============================================================================
@@ -324,12 +300,8 @@ fn regression_dependency_preserves_identity_and_endpoints() {
     let to = operation(20);
     let dependency_id = DependencyId::new(30);
 
-    let dependency = DependencyRef::new(
-        dependency_id,
-        from,
-        to,
-        DependencyKind::Explicit,
-    );
+    let dependency = DependencyRef::new(dependency_id, from, to, DependencyKind::Explicit)
+        .expect("distinct endpoints");
 
     assert_eq!(dependency.id(), dependency_id);
     assert_eq!(dependency.from(), from);
@@ -430,16 +402,11 @@ fn regression_bulk_operation_insertion_is_atomic() {
 
     let mut graph = graph_with_operations(&[existing]);
 
-    let result = graph.add_operations([
-        new_operation,
-        duplicate,
-    ]);
+    let result = graph.add_operations([new_operation, duplicate]);
 
     assert!(result.is_err());
 
-    let order = graph
-        .topological_order()
-        .expect("graph must remain valid");
+    let order = graph.topological_order().expect("graph must remain valid");
 
     assert_eq!(
         order,
@@ -467,9 +434,7 @@ fn regression_unknown_dependency_source_is_rejected() {
 
     let mut graph = graph_with_operations(&[known]);
 
-    let result = graph.add_dependency(
-        dependency(1, unknown, known),
-    );
+    let result = graph.add_dependency(dependency(1, unknown, known));
 
     assert!(matches!(
         result,
@@ -488,9 +453,7 @@ fn regression_unknown_dependency_destination_is_rejected() {
 
     let mut graph = graph_with_operations(&[known]);
 
-    let result = graph.add_dependency(
-        dependency(1, known, unknown),
-    );
+    let result = graph.add_dependency(dependency(1, known, unknown));
 
     assert!(matches!(
         result,
@@ -507,18 +470,18 @@ fn regression_unknown_dependency_destination_is_rejected() {
 #[test]
 fn regression_self_dependency_is_rejected() {
     let operation = operation(7);
-    let mut graph = graph_with_operations(&[operation]);
+    let graph = graph_with_operations(&[operation]);
 
-    let result = graph.add_dependency(
-        dependency(1, operation, operation),
+    // A self dependency is rejected when it is constructed, so it can never
+    // reach the graph.
+    let rejected = DependencyRef::new(
+        DependencyId::new(1),
+        operation,
+        operation,
+        DependencyKind::Explicit,
     );
 
-    assert!(matches!(
-        result,
-        Err(DependencyGraphError::SelfDependency {
-            operation: rejected,
-        }) if rejected == operation
-    ));
+    assert!(rejected.is_none());
 
     assert_eq!(
         graph
@@ -564,25 +527,15 @@ fn regression_duplicate_dependency_id_is_rejected() {
     let second = operation(2);
     let third = operation(3);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-    ]);
+    let mut graph = graph_with_operations(&[first, second, third]);
 
-    let first_dependency = dependency(
-        100,
-        first,
-        second,
-    );
+    let first_dependency = dependency(100, first, second);
 
     graph
         .add_dependency(first_dependency)
         .expect("first dependency must succeed");
 
-    let result = graph.add_dependency(
-        dependency(100, second, third),
-    );
+    let result = graph.add_dependency(dependency(100, second, third));
 
     assert!(matches!(
         result,
@@ -600,14 +553,9 @@ fn regression_rejected_dependency_does_not_corrupt_graph() {
     let first = operation(1);
     let second = operation(2);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-    ]);
+    let mut graph = graph_with_operations(&[first, second]);
 
-    let result = graph.add_dependency(
-        dependency(1, first, operation(999)),
-    );
+    let result = graph.add_dependency(dependency(1, first, operation(999)));
 
     assert!(result.is_err());
 
@@ -635,10 +583,7 @@ fn regression_two_node_cycle_is_rejected() {
     let first = operation(1);
     let second = operation(2);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-    ]);
+    let mut graph = graph_with_operations(&[first, second]);
 
     graph
         .add_dependency(dependency(1, first, second))
@@ -666,12 +611,7 @@ fn regression_multi_node_cycle_is_rejected() {
     let third = operation(3);
     let fourth = operation(4);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-        fourth,
-    ]);
+    let mut graph = graph_with_operations(&[first, second, third, fourth]);
 
     graph
         .add_dependency(dependency(1, first, second))
@@ -710,11 +650,7 @@ fn regression_topological_order_preserves_dependency_direction() {
     let second = operation(2);
     let third = operation(3);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-    ]);
+    let mut graph = graph_with_operations(&[first, second, third]);
 
     graph
         .add_dependency(dependency(1, first, second))
@@ -757,11 +693,7 @@ fn regression_unconstrained_operations_remain_independent() {
     let second = operation(2);
     let third = operation(3);
 
-    let graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-    ]);
+    let graph = graph_with_operations(&[first, second, third]);
 
     let order = graph
         .topological_order()
@@ -787,23 +719,13 @@ fn regression_topological_order_is_insertion_order_independent() {
     let mut forward = DependencyGraph::new();
 
     forward
-        .add_operations([
-            first,
-            second,
-            third,
-            fourth,
-        ])
+        .add_operations([first, second, third, fourth])
         .expect("forward insertion must succeed");
 
     let mut reverse = DependencyGraph::new();
 
     reverse
-        .add_operations([
-            fourth,
-            third,
-            second,
-            first,
-        ])
+        .add_operations([fourth, third, second, first])
         .expect("reverse insertion must succeed");
 
     let forward_order = forward
@@ -815,8 +737,7 @@ fn regression_topological_order_is_insertion_order_independent() {
         .expect("reverse graph must be acyclic");
 
     assert_eq!(
-        forward_order,
-        reverse_order,
+        forward_order, reverse_order,
         "canonical deterministic graph ordering must not depend on insertion order"
     );
 }
@@ -835,28 +756,13 @@ fn regression_bulk_dependency_insertion_is_atomic() {
     let second = operation(2);
     let third = operation(3);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-    ]);
+    let mut graph = graph_with_operations(&[first, second, third]);
 
-    let valid = dependency(
-        1,
-        first,
-        second,
-    );
+    let valid = dependency(1, first, second);
 
-    let invalid = dependency(
-        2,
-        second,
-        operation(999),
-    );
+    let invalid = dependency(2, second, operation(999));
 
-    let result = graph.add_dependencies([
-        valid,
-        invalid,
-    ]);
+    let result = graph.add_dependencies([valid, invalid]);
 
     assert!(result.is_err());
 
@@ -907,10 +813,7 @@ fn regression_dependency_id_near_maximum_advances_once() {
         .checked_next()
         .expect("u64::MAX - 1 must have a representable successor");
 
-    assert_eq!(
-        next,
-        DependencyId::new(u64::MAX)
-    );
+    assert_eq!(next, DependencyId::new(u64::MAX));
 
     assert!(
         next > dependency_id,
@@ -933,15 +836,12 @@ fn regression_zero_duration_does_not_move_time() {
         TimePoint::new(0),
         TimePoint::new(1),
         TimePoint::new(42),
-        TimePoint::new(u64::MAX as u128),
+        TimePoint::new(u128::from(u64::MAX)),
         TimePoint::new(u128::MAX),
     ];
 
     for point in points {
-        assert_eq!(
-            point.checked_add(Duration::ZERO),
-            Some(point)
-        );
+        assert_eq!(point.checked_add(Duration::ZERO), Some(point));
     }
 }
 
@@ -956,7 +856,7 @@ fn regression_time_addition_and_subtraction_are_inverse() {
         (0, 1),
         (1, 1),
         (10, 20),
-        (u64::MAX as u128, 17),
+        (u128::from(u64::MAX), 17),
         (u128::MAX - 100, 100),
     ];
 
@@ -1052,10 +952,7 @@ fn regression_time_interval_round_trip_is_exact() {
 
     assert_eq!(duration, Duration::new(75));
 
-    assert_eq!(
-        start.checked_add(duration),
-        Some(end)
-    );
+    assert_eq!(start.checked_add(duration), Some(end));
 }
 
 /// Regression guard:
@@ -1067,10 +964,7 @@ fn regression_reverse_time_interval_is_rejected() {
     let start = TimePoint::new(100);
     let end = TimePoint::new(99);
 
-    assert_eq!(
-        start.checked_duration_until(end),
-        None
-    );
+    assert_eq!(start.checked_duration_until(end), None);
 }
 
 // =============================================================================
@@ -1124,8 +1018,7 @@ fn regression_equivalent_graphs_have_identical_topological_order() {
         .expect("second graph must be acyclic");
 
     assert_eq!(
-        first_order,
-        second_order,
+        first_order, second_order,
         "equivalent dependency graphs must have reproducible ordering"
     );
 }
@@ -1154,13 +1047,11 @@ fn regression_sparse_dependency_chain_remains_schedulable() {
 
     for index in 0..NODE_COUNT.saturating_sub(1) {
         graph
-            .add_dependency(
-                dependency(
-                    index as u64,
-                    operations[index],
-                    operations[index + 1],
-                ),
-            )
+            .add_dependency(dependency(
+                index as u64,
+                operations[index],
+                operations[index + 1],
+            ))
             .expect("sparse chain dependency must succeed");
     }
 
@@ -1176,8 +1067,7 @@ fn regression_sparse_dependency_chain_remains_schedulable() {
 
     for index in 0..NODE_COUNT {
         assert_eq!(
-            order[index],
-            operations[index],
+            order[index], operations[index],
             "chain ordering must preserve every dependency"
         );
     }
@@ -1205,8 +1095,7 @@ fn regression_wide_independent_graph_remains_parallelizable() {
 
     assert_eq!(order.len(), NODE_COUNT);
 
-    let unique: BTreeSet<OperationRef> =
-        order.iter().copied().collect();
+    let unique: BTreeSet<OperationRef> = order.iter().copied().collect();
 
     assert_eq!(
         unique.len(),
@@ -1225,21 +1114,13 @@ fn regression_wide_independent_graph_remains_parallelizable() {
 /// was actually registered.
 #[test]
 fn regression_topological_order_contains_only_registered_operations() {
-    let operations = [
-        operation(10),
-        operation(20),
-        operation(30),
-        operation(40),
-    ];
+    let operations = [operation(10), operation(20), operation(30), operation(40)];
 
     let graph = graph_with_operations(&operations);
 
-    let order = graph
-        .topological_order()
-        .expect("graph must be acyclic");
+    let order = graph.topological_order().expect("graph must be acyclic");
 
-    let registered: BTreeSet<_> =
-        operations.into_iter().collect();
+    let registered: BTreeSet<_> = operations.into_iter().collect();
 
     for operation in order {
         assert!(
@@ -1264,15 +1145,11 @@ fn regression_topological_order_is_a_permutation_of_nodes() {
 
     let graph = graph_with_operations(&operations);
 
-    let order = graph
-        .topological_order()
-        .expect("graph must be acyclic");
+    let order = graph.topological_order().expect("graph must be acyclic");
 
-    let expected: BTreeSet<_> =
-        operations.into_iter().collect();
+    let expected: BTreeSet<_> = operations.into_iter().collect();
 
-    let actual: BTreeSet<_> =
-        order.iter().copied().collect();
+    let actual: BTreeSet<_> = order.iter().copied().collect();
 
     assert_eq!(actual, expected);
     assert_eq!(
@@ -1297,11 +1174,7 @@ fn regression_failed_bulk_mutation_preserves_semantic_graph_state() {
     let second = operation(2);
     let third = operation(3);
 
-    let mut graph = graph_with_operations(&[
-        first,
-        second,
-        third,
-    ]);
+    let mut graph = graph_with_operations(&[first, second, third]);
 
     graph
         .add_dependency(dependency(1, first, second))
@@ -1323,8 +1196,7 @@ fn regression_failed_bulk_mutation_preserves_semantic_graph_state() {
         .expect("failed transaction must preserve validity");
 
     assert_eq!(
-        before,
-        after,
+        before, after,
         "failed bulk mutation must preserve semantic graph state"
     );
 }

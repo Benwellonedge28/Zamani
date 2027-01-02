@@ -797,22 +797,13 @@ pub mod verifier;
 // to depend on the physical file layout of the verification subsystem.
 
 pub use verifier::{
-    ExecutionIdentity,
-    ResilienceVerifier,
-    SemanticFingerprint,
-    VerificationConfidence,
-    VerificationDecision,
-    VerificationPolicy,
-    VerificationReport,
-    VerificationRequest,
-    VerificationResourceScope,
-    VerificationStage,
-    VerificationStageResult,
-    VerificationState,
-    VerificationViolation,
-    VerificationViolationKind,
-    RESILIENCE_VERIFIER_SCHEMA_ID,
-    RESILIENCE_VERIFIER_SCHEMA_VERSION,
+    ConfidenceVerifier, ExecutionIdentity, InvariantVerifier, ProvenanceVerifier,
+    RecoveryIntegrityVerifier, ResilienceVerifier, ResourceIdentityVerifier, ResultVerifier,
+    SemanticFingerprint, SemanticVerifier, StructuralResourceIdentityVerifier,
+    VerificationComponent, VerificationConfidence, VerificationDecision, VerificationEvidence,
+    VerificationPolicy, VerificationReport, VerificationRequest, VerificationResourceScope,
+    VerificationStage, VerificationStageResult, VerificationState, VerificationViolation,
+    VerificationViolationKind, RESILIENCE_VERIFIER_SCHEMA_ID, RESILIENCE_VERIFIER_SCHEMA_VERSION,
 };
 
 // -----------------------------------------------------------------------------
@@ -825,11 +816,7 @@ pub use verifier::{
 // - recovery can react to Repeat/Escalate without forging acceptance.
 
 pub use acceptance::{
-    AcceptanceEvaluator,
-    AcceptanceMode,
-    AcceptanceOutcome,
-    AcceptanceReason,
-    ACCEPTANCE_SCHEMA_ID,
+    AcceptanceEvaluator, AcceptanceMode, AcceptanceOutcome, AcceptanceReason, ACCEPTANCE_SCHEMA_ID,
     ACCEPTANCE_SCHEMA_VERSION,
 };
 
@@ -841,11 +828,7 @@ pub use acceptance::{
 // They do not replace canonical quantum IR types.
 
 pub use invariant::{
-    InvariantId,
-    InvariantMode,
-    InvariantPolicy,
-    InvariantResult,
-    InvariantSeverity,
+    InvariantId, InvariantMode, InvariantPolicy, InvariantResult, InvariantSeverity,
 };
 
 // -----------------------------------------------------------------------------
@@ -936,10 +919,10 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // Higher-level resilience orchestration should conceptually perform:
 //
 // ```ignore
-//! use crate::quantum::resilience::verification::{
-//!     ResilienceVerifier,
-//!     VerificationPolicy,
-//! };
+// use crate::quantum::resilience::verification::{
+//     ResilienceVerifier,
+//     VerificationPolicy,
+// };
 //
 // let verifier = ResilienceVerifier::new(...);
 //
@@ -962,22 +945,22 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // Recovery must use verification results as evidence:
 //
 // ```text
-//! recovery
-//!    |
-//!    v
-//! candidate
-//!    |
-//!    v
-//! verification
-//!    |
-//!    +---- accepted ------> result
-//!    |
-//!    +---- repeat --------> recovery cycle
-//!    |
-//!    +---- escalate ------> operator/policy boundary
-//!    |
-//!    +---- reject --------> failure
-//! ```
+// recovery
+//    |
+//    v
+// candidate
+//    |
+//    v
+// verification
+//    |
+//    +---- accepted ------> result
+//    |
+//    +---- repeat --------> recovery cycle
+//    |
+//    +---- escalate ------> operator/policy boundary
+//    |
+//    +---- reject --------> failure
+// ```
 //
 // Recovery must never manufacture an `AcceptanceOutcome`.
 //
@@ -989,21 +972,21 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // verification provenance:
 //
 // ```text
-//! logical program
-//!      |
-//!      v
-//! adaptation
-//!      |
-//!      +--> remapping
-//!      +--> rerouting
-//!      +--> rescheduling
-//!      +--> recompilation
-//!      +--> reoptimization
-//!      +--> QEC adaptation
-//!      +--> backend migration
-//!      |
-//!      v
-//! verification
+// logical program
+//      |
+//      v
+// adaptation
+//      |
+//      +--> remapping
+//      +--> rerouting
+//      +--> rescheduling
+//      +--> recompilation
+//      +--> reoptimization
+//      +--> QEC adaptation
+//      +--> backend migration
+//      |
+//      v
+// verification
 // ```
 //
 // Semantic verification determines whether the resulting computation remains
@@ -1019,20 +1002,20 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // Therefore:
 //
 // ```text
-//! mitigation
-//!     |
-//!     v
-//! candidate result/evidence
-//!     |
-//!     v
-//! result verification
-//!     |
-//!     v
-//! semantic/provenance verification
-//!     |
-//!     v
-//! acceptance
-//! ```
+// mitigation
+//     |
+//     v
+// candidate result/evidence
+//     |
+//     v
+// result verification
+//     |
+//     v
+// semantic/provenance verification
+//     |
+//     v
+// acceptance
+// ```
 //
 // Mitigation success is not itself acceptance.
 //
@@ -1046,17 +1029,17 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // The dependency therefore remains:
 //
 // ```text
-//! verification -----> structured report
-//!                          |
-//!                          v
-//!                    observability
-//! ```
+// verification -----> structured report
+//                          |
+//                          v
+//                    observability
+// ```
 //
 // rather than:
 //
 // ```text
-//! verification -----> concrete telemetry backend
-//! ```
+// verification -----> concrete telemetry backend
+// ```
 //
 // This preserves provider/platform independence.
 //
@@ -1085,17 +1068,17 @@ pub type PhysicalQubitId = crate::quantum::ir::qubit::PhysicalQubitId;
 // Recommended integration coverage:
 //
 // ```text
-//! canonical IR
-//!      |
-//!      v
-//! adaptation
-//!      |
-//!      v
-//! verification
-//!      |
-//!      v
-//! acceptance
-//! ```
+// canonical IR
+//      |
+//      v
+// adaptation
+//      |
+//      v
+// verification
+//      |
+//      v
+// acceptance
+// ```
 //
 // Test at arbitrary resource sizes generated from the target resource model.
 // Do not encode tests that imply a maximum supported machine size.

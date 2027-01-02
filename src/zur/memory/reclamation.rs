@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -295,11 +294,7 @@ impl fmt::Display for ReclamationError {
             }
 
             Self::UnknownAllocation { id } => {
-                write!(
-                    f,
-                    "unknown reclaimable allocation: {}",
-                    id.get()
-                )
+                write!(f, "unknown reclaimable allocation: {}", id.get())
             }
 
             Self::AccountingOverflow => {
@@ -502,10 +497,7 @@ impl ReclamationManager {
         let mut state = match self.lock_state() {
             Ok(state) => state,
             Err(error) => {
-                return Err(RegistrationError {
-                    error,
-                    allocation,
-                });
+                return Err(RegistrationError { error, allocation });
             }
         };
 
@@ -565,10 +557,7 @@ impl ReclamationManager {
     /// # Errors
     ///
     /// Returns `UnknownAllocation` if the identity is not registered.
-    pub fn unregister(
-        &self,
-        id: ReclamationId,
-    ) -> ReclamationResult<MemoryHandle> {
+    pub fn unregister(&self, id: ReclamationId) -> ReclamationResult<MemoryHandle> {
         let mut state = self.lock_state()?;
 
         let index = state
@@ -595,10 +584,7 @@ impl ReclamationManager {
     ///
     /// Returns an error for an unknown allocation, poisoned lock,
     /// or exhausted sequence space.
-    pub fn touch(
-        &self,
-        id: ReclamationId,
-    ) -> ReclamationResult<()> {
+    pub fn touch(&self, id: ReclamationId) -> ReclamationResult<()> {
         let mut state = self.lock_state()?;
 
         if !state.entries.iter().any(|entry| entry.id == id) {
@@ -691,10 +677,7 @@ impl ReclamationManager {
     ///
     /// Returns errors for poisoned metadata locks or unrepresentable
     /// reclamation-result accounting.
-    pub fn reclaim(
-        &self,
-        requested_bytes: u128,
-    ) -> ReclamationResult<ReclamationReport> {
+    pub fn reclaim(&self, requested_bytes: u128) -> ReclamationResult<ReclamationReport> {
         let mut report = ReclamationReport {
             requested_bytes,
             reclaimed_bytes: 0,
@@ -749,9 +732,7 @@ impl ReclamationManager {
     // -------------------------------------------------------------------------
 
     /// Acquire the reclamation metadata lock.
-    fn lock_state(
-        &self,
-    ) -> ReclamationResult<MutexGuard<'_, ReclamationState>> {
+    fn lock_state(&self) -> ReclamationResult<MutexGuard<'_, ReclamationState>> {
         self.state
             .lock()
             .map_err(|_| ReclamationError::LockPoisoned)
@@ -767,20 +748,14 @@ mod tests {
     use super::*;
 
     use crate::zur::memory::allocator::{
-        AllocationAccounting,
-        AllocationLimits,
-        AllocationRequest,
-        MemoryAllocator,
+        AllocationAccounting, AllocationLimits, AllocationRequest, MemoryAllocator,
     };
 
     fn allocator() -> MemoryAllocator {
         MemoryAllocator::host(AllocationLimits::unbounded())
     }
 
-    fn allocate(
-        allocator: &MemoryAllocator,
-        bytes: u128,
-    ) -> MemoryHandle {
+    fn allocate(allocator: &MemoryAllocator, bytes: u128) -> MemoryHandle {
         allocator
             .allocate(AllocationRequest::host(bytes))
             .expect("allocation should succeed")
@@ -790,9 +765,7 @@ mod tests {
         ReclamationPriority::new(value)
     }
 
-    fn accounting(
-        allocator: &MemoryAllocator,
-    ) -> AllocationAccounting {
+    fn accounting(allocator: &MemoryAllocator) -> AllocationAccounting {
         allocator
             .accounting()
             .expect("canonical accounting should be available")
@@ -843,10 +816,7 @@ mod tests {
         let manager = ReclamationManager::new();
 
         let id = manager
-            .register_evictable(
-                allocate(&allocator, 256),
-                priority(0),
-            )
+            .register_evictable(allocate(&allocator, 256), priority(0))
             .expect("registration");
 
         let allocation = manager
@@ -891,9 +861,7 @@ mod tests {
             .register_evictable(allocate(&allocator, 128), priority(0))
             .expect("registration");
 
-        let report = manager
-            .reclaim(128)
-            .expect("reclamation should succeed");
+        let report = manager.reclaim(128).expect("reclamation should succeed");
 
         assert_eq!(report.reclaimed_bytes, 128);
         assert_eq!(report.reclaimed_allocations, 1);
@@ -1055,17 +1023,11 @@ mod tests {
         let manager = ReclamationManager::new();
 
         manager
-            .register_evictable(
-                allocate(&first_allocator, 100),
-                priority(0),
-            )
+            .register_evictable(allocate(&first_allocator, 100), priority(0))
             .unwrap();
 
         manager
-            .register_evictable(
-                allocate(&second_allocator, 200),
-                priority(0),
-            )
+            .register_evictable(allocate(&second_allocator, 200), priority(0))
             .unwrap();
 
         assert_eq!(manager.registered_bytes().unwrap(), 300);
@@ -1100,15 +1062,9 @@ mod tests {
 
         // Exercise the ownership-preserving error API by using the
         // manager's normal registration result contract.
-        let allocation = allocate(
-            &allocator(),
-            64,
-        );
+        let allocation = allocate(&allocator(), 64);
 
-        let result = manager.register_evictable(
-            allocation,
-            priority(0),
-        );
+        let result = manager.register_evictable(allocation, priority(0));
 
         assert!(result.is_ok());
 

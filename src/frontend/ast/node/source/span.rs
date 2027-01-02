@@ -161,17 +161,7 @@ use std::ops::Range;
 /// `u64` is deliberately used so the serialized coordinate model is not
 /// coupled to the width of the compiler host's `usize`.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct SourceId(u64);
@@ -225,17 +215,7 @@ impl fmt::Display for SourceId {
 /// proven to be a UTF-8 scalar boundary. Boundary validation requires source
 /// text and therefore belongs to the source-map/string layer.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 #[repr(transparent)]
 pub struct SourceOffset(u64);
@@ -254,7 +234,10 @@ impl SourceOffset {
     ///
     /// This is checked so callers on a platform with a wider `usize` cannot
     /// silently truncate an offset.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `value` does not fit the canonical offset type.
     pub fn try_from_usize(value: usize) -> Result<Self, SpanError> {
         u64::try_from(value)
             .map(Self)
@@ -268,7 +251,10 @@ impl SourceOffset {
     }
 
     /// Returns the offset as `usize` when representable.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the offset does not fit in `usize` on this host.
     pub fn try_as_usize(self) -> Result<usize, SpanError> {
         usize::try_from(self.0).map_err(|_| SpanError::OffsetOverflow)
     }
@@ -351,8 +337,7 @@ impl fmt::Display for SpanError {
             Self::ReversedRange { start, end } => {
                 write!(
                     formatter,
-                    "source span has reversed range: start={} end={}",
-                    start, end
+                    "source span has reversed range: start={start} end={end}"
                 )
             }
             Self::OffsetOverflow => {
@@ -410,17 +395,7 @@ impl std::error::Error for SpanError {}
 /// A span is a location, not an identity. Two distinct AST nodes may
 /// legitimately have equal spans.
 #[derive(
-    Clone,
-    Copy,
-    Debug,
-    Default,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    Serialize,
-    Deserialize,
+    Clone, Copy, Debug, Default, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Deserialize,
 )]
 pub struct Span {
     source: SourceId,
@@ -429,12 +404,27 @@ pub struct Span {
 }
 
 impl Span {
+    /// Checks that the span does not end before it starts.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SpanError::ReversedRange`] when `end` precedes `start`.
+    pub const fn validate(self) -> Result<(), SpanError> {
+        if self.start.as_raw() > self.end.as_raw() {
+            return Err(SpanError::ReversedRange {
+                start: self.start,
+                end: self.end,
+            });
+        }
+
+        Ok(())
+    }
+
     /// Creates a validated half-open source span.
     ///
     /// # Errors
     ///
     /// Returns [`SpanError::ReversedRange`] when `end < start`.
-    #[must_use]
     pub const fn new(
         source: SourceId,
         start: SourceOffset,
@@ -444,23 +434,29 @@ impl Span {
             return Err(SpanError::ReversedRange { start, end });
         }
 
-        Ok(Self {
-            source,
-            start,
-            end,
-        })
+        Ok(Self { source, start, end })
+    }
+
+    /// Creates an empty span at `at`, for an insertion point or a construct
+    /// with no source text of its own.
+    ///
+    /// # Errors
+    ///
+    /// Never fails today; the `Result` keeps the signature in line with
+    /// [`Self::new`].
+    pub const fn empty(source: SourceId, at: SourceOffset) -> Result<Self, SpanError> {
+        Self::new(source, at, at)
     }
 
     /// Creates a span from `usize` byte offsets.
     ///
     /// This is the preferred parser convenience constructor when lexer/parser
     /// positions are represented by `usize`.
-    #[must_use]
-    pub fn from_usize(
-        source: SourceId,
-        start: usize,
-        end: usize,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when an offset does not fit or `end` precedes `start`.
+    pub fn from_usize(source: SourceId, start: usize, end: usize) -> Result<Self, SpanError> {
         let start = SourceOffset::try_from_usize(start)?;
         let end = SourceOffset::try_from_usize(end)?;
 
@@ -478,11 +474,11 @@ impl Span {
     }
 
     /// Creates an empty span at a `usize` byte offset.
-    #[must_use]
-    pub fn point_usize(
-        source: SourceId,
-        offset: usize,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `offset` does not fit the canonical offset type.
+    pub fn point_usize(source: SourceId, offset: usize) -> Result<Self, SpanError> {
         let offset = SourceOffset::try_from_usize(offset)?;
         Ok(Self::point(source, offset))
     }
@@ -549,8 +545,7 @@ impl Span {
     /// Consequently, `end` is not contained.
     #[must_use]
     pub const fn contains_offset(self, offset: SourceOffset) -> bool {
-        self.start.as_raw() <= offset.as_raw()
-            && offset.as_raw() < self.end.as_raw()
+        self.start.as_raw() <= offset.as_raw() && offset.as_raw() < self.end.as_raw()
     }
 
     /// Returns whether this span contains another span completely.
@@ -558,7 +553,7 @@ impl Span {
     /// Empty spans are treated according to the half-open coordinate model.
     #[must_use]
     pub const fn contains(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() <= other.start.as_raw()
             && other.end.as_raw() <= self.end.as_raw()
     }
@@ -568,7 +563,7 @@ impl Span {
     /// Equal spans are not considered strict containment.
     #[must_use]
     pub const fn strictly_contains(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() < other.start.as_raw()
             && other.end.as_raw() < self.end.as_raw()
     }
@@ -579,8 +574,12 @@ impl Span {
     ///
     /// Adjacent ranges such as `[0,4)` and `[4,8)` do not overlap.
     #[must_use]
+    #[allow(
+        clippy::suspicious_operation_groupings,
+        reason = "the half-open overlap test compares each start with the other end"
+    )]
     pub const fn overlaps(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && self.start.as_raw() < other.end.as_raw()
             && other.start.as_raw() < self.end.as_raw()
     }
@@ -594,7 +593,7 @@ impl Span {
     /// ```
     #[must_use]
     pub const fn is_adjacent(self, other: Self) -> bool {
-        self.source == other.source
+        self.source.as_raw() == other.source.as_raw()
             && (self.end.as_raw() == other.start.as_raw()
                 || other.end.as_raw() == self.start.as_raw())
     }
@@ -666,7 +665,10 @@ impl Span {
     ///
     /// This method is intentionally fallible because `usize` is platform
     /// dependent while the canonical span coordinates are `u64`.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when an offset does not fit in `usize` on this host.
     pub fn as_range_usize(self) -> Result<Range<usize>, SpanError> {
         let start = self.start.try_as_usize()?;
         let end = self.end.try_as_usize()?;
@@ -683,29 +685,32 @@ impl Span {
     /// Returns a span with the same source and a new end offset.
     ///
     /// The new end must not precede the existing start.
-    #[must_use]
-    pub const fn with_end(
-        self,
-        end: SourceOffset,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `end` precedes the span's start.
+    pub const fn with_end(self, end: SourceOffset) -> Result<Self, SpanError> {
         Self::new(self.source, self.start, end)
     }
 
     /// Returns a span with the same source and a new start offset.
     ///
     /// The new start must not exceed the existing end.
-    #[must_use]
-    pub const fn with_start(
-        self,
-        start: SourceOffset,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when `start` follows the span's end.
+    pub const fn with_start(self, start: SourceOffset) -> Result<Self, SpanError> {
         Self::new(self.source, start, self.end)
     }
 
     /// Returns a span shifted by a signed byte delta.
     ///
     /// This operation is checked and never wraps.
-    #[must_use]
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the shift would move an offset below zero or past the largest offset.
     pub fn checked_shift(self, delta: i64) -> Result<Self, SpanError> {
         let start = shift_offset(self.start, delta)?;
         let end = shift_offset(self.end, delta)?;
@@ -716,11 +721,11 @@ impl Span {
     /// Returns a span expanded on the left by `amount` bytes.
     ///
     /// The operation is checked and never underflows.
-    #[must_use]
-    pub fn checked_expand_left(
-        self,
-        amount: u64,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the start would move below zero.
+    pub fn checked_expand_left(self, amount: u64) -> Result<Self, SpanError> {
         let start = self
             .start
             .checked_sub(amount)
@@ -732,11 +737,11 @@ impl Span {
     /// Returns a span expanded on the right by `amount` bytes.
     ///
     /// The operation is checked and never wraps.
-    #[must_use]
-    pub fn checked_expand_right(
-        self,
-        amount: u64,
-    ) -> Result<Self, SpanError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SpanError`] when the end would move past the largest offset.
+    pub fn checked_expand_right(self, amount: u64) -> Result<Self, SpanError> {
         let end = self
             .end
             .checked_add(amount)
@@ -762,9 +767,7 @@ impl Span {
     /// This avoids forcing diagnostic code to depend on the private field
     /// layout.
     #[must_use]
-    pub const fn diagnostic_coordinates(
-        self,
-    ) -> (SourceId, SourceOffset, SourceOffset) {
+    pub const fn diagnostic_coordinates(self) -> (SourceId, SourceOffset, SourceOffset) {
         (self.source, self.start, self.end)
     }
 }
@@ -829,13 +832,9 @@ impl SpannedMut for Span {
 }
 
 /// Applies a checked signed displacement to a source offset.
-fn shift_offset(
-    offset: SourceOffset,
-    delta: i64,
-) -> Result<SourceOffset, SpanError> {
+fn shift_offset(offset: SourceOffset, delta: i64) -> Result<SourceOffset, SpanError> {
     if delta >= 0 {
-        let amount = u64::try_from(delta)
-            .map_err(|_| SpanError::ArithmeticOverflow)?;
+        let amount = u64::try_from(delta).map_err(|_| SpanError::ArithmeticOverflow)?;
 
         offset
             .checked_add(amount)
@@ -863,8 +862,7 @@ mod tests {
 
     #[test]
     fn constructs_valid_half_open_span() {
-        let span = Span::new(source(), offset(2), offset(8))
-            .expect("valid span");
+        let span = Span::new(source(), offset(2), offset(8)).expect("valid span");
 
         assert_eq!(span.source(), source());
         assert_eq!(span.start(), offset(2));
@@ -885,8 +883,8 @@ mod tests {
 
     #[test]
     fn rejects_reversed_range() {
-        let error = Span::new(source(), offset(9), offset(4))
-            .expect_err("reversed range must fail");
+        let error =
+            Span::new(source(), offset(9), offset(4)).expect_err("reversed range must fail");
 
         assert_eq!(
             error,
@@ -899,8 +897,7 @@ mod tests {
 
     #[test]
     fn contains_offset_uses_half_open_semantics() {
-        let span =
-            Span::new(source(), offset(2), offset(8)).expect("valid span");
+        let span = Span::new(source(), offset(2), offset(8)).expect("valid span");
 
         assert!(!span.contains_offset(offset(1)));
         assert!(span.contains_offset(offset(2)));
@@ -910,11 +907,9 @@ mod tests {
 
     #[test]
     fn contains_span_uses_half_open_semantics() {
-        let outer =
-            Span::new(source(), offset(2), offset(10)).expect("valid span");
+        let outer = Span::new(source(), offset(2), offset(10)).expect("valid span");
 
-        let inner =
-            Span::new(source(), offset(4), offset(8)).expect("valid span");
+        let inner = Span::new(source(), offset(4), offset(8)).expect("valid span");
 
         assert!(outer.contains(inner));
         assert!(outer.strictly_contains(inner));
@@ -924,29 +919,22 @@ mod tests {
 
     #[test]
     fn overlapping_spans_are_detected() {
-        let left =
-            Span::new(source(), offset(2), offset(8)).expect("valid span");
+        let left = Span::new(source(), offset(2), offset(8)).expect("valid span");
 
-        let right =
-            Span::new(source(), offset(6), offset(12)).expect("valid span");
+        let right = Span::new(source(), offset(6), offset(12)).expect("valid span");
 
         assert!(left.overlaps(right));
         assert_eq!(
             left.intersection(right),
-            Some(
-                Span::new(source(), offset(6), offset(8))
-                    .expect("valid span")
-            )
+            Some(Span::new(source(), offset(6), offset(8)).expect("valid span"))
         );
     }
 
     #[test]
     fn adjacent_spans_do_not_overlap() {
-        let left =
-            Span::new(source(), offset(0), offset(4)).expect("valid span");
+        let left = Span::new(source(), offset(0), offset(4)).expect("valid span");
 
-        let right =
-            Span::new(source(), offset(4), offset(8)).expect("valid span");
+        let right = Span::new(source(), offset(4), offset(8)).expect("valid span");
 
         assert!(!left.overlaps(right));
         assert!(left.is_adjacent(right));
@@ -954,14 +942,11 @@ mod tests {
 
     #[test]
     fn different_sources_never_overlap() {
-        let first =
-            Span::new(source(), offset(0), offset(10)).expect("valid span");
+        let first = Span::new(source(), offset(0), offset(10)).expect("valid span");
 
         let second_source = SourceId::from_raw(8);
 
-        let second =
-            Span::new(second_source, offset(5), offset(7))
-                .expect("valid span");
+        let second = Span::new(second_source, offset(5), offset(7)).expect("valid span");
 
         assert!(!first.overlaps(second));
         assert!(first.intersection(second).is_none());
@@ -970,11 +955,9 @@ mod tests {
 
     #[test]
     fn covering_spans_produces_smallest_common_span() {
-        let first =
-            Span::new(source(), offset(2), offset(5)).expect("valid span");
+        let first = Span::new(source(), offset(2), offset(5)).expect("valid span");
 
-        let second =
-            Span::new(source(), offset(8), offset(13)).expect("valid span");
+        let second = Span::new(source(), offset(8), offset(13)).expect("valid span");
 
         let covered = first.covering(second).expect("same source");
 
@@ -990,8 +973,7 @@ mod tests {
             Span::new(source(), offset(10), offset(15)).expect("valid span"),
         ];
 
-        let covered = Span::covering_all(spans)
-            .expect("non-empty span collection");
+        let covered = Span::covering_all(spans).expect("non-empty span collection");
 
         assert_eq!(covered.start(), offset(2));
         assert_eq!(covered.end(), offset(25));
@@ -1001,8 +983,7 @@ mod tests {
     fn covering_all_rejects_mixed_sources() {
         let spans = [
             Span::new(source(), offset(0), offset(2)).expect("valid span"),
-            Span::new(SourceId::from_raw(8), offset(2), offset(4))
-                .expect("valid span"),
+            Span::new(SourceId::from_raw(8), offset(2), offset(4)).expect("valid span"),
         ];
 
         assert!(Span::covering_all(spans).is_none());
@@ -1010,8 +991,7 @@ mod tests {
 
     #[test]
     fn usize_constructor_is_checked() {
-        let span = Span::from_usize(source(), 10, 20)
-            .expect("normal usize values must fit");
+        let span = Span::from_usize(source(), 10, 20).expect("normal usize values must fit");
 
         assert_eq!(span.start_raw(), 10);
         assert_eq!(span.end_raw(), 20);
@@ -1019,24 +999,18 @@ mod tests {
 
     #[test]
     fn range_conversion_is_checked() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        assert_eq!(
-            span.as_range_usize().expect("range fits"),
-            10..20
-        );
+        assert_eq!(span.as_range_usize().expect("range fits"), 10..20);
 
         assert_eq!(span.as_range_u64(), 10..20);
     }
 
     #[test]
     fn checked_shift_supports_positive_delta() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let shifted =
-            span.checked_shift(5).expect("positive shift fits");
+        let shifted = span.checked_shift(5).expect("positive shift fits");
 
         assert_eq!(shifted.start_raw(), 15);
         assert_eq!(shifted.end_raw(), 25);
@@ -1044,11 +1018,9 @@ mod tests {
 
     #[test]
     fn checked_shift_supports_negative_delta() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let shifted =
-            span.checked_shift(-5).expect("negative shift fits");
+        let shifted = span.checked_shift(-5).expect("negative shift fits");
 
         assert_eq!(shifted.start_raw(), 5);
         assert_eq!(shifted.end_raw(), 15);
@@ -1056,22 +1028,16 @@ mod tests {
 
     #[test]
     fn checked_shift_rejects_underflow() {
-        let span =
-            Span::new(source(), offset(2), offset(5)).expect("valid span");
+        let span = Span::new(source(), offset(2), offset(5)).expect("valid span");
 
-        assert_eq!(
-            span.checked_shift(-3),
-            Err(SpanError::ArithmeticOverflow)
-        );
+        assert_eq!(span.checked_shift(-3), Err(SpanError::ArithmeticOverflow));
     }
 
     #[test]
     fn checked_expand_left_is_safe() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let expanded =
-            span.checked_expand_left(5).expect("expansion fits");
+        let expanded = span.checked_expand_left(5).expect("expansion fits");
 
         assert_eq!(expanded.start_raw(), 5);
         assert_eq!(expanded.end_raw(), 20);
@@ -1079,8 +1045,7 @@ mod tests {
 
     #[test]
     fn checked_expand_left_rejects_underflow() {
-        let span =
-            Span::new(source(), offset(2), offset(5)).expect("valid span");
+        let span = Span::new(source(), offset(2), offset(5)).expect("valid span");
 
         assert_eq!(
             span.checked_expand_left(3),
@@ -1090,11 +1055,9 @@ mod tests {
 
     #[test]
     fn checked_expand_right_is_safe() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let expanded =
-            span.checked_expand_right(5).expect("expansion fits");
+        let expanded = span.checked_expand_right(5).expect("expansion fits");
 
         assert_eq!(expanded.start_raw(), 10);
         assert_eq!(expanded.end_raw(), 25);
@@ -1102,12 +1065,7 @@ mod tests {
 
     #[test]
     fn checked_expand_right_rejects_overflow() {
-        let span = Span::new(
-            source(),
-            offset(u64::MAX - 1),
-            offset(u64::MAX),
-        )
-        .expect("valid span");
+        let span = Span::new(source(), offset(u64::MAX - 1), offset(u64::MAX)).expect("valid span");
 
         assert_eq!(
             span.checked_expand_right(1),
@@ -1117,8 +1075,7 @@ mod tests {
 
     #[test]
     fn start_and_end_points_are_empty() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
         let start = span.start_point();
         let end = span.end_point();
@@ -1131,11 +1088,9 @@ mod tests {
 
     #[test]
     fn with_start_preserves_validity() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let changed =
-            span.with_start(offset(12)).expect("valid replacement");
+        let changed = span.with_start(offset(12)).expect("valid replacement");
 
         assert_eq!(changed.start_raw(), 12);
         assert_eq!(changed.end_raw(), 20);
@@ -1143,8 +1098,7 @@ mod tests {
 
     #[test]
     fn with_end_rejects_reversal() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
         assert_eq!(
             span.with_end(offset(9)),
@@ -1157,22 +1111,18 @@ mod tests {
 
     #[test]
     fn display_is_stable_and_machine_independent() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
         assert_eq!(span.to_string(), "source#7:[10..20)");
     }
 
     #[test]
     fn serde_round_trip_preserves_span() {
-        let span =
-            Span::new(source(), offset(10), offset(20)).expect("valid span");
+        let span = Span::new(source(), offset(10), offset(20)).expect("valid span");
 
-        let encoded =
-            serde_json::to_string(&span).expect("span must serialize");
+        let encoded = serde_json::to_string(&span).expect("span must serialize");
 
-        let decoded: Span =
-            serde_json::from_str(&encoded).expect("span must deserialize");
+        let decoded: Span = serde_json::from_str(&encoded).expect("span must deserialize");
 
         assert_eq!(decoded, span);
     }
@@ -1181,11 +1131,9 @@ mod tests {
     fn source_id_round_trip_is_stable() {
         let source = SourceId::from_raw(u64::MAX);
 
-        let encoded =
-            serde_json::to_string(&source).expect("source id serializes");
+        let encoded = serde_json::to_string(&source).expect("source id serializes");
 
-        let decoded: SourceId =
-            serde_json::from_str(&encoded).expect("source id deserializes");
+        let decoded: SourceId = serde_json::from_str(&encoded).expect("source id deserializes");
 
         assert_eq!(decoded, source);
     }

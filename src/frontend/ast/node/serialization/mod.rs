@@ -664,16 +664,25 @@ use serde::Serialize;
 use std::fmt;
 use std::io;
 
+/// Versioned binary encoding with integrity checking.
+pub mod binary;
+/// JSON encoding with a versioned envelope.
+pub mod json;
+/// The serialization schema contract: which AST shapes are encoded and how.
+pub mod schema;
+/// Format versions and the compatibility policy between them.
+pub mod version;
+
 /// Current AST serialization format major version.
 ///
 /// This is deliberately independent of:
-//!
-//! - AST node schema version;
-//! - Zamani language version;
-//! - compiler version;
-//! - semantic model version;
-//! - ZUIR version;
-//! - Quantum IR version.
+///
+/// - AST node schema version;
+/// - Zamani language version;
+/// - compiler version;
+/// - semantic model version;
+/// - ZUIR version;
+/// - Quantum IR version.
 pub const SERIALIZATION_FORMAT_MAJOR: u16 = 1;
 
 /// Current AST serialization format minor version.
@@ -683,16 +692,14 @@ pub const SERIALIZATION_FORMAT_MINOR: u16 = 0;
 pub const SERIALIZATION_FORMAT_PATCH: u16 = 0;
 
 /// Current AST serialization format version.
-pub const CURRENT_SERIALIZATION_VERSION: SerializationVersion =
-    SerializationVersion::new(
-        SERIALIZATION_FORMAT_MAJOR,
-        SERIALIZATION_FORMAT_MINOR,
-        SERIALIZATION_FORMAT_PATCH,
-    );
+pub const CURRENT_SERIALIZATION_VERSION: SerializationVersion = SerializationVersion::new(
+    SERIALIZATION_FORMAT_MAJOR,
+    SERIALIZATION_FORMAT_MINOR,
+    SERIALIZATION_FORMAT_PATCH,
+);
 
 /// Stable identifier for the native Zamani AST serialization format.
-pub const SERIALIZATION_FORMAT_ID: &str =
-    "zamani.frontend.ast.serialization";
+pub const SERIALIZATION_FORMAT_ID: &str = "zamani.frontend.ast.serialization";
 
 /// Stable media/type identifier for the JSON interchange representation.
 pub const JSON_MEDIA_TYPE: &str = "application/json";
@@ -700,16 +707,7 @@ pub const JSON_MEDIA_TYPE: &str = "application/json";
 /// Version of the AST serialization representation.
 ///
 /// This version describes the wire representation, not the semantic AST.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    Hash,
-    Ord,
-    PartialEq,
-    PartialOrd,
-)]
+#[derive(Clone, Copy, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
 pub struct SerializationVersion {
     major: u16,
     minor: u16,
@@ -718,11 +716,8 @@ pub struct SerializationVersion {
 
 impl SerializationVersion {
     /// Creates a serialization-format version.
-    pub const fn new(
-        major: u16,
-        minor: u16,
-        patch: u16,
-    ) -> Self {
+    #[must_use]
+    pub const fn new(major: u16, minor: u16, patch: u16) -> Self {
         Self {
             major,
             minor,
@@ -777,8 +772,7 @@ impl SerializationVersion {
     pub const fn supports(self, other: Self) -> bool {
         other.major == self.major
             && (other.minor < self.minor
-                || (other.minor == self.minor
-                    && other.patch <= self.patch))
+                || (other.minor == self.minor && other.patch <= self.patch))
     }
 
     /// Returns whether an explicit migration is required.
@@ -795,17 +789,8 @@ impl Default for SerializationVersion {
 }
 
 impl fmt::Display for SerializationVersion {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            formatter,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -891,60 +876,48 @@ impl SerializationLimits {
     }
 
     /// Validates the policy itself.
-    pub fn validate(self) -> Result<(), SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] in these cases: the caller supplied an invalid resource limit.
+    pub const fn validate(self) -> Result<(), SerializationError> {
         if let Some(value) = self.max_document_bytes {
             if value == 0 {
-                return Err(
-                    SerializationError::InvalidLimit {
-                        field: "max_document_bytes",
-                    },
-                );
+                return Err(SerializationError::InvalidLimit {
+                    field: "max_document_bytes",
+                });
             }
         }
 
         if let Some(value) = self.max_field_bytes {
             if value == 0 {
-                return Err(
-                    SerializationError::InvalidLimit {
-                        field: "max_field_bytes",
-                    },
-                );
+                return Err(SerializationError::InvalidLimit {
+                    field: "max_field_bytes",
+                });
             }
         }
 
         if let Some(value) = self.max_collection_elements {
             if value == 0 {
-                return Err(
-                    SerializationError::InvalidLimit {
-                        field: "max_collection_elements",
-                    },
-                );
+                return Err(SerializationError::InvalidLimit {
+                    field: "max_collection_elements",
+                });
             }
         }
 
         if let Some(value) = self.max_nesting_depth {
             if value == 0 {
-                return Err(
-                    SerializationError::InvalidLimit {
-                        field: "max_nesting_depth",
-                    },
-                );
+                return Err(SerializationError::InvalidLimit {
+                    field: "max_nesting_depth",
+                });
             }
         }
 
-        if let (
-            Some(document),
-            Some(field),
-        ) = (
-            self.max_document_bytes,
-            self.max_field_bytes,
-        ) {
+        if let (Some(document), Some(field)) = (self.max_document_bytes, self.max_field_bytes) {
             if field > document {
-                return Err(
-                    SerializationError::InvalidLimit {
-                        field: "max_field_bytes",
-                    },
-                );
+                return Err(SerializationError::InvalidLimit {
+                    field: "max_field_bytes",
+                });
             }
         }
 
@@ -959,9 +932,10 @@ impl Default for SerializationLimits {
 }
 
 /// Policy for unknown extension data encountered during deserialization.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Default)]
 pub enum UnknownExtensionPolicy {
     /// Reject an unknown extension.
+    #[default]
     Reject,
 
     /// Preserve an unknown extension if the underlying AST representation
@@ -973,12 +947,6 @@ pub enum UnknownExtensionPolicy {
     /// This is explicitly lossy and must not be used for workflows requiring
     /// exact AST preservation.
     Skip,
-}
-
-impl Default for UnknownExtensionPolicy {
-    fn default() -> Self {
-        Self::Reject
-    }
 }
 
 /// Options controlling AST serialization/deserialization behavior.
@@ -1011,7 +979,11 @@ impl SerializationOptions {
     }
 
     /// Validates the options.
-    pub fn validate(self) -> Result<(), SerializationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when validation finds a violated invariant.
+    pub const fn validate(self) -> Result<(), SerializationError> {
         self.limits.validate()
     }
 }
@@ -1099,10 +1071,7 @@ pub enum SerializationError {
 }
 
 impl fmt::Display for SerializationError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidLimit { field } => {
                 write!(formatter, "invalid serialization limit: {field}")
@@ -1124,10 +1093,7 @@ impl fmt::Display for SerializationError {
                 write!(formatter, "invalid AST serialization document: {message}")
             }
 
-            Self::UnsupportedVersion {
-                found,
-                supported,
-            } => {
+            Self::UnsupportedVersion { found, supported } => {
                 write!(
                     formatter,
                     "unsupported AST serialization version {found}; \
@@ -1136,10 +1102,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::InvalidSchema { found } => {
-                write!(
-                    formatter,
-                    "unsupported AST serialization schema: {found}"
-                )
+                write!(formatter, "unsupported AST serialization schema: {found}")
             }
 
             Self::Truncated => {
@@ -1147,10 +1110,7 @@ impl fmt::Display for SerializationError {
             }
 
             Self::TrailingData => {
-                write!(
-                    formatter,
-                    "trailing data after AST serialization document"
-                )
+                write!(formatter, "trailing data after AST serialization document")
             }
 
             Self::Codec { message } => {
@@ -1158,17 +1118,11 @@ impl fmt::Display for SerializationError {
             }
 
             Self::UnknownExtension { identifier } => {
-                write!(
-                    formatter,
-                    "unknown AST extension: {identifier}"
-                )
+                write!(formatter, "unknown AST extension: {identifier}")
             }
 
             Self::NumericOverflow { context } => {
-                write!(
-                    formatter,
-                    "numeric conversion overflow while {context}"
-                )
+                write!(formatter, "numeric conversion overflow while {context}")
             }
 
             Self::Io { message } => {
@@ -1220,17 +1174,14 @@ impl SerializedAst {
     /// not claim that arbitrary bytes constitute a valid AST document.
     ///
     /// Call [`deserialize`] when accepting untrusted serialized AST data.
-    pub fn from_bytes(
-        bytes: Vec<u8>,
-        options: SerializationOptions,
-    ) -> SerializationResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`SerializationError`] when `validate` or `check_size` fails.
+    pub fn from_bytes(bytes: Vec<u8>, options: SerializationOptions) -> SerializationResult<Self> {
         options.validate()?;
 
-        check_size(
-            bytes.len(),
-            options.limits.max_document_bytes,
-            "document",
-        )?;
+        check_size(bytes.len(), options.limits.max_document_bytes, "document")?;
 
         Ok(Self {
             bytes,
@@ -1246,13 +1197,13 @@ impl SerializedAst {
 
     /// Returns the serialized document length.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.bytes.len()
     }
 
     /// Returns whether the document contains no bytes.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.bytes.is_empty()
     }
 
@@ -1284,10 +1235,8 @@ fn check_size(
     maximum: Option<u64>,
     resource: &'static str,
 ) -> SerializationResult<()> {
-    let size_u64 = u64::try_from(size).map_err(|_| {
-        SerializationError::NumericOverflow {
-            context: "converting serialized size to u64",
-        }
+    let size_u64 = u64::try_from(size).map_err(|_| SerializationError::NumericOverflow {
+        context: "converting serialized size to u64",
     })?;
 
     if let Some(maximum) = maximum {
@@ -1310,16 +1259,15 @@ fn check_size(
 ///
 /// For content-addressed identity, callers must use a separately specified
 /// canonical serialization contract.
-pub fn serialize<T>(
-    value: &T,
-) -> SerializationResult<Vec<u8>>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
+pub fn serialize<T>(value: &T) -> SerializationResult<Vec<u8>>
 where
     T: Serialize,
 {
-    serialize_with_options(
-        value,
-        SerializationOptions::default(),
-    )
+    serialize_with_options(value, SerializationOptions::default())
 }
 
 /// Serializes an AST value with explicit resource policy.
@@ -1330,6 +1278,10 @@ where
 /// - hardware;
 /// - quantum backend;
 /// - compiler target.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `validate`, `to_vec` or `check_size` fails.
 pub fn serialize_with_options<T>(
     value: &T,
     options: SerializationOptions,
@@ -1341,29 +1293,28 @@ where
 
     let bytes = serde_json::to_vec(value)?;
 
-    check_size(
-        bytes.len(),
-        options.limits.max_document_bytes,
-        "document",
-    )?;
+    check_size(bytes.len(), options.limits.max_document_bytes, "document")?;
 
     Ok(bytes)
 }
 
 /// Serializes an AST value into an owned [`SerializedAst`] artifact.
-pub fn serialize_artifact<T>(
-    value: &T,
-) -> SerializationResult<SerializedAst>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when serialization fails.
+pub fn serialize_artifact<T>(value: &T) -> SerializationResult<SerializedAst>
 where
     T: Serialize,
 {
-    serialize_artifact_with_options(
-        value,
-        SerializationOptions::default(),
-    )
+    serialize_artifact_with_options(value, SerializationOptions::default())
 }
 
 /// Serializes an AST value into an owned artifact with explicit options.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn serialize_artifact_with_options<T>(
     value: &T,
     options: SerializationOptions,
@@ -1383,22 +1334,25 @@ where
 ///
 /// The caller should use explicit [`SerializationOptions`] when the bytes come
 /// from an untrusted boundary.
-pub fn deserialize<T>(
-    bytes: &[u8],
-) -> SerializationResult<T>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
+pub fn deserialize<T>(bytes: &[u8]) -> SerializationResult<T>
 where
     T: DeserializeOwned,
 {
-    deserialize_with_options(
-        bytes,
-        SerializationOptions::default(),
-    )
+    deserialize_with_options(bytes, SerializationOptions::default())
 }
 
 /// Deserializes an AST value using explicit resource and extension policy.
 ///
 /// This function validates the configured document size before invoking the
 /// underlying deserializer.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: the input was truncated; or when `validate`, `check_size` or `from_slice` fails.
 pub fn deserialize_with_options<T>(
     bytes: &[u8],
     options: SerializationOptions,
@@ -1408,11 +1362,7 @@ where
 {
     options.validate()?;
 
-    check_size(
-        bytes.len(),
-        options.limits.max_document_bytes,
-        "document",
-    )?;
+    check_size(bytes.len(), options.limits.max_document_bytes, "document")?;
 
     if bytes.is_empty() {
         return Err(SerializationError::Truncated);
@@ -1427,9 +1377,11 @@ where
 ///
 /// The artifact has already crossed the byte-size boundary, but semantic AST
 /// reconstruction remains the responsibility of the underlying decoder.
-pub fn deserialize_artifact<T>(
-    artifact: &SerializedAst,
-) -> SerializationResult<T>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when deserialization fails.
+pub fn deserialize_artifact<T>(artifact: &SerializedAst) -> SerializationResult<T>
 where
     T: DeserializeOwned,
 {
@@ -1461,36 +1413,37 @@ pub const fn media_type() -> &'static str {
 ///
 /// This is useful for compiler/session construction so configuration failures
 /// are detected before compilation begins.
-pub fn validate_options(
-    options: SerializationOptions,
-) -> SerializationResult<()> {
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when validation finds a violated invariant.
+pub const fn validate_options(options: SerializationOptions) -> SerializationResult<()> {
     options.validate()
 }
 
 /// Convenience conversion from a byte slice to an owned serialized artifact.
 ///
 /// The bytes are copied because the artifact must own its serialized document.
-pub fn artifact_from_slice(
-    bytes: &[u8],
-) -> SerializationResult<SerializedAst> {
-    artifact_from_slice_with_options(
-        bytes,
-        SerializationOptions::default(),
-    )
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
+pub fn artifact_from_slice(bytes: &[u8]) -> SerializationResult<SerializedAst> {
+    artifact_from_slice_with_options(bytes, SerializationOptions::default())
 }
 
 /// Convenience conversion from a byte slice using an explicit resource policy.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] in these cases: the input was truncated; or when `validate` or `check_size` fails.
 pub fn artifact_from_slice_with_options(
     bytes: &[u8],
     options: SerializationOptions,
 ) -> SerializationResult<SerializedAst> {
     options.validate()?;
 
-    check_size(
-        bytes.len(),
-        options.limits.max_document_bytes,
-        "document",
-    )?;
+    check_size(bytes.len(), options.limits.max_document_bytes, "document")?;
 
     if bytes.is_empty() {
         return Err(SerializationError::Truncated);
@@ -1512,19 +1465,22 @@ pub fn artifact_from_slice_with_options(
 /// - development verification.
 ///
 /// It must not be used as a substitute for semantic validation.
-pub fn round_trip<T>(
-    value: &T,
-) -> SerializationResult<T>
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when the input violates this function's preconditions.
+pub fn round_trip<T>(value: &T) -> SerializationResult<T>
 where
     T: Serialize + DeserializeOwned,
 {
-    round_trip_with_options(
-        value,
-        SerializationOptions::default(),
-    )
+    round_trip_with_options(value, SerializationOptions::default())
 }
 
 /// Performs a serialization round-trip with explicit options.
+///
+/// # Errors
+///
+/// Returns a [`SerializationError`] when `serialize_with_options` fails.
 pub fn round_trip_with_options<T>(
     value: &T,
     options: SerializationOptions,
@@ -1539,9 +1495,7 @@ where
 /// Checks whether the current implementation can read a serialized format
 /// version under the conservative compatibility rule.
 #[must_use]
-pub const fn supports_version(
-    version: SerializationVersion,
-) -> bool {
+pub const fn supports_version(version: SerializationVersion) -> bool {
     CURRENT_SERIALIZATION_VERSION.supports(version)
 }
 
@@ -1550,9 +1504,7 @@ pub const fn supports_version(
 ///
 /// Future versions are rejected rather than guessed.
 #[must_use]
-pub const fn requires_migration(
-    version: SerializationVersion,
-) -> bool {
+pub const fn requires_migration(version: SerializationVersion) -> bool {
     !supports_version(version)
 }
 
@@ -1584,21 +1536,12 @@ mod tests {
 
     #[test]
     fn limits_accept_unrestricted_policy() {
-        assert!(
-            SerializationLimits::unlimited()
-                .validate()
-                .is_ok()
-        );
+        assert!(SerializationLimits::unlimited().validate().is_ok());
     }
 
     #[test]
     fn invalid_zero_limit_is_rejected() {
-        let limits = SerializationLimits::new(
-            Some(0),
-            None,
-            None,
-            None,
-        );
+        let limits = SerializationLimits::new(Some(0), None, None, None);
 
         assert!(matches!(
             limits.validate(),
@@ -1610,12 +1553,7 @@ mod tests {
 
     #[test]
     fn field_limit_cannot_exceed_document_limit() {
-        let limits = SerializationLimits::new(
-            Some(10),
-            Some(11),
-            None,
-            None,
-        );
+        let limits = SerializationLimits::new(Some(10), Some(11), None, None);
 
         assert!(matches!(
             limits.validate(),
@@ -1633,8 +1571,7 @@ mod tests {
             values: vec![1, 2, 3, 5, 8],
         };
 
-        let restored =
-            round_trip(&ast).expect("round trip must succeed");
+        let restored = round_trip(&ast).expect("round trip must succeed");
 
         assert_eq!(restored, ast);
     }
@@ -1647,10 +1584,8 @@ mod tests {
             values: vec![1, 4, 9, 16],
         };
 
-        let first =
-            serialize(&ast).expect("first serialization must succeed");
-        let second =
-            serialize(&ast).expect("second serialization must succeed");
+        let first = serialize(&ast).expect("first serialization must succeed");
+        let second = serialize(&ast).expect("second serialization must succeed");
 
         assert_eq!(first, second);
     }
@@ -1664,14 +1599,8 @@ mod tests {
         };
 
         let options = SerializationOptions {
-            limits: SerializationLimits::new(
-                Some(1),
-                None,
-                None,
-                None,
-            ),
-            unknown_extensions:
-                UnknownExtensionPolicy::Reject,
+            limits: SerializationLimits::new(Some(1), None, None, None),
+            unknown_extensions: UnknownExtensionPolicy::Reject,
         };
 
         assert!(matches!(
@@ -1685,13 +1614,9 @@ mod tests {
 
     #[test]
     fn empty_input_is_rejected() {
-        let result: SerializationResult<TestAst> =
-            deserialize(&[]);
+        let result: SerializationResult<TestAst> = deserialize(&[]);
 
-        assert!(matches!(
-            result,
-            Err(SerializationError::Truncated)
-        ));
+        assert!(matches!(result, Err(SerializationError::Truncated)));
     }
 
     #[test]
@@ -1702,19 +1627,11 @@ mod tests {
             values: vec![7],
         };
 
-        let artifact =
-            serialize_artifact(&ast)
-                .expect("artifact serialization must succeed");
+        let artifact = serialize_artifact(&ast).expect("artifact serialization must succeed");
 
         assert!(!artifact.is_empty());
-        assert_eq!(
-            artifact.as_bytes().len(),
-            artifact.len()
-        );
-        assert_eq!(
-            artifact.version(),
-            CURRENT_SERIALIZATION_VERSION
-        );
+        assert_eq!(artifact.as_bytes().len(), artifact.len());
+        assert_eq!(artifact.version(), CURRENT_SERIALIZATION_VERSION);
     }
 
     #[test]
@@ -1729,20 +1646,13 @@ mod tests {
     fn artifact_from_slice_copies_input() {
         let source = br#"{"id":1,"name":"x","values":[]}"#;
 
-        let artifact =
-            artifact_from_slice(source)
-                .expect("artifact construction must succeed");
+        let artifact = artifact_from_slice(source).expect("artifact construction must succeed");
 
         assert_eq!(artifact.as_bytes(), source);
     }
 
     #[test]
     fn options_validate_successfully() {
-        assert!(
-            validate_options(
-                SerializationOptions::conservative()
-            )
-            .is_ok()
-        );
+        assert!(validate_options(SerializationOptions::conservative()).is_ok());
     }
 }

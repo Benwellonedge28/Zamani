@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -202,6 +201,10 @@ impl ContractKindId {
     ///
     /// This validates identifier structure only. It does not register or
     /// authorize the extension.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: an extension identifier is malformed or not namespaced.
     pub fn new(value: impl Into<String>) -> Result<Self, ContractModelError> {
         let value = value.into();
 
@@ -209,9 +212,7 @@ impl ContractKindId {
         let first = components.next().unwrap_or_default();
 
         if first.is_empty() || components.clone().next().is_none() {
-            return Err(ContractModelError::InvalidExtensionIdentifier {
-                value,
-            });
+            return Err(ContractModelError::InvalidExtensionIdentifier { value });
         }
 
         let valid = std::iter::once(first)
@@ -219,9 +220,7 @@ impl ContractKindId {
             .all(valid_identifier_component);
 
         if !valid {
-            return Err(ContractModelError::InvalidExtensionIdentifier {
-                value,
-            });
+            return Err(ContractModelError::InvalidExtensionIdentifier { value });
         }
 
         Ok(Self(value))
@@ -247,10 +246,7 @@ impl fmt::Display for ContractKindId {
 }
 
 fn valid_identifier_component(component: &str) -> bool {
-    if component.is_empty()
-        || component.starts_with('-')
-        || component.ends_with('-')
-    {
+    if component.is_empty() || component.starts_with('-') || component.ends_with('-') {
         return false;
     }
 
@@ -343,7 +339,7 @@ pub struct ContractClause {
 impl ContractClause {
     /// Construct a contract clause from canonical source references.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         source_node: NodeId,
         source_span: Span,
         kind: ContractKind,
@@ -385,7 +381,7 @@ impl ContractClause {
 
     /// Return the optional explanatory message.
     #[must_use]
-    pub fn message(&self) -> Option<&ContractMessage> {
+    pub const fn message(&self) -> Option<&ContractMessage> {
         self.message.as_ref()
     }
 }
@@ -407,6 +403,10 @@ impl Contract {
     ///
     /// This checks duplicate source-clause identities within the contract.
     /// It does not verify AST graph membership, expression types, or truth.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: a contract contains the same clause source-node identity more than once.
     pub fn new(
         source_node: NodeId,
         source_span: Span,
@@ -452,22 +452,24 @@ impl Contract {
     /// Whether an empty contract is legal is a language-level rule.
     /// This method reports structure only.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.clauses.is_empty()
     }
 
     /// Return the number of clauses in the contract.
     #[must_use]
-    pub fn clause_count(&self) -> usize {
+    pub const fn clause_count(&self) -> usize {
         self.clauses.len()
     }
 
     /// Iterate over clauses of the requested kind.
-    pub fn clauses_of_kind(
-        &self,
-        kind: &ContractKind,
-    ) -> impl Iterator<Item = &ContractClause> {
-        self.clauses.iter().filter(move |clause| clause.kind() == kind)
+    pub fn clauses_of_kind<'a>(
+        &'a self,
+        kind: &'a ContractKind,
+    ) -> impl Iterator<Item = &'a ContractClause> + 'a {
+        self.clauses
+            .iter()
+            .filter(move |clause| clause.kind() == kind)
     }
 }
 
@@ -483,6 +485,10 @@ pub struct ObligationId(u64);
 
 impl ObligationId {
     /// Construct an obligation ID from a non-zero raw value.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ContractModelError`] in these cases: zero is reserved and cannot identify an obligation.
     pub const fn new(raw: u64) -> Result<Self, ContractModelError> {
         if raw == 0 {
             Err(ContractModelError::ZeroObligationId)
@@ -523,11 +529,29 @@ impl ObligationIdAllocator {
         Self { next: Some(1) }
     }
 
+    /// Create an allocator whose next issued ID is `next`, for example to
+    /// resume allocation after IDs issued by an earlier analysis.
+    #[must_use]
+    pub const fn starting_at(next: core::num::NonZeroU64) -> Self {
+        Self {
+            next: Some(next.get()),
+        }
+    }
+
+    /// Whether every identity has been issued.
+    #[must_use]
+    pub const fn is_exhausted(&self) -> bool {
+        self.next.is_none()
+    }
+
     /// Allocate the next obligation identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ContractModelError::ObligationIdExhausted`] once every
+    /// identity has been issued.
     pub fn allocate(&mut self) -> Result<ObligationId, ContractModelError> {
-        let raw = self
-            .next
-            .ok_or(ContractModelError::ObligationIdExhausted)?;
+        let raw = self.next.ok_or(ContractModelError::ObligationIdExhausted)?;
 
         self.next = raw.checked_add(1);
 
@@ -641,7 +665,7 @@ pub struct ContractObligation {
 impl ContractObligation {
     /// Create a pending obligation from a contract clause.
     #[must_use]
-    pub fn pending(
+    pub const fn pending(
         id: ObligationId,
         contract_node: NodeId,
         clause: &ContractClause,
@@ -735,17 +759,14 @@ pub enum ContractModelError {
 impl fmt::Display for ContractModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidExtensionIdentifier { value } => write!(
-                f,
-                "invalid namespaced contract-kind identifier: {value:?}"
-            ),
+            Self::InvalidExtensionIdentifier { value } => {
+                write!(f, "invalid namespaced contract-kind identifier: {value:?}")
+            }
             Self::DuplicateClauseNode { node_id } => write!(
                 f,
                 "contract contains duplicate clause node identity: {node_id:?}"
             ),
-            Self::ZeroObligationId => {
-                f.write_str("obligation identity zero is reserved")
-            }
+            Self::ZeroObligationId => f.write_str("obligation identity zero is reserved"),
             Self::ObligationIdExhausted => {
                 f.write_str("verification-obligation identity space exhausted")
             }
@@ -771,11 +792,7 @@ mod tests {
         Span::default()
     }
 
-    fn clause(
-        source_node: NodeId,
-        expression_node: NodeId,
-        kind: ContractKind,
-    ) -> ContractClause {
+    fn clause(source_node: NodeId, expression_node: NodeId, kind: ContractKind) -> ContractClause {
         ContractClause::new(
             source_node,
             span(),
@@ -806,22 +823,10 @@ mod tests {
     #[test]
     fn contract_rejects_duplicate_clause_node_identities() {
         let (contract_node, clause_node, expression_node) = node_ids();
-        let first = clause(
-            clause_node,
-            expression_node,
-            ContractKind::Precondition,
-        );
-        let second = clause(
-            clause_node,
-            expression_node,
-            ContractKind::Postcondition,
-        );
+        let first = clause(clause_node, expression_node, ContractKind::Precondition);
+        let second = clause(clause_node, expression_node, ContractKind::Postcondition);
 
-        let result = Contract::new(
-            contract_node,
-            span(),
-            vec![first, second],
-        );
+        let result = Contract::new(contract_node, span(), vec![first, second]);
 
         assert!(matches!(
             result,
@@ -839,11 +844,7 @@ mod tests {
             contract_node,
             span(),
             vec![
-                clause(
-                    first_clause,
-                    expression,
-                    ContractKind::Precondition,
-                ),
+                clause(first_clause, expression, ContractKind::Precondition),
                 clause(
                     second_clause,
                     second_expression,
@@ -865,26 +866,15 @@ mod tests {
     #[test]
     fn new_obligation_starts_pending_not_proven() {
         let (contract_node, clause_node, expression_node) = node_ids();
-        let clause = clause(
-            clause_node,
-            expression_node,
-            ContractKind::Invariant,
-        );
+        let clause = clause(clause_node, expression_node, ContractKind::Invariant);
         let mut allocator = ObligationIdAllocator::new();
         let id = allocator.allocate().expect("first obligation ID");
 
-        let obligation = ContractObligation::pending(
-            id,
-            contract_node,
-            &clause,
-            ObligationOrigin::Invariant,
-        );
+        let obligation =
+            ContractObligation::pending(id, contract_node, &clause, ObligationOrigin::Invariant);
 
         assert!(!obligation.is_proven());
-        assert!(matches!(
-            obligation.outcome(),
-            VerificationOutcome::Pending
-        ));
+        assert!(matches!(obligation.outcome(), VerificationOutcome::Pending));
     }
 
     #[test]
@@ -901,9 +891,7 @@ mod tests {
             assert!(!outcome.is_proven());
         }
 
-        assert!(
-            VerificationOutcome::Proven { evidence: None }.is_proven()
-        );
+        assert!(VerificationOutcome::Proven { evidence: None }.is_proven());
     }
 
     #[test]
@@ -916,10 +904,7 @@ mod tests {
         assert_eq!(allocator.allocate().expect("second ID").get(), 2);
 
         allocator.next = Some(u64::MAX);
-        assert_eq!(
-            allocator.allocate().expect("last ID").get(),
-            u64::MAX
-        );
+        assert_eq!(allocator.allocate().expect("last ID").get(), u64::MAX);
         assert!(matches!(
             allocator.allocate(),
             Err(ContractModelError::ObligationIdExhausted)

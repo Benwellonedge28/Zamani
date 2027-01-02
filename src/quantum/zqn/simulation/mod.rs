@@ -474,7 +474,7 @@
 //! Once the file exists and its public contract is stable, this module should
 //! contain:
 //!
-//! ```rust
+//! ```text
 //! pub mod deterministic;
 //! ```
 //!
@@ -597,9 +597,9 @@
 //!
 //! This module deliberately does not import:
 //!
-//! ```rust
-//! crate::quantum::ir::qubit::QubitId
-//! crate::quantum::ir::qubit::PhysicalQubitId
+//! ```text
+//! zamani_compiler::quantum::ir::qubit::QubitId
+//! zamani_compiler::quantum::ir::qubit::PhysicalQubitId
 //! ```
 //!
 //! because a module composition boundary has no need to manipulate individual
@@ -765,6 +765,12 @@ pub mod monte_carlo;
 /// This module is intentionally separate from RNG implementations and from
 /// simulation algorithms.
 pub mod reproducibility;
+
+/// This module owns the execution contract for applying already-defined ZQN.
+pub mod channel_engine;
+
+/// Production deterministic-execution boundary for ZQN.
+pub mod deterministic;
 
 // =============================================================================
 // Tests

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -213,9 +212,7 @@ pub use crate::frontend::semantic::resources::model::ResourceRequirement;
 
 /// Hybrid-facing requirement collection and completeness state.
 pub use requirements::{
-    HybridRequirementsError,
-    HybridResourceRequirements,
-    RequirementCollectionState,
+    HybridRequirementsError, HybridResourceRequirements, RequirementCollectionState,
 };
 
 // ---------------------------------------------------------------------------

@@ -560,8 +560,8 @@ pointerQualifier
  * The exact ownership/aliasing rules remain semantic.
  */
 pointerMutability
-    : K_CONST
-    | K_MUT
+    : CONST
+    | MUT
     ;
 
 
@@ -572,5 +572,5 @@ pointerMutability
  * specifying a hardware or compiler implementation.
  */
 pointerVolatility
-    : K_VOLATILE
+    : VOLATILE
     ;

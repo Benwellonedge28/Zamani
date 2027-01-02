@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -372,10 +371,8 @@ mod tests {
 
     #[test]
     fn compiler_manager_executes_registered_passes() {
-        let mut manager = CompilerPassManager::<u64>::new(
-            PassManagerConfig::default(),
-        )
-        .with_verifier(Arc::new(IdentityVerifier));
+        let mut manager = CompilerPassManager::<u64>::new(PassManagerConfig::default())
+            .with_verifier(Arc::new(IdentityVerifier));
 
         manager
             .add_pass(increment_pass())
@@ -394,9 +391,7 @@ mod tests {
 
     #[test]
     fn manager_preserves_existing_operational_api() {
-        let manager = CompilerPassManager::<u64>::new(
-            PassManagerConfig::default(),
-        );
+        let manager = CompilerPassManager::<u64>::new(PassManagerConfig::default());
 
         assert_eq!(manager.pass_count(), 0);
         assert!(manager.is_empty());
@@ -404,8 +399,7 @@ mod tests {
 
     #[test]
     fn canonical_contracts_are_available() {
-        let id = PassId::new("classical.canonicalize")
-            .expect("canonical pass ID must be valid");
+        let id = PassId::new("classical.canonicalize").expect("canonical pass ID must be valid");
 
         let descriptor = PassDescriptor::new(
             id,
@@ -421,15 +415,12 @@ mod tests {
         let policy = DeterminismPolicy::default();
 
         let descriptor = PassDescriptor::new(
-            PassId::new("quantum.test")
-                .expect("pass ID must be valid"),
+            PassId::new("quantum.test").expect("pass ID must be valid"),
             PassVersion::new(1, 0, 0),
             "Quantum test pass",
         );
 
-        assert!(
-            validate_pass_determinism(&descriptor, policy).is_ok()
-        );
+        assert!(validate_pass_determinism(&descriptor, policy).is_ok());
     }
 
     #[test]

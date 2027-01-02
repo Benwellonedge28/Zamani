@@ -155,15 +155,9 @@ use std::sync::Arc;
 
 use crate::ai::ids::AiParameterId;
 
-use crate::ai::model::definition::{
-    ModelExpressionRef,
-    ModelMemberId,
-};
+use crate::ai::model::definition::{ModelExpressionRef, ModelMemberId};
 
-use crate::frontend::semantic::types::ty::{
-    SemanticName,
-    SemanticType,
-};
+use crate::frontend::semantic::types::ty::{SemanticName, SemanticType};
 
 // =============================================================================
 // Layer identity
@@ -177,28 +171,15 @@ use crate::frontend::semantic::types::ty::{
 /// responsible for assigning collision-free identities.
 ///
 /// Layer identity is not a model graph edge or an IR operation ID.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct AiLayerId(Arc<str>);
 
 impl AiLayerId {
     /// Construct a layer identity.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, LayerError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, LayerError> {
         let value = value.as_ref();
 
-        validate_identifier(
-            "layer identity",
-            value,
-        )?;
+        validate_identifier("layer identity", value)?;
 
         Ok(Self(Arc::from(value)))
     }
@@ -211,10 +192,7 @@ impl AiLayerId {
 }
 
 impl fmt::Display for AiLayerId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -245,28 +223,15 @@ impl fmt::Display for AiLayerId {
 /// - extension.vendor.custom_layer
 ///
 /// The identifier describes a computational family, not a kernel.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LayerKindId(Arc<str>);
 
 impl LayerKindId {
     /// Construct a qualified layer kind identifier.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, LayerError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, LayerError> {
         let value = value.as_ref();
 
-        validate_qualified_identifier(
-            "layer kind",
-            value,
-        )?;
+        validate_qualified_identifier("layer kind", value)?;
 
         Ok(Self(Arc::from(value)))
     }
@@ -279,10 +244,7 @@ impl LayerKindId {
 }
 
 impl fmt::Display for LayerKindId {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)
     }
 }
@@ -297,16 +259,7 @@ impl fmt::Display for LayerKindId {
 ///
 /// More detailed execution semantics belong to the operation contract
 /// and the canonical AI semantic system.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub enum LayerPortRole {
     /// Ordinary computational input.
     Input,
@@ -332,12 +285,7 @@ pub enum LayerPortRole {
 /// `SemanticType` is supplied by the canonical frontend semantic system.
 ///
 /// This file does not introduce another tensor type system.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct LayerPort {
     /// Source-level port name.
     pub name: SemanticName,
@@ -357,11 +305,7 @@ pub struct LayerPort {
 impl LayerPort {
     /// Construct a typed layer port.
     #[must_use]
-    pub fn new(
-        name: SemanticName,
-        ty: SemanticType,
-        role: LayerPortRole,
-    ) -> Self {
+    pub fn new(name: SemanticName, ty: SemanticType, role: LayerPortRole) -> Self {
         Self {
             name,
             ty,
@@ -372,10 +316,7 @@ impl LayerPort {
 
     /// Attach a canonical constraint expression.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        constraint: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_constraint(mut self, constraint: ModelExpressionRef) -> Self {
         self.constraint = Some(constraint);
         self
     }
@@ -390,15 +331,7 @@ impl LayerPort {
 /// This is not a parameter value.
 ///
 /// No tensor is allocated by constructing this reference.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LayerParameterRef {
     /// Canonical AI parameter identity.
     pub id: AiParameterId,
@@ -422,26 +355,15 @@ pub struct LayerParameterRef {
 impl LayerParameterRef {
     /// Construct a parameter reference.
     #[must_use]
-    pub fn new(
-        id: AiParameterId,
-    ) -> Self {
-        Self {
-            id,
-            role: None,
-        }
+    pub fn new(id: AiParameterId) -> Self {
+        Self { id, role: None }
     }
 
     /// Attach a descriptive parameter role.
-    pub fn with_role(
-        mut self,
-        role: impl Into<String>,
-    ) -> Result<Self, LayerError> {
+    pub fn with_role(mut self, role: impl Into<String>) -> Result<Self, LayerError> {
         let role = role.into();
 
-        validate_identifier(
-            "parameter role",
-            &role,
-        )?;
+        validate_identifier("parameter role", &role)?;
 
         self.role = Some(role);
 
@@ -469,15 +391,7 @@ impl LayerParameterRef {
 ///
 /// The semantic meaning of an attribute is defined by the layer kind
 /// schema registered with the AI operation infrastructure.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LayerAttribute {
     /// Qualified attribute name.
     pub name: String,
@@ -488,21 +402,12 @@ pub struct LayerAttribute {
 
 impl LayerAttribute {
     /// Construct a layer attribute.
-    pub fn new(
-        name: impl Into<String>,
-        value: ModelExpressionRef,
-    ) -> Result<Self, LayerError> {
+    pub fn new(name: impl Into<String>, value: ModelExpressionRef) -> Result<Self, LayerError> {
         let name = name.into();
 
-        validate_qualified_identifier(
-            "layer attribute",
-            &name,
-        )?;
+        validate_qualified_identifier("layer attribute", &name)?;
 
-        Ok(Self {
-            name,
-            value,
-        })
+        Ok(Self { name, value })
     }
 }
 
@@ -516,15 +421,7 @@ impl LayerAttribute {
 /// universal operation semantics are owned by ZUIR.
 ///
 /// This reference does not contain an executable kernel.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LayerOperationRef {
     /// Qualified operation identity.
     pub operation: String,
@@ -535,15 +432,10 @@ pub struct LayerOperationRef {
 
 impl LayerOperationRef {
     /// Construct an operation reference.
-    pub fn new(
-        operation: impl Into<String>,
-    ) -> Result<Self, LayerError> {
+    pub fn new(operation: impl Into<String>) -> Result<Self, LayerError> {
         let operation = operation.into();
 
-        validate_qualified_identifier(
-            "layer operation",
-            &operation,
-        )?;
+        validate_qualified_identifier("layer operation", &operation)?;
 
         Ok(Self {
             operation,
@@ -552,16 +444,10 @@ impl LayerOperationRef {
     }
 
     /// Attach an operation schema version.
-    pub fn with_schema_version(
-        mut self,
-        version: impl Into<String>,
-    ) -> Result<Self, LayerError> {
+    pub fn with_schema_version(mut self, version: impl Into<String>) -> Result<Self, LayerError> {
         let version = version.into();
 
-        validate_identifier(
-            "operation schema version",
-            &version,
-        )?;
+        validate_identifier("operation schema version", &version)?;
 
         self.schema_version = Some(version);
 
@@ -577,15 +463,7 @@ impl LayerOperationRef {
 ///
 /// This is not a Zamani source-language version, a ZUIR dialect version,
 /// or a model artifact version.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-    Ord,
-    PartialOrd,
-    Hash,
-)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, Hash)]
 pub struct LayerSchemaVersion {
     /// Major schema version.
     pub major: u64,
@@ -600,11 +478,7 @@ pub struct LayerSchemaVersion {
 impl LayerSchemaVersion {
     /// Construct a schema version.
     #[must_use]
-    pub const fn new(
-        major: u64,
-        minor: u64,
-        patch: u64,
-    ) -> Self {
+    pub const fn new(major: u64, minor: u64, patch: u64) -> Self {
         Self {
             major,
             minor,
@@ -627,12 +501,7 @@ impl LayerSchemaVersion {
 ///
 /// This structure combines references to those declarations without
 /// taking ownership of their execution semantics.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ModelLayer {
     /// Layer identity.
     pub id: AiLayerId,
@@ -693,35 +562,24 @@ impl ModelLayer {
 
     /// Attach a canonical model member identity.
     #[must_use]
-    pub fn with_member(
-        mut self,
-        member: ModelMemberId,
-    ) -> Self {
+    pub fn with_member(mut self, member: ModelMemberId) -> Self {
         self.member = Some(member);
         self
     }
 
     /// Append an input port.
-    pub fn with_input(
-        mut self,
-        port: LayerPort,
-    ) -> Result<Self, LayerError> {
+    pub fn with_input(mut self, port: LayerPort) -> Result<Self, LayerError> {
         if port.role != LayerPortRole::Input
             && port.role != LayerPortRole::StateInput
             && port.role != LayerPortRole::AuxiliaryInput
         {
-            return Err(
-                LayerError::InvalidPortRole {
-                    port: port.name.to_string(),
-                    role: port.role,
-                },
-            );
+            return Err(LayerError::InvalidPortRole {
+                port: port.name.to_string(),
+                role: port.role,
+            });
         }
 
-        ensure_unique_port(
-            &self.inputs,
-            &port,
-        )?;
+        ensure_unique_port(&self.inputs, &port)?;
 
         self.inputs.push(port);
 
@@ -729,26 +587,18 @@ impl ModelLayer {
     }
 
     /// Append an output port.
-    pub fn with_output(
-        mut self,
-        port: LayerPort,
-    ) -> Result<Self, LayerError> {
+    pub fn with_output(mut self, port: LayerPort) -> Result<Self, LayerError> {
         if port.role != LayerPortRole::Output
             && port.role != LayerPortRole::StateOutput
             && port.role != LayerPortRole::AuxiliaryOutput
         {
-            return Err(
-                LayerError::InvalidPortRole {
-                    port: port.name.to_string(),
-                    role: port.role,
-                },
-            );
+            return Err(LayerError::InvalidPortRole {
+                port: port.name.to_string(),
+                role: port.role,
+            });
         }
 
-        ensure_unique_port(
-            &self.outputs,
-            &port,
-        )?;
+        ensure_unique_port(&self.outputs, &port)?;
 
         self.outputs.push(port);
 
@@ -756,18 +606,13 @@ impl ModelLayer {
     }
 
     /// Append a parameter reference.
-    pub fn with_parameter(
-        mut self,
-        parameter: LayerParameterRef,
-    ) -> Result<Self, LayerError> {
-        if self.parameters.iter().any(
-            |existing| existing.id == parameter.id,
-        ) {
-            return Err(
-                LayerError::DuplicateParameter(
-                    parameter.id,
-                ),
-            );
+    pub fn with_parameter(mut self, parameter: LayerParameterRef) -> Result<Self, LayerError> {
+        if self
+            .parameters
+            .iter()
+            .any(|existing| existing.id == parameter.id)
+        {
+            return Err(LayerError::DuplicateParameter(parameter.id));
         }
 
         self.parameters.push(parameter);
@@ -776,18 +621,13 @@ impl ModelLayer {
     }
 
     /// Append a layer attribute.
-    pub fn with_attribute(
-        mut self,
-        attribute: LayerAttribute,
-    ) -> Result<Self, LayerError> {
-        if self.attributes.iter().any(
-            |existing| existing.name == attribute.name,
-        ) {
-            return Err(
-                LayerError::DuplicateAttribute(
-                    attribute.name,
-                ),
-            );
+    pub fn with_attribute(mut self, attribute: LayerAttribute) -> Result<Self, LayerError> {
+        if self
+            .attributes
+            .iter()
+            .any(|existing| existing.name == attribute.name)
+        {
+            return Err(LayerError::DuplicateAttribute(attribute.name));
         }
 
         self.attributes.push(attribute);
@@ -799,64 +639,35 @@ impl ModelLayer {
     ///
     /// This method does not resolve external references.
     pub fn validate(&self) -> Result<(), LayerError> {
-        validate_identifier(
-            "layer identity",
-            self.id.as_str(),
-        )?;
+        validate_identifier("layer identity", self.id.as_str())?;
 
-        validate_qualified_identifier(
-            "layer kind",
-            self.kind.as_str(),
-        )?;
+        validate_qualified_identifier("layer kind", self.kind.as_str())?;
 
-        validate_qualified_identifier(
-            "layer operation",
-            &self.operation.operation,
-        )?;
+        validate_qualified_identifier("layer operation", &self.operation.operation)?;
 
-        validate_port_collection(
-            &self.inputs,
-        )?;
+        validate_port_collection(&self.inputs)?;
 
-        validate_port_collection(
-            &self.outputs,
-        )?;
+        validate_port_collection(&self.outputs)?;
 
         let mut parameter_ids = BTreeSet::new();
 
         for parameter in &self.parameters {
             if !parameter_ids.insert(parameter.id) {
-                return Err(
-                    LayerError::DuplicateParameter(
-                        parameter.id,
-                    ),
-                );
+                return Err(LayerError::DuplicateParameter(parameter.id));
             }
 
             if let Some(role) = &parameter.role {
-                validate_identifier(
-                    "parameter role",
-                    role,
-                )?;
+                validate_identifier("parameter role", role)?;
             }
         }
 
         let mut attribute_names = BTreeSet::new();
 
         for attribute in &self.attributes {
-            validate_qualified_identifier(
-                "layer attribute",
-                &attribute.name,
-            )?;
+            validate_qualified_identifier("layer attribute", &attribute.name)?;
 
-            if !attribute_names.insert(
-                attribute.name.as_str(),
-            ) {
-                return Err(
-                    LayerError::DuplicateAttribute(
-                        attribute.name.clone(),
-                    ),
-                );
+            if !attribute_names.insert(attribute.name.as_str()) {
+                return Err(LayerError::DuplicateAttribute(attribute.name.clone()));
             }
         }
 
@@ -903,12 +714,7 @@ impl ModelLayer {
 /// This collection owns declarations only.
 ///
 /// It does not own graph edges, execution state, or parameter storage.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub struct ModelLayers {
     layers: Vec<ModelLayer>,
     by_id: BTreeMap<AiLayerId, usize>,
@@ -922,30 +728,18 @@ impl ModelLayers {
     /// Duplicate identities are rejected.
     ///
     /// No fixed layer count is imposed.
-    pub fn new(
-        layers: Vec<ModelLayer>,
-    ) -> Result<Self, LayerError> {
+    pub fn new(layers: Vec<ModelLayer>) -> Result<Self, LayerError> {
         let mut by_id = BTreeMap::new();
 
         for (index, layer) in layers.iter().enumerate() {
             layer.validate()?;
 
-            if by_id.insert(
-                layer.id.clone(),
-                index,
-            ).is_some() {
-                return Err(
-                    LayerError::DuplicateLayer(
-                        layer.id.clone(),
-                    ),
-                );
+            if by_id.insert(layer.id.clone(), index).is_some() {
+                return Err(LayerError::DuplicateLayer(layer.id.clone()));
             }
         }
 
-        Ok(Self {
-            layers,
-            by_id,
-        })
+        Ok(Self { layers, by_id })
     }
 
     /// Return layers in declaration order.
@@ -974,19 +768,12 @@ impl ModelLayers {
 
     /// Find a layer by its canonical identity.
     #[must_use]
-    pub fn get(
-        &self,
-        id: &AiLayerId,
-    ) -> Option<&ModelLayer> {
-        self.by_id
-            .get(id)
-            .map(|&index| &self.layers[index])
+    pub fn get(&self, id: &AiLayerId) -> Option<&ModelLayer> {
+        self.by_id.get(id).map(|&index| &self.layers[index])
     }
 
     /// Iterate over layers in declaration order.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &ModelLayer> {
+    pub fn iter(&self) -> impl Iterator<Item = &ModelLayer> {
         self.layers.iter()
     }
 }
@@ -995,89 +782,46 @@ impl ModelLayers {
 // Validation helpers
 // =============================================================================
 
-fn validate_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), LayerError> {
+fn validate_identifier(field: &'static str, value: &str) -> Result<(), LayerError> {
     if value.is_empty() {
-        return Err(
-            LayerError::EmptyIdentifier {
-                field,
-            },
-        );
+        return Err(LayerError::EmptyIdentifier { field });
     }
 
-    if value.chars().any(
-        char::is_control,
-    ) {
-        return Err(
-            LayerError::ControlCharacter {
-                field,
-            },
-        );
+    if value.chars().any(char::is_control) {
+        return Err(LayerError::ControlCharacter { field });
     }
 
     Ok(())
 }
 
-fn validate_qualified_identifier(
-    field: &'static str,
-    value: &str,
-) -> Result<(), LayerError> {
-    validate_identifier(
-        field,
-        value,
-    )?;
+fn validate_qualified_identifier(field: &'static str, value: &str) -> Result<(), LayerError> {
+    validate_identifier(field, value)?;
 
-    if value.split('.').any(
-        str::is_empty,
-    ) {
-        return Err(
-            LayerError::InvalidQualifiedIdentifier {
-                field,
-            },
-        );
+    if value.split('.').any(str::is_empty) {
+        return Err(LayerError::InvalidQualifiedIdentifier { field });
     }
 
     Ok(())
 }
 
-fn ensure_unique_port(
-    existing: &[LayerPort],
-    candidate: &LayerPort,
-) -> Result<(), LayerError> {
-    if existing.iter().any(
-        |port| port.name == candidate.name,
-    ) {
-        return Err(
-            LayerError::DuplicatePort(
-                candidate.name.to_string(),
-            ),
-        );
+fn ensure_unique_port(existing: &[LayerPort], candidate: &LayerPort) -> Result<(), LayerError> {
+    if existing.iter().any(|port| port.name == candidate.name) {
+        return Err(LayerError::DuplicatePort(candidate.name.to_string()));
     }
 
     Ok(())
 }
 
-fn validate_port_collection(
-    ports: &[LayerPort],
-) -> Result<(), LayerError> {
+fn validate_port_collection(ports: &[LayerPort]) -> Result<(), LayerError> {
     let mut names = BTreeSet::new();
 
     for port in ports {
         let name = port.name.to_string();
 
-        validate_identifier(
-            "port name",
-            &name,
-        )?;
+        validate_identifier("port name", &name)?;
 
         if !names.insert(name.clone()) {
-            return Err(
-                LayerError::DuplicatePort(
-                    name,
-                ),
-            );
+            return Err(LayerError::DuplicatePort(name));
         }
     }
 
@@ -1089,132 +833,66 @@ fn validate_port_collection(
 // =============================================================================
 
 /// Errors produced by layer declaration validation.
-#[derive(
-    Clone,
-    Debug,
-    Eq,
-    PartialEq,
-)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum LayerError {
     /// An identifier was empty.
-    EmptyIdentifier {
-        field: &'static str,
-    },
+    EmptyIdentifier { field: &'static str },
 
     /// An identifier contained a control character.
-    ControlCharacter {
-        field: &'static str,
-    },
+    ControlCharacter { field: &'static str },
 
     /// A qualified identifier was malformed.
-    InvalidQualifiedIdentifier {
-        field: &'static str,
-    },
+    InvalidQualifiedIdentifier { field: &'static str },
 
     /// A port was declared more than once.
-    DuplicatePort(
-        String,
-    ),
+    DuplicatePort(String),
 
     /// A parameter reference was declared more than once.
-    DuplicateParameter(
-        AiParameterId,
-    ),
+    DuplicateParameter(AiParameterId),
 
     /// An attribute was declared more than once.
-    DuplicateAttribute(
-        String,
-    ),
+    DuplicateAttribute(String),
 
     /// A layer identity was declared more than once.
-    DuplicateLayer(
-        AiLayerId,
-    ),
+    DuplicateLayer(AiLayerId),
 
     /// A port used an invalid role for its collection.
-    InvalidPortRole {
-        port: String,
-        role: LayerPortRole,
-    },
+    InvalidPortRole { port: String, role: LayerPortRole },
 }
 
 impl fmt::Display for LayerError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyIdentifier {
-                field,
-            } => {
-                write!(
-                    formatter,
-                    "{field} must not be empty"
-                )
+            Self::EmptyIdentifier { field } => {
+                write!(formatter, "{field} must not be empty")
             }
 
-            Self::ControlCharacter {
-                field,
-            } => {
-                write!(
-                    formatter,
-                    "{field} contains a control character"
-                )
+            Self::ControlCharacter { field } => {
+                write!(formatter, "{field} contains a control character")
             }
 
-            Self::InvalidQualifiedIdentifier {
-                field,
-            } => {
-                write!(
-                    formatter,
-                    "{field} is not a valid qualified identifier"
-                )
+            Self::InvalidQualifiedIdentifier { field } => {
+                write!(formatter, "{field} is not a valid qualified identifier")
             }
 
-            Self::DuplicatePort(
-                name,
-            ) => {
-                write!(
-                    formatter,
-                    "duplicate layer port: {name}"
-                )
+            Self::DuplicatePort(name) => {
+                write!(formatter, "duplicate layer port: {name}")
             }
 
-            Self::DuplicateParameter(
-                id,
-            ) => {
-                write!(
-                    formatter,
-                    "duplicate layer parameter reference: {id:?}"
-                )
+            Self::DuplicateParameter(id) => {
+                write!(formatter, "duplicate layer parameter reference: {id:?}")
             }
 
-            Self::DuplicateAttribute(
-                name,
-            ) => {
-                write!(
-                    formatter,
-                    "duplicate layer attribute: {name}"
-                )
+            Self::DuplicateAttribute(name) => {
+                write!(formatter, "duplicate layer attribute: {name}")
             }
 
-            Self::DuplicateLayer(
-                id,
-            ) => {
-                write!(
-                    formatter,
-                    "duplicate layer identity: {id}"
-                )
+            Self::DuplicateLayer(id) => {
+                write!(formatter, "duplicate layer identity: {id}")
             }
 
-            Self::InvalidPortRole {
-                port,
-                role,
-            } => {
-                write!(
-                    formatter,
-                    "invalid role {role:?} for layer port {port}"
-                )
+            Self::InvalidPortRole { port, role } => {
+                write!(formatter, "invalid role {role:?} for layer port {port}")
             }
         }
     }
@@ -1232,104 +910,52 @@ mod tests {
 
     #[test]
     fn layer_kind_is_extensible() {
-        let kind = LayerKindId::new(
-            "extension.custom.future_ai_layer",
-        )
-        .expect("valid layer kind");
+        let kind = LayerKindId::new("extension.custom.future_ai_layer").expect("valid layer kind");
 
-        assert_eq!(
-            kind.as_str(),
-            "extension.custom.future_ai_layer",
-        );
+        assert_eq!(kind.as_str(), "extension.custom.future_ai_layer",);
     }
 
     #[test]
     fn empty_layer_kind_is_rejected() {
-        assert!(
-            LayerKindId::new("").is_err()
-        );
+        assert!(LayerKindId::new("").is_err());
     }
 
     #[test]
     fn malformed_qualified_layer_kind_is_rejected() {
-        assert!(
-            LayerKindId::new(
-                "ai..layer",
-            ).is_err()
-        );
+        assert!(LayerKindId::new("ai..layer",).is_err());
     }
 
     #[test]
     fn layer_identity_is_opaque() {
-        let id = AiLayerId::new(
-            "model.encoder.layer_1",
-        )
-        .expect("valid identity");
+        let id = AiLayerId::new("model.encoder.layer_1").expect("valid identity");
 
-        assert_eq!(
-            id.as_str(),
-            "model.encoder.layer_1",
-        );
+        assert_eq!(id.as_str(), "model.encoder.layer_1",);
     }
 
     #[test]
     fn duplicate_layer_identity_is_rejected() {
-        let id = AiLayerId::new(
-            "layer.one",
-        )
-        .expect("valid identity");
+        let id = AiLayerId::new("layer.one").expect("valid identity");
 
-        let kind = LayerKindId::new(
-            "ai.layer.dense",
-        )
-        .expect("valid kind");
+        let kind = LayerKindId::new("ai.layer.dense").expect("valid kind");
 
-        let operation = LayerOperationRef::new(
-            "ai.operation.dense",
-        )
-        .expect("valid operation");
+        let operation = LayerOperationRef::new("ai.operation.dense").expect("valid operation");
 
         let first = ModelLayer::new(
             id.clone(),
             kind.clone(),
             operation.clone(),
-            LayerSchemaVersion::new(
-                1,
-                0,
-                0,
-            ),
+            LayerSchemaVersion::new(1, 0, 0),
         );
 
-        let second = ModelLayer::new(
-            id,
-            kind,
-            operation,
-            LayerSchemaVersion::new(
-                1,
-                0,
-                0,
-            ),
-        );
+        let second = ModelLayer::new(id, kind, operation, LayerSchemaVersion::new(1, 0, 0));
 
-        assert!(
-            ModelLayers::new(
-                vec![
-                    first,
-                    second,
-                ],
-            ).is_err()
-        );
+        assert!(ModelLayers::new(vec![first, second,],).is_err());
     }
 
     #[test]
     fn empty_layer_collection_is_valid() {
-        let layers = ModelLayers::new(
-            Vec::new(),
-        )
-        .expect("empty collection is structurally valid");
+        let layers = ModelLayers::new(Vec::new()).expect("empty collection is structurally valid");
 
-        assert!(
-            layers.is_empty()
-        );
+        assert!(layers.is_empty());
     }
 }

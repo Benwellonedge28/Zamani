@@ -371,9 +371,9 @@ use core::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use super::path::Path;
 use super::super::node::{AstNode, Node};
 use super::super::node_kind::{CoreNodeKind, NodeKind};
+use super::path::Path;
 
 /// Schema version for the native `Export` AST node.
 ///
@@ -389,7 +389,7 @@ pub const EXPORT_SCHEMA_VERSION: u16 = 1;
 
 /// Returns the canonical node kind for an [`Export`] node.
 #[must_use]
-pub fn export_node_kind() -> NodeKind {
+pub const fn export_node_kind() -> NodeKind {
     NodeKind::core(CoreNodeKind::Export)
 }
 
@@ -413,7 +413,7 @@ pub struct ExportItem {
 impl ExportItem {
     /// Creates an unaliased export item.
     #[must_use]
-    pub fn new(path: Path) -> Self {
+    pub const fn new(path: Path) -> Self {
         Self { path, alias: None }
     }
 
@@ -428,7 +428,7 @@ impl ExportItem {
 
     /// Returns the source-level path.
     #[must_use]
-    pub fn path(&self) -> &Path {
+    pub const fn path(&self) -> &Path {
         &self.path
     }
 
@@ -440,13 +440,17 @@ impl ExportItem {
 
     /// Returns whether the item has an alias.
     #[must_use]
-    pub fn has_alias(&self) -> bool {
+    pub const fn has_alias(&self) -> bool {
         self.alias.is_some()
     }
 
     /// Validates the item's local structural invariants.
     ///
     /// This method deliberately performs no symbol resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] in these cases: an export alias is empty; or when `validate_path` fails.
     pub fn validate(&self) -> Result<(), ExportValidationError> {
         validate_path(&self.path, "export item path")?;
 
@@ -527,16 +531,13 @@ pub enum ExportSpecifier {
 impl ExportSpecifier {
     /// Creates a direct export.
     #[must_use]
-    pub fn direct(path: Path) -> Self {
-        Self::Direct {
-            path,
-            target: None,
-        }
+    pub const fn direct(path: Path) -> Self {
+        Self::Direct { path, target: None }
     }
 
     /// Creates a direct export with a `to` target.
     #[must_use]
-    pub fn direct_to(path: Path, target: Path) -> Self {
+    pub const fn direct_to(path: Path, target: Path) -> Self {
         Self::Direct {
             path,
             target: Some(target),
@@ -545,7 +546,7 @@ impl ExportSpecifier {
 
     /// Creates a named export list.
     #[must_use]
-    pub fn list(items: Vec<ExportItem>) -> Self {
+    pub const fn list(items: Vec<ExportItem>) -> Self {
         Self::List { items }
     }
 
@@ -559,13 +560,13 @@ impl ExportSpecifier {
 
     /// Returns whether this is a direct export.
     #[must_use]
-    pub fn is_direct(&self) -> bool {
+    pub const fn is_direct(&self) -> bool {
         matches!(self, Self::Direct { .. })
     }
 
     /// Returns whether this is a direct export with a `to` target.
     #[must_use]
-    pub fn is_direct_to(&self) -> bool {
+    pub const fn is_direct_to(&self) -> bool {
         matches!(
             self,
             Self::Direct {
@@ -577,19 +578,19 @@ impl ExportSpecifier {
 
     /// Returns whether this is a named export list.
     #[must_use]
-    pub fn is_list(&self) -> bool {
+    pub const fn is_list(&self) -> bool {
         matches!(self, Self::List { .. })
     }
 
     /// Returns whether this is a wildcard export.
     #[must_use]
-    pub fn is_glob(&self) -> bool {
+    pub const fn is_glob(&self) -> bool {
         matches!(self, Self::Glob { .. })
     }
 
     /// Returns the direct-export path, if applicable.
     #[must_use]
-    pub fn path(&self) -> Option<&Path> {
+    pub const fn path(&self) -> Option<&Path> {
         match self {
             Self::Direct { path, .. } => Some(path),
             Self::List { .. } | Self::Glob { .. } => None,
@@ -598,7 +599,7 @@ impl ExportSpecifier {
 
     /// Returns the direct-export target, if applicable.
     #[must_use]
-    pub fn target(&self) -> Option<&Path> {
+    pub const fn target(&self) -> Option<&Path> {
         match self {
             Self::Direct { target, .. } => target.as_ref(),
             Self::List { .. } | Self::Glob { .. } => None,
@@ -607,7 +608,7 @@ impl ExportSpecifier {
 
     /// Returns the ordered named export items, if this is a list export.
     #[must_use]
-    pub fn items(&self) -> Option<&[ExportItem]> {
+    pub const fn items(&self) -> Option<&[ExportItem]> {
         match self {
             Self::List { items } => Some(items.as_slice()),
             Self::Direct { .. } | Self::Glob { .. } => None,
@@ -616,7 +617,7 @@ impl ExportSpecifier {
 
     /// Returns the wildcard source literal, if this is a glob export.
     #[must_use]
-    pub fn source(&self) -> Option<&str> {
+    pub const fn source(&self) -> Option<&str> {
         match self {
             Self::Glob { source } => Some(source.as_str()),
             Self::Direct { .. } | Self::List { .. } => None,
@@ -626,6 +627,10 @@ impl ExportSpecifier {
     /// Validates the local structural invariants.
     ///
     /// This method does not resolve names or inspect external sources.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] in these cases: a named export list contains no items; or when `validate_path` or `validate` fails.
     pub fn validate(&self) -> Result<(), ExportValidationError> {
         match self {
             Self::Direct { path, target } => {
@@ -712,10 +717,11 @@ impl Export {
     /// The supplied node must have `CoreNodeKind::Export`.
     ///
     /// No semantic resolution is performed.
-    pub fn new(
-        node: Node,
-        specifier: ExportSpecifier,
-    ) -> Result<Self, ExportValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] in these cases: the export node has the wrong canonical AST node kind; or when `validate` fails.
+    pub fn new(node: Node, specifier: ExportSpecifier) -> Result<Self, ExportValidationError> {
         let expected = export_node_kind();
 
         if !node.is_kind(&expected) {
@@ -734,16 +740,17 @@ impl Export {
     ///
     /// This is an alias for [`Self::new`] intended for parser/builder code where
     /// the `try_` naming convention makes fallibility explicit.
-    pub fn try_new(
-        node: Node,
-        specifier: ExportSpecifier,
-    ) -> Result<Self, ExportValidationError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] when the arguments are invalid.
+    pub fn try_new(node: Node, specifier: ExportSpecifier) -> Result<Self, ExportValidationError> {
         Self::new(node, specifier)
     }
 
     /// Returns the canonical common AST node.
     #[must_use]
-    pub fn node(&self) -> &Node {
+    pub const fn node(&self) -> &Node {
         &self.node
     }
 
@@ -752,13 +759,13 @@ impl Export {
     /// Callers that modify metadata or spans must preserve AST-wide structural
     /// invariants and run validation after transformations where appropriate.
     #[must_use]
-    pub fn node_mut(&mut self) -> &mut Node {
+    pub const fn node_mut(&mut self) -> &mut Node {
         &mut self.node
     }
 
     /// Returns the export specification.
     #[must_use]
-    pub fn specifier(&self) -> &ExportSpecifier {
+    pub const fn specifier(&self) -> &ExportSpecifier {
         &self.specifier
     }
 
@@ -767,7 +774,7 @@ impl Export {
     /// Mutating the specification can invalidate its structural invariants.
     /// Callers must run [`Self::validate`] after arbitrary mutation.
     #[must_use]
-    pub fn specifier_mut(&mut self) -> &mut ExportSpecifier {
+    pub const fn specifier_mut(&mut self) -> &mut ExportSpecifier {
         &mut self.specifier
     }
 
@@ -775,6 +782,10 @@ impl Export {
     ///
     /// The existing specification is returned only after the replacement has
     /// been structurally validated.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] when `validate` fails.
     pub fn replace_specifier(
         &mut self,
         specifier: ExportSpecifier,
@@ -792,49 +803,49 @@ impl Export {
 
     /// Returns whether this is a direct export.
     #[must_use]
-    pub fn is_direct(&self) -> bool {
+    pub const fn is_direct(&self) -> bool {
         self.specifier.is_direct()
     }
 
     /// Returns whether this is a `to` export.
     #[must_use]
-    pub fn is_direct_to(&self) -> bool {
+    pub const fn is_direct_to(&self) -> bool {
         self.specifier.is_direct_to()
     }
 
     /// Returns whether this is a named export list.
     #[must_use]
-    pub fn is_list(&self) -> bool {
+    pub const fn is_list(&self) -> bool {
         self.specifier.is_list()
     }
 
     /// Returns whether this is a wildcard export.
     #[must_use]
-    pub fn is_glob(&self) -> bool {
+    pub const fn is_glob(&self) -> bool {
         self.specifier.is_glob()
     }
 
     /// Returns the direct-export path, if applicable.
     #[must_use]
-    pub fn path(&self) -> Option<&Path> {
+    pub const fn path(&self) -> Option<&Path> {
         self.specifier.path()
     }
 
     /// Returns the direct-export target, if applicable.
     #[must_use]
-    pub fn target(&self) -> Option<&Path> {
+    pub const fn target(&self) -> Option<&Path> {
         self.specifier.target()
     }
 
     /// Returns ordered named export items, if applicable.
     #[must_use]
-    pub fn items(&self) -> Option<&[ExportItem]> {
+    pub const fn items(&self) -> Option<&[ExportItem]> {
         self.specifier.items()
     }
 
     /// Returns the wildcard source, if applicable.
     #[must_use]
-    pub fn source(&self) -> Option<&str> {
+    pub const fn source(&self) -> Option<&str> {
         self.specifier.source()
     }
 
@@ -845,6 +856,10 @@ impl Export {
     ///
     /// No name lookup, package lookup, filesystem access, or semantic analysis
     /// occurs here.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`ExportValidationError`] in these cases: the export node has the wrong canonical AST node kind.
     pub fn validate(&self) -> Result<(), ExportValidationError> {
         let expected = export_node_kind();
 
@@ -931,7 +946,10 @@ impl fmt::Display for ExportValidationError {
             }
 
             Self::EmptyPath { context } => {
-                write!(formatter, "{context} must contain at least one path segment")
+                write!(
+                    formatter,
+                    "{context} must contain at least one path segment"
+                )
             }
 
             Self::EmptyPathSegment { context, index } => {
@@ -941,9 +959,7 @@ impl fmt::Display for ExportValidationError {
                 )
             }
 
-            Self::EmptyAlias => {
-                formatter.write_str("export alias must not be empty")
-            }
+            Self::EmptyAlias => formatter.write_str("export alias must not be empty"),
 
             Self::EmptyExportList => {
                 formatter.write_str("export list must contain at least one item")
@@ -958,20 +974,14 @@ impl std::error::Error for ExportValidationError {}
 ///
 /// This intentionally validates only the generic `Path` structure. It does not
 /// determine whether the path resolves to an actual declaration.
-fn validate_path(
-    path: &Path,
-    context: &'static str,
-) -> Result<(), ExportValidationError> {
+fn validate_path(path: &Path, context: &'static str) -> Result<(), ExportValidationError> {
     if path.is_empty() {
         return Err(ExportValidationError::EmptyPath { context });
     }
 
     for (index, segment) in path.segments().iter().enumerate() {
         if segment.is_empty() {
-            return Err(ExportValidationError::EmptyPathSegment {
-                context,
-                index,
-            });
+            return Err(ExportValidationError::EmptyPathSegment { context, index });
         }
     }
 
@@ -980,8 +990,8 @@ fn validate_path(
 
 #[cfg(test)]
 mod tests {
-    use super::*;
     use super::super::path::PathSegment;
+    use super::*;
 
     fn path(parts: &[&str]) -> Path {
         Path::from_segments(parts.iter().copied().map(PathSegment::from_str))
@@ -1001,10 +1011,7 @@ mod tests {
 
     #[test]
     fn direct_export_to_preserves_target() {
-        let export = ExportSpecifier::direct_to(
-            path(&["foo"]),
-            path(&["public", "foo"]),
-        );
+        let export = ExportSpecifier::direct_to(path(&["foo"]), path(&["public", "foo"]));
 
         assert!(export.is_direct_to());
         assert_eq!(
@@ -1092,10 +1099,7 @@ mod tests {
     fn empty_alias_is_rejected() {
         let item = ExportItem::with_alias(path(&["foo"]), "");
 
-        assert_eq!(
-            item.validate(),
-            Err(ExportValidationError::EmptyAlias)
-        );
+        assert_eq!(item.validate(), Err(ExportValidationError::EmptyAlias));
     }
 
     #[test]
@@ -1115,10 +1119,7 @@ mod tests {
 
     #[test]
     fn display_is_deterministic() {
-        let direct = ExportSpecifier::direct_to(
-            path(&["foo"]),
-            path(&["bar"]),
-        );
+        let direct = ExportSpecifier::direct_to(path(&["foo"]), path(&["bar"]));
 
         assert_eq!(direct.to_string(), "export foo to bar");
 

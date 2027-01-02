@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -71,7 +70,7 @@
 //! - `memory/mod.rs` declares `pub mod borrowing;`.
 //! - `memory/ownership.rs` exposes the canonical ownership adapter.
 //! - The semantic analyzer constructs borrow records after resolving source
-//!   expressions and reference values to canonical ValueIds.
+//!   expressions and reference values to canonical `ValueIds`.
 //! - Lifetime and alias verifiers consume the borrow index alongside
 //!   region information, memory places and control-flow information.
 //! - Lowering preserves established borrow and lifetime obligations.
@@ -79,7 +78,7 @@
 //!
 //! # Freeze rule
 //!
-//! Do not add a parallel ValueId, RegionId, reference type, ownership kind,
+//! Do not add a parallel `ValueId`, `RegionId`, reference type, ownership kind,
 //! or lifetime engine here. Changes to semantic invariants require an
 //! explicit review of the canonical ownership verifier and normative
 //! semantic specification.
@@ -92,14 +91,8 @@ use thiserror::Error;
 use crate::zuir::ids::{BlockId, OperationId, RegionId, ValueId};
 
 use super::ownership::{
-    BorrowMutability,
-    OwnershipContract,
-    OwnershipError,
-    OwnershipIndex,
-    OwnershipKind,
-    OwnershipResult,
-    OwnershipUse,
-    OwnershipUseKind,
+    BorrowMutability, OwnershipContract, OwnershipError, OwnershipIndex, OwnershipKind,
+    OwnershipResult, OwnershipUse, OwnershipUseKind,
 };
 
 /// Result type for borrowing-contract operations.
@@ -121,9 +114,7 @@ pub enum BorrowError {
     SelfBorrow,
 
     /// The source ownership contract does not permit the requested mode.
-    #[error(
-        "source value {value:?} does not permit a {mutability:?} borrow"
-    )]
+    #[error("source value {value:?} does not permit a {mutability:?} borrow")]
     SourceNotBorrowable {
         value: ValueId,
         mutability: BorrowMutability,
@@ -155,9 +146,7 @@ pub enum BorrowError {
     DuplicateBorrow(ValueId),
 
     /// The borrow index contains an entry inconsistent with its key.
-    #[error(
-        "borrow index key {key:?} does not match reference {record_reference:?}"
-    )]
+    #[error("borrow index key {key:?} does not match reference {record_reference:?}")]
     ReferenceKeyMismatch {
         key: ValueId,
         record_reference: ValueId,
@@ -176,7 +165,7 @@ pub enum BorrowError {
 ///
 /// `source` identifies the value from which the borrow originates.
 /// `reference` identifies the semantic value representing the borrowed
-/// reference. These are distinct ValueIds.
+/// reference. These are distinct `ValueIds`.
 ///
 /// `region` identifies the region in which the reference contract is
 /// declared. `None` means that the contract does not identify a specific
@@ -212,6 +201,10 @@ impl BorrowRecord {
     /// This constructor does not establish that the source exists, that the
     /// source permits borrowing, or that the reference outlives its uses.
     /// Those checks require canonical contracts and semantic context.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the arguments are invalid.
     pub fn new(
         source: ValueId,
         reference: ValueId,
@@ -238,10 +231,11 @@ impl BorrowRecord {
     ///
     /// This checks local contract consistency only. It does not perform
     /// alias analysis, control-flow analysis or lifetime inference.
-    pub fn validate_against(
-        &self,
-        ownership: &OwnershipIndex,
-    ) -> BorrowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `contract`, `validate`, `validate_source_capability` or `validate_reference_contract` fails.
+    pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         if self.source == self.reference {
             return Err(BorrowError::SelfBorrow);
         }
@@ -275,6 +269,10 @@ impl BorrowRecord {
     ///
     /// The event is associated with the source value, because borrowing uses
     /// the source without transferring ownership.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ResilienceError`] when the input violates this function's preconditions.
     pub fn to_ownership_use(&self) -> OwnershipResult<OwnershipUse> {
         let kind = match self.mutability {
             BorrowMutability::Shared => OwnershipUseKind::BorrowShared,
@@ -286,15 +284,13 @@ impl BorrowRecord {
 }
 
 /// Check that the source contract allows the requested borrowing mode.
-fn validate_source_capability(
+const fn validate_source_capability(
     contract: &OwnershipContract,
     mutability: BorrowMutability,
 ) -> BorrowResult<()> {
     let permitted = match mutability {
         BorrowMutability::Shared => contract.capabilities.may_borrow_shared,
-        BorrowMutability::Exclusive => {
-            contract.capabilities.may_borrow_exclusive
-        }
+        BorrowMutability::Exclusive => contract.capabilities.may_borrow_exclusive,
     };
 
     if !permitted {
@@ -332,7 +328,7 @@ fn validate_reference_contract(
 /// index. Multiple references may borrow the same source; whether their
 /// lifetimes and access modes may overlap is a separate semantic check.
 ///
-/// The canonical OwnershipIndex remains the authority for ownership
+/// The canonical `OwnershipIndex` remains the authority for ownership
 /// contracts and ownership-use events.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct BorrowIndex {
@@ -341,21 +337,25 @@ pub struct BorrowIndex {
 
 impl BorrowIndex {
     /// Construct an empty borrow index.
+    #[must_use]
     pub fn new() -> Self {
         Self::default()
     }
 
     /// Number of indexed borrow records.
+    #[must_use]
     pub fn len(&self) -> usize {
         self.records.len()
     }
 
     /// Whether the index contains no borrow records.
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.records.is_empty()
     }
 
     /// Look up the borrow record for a resulting reference value.
+    #[must_use]
     pub fn get(&self, reference: ValueId) -> Option<&BorrowRecord> {
         self.records.get(&reference)
     }
@@ -406,10 +406,11 @@ impl BorrowIndex {
     ///
     /// This is useful after deserialization or when validating a completed
     /// semantic model. It does not prove whole-program borrow safety.
-    pub fn validate_against(
-        &self,
-        ownership: &OwnershipIndex,
-    ) -> BorrowResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when `validate_against` fails.
+    pub fn validate_against(&self, ownership: &OwnershipIndex) -> BorrowResult<()> {
         for (key, record) in &self.records {
             if *key != record.reference {
                 return Err(BorrowError::ReferenceKeyMismatch {
@@ -427,20 +428,17 @@ impl BorrowIndex {
     /// Remove a record from this local index.
     ///
     /// This operation does not remove the corresponding canonical ownership
-    /// event, because OwnershipIndex intentionally has no event-removal API.
+    /// event, because `OwnershipIndex` intentionally has no event-removal API.
     /// Use this only when rebuilding the indexes together or discarding the
     /// whole analysis result.
-    pub fn remove_local(
-        &mut self,
-        reference: ValueId,
-    ) -> Option<BorrowRecord> {
+    pub fn remove_local(&mut self, reference: ValueId) -> Option<BorrowRecord> {
         self.records.remove(&reference)
     }
 
     /// Clear all records from this local index.
     ///
     /// Canonical ownership-use events are not removed. Rebuild or discard
-    /// the corresponding OwnershipIndex when resetting an analysis.
+    /// the corresponding `OwnershipIndex` when resetting an analysis.
     pub fn clear_local(&mut self) {
         self.records.clear();
     }
@@ -452,11 +450,7 @@ mod tests {
 
     use crate::zuir::ids::{BlockId, OperationId};
 
-    use super::super::ownership::{
-        exclusive_borrow,
-        move_only,
-        shared_borrow,
-    };
+    use super::super::ownership::{exclusive_borrow, move_only, shared_borrow};
 
     fn value(raw: u128) -> ValueId {
         ValueId::new(raw).expect("test value ID must be nonzero")
@@ -486,10 +480,7 @@ mod tests {
             .expect("source declaration succeeds");
 
         ownership
-            .declare(
-                shared_borrow(reference, scope)
-                    .expect("valid borrowed reference contract"),
-            )
+            .declare(shared_borrow(reference, scope).expect("valid borrowed reference contract"))
             .expect("reference declaration succeeds");
 
         ownership
@@ -574,9 +565,7 @@ mod tests {
             .expect("source declaration");
 
         ownership
-            .declare(
-                exclusive_borrow(reference, None).expect("reference contract"),
-            )
+            .declare(exclusive_borrow(reference, None).expect("reference contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -608,9 +597,7 @@ mod tests {
         let mut ownership = OwnershipIndex::new();
 
         ownership
-            .declare(
-                shared_borrow(reference, None).expect("reference contract"),
-            )
+            .declare(shared_borrow(reference, None).expect("reference contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -644,9 +631,7 @@ mod tests {
             .expect("source declaration");
 
         ownership
-            .declare(
-                exclusive_borrow(reference, None).expect("exclusive contract"),
-            )
+            .declare(exclusive_borrow(reference, None).expect("exclusive contract"))
             .expect("reference declaration");
 
         let mut borrows = BorrowIndex::new();
@@ -676,8 +661,7 @@ mod tests {
         let reference = value(51);
         let declared_region = region(52);
         let other_region = region(53);
-        let mut ownership =
-            setup_shared_borrow(source, reference, Some(declared_region));
+        let mut ownership = setup_shared_borrow(source, reference, Some(declared_region));
         let mut borrows = BorrowIndex::new();
 
         let record = BorrowRecord::new(
@@ -766,11 +750,19 @@ mod tests {
             .expect("record B"),
         ];
 
-        first.records.insert(records[0].reference, records[0].clone());
-        first.records.insert(records[1].reference, records[1].clone());
+        first
+            .records
+            .insert(records[0].reference, records[0].clone());
+        first
+            .records
+            .insert(records[1].reference, records[1].clone());
 
-        second.records.insert(records[1].reference, records[1].clone());
-        second.records.insert(records[0].reference, records[0].clone());
+        second
+            .records
+            .insert(records[1].reference, records[1].clone());
+        second
+            .records
+            .insert(records[0].reference, records[0].clone());
 
         assert_eq!(
             first.iter().map(|(id, _)| *id).collect::<Vec<_>>(),

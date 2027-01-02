@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 
 //! Configuration contracts for the Zamani frontend lexer.
@@ -109,9 +108,10 @@ use core::num::NonZeroUsize;
 /// `AtMost` represents an inclusive upper bound.
 ///
 /// The limit is an implementation policy, not a language-level maximum.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum ResourceLimit {
     /// Do not impose an explicit limit for this resource.
+    #[default]
     Unlimited,
 
     /// Permit at most this many units.
@@ -168,17 +168,11 @@ impl ResourceLimit {
     }
 }
 
-impl Default for ResourceLimit {
-    fn default() -> Self {
-        Self::Unlimited
-    }
-}
-
 impl fmt::Display for ResourceLimit {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Unlimited => formatter.write_str("unlimited"),
-            Self::AtMost(value) => write!(formatter, "at most {}", value),
+            Self::AtMost(value) => write!(formatter, "at most {value}"),
         }
     }
 }
@@ -450,6 +444,10 @@ impl LexerConfig {
     ///
     /// This method exists as a stable validation boundary so additional
     /// cross-field constraints can be introduced deliberately later.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when a configuration invariant does not hold.
     pub const fn validate(&self) -> Result<(), ConfigError> {
         Ok(())
     }
@@ -514,6 +512,10 @@ impl LexerConfigBuilder {
     }
 
     /// Validates and returns the completed configuration.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ConfigError`] when the configuration fails [`LexerConfig::validate`].
     pub const fn build(self) -> Result<LexerConfig, ConfigError> {
         match self.config.validate() {
             Ok(()) => Ok(self.config),
@@ -548,8 +550,8 @@ impl std::error::Error for ConfigError {}
 #[cfg(test)]
 mod tests {
     use super::{
-        EofPolicy, LexerConfig, LexerLimits, RecoveryPolicy, ResourceLimit,
-        TriviaPolicy, UnicodePolicy,
+        EofPolicy, LexerConfig, LexerLimits, RecoveryPolicy, ResourceLimit, TriviaPolicy,
+        UnicodePolicy,
     };
     use core::num::NonZeroUsize;
 
@@ -602,10 +604,7 @@ mod tests {
 
         assert_eq!(limits.numeric_digits, ResourceLimit::Unlimited);
         assert_eq!(limits.literal_bytes, ResourceLimit::Unlimited);
-        assert_eq!(
-            limits.lexical_nesting_depth,
-            ResourceLimit::Unlimited
-        );
+        assert_eq!(limits.lexical_nesting_depth, ResourceLimit::Unlimited);
         assert_eq!(limits.diagnostics, ResourceLimit::Unlimited);
     }
 

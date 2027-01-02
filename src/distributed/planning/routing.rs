@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -147,15 +146,9 @@ pub enum GraphError {
 impl fmt::Display for GraphError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnknownNode => {
-                f.write_str("routing edge references an unknown node")
-            }
-            Self::DuplicateEdge => {
-                f.write_str("duplicate directed routing edge")
-            }
-            Self::SelfEdgeDisallowed => {
-                f.write_str("routing self-edge is disallowed")
-            }
+            Self::UnknownNode => f.write_str("routing edge references an unknown node"),
+            Self::DuplicateEdge => f.write_str("duplicate directed routing edge"),
+            Self::SelfEdgeDisallowed => f.write_str("routing self-edge is disallowed"),
         }
     }
 }
@@ -202,27 +195,23 @@ where
     ///
     /// Returns `GraphError::UnknownNode` if either endpoint is absent, or
     /// `GraphError::DuplicateEdge` if the same directed edge already exists.
+    ///
     pub fn add_edge(
         &mut self,
         source: &NodeId,
         destination: NodeId,
         base_cost: RoutingCost,
     ) -> Result<(), GraphError> {
-        if !self.adjacency.contains_key(source)
-            || !self.adjacency.contains_key(&destination)
-        {
+        if !self.adjacency.contains_key(&destination) {
             return Err(GraphError::UnknownNode);
         }
 
         let edges = self
             .adjacency
             .get_mut(source)
-            .expect("source existence was checked above");
+            .ok_or(GraphError::UnknownNode)?;
 
-        if edges
-            .iter()
-            .any(|edge| edge.destination == destination)
-        {
+        if edges.iter().any(|edge| edge.destination == destination) {
             return Err(GraphError::DuplicateEdge);
         }
 
@@ -230,9 +219,7 @@ where
 
         // Sort after insertion so graph traversal order is independent of
         // the order in which callers supplied edges.
-        edges.sort_by(|left, right| {
-            left.destination.cmp(&right.destination)
-        });
+        edges.sort_by(|left, right| left.destination.cmp(&right.destination));
 
         Ok(())
     }
@@ -246,61 +233,37 @@ where
     ///
     /// # Errors
     ///
-    /// Returns a graph validation error if either edge is invalid.
+    /// Returns [`GraphError::UnknownNode`] if either endpoint is absent,
+    /// [`GraphError::SelfEdgeDisallowed`] if both endpoints are the same
+    /// node, or [`GraphError::DuplicateEdge`] if either direction exists.
     pub fn add_bidirectional_edge(
         &mut self,
         left: &NodeId,
         right: &NodeId,
         cost: RoutingCost,
     ) -> Result<(), GraphError> {
-        if !self.adjacency.contains_key(left)
-            || !self.adjacency.contains_key(right)
-        {
-            return Err(GraphError::UnknownNode);
-        }
+        let left_edges = self.adjacency.get(left).ok_or(GraphError::UnknownNode)?;
+        let right_edges = self.adjacency.get(right).ok_or(GraphError::UnknownNode)?;
 
         if left == right {
             return Err(GraphError::SelfEdgeDisallowed);
         }
 
-        let left_has_edge = self
-            .adjacency
-            .get(left)
-            .expect("left existence was checked above")
-            .iter()
-            .any(|edge| edge.destination == *right);
-
-        let right_has_edge = self
-            .adjacency
-            .get(right)
-            .expect("right existence was checked above")
-            .iter()
-            .any(|edge| edge.destination == *left);
+        let left_has_edge = left_edges.iter().any(|edge| edge.destination == *right);
+        let right_has_edge = right_edges.iter().any(|edge| edge.destination == *left);
 
         if left_has_edge || right_has_edge {
             return Err(GraphError::DuplicateEdge);
         }
 
         // Both validations completed before either mutation.
-        self.adjacency
-            .get_mut(left)
-            .expect("left existence was checked above")
-            .push(RouteEdge::new(right.clone(), cost));
-
-        self.adjacency
-            .get_mut(right)
-            .expect("right existence was checked above")
-            .push(RouteEdge::new(left.clone(), cost));
-
-        self.adjacency
-            .get_mut(left)
-            .expect("left existence was checked above")
-            .sort_by(|a, b| a.destination.cmp(&b.destination));
-
-        self.adjacency
-            .get_mut(right)
-            .expect("right existence was checked above")
-            .sort_by(|a, b| a.destination.cmp(&b.destination));
+        // Both endpoints were found above, so these lookups succeed.
+        for (from, to) in [(left, right), (right, left)] {
+            if let Some(edges) = self.adjacency.get_mut(from) {
+                edges.push(RouteEdge::new(to.clone(), cost));
+                edges.sort_by(|a, b| a.destination.cmp(&b.destination));
+            }
+        }
 
         Ok(())
     }
@@ -325,10 +288,7 @@ where
 
     /// Returns the outgoing edges of a registered node.
     #[must_use]
-    pub fn outgoing_edges(
-        &self,
-        node: &NodeId,
-    ) -> Option<&[RouteEdge<NodeId>]> {
+    pub fn outgoing_edges(&self, node: &NodeId) -> Option<&[RouteEdge<NodeId>]> {
         self.adjacency.get(node).map(Vec::as_slice)
     }
 
@@ -341,6 +301,10 @@ where
     ///
     /// Construction already maintains these invariants. This method is
     /// useful at integration boundaries after obtaining a graph snapshot.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GraphError`] in these cases: an edge references a node that has not been registered; an attempt was made to add the same directed edge more than once.
     pub fn validate(&self) -> Result<(), GraphError> {
         for (source, edges) in &self.adjacency {
             let mut destinations = BTreeSet::new();
@@ -367,6 +331,10 @@ where
 /// `None` means no additional limit for that dimension. These are not
 /// semantic restrictions on a Zamani program.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+#[allow(
+    clippy::struct_field_names,
+    reason = "each field is named for the limit it caps"
+)]
 pub struct RoutingBudget {
     max_expansions: Option<usize>,
     max_hops: Option<usize>,
@@ -388,10 +356,7 @@ impl RoutingBudget {
     ///
     /// The source state counts as an expansion when it is processed.
     #[must_use]
-    pub const fn with_max_expansions(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_expansions(mut self, limit: Option<usize>) -> Self {
         self.max_expansions = limit;
         self
     }
@@ -407,10 +372,7 @@ impl RoutingBudget {
 
     /// Sets the maximum permitted total route cost.
     #[must_use]
-    pub const fn with_max_total_cost(
-        mut self,
-        limit: Option<RoutingCost>,
-    ) -> Self {
+    pub const fn with_max_total_cost(mut self, limit: Option<RoutingCost>) -> Self {
         self.max_total_cost = limit;
         self
     }
@@ -563,39 +525,19 @@ pub enum RoutingError {
 impl fmt::Display for RoutingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::UnknownSource => {
-                f.write_str("routing source is absent from the graph")
-            }
-            Self::UnknownDestination => {
-                f.write_str("routing destination is absent from the graph")
-            }
-            Self::NoRoute => {
-                f.write_str("no admissible route exists")
-            }
-            Self::CostBudgetExceeded => {
-                f.write_str("route exceeds the configured cost budget")
-            }
-            Self::SearchBudgetExceeded => {
-                f.write_str("route search exceeds its expansion budget")
-            }
-            Self::HopBudgetExceeded => {
-                f.write_str("no route satisfies the configured hop budget")
-            }
-            Self::CostOverflow => {
-                f.write_str("route cost arithmetic overflowed")
-            }
-            Self::HopCountOverflow => {
-                f.write_str("route hop count overflowed")
-            }
-            Self::ExpansionCountOverflow => {
-                f.write_str("route search expansion count overflowed")
-            }
+            Self::UnknownSource => f.write_str("routing source is absent from the graph"),
+            Self::UnknownDestination => f.write_str("routing destination is absent from the graph"),
+            Self::NoRoute => f.write_str("no admissible route exists"),
+            Self::CostBudgetExceeded => f.write_str("route exceeds the configured cost budget"),
+            Self::SearchBudgetExceeded => f.write_str("route search exceeds its expansion budget"),
+            Self::HopBudgetExceeded => f.write_str("no route satisfies the configured hop budget"),
+            Self::CostOverflow => f.write_str("route cost arithmetic overflowed"),
+            Self::HopCountOverflow => f.write_str("route hop count overflowed"),
+            Self::ExpansionCountOverflow => f.write_str("route search expansion count overflowed"),
             Self::EvaluationFailed(message) => {
                 write!(f, "route edge evaluation failed: {message}")
             }
-            Self::InvalidRoutePlan => {
-                f.write_str("route plan failed structural validation")
-            }
+            Self::InvalidRoutePlan => f.write_str("route plan failed structural validation"),
             Self::InvalidGraph(error) => {
                 write!(f, "invalid routing graph: {error}")
             }
@@ -660,7 +602,7 @@ impl<NodeId> RoutePlan<NodeId> {
     ///
     /// The result is zero when source and destination are identical.
     #[must_use]
-    pub fn hops(&self) -> usize {
+    pub const fn hops(&self) -> usize {
         self.nodes.len().saturating_sub(1)
     }
 
@@ -674,6 +616,10 @@ impl<NodeId> RoutePlan<NodeId> {
     ///
     /// The graph and evaluator must still be consulted to establish whether
     /// every edge remains available and its cost remains valid.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RoutingError`] in these cases: the returned route violated a structural invariant.
     pub fn validate_structure(&self) -> Result<(), RoutingError>
     where
         NodeId: Eq,
@@ -714,6 +660,10 @@ impl<NodeId> RoutePlan<NodeId> {
 ///
 /// A configured budget is never silently ignored. No partial route is
 /// returned as if it were a complete result.
+#[allow(
+    clippy::too_many_lines,
+    reason = "one ordered pass; splitting it would scatter the invariants it checks"
+)]
 pub fn find_route<NodeId, Evaluator>(
     graph: &RoutingGraph<NodeId>,
     source: &NodeId,
@@ -756,14 +706,12 @@ where
     let start_state = (source.clone(), 0_usize);
 
     let mut best: BTreeMap<(NodeId, usize), RoutingCost> = BTreeMap::new();
-    let mut predecessor: BTreeMap<(NodeId, usize), (NodeId, usize)> =
-        BTreeMap::new();
+    let mut predecessor: BTreeMap<(NodeId, usize), (NodeId, usize)> = BTreeMap::new();
 
     // Reverse converts BinaryHeap's max ordering into a min-heap.
     // Cost first, then hop count, then ordered node ID gives deterministic
     // tie-breaking.
-    let mut queue: BinaryHeap<Reverse<(RoutingCost, usize, NodeId)>> =
-        BinaryHeap::new();
+    let mut queue: BinaryHeap<Reverse<(RoutingCost, usize, NodeId)>> = BinaryHeap::new();
 
     best.insert(start_state.clone(), 0);
     queue.push(Reverse((0, 0, source.clone())));
@@ -806,8 +754,7 @@ where
 
             states.reverse();
 
-            let nodes: Vec<NodeId> =
-                states.into_iter().map(|(id, _)| id).collect();
+            let nodes: Vec<NodeId> = states.into_iter().map(|(id, _)| id).collect();
 
             let plan = RoutePlan {
                 source: source.clone(),
@@ -819,10 +766,7 @@ where
 
             plan.validate_structure()?;
 
-            if budget
-                .max_total_cost()
-                .is_some_and(|limit| cost > limit)
-            {
+            if budget.max_total_cost().is_some_and(|limit| cost > limit) {
                 return Err(RoutingError::CostBudgetExceeded);
             }
 
@@ -836,31 +780,22 @@ where
         for edge in edges {
             let decision = evaluator.evaluate(&node, edge)?;
 
-            let EdgeDecision::Allowed { cost: edge_cost } = decision
-            else {
+            let EdgeDecision::Allowed { cost: edge_cost } = decision else {
                 continue;
             };
 
-            let next_hops = hops
-                .checked_add(1)
-                .ok_or(RoutingError::HopCountOverflow)?;
+            let next_hops = hops.checked_add(1).ok_or(RoutingError::HopCountOverflow)?;
 
-            if budget
-                .max_hops()
-                .is_some_and(|limit| next_hops > limit)
-            {
+            if budget.max_hops().is_some_and(|limit| next_hops > limit) {
                 saw_hop_limited_edge = true;
                 continue;
             }
 
-            let next_cost = match cost.checked_add(edge_cost) {
-                Some(value) => value,
-                None => {
-                    // An overflowing candidate is not allowed to wrap
-                    // into an apparently cheap route.
-                    saw_cost_limited_edge = true;
-                    continue;
-                }
+            let Some(next_cost) = cost.checked_add(edge_cost) else {
+                // An overflowing candidate is not allowed to wrap
+                // into an apparently cheap route.
+                saw_cost_limited_edge = true;
+                continue;
             };
 
             if budget
@@ -881,11 +816,7 @@ where
                 best.insert(next_state.clone(), next_cost);
                 predecessor.insert(next_state, (node.clone(), hops));
 
-                queue.push(Reverse((
-                    next_cost,
-                    next_hops,
-                    edge.destination.clone(),
-                )));
+                queue.push(Reverse((next_cost, next_hops, edge.destination.clone())));
             }
         }
     }
@@ -902,6 +833,10 @@ where
 }
 
 /// Computes a route using each edge's base cost.
+///
+/// # Errors
+///
+/// Returns a [`RoutingError`] when the input violates this function's preconditions.
 pub fn find_route_by_base_cost<NodeId>(
     graph: &RoutingGraph<NodeId>,
     source: &NodeId,
@@ -911,21 +846,12 @@ pub fn find_route_by_base_cost<NodeId>(
 where
     NodeId: Clone + Ord,
 {
-    find_route(
-        graph,
-        source,
-        destination,
-        policy,
-        &BaseCostEvaluator,
-    )
+    find_route(graph, source, destination, policy, &BaseCostEvaluator)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[derive(Clone, Copy, Debug)]
-    struct BlockNode(u32);
 
     struct RejectNode {
         id: u32,
@@ -967,9 +893,7 @@ mod tests {
     fn chooses_lowest_cost_route() {
         let graph = graph();
 
-        let route =
-            find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new())
-                .unwrap();
+        let route = find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new()).unwrap();
 
         assert_eq!(route.nodes(), &[1, 3, 2, 4]);
         assert_eq!(route.total_cost(), 5);
@@ -981,9 +905,7 @@ mod tests {
     fn handles_source_equal_to_destination() {
         let graph = graph();
 
-        let route =
-            find_route_by_base_cost(&graph, &2, &2, RoutingPolicy::new())
-                .unwrap();
+        let route = find_route_by_base_cost(&graph, &2, &2, RoutingPolicy::new()).unwrap();
 
         assert_eq!(route.nodes(), &[2]);
         assert_eq!(route.total_cost(), 0);
@@ -995,14 +917,12 @@ mod tests {
         let graph = graph();
 
         assert_eq!(
-            find_route_by_base_cost(&graph, &99, &2, RoutingPolicy::new())
-                .unwrap_err(),
+            find_route_by_base_cost(&graph, &99, &2, RoutingPolicy::new()).unwrap_err(),
             RoutingError::UnknownSource
         );
 
         assert_eq!(
-            find_route_by_base_cost(&graph, &1, &99, RoutingPolicy::new())
-                .unwrap_err(),
+            find_route_by_base_cost(&graph, &1, &99, RoutingPolicy::new()).unwrap_err(),
             RoutingError::UnknownDestination
         );
     }
@@ -1012,8 +932,7 @@ mod tests {
         let graph = graph();
 
         assert_eq!(
-            find_route_by_base_cost(&graph, &1, &5, RoutingPolicy::new())
-                .unwrap_err(),
+            find_route_by_base_cost(&graph, &1, &5, RoutingPolicy::new()).unwrap_err(),
             RoutingError::NoRoute
         );
     }
@@ -1040,13 +959,9 @@ mod tests {
 
         graph.add_bidirectional_edge(&1, &2, 7).unwrap();
 
-        let forward =
-            find_route_by_base_cost(&graph, &1, &2, RoutingPolicy::new())
-                .unwrap();
+        let forward = find_route_by_base_cost(&graph, &1, &2, RoutingPolicy::new()).unwrap();
 
-        let reverse =
-            find_route_by_base_cost(&graph, &2, &1, RoutingPolicy::new())
-                .unwrap();
+        let reverse = find_route_by_base_cost(&graph, &2, &1, RoutingPolicy::new()).unwrap();
 
         assert_eq!(forward.total_cost(), 7);
         assert_eq!(reverse.total_cost(), 7);
@@ -1057,14 +972,7 @@ mod tests {
         let graph = graph();
         let evaluator = RejectNode { id: 2 };
 
-        let route = find_route(
-            &graph,
-            &1,
-            &4,
-            RoutingPolicy::new(),
-            &evaluator,
-        )
-        .unwrap();
+        let route = find_route(&graph, &1, &4, RoutingPolicy::new(), &evaluator).unwrap();
 
         assert_eq!(route.nodes(), &[1, 3, 4]);
         assert_eq!(route.total_cost(), 22);
@@ -1074,12 +982,18 @@ mod tests {
     fn enforces_hop_budget() {
         let graph = graph();
 
-        let policy = RoutingPolicy::new().with_budget(
-            RoutingBudget::unlimited().with_max_hops(Some(2)),
-        );
+        // Two hops still allow the dearer 1-2-4 route.
+        let two_hops =
+            RoutingPolicy::new().with_budget(RoutingBudget::unlimited().with_max_hops(Some(2)));
+        let route = find_route_by_base_cost(&graph, &1, &4, two_hops).unwrap();
+        assert_eq!(route.nodes(), &[1, 2, 4]);
+        assert!(route.hops() <= 2);
 
+        // No route from 1 to 4 fits in one hop.
+        let one_hop =
+            RoutingPolicy::new().with_budget(RoutingBudget::unlimited().with_max_hops(Some(1)));
         assert_eq!(
-            find_route_by_base_cost(&graph, &1, &4, policy).unwrap_err(),
+            find_route_by_base_cost(&graph, &1, &4, one_hop).unwrap_err(),
             RoutingError::HopBudgetExceeded
         );
     }
@@ -1088,9 +1002,8 @@ mod tests {
     fn enforces_total_cost_budget() {
         let graph = graph();
 
-        let policy = RoutingPolicy::new().with_budget(
-            RoutingBudget::unlimited().with_max_total_cost(Some(4)),
-        );
+        let policy = RoutingPolicy::new()
+            .with_budget(RoutingBudget::unlimited().with_max_total_cost(Some(4)));
 
         assert_eq!(
             find_route_by_base_cost(&graph, &1, &4, policy).unwrap_err(),
@@ -1102,9 +1015,8 @@ mod tests {
     fn enforces_expansion_budget() {
         let graph = graph();
 
-        let policy = RoutingPolicy::new().with_budget(
-            RoutingBudget::unlimited().with_max_expansions(Some(1)),
-        );
+        let policy = RoutingPolicy::new()
+            .with_budget(RoutingBudget::unlimited().with_max_expansions(Some(1)));
 
         assert_eq!(
             find_route_by_base_cost(&graph, &1, &4, policy).unwrap_err(),
@@ -1123,8 +1035,7 @@ mod tests {
         graph.add_edge(&2, 3, 1).unwrap();
 
         assert_eq!(
-            find_route_by_base_cost(&graph, &1, &3, RoutingPolicy::new())
-                .unwrap_err(),
+            find_route_by_base_cost(&graph, &1, &3, RoutingPolicy::new()).unwrap_err(),
             RoutingError::CostBudgetExceeded
         );
     }
@@ -1142,13 +1053,9 @@ mod tests {
         graph.add_edge(&2, 4, 1).unwrap();
         graph.add_edge(&3, 4, 1).unwrap();
 
-        let first =
-            find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new())
-                .unwrap();
+        let first = find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new()).unwrap();
 
-        let second =
-            find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new())
-                .unwrap();
+        let second = find_route_by_base_cost(&graph, &1, &4, RoutingPolicy::new()).unwrap();
 
         assert_eq!(first, second);
     }

@@ -238,10 +238,7 @@ pub enum ParameterConstraint {
     Zero(ParameterSlot),
 
     /// Parameter must equal a finite constant within tolerance.
-    Constant {
-        slot: ParameterSlot,
-        value: f64,
-    },
+    Constant { slot: ParameterSlot, value: f64 },
 
     /// Two parameters must be equal.
     Equal {
@@ -259,14 +256,11 @@ pub enum ParameterConstraint {
 impl ParameterConstraint {
     /// Returns whether the constraint contains only valid finite constants.
     #[must_use]
-    pub fn is_valid(self) -> bool {
+    pub const fn is_valid(self) -> bool {
         match self {
             Self::Constant { value, .. } => value.is_finite(),
 
-            Self::Any
-            | Self::Zero(_)
-            | Self::Equal { .. }
-            | Self::NegationPair { .. } => true,
+            Self::Any | Self::Zero(_) | Self::Equal { .. } | Self::NegationPair { .. } => true,
         }
     }
 }
@@ -389,14 +383,11 @@ pub enum ReplacementParameter {
 impl ReplacementParameter {
     /// Returns whether all embedded constants are finite.
     #[must_use]
-    pub fn is_valid(self) -> bool {
+    pub const fn is_valid(self) -> bool {
         match self {
             Self::Constant(value) => value.is_finite(),
 
-            Self::Slot(_)
-            | Self::Add(_, _)
-            | Self::Subtract(_, _)
-            | Self::Negate(_) => true,
+            Self::Slot(_) | Self::Add(_, _) | Self::Subtract(_, _) | Self::Negate(_) => true,
         }
     }
 }
@@ -546,12 +537,7 @@ impl RuleAnalysis {
     /// Returns whether this analysis can affect rewrite legality.
     #[must_use]
     pub const fn affects_legality(self) -> bool {
-        matches!(
-            self,
-            Self::Dependency
-                | Self::Commutation
-                | Self::Liveness
-        )
+        matches!(self, Self::Dependency | Self::Commutation | Self::Liveness)
     }
 }
 
@@ -584,9 +570,7 @@ impl RuleSafety {
     pub const fn is_exact(self) -> bool {
         matches!(
             self,
-            Self::ExactLocal
-                | Self::ExactDependencyAware
-                | Self::ExactParameterDependent
+            Self::ExactLocal | Self::ExactDependencyAware | Self::ExactParameterDependent
         )
     }
 }
@@ -640,6 +624,10 @@ pub struct RuleCost {
 impl RuleCost {
     /// Cost for complete identity elimination.
     #[must_use]
+    #[allow(
+        clippy::cast_possible_wrap,
+        reason = "the value is bounded by the domain and fits the signed range"
+    )]
     pub const fn identity(input_operations: usize) -> Self {
         let amount = input_operations as isize;
 
@@ -718,12 +706,13 @@ pub struct RuleMetadata {
 impl RuleMetadata {
     /// Converts the stable rule ID into the optimization error-system
     /// identifier type.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`InvalidIdentifierError`] when the input violates this function's preconditions.
     pub fn identifier(
         self,
-    ) -> Result<
-        RuleIdentifier,
-        crate::quantum::optimization::errors::InvalidIdentifierError,
-    > {
+    ) -> Result<RuleIdentifier, crate::quantum::optimization::errors::InvalidIdentifierError> {
         RuleIdentifier::new(self.id)
     }
 
@@ -736,8 +725,7 @@ impl RuleMetadata {
     /// Returns whether safe for an exact-unitary optimizer.
     #[must_use]
     pub const fn exact_unitary_safe(self) -> bool {
-        self.safety.is_exact()
-            && self.equivalence.is_exact_unitary()
+        self.safety.is_exact() && self.equivalence.is_exact_unitary()
     }
 
     /// Returns whether dependency/commutation analysis is required.
@@ -745,19 +733,20 @@ impl RuleMetadata {
     pub fn requires_dependency_analysis(self) -> bool {
         self.preconditions
             .iter()
-            .any(|condition| {
-                condition.requires_dependency_analysis()
-            })
+            .any(|condition| condition.requires_dependency_analysis())
             || self.analyses.iter().any(|analysis| {
                 matches!(
                     analysis,
-                    RuleAnalysis::Dependency
-                        | RuleAnalysis::Commutation
+                    RuleAnalysis::Dependency | RuleAnalysis::Commutation
                 )
             })
     }
 
     /// Validates the static rule descriptor.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RuleValidationError`] in these cases: empty identifier; empty pattern; no qubit slots; non-finite constant; safety/equivalence mismatch.
     pub fn validate(self) -> Result<(), RuleValidationError> {
         if self.id.trim().is_empty() {
             return Err(RuleValidationError::EmptyId);
@@ -793,12 +782,8 @@ impl RuleMetadata {
             return Err(RuleValidationError::SafetyEquivalenceMismatch);
         }
 
-        if self.safety.is_exact()
-            && !self.equivalence.is_exact_unitary()
-        {
-            return Err(
-                RuleValidationError::ExactRuleNeedsExactEquivalence,
-            );
+        if self.safety.is_exact() && !self.equivalence.is_exact_unitary() {
+            return Err(RuleValidationError::ExactRuleNeedsExactEquivalence);
         }
 
         Ok(())
@@ -833,29 +818,17 @@ pub enum RuleValidationError {
 impl fmt::Display for RuleValidationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let message = match self {
-            Self::EmptyId => {
-                "optimization rule has an empty identifier"
-            }
+            Self::EmptyId => "optimization rule has an empty identifier",
 
-            Self::EmptyPattern => {
-                "optimization rule has an empty pattern"
-            }
+            Self::EmptyPattern => "optimization rule has an empty pattern",
 
-            Self::NoQubitSlots => {
-                "optimization rule declares no qubit slots"
-            }
+            Self::NoQubitSlots => "optimization rule declares no qubit slots",
 
-            Self::ParameterSlotMismatch => {
-                "optimization rule has inconsistent parameter slots"
-            }
+            Self::ParameterSlotMismatch => "optimization rule has inconsistent parameter slots",
 
-            Self::NonFiniteConstant => {
-                "optimization rule contains a non-finite constant"
-            }
+            Self::NonFiniteConstant => "optimization rule contains a non-finite constant",
 
-            Self::SafetyEquivalenceMismatch => {
-                "rule safety does not match its equivalence policy"
-            }
+            Self::SafetyEquivalenceMismatch => "rule safety does not match its equivalence policy",
 
             Self::ExactRuleNeedsExactEquivalence => {
                 "an exact rule must declare exact-unitary equivalence"
@@ -887,17 +860,21 @@ const P0_ONLY: &[ParameterSlot] = &[P0];
 const P01: &[ParameterSlot] = &[P0, P1];
 const NO_PARAMETERS: &[ParameterSlot] = &[];
 
-const RP0: &[ReplacementParameter] =
-    &[ReplacementParameter::Slot(P0)];
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
+const RP0: &[ReplacementParameter] = &[ReplacementParameter::Slot(P0)];
 
-const RP_ADD_01: &[ReplacementParameter] =
-    &[ReplacementParameter::Add(P0, P1)];
+const RP_ADD_01: &[ReplacementParameter] = &[ReplacementParameter::Add(P0, P1)];
 
-const EMPTY_PRECONDITIONS: &[RulePrecondition] =
-    &[];
+#[allow(
+    dead_code,
+    reason = "unused in the default build; kept with its module for code still behind the full switch"
+)]
+const EMPTY_PRECONDITIONS: &[RulePrecondition] = &[];
 
-const UNITARY_PRECONDITIONS: &[RulePrecondition] =
-    &[RulePrecondition::Unitary];
+const UNITARY_PRECONDITIONS: &[RulePrecondition] = &[RulePrecondition::Unitary];
 
 const LOCAL_PRECONDITIONS: &[RulePrecondition] = &[
     RulePrecondition::Unitary,
@@ -920,346 +897,134 @@ const STANDARD_POSTCONDITIONS: &[RulePostcondition] = &[
     RulePostcondition::SemanticallyEquivalent,
 ];
 
-const NO_ANALYSIS: &[RuleAnalysis] =
-    &[RuleAnalysis::None];
+const NO_ANALYSIS: &[RuleAnalysis] = &[RuleAnalysis::None];
 
-const PARAMETER_ANALYSIS: &[RuleAnalysis] =
-    &[RuleAnalysis::Parameters];
+const PARAMETER_ANALYSIS: &[RuleAnalysis] = &[RuleAnalysis::Parameters];
 
 // =============================================================================
 // Pattern-operation constants
 // =============================================================================
 
-const I_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::I,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const I_Q0: PatternOperation = PatternOperation::new(GateKind::I, Q0_ONLY, NO_PARAMETERS, None);
 
-const X_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::X,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const X_Q0: PatternOperation = PatternOperation::new(GateKind::X, Q0_ONLY, NO_PARAMETERS, None);
 
-const Y_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::Y,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const Y_Q0: PatternOperation = PatternOperation::new(GateKind::Y, Q0_ONLY, NO_PARAMETERS, None);
 
-const Z_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::Z,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const Z_Q0: PatternOperation = PatternOperation::new(GateKind::Z, Q0_ONLY, NO_PARAMETERS, None);
 
-const H_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::H,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const H_Q0: PatternOperation = PatternOperation::new(GateKind::H, Q0_ONLY, NO_PARAMETERS, None);
 
-const S_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::S,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const S_Q0: PatternOperation = PatternOperation::new(GateKind::S, Q0_ONLY, NO_PARAMETERS, None);
 
-const SDG_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::Sdg,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const SDG_Q0: PatternOperation = PatternOperation::new(GateKind::Sdg, Q0_ONLY, NO_PARAMETERS, None);
 
-const T_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::T,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const T_Q0: PatternOperation = PatternOperation::new(GateKind::T, Q0_ONLY, NO_PARAMETERS, None);
 
-const TDG_Q0: PatternOperation =
-    PatternOperation::new(
-        GateKind::Tdg,
-        Q0_ONLY,
-        NO_PARAMETERS,
-        None,
-    );
+const TDG_Q0: PatternOperation = PatternOperation::new(GateKind::Tdg, Q0_ONLY, NO_PARAMETERS, None);
 
-const CX_Q01: PatternOperation =
-    PatternOperation::new(
-        GateKind::CX,
-        Q01,
-        NO_PARAMETERS,
-        None,
-    );
+const CX_Q01: PatternOperation = PatternOperation::new(GateKind::CX, Q01, NO_PARAMETERS, None);
 
-const CZ_Q01: PatternOperation =
-    PatternOperation::new(
-        GateKind::CZ,
-        Q01,
-        NO_PARAMETERS,
-        None,
-    );
+const CZ_Q01: PatternOperation = PatternOperation::new(GateKind::CZ, Q01, NO_PARAMETERS, None);
 
-const SWAP_Q01: PatternOperation =
-    PatternOperation::new(
-        GateKind::SWAP,
-        Q01,
-        NO_PARAMETERS,
-        None,
-    );
+const SWAP_Q01: PatternOperation = PatternOperation::new(GateKind::SWAP, Q01, NO_PARAMETERS, None);
 
-const CCX_Q012: PatternOperation =
-    PatternOperation::new(
-        GateKind::CCX,
-        Q012,
-        NO_PARAMETERS,
-        None,
-    );
+const CCX_Q012: PatternOperation = PatternOperation::new(GateKind::CCX, Q012, NO_PARAMETERS, None);
 
-const RX_P0: PatternOperation =
-    PatternOperation::new(
-        GateKind::RX,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    );
+const RX_P0: PatternOperation = PatternOperation::new(GateKind::RX, Q0_ONLY, P0_ONLY, None);
 
-const RY_P0: PatternOperation =
-    PatternOperation::new(
-        GateKind::RY,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    );
+const RY_P0: PatternOperation = PatternOperation::new(GateKind::RY, Q0_ONLY, P0_ONLY, None);
 
-const RZ_P0: PatternOperation =
-    PatternOperation::new(
-        GateKind::RZ,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    );
+const RZ_P0: PatternOperation = PatternOperation::new(GateKind::RZ, Q0_ONLY, P0_ONLY, None);
 
-const PHASE_P0: PatternOperation =
-    PatternOperation::new(
-        GateKind::Phase,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    );
+const PHASE_P0: PatternOperation = PatternOperation::new(GateKind::Phase, Q0_ONLY, P0_ONLY, None);
 
-const U1_P0: PatternOperation =
-    PatternOperation::new(
-        GateKind::U1,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    );
+const U1_P0: PatternOperation = PatternOperation::new(GateKind::U1, Q0_ONLY, P0_ONLY, None);
 
-const RX_P1: PatternOperation =
-    PatternOperation::new(
-        GateKind::RX,
-        Q0_ONLY,
-        P01,
-        None,
-    );
+const RX_P1: PatternOperation = PatternOperation::new(GateKind::RX, Q0_ONLY, P01, None);
 
-const RY_P1: PatternOperation =
-    PatternOperation::new(
-        GateKind::RY,
-        Q0_ONLY,
-        P01,
-        None,
-    );
+const RY_P1: PatternOperation = PatternOperation::new(GateKind::RY, Q0_ONLY, P01, None);
 
-const RZ_P1: PatternOperation =
-    PatternOperation::new(
-        GateKind::RZ,
-        Q0_ONLY,
-        P01,
-        None,
-    );
+const RZ_P1: PatternOperation = PatternOperation::new(GateKind::RZ, Q0_ONLY, P01, None);
 
-const PHASE_P1: PatternOperation =
-    PatternOperation::new(
-        GateKind::Phase,
-        Q0_ONLY,
-        P01,
-        None,
-    );
+const PHASE_P1: PatternOperation = PatternOperation::new(GateKind::Phase, Q0_ONLY, P01, None);
 
-const U1_P1: PatternOperation =
-    PatternOperation::new(
-        GateKind::U1,
-        Q0_ONLY,
-        P01,
-        None,
-    );
+const U1_P1: PatternOperation = PatternOperation::new(GateKind::U1, Q0_ONLY, P01, None);
 
 // =============================================================================
 // Replacement-operation constants
 // =============================================================================
 
-const Z_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::Z,
-        Q0_ONLY,
-        &[],
-    );
+const Z_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::Z, Q0_ONLY, &[]);
 
-const X_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::X,
-        Q0_ONLY,
-        &[],
-    );
+const X_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::X, Q0_ONLY, &[]);
 
-const Y_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::Y,
-        Q0_ONLY,
-        &[],
-    );
+const Y_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::Y, Q0_ONLY, &[]);
 
-const S_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::S,
-        Q0_ONLY,
-        &[],
-    );
+const S_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::S, Q0_ONLY, &[]);
 
-const SDG_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::Sdg,
-        Q0_ONLY,
-        &[],
-    );
+const SDG_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::Sdg, Q0_ONLY, &[]);
 
-const RX_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::RX,
-        Q0_ONLY,
-        RP_ADD_01,
-    );
+const RX_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::RX, Q0_ONLY, RP_ADD_01);
 
-const RY_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::RY,
-        Q0_ONLY,
-        RP_ADD_01,
-    );
+const RY_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::RY, Q0_ONLY, RP_ADD_01);
 
-const RZ_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::RZ,
-        Q0_ONLY,
-        RP_ADD_01,
-    );
+const RZ_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::RZ, Q0_ONLY, RP_ADD_01);
 
 const PHASE_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::Phase,
-        Q0_ONLY,
-        RP_ADD_01,
-    );
+    ReplacementOperation::new(GateKind::Phase, Q0_ONLY, RP_ADD_01);
 
-const U1_OUTPUT: ReplacementOperation =
-    ReplacementOperation::new(
-        GateKind::U1,
-        Q0_ONLY,
-        RP_ADD_01,
-    );
+const U1_OUTPUT: ReplacementOperation = ReplacementOperation::new(GateKind::U1, Q0_ONLY, RP_ADD_01);
 
-const EMPTY_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[]);
+const EMPTY_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[]);
 
-const Z_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[Z_OUTPUT]);
+const Z_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[Z_OUTPUT]);
 
-const X_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[X_OUTPUT]);
+const X_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[X_OUTPUT]);
 
-const Y_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[Y_OUTPUT]);
+const Y_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[Y_OUTPUT]);
 
-const S_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[S_OUTPUT]);
+const S_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[S_OUTPUT]);
 
-const SDG_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[SDG_OUTPUT]);
+const SDG_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[SDG_OUTPUT]);
 
-const RX_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[RX_OUTPUT]);
+const RX_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[RX_OUTPUT]);
 
-const RY_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[RY_OUTPUT]);
+const RY_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[RY_OUTPUT]);
 
-const RZ_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[RZ_OUTPUT]);
+const RZ_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[RZ_OUTPUT]);
 
-const PHASE_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[PHASE_OUTPUT]);
+const PHASE_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[PHASE_OUTPUT]);
 
-const U1_REPLACEMENT: RuleReplacement =
-    RuleReplacement::new(&[U1_OUTPUT]);
+const U1_REPLACEMENT: RuleReplacement = RuleReplacement::new(&[U1_OUTPUT]);
 
 // =============================================================================
 // Identity / inverse patterns
 // =============================================================================
 
-const XX_PATTERN: &[PatternOperation] =
-    &[X_Q0, X_Q0];
+const XX_PATTERN: &[PatternOperation] = &[X_Q0, X_Q0];
 
-const YY_PATTERN: &[PatternOperation] =
-    &[Y_Q0, Y_Q0];
+const YY_PATTERN: &[PatternOperation] = &[Y_Q0, Y_Q0];
 
-const ZZ_PATTERN: &[PatternOperation] =
-    &[Z_Q0, Z_Q0];
+const ZZ_PATTERN: &[PatternOperation] = &[Z_Q0, Z_Q0];
 
-const HH_PATTERN: &[PatternOperation] =
-    &[H_Q0, H_Q0];
+const HH_PATTERN: &[PatternOperation] = &[H_Q0, H_Q0];
 
-const S_SDG_PATTERN: &[PatternOperation] =
-    &[S_Q0, SDG_Q0];
+const S_SDG_PATTERN: &[PatternOperation] = &[S_Q0, SDG_Q0];
 
-const SDG_S_PATTERN: &[PatternOperation] =
-    &[SDG_Q0, S_Q0];
+const SDG_S_PATTERN: &[PatternOperation] = &[SDG_Q0, S_Q0];
 
-const T_TDG_PATTERN: &[PatternOperation] =
-    &[T_Q0, TDG_Q0];
+const T_TDG_PATTERN: &[PatternOperation] = &[T_Q0, TDG_Q0];
 
-const TDG_T_PATTERN: &[PatternOperation] =
-    &[TDG_Q0, T_Q0];
+const TDG_T_PATTERN: &[PatternOperation] = &[TDG_Q0, T_Q0];
 
-const CX_CX_PATTERN: &[PatternOperation] =
-    &[CX_Q01, CX_Q01];
+const CX_CX_PATTERN: &[PatternOperation] = &[CX_Q01, CX_Q01];
 
-const CZ_CZ_PATTERN: &[PatternOperation] =
-    &[CZ_Q01, CZ_Q01];
+const CZ_CZ_PATTERN: &[PatternOperation] = &[CZ_Q01, CZ_Q01];
 
-const SWAP_SWAP_PATTERN: &[PatternOperation] =
-    &[SWAP_Q01, SWAP_Q01];
+const SWAP_SWAP_PATTERN: &[PatternOperation] = &[SWAP_Q01, SWAP_Q01];
 
-const CCX_CCX_PATTERN: &[PatternOperation] =
-    &[CCX_Q012, CCX_Q012];
+const CCX_CCX_PATTERN: &[PatternOperation] = &[CCX_Q012, CCX_Q012];
 
 // =============================================================================
 // Identity rule
@@ -1468,44 +1233,22 @@ const RULE_CANCEL_CCX: RuleMetadata = RuleMetadata {
 // Phase hierarchy
 // =============================================================================
 
-const SS_PATTERN: &[PatternOperation] =
-    &[S_Q0, S_Q0];
+const SS_PATTERN: &[PatternOperation] = &[S_Q0, S_Q0];
 
-const SDGSDG_PATTERN: &[PatternOperation] =
-    &[SDG_Q0, SDG_Q0];
+const SDGSDG_PATTERN: &[PatternOperation] = &[SDG_Q0, SDG_Q0];
 
-const TT_PATTERN: &[PatternOperation] =
-    &[T_Q0, T_Q0];
+const TT_PATTERN: &[PatternOperation] = &[T_Q0, T_Q0];
 
-const TDGTDG_PATTERN: &[PatternOperation] =
-    &[TDG_Q0, TDG_Q0];
+const TDGTDG_PATTERN: &[PatternOperation] = &[TDG_Q0, TDG_Q0];
 
-const T4_PATTERN: &[PatternOperation] =
-    &[T_Q0, T_Q0, T_Q0, T_Q0];
+const T4_PATTERN: &[PatternOperation] = &[T_Q0, T_Q0, T_Q0, T_Q0];
 
-const TDG4_PATTERN: &[PatternOperation] =
-    &[TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0];
+const TDG4_PATTERN: &[PatternOperation] = &[TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0];
 
-const T8_PATTERN: &[PatternOperation] = &[
-    T_Q0,
-    T_Q0,
-    T_Q0,
-    T_Q0,
-    T_Q0,
-    T_Q0,
-    T_Q0,
-    T_Q0,
-];
+const T8_PATTERN: &[PatternOperation] = &[T_Q0, T_Q0, T_Q0, T_Q0, T_Q0, T_Q0, T_Q0, T_Q0];
 
 const TDG8_PATTERN: &[PatternOperation] = &[
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
-    TDG_Q0,
+    TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0, TDG_Q0,
 ];
 
 const RULE_S_S_TO_Z: RuleMetadata = RuleMetadata {
@@ -1632,14 +1375,11 @@ const RULE_TDG8_TO_IDENTITY: RuleMetadata = RuleMetadata {
 // Clifford templates
 // =============================================================================
 
-const HXH_PATTERN: &[PatternOperation] =
-    &[H_Q0, X_Q0, H_Q0];
+const HXH_PATTERN: &[PatternOperation] = &[H_Q0, X_Q0, H_Q0];
 
-const HZH_PATTERN: &[PatternOperation] =
-    &[H_Q0, Z_Q0, H_Q0];
+const HZH_PATTERN: &[PatternOperation] = &[H_Q0, Z_Q0, H_Q0];
 
-const S_X_SDG_PATTERN: &[PatternOperation] =
-    &[S_Q0, X_Q0, SDG_Q0];
+const S_X_SDG_PATTERN: &[PatternOperation] = &[S_Q0, X_Q0, SDG_Q0];
 
 const RULE_HXH_TO_Z: RuleMetadata = RuleMetadata {
     id: "quantum.clifford.h-x-h-to-z",
@@ -1690,88 +1430,52 @@ const RULE_S_X_SDG_TO_Y: RuleMetadata = RuleMetadata {
 // Parameter-composition patterns
 // =============================================================================
 
-const RX_COMBINE_PATTERN: &[PatternOperation] = &[
-    RX_P0,
-    RX_P1,
-];
+const RX_COMBINE_PATTERN: &[PatternOperation] = &[RX_P0, RX_P1];
 
-const RY_COMBINE_PATTERN: &[PatternOperation] = &[
-    RY_P0,
-    RY_P1,
-];
+const RY_COMBINE_PATTERN: &[PatternOperation] = &[RY_P0, RY_P1];
 
-const RZ_COMBINE_PATTERN: &[PatternOperation] = &[
-    RZ_P0,
-    RZ_P1,
-];
+const RZ_COMBINE_PATTERN: &[PatternOperation] = &[RZ_P0, RZ_P1];
 
-const PHASE_COMBINE_PATTERN: &[PatternOperation] = &[
-    PHASE_P0,
-    PHASE_P1,
-];
+const PHASE_COMBINE_PATTERN: &[PatternOperation] = &[PHASE_P0, PHASE_P1];
 
-const U1_COMBINE_PATTERN: &[PatternOperation] = &[
-    U1_P0,
-    U1_P1,
-];
+const U1_COMBINE_PATTERN: &[PatternOperation] = &[U1_P0, U1_P1];
 
 const RX_NEG_PATTERN: &[PatternOperation] = &[
-    PatternOperation::new(
-        GateKind::RX,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    ),
+    PatternOperation::new(GateKind::RX, Q0_ONLY, P0_ONLY, None),
     PatternOperation::new(
         GateKind::RX,
         Q0_ONLY,
         P01,
-        Some(
-            ParameterConstraint::NegationPair {
-                left: P0,
-                right: P1,
-            },
-        ),
+        Some(ParameterConstraint::NegationPair {
+            left: P0,
+            right: P1,
+        }),
     ),
 ];
 
 const RY_NEG_PATTERN: &[PatternOperation] = &[
-    PatternOperation::new(
-        GateKind::RY,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    ),
+    PatternOperation::new(GateKind::RY, Q0_ONLY, P0_ONLY, None),
     PatternOperation::new(
         GateKind::RY,
         Q0_ONLY,
         P01,
-        Some(
-            ParameterConstraint::NegationPair {
-                left: P0,
-                right: P1,
-            },
-        ),
+        Some(ParameterConstraint::NegationPair {
+            left: P0,
+            right: P1,
+        }),
     ),
 ];
 
 const RZ_NEG_PATTERN: &[PatternOperation] = &[
-    PatternOperation::new(
-        GateKind::RZ,
-        Q0_ONLY,
-        P0_ONLY,
-        None,
-    ),
+    PatternOperation::new(GateKind::RZ, Q0_ONLY, P0_ONLY, None),
     PatternOperation::new(
         GateKind::RZ,
         Q0_ONLY,
         P01,
-        Some(
-            ParameterConstraint::NegationPair {
-                left: P0,
-                right: P1,
-            },
-        ),
+        Some(ParameterConstraint::NegationPair {
+            left: P0,
+            right: P1,
+        }),
     ),
 ];
 
@@ -1779,11 +1483,7 @@ const RULE_RX_COMBINE: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.rx-plus-rx",
     name: "combine RX rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RX_COMBINE_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RX_COMBINE_PATTERN, 1, 2),
     replacement: RX_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1798,11 +1498,7 @@ const RULE_RY_COMBINE: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.ry-plus-ry",
     name: "combine RY rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RY_COMBINE_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RY_COMBINE_PATTERN, 1, 2),
     replacement: RY_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1817,11 +1513,7 @@ const RULE_RZ_COMBINE: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.rz-plus-rz",
     name: "combine RZ rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RZ_COMBINE_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RZ_COMBINE_PATTERN, 1, 2),
     replacement: RZ_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1836,11 +1528,7 @@ const RULE_PHASE_COMBINE: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.phase-plus-phase",
     name: "combine phase rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        PHASE_COMBINE_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(PHASE_COMBINE_PATTERN, 1, 2),
     replacement: PHASE_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1855,11 +1543,7 @@ const RULE_U1_COMBINE: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.u1-plus-u1",
     name: "combine U1 rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        U1_COMBINE_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(U1_COMBINE_PATTERN, 1, 2),
     replacement: U1_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1874,11 +1558,7 @@ const RULE_RX_CANCEL: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.rx-theta-minus-theta",
     name: "cancel opposite RX rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RX_NEG_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RX_NEG_PATTERN, 1, 2),
     replacement: EMPTY_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1893,11 +1573,7 @@ const RULE_RY_CANCEL: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.ry-theta-minus-theta",
     name: "cancel opposite RY rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RY_NEG_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RY_NEG_PATTERN, 1, 2),
     replacement: EMPTY_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1912,11 +1588,7 @@ const RULE_RZ_CANCEL: RuleMetadata = RuleMetadata {
     id: "quantum.rotation.rz-theta-minus-theta",
     name: "cancel opposite RZ rotations",
     category: RuleCategory::RotationComposition,
-    pattern: RulePattern::new(
-        RZ_NEG_PATTERN,
-        1,
-        2,
-    ),
+    pattern: RulePattern::new(RZ_NEG_PATTERN, 1, 2),
     replacement: EMPTY_REPLACEMENT,
     preconditions: ROTATION_PRECONDITIONS,
     postconditions: STANDARD_POSTCONDITIONS,
@@ -1938,7 +1610,6 @@ const RULE_RZ_CANCEL: RuleMetadata = RuleMetadata {
 const BUILTIN_RULES: &[RuleMetadata] = &[
     // Identity.
     RULE_IDENTITY_I,
-
     // Inverse cancellation.
     RULE_CANCEL_X,
     RULE_CANCEL_Y,
@@ -1952,7 +1623,6 @@ const BUILTIN_RULES: &[RuleMetadata] = &[
     RULE_CANCEL_CZ,
     RULE_CANCEL_SWAP,
     RULE_CANCEL_CCX,
-
     // Phase hierarchy.
     RULE_S_S_TO_Z,
     RULE_SDG_SDG_TO_Z,
@@ -1962,12 +1632,10 @@ const BUILTIN_RULES: &[RuleMetadata] = &[
     RULE_TDG4_TO_Z,
     RULE_T8_TO_IDENTITY,
     RULE_TDG8_TO_IDENTITY,
-
     // Clifford.
     RULE_HXH_TO_Z,
     RULE_HZH_TO_X,
     RULE_S_X_SDG_TO_Y,
-
     // Parameterized rotations.
     RULE_RX_CANCEL,
     RULE_RY_CANCEL,
@@ -1994,18 +1662,14 @@ pub const fn builtin_rule_count() -> usize {
 /// Finds a rule by its stable identifier.
 #[must_use]
 pub fn find_rule(id: &str) -> Option<&'static RuleMetadata> {
-    BUILTIN_RULES
-        .iter()
-        .find(|rule| rule.id == id)
+    BUILTIN_RULES.iter().find(|rule| rule.id == id)
 }
 
 /// Returns rules whose patterns contain a given canonical gate kind.
 ///
 /// This is intentionally an iterator over immutable static data and performs
 /// no allocation.
-pub fn rules_for_gate(
-    gate: GateKind,
-) -> impl Iterator<Item = &'static RuleMetadata> {
+pub fn rules_for_gate(gate: GateKind) -> impl Iterator<Item = &'static RuleMetadata> {
     BUILTIN_RULES.iter().filter(move |rule| {
         rule.pattern
             .operations
@@ -2032,6 +1696,10 @@ pub fn default_rules() -> Vec<RuleMetadata> {
 ///
 /// This should be used by tests and CI and may also be called by an optimizer
 /// initialization/self-check path.
+///
+/// # Errors
+///
+/// Returns a [`RuleValidationError`] when `validate` fails.
 pub fn validate_builtin_rules() -> Result<(), RuleValidationError> {
     for rule in BUILTIN_RULES {
         rule.validate()?;
@@ -2055,8 +1723,7 @@ mod tests {
 
     #[test]
     fn catalogue_is_valid() {
-        validate_builtin_rules()
-            .expect("all built-in rules must be valid");
+        validate_builtin_rules().expect("all built-in rules must be valid");
     }
 
     #[test]
@@ -2072,10 +1739,7 @@ mod tests {
     fn exact_rules_use_exact_unitary_equivalence() {
         for rule in builtin_rules() {
             if rule.safety.is_exact() {
-                assert_eq!(
-                    rule.equivalence,
-                    RuleEquivalence::ExactUnitary
-                );
+                assert_eq!(rule.equivalence, RuleEquivalence::ExactUnitary);
             }
         }
     }
@@ -2089,13 +1753,9 @@ mod tests {
 
     #[test]
     fn cx_cancellation_exists() {
-        let rule = find_rule("quantum.cancel.cx.cx")
-            .expect("CX cancellation rule must exist");
+        let rule = find_rule("quantum.cancel.cx.cx").expect("CX cancellation rule must exist");
 
-        assert_eq!(
-            rule.category,
-            RuleCategory::InverseCancellation
-        );
+        assert_eq!(rule.category, RuleCategory::InverseCancellation);
 
         assert_eq!(rule.pattern.len(), 2);
         assert!(rule.replacement.is_identity());
@@ -2103,10 +1763,7 @@ mod tests {
 
     #[test]
     fn t8_rule_removes_eight_t_gates() {
-        let rule = find_rule(
-            "quantum.phase.t8-to-identity",
-        )
-        .expect("T8 rule must exist");
+        let rule = find_rule("quantum.phase.t8-to-identity").expect("T8 rule must exist");
 
         assert_eq!(rule.cost.t_count_delta, -8);
         assert!(rule.replacement.is_identity());
@@ -2114,71 +1771,42 @@ mod tests {
 
     #[test]
     fn t4_rule_reduces_to_z() {
-        let rule = find_rule(
-            "quantum.phase.t4-to-z",
-        )
-        .expect("T4 rule must exist");
+        let rule = find_rule("quantum.phase.t4-to-z").expect("T4 rule must exist");
 
-        assert_eq!(
-            rule.replacement.operations.len(),
-            1
-        );
+        assert_eq!(rule.replacement.operations.len(), 1);
 
-        assert_eq!(
-            rule.replacement.operations[0].gate,
-            GateKind::Z
-        );
+        assert_eq!(rule.replacement.operations[0].gate, GateKind::Z);
     }
 
     #[test]
     fn rotation_rule_preserves_both_parameters() {
-        let rule = find_rule(
-            "quantum.rotation.rx-plus-rx",
-        )
-        .expect("RX composition rule must exist");
+        let rule =
+            find_rule("quantum.rotation.rx-plus-rx").expect("RX composition rule must exist");
 
         let output = &rule.replacement.operations[0];
 
-        assert_eq!(
-            output.parameters,
-            &[
-                ReplacementParameter::Add(P0, P1)
-            ]
-        );
+        assert_eq!(output.parameters, &[ReplacementParameter::Add(P0, P1)]);
     }
 
     #[test]
     fn opposite_rotation_rule_is_symbolic() {
-        let rule = find_rule(
-            "quantum.rotation.rz-theta-minus-theta",
-        )
-        .expect("RZ cancellation rule must exist");
+        let rule = find_rule("quantum.rotation.rz-theta-minus-theta")
+            .expect("RZ cancellation rule must exist");
 
-        assert!(
-            rule.preconditions
-                .contains(
-                    &RulePrecondition::SymbolicSafe
-                )
-        );
+        assert!(rule.preconditions.contains(&RulePrecondition::SymbolicSafe));
     }
 
     #[test]
     fn gate_index_finds_rotation_rules() {
-        let rules: Vec<_> =
-            rules_for_gate(GateKind::RZ).collect();
+        let rules: Vec<_> = rules_for_gate(GateKind::RZ).collect();
 
-        assert!(
-            rules.iter().any(|rule| {
-                rule.id == "quantum.rotation.rz-plus-rz"
-            })
-        );
+        assert!(rules
+            .iter()
+            .any(|rule| { rule.id == "quantum.rotation.rz-plus-rz" }));
 
-        assert!(
-            rules.iter().any(|rule| {
-                rule.id
-                    == "quantum.rotation.rz-theta-minus-theta"
-            })
-        );
+        assert!(rules
+            .iter()
+            .any(|rule| { rule.id == "quantum.rotation.rz-theta-minus-theta" }));
     }
 
     #[test]

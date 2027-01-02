@@ -131,26 +131,11 @@ use core::fmt;
 use sha2::{Digest, Sha256};
 
 use super::configuration::QecConfig;
-use super::decoder::{
-    DecodeContext,
-    DecodeInput,
-    Decoder,
-    DecoderMetadata,
-};
-use super::decoder_result::{
-    DecodeResult,
-    DecoderId,
-};
-use super::errors::{
-    QecError,
-    QecResult,
-};
+use super::decoder::{DecodeContext, DecodeInput, DecoderMetadata};
+use super::decoder_result::{DecodeResult, DecoderId};
+use super::errors::{QecError, QecResult};
 use super::version::{
-    ArtifactKind,
-    ExecutionTarget,
-    Version,
-    CURRENT_ALGORITHM_VERSION,
-    CURRENT_QEC_VERSION,
+    ArtifactKind, ExecutionTarget, Version, CURRENT_ALGORITHM_VERSION, CURRENT_QEC_VERSION,
     CURRENT_REPLAY_VERSION,
 };
 
@@ -286,6 +271,10 @@ impl ReplayStatus {
 
 /// Validation and execution policy for replay.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "independent switches, not states of one machine"
+)]
 pub struct ReplayOptions {
     /// Require compatible QEC version.
     pub strict_version: bool,
@@ -313,6 +302,21 @@ pub struct ReplayOptions {
 
     /// Perform decoder admission/resource/capability preflight.
     pub resource_preflight: bool,
+
+    /// Fingerprint of the code the replay runs against now.
+    ///
+    /// `strict_code` compares this with the recorded code fingerprint, so a
+    /// strict replay needs it; see [`Self::with_current_code`].
+    pub current_code_fingerprint: Option<ReplayFingerprint>,
+}
+
+impl ReplayOptions {
+    /// Supplies the fingerprint of the code the replay runs against now.
+    #[must_use]
+    pub const fn with_current_code(mut self, fingerprint: ReplayFingerprint) -> Self {
+        self.current_code_fingerprint = Some(fingerprint);
+        self
+    }
 }
 
 impl Default for ReplayOptions {
@@ -327,6 +331,7 @@ impl Default for ReplayOptions {
             strict_seed: true,
             verify_expected_result: true,
             resource_preflight: true,
+            current_code_fingerprint: None,
         }
     }
 }
@@ -357,7 +362,7 @@ pub struct ReplayOutcome {
 impl ReplayOutcome {
     /// Creates a replay outcome.
     #[must_use]
-    fn new(
+    const fn new(
         replay_id: ReplayId,
         status: ReplayStatus,
         result: DecodeResult,
@@ -387,15 +392,13 @@ impl ReplayOutcome {
 
     /// Returns the actual decoder result.
     #[must_use]
-    pub fn result(&self) -> &DecodeResult {
+    pub const fn result(&self) -> &DecodeResult {
         &self.result
     }
 
     /// Returns the expected result fingerprint.
     #[must_use]
-    pub const fn expected_result(
-        &self,
-    ) -> Option<ReplayFingerprint> {
+    pub const fn expected_result(&self) -> Option<ReplayFingerprint> {
         self.expected_result
     }
 
@@ -491,6 +494,14 @@ impl ReplayRecord {
     /// mathematical verification layer.
     ///
     /// `backend_id` and `backend_version` must contain public identity only.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; invalid syndrome or detection-event data; or when `validate_public_identifier` or `configuration_fingerprint` fails.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "each argument is a distinct physical or configuration input"
+    )]
     pub fn from_execution(
         config: &QecConfig,
         decoder: &DecoderMetadata,
@@ -506,37 +517,28 @@ impl ReplayRecord {
         let backend_version = backend_version.into();
 
         validate_public_identifier("backend_id", &backend_id)?;
-        validate_public_identifier(
-            "backend_version",
-            &backend_version,
-        )?;
+        validate_public_identifier("backend_version", &backend_version)?;
 
         if result.decoder() != decoder.id() {
             return Err(QecError::DecoderFailure {
                 decoder: decoder.kind(),
-                message:
-                    "cannot create replay record from a result produced by a \
+                message: "cannot create replay record from a result produced by a \
                      different decoder"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
         if result.syndrome() != input.syndrome() {
             return Err(QecError::InvalidSyndrome {
-                message:
-                    "replay input does not match the decoder result syndrome"
-                        .to_owned(),
+                message: "replay input does not match the decoder result syndrome".to_owned(),
             });
         }
 
-        let configuration_fingerprint =
-            configuration_fingerprint(config)?;
+        let configuration_fingerprint = configuration_fingerprint(config)?;
 
-        let input_fingerprint =
-            input_fingerprint(&input);
+        let input_fingerprint = input_fingerprint(&input);
 
-        let expected_result_fingerprint =
-            Some(result_fingerprint(result));
+        let expected_result_fingerprint = Some(result_fingerprint(result));
 
         let mut record = Self {
             schema_version: REPLAY_API_VERSION,
@@ -546,8 +548,7 @@ impl ReplayRecord {
             code_fingerprint,
             decoder_id: decoder.id(),
             decoder_name: decoder.name().to_owned(),
-            decoder_algorithm_version:
-                decoder.algorithm_version().to_owned(),
+            decoder_algorithm_version: decoder.algorithm_version().to_owned(),
             backend_id,
             backend_version,
             execution_target,
@@ -557,9 +558,7 @@ impl ReplayRecord {
             pauli_frame_fingerprint: None,
             checkpoint_reference: None,
             expected_result_fingerprint,
-            replay_id: ReplayId::new(
-                ReplayFingerprint::from_bytes([0_u8; 32]),
-            ),
+            replay_id: ReplayId::new(ReplayFingerprint::from_bytes([0_u8; 32])),
         };
 
         record.recompute_replay_id();
@@ -587,9 +586,7 @@ impl ReplayRecord {
 
     /// Returns the configuration fingerprint.
     #[must_use]
-    pub const fn configuration_fingerprint(
-        &self,
-    ) -> ReplayFingerprint {
+    pub const fn configuration_fingerprint(&self) -> ReplayFingerprint {
         self.configuration_fingerprint
     }
 
@@ -643,7 +640,7 @@ impl ReplayRecord {
 
     /// Returns canonical decoder input.
     #[must_use]
-    pub fn input(&self) -> &DecodeInput {
+    pub const fn input(&self) -> &DecodeInput {
         &self.input
     }
 
@@ -655,9 +652,7 @@ impl ReplayRecord {
 
     /// Returns the optional Pauli-frame fingerprint.
     #[must_use]
-    pub const fn pauli_frame_fingerprint(
-        &self,
-    ) -> Option<ReplayFingerprint> {
+    pub const fn pauli_frame_fingerprint(&self) -> Option<ReplayFingerprint> {
         self.pauli_frame_fingerprint
     }
 
@@ -669,9 +664,7 @@ impl ReplayRecord {
 
     /// Returns the expected result fingerprint.
     #[must_use]
-    pub const fn expected_result_fingerprint(
-        &self,
-    ) -> Option<ReplayFingerprint> {
+    pub const fn expected_result_fingerprint(&self) -> Option<ReplayFingerprint> {
         self.expected_result_fingerprint
     }
 
@@ -684,26 +677,22 @@ impl ReplayRecord {
     /// Attaches an opaque Pauli-frame fingerprint.
     ///
     /// The Pauli-frame implementation remains outside this module.
-    pub fn with_pauli_frame_fingerprint(
-        mut self,
-        fingerprint: ReplayFingerprint,
-    ) -> Self {
+    #[must_use]
+    pub fn with_pauli_frame_fingerprint(mut self, fingerprint: ReplayFingerprint) -> Self {
         self.pauli_frame_fingerprint = Some(fingerprint);
         self.recompute_replay_id();
         self
     }
 
     /// Attaches a checkpoint reference.
-    pub fn with_checkpoint_reference(
-        mut self,
-        reference: impl Into<String>,
-    ) -> QecResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when `validate_public_identifier` fails.
+    pub fn with_checkpoint_reference(mut self, reference: impl Into<String>) -> QecResult<Self> {
         let reference = reference.into();
 
-        validate_public_identifier(
-            "checkpoint_reference",
-            &reference,
-        )?;
+        validate_public_identifier("checkpoint_reference", &reference)?;
 
         self.checkpoint_reference = Some(reference);
         self.recompute_replay_id();
@@ -715,6 +704,7 @@ impl ReplayRecord {
     ///
     /// This is useful for reproduction-only records where no historical
     /// result is available.
+    #[must_use]
     pub fn without_expected_result(mut self) -> Self {
         self.expected_result_fingerprint = None;
         self.recompute_replay_id();
@@ -722,31 +712,28 @@ impl ReplayRecord {
     }
 
     /// Validates the structural and version portions of this record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; generic malformed or invalid caller input; A checkpoint failed integrity validation; or when `validate_public_identifier` fails.
     pub fn validate(&self) -> QecResult<()> {
         if self.schema_version != ArtifactKind::Replay.current_version() {
             return Err(QecError::VersionMismatch {
                 component: "replay schema".to_owned(),
-                expected:
-                    ArtifactKind::Replay.current_version().to_string(),
+                expected: ArtifactKind::Replay.current_version().to_string(),
                 actual: self.schema_version.to_string(),
-                message:
-                    "replay record uses an unsupported schema version"
-                        .to_owned(),
+                message: "replay record uses an unsupported schema version".to_owned(),
             });
         }
 
-        if !self
-            .qec_version
-            .is_compatible_with(CURRENT_QEC_VERSION)
-        {
+        if !self.qec_version.is_compatible_with(CURRENT_QEC_VERSION) {
             return Err(QecError::VersionMismatch {
                 component: "QEC subsystem".to_owned(),
                 expected: CURRENT_QEC_VERSION.to_string(),
                 actual: self.qec_version.to_string(),
-                message:
-                    "replay record is incompatible with the current QEC \
+                message: "replay record is incompatible with the current QEC \
                      subsystem"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -758,38 +745,23 @@ impl ReplayRecord {
                 component: "QEC algorithm".to_owned(),
                 expected: CURRENT_ALGORITHM_VERSION.to_string(),
                 actual: self.algorithm_version.to_string(),
-                message:
-                    "replay record uses an incompatible algorithm contract"
-                        .to_owned(),
+                message: "replay record uses an incompatible algorithm contract".to_owned(),
             });
         }
 
-        validate_public_identifier(
-            "decoder_name",
-            &self.decoder_name,
-        )?;
+        validate_public_identifier("decoder_name", &self.decoder_name)?;
 
-        validate_public_identifier(
-            "decoder_algorithm_version",
-            &self.decoder_algorithm_version,
-        )?;
+        validate_public_identifier("decoder_algorithm_version", &self.decoder_algorithm_version)?;
 
-        validate_public_identifier(
-            "backend_id",
-            &self.backend_id,
-        )?;
+        validate_public_identifier("backend_id", &self.backend_id)?;
 
-        validate_public_identifier(
-            "backend_version",
-            &self.backend_version,
-        )?;
+        validate_public_identifier("backend_version", &self.backend_version)?;
 
         if self.input_fingerprint != input_fingerprint(&self.input) {
             return Err(QecError::InvalidInput {
-                message:
-                    "replay input fingerprint does not match the embedded \
+                message: "replay input fingerprint does not match the embedded \
                      input"
-                        .to_owned(),
+                    .to_owned(),
             });
         }
 
@@ -797,9 +769,7 @@ impl ReplayRecord {
 
         if expected_id != self.replay_id {
             return Err(QecError::CheckpointCorrupt {
-                message:
-                    "replay identity does not match the record contents"
-                        .to_owned(),
+                message: "replay identity does not match the record contents".to_owned(),
             });
         }
 
@@ -807,6 +777,10 @@ impl ReplayRecord {
     }
 
     /// Validates this record against the current execution environment.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] in these cases: A version/schema compatibility check failed; an internal invariant was violated; A decoder failed to produce a valid result; A classical backend failed; or when `validate` or `configuration_fingerprint` fails.
     pub fn validate_against(
         &self,
         config: &QecConfig,
@@ -819,67 +793,51 @@ impl ReplayRecord {
         self.validate()?;
 
         if options.strict_configuration {
-            let current =
-                configuration_fingerprint(config)?;
+            let current = configuration_fingerprint(config)?;
 
             if current != self.configuration_fingerprint {
                 return Err(QecError::VersionMismatch {
                     component: "configuration identity".to_owned(),
                     expected: self.configuration_fingerprint.to_string(),
                     actual: current.to_string(),
-                    message:
-                        "replay configuration differs from the recorded \
+                    message: "replay configuration differs from the recorded \
                          configuration"
-                            .to_owned(),
+                        .to_owned(),
                 });
             }
         }
 
-        if options.strict_code
-            && self.code_fingerprint
-                != self.code_fingerprint
-        {
-            return Err(QecError::InternalInvariantViolation {
-                invariant: "replay code identity comparison",
-                message:
-                    "replay code identity comparison was not supplied with \
-                     a current code identity"
-                        .to_owned(),
-            });
-        }
+        check_code_identity(
+            options.strict_code,
+            self.code_fingerprint,
+            options.current_code_fingerprint,
+        )?;
 
         if options.strict_decoder {
             if decoder.id() != self.decoder_id {
                 return Err(QecError::DecoderFailure {
                     decoder: decoder.kind(),
-                    message:
-                        "replay decoder identity does not match the recorded \
+                    message: "replay decoder identity does not match the recorded \
                          decoder"
-                            .to_owned(),
+                        .to_owned(),
                 });
             }
 
             if decoder.name() != self.decoder_name {
                 return Err(QecError::DecoderFailure {
                     decoder: decoder.kind(),
-                    message:
-                        "replay decoder name does not match the recorded \
+                    message: "replay decoder name does not match the recorded \
                          decoder"
-                            .to_owned(),
+                        .to_owned(),
                 });
             }
 
-            if decoder.algorithm_version()
-                != self.decoder_algorithm_version
-            {
+            if decoder.algorithm_version() != self.decoder_algorithm_version {
                 return Err(QecError::VersionMismatch {
                     component: "decoder algorithm".to_owned(),
                     expected: self.decoder_algorithm_version.clone(),
-                    actual:
-                        decoder.algorithm_version().to_owned(),
-                    message:
-                        "replay decoder algorithm version differs"
-                            .to_owned(),
+                    actual: decoder.algorithm_version().to_owned(),
+                    message: "replay decoder algorithm version differs".to_owned(),
                 });
             }
         }
@@ -888,9 +846,7 @@ impl ReplayRecord {
             if backend_id != self.backend_id {
                 return Err(QecError::BackendFailure {
                     backend: backend_id.to_owned(),
-                    message:
-                        "replay backend identity does not match"
-                            .to_owned(),
+                    message: "replay backend identity does not match".to_owned(),
                 });
             }
 
@@ -899,34 +855,26 @@ impl ReplayRecord {
                     component: "backend".to_owned(),
                     expected: self.backend_version.clone(),
                     actual: backend_version.to_owned(),
-                    message:
-                        "replay backend version differs"
-                            .to_owned(),
+                    message: "replay backend version differs".to_owned(),
                 });
             }
 
             if execution_target != self.execution_target {
                 return Err(QecError::BackendFailure {
                     backend: backend_id.to_owned(),
-                    message:
-                        "replay execution target differs from the recorded \
+                    message: "replay execution target differs from the recorded \
                          target"
-                            .to_owned(),
+                        .to_owned(),
                 });
             }
         }
 
-        if options.strict_algorithm_version
-            && self.algorithm_version
-                != CURRENT_ALGORITHM_VERSION
-        {
+        if options.strict_algorithm_version && self.algorithm_version != CURRENT_ALGORITHM_VERSION {
             return Err(QecError::VersionMismatch {
                 component: "algorithm".to_owned(),
                 expected: CURRENT_ALGORITHM_VERSION.to_string(),
                 actual: self.algorithm_version.to_string(),
-                message:
-                    "strict replay requires the current algorithm contract"
-                        .to_owned(),
+                message: "strict replay requires the current algorithm contract".to_owned(),
             });
         }
 
@@ -942,18 +890,13 @@ impl ReplayRecord {
         hash_version(&mut hasher, self.qec_version);
         hash_version(&mut hasher, self.algorithm_version);
 
-        hasher.update(
-            self.configuration_fingerprint.as_bytes(),
-        );
+        hasher.update(self.configuration_fingerprint.as_bytes());
 
         hasher.update(self.code_fingerprint.as_bytes());
 
         hasher.update(self.decoder_id.index().to_le_bytes());
         hash_string(&mut hasher, &self.decoder_name);
-        hash_string(
-            &mut hasher,
-            &self.decoder_algorithm_version,
-        );
+        hash_string(&mut hasher, &self.decoder_algorithm_version);
 
         hash_string(&mut hasher, &self.backend_id);
         hash_string(&mut hasher, &self.backend_version);
@@ -987,9 +930,9 @@ impl ReplayRecord {
             None => hasher.update([0_u8]),
         }
 
-        ReplayId::new(ReplayFingerprint::from_bytes(
-            digest_to_array(hasher.finalize()),
-        ))
+        ReplayId::new(ReplayFingerprint::from_bytes(digest_to_array(
+            hasher.finalize(),
+        )))
     }
 
     /// Recomputes and stores the replay ID.
@@ -1019,28 +962,64 @@ pub trait ReplayExecutor: Send + Sync {
     /// the requested seed.
     ///
     /// The implementation should delegate to `deterministic.rs`.
-    fn validate_seed(
-        &self,
-        seed: u64,
-        _context: &DecodeContext<'_>,
-    ) -> QecResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when validation finds a violated invariant.
+    fn validate_seed(&self, seed: u64, _context: &DecodeContext<'_>) -> QecResult<()> {
         let _ = seed;
         Ok(())
     }
 
     /// Executes the canonical decoder input.
-    fn execute(
-        &self,
-        input: &DecodeInput,
-        context: &DecodeContext<'_>,
-    ) -> QecResult<DecodeResult>;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`QecError`] when the input violates this function's preconditions.
+    fn execute(&self, input: &DecodeInput, context: &DecodeContext<'_>) -> QecResult<DecodeResult>;
 }
 
 /* ========================================================================== */
 /* Replay orchestration                                                       */
 /* ========================================================================== */
 
+/// Checks the recorded code identity against the current one.
+///
+/// When `strict` is set, the current fingerprint must be supplied and equal
+/// the recorded one. When it is not set, a supplied fingerprint that differs
+/// is still an error, because the caller has shown that the codes differ.
+#[allow(
+    clippy::match_same_arms,
+    reason = "each arm names one case of the domain so the cases can be checked one by one"
+)]
+fn check_code_identity(
+    strict: bool,
+    recorded: ReplayFingerprint,
+    current: Option<ReplayFingerprint>,
+) -> QecResult<()> {
+    match current {
+        Some(current) if current != recorded => Err(QecError::VersionMismatch {
+            component: "code identity".to_owned(),
+            expected: recorded.to_string(),
+            actual: current.to_string(),
+            message: "replay code differs from the recorded code".to_owned(),
+        }),
+        Some(_) => Ok(()),
+        None if strict => Err(QecError::InternalInvariantViolation {
+            invariant: "replay code identity comparison".to_owned(),
+            message: "strict code replay needs the current code fingerprint; \
+                 supply it with ReplayOptions::with_current_code"
+                .to_owned(),
+        }),
+        None => Ok(()),
+    }
+}
+
 /// Replays one deterministic execution.
+///
+/// # Errors
+///
+/// Returns a [`QecError`] in these cases: A decoder failed to produce a valid result; or when `validate`, `validate_against`, `preflight` or `check` fails.
 pub fn replay(
     record: &ReplayRecord,
     executor: &dyn ReplayExecutor,
@@ -1051,8 +1030,7 @@ pub fn replay(
 
     let decoder = executor.decoder_metadata();
 
-    let (backend_id, backend_version, execution_target) =
-        executor.backend_identity();
+    let (backend_id, backend_version, execution_target) = executor.backend_identity();
 
     record.validate_against(
         context.config(),
@@ -1082,19 +1060,16 @@ pub fn replay(
     if actual.decoder() != record.decoder_id() {
         return Err(QecError::DecoderFailure {
             decoder: decoder.kind(),
-            message:
-                "replay execution returned a different decoder identity"
-                    .to_owned(),
+            message: "replay execution returned a different decoder identity".to_owned(),
         });
     }
 
     if actual.syndrome() != record.input().syndrome() {
         return Err(QecError::DecoderFailure {
             decoder: decoder.kind(),
-            message:
-                "replay execution returned a result for a different \
+            message: "replay execution returned a result for a different \
                  syndrome"
-                    .to_owned(),
+                .to_owned(),
         });
     }
 
@@ -1104,9 +1079,7 @@ pub fn replay(
         options.verify_expected_result,
         record.expected_result_fingerprint(),
     ) {
-        (true, Some(expected)) if expected == actual_fingerprint => {
-            ReplayStatus::Reproduced
-        }
+        (true, Some(expected)) if expected == actual_fingerprint => ReplayStatus::Reproduced,
 
         (true, Some(_)) => ReplayStatus::Mismatch,
 
@@ -1131,15 +1104,9 @@ pub fn replay(
 /// `QecConfig` already owns configuration serialization. Replay therefore
 /// delegates to its established serde representation instead of inventing a
 /// second configuration model.
-fn configuration_fingerprint(
-    config: &QecConfig,
-) -> QecResult<ReplayFingerprint> {
-    let bytes = serde_json::to_vec(config).map_err(|error| {
-        QecError::InvalidInput {
-            message: format!(
-                "failed to canonicalize QEC configuration for replay: {error}"
-            ),
-        }
+fn configuration_fingerprint(config: &QecConfig) -> QecResult<ReplayFingerprint> {
+    let bytes = serde_json::to_vec(config).map_err(|error| QecError::InvalidInput {
+        message: format!("failed to canonicalize QEC configuration for replay: {error}"),
     })?;
 
     Ok(ReplayFingerprint::sha256(&bytes))
@@ -1154,14 +1121,9 @@ fn input_fingerprint(input: &DecodeInput) -> ReplayFingerprint {
     let mut hasher = Sha256::new();
 
     hasher.update(b"zamani-qec-replay-input-v1");
-    hash_string(
-        &mut hasher,
-        &format!("{:?}", input.syndrome()),
-    );
+    hash_string(&mut hasher, &format!("{:?}", input.syndrome()));
 
-    ReplayFingerprint::from_bytes(
-        digest_to_array(hasher.finalize()),
-    )
+    ReplayFingerprint::from_bytes(digest_to_array(hasher.finalize()))
 }
 
 /// Produces the semantic result fingerprint.
@@ -1179,42 +1141,30 @@ fn result_fingerprint(result: &DecodeResult) -> ReplayFingerprint {
     hasher.update(result.format_version().to_le_bytes());
     hasher.update(result.decoder().index().to_le_bytes());
 
-    hash_string(
-        &mut hasher,
-        &format!("{:?}", result.syndrome()),
-    );
+    hash_string(&mut hasher, &format!("{:?}", result.syndrome()));
 
-    hash_string(
-        &mut hasher,
-        &format!("{:?}", result.correction()),
-    );
+    hash_string(&mut hasher, &format!("{:?}", result.correction()));
 
     hasher.update([result.termination() as u8]);
     hasher.update(result.iterations().to_le_bytes());
 
-    hash_string(
-        &mut hasher,
-        &format!("{:?}", result),
-    );
+    hash_string(&mut hasher, &format!("{result:?}"));
 
-    ReplayFingerprint::from_bytes(
-        digest_to_array(hasher.finalize()),
-    )
+    ReplayFingerprint::from_bytes(digest_to_array(hasher.finalize()))
 }
 
 /* ========================================================================== */
 /* Validation helpers                                                         */
 /* ========================================================================== */
 
-fn validate_public_identifier(
-    field: &'static str,
-    value: &str,
-) -> QecResult<()> {
+#[allow(
+    clippy::items_after_statements,
+    reason = "the helper is local to this step and reads best next to it"
+)]
+fn validate_public_identifier(field: &'static str, value: &str) -> QecResult<()> {
     if value.is_empty() {
         return Err(QecError::InvalidInput {
-            message: format!(
-                "replay {field} cannot be empty"
-            ),
+            message: format!("replay {field} cannot be empty"),
         });
     }
 
@@ -1253,9 +1203,7 @@ fn validate_public_identifier(
     for marker in FORBIDDEN {
         if lower.contains(marker) {
             return Err(QecError::InvalidInput {
-                message: format!(
-                    "replay {field} appears to contain secret material"
-                ),
+                message: format!("replay {field} appears to contain secret material"),
             });
         }
     }
@@ -1263,28 +1211,20 @@ fn validate_public_identifier(
     Ok(())
 }
 
-fn hash_version(
-    hasher: &mut Sha256,
-    version: Version,
-) {
+fn hash_version(hasher: &mut Sha256, version: Version) {
     hasher.update(version.major.to_le_bytes());
     hasher.update(version.minor.to_le_bytes());
     hasher.update(version.patch.to_le_bytes());
 }
 
-fn hash_string(
-    hasher: &mut Sha256,
-    value: &str,
-) {
+fn hash_string(hasher: &mut Sha256, value: &str) {
     let length = value.len() as u64;
 
     hasher.update(length.to_le_bytes());
     hasher.update(value.as_bytes());
 }
 
-fn digest_to_array(
-    digest: sha2::digest::Output<Sha256>,
-) -> [u8; REPLAY_FINGERPRINT_SIZE] {
+fn digest_to_array(digest: sha2::digest::Output<Sha256>) -> [u8; REPLAY_FINGERPRINT_SIZE] {
     let mut output = [0_u8; REPLAY_FINGERPRINT_SIZE];
     output.copy_from_slice(&digest);
     output
@@ -1297,6 +1237,36 @@ fn digest_to_array(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fingerprint(byte: u8) -> ReplayFingerprint {
+        ReplayFingerprint::from_bytes([byte; REPLAY_FINGERPRINT_SIZE])
+    }
+
+    #[test]
+    fn strict_code_check_needs_the_current_code() {
+        assert!(check_code_identity(true, fingerprint(1), None).is_err());
+        assert!(check_code_identity(true, fingerprint(1), Some(fingerprint(1))).is_ok());
+    }
+
+    #[test]
+    fn a_different_code_is_refused() {
+        assert!(matches!(
+            check_code_identity(true, fingerprint(1), Some(fingerprint(2))),
+            Err(QecError::VersionMismatch { .. })
+        ));
+
+        // Even without the strict switch, a supplied code that differs is
+        // refused.
+        assert!(check_code_identity(false, fingerprint(1), Some(fingerprint(2))).is_err());
+        assert!(check_code_identity(false, fingerprint(1), None).is_ok());
+    }
+
+    #[test]
+    fn current_code_is_carried_by_the_options() {
+        let options = ReplayOptions::default().with_current_code(fingerprint(3));
+
+        assert_eq!(options.current_code_fingerprint, Some(fingerprint(3)));
+    }
 
     #[test]
     fn fingerprint_is_deterministic() {
@@ -1320,9 +1290,7 @@ mod tests {
 
         hasher.update(b"test");
 
-        let fingerprint = ReplayFingerprint::from_bytes(
-            digest_to_array(hasher.finalize()),
-        );
+        let fingerprint = ReplayFingerprint::from_bytes(digest_to_array(hasher.finalize()));
 
         let first = ReplayId::new(fingerprint);
         let second = ReplayId::new(fingerprint);
@@ -1332,22 +1300,14 @@ mod tests {
 
     #[test]
     fn secret_identifiers_are_rejected() {
-        let result =
-            validate_public_identifier(
-                "backend_id",
-                "backend-secret-token",
-            );
+        let result = validate_public_identifier("backend_id", "backend-secret-token");
 
         assert!(result.is_err());
     }
 
     #[test]
     fn public_identifiers_are_accepted() {
-        let result =
-            validate_public_identifier(
-                "backend_id",
-                "ibm-qpu-001",
-            );
+        let result = validate_public_identifier("backend_id", "ibm-qpu-001");
 
         assert!(result.is_ok());
     }

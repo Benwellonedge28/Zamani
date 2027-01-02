@@ -320,13 +320,7 @@ use std::fmt;
 use super::{Duration, TimingError, TimingResult};
 
 use crate::quantum::ir::identity::{
-    ChannelId,
-    FrameId,
-    OperationId,
-    PulseId,
-    ResourceId,
-    ValueId,
-    WaveformId,
+    ChannelId, FrameId, OperationId, PulseId, ResourceId, ValueId, WaveformId,
 };
 
 // =============================================================================
@@ -404,10 +398,7 @@ impl DependencyKind {
     pub const fn is_data_flow(self) -> bool {
         matches!(
             self,
-            Self::Data
-                | Self::Classical
-                | Self::Measurement
-                | Self::ClassicalFeedback
+            Self::Data | Self::Classical | Self::Measurement | Self::ClassicalFeedback
         )
     }
 
@@ -458,9 +449,10 @@ impl fmt::Display for DependencyKind {
 ///
 /// Strength does not tell the scheduler how to implement the dependency. It
 /// tells downstream consumers how authoritative the relationship is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum DependencyStrength {
     /// Mandatory semantic dependency.
+    #[default]
     Required,
 
     /// Dependency is semantically required when a condition is active.
@@ -479,10 +471,7 @@ impl DependencyStrength {
     /// Returns whether the dependency is mandatory.
     #[must_use]
     pub const fn is_required(self) -> bool {
-        matches!(
-            self,
-            Self::Required | Self::Conditional
-        )
+        matches!(self, Self::Required | Self::Conditional)
     }
 
     /// Returns a stable textual representation.
@@ -494,12 +483,6 @@ impl DependencyStrength {
             Self::Preferred => "preferred",
             Self::Informational => "informational",
         }
-    }
-}
-
-impl Default for DependencyStrength {
-    fn default() -> Self {
-        Self::Required
     }
 }
 
@@ -656,17 +639,17 @@ impl DependencyExtension {
     ///
     /// Empty namespace/name values are rejected because extension identities
     /// must remain unambiguous.
-    pub fn new(
-        namespace: impl Into<String>,
-        name: impl Into<String>,
-    ) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing value was invalid.
+    pub fn new(namespace: impl Into<String>, name: impl Into<String>) -> TimingResult<Self> {
         let namespace = namespace.into();
         let name = name.into();
 
         if namespace.trim().is_empty() || name.trim().is_empty() {
             return Err(TimingError::InvalidValue {
-                message: "dependency extension namespace and name must not be empty"
-                    .to_owned(),
+                message: "dependency extension namespace and name must not be empty".to_owned(),
             });
         }
 
@@ -729,20 +712,23 @@ pub struct TemporalDependency {
 
 impl TemporalDependency {
     /// Creates a required dependency without explicit temporal bounds.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when the arguments are invalid.
     pub fn new(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
         kind: DependencyKind,
     ) -> TimingResult<Self> {
-        Self::with_strength(
-            source,
-            target,
-            kind,
-            DependencyStrength::Required,
-        )
+        Self::with_strength(source, target, kind, DependencyStrength::Required)
     }
 
     /// Creates a dependency with an explicit strength.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_strength(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
@@ -758,8 +744,7 @@ impl TemporalDependency {
 
         if kind == DependencyKind::Extension {
             return Err(TimingError::InvalidConstraint {
-                message: "extension dependencies must be created with `with_extension`"
-                    .to_owned(),
+                message: "extension dependencies must be created with `with_extension`".to_owned(),
             });
         }
 
@@ -775,6 +760,10 @@ impl TemporalDependency {
     }
 
     /// Creates an extension-defined dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_extension(
         source: DependencyEndpoint,
         target: DependencyEndpoint,
@@ -837,21 +826,20 @@ impl TemporalDependency {
 
     /// Returns the extension descriptor, if present.
     #[must_use]
-    pub fn extension(&self) -> Option<&DependencyExtension> {
+    pub const fn extension(&self) -> Option<&DependencyExtension> {
         self.extension.as_ref()
     }
 
     /// Sets a minimum temporal separation.
-    pub fn with_minimum_separation(
-        mut self,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
+    pub fn with_minimum_separation(mut self, duration: Duration) -> TimingResult<Self> {
         if let Some(maximum) = self.maximum_separation {
             if duration > maximum {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "minimum separation cannot exceed maximum separation"
-                            .to_owned(),
+                    message: "minimum separation cannot exceed maximum separation".to_owned(),
                 });
             }
         }
@@ -861,16 +849,16 @@ impl TemporalDependency {
     }
 
     /// Sets a maximum temporal separation.
-    pub fn with_maximum_separation(
-        mut self,
-        duration: Duration,
-    ) -> TimingResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
+    pub fn with_maximum_separation(mut self, duration: Duration) -> TimingResult<Self> {
         if let Some(minimum) = self.minimum_separation {
             if minimum > duration {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "maximum separation cannot be smaller than minimum separation"
-                            .to_owned(),
+                    message: "maximum separation cannot be smaller than minimum separation"
+                        .to_owned(),
                 });
             }
         }
@@ -880,6 +868,10 @@ impl TemporalDependency {
     }
 
     /// Sets both temporal bounds atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn with_separation(
         mut self,
         minimum: Option<Duration>,
@@ -888,9 +880,7 @@ impl TemporalDependency {
         if let (Some(minimum), Some(maximum)) = (minimum, maximum) {
             if minimum > maximum {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "minimum separation cannot exceed maximum separation"
-                            .to_owned(),
+                    message: "minimum separation cannot exceed maximum separation".to_owned(),
                 });
             }
         }
@@ -902,43 +892,33 @@ impl TemporalDependency {
     }
 
     /// Validates the dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid.
     pub fn validate(&self) -> TimingResult<()> {
         if self.source == self.target {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "dependency source and target must be different"
-                        .to_owned(),
+                message: "dependency source and target must be different".to_owned(),
             });
         }
 
-        if self.kind == DependencyKind::Extension
-            && self.extension.is_none()
-        {
+        if self.kind == DependencyKind::Extension && self.extension.is_none() {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "extension dependency requires extension metadata"
-                        .to_owned(),
+                message: "extension dependency requires extension metadata".to_owned(),
             });
         }
 
-        if self.kind != DependencyKind::Extension
-            && self.extension.is_some()
-        {
+        if self.kind != DependencyKind::Extension && self.extension.is_some() {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "non-extension dependency cannot contain extension metadata"
-                        .to_owned(),
+                message: "non-extension dependency cannot contain extension metadata".to_owned(),
             });
         }
 
-        if let (Some(minimum), Some(maximum)) =
-            (self.minimum_separation, self.maximum_separation)
-        {
+        if let (Some(minimum), Some(maximum)) = (self.minimum_separation, self.maximum_separation) {
             if minimum > maximum {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "minimum separation cannot exceed maximum separation"
-                            .to_owned(),
+                    message: "minimum separation cannot exceed maximum separation".to_owned(),
                 });
             }
         }
@@ -951,29 +931,23 @@ impl TemporalDependency {
                 | DependencyKind::ClassicalFeedback
         ) && !matches!(
             self.source,
-            DependencyEndpoint::Operation(_)
-                | DependencyEndpoint::Value(_)
+            DependencyEndpoint::Operation(_) | DependencyEndpoint::Value(_)
         ) {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "data-flow dependency source must be an operation or value"
-                        .to_owned(),
+                message: "data-flow dependency source must be an operation or value".to_owned(),
             });
         }
 
         if matches!(
             self.kind,
-            DependencyKind::Measurement
-                | DependencyKind::ClassicalFeedback
+            DependencyKind::Measurement | DependencyKind::ClassicalFeedback
         ) && !matches!(
             self.target,
-            DependencyEndpoint::Operation(_)
-                | DependencyEndpoint::Value(_)
+            DependencyEndpoint::Operation(_) | DependencyEndpoint::Value(_)
         ) {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "measurement/feedback dependency target must be an operation or value"
-                        .to_owned(),
+                message: "measurement/feedback dependency target must be an operation or value"
+                    .to_owned(),
             });
         }
 
@@ -985,9 +959,7 @@ impl TemporalDependency {
     /// This is intended for canonical serialization, hashing, testing, and
     /// deterministic graph processing.
     #[must_use]
-    pub fn canonical_key(
-        &self,
-    ) -> DependencyCanonicalKey {
+    pub fn canonical_key(&self) -> DependencyCanonicalKey {
         DependencyCanonicalKey {
             source_kind: self.source.kind(),
             source_id: self.source.identity_value(),
@@ -995,47 +967,28 @@ impl TemporalDependency {
             target_id: self.target.identity_value(),
             kind: self.kind,
             strength: self.strength,
-            minimum_attoseconds: self
-                .minimum_separation
-                .map(Duration::attoseconds),
-            maximum_attoseconds: self
-                .maximum_separation
-                .map(Duration::attoseconds),
+            minimum_attoseconds: self.minimum_separation.map(Duration::attoseconds),
+            maximum_attoseconds: self.maximum_separation.map(Duration::attoseconds),
             extension: self.extension.clone(),
         }
     }
 }
 
 impl Ord for TemporalDependency {
-    fn cmp(
-        &self,
-        other: &Self,
-    ) -> Ordering {
+    fn cmp(&self, other: &Self) -> Ordering {
         self.canonical_key().cmp(&other.canonical_key())
     }
 }
 
 impl PartialOrd for TemporalDependency {
-    fn partial_cmp(
-        &self,
-        other: &Self,
-    ) -> Option<Ordering> {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl fmt::Display for TemporalDependency {
-    fn fmt(
-        &self,
-        f: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
-        write!(
-            f,
-            "{} -{}-> {}",
-            self.source,
-            self.kind,
-            self.target
-        )?;
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{} -{}-> {}", self.source, self.kind, self.target)?;
 
         if let Some(minimum) = self.minimum_separation {
             write!(f, " min={minimum}")?;
@@ -1127,13 +1080,13 @@ impl DependencyGraph {
 
     /// Returns the number of dependencies.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.dependencies.len()
     }
 
     /// Returns whether the graph contains no dependencies.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.dependencies.is_empty()
     }
 
@@ -1147,17 +1100,16 @@ impl DependencyGraph {
     ///
     /// Exact duplicate semantic edges are rejected instead of silently
     /// duplicated.
-    pub fn add(
-        &mut self,
-        dependency: TemporalDependency,
-    ) -> TimingResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid; or when `validate` fails.
+    pub fn add(&mut self, dependency: TemporalDependency) -> TimingResult<()> {
         dependency.validate()?;
 
         if self.dependencies.binary_search(&dependency).is_ok() {
             return Err(TimingError::InvalidConstraint {
-                message:
-                    "duplicate temporal dependency"
-                        .to_owned(),
+                message: "duplicate temporal dependency".to_owned(),
             });
         }
 
@@ -1175,10 +1127,11 @@ impl DependencyGraph {
     ///
     /// This method is useful for graph-building algorithms where duplicates
     /// are naturally encountered.
-    pub fn insert(
-        &mut self,
-        dependency: TemporalDependency,
-    ) -> TimingResult<bool> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] when `validate` fails.
+    pub fn insert(&mut self, dependency: TemporalDependency) -> TimingResult<bool> {
         dependency.validate()?;
 
         match self.dependencies.binary_search(&dependency) {
@@ -1191,10 +1144,7 @@ impl DependencyGraph {
     }
 
     /// Removes an exact dependency.
-    pub fn remove(
-        &mut self,
-        dependency: &TemporalDependency,
-    ) -> bool {
+    pub fn remove(&mut self, dependency: &TemporalDependency) -> bool {
         match self.dependencies.binary_search(dependency) {
             Ok(position) => {
                 self.dependencies.remove(position);
@@ -1206,10 +1156,7 @@ impl DependencyGraph {
 
     /// Returns whether an exact dependency exists.
     #[must_use]
-    pub fn contains(
-        &self,
-        dependency: &TemporalDependency,
-    ) -> bool {
+    pub fn contains(&self, dependency: &TemporalDependency) -> bool {
         self.dependencies.binary_search(dependency).is_ok()
     }
 
@@ -1241,17 +1188,17 @@ impl DependencyGraph {
     /// Returns whether the graph contains at least one dependency involving
     /// an endpoint.
     #[must_use]
-    pub fn contains_endpoint(
-        &self,
-        endpoint: DependencyEndpoint,
-    ) -> bool {
-        self.dependencies.iter().any(|dependency| {
-            dependency.source() == endpoint
-                || dependency.target() == endpoint
-        })
+    pub fn contains_endpoint(&self, endpoint: DependencyEndpoint) -> bool {
+        self.dependencies
+            .iter()
+            .any(|dependency| dependency.source() == endpoint || dependency.target() == endpoint)
     }
 
     /// Validates every dependency.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TimingError`] in these cases: a timing relationship is invalid; or when `validate` fails.
     pub fn validate(&self) -> TimingResult<()> {
         for dependency in &self.dependencies {
             dependency.validate()?;
@@ -1260,9 +1207,7 @@ impl DependencyGraph {
         for pair in self.dependencies.windows(2) {
             if pair[0] >= pair[1] {
                 return Err(TimingError::InvalidConstraint {
-                    message:
-                        "dependency graph is not in strict canonical order"
-                            .to_owned(),
+                    message: "dependency graph is not in strict canonical order".to_owned(),
                 });
             }
         }
@@ -1271,17 +1216,14 @@ impl DependencyGraph {
     }
 
     /// Returns a deterministic iterator over the graph.
-    pub fn iter(
-        &self,
-    ) -> impl Iterator<Item = &TemporalDependency> {
+    pub fn iter(&self) -> impl Iterator<Item = &TemporalDependency> {
         self.dependencies.iter()
     }
 }
 
 impl<'a> IntoIterator for &'a DependencyGraph {
     type Item = &'a TemporalDependency;
-    type IntoIter =
-        std::slice::Iter<'a, TemporalDependency>;
+    type IntoIter = std::slice::Iter<'a, TemporalDependency>;
 
     fn into_iter(self) -> Self::IntoIter {
         self.dependencies.iter()
@@ -1293,147 +1235,147 @@ impl<'a> IntoIterator for &'a DependencyGraph {
 // =============================================================================
 
 /// Creates a required happens-before dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn happens_before(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::HappensBefore,
-    )
+    TemporalDependency::new(source, target, DependencyKind::HappensBefore)
 }
 
 /// Creates a program-order dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn program_order(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::ProgramOrder,
-    )
+    TemporalDependency::new(source, target, DependencyKind::ProgramOrder)
 }
 
 /// Creates a data dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn data_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Data,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Data)
 }
 
 /// Creates a classical dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn classical_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Classical,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Classical)
 }
 
 /// Creates a measurement dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn measurement_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Measurement,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Measurement)
 }
 
 /// Creates a measurement-feedback dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn classical_feedback(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::ClassicalFeedback,
-    )
+    TemporalDependency::new(source, target, DependencyKind::ClassicalFeedback)
 }
 
 /// Creates a pulse dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn pulse_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Pulse,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Pulse)
 }
 
 /// Creates a resource dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn resource_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Resource,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Resource)
 }
 
 /// Creates a control-flow dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn control_flow_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::ControlFlow,
-    )
+    TemporalDependency::new(source, target, DependencyKind::ControlFlow)
 }
 
 /// Creates a synchronization dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn synchronization_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Synchronization,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Synchronization)
 }
 
 /// Creates a semantic barrier dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn barrier_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Barrier,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Barrier)
 }
 
 /// Creates an explicit user-declared dependency.
+///
+/// # Errors
+///
+/// Returns a [`TimingError`] when the input violates this function's preconditions.
 pub fn explicit_dependency(
     source: DependencyEndpoint,
     target: DependencyEndpoint,
 ) -> TimingResult<TemporalDependency> {
-    TemporalDependency::new(
-        source,
-        target,
-        DependencyKind::Explicit,
-    )
+    TemporalDependency::new(source, target, DependencyKind::Explicit)
 }
 
 // =============================================================================
@@ -1445,390 +1387,221 @@ mod tests {
     use super::*;
 
     fn operation(value: u64) -> DependencyEndpoint {
-        DependencyEndpoint::Operation(
-            OperationId::new(value),
-        )
+        DependencyEndpoint::Operation(OperationId::new(value))
     }
 
     fn value(value: u64) -> DependencyEndpoint {
-        DependencyEndpoint::Value(
-            ValueId::new(value),
-        )
+        DependencyEndpoint::Value(ValueId::new(value))
     }
 
     fn resource(value: u64) -> DependencyEndpoint {
-        DependencyEndpoint::Resource(
-            ResourceId::new(value),
-        )
+        DependencyEndpoint::Resource(ResourceId::new(value))
     }
 
     fn pulse(value: u64) -> DependencyEndpoint {
-        DependencyEndpoint::Pulse(
-            PulseId::new(value),
-        )
+        DependencyEndpoint::Pulse(PulseId::new(value))
     }
 
     #[test]
     fn operation_dependency_is_constructed() {
-        let dependency =
-            happens_before(operation(1), operation(2))
-                .expect("valid dependency");
+        let dependency = happens_before(operation(1), operation(2)).expect("valid dependency");
 
-        assert_eq!(
-            dependency.source(),
-            operation(1)
-        );
-        assert_eq!(
-            dependency.target(),
-            operation(2)
-        );
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::HappensBefore
-        );
-        assert_eq!(
-            dependency.strength(),
-            DependencyStrength::Required
-        );
+        assert_eq!(dependency.source(), operation(1));
+        assert_eq!(dependency.target(), operation(2));
+        assert_eq!(dependency.kind(), DependencyKind::HappensBefore);
+        assert_eq!(dependency.strength(), DependencyStrength::Required);
     }
 
     #[test]
     fn self_dependency_is_rejected() {
-        let result =
-            happens_before(operation(1), operation(1));
+        let result = happens_before(operation(1), operation(1));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn minimum_and_maximum_separation_are_checked() {
-        let minimum =
-            Duration::nanoseconds(10)
-                .expect("valid duration");
+        let minimum = Duration::nanoseconds(10).expect("valid duration");
 
-        let maximum =
-            Duration::nanoseconds(20)
-                .expect("valid duration");
+        let maximum = Duration::nanoseconds(20).expect("valid duration");
 
-        let dependency =
-            happens_before(operation(1), operation(2))
-                .expect("valid dependency")
-                .with_separation(
-                    Some(minimum),
-                    Some(maximum),
-                )
-                .expect("valid separation");
+        let dependency = happens_before(operation(1), operation(2))
+            .expect("valid dependency")
+            .with_separation(Some(minimum), Some(maximum))
+            .expect("valid separation");
 
-        assert_eq!(
-            dependency.minimum_separation(),
-            Some(minimum)
-        );
-        assert_eq!(
-            dependency.maximum_separation(),
-            Some(maximum)
-        );
+        assert_eq!(dependency.minimum_separation(), Some(minimum));
+        assert_eq!(dependency.maximum_separation(), Some(maximum));
     }
 
     #[test]
     fn invalid_separation_is_rejected() {
-        let minimum =
-            Duration::nanoseconds(20)
-                .expect("valid duration");
+        let minimum = Duration::nanoseconds(20).expect("valid duration");
 
-        let maximum =
-            Duration::nanoseconds(10)
-                .expect("valid duration");
+        let maximum = Duration::nanoseconds(10).expect("valid duration");
 
-        let result =
-            happens_before(operation(1), operation(2))
-                .expect("valid dependency")
-                .with_separation(
-                    Some(minimum),
-                    Some(maximum),
-                );
+        let result = happens_before(operation(1), operation(2))
+            .expect("valid dependency")
+            .with_separation(Some(minimum), Some(maximum));
 
         assert!(result.is_err());
     }
 
     #[test]
     fn data_dependency_accepts_value_source() {
-        let dependency =
-            data_dependency(value(1), operation(2))
-                .expect("valid dependency");
+        let dependency = data_dependency(value(1), operation(2)).expect("valid dependency");
 
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::Data
-        );
+        assert_eq!(dependency.kind(), DependencyKind::Data);
     }
 
     #[test]
     fn measurement_dependency_rejects_resource_source() {
-        let result =
-            measurement_dependency(resource(1), operation(2));
+        let result = measurement_dependency(resource(1), operation(2));
 
         assert!(result.is_ok());
 
-        let dependency =
-            result.expect("constructor accepts initial shape");
+        let dependency = result.expect("constructor accepts initial shape");
 
         assert!(dependency.validate().is_err());
     }
 
     #[test]
     fn graph_is_deterministic() {
-        let mut graph =
-            DependencyGraph::new();
+        let mut graph = DependencyGraph::new();
 
         graph
-            .add(
-                happens_before(
-                    operation(2),
-                    operation(3),
-                )
-                .expect("valid"),
-            )
+            .add(happens_before(operation(2), operation(3)).expect("valid"))
             .expect("insert");
 
         graph
-            .add(
-                happens_before(
-                    operation(1),
-                    operation(2),
-                )
-                .expect("valid"),
-            )
+            .add(happens_before(operation(1), operation(2)).expect("valid"))
             .expect("insert");
 
-        let dependencies =
-            graph.dependencies();
+        let dependencies = graph.dependencies();
 
-        assert_eq!(
-            dependencies[0].source(),
-            operation(1)
-        );
-        assert_eq!(
-            dependencies[1].source(),
-            operation(2)
-        );
+        assert_eq!(dependencies[0].source(), operation(1));
+        assert_eq!(dependencies[1].source(), operation(2));
     }
 
     #[test]
     fn duplicate_insert_is_idempotent() {
-        let mut graph =
-            DependencyGraph::new();
+        let mut graph = DependencyGraph::new();
 
-        let dependency =
-            happens_before(
-                operation(1),
-                operation(2),
-            )
-            .expect("valid");
+        let dependency = happens_before(operation(1), operation(2)).expect("valid");
 
-        assert!(
-            graph
-                .insert(dependency.clone())
-                .expect("insert")
-        );
+        assert!(graph.insert(dependency.clone()).expect("insert"));
 
-        assert!(
-            !graph
-                .insert(dependency)
-                .expect("duplicate")
-        );
+        assert!(!graph.insert(dependency).expect("duplicate"));
 
         assert_eq!(graph.len(), 1);
     }
 
     #[test]
     fn duplicate_add_is_rejected() {
-        let mut graph =
-            DependencyGraph::new();
+        let mut graph = DependencyGraph::new();
 
-        let dependency =
-            happens_before(
-                operation(1),
-                operation(2),
-            )
-            .expect("valid");
+        let dependency = happens_before(operation(1), operation(2)).expect("valid");
 
-        graph
-            .add(dependency.clone())
-            .expect("first insert");
+        graph.add(dependency.clone()).expect("first insert");
 
-        assert!(
-            graph.add(dependency).is_err()
-        );
+        assert!(graph.add(dependency).is_err());
     }
 
     #[test]
     fn outgoing_and_incoming_queries_work() {
-        let mut graph =
-            DependencyGraph::new();
+        let mut graph = DependencyGraph::new();
 
         graph
-            .add(
-                happens_before(
-                    operation(1),
-                    operation(2),
-                )
-                .expect("valid"),
-            )
+            .add(happens_before(operation(1), operation(2)).expect("valid"))
             .expect("insert");
 
         graph
-            .add(
-                happens_before(
-                    operation(1),
-                    operation(3),
-                )
-                .expect("valid"),
-            )
+            .add(happens_before(operation(1), operation(3)).expect("valid"))
             .expect("insert");
 
-        assert_eq!(
-            graph.outgoing(operation(1)).count(),
-            2
-        );
+        assert_eq!(graph.outgoing(operation(1)).count(), 2);
 
-        assert_eq!(
-            graph.incoming(operation(2)).count(),
-            1
-        );
+        assert_eq!(graph.incoming(operation(2)).count(), 1);
     }
 
     #[test]
     fn pulse_dependency_is_supported() {
-        let dependency =
-            pulse_dependency(pulse(1), pulse(2))
-                .expect("valid");
+        let dependency = pulse_dependency(pulse(1), pulse(2)).expect("valid");
 
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::Pulse
-        );
+        assert_eq!(dependency.kind(), DependencyKind::Pulse);
     }
 
     #[test]
     fn dependency_with_separation_is_valid() {
-        let duration =
-            Duration::nanoseconds(20)
-                .expect("valid duration");
+        let duration = Duration::nanoseconds(20).expect("valid duration");
 
-        let dependency =
-            happens_before(
-                operation(1),
-                operation(2),
-            )
+        let dependency = happens_before(operation(1), operation(2))
             .expect("valid")
             .with_minimum_separation(duration)
             .expect("valid separation");
 
-        assert!(
-            dependency.validate().is_ok()
-        );
+        assert!(dependency.validate().is_ok());
     }
 
     #[test]
     fn extension_dependency_requires_extension_metadata() {
         let extension =
-            DependencyExtension::new(
-                "zamani.test",
-                "custom_order",
-            )
-            .expect("valid extension");
+            DependencyExtension::new("zamani.test", "custom_order").expect("valid extension");
 
-        let dependency =
-            TemporalDependency::with_extension(
-                operation(1),
-                operation(2),
-                extension,
-                DependencyStrength::Required,
-            )
-            .expect("valid dependency");
+        let dependency = TemporalDependency::with_extension(
+            operation(1),
+            operation(2),
+            extension,
+            DependencyStrength::Required,
+        )
+        .expect("valid dependency");
 
-        assert_eq!(
-            dependency.kind(),
-            DependencyKind::Extension
-        );
+        assert_eq!(dependency.kind(), DependencyKind::Extension);
 
-        assert!(
-            dependency.validate().is_ok()
-        );
+        assert!(dependency.validate().is_ok());
     }
 
     #[test]
     fn extension_namespace_cannot_be_empty() {
-        assert!(
-            DependencyExtension::new(
-                "",
-                "dependency",
-            )
-            .is_err()
-        );
+        assert!(DependencyExtension::new("", "dependency",).is_err());
     }
 
     #[test]
     fn canonical_key_is_stable() {
-        let dependency =
-            happens_before(
-                operation(10),
-                operation(20),
-            )
-            .expect("valid");
+        let dependency = happens_before(operation(10), operation(20)).expect("valid");
 
-        let first =
-            dependency.canonical_key();
+        let first = dependency.canonical_key();
 
-        let second =
-            dependency.canonical_key();
+        let second = dependency.canonical_key();
 
         assert_eq!(first, second);
     }
 
     #[test]
     fn informational_dependency_is_not_required() {
-        let dependency =
-            TemporalDependency::with_strength(
-                operation(1),
-                operation(2),
-                DependencyKind::Explicit,
-                DependencyStrength::Informational,
-            )
-            .expect("valid");
+        let dependency = TemporalDependency::with_strength(
+            operation(1),
+            operation(2),
+            DependencyKind::Explicit,
+            DependencyStrength::Informational,
+        )
+        .expect("valid");
 
-        assert!(
-            !dependency.strength().is_required()
-        );
+        assert!(!dependency.strength().is_required());
     }
 
     #[test]
     fn graph_validation_accepts_canonical_graph() {
-        let mut graph =
-            DependencyGraph::new();
+        let mut graph = DependencyGraph::new();
 
         graph
-            .add(
-                happens_before(
-                    operation(1),
-                    operation(2),
-                )
-                .expect("valid"),
-            )
+            .add(happens_before(operation(1), operation(2)).expect("valid"))
             .expect("insert");
 
         graph
-            .add(
-                data_dependency(
-                    value(3),
-                    operation(4),
-                )
-                .expect("valid"),
-            )
+            .add(data_dependency(value(3), operation(4)).expect("valid"))
             .expect("insert");
 
-        assert!(
-            graph.validate().is_ok()
-        );
+        assert!(graph.validate().is_ok());
     }
 }

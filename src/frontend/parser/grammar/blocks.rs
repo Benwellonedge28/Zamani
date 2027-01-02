@@ -44,8 +44,10 @@
 //!
 //! The intended block contract follows the statement-block grammar:
 //!
-//!     blockExpression : LBRACE blockElement* RBRACE ;
-//!     blockElement    : statement ;
+//! ```text
+//! blockExpression : LBRACE blockElement* RBRACE ;
+//! blockElement    : statement ;
+//! ```
 //!
 //! The repository currently has overlapping block definitions under
 //! `grammar/core/`, `grammar/statements/`, and `grammar/expressions/`.
@@ -103,13 +105,13 @@ impl<T> BlockSyntax<T> {
 
     /// Return the number of statements in this block.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.elements.len()
     }
 
     /// Return whether this block contains no statements.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.elements.is_empty()
     }
 
@@ -160,20 +162,13 @@ pub fn parse_block<'tokens, 'src, T, F>(
     mut parse_element: F,
 ) -> Result<BlockSyntax<T>, ParseError>
 where
-    F: FnMut(
-        &mut TokenCursor<'tokens, 'src>,
-        &mut ParserBudget,
-        usize,
-    ) -> Result<T, ParseError>,
+    F: FnMut(&mut TokenCursor<'tokens, 'src>, &mut ParserBudget, usize) -> Result<T, ParseError>,
 {
     if !cursor.at(TokenKind::LeftBrace) {
         let span = cursor.span();
 
         if cursor.is_eof() {
-            return Err(ParseError::unexpected_eof(
-                span,
-                ["'{'"],
-            ));
+            return Err(ParseError::unexpected_eof(span, ["'{'"]));
         }
 
         return Err(ParseError::unexpected_token(
@@ -185,9 +180,7 @@ where
 
     budget
         .observe_max(ParserLimitKind::NestingDepth, nesting_depth)
-        .map_err(|violation| {
-            ParseError::resource_limit(violation, Some(cursor.span()))
-        })?;
+        .map_err(|violation| ParseError::resource_limit(violation, Some(cursor.span())))?;
 
     let opening_span = *cursor.peek().span();
 
@@ -202,30 +195,22 @@ where
 
             cursor.advance_with_budget(budget)?;
 
-            let span = Span::try_new(
-                opening_span.start(),
-                closing_span.end(),
-            )
-            .map_err(|error| {
-                ParseError::new(
-                    ParseErrorKind::InternalInvariant {
-                        message: format!(
-                            "cannot compose block source span: {error}"
-                        ),
-                    },
-                    ParseErrorClass::Internal,
-                )
-                .with_span(closing_span)
-            })?;
+            let span =
+                Span::try_new(opening_span.start(), closing_span.end()).map_err(|error| {
+                    ParseError::new(
+                        ParseErrorKind::InternalInvariant {
+                            message: format!("cannot compose block source span: {error}"),
+                        },
+                        ParseErrorClass::Internal,
+                    )
+                    .with_span(closing_span)
+                })?;
 
             return Ok(BlockSyntax::new(elements, span));
         }
 
         if cursor.is_eof() {
-            return Err(ParseError::unexpected_eof(
-                cursor.span(),
-                ["'}'"],
-            ));
+            return Err(ParseError::unexpected_eof(cursor.span(), ["'}'"]));
         }
 
         // Do not silently accept lexical-error tokens as statements.
@@ -243,9 +228,7 @@ where
 
         budget
             .charge(ParserLimitKind::Statements, 1)
-            .map_err(|violation| {
-                ParseError::resource_limit(violation, Some(cursor.span()))
-            })?;
+            .map_err(|violation| ParseError::resource_limit(violation, Some(cursor.span())))?;
 
         let before = cursor.raw_index();
 
@@ -265,9 +248,7 @@ where
         // an implicit capacity-growth request at the point of insertion.
         elements.try_reserve(1).map_err(|error| {
             ParseError::internal_invariant(
-                format!(
-                    "unable to reserve storage for another block element: {error}"
-                ),
+                format!("unable to reserve storage for another block element: {error}"),
                 Some(cursor.span()),
             )
         })?;

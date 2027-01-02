@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -161,24 +160,13 @@
 //! Those trust relationships must be established independently.
 
 use crate::stdlib::security::policy::{
-    AuditStatus,
-    AuthorizationReceipt,
-    AuthorizationRequest,
-    AuthorizationService,
-    PolicyEffect,
-    PolicyError,
-    PolicyErrorKind,
+    AuditStatus, AuthorizationReceipt, AuthorizationRequest, AuthorizationService, PolicyEffect,
+    PolicyError, PolicyErrorKind,
 };
 
-use crate::zur::error::{
-    ZurError,
-    ZurResult,
-};
+use crate::zur::error::{ZurError, ZurResult};
 
-use crate::zur::policy::{
-    SecurityPolicy,
-    SecurityUncertaintyPolicy,
-};
+use crate::zur::policy::{SecurityPolicy, SecurityUncertaintyPolicy};
 
 use core::fmt;
 
@@ -229,44 +217,31 @@ impl SecurityEnforcementError {
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
-            Self::InvalidRuntimePolicy =>
-                "invalid_runtime_policy",
+            Self::InvalidRuntimePolicy => "invalid_runtime_policy",
 
-            Self::Denied =>
-                "denied",
+            Self::Denied => "denied",
 
-            Self::NotApplicable =>
-                "not_applicable",
+            Self::NotApplicable => "not_applicable",
 
-            Self::Indeterminate =>
-                "indeterminate",
+            Self::Indeterminate => "indeterminate",
 
-            Self::ExternalDecisionRequired =>
-                "external_decision_required",
+            Self::ExternalDecisionRequired => "external_decision_required",
 
-            Self::EvaluationFailed =>
-                "evaluation_failed",
+            Self::EvaluationFailed => "evaluation_failed",
 
-            Self::AuthorizationUnavailable =>
-                "authorization_unavailable",
+            Self::AuthorizationUnavailable => "authorization_unavailable",
 
-            Self::AuditUnavailable =>
-                "audit_unavailable",
+            Self::AuditUnavailable => "audit_unavailable",
 
-            Self::ObligationsPending =>
-                "obligations_pending",
+            Self::ObligationsPending => "obligations_pending",
 
-            Self::InvalidAuthorizationResult =>
-                "invalid_authorization_result",
+            Self::InvalidAuthorizationResult => "invalid_authorization_result",
         }
     }
 }
 
 impl fmt::Display for SecurityEnforcementError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
 }
@@ -307,17 +282,12 @@ impl SecurityPolicyEnforcer {
     /// # Errors
     ///
     /// Returns an error if the runtime security policy is invalid.
-    pub fn new(
-        policy: SecurityPolicy,
-        authorization: AuthorizationService,
-    ) -> ZurResult<Self> {
+    pub fn new(policy: SecurityPolicy, authorization: AuthorizationService) -> ZurResult<Self> {
         policy.validate().map_err(|error| {
-            ZurError::permission_denied(
-                "runtime security policy validation failed",
-            )
-            .with_component("zur.security.policy")
-            .with_operation("construct")
-            .with_source(error)
+            ZurError::permission_denied("runtime security policy validation failed")
+                .with_component("zur.security.policy")
+                .with_operation("construct")
+                .with_source(error)
         })?;
 
         Ok(Self {
@@ -331,13 +301,8 @@ impl SecurityPolicyEnforcer {
     /// This is equivalent to supplying `SecurityPolicy::new()`.
     ///
     /// Authorization and audit implementations must still be supplied.
-    pub fn with_default_policy(
-        authorization: AuthorizationService,
-    ) -> ZurResult<Self> {
-        Self::new(
-            SecurityPolicy::new(),
-            authorization,
-        )
+    pub fn with_default_policy(authorization: AuthorizationService) -> ZurResult<Self> {
+        Self::new(SecurityPolicy::new(), authorization)
     }
 
     /// Returns the configured runtime security policy.
@@ -352,9 +317,7 @@ impl SecurityPolicyEnforcer {
     ///
     /// It does not independently establish evaluator trust.
     #[must_use]
-    pub fn evaluator_id(
-        &self,
-    ) -> &crate::stdlib::security::policy::PolicyEvaluatorId {
+    pub fn evaluator_id(&self) -> &crate::stdlib::security::policy::PolicyEvaluatorId {
         self.authorization.evaluator_id()
     }
 
@@ -364,9 +327,7 @@ impl SecurityPolicyEnforcer {
     ///
     /// It does not independently establish durable audit storage.
     #[must_use]
-    pub fn audit_sink_id(
-        &self,
-    ) -> &crate::stdlib::security::policy::AuditSinkId {
+    pub fn audit_sink_id(&self) -> &crate::stdlib::security::policy::AuditSinkId {
         self.authorization.audit_sink_id()
     }
 
@@ -417,17 +378,12 @@ impl SecurityPolicyEnforcer {
     /// - Failed policy evaluation.
     /// - Missing audit confirmation.
     /// - Invalid authorization results.
-    pub fn authorize(
-        &self,
-        request: &AuthorizationRequest,
-    ) -> ZurResult<AuthorizationReceipt> {
+    pub fn authorize(&self, request: &AuthorizationRequest) -> ZurResult<AuthorizationReceipt> {
         self.policy.validate().map_err(|error| {
-            ZurError::permission_denied(
-                "runtime security policy validation failed",
-            )
-            .with_component("zur.security.policy")
-            .with_operation("authorize")
-            .with_source(error)
+            ZurError::permission_denied("runtime security policy validation failed")
+                .with_component("zur.security.policy")
+                .with_operation("authorize")
+                .with_source(error)
         })?;
 
         // Evaluation and audit are performed by the existing
@@ -443,9 +399,7 @@ impl SecurityPolicyEnforcer {
         let receipt = self
             .authorization
             .evaluate_and_audit(request)
-            .map_err(|error| {
-                self.map_authorization_error(error)
-            })?;
+            .map_err(|error| self.map_authorization_error(error))?;
 
         self.validate_receipt(&receipt)?;
 
@@ -472,10 +426,7 @@ impl SecurityPolicyEnforcer {
     ///
     /// Returns a security error when the receipt does not satisfy
     /// the mandatory enforcement requirements.
-    pub fn validate_receipt(
-        &self,
-        receipt: &AuthorizationReceipt,
-    ) -> ZurResult<()> {
+    pub fn validate_receipt(&self, receipt: &AuthorizationReceipt) -> ZurResult<()> {
         match receipt.decision().effect() {
             PolicyEffect::Permit => {
                 // Continue to obligation and audit verification.
@@ -559,10 +510,7 @@ impl SecurityPolicyEnforcer {
     /// ZUR operational error model.
     ///
     /// The original authorization error is preserved as the causal source.
-    fn map_authorization_error(
-        &self,
-        error: PolicyError,
-    ) -> ZurError {
+    fn map_authorization_error(&self, error: PolicyError) -> ZurError {
         let kind = error.kind();
 
         let (classification, message) = match kind {
@@ -581,8 +529,7 @@ impl SecurityPolicyEnforcer {
                 "security authorization has outstanding obligations",
             ),
 
-            PolicyErrorKind::AuditUnavailable
-            | PolicyErrorKind::AuditFailure => (
+            PolicyErrorKind::AuditUnavailable | PolicyErrorKind::AuditFailure => (
                 SecurityEnforcementError::AuditUnavailable,
                 "mandatory security audit could not be confirmed",
             ),
@@ -610,10 +557,7 @@ impl SecurityPolicyEnforcer {
             ),
         };
 
-        let error = self.enforcement_error(
-            classification,
-            message,
-        );
+        let error = self.enforcement_error(classification, message);
 
         error.with_source(error_source(kind))
     }
@@ -624,26 +568,20 @@ impl SecurityPolicyEnforcer {
     /// Neither uncertainty mode grants permission automatically.
     fn indeterminate_error(&self) -> ZurError {
         match self.policy.uncertainty() {
-            SecurityUncertaintyPolicy::Deny => {
-                self.enforcement_error(
-                    SecurityEnforcementError::Indeterminate,
-                    "indeterminate security evidence was denied",
-                )
-            }
+            SecurityUncertaintyPolicy::Deny => self.enforcement_error(
+                SecurityEnforcementError::Indeterminate,
+                "indeterminate security evidence was denied",
+            ),
 
-            SecurityUncertaintyPolicy::RequireExternalDecision => {
-                self.enforcement_error(
-                    SecurityEnforcementError::ExternalDecisionRequired,
-                    "an independent authoritative security decision is required",
-                )
-            }
+            SecurityUncertaintyPolicy::RequireExternalDecision => self.enforcement_error(
+                SecurityEnforcementError::ExternalDecisionRequired,
+                "an independent authoritative security decision is required",
+            ),
 
-            _ => {
-                self.enforcement_error(
-                    SecurityEnforcementError::InvalidRuntimePolicy,
-                    "unsupported security uncertainty policy",
-                )
-            }
+            _ => self.enforcement_error(
+                SecurityEnforcementError::InvalidRuntimePolicy,
+                "unsupported security uncertainty policy",
+            ),
         }
     }
 
@@ -673,10 +611,7 @@ struct AuthorizationFailureSource {
 }
 
 impl fmt::Display for AuthorizationFailureSource {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
             "authorization service failure: {}",
@@ -688,12 +623,8 @@ impl fmt::Display for AuthorizationFailureSource {
 impl std::error::Error for AuthorizationFailureSource {}
 
 /// Creates a safe causal error representation.
-fn error_source(
-    kind: PolicyErrorKind,
-) -> AuthorizationFailureSource {
-    AuthorizationFailureSource {
-        kind,
-    }
+fn error_source(kind: PolicyErrorKind) -> AuthorizationFailureSource {
+    AuthorizationFailureSource { kind }
 }
 
 // ============================================================================
@@ -704,19 +635,13 @@ fn error_source(
 mod tests {
     use super::*;
 
-    use crate::zur::policy::{
-        SecurityEnforcement,
-        SecurityUncertaintyPolicy,
-    };
+    use crate::zur::policy::{SecurityEnforcement, SecurityUncertaintyPolicy};
 
     #[test]
     fn default_security_policy_requires_mandatory_enforcement() {
         let policy = SecurityPolicy::new();
 
-        assert_eq!(
-            policy.enforcement(),
-            SecurityEnforcement::Mandatory,
-        );
+        assert_eq!(policy.enforcement(), SecurityEnforcement::Mandatory,);
 
         assert!(policy.validate().is_ok());
     }
@@ -725,16 +650,12 @@ mod tests {
     fn default_security_policy_fails_closed_on_uncertainty() {
         let policy = SecurityPolicy::new();
 
-        assert_eq!(
-            policy.uncertainty(),
-            SecurityUncertaintyPolicy::Deny,
-        );
+        assert_eq!(policy.uncertainty(), SecurityUncertaintyPolicy::Deny,);
     }
 
     #[test]
     fn external_decision_policy_does_not_grant_permission() {
-        let policy = SecurityPolicy::new()
-            .with_external_decision();
+        let policy = SecurityPolicy::new().with_external_decision();
 
         assert_eq!(
             policy.uncertainty(),
@@ -746,10 +667,7 @@ mod tests {
 
     #[test]
     fn enforcement_error_classifications_are_stable() {
-        assert_eq!(
-            SecurityEnforcementError::Denied.as_str(),
-            "denied",
-        );
+        assert_eq!(SecurityEnforcementError::Denied.as_str(), "denied",);
 
         assert_eq!(
             SecurityEnforcementError::AuditUnavailable.as_str(),
@@ -764,30 +682,21 @@ mod tests {
 
     #[test]
     fn uncertainty_error_never_becomes_permission() {
-        let policy = SecurityPolicy::new()
-            .with_external_decision();
+        let policy = SecurityPolicy::new().with_external_decision();
 
         let error = match policy.uncertainty() {
             SecurityUncertaintyPolicy::RequireExternalDecision => {
                 SecurityEnforcementError::ExternalDecisionRequired
             }
 
-            SecurityUncertaintyPolicy::Deny => {
-                SecurityEnforcementError::Denied
-            }
+            SecurityUncertaintyPolicy::Deny => SecurityEnforcementError::Denied,
 
             _ => panic!("unexpected test policy"),
         };
 
-        assert_ne!(
-            error,
-            SecurityEnforcementError::Denied,
-        );
+        assert_ne!(error, SecurityEnforcementError::Denied,);
 
-        assert_eq!(
-            error,
-            SecurityEnforcementError::ExternalDecisionRequired,
-        );
+        assert_eq!(error, SecurityEnforcementError::ExternalDecisionRequired,);
     }
 
     #[test]

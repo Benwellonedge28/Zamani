@@ -231,8 +231,8 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 use super::condition::Condition;
-use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::classical::bit::ClassicalBitId;
+use crate::quantum::ir::identity::OperationId;
 use crate::quantum::ir::identity::ValueId;
 
 // =============================================================================
@@ -285,21 +285,27 @@ pub enum GuardError {
         /// Static reason for the failure.
         reason: &'static str,
     },
+
+    /// Building or combining the guard's condition failed.
+    Condition(super::condition::ConditionError),
+}
+
+impl From<super::condition::ConditionError> for GuardError {
+    fn from(error: super::condition::ConditionError) -> Self {
+        Self::Condition(error)
+    }
 }
 
 impl fmt::Display for GuardError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MissingTarget => {
-                formatter.write_str(
-                    "execution guard requires a target operation",
-                )
+                formatter.write_str("execution guard requires a target operation")
             }
 
-            Self::ConditionLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::Condition(error) => write!(formatter, "invalid guard condition: {error}"),
+
+            Self::ConditionLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "guard condition node limit exceeded: \
@@ -307,10 +313,7 @@ impl fmt::Display for GuardError {
                 )
             }
 
-            Self::GuardLimitExceeded {
-                requested,
-                maximum,
-            } => {
+            Self::GuardLimitExceeded { requested, maximum } => {
                 write!(
                     formatter,
                     "guard limit exceeded: \
@@ -326,10 +329,7 @@ impl fmt::Display for GuardError {
             }
 
             Self::InvalidStructure { reason } => {
-                write!(
-                    formatter,
-                    "invalid execution guard: {reason}"
-                )
+                write!(formatter, "invalid execution guard: {reason}")
             }
         }
     }
@@ -361,10 +361,7 @@ pub struct GuardValidationPolicy {
 impl GuardValidationPolicy {
     /// Creates an explicit guard validation policy.
     #[must_use]
-    pub const fn new(
-        max_condition_nodes: usize,
-        max_guards: usize,
-    ) -> Self {
+    pub const fn new(max_condition_nodes: usize, max_guards: usize) -> Self {
         Self {
             max_condition_nodes,
             max_guards,
@@ -455,14 +452,12 @@ impl Guard {
     /// Creates a guard for an operation.
     ///
     /// The condition is normalized by the existing `Condition` abstraction.
-    pub fn new(
-        condition: Condition,
-        target: OperationId,
-    ) -> GuardResult<Self> {
-        let guard = Self {
-            condition,
-            target,
-        };
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `validate_local` fails.
+    pub fn new(condition: Condition, target: OperationId) -> GuardResult<Self> {
+        let guard = Self { condition, target };
 
         guard.validate_local()?;
 
@@ -473,9 +468,11 @@ impl Guard {
     ///
     /// This is useful when APIs require a guard object even though the
     /// operation itself is unconditional.
-    pub fn always(
-        target: OperationId,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
+    pub fn always(target: OperationId) -> GuardResult<Self> {
         Self::new(Condition::always(), target)
     }
 
@@ -483,21 +480,24 @@ impl Guard {
     ///
     /// This is a valid semantic representation and is useful after compiler
     /// transformations that prove a branch unreachable.
-    pub fn never(
-        target: OperationId,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
+    pub fn never(target: OperationId) -> GuardResult<Self> {
         Self::new(Condition::never(), target)
     }
 
     /// Creates a predicate guard.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when the input violates this function's preconditions.
     pub fn predicate(
         predicate: crate::quantum::ir::classical::predicate::ClassicalPredicate,
         target: OperationId,
     ) -> GuardResult<Self> {
-        Self::new(
-            Condition::from_predicate(predicate),
-            target,
-        )
+        Self::new(Condition::from_predicate(predicate), target)
     }
 
     /// Creates a guard without performing policy validation.
@@ -509,14 +509,8 @@ impl Guard {
     /// This is useful when deserializing an IR object whose resource policy is
     /// intentionally supplied later.
     #[must_use]
-    pub const fn from_parts_unchecked(
-        condition: Condition,
-        target: OperationId,
-    ) -> Self {
-        Self {
-            condition,
-            target,
-        }
+    pub const fn from_parts_unchecked(condition: Condition, target: OperationId) -> Self {
+        Self { condition, target }
     }
 
     // =========================================================================
@@ -541,9 +535,7 @@ impl Guard {
         match self.condition.kind() {
             super::condition::ConditionKind::Always => GuardKind::Always,
             super::condition::ConditionKind::Never => GuardKind::Never,
-            super::condition::ConditionKind::Predicate => {
-                GuardKind::Predicate
-            }
+            super::condition::ConditionKind::Predicate => GuardKind::Predicate,
         }
     }
 
@@ -582,9 +574,7 @@ impl Guard {
     #[must_use]
     pub const fn as_predicate(
         &self,
-    ) -> Option<
-        &crate::quantum::ir::classical::predicate::ClassicalPredicate,
-    > {
+    ) -> Option<&crate::quantum::ir::classical::predicate::ClassicalPredicate> {
         self.condition.as_predicate()
     }
 
@@ -614,9 +604,7 @@ impl Guard {
     ///
     /// Dependencies are returned in deterministic order.
     #[must_use]
-    pub fn classical_dependencies(
-        &self,
-    ) -> BTreeSet<ClassicalBitId> {
+    pub fn classical_dependencies(&self) -> BTreeSet<ClassicalBitId> {
         self.condition.classical_dependencies()
     }
 
@@ -633,22 +621,25 @@ impl Guard {
     // =========================================================================
 
     /// Performs local structural validation with an unbounded policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when validation finds a violated invariant.
     pub fn validate_local(&self) -> GuardResult<()> {
         self.validate(&GuardValidationPolicy::unbounded())
     }
 
     /// Validates this guard against an explicit resource policy.
-    pub fn validate(
-        &self,
-        policy: &GuardValidationPolicy,
-    ) -> GuardResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: the supplied condition exceeds an explicitly supplied policy.
+    pub fn validate(&self, policy: &GuardValidationPolicy) -> GuardResult<()> {
         if self.condition.node_count() > policy.max_condition_nodes {
-            return Err(
-                GuardError::ConditionLimitExceeded {
-                    requested: self.condition.node_count(),
-                    maximum: policy.max_condition_nodes,
-                },
-            );
+            return Err(GuardError::ConditionLimitExceeded {
+                requested: self.condition.node_count(),
+                maximum: policy.max_condition_nodes,
+            });
         }
 
         Ok(())
@@ -658,17 +649,16 @@ impl Guard {
     ///
     /// This helper belongs here because guard collections may be represented
     /// by different higher-level program structures.
-    pub fn validate_count(
-        count: usize,
-        policy: &GuardValidationPolicy,
-    ) -> GuardResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: the guard exceeds an explicitly supplied validation policy.
+    pub const fn validate_count(count: usize, policy: &GuardValidationPolicy) -> GuardResult<()> {
         if count > policy.max_guards {
-            return Err(
-                GuardError::GuardLimitExceeded {
-                    requested: count,
-                    maximum: policy.max_guards,
-                },
-            );
+            return Err(GuardError::GuardLimitExceeded {
+                requested: count,
+                maximum: policy.max_guards,
+            });
         }
 
         Ok(())
@@ -679,6 +669,7 @@ impl Guard {
     // =========================================================================
 
     /// Returns a copy of this guard with its condition logically negated.
+    #[must_use]
     pub fn negate(self) -> Self {
         Self {
             condition: self.condition.not(),
@@ -686,12 +677,13 @@ impl Guard {
         }
     }
 
-    /// Returns a copy of this guard with its condition ANDed with another
+    /// Returns a copy of this guard with its condition `ANDed` with another
     /// condition.
-    pub fn with_condition_and(
-        self,
-        condition: Condition,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `and` fails.
+    pub fn with_condition_and(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.and(condition)?;
 
         Ok(Self {
@@ -700,12 +692,13 @@ impl Guard {
         })
     }
 
-    /// Returns a copy of this guard with its condition ORed with another
+    /// Returns a copy of this guard with its condition `ORed` with another
     /// condition.
-    pub fn with_condition_or(
-        self,
-        condition: Condition,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `or` fails.
+    pub fn with_condition_or(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.or(condition)?;
 
         Ok(Self {
@@ -714,12 +707,13 @@ impl Guard {
         })
     }
 
-    /// Returns a copy of this guard with its condition XORed with another
+    /// Returns a copy of this guard with its condition `XORed` with another
     /// condition.
-    pub fn with_condition_xor(
-        self,
-        condition: Condition,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `xor` fails.
+    pub fn with_condition_xor(self, condition: Condition) -> GuardResult<Self> {
         let combined = self.condition.xor(condition)?;
 
         Ok(Self {
@@ -735,10 +729,8 @@ impl Guard {
     /// ```text
     /// old_condition -> new_condition
     /// ```
-    pub fn implies_condition(
-        self,
-        condition: Condition,
-    ) -> Self {
+    #[must_use]
+    pub fn implies_condition(self, condition: Condition) -> Self {
         Self {
             condition: self.condition.implies(condition),
             target: self.target,
@@ -747,10 +739,8 @@ impl Guard {
 
     /// Returns a copy of this guard whose condition is equivalent to another
     /// condition.
-    pub fn equivalent_condition(
-        self,
-        condition: Condition,
-    ) -> Self {
+    #[must_use]
+    pub fn equivalent_condition(self, condition: Condition) -> Self {
         Self {
             condition: self.condition.equivalent(condition),
             target: self.target,
@@ -764,10 +754,8 @@ impl Guard {
     /// Returns a copy of this guard targeting another operation.
     ///
     /// This does not mutate the original guard.
-    pub const fn with_target(
-        self,
-        target: OperationId,
-    ) -> Self {
+    #[must_use]
+    pub fn with_target(self, target: OperationId) -> Self {
         Self {
             condition: self.condition,
             target,
@@ -780,10 +768,7 @@ impl Guard {
 
     /// Returns whether two guards target the same operation.
     #[must_use]
-    pub const fn targets_same_operation(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn targets_same_operation(&self, other: &Self) -> bool {
         self.target == other.target
     }
 
@@ -792,21 +777,14 @@ impl Guard {
     /// The comparison is structural. This function deliberately does not
     /// perform arbitrary Boolean theorem proving.
     #[must_use]
-    pub fn same_condition(
-        &self,
-        other: &Self,
-    ) -> bool {
+    pub fn same_condition(&self, other: &Self) -> bool {
         self.condition == other.condition
     }
 
     /// Returns whether two guards have exactly the same target and condition.
     #[must_use]
-    pub fn semantically_equal(
-        &self,
-        other: &Self,
-    ) -> bool {
-        self.target == other.target
-            && self.condition == other.condition
+    pub fn semantically_equal(&self, other: &Self) -> bool {
+        self.target == other.target && self.condition == other.condition
     }
 
     // =========================================================================
@@ -823,16 +801,15 @@ impl Guard {
     ///
     /// Guards targeting different operations cannot be combined because doing
     /// so would silently change the operation association.
-    pub fn and(
-        self,
-        other: Self,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `and` fails.
+    pub fn and(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
-            return Err(
-                GuardError::InvalidStructure {
-                    reason: "cannot AND guards targeting different operations",
-                },
-            );
+            return Err(GuardError::InvalidStructure {
+                reason: "cannot AND guards targeting different operations",
+            });
         }
 
         let condition = self.condition.and(other.condition)?;
@@ -850,16 +827,15 @@ impl Guard {
     /// ```text
     /// target executes when A OR B
     /// ```
-    pub fn or(
-        self,
-        other: Self,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `or` fails.
+    pub fn or(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
-            return Err(
-                GuardError::InvalidStructure {
-                    reason: "cannot OR guards targeting different operations",
-                },
-            );
+            return Err(GuardError::InvalidStructure {
+                reason: "cannot OR guards targeting different operations",
+            });
         }
 
         let condition = self.condition.or(other.condition)?;
@@ -871,16 +847,15 @@ impl Guard {
     }
 
     /// Combines two guards targeting the same operation using logical XOR.
-    pub fn xor(
-        self,
-        other: Self,
-    ) -> GuardResult<Self> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A structurally invalid guard was encountered; or when `xor` fails.
+    pub fn xor(self, other: Self) -> GuardResult<Self> {
         if self.target != other.target {
-            return Err(
-                GuardError::InvalidStructure {
-                    reason: "cannot XOR guards targeting different operations",
-                },
-            );
+            return Err(GuardError::InvalidStructure {
+                reason: "cannot XOR guards targeting different operations",
+            });
         }
 
         let condition = self.condition.xor(other.condition)?;
@@ -916,9 +891,7 @@ impl GuardSet {
     /// Creates an empty guard set.
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            guards: Vec::new(),
-        }
+        Self { guards: Vec::new() }
     }
 
     /// Creates a guard set from an existing vector.
@@ -928,19 +901,19 @@ impl GuardSet {
     /// information. Semantic combination is explicit through [`Guard::and`],
     /// [`Guard::or`], or [`Guard::xor`].
     #[must_use]
-    pub fn from_vec(guards: Vec<Guard>) -> Self {
+    pub const fn from_vec(guards: Vec<Guard>) -> Self {
         Self { guards }
     }
 
     /// Returns the number of guards.
     #[must_use]
-    pub fn len(&self) -> usize {
+    pub const fn len(&self) -> usize {
         self.guards.len()
     }
 
     /// Returns whether the collection contains no guards.
     #[must_use]
-    pub fn is_empty(&self) -> bool {
+    pub const fn is_empty(&self) -> bool {
         self.guards.is_empty()
     }
 
@@ -959,19 +932,16 @@ impl GuardSet {
     /// Adds one guard.
     ///
     /// No implicit architectural capacity is used.
-    pub fn push(
-        &mut self,
-        guard: Guard,
-    ) {
+    pub fn push(&mut self, guard: Guard) {
         self.guards.push(guard);
     }
 
     /// Attempts to add a guard under an explicit validation policy.
-    pub fn try_push(
-        &mut self,
-        guard: Guard,
-        policy: &GuardValidationPolicy,
-    ) -> GuardResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] in these cases: A composition operation overflowed its explicitly supplied accounting; the guard exceeds an explicitly supplied validation policy; or when `validate` fails.
+    pub fn try_push(&mut self, guard: Guard, policy: &GuardValidationPolicy) -> GuardResult<()> {
         let next_len = self
             .guards
             .len()
@@ -981,12 +951,10 @@ impl GuardSet {
             })?;
 
         if next_len > policy.max_guards {
-            return Err(
-                GuardError::GuardLimitExceeded {
-                    requested: next_len,
-                    maximum: policy.max_guards,
-                },
-            );
+            return Err(GuardError::GuardLimitExceeded {
+                requested: next_len,
+                maximum: policy.max_guards,
+            });
         }
 
         guard.validate(policy)?;
@@ -999,15 +967,11 @@ impl GuardSet {
     ///
     /// Dependencies are deduplicated and returned in deterministic order.
     #[must_use]
-    pub fn classical_dependencies(
-        &self,
-    ) -> BTreeSet<ClassicalBitId> {
+    pub fn classical_dependencies(&self) -> BTreeSet<ClassicalBitId> {
         let mut dependencies = BTreeSet::new();
 
         for guard in &self.guards {
-            dependencies.extend(
-                guard.classical_dependencies(),
-            );
+            dependencies.extend(guard.classical_dependencies());
         }
 
         dependencies
@@ -1017,15 +981,11 @@ impl GuardSet {
     ///
     /// Dependencies are deduplicated and returned in deterministic order.
     #[must_use]
-    pub fn value_dependencies(
-        &self,
-    ) -> BTreeSet<ValueId> {
+    pub fn value_dependencies(&self) -> BTreeSet<ValueId> {
         let mut dependencies = BTreeSet::new();
 
         for guard in &self.guards {
-            dependencies.extend(
-                guard.value_dependencies(),
-            );
+            dependencies.extend(guard.value_dependencies());
         }
 
         dependencies
@@ -1033,9 +993,7 @@ impl GuardSet {
 
     /// Returns all target operation IDs in deterministic order.
     #[must_use]
-    pub fn target_operations(
-        &self,
-    ) -> BTreeSet<OperationId> {
+    pub fn target_operations(&self) -> BTreeSet<OperationId> {
         let mut operations = BTreeSet::new();
 
         for guard in &self.guards {
@@ -1046,11 +1004,12 @@ impl GuardSet {
     }
 
     /// Validates every guard against an explicit policy.
-    pub fn validate(
-        &self,
-        policy: &GuardValidationPolicy,
-    ) -> GuardResult<()> {
-        Self::validate_count(self.len(), policy)?;
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`GuardError`] when `validate_count` or `validate` fails.
+    pub fn validate(&self, policy: &GuardValidationPolicy) -> GuardResult<()> {
+        Guard::validate_count(self.len(), policy)?;
 
         for guard in &self.guards {
             guard.validate(policy)?;
@@ -1060,9 +1019,7 @@ impl GuardSet {
     }
 
     /// Returns an iterator over guards.
-    pub fn iter(
-        &self,
-    ) -> std::slice::Iter<'_, Guard> {
+    pub fn iter(&self) -> std::slice::Iter<'_, Guard> {
         self.guards.iter()
     }
 
@@ -1106,8 +1063,7 @@ mod tests {
 
     #[test]
     fn always_guard_is_unconditional() {
-        let guard = Guard::always(operation(1))
-            .expect("always guard should be valid");
+        let guard = Guard::always(operation(1)).expect("always guard should be valid");
 
         assert!(guard.is_always());
         assert!(!guard.is_never());
@@ -1119,8 +1075,7 @@ mod tests {
 
     #[test]
     fn never_guard_is_unreachable() {
-        let guard = Guard::never(operation(1))
-            .expect("never guard should be valid");
+        let guard = Guard::never(operation(1)).expect("never guard should be valid");
 
         assert!(!guard.is_always());
         assert!(guard.is_never());
@@ -1131,8 +1086,7 @@ mod tests {
 
     #[test]
     fn guard_negation_is_target_preserving() {
-        let original = Guard::always(operation(7))
-            .expect("guard should be valid");
+        let original = Guard::always(operation(7)).expect("guard should be valid");
 
         let negated = original.negate();
 
@@ -1142,31 +1096,22 @@ mod tests {
 
     #[test]
     fn guard_and_requires_same_target() {
-        let left = Guard::always(operation(1))
-            .expect("guard should be valid");
+        let left = Guard::always(operation(1)).expect("guard should be valid");
 
-        let right = Guard::never(operation(2))
-            .expect("guard should be valid");
+        let right = Guard::never(operation(2)).expect("guard should be valid");
 
         let result = left.and(right);
 
-        assert!(matches!(
-            result,
-            Err(GuardError::InvalidStructure { .. })
-        ));
+        assert!(matches!(result, Err(GuardError::InvalidStructure { .. })));
     }
 
     #[test]
     fn guard_and_same_target_constant_folds() {
-        let left = Guard::always(operation(1))
-            .expect("guard should be valid");
+        let left = Guard::always(operation(1)).expect("guard should be valid");
 
-        let right = Guard::never(operation(1))
-            .expect("guard should be valid");
+        let right = Guard::never(operation(1)).expect("guard should be valid");
 
-        let combined = left
-            .and(right)
-            .expect("guards have the same target");
+        let combined = left.and(right).expect("guards have the same target");
 
         assert!(combined.is_never());
         assert_eq!(combined.target(), operation(1));
@@ -1174,15 +1119,11 @@ mod tests {
 
     #[test]
     fn guard_or_same_target_constant_folds() {
-        let left = Guard::always(operation(1))
-            .expect("guard should be valid");
+        let left = Guard::always(operation(1)).expect("guard should be valid");
 
-        let right = Guard::never(operation(1))
-            .expect("guard should be valid");
+        let right = Guard::never(operation(1)).expect("guard should be valid");
 
-        let combined = left
-            .or(right)
-            .expect("guards have the same target");
+        let combined = left.or(right).expect("guards have the same target");
 
         assert!(combined.is_always());
         assert_eq!(combined.target(), operation(1));
@@ -1190,96 +1131,62 @@ mod tests {
 
     #[test]
     fn guard_set_preserves_order() {
-        let first = Guard::always(operation(10))
-            .expect("guard should be valid");
+        let first = Guard::always(operation(10)).expect("guard should be valid");
 
-        let second = Guard::never(operation(20))
-            .expect("guard should be valid");
+        let second = Guard::never(operation(20)).expect("guard should be valid");
 
         let mut set = GuardSet::new();
         set.push(first);
         set.push(second);
 
         assert_eq!(set.len(), 2);
-        assert_eq!(
-            set.get(0).map(Guard::target),
-            Some(operation(10))
-        );
-        assert_eq!(
-            set.get(1).map(Guard::target),
-            Some(operation(20))
-        );
+        assert_eq!(set.get(0).map(Guard::target), Some(operation(10)));
+        assert_eq!(set.get(1).map(Guard::target), Some(operation(20)));
     }
 
     #[test]
     fn guard_set_target_operations_are_deterministic() {
         let mut set = GuardSet::new();
 
-        set.push(
-            Guard::always(operation(30))
-                .expect("guard should be valid"),
-        );
+        set.push(Guard::always(operation(30)).expect("guard should be valid"));
 
-        set.push(
-            Guard::never(operation(10))
-                .expect("guard should be valid"),
-        );
+        set.push(Guard::never(operation(10)).expect("guard should be valid"));
 
-        set.push(
-            Guard::always(operation(30))
-                .expect("guard should be valid"),
-        );
+        set.push(Guard::always(operation(30)).expect("guard should be valid"));
 
         let targets = set.target_operations();
 
         let collected: Vec<_> = targets.into_iter().collect();
 
-        assert_eq!(
-            collected,
-            vec![operation(10), operation(30)]
-        );
+        assert_eq!(collected, vec![operation(10), operation(30)]);
     }
 
     #[test]
     fn unbounded_policy_has_no_artificial_ceiling() {
         let policy = GuardValidationPolicy::unbounded();
 
-        assert_eq!(
-            policy.max_condition_nodes,
-            usize::MAX
-        );
+        assert_eq!(policy.max_condition_nodes, usize::MAX);
 
-        assert_eq!(
-            policy.max_guards,
-            usize::MAX
-        );
+        assert_eq!(policy.max_guards, usize::MAX);
     }
 
     #[test]
     fn guard_validation_accepts_normal_guard() {
-        let guard = Guard::always(operation(100))
-            .expect("guard should be valid");
+        let guard = Guard::always(operation(100)).expect("guard should be valid");
 
-        let policy = GuardValidationPolicy::new(
-            0,
-            1,
-        );
+        let policy = GuardValidationPolicy::new(0, 1);
 
         assert!(guard.validate(&policy).is_ok());
     }
 
     #[test]
     fn guard_set_validation_accepts_within_policy() {
-        let guard = Guard::always(operation(100))
-            .expect("guard should be valid");
+        let guard = Guard::always(operation(100)).expect("guard should be valid");
 
         let mut set = GuardSet::new();
         set.push(guard);
 
-        let policy = GuardValidationPolicy::new(
-            0,
-            1,
-        );
+        let policy = GuardValidationPolicy::new(0, 1);
 
         assert!(set.validate(&policy).is_ok());
     }
@@ -1288,20 +1195,11 @@ mod tests {
     fn guard_set_validation_rejects_excess_count() {
         let mut set = GuardSet::new();
 
-        set.push(
-            Guard::always(operation(1))
-                .expect("guard should be valid"),
-        );
+        set.push(Guard::always(operation(1)).expect("guard should be valid"));
 
-        set.push(
-            Guard::always(operation(2))
-                .expect("guard should be valid"),
-        );
+        set.push(Guard::always(operation(2)).expect("guard should be valid"));
 
-        let policy = GuardValidationPolicy::new(
-            0,
-            1,
-        );
+        let policy = GuardValidationPolicy::new(0, 1);
 
         assert!(matches!(
             set.validate(&policy),
@@ -1314,20 +1212,12 @@ mod tests {
 
     #[test]
     fn guard_target_can_be_changed_without_mutating_original() {
-        let original = Guard::always(operation(1))
-            .expect("guard should be valid");
+        let original = Guard::always(operation(1)).expect("guard should be valid");
 
-        let replacement = original.clone()
-            .with_target(operation(2));
+        let replacement = original.clone().with_target(operation(2));
 
-        assert_eq!(
-            original.target(),
-            operation(1)
-        );
+        assert_eq!(original.target(), operation(1));
 
-        assert_eq!(
-            replacement.target(),
-            operation(2)
-        );
+        assert_eq!(replacement.target(), operation(2));
     }
 }

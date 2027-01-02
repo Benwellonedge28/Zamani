@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -69,11 +68,7 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::ai::model::definition::ModelExpressionRef;
-use crate::frontend::semantic::types::ty::{
-    QualifiedName,
-    SemanticName,
-    SemanticType,
-};
+use crate::frontend::semantic::types::ty::{QualifiedName, SemanticName, SemanticType};
 
 // ============================================================================
 // OPERATION IDENTITY
@@ -168,13 +163,7 @@ impl ModelOperationVersion {
 
 impl fmt::Display for ModelOperationVersion {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(
-            f,
-            "{}.{}.{}",
-            self.major,
-            self.minor,
-            self.patch
-        )
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }
 }
 
@@ -324,10 +313,7 @@ impl ModelOperationPort {
 
     /// Sets the port cardinality.
     #[must_use]
-    pub fn with_cardinality(
-        mut self,
-        cardinality: ModelOperationPortCardinality,
-    ) -> Self {
+    pub fn with_cardinality(mut self, cardinality: ModelOperationPortCardinality) -> Self {
         self.cardinality = cardinality;
         self
     }
@@ -341,10 +327,7 @@ impl ModelOperationPort {
 
     /// Attaches a canonical default expression reference.
     #[must_use]
-    pub fn with_default_value(
-        mut self,
-        expression: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_default_value(mut self, expression: ModelExpressionRef) -> Self {
         self.default_value = Some(expression);
         self
     }
@@ -357,9 +340,7 @@ impl ModelOperationPort {
 
         self.cardinality.validate()?;
 
-        if self.direction == ModelOperationPortDirection::Output
-            && self.default_value.is_some()
-        {
+        if self.direction == ModelOperationPortDirection::Output && self.default_value.is_some() {
             return Err(ModelOperationError::OutputHasDefaultValue);
         }
 
@@ -381,9 +362,7 @@ pub struct ModelOperationAttributeId(Arc<str>);
 
 impl ModelOperationAttributeId {
     /// Creates an attribute identity.
-    pub fn new(
-        value: impl AsRef<str>,
-    ) -> Result<Self, ModelOperationError> {
+    pub fn new(value: impl AsRef<str>) -> Result<Self, ModelOperationError> {
         let value = value.as_ref();
 
         validate_non_empty_text("attribute identity", value)?;
@@ -431,11 +410,7 @@ pub struct ModelOperationAttribute {
 impl ModelOperationAttribute {
     /// Creates an attribute declaration.
     #[must_use]
-    pub fn new(
-        id: ModelOperationAttributeId,
-        name: SemanticName,
-        ty: SemanticType,
-    ) -> Self {
+    pub fn new(id: ModelOperationAttributeId, name: SemanticName, ty: SemanticType) -> Self {
         Self {
             id,
             name,
@@ -455,20 +430,14 @@ impl ModelOperationAttribute {
 
     /// Attaches a default expression.
     #[must_use]
-    pub fn with_default_value(
-        mut self,
-        expression: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_default_value(mut self, expression: ModelExpressionRef) -> Self {
         self.default_value = Some(expression);
         self
     }
 
     /// Attaches a constraint expression.
     #[must_use]
-    pub fn with_constraint(
-        mut self,
-        expression: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_constraint(mut self, expression: ModelExpressionRef) -> Self {
         self.constraint = Some(expression);
         self
     }
@@ -480,9 +449,7 @@ impl ModelOperationAttribute {
             .map_err(|_| ModelOperationError::InvalidAttributeName)?;
 
         if self.required && self.default_value.is_some() {
-            return Err(
-                ModelOperationError::RequiredAttributeHasDefaultValue,
-            );
+            return Err(ModelOperationError::RequiredAttributeHasDefaultValue);
         }
 
         Ok(())
@@ -556,9 +523,7 @@ pub enum ModelOperationDifferentiability {
     Inferred,
 
     /// The operation is differentiable under the supplied contract.
-    Differentiable {
-        derivative: QualifiedName,
-    },
+    Differentiable { derivative: QualifiedName },
 
     /// The operation supports a custom differentiation contract.
     Custom {
@@ -587,9 +552,7 @@ impl ModelOperationDifferentiability {
                 if let Some(derivative) = derivative {
                     derivative
                         .validate()
-                        .map_err(|_| {
-                            ModelOperationError::InvalidDifferentiability
-                        })?;
+                        .map_err(|_| ModelOperationError::InvalidDifferentiability)?;
                 }
             }
 
@@ -620,14 +583,10 @@ pub enum ModelOperationCompatibility {
     Exact,
 
     /// Compatibility may be established through a declared adapter.
-    AdapterRequired {
-        adapter: QualifiedName,
-    },
+    AdapterRequired { adapter: QualifiedName },
 
     /// An extension-defined compatibility policy.
-    Custom {
-        identity: QualifiedName,
-    },
+    Custom { identity: QualifiedName },
 }
 
 impl ModelOperationCompatibility {
@@ -674,10 +633,7 @@ pub struct ModelOperationSignature {
 impl ModelOperationSignature {
     /// Creates an operation signature.
     #[must_use]
-    pub fn new(
-        inputs: Vec<ModelOperationPort>,
-        outputs: Vec<ModelOperationPort>,
-    ) -> Self {
+    pub fn new(inputs: Vec<ModelOperationPort>, outputs: Vec<ModelOperationPort>) -> Self {
         Self { inputs, outputs }
     }
 
@@ -800,20 +756,14 @@ impl ModelOperation {
 
     /// Adds an attribute declaration.
     #[must_use]
-    pub fn with_attribute(
-        mut self,
-        attribute: ModelOperationAttribute,
-    ) -> Self {
+    pub fn with_attribute(mut self, attribute: ModelOperationAttribute) -> Self {
         self.attributes.push(attribute);
         self
     }
 
     /// Adds an effect declaration.
     #[must_use]
-    pub fn with_effect(
-        mut self,
-        effect: ModelOperationEffect,
-    ) -> Self {
+    pub fn with_effect(mut self, effect: ModelOperationEffect) -> Self {
         self.effects.push(effect);
         self
     }
@@ -830,30 +780,21 @@ impl ModelOperation {
 
     /// Sets the compatibility policy.
     #[must_use]
-    pub fn with_compatibility(
-        mut self,
-        compatibility: ModelOperationCompatibility,
-    ) -> Self {
+    pub fn with_compatibility(mut self, compatibility: ModelOperationCompatibility) -> Self {
         self.compatibility = compatibility;
         self
     }
 
     /// Sets a canonical precondition reference.
     #[must_use]
-    pub fn with_precondition(
-        mut self,
-        precondition: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_precondition(mut self, precondition: ModelExpressionRef) -> Self {
         self.precondition = Some(precondition);
         self
     }
 
     /// Sets a canonical postcondition reference.
     #[must_use]
-    pub fn with_postcondition(
-        mut self,
-        postcondition: ModelExpressionRef,
-    ) -> Self {
+    pub fn with_postcondition(mut self, postcondition: ModelExpressionRef) -> Self {
         self.postcondition = Some(postcondition);
         self
     }
@@ -888,9 +829,7 @@ impl ModelOperation {
         Ok(())
     }
 
-    fn validate_attributes(
-        &self,
-    ) -> Result<(), ModelOperationError> {
+    fn validate_attributes(&self) -> Result<(), ModelOperationError> {
         let mut identities = BTreeSet::new();
         let mut names = BTreeSet::new();
 
@@ -898,9 +837,7 @@ impl ModelOperation {
             attribute.validate()?;
 
             if !identities.insert(attribute.id.clone()) {
-                return Err(
-                    ModelOperationError::DuplicateAttributeIdentity,
-                );
+                return Err(ModelOperationError::DuplicateAttributeIdentity);
             }
 
             if !names.insert(attribute.name.clone()) {
@@ -911,9 +848,7 @@ impl ModelOperation {
         Ok(())
     }
 
-    fn validate_effects(
-        &self,
-    ) -> Result<(), ModelOperationError> {
+    fn validate_effects(&self) -> Result<(), ModelOperationError> {
         let mut effects = BTreeSet::new();
 
         for effect in &self.effects {
@@ -924,9 +859,7 @@ impl ModelOperation {
             }
         }
 
-        if effects.contains(&ModelOperationEffect::Pure)
-            && effects.len() > 1
-        {
+        if effects.contains(&ModelOperationEffect::Pure) && effects.len() > 1 {
             return Err(ModelOperationError::ConflictingEffects);
         }
 
@@ -977,80 +910,48 @@ impl fmt::Display for ModelOperationError {
                 write!(f, "invalid {field}")
             }
 
-            Self::InvalidOperationName => {
-                f.write_str("invalid operation name")
-            }
+            Self::InvalidOperationName => f.write_str("invalid operation name"),
 
-            Self::InvalidPortName => {
-                f.write_str("invalid operation port name")
-            }
+            Self::InvalidPortName => f.write_str("invalid operation port name"),
 
-            Self::InvalidAttributeName => {
-                f.write_str("invalid operation attribute name")
-            }
+            Self::InvalidAttributeName => f.write_str("invalid operation attribute name"),
 
-            Self::InvalidCardinality => {
-                f.write_str("invalid operation port cardinality")
-            }
+            Self::InvalidCardinality => f.write_str("invalid operation port cardinality"),
 
-            Self::InvalidEffect => {
-                f.write_str("invalid operation effect")
-            }
+            Self::InvalidEffect => f.write_str("invalid operation effect"),
 
-            Self::InvalidDifferentiability => {
-                f.write_str("invalid differentiability contract")
-            }
+            Self::InvalidDifferentiability => f.write_str("invalid differentiability contract"),
 
-            Self::InvalidCompatibility => {
-                f.write_str("invalid operation compatibility policy")
-            }
+            Self::InvalidCompatibility => f.write_str("invalid operation compatibility policy"),
 
-            Self::InvalidInputDirection => {
-                f.write_str("input port has output direction")
-            }
+            Self::InvalidInputDirection => f.write_str("input port has output direction"),
 
-            Self::InvalidOutputDirection => {
-                f.write_str("output port has input direction")
-            }
+            Self::InvalidOutputDirection => f.write_str("output port has input direction"),
 
-            Self::DuplicatePortIdentity => {
-                f.write_str("duplicate operation port identity")
-            }
+            Self::DuplicatePortIdentity => f.write_str("duplicate operation port identity"),
 
-            Self::DuplicatePortName => {
-                f.write_str("duplicate operation port name")
-            }
+            Self::DuplicatePortName => f.write_str("duplicate operation port name"),
 
             Self::DuplicateAttributeIdentity => {
                 f.write_str("duplicate operation attribute identity")
             }
 
-            Self::DuplicateAttributeName => {
-                f.write_str("duplicate operation attribute name")
-            }
+            Self::DuplicateAttributeName => f.write_str("duplicate operation attribute name"),
 
-            Self::DuplicateEffect => {
-                f.write_str("duplicate operation effect")
-            }
+            Self::DuplicateEffect => f.write_str("duplicate operation effect"),
 
-            Self::ConflictingEffects => {
-                f.write_str("pure effect conflicts with other effects")
-            }
+            Self::ConflictingEffects => f.write_str("pure effect conflicts with other effects"),
 
             Self::OutputHasDefaultValue => {
                 f.write_str("output port cannot declare a default value")
             }
 
             Self::RequiredPortHasDefaultValue => {
-                f.write_str(
-                    "required input port cannot declare a default value",
-                )
+                f.write_str("required input port cannot declare a default value")
             }
 
             Self::RequiredAttributeHasDefaultValue => {
-                f.write_str(
-                    "required attribute cannot declare a default value",
-                )
+                f.write_str("required attribute cannot declare a default value")
             }
         }
     }
@@ -1062,13 +963,8 @@ impl Error for ModelOperationError {}
 // VALIDATION HELPERS
 // ============================================================================
 
-fn validate_non_empty_text(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ModelOperationError> {
-    if value.trim().is_empty()
-        || value.chars().any(char::is_control)
-    {
+fn validate_non_empty_text(field: &'static str, value: &str) -> Result<(), ModelOperationError> {
+    if value.trim().is_empty() || value.chars().any(char::is_control) {
         return Err(ModelOperationError::InvalidText(field));
     }
 

@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -142,19 +141,11 @@ use std::error::Error;
 use crate::compiler::configuration::target::TargetId;
 
 use crate::compiler::planning::partitioning::{
-    PartitionBoundary,
-    PartitionSegment,
-    PartitionSegmentId,
-    PartitioningReport,
+    PartitionBoundary, PartitionSegment, PartitionSegmentId, PartitioningReport,
 };
 
 use crate::distributed::planning::routing::{
-    find_route,
-    RouteEdgeEvaluator,
-    RoutePlan,
-    RoutingError,
-    RoutingGraph,
-    RoutingPolicy,
+    find_route, RouteEdgeEvaluator, RoutePlan, RoutingError, RoutingGraph, RoutingPolicy,
 };
 
 use crate::zuir::ids::OperationId;
@@ -164,8 +155,7 @@ use crate::zuir::ids::OperationId;
 // ============================================================================
 
 /// Stable architectural module identity.
-pub const DATA_MOVEMENT_MODULE_NAME: &str =
-    "zamani.compiler.planning.data_movement";
+pub const DATA_MOVEMENT_MODULE_NAME: &str = "zamani.compiler.planning.data_movement";
 
 /// Public data-movement API version.
 pub const DATA_MOVEMENT_API_VERSION: u16 = 2;
@@ -199,10 +189,7 @@ pub struct TransferRequirement {
 impl TransferRequirement {
     /// Creates a transfer requirement.
     #[must_use]
-    pub const fn new(
-        boundary_index: usize,
-        payload_bytes: Option<u128>,
-    ) -> Self {
+    pub const fn new(boundary_index: usize, payload_bytes: Option<u128>) -> Self {
         Self {
             boundary_index,
             payload_bytes,
@@ -252,10 +239,7 @@ impl DataMovementBudget {
 
     /// Configures the maximum number of transfers.
     #[must_use]
-    pub const fn with_max_transfers(
-        mut self,
-        limit: Option<usize>,
-    ) -> Self {
+    pub const fn with_max_transfers(mut self, limit: Option<usize>) -> Self {
         self.max_transfers = limit;
         self
     }
@@ -264,10 +248,7 @@ impl DataMovementBudget {
     ///
     /// When configured, all transfer payload sizes must be known.
     #[must_use]
-    pub const fn with_max_known_payload_bytes(
-        mut self,
-        limit: Option<u128>,
-    ) -> Self {
+    pub const fn with_max_known_payload_bytes(mut self, limit: Option<u128>) -> Self {
         self.max_known_payload_bytes = limit;
         self
     }
@@ -315,9 +296,7 @@ impl DataMovementOptions {
     /// # Errors
     ///
     /// Returns EmptyRouteCostUnit for an empty or whitespace-only unit.
-    pub fn new(
-        route_cost_unit: impl Into<String>,
-    ) -> Result<Self, DataMovementError> {
+    pub fn new(route_cost_unit: impl Into<String>) -> Result<Self, DataMovementError> {
         let route_cost_unit = route_cost_unit.into();
         let route_cost_unit = route_cost_unit.trim();
 
@@ -334,20 +313,14 @@ impl DataMovementOptions {
 
     /// Replaces the operational budget.
     #[must_use]
-    pub fn with_budget(
-        mut self,
-        budget: DataMovementBudget,
-    ) -> Self {
+    pub fn with_budget(mut self, budget: DataMovementBudget) -> Self {
         self.budget = budget;
         self
     }
 
     /// Replaces the distributed routing policy.
     #[must_use]
-    pub fn with_route_policy(
-        mut self,
-        policy: RoutingPolicy,
-    ) -> Self {
+    pub fn with_route_policy(mut self, policy: RoutingPolicy) -> Self {
         self.route_policy = policy;
         self
     }
@@ -918,12 +891,10 @@ impl DataMovementPlanner {
         // Validate transfer-count budget before planning.
         if let Some(maximum) = options.budget.max_transfers() {
             if requirements.len() > maximum {
-                return Err(
-                    DataMovementError::TransferBudgetExceeded {
-                        actual: requirements.len(),
-                        maximum,
-                    },
-                );
+                return Err(DataMovementError::TransferBudgetExceeded {
+                    actual: requirements.len(),
+                    maximum,
+                });
             }
         }
 
@@ -931,8 +902,7 @@ impl DataMovementPlanner {
         //
         // Sorting provides deterministic output independent of the
         // caller's input ordering.
-        let mut ordered_requirements =
-            Vec::<TransferRequirement>::new();
+        let mut ordered_requirements = Vec::<TransferRequirement>::new();
 
         ordered_requirements
             .try_reserve_exact(requirements.len())
@@ -942,9 +912,7 @@ impl DataMovementPlanner {
 
         ordered_requirements.extend_from_slice(requirements);
 
-        ordered_requirements.sort_unstable_by_key(
-            |requirement| requirement.boundary_index(),
-        );
+        ordered_requirements.sort_unstable_by_key(|requirement| requirement.boundary_index());
 
         // Reject invalid and duplicate boundary references.
         let mut previous_boundary = None;
@@ -953,20 +921,16 @@ impl DataMovementPlanner {
             let index = requirement.boundary_index();
 
             if index >= boundary_count {
-                return Err(
-                    DataMovementError::BoundaryIndexOutOfRange {
-                        boundary_index: index,
-                        boundary_count,
-                    },
-                );
+                return Err(DataMovementError::BoundaryIndexOutOfRange {
+                    boundary_index: index,
+                    boundary_count,
+                });
             }
 
             if previous_boundary == Some(index) {
-                return Err(
-                    DataMovementError::DuplicateBoundaryRequirement {
-                        boundary_index: index,
-                    },
-                );
+                return Err(DataMovementError::DuplicateBoundaryRequirement {
+                    boundary_index: index,
+                });
             }
 
             previous_boundary = Some(index);
@@ -976,16 +940,13 @@ impl DataMovementPlanner {
         //
         // This avoids repeatedly scanning the entire segment collection
         // for each transfer.
-        let mut segments =
-            BTreeMap::<PartitionSegmentId, &PartitionSegment>::new();
+        let mut segments = BTreeMap::<PartitionSegmentId, &PartitionSegment>::new();
 
         for segment in partitioning.segments() {
             if segments.insert(segment.id(), segment).is_some() {
-                return Err(
-                    DataMovementError::DuplicatePartitionSegment {
-                        segment: segment.id(),
-                    },
-                );
+                return Err(DataMovementError::DuplicatePartitionSegment {
+                    segment: segment.id(),
+                });
             }
         }
 
@@ -1016,29 +977,18 @@ impl DataMovementPlanner {
                 Some(bytes) => {
                     known_payload_bytes = known_payload_bytes
                         .checked_add(bytes)
-                        .ok_or(
-                            DataMovementError::PayloadSizeOverflow,
-                        )?;
+                        .ok_or(DataMovementError::PayloadSizeOverflow)?;
                 }
 
                 None => {
                     unknown_payload_count = unknown_payload_count
                         .checked_add(1)
-                        .ok_or(
-                            DataMovementError::CounterOverflow,
-                        )?;
+                        .ok_or(DataMovementError::CounterOverflow)?;
 
-                    if options
-                        .budget
-                        .max_known_payload_bytes()
-                        .is_some()
-                    {
-                        return Err(
-                            DataMovementError::
-                                UnknownPayloadSizeUnderByteBudget {
-                                    boundary_index,
-                                },
-                        );
+                    if options.budget.max_known_payload_bytes().is_some() {
+                        return Err(DataMovementError::UnknownPayloadSizeUnderByteBudget {
+                            boundary_index,
+                        });
                     }
                 }
             }
@@ -1059,24 +1009,17 @@ impl DataMovementPlanner {
                 TransferPath::Local { .. } => {
                     local_transfer_count = local_transfer_count
                         .checked_add(1)
-                        .ok_or(
-                            DataMovementError::CounterOverflow,
-                        )?;
+                        .ok_or(DataMovementError::CounterOverflow)?;
                 }
 
                 TransferPath::Remote { route } => {
                     remote_transfer_count = remote_transfer_count
                         .checked_add(1)
-                        .ok_or(
-                            DataMovementError::CounterOverflow,
-                        )?;
+                        .ok_or(DataMovementError::CounterOverflow)?;
 
-                    total_remote_route_cost =
-                        total_remote_route_cost
-                            .checked_add(route.total_cost())
-                            .ok_or(
-                                DataMovementError::RouteCostOverflow,
-                            )?;
+                    total_remote_route_cost = total_remote_route_cost
+                        .checked_add(route.total_cost())
+                        .ok_or(DataMovementError::RouteCostOverflow)?;
                 }
             }
 
@@ -1084,16 +1027,12 @@ impl DataMovementPlanner {
         }
 
         // Enforce aggregate payload budget.
-        if let Some(maximum) =
-            options.budget.max_known_payload_bytes()
-        {
+        if let Some(maximum) = options.budget.max_known_payload_bytes() {
             if known_payload_bytes > maximum {
-                return Err(
-                    DataMovementError::PayloadBudgetExceeded {
-                        actual: known_payload_bytes,
-                        maximum,
-                    },
-                );
+                return Err(DataMovementError::PayloadBudgetExceeded {
+                    actual: known_payload_bytes,
+                    maximum,
+                });
             }
         }
 
@@ -1132,80 +1071,59 @@ where
 {
     let source_segment_id = boundary.source_segment();
 
-    let destination_segment_id =
-        boundary.destination_segment();
+    let destination_segment_id = boundary.destination_segment();
 
     // Resolve source segment.
-    let source_segment = segments
-        .get(&source_segment_id)
-        .copied()
-        .ok_or(
-            DataMovementError::MissingPartitionSegment {
-                segment: source_segment_id,
-            },
-        )?;
+    let source_segment = segments.get(&source_segment_id).copied().ok_or(
+        DataMovementError::MissingPartitionSegment {
+            segment: source_segment_id,
+        },
+    )?;
 
     // Resolve destination segment.
-    let destination_segment = segments
-        .get(&destination_segment_id)
-        .copied()
-        .ok_or(
-            DataMovementError::MissingPartitionSegment {
-                segment: destination_segment_id,
-            },
-        )?;
+    let destination_segment = segments.get(&destination_segment_id).copied().ok_or(
+        DataMovementError::MissingPartitionSegment {
+            segment: destination_segment_id,
+        },
+    )?;
 
     // Verify boundary/segment integrity.
-    if !source_segment
-        .work_items()
-        .contains(&boundary.source())
-    {
-        return Err(
-            DataMovementError::BoundaryOperationNotInSegment {
-                operation: boundary.source(),
-                segment: source_segment_id,
-            },
-        );
+    if !source_segment.work_items().contains(&boundary.source()) {
+        return Err(DataMovementError::BoundaryOperationNotInSegment {
+            operation: boundary.source(),
+            segment: source_segment_id,
+        });
     }
 
     if !destination_segment
         .work_items()
         .contains(&boundary.destination())
     {
-        return Err(
-            DataMovementError::BoundaryOperationNotInSegment {
-                operation: boundary.destination(),
-                segment: destination_segment_id,
-            },
-        );
+        return Err(DataMovementError::BoundaryOperationNotInSegment {
+            operation: boundary.destination(),
+            segment: destination_segment_id,
+        });
     }
 
     // Resolve authoritative placements.
-    let source_target = placements
-        .get(&source_segment_id)
-        .cloned()
-        .ok_or(
-            DataMovementError::MissingPlacement {
+    let source_target =
+        placements
+            .get(&source_segment_id)
+            .cloned()
+            .ok_or(DataMovementError::MissingPlacement {
                 segment: source_segment_id,
-            },
-        )?;
+            })?;
 
-    let destination_target = placements
-        .get(&destination_segment_id)
-        .cloned()
-        .ok_or(
-            DataMovementError::MissingPlacement {
-                segment: destination_segment_id,
-            },
-        )?;
+    let destination_target = placements.get(&destination_segment_id).cloned().ok_or(
+        DataMovementError::MissingPlacement {
+            segment: destination_segment_id,
+        },
+    )?;
 
     // Verify that placements are allowed by partitioning evidence.
     validate_candidate(source_segment, &source_target)?;
 
-    validate_candidate(
-        destination_segment,
-        &destination_target,
-    )?;
+    validate_candidate(destination_segment, &destination_target)?;
 
     // Determine local versus remote movement.
     //
@@ -1222,25 +1140,21 @@ where
             options.route_policy(),
             evaluator,
         )
-        .map_err(|error| {
-            DataMovementError::RoutingFailed {
-                boundary_index,
-                source: source_target.clone(),
-                destination: destination_target.clone(),
-                error,
-            }
+        .map_err(|error| DataMovementError::RoutingFailed {
+            boundary_index,
+            source: source_target.clone(),
+            destination: destination_target.clone(),
+            error,
         })?;
 
         // Independently validate the returned route structure.
         route
             .validate_structure()
-            .map_err(|error| {
-                DataMovementError::RoutingFailed {
-                    boundary_index,
-                    source: source_target.clone(),
-                    destination: destination_target.clone(),
-                    error,
-                }
+            .map_err(|error| DataMovementError::RoutingFailed {
+                boundary_index,
+                source: source_target.clone(),
+                destination: destination_target.clone(),
+                error,
             })?;
 
         TransferPath::Remote { route }
@@ -1273,12 +1187,10 @@ fn validate_candidate(
     target: &TargetId,
 ) -> Result<(), DataMovementError> {
     if !segment.candidate_targets().contains(target) {
-        return Err(
-            DataMovementError::PlacementNotCandidate {
-                segment: segment.id(),
-                target: target.clone(),
-            },
-        );
+        return Err(DataMovementError::PlacementNotCandidate {
+            segment: segment.id(),
+            target: target.clone(),
+        });
     }
 
     Ok(())
@@ -1293,18 +1205,12 @@ mod tests {
     use super::*;
 
     use crate::compiler::planning::partitioning::{
-        Partitioner,
-        PartitioningOptions,
-        PartitioningWorkload,
-        WorkItem,
+        Partitioner, PartitioningOptions, PartitioningWorkload, WorkItem,
     };
 
     use crate::distributed::planning::partition::Dependency;
 
-    use crate::distributed::planning::routing::{
-        BaseCostEvaluator,
-        RoutingError,
-    };
+    use crate::distributed::planning::routing::{BaseCostEvaluator, RoutingError};
 
     use std::collections::BTreeSet;
 
@@ -1330,30 +1236,13 @@ mod tests {
 
         let workload = PartitioningWorkload::new(
             vec![
-                WorkItem::new(
-                    source_operation,
-                    1,
-                    [source_target.clone()],
-                ),
-                WorkItem::new(
-                    destination_operation,
-                    1,
-                    [destination_target.clone()],
-                ),
+                WorkItem::new(source_operation, 1, [source_target.clone()]),
+                WorkItem::new(destination_operation, 1, [destination_target.clone()]),
             ],
-            vec![
-                Dependency::new(
-                    source_operation,
-                    destination_operation,
-                    1,
-                ),
-            ],
+            vec![Dependency::new(source_operation, destination_operation, 1)],
         );
 
-        let eligible_targets = BTreeSet::from([
-            source_target.clone(),
-            destination_target.clone(),
-        ]);
+        let eligible_targets = BTreeSet::from([source_target.clone(), destination_target.clone()]);
 
         let report = Partitioner::new()
             .partition_with_target_evidence(
@@ -1372,31 +1261,19 @@ mod tests {
 
         for segment in report.segments() {
             if segment.work_items().contains(&source_operation) {
-                placements.insert(
-                    segment.id(),
-                    source_target.clone(),
-                );
+                placements.insert(segment.id(), source_target.clone());
             }
 
             if segment.work_items().contains(&destination_operation) {
-                placements.insert(
-                    segment.id(),
-                    destination_target.clone(),
-                );
+                placements.insert(segment.id(), destination_target.clone());
             }
         }
 
-        (
-            report,
-            placements,
-            source_target,
-            destination_target,
-        )
+        (report, placements, source_target, destination_target)
     }
 
     fn options() -> DataMovementOptions {
-        DataMovementOptions::new("abstract-cost")
-            .expect("valid cost unit")
+        DataMovementOptions::new("abstract-cost").expect("valid cost unit")
     }
 
     fn topology(
@@ -1437,30 +1314,20 @@ mod tests {
 
         assert_eq!(budget.max_transfers(), None);
 
-        assert_eq!(
-            budget.max_known_payload_bytes(),
-            None
-        );
+        assert_eq!(budget.max_known_payload_bytes(), None);
     }
 
     #[test]
     fn plans_remote_transfer() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(7),
-        );
+        let graph = topology(&source, &destination, Some(7));
 
         let result = DataMovementPlanner::new()
             .plan(
                 &report,
                 &placements,
-                &[TransferRequirement::new(
-                    0,
-                    Some(4096),
-                )],
+                &[TransferRequirement::new(0, Some(4096))],
                 &graph,
                 &options(),
                 &BaseCostEvaluator,
@@ -1481,11 +1348,7 @@ mod tests {
     fn disconnected_targets_fail_explicitly() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            None,
-        );
+        let graph = topology(&source, &destination, None);
 
         let result = DataMovementPlanner::new().plan(
             &report,
@@ -1509,11 +1372,7 @@ mod tests {
     fn unknown_payload_size_is_preserved() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
         let result = DataMovementPlanner::new()
             .plan(
@@ -1534,16 +1393,10 @@ mod tests {
     fn unknown_payload_cannot_bypass_byte_budget() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
-        let configured = options().with_budget(
-            DataMovementBudget::unlimited()
-                .with_max_known_payload_bytes(Some(1024)),
-        );
+        let configured = options()
+            .with_budget(DataMovementBudget::unlimited().with_max_known_payload_bytes(Some(1024)));
 
         let result = DataMovementPlanner::new().plan(
             &report,
@@ -1556,12 +1409,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                DataMovementError::
-                    UnknownPayloadSizeUnderByteBudget {
-                        boundary_index: 0
-                    }
-            )
+            Err(DataMovementError::UnknownPayloadSizeUnderByteBudget { boundary_index: 0 })
         ));
     }
 
@@ -1569,16 +1417,10 @@ mod tests {
     fn transfer_budget_is_enforced() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
-        let configured = options().with_budget(
-            DataMovementBudget::unlimited()
-                .with_max_transfers(Some(0)),
-        );
+        let configured =
+            options().with_budget(DataMovementBudget::unlimited().with_max_transfers(Some(0)));
 
         let result = DataMovementPlanner::new().plan(
             &report,
@@ -1602,11 +1444,7 @@ mod tests {
     fn duplicate_requirements_are_rejected() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
         let result = DataMovementPlanner::new().plan(
             &report,
@@ -1622,11 +1460,7 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                DataMovementError::DuplicateBoundaryRequirement {
-                    boundary_index: 0
-                }
-            )
+            Err(DataMovementError::DuplicateBoundaryRequirement { boundary_index: 0 })
         ));
     }
 
@@ -1634,11 +1468,7 @@ mod tests {
     fn invalid_boundary_is_rejected() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
         let result = DataMovementPlanner::new().plan(
             &report,
@@ -1651,12 +1481,10 @@ mod tests {
 
         assert!(matches!(
             result,
-            Err(
-                DataMovementError::BoundaryIndexOutOfRange {
-                    boundary_index: 1,
-                    boundary_count: 1
-                }
-            )
+            Err(DataMovementError::BoundaryIndexOutOfRange {
+                boundary_index: 1,
+                boundary_count: 1
+            })
         ));
     }
 
@@ -1672,11 +1500,7 @@ mod tests {
     fn requirements_are_ordered_deterministically() {
         let (report, placements, source, destination) = fixture();
 
-        let graph = topology(
-            &source,
-            &destination,
-            Some(1),
-        );
+        let graph = topology(&source, &destination, Some(1));
 
         // An empty list is a valid empty plan.
         let result = DataMovementPlanner::new()

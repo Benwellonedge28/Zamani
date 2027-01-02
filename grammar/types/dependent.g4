@@ -1205,6 +1205,12 @@
  *
  * `types.g4` consumes this rule from its `typeCore` composition.
  */
+parser grammar DependentTypes;
+
+options {
+    tokenVocab = ZamaniLexer;
+}
+
 dependentType
     : dependentTypeForm
     ;

@@ -298,24 +298,15 @@ impl fmt::Display for ProvenanceError {
             }
 
             Self::InvalidTag { index } => {
-                write!(
-                    f,
-                    "provenance tag at index {index} is empty or too long"
-                )
+                write!(f, "provenance tag at index {index} is empty or too long")
             }
 
             Self::TooManyTags { count, maximum } => {
-                write!(
-                    f,
-                    "provenance contains {count} tags; maximum is {maximum}"
-                )
+                write!(f, "provenance contains {count} tags; maximum is {maximum}")
             }
 
             Self::Serialization { message } => {
-                write!(
-                    f,
-                    "unable to serialize benchmark provenance: {message}"
-                )
+                write!(f, "unable to serialize benchmark provenance: {message}")
             }
         }
     }
@@ -348,6 +339,10 @@ pub struct BenchmarkIdentity {
 
 impl BenchmarkIdentity {
     /// Creates a benchmark identity after validating its fields.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn new(
         benchmark_id: impl Into<String>,
         benchmark_version: impl Into<String>,
@@ -364,26 +359,25 @@ impl BenchmarkIdentity {
     }
 
     /// Adds an optional human-readable name.
-    pub fn with_name(
-        mut self,
-        name: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
+    pub fn with_name(mut self, name: impl Into<String>) -> Result<Self, ProvenanceError> {
         self.name = Some(name.into());
         self.validate()?;
         Ok(self)
     }
 
     /// Validates the identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_required_string` or `validate_optional_string` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
-        validate_required_string(
-            "benchmark_id",
-            &self.benchmark_id,
-        )?;
+        validate_required_string("benchmark_id", &self.benchmark_id)?;
 
-        validate_required_string(
-            "benchmark_version",
-            &self.benchmark_version,
-        )?;
+        validate_required_string("benchmark_version", &self.benchmark_version)?;
 
         if let Some(name) = &self.name {
             validate_optional_string("name", name)?;
@@ -422,9 +416,11 @@ pub struct SoftwareProvenance {
 
 impl SoftwareProvenance {
     /// Creates software provenance with the mandatory Zamani version.
-    pub fn new(
-        zamani_version: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
+    pub fn new(zamani_version: impl Into<String>) -> Result<Self, ProvenanceError> {
         let provenance = Self {
             zamani_version: zamani_version.into(),
             compiler_version: None,
@@ -440,11 +436,12 @@ impl SoftwareProvenance {
     }
 
     /// Validates software provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_required_string` or `validate_optional_string` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
-        validate_required_string(
-            "zamani_version",
-            &self.zamani_version,
-        )?;
+        validate_required_string("zamani_version", &self.zamani_version)?;
 
         validate_optional_string(
             "compiler_version",
@@ -453,9 +450,7 @@ impl SoftwareProvenance {
 
         validate_optional_string(
             "quantum_subsystem_version",
-            self.quantum_subsystem_version
-                .as_deref()
-                .unwrap_or(""),
+            self.quantum_subsystem_version.as_deref().unwrap_or(""),
         )?;
 
         validate_optional_string(
@@ -463,15 +458,9 @@ impl SoftwareProvenance {
             self.source_revision.as_deref().unwrap_or(""),
         )?;
 
-        validate_optional_string(
-            "build_profile",
-            self.build_profile.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("build_profile", self.build_profile.as_deref().unwrap_or(""))?;
 
-        validate_optional_string(
-            "rust_version",
-            self.rust_version.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("rust_version", self.rust_version.as_deref().unwrap_or(""))?;
 
         Ok(())
     }
@@ -521,6 +510,10 @@ pub struct CompilerProvenance {
 
 impl CompilerProvenance {
     /// Creates compiler provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn new(
         pipeline_id: impl Into<String>,
         pipeline_version: impl Into<String>,
@@ -543,16 +536,14 @@ impl CompilerProvenance {
     }
 
     /// Validates compiler provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_required_string`, `validate_optional_string` or `validate_optional_hash` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
-        validate_required_string(
-            "pipeline_id",
-            &self.pipeline_id,
-        )?;
+        validate_required_string("pipeline_id", &self.pipeline_id)?;
 
-        validate_required_string(
-            "pipeline_version",
-            &self.pipeline_version,
-        )?;
+        validate_required_string("pipeline_version", &self.pipeline_version)?;
 
         validate_optional_string(
             "optimization_profile",
@@ -571,20 +562,12 @@ impl CompilerProvenance {
 
         validate_optional_string(
             "error_correction_profile",
-            self.error_correction_profile
-                .as_deref()
-                .unwrap_or(""),
+            self.error_correction_profile.as_deref().unwrap_or(""),
         )?;
 
-        validate_optional_hash(
-            "configuration_hash",
-            self.configuration_hash.as_deref(),
-        )?;
+        validate_optional_hash("configuration_hash", self.configuration_hash.as_deref())?;
 
-        validate_optional_hash(
-            "input_ir_hash",
-            self.input_ir_hash.as_deref(),
-        )?;
+        validate_optional_hash("input_ir_hash", self.input_ir_hash.as_deref())?;
 
         validate_optional_hash(
             "compiled_workload_hash",
@@ -637,6 +620,10 @@ pub struct BackendProvenance {
 
 impl BackendProvenance {
     /// Creates backend provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn new(
         backend_id: impl Into<String>,
         technology: impl Into<String>,
@@ -659,46 +646,29 @@ impl BackendProvenance {
     }
 
     /// Validates backend provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_required_string`, `validate_optional_string` or `validate_optional_hash` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
-        validate_required_string(
-            "backend_id",
-            &self.backend_id,
-        )?;
+        validate_required_string("backend_id", &self.backend_id)?;
 
-        validate_required_string(
-            "technology",
-            &self.technology,
-        )?;
+        validate_required_string("technology", &self.technology)?;
 
-        validate_required_string(
-            "execution_model",
-            &self.execution_model,
-        )?;
+        validate_required_string("execution_model", &self.execution_model)?;
 
-        validate_optional_string(
-            "provider_id",
-            self.provider_id.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("provider_id", self.provider_id.as_deref().unwrap_or(""))?;
 
         validate_optional_string(
             "backend_version",
             self.backend_version.as_deref().unwrap_or(""),
         )?;
 
-        validate_optional_string(
-            "instance_id",
-            self.instance_id.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("instance_id", self.instance_id.as_deref().unwrap_or(""))?;
 
-        validate_optional_hash(
-            "topology_hash",
-            self.topology_hash.as_deref(),
-        )?;
+        validate_optional_hash("topology_hash", self.topology_hash.as_deref())?;
 
-        validate_optional_hash(
-            "capability_hash",
-            self.capability_hash.as_deref(),
-        )?;
+        validate_optional_hash("capability_hash", self.capability_hash.as_deref())?;
 
         Ok(())
     }
@@ -728,6 +698,10 @@ pub struct CalibrationProvenance {
 
 impl CalibrationProvenance {
     /// Creates a calibration provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn new(
         calibration_id: impl Into<String>,
         timestamp_unix_nanos: u64,
@@ -747,21 +721,21 @@ impl CalibrationProvenance {
 
     /// Creates a calibration provenance record using the current system
     /// clock.
-    pub fn now(
-        calibration_id: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
-        Self::new(
-            calibration_id,
-            current_unix_timestamp_nanos()?,
-        )
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `current_unix_timestamp_nanos` fails.
+    pub fn now(calibration_id: impl Into<String>) -> Result<Self, ProvenanceError> {
+        Self::new(calibration_id, current_unix_timestamp_nanos()?)
     }
 
     /// Validates calibration provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A timestamp contains an invalid nanosecond component; or when `validate_required_string`, `validate_timestamp`, `validate_optional_string` or `validate_optional_hash` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
-        validate_required_string(
-            "calibration_id",
-            &self.calibration_id,
-        )?;
+        validate_required_string("calibration_id", &self.calibration_id)?;
 
         validate_timestamp(self.timestamp_unix_nanos)?;
 
@@ -777,15 +751,10 @@ impl CalibrationProvenance {
 
         validate_optional_string(
             "calibration_version",
-            self.calibration_version
-                .as_deref()
-                .unwrap_or(""),
+            self.calibration_version.as_deref().unwrap_or(""),
         )?;
 
-        validate_optional_hash(
-            "snapshot_hash",
-            self.snapshot_hash.as_deref(),
-        )?;
+        validate_optional_hash("snapshot_hash", self.snapshot_hash.as_deref())?;
 
         Ok(())
     }
@@ -825,6 +794,7 @@ pub struct ExecutionEnvironment {
 
 impl ExecutionEnvironment {
     /// Creates an empty environment record.
+    #[must_use]
     pub const fn empty() -> Self {
         Self {
             operating_system: None,
@@ -837,32 +807,25 @@ impl ExecutionEnvironment {
     }
 
     /// Validates environment metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_optional_string` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
         validate_optional_string(
             "operating_system",
             self.operating_system.as_deref().unwrap_or(""),
         )?;
 
-        validate_optional_string(
-            "architecture",
-            self.architecture.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("architecture", self.architecture.as_deref().unwrap_or(""))?;
 
-        validate_optional_string(
-            "host_id",
-            self.host_id.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("host_id", self.host_id.as_deref().unwrap_or(""))?;
 
-        validate_optional_string(
-            "runtime_id",
-            self.runtime_id.as_deref().unwrap_or(""),
-        )?;
+        validate_optional_string("runtime_id", self.runtime_id.as_deref().unwrap_or(""))?;
 
         validate_optional_string(
             "simulator_version",
-            self.simulator_version
-                .as_deref()
-                .unwrap_or(""),
+            self.simulator_version.as_deref().unwrap_or(""),
         )?;
 
         validate_optional_string(
@@ -883,16 +846,19 @@ pub struct ProvenanceHash(pub [u8; 32]);
 
 impl ProvenanceHash {
     /// Creates a hash from raw bytes.
+    #[must_use]
     pub const fn from_bytes(bytes: [u8; 32]) -> Self {
         Self(bytes)
     }
 
     /// Returns the raw hash bytes.
+    #[must_use]
     pub const fn as_bytes(&self) -> &[u8; 32] {
         &self.0
     }
 
     /// Returns the lowercase hexadecimal representation.
+    #[must_use]
     pub fn to_hex(&self) -> String {
         hex::encode(self.0)
     }
@@ -989,11 +955,13 @@ pub struct BenchmarkProvenance {
 
 impl BenchmarkProvenance {
     /// Validates the complete provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A required identifier was empty; A timestamp contains an invalid nanosecond component; too many provenance tags were supplied; A tag was empty or too long; or when `validate`, `validate_required_string`, `validate_hash` or `validate_optional_hash` fails.
     pub fn validate(&self) -> Result<(), ProvenanceError> {
         if self.schema_id != PROVENANCE_SCHEMA_ID {
-            return Err(ProvenanceError::EmptyIdentifier {
-                field: "schema_id",
-            });
+            return Err(ProvenanceError::EmptyIdentifier { field: "schema_id" });
         }
 
         if self.schema_version == 0 {
@@ -1018,20 +986,11 @@ impl BenchmarkProvenance {
             environment.validate()?;
         }
 
-        validate_required_string(
-            "experiment_id",
-            &self.experiment_id,
-        )?;
+        validate_required_string("experiment_id", &self.experiment_id)?;
 
-        validate_hash(
-            "configuration_hash",
-            &self.configuration_hash,
-        )?;
+        validate_hash("configuration_hash", &self.configuration_hash)?;
 
-        validate_optional_hash(
-            "workload_hash",
-            self.workload_hash.as_deref(),
-        )?;
+        validate_optional_hash("workload_hash", self.workload_hash.as_deref())?;
 
         validate_optional_string(
             "random_generator",
@@ -1086,9 +1045,7 @@ impl BenchmarkProvenance {
         }
 
         for (index, tag) in self.tags.iter().enumerate() {
-            if tag.is_empty()
-                || tag.len() > MAX_PROVENANCE_TAG_LENGTH
-            {
+            if tag.is_empty() || tag.len() > MAX_PROVENANCE_TAG_LENGTH {
                 return Err(ProvenanceError::InvalidTag { index });
             }
         }
@@ -1099,19 +1056,25 @@ impl BenchmarkProvenance {
     /// Serializes the validated provenance record to JSON.
     ///
     /// This is the canonical serialization used for hashing.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: JSON serialization failed; or when `validate` fails.
     pub fn canonical_json(&self) -> Result<String, ProvenanceError> {
         self.validate()?;
 
-        serde_json::to_string(self).map_err(|error| {
-            ProvenanceError::Serialization {
-                message: error.to_string(),
-            }
+        serde_json::to_string(self).map_err(|error| ProvenanceError::Serialization {
+            message: error.to_string(),
         })
     }
 
     /// Calculates a SHA-256 fingerprint over canonical provenance JSON.
     ///
     /// This fingerprint identifies the complete provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `canonical_json` fails.
     pub fn fingerprint(&self) -> Result<ProvenanceHash, ProvenanceError> {
         let canonical = self.canonical_json()?;
 
@@ -1132,6 +1095,7 @@ impl BenchmarkProvenance {
     /// `host_id` are removed. The resulting public record is still useful for
     /// scientific comparison and retains all protocol/compiler/backend
     /// identity required for ordinary benchmark interpretation.
+    #[must_use]
     pub fn redacted_for_publication(&self) -> Self {
         let mut redacted = self.clone();
 
@@ -1155,10 +1119,11 @@ impl BenchmarkProvenance {
     /// This method returns a new immutable value rather than mutating a
     /// shared provenance record. Provenance objects therefore remain safe to
     /// pass between benchmark execution stages.
-    pub fn with_started_at(
-        mut self,
-        timestamp_unix_nanos: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_timestamp` or `validate` fails.
+    pub fn with_started_at(mut self, timestamp_unix_nanos: u64) -> Result<Self, ProvenanceError> {
         validate_timestamp(timestamp_unix_nanos)?;
 
         self.started_at_unix_nanos = Some(timestamp_unix_nanos);
@@ -1168,10 +1133,11 @@ impl BenchmarkProvenance {
     }
 
     /// Marks execution as completed.
-    pub fn with_completed_at(
-        mut self,
-        timestamp_unix_nanos: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_timestamp` or `validate` fails.
+    pub fn with_completed_at(mut self, timestamp_unix_nanos: u64) -> Result<Self, ProvenanceError> {
         validate_timestamp(timestamp_unix_nanos)?;
 
         self.completed_at_unix_nanos = Some(timestamp_unix_nanos);
@@ -1181,15 +1147,14 @@ impl BenchmarkProvenance {
     }
 
     /// Adds a provenance tag.
-    pub fn with_tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A tag was empty or too long; too many provenance tags were supplied; or when `validate` fails.
+    pub fn with_tag(mut self, tag: impl Into<String>) -> Result<Self, ProvenanceError> {
         let tag = tag.into();
 
-        if tag.is_empty()
-            || tag.len() > MAX_PROVENANCE_TAG_LENGTH
-        {
+        if tag.is_empty() || tag.len() > MAX_PROVENANCE_TAG_LENGTH {
             return Err(ProvenanceError::InvalidTag {
                 index: self.tags.len(),
             });
@@ -1237,6 +1202,10 @@ pub struct ProvenanceBuilder {
 
 impl ProvenanceBuilder {
     /// Creates a builder with mandatory benchmark/software/backend identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate`, `validate_required_string`, `validate_hash` or `current_unix_timestamp_nanos` fails.
     pub fn new(
         benchmark: BenchmarkIdentity,
         software: SoftwareProvenance,
@@ -1251,15 +1220,9 @@ impl ProvenanceBuilder {
         let experiment_id = experiment_id.into();
         let configuration_hash = configuration_hash.into();
 
-        validate_required_string(
-            "experiment_id",
-            &experiment_id,
-        )?;
+        validate_required_string("experiment_id", &experiment_id)?;
 
-        validate_hash(
-            "configuration_hash",
-            &configuration_hash,
-        )?;
+        validate_hash("configuration_hash", &configuration_hash)?;
 
         Ok(Self {
             benchmark,
@@ -1283,16 +1246,21 @@ impl ProvenanceBuilder {
     }
 
     /// Supplies compiler provenance.
-    pub fn compiler(
-        mut self,
-        compiler: CompilerProvenance,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
+    pub fn compiler(mut self, compiler: CompilerProvenance) -> Result<Self, ProvenanceError> {
         compiler.validate()?;
         self.compiler = Some(compiler);
         Ok(self)
     }
 
     /// Supplies calibration provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn calibration(
         mut self,
         calibration: CalibrationProvenance,
@@ -1303,6 +1271,10 @@ impl ProvenanceBuilder {
     }
 
     /// Supplies execution environment metadata.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn environment(
         mut self,
         environment: ExecutionEnvironment,
@@ -1313,48 +1285,52 @@ impl ProvenanceBuilder {
     }
 
     /// Supplies a workload/circuit fingerprint.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_hash` fails.
     pub fn workload_hash(
         mut self,
         workload_hash: impl Into<String>,
     ) -> Result<Self, ProvenanceError> {
         let workload_hash = workload_hash.into();
 
-        validate_hash(
-            "workload_hash",
-            &workload_hash,
-        )?;
+        validate_hash("workload_hash", &workload_hash)?;
 
         self.workload_hash = Some(workload_hash);
         Ok(self)
     }
 
     /// Supplies random generator identity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_required_string` fails.
     pub fn random_generator(
         mut self,
         random_generator: impl Into<String>,
     ) -> Result<Self, ProvenanceError> {
         let random_generator = random_generator.into();
 
-        validate_required_string(
-            "random_generator",
-            &random_generator,
-        )?;
+        validate_required_string("random_generator", &random_generator)?;
 
         self.random_generator = Some(random_generator);
         Ok(self)
     }
 
     /// Supplies the deterministic benchmark seed.
-    pub fn random_seed(mut self, seed: u64) -> Self {
+    #[must_use]
+    pub const fn random_seed(mut self, seed: u64) -> Self {
         self.random_seed = Some(seed);
         self
     }
 
     /// Supplies circuit count.
-    pub fn circuit_count(
-        mut self,
-        count: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A required identifier was empty.
+    pub fn circuit_count(mut self, count: u64) -> Result<Self, ProvenanceError> {
         if count == 0 {
             return Err(ProvenanceError::EmptyIdentifier {
                 field: "circuit_count",
@@ -1366,10 +1342,11 @@ impl ProvenanceBuilder {
     }
 
     /// Supplies shots per circuit.
-    pub fn shots_per_circuit(
-        mut self,
-        shots: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A required identifier was empty.
+    pub fn shots_per_circuit(mut self, shots: u64) -> Result<Self, ProvenanceError> {
         if shots == 0 {
             return Err(ProvenanceError::EmptyIdentifier {
                 field: "shots_per_circuit",
@@ -1381,45 +1358,47 @@ impl ProvenanceBuilder {
     }
 
     /// Supplies an explicit creation timestamp.
-    pub fn created_at(
-        mut self,
-        timestamp_unix_nanos: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_timestamp` fails.
+    pub fn created_at(mut self, timestamp_unix_nanos: u64) -> Result<Self, ProvenanceError> {
         validate_timestamp(timestamp_unix_nanos)?;
         self.created_at_unix_nanos = timestamp_unix_nanos;
         Ok(self)
     }
 
     /// Supplies the execution-start timestamp.
-    pub fn started_at(
-        mut self,
-        timestamp_unix_nanos: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_timestamp` fails.
+    pub fn started_at(mut self, timestamp_unix_nanos: u64) -> Result<Self, ProvenanceError> {
         validate_timestamp(timestamp_unix_nanos)?;
         self.started_at_unix_nanos = Some(timestamp_unix_nanos);
         Ok(self)
     }
 
     /// Supplies the execution-completion timestamp.
-    pub fn completed_at(
-        mut self,
-        timestamp_unix_nanos: u64,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate_timestamp` fails.
+    pub fn completed_at(mut self, timestamp_unix_nanos: u64) -> Result<Self, ProvenanceError> {
         validate_timestamp(timestamp_unix_nanos)?;
         self.completed_at_unix_nanos = Some(timestamp_unix_nanos);
         Ok(self)
     }
 
     /// Adds a bounded provenance tag.
-    pub fn tag(
-        mut self,
-        tag: impl Into<String>,
-    ) -> Result<Self, ProvenanceError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] in these cases: A tag was empty or too long; too many provenance tags were supplied.
+    pub fn tag(mut self, tag: impl Into<String>) -> Result<Self, ProvenanceError> {
         let tag = tag.into();
 
-        if tag.is_empty()
-            || tag.len() > MAX_PROVENANCE_TAG_LENGTH
-        {
+        if tag.is_empty() || tag.len() > MAX_PROVENANCE_TAG_LENGTH {
             return Err(ProvenanceError::InvalidTag {
                 index: self.tags.len(),
             });
@@ -1437,6 +1416,10 @@ impl ProvenanceBuilder {
     }
 
     /// Builds and validates the final immutable provenance record.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`ProvenanceError`] when `validate` fails.
     pub fn build(self) -> Result<BenchmarkProvenance, ProvenanceError> {
         let provenance = BenchmarkProvenance {
             schema_id: PROVENANCE_SCHEMA_ID.to_owned(),
@@ -1470,19 +1453,19 @@ impl ProvenanceBuilder {
 ///
 /// The API deliberately returns a `Result` because `SystemTime` can represent
 /// dates before the Unix epoch on supported platforms.
+///
+/// # Errors
+///
+/// Returns a [`ProvenanceError`] in these cases: A timestamp contains an invalid nanosecond component; or when `duration_since` or `validate_timestamp` fails.
 pub fn current_unix_timestamp_nanos() -> Result<u64, ProvenanceError> {
     let duration = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_err(|_| ProvenanceError::InvalidTimestamp {
-            timestamp_nanos: 0,
-        })?;
+        .map_err(|_| ProvenanceError::InvalidTimestamp { timestamp_nanos: 0 })?;
 
     let nanos = duration
         .as_secs()
         .checked_mul(1_000_000_000)
-        .and_then(|seconds| {
-            seconds.checked_add(u64::from(duration.subsec_nanos()))
-        })
+        .and_then(|seconds| seconds.checked_add(u64::from(duration.subsec_nanos())))
         .ok_or(ProvenanceError::InvalidTimestamp {
             timestamp_nanos: u64::MAX,
         })?;
@@ -1493,10 +1476,7 @@ pub fn current_unix_timestamp_nanos() -> Result<u64, ProvenanceError> {
 }
 
 /// Validates a required bounded string.
-fn validate_required_string(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+const fn validate_required_string(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.is_empty() {
         return Err(ProvenanceError::EmptyIdentifier { field });
     }
@@ -1516,10 +1496,7 @@ fn validate_required_string(
 ///
 /// Empty strings are treated as invalid when explicitly supplied. `None` is
 /// represented by callers by passing an empty fallback here.
-fn validate_optional_string(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+const fn validate_optional_string(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.is_empty() {
         return Ok(());
     }
@@ -1541,10 +1518,7 @@ fn validate_optional_string(
 /// provenance fingerprints interoperable with the rest of Zamani's hashing
 /// infrastructure while still allowing future algorithms to be represented
 /// through longer textual fields if the schema is extended.
-fn validate_hash(
-    field: &'static str,
-    value: &str,
-) -> Result<(), ProvenanceError> {
+fn validate_hash(field: &'static str, value: &str) -> Result<(), ProvenanceError> {
     if value.is_empty() {
         return Err(ProvenanceError::EmptyIdentifier { field });
     }
@@ -1557,7 +1531,7 @@ fn validate_hash(
         });
     }
 
-    if value.len() % 2 != 0 {
+    if !value.len().is_multiple_of(2) {
         return Err(ProvenanceError::InvalidHash { field });
     }
 
@@ -1569,10 +1543,7 @@ fn validate_hash(
 }
 
 /// Validates an optional hash.
-fn validate_optional_hash(
-    field: &'static str,
-    value: Option<&str>,
-) -> Result<(), ProvenanceError> {
+fn validate_optional_hash(field: &'static str, value: Option<&str>) -> Result<(), ProvenanceError> {
     if let Some(value) = value {
         validate_hash(field, value)?;
     }
@@ -1581,47 +1552,37 @@ fn validate_optional_hash(
 }
 
 /// Validates a timestamp.
-fn validate_timestamp(
-    timestamp_nanos: u64,
-) -> Result<(), ProvenanceError> {
+const fn validate_timestamp(timestamp_nanos: u64) -> Result<(), ProvenanceError> {
     if timestamp_nanos > MAX_UNIX_TIMESTAMP_NANOS {
-        return Err(ProvenanceError::InvalidTimestamp {
-            timestamp_nanos,
-        });
+        return Err(ProvenanceError::InvalidTimestamp { timestamp_nanos });
     }
 
     Ok(())
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::items_after_test_module,
+    reason = "kept next to the code it supports"
+)]
 mod tests {
     use super::*;
 
     fn test_benchmark() -> BenchmarkIdentity {
-        BenchmarkIdentity::new(
-            "quantum_volume",
-            "1.0.0",
-        )
-        .expect("valid benchmark identity")
+        BenchmarkIdentity::new("quantum_volume", "1.0.0").expect("valid benchmark identity")
     }
 
     fn test_software() -> SoftwareProvenance {
-        SoftwareProvenance::new("0.1.0")
-            .expect("valid software provenance")
+        SoftwareProvenance::new("0.1.0").expect("valid software provenance")
     }
 
     fn test_backend() -> BackendProvenance {
-        BackendProvenance::new(
-            "local-simulator",
-            "simulator",
-            "state_vector",
-        )
-        .expect("valid backend provenance")
+        BackendProvenance::new("local-simulator", "simulator", "state_vector")
+            .expect("valid backend provenance")
     }
 
     fn test_hash() -> String {
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-            .to_owned()
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".to_owned()
     }
 
     fn test_provenance() -> BenchmarkProvenance {
@@ -1646,10 +1607,7 @@ mod tests {
 
     #[test]
     fn production_schema_is_stable() {
-        assert_eq!(
-            PROVENANCE_SCHEMA_ID,
-            "zamani.quantum.benchmark.provenance"
-        );
+        assert_eq!(PROVENANCE_SCHEMA_ID, "zamani.quantum.benchmark.provenance");
         assert_eq!(PROVENANCE_SCHEMA_VERSION, 1);
     }
 
@@ -1679,11 +1637,7 @@ mod tests {
 
     #[test]
     fn backend_requires_identity() {
-        let result = BackendProvenance::new(
-            "",
-            "simulator",
-            "state_vector",
-        );
+        let result = BackendProvenance::new("", "simulator", "state_vector");
 
         assert!(matches!(
             result,
@@ -1715,25 +1669,13 @@ mod tests {
     fn valid_provenance_builds() {
         let provenance = test_provenance();
 
-        assert_eq!(
-            provenance.schema_id,
-            PROVENANCE_SCHEMA_ID
-        );
+        assert_eq!(provenance.schema_id, PROVENANCE_SCHEMA_ID);
 
-        assert_eq!(
-            provenance.schema_version,
-            PROVENANCE_SCHEMA_VERSION
-        );
+        assert_eq!(provenance.schema_version, PROVENANCE_SCHEMA_VERSION);
 
-        assert_eq!(
-            provenance.benchmark.benchmark_id,
-            "quantum_volume"
-        );
+        assert_eq!(provenance.benchmark.benchmark_id, "quantum_volume");
 
-        assert_eq!(
-            provenance.backend.backend_id,
-            "local-simulator"
-        );
+        assert_eq!(provenance.backend.backend_id, "local-simulator");
     }
 
     #[test]
@@ -1783,13 +1725,9 @@ mod tests {
             .with_tag("different-experiment")
             .expect("tag should be valid");
 
-        let first_hash = first
-            .fingerprint()
-            .expect("fingerprint should succeed");
+        let first_hash = first.fingerprint().expect("fingerprint should succeed");
 
-        let second_hash = second
-            .fingerprint()
-            .expect("fingerprint should succeed");
+        let second_hash = second.fingerprint().expect("fingerprint should succeed");
 
         assert_ne!(first_hash, second_hash);
     }
@@ -1798,52 +1736,30 @@ mod tests {
     fn publication_redaction_removes_sensitive_identifiers() {
         let mut provenance = test_provenance();
 
-        provenance.backend.instance_id =
-            Some("private-backend-instance".to_owned());
+        provenance.backend.instance_id = Some("private-backend-instance".to_owned());
 
-        provenance.environment =
-            Some(ExecutionEnvironment {
-                operating_system: Some(
-                    "linux".to_owned(),
-                ),
-                architecture: Some(
-                    "x86_64".to_owned(),
-                ),
-                host_id: Some(
-                    "private-host".to_owned(),
-                ),
-                runtime_id: Some(
-                    "private-runtime".to_owned(),
-                ),
-                simulator_version: Some(
-                    "1.0".to_owned(),
-                ),
-                accelerator_id: Some(
-                    "private-gpu".to_owned(),
-                ),
-            });
+        provenance.environment = Some(ExecutionEnvironment {
+            operating_system: Some("linux".to_owned()),
+            architecture: Some("x86_64".to_owned()),
+            host_id: Some("private-host".to_owned()),
+            runtime_id: Some("private-runtime".to_owned()),
+            simulator_version: Some("1.0".to_owned()),
+            accelerator_id: Some("private-gpu".to_owned()),
+        });
 
-        let redacted =
-            provenance.redacted_for_publication();
+        let redacted = provenance.redacted_for_publication();
 
-        assert_eq!(
-            redacted.backend.instance_id,
-            None
-        );
+        assert_eq!(redacted.backend.instance_id, None);
 
-        let environment =
-            redacted.environment.expect(
-                "environment should remain present",
-            );
+        let environment = redacted
+            .environment
+            .expect("environment should remain present");
 
         assert_eq!(environment.host_id, None);
         assert_eq!(environment.runtime_id, None);
         assert_eq!(environment.accelerator_id, None);
 
-        assert_eq!(
-            environment.operating_system.as_deref(),
-            Some("linux")
-        );
+        assert_eq!(environment.operating_system.as_deref(), Some("linux"));
     }
 
     #[test]
@@ -1852,15 +1768,11 @@ mod tests {
 
         let started = provenance
             .clone()
-            .with_started_at(
-                provenance.created_at_unix_nanos,
-            )
+            .with_started_at(provenance.created_at_unix_nanos)
             .expect("valid start");
 
         let completed = started
-            .with_completed_at(
-                provenance.created_at_unix_nanos,
-            )
+            .with_completed_at(provenance.created_at_unix_nanos)
             .expect("valid completion");
 
         assert!(completed.validate().is_ok());
@@ -1868,12 +1780,28 @@ mod tests {
 
     #[test]
     fn completion_before_start_is_rejected() {
-        let provenance = test_provenance();
+        // Pin the creation time so a start at 100 ns is not before it.
+        let provenance = ProvenanceBuilder::new(
+            test_benchmark(),
+            test_software(),
+            test_backend(),
+            "experiment-0001",
+            test_hash(),
+        )
+        .expect("valid builder")
+        .created_at(50)
+        .expect("valid creation time")
+        .random_generator("zamani.random.v1")
+        .expect("valid random generator")
+        .random_seed(42)
+        .circuit_count(10)
+        .expect("valid circuit count")
+        .shots_per_circuit(1_000)
+        .expect("valid shots")
+        .build()
+        .expect("valid provenance");
 
-        let started = provenance
-            .clone()
-            .with_started_at(100)
-            .expect("valid start");
+        let started = provenance.with_started_at(100).expect("valid start");
 
         let result = started.with_completed_at(99);
 
@@ -1900,54 +1828,38 @@ mod tests {
     fn serde_round_trip_preserves_provenance() {
         let provenance = test_provenance();
 
-        let json =
-            serde_json::to_string(&provenance)
-                .expect("serialization should succeed");
+        let json = serde_json::to_string(&provenance).expect("serialization should succeed");
 
         let decoded: BenchmarkProvenance =
-            serde_json::from_str(&json)
-                .expect("deserialization should succeed");
+            serde_json::from_str(&json).expect("deserialization should succeed");
 
         assert_eq!(provenance, decoded);
     }
 
     #[test]
     fn current_timestamp_is_valid() {
-        let timestamp =
-            current_unix_timestamp_nanos()
-                .expect("current timestamp should succeed");
+        let timestamp = current_unix_timestamp_nanos().expect("current timestamp should succeed");
 
-        assert!(
-            timestamp <= MAX_UNIX_TIMESTAMP_NANOS
-        );
+        assert!(timestamp <= MAX_UNIX_TIMESTAMP_NANOS);
     }
 
     #[test]
     fn calibration_timestamp_is_validated() {
         let calibration =
-            CalibrationProvenance::new(
-                "calibration-1",
-                1_000,
-            )
-            .expect("valid calibration");
+            CalibrationProvenance::new("calibration-1", 1_000).expect("valid calibration");
 
-        assert_eq!(
-            calibration.timestamp_unix_nanos,
-            1_000
-        );
+        assert_eq!(calibration.timestamp_unix_nanos, 1_000);
     }
 
     #[test]
     fn calibration_expiration_before_creation_is_rejected() {
-        let calibration =
-            CalibrationProvenance {
-                calibration_id:
-                    "calibration-1".to_owned(),
-                calibration_version: None,
-                timestamp_unix_nanos: 2_000,
-                snapshot_hash: None,
-                expires_at_unix_nanos: Some(1_000),
-            };
+        let calibration = CalibrationProvenance {
+            calibration_id: "calibration-1".to_owned(),
+            calibration_version: None,
+            timestamp_unix_nanos: 2_000,
+            snapshot_hash: None,
+            expires_at_unix_nanos: Some(1_000),
+        };
 
         assert!(matches!(
             calibration.validate(),
@@ -1958,15 +1870,16 @@ mod tests {
     }
 
     #[test]
+    #[allow(
+        clippy::items_after_test_module,
+        reason = "kept next to the code it supports"
+    )]
     fn provenance_hash_display_is_hex() {
-        let hash =
-            ProvenanceHash::from_bytes([0xAB; 32]);
+        let hash = ProvenanceHash::from_bytes([0xAB; 32]);
 
-        assert_eq!(
-            hash.to_string(),
-            "abababababababababababababababab\
-             ababababababababababababababab"
-                .replace(' ', "")
-        );
+        assert_eq!(hash.to_string(), "ab".repeat(32));
     }
 }
+
+// Re-exported where other modules expect to find them.
+pub use crate::quantum::benchmarking::core::experiment::ExperimentId;

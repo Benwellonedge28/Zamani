@@ -71,10 +71,10 @@
 //! `type_expr.rs` is the authoritative owner of function type structure:
 //!
 //! ```text
-//! TypeExpr::Function(
+//! TypeExpr::Function {
 //!     parameters,
 //!     return_type,
-//! )
+//! }
 //! ```
 //!
 //! This file must never introduce a competing structure that becomes another
@@ -359,6 +359,10 @@ impl FunctionType {
     /// default validation policy.
     ///
     /// The language representation contains no fixed function-parameter limit.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new(
         parameters: Vec<TypeExpr>,
         return_type: TypeExpr,
@@ -373,6 +377,10 @@ impl FunctionType {
     ///
     /// Resource limits are compilation-policy concerns rather than language
     /// semantics.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn try_new_with_policy(
         parameters: Vec<TypeExpr>,
         return_type: TypeExpr,
@@ -387,9 +395,13 @@ impl FunctionType {
     ///
     /// Returns [`FunctionTypeError::NotFunction`] when the supplied expression
     /// is another type-expression variant.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionTypeError`] in these cases: the supplied expression was not a function type.
     pub fn try_from_type_expr(value: TypeExpr) -> Result<Self, FunctionTypeError> {
         match value {
-            TypeExpr::Function(_, _) => Ok(Self(value)),
+            TypeExpr::Function { .. } => Ok(Self(value)),
             other => Err(FunctionTypeError::NotFunction {
                 variant: other.variant_name(),
             }),
@@ -401,6 +413,10 @@ impl FunctionType {
     ///
     /// This is useful at AST boundaries where a canonical function expression
     /// has already been parsed but needs function-specific inspection.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`FunctionTypeError`] in these cases: the expression was a function type but failed canonical structural validation.
     pub fn try_from_type_expr_with_policy(
         value: TypeExpr,
         policy: &TypeValidationPolicy,
@@ -419,7 +435,7 @@ impl FunctionType {
     /// This is the primary interoperability boundary with existing frontend
     /// AST code.
     #[must_use]
-    pub fn as_type_expr(&self) -> &TypeExpr {
+    pub const fn as_type_expr(&self) -> &TypeExpr {
         &self.0
     }
 
@@ -436,7 +452,7 @@ impl FunctionType {
     #[must_use]
     pub fn parameters(&self) -> &[TypeExpr] {
         match &self.0 {
-            TypeExpr::Function(parameters, _) => parameters,
+            TypeExpr::Function { parameters, .. } => parameters,
             _ => unreachable!("FunctionType invariant violated"),
         }
     }
@@ -447,7 +463,7 @@ impl FunctionType {
     #[must_use]
     pub fn return_type(&self) -> &TypeExpr {
         match &self.0 {
-            TypeExpr::Function(_, return_type) => return_type.as_ref(),
+            TypeExpr::Function { return_type, .. } => return_type.as_ref(),
             _ => unreachable!("FunctionType invariant violated"),
         }
     }
@@ -482,9 +498,7 @@ impl FunctionType {
     /// not perform inference.
     #[must_use]
     pub fn parameters_require_inference(&self) -> bool {
-        self.parameters()
-            .iter()
-            .any(TypeExpr::requires_inference)
+        self.parameters().iter().any(TypeExpr::requires_inference)
     }
 
     /// Returns whether the return type requires inference.
@@ -504,6 +518,10 @@ impl FunctionType {
     }
 
     /// Performs canonical structural validation using the default policy.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
     pub fn validate(&self) -> Result<(), TypeExprError> {
         self.0.validate()
     }
@@ -512,10 +530,11 @@ impl FunctionType {
     ///
     /// The policy may impose resource limits for compiler safety, but those
     /// limits do not become language-level function-arity limits.
-    pub fn validate_with_policy(
-        &self,
-        policy: &TypeValidationPolicy,
-    ) -> Result<(), TypeExprError> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`TypeExprError`] when the type expression fails canonical validation.
+    pub fn validate_with_policy(&self, policy: &TypeValidationPolicy) -> Result<(), TypeExprError> {
         self.0.validate_with_policy(policy)
     }
 
@@ -532,7 +551,7 @@ impl FunctionType {
     ///
     /// For every valid `FunctionType`, this is `"function"`.
     #[must_use]
-    pub fn variant_name(&self) -> &'static str {
+    pub const fn variant_name(&self) -> &'static str {
         self.0.variant_name()
     }
 
@@ -638,10 +657,7 @@ mod tests {
 
     #[test]
     fn constructs_parameterless_function() {
-        let function = FunctionType::new(
-            Vec::new(),
-            TypeExpr::name("Unit"),
-        );
+        let function = FunctionType::new(Vec::new(), TypeExpr::name("Unit"));
 
         assert!(function.is_parameterless());
         assert_eq!(function.parameter_count(), 0);
@@ -651,33 +667,23 @@ mod tests {
     #[test]
     fn constructs_function_with_parameters() {
         let function = FunctionType::new(
-            vec![
-                TypeExpr::name("Input"),
-                TypeExpr::name("Context"),
-            ],
+            vec![TypeExpr::name("Input"), TypeExpr::name("Context")],
             TypeExpr::name("Output"),
         );
 
         assert_eq!(function.parameter_count(), 2);
         assert_eq!(
             function.parameters(),
-            &[
-                TypeExpr::name("Input"),
-                TypeExpr::name("Context"),
-            ]
+            &[TypeExpr::name("Input"), TypeExpr::name("Context"),]
         );
         assert_eq!(function.return_type(), &TypeExpr::name("Output"));
     }
 
     #[test]
     fn preserves_canonical_type_expr() {
-        let canonical = TypeExpr::function(
-            vec![TypeExpr::name("Input")],
-            TypeExpr::name("Output"),
-        );
+        let canonical = TypeExpr::function(vec![TypeExpr::name("Input")], TypeExpr::name("Output"));
 
-        let function =
-            FunctionType::try_from_type_expr(canonical.clone()).unwrap();
+        let function = FunctionType::try_from_type_expr(canonical.clone()).unwrap();
 
         assert_eq!(function.as_type_expr(), &canonical);
         assert_eq!(function.to_type_expr(), canonical);
@@ -685,38 +691,24 @@ mod tests {
 
     #[test]
     fn converts_back_to_type_expr() {
-        let function = FunctionType::new(
-            vec![TypeExpr::name("Input")],
-            TypeExpr::name("Output"),
-        );
+        let function = FunctionType::new(vec![TypeExpr::name("Input")], TypeExpr::name("Output"));
 
         let canonical: TypeExpr = function.into();
 
-        assert!(matches!(
-            canonical,
-            TypeExpr::Function(_, _)
-        ));
+        assert!(matches!(canonical, TypeExpr::Function { .. }));
     }
 
     #[test]
     fn rejects_non_function_type() {
-        let error =
-            FunctionType::try_from_type_expr(TypeExpr::name("NotFunction"))
-                .unwrap_err();
+        let error = FunctionType::try_from_type_expr(TypeExpr::name("NotFunction")).unwrap_err();
 
-        assert!(matches!(
-            error,
-            FunctionTypeError::NotFunction { .. }
-        ));
+        assert!(matches!(error, FunctionTypeError::NotFunction { .. }));
     }
 
     #[test]
     fn validates_function_type() {
         let function = FunctionType::new(
-            vec![
-                TypeExpr::name("A"),
-                TypeExpr::name("B"),
-            ],
+            vec![TypeExpr::name("A"), TypeExpr::name("B")],
             TypeExpr::name("Result"),
         );
 
@@ -725,10 +717,7 @@ mod tests {
 
     #[test]
     fn validates_with_explicit_policy() {
-        let function = FunctionType::new(
-            vec![TypeExpr::name("Input")],
-            TypeExpr::name("Output"),
-        );
+        let function = FunctionType::new(vec![TypeExpr::name("Input")], TypeExpr::name("Output"));
 
         let policy = TypeValidationPolicy::default();
 
@@ -738,38 +727,23 @@ mod tests {
     #[test]
     fn source_formatting_is_delegated_to_type_expr() {
         let function = FunctionType::new(
-            vec![
-                TypeExpr::name("A"),
-                TypeExpr::name("B"),
-            ],
+            vec![TypeExpr::name("A"), TypeExpr::name("B")],
             TypeExpr::name("C"),
         );
 
-        assert_eq!(
-            function.to_source_string(),
-            "fn(A, B) -> C"
-        );
+        assert_eq!(function.to_source_string(), "fn(A, B) -> C");
     }
 
     #[test]
     fn display_matches_source_formatting() {
-        let function = FunctionType::new(
-            vec![TypeExpr::name("Input")],
-            TypeExpr::name("Output"),
-        );
+        let function = FunctionType::new(vec![TypeExpr::name("Input")], TypeExpr::name("Output"));
 
-        assert_eq!(
-            function.to_string(),
-            function.to_source_string()
-        );
+        assert_eq!(function.to_string(), function.to_source_string());
     }
 
     #[test]
     fn detects_parameter_inference_requirement() {
-        let function = FunctionType::new(
-            vec![TypeExpr::infer()],
-            TypeExpr::name("Output"),
-        );
+        let function = FunctionType::new(vec![TypeExpr::infer()], TypeExpr::name("Output"));
 
         assert!(function.parameters_require_inference());
         assert!(function.requires_inference());
@@ -777,10 +751,7 @@ mod tests {
 
     #[test]
     fn detects_return_type_inference_requirement() {
-        let function = FunctionType::new(
-            vec![TypeExpr::name("Input")],
-            TypeExpr::infer(),
-        );
+        let function = FunctionType::new(vec![TypeExpr::name("Input")], TypeExpr::infer());
 
         assert!(function.return_type_requires_inference());
         assert!(function.requires_inference());
@@ -788,21 +759,12 @@ mod tests {
 
     #[test]
     fn detects_nested_function_types() {
-        let inner = TypeExpr::function(
-            vec![TypeExpr::name("A")],
-            TypeExpr::name("B"),
-        );
+        let inner = TypeExpr::function(vec![TypeExpr::name("A")], TypeExpr::name("B"));
 
-        let outer = FunctionType::new(
-            vec![inner],
-            TypeExpr::name("C"),
-        );
+        let outer = FunctionType::new(vec![inner], TypeExpr::name("C"));
 
         assert_eq!(outer.parameter_count(), 1);
-        assert!(matches!(
-            outer.parameters()[0],
-            TypeExpr::Function(_, _)
-        ));
+        assert!(matches!(outer.parameters()[0], TypeExpr::Function { .. }));
     }
 
     #[test]
@@ -812,15 +774,9 @@ mod tests {
             TypeExpr::name("InnerOutput"),
         );
 
-        let function = FunctionType::new(
-            vec![TypeExpr::name("OuterInput")],
-            return_type,
-        );
+        let function = FunctionType::new(vec![TypeExpr::name("OuterInput")], return_type);
 
-        assert!(matches!(
-            function.return_type(),
-            TypeExpr::Function(_, _)
-        ));
+        assert!(matches!(function.return_type(), TypeExpr::Function { .. }));
     }
 
     #[test]
@@ -843,29 +799,19 @@ mod tests {
             vec![TypeExpr::name("Input")],
             TypeExpr::generic(
                 TypeExpr::name("Result"),
-                vec![
-                    TypeExpr::name("Output"),
-                    TypeExpr::name("Error"),
-                ],
+                vec![TypeExpr::name("Output"), TypeExpr::name("Error")],
             ),
         );
 
-        assert!(matches!(
-            function.return_type(),
-            TypeExpr::Generic { .. }
-        ));
+        assert!(matches!(function.return_type(), TypeExpr::Generic { .. }));
     }
 
     #[test]
     fn supports_nested_function_types_without_fixed_machine_limits() {
-        let mut current =
-            TypeExpr::name("Base");
+        let mut current = TypeExpr::name("Base");
 
         for _ in 0..256 {
-            current = TypeExpr::function(
-                vec![current],
-                TypeExpr::name("Next"),
-            );
+            current = TypeExpr::function(vec![current], TypeExpr::name("Next"));
         }
 
         let function = FunctionType::try_from_type_expr(current)
@@ -877,15 +823,10 @@ mod tests {
     #[test]
     fn supports_large_parameter_lists_without_ast_level_fixed_limits() {
         let parameters = (0..4096)
-            .map(|index| {
-                TypeExpr::name(format!("Parameter{index}"))
-            })
+            .map(|index| TypeExpr::name(format!("Parameter{index}")))
             .collect::<Vec<_>>();
 
-        let function = FunctionType::new(
-            parameters,
-            TypeExpr::name("Output"),
-        );
+        let function = FunctionType::new(parameters, TypeExpr::name("Output"));
 
         assert_eq!(function.parameter_count(), 4096);
     }
@@ -907,22 +848,13 @@ mod tests {
             .map(TypeExpr::to_source_string)
             .collect::<Vec<_>>();
 
-        assert_eq!(
-            names,
-            vec![
-                "First",
-                "Second",
-                "Third",
-            ]
-        );
+        assert_eq!(names, vec!["First", "Second", "Third",]);
     }
 
     #[test]
     fn supports_quantum_resource_as_an_ordinary_type() {
         let function = FunctionType::new(
-            vec![
-                TypeExpr::quantum(TypeExpr::name("Q")),
-            ],
+            vec![TypeExpr::quantum(TypeExpr::name("Q"))],
             TypeExpr::name("Measurement"),
         );
 
@@ -936,28 +868,19 @@ mod tests {
     #[test]
     fn remains_domain_neutral() {
         let function = FunctionType::new(
-            vec![
-                TypeExpr::name("Resource"),
-                TypeExpr::name("Parameter"),
-            ],
+            vec![TypeExpr::name("Resource"), TypeExpr::name("Parameter")],
             TypeExpr::name("Result"),
         );
 
         // FunctionType contains no backend, topology, vendor, or hardware
         // information. Its role is solely source-level type structure.
         assert_eq!(function.parameter_count(), 2);
-        assert_eq!(
-            function.return_type().to_source_string(),
-            "Result"
-        );
+        assert_eq!(function.return_type().to_source_string(), "Result");
     }
 
     #[test]
     fn variant_name_is_canonical() {
-        let function = FunctionType::new(
-            vec![],
-            TypeExpr::name("Unit"),
-        );
+        let function = FunctionType::new(vec![], TypeExpr::name("Unit"));
 
         assert_eq!(function.variant_name(), "function");
         assert!(function.is_function());
@@ -965,9 +888,7 @@ mod tests {
 
     #[test]
     fn error_has_stable_display() {
-        let error =
-            FunctionType::try_from_type_expr(TypeExpr::name("Int"))
-                .unwrap_err();
+        let error = FunctionType::try_from_type_expr(TypeExpr::name("Int")).unwrap_err();
 
         assert_eq!(
             error.to_string(),

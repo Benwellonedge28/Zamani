@@ -11,7 +11,7 @@
 //! Zamani source
 //!      │
 //!      ▼
-//! quantum::ir::QuantumCircuit
+//! quantum::ir::GateCircuit
 //!      │
 //!      ▼
 //! optimization::fault_tolerant::t_depth
@@ -302,7 +302,7 @@
 //!
 //! Uses only the canonical:
 //!
-//! - `QuantumCircuit`;
+//! - `GateCircuit`;
 //! - `Gate`;
 //! - `GateKind`;
 //! - `QubitId`.
@@ -460,36 +460,22 @@
 use std::collections::HashMap;
 use std::fmt;
 
-use crate::quantum::ir::{
-    Gate,
-    GateKind,
-    QubitId,
-    QuantumCircuit,
-};
+use crate::quantum::ir::{Gate, GateKind, QubitId};
+
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    OptimizationStage,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, OptimizationStage, PassIdentifier};
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassExecutionResult,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassExecutionResult, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 /// Stable registry/planner identifier.
 pub const PASS_ID: &str = "fault_tolerant.t_depth";
 
 /// Stable human-readable pass name.
-pub const PASS_NAME: &str =
-    "Fault-Tolerant T-Depth Analysis";
+pub const PASS_NAME: &str = "Fault-Tolerant T-Depth Analysis";
 
 /// Stable analysis schema version used by provenance/reproducibility.
 pub const PASS_SCHEMA_VERSION: u32 = 1;
@@ -517,17 +503,14 @@ pub struct TLayerInfo {
 }
 
 impl TLayerInfo {
-    fn new(layer: TLayer) -> Self {
+    const fn new(layer: TLayer) -> Self {
         Self {
             layer,
             operations: Vec::new(),
         }
     }
 
-    fn push(
-        &mut self,
-        operation: OperationIndex,
-    ) {
+    fn push(&mut self, operation: OperationIndex) {
         self.operations.push(operation);
     }
 
@@ -545,7 +528,7 @@ impl TLayerInfo {
 
     /// Returns the number of T/Tdg operations in this layer.
     #[must_use]
-    pub fn width(&self) -> usize {
+    pub const fn width(&self) -> usize {
         self.operations.len()
     }
 }
@@ -554,7 +537,7 @@ impl TLayerInfo {
 ///
 /// `None` means the operation is not a T/Tdg operation. This vector is in
 /// canonical circuit order and is therefore safe to correlate directly with
-/// `QuantumCircuit::operations()`.
+/// `GateCircuit::operations()`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct OperationTLayer {
     operation: OperationIndex,
@@ -562,14 +545,8 @@ pub struct OperationTLayer {
 }
 
 impl OperationTLayer {
-    fn new(
-        operation: OperationIndex,
-        layer: Option<TLayer>,
-    ) -> Self {
-        Self {
-            operation,
-            layer,
-        }
+    const fn new(operation: OperationIndex, layer: Option<TLayer>) -> Self {
+        Self { operation, layer }
     }
 
     /// Returns the operation index.
@@ -600,7 +577,7 @@ pub struct TDepthAnalysis {
 }
 
 impl TDepthAnalysis {
-    fn empty() -> Self {
+    const fn empty() -> Self {
         Self {
             depth: 0,
             t_count: 0,
@@ -673,31 +650,28 @@ pub struct TDepthPass {
 impl TDepthPass {
     /// Constructs the production T-depth analysis pass.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn new() -> Self {
         let identifier = PassIdentifier::new(PASS_ID)
-            .expect(
-                "fault_tolerant.t_depth is a valid static identifier",
-            );
+            .expect("fault_tolerant.t_depth is a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Analysis,
-        )
-        .expect(
-            "T-depth analysis metadata must be valid",
-        )
-        .with_description(
-            "Exact logical T-depth analysis over canonical Quantum IR dependencies.",
-        )
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::Linear)
-        .with_capability(PassCapability::AnalysisOnly)
-        .with_semantic_preservation(true)
-        .supports_empty_circuit(true)
-        .supports_single_operation(true)
-        .supports_large_circuits(true)
-        .fixed_point_safe(true);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Analysis)
+            .expect("T-depth analysis metadata must be valid")
+            .with_description(
+                "Exact logical T-depth analysis over canonical Quantum IR dependencies.",
+            )
+            .expect("static pass description is not empty")
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::Linear)
+            .with_capability(PassCapability::AnalysisOnly)
+            .with_semantic_preservation(true)
+            .with_supports_empty_circuit(true)
+            .with_supports_single_operation(true)
+            .with_supports_large_circuits(true)
+            .with_fixed_point_safe(true);
 
         Self { metadata }
     }
@@ -705,26 +679,31 @@ impl TDepthPass {
     /// Computes a complete T-depth report without changing the circuit.
     ///
     /// This API retains per-layer and per-operation information.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `check_cancelled` fails.
+    #[allow(
+        clippy::too_many_lines,
+        reason = "one sequential algorithm; splitting it would scatter the steps"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn analyze(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> TDepthResult<TDepthAnalysis> {
         context
             .check_cancelled()
-            .map_err(|error| {
-                cancelled_error(
-                    "T-depth analysis cannot start",
-                    error,
-                )
-            })?;
+            .map_err(|error| cancelled_error("T-depth analysis cannot start", error))?;
 
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "T-depth analysis received invalid Quantum IR: {error}"
-                ),
+                format!("T-depth analysis received invalid Quantum IR: {error}"),
             )
         })?;
 
@@ -734,125 +713,90 @@ impl TDepthPass {
             return Ok(TDepthAnalysis::empty());
         }
 
-        let mut frontier: HashMap<QubitId, TLayer> =
-            HashMap::new();
+        let mut frontier: HashMap<QubitId, TLayer> = HashMap::new();
 
         let mut layers: Vec<TLayerInfo> = Vec::new();
 
-        let mut operation_layers: Vec<OperationTLayer> =
-            Vec::with_capacity(operations.len());
+        let mut operation_layers: Vec<OperationTLayer> = Vec::with_capacity(operations.len());
 
         let mut depth: TLayer = 0;
         let mut t_count: u128 = 0;
         let mut maximum_layer_width: u128 = 0;
 
-        for (operation_index, gate) in
-            operations.iter().enumerate()
-        {
-            if operation_index & 0x3ff == 0 {
+        for (operation_index, gate) in operations.iter().enumerate() {
+            if operation_index.trailing_zeros() >= 10 {
                 context
                     .check_cancelled()
-                    .map_err(|error| {
-                        cancelled_error(
-                            "T-depth analysis was cancelled",
-                            error,
-                        )
-                    })?;
+                    .map_err(|error| cancelled_error("T-depth analysis was cancelled", error))?;
             }
 
             let qubits = gate.qubits();
 
             if qubits.is_empty() {
-                return Err(
-                    OptimizationError::invalid_input(
-                        OptimizationStage::FaultTolerantOptimization,
-                        format!(
-                            "operation {operation_index} has no logical qubit operands"
-                        ),
-                    ),
-                );
+                return Err(OptimizationError::invalid_input(
+                    OptimizationStage::FaultTolerantOptimization,
+                    format!("operation {operation_index} has no logical qubit operands"),
+                ));
             }
 
             let mut dependency_frontier: TLayer = 0;
 
             for &qubit in qubits {
-                let value =
-                    frontier.get(&qubit).copied().unwrap_or(0);
+                let value = frontier.get(&qubit).copied().unwrap_or(0);
 
-                dependency_frontier =
-                    dependency_frontier.max(value);
+                dependency_frontier = dependency_frontier.max(value);
             }
 
             if is_t_family_gate(gate) {
-                let layer =
-                    dependency_frontier
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            OptimizationError::internal(
-                                OptimizationStage::FaultTolerantOptimization,
-                                "T-depth layer counter overflow",
-                            )
-                        })?;
+                let layer = dependency_frontier.checked_add(1).ok_or_else(|| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "T-depth layer counter overflow",
+                    )
+                })?;
 
                 depth = depth.max(layer);
 
-                t_count =
-                    t_count.checked_add(1).ok_or_else(|| {
-                        OptimizationError::internal(
-                            OptimizationStage::FaultTolerantOptimization,
-                            "T-gate count overflow",
-                        )
-                    })?;
+                t_count = t_count.checked_add(1).ok_or_else(|| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "T-gate count overflow",
+                    )
+                })?;
 
-                let layer_index =
-                    layer.checked_sub(1).ok_or_else(|| {
-                        OptimizationError::internal(
-                            OptimizationStage::FaultTolerantOptimization,
-                            "invalid one-based T-depth layer",
-                        )
-                    })?;
+                let layer_index = layer.checked_sub(1).ok_or_else(|| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "invalid one-based T-depth layer",
+                    )
+                })?;
 
                 if layer_index == layers.len() {
                     layers.push(TLayerInfo::new(layer));
                 } else if layer_index > layers.len() {
-                    return Err(
-                        OptimizationError::internal(
-                            OptimizationStage::FaultTolerantOptimization,
-                            "T-depth layer sequence became non-contiguous",
-                        ),
-                    );
+                    return Err(OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "T-depth layer sequence became non-contiguous",
+                    ));
                 }
 
-                layers[layer_index]
-                    .push(operation_index);
+                layers[layer_index].push(operation_index);
 
-                let width =
-                    u128::try_from(
-                        layers[layer_index].width(),
+                let width = u128::try_from(layers[layer_index].width()).map_err(|_| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "T-layer width cannot be represented by optimizer counters",
                     )
-                    .map_err(|_| {
-                        OptimizationError::internal(
-                            OptimizationStage::FaultTolerantOptimization,
-                            "T-layer width cannot be represented by optimizer counters",
-                        )
-                    })?;
+                })?;
 
-                maximum_layer_width =
-                    maximum_layer_width.max(width);
+                maximum_layer_width = maximum_layer_width.max(width);
 
                 for &qubit in qubits {
                     frontier.insert(qubit, layer);
                 }
 
-                operation_layers.push(
-                    OperationTLayer::new(
-                        operation_index,
-                        Some(layer),
-                    ),
-                );
-            } else if gate.is_reset()
-                || gate.is_measurement()
-            {
+                operation_layers.push(OperationTLayer::new(operation_index, Some(layer)));
+            } else if gate.is_reset() || gate.is_measurement() {
                 // Reset and measurement establish a new quantum-state
                 // boundary. The previous T frontier must not leak through
                 // that boundary.
@@ -864,41 +808,25 @@ impl TDepthPass {
                     frontier.insert(qubit, 0);
                 }
 
-                operation_layers.push(
-                    OperationTLayer::new(
-                        operation_index,
-                        None,
-                    ),
-                );
+                operation_layers.push(OperationTLayer::new(operation_index, None));
             } else {
                 // Non-T operations do not consume a T layer, but a
                 // multi-qubit operation synchronizes the dependency
                 // frontiers of all qubits it touches.
                 for &qubit in qubits {
-                    frontier.insert(
-                        qubit,
-                        dependency_frontier,
-                    );
+                    frontier.insert(qubit, dependency_frontier);
                 }
 
-                operation_layers.push(
-                    OperationTLayer::new(
-                        operation_index,
-                        None,
-                    ),
-                );
+                operation_layers.push(OperationTLayer::new(operation_index, None));
             }
         }
 
-        let layer_count =
-            u128::try_from(layers.len()).map_err(
-                |_| {
-                    OptimizationError::internal(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "T-layer count cannot be represented by optimizer counters",
-                    )
-                },
-            )?;
+        let layer_count = u128::try_from(layers.len()).map_err(|_| {
+            OptimizationError::internal(
+                OptimizationStage::FaultTolerantOptimization,
+                "T-layer count cannot be represented by optimizer counters",
+            )
+        })?;
 
         Ok(TDepthAnalysis {
             depth,
@@ -916,101 +844,76 @@ impl TDepthPass {
     /// not need explicit layer membership or per-operation assignments.
     ///
     /// Memory is O(K), rather than O(K + T).
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when `check_cancelled` fails.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn depth(
         &self,
-        circuit: &QuantumCircuit,
+        circuit: &GateCircuit,
         context: &mut OptimizationContext,
     ) -> TDepthResult<TLayer> {
         context
             .check_cancelled()
-            .map_err(|error| {
-                cancelled_error(
-                    "T-depth calculation cannot start",
-                    error,
-                )
-            })?;
+            .map_err(|error| cancelled_error("T-depth calculation cannot start", error))?;
 
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 OptimizationStage::InputValidation,
-                format!(
-                    "T-depth calculation received invalid Quantum IR: {error}"
-                ),
+                format!("T-depth calculation received invalid Quantum IR: {error}"),
             )
         })?;
 
-        let mut frontier: HashMap<QubitId, TLayer> =
-            HashMap::new();
+        let mut frontier: HashMap<QubitId, TLayer> = HashMap::new();
 
         let mut depth: TLayer = 0;
 
-        for (operation_index, gate) in
-            circuit.operations().iter().enumerate()
-        {
-            if operation_index & 0x3ff == 0 {
+        for (operation_index, gate) in circuit.operations().iter().enumerate() {
+            if operation_index.trailing_zeros() >= 10 {
                 context
                     .check_cancelled()
-                    .map_err(|error| {
-                        cancelled_error(
-                            "T-depth calculation was cancelled",
-                            error,
-                        )
-                    })?;
+                    .map_err(|error| cancelled_error("T-depth calculation was cancelled", error))?;
             }
 
             let qubits = gate.qubits();
 
             if qubits.is_empty() {
-                return Err(
-                    OptimizationError::invalid_input(
-                        OptimizationStage::FaultTolerantOptimization,
-                        format!(
-                            "operation {operation_index} has no logical qubit operands"
-                        ),
-                    ),
-                );
+                return Err(OptimizationError::invalid_input(
+                    OptimizationStage::FaultTolerantOptimization,
+                    format!("operation {operation_index} has no logical qubit operands"),
+                ));
             }
 
-            let dependency_frontier =
-                qubits
-                    .iter()
-                    .map(|qubit| {
-                        frontier
-                            .get(qubit)
-                            .copied()
-                            .unwrap_or(0)
-                    })
-                    .max()
-                    .unwrap_or(0);
+            let dependency_frontier = qubits
+                .iter()
+                .map(|qubit| frontier.get(qubit).copied().unwrap_or(0))
+                .max()
+                .unwrap_or(0);
 
             if is_t_family_gate(gate) {
-                let layer =
-                    dependency_frontier
-                        .checked_add(1)
-                        .ok_or_else(|| {
-                            OptimizationError::internal(
-                                OptimizationStage::FaultTolerantOptimization,
-                                "T-depth layer counter overflow",
-                            )
-                        })?;
+                let layer = dependency_frontier.checked_add(1).ok_or_else(|| {
+                    OptimizationError::internal(
+                        OptimizationStage::FaultTolerantOptimization,
+                        "T-depth layer counter overflow",
+                    )
+                })?;
 
                 depth = depth.max(layer);
 
                 for &qubit in qubits {
                     frontier.insert(qubit, layer);
                 }
-            } else if gate.is_reset()
-                || gate.is_measurement()
-            {
+            } else if gate.is_reset() || gate.is_measurement() {
                 for &qubit in qubits {
                     frontier.insert(qubit, 0);
                 }
             } else {
                 for &qubit in qubits {
-                    frontier.insert(
-                        qubit,
-                        dependency_frontier,
-                    );
+                    frontier.insert(qubit, dependency_frontier);
                 }
             }
         }
@@ -1026,7 +929,7 @@ impl TDepthPass {
 
     /// Returns the stable pass identifier.
     #[must_use]
-    pub fn pass_id() -> &'static str {
+    pub const fn pass_id() -> &'static str {
         PASS_ID
     }
 
@@ -1042,8 +945,16 @@ impl TDepthPass {
 ///
 /// This free function is the preferred integration point for other optimizer
 /// modules that do not need to retain a `TDepthPass` instance.
+///
+/// # Errors
+///
+/// Returns an [`OptimizationError`] when the analysis input is invalid.
+#[allow(
+    clippy::result_large_err,
+    reason = "the error carries full diagnostic context and is only built on the failure path"
+)]
 pub fn analyze_t_depth(
-    circuit: &QuantumCircuit,
+    circuit: &GateCircuit,
     context: &mut OptimizationContext,
 ) -> TDepthResult<TDepthAnalysis> {
     TDepthPass::new().analyze(circuit, context)
@@ -1062,44 +973,32 @@ impl OptimizationPass for TDepthPass {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> PassExecutionResult {
-        let operations =
-            u64::try_from(circuit.len()).map_err(
-                |_| {
-                    OptimizationError::internal(
-                        OptimizationStage::FaultTolerantOptimization,
-                        "operation count cannot be represented by optimizer counters",
-                    )
-                },
-            )?;
+        let operations = u64::try_from(circuit.len()).map_err(|_| {
+            OptimizationError::internal(
+                OptimizationStage::FaultTolerantOptimization,
+                "operation count cannot be represented by optimizer counters",
+            )
+        })?;
 
-        let _report =
-            self.analyze(circuit, context)?;
+        let _report = self.analyze(circuit, context)?;
 
         // Analysis-only by design. No circuit mutation occurs.
-        Ok(PassOutcome::unchanged(
-            operations,
-            operations,
-        ))
+        Ok(PassOutcome::unchanged(operations, operations))
     }
 }
 
 /// Returns whether a gate is exactly a parameter-free T/Tdg operation.
 #[must_use]
 fn is_t_family_gate(gate: &Gate) -> bool {
-    matches!(
-        gate.kind(),
-        GateKind::T | GateKind::Tdg
-    ) && gate.parameters().is_empty()
+    matches!(gate.kind(), GateKind::T | GateKind::Tdg)
+        && gate.parameters().is_empty()
         && gate.qubits().len() == 1
 }
 
-fn cancelled_error(
-    prefix: &str,
-    error: impl fmt::Display,
-) -> OptimizationError {
+fn cancelled_error(prefix: &str, error: impl fmt::Display) -> OptimizationError {
     OptimizationError::internal(
         OptimizationStage::FaultTolerantOptimization,
         format!("{prefix}: {error}"),
@@ -1112,27 +1011,15 @@ mod tests {
 
     use crate::quantum::ir::Gate;
     use crate::quantum::ir::QubitId;
-    use crate::quantum::ir::QuantumCircuit;
     use crate::quantum::optimization::config::OptimizationConfig;
     use crate::quantum::optimization::context::OptimizationContext;
+    use crate::quantum::optimization::gate_circuit::GateCircuit;
     use crate::quantum::optimization::limits::OptimizationLimits;
 
-    fn gate(
-        kind: GateKind,
-        qubits: &[usize],
-    ) -> Gate {
+    fn gate(kind: GateKind, qubits: &[usize]) -> Gate {
         Gate::new(
             kind,
-            qubits
-                .iter()
-                .copied()
-                .map(|index| {
-                    QubitId::new(index)
-                        .expect(
-                            "test qubit identifier must be valid",
-                        )
-                })
-                .collect(),
+            qubits.iter().copied().map(QubitId::new).collect(),
             Vec::new(),
             None,
             None,
@@ -1140,22 +1027,11 @@ mod tests {
         .expect("test gate must be valid")
     }
 
-    fn circuit(
-        gates: Vec<Gate>,
-        qubits: usize,
-    ) -> QuantumCircuit {
-        let mut circuit =
-            QuantumCircuit::new(qubits, 8)
-                .expect(
-                    "test circuit must be constructible",
-                );
+    fn circuit(gates: Vec<Gate>, qubits: usize) -> GateCircuit {
+        let mut circuit = GateCircuit::new(qubits, 8).expect("test circuit must be constructible");
 
         for gate in gates {
-            circuit
-                .push(gate)
-                .expect(
-                    "test gate must be insertable",
-                );
+            circuit.push(gate).expect("test gate must be insertable");
         }
 
         circuit
@@ -1166,122 +1042,60 @@ mod tests {
             OptimizationConfig::default(),
             OptimizationLimits::production(),
         )
-        .expect(
-            "production optimization context should construct",
-        )
+        .expect("production optimization context should construct")
     }
 
     #[test]
     fn metadata_has_stable_identifier() {
         let pass = TDepthPass::new();
 
-        assert_eq!(
-            pass.metadata().id().as_str(),
-            PASS_ID
-        );
+        assert_eq!(pass.metadata().id().as_str(), PASS_ID);
     }
 
     #[test]
     fn empty_circuit_has_zero_t_depth() {
-        let circuit =
-            circuit(Vec::new(), 0);
+        let circuit = circuit(Vec::new(), 0);
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        assert_eq!(
-            pass.depth(
-                &circuit,
-                &mut context
-            )
-            .unwrap(),
-            0
-        );
+        assert_eq!(pass.depth(&circuit, &mut context).unwrap(), 0);
     }
 
     #[test]
     fn independent_t_gates_share_one_layer() {
-        let circuit = circuit(
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::T, &[1]),
-            ],
-            2,
-        );
+        let circuit = circuit(vec![gate(GateKind::T, &[0]), gate(GateKind::T, &[1])], 2);
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        let report = pass
-            .analyze(
-                &circuit,
-                &mut context,
-            )
-            .unwrap();
+        let report = pass.analyze(&circuit, &mut context).unwrap();
 
-        assert_eq!(
-            report.depth(),
-            1
-        );
+        assert_eq!(report.depth(), 1);
 
-        assert_eq!(
-            report.t_count(),
-            2
-        );
+        assert_eq!(report.t_count(), 2);
 
-        assert_eq!(
-            report.maximum_layer_width(),
-            2
-        );
+        assert_eq!(report.maximum_layer_width(), 2);
 
-        assert_eq!(
-            report.layers()[0]
-                .operations(),
-            &[0, 1]
-        );
+        assert_eq!(report.layers()[0].operations(), &[0, 1]);
     }
 
     #[test]
     fn same_qubit_t_gates_have_serial_t_depth() {
-        let circuit = circuit(
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::T, &[0]),
-            ],
-            1,
-        );
+        let circuit = circuit(vec![gate(GateKind::T, &[0]), gate(GateKind::T, &[0])], 1);
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        let report = pass
-            .analyze(
-                &circuit,
-                &mut context,
-            )
-            .unwrap();
+        let report = pass.analyze(&circuit, &mut context).unwrap();
 
-        assert_eq!(
-            report.depth(),
-            2
-        );
+        assert_eq!(report.depth(), 2);
 
-        assert_eq!(
-            report.t_count(),
-            2
-        );
+        assert_eq!(report.t_count(), 2);
 
-        assert_eq!(
-            report.layers()[0]
-                .operations(),
-            &[0]
-        );
+        assert_eq!(report.layers()[0].operations(), &[0]);
 
-        assert_eq!(
-            report.layers()[1]
-                .operations(),
-            &[1]
-        );
+        assert_eq!(report.layers()[1].operations(), &[1]);
     }
 
     #[test]
@@ -1298,14 +1112,7 @@ mod tests {
         let pass = TDepthPass::new();
         let mut context = context();
 
-        assert_eq!(
-            pass.depth(
-                &circuit,
-                &mut context
-            )
-            .unwrap(),
-            2
-        );
+        assert_eq!(pass.depth(&circuit, &mut context).unwrap(), 2);
     }
 
     #[test]
@@ -1323,22 +1130,11 @@ mod tests {
         let pass = TDepthPass::new();
         let mut context = context();
 
-        let report = pass
-            .analyze(
-                &circuit,
-                &mut context,
-            )
-            .unwrap();
+        let report = pass.analyze(&circuit, &mut context).unwrap();
 
-        assert_eq!(
-            report.depth(),
-            1
-        );
+        assert_eq!(report.depth(), 1);
 
-        assert_eq!(
-            report.t_count(),
-            2
-        );
+        assert_eq!(report.t_count(), 2);
     }
 
     #[test]
@@ -1346,10 +1142,7 @@ mod tests {
         let circuit = circuit(
             vec![
                 gate(GateKind::T, &[0]),
-                gate(
-                    GateKind::Barrier,
-                    &[0, 1],
-                ),
+                gate(GateKind::Barrier, &[0, 1]),
                 gate(GateKind::T, &[1]),
             ],
             2,
@@ -1358,14 +1151,7 @@ mod tests {
         let pass = TDepthPass::new();
         let mut context = context();
 
-        assert_eq!(
-            pass.depth(
-                &circuit,
-                &mut context
-            )
-            .unwrap(),
-            2
-        );
+        assert_eq!(pass.depth(&circuit, &mut context).unwrap(), 2);
     }
 
     #[test]
@@ -1382,98 +1168,46 @@ mod tests {
         let pass = TDepthPass::new();
         let mut context = context();
 
-        assert_eq!(
-            pass.depth(
-                &circuit,
-                &mut context
-            )
-            .unwrap(),
-            1
-        );
+        assert_eq!(pass.depth(&circuit, &mut context).unwrap(), 1);
     }
 
     #[test]
     fn t_and_tdg_are_both_t_family_operations() {
-        let circuit = circuit(
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::Tdg, &[1]),
-            ],
-            2,
-        );
+        let circuit = circuit(vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[1])], 2);
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        let report = pass
-            .analyze(
-                &circuit,
-                &mut context,
-            )
-            .unwrap();
+        let report = pass.analyze(&circuit, &mut context).unwrap();
 
-        assert_eq!(
-            report.depth(),
-            1
-        );
+        assert_eq!(report.depth(), 1);
 
-        assert_eq!(
-            report.t_count(),
-            2
-        );
+        assert_eq!(report.t_count(), 2);
     }
 
     #[test]
     fn t_power_pair_is_still_two_layers_before_rewriting() {
-        let circuit = circuit(
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::Tdg, &[0]),
-            ],
-            1,
-        );
+        let circuit = circuit(vec![gate(GateKind::T, &[0]), gate(GateKind::Tdg, &[0])], 1);
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        assert_eq!(
-            pass.depth(
-                &circuit,
-                &mut context
-            )
-            .unwrap(),
-            2
-        );
+        assert_eq!(pass.depth(&circuit, &mut context).unwrap(), 2);
     }
 
     #[test]
     fn run_is_analysis_only() {
-        let original = circuit(
-            vec![
-                gate(GateKind::T, &[0]),
-                gate(GateKind::T, &[1]),
-            ],
-            2,
-        );
+        let original = circuit(vec![gate(GateKind::T, &[0]), gate(GateKind::T, &[1])], 2);
 
-        let mut circuit =
-            original.clone();
+        let mut circuit = original.clone();
 
         let pass = TDepthPass::new();
         let mut context = context();
 
-        let outcome = pass
-            .run(
-                &mut circuit,
-                &mut context,
-            )
-            .unwrap();
+        let outcome = pass.run(&mut circuit, &mut context).unwrap();
 
         assert!(!outcome.changed());
 
-        assert_eq!(
-            circuit.operations(),
-            original.operations()
-        );
+        assert_eq!(circuit.operations(), original.operations());
     }
 }

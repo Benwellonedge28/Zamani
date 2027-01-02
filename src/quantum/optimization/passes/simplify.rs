@@ -6,7 +6,7 @@
 //! # Architectural position
 //!
 //! ```text
-//!                    crate::quantum::ir::QuantumCircuit
+//!                    GateCircuit
 //!                                  │
 //!                                  ▼
 //!                 optimization::passes::simplify
@@ -73,7 +73,7 @@
 //!
 //! The authoritative representation remains:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! # Simplification contract
 //!
@@ -265,7 +265,7 @@
 //!
 //! Input and output are always:
 //!
-//! `crate::quantum::ir::QuantumCircuit`
+//! `GateCircuit`
 //!
 //! No optimization-local IR is introduced.
 //!
@@ -463,34 +463,17 @@
 
 #![forbid(unsafe_code)]
 
-use crate::quantum::ir::QuantumCircuit;
+use crate::quantum::optimization::gate_circuit::GateCircuit;
 
 use super::super::context::OptimizationContext;
-use super::super::errors::{
-    OptimizationError,
-    PassIdentifier,
-};
+use super::super::errors::{OptimizationError, PassIdentifier};
 use super::super::local::{
-    CancellationPass,
-    CommutationPass,
-    GateFusionPass,
-    IdentityPass,
-    InversePass,
-    LocalOptimizationPass,
-    PeepholePass,
-    RotationPass,
-    TemplatePass,
+    CancellationPass, CommutationPass, GateFusionPass, IdentityPass, InversePass,
+    LocalOptimizationPass, PeepholePass, RotationPass, TemplatePass,
 };
 use super::super::pass::{
-    OptimizationPass,
-    PassCapability,
-    PassComplexity,
-    PassDeterminism,
-    PassExecutionPolicy,
-    PassKind,
-    PassMetadata,
-    PassOutcome,
-    PassScope,
+    OptimizationPass, PassCapability, PassComplexity, PassDeterminism, PassKind, PassMetadata,
+    PassOutcome, PassScope,
 };
 
 // =============================================================================
@@ -517,24 +500,19 @@ pub const PASS_VERSION: u32 = 1;
 ///
 /// The strategy controls which local optimization family is executed. It does
 /// not create a second optimization configuration system.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SimplificationStrategy {
     /// Identity removal, inverse simplification, cancellation, and rotations.
     Conservative,
 
     /// Complete standard local optimization.
+    #[default]
     Balanced,
 
     /// Complete local optimization with the same canonical ordering.
     ///
     /// Aggressive global search remains owned by e-graphs/planner/pipeline.
     Aggressive,
-}
-
-impl Default for SimplificationStrategy {
-    fn default() -> Self {
-        Self::Balanced
-    }
 }
 
 impl SimplificationStrategy {
@@ -605,24 +583,24 @@ impl Simplify {
 
     /// Creates a simplification pass using an explicit strategy.
     #[must_use]
+    #[allow(
+        clippy::missing_panics_doc,
+        reason = "the expect only guards an invariant established when the value was validated"
+    )]
     pub fn with_strategy(strategy: SimplificationStrategy) -> Self {
-        let identifier = PassIdentifier::new(PASS_ID)
-            .expect("passes.simplify has a valid static identifier");
+        let identifier =
+            PassIdentifier::new(PASS_ID).expect("passes.simplify has a valid static identifier");
 
-        let metadata = PassMetadata::new(
-            identifier,
-            PASS_NAME,
-            PassKind::Composite,
-        )
-        .expect("simplify pass metadata must be valid")
-        .with_scope(PassScope::Circuit)
-        .with_complexity(PassComplexity::TargetDependent)
-        .with_capability(PassCapability::RemovesOperations)
-        .with_capability(PassCapability::ChangesGateCount)
-        .with_capability(PassCapability::ChangesOperationOrder)
-        .with_capability(PassCapability::ChangesParameters)
-        .with_determinism(PassDeterminism::Deterministic)
-        .with_execution_policy(PassExecutionPolicy::Sequential);
+        let metadata = PassMetadata::new(identifier, PASS_NAME, PassKind::Composite)
+            .expect("simplify pass metadata must be valid")
+            .with_scope(PassScope::Circuit)
+            .with_complexity(PassComplexity::TargetDependent)
+            .with_capability(PassCapability::RemovesOperations)
+            .with_capability(PassCapability::ChangesGateCount)
+            .with_capability(PassCapability::ReordersOperations)
+            .with_capability(PassCapability::ChangesParameters)
+            .with_determinism(PassDeterminism::Deterministic)
+            .with_fixed_point_safe(true);
 
         Self {
             metadata,
@@ -630,11 +608,14 @@ impl Simplify {
             identity: IdentityPass::new(),
             inverse: InversePass::new(),
             cancellation: CancellationPass::new(),
-            rotation: RotationPass::new(),
-            commutation: CommutationPass::new(),
-            peephole: PeepholePass::new(),
+            rotation: RotationPass::new()
+                .expect("the rotation-fusion pass has valid static metadata"),
+            commutation: CommutationPass::new()
+                .expect("the commutation pass has valid static metadata"),
+            peephole: PeepholePass::new().expect("the peephole pass has valid static metadata"),
             templates: TemplatePass::new(),
-            gate_fusion: GateFusionPass::new(),
+            gate_fusion: GateFusionPass::new()
+                .expect("the gate-fusion pass has valid static metadata"),
         }
     }
 
@@ -666,18 +647,30 @@ impl Simplify {
     ///
     /// This is the convenient non-trait API for compiler components that want
     /// to invoke simplification without manually constructing a trait object.
+    ///
+    /// # Errors
+    ///
+    /// Returns an [`OptimizationError`] when the input violates this function's preconditions.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     pub fn simplify(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         self.run(circuit, context)
     }
 
     /// Executes the selected child passes in canonical order.
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn run_selected(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         let operations_before = circuit.len() as u64;
@@ -688,69 +681,26 @@ impl Simplify {
         // Conservative core
         // ---------------------------------------------------------------------
 
-        self.execute_child(
-            &self.identity,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.identity, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.inverse,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.inverse, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.cancellation,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.cancellation, circuit, context, &mut last_outcome)?;
 
-        self.execute_child(
-            &self.rotation,
-            circuit,
-            context,
-            &mut last_outcome,
-        )?;
+        self.execute_child(&self.rotation, circuit, context, &mut last_outcome)?;
 
         // ---------------------------------------------------------------------
         // Balanced/aggressive extensions
         // ---------------------------------------------------------------------
 
-        if !matches!(
-            self.strategy,
-            SimplificationStrategy::Conservative
-        ) {
-            self.execute_child(
-                &self.commutation,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+        if !matches!(self.strategy, SimplificationStrategy::Conservative) {
+            self.execute_child(&self.commutation, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.peephole,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.peephole, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.templates,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.templates, circuit, context, &mut last_outcome)?;
 
-            self.execute_child(
-                &self.gate_fusion,
-                circuit,
-                context,
-                &mut last_outcome,
-            )?;
+            self.execute_child(&self.gate_fusion, circuit, context, &mut last_outcome)?;
         }
 
         context.check_limits().map_err(|error| {
@@ -773,104 +723,116 @@ impl Simplify {
         circuit.validate().map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "simplification produced an invalid Quantum IR: {error}"
-                ),
+                format!("simplification produced an invalid Quantum IR: {error}"),
             )
         })?;
 
-        let mut outcome = match last_outcome {
-            Some(outcome) => outcome,
-            None => {
-                return Err(OptimizationError::pass_failure(
-                    PASS_ID,
-                    "simplification executed without any child pass",
-                ));
-            }
+        let Some(children) = last_outcome else {
+            return Err(OptimizationError::pass_failure(
+                PASS_ID,
+                "simplification executed without any child pass",
+            ));
         };
 
-        // The child outcome describes the most recently executed child.
-        // Replace its stage-level operation counts with the actual composite
-        // stage boundaries when the shared outcome API permits this through
-        // the canonical aggregate constructor.
-        //
-        // The existing pass infrastructure intentionally keeps detailed
-        // statistics in the context/statistics layer. Therefore we preserve
-        // the child outcome rather than manufacturing a second incompatible
-        // statistics representation here.
-        //
-        // The boundary counts are still recorded through the context-level
-        // optimizer statistics by the pipeline.
-        let _ = operations_before;
-        let _ = operations_after;
+        // The composite's outcome covers every child, not only the last one:
+        // an early child may have changed the circuit while later children
+        // found nothing more to do.
+        let outcome = if children.changed() {
+            PassOutcome::modified(operations_before, operations_after)
+        } else {
+            PassOutcome::unchanged(operations_before, operations_after)
+        };
 
-        // Make sure the final outcome cannot accidentally advertise a child
-        // pass as the composite pass. The pipeline/provenance layer owns the
-        // final pass identity; this object is already executing as
-        // `passes.simplify`.
-        outcome
-            .set_pass_id(PASS_ID)
-            .map_err(|error| {
-                OptimizationError::pass_failure(
-                    PASS_ID,
-                    format!(
-                        "failed to attach composite pass identifier: {error}"
-                    ),
-                )
-            })?;
-
-        Ok(outcome)
+        Ok(outcome
+            .with_operations_removed(children.operations_removed())
+            .with_operations_added(children.operations_added())
+            .with_operations_replaced(children.operations_replaced())
+            .with_rewrites(children.rewrites())
+            .with_iterations(children.iterations())
+            .with_analyses_requested(children.analyses_requested()))
     }
 
     /// Executes one child pass and retains its most recent outcome.
     ///
     /// Every child receives the same optimizer context. No child gets a private
     /// limit/cancellation state.
+    #[allow(
+        clippy::unused_self,
+        reason = "kept as a method so callers use one consistent API"
+    )]
+    #[allow(
+        clippy::result_large_err,
+        reason = "the error carries full diagnostic context and is only built on the failure path"
+    )]
     fn execute_child<P>(
         &self,
         pass: &P,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
-        last_outcome: &mut Option<PassOutcome>,
+        aggregate: &mut Option<PassOutcome>,
     ) -> Result<(), OptimizationError>
     where
         P: OptimizationPass + LocalOptimizationPass,
     {
+        let child_id = LocalOptimizationPass::id(pass);
+
         context.check_limits().map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "resource policy rejected child pass `{}`: {error}",
-                    pass.id()
-                ),
+                format!("resource policy rejected child pass `{child_id}`: {error}"),
             )
         })?;
 
-        let result = pass.run(circuit, context).map_err(|error| {
+        let outcome = OptimizationPass::run(pass, circuit, context).map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "local simplification child pass `{}` failed: {error}",
-                    pass.id()
-                ),
+                format!("local simplification child pass `{child_id}` failed: {error}"),
             )
         })?;
 
-        let outcome = result.map_err(|error| {
-            OptimizationError::pass_failure(
-                PASS_ID,
-                format!(
-                    "local simplification child pass `{}` returned an \
-                     optimization error: {error}",
-                    pass.id()
-                ),
-            )
-        })?;
-
-        *last_outcome = Some(outcome);
+        *aggregate = Some(match aggregate.take() {
+            None => outcome,
+            Some(previous) => merge_outcomes(&previous, &outcome),
+        });
 
         Ok(())
     }
+}
+
+/// Combines the outcomes of two child passes run one after the other.
+const fn merge_outcomes(first: &PassOutcome, second: &PassOutcome) -> PassOutcome {
+    let before = first.operations_before();
+    let after = second.operations_after();
+
+    let merged = if first.changed() || second.changed() {
+        PassOutcome::modified(before, after)
+    } else {
+        PassOutcome::unchanged(before, after)
+    };
+
+    merged
+        .with_operations_removed(
+            first
+                .operations_removed()
+                .saturating_add(second.operations_removed()),
+        )
+        .with_operations_added(
+            first
+                .operations_added()
+                .saturating_add(second.operations_added()),
+        )
+        .with_operations_replaced(
+            first
+                .operations_replaced()
+                .saturating_add(second.operations_replaced()),
+        )
+        .with_rewrites(first.rewrites().saturating_add(second.rewrites()))
+        .with_iterations(first.iterations().saturating_add(second.iterations()))
+        .with_analyses_requested(
+            first
+                .analyses_requested()
+                .saturating_add(second.analyses_requested()),
+        )
 }
 
 impl Default for Simplify {
@@ -890,16 +852,14 @@ impl OptimizationPass for Simplify {
 
     fn run(
         &self,
-        circuit: &mut QuantumCircuit,
+        circuit: &mut GateCircuit,
         context: &mut OptimizationContext,
     ) -> Result<PassOutcome, OptimizationError> {
         // Validate before invoking any child pass.
         circuit.validate().map_err(|error| {
             OptimizationError::invalid_input(
                 super::super::errors::OptimizationStage::InputValidation,
-                format!(
-                    "{PASS_ID}: input Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: input Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -920,9 +880,7 @@ impl OptimizationPass for Simplify {
         circuit.validate().map_err(|error| {
             OptimizationError::pass_failure(
                 PASS_ID,
-                format!(
-                    "{PASS_ID}: final Quantum IR validation failed: {error}"
-                ),
+                format!("{PASS_ID}: final Quantum IR validation failed: {error}"),
             )
         })?;
 
@@ -936,13 +894,7 @@ impl OptimizationPass for Simplify {
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        SimplificationStrategy,
-        PASS_ALIAS,
-        PASS_ID,
-        PASS_NAME,
-        PASS_VERSION,
-    };
+    use super::{SimplificationStrategy, PASS_ALIAS, PASS_ID, PASS_NAME, PASS_VERSION};
 
     #[test]
     fn stable_identity_is_correct() {
@@ -1004,14 +956,8 @@ mod tests {
             "conservative"
         );
 
-        assert_eq!(
-            SimplificationStrategy::Balanced.as_str(),
-            "balanced"
-        );
+        assert_eq!(SimplificationStrategy::Balanced.as_str(), "balanced");
 
-        assert_eq!(
-            SimplificationStrategy::Aggressive.as_str(),
-            "aggressive"
-        );
+        assert_eq!(SimplificationStrategy::Aggressive.as_str(), "aggressive");
     }
 }

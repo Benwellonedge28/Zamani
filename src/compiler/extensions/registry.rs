@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(unused_must_use)]
@@ -189,11 +188,7 @@ use std::fmt;
 use std::sync::{Arc, RwLock};
 
 use super::provider::{
-    ExtensionProvider,
-    ProviderDescriptor,
-    ProviderId,
-    ProviderVersion,
-    ProviderVersionRequirement,
+    ExtensionProvider, ProviderDescriptor, ProviderId, ProviderVersion, ProviderVersionRequirement,
 };
 
 // ============================================================================
@@ -201,8 +196,7 @@ use super::provider::{
 // ============================================================================
 
 /// Stable identity of the extension provider registry.
-pub const EXTENSION_REGISTRY_MODULE_NAME: &str =
-    "zamani.compiler.extensions.registry";
+pub const EXTENSION_REGISTRY_MODULE_NAME: &str = "zamani.compiler.extensions.registry";
 
 /// Public API version of the provider registry.
 pub const EXTENSION_REGISTRY_API_VERSION: u16 = 1;
@@ -238,10 +232,7 @@ pub struct RegisteredProvider {
 }
 
 impl RegisteredProvider {
-    fn new(
-        descriptor: ProviderDescriptor,
-        provider: Arc<dyn ExtensionProvider>,
-    ) -> Self {
+    fn new(descriptor: ProviderDescriptor, provider: Arc<dyn ExtensionProvider>) -> Self {
         Self {
             descriptor,
             provider,
@@ -279,9 +270,7 @@ impl RegisteredProvider {
     ///
     /// This operation does not call provider shutdown.
     #[must_use]
-    pub fn into_parts(
-        self,
-    ) -> (ProviderDescriptor, Arc<dyn ExtensionProvider>) {
+    pub fn into_parts(self) -> (ProviderDescriptor, Arc<dyn ExtensionProvider>) {
         (self.descriptor, self.provider)
     }
 }
@@ -349,23 +338,14 @@ pub enum RegistryError {
 }
 
 impl fmt::Display for RegistryError {
-    fn fmt(
-        &self,
-        formatter: &mut fmt::Formatter<'_>,
-    ) -> fmt::Result {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::DuplicateProvider { provider_id } => {
-                write!(
-                    formatter,
-                    "provider `{provider_id}` is already registered"
-                )
+                write!(formatter, "provider `{provider_id}` is already registered")
             }
 
             Self::ProviderNotFound { provider_id } => {
-                write!(
-                    formatter,
-                    "provider `{provider_id}` is not registered"
-                )
+                write!(formatter, "provider `{provider_id}` is not registered")
             }
 
             Self::MissingDependency {
@@ -394,10 +374,7 @@ impl fmt::Display for RegistryError {
             }
 
             Self::DependencyCycle { providers } => {
-                write!(
-                    formatter,
-                    "provider dependency cycle involves: "
-                )?;
+                write!(formatter, "provider dependency cycle involves: ")?;
 
                 for (index, provider_id) in providers.iter().enumerate() {
                     if index != 0 {
@@ -411,9 +388,7 @@ impl fmt::Display for RegistryError {
             }
 
             Self::GenerationOverflow => {
-                formatter.write_str(
-                    "provider registry generation counter overflowed",
-                )
+                formatter.write_str("provider registry generation counter overflowed")
             }
 
             Self::LockPoisoned { operation } => {
@@ -479,10 +454,7 @@ impl ProviderRegistry {
     /// Returns DuplicateProvider when the identity already exists.
     /// Returns LockPoisoned when registry synchronization has failed.
     /// Returns GenerationOverflow if the generation cannot advance.
-    pub fn register<P>(
-        &self,
-        provider: Arc<P>,
-    ) -> Result<(), RegistryError>
+    pub fn register<P>(&self, provider: Arc<P>) -> Result<(), RegistryError>
     where
         P: ExtensionProvider + 'static,
     {
@@ -513,10 +485,7 @@ impl ProviderRegistry {
         let descriptor = provider.descriptor().clone();
         let provider_id = descriptor.id().clone();
 
-        let registered = RegisteredProvider::new(
-            descriptor,
-            provider,
-        );
+        let registered = RegisteredProvider::new(descriptor, provider);
 
         let mut state = self
             .state
@@ -526,9 +495,7 @@ impl ProviderRegistry {
             })?;
 
         if state.providers.contains_key(&provider_id) {
-            return Err(RegistryError::DuplicateProvider {
-                provider_id,
-            });
+            return Err(RegistryError::DuplicateProvider { provider_id });
         }
 
         let next_generation = state
@@ -536,10 +503,7 @@ impl ProviderRegistry {
             .checked_add(1)
             .ok_or(RegistryError::GenerationOverflow)?;
 
-        state.providers.insert(
-            provider_id,
-            registered,
-        );
+        state.providers.insert(provider_id, registered);
 
         state.generation = next_generation;
 
@@ -554,16 +518,10 @@ impl ProviderRegistry {
     /// # Errors
     ///
     /// Returns LockPoisoned if registry synchronization has failed.
-    pub fn contains(
-        &self,
-        provider_id: &ProviderId,
-    ) -> Result<bool, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "contains",
-            })?;
+    pub fn contains(&self, provider_id: &ProviderId) -> Result<bool, RegistryError> {
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "contains",
+        })?;
 
         Ok(state.providers.contains_key(provider_id))
     }
@@ -585,9 +543,7 @@ impl ProviderRegistry {
         let state = self
             .state
             .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "get",
-            })?;
+            .map_err(|_| RegistryError::LockPoisoned { operation: "get" })?;
 
         Ok(state
             .providers
@@ -607,12 +563,9 @@ impl ProviderRegistry {
         &self,
         provider_id: &ProviderId,
     ) -> Result<Option<ProviderDescriptor>, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "descriptor",
-            })?;
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "descriptor",
+        })?;
 
         Ok(state
             .providers
@@ -629,9 +582,7 @@ impl ProviderRegistry {
         let state = self
             .state
             .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "len",
-            })?;
+            .map_err(|_| RegistryError::LockPoisoned { operation: "len" })?;
 
         Ok(state.providers.len())
     }
@@ -655,12 +606,9 @@ impl ProviderRegistry {
     ///
     /// Returns LockPoisoned if registry synchronization has failed.
     pub fn generation(&self) -> Result<u64, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "generation",
-            })?;
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "generation",
+        })?;
 
         Ok(state.generation)
     }
@@ -672,12 +620,9 @@ impl ProviderRegistry {
     ///
     /// Returns LockPoisoned if registry synchronization has failed.
     pub fn provider_ids(&self) -> Result<Vec<ProviderId>, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "provider_ids",
-            })?;
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "provider_ids",
+        })?;
 
         Ok(state.providers.keys().cloned().collect())
     }
@@ -688,15 +633,10 @@ impl ProviderRegistry {
     /// # Errors
     ///
     /// Returns LockPoisoned if registry synchronization has failed.
-    pub fn descriptors(
-        &self,
-    ) -> Result<Vec<ProviderDescriptor>, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "descriptors",
-            })?;
+    pub fn descriptors(&self) -> Result<Vec<ProviderDescriptor>, RegistryError> {
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "descriptors",
+        })?;
 
         Ok(state
             .providers
@@ -716,12 +656,9 @@ impl ProviderRegistry {
     ///
     /// Returns LockPoisoned if registry synchronization has failed.
     pub fn snapshot(&self) -> Result<RegistrySnapshot, RegistryError> {
-        let state = self
-            .state
-            .read()
-            .map_err(|_| RegistryError::LockPoisoned {
-                operation: "snapshot",
-            })?;
+        let state = self.state.read().map_err(|_| RegistryError::LockPoisoned {
+            operation: "snapshot",
+        })?;
 
         Ok(RegistrySnapshot {
             generation: state.generation,
@@ -764,12 +701,13 @@ impl ProviderRegistry {
             .checked_add(1)
             .ok_or(RegistryError::GenerationOverflow)?;
 
-        let registered = state
-            .providers
-            .remove(provider_id)
-            .ok_or_else(|| RegistryError::ProviderNotFound {
-                provider_id: provider_id.clone(),
-            })?;
+        let registered =
+            state
+                .providers
+                .remove(provider_id)
+                .ok_or_else(|| RegistryError::ProviderNotFound {
+                    provider_id: provider_id.clone(),
+                })?;
 
         state.generation = next_generation;
 
@@ -813,43 +751,29 @@ impl RegistrySnapshot {
 
     /// Returns whether the snapshot contains the requested provider.
     #[must_use]
-    pub fn contains(
-        &self,
-        provider_id: &ProviderId,
-    ) -> bool {
+    pub fn contains(&self, provider_id: &ProviderId) -> bool {
         self.providers.contains_key(provider_id)
     }
 
     /// Returns a registered provider entry.
     #[must_use]
-    pub fn get(
-        &self,
-        provider_id: &ProviderId,
-    ) -> Option<&RegisteredProvider> {
+    pub fn get(&self, provider_id: &ProviderId) -> Option<&RegisteredProvider> {
         self.providers.get(provider_id)
     }
 
     /// Returns provider identities in deterministic order.
-    pub fn provider_ids(
-        &self,
-    ) -> impl Iterator<Item = &ProviderId> {
+    pub fn provider_ids(&self) -> impl Iterator<Item = &ProviderId> {
         self.providers.keys()
     }
 
     /// Returns registered provider entries in deterministic order.
-    pub fn providers(
-        &self,
-    ) -> impl Iterator<Item = &RegisteredProvider> {
+    pub fn providers(&self) -> impl Iterator<Item = &RegisteredProvider> {
         self.providers.values()
     }
 
     /// Returns provider descriptors in deterministic order.
-    pub fn descriptors(
-        &self,
-    ) -> impl Iterator<Item = &ProviderDescriptor> {
-        self.providers
-            .values()
-            .map(RegisteredProvider::descriptor)
+    pub fn descriptors(&self) -> impl Iterator<Item = &ProviderDescriptor> {
+        self.providers.values().map(RegisteredProvider::descriptor)
     }
 
     /// Resolves the transitive dependency closure for the requested
@@ -900,23 +824,19 @@ impl RegistrySnapshot {
                 continue;
             }
 
-            let registered = self
-                .providers
-                .get(&provider_id)
-                .ok_or_else(|| RegistryError::ProviderNotFound {
+            let registered = self.providers.get(&provider_id).ok_or_else(|| {
+                RegistryError::ProviderNotFound {
                     provider_id: provider_id.clone(),
-                })?;
+                }
+            })?;
 
-            for (dependency_id, requirement) in
-                registered.descriptor().dependencies()
-            {
-                let dependency = self
-                    .providers
-                    .get(dependency_id)
-                    .ok_or_else(|| RegistryError::MissingDependency {
+            for (dependency_id, requirement) in registered.descriptor().dependencies() {
+                let dependency = self.providers.get(dependency_id).ok_or_else(|| {
+                    RegistryError::MissingDependency {
                         provider_id: provider_id.clone(),
                         dependency_id: dependency_id.clone(),
-                    })?;
+                    }
+                })?;
 
                 let actual_version = dependency.version();
 
@@ -937,28 +857,21 @@ impl RegistrySnapshot {
         //
         // indegree(provider) is the number of dependencies that
         // must be processed before that provider.
-        let mut indegree: BTreeMap<ProviderId, usize> =
-            BTreeMap::new();
+        let mut indegree: BTreeMap<ProviderId, usize> = BTreeMap::new();
 
-        let mut dependants: BTreeMap<
-            ProviderId,
-            BTreeSet<ProviderId>,
-        > = BTreeMap::new();
+        let mut dependants: BTreeMap<ProviderId, BTreeSet<ProviderId>> = BTreeMap::new();
 
         for provider_id in &selected {
-            let registered = self
-                .providers
-                .get(provider_id)
-                .ok_or_else(|| RegistryError::ProviderNotFound {
-                    provider_id: provider_id.clone(),
-                })?;
+            let registered =
+                self.providers
+                    .get(provider_id)
+                    .ok_or_else(|| RegistryError::ProviderNotFound {
+                        provider_id: provider_id.clone(),
+                    })?;
 
             let dependencies = registered.descriptor().dependencies();
 
-            indegree.insert(
-                provider_id.clone(),
-                dependencies.len(),
-            );
+            indegree.insert(provider_id.clone(), dependencies.len());
 
             for dependency_id in dependencies.keys() {
                 dependants
@@ -973,9 +886,7 @@ impl RegistrySnapshot {
         // BTreeSet::pop_first gives deterministic lexical tie-breaking.
         let mut ready: BTreeSet<ProviderId> = indegree
             .iter()
-            .filter_map(|(provider_id, degree)| {
-                (*degree == 0).then(|| provider_id.clone())
-            })
+            .filter_map(|(provider_id, degree)| (*degree == 0).then(|| provider_id.clone()))
             .collect();
 
         let mut order = Vec::with_capacity(selected.len());
@@ -985,13 +896,11 @@ impl RegistrySnapshot {
 
             if let Some(children) = dependants.get(&provider_id) {
                 for dependant_id in children {
-                    let degree = indegree
-                        .get_mut(dependant_id)
-                        .ok_or_else(|| {
-                            RegistryError::ProviderNotFound {
-                                provider_id: dependant_id.clone(),
-                            }
-                        })?;
+                    let degree = indegree.get_mut(dependant_id).ok_or_else(|| {
+                        RegistryError::ProviderNotFound {
+                            provider_id: dependant_id.clone(),
+                        }
+                    })?;
 
                     *degree = degree.saturating_sub(1);
 
@@ -1005,9 +914,7 @@ impl RegistrySnapshot {
         if order.len() != selected.len() {
             let cyclic_providers = indegree
                 .into_iter()
-                .filter_map(|(provider_id, degree)| {
-                    (degree != 0).then_some(provider_id)
-                })
+                .filter_map(|(provider_id, degree)| (degree != 0).then_some(provider_id))
                 .collect();
 
             return Err(RegistryError::DependencyCycle {
@@ -1027,20 +934,13 @@ impl RegistrySnapshot {
 mod tests {
     use super::*;
 
-    use std::sync::atomic::{
-        AtomicUsize,
-        Ordering,
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     use super::super::provider::{
-        api_major,
-        ContributionKind,
-        ProviderApiCompatibility,
-        ProviderDependency,
+        api_major, ContributionKind, ProviderApiCompatibility, ProviderDependency,
     };
 
-    static INITIALIZATION_COUNT: AtomicUsize =
-        AtomicUsize::new(0);
+    static INITIALIZATION_COUNT: AtomicUsize = AtomicUsize::new(0);
 
     struct TestProvider {
         descriptor: ProviderDescriptor,
@@ -1055,10 +955,7 @@ mod tests {
             &self,
             _context: &super::super::provider::ProviderContext,
         ) -> Result<(), super::super::provider::ProviderError> {
-            INITIALIZATION_COUNT.fetch_add(
-                1,
-                Ordering::Relaxed,
-            );
+            INITIALIZATION_COUNT.fetch_add(1, Ordering::Relaxed);
 
             Ok(())
         }
@@ -1072,15 +969,10 @@ mod tests {
     }
 
     fn id(value: &str) -> ProviderId {
-        ProviderId::new(value)
-            .expect("test provider identity must be valid")
+        ProviderId::new(value).expect("test provider identity must be valid")
     }
 
-    fn version(
-        major: u64,
-        minor: u64,
-        patch: u64,
-    ) -> ProviderVersion {
+    fn version(major: u64, minor: u64, patch: u64) -> ProviderVersion {
         ProviderVersion::new(major, minor, patch)
     }
 
@@ -1092,18 +984,12 @@ mod tests {
         let mut descriptor = ProviderDescriptor::new(
             id(provider_id),
             provider_version,
-            ProviderApiCompatibility::new(
-                api_major(),
-                0,
-                None,
-            )
-            .expect("test API compatibility must be valid"),
+            ProviderApiCompatibility::new(api_major(), 0, None)
+                .expect("test API compatibility must be valid"),
             provider_id,
             "Registry test provider",
-            [
-                ContributionKind::new("compiler.extension")
-                    .expect("contribution category must be valid"),
-            ],
+            [ContributionKind::new("compiler.extension")
+                .expect("contribution category must be valid")],
         )
         .expect("test provider descriptor must be valid");
 
@@ -1116,9 +1002,7 @@ mod tests {
         descriptor
     }
 
-    fn provider(
-        provider_descriptor: ProviderDescriptor,
-    ) -> Arc<TestProvider> {
+    fn provider(provider_descriptor: ProviderDescriptor) -> Arc<TestProvider> {
         Arc::new(TestProvider {
             descriptor: provider_descriptor,
         })
@@ -1131,11 +1015,8 @@ mod tests {
     ) -> ProviderDependency {
         ProviderDependency::new(
             id(provider_id),
-            ProviderVersionRequirement::new(
-                minimum,
-                Some(maximum_exclusive),
-            )
-            .expect("test dependency interval must be valid"),
+            ProviderVersionRequirement::new(minimum, Some(maximum_exclusive))
+                .expect("test dependency interval must be valid"),
         )
     }
 
@@ -1165,10 +1046,7 @@ mod tests {
         assert!(registry.contains(&provider_id).unwrap());
         assert!(registry.get(&provider_id).unwrap().is_some());
 
-        let registered = registry
-            .descriptor(&provider_id)
-            .unwrap()
-            .unwrap();
+        let registered = registry.descriptor(&provider_id).unwrap().unwrap();
 
         assert_eq!(registered.id(), &provider_id);
         assert_eq!(registered.version(), version(1, 0, 0));
@@ -1213,11 +1091,7 @@ mod tests {
             )))
             .unwrap();
 
-        assert!(
-            another_handle
-                .contains(&id("org.example.shared"))
-                .unwrap()
-        );
+        assert!(another_handle.contains(&id("org.example.shared")).unwrap());
     }
 
     #[test]
@@ -1230,11 +1104,7 @@ mod tests {
             "org.example.middle",
         ] {
             registry
-                .register(provider(descriptor(
-                    provider_id,
-                    version(1, 0, 0),
-                    [],
-                )))
+                .register(provider(descriptor(provider_id, version(1, 0, 0), [])))
                 .unwrap();
         }
 
@@ -1287,11 +1157,7 @@ mod tests {
     fn resolves_dependencies_before_dependants() {
         let registry = ProviderRegistry::new();
 
-        let dependency_descriptor = descriptor(
-            "org.example.dependency",
-            version(1, 2, 0),
-            [],
-        );
+        let dependency_descriptor = descriptor("org.example.dependency", version(1, 2, 0), []);
 
         let dependant_descriptor = descriptor(
             "org.example.dependant",
@@ -1303,13 +1169,9 @@ mod tests {
             )],
         );
 
-        registry
-            .register(provider(dependant_descriptor))
-            .unwrap();
+        registry.register(provider(dependant_descriptor)).unwrap();
 
-        registry
-            .register(provider(dependency_descriptor))
-            .unwrap();
+        registry.register(provider(dependency_descriptor)).unwrap();
 
         let snapshot = registry.snapshot().unwrap();
 
@@ -1319,10 +1181,7 @@ mod tests {
 
         assert_eq!(
             order,
-            vec![
-                id("org.example.dependency"),
-                id("org.example.dependant"),
-            ]
+            vec![id("org.example.dependency"), id("org.example.dependant"),]
         );
     }
 
@@ -1396,9 +1255,7 @@ mod tests {
 
         let snapshot = registry.snapshot().unwrap();
 
-        let result = snapshot.activation_order(&[
-            id("org.example.application"),
-        ]);
+        let result = snapshot.activation_order(&[id("org.example.application")]);
 
         assert!(matches!(
             result,
@@ -1432,9 +1289,7 @@ mod tests {
 
         let snapshot = registry.snapshot().unwrap();
 
-        let result = snapshot.activation_order(&[
-            id("org.example.application"),
-        ]);
+        let result = snapshot.activation_order(&[id("org.example.application")]);
 
         assert!(matches!(
             result,
@@ -1472,14 +1327,9 @@ mod tests {
 
         let snapshot = registry.snapshot().unwrap();
 
-        let result = snapshot.activation_order(&[
-            id("org.example.first"),
-        ]);
+        let result = snapshot.activation_order(&[id("org.example.first")]);
 
-        assert!(matches!(
-            result,
-            Err(RegistryError::DependencyCycle { .. })
-        ));
+        assert!(matches!(result, Err(RegistryError::DependencyCycle { .. })));
     }
 
     #[test]
@@ -1496,10 +1346,7 @@ mod tests {
             )))
             .unwrap();
 
-        assert_eq!(
-            INITIALIZATION_COUNT.load(Ordering::Relaxed),
-            0
-        );
+        assert_eq!(INITIALIZATION_COUNT.load(Ordering::Relaxed), 0);
     }
 
     #[test]
@@ -1514,14 +1361,9 @@ mod tests {
             )))
             .unwrap();
 
-        let removed = registry
-            .unregister(&id("org.example.provider"))
-            .unwrap();
+        let removed = registry.unregister(&id("org.example.provider")).unwrap();
 
-        assert_eq!(
-            removed.id(),
-            &id("org.example.provider")
-        );
+        assert_eq!(removed.id(), &id("org.example.provider"));
 
         assert!(registry.is_empty().unwrap());
         assert_eq!(registry.generation().unwrap(), 2);
@@ -1531,9 +1373,7 @@ mod tests {
     fn unregister_reports_unknown_provider() {
         let registry = ProviderRegistry::new();
 
-        let result = registry.unregister(
-            &id("org.example.missing"),
-        );
+        let result = registry.unregister(&id("org.example.missing"));
 
         assert!(matches!(
             result,
@@ -1546,11 +1386,6 @@ mod tests {
         let registry = ProviderRegistry::new();
         let snapshot = registry.snapshot().unwrap();
 
-        assert!(
-            snapshot
-                .activation_order(&[])
-                .unwrap()
-                .is_empty()
-        );
+        assert!(snapshot.activation_order(&[]).unwrap().is_empty());
     }
 }

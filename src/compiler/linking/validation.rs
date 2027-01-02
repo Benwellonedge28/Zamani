@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -84,31 +83,17 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-use crate::compiler::linking::relocation::{
-    Relocation,
-    RelocationError,
-};
+use crate::compiler::linking::relocation::{Relocation, RelocationError};
 
 use crate::compiler::linking::symbols::{
-    LinkUnitId,
-    SymbolDefinition,
-    SymbolIndex,
-    SymbolLinkError,
+    LinkUnitId, SymbolDefinition, SymbolIndex, SymbolLinkError,
 };
 
 use crate::zuir::ids::{ModuleId, SymbolId};
 
-use crate::zuir::ir::module::{
-    ModuleError,
-    ZuirModule,
-};
+use crate::zuir::ir::module::{ModuleError, ZuirModule};
 
-use crate::zuir::values::symbols::{
-    SymbolKind,
-    SymbolLinkage,
-    SymbolState,
-    SymbolVisibility,
-};
+use crate::zuir::values::symbols::{SymbolKind, SymbolLinkage, SymbolState, SymbolVisibility};
 
 // ============================================================================
 // API
@@ -217,10 +202,7 @@ pub struct LinkValidationModule<'a, F> {
 impl<'a, F> LinkValidationModule<'a, F> {
     /// Construct a validation input.
     #[must_use]
-    pub const fn new(
-        unit: &'a LinkUnitId,
-        module: &'a ZuirModule<F>,
-    ) -> Self {
+    pub const fn new(unit: &'a LinkUnitId, module: &'a ZuirModule<F>) -> Self {
         Self { unit, module }
     }
 
@@ -509,10 +491,7 @@ impl fmt::Display for LinkValidationError {
                 module_id,
                 source,
             } => {
-                write!(
-                    f,
-                    "invalid module {module_id:?} in unit '{unit}': {source}"
-                )
+                write!(f, "invalid module {module_id:?} in unit '{unit}': {source}")
             }
 
             Self::DuplicateLinkUnit { unit } => {
@@ -571,10 +550,7 @@ impl fmt::Display for LinkValidationError {
             }
 
             Self::InternalImport { unit, symbol_id } => {
-                write!(
-                    f,
-                    "unit '{unit}' imports internal symbol {symbol_id:?}"
-                )
+                write!(f, "unit '{unit}' imports internal symbol {symbol_id:?}")
             }
 
             Self::UnresolvedImport {
@@ -652,10 +628,7 @@ impl fmt::Display for LinkValidationError {
             }
 
             Self::ExportIsNotPublic { unit, symbol_id } => {
-                write!(
-                    f,
-                    "unit '{unit}' exports non-public symbol {symbol_id:?}"
-                )
+                write!(f, "unit '{unit}' exports non-public symbol {symbol_id:?}")
             }
 
             Self::InvalidRelocation(error) => {
@@ -720,10 +693,7 @@ where
 
     let mut report = LinkValidationReport::default();
 
-    let mut modules_by_unit: BTreeMap<
-        LinkUnitId,
-        &'a ZuirModule<F>,
-    > = BTreeMap::new();
+    let mut modules_by_unit: BTreeMap<LinkUnitId, &'a ZuirModule<F>> = BTreeMap::new();
 
     let mut modules_by_id: BTreeSet<ModuleId> = BTreeSet::new();
 
@@ -754,18 +724,11 @@ where
         let name = module.name().as_str().to_owned();
 
         if !module_names.insert(name.clone()) {
-            return Err(LinkValidationError::DuplicateModuleName {
-                name,
-            });
+            return Err(LinkValidationError::DuplicateModuleName { name });
         }
 
-        if modules_by_unit
-            .insert(unit.clone(), module)
-            .is_some()
-        {
-            return Err(LinkValidationError::DuplicateLinkUnit {
-                unit: unit.clone(),
-            });
+        if modules_by_unit.insert(unit.clone(), module).is_some() {
+            return Err(LinkValidationError::DuplicateLinkUnit { unit: unit.clone() });
         }
 
         report.module_count = report
@@ -821,12 +784,12 @@ where
 
     for (unit, module) in &modules_by_unit {
         for symbol_id in module.exports() {
-            let definition = symbols
-                .get(unit, symbol_id)
-                .ok_or_else(|| LinkValidationError::MissingExportSymbol {
+            let definition = symbols.get(unit, symbol_id).ok_or_else(|| {
+                LinkValidationError::MissingExportSymbol {
                     unit: unit.clone(),
                     symbol_id,
-                })?;
+                }
+            })?;
 
             let symbol = definition.symbol();
 
@@ -868,12 +831,12 @@ where
 
     for (unit, module) in &modules_by_unit {
         for symbol_id in module.imports() {
-            let import = symbols
-                .get(unit, symbol_id)
-                .ok_or_else(|| LinkValidationError::MissingImportSymbol {
+            let import = symbols.get(unit, symbol_id).ok_or_else(|| {
+                LinkValidationError::MissingImportSymbol {
                     unit: unit.clone(),
                     symbol_id,
-                })?;
+                }
+            })?;
 
             if !matches!(
                 import.state(),
@@ -913,13 +876,11 @@ where
                     });
                 }
 
-                report.permitted_unresolved_imports.push(
-                    UnresolvedImport {
-                        unit: unit.clone(),
-                        symbol_id,
-                        name,
-                    },
-                );
+                report.permitted_unresolved_imports.push(UnresolvedImport {
+                    unit: unit.clone(),
+                    symbol_id,
+                    name,
+                });
 
                 continue;
             };
@@ -961,13 +922,11 @@ where
             match modules_by_unit.get(provider.unit()) {
                 Some(provider_module) => {
                     if !provider_module.has_export(provider.id()) {
-                        return Err(
-                            LinkValidationError::ProviderDoesNotExport {
-                                provider_unit: provider.unit().clone(),
-                                symbol_id: provider.id(),
-                                name,
-                            },
-                        );
+                        return Err(LinkValidationError::ProviderDoesNotExport {
+                            provider_unit: provider.unit().clone(),
+                            symbol_id: provider.id(),
+                            name,
+                        });
                     }
                 }
 
@@ -1041,12 +1000,10 @@ where
 
         symbols
             .resolve_reference(relocation.unit(), &relocation.symbol())
-            .map_err(|source| {
-                LinkValidationError::InvalidRelocationSymbol {
-                    unit: relocation.unit().clone(),
-                    symbol_id: relocation.symbol().id,
-                    source,
-                }
+            .map_err(|source| LinkValidationError::InvalidRelocationSymbol {
+                unit: relocation.unit().clone(),
+                symbol_id: relocation.symbol().id,
+                source,
             })?;
 
         count = count
@@ -1065,34 +1022,22 @@ where
 mod tests {
     use super::*;
 
-    use crate::compiler::linking::symbols::{
-        SymbolDefinition,
-        SymbolIndex,
-    };
+    use crate::compiler::linking::symbols::{SymbolDefinition, SymbolIndex};
 
     use crate::zuir::ids::SymbolId;
 
     use crate::zuir::schema::types::QualifiedName;
 
-    use crate::zuir::values::symbols::{
-        Symbol,
-        SymbolKind,
-    };
+    use crate::zuir::values::symbols::{Symbol, SymbolKind};
 
     fn unit(name: &str) -> LinkUnitId {
         LinkUnitId::new(name).expect("valid link unit")
     }
 
-    fn symbol(
-        id: u128,
-        name: &str,
-        linkage: SymbolLinkage,
-        state: SymbolState,
-    ) -> Symbol {
+    fn symbol(id: u128, name: &str, linkage: SymbolLinkage, state: SymbolState) -> Symbol {
         let id = SymbolId::new(id).expect("nonzero symbol identity");
 
-        let name = QualifiedName::parse(name)
-            .expect("valid qualified name");
+        let name = QualifiedName::parse(name).expect("valid qualified name");
 
         Symbol::new(id, name, SymbolKind::Function)
             .with_visibility(SymbolVisibility::Public)
@@ -1107,21 +1052,14 @@ mod tests {
         linkage: SymbolLinkage,
         state: SymbolState,
     ) -> SymbolDefinition {
-        SymbolDefinition::new(
-            unit(unit_name),
-            symbol(id, name, linkage, state),
-        )
-        .expect("valid canonical symbol")
+        SymbolDefinition::new(unit(unit_name), symbol(id, name, linkage, state))
+            .expect("valid canonical symbol")
     }
 
-    fn module(
-        id: u128,
-        name: &str,
-    ) -> ZuirModule<()> {
+    fn module(id: u128, name: &str) -> ZuirModule<()> {
         let id = ModuleId::new(id).expect("nonzero module identity");
 
-        ZuirModule::named(id, name)
-            .expect("valid module")
+        ZuirModule::named(id, name).expect("valid module")
     }
 
     #[test]
@@ -1263,9 +1201,7 @@ mod tests {
         let unit = unit("provider");
         let mut module = module(1, "provider");
 
-        module.add_export(
-            SymbolId::new(10).expect("nonzero symbol identity"),
-        );
+        module.add_export(SymbolId::new(10).expect("nonzero symbol identity"));
 
         let symbols = SymbolIndex::new();
 
@@ -1377,14 +1313,8 @@ mod tests {
 
         let report = validate_modules(
             [
-                LinkValidationModule::new(
-                    &provider_unit,
-                    &provider_module,
-                ),
-                LinkValidationModule::new(
-                    &consumer_unit,
-                    &consumer_module,
-                ),
+                LinkValidationModule::new(&provider_unit, &provider_module),
+                LinkValidationModule::new(&consumer_unit, &consumer_module),
             ],
             &symbols,
             LinkValidationPolicy::strict(),
@@ -1429,14 +1359,8 @@ mod tests {
 
         let result = validate_modules(
             [
-                LinkValidationModule::new(
-                    &provider_unit,
-                    &provider_module,
-                ),
-                LinkValidationModule::new(
-                    &consumer_unit,
-                    &consumer_module,
-                ),
+                LinkValidationModule::new(&provider_unit, &provider_module),
+                LinkValidationModule::new(&consumer_unit, &consumer_module),
             ],
             &symbols,
             LinkValidationPolicy::strict(),
@@ -1468,8 +1392,7 @@ mod tests {
             consumer_unit.clone(),
             Symbol::new(
                 SymbolId::new(20).expect("nonzero identity"),
-                QualifiedName::parse("math::calculate")
-                    .expect("valid qualified name"),
+                QualifiedName::parse("math::calculate").expect("valid qualified name"),
                 SymbolKind::Variable,
             )
             .with_visibility(SymbolVisibility::Public)
@@ -1488,14 +1411,8 @@ mod tests {
 
         let result = validate_modules(
             [
-                LinkValidationModule::new(
-                    &provider_unit,
-                    &provider_module,
-                ),
-                LinkValidationModule::new(
-                    &consumer_unit,
-                    &consumer_module,
-                ),
+                LinkValidationModule::new(&provider_unit, &provider_module),
+                LinkValidationModule::new(&consumer_unit, &consumer_module),
             ],
             &symbols,
             LinkValidationPolicy::strict(),

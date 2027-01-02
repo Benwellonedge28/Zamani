@@ -43,7 +43,7 @@
 //! - Tests ensuring target feasibility is not confused with source validity.
 //! - Tests for deterministic semantic observations.
 //!
-//! # DOES_NOT_OWN
+//! # `DOES_NOT_OWN`
 //!
 //! - Production name resolution, type checking, or semantic analysis.
 //! - A replacement AST, symbol table, diagnostic system, or semantic model.
@@ -115,10 +115,7 @@
 //! - The full workspace and relevant integration tests pass.
 
 use crate::frontend::semantic::api::{
-    SemanticDiagnostic,
-    SemanticModelState,
-    SemanticResult,
-    SemanticStatus,
+    SemanticDiagnostic, SemanticModelState, SemanticResult, SemanticStatus,
 };
 
 /// Source-level validity, kept separate from analysis completion and
@@ -302,7 +299,11 @@ impl SemanticObservation {
                 return Err(ObservationError::ValidWithIncompleteDiagnostics);
             }
 
-            if self.diagnostics.iter().any(|diagnostic| diagnostic.is_error) {
+            if self
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.is_error)
+            {
                 return Err(ObservationError::ValidWithErrorDiagnostic);
             }
         }
@@ -313,7 +314,10 @@ impl SemanticObservation {
             return Err(ObservationError::NonCompleteAnalysisHasFinalValidity);
         }
 
-        if self.diagnostics.iter().any(|diagnostic| diagnostic.is_error)
+        if self
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.is_error)
             && self.validity == CompatibilityValidity::Valid
         {
             return Err(ObservationError::ValidWithErrorDiagnostic);
@@ -328,7 +332,10 @@ impl SemanticObservation {
         self.status == SemanticStatus::Complete
             && self.validity == CompatibilityValidity::Valid
             && self.diagnostics_complete
-            && !self.diagnostics.iter().any(|diagnostic| diagnostic.is_error)
+            && !self
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.is_error)
     }
 }
 
@@ -350,13 +357,9 @@ impl core::fmt::Display for ObservationError {
         let message = match self {
             Self::EmptyDiagnosticCode => "diagnostic code must not be empty",
             Self::EmptyFactKey => "semantic fact key must not be empty",
-            Self::PartialSourceRange => {
-                "source range must either have both endpoints or neither"
-            }
+            Self::PartialSourceRange => "source range must either have both endpoints or neither",
             Self::ReversedSourceRange => "source range start exceeds its end",
-            Self::ValidButNotComplete => {
-                "incomplete analysis cannot establish semantic validity"
-            }
+            Self::ValidButNotComplete => "incomplete analysis cannot establish semantic validity",
             Self::ValidWithIncompleteDiagnostics => {
                 "incomplete diagnostics cannot establish semantic validity"
             }
@@ -470,7 +473,10 @@ impl core::fmt::Display for CompatibilityMismatch {
                 write!(formatter, "analysis status differs: {legacy} vs {native}")
             }
             Self::Validity { legacy, native } => {
-                write!(formatter, "semantic validity differs: {legacy:?} vs {native:?}")
+                write!(
+                    formatter,
+                    "semantic validity differs: {legacy:?} vs {native:?}"
+                )
             }
             Self::DiagnosticCompleteness { legacy, native } => write!(
                 formatter,
@@ -500,10 +506,7 @@ impl std::error::Error for CompatibilityMismatch {}
 ///
 /// Use this helper for each shared conformance case after the repository's
 /// migration adapters are connected to actual analyzer entry points.
-pub fn assert_compatible(
-    legacy: &SemanticObservation,
-    native: &SemanticObservation,
-) {
+pub fn assert_compatible(legacy: &SemanticObservation, native: &SemanticObservation) {
     if let Err(mismatch) = compare_observations(legacy, native) {
         panic!("semantic compatibility failure: {mismatch}");
     }
@@ -583,6 +586,15 @@ mod tests {
     }
 
     #[test]
+    fn unresolved_facts_never_certify_validity() {
+        let mut observation = valid_observation();
+        observation.validity = CompatibilityValidity::Unresolved;
+
+        assert!(observation.validate().is_ok());
+        assert!(!observation.establishes_validity());
+    }
+
+    #[test]
     fn diagnostic_order_is_part_of_the_observable_contract() {
         let mut legacy = valid_observation();
         legacy.validity = CompatibilityValidity::Invalid;
@@ -604,9 +616,12 @@ mod tests {
     fn diagnostic_code_and_source_location_are_compared() {
         let mut legacy = valid_observation();
         legacy.validity = CompatibilityValidity::Invalid;
-        legacy.diagnostics = vec![
-            DiagnosticObservation::new("SEM_UNRESOLVED_NAME", true, Some(4), Some(9)),
-        ];
+        legacy.diagnostics = vec![DiagnosticObservation::new(
+            "SEM_UNRESOLVED_NAME",
+            true,
+            Some(4),
+            Some(9),
+        )];
 
         let mut native = legacy.clone();
         native.diagnostics[0].source_start = Some(5);
@@ -619,8 +634,7 @@ mod tests {
 
     #[test]
     fn malformed_diagnostic_ranges_are_rejected() {
-        let diagnostic =
-            DiagnosticObservation::new("SEM001", true, Some(10), Some(4));
+        let diagnostic = DiagnosticObservation::new("SEM001", true, Some(10), Some(4));
 
         assert_eq!(
             diagnostic.validate(),
@@ -630,8 +644,7 @@ mod tests {
 
     #[test]
     fn partial_diagnostic_ranges_are_rejected() {
-        let diagnostic =
-            DiagnosticObservation::new("SEM001", true, Some(10), None);
+        let diagnostic = DiagnosticObservation::new("SEM001", true, Some(10), None);
 
         assert_eq!(
             diagnostic.validate(),
@@ -728,8 +741,7 @@ mod tests {
             valid: true,
         };
 
-        let result =
-            SemanticResult::complete(incomplete_model, Vec::<TestDiagnostic>::new());
+        let result = SemanticResult::complete(incomplete_model, Vec::<TestDiagnostic>::new());
 
         assert!(!result.is_valid());
 
@@ -738,8 +750,7 @@ mod tests {
             valid: false,
         };
 
-        let result =
-            SemanticResult::complete(invalid_model, Vec::<TestDiagnostic>::new());
+        let result = SemanticResult::complete(invalid_model, Vec::<TestDiagnostic>::new());
 
         assert!(!result.is_valid());
     }
@@ -759,10 +770,7 @@ mod tests {
 
     #[test]
     fn native_api_result_rejects_error_diagnostics() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            vec![TestDiagnostic { error: true }],
-        );
+        let result = SemanticResult::complete(valid_model(), vec![TestDiagnostic { error: true }]);
 
         assert!(result.has_errors());
         assert!(!result.is_valid());
@@ -770,10 +778,7 @@ mod tests {
 
     #[test]
     fn native_api_result_accepts_complete_valid_model_without_errors() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            Vec::<TestDiagnostic>::new(),
-        );
+        let result = SemanticResult::complete(valid_model(), Vec::<TestDiagnostic>::new());
 
         assert_eq!(result.status(), SemanticStatus::Complete);
         assert!(result.is_complete());
@@ -783,10 +788,7 @@ mod tests {
 
     #[test]
     fn warnings_do_not_automatically_invalidate_a_result() {
-        let result = SemanticResult::complete(
-            valid_model(),
-            vec![TestDiagnostic { error: false }],
-        );
+        let result = SemanticResult::complete(valid_model(), vec![TestDiagnostic { error: false }]);
 
         assert!(!result.has_errors());
         assert!(result.is_valid());

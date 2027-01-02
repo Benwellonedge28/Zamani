@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 
@@ -169,7 +168,7 @@ impl RegionBuilder {
     /// added. The owner and ID are declarations; their global existence
     /// and uniqueness are checked by the enclosing IR verifier.
     #[must_use]
-    pub fn new(
+    pub const fn new(
         id: RegionId,
         owner: RegionOwner,
         kind: RegionKind,
@@ -203,7 +202,7 @@ impl RegionBuilder {
 
     /// Return the number of blocks currently referenced by the region.
     #[must_use]
-    pub fn block_count(&self) -> usize {
+    pub const fn block_count(&self) -> usize {
         self.region.block_count()
     }
 
@@ -212,10 +211,11 @@ impl RegionBuilder {
     /// This reports reservation failure where the underlying standard
     /// library collection supports fallible reservation. It does not set
     /// a semantic maximum on the region's size.
-    pub fn try_reserve_blocks(
-        &mut self,
-        additional: usize,
-    ) -> RegionBuildResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `try_reserve_blocks` fails.
+    pub fn try_reserve_blocks(&mut self, additional: usize) -> RegionBuildResult<()> {
         self.region.try_reserve_blocks(additional)?;
         Ok(())
     }
@@ -230,10 +230,11 @@ impl RegionBuilder {
     ///
     /// The block remains owned by the caller. The caller must store it in
     /// the enclosing IR and ensure it remains available for verification.
-    pub fn add_block(
-        &mut self,
-        block: &mut ZuirBlock,
-    ) -> RegionBuildResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] in these cases: a block is already owned by a different region; or when `add_block` fails.
+    pub fn add_block(&mut self, block: &mut ZuirBlock) -> RegionBuildResult<()> {
         let region_id = self.region.id();
         let block_id = block.id();
 
@@ -264,11 +265,11 @@ impl RegionBuilder {
     ///
     /// Capture visibility, type, lifetime, aliasing, ownership, and
     /// execution-domain legality remain the full verifier's responsibility.
-    pub fn add_capture(
-        &mut self,
-        value: ValueId,
-        mode: CaptureMode,
-    ) -> RegionBuildResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `add_capture` fails.
+    pub fn add_capture(&mut self, value: ValueId, mode: CaptureMode) -> RegionBuildResult<()> {
         self.region.add_capture(value, mode)?;
         Ok(())
     }
@@ -276,6 +277,10 @@ impl RegionBuilder {
     /// Change the mode of a previously declared capture.
     ///
     /// Returns `Ok(false)` when the capture does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `set_capture_mode` fails.
     pub fn set_capture_mode(
         &mut self,
         value: ValueId,
@@ -296,6 +301,10 @@ impl RegionBuilder {
     /// Attribute-key validity is checked by the canonical region.
     /// Attribute schema, namespace authorization, and semantic meaning
     /// are verified at the appropriate schema/verifier boundary.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `set_attribute` fails.
     pub fn set_attribute(
         &mut self,
         key: AttributeKey,
@@ -305,10 +314,11 @@ impl RegionBuilder {
     }
 
     /// Change the region's structural interpretation.
-    pub fn set_kind(
-        &mut self,
-        kind: RegionKind,
-    ) -> RegionBuildResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `set_kind` fails.
+    pub fn set_kind(&mut self, kind: RegionKind) -> RegionBuildResult<()> {
         self.region.set_kind(kind)?;
         Ok(())
     }
@@ -317,10 +327,11 @@ impl RegionBuilder {
     ///
     /// The canonical region rejects changing to `Isolated` while captures
     /// remain. Captures must be explicitly removed first.
-    pub fn set_isolation(
-        &mut self,
-        isolation: RegionIsolation,
-    ) -> RegionBuildResult<()> {
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `set_isolation` fails.
+    pub fn set_isolation(&mut self, isolation: RegionIsolation) -> RegionBuildResult<()> {
         self.region.set_isolation(isolation)?;
         Ok(())
     }
@@ -329,8 +340,14 @@ impl RegionBuilder {
     ///
     /// This checks canonical region-local invariants only. It does not
     /// resolve the referenced block IDs or establish global validity.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `validate_contents` fails.
     pub fn validate(&self) -> RegionBuildResult<()> {
-        self.region.validate()?;
+        // A region under construction may still be empty; `finish` requires
+        // at least one block.
+        self.region.validate_contents()?;
         Ok(())
     }
 
@@ -340,6 +357,10 @@ impl RegionBuilder {
     /// The enclosing program must still pass whole-IR verification before
     /// optimization, lowering, serialization as a trusted artifact, or
     /// execution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`RegionBuildError`] when `validate` fails.
     pub fn finish(self) -> RegionBuildResult<ZuirRegion> {
         self.region.validate()?;
         Ok(self.region)
@@ -387,7 +408,9 @@ mod tests {
         let mut builder = builder();
         let mut block = ZuirBlock::new(block_id(3));
 
-        builder.add_block(&mut block).expect("block should be added");
+        builder
+            .add_block(&mut block)
+            .expect("block should be added");
 
         assert_eq!(block.parent_region(), Some(region_id(1)));
         assert_eq!(builder.region().blocks(), &[block_id(3)]);
@@ -422,9 +445,7 @@ mod tests {
 
         assert!(matches!(
             builder.add_block(&mut block),
-            Err(RegionBuildError::Region(
-                RegionError::DuplicateBlock(_)
-            ))
+            Err(RegionBuildError::Region(RegionError::DuplicateBlock(_)))
         ));
         assert_eq!(builder.block_count(), 1);
     }

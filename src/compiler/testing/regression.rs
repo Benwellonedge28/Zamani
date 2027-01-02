@@ -1,4 +1,3 @@
-
 #![forbid(unsafe_code)]
 #![deny(unsafe_op_in_unsafe_fn)]
 #![deny(missing_docs)]
@@ -232,10 +231,7 @@ impl<'a> RegressionCase<'a> {
     ///
     /// The callback may return any error type implementing `Display`.
     /// The error is converted to a diagnostic string for reporting.
-    pub fn new<F, E>(
-        id: impl Into<String>,
-        execute: F,
-    ) -> Result<Self, RegressionError>
+    pub fn new<F, E>(id: impl Into<String>, execute: F) -> Result<Self, RegressionError>
     where
         F: FnMut() -> Result<(), E> + 'a,
         E: fmt::Display + 'a,
@@ -245,18 +241,13 @@ impl<'a> RegressionCase<'a> {
         Ok(Self {
             id: RegressionCaseId::new(id)?,
             description: None,
-            execute: Box::new(move || {
-                execute().map_err(|error| error.to_string())
-            }),
+            execute: Box::new(move || execute().map_err(|error| error.to_string())),
         })
     }
 
     /// Adds a human-readable description.
     #[must_use]
-    pub fn with_description(
-        mut self,
-        description: impl Into<String>,
-    ) -> Self {
+    pub fn with_description(mut self, description: impl Into<String>) -> Self {
         self.description = Some(description.into());
         self
     }
@@ -397,10 +388,7 @@ impl RegressionStatistics {
         self.total > 0 && self.failed == 0 && self.passed == self.total
     }
 
-    fn record(
-        &mut self,
-        outcome: &RegressionOutcome,
-    ) -> Result<(), RegressionError> {
+    fn record(&mut self, outcome: &RegressionOutcome) -> Result<(), RegressionError> {
         self.total = self
             .total
             .checked_add(1)
@@ -525,9 +513,7 @@ impl RegressionRunner {
 
         for mut case in cases {
             if !identifiers.insert(case.id.clone()) {
-                return Err(RegressionError::DuplicateIdentifier {
-                    id: case.id,
-                });
+                return Err(RegressionError::DuplicateIdentifier { id: case.id });
             }
 
             let started = Instant::now();
@@ -603,9 +589,7 @@ impl fmt::Display for RegressionError {
             Self::DuplicateIdentifier { id } => {
                 write!(formatter, "duplicate regression case identifier: {id}")
             }
-            Self::CounterOverflow => {
-                formatter.write_str("regression statistics counter overflow")
-            }
+            Self::CounterOverflow => formatter.write_str("regression statistics counter overflow"),
             Self::UnexpectedCaseCount { expected, actual } => {
                 write!(
                     formatter,
@@ -629,14 +613,12 @@ mod tests {
     use std::rc::Rc;
 
     fn passing_case(id: &str) -> RegressionCase<'static> {
-        RegressionCase::new(id, || Ok::<(), String>(()))
-            .expect("valid regression case")
+        RegressionCase::new(id, || Ok::<(), String>(())).expect("valid regression case")
     }
 
     #[test]
     fn accepts_non_empty_identifiers() {
-        let id = RegressionCaseId::new("compiler.frontend.parse")
-            .expect("valid identifier");
+        let id = RegressionCaseId::new("compiler.frontend.parse").expect("valid identifier");
 
         assert_eq!(id.as_str(), "compiler.frontend.parse");
     }
@@ -663,10 +645,9 @@ mod tests {
         let mut delivered = Vec::new();
 
         let statistics = runner
-            .run_streaming(
-                [passing_case("compiler.parse")],
-                |result| delivered.push(result.clone()),
-            )
+            .run_streaming([passing_case("compiler.parse")], |result| {
+                delivered.push(result.clone())
+            })
             .expect("regression run");
 
         assert_eq!(statistics.total(), 1);
@@ -727,10 +708,7 @@ mod tests {
             .expect("regression run");
 
         assert_eq!(statistics.total(), 3);
-        assert_eq!(
-            *order.borrow(),
-            vec!["first", "second", "third"]
-        );
+        assert_eq!(*order.borrow(), vec!["first", "second", "third"]);
     }
 
     #[test]
@@ -744,19 +722,13 @@ mod tests {
             .run_streaming(cases, |_| {})
             .expect_err("duplicate identifier must fail");
 
-        assert!(matches!(
-            error,
-            RegressionError::DuplicateIdentifier { .. }
-        ));
+        assert!(matches!(error, RegressionError::DuplicateIdentifier { .. }));
     }
 
     #[test]
     fn supports_an_empty_iterator_without_claiming_success() {
         let statistics = RegressionRunner::new()
-            .run_streaming(
-                std::iter::empty::<RegressionCase<'static>>(),
-                |_| {},
-            )
+            .run_streaming(std::iter::empty::<RegressionCase<'static>>(), |_| {})
             .expect("empty run is structurally valid");
 
         assert_eq!(statistics.total(), 0);
@@ -765,8 +737,7 @@ mod tests {
 
     #[test]
     fn validates_expected_case_count() {
-        let options =
-            RegressionRunOptions::new().with_expected_cases(2);
+        let options = RegressionRunOptions::new().with_expected_cases(2);
 
         let error = RegressionRunner::with_options(options)
             .run_streaming([passing_case("compiler.only")], |_| {})
@@ -783,8 +754,7 @@ mod tests {
 
     #[test]
     fn accepts_expected_case_count_when_satisfied() {
-        let options =
-            RegressionRunOptions::new().with_expected_cases(2);
+        let options = RegressionRunOptions::new().with_expected_cases(2);
 
         let statistics = RegressionRunner::with_options(options)
             .run_streaming(
@@ -823,10 +793,9 @@ mod tests {
         let mut elapsed = None;
 
         RegressionRunner::new()
-            .run_streaming(
-                [passing_case("compiler.duration")],
-                |result| elapsed = Some(result.elapsed()),
-            )
+            .run_streaming([passing_case("compiler.duration")], |result| {
+                elapsed = Some(result.elapsed())
+            })
             .expect("regression run");
 
         assert!(elapsed.is_some());
@@ -834,13 +803,10 @@ mod tests {
 
     #[test]
     fn descriptions_are_preserved() {
-        let case = passing_case("compiler.description")
-            .with_description("Checks frontend compatibility");
+        let case =
+            passing_case("compiler.description").with_description("Checks frontend compatibility");
 
-        assert_eq!(
-            case.description(),
-            Some("Checks frontend compatibility")
-        );
+        assert_eq!(case.description(), Some("Checks frontend compatibility"));
     }
 
     #[test]
@@ -851,9 +817,6 @@ mod tests {
 
         assert!(result.is_failed());
         assert!(!result.is_passed());
-        assert_eq!(
-            result.failure_reason(),
-            Some("IR verification failed")
-        );
+        assert_eq!(result.failure_reason(), Some("IR verification failed"));
     }
 }
